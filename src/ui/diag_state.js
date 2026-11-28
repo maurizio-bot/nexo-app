@@ -42,7 +42,20 @@ function _nxOfMsg(bi, id) {
   var c = ''; try { c = _normId(_msgContactMap[id]); } catch (e) {}
   if (/^nx[0-9a-z]{8}$/.test(c)) return c;
   try { c = _normId(bi && bi._msgDest && bi._msgDest.get(id)); } catch (e2) { c = ''; }
-  return /^nx[0-9a-z]{8}$/.test(c) ? c : '';
+  if (/^nx[0-9a-z]{8}$/.test(c)) return c;
+  // 28-11 (dueño: «el diagnóstico debe salir completo»): los de GRUPO no tienen nx: se anota el grupo, nunca «?»
+  try { c = _normId(_msgContactMap[id]); } catch (e3) { c = ''; }
+  return /^gr[0-9a-z]{8}$/.test(c) ? c : '';
+}
+// A quién va: contacto («…1234 (Nombre)») o grupo («grupo «Nombre» (n miembros)»); «?» solo si de verdad no se sabe
+function _destOf(id) {
+  id = _normId(id);
+  if (/^gr[0-9a-z]{8}$/.test(id)) {
+    var g = null; try { g = _bi().groups.get(id); } catch (e) {}
+    var n = g && g.name ? String(g.name).replace(/[\r\n():·→«»]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24) : '';
+    return 'grupo ' + (n ? '«' + n + '» ' : '') + '(' + (g && g.members ? g.members.length + ' miembros' : '…' + id.slice(-4)) + ')';
+  }
+  return _tail(id) + _nameOf(id);
 }
 function _hhmmss(ts) { var d = new Date(ts); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2); }
 
@@ -198,11 +211,13 @@ function _contactRows(bi) {
   });
 }
 
+// 28-11 (dueño: hora y FECHA en todo): si el evento no es de hoy, «27-11 » delante de la hora
+function _dayTag(ts) { var d = new Date(ts), n = new Date(); return d.toDateString() === n.toDateString() ? '' : ('0' + d.getDate()).slice(-2) + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + ' '; }
 function _traceRows() {
   var out = [];
   _trace.forEach(function(tr, id) {
-    out.push('  ' + id.slice(-8) + ' → ' + _tail(tr.nx) + _nameOf(tr.nx) + ' (camino al mandar ' + tr.via0 + '): ' + tr.ev.map(function(e) {
-      return _hhmmss(e[0]) + ' ' + e[1] + (e[2] ? '/' + e[2] : '') + (e[3] ? ' (repetida)' : ''); // i18n-ok: texto para el desarrollador
+    out.push('  ' + id.slice(-8) + ' → ' + _destOf(tr.nx) + ' (camino al mandar ' + tr.via0 + '): ' + tr.ev.map(function(e) {
+      return _dayTag(e[0]) + _hhmmss(e[0]) + ' ' + e[1] + (e[2] ? '/' + e[2] : '') + (e[3] ? ' (repetida)' : ''); // i18n-ok: texto para el desarrollador
     }).join(' → ') + (tr.slow ? '  [LENTO]' : ''));
   });
   return out.slice(-25);

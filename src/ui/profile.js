@@ -26,7 +26,8 @@ import { perfSectionHtml, renderPerfSection } from './perf.js';
 import { aparienciaCardHtml, aparienciaWire } from './apariencia.js'; // cola 33: Ajustes → Apariencia
 import { blockMenuLabel, openBlockSheet, blockedListHtml, paintBlockedList } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { blockedIds } from './bloqueo.js';
-import { welcomeGuide } from './welcome_guide.js'; // #dueño 05-11: «ver la guía de bienvenida otra vez»
+import { welcomeGuide } from './welcome_guide.js';
+import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
 // 3218: la ruedita de Ajustes, la de la muestra aprobada por el dueño (SVG de línea, sin colores propios: toma el trazo del botón
 // donde va —cabecera o atajo de Perfil—)
@@ -331,6 +332,7 @@ function _openSettings(fromProfile) {
     card('🔏', t('privacy'), '<label style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-read-receipts"> ' + t('read_receipts') + '</label>' +
       '<div class="nx-sub" style="margin-top:6px;">' + t('prof_read_receipts_sub', 'Si lo apagas, tus contactos no ven el ✓✓ azul cuando lees sus mensajes. El «entregado» (dos palomitas grises) sigue igual.') + '</div>' +
       blockedListHtml()) +
+    aboutCardHtml() +   // dueño 28-11: «Más sobre Nexbeat» (versión, web, política, agradecimientos)
     '</div>' +
     '<div class="nx-set-pane" data-sec="notif">' +
     // Ronda 2765 (pedido del dueño): que los avisos y las llamadas lleguen con la pantalla apagada y la enciendan
@@ -477,6 +479,7 @@ function _openSettings(fromProfile) {
     fx.startRecovery(bi.localDeviceName || '');
     _renderFenixStatus();
   };
+  try { aboutBind(sheet); } catch (eAb) {}
   { var wB = sheet.querySelector('#nexo-show-welcome'); if (wB) wB.onclick = function() { sheet.remove(); welcomeGuide({ force: true }); }; }
   sheet.querySelector('#nexo-diag-copy').onclick = function() {
     var btn = this, txt = ta.value;
