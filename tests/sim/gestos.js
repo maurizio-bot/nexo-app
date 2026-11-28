@@ -108,9 +108,10 @@ const barVisible = (p) => { const b = $(p, 'voice-bar'); return !!b && b.style.d
   // 4) Desliz algo diagonal (el pulgar baja un poco): responde
   await gesto(bubbleWith('pregunta de B'), [[100, 300], [130, 330], [195, 350]]);
   r.diagonal_responde = !!barra() && /pregunta de B/.test(barraTxt()); await limpiar();
-  // 5) A la izquierda también (ya existía)
+  // 5) 28-11 (dueño): a la izquierda (de derecha a izquierda) ya NO responde: REENVÍA (abre «Reenviar a…»)
   await gesto(bubbleWith('mensaje de A'), [[250, 300], [210, 303], [150, 305]]);
-  r.izquierda_responde = !!barra(); await limpiar();
+  r.izquierda_reenvia = !barra() && !!A.win.document.getElementById('nexo-forward-sheet');
+  { const fsh = A.win.document.getElementById('nexo-forward-sheet'); if (fsh) fsh.remove(); } await limpiar();
   // 5b) 3223 (dueño 17-11): deslizar a la derecha empezando en la parte IZQUIERDA de un mensaje recibido (dentro de la franja de
   // 40 px del gesto «volver»). En el teléfono el dedo manda toques y punteros a la vez: antes ganaba «volver» (se cerraba el chat y
   // no salía «Respondiendo a»). Ahora responde y el chat sigue abierto.
@@ -164,7 +165,7 @@ const barVisible = (p) => { const b = $(p, 'voice-bar'); return !!b && b.style.d
   r.voz_llega_s = await wait(async () => (await B.win.vaultLoadMessages(idA)).filter(isVoice).length === notas0 + 2, 40);
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const keys = ['contactos', 'burbuja_recibida', 'burbuja_propia', 'recibido_abre', 'recibido_cita', 'recibido_autor', 'x_quita_la_cita', 'propio_abre', 'propio_cita', 'poco_no_responde', 'vertical_no_responde', 'cancelado_no_responde', 'diagonal_responde', 'izquierda_responde', 'borde_chat_sigue_abierto', 'borde_responde', 'boton_modo_mic', 'graba_al_mantener', 'pista_visible', 'poco_no_cancela', 'cancelada_barra_oculta', 'cancelada_no_se_envia', 'mantener_graba', 'suelta_envia', 'suelta_barra_oculta', 'desliza_suelta_no_envia', 'toque_sigue_grabando'];
+  const keys = ['contactos', 'burbuja_recibida', 'burbuja_propia', 'recibido_abre', 'recibido_cita', 'recibido_autor', 'x_quita_la_cita', 'propio_abre', 'propio_cita', 'poco_no_responde', 'vertical_no_responde', 'cancelado_no_responde', 'diagonal_responde', 'izquierda_reenvia', 'borde_chat_sigue_abierto', 'borde_responde', 'boton_modo_mic', 'graba_al_mantener', 'pista_visible', 'poco_no_cancela', 'cancelada_barra_oculta', 'cancelada_no_se_envia', 'mantener_graba', 'suelta_envia', 'suelta_barra_oculta', 'desliza_suelta_no_envia', 'toque_sigue_grabando'];
   const ok = keys.every((k) => r[k] === true) && r.voz_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GESTOS ' + JSON.stringify(r));

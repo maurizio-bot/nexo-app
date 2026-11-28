@@ -7,7 +7,7 @@ import { bigTickCap, bigTicksSetApply } from './big_ticks.js';
 import { _b64ToBlob } from './video_tools.js';
 import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_card.js';
 import { registerViewerSource } from './media_swipe.js';   // 3159: deslizar entre las fotos y vídeos del chat en el visor
-import { _canUpgradeStatus, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
+import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
 import { _clearMessageContainer } from './chat_nav.js';
 import { _editedMark, _fillTextBubble, _renderReactions, _renderedMessageIds, _replyQuoteEl, _validRp } from './chat_actions.js';
 import { starMark } from './chat_star.js'; // 3219: la estrellita de un mensaje destacado
@@ -26,6 +26,7 @@ import { _renderOnceBubble } from './once_bubble.js';   // #94 «ver una vez» (
 import { vaultAppendMessage, vaultHydrateAttachments, vaultLoadFile, vaultLoadMessages, vaultLoadRecent, vaultUpdateMessageStatus } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
+import { chatLayoutNow, chatLayoutSchedule } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
 import { _locMapOk } from '../vault/vault_shared.js'; // 3201: la miniatura del mapa de una ubicación (solo imagen en base64)
 
 
@@ -150,6 +151,7 @@ export async function _loadOlderMessages() {
     _suppressAutoScroll = true;
     for (var i = batch.length - 1; i >= 0; i--) { if (isGroupId(cid)) batch[i].groupId = cid; _renderMessage(batch[i], true); }
     _suppressAutoScroll = false;
+    chatLayoutNow(); // 28-11: los separadores de día de lo que se agregó arriba, ANTES de medir (si no, la vista salta)
     mc.scrollTop = t0 + (mc.scrollHeight - h0);
   } catch (e) {
     _suppressAutoScroll = false;
@@ -310,6 +312,8 @@ export function _renderMessage(msg, skipSave) {
     div.dataset.msgId = msgId;
     div.dataset.timestamp = msg.timestamp || Date.now();
     div.dataset.seq = (typeof msg.seq === 'number') ? msg.seq : 0;
+    // 28-11 (dueño, burbujas juntas): de quién es (en un grupo, cada miembro; en 1-a-1 basta propio/del otro)
+    div.dataset.nxFrom = isOwn ? 'me' : (isGroupId(_getCurrentContactId()) ? _normId(msg.senderNexoId || '') : 'peer');
     var contentDiv = document.createElement('div');
     contentDiv.className = 'msg-content';
     contentDiv.style.borderRadius = '12px';
@@ -681,6 +685,11 @@ export function _renderMessage(msg, skipSave) {
       }
     } else {
       _fillTextBubble(contentDiv, msg, isOwn);
+      // 28-11 (dueño): un TEXTO simple se puede juntar con los de al lado (chat_layout.js); un eliminado, una respuesta citada, un
+      // reenviado, un sticker, un emoji grande o una tarjeta de enlace, no
+      var kTx = _chatKind(msg.content || msg.text || '');
+      if (!msg.deleted && (!kTx || (kTx.type === 'nexo_txt' && !kTx.fw && !(kTx.rp && kTx.rp.id))) &&
+          !contentDiv.querySelector('.msg-quote, .msg-forwarded, .emoji-jumbo, .msg-sticker, .nx-link-card, img, video, audio')) div.dataset.nxTxt = '1';
     }
     // Ronda 2758: en un grupo, quién lo escribió
     if (!isOwn && isGroupId(_getCurrentContactId())) {
@@ -772,6 +781,7 @@ export function _renderMessage(msg, skipSave) {
     if (before) container.insertBefore(div, before);
     else container.appendChild(div);
     if (isOwn) _armRetry(div, _getCurrentContactId(), msgId, msg.status || 'pending');
+    chatLayoutSchedule(); // 28-11: separadores de día y burbujas juntas (una vez por tanda)
     if (!_suppressAutoScroll) _scheduleScrollToBottom();
     if (!skipSave) _saveMessageToStorage(msg);
     _renderedMessageCount++;
@@ -874,6 +884,7 @@ export function _updateMessageStatus(messageId, status) {
       msgDiv.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read', 'status-failed');
       msgDiv.classList.add('status-' + status);
       if (msgDiv.classList.contains('own')) _armRetry(msgDiv, _getCurrentContactId(), messageId, status);
+      if (msgDiv.classList.contains('nx-blk')) chatLayoutSchedule(); // 28-11: las palomitas del bloque (las del más atrasado)
     }
   } catch (e) {
     console.warn('[MAIN] _updateMessageStatus error:', e);

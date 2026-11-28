@@ -322,4 +322,18 @@ export default {
   welcome_outro_title: "¿La necesitas otra vez?",
   welcome_outro_sub: "Puedes volver a ver esta guía cuando quieras. Está aquí:",
   welcome_outro_ok: "Entendido",
+  // 28-11 chat (burbujas, gestos, fechas)
+  chat_reply: "Responder",
+  chat_day_today: "Hoy",
+  chat_day_yesterday: "Ayer",
+  // 28-11 «Más sobre Nexbeat» y agradecimientos (about.js), solo en español mientras estemos en desarrollo
+  about_title: "Más sobre Nexbeat",
+  about_sub: "Nexbeat: todos para uno. Mensajes y llamadas aunque no haya señal.",
+  about_version: "Versión",
+  about_web: "Página de Nexbeat",
+  about_privacy: "Política de privacidad",
+  about_thanks: "Agradecimientos",
+  about_thanks_title: "¡Gracias!",
+  about_thanks_text: "Nexbeat existe gracias a quienes lo probaron desde el principio, mandaron diagnósticos y aguantaron cada versión. Gracias de corazón a:",
+  about_thanks_sign: "— Con cariño, el creador de Nexbeat",
 };

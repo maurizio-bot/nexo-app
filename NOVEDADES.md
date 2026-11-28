@@ -12,9 +12,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- ¡NEXO ahora se llama Nexbeat! Mismo todo, nombre nuevo.
-- Las solicitudes de contacto salen arriba de tus chats: acepta o rechaza ahí mismo. Al aceptar se abre el chat para saludar.
-- Guía de bienvenida nueva: más viva y completa, con animaciones; desliza para avanzar o sáltala. Al cerrarla te dice dónde volver a verla.
+- ¡NEXO ahora se llama Nexbeat!
+- Chat: fecha de cada día, mensajes seguidos en una burbuja, desliza a la izquierda para reenviar y mantén presionado para seleccionar.
+- Solicitudes de contacto arriba de tus chats.
+- Guía de bienvenida nueva, más viva y completa.
+- Ajustes → Seguridad y privacidad → «Más sobre Nexbeat» y agradecimientos.
 </es-419>
 <!-- /APK -->
 

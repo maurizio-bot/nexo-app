@@ -21,7 +21,8 @@ import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadConta
 import { _editableText } from '../vault/vault_shared.js'; // 3195: qué contenido es un texto que se edita
 import { t } from './i18n.js';
 import { _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
-import { isSelecting, startSelect, selectFromBubble } from './msg_select.js'; // 3206: elegir varios mensajes y reenviarlos
+import { isSelecting, startSelect, selectFromBubble, _copyable } from './msg_select.js'; // 3206: elegir varios mensajes y reenviarlos; 28-11: mantener presionado = seleccionar
+import { chatLayoutSchedule } from './chat_layout.js'; // 28-11: burbujas juntas y separadores de día (las reacciones cortan el bloque)
 import { paintTextWithLinks } from './links.js'; // 3161: enlaces que se tocan (+ tarjeta de TikTok/Instagram/Facebook/YouTube)
 import { _isBLEContact } from './ble_helpers.js'; // dueño 23-11: vista previa solo de contactos
 import { canStar, toggleStar } from './chat_star.js'; // 3219: mensajes destacados (solo aquí)
@@ -187,6 +188,9 @@ function _showReplyHint(bubble, tx) {
     h.style.cssText = 'position:fixed;z-index:5500;width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;color:#fff;pointer-events:none;transition:background .1s,transform .08s;';
     document.body.appendChild(h);
   }
+  // 28-11 (dueño): a la derecha responde (↩); a la izquierda REENVÍA (↪)
+  var kind = tx < 0 ? 'forward' : 'reply';
+  if (h.dataset.kind !== kind) { h.dataset.kind = kind; h.textContent = kind === 'forward' ? '↪' : '↩'; }
   var rect; try { rect = bubble.getBoundingClientRect(); } catch (e) { rect = { top: 0, height: 40, left: 0, right: 0 }; }
   var prog = Math.min(1, Math.abs(tx) / 60), armed = Math.abs(tx) >= 60;
   h.style.top = (rect.top + rect.height / 2 - 19) + 'px';
@@ -226,6 +230,15 @@ export function _setupMessageActions() {
     if (!id || !cid) return;
     _findMessage(cid, id).then(function(m) { _startReply(id, m || domMsg(div)); });
   };
+  // 28-11 (dueño: «deslizar de derecha a izquierda = reenviar»): abre la misma hoja «Reenviar a…» que la opción Reenviar
+  var forward = function(div) {
+    var id = div.dataset.msgId, cid = _getCurrentContactId();
+    if (!id || !cid) return;
+    _findMessage(cid, id).then(function(m) {
+      if (!m || m.deleted || m.onceSeen || (m.attachmentMeta && m.attachmentMeta.once)) { _showInfoToast(t('chat_sel_cant', 'Este mensaje no se puede reenviar'), 2000); return; }
+      _openForwardSheet(m);
+    });
+  };
   var resetBubble = function(t) {
     _hideReplyHint();
     window.__nexoBubbleSwiping = false;
@@ -247,7 +260,7 @@ export function _setupMessageActions() {
     var dx = e.clientX - startX, dy = e.clientY - startY;
     lastDx = dx; lastDy = dy;
     if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(timer);
-    // Deslizar la burbuja = responder, a la derecha o a la izquierda. 3223: también desde su parte izquierda (antes, a menos de
+    // Deslizar la burbuja: a la derecha = responder; 28-11 (dueño): a la izquierda = reenviar. 3223: también desde su parte izquierda (antes, a menos de
     // 40 px del borde se dejaba para «volver» y deslizar un mensaje recibido desde ahí cerraba el chat; ver chat_nav._setupSwipeBack).
     // 3143: antes exigía |dx| > 1,5·|dy| en CADA movimiento (un pulgar siempre se desvía un poco hacia abajo y el gesto no
     // arrancaba) y, una vez arrancado, volvía a perderse si el dedo bajaba. Ahora basta |dx| > |dy| para empezar y,
@@ -274,7 +287,8 @@ export function _setupMessageActions() {
     if (swiping) {
       swiping = false;
       resetBubble(t);
-      if (Math.abs(dx) > REPLY_PX) reply(t);   // responder deslizando (izquierda o derecha)
+      if (dx > REPLY_PX) reply(t);              // de izquierda a derecha: responder
+      else if (dx < -REPLY_PX) forward(t);      // 28-11 (dueño): de derecha a izquierda: reenviar
       return;
     }
     // 3161: un toque en un enlace lo abre fuera de NEXO (links.js); no cuenta para el doble toque (la pulsación larga sí abre el menú)
@@ -310,7 +324,7 @@ function _doubleTapBubble(div) {
 }
 
 // 3140: iconos de trazo (24×24) de las opciones del menú de un mensaje
-var _MM_ICONS = {
+export var _MM_ICONS = {
   'mm-reply': '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
   'mm-forward': '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   'mm-select': '<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="M8 12.5l2.8 2.8L16.5 9"/>',
@@ -323,87 +337,51 @@ var _MM_ICONS = {
   'mm-del-all': '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
   'mm-cancel': '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>'
 };
+// 28-11 (dueño: «mantener presionado un mensaje = queda seleccionado directo, con la barra de opciones abajo»): la pulsación larga (o
+// el clic derecho) ya no abre una hoja: marca el mensaje y abre la selección (msg_select.js), con sus acciones en la barra de abajo y
+// las reacciones rápidas arriba del mensaje. Con la selección abierta, marca o desmarca.
 export function _openMsgMenu(div) {
   var id = div && div.dataset.msgId, cid = _getCurrentContactId();
   if (!id || !cid) return;
   if (isSelecting()) { selectFromBubble(div); return; } // 3206: eligiendo mensajes, la pulsación larga marca o desmarca
-  _findMessage(cid, id).then(function(msg) {
-    if (!msg) return;
-    var old = document.getElementById('nexo-msg-menu');
-    if (old) old.remove();
-    var isOwn = !!msg._own, deleted = !!msg.deleted;
-    var box = document.createElement('div');
-    box.id = 'nexo-msg-menu';
-    box.style.cssText = 'position:fixed;inset:0;z-index:6000;background:rgba(0,0,0,0.45);display:flex;align-items:flex-end;justify-content:center;';
-    var sheet = document.createElement('div');
-    sheet.style.cssText = 'background:#14152a;color:#fff;width:100%;max-width:420px;border-radius:16px 16px 0 0;padding:4px 0 8px;'; // dueño 24-11: más compacto
-    var close = function() { box.remove(); div.style.background = ''; };
-    var add = function(label, cls, fn, danger) {
-      var b = document.createElement('button');
-      b.className = 'mm-item ' + cls;
-      b.style.cssText = 'display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 18px;background:none;border:none;font-size:15px;color:' + (danger ? '#ff6b6b' : '#fff') + ';';
-      // 3140 (dueño 16-11: «como mi pantalla de Contactos»): un icono de trazo igual para todas las opciones en lugar del
-      // glifo/emoji que traía el texto traducido (↩ ↪ ⧉ ✏️ 🗑 ⭐); se quita del texto al mostrarlo
-      var path = _MM_ICONS[cls];
-      if (path) {
-        var ic = document.createElement('span');
-        ic.className = 'mm-ico';
-        ic.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>'; // SVG fijo (sin datos)
-        b.appendChild(ic);
-      }
-      var lb = document.createElement('span');
-      lb.textContent = String(label || '').replace(/^[^\p{L}\p{N}]+/u, '');
-      b.appendChild(lb);
-      b.onclick = function(e) { e.stopPropagation(); close(); fn(); };
-      sheet.appendChild(b);
-    };
-    if (!deleted) {
-      // Ronda 2783: barra de reacciones arriba del menú (como WhatsApp)
-      var rbar = document.createElement('div');
-      rbar.style.cssText = 'display:flex;justify-content:space-around;align-items:center;padding:2px 6px 4px;border-bottom:1px solid rgba(255,255,255,0.08);';
-      REACTION_SET.forEach(function(e) {
-        var rb = document.createElement('button');
-        rb.className = 'mm-react';
-        rb.textContent = e;
-        rb.style.cssText = 'background:none;border:none;font-size:24px;line-height:1;padding:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;'; // revisión visual 28-11: toque de 44 px (antes 40×30)
-        rb.onclick = function(ev) { ev.stopPropagation(); close(); _reactTo(cid, id, e); };
-        rbar.appendChild(rb);
+  startSelect(cid, id);
+}
+
+// 28-11: las acciones de UN mensaje (las de la antigua hoja de mantener presionado), solo las que aplican. Cada una:
+// { label, cls (mm-…, también su icono), fn, danger }. Las muestra la barra de la selección (msg_select.js) con 1 mensaje marcado.
+export function _msgActions(cid, msg) {
+  var out = [];
+  if (!cid || !msg) return out;
+  var id = msg.msgId || msg.messageId, isOwn = !!msg._own, deleted = !!msg.deleted;
+  var add = function(label, cls, fn, danger) { out.push({ label: label, cls: cls, fn: fn, danger: !!danger }); };
+  // Responder también se hace deslizando la burbuja a la derecha (3143); aquí, como en WhatsApp, también está en la barra
+  if (!deleted) add(t('chat_reply', 'Responder'), 'mm-reply', function() { _startReply(id, msg); });
+  // Editar: mensajes propios de texto, hasta 15 min (3195)
+  if (_canEdit(cid, msg)) add(t('chat_edit', '✏️  Editar'), 'mm-edit', function() { _startEdit(id, msg); });
+  // 3164: una foto o un vídeo de «ver una vez» (propio o recibido, visto o no) no se reenvía: el otro lo mandó para verse una vez
+  var onceMsg = !!(msg.onceSeen || (msg.attachmentMeta && msg.attachmentMeta.once));
+  if (!deleted && !onceMsg) add(t('chat_forward', '↪  Reenviar'), 'mm-forward', function() { _openForwardSheet(msg); });
+  var txt = _copyable(msg);
+  if (txt.trim() !== '') add(t('chat_copy', '⧉  Copiar'), 'mm-copy', function() { _copyText(txt); });
+  // 3032 (dueño 12-11): un sticker PROPIO que me mandaron (con su dibujo) se puede agregar a mis stickers
+  var stk = (!isOwn && !deleted) ? _chatKind(msg.content || '') : null;
+  if (stk && stk.type === 'nexo_sticker' && (isValidStickerImg(stk.img) || isValidStickerVid(stk.vid))) {
+    add(t('chat_sticker_add', '⭐  Agregar a mis stickers'), 'mm-sticker-add', function() {
+      addReceivedSticker(isValidStickerImg(stk.img) ? stk.img : null, stk.vid).then(function(res) {
+        if (_showInfoToast) _showInfoToast(res === 'added' ? t('chat_sticker_added', 'Sticker agregado a tus stickers') : (res === 'dup' ? t('chat_sticker_dup', 'Ya tienes este sticker') : t('chat_sticker_bad', 'No se pudo agregar el sticker')), 2500);
       });
-      sheet.appendChild(rbar);
-    }
-    // Dueño 23-11: «Responder» ya se hace deslizando la burbuja (3143): sale del menú y en su lugar, arriba, va «Editar» (mensajes propios
-    // de texto, hasta 15 min; los demás no se pueden editar)
-    if (_canEdit(cid, msg)) add(t('chat_edit', '✏️  Editar'), 'mm-edit', function() { _startEdit(id, msg); });
-    // 3164: una foto o un vídeo de «ver una vez» (propio o recibido, visto o no) no se reenvía: el otro lo mandó para verse una vez
-    var onceMsg = !!(msg.onceSeen || (msg.attachmentMeta && msg.attachmentMeta.once));
-    if (!deleted && !onceMsg) add(t('chat_forward', '↪  Reenviar'), 'mm-forward', function() { _openForwardSheet(msg); });
-    // 3206 (dueño 17-11: «al reenviar hay que agregar la multiselección»): elegir varios y reenviarlos juntos (msg_select.js)
-    if (!deleted && !onceMsg) add(t('chat_select', '☑  Seleccionar'), 'mm-select', function() { startSelect(cid, id); });
-    // 3032 (dueño 12-11): un sticker PROPIO que me mandaron (con su dibujo) se puede agregar a mis stickers
-    var stk = (!isOwn && !deleted) ? _chatKind(msg.content || '') : null;
-    if (stk && stk.type === 'nexo_sticker' && (isValidStickerImg(stk.img) || isValidStickerVid(stk.vid))) {
-      add(t('chat_sticker_add', '⭐  Agregar a mis stickers'), 'mm-sticker-add', function() {
-        addReceivedSticker(isValidStickerImg(stk.img) ? stk.img : null, stk.vid).then(function(res) {
-          if (_showInfoToast) _showInfoToast(res === 'added' ? t('chat_sticker_added', 'Sticker agregado a tus stickers') : (res === 'dup' ? t('chat_sticker_dup', 'Ya tienes este sticker') : t('chat_sticker_bad', 'No se pudo agregar el sticker')), 2500);
-        });
-      });
-    }
-    // Dueño 24-11: «Copiar» sale de este menú: ya está en la barra de «Seleccionar» (3311), junto a «Reenviar»
-    // 3219: destacar (solo aquí) y fijar arriba del chat (para los dos)
-    if (canStar(msg)) add(msg.starred ? t('chat_unstar', '⭐  Quitar destacado') : t('chat_star', '⭐  Destacar'), 'mm-star', function() { toggleStar(cid, msg); });
-    if (canPin(cid, msg)) add(isPinned(_normId(cid), id) ? t('chat_unpin', '📌  Desfijar') : t('chat_pin', '📌  Fijar'), 'mm-pin', function() { togglePin(cid, msg); });
-    add(t('chat_delete_me', '🗑  Eliminar para mí'), 'mm-del-me', function() { _deleteForMe(cid, id); }, true);
-    // 28-11 (dueño: «a grupos falta el botón eliminar para todos»): también en un grupo (a cada miembro, como editar, 3195)
-    var gsDel = window.bleInterface && window.bleInterface.groups, inGroup = !!(gsDel && typeof gsDel.isGroup === 'function' && gsDel.isGroup(cid));
-    if (isOwn && !deleted && Date.now() - (msg.timestamp || 0) < DELETE_ALL_MS && (inGroup || _peerUnderstands(cid))) {
-      add(t('chat_delete_all', '🗑  Eliminar para todos'), 'mm-del-all', function() { _deleteForAll(cid, msg); }, true);
-    }
-    add(t('chat_cancel', 'Cancelar'), 'mm-cancel', function() {});
-    box.onclick = function(e) { if (e.target === box) close(); };
-    box.appendChild(sheet);
-    div.style.background = 'rgba(0,200,255,0.12)';
-    document.body.appendChild(box);
-  });
+    });
+  }
+  // 3219: destacar (solo aquí) y fijar arriba del chat (para los dos)
+  if (canStar(msg)) add(msg.starred ? t('chat_unstar', '⭐  Quitar destacado') : t('chat_star', '⭐  Destacar'), 'mm-star', function() { toggleStar(cid, msg); });
+  if (canPin(cid, msg)) add(isPinned(_normId(cid), id) ? t('chat_unpin', '📌  Desfijar') : t('chat_pin', '📌  Fijar'), 'mm-pin', function() { togglePin(cid, msg); });
+  add(t('chat_delete_me', '🗑  Eliminar para mí'), 'mm-del-me', function() { _deleteForMe(cid, id); }, true);
+  // 28-11 (dueño: «a grupos falta el botón eliminar para todos»): también en un grupo (a cada miembro, como editar, 3195)
+  var gsDel = window.bleInterface && window.bleInterface.groups, inGroup = !!(gsDel && typeof gsDel.isGroup === 'function' && gsDel.isGroup(cid));
+  if (isOwn && !deleted && Date.now() - (msg.timestamp || 0) < DELETE_ALL_MS && (inGroup || _peerUnderstands(cid))) {
+    add(t('chat_delete_all', '🗑  Eliminar para todos'), 'mm-del-all', function() { _deleteForAll(cid, msg); }, true);
+  }
+  return out;
 }
 
 export function _startReply(id, msg) {
@@ -813,6 +791,7 @@ export function _rerenderEdited(cid, id) {
       var tm = meta.querySelector('.msg-time');
       meta.insertBefore(_editedMark(), tm ? tm.nextSibling : meta.firstChild);
     }
+    chatLayoutSchedule(); // 28-11: el ancho de su bloque (burbujas juntas)
   });
 }
 
@@ -844,7 +823,7 @@ export function _rerenderReactions(cid, msgId) {
 export function _renderReactions(msgEl, reactions, isOwn) {
   if (!msgEl) return;
   var old = msgEl.querySelector('.msg-reactions');
-  if (old) old.remove();
+  if (old) { old.remove(); chatLayoutSchedule(); }
   var keys = reactions ? Object.keys(reactions) : [];
   if (!keys.length) return;
   var counts = {};
@@ -863,6 +842,7 @@ export function _renderReactions(msgEl, reactions, isOwn) {
     row.appendChild(pill);
   });
   msgEl.appendChild(row);
+  chatLayoutSchedule(); // 28-11: un mensaje con reacciones no se junta con los de al lado
 }
 
 // Recibido: el contacto eliminó para todos uno de SUS mensajes

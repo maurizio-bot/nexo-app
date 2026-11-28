@@ -80,12 +80,13 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
 
   await openChatWith(B, 'A'); await sendText(B, 'pregunta de B'); await sleep(2500);
   await openChatWith(A, 'B'); await sleep(800);
-  // 1) Dueño 23-11: «Responder» ya NO está en el menú (se responde deslizando); se responde deslizando la burbuja
+  // 1) Dueño 28-11: mantener presionado = el mensaje queda seleccionado con la barra de opciones abajo (#nexo-msg-menu dentro de
+  //    #nexo-select-bar), con «Responder» y «Copiar» (antes salieron del menú: 23-11 y 24-11); también se responde deslizando
   ctx(A, bubbleWith(A, 'pregunta de B'));
   await menuItem(A, 'mm-forward');
-  r.menu_opciones = Array.from(A.win.document.querySelectorAll('#nexo-msg-menu .mm-item')).map((b) => b.className.replace('mm-item ', ''));
-  r.menu_sin_responder = r.menu_opciones.length > 0 && r.menu_opciones.indexOf('mm-reply') < 0;
-  click(A.win, A.win.document.querySelector('#nexo-msg-menu .mm-cancel')); await sleep(300);
+  r.menu_opciones = Array.from(A.win.document.querySelectorAll('#nexo-msg-menu .mm-item')).map((b) => (b.className.split(/\s+/).find((c) => /^mm-/.test(c) && c !== 'mm-item') || ''));
+  r.menu_con_responder = r.menu_opciones.indexOf('mm-reply') >= 0 && !!A.win.document.querySelector('#nexo-select-bar #nexo-msg-menu');
+  click(A.win, A.win.document.getElementById('nexo-select-close')); await sleep(300);
   { const s0 = bubbleWith(A, 'pregunta de B'); const pe0 = (type, x) => s0.dispatchEvent(new A.win.MouseEvent(type, { bubbles: true, clientX: x, clientY: 300 }));
     pe0('pointerdown', 100); pe0('pointermove', 150); pe0('pointermove', 190); pe0('pointerup', 190); await sleep(400); }
   r.barra_respuesta = ((A.win.document.getElementById('reply-bar') || {}).textContent || '').substring(0, 60);
@@ -113,12 +114,13 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   pe('pointerdown', 100); pe('pointermove', 150); pe('pointermove', 190); pe('pointerup', 190); await sleep(400);
   r.deslizar_responde = !!A.win.document.getElementById('reply-bar');
   click(A.win, A.win.document.querySelector('#reply-bar .reply-cancel')); await sleep(200);
-  // 2b) Responder deslizando a la IZQUIERDA (ronda 2783, lo que pidió el dueño; antes solo a la derecha)
+  // 2b) Dueño 28-11: deslizar a la IZQUIERDA (de derecha a izquierda) ya no responde: REENVÍA (abre «Reenviar a…»)
   const swl = bubbleWith(A, 'pregunta de B');
   const pel = (type, x) => swl.dispatchEvent(new A.win.MouseEvent(type, { bubbles: true, clientX: x, clientY: 300 }));
   pel('pointerdown', 200); pel('pointermove', 150); pel('pointermove', 110); pel('pointerup', 110); await sleep(400);
-  r.deslizar_izq_responde = !!A.win.document.getElementById('reply-bar');
-  click(A.win, A.win.document.querySelector('#reply-bar .reply-cancel')); await sleep(200);
+  r.deslizar_izq_reenvia = !!A.win.document.getElementById('nexo-forward-sheet') && !A.win.document.getElementById('reply-bar');
+  { const fsh = A.win.document.getElementById('nexo-forward-sheet'); if (fsh) fsh.remove(); }
+  { const rbx = A.win.document.querySelector('#reply-bar .reply-cancel'); if (rbx) click(A.win, rbx); } await sleep(200);
   // 2c) F (informe del dueño 28-10): al deslizar la burbuja aparece una flecha ↩ (realimentación); al soltar se quita.
   const swf = bubbleWith(A, 'pregunta de B');
   const pef = (type, x) => swf.dispatchEvent(new A.win.MouseEvent(type, { bubbles: true, clientX: x, clientY: 300 }));
@@ -172,10 +174,9 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   r.emoji_texto = eo ? eo('hola') : null;       // 0
   r.emoji_mixto = eo ? eo('😀 hola') : null;    // 0 (emoji + texto)
   // 3) Copiar
-  // dueño 24-11: «Copiar» ya no está en el menú de la burbuja; se copia desde «Seleccionar» (barra de arriba)
-  r.menu_sin_copiar = r.menu_opciones.length > 0 && r.menu_opciones.indexOf('mm-copy') < 0;
-  ctx(A, bubbleWith(A, 'pregunta de B')); click(A.win, await menuItem(A, 'mm-select')); await sleep(300);
-  click(A.win, A.win.document.getElementById('nexo-select-copy')); await sleep(300);
+  // dueño 28-11: «Copiar» en la barra de opciones (mantener presionado)
+  r.menu_con_copiar = r.menu_opciones.indexOf('mm-copy') >= 0;
+  ctx(A, bubbleWith(A, 'pregunta de B')); click(A.win, await menuItem(A, 'mm-copy')); await sleep(300);
   r.copiar_aviso = ((A.win.document.getElementById('perm-error-toast') || {}).textContent || '');
   r.copiado = A.win.__copied || null;
   // 4) Reenviar texto y un archivo a C

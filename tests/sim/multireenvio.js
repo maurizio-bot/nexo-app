@@ -1,9 +1,9 @@
 // 3206 (dueño 17-11: «al reenviar hay que agregar la multiselección»): ya se podía reenviar UN mensaje a varios chats; ahora se eligen
 // VARIOS mensajes y se reenvían juntos. A, B y C por Bluetooth. En el chat de A con B hay 3 textos de A, 1 de B y 1 eliminado para todos:
-//  M1  el menú del mensaje (pulsación larga) trae «Seleccionar»; al tocarlo: barra arriba con ✕, «1 seleccionado» y «Reenviar», y el
-//      mensaje marcado;
-//  M2  tocar otros los marca (también uno recibido) y otra vez los desmarca; el eliminado no se marca (aviso); con la selección abierta
-//      la pulsación larga marca en vez de abrir el menú y el doble toque no reacciona;
+//  M1  28-11 (dueño): la pulsación larga marca el mensaje DIRECTO: barra abajo con ✕, «1 seleccionado» y las opciones del mensaje
+//      (#nexo-msg-menu, con «Reenviar»); ya no hay «Seleccionar» (antes: menú → «Seleccionar» → barra arriba);
+//  M2  tocar otros los marca (también uno recibido) y otra vez los desmarca; el eliminado se marca pero entonces no se ofrece «Reenviar»
+//      (28-11: antes no se marcaba); con la selección abierta la pulsación larga marca en vez de abrir el menú y el doble toque no reacciona;
 //  M3  «Reenviar» abre «Reenviar a…»; con C y B elegidos: la selección se cierra y a C le llegan los 3 elegidos EN EL ORDEN DEL CHAT
 //      (aunque se marcaron desordenados) como reenviados, y a B también; lo no elegido no sale;
 //  M4  la cierran: ✕, el gesto atrás (primero la hoja, luego la selección), quitar el último marcado y cambiar de chat;
@@ -96,9 +96,8 @@ async function pickInSheet(p, names) {
 
   // ---- M1 ----
   await longPress(A, m2.msgId);
-  r.M1_menu_seleccionar = !!$(A, '#nexo-msg-menu .mm-select');
-  click(A.win, $(A, '#nexo-msg-menu .mm-select')); await sleep(400);
-  r.M1_barra = !!$(A, '#nexo-select-bar') && !!$(A, '#nexo-select-close') && !!$(A, '#nexo-select-forward');
+  r.M1_menu_seleccionar = !$(A, '#nexo-msg-menu .mm-select') && !!$(A, '#nexo-select-bar #nexo-msg-menu'); // seleccionado directo
+  r.M1_barra = !!$(A, '#nexo-select-bar') && !!$(A, '#nexo-select-close') && !!$(A, '#nexo-msg-menu .mm-forward');
   r.M1_cuenta = countText(A);
   r.M1_marcado = marked(A).join(',') === m2.msgId;
 
@@ -108,7 +107,10 @@ async function pickInSheet(p, names) {
   await tap(A, mR.msgId);
   r.M2_desmarca = countText(A) === '3 seleccionados' && marked(A).indexOf(mR.msgId) < 0;
   await tap(A, mD.msgId); await sleep(300);
-  r.M2_eliminado_no = countText(A) === '3 seleccionados' && marked(A).indexOf(mD.msgId) < 0 && toastText(A);
+  const sinReenviar = !$(A, '#nexo-select-forward') && !!$(A, '#nexo-select-delete');
+  await tap(A, mD.msgId); await sleep(300);
+  r.M2_eliminado_no = sinReenviar && countText(A) === '3 seleccionados' && marked(A).indexOf(mD.msgId) < 0 && !!$(A, '#nexo-select-forward');
+  void toastText;
   await longPress(A, mX.msgId);
   r.M2_pulsacion_larga_marca = !$(A, '#nexo-msg-menu') && marked(A).indexOf(mX.msgId) >= 0 && countText(A) === '4 seleccionados';
   await longPress(A, mX.msgId);
@@ -138,7 +140,7 @@ async function pickInSheet(p, names) {
   r.M3_C_reenviados = fwC.length > 0 && fwC.every((x) => /"fw":1/.test(String(x.content)) || x.forwarded || x.fw);
 
   // ---- M4: ✕, atrás, quitar el último, cambiar de chat ----
-  const sel = async (id) => { await longPress(A, id); click(A.win, $(A, '#nexo-msg-menu .mm-select')); await sleep(400); return !!$(A, '#nexo-select-bar'); };
+  const sel = async (id) => { await longPress(A, id); await sleep(500); return !!$(A, '#nexo-select-bar'); }; // 28-11: marcado directo
   r.M4_x = (await sel(m1.msgId)) && (click(A.win, $(A, '#nexo-select-close')), await sleep(200), !$(A, '#nexo-select-bar') && marked(A).length === 0);
   r.M4_atras = (await sel(m1.msgId)) && A.win.__nexoHandleBack() === true && !$(A, '#nexo-select-bar') && marked(A).length === 0 && !!$(A, '#messages-container');
   r.M4_quitar_ultimo = (await sel(m1.msgId)) && (await tap(A, m1.msgId), !$(A, '#nexo-select-bar'));
@@ -165,7 +167,7 @@ async function pickInSheet(p, names) {
   // ---- M7 (dueño 23-11): «Copiar» en la barra: el texto de los marcados en el orden del chat, uno por línea; se cierra la selección
   let copied = null;
   try { Object.defineProperty(A.win.navigator, 'clipboard', { configurable: true, value: { writeText: (x) => { copied = x; return Promise.resolve(); } } }); } catch (e) {}
-  if (!$(A, '#nexo-select-bar')) { await longPress(A, m3.msgId); click(A.win, $(A, '#nexo-msg-menu .mm-select')); await sleep(400); }
+  if (!$(A, '#nexo-select-bar')) { await longPress(A, m3.msgId); await sleep(500); }
   await tap(A, m1.msgId); await tap(A, mR.msgId); await sleep(200);
   r.M7_boton = !!$(A, '#nexo-select-copy');
   click(A.win, $(A, '#nexo-select-copy')); await sleep(600);

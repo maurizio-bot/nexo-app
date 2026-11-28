@@ -1776,6 +1776,14 @@
    "sintoma": "resumen_diario (27-11), build 3172",
    "categoria": "Resumen diario (informativo)",
    "causa": "no es un fallo (6 recibidos); MTU 23 en 33 % de enlaces (área 3, fase 2 Bluetooth, ya conocido)"
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "12:42",
+   "nx": "nx0h4c9272",
+   "sintoma": "resumen_diario (27-11), build 3172",
+   "categoria": "Resumen diario (informativo)",
+   "causa": "no es un fallo (1 enviado, 1 ✓✓ por internet 0,7 s)"
   }
  ]
 }

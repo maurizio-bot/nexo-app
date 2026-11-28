@@ -19,8 +19,6 @@
 .nx-chat-sheet .nx-sheet-label { display: flex; flex-direction: column; min-width: 0; }
 .nx-chat-sheet .nx-sheet-sub { font-size: 12px; color: var(--nx-muted); margin-top: 2px; }
 
-/* El menú de un mensaje creció con «Destacar» y «Fijar»: en una pantalla baja se desplaza dentro de la hoja en vez de salirse por arriba */
-#nexo-msg-menu > div { max-height: calc(100% - 16px); overflow-y: auto; overscroll-behavior: contain; }
 
 /* ---------- Silenciado: altavoz tachado junto al nombre (lista y cabecera) y el número de no leídos en gris ---------- */
 .nx-mute-ico { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--nx-muted); }
@@ -119,3 +117,63 @@ body:has(#nx-grp-hist) #e2e-banner { margin-top: 48px !important; }
 .nx-mcard-ico { color: var(--nx-cyan, #00c8ff); display: flex; }
 .nx-mcard .mm-item { width: 100%; }
 .msg-group-from[role="button"] { cursor: pointer; }
+
+/* ---------- 28-11 chat (burbujas, gestos, fechas): chat_layout.js y msg_select.js ---------- */
+/* Separador de día («Hoy», «Ayer», «28 de noviembre de 2026»): centrado, discreto, en gris */
+#messages-container .nx-day-sep { align-self: center; margin: 8px 0 2px; pointer-events: none; -webkit-user-select: none; user-select: none; }
+#messages-container .nx-day-sep span { display: inline-block; padding: 3px 11px; border-radius: 10px; font-size: 11.5px; line-height: 1.4; font-weight: 600;
+  color: var(--nx-muted, #9aa0b4); background: rgba(255, 255, 255, 0.07); }
+#messages-container:has(.msg-search-hidden) .nx-day-sep { display: none; }  /* buscando en el chat: solo los resultados */
+
+/* Burbujas juntas: varias líneas (cada una su mensaje) que se ven como UNA burbuja. El ancho igual y el degradado continuo los pone
+   chat_layout.js (lo mide el navegador); aquí, sin esquinas ni sombra entre las líneas y pegadas (el contenedor separa 6 px). */
+#messages-container .message.nx-blk-first { border-bottom-left-radius: 0 !important; border-bottom-right-radius: 0 !important; padding-bottom: 2px; }
+#messages-container .message.nx-blk-mid { border-radius: 0 !important; margin-top: -6px; padding-top: 2px; padding-bottom: 2px; box-shadow: none !important; }
+#messages-container .message.nx-blk-last { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; margin-top: -6px; padding-top: 2px; box-shadow: none !important; }
+#messages-container .message.other.nx-blk-first { border-bottom-color: transparent !important; }
+#messages-container .message.other.nx-blk-mid { border-top-color: transparent !important; border-bottom-color: transparent !important; }
+#messages-container .message.other.nx-blk-last { border-top-color: transparent !important; }
+#messages-container .message.nx-blk:not(.nx-blk-first) .msg-group-from { display: none; }   /* en un grupo, el nombre solo arriba */
+/* La hora y las palomitas solo al final del bloque (la estrellita, «Editado» y «Reintentar» de cada línea se quedan) */
+#messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta > .msg-time,
+#messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta > .msg-status { display: none !important; }
+#messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta:not(:has(.msg-star, .msg-edited, .msg-retry)) { display: none !important; }
+#messages-container .message.nx-blk-last .msg-meta > .msg-status { display: none !important; }   /* en su lugar, las del bloque */
+.nx-blk-status { font-size: 10px; font-weight: 700; }
+.message.own .nx-blk-status.status-pending, .message.own .nx-blk-status.status-queued, .message.own .nx-blk-status.status-sending { color: rgba(255, 255, 255, 0.45); }
+.message.own .nx-blk-status.status-sent, .message.own .nx-blk-status.status-delivered { color: rgba(255, 255, 255, 0.75); }
+.message.own .nx-blk-status.status-read { color: var(--nx-cyan, #00c8ff); text-shadow: 0 0 6px rgba(0, 200, 255, 0.6); }
+.message.own .nx-blk-status.status-failed { color: #ff6b6b; }
+html.nx-bub-custom .message.own .nx-blk-status.status-pending { color: var(--burbuja-pend); }
+html.nx-bub-custom .message.own .nx-blk-status.status-sent, html.nx-bub-custom .message.own .nx-blk-status.status-delivered { color: var(--burbuja-ent); text-shadow: none; }
+html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuja-leido); text-shadow: none; }
+
+/* Selección (mantener presionado un mensaje): UNA barra abajo con ✕, cuántos van y las acciones */
+#nexo-select-bar.nx-sel-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6000; margin: 0 auto; max-width: 480px; box-sizing: border-box;
+  background: linear-gradient(var(--nx-sheet, #14152a), var(--nx-sheet, #14152a)), var(--nx-bg, #05060f); /* opaca: no se ven los mensajes detrás */
+  color: var(--nx-text, #fff); border-top: 1px solid var(--nx-line, rgba(255, 255, 255, 0.08)); border-radius: 22px 22px 0 0;
+  padding: 8px 8px calc(10px + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.5); animation: nxSelIn 0.16s ease-out; }
+/* Sin transform ni backdrop-filter en la barra: harían que las reacciones (position: fixed, dentro de ella) se colocaran respecto a la
+   barra y no a la pantalla */
+@keyframes nxSelIn { from { opacity: 0; } to { opacity: 1; } }
+#nexo-select-bar .nx-sel-head { display: flex; align-items: center; gap: 10px; padding: 0 6px 4px; }
+#nexo-select-bar .nx-sel-close { width: 36px; height: 36px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: #fff; border: none; cursor: pointer; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+#nexo-select-bar .nx-sel-count { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#nexo-select-bar #nexo-msg-menu, #nexo-select-bar #nexo-select-actions { background: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+#nexo-select-bar .nx-sel-grid { display: flex; flex-wrap: wrap; justify-content: flex-start; }
+#nexo-select-bar .nx-sel-act { flex: 0 0 20%; max-width: 20%; box-sizing: border-box; display: flex !important; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px !important;
+  min-height: 60px; padding: 8px 2px !important; border: none; border-radius: 12px !important; background: none; color: #fff; font-family: inherit; font-size: 11px !important; line-height: 1.2;
+  text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#nexo-select-bar .nx-sel-act.nx-danger { color: #ff6b6b; }
+#nexo-select-bar .nx-sel-act:active, #nexo-select-bar .nx-sel-act.is-pressed { background: var(--nx-surface-2, rgba(255, 255, 255, 0.08)) !important; }
+#nexo-select-bar .nx-sel-act .mm-ico { width: 22px; height: 22px; display: inline-flex; }
+#nexo-select-bar .nx-sel-act .mm-ico svg { width: 22px; height: 22px; }
+#nexo-select-bar .nx-sel-lbl { overflow-wrap: anywhere; }
+/* Con 1 marcado: las reacciones rápidas, arriba del mensaje (msg_select._placeStrip). Gana a la regla vieja «#nexo-msg-menu > div» */
+#nexo-select-bar #nexo-react-strip.nx-react-strip { position: fixed !important; z-index: 6001; display: flex; align-items: center; gap: 0; width: auto; max-height: none; overflow: visible;
+  padding: 2px 8px !important; border: 1px solid var(--nx-line, rgba(255, 255, 255, 0.12)) !important; border-radius: 26px !important; background: linear-gradient(var(--nx-sheet, #14152a), var(--nx-sheet, #14152a)), var(--nx-bg, #05060f) !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5) !important; animation: none; }
+#nexo-select-bar #nexo-react-strip.nx-react-strip::before { content: none; display: none; }
+#nexo-react-strip .mm-react { width: 44px; height: 44px; padding: 0; border: none; background: none; font-size: 24px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
