@@ -63,7 +63,7 @@ const card = (p) => { const c = $(p, '#nexo-sleep-card'); return c ? { cause: c.
   r.S1_abrio = (A.native.alertOpened || []).join(',');
   click(A, $(A, '#nexo-sleep-later')); await sleep(100);
   r.S1_cerro = !card(A); r.S1_no_repite = (await check(A)) === null && !card(A);
-  r.S1_ok = r.S1_mostro === 'kill' && !!c1 && /3 veces hoy/.test(c1.body) && /Foreground kill/.test(c1.body) && /Apps → NEXO → Batería/.test(c1.tip) && c1.go === 'Abrir ajustes' && r.S1_abrio === 'app' && r.S1_cerro && r.S1_no_repite;
+  r.S1_ok = r.S1_mostro === 'kill' && !!c1 && /3 veces hoy/.test(c1.body) && /Foreground kill/.test(c1.body) && /Apps → Nexbeat → Batería/.test(c1.tip) && c1.go === 'Abrir ajustes' && r.S1_abrio === 'app' && r.S1_cerro && r.S1_no_repite;
 
   // S2: ahorro de batería activo (Samsung), 1 cierre congelada; «No volver a mostrar»
   const B = await boot('B', { battery: false }, [ex(2 * H, 14, 'congelada por el sistema')]);
@@ -75,7 +75,7 @@ const card = (p) => { const c = $(p, '#nexo-sleep-card'); return c ? { cause: c.
   click(B, $(B, '#nexo-sleep-never')); await sleep(100);
   B.win.localStorage.setItem('nexo_sleep_at_kill', String(NOW - 30 * H)); // «ya pasó el día»
   r.S2_nunca_mas = (await check(B)) === null && !card(B);
-  r.S2_ok = r.S2_mostro === 'kill' && !!c2 && /cerró NEXO hoy/.test(c2.body) && /congel/.test(c2.body) && /ahorro de batería/.test(c2.tip) && c2.go === 'Quitar ahorro' && r.S2_abrio === 'battery' && r.S2_nunca_mas;
+  r.S2_ok = r.S2_mostro === 'kill' && !!c2 && /cerró Nexbeat hoy/.test(c2.body) && /congel/.test(c2.body) && /ahorro de batería/.test(c2.tip) && c2.go === 'Quitar ahorro' && r.S2_abrio === 'battery' && r.S2_nunca_mas;
 
   // S3: quitada de recientes
   const C = await boot('C', { battery: true }, [ex(3 * H, 10, 'cerrada por el usuario (forzar cierre o recientes)')]);

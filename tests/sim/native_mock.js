@@ -625,7 +625,7 @@ class NativePhone {
   _notifyMsg(info, flags) {
     if (this._mutedInfo(info)) return; // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso
     const gname = this._groupName(info.group), who = this._notifName(info.from);
-    if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'NEXO' ? who + ': Mensaje nuevo' : '', flags);
+    if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': Mensaje nuevo' : '', flags);
     else this._postNotif(info.from, who, info.msgId, '', flags);
   }
   // Kotlin 3219 (MutedChats.silences): el chat del aviso (el grupo si se conoce su nombre, si no quien lo manda) está silenciado
@@ -638,7 +638,7 @@ class NativePhone {
     if (on) this.mutedSkips = (this.mutedSkips || 0) + 1;
     return on;
   }
-  _notifName(nx) { const c = this.netBg && (this.netBg.contacts || []).find((x) => String(x.nx || '').toLowerCase() === nx); return (c && c.name) || 'NEXO'; }
+  _notifName(nx) { const c = this.netBg && (this.netBg.contacts || []).find((x) => String(x.nx || '').toLowerCase() === nx); return (c && c.name) || 'Nexbeat'; }
   static whatText(w) { return ({ image: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Nota de voz', call: '📞 Llamada entrante', text: '' })[w] ?? '📎 Archivo'; }
   // Kotlin 2760 backgroundNotify: app en segundo plano (puede estar congelada): si a los 4 s la app no avisó, avisa el nativo
   // Kotlin 2A (BgInbox.sealCheck): true / false (tenemos su clave y el sello falta o no cuadra) / null (sin clave)
@@ -693,8 +693,8 @@ class NativePhone {
       }
       else if (silent) { /* 3086: chat abierto en un parpadeo: sin aviso */ }
       else if (this._mutedInfo(info)) { /* 3219: chat silenciado: sin aviso */ }
-      else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = NativePhone.whatText(info.what); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'NEXO' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true }); }
-      else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'NEXO', info.msgId, NativePhone.whatText(info.what), { bg: true });
+      else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = NativePhone.whatText(info.what); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true }); }
+      else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, NativePhone.whatText(info.what), { bg: true });
     }, 4000);
   }
   // #87 (C1, 2777): confirmación de ENTREGA firmada al emisor (el mensaje ya está a salvo aquí). La usan el modo cerrado
@@ -867,7 +867,7 @@ class NativePhone {
     if (!this.bgInbox) this.bgInbox = [];
     const notify = (text) => {
       if (info.quiet) return;
-      this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'NEXO', info.msgId, text, { closed: true });
+      this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, text, { closed: true });
     };
     if (info.kind === 'MESSAGE') {
       this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
@@ -878,7 +878,7 @@ class NativePhone {
     } else if (info.kind === 'RECEIPT') this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
     else if (info.kind === 'NOTIFY_ONLY' && info.what === 'call') this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true });
     else if (info.kind === 'NOTIFY_ONLY' && this._mutedInfo(info)) { /* Kotlin 3219: chat silenciado: sin aviso */ }
-    else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = NativePhone.whatText(info.what); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'NEXO' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true }); }
+    else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = NativePhone.whatText(info.what); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true }); }
     else if (info.kind === 'NOTIFY_ONLY') notify(NativePhone.whatText(info.what));
   }
 

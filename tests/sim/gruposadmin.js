@@ -152,7 +152,7 @@ const check = (p, sel) => { const cb = q(p, sel); if (cb) { cb.checked = true; c
   await openChatWith(A, '👥 Equipo'); await sleep(600);
   { const f = q(A, '.msg-group-from[data-nx="' + id(B) + '"] .msg-group-sender');
     if (f) { click(A.win, f); await sleep(300); }
-    r.A_toca_remitente_abre_tarjeta = !!f && !!q(A, '#nexo-member-card .mcard-msg') && ((q(A, '#nexo-member-card .nx-mcard-id') || {}).textContent || '') === 'NEXO ID: ' + id(B).toUpperCase();
+    r.A_toca_remitente_abre_tarjeta = !!f && !!q(A, '#nexo-member-card .mcard-msg') && ((q(A, '#nexo-member-card .nx-mcard-id') || {}).textContent || '') === 'Nexbeat ID: ' + id(B).toUpperCase();
     const hb = A.win.__nexoHandleBack; r.A_atras_cierra_tarjeta = !!(hb && hb()) && !q(A, '#nexo-member-card') && A.win.document.body.classList.contains('chat-view-active'); }
   await closeChat(A);
 
