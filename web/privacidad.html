@@ -1,0 +1,111 @@
+<!doctype html>
+<!--
+  NEXO — aviso de privacidad (28-11, BORRADOR para que el dueño lo revise; Google Play exige la dirección de una política de
+  privacidad). Se sirve en https://maurizio-bot.github.io/nexo-app/privacidad.html desde la rama gh-pages (fuente aquí).
+  Lo que dice sale del código y de docs/INTERNET.md, docs/FCM.md, docs/CANAL_DIAGNOSTICO.md: si cambia algo de eso, se cambia aquí.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#05060d">
+<link rel="icon" href="logo.png">
+<title>Aviso de privacidad — NEXO</title>
+<style>
+  :root { --bg: #05060d; --muted: rgba(255,255,255,.7); --line: rgba(255,255,255,.12); }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: #fff; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(50vmax 50vmax at -10% -10%, rgba(0,200,255,.18), transparent 60%), radial-gradient(50vmax 50vmax at 110% 110%, rgba(168,85,247,.2), transparent 60%), var(--bg); background-attachment: fixed; }
+  main { max-width: 720px; margin: 0 auto; padding: 22px 16px 56px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: #fff; text-decoration: none; margin-bottom: 28px; }
+  .brand img { width: 36px; height: 36px; border-radius: 10px; }
+  h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.1; letter-spacing: -.8px; margin: 0 0 6px; }
+  .date { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
+  h2 { font-size: 21px; margin: 34px 0 8px; }
+  p, li { color: rgba(255,255,255,.84); }
+  ul { padding-left: 20px; }
+  li { margin: 6px 0; }
+  b { color: #fff; }
+  .sum { border-radius: 20px; padding: 18px 20px; background: linear-gradient(135deg, rgba(0,200,255,.12), rgba(168,85,247,.16)); border: 1px solid rgba(255,255,255,.16); }
+  .sum ul { margin: 6px 0 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 10px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  a { color: #7dd3fc; }
+  footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
+  @media (max-width: 560px) { table, thead, tbody, tr, th, td { display: block; } thead { display: none; } td { border: 0; padding: 2px 0; } tr { border-bottom: 1px solid var(--line); padding: 10px 0; } td:first-child { font-weight: 700; color: #fff; } }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="./"><img src="logo.png" alt="">NEXO</a>
+  <h1>Aviso de privacidad</h1>
+  <p class="date">Última actualización: 28 de noviembre de 2026</p>
+
+  <div class="sum">
+    <b>En pocas palabras</b>
+    <ul>
+      <li>Tus mensajes, fotos y llamadas van <b>cifrados de extremo a extremo</b>: solo tú y quien recibe pueden verlos.</li>
+      <li>No pedimos número de teléfono ni correo. Tu cuenta es un <b>NEXO ID</b> que se crea en tu teléfono.</li>
+      <li>Tus chats se guardan <b>en tu teléfono</b>. NEXO no tiene un servidor con tus conversaciones.</li>
+      <li>Sin publicidad, sin rastreadores y <b>no vendemos ni compartimos datos</b> con fines comerciales.</li>
+    </ul>
+  </div>
+
+  <h2>1. Quién es el responsable</h2>
+  <p>NEXO es una aplicación desarrollada por Maurizio Amistani (en adelante, «nosotros»). Para cualquier pregunta sobre privacidad puedes escribirnos a: <b>[correo de contacto]</b>.</p>
+
+  <h2>2. Qué se guarda en tu teléfono</h2>
+  <p>Tu nombre, tu foto de perfil, tu NEXO ID y tus claves de cifrado, tus contactos, tus mensajes y archivos, tus estados y tus ajustes se guardan en tu propio teléfono. Si borras la app, se borran con ella (salvo lo que tú hayas guardado en la galería).</p>
+
+  <h2>3. Qué sale de tu teléfono y por qué</h2>
+  <p>Para que tus mensajes lleguen por el camino que haya disponible, NEXO usa estos servicios. Ninguno puede leer lo que escribes:</p>
+  <table>
+    <thead><tr><th>Camino o servicio</th><th>Para qué</th><th>Qué puede ver</th></tr></thead>
+    <tbody>
+      <tr><td>Bluetooth, Wi-Fi y Wi-Fi Direct</td><td>Hablar con teléfonos cercanos sin internet, y que tus mensajes puedan pasar por otro NEXO cercano hasta llegar.</td><td>Los teléfonos cercanos con NEXO pueden detectar que hay un NEXO cerca y, si te dejas ver, tu nombre, para que te puedan agregar. Un NEXO que pasa tu mensaje no puede leerlo.</td></tr>
+      <tr><td>Relés públicos de internet (protocolo Nostr: relay.damus.io, nos.lol, relay.primal.net, nostr.mom)</td><td>Entregar mensajes por internet, también si la otra persona tiene la app cerrada.</td><td>Mensajes cifrados que se borran solos (textos hasta 7 días, trozos de archivos 1 día). Ven tu dirección IP y la hora a la que te conectas, pero no el contenido, ni tu NEXO ID, ni con quién hablas. No son de NEXO.</td></tr>
+      <tr><td>Red Tor</td><td>Conexiones directas entre contactos por internet y las vistas previas de enlaces, sin mostrar tu dirección IP.</td><td>Nada del contenido.</td></tr>
+      <tr><td>Avisos para despertar la app (Google Firebase Cloud Messaging y un pequeño servicio de NEXO en Cloudflare)</td><td>Despertar NEXO cuando te llega un mensaje o una llamada con la app cerrada.</td><td>Solo un «toque» de despertar y la dirección de aviso de tu teléfono. Nunca el mensaje.</td></tr>
+      <tr><td>Servidores de conexión de llamadas (STUN de Google y Cloudflare)</td><td>Que dos teléfonos se encuentren para una llamada por internet.</td><td>Tu dirección IP. La llamada va cifrada y no pasa por ellos.</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Diagnóstico automático</h2>
+  <p>Mientras NEXO está en pruebas, la app puede mandar un <b>registro técnico</b> cuando algo falla (por ejemplo, un mensaje que no sale o una conexión que se cae) y un resumen diario de funcionamiento. Sirve solo para encontrar y arreglar fallos.</p>
+  <ul>
+    <li><b>No incluye el contenido de tus mensajes</b>, ni tus fotos o archivos.</li>
+    <li>Sí incluye datos técnicos: modelo y versión del teléfono, versión de NEXO, tipo de red, batería, ajustes de ahorro de energía y eventos de conexión con tus contactos.</li>
+    <li>Va cifrado y solo lo puede abrir el equipo de NEXO. Para analizarlo podemos usar herramientas automáticas, incluidas herramientas de inteligencia artificial.</li>
+    <li>Lo puedes apagar en <b>Ajustes → Diagnóstico y ayuda</b>.</li>
+  </ul>
+
+  <h2>5. Permisos que pide la app</h2>
+  <ul>
+    <li><b>Bluetooth y dispositivos cercanos</b> (y ubicación en versiones antiguas de Android, que la exigen para buscar por Bluetooth): para encontrar y conectar con otros NEXO. NEXO no guarda ni manda tu ubicación por esto.</li>
+    <li><b>Notificaciones</b>: para avisarte de mensajes y llamadas.</li>
+    <li><b>Micrófono y cámara</b>: solo para notas de voz, llamadas, videollamadas, fotos y vídeos, cuando tú los usas.</li>
+    <li><b>Fotos y vídeos</b>: para que elijas qué mandar desde tu galería y para guardar lo que recibes.</li>
+    <li><b>Ubicación</b>: también la usa Android para buscar teléfonos por Bluetooth y Wi-Fi Direct; NEXO solo la manda cuando tú decides compartir tu ubicación con un contacto. </li>
+    <li><b>Funcionar en segundo plano</b>: para recibir mensajes y llamadas con la app cerrada.</li>
+  </ul>
+
+  <h2>6. Fénix y cambio de teléfono</h2>
+  <p>Si activas Fénix, partes cifradas de tu respaldo se guardan en los teléfonos de los contactos que tú eliges como guardianes. Ninguno puede abrirlas por sí solo. «Pasar mi cuenta» copia tu cuenta de un teléfono a otro directamente, por tu Wi-Fi, sin pasar por ningún servidor.</p>
+
+  <h2>7. Menores de edad</h2>
+  <p>NEXO no está dirigida a menores de 13 años (o la edad mínima que marque la ley de tu país).</p>
+
+  <h2>8. Tus derechos</h2>
+  <p>Como tus datos están en tu teléfono, tú controlas casi todo: puedes borrar mensajes, chats y contactos, apagar el diagnóstico automático o borrar la app. Para cualquier otra solicitud (acceso, rectificación, cancelación u oposición), escríbenos al correo de arriba.</p>
+
+  <h2>9. Cambios</h2>
+  <p>Si cambiamos este aviso, publicaremos la nueva versión aquí con su fecha, y te lo diremos en la app si el cambio es importante.</p>
+
+  <footer>© 2026 Maurizio Amistani · <a href="./">Inicio</a></footer>
+</main>
+</body>
+</html>

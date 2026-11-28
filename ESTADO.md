@@ -21,6 +21,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **28-11 México (Opus) — WEB (pulido, pedido del dueño):** `web/index.html` (portada nueva), `web/privacidad.html` (aviso de privacidad,
+  BORRADOR: falta el correo de contacto del dueño y su visto bueno), `web/i.html` con estilo NEXO, `web/logo.png`. En NEXOCHAT; **SIN
+  publicar en gh-pages** hasta el OK del dueño (copiar web/* a la rama gh-pages). Plan de pulido acordado: después, revisión visual con
+  capturas de las pantallas nuevas, pantallas vacías/errores, pistas en el momento; ficha de Google Play. Todo a la PRÓXIMA APK.
 - **28-11 México (Opus) — GUÍA DE BIENVENIDA REHECHA (pedido del dueño: «muy fea, no ayuda»), en NEXOCHAT con [skip ci]: va en la PRÓXIMA APK.**
   `src/ui/welcome_guide.js`: 10 pasos con escena animada (CSS) y color propio, consejos cortos con icono, barra de progreso tocable,
   «Saltar» siempre visible, deslizar/flechas; al cerrar (Saltar o ¡Empezar!) tarjeta «¿La necesitas otra vez?» con Ajustes → Diagnóstico y

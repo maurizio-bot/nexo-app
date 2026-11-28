@@ -11,38 +11,40 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Invitación a NEXO</title>
 <style>
-  :root { --bg: #f4f6f8; --card: #ffffff; --text: #14181d; --muted: #5b6672; --accent: #2f6fed; --accent-text: #ffffff; --line: #dde3ea; --bad: #b3261e; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0e1216; --card: #171c22; --text: #e8edf2; --muted: #9aa6b2; --accent: #5b8ff9; --accent-text: #0b0f14; --line: #2a323b; --bad: #f2b8b5; }
-  }
+  :root { --bg: #05060d; --card: rgba(255,255,255,.05); --text: #ffffff; --muted: rgba(255,255,255,.66); --line: rgba(255,255,255,.12); --bad: #fda4af; --a: #00c8ff; --b: #a855f7; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 440px; margin: 0 auto; padding: 32px 16px 48px; }
-  .brand { font-weight: 800; letter-spacing: .18em; font-size: 15px; color: var(--muted); margin-bottom: 20px; }
-  h1 { font-size: 26px; line-height: 1.25; margin: 0 0 8px; }
+  html { background: var(--bg); }
+  body { margin: 0; min-height: 100vh; color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden;
+    background: radial-gradient(60vmax 60vmax at -10% -10%, rgba(0,200,255,.28), transparent 60%), radial-gradient(60vmax 60vmax at 110% 110%, rgba(168,85,247,.30), transparent 60%), var(--bg); }
+  main { max-width: 440px; margin: 0 auto; padding: 28px 16px 48px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; margin-bottom: 28px; }
+  .brand .mk { display: inline-block; width: 40px; height: 40px; border-radius: 12px; background: #0b0d18 url(logo.png) center/cover no-repeat; box-shadow: 0 0 24px rgba(0,200,255,.45); }
+  h1 { font-size: 30px; line-height: 1.15; letter-spacing: -.5px; margin: 0 0 10px; background: linear-gradient(90deg,#fff 30%,#7dd3fc 70%,#c4b5fd); -webkit-background-clip: text; background-clip: text; color: transparent; }
   p { margin: 0 0 16px; }
   .sub { color: var(--muted); }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; margin: 24px 0; }
-  .who { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
-  .id { font: 600 20px/1.3 ui-monospace, "Roboto Mono", monospace; letter-spacing: .04em; word-break: break-all; }
-  .btn { display: block; width: 100%; text-align: center; text-decoration: none; border: 0; border-radius: 12px; padding: 14px 16px; font-family: inherit; font-size: 17px; font-weight: 600; line-height: 1.2; cursor: pointer; }
-  .primary { background: var(--accent); color: var(--accent-text); margin-top: 20px; }
-  .secondary { background: transparent; color: var(--accent); border: 1px solid var(--line); margin-top: 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; margin: 24px 0; backdrop-filter: blur(10px); }
+  .who { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .id { font: 700 22px/1.3 ui-monospace, "Roboto Mono", monospace; letter-spacing: .05em; word-break: break-all; }
+  .btn { display: block; width: 100%; text-align: center; text-decoration: none; border: 0; border-radius: 16px; padding: 15px 16px; font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1.2; cursor: pointer; }
+  .primary { background: linear-gradient(135deg, var(--a), var(--b)); color: #fff; margin-top: 20px; box-shadow: 0 10px 30px rgba(0,200,255,.28), 0 4px 14px rgba(168,85,247,.32); }
+  .secondary { background: rgba(255,255,255,.06); color: #fff; border: 1px solid var(--line); margin-top: 12px; }
   .steps { font-size: 15px; color: var(--muted); }
-  .code { display: block; font: 600 17px/1.4 ui-monospace, "Roboto Mono", monospace; background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; margin: 8px 0 0; word-break: break-all; user-select: all; }
+  .steps b { color: #fff; }
+  .code { display: block; font: 600 17px/1.4 ui-monospace, "Roboto Mono", monospace; color: #fff; background: rgba(0,0,0,.35); border: 1px dashed rgba(255,255,255,.25); border-radius: 12px; padding: 10px 12px; margin: 8px 0 0; word-break: break-all; user-select: all; }
   .note { font-size: 13px; color: var(--muted); }
+  .note a { color: #7dd3fc; }
   .bad { color: var(--bad); }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <main>
-  <div class="brand">NEXO</div>
+  <div class="brand"><span class="mk" aria-hidden="true"></span>NEXO</div>
 
   <section id="ok" hidden>
     <h1>Te invitaron a NEXO</h1>
@@ -64,7 +66,7 @@
     <p class="sub">Pide a quien te invitó que te lo mande de nuevo.</p>
   </section>
 
-  <p class="note">El código va después de «#» en la dirección: no se manda a ningún servidor. Esta página no guarda nada ni usa rastreadores.</p>
+  <p class="note">El código va después de «#» en la dirección: no se manda a ningún servidor. Esta página no guarda nada ni usa rastreadores. <a href="privacidad.html">Privacidad</a> · <a href="./">¿Qué es NEXO?</a></p>
 </main>
 <script>
 (function () {
