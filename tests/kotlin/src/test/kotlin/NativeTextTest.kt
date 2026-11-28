@@ -24,11 +24,11 @@ class NativeTextTest {
     @Test fun espanolComoAntes() {
         assertEquals("Mensaje nuevo", NativeText.t("es", "msg_new"))
         assertEquals("3 mensajes nuevos", NativeText.t("es", "msg_new_n", "n" to 3))
-        assertEquals("Hay una versión nueva de NEXO (3064)", NativeText.t("es", "upd_title", "b" to 3064))
+        assertEquals("Hay una versión nueva de Nexbeat (3064)", NativeText.t("es", "upd_title", "b" to 3064))
         assertEquals("Toca «Actualizar» para instalarla (25 MB)", NativeText.t("es", "upd_text", "mb" to " (25 MB)"))
         assertEquals("Toca «Actualizar» para instalarla", NativeText.t("es", "upd_text", "mb" to ""))
-        assertEquals("Videollamada entrante · NEXO", NativeText.t("es", "vcall_in_nexo"))
-        assertEquals("Puede haber mensajes nuevos: abre NEXO", NativeText.t("es", "fcm_maybe"))
+        assertEquals("Videollamada entrante · Nexbeat", NativeText.t("es", "vcall_in_nexo"))
+        assertEquals("Puede haber mensajes nuevos: abre Nexbeat", NativeText.t("es", "fcm_maybe"))
         assertEquals("📎 Archivo", NativeText.t("es", "msg_file"))
     }
 
@@ -36,7 +36,7 @@ class NativeTextTest {
         assertEquals("Nuovo messaggio", NativeText.t("it", "msg_new"))
         assertEquals("New message", NativeText.t("en-US", "msg_new"))
         assertEquals("2 novas mensagens", NativeText.t("pt", "msg_new_n", "n" to 2))
-        assertEquals("Appel vidéo entrant · NEXO", NativeText.t("fr", "vcall_in_nexo"))
+        assertEquals("Appel vidéo entrant · Nexbeat", NativeText.t("fr", "vcall_in_nexo"))
         assertEquals("Mensaje nuevo", NativeText.t("de", "msg_new"))
         assertEquals("Mensaje nuevo", NativeText.t(null, "msg_new"))
         assertEquals("clave_que_no_existe", NativeText.t("it", "clave_que_no_existe"))

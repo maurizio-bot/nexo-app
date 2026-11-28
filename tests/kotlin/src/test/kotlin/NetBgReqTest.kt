@@ -102,11 +102,11 @@ class NetBgReqTest {
             while (got.size < 5 && System.currentTimeMillis() - t0 < 15000) Thread.sleep(100)
             Thread.sleep(1000)
             assertEquals(listOf(
-                "nxaaaaaaaa|req|Luis||NOTIFY|Luis (NXAAAAAAAA) quiere agregarte en NEXO",
+                "nxaaaaaaaa|req|Luis||NOTIFY|Luis (NXAAAAAAAA) quiere agregarte en Nexbeat",
                 "nxeeeeeeee|req|ana  lópez|Ana López|NOTIFY|⚠ NXEEEEEEEE usa el nombre de tu contacto Ana López y quiere agregarte: puede ser un impostor",
-                "nxdddddddd|acc|Dora||NOTIFY|Dora (NXDDDDDDDD) aceptó tu solicitud: confírmala en NEXO",
-                "nxffffffff|req|Fito||GROUP|Fito (NXFFFFFFFF) quiere agregarte en NEXO",
-                "nxaaaaaaaa|req|Luis||SAME_SENDER|Luis (NXAAAAAAAA) quiere agregarte en NEXO",
+                "nxdddddddd|acc|Dora||NOTIFY|Dora (NXDDDDDDDD) aceptó tu solicitud: confírmala en Nexbeat",
+                "nxffffffff|req|Fito||GROUP|Fito (NXFFFFFFFF) quiere agregarte en Nexbeat",
+                "nxaaaaaaaa|req|Luis||SAME_SENDER|Luis (NXAAAAAAAA) quiere agregarte en Nexbeat",
             ), got.toList())
             assertTrue(logs.any { it == "Solicitud de nxcccccccc: ya es contacto: sin aviso" }, "registro: $logs")
             assertFalse(logs.any { it.contains("Luis") || it.contains("Dora") }, "el registro no lleva el contenido (nombres)")
