@@ -1,0 +1,134 @@
+<!doctype html>
+<!--
+  Nexbeat (antes NEXO) — portada pública (28-11, pedido del dueño: «la página en GitHub»). Se sirve en https://maurizio-bot.github.io/nexo-app/
+  desde la rama gh-pages (copia de web/; fuente aquí). Sin scripts de fuera, sin rastreadores, sin fuentes externas.
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Nexbeat: mensajes y llamadas aunque no haya señal. Bluetooth, Wi-Fi, Wi-Fi Direct o internet: si un camino falla, usa otro. Cifrado de extremo a extremo y sin número de teléfono.">
+<meta name="theme-color" content="#05060d">
+<link rel="icon" href="logo.png">
+<title>Nexbeat — Todos para uno</title>
+<style>
+  :root { --bg: #05060d; --text: #fff; --muted: rgba(255,255,255,.68); --line: rgba(255,255,255,.12); --card: rgba(255,255,255,.05); --a: #2f7bff; --b: #8a3dff; }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); scroll-behavior: smooth; }
+  body { margin: 0; color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; background: var(--bg); }
+  .aur { position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background: radial-gradient(55vmax 55vmax at -10% -15%, rgba(47,123,255,.26), transparent 60%), radial-gradient(55vmax 55vmax at 110% 115%, rgba(138,61,255,.28), transparent 60%); }
+  .herobg { position: absolute; left: 0; right: 0; top: 0; height: 920px; z-index: 0; pointer-events: none;
+    background: linear-gradient(90deg, #05060d 0%, rgba(5,6,13,.85) 30%, rgba(5,6,13,0) 62%), linear-gradient(0deg, #05060d 0%, rgba(5,6,13,0) 30%), url(fondo.jpg) right -80px center/auto 100% no-repeat; }
+  @media (max-width: 760px) { .herobg { height: 640px; background: linear-gradient(0deg, #05060d 8%, rgba(5,6,13,.55) 55%, rgba(5,6,13,.15) 100%), url(fondo.jpg) 62% 0/auto 100% no-repeat; } }
+  .wrap { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 0 16px; }
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: #fff; text-decoration: none; }
+  .brand img { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 0 22px rgba(47,123,255,.45); }
+  nav a.l { color: var(--muted); text-decoration: none; font-size: 14px; margin-left: 16px; }
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding: 48px 0 56px; }
+  .kick { color: #ff6a4d !important; border-color: rgba(255,35,1,.45) !important; display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; margin-bottom: 18px; }
+  h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1.02; letter-spacing: -1.5px; margin: 0 0 18px; }
+  .g { background: linear-gradient(90deg, #7fa8ff, #b99bff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 520px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn { display: inline-block; padding: 15px 22px; border-radius: 16px; font-weight: 800; text-decoration: none; color: #fff; background: linear-gradient(135deg, var(--a), var(--b)); box-shadow: 0 10px 30px rgba(47,123,255,.25), 0 4px 14px rgba(138,61,255,.3); }
+  .soon { font-size: 14px; color: var(--muted); }
+  /* escena: el mensaje que salta */
+  .scene { position: relative; height: 320px; }
+  .orbit { position: absolute; left: 50%; top: 50%; width: 270px; height: 270px; margin: -135px; border-radius: 50%; border: 1px dashed rgba(255,255,255,.18); animation: spin 22s linear infinite; }
+  .orbit b { position: absolute; width: 52px; height: 52px; margin: -26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); animation: spin 22s linear infinite reverse; }
+  .orbit b:nth-child(1) { left: 50%; top: 0; } .orbit b:nth-child(2) { left: 100%; top: 50%; } .orbit b:nth-child(3) { left: 50%; top: 100%; } .orbit b:nth-child(4) { left: 0; top: 50%; }
+  .core { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; border-radius: 34px; background: #000 url(logo.png) center/cover no-repeat; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 0 70px rgba(47,123,255,.45); animation: breath 3.2s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes breath { 50% { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 0 90px rgba(138,61,255,.55); } }
+  section { padding: 44px 0; }
+  h2 { font-size: clamp(26px, 4.5vw, 38px); letter-spacing: -.6px; line-height: 1.1; margin: 0 0 12px; }
+  .sec-lead { color: var(--muted); font-size: 17px; margin: 0 0 28px; max-width: 640px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 20px; }
+  .card .ic { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 12px; background: linear-gradient(135deg, var(--a), var(--b)); }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .route { border-radius: 16px; padding: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.04); }
+  .route b { display: block; font-size: 15px; margin: 6px 0 2px; }
+  .route span { color: var(--muted); font-size: 13.5px; }
+  .route .e { font-size: 24px; }
+  .band { border-radius: 24px; padding: 28px 22px; background: linear-gradient(135deg, rgba(47,123,255,.14), rgba(138,61,255,.18)); border: 1px solid rgba(255,255,255,.16); }
+  .checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .checks li { padding-left: 30px; position: relative; color: rgba(255,255,255,.86); }
+  .checks li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
+  footer { padding: 36px 0 48px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); margin-top: 24px; }
+  footer a { color: #7fa8ff; }
+  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; padding-top: 24px; } .scene { height: 290px; order: -1; } nav a.l { display: none; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="aur"></div>
+<div class="herobg" aria-hidden="true"></div>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="./"><img src="logo.png" alt="">Nexbeat</a>
+    <div><a class="l" href="#caminos">Caminos</a><a class="l" href="#privacidad">Privacidad</a><a class="l" href="privacidad.html">Política de privacidad</a></div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <span class="kick">Todos para uno</span>
+      <h1>Nunca te quedas <span class="g">sin camino.</span></h1>
+      <p class="lead">Mensajes, fotos y llamadas aunque no haya señal. Nexbeat usa Bluetooth, Wi-Fi, Wi-Fi Direct o internet, y si un camino falla, busca otro. Sin número de teléfono y cifrado de extremo a extremo.</p>
+      <div class="cta"><a class="btn" href="#caminos">Cómo funciona</a><span class="soon">Próximamente en Google Play</span></div>
+    </div>
+    <div class="scene" aria-hidden="true"></div>
+  </header>
+
+  <section id="caminos">
+    <h2>Todos los <span class="g">caminos</span>, en una sola app</h2>
+    <p class="sec-lead">WhatsApp necesita internet. Nexbeat no se rinde: elige solo el mejor camino en cada momento, también en el metro, en un festival lleno o donde no hay cobertura.</p>
+    <div class="routes">
+      <div class="route"><div class="e">📶</div><b>Bluetooth</b><span>Con quien está cerca, sin internet ni datos.</span></div>
+      <div class="route"><div class="e">🛜</div><b>Wi-Fi y Wi-Fi Direct</b><span>Rápido en la misma red, y archivos grandes de teléfono a teléfono.</span></div>
+      <div class="route"><div class="e">🌐</div><b>Internet</b><span>Para quien está lejos, aunque tenga la app cerrada.</span></div>
+      <div class="route"><div class="e">🦘</div><b>Salto por otro Nexbeat</b><span>Tu mensaje puede pasar por otro Nexbeat cercano hasta llegar.</span></div>
+      <div class="route"><div class="e">🤝</div><b>Internet prestado</b><span>Si tú no tienes señal, un Nexbeat cercano que sí tenga la comparte.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Todo lo que esperas de un chat</h2>
+    <p class="sec-lead">Y un poco más.</p>
+    <div class="grid">
+      <div class="card"><div class="ic">💬</div><h3>Chats y grupos</h3><p>Fotos, vídeos, archivos, ubicación, notas de voz, encuestas, reacciones y respuestas.</p></div>
+      <div class="card"><div class="ic">📞</div><h3>Llamadas y videollamadas</h3><p>Uno a uno o en grupo, también desde la pantalla de bloqueo.</p></div>
+      <div class="card"><div class="ic">📸</div><h3>Estados</h3><p>Comparte tu día con texto, foto, audio o vídeo, y elige quién lo ve.</p></div>
+      <div class="card"><div class="ic">⏳</div><h3>Mensajes temporales</h3><p>Se borran solos de los dos teléfonos, y las fotos de «ver una vez».</p></div>
+      <div class="card"><div class="ic">🔥</div><h3>Fénix</h3><p>Recupera tu cuenta si pierdes el teléfono, con ayuda de tus contactos de confianza.</p></div>
+      <div class="card"><div class="ic">🎨</div><h3>Hazla tuya</h3><p>Fondos, color de burbujas, estilo y letra.</p></div>
+    </div>
+  </section>
+
+  <section id="privacidad">
+    <div class="band">
+      <h2>Privada <span class="g">de verdad</span></h2>
+      <p class="sec-lead">Tus mensajes son tuyos. No hay publicidad ni rastreadores, y no se venden datos.</p>
+      <ul class="checks">
+        <li>Cifrado de extremo a extremo: solo tú y quien recibe pueden leerlo.</li>
+        <li>Sin número de teléfono ni correo: tu cuenta es un Nexbeat ID.</li>
+        <li>Tus chats se guardan en tu teléfono, no en un servidor de Nexbeat.</li>
+        <li>Puedes bloquear la app con huella o PIN y verificar a tus contactos con un QR.</li>
+      </ul>
+      <p style="margin:18px 0 0"><a href="privacidad.html" style="color:#7fa8ff">Lee la política de privacidad completa →</a></p>
+    </div>
+  </section>
+
+  <footer>
+    © 2026 MauBot. Todos los derechos reservados. · <a href="privacidad.html">Política de privacidad</a><br>
+    Esta página no usa cookies ni rastreadores.
+  </footer>
+</div>
+</body>
+</html>
