@@ -20,6 +20,9 @@
   body { margin: 0; color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; background: var(--bg); }
   .aur { position: fixed; inset: 0; pointer-events: none; z-index: 0;
     background: radial-gradient(55vmax 55vmax at -10% -15%, rgba(47,123,255,.26), transparent 60%), radial-gradient(55vmax 55vmax at 110% 115%, rgba(138,61,255,.28), transparent 60%); }
+  .herobg { position: absolute; left: 0; right: 0; top: 0; height: 920px; z-index: 0; pointer-events: none;
+    background: linear-gradient(90deg, #05060d 0%, rgba(5,6,13,.85) 30%, rgba(5,6,13,0) 62%), linear-gradient(0deg, #05060d 0%, rgba(5,6,13,0) 30%), url(fondo.jpg) right -80px center/auto 100% no-repeat; }
+  @media (max-width: 760px) { .herobg { height: 640px; background: linear-gradient(0deg, #05060d 8%, rgba(5,6,13,.55) 55%, rgba(5,6,13,.15) 100%), url(fondo.jpg) 62% 0/auto 100% no-repeat; } }
   .wrap { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 0 16px; }
   nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: #fff; text-decoration: none; }
@@ -66,6 +69,7 @@
 </head>
 <body>
 <div class="aur"></div>
+<div class="herobg" aria-hidden="true"></div>
 <div class="wrap">
   <nav>
     <a class="brand" href="./"><img src="logo.png" alt="">Nexbeat</a>
@@ -79,10 +83,7 @@
       <p class="lead">Mensajes, fotos y llamadas aunque no haya señal. Nexbeat usa Bluetooth, Wi-Fi, Wi-Fi Direct o internet, y si un camino falla, busca otro. Sin número de teléfono y cifrado de extremo a extremo.</p>
       <div class="cta"><a class="btn" href="#caminos">Cómo funciona</a><span class="soon">Próximamente en Google Play</span></div>
     </div>
-    <div class="scene" aria-hidden="true">
-      <div class="orbit"><b>📶</b><b>🛜</b><b>🌐</b><b>📱</b></div>
-      <div class="core"></div>
-    </div>
+    <div class="scene" aria-hidden="true"></div>
   </header>
 
   <section id="caminos">
