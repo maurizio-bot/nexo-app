@@ -1784,6 +1784,14 @@
    "sintoma": "resumen_diario (27-11), build 3172",
    "categoria": "Resumen diario (informativo)",
    "causa": "no es un fallo (1 enviado, 1 ✓✓ por internet 0,7 s)"
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "15:03",
+   "nx": "nx1l87f8a0",
+   "sintoma": "resumen_diario (27-11), build 3172",
+   "categoria": "Resumen diario (informativo)",
+   "causa": "no es un fallo (1 enviado, 1 ✓✓ por internet 0,7 s); relé inestable apartado ×3 (externo)"
   }
  ]
 }
