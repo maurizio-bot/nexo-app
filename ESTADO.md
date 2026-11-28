@@ -21,6 +21,11 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **28-11 México (Opus) — GUÍA DE BIENVENIDA REHECHA (pedido del dueño: «muy fea, no ayuda»), en NEXOCHAT con [skip ci]: va en la PRÓXIMA APK.**
+  `src/ui/welcome_guide.js`: 10 pasos con escena animada (CSS) y color propio, consejos cortos con icono, barra de progreso tocable,
+  «Saltar» siempre visible, deslizar/flechas; al cerrar (Saltar o ¡Empezar!) tarjeta «¿La necesitas otra vez?» con Ajustes → Diagnóstico y
+  ayuda → Guía de bienvenida y «Entendido». Textos viejos borrados de los 5 idiomas (los nuevos, solo español). Ojo: `critical.css` esconde
+  toda clase/ID que contenga «log», «debug», «toast» o «rem-» (por eso el logo va en `.wel-mark`). Prueba `welcome.js` ampliada.
 - **SIGUIENTE TEMA (pedido del dueño 28-11 06:20, sesión nueva): DIAGNÓSTICOS COMPLETOS.** Dueño: «el diagnóstico debe salir completo,
   no debes tener dudas sobre un diagnóstico». PORQUÉ: sin contexto (red, señal, a quién) no se puede explicar un fallo; el 27-11 él solo
   tenía datos móviles con muy mala señal y el diagnóstico no lo decía. Qué falta (visto en el diag. S24 3172 de 05:59):

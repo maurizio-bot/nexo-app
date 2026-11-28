@@ -206,12 +206,6 @@ export default {
   dir_w: "oeste",
   dir_nw: "noroeste",
   // 28-11 (Opus): estados privados, deslizar para actualizar, mensajes temporales, encuestas y guía al día
-  welcome_sm_title: "Suas mensagens",
-  welcome_sm_body: "<b>Deslize</b> uma mensagem para responder. <b>Segure</b> para reagir, editar (15 min), encaminhar, selecionar várias, favoritar, fixar ou apagar. <b>Dois toques</b> põem ❤️. Ao revisar uma foto ou vídeo, o olho <b>«1»</b> envia para ver uma só vez. Tocando na foto no alto: buscar, favoritas, <b>mensagens temporárias</b> e silenciar.",
-  welcome_sc_title: "Também sem internet",
-  welcome_sc_body: "Toque no <b>símbolo ao lado do nome</b> da conversa e ele diz por onde vai: Wi-Fi, internet, Bluetooth, <b>salto</b> por outro NEXO ou <b>internet emprestada</b> de um NEXO por perto. Arquivos grandes vão por <b>Wi-Fi Direct</b>. No meio de muita gente, no menu da conversa (toque na foto) você pode <b>achar a pessoa</b>.",
-  welcome_sa_title: "Do seu jeito",
-  welcome_sa_body: "Segure um espaço vazio (a lista, uma conversa, o Perfil) para trocar o <b>fundo</b>. Em <b>Ajustes → Aparência</b> você escolhe cor dos balões, estilo e letra. A <b>engrenagem</b> no alto abre os Ajustes, e este guia está em Ajustes → Diagnóstico e ajuda.",
   chat_pull_refresh: "Atualizando a conversa…",
   dsp_title: "Mensagens temporárias",
   dsp_note: "As novas mensagens desta conversa se apagam sozinhas dos dois celulares ao fim do prazo.",

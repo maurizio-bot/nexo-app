@@ -1,7 +1,7 @@
 // #dueño 05-11: guía de bienvenida la PRIMERA vez (welcome_guide.js) — una pantalla con diapositivas que explica lo
 // básico (qué es NEXO, agregar un contacto, mandar un mensaje) y, al terminar, enlaza con el aviso de batería de siempre.
 // Escenarios (cada uno un teléfono que arranca; no hablan entre sí):
-//   N (nuevo): SALE la guía (10 diapositivas desde el 28-11: la guía al día con todas las funciones, «Atrás» off y «Saltar» en la 1ª). Avanzar con «Siguiente» hasta la última
+//   N (nuevo): SALE la guía (10 pasos con escena animada desde el 28-11; «Atrás» off y «Saltar» en la 1ª; al cerrar, tarjeta de dónde volver a verla). Avanzar con «Siguiente» hasta la última
 //      («Empezar») → cierra, marca nexo_welcome_done y RECIÉN AHÍ sale el aviso de batería (el encadenado onDone).
 //   S (saltar): SALE la guía; «Saltar» la cierra de una, marca el flag y también enlaza con el aviso de batería.
 //   A (ya vista): con nexo_welcome_done='1' y batería ya exenta → NO sale sola; «Ver la guía otra vez» (force) la reabre.
@@ -64,9 +64,15 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.N_aviso_bateria_aun_no = !$(N, 'nexo-bat-allow'); // la guía va ANTES del aviso de batería
   // avanzar: Siguiente ×6 → última (botón «Empezar»)
   for (let k = 0; k < 9; k++) { click(N.win, $(N, 'nexo-welcome-next')); await sleep(120); }
-  r.N_ultima_es_empezar = txt(N, 'nexo-welcome-next') === 'Empezar';
+  r.N_ultima_es_empezar = /Empezar/.test(txt(N, 'nexo-welcome-next'));
+  // 28-11 (dueño): cada paso con su escena animada y consejos cortos (no un párrafo)
+  r.N_escena_y_consejos = !!qs(N, '#nexo-welcome-overlay .wel-scene .sc') && N.win.document.querySelectorAll('#nexo-welcome-overlay .wel-tip').length >= 2;
   r.N_saltar_oculto_en_ultima = (() => { const sk = $(N, 'nexo-welcome-skip'); return !!sk && sk.style.visibility === 'hidden'; })();
-  click(N.win, $(N, 'nexo-welcome-next')); // Empezar → cierra
+  click(N.win, $(N, 'nexo-welcome-next')); // ¡Empezar! → ANTES de cerrarse, la tarjeta de dónde volver a verla (dueño 28-11)
+  r.N_tarjeta_donde_verla = await wait(() => !!$(N, 'nexo-welcome-outro'), 5) &&
+    /Diagnóstico y ayuda/.test(txt(N, 'nexo-welcome-outro')) && /Guía de bienvenida/.test(txt(N, 'nexo-welcome-outro')) && !!$(N, 'nexo-welcome-overlay');
+  r.N_bateria_no_antes_de_entendido = !$(N, 'nexo-bat-allow');
+  click(N.win, $(N, 'nexo-welcome-outro-ok')); // Entendido → cierra
   r.N_cierra = await wait(() => !$(N, 'nexo-welcome-overlay'), 10);
   r.N_marca_vista = (() => { try { return N.win.localStorage.getItem('nexo_welcome_done') === '1'; } catch (e) { return false; } })();
   // 26-11 (dueño): instalación nueva y sin contactos → la batería ESPERA al primer contacto agregado; entonces sale
@@ -76,7 +82,12 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
 
   // S: saltar — «Saltar» cierra la guía de una, marca el flag y también enlaza con el aviso de batería
   r.S_sale_guia = await wait(() => !!$(S, 'nexo-welcome-overlay'), 20);
+  // 28-11: flechas del teclado (como deslizar) avanzan y vuelven
+  S.win.document.dispatchEvent(new S.win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  r.S_avanza_con_flecha = /^2 \//.test(((qs(S, '#nexo-welcome-overlay .wel-kicker') || {}).textContent || '').trim());
   click(S.win, $(S, 'nexo-welcome-skip'));
+  r.S_saltar_avisa_donde = await wait(() => !!$(S, 'nexo-welcome-outro'), 5) && /Diagnóstico y ayuda/.test(txt(S, 'nexo-welcome-outro'));
+  click(S.win, $(S, 'nexo-welcome-outro-ok'));
   r.S_cierra = await wait(() => !$(S, 'nexo-welcome-overlay'), 10);
   r.S_marca_vista = (() => { try { return S.win.localStorage.getItem('nexo_welcome_done') === '1'; } catch (e) { return false; } })();
   r.S_bateria_espera = !(await wait(() => !!$(S, 'nexo-bat-allow'), 6));
@@ -88,6 +99,8 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   try { A.win.NEXO_welcome({ force: true }); } catch (e) {}
   r.A_force_reabre = await wait(() => !!$(A, 'nexo-welcome-overlay'), 6);
   click(A.win, $(A, 'nexo-welcome-skip'));
+  await wait(() => !!$(A, 'nexo-welcome-outro'), 5);
+  click(A.win, $(A, 'nexo-welcome-outro-ok'));
   r.A_force_cierra = await wait(() => !$(A, 'nexo-welcome-overlay'), 10);
 
   // G: teléfono NUEVO del todo (#dueño 06-11) — ANTES de la guía sale la pantalla OBLIGATORIA del nombre: avisa que NO se
@@ -111,8 +124,8 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.N_sale_guia && r.N_diez_diapositivas && r.N_primera_es_bienvenida && r.N_atras_desactivado_en_1a &&
-    r.N_aviso_bateria_aun_no && r.N_ultima_es_empezar && r.N_saltar_oculto_en_ultima && r.N_cierra && r.N_marca_vista && r.N_luego_aviso_bateria &&
-    r.S_sale_guia && r.S_cierra && r.S_marca_vista && r.S_luego_aviso_bateria &&
+    r.N_aviso_bateria_aun_no && r.N_ultima_es_empezar && r.N_escena_y_consejos && r.N_saltar_oculto_en_ultima && r.N_tarjeta_donde_verla && r.N_bateria_no_antes_de_entendido && r.N_cierra && r.N_marca_vista && r.N_luego_aviso_bateria &&
+    r.S_sale_guia && r.S_avanza_con_flecha && r.S_saltar_avisa_donde && r.S_cierra && r.S_marca_vista && r.S_luego_aviso_bateria &&
     r.A_sin_guia && r.A_force_reabre && r.A_force_cierra &&
     r.G_sale_pantalla_nombre && r.G_aviso_permanente && r.G_guia_aun_no && r.G_confirmar_off_si_vacio &&
     r.G_sin_numeros_ni_simbolos &&

@@ -206,12 +206,6 @@ export default {
   dir_w: "oeste",
   dir_nw: "noroeste",
   // 28-11 (Opus): estados privados, deslizar para actualizar, mensajes temporales, encuestas y guía al día
-  welcome_sm_title: "Tus mensajes",
-  welcome_sm_body: "<b>Desliza</b> un mensaje para responderlo. <b>Mantenlo presionado</b> para reaccionar, editar (15 min), reenviar, seleccionar varios, destacar, fijar o borrar. <b>Dos toques</b> ponen ❤️. Al revisar una foto o vídeo, el ojo <b>«1»</b> la manda para verse una sola vez. Tocando su foto arriba: buscar, destacados, <b>mensajes temporales</b> y silenciar.",
-  welcome_sc_title: "También sin internet",
-  welcome_sc_body: "Toca el <b>símbolo junto al nombre</b> del chat y te dice por dónde va: Wi-Fi, internet, Bluetooth, <b>salto</b> por otro NEXO o <b>internet prestado</b> de un NEXO cercano. Los archivos grandes van por <b>Wi-Fi Direct</b>. Entre mucha gente, en el menú del chat (toca su foto) puedes <b>buscar a la persona</b>.",
-  welcome_sa_title: "Hazla tuya",
-  welcome_sa_body: "Mantén presionado un espacio libre (la lista, un chat, Perfil) para cambiar el <b>fondo</b>. En <b>Ajustes → Apariencia</b> eliges el color de las burbujas, el estilo y la letra. La <b>ruedita</b> de arriba abre Ajustes, y esta guía está en Ajustes → Diagnóstico y ayuda.",
   chat_pull_refresh: "Actualizando el chat…",
   dsp_title: "Mensajes temporales",
   dsp_note: "Los mensajes nuevos de este chat se borran solos de los dos teléfonos al pasar el plazo.",

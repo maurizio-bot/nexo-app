@@ -206,12 +206,6 @@ export default {
   dir_w: "ouest",
   dir_nw: "nord-ouest",
   // 28-11 (Opus): estados privados, deslizar para actualizar, mensajes temporales, encuestas y guía al día
-  welcome_sm_title: "Tes messages",
-  welcome_sm_body: "<b>Glisse</b> un message pour y répondre. <b>Maintiens-le</b> pour réagir, modifier (15 min), transférer, en sélectionner plusieurs, mettre en favori, épingler ou supprimer. <b>Deux touches</b> mettent ❤️. En revoyant une photo ou une vidéo, l’œil <b>« 1 »</b> l’envoie pour être vue une seule fois. En touchant sa photo en haut : rechercher, favoris, <b>messages éphémères</b> et silence.",
-  welcome_sc_title: "Aussi sans internet",
-  welcome_sc_body: "Touche le <b>symbole à côté du nom</b> de la discussion : il te dit par où ça passe : Wi-Fi, internet, Bluetooth, un <b>saut</b> par un autre NEXO ou un <b>internet prêté</b> par un NEXO proche. Les gros fichiers passent par <b>Wi-Fi Direct</b>. Dans la foule, le menu de la discussion (touche sa photo) permet de <b>trouver la personne</b>.",
-  welcome_sa_title: "À ton goût",
-  welcome_sa_body: "Maintiens un espace vide (la liste, une discussion, le Profil) pour changer le <b>fond</b>. Dans <b>Réglages → Apparence</b> tu choisis la couleur des bulles, le style et la police. La <b>roue</b> en haut ouvre les Réglages, et ce guide est dans Réglages → Diagnostic et aide.",
   chat_pull_refresh: "Mise à jour de la discussion…",
   dsp_title: "Messages éphémères",
   dsp_note: "Les nouveaux messages de cette discussion s’effacent seuls des deux téléphones à la fin du délai.",
