@@ -21,10 +21,13 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **28-11 México (Opus) — WEB (pulido, pedido del dueño):** `web/index.html` (portada nueva), `web/privacidad.html` (aviso de privacidad,
-  BORRADOR: falta el correo de contacto del dueño y su visto bueno), `web/i.html` con estilo NEXO, `web/logo.png`. En NEXOCHAT; **SIN
-  publicar en gh-pages** hasta el OK del dueño (copiar web/* a la rama gh-pages). Plan de pulido acordado: después, revisión visual con
-  capturas de las pantallas nuevas, pantallas vacías/errores, pistas en el momento; ficha de Google Play. Todo a la PRÓXIMA APK.
+- **28-11 México (Opus) — WEB y LOGO (pedido del dueño). OJO: nombre y logo DECIDIDOS están en el PRIVADO** (`negocio/NOMBRE.md`,
+  `RUTA_LANZAMIENTO.md` A3, `icono_everbeat_final/`): nombre **Nexbeat** (26-11, lema «Todos para uno», «Nexbeat ID»), icono **F** (burbuja +
+  órbita azul→violeta + latido naranja #ff2301). `web/index.html` (portada) ya dice Nexbeat; `web/privacidad.html` = copia de
+  `sitio_nexbeat/index.html` (falta `[CORREO]` del dueño); `web/i.html` con estilo y logo F (texto aún NEXO); `web/logo.png` y
+  `src/assets/nexo_logo.png` (logo de la guía) = icono F. **Sin publicar en gh-pages** hasta el OK del dueño. Arranque (`nexo_splash.jpg`,
+  `ic_splash_logo`): sigue la burbuja de trozos que el dueño eligió el 24-11 (no tocado: preguntar). Cambio de nombre DENTRO de la app:
+  según NOMBRE.md va en la versión de tienda (A4); preguntado al dueño si lo adelanta.
 - **28-11 México (Opus) — GUÍA DE BIENVENIDA REHECHA (pedido del dueño: «muy fea, no ayuda»), en NEXOCHAT con [skip ci]: va en la PRÓXIMA APK.**
   `src/ui/welcome_guide.js`: 10 pasos con escena animada (CSS) y color propio, consejos cortos con icono, barra de progreso tocable,
   «Saltar» siempre visible, deslizar/flechas; al cerrar (Saltar o ¡Empezar!) tarjeta «¿La necesitas otra vez?» con Ajustes → Diagnóstico y

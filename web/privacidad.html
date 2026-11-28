@@ -1,111 +1,290 @@
 <!doctype html>
-<!--
-  NEXO — aviso de privacidad (28-11, BORRADOR para que el dueño lo revise; Google Play exige la dirección de una política de
-  privacidad). Se sirve en https://maurizio-bot.github.io/nexo-app/privacidad.html desde la rama gh-pages (fuente aquí).
-  Lo que dice sale del código y de docs/INTERNET.md, docs/FCM.md, docs/CANAL_DIAGNOSTICO.md: si cambia algo de eso, se cambia aquí.
--->
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#05060d">
-<link rel="icon" href="logo.png">
-<title>Aviso de privacidad — NEXO</title>
+<html lang="es"><head><meta charset="utf-8">
+<!-- Copia de nexo-private/negocio/sitio_nexbeat/index.html (fuente: PLAY_FICHA/POLITICA_DE_PRIVACIDAD.md). Se edita allí y se copia aquí. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><link rel="icon" href="logo.png"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nexbeat · Política de privacidad</title>
+<meta name="description" content="Política de privacidad de Nexbeat, la app de mensajería que no se queda sin camino.">
 <style>
-  :root { --bg: #05060d; --muted: rgba(255,255,255,.7); --line: rgba(255,255,255,.12); }
-  * { box-sizing: border-box; }
-  html { background: var(--bg); }
-  body { margin: 0; color: #fff; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: radial-gradient(50vmax 50vmax at -10% -10%, rgba(0,200,255,.18), transparent 60%), radial-gradient(50vmax 50vmax at 110% 110%, rgba(168,85,247,.2), transparent 60%), var(--bg); background-attachment: fixed; }
-  main { max-width: 720px; margin: 0 auto; padding: 22px 16px 56px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: #fff; text-decoration: none; margin-bottom: 28px; }
-  .brand img { width: 36px; height: 36px; border-radius: 10px; }
-  h1 { font-size: clamp(30px, 6vw, 42px); line-height: 1.1; letter-spacing: -.8px; margin: 0 0 6px; }
-  .date { color: var(--muted); font-size: 14px; margin: 0 0 24px; }
-  h2 { font-size: 21px; margin: 34px 0 8px; }
-  p, li { color: rgba(255,255,255,.84); }
-  ul { padding-left: 20px; }
-  li { margin: 6px 0; }
-  b { color: #fff; }
-  .sum { border-radius: 20px; padding: 18px 20px; background: linear-gradient(135deg, rgba(0,200,255,.12), rgba(168,85,247,.16)); border: 1px solid rgba(255,255,255,.16); }
-  .sum ul { margin: 6px 0 0; }
-  table { width: 100%; border-collapse: collapse; font-size: 14.5px; margin: 10px 0; }
-  th, td { text-align: left; vertical-align: top; padding: 10px 8px; border-bottom: 1px solid var(--line); }
-  th { color: var(--muted); font-weight: 600; font-size: 13px; }
-  a { color: #7dd3fc; }
-  footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13.5px; }
-  @media (max-width: 560px) { table, thead, tbody, tr, th, td { display: block; } thead { display: none; } td { border: 0; padding: 2px 0; } tr { border-bottom: 1px solid var(--line); padding: 10px 0; } td:first-child { font-weight: 700; color: #fff; } }
-</style>
-</head>
-<body>
-<main>
-  <a class="brand" href="./"><img src="logo.png" alt="">NEXO</a>
-  <h1>Aviso de privacidad</h1>
-  <p class="date">Última actualización: 28 de noviembre de 2026</p>
+:root{--bg:#07070f;--card:#11111c;--text:#e9e9f2;--muted:#a3a3b8;--line:#25253a;--acc:#ff2301;--a1:#2f7bff;--a2:#8a3dff}
+@media (prefers-color-scheme: light){:root{--bg:#f6f6fa;--card:#fff;--text:#16161f;--muted:#55556a;--line:#e1e1ea}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:28px 16px 8px;text-align:center}header img{width:84px;height:84px;border-radius:22px}
+header h1{margin:10px 0 2px;font-size:28px;background:linear-gradient(90deg,var(--a1),var(--a2));-webkit-background-clip:text;background-clip:text;color:transparent}
+header p{margin:0;color:var(--muted)}
+main{max-width:760px;margin:16px auto 40px;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px 20px}
+h1{font-size:24px}h2{font-size:19px;margin-top:28px;padding-top:6px;border-top:1px solid var(--line)}
+a{color:var(--acc)}code{background:var(--line);padding:1px 5px;border-radius:5px}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:0 16px 32px}
+</style></head><body>
+<header><img src="logo.png" alt=""><h1>Nexbeat</h1><p>Todos para uno · mensajes que no se quedan sin camino</p></header>
+<main><div class="card">
+<h1 id="política-de-privacidad-de-nexbeat">Política de privacidad de
+Nexbeat</h1>
+<p><strong>Última actualización: 26 de noviembre de 2026</strong></p>
+<p>Nexbeat es una app de mensajería de persona a persona (mensajes,
+fotos, notas de voz, archivos, llamadas y videollamadas) que usa
+Bluetooth, Wi-Fi, Wi-Fi Direct e internet para que no te quedes sin
+camino. Esta política explica qué datos usa Nexbeat, a dónde van y qué
+puedes controlar. La escribimos con la intención de que se entienda, sin
+letra pequeña.</p>
+<p><strong>Quién la publica:</strong> MauBot, desarrollador
+independiente de Nexbeat (en adelante, «el desarrollador»). Contacto:
+<strong>[CORREO]</strong>.</p>
+<h2 id="en-pocas-palabras">1. En pocas palabras</h2>
+<ul>
+<li><strong>No hay cuenta.</strong> No pedimos número de teléfono,
+correo, nombre ni contraseña. Al abrir Nexbeat se crea en tu teléfono un
+identificador, tu <strong>Nexbeat ID</strong> (empieza con «nx»).</li>
+<li><strong>No hay un servidor de Nexbeat con tus chats.</strong> Los
+mensajes van de tu teléfono al de tu contacto, <strong>cifrados de
+extremo a extremo</strong>: el desarrollador no puede leerlos.</li>
+<li><strong>No leemos tus contactos del teléfono, ni tus SMS, ni tu
+registro de llamadas.</strong> Tus contactos en Nexbeat son solo las
+personas que tú agregas dentro de la app.</li>
+<li><strong>Sin anuncios, sin venta de datos, sin compras dentro de la
+app.</strong></li>
+<li><strong>Lo que sí sale del teléfono</strong> y a dónde va se cuenta
+en la sección 3. Lo opcional (diagnósticos) solo se manda si tú lo
+aceptas.</li>
+</ul>
+<h2 id="lo-que-se-guarda-en-tu-teléfono">2. Lo que se guarda en tu
+teléfono</h2>
+<p>En el almacenamiento privado de la app, en tu teléfono: tu Nexbeat ID
+y tus llaves de cifrado, los contactos que agregaste, tus mensajes y
+archivos, tus estados, tus ajustes y tu foto de perfil si pusiste una.
+<strong>Nexbeat no hace copias de seguridad en la nube</strong> (Android
+no copia sus datos) y no pasa los datos a otro teléfono por la
+herramienta de transferencia de Android. Si desinstalas Nexbeat o borras
+sus datos desde los ajustes de Android, todo eso se borra de ese
+teléfono.</p>
+<h2 id="lo-que-sale-del-teléfono-y-a-dónde">3. Lo que sale del teléfono,
+y a dónde</h2>
+<h3 id="tus-mensajes-fotos-archivos-notas-de-voz-y-llamadas">3.1 Tus
+mensajes, fotos, archivos, notas de voz y llamadas</h3>
+<p>Van <strong>directamente a la persona a quien se los mandas</strong>,
+por el mejor camino disponible: Bluetooth de baja energía, el Wi-Fi que
+comparten, Wi-Fi Direct o internet. Siempre van <strong>cifrados de
+extremo a extremo</strong> (el contenido solo lo pueden abrir tu
+teléfono y el de tu contacto). El desarrollador no recibe ni puede ver
+tus mensajes, fotos, archivos, audios, vídeos de llamada, pantalla
+compartida ni ubicación enviada.</p>
+<h3 id="internet-relés-públicos">3.2 Internet: relés públicos</h3>
+<p>Cuando tu contacto está lejos o con la app cerrada, Nexbeat usa
+<strong>relés públicos</strong> (servidores abiertos del protocolo
+Nostr, como <code>relay.damus.io</code>, <code>nos.lol</code>,
+<code>relay.primal.net</code> y <code>nostr.mom</code>; no son del
+desarrollador). - Lo que reciben es un paquete <strong>cifrado</strong>:
+no pueden leer el texto, ni saber qué tipo de mensaje es, ni tu Nexbeat
+ID, ni quién habla con quién (la etiqueta cambia cada día y cada paquete
+se firma con una clave distinta). - <strong>Sí ven tu dirección IP y
+cuándo te conectas</strong>, como cualquier servidor al que te conectas.
+- Los paquetes <strong>caducan solos</strong> en los relés: los mensajes
+a los 7 días, los trozos de archivos al día y los saludos a los 10
+minutos. - Si activas <strong>Tor</strong> (Perfil → Internet), la
+conversación con tus contactos va por la red Tor y ni los relés ni tu
+contacto ven tu IP en ella; los saludos y el buzón siguen pasando por
+los relés.</p>
+<h3
+id="avisos-con-la-app-cerrada-firebase-cloud-messaging-de-google">3.3
+Avisos con la app cerrada (Firebase Cloud Messaging, de Google)</h3>
+<p>Para que te lleguen avisos aunque Nexbeat esté cerrada, usamos el
+servicio de mensajería de Google (<strong>Firebase Cloud
+Messaging</strong>). Tu teléfono recibe un <strong>token</strong> de ese
+servicio. Un contacto que te escribe pide un «toque» (sin contenido) a
+un pequeño servicio del desarrollador alojado en
+<strong>Cloudflare</strong>, que usa el token <strong>sellado</strong>
+para pedirle a Google que despierte tu teléfono. <strong>Por ahí no pasa
+ningún mensaje:</strong> el servicio de Cloudflare solo ve el token y la
+dirección IP de quien pide el toque, y no guarda nada. Google ve el
+token y que llegó un toque. No usamos Firebase Analytics ni ningún
+servicio de estadísticas de Google.</p>
+<h3 id="llamadas-y-videollamadas-por-internet">3.4 Llamadas y
+videollamadas por internet</h3>
+<p>Para conectar la llamada directamente entre los dos teléfonos,
+Nexbeat consulta servidores de ayuda de llamadas (<strong>STUN</strong>
+de Google, <code>stun.l.google.com</code>, y de Cloudflare,
+<code>stun.cloudflare.com</code>), que solo le dicen a tu teléfono su
+propia dirección de internet. En una llamada directa <strong>la otra
+persona puede ver tu dirección IP</strong>, como en otras apps de
+llamadas. Si no quieres, activa «Usar Tor siempre» en Ajustes: entonces
+no se hace la conexión directa.</p>
+<h3 id="ubicación-solo-si-tú-la-mandas">3.5 Ubicación (solo si tú la
+mandas)</h3>
+<p>Nexbeat usa tu ubicación <strong>solo cuando tocas «Ubicación» en un
+chat para enviársela a un contacto</strong>, y solo con la app abierta.
+La ubicación viaja dentro del mensaje cifrado. Para dibujar una
+miniatura del mapa, tu teléfono descarga unas cuantas imágenes de mapa
+(2 a 4 teselas) de <strong>OpenStreetMap</strong> (OpenStreetMap
+Foundation), que puede ver tu IP y la zona aproximada; el que recibe tu
+ubicación no pide nada a ningún mapa. Si activaste Tor o no hay
+internet, la ubicación sale sin mapa. Si tu contacto toca «Maps» o
+«Waze» en una ubicación recibida, abre esa app o página, que ya se rige
+por su propia política. Nexbeat <strong>nunca usa la ubicación en
+segundo plano</strong>. En Android 8 a 11, el sistema exige el permiso
+de ubicación para buscar teléfonos por Bluetooth o Wi-Fi Direct
+cercanos; en Android 12 y posteriores Nexbeat busca dispositivos
+cercanos <strong>sin usar tu ubicación</strong> (permisos con la marca
+«neverForLocation»).</p>
+<h3 id="cámara-micrófono-fotos-y-archivos">3.6 Cámara, micrófono, fotos
+y archivos</h3>
+<p>La cámara y el micrófono se usan solo cuando haces una foto, un
+vídeo, una nota de voz o una llamada, y Android te pide permiso. Las
+fotos y archivos los eliges tú con el selector del sistema; Nexbeat no
+recorre tu galería.</p>
+<h2
+id="datos-que-nexbeat-puede-mandar-al-desarrollador-solo-si-lo-aceptas">4.
+Datos que Nexbeat puede mandar al desarrollador (solo si lo
+aceptas)</h2>
+<p>Al empezar a usar Nexbeat, la app te pregunta <strong>una sola
+vez</strong> si quieres «Ayudar a mejorar Nexbeat». <strong>Si dices
+«Ahora no», no se manda nada.</strong> Si aceptas, Nexbeat puede mandar
+al desarrollador, cifrados:</p>
+<ul>
+<li><strong>Diagnósticos técnicos</strong> cuando la app detecta un
+fallo (por ejemplo, un enlace Bluetooth que se quedó colgado, un envío
+que no salió o un error). Contienen: tu Nexbeat ID, la versión de la
+app, el modelo del teléfono y la versión de Android, y un registro
+técnico de lo que pasó en los últimos minutos (estados de los caminos de
+conexión, errores, y los identificadores técnicos de dispositivos y
+contactos involucrados). <strong>No incluyen el contenido de tus
+mensajes.</strong></li>
+<li><strong>Un resumen de uso, una vez al día, solo con
+números</strong>: cuántos mensajes se enviaron y recibieron, de qué tipo
+fueron los adjuntos, con cuántos chats hubo actividad, tiempo de uso y
+batería. Sin contenido, sin nombres.</li>
+</ul>
+<p>Van cifrados con una llave que solo tiene el desarrollador, y pasan
+por los mismos relés públicos (que los ven como un paquete cifrado,
+junto con tu IP) o directo a él si lo tienes como contacto. Los usamos
+<strong>solo para encontrar y corregir fallos y entender si la app
+funciona</strong>; no los vendemos, no los usamos para publicidad y no
+los compartimos con terceros. Los conservamos en un registro privado el
+tiempo necesario para corregir el fallo; puedes pedir que se borren
+(sección 8). <strong>Puedes cambiarlo cuando quieras en Perfil → Ajustes
+→ Diagnóstico automático.</strong> Mientras esté apagado no sale
+nada.</p>
+<h2 id="quién-más-recibe-algo-resumen">5. Quién más recibe algo
+(resumen)</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Quién</th>
+<th>Qué recibe</th>
+<th>Para qué</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Relés públicos de Nostr</td>
+<td>Paquetes cifrados, tu IP, hora de conexión</td>
+<td>Entregar mensajes por internet y guardarlos cifrados hasta que los
+recoja tu contacto</td>
+</tr>
+<tr class="even">
+<td>Google (Firebase Cloud Messaging)</td>
+<td>Token del teléfono; que llegó un «toque»</td>
+<td>Despertar la app para avisarte</td>
+</tr>
+<tr class="odd">
+<td>Cloudflare (servicio de toques del desarrollador)</td>
+<td>Token sellado e IP de quien pide el toque; no guarda nada</td>
+<td>Pedir a Google el «toque»</td>
+</tr>
+<tr class="even">
+<td>Google y Cloudflare (servidores STUN)</td>
+<td>Tu IP al iniciar una llamada por internet</td>
+<td>Conectar la llamada directa</td>
+</tr>
+<tr class="odd">
+<td>OpenStreetMap Foundation</td>
+<td>Tu IP y las teselas de la zona, solo al mandar una ubicación con
+mapa</td>
+<td>Dibujar la miniatura</td>
+</tr>
+<tr class="even">
+<td>Red Tor (si la activas)</td>
+<td>Tráfico cifrado</td>
+<td>Ocultar tu IP</td>
+</tr>
+<tr class="odd">
+<td>El desarrollador (MauBot)</td>
+<td>Diagnósticos y resumen de uso, solo si los aceptas</td>
+<td>Corregir fallos</td>
+</tr>
+</tbody>
+</table>
+<p>No vendemos tus datos ni los usamos para publicidad. No hay
+anuncios.</p>
+<h2 id="permisos-que-pide-la-app-y-por-qué">6. Permisos que pide la app
+y por qué</h2>
+<ul>
+<li><strong>Dispositivos cercanos / Bluetooth</strong> y
+<strong>Wi-Fi</strong>: encontrar y hablar con teléfonos cercanos sin
+internet (Bluetooth, Wi-Fi local y Wi-Fi Direct).</li>
+<li><strong>Ubicación</strong>: solo para enviar tu ubicación cuando tú
+lo pides y, en Android 8 a 11, porque el sistema la exige para buscar
+dispositivos cercanos. Nunca en segundo plano.</li>
+<li><strong>Cámara y micrófono</strong>: fotos, vídeos, notas de voz,
+llamadas y videollamadas.</li>
+<li><strong>Notificaciones</strong>: avisarte de mensajes y
+llamadas.</li>
+<li><strong>Servicio en primer plano</strong> (notificación fija):
+mantener las conexiones para recibir mensajes y llamadas con la app en
+segundo plano; con micrófono durante una llamada; con captura de
+pantalla solo cuando compartes pantalla.</li>
+<li><strong>Pantalla completa para llamadas</strong>: mostrar una
+llamada entrante con la pantalla apagada o bloqueada.</li>
+<li><strong>Ahorro de batería</strong>: pedirte que excluyas a Nexbeat
+para que no retrase mensajes y llamadas (puedes no aceptar).</li>
+<li><strong>Iniciar con el teléfono</strong>: que Nexbeat vuelva sola
+tras reiniciar.</li>
+<li><strong>Huella o biometría</strong>: desbloquear tus datos dentro de
+la app; no sale del teléfono.</li>
+</ul>
+<h2 id="seguridad">7. Seguridad</h2>
+<p>Los mensajes y adjuntos van cifrados de extremo a extremo, las llaves
+se guardan en tu teléfono, los relés solo se usan por conexión cifrada
+(<code>wss</code>), y Nexbeat bloquea las capturas de pantalla de las
+fotos de «ver una vez». Ningún sistema es perfecto y no podemos prometer
+seguridad absoluta; sí te decimos con claridad lo que ve cada parte
+(sección 5). Si encuentras un fallo de seguridad, escríbenos a
+<strong>[CORREO]</strong>.</p>
+<a id="borrar"></a><h2 id="tus-derechos-y-cómo-borrar-tus-datos">8. Tus derechos y cómo
+borrar tus datos</h2>
+<ul>
+<li><strong>Lo que está en tu teléfono lo controlas tú:</strong> elimina
+mensajes («Eliminar para mí» o «Eliminar para todos»), borra contactos o
+desinstala Nexbeat para borrar todo lo de ese teléfono. Los paquetes en
+los relés caducan solos (sección 3.2).</li>
+<li><strong>Lo que tiene el desarrollador</strong> son solo los
+diagnósticos y resúmenes de uso que aceptaste mandar. Para
+<strong>consultarlos, corregirlos o borrarlos, o para oponerte a que se
+usen</strong>, escribe a <strong>[CORREO]</strong> con tu Nexbeat ID (lo
+ves en tu Perfil) y responderemos en un plazo razonable. Esto cubre los
+derechos de acceso, rectificación, cancelación y oposición (ARCO) de la
+ley mexicana de protección de datos personales en posesión de
+particulares y los derechos equivalentes de otras leyes, como el RGPD de
+la Unión Europea.</li>
+<li>Para dejar de mandar diagnósticos basta apagarlo en Perfil → Ajustes
+→ Diagnóstico automático.</li>
+</ul>
+<h2 id="menores">9. Menores</h2>
+<p>Nexbeat no está dirigida a menores de 16 años y no recoge a sabiendas
+datos de menores. Si crees que un menor la está usando, escríbenos y lo
+atendemos.</p>
+<h2 id="cambios-a-esta-política">10. Cambios a esta política</h2>
+<p>Si cambiamos algo que afecte a tus datos, actualizaremos esta página
+y la fecha de arriba y, si el cambio es importante, te avisaremos dentro
+de la app.</p>
+<h2 id="contacto">11. Contacto</h2>
+<p>MauBot · <strong>[CORREO]</strong></p>
 
-  <div class="sum">
-    <b>En pocas palabras</b>
-    <ul>
-      <li>Tus mensajes, fotos y llamadas van <b>cifrados de extremo a extremo</b>: solo tú y quien recibe pueden verlos.</li>
-      <li>No pedimos número de teléfono ni correo. Tu cuenta es un <b>NEXO ID</b> que se crea en tu teléfono.</li>
-      <li>Tus chats se guardan <b>en tu teléfono</b>. NEXO no tiene un servidor con tus conversaciones.</li>
-      <li>Sin publicidad, sin rastreadores y <b>no vendemos ni compartimos datos</b> con fines comerciales.</li>
-    </ul>
-  </div>
-
-  <h2>1. Quién es el responsable</h2>
-  <p>NEXO es una aplicación desarrollada por Maurizio Amistani (en adelante, «nosotros»). Para cualquier pregunta sobre privacidad puedes escribirnos a: <b>[correo de contacto]</b>.</p>
-
-  <h2>2. Qué se guarda en tu teléfono</h2>
-  <p>Tu nombre, tu foto de perfil, tu NEXO ID y tus claves de cifrado, tus contactos, tus mensajes y archivos, tus estados y tus ajustes se guardan en tu propio teléfono. Si borras la app, se borran con ella (salvo lo que tú hayas guardado en la galería).</p>
-
-  <h2>3. Qué sale de tu teléfono y por qué</h2>
-  <p>Para que tus mensajes lleguen por el camino que haya disponible, NEXO usa estos servicios. Ninguno puede leer lo que escribes:</p>
-  <table>
-    <thead><tr><th>Camino o servicio</th><th>Para qué</th><th>Qué puede ver</th></tr></thead>
-    <tbody>
-      <tr><td>Bluetooth, Wi-Fi y Wi-Fi Direct</td><td>Hablar con teléfonos cercanos sin internet, y que tus mensajes puedan pasar por otro NEXO cercano hasta llegar.</td><td>Los teléfonos cercanos con NEXO pueden detectar que hay un NEXO cerca y, si te dejas ver, tu nombre, para que te puedan agregar. Un NEXO que pasa tu mensaje no puede leerlo.</td></tr>
-      <tr><td>Relés públicos de internet (protocolo Nostr: relay.damus.io, nos.lol, relay.primal.net, nostr.mom)</td><td>Entregar mensajes por internet, también si la otra persona tiene la app cerrada.</td><td>Mensajes cifrados que se borran solos (textos hasta 7 días, trozos de archivos 1 día). Ven tu dirección IP y la hora a la que te conectas, pero no el contenido, ni tu NEXO ID, ni con quién hablas. No son de NEXO.</td></tr>
-      <tr><td>Red Tor</td><td>Conexiones directas entre contactos por internet y las vistas previas de enlaces, sin mostrar tu dirección IP.</td><td>Nada del contenido.</td></tr>
-      <tr><td>Avisos para despertar la app (Google Firebase Cloud Messaging y un pequeño servicio de NEXO en Cloudflare)</td><td>Despertar NEXO cuando te llega un mensaje o una llamada con la app cerrada.</td><td>Solo un «toque» de despertar y la dirección de aviso de tu teléfono. Nunca el mensaje.</td></tr>
-      <tr><td>Servidores de conexión de llamadas (STUN de Google y Cloudflare)</td><td>Que dos teléfonos se encuentren para una llamada por internet.</td><td>Tu dirección IP. La llamada va cifrada y no pasa por ellos.</td></tr>
-    </tbody>
-  </table>
-
-  <h2>4. Diagnóstico automático</h2>
-  <p>Mientras NEXO está en pruebas, la app puede mandar un <b>registro técnico</b> cuando algo falla (por ejemplo, un mensaje que no sale o una conexión que se cae) y un resumen diario de funcionamiento. Sirve solo para encontrar y arreglar fallos.</p>
-  <ul>
-    <li><b>No incluye el contenido de tus mensajes</b>, ni tus fotos o archivos.</li>
-    <li>Sí incluye datos técnicos: modelo y versión del teléfono, versión de NEXO, tipo de red, batería, ajustes de ahorro de energía y eventos de conexión con tus contactos.</li>
-    <li>Va cifrado y solo lo puede abrir el equipo de NEXO. Para analizarlo podemos usar herramientas automáticas, incluidas herramientas de inteligencia artificial.</li>
-    <li>Lo puedes apagar en <b>Ajustes → Diagnóstico y ayuda</b>.</li>
-  </ul>
-
-  <h2>5. Permisos que pide la app</h2>
-  <ul>
-    <li><b>Bluetooth y dispositivos cercanos</b> (y ubicación en versiones antiguas de Android, que la exigen para buscar por Bluetooth): para encontrar y conectar con otros NEXO. NEXO no guarda ni manda tu ubicación por esto.</li>
-    <li><b>Notificaciones</b>: para avisarte de mensajes y llamadas.</li>
-    <li><b>Micrófono y cámara</b>: solo para notas de voz, llamadas, videollamadas, fotos y vídeos, cuando tú los usas.</li>
-    <li><b>Fotos y vídeos</b>: para que elijas qué mandar desde tu galería y para guardar lo que recibes.</li>
-    <li><b>Ubicación</b>: también la usa Android para buscar teléfonos por Bluetooth y Wi-Fi Direct; NEXO solo la manda cuando tú decides compartir tu ubicación con un contacto. </li>
-    <li><b>Funcionar en segundo plano</b>: para recibir mensajes y llamadas con la app cerrada.</li>
-  </ul>
-
-  <h2>6. Fénix y cambio de teléfono</h2>
-  <p>Si activas Fénix, partes cifradas de tu respaldo se guardan en los teléfonos de los contactos que tú eliges como guardianes. Ninguno puede abrirlas por sí solo. «Pasar mi cuenta» copia tu cuenta de un teléfono a otro directamente, por tu Wi-Fi, sin pasar por ningún servidor.</p>
-
-  <h2>7. Menores de edad</h2>
-  <p>NEXO no está dirigida a menores de 13 años (o la edad mínima que marque la ley de tu país).</p>
-
-  <h2>8. Tus derechos</h2>
-  <p>Como tus datos están en tu teléfono, tú controlas casi todo: puedes borrar mensajes, chats y contactos, apagar el diagnóstico automático o borrar la app. Para cualquier otra solicitud (acceso, rectificación, cancelación u oposición), escríbenos al correo de arriba.</p>
-
-  <h2>9. Cambios</h2>
-  <p>Si cambiamos este aviso, publicaremos la nueva versión aquí con su fecha, y te lo diremos en la app si el cambio es importante.</p>
-
-  <footer>© 2026 Maurizio Amistani · <a href="./">Inicio</a></footer>
-</main>
-</body>
-</html>
+</div></main>
+<footer>Nexbeat · MauBot · <a href="#contacto">Contacto</a></footer>
+</body></html>
