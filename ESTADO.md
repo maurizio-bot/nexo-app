@@ -21,6 +21,20 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **SIGUIENTE TEMA (pedido del dueño 28-11 06:20, sesión nueva): DIAGNÓSTICOS COMPLETOS.** Dueño: «el diagnóstico debe salir completo,
+  no debes tener dudas sobre un diagnóstico». PORQUÉ: sin contexto (red, señal, a quién) no se puede explicar un fallo; el 27-11 él solo
+  tenía datos móviles con muy mala señal y el diagnóstico no lo decía. Qué falta (visto en el diag. S24 3172 de 05:59):
+  (1) **destinatario**: la línea de tiempo dice «→ ?» (5 msgs failed 20:54 → pending 22:37). Causa probable: `diag_state.js` `_nxOfMsg`
+      solo acepta `nx…` y los de GRUPO no tienen nx → mostrar «grupo X (n miembros)» o el nombre/ID; nunca «?».
+  (2) **hora/fecha** en todo: fecha si no es hoy; en el RESUMEN, hora de los fallos con causa y de los síntomas (primera/última) y
+      franjas horarias, no solo totales.
+  (3) **red y señal** en el momento y a lo largo del día: tipo (Wi-Fi / datos y si es 4G/5G/3G), intensidad (dBm y nivel 0–4) de Wi-Fi
+      y celular. Nativo sin permisos nuevos: `TelephonyManager.getSignalStrength().cellSignalStrengths` (clase Lte/Nr/Wcdma/Gsm = tipo;
+      `dbm`, `level`), Wi-Fi `NetworkCapabilities.signalStrength`/`WifiManager.connectionInfo.rssi`; muestras al cambiar de red y cada
+      ~1 min (también en segundo plano, en NetBg), en el ESTADO, junto a cada fallo de internet y en el resumen («datos 4G mala señal
+      −112 dBm 3 h 10 min»). Cada fallo de internet/relé con la señal de ese momento.
+  (4) repasar el resto del diagnóstico con la misma vara (ej. Jump 447 fallos: a quién y cuándo; los «sin ✓✓ aún»: cuáles).
+  Va con prueba en tests/sim (diagplus) y prueba Kotlin; junto con lo ya acumulado (solicitudes arriba, evAt) = UNA APK.
 - **28-11 06:10 México (Opus) — diag. falso «enlace_abre_cierra» (S24 3172):** los avisos de enlace llegan juntos al volver de segundo
   plano y contaban como caídas recientes. Nativo: `evAt` en onDeviceDisconnected (`NexoBlePlugin.notifyListeners`); app: `_noteLinkFlap`
   cuenta con esa hora (diagplus D5c). En NEXOCHAT con [skip ci]: PRÓXIMA APK. **Sin `[RUTA-SOMBRA]` todavía en diagnósticos** (hacen falta
