@@ -1752,6 +1752,14 @@
    "sintoma": "enlace_abre_cierra (nx1e29ab2f 6 desconexiones en 10 min), build 3172",
    "categoria": "Fallo de la app (diagnóstico falso)",
    "causa": "Al volver de ~6,5 h en segundo plano el WebView recibió de golpe 6 «desconectado»/«listo» de la tablet (15 ms) y se contaron como 6 caídas en 10 min. Arreglado: el nativo marca la hora real del corte (evAt) y solo cuentan los de los últimos 10 min (diagplus D5c, contraprueba 3172). La tablet va en 3127."
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "07:54",
+   "nx": "nx0g6ef54e",
+   "sintoma": "resumen_diario (27-11), build 3172",
+   "categoria": "Resumen diario (informativo)",
+   "causa": "9 de 12 «sin camino al salir» sin ✓✓ y 189 fallos de Jump (ACK timeout ×132): el resumen no dice a quién (tema «diagnósticos completos»); Jump = fase 2 Bluetooth. Nada nuevo ni ligado a la 3173."
   }
  ]
 }
