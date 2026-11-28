@@ -162,6 +162,17 @@ function _injectStyles() {
     O + ' .notif .ni{flex:0 0 26px;height:26px;border-radius:8px;background:#0b0d18 center/80% no-repeat;}',
     '@keyframes welDrop{0%,10%{opacity:0;transform:translateY(-26px);}22%,80%{opacity:1;transform:none;}100%{opacity:0;transform:translateY(-10px);}}',
     O + ' .dark{position:absolute;left:50%;top:50%;width:110px;height:100%;max-height:200px;margin-left:-55px;transform:translateY(-50%);border-radius:22px;background:#000;border:1px solid rgba(255,255,255,.16);}',
+    // ——— portada (dueño 28-11): la imagen de la burbuja con meteoritos, el nombre arriba a la izquierda y la frase abajo a la derecha ———
+    O + ' .wel-cover{position:absolute;inset:0;background:#000 url("./assets/guia_portada.jpg") 58% 46%/max(150vw,70vh) auto no-repeat;opacity:0;transition:opacity .6s ease;pointer-events:none;}',
+    O + '.is-cover .wel-cover{opacity:1;animation:welZoom 14s ease-in-out infinite alternate;}',
+    '@keyframes welZoom{to{transform:scale(1.07);}}',
+    O + ' .wel-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 62%,rgba(0,0,0,.75) 100%);}',
+    O + '.is-cover .wel-blob,' + O + '.is-cover .wel-grain,' + O + '.is-cover .wel-kicker,' + O + '.is-cover .wel-scene,' + O + '.is-cover .wel-text{display:none;}',
+    O + ' .wel-cv{display:none;flex:1;flex-direction:column;justify-content:space-between;padding:10px 2px 8px;}',
+    O + '.is-cover .wel-cv{display:flex;}',
+    O + ' .wel-cv-name{font-size:44px;font-weight:900;letter-spacing:-1px;line-height:1;background:linear-gradient(90deg,#fff 10%,#9db8ff 60%,#c4a5ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 18px rgba(138,61,255,.55));opacity:0;animation:welUp .7s .15s ease forwards;}',
+    O + ' .wel-cv-phrase{align-self:flex-end;text-align:right;font-size:24px;font-weight:800;line-height:1.15;max-width:240px;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.8);opacity:0;animation:welUp .7s .6s ease forwards;}',
+    O + ' .wel-cv-phrase b{color:#ff5a2b;text-shadow:0 0 14px rgba(255,35,1,.7);}',
     '@media (prefers-reduced-motion: reduce){' + O + ' *,' + O + ' *::after{animation:none !important;transition:none !important;} ' + O + ' .wel-tip,' + O + ' .bub,' + O + ' .typing,' + O + ' .wel-path span,' + O + ' .wel-path i,' + O + ' .ppl{opacity:1 !important;transform:none !important;}}'
   ].join('\n');
   document.head.appendChild(s);
@@ -231,6 +242,7 @@ var SCENES = {
 function _slides() {
   var S = function (k, d) { return t('set_sec_' + k, d); };
   return [
+    { cover: true, c: ['#2f7bff', '#8a3dff'], k: '' },
     { c: ['#00c8ff', '#a855f7'], sc: 'hero', k: t('welcome_k1', 'Hola 👋'),
       title: t('welcome_s1_title', 'Bienvenido a NEXO'),
       tag: t('welcome_s1_tag', 'La mensajería que <b>nunca se queda sin camino</b>.'),
@@ -322,7 +334,7 @@ export function welcomeGuide(opts) {
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   var b1 = el('div', 'wel-blob b1'), b2 = el('div', 'wel-blob b2');
-  overlay.append(b1, b2, el('div', 'wel-grain'));
+  overlay.append(el('div', 'wel-cover'), b1, b2, el('div', 'wel-grain'));
   var box = el('div', 'wel-in');
   overlay.appendChild(box);
 
@@ -345,7 +357,11 @@ export function welcomeGuide(opts) {
   var tag = el('div', 'wel-tag');
   var tips = el('ul', 'wel-tips');
   text.append(title, tag, tips);
-  stage.append(scene, text);
+  var cv = el('div', 'wel-cv');
+  var cvName = el('div', 'wel-cv-name'); cvName.textContent = t('welcome_cover_name', 'Nexbeat');
+  var cvPhrase = el('div', 'wel-cv-phrase'); cvPhrase.innerHTML = t('welcome_cover_phrase', 'Siempre conectados, <b>por cualquier camino.</b>');
+  cv.append(cvName, cvPhrase);
+  stage.append(cv, scene, text);
 
   var nav = el('div', 'wel-nav');
   var back = el('button', 'wel-ghost', 'nexo-welcome-back'); back.textContent = t('welcome_back', '‹ Atrás');
@@ -360,11 +376,12 @@ export function welcomeGuide(opts) {
     overlay.style.setProperty('--wb', s.c[1]);
     b1.style.backgroundColor = s.c[0];
     b2.style.backgroundColor = s.c[1];
-    kicker.textContent = (i + 1) + ' / ' + slides.length + ' · ' + s.k;
-    scene.innerHTML = SCENES[s.sc]();     // texto FIJO de la propia app (i18n), sin datos de nadie → seguro
-    title.textContent = s.title;
-    tag.innerHTML = s.tag;
-    tips.innerHTML = s.tips.map(function (p, n) {
+    overlay.classList.toggle('is-cover', !!s.cover);
+    kicker.textContent = s.cover ? '' : (i + 1) + ' / ' + slides.length + ' · ' + s.k;
+    scene.innerHTML = s.cover ? '' : SCENES[s.sc]();     // texto FIJO de la propia app (i18n), sin datos de nadie → seguro
+    title.textContent = s.title || '';
+    tag.innerHTML = s.tag || '';
+    tips.innerHTML = (s.tips || []).map(function (p, n) {
       return '<li class="wel-tip" style="animation-delay:' + (0.12 + n * 0.09).toFixed(2) + 's"><span class="ti">' + p[0] + '</span><span>' + p[1] + '</span></li>';
     }).join('');
     text.scrollTop = 0;
