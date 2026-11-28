@@ -1792,6 +1792,22 @@
    "sintoma": "resumen_diario (27-11), build 3172",
    "categoria": "Resumen diario (informativo)",
    "causa": "no es un fallo (1 enviado, 1 ✓✓ por internet 0,7 s); relé inestable apartado ×3 (externo)"
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "15:24",
+   "nx": "nx1e50c95d",
+   "sintoma": "enlace_abre_cierra (3 cierres con nx1n36c283 en 10 min), build 3172",
+   "categoria": "Bluetooth: enlaces repetidos",
+   "causa": "S23 y S24 se conectan los dos a la vez (2 entrantes + 1 saliente al mismo contacto, MAC rotativa); el dedup cierra los sobrantes. Nada perdido (todo ✓✓). Fase 2 Bluetooth."
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "15:24",
+   "nx": "nx1n36c283",
+   "sintoma": "par:enlace_abre_cierra, build 3172",
+   "categoria": "Internet: pausa de relés",
+   "causa": "15:21:59 «sus relés están en pausa: todos en pausa 14959 s» (≥ 4 h: tipo policy de 6 h en los 4 que lee el S23) aunque relay.primal.net va 3906/3906 OK; 2 fotos de 264 KB salieron igual 1 s después y llegaron a los 30 s (6,8 KB/s). Sospecha: clasificación 'policy' demasiado amplia o pausa vieja juntada del nativo. Falta la línea original del «no» (recortada). Investigar en fase 1."
   }
  ]
 }
