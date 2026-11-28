@@ -82,6 +82,8 @@ function _injectStyles() {
     O + ' .wel-primary:active{transform:scale(.98);}',
     '@keyframes welShine{0%,100%{background-position:0% 50%;}50%{background-position:100% 50%;}}',
     O + ' .wel-hint{text-align:center;font-size:12px;color:rgba(255,255,255,.4);margin-top:6px;min-height:16px;}',
+    O + '.is-cover .wel-hint{font-size:15px;font-weight:600;color:rgba(255,255,255,.8);margin-top:-40px;animation:welNudge 1.6s ease-in-out infinite;}',
+    '@keyframes welNudge{50%{transform:translateX(8px);}}',
     // ——— tarjeta final: dónde volver a verla ———
     O + ' .wel-outro{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,6,13,.72);backdrop-filter:blur(10px);animation:welFade .3s ease;}',
     O + ' .wel-card{width:100%;max-width:360px;border-radius:24px;padding:26px 22px 20px;background:linear-gradient(160deg,rgba(0,200,255,.14),rgba(168,85,247,.16));border:1px solid rgba(255,255,255,.16);text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5);animation:welPop .45s cubic-bezier(.2,1.4,.4,1);}',
@@ -221,7 +223,7 @@ var SCENES = {
       '<div class="node" style="left:6px">📱</div><div class="node" style="left:91px">📱</div><div class="node" style="left:176px">📱</div>' +
       '<div class="pkt"></div>' +
       '<div class="chip" style="left:91px;top:8px">🦘 ' + t('welcome_x_hop', 'salto') + '</div>' +
-      '<div class="via"><div><span>📶 Bluetooth</span><span>🛜 Wi-Fi Direct</span><span>🦘 ' + t('welcome_x_via3', 'por otro NEXO') + '</span><span>🌐 ' + t('welcome_x_via4', 'internet prestado') + '</span></div></div></div>';
+      '<div class="via"><div><span>📶 Bluetooth</span><span>🛜 Wi-Fi Direct</span><span>🦘 ' + t('welcome_x_via3', 'por otro Nexbeat') + '</span><span>🌐 ' + t('welcome_x_via4', 'internet prestado') + '</span></div></div></div>';
   },
   secure: function () {
     return '<div class="sc"><div class="scan"></div><div class="scan" style="animation-delay:1.2s"></div><div class="shield">🔒</div>' +
@@ -234,7 +236,7 @@ var SCENES = {
   },
   bg: function () {
     return '<div class="sc"><div class="dark"></div><div class="moon">🌙</div>' +
-      '<div class="notif"><div class="ni" style="' + LOGO + '"></div><div><b>NEXO</b><br>' + t('welcome_x_n', 'Ana: ¿ya saliste? 👀') + '</div></div></div>';
+      '<div class="notif"><div class="ni" style="' + LOGO + '"></div><div><b>Nexbeat</b><br>' + t('welcome_x_n', 'Ana: ¿ya saliste? 👀') + '</div></div></div>';
   }
 };
 
@@ -243,18 +245,18 @@ function _slides() {
   var S = function (k, d) { return t('set_sec_' + k, d); };
   return [
     { cover: true, c: ['#2f7bff', '#8a3dff'], k: '' },
-    { c: ['#00c8ff', '#a855f7'], sc: 'hero', k: t('welcome_k1', 'Hola 👋'),
-      title: t('welcome_s1_title', 'Bienvenido a NEXO'),
+    { c: ['#2f7bff', '#8a3dff'], sc: 'hero', k: t('welcome_k1', 'Hola 👋'),
+      title: t('welcome_s1_title', 'Bienvenido a Nexbeat'),
       tag: t('welcome_s1_tag', 'La mensajería que <b>nunca se queda sin camino</b>.'),
-      tips: [['🛤️', t('welcome_s1_t1', 'Bluetooth, Wi-Fi, internet o el puente de otro NEXO: <b>si uno falla, usa otro</b>.')],
+      tips: [['🛤️', t('welcome_s1_t1', 'Bluetooth, Wi-Fi, internet o el puente de otro Nexbeat: <b>si uno falla, usa otro</b>.')],
         ['🔒', t('welcome_s1_t2', 'Todo va <b>cifrado de extremo a extremo</b>: solo tú y quien recibe lo pueden leer.')],
-        ['🚇', t('welcome_s1_t3', 'En el metro, en un festival lleno o sin señal: <b>NEXO busca por dónde</b>.')]] },
+        ['🚇', t('welcome_s1_t3', 'En el metro, en un festival lleno o sin señal: <b>Nexbeat busca por dónde</b>.')]] },
     { c: ['#22d3ee', '#3b82f6'], sc: 'near', k: t('welcome_k2', 'Lo básico'),
       title: t('welcome_s2_title', 'Tu gente, a un toque'),
       tag: t('welcome_s2_tag', 'Agrega a alguien en segundos, esté cerca o lejos.'),
       tips: [['➕', t('welcome_s2_t1', 'Toca el botón <b>+</b> de abajo a la derecha.')],
-        ['📡', t('welcome_s2_t2', 'Si está <b>cerca</b> con NEXO abierto, aparece sola: tócala y, cuando acepte, ya pueden hablar.')],
-        ['🔗', t('welcome_s2_t3', 'Si está <b>lejos</b>, mándale tu <b>enlace</b> (WhatsApp, TikTok…) o agrégala por su <b>NEXO ID</b>.')]] },
+        ['📡', t('welcome_s2_t2', 'Si está <b>cerca</b> con Nexbeat abierto, aparece sola: tócala y, cuando acepte, ya pueden hablar.')],
+        ['🔗', t('welcome_s2_t3', 'Si está <b>lejos</b>, mándale tu <b>enlace</b> (WhatsApp, TikTok…) o agrégala por su <b>Nexbeat ID</b>.')]] },
     { c: ['#a855f7', '#ec4899'], sc: 'chat', k: t('welcome_k2', 'Lo básico'),
       title: t('welcome_s3_title', 'Escribe, manda y llama'),
       tag: t('welcome_s3_tag', 'Todo lo que esperas de un chat, y un poco más.'),
@@ -285,9 +287,9 @@ function _slides() {
         ['👀', t('welcome_se_t4', 'En <b>«Mis estados»</b> eliges <b>quién los ve</b>.')]] },
     { c: ['#06b6d4', '#22c55e'], sc: 'offline', k: t('welcome_k4', 'El superpoder'),
       title: t('welcome_sc_title', 'Sin internet, también'),
-      tag: t('welcome_sc_tag', 'Aquí es donde NEXO brilla: <b>tu mensaje encuentra cómo llegar</b>.'),
+      tag: t('welcome_sc_tag', 'Aquí es donde Nexbeat brilla: <b>tu mensaje encuentra cómo llegar</b>.'),
       tips: [['📍', t('welcome_sc_t1', 'Toca el <b>símbolo junto al nombre</b> del chat: te dice por dónde va.')],
-        ['🦘', t('welcome_sc_t2', '<b>Salto</b> por otro NEXO o <b>internet prestado</b> de un NEXO cercano.')],
+        ['🦘', t('welcome_sc_t2', '<b>Salto</b> por otro Nexbeat o <b>internet prestado</b> de un Nexbeat cercano.')],
         ['📦', t('welcome_sc_t3', 'Los archivos grandes van por <b>Wi-Fi Direct</b>, rapidísimo y sin datos.')],
         ['🎯', t('welcome_sc_t4', 'Entre mucha gente: en el menú del chat (toca su foto) puedes <b>buscar a la persona</b>.')]] },
     { c: ['#6366f1', '#a855f7'], sc: 'secure', k: t('welcome_k5', 'Tranquilidad'),
@@ -304,8 +306,8 @@ function _slides() {
         ['⚙️', t('welcome_sa_t3', 'La <b>ruedita</b> de arriba abre Ajustes.')]] },
     { c: ['#3b82f6', '#0ea5e9'], sc: 'bg', k: t('welcome_k7', 'Último paso'),
       title: t('welcome_s4_title', 'Que funcione siempre'),
-      tag: t('welcome_s4_tag', 'Un permiso y listo: NEXO queda atento aunque no lo veas.'),
-      tips: [['🔋', t('welcome_s4_t1', 'Cuando agregues a tu primer contacto te pediremos dejar que NEXO funcione en <b>segundo plano</b>.')],
+      tag: t('welcome_s4_tag', 'Un permiso y listo: Nexbeat queda atento aunque no lo veas.'),
+      tips: [['🔋', t('welcome_s4_t1', 'Cuando agregues a tu primer contacto te pediremos dejar que Nexbeat funcione en <b>segundo plano</b>.')],
         ['🌙', t('welcome_s4_t2', 'Así recibes mensajes y llamadas con la <b>app cerrada</b> o la <b>pantalla apagada</b>.')]] }
   ];
 }
@@ -391,7 +393,8 @@ export function welcomeGuide(opts) {
     primary.textContent = last ? t('welcome_start', '¡Empezar!') : t('welcome_next', 'Siguiente');
     back.disabled = i === 0;                         // en la 1ª no hay «Atrás»
     skip.style.visibility = last ? 'hidden' : '';    // en la última ya no hace falta «Saltar»: el botón grande cierra
-    hint.style.visibility = i === 0 ? '' : 'hidden';
+    hint.style.visibility = s.cover ? '' : 'hidden';
+    nav.style.visibility = s.cover ? 'hidden' : '';   // dueño 28-11: en la portada, sin botón; solo «Desliza para avanzar»
     stage.classList.remove('enter-next', 'enter-prev');
     if (dir) { void stage.offsetWidth; stage.classList.add(dir > 0 ? 'enter-next' : 'enter-prev'); }
   }
@@ -444,6 +447,7 @@ export function welcomeGuide(opts) {
     else if (e.key === 'Escape') outro();
   }
 
+  cv.onclick = function () { if (slides[i].cover) go(i + 1); };   // tocar la portada también avanza
   primary.onclick = function () { if (i < slides.length - 1) go(i + 1); else outro(); };
   back.onclick = function () { go(i - 1); };
   skip.onclick = outro;
