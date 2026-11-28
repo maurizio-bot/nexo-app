@@ -1832,6 +1832,14 @@
    "sintoma": "resumen_diario (27-11), build 3172",
    "categoria": "Resumen diario (informativo)",
    "causa": "no es un fallo (3 enviados, 3 ✓✓)"
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "16:44",
+   "nx": "nx1n36c283",
+   "sintoma": "par:enlace_abre_cierra (pedido por nx16386482), build 3172",
+   "categoria": "Internet propio caído + puente (Jump)",
+   "causa": "De ~15:35 a 16:36 el S24 se quedó sin internet propio (red: datos → sin red → datos → Wi-Fi; contactos «oído hace 4140 s») y el puente por el S23 no abría sesión («relé desconocido»): 3 fotos a Yaelito esperaron 1 h (15:35 → 16:36) y los 2 textos del Redmi de 15:25 SÍ habían llegado, pero sus ✓✓ salieron a las 16:36. Al volver el internet todo salió en < 15 s. Fallo de la app: el puente no sirvió como camino de reserva (Jump fase 2). damus: «rate-limited» → «banned» 600 s (clasificación correcta)."
   }
  ]
 }
