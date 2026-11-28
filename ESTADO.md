@@ -27,6 +27,9 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   todo corregido). CI 3176/3177 CANCELADAS a propósito. Batería local (`node ci.js`): 392/430 sin fallos de la app (los de Chromium
   pasaban aquí tras enlazar /opt/pw-browsers/chromium_headless_shell-1194 → 1243). **REGLA aprendida: correr la batería COMPLETA aquí
   antes de subir** (cambios de texto rompen pruebas que buscan el texto).
+  **Batería local 28-11 21:30: verde salvo `fotocalidad` y `estadovideo`, que fallan SOLO aquí: el Chromium del contenedor bloquea
+  ws://127.0.0.1 (ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS). Con `--disable-features=LocalNetworkAccessChecks` fotocalidad pasa
+  entera (OK). No es fallo de la app; Kotlin verde.**
   **ENCARGO DEL DUEÑO para la PRÓXIMA APK (una sola, tras batería completa local en verde):**
   (a) diagnósticos completos (ver viñeta «SIGUIENTE TEMA» de abajo);
   (b) **burbujas juntas SOLO en pantalla**: mensajes del mismo remitente mandados con ≤ 5 s entre uno y otro se ven en UNA burbuja
