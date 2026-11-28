@@ -25,7 +25,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   `RUTA_LANZAMIENTO.md` A3, `icono_everbeat_final/`): nombre **Nexbeat** (26-11, lema «Todos para uno», «Nexbeat ID»), icono **F** (burbuja +
   órbita azul→violeta + latido naranja #ff2301). `web/index.html` (portada) ya dice Nexbeat; `web/privacidad.html` = copia de
   `sitio_nexbeat/index.html` (falta `[CORREO]` del dueño); `web/i.html` con estilo y logo F (texto aún NEXO); `web/logo.png` y
-  `src/assets/nexo_logo.png` (logo de la guía) = icono F. **Sin publicar en gh-pages** hasta el OK del dueño. Arranque (`nexo_splash.jpg`,
+  `src/assets/nexo_logo.png` (logo de la guía) = icono F. **PUBLICADA en gh-pages 28-11 07:44 México** (portada con fondo de meteoritos `web/fondo.jpg`; falta `[CORREO]` en la política). Arranque (`nexo_splash.jpg`,
   `ic_splash_logo`): sigue la burbuja de trozos que el dueño eligió el 24-11 (no tocado: preguntar). Cambio de nombre DENTRO de la app:
   según NOMBRE.md va en la versión de tienda (A4); preguntado al dueño si lo adelanta.
 - **28-11 México (Opus) — GUÍA DE BIENVENIDA REHECHA (pedido del dueño: «muy fea, no ayuda»), en NEXOCHAT con [skip ci]: va en la PRÓXIMA APK.**
