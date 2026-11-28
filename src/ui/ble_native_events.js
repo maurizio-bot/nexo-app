@@ -188,7 +188,7 @@ export const bleNativeEvents = {
         // acaba de cerrar (Dedup) contaba también como «desconexión»: con sus cierres por repetido ya contados aparte, daba un
         // aviso falso de enlace que se cae (y un diagnóstico de 20 KB por la radio). Lo cerrado por la deduplicación no cuenta.
         var dupClosed = !!(self._dupClosedUntil && (self._dupClosedUntil.get(_normMac(deviceId)) || 0) > Date.now());
-        if (typeof self._noteLinkFlap === 'function' && flapNx && !dupClosed && data.reason !== 'bt_off' && self._notifiedPeers.has(_normMac(deviceId) + ':' + _normId(flapNx))) self._noteLinkFlap(flapNx, 'desconexion'); // 3020
+        if (typeof self._noteLinkFlap === 'function' && flapNx && !dupClosed && data.reason !== 'bt_off' && self._notifiedPeers.has(_normMac(deviceId) + ':' + _normId(flapNx))) self._noteLinkFlap(flapNx, 'desconexion', Number(data.evAt) || 0); // 3020; 28-11: con la hora real del corte
         var prevSt = self._getDeviceState(deviceId) || {};
         var cutClient = !dupClosed && data.reason !== 'stuck' && prevSt.role === 'client' && (prevSt.state === BLE_STATES.READY_TO_CHAT || prevSt.state === BLE_STATES.NOTIFICATIONS_READY);
         self.connectedDevices.delete(deviceId);

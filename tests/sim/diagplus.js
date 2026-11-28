@@ -117,6 +117,17 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   // enlace que abre y cierra: 3 cierres por repetido en 10 min
   for (let i = 0; i < 3; i++) biA._noteLinkFlap(idB, 'repetido');
   r.D5_enlace_abre_cierra = await waitFor(() => symsA().filter((s) => s === 'enlace_abre_cierra').length >= 2, 5000) !== null;
+  // 28-11 (diagnóstico automático S24 3172, «6 desconexiones en 10 min»): con la app en segundo plano los avisos de enlace llegan TODOS
+  // juntos al volver; el nativo marca la hora real del corte (evAt) y solo cuentan los de los últimos 10 min
+  {
+    const fl = []; A.win.addEventListener('nexo:diag:symptom', (e) => { if (e && e.detail && e.detail.kind === 'enlace_abre_cierra') fl.push(String(e.detail.info || '')); });
+    const old = Date.now() - 3 * 3600e3;
+    for (let i = 0; i < 6; i++) biA._noteLinkFlap('nxflapold1', 'desconexion', old + i * 1800e3 / 6);
+    for (let i = 0; i < 6; i++) biA._noteLinkFlap('nxflapnew1', 'desconexion', Date.now() - i * 1000);
+    await sleep(200);
+    r.D5c_viejos_no_cuentan = !fl.some((x) => /nxflapold1/.test(x));
+    r.D5c_recientes_si = fl.some((x) => /nxflapnew1 6 desconexiones/.test(x));
+  }
   // entrega lenta (perilla 1,5 s): un mensaje con camino que tarda en confirmarse
   biA.ackSystem.pendingAcks.set('msgLENTO0001', { msgId: 'msgLENTO0001', deviceId: [...biA._deviceStates.keys()].find((k) => biA._macToNexoId.get(k) === idB) || 'bbbbbbbbbb02', resolve() {}, reject() {}, timer: null });
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:ackStatus', { detail: { msgId: 'msgLENTO0001', status: 'sending' } }));
@@ -174,7 +185,7 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
 
   r.contenido_en_diagnostico = /hola B|hola A/.test(txt);
   r.errores = logs.filter((l) => / error: /.test(l) && !/Not implemented|ResizeObserver/.test(l)).slice(0, 3);
-  const ok = r.D4b_espera_arranque && typeof r.D4b_par_llega_s === 'number' && r.D4b_no_antes_de_2s && r.D4b_antes_del_tope && typeof r.emparejados_s === 'number' && r.reporte === 'enviado' && typeof r.llega_a_B_s === 'number' && r.D1_estado_y_zona && r.D1_contacto_camino_y_build && r.D1b_wifi_y_rapidos && !!r.D1c_tor && r.D2_linea_de_tiempo && r.D3_compactado && r.estado_antes_del_registro &&
+  const ok = r.D5c_viejos_no_cuentan && r.D5c_recientes_si && r.D4b_espera_arranque && typeof r.D4b_par_llega_s === 'number' && r.D4b_no_antes_de_2s && r.D4b_antes_del_tope && typeof r.emparejados_s === 'number' && r.reporte === 'enviado' && typeof r.llega_a_B_s === 'number' && r.D1_estado_y_zona && r.D1_contacto_camino_y_build && r.D1b_wifi_y_rapidos && !!r.D1c_tor && r.D2_linea_de_tiempo && r.D3_compactado && r.estado_antes_del_registro &&
     r.D4_apagado_no_manda && typeof r.D4_par_manda_s === 'number' && r.D4_A_no_pide_por_un_pedido && r.D5_enlace_abre_cierra && r.D5_entrega_lenta && r.D5b_dormido_no_es_lento && r.D5c_repetida_no_es_lenta && r.D5d_oculto_no_es_lento && r.D5e_leido_no_repetida && r.D6_hueco_10_min && r.D6_pasa_tras_10_min && !r.contenido_en_diagnostico && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGPLUS ' + JSON.stringify(r));

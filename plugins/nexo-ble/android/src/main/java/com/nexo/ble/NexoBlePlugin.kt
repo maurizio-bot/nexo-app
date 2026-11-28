@@ -259,6 +259,10 @@ class NexoBlePlugin : Plugin() {
         if (closedMode) return
         // Ronda 2772: llega un mensaje con la app en segundo plano (o la pantalla apagada): despierto 15 s (rxWake)
         if (appInBackground && eventName != null && eventName in RX_EVENTS) rxWake()
+        // 28-11 (diagnóstico automático S24 «enlace_abre_cierra … 6 desconexiones en 10 min», build 3172): con la app en segundo plano
+        // el WebView no corre y los avisos de enlace se le entregan todos juntos al volver (6 «desconectado» en 15 ms de horas de
+        // segundo plano) → la app los contaba como 6 caídas en 10 min. Se marca la hora REAL del corte (evAt) y la app cuenta con ella.
+        if (eventName == "onDeviceDisconnected" && data != null && !data.has("evAt")) data.put("evAt", System.currentTimeMillis())
         super.notifyListeners(eventName, data, retainUntilConsumed)
     }
 

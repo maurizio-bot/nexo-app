@@ -126,6 +126,8 @@ class NativePhone {
     // 15 s para que la app lo descifre, lo confirme y avise (opts.noRxWake: el Kotlin de antes, sin esto)
     if (NativePhone.RX_EVENTS.has(event) && this.appActive === false && !this.opts.noRxWake) this._rxWake();
     // Algunos teléfonos (el Vivo del dueño) congelan la app en segundo plano: lo que llega espera a que vuelva
+    // 28-11 (Kotlin NexoBlePlugin.notifyListeners): el corte de un enlace lleva la hora real (evAt): llega tarde si el JS está parado
+    if (event === 'onDeviceDisconnected' && data && data.evAt == null && !this.opts.noEvAt) data = Object.assign({}, data, { evAt: Date.now() });
     if (this.jsFrozen) { (this.frozenQ = this.frozenQ || []).push([event, data]); return; }
     const cbs = this.listeners.get(event) || [];
     // Capacitor (Plugin.notifyListeners): sin listener JS el evento se DESCARTA, salvo que el nativo lo

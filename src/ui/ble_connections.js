@@ -158,12 +158,16 @@ const _BLE_CONNECTION_METHODS_BASE = {
   // 3020 (diagnóstico más claro): un enlace Bluetooth que se abre y se cierra en bucle con el mismo contacto es un síntoma
   // (S24 12-11: conectar/cerrar «repetido» cada ~60 s). Cuenta cierres por contacto en 10 min: 6 desconexiones o 3 cierres
   // por repetido → diagnóstico automático (como mucho uno cada 30 min por contacto; los límites globales siguen aparte).
-  _noteLinkFlap(nexoId, why) {
+  // 28-11: «at» = hora REAL del corte (evAt del nativo): los avisos que el WebView recibe juntos al volver de segundo plano son de
+  // horas distintas y no deben sumar como caídas en los últimos 10 min (diagnóstico S24 3172: 6 «desconectado» en 15 ms).
+  _noteLinkFlap(nexoId, why, at) {
     var nx = _normId(nexoId); if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
     var now = Date.now(), key = nx + '|' + why;
+    var t0 = (typeof at === 'number' && at > 0 && at <= now) ? at : now;
+    if (now - t0 >= 600000) return;
     this._flapLog = this._flapLog || new Map(); this._flapSaid = this._flapSaid || new Map();
     var arr = (this._flapLog.get(key) || []).filter(function(t) { return now - t < 600000; });
-    arr.push(now); this._flapLog.set(key, arr);
+    arr.push(t0); this._flapLog.set(key, arr);
     var need = why === 'repetido' ? 3 : 6;
     if (arr.length >= need && now - (this._flapSaid.get(nx) || 0) > 1800000) {
       this._flapSaid.set(nx, now);
