@@ -1808,6 +1808,30 @@
    "sintoma": "par:enlace_abre_cierra, build 3172",
    "categoria": "Internet: pausa de relés",
    "causa": "15:21:59 «sus relés están en pausa: todos en pausa 14959 s» (≥ 4 h: tipo policy de 6 h en los 4 que lee el S23) aunque relay.primal.net va 3906/3906 OK; 2 fotos de 264 KB salieron igual 1 s después y llegaron a los 30 s (6,8 KB/s). Sospecha: clasificación 'policy' demasiado amplia o pausa vieja juntada del nativo. Falta la línea original del «no» (recortada). Investigar en fase 1."
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "16:36",
+   "nx": "nx16386482",
+   "sintoma": "enlace_abre_cierra (3 cierres con nx1n36c283), build 3172",
+   "categoria": "Bluetooth: MTU 23 / enlaces repetidos",
+   "causa": "Con el S24 el enlace cliente queda a MTU 23: el S24 manda un mensaje largo en trozos de 20 B cada 200 ms (100 B/s) que nunca termina («incompleto descartado» cada 10 s) y el enlace queda muerto; 2 enlaces al mismo contacto → dedup. Un archivo por L2CAP se canceló. Fase 2 Bluetooth (MTU 23 debe pasar a otro camino en vez de insistir)."
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "16:36",
+   "nx": "nx16386482",
+   "sintoma": "2 textos al S24 sin ✓✓ (15:25 → 15:34+), build 3172",
+   "categoria": "Internet: pausa de relés",
+   "causa": "Salieron al buzón del S24 por relés; sin ✓✓ 9+ min con los dos en línea. Probable el mismo fallo del S24 (todos los relés en pausa ≥ 4 h, diag. 15:24): el S24 no puede publicar las confirmaciones. Además el Redmi con datos escucha 1–3 relés pero el S24 tenía su anuncio viejo de 4: revisar que el anuncio «dónde leo» se renueve al pasar a datos."
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "16:36",
+   "nx": "nx16386482",
+   "sintoma": "resumen_diario (27-11), build 3172",
+   "categoria": "Resumen diario (informativo)",
+   "causa": "no es un fallo (3 enviados, 3 ✓✓)"
   }
  ]
 }
