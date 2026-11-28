@@ -163,7 +163,7 @@ function _injectStyles() {
     '@keyframes welDrop{0%,10%{opacity:0;transform:translateY(-26px);}22%,80%{opacity:1;transform:none;}100%{opacity:0;transform:translateY(-10px);}}',
     O + ' .dark{position:absolute;left:50%;top:50%;width:110px;height:100%;max-height:200px;margin-left:-55px;transform:translateY(-50%);border-radius:22px;background:#000;border:1px solid rgba(255,255,255,.16);}',
     // ——— portada (dueño 28-11): la imagen de la burbuja con meteoritos, el nombre arriba a la izquierda y la frase abajo a la derecha ———
-    O + ' .wel-cover{position:absolute;inset:0;background:#000 url("./assets/guia_portada.jpg") 58% 46%/max(150vw,70vh) auto no-repeat;opacity:0;transition:opacity .6s ease;pointer-events:none;}',
+    O + ' .wel-cover{position:absolute;inset:0;background:#000 url("./assets/guia_portada.jpg") 62% 46%/max(132vw,64vh) auto no-repeat;opacity:0;transition:opacity .6s ease;pointer-events:none;}',
     O + '.is-cover .wel-cover{opacity:1;animation:welZoom 14s ease-in-out infinite alternate;}',
     '@keyframes welZoom{to{transform:scale(1.07);}}',
     O + ' .wel-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 26%,rgba(0,0,0,0) 62%,rgba(0,0,0,.75) 100%);}',
