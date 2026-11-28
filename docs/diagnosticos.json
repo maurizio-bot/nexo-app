@@ -1760,6 +1760,22 @@
    "sintoma": "resumen_diario (27-11), build 3172",
    "categoria": "Resumen diario (informativo)",
    "causa": "9 de 12 «sin camino al salir» sin ✓✓ y 189 fallos de Jump (ACK timeout ×132): el resumen no dice a quién (tema «diagnósticos completos»); Jump = fase 2 Bluetooth. Nada nuevo ni ligado a la 3173."
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "12:14",
+   "nx": "nx0cb2b010",
+   "sintoma": "resumen_diario (27-11), build 3172",
+   "categoria": "Resumen diario (informativo)",
+   "causa": "no es un fallo (1 enviado, 1 ✓✓)"
+  },
+  {
+   "dia": "2026-11-28",
+   "hora": "12:14",
+   "nx": "nx10b6f4ac",
+   "sintoma": "resumen_diario (27-11), build 3172",
+   "categoria": "Resumen diario (informativo)",
+   "causa": "no es un fallo (6 recibidos); MTU 23 en 33 % de enlaces (área 3, fase 2 Bluetooth, ya conocido)"
   }
  ]
 }
