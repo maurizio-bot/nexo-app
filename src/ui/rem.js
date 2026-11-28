@@ -72,7 +72,7 @@ class REMSystem {
       user-select: none;
     `;
     statusBar.innerHTML = `
-      <span style="font-weight: bold; color: #666;">NEXO</span>
+      <span style="font-weight: bold; color: #666;">Nexbeat</span>
       <span id="rem-phase" style="color: #888;">INIT</span>
       <span id="rem-mode" style="color: #ff4444;">OFFLINE</span>
       <span id="rem-id" style="color: #666; margin-left: auto; font-size: 9px;">--</span>

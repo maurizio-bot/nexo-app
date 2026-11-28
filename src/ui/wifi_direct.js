@@ -92,8 +92,8 @@ var BT_MAX_CHARS = 3100000;   // tope de un archivo por Bluetooth (BLE_FILE_MAX_
 function _avisoText(kind, peer, grande) {
   var head = '';
   if (kind === 'perm') head = peer
-    ? t('wd_aviso_perm_peer', 'Al otro teléfono le falta el permiso «Dispositivos cercanos» de NEXO.')
-    : t('wd_aviso_perm_me', 'Falta el permiso «Dispositivos cercanos» de NEXO (Ajustes → Apps → NEXO → Permisos).');
+    ? t('wd_aviso_perm_peer', 'Al otro teléfono le falta el permiso «Dispositivos cercanos» de Nexbeat.')
+    : t('wd_aviso_perm_me', 'Falta el permiso «Dispositivos cercanos» de Nexbeat (Ajustes → Apps → Nexbeat → Permisos).');
   else if (kind === 'nosoporta') head = peer
     ? t('wd_aviso_nosoporta_peer', 'El otro teléfono no admite Wi-Fi Direct.')
     : t('wd_aviso_nosoporta_me', 'Este teléfono no admite Wi-Fi Direct.');

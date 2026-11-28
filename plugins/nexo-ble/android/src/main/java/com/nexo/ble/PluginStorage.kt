@@ -89,7 +89,7 @@ internal fun NexoBlePlugin.biometricStatusImpl(call: PluginCall) {
 // Huella / cara / PIN del teléfono. Resuelve { ok: true } o { ok: false, reason }
 internal fun NexoBlePlugin.biometricAuthImpl(call: PluginCall) {
     val act = activity as? FragmentActivity ?: run { call.resolve(JSObject().put("ok", false).put("reason", "sin actividad")); return }
-    val title = call.getString("title") ?: "Desbloquear NEXO"
+    val title = call.getString("title") ?: "Desbloquear Nexbeat"
     val subtitle = call.getString("subtitle") ?: ""
     val allowWeak = call.getBoolean("allowWeak", false) == true   // #103: desbloqueo rápido por rostro (opcional)
     act.runOnUiThread {

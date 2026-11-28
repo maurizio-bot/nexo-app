@@ -18,14 +18,14 @@ class NexoConnectionService : ConnectionService() {
         val ctx = applicationContext
         val inner = request?.extras?.getBundle(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS)
         val from = inner?.getString(CallTelecom.EX_FROM) ?: ""
-        val name = inner?.getString(CallTelecom.EX_NAME) ?: "NEXO"
+        val name = inner?.getString(CallTelecom.EX_NAME) ?: "Nexbeat"
         val video = inner?.getBoolean(CallTelecom.EX_VIDEO) ?: false
         val offer = inner?.getString(CallTelecom.EX_OFFER) ?: ""
         val conn = NexoConnection(ctx, from, name, video, offer)
         try {
             conn.connectionProperties = Connection.PROPERTY_SELF_MANAGED
             conn.audioModeIsVoip = true
-            conn.setCallerDisplayName(name.ifBlank { "NEXO" }, TelecomManager.PRESENTATION_ALLOWED)
+            conn.setCallerDisplayName(name.ifBlank { "Nexbeat" }, TelecomManager.PRESENTATION_ALLOWED)
             conn.setRinging()
         } catch (e: Throwable) { Log.w("NexoConnSvc", "config conn: ${e.message}") }
         CallTelecom.active = conn
@@ -40,13 +40,13 @@ class NexoConnectionService : ConnectionService() {
         val ctx = applicationContext
         val inner = request?.extras?.getBundle(TelecomManager.EXTRA_OUTGOING_CALL_EXTRAS)
         val to = inner?.getString(CallTelecom.EX_FROM) ?: (request?.address?.schemeSpecificPart ?: "")
-        val name = inner?.getString(CallTelecom.EX_NAME) ?: "NEXO"
+        val name = inner?.getString(CallTelecom.EX_NAME) ?: "Nexbeat"
         val video = inner?.getBoolean(CallTelecom.EX_VIDEO) ?: false
         val conn = NexoConnection(ctx, to, name, video, "")
         try {
             conn.connectionProperties = Connection.PROPERTY_SELF_MANAGED
             conn.audioModeIsVoip = true
-            conn.setCallerDisplayName(name.ifBlank { "NEXO" }, TelecomManager.PRESENTATION_ALLOWED)
+            conn.setCallerDisplayName(name.ifBlank { "Nexbeat" }, TelecomManager.PRESENTATION_ALLOWED)
             conn.setDialing()
         } catch (e: Throwable) { Log.w("NexoConnSvc", "config conn saliente: ${e.message}") }
         CallTelecom.active = conn
@@ -65,7 +65,7 @@ class NexoConnectionService : ConnectionService() {
             val inner = request?.extras?.getBundle(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS) ?: return
             val from = inner.getString(CallTelecom.EX_FROM) ?: return
             MsgNotifier.get(applicationContext).postCallNotification(
-                from, inner.getString(CallTelecom.EX_NAME) ?: "NEXO",
+                from, inner.getString(CallTelecom.EX_NAME) ?: "Nexbeat",
                 inner.getBoolean(CallTelecom.EX_VIDEO), inner.getString(CallTelecom.EX_OFFER) ?: ""
             )
         } catch (e: Throwable) {}

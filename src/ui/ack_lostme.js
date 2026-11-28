@@ -38,7 +38,7 @@ export function noteUnsignedAck(ble, nx, name) {
   }
   if (r.tell) {
     var who = name || nx.toUpperCase();
-    var msg = who + t('ack_lostme_a', ' no te tiene como contacto: tus mensajes le llegan pero no puede confirmarlos.') + ' ' + t('ack_lostme_b', 'Pídele que acepte tu solicitud en NEXO.');
+    var msg = who + t('ack_lostme_a', ' no te tiene como contacto: tus mensajes le llegan pero no puede confirmarlos.') + ' ' + t('ack_lostme_b', 'Pídele que acepte tu solicitud en Nexbeat.');
     console.warn('[E2E] Aviso al usuario: ' + nx + ' no lo tiene como contacto (3 confirmaciones sin firma en 10 min)'); // i18n-ok: registro
     try { if (typeof window !== 'undefined' && window.NEXO_toast) window.NEXO_toast(msg); } catch (e) {}
   }

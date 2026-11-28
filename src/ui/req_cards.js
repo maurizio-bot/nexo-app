@@ -76,7 +76,7 @@ export function requestRow(self, req) {
   var twin = (typeof self._twinByName === 'function' && !req.acc) ? self._twinByName(req.name, req.id) : null;
   if (twin) {
     var tw = document.createElement('div'); tw.className = 'ble-req-twin'; tw.style.cssText = 'font-size:12px;color:#ff8a80;margin-top:3px;white-space:normal;';
-    tw.textContent = t('req_same_name', '⚠️ Ya tienes a «{name}» con otro NEXO ID ({id}). Es otro teléfono: puede ser un impostor. Confírmalo con una llamada antes de aceptar.').replace('{name}', twin.name || '').replace('{id}', String(twin.nexoId || '').toUpperCase());
+    tw.textContent = t('req_same_name', '⚠️ Ya tienes a «{name}» con otro Nexbeat ID ({id}). Es otro teléfono: puede ser un impostor. Confírmalo con una llamada antes de aceptar.').replace('{name}', twin.name || '').replace('{id}', String(twin.nexoId || '').toUpperCase());
     info.appendChild(tw);
   }
   // #dueño 04-11 (perfil 2b): tel/correo ENMASCARADOS (reconocer sin regalar el dato); lo completo llega al aceptar (E2E)

@@ -245,7 +245,7 @@ export const BLE_CONN_SCAN = {
     var nexoId = device.deviceUUID || '';
     if (!nexoId || nexoId.length !== 10 || nexoId.indexOf('NX') !== 0) {
       console.warn('[ADD] Agregar: sin NEXO ID (' + nexoId + ')');
-      _showToast(t('add_toast_noid', 'No se pudo agregar: ese teléfono no dijo su NEXO ID. Que abra "Agregar" y vuelve a buscar.'), 'warn');
+      _showToast(t('add_toast_noid', 'No se pudo agregar: ese teléfono no dijo su Nexbeat ID. Que abra "Agregar" y vuelve a buscar.'), 'warn');
       return;
     }
     console.log('[ADD] Agregar ' + _normId(nexoId) + ' (' + name + ') por ' + (device.id || deviceId));

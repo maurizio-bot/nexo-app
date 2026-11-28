@@ -21,6 +21,14 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **28-11 México (Opus) — NEXO → NEXBEAT EN TODA LA APP (dueño: «hazlo de una vez») + APK con todo lo acumulado.** Cambiado lo que ve el
+  usuario: valores de i18n (5 idiomas), fallbacks de t(), `app_name`, textos nativos (`NativeText.kt`, títulos de avisos, nombre de la
+  cuenta de llamadas, carpeta de la galería `Pictures|Movies|Download/Nexbeat`), `index.html`, guía (portada con la imagen de meteoritos,
+  «Siempre conectados, por cualquier camino.», sin botón en la portada) y `web/i.html` (republicada). NO cambiado a propósito: paquete
+  `com.nexo.app`, prefijo NX, constantes de protocolo (`NEXO-MOVE1`, `NEXO-NET`, `NEXO-REQ`, `-NEXO` de Wi-Fi Direct), User-Agent,
+  registros/diagnósticos, globals `NEXO_*`, nombre de contacto por defecto guardado ('NEXO' en main_chats). Si aparece «NEXO» visible
+  en algún rincón, es un texto quemado que se escapó: cambiarlo. **Pendiente: revisar el CI de esta APK.** Sigue pendiente el tema
+  «diagnósticos completos» (no va en esta APK).
 - **28-11 México (Opus) — WEB y LOGO (pedido del dueño). OJO: nombre y logo DECIDIDOS están en el PRIVADO** (`negocio/NOMBRE.md`,
   `RUTA_LANZAMIENTO.md` A3, `icono_everbeat_final/`): nombre **Nexbeat** (26-11, lema «Todos para uno», «Nexbeat ID»), icono **F** (burbuja +
   órbita azul→violeta + latido naranja #ff2301). `web/index.html` (portada) ya dice Nexbeat; `web/privacidad.html` = copia de

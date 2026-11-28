@@ -42,13 +42,13 @@ internal fun NexoBlePlugin.groupName(gid: String): String? {
 // aparte que la app quita al abrirse (no es un contacto)
 private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     if (info.quiet) return
-    if (info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "NEXO", info.video, info.msgId); return }
+    if (info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId); return }
     if (mutedNotice(info, groupName(info.group) != null)) return // 3219: chat o grupo silenciado: sin aviso
     val chat = info.from.ifEmpty { "nexo_jump" }
     val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") } // 3122: en el idioma de la app
     val gname = groupName(info.group) // ronda 2763: de un grupo, en el chat del grupo con su nombre
     if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: ${what.ifEmpty { NativeLang.t(ctx, "msg_new") }}" else what, true); return }
-    MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "NEXO" else netBgShared?.nameOf(info.from) ?: "NEXO", info.msgId, what, true)
+    MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true)
 }
 
 // Ronda 2760: con la app en segundo plano el aviso lo da la app (notify.js), pero algunos teléfonos (Vivo del dueño)
@@ -83,7 +83,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     val silent = BgNotifyPolicy.silentFor(activeChatNx, info.from, info.group, System.currentTimeMillis() - bgSinceMs)
     if (info.kind != BgInbox.Kind.MESSAGE && info.kind != BgInbox.Kind.NOTIFY_ONLY) return
     // Llamada: suena ya (si la app está viva también la avisa: es el mismo aviso, no sale dos veces)
-    if (info.call || info.what == "call") { if (!silent) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "NEXO", info.video, info.msgId); return }
+    if (info.call || info.what == "call") { if (!silent) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId); return }
     mainHandler.postDelayed({
         if (!appInBackground || MsgNotifier.get(ctx).book.hasMsg(info.msgId)) return@postDelayed
         if (info.kind == BgInbox.Kind.MESSAGE) {
@@ -153,7 +153,7 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
             // 3087: el que llama colgó → deja de sonar ya
             if (info.callEnd.isNotEmpty() && MsgNotifier.get(ctx).cancelCallFor(info.from, info.callEnd)) nlog()?.add("INFO", "BT_CERRADA", "${info.from} colgó: la llamada deja de sonar")
             // Ronda 2763: una llamada suena como una llamada del teléfono (aviso con tono, Contestar / Rechazar)
-            if (info.call) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "NEXO", info.video, info.msgId)
+            if (info.call) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId)
             else if (!info.quiet) notifyMessage(ctx, info)
         }
         BgInbox.Kind.RECEIPT -> inbox().add(deviceId, json)

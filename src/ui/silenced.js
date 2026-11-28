@@ -26,17 +26,17 @@ export function plan(r) {
   var m = r && r.messages, c = r && r.calls;
   if (m === 'off' || m === 'quiet' || c === 'off' || c === 'quiet') {
     var off = (m === 'off' ? 1 : 0) + (c === 'off' ? 2 : 0), quiet = (m === 'quiet' ? 1 : 0) + (c === 'quiet' ? 2 : 0), text;
-    if (off === 3) text = t('silenced_both_off', 'Tu teléfono tiene apagados los avisos de mensajes y de llamadas de NEXO: no te vas a enterar de nada.');
-    else if (off === 1) text = t('silenced_msg_off', 'Tu teléfono tiene apagados los avisos de mensajes de NEXO: no te vas a enterar de los mensajes.');
-    else if (off === 2) text = t('silenced_call_off', 'Tu teléfono tiene apagados los avisos de llamadas de NEXO: no te vas a enterar de las llamadas.');
-    else if (quiet === 3) text = t('silenced_both_quiet', 'Los avisos de mensajes y de llamadas de NEXO están sin sonido en tu teléfono: pueden pasarte sin que los notes.');
-    else if (quiet === 1) text = t('silenced_msg_quiet', 'Los avisos de mensajes de NEXO están sin sonido en tu teléfono: pueden pasarte sin que los notes.');
-    else text = t('silenced_call_quiet', 'Los avisos de llamadas de NEXO están sin ventana o sin sonido en tu teléfono: una llamada puede pasarte sin que la notes.');
+    if (off === 3) text = t('silenced_both_off', 'Tu teléfono tiene apagados los avisos de mensajes y de llamadas de Nexbeat: no te vas a enterar de nada.');
+    else if (off === 1) text = t('silenced_msg_off', 'Tu teléfono tiene apagados los avisos de mensajes de Nexbeat: no te vas a enterar de los mensajes.');
+    else if (off === 2) text = t('silenced_call_off', 'Tu teléfono tiene apagados los avisos de llamadas de Nexbeat: no te vas a enterar de las llamadas.');
+    else if (quiet === 3) text = t('silenced_both_quiet', 'Los avisos de mensajes y de llamadas de Nexbeat están sin sonido en tu teléfono: pueden pasarte sin que los notes.');
+    else if (quiet === 1) text = t('silenced_msg_quiet', 'Los avisos de mensajes de Nexbeat están sin sonido en tu teléfono: pueden pasarte sin que los notes.');
+    else text = t('silenced_call_quiet', 'Los avisos de llamadas de Nexbeat están sin ventana o sin sonido en tu teléfono: una llamada puede pasarte sin que la notes.');
     var msgIssue = (m === 'off' || m === 'quiet');
     return { cause: 'ch', text: text, tip: t('silenced_ch_tip', 'Abre el ajuste, activa el aviso y déjalo con sonido y en importancia «Alta» o «Urgente».'), btn: t('silenced_btn_open', 'Abrir el ajuste'), what: msgIssue ? 'messages' : 'calls' };
   }
-  if (iss.indexOf('dnd_total') >= 0) return { cause: 'dnd', text: t('silenced_dnd_total', 'Tienes «No molestar» en silencio total: no sonará ningún mensaje ni llamada de NEXO.'), tip: t('silenced_dnd_tip', 'Si quieres enterarte, apágalo o permite a NEXO en sus excepciones.'), btn: t('silenced_btn_dnd', 'Ver «No molestar»'), what: 'dnd' };
-  if (iss.indexOf('dnd_priority') >= 0) return { cause: 'dnd', text: t('silenced_dnd_priority', 'Tienes «No molestar» activado: los avisos de NEXO pueden no sonar.'), tip: t('silenced_dnd_tip', 'Si quieres enterarte, apágalo o permite a NEXO en sus excepciones.'), btn: t('silenced_btn_dnd', 'Ver «No molestar»'), what: 'dnd' };
+  if (iss.indexOf('dnd_total') >= 0) return { cause: 'dnd', text: t('silenced_dnd_total', 'Tienes «No molestar» en silencio total: no sonará ningún mensaje ni llamada de Nexbeat.'), tip: t('silenced_dnd_tip', 'Si quieres enterarte, apágalo o permite a Nexbeat en sus excepciones.'), btn: t('silenced_btn_dnd', 'Ver «No molestar»'), what: 'dnd' };
+  if (iss.indexOf('dnd_priority') >= 0) return { cause: 'dnd', text: t('silenced_dnd_priority', 'Tienes «No molestar» activado: los avisos de Nexbeat pueden no sonar.'), tip: t('silenced_dnd_tip', 'Si quieres enterarte, apágalo o permite a Nexbeat en sus excepciones.'), btn: t('silenced_btn_dnd', 'Ver «No molestar»'), what: 'dnd' };
   return { cause: null };
 }
 

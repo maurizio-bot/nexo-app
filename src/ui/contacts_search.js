@@ -79,7 +79,7 @@ function _buildBar() {
   input.setAttribute('autocorrect', 'off');
   input.setAttribute('autocapitalize', 'off');
   input.setAttribute('spellcheck', 'false');
-  input.placeholder = t('ph_search_contact', 'Buscar por nombre o NEXO ID');
+  input.placeholder = t('ph_search_contact', 'Buscar por nombre o Nexbeat ID');
   input.setAttribute('aria-label', t('contacts_search', 'Buscar contactos'));
   field.appendChild(input);
   var close = document.createElement('button');

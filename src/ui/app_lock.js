@@ -86,7 +86,7 @@ function _showLock() {
   o.id = 'nexo-lock';
   o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:var(--nx-bg,#000);color:var(--nx-text,#f4f5fb);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:inherit;padding:24px;box-sizing:border-box;text-align:center;';
   o.innerHTML = '<div style="font-size:56px;">🔒</div>' +
-    '<div style="font-size:22px;font-weight:800;letter-spacing:-0.3px;">' + t('prof_lock_locked', 'NEXO está bloqueado') + '</div>' +
+    '<div style="font-size:22px;font-weight:800;letter-spacing:-0.3px;">' + t('prof_lock_locked', 'Nexbeat está bloqueado') + '</div>' +
     '<div id="nexo-lock-msg" style="font-size:14px;color:var(--nx-muted);min-height:20px;">' + t('prof_lock_use_fp', 'Usa tu huella o el PIN del teléfono') + '</div>' +
     '<button id="nexo-lock-btn" style="background:var(--nx-grad,linear-gradient(135deg,#00c8ff,#a855f7));color:#fff;border:none;border-radius:14px;padding:14px 28px;font-size:16px;font-weight:600;box-shadow:0 10px 30px rgba(0,200,255,0.35),0 4px 12px rgba(168,85,247,0.35);">' + t('prof_unlock', 'Desbloquear') + '</button>';
   (document.body || document.documentElement).appendChild(o);
@@ -133,7 +133,7 @@ async function _unlock() {
     return;
   }
   _lockMsg(t('prof_lock_waiting_fp', 'Esperando la huella…'));
-  var ok = await _auth(t('prof_lock_auth_unlock', 'Desbloquear NEXO'), '');
+  var ok = await _auth(t('prof_lock_auth_unlock', 'Desbloquear Nexbeat'), '');
   if (ok) { _hideLock(); _hiddenAt = null; console.log('[LOCK] Desbloqueado'); }
   else _lockMsg(t('prof_lock_check_fail', 'No se pudo comprobar. Toca Desbloquear para intentarlo otra vez.'));
 }
@@ -212,12 +212,12 @@ export function securitySectionHtml() {
   var row = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:14px;';
   return '<div class="nx-h"><span class="nx-ico">🔐</span>' + t('security') + '</div>' +
     '<div id="nexo-sec-atrest" style="font-size:12px;color:var(--nx-muted);margin-bottom:8px;"></div>' +
-    '<label style="' + row + '"><span>' + t('prof_lock_toggle', 'Bloquear NEXO con huella o PIN') + '</span><input type="checkbox" id="nexo-sec-lock"></label>' +
+    '<label style="' + row + '"><span>' + t('prof_lock_toggle', 'Bloquear Nexbeat con huella o PIN') + '</span><input type="checkbox" id="nexo-sec-lock"></label>' +
     '<label id="nexo-sec-after-row" style="' + row + '"><span>' + t('prof_lock_askwhen', 'Pedirla') + '</span><select id="nexo-sec-after" style="padding:7px 10px;">' + opts + '</select></label>' +
     '<label id="nexo-sec-facefast-row" style="' + row + '"><span>' + t('prof_lock_facefast', 'Desbloqueo rápido por rostro') + ' <span style="color:var(--nx-muted);font-size:12px;">' + t('prof_lock_less_secure', '(menos seguro)') + '</span></span><input type="checkbox" id="nexo-sec-facefast"></label>' +
     '<label style="' + row + '"><span>' + t('prof_lock_screenshots', 'Bloquear capturas de pantalla') + '</span><input type="checkbox" id="nexo-sec-secure"></label>' +
     '<div id="nexo-sec-msg" style="font-size:13px;color:var(--nx-cyan);min-height:0;margin-bottom:4px;"></div>' +
-    '<div style="font-size:12px;color:var(--nx-muted);margin-bottom:2px;">' + t('prof_lock_sec_note', 'Con las capturas bloqueadas NEXO tampoco se ve en «recientes» ni en grabaciones. Con el bloqueo los mensajes siguen llegando.') + '</div>';
+    '<div style="font-size:12px;color:var(--nx-muted);margin-bottom:2px;">' + t('prof_lock_sec_note', 'Con las capturas bloqueadas Nexbeat tampoco se ve en «recientes» ni en grabaciones. Con el bloqueo los mensajes siguen llegando.') + '</div>';
 }
 
 // Aviso dentro de Perfil (la hoja tapa los avisos normales) o, si no está abierto, aviso normal
@@ -251,10 +251,10 @@ export function renderSecuritySection() {
       var st = await _call('biometricStatus', { allowWeak: _prefs.faceFast });
       if (want && !(st && st.available)) {
         _say(t('prof_lock_need_fp', 'Primero pon una huella o un PIN en los ajustes del teléfono'), 3500);
-      } else if (!st || !st.available || await _auth(want ? t('prof_lock_auth_on', 'Activar el bloqueo de NEXO') : t('prof_lock_auth_off', 'Quitar el bloqueo de NEXO'), '')) {
+      } else if (!st || !st.available || await _auth(want ? t('prof_lock_auth_on', 'Activar el bloqueo de Nexbeat') : t('prof_lock_auth_off', 'Quitar el bloqueo de Nexbeat'), '')) {
         _prefs.lock = want;
         await _save();
-        _say(want ? t('prof_lock_on_msg', '🔒 NEXO pedirá tu huella') : t('prof_lock_off_msg', '🔓 Bloqueo quitado'), 2500);
+        _say(want ? t('prof_lock_on_msg', '🔒 Nexbeat pedirá tu huella') : t('prof_lock_off_msg', '🔓 Bloqueo quitado'), 2500);
         console.log('[LOCK] Bloqueo ' + (want ? 'activado' : 'desactivado'));
       }
     } finally {

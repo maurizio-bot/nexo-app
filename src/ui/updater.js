@@ -160,7 +160,7 @@ export function updaterDownload(auto) {
   if (_ready === a.build) return Promise.resolve({ ready: true });
   if (_busy) { _toast(t('upd_busy_toast', 'Ya se está descargando. Te aviso al terminar.')); return Promise.resolve({ downloading: true }); }
   _busy = true; _pct = 0; _dlCall = true; _renderBanner(); _notifyCancel(); _startPoll();
-  _toast(t('upd_bg_toast', 'Descargando la actualización. Puedes seguir usando NEXO: te aviso al terminar.'));
+  _toast(t('upd_bg_toast', 'Descargando la actualización. Puedes seguir usando Nexbeat: te aviso al terminar.'));
   console.log('[UPDATER] descargando la ' + a.build + ' (sigue aunque se cierre la ventana)');
   return Promise.resolve(pl.updateInstall({ url: a.url, build: a.build, mode: 'download' })).then(function(r) {
     _dlCall = false;
@@ -190,7 +190,7 @@ export function updaterInstall() {
     var why = (r && r.reason) || 'launch';
     console.log('[UPDATER] no se pudo abrir el instalador: ' + why);
     if (why === 'missing') { _ready = 0; _renderBanner(); return updaterDownload().then(function() { return { opened: false, reason: 'missing' }; }); }
-    if (why === 'install_permission') _toast(t('upd_need_permission_install', 'Permite a NEXO instalar aplicaciones y vuelve a tocar «Instalar».'), 'warn');
+    if (why === 'install_permission') _toast(t('upd_need_permission_install', 'Permite a Nexbeat instalar aplicaciones y vuelve a tocar «Instalar».'), 'warn');
     else _toast(t('upd_failed', 'No se pudo bajar la actualización. Revisa tu internet y prueba otra vez.'), 'warn');
     return r || { opened: false, reason: why };
   }).catch(function() { return { opened: false, reason: 'launch' }; });
@@ -203,9 +203,9 @@ function _downloadLabel(a) { return t('upd_update_to', 'Actualizar a la versión
 // Lo que muestra Ajustes según el estado (el mismo al dibujarlo y al actualizarlo): { label, status, disabled }
 function _settingsView() {
   var a = updaterAvailable(), me = updaterBuildNum();
-  if (a && _busy) return { label: t('upd_downloading', 'Descargando…') + (_pct > 0 ? ' ' + _pct + ' %' : ''), status: t('upd_bg_toast', 'Descargando la actualización. Puedes seguir usando NEXO: te aviso al terminar.'), disabled: true };
+  if (a && _busy) return { label: t('upd_downloading', 'Descargando…') + (_pct > 0 ? ' ' + _pct + ' %' : ''), status: t('upd_bg_toast', 'Descargando la actualización. Puedes seguir usando Nexbeat: te aviso al terminar.'), disabled: true };
   if (a && _ready === a.build) return { label: _installLabel(a), status: t('upd_ready_status', 'Descargada: lista para instalar') + ' (' + a.build + ')', disabled: false };
-  if (a) return { label: _downloadLabel(a), status: t('upd_new', 'Hay una versión nueva de NEXO') + ' (' + a.build + ')', disabled: false };
+  if (a) return { label: _downloadLabel(a), status: t('upd_new', 'Hay una versión nueva de Nexbeat') + ' (' + a.build + ')', disabled: false };
   if (_checking) return { label: t('upd_checking', 'Buscando…'), status: t('upd_current', 'Tu versión') + ': ' + (me != null ? me : 'dev'), disabled: true };
   if (_lastCheck === 'current') return { label: t('upd_latest_btn', 'Tienes la última versión'), status: t('upd_uptodate', 'Ya tienes la última') + ' (' + (me != null ? me : 'dev') + ')', disabled: true };
   if (_lastCheck === 'error') return { label: t('upd_retry', 'Volver a intentar'), status: t('upd_error', 'No se pudo consultar. Revisa tu internet.'), disabled: false };
@@ -273,7 +273,7 @@ function _renderBanner() {
     var mb = a.size ? ' (' + Math.max(1, Math.round(a.size / 1048576)) + ' MB)' : '';
     var text = _busy ? (t('upd_downloading', 'Descargando…') + (_pct > 0 ? ' ' + _pct + ' %' : ''))
       : ready ? ('NEXO ' + a.build + ' ' + t('upd_ready', 'descargada'))
-      : (t('upd_new', 'Hay una versión nueva de NEXO') + ' (' + a.build + ')' + mb);
+      : (t('upd_new', 'Hay una versión nueva de Nexbeat') + ' (' + a.build + ')' + mb);
     var btnCss = 'background:var(--nx-grad,linear-gradient(135deg,#00c8ff,#a855f7));color:#fff;border:none;border-radius:14px;padding:8px 14px;font-weight:700;box-shadow:0 3px 10px rgba(0,200,255,0.35);';
     var nn = updaterNotesText(a.notes, _lang());
     b.innerHTML = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M12 20V5M6 11l6-6 6 6"/></svg><span style="flex:1;min-width:0;"><span id="nexo-update-text"></span>' +
@@ -346,7 +346,7 @@ export function updaterInit() {
 export function updaterInnerHtml() {
   if (isStoreBuild()) return '';
   var me = updaterBuildNum();
-  return '<div class="nx-sub" style="margin-bottom:8px;">' + t('upd_sub', 'NEXO avisa cuando hay una versión nueva y la baja con un toque. Solo se consulta GitHub (público): no se manda nada tuyo.') + '</div>' +
+  return '<div class="nx-sub" style="margin-bottom:8px;">' + t('upd_sub', 'Nexbeat avisa cuando hay una versión nueva y la baja con un toque. Solo se consulta GitHub (público): no se manda nada tuyo.') + '</div>' +
     '<label class="nx-row" style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-updater-on"' + (updaterEnabled() ? ' checked' : '') + '><span>' + t('upd_auto', 'Buscar versiones nuevas solo') + '</span></label>' +
     '<div class="nx-sub" id="nexo-updater-status" style="margin:6px 0;"></div>' +
     '<div id="nexo-updater-notes"></div>' +

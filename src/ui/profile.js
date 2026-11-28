@@ -60,7 +60,7 @@ function _openProfileSheet() {
   sheet.innerHTML = '<div class="nx-profile-in">' +
     '<div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 14px;">' +
     '<div class="nx-page-title">' + t('prof_title', 'Perfil') + '</div><button id="nexo-profile-close" class="nx-btn" style="width:auto;margin:0;padding:9px 16px;">' + t('close') + '</button></div>' +
-    '<div class="nx-card nx-id-card"><div class="nx-av" id="nexo-profile-av" role="button" title="' + t('prof_change_photo', 'Cambiar foto') + '" style="cursor:pointer;"></div><div style="flex:1;min-width:0;"><div class="nx-idtxt">' + t('prof_my_id', 'Mi NEXO ID') + '</div><b id="nexo-profile-id"></b>' +
+    '<div class="nx-card nx-id-card"><div class="nx-av" id="nexo-profile-av" role="button" title="' + t('prof_change_photo', 'Cambiar foto') + '" style="cursor:pointer;"></div><div style="flex:1;min-width:0;"><div class="nx-idtxt">' + t('prof_my_id', 'Mi Nexbeat ID') + '</div><b id="nexo-profile-id"></b>' +
     '<div id="nexo-profile-seen" class="nx-idtxt" style="margin-top:2px;"></div>' +
     '<div><button id="nexo-av-pick" class="nx-link">' + t('prof_change_photo', 'Cambiar foto') + '</button> <button id="nexo-av-clear" class="nx-link" style="display:none;">' + t('prof_remove', 'Quitar') + '</button> <button id="nexo-id-share" class="nx-link">' + t('prof_share_my_id', 'Compartir mi ID') + '</button></div></div></div>' +
     // Ronda 2910 (pedido del dueño): mis datos OPCIONALES (teléfono, correo). Se guardan cifrados; más adelante se podrán
@@ -124,11 +124,11 @@ function _openProfileSheet() {
   if (shareBtn) shareBtn.onclick = function() {
     var id = String(bi.localNexoId || '').toUpperCase();
     if (!id || id === '?') return;
-    var msg = t('prof_share_msg', 'Agrégame en NEXO con mi ID: ') + id;
+    var msg = t('prof_share_msg', 'Agrégame en Nexbeat con mi ID: ') + id;
     try { if (navigator.share) { navigator.share({ text: msg }).catch(function() {}); return; } } catch (e) {}
     var done = function() { shareBtn.textContent = t('prof_id_copied', 'ID copiado ✓'); setTimeout(function() { shareBtn.textContent = t('prof_share_my_id', 'Compartir mi ID'); }, 2000); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(id).then(done).catch(function() { if (_showInfoToast) _showInfoToast(t('prof_your_id', 'Tu NEXO ID: ') + id, 5000); });
-    else if (_showInfoToast) _showInfoToast(t('prof_your_id', 'Tu NEXO ID: ') + id, 5000);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(id).then(done).catch(function() { if (_showInfoToast) _showInfoToast(t('prof_your_id', 'Tu Nexbeat ID: ') + id, 5000); });
+    else if (_showInfoToast) _showInfoToast(t('prof_your_id', 'Tu Nexbeat ID: ') + id, 5000);
   };
   clr.onclick = function() { clearMyAvatar(); paintMine(); };
   sheet.querySelector('#nexo-profile-close').onclick = function() { sheet.remove(); };
@@ -189,7 +189,7 @@ function _openContactProfile(uuid) {
     // 3065 (dueño 13-11): si la foto de este contacto es TUYA (una copia), un toque (y otro para confirmar) la deja de mostrar aquí
     '<button id="nexo-cp-mine" class="nx-link" style="display:none;font-size:13px;">' + t('prof_cp_mine', 'Es mi foto') + '</button>' +
     '<div style="font-size:21px;font-weight:800;word-break:break-word;">' + _esc(name) + '</div>' +
-    '<div class="nx-idtxt">' + t('prof_cp_nexoid', 'NEXO ID') + '</div><b style="letter-spacing:0.5px;">' + _esc(nx.toUpperCase()) + '</b>' +
+    '<div class="nx-idtxt">' + t('prof_cp_nexoid', 'Nexbeat ID') + '</div><b style="letter-spacing:0.5px;">' + _esc(nx.toUpperCase()) + '</b>' +
     '<div class="nx-sub"' + (online ? ' style="color:var(--nx-cyan);"' : '') + '>' + (online ? t('prof_cp_online', 'En línea') : t('prof_cp_offline', 'Desconectado')) + '</div>' +
     '</div>' +
     datosHtml +
@@ -473,7 +473,7 @@ function _openSettings(fromProfile) {
     var fx = bi.fenix;
     if (!fx) return;
     if (fx.recovery) { fx.cancelRecovery(); _renderFenixStatus(); return; }
-    if (!window.confirm(t('prof_recover_confirm', 'Recuperar tu cuenta: pide a tus contactos (al menos 6) que estén cerca con NEXO abierto. A cada uno le saldrá un aviso para confirmar que eres tú. ¿Empezar?'))) return;
+    if (!window.confirm(t('prof_recover_confirm', 'Recuperar tu cuenta: pide a tus contactos (al menos 6) que estén cerca con Nexbeat abierto. A cada uno le saldrá un aviso para confirmar que eres tú. ¿Empezar?'))) return;
     fx.startRecovery(bi.localDeviceName || '');
     _renderFenixStatus();
   };
@@ -572,19 +572,19 @@ function _renderAlertSettings() {
     var rows = [
       { k: 'notifications', ok: r.notifications, t: t('prof_alert_notif', 'Notificaciones'), no: t('prof_alert_notif_no', 'Desactivadas: no llega ningún aviso') },
       { k: 'fullScreen', ok: r.fullScreen, t: t('prof_alert_fullscreen', 'Llamadas a pantalla completa'), no: t('prof_alert_fullscreen_no', 'No permitidas: la llamada sale solo como aviso') },
-      { k: 'battery', ok: r.battery, t: t('prof_alert_bg', 'Funcionar en segundo plano'), no: t('prof_alert_bg_no', 'El ahorro de batería puede congelar NEXO y retrasar los avisos') }
+      { k: 'battery', ok: r.battery, t: t('prof_alert_bg', 'Funcionar en segundo plano'), no: t('prof_alert_bg_no', 'El ahorro de batería puede congelar Nexbeat y retrasar los avisos') }
     ];
     // Ronda 2772: lo que cada fabricante esconde aparte y Android no deja comprobar (con su pantalla, si se encuentra)
-    var VEND = { vivo: t('prof_vend_vivo', 'Vivo: activa «Inicio automático» y «Alto consumo en segundo plano» para NEXO'), iqoo: t('prof_vend_iqoo', 'iQOO: activa «Inicio automático» y «Alto consumo en segundo plano» para NEXO'),
-      samsung: t('prof_vend_samsung', 'Samsung: batería de NEXO «Sin restricciones» y que no esté en «Apps en suspensión»'), xiaomi: t('prof_vend_xiaomi', 'Xiaomi: activa «Inicio automático» y, en Otros permisos, «Ventanas emergentes en segundo plano» para NEXO'),
-      redmi: t('prof_vend_redmi', 'Redmi: activa «Inicio automático» y, en Otros permisos, «Ventanas emergentes en segundo plano» para NEXO'), poco: t('prof_vend_poco', 'Poco: activa «Inicio automático» y, en Otros permisos, «Ventanas emergentes en segundo plano» para NEXO'), oppo: t('prof_vend_oppo', 'Oppo: permite el inicio automático de NEXO'),
-      realme: t('prof_vend_realme', 'Realme: permite el inicio automático de NEXO'), oneplus: t('prof_vend_oneplus', 'OnePlus: permite el inicio automático de NEXO'), huawei: t('prof_vend_huawei', 'Huawei: en «Inicio de apps», NEXO a mano y todo activado'),
-      honor: t('prof_vend_honor', 'Honor: en «Inicio de apps», NEXO a mano y todo activado') };
+    var VEND = { vivo: t('prof_vend_vivo', 'Vivo: activa «Inicio automático» y «Alto consumo en segundo plano» para Nexbeat'), iqoo: t('prof_vend_iqoo', 'iQOO: activa «Inicio automático» y «Alto consumo en segundo plano» para Nexbeat'),
+      samsung: t('prof_vend_samsung', 'Samsung: batería de Nexbeat «Sin restricciones» y que no esté en «Apps en suspensión»'), xiaomi: t('prof_vend_xiaomi', 'Xiaomi: activa «Inicio automático» y, en Otros permisos, «Ventanas emergentes en segundo plano» para Nexbeat'),
+      redmi: t('prof_vend_redmi', 'Redmi: activa «Inicio automático» y, en Otros permisos, «Ventanas emergentes en segundo plano» para Nexbeat'), poco: t('prof_vend_poco', 'Poco: activa «Inicio automático» y, en Otros permisos, «Ventanas emergentes en segundo plano» para Nexbeat'), oppo: t('prof_vend_oppo', 'Oppo: permite el inicio automático de Nexbeat'),
+      realme: t('prof_vend_realme', 'Realme: permite el inicio automático de Nexbeat'), oneplus: t('prof_vend_oneplus', 'OnePlus: permite el inicio automático de Nexbeat'), huawei: t('prof_vend_huawei', 'Huawei: en «Inicio de apps», Nexbeat a mano y todo activado'),
+      honor: t('prof_vend_honor', 'Honor: en «Inicio de apps», Nexbeat a mano y todo activado') };
     var vk = Object.keys(VEND).filter(function(k) { return String(r.vendor || '').indexOf(k) >= 0; })[0];
     if (vk) rows.push({ k: 'vendor', info: true, t: VEND[vk] });
     // 3225 (dueño 17-11, captura de Jhonnatan en Xiaomi): el aviso fijo del servicio no se puede quitar desde la app (Android lo exige
     // mientras NEXO recibe con la app cerrada), pero cada uno puede ocultar su categoría: un toque lleva directo a ella
-    rows.push({ k: 'serviceNotice', info: true, icon: '🔕', t: t('prof_svc_notice', 'Aviso fijo «Listo para recibir mensajes y llamadas»: puedes ocultarlo; NEXO sigue recibiendo igual'), btn: t('prof_svc_notice_btn', 'Ocultar') });
+    rows.push({ k: 'serviceNotice', info: true, icon: '🔕', t: t('prof_svc_notice', 'Aviso fijo «Listo para recibir mensajes y llamadas»: puedes ocultarlo; Nexbeat sigue recibiendo igual'), btn: t('prof_svc_notice_btn', 'Ocultar') });
     box.innerHTML = '';
     rows.forEach(function(x) {
       var row = document.createElement('div');
@@ -621,7 +621,7 @@ function _renderNetStatus() {
   var on = 0, tor = 0;
   net.peers.forEach(function(p) { if (p.up) on++; if (p.torOk) tor++; });
   var tr = net.tor || {};
-  el.textContent = t('prof_net_relays', 'Relés públicos: ') + open + t('prof_net_of', ' de ') + total + t('prof_net_connected', ' conectados') + (open ? '' : t('prof_net_no_conn', ' (sin internet o sin contactos con NEXO actualizado)')) +
+  el.textContent = t('prof_net_relays', 'Relés públicos: ') + open + t('prof_net_of', ' de ') + total + t('prof_net_connected', ' conectados') + (open ? '' : t('prof_net_no_conn', ' (sin internet o sin contactos con Nexbeat actualizado)')) +
     t('prof_net_online', '\nContactos en línea por internet: ') + on +
     t('prof_net_tor', '\nTor: ') + (!net.torWanted() ? t('prof_net_off', 'apagado') : tr.ready ? t('prof_net_ready', 'listo') + (tor ? ' · ' + tor + t('prof_net_direct', ' contacto(s) directo por Tor') : '') : tr.starting ? t('prof_net_starting', 'arrancando…') : (net.wifi ? (tr.error ? t('prof_net_unavail', 'no disponible (') + tr.error + ')' : t('prof_net_waiting', 'en espera')) : t('prof_net_wifi_only', 'solo con Wi-Fi')));
 }
@@ -633,7 +633,7 @@ function _renderFenixStatus() {
   var st = fx.status();
   var txt;
   if (fx.recovery) txt = _fenixRecoveryText || t('prof_fenix_searching', 'Buscando contactos cerca…');
-  else if (!st.active) txt = t('prof_fenix_will_pre', 'Tu cuenta se protegerá sola cuando tengas ') + st.min + t('prof_fenix_will_mid', ' contactos con NEXO actualizado (tienes ') + st.eligible + ').';
+  else if (!st.active) txt = t('prof_fenix_will_pre', 'Tu cuenta se protegerá sola cuando tengas ') + st.min + t('prof_fenix_will_mid', ' contactos con Nexbeat actualizado (tienes ') + st.eligible + ').';
   else txt = t('prof_fenix_protected', '🔥 Cuenta protegida: ') + st.delivered + t('prof_net_of', ' de ') + (st.n * st.copies) + t('prof_fenix_frags', ' fragmentos entregados (') + st.copies + (st.copies > 1 ? t('prof_fenix_copies', ' copias') : t('prof_fenix_copy', ' copia')) + t('prof_fenix_recover_with', '). Se recupera con ') + st.t + t('prof_fenix_contacts', ' contactos.') + (st.lost ? ' ' + st.lost + t('prof_fenix_lost', ' contacto(s) perdidos: sus fragmentos pasan a otros.') : '');
   // 3137: los guardianes los elige la app por cómo te conectas (nadie los elige a mano)
   if (st.active && !fx.recovery && (st.near || st.far)) txt += t('prof_fenix_close', '\nGuardianes elegidos por la app según cómo te conectas: {near} cercanos (te ves con ellos por Bluetooth: se recupera en persona) y {far} por internet o Wi-Fi.').replace('{near}', st.near || 0).replace('{far}', st.far || 0);
@@ -658,7 +658,7 @@ window.addEventListener('nexo:fenix:restored', function(e) {
   var d = (e && e.detail) || {};
   _fenixRecoveryText = t('prof_fenix_account', '✅ Cuenta ') + (d.nexoId || '') + t('prof_fenix_recovered_with', ' recuperada con ') + (d.contacts || 0) + t('prof_fenix_contacts_restart', ' contactos. Reiniciando…');
   _renderFenixStatus();
-  _showInfoToast(t('prof_fenix_restored_toast', '✅ Cuenta recuperada. Reiniciando NEXO…'), 3000);
+  _showInfoToast(t('prof_fenix_restored_toast', '✅ Cuenta recuperada. Reiniciando Nexbeat…'), 3000);
   setTimeout(function() { try { window.location.reload(); } catch (err) {} }, 2500);
 });
 // En el teléfono de un contacto: alguien con un teléfono nuevo pide recuperar su cuenta
@@ -679,7 +679,7 @@ window.addEventListener('nexo:fenix:request', function(e) {
   h.textContent = t('prof_fenix_req_title', '🔥 Recuperar una cuenta');
   var p = document.createElement('div');
   p.className = 'nx-ask-text';
-  p.textContent = t('prof_fenix_req_pre', 'Un teléfono nuevo cerca') + (d.name ? ' ("' + d.name + '")' : '') + t('prof_fenix_req_body', ' pide recuperar su cuenta NEXO. Ayúdale solo si la persona está contigo y estás seguro de quién es. ¿Quién es?');
+  p.textContent = t('prof_fenix_req_pre', 'Un teléfono nuevo cerca') + (d.name ? ' ("' + d.name + '")' : '') + t('prof_fenix_req_body', ' pide recuperar su cuenta Nexbeat. Ayúdale solo si la persona está contigo y estás seguro de quién es. ¿Quién es?');
   card.appendChild(h); card.appendChild(p);
   var close = function() { box.remove(); };
   d.choices.forEach(function(c) {

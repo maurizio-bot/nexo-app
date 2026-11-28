@@ -95,7 +95,7 @@ export function initPerf() {
 // --- Panel «Rendimiento» (se incrusta en Ajustes, igual que la sección de Seguridad) ---
 export function perfSectionHtml() {
   return '<div class="nx-card"><div class="nx-h"><span class="nx-ico">⚡</span>' + t('prof_perf_title', 'Rendimiento') + '</div>' +
-    '<div class="nx-sub">' + t('prof_perf_sub', 'Medido en vivo mientras usas NEXO (esta sesión). Latencia = ping de ida y vuelta con tus contactos. Nada se guarda ni se envía.') + '</div>' +
+    '<div class="nx-sub">' + t('prof_perf_sub', 'Medido en vivo mientras usas Nexbeat (esta sesión). Latencia = ping de ida y vuelta con tus contactos. Nada se guarda ni se envía.') + '</div>' +
     '<div id="nexo-perf-rows"></div>' +
     '<button id="nexo-perf-refresh" class="nx-btn" style="margin-top:8px;">' + t('prof_perf_refresh', 'Actualizar') + '</button></div>';
 }

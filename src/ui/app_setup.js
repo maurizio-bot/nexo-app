@@ -129,7 +129,7 @@ export function _showPermissionOverlay() {
     if (document.getElementById('nexo-perm-overlay')) return;
     var overlay = document.createElement('div');
     overlay.id = 'nexo-perm-overlay';
-    overlay.innerHTML = '<div class="perm-overlay-content"> <h2>' + t('chat_perm_title', 'Permisos necesarios') + '</h2> <p>' + t('chat_perm_body', 'NEXO necesita el Bluetooth y «Dispositivos cercanos» para hablar con otros teléfonos sin internet.') + '</p> <p class="perm-sub">' + t('chat_perm_sub', 'Si ya los diste en Ajustes, la app seguirá sola.') + '</p> <button id="perm-btn-grant" class="perm-btn-primary">' + t('chat_perm_grant', 'Dar permisos') + '</button> <button id="perm-btn-settings" class="perm-btn-secondary">' + t('chat_perm_settings', 'Abrir Ajustes') + '</button> <button id="perm-btn-skip" class="perm-btn-ghost">' + t('chat_perm_skip', 'Seguir sin Bluetooth') + '</button> </div>';
+    overlay.innerHTML = '<div class="perm-overlay-content"> <h2>' + t('chat_perm_title', 'Permisos necesarios') + '</h2> <p>' + t('chat_perm_body', 'Nexbeat necesita el Bluetooth y «Dispositivos cercanos» para hablar con otros teléfonos sin internet.') + '</p> <p class="perm-sub">' + t('chat_perm_sub', 'Si ya los diste en Ajustes, la app seguirá sola.') + '</p> <button id="perm-btn-grant" class="perm-btn-primary">' + t('chat_perm_grant', 'Dar permisos') + '</button> <button id="perm-btn-settings" class="perm-btn-secondary">' + t('chat_perm_settings', 'Abrir Ajustes') + '</button> <button id="perm-btn-skip" class="perm-btn-ghost">' + t('chat_perm_skip', 'Seguir sin Bluetooth') + '</button> </div>';
     document.body.appendChild(overlay);
     var style = document.createElement('style');
     style.id = 'perm-overlay-styles';
@@ -159,7 +159,7 @@ export function _showPermissionOverlay() {
             window.location.href = 'app-settings:';
           }
         } catch (e) {
-          alert(t('chat_perm_alert', 'Ve a Ajustes > Aplicaciones > NEXO > Permisos\nActiva «Dispositivos cercanos» y «Bluetooth»'));
+          alert(t('chat_perm_alert', 'Ve a Ajustes > Aplicaciones > Nexbeat > Permisos\nActiva «Dispositivos cercanos» y «Bluetooth»'));
         }
       });
     }

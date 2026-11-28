@@ -197,7 +197,7 @@ export function _saveMediaToGallery(src, type, btn) {
   if (!pl || typeof pl.saveToGallery !== 'function') { _showPermissionError(t('media_save_unsupported', 'Guardar: esta versión no puede guardar en la galería')); return; }
   var st = btn && btn.getAttribute('data-state');
   if (st === 'saving') return;
-  if (st === 'ok') { _showInfoToast(t('media_saved_already', 'Ya está en tu galería (carpeta NEXO)'), 2500); haptic('tick'); return; }
+  if (st === 'ok') { _showInfoToast(t('media_saved_already', 'Ya está en tu galería (carpeta Nexbeat)'), 2500); haptic('tick'); return; }
   _saveBtnState(btn, 'saving');
   var finished = false;
   var limit = (typeof window.NEXO_SAVE_TIMEOUT_MS === 'number') ? window.NEXO_SAVE_TIMEOUT_MS : 20000;
@@ -207,7 +207,7 @@ export function _saveMediaToGallery(src, type, btn) {
     finished = true; clearTimeout(timer);
     if (ok) {
       _saveBtnState(btn, 'ok'); haptic('confirm');
-      _showInfoToast(type === 'video' ? t('media_saved_ok_video', 'Vídeo guardado en tu galería (carpeta NEXO)') : t('media_saved_ok', 'Guardada en tu galería'), 3000);
+      _showInfoToast(type === 'video' ? t('media_saved_ok_video', 'Vídeo guardado en tu galería (carpeta Nexbeat)') : t('media_saved_ok', 'Guardada en tu galería'), 3000);
     } else {
       _saveBtnState(btn, 'fail'); haptic('reject');
       _showPermissionError(t('media_saved_fail', 'No se pudo guardar en la galería'));
@@ -346,14 +346,14 @@ function _bigTap(msg, big, name, mime) {
     return;
   }
   if (!big.key) { _showPermissionError(t('media_file_not_ready', 'Archivo: todavía no está listo')); return; }
-  if (isStoreBuild() && isApkFile(name, mime)) { _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de NEXO no instala apps. Guárdalo y ábrelo desde tus archivos.')); return; }
+  if (isStoreBuild() && isApkFile(name, mime)) { _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de Nexbeat no instala apps. Guárdalo y ábrelo desde tus archivos.')); return; }
   if (_openingFile) return;
   _openingFile = true;
   console.log('[BIG] Abrir ' + id + ' (' + _extOf(name) + ')');
   b.open(id, big.key, name, mime).then(function(r) {
     if (r && r.opened === false) {
-      if (r.reason === 'install_permission') _showPermissionError(t('media_file_install_perm', 'Archivo: permite a NEXO instalar apps y vuelve a tocar la APK'));
-      else if (r.reason === 'store_apk') _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de NEXO no instala apps. Guárdalo y ábrelo desde tus archivos.'));
+      if (r.reason === 'install_permission') _showPermissionError(t('media_file_install_perm', 'Archivo: permite a Nexbeat instalar apps y vuelve a tocar la APK'));
+      else if (r.reason === 'store_apk') _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de Nexbeat no instala apps. Guárdalo y ábrelo desde tus archivos.'));
       else if (r.reason === 'missing') _showPermissionError(t('media_file_gone', 'Archivo: ya no está en este teléfono') + (own ? '' : t('media_tap_request_again', ' · Toca otra vez para pedirlo')));
       else _showPermissionError(t('media_file_no_app', 'Archivo: no hay ninguna app en el teléfono para abrir este tipo de archivo'));
       if (r.reason === 'missing' && !own) { b.saved[id] = undefined; b._set(id, { dir: 'in', state: 'failed' }); }
@@ -368,7 +368,7 @@ export function _openAttachmentFile(b64, name, mime) {
   var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   if (!b64) { _showPermissionError(t('media_file_not_available', 'Archivo: todavía no está disponible')); return; }
   if (!pl || typeof pl.openFile !== 'function') { _showPermissionError(t('media_file_cant_open_ver', 'Archivo: esta versión no puede abrirlo')); return; }
-  if (isStoreBuild() && isApkFile(name, mime)) { _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de NEXO no instala apps. Guárdalo y ábrelo desde tus archivos.')); return; }
+  if (isStoreBuild() && isApkFile(name, mime)) { _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de Nexbeat no instala apps. Guárdalo y ábrelo desde tus archivos.')); return; }
   if (_openingFile) return;
   _openingFile = true;
   console.log('[ATTACH] Abrir archivo ' + _extOf(name) + ' (' + mime + ')');
@@ -376,8 +376,8 @@ export function _openAttachmentFile(b64, name, mime) {
   pl.openFile({ base64: b64, name: name, mime: mime, store: isStoreBuild() }).then(function(r) {
     if (r && r.opened === false) {
       console.warn('[ATTACH] No abierto: ' + r.reason);
-      if (r.reason === 'install_permission') _showPermissionError(t('media_file_install_perm', 'Archivo: permite a NEXO instalar apps y vuelve a tocar la APK'));
-      else if (r.reason === 'store_apk') _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de NEXO no instala apps. Guárdalo y ábrelo desde tus archivos.'));
+      if (r.reason === 'install_permission') _showPermissionError(t('media_file_install_perm', 'Archivo: permite a Nexbeat instalar apps y vuelve a tocar la APK'));
+      else if (r.reason === 'store_apk') _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de Nexbeat no instala apps. Guárdalo y ábrelo desde tus archivos.'));
       else _showPermissionError(t('media_file_no_app', 'Archivo: no hay ninguna app en el teléfono para abrir este tipo de archivo'));
     }
   }).catch(function(e) {

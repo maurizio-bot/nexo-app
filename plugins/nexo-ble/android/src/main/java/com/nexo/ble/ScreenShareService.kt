@@ -175,7 +175,7 @@ class ScreenShareService : Service() {
             }
             val n: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_menu_share)
-                .setContentTitle("NEXO")
+                .setContentTitle("Nexbeat")
                 .setContentText(NativeLang.t(this, "screen_sharing"))
                 .setOngoing(true)
                 .build()

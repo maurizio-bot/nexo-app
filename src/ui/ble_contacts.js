@@ -229,7 +229,7 @@ export const BLE_CONTACT_METHODS = {
     // aparte), y el chat unido queda marcado en rojo «sin verificar» hasta comparar el número de seguridad (e2e_banner.js).
     setTimeout(function() {
       var ok = false;
-      try { ok = window.confirm(t('merge_reinstall_q', '«{name}» ya estaba en tus contactos con otro NEXO ID. ¿Es su mismo teléfono, reinstalado? Cuidado: un impostor puede ponerse el mismo nombre. Si dices que sí, el chat anterior y lo pendiente pasan a este y el contacto viejo se borra.').replace('{name}', name)); } catch (e) { ok = false; }
+      try { ok = window.confirm(t('merge_reinstall_q', '«{name}» ya estaba en tus contactos con otro Nexbeat ID. ¿Es su mismo teléfono, reinstalado? Cuidado: un impostor puede ponerse el mismo nombre. Si dices que sí, el chat anterior y lo pendiente pasan a este y el contacto viejo se borra.').replace('{name}', name)); } catch (e) { ok = false; }
       if (ok) { try { ok = window.confirm(t('merge_reinstall_sure', '¿Lo comprobaste con {name} por llamada o en persona? Si no estás seguro, di que no: el contacto nuevo queda aparte y no recibe nada del chat anterior.').replace('{name}', name)); } catch (e) { ok = false; } }
       if (!ok) { console.log('[ADD] ' + nx + ': el usuario dice que NO es el mismo que ' + oldNx + ' (o no lo comprobó)'); return; }
       self._mergeContactInto(oldNx, nx).catch(function(e) { console.warn('[ADD] No se pudo unir ' + oldNx + ' con ' + nx + ': ' + ((e && e.message) || e)); });

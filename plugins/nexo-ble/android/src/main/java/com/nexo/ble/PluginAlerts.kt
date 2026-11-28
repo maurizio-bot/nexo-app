@@ -82,7 +82,7 @@ internal fun NexoBlePlugin.checkNotificationIntent(given: Intent? = null) {
 internal fun NexoBlePlugin.notifyCallImpl(call: PluginCall) {
     val from = (call.getString("chatId") ?: "").lowercase()
     if (from.isEmpty()) { call.reject("chatId requerido"); return }
-    MsgNotifier.get(context).incomingCall(from, call.getString("name") ?: "NEXO", call.getBoolean("video", false) == true, call.getString("offerId") ?: "")
+    MsgNotifier.get(context).incomingCall(from, call.getString("name") ?: "Nexbeat", call.getBoolean("video", false) == true, call.getString("offerId") ?: "")
     call.resolve()
 }
 // Ronda 2768: "Rechazar" tocado con la app viva (ver declinedFromNotification). Sigue apuntado (pendingDecline): si la
@@ -112,7 +112,7 @@ internal fun NexoBlePlugin.telecomImpl(call: PluginCall) {
             "out" -> {
                 val to = (call.getString("to") ?: "").lowercase()
                 if (to.isNotEmpty()) {
-                    val name = netBgShared?.nameOf(to) ?: "NEXO"
+                    val name = netBgShared?.nameOf(to) ?: "Nexbeat"
                     ok = CallTelecom.startOutgoing(context, to, name, call.getBoolean("video", false) == true)
                 }
             }
@@ -152,7 +152,7 @@ internal fun NexoBlePlugin.pickCallRingtoneImpl(call: PluginCall) {
     val current = MsgNotifier.get(ctx).callRingtoneUri(ctx)
     val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
         .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_RINGTONE)
-        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Tono de llamada de NEXO")
+        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Tono de llamada de Nexbeat")
         .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
         .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
         .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
@@ -270,7 +270,7 @@ internal fun NexoBlePlugin.setNotifAvatarImpl(call: PluginCall) {
 
 internal fun NexoBlePlugin.notifyMessageImpl(call: PluginCall) {
     val chatId = call.getString("chatId") ?: run { call.reject("falta chatId"); return }
-    val count = MsgNotifier.get(context).message(chatId, call.getString("name") ?: "NEXO", call.getString("msgId") ?: System.currentTimeMillis().toString(), call.getString("text") ?: "")
+    val count = MsgNotifier.get(context).message(chatId, call.getString("name") ?: "Nexbeat", call.getString("msgId") ?: System.currentTimeMillis().toString(), call.getString("text") ?: "")
     call.resolve(JSObject().put("count", count))
 }
 

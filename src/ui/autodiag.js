@@ -69,8 +69,8 @@ export function autoDiagAskOnce() {
     ov.className = 'nx-ask'; // B-EST (26-11): el aviso común (nexo_theme.css): tarjeta, título, texto y dos botones parejos
     var box = document.createElement('div');
     box.className = 'nx-ask-card';
-    var h = document.createElement('div'); h.className = 'nx-ask-title'; h.textContent = t('diag_ask_title', 'Ayudar a mejorar NEXO');
-    var p = document.createElement('div'); p.className = 'nx-ask-text'; p.textContent = t('diag_ask_text', 'Si algo falla, NEXO puede mandar un diagnóstico técnico al desarrollador, y una vez al día un resumen de uso (solo números). Va cifrado y nunca incluye tus mensajes ni nombres. Puedes cambiarlo cuando quieras en Perfil → Ajustes.');
+    var h = document.createElement('div'); h.className = 'nx-ask-title'; h.textContent = t('diag_ask_title', 'Ayudar a mejorar Nexbeat');
+    var p = document.createElement('div'); p.className = 'nx-ask-text'; p.textContent = t('diag_ask_text', 'Si algo falla, Nexbeat puede mandar un diagnóstico técnico al desarrollador, y una vez al día un resumen de uso (solo números). Va cifrado y nunca incluye tus mensajes ni nombres. Puedes cambiarlo cuando quieras en Perfil → Ajustes.');
     var row = document.createElement('div'); row.className = 'nx-ask-actions';
     var no = document.createElement('button'); no.id = 'nexo-diag-ask-no'; no.textContent = t('diag_ask_no', 'Ahora no'); no.className = 'nx-btn';
     var yes = document.createElement('button'); yes.id = 'nexo-diag-ask-yes'; yes.textContent = t('diag_ask_yes', 'Aceptar'); yes.className = 'nx-btn nx-btn-primary';

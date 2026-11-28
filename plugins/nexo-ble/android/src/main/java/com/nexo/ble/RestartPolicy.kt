@@ -20,7 +20,7 @@ object RestartPolicy {
 
     enum class Reason(val why: String) {
         BOOT("un reinicio del teléfono"),
-        UPDATE("una actualización de NEXO"),
+        UPDATE("una actualización de Nexbeat"),
         WATCHDOG("un cierre del sistema (alarma de vigilancia)"),
     }
 

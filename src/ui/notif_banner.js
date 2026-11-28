@@ -23,7 +23,7 @@ function _show() {
   if (!host) return;
   var b = document.createElement('div'); b.id = 'nexo-notif-banner'; b.className = 'nx-notif-banner';
   var txt = document.createElement('span'); txt.className = 'nx-notif-txt';
-  txt.textContent = t('notif_banner_text', 'Activa las notificaciones de NEXO para recibir mensajes y llamadas con la app cerrada.');
+  txt.textContent = t('notif_banner_text', 'Activa las notificaciones de Nexbeat para recibir mensajes y llamadas con la app cerrada.');
   var go = document.createElement('button'); go.id = 'nexo-notif-go'; go.className = 'nx-notif-go';
   go.textContent = t('notif_banner_btn', 'Activar');
   var x = document.createElement('button'); x.id = 'nexo-notif-x'; x.className = 'nx-notif-x';

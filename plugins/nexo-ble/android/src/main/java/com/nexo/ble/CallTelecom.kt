@@ -46,7 +46,7 @@ object CallTelecom {
         if (registered) return true
         return try {
             val tm = ctx.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager ?: return false
-            val acc = PhoneAccount.builder(handle(ctx), "NEXO")
+            val acc = PhoneAccount.builder(handle(ctx), "Nexbeat")
                 .setCapabilities(PhoneAccount.CAPABILITY_SELF_MANAGED)
                 .build()
             tm.registerPhoneAccount(acc)

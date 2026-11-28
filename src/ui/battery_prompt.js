@@ -29,17 +29,17 @@ var VENDOR_LABEL = {
   oppo: 'Oppo', realme: 'Realme', oneplus: 'OnePlus', huawei: 'Huawei', honor: 'Honor'
 };
 var VENDOR_HINT = {
-  vivo: t('prof_bat_hint_vivo', 'En tu Vivo, abre «Inicio automático» y «Alto consumo en segundo plano» y activa NEXO.'),
-  iqoo: t('prof_bat_hint_iqoo', 'En tu iQOO, abre «Inicio automático» y «Alto consumo en segundo plano» y activa NEXO.'),
-  samsung: t('prof_bat_hint_samsung', 'En tu Samsung, pon la batería de NEXO «Sin restricciones» y quítala de «Apps en suspensión».'),
-  xiaomi: t('prof_bat_hint_xiaomi', 'En tu Xiaomi, abre «Inicio automático» y activa NEXO; en Otros permisos, permite «Ventanas emergentes en segundo plano» (para contestar llamadas con manos libres).'),
-  redmi: t('prof_bat_hint_redmi', 'En tu Redmi, abre «Inicio automático» y activa NEXO; en Otros permisos, permite «Ventanas emergentes en segundo plano» (para contestar llamadas con manos libres).'),
-  poco: t('prof_bat_hint_poco', 'En tu Poco, abre «Inicio automático» y activa NEXO; en Otros permisos, permite «Ventanas emergentes en segundo plano» (para contestar llamadas con manos libres).'),
-  oppo: t('prof_bat_hint_oppo', 'En tu Oppo, permite el «Inicio automático» de NEXO.'),
-  realme: t('prof_bat_hint_realme', 'En tu Realme, permite el «Inicio automático» de NEXO.'),
-  oneplus: t('prof_bat_hint_oneplus', 'En tu OnePlus, permite el «Inicio automático» de NEXO.'),
-  huawei: t('prof_bat_hint_huawei', 'En tu Huawei, en «Inicio de apps» pon NEXO «a mano» y actívalo todo.'),
-  honor: t('prof_bat_hint_honor', 'En tu Honor, en «Inicio de apps» pon NEXO «a mano» y actívalo todo.')
+  vivo: t('prof_bat_hint_vivo', 'En tu Vivo, abre «Inicio automático» y «Alto consumo en segundo plano» y activa Nexbeat.'),
+  iqoo: t('prof_bat_hint_iqoo', 'En tu iQOO, abre «Inicio automático» y «Alto consumo en segundo plano» y activa Nexbeat.'),
+  samsung: t('prof_bat_hint_samsung', 'En tu Samsung, pon la batería de Nexbeat «Sin restricciones» y quítala de «Apps en suspensión».'),
+  xiaomi: t('prof_bat_hint_xiaomi', 'En tu Xiaomi, abre «Inicio automático» y activa Nexbeat; en Otros permisos, permite «Ventanas emergentes en segundo plano» (para contestar llamadas con manos libres).'),
+  redmi: t('prof_bat_hint_redmi', 'En tu Redmi, abre «Inicio automático» y activa Nexbeat; en Otros permisos, permite «Ventanas emergentes en segundo plano» (para contestar llamadas con manos libres).'),
+  poco: t('prof_bat_hint_poco', 'En tu Poco, abre «Inicio automático» y activa Nexbeat; en Otros permisos, permite «Ventanas emergentes en segundo plano» (para contestar llamadas con manos libres).'),
+  oppo: t('prof_bat_hint_oppo', 'En tu Oppo, permite el «Inicio automático» de Nexbeat.'),
+  realme: t('prof_bat_hint_realme', 'En tu Realme, permite el «Inicio automático» de Nexbeat.'),
+  oneplus: t('prof_bat_hint_oneplus', 'En tu OnePlus, permite el «Inicio automático» de Nexbeat.'),
+  huawei: t('prof_bat_hint_huawei', 'En tu Huawei, en «Inicio de apps» pon Nexbeat «a mano» y actívalo todo.'),
+  honor: t('prof_bat_hint_honor', 'En tu Honor, en «Inicio de apps» pon Nexbeat «a mano» y actívalo todo.')
 };
 
 function _plugin() {
@@ -133,10 +133,10 @@ function _showOverlay(pl, settings, done) {
   function renderBatteryStep() {
     box.innerHTML = '';
     var icon = document.createElement('div'); icon.className = 'bat-icon'; icon.textContent = '🔋';
-    var h = document.createElement('h2'); h.textContent = t('prof_bat_step_title', 'Un paso para que NEXO funcione siempre');
-    var p = document.createElement('p'); p.textContent = t('prof_bat_step_body', 'NEXO recibe tus mensajes y llamadas aunque la app esté en segundo plano o la pantalla apagada.');
+    var h = document.createElement('h2'); h.textContent = t('prof_bat_step_title', 'Un paso para que Nexbeat funcione siempre');
+    var p = document.createElement('p'); p.textContent = t('prof_bat_step_body', 'Nexbeat recibe tus mensajes y llamadas aunque la app esté en segundo plano o la pantalla apagada.');
     var why = document.createElement('div'); why.className = 'bat-why';
-    why.textContent = t('prof_bat_why', '⚠️ Si no desactivas el ahorro de batería para NEXO, el teléfono lo congela y los mensajes y las llamadas llegan tarde o no llegan.');
+    why.textContent = t('prof_bat_why', '⚠️ Si no desactivas el ahorro de batería para Nexbeat, el teléfono lo congela y los mensajes y las llamadas llegan tarde o no llegan.');
     var primary = document.createElement('button'); primary.className = 'bat-primary'; primary.id = 'nexo-bat-allow';
     primary.textContent = t('prof_bat_disable', 'Desactivar ahorro de batería');
     var ghost = document.createElement('button'); ghost.className = 'bat-ghost'; ghost.id = 'nexo-bat-skip';
@@ -157,7 +157,7 @@ function _showOverlay(pl, settings, done) {
     box.innerHTML = '';
     var icon = document.createElement('div'); icon.className = 'bat-icon'; icon.textContent = '⚠️';
     var h = document.createElement('h2'); h.textContent = t('prof_bat_sure', '¿Seguro?');
-    var p = document.createElement('p'); p.textContent = t('prof_bat_sure_body', 'Sin este ajuste tus mensajes y llamadas llegan tarde o no llegan, y tus contactos verán que tienes NEXO limitado.');
+    var p = document.createElement('p'); p.textContent = t('prof_bat_sure_body', 'Sin este ajuste tus mensajes y llamadas llegan tarde o no llegan, y tus contactos verán que tienes Nexbeat limitado.');
     var primary = document.createElement('button'); primary.className = 'bat-primary'; primary.id = 'nexo-bat-back';
     primary.textContent = t('prof_bat_sure_back', 'Volver y activarlo');
     var ghost = document.createElement('button'); ghost.className = 'bat-ghost'; ghost.id = 'nexo-bat-skip-sure';
@@ -174,7 +174,7 @@ function _showOverlay(pl, settings, done) {
     var icon = document.createElement('div'); icon.className = 'bat-icon'; icon.textContent = '📱';
     var ok = document.createElement('p'); ok.innerHTML = '<span class="bat-ok">' + t('prof_bat_disabled_ok', '✅ Ahorro de batería desactivado.') + '</span>';
     var h = document.createElement('h2'); h.textContent = t('prof_bat_last_step', 'Un último ajuste en tu ') + label;
-    var p = document.createElement('p'); p.textContent = VENDOR_HINT[vk] || t('prof_bat_hint_generic', 'Permite que NEXO se inicie solo y funcione en segundo plano.');
+    var p = document.createElement('p'); p.textContent = VENDOR_HINT[vk] || t('prof_bat_hint_generic', 'Permite que Nexbeat se inicie solo y funcione en segundo plano.');
     var primary = document.createElement('button'); primary.className = 'bat-primary'; primary.id = 'nexo-bat-vendor';
     primary.textContent = t('prof_bat_open_settings', 'Abrir ajustes de ') + label;
     var ghost = document.createElement('button'); ghost.className = 'bat-ghost'; ghost.id = 'nexo-bat-vendor-done';

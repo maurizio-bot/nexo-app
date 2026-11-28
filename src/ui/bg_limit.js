@@ -61,7 +61,7 @@ function _paintChatNote() {
     }
     var nameEl = document.getElementById('chat-contact-name');
     var name = (nameEl && nameEl.value) || t('peer_lim_someone', 'Este contacto');
-    el.textContent = t('peer_lim_note', '{name} tiene NEXO limitado por el ahorro de batería: sus mensajes pueden tardar. Pídele que lo active en NEXO.').replace('{name}', name);
+    el.textContent = t('peer_lim_note', '{name} tiene Nexbeat limitado por el ahorro de batería: sus mensajes pueden tardar. Pídele que lo active en Nexbeat.').replace('{name}', name);
     el.style.display = '';
   } catch (e) {}
 }
@@ -78,7 +78,7 @@ function _showLateNote(n) {
   box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:2147483640;';
   var p = document.createElement('div'); p.className = 'nx-ask-text';
   p.textContent = (n === 1 ? t('late_note_one', 'Te llegó un mensaje tarde.') : t('late_note_many', 'Te llegaron {n} mensajes tarde.').replace('{n}', n)) + ' ' +
-    t('late_note_why', 'El ahorro de batería tiene a NEXO limitado en este teléfono y eso frena tus mensajes.');
+    t('late_note_why', 'El ahorro de batería tiene a Nexbeat limitado en este teléfono y eso frena tus mensajes.');
   var row = document.createElement('div'); row.className = 'nx-ask-actions';
   var fix = document.createElement('button'); fix.id = 'nexo-late-fix'; fix.textContent = t('late_note_fix', 'Arreglarlo'); fix.className = 'nx-btn nx-btn-primary';
   var no = document.createElement('button'); no.id = 'nexo-late-later'; no.textContent = t('prof_bat_later', 'Ahora no'); no.className = 'nx-btn';

@@ -45,7 +45,7 @@ export function openMemberCard(nx, name) {
   var close = function() { box.remove(); };
   var av = personAvatar(nx, name, 84); av.classList.add('nx-mcard-av'); sheet.appendChild(av);
   sheet.appendChild(_el('div', 'nx-mcard-name', name));
-  sheet.appendChild(_el('div', 'nx-mcard-id', 'NEXO ID: ' + nx.toUpperCase()));
+  sheet.appendChild(_el('div', 'nx-mcard-id', 'Nexbeat ID: ' + nx.toUpperCase()));
   var row = _el('div', 'nx-mcard-acts');
   function act(cls, icon, label, fn) {
     var b = _el('button', 'nx-mcard-btn ' + cls); b.type = 'button';

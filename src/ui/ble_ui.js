@@ -106,8 +106,8 @@ export const BLE_UI_METHODS = {
     list.innerHTML = '';
     var hint = document.createElement('div');
     hint.className = 'ble-empty';
-    hint.textContent = this.isScanning ? t('ble_scan_hint_on', 'Buscando teléfonos con NEXO cerca… Los que aparezcan salen aquí abajo para agregarlos.')
-      : t('ble_scan_hint_off', 'Toca el botón de buscar (abajo) para encontrar teléfonos con NEXO cerca y agregarlos. Tus contactos están en Chats.');
+    hint.textContent = this.isScanning ? t('ble_scan_hint_on', 'Buscando teléfonos con Nexbeat cerca… Los que aparezcan salen aquí abajo para agregarlos.')
+      : t('ble_scan_hint_off', 'Toca el botón de buscar (abajo) para encontrar teléfonos con Nexbeat cerca y agregarlos. Tus contactos están en Chats.');
     list.appendChild(hint);
   },
 
@@ -162,10 +162,10 @@ export const BLE_UI_METHODS = {
       '</div>' +
       '<div class="ble-search-bar">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
-      '<input id="ble-search-input" type="search" placeholder="' + t('ph_search_contact', 'Buscar por nombre o NEXO ID') + '" autocomplete="off" spellcheck="false">' +
+      '<input id="ble-search-input" type="search" placeholder="' + t('ph_search_contact', 'Buscar por nombre o Nexbeat ID') + '" autocomplete="off" spellcheck="false">' +
       '</div>' +
       // 3129 (PLAN etapa 2; dueño 15-11: «WhatsApp y TikTok»): invitar con un enlace (invite.js)
-      '<div class="ble-section-label">' + t('invite_title', 'Invitar a NEXO') + '</div>' +
+      '<div class="ble-section-label">' + t('invite_title', 'Invitar a Nexbeat') + '</div>' +
       '<div id="ble-invite-row" style="display:flex;gap:8px;padding:0 16px 2px;">' +
       '<button id="ble-inv-whatsapp" data-inv="whatsapp" style="flex:1;min-width:0;padding:9px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">WhatsApp</button>' +
       '<button id="ble-inv-tiktok" data-inv="tiktok" style="flex:1;min-width:0;padding:9px 6px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;font-size:13px;font-weight:600;cursor:pointer;">TikTok</button>' +
@@ -173,9 +173,9 @@ export const BLE_UI_METHODS = {
       '</div>' +
       '<div id="ble-invite-note" style="font-size:12px;color:var(--nx-muted);text-align:center;padding:4px 16px 6px;">' + t('invite_sub', 'Manda un enlace: quien lo toque te agrega. Vale 7 días y para una persona.') + '</div>' +
       // Ronda 2779 (pedido del dueño): agregar a alguien que no está cerca con su NEXO ID (te lo pasa por WhatsApp)
-      '<div class="ble-section-label">' + t('add_by_id', 'Agregar por NEXO ID (está lejos)') + '</div>' +
+      '<div class="ble-section-label">' + t('add_by_id', 'Agregar por Nexbeat ID (está lejos)') + '</div>' +
       '<div id="ble-addid-row" style="display:flex;gap:8px;padding:0 16px 4px;">' +
-      '<input id="ble-addid-input" type="text" placeholder="' + t('ph_addid', 'NX……… (su NEXO ID)') + '" autocomplete="off" spellcheck="false" maxlength="600" style="flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-size:14px;text-transform:uppercase;">' +
+      '<input id="ble-addid-input" type="text" placeholder="' + t('ph_addid', 'NX……… (su Nexbeat ID)') + '" autocomplete="off" spellcheck="false" maxlength="600" style="flex:1;min-width:0;padding:9px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-size:14px;text-transform:uppercase;">' +
       '<button id="ble-addid-btn" style="flex-shrink:0;padding:9px 16px;border-radius:12px;border:none;background:linear-gradient(135deg,#00c8ff,#a855f7);color:#fff;font-size:14px;font-weight:600;cursor:pointer;">' + t('add', 'Agregar') + '</button>' +
       '</div>' +
       '<div id="ble-addid-note" style="font-size:12px;color:var(--nx-muted);text-align:center;padding:0 16px 6px;min-height:1px;"></div>' +
@@ -871,7 +871,7 @@ export const BLE_UI_METHODS = {
       var note = document.createElement('p');
       note.className = 'ble-anon-note';
       note.dataset.n = String(fresh);
-      note.textContent = fresh === 1 ? t('add_anon_one', 'Buscando… 1 teléfono NEXO cerca') : t('add_anon_count', 'Buscando… {n} teléfonos NEXO cerca').replace('{n}', String(fresh));
+      note.textContent = fresh === 1 ? t('add_anon_one', 'Buscando… 1 teléfono Nexbeat cerca') : t('add_anon_count', 'Buscando… {n} teléfonos Nexbeat cerca').replace('{n}', String(fresh));
       note.style.cssText = 'width:100%;margin:0;text-align:center;font-size:12px;color:var(--nx-muted);padding:2px 0;';
       bar.appendChild(note);
     }
@@ -905,7 +905,7 @@ export const BLE_UI_METHODS = {
       var moreEl = document.createElement('p');
       moreEl.className = 'ble-more-note';
       moreEl.dataset.n = String(more);
-      moreEl.textContent = t('add_more_hint', 'Y {n} más cerca: búscalos por nombre o NEXO ID').replace('{n}', String(more));
+      moreEl.textContent = t('add_more_hint', 'Y {n} más cerca: búscalos por nombre o Nexbeat ID').replace('{n}', String(more));
       moreEl.style.cssText = 'width:100%;margin:0;text-align:center;font-size:12px;color:var(--nx-muted);padding:2px 0;';
       bar.appendChild(moreEl);
     }

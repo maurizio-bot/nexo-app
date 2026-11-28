@@ -256,7 +256,7 @@ export function openNexoGame() {
     G.parts.forEach(function(pt) { ctx.globalAlpha = Math.max(0, 1 - pt.t / pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4); ctx.globalAlpha = 1; });
     ctx.fillStyle = '#fff'; ctx.font = 'bold 14px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(t('misc_game_points', 'PUNTOS ') + G.score, 12, 12); ctx.fillText(t('misc_game_saved', 'SALVADOS ') + G.saved, 12, 32);
     ctx.textAlign = 'right'; ctx.fillText('♥ ' + Math.max(0, G.lives), G.W - 12, 12);
-    if (!G.started) overlayText([t('misc_game_title', 'DEFENSOR NEXO'), '', t('misc_game_drag', 'ARRASTRA TU NAVE'), t('misc_game_destroy', 'DESTRUYE METEOROS'), t('misc_game_save_contacts', 'Y SALVA A TUS CONTACTOS'), t('misc_game_speed', 'LA VELOCIDAD SUBE CON EL TIEMPO'), '', t('misc_game_tap_start', 'TOCA PARA EMPEZAR')]);
+    if (!G.started) overlayText([t('misc_game_title', 'DEFENSOR Nexbeat'), '', t('misc_game_drag', 'ARRASTRA TU NAVE'), t('misc_game_destroy', 'DESTRUYE METEOROS'), t('misc_game_save_contacts', 'Y SALVA A TUS CONTACTOS'), t('misc_game_speed', 'LA VELOCIDAD SUBE CON EL TIEMPO'), '', t('misc_game_tap_start', 'TOCA PARA EMPEZAR')]);
     else if (G.over) { var ls = [t('misc_game_over', 'GAME OVER'), t('misc_game_points', 'PUNTOS ') + G.score + t('misc_game_saved_sp', '  SALVADOS ') + G.saved, '', t('misc_game_best', '-- MEJORES --')]; (G.scores || loadScores()).slice(0, 5).forEach(function(s, k) { ls.push((k + 1) + '.  ' + s.score + t('misc_game_pts', ' PTS')); }); ls.push('', t('misc_game_tap_again', 'TOCA PARA JUGAR DE NUEVO')); overlayText(ls); }
   }
   function overlayText(lines) {

@@ -147,7 +147,7 @@ export function _showPermissionError(permName, ms) {
     toast.textContent = t('misc_perm_of', 'Permiso de ') + String(permName == null ? '' : permName) + t('misc_perm_denied', ' denegado.');
     var sub = document.createElement('span');
     sub.style.cssText = 'display:block;margin-top:4px;font-size:11px;opacity:0.8;font-weight:400;';
-    sub.textContent = t('misc_perm_goto', 'Ve a Ajustes > Aplicaciones > NEXO > Permisos');
+    sub.textContent = t('misc_perm_goto', 'Ve a Ajustes > Aplicaciones > Nexbeat > Permisos');
     toast.appendChild(sub);
   }
   document.body.appendChild(toast);

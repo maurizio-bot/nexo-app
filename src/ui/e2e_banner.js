@@ -49,12 +49,12 @@ export function _renderE2EBanner() {
     txt = t('chat_e2e_key_changed_1', '⚠️ La clave de seguridad de ') + name + t('chat_e2e_key_changed_2', ' cambió (') + new Date(c.keyChangedAt || Date.now()).toLocaleString() + ').' +
       (held ? ' ' + held + (held === 1 ? t('chat_e2e_held_sing', ' mensaje retenido.') : t('chat_e2e_held_plur', ' mensajes retenidos.')) : '') +
       t('chat_e2e_until_accept', ' Hasta que la aceptes no se muestran sus mensajes nuevos; lo que escribas se le sigue enviando con la clave de siempre (si de verdad reinstaló, al aceptarla se le reenvía).') +
-      t('chat_e2e_impostor', ' Si no reinstaló NEXO, puede ser un impostor: comparad las huellas en persona.');
+      t('chat_e2e_impostor', ' Si no reinstaló Nexbeat, puede ser un impostor: comparad las huellas en persona.');
   } else if (c.feConflict) txt = t('chat_fe_conflict', '⚠️ El teléfono anterior de {name} sigue hablando después de recuperar su cuenta en otro: uno de los dos puede ser un impostor. Comparen el número de seguridad en persona antes de mandar nada importante.').replace('{name}', name);
   else if (c.feWarn && !(c.fe && c.fe.st === 'vetoed')) txt = t('chat_fe_disputed', '⚠️ El teléfono de siempre de {name} dijo «no soy yo», pero la recuperación traía una prueba más fuerte. Comparen el número de seguridad en persona.').replace('{name}', name);
   else if (c.feWarn) txt = t('chat_fe_vetoed', '⚠️ Alguien intentó recuperar la cuenta de {name} en otro teléfono y su teléfono de siempre dijo «no soy yo». Se mantiene la clave de siempre.').replace('{name}', name);
   else if (c.recoveredAt && c.verified !== c.publicKey) txt = t('chat_fe_recovered', '⚠️ {name} recuperó su cuenta en un teléfono nuevo (lo confirmaron sus guardianes) y NO está verificado. Toca y comparen el número de seguridad en persona.').replace('{name}', name);
-  else if (c.mergeUnverified && c.verified !== c.publicKey) txt = t('chat_e2e_merged', '⚠️ Este chat se unió con el de {name} anterior (otro NEXO ID) y NO está verificado: un impostor puede usar el mismo nombre. Toca y comparen el número de seguridad en persona.').replace('{name}', name); // 3135
+  else if (c.mergeUnverified && c.verified !== c.publicKey) txt = t('chat_e2e_merged', '⚠️ Este chat se unió con el de {name} anterior (otro Nexbeat ID) y NO está verificado: un impostor puede usar el mismo nombre. Toca y comparen el número de seguridad en persona.').replace('{name}', name); // 3135
   else if (c.publicKey && c.verified === c.publicKey) txt = t('chat_e2e_verified', '🔒✔ Cifrado de extremo a extremo. Verificaste el número de seguridad de ') + name + '.';
   else if (c.publicKey && c.pkHearsay) txt = t('chat_e2e_hearsay_1', '⚠️ La clave de ') + name + t('chat_e2e_hearsay_2', ' llegó en una tarjeta compartida o por un grupo, SIN verificar. Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser (se confirma sola cuando conecten directo).');
   else if (c.publicKey && c.keyAcceptedAt) txt = t('chat_e2e_accepted', '🔒 Cifrado de extremo a extremo. Aceptaste una clave nueva de ') + name + ' (' + new Date(c.keyAcceptedAt).toLocaleString() + t('chat_e2e_accepted_tail', '). Toca para verificar.');
@@ -145,6 +145,6 @@ export function _onSafetyQr(cid, name, text) {
       _showInfoToast(t('chat_safety_mismatch_1', '⚠️ El número NO coincide: la clave de ') + name + t('chat_safety_mismatch_2', ' no es la que tienes guardada. Puede haber un impostor: no lo marques como verificado.'), 7000);
     } else if (r === 'other') _showInfoToast(t('chat_safety_other', 'Ese QR es de otro contacto, no de ') + name, 3500);
     else if (r === 'notme') _showInfoToast(t('chat_safety_notme_1', 'Ese QR es para otra persona: pide a ') + name + t('chat_safety_notme_2', ' que lo abra en su chat contigo'), 4000);
-    else _showInfoToast(t('chat_safety_notqr', 'No es un QR de número de seguridad de NEXO'), 3000);
+    else _showInfoToast(t('chat_safety_notqr', 'No es un QR de número de seguridad de Nexbeat'), 3000);
   }).catch(function() { _showInfoToast(t('chat_safety_calc_fail', 'No se pudo calcular el número de seguridad'), 3000); });
 }

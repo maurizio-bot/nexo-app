@@ -130,7 +130,7 @@ class NexoFcmService : FirebaseMessagingService() {
         ) else null
         val b = NotificationCompat.Builder(this, MsgNotifier.CHANNEL_ID)
             .setSmallIcon(MsgNotifier.msgIcon(this))
-            .setContentTitle("NEXO")
+            .setContentTitle("Nexbeat")
             .setContentText(NativeLang.t(this, "fcm_maybe"))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

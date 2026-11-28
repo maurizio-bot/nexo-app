@@ -50,9 +50,9 @@ function _remove() { var c = document.getElementById('nexo-sleep-card'); if (c &
 // Qué decirle y qué abrir según el teléfono: ahorro de batería activo > ajustes del fabricante conocidos > ficha de la app
 function _advice(settings) {
   var s = settings || {}, vend = String(s.vendor || '');
-  if (s.battery === false) return { text: t('sleep_fix_battery', 'El ahorro de batería tiene limitado a NEXO. Quítaselo: Ajustes → Batería (o Apps → NEXO → Batería) → NEXO «Sin restricciones».'), btn: t('sleep_btn_battery', 'Quitar ahorro'), what: 'battery' };
-  if (VENDORS.some(function(v) { return vend.indexOf(v) >= 0; })) return { text: t('sleep_fix_vendor', 'Tu teléfono tiene un gestor propio que cierra apps en segundo plano. Abre sus ajustes y permite a NEXO el inicio automático y el segundo plano.'), btn: t('sleep_btn_open', 'Abrir ajustes'), what: 'vendor' };
-  return { text: t('sleep_fix_other', 'Ajustes → Apps → NEXO → Batería → «Sin restricciones» (o «No optimizar»). Si tu teléfono tiene un modo de ahorro propio, déjalo apagado para NEXO.'), btn: t('sleep_btn_open', 'Abrir ajustes'), what: 'app' };
+  if (s.battery === false) return { text: t('sleep_fix_battery', 'El ahorro de batería tiene limitado a Nexbeat. Quítaselo: Ajustes → Batería (o Apps → Nexbeat → Batería) → Nexbeat «Sin restricciones».'), btn: t('sleep_btn_battery', 'Quitar ahorro'), what: 'battery' };
+  if (VENDORS.some(function(v) { return vend.indexOf(v) >= 0; })) return { text: t('sleep_fix_vendor', 'Tu teléfono tiene un gestor propio que cierra apps en segundo plano. Abre sus ajustes y permite a Nexbeat el inicio automático y el segundo plano.'), btn: t('sleep_btn_open', 'Abrir ajustes'), what: 'vendor' };
+  return { text: t('sleep_fix_other', 'Ajustes → Apps → Nexbeat → Batería → «Sin restricciones» (o «No optimizar»). Si tu teléfono tiene un modo de ahorro propio, déjalo apagado para Nexbeat.'), btn: t('sleep_btn_open', 'Abrir ajustes'), what: 'app' };
 }
 
 function _card(cause, body, tip, btn, onBtn) {
@@ -89,13 +89,13 @@ export function sleepCheck() {
     if (a.kills.length && _due('kill')) {
       return Promise.resolve(typeof pl.alertSettings === 'function' ? pl.alertSettings().catch(function() { return null; }) : null).then(function(s) {
         var ad = _advice(s), n = a.kills.length, why = _motive(a.kills);
-        var body = n === 1 ? t('sleep_kill_one', 'Tu teléfono cerró NEXO hoy: {why}.').replace('{why}', why) : t('sleep_kill_many', 'Tu teléfono cerró NEXO {n} veces hoy: {why}.').replace('{n}', n).replace('{why}', why);
-        if (_card('kill', body, t('sleep_kill_tip', 'Cerrada, NEXO no recibe mensajes ni llamadas hasta que la abres.') + ' ' + ad.text, ad.btn, function() { pl.openAlertSetting({ what: ad.what }).catch(function() {}); })) { _set('nexo_sleep_at_kill', String(_now())); shown = 'kill'; }
+        var body = n === 1 ? t('sleep_kill_one', 'Tu teléfono cerró Nexbeat hoy: {why}.').replace('{why}', why) : t('sleep_kill_many', 'Tu teléfono cerró Nexbeat {n} veces hoy: {why}.').replace('{n}', n).replace('{why}', why);
+        if (_card('kill', body, t('sleep_kill_tip', 'Cerrada, Nexbeat no recibe mensajes ni llamadas hasta que la abres.') + ' ' + ad.text, ad.btn, function() { pl.openAlertSetting({ what: ad.what }).catch(function() {}); })) { _set('nexo_sleep_at_kill', String(_now())); shown = 'kill'; }
         return shown;
       });
     }
     if (a.recents.length && _due('recents')) {
-      if (_card('recents', t('sleep_rec_text', 'NEXO se cerró desde recientes o con «Forzar detención».'), t('sleep_rec_tip', 'Cerrada así, NEXO deja de recibir mensajes y llamadas hasta que la abres otra vez. Para seguir recibiendo, déjala en recientes y no la deslices (en muchos teléfonos puedes ponerle candado).'), '', null)) { _set('nexo_sleep_at_recents', String(_now())); shown = 'recents'; }
+      if (_card('recents', t('sleep_rec_text', 'Nexbeat se cerró desde recientes o con «Forzar detención».'), t('sleep_rec_tip', 'Cerrada así, Nexbeat deja de recibir mensajes y llamadas hasta que la abres otra vez. Para seguir recibiendo, déjala en recientes y no la deslices (en muchos teléfonos puedes ponerle candado).'), '', null)) { _set('nexo_sleep_at_recents', String(_now())); shown = 'recents'; }
     }
     return shown;
   }).catch(function() { return null; });

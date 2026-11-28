@@ -134,7 +134,7 @@ export function openChatInfo(cid) {
   nm.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } });
   top.appendChild(nm);
   b.appendChild(top);
-  if (/^nx[0-9a-z]{8}$/.test(cid)) b.appendChild(_el('div', 'nx-note nx-info-id', 'NEXO ID: ' + cid.toUpperCase()));
+  if (/^nx[0-9a-z]{8}$/.test(cid)) b.appendChild(_el('div', 'nx-note nx-info-id', 'Nexbeat ID: ' + cid.toUpperCase()));
   _optionRows(b, cid, function() { return p.sheet; });
   return p.sheet;
 }

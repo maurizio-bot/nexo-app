@@ -81,7 +81,7 @@ async function addByText(p, text) {
   const sh = shared.A[0] || {};
   const m = String(sh.text || '').match(/https:\/\/maurizio-bot\.github\.io\/nexo-app\/i#(NX[0-9A-Z]{8})-([2-9A-HJ-NP-Z]{8})/);
   r.I1_texto = String(sh.text || '').slice(0, 90);
-  r.I1_ok = r.I1_hay_boton && !!m && m[1].toLowerCase() === idA && Array.isArray(sh.pkgs) && sh.pkgs[0] === 'com.whatsapp' && /NEXO/.test(sh.text || '');
+  r.I1_ok = r.I1_hay_boton && !!m && m[1].toLowerCase() === idA && Array.isArray(sh.pkgs) && sh.pkgs[0] === 'com.whatsapp' && /Nexbeat/.test(sh.text || '');
   const code = m ? m[2] : '';
 
   // I2: B pega el texto entero

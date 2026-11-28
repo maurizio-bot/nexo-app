@@ -576,7 +576,7 @@ function _warnText(st, name) {
   if (st.micState === 'none' || st.micError) return t('call_no_mic', 'Sin micrófono') + (why ? ' (' + why + ')' : '') + ': ' + name + t('call_cant_hear_you', ' no te oye');
   if (st.peerMic === 'retry' || st.peerMic === 'none') return t('call_peer_mic_prefix', 'El micrófono de ') + name + t('call_peer_mic_broken', ' no funciona: no se le oye');
   if (st.video && st.camState === 'retry' && !st.cameraOff) return t('call_cam_retrying', 'Tu cámara no está disponible: reintentando…');
-  if (st.video && st.camState === 'none' && _camBlocked(st)) return t('call_cam_no_perm', 'NEXO no tiene permiso para la cámara: toca aquí para darlo');
+  if (st.video && st.camState === 'none' && _camBlocked(st)) return t('call_cam_no_perm', 'Nexbeat no tiene permiso para la cámara: toca aquí para darlo');
   if (st.video && st.camState === 'none') return t('call_cam_voice_only', 'Tu cámara no funciona: solo voz');
   return '';
 }

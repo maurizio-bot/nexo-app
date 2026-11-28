@@ -32,8 +32,8 @@ function _listen() {
     console.log('[MOVE] ' + (ev.dir === 'in' ? 'Recibir' : 'Pasar') + ': ' + (ev.ok ? 'hecho (' + ev.files + ' archivos, ' + _kb(ev.bytes || 0) + ')' : 'fallo: ' + ev.error));
     if (!_screen) _screen = _overlay();
     if (ev.ok) {
-      _screen.status(ev.dir === 'in' ? t('prof_move_received', '✅ Cuenta recibida. NEXO se reinicia con tu cuenta…')
-        : t('prof_move_sent', '✅ Tu cuenta ya está en el teléfono nuevo. Este teléfono queda vacío y NEXO se reinicia.'));
+      _screen.status(ev.dir === 'in' ? t('prof_move_received', '✅ Cuenta recibida. Nexbeat se reinicia con tu cuenta…')
+        : t('prof_move_sent', '✅ Tu cuenta ya está en el teléfono nuevo. Este teléfono queda vacío y Nexbeat se reinicia.'));
       _screen.done();
     } else {
       _screen.status(t('prof_move_fail_pre', 'No se pudo ') + (ev.dir === 'in' ? t('prof_move_verb_recv', 'recibir') : t('prof_move_verb_send', 'pasar')) + t('prof_move_fail_mid', ' la cuenta: ') + (ev.error || t('prof_error', 'error')) + (ev.dir === 'out' ? t('prof_move_nothing_erased', '\nEn este teléfono no se borró nada.') : ''));
@@ -110,7 +110,7 @@ export function sendAccountTo(qrText) {
 }
 
 export function startSendAccount() {
-  if (!window.confirm(t('prof_move_send_confirm', 'Pasar tu cuenta a un teléfono nuevo: todo (NEXO ID, contactos, chats, fotos, grupos) pasa al otro teléfono y ESTE se queda vacío. Los dos deben estar en el mismo Wi-Fi. ¿Seguir?'))) return Promise.resolve(false);
+  if (!window.confirm(t('prof_move_send_confirm', 'Pasar tu cuenta a un teléfono nuevo: todo (Nexbeat ID, contactos, chats, fotos, grupos) pasa al otro teléfono y ESTE se queda vacío. Los dos deben estar en el mismo Wi-Fi. ¿Seguir?'))) return Promise.resolve(false);
   // C-N6 (auditoría 23-11): con el bloqueo de NEXO puesto, pasar la cuenta pide la huella o el PIN (un «Aceptar» no basta: quien
   // tome el teléfono desbloqueado un momento se llevaría la cuenta entera). Sin huella ni PIN en el teléfono el bloqueo ya se quita
   // solo al abrir (app_lock.js), así que ahí basta la confirmación.

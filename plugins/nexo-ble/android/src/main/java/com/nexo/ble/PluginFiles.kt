@@ -126,7 +126,7 @@ internal fun NexoBlePlugin.saveToGalleryImpl(call: PluginCall) {
                 isVideo -> Environment.DIRECTORY_MOVIES
                 isImage -> Environment.DIRECTORY_PICTURES
                 else -> Environment.DIRECTORY_DOWNLOADS
-            }) + "/NEXO"
+            }) + "/Nexbeat"
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(MediaStore.MediaColumns.MIME_TYPE, mime)
@@ -146,7 +146,7 @@ internal fun NexoBlePlugin.saveToGalleryImpl(call: PluginCall) {
                 isImage -> Environment.DIRECTORY_PICTURES
                 else -> Environment.DIRECTORY_DOWNLOADS
             })
-            val dir = File(baseDir, "NEXO").also { it.mkdirs() }
+            val dir = File(baseDir, "Nexbeat").also { it.mkdirs() }
             val outFile = File(dir, name)
             FileOutputStream(outFile).use { it.write(bytes) }
             MediaScannerConnection.scanFile(context, arrayOf(outFile.absolutePath), arrayOf(mime), null)

@@ -37,7 +37,7 @@ function _code() {
 /** Enlace con mi NEXO ID y un código. */
 export function inviteLink(myId, code) { return _base() + '#' + String(myId || '').toUpperCase() + (code ? '-' + code : ''); }
 /** Texto de la invitación (el del idioma de la app) con el enlace. */
-export function inviteText(link) { return t('invite_text', 'Te invito a NEXO: mensajes y llamadas aunque no haya señal, sin número de teléfono y cifrado de punta a punta. Toca aquí para agregarme: {link}').replace('{link}', link); }
+export function inviteText(link) { return t('invite_text', 'Te invito a Nexbeat: mensajes y llamadas aunque no haya señal, sin número de teléfono y cifrado de punta a punta. Toca aquí para agregarme: {link}').replace('{link}', link); }
 
 /** Invitación nueva: guarda el código (7 días, un uso) y devuelve { code, link, text }; null sin NEXO ID. */
 export function createInvite(myId) {

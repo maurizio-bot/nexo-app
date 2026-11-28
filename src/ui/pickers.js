@@ -308,7 +308,7 @@ function _fileChosenSend(file, cap) {
       console.warn('[ATTACH] Archivo demasiado grande: ' + file.size);
       _showPermissionError(file.size > BIG_MAX_BYTES ? t('misc_file_too_big_a', 'Archivo demasiado grande (') + (file.size / 1048576).toFixed(0) + t('misc_file_too_big_b', ' MB). Máximo 1 GB.')
         : (inGroup ? t('misc_big_group_a', 'Demasiado grande para mandarlo por Bluetooth al grupo (') + (file.size / 1048576).toFixed(1) + t('misc_big_group_b', ' MB).') : _tooBigMessage(file.size, cidF)) +
-          t('misc_upto_1gb_a', ' Hasta 1 GB con ') + (inGroup ? t('misc_someone_group', 'alguien del grupo') : t('misc_the_contact', 'el contacto')) + t('misc_upto_1gb_b', ' en el mismo Wi-Fi, con Wi-Fi Direct o cerca por Bluetooth (Android 10 o más; ') + (inGroup ? t('misc_with', 'con') : t('misc_both_with', 'los dos con')) + t('misc_upto_1gb_c', ' NEXO actualizado).'), 8000);
+          t('misc_upto_1gb_a', ' Hasta 1 GB con ') + (inGroup ? t('misc_someone_group', 'alguien del grupo') : t('misc_the_contact', 'el contacto')) + t('misc_upto_1gb_b', ' en el mismo Wi-Fi, con Wi-Fi Direct o cerca por Bluetooth (Android 10 o más; ') + (inGroup ? t('misc_with', 'con') : t('misc_both_with', 'los dos con')) + t('misc_upto_1gb_c', ' Nexbeat actualizado).'), 8000);
       return;
     }
     _readFileBase64(file).then(function(base64) {
