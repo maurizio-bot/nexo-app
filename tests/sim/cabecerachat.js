@@ -80,7 +80,7 @@ const NX = 'nxcabcht01';
     foco: document.activeElement && document.activeElement.id === 'chat-contact-name' }));
   await shot('3_informacion_contacto');
   const want = ['chat-search', 'chat-starred', 'chat-disappear', 'chat-mute', 'chat-block'];
-  check('N1_nombre_abre_informacion', r.N1.info && !r.N1.visor && /^(Información|Info|Informações|Infos)$/.test(r.N1.titulo) && r.N1.nombre === 'Carla Méndez' && r.N1.id === 'NEXO ID: ' + NX.toUpperCase() &&
+  check('N1_nombre_abre_informacion', r.N1.info && !r.N1.visor && /^(Información|Info|Informações|Infos)$/.test(r.N1.titulo) && r.N1.nombre === 'Carla Méndez' && r.N1.id === 'Nexbeat ID: ' + NX.toUpperCase() &&
     JSON.stringify(r.N1.opciones) === JSON.stringify(want) && !r.N1.foco, JSON.stringify(r.N1));
   await tap('#nexo-chat-info .nx-info-opt.chat-mute');
   r.N1_opcion = await ev(() => ({ info: !!document.getElementById('nexo-chat-info'), hoja: !!document.getElementById('nexo-mute-menu') }));
