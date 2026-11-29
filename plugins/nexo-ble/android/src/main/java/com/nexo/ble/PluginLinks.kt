@@ -59,6 +59,9 @@ internal fun linkJson(s: LinkFsm.Snap): JSObject = JSObject()
     .put("mtu", s.mtu).put("mtuExplicit", s.mtuExplicit).put("coded", s.coded)
     .put("near", s.near).put("seenAt", s.seenAt).put("rssi", s.rssi)
     .put("readySince", s.readySince).put("heardAt", s.heardAt).put("links", s.links)
+    // 3184: `all` («enlace|estado|MTU|listoDesde» de CADA enlace del contacto) es lo que lee la vista de la app para marcar «listo»;
+    // faltaba aquí (el simulador copia la foto entera y no lo notó): sin él la app nunca daba por listo un enlace Bluetooth.
+    .put("all", JSArray().also { a -> for (t in s.all) a.put(t) })
 
 /** La foto entera, ya al día. `my` (opcional): el NEXO ID de este teléfono, que la app dice al arrancar. */
 internal fun NexoBlePlugin.getLinkSnapshotImpl(call: PluginCall) {
