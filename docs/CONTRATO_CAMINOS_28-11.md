@@ -918,3 +918,18 @@ IP fija del dueño (192.168.49.1): medir PRONTO si `jump.wd` es posible antes de
 **F11. Migración (afecta D.3).** Durante las fases 1–4 cada mensaje tiene dos dueños (calendario en internet, mecanismos viejos en
 BLE/LAN): definir quién manda por mensaje (un solo dueño a la vez) y medir la sombra contra el RESULTADO (¿llegó? ¿cuánto tardó?), no
 contra lo que hace el código de hoy (que sabemos mal). Escenarios nuevos de la matriz C: los 7 de `REVISION_ADVERSA_29-11.md` §Huecos.
+
+## G. DECISIONES tras el análisis propio (29-11-2026, Fable) — reemplazan a las opciones de F donde se nombran
+Detalle y evidencia: `docs/REVISION_FABLE_29-11.md`. Solo queda «decidido» lo que se programa ya; lo demás de F sigue como opción.
+- **G.1 (F1, B.5.3, A.6.2) Pausa por CLASE de evento.** El «no» de un relé a un evento PESADO (trozo de archivo o contenido ≥ 4000
+  caracteres) pausa solo lo pesado; el «no» a uno LIGERO pausa todo. Para lo ligero, el tipo `policy` se sondea: 15 min, 30, 60… hasta
+  6 h (antes 6 h de golpe). El olvido (30 min) cuenta desde el FIN de la pausa. `policy` deja de casar palabras sueltas («unpaid»).
+  `motivos.deRele` usa `tipoLimite` (un solo clasificador: `blocked:`/`restricted:` = castigo). PORQUÉ: S24 28-11 15:24, 4 h sin poder
+  publicar ni un ✓✓ con internet bueno.
+- **G.2 (F4, B.5.1) «Dónde leo»** se re-anuncia a TODOS los contactos cuando cambia el conjunto y lleva un número de versión (`lv`);
+  el receptor prefiere la versión a la hora. Pendiente (opción): una sola `misLecturas` app/nativo con vectores.
+- **G.3 (F5, B.6) Puente:** acepta abrir sesión con cualquier relé de su lista u oferta (la sesión abre su propia conexión); si dice
+  que no, la respuesta lleva su lista vigente y el cliente sigue con ella. Pendiente (opción): `net.gw` en la tabla de S4.
+- **G.4 (B.7) Diagnóstico:** cada relé en pausa sale con tipo, texto del «no», clase, desde y hasta.
+- **Plan BLE:** sin cambios esta noche. Se mantiene la contradicción señalada en F2 (S5 «LISTO con mtu 23» contra A.2): al programar la
+  fase 2 manda A.2 (MTU ≤ 50 = DEGRADADO y lo que pase de ~2 KB sale por otro carril).
