@@ -33,6 +33,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   `negocio/icono_nexbeat_E2/`); frase **«Una app, todos los caminos.»** en la portada de la guía. Lanzamiento ordenado en DOS documentos del
   privado: **`negocio/DOC1_LANZAMIENTO.md`** (tablero único: objetivos O1–O6, actividades, quién, fecha, estado) y
   **`negocio/DOC2_PRIMEROS_10_MINUTOS.md`** (recorrido de hoy, pronóstico, recorrido propuesto, 12 cambios y 5 decisiones del dueño).
+  **DECIDIDO (dueño 29-11 ~00:30):** picar el enlace de un amigo CUENTA COMO SU SÍ (se quitan las 2 aceptaciones extra) y aprobó el
+  recorrido y los 12 cambios del DOC2 (§4–§5). **SIGUIENTE TEMA (sesión nueva, Fable): implementar el DOC2** para que entre en la versión
+  de tienda. Nuevo: **donaciones** («Apoya a Nexbeat», DOC1 6.5: Play Billing + página web; falta plática y contadora).
+  **Pendiente: revisar el CI de la APK 3179** (empezó 23:33 del 28-11; no quedó aviso programado). Límite semanal en aviso (29-11 00:30).
 - **28-11 23:45 México (Opus) — CIERRE.** APK **3179** compilando desde las 23:33 (todo lo del 28-11 tarde: «Agregar contactos» nuevo
   con iconos, guía con toques, burbujas que respetan la respuesta, ventanas tapadas arregladas, revisión de capas). Sesión de Fable
   programada para las **02:07** (sigue `docs/PLAN_NOCHE_29-11.md`; incluye FOTOS EN ALTA CALIDAD, pedido del dueño). La plática diaria
