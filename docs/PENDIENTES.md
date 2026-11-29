@@ -6,6 +6,21 @@
 Lista pedida por el dueño el 23-10-2026 para no olvidar nada. Leer al empezar cada sesión (CLAUDE.md lo indica) y
 actualizar al terminar cada bloque. Estado al día de cada build: `docs/PROGRESO.md`.
 
+## 🆕 29-11 madrugada (Fable) — noche de internet/diagnóstico/fotos: HECHO y lo que QUEDA (detalle: `docs/REVISION_FABLE_29-11.md`, contrato §G)
+**Hecho (en la APK del 29-11):** pausa de relés por clase de evento + sondeo de política a los 15 min; diagnóstico con las pausas de
+cada relé (tipo, texto del «no», desde, hasta) y la señal; «dónde leo» con versión y re-anuncio a todos; puente que acepta lo que
+ofreció; foto de perfil en grande al tocarla.
+**Queda (por lo que vive el usuario):**
+1. Bluetooth a MTU 23: un mensaje largo debe salir por otro carril en vez de insistir (fase 2; diag. Redmi 28-11 16:36).
+2. Un solo enlace Bluetooth por contacto (fase 2).
+3. Reenvío a un dormido cada 60 s sin tope (F7): se arregla al migrar el envío al calendario (hoy el calendario va en sombra).
+4. Ninguno de los relés del contacto abierto (`ninguno_suyo`): abrir uno de los suyos (están en mi lista conocida) en vez de esperar.
+5. Una sola lista «dónde leo» para la app y el nativo (el nativo anuncia todos los configurados y sin versión).
+6. Si TODOS sus relés niegan lo ligero: decirle «lee también en X» por Bluetooth/Wi-Fi/puente.
+7. Comprobar por id lo guardado sin ✓✓ (10 min, 1 h, 6 h) y republicar si el relé lo perdió (F3).
+8. Foto de GRUPO en grande (hoy solo la de perfil) — decisión del dueño.
+9. Tope diario de sobres por relé (hay relés que cuentan por día y por dirección).
+
 ## 🆕 27-11 tarde (2) — dueño: tarjetas en la lista de chats y tarjeta de un miembro del grupo — **HECHO 27-11 noche (subido)**
 - **HECHO en la rama:** fondo negro puro #000 en TODA la app (`--nx-bg`, antes #070812 desde la 3140; también los respaldos `var(--nx-bg,…)`).
 - **Lista de Contactos (chats y grupos) con el rectángulo de Ajustes:** cada fila como una tarjeta (el mismo estilo que los ajustes: fondo

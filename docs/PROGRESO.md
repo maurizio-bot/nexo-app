@@ -25,6 +25,11 @@ Archivos clave: `src/main.js`, `src/ui/ble_interface.js`, `src/ui/ble_ack.js` (p
 `plugins/nexo-ble/.../NexoBlePlugin.kt`.
 
 ## Historial
+
+- **29-11-2026 (Fable, noche):** APK siguiente a la 3179. DOC2 «primeros 10 minutos», avance de la carga de estados, pausa de relés por
+  clase (un «no» a un archivo ya no calla los textos; política sondeada a los 15 min), diagnóstico con pausas de relés y señal, «dónde
+  leo» con versión, puente que acepta lo que ofreció, foto de perfil en grande. Análisis propio: `docs/REVISION_FABLE_29-11.md`.
+  Pruebas nuevas: `relepausa.js`, `leoversion.js`, `puenteoferta.js`, `fotogrande.js`, `primeros.js`; Kotlin 408.
 | Build | Commit | Nota |
 |---|---|---|
 | 2679 | `04960e2` | Base funcional recuperada |
