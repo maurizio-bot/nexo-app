@@ -408,7 +408,6 @@ export const BLE_UI_METHODS = {
     window.addEventListener('nexo:ble:closeChat', function() {
       self._activeChatDeviceId = null;
       self._activeChatDeviceIdNative = null;
-      self._stopPingInterval();
       self.updateBadge();
       if (self.elements.fabBtn) self.elements.fabBtn.style.display = 'flex';
       if (self.elements.bottomNav) self.elements.bottomNav.style.display = 'flex';

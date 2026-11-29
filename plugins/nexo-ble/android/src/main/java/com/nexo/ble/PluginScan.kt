@@ -35,6 +35,7 @@ internal fun NexoBlePlugin.setAdvertisingDataImpl(call: PluginCall) {
         return
     }
     nexoAdvertisingId = nexoId
+    try { LinkHost.setMy(nexoId, linkNow()) } catch (e: Throwable) { } // paso 2: la prueba de vida firma con mi NEXO ID (se guarda por proceso)
     val rk = call.getString("ridKey")
     if (rk != null && rk.length == 64 && rk.all { it in '0'..'9' || it in 'a'..'f' }) {
         ridKey = rk
@@ -214,7 +215,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
                 if (ob != null && ob.size() > 0) outRid.resolve(nexoId, ob.ridKeys(), ob.ridEpochS)?.let { who ->
                     if (outSeen.size > 200) outSeen.clear()
                     outSeen[who] = macNorm to now
-                    LinkHost.seen(who, macNorm, rssi, coded, now)
+                    LinkHost.seen(who, macNorm, rssi, coded, linkNow())
                     prio = true
                 }
             } catch (e: Throwable) { }

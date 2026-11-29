@@ -1,4 +1,4 @@
-import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, SUPERVISOR_STATES, _normMac, _getContactByDeviceId, _getContactByUUID, _addBLEContact, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
+import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _addBLEContact, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
 import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
@@ -42,8 +42,8 @@ export const BLE_RECEIVE_METHODS = {
 
   _prePayload(data) {
     var self = this;
-    // Ronda 2760: cualquier cosa que llega por un enlace Bluetooth demuestra que está vivo (el vigilante solo contaba
-    // la respuesta a su ping; si esa se retrasaba, cortaba un enlace que funcionaba)
+    // La última vez que la app oyó algo por cada enlace Bluetooth (para el tope de enlaces y el desempate de repetidos; la prueba
+    // de vida del enlace ya no es de la app: fase 2 de Bluetooth, paso 2)
     if (data && data.deviceId && !/^(lan|net)/i.test(data.deviceId) && self._lastPongTime) self._lastPongTime.set(data.deviceId, Date.now());
     // #dueño 04-11: recibir algo por un enlace BT es prueba de que está vivo → se quita el cooldown de «muerto» (vuelve a elegible)
     if (data && data.deviceId && !/^(lan|net)/i.test(data.deviceId) && typeof self._clearBleDead === 'function') self._clearBleDead(data.deviceId);
@@ -301,7 +301,6 @@ export const BLE_RECEIVE_METHODS = {
         var deviceId = data.deviceId || '';
         if (!deviceId) return;
         self._lastPongTime.set(deviceId, Date.now());
-        self._pingFailCount.set(deviceId, 0);
         try {
           var raw0 = (data.content || data.data || '').trim();
           if (raw0.charAt(0) === '{') {
@@ -343,10 +342,9 @@ export const BLE_RECEIVE_METHODS = {
             var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp });
             if (fragmentHandled) return;
           }
-          // Ronda 2766 (revisión): el ping y el pong siguen hasta su respuesta, más abajo. Este return los descartaba
-          // desde siempre: ningún ping se contestaba y el vigilante cortaba cada ~30 s todo enlace parado (lo que el
-          // dueño vio en la ronda 2760: el enlace se rehacía cada ~30 s y las fotos por Bluetooth no llegaban)
-          if (!(protoCheck && (protoCheck.type === 'ping' || protoCheck.type === 'pong'))) return;
+          // (el ping/pong de la app ya no existe —paso 2 de la fase 2 de Bluetooth: la prueba de vida es del nativo—; uno que
+          // llegue de una build anterior es protocolo y se descarta aquí, sin contestar)
+          return;
         }
         if (self.ackSystem) {
           var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp });
@@ -363,25 +361,6 @@ export const BLE_RECEIVE_METHODS = {
         ));
         if (ctrl && (ctrl.type === 'ack' || ctrl.type === 'read_receipt')) {
           if (self.ackSystem) self.ackSystem.processIncomingAck(content);
-          return;
-        }
-        if (ctrl && ctrl.type === 'ping') {
-          var pongPayload = JSON.stringify({ v: 1, type: 'pong', pingId: ctrl.pingId, ts: Date.now(), fromNexoId: self.localNexoId || self.localDeviceUUID });
-          self._sendMessageNative(deviceId, pongPayload, 'pong_' + ctrl.pingId).catch(function() {});
-          return;
-        }
-        if (ctrl && ctrl.type === 'pong') {
-          var pending = self._pendingPings.get(ctrl.pingId);
-          if (pending) {
-            clearTimeout(pending.timer);
-            self._pendingPings.delete(ctrl.pingId);
-            var rtt = Date.now() - pending.ts;
-            try { if (typeof window !== 'undefined' && window.nexoPerf) window.nexoPerf.record('rtt', rtt); } catch (e) {} // ronda 2808: rendimiento (pasivo)
-            self._lastPongTime.set(deviceId, Date.now());
-            self._pingFailCount.set(deviceId, 0);
-            self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.HEALTHY, since: Date.now(), rtt: rtt });
-            pending.resolve({ rtt: rtt });
-          }
           return;
         }
         var msgSeq = 0;

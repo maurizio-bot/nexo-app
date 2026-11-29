@@ -88,6 +88,8 @@ internal fun NexoBlePlugin.processReceivedBytes(deviceId: String, value: ByteArr
     if (out.dropped > 0) btErr("bin_drop", "Trozo binario incompleto de ${normalizeMac(deviceId)} descartado")
     // 3203 (diagnóstico de Roberto, Motorola edge 40 neo 3087, 17-11): un trozo binario entero = un NEXO que habla: nunca se le frena
     if (out.frames.isNotEmpty()) serverFlap.spoke(normalizeMac(deviceId), System.currentTimeMillis())
+    // paso 2: un trozo binario entero también es «oír» al otro por ese enlace (un archivo que llega no deja el enlace «callado»)
+    if (out.frames.isNotEmpty()) LinkHost.heard(if (source == "gatt_server") "s" else "c", normalizeMac(deviceId), linkNow())
     out.frames.forEach { f ->
         if (closedMode) { closedReceive(deviceId, f.header); return@forEach }
         backgroundNotify(f.header, deviceId)
@@ -149,12 +151,12 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
             // 3203 (diagnóstico de Roberto, Motorola edge 40 neo 3087, 17-11): un mensaje completo (saludo, kx, ping…) = se identificó:
             // su dirección no se frena en el servidor GATT aunque luego entre y salga (ServerFlapPolicy)
             if (extractedCount == 0) serverFlap.spoke(macNorm, System.currentTimeMillis())
-            if (extractedCount == 0) LinkHost.heard(if (source == "gatt_server") "s" else "c", macNorm, System.currentTimeMillis()) // paso 1: «oído» por ESE enlace
-            // retainUntilConsumed=true: si el JS aún no escucha (app recién abierta, WebView
-            // recargando), Capacitor guarda el mensaje y lo entrega al registrarse el listener.
-            // Sin esto Capacitor lo DESCARTA (Plugin.notifyListeners) y el mensaje se perdía.
-            // 3009: con la app en segundo plano o cerrada, el nativo contesta el ping del vigilante del otro (ver nativePong)
-            if ((appInBackground || closedMode) && extraction.json.length < 400 && extraction.json.contains("\"ping\"")) nativePong(deviceId, extraction.json)
+            if (extractedCount == 0) LinkHost.heard(if (source == "gatt_server") "s" else "c", macNorm, linkNow()) // paso 1: «oído» por ESE enlace
+            // Paso 2 (fase 2 de Bluetooth): la prueba de vida del enlace (`lp` → `lpa`) la atiende SIEMPRE el nativo —con la app a la
+            // vista, oculta o cerrada— y no sube a la app. Sustituye al ping del vigilante de la app y a su pong (3009), que el nativo
+            // solo contestaba con la app detrás: una app dormida ya no parece un enlace muerto.
+            val isLp = LinkLp.looksLike(extraction.json)
+            if (isLp) linkLpRx(macNorm, source, extraction.json)
             // 3A (23-11): el reto de la bandeja del otro lo contesta siempre el nativo (app abierta, dormida o cerrada), con la firma de pareja
             if (extraction.json.length < 400 && extraction.json.contains("\"type\":\"oc\"")) nativeChallenge(deviceId, extraction.json)
             // 3269 (fase 3): con la app dormida o cerrada, lo pendiente de la bandeja de salida sale también por este enlace si es de su contacto
@@ -165,8 +167,11 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
             // 3012 (regla del dueño 11-11: «cualquiera que tiene NEXO debe aparecer al instante en un escaneo»): con la app en
             // segundo plano, dormida o cerrada, el nativo contesta «quién soy» a quien lo pregunta (ver nativeKx)
             if ((appInBackground || closedMode) && extraction.json.length < 6000 && extraction.json.contains("\"type\":\"kx\"") && extraction.json.contains("\"rq\":1") && kxFromContact(extraction.json)) nativeKx(deviceId)
-            if (!piped && !closedMode) backgroundNotify(extraction.json, deviceId)
-            if (piped) Unit
+            if (!piped && !closedMode && !isLp) backgroundNotify(extraction.json, deviceId)
+            // retainUntilConsumed=true: si el JS aún no escucha (app recién abierta, WebView
+            // recargando), Capacitor guarda el mensaje y lo entrega al registrarse el listener.
+            // Sin esto Capacitor lo DESCARTA (Plugin.notifyListeners) y el mensaje se perdía.
+            if (piped || isLp) Unit
             else if (closedMode) closedReceive(deviceId, extraction.json)
             else notifyListeners("onPayloadReceived", JSObject()
                 .put("deviceId", deviceId)

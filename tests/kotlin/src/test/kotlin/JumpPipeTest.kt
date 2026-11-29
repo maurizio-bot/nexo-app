@@ -31,7 +31,7 @@ class JumpPipeTest {
         .put("k", "kk$i").toString()
     private fun ba(r: String, n: Int = 3, fin: Boolean = false, m: String = "big_1") =
         JSONObject().put("v", 3).put("t", "ba").put("m", m).put("r", r).put("n", n).put("bf", 1).also { if (fin) it.put("f", 1) }.toString()
-    private fun ping(from: String) = """{"v":1,"type":"ping","pingId":"p1","ts":1,"fromNexoId":"$from","bf":1}"""
+    private fun ping(from: String) = """{"v":1,"type":"lp","id":"0000a001","fr":"$from"}"""
 
     @Test fun elFlujoPasaEnteroPorLaTuberiaYLasConfirmacionesVuelven() {
         val (f, o) = rig()
@@ -160,7 +160,7 @@ class JumpRelayRateTest {
         }
         var clock = 1_000_000L
         val o = OutboxBle({ "nxvvvvvvvv" }, { null }, { null }, link, { true }) { clock }
-        o.heard("c01", """{"v":1,"type":"ping","pingId":"p1","ts":1,"fromNexoId":"nxcccccccc"}""")
+        o.heard("c01", """{"v":1,"type":"lp","id":"0000a001","fr":"nxcccccccc"}""")
         for (i in 0 until 200) o.heard("s24", org.json.JSONObject().put("v", 1).put("type", "chat").put("from", "nxssssssss").put("to", "nxcccccccc").put("msgId", "msg_$i").toString())
         assertEquals(OutboxBle.RELAY_PER_LINK_MIN, sent.count { it == "c01" }, "como mucho 120 por minuto de un mismo enlace")
         clock += 61_000L

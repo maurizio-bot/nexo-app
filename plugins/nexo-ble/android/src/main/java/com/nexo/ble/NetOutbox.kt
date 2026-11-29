@@ -126,15 +126,16 @@ class NetOutbox {
         }
 
         /**
-         * 3269: de quién es el enlace por el que llegó este mensaje corto (ping del vigilante: fromNexoId; «quién soy» o confirmación:
-         * from). Es lo mismo que cree la app al identificar un enlace; lo que se manda por él ya va cifrado para su destinatario.
+         * 3269: de quién es el enlace por el que llegó este mensaje corto (prueba de vida `lp`/`lpa`: fr —paso 2 de la fase 2 de
+         * Bluetooth; antes el ping del vigilante—; «quién soy» o confirmación: from). Es lo mismo que cree la app al identificar un
+         * enlace; lo que se manda por él ya va cifrado para su destinatario.
          */
         fun linkNxOf(json: String): String? {
             if (json.length > 6000 || !json.startsWith("{")) return null
             return try {
                 val o = JSONObject(json)
                 val nx = when (o.optString("type")) {
-                    "ping", "pong" -> o.optString("fromNexoId")
+                    "lp", "lpa" -> o.optString("fr")
                     "kx", "ack", "read_receipt" -> o.optString("from")
                     else -> ""
                 }.trim().lowercase()

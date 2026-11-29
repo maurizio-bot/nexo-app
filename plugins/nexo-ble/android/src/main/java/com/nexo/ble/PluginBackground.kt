@@ -168,25 +168,6 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
 // JS no corra. Se firma con la clave de la pareja (si la app nos la dio) para que el emisor sepa que es de verdad y no
 // de un tercero que espió el msgId. El emisor deduplica por tipo+id (un ack doble es inofensivo); sin la clave va sin
 // firma y el emisor proto-2 lo ignora (se recupera al reabrir, cuando el JS manda el ack firmado del buzón).
-// 3009 (PENDIENTES 12a, «zombi» falso: 3 de 7 síntomas del canal de diagnósticos): con la app en segundo plano o cerrada el
-// JS puede estar dormido y no contestar el ping del vigilante del otro teléfono → «sin respuesta a 2 pings» → el otro tiraba
-// un enlace Bluetooth SANO y lo rehacía en bucle. Si llega un ping por un enlace vivo, contesta el nativo con el mismo
-// pong que el JS (ble_messages.js). El otro resuelve con el primero; uno repetido (si el JS también contesta) se ignora.
-internal fun NexoBlePlugin.nativePong(deviceId: String, json: String) {
-    try {
-        val o = JSONObject(json)
-        if (o.optString("type") != "ping") return
-        val pingId = o.optString("pingId")
-        if (pingId.isEmpty() || pingId.length > 80) return
-        // 12A (23-11): mi NEXO ID solo a un contacto (con las claves cargadas; sin ellas, como antes)
-        val pf = o.optString("fromNexoId").trim().lowercase()
-        if (ackKeys.isNotEmpty() && (pf.isEmpty() || !ackKeys.containsKey(pf))) return
-        val me = (nexoAdvertisingId ?: "").lowercase()
-        val pong = JSONObject().put("v", 1).put("type", "pong").put("pingId", pingId).put("ts", System.currentTimeMillis()).put("fromNexoId", me).put("nb", 1)
-        sendChunkedOrSingle(normalizeMac(deviceId), deviceId, pong.toString())
-    } catch (e: Exception) { }
-}
-
 private fun NexoBlePlugin.kxCardPrefs() = (appCtx ?: context).getSharedPreferences("nexo_ble_prefs", Context.MODE_PRIVATE)
 // 3A (23-11): contesta el reto de la bandeja de salida de un contacto (solo si es mi contacto: sin su clave de pareja no hay respuesta)
 internal fun NexoBlePlugin.nativeChallenge(deviceId: String, json: String) {
@@ -574,6 +555,8 @@ internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
         netBgShared?.setAckKeys(HashMap(ackKeys))   // #87: que el modo cerrado por internet también pueda firmar el ✓✓
         // 3192 (#87, dueño 17-11 «Ok»): y cifradas en el teléfono (solo si cambiaron), para el ✓✓ de la escucha sin la app
         if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys))
+        // paso 2: con claves nuevas, lo que falló la prueba de identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
+        if (!closedMode) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", ackKeys.size))
     } catch (e: Exception) { call.reject("claves de confirmación ilegibles") }
 }

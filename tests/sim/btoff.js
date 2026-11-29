@@ -44,25 +44,26 @@ const logs = [];
   r.intentos_de_escaneo = scans;
   r.avisos_apagado = logs.filter((l) => /Bluetooth apagado: no se busca/.test(l)).length;
   r.sin_fallo_repetido = logs.filter((l) => /Auto-scan fallo/.test(l)).length === 0;
-  // (2) un enlace Bluetooth «listo» de un recuerdo: ningún ping ni «zombi» en varios ciclos del supervisor
+  // (2) un enlace Bluetooth «listo» de un recuerdo: ni una prueba de vida ni «zombi» en varios ciclos del supervisor. (Paso 2 de la
+  // fase 2 de Bluetooth: la app ya no tiene vigilante de pings; la prueba de vida es del nativo, que con el Bluetooth apagado no tiene
+  // enlaces a los que preguntar: lpvida.js. Aquí se mira que la app no mande nada parecido por su cuenta.)
   const mac = 'AA:BB:CC:DD:EE:99';
-  const BLE = win.NEXO && win.NEXO.BLE_STATES;
   let pings = 0;
-  bi._pingDevice = function () { pings++; return Promise.reject(new Error('Ping timeout')); };
+  const plg = bi.nativePlugin, oSend = plg.sendMessage;
+  plg.sendMessage = function (a) { if (/"type":"(ping|pong|lpa?)"/.test(String((a && (a.message || a.content)) || ''))) pings++; return oSend.apply(plg, arguments); };
   bi.connectedDevices.set(mac, { id: mac });
   bi._setDeviceState(mac, 'ready_to_chat');
-  bi._pingMaxFails = 1;
   for (let i = 0; i < 4; i++) { bi._lastPongTime.set(mac, 0); bi._runSupervisorCycle(); await sleep(150); }
   r.pings_con_bt_apagado = pings; r.zombi_falso = symptoms.filter((k) => k === 'zombi').length;
+  r.sin_vigilante_en_la_app = typeof bi._pingDevice === 'undefined' && typeof bi._forceDisconnectAndReconnect === 'undefined';
   // (3) se enciende el Bluetooth: tras el minuto de espera vuelve a escanear y ya no está «apagado»
   btOn = true; bi._btOffUntil = Date.now() - 1; scans = 0;
   bi._lastAutoScanAt = 0; bi.isScanning = false; bi._autoScanForKnownContacts(); await sleep(300);
   r.vuelve_al_encender = scans >= 1 && !bi._btIsOff() && logs.some((l) => /Bluetooth encendido otra vez/.test(l));
-  // y con el Bluetooth encendido el supervisor vuelve a comprobar el enlace
-  pings = 0; bi._lastPongTime.set(mac, 0); bi._pingInFlight && bi._pingInFlight.clear(); bi._runSupervisorCycle(); await sleep(100);
-  r.supervisor_vuelve = pings >= 1;
+  // (con el Bluetooth encendido quien vuelve a comprobar los enlaces es el nativo: lpvida.js)
+  plg.sendMessage = oSend;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.intentos_de_escaneo <= 2 && r.avisos_apagado === 1 && r.sin_fallo_repetido && r.pings_con_bt_apagado === 0 && r.zombi_falso === 0 && r.vuelve_al_encender && r.supervisor_vuelve && r.errores.length === 0;
+  const ok = r.intentos_de_escaneo <= 2 && r.avisos_apagado === 1 && r.sin_fallo_repetido && r.pings_con_bt_apagado === 0 && r.zombi_falso === 0 && r.sin_vigilante_en_la_app && r.vuelve_al_encender && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BTOFF ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_btoff.txt'), logs.join('\n'));

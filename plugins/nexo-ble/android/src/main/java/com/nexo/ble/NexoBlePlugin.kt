@@ -213,6 +213,10 @@ class NexoBlePlugin : Plugin() {
     internal val clientMtu = ConcurrentHashMap<String, Int>()
     internal val clientNotifOn = ConcurrentHashMap<String, Boolean>()
     internal val linkSyncRun = Runnable { linkSyncNow() }
+    // Paso 2: el despertador de la máquina del enlace (uno para todos sus plazos) y la última vez que el JS de la app llamó estando a
+    // la vista (reloj de linkNow): de ahí sale `aw` («app despierta») en las respuestas de la prueba de vida.
+    internal val linkTickRun = Runnable { linkTick() }
+    @Volatile internal var jsBeatAt = 0L
     internal val writeQueues = ConcurrentHashMap<String, MutableList<WriteQueueItem>>()
     internal val writeQueueProcessing = ConcurrentHashMap<String, Boolean>()
     internal val writeQueueTimeouts = ConcurrentHashMap<String, Runnable>()
@@ -622,6 +626,8 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun getLinkSnapshot(call: PluginCall) = getLinkSnapshotImpl(call)
 
     @PluginMethod fun setLinkIdentity(call: PluginCall) = setLinkIdentityImpl(call)
+    // Paso 2: latido barato del JS de la app mientras está a la vista (cada 5 s)
+    @PluginMethod fun linkBeat(call: PluginCall) = linkBeatImpl(call)
 
     internal val advertiseCallback = newAdvertiseCallback()
 

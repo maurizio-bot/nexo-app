@@ -578,6 +578,37 @@ innecesarios; **rep** = segundos con enlace repetido; **esc** = arranques de esc
 
 ---
 
+## 7.0 Decisiones de implementación (29-11, Fable; mandan sobre el detalle de §4–§5 donde choquen)
+
+Dueño 29-11 (mediodía): **terminar TODO el Bluetooth (pasos 2–6) de una vez y subirlo junto en UNA APK**; cada paso es un commit
+propio con `[skip ci]` (para poder ubicar un fallo), la batería completa al final. P1–P3 sin contestar: se usan las opciones A.
+
+1. **La lógica va en clases PURAS** (Kotlin en `plugins/nexo-ble/.../`, gemelo JS en `tests/sim/`, vectores comunes en
+   `tests/vectores/` que corren los dos: como `LinkFsm` ↔ `link_fsm.js` ↔ `link_fsm.json`). El plugin y `native_mock.js` solo pasan
+   eventos y aplican las acciones que la máquina devuelve (`Connect`, `Cut`, `SendLp`, `Emit`, `WakeAt`, `Scan…`).
+2. **La fontanería que ya funciona en teléfonos reales NO se muda de sitio** (los `BluetoothGatt` de cliente, las colas de escritura,
+   `GattServerHost`, el descubrimiento y la suscripción): `LinkHost` DECIDE y el plugin EJECUTA. PORQUÉ: aquí no se puede probar
+   Android (solo tipos y JVM); mover esas tablas sin un teléfono delante arriesga una APK sin Bluetooth. De la lista de §4 se quita
+   todo lo que DECIDE (reconectores, vigilantes, desempates, topes, compuertas); los campos de fontanería se quedan donde están.
+3. **`lp`/`lpa` (P1 = A, firmado):** lo contesta SIEMPRE el nativo (app a la vista, oculta, cerrada o sin app). Firma `t` =
+   `ackTag(clave de pareja, "lp|<id>|<fr>|<para>")` (y `"lpa|<id>|<fr>|<para>|<aw>"`) cuando hay clave de pareja con ese contacto.
+   A quien NO es contacto se le contesta sin `fr` ni `aw` (12A: mi NEXO ID solo a un contacto): prueba que el proceso vive y nada más.
+   - Enlace de un contacto CON clave de pareja: `LISTO` solo con la ida y vuelta firmada y válida. Si la respuesta llega sin firma o
+     con firma mala, el enlace NO cuenta como de ese contacto: se queda anónimo (`a:<mac>`, sirve para `kx`/solicitudes, que rehacen
+     las claves) y la memoria apunta un fallo «identidad». No se corta por eso (no cerrar caminos).
+   - Contacto SIN clave todavía (solicitud en curso, claves aún no cargadas en el nativo): basta la ida y vuelta, con o sin firma.
+   - Enlace anónimo (`a:<mac>`: «Agregar», «quién es», Jump de paso): listo con la puesta en marcha, como en el paso 1; al
+     identificarse como contacto pasa por la verificación de arriba.
+   - `aw` = app a la vista Y su JS llamó al nativo en los últimos 15 s. Solo a contactos.
+4. **P2 = A** (congelado 10 → 20 → 40 → 60 min, antes con evidencia de vida o intento manual). **P3 = A** (una línea discreta en el
+   chat del contacto congelado, una vez por racha, sin marca ni ajuste).
+5. **Paso 5 sin mudar la fontanería:** un `ClientGattHub` por proceso (un `BluetoothGattCallback` único que reenvía a quien esté
+   enganchado: el plugin o `BleSinApp`) y la tabla dirección → `BluetoothGatt`; al abrir la app el plugin ADOPTA los enlaces que
+   abrió el servicio sin la app (ni `closeAll` ni «recuperar») y `LinkHost` (una sola máquina por proceso) sigue como estaba.
+6. **Envíos por contacto:** la app pide por `nx`; quien resuelve el enlace es la vista (`ble_link_view.js`, un solo sitio) o el
+   nativo (`sendToContact`). En ningún otro archivo se elige dirección.
+7. Sin compatibilidad con builds viejas (regla del 14-11): los dos teléfonos deben actualizar; va en `NOVEDADES.md`.
+
 ## 7. Plan de migración por pasos
 
 Cada paso termina con **una APK que funciona**, su batería verde, 3–5 pruebas cortas para el dueño y **sin lo viejo que sustituye**. Un
@@ -608,6 +639,51 @@ sigue (es el paso 2), pero ya con claves únicas.
 Pruebas: S1, S9, S5, S22; vectores de estado; para el dueño: abrir/cerrar la app con un contacto cerca, mandar texto y foto, MTU.
 
 **Paso 2 — Prueba de vida nativa y «listo» verificado.**
+> **HECHO 29-11** (rama de trabajo, sin APK propia: va con los pasos 3–6). **Diseño real:**
+> - **Puro (JVM + gemelo + vectores):** `LinkLp.kt` (pregunta/respuesta/comprobación; gemelo `tests/sim/link_lp.js`, vectores
+>   `tests/vectores/link_lp.json`) y `LinkFsm.kt` con el estado `VERIFICANDO` y las acciones `SendLp(mac, nx, id)` y `Cut(mac, why)`
+>   (gemelo `link_fsm.js`, 20 casos / 575 pasos en `link_fsm.json`, generados con `tests/sim/linkvec_gen.js`). El despertador no es una
+>   acción: `nextWake()` dice cuándo llamar a `tick(now)` y `LinkHost` lleva UNO (`timer`). Eventos nuevos: `lpAck`, `lpIn`, `lpTarget`,
+>   `keys`, `tick`. Reloj de la máquina = `SystemClock.elapsedRealtime()` (`linkNow()`); lo que cruza a la app va a hora de pared.
+> - **La prueba es de la DIRECCIÓN, no del papel:** el plugin escribe por dirección (elige él servidor o cliente) y no se muda la
+>   fontanería (§7.0 punto 2), así que una ida y vuelta verifica los enlaces puestos en marcha de esa dirección y el corte es de los dos.
+> - **Reglas:** contacto = listo solo con la ida y vuelta (firmada si hay clave; sin clave todavía basta la ida y vuelta y al llegar las
+>   claves se vuelve a preguntar sin dejar de estar listo); anónimo = listo tras `T_ANON` 400 ms (nuevo: da tiempo a que la pregunta
+>   firmada del otro diga quién es); callado 15 s → pregunta; 2 seguidas sin OÍR nada → `Cut` + `lostWhy: medio_muerto`; sin verificar
+>   en 6 s y sin oír nada → `Cut` + `sin_respuesta`; si se le oye otra cosa pero no contesta (build vieja) se sigue preguntando sin
+>   cortar; reloj que salta (> 10 s de retraso: no cuenta y la cuenta vuelve a 0); firma mala habiendo clave → el enlace deja de ser del
+>   contacto (`a:<mac>` listo, `idFail`, `lostWhy: identidad`), NO se corta, y esa identidad no se vuelve a creer en 30 s salvo pregunta
+>   firmada del otro o claves nuevas; un corte que no llega se reintenta a los 5 s.
+> - **Pegamento (no probado en teléfono):** `PluginLinks.kt` (`linkAct`, `linkSendLp`, `linkLpRx`, `linkArm`/`linkTick`, `linkBeat`),
+>   `PluginRx.kt` (lo de la prueba de vida no sube a la app), `PluginGatt.kt` `cutBothRoles` (= `closeStuckLink` con motivo),
+>   `PluginBleSend.kt` (`urgent` → `WritePacing.urgentIndex`: delante de todo sin partir el mensaje que sale), `SinAppCore.lp`.
+>   Fuera: `nativePong`, `SinAppCore.pong`, la condición de `PluginRx` y, en la app, todo el vigilante de pings.
+> - **App:** `ble_link_view.js` entiende `VERIFICANDO`, `awake` (`btAwake(nx)`), la pérdida con motivo (un aviso, síntoma «zombi» si era
+>   un contacto, `baseCut` y la reconexión de siempre) y la identidad sin probar (`LinkIdMap` no deja apuntar esa dirección a ese
+>   contacto); late al nativo cada 5 s a la vista (`linkBeat`). `perf.js` lee `linkRtts()`. `_lastPongTime` se queda como «última vez
+>   que la app oyó algo por el enlace» (lo usan el tope y el desempate hasta el paso 3).
+> **Desvíos del plan:** (1) `aw` va también en la PREGUNTA firmada y se pregunta aunque haya tráfico si el dato tiene > 60 s
+> (`T_AWAKE_STALE`): con preguntas por turnos, o con un nativo que confirma todo con la app dormida, uno de los dos no se enteraba nunca
+> de que la app del otro dormía. (2) Para el papel servidor NO basta «pregunta válida recibida + respuesta enviada»: cada lado hace su
+> propia ida y vuelta (la pregunta firmada del otro solo dice quién es). (3) Con la app CERRADA el nativo contesta las preguntas (`aw` 0)
+> pero no lleva la máquina (paso 5). (4) Sin memoria: tras el corte reconectan `startAutoReconnect` y `_attemptAutoReconnect` de hoy;
+> contra un proceso congelado el intento se queda en PREPARANDO (nadie contesta la suscripción) hasta que el sistema lo tumba.
+> **Hallado de paso (del paso 1, ya corregido en NEXOCHAT 3860d6fb):** `linkJson` no mandaba `all` → en el teléfono ningún enlace habría
+> quedado listo. Ahora la foto sale de `LinkHost.snapMap` (prueba JVM contra la lista «campos» de los vectores) y `linkvec.js` compara
+> nombres de avisos, métodos, parámetros y campos entre el Kotlin, la app y el nativo simulado. También: el saludo de sesión que salía a
+> los 2 s de conectar ya solo va por un enlace listo, y el contacto recibe su saludo aunque el enlace pase de anónimo a suyo en un instante.
+> **Para el paso 3:** `EN_PAUSA`/`CONGELADO` y `LinkMemory` se enganchan donde hoy la máquina emite `Cut` (motivos `medio_muerto`,
+> `sin_respuesta`) y donde apunta `identidad`; quitar `_attemptAutoReconnect`, `startAutoReconnect`, `_lastPongTime` y el síntoma «zombi»
+> (→ «congelado»). Pruebas: `lpvida.js` (S2, S3, S8, S11, S14, S20, S23, VUELTA, DEDUP), `linkvista.js` V9–V15, `linkvec.js`.
+> **Cabos que dejó el paso 2 (del informe del ayudante; mirarlos en los pasos 3 y 5):** (a) `BleSinApp` no llama a `LinkHost.setMy`: en un
+> proceso arrancado sin la app, el nativo no sabe su NEXO ID hasta que el JS lo dice (contesta anónimo y el otro, si tiene clave, apunta
+> `identidad` 30 s; se arregla con nuestra siguiente pregunta firmada). (b) `linkArm` usa `Handler.postDelayed` (tiempo de CPU despierta):
+> con el teléfono dormido el despertador se retrasa; por eso `getLinkSnapshot` llama a `linkTick()`. (c) Si el cliente aún negocia MTU, el
+> `lp` va a `pendingMessageQueue` y sale después sin prioridad. (d) Con solo papel servidor, `cutBothRoles` no avisa con motivo (la app lo
+> recibe por `lostWhy`). (e) El nativo simulado nunca llama a `seen` (el Kotlin sí, desde el escaneo): `near`/`seenAt` no se ejercitan en
+> el simulador y el paso 3 los necesita. (f) S20 mide 27 s con tope 30 (15 + 6 + 6): en un CI cargado el margen es de 3 s. (g) Para
+> contrapruebas del paso 2: build `75b78928` + `NEXO_SIM_KPASO1=1` (nativo simulado de antes del paso 2); el mock tiene `setProcFrozen`
+> (proceso entero congelado; `setFrozen` es solo el JS), `linkLog` y `stats.lpOut/lpAcks/linkCuts`.
 Kotlin: `lp`/`lpa` con `aw`, `LISTO` solo verificado, `T_QUIET`/`LP_FAILS`, medio muerto, reloj que salta.
 JS: **se quitan** el vigilante de pings entero (`_pingDevice`, `_pendingPings`, `_pingFailCount`, `_pingInFlight`, `_supervisorStates`
 de Bluetooth, `_unverified`, el pong JS en `ble_receive.js` 368–388), `_forceDisconnectAndReconnect` (el medio muerto lo corta el

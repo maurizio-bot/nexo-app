@@ -101,6 +101,11 @@ export class BLEInterface {
     this._linkView = new Map();   // paso 1: contacto -> lo último que dijo el nativo de su Bluetooth (ble_link_view.js)
     this._linkEpoch = new Map();  // enlace («c:<mac>» / «s:<mac>») -> «vida» ya saludada (desde cuándo está listo)
     this._linkCutAt = new Map();  // dirección -> cuándo mandó la app cortar su enlace
+    this._linkOwner = new Map();  // paso 2: dirección -> contacto con el que la app la dio por lista ('' = sin identificar)
+    this._linkIdFail = new Map(); // paso 2: dirección -> contacto que ese enlace decía ser y no probó (mientras lo diga el nativo)
+    this._linkLostSeen = new Map(); // paso 2: contacto -> hora de la última pérdida ya atendida (una vez por pérdida)
+    this._linkLostNote = new Map(); // paso 2: contacto -> { por qué, cuándo } de la pérdida que el repaso tiene que aplicar
+    this._linkRttAt = new Map();  // paso 2: contacto -> hora de la última ida y vuelta ya apuntada en las medidas
     this._bleDeadUntil = new Map(); // #dueño 04-11: MAC BT -> hasta cuándo se considera muerta (soltó un mensaje) y se salta a internet
     this._sxHops = new Set(); // v6.11.1: vecinos que reenvían sobres 'sx' (kx con ss:1)
     this._pqHave = new Map(); // v6.12.0: NEXO ID → id de mi clave poscuántica que dice tener (kx 'ph')
@@ -140,18 +145,10 @@ export class BLEInterface {
     if (this.fenix.ent) this.fenix.ent.gate = appLockConfirm; // 3148: vetar una recuperación pide el desbloqueo de NEXO (si lo hay)
     this._localSeqCounter = 0;
     this._seqCounterLoaded = false;
-    this._pendingPings = new Map();
+    // Fase 2 de Bluetooth, paso 2: aquí estaba el vigilante de pings de la app (pings pendientes, cuenta de fallos, plazos). Ya no
+    // existe: la prueba de vida de cada enlace la hace el nativo (LinkFsm + LinkLp) y la app la lee en ble_link_view.js.
+    // Lo que queda es «la última vez que la app oyó algo por cada enlace» (para el tope de enlaces y el desempate de repetidos).
     this._lastPongTime = new MacMap(); // fase 2, paso 0: clave siempre normalizada
-    this._pingInterval = null;
-    this._pingIntervalMs = 8000;
-    // Ronda 2760: 8 s (antes 3): la respuesta sale detrás de lo que el otro tenga en su cola de escritura
-    this._pingTimeoutMs = 8000;
-    this._pingMaxFails = 4; // ronda 2814 (#87): más tolerante — un enlace flojo (MTU bajo/Vivo) tarda en contestar; antes (2) lo cortaba cada ~30 s aunque el otro seguía ahí
-    this._pingFailCount = new Map();
-    // #dueño 02-11 (A3): el supervisor corre cada 6 s pero un ping tarda hasta 8 s en caducar → se apilaban 2-3 pings
-    // del MISMO enlace en vuelo; al caducar juntos, cada catch sumaba fallo y disparaba la desconexión → el «sin
-    // respuesta a 2 pings» salía triplicado. Este set evita apilar: un enlace con un ping en vuelo no recibe otro.
-    this._pingInFlight = new Set();   // deviceId con un ping en vuelo (no apilar)
     // Ronda 2814 (#87): throttle del auto-escaneo (NO el del usuario). Android deja de dar resultados con >5 escaneos
     // en 30 s; con un enlace flojo que se corta y reconecta en bucle se lanzaban escaneos en ráfaga y lo saturaban
     // (scan lento). Mínimo 8 s entre auto-escaneos → como mucho ~4 en 30 s.
@@ -175,7 +172,6 @@ export class BLEInterface {
     this._userDeferTimer = null;
     this._userScanWanted = 0;     // el usuario pidió buscar hace poco → la recuperación reintenta
     this._scanUnsupported = false; // error 4: este equipo no puede escanear como se pidió
-    this._supervisorStates = new Map();
     this._supervisorTimer = null;
     this._supervisorIntervalMs = 6000;
     this._backoffTimers = new Map();
@@ -483,7 +479,6 @@ export class BLEInterface {
     var self = this;
     console.log('[BLEInterface] destroy()');
     self._stopConnectionSupervisor();
-    self._stopPingInterval();
     if (self._reconnectScanTimer) { clearTimeout(self._reconnectScanTimer); self._reconnectScanTimer = null; }
     self._lostPeers.clear();
     self._backoffTimers.forEach(function(t) { clearTimeout(t); });
@@ -495,21 +490,18 @@ export class BLEInterface {
      '_nativeAdFailedListener'].forEach(function(prop) {
       if (self[prop]) { try { self[prop].remove(); } catch (e) {} self[prop] = null; }
     });
-    clearTimeout(self._linkRecT); self._linkView.clear(); self._linkEpoch.clear(); self._linkCutAt.clear();
+    clearTimeout(self._linkRecT); clearInterval(self._linkBeatT); self._linkView.clear(); self._linkEpoch.clear(); self._linkCutAt.clear();
+    self._linkOwner.clear(); self._linkIdFail.clear(); self._linkLostSeen.clear(); self._linkLostNote.clear(); self._linkRttAt.clear();
     self._readyResolvers.forEach(function(r) {
       clearTimeout(r.timer);
       try { r.reject(new Error('Interface destroyed')); } catch (e) {}
     });
     self._readyResolvers.clear();
-    self._pendingPings.forEach(function(p) { clearTimeout(p.timer); });
-    self._pendingPings.clear();
     self._pendingMessageQueue.clear();
     self.connectedDevices.clear();
     self.foundDevices.clear();
     self._deviceStates.clear();
-    self._supervisorStates.clear();
     self._lastPongTime.clear();
-    self._pingFailCount.clear();
     self._nexoIdToMac.clear();
     self._macToNexoId.clear();
     self._receivedMessageIds.clear();

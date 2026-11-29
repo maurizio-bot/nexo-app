@@ -4,8 +4,8 @@
  * y tiempo de transferencia de archivos, más cuántos contactos están en línea.
  *
  * PASIVO por diseño: escucha eventos que la app YA emite (`nexo:ble:ackStatus`, `nexo:ble:fileProgress`) y lee el RTT
- * que el supervisor YA mide (`bleInterface._supervisorStates`). No cambia el núcleo de mensajería (salvo una línea en
- * ble_messages.js que registra cada RTT medido). Todo en memoria, de la sesión; nada se guarda ni se envía.
+ * que el nativo YA mide con la prueba de vida de cada enlace Bluetooth (`bleInterface.linkRtts()`, ble_link_view.js, que además
+ * registra aquí cada RTT nuevo). No cambia el núcleo de mensajería. Todo en memoria, de la sesión; nada se guarda ni se envía.
  */
 'use strict';
 
@@ -38,12 +38,13 @@ function _stats(arr) {
   };
 }
 
-// RTT por dispositivo que el supervisor ya mide (lectura pasiva, sin tocar nada)
+// RTT por enlace listo: lo mide el nativo con su prueba de vida y la app lo lee de la vista del enlace (ble_link_view.js, paso 2 de la
+// fase 2 de Bluetooth; antes lo medía el ping del vigilante de la app). Lectura pasiva, sin tocar nada.
 function liveRtt() {
   var out = [];
   try {
-    var m = window.bleInterface && window.bleInterface._supervisorStates;
-    if (m && typeof m.forEach === 'function') m.forEach(function (st) { if (st && typeof st.rtt === 'number' && st.rtt >= 0) out.push(st.rtt); });
+    var bi = window.bleInterface;
+    if (bi && typeof bi.linkRtts === 'function') out = bi.linkRtts();
   } catch (e) {}
   return out;
 }

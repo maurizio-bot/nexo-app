@@ -82,25 +82,29 @@ async function openChatWith(p, name) {
   r.usuario_no_throttle = scans(nA) === sUser0 + 1;
   if (biA.isScanning && typeof biA.toggleScan === 'function') { await biA.toggleScan(); await sleep(300); }
 
-  // ---- 2) Vigilante tolerante: 4 pings fallidos (no 2) para cortar ----
+  // ---- 2) Vigilante tolerante (fase 2 de Bluetooth, paso 2: ahora es la máquina del nativo; aquí su gemelo) ----
+  // Antes: 4 pings de la app sin respuesta. Ahora: 2 preguntas seguidas SIN OÍR NADA entre medias (una sola no corta; cualquier cosa
+  // que se oiga pone la cuenta a cero), con el enlace callado 15 s antes de la primera. Un enlace flojo pero vivo no se corta.
   let dev = null; biA.connectedDevices.forEach((d, k) => { if (!dev && !/^(lan|net)/.test(k)) dev = k; });
   r.hay_enlace = !!dev;
-  if (dev) {
-    biA._pingDevice = function () { return Promise.reject(new Error('ping timeout sim')); }; // el ping siempre falla
-    biA._pingFailCount.set(dev, 0);
-    let cutAt = 0;
-    for (let k = 1; k <= 6; k++) {
-      if (!biA.connectedDevices.has(dev)) { cutAt = k - 1; break; }
-      biA._lastPongTime.set(dev, Date.now() - 20000); // >16 s en silencio → el vigilante pinga
-      biA._runSupervisorCycle();
-      await sleep(300); // deja correr el ping (que falla) y su manejo
-      if (!biA.connectedDevices.has(dev)) { cutAt = k; break; }
-    }
-    r.corta_en_fallo = cutAt; // debe ser 4 (antes 2)
+  {
+    const { LinkFsm } = require('./link_fsm.js');
+    const f = new LinkFsm('nxaaaaaaaa', 0), mac = 'CC:CC:CC:CC:CC:03', cuts = (a) => a.filter((x) => x.t === 'cut').length;
+    f.sync([{ mac, connected: true, subscribed: true, mtu: 23, coded: false, nx: 'nxbbbbbbbb' }], [], 1000); f.lpAck(mac, '00000001', 'ok', true, 1100);
+    let n = 0, cutAt = 0, t = 1100 + 15000;
+    f.tick(t);                                   // callado 15 s: primera pregunta
+    for (let k = 1; k <= 6 && !cutAt; k++) { t += 6000; n = cuts(f.tick(t)); if (n) cutAt = k; }
+    r.corta_en_fallo = cutAt;                    // 2 (antes, con los pings de la app: 4; y antes de la 2814: 2 SIN mirar si se oía algo)
+    // el mismo enlace, pero entre pregunta y pregunta se le oye algo (lento, no muerto): nunca se corta
+    const g = new LinkFsm('nxaaaaaaaa', 0);
+    g.sync([{ mac, connected: true, subscribed: true, mtu: 23, coded: false, nx: 'nxbbbbbbbb' }], [], 1000); g.lpAck(mac, '00000001', 'ok', true, 1100);
+    let corta = 0, tt = 1100;
+    for (let k = 0; k < 20; k++) { tt += 15000; corta += cuts(g.tick(tt)); tt += 6000; corta += cuts(g.tick(tt)); g.heard('c', mac, tt + 2000); tt += 6000; corta += cuts(g.tick(tt)); }
+    r.vivo_pero_lento_no_se_corta = corta === 0 && g.snap('nxbbbbbbbb', tt).state === 'LISTO';
   }
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.conecta && r.throttle_bloquea && r.throttle_permite && r.usuario_no_throttle && r.hay_enlace && r.corta_en_fallo === 4 && !r.errores.length;
+  const ok = r.conecta && r.throttle_bloquea && r.throttle_permite && r.usuario_no_throttle && r.hay_enlace && r.corta_en_fallo === 2 && r.vivo_pero_lento_no_se_corta && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('THRASH ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_thrash.txt'), logs.join('\n'));

@@ -1,0 +1,388 @@
+{
+ "_": "Fase 2 de Bluetooth, paso 4 (un solo escáner): vectores comunes del planificador de escaneos. Los corren ScanPlanTest.kt (ScanPlan.kt) y tests/sim/scanplanvec.js (tests/sim/scan_plan.js). Cada paso: ev = [entrada, argumentos…] (request: quién, duración —0 = la normal—, hora, hueco, sin filtro; las demás acaban en la hora); act = las acciones que devuelve, en orden (start:filtrado|abierto:<ms> · extend:<hasta> · stop · wake:<hora>); azar = el valor que da el azar inyectado desde ese paso (0,5 al empezar); foto = campos de la foto del diagnóstico a esa hora. «al_azar»: una tanda larga de entradas sacadas de una semilla (la misma receta en los dos lados) cuyo resumen debe coincidir.",
+ "conf": {
+  "SCAN_PER_30S": 4,
+  "SCAN_USER_EXTRA": 1,
+  "SCAN_WINDOW_MS": 30000,
+  "SCAN_WINDOW_SLACK_MS": 60,
+  "SCAN_USER_MS": 15000,
+  "SCAN_MAX_MS": 600000,
+  "SCAN_PRESENCE_MS": 6000,
+  "SCAN_WANT_MS": 5000,
+  "SCAN_HIDDEN_MS": 4000,
+  "SCAN_JUMP_MS": 4000,
+  "SCAN_JUMP_EVERY_MS": 30000,
+  "SCAN_WANT_BASE_MS": 10000,
+  "SCAN_WANT_CAP_MS": 60000,
+  "SCAN_XFER_EVERY_MS": 60000,
+  "SCAN_FAIL_QUOTA_MS": 31000,
+  "SCAN_FAIL_BASE_MS": 1500,
+  "SCAN_FAIL_CAP_MS": 12000,
+  "SCAN_FAIL_OTHER_MS": 2000
+ },
+ "casos": [
+  {
+   "nombre": "nadie pide: no se escanea (ni con avisos sueltos); y al retirarse el único que pedía, se para",
+   "pasos": [
+    {"ev":["tick",1000],"act":[]},
+    {"ev":["transferencia",true,2000],"act":[]},
+    {"ev":["transferencia",false,3000],"act":[]},
+    {"ev":["btOn",4000],"act":[]},
+    {"ev":["stopped",5000],"act":[]},
+    {"ev":["cancel","DESEO",6000],"act":[],"foto":{"en30":0,"max30":0,"porHora":0,"escaneando":false,"piden":"","bloqueado":false,"ultimoQuien":""}},
+    {"ev":["request","DESEO",0,7000],"act":["start:filtrado:5000","wake:12000"]},
+    {"ev":["cancel","DESEO",8000],"act":["stop"],"nota":"sin despertador: no queda nada pendiente"},
+    {"ev":["tick",60000],"act":[],"foto":{"en30":0,"porHora":1,"escaneando":false,"piden":""}}
+   ]
+  },
+  {
+   "nombre": "cupo: 4 arranques en 30 s; el 5.º de fondo espera a que el primero salga de la ventana",
+   "pasos": [
+    {"ev":["request","PRESENCIA",0,1000],"act":["start:filtrado:6000","wake:7000"]},
+    {"ev":["started",1000],"act":["wake:7000"]},
+    {"ev":["tick",7000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,8000],"act":["start:filtrado:6000","wake:14000"]},
+    {"ev":["tick",14000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,15000],"act":["start:filtrado:6000","wake:21000"]},
+    {"ev":["tick",21000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,22000],"act":["start:filtrado:6000","wake:28000"],"nota":"el 4.º"},
+    {"ev":["tick",28000],"act":["stop"],"foto":{"en30":4,"max30":4}},
+    {"ev":["request","PRESENCIA",0,29000],"act":["wake:31060"],"nota":"el 5.º no arranca: 1000 + 30 s + 60 ms de margen"},
+    {"ev":["request","PUENTE",0,29500],"act":["wake:31060"]},
+    {"ev":["request","DESEO",0,30000],"act":["wake:31060"]},
+    {"ev":["tick",31059],"act":["wake:31060"]},
+    {"ev":["tick",31060],"act":["start:filtrado:6000","wake:35060"],"nota":"UN arranque para los tres que esperaban","foto":{"en30":4,"max30":4,"ultimoQuien":"PRESENCIA","piden":"PRESENCIA,DESEO,PUENTE"}},
+    {"ev":["tick",35060],"act":["wake:36060"]},
+    {"ev":["tick",36060],"act":["wake:37060"],"azar":0.5},
+    {"ev":["tick",37060],"act":["stop","wake:41060"]},
+    {"ev":["tick",41060],"act":["start:filtrado:5000","wake:46060"]},
+    {"ev":["cancel","DESEO",42000],"act":["stop"]}
+   ]
+  },
+  {
+   "nombre": "el 5.º hueco es del usuario; nunca un 6.º (ni para el usuario)",
+   "pasos": [
+    {"ev":["request","PRESENCIA",0,1000],"act":["start:filtrado:6000","wake:7000"]},
+    {"ev":["cancel","PRESENCIA",2000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,3000],"act":["start:filtrado:6000","wake:9000"]},
+    {"ev":["cancel","PRESENCIA",4000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,5000],"act":["start:filtrado:6000","wake:11000"]},
+    {"ev":["cancel","PRESENCIA",6000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,7000],"act":["start:filtrado:6000","wake:13000"]},
+    {"ev":["cancel","PRESENCIA",8000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,9000],"act":["wake:31060"],"nota":"fondo: lleno con 4"},
+    {"ev":["request","USUARIO",0,10000],"act":["start:filtrado:15000","wake:16000"],"nota":"el usuario sí: el 5.º (y sirve también a la presencia que esperaba)","foto":{"en30":5,"max30":5,"ultimoQuien":"USUARIO"}},
+    {"ev":["cancel","USUARIO",11000],"act":["wake:16000"]},
+    {"ev":["cancel","PRESENCIA",12000],"act":["stop"]},
+    {"ev":["request","USUARIO",0,13000],"act":["wake:31060"],"nota":"ni el usuario: sería el 6.º en 30 s"},
+    {"ev":["request","DESEO",0,14000],"act":["wake:31060"]},
+    {"ev":["tick",31060],"act":["start:filtrado:15000","wake:36060"],"foto":{"en30":5,"max30":5}},
+    {"ev":["cancel","USUARIO",32000],"act":["wake:36060"]},
+    {"ev":["cancel","DESEO",32500],"act":["stop"]},
+    {"ev":["request","DESEO",0,33000],"act":["wake:35060"],"nota":"fondo con 5 en la ventana: hasta que queden 3"},
+    {"ev":["tick",35060],"act":["start:filtrado:5000","wake:40060"],"foto":{"max30":5}}
+   ]
+  },
+  {
+   "nombre": "un escaneo en marcha sirve a todos: no se reinicia, se alarga hasta el mayor plazo (un solo arranque)",
+   "pasos": [
+    {"ev":["request","USUARIO",0,1000,0,true],"act":["start:abierto:15000","wake:16000"],"nota":"«Agregar» con la app a la vista: sin filtro"},
+    {"ev":["started",1003],"act":["wake:16000"]},
+    {"ev":["request","PRESENCIA",0,12000],"act":["extend:18000","wake:16000"]},
+    {"ev":["request","PUENTE",0,13000],"act":["wake:16000"],"nota":"cabe en lo que ya hay: no alarga"},
+    {"ev":["request","DESEO",0,13500],"act":["extend:18500","wake:16000"],"foto":{"en30":1,"escaneando":true,"filtrado":false,"hasta":18500,"piden":"USUARIO,PRESENCIA,DESEO,PUENTE"}},
+    {"ev":["tick",16000],"act":["wake:17000"]},
+    {"ev":["tick",17000],"act":["wake:18000"]},
+    {"ev":["tick",18000],"act":["wake:18500"]},
+    {"ev":["tick",18500],"act":["stop","wake:21000"],"azar":0.25},
+    {"ev":["request","USUARIO",600000,19000],"act":["start:filtrado:600000","wake:21000"],"nota":"«Buscar a…»: 10 min"},
+    {"ev":["tick",21000],"act":["wake:26000"],"nota":"el deseo se suma al del usuario"},
+    {"ev":["request","USUARIO",900000,22000],"act":["extend:622000","wake:26000"],"nota":"vuelve a pedir: se alarga (tope 10 min por petición)"},
+    {"ev":["tick",26000],"act":["wake:31000"]},
+    {"ev":["cancel","USUARIO",27000],"act":["stop","wake:31000"]},
+    {"ev":["tick",31000],"act":["start:filtrado:5000","wake:36000"],"foto":{"en30":3,"deseos":2}},
+    {"ev":["cancel","DESEO",32000],"act":["stop"]}
+   ]
+  },
+  {
+   "nombre": "vuelta a la app (presencia): 6 s, una vez",
+   "pasos": [
+    {"ev":["request","PRESENCIA",0,1000],"act":["start:filtrado:6000","wake:7000"]},
+    {"ev":["request","PRESENCIA",0,3000],"act":["extend:9000","wake:9000"],"nota":"otro aviso de vuelta con el escaneo en marcha: se alarga, no arranca otro"},
+    {"ev":["tick",7000],"act":["wake:9000"]},
+    {"ev":["tick",9000],"act":["stop"]},
+    {"ev":["tick",20000],"act":[]},
+    {"ev":["tick",120000],"act":[],"foto":{"porHora":1,"piden":"","escaneando":false}}
+   ]
+  },
+  {
+   "nombre": "contacto deseado, app a la vista: 5 s y espera con Full Jitter 10, 20, 40, 60, 60 s",
+   "pasos": [
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"],"azar":1},
+    {"ev":["request","DESEO",0,2000],"act":["wake:6000"]},
+    {"ev":["tick",6000],"act":["stop","wake:16000"],"nota":"azar 1 × 10 s"},
+    {"ev":["request","DESEO",0,9000],"act":["wake:16000"],"nota":"repetir la petición no reinicia la racha"},
+    {"ev":["tick",16000],"act":["start:filtrado:5000","wake:21000"]},
+    {"ev":["tick",21000],"act":["stop","wake:41000"],"nota":"× 20 s"},
+    {"ev":["tick",41000],"act":["start:filtrado:5000","wake:46000"]},
+    {"ev":["tick",46000],"act":["stop","wake:86000"],"nota":"× 40 s"},
+    {"ev":["tick",86000],"act":["start:filtrado:5000","wake:91000"]},
+    {"ev":["tick",91000],"act":["stop","wake:151000"],"nota":"tope 60 s"},
+    {"ev":["tick",151000],"act":["start:filtrado:5000","wake:156000"]},
+    {"ev":["tick",156000],"act":["stop","wake:216000"],"nota":"sigue en 60 s"},
+    {"ev":["tick",216000],"act":["start:filtrado:5000","wake:221000"],"azar":0.5},
+    {"ev":["tick",221000],"act":["stop","wake:251000"],"nota":"azar 0,5 × 60 s"},
+    {"ev":["tick",251000],"act":["start:filtrado:5000","wake:256000"],"azar":0},
+    {"ev":["tick",256000],"act":["extend:261000","wake:261000"],"nota":"azar 0: le toca ya; el escaneo sigue en vez de parar y arrancar otro"},
+    {"ev":["tick",261000],"act":["stop","wake:276000"],"azar":0.25,"foto":{"deseos":8,"porHora":7}},
+    {"ev":["cancel","DESEO",262000],"act":[],"foto":{"deseos":0,"piden":""}},
+    {"ev":["request","DESEO",0,263000],"act":["start:filtrado:5000","wake:268000"],"nota":"deseo nuevo (cancel + request): se busca ya","foto":{"deseos":0}}
+   ]
+  },
+  {
+   "nombre": "lo mismo con la app oculta: 4 s y el hueco que da OutboxDial (gapMs / calmGapMs)",
+   "pasos": [
+    {"ev":["request","OCULTO",0,1000,20000],"act":["start:filtrado:4000","wake:5000"],"nota":"el primero, ya"},
+    {"ev":["tick",5000],"act":["stop","wake:25000"],"foto":{"ocultos":1}},
+    {"ev":["request","OCULTO",0,15000,20000],"act":["wake:25000"],"nota":"el repaso de cada 10 s vuelve a pedir: no adelanta nada"},
+    {"ev":["tick",25000],"act":["start:filtrado:4000","wake:29000"]},
+    {"ev":["tick",29000],"act":["stop","wake:49000"]},
+    {"ev":["request","OCULTO",0,29000,40000],"act":["wake:69000"],"nota":"gapMs(2) = 40 s desde que acabó el anterior"},
+    {"ev":["request","OCULTO",0,39000,120000],"act":["wake:149000"],"nota":"ya está a salvo en el buzón: calmGapMs(2) = 120 s"},
+    {"ev":["request","OCULTO",0,49000,40000],"act":["wake:69000"],"nota":"vuelve a correr prisa"},
+    {"ev":["tick",69000],"act":["start:filtrado:4000","wake:73000"]},
+    {"ev":["tick",73000],"act":["stop","wake:113000"]},
+    {"ev":["request","OCULTO",0,73000,80000],"act":["wake:153000"],"foto":{"ocultos":3}},
+    {"ev":["cancel","OCULTO",80000],"act":[]},
+    {"ev":["request","OCULTO",0,81000,20000],"act":["start:filtrado:4000","wake:85000"],"nota":"alguien nuevo (cancel + request): ya","foto":{"ocultos":0}},
+    {"ev":["tick",85000],"act":["stop","wake:105000"]},
+    {"ev":["request","OCULTO",0,110000,20000],"act":["start:filtrado:4000","wake:114000"],"nota":"el repaso llega tarde (el teléfono dormía): el hueco ya pasó"}
+   ]
+  },
+  {
+   "nombre": "puente Jump: 4 s, como mucho una vez cada 30 s",
+   "pasos": [
+    {"ev":["request","PUENTE",0,1000],"act":["start:filtrado:4000","wake:5000"]},
+    {"ev":["request","PUENTE",0,2000],"act":["wake:5000"]},
+    {"ev":["tick",5000],"act":["stop"]},
+    {"ev":["request","PUENTE",0,20000],"act":[],"nota":"hace 19 s: no se vuelve a escanear"},
+    {"ev":["request","PUENTE",0,30999],"act":[]},
+    {"ev":["request","PUENTE",0,31000],"act":["start:filtrado:4000","wake:35000"]},
+    {"ev":["tick",35000],"act":["stop"],"foto":{"en30":1,"porHora":2}},
+    {"ev":["request","USUARIO",0,62000],"act":["start:filtrado:15000","wake:77000"]},
+    {"ev":["request","PUENTE",0,63000],"act":["wake:67000"],"nota":"se suma al del usuario: también cuenta como su vez"},
+    {"ev":["tick",67000],"act":["wake:77000"]},
+    {"ev":["tick",77000],"act":["stop"]},
+    {"ev":["request","PUENTE",0,92999],"act":[]},
+    {"ev":["request","PUENTE",0,93000],"act":["start:filtrado:4000","wake:97000"]}
+   ]
+  },
+  {
+   "nombre": "transferencia Bluetooth en curso: como mucho un escaneo cada 60 s (no se deja de buscar)",
+   "pasos": [
+    {"ev":["transferencia",true,500],"act":[]},
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"],"azar":0.25},
+    {"ev":["tick",6000],"act":["stop","wake:8500"]},
+    {"ev":["tick",8500],"act":["wake:61000"],"nota":"le tocaba, pero hay transferencia: 60 s desde el último arranque"},
+    {"ev":["request","PRESENCIA",0,9000],"act":["wake:61000"]},
+    {"ev":["request","PUENTE",0,9500],"act":["wake:61000"],"foto":{"transferencia":true,"piden":"PRESENCIA,DESEO,PUENTE","escaneando":false}},
+    {"ev":["tick",60999],"act":["wake:61000"]},
+    {"ev":["tick",61000],"act":["start:filtrado:6000","wake:65000"],"nota":"uno para todos"},
+    {"ev":["tick",65000],"act":["wake:66000"]},
+    {"ev":["tick",66000],"act":["wake:67000"]},
+    {"ev":["tick",67000],"act":["stop","wake:71000"]},
+    {"ev":["tick",71000],"act":["wake:121000"]},
+    {"ev":["transferencia",false,80000],"act":["start:filtrado:5000","wake:85000"],"nota":"acabó la transferencia: vuelve el ritmo normal","foto":{"en30":2,"transferencia":false}}
+   ]
+  },
+  {
+   "nombre": "transferencia: el usuario no espera; lo demás se suma a un escaneo en marcha solo si no lo alarga",
+   "pasos": [
+    {"ev":["transferencia",true,500],"act":[]},
+    {"ev":["request","PRESENCIA",0,1000],"act":["start:filtrado:6000","wake:7000"]},
+    {"ev":["request","PUENTE",0,2000],"act":["wake:6000"],"nota":"cabe (acaba a los 6000): se suma"},
+    {"ev":["request","DESEO",0,3000],"act":["wake:6000"],"nota":"lo alargaría hasta 8000: espera"},
+    {"ev":["tick",6000],"act":["wake:7000"]},
+    {"ev":["tick",7000],"act":["stop","wake:61000"]},
+    {"ev":["request","USUARIO",0,8000],"act":["start:filtrado:15000","wake:13000"],"nota":"el usuario arranca ya, y el deseo que esperaba va con él"},
+    {"ev":["tick",13000],"act":["wake:18000"],"azar":0.5},
+    {"ev":["tick",18000],"act":["wake:23000"],"nota":"el deseo vuelve a tocar y cabe justo"},
+    {"ev":["tick",23000],"act":["stop","wake:33000"]},
+    {"ev":["tick",33000],"act":["wake:68000"]},
+    {"ev":["tick",68000],"act":["start:filtrado:5000","wake:73000"],"foto":{"en30":1,"porHora":3}}
+   ]
+  },
+  {
+   "nombre": "onScanFailed 6 y 2 (cupo de Android): a los 31 s; ni el usuario se lo salta",
+   "pasos": [
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"]},
+    {"ev":["started",1005],"act":["wake:6000"]},
+    {"ev":["failed",6,1100],"act":["wake:32100"],"foto":{"bloqueado":true,"bloqueadoHasta":32100,"motivo":"android","escaneando":false,"en30":1,"piden":"DESEO"}},
+    {"ev":["request","USUARIO",0,2000],"act":["wake:32100"]},
+    {"ev":["tick",32099],"act":["wake:32100"]},
+    {"ev":["tick",32100],"act":["start:filtrado:15000","wake:37100"]},
+    {"ev":["failed",2,32200],"act":["wake:63200"],"foto":{"bloqueadoHasta":63200,"motivo":"android","piden":"USUARIO,DESEO"}},
+    {"ev":["cancel","USUARIO",33000],"act":["wake:63200"]},
+    {"ev":["tick",63200],"act":["start:filtrado:5000","wake:68200"],"foto":{"bloqueado":false,"bloqueadoHasta":0,"motivo":""}}
+   ]
+  },
+  {
+   "nombre": "onScanFailed 3 y 5: 1,5 s doblando hasta 12 s; tras un escaneo bueno vuelve a 1,5 s; el usuario se salta esa espera",
+   "pasos": [
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"]},
+    {"ev":["failed",3,1100],"act":["wake:2600"],"foto":{"bloqueado":true,"bloqueadoHasta":2600,"motivo":"fallo"}},
+    {"ev":["tick",2600],"act":["start:filtrado:5000","wake:7600"]},
+    {"ev":["failed",5,2700],"act":["wake:5700"],"nota":"3 s"},
+    {"ev":["tick",5700],"act":["start:filtrado:5000","wake:10700"]},
+    {"ev":["failed",3,5800],"act":["wake:11800"],"nota":"6 s"},
+    {"ev":["tick",11800],"act":["start:filtrado:5000","wake:16800"]},
+    {"ev":["failed",3,11900],"act":["wake:31060"],"nota":"12 s (hasta 23900), pero ya van 4 arranques en la ventana: manda el cupo"},
+    {"ev":["tick",23900],"act":["wake:31060"]},
+    {"ev":["tick",31060],"act":["start:filtrado:5000","wake:36060"]},
+    {"ev":["failed",5,31100],"act":["wake:43100"],"nota":"sigue en 12 s (tope)"},
+    {"ev":["tick",43100],"act":["start:filtrado:5000","wake:48100"]},
+    {"ev":["started",43100],"act":["wake:48100"]},
+    {"ev":["tick",48100],"act":["stop","wake:53100"],"azar":0.5},
+    {"ev":["tick",53100],"act":["start:filtrado:5000","wake:58100"]},
+    {"ev":["failed",3,53200],"act":["wake:54700"],"nota":"otra vez 1,5 s","foto":{"max30":4}},
+    {"ev":["request","USUARIO",0,53300],"act":["start:filtrado:15000","wake:58300"],"nota":"el usuario pide: intento nuevo, sin esperar"},
+    {"ev":["failed",3,53400],"act":["wake:56400"],"nota":"vuelve a fallar: 3 s, y esta vez su petición espera como las demás"},
+    {"ev":["tick",56400],"act":["start:filtrado:15000","wake:61400"]}
+   ]
+  },
+  {
+   "nombre": "onScanFailed 1 no es un fallo; otro código: 2 s; 4: nunca más hasta btOn",
+   "pasos": [
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"]},
+    {"ev":["failed",1,1050],"act":["wake:6000"],"foto":{"escaneando":true,"bloqueado":false}},
+    {"ev":["tick",6000],"act":["stop","wake:11000"],"azar":0.5},
+    {"ev":["tick",11000],"act":["start:filtrado:5000","wake:16000"]},
+    {"ev":["failed",7,11100],"act":["wake:13100"]},
+    {"ev":["tick",13100],"act":["start:filtrado:5000","wake:18100"]},
+    {"ev":["request","PRESENCIA",0,13150],"act":["extend:19150","wake:18100"]},
+    {"ev":["failed",4,13200],"act":[],"nota":"lo de una vez (la presencia) se olvida; el deseo sigue apuntado","foto":{"bloqueado":true,"bloqueadoHasta":-1,"motivo":"sin_soporte","piden":"DESEO","escaneando":false}},
+    {"ev":["tick",60000],"act":[]},
+    {"ev":["request","USUARIO",0,61000],"act":[]},
+    {"ev":["request","PRESENCIA",0,61500],"act":[]},
+    {"ev":["btOn",70000],"act":["start:filtrado:5000","wake:75000"],"nota":"solo el deseo, que seguía apuntado (5 s: lo del usuario y la presencia no se guardó)","foto":{"bloqueado":false,"piden":"DESEO"}}
+   ]
+  },
+  {
+   "nombre": "Bluetooth apagado: nada; al encenderlo, lo deseado se busca ya",
+   "pasos": [
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"]},
+    {"ev":["request","USUARIO",0,2000],"act":["extend:17000","wake:6000"]},
+    {"ev":["btOff",3000],"act":["stop"],"foto":{"bloqueado":true,"bloqueadoHasta":-1,"motivo":"bt_apagado","escaneando":false,"piden":"DESEO"}},
+    {"ev":["request","USUARIO",0,4000],"act":[]},
+    {"ev":["request","PRESENCIA",0,4500],"act":[]},
+    {"ev":["request","PUENTE",0,4600],"act":[]},
+    {"ev":["request","OCULTO",0,5000,20000],"act":[],"nota":"se apunta, pero no arranca"},
+    {"ev":["tick",10000],"act":[]},
+    {"ev":["btOn",20000],"act":["start:filtrado:5000","wake:24000"],"foto":{"piden":"DESEO,OCULTO","bloqueado":false,"deseos":0}},
+    {"ev":["tick",24000],"act":["wake:25000"]},
+    {"ev":["cancel","OCULTO",24500],"act":["wake:25000"]},
+    {"ev":["tick",25000],"act":["stop","wake:30000"],"azar":0.5,"foto":{"deseos":1}},
+    {"ev":["btOff",26000],"act":[]},
+    {"ev":["btOn",27000],"act":["start:filtrado:5000","wake:32000"],"nota":"le faltaban 3 s de espera: al encender se busca ya (racha nueva)","foto":{"deseos":0}}
+   ]
+  },
+  {
+   "nombre": "los arranques que no pasan por el plan también cuentan; `started` apunta la hora real",
+   "pasos": [
+    {"ev":["started",1000],"act":[]},
+    {"ev":["started",2000],"act":[]},
+    {"ev":["started",3000],"act":[],"foto":{"en30":3,"ultimoQuien":"OTRO","escaneando":false}},
+    {"ev":["request","PRESENCIA",0,4000],"act":["start:filtrado:6000","wake:10000"]},
+    {"ev":["started",4500],"act":["wake:10000"],"foto":{"en30":4,"ultimoArranque":4500,"ultimoQuien":"PRESENCIA"}},
+    {"ev":["tick",10000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,11000],"act":["wake:31060"]},
+    {"ev":["started",12000],"act":["wake:32060"],"nota":"otro de fuera: ya son 5; el fondo espera a que queden 3"},
+    {"ev":["request","USUARIO",0,13000],"act":["wake:31060"]},
+    {"ev":["tick",31060],"act":["start:filtrado:15000","wake:37060"],"foto":{"en30":5,"max30":5}},
+    {"ev":["tick",37060],"act":["wake:46060"]},
+    {"ev":["cancel","USUARIO",38000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,39000],"act":["start:filtrado:6000","wake:45000"]}
+   ]
+  },
+  {
+   "nombre": "se retira quien pedía el plazo largo: el escaneo acaba con el último que queda",
+   "pasos": [
+    {"ev":["request","USUARIO",600000,1000],"act":["start:filtrado:600000","wake:601000"]},
+    {"ev":["request","DESEO",0,2000],"act":["wake:7000"]},
+    {"ev":["request","PRESENCIA",0,2500],"act":["wake:7000"]},
+    {"ev":["cancel","USUARIO",3000],"act":["wake:7000"],"nota":"se cierra «Buscar a…»: no se para, quedan dos","foto":{"escaneando":true,"hasta":8500,"piden":"PRESENCIA,DESEO"}},
+    {"ev":["tick",7000],"act":["wake:8500"],"azar":0.5},
+    {"ev":["tick",8500],"act":["stop","wake:12000"]},
+    {"ev":["request","USUARIO",0,9000,0,true],"act":["start:abierto:15000","wake:12000"]},
+    {"ev":["tick",12000],"act":["wake:17000"]},
+    {"ev":["cancel","USUARIO",13000],"act":["wake:17000"]},
+    {"ev":["request","PRESENCIA",0,14000],"act":["wake:17000"],"nota":"acaba a los 20000, antes de lo ya anunciado (24000): no hace falta avisar","foto":{"filtrado":false,"hasta":20000}},
+    {"ev":["tick",17000],"act":["wake:20000"]},
+    {"ev":["tick",20000],"act":["stop","wake:27000"]},
+    {"ev":["cancel","DESEO",21000],"act":[]}
+   ]
+  },
+  {
+   "nombre": "el reloj salta hacia atrás: la ventana no se queda llena",
+   "pasos": [
+    {"ev":["request","PRESENCIA",0,1000000],"act":["start:filtrado:6000","wake:1006000"]},
+    {"ev":["tick",1006000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,1007000],"act":["start:filtrado:6000","wake:1013000"]},
+    {"ev":["tick",1013000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,1014000],"act":["start:filtrado:6000","wake:1020000"]},
+    {"ev":["tick",1020000],"act":["stop"]},
+    {"ev":["request","PRESENCIA",0,1021000],"act":["start:filtrado:6000","wake:1027000"]},
+    {"ev":["tick",1027000],"act":["stop"]},
+    {"ev":["request","DESEO",0,1028000],"act":["wake:1030060"]},
+    {"ev":["tick",400000],"act":["wake:402060"],"nota":"el reloj retrocede 628 s: las horas guardadas se corren igual (faltaban 2060 ms y siguen faltando)"},
+    {"ev":["tick",402060],"act":["start:filtrado:5000","wake:407060"],"foto":{"en30":4}}
+   ]
+  },
+  {
+   "nombre": "el usuario se salta las esperas de los demás; «Agregar» va sin filtro solo si el escaneo lo arranca él",
+   "pasos": [
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"],"azar":1},
+    {"ev":["tick",6000],"act":["stop","wake:16000"]},
+    {"ev":["request","USUARIO",0,7000,0,true],"act":["start:abierto:15000","wake:16000"],"nota":"al deseo le faltaban 9 s: el usuario no espera"},
+    {"ev":["tick",16000],"act":["wake:21000"]},
+    {"ev":["tick",21000],"act":["wake:22000"]},
+    {"ev":["tick",22000],"act":["stop","wake:41000"]},
+    {"ev":["request","PRESENCIA",0,23000],"act":["start:filtrado:6000","wake:29000"]},
+    {"ev":["request","USUARIO",0,24000,0,true],"act":["extend:39000","wake:29000"],"nota":"«Agregar» con uno filtrado en marcha: se alarga ese (no se reinicia)","foto":{"filtrado":true,"en30":3}},
+    {"ev":["cancel","USUARIO",25000],"act":["wake:29000"]},
+    {"ev":["tick",29000],"act":["stop","wake:41000"]},
+    {"ev":["cancel","DESEO",30000],"act":[]}
+   ]
+  },
+  {
+   "nombre": "Bluetooth apagado con peticiones esperando: lo de una vez se olvida; al encender sigue la espera del cupo de Android, no la de un fallo pasajero",
+   "pasos": [
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"]},
+    {"ev":["failed",6,1100],"act":["wake:32100"]},
+    {"ev":["request","USUARIO",0,2000],"act":["wake:32100"]},
+    {"ev":["request","PRESENCIA",0,2500],"act":["wake:32100"]},
+    {"ev":["btOff",3000],"act":[],"foto":{"piden":"DESEO","motivo":"bt_apagado"}},
+    {"ev":["btOn",4000],"act":["wake:32100"],"foto":{"bloqueado":true,"bloqueadoHasta":32100,"motivo":"android","piden":"DESEO"}},
+    {"ev":["tick",32100],"act":["start:filtrado:5000","wake:37100"],"nota":"solo el deseo (5 s): lo del usuario y la presencia se olvidó al apagar"},
+    {"ev":["failed",3,32200],"act":["wake:33700"]},
+    {"ev":["btOff",32300],"act":[]},
+    {"ev":["btOn",32400],"act":["start:filtrado:5000","wake:37400"],"nota":"apagar y encender levanta la espera del fallo pasajero"}
+   ]
+  },
+  {
+   "nombre": "el escaneo se para desde fuera (Android, la cámara): cuenta como acabado; un fallo sin escaneo en marcha también hace esperar",
+   "pasos": [
+    {"ev":["request","DESEO",0,1000],"act":["start:filtrado:5000","wake:6000"],"azar":0.5},
+    {"ev":["request","PRESENCIA",0,1500],"act":["extend:7500","wake:6000"]},
+    {"ev":["stopped",3000],"act":["wake:8000"],"nota":"la presencia se da por servida; el deseo cuenta su escaneo y espera su turno","foto":{"deseos":1,"escaneando":false,"piden":"DESEO"}},
+    {"ev":["stopped",3500],"act":["wake:8000"]},
+    {"ev":["tick",8000],"act":["start:filtrado:5000","wake:13000"]},
+    {"ev":["cancel","DESEO",9000],"act":["stop"]},
+    {"ev":["failed",3,10000],"act":[]},
+    {"ev":["request","DESEO",0,10500],"act":["wake:11500"],"foto":{"bloqueado":true,"motivo":"fallo","bloqueadoHasta":11500}},
+    {"ev":["tick",11500],"act":["start:filtrado:5000","wake:16500"]}
+   ]
+  }
+ ],
+ "al_azar": {"semilla":20261129,"pasos":20000,"hash":459183654,"marcas":[3402365896,4262268265,4037444864,3191912066,4069472891,1680366506,3418999967,4183395948,4110157644,459183654]}
+}

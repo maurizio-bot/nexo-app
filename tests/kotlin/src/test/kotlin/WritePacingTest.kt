@@ -43,4 +43,16 @@ class WritePacingTest {
         // [ALTA(en vuelo), archivo, archivo] + texto -> 1 (delante de los archivos, tras el en vuelo)
         assertEquals(1, WritePacing.insertIndex(listOf(H, L, L), true))
     }
+
+    // Fase 2 de Bluetooth, paso 2: la pregunta de la prueba de vida va delante de todo, pero nunca en medio de un mensaje
+    @Test fun laPreguntaUrgenteVaDelanteDeTodoSinPartirUnMensaje() {
+        assertEquals(0, WritePacing.urgentIndex(emptyList()))
+        // [texto 7 (3 trozos, saliendo), texto 8, archivo 9, archivo 9] -> 3: tras lo que le queda al mensaje 7, delante del texto 8
+        assertEquals(3, WritePacing.urgentIndex(listOf(7L, 7L, 7L, 8L, 9L, 9L)))
+        // un solo trozo en cabeza (puede estar en vuelo): detrás de él
+        assertEquals(1, WritePacing.urgentIndex(listOf(7L, 8L, 8L)))
+        assertEquals(1, WritePacing.urgentIndex(listOf(7L)))
+        // toda la cola es un archivo de 200 trozos: espera a ese mensaje (no se mete en medio) y nada más
+        assertEquals(200, WritePacing.urgentIndex(List(200) { 5L }))
+    }
 }

@@ -42,27 +42,24 @@ async function boot(name, native) {
   const r = { build: path.basename(buildDir) };
   const BLE_STATES = { READY_TO_CHAT: 'ready_to_chat' };
 
-  // ---------- A3: un ping por enlace a la vez; desconexión idempotente ----------
-  const dev = 'CC:CC:CC:CC:CC:03';
-  bi.connectedDevices.set(dev, { deviceId: dev });
-  bi._setDeviceState(dev, 'ready_to_chat');
-  bi._lastPongTime.set(dev, 0);            // nunca llegó un pong → el supervisor quiere pingear
-  bi._pingFailCount.set(dev, 0);
-  bi._hasActiveFileTransfer = function () { return false; };
-
-  // Ping que queda EN VUELO (no resuelve): así se ve si el supervisor apila otro
-  let pingCalls = 0;
-  bi._pingDevice = function () { pingCalls++; return new Promise(function () {}); };
-  bi._runSupervisorCycle(); bi._runSupervisorCycle(); bi._runSupervisorCycle(); // 3 ticks seguidos
+  // ---------- A3 (fase 2 de Bluetooth, paso 2: la prueba de vida es del nativo): una pregunta por dirección a la vez; el corte, una vez ----------
+  // Antes: el vigilante de la app apilaba 2-3 pings del mismo enlace y la desconexión salía triplicada. Ahora lo lleva la máquina del
+  // nativo (aquí su gemelo, el mismo que usa el nativo simulado): por muchos repasos seguidos, una sola pregunta en vuelo y un solo corte.
+  const { LinkFsm } = require('./link_fsm.js');
+  const dev = 'CC:CC:CC:CC:CC:03', nxB = 'nxbbbbbbbb';
+  const f = new LinkFsm('nxaaaaaaaa', 0);
+  f.sync([{ mac: dev, connected: true, subscribed: true, mtu: 247, coded: false, nx: nxB }], [], 1000);
+  f.lpAck(dev, '00000001', 'ok', true, 1100);
+  const callado = [].concat(f.tick(16100), f.tick(16101), f.tick(16102)); // 3 repasos seguidos con el enlace callado
+  r.a3_un_ping_en_vuelo = callado.filter((a) => a.t === 'lp').length === 1; // antes (pings de la app): 3
+  const muerto = [].concat(f.tick(22101), f.tick(28102), f.tick(28103), f.tick(28104), f.tick(31000)); // (a los 5 s de un corte que no llega se volvería a comprobar: eso es otra cosa)
+  r.a3_desconexion_idempotente = muerto.filter((a) => a.t === 'cut').length === 1 && muerto.filter((a) => a.t === 'emit' && a.nx === nxB).length === 1; // antes: 3
+  // …y la app, aunque el aviso de esa pérdida le llegue repetido, la registra una vez
+  const perdido = Object.assign({}, f.snap(nxB, 34000));
+  const warns0 = logs.filter((l) => /medio muerto/.test(l)).length;
+  bi._onContactLink(perdido, false); bi._onContactLink(perdido, false); bi._onContactLink(perdido, false);
   await sleep(30);
-  r.a3_un_ping_en_vuelo = pingCalls === 1; // antes: 3
-
-  // Desconexión idempotente: llamarla 3 veces → un solo «sin respuesta a 2 pings»
-  const warnsBefore = logs.filter((l) => /sin respuesta a \d+ pings/.test(l)).length;
-  bi._forceDisconnectAndReconnect(dev); bi._forceDisconnectAndReconnect(dev); bi._forceDisconnectAndReconnect(dev);
-  await sleep(30);
-  const warnsAfter = logs.filter((l) => /sin respuesta a \d+ pings/.test(l)).length;
-  r.a3_desconexion_idempotente = (warnsAfter - warnsBefore) === 1; // antes: 3
+  r.a3_la_app_lo_registra_una_vez = logs.filter((l) => /medio muerto/.test(l)).length - warns0 === 1;
 
   // ---------- D1: un connect por contacto dentro de la ventana ----------
   const relay = bi.relay;

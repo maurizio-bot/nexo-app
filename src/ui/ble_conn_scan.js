@@ -142,12 +142,6 @@ export const BLE_CONN_SCAN = {
     }, Math.max(200, ms || 2000));
   },
 
-  _stopPingInterval() {
-    if (this._pingInterval) { clearInterval(this._pingInterval); this._pingInterval = null; }
-    this._pendingPings.forEach(function(p) { clearTimeout(p.timer); });
-    this._pendingPings.clear();
-  },
-
   onDeviceFound(device) {
     var deviceId = device.id || '';
     if (!deviceId) return;
@@ -342,7 +336,15 @@ export const BLE_CONN_SCAN = {
     }
     var state = self._getDeviceState(deviceId);
     if (state.state === BLE_STATES.CONNECTING && state.timestamp && (Date.now() - state.timestamp > 8000)) {
-      self._forceDisconnectAndReconnect(deviceId);
+      // Un «conectando» que lleva más de 8 s sin llegar a listo (el intento se quedó a medias, o el otro no pasa la verificación):
+      // se suelta y se vuelve a intentar con la espera de siempre. (Antes esto pasaba por la rutina del «zombi», que ya no existe:
+      // el enlace medio muerto lo corta el nativo; aquí nunca hubo un enlace listo.)
+      console.log('[BLEInterface] ' + _normMac(deviceId).slice(-4) + ' lleva más de 8 s conectando: lo suelto y reintento');
+      self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
+      self.connectedDevices.delete(deviceId);
+      var again = function() { setTimeout(function() { self._attemptAutoReconnect(deviceId); }, 500); };
+      if (_hasNativeMethod(self.nativePlugin, 'disconnectDevice')) _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: deviceId }).catch(function() {}).then(again);
+      else again();
       return Promise.resolve();
     }
     if (state.state === BLE_STATES.READY_TO_CHAT || state.state === BLE_STATES.NOTIFICATIONS_READY || state.state === BLE_STATES.CONNECTING) return Promise.resolve();

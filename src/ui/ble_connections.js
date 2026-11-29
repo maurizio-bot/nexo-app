@@ -4,7 +4,7 @@
  * esperar a que un enlace esté listo.
  */
 import { t } from './i18n.js';
-import { BLE_STATES, SUPERVISOR_STATES, _getBLEContacts, _jitteredBackoff, _showToast, _netNx, _lanNx, _getContactByDeviceId, _getContactByUUID, _hasNativeMethod, _isBLEContact, _isResendable, _normId, _normMac, _safeDispatchEvent, _safeNativeCall, _dupBleLinksToClose, _vNx, _vaultLoadMessages, _wakeShouldFire, _wakeAdvance, _wakeNewEntry, WAKE_GIVEUP_MS, _isQuietHidden, _isPathDev } from './ble_helpers.js';
+import { BLE_STATES, _getBLEContacts, _jitteredBackoff, _showToast, _netNx, _lanNx, _getContactByDeviceId, _getContactByUUID, _hasNativeMethod, _isBLEContact, _isResendable, _normId, _normMac, _safeDispatchEvent, _safeNativeCall, _dupBleLinksToClose, _vNx, _vaultLoadMessages, _wakeShouldFire, _wakeAdvance, _wakeNewEntry, WAKE_GIVEUP_MS, _isQuietHidden, _isPathDev } from './ble_helpers.js';
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { baseCut, baseTick } from './ble_base.js';
@@ -45,8 +45,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
 
   _stopConnectionSupervisor() {
     if (this._supervisorTimer) { clearInterval(this._supervisorTimer); this._supervisorTimer = null; }
-    this._pendingPings.forEach(function(p) { clearTimeout(p.timer); });
-    this._pendingPings.clear();
     this._backoffTimers.forEach(function(t) { clearTimeout(t); });
     this._backoffTimers.clear();
   },
@@ -75,79 +73,12 @@ const _BLE_CONNECTION_METHODS_BASE = {
     self._tickWakePending(); try { self._pushAckKeysIfChanged(); self._linkTrimTick(); } catch (e) {} // 16b: claves de firma del ✓✓ nativo al día (contacto nuevo, clave aceptada)
     if (self._cameraBlePaused) return;
     if (!self._activeChatDeviceId && self.connectedDevices.size === 0) return;
-    self.connectedDevices.forEach(function(device, deviceId) {
-      var state = self._getDeviceState(deviceId);
-      if (state.state !== BLE_STATES.READY_TO_CHAT && state.state !== BLE_STATES.NOTIFICATIONS_READY) return;
-      // 2995: con el Bluetooth apagado un enlace Bluetooth «listo» es solo un recuerdo: no se le manda ping ni se da por «zombi»
-      if (self._btIsOff() && !_netNx(deviceId) && !_lanNx(deviceId)) return;
-
-      // 3330: enlace recuperado y aún sin oír nada por él → se comprueba ya (sin la protección de «transferencia activa»)
-      var unv = self._unverified && self._unverified.get(deviceId);
-      if (unv && (self._lastPongTime.get(deviceId) || 0) > unv) { self._unverified.delete(deviceId); unv = 0; }
-      if (unv && Date.now() - unv > 120000) { self._unverified.delete(deviceId); unv = 0; }
-      // Protección: no matar la conexión mientras se envía un archivo
-      if (!unv && self._hasActiveFileTransfer(deviceId)) {
-        console.log('[BLEInterface] Supervisor: transferencia activa, skip ping/zombie para', deviceId);
-        return;
-      }
-
-      var lastPong = self._lastPongTime.get(deviceId) || 0;
-      var timeSincePong = Date.now() - lastPong;
-      if (unv || lastPong === 0 || timeSincePong > 16000) {
-        // #dueño 02-11 (A3): si ya hay un ping en vuelo para este enlace, NO disparar otro (el ciclo es cada 6 s pero
-        // el ping caduca a los 8 s; apilarlos hacía que la desconexión saliera 2-3 veces seguidas). Uno a la vez.
-        if (self._pingInFlight && self._pingInFlight.has(deviceId)) return;
-        (self._pingInFlight || (self._pingInFlight = new Set())).add(deviceId);
-        var pingSentAt = Date.now();
-        self._pingDevice(deviceId).then(function(result) {
-          self._pingInFlight.delete(deviceId);
-          self._pingFailCount.set(deviceId, 0);
-          var prevState = self._supervisorStates.get(deviceId);
-          if (prevState && prevState.state === SUPERVISOR_STATES.ZOMBIE) {
-            var nx = self._macToNexoId.get(_normMac(deviceId));
-            if (nx && self.ackSystem && self.ackSystem.sendSessionSync) {
-              console.log('[BLEInterface] Zombie recovery, enviando session sync a', nx);
-              self.ackSystem.sendSessionSync(deviceId, nx);
-            }
-          }
-          self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.HEALTHY, since: Date.now(), rtt: result.rtt });
-        }).catch(function(err) {
-          self._pingInFlight.delete(deviceId);
-          // 3340 (diag. S24 3154 25-11 13:53, Marcos): un ping mandado ANTES de que el teléfono congelara la app vence al volver (su reloj
-          // corre al descongelarse) y se tomaba por «sin respuesta al primer ping» del enlace recién recuperado: a los 0,6 s de volver se
-          // rehacía un enlace sano (pongs a 50 ms justo antes) y un archivo de 358 trozos volvía a empezar. Un ping que tardó mucho más
-          // que su plazo (la app estuvo congelada) no cuenta; el vigilante manda otro al momento.
-          if (Date.now() - pingSentAt > 30000) { console.log('[BLEInterface] Ping a ' + deviceId + ' de antes de congelarse la app: no cuenta'); return; }
-          // 3172 (diag. automático S23 nx1e50c95d 3170 27-11 16:33, zombi falso con el HONOR): al volver, el ping del enlace recuperado y el
-          // Dedup salieron en el mismo milisegundo; el Dedup cerró ese enlace (repetido), el ping falló por eso y se tomó por «medio muerto»
-          // → «sin respuesta a 4 pings» y diagnóstico de zombi. Un ping a un enlace que YO acabo de cerrar por repetido, o que ya no está
-          // conectado, no dice nada de la salud del otro: no cuenta (el cierre ya lo lleva el Dedup / la desconexión).
-          var dupAtP = self._dupClosedAt && self._dupClosedAt.get(_normMac(deviceId));
-          if ((dupAtP && Date.now() - dupAtP < 15000) || !self.connectedDevices.has(deviceId)) {
-            if (self._unverified) self._unverified.delete(deviceId);
-            console.log('[BLEInterface] Ping a ' + deviceId + ' sin respuesta pero el enlace ya lo cerré yo (repetido) o ya no está: no cuenta');
-            return;
-          }
-          var fails = (self._pingFailCount.get(deviceId) || 0) + 1;
-          self._pingFailCount.set(deviceId, fails);
-          var unvF = !!(self._unverified && self._unverified.has(deviceId) && pingSentAt >= self._unverified.get(deviceId) && !((self._lastPongTime.get(deviceId) || 0) > self._unverified.get(deviceId)));
-          if (unvF) console.warn('[BLEInterface] Enlace recuperado ' + deviceId + ' sin respuesta al primer ping: medio muerto, lo rehago');
-          if (unvF || fails >= self._pingMaxFails) {
-            if (unvF) self._unverified.delete(deviceId);
-            // Solo forzar si NO hay transferencia activa (3330: un enlace recuperado sin comprobar no se protege)
-            if (unvF || !self._hasActiveFileTransfer(deviceId)) {
-              self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.ZOMBIE, since: Date.now() });
-              self._forceDisconnectAndReconnect(deviceId);
-            } else {
-              console.log('[BLEInterface] Supervisor: zombie detectado pero transferencia activa → no reconectar');
-            }
-          } else {
-            self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.DEGRADED, since: Date.now(), failCount: fails });
-          }
-        });
-      }
-    });
-    // Build 2960: tras los pings, barrer enlaces Bluetooth repetidos al mismo NEXO y cerrar los de sobra (dedup).
+    // Fase 2 de Bluetooth, paso 2: aquí estaba el vigilante de pings de la app (un ping a cada enlace callado 16 s, 4 sin respuesta =
+    // «zombi», «transferencia activa: no se pinga», «recuperado sin comprobar», «ping de antes de congelarse»…). Ya no existe: la
+    // prueba de vida la hace el nativo, que no se duerme con la app (LinkFsm: enlace callado 15 s → pregunta `lp`; 2 sin oír nada →
+    // corta los dos papeles y avisa con el motivo; ble_link_view.js lo recibe). Una pregunta («¿se oye algo por este enlace?»)
+    // sustituye a aquellas cuatro reglas cruzadas.
+    // Build 2960: barrer enlaces Bluetooth repetidos al mismo NEXO y cerrar los de sobra (dedup).
     self._dedupBleLinks();
   },
 
@@ -332,59 +263,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
       // Motorola tocaba al S24 cada pocos minutos «por pendientes» que eran sus diagnósticos); llegan cuando coincidan.
       return Promise.resolve(p).then(function(pending) { return (pending || []).some(function(m) { return !_isQuietHidden(m); }) || (typeof selfW._citaPendingFrom === 'function' && selfW._citaPendingFrom(nx)); }, function() { return true; }); // Fase D: esperar un archivo grande también es «pendiente»
     } catch (e) { return Promise.resolve(true); }
-  },
-
-  _pingDevice(deviceId) {
-    var self = this;
-    return new Promise(function(resolve, reject) {
-      if (!deviceId) { reject(new Error('No deviceId')); return; }
-      var state = self._getDeviceState(deviceId);
-      if (state.state !== BLE_STATES.READY_TO_CHAT && state.state !== BLE_STATES.NOTIFICATIONS_READY) { reject(new Error('Not ready')); return; }
-      var pingId = 'ping_' + Date.now() + '_' + Math.random().toString(36).substr(2, 4);
-      var payload = JSON.stringify({ v: 1, type: 'ping', pingId: pingId, ts: Date.now(), fromNexoId: self.localNexoId || self.localDeviceUUID, bf: 1 });
-      var timer = setTimeout(function() {
-        var p = self._pendingPings.get(pingId);
-        if (p) { self._pendingPings.delete(pingId); reject(new Error('Ping timeout')); }
-      }, self._pingTimeoutMs);
-      self._pendingPings.set(pingId, { resolve: resolve, reject: reject, timer: timer, ts: Date.now() });
-      self._sendMessageNative(deviceId, payload, pingId).catch(function(e) {
-        var p = self._pendingPings.get(pingId);
-        if (p) { clearTimeout(p.timer); self._pendingPings.delete(pingId); reject(e); }
-      });
-    });
-  },
-
-  _forceDisconnectAndReconnect(deviceId) {
-    var self = this;
-    // #dueño 02-11 (A3): idempotente — si este enlace YA está en reconexión (o ya no está conectado), no repetir la
-    // desconexión ni el log (un ping apilado que caduca tarde no debe volver a dispararla). Defensa extra al dedup.
-    var sup = self._supervisorStates.get(deviceId);
-    if (sup && sup.state === SUPERVISOR_STATES.RECONNECTING) return;
-    if (self._pingInFlight) self._pingInFlight.delete(deviceId);
-    // Ronda 2760: al diagnóstico (antes no quedaba rastro y en los teléfonos el enlace se rehacía cada ~30 s)
-    // 3187 (diagnóstico automático S24 3082 17-11 04:04, zombi con la tableta): el texto decía «2 pings» fijo; el límite es
-    // _pingMaxFails (4 desde la ronda 2814)
-    console.warn('[BLEInterface] Enlace ' + (self._macToNexoId.get(_normMac(deviceId)) || deviceId) + ' sin respuesta a ' + self._pingMaxFails + ' pings: desconectado para reconectar');
-    // 2974: síntoma → diagnóstico automático. 3013 (canal de diagnósticos 11-11: 3 de 5 «zombi» traían una DIRECCIÓN, no un contacto):
-    // solo si el enlace es de un CONTACTO; una conexión de paso con un NEXO sin identificar que no contesta (app dormida, versión
-    // anterior) se suelta igual, pero no es un fallo que mandar al desarrollador
-    var nxZ = self._macToNexoId.get(_normMac(deviceId));
-    if (nxZ && _isBLEContact(nxZ)) _safeDispatchEvent('nexo:diag:symptom', { kind: 'zombi', info: String(nxZ) });
-    baseCut(self, deviceId, 'zombi');
-    self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
-    self.connectedDevices.delete(deviceId);
-    // 3187: la cuenta de pings de este enlace ya no la borra la vuelta a la app (_cleanupStaleStates): se borra aquí, al soltarlo,
-    // para que el enlace que se abra después con esta dirección empiece de 0 aunque no llegue su onDeviceDisconnected
-    self._pingFailCount.delete(deviceId);
-    self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.RECONNECTING, since: Date.now() });
-    var oldTimer = self._backoffTimers.get(deviceId);
-    if (oldTimer) { clearTimeout(oldTimer); self._backoffTimers.delete(deviceId); }
-    if (self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'disconnectDevice')) {
-      _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: deviceId })
-        .catch(function() {}).finally(function() { setTimeout(function() { self._attemptAutoReconnect(deviceId); }, 500); });
-    } else { setTimeout(function() { self._attemptAutoReconnect(deviceId); }, 500); }
-    var nx = self._macToNexoId.get(_normMac(deviceId));
-    _safeDispatchEvent('nexo:ble:deviceDisconnected', { deviceId: deviceId, deviceUUID: nx, reason: 'supervisor_zombie' });
   },
 
   _attemptAutoReconnect(deviceId) {

@@ -622,11 +622,6 @@ export var BLE_STATES = {
   READY_TO_CHAT: 'ready_to_chat', ERROR: 'error', RECONNECTING: 'reconnecting'
 };
 
-export var SUPERVISOR_STATES = {
-  UNKNOWN: 'unknown', HEALTHY: 'healthy', CHECKING: 'checking',
-  DEGRADED: 'degraded', ZOMBIE: 'zombie', RECONNECTING: 'reconnecting', OFFLINE: 'offline'
-};
-
 export function _hasNativeMethod(plugin, method) {
   return plugin && typeof plugin[method] === 'function';
 }

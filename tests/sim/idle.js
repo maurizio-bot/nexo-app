@@ -1,8 +1,9 @@
 // Ronda 2766 (revisión del código): ningún ping se contestaba (el pong se descartaba antes de llegar a su respuesta) y
 // el vigilante cortaba cada ~30 s todo enlace sin tráfico: el "Peer ready cada ~30 s" de la ronda 2760, enlaces de MTU
 // 23 al rehacerse y fotos por Bluetooth que no llegaban. A y B contactos, 80 s sin escribirse.
-// Debe pasar: A recibe pongs, ningún "sin respuesta a 2 pings", el enlace sigue (mismo camino) y un texto al final
-// llega enseguida.
+// Fase 2 de Bluetooth, paso 2: la prueba de vida ya no es el ping de la app sino la pregunta `lp` del nativo (15 s callado).
+// Debe pasar: las preguntas de un enlace parado se CONTESTAN (entre A y B, por turnos), ningún corte ni «medio muerto», la app no
+// recibe nada de eso (no sube del nativo), el enlace sigue (mismo camino) y un texto al final llega enseguida.
 // Uso: node idle.js <dir_build> [--wifi]
 'use strict';
 const fs = require('fs');
@@ -51,18 +52,22 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   await openChatWith(A, 'B'); sendText(A, 'hola'); await sleep(2500);
   r.contactos = (await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola'), 30)) !== null;
   if (WIFI) r.wifi_s = await wait(() => A.win.bleInterface.linkOf(idB) === 'wifi', 60);
-  let pongsA = 0, pingsB = 0;
-  const oA = nA.emit.bind(nA); nA.emit = (ev, d) => { if (ev === 'onPayloadReceived' && /"type":"pong"/.test(String(d && d.content))) pongsA++; return oA(ev, d); };
-  const oB = nB.emit.bind(nB); nB.emit = (ev, d) => { if (ev === 'onPayloadReceived' && /"type":"ping"/.test(String(d && d.content))) pingsB++; return oB(ev, d); };
-  const z0 = logs.filter((l) => /sin respuesta a \d+ pings/.test(l)).length, via0 = A.win.bleInterface.linkOf(idB);
+  let subenALaApp = 0;
+  [nA, nB].forEach((n) => { const o = n.emit.bind(n); n.emit = (ev, d) => { if (ev === 'onPayloadReceived' && /"type":"(lpa?|ping|pong)"/.test(String(d && d.content))) subenALaApp++; return o(ev, d); }; });
+  const ZRE = /medio muerto|sin respuesta a \d+ pings/;
+  const z0 = logs.filter((l) => ZRE.test(l)).length, via0 = A.win.bleInterface.linkOf(idB), t0 = Date.now();
+  const resp0 = (nA.stats.lpAcks || 0) + (nB.stats.lpAcks || 0);
   await sleep(80000);
-  r.pings_recibidos_B = pingsB; r.pongs_recibidos_A = pongsA;
-  r.cortes = logs.filter((l) => /sin respuesta a \d+ pings/.test(l)).length - z0;
+  const log = (n) => (n.linkLog || []).filter((x) => x.t >= t0);
+  r.preguntas = log(nA).filter((x) => x.what === 'lp').length + log(nB).filter((x) => x.what === 'lp').length;
+  r.respuestas = (nA.stats.lpAcks || 0) + (nB.stats.lpAcks || 0) - resp0;
+  r.suben_a_la_app = subenALaApp;
+  r.cortes = logs.filter((l) => ZRE.test(l)).length - z0 + log(nA).filter((x) => x.what === 'cut').length + log(nB).filter((x) => x.what === 'cut').length;
   r.camino_antes = via0; r.camino_despues = A.win.bleInterface.linkOf(idB);
   sendText(A, 'tras 80 s parados');
   r.texto_llega_s = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'tras 80 s parados'), 30);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.contactos && (!WIFI || r.wifi_s !== null) && r.pongs_recibidos_A > 0 && r.cortes === 0 && r.camino_despues === r.camino_antes && r.texto_llega_s !== null && r.texto_llega_s < 10 && !r.errores.length;
+  const ok = r.contactos && (!WIFI || r.wifi_s !== null) && (WIFI || (r.preguntas >= 2 && r.respuestas >= r.preguntas - 1)) && r.suben_a_la_app === 0 && r.cortes === 0 && r.camino_despues === r.camino_antes && r.texto_llega_s !== null && r.texto_llega_s < 10 && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('IDLE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_idle' + (WIFI ? '_wifi' : '') + '.txt'), logs.join('\n'));
