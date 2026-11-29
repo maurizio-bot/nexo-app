@@ -9,19 +9,20 @@ object RelayPolicy {
     const val RATE_COOL_MS = 20_000L; const val RATE_COOL_MAX_MS = 600_000L
     const val BAN_COOL_MS = 600_000L; const val BAN_COOL_MAX_MS = 7_200_000L
     const val POLICY_COOL_MS = 6 * 3_600_000L
+    const val POLICY_SONDEO_MS = 900_000L // 29-11: lo ligero se vuelve a probar a los 15 min, 30, 60… hasta 6 h (nunca 6 h de golpe)
     const val LIMIT_FORGET_MS = 1_800_000L
     const val LIMIT_BURST_MS = 5_000L // los «no» de una misma ráfaga cuentan como UNO (diag. 28-11: «37.ª vez» por ×35 sobres en camino)
     const val LECTURAS_VIGENCIA_MS = 24 * 3_600_000L
     const val LECTURAS_MAX = 12
 
     // La pausa de un relé para publicar: tipo de «no», cuántos seguidos, cuándo fue el último y hasta cuándo dura (ms)
-    data class Pause(val kind: String, val n: Int, val at: Long, val hasta: Long)
+    data class Pause(val kind: String, val n: Int, val at: Long, val hasta: Long, val pesado: Boolean = false)
     // Lo que la política necesita de cada relé (en el orden de mi lista)
-    data class View(val url: String, val abierto: Boolean, val hasta: Long = 0L, val soloLeer: Boolean = false, val puente: Boolean = false)
+    data class View(val url: String, val abierto: Boolean, val hasta: Long = 0L, val soloLeer: Boolean = false, val puente: Boolean = false, val hastaPesado: Long = 0L)
     data class Targets(val publicar: List<String>, val pausados: List<String>, val motivo: String)
 
     private val NOT_LIMIT = Regex("^(duplicate|invalid|auth-required|error):", RegexOption.IGNORE_CASE)
-    private val POLICY = Regex("web of trust|not in our|policy|pubkey is not|whitelist|allowlist|paid|payment|^pow:", RegexOption.IGNORE_CASE)
+    private val POLICY = Regex("web of trust|not in our|\\bpolicy\\b|pubkey is not|whitelist|allowlist|\\bpaid\\b|\\bpayment\\b|^pow:", RegexOption.IGNORE_CASE) // 29-11: palabras enteras
     private val BAN = Regex("banned|^restricted:|^blocked:", RegexOption.IGNORE_CASE)
     private val RATE = Regex("rate.?limit|slow down|too many|too fast", RegexOption.IGNORE_CASE)
 
@@ -34,11 +35,12 @@ object RelayPolicy {
         return ""
     }
 
-    fun coolMs(kind: String, n0: Int): Long {
+    // pesado (29-11): el «no» fue a un evento pesado. Lo LIGERO con «no» de política se sondea (15 min, 30, 60… 6 h), como en la app
+    fun coolMs(kind: String, n0: Int, pesado: Boolean = false): Long {
         val n = maxOf(1, n0)
         val f = 1L shl minOf(n - 1, 30)
         return when (kind) {
-            "policy" -> POLICY_COOL_MS
+            "policy" -> if (pesado) POLICY_COOL_MS else minOf(POLICY_SONDEO_MS * f, POLICY_COOL_MS)
             "ban" -> minOf(BAN_COOL_MS * f, BAN_COOL_MAX_MS)
             "rate" -> minOf(RATE_COOL_MS * f, RATE_COOL_MAX_MS)
             else -> 0L
@@ -46,11 +48,12 @@ object RelayPolicy {
     }
 
     // Un relé dijo «no» (msg) a las `now`: su pausa tras ese «no», o null si no es un límite (queda como estaba)
-    fun note(prev: Pause?, msg: String?, now: Long): Pause? {
+    fun note(prev: Pause?, msg: String?, now: Long, pesado: Boolean = false): Pause? {
         val kind = limitKind(msg); if (kind.isEmpty()) return null
         if (prev != null && prev.kind == kind && now >= prev.at && now < prev.hasta && now - prev.at < LIMIT_BURST_MS) return prev // misma ráfaga: sin doblar
-        val n = if (prev != null && prev.kind == kind && now - prev.at < LIMIT_FORGET_MS) prev.n + 1 else 1
-        return Pause(kind, n, now, now + coolMs(kind, n))
+        // 29-11: el olvido cuenta desde el FIN de la pausa
+        val n = if (prev != null && prev.kind == kind && now - maxOf(prev.hasta, prev.at) < LIMIT_FORGET_MS) prev.n + 1 else 1
+        return Pause(kind, n, now, now + coolMs(kind, n, pesado), pesado)
     }
 
     // Juntar las pausas de la app y del nativo: por relé, la que dure más (nunca se acorta). Las vencidas hace más de 30 min se olvidan.
@@ -74,12 +77,13 @@ object RelayPolicy {
     }
 
     // A qué relés publicar un sobre para un contacto (lee = sus lecturas o null). Igual que destinos() de la app.
-    fun targets(relays: List<View>, lee: List<String>?, now: Long): Targets {
+    fun targets(relays: List<View>, lee: List<String>?, now: Long, pesado: Boolean = false): Targets {
         val abiertos = relays.filter { it.abierto && !it.puente }
         if (abiertos.isEmpty()) return Targets(emptyList(), emptyList(), "sin_reles")
         val cand = if (lee != null) abiertos.filter { it.url in lee } else abiertos.filter { !it.soloLeer }
-        val libres = cand.filter { !(it.hasta > now) }
-        val pausados = cand.filter { it.hasta > now }.map { it.url }
+        val enPausa = { r: View -> r.hasta > now || (pesado && r.hastaPesado > now) }
+        val libres = cand.filter { !enPausa(it) }
+        val pausados = cand.filter { enPausa(it) }.map { it.url }
         if (libres.isNotEmpty()) return Targets(libres.map { it.url }, pausados, if (lee != null) "suyos" else "sin_anuncio")
         if (pausados.isNotEmpty()) return Targets(emptyList(), pausados, "en_pausa")
         return Targets(emptyList(), emptyList(), if (lee != null) "ninguno_suyo" else "sin_reles")

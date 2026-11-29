@@ -27,6 +27,8 @@ class GwServe(
     private val sockOf: (url: String, onText: (String) -> Unit, onClose: () -> Unit) -> Sock? = { _, _, _ -> null },
     private val now: () -> Long = { System.currentTimeMillis() },
     private val async: (() -> Unit) -> Unit = { Thread(it, "nexo-gw").start() },
+    /** 29-11 (contrato G.3): los relés de mi lista (abiertos o no): se acepta abrir sesión con cualquiera de ellos. */
+    private val known: () -> List<String> = { emptyList() },
 ) {
     interface Sock { fun send(text: String): Boolean; fun close() }
 
@@ -179,9 +181,21 @@ class GwServe(
         return false
     }
 
+    // 29-11 (contrato G.3; diag. S24 28-11 16:44: el puente contestaba «relé desconocido» 1 h): lo que ofrecí a cada enlace, para aceptarlo
+    // aunque ese relé ya no esté abierto cuando pida la sesión (la sesión abre su propia conexión al relé)
+    private val offered = HashMap<String, Pair<List<String>, Long>>()
+    private fun knows(mac: String, url: String): Boolean {
+        if (url in urls()) return true
+        val of = synchronized(offered) { offered[mac] }
+        if (of != null && now() - of.second < 600_000L && url in of.first) return true
+        return try { url in known() } catch (e: Throwable) { false }
+    }
+
     private fun ask(mac: String, from: String) {
         val ok = canShare() == "ok"
-        val o = JSONObject().put("op", "a").put("u", JSONArray(if (ok) urls() else emptyList<String>())).put("wd", 0).put("w", if (ok && wifi()) 1 else 0)
+        val mine = if (ok) urls() else emptyList<String>()
+        if (ok) synchronized(offered) { if (offered.size > 50) offered.clear(); offered[mac] = Pair(mine, now()) }
+        val o = JSONObject().put("op", "a").put("u", JSONArray(mine)).put("wd", 0).put("w", if (ok && wifi()) 1 else 0)
             .put("f", if (ok && helped(from)) 1 else 0) // 3323: f:0 = solo textos
         link.log("Puente a internet sin la app: $from pregunta; " + (if (ok) "le ofrezco ${urls().size} relé(s)" else "no puedo (${canShare()})"))
         tx(mac, o)
@@ -193,7 +207,8 @@ class GwServe(
         val no = { why: String -> tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 0).put("why", why)) }
         val why = canShare()
         if (why != "ok") return no(why)
-        if (url !in urls()) return no("relé desconocido")
+        // 29-11: si de verdad no lo conozco, el «no» lleva mi lista de ahora para que siga con ella
+        if (!knows(mac, url)) { tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 0).put("why", "relé desconocido").put("u", JSONArray(urls()))); return }
         sess.entries.filter { it.value.mac == mac }.map { it.key }.forEach { close(it, "sesión nueva", false) } // una por enlace
         if (sess.size >= SRV_MAX_SESSIONS) return no("ocupado")
         val key = "$from|$sid"

@@ -243,7 +243,7 @@ export class NetLink {
       // 3011: un relé que lleva rato sin decir nada puede estar muerto sin saberlo (cambio de red): se comprueba
       var idle = false; self.relays.forEach(function(r) { if (r.open && !r.probing && now - (r.rxAt || r.openedAt || now) > RELAY_IDLE_PROBE_MS) idle = true; });
       if (idle) self._probeRelays('callado más de 2 min', RELAY_IDLE_PROBE_MS);
-      self._helloAll(false);
+      if (!self._readsChanged()) self._helloAll(false); // 29-11: si cambió dónde leo, a todos (ya saluda dentro)
     }
     self._torTick();
   }
@@ -401,7 +401,7 @@ export class NetLink {
     if (now - t < UP_MS && t > (peer.lastRx || 0)) { peer.lastRx = t; peer.wifi = !!o.w; peer.gw = !!o.g; }
     if (o.h && !o.r && now - t < UP_MS && t >= (peer.roT || 0)) { peer.ro = o.ro === 1; peer.roT = t; } // 3151: ¿lee del relé propio?
     if (o.h && !o.r && now - t < UP_MS) { var td = o.td === 1; if (td !== !!peer.fcmDeg) { peer.fcmDeg = td; console.log('[WAKE] ' + nx + (td ? ': sus toques llegan DEGRADADOS (Android): solo se le toca para llamadas y el primer pendiente' : ': sus toques vuelven a llegar bien')); } } // i18n-ok: registro
-    if (o.h && Array.isArray(o.lr) && t > 0 && now - t < 86400000) this._notePeerReads(nx, o.lr, t); // fase 1 (28-11): dónde lee (saludo de su app o de su nativo)
+    if (o.h && Array.isArray(o.lr) && t > 0 && now - t < 86400000) this._notePeerReads(nx, o.lr, t, o.lv); // fase 1 (28-11): dónde lee (saludo de su app o de su nativo)
     // 3247: ¿tiene NEXO limitado por el ahorro de batería? (solo lo dice el saludo de su app; el del nativo —r— no lo trae)
     if (o.h && !o.r && (o.lm === 0 || o.lm === 1) && now - t < UP_MS) {
       if (!this.state.peerLim) this.state.peerLim = {};
@@ -536,7 +536,7 @@ export class NetLink {
     }
     var body = { t: Date.now(), w: this.wifi ? 1 : 0 };
     if (this.gwOnly()) body.g = 1; // puente parte 4: «estoy por un puente»: mándame fotos/archivos al buzón de archivos
-    if (opts && opts.hello) { body.h = 1; if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; } if (this.fcmToken) body.f = this.fcmToken; if (this._ownHealthy()) body.ro = 1; body.lr = this.myReads(); if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0; if (this.fcmDeg) body.td = 1; } // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
+    if (opts && opts.hello) { body.h = 1; if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; } if (this.fcmToken) body.f = this.fcmToken; if (this._ownHealthy()) body.ro = 1; body.lr = this.myReads(); body.lv = this._readsVersion(body.lr); if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0; if (this.fcmDeg) body.td = 1; } // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
     // #130b (dueño 31-10): una oferta de llamada/videollamada (1-a-1 o invitación de grupo) marca el sobre con cl:1, para
     // que la escucha nativa de internet en segundo plano (NetBg) la saque como LLAMADA a pantalla completa (enciende el
     // teléfono, Contestar/Rechazar), no como un aviso de mensaje. El síntoma del dueño era justo ese: con la pantalla
@@ -660,6 +660,7 @@ export class NetLink {
     if (!self.online()) return;
     var first = !self._greeted;
     self._greeted = true;
+    if (force || first) { try { self._leeSaid = self.myReads().join(','); self._leeCand = null; } catch (e) {} } // 29-11: este saludo a todos ya lleva dónde leo ahora
     self._netContacts().forEach(function(c) {
       var nx = _nid(c.nexoId || c.deviceUUID), p = self.peers.get(nx) || {};
       // 3133 (saludonuevo.js; destapado por blobfan.js en la 3129): un contacto que pasa a tener internet con los relés YA abiertos

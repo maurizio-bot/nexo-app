@@ -13,15 +13,15 @@ import kotlin.test.*
  */
 class RelayPolicyTest {
     private val v = JSONObject(File("../vectores/politica_reles.json").readText())
-    private fun pause(o: JSONObject?): Pause? = o?.let { Pause(it.getString("kind"), it.getInt("n"), it.getLong("at"), it.getLong("hasta")) }
+    private fun pause(o: JSONObject?): Pause? = o?.let { Pause(it.getString("kind"), it.getInt("n"), it.getLong("at"), it.getLong("hasta"), it.optBoolean("pesado")) }
     private fun pauses(o: JSONObject?): Map<String, Pause> { val m = LinkedHashMap<String, Pause>(); o?.keys()?.forEach { m[it] = pause(o.getJSONObject(it))!! }; return m }
     private fun strs(a: JSONArray?): List<String>? = a?.let { (0 until it.length()).map { i -> it.getString(i) } }
 
     @Test fun tipoLimite() { val a = v.getJSONArray("tipoLimite"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getString(1), RelayPolicy.limitKind(c.getString(0)), c.getString(0)) } }
-    @Test fun pausaMs() { val a = v.getJSONArray("pausaMs"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(2), RelayPolicy.coolMs(c.getString(0), c.getInt(1)), c.toString()) } }
+    @Test fun pausaMs() { val a = v.getJSONArray("pausaMs"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(2), RelayPolicy.coolMs(c.getString(0), c.getInt(1), c.optBoolean(3)), c.toString()) } }
     @Test fun anotarLimite() {
         val a = v.getJSONArray("anotarLimite")
-        for (i in 0 until a.length()) { val c = a.getJSONObject(i); assertEquals(pause(c.optJSONObject("out")), RelayPolicy.note(pause(c.optJSONObject("prev")), c.getString("msg"), c.getLong("now")), c.toString()) }
+        for (i in 0 until a.length()) { val c = a.getJSONObject(i); assertEquals(pause(c.optJSONObject("out")), RelayPolicy.note(pause(c.optJSONObject("prev")), c.getString("msg"), c.getLong("now"), c.optBoolean("pesado")), c.toString()) }
     }
     @Test fun juntarPausas() {
         val a = v.getJSONArray("juntarPausas")
@@ -39,8 +39,8 @@ class RelayPolicyTest {
         val a = v.getJSONArray("destinos")
         for (i in 0 until a.length()) {
             val c = a.getJSONObject(i); val rs = c.getJSONArray("relays")
-            val views = (0 until rs.length()).map { val r = rs.getJSONObject(it); View(r.getString("url"), r.optBoolean("abierto"), r.optLong("hasta", 0L), r.optBoolean("soloLeer"), r.optBoolean("puente")) }
-            val t = RelayPolicy.targets(views, strs(c.optJSONArray("lee")), c.getLong("now")); val o = c.getJSONObject("out")
+            val views = (0 until rs.length()).map { val r = rs.getJSONObject(it); View(r.getString("url"), r.optBoolean("abierto"), r.optLong("hasta", 0L), r.optBoolean("soloLeer"), r.optBoolean("puente"), r.optLong("hastaPesado", 0L)) }
+            val t = RelayPolicy.targets(views, strs(c.optJSONArray("lee")), c.getLong("now"), c.optBoolean("pesado")); val o = c.getJSONObject("out")
             assertEquals(strs(o.getJSONArray("publicar")), t.publicar, c.optString("_")); assertEquals(strs(o.getJSONArray("pausados")), t.pausados, c.optString("_")); assertEquals(o.getString("motivo"), t.motivo, c.optString("_"))
         }
     }

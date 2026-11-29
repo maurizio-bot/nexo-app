@@ -507,6 +507,11 @@ export class GwLink {
       // 3342 (diag. S24 25-11 14:16: «no conecta» y el siguiente intento a los 34 s): ese relé no le abre al puente (p. ej. lo castigó por
       // límite); se prueba YA por el mismo puente con otro de los relés que ofreció (hasta 3), y si no queda ninguno, se suelta la oferta
       if (of) { of.urls = of.urls.filter(function(u) { return u !== vs.url; }); of.bad = (of.bad || 0) + 1; of.at = Date.now(); }
+      // 29-11 (contrato G.3): el «no» trae la lista de relés que el puente tiene ahora: se sigue con ella (sin el que acaba de fallar)
+      if (of && Array.isArray(p.u)) {
+        var nu = p.u.filter(function(u) { return typeof u === 'string' && /^wss?:\/\//.test(u) && u.length < 200 && u !== vs.url; }).slice(0, 8);
+        if (nu.length && (of.fresh || 0) < 2) { of.urls = nu; of.bad = 0; of.fresh = (of.fresh || 0) + 1; console.log('[GW] El puente ' + bnx + ' manda su lista de relés de ahora (' + nu.length + '): sigo con ella'); } // i18n-ok: registro
+      }
       if (of && of.urls.length && of.bad <= 3) { console.log('[GW] Pruebo otro relé por el mismo puente ' + bnx); setTimeout(function() { self.tick(); }, 50); }
       else this.offers.delete(bnx);
       return;
@@ -703,7 +708,19 @@ export class GwLink {
     else this.askedBy.delete(from);
     var ok = why === 'ok';
     // 3323 (reciprocidad, decisión B del dueño 24-11): f:1 = también fotos y audios (me ayudó); f:0 = solo textos
-    this._tx(dev, { op: 'a', u: ok ? this._realUrls() : [], wd: ok && this._wdCan() ? 1 : 0, w: ok && this.net.wifi ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
+    var urls = ok ? this._realUrls() : [];
+    // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
+    if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
+    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() ? 1 : 0, w: ok && this.net.wifi ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
+  }
+  // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
+  // de los relés abiertos en ese momento y al pedir la sesión se exigía que el relé siguiera abierto AHORA; pero la sesión abre su PROPIA
+  // conexión al relé, no usa la mía. Vale cualquier relé abierto, de los que le ofrecí hace poco (10 min) o de mi lista.
+  _srvKnows(from, url) {
+    if (this._realUrls().indexOf(url) >= 0) return true;
+    var of = this._offeredTo && this._offeredTo.get(from);
+    if (of && Date.now() - of.at < 600000 && of.urls.indexOf(url) >= 0) return true;
+    try { return (this.net.relayUrls() || []).indexOf(url) >= 0; } catch (e) { return false; }
   }
 
   // 3050: tengo internet otra vez → «sí» a los vecinos que me preguntaron hace poco (≤ 10 min) y siguen cerca
@@ -724,7 +741,8 @@ export class GwLink {
     if (!/^[0-9a-f]{12}$/.test(sid)) return;
     var why = this._canShare();
     if (why !== 'ok') return no(why);
-    if (this._realUrls().indexOf(url) < 0) return no('relé desconocido');
+    // 29-11: si de verdad no lo conozco, el «no» lleva mi lista de ahora para que siga con ella sin volver a preguntar
+    if (!this._srvKnows(from, url)) { self.stats.rejected++; self._tx(dev, { op: 'k', s: sid, ok: 0, why: 'relé desconocido', u: this._realUrls() }); return; }
     // una sesión por teléfono que pide (la anterior se cierra) y pocas en total. T-G1: «el mismo teléfono» = el mismo ENLACE (antes
     // bastaba con decir el `from` de otro para cerrarle su sesión, y desde un enlace se abrían varias con `from` distintos)
     this.sess.forEach(function(s, k) { if (self._sameLink(s.dev, dev)) self._srvClose(k, 'sesión nueva', false); });

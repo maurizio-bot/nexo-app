@@ -128,7 +128,7 @@ const { Mundo } = require('./mundo');
     r.e26 = { estado: est, intentos_2h: int2h - int0, sale_ms: g.intentos.length ? g.intentos[g.intentos.length - 1].at - t0 : null };
     ok('e26_sin_camino', est === 'PAUSADO:SIN_CAMINO' && int2h === int0 && g.intentos.length === int0 + 1 && g.intentos[g.intentos.length - 1].at - t0 < 2000, JSON.stringify(r.e26));
   }
-  // 29 — Relé contesta «blocked: policy»: fuera 6 h para publicar; no cuenta como fallo del contacto
+  // 29 — Relé contesta «blocked: policy»: fuera para publicar (29-11: lo ligero se sondea a los 15 min, antes 6 h de golpe); no cuenta como fallo del contacto
   {
     const w = mundo(); w.reles['wss://r1'].politica = true;
     const A = w.telefono('A', { lee: RL.slice(0, 2) }), B = w.telefono('B', { lee: RL.slice(0, 2) });
@@ -137,8 +137,8 @@ const { Mundo } = require('./mundo');
     const pz = A.pausas['wss://r1'], g = A.cal.get('m29');
     const err = M.MO.deRele(false, 'blocked: Policy violated and pubkey is not in our web of trust').error;
     A.escribir('B', 'm29b'); w.correr(5000);
-    r.e29 = { pausa_h: pz ? Math.round((pz.hasta - pz.at) / 3600000) : 0, fallos_contacto: g.fallos['net.relay'] || 0, tipo: err.tipo, cuenta_fallo: M.MO.cuentaComoFallo(err.causa), r1_despues: w.reles['wss://r1'].escrituras.length };
-    ok('e29_politica', r.e29.pausa_h === 6 && r.e29.fallos_contacto === 0 && err.tipo === 'NO_REINTENTAR' && !r.e29.cuenta_fallo && r.e29.r1_despues === 1 && g.estado === 'ENTREGADO', JSON.stringify(r.e29));
+    r.e29 = { pausa_min: pz ? Math.round((pz.hasta - pz.at) / 60000) : 0, fallos_contacto: g.fallos['net.relay'] || 0, tipo: err.tipo, cuenta_fallo: M.MO.cuentaComoFallo(err.causa), r1_despues: w.reles['wss://r1'].escrituras.length };
+    ok('e29_politica', r.e29.pausa_min === 15 && r.e29.fallos_contacto === 0 && err.tipo === 'NO_REINTENTAR' && !r.e29.cuenta_fallo && r.e29.r1_despues === 1 && g.estado === 'ENTREGADO', JSON.stringify(r.e29));
   }
   // 30 — Archivo 20 MB por internet a 50 KB/s que avanza; luego 70 s parado: no se corta mientras avanza; SIN_AVANCE a los 60 s; reanuda desde el trozo
   {

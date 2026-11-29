@@ -62,8 +62,13 @@ function bubbles(win) {
 }
 
 async function openChatWith(phone, peerNexoId) {
-  const rows = Array.from(phone.win.document.querySelectorAll('#main-contacts-list .ble-contact-row'));
-  const row = rows.find((r) => r.textContent.length > 0);
+  // 29-11: el alta de cerca es una solicitud que el otro acepta (3207): con la máquina cargada tarda más de 1,5 s en aparecer en la lista.
+  // Se espera hasta 20 s a que esté (antes fallaba a ratos: «no hay contacto en la lista»).
+  let row = null;
+  for (let i = 0; i < 200 && !row; i++) {
+    row = Array.from(phone.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((r) => r.textContent.length > 0) || null;
+    if (!row) await sleep(100);
+  }
   if (!row) { console.log('DEBUG contactos', JSON.stringify(phone.win.vaultLoadContacts())); console.log('DEBUG html', phone.win.document.getElementById('main-contacts-list').outerHTML.substring(0,300)); console.log(phone.logs.slice(-40).join('\n')); throw new Error(phone.name + ': no hay contacto en la lista para abrir el chat'); }
   click(phone.win, row);
   await sleep(300);

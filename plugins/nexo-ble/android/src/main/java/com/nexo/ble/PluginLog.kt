@@ -119,7 +119,18 @@ internal fun NexoBlePlugin.getPowerStatusImpl(call: PluginCall) {
                 else -> "otra"
             }
             out.put("net", net)
+            // 29-11 (dueño: diagnóstico completo, «tipo de red e intensidad de señal»): lo que Android da sin permisos nuevos. Cada dato por separado.
+            try { if (caps != null) out.put("down", caps.linkDownstreamBandwidthKbps).put("up", caps.linkUpstreamBandwidthKbps) } catch (e: Throwable) {}
+            try { if (caps != null && android.os.Build.VERSION.SDK_INT >= 29) { val ss = caps.signalStrength; if (ss != Int.MIN_VALUE) out.put("sig", ss) } } catch (e: Throwable) {}
         } catch (e: Exception) {}
+        // 29-11: barras de la señal del móvil (0–4), sin permisos (API 28+)
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as android.telephony.TelephonyManager
+                val lv = tm.signalStrength?.level
+                if (lv != null) out.put("cell", lv)
+            }
+        } catch (e: Throwable) {}
         // 3120: bytes que NEXO recibió y mandó desde que se encendió el teléfono (cuenta de Android de la propia app; el JS
         // resta entre muestras para los datos del día). -1 = el teléfono no lo da.
         try {

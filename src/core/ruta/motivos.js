@@ -3,6 +3,8 @@
 // un cajón conocido y hace siempre lo mismo; un `DESCONOCIDO` en un diagnóstico es un fallo a tipificar, no un caso que se arregla con
 // otro parche. Kotlin usa los mismos nombres (vectores tests/vectores/calendario.json).
 
+import { tipoLimite } from './politica_reles.js';
+
 // A.6.1 Causas de un error de camino
 export const CAUSAS = Object.freeze(['ENLACE_CAIDO', 'SIN_AVANCE', 'LIMITADO', 'CASTIGADO', 'POLITICA', 'INVALIDO', 'OCUPADO_LOCAL',
   'OCUPADO_REMOTO', 'APP_CALLA', 'CIFRADO_DESFASE', 'EXCEDE_TAMANO', 'SIN_CAPACIDAD', 'RADIO_APAGADA', 'SIN_PERMISO', 'SIN_RED', 'SIN_RUTA',
@@ -37,9 +39,11 @@ export function deRele(ok, msg) {
   var m = String(msg || '');
   if (ok || /^duplicate:/i.test(m)) return { aceptado: true };
   if (/^invalid:/i.test(m)) return { error: error('INVALIDO') };
-  if (/web of trust|not in our|policy|pubkey is not|whitelist|allowlist|paid|payment|^pow:|^blocked:|^restricted:/i.test(m)) return { error: error('POLITICA') };
-  if (/banned/i.test(m)) return { error: error('CASTIGADO') };
-  if (/rate.?limit|slow down|too many|too fast/i.test(m)) return { error: error('LIMITADO') };
+  // 29-11 (contrato G.1): UN solo clasificador del «no» de un relé, el de la política común (antes aquí «blocked:» era POLITICA y allí castigo)
+  var k = tipoLimite(m);
+  if (k === 'policy') return { error: error('POLITICA') };
+  if (k === 'ban') return { error: error('CASTIGADO') };
+  if (k === 'rate') return { error: error('LIMITADO') };
   if (/^auth-required:/i.test(m)) return { error: error('DESCONOCIDO'), auth: true };
   return { error: error('DESCONOCIDO') };
 }

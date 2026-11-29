@@ -153,6 +153,14 @@ function _tz() {
   return 'UTC' + s + ('0' + Math.floor(a / 60)).slice(-2) + ':' + ('0' + (a % 60)).slice(-2) + (name ? ' (' + name + ')' : '');
 }
 
+export function _signalTxt(pw) {
+  var x = [];
+  if (pw && pw.net === 'Wi-Fi' && typeof pw.sig === 'number' && pw.sig < 0 && pw.sig > -127) x.push('señal ' + pw.sig + ' dBm' + (pw.sig >= -60 ? ' buena' : pw.sig >= -72 ? ' regular' : ' DÉBIL'));
+  if (pw && pw.net === 'datos móviles' && typeof pw.cell === 'number' && pw.cell >= 0 && pw.cell <= 4) x.push('señal ' + pw.cell + '/4' + (pw.cell <= 1 ? ' DÉBIL' : ''));
+  if (pw && typeof pw.down === 'number' && pw.down > 0) x.push('≈' + (pw.down >= 1000 ? Math.round(pw.down / 100) / 10 + ' Mbps' : pw.down + ' kbps') + ' de bajada' + (typeof pw.up === 'number' && pw.up > 0 ? ', ' + (pw.up >= 1000 ? Math.round(pw.up / 100) / 10 + ' Mbps' : pw.up + ' kbps') + ' de subida' : ''));
+  return x.length ? ' (' + x.join(', ') + ')' : '';
+}
+
 function _phoneLine(bi) {
   // 3023 (diagnóstico del vivo 12-11: «app visible · pantalla apagada»): en algunos teléfonos el WebView no avisa al pasar a
   // segundo plano; el estado bueno es el que avisa la parte nativa (_foreground, onAppStateChange)
@@ -165,7 +173,8 @@ function _phoneLine(bi) {
     if (_power.idle) parts.push('DOZE');
     if (_power.interactive === false) parts.push('pantalla apagada');
     if (_power.ignoringOpt === false) parts.push('optimización de batería ACTIVA para NEXO'); // i18n-ok: texto del diagnóstico
-    if (_power.net) parts.push('red ' + _power.net);
+    // 29-11 (dueño: diagnóstico completo, «tipo de red e intensidad de señal»): Wi-Fi en dBm, datos en barras 0–4, y lo que Android estima de bajada/subida
+    if (_power.net) parts.push('red ' + _power.net + _signalTxt(_power));
     if (_power.hotspot) parts.push('comparte datos (punto de acceso)');
   }
   var net = bi && bi.net;
@@ -237,6 +246,8 @@ export function diagStateText() {
   try { var sp = typeof window.NEXO_speedLines === 'function' ? window.NEXO_speedLines() : []; if (sp.length) { out.push('Velocidad de hoy por camino:'); out = out.concat(sp); } } catch (e) {} // i18n-ok
   try { var pw = window.__nexoPower && typeof window.__nexoPower.lines === 'function' ? window.__nexoPower.lines() : []; if (pw.length) { out.push('Uso de hoy:'); out = out.concat(pw.map(function(l) { return '  ' + l; })); } } catch (e) {} // i18n-ok: 3119
   try { var rl = bi && bi.net && typeof bi.net.rxLine === 'function' ? bi.net.rxLine() : ''; if (rl) out.push('  ' + rl); } catch (e) {} // 3128: datos que llegan de los relés
+  // 29-11: cada relé con su pausa (tipo, a qué afecta, texto del «no», desde y hasta)
+  try { var rls = bi && bi.net && typeof bi.net.relayLines === 'function' ? bi.net.relayLines() : []; if (rls.length) { out.push('Relés (' + rls.length + '):'); out = out.concat(rls); } } catch (e) {} // i18n-ok: texto para el desarrollador
   try { out = out.concat(exitsLines()); } catch (e) {} // 3120: cierres de la app y su motivo
   return out.join('\n') + '\n';
 }

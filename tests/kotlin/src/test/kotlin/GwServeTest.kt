@@ -169,6 +169,25 @@ class GwServeTest {
         assertEquals(2, r.socks.single().up.size, "a quien me ayudó, sí")
     }
 
+    // 29-11 (contrato G.3; diag. S24 28-11 16:44 «no pudo abrir la sesión (relé desconocido)» durante 1 h)
+    @Test fun aceptaElReleQueOfrecioAunqueYaNoEsteAbierto() {
+        val r = Rig(urls = listOf(R, "wss://otro.example"))
+        r.gw.handle("s24", ig("q"))                       // le ofrezco los dos
+        r.urls.clear(); r.urls.add("wss://otro.example")  // el primero se me cierra (datos móviles, relé inestable)
+        opened(r)                                         // pide la sesión con el primero
+        val k = r.f.sent.last().second
+        assertEquals("k", k.optString("op")); assertEquals(1, k.optInt("ok"), "la sesión abre su propia conexión: vale lo ofrecido")
+        assertEquals(1, r.socks.size)
+    }
+    @Test fun aUnReleQueNoConozcoDiceQueNoConMiListaDeAhora() {
+        val r = Rig(urls = listOf("wss://otro.example"))
+        opened(r)                                         // pide R, que ni ofrecí ni tengo
+        val k = r.f.sent.last().second
+        assertEquals(0, k.optInt("ok")); assertEquals("relé desconocido", k.optString("why"))
+        assertEquals("wss://otro.example", k.getJSONArray("u").getString(0), "el «no» lleva mi lista de ahora")
+        assertEquals(0, r.socks.size)
+    }
+
     @Test fun sinInternetSeCierranLasSesiones() {
         val r = Rig()
         opened(r)

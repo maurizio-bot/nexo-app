@@ -1,7 +1,7 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos } from '../core/ruta/politica_reles.js';
+import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento } from '../core/ruta/politica_reles.js';
 import { cupoPorMin, anotar as anotarPuntos, puntuar, ordenar as ordenarReles } from '../core/ruta/reles_puntos.js';
 // Métodos de NetLink: PUBLICAR y BAJAR: eventos en los relés, buzón de archivos, publicar en varios y bajar por id.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
@@ -36,6 +36,27 @@ export const netPublish = {
     this.relays.forEach(function(r, u) { if (!r.gw && !r.fetchOnly && (typeof self._subWanted !== 'function' || self._subWanted(r))) out.push(u); });
     return out.slice(0, 12);
   },
+  // 29-11 (contrato G.2): la versión de mi anuncio; sube cuando cambia el conjunto de relés donde leo (se guarda: sobrevive al reinicio)
+  _readsVersion(list) {
+    var k = (list || []).join(','), st = this.state;
+    if (!st) return 0;
+    if (!st.myLee || st.myLee.k !== k) { st.myLee = { k: k, v: ((st.myLee && st.myLee.v) || 0) + 1 }; try { this._saveState(); } catch (e) {} }
+    return st.myLee.v;
+  },
+  // 29-11 (diag. Redmi 28-11 16:36: pasó a datos, escuchaba 1–3 relés y el S24 le seguía publicando en los 4 de su anuncio viejo): si
+  // cambió el conjunto donde leo y sigue igual un latido después (15 s: que no baile mientras abren los relés), se lo digo a TODOS mis
+  // contactos, no solo a los que están en línea (al dormido le queda en su buzón). Lo llama el latido (tick).
+  _readsChanged() {
+    if (typeof this.online === 'function' && !this.online()) return false;
+    var k = this.myReads().join(',');
+    if (this._leeSaid === undefined) { this._leeSaid = k; return false; }
+    if (!k || k === this._leeSaid) { this._leeCand = null; return false; }
+    if (this._leeCand !== k) { this._leeCand = k; return false; }
+    this._leeSaid = k; this._leeCand = null;
+    console.log('[RUTA] Cambió dónde leo (' + this.myReads().map(_relayHost).join(', ') + '): se lo digo a todos mis contactos'); // i18n-ok: registro
+    this._helloAll(true);
+    return true;
+  },
   // Los relés que conozco (los de siempre, los de reserva y el propio): solo de esos se acepta un anuncio (politica_reles.lecturasDe)
   _relayPool() {
     var out = [];
@@ -48,14 +69,19 @@ export const netPublish = {
     return a ? lecturasDe(a, this._relayPool(), Date.now()) : null;
   },
   // Llegó su anuncio (saludo de su app o de su parte nativa): se guarda (sobrevive al reinicio; caduca a las 24 h)
-  _notePeerReads(nx, lee, t) {
+  // v (29-11, contrato G.2): el número de versión de su anuncio (sube cada vez que cambia su conjunto). Una versión MAYOR gana siempre,
+  // aunque su hora sea anterior (su reloj se corrigió hacia atrás: antes el anuncio viejo quedaba congelado); sin versión (su parte nativa,
+  // o una app anterior) o con la misma, gana la hora más nueva. La hora se guarda como mucho «ahora» (un reloj adelantado ya no lo anula).
+  _notePeerReads(nx, lee, t, v) {
     if (!Array.isArray(lee) || !(t > 0)) return;
     var list = lee.filter(function(u) { return typeof u === 'string' && u.length < 200; }).slice(0, 12);
     if (!this.state.peerLee) this.state.peerLee = {};
-    var prev = this.state.peerLee[nx];
-    if (prev && prev.at >= t) return;
+    var prev = this.state.peerLee[nx], hasV = typeof v === 'number' && v > 0 && v < 1e9;
+    t = Math.min(t, Date.now());
+    if (prev && !(hasV && typeof prev.v === 'number' && v > prev.v) && prev.at >= t) return;
     var same = prev && prev.lee.join() === list.join();
     this.state.peerLee[nx] = { lee: list, at: t };
+    if (hasV) this.state.peerLee[nx].v = v; else if (prev && typeof prev.v === 'number') this.state.peerLee[nx].v = prev.v;
     if (!same) {
       var mine = lecturasDe({ lee: list, at: t }, this._relayPool(), Date.now());
       console.log('[RUTA] ' + nx + ' lee en ' + list.length + ' relé(s)' + (mine ? ' (' + mine.map(_relayHost).join(', ') + '): le publico solo ahí' : ' que no son de los míos: le publico en los míos')); // i18n-ok: registro
@@ -99,14 +125,50 @@ export const netPublish = {
   },
   _ordenReles(urls) { return ordenarReles(urls, this._puntos || {}, Date.now()); },
   // 3348: ¿este relé está en pausa para publicar?
-  relayCooling(r, now) { return !!(r && !r.gw && r.coolUntil && r.coolUntil > (now || Date.now())); },
+  // 29-11 (contrato G.1): bulk = el sobre es PESADO: además de la pausa general cuenta la pausa de lo pesado (r.bulkLim)
+  relayCooling(r, now, bulk) { now = now || Date.now(); return !!(r && !r.gw && ((r.coolUntil && r.coolUntil > now) || (bulk && r.bulkLim && r.bulkLim.hasta > now))); },
+  _coolEnd(r, bulk) { return Math.max((r && r.coolUntil) || 0, (bulk && r && r.bulkLim && r.bulkLim.hasta) || 0); },
+  // 29-11: apuntar qué eventos pesados salieron por este relé (para saber, cuando diga «no», si el rechazado era pesado)
+  _markBulk(r, ev) {
+    if (!r || !ev || !ev.id || !this._isBulkEv(ev)) return;
+    var m = r.bulkIds || (r.bulkIds = new Map());
+    m.set(ev.id, 1);
+    if (m.size > 400) m.delete(m.keys().next().value);
+  },
+  // 29-11 (dueño 28-11: «el diagnóstico debe salir completo»; el 28-11 no se pudo saber por qué el S24 tuvo los relés 4 h en pausa):
+  // una línea por relé con su pausa: tipo, a qué afecta, el TEXTO del «no», desde cuándo y hasta cuándo (también las que ya terminaron hoy)
+  relayLines() {
+    var out = [], now = Date.now(), hh = function(t) { var d = new Date(t), z = function(n) { return ('0' + n).slice(-2); }; return (d.toDateString() === new Date().toDateString() ? '' : z(d.getDate()) + '-' + z(d.getMonth() + 1) + ' ') + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
+    var tipo = { rate: 'límite de ritmo', ban: 'castigo', policy: 'política del relé' };
+    var una = function(x, que) { return (x.hasta > now ? 'EN PAUSA para ' : 'estuvo en pausa para ') + que + ': ' + (tipo[x.kind] || x.kind || '?') + ' (' + (x.n || 1) + '.ª vez), desde ' + hh(x.at || now) + ' hasta ' + hh(x.hasta) + (x.msg ? ', dijo «' + x.msg + '»' : ', puesta por la parte nativa (el texto está en su registro)'); };
+    this.relays.forEach(function(r, u) {
+      if (r.gw || r.fetchOnly) return;
+      var p = [r.open && r.ws ? 'abierto' : 'cerrado'];
+      if (r.lo) p.push('solo escucha');
+      if (r.limitKind && r.coolUntil && now - r.coolUntil < 6 * 3600000) p.push(una({ kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil, msg: r.limitMsg }, 'publicar TODO'));
+      if (r.bulkLim && now - r.bulkLim.hasta < 6 * 3600000) p.push(una(r.bulkLim, 'lo PESADO (archivos y sobres grandes; los textos y ✓✓ siguen saliendo)'));
+      out.push('  ' + _relayHost(u) + ': ' + p.join(' · '));
+    });
+    return out;
+  },
   // 3348: un relé dijo que no: si es por límite o castigo, en pausa (y quizá entra uno de reserva)
-  _relayLimitNote(url, r, msg) {
+  // id (29-11, contrato G.1; diag. S24 28-11 15:24 «todos en pausa 14959 s» con internet bueno): el evento al que le dijo que no. Si era
+  // PESADO (trozo de archivo, sobre grande) y el «no» habla del evento (política, blocked:), solo se pausa lo pesado: los textos, los ✓✓ y
+  // el saludo siguen saliendo por ese relé. Antes cualquier «no» callaba al relé para todo.
+  _relayLimitNote(url, r, msg, id) {
     if (!r || r.gw) return;
-    var now = Date.now(), st = anotarLimite(r.limitKind ? { kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil } : null, msg, now);
+    var now = Date.now(), txt = String(msg || '').substring(0, 120);
+    if (id && r.bulkIds && r.bulkIds.has(id) && soloDelEvento(msg)) {
+      var sb = anotarLimite(r.bulkLim || null, msg, now, true);
+      if (!sb || sb.rafaga) return;
+      r.bulkLim = { kind: sb.kind, n: sb.n, at: sb.at, hasta: sb.hasta, msg: txt }; this._limitAt = now;
+      console.log('[NET] Relé ' + _relayHost(url) + ' no acepta un sobre PESADO («' + txt.substring(0, 90) + '»): en pausa ' + Math.round((sb.hasta - now) / 1000) + ' s solo para lo pesado (' + sb.n + '.ª vez); los textos y las confirmaciones siguen saliendo por él'); // i18n-ok: registro
+      return;
+    }
+    var st = anotarLimite(r.limitKind ? { kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil } : null, msg, now);
     if (!st) return;
     if (st.rafaga) return; // 28-11: otro «no» de la misma ráfaga: ya está en pausa, sin doblarla ni otra línea al registro
-    r.limitN = st.n; r.limitKind = st.kind; r.limitAt = st.at; this._limitAt = now;
+    r.limitN = st.n; r.limitKind = st.kind; r.limitAt = st.at; r.limitMsg = txt; this._limitAt = now;
     var ms = st.hasta - now;
     r.coolUntil = st.hasta;
     console.log('[NET] Relé ' + _relayHost(url) + ' limita («' + String(msg || '').substring(0, 90) + '»): en pausa ' + Math.round(ms / 1000) + ' s para publicar (' + r.limitN + '.ª vez); lo de ahora va a los demás'); // i18n-ok: registro
@@ -146,8 +208,8 @@ export const netPublish = {
     return at - now;
   },
   // 3348: el motivo para dejar pendiente un envío con todos los relés en pausa (lo reconoce ble_ack _relayLimited)
-  _allCoolingErr(open) {
-    var now = Date.now(), soon = Math.min.apply(null, open.map(function(r) { return r.coolUntil || now; }));
+  _allCoolingErr(open, bulk) {
+    var self = this, now = Date.now(), soon = Math.min.apply(null, open.map(function(r) { return self._coolEnd(r, bulk) || now; }));
     return Object.assign(new Error('Rechazado por los relés: rate-limited (todos en pausa ' + Math.max(1, Math.round((soon - now) / 1000)) + ' s más)'), { code: 'NET_REJECTED' }); // i18n-ok: error interno
   },
 
@@ -258,8 +320,8 @@ export const netPublish = {
   _publishEachNow(ev, timeoutMs, opts) {
     var self = this, only = opts && opts.only, t0 = Date.now();
     return new Promise(function(resolve) {
-      var open = [], now0 = Date.now();
-      self.relays.forEach(function(r, u) { if (r.open && !r.gw && !r.lo && (!only || only.indexOf(u) >= 0) && !self.relayCooling(r, now0)) open.push({ r: r, u: u }); }); // 3348: no a los que están en pausa; 3355: ni a los de solo escucha
+      var open = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev);
+      self.relays.forEach(function(r, u) { if (r.open && !r.gw && !r.lo && (!only || only.indexOf(u) >= 0) && !self.relayCooling(r, now0, bulk0)) open.push({ r: r, u: u }); }); // 3348: no a los que están en pausa; 3355: ni a los de solo escucha
       // Sin relés propios: un trozo del buzón de archivos sale por los puentes (parte 3; el puente lo acota por bytes). Lo demás
       // (borrados, el canal de diagnósticos…) no pasa por un puente. Se informa la URL del relé de verdad (va en el puntero).
       var viaGw = false;
@@ -280,6 +342,7 @@ export const netPublish = {
           if (--left === 0) { finish(); return; }
           if (oks.length >= enough && !grace) grace = setTimeout(finish, Math.max((opts && opts.graceMs) || 1500, opts && opts.graceX ? (Date.now() - t0) * opts.graceX : 0));
         });
+        self._markBulk(o.r, ev);
         if (!self._send(o.r, ['EVENT', ev])) { o.r.waits.delete(ev.id); if (--left === 0) finish(); }
       });
     });
@@ -314,24 +377,24 @@ export const netPublish = {
   _publishNow(ev, only, nx) {
     var self = this;
     return new Promise(function(resolve, reject) {
-      var open = [], cooling = [], now0 = Date.now();
+      var open = [], cooling = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev);
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
       if (lee) {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).
         var vista = [];
-        self.relays.forEach(function(r, u) { if (!r.fetchOnly) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: r.coolUntil || 0, soloLeer: !!r.lo, puente: !!r.gw }); });
-        var d = destinos(vista, lee, now0);
+        self.relays.forEach(function(r, u) { if (!r.fetchOnly) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: r.coolUntil || 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
+        var d = destinos(vista, lee, now0, bulk0);
         self._ordenReles(d.publicar).forEach(function(u) { open.push(self.relays.get(u)); }); // fase 1 B.5.3: los mejor puntuados primero
         if (!open.length) {
           self._routeNote(nx, d.motivo, lee);
-          if (d.motivo === 'en_pausa') { reject(self._allCoolingErr(d.pausados.map(function(u) { return self.relays.get(u); }))); return; }
+          if (d.motivo === 'en_pausa') { reject(self._allCoolingErr(d.pausados.map(function(u) { return self.relays.get(u); }), bulk0)); return; }
           reject(Object.assign(new Error('Rechazado por los relés: en espera (ninguno de los relés que lee ' + nx + ' está abierto ahora)'), { code: 'NET_REJECTED' })); // i18n-ok: error interno
           return;
         }
-      } else self.relays.forEach(function(r, u) { if (r.open && !r.lo && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
+      } else self.relays.forEach(function(r, u) { if (r.open && !r.lo && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
       // 3348: todos los abiertos en pausa → pendiente ya, sin mandarles nada (cada sobre más sería otra infracción)
-      if (!open.length && cooling.length) { reject(self._allCoolingErr(cooling)); return; }
+      if (!open.length && cooling.length) { reject(self._allCoolingErr(cooling, bulk0)); return; }
       if (!open.length) { reject(Object.assign(new Error('Sin relés'), { code: 'NET_DOWN' })); return; }
       self._quotaNote(ev);
       var left = open.length, done = false, why = '';
@@ -363,6 +426,7 @@ export const netPublish = {
           why = msg || why;
           if (--left === 0) { done = true; clearTimeout(timer); clearTimeout(early); cleanup(); reject(Object.assign(new Error('Rechazado por los relés: ' + why), { code: 'NET_REJECTED' })); }
         });
+        self._markBulk(r, ev);
         if (!self._send(r, ['EVENT', ev])) { r.waits.delete(ev.id); if (--left === 0 && !done) { done = true; clearTimeout(timer); clearTimeout(early); cleanup(); reject(Object.assign(new Error('Sin relés'), { code: 'NET_DOWN' })); } }
       });
     });

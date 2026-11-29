@@ -9,7 +9,8 @@
 export const LIMITES = Object.freeze({
   RATE_COOL_MS: 20000, RATE_COOL_MAX_MS: 600000,     // «rate-limited / slow down / too many»: 20 s, 40 s … 10 min
   BAN_COOL_MS: 600000, BAN_COOL_MAX_MS: 7200000,     // «banned / restricted / blocked»: 10 min, 20 min … 2 h
-  POLICY_COOL_MS: 6 * 3600000,                       // no nos deja publicar (web of trust, pago, prueba de trabajo…): 6 h
+  POLICY_COOL_MS: 6 * 3600000,                       // no nos deja publicar (web of trust, pago, prueba de trabajo…): 6 h (lo pesado; tope de lo ligero)
+  POLICY_SONDEO_MS: 900000,                          // 29-11: lo LIGERO se vuelve a probar a los 15 min, 30, 60… hasta 6 h (nunca 6 h de golpe)
   LIMIT_FORGET_MS: 1800000,                          // sin otro «no» en 30 min, la pausa vuelve a empezar desde abajo
   LIMIT_BURST_MS: 5000,                              // los «no» de una misma ráfaga (sobres que ya iban en camino) cuentan como UNO
   LECTURAS_VIGENCIA_MS: 24 * 3600000,                // un anuncio de «dónde leo» caduca a las 24 h (contrato B.5.1)
@@ -21,31 +22,42 @@ export function tipoLimite(msg) {
   var m = String(msg || '');
   if (/^(duplicate|invalid|auth-required|error):/i.test(m)) return '';
   // (la clave de cada sobre es nueva cada vez: «pubkey is not in our web of trust» no se arregla nunca con ese relé)
-  if (/web of trust|not in our|policy|pubkey is not|whitelist|allowlist|paid|payment|^pow:/i.test(m)) return 'policy';
+  // 29-11: palabras ENTERAS («unpaid» ya no casa con «paid»)
+  if (/web of trust|not in our|\bpolicy\b|pubkey is not|whitelist|allowlist|\bpaid\b|\bpayment\b|^pow:/i.test(m)) return 'policy';
   if (/banned|^restricted:|^blocked:/i.test(m)) return 'ban';
   if (/rate.?limit|slow down|too many|too fast/i.test(m)) return 'rate';
   return '';
 }
 
-// La pausa que toca para el n-ésimo «no» seguido de ese tipo (ms)
-export function pausaMs(kind, n) {
+// ¿Este «no» habla del EVENTO (su tamaño, su tipo, quién lo firma) y no de nuestro ritmo? Entonces, si el evento era pesado, solo se
+// pausa lo pesado. Un «rate-limited» o un «banned» son por la cuenta de sobres de la dirección: esos pausan TODO, sea cual sea el evento.
+export function soloDelEvento(msg) { return tipoLimite(msg) === 'policy' || /^(blocked|restricted):/i.test(String(msg || '')); }
+
+// La pausa que toca para el n-ésimo «no» seguido de ese tipo (ms). pesado: el «no» fue a un evento PESADO (trozo de archivo o sobre grande).
+// 29-11 (diag. S24 28-11 15:24: «todos en pausa 14959 s» con internet bueno; 4 h sin poder publicar ni un ✓✓): un «no» de política a
+// lo LIGERO (texto, ✓✓, saludo) ya no calla al relé 6 h de golpe: se vuelve a probar a los 15 min y, si sigue diciendo que no, 30, 60… 6 h.
+export function pausaMs(kind, n, pesado) {
   n = Math.max(1, n || 1);
-  if (kind === 'policy') return LIMITES.POLICY_COOL_MS;
+  if (kind === 'policy') return pesado ? LIMITES.POLICY_COOL_MS : Math.min(LIMITES.POLICY_SONDEO_MS * Math.pow(2, Math.min(n - 1, 30)), LIMITES.POLICY_COOL_MS);
   if (kind === 'ban') return Math.min(LIMITES.BAN_COOL_MS * Math.pow(2, n - 1), LIMITES.BAN_COOL_MAX_MS);
   if (kind === 'rate') return Math.min(LIMITES.RATE_COOL_MS * Math.pow(2, n - 1), LIMITES.RATE_COOL_MAX_MS);
   return 0;
 }
 
 // Un relé dijo «no» (msg) a las `now`: el estado de su pausa tras ese «no». prev = { kind, n, at, hasta } o null. Devuelve null si el «no»
-// no es un límite (el estado queda como estaba).
-export function anotarLimite(prev, msg, now) {
+// no es un límite (el estado queda como estaba). pesado (29-11): el «no» fue a un evento pesado; esa pausa se lleva APARTE (prev es la
+// pausa de lo pesado) y solo frena lo pesado: un trozo de archivo rechazado por tamaño no debe callar los textos ni los ✓✓.
+export function anotarLimite(prev, msg, now, pesado) {
   var kind = tipoLimite(msg); if (!kind) return null;
   var p = prev || {};
   // 28-11 (diag. Roberto 09:46 «banned … 37.ª vez: 7200 s» con ×35 iguales en el mismo instante; S24 09:44 relay.primal.net «210.ª vez»): los
   // sobres que ya iban en camino cuando llegó el primer «no» no son infracciones nuevas nuestras: la pausa no se dobla por cada uno.
-  if (p.kind === kind && now >= (p.at || 0) && now < (p.hasta || 0) && now - (p.at || 0) < LIMITES.LIMIT_BURST_MS) return { kind: kind, n: p.n || 1, at: p.at, hasta: p.hasta, rafaga: true };
-  var n = (p.kind === kind && now - (p.at || 0) < LIMITES.LIMIT_FORGET_MS) ? (p.n || 0) + 1 : 1;
-  return { kind: kind, n: n, at: now, hasta: now + pausaMs(kind, n) };
+  if (p.kind === kind && now >= (p.at || 0) && now < (p.hasta || 0) && now - (p.at || 0) < LIMITES.LIMIT_BURST_MS) return pesado ? { kind: kind, n: p.n || 1, at: p.at, hasta: p.hasta, rafaga: true, pesado: true } : { kind: kind, n: p.n || 1, at: p.at, hasta: p.hasta, rafaga: true };
+  // 29-11: el olvido cuenta desde el FIN de la pausa (antes desde el inicio: una pausa de más de 30 min empezaba siempre de cero al volver)
+  var n = (p.kind === kind && now - Math.max(p.hasta || 0, p.at || 0) < LIMITES.LIMIT_FORGET_MS) ? (p.n || 0) + 1 : 1;
+  var out = { kind: kind, n: n, at: now, hasta: now + pausaMs(kind, n, pesado) };
+  if (pesado) out.pesado = true;
+  return out;
 }
 
 // Juntar las pausas que conoce cada ejecutor (app y nativo): por relé, la que dure más (nunca se acorta una pausa por juntarlas).
@@ -75,7 +87,7 @@ export function lecturasDe(anuncio, pool, now) {
 }
 
 // A qué relés publicar un sobre para un contacto (contrato B.5.2: «publicar donde el otro lee»). relays: [{ url, abierto, hasta, soloLeer,
-// puente }] en el orden de mi lista. lee: sus lecturas (lecturasDe) o null. Devuelve:
+// puente, hastaPesado }] en el orden de mi lista. pesado (29-11): el sobre es pesado: además de la pausa general cuenta la de lo pesado. lee: sus lecturas (lecturasDe) o null. Devuelve:
 //   { publicar: [urls], pausados: [urls], motivo }  — motivo:
 //   'suyos'        publicar en los suyos que tengo abiertos y sin pausa (también los que yo solo escucho: un relé de reserva que escucho
 //                  y él lee es justo donde hay que dejarlo);
@@ -83,10 +95,10 @@ export function lecturasDe(anuncio, pool, now) {
 //   'en_pausa'     los suyos (o, sin anuncio, todos los míos) abiertos están en pausa: pendiente sin mandar nada (no sumar infracciones);
 //   'ninguno_suyo' ninguno de los suyos está abierto ahora: pendiente sin mandar (un ✓ en un relé que no lee mentiría).
 //   'sin_reles'    nada abierto.
-export function destinos(relays, lee, now) {
+export function destinos(relays, lee, now, pesado) {
   var abiertos = (relays || []).filter(function(r) { return r && r.abierto && !r.puente; });
   if (!abiertos.length) return { publicar: [], pausados: [], motivo: 'sin_reles' };
-  var enPausa = function(r) { return !!(r.hasta && r.hasta > now); };
+  var enPausa = function(r) { return !!((r.hasta && r.hasta > now) || (pesado && r.hastaPesado && r.hastaPesado > now)); };
   var cand = lee ? abiertos.filter(function(r) { return lee.indexOf(r.url) >= 0; }) : abiertos.filter(function(r) { return !r.soloLeer; });
   var libres = cand.filter(function(r) { return !enPausa(r); }), pausados = cand.filter(enPausa).map(function(r) { return r.url; });
   if (libres.length) return { publicar: libres.map(function(r) { return r.url; }), pausados: pausados, motivo: lee ? 'suyos' : 'sin_anuncio' };

@@ -89,7 +89,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.L6 = P.relayLimitKind('duplicate: already have this event') === '' && P.relayLimitKind('invalid: event too large') === '' && P.relayLimitKind('auth-required: we only accept events from registered users') === '' &&
     P.relayLimitKind('rate-limited: slow down matey') === 'rate' && P.relayLimitKind('banned: too many rate-limit violations') === 'ban' && P.relayLimitKind(SAY[2]) === 'policy' &&
     P.relayCoolMs('rate', 1) === 20000 && P.relayCoolMs('rate', 2) === 40000 && P.relayCoolMs('rate', 20) === 600000 &&
-    P.relayCoolMs('ban', 1) === 600000 && P.relayCoolMs('ban', 9) === 7200000 && P.relayCoolMs('policy', 1) === 6 * 3600000;
+    P.relayCoolMs('ban', 1) === 600000 && P.relayCoolMs('ban', 9) === 7200000 && P.relayCoolMs('policy', 1) === 900000 && P.relayCoolMs('policy', 1, true) === 6 * 3600000; // 29-11: lo ligero se sondea a los 15 min
 
   // L7 (3350, diag. S24 26-11 18:21: un respaldo Fénix de 251 KB salía por internet en 17 trozos con los relés ya limitando): lo de fondo cede
   r.limito_hace_poco = net.relayLimitedRecently() === true;

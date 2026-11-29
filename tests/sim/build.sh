@@ -4,7 +4,8 @@
 set -euo pipefail
 REF="${1:-wip}"
 ROOT="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-OUT="$ROOT/tests/sim/builds/$REF"
+# NEXO_OUT=otro: compila en builds/otro (29-11: para no recompilar builds/wip mientras corre una batería: mezcla versiones)
+OUT="$ROOT/tests/sim/builds/${NEXO_OUT:-$REF}"
 DEPS="$ROOT/tests/sim/.deps"
 rm -rf "$OUT"; mkdir -p "$OUT"
 if [ "$REF" = "wip" ]; then
