@@ -25,4 +25,15 @@ object WritePacing {
         while (i < n && highFlags[i]) i++     // saltar los ALTA que ya están encolados (mantener FIFO entre ALTA)
         return i                              // delante del primer BAJA (o al final si no hay ninguno BAJA)
     }
+
+    // Fase 2 de Bluetooth, paso 2: la pregunta de la prueba de vida (`lp`) es URGENTE: si espera detrás de un texto largo o de un
+    // archivo, el enlace parecería muerto justo cuando más se usa. Va delante de TODO lo encolado, pero nunca en medio de un mensaje
+    // (los trozos de un mensaje llegan seguidos: algo metido entre ellos lo rompería): justo detrás de los trozos que le quedan al
+    // mensaje que está saliendo. msgIds: el mensaje de cada item de la cola, en orden (el índice 0 puede estar «en vuelo»).
+    fun urgentIndex(msgIds: List<Long>): Int {
+        if (msgIds.isEmpty()) return 0
+        var i = 1
+        while (i < msgIds.size && msgIds[i] == msgIds[0]) i++
+        return i
+    }
 }

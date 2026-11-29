@@ -6,9 +6,10 @@ import java.io.File
 import kotlin.test.*
 
 /**
- * Fase 2 de Bluetooth, paso 1: la máquina del enlace por contacto del nativo (LinkFsm.kt) da EXACTAMENTE lo mismo que el gemelo del
- * simulador (tests/sim/link_fsm.js) con los vectores comunes tests/vectores/link_fsm.json (los que corre tests/sim/linkvec.js).
- * Si se cambia una sin la otra, falla.
+ * Fase 2 de Bluetooth: la máquina del enlace por contacto del nativo (LinkFsm.kt) da EXACTAMENTE lo mismo que el gemelo del
+ * simulador (tests/sim/link_fsm.js) con los vectores comunes tests/vectores/link_fsm.json (los que corre tests/sim/linkvec.js;
+ * se generan con tests/sim/linkvec_gen.js). Si se cambia una sin la otra, falla. Paso 2: además de los avisos se comparan lo que la
+ * máquina manda hacer (la pregunta `lp`, el corte) y cuándo quiere que la despierten.
  */
 class LinkFsmTest {
     private val v = JSONObject(File("../vectores/link_fsm.json").readText())
@@ -25,6 +26,10 @@ class LinkFsmTest {
         "subscribed" -> f.subscribed(e.getString(1), e.getString(2), e.getBoolean(3), e.getLong(4))
         "identified" -> f.identified(e.getString(1), e.getString(2), e.getLong(3))
         "heard" -> f.heard(e.getString(1), e.getString(2), e.getLong(3))
+        "lpIn" -> f.lpIn(e.getString(1), e.getString(2), e.getString(3), e.getLong(4))
+        "lpAck" -> f.lpAck(e.getString(1), e.getString(2), e.getString(3), e.getBoolean(4), e.getLong(5))
+        "keys" -> f.keys(e.getLong(1))
+        "tick" -> f.tick(e.getLong(1))
         "btOff" -> f.btOff(e.getLong(1))
         "btOn" -> f.btOn(e.getLong(1))
         "clock" -> f.clock(e.getLong(1))
@@ -37,18 +42,30 @@ class LinkFsmTest {
         "state" -> s.state.name; "ready" -> s.ready; "link" -> s.link; "role" -> s.role; "mac" -> s.mac; "mtu" -> s.mtu
         "mtuExplicit" -> s.mtuExplicit; "coded" -> s.coded; "near" -> s.near; "seenAt" -> s.seenAt; "rssi" -> s.rssi
         "readySince" -> s.readySince; "heardAt" -> s.heardAt; "links" -> s.links; "all" -> s.all.joinToString(",")
+        "awake" -> s.awake; "awakeAt" -> s.awakeAt; "rttMs" -> s.rttMs; "lostWhy" -> s.lostWhy; "lostAt" -> s.lostAt; "idFail" -> s.idFail
         else -> fail("campo desconocido en los vectores: $k")
     }
 
     @Test fun vectores() {
         val casos = v.getJSONArray("casos"); var pasos = 0
         for (i in 0 until casos.length()) {
-            val c = casos.getJSONObject(i); val f = LinkFsm(c.getString("my")); val ps = c.getJSONArray("pasos")
+            val c = casos.getJSONObject(i); val f = LinkFsm(c.getString("my"), 0L); val ps = c.getJSONArray("pasos")
             for (j in 0 until ps.length()) {
                 val p = ps.getJSONObject(j); val e = p.getJSONArray("ev"); val donde = c.getString("nombre") + " #" + (j + 1) + " " + e.getString(0)
-                val out = apply(f, e).map { (it as LinkFsm.Action.Emit).nx }
-                val want = p.getJSONArray("emit").let { a -> (0 until a.length()).map { a.getString(it) } }
-                assertEquals(want, out, donde)
+                pasos++
+                if (e.getString(0) == "lpTarget") {
+                    assertEquals(if (p.isNull("ret")) null else p.getString("ret"), f.lpTarget(e.getString(1), e.getString(2)), donde)
+                    continue
+                }
+                val res = apply(f, e)
+                val strs = { a: JSONArray -> (0 until a.length()).map { a.getString(it) } }
+                assertEquals(strs(p.getJSONArray("emit")), res.filterIsInstance<LinkFsm.Action.Emit>().map { it.nx }, "$donde: avisos")
+                assertEquals(strs(p.getJSONArray("acts")), res.mapNotNull { a -> when (a) {
+                    is LinkFsm.Action.SendLp -> "lp ${a.mac} ${a.nx.ifEmpty { "-" }} ${a.id}"
+                    is LinkFsm.Action.Cut -> "cut ${a.mac} ${a.why}"
+                    else -> null
+                } }, "$donde: lo que manda hacer")
+                assertEquals(p.getLong("wake"), f.nextWake(), "$donde: despertador")
                 val now = if (p.has("at")) p.getLong("at") else e.getLong(e.length() - 1)
                 val snap = p.optJSONObject("snap")
                 snap?.keys()?.forEach { nx ->
@@ -59,17 +76,19 @@ class LinkFsmTest {
                         assertEquals(exp?.toString(), got?.toString(), "$donde: $nx.$k")
                     }
                 }
-                pasos++
             }
         }
-        assertTrue(casos.length() >= 9 && pasos >= 70, "los vectores se quedaron cortos: ${casos.length()} casos, $pasos pasos")
+        assertTrue(casos.length() >= 19 && pasos >= 500, "los vectores se quedaron cortos: ${casos.length()} casos, $pasos pasos")
     }
 
     @Test fun constantes() {
         val conf = v.getJSONObject("conf")
-        assertEquals(conf.getInt("MTU_MIN"), LinkConf.MTU_MIN)
-        assertEquals(conf.getLong("NEAR_SEEN_MS"), LinkConf.NEAR_SEEN_MS)
-        assertEquals(conf.getLong("NEAR_DROP_MS"), LinkConf.NEAR_DROP_MS)
+        val mias = mapOf<String, Long>("MTU_MIN" to LinkConf.MTU_MIN.toLong(), "NEAR_SEEN_MS" to LinkConf.NEAR_SEEN_MS, "NEAR_DROP_MS" to LinkConf.NEAR_DROP_MS,
+            "T_VERIFY_MS" to LinkConf.T_VERIFY_MS, "T_QUIET_MS" to LinkConf.T_QUIET_MS, "LP_FAILS" to LinkConf.LP_FAILS.toLong(), "T_JUMP_MS" to LinkConf.T_JUMP_MS,
+            "T_ANON_MS" to LinkConf.T_ANON_MS, "T_ID_RETRY_MS" to LinkConf.T_ID_RETRY_MS, "T_CUT_RETRY_MS" to LinkConf.T_CUT_RETRY_MS, "T_AWAKE_MS" to LinkConf.T_AWAKE_MS,
+            "LP_RTT_N" to LinkConf.LP_RTT_N.toLong())
+        assertEquals(mias.keys, conf.keySet(), "las constantes del gemelo y las de LinkConf.kt no son las mismas")
+        for ((k, x) in mias) assertEquals(conf.getLong(k), x, k)
     }
 
     /** La foto entera sale ordenada por contacto y sin anónimos fantasma tras identificarlos. */

@@ -86,11 +86,35 @@ class SinAppCoreTest {
         assertFalse(JSONObject(s.sent[0].second).has("a"))
     }
 
-    @Test fun ping_contestaPong_yKxConTarjeta_conFreno() {
+    // Fase 2 de Bluetooth, paso 2: sin la app, la prueba de vida del enlace se contesta igual (con `aw` 0: no hay app) y no va al buzón
+    @Test fun pruebaDeVida_seContestaSinLaApp_yNoVaAlBuzon() {
         val s = Sink(); val c = core(s)
-        c.onBytes("aa", bytes("""{"v":1,"type":"ping","pingId":"p1","ts":5}"""))
-        val pong = JSONObject(s.sent[0].second)
-        assertEquals("pong", pong.getString("type")); assertEquals("p1", pong.getString("pingId")); assertEquals("nx00000001", pong.getString("fromNexoId"))
+        // de un contacto que lo prueba (firma de pareja): con mi NEXO ID, aw 0 y firmada
+        c.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a001","fr":"nx12345678","t":"firma(lp|0000a001|nx12345678|nx00000001)"}""".replace("firma(lp|0000a001|nx12345678|nx00000001)", "AAAAAAAAAAAAAAAA")))
+        assertEquals("""{"v":1,"type":"lpa","id":"0000a001"}""", s.sent[0].second, "la firma no cuadra: se contesta sin decir quién soy (12A)")
+        val s2 = object : SinAppCore.Sink by Sink() {
+            val out = mutableListOf<String>()
+            override fun send(link: String, json: String) { out.add(json) }
+            override fun hasKeys() = true
+            override fun ackSign(from: String, fields: String): String? = if (from == "nx12345678") (if (fields.startsWith("lp|")) "AAAAAAAAAAAAAAAA" else "BBBBBBBBBBBBBBBB") else null
+        }
+        val c2 = SinAppCore("NX00000001", s2) { t }
+        c2.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a001","fr":"nx12345678","t":"AAAAAAAAAAAAAAAA"}"""))
+        assertEquals("""{"v":1,"type":"lpa","id":"0000a001","fr":"nx00000001","aw":0,"t":"BBBBBBBBBBBBBBBB"}""", s2.out[0])
+        // de quien no es contacto (o no dice quién es): solo que el proceso vive
+        c2.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a002","fr":"nx99999999"}"""))
+        c2.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a003"}"""))
+        assertEquals(listOf("""{"v":1,"type":"lpa","id":"0000a002"}""", """{"v":1,"type":"lpa","id":"0000a003"}"""), s2.out.drop(1))
+        // una respuesta suelta (aquí nadie pregunta) no se contesta
+        c2.onBytes("aa", bytes("""{"v":1,"type":"lpa","id":"0000a004","fr":"nx12345678","aw":1}"""))
+        assertEquals(3, s2.out.size)
+        assertTrue(s.stored.isEmpty() && s.notes.isEmpty(), "la prueba de vida no es un mensaje: ni buzón ni aviso")
+    }
+
+    @Test fun kxConTarjeta_conFreno() {
+        val s = Sink(); val c = core(s)
+        c.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a001"}"""))
+        assertEquals("""{"v":1,"type":"lpa","id":"0000a001"}""", s.sent[0].second)
         val ask = """{"v":1,"type":"kx","from":"nx12345678","pk":"x","rq":1}"""
         c.onBytes("aa", bytes(ask))
         assertEquals(1, s.sent.size, "sin tarjeta guardada no se contesta")

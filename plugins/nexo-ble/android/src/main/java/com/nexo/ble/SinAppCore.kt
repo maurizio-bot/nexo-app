@@ -12,7 +12,8 @@ import org.json.JSONObject
  * Esta clase es lo que hace el servicio con lo que llega por su propio servidor GATT cuando no hay app en el proceso. Es lo MISMO
  * que la app cerrada con el proceso vivo (closedReceive, ronda 2758), sin depender del plugin:
  *  - junta los trozos de cada enlace (texto JSON y trozos binarios, como PluginRx);
- *  - contesta el ping del vigilante del otro (pong nativo, 3009) y «quién soy» (kx con rq:1 → tarjeta guardada, 3012);
+ *  - contesta la prueba de vida del enlace (`lp` → `lpa` con `aw:0`: no hay app; fase 2 de Bluetooth, paso 2; antes el pong del ping
+ *    del vigilante, 3009) y «quién soy» (kx con rq:1 → tarjeta guardada, 3012);
  *  - un mensaje entero: al buzón (BgInbox, lo recoge la app al abrir), confirmación de entrega firmada (✓✓) y aviso;
  *  - confirmaciones: al buzón; primer trozo de algo largo o lo que llega por Jump para mí: solo aviso (el otro lo reenvía al abrir).
  * Sin Android: se prueba en JVM (SinAppCoreTest). El servidor GATT y los avisos de verdad están en BleSinApp.
@@ -20,7 +21,7 @@ import org.json.JSONObject
 class SinAppCore(private val me: String, private val sink: Sink, private val now: () -> Long = { System.currentTimeMillis() }) {
 
     interface Sink {
-        /** Manda un mensaje corto por el mismo enlace (pong, tarjeta, confirmación). */
+        /** Manda un mensaje corto por el mismo enlace (respuesta a la prueba de vida, tarjeta, confirmación). */
         fun send(link: String, json: String)
         /** Guarda en el buzón; false = lleno. */
         fun store(link: String, json: String): Boolean
@@ -133,7 +134,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
     private fun handle(link: String, json: String) {
         // 3321: los frames del puente a internet ('ig') pueden ser trozos de archivo (hasta ~70 KB)
         if (json.length < 6000 || (json.length < 80_000 && json.contains("\"type\":\"ig\""))) try { if (sink.heard(link, json)) return } catch (e: Throwable) { } // 3316: reenviado para otro: nada más
-        if (json.length < 400 && json.contains("\"ping\"")) pong(link, json)
+        // Paso 2: la prueba de vida del enlace la contesta siempre el nativo (aquí no hay app: `aw` 0) y no va al buzón ni al aviso
+        if (LinkLp.looksLike(json)) { lp(link, json); return }
         if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
         if (json.length < 6000 && json.contains("\"type\":\"kx\"") && json.contains("\"rq\":1") && forContact(json)) kx(link)
         val info = BgInbox.classify(json, me)
@@ -157,7 +159,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         }
     }
 
-    // Decisión del dueño 23-11 (12A, auditoría S-B8): el pong y la tarjeta «quién soy» llevan mi NEXO ID: solo a quien dice ser un contacto
+    // Decisión del dueño 23-11 (12A, auditoría S-B8): la tarjeta «quién soy» lleva mi NEXO ID: solo a quien dice ser un contacto
     // (con las claves ya cargadas; sin ellas, como antes, para no romper el vigilante de enlaces de un contacto de verdad)
     private fun forContact(json: String): Boolean {
         if (!sink.hasKeys()) return true
@@ -168,15 +170,10 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         } catch (e: Exception) { false }
     }
 
-    private fun pong(link: String, json: String) {
-        if (!forContact(json)) return
-        try {
-            val o = JSONObject(json)
-            if (o.optString("type") != "ping") return
-            val id = o.optString("pingId")
-            if (id.isEmpty() || id.length > 80) return
-            sink.send(link, JSONObject().put("v", 1).put("type", "pong").put("pingId", id).put("ts", now()).put("fromNexoId", me.lowercase()).put("nb", 1).toString())
-        } catch (e: Exception) { }
+    private fun lp(link: String, json: String) {
+        val p = LinkLp.read(json) ?: return
+        if (p.ack) return // sin la app nadie pregunta: una respuesta suelta no es de nada
+        sink.send(link, LinkLp.answer(p, me, false, sink.hasKeys()) { nx, fields -> sink.ackSign(nx, fields) })
     }
 
     private fun kx(link: String) {

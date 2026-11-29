@@ -39,7 +39,8 @@ class OutboxBleTest {
         val n = f.challenges.last { it.first == mac }.second
         return JSONObject().put("v", 1).put("type", "or").put("n", n).put("from", from).put("a", NetBg.ackMac(key, "or|$n|$from|$B")).toString()
     }
-    private fun ping(from: String) = """{"v":1,"type":"ping","pingId":"p1","ts":1,"fromNexoId":"$from","bf":1}"""
+    // lo que dice de quién es un enlace: la prueba de vida (`lp`, fase 2 de Bluetooth paso 2; antes el ping del vigilante de la app)
+    private fun ping(from: String) = """{"v":1,"type":"lp","id":"0000a001","fr":"$from"}"""
 
     @Test fun saleLoPendientePorElEnlaceQueLaAppIdentificoYNoSeMartilla() {
         val (bg, f, o) = rig("msg_1", "msg_2")
@@ -114,10 +115,10 @@ class OutboxBleTest {
     }
 
     @Test fun deQuienEsElEnlace() {
-        assertEquals(A, NetOutbox.linkNxOf(ping(A))); assertEquals(A, NetOutbox.linkNxOf("""{"type":"pong","fromNexoId":"${A.uppercase()}"}"""))
+        assertEquals(A, NetOutbox.linkNxOf(ping(A))); assertEquals(A, NetOutbox.linkNxOf("""{"type":"lpa","fr":"${A.uppercase()}"}"""))
         assertEquals(A, NetOutbox.linkNxOf("""{"v":1,"type":"kx","from":"$A","pk":"x"}""")); assertEquals(A, NetOutbox.linkNxOf(ack("m", A, null)))
         assertNull(NetOutbox.linkNxOf("""{"type":"chat","from":"$A","msgId":"m"}"""), "un mensaje puede venir de paso por un puente: no identifica el enlace")
-        assertNull(NetOutbox.linkNxOf("""{"type":"ping","fromNexoId":"alguien"}""")); assertNull(NetOutbox.linkNxOf("basura")); assertNull(NetOutbox.linkNxOf("{" + "x".repeat(7000)))
+        assertNull(NetOutbox.linkNxOf("""{"type":"lp","fr":"alguien"}""")); assertNull(NetOutbox.linkNxOf("""{"type":"ping","fromNexoId":"$A"}""")); assertNull(NetOutbox.linkNxOf("basura")); assertNull(NetOutbox.linkNxOf("{" + "x".repeat(7000)))
     }
 
     // 3A: quien contesta el reto (nativo del otro) solo lo hace si el que pregunta es su contacto

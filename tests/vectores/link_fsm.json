@@ -1,1230 +1,672 @@
 {
- "_": "Fase 2 de Bluetooth, paso 1: vectores comunes de la máquina del enlace por contacto. Los corren LinkFsmTest.kt (LinkFsm.kt) y tests/sim/linkvec.js (tests/sim/link_fsm.js). Cada paso: ev = [evento, argumentos…] (el último es la hora), emit = contactos avisados (en orden), snap = campos de la foto de cada contacto a esa hora (o a «at»).",
- "conf": {
-  "MTU_MIN": 23,
-  "NEAR_SEEN_MS": 120000,
-  "NEAR_DROP_MS": 60000
- },
+ "_": "Fase 2 de Bluetooth: vectores comunes de la máquina del enlace por contacto. Los corren LinkFsmTest.kt (LinkFsm.kt) y tests/sim/linkvec.js (tests/sim/link_fsm.js). Cada paso: ev = [evento, argumentos…] (el último es la hora), emit = contactos avisados (en orden), acts = lo demás que la máquina manda hacer («lp <dirección> <contacto o -> <id>», «cut <dirección> <motivo>»), wake = cuándo quiere que la despierten (0 = nunca), snap = campos de la foto de cada contacto a esa hora (o a «at»); en «lpTarget», ret = lo que devuelve. Se generan con tests/sim/linkvec_gen.js (semilla 0: los id de las preguntas son 00000001, 00000002…).",
+ "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"T_VERIFY_MS":6000,"T_QUIET_MS":15000,"LP_FAILS":2,"T_JUMP_MS":10000,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"LP_RTT_N":5},
+ "campos": ["nx","state","ready","link","role","mac","mtu","mtuExplicit","coded","near","seenAt","rssi","readySince","heardAt","links","all","awake","awakeAt","rttMs","lostWhy","lostAt","idFail"],
  "casos": [
   {
-   "nombre": "cliente: visto, llamar, conectar, MTU, suscripción = listo; cae y sigue cerca 60 s",
+   "nombre": "cliente: visto, llamar, conectar, MTU, suscripción = VERIFICANDO y sale la pregunta; con la respuesta, listo; cae y sigue cerca 60 s",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {
-     "ev": [
-      "seen",
-      "nxbbbbbbbb",
-      "AA:BB:CC:DD:EE:01",
-      -60,
-      false,
-      1000
-     ],
-     "emit": [],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "SIN_ENLACE",
-       "near": true,
-       "ready": false,
-       "link": null,
-       "mac": "aabbccddee01",
-       "rssi": -60,
-       "links": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "dial",
-      "AA:BB:CC:DD:EE:01",
-      "nxbbbbbbbb",
-      false,
-      2000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "CONECTANDO",
-       "link": "c:aabbccddee01",
-       "role": "c",
-       "ready": false,
-       "mtu": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "connected",
-      "c",
-      "AA:BB:CC:DD:EE:01",
-      2500
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "PREPARANDO",
-       "ready": false
-      }
-     }
-    },
-    {
-     "ev": [
-      "services",
-      "AA:BB:CC:DD:EE:01",
-      true,
-      2700
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "mtu",
-      "c",
-      "AA:BB:CC:DD:EE:01",
-      247,
-      2900
-     ],
-     "emit": [],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "PREPARANDO",
-       "mtu": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "subscribed",
-      "c",
-      "AA:BB:CC:DD:EE:01",
-      true,
-      3000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "LISTO",
-       "ready": true,
-       "link": "c:aabbccddee01",
-       "mtu": 247,
-       "mtuExplicit": false,
-       "readySince": 3000,
-       "links": 1
-      }
-     }
-    },
-    {
-     "ev": [
-      "subscribed",
-      "c",
-      "AA:BB:CC:DD:EE:01",
-      true,
-      3500
-     ],
-     "emit": [],
-     "snap": {
-      "nxbbbbbbbb": {
-       "readySince": 3000
-      }
-     }
-    },
-    {
-     "ev": [
-      "heard",
-      "c",
-      "aabbccddee01",
-      4000
-     ],
-     "emit": [],
-     "snap": {
-      "nxbbbbbbbb": {
-       "heardAt": 4000
-      }
-     }
-    },
-    {
-     "ev": [
-      "dropped",
-      "c",
-      "AA:BB:CC:DD:EE:01",
-      130000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "SIN_ENLACE",
-       "ready": false,
-       "near": true,
-       "links": 0,
-       "mtu": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "clock",
-      189999
-     ],
-     "emit": [],
-     "snap": {
-      "nxbbbbbbbb": {
-       "near": true
-      }
-     }
-    },
-    {
-     "ev": [
-      "clock",
-      190000
-     ],
-     "emit": [],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "SIN_ENLACE",
-       "near": false,
-       "seenAt": 0
-      }
-     }
-    }
+    {"ev":["seen","nxbbbbbbbb","AA:BB:CC:DD:EE:01",-60,false,1000],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":true,"ready":false,"link":null,"mac":"aabbccddee01","rssi":-60,"links":0}}},
+    {"ev":["dial","AA:BB:CC:DD:EE:01","nxbbbbbbbb",false,2000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"CONECTANDO","link":"c:aabbccddee01","role":"c","ready":false,"mtu":0}}},
+    {"ev":["connected","c","AA:BB:CC:DD:EE:01",2500],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"PREPARANDO","ready":false}}},
+    {"ev":["services","AA:BB:CC:DD:EE:01",true,2700],"emit":[],"acts":[],"wake":0},
+    {"ev":["mtu","c","AA:BB:CC:DD:EE:01",247,2900],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"PREPARANDO","mtu":0}}},
+    {"ev":["subscribed","c","AA:BB:CC:DD:EE:01",true,3000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee01 nxbbbbbbbb 00000001"],"wake":9000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","ready":false,"link":"c:aabbccddee01","mtu":0,"readySince":0,"links":1,"all":"c:aabbccddee01|VERIFICANDO|0|0"}}},
+    {"ev":["subscribed","c","AA:BB:CC:DD:EE:01",true,3500],"emit":[],"acts":[],"wake":9000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["lpTarget","AA:BB:CC:DD:EE:01","00000001"],"ret":"nxbbbbbbbb"},
+    {"ev":["lpTarget","AA:BB:CC:DD:EE:01","0000000f"],"ret":null},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:01","00000001","ok",true,3580],"emit":["nxbbbbbbbb"],"acts":[],"wake":18580,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"link":"c:aabbccddee01","mtu":247,"mtuExplicit":false,"readySince":3580,"links":1,"awake":true,"awakeAt":3580,"rttMs":580,"all":"c:aabbccddee01|LISTO|247|3580"}}},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:01","00000001","ok",true,3600],"emit":[],"acts":[],"wake":18580,"snap":{"nxbbbbbbbb":{"readySince":3580}}},
+    {"ev":["heard","c","aabbccddee01",4000],"emit":[],"acts":[],"wake":19000,"snap":{"nxbbbbbbbb":{"heardAt":4000}}},
+    {"ev":["dropped","c","AA:BB:CC:DD:EE:01",130000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"near":true,"links":0,"mtu":0,"lostWhy":""}}},
+    {"ev":["clock",189999],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"near":true}}},
+    {"ev":["clock",190000],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":false,"seenAt":0}}}
    ]
   },
   {
-   "nombre": "servidor: entra un anónimo sin negociar MTU (23 dicho en claro), se identifica, llega el MTU tarde, apaga la suscripción",
+   "nombre": "servidor: entra un anónimo sin negociar MTU (23 dicho en claro) y espera T_ANON antes de darse por listo; se identifica (otra prueba), llega el MTU tarde, apaga la suscripción",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {
-     "ev": [
-      "connected",
-      "s",
-      "11:22:33:44:55:66",
-      1000
-     ],
-     "emit": [
-      "a:112233445566"
-     ],
-     "snap": {
-      "a:112233445566": {
-       "state": "PREPARANDO",
-       "link": "s:112233445566",
-       "role": "s"
-      }
-     }
-    },
-    {
-     "ev": [
-      "subscribed",
-      "s",
-      "11:22:33:44:55:66",
-      true,
-      1500
-     ],
-     "emit": [
-      "a:112233445566"
-     ],
-     "snap": {
-      "a:112233445566": {
-       "state": "LISTO",
-       "ready": true,
-       "mtu": 23,
-       "mtuExplicit": true
-      }
-     }
-    },
-    {
-     "ev": [
-      "identified",
-      "11:22:33:44:55:66",
-      "NXCCCCCCCC",
-      2000
-     ],
-     "emit": [
-      "a:112233445566",
-      "nxcccccccc"
-     ],
-     "snap": {
-      "nxcccccccc": {
-       "state": "LISTO",
-       "link": "s:112233445566",
-       "mtu": 23,
-       "links": 1
-      },
-      "a:112233445566": {
-       "state": "SIN_ENLACE",
-       "links": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "identified",
-      "112233445566",
-      "nxcccccccc",
-      2050
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "mtu",
-      "s",
-      "11:22:33:44:55:66",
-      185,
-      2100
-     ],
-     "emit": [
-      "nxcccccccc"
-     ],
-     "snap": {
-      "nxcccccccc": {
-       "mtu": 185,
-       "mtuExplicit": false
-      }
-     }
-    },
-    {
-     "ev": [
-      "mtu",
-      "s",
-      "11:22:33:44:55:66",
-      5,
-      2200
-     ],
-     "emit": [],
-     "snap": {
-      "nxcccccccc": {
-       "mtu": 185
-      }
-     }
-    },
-    {
-     "ev": [
-      "subscribed",
-      "s",
-      "11:22:33:44:55:66",
-      false,
-      3000
-     ],
-     "emit": [
-      "nxcccccccc"
-     ],
-     "snap": {
-      "nxcccccccc": {
-       "state": "PREPARANDO",
-       "ready": false,
-       "mtu": 0
-      }
-     }
-    }
+    {"ev":["connected","s","11:22:33:44:55:66",1000],"emit":["a:112233445566"],"acts":[],"wake":0,"snap":{"a:112233445566":{"state":"PREPARANDO","link":"s:112233445566","role":"s"}}},
+    {"ev":["subscribed","s","11:22:33:44:55:66",true,1500],"emit":["a:112233445566"],"acts":[],"wake":1900,"snap":{"a:112233445566":{"state":"VERIFICANDO","ready":false,"mtu":0}}},
+    {"ev":["tick",1899],"emit":[],"acts":[],"wake":1900,"snap":{"a:112233445566":{"state":"VERIFICANDO"}}},
+    {"ev":["tick",1900],"emit":["a:112233445566"],"acts":[],"wake":16500,"snap":{"a:112233445566":{"state":"LISTO","ready":true,"mtu":23,"mtuExplicit":true,"readySince":1900}}},
+    {"ev":["identified","11:22:33:44:55:66","NXCCCCCCCC",2000],"emit":["a:112233445566","nxcccccccc"],"acts":["lp 112233445566 nxcccccccc 00000001"],"wake":8000,"snap":{"nxcccccccc":{"state":"VERIFICANDO","link":"s:112233445566","mtu":0,"links":1},"a:112233445566":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["identified","112233445566","nxcccccccc",2050],"emit":[],"acts":[],"wake":8000},
+    {"ev":["lpAck","112233445566","00000001","sinclave",false,2060],"emit":["nxcccccccc"],"acts":[],"wake":17060,"snap":{"nxcccccccc":{"state":"LISTO","mtu":23,"mtuExplicit":true,"readySince":2060,"awake":false}}},
+    {"ev":["mtu","s","11:22:33:44:55:66",185,2100],"emit":["nxcccccccc"],"acts":[],"wake":17060,"snap":{"nxcccccccc":{"mtu":185,"mtuExplicit":false}}},
+    {"ev":["mtu","s","11:22:33:44:55:66",5,2200],"emit":[],"acts":[],"wake":17060,"snap":{"nxcccccccc":{"mtu":185}}},
+    {"ev":["subscribed","s","11:22:33:44:55:66",false,3000],"emit":["nxcccccccc"],"acts":[],"wake":0,"snap":{"nxcccccccc":{"state":"PREPARANDO","ready":false,"mtu":0}}}
    ]
   },
   {
    "nombre": "dos enlaces listos del mismo contacto con el mismo MTU: manda aquel cuyo cliente es el NEXO ID menor (yo soy el menor: el mío)",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {
-     "ev": [
-      "dial",
-      "AA:AA:AA:AA:AA:01",
-      "nxbbbbbbbb",
-      false,
-      1000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "connected",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      1100
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "mtu",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      247,
-      1200
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "subscribed",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      true,
-      1300
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "connected",
-      "s",
-      "BB:BB:BB:BB:BB:02",
-      1400
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02"
-     ]
-    },
-    {
-     "ev": [
-      "mtu",
-      "s",
-      "BB:BB:BB:BB:BB:02",
-      247,
-      1500
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "subscribed",
-      "s",
-      "BB:BB:BB:BB:BB:02",
-      true,
-      1600
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02"
-     ]
-    },
-    {
-     "ev": [
-      "identified",
-      "BB:BB:BB:BB:BB:02",
-      "nxbbbbbbbb",
-      1700
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02",
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "LISTO",
-       "link": "c:aaaaaaaaaa01",
-       "links": 2,
-       "all": "c:aaaaaaaaaa01|LISTO|247|1300,s:bbbbbbbbbb02|LISTO|247|1600"
-      }
-     }
-    },
-    {
-     "ev": [
-      "mtu",
-      "s",
-      "BB:BB:BB:BB:BB:02",
-      517,
-      1800
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "link": "s:bbbbbbbbbb02",
-       "mtu": 517
-      }
-     }
-    },
-    {
-     "ev": [
-      "dropped",
-      "s",
-      "BB:BB:BB:BB:BB:02",
-      1900
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "LISTO",
-       "link": "c:aaaaaaaaaa01",
-       "mtu": 247,
-       "links": 1
-      }
-     }
-    }
+    {"ev":["dial","AA:AA:AA:AA:AA:01","nxbbbbbbbb",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["connected","c","AA:AA:AA:AA:AA:01",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["mtu","c","AA:AA:AA:AA:AA:01",247,1200],"emit":[],"acts":[],"wake":0},
+    {"ev":["subscribed","c","AA:AA:AA:AA:AA:01",true,1300],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":7300},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350},
+    {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":16350},
+    {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":16350},
+    {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
+    {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7650,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|VERIFICANDO|0|0"}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1700],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|LISTO|247|1700"}}},
+    {"ev":["mtu","s","BB:BB:BB:BB:BB:02",517,1800],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"link":"s:bbbbbbbbbb02","mtu":517}}},
+    {"ev":["dropped","s","BB:BB:BB:BB:BB:02",1900],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","mtu":247,"links":1}}}
    ]
   },
   {
    "nombre": "lo mismo siendo yo el NEXO ID mayor: manda el enlace que abrió el otro",
    "my": "nxzzzzzzzz",
    "pasos": [
-    {
-     "ev": [
-      "dial",
-      "AA:AA:AA:AA:AA:01",
-      "nxbbbbbbbb",
-      false,
-      1000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "connected",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      1100
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "mtu",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      247,
-      1200
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "subscribed",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      true,
-      1300
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "connected",
-      "s",
-      "BB:BB:BB:BB:BB:02",
-      1400
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02"
-     ]
-    },
-    {
-     "ev": [
-      "mtu",
-      "s",
-      "BB:BB:BB:BB:BB:02",
-      247,
-      1500
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "subscribed",
-      "s",
-      "BB:BB:BB:BB:BB:02",
-      true,
-      1600
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02"
-     ]
-    },
-    {
-     "ev": [
-      "identified",
-      "BB:BB:BB:BB:BB:02",
-      "nxbbbbbbbb",
-      1700
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02",
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "LISTO",
-       "link": "s:bbbbbbbbbb02",
-       "role": "s",
-       "links": 2
-      }
-     }
-    }
+    {"ev":["dial","AA:AA:AA:AA:AA:01","nxbbbbbbbb",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["connected","c","AA:AA:AA:AA:AA:01",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["mtu","c","AA:AA:AA:AA:AA:01",247,1200],"emit":[],"acts":[],"wake":0},
+    {"ev":["subscribed","c","AA:AA:AA:AA:AA:01",true,1300],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":7300},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350},
+    {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":16350},
+    {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":16350},
+    {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
+    {"ev":["identified","BB:BB:BB:BB:BB:02","nxbbbbbbbb",1700],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7700,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","role":"c","links":2}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1750],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb02","role":"s","links":2}}}
    ]
   },
   {
-   "nombre": "los dos papeles de UNA dirección: el eco de mi propia llamada en el servidor (sin suscripción) nunca es «listo»",
+   "nombre": "los dos papeles de UNA dirección: el eco de mi propia llamada en el servidor (sin suscripción) nunca es «listo»; la pregunta es de la dirección",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {
-     "ev": [
-      "dial",
-      "CC:CC:CC:CC:CC:03",
-      "nxdddddddd",
-      true,
-      1000
-     ],
-     "emit": [
-      "nxdddddddd"
-     ],
-     "snap": {
-      "nxdddddddd": {
-       "coded": true
-      }
-     }
-    },
-    {
-     "ev": [
-      "connected",
-      "c",
-      "CC:CC:CC:CC:CC:03",
-      1100
-     ],
-     "emit": [
-      "nxdddddddd"
-     ]
-    },
-    {
-     "ev": [
-      "connected",
-      "s",
-      "CC:CC:CC:CC:CC:03",
-      1150
-     ],
-     "emit": [
-      "nxdddddddd"
-     ],
-     "snap": {
-      "nxdddddddd": {
-       "state": "PREPARANDO",
-       "links": 2,
-       "all": "c:cccccccccc03|PREPARANDO|0|0,s:cccccccccc03|PREPARANDO|0|0"
-      }
-     }
-    },
-    {
-     "ev": [
-      "subscribed",
-      "c",
-      "CC:CC:CC:CC:CC:03",
-      true,
-      1300
-     ],
-     "emit": [
-      "nxdddddddd"
-     ],
-     "snap": {
-      "nxdddddddd": {
-       "state": "LISTO",
-       "link": "c:cccccccccc03",
-       "mtu": 23,
-       "mtuExplicit": true,
-       "all": "c:cccccccccc03|LISTO|23|1300,s:cccccccccc03|PREPARANDO|0|0"
-      }
-     }
-    },
-    {
-     "ev": [
-      "dropped",
-      "c",
-      "CC:CC:CC:CC:CC:03",
-      5000
-     ],
-     "emit": [
-      "nxdddddddd"
-     ],
-     "snap": {
-      "nxdddddddd": {
-       "state": "PREPARANDO",
-       "ready": false,
-       "link": "s:cccccccccc03",
-       "links": 1
-      }
-     }
-    },
-    {
-     "ev": [
-      "dropped",
-      "s",
-      "CC:CC:CC:CC:CC:03",
-      5100
-     ],
-     "emit": [
-      "nxdddddddd"
-     ],
-     "snap": {
-      "nxdddddddd": {
-       "state": "SIN_ENLACE",
-       "near": true
-      }
-     }
-    },
-    {
-     "ev": [
-      "dropped",
-      "s",
-      "CC:CC:CC:CC:CC:03",
-      5200
-     ],
-     "emit": []
-    }
+    {"ev":["dial","CC:CC:CC:CC:CC:03","nxdddddddd",true,1000],"emit":["nxdddddddd"],"acts":[],"wake":0,"snap":{"nxdddddddd":{"coded":true}}},
+    {"ev":["connected","c","CC:CC:CC:CC:CC:03",1100],"emit":["nxdddddddd"],"acts":[],"wake":0},
+    {"ev":["connected","s","CC:CC:CC:CC:CC:03",1150],"emit":["nxdddddddd"],"acts":[],"wake":0,"snap":{"nxdddddddd":{"state":"PREPARANDO","links":2,"all":"c:cccccccccc03|PREPARANDO|0|0,s:cccccccccc03|PREPARANDO|0|0"}}},
+    {"ev":["subscribed","c","CC:CC:CC:CC:CC:03",true,1300],"emit":["nxdddddddd"],"acts":["lp cccccccccc03 nxdddddddd 00000001"],"wake":7300,"snap":{"nxdddddddd":{"state":"VERIFICANDO","link":"s:cccccccccc03","all":"c:cccccccccc03|VERIFICANDO|0|0,s:cccccccccc03|PREPARANDO|0|0"}}},
+    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000001","ok",false,1340],"emit":["nxdddddddd"],"acts":[],"wake":16340,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","mtu":23,"mtuExplicit":true,"all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|PREPARANDO|0|0"}}},
+    {"ev":["subscribed","s","CC:CC:CC:CC:CC:03",true,2000],"emit":["nxdddddddd"],"acts":["lp cccccccccc03 nxdddddddd 00000002"],"wake":8000,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|VERIFICANDO|0|0"}}},
+    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000002","ok",false,2030],"emit":["nxdddddddd"],"acts":[],"wake":17030,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|LISTO|23|2030"}}},
+    {"ev":["dropped","c","CC:CC:CC:CC:CC:03",5000],"emit":["nxdddddddd"],"acts":[],"wake":17030,"snap":{"nxdddddddd":{"state":"LISTO","ready":true,"link":"s:cccccccccc03","links":1}}},
+    {"ev":["dropped","s","CC:CC:CC:CC:CC:03",5100],"emit":["nxdddddddd"],"acts":[],"wake":0,"snap":{"nxdddddddd":{"state":"SIN_ENLACE","near":true}}},
+    {"ev":["dropped","s","CC:CC:CC:CC:CC:03",5200],"emit":[],"acts":[],"wake":0}
    ]
   },
   {
-   "nombre": "Bluetooth apagado: todo a «sin enlace», nadie cerca y no se apunta ninguna llamada hasta que vuelve",
+   "nombre": "Bluetooth apagado: todo a «sin enlace», nadie cerca, ninguna pregunta en vuelo y no se apunta ninguna llamada hasta que vuelve",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {
-     "ev": [
-      "seen",
-      "nxbbbbbbbb",
-      "AA:AA:AA:AA:AA:01",
-      -70,
-      false,
-      900
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "dial",
-      "AA:AA:AA:AA:AA:01",
-      "",
-      false,
-      1000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "connected",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      1100
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "subscribed",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      true,
-      1200
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "connected",
-      "s",
-      "EE:EE:EE:EE:EE:05",
-      1300
-     ],
-     "emit": [
-      "a:eeeeeeeeee05"
-     ]
-    },
-    {
-     "ev": [
-      "btOff",
-      2000
-     ],
-     "emit": [
-      "a:eeeeeeeeee05",
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "SIN_ENLACE",
-       "near": false,
-       "links": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "dial",
-      "AA:AA:AA:AA:AA:01",
-      "nxbbbbbbbb",
-      false,
-      2100
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "connected",
-      "s",
-      "EE:EE:EE:EE:EE:05",
-      2200
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "btOn",
-      3000
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "dial",
-      "AA:AA:AA:AA:AA:01",
-      "nxbbbbbbbb",
-      false,
-      3100
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "CONECTANDO"
-      }
-     }
-    }
+    {"ev":["seen","nxbbbbbbbb","AA:AA:AA:AA:AA:01",-70,false,900],"emit":[],"acts":[],"wake":0},
+    {"ev":["dial","AA:AA:AA:AA:AA:01","",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["connected","c","AA:AA:AA:AA:AA:01",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["subscribed","c","AA:AA:AA:AA:AA:01",true,1200],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":7200},
+    {"ev":["connected","s","EE:EE:EE:EE:EE:05",1300],"emit":["a:eeeeeeeeee05"],"acts":[],"wake":7200},
+    {"ev":["btOff",2000],"emit":["a:eeeeeeeeee05","nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":false,"links":0}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,2050],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["tick",30000],"emit":[],"acts":[],"wake":0},
+    {"ev":["dial","AA:AA:AA:AA:AA:01","nxbbbbbbbb",false,2100],"emit":[],"acts":[],"wake":0},
+    {"ev":["connected","s","EE:EE:EE:EE:EE:05",2200],"emit":[],"acts":[],"wake":0},
+    {"ev":["btOn",3000],"emit":[],"acts":[],"wake":0},
+    {"ev":["dial","AA:AA:AA:AA:AA:01","nxbbbbbbbb",false,3100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"CONECTANDO"}}}
    ]
   },
   {
    "nombre": "una llamada que falla no deja al contacto «cerca»; un anónimo que se va se olvida con el reloj",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {
-     "ev": [
-      "dial",
-      "AA:AA:AA:AA:AA:01",
-      "nxbbbbbbbb",
-      false,
-      1000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "dropped",
-      "c",
-      "AA:AA:AA:AA:AA:01",
-      13000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "SIN_ENLACE",
-       "near": false
-      }
-     }
-    },
-    {
-     "ev": [
-      "connected",
-      "s",
-      "FF:FF:FF:FF:FF:06",
-      14000
-     ],
-     "emit": [
-      "a:ffffffffff06"
-     ]
-    },
-    {
-     "ev": [
-      "dropped",
-      "s",
-      "FF:FF:FF:FF:FF:06",
-      15000
-     ],
-     "emit": [
-      "a:ffffffffff06"
-     ],
-     "snap": {
-      "a:ffffffffff06": {
-       "near": true
-      }
-     }
-    },
-    {
-     "ev": [
-      "clock",
-      80000
-     ],
-     "emit": [],
-     "snap": {
-      "a:ffffffffff06": {
-       "near": false,
-       "links": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "mtu",
-      "s",
-      "FF:FF:FF:FF:FF:06",
-      247,
-      81000
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "subscribed",
-      "s",
-      "FF:FF:FF:FF:FF:06",
-      true,
-      81000
-     ],
-     "emit": []
-    }
+    {"ev":["dial","AA:AA:AA:AA:AA:01","nxbbbbbbbb",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["dropped","c","AA:AA:AA:AA:AA:01",13000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":false}}},
+    {"ev":["connected","s","FF:FF:FF:FF:FF:06",14000],"emit":["a:ffffffffff06"],"acts":[],"wake":0},
+    {"ev":["dropped","s","FF:FF:FF:FF:FF:06",15000],"emit":["a:ffffffffff06"],"acts":[],"wake":0,"snap":{"a:ffffffffff06":{"near":true}}},
+    {"ev":["clock",80000],"emit":[],"acts":[],"wake":0,"snap":{"a:ffffffffff06":{"near":false,"links":0}}},
+    {"ev":["mtu","s","FF:FF:FF:FF:FF:06",247,81000],"emit":[],"acts":[],"wake":0},
+    {"ev":["subscribed","s","FF:FF:FF:FF:FF:06",true,81000],"emit":[],"acts":[],"wake":0}
    ]
   },
   {
    "nombre": "la clave es UNA: la dirección con dos puntos, en mayúsculas o ya normalizada es el mismo enlace (el fallo del paso 0)",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {
-     "ev": [
-      "dial",
-      "aa:bb:cc:dd:ee:07",
-      "NxBbBbBbBb",
-      false,
-      1000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "connected",
-      "c",
-      "AABBCCDDEE07",
-      1100
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ]
-    },
-    {
-     "ev": [
-      "mtu",
-      "c",
-      "AA:BB:CC:DD:EE:07",
-      100,
-      1200
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "subscribed",
-      "c",
-      "aabbccddee07",
-      true,
-      1300
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "LISTO",
-       "link": "c:aabbccddee07",
-       "mac": "aabbccddee07",
-       "mtu": 100,
-       "links": 1
-      }
-     }
-    }
+    {"ev":["dial","aa:bb:cc:dd:ee:07","NxBbBbBbBb",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["connected","c","AABBCCDDEE07",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["mtu","c","AA:BB:CC:DD:EE:07",100,1200],"emit":[],"acts":[],"wake":0},
+    {"ev":["subscribed","c","aabbccddee07",true,1300],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee07 nxbbbbbbbb 00000001"],"wake":7300,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","link":"c:aabbccddee07","mac":"aabbccddee07","links":1}}},
+    {"ev":["lpAck","AA-BB-CC-DD-EE-07","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee07","mac":"aabbccddee07","mtu":100,"links":1}}}
    ]
   },
   {
-   "nombre": "sync: las tablas del plugin de una vez (llamando, conectado, MTU, suscrito, reconexión invisible, lo que no viene cayó)",
+   "nombre": "sync: las tablas del plugin de una vez (llamando, conectado, MTU, suscrito = sale la pregunta, reconexión invisible, lo que no viene cayó)",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {
-     "ev": [
-      "sync",
-      [
-       {
-        "mac": "AA:AA:AA:AA:AA:01",
-        "connected": false,
-        "subscribed": false,
-        "mtu": 0,
-        "coded": true,
-        "nx": "nxbbbbbbbb"
-       }
-      ],
-      [],
-      1000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "CONECTANDO",
-       "coded": true,
-       "link": "c:aaaaaaaaaa01"
-      }
-     }
-    },
-    {
-     "ev": [
-      "sync",
-      [
-       {
-        "mac": "AA:AA:AA:AA:AA:01",
-        "connected": false,
-        "subscribed": false,
-        "mtu": 0,
-        "coded": true,
-        "nx": ""
-       }
-      ],
-      [],
-      1500
-     ],
-     "emit": []
-    },
-    {
-     "ev": [
-      "sync",
-      [
-       {
-        "mac": "AA:AA:AA:AA:AA:01",
-        "connected": true,
-        "subscribed": false,
-        "mtu": 0,
-        "coded": true,
-        "nx": ""
-       }
-      ],
-      [
-       {
-        "mac": "BB:BB:BB:BB:BB:02",
-        "connected": true,
-        "subscribed": false,
-        "mtu": 0,
-        "coded": false,
-        "nx": ""
-       }
-      ],
-      2000
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02",
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "PREPARANDO"
-      },
-      "a:bbbbbbbbbb02": {
-       "state": "PREPARANDO"
-      }
-     }
-    },
-    {
-     "ev": [
-      "sync",
-      [
-       {
-        "mac": "AA:AA:AA:AA:AA:01",
-        "connected": true,
-        "subscribed": true,
-        "mtu": 247,
-        "coded": true,
-        "nx": ""
-       }
-      ],
-      [
-       {
-        "mac": "BB:BB:BB:BB:BB:02",
-        "connected": true,
-        "subscribed": true,
-        "mtu": 0,
-        "coded": false,
-        "nx": ""
-       }
-      ],
-      3000
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02",
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "LISTO",
-       "mtu": 247,
-       "readySince": 3000
-      },
-      "a:bbbbbbbbbb02": {
-       "state": "LISTO",
-       "mtu": 23,
-       "mtuExplicit": true
-      }
-     }
-    },
-    {
-     "ev": [
-      "sync",
-      [
-       {
-        "mac": "AA:AA:AA:AA:AA:01",
-        "connected": true,
-        "subscribed": true,
-        "mtu": 247,
-        "coded": true,
-        "nx": ""
-       }
-      ],
-      [
-       {
-        "mac": "BB:BB:BB:BB:BB:02",
-        "connected": true,
-        "subscribed": true,
-        "mtu": 0,
-        "coded": false,
-        "nx": ""
-       }
-      ],
-      3500
-     ],
-     "emit": [],
-     "snap": {
-      "nxbbbbbbbb": {
-       "readySince": 3000
-      }
-     }
-    },
-    {
-     "ev": [
-      "sync",
-      [
-       {
-        "mac": "AA:AA:AA:AA:AA:01",
-        "connected": true,
-        "subscribed": false,
-        "mtu": 0,
-        "coded": true,
-        "nx": ""
-       }
-      ],
-      [
-       {
-        "mac": "BB:BB:BB:BB:BB:02",
-        "connected": true,
-        "subscribed": true,
-        "mtu": 185,
-        "coded": false,
-        "nx": ""
-       }
-      ],
-      4000
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02",
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "PREPARANDO",
-       "ready": false,
-       "mtu": 0
-      },
-      "a:bbbbbbbbbb02": {
-       "mtu": 185,
-       "mtuExplicit": false
-      }
-     }
-    },
-    {
-     "ev": [
-      "sync",
-      [
-       {
-        "mac": "AA:AA:AA:AA:AA:01",
-        "connected": false,
-        "subscribed": false,
-        "mtu": 0,
-        "coded": false,
-        "nx": ""
-       }
-      ],
-      [],
-      5000
-     ],
-     "emit": [
-      "a:bbbbbbbbbb02",
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "CONECTANDO",
-       "near": true,
-       "coded": false
-      },
-      "a:bbbbbbbbbb02": {
-       "state": "SIN_ENLACE",
-       "near": true,
-       "links": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "sync",
-      [],
-      [],
-      6000
-     ],
-     "emit": [
-      "nxbbbbbbbb"
-     ],
-     "snap": {
-      "nxbbbbbbbb": {
-       "state": "SIN_ENLACE",
-       "links": 0
-      }
-     }
-    },
-    {
-     "ev": [
-      "setMy",
-      "nxzzzzzzzz",
-      6100
-     ],
-     "emit": []
-    }
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":false,"subscribed":false,"mtu":247,"coded":true,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"CONECTANDO","coded":true,"link":"c:aaaaaaaaaa01"}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":false,"subscribed":false,"mtu":247,"coded":true,"nx":""}],[],1500],"emit":[],"acts":[],"wake":0},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":true,"subscribed":false,"mtu":247,"coded":true,"nx":""}],[{"mac":"BB:BB:BB:BB:BB:02","connected":true,"subscribed":false,"mtu":247,"coded":false,"nx":""}],2000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"PREPARANDO"},"a:bbbbbbbbbb02":{"state":"PREPARANDO"}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":true,"subscribed":true,"mtu":247,"coded":true,"nx":""}],[{"mac":"BB:BB:BB:BB:BB:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],3000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":3400,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","mtu":0},"a:bbbbbbbbbb02":{"state":"VERIFICANDO","mtu":0}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,3100],"emit":["nxbbbbbbbb"],"acts":[],"wake":3400,"snap":{"nxbbbbbbbb":{"state":"LISTO","mtu":247,"readySince":3100}}},
+    {"ev":["tick",3400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":18000,"snap":{"a:bbbbbbbbbb02":{"state":"LISTO","mtu":247,"mtuExplicit":false,"readySince":3400}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":true,"subscribed":true,"mtu":247,"coded":true,"nx":""}],[{"mac":"BB:BB:BB:BB:BB:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],3500],"emit":[],"acts":[],"wake":18000,"snap":{"nxbbbbbbbb":{"readySince":3100}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":true,"subscribed":false,"mtu":247,"coded":true,"nx":""}],[{"mac":"BB:BB:BB:BB:BB:02","connected":true,"subscribed":true,"mtu":185,"coded":false,"nx":""}],4000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":[],"wake":18000,"snap":{"nxbbbbbbbb":{"state":"PREPARANDO","ready":false,"mtu":0},"a:bbbbbbbbbb02":{"mtu":185,"mtuExplicit":false}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":false,"subscribed":false,"mtu":247,"coded":false,"nx":""}],[],5000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"CONECTANDO","near":true,"coded":false},"a:bbbbbbbbbb02":{"state":"SIN_ENLACE","near":true,"links":0}}},
+    {"ev":["sync",[],[],6000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["setMy","nxzzzzzzzz",6100],"emit":[],"acts":[],"wake":0}
+   ]
+  },
+  {
+   "nombre": "S2: la app del otro dormida 30 min (su nativo contesta aw:0): listo todo el rato, una pregunta cada 15 s callados, ni un corte",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["tick",16099],"emit":[],"acts":[],"wake":16100},
+    {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":true,"lostWhy":""}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000002","ok",false,16160],"emit":["nxbbbbbbbb"],"acts":[],"wake":31160,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":false,"lostWhy":"","awakeAt":16160,"rttMs":100,"readySince":1100}}},
+    {"ev":["tick",31159],"emit":[],"acts":[],"wake":31160},
+    {"ev":["tick",31160],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":37160},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",false,31220],"emit":[],"acts":[],"wake":46220},
+    {"ev":["tick",46219],"emit":[],"acts":[],"wake":46220},
+    {"ev":["tick",46220],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":52220},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",false,46280],"emit":[],"acts":[],"wake":61280},
+    {"ev":["tick",61279],"emit":[],"acts":[],"wake":61280},
+    {"ev":["tick",61280],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":67280},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000005","ok",false,61340],"emit":[],"acts":[],"wake":76340},
+    {"ev":["tick",76339],"emit":[],"acts":[],"wake":76340},
+    {"ev":["tick",76340],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":82340},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000006","ok",false,76400],"emit":[],"acts":[],"wake":91400},
+    {"ev":["tick",91399],"emit":[],"acts":[],"wake":91400},
+    {"ev":["tick",91400],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":97400},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000007","ok",false,91460],"emit":[],"acts":[],"wake":106460},
+    {"ev":["tick",106459],"emit":[],"acts":[],"wake":106460},
+    {"ev":["tick",106460],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000008"],"wake":112460},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000008","ok",false,106520],"emit":[],"acts":[],"wake":121520},
+    {"ev":["tick",121519],"emit":[],"acts":[],"wake":121520},
+    {"ev":["tick",121520],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000009"],"wake":127520},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000009","ok",false,121580],"emit":[],"acts":[],"wake":136580},
+    {"ev":["tick",136579],"emit":[],"acts":[],"wake":136580},
+    {"ev":["tick",136580],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000000a"],"wake":142580},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000000a","ok",false,136640],"emit":[],"acts":[],"wake":151640},
+    {"ev":["tick",151639],"emit":[],"acts":[],"wake":151640},
+    {"ev":["tick",151640],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000000b"],"wake":157640},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000000b","ok",false,151700],"emit":[],"acts":[],"wake":166700},
+    {"ev":["tick",166699],"emit":[],"acts":[],"wake":166700},
+    {"ev":["tick",166700],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000000c"],"wake":172700},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000000c","ok",false,166760],"emit":[],"acts":[],"wake":181760},
+    {"ev":["tick",181759],"emit":[],"acts":[],"wake":181760},
+    {"ev":["tick",181760],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000000d"],"wake":187760},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000000d","ok",false,181820],"emit":[],"acts":[],"wake":196820},
+    {"ev":["tick",196819],"emit":[],"acts":[],"wake":196820},
+    {"ev":["tick",196820],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000000e"],"wake":202820},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000000e","ok",false,196880],"emit":[],"acts":[],"wake":211880},
+    {"ev":["tick",211879],"emit":[],"acts":[],"wake":211880},
+    {"ev":["tick",211880],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000000f"],"wake":217880},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000000f","ok",false,211940],"emit":[],"acts":[],"wake":226940},
+    {"ev":["tick",226939],"emit":[],"acts":[],"wake":226940},
+    {"ev":["tick",226940],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000010"],"wake":232940},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000010","ok",false,227000],"emit":[],"acts":[],"wake":242000},
+    {"ev":["tick",241999],"emit":[],"acts":[],"wake":242000},
+    {"ev":["tick",242000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000011"],"wake":248000},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000011","ok",false,242060],"emit":[],"acts":[],"wake":257060},
+    {"ev":["tick",257059],"emit":[],"acts":[],"wake":257060},
+    {"ev":["tick",257060],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000012"],"wake":263060},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000012","ok",false,257120],"emit":[],"acts":[],"wake":272120},
+    {"ev":["tick",272119],"emit":[],"acts":[],"wake":272120},
+    {"ev":["tick",272120],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000013"],"wake":278120},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000013","ok",false,272180],"emit":[],"acts":[],"wake":287180},
+    {"ev":["tick",287179],"emit":[],"acts":[],"wake":287180},
+    {"ev":["tick",287180],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000014"],"wake":293180},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000014","ok",false,287240],"emit":[],"acts":[],"wake":302240},
+    {"ev":["tick",302239],"emit":[],"acts":[],"wake":302240},
+    {"ev":["tick",302240],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000015"],"wake":308240},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000015","ok",false,302300],"emit":[],"acts":[],"wake":317300},
+    {"ev":["tick",317299],"emit":[],"acts":[],"wake":317300},
+    {"ev":["tick",317300],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000016"],"wake":323300},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000016","ok",false,317360],"emit":[],"acts":[],"wake":332360},
+    {"ev":["tick",332359],"emit":[],"acts":[],"wake":332360},
+    {"ev":["tick",332360],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000017"],"wake":338360},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000017","ok",false,332420],"emit":[],"acts":[],"wake":347420},
+    {"ev":["tick",347419],"emit":[],"acts":[],"wake":347420},
+    {"ev":["tick",347420],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000018"],"wake":353420},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000018","ok",false,347480],"emit":[],"acts":[],"wake":362480},
+    {"ev":["tick",362479],"emit":[],"acts":[],"wake":362480},
+    {"ev":["tick",362480],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000019"],"wake":368480},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000019","ok",false,362540],"emit":[],"acts":[],"wake":377540},
+    {"ev":["tick",377539],"emit":[],"acts":[],"wake":377540},
+    {"ev":["tick",377540],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000001a"],"wake":383540},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000001a","ok",false,377600],"emit":[],"acts":[],"wake":392600},
+    {"ev":["tick",392599],"emit":[],"acts":[],"wake":392600},
+    {"ev":["tick",392600],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000001b"],"wake":398600},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000001b","ok",false,392660],"emit":[],"acts":[],"wake":407660},
+    {"ev":["tick",407659],"emit":[],"acts":[],"wake":407660},
+    {"ev":["tick",407660],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000001c"],"wake":413660},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000001c","ok",false,407720],"emit":[],"acts":[],"wake":422720},
+    {"ev":["tick",422719],"emit":[],"acts":[],"wake":422720},
+    {"ev":["tick",422720],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000001d"],"wake":428720},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000001d","ok",false,422780],"emit":[],"acts":[],"wake":437780},
+    {"ev":["tick",437779],"emit":[],"acts":[],"wake":437780},
+    {"ev":["tick",437780],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000001e"],"wake":443780},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000001e","ok",false,437840],"emit":[],"acts":[],"wake":452840},
+    {"ev":["tick",452839],"emit":[],"acts":[],"wake":452840},
+    {"ev":["tick",452840],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000001f"],"wake":458840},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000001f","ok",false,452900],"emit":[],"acts":[],"wake":467900},
+    {"ev":["tick",467899],"emit":[],"acts":[],"wake":467900},
+    {"ev":["tick",467900],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000020"],"wake":473900},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000020","ok",false,467960],"emit":[],"acts":[],"wake":482960},
+    {"ev":["tick",482959],"emit":[],"acts":[],"wake":482960},
+    {"ev":["tick",482960],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000021"],"wake":488960},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000021","ok",false,483020],"emit":[],"acts":[],"wake":498020},
+    {"ev":["tick",498019],"emit":[],"acts":[],"wake":498020},
+    {"ev":["tick",498020],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000022"],"wake":504020},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000022","ok",false,498080],"emit":[],"acts":[],"wake":513080},
+    {"ev":["tick",513079],"emit":[],"acts":[],"wake":513080},
+    {"ev":["tick",513080],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000023"],"wake":519080},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000023","ok",false,513140],"emit":[],"acts":[],"wake":528140},
+    {"ev":["tick",528139],"emit":[],"acts":[],"wake":528140},
+    {"ev":["tick",528140],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000024"],"wake":534140},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000024","ok",false,528200],"emit":[],"acts":[],"wake":543200},
+    {"ev":["tick",543199],"emit":[],"acts":[],"wake":543200},
+    {"ev":["tick",543200],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000025"],"wake":549200},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000025","ok",false,543260],"emit":[],"acts":[],"wake":558260},
+    {"ev":["tick",558259],"emit":[],"acts":[],"wake":558260},
+    {"ev":["tick",558260],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000026"],"wake":564260},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000026","ok",false,558320],"emit":[],"acts":[],"wake":573320},
+    {"ev":["tick",573319],"emit":[],"acts":[],"wake":573320},
+    {"ev":["tick",573320],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000027"],"wake":579320},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000027","ok",false,573380],"emit":[],"acts":[],"wake":588380},
+    {"ev":["tick",588379],"emit":[],"acts":[],"wake":588380},
+    {"ev":["tick",588380],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000028"],"wake":594380},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000028","ok",false,588440],"emit":[],"acts":[],"wake":603440},
+    {"ev":["tick",603439],"emit":[],"acts":[],"wake":603440},
+    {"ev":["tick",603440],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000029"],"wake":609440},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000029","ok",false,603500],"emit":[],"acts":[],"wake":618500},
+    {"ev":["tick",618499],"emit":[],"acts":[],"wake":618500},
+    {"ev":["tick",618500],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000002a"],"wake":624500},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000002a","ok",false,618560],"emit":[],"acts":[],"wake":633560},
+    {"ev":["tick",633559],"emit":[],"acts":[],"wake":633560},
+    {"ev":["tick",633560],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000002b"],"wake":639560},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000002b","ok",false,633620],"emit":[],"acts":[],"wake":648620},
+    {"ev":["tick",648619],"emit":[],"acts":[],"wake":648620},
+    {"ev":["tick",648620],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000002c"],"wake":654620},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000002c","ok",false,648680],"emit":[],"acts":[],"wake":663680},
+    {"ev":["tick",663679],"emit":[],"acts":[],"wake":663680},
+    {"ev":["tick",663680],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000002d"],"wake":669680},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000002d","ok",false,663740],"emit":[],"acts":[],"wake":678740},
+    {"ev":["tick",678739],"emit":[],"acts":[],"wake":678740},
+    {"ev":["tick",678740],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000002e"],"wake":684740},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000002e","ok",false,678800],"emit":[],"acts":[],"wake":693800},
+    {"ev":["tick",693799],"emit":[],"acts":[],"wake":693800},
+    {"ev":["tick",693800],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000002f"],"wake":699800},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000002f","ok",false,693860],"emit":[],"acts":[],"wake":708860},
+    {"ev":["tick",708859],"emit":[],"acts":[],"wake":708860},
+    {"ev":["tick",708860],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000030"],"wake":714860},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000030","ok",false,708920],"emit":[],"acts":[],"wake":723920},
+    {"ev":["tick",723919],"emit":[],"acts":[],"wake":723920},
+    {"ev":["tick",723920],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000031"],"wake":729920},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000031","ok",false,723980],"emit":[],"acts":[],"wake":738980},
+    {"ev":["tick",738979],"emit":[],"acts":[],"wake":738980},
+    {"ev":["tick",738980],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000032"],"wake":744980},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000032","ok",false,739040],"emit":[],"acts":[],"wake":754040},
+    {"ev":["tick",754039],"emit":[],"acts":[],"wake":754040},
+    {"ev":["tick",754040],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000033"],"wake":760040},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000033","ok",false,754100],"emit":[],"acts":[],"wake":769100},
+    {"ev":["tick",769099],"emit":[],"acts":[],"wake":769100},
+    {"ev":["tick",769100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000034"],"wake":775100},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000034","ok",false,769160],"emit":[],"acts":[],"wake":784160},
+    {"ev":["tick",784159],"emit":[],"acts":[],"wake":784160},
+    {"ev":["tick",784160],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000035"],"wake":790160},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000035","ok",false,784220],"emit":[],"acts":[],"wake":799220},
+    {"ev":["tick",799219],"emit":[],"acts":[],"wake":799220},
+    {"ev":["tick",799220],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000036"],"wake":805220},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000036","ok",false,799280],"emit":[],"acts":[],"wake":814280},
+    {"ev":["tick",814279],"emit":[],"acts":[],"wake":814280},
+    {"ev":["tick",814280],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000037"],"wake":820280},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000037","ok",false,814340],"emit":[],"acts":[],"wake":829340},
+    {"ev":["tick",829339],"emit":[],"acts":[],"wake":829340},
+    {"ev":["tick",829340],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000038"],"wake":835340},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000038","ok",false,829400],"emit":[],"acts":[],"wake":844400},
+    {"ev":["tick",844399],"emit":[],"acts":[],"wake":844400},
+    {"ev":["tick",844400],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000039"],"wake":850400},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000039","ok",false,844460],"emit":[],"acts":[],"wake":859460},
+    {"ev":["tick",859459],"emit":[],"acts":[],"wake":859460},
+    {"ev":["tick",859460],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000003a"],"wake":865460},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000003a","ok",false,859520],"emit":[],"acts":[],"wake":874520},
+    {"ev":["tick",874519],"emit":[],"acts":[],"wake":874520},
+    {"ev":["tick",874520],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000003b"],"wake":880520},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000003b","ok",false,874580],"emit":[],"acts":[],"wake":889580},
+    {"ev":["tick",889579],"emit":[],"acts":[],"wake":889580},
+    {"ev":["tick",889580],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000003c"],"wake":895580},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000003c","ok",false,889640],"emit":[],"acts":[],"wake":904640},
+    {"ev":["tick",904639],"emit":[],"acts":[],"wake":904640},
+    {"ev":["tick",904640],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000003d"],"wake":910640},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000003d","ok",false,904700],"emit":[],"acts":[],"wake":919700},
+    {"ev":["tick",919699],"emit":[],"acts":[],"wake":919700},
+    {"ev":["tick",919700],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000003e"],"wake":925700},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000003e","ok",false,919760],"emit":[],"acts":[],"wake":934760},
+    {"ev":["tick",934759],"emit":[],"acts":[],"wake":934760},
+    {"ev":["tick",934760],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000003f"],"wake":940760},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000003f","ok",false,934820],"emit":[],"acts":[],"wake":949820},
+    {"ev":["tick",949819],"emit":[],"acts":[],"wake":949820},
+    {"ev":["tick",949820],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000040"],"wake":955820},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000040","ok",false,949880],"emit":[],"acts":[],"wake":964880},
+    {"ev":["tick",964879],"emit":[],"acts":[],"wake":964880},
+    {"ev":["tick",964880],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000041"],"wake":970880},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000041","ok",false,964940],"emit":[],"acts":[],"wake":979940},
+    {"ev":["tick",979939],"emit":[],"acts":[],"wake":979940},
+    {"ev":["tick",979940],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000042"],"wake":985940},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000042","ok",false,980000],"emit":[],"acts":[],"wake":995000},
+    {"ev":["tick",994999],"emit":[],"acts":[],"wake":995000},
+    {"ev":["tick",995000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000043"],"wake":1001000},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000043","ok",false,995060],"emit":[],"acts":[],"wake":1010060},
+    {"ev":["tick",1010059],"emit":[],"acts":[],"wake":1010060},
+    {"ev":["tick",1010060],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000044"],"wake":1016060},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000044","ok",false,1010120],"emit":[],"acts":[],"wake":1025120},
+    {"ev":["tick",1025119],"emit":[],"acts":[],"wake":1025120},
+    {"ev":["tick",1025120],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000045"],"wake":1031120},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000045","ok",false,1025180],"emit":[],"acts":[],"wake":1040180},
+    {"ev":["tick",1040179],"emit":[],"acts":[],"wake":1040180},
+    {"ev":["tick",1040180],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000046"],"wake":1046180},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000046","ok",false,1040240],"emit":[],"acts":[],"wake":1055240},
+    {"ev":["tick",1055239],"emit":[],"acts":[],"wake":1055240},
+    {"ev":["tick",1055240],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000047"],"wake":1061240},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000047","ok",false,1055300],"emit":[],"acts":[],"wake":1070300},
+    {"ev":["tick",1070299],"emit":[],"acts":[],"wake":1070300},
+    {"ev":["tick",1070300],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000048"],"wake":1076300},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000048","ok",false,1070360],"emit":[],"acts":[],"wake":1085360},
+    {"ev":["tick",1085359],"emit":[],"acts":[],"wake":1085360},
+    {"ev":["tick",1085360],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000049"],"wake":1091360},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000049","ok",false,1085420],"emit":[],"acts":[],"wake":1100420},
+    {"ev":["tick",1100419],"emit":[],"acts":[],"wake":1100420},
+    {"ev":["tick",1100420],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000004a"],"wake":1106420},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000004a","ok",false,1100480],"emit":[],"acts":[],"wake":1115480},
+    {"ev":["tick",1115479],"emit":[],"acts":[],"wake":1115480},
+    {"ev":["tick",1115480],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000004b"],"wake":1121480},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000004b","ok",false,1115540],"emit":[],"acts":[],"wake":1130540},
+    {"ev":["tick",1130539],"emit":[],"acts":[],"wake":1130540},
+    {"ev":["tick",1130540],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000004c"],"wake":1136540},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000004c","ok",false,1130600],"emit":[],"acts":[],"wake":1145600},
+    {"ev":["tick",1145599],"emit":[],"acts":[],"wake":1145600},
+    {"ev":["tick",1145600],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000004d"],"wake":1151600},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000004d","ok",false,1145660],"emit":[],"acts":[],"wake":1160660},
+    {"ev":["tick",1160659],"emit":[],"acts":[],"wake":1160660},
+    {"ev":["tick",1160660],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000004e"],"wake":1166660},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000004e","ok",false,1160720],"emit":[],"acts":[],"wake":1175720},
+    {"ev":["tick",1175719],"emit":[],"acts":[],"wake":1175720},
+    {"ev":["tick",1175720],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000004f"],"wake":1181720},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000004f","ok",false,1175780],"emit":[],"acts":[],"wake":1190780},
+    {"ev":["tick",1190779],"emit":[],"acts":[],"wake":1190780},
+    {"ev":["tick",1190780],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000050"],"wake":1196780},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000050","ok",false,1190840],"emit":[],"acts":[],"wake":1205840},
+    {"ev":["tick",1205839],"emit":[],"acts":[],"wake":1205840},
+    {"ev":["tick",1205840],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000051"],"wake":1211840},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000051","ok",false,1205900],"emit":[],"acts":[],"wake":1220900},
+    {"ev":["tick",1220899],"emit":[],"acts":[],"wake":1220900},
+    {"ev":["tick",1220900],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000052"],"wake":1226900},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000052","ok",false,1220960],"emit":[],"acts":[],"wake":1235960},
+    {"ev":["tick",1235959],"emit":[],"acts":[],"wake":1235960},
+    {"ev":["tick",1235960],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000053"],"wake":1241960},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000053","ok",false,1236020],"emit":[],"acts":[],"wake":1251020},
+    {"ev":["tick",1251019],"emit":[],"acts":[],"wake":1251020},
+    {"ev":["tick",1251020],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000054"],"wake":1257020},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000054","ok",false,1251080],"emit":[],"acts":[],"wake":1266080},
+    {"ev":["tick",1266079],"emit":[],"acts":[],"wake":1266080},
+    {"ev":["tick",1266080],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000055"],"wake":1272080},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000055","ok",false,1266140],"emit":[],"acts":[],"wake":1281140},
+    {"ev":["tick",1281139],"emit":[],"acts":[],"wake":1281140},
+    {"ev":["tick",1281140],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000056"],"wake":1287140},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000056","ok",false,1281200],"emit":[],"acts":[],"wake":1296200},
+    {"ev":["tick",1296199],"emit":[],"acts":[],"wake":1296200},
+    {"ev":["tick",1296200],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000057"],"wake":1302200},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000057","ok",false,1296260],"emit":[],"acts":[],"wake":1311260},
+    {"ev":["tick",1311259],"emit":[],"acts":[],"wake":1311260},
+    {"ev":["tick",1311260],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000058"],"wake":1317260},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000058","ok",false,1311320],"emit":[],"acts":[],"wake":1326320},
+    {"ev":["tick",1326319],"emit":[],"acts":[],"wake":1326320},
+    {"ev":["tick",1326320],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000059"],"wake":1332320},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000059","ok",false,1326380],"emit":[],"acts":[],"wake":1341380},
+    {"ev":["tick",1341379],"emit":[],"acts":[],"wake":1341380},
+    {"ev":["tick",1341380],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000005a"],"wake":1347380},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000005a","ok",false,1341440],"emit":[],"acts":[],"wake":1356440},
+    {"ev":["tick",1356439],"emit":[],"acts":[],"wake":1356440},
+    {"ev":["tick",1356440],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000005b"],"wake":1362440},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000005b","ok",false,1356500],"emit":[],"acts":[],"wake":1371500},
+    {"ev":["tick",1371499],"emit":[],"acts":[],"wake":1371500},
+    {"ev":["tick",1371500],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000005c"],"wake":1377500},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000005c","ok",false,1371560],"emit":[],"acts":[],"wake":1386560},
+    {"ev":["tick",1386559],"emit":[],"acts":[],"wake":1386560},
+    {"ev":["tick",1386560],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000005d"],"wake":1392560},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000005d","ok",false,1386620],"emit":[],"acts":[],"wake":1401620},
+    {"ev":["tick",1401619],"emit":[],"acts":[],"wake":1401620},
+    {"ev":["tick",1401620],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000005e"],"wake":1407620},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000005e","ok",false,1401680],"emit":[],"acts":[],"wake":1416680},
+    {"ev":["tick",1416679],"emit":[],"acts":[],"wake":1416680},
+    {"ev":["tick",1416680],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000005f"],"wake":1422680},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000005f","ok",false,1416740],"emit":[],"acts":[],"wake":1431740},
+    {"ev":["tick",1431739],"emit":[],"acts":[],"wake":1431740},
+    {"ev":["tick",1431740],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000060"],"wake":1437740},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000060","ok",false,1431800],"emit":[],"acts":[],"wake":1446800},
+    {"ev":["tick",1446799],"emit":[],"acts":[],"wake":1446800},
+    {"ev":["tick",1446800],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000061"],"wake":1452800},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000061","ok",false,1446860],"emit":[],"acts":[],"wake":1461860},
+    {"ev":["tick",1461859],"emit":[],"acts":[],"wake":1461860},
+    {"ev":["tick",1461860],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000062"],"wake":1467860},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000062","ok",false,1461920],"emit":[],"acts":[],"wake":1476920},
+    {"ev":["tick",1476919],"emit":[],"acts":[],"wake":1476920},
+    {"ev":["tick",1476920],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000063"],"wake":1482920},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000063","ok",false,1476980],"emit":[],"acts":[],"wake":1491980},
+    {"ev":["tick",1491979],"emit":[],"acts":[],"wake":1491980},
+    {"ev":["tick",1491980],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000064"],"wake":1497980},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000064","ok",false,1492040],"emit":[],"acts":[],"wake":1507040},
+    {"ev":["tick",1507039],"emit":[],"acts":[],"wake":1507040},
+    {"ev":["tick",1507040],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000065"],"wake":1513040},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000065","ok",false,1507100],"emit":[],"acts":[],"wake":1522100},
+    {"ev":["tick",1522099],"emit":[],"acts":[],"wake":1522100},
+    {"ev":["tick",1522100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000066"],"wake":1528100},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000066","ok",false,1522160],"emit":[],"acts":[],"wake":1537160},
+    {"ev":["tick",1537159],"emit":[],"acts":[],"wake":1537160},
+    {"ev":["tick",1537160],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000067"],"wake":1543160},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000067","ok",false,1537220],"emit":[],"acts":[],"wake":1552220},
+    {"ev":["tick",1552219],"emit":[],"acts":[],"wake":1552220},
+    {"ev":["tick",1552220],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000068"],"wake":1558220},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000068","ok",false,1552280],"emit":[],"acts":[],"wake":1567280},
+    {"ev":["tick",1567279],"emit":[],"acts":[],"wake":1567280},
+    {"ev":["tick",1567280],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000069"],"wake":1573280},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000069","ok",false,1567340],"emit":[],"acts":[],"wake":1582340},
+    {"ev":["tick",1582339],"emit":[],"acts":[],"wake":1582340},
+    {"ev":["tick",1582340],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000006a"],"wake":1588340},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000006a","ok",false,1582400],"emit":[],"acts":[],"wake":1597400},
+    {"ev":["tick",1597399],"emit":[],"acts":[],"wake":1597400},
+    {"ev":["tick",1597400],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000006b"],"wake":1603400},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000006b","ok",false,1597460],"emit":[],"acts":[],"wake":1612460},
+    {"ev":["tick",1612459],"emit":[],"acts":[],"wake":1612460},
+    {"ev":["tick",1612460],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000006c"],"wake":1618460},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000006c","ok",false,1612520],"emit":[],"acts":[],"wake":1627520},
+    {"ev":["tick",1627519],"emit":[],"acts":[],"wake":1627520},
+    {"ev":["tick",1627520],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000006d"],"wake":1633520},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000006d","ok",false,1627580],"emit":[],"acts":[],"wake":1642580},
+    {"ev":["tick",1642579],"emit":[],"acts":[],"wake":1642580},
+    {"ev":["tick",1642580],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000006e"],"wake":1648580},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000006e","ok",false,1642640],"emit":[],"acts":[],"wake":1657640},
+    {"ev":["tick",1657639],"emit":[],"acts":[],"wake":1657640},
+    {"ev":["tick",1657640],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000006f"],"wake":1663640},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","0000006f","ok",false,1657700],"emit":[],"acts":[],"wake":1672700},
+    {"ev":["tick",1672699],"emit":[],"acts":[],"wake":1672700},
+    {"ev":["tick",1672700],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000070"],"wake":1678700},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000070","ok",false,1672760],"emit":[],"acts":[],"wake":1687760},
+    {"ev":["tick",1687759],"emit":[],"acts":[],"wake":1687760},
+    {"ev":["tick",1687760],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000071"],"wake":1693760},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000071","ok",false,1687820],"emit":[],"acts":[],"wake":1702820},
+    {"ev":["tick",1702819],"emit":[],"acts":[],"wake":1702820},
+    {"ev":["tick",1702820],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000072"],"wake":1708820},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000072","ok",false,1702880],"emit":[],"acts":[],"wake":1717880},
+    {"ev":["tick",1717879],"emit":[],"acts":[],"wake":1717880},
+    {"ev":["tick",1717880],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000073"],"wake":1723880},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000073","ok",false,1717940],"emit":[],"acts":[],"wake":1732940},
+    {"ev":["tick",1732939],"emit":[],"acts":[],"wake":1732940},
+    {"ev":["tick",1732940],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000074"],"wake":1738940},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000074","ok",false,1733000],"emit":[],"acts":[],"wake":1748000},
+    {"ev":["tick",1747999],"emit":[],"acts":[],"wake":1748000},
+    {"ev":["tick",1748000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000075"],"wake":1754000},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000075","ok",false,1748060],"emit":[],"acts":[],"wake":1763060},
+    {"ev":["tick",1763059],"emit":[],"acts":[],"wake":1763060},
+    {"ev":["tick",1763060],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000076"],"wake":1769060},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000076","ok",false,1763120],"emit":[],"acts":[],"wake":1778120},
+    {"ev":["tick",1778119],"emit":[],"acts":[],"wake":1778120},
+    {"ev":["tick",1778120],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000077"],"wake":1784120},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000077","ok",false,1778180],"emit":[],"acts":[],"wake":1793180},
+    {"ev":["tick",1793179],"emit":[],"acts":[],"wake":1793180},
+    {"ev":["tick",1793180],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000078"],"wake":1799180},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000078","ok",false,1793240],"emit":[],"acts":[],"wake":1808240},
+    {"ev":["tick",1808239],"emit":[],"acts":[],"wake":1808240},
+    {"ev":["tick",1808240],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000079"],"wake":1814240,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":false,"lostWhy":""}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000079","ok",false,1808300],"emit":[],"acts":[],"wake":1823300,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":false,"lostWhy":"","awakeAt":1808300,"rttMs":60,"readySince":1100}}}
+   ]
+  },
+  {
+   "nombre": "S3/S20: el otro se congela (lo que cuenta es OÍR, haya o no transferencia): callado 15 s → pregunta; 6 s → otra; 6 s → medio muerto: corte de los dos papeles y aviso con motivo (27 s)",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["heard","c","AA:AA:AA:AA:AA:02",5000],"emit":[],"acts":[],"wake":20000},
+    {"ev":["heard","c","AA:AA:AA:AA:AA:02",12000],"emit":[],"acts":[],"wake":27000},
+    {"ev":["tick",16100],"emit":[],"acts":[],"wake":27000},
+    {"ev":["tick",26999],"emit":[],"acts":[],"wake":27000},
+    {"ev":["tick",27000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":33000,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",32999],"emit":[],"acts":[],"wake":33000},
+    {"ev":["tick",33000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":39000,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",38999],"emit":[],"acts":[],"wake":39000,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
+    {"ev":["tick",39000],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":44000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"link":null,"links":0,"near":true,"lostWhy":"medio_muerto","lostAt":39000,"all":""}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,39100],"emit":[],"acts":[],"wake":44000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["tick",43000],"emit":[],"acts":[],"wake":44000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["sync",[],[],43500],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":true,"lostWhy":"medio_muerto"}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],60000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":66000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","lostWhy":"medio_muerto"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",true,60050],"emit":["nxbbbbbbbb"],"acts":[],"wake":75050,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"lostWhy":"medio_muerto","lostAt":39000}}}
+   ]
+  },
+  {
+   "nombre": "medio muerto solo con DOS preguntas seguidas sin oír nada entre medias: si se oye algo, la cuenta vuelve a cero",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100},
+    {"ev":["tick",22100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":28100},
+    {"ev":["heard","c","AA:AA:AA:AA:AA:02",25000],"emit":[],"acts":[],"wake":28100},
+    {"ev":["tick",28100],"emit":[],"acts":[],"wake":40000,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
+    {"ev":["tick",40000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":46000},
+    {"ev":["tick",46000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":52000},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000005","ok",true,46500],"emit":[],"acts":[],"wake":61500,"snap":{"nxbbbbbbbb":{"state":"LISTO","rttMs":500}}},
+    {"ev":["tick",61500],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":67500},
+    {"ev":["tick",67500],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":73500},
+    {"ev":["tick",73500],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":78500,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}}
+   ]
+  },
+  {
+   "nombre": "S11: servidor zombi (el enlace lo abrió el otro): se detecta igual por la pregunta, sin depender de ser cliente",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[],[{"mac":"BB:BB:BB:BB:BB:09","connected":true,"subscribed":true,"mtu":185,"coded":false,"nx":""}],1000],"emit":["a:bbbbbbbbbb09"],"acts":[],"wake":1400,"snap":{"a:bbbbbbbbbb09":{"state":"VERIFICANDO"}}},
+    {"ev":["lpIn","s","BB:BB:BB:BB:BB:09","nxbbbbbbbb",1200],"emit":["a:bbbbbbbbbb09","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb09 nxbbbbbbbb 00000001"],"wake":7200,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","link":"s:bbbbbbbbbb09"},"a:bbbbbbbbbb09":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:09","00000001","ok",true,1300],"emit":["nxbbbbbbbb"],"acts":[],"wake":16300,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb09","role":"s","mtu":185}}},
+    {"ev":["tick",16300],"emit":[],"acts":["lp bbbbbbbbbb09 nxbbbbbbbb 00000002"],"wake":22300},
+    {"ev":["tick",22300],"emit":[],"acts":["lp bbbbbbbbbb09 nxbbbbbbbb 00000003"],"wake":28300},
+    {"ev":["tick",28300],"emit":["nxbbbbbbbb"],"acts":["cut bbbbbbbbbb09 medio_muerto"],"wake":33300,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto","near":true}}}
+   ]
+  },
+  {
+   "nombre": "S23: reloj que salta (3340). Con una pregunta en vuelo el proceso se congela 1 h: al volver ese plazo no cuenta y se pregunta otra vez; ni un corte",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100},
+    {"ev":["tick",3616100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":3622100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,3616180],"emit":[],"acts":[],"wake":3631180,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"rttMs":100,"lostWhy":""}}},
+    {"ev":["tick",3631180],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":3637180},
+    {"ev":["tick",3637180],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":3643180},
+    {"ev":["tick",3653181],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":3659181,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
+    {"ev":["tick",3659181],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":3665181,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
+    {"ev":["tick",3665181],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":3670181,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}}
+   ]
+  },
+  {
+   "nombre": "S14 y build vieja: un enlace que NO llega a verificarse. Sin oír nada en 6 s: se corta («sin_respuesta», p. ej. la copia LE Coded); si se le oye otra cosa pero no contesta la pregunta, se sigue preguntando sin cortar",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"C0:DE:AA:AA:AA:03","connected":true,"subscribed":true,"mtu":247,"coded":true,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp c0deaaaaaa03 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","coded":false,"ready":false}}},
+    {"ev":["tick",6999],"emit":[],"acts":[],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["tick",7000],"emit":["nxbbbbbbbb"],"acts":["cut c0deaaaaaa03 sin_respuesta"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"lostWhy":"sin_respuesta","near":true}}},
+    {"ev":["sync",[],[],7100],"emit":[],"acts":[],"wake":0},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:03","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],8000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa03 nxbbbbbbbb 00000002"],"wake":14000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["heard","c","AA:AA:AA:AA:AA:03",9000],"emit":[],"acts":[],"wake":14000},
+    {"ev":["tick",14000],"emit":[],"acts":["lp aaaaaaaaaa03 nxbbbbbbbb 00000003"],"wake":20000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["heard","c","AA:AA:AA:AA:AA:03",15000],"emit":[],"acts":[],"wake":20000},
+    {"ev":["tick",20000],"emit":[],"acts":["lp aaaaaaaaaa03 nxbbbbbbbb 00000004"],"wake":26000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["tick",26000],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa03 sin_respuesta"],"wake":31000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"sin_respuesta"}}}
+   ]
+  },
+  {
+   "nombre": "identidad: la respuesta no prueba ser del contacto (firma mala o ausente habiendo clave). El enlace deja de ser SUYO (anónimo, listo: sirve para rehacer las claves) y NO se corta; esa identidad no se vuelve a creer en 30 s salvo prueba firmada o claves nuevas",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","mala",true,1100],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0,"lostWhy":"identidad","lostAt":1100,"awake":false},"a:aaaaaaaaaa02":{"state":"LISTO","ready":true,"idFail":"nxbbbbbbbb","link":"c:aaaaaaaaaa02","readySince":1100,"awake":false}}},
+    {"ev":["identified","AA:AA:AA:AA:AA:02","nxbbbbbbbb",1200],"emit":[],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"},"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1300],"emit":[],"acts":[],"wake":16100,"snap":{"a:aaaaaaaaaa02":{"state":"LISTO"}}},
+    {"ev":["seen","nxbbbbbbbb","AA:AA:AA:AA:AA:02",-50,false,15000],"emit":[],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":true},"a:aaaaaaaaaa02":{"state":"LISTO"}}},
+    {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 - 00000002"],"wake":22100},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000002","ok",false,16150],"emit":[],"acts":[],"wake":31150,"snap":{"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
+    {"ev":["identified","AA:AA:AA:AA:AA:02","nxbbbbbbbb",31100],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":37100,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"},"a:aaaaaaaaaa02":{"state":"SIN_ENLACE","links":0,"idFail":""}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","mala",false,31200],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":[],"wake":46200,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"},"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
+    {"ev":["keys",32000],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":38000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"},"a:aaaaaaaaaa02":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","mala",false,32100],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":[],"wake":47100,"snap":{"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
+    {"ev":["lpIn","c","AA:AA:AA:AA:AA:02","nxbbbbbbbb",33000],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":39000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"},"a:aaaaaaaaaa02":{"links":0,"idFail":""}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000005","ok",true,33080],"emit":["nxbbbbbbbb"],"acts":[],"wake":48080,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":true}}}
+   ]
+  },
+  {
+   "nombre": "anónimo («Agregar», de paso): listo tras T_ANON; callado se le pregunta sin decir quién soy; si antes de T_ANON se sabe quién es, pasa directo a verificarse (nunca se avisa un «anónimo listo» que al instante deja de serlo)",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"DD:DD:DD:DD:DD:04","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],[{"mac":"EE:EE:EE:EE:EE:05","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],1000],"emit":["a:dddddddddd04","a:eeeeeeeeee05"],"acts":[],"wake":1400,"snap":{"a:dddddddddd04":{"state":"VERIFICANDO","ready":false},"a:eeeeeeeeee05":{"state":"VERIFICANDO"}}},
+    {"ev":["lpIn","s","EE:EE:EE:EE:EE:05","nxcccccccc",1150],"emit":["a:eeeeeeeeee05","nxcccccccc"],"acts":["lp eeeeeeeeee05 nxcccccccc 00000001"],"wake":1400,"snap":{"nxcccccccc":{"state":"VERIFICANDO","link":"s:eeeeeeeeee05"},"a:eeeeeeeeee05":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["tick",1400],"emit":["a:dddddddddd04"],"acts":[],"wake":7150,"snap":{"a:dddddddddd04":{"state":"LISTO","ready":true,"readySince":1400,"mtu":247},"nxcccccccc":{"state":"VERIFICANDO"}}},
+    {"ev":["lpAck","EE:EE:EE:EE:EE:05","00000001","ok",true,1450],"emit":["nxcccccccc"],"acts":[],"wake":16000,"snap":{"nxcccccccc":{"state":"LISTO","ready":true,"mtu":247,"mtuExplicit":false}}},
+    {"ev":["heard","c","DD:DD:DD:DD:DD:04",2000],"emit":[],"acts":[],"wake":16450},
+    {"ev":["tick",16999],"emit":[],"acts":["lp eeeeeeeeee05 nxcccccccc 00000002"],"wake":17000},
+    {"ev":["tick",17000],"emit":[],"acts":["lp dddddddddd04 - 00000003"],"wake":22999},
+    {"ev":["lpAck","DD:DD:DD:DD:DD:04","00000003","ok",false,17040],"emit":[],"acts":[],"wake":22999,"snap":{"a:dddddddddd04":{"state":"LISTO","awake":false,"rttMs":40}}},
+    {"ev":["identified","DD:DD:DD:DD:DD:04","nxdddddddd",18000],"emit":["a:dddddddddd04","nxdddddddd"],"acts":["lp dddddddddd04 nxdddddddd 00000004"],"wake":22999,"snap":{"nxdddddddd":{"state":"VERIFICANDO","ready":false},"a:dddddddddd04":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["lpAck","DD:DD:DD:DD:DD:04","00000004","sinclave",true,18050],"emit":["nxdddddddd"],"acts":[],"wake":22999,"snap":{"nxdddddddd":{"state":"LISTO","ready":true,"readySince":18050}}}
+   ]
+  },
+  {
+   "nombre": "sin clave de pareja todavía: basta la ida y vuelta; al llegar las claves se pregunta otra vez (ya firmado) SIN dejar de estar listo; si entonces no lo prueba, deja de ser suyo",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"BB:BB:BB:BB:BB:06","connected":true,"subscribed":true,"mtu":185,"coded":false,"nx":"nxcccccccc"}],1000],"emit":["nxbbbbbbbb","nxcccccccc"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001","lp bbbbbbbbbb06 nxcccccccc 00000002"],"wake":7000},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","sinclave",true,1080],"emit":["nxbbbbbbbb"],"acts":[],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000002","sinclave",false,1090],"emit":["nxcccccccc"],"acts":[],"wake":16080,"snap":{"nxcccccccc":{"state":"LISTO"}}},
+    {"ev":["keys",5000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003","lp bbbbbbbbbb06 nxcccccccc 00000004"],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true},"nxcccccccc":{"state":"LISTO","ready":true}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,5060],"emit":[],"acts":[],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","readySince":1080}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000004","mala",false,5070],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":[],"wake":20060,"snap":{"nxcccccccc":{"state":"SIN_ENLACE","lostWhy":"identidad"},"a:bbbbbbbbbb06":{"state":"LISTO","idFail":"nxcccccccc"}}},
+    {"ev":["keys",6000],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":["lp bbbbbbbbbb06 nxcccccccc 00000005"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}}
+   ]
+  },
+  {
+   "nombre": "un corte que no llega (el enlace sigue en las tablas del plugin): a los 5 s se vuelve a comprobar desde cero; y una dirección con sus dos papeles se corta y se verifica entera",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","links":2,"all":"c:aaaaaaaaaa02|VERIFICANDO|0|0,s:aaaaaaaaaa02|VERIFICANDO|0|0"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1050],"emit":["nxbbbbbbbb"],"acts":[],"wake":16050,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa02","all":"c:aaaaaaaaaa02|LISTO|247|1050,s:aaaaaaaaaa02|LISTO|247|1050"}}},
+    {"ev":["tick",16050],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22050},
+    {"ev":["tick",22050],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":28050},
+    {"ev":["tick",28050],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0,"lostWhy":"medio_muerto"}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],28200],"emit":[],"acts":[],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["tick",33049],"emit":[],"acts":[],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["tick",33050],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":39050,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","links":2,"all":"c:aaaaaaaaaa02|VERIFICANDO|0|0,s:aaaaaaaaaa02|VERIFICANDO|0|0"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",true,33100],"emit":["nxbbbbbbbb"],"acts":[],"wake":48100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"all":"c:aaaaaaaaaa02|LISTO|247|33100,s:aaaaaaaaaa02|LISTO|247|33100"}}},
+    {"ev":["tick",48100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":54100},
+    {"ev":["tick",54100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":60100},
+    {"ev":["tick",60100],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":65100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":false,"subscribed":false,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],60300],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"CONECTANDO","link":"c:aaaaaaaaaa02"}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],62000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":68000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}}
    ]
   }
  ]

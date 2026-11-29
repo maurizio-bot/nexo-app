@@ -214,7 +214,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
                 if (ob != null && ob.size() > 0) outRid.resolve(nexoId, ob.ridKeys(), ob.ridEpochS)?.let { who ->
                     if (outSeen.size > 200) outSeen.clear()
                     outSeen[who] = macNorm to now
-                    LinkHost.seen(who, macNorm, rssi, coded, now)
+                    LinkHost.seen(who, macNorm, rssi, coded, linkNow())
                     prio = true
                 }
             } catch (e: Throwable) { }

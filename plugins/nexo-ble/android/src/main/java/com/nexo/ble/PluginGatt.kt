@@ -487,9 +487,20 @@ internal fun NexoBlePlugin.disconnectDeviceImpl(call: PluginCall) {
 // escritura en ~12 s (WriteRetry.shouldCloseStuckLink) no se arregla esperando: se cierra (los dos papeles que tenga esa dirección) y se
 // avisa a la app como una caída más, para que se rehaga limpio (reconexión normal). Antes seguía «abierto» dando 201 hasta el «zombi».
 internal fun NexoBlePlugin.closeStuckLink(macNorm: String) {
-    val address = gattClients[macNorm]?.device?.address ?: serverConnectedDevices[macNorm]?.address ?: (formatMacForAndroid(macNorm) ?: macNorm)
     remLog("WARN", "SEND", "Enlace $macNorm atascado (ni una escritura en ~${2 * WriteRetry.maxWaitMs() / 1000} s): se cierra para rehacerlo")
-    serverConnectedDevices[macNorm]?.let { cutServerLink(it, "atascado") } // su cierre lo confirma y limpia gattServerCallback
+    cutBothRoles(macNorm, "stuck", false)
+}
+
+// Fase 2 de Bluetooth, paso 2: cortar LOS DOS papeles de una dirección (el enlace que abrimos nosotros y el que abrió el otro). Es lo
+// que ya hacía closeStuckLink (3262), ahora también para el enlace «medio muerto» que decide la máquina (LinkFsm → linkAct): antes el
+// zombi lo cortaba la app y solo por el lado cliente (M5: el otro seguía escribiendo por el entrante). `reason` viaja a la app en el
+// aviso de caída. `byMachine`: lo decidió la máquina del enlace → lo que la app mande enseguida a esa dirección se rechaza al momento
+// («cerrado por nosotros», 3267) en vez de encolarse hacia un enlace que ya no está. La reconexión sigue siendo la de siempre
+// (startAutoReconnect) hasta el paso 3.
+internal fun NexoBlePlugin.cutBothRoles(macNorm: String, reason: String, byMachine: Boolean) {
+    val address = gattClients[macNorm]?.device?.address ?: serverConnectedDevices[macNorm]?.address ?: (formatMacForAndroid(macNorm) ?: macNorm)
+    if (byMachine) { if (closedByUsAt.size > 200) closedByUsAt.clear(); closedByUsAt[macNorm] = android.os.SystemClock.elapsedRealtime() }
+    serverConnectedDevices[macNorm]?.let { cutServerLink(it, reason) } // su cierre lo confirma y limpia gattServerCallback
     val gatt = gattClients.remove(macNorm)
     writeQueues.remove(macNorm)
     writeQueueProcessing.remove(macNorm)
@@ -506,8 +517,9 @@ internal fun NexoBlePlugin.closeStuckLink(macNorm: String) {
     pendingMessageQueue.remove(macNorm)
     negotiatedMtu.remove(macNorm)
     clientSetupDone.remove(macNorm); clientSetupWaitSince.remove(macNorm)
+    clientNotifOn.remove(macNorm); clientMtu.remove(macNorm)
     // close() ya no deja llegar el aviso de Android: se da aquí, como en una caída (la app decide por dónde sigue y reconecta)
-    notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", address).put("reason", "stuck"))
+    notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", address).put("reason", reason))
     startAutoReconnect(macNorm)
 }
 

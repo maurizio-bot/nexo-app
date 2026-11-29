@@ -59,7 +59,15 @@ class BinAssembler {
 
 // ID rotativo (RidToken.kt / ble_rid.js, ronda 2755): lo que el teléfono anuncia ahora mismo
 const nodeCrypto = require('crypto');
-const { LinkFsm } = require('./link_fsm.js');
+const { LinkFsm, CONF: LINK_CONF } = require('./link_fsm.js');
+const LinkLp = require('./link_lp.js');
+// El Kotlin de ANTES del paso 2 de la fase 2 de Bluetooth (opts.kotlinPaso1 o NEXO_SIM_KPASO1=1, para las contrapruebas con la build
+// anterior): «listo» con la puesta en marcha, sin prueba de vida ni cortes del nativo, y el pong nativo del ping de la app solo con la app detrás.
+class LinkFsmPaso1 extends LinkFsm {
+  _advance(now) { super._advance(now); for (const l of this.links.values()) if (this._setUp(l) && !l.ok) { l.ok = true; l.okAt = l.setupAt || now; } this.out = []; for (const p of this.peers.values()) p.lpId = ''; }
+  tick(now) { return []; }
+  nextWake() { return 0; }
+}
 function ridToken(keyHex, epoch) {
   const h = nodeCrypto.createHmac('sha256', Buffer.from(keyHex, 'hex')).update('nexo-rid|' + epoch).digest();
   const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -96,6 +104,7 @@ class NativePhone {
   constructor(name, address, opts = {}) {
     // NEXO_SIM_K3262=1: toda la prueba con el Kotlin de antes de la fase 2 (cortaba los enlaces entrantes al abrir la app), para comparar
     if (process.env.NEXO_SIM_K3262 && opts && opts.kotlin3262 === undefined) opts.kotlin3262 = true;
+    if (process.env.NEXO_SIM_KPASO1 && opts && opts.kotlinPaso1 === undefined) opts.kotlinPaso1 = true;
     this.name = name;
     this.address = address; // dirección de anuncio: la que se ve al escanear y a la que se conectan
     // Dirección con la que ESTE teléfono aparece cuando se conecta como cliente a otro. En Android real
@@ -113,7 +122,9 @@ class NativePhone {
     this.serverNotif = new Map(); // macNorm -> bool
     this.mtu = new Map(); // macNorm -> mtu
     // Fase 2 de Bluetooth, paso 1 (Kotlin LinkHost + PluginLinks.kt): el estado del Bluetooth por contacto, con el gemelo de LinkFsm
-    this.linkFsm = new LinkFsm('');
+    // Paso 2: la máquina además decide (preguntar `lp`, cortar) y aquí se ejecuta como en PluginLinks.kt (_linkOut)
+    this.linkFsm = opts.kotlinPaso1 ? new LinkFsmPaso1('', 0) : new LinkFsm('', Math.floor(Math.random() * 4294967296));
+    this.linkLog = []; // lo que la máquina mandó hacer: { t, what: 'lp' | 'cut', mac, nx, why }
     this.srvMtu = new Map(); // macNorm -> MTU que negoció el otro por su enlace hacia nosotros (Kotlin GattServerHost.mtu)
     this.buffers = new Map(); // macNorm -> string (processReceivedChunk)
     this.bin = new BinAssembler(); // trozos binarios (processReceivedBytes)
@@ -130,13 +141,92 @@ class NativePhone {
   _linkSyncSoon() { clearTimeout(this._linkT); this._linkT = setTimeout(() => this._linkSyncNow(), 40); }
   _linkSyncNow() {
     clearTimeout(this._linkT);
+    // Kotlin linkSyncNow: con la app cerrada esta instancia no lleva la cuenta (paso 5). Con el proceso congelado no corre nada.
+    if (this.closedMode) return;
+    if (this.procFrozen) { this._linkSyncLate = true; return; }
     const cl = [], sv = [], now = Date.now();
     this.clients.forEach((c, mac) => cl.push({ mac, connected: c.state === 'connected', subscribed: !!c.notif, mtu: c.mtu || 0, coded: !!c.coded, nx: (this._outDialNx && this._outDialNx.get(mac)) || '' }));
     this.serverConnected.forEach((p, mac) => sv.push({ mac, connected: true, subscribed: !!this.serverNotif.get(mac), mtu: this.srvMtu.get(mac) || 0 }));
     this._linkOut(this.linkFsm.sync(cl, sv, now), now);
   }
   _linkJson(s) { return Object.assign({}, s, { link: s.link || '', role: s.role || '', mac: s.mac || '' }); }
-  _linkOut(acts, now) { for (const a of acts) this.emit('onContactLink', this._linkJson(this.linkFsm.snap(a.nx, now))); }
+  // Kotlin LinkHost.out + PluginLinks.kt (linkAct, linkArm): el aviso a la app, lo que la máquina manda hacer y su despertador
+  _linkOut(acts, now) {
+    for (const a of acts) {
+      if (a.t === 'emit') this.emit('onContactLink', this._linkJson(this.linkFsm.snap(a.nx, now)));
+      else if (this.closedMode) continue;
+      else if (a.t === 'lp') setTimeout(() => this._linkSendLp(a), 0);  // mainHandler.post
+      else if (a.t === 'cut') setTimeout(() => this._linkCut(a), 0);
+    }
+    this._linkArm(now);
+  }
+  _linkArm(now) {
+    clearTimeout(this._linkTickT); this._linkTickT = null;
+    const w = this.linkFsm.nextWake();
+    if (w > 0 && !this.closedMode) this._linkTickT = setTimeout(() => this._linkTick(), Math.max(0, w - now));
+  }
+  // El despertador (Handler del hilo principal): no corre con el proceso congelado ni con el teléfono dormido; al volver, suena tarde
+  _linkTick() {
+    if (this.closedMode) return;
+    if (this.procFrozen || this.cpuAsleep) { this._linkTickLate = true; return; }
+    this._linkTickLate = false;
+    const now = Date.now();
+    this._linkOut(this.linkFsm.tick(now), now);
+  }
+  _linkSign(nx, fields) { const k = this.ackKeys && this.ackKeys.get(nx); return k ? nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + fields).digest().subarray(0, 12).toString('base64') : null; }
+  // Kotlin linkSendLp: la pregunta sale por la cola de siempre, delante de todo (WritePacing.urgentIndex)
+  _linkSendLp(a) {
+    if (this.closedMode || this.procFrozen) return;
+    if (!this.clients.has(a.mac) && !this.serverConnected.has(a.mac)) return;
+    this.stats.lpOut = (this.stats.lpOut || 0) + 1;
+    this.linkLog.push({ t: Date.now(), what: 'lp', mac: a.mac, nx: a.nx });
+    this._sendChunkedOrSingle(a.mac, LinkLp.build(a.id, this.advertisingId || '', a.nx, (nx, f) => this._linkSign(nx, f)), true);
+  }
+  // Kotlin cutBothRoles (PluginGatt.kt): se cortan LOS DOS papeles de esa dirección; el aviso de caída del cliente lleva el motivo y
+  // la reconexión es la del nativo de siempre (startAutoReconnect) hasta el paso 3
+  _linkCut(a) {
+    if (this.closedMode) return;
+    const mac = a.mac;
+    this.stats.linkCuts = (this.stats.linkCuts || 0) + 1;
+    this.linkLog.push({ t: Date.now(), what: 'cut', mac, why: a.why });
+    const sp = this.serverConnected.get(mac);
+    if (sp) setTimeout(() => {
+      if (this.serverConnected.get(mac) !== sp) return;
+      this.serverConnected.delete(mac); this.serverNotif.delete(mac); this.srvMtu.delete(mac); this.buffers.delete(mac); this.bin.reset(mac);
+      this.emit('onDeviceDisconnected', { deviceId: sp.initAddress }); // gattServerCallback STATE_DISCONNECTED
+      const pc = norm(this.address);
+      if (sp.clients.has(pc)) { sp.clients.delete(pc); sp.buffers.delete(pc); sp.bin.reset(pc); sp._clientAutoReconnect(pc, this); sp.emit('onDeviceDisconnected', { deviceId: this.address }); }
+    }, 50);
+    const cl = this.clients.get(mac);
+    if (!cl) return;
+    this.clients.delete(mac); this.buffers.delete(mac); this.bin.reset(mac); this.pendingQueue.delete(mac);
+    const me = norm(this.initAddress);
+    if (cl.peer.serverConnected.get(me) === this) { cl.peer.serverConnected.delete(me); cl.peer.serverNotif.delete(me); cl.peer.srvMtu.delete(me); cl.peer.emit('onDeviceDisconnected', { deviceId: this.initAddress }); }
+    this.emit('onDeviceDisconnected', { deviceId: cl.peer.address, reason: a.why });
+    this._clientAutoReconnect(mac, cl.peer);
+  }
+  // Kotlin linkLpRx (PluginRx.kt → PluginLinks.kt): la prueba de vida la atiende SIEMPRE el nativo (app a la vista, oculta o cerrada)
+  _linkLpRx(mac, source, json) {
+    const me = this.advertisingId || '', keysLoaded = !!(this.ackKeys && this.ackKeys.size), sign = (nx, f) => this._linkSign(nx, f);
+    const p = LinkLp.read(json); if (!p) return;
+    let reply = null;
+    if (this.closedMode) { if (!p.ack) reply = LinkLp.answer(p, me, false, keysLoaded, sign); }
+    else if (p.ack) {
+      const now = Date.now(), to = this.linkFsm.lpTarget(mac, p.id);
+      if (to == null) return;
+      const chk = LinkLp.check(p, me, to, sign);
+      this.stats.lpAcks = (this.stats.lpAcks || 0) + 1;
+      this._linkOut(this.linkFsm.lpAck(mac, p.id, chk === 'OK' ? 'ok' : chk === 'SIN_CLAVE' ? 'sinclave' : 'mala', p.aw === 1 && chk !== 'MALA', now), now);
+      return;
+    } else {
+      const now = Date.now();
+      if (LinkLp.proofOf(p, me, sign) === 'FIRMADO') this._linkOut(this.linkFsm.lpIn(source === 'gatt_server' ? 's' : 'c', mac, p.fr, now), now);
+      // `aw`: la app a la vista y su JS latiendo (linkBeat) hace menos de T_AWAKE
+      const awake = this.appActive !== false && !this.jsFrozen && Date.now() - (this.jsBeatAt || 0) < LINK_CONF.T_AWAKE_MS;
+      reply = LinkLp.answer(p, me, awake, keysLoaded, sign);
+    }
+    if (reply) { this.stats.lpAnswers = (this.stats.lpAnswers || 0) + 1; this._sendChunkedOrSingle(mac, reply, true); }
+  }
 
   emit(event, data) {
     if (NativePhone.LINK_EVENTS.has(event)) this._linkSyncSoon();
@@ -223,6 +313,24 @@ class NativePhone {
     this.jsFrozen = !!on;
     if (!on && this.frozenQ) { const q = this.frozenQ; this.frozenQ = []; q.forEach(([e, d]) => this.emit(e, d)); }
   }
+  // Paso 2 (fase 2 de Bluetooth): el PROCESO entero congelado (Vivo, Honor, la tablet: «el sistema congeló el proceso; el Bluetooth
+  // del sistema aceptaba conexiones, MTU y avisos en su nombre»). Ni el JS ni el nativo hacen nada: lo que llega por la radio espera
+  // (y se entrega al volver, como los avisos de Android en cola), no se contesta ninguna pregunta, sus despertadores no suenan y lo
+  // que su JS pida al nativo se queda parado. La radio sigue: los enlaces abiertos aguantan y las conexiones nuevas se aceptan, pero
+  // nadie contesta la suscripción (ver _connectClient). setFrozen(true) a secas es solo el JS parado (el nativo sigue contestando).
+  setProcFrozen(on) {
+    const was = !!this.procFrozen;
+    this.procFrozen = !!on;
+    if (on) { this.jsFrozen = true; return; }
+    if (!was) return;
+    const rx = this._frozenRx || []; this._frozenRx = [];
+    rx.forEach(([from, chunk, source]) => { try { this._processReceivedChunk(from, chunk, source); } catch (e) {} });
+    const calls = this._frozenCalls || []; this._frozenCalls = [];
+    calls.forEach((fn) => { try { fn(); } catch (e) {} });
+    this.setFrozen(false);
+    if (this._linkSyncLate) { this._linkSyncLate = false; this._linkSyncNow(); }
+    if (this._linkTickLate) this._linkTick(); else this._linkArm(Date.now());
+  }
   // Ronda 2772 (informe del dueño: con Wi-Fi, si el otro tiene la pantalla apagada no llegan los mensajes ni los
   // avisos): con la pantalla apagada el teléfono duerme salvo que algo lo mantenga despierto. Dormido, lo que llega
   // espera (como con la app congelada) y los temporizadores del nativo no avanzan (Handler.postDelayed usa un reloj que
@@ -238,7 +346,7 @@ class NativePhone {
   _sleepTick() {
     const asleep = !this._awake();
     if (asleep && !this.cpuAsleep) { this.cpuAsleep = true; this.jsFrozen = true; this.stats.sleeps = (this.stats.sleeps || 0) + 1; }
-    else if (!asleep && this.cpuAsleep) { this.cpuAsleep = false; this.setFrozen(false); }
+    else if (!asleep && this.cpuAsleep) { this.cpuAsleep = false; if (!this.procFrozen) this.setFrozen(false); if (this._linkTickLate) this._linkTick(); }
     if (!this.screenOff && this._sleepTimer) { clearInterval(this._sleepTimer); this._sleepTimer = null; }
   }
   _rxWake() { this.rxWakeUntil = Date.now() + 15000; this.stats.rxWakes = (this.stats.rxWakes || 0) + 1; this._sleepTick(); }
@@ -384,7 +492,13 @@ class NativePhone {
     if (this.opts.kotlin2722 && q.items.length >= 500) { this.stats.dropped = (this.stats.dropped || 0) + 1; return; }
     const item = () => toPhone._processReceivedChunk(fromAddress, bytes, source);
     item.tag = tag || {}; item.tries = 0;
-    q.items.push(item);
+    // Kotlin WritePacing.urgentIndex (paso 2, la prueba de vida): delante de todo lo encolado, pero detrás de los trozos que le quedan
+    // al mensaje que está saliendo (q.cur) y de lo urgente que ya espera
+    if (item.tag.urgent) {
+      let at = 0;
+      while (at < q.items.length && ((q.cur != null && q.items[at].tag.mid === q.cur) || q.items[at].tag.urgent)) at++;
+      q.items.splice(at, 0, item);
+    } else q.items.push(item);
     this.stats.maxQueue = Math.max(this.stats.maxQueue || 0, q.items.length);
     if (Buffer.isBuffer(bytes)) { this.stats.binWrites = (this.stats.binWrites || 0) + 1; this.stats.airBytes = (this.stats.airBytes || 0) + bytes.length; }
     else this.stats.airBytes = (this.stats.airBytes || 0) + Buffer.byteLength(bytes, 'utf8');
@@ -410,7 +524,7 @@ class NativePhone {
         } else setTimeout(pump, fn.tries < 5 ? 15 : 50);
         return;
       }
-      q.items.shift();
+      q.items.shift(); q.cur = fn.tag.last ? null : fn.tag.mid;
       // Un error al entregar no debe dejar la cola de ese enlace parada para siempre
       setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, delay); }, 10);
     };
@@ -443,9 +557,17 @@ class NativePhone {
     return { sent: false, mode: '' };
   }
 
-  _sendChunkedOrSingle(macNorm, message) {
+  _sendChunkedOrSingle(macNorm, message, urgent) {
     const mtu = this.mtu.get(macNorm) || 23;
     const mid = (this._mid = (this._mid || 0) + 1);
+    if (urgent) {
+      // la prueba de vida: cabe en un trozo salvo con MTU 23 (va en varios, seguidos)
+      const max = Math.min(Math.max(mtu - 3, 20), 512), parts = [];
+      for (let i = 0; i < message.length; i += max) parts.push(message.substring(i, i + max));
+      let ok = true;
+      parts.forEach((c, k) => { if (ok) ok = this._sendSingleChunk(macNorm, c, { mid, last: k === parts.length - 1, urgent: true }).sent; });
+      return { sent: ok, mode: '' };
+    }
     // Kotlin 2757 (Utf8Split): por bytes reales, MTU - 3 (máx. 512), sin cortar caracteres; opts.kotlin2756: como
     // antes (caracteres, MTU - 13)
     const chunks = [];
@@ -480,6 +602,8 @@ class NativePhone {
 
   // ---- recepción (Kotlin processReceivedChunk + tryExtractCompleteJson) ----
   _processReceivedChunk(fromAddress, chunk, source) {
+    // proceso congelado: la radio lo recibe, el proceso no lo ve hasta que vuelve (setProcFrozen)
+    if (this.procFrozen) { (this._frozenRx = this._frozenRx || []).push([fromAddress, chunk, source]); if (this._frozenRx.length > 5000) this._frozenRx.shift(); return; }
     const sender = this.radio.phones.find((p) => norm(p.address) === norm(fromAddress) || norm(p.initAddress) === norm(fromAddress));
     if (this.offline || this.serverUp === false || (sender && sender.offline) || (sender && !this.radio.inRange(this, sender))) { this.stats.voidWrites = (this.stats.voidWrites || 0) + 1; return; }
     const mac = norm(fromAddress);
@@ -488,6 +612,7 @@ class NativePhone {
     if (!this.opts.noBinNative) {
       const out = this.bin.feed(mac, Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8'), Date.now());
       if (out.dropped) this.stats.binDropped = (this.stats.binDropped || 0) + out.dropped;
+      if (out.frames.length) this.linkFsm.heard(source === 'gatt_server' ? 's' : 'c', mac, Date.now()); // Kotlin PluginRx: un trozo binario entero también es «oír»
       out.frames.forEach((f) => {
         this.stats.binChunksIn = (this.stats.binChunksIn || 0) + 1;
         if (this.closedMode) { this._closedReceive(fromAddress, f.header); return; }
@@ -518,8 +643,13 @@ class NativePhone {
       const ex = extractJson(buf);
       if (!ex) break;
       this.radio.log(this.name, 'RX de', fromAddress, ex.json.substring(0, 90));
-      // Kotlin 3009 nativePong: con la app en segundo plano/congelada o cerrada, el nativo contesta el ping del vigilante del otro
-      if (!this.opts.noNativePong && (this.appActive === false || this.jsFrozen || this.closedMode) && ex.json.length < 400 && ex.json.indexOf('"ping"') >= 0) {
+      this.linkFsm.heard(source === 'gatt_server' ? 's' : 'c', mac, Date.now()); // Kotlin LinkHost.heard: «oído» por ESE enlace
+      // Paso 2 (Kotlin PluginRx + linkLpRx): la prueba de vida (`lp` → `lpa`) la atiende SIEMPRE el nativo y no sube a la app
+      // (opts.noLpAnswer: un nativo que no la contesta, p. ej. una build anterior)
+      const isLp = !this.opts.kotlinPaso1 && LinkLp.looksLike(ex.json);
+      if (isLp && !this.opts.noLpAnswer) this._linkLpRx(mac, source, ex.json);
+      // Kotlin 3009 nativePong (solo el Kotlin de antes del paso 2, opts.kotlinPaso1): con la app detrás, el nativo contestaba el ping de la app del otro
+      if (this.opts.kotlinPaso1 && !this.opts.noNativePong && (this.appActive === false || this.jsFrozen || this.closedMode) && ex.json.length < 400 && ex.json.indexOf('"ping"') >= 0) {
         try { const o = JSON.parse(ex.json); if (o.type === 'ping' && o.pingId) { this.stats.nativePongs = (this.stats.nativePongs || 0) + 1; this._sendChunkedOrSingle(mac, JSON.stringify({ v: 1, type: 'pong', pingId: o.pingId, ts: Date.now(), fromNexoId: String(this.advertisingId || '').toLowerCase(), nb: 1 })); } } catch (e) {}
       }
       // Kotlin 3A (nativeChallenge / SinAppCore): el reto de la bandeja del otro lo contesta siempre el nativo, con la firma de la pareja
@@ -537,9 +667,9 @@ class NativePhone {
         this._kxCardAt = this._kxCardAt || new Map();
         if (Date.now() - (this._kxCardAt.get(mac) || 0) >= 8000) { this._kxCardAt.set(mac, Date.now()); this.stats.nativeKx = (this.stats.nativeKx || 0) + 1; this._sendChunkedOrSingle(mac, this.kxCard); }
       }
-      if (!this.closedMode) this._bgNotify(ex.json, fromAddress);
-      if (this.closedMode) this._closedReceive(fromAddress, ex.json);
-      else this.emit('onPayloadReceived', { deviceId: fromAddress, content: ex.json, data: ex.json, source, timestamp: Date.now(), reassembled: true });
+      if (isLp) { /* no es un mensaje: ni aviso, ni buzón, ni a la app */ }
+      else if (this.closedMode) this._closedReceive(fromAddress, ex.json);
+      else { this._bgNotify(ex.json, fromAddress); this.emit('onPayloadReceived', { deviceId: fromAddress, content: ex.json, data: ex.json, source, timestamp: Date.now(), reassembled: true }); }
       buf = ex.rest;
       this.bufSince.set(mac, Date.now());
     }
@@ -730,7 +860,7 @@ class NativePhone {
   static outboxLinkNxOf(json) {
     if (json.length > 6000 || json.charAt(0) !== '{') return null;
     let o; try { o = JSON.parse(json); } catch (e) { return null; }
-    const nx = String((o.type === 'ping' || o.type === 'pong') ? (o.fromNexoId || '') : (o.type === 'kx' || o.type === 'ack' || o.type === 'read_receipt') ? (o.from || '') : '').trim().toLowerCase();
+    const nx = String((o.type === 'lp' || o.type === 'lpa') ? (o.fr || '') : (process.env.NEXO_SIM_KPASO1 && (o.type === 'ping' || o.type === 'pong')) ? (o.fromNexoId || '') : (o.type === 'kx' || o.type === 'ack' || o.type === 'read_receipt') ? (o.from || '') : '').trim().toLowerCase();
     return /^nx[0-9a-z]{8}$/.test(nx) ? nx : null;
   }
   _outboxLearn(mac, nx) {
@@ -906,6 +1036,7 @@ class NativePhone {
   setBt(on, silent) {
     this.btOff = !on;
     this.setOffline(!on, !!silent);
+    { const now = Date.now(); this._linkOut(on ? this.linkFsm.btOn(now) : this.linkFsm.btOff(now), now); } // Kotlin PluginBtState: LinkHost.btOff / btOn
     if (!this.destroyed) this.emit('onBluetoothStateChanged', { state: on ? 'on' : 'off', enabled: !!on });
   }
 
@@ -953,7 +1084,8 @@ class NativePhone {
         cl.rxReady = true;
         this.emit('onServicesReady', { deviceId: peer.address, servicesReady: true });
         this._flushPending(macNorm);
-        setTimeout(() => {
+        const finishSetup = () => {
+          if (this.clients.get(macNorm) !== cl) return;
           const mtu = this.opts.mtu || 512;
           this.mtu.set(macNorm, mtu); peer.mtu.set(norm(this.initAddress), mtu);
           peer.serverNotif.set(norm(this.initAddress), true);
@@ -962,7 +1094,28 @@ class NativePhone {
           // Kotlin 3271 outboxDialed: el enlace lo abrió la bandeja de salida → es de ese contacto y lo suyo sale ya
           const dnx = this._outDialNx && this._outDialNx.get(macNorm);
           if (dnx) { this._outDialNx.delete(macNorm); this._outboxLearn(macNorm, dnx); this._outboxSendVia(macNorm, dnx); }
-        }, 40);
+        };
+        // Paso 2: el otro tiene el PROCESO congelado: su radio aceptó la conexión y el MTU, pero nadie contesta la suscripción (la
+        // escritura del descriptor la tiene que responder su app). El enlace se queda a medias y el sistema lo tumba al vencer el
+        // plazo de la transacción (30 s en Android; opts.attTimeoutMs). Si se descongela antes, la suscripción termina entonces.
+        if (peer.procFrozen) {
+          const mtuF = this.opts.mtu || 512;
+          this.mtu.set(macNorm, mtuF); cl.mtu = mtuF; this._linkSyncSoon();
+          const t0 = Date.now(), wait = this.opts.attTimeoutMs || 30000;
+          const iv = setInterval(() => {
+            if (this.clients.get(macNorm) !== cl) { clearInterval(iv); return; }
+            if (!peer.procFrozen) { clearInterval(iv); finishSetup(); return; }
+            if (Date.now() - t0 < wait) return;
+            clearInterval(iv);
+            this.stats.attTimeouts = (this.stats.attTimeouts || 0) + 1;
+            this.clients.delete(macNorm); peer.serverConnected.delete(norm(this.initAddress)); peer.serverNotif.delete(norm(this.initAddress));
+            peer.emit('onDeviceDisconnected', { deviceId: this.initAddress });
+            this.emit('onDeviceDisconnected', { deviceId: peer.address, status: 22 });
+            this._clientAutoReconnect(macNorm, peer);
+          }, 200);
+          return;
+        }
+        setTimeout(finishSetup, 40);
       }, 40);
     }, 60);
   }
@@ -1059,6 +1212,8 @@ class NativePhone {
         const call = { resolve, reject: (msg, code) => { const e = new Error(msg); e.code = code; reject(e); }, getString: (k) => (args && typeof args[k] === 'string' ? args[k] : null) };
         try { fn(call, args || {}); } catch (e) { reject(e); }
       };
+      // proceso congelado (setProcFrozen): lo que el JS pida al nativo se queda parado hasta que el proceso vuelve
+      if (self.procFrozen) return new Promise((resolve, reject) => { (self._frozenCalls = self._frozenCalls || []).push(() => run(resolve, reject)); });
       if (!self.opts.pluginThread) return new Promise(run);
       return new Promise((resolve, reject) => {
         const l = lane(name, args || {}), t0 = Date.now();
@@ -1273,14 +1428,19 @@ class NativePhone {
       // paso 1 (Kotlin PluginLinks.kt): la foto entera del Bluetooth por contacto, y de quién es una dirección
       getLinkSnapshot: wrap('getLinkSnapshot', (c, o) => {
         const now = Date.now();
+        if (!self.jsFrozen) self.jsBeatAt = now;
         if (o.my) self._linkOut(self.linkFsm.setMy(o.my), now);
-        self._linkSyncNow(); self.linkFsm.clock(now);
+        self._linkSyncNow(); self._linkOut(self.linkFsm.clock(now), now);
+        self._linkTick(); // paso 2: al volver a la app se mira YA lo que esté callado
         c.resolve({ contacts: self.linkFsm.snapshot(now).map((s) => self._linkJson(s)), at: now });
       }),
       setLinkIdentity: wrap('setLinkIdentity', (c, o) => {
         if (o.deviceId && o.nx) self._linkOut(self.linkFsm.identified(o.deviceId, o.nx, Date.now()), Date.now());
         c.resolve({});
       }),
+      // paso 2 (Kotlin linkBeatImpl): el JS de la app late mientras está a la vista; de ahí sale `aw` en las respuestas a la prueba de vida.
+      // (El JS de jsdom sigue corriendo aunque la prueba lo dé por parado: un JS parado de verdad no llama.)
+      linkBeat: wrap('linkBeat', (c) => { if (!self.jsFrozen) { self.jsBeatAt = Date.now(); self.stats.linkBeats = (self.stats.linkBeats || 0) + 1; } c.resolve({}); }),
       getConnectedDevices: wrap('getConnectedDevices', (c) => {
         const devices = [];
         self.clients.forEach((cl) => { if (cl.state === 'connected') devices.push({ id: cl.peer.address, address: cl.peer.address, direction: 'outgoing', role: 'client', ready: !!cl.rxReady }); });
@@ -1809,7 +1969,7 @@ class NativePhone {
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
-      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); c.resolve({ keys: self.ackKeys.size }); }),
+      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
       ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       clearChatNotification: wrap('clearChatNotification', (c, a) => { self.notifications.delete(String(a.chatId || '').toLowerCase()); c.resolve({}); }),
       syncUnread: wrap('syncUnread', (c, a) => {

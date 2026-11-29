@@ -109,7 +109,8 @@ internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
 
 // v2723: un mensaje entra entero en la cola o no entra (antes, con la cola llena se descartaban trozos del
 // medio y el otro teléfono recibía un mensaje mutilado: "mensaje de código" en el chat y foto parada)
-internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: String, message: String): SendResult {
+// `urgent` (paso 2, solo la prueba de vida `lp`/`lpa`): delante de TODO lo encolado, sin partir el mensaje que está saliendo.
+internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: String, message: String, urgent: Boolean = false): SendResult {
     // 3059 (diagnóstico automático del S24 13-11 07:51, tablet recién conectada): un mensaje que llega mientras el enlace CLIENTE
     // aún negocia el MTU se partía en trozos de 20 bytes (70 escrituras para 1,4 KB) aunque segundos después el MTU fuera 512.
     // Ahora espera entero en la cola de pendientes y se parte al terminar la puesta en marcha (startNotifications), con el MTU real.
@@ -131,7 +132,7 @@ internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: Str
         }
         // pacing 2b (#141): texto/control/ack = ALTA prioridad → se inserta DELANTE de los trozos de archivo ya
         // encolados (sin mover el item en vuelo, índice 0), para no esperar a que termine un archivo lento (MTU 23).
-        var at = WritePacing.insertIndex(queue.map { it.isHigh }, true)
+        var at = if (urgent) WritePacing.urgentIndex(queue.map { it.msgId }) else WritePacing.insertIndex(queue.map { it.isHigh }, true)
         chunks.forEach { queue.add(at, WriteQueueItem(macNorm, rawDeviceId, it, msgId)); at++ }
     }
     // La cola se procesa solo en el hilo principal (los callbacks de Android también llegan ahí)
