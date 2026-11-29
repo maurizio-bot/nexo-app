@@ -20,6 +20,7 @@
  * linkPlan y linkTrim son puras (tests/sim/enlacestope.js).
  */
 import { BLE_STATES, _hasNativeMethod, _normId, _normMac, _safeNativeCall } from './ble_helpers.js';
+import { baseCut } from './ble_base.js';
 
 export var LINK_CAP = 6;
 export var LINK_CONTACT_MAX = 4;
@@ -200,6 +201,7 @@ export const BLE_LINKMGR_METHODS = {
     console.log('[BT] Tope de enlaces: se suelta ' + (_normId(self._macToNexoId.get(key) || '') || key) + ' (' + why + ')'); // i18n-ok: registro
     self._linkClosedAt = self._linkClosedAt || new Map();
     self._linkClosedAt.set(_normMac(key), Date.now());
+    baseCut(self, key, 'tope');
     if (self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'disconnectDevice')) _safeNativeCall(self.nativePlugin, 'disconnectDevice', st.role === 'server' ? { deviceId: key, server: true } : { deviceId: key }).catch(function() {});
   },
   // 3277: con «Agregar» abierto (el usuario está buscando gente) las conexiones de paso para saber quién es cada NEXO cercano las

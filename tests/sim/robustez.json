@@ -424,6 +424,10 @@
     {
      "fallo": "3276 (PRIORIDAD 1, fase 4; estudio de multitud 17-11): sin tope ni orden de enlaces, con 10 contactos dormidos alrededor el que tenía un mensaje esperando no conectaba nunca (7 enlaces ocupados, 222 intentos rechazados) y las conexiones de paso se llevaban huecos. Gestor de enlaces: tope 6, 4 contactos por estar cerca, hueco reservado y desalojo por prioridad (pendientes > chat abierto > reciente)",
      "prueba": "3276 GESTOR DE ENLACES"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 0 (29-11, plan del 28-11 §3): la hora del último paquete de un enlace (_lastPongTime) se escribía con la dirección tal cual («AA:BB:…») y el tope de enlaces («el más callado») y el desempate de repetidos («el que sí se oye», 3233) la leían con la normalizada: siempre veían «nunca oído», así que el tope soltaba por hora de apertura y el desempate podía cerrar el único enlace que funcionaba. Mapa de clave normalizada (MacMap) + línea de base en el diagnóstico («Bluetooth de hoy»)",
+     "prueba": "la última vez que oí un enlace con clave única y línea de base"
     }
    ],
    "debiles": [

@@ -211,3 +211,32 @@
   líneas; insignia «1» del + blanca sobre naranja. **Queda del plan (para el límite fresco):** §0 sincronía completa, §1–5, §6 notas de vídeo,
   ubicación en vivo y quitar X/atrás restantes, §7 traducción; juntar textos en un sobre y avance nativo de Wi-Fi Direct/L2 (con el enrutado).
 - Lo anterior (arreglos 1–6 del 28-11 madrugada y más viejo): `docs/historial/ESTADO_traspaso_hasta_2026-11-28.md`.
+- (Pasado del TRASPASO el 29-11 08:00; era la viñeta «EMPEZAR AQUÍ» de las 06:25.)
+- **29-11 06:25 México (Fable) —** APK subida a NEXOCHAT a las **06:23** (commit `e171543`; CI ~100 min: **revisarlo
+  hacia las 08:10**; si falla, arreglar eso primero). **Lleva TODO: lo de la madrugada + la FASE 1b entera.** La subida de las 04:38
+  (CI 3180) FALLÓ sin sacar APK por UNA prueba: `diagtend.js` buscaba `diagnosticos.json`, que desde hoy vive en el repo privado y en
+  el CI no está (aquí pasaba porque el privado está clonado al lado). Corregido: si no está, prueba solo con el ejemplo.
+  Batería local completa de la 1b: 3 fallos reales, corregidos y repetidos en verde con las cercanas: (1) de la APP: el reenvío por
+  «causa APP» (el contacto acaba de saludar) pedía un toque FCM de más y gastaba el freno del siguiente mensaje → ahora va sin toque
+  (`noWake`; `calnet.js` C4, `fcmwake.js`); (2) y (3) de las pruebas (`archivodoble.js` contaba la reentrada de «juntar»; `netmark.js`
+  repetía un id ya guardado). Las 2 que fallan solo en este contenedor (Chromium): `fotocalidad.js` (pasa con
+  `--disable-features=LocalNetworkAccessChecks`) y `estadovideo.js` (punto HEVC). Kotlin en verde.
+  **SIGUIENTE (sesión nueva): revisar ese CI y empezar la FASE 2 de Bluetooth, paso 0** (ver viñeta «FASE 1b», al final).
+  **Lleva** (todo junto, UNA APK): DOC2 «primeros 10 minutos», avance de la carga de estados (los dos del 29-11 madrugada, detalle en
+  `docs/historial/ESTADO_traspaso_hasta_2026-11-29.md`) y lo de esta noche:
+  1. **Relés, pausa por CLASE** (`politica_reles.js` + `RelayPolicy.kt`, vectores comunes; `net_publish.js`): el «no» de un relé a un
+     sobre PESADO (trozo de archivo o ≥ 4000 caracteres) pausa solo lo pesado (`r.bulkLim`); a uno ligero pausa todo. «No» de política a lo
+     ligero: se sondea a los 15 min → 30 → 60… 6 h (antes 6 h de golpe). «rate-limited»/«banned» pausan todo. El olvido cuenta desde el
+     FIN de la pausa. Un solo clasificador (`motivos.deRele` usa `tipoLimite`; `policy`/`paid` como palabras enteras). Prueba `relepausa.js`.
+  2. **Diagnóstico completo**: bloque «Relés (n):» con cada pausa (tipo, a qué afecta, TEXTO del «no», desde, hasta) y, en «Teléfono»,
+     la señal (Wi-Fi en dBm, datos en barras 0–4, bajada/subida estimadas; nativo `PluginLog.kt`, sin permisos nuevos).
+  3. **«Dónde leo» con versión** (`lv` en el saludo): la versión mayor gana aunque el reloj del otro vaya atrás; al cambiar mi conjunto
+     se re-anuncia a TODOS tras un latido (15 s) (`_readsChanged`, lo llama `tick`). Prueba `leoversion.js`.
+  4. **Puente «relé desconocido»** (`gw_link.js`, `GwServe.kt`): acepta cualquier relé que ofreció (10 min) o de su lista aunque no esté
+     abierto; si de verdad no lo conoce, el «no» lleva su lista de ahora y el que pide sigue con ella. Pruebas `puenteoferta.js`, `GwServeTest`.
+  5. **Foto de perfil en alta calidad** (pedido del dueño 28-11): el recorte sale también en GRANDE (hasta 1080 px, `avatar_crop.js`
+     `renderCropBig`); se guarda aparte (`nexo_my_avatar_big.json`), el contacto la pide al tocar la foto (acción oculta `avg`) y llega
+     como archivo oculto `avbig` por el enlace directo (igual que la media de un estado); se guarda (`nexo_avb_<nx>.json`) y los dos
+     visores (lista y cabecera del chat) cambian de la chica a la grande. Prueba `fotogrande.js`. NO hecho: foto de GRUPO en grande.
+  6. `run.js` fallaba a ratos (esperaba 1,5 s al contacto; el alta de cerca es una solicitud): ahora espera hasta 20 s. `welcome.js` al
+     día con el texto del nombre del DOC2 («queda fijo»). `tests/sim/build.sh` acepta `NEXO_OUT=dev` (compilar aparte de `builds/wip`).

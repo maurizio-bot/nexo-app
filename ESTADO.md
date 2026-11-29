@@ -21,34 +21,22 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-29 madrugada, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **29-11 06:25 México (Fable) — EMPEZAR AQUÍ.** APK subida a NEXOCHAT a las **06:23** (commit `e171543`; CI ~100 min: **revisarlo
-  hacia las 08:10**; si falla, arreglar eso primero). **Lleva TODO: lo de la madrugada + la FASE 1b entera.** La subida de las 04:38
-  (CI 3180) FALLÓ sin sacar APK por UNA prueba: `diagtend.js` buscaba `diagnosticos.json`, que desde hoy vive en el repo privado y en
-  el CI no está (aquí pasaba porque el privado está clonado al lado). Corregido: si no está, prueba solo con el ejemplo.
-  Batería local completa de la 1b: 3 fallos reales, corregidos y repetidos en verde con las cercanas: (1) de la APP: el reenvío por
-  «causa APP» (el contacto acaba de saludar) pedía un toque FCM de más y gastaba el freno del siguiente mensaje → ahora va sin toque
-  (`noWake`; `calnet.js` C4, `fcmwake.js`); (2) y (3) de las pruebas (`archivodoble.js` contaba la reentrada de «juntar»; `netmark.js`
-  repetía un id ya guardado). Las 2 que fallan solo en este contenedor (Chromium): `fotocalidad.js` (pasa con
-  `--disable-features=LocalNetworkAccessChecks`) y `estadovideo.js` (punto HEVC). Kotlin en verde.
-  **SIGUIENTE (sesión nueva): revisar ese CI y empezar la FASE 2 de Bluetooth, paso 0** (ver viñeta «FASE 1b», al final).
-  **Lleva** (todo junto, UNA APK): DOC2 «primeros 10 minutos», avance de la carga de estados (los dos del 29-11 madrugada, detalle en
-  `docs/historial/ESTADO_traspaso_hasta_2026-11-29.md`) y lo de esta noche:
-  1. **Relés, pausa por CLASE** (`politica_reles.js` + `RelayPolicy.kt`, vectores comunes; `net_publish.js`): el «no» de un relé a un
-     sobre PESADO (trozo de archivo o ≥ 4000 caracteres) pausa solo lo pesado (`r.bulkLim`); a uno ligero pausa todo. «No» de política a lo
-     ligero: se sondea a los 15 min → 30 → 60… 6 h (antes 6 h de golpe). «rate-limited»/«banned» pausan todo. El olvido cuenta desde el
-     FIN de la pausa. Un solo clasificador (`motivos.deRele` usa `tipoLimite`; `policy`/`paid` como palabras enteras). Prueba `relepausa.js`.
-  2. **Diagnóstico completo**: bloque «Relés (n):» con cada pausa (tipo, a qué afecta, TEXTO del «no», desde, hasta) y, en «Teléfono»,
-     la señal (Wi-Fi en dBm, datos en barras 0–4, bajada/subida estimadas; nativo `PluginLog.kt`, sin permisos nuevos).
-  3. **«Dónde leo» con versión** (`lv` en el saludo): la versión mayor gana aunque el reloj del otro vaya atrás; al cambiar mi conjunto
-     se re-anuncia a TODOS tras un latido (15 s) (`_readsChanged`, lo llama `tick`). Prueba `leoversion.js`.
-  4. **Puente «relé desconocido»** (`gw_link.js`, `GwServe.kt`): acepta cualquier relé que ofreció (10 min) o de su lista aunque no esté
-     abierto; si de verdad no lo conoce, el «no» lleva su lista de ahora y el que pide sigue con ella. Pruebas `puenteoferta.js`, `GwServeTest`.
-  5. **Foto de perfil en alta calidad** (pedido del dueño 28-11): el recorte sale también en GRANDE (hasta 1080 px, `avatar_crop.js`
-     `renderCropBig`); se guarda aparte (`nexo_my_avatar_big.json`), el contacto la pide al tocar la foto (acción oculta `avg`) y llega
-     como archivo oculto `avbig` por el enlace directo (igual que la media de un estado); se guarda (`nexo_avb_<nx>.json`) y los dos
-     visores (lista y cabecera del chat) cambian de la chica a la grande. Prueba `fotogrande.js`. NO hecho: foto de GRUPO en grande.
-  6. `run.js` fallaba a ratos (esperaba 1,5 s al contacto; el alta de cerca es una solicitud): ahora espera hasta 20 s. `welcome.js` al
-     día con el texto del nombre del DOC2 («queda fijo»). `tests/sim/build.sh` acepta `NEXO_OUT=dev` (compilar aparte de `builds/wip`).
+- **29-11 08:00 México (Fable) — EMPEZAR AQUÍ. FASE 2 DE BLUETOOTH: PASO 0 HECHO; sigue el PASO 1** (`docs/PLAN_BLUETOOTH_28-11.md`
+  §7; un paso = una APK; el paso 1 es `LinkHost` en Kotlin + la vista JS `ble_link_view.js`, cabe en una sesión entera: empezar por
+  las clases puras `LinkFsm.kt` con sus vectores en `tests/kotlin`). Antes de programarlo leer el AVISO del 29-11 al inicio del plan.
+  **Paso 0 (solo JS, en NEXOCHAT con `[skip ci]`: va con la siguiente APK que se suba, no merece una propia):**
+  (a) **clave única de «la última vez que lo oí»**: `_lastPongTime` es ahora un `MacMap` (`ble_helpers.js`), que normaliza la
+  dirección al escribir y al leer. El fallo: se escribía con la dirección tal cual («AA:BB:…») y el tope de enlaces y el desempate de
+  repetidos la leían normalizada → siempre «nunca oído» (el tope soltaba por hora de apertura; el desempate podía cerrar el único
+  enlace que funcionaba). Las pruebas viejas no lo veían porque usaban direcciones ya normalizadas.
+  (b) **línea de base** (`src/ui/ble_base.js`, solo cuenta): reconexiones por contacto (total y máximo por minuto), cortes NUESTROS
+  de enlaces listos por motivo (repetido, tope, medio muerto, la app, cámara), segundos con enlace repetido y escaneos pedidos por
+  la app (total y máximo en 30 s). Sale en el diagnóstico, bloque **«Bluetooth de hoy:»**; se guarda 14 días (`nexo_bt_base`).
+  Ganchos: `_setDeviceState`, `_safeNativeCall` (`startScan`), los 5 sitios que cortan y el ciclo del vigilante.
+  Prueba nueva `pongclave.js` (con contraprueba de la clave cruda) + 14 cercanas en verde. BATERIA_PENDIENTE
+  **CI 3181** (APK de las 06:23 con la fase 1b): CI_PENDIENTE
+  **Al comparar pasos:** pedir al dueño un diagnóstico tras un día de uso normal con la APK que lleve el paso 0 y guardar su bloque
+  «Bluetooth de hoy» como referencia (reconexiones/min, cortes, repetido, escaneos) antes de instalar la del paso 1.
 - **FASE 1b (dueño 29-11 03:10: «cierra primero la 1b y luego Bluetooth; termina una cosa y pasa a la siguiente; las pruebas físicas las
   hago después; los horarios de los documentos son aproximados»).** Programado y con prueba + contraprueba cada cosa (rama de arriba):
   (a) el nativo lee CADA paquete de un sobre juntado (`NetBg.partsOf`); (b) **juntar** textos y confirmaciones en un sobre si la app
@@ -77,10 +65,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   ve el % y los segundos. (4) Manda un diagnóstico: abajo debe salir «Relés (n):» y en «Teléfono» la señal. (5) Wi-Fi apagado y sin
   datos, con el otro teléfono al lado con internet: un texto debe salir por su internet en ≤ 15 s. (6) Con internet, manda 3 textos seguidos al otro con su app cerrada, ábrela y
   vuelve a la tuya varias veces: llegan una sola vez, con ✓✓, y el diagnóstico trae la línea «Calendario de internet».
-- **DECISIONES DEL DUEÑO pendientes:** orden entre «Bluetooth fase 2» (MTU 23, un enlace por contacto) y «comprobar por id» (mi
-  opinión: Bluetooth fase 2 primero, es lo que falló en la mano el 28-11); foto de grupo en grande (¿sí?); donaciones («Apoya a
-  Nexbeat», DOC1 6.5: falta plática y contadora); correos de los probadores (`negocio/PROBADORES.md`); pistas de primer uso (idea
-  mínima en el historial del 29-11 ~00:00).
+- **DECISIONES DEL DUEÑO (29-11 ~07:00, contestadas):** MiroFish para Nexbeat: **NO**. Foto de GRUPO en grande: **SÍ** (hacerla
+  igual que la de perfil: `avatar_crop.js` `renderCropBig`, acción `avg`, archivo oculto `avbig`; prueba `fotogrande.js`). Donaciones
+  («Apoya a Nexbeat», DOC1 6.5): **SÍ** (sigue faltando la plática de cómo cobrar y la contadora antes de programarlo). Correos de
+  los probadores (`negocio/PROBADORES.md`): **AÚN NO**. Pistas de primer uso: **SÍ** (idea mínima en el historial del 29-11 ~00:00;
+  medido el 28-11: no es barato, hacerlo con el límite fresco). Orden: Bluetooth fase 2 primero («arranca con fase 2»); estas tres
+  van en sesiones propias (un tema por sesión) y pueden viajar en la APK del paso 1.
 - **Para la sesión que siga:** contenedor nuevo → `npm ci` en la raíz y en `tests/sim`; Chromium: crear
   `/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/` con enlaces a `chromium_headless_shell-1243/chrome-headless-shell-linux64/*`
   y `headless_shell` → `chrome-headless-shell`. Batería: ~85 min con 4 núcleos; mientras corre NO recompilar `builds/wip` NI editar

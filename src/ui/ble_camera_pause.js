@@ -3,6 +3,7 @@
  * la ronda 2752, sin cambios).
  */
 import { BLE_STATES, _hasNativeMethod, _normMac, _safeNativeCall } from './ble_helpers.js';
+import { baseCut } from './ble_base.js';
 
 
 export const BLE_CAMERA_METHODS = {
@@ -29,6 +30,7 @@ export const BLE_CAMERA_METHODS = {
         name: device.name
       });
       if (self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'disconnectDevice')) {
+        baseCut(self, deviceId, 'camara');
         _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: deviceId }).catch(function() {});
       }
       self.connectedDevices.delete(deviceId);

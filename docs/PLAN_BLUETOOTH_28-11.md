@@ -584,6 +584,9 @@ Cada paso termina con **una APK que funciona**, su batería verde, 3–5 pruebas
 paso = una subida (~85 min de CI); se sube cuando está todo el paso, no a medias (reglas de GASTO de `CLAUDE.md`).
 
 **Paso 0 — Arreglos sueltos y línea de base (solo JS; puede ir con la siguiente APK que se suba).**
+> **HECHO 29-11** (en NEXOCHAT, sin APK propia): `_lastPongTime` es un `MacMap` (clave normalizada al escribir y al leer, en vez de
+> tocar los 7 sitios uno a uno: así un sitio nuevo no puede volver a equivocarse); línea de base en `src/ui/ble_base.js`, bloque
+> «Bluetooth de hoy:» del diagnóstico; prueba `pongclave.js`. Los escaneos contados son los que pide la app (los del nativo, en el paso 4).
 - Claves: escribir `_lastPongTime` con `_normMac` en los 4 sitios (`ble_receive.js` 47, 303, 380; `ble_native_events.js` 326) y leer
   igual en `ble_connections.js` 84, 92, 121; prueba nueva `pongclave.js` (el «más callado» del tope y el «oído» del desempate ya ven la
   hora real; contraprueba con la clave cruda).

@@ -1,3 +1,4 @@
+import { baseScan } from './ble_base.js';
 /**
  * NEXO — Funciones auxiliares de la interfaz Bluetooth (sacadas de ble_interface.js en la ronda 2752, sin cambios):
  * NEXO ID, UUID, contactos y fijados en el vault, ids de enlace (lan:/net:), vista previa, estados, llamadas seguras al
@@ -452,6 +453,16 @@ export function _normMac(mac) {
   return (mac || '').toString().toLowerCase().replace(/[:-]/g, '').trim();
 }
 
+// Fase 2 de Bluetooth, paso 0: un mapa cuya clave es SIEMPRE la dirección normalizada (`_normMac`). PORQUÉ: la hora del último
+// paquete (`_lastPongTime`) se escribía con la dirección tal cual («AA:BB:…») y el desempate de repetidos y el tope de enlaces la
+// leían con la normalizada («aabb…»): siempre veían 0 («nunca oído»). Así da igual con cuál se escriba o se lea.
+export class MacMap extends Map {
+  get(k) { return super.get(_normMac(k)); }
+  set(k, v) { return super.set(_normMac(k), v); }
+  has(k) { return super.has(_normMac(k)); }
+  delete(k) { return super.delete(_normMac(k)); }
+}
+
 export function _getBLEContacts() {
   if (window.vaultLoadContacts && typeof window.vaultLoadContacts === 'function') {
     return window.vaultLoadContacts();
@@ -624,6 +635,7 @@ export function _safeNativeCall(plugin, method, args) {
   return new Promise(function(resolve, reject) {
     if (!plugin) { reject(new Error('Plugin nativo no disponible')); return; }
     if (typeof plugin[method] !== 'function') { reject(new Error('Metodo ' + method + ' no disponible')); return; }
+    if (method === 'startScan') baseScan(); // fase 2, paso 0: línea de base (solo cuenta)
     try {
       var result = plugin[method](args);
       if (result && typeof result.then === 'function') {

@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 import { BLE_STATES, SUPERVISOR_STATES, _getBLEContacts, _jitteredBackoff, _showToast, _netNx, _lanNx, _getContactByDeviceId, _getContactByUUID, _hasNativeMethod, _isBLEContact, _isResendable, _normId, _normMac, _safeDispatchEvent, _safeNativeCall, _dupBleLinksToClose, _vNx, _vaultLoadMessages, _wakeShouldFire, _wakeAdvance, _wakeNewEntry, WAKE_GIVEUP_MS, _isQuietHidden, _isPathDev } from './ble_helpers.js';
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
+import { baseCut, baseTick } from './ble_base.js';
 
 // 3099: con una transferencia en curso la re-búsqueda de contactos perdidos se aplaza, pero como mucho esto seguido: luego una vuelta
 var SCAN_HOLD_MAX_MS = 180000;
@@ -67,6 +68,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
 
   _runSupervisorCycle() {
     var self = this;
+    baseTick(self); // fase 2, paso 0: línea de base (solo cuenta)
     try { if (self.ackSystem && typeof self.ackSystem.upgradeAll === 'function') self.ackSystem.upgradeAll('repaso'); } catch (e) {} // 3080
     // Build 2967 (Fase A, entrega offline): tocar (wake FCM) a los contactos con PENDIENTES, ANTES de la compuerta de abajo
     // (que corta si no hay enlaces vivos — justo el caso offline). El propio tick tiene su freno de 30 s.
@@ -221,6 +223,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
         // 3167 (diagnóstico S24↔realme 3075 16-11 15:17): server:true → el nativo corta también un enlace ENTRANTE (el otro es
         // cliente de nuestro servidor GATT). Sin eso solo cerraba el lado cliente: el enlace de servidor que 3027 manda cerrar al
         // de NEXO ID menor seguía vivo y se seguía usando (cada mensaje salía por los dos enlaces).
+        baseCut(self, key, 'repetido');
         _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: key, server: true }).catch(function() {});
         // 3239 (diagnóstico del dueño 18-11 11:43: tras cerrar el repetido 44c15d1bcd55, el texto largo siguió escribiéndole 9 s al cerrado hasta
         // «Write fallo ~6 s: 20 trozos descartados»): lo que iba por el enlace cerrado pasa AL INSTANTE al que se queda
@@ -367,6 +370,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     // anterior) se suelta igual, pero no es un fallo que mandar al desarrollador
     var nxZ = self._macToNexoId.get(_normMac(deviceId));
     if (nxZ && _isBLEContact(nxZ)) _safeDispatchEvent('nexo:diag:symptom', { kind: 'zombi', info: String(nxZ) });
+    baseCut(self, deviceId, 'zombi');
     self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
     self.connectedDevices.delete(deviceId);
     // 3187: la cuenta de pings de este enlace ya no la borra la vuelta a la app (_cleanupStaleStates): se borra aquí, al soltarlo,

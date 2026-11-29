@@ -12,7 +12,7 @@ import { createGroupCall } from './group_call.js';
 import { createNet } from '../net/net_link.js';
 import { createFenix } from '../fenix/fenix.js';
 import { appLockConfirm } from './app_lock.js';
-import { _hasNativeMethod, _safeNativeCall, _normId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _safeDispatchEvent, BLE_STATES, _isPathDev } from './ble_helpers.js';
+import { MacMap, _hasNativeMethod, _safeNativeCall, _normId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _safeDispatchEvent, BLE_STATES, _isPathDev } from './ble_helpers.js';
 import { BLE_CONNECTION_METHODS } from './ble_connections.js';
 import { BLE_MESSAGE_METHODS } from './ble_messages.js';
 import { BLE_JUMP_METHODS } from './ble_jump_send.js';
@@ -138,7 +138,7 @@ export class BLEInterface {
     this._localSeqCounter = 0;
     this._seqCounterLoaded = false;
     this._pendingPings = new Map();
-    this._lastPongTime = new Map();
+    this._lastPongTime = new MacMap(); // fase 2, paso 0: clave siempre normalizada
     this._pingInterval = null;
     this._pingIntervalMs = 8000;
     // Ronda 2760: 8 s (antes 3): la respuesta sale detrás de lo que el otro tenga en su cola de escritura

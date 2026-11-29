@@ -1,3 +1,4 @@
+import { baseCut } from './ble_base.js';
 import { _hasNativeMethod, _safeNativeCall, _scanWindowFullAt, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, BLE_STATES, _showToast, _niceName, _isPathDev } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { nearNote } from './find_near.js';
@@ -375,6 +376,7 @@ export const BLE_CONN_SCAN = {
     if (bt) { clearTimeout(bt); self._backoffTimers.delete(deviceId); }
     self._reconnectAttempts.delete(deviceId);
     if (_hasNativeMethod(self.nativePlugin, 'disconnectDevice')) {
+      baseCut(self, deviceId, 'app');
       return _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: deviceId })
         .then(function() {
           if (self._activeChatDeviceId) {

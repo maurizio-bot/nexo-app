@@ -13,6 +13,7 @@
 import { _getBLEContacts, _isPinned, _normId, _normMac } from './ble_helpers.js';
 import { _msgContactMap } from './chat_state.js'; // COLA 35: a quién va cada mensaje propio
 import { exitsInit, exitsLines } from './diag_exits.js'; // 3120: cierres de la app
+import { baseLines } from './ble_base.js';
 import { thermalWord } from './call_power.js'; // 3256: temperatura y estado térmico
 
 var TRACE_MAX = 40;              // mensajes con línea de tiempo (los más recientes)
@@ -249,6 +250,8 @@ export function diagStateText() {
   try { var cl = bi && bi.net && typeof bi.net.calLine === 'function' ? bi.net.calLine() : ''; if (cl) out.push('  ' + cl); } catch (e) {} // fase 1b: el calendario de internet
   // 29-11: cada relé con su pausa (tipo, a qué afecta, texto del «no», desde y hasta)
   try { var rls = bi && bi.net && typeof bi.net.relayLines === 'function' ? bi.net.relayLines() : []; if (rls.length) { out.push('Relés (' + rls.length + '):'); out = out.concat(rls); } } catch (e) {} // i18n-ok: texto para el desarrollador
+  // fase 2 de Bluetooth, paso 0: la línea de base (reconexiones, cortes nuestros, repetidos y escaneos de hoy)
+  try { var bl = baseLines(function(nx) { return _tail(nx) + _nameOf(nx); }); if (bl.length) { out.push('Bluetooth de hoy:'); out = out.concat(bl); } } catch (e) {} // i18n-ok: texto para el desarrollador
   try { out = out.concat(exitsLines()); } catch (e) {} // 3120: cierres de la app y su motivo
   return out.join('\n') + '\n';
 }
