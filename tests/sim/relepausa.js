@@ -91,10 +91,12 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.P5 = r.rate_pesado_pausa_todo;
 
   // P6
+  // CI 3184: la pausa de lo pesado dura 6 h; si la prueba corre de 18:00 a 24:00 (hora del reloj) el «hasta» cae al día siguiente y
+  // el diagnóstico lo escribe con su fecha («hasta 30-11 01:23:36»): la comprobación exigía solo la hora y fallaba según la hora del día.
   const lines = net.relayLines();
   r.diag = lines;
   const l0 = lines[0] || '', l2 = lines[2] || '';
-  r.P6 = lines.length === 4 && /EN PAUSA para lo PESADO/.test(l0) && l0.indexOf(NO_PESADO) > 0 && /desde \d\d:\d\d:\d\d hasta \d\d:\d\d:\d\d/.test(l0) && /política del relé/.test(l0) &&
+  r.P6 = lines.length === 4 && /EN PAUSA para lo PESADO/.test(l0) && l0.indexOf(NO_PESADO) > 0 && /desde (\d\d-\d\d )?\d\d:\d\d:\d\d hasta (\d\d-\d\d )?\d\d:\d\d:\d\d/.test(l0) && /política del relé/.test(l0) &&
     /para publicar TODO/.test(l2) && l2.indexOf(NO_WOT) > 0 && /2\.ª vez/.test(l2);
 
   // P7
