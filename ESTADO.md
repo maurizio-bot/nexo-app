@@ -44,7 +44,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   no»). `statusMedia(owner, it, onStep)` cuenta por dónde va (trozos del buzón de internet, o «directo» a su teléfono) y el visor
   (`estados_feed.js`) muestra % y barra (indeterminada mientras no llega el 1.er trozo), segundos que corren, «la señal va lenta» a los
   15 s y, si falla, «Toca para reintentar». Prueba: `estadosbig.js` B_avance_ok. **Dueño: NO subir APK todavía** (Fable trabaja en ~40 min);
-  esto y el DOC2 van en la siguiente.
+  esto y el DOC2 van en la siguiente. **Web:** portada y política con los colores de la app PUBLICADAS en gh-pages (29-11, OK del dueño); `i.html` nueva NO (espera la ficha de Play).
 - **29-11 ~00:00 México (Opus) — PLÁTICA DIARIA.** Dueño: (1) **`diagnosticos.json` pasó al PRIVADO** (`nexo-private/diagnosticos/`;
   `diag_stats.js` lo lee de ahí): **para leer o apuntar diagnósticos hay que conectar y clonar el privado** en `/home/user/nexo-private`.
   (Sigue en el historial de git del público; borrarlo de ahí reescribe la historia: no se hizo.) (2) Probadores: tabla + mensaje para
