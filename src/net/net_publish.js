@@ -89,6 +89,19 @@ export const netPublish = {
       this._saveState();
     }
   },
+  _openTheirs(nx, lee) {
+    var self = this, now = Date.now(), m = this._theirsAt || (this._theirsAt = new Map()), n = 0;
+    if (typeof this.ensureRelay !== 'function' || (typeof this.gwOnly === 'function' && this.gwOnly())) return 0;
+    (lee || []).forEach(function(u) {
+      if (n >= 2 || now - (m.get(u) || 0) < 60000) return;
+      var r = self.relays.get(u);
+      if (r && r.open && r.ws) return;
+      m.set(u, now); n++;
+      console.log('[RUTA] ' + nx + ' lee en ' + _relayHost(u) + ' y no lo tengo abierto: lo abro'); // i18n-ok: registro
+      try { self.ensureRelay(u, 6000, true).catch(function() {}); } catch (e) {}
+    });
+    return n;
+  },
   // Una línea [RUTA] (con freno: una por contacto y motivo cada 60 s) cuando no se publica por no tener libre ninguno de sus relés
   _routeNote(nx, motivo, lee) {
     var k = nx + '|' + motivo, now = Date.now(), m = this._routeSaid || (this._routeSaid = new Map());
@@ -390,6 +403,10 @@ export const netPublish = {
         self._ordenReles(d.publicar).forEach(function(u) { open.push(self.relays.get(u)); }); // fase 1 B.5.3: los mejor puntuados primero
         if (!open.length) {
           self._routeNote(nx, d.motivo, lee);
+          // Fase 1b (29-11, análisis §3.4): ninguno de los relés que él lee está abierto aquí. Antes quedaba pendiente y NADIE abría uno
+          // de los suyos (están en mi lista conocida): se intenta abrir hasta 2, como mucho una vez por minuto cada uno; el reintento
+          // del mensaje ya lo encuentra abierto.
+          if (d.motivo === 'ninguno_suyo') self._openTheirs(nx, lee);
           if (d.motivo === 'en_pausa') { reject(self._allCoolingErr(d.pausados.map(function(u) { return self.relays.get(u); }), bulk0)); return; }
           reject(Object.assign(new Error('Rechazado por los relés: en espera (ninguno de los relés que lee ' + nx + ' está abierto ahora)'), { code: 'NET_REJECTED' })); // i18n-ok: error interno
           return;
