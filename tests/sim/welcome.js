@@ -121,7 +121,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   //    puede cambiar (anti perfiles falsos), el botón Confirmar está apagado si está vacío, y al confirmar el nombre queda
   //    FIJO y es el que verán los contactos (bi.localDeviceName). Recién después sale la guía.
   r.G_sale_pantalla_nombre = await wait(() => !!$(G, 'nexo-name-overlay'), 20);
-  r.G_aviso_permanente = /no se puede cambiar|no se podrá cambiar/i.test((qs(G, '#nexo-name-overlay .nm-warn') || {}).textContent || '');
+  r.G_aviso_permanente = /queda fijo|no se puede cambiar|no se podrá cambiar/i.test((qs(G, '#nexo-name-overlay .nm-warn') || {}).textContent || '');
   r.G_guia_aun_no = !$(G, 'nexo-welcome-overlay');   // el nombre va ANTES de la guía
   (() => { const inp = $(G, 'nexo-name-input'); if (inp) { inp.value = ''; inp.dispatchEvent(new G.win.Event('input', { bubbles: true })); } })();
   r.G_confirmar_off_si_vacio = (() => { const b = $(G, 'nexo-name-ok'); return !!b && b.disabled === true; })();
