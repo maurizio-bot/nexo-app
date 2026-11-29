@@ -50,6 +50,27 @@ class NetBgTest {
         assertNull(NetBg.open(ByteArray(32), v.getString("from"), v.getString("to"), v.getString("b64")), "otra pareja: no se abre")
     }
 
+    // Fase 1b (29-11, F8): un sobre juntado trae varios paquetes; cada uno con su id (aviso y ✓✓ de cada uno con la app dormida)
+    @Test fun sobreJuntadoDaCadaPaquete() {
+        val solo = JSONObject().put("t", 1).put("p", "{\"type\":\"chat\"}").put("n", "m1")
+        assertEquals(listOf("m1"), NetBg.partsOf(solo).map { it.optString("n") }, "sin pp: el propio sobre")
+        val pp = JSONArray().put(JSONObject().put("p", "a").put("n", "m1")).put(JSONObject().put("p", "{\"type\":\"ack\",\"msgId\":\"x9\"}")).put(JSONObject().put("p", "c").put("n", "m3")).put("basura").put(JSONObject().put("n", "sin-p"))
+        val parts = NetBg.partsOf(JSONObject().put("t", 1).put("pp", pp))
+        assertEquals(listOf("m1", "", "m3"), parts.map { it.optString("n") })
+        assertEquals("x9", com.nexo.ble.NetOutbox.receiptOf(parts[1].optString("p")), "la confirmación juntada se reconoce")
+        val muchos = JSONArray(); repeat(100) { muchos.put(JSONObject().put("p", "x").put("n", "m$it")) }
+        assertEquals(NetBg.JOIN_MAX, NetBg.partsOf(JSONObject().put("pp", muchos)).size, "tope")
+    }
+
+    // Fase 1b (29-11, G.2): con datos móviles el nativo anuncia solo los relés que escucha de verdad (como la app); con Wi-Fi, todos
+    @Test fun anunciaDondeEscuchaDeVerdad() {
+        val all = listOf("wss://a", "wss://b", "wss://c", "wss://d")
+        assertEquals(all, NetBg.myReadsOf(false, all, listOf("wss://a", "wss://b")), "Wi-Fi: todos")
+        assertEquals(listOf("wss://a", "wss://c"), NetBg.myReadsOf(true, all, listOf("wss://a", "wss://c")), "datos: los 2 escuchados")
+        assertEquals(all, NetBg.myReadsOf(true, all, emptyList()), "datos y aún sin saber cuáles: todos (como antes)")
+        assertEquals(listOf("wss://a"), NetBg.myReadsOf(true, all, listOf("wss://a", "wss://x")), "nunca uno que no es de mi lista")
+    }
+
     @Test fun idDeEventoComoJsonStringify() {
         val v = vectors.getJSONArray("ids").getJSONObject(0)
         val tags = v.getJSONArray("tags"); val list = (0 until tags.length()).map { i -> val t = tags.getJSONArray(i); (0 until t.length()).map { t.getString(it) } }

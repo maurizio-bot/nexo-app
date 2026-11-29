@@ -78,6 +78,17 @@ class NetBg(
     class ListenPlan(val listen: List<Int>, val park: List<Int>)
 
     companion object {
+        /** Fase 1b (29-11): dónde digo que leo: con datos móviles, solo los que escucho de verdad; con Wi-Fi (o sin saber cuáles), todos. */
+        fun myReadsOf(cell: Boolean, all: List<String>, listening: List<String>): List<String> =
+            if (cell && listening.isNotEmpty()) listening.filter { it in all }.take(RelayPolicy.LECTURAS_MAX) else all
+        /** Fase 1b (29-11): los paquetes de un sobre abierto: el propio sobre o, si viene juntado (`pp`), cada uno ({p, n, …}); 40 como mucho. */
+        const val JOIN_MAX = 40
+        fun partsOf(o: JSONObject): List<JSONObject> {
+            val pp = o.optJSONArray("pp") ?: return listOf(o)
+            val out = ArrayList<JSONObject>()
+            for (i in 0 until minOf(pp.length(), JOIN_MAX)) pp.optJSONObject(i)?.let { if (it.optString("p").isNotEmpty()) out.add(it) }
+            return out
+        }
         const val FOR_APP_MAX = 500                    // 3033: eventos guardados para la app como mucho
         const val FOR_APP_MAX_CHARS = 4_000_000L       // y como mucho ~4 MB (lo más viejo sale primero)
         const val KIND = 1059
@@ -312,7 +323,13 @@ class NetBg(
         RelayPolicy.merge(m, null, System.currentTimeMillis())
     }
     // Fase 1: los relés donde escucho (todos los de la lista: los mismos que la app); van en mi saludo cifrado (lr)
-    fun myReads(): List<String> = synchronized(lock) { relays.keys.toList().take(RelayPolicy.LECTURAS_MAX) }
+    // Fase 1b (29-11, contrato G.2 / A.7 «una sola lista»): con datos móviles este nativo escucha solo 2 relés (listenPlan) pero anunciaba
+    // TODOS los de la lista; la app anuncia solo donde escucha. Dos listas distintas = el otro publicaba donde nadie leía. Ahora anuncia
+    // lo que de verdad escucha (como la app).
+    fun myReads(): List<String> = myReadsOf(cell, allRelays(), listening)
+    /** Todos los relés de mi lista, se escuchen ahora o no (el puente acepta abrir sesión con cualquiera de ellos). */
+    fun allRelays(): List<String> = synchronized(lock) { relays.keys.toList().take(RelayPolicy.LECTURAS_MAX) }
+    @Volatile private var listening: List<String> = emptyList()
     // Fase 1: dónde lee un contacto (null = no lo sé), solo con relés que conozco
     private fun readsOf(nx: String): List<String>? {
         val p = synchronized(peerReads) { peerReads[nx] } ?: return null
@@ -566,6 +583,7 @@ class NetBg(
                 if (changed || (!c && r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
+            listening = plan.listen.map { list[it].url }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
@@ -744,19 +762,24 @@ class NetBg(
         if (ack == null) keepForApp(ev.toString())   // 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
         else if (ack.isNotEmpty()) publishBlockAck(c, ack, fr!!)
         // 3268: ¿es la confirmación (✓✓ o leído) de algo de la bandeja de salida? Ya llegó: se deja de insistir (la app lo marca al volver)
-        if (outbox.size() > 0) NetOutbox.receiptOf(o.optString("p"))?.let { mid ->
-            if (outbox.confirmed(c.nx, mid)) { log("Bandeja de salida: $mid confirmado por ${c.nx} (✓✓)"); outboxChanged() }
-        }
-        val n = o.optString("n")
-        val ce = o.optString("ce")
-        if (BgInbox.CALL_ID.matches(ce)) onCallEnd(c.nx, ce)
-        // #130b: cl:1 = oferta de llamada (1-a-1 o invitación de grupo) → pantalla de llamada, no aviso de mensaje
-        if (n.isNotEmpty()) {
-            val isCall = o.optInt("cl") == 1
-            // 3192: una oferta vieja (p. ej. leída otra vez por la escucha sin la app tras morir el proceso) ya no suena
-            if (isCall && staleCall(ts)) log("Internet en segundo plano: oferta de llamada de ${c.nx} (msgId $n) de hace ${(System.currentTimeMillis() - ts) / 60000} min: ya no suena (la app la verá como perdida)")
-            else onMessage(c.nx, c.name, n, isCall, groupOf(o.optString("p")), o.optInt("cv") == 1)
-            publishDeliveryAck(c, n)
+        // Fase 1b (29-11, contrato B.4.3 / F8): un sobre puede traer VARIOS paquetes juntos (pp: textos y confirmaciones al mismo
+        // contacto). Antes se leía UN id por sobre: con la app dormida, de los juntados solo el primero habría dado aviso y ✓✓.
+        for (part in partsOf(o)) {
+            // 3268: ¿es la confirmación (✓✓ o leído) de algo de la bandeja de salida? Ya llegó: se deja de insistir (la app lo marca al volver)
+            if (outbox.size() > 0) NetOutbox.receiptOf(part.optString("p"))?.let { mid ->
+                if (outbox.confirmed(c.nx, mid)) { log("Bandeja de salida: $mid confirmado por ${c.nx} (✓✓)"); outboxChanged() }
+            }
+            val n = part.optString("n")
+            val ce = part.optString("ce")
+            if (BgInbox.CALL_ID.matches(ce)) onCallEnd(c.nx, ce)
+            // #130b: cl:1 = oferta de llamada (1-a-1 o invitación de grupo) → pantalla de llamada, no aviso de mensaje
+            if (n.isNotEmpty()) {
+                val isCall = part.optInt("cl") == 1
+                // 3192: una oferta vieja (p. ej. leída otra vez por la escucha sin la app tras morir el proceso) ya no suena
+                if (isCall && staleCall(ts)) log("Internet en segundo plano: oferta de llamada de ${c.nx} (msgId $n) de hace ${(System.currentTimeMillis() - ts) / 60000} min: ya no suena (la app la verá como perdida)")
+                else onMessage(c.nx, c.name, n, isCall, groupOf(part.optString("p")), part.optInt("cv") == 1)
+                publishDeliveryAck(c, n)
+            }
         }
     }
 

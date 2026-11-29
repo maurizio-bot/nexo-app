@@ -940,6 +940,7 @@ function _retrySend(cid, msgId, div) {
   // 3004: «reintentar» a mano borra la cuenta del freno de bucle de arranque de este mensaje (el usuario decide volver a probar)
   var cleared = (typeof window.vaultBigSendEnd === 'function') ? window.vaultBigSendEnd(msgId).catch(function() {}) : Promise.resolve();
   if (bi && bi._bigBlockedNoted) bi._bigBlockedNoted.delete(msgId);
+  try { if (bi && bi.net && typeof bi.net.calForzar === 'function') bi.net.calForzar(cid, msgId); } catch (e) {} // fase 1b: el usuario manda sobre el calendario de internet
   // 3038: un adjunto marcado «no se pudo leer» vuelve a probarse (el usuario decide)
   if (bi && bi._attMiss) delete bi._attMiss[msgId];
   if (bi && bi.ackSystem && bi.ackSystem._resumeFail) bi.ackSystem._resumeFail.delete(msgId); // 3038: sin esperar

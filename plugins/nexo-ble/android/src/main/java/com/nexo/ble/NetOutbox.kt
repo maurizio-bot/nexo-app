@@ -34,6 +34,8 @@ class NetOutbox {
         var stub = 0
         /** Hasta cuándo NO se empieza a subir (el margen para que lo termine la app si sigue despierta: FILE_GRACE_MS). */
         var holdUntil = 0L
+        /** Fase 1b (29-11, testigo A.7.3): la app lo está subiendo AHORA: este margen (ms) se espera antes de subirlo aquí (un solo ejecutor). */
+        var graceMs = 0L
         fun chunksLeft(): Int = chunks.count { !it.ok }
         var tries = 0
         var nextAt = 0L
@@ -68,6 +70,7 @@ class NetOutbox {
          * nativo. Así no se sube dos veces lo que la app iba a terminar sola.
          */
         const val FILE_GRACE_MS = 20_000L
+        const val TEXT_GRACE_MAX_MS = 30_000L // fase 1b: lo más que se espera a la app por un texto que ella está subiendo
         /** Cuánto esperar la respuesta del relé antes de volver a subir un trozo: 15 s, 30 s, 1 min, 2 min y luego cada 5 min. */
         fun chunkRetryMs(tries: Int): Long = when { tries <= 1 -> 15_000L; tries == 2 -> 30_000L; tries == 3 -> 60_000L; tries == 4 -> 120_000L; else -> 300_000L }
         private val HEX64 = Regex("^[0-9a-f]{64}$")
@@ -184,6 +187,8 @@ class NetOutbox {
             // 3281: un archivo. «Ya lo tienes» (stub) solo vale si de verdad se tiene; como mucho MAX_FILE_ITEMS a la vez
             if (x === it && it.stub > 0 && it.chunks.isEmpty()) continue
             if (x.chunks.isNotEmpty()) { if (x.chunks.size > MAX_CHUNKS || files >= MAX_FILE_ITEMS) continue; files++; if (x === it) x.holdUntil = t + FILE_GRACE_MS }
+            // Fase 1b (testigo): la app lo tiene en vuelo al ocultarse: se le deja terminar (si lo guarda, lo retira; si no, sale aquí)
+            if (x === it && it.graceMs > 0) x.nextAt = t + minOf(it.graceMs, TEXT_GRACE_MAX_MS)
             next[it.id] = x
         }
         val tok = if (myToken.length in 20..4096) myToken else ""

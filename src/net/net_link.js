@@ -47,9 +47,12 @@ import { netWake } from './net_wake.js';
 import { Republicar, huella } from '../core/ruta/republicar.js'; // fase 1 (contrato B.4.2): reintentar = el MISMO evento
 import { netPublish } from './net_publish.js';
 import { netOwn } from './net_own.js';
+import { netCal } from './net_cal.js'; // fase 1b: el calendario manda en lo que sale por internet
 
 var REFRESH_QUIET_MS = 30000, REFRESH_GAP_MS = 60000; // 3130: deslizar no vuelve a pedir a un relé que entrega en vivo, y 1 vez/min
 var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, como mucho uno cada 20 s por contacto
+// Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
+var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
 export class NetLink {
   constructor(ble) {
     this.ble = ble;
@@ -142,6 +145,8 @@ export class NetLink {
       }
     }
     self._timer = setInterval(function() { self.tick(); }, TICK_MS);
+    // Fase 1b (calendario): la ✓✓ o el «leído» de un mensaje cierra su calendario (llegue por el camino que llegue)
+    try { if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !self._calEv) { self._calEv = true; window.addEventListener('nexo:ble:ackStatus', function(e) { var d = e && e.detail; if (d && d.msgId && (d.status === 'delivered' || d.status === 'read')) { try { self.calAcuse(d.msgId, d.status === 'read'); } catch (e2) {} } }); } } catch (e) {}
     await self.tick();
   }
 
@@ -244,6 +249,7 @@ export class NetLink {
       var idle = false; self.relays.forEach(function(r) { if (r.open && !r.probing && now - (r.rxAt || r.openedAt || now) > RELAY_IDLE_PROBE_MS) idle = true; });
       if (idle) self._probeRelays('callado más de 2 min', RELAY_IDLE_PROBE_MS);
       if (!self._readsChanged()) self._helloAll(false); // 29-11: si cambió dónde leo, a todos (ya saluda dentro)
+      try { self.calCheck(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h)
     }
     self._torTick();
   }
@@ -401,7 +407,11 @@ export class NetLink {
     if (now - t < UP_MS && t > (peer.lastRx || 0)) { peer.lastRx = t; peer.wifi = !!o.w; peer.gw = !!o.g; }
     if (o.h && !o.r && now - t < UP_MS && t >= (peer.roT || 0)) { peer.ro = o.ro === 1; peer.roT = t; } // 3151: ¿lee del relé propio?
     if (o.h && !o.r && now - t < UP_MS) { var td = o.td === 1; if (td !== !!peer.fcmDeg) { peer.fcmDeg = td; console.log('[WAKE] ' + nx + (td ? ': sus toques llegan DEGRADADOS (Android): solo se le toca para llamadas y el primer pendiente' : ': sus toques vuelven a llegar bien')); } } // i18n-ok: registro
-    if (o.h && Array.isArray(o.lr) && t > 0 && now - t < 86400000) this._notePeerReads(nx, o.lr, t, o.lv); // fase 1 (28-11): dónde lee (saludo de su app o de su nativo)
+    if (o.h && Array.isArray(o.lr) && t > 0 && now - t < 86400000) this._notePeerReads(nx, o.lr, t, o.lv);
+    // Fase 1b (29-11, calendario): apareció con su APP abierta: lo guardado sin ✓✓ hace ≥ 8 s sale una vez más
+    if (o.h && !o.r && now - t < UP_MS) { try { this.calContactoApp(nx, now); } catch (e) {} }
+    // Fase 1b (29-11): ¿su app sabe leer sobres juntados? (jv en el saludo de su APP; el de su parte nativa —r— no lo dice: no cambia nada)
+    if (o.h && !o.r && now - t < 86400000) { var jv = o.jv === 1; if (!this.state.peerJv) this.state.peerJv = {}; if (!!this.state.peerJv[nx] !== jv) { if (jv) this.state.peerJv[nx] = 1; else delete this.state.peerJv[nx]; this._saveState(); } } // fase 1 (28-11): dónde lee (saludo de su app o de su nativo)
     // 3247: ¿tiene NEXO limitado por el ahorro de batería? (solo lo dice el saludo de su app; el del nativo —r— no lo trae)
     if (o.h && !o.r && (o.lm === 0 || o.lm === 1) && now - t < UP_MS) {
       if (!this.state.peerLim) this.state.peerLim = {};
@@ -420,6 +430,10 @@ export class NetLink {
     }
     if (!peer.up && now - t < UP_MS) this.tick();
     if (typeof o.p === 'string' && this.ble && typeof this.ble._onNetPayload === 'function') this.ble._onNetPayload(nx, o.p);
+    // Fase 1b (29-11, contrato B.4.3): un sobre con VARIOS paquetes juntos (pp): cada uno entra como si hubiera llegado solo, en su orden
+    else if (Array.isArray(o.pp) && this.ble && typeof this.ble._onNetPayload === 'function') {
+      for (var ji = 0; ji < o.pp.length && ji < JOIN_RX_MAX; ji++) { var jp = o.pp[ji]; if (jp && typeof jp.p === 'string' && jp.p) { try { this.ble._onNetPayload(nx, jp.p); } catch (e) { console.warn('[NET] paquete ' + (ji + 1) + ' de un sobre juntado de ' + nx + ' no se pudo procesar (' + ((e && e.message) || e) + ')'); } } } // i18n-ok: registro
+    }
   }
 
   // msgId si el paquete es un mensaje nuevo que se ve (para la notificación en segundo plano del otro)
@@ -524,19 +538,35 @@ export class NetLink {
     // límite, y el otro lo cuenta una vez. No el saludo, ni las partes de llamada, ni por Tor; con otra clave del contacto u otro día, nuevo.
     var hello0 = !!(opts && opts.hello), rdia = _day(0) + '|' + huella(c.publicKey || '');
     if (!this._repub) this._repub = new Republicar();
+    // Fase 1b (29-11, contrato B.4.3): la COMPUERTA del calendario. Un mensaje que un relé que él lee ya guardó no se vuelve a subir, lo
+    // pida quien lo pida (acuse corto, vuelta de pendientes, red de seguridad…), salvo por una causa (net_cal.js). No por Tor directo.
+    var calId = (!hello0 && typeof content === 'string' && !(this._preferTor(opts) || this._torPreferred(nx)) && this._ttlFor(content) === TTL_MSG) ? this._calId(content) : '';
+    if (calId) {
+      var per = this.calPermiso(nx, calId, Date.now());
+      if (!per.ok) { this._calFreno(nx, calId, per); return true; }
+    }
+    var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
+      if (!calId) return;
+      pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
+    };
     var repOk = !hello0 && typeof content === 'string' && content.length > 0 && this._ttlFor(content) !== TTL_RT && !(this._preferTor(opts) || this._torPreferred(nx));
     var rep = repOk ? this._repub.buscar(nx, content, rdia, Date.now()) : null;
     if (rep) {
       console.log('[NET] reintento a ' + nx + ': republico el mismo evento (' + String(rep.ev.id || '').slice(0, 8) + ', vez ' + (rep.veces + 1) + ')');
+      calPre();
       var pubR = this._publishOwn(rep.ev, rep.ttl === TTL_MSG ? null : this._ownOnlyFor(nx), nx);
+      calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;
       pubR.then(function() { selfR._repub.guardado(nx, content, rdia); }, function() {});
       if (nidR) pubR.then(function() { selfR._wake(nx, selfR._isCallOffer(content)); }, function() {});
       return pubR;
     }
+    // Fase 1b (29-11, contrato B.4.3 «juntar»): textos y confirmaciones al mismo contacto que salen a la vez van en UN sobre
+    if (!(opts && opts.solo) && this._joinable(nx, content, opts)) return this._joinSend(nx, content);
+    var viaJoin = false;
     var body = { t: Date.now(), w: this.wifi ? 1 : 0 };
     if (this.gwOnly()) body.g = 1; // puente parte 4: «estoy por un puente»: mándame fotos/archivos al buzón de archivos
-    if (opts && opts.hello) { body.h = 1; if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; } if (this.fcmToken) body.f = this.fcmToken; if (this._ownHealthy()) body.ro = 1; body.lr = this.myReads(); body.lv = this._readsVersion(body.lr); if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0; if (this.fcmDeg) body.td = 1; } // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
+    if (opts && opts.hello) { body.h = 1; if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; } if (this.fcmToken) body.f = this.fcmToken; if (this._ownHealthy()) body.ro = 1; body.lr = this.myReads(); body.lv = this._readsVersion(body.lr); body.jv = 1; if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0; if (this.fcmDeg) body.td = 1; } // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
     // #130b (dueño 31-10): una oferta de llamada/videollamada (1-a-1 o invitación de grupo) marca el sobre con cl:1, para
     // que la escucha nativa de internet en segundo plano (NetBg) la saque como LLAMADA a pantalla completa (enciende el
     // teléfono, Contestar/Rechazar), no como un aviso de mensaje. El síntoma del dueño era justo ese: con la pantalla
@@ -573,13 +603,68 @@ export class NetLink {
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', tag.pub], ['expiration', String(Math.floor(Date.now() / 1000) + ttl)]], b64);
     // 3151: lo pesado (parte de llamada, trozo de un archivo en vivo) solo al relé propio si los dos leemos de él (net_own.js)
     if (repOk) this._repub.guardar(nx, content, rdia, ev, ttl, Date.now());
+    if (!viaJoin) calPre();
     var pub = this._publishOwn(ev, (opts && opts.hello) || ttl === TTL_MSG ? null : this._ownOnlyFor(nx), (opts && opts.hello) ? null : nx); // fase 1: el saludo va a todos (aún no sé dónde lee); lo demás, a los suyos
     if (repOk) { var selfG = this; pub.then(function() { selfG._repub.guardado(nx, content, rdia); }, function() {}); } // 3172: guardado → el reintento va nuevo
+    if (!viaJoin) calOut(pub, ev.id);
     // FCM «despertador» (#87, Fase 2): salió por el buzón de los relés (si fuera por Tor directo ya habría vuelto
     // arriba). M1 (auditoría 28-10): pedir el «toque» SOLO por un mensaje nuevo de verdad (nid: texto nuevo o primer
     // trozo de un archivo) — NUNCA por cada trozo/ack/control; un archivo grande serían miles de toques = cuota de FCM
     // agotada (tumbaría el propio #87) y batería del par. El throttle por par (en _wake) cubre además las ráfagas.
     if (!(opts && opts.hello) && nid) { var self = this; pub.then(function() { self._wake(nx, callOffer); }, function() {}); }
+    return pub;
+  }
+
+  // ---------- Fase 1b (29-11, contrato B.4.3): JUNTAR ----------
+  // PORQUÉ (caso 23:33 del 27-11: 2 textos pendientes y volver a la app 8 veces = ~70 sobres; relés «rate-limited: too many gift wraps»):
+  // cada paquete era un sobre. Los paquetes LIGEROS (textos, confirmaciones ✓✓/leído, acciones cortas) al mismo contacto que salen en la
+  // misma tanda (JOIN_WAIT_MS) van en un solo sobre ({ pp: [{p, n}…] }): el relé cuenta uno. Solo si su app dijo que sabe leerlos (jv en su
+  // saludo), nunca una llamada, un trozo de archivo ni por Tor. Uno solo sale como siempre. Un reintento republica el mismo sobre.
+  _joinable(nx, content, opts) {
+    if ((opts && (opts.hello || opts.tor)) || typeof content !== 'string' || !content.length || content.length > JOIN_ITEM_MAX) return false;
+    if (typeof window !== 'undefined' && window.NEXO_NO_JOIN) return false;
+    if (!this.state || !this.state.peerJv || !this.state.peerJv[nx]) return false;
+    if (this._ttlFor(content) !== TTL_MSG || this._preferTor(opts) || this._torPreferred(nx)) return false;
+    if (this._isCallOffer(content) || /"ce":"cs[0-9a-f]{12}"/.test(content) || content.indexOf('nexo_call') >= 0 || content.indexOf('nexo_gcall') >= 0) return false;
+    return true;
+  }
+  _joinSend(nx, content) {
+    var self = this, q = this._joinQ || (this._joinQ = new Map()), g = q.get(nx);
+    if (g && (g.chars + content.length > JOIN_MAX_CHARS || g.items.length >= JOIN_MAX_ITEMS)) { this._joinFlush(nx); g = null; }
+    if (!g) { g = { items: [], chars: 0, timer: setTimeout(function() { self._joinFlush(nx); }, JOIN_WAIT_MS) }; q.set(nx, g); }
+    return new Promise(function(resolve, reject) { g.items.push({ content: content, resolve: resolve, reject: reject }); g.chars += content.length; });
+  }
+  _joinFlush(nx) {
+    var q = this._joinQ, g = q && q.get(nx);
+    if (!g) return;
+    q.delete(nx); clearTimeout(g.timer);
+    var items = g.items, p = items.length === 1 ? this.send(nx, items[0].content, { solo: true }) : this._sendJoined(nx, items.map(function(it) { return it.content; }));
+    p.then(function(v) { items.forEach(function(it) { it.resolve(v); }); }, function(e) { items.forEach(function(it) { it.reject(e); }); });
+  }
+  async _sendJoined(nx, contents) {
+    var self = this, me = this.me();
+    var c = this._netContacts().find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || !this.online()) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
+    var pair = await this._pair(nx, c.publicKey), rdia = _day(0) + '|' + huella(c.publicKey || '');
+    var body = { t: Date.now(), w: this.wifi ? 1 : 0 }, wake = false;
+    if (this.gwOnly()) body.g = 1;
+    body.pp = contents.map(function(p) { var x = { p: p }, nid = self._newMsgId(p); if (nid) { x.n = nid; wake = true; } return x; });
+    if (wake && this.fcmToken) body.f = this.fcmToken;
+    var seal = async function() { var iv = _rnd(12); var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: _utf8('NEXO-NET|' + me + '|' + nx) }, pair.aes, _utf8(JSON.stringify(body)))); return _b64(_cat(iv, ct)); };
+    var b64 = await seal();
+    if (b64.length > MAX_CONTENT && body.f) { delete body.f; b64 = await seal(); }
+    // no cabe junto (no debería: JOIN_MAX_CHARS): cada uno por su cuenta, como siempre
+    if (b64.length > MAX_CONTENT) return Promise.all(contents.map(function(p) { return self.send(nx, p, { solo: true }); })).then(function() { return true; });
+    var tag = this._tag(pair, nx, _day(0)), now = Date.now();
+    var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', tag.pub], ['expiration', String(Math.floor(now / 1000) + TTL_MSG)]], b64);
+    if (!this._repub) this._repub = new Republicar();
+    contents.forEach(function(p) { self._repub.guardar(nx, p, rdia, ev, TTL_MSG, now); });
+    console.log('[NET] junto ' + contents.length + ' paquetes a ' + nx + ' en un sobre (' + String(ev.id || '').slice(0, 8) + ', ' + b64.length + ' car.)'); // i18n-ok: registro
+    contents.forEach(function(p) { var cid0 = self._calId(p); if (cid0) self.calSale(nx, cid0, p.length, now); }); // el calendario: salen
+    var pub = this._publishOwn(ev, null, nx);
+    pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
+    // el calendario: cada mensaje juntado queda guardado con este mismo sobre
+    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
     return pub;
   }
 
@@ -674,7 +759,7 @@ export class NetLink {
 
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn);
+_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)

@@ -391,6 +391,7 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
                 if (!NetOutbox.valid(id, nx, p)) continue
                 val at = o.optLong("at", now).let { if (it in 1..now) it else now }
                 val item = NetOutbox.Item(id, nx, p, at, o.optString("wk"))
+                item.graceMs = o.optLong("h", 0L).coerceIn(0L, NetOutbox.TEXT_GRACE_MAX_MS) // fase 1b (testigo): la app lo está subiendo ahora
                 // 3281: un archivo pequeño: ev = sus trozos (eventos ya cifrados y firmados por la app; se suben antes que su aviso p);
                 // ck sin ev = «ya tienes sus trozos de antes» (si no se tienen, sale en miss y la app los vuelve a dar)
                 val ev = o.optJSONArray("ev")
@@ -521,7 +522,7 @@ internal fun NexoBlePlugin.outboxHeard(macNorm: String, json: String): Boolean {
 // Lo que el nativo tiene a su cargo (al arrancar la app: para ponerse de acuerdo con lo guardado de la sesión anterior)
 internal fun NexoBlePlugin.netOutboxListImpl(call: PluginCall) {
     val arr = JSArray()
-    try { val o = netBg().outbox; o.ids().forEach { id -> o.get(id)?.let { val (ck, up) = o.chunkState(id); arr.put(JSObject().put("id", it.id).put("nx", it.nx).put("ok", it.okAt > 0).put("ck", ck).put("up", up)) } } } catch (e: Exception) { }
+    try { val o = netBg().outbox; o.ids().forEach { id -> o.get(id)?.let { val (ck, up) = o.chunkState(id); arr.put(JSObject().put("id", it.id).put("nx", it.nx).put("ok", it.okAt > 0).put("okAt", it.okAt).put("ck", ck).put("up", up)) } } } catch (e: Exception) { }
     call.resolve(JSObject().put("items", arr))
 }
 
