@@ -24,6 +24,16 @@ const GUARD_SRC = String.raw`(function () {
     return true;
   }
   function zero(v) { return v === '0' || v === '0px'; }
+  // ¿Está de verdad sobre la pantalla? Un panel montado pero corrido afuera (translateX(-100%), como «Agregar» cerrado) no tapa nada.
+  function onScreen(el) {
+    var tr = String(cs(el).transform || (el.style && el.style.transform) || '');
+    if (/translate[XY]?\(\s*-?100(\.0+)?%/.test(tr) || /translate3d\(\s*-?100%/.test(tr)) return false;
+    if (/^matrix\(/.test(tr) && el.getBoundingClientRect) {
+      var r = el.getBoundingClientRect(), W = window.innerWidth || 0, H = window.innerHeight || 0;
+      if (r.width > 0 && W > 0 && (r.right <= 1 || r.left >= W - 1 || r.bottom <= 1 || r.top >= H - 1)) return false;
+    }
+    return true;
+  }
   function full(el) {
     var st = el.style || {}, a = el.getAttribute('style') || '', s = cs(el);
     if (zero(st.inset) || /(^|;)\s*inset\s*:\s*0(px)?\s*(;|$)/.test(a)) return true;
@@ -53,7 +63,7 @@ const GUARD_SRC = String.raw`(function () {
     for (var j = 0; j < kids.length; j++) {
       var e = kids[j];
       // solo cuenta lo que YA estaba a la vista cuando se abrió esta capa (si algo se abre DESPUÉS encima, la tapa a propósito)
-      if (e === n || BOOT[e.id] || (before && before.indexOf(e) < 0) || !fixed(e) || !shown(e) || !full(e)) continue;
+      if (e === n || BOOT[e.id] || (before && before.indexOf(e) < 0) || !fixed(e) || !shown(e) || !full(e) || !onScreen(e)) continue;
       var ze = zi(e);
       if (ze > zn || (ze === zn && j > i)) {
         var msg = desc(n) + ' debajo de ' + desc(e);

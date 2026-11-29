@@ -266,7 +266,7 @@ function _renderBanner() {
     if (!a || !updaterEnabled() || (_snoozed(a) && !_busy && !ready)) { _removeBanner(); return; }
     var b = document.getElementById('nexo-update-banner');
     if (!b) {
-      b = document.createElement('div'); b.id = 'nexo-update-banner';
+      b = document.createElement('div'); b.id = 'nexo-update-banner'; b.setAttribute('data-nx-debajo', '1'); // la franja vive en la pantalla principal: que Ajustes la tape es lo correcto
       b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:max(16px,env(safe-area-inset-bottom));z-index:9000;padding:12px 14px;border-radius:var(--nx-radius,18px);background:var(--nx-sheet,#0e0f1e);border:1px solid var(--nx-line,rgba(255,255,255,0.08));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#fff;font-weight:600;display:flex;align-items:center;gap:10px;box-shadow:0 10px 34px rgba(0,0,0,0.5);';
       document.body.appendChild(b);
     }
@@ -296,7 +296,8 @@ function _openNotesSheet(a, text) {
   try {
     var old = document.getElementById('nexo-update-notes-sheet'); if (old) old.remove();
     var ov = document.createElement('div'); ov.id = 'nexo-update-notes-sheet';
-    ov.className = 'nx-chat-sheet'; ov.style.zIndex = '9500'; // B-EST (26-11): la hoja común, con su asa y su título de hoja
+    ov.className = 'nx-chat-sheet'; ov.style.zIndex = '2147483647'; // 29-11 (revisión de capas): con 9500 se abría DETRÁS de Ajustes
+    // B-EST (26-11): la hoja común, con su asa y su título de hoja
     var sh = document.createElement('div');
     sh.className = 'nx-chat-sheet-body nx-sheet-tall';
     var h = document.createElement('div'); h.className = 'nx-sheet-title'; h.textContent = t('upd_notes_next', 'Lo nuevo en la versión') + ' ' + a.build;
