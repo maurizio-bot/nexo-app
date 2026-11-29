@@ -40,7 +40,18 @@ falló, arreglar ESO primero (es la base). La APK de Fable será la siguiente, s
    saludo con «dónde leo» sale por otros caminos. Unificar `tipoLimite` y `motivos.deRele`. Escenario: pausa `policy` 6 h en todos.
 3. **«Dónde leo» que no se renueva (G1 / F4):** re-anunciar al cambiar el conjunto, a todos; contador de versión en vez de la hora.
 4. **Puente «relé desconocido» (G2 / F5):** el puente acepta cualquier relé de su oferta vigente o contesta con su lista nueva.
-5. Si sobra tiempo: **DORMIDO sin reenviar cada 60 s** (G3 / F7: toque y esperar con espera creciente).
+5. **FOTOS EN ALTA CALIDAD (pedido del dueño 28-11 23:35, «quiero que la suba y la pueda subir de buena calidad… y al pulsarla verla a
+   pantalla completa, sin distorsionar y de buena calidad, cosa que en este momento no está pasando»).** Lo que se sabe (Opus):
+   - Foto de PERFIL: `avatar_crop.js` la deja en **384 px** y ≤ 60 000 caracteres (`OUT_MAX_LEN`; el mismo tope `MAX_LEN` en `avatar.js` y
+     `PH_MAX` en `group_admin.js` para foto de grupo). Al verla en grande se estira una imagen de 384 px → borrosa; revisar además que el
+     visor use `object-fit: contain` (sin estirar ni recortar) y fondo negro.
+   - ESTADOS: foto a 1600 px JPEG 0,85 (`estados.js` `IMG_DIM`) — razonable; comprobar que el visor no la reduzca ni la deforme.
+   - Propuesta (a confirmar por Fable): dos versiones de la foto de perfil/grupo — la CHICA de hoy (384 px) para listas, avisos y
+     Bluetooth, y una GRANDE (p. ej. 1080 px, JPEG ~0,85, ~150–300 KB) que viaja como archivo por el camino rápido (Wi-Fi/WD/buzón de
+     internet) o se pide al tocarla; el visor enseña la chica al instante y cambia a la grande cuando llega. Con su prueba (Chromium:
+     tamaño real de la imagen en el visor ≥ 1000 px y proporción intacta).
+   - Si no da tiempo esta noche: dejar el diagnóstico y el diseño escritos (`docs/FOTOS_CALIDAD_29-11.md`) y programarlo mañana.
+6. Si sobra tiempo: **DORMIDO sin reenviar cada 60 s** (G3 / F7: toque y esperar con espera creciente).
 
 NO esta noche (son grandes o necesitan al dueño): juntar textos (F8), MTU 23 / L2CAP / Wi-Fi Direct automático (F2, fase 2), Wi-Fi
 apagado con un toque (F9), fase 2 completa de Bluetooth.
