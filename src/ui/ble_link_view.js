@@ -162,6 +162,15 @@ export var BLE_LINK_VIEW_METHODS = {
       self._linkView.clear();
       list.forEach(function(s) { self._onContactLink(s, true); });
       self._linkReconcile(true);
+      // 3330: todo enlace que estaba listo mientras la app no miraba puede ser medio muerto (el otro se durmió o se reinició):
+      // «sin comprobar» hasta oír algo por él; el vigilante le manda un ping ya y con uno sin respuesta lo rehace.
+      var nowU = Date.now();
+      self._linkMacs().forEach(function(e, mac) {
+        if (e.state !== 'LISTO') return;
+        var id = self._linkRawId(mac);
+        self._unverified = self._unverified || new Map();
+        self._unverified.set(id, nowU);
+      });
       // 3332 (diagnóstico S24 24-11 17:23): con la foto ya entera, las conexiones de paso que resultan ser de un contacto con otro
       // enlace listo se cierran (nunca la última). Se repasan TODOS los listos, también los que la app ya tenía por listos.
       if (self.relay && typeof self.relay.identify === 'function') self._linkMacs().forEach(function(e, mac) {

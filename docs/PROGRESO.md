@@ -26,6 +26,10 @@ Archivos clave: `src/main.js`, `src/ui/ble_interface.js`, `src/ui/ble_ack.js` (p
 
 ## Historial
 
+- **29-11-2026 (Fable, mañana):** fase 2 de Bluetooth, pasos 0 y 1 (una sola APK). Paso 0: clave única de «última vez que lo oí»
+  (`MacMap`) y línea de base «Bluetooth de hoy» en el diagnóstico. Paso 1: el estado del Bluetooth por contacto vive en el nativo
+  (`LinkFsm`/`LinkHost`/`PluginLinks.kt`) y la app lo lee con `ble_link_view.js`; fuera los «listo» adivinados (entrada al servidor,
+  3 s sin suscripción, «recuperar» al volver). Pruebas `pongclave.js`, `linkvec.js`, `linkvista.js`; vectores comunes Kotlin/JS.
 - **29-11-2026 (Fable, noche):** APK siguiente a la 3179. DOC2 «primeros 10 minutos», avance de la carga de estados, pausa de relés por
   clase (un «no» a un archivo ya no calla los textos; política sondeada a los 15 min), diagnóstico con pausas de relés y señal, «dónde
   leo» con versión, puente que acepta lo que ofreció, foto de perfil en grande. Análisis propio: `docs/REVISION_FABLE_29-11.md`.

@@ -18,25 +18,31 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-11-29 madrugada, México)
+## Dónde estamos (actualizado: 2026-11-29 mañana, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **29-11 08:00 México (Fable) — EMPEZAR AQUÍ. FASE 2 DE BLUETOOTH: PASO 0 HECHO; sigue el PASO 1** (`docs/PLAN_BLUETOOTH_28-11.md`
-  §7; un paso = una APK; el paso 1 es `LinkHost` en Kotlin + la vista JS `ble_link_view.js`, cabe en una sesión entera: empezar por
-  las clases puras `LinkFsm.kt` con sus vectores en `tests/kotlin`). Antes de programarlo leer el AVISO del 29-11 al inicio del plan.
-  **Paso 0 (solo JS, en NEXOCHAT con `[skip ci]`: va con la siguiente APK que se suba, no merece una propia):**
-  (a) **clave única de «la última vez que lo oí»**: `_lastPongTime` es ahora un `MacMap` (`ble_helpers.js`), que normaliza la
-  dirección al escribir y al leer. El fallo: se escribía con la dirección tal cual («AA:BB:…») y el tope de enlaces y el desempate de
-  repetidos la leían normalizada → siempre «nunca oído» (el tope soltaba por hora de apertura; el desempate podía cerrar el único
-  enlace que funcionaba). Las pruebas viejas no lo veían porque usaban direcciones ya normalizadas.
-  (b) **línea de base** (`src/ui/ble_base.js`, solo cuenta): reconexiones por contacto (total y máximo por minuto), cortes NUESTROS
-  de enlaces listos por motivo (repetido, tope, medio muerto, la app, cámara), segundos con enlace repetido y escaneos pedidos por
-  la app (total y máximo en 30 s). Sale en el diagnóstico, bloque **«Bluetooth de hoy:»**; se guarda 14 días (`nexo_bt_base`).
-  Ganchos: `_setDeviceState`, `_safeNativeCall` (`startScan`), los 5 sitios que cortan y el ciclo del vigilante.
-  Prueba nueva `pongclave.js` (con contraprueba de la clave cruda) + 14 cercanas en verde. BATERIA_PENDIENTE
-  **CI 3181** (APK de las 06:23 con la fase 1b): CI_PENDIENTE
-  **Al comparar pasos:** pedir al dueño un diagnóstico tras un día de uso normal con la APK que lleve el paso 0 y guardar su bloque
-  «Bluetooth de hoy» como referencia (reconexiones/min, cortes, repetido, escaneos) antes de instalar la del paso 1.
+- **29-11 ~10:30 México (Fable) — EMPEZAR AQUÍ. FASE 2 DE BLUETOOTH: PASOS 0 Y 1 HECHOS; sigue el PASO 2** (`docs/PLAN_BLUETOOTH_28-11.md`
+  §7: comprobación `lp` / estado VERIFICANDO). **APK 3181** (fase 1b) salió bien a las 08:00. Los pasos 0 y 1 van JUNTOS en la APK
+  siguiente (dueño 29-11: «no quiero que lo subas a cachos»).
+  **Paso 0 (JS):** `_lastPongTime` es un `MacMap` (clave normalizada; antes el tope y el desempate leían «nunca oído») y línea de
+  base en el diagnóstico, bloque **«Bluetooth de hoy:»** (`src/ui/ble_base.js`; reconexiones, cortes nuestros, repetido, escaneos).
+  **Paso 1 (nativo + JS): el estado del Bluetooth por contacto vive en el nativo y la app solo lo lee.** Kotlin: `LinkConf.kt`
+  (constantes de todos los pasos), `LinkFsm.kt` (pura), `LinkHost.kt` (uno por proceso), `PluginLinks.kt` (tras cada aviso de enlace
+  el plugin pasa sus tablas ENTERAS a `LinkFsm.sync`, 40 ms de agrupado; lo que no viene, cayó; avisa `onContactLink`; métodos
+  `getLinkSnapshot` y `setLinkIdentity`). JS: `src/ui/ble_link_view.js` es lo ÚNICO que marca «listo» un enlace Bluetooth (vida
+  por enlace = `link`+`since`; ganancias al momento, pérdidas con repaso a 150 ms; foto entera al arrancar y al volver). Se quitaron:
+  «listo» al entrar alguien a nuestro servidor, «listo a los 3 s» sin suscripción, `_seedNativeConnections` y `_cleanupStaleStates`.
+  Al cargar la foto todo enlace listo queda «sin comprobar» (3330: un ping ya, y con uno sin respuesta se rehace).
+  Gemelo y vectores comunes: `tests/sim/link_fsm.js` + `tests/vectores/link_fsm.json` (Kotlin `LinkFsmTest` y `linkvec.js` leen los
+  mismos 9 casos). Pruebas nuevas `linkvec.js`, `linkvista.js` (V1–V8, contraprueba con la build anterior falla).
+  **Del plan del paso 1 queda para el paso 3** (tocan ~20 archivos y van con «enviar por contacto»): quitar `connectedDevices` /
+  `_deviceStates` de Bluetooth (hoy siguen, con la vista como único escritor de «listo»), `_mtuByDevice` (lo alimenta la vista) y
+  `_bleDeadUntil` → `congested`. Con la app CERRADA el nativo no sincroniza las tablas (`closedMode`): paso 5.
+  **Gradle en el contenedor:** Maven Central da 404 por el proxy; `~/.gradle/init.d/repos.gradle` con el espejo
+  `https://maven-central.storage-download.googleapis.com/maven2` y `--refresh-dependencies` la primera vez. Typecheck de Android:
+  faltaba el stub de `installreferrer` (añadido en `tests/kotlin-android/stubs`).
+  **Al comparar pasos:** pedir al dueño un diagnóstico tras un día de uso con la APK de los pasos 0+1 y guardar su bloque
+  «Bluetooth de hoy» (no hubo APK con el paso 0 solo: la referencia es esta).
 - **FASE 1b (dueño 29-11 03:10: «cierra primero la 1b y luego Bluetooth; termina una cosa y pasa a la siguiente; las pruebas físicas las
   hago después; los horarios de los documentos son aproximados»).** Programado y con prueba + contraprueba cada cosa (rama de arriba):
   (a) el nativo lee CADA paquete de un sobre juntado (`NetBg.partsOf`); (b) **juntar** textos y confirmaciones en un sobre si la app
@@ -59,12 +65,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   lo ligero, decirle «lee también en X» por Bluetooth/Wi-Fi/puente. (c) el nativo no manda `lv`. (d) del DOC2: #5 corregir el nombre
   una vez en 7 días, Bluetooth pedido «cuando hace falta», símbolo del camino en la cabecera, pistas de llamada; `web/i.html` nueva
   sin publicar (espera la ficha de Play).
-- **PRUEBAS PARA EL DUEÑO (APK nueva en los dos teléfonos):** (1) pon una foto de perfil nueva desde una foto buena; en el otro
-  teléfono tócala en la lista: debe verse grande y nítida a los pocos segundos. (2) Teléfono recién instalado (o datos borrados): portada →
-  nombre → lista vacía con 3 tarjetas; abre un enlace de invitación: un toque y ya están hablando. (3) Estado con foto y mala señal: se
-  ve el % y los segundos. (4) Manda un diagnóstico: abajo debe salir «Relés (n):» y en «Teléfono» la señal. (5) Wi-Fi apagado y sin
-  datos, con el otro teléfono al lado con internet: un texto debe salir por su internet en ≤ 15 s. (6) Con internet, manda 3 textos seguidos al otro con su app cerrada, ábrela y
-  vuelve a la tuya varias veces: llegan una sola vez, con ✓✓, y el diagnóstico trae la línea «Calendario de internet».
+- **PRUEBAS PARA EL DUEÑO (APK de los pasos 0+1 en los dos teléfonos, Bluetooth, sin Wi-Fi ni datos):** (1) juntos, manda un
+  texto y una foto en cada sentido: llegan con ✓✓. (2) Sal de la app 1 min y vuelve, 3 veces: el contacto sigue «conectado» sin
+  parpadear y un texto sale al momento. (3) Apaga y prende el Bluetooth de uno: en ≤ 30 s vuelven a verse y el texto pendiente llega.
+  (4) Cierra del todo la app del otro, mándale un texto, ábrela: llega una sola vez. (5) Tras un día de uso, manda el diagnóstico
+  (trae «Bluetooth de hoy:»). Siguen pendientes de probar las 6 de la APK 3181 (foto de perfil grande, portada, estados con %,
+  «Relés (n):», internet del amigo, «Calendario de internet»).
 - **DECISIONES DEL DUEÑO (29-11 ~07:00, contestadas):** MiroFish para Nexbeat: **NO**. Foto de GRUPO en grande: **SÍ** (hacerla
   igual que la de perfil: `avatar_crop.js` `renderCropBig`, acción `avg`, archivo oculto `avbig`; prueba `fotogrande.js`). Donaciones
   («Apoya a Nexbeat», DOC1 6.5): **SÍ** (sigue faltando la plática de cómo cobrar y la contadora antes de programarlo). Correos de

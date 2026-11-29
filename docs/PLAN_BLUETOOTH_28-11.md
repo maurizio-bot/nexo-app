@@ -584,6 +584,7 @@ Cada paso termina con **una APK que funciona**, su batería verde, 3–5 pruebas
 paso = una subida (~85 min de CI); se sube cuando está todo el paso, no a medias (reglas de GASTO de `CLAUDE.md`).
 
 **Paso 0 — Arreglos sueltos y línea de base (solo JS; puede ir con la siguiente APK que se suba).**
+> **HECHO 29-11.**
 > **HECHO 29-11** (en NEXOCHAT, sin APK propia): `_lastPongTime` es un `MacMap` (clave normalizada al escribir y al leer, en vez de
 > tocar los 7 sitios uno a uno: así un sitio nuevo no puede volver a equivocarse); línea de base en `src/ui/ble_base.js`, bloque
 > «Bluetooth de hoy:» del diagnóstico; prueba `pongclave.js`. Los escaneos contados son los que pide la app (los del nativo, en el paso 4).
@@ -594,6 +595,9 @@ paso = una subida (~85 min de CI); se sube cuando está todo el paso, no a media
   contacto, cortes nuestros de enlaces listos, segundos con repetido, escaneos por 30 s. Sirve de **línea de base** para comparar.
 
 **Paso 1 — `LinkHost` y el estado por contacto («quién sabe»).**
+> **HECHO 29-11** (con el paso 0, misma APK). Diseño real: el plugin pasa sus tablas enteras a `LinkFsm.sync` tras cada aviso de
+> enlace. Queda para el paso 3: quitar `connectedDevices`/`_deviceStates` de Bluetooth, `_mtuByDevice` y `_bleDeadUntil` → `congested`
+> (hoy la vista es el único escritor de «listo»). Con la app cerrada no se sincroniza (paso 5). Detalle: TRASPASO de `ESTADO.md`.
 Kotlin: `LinkHost` con los enlaces por `link` (papel + dirección), MTU por enlace, identidad por `kx`/código rotativo, `onContactLink`
 y `getLinkSnapshot` (sin `lp` todavía: «listo» = puesta en marcha completa en el sentido que toca; deja de haber `READY` a la entrada
 del servidor y a los 3 s de `onServicesReady`). Aviso nuevo de suscripción del servidor y del MTU de los dos papeles.

@@ -19,6 +19,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Bluetooth más firme: el teléfono lleva la cuenta de con quién estás conectado y la app ya no lo adivina.
+- Al volver a la app, tus contactos cercanos siguen conectados sin parpadear.
+- Si una conexión se quedó «colgada», se detecta y se rehace sola más rápido.
+- El diagnóstico trae un resumen del Bluetooth del día.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3181 (29-11-2026)
 - Primeros minutos más fáciles: una portada explica cada permiso.
 - Si un amigo te invita con su enlace, un toque y ya están hablando.
 - Foto de perfil en alta calidad: tócala para verla grande.
@@ -26,10 +36,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Internet: mensajes y palomitas ya no esperan horas si un servidor rechaza un archivo.
 - Menos envíos repetidos: gasta menos datos y batería.
 - Sin internet propio, pasar por el de un amigo conecta mejor.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3179 (29-11-2026)
 - ¡NEXO ahora se llama Nexbeat!
