@@ -60,15 +60,29 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.N_sale_guia = await wait(() => !!$(N, 'nexo-welcome-overlay'), 20);
   r.N_once_pasos = (() => { const o = $(N, 'nexo-welcome-overlay'); return !!o && o.querySelectorAll('.wel-dot').length === 11; })();
   r.N_primera_es_bienvenida = /Nexbeat/.test(txt(N, 'nexo-welcome-overlay')) && $(N, 'nexo-welcome-overlay').classList.contains('is-cover'); // 28-11: portada con la imagen, el nombre y la frase
-  r.N_atras_desactivado_en_1a = (() => { const b = $(N, 'nexo-welcome-back'); return !!b && b.disabled === true; })();
+  // 29-11 (dueño): sin botones «Atrás/Siguiente»; se pasa TOCANDO (izquierda = anterior; centro/derecha = siguiente) o deslizando
+  r.N_sin_atras_ni_siguiente = !$(N, 'nexo-welcome-back') && !$(N, 'nexo-welcome-next');
+  const kick = (W) => (((qs(W, '#nexo-welcome-overlay .wel-kicker') || {}).textContent || '').trim());
+  const tap = (W, x) => { const o = $(W, 'nexo-welcome-overlay'); o && o.dispatchEvent(new W.win.MouseEvent('click', { bubbles: true, clientX: x, clientY: 300 })); };
+  const anchoN = N.win.innerWidth || 1024;
+  r.N_boton_oculto_antes_de_la_ultima = (() => { const b = $(N, 'nexo-welcome-start'); return !!b && b.parentNode.style.visibility === 'hidden'; })();
   r.N_aviso_bateria_aun_no = !$(N, 'nexo-bat-allow'); // la guía va ANTES del aviso de batería
-  // avanzar: Siguiente ×6 → última (botón «Empezar»)
-  for (let k = 0; k < 10; k++) { click(N.win, $(N, 'nexo-welcome-next')); await sleep(120); }
-  r.N_ultima_es_empezar = /Empezar/.test(txt(N, 'nexo-welcome-next'));
+  tap(N, anchoN / 2); await sleep(120);                         // centro de la portada → paso 2
+  r.N_toque_centro_avanza = /^2 \//.test(kick(N));
+  tap(N, anchoN - 20); await sleep(120);                        // derecha → paso 3
+  r.N_toque_derecha_avanza = /^3 \//.test(kick(N));
+  tap(N, 20); await sleep(120);                                 // izquierda → vuelve al 2
+  r.N_toque_izquierda_regresa = /^2 \//.test(kick(N));
+  r.N_destello_del_toque = !!qs(N, '#nexo-welcome-overlay .wel-tapfx.l.go');
+  click(N.win, qs(N, '#nexo-welcome-overlay .wel-dot'));        // un punto de arriba NO cuenta como toque de pasar (va a la 1)
+  await sleep(120);
+  r.N_punto_no_es_toque = $(N, 'nexo-welcome-overlay').classList.contains('is-cover');
+  for (let k = 0; k < 10; k++) { tap(N, anchoN - 20); await sleep(120); }
+  r.N_ultima_es_empezar = /Empezar/.test(txt(N, 'nexo-welcome-start')) && $(N, 'nexo-welcome-start').parentNode.style.visibility === '';
   // 28-11 (dueño): cada paso con su escena animada y consejos cortos (no un párrafo)
   r.N_escena_y_consejos = !!qs(N, '#nexo-welcome-overlay .wel-scene .sc') && N.win.document.querySelectorAll('#nexo-welcome-overlay .wel-tip').length >= 2;
   r.N_saltar_oculto_en_ultima = (() => { const sk = $(N, 'nexo-welcome-skip'); return !!sk && sk.style.visibility === 'hidden'; })();
-  click(N.win, $(N, 'nexo-welcome-next')); // ¡Empezar! → ANTES de cerrarse, la tarjeta de dónde volver a verla (dueño 28-11)
+  click(N.win, $(N, 'nexo-welcome-start')); // ¡Empezar! → ANTES de cerrarse, la tarjeta de dónde volver a verla (dueño 28-11)
   r.N_tarjeta_donde_verla = await wait(() => !!$(N, 'nexo-welcome-outro'), 5) &&
     /Diagnóstico y ayuda/.test(txt(N, 'nexo-welcome-outro')) && /Guía de bienvenida/.test(txt(N, 'nexo-welcome-outro')) && !!$(N, 'nexo-welcome-overlay');
   r.N_bateria_no_antes_de_entendido = !$(N, 'nexo-bat-allow');
@@ -123,7 +137,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.G_luego_guia = await wait(() => !!$(G, 'nexo-welcome-overlay'), 15);   // tras fijar el nombre, sí sale la guía
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.N_sale_guia && r.N_once_pasos && r.N_primera_es_bienvenida && r.N_atras_desactivado_en_1a &&
+  const ok = r.N_sale_guia && r.N_once_pasos && r.N_primera_es_bienvenida && r.N_sin_atras_ni_siguiente && r.N_boton_oculto_antes_de_la_ultima && r.N_toque_centro_avanza && r.N_toque_derecha_avanza && r.N_toque_izquierda_regresa && r.N_destello_del_toque && r.N_punto_no_es_toque &&
     r.N_aviso_bateria_aun_no && r.N_ultima_es_empezar && r.N_escena_y_consejos && r.N_saltar_oculto_en_ultima && r.N_tarjeta_donde_verla && r.N_bateria_no_antes_de_entendido && r.N_cierra && r.N_marca_vista && r.N_luego_aviso_bateria &&
     r.S_sale_guia && r.S_avanza_con_flecha && r.S_saltar_avisa_donde && r.S_cierra && r.S_marca_vista && r.S_luego_aviso_bateria &&
     r.A_sin_guia && r.A_force_reabre && r.A_force_cierra &&

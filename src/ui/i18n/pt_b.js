@@ -318,7 +318,7 @@ export default {
   welcome_s4_t2: "Así recibes mensajes y llamadas con la <b>app cerrada</b> o la <b>pantalla apagada</b>.",
   welcome_cover_name: "Nexbeat",
   welcome_cover_phrase: "Siempre conectados, <b>por cualquier camino.</b>",
-  welcome_hint: "Desliza para avanzar →",
+  welcome_hint: "Toca o desliza para avanzar →",
   welcome_outro_title: "¿La necesitas otra vez?",
   welcome_outro_sub: "Puedes volver a ver esta guía cuando quieras. Está aquí:",
   welcome_outro_ok: "Entendido",

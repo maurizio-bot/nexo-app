@@ -154,7 +154,9 @@ function _hintDone() { try { return localStorage.getItem(HINT_KEY) === '1'; } ca
 function _hintFree() {
   var b = document.body, bp = document.getElementById('ble-panel');
   return !!b && !_open && !_g && !b.classList.contains('chat-view-active') && !(bp && bp.classList.contains('active')) && !!document.getElementById('contacts-view') &&
-    !document.querySelector('#nexo-welcome-overlay, #nexo-bat-overlay, #estado-overlay, #nexo-profile-sheet, #nexo-settings-sheet, #fullscreen-media-overlay') && document.visibilityState !== 'hidden';
+    // 29-11 (revisión de capas): también la pantalla del nombre de un teléfono nuevo y cualquier ventana modal: el aviso salía DEBAJO de
+    // ellas, se daba por visto y el usuario nunca lo veía
+    !document.querySelector('#nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #estado-overlay, #nexo-profile-sheet, #nexo-settings-sheet, #fullscreen-media-overlay, [aria-modal="true"]') && document.visibilityState !== 'hidden';
 }
 function _hintMaybe(tries) {
   if (_hint || _hintDone()) return;

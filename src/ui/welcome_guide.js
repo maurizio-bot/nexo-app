@@ -9,7 +9,8 @@
  *    NEXO… y su propio color de fondo (auroras que cambian de tono al pasar).
  *  - El texto ya no es un párrafo: título + una frase + 3–5 consejos cortos con su icono, que entran uno tras otro.
  *  - Barra de progreso arriba (tocar un tramo salta a ese paso), «Saltar» SIEMPRE visible arriba a la derecha, deslizar a
- *    izquierda/derecha para avanzar/volver, flechas del teclado y botones Atrás/Siguiente abajo.
+ *    izquierda/derecha para avanzar/volver, TOCAR (dueño 29-11: centro o derecha = siguiente, izquierda = anterior, como las historias)
+ *    y flechas del teclado. Sin botones «Atrás/Siguiente» (dueño 29-11: «no sirve y no tiene retroalimentación»); en la última, «¡Empezar!».
  *  - Al cerrarla (por «Saltar» o por «¡Empezar!») NO se va de golpe: sale una tarjeta final que dice DÓNDE volver a verla
  *    (⚙️ Ajustes → Diagnóstico y ayuda → Guía de bienvenida, con los nombres reales de Ajustes) y se cierra con «Entendido».
  *  - Respeta «reducir movimiento» del teléfono (sin animaciones).
@@ -76,11 +77,15 @@ function _injectStyles() {
     '@keyframes welInL{from{opacity:0;transform:translateX(-34px);}to{opacity:1;transform:none;}}',
     // botones de abajo
     O + ' .wel-nav{display:flex;align-items:center;gap:10px;padding-top:10px;}',
-    O + ' .wel-ghost{background:transparent;color:rgba(255,255,255,.7);border:none;font-size:15px;padding:0 10px;min-height:48px;min-width:64px;cursor:pointer;}',
-    O + ' .wel-ghost:disabled{visibility:hidden;}',
     O + ' .wel-primary{flex:1;min-height:52px;border:none;border-radius:16px;font-size:16.5px;font-weight:800;color:#fff;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);background-size:200% 200%;animation:welShine 4s ease infinite;box-shadow:0 10px 30px rgba(0,200,255,.3),0 4px 14px rgba(168,85,247,.35);}',
     O + ' .wel-primary:active{transform:scale(.98);}',
     '@keyframes welShine{0%,100%{background-position:0% 50%;}50%{background-position:100% 50%;}}',
+    // dueño 29-11: al tocar para pasar, un destello del lado tocado (la respuesta que pedía: que se note el toque)
+    O + ' .wel-tapfx{position:absolute;top:0;bottom:0;width:38%;pointer-events:none;opacity:0;z-index:3;}',
+    O + ' .wel-tapfx.l{left:0;background:linear-gradient(90deg,rgba(255,255,255,.16),transparent);}',
+    O + ' .wel-tapfx.r{right:0;background:linear-gradient(270deg,rgba(255,255,255,.16),transparent);}',
+    O + ' .wel-tapfx.go{animation:welTap .35s ease-out;}',
+    '@keyframes welTap{0%{opacity:1;}100%{opacity:0;}}',
     O + ' .wel-hint{text-align:center;font-size:12px;color:rgba(255,255,255,.4);margin-top:6px;min-height:16px;}',
     O + '.is-cover .wel-hint{font-size:15px;font-weight:600;color:rgba(255,255,255,.8);margin-top:-40px;animation:welNudge 1.6s ease-in-out infinite;}',
     '@keyframes welNudge{50%{transform:translateX(8px);}}',
@@ -365,11 +370,13 @@ export function welcomeGuide(opts) {
   cv.append(cvName, cvPhrase);
   stage.append(cv, scene, text);
 
+  // dueño 29-11: sin «Atrás/Siguiente»; se pasa tocando o deslizando. Solo en la última queda el botón «¡Empezar!».
   var nav = el('div', 'wel-nav');
-  var back = el('button', 'wel-ghost', 'nexo-welcome-back'); back.textContent = t('welcome_back', '‹ Atrás');
-  var primary = el('button', 'wel-primary', 'nexo-welcome-next');
-  nav.append(back, primary);
-  var hint = el('div', 'wel-hint'); hint.textContent = t('welcome_hint', 'Desliza para avanzar →');
+  var primary = el('button', 'wel-primary', 'nexo-welcome-start');
+  nav.appendChild(primary);
+  var hint = el('div', 'wel-hint'); hint.textContent = t('welcome_hint', 'Toca o desliza para avanzar →');
+  var fxL = el('div', 'wel-tapfx l'), fxR = el('div', 'wel-tapfx r');
+  overlay.append(fxL, fxR);
   box.append(top, kicker, stage, nav, hint);
 
   function render(dir) {
@@ -390,11 +397,10 @@ export function welcomeGuide(opts) {
     var kids = dots.children;
     for (var k = 0; k < kids.length; k++) kids[k].className = 'wel-dot' + (k === i ? ' on' : k < i ? ' past' : '');
     var last = i === slides.length - 1;
-    primary.textContent = last ? t('welcome_start', '¡Empezar!') : t('welcome_next', 'Siguiente');
-    back.disabled = i === 0;                         // en la 1ª no hay «Atrás»
+    primary.textContent = t('welcome_start', '¡Empezar!');
     skip.style.visibility = last ? 'hidden' : '';    // en la última ya no hace falta «Saltar»: el botón grande cierra
     hint.style.visibility = s.cover ? '' : 'hidden';
-    nav.style.visibility = s.cover ? 'hidden' : '';   // dueño 28-11: en la portada, sin botón; solo «Desliza para avanzar»
+    nav.style.visibility = last ? '' : 'hidden';     // dueño 29-11: el botón solo en la última («¡Empezar!»)
     stage.classList.remove('enter-next', 'enter-prev');
     if (dir) { void stage.offsetWidth; stage.classList.add(dir > 0 ? 'enter-next' : 'enter-prev'); }
   }
@@ -447,10 +453,20 @@ export function welcomeGuide(opts) {
     else if (e.key === 'Escape') outro();
   }
 
-  cv.onclick = function () { if (slides[i].cover) go(i + 1); };   // tocar la portada también avanza
-  primary.onclick = function () { if (i < slides.length - 1) go(i + 1); else outro(); };
-  back.onclick = function () { go(i - 1); };
-  skip.onclick = outro;
+  primary.onclick = function (e) { if (e) e.stopPropagation(); outro(); };
+  skip.onclick = function (e) { if (e) e.stopPropagation(); outro(); };
+  // TOCAR para pasar (dueño 29-11): el tercio izquierdo = anterior; el centro y la derecha = siguiente (en la última, cerrar).
+  // No cuenta si el toque fue en un botón (puntos, «Saltar», «¡Empezar!») ni justo después de deslizar.
+  var lastSwipe = 0;
+  function flash(fx) { fx.classList.remove('go'); void fx.offsetWidth; fx.classList.add('go'); }
+  overlay.addEventListener('click', function (e) {
+    if (closing || finished || Date.now() - lastSwipe < 450) return;
+    var tg = e.target;
+    while (tg && tg !== overlay) { if (tg.tagName === 'BUTTON' || tg.tagName === 'A') return; tg = tg.parentNode; }
+    var w = overlay.clientWidth || (typeof window !== 'undefined' && window.innerWidth) || 360;
+    if (typeof e.clientX === 'number' && e.clientX < w / 3) { if (i > 0) { flash(fxL); go(i - 1); } }
+    else { flash(fxR); if (i < slides.length - 1) go(i + 1); else outro(); }
+  });
   document.addEventListener('keydown', onKey, true);
 
   // deslizar a la izquierda/derecha para avanzar/volver
@@ -461,7 +477,7 @@ export function welcomeGuide(opts) {
     var p = e.changedTouches && e.changedTouches[0];
     var dx = p ? p.clientX - sx : 0, dy = p ? p.clientY - sy : 0;
     sx = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) go(i + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { lastSwipe = Date.now(); go(i + (dx < 0 ? 1 : -1)); }
   }, { passive: true });
 
   document.body.appendChild(overlay);

@@ -106,6 +106,10 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
     oth('cv_fw', T + 33000, JSON.stringify({ type: 'nexo_txt', t: 'reenviado de B', fw: 1 })),
     own('cv_x1', T + 40000, 'propio antes del eliminado'), own('cv_del', T + 41000, 'se eliminará para todos'),
     own('cv_s1', T + 50000, 'para destacar uno'), own('cv_s2', T + 60000, 'para destacar dos'),
+    // 29-11 (dueño): yo mando, el otro contesta y yo mando otro en < 5 s → NO se juntan (mi segundo va después de su respuesta)
+    own('cv_o1', T + 80000, 'mío uno'), oth('cv_or', T + 81500, 'su respuesta'), own('cv_o2', T + 83000, 'mío dos'),
+    // …y lo mismo si el reloj del otro va unos segundos atrasado y su respuesta queda dibujada ANTES de mi primero
+    oth('cv_kr', T + 89000, 'respuesta con reloj atrasado'), own('cv_k1', T + 90000, 'mío uno bis'), own('cv_k2', T + 92000, 'mío dos bis'),
   ];
   for (const m of seed) { await A.win.vaultAppendMessage(idB, m); }
   await sleep(500);
@@ -139,6 +143,8 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
   r.V2_recibidos = shape(['cv_r1', 'cv_r2']).join(',');
   r.V2_cita_reenvio = shape(['cv_rp', 'cv_fw']).join(',');
   r.V2_eliminado = shape(['cv_x1', 'cv_del']).join(',');
+  r.V2_respuesta_en_medio = shape(['cv_o1', 'cv_or', 'cv_o2']).join(',');
+  r.V2_respuesta_reloj_atrasado = shape(['cv_kr', 'cv_k1', 'cv_k2']).join(',');
   const b3 = bubble(A, 'cv_b3'), b1 = bubble(A, 'cv_b1');
   const bst = b3 && b3.querySelector('.msg-meta .nx-blk-status');
   r.V2_palomitas_bloque = bst ? bst.dataset.st + ' ' + bst.textContent : null;            // la más atrasada: «sent ✓»
@@ -147,7 +153,7 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
   const css = Array.from(A.win.document.querySelectorAll('style')).map((s) => s.textContent).join('\n');
   r.V2_css = /\.message\.nx-blk:not\(\.nx-blk-last\) \.msg-meta > \.msg-time/.test(css) && /\.message\.nx-blk-last \.msg-meta > \.msg-status \{ display: none/.test(css) && /\.nx-day-sep/.test(css);
   r.V2_cada_linea_su_mensaje = ['cv_b1', 'cv_b2', 'cv_b3'].every((id) => !!bubble(A, id) && bubble(A, id).querySelector('.msg-status[data-msg-id="' + id + '"]'));
-  r.V2_ok = r.V2_bloque === 'first,mid,last' && r.V2_ayer === 'first,last' && r.V2_medianoche === 'solo,solo' && r.V2_gap === 'solo' &&
+  r.V2_ok = r.V2_bloque === 'first,mid,last' && r.V2_respuesta_en_medio === 'solo,solo,solo' && r.V2_respuesta_reloj_atrasado === 'solo,solo,solo' && r.V2_ayer === 'first,last' && r.V2_medianoche === 'solo,solo' && r.V2_gap === 'solo' &&
     r.V2_foto === 'solo,solo,solo' && r.V2_recibidos === 'first,last' && r.V2_cita_reenvio === 'solo,solo' && r.V2_antes_de_eliminar === 'first,last' && r.V2_eliminado_dibujado && r.V2_eliminado === 'solo,solo' &&
     r.V2_palomitas_bloque === 'sent ✓' && r.V2_una_sola_marca && r.V2_css && r.V2_cada_linea_su_mensaje;
   // En vivo: A manda 3 textos seguidos → un bloque; al final todos llegan y las palomitas del bloque suben con el más atrasado

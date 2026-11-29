@@ -42,6 +42,21 @@ function _joinable(el) {
   if (!el || el.dataset.nxTxt !== '1') return false;
   return !el.querySelector('.msg-deleted, .msg-reactions, .msg-quote, .msg-forwarded, .emoji-jumbo, .msg-sticker, .nx-link-card');
 }
+// 29-11 (dueño): «si en esos 5 segundos yo mando uno, me contestan y mando otro, no se pueden unir: el mío va DESPUÉS de su respuesta».
+// Si el otro (u otro miembro del grupo) escribió algo en ese rato, no se juntan, aunque su hora lo haya dejado dibujado antes o después
+// (los relojes de dos teléfonos no coinciden al segundo): el bloque nunca tapa una respuesta.
+function _otherBetween(kids, a, b) {
+  var ta = parseInt(a.dataset.timestamp, 10) || 0, tb = parseInt(b.dataset.timestamp, 10) || 0;
+  var lo = Math.min(ta, tb) - BLOCK_GAP_MS, hi = Math.max(ta, tb) + BLOCK_GAP_MS;
+  for (var i = 0; i < kids.length; i++) {
+    var k = kids[i];
+    if (k === a || k === b || !_real(k)) continue;
+    if (k.classList.contains('own') === a.classList.contains('own') && (k.dataset.nxFrom || '') === (a.dataset.nxFrom || '')) continue;
+    var tk = parseInt(k.dataset.timestamp, 10) || 0;
+    if (tk >= lo && tk <= hi) return true;
+  }
+  return false;
+}
 function _sameBlock(a, b) {
   if (a.classList.contains('own') !== b.classList.contains('own')) return false;
   if ((a.dataset.nxFrom || '') !== (b.dataset.nxFrom || '')) return false;
@@ -123,7 +138,7 @@ export function chatLayoutNow() {
         keep.push(sep);
         prevDay = dk; prev = null;          // el separador corta el bloque
       }
-      if (prev && cur && _joinable(prev) && _joinable(el) && _sameBlock(prev, el)) cur.push(el);
+      if (prev && cur && _joinable(prev) && _joinable(el) && _sameBlock(prev, el) && !_otherBetween(kids, prev, el)) cur.push(el);
       else { cur = [el]; blocks.push(cur); }
       prev = el;
     }
