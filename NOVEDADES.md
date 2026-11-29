@@ -19,11 +19,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Tus primeros minutos, más fáciles: una portada que te dice para qué es cada permiso, sin pantallas de más.
-- Si un amigo te invita con su enlace, un toque y ya están hablando: nadie tiene que aceptar nada.
-- El enlace dice quién te invita y, si no tienes Nexbeat, te lleva a instalarla.
-- Sin chats todavía: tres maneras rápidas de agregar a alguien.
-- Los avisos se piden cuando mandas tu primer mensaje.
+- Primeros minutos más fáciles: una portada que explica cada permiso, sin pantallas de más.
+- Si un amigo te invita con su enlace, un toque y ya están hablando.
+- Foto de perfil en alta calidad: tócala para verla grande y nítida.
+- Estados: ahora ves cuánto falta por cargar y puedes reintentar.
+- Internet: los mensajes y las palomitas ya no se quedan esperando horas si un servidor rechaza un archivo.
+- Sin internet propio, pasar por el de un amigo cercano conecta mejor.
 </es-419>
 <!-- /APK -->
 
