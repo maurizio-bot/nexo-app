@@ -366,7 +366,7 @@ export function welcomeGuide(opts) {
   text.append(title, tag, tips);
   var cv = el('div', 'wel-cv');
   var cvName = el('div', 'wel-cv-name'); cvName.textContent = t('welcome_cover_name', 'Nexbeat');
-  var cvPhrase = el('div', 'wel-cv-phrase'); cvPhrase.innerHTML = t('welcome_cover_phrase', 'Siempre conectados, <b>por cualquier camino.</b>');
+  var cvPhrase = el('div', 'wel-cv-phrase'); cvPhrase.innerHTML = t('welcome_cover_phrase', 'Una app, <b>todos los caminos.</b>');
   cv.append(cvName, cvPhrase);
   stage.append(cv, scene, text);
 
