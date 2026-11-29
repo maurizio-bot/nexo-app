@@ -21,7 +21,32 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-29 mañana, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **29-11 ~10:30 México (Fable) — EMPEZAR AQUÍ. FASE 2 DE BLUETOOTH: PASOS 0 Y 1 HECHOS; sigue el PASO 2** (`docs/PLAN_BLUETOOTH_28-11.md`
+- **29-11 15:25 México (Fable) — EMPEZAR AQUÍ. Dueño 29-11 mediodía: terminar TODO el Bluetooth (pasos 2–6) y subirlo en UNA APK**
+  (cada paso su commit `[skip ci]`; decisiones en `docs/PLAN_BLUETOOTH_28-11.md` §7.0, que MANDAN; P1–P3 = opción A). Rama de
+  trabajo `ccr-e5731af9-xnv2hn` (va por delante de NEXOCHAT: NO subirla a NEXOCHAT hasta acabar los pasos y la batería completa).
+  - **APK de los pasos 0+1:** la 3183 se CANCELÓ (el Kotlin `linkJson` no mandaba el campo `all`: sin él la app no daba por listo
+    ningún enlace Bluetooth en un teléfono real; el simulador no lo veía porque copia la foto entera) y la 3184 falló por una prueba
+    que dependía de la hora (`relepausa.js` P6: de 18 a 24 h del reloj el «hasta» de la pausa lleva fecha). Corregido y resubido
+    15:18 → **CI 3185** (acaba ~16:55): revisar; si verde, avisar al dueño con el número.
+  - **PASO 2 A MEDIAS** (lo llevaba un ayudante; el límite de uso de 5 h lo cortó a las 14:00; todo está subido como commits «EN
+    CURSO»): hecho `LinkLp.kt` (paquete `lp`/`lpa` con firma), `LinkFsm` con `VERIFICANDO`/`T_QUIET`/`LP_FAILS`/reloj que salta, el
+    vigilante de pings JS quitado, la vista entiende `VERIFICANDO`, `lpvida.js` (S2, S3, S8, S11, S14, S20, S23 con contrapruebas) y las
+    pruebas viejas del ping reescritas. **Sin comprobar el último commit** (pegamento Kotlin de `PluginRx`/`BleSinApp`/`PluginLinks`/
+    `OutboxBle`/`HalfOpenPolicy`, gemelo, vectores, nativo simulado): FALTA correr tipos (`tests/kotlin-android`), JVM entera,
+    `linkvec.js`, las cercanas (lp/zombi/vuelta/llamadas/archivos por Bluetooth), revisar ese Kotlin línea a línea, la prueba JVM que
+    compare los campos de `linkJson` con los que lee la app, y la nota «HECHO» del paso 2 en el plan.
+  - **Piezas puras de los pasos 3 y 4 YA en la rama** (sin usar todavía): `LinkMemory.kt` (fallos, Full Jitter, sin servicio,
+    congelado), `LinkCap.kt` (tope) y `ScanPlan.kt` (escáner único), con gemelos `tests/sim/link_memory.js`, `link_cap.js`,
+    `scan_plan.js` y vectores comunes; pasan en Node y JVM. FALTA añadir a `ci.js` sus tres entradas (`linkmemvec.js`,
+    `linkcapvec.js`, `scanplanvec.js`). Avisos del que hizo `ScanPlan` para el paso 4: «Agregar» hoy va filtrado (seguir así);
+    `PluginRx.quickScanForNexoId` arranca escaneos que nadie cuenta; el deseo a la vista con Full Jitter escanea más que hoy
+    (~110/h frente a ~66/h): usar espera entre la mitad y el total; no hay «pausa» para la cámara (cancelar y volver a pedir).
+    Del que hizo la memoria: S6 no llega a ≤ 3 intentos con BASE 1 s (caben 4); S13 da 7–8 intentos según el azar.
+  - **Siguen:** cerrar el paso 2 → paso 3 (reconector único + memoria + tope + un enlace por contacto + envíos por contacto) →
+    paso 4 (escáner) → paso 5 (`ClientGattHub`, app cerrada = misma máquina) → paso 6 (restos, medidas, documentos) → batería
+    completa + Kotlin + tipos → `NOVEDADES.md` → UNA subida a NEXOCHAT. Método que funcionó: un ayudante por paso (uno tras otro,
+    comparten archivos) y, al cerrar cada paso, una segunda lectura del Kotlin que aquí no se puede probar en un teléfono.
+- **29-11 ~10:30 México (Fable) — FASE 2 DE BLUETOOTH: PASOS 0 Y 1 HECHOS (detalle)** (`docs/PLAN_BLUETOOTH_28-11.md`
   §7: comprobación `lp` / estado VERIFICANDO). **APK 3181** (fase 1b) salió bien a las 08:00. Los pasos 0 y 1 van JUNTOS en la APK
   siguiente (dueño 29-11: «no quiero que lo subas a cachos»).
   **CI 3182 (subida 09:41) FALLÓ por 2 pruebas inestables, no por el paso 1; corregidas y resubido a las 12:00 (CI 3183, acaba ~13:35):**
