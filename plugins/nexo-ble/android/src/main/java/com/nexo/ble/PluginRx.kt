@@ -149,6 +149,7 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
             // 3203 (diagnóstico de Roberto, Motorola edge 40 neo 3087, 17-11): un mensaje completo (saludo, kx, ping…) = se identificó:
             // su dirección no se frena en el servidor GATT aunque luego entre y salga (ServerFlapPolicy)
             if (extractedCount == 0) serverFlap.spoke(macNorm, System.currentTimeMillis())
+            if (extractedCount == 0) LinkHost.heard(if (source == "gatt_server") "s" else "c", macNorm, System.currentTimeMillis()) // paso 1: «oído» por ESE enlace
             // retainUntilConsumed=true: si el JS aún no escucha (app recién abierta, WebView
             // recargando), Capacitor guarda el mensaje y lo entrega al registrarse el listener.
             // Sin esto Capacitor lo DESCARTA (Plugin.notifyListeners) y el mensaje se perdía.

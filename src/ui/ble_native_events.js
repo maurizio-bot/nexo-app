@@ -127,7 +127,11 @@ export const bleNativeEvents = {
         if (contact) peerUUID = contact.nexoId || contact.deviceUUID;
         var displayName = data.name || (contact ? contact.name : null) || '';
         self.connectedDevices.set(deviceId, { id: deviceId, name: displayName, direction: data.direction || 'outgoing', role: data.role || 'client', servicesReady: data.servicesReady || false, deviceUUID: peerUUID });
-        self._setDeviceState(deviceId, data.role === 'server' ? BLE_STATES.READY_TO_CHAT : BLE_STATES.CONNECTING, { direction: data.direction, role: data.role, deviceUUID: peerUUID });
+        // paso 1: «conectado» NO es «listo» (tampoco el que entra a nuestro servidor: hasta que se suscribe no se le puede contestar).
+        // Listo lo marca solo la vista, cuando lo dice el nativo (ble_link_view.js). Si esa dirección ya tenía un enlace listo (el otro
+        // papel), su estado no se toca.
+        var stNow = self._getDeviceState(deviceId);
+        if (stNow.state !== BLE_STATES.READY_TO_CHAT && stNow.state !== BLE_STATES.NOTIFICATIONS_READY) self._setDeviceState(deviceId, BLE_STATES.CONNECTING, { direction: data.direction, role: data.role, deviceUUID: peerUUID });
         if (peerUUID && nd) { var nx = _normId(peerUUID); self._nexoIdToMac.set(nx, nd); self._macToNexoId.set(nd, nx); }
         if (peerUUID) {
           var contacts = _getBLEContacts();
@@ -284,57 +288,21 @@ export const bleNativeEvents = {
       try {
         var deviceId = data.deviceId || '';
         if (!deviceId) return;
-        self._setDeviceState(deviceId, BLE_STATES.DISCOVERING_SERVICES, { servicesReady: true });
+        var stSv = self._getDeviceState(deviceId);
+        if (stSv.state !== BLE_STATES.READY_TO_CHAT && stSv.state !== BLE_STATES.NOTIFICATIONS_READY) self._setDeviceState(deviceId, BLE_STATES.DISCOVERING_SERVICES, { servicesReady: true });
         var device = self.connectedDevices.get(deviceId);
         if (device) { device.servicesReady = true; self.connectedDevices.set(deviceId, device); }
-        var fallbackTimer = setTimeout(function() {
-          var st = self._getDeviceState(deviceId);
-          if (st.state === BLE_STATES.DISCOVERING_SERVICES) {
-            self._setDeviceState(deviceId, BLE_STATES.READY_TO_CHAT);
-            self._resolveReadyToChat(deviceId);
-            var nxFb = self._macToNexoId.get(_normMac(deviceId));
-            if (nxFb) self._notifyPeerReady(deviceId, nxFb);
-            else if (typeof self._linkReadyUnknown === 'function') self._linkReadyUnknown(deviceId); // 3012
-          }
-        }, 3000);
-        self._notificationFallbackTimers.set(deviceId, fallbackTimer);
+        // paso 1: fuera el «listo a los 3 s aunque la suscripción no llegue» (era un enlace por el que no se oía nada): listo = lo dice el nativo
       } catch (e) {}
     });
 
-    this._nativeNotificationsListener = this.nativePlugin.addListener('onNotificationsEnabled', function(data) {
-      try {
-        var deviceId = data.deviceId || '';
-        if (!deviceId) return;
-        var ft = self._notificationFallbackTimers.get(deviceId);
-        if (ft) { clearTimeout(ft); self._notificationFallbackTimers.delete(deviceId); }
-        var peerUUID = null;
-        var contact = _getContactByDeviceId(deviceId);
-        if (contact) peerUUID = contact.nexoId || contact.deviceUUID;
-        self._setDeviceState(deviceId, BLE_STATES.READY_TO_CHAT, { notificationsEnabled: true, deviceUUID: peerUUID });
-        self._resolveReadyToChat(deviceId);
-        self._processPendingMessages(deviceId);
-        var nxFlush = self._macToNexoId.get(_normMac(deviceId));
-        if (!nxFlush && contact) nxFlush = contact.nexoId || contact.deviceUUID;
-        if (nxFlush) {
-          self._notifyPeerReady(deviceId, nxFlush);
-          if (self.ackSystem && self.ackSystem.sendSessionSync) {
-            setTimeout(function() { self.ackSystem.sendSessionSync(deviceId, nxFlush); }, 300);
-          }
-          setTimeout(function() { self._resendPendingMessages(nxFlush); }, 500);
-        }
-        else if (typeof self._linkReadyUnknown === 'function') self._linkReadyUnknown(deviceId); // 3012: «Agregar»: preguntar quién es YA
-        self._pingFailCount.set(deviceId, 0);
-        self._lastPongTime.set(deviceId, Date.now());
-        self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.HEALTHY, since: Date.now() });
-      } catch (e) {}
-    });
+    // paso 1: lo que hacía aquí «onNotificationsEnabled» (marcar listo, saludar, mandar lo pendiente) lo hace la vista al recibir del
+    // nativo que el enlace está listo (ble_link_view.js `_linkGain`), igual para los enlaces que abrimos y para los que nos abren.
 
     this._nativeConnectionFailedListener = this.nativePlugin.addListener('onConnectionFailed', function(data) {
       try {
         var deviceId = data.deviceId || '';
         if (!deviceId) return;
-        var ft = self._notificationFallbackTimers.get(deviceId);
-        if (ft) { clearTimeout(ft); self._notificationFallbackTimers.delete(deviceId); }
         self._setDeviceState(deviceId, BLE_STATES.ERROR, { lastError: data.reason });
         self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.OFFLINE, since: Date.now(), error: data.reason });
       } catch (e) {}

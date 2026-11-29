@@ -482,6 +482,7 @@ internal fun NexoBlePlugin.outboxDialStep() {
             val gatt = connectLe(ctx, device, mac) ?: continue
             gattClients[mac] = gatt
             clientConnectionStates[mac] = android.bluetooth.BluetoothProfile.STATE_CONNECTING
+            clientNotifOn.remove(mac); clientMtu.remove(mac); linkSyncSoon()
             OutboxWake.busy(ctx) // 3280: despierto mientras conecta y escribe
             nlog()?.add("INFO", "BANDEJA", "hay mensajes pendientes para $nx y está cerca: el teléfono abre el enlace Bluetooth sin la app")
         } catch (e: Throwable) { nlog()?.add("WARN", "BANDEJA", "no se pudo abrir el enlace con $nx (${e.javaClass.simpleName})") }

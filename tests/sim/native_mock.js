@@ -59,6 +59,7 @@ class BinAssembler {
 
 // ID rotativo (RidToken.kt / ble_rid.js, ronda 2755): lo que el teléfono anuncia ahora mismo
 const nodeCrypto = require('crypto');
+const { LinkFsm } = require('./link_fsm.js');
 function ridToken(keyHex, epoch) {
   const h = nodeCrypto.createHmac('sha256', Buffer.from(keyHex, 'hex')).update('nexo-rid|' + epoch).digest();
   const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -111,6 +112,9 @@ class NativePhone {
     this.serverConnected = new Map(); // macNorm -> peer
     this.serverNotif = new Map(); // macNorm -> bool
     this.mtu = new Map(); // macNorm -> mtu
+    // Fase 2 de Bluetooth, paso 1 (Kotlin LinkHost + PluginLinks.kt): el estado del Bluetooth por contacto, con el gemelo de LinkFsm
+    this.linkFsm = new LinkFsm('');
+    this.srvMtu = new Map(); // macNorm -> MTU que negoció el otro por su enlace hacia nosotros (Kotlin GattServerHost.mtu)
     this.buffers = new Map(); // macNorm -> string (processReceivedChunk)
     this.bin = new BinAssembler(); // trozos binarios (processReceivedBytes)
     this.pendingQueue = new Map(); // macNorm -> [msg] (Kotlin pendingMessageQueue)
@@ -121,7 +125,21 @@ class NativePhone {
     this.stats = { saves: 0, saveBytes: 0, maxSave: 0 }; // coste de persistencia (cruza el bridge)
   }
 
+  // Kotlin linkSyncSoon/linkSyncNow: tras cualquier aviso de enlace se pasan las tablas enteras a la máquina y ella saca la diferencia;
+  // la app recibe onContactLink por cada contacto que cambia (40 ms de margen, una sola vez aunque lo pidan varios seguidos)
+  _linkSyncSoon() { clearTimeout(this._linkT); this._linkT = setTimeout(() => this._linkSyncNow(), 40); }
+  _linkSyncNow() {
+    clearTimeout(this._linkT);
+    const cl = [], sv = [], now = Date.now();
+    this.clients.forEach((c, mac) => cl.push({ mac, connected: c.state === 'connected', subscribed: !!c.notif, mtu: c.mtu || 0, coded: !!c.coded, nx: (this._outDialNx && this._outDialNx.get(mac)) || '' }));
+    this.serverConnected.forEach((p, mac) => sv.push({ mac, connected: true, subscribed: !!this.serverNotif.get(mac), mtu: this.srvMtu.get(mac) || 0 }));
+    this._linkOut(this.linkFsm.sync(cl, sv, now), now);
+  }
+  _linkJson(s) { return Object.assign({}, s, { link: s.link || '', role: s.role || '', mac: s.mac || '' }); }
+  _linkOut(acts, now) { for (const a of acts) this.emit('onContactLink', this._linkJson(this.linkFsm.snap(a.nx, now))); }
+
   emit(event, data) {
+    if (NativePhone.LINK_EVENTS.has(event)) this._linkSyncSoon();
     // Ronda 2772 (Kotlin rxWake): llega un mensaje con la app en segundo plano: el nativo mantiene el teléfono despierto
     // 15 s para que la app lo descifre, lo confirme y avise (opts.noRxWake: el Kotlin de antes, sin esto)
     if (NativePhone.RX_EVENTS.has(event) && this.appActive === false && !this.opts.noRxWake) this._rxWake();
@@ -939,6 +957,7 @@ class NativePhone {
           const mtu = this.opts.mtu || 512;
           this.mtu.set(macNorm, mtu); peer.mtu.set(norm(this.initAddress), mtu);
           peer.serverNotif.set(norm(this.initAddress), true);
+          cl.notif = true; cl.mtu = mtu; peer.srvMtu.set(norm(this.initAddress), mtu); peer._linkSyncSoon(); // paso 1: suscripción y MTU de CADA enlace
           this.emit('onNotificationsEnabled', { deviceId: peer.address, notificationsEnabled: true });
           // Kotlin 3271 outboxDialed: el enlace lo abrió la bandeja de salida → es de ese contacto y lo suyo sale ya
           const dnx = this._outDialNx && this._outDialNx.get(macNorm);
@@ -1250,6 +1269,17 @@ class NativePhone {
           else if (!self.opts.kotlin2722 && r.full) c.reject('Cola de escritura llena', 'BLE_BUSY');
           else { if (!self.pendingQueue.has(mac)) self.pendingQueue.set(mac, []); self.pendingQueue.get(mac).push(message); c.resolve({ sent: false, queued: true, mode: 'pending', deviceId: raw, mtu }); }
         }, 0);
+      }),
+      // paso 1 (Kotlin PluginLinks.kt): la foto entera del Bluetooth por contacto, y de quién es una dirección
+      getLinkSnapshot: wrap('getLinkSnapshot', (c, o) => {
+        const now = Date.now();
+        if (o.my) self._linkOut(self.linkFsm.setMy(o.my), now);
+        self._linkSyncNow(); self.linkFsm.clock(now);
+        c.resolve({ contacts: self.linkFsm.snapshot(now).map((s) => self._linkJson(s)), at: now });
+      }),
+      setLinkIdentity: wrap('setLinkIdentity', (c, o) => {
+        if (o.deviceId && o.nx) self._linkOut(self.linkFsm.identified(o.deviceId, o.nx, Date.now()), Date.now());
+        c.resolve({});
       }),
       getConnectedDevices: wrap('getConnectedDevices', (c) => {
         const devices = [];
@@ -1844,6 +1874,7 @@ function installWebCrypto(win) {
 // Ronda 2772: eventos que traen un mensaje (el nativo mantiene el teléfono despierto al recibirlos en segundo plano)
 // T-E1: el mismo texto con un carácter cambiado a mitad (el cifrado no lo acepta)
 NativePhone._corrupt = (d) => { const i = Math.floor(d.length / 2); return d.slice(0, i) + (d[i] === 'A' ? 'B' : 'A') + d.slice(i + 1); };
+NativePhone.LINK_EVENTS = new Set(['onDeviceConnected', 'onDeviceDisconnected', 'onConnectionFailed', 'onServicesReady', 'onNotificationsEnabled', 'onBluetoothStateChanged', 'onServerReady']);
 NativePhone.RX_EVENTS = new Set(['onPayloadReceived', 'onLanMessage', 'onTorMessage', 'onWifiDirectReceived', 'onL2PayloadReceived', 'onBigProgress', 'onBigDone']);
 
 module.exports = { codedAddr, Radio, NativePhone, norm, installWebCrypto };

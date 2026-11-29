@@ -13,6 +13,8 @@ import kotlin.test.*
 class LinkFsmTest {
     private val v = JSONObject(File("../vectores/link_fsm.json").readText())
 
+    private fun ins(a: JSONArray): List<LinkFsm.In> = (0 until a.length()).map { val o = a.getJSONObject(it); LinkFsm.In(o.getString("mac"), o.getBoolean("connected"), o.getBoolean("subscribed"), o.getInt("mtu"), o.optBoolean("coded"), o.optString("nx")) }
+
     private fun apply(f: LinkFsm, e: JSONArray): List<LinkFsm.Action> = when (e.getString(0)) {
         "seen" -> f.seen(e.getString(1), e.getString(2), e.getInt(3), e.getBoolean(4), e.getLong(5))
         "dial" -> f.dial(e.getString(1), e.getString(2), e.getBoolean(3), e.getLong(4))
@@ -26,13 +28,15 @@ class LinkFsmTest {
         "btOff" -> f.btOff(e.getLong(1))
         "btOn" -> f.btOn(e.getLong(1))
         "clock" -> f.clock(e.getLong(1))
+        "setMy" -> f.setMy(e.getString(1))
+        "sync" -> f.sync(ins(e.getJSONArray(1)), ins(e.getJSONArray(2)), e.getLong(3))
         else -> fail("evento desconocido en los vectores: " + e.getString(0))
     }
 
     private fun field(s: LinkFsm.Snap, k: String): Any? = when (k) {
         "state" -> s.state.name; "ready" -> s.ready; "link" -> s.link; "role" -> s.role; "mac" -> s.mac; "mtu" -> s.mtu
         "mtuExplicit" -> s.mtuExplicit; "coded" -> s.coded; "near" -> s.near; "seenAt" -> s.seenAt; "rssi" -> s.rssi
-        "readySince" -> s.readySince; "heardAt" -> s.heardAt; "links" -> s.links
+        "readySince" -> s.readySince; "heardAt" -> s.heardAt; "links" -> s.links; "all" -> s.all.joinToString(",")
         else -> fail("campo desconocido en los vectores: $k")
     }
 
@@ -58,7 +62,7 @@ class LinkFsmTest {
                 pasos++
             }
         }
-        assertTrue(casos.length() >= 8 && pasos >= 60, "los vectores se quedaron cortos: ${casos.length()} casos, $pasos pasos")
+        assertTrue(casos.length() >= 9 && pasos >= 70, "los vectores se quedaron cortos: ${casos.length()} casos, $pasos pasos")
     }
 
     @Test fun constantes() {

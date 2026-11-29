@@ -69,6 +69,8 @@ export function baseLink(bi, deviceId, prev, next) {
 
 /** Un corte NUESTRO (justo antes de pedirlo al nativo): solo cuenta si el enlace estaba listo. */
 export function baseCut(bi, deviceId, why) {
+  // paso 1: la vista sabe que este corte es nuestro (no da por listo otra vez un enlace que se está cortando)
+  try { if (bi && bi._linkCutAt && _isBt(deviceId)) bi._linkCutAt.set(_mac(deviceId), Date.now()); } catch (e0) {}
   try {
     if (!_isBt(deviceId) || !bi || !bi._deviceStates) return;
     var st = bi._deviceStates.get(_mac(deviceId));

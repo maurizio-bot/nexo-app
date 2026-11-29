@@ -5,7 +5,7 @@
 
 const CONF = { MTU_MIN: 23, NEAR_SEEN_MS: 120000, NEAR_DROP_MS: 60000 };
 const ORD = { SIN_ENLACE: 0, CONECTANDO: 1, PREPARANDO: 2, LISTO: 3 };
-const SIG0 = 'SIN_ENLACE||0';
+const SIG0 = 'SIN_ENLACE||0|';
 
 const normMac = (mac) => String(mac || '').toLowerCase().replace(/[^0-9a-f]/g, '');
 const normNx = (nx) => String(nx || '').trim().toLowerCase();
@@ -76,6 +76,30 @@ class LinkFsm {
     return this._changes();
   }
   btOn(now) { this.on = true; return []; }
+  setMy(nx) { this.my = normNx(nx); return this._changes(); }
+  // La verdad entera de una vez (clientes y servidores que hay AHORA); lo que no viene, cayó. Igual que LinkFsm.sync.
+  sync(clients, servers, now) {
+    const want = new Map();
+    for (const i of clients || []) { const m = normMac(i.mac); if (m) want.set('c:' + m, i); }
+    for (const i of servers || []) { const m = normMac(i.mac); if (m) want.set('s:' + m, i); }
+    for (const [k, l] of [...this.links]) if (!want.has(k)) { this.links.delete(k); if (l.connected) this._contact(this._nxOf(l.mac)).dropAt = now; }
+    for (const [k, i] of want) {
+      const m = k.slice(2), n = normNx(i.nx); if (n) this._setNx(m, n);
+      const l = this._link(k[0], m);
+      if (!i.connected) {
+        if (l.connected) { this._contact(this._nxOf(m)).dropAt = now; l.connected = false; l.subscribed = false; l.mtu = 0; l.readyAt = 0; l.dialAt = now; }
+        if (l.dialAt === 0) l.dialAt = now;
+        l.coded = !!i.coded;
+      } else {
+        if (!l.connected) { l.connected = true; l.connAt = now; l.subscribed = false; l.readyAt = 0; l.noService = false; }
+        l.mtu = i.mtu >= CONF.MTU_MIN ? i.mtu : 0;
+        if (i.subscribed && !l.subscribed) l.readyAt = now;
+        if (!i.subscribed) l.readyAt = 0;
+        l.subscribed = !!i.subscribed;
+      }
+    }
+    return this._changes();
+  }
   clock(now) {
     for (const [nx, c] of [...this.contacts]) {
       if (![...this.links.values()].some((l) => this._nxOf(l.mac) === nx) && !this._near(c, now)) { this.contacts.delete(nx); this.lastSig.delete(nx); }
@@ -102,12 +126,12 @@ class LinkFsm {
   _mtuUse(l) { return l.mtu > 0 ? l.mtu : CONF.MTU_MIN; }
   _near(c, now) { return (c.seenAt > 0 && now - c.seenAt < CONF.NEAR_SEEN_MS) || (c.dropAt > 0 && now - c.dropAt < CONF.NEAR_DROP_MS); }
   _allNx() { const s = new Set(this.contacts.keys()); for (const l of this.links.values()) s.add(this._nxOf(l.mac)); for (const k of this.lastSig.keys()) s.add(k); return s; }
-  _identify(mac, nx) {
-    if (this.macNx.get(mac) === nx) return this._changes();
+  _identify(mac, nx) { this._setNx(mac, nx); return this._changes(); }
+  _setNx(mac, nx) {
+    if (this.macNx.get(mac) === nx) return;
     this.macNx.set(mac, nx);
     const a = this.contacts.get('a:' + mac);
     if (a) { this.contacts.delete('a:' + mac); const c = this._contact(nx); if (a.dropAt > c.dropAt) c.dropAt = a.dropAt; }
-    return this._changes();
   }
   _best(nx) {
     const wantClient = nx.startsWith('a:') || !this.my || this.my < nx;
@@ -123,7 +147,11 @@ class LinkFsm {
     }
     return st;
   }
-  _sigOf(nx) { const b = this._best(nx); return this._stateOf(nx) + '|' + (b ? b.key : '') + '|' + (b ? this._mtuUse(b) : 0); }
+  _allOf(nx) {
+    return [...this.links.values()].filter((l) => this._nxOf(l.mac) === nx)
+      .map((l) => l.key + '|' + (this._ready(l) ? 'LISTO' : l.connected ? 'PREPARANDO' : 'CONECTANDO') + '|' + (this._ready(l) ? this._mtuUse(l) : 0) + '|' + (this._ready(l) ? l.readyAt : 0)).sort();
+  }
+  _sigOf(nx) { const b = this._best(nx); return this._stateOf(nx) + '|' + (b ? b.key : '') + '|' + (b ? this._mtuUse(b) : 0) + '|' + this._allOf(nx).join(','); }
   _changes() {
     const out = [];
     for (const nx of [...this._allNx()].sort()) {
@@ -142,7 +170,7 @@ class LinkFsm {
       nx, state: this._stateOf(nx), ready: !!b, link: shown ? shown.key : null, role: shown ? shown.role : null, mac: shown ? shown.mac : (c ? c.seenMac : null),
       mtu: b ? this._mtuUse(b) : 0, mtuExplicit: !!b && b.mtu === 0, coded: shown ? shown.coded : !!(c && c.seenCoded),
       near: !!c && this._near(c, now), seenAt: c ? c.seenAt : 0, rssi: c ? c.rssi : 0,
-      readySince: b ? b.readyAt : 0, heardAt: mine.reduce((m, l) => Math.max(m, l.heardAt), 0), links: mine.length,
+      readySince: b ? b.readyAt : 0, heardAt: mine.reduce((m, l) => Math.max(m, l.heardAt), 0), links: mine.length, all: this._allOf(nx),
     };
   }
 }

@@ -120,6 +120,7 @@ internal fun NexoBlePlugin.connectToDeviceImpl(call: PluginCall) {
         }
         gattClients[macNorm] = gatt
         clientConnectionStates[macNorm] = BluetoothProfile.STATE_CONNECTING
+        clientNotifOn.remove(macNorm); clientMtu.remove(macNorm); linkSyncSoon()
         reconnectAttempts[macNorm] = 0
         reconnectDelays.remove(macNorm)
         remLog("INFO", "GATT_CLIENT", "Conexion iniciada a $macNorm")
@@ -172,6 +173,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
                 return
             }
             if (newState == BluetoothProfile.STATE_CONNECTED) {
+                clientNotifOn.remove(macNorm); clientMtu.remove(macNorm) // enlace nuevo: nada heredado del anterior a esa dirección
                 reconnectAttempts[macNorm] = 0
                 reconnectDelays.remove(macNorm)
                 pendingCall?.let {
@@ -283,6 +285,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
             val address = gatt.device?.address ?: ""
             val effectiveMtu = if (status == BluetoothGatt.GATT_SUCCESS && mtu > 23) mtu else 23
             negotiatedMtu[macNorm] = effectiveMtu
+            clientMtu[macNorm] = effectiveMtu; linkSyncSoon()
             remLog("INFO", "GATT_CLIENT_CB", "MTU changed $address mtu=$effectiveMtu status=$status")
             if (effectiveMtu <= 23) btErr("mtu_small", "MTU mínimo (23) con $macNorm (status=$status)" + if (mtuRetries > 0) " tras reintentar" else "")
             mainHandler.post { startNotifications(gatt, address) }
@@ -291,6 +294,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
             val address = gatt.device?.address ?: ""
             if (status == BluetoothGatt.GATT_SUCCESS && descriptor.uuid == NexoBleSpec.CCCD_UUID) {
+                clientNotifOn[macNorm] = true // paso 1: NUESTRA suscripción confirmada = enlace de cliente listo (linkSyncNow)
                 notifyListeners("onNotificationsEnabled", JSObject().put("deviceId", address).put("notificationsEnabled", true))
                 startKeepAlive(macNorm)
                 // MTU aún mínimo: se pide otra vez (una), ya sin nada más en curso, pero con el valor SEGURO 247
@@ -419,6 +423,7 @@ internal fun NexoBlePlugin.startAutoReconnect(macNorm: String) {
             if (gatt != null) {
                 gattClients[macNorm] = gatt
                 clientConnectionStates[macNorm] = BluetoothProfile.STATE_CONNECTING
+                clientNotifOn.remove(macNorm); clientMtu.remove(macNorm); linkSyncSoon()
             }
         } catch (e: Exception) {
             remLog("ERROR", "RECONNECT", "Fallo reconexion $macNorm: ${e.message}")
@@ -532,6 +537,7 @@ internal fun NexoBlePlugin.forceReconnectImpl(call: PluginCall) {
     writeQueueTimeouts.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
     negotiatedMtu.remove(macNorm)
     clientSetupDone.remove(macNorm); clientSetupWaitSince.remove(macNorm)
+    linkSyncSoon()
     mainHandler.postDelayed({ startAutoReconnect(macNorm) }, 500)
     call.resolve(JSObject().put("reconnecting", true))
 }

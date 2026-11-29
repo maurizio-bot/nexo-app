@@ -23,6 +23,7 @@ import { applyDisplayName } from './display_name.js'; // 3218: el nombre FIJO ma
 import { BLE_LINK_METHODS } from './ble_links.js';
 import { BLE_CONTACT_METHODS } from './ble_contacts.js';
 import { BLE_OUTBOX_METHODS } from './ble_outbox.js'; // 3268: bandeja de salida nativa (fase 3)
+import { BLE_LINK_VIEW_METHODS, LinkIdMap } from './ble_link_view.js'; // fase 2 de Bluetooth, paso 1: el estado por contacto lo da el nativo
 import { BLE_LINKMGR_METHODS } from './ble_linkmgr.js'; // 3276: gestor de enlaces con tope y prioridades (fase 4)
 import { BLE_UI_METHODS } from './ble_ui.js';
 import { BLE_PRIVACY_METHODS } from './ble_privacy.js';
@@ -96,7 +97,10 @@ export class BLEInterface {
     this._activeChatDeviceIdNative = null;
     this._deviceStates = new Map();
     this._nexoIdToMac = new Map();
-    this._macToNexoId = new Map();
+    this._macToNexoId = new LinkIdMap(this); // paso 1: al apuntar de quién es una dirección, se le dice también al nativo
+    this._linkView = new Map();   // paso 1: contacto -> lo último que dijo el nativo de su Bluetooth (ble_link_view.js)
+    this._linkEpoch = new Map();  // enlace («c:<mac>» / «s:<mac>») -> «vida» ya saludada (desde cuándo está listo)
+    this._linkCutAt = new Map();  // dirección -> cuándo mandó la app cortar su enlace
     this._bleDeadUntil = new Map(); // #dueño 04-11: MAC BT -> hasta cuándo se considera muerta (soltó un mensaje) y se salta a internet
     this._sxHops = new Set(); // v6.11.1: vecinos que reenvían sobres 'sx' (kx con ss:1)
     this._pqHave = new Map(); // v6.12.0: NEXO ID → id de mi clave poscuántica que dice tener (kx 'ph')
@@ -112,7 +116,6 @@ export class BLEInterface {
     this._dupCloseCooldownMs = 60000;      // tras cerrar una MAC, no reintentar por un rato (ya está desconectada)
     this._pendingMessageQueue = new Map();
     this._readyResolvers = new Map();
-    this._notificationFallbackTimers = new Map();
     this.ackSystem = null;
     this.relay = createRelay(this);
     this.wifiDirect = createWifiDirect(this);
@@ -487,13 +490,12 @@ export class BLEInterface {
     self._backoffTimers.clear();
     self._reconnectAttempts.clear();
     ['_nativePayloadListener', '_nativeDeviceConnectedListener', '_nativeDeviceDisconnectedListener',
-     '_nativeServicesReadyListener', '_nativeNotificationsListener', '_nativeConnectionFailedListener',
+     '_nativeServicesReadyListener', '_nativeContactLinkListener', '_nativeConnectionFailedListener',
      '_nativeScanFailedListener', '_nativeServerReadyListener', '_nativeAdStartedListener',
      '_nativeAdFailedListener'].forEach(function(prop) {
       if (self[prop]) { try { self[prop].remove(); } catch (e) {} self[prop] = null; }
     });
-    self._notificationFallbackTimers.forEach(function(t) { clearTimeout(t); });
-    self._notificationFallbackTimers.clear();
+    clearTimeout(self._linkRecT); self._linkView.clear(); self._linkEpoch.clear(); self._linkCutAt.clear();
     self._readyResolvers.forEach(function(r) {
       clearTimeout(r.timer);
       try { r.reject(new Error('Interface destroyed')); } catch (e) {}
@@ -528,6 +530,7 @@ Object.assign(BLEInterface.prototype, BLE_LINK_METHODS);
 Object.assign(BLEInterface.prototype, BLE_CONTACT_METHODS);
 Object.assign(BLEInterface.prototype, BLE_OUTBOX_METHODS);
 Object.assign(BLEInterface.prototype, BLE_LINKMGR_METHODS);
+Object.assign(BLEInterface.prototype, BLE_LINK_VIEW_METHODS);
 Object.assign(BLEInterface.prototype, BLE_UI_METHODS);
 Object.assign(BLEInterface.prototype, BLE_PRIVACY_METHODS);
 export function initBLEInterface(bleMesh) {

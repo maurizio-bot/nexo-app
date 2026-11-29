@@ -88,8 +88,9 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
     ble._macToNexoId.set(nm(G), AL2);
     rel._closeIdleTransient(true); // el repaso con la dirección ya de un contacto (identificado por el nativo)
     const d1 = disc.length;
-    ble.nativePlugin.getConnectedDevices = () => Promise.resolve({ devices: [P[0], P[1], G, P[2]].map((id) => ({ id, ready: true, role: 'client', direction: 'outgoing' })) });
-    ble._seedNativeConnections();
+    // fase 2 de Bluetooth, paso 1: lo heredado llega con la foto del nativo (antes: getConnectedDevices + «recuperar conexiones»)
+    ble.nativePlugin.getLinkSnapshot = () => Promise.resolve({ at: Date.now(), contacts: [{ nx: AL2, state: 'LISTO', ready: true, link: 'c:' + nm(G), role: 'c', mac: nm(G), mtu: 247, all: [P[0], P[1], G, P[2]].map((id) => 'c:' + nm(id) + '|LISTO|247|' + (Date.now() - 1000)) }] });
+    await ble._linkSnapshotLoad();
     await sleep(50);
     const cut = disc.slice(d1).map(nm);
     chk('paso_repetido_cierra', P.every((d) => cut.indexOf(nm(d)) >= 0));

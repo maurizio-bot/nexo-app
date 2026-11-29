@@ -428,6 +428,14 @@
     {
      "fallo": "Fase 2 Bluetooth, paso 0 (29-11, plan del 28-11 §3): la hora del último paquete de un enlace (_lastPongTime) se escribía con la dirección tal cual («AA:BB:…») y el tope de enlaces («el más callado») y el desempate de repetidos («el que sí se oye», 3233) la leían con la normalizada: siempre veían «nunca oído», así que el tope soltaba por hora de apertura y el desempate podía cerrar el único enlace que funcionaba. Mapa de clave normalizada (MacMap) + línea de base en el diagnóstico («Bluetooth de hoy»)",
      "prueba": "la última vez que oí un enlace con clave única y línea de base"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 1 (29-11, plan del 28-11 §5.1): la app daba un enlace por «listo» por su cuenta —al ENTRAR alguien a nuestro servidor (antes de suscribirse: no se le podía contestar), a los 3 s de ver sus servicios aunque la suscripción no llegara, o «recuperándolo» al volver tras borrar los estados de más de 10 s— y el nativo llevaba otra cuenta, por dirección y mezclando los dos papeles. Ahora la cuenta es una y vive en el nativo (LinkHost/LinkFsm, por contacto y por enlace); la app la lee (onContactLink, getLinkSnapshot) y solo la vista marca «listo»",
+     "prueba": "«listo» lo dice el nativo y la app solo lo lee"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 1: la máquina del enlace del nativo y su gemelo del simulador podían separarse sin que nadie lo viera",
+     "prueba": "la máquina del enlace por contacto (gemelo del simulador) da lo que dicen los vectores comunes"
     }
    ],
    "debiles": [

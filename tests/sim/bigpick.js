@@ -83,7 +83,9 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
   r.identico = !!(ob && ob.sha === sha);
   r.espera_log = desde().filter((l) => /\[A\].*\[ATTACH\].*(espero|Camino para el archivo grande|no volvió)/.test(l)).map((l) => l.replace(/^.*\[ATTACH\] /, '')).slice(0, 2);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
-  const ok = !!r.camino_antes_s && r.limpia_al_volver && r.elegido_en_el_hueco && r.espera_log.length > 0 && r.grande_llega && !r.demasiado_grande && r.por_wifi_direct && r.nunca_entero && r.identico && !r.errores.length;
+  // fase 2 de Bluetooth, paso 1: al volver ya no se borran los estados de enlace (lo listo sigue listo: la foto del nativo), así que
+  // el hueco de la 3049 ya no existe: el archivo elegido al volver sale sin tener que esperar al enlace
+  const ok = !!r.camino_antes_s && !r.limpia_al_volver && r.elegido_en_el_hueco && r.grande_llega && !r.demasiado_grande && r.por_wifi_direct && r.nunca_entero && r.identico && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BIGPICK ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_bigpick.txt'), logs.join('\n'));

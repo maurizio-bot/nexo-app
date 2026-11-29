@@ -414,44 +414,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
     self._backoffTimers.set(deviceId, timer);
   },
 
-  _seedNativeConnections() {
-    var self = this;
-    if (!self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'getConnectedDevices')) return;
-    _safeNativeCall(self.nativePlugin, 'getConnectedDevices', {}).then(function(res) {
-      var list = (res && res.devices) || [];
-      list.forEach(function(d) {
-        var deviceId = d.id || d.address;
-        if (!deviceId || !d.ready) return;
-        var st = self._getDeviceState(deviceId);
-        if (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY) return;
-        var contact = _getContactByDeviceId(deviceId);
-        var nx = self._macToNexoId.get(_normMac(deviceId)) || (contact ? _normId(contact.nexoId || contact.deviceUUID) : null);
-        self.connectedDevices.set(deviceId, { id: deviceId, name: d.name || '', direction: d.direction, role: d.role, servicesReady: true, deviceUUID: nx });
-        self._setDeviceState(deviceId, BLE_STATES.READY_TO_CHAT, { role: d.role, seeded: true });
-        // 3255 (diagnósticos S24↔Austin 19-11 14:23 y 14:56, «enlace_abre_cierra»): un enlace cerrado por repetido volvía «recuperado» ~60 s
-        // después y el desempate lo cerraba otra vez. Para ver la causa en el próximo diagnóstico: papel del enlace y si se cerró hace poco.
-        var dupAgo = self._dupClosedAt && self._dupClosedAt.get(_normMac(deviceId));
-        console.log('[BLEInterface] Conexión existente recuperada al arrancar:', deviceId, nx || '(sin id)', '(' + (d.role || '?') + '/' + (d.direction || '?') + (dupAgo ? '; cerrada por repetida hace ' + Math.round((Date.now() - dupAgo) / 1000) + ' s' : '') + ')');
-        // 3330 (diagnóstico S24↔Austin 24-11 14:54, los dos en 3148): el enlace «recuperado» al volver la app puede ser medio muerto
-        // (el servicio del otro se reinició y ya no oye por él: las escrituras «salen» y nada vuelve). Se queda «sin comprobar» hasta oír
-        // algo por él: el vigilante le hace ping YA y con UN ping sin respuesta lo rehace (antes, 4 pings ~55 s con el texto atascado).
-        self._unverified = self._unverified || new Map(); self._unverified.set(deviceId, Date.now());
-        if (nx) {
-          self._notifyPeerReady(deviceId, nx);
-          if (self.ackSystem && self.ackSystem.sendSessionSync) self.ackSystem.sendSessionSync(deviceId, nx);
-          self._resendPendingMessages(nx);
-        }
-        else if (typeof self._askWhoIs === 'function') self._askWhoIs(deviceId); // 3263 (fase 2, enlaces heredados al abrir la app): sin saber de quién es, se le pregunta «quién eres»
-      });
-      // 3332 (diagnóstico S24 24-11 17:23): con varias conexiones de paso al mismo contacto recuperadas a la vez, la primera no veía aún a
-      // las otras «listas» y se quedaba: una 2.ª vuelta, ya con todas sembradas, cierra las de paso que sobran (nunca la última)
-      if (self.relay && typeof self.relay.identify === 'function') list.forEach(function(d) {
-        var id = d.id || d.address, nx2 = id && self._macToNexoId.get(_normMac(id));
-        if (id && d.ready && nx2) { try { self.relay.identify(id, nx2); } catch (e) {} }
-      });
-    }).catch(function() {});
-  },
-
   // 3323 (reciprocidad del puente): el NEXO de este enlace me trajo un paquete de otro (me hizo de puente): queda en la libreta
   _creditBridge(deviceId, origin) {
     var nx = _normId(this._macToNexoId && this._macToNexoId.get(_normMac(deviceId)));

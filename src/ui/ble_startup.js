@@ -32,14 +32,14 @@ export const bleStartup = {
       this._setupNativePayloadListener();
       this._setupNativeStateListeners();
       this._setupNativeServerReadyListener();
-      setTimeout(function() { self._seedNativeConnections(); }, 300);
+      this._setupLinkView();
+      setTimeout(function() { self._linkSnapshotLoad(); }, 300); // paso 1: la foto del nativo (antes: «recuperar conexiones»)
       this._loadLocalDeviceInfo();
       this._initVisibility();
       this._initNexoId();
       this._autoStartAdvertising();
     }
     _loadDeviceUUID().then(function(uuid) { self.localDeviceUUID = uuid; }).catch(function() { self.localDeviceUUID = _generateUUID(); });
-    this._cleanupStaleStates();
     this._startConnectionSupervisor();
     this._setupAppStateListener();
     setTimeout(function() { self._pushAckKeys(); }, 4000); // C1 (2777): dar pronto a la parte nativa las claves de firma del ✓✓
@@ -54,43 +54,6 @@ export const bleStartup = {
     setTimeout(function() { if (!self.isDummyMode && self.nativePlugin) self._startPresenceSearch(120000); }, 7000);
     setTimeout(function() { self._backfillLastMessageAt(); }, 1500);
   },
-
-  _cleanupStaleStates() {
-    var self = this;
-    var now = Date.now();
-    var keysToDelete = [];
-    // Ronda 2766 (revisión): los enlaces Wi-Fi e internet (lan…/net…) los llevan lan.js y net_link.js (suben y bajan
-    // solos); antes se borraban aquí al volver a la app (guardan 'since', no 'timestamp') y ya no se mandaba nada por
-    // Wi-Fi hasta que se caía y volvía (p.ej. una foto elegida en la galería se quedaba en "enviando")
-    self._deviceStates.forEach(function(state, deviceId) { if (/^(lan|net)nx/.test(deviceId)) return; if (now - (state.timestamp || state.since || 0) > 10000) keysToDelete.push(deviceId); });
-    keysToDelete.forEach(function(key) {
-      self._deviceStates.delete(key);
-      // connectedDevices y supervisor usan el deviceId nativo (con ':'), no la clave normalizada
-      // 3187 (diagnóstico automático S24 3082 17-11 04:04, zombi con la tableta): la cuenta de pings sin respuesta y el último pong
-      // del enlace NO se borran aquí. Si el MISMO enlace sigue abierto en el nativo, _seedNativeConnections lo recupera enseguida y
-      // el vigilante sigue contando donde iba; antes volvía a 0 en cada vuelta a la app y con la tableta dormida del todo el S24
-      // entró y salió 3 veces y tardó 104 s y 9 pings en darlo por muerto (zombivuelta.js). Un enlace que de verdad se cae y se
-      // reabre empieza de 0 igual (onDeviceDisconnected los borra, _forceDisconnectAndReconnect borra la cuenta al soltarlo;
-      // onDeviceConnected, onNotificationsEnabled y cualquier cosa que llegue por él, el pong incluido, ponen 0).
-      self.connectedDevices.forEach(function(d, deviceId) {
-        if (_normMac(deviceId) !== key) return;
-        self.connectedDevices.delete(deviceId);
-        self._supervisorStates.delete(deviceId);
-      });
-    });
-    if (keysToDelete.length > 0) console.log('[BLEInterface] Cleanup stale states:', keysToDelete.length);
-  },
-
-
-
-
-  /**
-   * v6.1.1: No forzar reconexión destructiva si hay transferencia de archivo activa.
-   */
-
-
-
-
 
   /**
    * v6.1.1: Resolución robusta de deviceId.
@@ -316,7 +279,6 @@ export const bleStartup = {
               if (!self.isAdvertising && self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'startAdvertising')) {
                 _safeNativeCall(self.nativePlugin, 'startAdvertising', {}).then(function() { self.isAdvertising = true; self.updateVisibilityButton(); }).catch(function() {});
               }
-              self._cleanupStaleStates();
               setTimeout(function() { self._flushAllPendingMessages(); }, 2000);
             }
           } catch (e) {}
@@ -333,9 +295,9 @@ export const bleStartup = {
     if (self.isDummyMode || !self.nativePlugin) return;
     console.log('[BLEInterface] App de vuelta en primer plano (' + source + ')');
     try { self.renderContactsList(); self.renderOnlineStrip(); } catch (e) {}
-    self._cleanupStaleStates();
+    // paso 1: ni se borran los estados «viejos» ni se «recuperan»: se pide la foto al nativo y lo que él tiene listo sigue listo
+    self._linkSnapshotLoad();
     // Conexiones que siguieron vivas: pedir al otro lo que nos falte y reenviar lo nuestro
-    self._seedNativeConnections();
     self._deviceStates.forEach(function(st, key) {
       if (st.state !== BLE_STATES.READY_TO_CHAT && st.state !== BLE_STATES.NOTIFICATIONS_READY) return;
       var nx = self._macToNexoId.get(key);

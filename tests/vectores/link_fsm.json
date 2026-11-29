@@ -1,102 +1,1231 @@
 {
-  "_": "Fase 2 de Bluetooth, paso 1: vectores comunes de la máquina del enlace por contacto. Los corren LinkFsmTest.kt (LinkFsm.kt) y tests/sim/linkvec.js (tests/sim/link_fsm.js). Cada paso: ev = [evento, argumentos…] (el último es la hora), emit = contactos avisados (en orden), snap = campos de la foto de cada contacto a esa hora (o a «at»).",
-  "conf": { "MTU_MIN": 23, "NEAR_SEEN_MS": 120000, "NEAR_DROP_MS": 60000 },
-  "casos": [
-    { "nombre": "cliente: visto, llamar, conectar, MTU, suscripción = listo; cae y sigue cerca 60 s",
-      "my": "nxaaaaaaaa", "pasos": [
-      { "ev": ["seen", "nxbbbbbbbb", "AA:BB:CC:DD:EE:01", -60, false, 1000], "emit": [],
-        "snap": { "nxbbbbbbbb": { "state": "SIN_ENLACE", "near": true, "ready": false, "link": null, "mac": "aabbccddee01", "rssi": -60, "links": 0 } } },
-      { "ev": ["dial", "AA:BB:CC:DD:EE:01", "nxbbbbbbbb", false, 2000], "emit": ["nxbbbbbbbb"],
-        "snap": { "nxbbbbbbbb": { "state": "CONECTANDO", "link": "c:aabbccddee01", "role": "c", "ready": false, "mtu": 0 } } },
-      { "ev": ["connected", "c", "AA:BB:CC:DD:EE:01", 2500], "emit": ["nxbbbbbbbb"], "snap": { "nxbbbbbbbb": { "state": "PREPARANDO", "ready": false } } },
-      { "ev": ["services", "AA:BB:CC:DD:EE:01", true, 2700], "emit": [] },
-      { "ev": ["mtu", "c", "AA:BB:CC:DD:EE:01", 247, 2900], "emit": [], "snap": { "nxbbbbbbbb": { "state": "PREPARANDO", "mtu": 0 } } },
-      { "ev": ["subscribed", "c", "AA:BB:CC:DD:EE:01", true, 3000], "emit": ["nxbbbbbbbb"],
-        "snap": { "nxbbbbbbbb": { "state": "LISTO", "ready": true, "link": "c:aabbccddee01", "mtu": 247, "mtuExplicit": false, "readySince": 3000, "links": 1 } } },
-      { "ev": ["subscribed", "c", "AA:BB:CC:DD:EE:01", true, 3500], "emit": [], "snap": { "nxbbbbbbbb": { "readySince": 3000 } } },
-      { "ev": ["heard", "c", "aabbccddee01", 4000], "emit": [], "snap": { "nxbbbbbbbb": { "heardAt": 4000 } } },
-      { "ev": ["dropped", "c", "AA:BB:CC:DD:EE:01", 130000], "emit": ["nxbbbbbbbb"],
-        "snap": { "nxbbbbbbbb": { "state": "SIN_ENLACE", "ready": false, "near": true, "links": 0, "mtu": 0 } } },
-      { "ev": ["clock", 189999], "emit": [], "snap": { "nxbbbbbbbb": { "near": true } } },
-      { "ev": ["clock", 190000], "emit": [], "snap": { "nxbbbbbbbb": { "state": "SIN_ENLACE", "near": false, "seenAt": 0 } } }
-    ] },
-    { "nombre": "servidor: entra un anónimo sin negociar MTU (23 dicho en claro), se identifica, llega el MTU tarde, apaga la suscripción",
-      "my": "nxaaaaaaaa", "pasos": [
-      { "ev": ["connected", "s", "11:22:33:44:55:66", 1000], "emit": ["a:112233445566"], "snap": { "a:112233445566": { "state": "PREPARANDO", "link": "s:112233445566", "role": "s" } } },
-      { "ev": ["subscribed", "s", "11:22:33:44:55:66", true, 1500], "emit": ["a:112233445566"],
-        "snap": { "a:112233445566": { "state": "LISTO", "ready": true, "mtu": 23, "mtuExplicit": true } } },
-      { "ev": ["identified", "11:22:33:44:55:66", "NXCCCCCCCC", 2000], "emit": ["a:112233445566", "nxcccccccc"],
-        "snap": { "nxcccccccc": { "state": "LISTO", "link": "s:112233445566", "mtu": 23, "links": 1 }, "a:112233445566": { "state": "SIN_ENLACE", "links": 0 } } },
-      { "ev": ["identified", "112233445566", "nxcccccccc", 2050], "emit": [] },
-      { "ev": ["mtu", "s", "11:22:33:44:55:66", 185, 2100], "emit": ["nxcccccccc"], "snap": { "nxcccccccc": { "mtu": 185, "mtuExplicit": false } } },
-      { "ev": ["mtu", "s", "11:22:33:44:55:66", 5, 2200], "emit": [], "snap": { "nxcccccccc": { "mtu": 185 } } },
-      { "ev": ["subscribed", "s", "11:22:33:44:55:66", false, 3000], "emit": ["nxcccccccc"], "snap": { "nxcccccccc": { "state": "PREPARANDO", "ready": false, "mtu": 0 } } }
-    ] },
-    { "nombre": "dos enlaces listos del mismo contacto con el mismo MTU: manda aquel cuyo cliente es el NEXO ID menor (yo soy el menor: el mío)",
-      "my": "nxaaaaaaaa", "pasos": [
-      { "ev": ["dial", "AA:AA:AA:AA:AA:01", "nxbbbbbbbb", false, 1000], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["connected", "c", "AA:AA:AA:AA:AA:01", 1100], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["mtu", "c", "AA:AA:AA:AA:AA:01", 247, 1200], "emit": [] },
-      { "ev": ["subscribed", "c", "AA:AA:AA:AA:AA:01", true, 1300], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["connected", "s", "BB:BB:BB:BB:BB:02", 1400], "emit": ["a:bbbbbbbbbb02"] },
-      { "ev": ["mtu", "s", "BB:BB:BB:BB:BB:02", 247, 1500], "emit": [] },
-      { "ev": ["subscribed", "s", "BB:BB:BB:BB:BB:02", true, 1600], "emit": ["a:bbbbbbbbbb02"] },
-      { "ev": ["identified", "BB:BB:BB:BB:BB:02", "nxbbbbbbbb", 1700], "emit": ["a:bbbbbbbbbb02"],
-        "snap": { "nxbbbbbbbb": { "state": "LISTO", "link": "c:aaaaaaaaaa01", "links": 2 } } },
-      { "ev": ["mtu", "s", "BB:BB:BB:BB:BB:02", 517, 1800], "emit": ["nxbbbbbbbb"], "snap": { "nxbbbbbbbb": { "link": "s:bbbbbbbbbb02", "mtu": 517 } } },
-      { "ev": ["dropped", "s", "BB:BB:BB:BB:BB:02", 1900], "emit": ["nxbbbbbbbb"], "snap": { "nxbbbbbbbb": { "state": "LISTO", "link": "c:aaaaaaaaaa01", "mtu": 247, "links": 1 } } }
-    ] },
-    { "nombre": "lo mismo siendo yo el NEXO ID mayor: manda el enlace que abrió el otro",
-      "my": "nxzzzzzzzz", "pasos": [
-      { "ev": ["dial", "AA:AA:AA:AA:AA:01", "nxbbbbbbbb", false, 1000], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["connected", "c", "AA:AA:AA:AA:AA:01", 1100], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["mtu", "c", "AA:AA:AA:AA:AA:01", 247, 1200], "emit": [] },
-      { "ev": ["subscribed", "c", "AA:AA:AA:AA:AA:01", true, 1300], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["connected", "s", "BB:BB:BB:BB:BB:02", 1400], "emit": ["a:bbbbbbbbbb02"] },
-      { "ev": ["mtu", "s", "BB:BB:BB:BB:BB:02", 247, 1500], "emit": [] },
-      { "ev": ["subscribed", "s", "BB:BB:BB:BB:BB:02", true, 1600], "emit": ["a:bbbbbbbbbb02"] },
-      { "ev": ["identified", "BB:BB:BB:BB:BB:02", "nxbbbbbbbb", 1700], "emit": ["a:bbbbbbbbbb02", "nxbbbbbbbb"],
-        "snap": { "nxbbbbbbbb": { "state": "LISTO", "link": "s:bbbbbbbbbb02", "role": "s", "links": 2 } } }
-    ] },
-    { "nombre": "los dos papeles de UNA dirección: el eco de mi propia llamada en el servidor (sin suscripción) nunca es «listo»",
-      "my": "nxaaaaaaaa", "pasos": [
-      { "ev": ["dial", "CC:CC:CC:CC:CC:03", "nxdddddddd", true, 1000], "emit": ["nxdddddddd"], "snap": { "nxdddddddd": { "coded": true } } },
-      { "ev": ["connected", "c", "CC:CC:CC:CC:CC:03", 1100], "emit": ["nxdddddddd"] },
-      { "ev": ["connected", "s", "CC:CC:CC:CC:CC:03", 1150], "emit": [], "snap": { "nxdddddddd": { "state": "PREPARANDO", "links": 2 } } },
-      { "ev": ["subscribed", "c", "CC:CC:CC:CC:CC:03", true, 1300], "emit": ["nxdddddddd"], "snap": { "nxdddddddd": { "state": "LISTO", "link": "c:cccccccccc03", "mtu": 23, "mtuExplicit": true } } },
-      { "ev": ["dropped", "c", "CC:CC:CC:CC:CC:03", 5000], "emit": ["nxdddddddd"], "snap": { "nxdddddddd": { "state": "PREPARANDO", "ready": false, "link": "s:cccccccccc03", "links": 1 } } },
-      { "ev": ["dropped", "s", "CC:CC:CC:CC:CC:03", 5100], "emit": ["nxdddddddd"], "snap": { "nxdddddddd": { "state": "SIN_ENLACE", "near": true } } },
-      { "ev": ["dropped", "s", "CC:CC:CC:CC:CC:03", 5200], "emit": [] }
-    ] },
-    { "nombre": "Bluetooth apagado: todo a «sin enlace», nadie cerca y no se apunta ninguna llamada hasta que vuelve",
-      "my": "nxaaaaaaaa", "pasos": [
-      { "ev": ["seen", "nxbbbbbbbb", "AA:AA:AA:AA:AA:01", -70, false, 900], "emit": [] },
-      { "ev": ["dial", "AA:AA:AA:AA:AA:01", "", false, 1000], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["connected", "c", "AA:AA:AA:AA:AA:01", 1100], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["subscribed", "c", "AA:AA:AA:AA:AA:01", true, 1200], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["connected", "s", "EE:EE:EE:EE:EE:05", 1300], "emit": ["a:eeeeeeeeee05"] },
-      { "ev": ["btOff", 2000], "emit": ["a:eeeeeeeeee05", "nxbbbbbbbb"], "snap": { "nxbbbbbbbb": { "state": "SIN_ENLACE", "near": false, "links": 0 } } },
-      { "ev": ["dial", "AA:AA:AA:AA:AA:01", "nxbbbbbbbb", false, 2100], "emit": [] },
-      { "ev": ["connected", "s", "EE:EE:EE:EE:EE:05", 2200], "emit": [] },
-      { "ev": ["btOn", 3000], "emit": [] },
-      { "ev": ["dial", "AA:AA:AA:AA:AA:01", "nxbbbbbbbb", false, 3100], "emit": ["nxbbbbbbbb"], "snap": { "nxbbbbbbbb": { "state": "CONECTANDO" } } }
-    ] },
-    { "nombre": "una llamada que falla no deja al contacto «cerca»; un anónimo que se va se olvida con el reloj",
-      "my": "nxaaaaaaaa", "pasos": [
-      { "ev": ["dial", "AA:AA:AA:AA:AA:01", "nxbbbbbbbb", false, 1000], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["dropped", "c", "AA:AA:AA:AA:AA:01", 13000], "emit": ["nxbbbbbbbb"], "snap": { "nxbbbbbbbb": { "state": "SIN_ENLACE", "near": false } } },
-      { "ev": ["connected", "s", "FF:FF:FF:FF:FF:06", 14000], "emit": ["a:ffffffffff06"] },
-      { "ev": ["dropped", "s", "FF:FF:FF:FF:FF:06", 15000], "emit": ["a:ffffffffff06"], "snap": { "a:ffffffffff06": { "near": true } } },
-      { "ev": ["clock", 80000], "emit": [], "snap": { "a:ffffffffff06": { "near": false, "links": 0 } } },
-      { "ev": ["mtu", "s", "FF:FF:FF:FF:FF:06", 247, 81000], "emit": [] },
-      { "ev": ["subscribed", "s", "FF:FF:FF:FF:FF:06", true, 81000], "emit": [] }
-    ] },
-    { "nombre": "la clave es UNA: la dirección con dos puntos, en mayúsculas o ya normalizada es el mismo enlace (el fallo del paso 0)",
-      "my": "nxaaaaaaaa", "pasos": [
-      { "ev": ["dial", "aa:bb:cc:dd:ee:07", "NxBbBbBbBb", false, 1000], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["connected", "c", "AABBCCDDEE07", 1100], "emit": ["nxbbbbbbbb"] },
-      { "ev": ["mtu", "c", "AA:BB:CC:DD:EE:07", 100, 1200], "emit": [] },
-      { "ev": ["subscribed", "c", "aabbccddee07", true, 1300], "emit": ["nxbbbbbbbb"], "snap": { "nxbbbbbbbb": { "state": "LISTO", "link": "c:aabbccddee07", "mac": "aabbccddee07", "mtu": 100, "links": 1 } } }
-    ] }
-  ]
+ "_": "Fase 2 de Bluetooth, paso 1: vectores comunes de la máquina del enlace por contacto. Los corren LinkFsmTest.kt (LinkFsm.kt) y tests/sim/linkvec.js (tests/sim/link_fsm.js). Cada paso: ev = [evento, argumentos…] (el último es la hora), emit = contactos avisados (en orden), snap = campos de la foto de cada contacto a esa hora (o a «at»).",
+ "conf": {
+  "MTU_MIN": 23,
+  "NEAR_SEEN_MS": 120000,
+  "NEAR_DROP_MS": 60000
+ },
+ "casos": [
+  {
+   "nombre": "cliente: visto, llamar, conectar, MTU, suscripción = listo; cae y sigue cerca 60 s",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {
+     "ev": [
+      "seen",
+      "nxbbbbbbbb",
+      "AA:BB:CC:DD:EE:01",
+      -60,
+      false,
+      1000
+     ],
+     "emit": [],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "SIN_ENLACE",
+       "near": true,
+       "ready": false,
+       "link": null,
+       "mac": "aabbccddee01",
+       "rssi": -60,
+       "links": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "dial",
+      "AA:BB:CC:DD:EE:01",
+      "nxbbbbbbbb",
+      false,
+      2000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "CONECTANDO",
+       "link": "c:aabbccddee01",
+       "role": "c",
+       "ready": false,
+       "mtu": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "connected",
+      "c",
+      "AA:BB:CC:DD:EE:01",
+      2500
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "PREPARANDO",
+       "ready": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "services",
+      "AA:BB:CC:DD:EE:01",
+      true,
+      2700
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "mtu",
+      "c",
+      "AA:BB:CC:DD:EE:01",
+      247,
+      2900
+     ],
+     "emit": [],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "PREPARANDO",
+       "mtu": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "subscribed",
+      "c",
+      "AA:BB:CC:DD:EE:01",
+      true,
+      3000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "LISTO",
+       "ready": true,
+       "link": "c:aabbccddee01",
+       "mtu": 247,
+       "mtuExplicit": false,
+       "readySince": 3000,
+       "links": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "subscribed",
+      "c",
+      "AA:BB:CC:DD:EE:01",
+      true,
+      3500
+     ],
+     "emit": [],
+     "snap": {
+      "nxbbbbbbbb": {
+       "readySince": 3000
+      }
+     }
+    },
+    {
+     "ev": [
+      "heard",
+      "c",
+      "aabbccddee01",
+      4000
+     ],
+     "emit": [],
+     "snap": {
+      "nxbbbbbbbb": {
+       "heardAt": 4000
+      }
+     }
+    },
+    {
+     "ev": [
+      "dropped",
+      "c",
+      "AA:BB:CC:DD:EE:01",
+      130000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "SIN_ENLACE",
+       "ready": false,
+       "near": true,
+       "links": 0,
+       "mtu": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "clock",
+      189999
+     ],
+     "emit": [],
+     "snap": {
+      "nxbbbbbbbb": {
+       "near": true
+      }
+     }
+    },
+    {
+     "ev": [
+      "clock",
+      190000
+     ],
+     "emit": [],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "SIN_ENLACE",
+       "near": false,
+       "seenAt": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "servidor: entra un anónimo sin negociar MTU (23 dicho en claro), se identifica, llega el MTU tarde, apaga la suscripción",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {
+     "ev": [
+      "connected",
+      "s",
+      "11:22:33:44:55:66",
+      1000
+     ],
+     "emit": [
+      "a:112233445566"
+     ],
+     "snap": {
+      "a:112233445566": {
+       "state": "PREPARANDO",
+       "link": "s:112233445566",
+       "role": "s"
+      }
+     }
+    },
+    {
+     "ev": [
+      "subscribed",
+      "s",
+      "11:22:33:44:55:66",
+      true,
+      1500
+     ],
+     "emit": [
+      "a:112233445566"
+     ],
+     "snap": {
+      "a:112233445566": {
+       "state": "LISTO",
+       "ready": true,
+       "mtu": 23,
+       "mtuExplicit": true
+      }
+     }
+    },
+    {
+     "ev": [
+      "identified",
+      "11:22:33:44:55:66",
+      "NXCCCCCCCC",
+      2000
+     ],
+     "emit": [
+      "a:112233445566",
+      "nxcccccccc"
+     ],
+     "snap": {
+      "nxcccccccc": {
+       "state": "LISTO",
+       "link": "s:112233445566",
+       "mtu": 23,
+       "links": 1
+      },
+      "a:112233445566": {
+       "state": "SIN_ENLACE",
+       "links": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "identified",
+      "112233445566",
+      "nxcccccccc",
+      2050
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "mtu",
+      "s",
+      "11:22:33:44:55:66",
+      185,
+      2100
+     ],
+     "emit": [
+      "nxcccccccc"
+     ],
+     "snap": {
+      "nxcccccccc": {
+       "mtu": 185,
+       "mtuExplicit": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "mtu",
+      "s",
+      "11:22:33:44:55:66",
+      5,
+      2200
+     ],
+     "emit": [],
+     "snap": {
+      "nxcccccccc": {
+       "mtu": 185
+      }
+     }
+    },
+    {
+     "ev": [
+      "subscribed",
+      "s",
+      "11:22:33:44:55:66",
+      false,
+      3000
+     ],
+     "emit": [
+      "nxcccccccc"
+     ],
+     "snap": {
+      "nxcccccccc": {
+       "state": "PREPARANDO",
+       "ready": false,
+       "mtu": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "dos enlaces listos del mismo contacto con el mismo MTU: manda aquel cuyo cliente es el NEXO ID menor (yo soy el menor: el mío)",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {
+     "ev": [
+      "dial",
+      "AA:AA:AA:AA:AA:01",
+      "nxbbbbbbbb",
+      false,
+      1000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "connected",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      1100
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "mtu",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      247,
+      1200
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "subscribed",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      true,
+      1300
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "connected",
+      "s",
+      "BB:BB:BB:BB:BB:02",
+      1400
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02"
+     ]
+    },
+    {
+     "ev": [
+      "mtu",
+      "s",
+      "BB:BB:BB:BB:BB:02",
+      247,
+      1500
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "subscribed",
+      "s",
+      "BB:BB:BB:BB:BB:02",
+      true,
+      1600
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02"
+     ]
+    },
+    {
+     "ev": [
+      "identified",
+      "BB:BB:BB:BB:BB:02",
+      "nxbbbbbbbb",
+      1700
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02",
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "LISTO",
+       "link": "c:aaaaaaaaaa01",
+       "links": 2,
+       "all": "c:aaaaaaaaaa01|LISTO|247|1300,s:bbbbbbbbbb02|LISTO|247|1600"
+      }
+     }
+    },
+    {
+     "ev": [
+      "mtu",
+      "s",
+      "BB:BB:BB:BB:BB:02",
+      517,
+      1800
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "link": "s:bbbbbbbbbb02",
+       "mtu": 517
+      }
+     }
+    },
+    {
+     "ev": [
+      "dropped",
+      "s",
+      "BB:BB:BB:BB:BB:02",
+      1900
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "LISTO",
+       "link": "c:aaaaaaaaaa01",
+       "mtu": 247,
+       "links": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "lo mismo siendo yo el NEXO ID mayor: manda el enlace que abrió el otro",
+   "my": "nxzzzzzzzz",
+   "pasos": [
+    {
+     "ev": [
+      "dial",
+      "AA:AA:AA:AA:AA:01",
+      "nxbbbbbbbb",
+      false,
+      1000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "connected",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      1100
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "mtu",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      247,
+      1200
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "subscribed",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      true,
+      1300
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "connected",
+      "s",
+      "BB:BB:BB:BB:BB:02",
+      1400
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02"
+     ]
+    },
+    {
+     "ev": [
+      "mtu",
+      "s",
+      "BB:BB:BB:BB:BB:02",
+      247,
+      1500
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "subscribed",
+      "s",
+      "BB:BB:BB:BB:BB:02",
+      true,
+      1600
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02"
+     ]
+    },
+    {
+     "ev": [
+      "identified",
+      "BB:BB:BB:BB:BB:02",
+      "nxbbbbbbbb",
+      1700
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02",
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "LISTO",
+       "link": "s:bbbbbbbbbb02",
+       "role": "s",
+       "links": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "los dos papeles de UNA dirección: el eco de mi propia llamada en el servidor (sin suscripción) nunca es «listo»",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {
+     "ev": [
+      "dial",
+      "CC:CC:CC:CC:CC:03",
+      "nxdddddddd",
+      true,
+      1000
+     ],
+     "emit": [
+      "nxdddddddd"
+     ],
+     "snap": {
+      "nxdddddddd": {
+       "coded": true
+      }
+     }
+    },
+    {
+     "ev": [
+      "connected",
+      "c",
+      "CC:CC:CC:CC:CC:03",
+      1100
+     ],
+     "emit": [
+      "nxdddddddd"
+     ]
+    },
+    {
+     "ev": [
+      "connected",
+      "s",
+      "CC:CC:CC:CC:CC:03",
+      1150
+     ],
+     "emit": [
+      "nxdddddddd"
+     ],
+     "snap": {
+      "nxdddddddd": {
+       "state": "PREPARANDO",
+       "links": 2,
+       "all": "c:cccccccccc03|PREPARANDO|0|0,s:cccccccccc03|PREPARANDO|0|0"
+      }
+     }
+    },
+    {
+     "ev": [
+      "subscribed",
+      "c",
+      "CC:CC:CC:CC:CC:03",
+      true,
+      1300
+     ],
+     "emit": [
+      "nxdddddddd"
+     ],
+     "snap": {
+      "nxdddddddd": {
+       "state": "LISTO",
+       "link": "c:cccccccccc03",
+       "mtu": 23,
+       "mtuExplicit": true,
+       "all": "c:cccccccccc03|LISTO|23|1300,s:cccccccccc03|PREPARANDO|0|0"
+      }
+     }
+    },
+    {
+     "ev": [
+      "dropped",
+      "c",
+      "CC:CC:CC:CC:CC:03",
+      5000
+     ],
+     "emit": [
+      "nxdddddddd"
+     ],
+     "snap": {
+      "nxdddddddd": {
+       "state": "PREPARANDO",
+       "ready": false,
+       "link": "s:cccccccccc03",
+       "links": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "dropped",
+      "s",
+      "CC:CC:CC:CC:CC:03",
+      5100
+     ],
+     "emit": [
+      "nxdddddddd"
+     ],
+     "snap": {
+      "nxdddddddd": {
+       "state": "SIN_ENLACE",
+       "near": true
+      }
+     }
+    },
+    {
+     "ev": [
+      "dropped",
+      "s",
+      "CC:CC:CC:CC:CC:03",
+      5200
+     ],
+     "emit": []
+    }
+   ]
+  },
+  {
+   "nombre": "Bluetooth apagado: todo a «sin enlace», nadie cerca y no se apunta ninguna llamada hasta que vuelve",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {
+     "ev": [
+      "seen",
+      "nxbbbbbbbb",
+      "AA:AA:AA:AA:AA:01",
+      -70,
+      false,
+      900
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "dial",
+      "AA:AA:AA:AA:AA:01",
+      "",
+      false,
+      1000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "connected",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      1100
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "subscribed",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      true,
+      1200
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "connected",
+      "s",
+      "EE:EE:EE:EE:EE:05",
+      1300
+     ],
+     "emit": [
+      "a:eeeeeeeeee05"
+     ]
+    },
+    {
+     "ev": [
+      "btOff",
+      2000
+     ],
+     "emit": [
+      "a:eeeeeeeeee05",
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "SIN_ENLACE",
+       "near": false,
+       "links": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "dial",
+      "AA:AA:AA:AA:AA:01",
+      "nxbbbbbbbb",
+      false,
+      2100
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "connected",
+      "s",
+      "EE:EE:EE:EE:EE:05",
+      2200
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "btOn",
+      3000
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "dial",
+      "AA:AA:AA:AA:AA:01",
+      "nxbbbbbbbb",
+      false,
+      3100
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "CONECTANDO"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "una llamada que falla no deja al contacto «cerca»; un anónimo que se va se olvida con el reloj",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {
+     "ev": [
+      "dial",
+      "AA:AA:AA:AA:AA:01",
+      "nxbbbbbbbb",
+      false,
+      1000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "dropped",
+      "c",
+      "AA:AA:AA:AA:AA:01",
+      13000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "SIN_ENLACE",
+       "near": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "connected",
+      "s",
+      "FF:FF:FF:FF:FF:06",
+      14000
+     ],
+     "emit": [
+      "a:ffffffffff06"
+     ]
+    },
+    {
+     "ev": [
+      "dropped",
+      "s",
+      "FF:FF:FF:FF:FF:06",
+      15000
+     ],
+     "emit": [
+      "a:ffffffffff06"
+     ],
+     "snap": {
+      "a:ffffffffff06": {
+       "near": true
+      }
+     }
+    },
+    {
+     "ev": [
+      "clock",
+      80000
+     ],
+     "emit": [],
+     "snap": {
+      "a:ffffffffff06": {
+       "near": false,
+       "links": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "mtu",
+      "s",
+      "FF:FF:FF:FF:FF:06",
+      247,
+      81000
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "subscribed",
+      "s",
+      "FF:FF:FF:FF:FF:06",
+      true,
+      81000
+     ],
+     "emit": []
+    }
+   ]
+  },
+  {
+   "nombre": "la clave es UNA: la dirección con dos puntos, en mayúsculas o ya normalizada es el mismo enlace (el fallo del paso 0)",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {
+     "ev": [
+      "dial",
+      "aa:bb:cc:dd:ee:07",
+      "NxBbBbBbBb",
+      false,
+      1000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "connected",
+      "c",
+      "AABBCCDDEE07",
+      1100
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "mtu",
+      "c",
+      "AA:BB:CC:DD:EE:07",
+      100,
+      1200
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "subscribed",
+      "c",
+      "aabbccddee07",
+      true,
+      1300
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "LISTO",
+       "link": "c:aabbccddee07",
+       "mac": "aabbccddee07",
+       "mtu": 100,
+       "links": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "sync: las tablas del plugin de una vez (llamando, conectado, MTU, suscrito, reconexión invisible, lo que no viene cayó)",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {
+     "ev": [
+      "sync",
+      [
+       {
+        "mac": "AA:AA:AA:AA:AA:01",
+        "connected": false,
+        "subscribed": false,
+        "mtu": 0,
+        "coded": true,
+        "nx": "nxbbbbbbbb"
+       }
+      ],
+      [],
+      1000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "CONECTANDO",
+       "coded": true,
+       "link": "c:aaaaaaaaaa01"
+      }
+     }
+    },
+    {
+     "ev": [
+      "sync",
+      [
+       {
+        "mac": "AA:AA:AA:AA:AA:01",
+        "connected": false,
+        "subscribed": false,
+        "mtu": 0,
+        "coded": true,
+        "nx": ""
+       }
+      ],
+      [],
+      1500
+     ],
+     "emit": []
+    },
+    {
+     "ev": [
+      "sync",
+      [
+       {
+        "mac": "AA:AA:AA:AA:AA:01",
+        "connected": true,
+        "subscribed": false,
+        "mtu": 0,
+        "coded": true,
+        "nx": ""
+       }
+      ],
+      [
+       {
+        "mac": "BB:BB:BB:BB:BB:02",
+        "connected": true,
+        "subscribed": false,
+        "mtu": 0,
+        "coded": false,
+        "nx": ""
+       }
+      ],
+      2000
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02",
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "PREPARANDO"
+      },
+      "a:bbbbbbbbbb02": {
+       "state": "PREPARANDO"
+      }
+     }
+    },
+    {
+     "ev": [
+      "sync",
+      [
+       {
+        "mac": "AA:AA:AA:AA:AA:01",
+        "connected": true,
+        "subscribed": true,
+        "mtu": 247,
+        "coded": true,
+        "nx": ""
+       }
+      ],
+      [
+       {
+        "mac": "BB:BB:BB:BB:BB:02",
+        "connected": true,
+        "subscribed": true,
+        "mtu": 0,
+        "coded": false,
+        "nx": ""
+       }
+      ],
+      3000
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02",
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "LISTO",
+       "mtu": 247,
+       "readySince": 3000
+      },
+      "a:bbbbbbbbbb02": {
+       "state": "LISTO",
+       "mtu": 23,
+       "mtuExplicit": true
+      }
+     }
+    },
+    {
+     "ev": [
+      "sync",
+      [
+       {
+        "mac": "AA:AA:AA:AA:AA:01",
+        "connected": true,
+        "subscribed": true,
+        "mtu": 247,
+        "coded": true,
+        "nx": ""
+       }
+      ],
+      [
+       {
+        "mac": "BB:BB:BB:BB:BB:02",
+        "connected": true,
+        "subscribed": true,
+        "mtu": 0,
+        "coded": false,
+        "nx": ""
+       }
+      ],
+      3500
+     ],
+     "emit": [],
+     "snap": {
+      "nxbbbbbbbb": {
+       "readySince": 3000
+      }
+     }
+    },
+    {
+     "ev": [
+      "sync",
+      [
+       {
+        "mac": "AA:AA:AA:AA:AA:01",
+        "connected": true,
+        "subscribed": false,
+        "mtu": 0,
+        "coded": true,
+        "nx": ""
+       }
+      ],
+      [
+       {
+        "mac": "BB:BB:BB:BB:BB:02",
+        "connected": true,
+        "subscribed": true,
+        "mtu": 185,
+        "coded": false,
+        "nx": ""
+       }
+      ],
+      4000
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02",
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "PREPARANDO",
+       "ready": false,
+       "mtu": 0
+      },
+      "a:bbbbbbbbbb02": {
+       "mtu": 185,
+       "mtuExplicit": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "sync",
+      [
+       {
+        "mac": "AA:AA:AA:AA:AA:01",
+        "connected": false,
+        "subscribed": false,
+        "mtu": 0,
+        "coded": false,
+        "nx": ""
+       }
+      ],
+      [],
+      5000
+     ],
+     "emit": [
+      "a:bbbbbbbbbb02",
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "CONECTANDO",
+       "near": true,
+       "coded": false
+      },
+      "a:bbbbbbbbbb02": {
+       "state": "SIN_ENLACE",
+       "near": true,
+       "links": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "sync",
+      [],
+      [],
+      6000
+     ],
+     "emit": [
+      "nxbbbbbbbb"
+     ],
+     "snap": {
+      "nxbbbbbbbb": {
+       "state": "SIN_ENLACE",
+       "links": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "setMy",
+      "nxzzzzzzzz",
+      6100
+     ],
+     "emit": []
+    }
+   ]
+  }
+ ]
 }

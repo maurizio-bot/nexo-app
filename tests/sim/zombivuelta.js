@@ -151,7 +151,8 @@ async function idasYVueltas(A, alto) {
   r.R_enlace = String(biA.linkOf(idB));
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.enlace_bt && !r.S_zombi && esBt(r.S_enlace) && r.S_vueltas >= 3 && r.S_recuperadas >= 3 && r.S_pongs > 0 &&
+  const ok = r.enlace_bt && !r.S_zombi && esBt(r.S_enlace) && r.S_vueltas >= 3 && r.S_recuperadas === 0 && r.S_pongs > 0 && // fase 2 de Bluetooth, paso 1: al volver ya no se borra ni se «recupera» el enlace: sigue listo (la foto del nativo)
+   
     r.Z_zombi_s !== null && r.Z_zombi_s <= ZOMBI_MAX_S && r.R_texto_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ZOMBIVUELTA ' + JSON.stringify(r));

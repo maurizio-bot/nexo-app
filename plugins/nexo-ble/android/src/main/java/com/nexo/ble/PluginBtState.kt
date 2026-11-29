@@ -38,6 +38,7 @@ internal fun NexoBlePlugin.registerBluetoothStateReceiver() {
                     isAdvertisingActive = false
                     stopScanInternal()
                     cleanupAllConnections()
+                    LinkHost.btOff(System.currentTimeMillis())
                     // 3072 (diagnóstico del Motorola 13-11 17:54): al apagarse el Bluetooth (o reiniciarse solo) el servidor GATT
                     // muere, pero la referencia seguía puesta: al volver, autoStart veía «ya iniciado» y no lo rehacía → el anuncio
                     // NEXO salía pero sin servicio («sin servicio GATT» para el S24 y el Honor) hasta reabrir la app. Se suelta aquí.
@@ -50,6 +51,7 @@ internal fun NexoBlePlugin.registerBluetoothStateReceiver() {
                 BluetoothAdapter.STATE_ON -> {
                     remLog("INFO", "BT_STATE", "Bluetooth encendido" + if (bluetoothGattServer != null) ": rehago el servidor GATT (el de antes ya no sirve)" else "")
                     if (bluetoothGattServer != null) try { stopGattServer() } catch (e: Exception) { }
+                    LinkHost.btOn(System.currentTimeMillis())
                     notifyListeners("onBluetoothStateChanged", JSObject()
                         .put("state", "on")
                         .put("enabled", true)
@@ -322,6 +324,7 @@ internal fun NexoBlePlugin.newGattServerCallback(): BluetoothGattServerCallback 
             serverNotificationEnabled.remove(mac)
             messageBuffers.remove(mac); binAssembler.reset(mac)
             messageBufferTimers.remove(mac)?.let { mainHandler.removeCallbacks(it) }
+            linkSyncSoon()
             return
         }
         remLog("INFO", "GATT_SERVER", "Connection $mac status=$status newState=$newState")
@@ -396,6 +399,7 @@ internal fun NexoBlePlugin.newGattServerCallback(): BluetoothGattServerCallback 
             val enabled = value?.contentEquals(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == true ||
                           value?.contentEquals(BluetoothGattDescriptor.ENABLE_INDICATION_VALUE) == true
             serverNotificationEnabled[macNorm] = enabled
+            linkSyncSoon() // paso 1: el otro se suscribió (o lo apagó) = el enlace entrante pasa a listo (o deja de estarlo)
             if (enabled) { halfOpen.forget(macNorm); holdServerLink(device) } // 3262
             descriptor.value = value
             if (responseNeeded) {
@@ -422,6 +426,7 @@ internal fun NexoBlePlugin.newGattServerCallback(): BluetoothGattServerCallback 
         val macNorm = normalizeMac(device.address)
         val effectiveMtu = if (mtu > 23) mtu else 23
         negotiatedMtu[macNorm] = effectiveMtu
+        linkSyncSoon()
         remLog("INFO", "GATT_SERVER", "MTU changed $macNorm mtu=$effectiveMtu")
     }
 }

@@ -29,8 +29,14 @@ class LinkFsm(myNx: String) {
     data class Snap(
         val nx: String, val state: State, val ready: Boolean, val link: String?, val role: String?, val mac: String?,
         val mtu: Int, val mtuExplicit: Boolean, val coded: Boolean, val near: Boolean, val seenAt: Long, val rssi: Int,
-        val readySince: Long, val heardAt: Long, val links: Int
+        val readySince: Long, val heardAt: Long, val links: Int,
+        /** TODOS sus enlaces, uno por texto «enlace|estado|MTU|listo desde» (MTU y hora solo si está listo). La app lleva con esto
+         *  el estado de cada dirección, no solo el del enlace elegido. */
+        val all: List<String> = emptyList()
     )
+
+    /** Un enlace tal como lo tiene AHORA quien habla con Android (para `sync`). `mtu` 0 = sin negociar; `nx` vacío = no se sabe. */
+    data class In(val mac: String, val connected: Boolean, val subscribed: Boolean, val mtu: Int, val coded: Boolean = false, val nx: String = "")
 
     private class Link(val key: String, val role: Char, val mac: String) {
         var dialAt = 0L; var connected = false; var connAt = 0L
@@ -42,7 +48,7 @@ class LinkFsm(myNx: String) {
     }
     private class Contact { var seenAt = 0L; var seenMac: String? = null; var rssi = 0; var seenCoded = false; var dropAt = 0L }
 
-    private val my = normNx(myNx)
+    private var my = normNx(myNx)
     private val links = LinkedHashMap<String, Link>()
     private val macNx = HashMap<String, String>()        // dirección → contacto (vale para los dos papeles: misma dirección = mismo teléfono)
     private val contacts = HashMap<String, Contact>()
@@ -53,7 +59,7 @@ class LinkFsm(myNx: String) {
         fun normMac(mac: String?): String { val s = StringBuilder(); for (ch in (mac ?: "").lowercase()) if (ch in '0'..'9' || ch in 'a'..'f') s.append(ch); return s.toString() }
         fun normNx(nx: String?): String = (nx ?: "").trim().lowercase()
         fun linkKey(role: String, mac: String?): String = (if (role.startsWith("s")) "s:" else "c:") + normMac(mac)
-        private const val SIG0 = "SIN_ENLACE||0"
+        private const val SIG0 = "SIN_ENLACE||0|"
     }
 
     // ── eventos ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -132,6 +138,38 @@ class LinkFsm(myNx: String) {
 
     @Synchronized fun btOn(now: Long): List<Action> { btOn = true; return emptyList() }
 
+    /** Mi NEXO ID (la app lo dice al arrancar; hasta entonces, vacío). Cambia qué enlace manda cuando hay dos iguales. */
+    @Synchronized fun setMy(nx: String): List<Action> { my = normNx(nx); return changes() }
+
+    /**
+     * La verdad entera de una vez: TODOS los enlaces de cliente y de servidor que hay ahora. PORQUÉ: en el paso 1 los enlaces se abren
+     * y se cierran todavía desde una veintena de sitios del plugin; en vez de avisar desde cada uno (y que un sitio nuevo se olvide),
+     * el plugin pasa sus tablas y aquí se saca la diferencia. Lo que no viene, cayó.
+     */
+    @Synchronized fun sync(clients: List<In>, servers: List<In>, now: Long): List<Action> {
+        val want = LinkedHashMap<String, In>()
+        for (i in clients) { val m = normMac(i.mac); if (m.isNotEmpty()) want["c:$m"] = i }
+        for (i in servers) { val m = normMac(i.mac); if (m.isNotEmpty()) want["s:$m"] = i }
+        for (k in links.keys.toList()) if (k !in want) { val l = links.remove(k)!!; if (l.connected) contact(nxOf(l.mac)).dropAt = now }
+        for ((k, i) in want) {
+            val m = k.substring(2)
+            val n = normNx(i.nx); if (n.isNotEmpty()) setNx(m, n)
+            val l = link(k[0], m)
+            if (!i.connected) {
+                if (l.connected) { contact(nxOf(m)).dropAt = now; l.connected = false; l.subscribed = false; l.mtu = 0; l.readyAt = 0; l.dialAt = now }
+                if (l.dialAt == 0L) l.dialAt = now
+                l.coded = i.coded
+            } else {
+                if (!l.connected) { l.connected = true; l.connAt = now; l.subscribed = false; l.readyAt = 0; l.noService = false }
+                l.mtu = if (i.mtu >= LinkConf.MTU_MIN) i.mtu else 0
+                if (i.subscribed && !l.subscribed) l.readyAt = now
+                if (!i.subscribed) l.readyAt = 0
+                l.subscribed = i.subscribed
+            }
+        }
+        return changes()
+    }
+
     /** Limpieza con el reloj: contactos sin enlace que ya no están cerca y direcciones sin uso. */
     @Synchronized fun clock(now: Long): List<Action> {
         val gone = contacts.filter { (nx, c) -> links.values.none { nxOf(it.mac) == nx } && !near(c, now) }.keys
@@ -156,13 +194,12 @@ class LinkFsm(myNx: String) {
     private fun near(c: Contact, now: Long) = (c.seenAt > 0 && now - c.seenAt < LinkConf.NEAR_SEEN_MS) || (c.dropAt > 0 && now - c.dropAt < LinkConf.NEAR_DROP_MS)
     private fun allNx(): Set<String> { val s = HashSet(contacts.keys); for (l in links.values) s.add(nxOf(l.mac)); s.addAll(lastSig.keys); return s }
 
-    private fun identify(mac: String, nx: String): List<Action> {
-        val old = macNx[mac]
-        if (old == nx) return changes()
+    private fun identify(mac: String, nx: String): List<Action> { setNx(mac, nx); return changes() }
+    private fun setNx(mac: String, nx: String) {
+        if (macNx[mac] == nx) return
         macNx[mac] = nx
         // lo que se sabía del anónimo de esa dirección pasa al contacto
         contacts.remove("a:$mac")?.let { a -> val c = contact(nx); if (a.dropAt > c.dropAt) c.dropAt = a.dropAt }
-        return changes()
     }
 
     /** El enlace por el que se habla al contacto: de los listos, el de MTU mayor (como eligió siempre `_bleReadyFor`); a igualdad,
@@ -183,7 +220,10 @@ class LinkFsm(myNx: String) {
         return st
     }
 
-    private fun sigOf(nx: String): String { val b = best(nx); return stateOf(nx).name + "|" + (b?.key ?: "") + "|" + (b?.mtuUse ?: 0) }
+    private fun allOf(nx: String): List<String> = links.values.filter { nxOf(it.mac) == nx }.map {
+        it.key + "|" + (if (it.ready) "LISTO" else if (it.connected) "PREPARANDO" else "CONECTANDO") + "|" + (if (it.ready) it.mtuUse else 0) + "|" + (if (it.ready) it.readyAt else 0)
+    }.sorted()
+    private fun sigOf(nx: String): String { val b = best(nx); return stateOf(nx).name + "|" + (b?.key ?: "") + "|" + (b?.mtuUse ?: 0) + "|" + allOf(nx).joinToString(",") }
 
     private fun changes(): List<Action> {
         val out = ArrayList<Action>()
@@ -203,7 +243,7 @@ class LinkFsm(myNx: String) {
             nx = nx, state = stateOf(nx), ready = b != null, link = shown?.key, role = shown?.role?.toString(), mac = shown?.mac ?: c?.seenMac,
             mtu = b?.mtuUse ?: 0, mtuExplicit = b != null && b.mtu == 0, coded = shown?.coded ?: (c?.seenCoded ?: false),
             near = c != null && near(c, now), seenAt = c?.seenAt ?: 0, rssi = c?.rssi ?: 0,
-            readySince = b?.readyAt ?: 0, heardAt = mine.maxOfOrNull { it.heardAt } ?: 0, links = mine.size
+            readySince = b?.readyAt ?: 0, heardAt = mine.maxOfOrNull { it.heardAt } ?: 0, links = mine.size, all = allOf(nx)
         )
     }
 }

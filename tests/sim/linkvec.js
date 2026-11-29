@@ -13,12 +13,13 @@ function run(Fsm) {
     const f = new Fsm(caso.my);
     caso.pasos.forEach((p, i) => {
       const [name, ...args] = p.ev;
-      const out = f[name](...args).map((a) => a.nx);
+      const out = f[name](...(name === 'setMy' ? args.slice(0, 1) : args)).map((a) => a.nx);
       const donde = caso.nombre.slice(0, 50) + ' #' + (i + 1) + ' ' + name;
       if (JSON.stringify(out) !== JSON.stringify(p.emit)) fallos.push(donde + ': avisa ' + JSON.stringify(out) + ', esperado ' + JSON.stringify(p.emit));
       const now = p.at != null ? p.at : args[args.length - 1];
       for (const nx of Object.keys(p.snap || {})) {
         const s = f.snap(nx, now);
+        s.all = s.all.join(',');
         for (const k of Object.keys(p.snap[nx])) if (JSON.stringify(s[k]) !== JSON.stringify(p.snap[nx][k])) fallos.push(donde + ': ' + nx + '.' + k + ' = ' + JSON.stringify(s[k]) + ', esperado ' + JSON.stringify(p.snap[nx][k]));
       }
     });

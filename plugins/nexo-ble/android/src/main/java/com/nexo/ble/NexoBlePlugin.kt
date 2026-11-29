@@ -208,6 +208,11 @@ class NexoBlePlugin : Plugin() {
     // diagnóstico enorme (queja del dueño, 2812). Al registro nativo va como mucho una línea por dispositivo cada 20 s
     // (scanBook.shouldLog); 23-11: el resto ya ni a logcat (dos líneas por anuncio con cientos de NEXO cerca).
     internal val negotiatedMtu = ConcurrentHashMap<String, Int>()
+    // Fase 2 de Bluetooth, paso 1: lo que es de CADA enlace de cliente (negotiatedMtu mezcla los dos papeles de una dirección):
+    // su MTU negociado y si NUESTRA suscripción quedó confirmada. Lo lee linkSyncNow (PluginLinks.kt).
+    internal val clientMtu = ConcurrentHashMap<String, Int>()
+    internal val clientNotifOn = ConcurrentHashMap<String, Boolean>()
+    internal val linkSyncRun = Runnable { linkSyncNow() }
     internal val writeQueues = ConcurrentHashMap<String, MutableList<WriteQueueItem>>()
     internal val writeQueueProcessing = ConcurrentHashMap<String, Boolean>()
     internal val writeQueueTimeouts = ConcurrentHashMap<String, Runnable>()
@@ -256,6 +261,7 @@ class NexoBlePlugin : Plugin() {
 
     // Con la app cerrada no hay a quién avisar (el puente con la app ya no existe)
     override fun notifyListeners(eventName: String?, data: JSObject?, retainUntilConsumed: Boolean) {
+        if (eventName != null && eventName in LINK_EVENTS) linkSyncSoon() // paso 1: el estado por contacto se pone al día (también con la app cerrada)
         if (closedMode) return
         // Ronda 2772: llega un mensaje con la app en segundo plano (o la pantalla apagada): despierto 15 s (rxWake)
         if (appInBackground && eventName != null && eventName in RX_EVENTS) rxWake()
@@ -612,6 +618,10 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun getLocalDeviceInfo(call: PluginCall) = getLocalDeviceInfoImpl(call)
 
     @PluginMethod fun getConnectedDevices(call: PluginCall) = getConnectedDevicesImpl(call)
+
+    @PluginMethod fun getLinkSnapshot(call: PluginCall) = getLinkSnapshotImpl(call)
+
+    @PluginMethod fun setLinkIdentity(call: PluginCall) = setLinkIdentityImpl(call)
 
     internal val advertiseCallback = newAdvertiseCallback()
 
