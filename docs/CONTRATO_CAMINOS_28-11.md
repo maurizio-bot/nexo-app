@@ -862,7 +862,13 @@ Añadir a B.5.4 un **tope diario** de sobres de regalo por relé (hay relés que
 Opción A (prefiero): `capacidades.maxBytes` de un carril = velocidad MEDIDA × la mitad del plazo de armado del receptor (hoy 10 s);
 el avance (`SIN_AVANCE`) cuenta lo que el receptor YA ARMÓ (acuse de trozos de la app), no el ACK de la radio; con MTU ≤ 50 un
 sobre > ~2 KB sale por otro carril; `juntar` nunca por un carril lento. Alternativa B: con MTU 23 el GATT solo para textos < 500 B y
-señales. Resolver la contradicción del plan BLE S5 («LISTO con mtu 23 sin cortes») contra A.2 (MTU ≤ 50 → DEGRADADO).
+señales.
+**Idea del dueño 29-11 (a valorar por Fable): «si hay un Bluetooth lento, que entre en automático Wi-Fi Direct».** Opinión de Opus: sí,
+como SUBIDA de ancho de banda al estilo Nearby — el enlace lento NO se tira: sirve de canal de control para negociar el camino rápido.
+Orden propuesto con GATT lento: (1) L2CAP (no depende del MTU de GATT y no arma grupo); (2) Wi-Fi Direct para lo pesado (> ~20 KB) o si
+L2CAP falla; (3) internet/Wi-Fi local si los hay. Límites a respetar: WD necesita la app del otro despierta, el Wi-Fi encendido en los dos
+(diag. S24 28-11: «Wi-Fi apagado ×5»), un grupo a la vez, 3–10 s para armarse y gasto de batería; por eso no para un texto suelto, y con
+memoria de fallos por par (si WD falla con ese teléfono, no reintentar a ciegas). Resolver la contradicción del plan BLE S5 («LISTO con mtu 23 sin cortes») contra A.2 (MTU ≤ 50 → DEGRADADO).
 
 **F3. ✓ que miente y pendientes eternos (afecta B.4.1, B.4.3, B.5.2) [confirmado en el código].**
 Opción A: lo `GUARDADO` sin ✓✓ se COMPRUEBA pidiéndolo por id a los relés donde se guardó (10 min, 1 h, 6 h); si no está →
