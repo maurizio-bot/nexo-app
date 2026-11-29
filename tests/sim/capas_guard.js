@@ -55,11 +55,12 @@ const GUARD_SRC = String.raw`(function () {
   // Pantallas de ARRANQUE que tapan todo a propósito mientras carga
   // (y la del NOMBRE de un teléfono nuevo: es obligatoria y nada se puede tocar detrás; las pruebas que no ponen nombre manejan la app
   // por código debajo de ella, cosa que una persona no puede hacer)
-  var BOOT = { 'splash-native': 1, 'nexo-name-overlay': 1 };
+  var BOOT = { 'splash-native': 1, 'nexo-name-overlay': 1, 'nexo-lock': 1 }; // nexo-lock: la app BLOQUEADA tapa todo a propósito
   function check(n, before) {
     if (!n || !n.isConnected || !document.body || n.parentNode !== document.body) return;
     if (!fixed(n) || !shown(n) || BASE[n.id] || (n.getAttribute && n.getAttribute('data-nx-debajo') === '1')) return;
     var kids = Array.prototype.slice.call(document.body.children), i = kids.indexOf(n), zn = zi(n);
+    if (zn < 0) return; // z negativo = va detrás a propósito (p. ej. un <video> que solo se usa para procesar)
     for (var j = 0; j < kids.length; j++) {
       var e = kids[j];
       // solo cuenta lo que YA estaba a la vista cuando se abrió esta capa (si algo se abre DESPUÉS encima, la tapa a propósito)

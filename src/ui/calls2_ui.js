@@ -27,6 +27,7 @@ function _screen() {
   ensureCallStyle();
   el = document.createElement('div');
   el.id = 'nexo-call2-screen';
+  el.setAttribute('data-nx-debajo', '1'); // la 2.ª llamada va DEBAJO de la principal hasta que se divide la pantalla (html.nc-split)
   el.innerHTML = '<div class="c2-head"><span class="c2-tag"></span><div class="c2-name"></div><div class="c2-status"></div></div>' +
     '<div class="call-buttons"></div>';
   (document.body || document.documentElement).appendChild(el);

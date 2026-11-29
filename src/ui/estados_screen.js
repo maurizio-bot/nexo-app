@@ -158,9 +158,24 @@ function _hintFree() {
     // ellas, se daba por visto y el usuario nunca lo veía
     !document.querySelector('#nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #estado-overlay, #nexo-profile-sheet, #nexo-settings-sheet, #fullscreen-media-overlay, [aria-modal="true"]') && document.visibilityState !== 'hidden';
 }
+// 29-11 (revisión de capas): ¿hay algo fijo de pantalla completa por ENCIMA del aviso (recortar foto, fondo, ficha, juego, llamada, bloqueo…)?
+// Entonces el aviso saldría tapado y se daría por visto sin que nadie lo vea: se espera.
+function _hintCovered() {
+  var kids = document.body ? document.body.children : [];
+  for (var i = 0; i < kids.length; i++) {
+    var k = kids[i]; if (k.id === 'nexo-est-hint' || k.id === 'ble-panel' || k.id === 'ble-overlay' || k.id === 'estados-screen') continue;
+    var cs = window.getComputedStyle ? window.getComputedStyle(k) : k.style;
+    if ((cs.position || k.style.position) !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+    var z = parseInt(cs.zIndex || k.style.zIndex, 10);
+    if (isNaN(z) || z <= 2400) continue;
+    var st = k.style, full = st.inset === '0px' || st.inset === '0' || /inset\s*:\s*0/.test(k.getAttribute('style') || '') || (st.top === '0px' && st.bottom === '0px');
+    if (full || !(st.top || st.bottom || st.width || st.height)) return true;
+  }
+  return false;
+}
 function _hintMaybe(tries) {
   if (_hint || _hintDone()) return;
-  if (!_hintFree()) { if (tries < 60) setTimeout(function() { _hintMaybe(tries + 1); }, 1500); return; }
+  if (!_hintFree() || _hintCovered()) { if (tries < 60) setTimeout(function() { _hintMaybe(tries + 1); }, 1500); return; }
   try { localStorage.setItem(HINT_KEY, '1'); } catch (e) {}
   _hint = document.createElement('div');
   _hint.id = 'nexo-est-hint'; _hint.className = 'nx-est-hint'; _hint.setAttribute('role', 'status');

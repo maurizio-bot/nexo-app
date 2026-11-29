@@ -3,7 +3,8 @@
 //  (a) botones HERMANOS en la misma fila con alturas distintas (> 2 px),
 //  (b) botones del MISMO TIPO (misma clase) en la pantalla con radios de esquina distintos o con tamaños de letra distintos,
 //  (c) botones hermanos en la misma fila con tamaños de letra distintos.
-//  (d) familia nx-btn / invitar+Agregar: misma altura, letra y radio en toda la pantalla.
+//  (d) familia nx-btn / los botones de invitar (WhatsApp, TikTok, Otra app): misma altura, letra y radio en toda la pantalla.
+//      (29-11: «Agregar» con su ID ya no es de esa familia: los de invitar son tarjetas con icono, el dueño pidió los iconos)
 // Un botón redondo (icono, ancho = alto) no se compara con los rectangulares. Lista lo que sale y termina con «resultado: OK|FALLO».
 // Uso: node botonesparejos.js <dir_build>
 'use strict';
@@ -55,7 +56,7 @@ const ANALIZAR = `(function () {
   var fam = {};
   btns.forEach(function (x) {
     if (x.redondo || !x.conTexto) return;
-    var f = /(^|\s)nx-btn(-primary)?(\s|$)/.test(x.b.className) ? 'nx-btn' : (/^ble-(inv-|addid-btn)/.test(x.b.id) ? 'invitar' : ''); if (f) (fam[f] = fam[f] || []).push(x);
+    var f = /(^|\s)nx-btn(-primary)?(\s|$)/.test(x.b.className) ? 'nx-btn' : (/^ble-inv-/.test(x.b.id) ? 'invitar' : ''); if (f) (fam[f] = fam[f] || []).push(x);
   });
   Object.keys(fam).forEach(function (k) {
     var l = fam[k], h0 = l[0].r.height;
