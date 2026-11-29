@@ -63,6 +63,27 @@ export function renderCrop(im, m, view, size) {
   return out;
 }
 
+// 29-11 (dueño 28-11: «quiero que la suba y la pueda subir de buena calidad… y al pulsarla verla a pantalla completa, sin distorsionar y de
+// buena calidad»): además de la foto CHICA (384 px, la que va en listas, avisos y por Bluetooth) el mismo recorte sale en GRANDE (hasta
+// 1080 px, sin agrandar una foto que es más chica) para verla a pantalla completa. La grande no viaja con la chica: la pide el contacto
+// al tocar la foto (avatar.js). PORQUÉ dos: la chica cabe en un aviso de 60 000 caracteres por cualquier camino; la grande pesa 100–400 KB.
+export var BIG_SIZE = 1080, BIG_MAX_LEN = 900000;
+var _lastBig = null;                              // { small, big } del último recorte
+export function takeCropBig(small) { var b = _lastBig; _lastBig = null; return b && b.small === small ? b.big : ''; }
+export function bigSizeFor(m, view) { return Math.max(OUT_SIZE, Math.min(BIG_SIZE, Math.round(view / (m.scale || 1)))); }
+export function renderCropBig(im, m, view) {
+  var cv = document.createElement('canvas'), out = '';
+  for (var s = bigSizeFor(m, view); s >= OUT_SIZE; s = Math.round(s * 0.8)) {
+    cv.width = cv.height = s;
+    var ctx = cv.getContext('2d');
+    ctx.imageSmoothingEnabled = true; try { ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+    _paint(ctx, im, s, m, view);
+    out = encodeSteps(function(q) { return cv.toDataURL('image/jpeg', q); }, BIG_MAX_LEN);
+    if (out.length <= BIG_MAX_LEN) return out;
+  }
+  return out.length <= BIG_MAX_LEN ? out : '';
+}
+
 // Abre el recuadro. Resuelve con el dataURL listo; rechaza con code 'CANCEL' si el usuario lo cierra.
 export function openAvatarCrop(im) {
   return new Promise(function(resolve, reject) {
@@ -138,6 +159,7 @@ export function openAvatarCrop(im) {
       var url = '';
       try { url = renderCrop(im, cur, VIEW, OUT_SIZE); } catch (e) { close(); reject(e); return; }
       close();
+      try { var big = renderCropBig(im, cur, VIEW); _lastBig = big ? { small: url, big: big } : null; if (big) console.log('[AVATAR] Versión grande para verla a pantalla completa: ' + bigSizeFor(cur, VIEW) + ' px, ' + Math.round(big.length * 3 / 4 / 1024) + ' KB'); } catch (e) { _lastBig = null; }
       console.log('[AVATAR] Foto ajustada: ' + OUT_SIZE + ' px, ' + Math.round(url.length * 3 / 4 / 1024) + ' KB (zoom ' + (Math.round(cur.zoom / cur.zoomCover * 100) / 100) + ' de «cubrir»)');
       resolve(url);
     };

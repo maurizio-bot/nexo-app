@@ -96,7 +96,8 @@ body:has(#nx-grp-hist) #e2e-banner { margin-top: 48px !important; }
 .nx-photo-view { position: fixed; inset: 0; z-index: 2147483646; background: #000; display: flex; flex-direction: column; box-sizing: border-box;
   padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }
 .nx-photo-stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
-.nx-photo-img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
+/* 29-11 (dueño: «a pantalla completa, sin distorsionar»): ocupa el ancho de la pantalla y guarda su proporción (contain) */
+.nx-photo-img { width: 100%; height: auto; max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
 .nx-photo-ini { width: min(62vw, 260px) !important; height: min(62vw, 260px) !important; min-width: 0 !important; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: min(22vw, 96px) !important; font-weight: 700; }
 .nx-photo-name { text-align: center; font-size: 18px; font-weight: 700; color: #fff; padding: 12px 8px 6px; overflow-wrap: anywhere; }
 .nx-photo-acts { display: flex; flex-direction: column; gap: 4px; }

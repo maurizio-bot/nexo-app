@@ -4,7 +4,7 @@
  * barra de teléfonos nuevos, insignia y estado.
  */
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
-import { avatarOf, paintAvatar } from './avatar.js';
+import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { t } from './i18n.js'; // #132 idioma
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
@@ -731,7 +731,11 @@ export const BLE_UI_METHODS = {
         // dueño 25-11: la foto de un GRUPO también se abre en grande al tocarla, como la de un contacto
         var ph = contact.isGroup ? (window.NEXO_groupPhoto && window.NEXO_groupPhoto(uuid)) : avatarOf(uuid);
         // 3028 (dueño 12-11): sin «Guardar en galería» (así se copió la foto de un contacto como propia)
-        if (ph && typeof window.__nexoOpenMedia === 'function') { e.stopPropagation(); window.__nexoOpenMedia(ph, 'image', true); }
+        if (ph && typeof window.__nexoOpenMedia === 'function') {
+          e.stopPropagation(); window.__nexoOpenMedia(ph, 'image', true);
+          // 29-11 (dueño: «al pulsarla verla a pantalla completa… de buena calidad»): se ve la chica al momento y se cambia por la grande al llegar
+          if (!contact.isGroup) avatarBig(uuid).then(function(d) { var ov = document.getElementById('fullscreen-media-overlay'), im = ov && ov.querySelector('img'); if (d && im && im.getAttribute('src') === ph) { im.src = d; im.classList.add('nx-photo-hd'); } }).catch(function() {});
+        }
       });
       row.appendChild(avatar);
       var info = document.createElement('div');

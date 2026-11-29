@@ -24,7 +24,7 @@ import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
 import { vaultDeleteMessage } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
-import { openAvatarCrop } from './avatar_crop.js';
+import { openAvatarCrop, takeCropBig } from './avatar_crop.js';
 import { printOfImage, printSame, printScore, printValid } from './img_print.js';
 
 var MY_FILE = 'nexo_my_avatar.json', SENT_FILE = 'nexo_av_sent.json', HIST_FILE = 'nexo_av_hist.json';
@@ -54,6 +54,15 @@ var _readyRes, _ready = new Promise(function(r) { _readyRes = r; });   // 3062: 
 var READY_MAX_MS = 20000;
 var _gen = new Map();         // 3062: NEXO ID → turno de la última foto que se está preparando (la que llega después gana)
 var _live = new Set();        // 3062: contactos cuya foto llegó en esta sesión (la carga del arranque no la pisa)
+
+// 29-11 (dueño 28-11: foto de perfil «de buena calidad… al pulsarla verla a pantalla completa, sin distorsionar»): la versión GRANDE
+// (hasta 1080 px) de mi foto se guarda aparte; la de un contacto se le pide al tocar su foto («avg» con la huella de la chica que tengo) y
+// llega como archivo oculto («avbig») por el camino rápido que haya, igual que la media grande de un estado. Se guarda y no se vuelve a pedir.
+var BIG_FILE = 'nexo_my_avatar_big.json', BIG_MAX = 1200000, BIG_WAIT_MS = 45000, BIG_ASK_GAP_MS = 20000, BIG_SEND_GAP_MS = 20000;
+var _myBig = null;            // { h, d } (h = la de mi foto chica de ahora)
+var _bigMem = new Map();      // NEXO ID → { h, d }
+var _bigWait = new Map();     // NEXO ID → [resolve]
+var _bigAsked = new Map(), _bigSentAt = new Map();
 
 function _pl() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _load(name) {
@@ -187,6 +196,7 @@ function _contactIds() { return _getBLEContacts().map(function(c) { return _norm
 export function avatarInit() {
   if (_started) return;
   _started = true;
+  _load(BIG_FILE).then(function(o) { if (!_myBig && o && typeof o.h === 'string' && IMG_RE.test(o.d || '') && o.d.length <= BIG_MAX) _myBig = { h: o.h, d: o.d }; });
   Promise.all([_load(MY_FILE), _load(SENT_FILE), _load(HIST_FILE)]).then(function(r) {
     if (r[2] && typeof r[2] === 'object') Object.keys(r[2]).forEach(function(nx) { if (NX_RE.test(nx) && Array.isArray(r[2][nx])) _hist[nx] = r[2][nx].filter(function(q) { return printValid(q) && Date.now() - (Number(q.until) || 0) < PAST_KEEP_MS; }).slice(-PAST_MAX); });
     if (r[0] && typeof r[0].h === 'string' && !_mine) _mine = { h: r[0].h, img: IMG_RE.test(r[0].img || '') ? r[0].img : '', at: Number(r[0].at) || 0 };
@@ -296,6 +306,7 @@ export function avatarForget(nx) {
   var shown = _cache.delete(nx);
   if (_hist[nx]) { delete _hist[nx]; _save(HIST_FILE, _hist); }
   if (_sent[nx]) { delete _sent[nx]; _save(SENT_FILE, _sent); }
+  _bigMem.delete(nx); _bigAsked.delete(nx); try { var plb = _pl(); if (plb && typeof plb.deleteFile === 'function') plb.deleteFile({ filename: 'nexo_avb_' + nx + '.json' }).catch(function() {}); } catch (e) {}
   var pl = _pl(); if (pl && typeof pl.deleteFile === 'function') pl.deleteFile({ filename: 'nexo_av_' + nx + '.json' }).catch(function() {});
   if (shown) _emit(nx);
   _recompute();
@@ -340,6 +351,10 @@ export function setMyAvatar(dataUrl) {
   _archiveMine();
   _mine = { h: _hash(dataUrl), img: dataUrl, at: Date.now() };
   _saveMine();
+  // 29-11: la versión grande del mismo recorte (el simulador no tiene canvas: window.NEXO_makeAvatarBig)
+  var big = takeCropBig(dataUrl) || (typeof window.NEXO_makeAvatarBig === 'function' ? window.NEXO_makeAvatarBig(dataUrl) : '');
+  _myBig = (IMG_RE.test(big || '') && big.length <= BIG_MAX) ? { h: _mine.h, d: big } : null;
+  _save(BIG_FILE, _myBig || {});
   console.log('[AVATAR] Foto de perfil propia puesta ahora desde Perfil (' + Math.round(dataUrl.length / 1024) + ' KB)');
   _emit('me');
   _sendToAll();
@@ -350,6 +365,7 @@ export function clearMyAvatar() {
   _archiveMine();
   _mine = { h: 'x' + Date.now().toString(36), img: '', at: Date.now() };
   _saveMine();
+  _myBig = null; _save(BIG_FILE, {});
   console.log('[AVATAR] Foto de perfil propia quitada desde Perfil');
   _minePh = null;
   _emit('me');
@@ -374,6 +390,60 @@ export function claimAvatarMine(nx) {
     _recompute();
     return true;
   });
+}
+
+// ---- 29-11: la foto GRANDE (para verla a pantalla completa) ----
+function _avhOf(nx) { var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); return (c && c.avh) || ''; }
+export function myAvatarBig() { return (_myBig && _mine && _mine.img && _myBig.h === _mine.h) ? _myBig.d : null; }
+// La grande de un contacto (o la mía con 'me'): memoria → guardada → pedírsela. Resuelve con el data URL o null (no la tiene o no contestó).
+export function avatarBig(nx) {
+  if (nx === 'me') return Promise.resolve(myAvatarBig());
+  nx = _normId(nx);
+  var h = _avhOf(nx);
+  if (!NX_RE.test(nx) || !h || !_cache.has(nx)) return Promise.resolve(null);   // sin foto, o es una copia escondida (3028)
+  var m = _bigMem.get(nx);
+  if (m && m.h === h) return Promise.resolve(m.d);
+  return _load('nexo_avb_' + nx + '.json').then(function(o) {
+    if (o && o.h === h && IMG_RE.test(o.d || '') && o.d.length <= BIG_MAX) { _bigMem.set(nx, { h: h, d: o.d }); return o.d; }
+    return new Promise(function(resolve) {
+      var l = _bigWait.get(nx) || []; l.push(resolve); _bigWait.set(nx, l);
+      setTimeout(function() { var w = _bigWait.get(nx); if (w && w.indexOf(resolve) >= 0) { w.splice(w.indexOf(resolve), 1); resolve(null); } }, BIG_WAIT_MS);
+      var now = Date.now(), a = _bigAsked.get(nx);
+      if (a && a.h === h && now - a.at < BIG_ASK_GAP_MS) return;
+      _bigAsked.set(nx, { h: h, at: now });
+      console.log('[AVATAR] Pido a ' + nx + ' su foto en grande'); // i18n-ok: registro
+      var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_act', act: 'avg', h: h }), '', true);
+      if (id) _outIds.set(id, nx);
+    });
+  });
+}
+// Un contacto me pide mi foto en grande (tocó mi foto): va como archivo oculto por el enlace directo de ahora
+export function avatarBigRequested(senderNx, h) {
+  var nx = _normId(senderNx), big = myAvatarBig(), now = Date.now();
+  if (!NX_RE.test(nx) || !big || !_mine || String(h || '') !== _mine.h || _contactIds().indexOf(nx) < 0 || isBlocked(nx)) return false;
+  if (now - (_bigSentAt.get(nx) || 0) < BIG_SEND_GAP_MS) return false;
+  var bi = window.bleInterface, ack = bi && bi.ackSystem;
+  if (!ack || typeof ack.sendFile !== 'function') return false;
+  var dev = typeof bi._resolveDeviceIdForNexoId === 'function' ? bi._resolveDeviceIdForNexoId(nx) : null;
+  if (!dev) return false;                                    // sin enlace: no al buzón (allí se vería como un adjunto del chat)
+  _bigSentAt.set(nx, now);
+  var b64 = big.substring(big.indexOf(',') + 1), mime = (/^data:(image\/[a-z]+);/.exec(big) || [])[1] || 'image/jpeg';
+  console.log('[AVATAR] Mando mi foto en grande a ' + nx + ' (' + Math.round(b64.length * 3 / 4 / 1024) + ' KB)'); // i18n-ok: registro
+  ack.sendFile(dev, 'avb' + _mine.h + now.toString(36), b64, { type: 'avbig', name: 'av:' + _mine.h, mime: mime, to: nx }).catch(function(e) { _bigSentAt.delete(nx); console.warn('[AVATAR] Mi foto en grande a ' + nx + ' no salió (' + ((e && e.message) || e) + ')'); });
+  return true;
+}
+// Llegó la foto en grande de un contacto (archivo oculto «avbig»): solo si es la de su foto de ahora
+export function avatarBigIn(senderNx, meta, b64) {
+  var nx = _normId(senderNx), nm = meta && /^av:([a-z0-9]{1,20})$/.exec(String(meta.name || '')), h = nm ? nm[1] : '';
+  var mime = meta && /^image\/(jpeg|png|webp)$/.test(String(meta.mime || '')) ? meta.mime : 'image/jpeg';
+  if (!NX_RE.test(nx) || !h || typeof b64 !== 'string' || h !== _avhOf(nx)) return false;
+  var d = 'data:' + mime + ';base64,' + b64;
+  if (!IMG_RE.test(d) || d.length > BIG_MAX) { console.warn('[AVATAR] Foto en grande de ' + nx + ' no válida: descartada'); return false; }
+  _bigMem.set(nx, { h: h, d: d }); _save('nexo_avb_' + nx + '.json', { h: h, d: d });
+  var l = _bigWait.get(nx) || []; _bigWait.delete(nx); l.forEach(function(fn) { try { fn(d); } catch (e) {} });
+  console.log('[AVATAR] Foto en grande de ' + nx + ' recibida (' + Math.round(b64.length * 3 / 4 / 1024) + ' KB)'); // i18n-ok: registro
+  try { window.dispatchEvent(new CustomEvent('nexo:avatarBig', { detail: { nx: nx } })); } catch (e) {}
+  return true;
 }
 
 // Lo que llega de un contacto (chat_actions._applyChatAction)
@@ -417,4 +487,4 @@ export function makeAvatar(file) {
   });
 }
 
-if (typeof window !== 'undefined') { window.NEXO_applyAvatar = applyAvatar; window.NEXO_avatarOf = avatarOf; window.NEXO_avatarDiag = avatarDiag; window.NEXO_avatarMake = makeAvatar; } // pruebas (tests/sim/cola3033.js)
+if (typeof window !== 'undefined') { window.NEXO_applyAvatar = applyAvatar; window.NEXO_avatarOf = avatarOf; window.NEXO_avatarDiag = avatarDiag; window.NEXO_avatarMake = makeAvatar; window.NEXO_avatarBigIn = avatarBigIn; window.NEXO_avatarBig = avatarBig; } // pruebas (tests/sim/cola3033.js)

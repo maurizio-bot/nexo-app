@@ -14,7 +14,7 @@ import { t } from './i18n.js';
 import { _getCurrentContactId, _normId } from './chat_format.js';
 import { chatOptionItems } from './chat_menu.js';
 import { openGroupSettings } from './group_panel.js';
-import { avatarOf, makeAvatar } from './avatar.js';
+import { avatarOf, makeAvatar, avatarBig } from './avatar.js';
 import { _getGradientForUUID, _getInitials } from './ble_helpers.js';
 import { sheetRow } from './chat_sheet.js';
 import { _showInfoToast } from './ui_bits.js';
@@ -59,7 +59,12 @@ export function openPhotoView(cid) {
   function paint() {
     stage.innerHTML = '';
     var img = chatPhotoOf(cid);
-    if (img) { var im = _el('img', 'nx-photo-img'); im.alt = name; im.src = img; stage.appendChild(im); }
+    if (img) {
+      var im = _el('img', 'nx-photo-img'); im.alt = name; im.src = img; stage.appendChild(im);
+      // 29-11 (dueño: «al pulsarla verla a pantalla completa, sin distorsionar y de buena calidad»): se ve la chica al momento y se cambia
+      // por la grande en cuanto está (guardada, o pedida al contacto)
+      if (!_isGroup(cid)) avatarBig(cid).then(function(d) { if (d && im.parentNode === stage && chatPhotoOf(cid) === img) { im.src = d; im.classList.add('nx-photo-hd'); } }).catch(function() {});
+    }
     else {
       stage.appendChild(_el('div', 'ble-contact-avatar nx-photo-ini ' + _getGradientForUUID(cid), _getInitials(name || cid)));
     }

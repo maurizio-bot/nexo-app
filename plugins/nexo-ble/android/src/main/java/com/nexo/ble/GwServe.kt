@@ -194,7 +194,7 @@ class GwServe(
     private fun ask(mac: String, from: String) {
         val ok = canShare() == "ok"
         val mine = if (ok) urls() else emptyList<String>()
-        if (ok) synchronized(offered) { if (offered.size > 50) offered.clear(); offered[mac] = Pair(mine, now()) }
+        if (ok) synchronized(offered) { if (offered.size > 50) offered.clear(); offered[mac] = Pair(ArrayList(mine), now()) }
         val o = JSONObject().put("op", "a").put("u", JSONArray(mine)).put("wd", 0).put("w", if (ok && wifi()) 1 else 0)
             .put("f", if (ok && helped(from)) 1 else 0) // 3323: f:0 = solo textos
         link.log("Puente a internet sin la app: $from pregunta; " + (if (ok) "le ofrezco ${urls().size} relé(s)" else "no puedo (${canShare()})"))

@@ -5,7 +5,7 @@
  */
 import { findOnAction, findOn } from './find_ui.js';
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
-import { applyAvatar, avatarQueryReceived } from './avatar.js';
+import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.js';
 import { applyContactProfile } from './profile_share.js';
 import { psiOnAction } from './psi.js';
 import { applyChatWallpaper } from './wallpaper.js';
@@ -855,6 +855,7 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'sc') { commentReceived(senderId, act); return; } // 3032: comentario a mi estado (solo lo veo yo)
   if (act && act.act === 'sq') { statusQueryReceived(senderId, !!act.auto); if (act.av) avatarQueryReceived(senderId); return; } // 3138: auto (al agregar) con su propio freno
   if (act && act.act === 'avq') { avatarQueryReceived(senderId, typeof act.h === 'string' ? act.h.substring(0, 20) : ''); return; } // 3129: ¿mi foto que tiene está al día?   // 3032: me piden mis estados (deslizar para actualizar); 3095: y mi foto
+  if (act && act.act === 'avg') { avatarBigRequested(senderId, typeof act.h === 'string' ? act.h.substring(0, 20) : ''); return; } // 29-11: me piden mi foto de perfil en grande
   if (act && act.act === 'sm') { statusMediaRequested(senderId, act); return; } // 3032: me piden la media grande de un estado
   if (act && act.act === 'prof') { applyContactProfile(senderId, act); return; } // #dueño 04-11: datos de perfil completos (profile_share.js)
   if (act && act.act === 'psi') { psiOnAction(senderId, act); return; } // #dueño 04-11 paso 3: contactos en común (PSI, psi.js)
