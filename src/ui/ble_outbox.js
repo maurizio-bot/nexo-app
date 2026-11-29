@@ -289,7 +289,10 @@ export const BLE_OUTBOX_METHODS = {
       var have = self._outboxHave || (self._outboxHave = new Set()), nFiles = 0;
       var wire = items.map(function(x) {
         if (x.ev || x.ck) nFiles++;
-        return (x.ev && have.has(x.id)) ? { id: x.id, nx: x.nx, p: x.p, at: x.at, wk: x.wk, ck: x.ev.length } : x;
+        var y = (x.ev && have.has(x.id)) ? { id: x.id, nx: x.nx, p: x.p, at: x.at, wk: x.wk, ck: x.ev.length } : x;
+        // Fase 1b (testigo, contrato A.7.3): un texto que la app está subiendo ahora lleva su margen: el nativo espera a que termine
+        try { var h = (!x.ev && !x.ck && typeof self.net.calEnVuelo === 'function') ? self.net.calEnVuelo(x.nx, x.id) : 0; if (h > 0) y = Object.assign({}, y, { h: h }); } catch (e) {}
+        return y;
       });
       return rkWork.then(function() {
         return _safeNativeCall(pl, 'netOutboxSet', { items: wire, links: links, rk: rk, ep: ridEpochSeconds(), f: self.net.fcmToken || '', url: (typeof self.net.senderUrl === 'function' && self.net.senderUrl()) || '' });

@@ -13,6 +13,7 @@
 //  C8  si ningún relé lo guardó (rechazo), no está guardado: el reintento sí sale;
 //  C9  sobrevive al reinicio de la app (se guarda con el estado de la red);
 //  C10 lo que subió la parte nativa con la app oculta se une como guardado: la app no lo sube otra vez;
+//  C12 testigo (escenario 21): mientras un sobre está en vuelo la app dice cuánto debe esperarla el nativo; al terminar, 0;
 //  C11 el diagnóstico dice cuántos guardados sin ✓✓ hay, cuántos sobres repetidos se frenaron y las causas.
 // Contraprueba (build anterior): C1 falla (7 sobres).
 // Uso: node calnet.js [dir_build]
@@ -130,6 +131,16 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.diag = line;
   r.C11 = /Calendario de internet: \d+ guardado\(s\) sin ✓✓/.test(line) && /frenados \d+/.test(line) && /APP ×1/.test(line) && /RELE_PERDIO ×1/.test(line) && /USUARIO ×1/.test(line) && /LISTA_NUEVA ×\d/.test(line);
 
+  // C12 (testigo, escenario 21: la app se oculta a mitad de un envío): mientras el sobre está en vuelo, el nativo debe esperar
+  let hold = null;
+  refuse = null;
+  const lento = net._publishOwn.bind(net);
+  net._publishOwn = function() { hold = net.calEnVuelo(B, 'm8'); return lento.apply(net, arguments); };
+  await send(B, chat('m8'));
+  net._publishOwn = lento;
+  r.C12_datos = { en_vuelo_ms: hold, despues: net.calEnVuelo(B, 'm8') };
+  r.C12 = hold > 5000 && hold <= 15000 && net.calEnVuelo(B, 'm8') === 0 && net.calEnVuelo(B, 'no-existe') === 0;
+
   // C9
   const guardado = JSON.parse(JSON.stringify(net.state));
   try { net.relays.forEach((rr) => { if (rr.ws) { rr.ws.onclose = null; rr.ws.close(); } }); clearInterval(net._timer); } catch (e) {}
@@ -138,7 +149,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.C9_datos = { guardados: (guardado.cal || []).length, sobres: x.n };
   r.C9 = (guardado.cal || []).length >= 4 && x.n === 1;
 
-  r.resultado = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CALNET ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('CALNET {"resultado":"FALLO","error":' + JSON.stringify(String(e && e.stack)) + '}'); process.exit(1); });

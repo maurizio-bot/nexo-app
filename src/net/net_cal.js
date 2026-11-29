@@ -76,6 +76,12 @@ export const netCal = {
     if (n) this._calSave();
     return n;
   },
+  // Testigo (A.7.3, escenario 21): ¿la app está subiendo ese mensaje ahora? Los ms que el nativo debe esperarla (0 = no)
+  calEnVuelo(nexoId, id, now) {
+    if (!this._calI) return 0;
+    var r = this._calI.get(this._calKey(_nid(nexoId), id));
+    return (r && r.estado === 'EN_CAMINO' && isFinite(r.plazoAt)) ? Math.max(0, r.plazoAt - (now || Date.now())) : 0;
+  },
   // «Reintentar» a mano: el usuario manda
   calForzar(nexoId, id) {
     var k = this._calKey(_nid(nexoId), id), r = this._cal().get(k);

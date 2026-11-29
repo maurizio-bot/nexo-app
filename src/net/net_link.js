@@ -545,15 +545,15 @@ export class NetLink {
       var per = this.calPermiso(nx, calId, Date.now());
       if (!per.ok) { this._calFreno(nx, calId, per); return true; }
     }
-    var selfC = this, calOut = function(pubP, evId) {
+    var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
       if (!calId) return;
-      selfC.calSale(nx, calId, content.length, Date.now());
       pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
     };
     var repOk = !hello0 && typeof content === 'string' && content.length > 0 && this._ttlFor(content) !== TTL_RT && !(this._preferTor(opts) || this._torPreferred(nx));
     var rep = repOk ? this._repub.buscar(nx, content, rdia, Date.now()) : null;
     if (rep) {
       console.log('[NET] reintento a ' + nx + ': republico el mismo evento (' + String(rep.ev.id || '').slice(0, 8) + ', vez ' + (rep.veces + 1) + ')');
+      calPre();
       var pubR = this._publishOwn(rep.ev, rep.ttl === TTL_MSG ? null : this._ownOnlyFor(nx), nx);
       calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;
@@ -603,6 +603,7 @@ export class NetLink {
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', tag.pub], ['expiration', String(Math.floor(Date.now() / 1000) + ttl)]], b64);
     // 3151: lo pesado (parte de llamada, trozo de un archivo en vivo) solo al relé propio si los dos leemos de él (net_own.js)
     if (repOk) this._repub.guardar(nx, content, rdia, ev, ttl, Date.now());
+    if (!viaJoin) calPre();
     var pub = this._publishOwn(ev, (opts && opts.hello) || ttl === TTL_MSG ? null : this._ownOnlyFor(nx), (opts && opts.hello) ? null : nx); // fase 1: el saludo va a todos (aún no sé dónde lee); lo demás, a los suyos
     if (repOk) { var selfG = this; pub.then(function() { selfG._repub.guardado(nx, content, rdia); }, function() {}); } // 3172: guardado → el reintento va nuevo
     if (!viaJoin) calOut(pub, ev.id);
@@ -659,10 +660,11 @@ export class NetLink {
     if (!this._repub) this._repub = new Republicar();
     contents.forEach(function(p) { self._repub.guardar(nx, p, rdia, ev, TTL_MSG, now); });
     console.log('[NET] junto ' + contents.length + ' paquetes a ' + nx + ' en un sobre (' + String(ev.id || '').slice(0, 8) + ', ' + b64.length + ' car.)'); // i18n-ok: registro
+    contents.forEach(function(p) { var cid0 = self._calId(p); if (cid0) self.calSale(nx, cid0, p.length, now); }); // el calendario: salen
     var pub = this._publishOwn(ev, null, nx);
     pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
-    // el calendario: cada mensaje juntado sale y queda guardado con este mismo sobre
-    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self.calSale(nx, cid, p.length, now); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
+    // el calendario: cada mensaje juntado queda guardado con este mismo sobre
+    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
     return pub;
   }
 

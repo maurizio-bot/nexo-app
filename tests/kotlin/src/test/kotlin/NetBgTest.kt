@@ -62,7 +62,7 @@ class NetBgTest {
         assertEquals(NetBg.JOIN_MAX, NetBg.partsOf(JSONObject().put("pp", muchos)).size, "tope")
     }
 
-
+    @Test fun idDeEventoComoJsonStringify() {
         val v = vectors.getJSONArray("ids").getJSONObject(0)
         val tags = v.getJSONArray("tags"); val list = (0 until tags.length()).map { i -> val t = tags.getJSONArray(i); (0 until t.length()).map { t.getString(it) } }
         val ev = NetBg.event(Secp256k1.unhex(v.getString("sk")), 22242, list, v.getString("content"), v.getLong("created_at"))

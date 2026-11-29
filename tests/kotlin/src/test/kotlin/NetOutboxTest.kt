@@ -38,6 +38,23 @@ class NetOutboxTest {
         assertTrue(o.set(emptyList())); assertEquals(0, o.size())
     }
 
+    // Fase 1b (29-11, contrato A.7.3 y escenario 21): un texto que la app está subiendo al ocultarse no lo sube también el nativo: espera
+    // el margen que le da la app; si la app lo guarda, lo retira; si no, sale aquí al vencer. Lo demás sale ya.
+    @Test fun elTextoQueLaAppEstaSubiendoEsperaSuMargen() {
+        val o = NetOutbox()
+        val enVuelo = item("msg_v").also { it.graceMs = 12_000L }
+        o.set(listOf(enVuelo, item("msg_p")), t = 100_000L)
+        assertEquals(listOf("msg_p"), o.due(100_000L).map { it.id }, "el que está en vuelo en la app aún no")
+        assertEquals(listOf("msg_p"), o.due(111_999L).map { it.id })
+        assertEquals(listOf("msg_v", "msg_p"), o.due(112_000L).map { it.id }, "vencido el margen, sale aquí")
+        val o2 = NetOutbox()
+        o2.set(listOf(item("msg_x").also { it.graceMs = 999_999L }), t = 100_000L)
+        assertTrue(o2.due(100_000L + NetOutbox.TEXT_GRACE_MAX_MS).isNotEmpty(), "el margen tiene tope")
+        // la lista se vuelve a dar (otra puesta al día): el margen no se renueva solo
+        o.set(listOf(item("msg_v").also { it.graceMs = 12_000L }, item("msg_p")), t = 113_000L)
+        assertEquals(listOf("msg_v", "msg_p"), o.due(113_000L).map { it.id }, "ya estaba: conserva su turno")
+    }
+
     @Test fun loQueNoCuadraSeSalta() {
         val o = NetOutbox()
         val malos = listOf(
