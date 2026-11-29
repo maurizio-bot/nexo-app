@@ -73,7 +73,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 - Alex se conectó primero a la COPIA LE Coded de Roberto (70:73…3404) y luego a su dirección normal (68:F9…1429): dos enlaces al mismo teléfono. La detección
   «copia de largo alcance… no me conecto por ahí» llegó 1 s tarde y no cerró el ya abierto. Los pings iban por la copia (muerta) → zombi a los 70 s; además un «MTU 23» falso.
   Arreglo: comprobar la copia ANTES de conectar o, al detectarla, cerrar ese enlace y no usarlo para pings/envíos. Prueba: reproducir en `tests/sim` con un teléfono que
-  anuncia dos direcciones (normal + coded) y el coded visto primero. Ver `docs/diagnosticos.json` 26-11 08:30.
+  anuncia dos direcciones (normal + coded) y el coded visto primero. Ver `nexo-private/diagnosticos/diagnosticos.json` 26-11 08:30.
 - Menor: «Wi-Fi local: conectado pero su app no contesta» cuenta como FALLO cuando solo es el otro con la app dormida (se le despierta): reclasificar en el resumen.
 
 ## 🎯 META (dueño 15-11): Google Play para EDC México (feb 2027) — el detalle está en el repositorio PRIVADO `maurizio-bot/nexo-private`

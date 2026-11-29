@@ -72,7 +72,7 @@ actualizarlos al terminar cada bloque de trabajo.
   **Regla de cierre por contexto (dueño 18-11; 26-11 bajada a 20 %):** al llegar a ~20 % de la ventana de contexto (~200 000 de
   1 000 000; el dueño lo ve en la app), al terminar el tema en curso —nunca a la mitad— escribir el resumen en el bloque
   TRASPASO de `ESTADO.md` (lo pendiente, lo decidido, las pruebas en curso y los avisos programados; los diagnósticos largos van aparte,
-  en `docs/diagnosticos.json`), avisar al dueño en una línea y pedirle abrir una sesión nueva. Sin esperar a que lo pida.
+  en `nexo-private/diagnosticos/diagnosticos.json`), avisar al dueño en una línea y pedirle abrir una sesión nueva. Sin esperar a que lo pida.
   Medirlo EXACTO: `get_session` (sin session_id) → `context_usage.used_tokens` / `max_tokens`. PORQUÉ del 20 %: el 30 % se fijó el
   18-11 con una ventana más chica (~170 000 en total); con la ventana de 1 000 000, 30 % ya eran ~300 000 y el plan semanal se acababa
   a media semana. Cada sesión arranca con ~100 000 fijos (instrucciones y herramientas). (`docs/contexto_estimar.py` queda de respaldo.)
@@ -87,7 +87,7 @@ actualizarlos al terminar cada bloque de trabajo.
 - Rama principal: `NEXOCHAT`; cada push genera una APK (`.github/workflows/build-apk.yml`).
   El dueño autorizó subir cambios directamente a `NEXOCHAT`.
 - Base estable (actual): build **2882**, rama `base-estable-2882` (el dueño la guardó el 02-11 como base de emergencia tras probar nightly-2882 = commit `7a69bea9`: funcional —ConnectionService entrante+saliente por Telecom, llamada en el coche OK—; quedan detalles en curso de audio (volumen, foco/Spotify) y de envío de archivos por el diagnóstico del dueño). Anterior: build **2858**, rama `base-estable-2858` (31-10: llamada/videollamada de grupo «lo menos peor hasta ahora», el vídeo ya se ve). Probada a fondo para la ENTREGA con app cerrada + pantalla apagada ✓: build **2823**, rama `base-estable-2823` (dueño 28-10; no modificarla). Anteriores: `base-estable-2713`, `base-estable-2699`, `base-estable-2698`. Cómo volver a cualquiera: `docs/PROGRESO.md`.
-- **Conteo de diagnósticos (dueño 19-11):** cada diagnóstico que manda el dueño se apunta en `docs/diagnosticos.json` (día y hora de México,
+- **Conteo de diagnósticos (dueño 19-11):** cada diagnóstico que manda el dueño se apunta en `nexo-private/diagnosticos/diagnosticos.json` (repo PRIVADO desde 29-11, PORQUÉ: lleva NEXO ID y horas de personas reales; clonarlo para apuntar) (día y hora de México,
   NEXO ID, síntoma, categoría, causa) y `node tests/sim/diag_stats.js` da la estadística por día, categoría y causa (¿bajan?, ¿vuelven?).
 - Diagnóstico de fallos en teléfonos reales: pedir al dueño Perfil → Copiar diagnóstico (ambos teléfonos).
 - **Versiones viejas (dueño 14-11):** la app aún no está en la tienda; se arregla la ÚLTIMA versión. No dar peso a los teléfonos con
@@ -95,7 +95,7 @@ actualizarlos al terminar cada bloque de trabajo.
 - **Qué revisar de los diagnósticos (dueño 19-11):** lo que importa es que nada se pierda, que todo llegue y que sea robusto. Solo
   se investiga y se le cuenta al dueño lo que es **problema de la app** (en la última versión) o un **ajuste del teléfono** que la app
   debe detectar y explicarle al usuario para que lo arregle (ahorro de batería, avisos silenciados…). Versiones viejas y causas externas
-  (memoria del teléfono, red, relés caídos…): se apuntan en `docs/diagnosticos.json` en silencio, SIN explicárselo al dueño.
+  (memoria del teléfono, red, relés caídos…): se apuntan en `nexo-private/diagnosticos/diagnosticos.json` en silencio, SIN explicárselo al dueño.
 - Para cambios que no deben generar APK (solo docs), añadir `[skip ci]` al mensaje del commit.
 - **Novedades de cada APK (dueño 15-11):** antes de entregar una APK, escribir en `NOVEDADES.md` (bloque `<!-- APK -->`) lo nuevo,
   breve y para el usuario (formato de Google Play, ≤ 500 caracteres). **Dueño 17-11: mientras sigamos en desarrollo, SOLO en español**

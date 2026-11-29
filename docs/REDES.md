@@ -65,7 +65,7 @@ efecto de Wi-Fi Direct sobre el Wi-Fi normal (3258) y por qué se eligió o no W
 - Capacidad: pico de enlaces Bluetooth a la vez (cada 45 s, con la app a la vista) y pico de transferencias de Wi-Fi Direct a la vez.
 - Cronómetro de actividades: de soltar una foto/archivo/vídeo/audio a su ✓✓, por tipo y camino.
 - Batería y temperatura también en la llamada de grupo.
-- Tablero: `node tests/sim/diag_stats.js` da la TENDENCIA por día, por build, por hora y síntoma por día (campos opcionales `origen` y `build` en `docs/diagnosticos.json`).
+- Tablero: `node tests/sim/diag_stats.js` da la TENDENCIA por día, por build, por hora y síntoma por día (campos opcionales `origen` y `build` en `nexo-private/diagnosticos/diagnosticos.json`).
 
 ## Siguiente en medir (no hecho)
 - Clientes reales del grupo de Wi-Fi Direct (el nativo aún no los da a la app).

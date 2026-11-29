@@ -1,4 +1,4 @@
-// Estadística de los diagnósticos recibidos (docs/diagnosticos.json): por día, por categoría y causas que se repiten, y TENDENCIA de síntomas por
+// Estadística de los diagnósticos recibidos (nexo-private/diagnosticos/diagnosticos.json, repo PRIVADO): por día, por categoría y causas que se repiten, y TENDENCIA de síntomas por
 // build y por hora del día (COLA 11 de docs/REDES.md). Uso: node tests/sim/diag_stats.js [archivo.json]
 // Los diagnósticos recibidos NO son un ritmo (dependen de cuántos pega el dueño): la tendencia se normaliza por «diagnósticos de ese día»
 // (cada fallo pesa 1 / diagnósticos de su día) y separa los de la APP de los externos (ajuste del teléfono, app congelada, versión vieja…).
@@ -79,6 +79,6 @@ function imprimir(d) {
 
 module.exports = { tendencias, origenDe, buildDe };
 if (require.main === module) {
-  const f = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, '../../docs/diagnosticos.json');
+  const f = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, '../../../nexo-private/diagnosticos/diagnosticos.json');
   imprimir(require(f).diagnosticos || []);
 }

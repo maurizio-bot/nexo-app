@@ -2,7 +2,7 @@
 
 Pedido: «busca los huecos sí o sí; reales, no inventados; honesto». Dos fuentes: (1) investigación en internet de cómo lo hacen otros y
 sus fallas documentadas; (2) revisión del diseño (`CONTRATO_CAMINOS_28-11.md`, `PLAN_BLUETOOTH_28-11.md`) contra el código ya escrito de
-la fase 1 y los diagnósticos reales del 28-11 (`docs/diagnosticos.json`). Lo marcado «sospecha» no está confirmado.
+la fase 1 y los diagnósticos reales del 28-11 (`nexo-private/diagnosticos/diagnosticos.json`). Lo marcado «sospecha» no está confirmado.
 
 ## Veredicto sobre los incidentes reales del 28-11
 | Incidente | ¿Lo resuelve el diseño tal como está escrito? |

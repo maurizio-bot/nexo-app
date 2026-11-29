@@ -21,14 +21,19 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **29-11 ~00:00 México (Opus) — PLÁTICA DIARIA.** Dueño: (1) **`diagnosticos.json` pasó al PRIVADO** (`nexo-private/diagnosticos/`;
+  `diag_stats.js` lo lee de ahí): **para leer o apuntar diagnósticos hay que conectar y clonar el privado** en `/home/user/nexo-private`.
+  (Sigue en el historial de git del público; borrarlo de ahí reescribe la historia: no se hizo.) (2) Probadores: tabla + mensaje para
+  pedir el correo en el privado `negocio/PROBADORES.md`. (4) Ruta de lanzamiento: A8 listo para pegar, A9 ficha en Nexbeat + gráfico
+  destacado hechos (faltan capturas). (3) Pistas de primer uso: sí, si sale barato (ver abajo si quedó hecho).
 - **28-11 23:45 México (Opus) — CIERRE.** APK **3179** compilando desde las 23:33 (todo lo del 28-11 tarde: «Agregar contactos» nuevo
   con iconos, guía con toques, burbujas que respetan la respuesta, ventanas tapadas arregladas, revisión de capas). Sesión de Fable
   programada para las **02:07** (sigue `docs/PLAN_NOCHE_29-11.md`; incluye FOTOS EN ALTA CALIDAD, pedido del dueño). La plática diaria
-  sigue en una sesión nueva: pendientes para platicar = correos de los probadores, pistas de primer uso, sacar `docs/diagnosticos.json`
+  sigue en una sesión nueva: pendientes para platicar = correos de los probadores, pistas de primer uso, sacar `nexo-private/diagnosticos/diagnosticos.json`
   del repo público, y la ruta de lanzamiento al día en el privado (`negocio/RUTA_LANZAMIENTO.md`, A1/A8/A9).
 - **29-11 — INSTRUCCIÓN DEL DUEÑO PARA FABLE, ANTES DE PROGRAMAR NADA (aplicarla tal cual):** lee `docs/REVISION_ADVERSA_29-11.md` y la
   sección F de `docs/CONTRATO_CAMINOS_28-11.md`. Haz tu propio análisis, independiente: (1) recorre paso a paso los 5 fallos reales del
-  28-11 (`docs/diagnosticos.json`, 15:24–16:44) con el diseño y di si los resuelve; (2) confirma o rebate cada punto de la revisión con
+  28-11 (`nexo-private/diagnosticos/diagnosticos.json`, 15:24–16:44) con el diseño y di si los resuelve; (2) confirma o rebate cada punto de la revisión con
   evidencia (código o diagnóstico), marcando confirmado/sospecha; (3) lista los supuestos del diseño que podrían no cumplirse; (4) busca lo
   que la revisión NO vio (escenarios extremos: todos los relés caídos, 8 h dormido, 30 teléfonos en un vagón, relojes desfasados, app
   cerrada a mitad, batería al 5 %); (5) defiende el diseño contra las críticas que creas exageradas; (6) por cada hueco real, la prueba
@@ -57,8 +62,8 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   pausa con tipo, texto del «no» y hasta cuándo (va con DIAGNÓSTICOS COMPLETOS, viñeta de abajo), luego arreglar; (3) Jump/puente: el S24
   sin internet propio 1 h y el puente por el S23 «no pudo abrir la sesión (relé desconocido)»; (4) MTU 23: no insistir con un mensaje largo
   (100 B/s, «incompleto descartado» en bucle) → otro camino; (5) anuncio «dónde leo» no se renueva al pasar a datos móviles; (6) enlaces
-  repetidos (los dos conectan a la vez). Detalle en `docs/diagnosticos.json` (28-11 15:24–16:44). Dueño: falta decidir sacar
-  `docs/diagnosticos.json` del repo público. Límite semanal se reinicia 29-11 02:00 México: lo grande después.
+  repetidos (los dos conectan a la vez). Detalle en `nexo-private/diagnosticos/diagnosticos.json` (28-11 15:24–16:44). Dueño: falta decidir sacar
+  `nexo-private/diagnosticos/diagnosticos.json` del repo público. Límite semanal se reinicia 29-11 02:00 México: lo grande después.
 - **28-11 México (Opus) — NEXO → NEXBEAT EN TODA LA APP (dueño: «hazlo de una vez») + APK con todo lo acumulado.** Cambiado lo que ve el
   usuario: valores de i18n (5 idiomas), fallbacks de t(), `app_name`, textos nativos (`NativeText.kt`, títulos de avisos, nombre de la
   cuenta de llamadas, carpeta de la galería `Pictures|Movies|Download/Nexbeat`), `index.html`, guía (portada con la imagen de meteoritos,
@@ -164,7 +169,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   red de seguridad +10 s y ventanas ×8 por internet); puntuación de relés; cupo que baja a la mitad 1 h tras un límite; toques FCM degradados.
 - **PREGUNTAS DEL DUEÑO SIN RESPONDER (página de privacidad de Nexbeat, de la sesión cerrada del 26-11):** (1) correo público de contacto
   (uno solo para la app); (2) crear repo público `nexbeat` en GitHub (luego Settings → Pages → `main`/raíz) y avisar para subir la página;
-  (3) ¿pasar `docs/diagnosticos.json` (con NEXO ID) al repo privado? Recomendado: sí (la política dice que se guardan en privado).
+  (3) ¿pasar `nexo-private/diagnosticos/diagnosticos.json` (con NEXO ID) al repo privado? Recomendado: sí (la política dice que se guardan en privado).
 - **DECISIÓN DEL DUEÑO 28-11 ~07:00 México — CONEXIONES SÓLIDAS, UNA A LA VEZ** (tras `docs/AUDITORIA_CONEXIONES_28-11.md`: las 4 áreas
   «parchado/frágil»). Orden aprobado: (0) contrato común de los caminos + diseño del cambio entre caminos EN PAPEL
   (`docs/CONTRATO_CAMINOS_28-11.md`, en curso) → (1) internet → (2) Bluetooth (`docs/PLAN_BLUETOOTH_28-11.md`, en curso) → (3) Wi-Fi
