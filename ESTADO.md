@@ -25,7 +25,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   `diag_stats.js` lo lee de ahí): **para leer o apuntar diagnósticos hay que conectar y clonar el privado** en `/home/user/nexo-private`.
   (Sigue en el historial de git del público; borrarlo de ahí reescribe la historia: no se hizo.) (2) Probadores: tabla + mensaje para
   pedir el correo en el privado `negocio/PROBADORES.md`. (4) Ruta de lanzamiento: A8 listo para pegar, A9 ficha en Nexbeat + gráfico
-  destacado hechos (faltan capturas). (3) Pistas de primer uso: sí, si sale barato (ver abajo si quedó hecho).
+  destacado hechos (faltan capturas). (3) Pistas de primer uso: el dueño dijo sí «si no implica demasiados tokens». NO HECHO: medido, no es barato (no hay un
+  aviso común de «se abrió tal pantalla»: hay que engancharse a cada una, pasar `capas_guard` y la batería completa). Idea mínima para
+  cuando toque: `src/ui/pistas.js`, una burbuja que se cierra con un toque, UNA vez por pista (marca en localStorage), 3 pistas: lista de
+  chats (agregar contacto), chat abierto (mantener = seleccionar, deslizar = reenviar), primera llamada. Que entre en una APK con más cosas.
 - **28-11 23:45 México (Opus) — CIERRE.** APK **3179** compilando desde las 23:33 (todo lo del 28-11 tarde: «Agregar contactos» nuevo
   con iconos, guía con toques, burbujas que respetan la respuesta, ventanas tapadas arregladas, revisión de capas). Sesión de Fable
   programada para las **02:07** (sigue `docs/PLAN_NOCHE_29-11.md`; incluye FOTOS EN ALTA CALIDAD, pedido del dueño). La plática diaria
