@@ -26,6 +26,11 @@ Archivos clave: `src/main.js`, `src/ui/ble_interface.js`, `src/ui/ble_ack.js` (p
 
 ## Historial
 
+- **29-11-2026 (Fable, tarde; rama de trabajo, sin APK propia):** fase 2 de Bluetooth, paso 2: la prueba de vida del enlace es del
+  nativo (`lp` → `lpa` firmadas, `LinkLp.kt`) y «listo» es verificado (`LinkFsm` con `VERIFICANDO`, callado 15 s → pregunta, 2 sin oír
+  nada → corte de los dos papeles con motivo, reloj que salta, `awake`); fuera el vigilante de pings de la app y el pong nativo.
+  Pruebas `lpvida.js` (S2, S3, S8, S11, S14, S20, S23), `linkvista.js` V9–V15, `linkvec.js` (compara también nombres Kotlin/app/simulador).
+  Corregido de paso el campo `all` que el plugin no mandaba a la app (paso 1). Detalle: `docs/PLAN_BLUETOOTH_28-11.md` §7 «Paso 2».
 - **29-11-2026 (Fable, mañana):** fase 2 de Bluetooth, pasos 0 y 1 (una sola APK). Paso 0: clave única de «última vez que lo oí»
   (`MacMap`) y línea de base «Bluetooth de hoy» en el diagnóstico. Paso 1: el estado del Bluetooth por contacto vive en el nativo
   (`LinkFsm`/`LinkHost`/`PluginLinks.kt`) y la app lo lee con `ble_link_view.js`; fuera los «listo» adivinados (entrada al servidor,

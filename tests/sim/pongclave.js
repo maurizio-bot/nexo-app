@@ -169,9 +169,15 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_pongclave.tx
   bi.connectedDevices.set('C0:FF:EE:00:00:72', { deviceId: 'C0:FF:EE:00:00:72' });
   bi._attemptAutoReconnect = () => {};
   // paso 2: el medio muerto lo corta el NATIVO y avisa con el motivo; la vista lo apunta como corte nuestro al aplicarlo
+  // (lo demás que esta prueba tiene «listo» sin nativo detrás se deja en la foto, para que el repaso solo toque ese enlace)
+  { const resto = []; bi._deviceStates.forEach((st, k) => { if (!/^(lan|net)nx/.test(k) && k !== 'c0ffee000072' && (st.state === 'ready_to_chat' || st.state === 'notifications_ready')) resto.push('c:' + k + '|LISTO|247|1'); });
+    bi._linkView.set('nxresto0000', { nx: 'nxresto0000', state: 'LISTO', all: resto }); }
+  const oDisc = bi._onNativeDisconnected; bi._onNativeDisconnected = () => {};
   bi._onContactLink({ nx: NX(7), state: 'SIN_ENLACE', all: [], lostWhy: 'medio_muerto', lostAt: Date.now() }, false);
   await sleep(450);
+  bi._onNativeDisconnected = oDisc; bi._linkView.delete('nxresto0000');
   r.B_corte_por_medio_muerto = day().cut.zombi === 1;
+  bi._setDeviceState('C0:FF:EE:00:00:72', 'disconnected'); bi.connectedDevices.delete('C0:FF:EE:00:00:72');
   // escaneos: el gancho real (cualquier startScan de la app) y el máximo en 30 s
   const s0 = day().sc;
   pl.startScan = () => Promise.resolve({});

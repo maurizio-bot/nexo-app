@@ -52,7 +52,7 @@ async function boot(name, native) {
   f.lpAck(dev, '00000001', 'ok', true, 1100);
   const callado = [].concat(f.tick(16100), f.tick(16101), f.tick(16102)); // 3 repasos seguidos con el enlace callado
   r.a3_un_ping_en_vuelo = callado.filter((a) => a.t === 'lp').length === 1; // antes (pings de la app): 3
-  const muerto = [].concat(f.tick(22101), f.tick(28102), f.tick(28103), f.tick(28104), f.tick(34000));
+  const muerto = [].concat(f.tick(22101), f.tick(28102), f.tick(28103), f.tick(28104), f.tick(31000)); // (a los 5 s de un corte que no llega se volvería a comprobar: eso es otra cosa)
   r.a3_desconexion_idempotente = muerto.filter((a) => a.t === 'cut').length === 1 && muerto.filter((a) => a.t === 'emit' && a.nx === nxB).length === 1; // antes: 3
   // …y la app, aunque el aviso de esa pérdida le llegue repetido, la registra una vez
   const perdido = Object.assign({}, f.snap(nxB, 34000));
