@@ -863,6 +863,10 @@
     {
      "fallo": "3224 (diagnóstico de la S23 17-11 20:41, nota de voz de 2,7 MB «trabada en el 15 %»): una nota de voz pendiente (la app se cerró a los 4 s de grabarla) quedaba ⏳ con el contacto fuera (el reenvío no la contaba para el buzón de archivos) y, con él en línea solo por los relés, se reenviaba como flujo por trozos (2,2 KB/s, parado con su app en segundo plano: llegó a los 17 min). Ahora el reenvío la manda al buzón de archivos, como al enviarla",
      "prueba": "Fase B entrega offline"
+    },
+    {
+     "fallo": "Dueño 28-11 23:35: la foto de perfil se veía a 384 px estirada al tocarla. Ahora el recorte sale también en grande (hasta 1080 px), se pide al tocar la foto y llega como archivo oculto. fotogrande.js",
+     "prueba": "la foto de perfil sale también en GRANDE"
     }
    ],
    "debiles": [
@@ -1251,6 +1255,18 @@
     {
      "fallo": "Dueño 23-11: en una nota de voz no se podía adelantar ni regresar, y entre varias recibidas no se sabía cuál faltaba escuchar. Ahora la onda es una barra con bolita (tocar o arrastrar; la onda se pinta hasta donde va) y las recibidas sin escuchar llevan el botón y la bolita en cian y un punto; al darle a reproducir pasan a escuchadas (solo en este teléfono, voice_heard.js; lo de antes de la actualización cuenta como escuchado). voicechain.js H1–H3, S0–S3",
      "prueba": "NOTA DE VOZ: BARRA PARA ADELANTAR Y SIN ESCUCHAR"
+    },
+    {
+     "fallo": "Diag. S24 28-11 15:24 («todos en pausa 14959 s» con internet bueno) y Redmi 16:36 (2 textos 70 min sin ✓✓): un «no» de un relé pausaba TODO lo que fuera a ese relé (6 h si era de política) sin mirar qué evento se rechazó. Ahora la pausa es por clase: el «no» a un sobre pesado pausa solo lo pesado; política a lo ligero se sondea a los 15 min. relepausa.js P1–P5",
+     "prueba": "la pausa de un relé es por CLASE de evento"
+    },
+    {
+     "fallo": "Diag. Redmi 28-11 16:36: al pasar a datos escuchaba 1–3 relés y el S24 le publicaba en los 4 de su anuncio viejo. «Dónde leo» lleva versión y se re-anuncia a todos al cambiar el conjunto. leoversion.js",
+     "prueba": "«dónde leo» con número de versión"
+    },
+    {
+     "fallo": "Diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido». El puente acepta cualquier relé que ofreció o de su lista; si no lo conoce, manda su lista de ahora. puenteoferta.js y GwServeTest",
+     "prueba": "el puente abre la sesión con cualquier relé que ofreció"
     }
    ],
    "debiles": [
