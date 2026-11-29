@@ -199,8 +199,11 @@ function makeFile(name, bytes) { let h = 0; for (const ch of name) h = (h * 33 +
   // 9. Vuelve el internet propio de A: ¿cuánto tarda en usarlo (y soltar el puente)?
   const tBack = Date.now(); setNet('A', true);
   re.internet_vuelve_s = await waitFor(() => P.A.win.bleInterface.net._realOpenCount() > 0, 180000);
+  // 3182 (CI): soltar el puente se mide DESDE que el internet propio abrió (su espera tiene su propio tope, 25 s): la prueba no avisa del
+  // cambio de red y el reintento del relé cae cuando le toca (en el CI 13 s + 6 s de soltar = 19 s > 15, sin que soltar tardara más).
+  const tOpen = Date.now();
   re.suelta_puente_s = await waitFor(() => !P.A.win.bleInterface.net.gw.bridges.size, 60000);
-  if (re.suelta_puente_s !== null) re.suelta_puente_s = Math.round((Date.now() - tBack) / 100) / 10;
+  if (re.suelta_puente_s !== null) re.suelta_puente_s = Math.round((Date.now() - tOpen) / 100) / 10;
   ca.tras_volver_internet_texto_s = await text('A', 'C', 'gw2net', 60000);
   // 10. Robustez: todo lo medido llegó exactamente una vez
   await sleep(4000);

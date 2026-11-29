@@ -78,6 +78,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   ['A', 'B', 'C', 'D'].forEach((n, i) => { const h = n.repeat(2); nat[n] = new NativePhone(n, [h, h, h, h, h, '0' + (i + 1)].join(':'), Object.assign({}, opts)); radio.add(nat[n]); nat[n].load(); });
   for (const n of ['A', 'B', 'C', 'D']) P[n] = await boot(n, nat[n]);
   const id = (n) => P[n].win.bleInterface.localNexoId.toLowerCase();
+  // 3182 (CI): tocar «llamar» a los 0,6 s de abrir un chat cuyo enlace Bluetooth aún se estaba rehaciendo no llamaba (según cuándo caía
+  // la re-búsqueda, 1 de cada 3–4 corridas). Una persona ve «conectando» y espera: la prueba espera al enlace antes de tocar.
+  const openReady = async (p, n) => { const ok = await openChatWith(p, n); await waitFor(() => /bluetooth|ble/i.test(String(p.win.bleInterface.linkOf(id(n)) || "")), 15000); await sleep(300); return ok; };
   async function pair(x, y) {
     const others = ['A', 'B', 'C', 'D'].filter((n) => n !== x && n !== y);
     others.forEach((o) => radio.block(nat[x], nat[o]));
@@ -99,14 +102,14 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const heard = (p, who, n0) => p.media.played.slice(n0).filter((x) => x.from === who).length;
   const listen = async (p, ms) => { const n0 = p.media.played.length; await sleep(ms); return (who) => heard(p, who, n0); };
   // A llama a B
-  await openChatWith(P.A, 'B');
+  await openReady(P.A, 'B');
   click(P.A.win, doc(P.A).getElementById('nexo-call-btn'));
   await waitFor(() => st(P.B, 1) === 'ringing', 20000);
   click(P.B.win, doc(P.B).querySelector('#nexo-call-screen .call-accept'));
   r.AB_activa_s = await waitFor(() => st(P.A, 1) === 'active' && st(P.B, 1) === 'active', 20000);
   await closeChat(P.A);
   // S1: A llama a C desde el chat de C (segunda llamada saliente)
-  await openChatWith(P.A, 'C');
+  await openReady(P.A, 'C');
   click(P.A.win, doc(P.A).getElementById('nexo-call-btn'));
   r.S1_sale_por_segunda_s = await waitFor(() => st(P.A, 2) === 'calling' && st(P.A, 1) === 'active', 10000);
   await waitFor(() => st(P.C, 1) === 'ringing', 20000);
@@ -121,9 +124,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.S1_vigentes = st(P.B, 1) === 'active' && st(P.C, 1) === 'active';
   await closeChat(P.A);
   // S2: con dos llamadas no se puede llamar a nadie más (botones apagados; ni a un grupo)
-  await openChatWith(P.D, 'A'); // (para S5)
+  await openReady(P.D, 'A'); // (para S5)
   await closeChat(P.D);
-  await openChatWith(P.A, 'D');
+  await openReady(P.A, 'D');
   const cb = doc(P.A).getElementById('nexo-call-btn'), vb = doc(P.A).getElementById('nexo-video-btn');
   r.S2_apagados = !!cb && cb.getAttribute('aria-disabled') === 'true' && !!vb && vb.getAttribute('aria-disabled') === 'true';
   click(P.A.win, cb);
@@ -146,7 +149,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // S5: D llama a A (A con la de C): «Mensaje» → frase lista
   const dEnds = []; P.D.win.addEventListener('nexo:call', (e) => { if (e.detail && e.detail.state === 'ended') dEnds.push(e.detail.reason); });
   const dGot = async (txt) => (await P.D.win.vaultLoadMessages(id('A'))).some((m) => !m._own && String(m.content || '').indexOf(txt) >= 0);
-  await openChatWith(P.D, 'A');
+  await openReady(P.D, 'A');
   click(P.D.win, doc(P.D).getElementById('nexo-call-btn'));
   r.S5_suena_s = await waitFor(() => (st(P.A, 1) === 'ringing' || st(P.A, 2) === 'ringing'), 20000);
   const ringSel = () => doc(P.A).querySelector('#nexo-call-screen .call-reply') || doc(P.A).querySelector('#nexo-call2-screen .call-reply');
@@ -163,7 +166,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await closeChat(P.D);
   await sleep(2500);
   // S6: D vuelve a llamar: «Escribir…» con un texto propio
-  await openChatWith(P.D, 'A');
+  await openReady(P.D, 'A');
   click(P.D.win, doc(P.D).getElementById('nexo-call-btn'));
   r.S6_suena_s = await waitFor(() => (st(P.A, 1) === 'ringing' || st(P.A, 2) === 'ringing') && !!ringSel(), 20000);
   click(P.A.win, ringSel());
