@@ -24,6 +24,7 @@ async function bootPhone(browser, name, native, dist, opts = {}) {
   });
   const methods = Object.keys(native.plugin()).filter((k) => k !== 'addListener');
   const forwarded = new Set();
+  await require('./capas_guard').installPage(page); // CAPAS (dueño 29-11): una pantalla tapada es un fallo en todas las pruebas
   await page.exposeFunction('__nexoCall', async (method, args) => {
     try { return { ok: await native.plugin()[method](args || {}) }; } catch (e) { return { err: e.message, code: e.code }; }
   });

@@ -1836,6 +1836,8 @@ function installWebCrypto(win) {
   const util = require('util');
   if (!win.TextEncoder) win.TextEncoder = util.TextEncoder;
   if (!win.TextDecoder) win.TextDecoder = util.TextDecoder;
+  // CAPAS (dueño 29-11): en TODAS las pruebas, una pantalla que se abre tapada por otra es un fallo (capas_guard.js)
+  try { require('./capas_guard').installJsdom(win); } catch (e) {}
 }
 
 // Ronda 2772: eventos que traen un mensaje (el nativo mantiene el teléfono despierto al recibirlos en segundo plano)

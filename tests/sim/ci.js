@@ -490,7 +490,9 @@ function runOne(sc) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const args = (sc.args[0] === 'ratchet.js' || sc.args[0] === 'ratchet_desync.js') ? sc.args : [sc.args[0], buildDir, ...sc.args.slice(1)];
-    const child = spawn(process.execPath, args, { cwd: __dirname });
+    // CAPAS (dueño 29-11): cada prueba apunta aquí las pantallas que se abrieron tapadas por otra (capas_guard.js)
+    const capasFile = path.join(require('os').tmpdir(), 'nx_capas_' + process.pid + '_' + Math.random().toString(36).slice(2) + '.txt');
+    const child = spawn(process.execPath, args, { cwd: __dirname, env: Object.assign({}, process.env, { NX_CAPAS_FILE: capasFile }) });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
@@ -500,6 +502,14 @@ function runOne(sc) {
       const secs = Math.round((Date.now() - t0) / 1000);
       const fails = [];
       if (code !== 0) fails.push('salió con código ' + code);
+      try {
+        const fsx = require('fs');
+        if (fsx.existsSync(capasFile)) {
+          const tapadas = Array.from(new Set(fsx.readFileSync(capasFile, 'utf8').split('\n').filter(Boolean)));
+          fsx.unlinkSync(capasFile);
+          if (tapadas.length) fails.push('pantalla tapada: ' + tapadas.slice(0, 5).join(' | '));
+        }
+      } catch (e) {}
       if (sc.tag) {
         const line = out.split('\n').reverse().find((l) => l.startsWith(sc.tag + ' {'));
         let res = null;
