@@ -1,0 +1,204 @@
+import { Calendario, CAL } from '../core/ruta/calendario.js';
+import { _relayHost, _nid } from './net_link_shared.js';
+// Fase 1b (29-11, contrato B.4 y D.3 1b): EL CALENDARIO MANDA EN LO QUE SALE POR INTERNET. Métodos de NetLink (se unen a la clase).
+//
+// PORQUÉ (auditoría 28-11 §4 y caso 23:33 del 27-11: 2 textos pendientes y volver a la app 8 veces = ~70 sobres; los relés contestaban
+// «rate-limited: too many gift wraps» y luego «banned»): hasta hoy reenviaban 14 mecanismos distintos (acuse corto 5×, vuelta de
+// pendientes desde 28 sitios, red de seguridad, reanudación…) y cada uno subía OTRO sobre del mismo mensaje sin saber que un relé que el
+// contacto lee YA lo tenía guardado. Todos pasan por net.send: ahí va la compuerta. Un mensaje (texto: type chat con msgId) que un
+// relé de su lista aceptó queda GUARDADO y NO se vuelve a subir, lo pida quien lo pida, salvo por una CAUSA de lista cerrada:
+//   APP          el contacto aparece con su app abierta (su saludo) y el mensaje lleva ≥ 8 s guardado sin ✓✓: UN envío (una vez);
+//   LISTA_NUEVA  anuncia una lista de lectura sin el relé donde quedó;
+//   RELE_PERDIO  se pide por id a sus relés a los 10 min, 1 h y 6 h y ninguno lo tiene (F3: «✓ que miente»);
+//   CADUCA       está por caducar en el relé (7 días);
+//   USUARIO      «Reintentar» a mano.
+// Los toques que despiertan al que duerme siguen como siempre (net_wake). Otros caminos (Bluetooth, Wi-Fi local, Tor directo) no pasan
+// por aquí: no se cierra ningún camino. Lo que el nativo subió con la app oculta se une al volver (su bandeja dice cuándo lo guardó).
+// Lo decide el calendario puro (src/core/ruta/calendario.js); aquí solo se le cuentan los hechos y se guarda para sobrevivir al reinicio.
+var CAL_MAX = 300, CAL_P_MAX = 6000, CAL_CADUCA_MS = 7 * 86400000 - 3600000, CAL_CHECK_MS = [600000, 3600000, 21600000], CAL_CHECK_RELAYS = 3;
+var CARRIL = 'net.relay';
+export const netCal = {
+  _cal() {
+    if (!this._calI) { this._calI = new Calendario({ quien: 'app' }); this._calX = new Map(); this._calStats = { frenados: 0, causas: {} }; this._calLoad(); }
+    return this._calI;
+  },
+  // El id del mensaje de un paquete (texto del chat, visible u oculto): '' si no es un mensaje (confirmación, trozo, llamada, saludo)
+  _calId(p) {
+    if (typeof p !== 'string' || p.length > 60000 || p.charAt(0) !== '{' || p.indexOf('"msgId"') < 0) return '';
+    try { var o = JSON.parse(p); return (o && o.type === 'chat' && typeof o.msgId === 'string' && o.msgId && o.msgId.length <= 64) ? o.msgId : ''; } catch (e) { return ''; }
+  },
+  _calKey(nx, id) { return nx + '|' + id; },
+  // ¿Puede salir AHORA otro sobre de este mensaje por los relés? { ok } o { ok: false, hace } (ya guardado donde él lee)
+  calPermiso(nx, id, now) {
+    var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
+    if (!r) return { ok: true };
+    if (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') return { ok: false, entregado: true, hace: now - (r.entregadoAt || now) };
+    if (r.estado !== 'GUARDADO') return { ok: true };
+    if (now - r.guardadoAt > CAL_CADUCA_MS) { this._calCausa(k, 'CADUCA', now); return { ok: true, causa: 'CADUCA' }; }
+    return { ok: false, hace: now - r.guardadoAt };
+  },
+  _calCausa(k, causa, now) {
+    var cal = this._cal();
+    if (!cal.republicar(k, causa, now)) return false;
+    var st = this._calStats; st.causas[causa] = (st.causas[causa] || 0) + 1;
+    return true;
+  },
+  // Un sobre de ese mensaje sale ahora
+  calSale(nx, id, chars, now) {
+    var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
+    if (!r) { r = cal.crear({ msgId: k, nx: nx, tipo: 'TEXTO', chars: chars || 0 }, now); this._calTrim(); }
+    // el cupo por contacto del calendario no frena aquí (dueño 27-11: «los textos nunca esperan»): solo se apunta la salida
+    cal.salidas[nx] = (cal.salidas[nx] || []).filter(function(t) { return now - t < 60000; }).slice(-(CAL.SOBRES_MIN - 1));
+    cal.salir(k, CARRIL, now);
+  },
+  // Un relé lo aceptó (✓): GUARDADO. ev = id del evento (para pedirlo por id); p = el paquete (para un envío nuevo si hace falta)
+  calGuardado(nx, id, now, ev, p) {
+    var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
+    if (!r) return;
+    var url = (ev && this._okBy && this._okBy.get(ev)) || '';
+    cal.resultado(k, CARRIL, { aceptado: true, donde: { tipo: 'rele', url: url } }, now);
+    var x = this._calX.get(k) || { chk: 0, urls: [] };
+    if (ev) x.ev = ev;
+    if (url && x.urls.indexOf(url) < 0) x.urls.push(url);
+    if (typeof p === 'string' && p.length <= CAL_P_MAX) x.p = p;
+    this._calX.set(k, x);
+    this._calSave();
+  },
+  // No salió (ningún relé lo guardó): el calendario lo apunta; quien reintenta sigue pudiendo (no está guardado)
+  calRechazo(nx, id, now) {
+    var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
+    if (r && r.estado === 'EN_CAMINO') { r.estado = 'CREADO'; r.proximoAt = now; r.plazoAt = Infinity; }
+  },
+  // Llegó su ✓✓ (o leído): fin
+  calAcuse(id, leido) {
+    var cal = this._cal(), self = this, suf = '|' + id, n = 0, now = Date.now();
+    cal.m.forEach(function(r, k) { if (k.length > suf.length && k.slice(-suf.length) === suf && r.estado !== 'ENTREGADO' && r.estado !== 'LEIDO') { cal.acuse(k, now, !!leido); self._calX.delete(k); n++; } });
+    if (n) this._calSave();
+    return n;
+  },
+  // «Reintentar» a mano: el usuario manda
+  calForzar(nexoId, id) {
+    var k = this._calKey(_nid(nexoId), id), r = this._cal().get(k);
+    if (r && r.estado === 'GUARDADO' && this._calCausa(k, 'USUARIO', Date.now())) console.log('[RUTA] ' + id + ': «Reintentar» a mano: sale otro sobre aunque ya estaba guardado'); // i18n-ok: registro
+  },
+  // El contacto apareció con su APP abierta (su saludo): lo guardado hace ≥ 8 s sin ✓✓ sale UNA vez más (un sobre nuevo: el relé no
+  // reenvía en vivo un evento que ya tenía)
+  calContactoApp(nx, now) {
+    var cal = this._cal(), self = this;
+    var ids = cal.avisar('contacto_app', nx, now, CAL.SIN_ACK_MIN_MS);
+    if (!ids.length) return 0;
+    this._calStats.causas.APP = (this._calStats.causas.APP || 0) + ids.length;
+    console.log('[RUTA] ' + nx + ' está con la app abierta y tiene ' + ids.length + ' mensaje(s) guardado(s) sin ✓✓: un envío más de cada uno'); // i18n-ok: registro
+    ids.forEach(function(k) { self._calResend(k); });
+    return ids.length;
+  },
+  // Anunció una lista de lectura nueva: lo guardado en un relé que ya no lee se vuelve a subir donde sí lee
+  calListaNueva(nx, lee, now) {
+    var cal = this._cal(), self = this, n = 0;
+    if (!Array.isArray(lee) || !lee.length) return 0;
+    cal.m.forEach(function(r, k) {
+      if (r.nx !== nx || r.estado !== 'GUARDADO') return;
+      var x = self._calX.get(k);
+      if (!x || !x.urls.length || x.urls.some(function(u) { return lee.indexOf(u) >= 0; })) return;
+      if (self._calCausa(k, 'LISTA_NUEVA', now)) { n++; self._calResend(k); }
+    });
+    if (n) console.log('[RUTA] ' + nx + ' ya no lee donde quedaron ' + n + ' mensaje(s) guardado(s): se suben donde lee ahora'); // i18n-ok: registro
+    return n;
+  },
+  _calResend(k) {
+    var self = this, r = this._cal().get(k), x = this._calX.get(k);
+    if (!r || !x || typeof x.p !== 'string') return;   // sin el paquete (muy largo o de antes de reiniciar): lo sube quien lo tenga pendiente
+    setTimeout(function() { try { self.send(r.nx, x.p, { solo: true }).catch(function() {}); } catch (e) {} }, 50);
+  },
+  // F3 (contrato §F/§G): lo GUARDADO sin ✓✓ se comprueba pidiéndolo por id a los relés que él lee (10 min, 1 h, 6 h). Si ninguno lo
+  // tiene, el relé lo perdió: sale otra vez. Lo llama el latido (tick); una comprobación a la vez.
+  calCheck(now) {
+    var cal = this._cal(), self = this;
+    if (this._calChecking || typeof this.fetchEvents !== 'function' || (typeof this.online === 'function' && !this.online())) return null;
+    var pick = null;
+    cal.m.forEach(function(r, k) {
+      if (pick || r.estado !== 'GUARDADO') return;
+      var x = self._calX.get(k);
+      if (!x || !x.ev || x.chk >= CAL_CHECK_MS.length || now - r.guardadoAt < CAL_CHECK_MS[x.chk]) return;
+      pick = { k: k, r: r, x: x };
+    });
+    if (!pick) return null;
+    var lee = (typeof this.peerReads === 'function' && this.peerReads(pick.r.nx)) || pick.x.urls;
+    var urls = (lee || []).filter(function(u) { var rr = self.relays.get(u); return !!(rr && rr.open && rr.ws && !rr.gw); }).slice(0, CAL_CHECK_RELAYS);
+    if (!urls.length) return null;   // ninguno de los suyos abierto ahora: se mira en otro latido
+    pick.x.chk++;
+    this._calChecking = true;
+    var id = pick.k.slice(pick.k.indexOf('|') + 1);
+    return Promise.all(urls.map(function(u) { return self.fetchEvents(u, [pick.x.ev], 8000).then(function(l) { return l.length > 0; }, function() { return false; }); })).then(function(has) {
+      self._calChecking = false;
+      var r = cal.get(pick.k);
+      if (!r || r.estado !== 'GUARDADO') return 'fin';
+      if (has.some(Boolean)) { self._calSave(); return 'esta'; }
+      if (!self._calCausa(pick.k, 'RELE_PERDIO', Date.now())) return 'fin';
+      console.log('[RUTA] ' + id + ' para ' + r.nx + ': guardado hace ' + Math.round((Date.now() - r.guardadoAt) / 60000) + ' min y sin ✓✓; ninguno de sus relés (' + urls.map(_relayHost).join(', ') + ') lo tiene ya: sale otra vez'); // i18n-ok: registro
+      self._calResend(pick.k);
+      self._calSave();
+      return 'perdido';
+    }, function() { self._calChecking = false; return 'fin'; });
+  },
+  // Lo que el nativo subió con la app oculta (su bandeja de salida: id, contacto y cuándo lo aceptó un relé): se une sin mandar nada
+  calNativo(items) {
+    var cal = this._cal(), self = this, n = 0;
+    (items || []).forEach(function(it) {
+      var nx = _nid(it && it.nx), id = it && it.id, at = Number(it && it.okAt) || 0;
+      if (!/^nx[0-9a-z]{8}$/.test(nx) || typeof id !== 'string' || !id || !(at > 0)) return;
+      var k = self._calKey(nx, id), r = cal.get(k);
+      if (r && r.estado !== 'CREADO' && r.estado !== 'EN_CAMINO' && r.estado !== 'PAUSADO') return;
+      cal.unir([{ msgId: k, ev: 'crear', at: at, nx: nx, tipo: 'TEXTO', chars: 0, por: 'nativo' }, { msgId: k, ev: 'salir', at: at, carril: CARRIL, por: 'nativo' }, { msgId: k, ev: 'guardado', at: at, carril: CARRIL, donde: { tipo: 'rele', url: '' }, por: 'nativo' }]);
+      if (!self._calX.has(k)) self._calX.set(k, { chk: 0, urls: [] });
+      n++;
+    });
+    if (n) { this._calTrim(); this._calSave(); console.log('[RUTA] La parte nativa subió ' + n + ' mensaje(s) con la app oculta: quedan como guardados (no se vuelven a subir)'); } // i18n-ok: registro
+    return n;
+  },
+  // Una línea al registro (con freno) cuando la compuerta para un sobre repetido
+  _calFreno(nx, id, per) {
+    var st = this._calStats; st.frenados++;
+    var m = this._calSaid || (this._calSaid = new Map()), k = nx + '|' + id, now = Date.now();
+    if (now - (m.get(k) || 0) < 60000) return;
+    m.set(k, now); if (m.size > 200) m.delete(m.keys().next().value);
+    console.log('[RUTA] ' + id + ' para ' + nx + (per.entregado ? ': ya tiene ✓✓' : ': ya está guardado donde él lee (hace ' + Math.round(per.hace / 1000) + ' s)') + ': no se sube otro sobre'); // i18n-ok: registro
+  },
+  // Para el diagnóstico: cuántos guardados sin ✓✓, el más viejo, cuántos sobres repetidos se frenaron y por qué causas salió alguno
+  calLine() {
+    if (!this._calI) return '';
+    var n = 0, old = 0, now = Date.now();
+    this._calI.m.forEach(function(r) { if (r.estado === 'GUARDADO') { n++; old = Math.max(old, now - r.guardadoAt); } });
+    var c = this._calStats.causas, cs = Object.keys(c).map(function(k) { return k + ' ×' + c[k]; }).join(', ');
+    return 'Calendario de internet: ' + n + ' guardado(s) sin ✓✓' + (n ? ' (el más viejo hace ' + Math.round(old / 60000) + ' min)' : '') + ' · sobres repetidos frenados ' + this._calStats.frenados + (cs ? ' · envíos de más con causa: ' + cs : ''); // i18n-ok: diagnóstico
+  },
+  _calTrim() {
+    var cal = this._calI, self = this;
+    if (cal.m.size <= CAL_MAX) return;
+    var ks = Array.from(cal.m.keys());
+    // primero lo ya entregado; luego lo más viejo
+    ks.filter(function(k) { var r = cal.m.get(k); return r.estado === 'ENTREGADO' || r.estado === 'LEIDO'; }).concat(ks).slice(0, cal.m.size - CAL_MAX).forEach(function(k) { cal.m.delete(k); self._calX.delete(k); });
+  },
+  // Sobrevive al reinicio: lo GUARDADO sin ✓✓ (id, contacto, cuándo, evento, relé, comprobaciones, si ya gastó su envío «APP», paquete)
+  _calSave() {
+    if (!this.state || !this._calI) return;
+    var out = [], self = this;
+    this._calI.m.forEach(function(r, k) {
+      if (r.estado !== 'GUARDADO') return;
+      var x = self._calX.get(k) || {};
+      out.push([k, r.guardadoAt, x.ev || '', (x.urls || []).slice(0, 4), x.chk || 0, r.reenvioApp ? 1 : 0, typeof x.p === 'string' && x.p.length <= 3000 ? x.p : '']);
+    });
+    this.state.cal = out.slice(-CAL_MAX);
+    try { this._saveState(); } catch (e) {}
+  },
+  _calLoad() {
+    var list = this.state && Array.isArray(this.state.cal) ? this.state.cal : [], cal = this._calI, self = this, now = Date.now();
+    list.forEach(function(a) {
+      if (!Array.isArray(a) || typeof a[0] !== 'string' || a[0].indexOf('|') !== 10 || !(a[1] > 0) || now - a[1] > 8 * 86400000) return;
+      var k = a[0], nx = k.slice(0, 10);
+      cal.unir([{ msgId: k, ev: 'crear', at: a[1], nx: nx, tipo: 'TEXTO', chars: 0 }, { msgId: k, ev: 'salir', at: a[1], carril: CARRIL }, { msgId: k, ev: 'guardado', at: a[1], carril: CARRIL, donde: { tipo: 'rele', url: (a[3] && a[3][0]) || '' } }]);
+      var r = cal.get(k); if (r) r.reenvioApp = a[5] === 1;
+      self._calX.set(k, { ev: typeof a[2] === 'string' ? a[2] : '', urls: Array.isArray(a[3]) ? a[3].filter(function(u) { return typeof u === 'string'; }) : [], chk: Number(a[4]) || 0, p: typeof a[6] === 'string' && a[6] ? a[6] : undefined });
+    });
+  },
+};

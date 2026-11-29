@@ -521,7 +521,7 @@ internal fun NexoBlePlugin.outboxHeard(macNorm: String, json: String): Boolean {
 // Lo que el nativo tiene a su cargo (al arrancar la app: para ponerse de acuerdo con lo guardado de la sesión anterior)
 internal fun NexoBlePlugin.netOutboxListImpl(call: PluginCall) {
     val arr = JSArray()
-    try { val o = netBg().outbox; o.ids().forEach { id -> o.get(id)?.let { val (ck, up) = o.chunkState(id); arr.put(JSObject().put("id", it.id).put("nx", it.nx).put("ok", it.okAt > 0).put("ck", ck).put("up", up)) } } } catch (e: Exception) { }
+    try { val o = netBg().outbox; o.ids().forEach { id -> o.get(id)?.let { val (ck, up) = o.chunkState(id); arr.put(JSObject().put("id", it.id).put("nx", it.nx).put("ok", it.okAt > 0).put("okAt", it.okAt).put("ck", ck).put("up", up)) } } } catch (e: Exception) { }
     call.resolve(JSObject().put("items", arr))
 }
 

@@ -68,6 +68,7 @@ export const BLE_OUTBOX_METHODS = {
     try {
       if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', function() {
         if (document.visibilityState === 'hidden') self._outboxSync('la app se oculta');
+        else self._outboxUnir(); // fase 1b: lo que el nativo subió con la app oculta entra en el calendario (no se vuelve a subir)
       });
       // Al arrancar: lo que el nativo guardó de la sesión anterior (la app pudo morir con mensajes en la bandeja). Se miran esos chats y
       // la lista se rehace con lo que SIGUE pendiente (lo entregado, borrado o fallido sale de la bandeja).
@@ -80,12 +81,24 @@ export const BLE_OUTBOX_METHODS = {
     } catch (e) {}
   },
 
+  // Fase 1b (29-11, contrato A.7.3): al volver la app, lo que la bandeja nativa ya dejó en un relé (con su hora) se une al calendario de
+  // internet como GUARDADO: la app no lo sube otra vez (antes: «un repetido no hace daño», pero era otro sobre para el límite del relé)
+  _outboxUnir() {
+    var self = this, pl = self.nativePlugin;
+    if (!pl || !_hasNativeMethod(pl, 'netOutboxList') || !self.net || typeof self.net.calNativo !== 'function') return Promise.resolve(0);
+    return _safeNativeCall(pl, 'netOutboxList', {}).then(function(r) {
+      var list = (r && Array.isArray(r.items)) ? r.items.filter(function(x) { return x && x.ok && x.okAt > 0; }) : [];
+      return list.length ? self.net.calNativo(list) : 0;
+    }).catch(function() { return 0; });
+  },
+
   _outboxAdopt() {
     var self = this, pl = self.nativePlugin;
     if (!pl || !_hasNativeMethod(pl, 'netOutboxList')) return Promise.resolve(0);
     return _safeNativeCall(pl, 'netOutboxList', {}).then(function(r) {
       var list = (r && Array.isArray(r.items)) ? r.items : [];
       if (!list.length) return 0;
+      try { if (self.net && typeof self.net.calNativo === 'function') self.net.calNativo(list.filter(function(x) { return x && x.ok && x.okAt > 0; })); } catch (e) {} // fase 1b
       var nxs = self._outboxNx || (self._outboxNx = new Set());
       list.forEach(function(x) { if (x && x.nx) nxs.add(_normId(x.nx)); });
       if (!self._outboxSig) self._outboxSig = list.map(function(x) { return x.id; }).join(',');

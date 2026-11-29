@@ -84,6 +84,7 @@ export const netPublish = {
     if (hasV) this.state.peerLee[nx].v = v; else if (prev && typeof prev.v === 'number') this.state.peerLee[nx].v = prev.v;
     if (!same) {
       var mine = lecturasDe({ lee: list, at: t }, this._relayPool(), Date.now());
+      try { if (mine && typeof this.calListaNueva === 'function') this.calListaNueva(nx, mine, Date.now()); } catch (e) {} // fase 1b: lo guardado donde ya no lee
       console.log('[RUTA] ' + nx + ' lee en ' + list.length + ' relé(s)' + (mine ? ' (' + mine.map(_relayHost).join(', ') + '): le publico solo ahí' : ' que no son de los míos: le publico en los míos')); // i18n-ok: registro
       this._saveState();
     }
@@ -423,7 +424,11 @@ export const netPublish = {
         r.waits.set(ev.id, function(ok, msg) {
           if (done) return;
           if (done) return;
-          if (ok) { done = true; clearTimeout(timer); clearTimeout(early); cleanup(); resolve(true); return; }
+          if (ok) {
+            // fase 1b: qué relé lo guardó (el calendario lo apunta para pedirlo por id y saber si el otro sigue leyendo ahí)
+            var ob = self._okBy || (self._okBy = new Map()); ob.set(ev.id, r.url || ''); if (ob.size > 300) ob.delete(ob.keys().next().value);
+            done = true; clearTimeout(timer); clearTimeout(early); cleanup(); resolve(true); return;
+          }
           why = msg || why;
           if (--left === 0) { done = true; clearTimeout(timer); clearTimeout(early); cleanup(); reject(Object.assign(new Error('Rechazado por los relés: ' + why), { code: 'NET_REJECTED' })); }
         });
