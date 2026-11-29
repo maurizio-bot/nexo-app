@@ -17,6 +17,7 @@ export const CAL = Object.freeze({
   SIN_AVANCE_MS: 60000,                                          // un archivo: 60 s sin un byte confirmado = SIN_AVANCE (sin tope mientras avance)
   SOBRES_MIN: 6,                                                 // ≤ 6 sobres por minuto a un mismo contacto (textos juntados)
   MAX_CONTENT: 60000,                                            // un sobre juntado no pasa de 60 000 car.
+  DORMIDO_TECHO_MS: 30 * 60000,                                  // él duerme (APP_CALLA): 1 min, 2, 4… y como mucho un intento cada 30 min
   TESTIGO_MS: 20000,                                             // el testigo dura 20 s y se renueva
 });
 
@@ -119,7 +120,7 @@ Calendario.prototype.resultado = function(id, carril, res, now) {
   r.plazoAt = Infinity;
   if (res && res.aceptado) {
     if (r.estado !== 'GUARDADO') { r.guardadoAt = now; r.toqueI = 0; r.toqueAt = toqueAt(now, 0); }
-    r.estado = 'GUARDADO'; r.motivo = ''; r.proximoAt = Infinity; r.mismoEvento = false; r.fallos[carril] = 0;
+    r.estado = 'GUARDADO'; r.motivo = ''; r.proximoAt = Infinity; r.mismoEvento = false; r.fallos[carril] = 0; r.dormidoN = 0;
     if (res.donde) r.guardadoEn.push(Object.assign({ at: now }, res.donde));
     this._d({ msgId: id, ev: 'guardado', at: now, carril: carril, donde: res.donde || null });
     return 'GUARDADO';
@@ -130,7 +131,9 @@ Calendario.prototype.resultado = function(id, carril, res, now) {
   else if (t === 'SIN_CAMINO') { r.estado = 'PAUSADO'; r.motivo = 'SIN_CAMINO'; r.proximoAt = Infinity; hecho = 'pausa'; }
   else if (t === 'NO_REINTENTAR') { r.fuera[carril] = true; r.estado = 'CREADO'; r.proximoAt = now; hecho = 'fuera'; }
   else if (t === 'CANCELADO') { r.borrado = true; r.estado = 'CREADO'; r.proximoAt = Infinity; hecho = 'fin'; }
-  else if (t === 'DORMIDO') { r.estado = 'CREADO'; r.proximoAt = now + CAL.SIN_ACK_MAX_MS; hecho = 'toque'; }
+  // 29-11 (contrato F7/A.6.2 «toque y esperar»; revisión G3: reenviaba cada 60 s SIN tope a quien duerme = el zombi): espera creciente
+  // 1 min, 2, 4… con tope de 30 min; se olvida en cuanto algo se acepta.
+  else if (t === 'DORMIDO') { r.dormidoN = (r.dormidoN || 0) + 1; r.estado = 'CREADO'; r.proximoAt = now + Math.min(CAL.SIN_ACK_MAX_MS * Math.pow(2, Math.min(r.dormidoN - 1, 20)), CAL.DORMIDO_TECHO_MS); hecho = 'toque'; }
   else {
     var n = r.fallos[carril] = (r.fallos[carril] || 0) + 1, s = siguienteTrasFallo(r.tipo, n - 1, intentosHora(r.intentos, carril, now), now, this.rnd());
     r.estado = 'CREADO'; r.proximoAt = s.at; r.lento = s.lento; r.mismoEvento = true; hecho = s.lento ? 'lento' : 'reintento';
