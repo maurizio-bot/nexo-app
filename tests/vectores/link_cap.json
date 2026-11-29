@@ -1,0 +1,2288 @@
+{
+ "_": "Fase 2 de Bluetooth, paso 3: vectores comunes del tope de enlaces (plan §5.3 «Tope»; son linkPlan / linkTrim de ble_linkmgr.js con los casos de tests/sim/enlacestope.js). Los corren LinkCapTest.kt (LinkCap.kt) y tests/sim/linkcapvec.js (tests/sim/link_cap.js). enlaces = los que hay: key, prio (4 ocupado, 3 pendientes, 2 chat abierto, 1 contacto cerca, 0 de paso), contact (si falta: prio ≥ 1), fresh (recién abierto; si falta, no), lastAt (callado desde). Cada paso: op plan (want = quién pide: prio y manual; opts: cap, near, waiting, addOpen; sale = allow, close, why, hold) · op trim (now; opts: cap, near, idleMs, addOpen; sale = enlaces que se sueltan, en orden) · op link (args = key, prio, contact, ready, openedAt, heardAt, now; sale = fresh, lastAt) · op prio (args = busy, pending, chat, contact) · op trimDue (args = cuántos enlaces, tope o 0).",
+ "conf": {
+  "CAP_LINKS": 6,
+  "CAP_NEAR": 4,
+  "LINK_IDLE_MS": 120000,
+  "LINK_FRESH_MS": 15000,
+  "LINK_WAIT_MS": 30000
+ },
+ "prio": {
+  "OCUPADO": 4,
+  "PENDIENTE": 3,
+  "CHAT": 2,
+  "CERCA": 1,
+  "PASO": 0
+ },
+ "casos": [
+  {
+   "nombre": "P_pocos_como_siempre: con pocos enlaces entra cualquiera (un contacto, uno de paso, uno con pendientes) sin cerrar a nadie",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 2
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "P_quinto_contacto_a_demanda / P_quinto_con_pendientes_entra / P_quinto_con_chat_abierto_entra / P_de_paso_con_dos_huecos / T_pocos_nada: con 4 contactos enlazados",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "d",
+     "prio": 1,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 4 contactos enlazados: a demanda",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 2
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "P_de_paso_con_dos_huecos (2): con 5 enlaces el hueco que queda no es para uno de paso ni para un contacto más",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "d",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "e",
+     "prio": 3,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "sin hueco para conexiones de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 5 contactos enlazados: a demanda",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "El último hueco es para quien tenga pendientes: 3 contactos y 2 de paso",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "p1",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9999000
+    },
+    {
+     "key": "p2",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9998000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "el hueco libre es para quien tenga pendientes",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 2
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "P_de_paso_no_si_alguien_espera: mientras un contacto con prisa espera sitio no entra nadie de paso (a un contacto no le afecta)",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {
+      "waiting": true
+     },
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "hay un contacto esperando enlace",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {
+      "waiting": true
+     },
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {
+      "waiting": true
+     },
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "P_lleno_pendientes_desaloja_el_de_paso: con los 6 llenos, quien tiene pendientes saca primero a la conexión de paso",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9700000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9991000
+    },
+    {
+     "key": "c",
+     "prio": 4,
+     "lastAt": 9100000
+    },
+    {
+     "key": "d",
+     "prio": 2,
+     "lastAt": 9200000
+    },
+    {
+     "key": "e",
+     "prio": 3,
+     "lastAt": 9995000
+    },
+    {
+     "key": "paso",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9999000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "paso"
+      ],
+      "why": "desaloja a una conexión de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 2
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "paso"
+      ],
+      "why": "desaloja a una conexión de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 5 contactos enlazados: a demanda",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "sin hueco para conexiones de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "P_luego_el_contacto_mas_callado / P_chat_abierto_tambien_desaloja / P_nunca_ocupado_ni_chat_ni_pendiente / P_agregar_a_mano_entra: sin conexiones de paso sale el contacto más callado, nunca el ocupado, el del chat ni el que tiene pendientes",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9700000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9991000
+    },
+    {
+     "key": "c",
+     "prio": 4,
+     "lastAt": 9100000
+    },
+    {
+     "key": "d",
+     "prio": 2,
+     "lastAt": 9200000
+    },
+    {
+     "key": "e",
+     "prio": 3,
+     "lastAt": 9995000
+    },
+    {
+     "key": "f",
+     "prio": 1,
+     "lastAt": 9940000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "a"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 2
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "a"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0,
+      "manual": true
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "a"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1,
+      "manual": true
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "a"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 4
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "a"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 6 contactos enlazados: a demanda",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "sin hueco para conexiones de paso",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "P_todos_ocupados_no_entra: con los 6 ocupados no entra ni quien tiene pendientes (y queda esperando: nadie de paso en 30 s)",
+   "enlaces": [
+    {
+     "key": "x1",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x2",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x3",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x4",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x5",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x6",
+     "prio": 4,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "todos los enlaces están ocupados",
+      "hold": true
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 2
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "todos los enlaces están ocupados",
+      "hold": true
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0,
+      "manual": true
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "todos los enlaces están ocupados",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1,
+      "manual": true
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "todos los enlaces están ocupados",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "P_recien_abierto_no_se_toca: un enlace recién abierto (aún identificándose) no se desaloja",
+   "enlaces": [
+    {
+     "key": "y1",
+     "prio": 1,
+     "lastAt": 9995000,
+     "fresh": true
+    },
+    {
+     "key": "y2",
+     "prio": 1,
+     "lastAt": 9995000,
+     "fresh": true
+    },
+    {
+     "key": "y3",
+     "prio": 1,
+     "lastAt": 9995000,
+     "fresh": true
+    },
+    {
+     "key": "y4",
+     "prio": 1,
+     "lastAt": 9995000,
+     "fresh": true
+    },
+    {
+     "key": "y5",
+     "prio": 1,
+     "lastAt": 9995000,
+     "fresh": true
+    },
+    {
+     "key": "y6",
+     "prio": 1,
+     "lastAt": 9995000,
+     "fresh": true
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "todos los enlaces están ocupados",
+      "hold": true
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "T_sobra_un_contacto_callado: con 5 contactos por cercanía, el que lleva más de 2 min callado (el más callado) suelta su enlace",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9879999
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "d",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "e",
+     "prio": 1,
+     "lastAt": 9871000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": [
+      "e"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "T_sobra_pero_todos_recientes: sobran contactos pero ninguno lleva 2 min callado: no se suelta nada (a 2 min justos tampoco)",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "d",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "e",
+     "prio": 1,
+     "lastAt": 9880000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "T_por_encima_del_tope_el_menos_importante: con 7 enlaces sale el de paso, nunca el ocupado, el del chat ni el de pendientes",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9700000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9991000
+    },
+    {
+     "key": "c",
+     "prio": 4,
+     "lastAt": 9100000
+    },
+    {
+     "key": "d",
+     "prio": 2,
+     "lastAt": 9200000
+    },
+    {
+     "key": "e",
+     "prio": 3,
+     "lastAt": 9995000
+    },
+    {
+     "key": "paso",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9999000
+    },
+    {
+     "key": "g",
+     "prio": 1,
+     "lastAt": 9950000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": [
+      "paso"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "P_siempre_a_demanda_con_un_numero: con el máximo de contactos por cercanía en 1, el segundo queda a demanda y con pendientes entra",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {
+      "near": 1
+     },
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 1 contactos enlazados: a demanda",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {
+      "near": 1
+     },
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "A_pocos_conecta_como_siempre: dos contactos enlazados y llega un tercero",
+   "enlaces": [
+    {
+     "key": "c0ffee000001",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c0ffee000002",
+     "prio": 1,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "A_quinto_no_conecta / A_quinto_con_pendientes_conecta: cuatro contactos enlazados (uno entró como servidor)",
+   "enlaces": [
+    {
+     "key": "c0ffee000001",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c0ffee000002",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c0ffee000003",
+     "prio": 1,
+     "lastAt": 9800000
+    },
+    {
+     "key": "c0ffee000004",
+     "prio": 1,
+     "lastAt": 9600000,
+     "role": "s"
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 4 contactos enlazados: a demanda",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "A_lleno_desaloja_al_mas_callado / A_de_paso_no_entra / A_agregar_abierto… / A_repaso_suelta_callados: seis contactos enlazados",
+   "enlaces": [
+    {
+     "key": "c0ffee000001",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c0ffee000002",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c0ffee000003",
+     "prio": 1,
+     "lastAt": 9800000
+    },
+    {
+     "key": "c0ffee000004",
+     "prio": 1,
+     "lastAt": 9600000,
+     "role": "s"
+    },
+    {
+     "key": "c0ffee000005",
+     "prio": 1,
+     "lastAt": 9997000
+    },
+    {
+     "key": "c0ffee000006",
+     "prio": 1,
+     "lastAt": 9997000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "c0ffee000004"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "sin hueco para conexiones de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {
+      "addOpen": true
+     },
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "«Agregar» abierto: las reparte el relevo",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {
+      "addOpen": true,
+      "waiting": true
+     },
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "«Agregar» abierto: las reparte el relevo",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {
+      "addOpen": true
+     },
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 6 contactos enlazados: a demanda",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {
+      "addOpen": true
+     },
+     "sale": []
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {
+      "addOpen": false
+     },
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "sin hueco para conexiones de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": [
+      "c0ffee000004",
+      "c0ffee000003"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "A_chat_abierto_no_se_suelta: el repaso no toca al contacto con el chat abierto",
+   "enlaces": [
+    {
+     "key": "c0ffee000001",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c0ffee000002",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c0ffee000003",
+     "prio": 2,
+     "lastAt": 9800000
+    },
+    {
+     "key": "c0ffee000004",
+     "prio": 1,
+     "lastAt": 9600000,
+     "role": "s"
+    },
+    {
+     "key": "c0ffee000005",
+     "prio": 1,
+     "lastAt": 9997000
+    },
+    {
+     "key": "c0ffee000006",
+     "prio": 1,
+     "lastAt": 9997000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": [
+      "c0ffee000004"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "A igual prioridad e igual de callados sale el primero de la lista",
+   "enlaces": [
+    {
+     "key": "i1",
+     "prio": 1,
+     "lastAt": 9940000
+    },
+    {
+     "key": "i2",
+     "prio": 1,
+     "lastAt": 9940000
+    },
+    {
+     "key": "i3",
+     "prio": 1,
+     "lastAt": 9940000
+    },
+    {
+     "key": "i4",
+     "prio": 1,
+     "lastAt": 9940000
+    },
+    {
+     "key": "i5",
+     "prio": 1,
+     "lastAt": 9940000
+    },
+    {
+     "key": "i6",
+     "prio": 1,
+     "lastAt": 9940000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "i1"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "El más callado está recién abierto: sale el siguiente",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9100000,
+     "fresh": true
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9200000
+    },
+    {
+     "key": "c",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "d",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "e",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "f",
+     "prio": 1,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "b"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": [
+      "b"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "Quien tiene pendientes sí saca al del chat abierto si no hay nadie menos importante; el del chat abierto no saca a otro igual",
+   "enlaces": [
+    {
+     "key": "x1",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x2",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x3",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x4",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x5",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "ch",
+     "prio": 2,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "ch"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0,
+      "manual": true
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "ch"
+      ],
+      "why": "desaloja a un contacto callado",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 2
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "todos los enlaces están ocupados",
+      "hold": true
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Nadie saca a quien tiene pendientes: ni otro con pendientes ni un ocupado que pide (cuenta como pendientes)",
+   "enlaces": [
+    {
+     "key": "p1",
+     "prio": 3,
+     "lastAt": 9995000
+    },
+    {
+     "key": "p2",
+     "prio": 3,
+     "lastAt": 9995000
+    },
+    {
+     "key": "p3",
+     "prio": 3,
+     "lastAt": 9995000
+    },
+    {
+     "key": "p4",
+     "prio": 3,
+     "lastAt": 9995000
+    },
+    {
+     "key": "p5",
+     "prio": 3,
+     "lastAt": 9995000
+    },
+    {
+     "key": "p6",
+     "prio": 3,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "todos los enlaces están ocupados",
+      "hold": true
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 4
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "todos los enlaces están ocupados",
+      "hold": true
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "Un contacto al que nadie pide (prioridad 0) cuenta como «por estar cerca»: antes sale la conexión de paso",
+   "enlaces": [
+    {
+     "key": "x1",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x2",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x3",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x4",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c0",
+     "prio": 0,
+     "contact": true,
+     "lastAt": 9100000
+    },
+    {
+     "key": "paso",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9999000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "paso"
+      ],
+      "why": "desaloja a una conexión de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 5 contactos enlazados: a demanda",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Por debajo de «chat abierto» manda si es de un contacto o no: uno que no es contacto, aunque se pida como «cerca», cuenta como de paso y sale antes",
+   "enlaces": [
+    {
+     "key": "x1",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x2",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x3",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x4",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "anon",
+     "prio": 1,
+     "contact": false,
+     "lastAt": 9999000
+    },
+    {
+     "key": "c2",
+     "prio": 1,
+     "lastAt": 9100000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "anon"
+      ],
+      "why": "desaloja a una conexión de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {},
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "ya hay 5 contactos enlazados: a demanda",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Por encima del tope sin nadie a quien soltar (todos ocupados): no se suelta nada; con dos de paso de más, salen los dos",
+   "enlaces": [
+    {
+     "key": "x1",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x2",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x3",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x4",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x5",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x6",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "nuevo",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9999000
+    },
+    {
+     "key": "viejo",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9910000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": [
+      "viejo",
+      "nuevo"
+     ]
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {
+      "cap": 8
+     },
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "Siete ocupados: por encima del tope y no se toca a nadie",
+   "enlaces": [
+    {
+     "key": "x1",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x2",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x3",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x4",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x5",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x6",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x7",
+     "prio": 4,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    }
+   ]
+  },
+  {
+   "nombre": "Por encima del tope, si solo queda uno con pendientes que no esté ocupado, sale ese (el repaso solo respeta a los ocupados y a los recién abiertos)",
+   "enlaces": [
+    {
+     "key": "x1",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x2",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x3",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x4",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x5",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "x6",
+     "prio": 4,
+     "lastAt": 9995000
+    },
+    {
+     "key": "pend",
+     "prio": 3,
+     "lastAt": 9995000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": [
+      "pend"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "Las conexiones de paso no cuentan como «contactos de sobra»: con 4 contactos callados y 2 de paso el repaso no suelta nada",
+   "enlaces": [
+    {
+     "key": "k1",
+     "prio": 1,
+     "lastAt": 9500000
+    },
+    {
+     "key": "k2",
+     "prio": 1,
+     "lastAt": 9500000
+    },
+    {
+     "key": "k3",
+     "prio": 1,
+     "lastAt": 9500000
+    },
+    {
+     "key": "k4",
+     "prio": 1,
+     "lastAt": 9500000
+    },
+    {
+     "key": "p1",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9500000
+    },
+    {
+     "key": "p2",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9400000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {},
+     "sale": {
+      "allow": true,
+      "close": [
+       "p2"
+      ],
+      "why": "desaloja a una conexión de paso",
+      "hold": false
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Repaso con las dos reglas: por encima del tope sale lo menos importante (aunque sea reciente) y luego los callados de sobra",
+   "enlaces": [
+    {
+     "key": "paso",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9999000
+    },
+    {
+     "key": "k1",
+     "prio": 1,
+     "lastAt": 9500000
+    },
+    {
+     "key": "k2",
+     "prio": 1,
+     "lastAt": 9600000
+    },
+    {
+     "key": "k3",
+     "prio": 1,
+     "lastAt": 9700000
+    },
+    {
+     "key": "k4",
+     "prio": 1,
+     "lastAt": 9990000
+    },
+    {
+     "key": "k5",
+     "prio": 1,
+     "lastAt": 9991000
+    },
+    {
+     "key": "k6",
+     "prio": 1,
+     "lastAt": 9992000
+    },
+    {
+     "key": "k7",
+     "prio": 1,
+     "lastAt": 9993000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": [
+      "paso",
+      "k1",
+      "k2",
+      "k3"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "Con otro tope (3 enlaces, 2 en el repaso)",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9995000
+    },
+    {
+     "key": "c",
+     "prio": 0,
+     "contact": false,
+     "lastAt": 9999000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "plan",
+     "want": {
+      "prio": 3
+     },
+     "opts": {
+      "cap": 3
+     },
+     "sale": {
+      "allow": true,
+      "close": [
+       "c"
+      ],
+      "why": "desaloja a una conexión de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {
+      "cap": 3
+     },
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "el hueco libre es para quien tenga pendientes",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 0
+     },
+     "opts": {
+      "cap": 3
+     },
+     "sale": {
+      "allow": false,
+      "close": [],
+      "why": "sin hueco para conexiones de paso",
+      "hold": false
+     }
+    },
+    {
+     "op": "plan",
+     "want": {
+      "prio": 1
+     },
+     "opts": {
+      "cap": 0,
+      "near": 0
+     },
+     "sale": {
+      "allow": true,
+      "close": [],
+      "why": "hay sitio",
+      "hold": false
+     }
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {
+      "cap": 2
+     },
+     "sale": [
+      "c"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "Repaso con otro tiempo de callado (10 s)",
+   "enlaces": [
+    {
+     "key": "a",
+     "prio": 1,
+     "lastAt": 9980000
+    },
+    {
+     "key": "b",
+     "prio": 1,
+     "lastAt": 9980000
+    },
+    {
+     "key": "c",
+     "prio": 1,
+     "lastAt": 9980000
+    },
+    {
+     "key": "d",
+     "prio": 1,
+     "lastAt": 9980000
+    },
+    {
+     "key": "e",
+     "prio": 1,
+     "lastAt": 9980000
+    }
+   ],
+   "pasos": [
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {},
+     "sale": []
+    },
+    {
+     "op": "trim",
+     "now": 10000000,
+     "opts": {
+      "idleMs": 10000
+     },
+     "sale": [
+      "a"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "Cómo se mira un enlace (lo que hacía _linkList): recién abierto = aún no listo o abierto hace menos de 15 s; callado desde = lo último oído o cuando se abrió",
+   "enlaces": [],
+   "pasos": [
+    {
+     "op": "link",
+     "args": [
+      "k",
+      1,
+      true,
+      false,
+      9400000,
+      0,
+      10000000
+     ],
+     "sale": {
+      "fresh": true,
+      "lastAt": 9400000
+     }
+    },
+    {
+     "op": "link",
+     "args": [
+      "k",
+      1,
+      true,
+      true,
+      9985001,
+      0,
+      10000000
+     ],
+     "sale": {
+      "fresh": true,
+      "lastAt": 9985001
+     }
+    },
+    {
+     "op": "link",
+     "args": [
+      "k",
+      1,
+      true,
+      true,
+      9985000,
+      0,
+      10000000
+     ],
+     "sale": {
+      "fresh": false,
+      "lastAt": 9985000
+     }
+    },
+    {
+     "op": "link",
+     "args": [
+      "k",
+      3,
+      true,
+      true,
+      9400000,
+      9997000,
+      10000000
+     ],
+     "sale": {
+      "fresh": false,
+      "lastAt": 9997000
+     }
+    },
+    {
+     "op": "link",
+     "args": [
+      "k",
+      0,
+      false,
+      true,
+      0,
+      9997000,
+      10000000
+     ],
+     "sale": {
+      "fresh": false,
+      "lastAt": 9997000
+     }
+    },
+    {
+     "op": "link",
+     "args": [
+      "k",
+      0,
+      false,
+      true,
+      0,
+      0,
+      10000000
+     ],
+     "sale": {
+      "fresh": false,
+      "lastAt": 0
+     }
+    },
+    {
+     "op": "link",
+     "args": [
+      "k",
+      0,
+      false,
+      true,
+      0,
+      0,
+      5000
+     ],
+     "sale": {
+      "fresh": false,
+      "lastAt": 0
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "La prioridad de un contacto: ocupado 4 > pendientes 3 > chat abierto 2 > contacto cerca 1 > de paso 0",
+   "enlaces": [],
+   "pasos": [
+    {
+     "op": "prio",
+     "args": [
+      true,
+      true,
+      true,
+      true
+     ],
+     "sale": 4
+    },
+    {
+     "op": "prio",
+     "args": [
+      true,
+      false,
+      false,
+      false
+     ],
+     "sale": 4
+    },
+    {
+     "op": "prio",
+     "args": [
+      false,
+      true,
+      true,
+      true
+     ],
+     "sale": 3
+    },
+    {
+     "op": "prio",
+     "args": [
+      false,
+      false,
+      true,
+      true
+     ],
+     "sale": 2
+    },
+    {
+     "op": "prio",
+     "args": [
+      false,
+      false,
+      false,
+      true
+     ],
+     "sale": 1
+    },
+    {
+     "op": "prio",
+     "args": [
+      false,
+      false,
+      false,
+      false
+     ],
+     "sale": 0
+    }
+   ]
+  },
+  {
+   "nombre": "El repaso solo toca con los enlaces casi llenos (tope − 1)",
+   "enlaces": [],
+   "pasos": [
+    {
+     "op": "trimDue",
+     "args": [
+      4,
+      0
+     ],
+     "sale": false
+    },
+    {
+     "op": "trimDue",
+     "args": [
+      5,
+      0
+     ],
+     "sale": true
+    },
+    {
+     "op": "trimDue",
+     "args": [
+      7,
+      0
+     ],
+     "sale": true
+    },
+    {
+     "op": "trimDue",
+     "args": [
+      1,
+      3
+     ],
+     "sale": false
+    },
+    {
+     "op": "trimDue",
+     "args": [
+      2,
+      3
+     ],
+     "sale": true
+    }
+   ]
+  }
+ ]
+}
