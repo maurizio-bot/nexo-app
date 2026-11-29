@@ -904,6 +904,11 @@ sobre (aviso y ✓✓ de cada uno con la app dormida). Sin eso, no se junta.
   vez (la radio de 2,4 GHz es compartida).
 - Cupo real de ~7 enlaces BLE por teléfono: B.3.7 debe partir de ahí (EDC).
 - Causa nueva `RADIO_APAGADA` explicada al usuario (desde fin de 2026 Nearby ya no enciende radios: no reintentar a ciegas).
+  Idea del dueño 29-11: «encender el Wi-Fi del otro para armar Wi-Fi Direct». Desde Android 10 una app normal NO puede encender el Wi-Fi
+  (`setWifiEnabled` devuelve false) y el «escaneo siempre disponible» del sistema es solo para ubicación (no sirve para P2P); encenderlo a
+  distancia sería un hueco de seguridad. Lo posible: pedirlo con UN toque — el que manda avisa por BLE/internet y al otro le sale
+  «X quiere mandarte una foto rápido: toca para encender el Wi-Fi», que abre el panel del sistema (`Settings.Panel.ACTION_WIFI`); mientras,
+  L2CAP o internet. Con su permiso guardado («encender siempre que haga falta»), igual hace falta su toque: Android no deja saltarlo.
 - Confirmar el TIPO del servicio en primer plano (si es `dataSync`: tope de 6 h/24 h en Android 15).
 - Toques FCM de prioridad alta sin notificación visible se degradan: limitar la escalera de B.4.3.
 
