@@ -24,6 +24,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 - **29-11 ~10:30 México (Fable) — EMPEZAR AQUÍ. FASE 2 DE BLUETOOTH: PASOS 0 Y 1 HECHOS; sigue el PASO 2** (`docs/PLAN_BLUETOOTH_28-11.md`
   §7: comprobación `lp` / estado VERIFICANDO). **APK 3181** (fase 1b) salió bien a las 08:00. Los pasos 0 y 1 van JUNTOS en la APK
   siguiente (dueño 29-11: «no quiero que lo subas a cachos»).
+  **CI 3182 (subida 09:41) FALLÓ por 2 pruebas inestables, no por el paso 1; corregidas y resubido a las 12:00 (CI 3183, acaba ~13:35):**
+  `callwait.js` tocaba «llamar» a los 0,6 s de abrir un chat con el enlace rehaciéndose (fallaba 1 de 3–4 también con la 3181; ahora
+  espera al enlace) y `caminos.js` sumaba la reapertura del relé a «soltar el puente» (ahora desde que abre el internet propio).
+  **Pendiente de la app:** tocar «llamar» con el enlace Bluetooth aún rehaciéndose no hace nada (ni aviso): revisarlo aparte.
   **Paso 0 (JS):** `_lastPongTime` es un `MacMap` (clave normalizada; antes el tope y el desempate leían «nunca oído») y línea de
   base en el diagnóstico, bloque **«Bluetooth de hoy:»** (`src/ui/ble_base.js`; reconexiones, cortes nuestros, repetido, escaneos).
   **Paso 1 (nativo + JS): el estado del Bluetooth por contacto vive en el nativo y la app solo lo lee.** Kotlin: `LinkConf.kt`
