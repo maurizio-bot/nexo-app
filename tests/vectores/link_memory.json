@@ -1,0 +1,3513 @@
+{
+ "_": "Fase 2 de Bluetooth, paso 3: vectores comunes de la memoria del reconector (plan §5.3). Los corren LinkMemoryTest.kt (LinkMemory.kt) y tests/sim/linkmemvec.js (tests/sim/link_memory.js). Cada paso: ev = [evento, argumentos…]; azar = los números (0 a 1) que ese paso saca del azar inyectado, en orden (uno por fallo para la espera y, si ese fallo congela, otro para el ±20 %): deben gastarse todos y ni uno más; sale = lo que devuelve el evento; ver = campos de la vista de cada contacto a la hora del evento; foto = contactos recordados a esa hora, en orden (fotoN = cuántos). Eventos: fail [nx, tipo, hora, prisa] · noService / halfDead / shortLife [nx, hora, prisa] · stable [nx, listo desde, hora] · alive [nx, hora] · btOn [hora] · mira [hora] (no hace nada: solo mira) · nextAt [nx, prisa o null, hora] · shortLived [listo desde, hora] · reload [hora al guardar, hora al cargar, (hora del sistema al guardar, al cargar)] = toJson y fromJson en una memoria nueva · fromJson [texto, hora] · muchos [cuántos, hora] = un fallo de conexión de «a:<12 hex de i>» a la hora + i, con azar 0.",
+ "conf": {
+  "T_STABLE_MS": 120000,
+  "BACKOFF_BASE_MS": 1000,
+  "BACKOFF_CAP_HURRY_MS": 60000,
+  "BACKOFF_CAP_CALM_MS": 300000,
+  "NS_THRESHOLD": 4,
+  "NS_BASE_MS": 30000,
+  "NS_MAX_MS": 600000,
+  "NS_DECAY_MS": 600000,
+  "FREEZE_COUNT": 3,
+  "FREEZE_WINDOW_MS": 600000,
+  "FREEZE_BASE_MS": 600000,
+  "FREEZE_MAX_MS": 3600000,
+  "FREEZE_RELAPSE_MS": 1800000,
+  "FREEZE_JITTER_PCT": 20,
+  "SHORT_LIFE_MS": 60000,
+  "MEM_TTL_MS": 3600000,
+  "MEM_MAX": 300
+ },
+ "casos": [
+  {
+   "nombre": "Full Jitter CON prisa: azar(0, min(60 s, 1 s · 2^n)); n cuenta el fallo que acaba de pasar",
+   "pasos": [
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10000000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "why": "conexion",
+       "nextAt": 10001000,
+       "frozen": false,
+       "frozenUntil": 0,
+       "frozenCount": 0,
+       "noService": 0,
+       "noServiceUntil": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10002000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "nextAt": 10004000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10005000,
+      true
+     ],
+     "azar": [
+      0.25
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "nextAt": 10007000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10008000,
+      true
+     ],
+     "azar": [
+      0.75
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "nextAt": 10020000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10021000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 5,
+       "nextAt": 10037000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10040000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 6,
+       "nextAt": 10070000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10080000,
+      true
+     ],
+     "azar": [
+      0.999
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 7,
+       "nextAt": 10139940
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10140000,
+      true
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 8,
+       "nextAt": 10140000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10150000,
+      true
+     ],
+     "azar": [
+      1
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 9,
+       "nextAt": 10210000,
+       "frozen": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxbbbbbbbb",
+      false,
+      10150000
+     ],
+     "sale": 10450000
+    }
+   ]
+  },
+  {
+   "nombre": "Full Jitter SIN prisa: tope 5 min; si la prisa llega durante la espera, se acorta al tope de 60 s (mismo sorteo)",
+   "pasos": [
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10000000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "why": "a_medias",
+       "nextAt": 10001000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10002000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "nextAt": 10004000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10005000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "nextAt": 10009000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10010000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "nextAt": 10018000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10020000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 5,
+       "nextAt": 10036000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10040000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 6,
+       "nextAt": 10072000
+      }
+     }
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxbbbbbbbb",
+      true,
+      10040000
+     ],
+     "sale": 10070000
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10080000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 7,
+       "nextAt": 10144000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10150000,
+      false
+     ],
+     "azar": [
+      0.25
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 8,
+       "nextAt": 10214000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10220000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 9,
+       "nextAt": 10370000
+      }
+     }
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxbbbbbbbb",
+      true,
+      10220000
+     ],
+     "sale": 10250000
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxbbbbbbbb",
+      false,
+      10220000
+     ],
+     "sale": 10370000
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxbbbbbbbb",
+      null,
+      10220000
+     ],
+     "sale": 10370000
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "a_medias",
+      10400000,
+      false
+     ],
+     "azar": [
+      1
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 10,
+       "nextAt": 10700000,
+       "why": "a_medias",
+       "frozen": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxcccccccc",
+      null,
+      10400000
+     ],
+     "sale": 0
+    }
+   ]
+  },
+  {
+   "nombre": "M7: los fallos NO se borran al conectar ni al quedar listo; SÍ tras 2 min de listo estable",
+   "pasos": [
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10000000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10003000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "why": "medio_muerto",
+       "nextAt": 10005000
+      }
+     }
+    },
+    {
+     "ev": [
+      "stable",
+      "nxbbbbbbbb",
+      10010000,
+      10010000
+     ],
+     "sale": false,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "why": "medio_muerto"
+      }
+     }
+    },
+    {
+     "ev": [
+      "stable",
+      "nxbbbbbbbb",
+      10010000,
+      10129999
+     ],
+     "sale": false,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2
+      }
+     }
+    },
+    {
+     "ev": [
+      "stable",
+      "nxbbbbbbbb",
+      10010000,
+      10130000
+     ],
+     "sale": true,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 0,
+       "why": "",
+       "nextAt": 0
+      }
+     },
+     "foto": []
+    },
+    {
+     "ev": [
+      "stable",
+      "nxbbbbbbbb",
+      10010000,
+      10131000
+     ],
+     "sale": false
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10200000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "nextAt": 10201000
+      }
+     }
+    },
+    {
+     "ev": [
+      "stable",
+      "nxbbbbbbbb",
+      0,
+      10999999
+     ],
+     "sale": false,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "stable",
+      "nxcccccccc",
+      10000000,
+      10500000
+     ],
+     "sale": false
+    }
+   ]
+  },
+  {
+   "nombre": "Sin servicio (B16): al 4.º seguido, pausa de 30 s que se dobla hasta 10 min; tras una pausa larga la racha sigue (3063) y caduca 10 min después del FIN de la pausa",
+   "pasos": [
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "why": "sin_servicio",
+       "noService": 1,
+       "noServiceUntil": 0,
+       "nextAt": 10000000
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 2,
+       "noServiceUntil": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10002000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 3,
+       "noServiceUntil": 0,
+       "nextAt": 10002000
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10003000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "noService": 4,
+       "noServiceUntil": 10033000,
+       "nextAt": 10033000,
+       "frozen": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10034000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 5,
+       "noServiceUntil": 10094000
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10095000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 6,
+       "noServiceUntil": 10215000
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10216000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 7,
+       "noServiceUntil": 10456000
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10457000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 8,
+       "noServiceUntil": 10937000
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10938000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 9,
+       "noServiceUntil": 11538000
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      11539000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 10,
+       "noService": 10,
+       "noServiceUntil": 12139000,
+       "nextAt": 12139000
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      12139000
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 10,
+       "noServiceUntil": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      12199000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 11,
+       "noServiceUntil": 12799000
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      13399000
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 11
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      13399001
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 0,
+       "n": 11
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      13399001,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 12,
+       "noService": 1,
+       "noServiceUntil": 0,
+       "nextAt": 13399001
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Sin servicio: una racha sin pausa caduca a los 10 min del último; un fallo de otro tipo ni la corta ni la sube",
+   "pasos": [
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "noService": 1,
+       "why": "conexion"
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10002000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "noService": 2
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10602000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 3,
+       "noServiceUntil": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      11202001,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 5,
+       "noService": 1,
+       "noServiceUntil": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Sin servicio: se espera lo MAYOR de la espera sorteada y la pausa; no se borra al quedar listo, sí con listo estable",
+   "pasos": [
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10002000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10003000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10004000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 5
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10005000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10006000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10007000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 8,
+       "noService": 3
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10008000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 9,
+       "noService": 4,
+       "noServiceUntil": 10038000,
+       "nextAt": 10158000
+      }
+     }
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxbbbbbbbb",
+      true,
+      10008000
+     ],
+     "sale": 10038000
+    },
+    {
+     "ev": [
+      "stable",
+      "nxbbbbbbbb",
+      10010000,
+      10020000
+     ],
+     "sale": false,
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 4,
+       "noServiceUntil": 10038000
+      }
+     }
+    },
+    {
+     "ev": [
+      "stable",
+      "nxbbbbbbbb",
+      10010000,
+      10130000
+     ],
+     "sale": true,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 0,
+       "noService": 0,
+       "noServiceUntil": 0,
+       "nextAt": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Congelado: 3 «medio muerto» en 10 min → 10 min sin intentos; al acabar queda «a prueba» 30 min",
+   "pasos": [
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "why": "medio_muerto",
+       "nextAt": 10001000,
+       "frozen": false,
+       "frozenCount": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10060000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "nextAt": 10062000,
+       "frozen": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10120000,
+      true
+     ],
+     "azar": [
+      0.5,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "why": "medio_muerto",
+       "frozen": true,
+       "frozenUntil": 10720000,
+       "frozenMs": 600000,
+       "frozenCount": 1,
+       "frozenWhy": "medio_muerto",
+       "nextAt": 10720000
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      10719999
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozen": true,
+       "frozenUntil": 10720000
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      10720000
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozen": false,
+       "frozenUntil": 0,
+       "frozenCount": 1,
+       "frozenMs": 600000,
+       "frozenWhy": "medio_muerto",
+       "nextAt": 10720000,
+       "n": 3
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      12520000
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozenCount": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      12520001
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozenCount": 0,
+       "frozenWhy": "",
+       "frozenMs": 0,
+       "n": 3
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Congelado: tres en MÁS de 10 min no congelan; a 10 min justos sí",
+   "pasos": [
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10300000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10600001,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "frozen": false,
+       "frozenCount": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10900000,
+      false
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "frozen": true,
+       "frozenUntil": 11500000,
+       "frozenCount": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Congelado: «vida corta» congela igual, pero las dos cuentas van APARTE (2 + 2 no congelan; la 3.ª vida corta sí)",
+   "pasos": [
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxbbbbbbbb",
+      10010000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "why": "vida_corta"
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10020000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxbbbbbbbb",
+      10030000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "frozen": false,
+       "frozenCount": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxbbbbbbbb",
+      10040000,
+      false
+     ],
+     "azar": [
+      0,
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 5,
+       "frozen": true,
+       "frozenUntil": 10520000,
+       "frozenMs": 480000,
+       "frozenWhy": "vida_corta",
+       "frozenCount": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Congelado: el azar es ±20 % (10 min → de 8 a 12)",
+   "pasos": [
+    {
+     "ev": [
+      "shortLife",
+      "nxcccccccc",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxcccccccc",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxcccccccc",
+      10002000,
+      false
+     ],
+     "azar": [
+      0,
+      1
+     ],
+     "ver": {
+      "nxcccccccc": {
+       "frozen": true,
+       "frozenUntil": 10722000,
+       "frozenMs": 720000
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10002000,
+      false
+     ],
+     "azar": [
+      0,
+      0.25
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozen": true,
+       "frozenUntil": 10542000,
+       "frozenMs": 540000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Recaída: al salir, UN solo medio muerto o vida corta antes de 30 min vuelve a congelar el doble: 10 → 20 → 40 → 60 → 60 (como mucho); pasados los 30 min se empieza de nuevo",
+   "pasos": [
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10030000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10060000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10660000,
+       "frozenMs": 600000,
+       "frozenCount": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10665000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "frozen": true,
+       "frozenUntil": 11865000,
+       "frozenMs": 1200000,
+       "frozenCount": 2
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      11866000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 5,
+       "frozen": true,
+       "frozenUntil": 14266000,
+       "frozenMs": 2400000,
+       "frozenCount": 3
+      }
+     }
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxbbbbbbbb",
+      14267000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 6,
+       "frozen": true,
+       "frozenUntil": 17867000,
+       "frozenMs": 3600000,
+       "frozenCount": 4,
+       "frozenWhy": "vida_corta"
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      17868000,
+      true
+     ],
+     "azar": [
+      0,
+      1
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 7,
+       "frozen": true,
+       "frozenUntil": 21468000,
+       "frozenMs": 3600000,
+       "frozenCount": 5,
+       "frozenWhy": "medio_muerto"
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      23268000,
+      true
+     ],
+     "azar": [
+      0,
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 8,
+       "frozen": true,
+       "frozenUntil": 26148000,
+       "frozenMs": 2880000,
+       "frozenCount": 6
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      27948001,
+      true
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 9,
+       "frozen": false,
+       "frozenCount": 0,
+       "frozenUntil": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      27958001,
+      true
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozen": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      27968001,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 11,
+       "frozen": true,
+       "frozenUntil": 28568001,
+       "frozenMs": 600000,
+       "frozenCount": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Evidencia de vida: saca del congelado ya; no borra los fallos ni la espera sorteada; sigue «a prueba»",
+   "pasos": [
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10030000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10060000,
+      true
+     ],
+     "azar": [
+      0.875,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10660000,
+       "nextAt": 10660000
+      }
+     }
+    },
+    {
+     "ev": [
+      "alive",
+      "nxcccccccc",
+      10061000
+     ],
+     "sale": false
+    },
+    {
+     "ev": [
+      "alive",
+      "nxbbbbbbbb",
+      10061000
+     ],
+     "sale": true,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "frozen": false,
+       "frozenUntil": 0,
+       "frozenCount": 1,
+       "frozenMs": 1000,
+       "nextAt": 10067000,
+       "why": "medio_muerto"
+      }
+     }
+    },
+    {
+     "ev": [
+      "alive",
+      "nxbbbbbbbb",
+      10062000
+     ],
+     "sale": false
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10100000,
+      true
+     ],
+     "azar": [
+      0.5,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "frozen": true,
+       "frozenUntil": 11300000,
+       "frozenCount": 2,
+       "frozenMs": 1200000
+      }
+     }
+    },
+    {
+     "ev": [
+      "alive",
+      "nxbbbbbbbb",
+      10200000
+     ],
+     "sale": true,
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozen": false,
+       "frozenCount": 2,
+       "frozenMs": 100000,
+       "n": 4
+      }
+     }
+    },
+    {
+     "ev": [
+      "stable",
+      "nxbbbbbbbb",
+      10201000,
+      10321000
+     ],
+     "sale": true,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 0,
+       "frozenCount": 0,
+       "nextAt": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10400000,
+      true
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "frozen": false,
+       "frozenCount": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Un fallo estando congelado (intento a mano o entrante que falla) sube los fallos y no toca la congelación",
+   "pasos": [
+    {
+     "ev": [
+      "shortLife",
+      "nxbbbbbbbb",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxbbbbbbbb",
+      10010000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxbbbbbbbb",
+      10020000,
+      false
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10620000
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10100000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "why": "medio_muerto",
+       "frozen": true,
+       "frozenUntil": 10620000,
+       "frozenCount": 1,
+       "frozenWhy": "vida_corta",
+       "nextAt": 10620000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10110000,
+      true
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 5,
+       "frozen": true,
+       "frozenUntil": 10620000,
+       "frozenCount": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10630000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 6,
+       "frozen": true,
+       "frozenUntil": 11830000,
+       "frozenCount": 2,
+       "frozenWhy": "medio_muerto"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Al encender el Bluetooth toda la memoria vuelve a 0",
+   "pasos": [
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10001000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10002000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10002000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10003000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxdddddddd",
+      "identidad",
+      10004000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozen": true,
+       "n": 3
+      },
+      "nxcccccccc": {
+       "noService": 4,
+       "noServiceUntil": 10033000
+      },
+      "nxdddddddd": {
+       "n": 1,
+       "why": "identidad",
+       "nextAt": 10005000
+      }
+     },
+     "foto": [
+      "nxbbbbbbbb",
+      "nxcccccccc",
+      "nxdddddddd"
+     ]
+    },
+    {
+     "ev": [
+      "btOn",
+      10005000
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 0,
+       "frozen": false,
+       "frozenUntil": 0,
+       "frozenCount": 0,
+       "nextAt": 0
+      },
+      "nxcccccccc": {
+       "n": 0,
+       "noService": 0,
+       "noServiceUntil": 0,
+       "nextAt": 0
+      },
+      "nxdddddddd": {
+       "n": 0,
+       "why": ""
+      }
+     },
+     "foto": []
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10006000,
+      true
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "frozen": false
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Cada contacto su memoria; la clave se normaliza; sin contacto no se apunta nada; un tipo desconocido cuenta como «conexión»",
+   "pasos": [
+    {
+     "ev": [
+      "fail",
+      " NXBBBBBBBB ",
+      "conexion",
+      10000000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "nextAt": 10001000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxcccccccc",
+      "identidad",
+      10001000,
+      false
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1
+      },
+      "nxcccccccc": {
+       "n": 1,
+       "why": "identidad",
+       "nextAt": 10002000,
+       "frozen": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "",
+      "conexion",
+      10001500,
+      true
+     ],
+     "foto": [
+      "nxbbbbbbbb",
+      "nxcccccccc"
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "raro",
+      10002000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "why": "conexion",
+       "nextAt": 10004000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "a:aabbccddee01",
+      "a_medias",
+      10003000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "a:aabbccddee01": {
+       "n": 1,
+       "why": "a_medias"
+      }
+     },
+     "foto": [
+      "a:aabbccddee01",
+      "nxbbbbbbbb",
+      "nxcccccccc"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "La memoria no crece sin fin: con 300 contactos recordados, uno más saca al de novedad más vieja",
+   "pasos": [
+    {
+     "ev": [
+      "muchos",
+      300,
+      10000000
+     ],
+     "fotoN": 300
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10001000,
+      true
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "a:000000000000": {
+       "n": 0
+      },
+      "a:000000000001": {
+       "n": 1
+      },
+      "a:00000000012b": {
+       "n": 1
+      },
+      "nxbbbbbbbb": {
+       "n": 1
+      }
+     },
+     "fotoN": 300
+    },
+    {
+     "ev": [
+      "fail",
+      "nxcccccccc",
+      "conexion",
+      10001001,
+      true
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "a:000000000001": {
+       "n": 0
+      },
+      "a:000000000002": {
+       "n": 1
+      },
+      "nxbbbbbbbb": {
+       "n": 1
+      },
+      "nxcccccccc": {
+       "n": 1
+      }
+     },
+     "fotoN": 300
+    }
+   ]
+  },
+  {
+   "nombre": "«Vida corta» = un enlace listo que cae antes de 1 min",
+   "pasos": [
+    {
+     "ev": [
+      "shortLived",
+      10000000,
+      10059999
+     ],
+     "sale": true
+    },
+    {
+     "ev": [
+      "shortLived",
+      10000000,
+      10060000
+     ],
+     "sale": false
+    },
+    {
+     "ev": [
+      "shortLived",
+      0,
+      10000000
+     ],
+     "sale": false
+    },
+    {
+     "ev": [
+      "shortLived",
+      0,
+      30000
+     ],
+     "sale": false
+    }
+   ]
+  },
+  {
+   "nombre": "En el proceso: 1 h sin novedad de un contacto y lo suyo se olvida (un congelado, 1 h después de acabar)",
+   "pasos": [
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      13601000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      17201001,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxcccccccc",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxcccccccc",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxcccccccc",
+      10002000,
+      false
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxcccccccc": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10602000
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      14202000
+     ],
+     "ver": {
+      "nxcccccccc": {
+       "n": 3,
+       "frozen": false,
+       "frozenCount": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      14202001
+     ],
+     "ver": {
+      "nxcccccccc": {
+       "n": 0,
+       "why": ""
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxdddddddd",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxdddddddd",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxdddddddd",
+      10002000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxdddddddd",
+      10003000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 4,
+       "noServiceUntil": 10033000
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      13603001
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 4
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      13633000
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 4
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      13633001
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      20801001
+     ],
+     "foto": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "mira",
+      20801002
+     ],
+     "foto": []
+    }
+   ]
+  },
+  {
+   "nombre": "Guardar y cargar (reinicio del proceso): no se olvida quién está congelado, ni las pausas, ni los fallos, ni que está «a prueba»",
+   "pasos": [
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10001000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10002000,
+      true
+     ],
+     "azar": [
+      0.5,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10602000
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10002000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10003000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxcccccccc": {
+       "noService": 4,
+       "noServiceUntil": 10033000
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      10004000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      10005000,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 2,
+       "nextAt": 10007000
+      }
+     }
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxeeeeeeee",
+      10004100,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxeeeeeeee",
+      10004200,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxeeeeeeee": {
+       "n": 2,
+       "frozen": false
+      }
+     }
+    },
+    {
+     "ev": [
+      "fail",
+      "nxffffffff",
+      "conexion",
+      10005000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxffffffff",
+      "conexion",
+      10005001,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxffffffff",
+      "conexion",
+      10005002,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxffffffff",
+      "conexion",
+      10005003,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxffffffff",
+      "conexion",
+      10005004,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxffffffff",
+      "conexion",
+      10005005,
+      true
+     ],
+     "azar": [
+      0.5
+     ],
+     "ver": {
+      "nxffffffff": {
+       "n": 6,
+       "nextAt": 10035005
+      }
+     }
+    },
+    {
+     "ev": [
+      "reload",
+      10006000,
+      10006500
+     ],
+     "sale": 5,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "why": "medio_muerto",
+       "frozen": true,
+       "frozenUntil": 10602000,
+       "frozenMs": 600000,
+       "frozenCount": 1,
+       "frozenWhy": "medio_muerto",
+       "nextAt": 10602000
+      },
+      "nxcccccccc": {
+       "n": 4,
+       "why": "sin_servicio",
+       "noService": 4,
+       "noServiceUntil": 10033000,
+       "nextAt": 10033000
+      },
+      "nxdddddddd": {
+       "n": 2,
+       "nextAt": 10007000,
+       "frozen": false
+      },
+      "nxeeeeeeee": {
+       "n": 2,
+       "why": "vida_corta",
+       "frozen": false
+      },
+      "nxffffffff": {
+       "n": 6,
+       "why": "conexion",
+       "nextAt": 10035005
+      }
+     },
+     "foto": [
+      "nxbbbbbbbb",
+      "nxcccccccc",
+      "nxdddddddd",
+      "nxeeeeeeee",
+      "nxffffffff"
+     ]
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxbbbbbbbb",
+      null,
+      10006500
+     ],
+     "sale": 10602000
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxffffffff",
+      true,
+      10006500
+     ],
+     "sale": 10035005
+    },
+    {
+     "ev": [
+      "nextAt",
+      "nxffffffff",
+      false,
+      10006500
+     ],
+     "sale": 10037005
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      10008000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10608000
+      }
+     }
+    },
+    {
+     "ev": [
+      "shortLife",
+      "nxeeeeeeee",
+      10009000,
+      false
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxeeeeeeee": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10609000,
+       "frozenWhy": "vida_corta"
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxcccccccc",
+      10040000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxcccccccc": {
+       "noService": 5,
+       "noServiceUntil": 10100000
+      }
+     }
+    },
+    {
+     "ev": [
+      "reload",
+      10610000,
+      10610000
+     ],
+     "sale": 5,
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozen": false,
+       "frozenCount": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10620000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "frozen": true,
+       "frozenUntil": 11820000,
+       "frozenCount": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Guardar y cargar: una racha de «sin servicio» que aún no llegó a pausa también sigue",
+   "pasos": [
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10001000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 2,
+       "noServiceUntil": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "reload",
+      10002000,
+      10002000
+     ],
+     "sale": 1,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 2,
+       "noService": 2
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10003000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "noService": 3,
+       "noServiceUntil": 0
+      }
+     }
+    },
+    {
+     "ev": [
+      "noService",
+      "nxbbbbbbbb",
+      10004000,
+      false
+     ],
+     "azar": [
+      0
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "noService": 4,
+       "noServiceUntil": 10034000
+      }
+     }
+    }
+   ]
+  },
+  {
+   "nombre": "Lo guardado caduca a 1 h: cada contacto por su última novedad, y entero si se guardó hace más de 1 h",
+   "pasos": [
+    {
+     "ev": [
+      "fail",
+      "nxbbbbbbbb",
+      "conexion",
+      10000000,
+      false
+     ],
+     "azar": [
+      0.5
+     ]
+    },
+    {
+     "ev": [
+      "fail",
+      "nxcccccccc",
+      "conexion",
+      11800000,
+      false
+     ],
+     "azar": [
+      0.5
+     ]
+    },
+    {
+     "ev": [
+      "reload",
+      11800000,
+      13600000
+     ],
+     "sale": 2,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1
+      },
+      "nxcccccccc": {
+       "n": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "reload",
+      13600000,
+      13600001
+     ],
+     "sale": 1,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 0
+      },
+      "nxcccccccc": {
+       "n": 1,
+       "nextAt": 11801000
+      }
+     },
+     "foto": [
+      "nxcccccccc"
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      13610000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      13611000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      13612000,
+      false
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 14212000
+      }
+     }
+    },
+    {
+     "ev": [
+      "reload",
+      13612000,
+      17212000
+     ],
+     "sale": 1,
+     "ver": {
+      "nxcccccccc": {
+       "n": 0
+      },
+      "nxdddddddd": {
+       "n": 3,
+       "frozen": false,
+       "frozenCount": 0
+      }
+     },
+     "foto": [
+      "nxdddddddd"
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      17213000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      17214000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      17215000,
+      false
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 6,
+       "frozen": true,
+       "frozenUntil": 17815000,
+       "frozenCount": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "reload",
+      17215000,
+      20815001
+     ],
+     "sale": 0,
+     "ver": {
+      "nxdddddddd": {
+       "n": 0,
+       "frozenCount": 0
+      }
+     },
+     "foto": []
+    }
+   ]
+  },
+  {
+   "nombre": "El formato guardado (texto fijo, el mismo para Kotlin y el gemelo); lo ilegible o de otra versión no se carga",
+   "pasos": [
+    {
+     "ev": [
+      "fromJson",
+      "{\"v\":1,\"w\":20000000,\"c\":{\"nxbbbbbbbb\":{\"n\":3,\"y\":\"medio_muerto\",\"a\":-5000,\"p\":1,\"dh\":4000,\"dc\":4000,\"lv\":1,\"fa\":-5000,\"fu\":595000,\"fy\":\"medio_muerto\"},\"NXCCCCCCCC\":{\"n\":5,\"y\":\"sin_servicio\",\"a\":-1000,\"p\":0,\"dh\":0,\"dc\":0,\"ns\":5,\"nl\":-1000,\"nu\":59000},\"nxdddddddd\":{\"n\":2,\"y\":\"medio_muerto\",\"a\":-2000,\"p\":0,\"dh\":1500,\"dc\":1500,\"hd\":[-90000,-2000]}}}",
+      20010000
+     ],
+     "sale": 3,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "why": "medio_muerto",
+       "frozen": true,
+       "frozenUntil": 20595000,
+       "frozenMs": 600000,
+       "frozenCount": 1,
+       "frozenWhy": "medio_muerto",
+       "nextAt": 20595000
+      },
+      "nxcccccccc": {
+       "n": 5,
+       "why": "sin_servicio",
+       "noService": 5,
+       "noServiceUntil": 20059000,
+       "nextAt": 20059000
+      },
+      "nxdddddddd": {
+       "n": 2,
+       "nextAt": 19999500,
+       "frozen": false
+      }
+     },
+     "foto": [
+      "nxbbbbbbbb",
+      "nxcccccccc",
+      "nxdddddddd"
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxdddddddd",
+      20020000,
+      false
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxdddddddd": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 20620000
+      }
+     }
+    },
+    {
+     "ev": [
+      "fromJson",
+      "{\"v\":1,\"w\":20000000,\"c\":{\"nxbbbbbbbb\":{\"n\":1,\"y\":\"conexion\",\"a\":0,\"p\":0,\"dh\":0,\"dc\":0},\"\":{\"n\":1,\"a\":0},\"nxeeeeeeee\":5,\"nxffffffff\":{\"n\":4}}}",
+      20000000
+     ],
+     "sale": 1,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 1,
+       "why": "conexion",
+       "frozen": false
+      },
+      "nxdddddddd": {
+       "n": 0
+      }
+     },
+     "foto": [
+      "nxbbbbbbbb"
+     ]
+    },
+    {
+     "ev": [
+      "fromJson",
+      "esto no es JSON",
+      20010000
+     ],
+     "sale": 0,
+     "foto": []
+    },
+    {
+     "ev": [
+      "fromJson",
+      "{\"v\":1,\"w\":20000000,\"c\":{\"nxbbbbbbbb\":{\"n\":3,\"y\":\"medio_muerto\",\"a\":-5000,\"p\":1,\"dh\":4000,\"dc\":4000,\"lv\":1,\"fa\":-5000,\"fu\":595000,\"fy\":\"medio_muerto\"},\"NXCCCCCCCC\":{\"n\":5,\"y\":\"sin_servicio\",\"a\":-1000,\"p\":0,\"dh\":0,\"dc\":0,\"ns\":5,\"nl\":-1000,\"nu\":59000},\"nxdddddddd\":{\"n\":2,\"y\":\"medio_muerto\",\"a\":-2000,\"p\":0,\"dh\":1500,\"dc\":1500,\"hd\":[-90000,-2000]}}}",
+      20010000
+     ],
+     "sale": 3
+    },
+    {
+     "ev": [
+      "fromJson",
+      "{\"v\":2,\"w\":20000000,\"c\":{\"nxbbbbbbbb\":{\"n\":3,\"y\":\"medio_muerto\",\"a\":-5000,\"p\":1,\"dh\":4000,\"dc\":4000,\"lv\":1,\"fa\":-5000,\"fu\":595000,\"fy\":\"medio_muerto\"},\"NXCCCCCCCC\":{\"n\":5,\"y\":\"sin_servicio\",\"a\":-1000,\"p\":0,\"dh\":0,\"dc\":0,\"ns\":5,\"nl\":-1000,\"nu\":59000},\"nxdddddddd\":{\"n\":2,\"y\":\"medio_muerto\",\"a\":-2000,\"p\":0,\"dh\":1500,\"dc\":1500,\"hd\":[-90000,-2000]}}}",
+      20010000
+     ],
+     "sale": 0,
+     "foto": []
+    },
+    {
+     "ev": [
+      "fromJson",
+      "{\"v\":1,\"c\":{\"nxbbbbbbbb\":{\"n\":3,\"y\":\"medio_muerto\",\"a\":-5000,\"p\":1,\"dh\":4000,\"dc\":4000,\"lv\":1,\"fa\":-5000,\"fu\":595000,\"fy\":\"medio_muerto\"},\"NXCCCCCCCC\":{\"n\":5,\"y\":\"sin_servicio\",\"a\":-1000,\"p\":0,\"dh\":0,\"dc\":0,\"ns\":5,\"nl\":-1000,\"nu\":59000},\"nxdddddddd\":{\"n\":2,\"y\":\"medio_muerto\",\"a\":-2000,\"p\":0,\"dh\":1500,\"dc\":1500,\"hd\":[-90000,-2000]}}}",
+      20010000
+     ],
+     "sale": 0
+    },
+    {
+     "ev": [
+      "fromJson",
+      "{\"v\":1,\"w\":20000000}",
+      20010000
+     ],
+     "sale": 0
+    },
+    {
+     "ev": [
+      "fromJson",
+      "{\"v\":1,\"w\":20000000,\"c\":{\"nxbbbbbbbb\":{\"n\":3,\"y\":\"medio_muerto\",\"a\":-5000,\"p\":1,\"dh\":4000,\"dc\":4000,\"lv\":1,\"fa\":-5000,\"fu\":595000,\"fy\":\"medio_muerto\"},\"NXCCCCCCCC\":{\"n\":5,\"y\":\"sin_servicio\",\"a\":-1000,\"p\":0,\"dh\":0,\"dc\":0,\"ns\":5,\"nl\":-1000,\"nu\":59000},\"nxdddddddd\":{\"n\":2,\"y\":\"medio_muerto\",\"a\":-2000,\"p\":0,\"dh\":1500,\"dc\":1500,\"hd\":[-90000,-2000]}}}",
+      19999999
+     ],
+     "sale": 0,
+     "foto": []
+    },
+    {
+     "ev": [
+      "fromJson",
+      "{\"v\":1,\"w\":4000,\"c\":{\"nxbbbbbbbb\":{\"n\":1,\"y\":\"conexion\",\"a\":-100,\"p\":0,\"dh\":0,\"dc\":0},\"nxffffffff\":{\"n\":4}}}",
+      5000
+     ],
+     "sale": 1,
+     "foto": [
+      "nxbbbbbbbb"
+     ]
+    }
+   ]
+  },
+  {
+   "nombre": "Dos relojes: el de quien llama (para las esperas) y la hora del sistema (dice cuánto pasó de verdad entre guardar y cargar). Si el teléfono se reinició desde que se guardó, no se carga (como al encender el Bluetooth)",
+   "pasos": [
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10000000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10030000,
+      true
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10060000,
+      true
+     ],
+     "azar": [
+      0.5,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10660000
+      }
+     }
+    },
+    {
+     "ev": [
+      "reload",
+      10100000,
+      10160000,
+      1800000000000,
+      1800000120000
+     ],
+     "sale": 1,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 3,
+       "frozen": true,
+       "frozenUntil": 10600000,
+       "frozenMs": 600000,
+       "frozenCount": 1,
+       "why": "medio_muerto",
+       "nextAt": 10600000
+      }
+     }
+    },
+    {
+     "ev": [
+      "mira",
+      10600000
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "frozen": false,
+       "frozenCount": 1
+      }
+     }
+    },
+    {
+     "ev": [
+      "halfDead",
+      "nxbbbbbbbb",
+      10610000,
+      true
+     ],
+     "azar": [
+      0,
+      0.5
+     ],
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 4,
+       "frozen": true,
+       "frozenUntil": 11810000,
+       "frozenCount": 2
+      }
+     }
+    },
+    {
+     "ev": [
+      "reload",
+      10620000,
+      30000,
+      1800000000000,
+      1800000120000
+     ],
+     "sale": 0,
+     "ver": {
+      "nxbbbbbbbb": {
+       "n": 0,
+       "frozen": false
+      }
+     },
+     "foto": []
+    },
+    {
+     "ev": [
+      "fail",
+      "nxcccccccc",
+      "conexion",
+      40000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "reload",
+      50000,
+      60000,
+      1800000500000,
+      1800000499999
+     ],
+     "sale": 0
+    },
+    {
+     "ev": [
+      "fail",
+      "nxcccccccc",
+      "conexion",
+      70000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "reload",
+      80000,
+      5000000,
+      1800000000000,
+      1800003600001
+     ],
+     "sale": 0,
+     "foto": []
+    },
+    {
+     "ev": [
+      "fail",
+      "nxcccccccc",
+      "conexion",
+      5000000,
+      false
+     ],
+     "azar": [
+      0
+     ]
+    },
+    {
+     "ev": [
+      "reload",
+      5000000,
+      5010000,
+      1800000000000,
+      1800000010000
+     ],
+     "sale": 1,
+     "ver": {
+      "nxcccccccc": {
+       "n": 1,
+       "nextAt": 5000000
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
