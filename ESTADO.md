@@ -21,7 +21,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-29 madrugada, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **29-11 __HORA__ México (Fable) — EMPEZAR AQUÍ.** __CI__
+- **29-11 04:40 México (Fable) — EMPEZAR AQUÍ.** APK subida a NEXOCHAT a las **04:40** (CI ~85 min: **revisarlo hacia las 06:10**; si
+  falla, arreglar eso primero). Batería local completa antes de subir: 452 de 454 y Kotlin 408; las 2 que fallan aquí son del Chromium
+  del contenedor y fallan IGUAL con la versión publicada: `fotocalidad.js` (pasa con `--disable-features=LocalNetworkAccessChecks`) y
+  `estadovideo.js` (solo el punto del vídeo HEVC en la vista previa: este Chromium lo abre con ancho 0).
+  **FASE 1b YA PROGRAMADA, SIN APK:** está en la rama **`claude/ccr-30eae412-traspaso-wj2zbc`** (encima de NEXOCHAT; ver la viñeta
+  «FASE 1b» de abajo). Le falta SOLO su batería completa; en verde, se sube en otra APK y se empieza la fase 2 de Bluetooth.
   **Lleva** (todo junto, UNA APK): DOC2 «primeros 10 minutos», avance de la carga de estados (los dos del 29-11 madrugada, detalle en
   `docs/historial/ESTADO_traspaso_hasta_2026-11-29.md`) y lo de esta noche:
   1. **Relés, pausa por CLASE** (`politica_reles.js` + `RelayPolicy.kt`, vectores comunes; `net_publish.js`): el «no» de un relé a un
@@ -40,11 +45,25 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
      visores (lista y cabecera del chat) cambian de la chica a la grande. Prueba `fotogrande.js`. NO hecho: foto de GRUPO en grande.
   6. `run.js` fallaba a ratos (esperaba 1,5 s al contacto; el alta de cerca es una solicitud): ahora espera hasta 20 s. `welcome.js` al
      día con el texto del nombre del DOC2 («queda fijo»). `tests/sim/build.sh` acepta `NEXO_OUT=dev` (compilar aparte de `builds/wip`).
+- **FASE 1b (dueño 29-11 03:10: «cierra primero la 1b y luego Bluetooth; termina una cosa y pasa a la siguiente; las pruebas físicas las
+  hago después; los horarios de los documentos son aproximados»).** Programado y con prueba + contraprueba cada cosa (rama de arriba):
+  (a) el nativo lee CADA paquete de un sobre juntado (`NetBg.partsOf`); (b) **juntar** textos y confirmaciones en un sobre si la app
+  del otro lo anunció (`jv` en el saludo; `net_link.js` `_joinSend`; prueba `juntar.js`); (c) **el calendario manda en internet**
+  (`src/net/net_cal.js`: compuerta en `net.send`; un mensaje ya guardado donde él lee no se vuelve a subir salvo causa APP / LISTA_NUEVA
+  / RELE_PERDIO —se pide por id a los 10 min, 1 h, 6 h— / CADUCA / USUARIO; sobrevive al reinicio; une lo que subió el nativo;
+  línea «Calendario de internet» en el diagnóstico; prueba `calnet.js`: de 7 sobres a 1); (d) **testigo** app/nativo: el nativo espera
+  a la app si ella está subiendo ese texto (`h` en la bandeja, `NetOutbox.graceMs`); (e) el nativo anuncia solo los relés que escucha
+  (`NetBg.myReadsOf`); (f) abrir uno de los relés del contacto si no tengo ninguno abierto (`abresuyos.js`); (g) **dormido**: espera
+  creciente con tope de 30 min en el calendario (`dormido.js`: de 480 intentos en 8 h a 20). Kotlin: en una copia sin `builds/wip`
+  fallan las pruebas que necesitan esa compilación (no es un fallo real): correr `tests/sim/build.sh wip` antes de `gradle test`.
+  **Queda de la 1b (opciones, no bloquean):** tope diario de sobres por relé; avisar «lee también en X» por Bluetooth/Wi-Fi si todos
+  sus relés niegan lo ligero; plazo de textos por p90 (hoy fijo). **Después: fase 2 Bluetooth** (`docs/PLAN_BLUETOOTH_28-11.md` §7,
+  pasos 0–6, un paso = una APK; empezar por el paso 0, solo JS). Preguntas P1–P4 del plan sin contestar: usar las opciones A
+  (las que el plan prefiere) salvo que el dueño diga otra cosa.
 - **Análisis propio pedido por el dueño:** `docs/REVISION_FABLE_29-11.md` (los 5 fallos del 28-11 paso a paso, qué confirmo y qué
   rebato de la revisión adversaria, lo que no vio, 10 problemas con su prueba) y **decisiones en la sección G** de
   `docs/CONTRATO_CAMINOS_28-11.md`. Hallazgo propio: la pausa de un relé era ciega a QUÉ evento se rechazó (raíz de 2 de los 5 fallos).
-- **NO hecho esta noche, y por qué:** (a) «dormido sin reenviar cada 60 s» (F7): `calendario.js` aún NO gobierna ningún envío real (va
-  en sombra y en el banco `mundo`): arreglarlo ahí no cambia nada al usuario; va con la migración. (b) MTU 23 → otro carril y un enlace
+- **NO va en esta APK:** (a) la fase 1b entera (arriba). (b) MTU 23 → otro carril y un enlace
   por contacto: fase 2 de Bluetooth (sin teléfono es riesgo alto). (c) `ninguno_suyo`: nadie abre uno de los relés del contacto cuando
   no tengo ninguno abierto (queda pendiente sin mandar). (d) una sola `misLecturas` app/nativo (el nativo anuncia todos los configurados
   y no manda `lv`). (e) con todos sus relés negando lo ligero, decirle «lee también en X» por Bluetooth/Wi-Fi/puente. (f) comprobar por
