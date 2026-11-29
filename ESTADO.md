@@ -34,7 +34,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   la app (total y máximo en 30 s). Sale en el diagnóstico, bloque **«Bluetooth de hoy:»**; se guarda 14 días (`nexo_bt_base`).
   Ganchos: `_setDeviceState`, `_safeNativeCall` (`startScan`), los 5 sitios que cortan y el ciclo del vigilante.
   Prueba nueva `pongclave.js` (con contraprueba de la clave cruda) + 14 cercanas en verde. BATERIA_PENDIENTE
-  **CI 3181** (APK de las 06:23 con la fase 1b): CI_PENDIENTE
+  **CI 3181** (APK de las 06:23 con la fase 1b): **EN VERDE**, terminó 29-11 08:00 México (pruebas Kotlin y simulador completas, APK firmada y publicada, paquete de tienda subido).
   **Al comparar pasos:** pedir al dueño un diagnóstico tras un día de uso normal con la APK que lleve el paso 0 y guardar su bloque
   «Bluetooth de hoy» como referencia (reconexiones/min, cortes, repetido, escaneos) antes de instalar la del paso 1.
 - **FASE 1b (dueño 29-11 03:10: «cierra primero la 1b y luego Bluetooth; termina una cosa y pasa a la siguiente; las pruebas físicas las
