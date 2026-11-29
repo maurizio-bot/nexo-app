@@ -8,6 +8,12 @@ y `docs/ENRUTADO_27-11.md` (aprobado por el dueño). El detalle del Bluetooth (m
 Objetivo: que otro pueda programarlo sin adivinar. Donde hay riesgo o duda real, va marcado **[RIESGO]** o **[DUDA]**.
 Lo que es decisión del dueño no se decide aquí: va a la sección E y, mientras, se toma el comportamiento de hoy.
 
+> **AVISO 29-11 (léelo antes de programar nada): este documento tiene HUECOS CONFIRMADOS.** La revisión adversaria del 29-11
+> (`docs/REVISION_ADVERSA_29-11.md`) encontró que, tal como está escrito, el diseño NO resuelve 4 de los 5 fallos reales del 28-11 y que
+> el código ya escrito de la fase 1 lo contradice en 8 puntos. La sección **F** (al final) recoge las correcciones PROPUESTAS, como
+> opciones, no como decisiones: quien siga (Fable) debe hacer su propio análisis, confirmar o rebatir cada punto con evidencia y
+> reescribir las secciones afectadas antes de seguir con la fase 1.
+
 ---
 
 ## 0. Principios (de los que sale todo lo demás)
@@ -832,3 +838,70 @@ vez de vez en cuando); B — solo cerca como hoy. Prefiero **A** después de la 
 **E8. Wi-Fi Direct «preparado» en la multitud** (fase 3): A — grupo listo mientras haya contactos cerca con algo pendiente (archivos
 salen al momento; algo de batería y Android puede mostrar el Wi-Fi Direct activo, frecuente en EDC); B — bajo demanda (3–10 s de espera
 por archivo; menos batería). Prefiero **A** con batería > 30 % y B por debajo.
+
+
+---
+
+## F. Correcciones propuestas tras la revisión adversaria (29-11-2026, Opus) — OPCIONES para revisar, no decisiones
+
+Base: `docs/REVISION_ADVERSA_29-11.md` (evidencia con archivo:línea y fuentes). Cada punto dice qué sección cambia, la opción que
+propongo y otra alternativa. Las marcas: **[confirmado]** visto en el código o en un diagnóstico; **[sospecha]** falta medir.
+
+**F1. Todos sus relés en pausa (afecta B.2.3 M1, B.5.3, A.6.2) [confirmado: diag. S24 28-11 15:24 y Redmi 16:36].**
+Opción A (prefiero): la pausa es por relé **y por clase de evento** (pesado/ligero; kind); lo ligero (texto, ✓✓, saludo) a un relé en
+pausa `policy` se SONDEA con un solo sobre chico cada 10–15 min; si pasa, se levanta la pausa para lo ligero. Además, con todos sus
+relés en pausa, el saludo con «dónde leo» sale por CUALQUIER otro camino (BLE/LAN/puente) y por mis relés no pausados, para que él
+añada uno donde sí puedo escribir. Alternativa B: tope duro de la pausa `policy` a 30 min para lo ligero. Escenario nuevo: pausa
+`policy` de 6 h en todos sus relés → el ✓✓ sale en < 15 min. Revisar también la regla `policy` (palabras sueltas: «unpaid» casa con
+`paid`) y unificar `tipoLimite` con `motivos.deRele` (hoy `blocked:` es `ban` en uno y `POLITICA` en otro).
+Añadir a B.5.4 un **tope diario** de sobres de regalo por relé (hay relés que cuentan gift wraps por día y por IP).
+
+**F2. MTU mínima / carril lento (afecta A.2, A.4, B.2.3 M3, B.4.3 «juntar») [confirmado: diag. Redmi 16:36].**
+Opción A (prefiero): `capacidades.maxBytes` de un carril = velocidad MEDIDA × la mitad del plazo de armado del receptor (hoy 10 s);
+el avance (`SIN_AVANCE`) cuenta lo que el receptor YA ARMÓ (acuse de trozos de la app), no el ACK de la radio; con MTU ≤ 50 un
+sobre > ~2 KB sale por otro carril; `juntar` nunca por un carril lento. Alternativa B: con MTU 23 el GATT solo para textos < 500 B y
+señales. Resolver la contradicción del plan BLE S5 («LISTO con mtu 23 sin cortes») contra A.2 (MTU ≤ 50 → DEGRADADO).
+
+**F3. ✓ que miente y pendientes eternos (afecta B.4.1, B.4.3, B.5.2) [confirmado en el código].**
+Opción A: lo `GUARDADO` sin ✓✓ se COMPRUEBA pidiéndolo por id a los relés donde se guardó (10 min, 1 h, 6 h); si no está →
+`RELE_PERDIO` y se republica. `GUARDADO(transporte)` (LAN/BLE) vuelve a `CREADO` tras N min sin ✓✓ (hoy `reenvioApp` una sola vez).
+Con anuncio viejo (o `lecturasDe` = null por no cruzar) no dar ✓ fuera de su última lista conocida ∪ DEFAULT_RELAYS. Hoy nada detecta
+`RELE_PERDIO` ni `LISTA_NUEVA` (solo los provoca el escenario 33 a mano).
+
+**F4. «Dónde leo» que no se renueva y listas distintas (afecta B.5.1, A.7) [confirmado].**
+Opción A: re-anunciar cuando CAMBIA el conjunto (comparar con el último anunciado), a TODOS los contactos (no solo a los `up`; a los
+dormidos por buzón); una sola función `misLecturas` compartida app/nativo (vectores); el anuncio lleva un **contador de versión**, no
+la hora del otro (el reloj adelantado congela el anuncio).
+
+**F5. Puente que no abre sesión (afecta A.8 jump, B.6, B.2.3 S4) [confirmado: diag. S24 16:44].**
+Opción A: el puente acepta cualquier relé de SU oferta vigente o contesta con su lista nueva (no compara con «abiertos ahora»);
+causa `SALTO_FALLA` para `net.gw` con plan B (otro relé por el mismo puente → otro puente → BLE directo/espera); `net.gw` entra en la
+tabla de S4. Unificar la lista de relés de la app y del nativo del puente.
+
+**F6. Freno anti-oscilación (afecta B.3.4, B.2.4).** `RECHAZO_TODOS` y `SIN_ACK` deben romper el freno (hoy solo `CAIDA`, `SIN_AVANCE`,
+`USUARIO`). Añadir la regla de QUIC: si el camino nuevo falla al validarse, volver al **último camino validado**. Memoria de subidas
+fallidas **por par de teléfonos** con espera creciente (Nearby se queda cayéndose en modelos donde la subida falla).
+
+**F7. Calendario y dos ejecutores (afecta B.4, A.7.3).** `DORMIDO` = toque y esperar con espera creciente y tope (hoy reenvía cada 60 s
+sin tope: recrea el zombi). Plazo por avance (3 × p90, 8–60 s), no fijo 15 s. Testigo, `unir` y `resultado` también en Kotlin con
+vectores de ESTADO (no solo números); `unir` conserva los fallos; la clave del diario incluye el ejecutor. Escenario 21 con el nativo
+y matando el proceso a mitad.
+
+**F8. «Juntar» y el receptor nativo (afecta B.4.3).** Antes de juntar: `NetBg.kt` y `NetOutbox.receiptOf` deben leer VARIOS ids por
+sobre (aviso y ✓✓ de cada uno con la app dormida). Sin eso, no se junta.
+
+**F9. Límites de Android que el diseño no respeta (afecta A.5 `abrir`, B.3.6, B.3.7, B.4.5 #10) [fuentes en REVISION_ADVERSA].**
+- Limitador GLOBAL de escaneo BLE (5 `startScan` / 30 s por app; al pasarse falla sin error) y A.2 no da por bueno «escaneo arrancado».
+- Abrir conexiones BLE **de una en una** (en paralelo → error 133); no escanear durante una transferencia; no abrir BLE + WD + LAN a la
+  vez (la radio de 2,4 GHz es compartida).
+- Cupo real de ~7 enlaces BLE por teléfono: B.3.7 debe partir de ahí (EDC).
+- Causa nueva `RADIO_APAGADA` explicada al usuario (desde fin de 2026 Nearby ya no enciende radios: no reintentar a ciegas).
+- Confirmar el TIPO del servicio en primer plano (si es `dataSync`: tope de 6 h/24 h en Android 15).
+- Toques FCM de prioridad alta sin notificación visible se degradan: limitar la escalera de B.4.3.
+
+**F10. Wi-Fi Direct (afecta fase 3, `jump.wd`) [sospecha fuerte por la literatura].** Un grupo a la vez en controladores de serie e
+IP fija del dueño (192.168.49.1): medir PRONTO si `jump.wd` es posible antes de diseñar sobre él.
+
+**F11. Migración (afecta D.3).** Durante las fases 1–4 cada mensaje tiene dos dueños (calendario en internet, mecanismos viejos en
+BLE/LAN): definir quién manda por mensaje (un solo dueño a la vez) y medir la sombra contra el RESULTADO (¿llegó? ¿cuánto tardó?), no
+contra lo que hace el código de hoy (que sabemos mal). Escenarios nuevos de la matriz C: los 7 de `REVISION_ADVERSA_29-11.md` §Huecos.

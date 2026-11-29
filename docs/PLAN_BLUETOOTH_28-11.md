@@ -8,6 +8,12 @@ hoy (rama NEXOCHAT, build 3166) y los diagnósticos reales de `docs/diagnosticos
 Marcas: **[confirmado]** = leído en el código; **[probable]** = deducido leyendo, falta reproducirlo en `tests/sim`;
 **[hipótesis]** = explica un diagnóstico pero hay que medirlo antes de darlo por cierto.
 
+> **AVISO 29-11:** antes de programar, leer `docs/REVISION_ADVERSA_29-11.md` y la sección F de `docs/CONTRATO_CAMINOS_28-11.md`.
+> Afecta a este plan: **S5 «LISTO con MTU 23 sin cortes» choca con A.2 del contrato** (MTU ≤ 50 → DEGRADADO) y no resuelve el bucle
+> real del 28-11 (mensaje largo a 100 B/s, «incompleto descartado» cada 10 s: el avance contaba el ACK de la radio); límites de Android
+> no contemplados: 5 `startScan`/30 s por app (falla sin error), conexiones BLE de una en una (en paralelo → 133), ~7 enlaces por
+> teléfono, no escanear durante una transferencia; y el puente que no abrió sesión (16:44) no está en el plan.
+
 ---
 
 ## 1. Alcance

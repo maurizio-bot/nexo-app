@@ -21,6 +21,17 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **29-11 madrugada México (Opus) — PARA LA SESIÓN DE FABLE: EMPEZAR AQUÍ.** (1) Leer `docs/REVISION_ADVERSA_29-11.md` (revisión adversaria
+  pedida por el dueño: el diseño de caminos NO resuelve 4 de los 5 fallos reales del 28-11 y el código de la fase 1 lo contradice en 8
+  puntos) y la **sección F** de `docs/CONTRATO_CAMINOS_28-11.md` (correcciones PROPUESTAS como opciones). El dueño quiere que Fable haga
+  **su propio análisis**: confirmar o rebatir cada punto con evidencia, reescribir las secciones afectadas del contrato y del plan BLE,
+  y solo entonces seguir programando (primero DIAGNÓSTICOS COMPLETOS: relés en pausa con tipo, texto del «no» y hasta cuándo).
+  (2) En la rama `ccr-fa8e247a-a5qzwi`, aún NO en NEXOCHAT hasta pasar la batería completa: guía de bienvenida con TOQUES (izquierda =
+  anterior; centro/derecha = siguiente, destello del lado tocado) y sin «Siguiente/Atrás» (pedido del dueño 29-11); burbujas juntas que
+  NO se unen si el otro contestó en esos 5 s (aunque su reloj vaya atrasado); aviso de Estados que salía tapado por la pantalla del
+  nombre. En NEXOCHAT [skip ci]: Agradecimientos que se abría DETRÁS de Ajustes (arreglado) y la **revisión global de capas**
+  (`tests/sim/capas_guard.js`, pedida por el dueño: en TODAS las pruebas, una pantalla que se abre tapada hace fallar la prueba).
+  Política con el correo ya publicada en gh-pages. Siguiente APK: todo lo anterior + lo que haga Fable.
 - **28-11 18:00 México (Opus) — APK 3178 PUBLICADA (CI verde).** Lleva: «Más sobre Nexbeat» (Ajustes → Seguridad y privacidad) con
   AGRADECIMIENTOS (21 nombres del dueño, `src/ui/about.js`), arranque con la imagen de meteoritos, correo nexbeatapp@gmail.com en
   `web/privacidad.html`, chat con fecha por día (gris), burbujas juntas ≤ 5 s (solo pantalla), deslizar der→izq = reenviar, mantener =
