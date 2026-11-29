@@ -50,7 +50,19 @@ class NetBgTest {
         assertNull(NetBg.open(ByteArray(32), v.getString("from"), v.getString("to"), v.getString("b64")), "otra pareja: no se abre")
     }
 
-    @Test fun idDeEventoComoJsonStringify() {
+    // Fase 1b (29-11, F8): un sobre juntado trae varios paquetes; cada uno con su id (aviso y ✓✓ de cada uno con la app dormida)
+    @Test fun sobreJuntadoDaCadaPaquete() {
+        val solo = JSONObject().put("t", 1).put("p", "{\"type\":\"chat\"}").put("n", "m1")
+        assertEquals(listOf("m1"), NetBg.partsOf(solo).map { it.optString("n") }, "sin pp: el propio sobre")
+        val pp = JSONArray().put(JSONObject().put("p", "a").put("n", "m1")).put(JSONObject().put("p", "{\"type\":\"ack\",\"msgId\":\"x9\"}")).put(JSONObject().put("p", "c").put("n", "m3")).put("basura").put(JSONObject().put("n", "sin-p"))
+        val parts = NetBg.partsOf(JSONObject().put("t", 1).put("pp", pp))
+        assertEquals(listOf("m1", "", "m3"), parts.map { it.optString("n") })
+        assertEquals("x9", com.nexo.ble.NetOutbox.receiptOf(parts[1].optString("p")), "la confirmación juntada se reconoce")
+        val muchos = JSONArray(); repeat(100) { muchos.put(JSONObject().put("p", "x").put("n", "m$it")) }
+        assertEquals(NetBg.JOIN_MAX, NetBg.partsOf(JSONObject().put("pp", muchos)).size, "tope")
+    }
+
+
         val v = vectors.getJSONArray("ids").getJSONObject(0)
         val tags = v.getJSONArray("tags"); val list = (0 until tags.length()).map { i -> val t = tags.getJSONArray(i); (0 until t.length()).map { t.getString(it) } }
         val ev = NetBg.event(Secp256k1.unhex(v.getString("sk")), 22242, list, v.getString("content"), v.getLong("created_at"))
