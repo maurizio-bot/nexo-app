@@ -284,6 +284,16 @@ caso('«despierta» al día: la PREGUNTA firmada del otro también lo dice (se e
   [['lpAck', M2, '00000003', 'ok', false, 159040], { [B]: ['state', 'awake', 'awakeAt'] }],
 ]));
 
+caso('aún no sé quién soy (la app acaba de reabrirse): la pregunta no pudo ir firmada, así que la ida y vuelta solo prueba que el otro vive; en cuanto se sabe mi NEXO ID se vuelve a preguntar, sin dejar de estar listo', '', [
+  [['sync', [cli(M2, B)], [], 1000], { [B]: ['state'] }],
+  [['lpAck', M2, '00000001', 'sinclave', true, 1060], { [B]: ['state', 'ready'] }],
+  [['setMy', 'nxaaaaaaaa', 1500], { [B]: ['state'] }],
+  [['tick', 1600], { [B]: ['state', 'ready'] }],
+  [['lpAck', M2, '00000002', 'ok', true, 1650], { [B]: ['state', 'ready', 'readySince'] }],
+  [['setMy', 'nxaaaaaaaa', 2000], {}],
+  [['tick', 2100], {}],
+]);
+
 // ───────────── se calcula lo esperado ─────────────
 const outCasos = casos.map((c) => {
   const f = new LinkFsm(c.my, 0);

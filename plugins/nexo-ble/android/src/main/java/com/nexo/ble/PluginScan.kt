@@ -35,6 +35,7 @@ internal fun NexoBlePlugin.setAdvertisingDataImpl(call: PluginCall) {
         return
     }
     nexoAdvertisingId = nexoId
+    try { LinkHost.setMy(nexoId, linkNow()) } catch (e: Throwable) { } // paso 2: la prueba de vida firma con mi NEXO ID (se guarda por proceso)
     val rk = call.getString("ridKey")
     if (rk != null && rk.length == 64 && rk.all { it in '0'..'9' || it in 'a'..'f' }) {
         ridKey = rk

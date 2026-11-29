@@ -166,7 +166,11 @@ class LinkFsm {
     return this._step(now);
   }
   btOn(now) { this.on = true; return []; }
-  setMy(nx) { this.my = normNx(nx); return this._changes(); }
+  setMy(nx) {
+    const was = this.my; this.my = normNx(nx);
+    if (!was && this.my) for (const p of this.peers.values()) if (p.keyless) { p.keyless = false; p.reprove = true; }
+    return this._changes();
+  }
   // La verdad entera de una vez (clientes y servidores que hay AHORA); lo que no viene, cayó. Igual que LinkFsm.sync.
   sync(clients, servers, now) {
     const want = new Map();

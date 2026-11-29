@@ -34,6 +34,9 @@ object LinkHost {
     }
 
     fun setMy(nx: String, now: Long) = out(fsm.setMy(nx), now)
+    /** Mi NEXO ID («» si nadie lo ha dicho aún en este proceso). Vive aquí, por proceso: una instancia nueva del plugin (la app
+     *  reabierta) tarda un momento en saberlo y entretanto ya hay preguntas que firmar y que contestar. */
+    fun my(): String = fsm.my()
     fun sync(clients: List<LinkFsm.In>, servers: List<LinkFsm.In>, now: Long) = out(fsm.sync(clients, servers, now), now)
     fun identified(mac: String, nx: String, now: Long) = out(fsm.identified(mac, nx, now), now)
     fun seen(nx: String, mac: String, rssi: Int, coded: Boolean, now: Long) = out(fsm.seen(nx, mac, rssi, coded, now), now)
@@ -77,7 +80,9 @@ object LinkHost {
         val p = LinkLp.read(json) ?: return null
         if (p.ack) {
             val to = fsm.lpTarget(mac, p.id) ?: return null
-            val chk = LinkLp.check(p, me, to, sign)
+            // Si aún no sé quién soy, mi pregunta no pudo decirlo ni ir firmada: la respuesta solo prueba que el otro vive (se
+            // vuelve a preguntar, ya firmado, en cuanto se sepa: LinkFsm.setMy). Nunca cuenta como «no probó ser él».
+            val chk = if (me.isBlank() && to.isNotEmpty()) LinkLp.Check.SIN_CLAVE else LinkLp.check(p, me, to, sign)
             val name = when (chk) { LinkLp.Check.OK -> "ok"; LinkLp.Check.SIN_CLAVE -> "sinclave"; LinkLp.Check.MALA -> "mala" }
             out(fsm.lpAck(mac, p.id, name, p.aw == 1 && chk != LinkLp.Check.MALA, now), now)
             return null

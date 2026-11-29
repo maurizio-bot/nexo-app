@@ -218,7 +218,7 @@ class NativePhone {
     else if (p.ack) {
       const now = Date.now(), to = this.linkFsm.lpTarget(mac, p.id);
       if (to == null) return;
-      const chk = LinkLp.check(p, me, to, sign);
+      const chk = (!me && to) ? 'SIN_CLAVE' : LinkLp.check(p, me, to, sign); // Kotlin LinkHost.lpRx: sin saber aún quién soy, solo prueba que vive
       this.stats.lpAcks = (this.stats.lpAcks || 0) + 1;
       this._linkOut(this.linkFsm.lpAck(mac, p.id, chk === 'OK' ? 'ok' : chk === 'SIN_CLAVE' ? 'sinclave' : 'mala', p.aw === 1 && chk !== 'MALA', now), now);
       return;

@@ -31,7 +31,7 @@ import org.json.JSONObject
 /**
  * 3254 (PRIORIDAD 1 del dueño, fase 1; #87): el Bluetooth del SERVICIO cuando no hay app en el proceso (NEXO volvió sola tras un
  * reinicio del teléfono, una actualización, un cierre del sistema o un toque FCM). Abre su propio servidor GATT (el mismo servicio y
- * características que el de la app) y lo que llega lo trata SinAppCore: buzón, ✓✓, aviso, pong y «quién soy». El anuncio lo pone
+ * características que el de la app) y lo que llega lo trata SinAppCore: buzón, ✓✓, aviso, prueba de vida y «quién soy». El anuncio lo pone
  * BleService con lo guardado (Saved: NEXO ID tal como lo anuncia la app y la clave del código rotativo, cifrados en reposo; el dueño
  * dijo sí a guardarla cifrada el 18-11; nunca se escribe en claro).
  *
@@ -368,7 +368,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         if (fresh) handler.postDelayed(run, 200) else run.run()
     }
 
-    // ---- envío (pong, tarjeta, confirmaciones): una notificación detrás de otra por enlace ----
+    // ---- envío (respuesta a la prueba de vida, tarjeta, confirmaciones): una notificación detrás de otra por enlace ----
     private fun enqueue(link: String, json: String): Boolean {
         if (SinAppLinks.isClient(link)) return links.send(link, json) // 3280: por un enlace que abrió el servicio se ESCRIBE (no se notifica)
         val size = ((mtu[link] ?: 23) - 3).coerceIn(20, 512)
@@ -426,7 +426,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                 if (!devices.containsKey(link)) devices[link] = device
                 hold(link, device)
                 // 3262 (HalfOpenPolicy): escribe sin estar suscrito (enlace que sobrevivió a nuestro reinicio): no se le puede contestar
-                // ni el pong ni el ✓✓ → se corta para que reconecte limpio (lo que mandó ya se guardó; lo reenvía si no vio el ✓✓)
+                // ni la respuesta a su prueba de vida ni el ✓✓ → se corta para que reconecte limpio (lo que mandó ya se guardó; lo reenvía si no vio el ✓✓)
                 if (halfOpen.onWrite(link, notifOn[link] == true, false, System.currentTimeMillis())) {
                     nlog(ctx, "WARN", "enlace a medias con $link (escribe sin estar suscrito): se corta para que reconecte limpio")
                     cut(link, device)

@@ -119,9 +119,12 @@ private fun linkSign(nx: String, fields: String): String? = try { ackKeys[nx]?.l
  *  dirección no se encola nada (la máquina lo sabrá con las tablas). */
 private fun NexoBlePlugin.linkSendLp(a: LinkFsm.Action.SendLp) {
     if (!gattClients.containsKey(a.mac) && !serverConnectedDevices.containsKey(a.mac)) return
-    val json = LinkHost.lpJson(a, nexoAdvertisingId ?: "", linkAwake()) { nx, f -> linkSign(nx, f) }
+    val json = LinkHost.lpJson(a, linkMe(), linkAwake()) { nx, f -> linkSign(nx, f) }
     sendChunkedOrSingle(a.mac, a.mac, json, true)
 }
+
+/** Mi NEXO ID: el que la app le dio a ESTA instancia del plugin o, si aún no (app recién reabierta), el que ya sabía el proceso. */
+private fun NexoBlePlugin.linkMe(): String = (nexoAdvertisingId ?: "").ifEmpty { LinkHost.my() }
 
 /** «Mi app está despierta» (`aw`): a la vista y su JS llamó al nativo hace poco (linkBeat). Una página colgada con la app delante
  *  cuenta como dormida. */
@@ -134,7 +137,7 @@ private fun NexoBlePlugin.linkAwake(): Boolean = !closedMode && !appInBackground
  */
 internal fun NexoBlePlugin.linkLpRx(macNorm: String, source: String, json: String) {
     try {
-        val me = nexoAdvertisingId ?: ""
+        val me = linkMe()
         val keysLoaded = ackKeys.isNotEmpty()
         val reply = if (closedMode) LinkLp.read(json)?.let { if (it.ack) null else LinkLp.answer(it, me, false, keysLoaded) { nx, f -> linkSign(nx, f) } }
         else {

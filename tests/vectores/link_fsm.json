@@ -697,6 +697,19 @@
     {"ev":["tick",159000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":165000},
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",false,159040],"emit":["nxbbbbbbbb"],"acts":[],"wake":174040,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":false,"awakeAt":159040}}}
    ]
+  },
+  {
+   "nombre": "aún no sé quién soy (la app acaba de reabrirse): la pregunta no pudo ir firmada, así que la ida y vuelta solo prueba que el otro vive; en cuanto se sabe mi NEXO ID se vuelve a preguntar, sin dejar de estar listo",
+   "my": "",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","sinclave",true,1060],"emit":["nxbbbbbbbb"],"acts":[],"wake":16060,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
+    {"ev":["setMy","nxaaaaaaaa",1500],"emit":[],"acts":[],"wake":16060,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",1600],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":7600,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000002","ok",true,1650],"emit":[],"acts":[],"wake":16650,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"readySince":1060}}},
+    {"ev":["setMy","nxaaaaaaaa",2000],"emit":[],"acts":[],"wake":16650},
+    {"ev":["tick",2100],"emit":[],"acts":[],"wake":16650}
+   ]
   }
  ]
 }

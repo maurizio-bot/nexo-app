@@ -330,7 +330,7 @@ class OutboxBle(
     /**
      * 3315 (paso 2): la app del que busca camino pregunta a sus vecinos «¿quién llega a X?» ('rq'); un puente con la app dormida no
      * contestaba y nunca se le elegía. Ahora el nativo contesta «yo, a 1 salto» ('rp', lo mismo que la app) si X tiene un enlace listo con
-     * él. Solo a quien es mi contacto (el 'rp' lleva mi NEXO ID: la misma regla que el pong y el «quién soy», decisión 12A) y con batería.
+     * él. Solo a quien es mi contacto (el 'rp' lleva mi NEXO ID: la misma regla que la prueba de vida y el «quién soy», decisión 12A) y con batería.
      * No sigue preguntando más allá (eso necesita la app): solo el último salto.
      */
     private fun onRq(mac: String, rq: Triple<String, String, String>) {

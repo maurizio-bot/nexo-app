@@ -6,7 +6,7 @@ package com.nexo.ble
  *
  * Cuando NEXO se cierra o se reinicia (la app, el proceso o el servidor GATT), un enlace que el OTRO teléfono abrió puede seguir vivo:
  * el otro sigue escribiendo por él convencido de que está suscrito a nuestras notificaciones, pero el servidor nuevo no tiene esa
- * suscripción (ni el MTU): recibimos lo suyo y no podemos contestarle nada (ni pong, ni ✓✓). Él nos ve «zombi» y tarda ~30 s en
+ * suscripción (ni el MTU): recibimos lo suyo y no podemos contestarle nada (ni la respuesta a su prueba de vida, ni ✓✓). Él nos ve «zombi» y tarda ~30 s en
  * cortar por su cuenta. Un cliente NEXO sano se suscribe SIEMPRE antes de escribir (PluginGatt: MTU → notificaciones → cola), así que
  * «escribe y sigue sin suscribirse pasado un margen» = a medias: se corta para que reconecte limpio (1–3 s).
  *

@@ -280,7 +280,14 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     @Synchronized fun btOn(now: Long): List<Action> { btOn = true; return emptyList() }
 
     /** Mi NEXO ID (la app lo dice al arrancar; hasta entonces, vacío). Cambia qué enlace manda cuando hay dos iguales. */
-    @Synchronized fun setMy(nx: String): List<Action> { my = normNx(nx); return changes() }
+    @Synchronized fun setMy(nx: String): List<Action> {
+        val was = my; my = normNx(nx)
+        // hasta ahora no se sabía quién soy: lo que se verificó así no pudo ir firmado → se vuelve a preguntar (en el siguiente repaso)
+        if (was.isEmpty() && my.isNotEmpty()) for (p in peers.values) if (p.keyless) { p.keyless = false; p.reprove = true }
+        return changes()
+    }
+    /** Mi NEXO ID tal como lo sabe la máquina («» si aún no). */
+    @Synchronized fun my(): String = my
 
     /**
      * La verdad entera de una vez: TODOS los enlaces de cliente y de servidor que hay ahora. PORQUÉ: los enlaces se abren y se cierran

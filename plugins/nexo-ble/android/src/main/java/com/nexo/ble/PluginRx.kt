@@ -157,9 +157,6 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
             // solo contestaba con la app detrás: una app dormida ya no parece un enlace muerto.
             val isLp = LinkLp.looksLike(extraction.json)
             if (isLp) linkLpRx(macNorm, source, extraction.json)
-            // retainUntilConsumed=true: si el JS aún no escucha (app recién abierta, WebView
-            // recargando), Capacitor guarda el mensaje y lo entrega al registrarse el listener.
-            // Sin esto Capacitor lo DESCARTA (Plugin.notifyListeners) y el mensaje se perdía.
             // 3A (23-11): el reto de la bandeja del otro lo contesta siempre el nativo (app abierta, dormida o cerrada), con la firma de pareja
             if (extraction.json.length < 400 && extraction.json.contains("\"type\":\"oc\"")) nativeChallenge(deviceId, extraction.json)
             // 3269 (fase 3): con la app dormida o cerrada, lo pendiente de la bandeja de salida sale también por este enlace si es de su contacto
@@ -171,6 +168,9 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
             // segundo plano, dormida o cerrada, el nativo contesta «quién soy» a quien lo pregunta (ver nativeKx)
             if ((appInBackground || closedMode) && extraction.json.length < 6000 && extraction.json.contains("\"type\":\"kx\"") && extraction.json.contains("\"rq\":1") && kxFromContact(extraction.json)) nativeKx(deviceId)
             if (!piped && !closedMode && !isLp) backgroundNotify(extraction.json, deviceId)
+            // retainUntilConsumed=true: si el JS aún no escucha (app recién abierta, WebView
+            // recargando), Capacitor guarda el mensaje y lo entrega al registrarse el listener.
+            // Sin esto Capacitor lo DESCARTA (Plugin.notifyListeners) y el mensaje se perdía.
             if (piped || isLp) Unit
             else if (closedMode) closedReceive(deviceId, extraction.json)
             else notifyListeners("onPayloadReceived", JSObject()
