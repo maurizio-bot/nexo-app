@@ -21,6 +21,18 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **29-11 02:15 México — EMPEZAR AQUÍ (sesión nueva, Fable; el dueño aprobó este plan).** APK **3179 en verde y publicada**. En la
+  rama **`ccr-30eae412-8ycppp`** (NO en NEXOCHAT, sin APK): DOC2, avance de la carga de estados y colores de la web (viñetas de abajo).
+  **Primero: `git fetch origin ccr-30eae412-8ycppp` y trabajar encima de ella.** Orden: (1) BASE LIMPIA: batería completa
+  (`tests/sim/build.sh wip`, `node tests/sim/ci.js tests/sim/builds/wip`, `gradle test` en `tests/kotlin`) SIN recompilar `builds/wip`
+  mientras corre (la de la 01:00 quedó mezclada por eso: no vale). Fallos vistos en ella, a comprobar: «guía de bienvenida la primera
+  vez» (`welcome.js`: sola pasaba; puede ser por el DOC2 —batería tras la guía, `_askBgWhenUseful(fresh, first)` en `main_chats.js`—) y
+  «archivo grande que sigue donde iba» (3007); `run.js` falla IGUAL con la versión anterior (no es del DOC2: revisar aparte).
+  (2) Seguir `docs/PLAN_NOCHE_29-11.md` tal cual (análisis propio → `docs/REVISION_FABLE_29-11.md`, sección F del contrato, programar
+  en su orden: diagnósticos completos, relés en pausa, «dónde leo», puente «relé desconocido», fotos en alta calidad, dormido).
+  (3) Corte 04:45; subir UNA APK a NEXOCHAT a más tardar 05:15 con DOC2 + estados + lo terminado (NOVEDADES.md ya tiene el bloque del
+  DOC2: añadirle lo nuevo, ≤ 500 caracteres); ~06:45 revisar el CI; dejar al dueño 3–5 pruebas y sus decisiones. Si la hora ya no da
+  para ese reloj, recorrerlo con sentido común (el dueño despierta ~07:00; mejor menos y en verde).
 - **29-11 ~01:30 México (Opus) — DOC2 «PRIMEROS 10 MINUTOS» IMPLEMENTADO** (privado `negocio/DOC2_PRIMEROS_10_MINUTOS.md`, estados al día).
   Nuevo `src/ui/primeros.js` + prueba `tests/sim/primeros.js` (en ci.js): portada antes de cualquier diálogo (Bluetooth al tocar
   «Empezar»; los avisos YA NO van en `initializeBLE`: se piden tras el 1.er mensaje), nombre vacío, sin guía larga la 1.ª vez (sigue en
