@@ -48,7 +48,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
     `PluginRx.quickScanForNexoId` arranca escaneos que nadie cuenta; el deseo a la vista con Full Jitter escanea más que hoy
     (~110/h frente a ~66/h): usar espera entre la mitad y el total; no hay «pausa» para la cámara (cancelar y volver a pedir).
     Del que hizo la memoria: S6 no llega a ≤ 3 intentos con BASE 1 s (caben 4); S13 da 7–8 intentos según el azar.
-  - **Siguen:** cerrar el paso 2 → paso 3 (reconector único + memoria + tope + un enlace por contacto + envíos por contacto) →
+  - **Siguen:** paso 3 (reconector único + memoria + tope + un enlace por contacto + envíos por contacto) →
     paso 4 (escáner) → paso 5 (`ClientGattHub`, app cerrada = misma máquina) → paso 6 (restos, medidas, documentos) → batería
     completa + Kotlin + tipos → `NOVEDADES.md` → UNA subida a NEXOCHAT. Método que funcionó: un ayudante por paso (uno tras otro,
     comparten archivos) y, al cerrar cada paso, una segunda lectura del Kotlin que aquí no se puede probar en un teléfono.

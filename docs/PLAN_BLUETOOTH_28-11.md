@@ -675,6 +675,15 @@ Pruebas: S1, S9, S5, S22; vectores de estado; para el dueño: abrir/cerrar la ap
 > **Para el paso 3:** `EN_PAUSA`/`CONGELADO` y `LinkMemory` se enganchan donde hoy la máquina emite `Cut` (motivos `medio_muerto`,
 > `sin_respuesta`) y donde apunta `identidad`; quitar `_attemptAutoReconnect`, `startAutoReconnect`, `_lastPongTime` y el síntoma «zombi»
 > (→ «congelado»). Pruebas: `lpvida.js` (S2, S3, S8, S11, S14, S20, S23, VUELTA, DEDUP), `linkvista.js` V9–V15, `linkvec.js`.
+> **Cabos que dejó el paso 2 (del informe del ayudante; mirarlos en los pasos 3 y 5):** (a) `BleSinApp` no llama a `LinkHost.setMy`: en un
+> proceso arrancado sin la app, el nativo no sabe su NEXO ID hasta que el JS lo dice (contesta anónimo y el otro, si tiene clave, apunta
+> `identidad` 30 s; se arregla con nuestra siguiente pregunta firmada). (b) `linkArm` usa `Handler.postDelayed` (tiempo de CPU despierta):
+> con el teléfono dormido el despertador se retrasa; por eso `getLinkSnapshot` llama a `linkTick()`. (c) Si el cliente aún negocia MTU, el
+> `lp` va a `pendingMessageQueue` y sale después sin prioridad. (d) Con solo papel servidor, `cutBothRoles` no avisa con motivo (la app lo
+> recibe por `lostWhy`). (e) El nativo simulado nunca llama a `seen` (el Kotlin sí, desde el escaneo): `near`/`seenAt` no se ejercitan en
+> el simulador y el paso 3 los necesita. (f) S20 mide 27 s con tope 30 (15 + 6 + 6): en un CI cargado el margen es de 3 s. (g) Para
+> contrapruebas del paso 2: build `75b78928` + `NEXO_SIM_KPASO1=1` (nativo simulado de antes del paso 2); el mock tiene `setProcFrozen`
+> (proceso entero congelado; `setFrozen` es solo el JS), `linkLog` y `stats.lpOut/lpAcks/linkCuts`.
 Kotlin: `lp`/`lpa` con `aw`, `LISTO` solo verificado, `T_QUIET`/`LP_FAILS`, medio muerto, reloj que salta.
 JS: **se quitan** el vigilante de pings entero (`_pingDevice`, `_pendingPings`, `_pingFailCount`, `_pingInFlight`, `_supervisorStates`
 de Bluetooth, `_unverified`, el pong JS en `ble_receive.js` 368–388), `_forceDisconnectAndReconnect` (el medio muerto lo corta el
