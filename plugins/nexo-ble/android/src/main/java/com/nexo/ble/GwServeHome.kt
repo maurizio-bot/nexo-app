@@ -21,5 +21,5 @@ internal fun gwServeFor(me: () -> String, link: OutboxBle.Link, relayOk: () -> B
             }
         }
     },
-    known = { NetBgHome.peek()?.myReads() ?: emptyList() }, // 29-11 (contrato G.3): mi lista de relés (abiertos o no)
+    known = { NetBgHome.peek()?.allRelays() ?: emptyList() }, // 29-11 (contrato G.3): mi lista de relés (abiertos o no)
 )

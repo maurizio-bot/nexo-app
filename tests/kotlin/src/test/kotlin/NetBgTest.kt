@@ -62,6 +62,15 @@ class NetBgTest {
         assertEquals(NetBg.JOIN_MAX, NetBg.partsOf(JSONObject().put("pp", muchos)).size, "tope")
     }
 
+    // Fase 1b (29-11, G.2): con datos móviles el nativo anuncia solo los relés que escucha de verdad (como la app); con Wi-Fi, todos
+    @Test fun anunciaDondeEscuchaDeVerdad() {
+        val all = listOf("wss://a", "wss://b", "wss://c", "wss://d")
+        assertEquals(all, NetBg.myReadsOf(false, all, listOf("wss://a", "wss://b")), "Wi-Fi: todos")
+        assertEquals(listOf("wss://a", "wss://c"), NetBg.myReadsOf(true, all, listOf("wss://a", "wss://c")), "datos: los 2 escuchados")
+        assertEquals(all, NetBg.myReadsOf(true, all, emptyList()), "datos y aún sin saber cuáles: todos (como antes)")
+        assertEquals(listOf("wss://a"), NetBg.myReadsOf(true, all, listOf("wss://a", "wss://x")), "nunca uno que no es de mi lista")
+    }
+
     @Test fun idDeEventoComoJsonStringify() {
         val v = vectors.getJSONArray("ids").getJSONObject(0)
         val tags = v.getJSONArray("tags"); val list = (0 until tags.length()).map { i -> val t = tags.getJSONArray(i); (0 until t.length()).map { t.getString(it) } }

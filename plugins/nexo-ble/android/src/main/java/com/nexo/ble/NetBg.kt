@@ -78,6 +78,9 @@ class NetBg(
     class ListenPlan(val listen: List<Int>, val park: List<Int>)
 
     companion object {
+        /** Fase 1b (29-11): dónde digo que leo: con datos móviles, solo los que escucho de verdad; con Wi-Fi (o sin saber cuáles), todos. */
+        fun myReadsOf(cell: Boolean, all: List<String>, listening: List<String>): List<String> =
+            if (cell && listening.isNotEmpty()) listening.filter { it in all }.take(RelayPolicy.LECTURAS_MAX) else all
         /** Fase 1b (29-11): los paquetes de un sobre abierto: el propio sobre o, si viene juntado (`pp`), cada uno ({p, n, …}); 40 como mucho. */
         const val JOIN_MAX = 40
         fun partsOf(o: JSONObject): List<JSONObject> {
@@ -320,7 +323,13 @@ class NetBg(
         RelayPolicy.merge(m, null, System.currentTimeMillis())
     }
     // Fase 1: los relés donde escucho (todos los de la lista: los mismos que la app); van en mi saludo cifrado (lr)
-    fun myReads(): List<String> = synchronized(lock) { relays.keys.toList().take(RelayPolicy.LECTURAS_MAX) }
+    // Fase 1b (29-11, contrato G.2 / A.7 «una sola lista»): con datos móviles este nativo escucha solo 2 relés (listenPlan) pero anunciaba
+    // TODOS los de la lista; la app anuncia solo donde escucha. Dos listas distintas = el otro publicaba donde nadie leía. Ahora anuncia
+    // lo que de verdad escucha (como la app).
+    fun myReads(): List<String> = myReadsOf(cell, allRelays(), listening)
+    /** Todos los relés de mi lista, se escuchen ahora o no (el puente acepta abrir sesión con cualquiera de ellos). */
+    fun allRelays(): List<String> = synchronized(lock) { relays.keys.toList().take(RelayPolicy.LECTURAS_MAX) }
+    @Volatile private var listening: List<String> = emptyList()
     // Fase 1: dónde lee un contacto (null = no lo sé), solo con relés que conozco
     private fun readsOf(nx: String): List<String>? {
         val p = synchronized(peerReads) { peerReads[nx] } ?: return null
@@ -574,6 +583,7 @@ class NetBg(
                 if (changed || (!c && r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
+            listening = plan.listen.map { list[it].url }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
