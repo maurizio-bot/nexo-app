@@ -19,12 +19,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Primeros minutos más fáciles: una portada que explica cada permiso, sin pantallas de más.
+- Primeros minutos más fáciles: una portada explica cada permiso.
 - Si un amigo te invita con su enlace, un toque y ya están hablando.
-- Foto de perfil en alta calidad: tócala para verla grande y nítida.
-- Estados: ahora ves cuánto falta por cargar y puedes reintentar.
-- Internet: los mensajes y las palomitas ya no se quedan esperando horas si un servidor rechaza un archivo.
-- Sin internet propio, pasar por el de un amigo cercano conecta mejor.
+- Foto de perfil en alta calidad: tócala para verla grande.
+- Estados: ves cuánto falta por cargar y puedes reintentar.
+- Internet: mensajes y palomitas ya no esperan horas si un servidor rechaza un archivo.
+- Menos envíos repetidos: gasta menos datos y batería.
+- Sin internet propio, pasar por el de un amigo conecta mejor.
 </es-419>
 <!-- /APK -->
 

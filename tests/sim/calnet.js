@@ -5,7 +5,7 @@
 //  C1  un mensaje que un relé aceptó (✓ GUARDADO) no se vuelve a subir aunque se pida 6 veces más (cada «envío» se resuelve sin mandar nada);
 //  C2  lo que no es un mensaje (una confirmación ✓✓) no pasa por la compuerta; el mismo id a OTRO contacto (grupo) es otro mensaje;
 //  C3  tras su ✓✓ tampoco se sube más;
-//  C4  causa APP: aparece con su app abierta (saludo) y lleva ≥ 8 s guardado sin ✓✓: UN sobre nuevo; con otro saludo, ninguno más;
+//  C4  causa APP: aparece con su app abierta (saludo) y lleva ≥ 8 s guardado sin ✓✓: UN sobre nuevo, sin toque FCM (está despierto); con otro saludo, ninguno más;
 //      el saludo de su parte nativa no cuenta;
 //  C5  causa LISTA_NUEVA: anuncia que ya no lee donde quedó: se sube donde lee ahora;
 //  C6  causa RELE_PERDIO (F3): a los 10 min se pide por id; si el relé lo tiene, nada; si lo perdió, sale otra vez;
@@ -38,7 +38,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const nuevo = async (state) => {
     const net = new NetLink({ localNexoId: A, getBLEContacts: () => contacts, _onNetPayload: () => {} });
     if (state) net.state = state;
-    net._saveState = () => {}; net._wake = () => {}; net._hello = () => {}; net._helloAll = () => {};
+    net._saveState = () => {}; net._wk = 0; net._wake = () => { net._wk++; }; net._hello = () => {}; net._helloAll = () => {};
     [B, C].forEach((id) => net.pairs.set(id, { pub: 'PK-' + id, kraw, aes }));
     net._connect(R0); net._connect(R1);
     for (let i = 0; i < 100 && [...net.relays.values()].filter((x) => x.open).length < 2; i++) await sleep(50);
@@ -76,12 +76,14 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   viejo(B, 'm2', 9000);
   x = await cuenta(async () => { net._deliver(B, { h: 1, r: 1, t: Date.now(), w: 0 }); await sleep(200); });
   const nativo = x.n;                                   // saludo de su parte nativa: nada
+  const wk0 = net._wk;
   x = await cuenta(async () => { net._deliver(B, { h: 1, t: Date.now(), w: 1 }); await sleep(300); });
   const app = x.n;
+  const toques = net._wk - wk0;                         // acaba de saludar: está despierto, el sobre nuevo va SIN toque FCM
   viejo(B, 'm2', 9000);
   x = await cuenta(async () => { net._deliver(B, { h: 1, t: Date.now() + 1, w: 1 }); await sleep(300); });
-  r.C4_datos = { pronto, nativo, app, otra: x.n };
-  r.C4 = pronto === 0 && nativo === 0 && app === 1 && x.n === 0 && estado(B, 'm2') === 'GUARDADO';
+  r.C4_datos = { pronto, nativo, app, otra: x.n, toques };
+  r.C4 = pronto === 0 && nativo === 0 && app === 1 && toques === 0 && x.n === 0 && estado(B, 'm2') === 'GUARDADO';
 
   // C5
   net._deliver(B, { h: 1, t: Date.now() + 2, w: 1, lr: [R0], lv: 1 });

@@ -95,7 +95,7 @@ export const netCal = {
     if (!ids.length) return 0;
     this._calStats.causas.APP = (this._calStats.causas.APP || 0) + ids.length;
     console.log('[RUTA] ' + nx + ' está con la app abierta y tiene ' + ids.length + ' mensaje(s) guardado(s) sin ✓✓: un envío más de cada uno'); // i18n-ok: registro
-    ids.forEach(function(k) { self._calResend(k); });
+    ids.forEach(function(k) { self._calResend(k, true); });   // acaba de saludar: está despierto, sin toque FCM
     return ids.length;
   },
   // Anunció una lista de lectura nueva: lo guardado en un relé que ya no lee se vuelve a subir donde sí lee
@@ -111,10 +111,10 @@ export const netCal = {
     if (n) console.log('[RUTA] ' + nx + ' ya no lee donde quedaron ' + n + ' mensaje(s) guardado(s): se suben donde lee ahora'); // i18n-ok: registro
     return n;
   },
-  _calResend(k) {
+  _calResend(k, sinToque) {
     var self = this, r = this._cal().get(k), x = this._calX.get(k);
     if (!r || !x || typeof x.p !== 'string') return;   // sin el paquete (muy largo o de antes de reiniciar): lo sube quien lo tenga pendiente
-    setTimeout(function() { try { self.send(r.nx, x.p, { solo: true }).catch(function() {}); } catch (e) {} }, 50);
+    setTimeout(function() { try { self.send(r.nx, x.p, sinToque ? { solo: true, noWake: true } : { solo: true }).catch(function() {}); } catch (e) {} }, 50);
   },
   // F3 (contrato §F/§G): lo GUARDADO sin ✓✓ se comprueba pidiéndolo por id a los relés que él lee (10 min, 1 h, 6 h). Si ninguno lo
   // tiene, el relé lo perdió: sale otra vez. Lo llama el latido (tick); una comprobación a la vez.

@@ -73,7 +73,7 @@ const { importSrc } = require('./srcmod');
   } else r.tope_sin_token_pero_sale = false;
   // 6) Lo que no entra ni sin token se sigue rechazando (NET_TOO_BIG) sin publicar nada, como antes
   let code = null; published = [];
-  try { await net.send(NX, mk(46000)); } catch (err) { code = err && err.code; }
+  try { await net.send(NX, mk(46000).replace('"m3"', '"m4"')); } /* fase 1b: otro id; el m3 ya quedó guardado y el calendario no lo sube dos veces */ catch (err) { code = err && err.code; }
   r.demasiado_grande_sigue_rechazado = code === 'NET_TOO_BIG' && published.length === 0;
   // 7) El que recibe guarda el token de CUALQUIER sobre (no solo del saludo) y lo persiste para después
   net.state.peerFcm = {};

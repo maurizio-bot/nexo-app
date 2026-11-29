@@ -149,7 +149,7 @@ const kb = (n) => Math.round(n / 1024);
   biA._resendPendingMessages = function (nx) { if (String(nx).toLowerCase() === idB) resends++; return origResend.apply(this, arguments); };
   const netSends = new Map();
   const origNetSend = net(A).send;
-  net(A).send = function (nx, content) { const m = /"msgId":"([^"]+)"/.exec(String(content || '')); if (m && /"type":"chat"/.test(String(content))) netSends.set(m[1], (netSends.get(m[1]) || 0) + 1); return origNetSend.apply(this, arguments); };
+  net(A).send = function (nx, content, o) { if (o && o.solo) return origNetSend.apply(this, arguments); /* fase 1b: «juntar» vuelve a entrar con solo:true para el mismo envío; no es otro envío */ const m = /"msgId":"([^"]+)"/.exec(String(content || '')); if (m && /"type":"chat"/.test(String(content))) netSends.set(m[1], (netSends.get(m[1]) || 0) + 1); return origNetSend.apply(this, arguments); };
   let armF = null, armT = null;
   const origSendFile = biA.sendFile;
   // El 'rt' llega en cuanto el mensaje ya está guardado en el chat (lo que lee el reenvío de pendientes), dentro del margen de 0,5 s

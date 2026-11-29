@@ -35,7 +35,10 @@ const ej = { diagnosticos: [
   fs.writeFileSync(tmp, JSON.stringify(ej));
   try {
     const o1 = execFileSync('node', [path.join(__dirname, 'diag_stats.js'), tmp], { encoding: 'utf8' });
-    const o2 = execFileSync('node', [path.join(__dirname, 'diag_stats.js')], { encoding: 'utf8' });
+    // 29-11: el registro real pasó al repo PRIVADO (lleva NEXO ID y horas de personas): en el CI no está (CI 3180 falló por esto).
+    // Si está clonado al lado se prueba también sobre él; si no, basta el ejemplo.
+    const real = path.join(__dirname, '../../../nexo-private/diagnosticos/diagnosticos.json');
+    const o2 = fs.existsSync(real) ? execFileSync('node', [path.join(__dirname, 'diag_stats.js')], { encoding: 'utf8' }) : o1;
     r.T6 = /TENDENCIA/.test(o1) && /2026-11-20: 3 \/ 4 = 0\.75 · app 1 \/ externos 1 \/ sin clasificar 1/.test(o1) && /Por hora del día/.test(o1) && /TENDENCIA/.test(o2);
     r.T6_muestra = o1.split('TENDENCIA')[1].split('\n').slice(0, 12).join(' | ').slice(0, 600);
   } finally { try { fs.unlinkSync(tmp); } catch (e) {} }

@@ -558,7 +558,7 @@ export class NetLink {
       calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;
       pubR.then(function() { selfR._repub.guardado(nx, content, rdia); }, function() {});
-      if (nidR) pubR.then(function() { selfR._wake(nx, selfR._isCallOffer(content)); }, function() {});
+      if (nidR && !(opts && opts.noWake)) pubR.then(function() { selfR._wake(nx, selfR._isCallOffer(content)); }, function() {}); // noWake: reenvío a quien acaba de saludar (está despierto; el toque gastaría su cupo)
       return pubR;
     }
     // Fase 1b (29-11, contrato B.4.3 «juntar»): textos y confirmaciones al mismo contacto que salen a la vez van en UN sobre
@@ -611,7 +611,7 @@ export class NetLink {
     // arriba). M1 (auditoría 28-10): pedir el «toque» SOLO por un mensaje nuevo de verdad (nid: texto nuevo o primer
     // trozo de un archivo) — NUNCA por cada trozo/ack/control; un archivo grande serían miles de toques = cuota de FCM
     // agotada (tumbaría el propio #87) y batería del par. El throttle por par (en _wake) cubre además las ráfagas.
-    if (!(opts && opts.hello) && nid) { var self = this; pub.then(function() { self._wake(nx, callOffer); }, function() {}); }
+    if (!(opts && opts.hello) && nid && !(opts && opts.noWake)) { var self = this; pub.then(function() { self._wake(nx, callOffer); }, function() {}); }
     return pub;
   }
 
