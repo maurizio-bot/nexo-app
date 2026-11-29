@@ -33,7 +33,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   de enlaces listos por motivo (repetido, tope, medio muerto, la app, cámara), segundos con enlace repetido y escaneos pedidos por
   la app (total y máximo en 30 s). Sale en el diagnóstico, bloque **«Bluetooth de hoy:»**; se guarda 14 días (`nexo_bt_base`).
   Ganchos: `_setDeviceState`, `_safeNativeCall` (`startScan`), los 5 sitios que cortan y el ciclo del vigilante.
-  Prueba nueva `pongclave.js` (con contraprueba de la clave cruda) + 14 cercanas en verde. BATERIA_PENDIENTE
+  Prueba nueva `pongclave.js` (con contraprueba de la clave cruda) + 14 cercanas en verde. **Batería completa local del paso 0 (terminó 29-11 08:45): en verde salvo `fotocalidad.js` y `estadovideo.js`, las dos que fallan solo en este contenedor (en el CI 3181 pasan).**
   **CI 3181** (APK de las 06:23 con la fase 1b): **EN VERDE**, terminó 29-11 08:00 México (pruebas Kotlin y simulador completas, APK firmada y publicada, paquete de tienda subido).
   **Al comparar pasos:** pedir al dueño un diagnóstico tras un día de uso normal con la APK que lleve el paso 0 y guardar su bloque
   «Bluetooth de hoy» como referencia (reconexiones/min, cortes, repetido, escaneos) antes de instalar la del paso 1.
