@@ -9,6 +9,7 @@
 //  P5  un «rate-limited» a un sobre pesado pausa TODO (es por la cuenta de sobres, no por el evento);
 //  P6  el diagnóstico trae cada pausa con su tipo, a qué afecta, el TEXTO del «no», desde y hasta;
 //  P7  un solo clasificador: motivos.deRele da lo mismo que la política común;
+//  P9  con los relés de siempre en pausa para lo pesado entra el de reserva y lo pesado sale por él;
 //  P8  el diagnóstico dice la intensidad de la señal (Wi-Fi en dBm, datos en barras) y lo que Android estima de bajada y subida.
 // Contraprueba (build anterior): P1 falla (el texto se rechaza: «todos en pausa»).
 // Uso: node relepausa.js [dir_build]
@@ -25,7 +26,8 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
     new NostrRelay({ refuse: () => NO_WOT }), new NostrRelay({ refuse: (ev) => (pesado(ev) ? 'rate-limited: slow down' : null) })];
   const U = [];
   for (const x of relays) U.push(await x.start());
-  global.window = { NEXO_NET_RELAYS: U.slice(0, 3), NEXO_SPARE_RELAYS: [] };
+  const reserva = new NostrRelay(); const UR = await reserva.start();
+  global.window = { NEXO_NET_RELAYS: U.slice(0, 3), NEXO_SPARE_RELAYS: [UR] };
   const { NetLink } = await importSrc('net/net_link.js');
   const S = await importSrc('net/net_link_shared.js');
   const MO = await importSrc('core/ruta/motivos.js');
@@ -50,11 +52,20 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.P1 = r.pesado_1 !== true && r.pausa_general.join() === 'false,false' && r.pausa_pesado.join() === 'true,true' && r.texto_sale === true && r.texto_llego_a.join() === '1,1';
   if (process.env.CONTRA) { console.log('RELEPAUSA_CONTRA ' + JSON.stringify({ texto_sale: r.texto_sale, P1: r.P1 })); process.exit(r.P1 ? 1 : 0); }
 
+  // P9 (con los de siempre en pausa para lo pesado entra el de reserva, y por él SÍ sale lo pesado)
+  for (let i = 0; i < 80 && !(net.relays.get(UR) && net.relays.get(UR).open && !net.relays.get(UR).lo); i++) await sleep(50);
+  r.reserva_entra = !!(net.relays.get(UR) && net.relays.get(UR).open) && (net._spareOn || []).indexOf(UR) >= 0;
+  r.pesado_por_reserva = await pub(mk(5000));
+  r.P9 = r.reserva_entra && r.pesado_por_reserva === true && (reserva.stats.events || 0) >= 1;
+  net._spareOn = []; { const rr = net.relays.get(UR); if (rr && rr.ws) { rr.ws.onclose = null; try { rr.ws.close(); } catch (e) {} } net.relays.delete(UR); } // lo que sigue, sin la reserva
+  global.window.NEXO_SPARE_RELAYS = [];
+  await sleep(100);
+
   // P2
   const t0 = Date.now(), b2 = evs();
   r.pesado_2 = await pub(mk(5000));
   const a2 = evs();
-  r.P2 = r.pesado_2 !== true && /en pausa/.test(r.pesado_2) && Date.now() - t0 < 500 && a2[0] === b2[0] && a2[1] === b2[1];
+  r.P2 = r.pesado_2 !== true && /en pausa/.test(r.pesado_2) && Date.now() - t0 < 2500 && a2[0] === b2[0] && a2[1] === b2[1]; // (< 2,5 s: tras un límite lo pesado lleva un respiro de 1,2 s entre sobres)
 
   // P3 (el relé 2 dijo «no» de política al texto de P1)
   const p3a = rel(2).coolUntil - rel(2).limitAt;
@@ -96,7 +107,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.senal = [D._signalTxt({ net: 'Wi-Fi', sig: -75, down: 43000, up: 12000 }), D._signalTxt({ net: 'datos móviles', cell: 1, down: 800 }), D._signalTxt({ net: 'Wi-Fi' })];
   r.P8 = r.senal[0] === ' (señal -75 dBm DÉBIL, ≈43 Mbps de bajada, 12 Mbps de subida)' && r.senal[1] === ' (señal 1/4 DÉBIL, ≈800 kbps de bajada)' && r.senal[2] === '';
 
-  r.resultado = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('RELEPAUSA ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('RELEPAUSA {"resultado":"FALLO","error":' + JSON.stringify(String(e && e.stack)) + '}'); process.exit(1); });

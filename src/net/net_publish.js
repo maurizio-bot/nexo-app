@@ -163,6 +163,7 @@ export const netPublish = {
       if (!sb || sb.rafaga) return;
       r.bulkLim = { kind: sb.kind, n: sb.n, at: sb.at, hasta: sb.hasta, msg: txt }; this._limitAt = now;
       console.log('[NET] Relé ' + _relayHost(url) + ' no acepta un sobre PESADO («' + txt.substring(0, 90) + '»): en pausa ' + Math.round((sb.hasta - now) / 1000) + ' s solo para lo pesado (' + sb.n + '.ª vez); los textos y las confirmaciones siguen saliendo por él'); // i18n-ok: registro
+      try { if (typeof this._spareCheck === 'function') this._spareCheck(); } catch (e) {} // que entre una reserva para lo pesado
       return;
     }
     var st = anotarLimite(r.limitKind ? { kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil } : null, msg, now);

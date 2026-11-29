@@ -143,7 +143,7 @@ export const netRelays = {
   _spareCheck() {
     var self = this, pool = self._sparePool(); if (!pool.length) return;
     var base = self._baseRelayUrls(); self._spareOn = self._spareOn || [];
-    var nowS = Date.now(), cool = function(r) { return typeof self.relayCooling === 'function' && self.relayCooling(r, nowS); }; // 3348: en pausa para publicar = caído para esto
+    var nowS = Date.now(), cool = function(r) { return typeof self.relayCooling === 'function' && self.relayCooling(r, nowS, true); }; // 3348: en pausa para publicar = caído para esto; 29-11: también si solo está en pausa para lo PESADO (que entre una reserva para los archivos)
     var isDown = function(u) { var r = self.relays.get(u); return !!(r && ((!r.open && ((r.fails || 0) >= RELAY_DEAD_FAILS || r._sidelined)) || cool(r))); };
     var want = Math.min(RELAY_TARGET_OPEN, base.length);
     var healthy = base.concat(self._spareOn).filter(function(u) { return !isDown(u); }).length;
