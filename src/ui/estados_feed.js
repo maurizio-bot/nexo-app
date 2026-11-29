@@ -157,8 +157,21 @@ function _load(sl) {
   d.loaded = true;
   var tok = ++d.tok, it = d.it;
   if (!it.big) { _mk(sl, it.img || it.vid || it.aud); return; }
+  // 29-11 (dueño: con mala señal «no sé si está cargando o no»): avance de verdad (trozos bajados → % y barra), los segundos que
+  // van corriendo (se ve que sigue vivo) y por dónde viene; si falla, se reintenta con un toque.
   var ph = document.createElement('div'); ph.className = 'nx-est-loading';
-  ph.textContent = '⏳ ' + t('est_loading', 'Cargando…') + ' (' + Math.round(it.big.size / 1024) + ' KB)';
+  var kb = Math.round(it.big.size / 1024);
+  ph.innerHTML = '<div class="nx-est-lt"></div><div class="nx-est-bar"><i></i></div><div class="nx-est-ls"></div>';
+  ph._t0 = Date.now(); ph._pct = 0; ph._via = '';
+  ph._paint = function() {
+    var s = Math.round((Date.now() - ph._t0) / 1000), pct = ph._pct;
+    ph.querySelector('.nx-est-lt').textContent = '⏳ ' + t('est_loading', 'Cargando…') + ' ' + (pct ? pct + ' % · ' + Math.round(kb * pct / 100) + ' ' + t('est_de', 'de') + ' ' : '') + kb + ' KB';
+    ph.querySelector('.nx-est-bar i').style.width = (pct || 0) + '%';
+    ph.querySelector('.nx-est-bar').classList.toggle('nx-est-ind', !pct);
+    ph.querySelector('.nx-est-ls').textContent = (ph._via === 'direct' ? t('est_via_direct', 'Pidiéndoselo directo a su teléfono') : t('est_via_net', 'Bajando por internet')) + ' · ' + s + ' s' + (s >= 15 ? ' · ' + t('est_slow', 'la señal va lenta, sigue intentando') : '');
+  };
+  ph._paint();
+  ph._tick = setInterval(function() { if (!ph.isConnected) { clearInterval(ph._tick); return; } ph._paint(); }, 1000);
   sl.insertBefore(ph, sl.firstChild);
   _tagIfActive(sl);
   _bigQ.push({ sl: sl, tok: tok, ph: ph });
@@ -177,11 +190,18 @@ function _bigNext() {
   var done = function(m) {
     _bigBusy = false;
     if (d.loaded && d.tok === job.tok) {
-      if (m) { job.ph.remove(); _mk(job.sl, m); } else job.ph.textContent = t('est_media_fail', 'No se pudo bajar todavía: se reintenta cuando el otro esté cerca o en línea');
+      clearInterval(job.ph._tick);
+      if (m) { job.ph.remove(); _mk(job.sl, m); }
+      else {
+        job.ph.textContent = t('est_media_fail2', 'No se pudo bajar todavía. Toca para reintentar.');
+        job.ph.style.pointerEvents = 'auto'; job.ph.style.cursor = 'pointer';
+        job.ph.onclick = function(e) { if (e) e.stopPropagation(); job.ph.remove(); d.loaded = false; _load(job.sl); };
+      }
     }
     _bigNext();
   };
-  statusMedia(d.pg.nx, d.it).then(done, function() { done(null); });
+  var onStep = function(x) { if (!x) return; job.ph._via = x.via; if (x.via === 'relay' && x.total) job.ph._pct = Math.min(99, Math.round(100 * x.done / x.total)); job.ph._paint(); };
+  statusMedia(d.pg.nx, d.it, onStep).then(done, function() { done(null); });
 }
 function _mk(sl, data) {
   var d = sl._nx, el;

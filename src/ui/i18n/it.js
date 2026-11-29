@@ -785,7 +785,6 @@ export default {
   est_pull: "Scorri per aggiornare",
   est_pull_release: "Rilascia per aggiornare",
   est_loading: "Caricamento…",
-  est_media_fail: "Non ancora scaricato: si riprova quando l'altro è vicino o online",
   est_refreshing: "Aggiornamento di stati, foto e chat…",
   est_none_yet: "Ancora nessuno stato dei tuoi contatti. Quando ne pubblicheranno uno, apparirà qui.",
   est_swipe_hint: "Scorri a sinistra per vedere gli stati",

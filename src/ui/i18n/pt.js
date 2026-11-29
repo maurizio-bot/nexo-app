@@ -785,7 +785,6 @@ export default {
   est_pull: "Puxe para atualizar",
   est_pull_release: "Solte para atualizar",
   est_loading: "Carregando…",
-  est_media_fail: "Ainda não foi possível baixar: vou tentar de novo quando o outro estiver por perto ou online",
   est_refreshing: "Atualizando status, fotos e conversas…",
   est_none_yet: "Ainda não há status dos seus contatos. Quando publicarem um, aparecerá aqui.",
   est_swipe_hint: "Deslize para a esquerda para ver os status",

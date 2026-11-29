@@ -465,7 +465,10 @@ export function refreshAll() {
 
 // ---- Media grande de un estado (3032) ----
 // La media de un estado (data URI): memoria → archivo → buzón de archivos (puntero) → pedirla al dueño por el enlace directo
-export function statusMedia(owner, it) {
+// 29-11 (dueño: «no veo un avance de la carga del estado y no sé si está cargando o no», con datos y mala señal): onStep({ via, done, total })
+// cuenta por dónde va (buzón de internet: trozos bajados de cuántos; o «directo» al teléfono del dueño) para que la pantalla lo muestre.
+export function statusMedia(owner, it, onStep) {
+  var step = function(x) { if (typeof onStep === 'function') { try { onStep(x); } catch (e) {} } };
   owner = owner === 'me' ? 'me' : _normId(owner);
   if (!it || !it.big) return Promise.resolve(it ? (it.img || it.vid || it.aud || null) : null);
   var key = owner + '|' + it.sid;
@@ -476,9 +479,9 @@ export function statusMedia(owner, it) {
     if (owner === 'me') return null;
     var net = window.bleInterface && window.bleInterface.net;
     var viaPtr = (it.ptr && net && typeof net.online === 'function' && net.online())
-      ? fetchBlob(net, it.ptr).then(function(res) { return 'data:' + it.big.mime + ';base64,' + res.b64; }).catch(function(e) { console.warn('[ESTADO] media de ' + owner + ' ' + it.sid + ' no bajó del buzón (' + ((e && e.message) || e) + '): la pido directo'); return null; })
+      ? (step({ via: 'relay', done: 0, total: (it.ptr.chunks || []).length }), fetchBlob(net, it.ptr, { progress: function(n, tot) { step({ via: 'relay', done: n, total: tot }); } })).then(function(res) { return 'data:' + it.big.mime + ';base64,' + res.b64; }).catch(function(e) { console.warn('[ESTADO] media de ' + owner + ' ' + it.sid + ' no bajó del buzón (' + ((e && e.message) || e) + '): la pido directo'); return null; })
       : Promise.resolve(null);
-    return viaPtr.then(function(d2) { return d2 || _requestMedia(owner, it); }).then(function(d3) {
+    return viaPtr.then(function(d2) { if (d2) return d2; step({ via: 'direct' }); return _requestMedia(owner, it); }).then(function(d3) {
       if (d3 && _bigOf(d3)) { _media.set(key, d3); _save(_mediaFile(owner, it.sid), { d: d3 }); return d3; }
       return null;
     });

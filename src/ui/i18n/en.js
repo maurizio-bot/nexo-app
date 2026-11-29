@@ -785,7 +785,6 @@ export default {
   est_pull: "Pull to refresh",
   est_pull_release: "Release to refresh",
   est_loading: "Loading…",
-  est_media_fail: "Not downloaded yet: it retries when the other is nearby or online",
   est_refreshing: "Refreshing statuses, photos and chats…",
   est_none_yet: "No statuses from your contacts yet. When they post one, it will show up here.",
   est_swipe_hint: "Swipe left to see statuses",

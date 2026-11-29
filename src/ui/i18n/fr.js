@@ -785,7 +785,6 @@ export default {
   est_pull: "Faites glisser pour actualiser",
   est_pull_release: "Relâchez pour actualiser",
   est_loading: "Chargement…",
-  est_media_fail: "Pas encore téléchargé : nouvel essai dès que l'autre sera à proximité ou en ligne",
   est_refreshing: "Actualisation des statuts, photos et discussions…",
   est_none_yet: "Pas encore de statut de vos contacts. Quand ils en publieront un, il apparaîtra ici.",
   est_swipe_hint: "Glissez vers la gauche pour voir les statuts",

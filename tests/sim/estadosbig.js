@@ -103,8 +103,12 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   r.B_recibe_puntero = await waitFor(() => { const it = (B.win.NEXO_statusesOf(idA) || []).find((x) => x.sid === s1); return !!(it && it.big && it.ptr && !it.img); }, 60000) !== null;
   const it1 = (B.win.NEXO_statusesOf(idA) || []).find((x) => x.sid === s1);
   r.B_estado_sin_foto_en_linea = !!it1 && !it1.img && it1.big.size === 1536 * 1024;
-  const d1 = await Promise.race([B.win.NEXO_statusMedia(idA, it1), sleep(60000).then(() => null)]);
+  // 29-11 (dueño: «no veo un avance de la carga del estado»): mientras baja se cuenta el avance (trozos de cuántos) para la pantalla
+  const pasos = [];
+  const d1 = await Promise.race([B.win.NEXO_statusMedia(idA, it1, (x) => pasos.push(x)), sleep(60000).then(() => null)]);
   r.B_baja_y_ve_la_foto = d1 === FOTO;
+  r.B_avance = pasos.length + ' pasos, último ' + JSON.stringify(pasos[pasos.length - 1] || null);
+  r.B_avance_ok = pasos.length >= 2 && pasos[0].via === 'relay' && pasos[0].done === 0 && pasos.some((x) => x.done > 0 && x.done <= x.total) && pasos[pasos.length - 1].done === pasos[pasos.length - 1].total;
   r.B_la_guarda = /"d":"data:image\/jpeg/.test(((await B.win.Capacitor.Plugins.NexoBLE.loadFromFile({ filename: 'nexo_stc_' + idA + '_' + s1 + '.json' })) || {}).content || '');
   r.B_sin_adjunto_en_chat = !(await B.win.vaultLoadMessages(idA)).some((m) => m.attachmentType);
 
@@ -161,7 +165,7 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   r.B_ve_foto_publicada_sin_internet = d4 === FOTO4;
   r.B_ve_foto_4_s = Math.round((Date.now() - t4) / 1000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.por_internet && r.publicada && r.subida_una_vez && r.trozos_en_reles > 0 && r.B_recibe_puntero && r.B_estado_sin_foto_en_linea && r.B_baja_y_ve_la_foto && r.B_la_guarda && r.B_sin_adjunto_en_chat &&
+  const ok = r.por_internet && r.publicada && r.subida_una_vez && r.trozos_en_reles > 0 && r.B_recibe_puntero && r.B_estado_sin_foto_en_linea && r.B_baja_y_ve_la_foto && r.B_avance_ok && r.B_la_guarda && r.B_sin_adjunto_en_chat &&
     r.bt_de_nuevo && r.B_recibe_video_sin_puntero && r.B_pide_y_ve_el_video && r.pedido_log && r.B_sin_adjunto_en_chat_2 && r.visor_muestra_video && r.mediana_llega_sin_foto_en_linea && r.mediana_sin_cientos_de_trozos && r.mediana_se_ve_al_pedirla &&
     r.A_sin_internet && r.sin_internet_sin_puntero && r.vuelve_internet && r.B_recibe_estado_4 && r.B_ve_foto_publicada_sin_internet && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';

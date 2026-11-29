@@ -382,4 +382,9 @@ export default {
   name_gate_warn2: "✍️ <b>Tu nombre real, como te conocen.</b> Queda fijo para que nadie pueda hacerse pasar por otro.",
   chat_e2e_encrypted2: "🔒 Solo {name} y tú pueden leer estos mensajes. Toca para verificar.",
   chat_e2e_waiting2: "⏳ Conectando con {name}… tus mensajes saldrán protegidos en cuanto conecte.",
+  est_de: "de",
+  est_via_direct: "Pidiéndoselo directo a su teléfono",
+  est_via_net: "Bajando por internet",
+  est_slow: "la señal va lenta, sigue intentando",
+  est_media_fail2: "No se pudo bajar todavía. Toca para reintentar.",
 };
