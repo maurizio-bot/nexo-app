@@ -578,6 +578,37 @@ innecesarios; **rep** = segundos con enlace repetido; **esc** = arranques de esc
 
 ---
 
+## 7.0 Decisiones de implementación (29-11, Fable; mandan sobre el detalle de §4–§5 donde choquen)
+
+Dueño 29-11 (mediodía): **terminar TODO el Bluetooth (pasos 2–6) de una vez y subirlo junto en UNA APK**; cada paso es un commit
+propio con `[skip ci]` (para poder ubicar un fallo), la batería completa al final. P1–P3 sin contestar: se usan las opciones A.
+
+1. **La lógica va en clases PURAS** (Kotlin en `plugins/nexo-ble/.../`, gemelo JS en `tests/sim/`, vectores comunes en
+   `tests/vectores/` que corren los dos: como `LinkFsm` ↔ `link_fsm.js` ↔ `link_fsm.json`). El plugin y `native_mock.js` solo pasan
+   eventos y aplican las acciones que la máquina devuelve (`Connect`, `Cut`, `SendLp`, `Emit`, `WakeAt`, `Scan…`).
+2. **La fontanería que ya funciona en teléfonos reales NO se muda de sitio** (los `BluetoothGatt` de cliente, las colas de escritura,
+   `GattServerHost`, el descubrimiento y la suscripción): `LinkHost` DECIDE y el plugin EJECUTA. PORQUÉ: aquí no se puede probar
+   Android (solo tipos y JVM); mover esas tablas sin un teléfono delante arriesga una APK sin Bluetooth. De la lista de §4 se quita
+   todo lo que DECIDE (reconectores, vigilantes, desempates, topes, compuertas); los campos de fontanería se quedan donde están.
+3. **`lp`/`lpa` (P1 = A, firmado):** lo contesta SIEMPRE el nativo (app a la vista, oculta, cerrada o sin app). Firma `t` =
+   `ackTag(clave de pareja, "lp|<id>|<fr>|<para>")` (y `"lpa|<id>|<fr>|<para>|<aw>"`) cuando hay clave de pareja con ese contacto.
+   A quien NO es contacto se le contesta sin `fr` ni `aw` (12A: mi NEXO ID solo a un contacto): prueba que el proceso vive y nada más.
+   - Enlace de un contacto CON clave de pareja: `LISTO` solo con la ida y vuelta firmada y válida. Si la respuesta llega sin firma o
+     con firma mala, el enlace NO cuenta como de ese contacto: se queda anónimo (`a:<mac>`, sirve para `kx`/solicitudes, que rehacen
+     las claves) y la memoria apunta un fallo «identidad». No se corta por eso (no cerrar caminos).
+   - Contacto SIN clave todavía (solicitud en curso, claves aún no cargadas en el nativo): basta la ida y vuelta, con o sin firma.
+   - Enlace anónimo (`a:<mac>`: «Agregar», «quién es», Jump de paso): listo con la puesta en marcha, como en el paso 1; al
+     identificarse como contacto pasa por la verificación de arriba.
+   - `aw` = app a la vista Y su JS llamó al nativo en los últimos 15 s. Solo a contactos.
+4. **P2 = A** (congelado 10 → 20 → 40 → 60 min, antes con evidencia de vida o intento manual). **P3 = A** (una línea discreta en el
+   chat del contacto congelado, una vez por racha, sin marca ni ajuste).
+5. **Paso 5 sin mudar la fontanería:** un `ClientGattHub` por proceso (un `BluetoothGattCallback` único que reenvía a quien esté
+   enganchado: el plugin o `BleSinApp`) y la tabla dirección → `BluetoothGatt`; al abrir la app el plugin ADOPTA los enlaces que
+   abrió el servicio sin la app (ni `closeAll` ni «recuperar») y `LinkHost` (una sola máquina por proceso) sigue como estaba.
+6. **Envíos por contacto:** la app pide por `nx`; quien resuelve el enlace es la vista (`ble_link_view.js`, un solo sitio) o el
+   nativo (`sendToContact`). En ningún otro archivo se elige dirección.
+7. Sin compatibilidad con builds viejas (regla del 14-11): los dos teléfonos deben actualizar; va en `NOVEDADES.md`.
+
 ## 7. Plan de migración por pasos
 
 Cada paso termina con **una APK que funciona**, su batería verde, 3–5 pruebas cortas para el dueño y **sin lo viejo que sustituye**. Un
