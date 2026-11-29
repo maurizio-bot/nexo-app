@@ -55,7 +55,7 @@ caso('dos enlaces listos del mismo contacto con el mismo MTU: manda aquel cuyo c
   [['connected', 's', 'BB:BB:BB:BB:BB:02', 1400], {}],
   [['mtu', 's', 'BB:BB:BB:BB:BB:02', 247, 1500], {}],
   [['subscribed', 's', 'BB:BB:BB:BB:BB:02', true, 1600], {}],
-  [['lpIn', 's', 'BB:BB:BB:BB:BB:02', B, 1650], { [B]: ['state', 'link', 'links', 'all'] }],
+  [['lpIn', 's', 'BB:BB:BB:BB:BB:02', B, true, 1650], { [B]: ['state', 'link', 'links', 'all'] }],
   [['lpAck', 'BB:BB:BB:BB:BB:02', '00000002', 'ok', true, 1700], { [B]: ['state', 'link', 'links', 'all'] }],
   [['mtu', 's', 'BB:BB:BB:BB:BB:02', 517, 1800], { [B]: ['link', 'mtu'] }],
   [['dropped', 's', 'BB:BB:BB:BB:BB:02', 1900], { [B]: ['state', 'link', 'mtu', 'links'] }],
@@ -179,7 +179,7 @@ caso('medio muerto solo con DOS preguntas seguidas sin oír nada entre medias: s
 ]));
 caso('S11: servidor zombi (el enlace lo abrió el otro): se detecta igual por la pregunta, sin depender de ser cliente', 'nxaaaaaaaa', [
   [['sync', [], [cli('BB:BB:BB:BB:BB:09', '', 185)], 1000], { 'a:bbbbbbbbbb09': ['state'] }],
-  [['lpIn', 's', 'BB:BB:BB:BB:BB:09', B, 1200], { [B]: ['state', 'link'], 'a:bbbbbbbbbb09': ['state', 'links'] }],
+  [['lpIn', 's', 'BB:BB:BB:BB:BB:09', B, true, 1200], { [B]: ['state', 'link'], 'a:bbbbbbbbbb09': ['state', 'links'] }],
   [['lpAck', 'BB:BB:BB:BB:BB:09', '00000001', 'ok', true, 1300], { [B]: ['state', 'link', 'role', 'mtu'] }],
   [['tick', 16300], {}],
   [['tick', 22300], {}],
@@ -219,12 +219,12 @@ caso('identidad: la respuesta no prueba ser del contacto (firma mala o ausente h
   [['lpAck', M2, '00000003', 'mala', false, 31200], { [B]: ['state'], ['a:' + m2]: ['state', 'idFail'] }],
   [['keys', 32000], { [B]: ['state'], ['a:' + m2]: ['state', 'links'] }],
   [['lpAck', M2, '00000004', 'mala', false, 32100], { ['a:' + m2]: ['state', 'idFail'] }],
-  [['lpIn', 'c', M2, B, 33000], { [B]: ['state'], ['a:' + m2]: ['links', 'idFail'] }],
+  [['lpIn', 'c', M2, B, true, 33000], { [B]: ['state'], ['a:' + m2]: ['links', 'idFail'] }],
   [['lpAck', M2, '00000005', 'ok', true, 33080], { [B]: ['state', 'ready', 'awake'] }],
 ]);
 caso('anónimo («Agregar», de paso): listo tras T_ANON; callado se le pregunta sin decir quién soy; si antes de T_ANON se sabe quién es, pasa directo a verificarse (nunca se avisa un «anónimo listo» que al instante deja de serlo)', 'nxaaaaaaaa', [
   [['sync', [cli('DD:DD:DD:DD:DD:04', '')], [cli('EE:EE:EE:EE:EE:05', '', 0)], 1000], { 'a:dddddddddd04': ['state', 'ready'], 'a:eeeeeeeeee05': ['state'] }],
-  [['lpIn', 's', 'EE:EE:EE:EE:EE:05', C, 1150], { [C]: ['state', 'link'], 'a:eeeeeeeeee05': ['state', 'links'] }],
+  [['lpIn', 's', 'EE:EE:EE:EE:EE:05', C, true, 1150], { [C]: ['state', 'link'], 'a:eeeeeeeeee05': ['state', 'links'] }],
   [['tick', 1400], { 'a:dddddddddd04': ['state', 'ready', 'readySince', 'mtu'], [C]: ['state'] }],
   [['lpAck', 'EE:EE:EE:EE:EE:05', '00000001', 'ok', true, 1450], { [C]: ['state', 'ready', 'mtu', 'mtuExplicit'] }],
   [['heard', 'c', 'DD:DD:DD:DD:DD:04', 2000], {}],
@@ -259,6 +259,30 @@ caso('un corte que no llega (el enlace sigue en las tablas del plugin): a los 5 
   [['sync', [cli(M2, B, 0, { connected: false, subscribed: false })], [], 60300], { [B]: ['state', 'link'] }],
   [['sync', [cli(M2, B)], [], 62000], { [B]: ['state'] }],
 ]);
+
+caso('«despierta» al día: la PREGUNTA firmada del otro también lo dice (se enteran los dos en cada ida y vuelta) y, si el enlace nunca se calla (el nativo del otro confirma lo que le mando con su app dormida), se pregunta igual cuando el dato tiene más de 60 s', 'nxaaaaaaaa', listo(true).concat([
+  [['lpIn', 'c', M2, B, false, 9000], { [B]: ['state', 'awake', 'awakeAt', 'readySince'] }],
+  [['lpIn', 'c', M2, B, false, 24000], { [B]: ['awake', 'awakeAt'] }],
+  [['lpIn', 'c', M2, B, true, 39000], { [B]: ['state', 'awake', 'awakeAt'] }],
+  [['heard', 'c', M2, 50000], {}],
+  [['heard', 'c', M2, 62000], {}],
+  [['heard', 'c', M2, 74000], {}],
+  [['heard', 'c', M2, 86000], {}],
+  [['heard', 'c', M2, 98000], {}],
+  [['tick', 98999], {}],
+  [['tick', 99000], { [B]: ['state', 'awake'] }],
+  [['heard', 'c', M2, 99500], {}],
+  [['tick', 105000], { [B]: ['state', 'ready'] }],
+  [['heard', 'c', M2, 110000], {}],
+  [['tick', 120000], {}],
+  [['heard', 'c', M2, 122000], {}],
+  [['heard', 'c', M2, 134000], {}],
+  [['heard', 'c', M2, 146000], {}],
+  [['heard', 'c', M2, 158000], {}],
+  [['tick', 158999], {}],
+  [['tick', 159000], {}],
+  [['lpAck', M2, '00000003', 'ok', false, 159040], { [B]: ['state', 'awake', 'awakeAt'] }],
+]));
 
 // ───────────── se calcula lo esperado ─────────────
 const outCasos = casos.map((c) => {
@@ -302,15 +326,19 @@ console.log('link_fsm.json: ' + outCasos.length + ' casos, ' + outCasos.reduce((
   const llaves = { deA: { [Bb]: kAB, [Cc]: kAC }, deB: { [A]: kAB }, deC: { [A]: kAC }, nadie: {}, deAsinB: { [Cc]: kAC } };
   const sign = (set) => (nx, fields) => { const k = llaves[set][nx]; return k ? crypto.createHmac('sha256', Buffer.from(k, 'base64')).update('nexo-ack|' + fields).digest().subarray(0, 12).toString('base64') : null; };
   const out = [];
-  const build = (nota, id, me, to, set) => { const r = Lp.build(id, me, to, sign(set)); out.push({ nota, op: 'build', id, me, to, llaves: set, out: r }); return r; };
+  const build = (nota, id, me, to, set, awake) => { const r = Lp.build(id, me, to, awake !== false, sign(set)); out.push({ nota, op: 'build', id, me, to, awake: awake !== false, llaves: set, out: r }); return r; };
   const read = (nota, json) => { const r = Lp.read(json); out.push({ nota, op: 'read', json, out: r }); return r; };
   const proof = (nota, json, me, set) => { out.push({ nota, op: 'proof', json, me, llaves: set, out: Lp.proofOf(Lp.read(json), me, sign(set)) }); };
   const answer = (nota, json, me, awake, keysLoaded, set) => { const r = Lp.answer(Lp.read(json), me, awake, keysLoaded, sign(set)); out.push({ nota, op: 'answer', json, me, awake, keysLoaded, llaves: set, out: r }); return r; };
   const check = (nota, json, me, to, set) => { out.push({ nota, op: 'check', json, me, to, llaves: set, out: Lp.check(Lp.read(json), me, to, sign(set)) }); };
 
-  const q1 = build('A pregunta a su contacto B (hay clave): con fr y firmada', '0000a001', A, Bb, 'deA');
+  const q1 = build('A pregunta a su contacto B (hay clave): con fr, si su app está despierta y firmada', '0000a001', A, Bb, 'deA');
   read('se lee tal cual', q1);
   proof('B comprueba: es A', q1, Bb, 'deB');
+  const q1d = build('lo mismo con la app de A dormida: aw 0, otra firma', '0000a001', A, Bb, 'deA', false);
+  proof('vale', q1d, Bb, 'deB');
+  proof('una pregunta con el aw cambiado no cuadra con la firma', q1d.replace('"aw":0', '"aw":1'), Bb, 'deB');
+  proof('ni sin el aw', q1.replace(',"aw":1', ''), Bb, 'deB');
   const r1 = answer('B contesta a quien probó ser su contacto: fr, aw y firma (app despierta)', q1, Bb, true, true, 'deB');
   check('A comprueba la respuesta: es B', r1, A, Bb, 'deA');
   const r1d = answer('lo mismo con la app de B dormida: aw 0, otra firma', q1, Bb, false, true, 'deB');
@@ -321,7 +349,7 @@ console.log('link_fsm.json: ' + outCasos.length + ' casos, ' + outCasos.reduce((
   proof('la pregunta de A para B, entregada a C (dirección mal apuntada): para C no está firmada para él', q1, Cc, 'deC');
   const rC = answer('C contesta sin decir quién es (12A)', q1, Cc, true, true, 'deC');
   check('A (que preguntaba a B) ve que no lo prueba', rC, A, Bb, 'deA');
-  const q2 = build('A pregunta a B sin tener aún su clave: con fr, sin firma', '0000a003', A, Bb, 'deAsinB');
+  const q2 = build('A pregunta a B sin tener aún su clave: con fr, sin firma y sin aw (ese dato solo va firmado)', '0000a003', A, Bb, 'deAsinB');
   proof('B (con clave de A) no la da por buena', q2, Bb, 'deB');
   const r2 = answer('y contesta sin fr ni aw', q2, Bb, true, true, 'deB');
   check('A sin clave de B: basta la ida y vuelta', r2, A, Bb, 'deAsinB');

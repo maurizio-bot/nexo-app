@@ -9,11 +9,14 @@ import org.json.JSONObject
  * app detrás). Una app dormida parecía un enlace muerto («zombi» falso) y un enlace heredado se daba por bueno sin probarlo. Ahora
  * pregunta y contesta SIEMPRE el nativo, que no se duerme con la app, y la respuesta dice además si la app del otro está despierta.
  *
- *   pregunta   {"v":1,"type":"lp","id":"<8 hex>","fr":"nx…","t":"<firma>"}
+ *   pregunta   {"v":1,"type":"lp","id":"<8 hex>","fr":"nx…","aw":0|1,"t":"<firma>"}
  *   respuesta  {"v":1,"type":"lpa","id":"…","fr":"nx…","aw":0|1,"t":"<firma>"}
  *
- * Firma (decisión P1 = A): `t` = firma corta de pareja (la misma clave que firma el ✓✓, `ackTag`) de «lp|id|de|para» y de
+ * Firma (decisión P1 = A): `t` = firma corta de pareja (la misma clave que firma el ✓✓, `ackTag`) de «lp|id|de|para|aw» y de
  * «lpa|id|de|para|aw». Con ella un enlace solo cuenta como de un contacto si el otro lado lo PRUEBA.
+ * `aw` = «mi app está despierta». Va también en la PREGUNTA firmada (el plan solo lo ponía en la respuesta): con dos teléfonos que
+ * se preguntan por turnos, o con uno que siempre oye algo del nativo del otro y nunca necesita preguntar, así los dos se enteran
+ * en cada ida y vuelta de si la app del otro duerme. Sin firma no va (ese dato es solo para un contacto).
  * Regla 12A (mi NEXO ID solo a un contacto): a quien no prueba ser un contacto se le contesta sin `fr` ni `aw`; eso solo dice que el
  * proceso vive. Y por un enlace sin identificar se pregunta sin `fr`.
  *
@@ -54,19 +57,21 @@ object LinkLp {
         } catch (e: Throwable) { null }
     }
 
-    /** La pregunta que mando por un enlace. `to` = el contacto de ese enlace, o vacío si no se sabe de quién es (va sin `fr`). */
-    fun build(id: String, me: String, to: String, sign: (String, String) -> String?): String {
+    /** La pregunta que mando por un enlace. `to` = el contacto de ese enlace, o vacío si no se sabe de quién es (va sin `fr`).
+     *  `awake` = mi app está despierta (solo viaja si la pregunta va firmada). */
+    fun build(id: String, me: String, to: String, awake: Boolean, sign: (String, String) -> String?): String {
         val my = me.trim().lowercase(); val peer = to.trim().lowercase()
         if (!NX.matches(my) || !NX.matches(peer)) return "{\"v\":1,\"type\":\"lp\",\"id\":\"$id\"}"
-        val t = sign(peer, "lp|$id|$my|$peer")
-        return "{\"v\":1,\"type\":\"lp\",\"id\":\"$id\",\"fr\":\"$my\"" + (if (t != null) ",\"t\":\"$t\"" else "") + "}"
+        val aw = if (awake) 1 else 0
+        val t = sign(peer, "lp|$id|$my|$peer|$aw") ?: return "{\"v\":1,\"type\":\"lp\",\"id\":\"$id\",\"fr\":\"$my\"}"
+        return "{\"v\":1,\"type\":\"lp\",\"id\":\"$id\",\"fr\":\"$my\",\"aw\":$aw,\"t\":\"$t\"}"
     }
 
     /** Lo que prueba una pregunta que me llega. */
     fun proofOf(p: Packet, me: String, sign: (String, String) -> String?): Proof {
         if (p.ack || p.fr.isEmpty()) return Proof.ANONIMO
-        val want = sign(p.fr, "lp|${p.id}|${p.fr}|${me.trim().lowercase()}") ?: return Proof.SIN_CLAVE
-        return if (p.t.isNotEmpty() && same(want, p.t)) Proof.FIRMADO else Proof.MALO
+        val want = sign(p.fr, "lp|${p.id}|${p.fr}|${me.trim().lowercase()}|${p.aw}") ?: return Proof.SIN_CLAVE
+        return if (p.aw >= 0 && p.t.isNotEmpty() && same(want, p.t)) Proof.FIRMADO else Proof.MALO
     }
 
     /**

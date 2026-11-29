@@ -63,8 +63,9 @@ object LinkHost {
         "awake" to s.awake, "awakeAt" to wall(s.awakeAt), "rttMs" to s.rttMs, "lostWhy" to s.lostWhy, "lostAt" to wall(s.lostAt), "idFail" to s.idFail
     )
 
-    /** El texto de la pregunta que la máquina mandó hacer. `me` = mi NEXO ID; `sign` = firma de pareja con ese contacto (null sin clave). */
-    fun lpJson(a: LinkFsm.Action.SendLp, me: String, sign: (String, String) -> String?): String = LinkLp.build(a.id, me, a.nx, sign)
+    /** El texto de la pregunta que la máquina mandó hacer. `me` = mi NEXO ID; `awake` = mi app está despierta; `sign` = firma de
+     *  pareja con ese contacto (null sin clave). */
+    fun lpJson(a: LinkFsm.Action.SendLp, me: String, awake: Boolean, sign: (String, String) -> String?): String = LinkLp.build(a.id, me, a.nx, awake, sign)
 
     /**
      * Llegó por esa dirección algo que parece de la prueba de vida (LinkLp.looksLike). Si es una PREGUNTA devuelve la respuesta que
@@ -81,7 +82,7 @@ object LinkHost {
             out(fsm.lpAck(mac, p.id, name, p.aw == 1 && chk != LinkLp.Check.MALA, now), now)
             return null
         }
-        if (LinkLp.proofOf(p, me, sign) == LinkLp.Proof.FIRMADO) out(fsm.lpIn(role, mac, p.fr, now), now)
+        if (LinkLp.proofOf(p, me, sign) == LinkLp.Proof.FIRMADO) out(fsm.lpIn(role, mac, p.fr, p.aw == 1, now), now)
         return LinkLp.answer(p, me, awake, keysLoaded, sign)
     }
 }

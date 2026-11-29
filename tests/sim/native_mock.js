@@ -68,6 +68,8 @@ class LinkFsmPaso1 extends LinkFsm {
   tick(now) { return []; }
   nextWake() { return 0; }
 }
+// Contraprueba de S23 (opts.sinRelojQueSalta): la máquina SIN la regla del reloj que salta (un plazo vencido tarde cuenta como fallo)
+class LinkFsmSinReloj extends LinkFsm { tick(now) { const j = LINK_CONF.T_JUMP_MS; LINK_CONF.T_JUMP_MS = 1e15; try { return super.tick(now); } finally { LINK_CONF.T_JUMP_MS = j; } } }
 function ridToken(keyHex, epoch) {
   const h = nodeCrypto.createHmac('sha256', Buffer.from(keyHex, 'hex')).update('nexo-rid|' + epoch).digest();
   const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -123,7 +125,7 @@ class NativePhone {
     this.mtu = new Map(); // macNorm -> mtu
     // Fase 2 de Bluetooth, paso 1 (Kotlin LinkHost + PluginLinks.kt): el estado del Bluetooth por contacto, con el gemelo de LinkFsm
     // Paso 2: la máquina además decide (preguntar `lp`, cortar) y aquí se ejecuta como en PluginLinks.kt (_linkOut)
-    this.linkFsm = opts.kotlinPaso1 ? new LinkFsmPaso1('', 0) : new LinkFsm('', Math.floor(Math.random() * 4294967296));
+    this.linkFsm = opts.kotlinPaso1 ? new LinkFsmPaso1('', 0) : new (opts.sinRelojQueSalta ? LinkFsmSinReloj : LinkFsm)('', Math.floor(Math.random() * 4294967296));
     this.linkLog = []; // lo que la máquina mandó hacer: { t, what: 'lp' | 'cut', mac, nx, why }
     this.srvMtu = new Map(); // macNorm -> MTU que negoció el otro por su enlace hacia nosotros (Kotlin GattServerHost.mtu)
     this.buffers = new Map(); // macNorm -> string (processReceivedChunk)
@@ -180,8 +182,10 @@ class NativePhone {
     if (!this.clients.has(a.mac) && !this.serverConnected.has(a.mac)) return;
     this.stats.lpOut = (this.stats.lpOut || 0) + 1;
     this.linkLog.push({ t: Date.now(), what: 'lp', mac: a.mac, nx: a.nx });
-    this._sendChunkedOrSingle(a.mac, LinkLp.build(a.id, this.advertisingId || '', a.nx, (nx, f) => this._linkSign(nx, f)), true);
+    this._sendChunkedOrSingle(a.mac, LinkLp.build(a.id, this.advertisingId || '', a.nx, this._linkAwake(), (nx, f) => this._linkSign(nx, f)), true);
   }
+  // Kotlin linkAwake: `aw` = la app a la vista y su JS latiendo (linkBeat) hace menos de T_AWAKE
+  _linkAwake() { return !this.closedMode && this.appActive !== false && !this.jsFrozen && Date.now() - (this.jsBeatAt || 0) < LINK_CONF.T_AWAKE_MS; }
   // Kotlin cutBothRoles (PluginGatt.kt): se cortan LOS DOS papeles de esa dirección; el aviso de caída del cliente lleva el motivo y
   // la reconexión es la del nativo de siempre (startAutoReconnect) hasta el paso 3
   _linkCut(a) {
@@ -220,10 +224,8 @@ class NativePhone {
       return;
     } else {
       const now = Date.now();
-      if (LinkLp.proofOf(p, me, sign) === 'FIRMADO') this._linkOut(this.linkFsm.lpIn(source === 'gatt_server' ? 's' : 'c', mac, p.fr, now), now);
-      // `aw`: la app a la vista y su JS latiendo (linkBeat) hace menos de T_AWAKE
-      const awake = this.appActive !== false && !this.jsFrozen && Date.now() - (this.jsBeatAt || 0) < LINK_CONF.T_AWAKE_MS;
-      reply = LinkLp.answer(p, me, awake, keysLoaded, sign);
+      if (LinkLp.proofOf(p, me, sign) === 'FIRMADO') this._linkOut(this.linkFsm.lpIn(source === 'gatt_server' ? 's' : 'c', mac, p.fr, p.aw === 1, now), now);
+      reply = LinkLp.answer(p, me, this._linkAwake(), keysLoaded, sign);
     }
     if (reply) { this.stats.lpAnswers = (this.stats.lpAnswers || 0) + 1; this._sendChunkedOrSingle(mac, reply, true); }
   }
@@ -323,13 +325,15 @@ class NativePhone {
     this.procFrozen = !!on;
     if (on) { this.jsFrozen = true; return; }
     if (!was) return;
+    // Orden al volver: primero las tablas y el despertador atrasado, DESPUÉS lo que esperaba en la radio (Android no garantiza
+    // ningún orden; este es el malo: el plazo de una pregunta vence antes de que se lea su respuesta, que sí había llegado)
+    if (this._linkSyncLate) { this._linkSyncLate = false; this._linkSyncNow(); }
+    if (this._linkTickLate) this._linkTick(); else this._linkArm(Date.now());
     const rx = this._frozenRx || []; this._frozenRx = [];
     rx.forEach(([from, chunk, source]) => { try { this._processReceivedChunk(from, chunk, source); } catch (e) {} });
     const calls = this._frozenCalls || []; this._frozenCalls = [];
     calls.forEach((fn) => { try { fn(); } catch (e) {} });
     this.setFrozen(false);
-    if (this._linkSyncLate) { this._linkSyncLate = false; this._linkSyncNow(); }
-    if (this._linkTickLate) this._linkTick(); else this._linkArm(Date.now());
   }
   // Ronda 2772 (informe del dueño: con Wi-Fi, si el otro tiene la pantalla apagada no llegan los mensajes ni los
   // avisos): con la pantalla apagada el teléfono duerme salvo que algo lo mantenga despierto. Dormido, lo que llega
@@ -545,6 +549,15 @@ class NativePhone {
     // opts.kotlin3250 (ver load): enlace al servidor GATT viejo del otro: la escritura no llega; a los ~6 s el nativo suelta el mensaje
     if (cl && cl.stale) {
       this.stats.staleWrites = (this.stats.staleWrites || 0) + 1;
+      // Kotlin HalfOpenPolicy (B3, probado en JVM): quien nos escribe sin haberse suscrito lleva un enlace a medias; a los 6 s de su
+      // primera escritura el servidor lo corta para que reconecte limpio (opts.halfOpenCut en el que escribe: su par tiene esa regla)
+      if (this.opts.halfOpenCut) {
+        cl.staleSince = cl.staleSince || Date.now();
+        if (Date.now() - cl.staleSince >= 6000 && !cl.staleCut) {
+          cl.staleCut = true; this.stats.halfOpenCuts = (this.stats.halfOpenCuts || 0) + 1;
+          setTimeout(() => { if (this.clients.get(macNorm) !== cl) return; this.clients.delete(macNorm); this.buffers.delete(macNorm); this._clientAutoReconnect(macNorm, cl.peer); this.emit('onDeviceDisconnected', { deviceId: cl.peer.address, status: 19 }); }, 30);
+        }
+      }
       if (!tag || tag.last) setTimeout(() => { if (this.clients.get(macNorm) === cl) this.emit('onWriteDropped', { mac: macNorm }); }, 6000);
       return { sent: true, mode: 'gatt_client' };
     }
@@ -1305,7 +1318,7 @@ class NativePhone {
             self.scanned.add(norm(p.address)); // Kotlin onScanResult: scannedDevices[macNorm] = device
             if (p.opts.codedCopy && !self.opts.noCodedScan) {
               scanEmit({ deviceId: codedAddr(p.address), name: 'Unknown', rssi: ev.rssi, nexoId: adv, coded: true });
-              setTimeout(() => scanEmit(ev), 350);
+              if (!p.opts.codedOnly) setTimeout(() => scanEmit(ev), 350); // codedOnly: el anuncio normal no llega (lejos: solo alcanza el de largo alcance)
             } else scanEmit(ev);
           });
           // Build 2838: RUIDO de multitud (anunciantes NO-NEXO: pulseras, beacons, otros teléfonos). El filtro del
@@ -1338,6 +1351,22 @@ class NativePhone {
         // 3012: conexión a la copia de LARGO ALCANCE de un teléfono cercano: falla (133) tras varios segundos y, mientras, Android
         // no atiende las demás conexiones (cola en serie) — diagnóstico S24 10:14 y registro de Marcos 13:45
         const codedOf = !peer && self.radio.phones.find((x) => x.opts.codedCopy && norm(codedAddr(x.address)) === norm(mac));
+        // S14 (diag. 26-11 08:30): opts.codedDead en el otro = la conexión a su copia de largo alcance SÍ se abre (conectado, servicios,
+        // suscripción), pero por ella no llega ni vuelve nada: un enlace «listo» que era un zombi
+        if (codedOf && codedOf.opts.codedDead) {
+          const ghost = { name: codedOf.name + '(coded)', address: raw, initAddress: raw, opts: {}, stats: {}, serverConnected: new Map(), serverNotif: new Map(), srvMtu: new Map(), clients: new Map(), buffers: new Map(), mtu: new Map(), bin: { reset() {} }, emit() {}, _linkSyncSoon() {}, _processReceivedChunk() {}, _clientAutoReconnect() {} };
+          const clD = { state: 'connecting', peer: ghost, rxReady: false, coded: true };
+          self.clients.set(mac, clD); self.stats.codedDeadLinks = (self.stats.codedDeadLinks || 0) + 1;
+          setTimeout(() => {
+            if (self.clients.get(mac) !== clD) return;
+            clD.state = 'connected'; clD.rxReady = true;
+            c.resolve({ connected: true, alreadyConnected: false, deviceId: raw });
+            self.emit('onDeviceConnected', { deviceId: raw, direction: 'outgoing', role: 'client', servicesReady: false });
+            self.emit('onServicesReady', { deviceId: raw, servicesReady: true });
+            setTimeout(() => { if (self.clients.get(mac) !== clD) return; clD.notif = true; clD.mtu = 23; self.mtu.set(mac, 23); self.emit('onNotificationsEnabled', { deviceId: raw, notificationsEnabled: true }); }, 60);
+          }, 80);
+          return;
+        }
         if (codedOf) {
           const ms = self.opts.codedFailMs || 5000;
           self.stats.codedConnects = (self.stats.codedConnects || 0) + 1;

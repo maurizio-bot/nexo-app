@@ -7,7 +7,7 @@
 
 const CONF = {
   MTU_MIN: 23, NEAR_SEEN_MS: 120000, NEAR_DROP_MS: 60000,
-  T_VERIFY_MS: 6000, T_QUIET_MS: 15000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, LP_RTT_N: 5,
+  T_VERIFY_MS: 6000, T_QUIET_MS: 15000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
 };
 const ORD = { SIN_ENLACE: 0, CONECTANDO: 1, PREPARANDO: 2, VERIFICANDO: 3, LISTO: 4 };
 const SIG0 = 'SIN_ENLACE||0||0||0';
@@ -85,11 +85,12 @@ class LinkFsm {
     const p = this.peers.get(m); if (p) { p.aliveAt = now; p.fails = 0; }
     return [];
   }
-  lpIn(role, mac, nx, now) {
+  lpIn(role, mac, nx, aw, now) {
     const m = normMac(mac), n = normNx(nx); if (!m || !n) return [];
     this.heard(role, m, now);
     const p = this.peers.get(m); if (p && p.idFailNx === n) p.idFailNx = '';
     this._setNx(m, n, now);
+    if (p) { p.awake = !!aw; p.awakeAt = now; }
     return this._step(now);
   }
   lpTarget(mac, id) {
@@ -140,7 +141,7 @@ class LinkFsm {
           if (!anyOk || p.fails >= CONF.LP_FAILS) this._cut(m, p, anyOk ? 'medio_muerto' : 'sin_respuesta', now);
           else this._sendLp(m, p, now);
         }
-      } else if (up.some((l) => l.ok) && now - p.aliveAt >= CONF.T_QUIET_MS) this._sendLp(m, p, now);
+      } else if (up.some((l) => l.ok) && now >= this._quietAt(p)) this._sendLp(m, p, now);
     }
     return this._step(now);
   }
@@ -155,7 +156,7 @@ class LinkFsm {
       if (!up.length) continue;
       if (!this.macNx.has(m)) for (const l of up) if (!l.ok) at(l.setupAt + CONF.T_ANON_MS);
       if (p.lpId) at(p.lpAt + CONF.T_VERIFY_MS);
-      else if (up.some((l) => l.ok)) at(p.aliveAt + CONF.T_QUIET_MS);
+      else if (up.some((l) => l.ok)) at(this._quietAt(p));
     }
     return w;
   }
@@ -224,6 +225,12 @@ class LinkFsm {
   _cutting(mac) { const p = this.peers.get(mac); return !!p && p.cutAt > 0; }
   _live(l) { return !this._cutting(l.mac); }
   _unsetOk(l) { l.ok = false; l.okAt = 0; }
+  _quietAt(p) {
+    const q = p.aliveAt + CONF.T_QUIET_MS;
+    if (!(p.awakeAt > 0)) return q;
+    const stale = Math.max(p.awakeAt, p.lpAt) + CONF.T_AWAKE_STALE_MS;
+    return stale < q ? stale : q;
+  }
   _unset(l) { l.setupAt = 0; this._unsetOk(l); }
   _setNx(mac, nx, now) {
     if (this.macNx.get(mac) === nx) return true;

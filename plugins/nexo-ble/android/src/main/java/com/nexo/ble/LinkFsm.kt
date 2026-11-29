@@ -174,12 +174,14 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         return emptyList()
     }
 
-    /** Llegó por esa dirección una pregunta `lp` FIRMADA por ese contacto: es él (vale más que lo que se creía) y vive. */
-    @Synchronized fun lpIn(role: String, mac: String, nx: String, now: Long): List<Action> {
+    /** Llegó por esa dirección una pregunta `lp` FIRMADA por ese contacto: es él (vale más que lo que se creía), vive y dice si su
+     *  app está despierta (`aw`). */
+    @Synchronized fun lpIn(role: String, mac: String, nx: String, aw: Boolean, now: Long): List<Action> {
         val m = normMac(mac); val n = normNx(nx); if (m.isEmpty() || n.isEmpty()) return emptyList()
         heard(role, m, now)
         peers[m]?.let { if (it.idFailNx == n) it.idFailNx = "" }
         setNx(m, n, now)
+        peers[m]?.let { it.awake = aw; it.awakeAt = now }
         return step(now)
     }
 
@@ -247,7 +249,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
                         else sendLp(m, p, now)
                     }
                 }
-            } else if (up.any { it.ok } && now - p.aliveAt >= LinkConf.T_QUIET_MS) sendLp(m, p, now)
+            } else if (up.any { it.ok } && now >= quietAt(p)) sendLp(m, p, now)
         }
         return step(now)
     }
@@ -264,7 +266,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             if (up.isEmpty()) continue
             if (!macNx.containsKey(m)) for (l in up) if (!l.ok) at(l.setupAt + LinkConf.T_ANON_MS)
             if (p.lpId.isNotEmpty()) at(p.lpAt + LinkConf.T_VERIFY_MS)
-            else if (up.any { it.ok }) at(p.aliveAt + LinkConf.T_QUIET_MS)
+            else if (up.any { it.ok }) at(quietAt(p))
         }
         return w
     }
@@ -337,6 +339,15 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** Un enlace que se está cortando ya no cuenta para nada (sigue aquí solo hasta que las tablas del plugin lo sueltan). */
     private fun live(l: Link) = !cutting(l.mac)
     private fun unsetOk(l: Link) { l.ok = false; l.okAt = 0 }
+    /** Cuándo toca preguntar a un enlace listo: a los T_QUIET de no oírle nada o, aunque se le oiga (su nativo confirma lo que
+     *  recibe con la app dormida), cuando lo que se sabe de si su app está despierta se queda viejo. */
+    private fun quietAt(p: Peer): Long {
+        val q = p.aliveAt + LinkConf.T_QUIET_MS
+        if (p.awakeAt <= 0L) return q
+        // (desde lo último que se supo o desde la última pregunta: una pregunta sin contestar no se repite antes de otro tanto)
+        val stale = maxOf(p.awakeAt, p.lpAt) + LinkConf.T_AWAKE_STALE_MS
+        return if (stale < q) stale else q
+    }
     private fun unset(l: Link) { l.setupAt = 0; unsetOk(l) }
 
     /** Lo que se cree de una dirección. false = no se admite: esa identidad falló su prueba hace poco. */

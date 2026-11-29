@@ -154,6 +154,10 @@ export const bleNativeEvents = {
           }, 1500);
         }
         setTimeout(function() {
+          // paso 2: solo por un enlace LISTO (verificado). Antes salía a los 2 s de conectar, estuviera listo o no: por un enlace
+          // que no llega a verificarse (la copia de largo alcance del 26-11, un proceso congelado) la app no debe escribir nada
+          var st2 = self._getDeviceState(deviceId);
+          if (st2.state !== BLE_STATES.READY_TO_CHAT && st2.state !== BLE_STATES.NOTIFICATIONS_READY) return;
           if (self.ackSystem && self.ackSystem.sendSessionSync && peerUUID) {
             self.ackSystem.sendSessionSync(deviceId, peerUUID);
           }

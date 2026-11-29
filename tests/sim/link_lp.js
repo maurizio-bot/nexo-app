@@ -22,18 +22,20 @@ function read(json) {
   return { ack: o.type === 'lpa', id, fr: NX.test(fr) ? fr : '', aw, t: TAG.test(t) ? t : '' };
 }
 
-function build(id, me, to, sign) {
+function build(id, me, to, awake, sign) {
   const my = low(me), peer = low(to);
   if (!NX.test(my) || !NX.test(peer)) return '{"v":1,"type":"lp","id":"' + id + '"}';
-  const t = sign(peer, 'lp|' + id + '|' + my + '|' + peer);
-  return '{"v":1,"type":"lp","id":"' + id + '","fr":"' + my + '"' + (t != null ? ',"t":"' + t + '"' : '') + '}';
+  const aw = awake ? 1 : 0;
+  const t = sign(peer, 'lp|' + id + '|' + my + '|' + peer + '|' + aw);
+  if (t == null) return '{"v":1,"type":"lp","id":"' + id + '","fr":"' + my + '"}';
+  return '{"v":1,"type":"lp","id":"' + id + '","fr":"' + my + '","aw":' + aw + ',"t":"' + t + '"}';
 }
 
 function proofOf(p, me, sign) {
   if (p.ack || !p.fr) return 'ANONIMO';
-  const want = sign(p.fr, 'lp|' + p.id + '|' + p.fr + '|' + low(me));
+  const want = sign(p.fr, 'lp|' + p.id + '|' + p.fr + '|' + low(me) + '|' + p.aw);
   if (want == null) return 'SIN_CLAVE';
-  return p.t && want === p.t ? 'FIRMADO' : 'MALO';
+  return p.aw >= 0 && p.t && want === p.t ? 'FIRMADO' : 'MALO';
 }
 
 function answer(p, me, awake, keysLoaded, sign) {

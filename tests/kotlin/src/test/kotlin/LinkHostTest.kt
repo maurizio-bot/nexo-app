@@ -54,8 +54,8 @@ class LinkHostTest {
         val mio = sign(setOf(B)); val suyo = sign(setOf(ME))
         LinkHost.sync(listOf(LinkFsm.In("AA:BB:CC:DD:EE:01", true, true, 247, false, B)), emptyList(), 1000)
         val q = acts.filterIsInstance<LinkFsm.Action.SendLp>().single()
-        val pregunta = LinkHost.lpJson(q, ME, mio)
-        assertTrue(pregunta.contains("\"fr\":\"$ME\"") && pregunta.contains("\"t\":\"F"))
+        val pregunta = LinkHost.lpJson(q, ME, true, mio)
+        assertTrue(pregunta.contains("\"fr\":\"$ME\"") && pregunta.contains("\"aw\":1") && pregunta.contains("\"t\":\"F"))
         // el otro lado (un LinkLp con SUS claves: la firma de mentira no es simétrica, así que se contesta a mano con la mía)
         val p = LinkLp.read(pregunta)!!
         val respuesta = "{\"v\":1,\"type\":\"lpa\",\"id\":\"${p.id}\",\"fr\":\"$B\",\"aw\":1,\"t\":\"${mio(B, "lpa|${p.id}|$B|$ME|1")}\"}"
@@ -76,7 +76,7 @@ class LinkHostTest {
         assertTrue(acts.none { it is LinkFsm.Action.Cut }, "por identidad no se corta")
         // llega por ese enlace una pregunta FIRMADA por B: vuelve a ser suyo, se le contesta firmado y sale mi pregunta
         acts.clear()
-        val suPregunta = "{\"v\":1,\"type\":\"lp\",\"id\":\"0000beef\",\"fr\":\"$B\",\"t\":\"${mio(B, "lp|0000beef|$B|$ME")}\"}"
+        val suPregunta = "{\"v\":1,\"type\":\"lp\",\"id\":\"0000beef\",\"fr\":\"$B\",\"aw\":0,\"t\":\"${mio(B, "lp|0000beef|$B|$ME|0")}\"}"
         val miRespuesta = LinkHost.lpRx("c", "AA:BB:CC:DD:EE:01", suPregunta, ME, false, true, mio, 17000)!!
         assertTrue(miRespuesta.contains("\"type\":\"lpa\"") && miRespuesta.contains("\"fr\":\"$ME\"") && miRespuesta.contains("\"aw\":0") && miRespuesta.contains("\"t\":\""))
         assertEquals(B, LinkHost.contactOf("AA:BB:CC:DD:EE:01"))

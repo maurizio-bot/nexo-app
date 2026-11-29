@@ -44,7 +44,7 @@ function runLp(L) {
   const sign = (set) => (nx, fields) => { const k = VL.llaves[set][nx]; return k ? crypto.createHmac('sha256', Buffer.from(k, 'base64')).update('nexo-ack|' + fields).digest().subarray(0, 12).toString('base64') : null; };
   VL.casos.forEach((c, i) => {
     let r;
-    if (c.op === 'build') r = L.build(c.id, c.me, c.to, sign(c.llaves));
+    if (c.op === 'build') r = L.build(c.id, c.me, c.to, c.awake, sign(c.llaves));
     else if (c.op === 'read') r = L.read(c.json);
     else if (c.op === 'proof') r = L.proofOf(L.read(c.json), c.me, sign(c.llaves));
     else if (c.op === 'answer') r = L.answer(L.read(c.json), c.me, c.awake, c.keysLoaded, sign(c.llaves));

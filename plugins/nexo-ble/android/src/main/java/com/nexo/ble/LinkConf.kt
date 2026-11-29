@@ -19,6 +19,7 @@ object LinkConf {
     const val T_ID_RETRY_MS = 30_000L   // paso 2: tras fallar la prueba de identidad, no se vuelve a creer esa identidad en este rato (salvo prueba firmada o claves nuevas)
     const val T_CUT_RETRY_MS = 5_000L   // paso 2: si un enlace mandado cortar sigue en las tablas pasado esto, se vuelve a comprobar
     const val T_AWAKE_MS = 15_000L      // paso 2: «app despierta» (`aw`) = a la vista y su JS llamó al nativo hace menos de esto
+    const val T_AWAKE_STALE_MS = 60_000L // paso 2: si lo que se sabe de «despierta» es más viejo que esto, se pregunta aunque el enlace no esté callado
     const val LP_RTT_N = 5              // paso 2: la ida y vuelta que se cuenta es la mediana de las últimas
     const val T_STABLE_MS = 120_000L    // paso 3: «listo» estable para olvidar fallos
     const val T_HOLD_MS = 20_000L       // paso 3: tras soltar un enlace nosotros

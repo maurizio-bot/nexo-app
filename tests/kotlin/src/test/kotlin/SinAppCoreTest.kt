@@ -90,7 +90,7 @@ class SinAppCoreTest {
     @Test fun pruebaDeVida_seContestaSinLaApp_yNoVaAlBuzon() {
         val s = Sink(); val c = core(s)
         // de un contacto que lo prueba (firma de pareja): con mi NEXO ID, aw 0 y firmada
-        c.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a001","fr":"nx12345678","t":"firma(lp|0000a001|nx12345678|nx00000001)"}""".replace("firma(lp|0000a001|nx12345678|nx00000001)", "AAAAAAAAAAAAAAAA")))
+        c.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a001","fr":"nx12345678","aw":1,"t":"AAAAAAAAAAAAAAAA"}"""))
         assertEquals("""{"v":1,"type":"lpa","id":"0000a001"}""", s.sent[0].second, "la firma no cuadra: se contesta sin decir quién soy (12A)")
         val s2 = object : SinAppCore.Sink by Sink() {
             val out = mutableListOf<String>()
@@ -99,7 +99,7 @@ class SinAppCoreTest {
             override fun ackSign(from: String, fields: String): String? = if (from == "nx12345678") (if (fields.startsWith("lp|")) "AAAAAAAAAAAAAAAA" else "BBBBBBBBBBBBBBBB") else null
         }
         val c2 = SinAppCore("NX00000001", s2) { t }
-        c2.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a001","fr":"nx12345678","t":"AAAAAAAAAAAAAAAA"}"""))
+        c2.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a001","fr":"nx12345678","aw":1,"t":"AAAAAAAAAAAAAAAA"}"""))
         assertEquals("""{"v":1,"type":"lpa","id":"0000a001","fr":"nx00000001","aw":0,"t":"BBBBBBBBBBBBBBBB"}""", s2.out[0])
         // de quien no es contacto (o no dice quién es): solo que el proceso vive
         c2.onBytes("aa", bytes("""{"v":1,"type":"lp","id":"0000a002","fr":"nx99999999"}"""))

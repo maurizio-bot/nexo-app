@@ -33,7 +33,7 @@ class LinkLpTest {
         for (i in 0 until casos.length()) {
             val c = casos.getJSONObject(i); val donde = "#" + (i + 1) + " " + c.getString("op") + " (" + c.getString("nota") + ")"
             when (c.getString("op")) {
-                "build" -> assertEquals(c.getString("out"), LinkLp.build(c.getString("id"), c.getString("me"), c.getString("to"), sign(c.getString("llaves"))), donde)
+                "build" -> assertEquals(c.getString("out"), LinkLp.build(c.getString("id"), c.getString("me"), c.getString("to"), c.getBoolean("awake"), sign(c.getString("llaves"))), donde)
                 "read" -> assertEquals(txt(c.opt("out")), txt(LinkLp.read(c.getString("json"))), donde)
                 "proof" -> assertEquals(c.getString("out"), LinkLp.proofOf(LinkLp.read(c.getString("json"))!!, c.getString("me"), sign(c.getString("llaves"))).name, donde)
                 "answer" -> assertEquals(c.getString("out"), LinkLp.answer(LinkLp.read(c.getString("json"))!!, c.getString("me"), c.getBoolean("awake"), c.getBoolean("keysLoaded"), sign(c.getString("llaves"))), donde)
@@ -48,7 +48,7 @@ class LinkLpTest {
     /** Lo que pide el plan: la pregunta y la respuesta caben holgadas en un paquete corto y no se confunden con otro mensaje. */
     @Test fun cortoYSinFalsosPositivos() {
         val s: (String, String) -> String? = { _, _ -> "AAAAAAAAAAAAAAAA" }
-        val q = LinkLp.build("0000a001", "nxaaaaaaaa", "nxbbbbbbbb", s)
+        val q = LinkLp.build("0000a001", "nxaaaaaaaa", "nxbbbbbbbb", true, s)
         val r = LinkLp.answer(LinkLp.read(q)!!, "nxbbbbbbbb", true, true) { _, f -> if (f.startsWith("lp|")) "AAAAAAAAAAAAAAAA" else "BBBBBBBBBBBBBBBB" }
         assertTrue(q.length < 120 && r.length < 120, "más de 120 bytes: ${q.length} / ${r.length}")
         assertTrue(LinkLp.looksLike(q) && LinkLp.looksLike(r))
