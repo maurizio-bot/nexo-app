@@ -8,6 +8,8 @@ y `docs/ENRUTADO_27-11.md` (aprobado por el dueño). El detalle del Bluetooth (m
 Objetivo: que otro pueda programarlo sin adivinar. Donde hay riesgo o duda real, va marcado **[RIESGO]** o **[DUDA]**.
 Lo que es decisión del dueño no se decide aquí: va a la sección E y, mientras, se toma el comportamiento de hoy.
 
+> **ANTES DE EMPEZAR: aplica la «INSTRUCCIÓN DEL DUEÑO PARA FABLE» del bloque TRASPASO de `ESTADO.md` (análisis propio en 6 pasos).**
+>
 > **AVISO 29-11 (léelo antes de programar nada): este documento tiene HUECOS CONFIRMADOS.** La revisión adversaria del 29-11
 > (`docs/REVISION_ADVERSA_29-11.md`) encontró que, tal como está escrito, el diseño NO resuelve 4 de los 5 fallos reales del 28-11 y que
 > el código ya escrito de la fase 1 lo contradice en 8 puntos. La sección **F** (al final) recoge las correcciones PROPUESTAS, como

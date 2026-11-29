@@ -21,6 +21,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **29-11 — INSTRUCCIÓN DEL DUEÑO PARA FABLE, ANTES DE PROGRAMAR NADA (aplicarla tal cual):** lee `docs/REVISION_ADVERSA_29-11.md` y la
+  sección F de `docs/CONTRATO_CAMINOS_28-11.md`. Haz tu propio análisis, independiente: (1) recorre paso a paso los 5 fallos reales del
+  28-11 (`docs/diagnosticos.json`, 15:24–16:44) con el diseño y di si los resuelve; (2) confirma o rebate cada punto de la revisión con
+  evidencia (código o diagnóstico), marcando confirmado/sospecha; (3) lista los supuestos del diseño que podrían no cumplirse; (4) busca lo
+  que la revisión NO vio (escenarios extremos: todos los relés caídos, 8 h dormido, 30 teléfonos en un vagón, relojes desfasados, app
+  cerrada a mitad, batería al 5 %); (5) defiende el diseño contra las críticas que creas exageradas; (6) por cada hueco real, la prueba
+  que lo detectaría. Máximo 10 problemas, ordenados por lo que le pasa al usuario, y al final qué está bien. Después reescribe el contrato
+  y el plan de Bluetooth con lo que decidas y pregunta al dueño solo lo que sea decisión suya. PORQUÉ: la revisión del 29-11 vio que el
+  plan no resolvía 4 de 5 fallos reales; programar sin corregirlo repetiría los mismos fallos.
 - **29-11 madrugada México (Opus) — PARA LA SESIÓN DE FABLE: EMPEZAR AQUÍ.** (1) Leer `docs/REVISION_ADVERSA_29-11.md` (revisión adversaria
   pedida por el dueño: el diseño de caminos NO resuelve 4 de los 5 fallos reales del 28-11 y el código de la fase 1 lo contradice en 8
   puntos) y la **sección F** de `docs/CONTRATO_CAMINOS_28-11.md` (correcciones PROPUESTAS como opciones). El dueño quiere que Fable haga
