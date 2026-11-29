@@ -21,6 +21,11 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **28-11 23:45 México (Opus) — CIERRE.** APK **3179** compilando desde las 23:33 (todo lo del 28-11 tarde: «Agregar contactos» nuevo
+  con iconos, guía con toques, burbujas que respetan la respuesta, ventanas tapadas arregladas, revisión de capas). Sesión de Fable
+  programada para las **02:07** (sigue `docs/PLAN_NOCHE_29-11.md`; incluye FOTOS EN ALTA CALIDAD, pedido del dueño). La plática diaria
+  sigue en una sesión nueva: pendientes para platicar = correos de los probadores, pistas de primer uso, sacar `docs/diagnosticos.json`
+  del repo público, y la ruta de lanzamiento al día en el privado (`negocio/RUTA_LANZAMIENTO.md`, A1/A8/A9).
 - **29-11 — INSTRUCCIÓN DEL DUEÑO PARA FABLE, ANTES DE PROGRAMAR NADA (aplicarla tal cual):** lee `docs/REVISION_ADVERSA_29-11.md` y la
   sección F de `docs/CONTRATO_CAMINOS_28-11.md`. Haz tu propio análisis, independiente: (1) recorre paso a paso los 5 fallos reales del
   28-11 (`docs/diagnosticos.json`, 15:24–16:44) con el diseño y di si los resuelve; (2) confirma o rebate cada punto de la revisión con
