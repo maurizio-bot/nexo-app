@@ -29,6 +29,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   aviso común de «se abrió tal pantalla»: hay que engancharse a cada una, pasar `capas_guard` y la batería completa). Idea mínima para
   cuando toque: `src/ui/pistas.js`, una burbuja que se cierra con un toque, UNA vez por pista (marca en localStorage), 3 pistas: lista de
   chats (agregar contacto), chat abierto (mantener = seleccionar, deslizar = reenviar), primera llamada. Que entre en una APK con más cosas.
+  **Después (00:30–01:00):** logo **E2** elegido por el dueño y aplicado en todo (iconos, web, guía, ficha; fuente en el privado
+  `negocio/icono_nexbeat_E2/`); frase **«Una app, todos los caminos.»** en la portada de la guía. Lanzamiento ordenado en DOS documentos del
+  privado: **`negocio/DOC1_LANZAMIENTO.md`** (tablero único: objetivos O1–O6, actividades, quién, fecha, estado) y
+  **`negocio/DOC2_PRIMEROS_10_MINUTOS.md`** (recorrido de hoy, pronóstico, recorrido propuesto, 12 cambios y 5 decisiones del dueño).
 - **28-11 23:45 México (Opus) — CIERRE.** APK **3179** compilando desde las 23:33 (todo lo del 28-11 tarde: «Agregar contactos» nuevo
   con iconos, guía con toques, burbujas que respetan la respuesta, ventanas tapadas arregladas, revisión de capas). Sesión de Fable
   programada para las **02:07** (sigue `docs/PLAN_NOCHE_29-11.md`; incluye FOTOS EN ALTA CALIDAD, pedido del dueño). La plática diaria
