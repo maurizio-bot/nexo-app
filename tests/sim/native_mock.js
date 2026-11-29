@@ -658,9 +658,11 @@ class NativePhone {
       this.radio.log(this.name, 'RX de', fromAddress, ex.json.substring(0, 90));
       this.linkFsm.heard(source === 'gatt_server' ? 's' : 'c', mac, Date.now()); // Kotlin LinkHost.heard: «oído» por ESE enlace
       // Paso 2 (Kotlin PluginRx + linkLpRx): la prueba de vida (`lp` → `lpa`) la atiende SIEMPRE el nativo y no sube a la app
-      // (opts.noLpAnswer: un nativo que no la contesta, p. ej. una build anterior)
+      // (opts.noLpAnswer: un nativo que no la contesta nunca, p. ej. una build anterior; opts.noNativePong —el nombre viene de cuando
+      // la prueba de vida era el ping de la app—: un nativo que no contesta nada con la app detrás, la «tablet dormida del todo»)
       const isLp = !this.opts.kotlinPaso1 && LinkLp.looksLike(ex.json);
-      if (isLp && !this.opts.noLpAnswer) this._linkLpRx(mac, source, ex.json);
+      const mudo = this.opts.noLpAnswer || (this.opts.noNativePong && (this.appActive === false || this.jsFrozen || this.closedMode));
+      if (isLp && !mudo) this._linkLpRx(mac, source, ex.json);
       // Kotlin 3009 nativePong (solo el Kotlin de antes del paso 2, opts.kotlinPaso1): con la app detrás, el nativo contestaba el ping de la app del otro
       if (this.opts.kotlinPaso1 && !this.opts.noNativePong && (this.appActive === false || this.jsFrozen || this.closedMode) && ex.json.length < 400 && ex.json.indexOf('"ping"') >= 0) {
         try { const o = JSON.parse(ex.json); if (o.type === 'ping' && o.pingId) { this.stats.nativePongs = (this.stats.nativePongs || 0) + 1; this._sendChunkedOrSingle(mac, JSON.stringify({ v: 1, type: 'pong', pingId: o.pingId, ts: Date.now(), fromNexoId: String(this.advertisingId || '').toLowerCase(), nb: 1 })); } } catch (e) {}

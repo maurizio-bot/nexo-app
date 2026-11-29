@@ -100,7 +100,7 @@ const has = (p, from, pred) => p.win.vaultLoadMessages(from).then((l) => l.some(
   await sleep(1000);
   const mine = logs.slice(logFrom).filter((l) => /\[A\]/.test(l));
   r.R2_muertos = mine.filter((l) => /soltó un mensaje \(muerto\)/.test(l)).length;
-  r.R2_zombi = symptoms.filter((k) => k === 'zombi').length + mine.filter((l) => /sin respuesta a \d+ pings/.test(l)).length;
+  r.R2_zombi = symptoms.filter((k) => k === 'zombi').length + mine.filter((l) => /medio muerto|sin respuesta a \d+ pings/.test(l)).length;
   r.escrituras_perdidas = nA.stats.staleWrites || 0;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch|WebSocket/.test(l)).slice(0, 5);
   const ok = r.listo_antes && r.llega_antes && r.R1_suelta_enlace_s !== null && r.R2_llega_s !== null && r.R2_muertos === 0 && r.R2_zombi === 0 && r.escrituras_perdidas === 0 && r.errores.length === 0;

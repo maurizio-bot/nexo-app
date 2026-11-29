@@ -94,7 +94,7 @@ const conns = (n) => n.calls.filter((c) => c.name === 'connectToDevice').length;
   let link = null; biA.connectedDevices.forEach((d, k) => { if (!link && !/^(lan|net)/.test(k)) link = k; });
   const s1 = scans(nA), c1 = conns(nA);
   radio.block(nA, nB);
-  if (link) biA._forceDisconnectAndReconnect(link);
+  if (link && typeof biA._attemptAutoReconnect === 'function') biA._attemptAutoReconnect(link); // la reconexión de siempre (antes la lanzaba la rutina del «zombi» de la app, que ya no existe)
   await sleep(40000);
   r.busquedas_en_40s_tras_un_corte = scans(nA) - s1;
   r.intentos_de_conexion_en_40s = conns(nA) - c1;

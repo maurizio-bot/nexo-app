@@ -168,7 +168,9 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_pongclave.tx
   r.B_corte_por_repetido = day().cut.repetido === 1;
   bi.connectedDevices.set('C0:FF:EE:00:00:72', { deviceId: 'C0:FF:EE:00:00:72' });
   bi._attemptAutoReconnect = () => {};
-  bi._forceDisconnectAndReconnect('C0:FF:EE:00:00:72');
+  // paso 2: el medio muerto lo corta el NATIVO y avisa con el motivo; la vista lo apunta como corte nuestro al aplicarlo
+  bi._onContactLink({ nx: NX(7), state: 'SIN_ENLACE', all: [], lostWhy: 'medio_muerto', lostAt: Date.now() }, false);
+  await sleep(450);
   r.B_corte_por_medio_muerto = day().cut.zombi === 1;
   // escaneos: el gancho real (cualquier startScan de la app) y el máximo en 30 s
   const s0 = day().sc;

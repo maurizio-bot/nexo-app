@@ -96,6 +96,7 @@ export var BLE_LINK_VIEW_METHODS = {
       var macA = nx.slice(2), failed = _normId(s.idFail || '');
       if (/^nx[0-9a-z]{8}$/.test(failed) && links.length) {
         self._linkIdFail.set(macA, failed);
+        if (self._linkOwner.has(macA)) self._linkOwner.set(macA, ''); // ya no es de nadie: si luego lo prueba, se le saluda
         if (_normId(self._macToNexoId.get(macA) || '') === failed) self._macToNexoId.delete(macA);
         if (self._nexoIdToMac.get(failed) === macA) self._nexoIdToMac.delete(failed);
       } else self._linkIdFail.delete(macA);
@@ -149,17 +150,26 @@ export var BLE_LINK_VIEW_METHODS = {
     // «vida» de ESTE enlace (papel + dirección + desde cuándo está listo): lo de «una vez por enlace» se hace una vez por vida
     var fresh = self._linkEpoch.get(e.link) !== e.since;
     var st = self._deviceStates.get(mac);
-    // la dirección ya está lista (por este enlace o por el del otro papel): solo se apunta la vida y el MTU
-    if (_isReady(st)) { self._linkEpoch.set(e.link, e.since); self._linkMtuSet(mac, e.mtu); return; }
-    // el mismo enlace de antes, que la app acaba de mandar cortar: el corte está en camino, no se resucita
-    if (!fresh && now - (self._linkCutAt.get(mac) || 0) < OWN_CUT_MS) return;
-    self._linkCutAt.delete(mac);
     var deviceId = self._linkRawId(mac);
     var contact = _getContactByDeviceId(deviceId);
     var peer = self._macToNexoId.get(mac) || (contact ? _normId(contact.nexoId || contact.deviceUUID) : null) || (/^nx/.test(nx) ? nx : null);
     // paso 2: no probó ser ese contacto → para la app es un enlace sin dueño (aunque la libreta guarde esa dirección como suya)
     var idFail = self._linkIdFail.get(mac);
     if (idFail && peer && _normId(peer) === idFail) { peer = null; contact = null; }
+    // la dirección ya está lista (por este enlace o por el del otro papel): solo se apunta la vida y el MTU…
+    if (_isReady(st)) {
+      self._linkEpoch.set(e.link, e.since); self._linkMtuSet(mac, e.mtu);
+      // …salvo que el enlace haya cambiado de DUEÑO sin que la app llegara a verlo «no listo» (paso 2: un enlace sin identificar que
+      // pasa a ser de un contacto y se verifica en menos de lo que tarda el repaso): a ese contacto aún no se le saludó ni se le
+      // mandó lo pendiente
+      var owner = self._linkOwner.get(mac);
+      if (!(fresh && peer && owner !== undefined && owner !== _normId(peer))) return;
+    }
+    // el mismo enlace de antes, que la app acaba de mandar cortar: el corte está en camino, no se resucita
+    if (!fresh && now - (self._linkCutAt.get(mac) || 0) < OWN_CUT_MS) return;
+    self._linkCutAt.delete(mac);
+    self._linkOwner.set(mac, peer ? _normId(peer) : '');
+    if (self._linkOwner.size > 300) self._linkOwner.delete(self._linkOwner.keys().next().value);
     if (peer && !self._macToNexoId.get(mac)) { self._macToNexoId.set(mac, peer); if (!self._nexoIdToMac.get(peer)) self._nexoIdToMac.set(peer, mac); }
     if (!self.connectedDevices.has(deviceId)) self.connectedDevices.set(deviceId, { id: deviceId, name: (contact && contact.name) || '', direction: e.role === 'server' ? 'incoming' : 'outgoing', role: e.role, servicesReady: true, deviceUUID: peer });
     self._linkMtuSet(mac, e.mtu);

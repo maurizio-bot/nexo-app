@@ -101,6 +101,7 @@ export class BLEInterface {
     this._linkView = new Map();   // paso 1: contacto -> lo último que dijo el nativo de su Bluetooth (ble_link_view.js)
     this._linkEpoch = new Map();  // enlace («c:<mac>» / «s:<mac>») -> «vida» ya saludada (desde cuándo está listo)
     this._linkCutAt = new Map();  // dirección -> cuándo mandó la app cortar su enlace
+    this._linkOwner = new Map();  // paso 2: dirección -> contacto con el que la app la dio por lista ('' = sin identificar)
     this._linkIdFail = new Map(); // paso 2: dirección -> contacto que ese enlace decía ser y no probó (mientras lo diga el nativo)
     this._linkLostSeen = new Map(); // paso 2: contacto -> hora de la última pérdida ya atendida (una vez por pérdida)
     this._linkLostNote = new Map(); // paso 2: contacto -> { por qué, cuándo } de la pérdida que el repaso tiene que aplicar
@@ -490,7 +491,7 @@ export class BLEInterface {
       if (self[prop]) { try { self[prop].remove(); } catch (e) {} self[prop] = null; }
     });
     clearTimeout(self._linkRecT); clearInterval(self._linkBeatT); self._linkView.clear(); self._linkEpoch.clear(); self._linkCutAt.clear();
-    self._linkIdFail.clear(); self._linkLostSeen.clear(); self._linkLostNote.clear(); self._linkRttAt.clear();
+    self._linkOwner.clear(); self._linkIdFail.clear(); self._linkLostSeen.clear(); self._linkLostNote.clear(); self._linkRttAt.clear();
     self._readyResolvers.forEach(function(r) {
       clearTimeout(r.timer);
       try { r.reject(new Error('Interface destroyed')); } catch (e) {}

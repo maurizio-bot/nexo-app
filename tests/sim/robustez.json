@@ -270,7 +270,7 @@
      "prueba": "jitter en el backoff de reconexión"
     },
     {
-     "fallo": "Enlace Bluetooth ZOMBI con transferencia en curso (diagnóstico del dueño S24 09-11 12:15): la tablet seguía conectada pero no contestaba nada (las escrituras «salían» NO_RESPONSE, ningún ACK) y el vigilante saltaba SIEMPRE el ping/zombie por «transferencia activa» → el enlace muerto no se detectaba nunca y cada pendiente (foto de grupo de 267 trozos, segmentos de Fénix) se arrastraba 8 reintentos de ventana sobre él, uno detrás de otro («Max window retries» en bucle). 2973: un flujo saliente > 20 s sin NINGÚN ACK no protege el enlace (hasActiveTransfer, XFER_STUCK_MS); se pinga, sin pong es zombi y se rehace; lo pendiente se reanuda por el enlace nuevo. Queda el caso «vivo pero atascado» (contesta pings, no confirma datos): sigue con sus 8 reintentos (PENDIENTES §3)",
+     "fallo": "Enlace Bluetooth ZOMBI con transferencia en curso (diagnóstico del dueño S24 09-11 12:15): la tablet seguía conectada pero no contestaba nada (las escrituras «salían» NO_RESPONSE, ningún ACK) y el vigilante saltaba SIEMPRE el ping/zombie por «transferencia activa» → el enlace muerto no se detectaba nunca y cada pendiente (foto de grupo de 267 trozos, segmentos de Fénix) se arrastraba 8 reintentos de ventana sobre él, uno detrás de otro («Max window retries» en bucle). 2973: un flujo saliente > 20 s sin NINGÚN ACK no protege el enlace (hasActiveTransfer, XFER_STUCK_MS); se pinga, sin pong es zombi y se rehace; lo pendiente se reanuda por el enlace nuevo. Queda el caso «vivo pero atascado» (contesta pings, no confirma datos): sigue con sus 8 reintentos (PENDIENTES §3) [Fase 2 de Bluetooth, paso 2 (29-11): lo vigila ahora lpvida.js S20 — la prueba de vida es del nativo y lo que cuenta es oír; zombiexfer.js se quitó.]",
      "prueba": "enlace Bluetooth ZOMBI con transferencia en curso"
     },
     {
@@ -322,7 +322,7 @@
      "prueba": "Bluetooth no se pide para caminos de internet/Wi-Fi"
     },
     {
-     "fallo": "3009 (canal de diagnósticos 11-11: «zombi» 3 de 7 síntomas, siempre con la app del otro dormida): el ping del vigilante Bluetooth lo contestaba solo el JS; con la app del otro congelada nadie contestaba y se tiraba un enlace sano (y se rehacía en bucle). 3009: el nativo contesta el pong con la app en segundo plano o cerrada (Kotlin nativePong; native_mock lo replica). zombifalso.js (contraprueba --sin-pong-nativo: zombi)",
+     "fallo": "3009 (canal de diagnósticos 11-11: «zombi» 3 de 7 síntomas, siempre con la app del otro dormida): el ping del vigilante Bluetooth lo contestaba solo el JS; con la app del otro congelada nadie contestaba y se tiraba un enlace sano (y se rehacía en bucle). 3009: el nativo contesta el pong con la app en segundo plano o cerrada (Kotlin nativePong; native_mock lo replica). zombifalso.js (contraprueba --sin-pong-nativo: zombi) [Fase 2 de Bluetooth, paso 2 (29-11): lo vigila ahora lpvida.js S2 — la pregunta lp la contesta SIEMPRE el nativo y dice awake:false; zombifalso.js y el pong nativo se quitaron.]",
      "prueba": "«zombi» falso con la app del otro DORMIDA"
     },
     {
@@ -354,7 +354,7 @@
      "prueba": "radio de la LLAMADA y contacto DORMIDO"
     },
     {
-     "fallo": "3187 (diagnóstico automático S24 3082 17-11): con la tableta dormida del todo, el zombi tardó 104 s porque cada vuelta a la app ponía a 0 la cuenta de pings. zombivuelta.js: 50 s (contraprueba b3186z: 110 s)",
+     "fallo": "3187 (diagnóstico automático S24 3082 17-11): con la tableta dormida del todo, el zombi tardó 104 s porque cada vuelta a la app ponía a 0 la cuenta de pings. zombivuelta.js: 50 s (contraprueba b3186z: 110 s) [Fase 2 de Bluetooth, paso 2 (29-11): lo vigila ahora lpvida.js VUELTA — el nativo vigila sin la app y al volver la app lo sabe en el acto; zombivuelta.js se quitó.]",
      "prueba": "3187 (diagnóstico automático S24 3082 17-11 04:04,"
     },
     {
@@ -435,6 +435,34 @@
     },
     {
      "fallo": "Fase 2 Bluetooth, paso 1: la máquina del enlace del nativo y su gemelo del simulador podían separarse sin que nadie lo viera",
+     "prueba": "la máquina del enlace por contacto (gemelo del simulador) da lo que dicen los vectores comunes"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 2 (29-11, plan del 28-11 §5.2 y M6): el «zombi» se detectaba en la APP con un ping que contestaba la app del otro (su nativo solo con la app detrás) y se «arreglaba» rehaciendo la radio: con el proceso del otro congelado tardaba 40–110 s, se cortaba solo el lado cliente y el enlace rehecho volvía a darse por «listo». Ahora la prueba de vida (lp → lpa, firmada con la clave de pareja) es del nativo: medio muerto en ≤ 30 s, corte de los dos papeles y aviso con motivo; nada vuelve a «listo» sin verificar (S3)",
+     "prueba": "S3 (lpvida.js): el PROCESO del otro congelado"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 2 (plan M5): un zombi en papel de SERVIDOR no se cortaba (el corte de la app era solo del lado cliente): la app lo daba por cerrado y el otro seguía escribiendo por él (S11)",
+     "prueba": "S11 (lpvida.js): servidor zombi"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 2 (plan M3; diag. 26-11 08:30 Alex↔Roberto): un enlace a la copia LE Coded quedaba «listo» sin que nada fuera ni volviera por él; la app escribía ahí (saludo, sesión) y acababa en zombi. Ahora «listo» = verificado: ese enlace se corta a los 6 s sin que la app escriba nada (S14); además el saludo de sesión a los 2 s de conectar ya solo sale por un enlace listo",
+     "prueba": "S14 (lpvida.js; diag. 26-11 08:30"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 2: enlace a medias (el servidor del otro se rehízo con el enlace abierto) callado: nadie lo encontraba hasta que la app tenía algo que mandar; ahora lo encuentra la prueba de vida, se corta y se rehace verificado (S8)",
+     "prueba": "S8 (lpvida.js): enlace a medias"
+    },
+    {
+     "fallo": "3340 → fase 2 de Bluetooth, paso 2 (S23): un plazo que vence con el proceso congelado contaba como «sin respuesta» y se rehacía un enlace sano (Marcos 25-11: un archivo de 358 trozos volvió a empezar). La regla vive ahora en el nativo (reloj que salta: > 10 s de retraso no cuenta y pone la cuenta a cero)",
+     "prueba": "(S23, lpvida.js; sustituye a pingcongelado.js)"
+    },
+    {
+     "fallo": "3172 → fase 2 de Bluetooth, paso 2 (DEDUP): zombi falso al cerrar la propia app un enlace con una comprobación en vuelo (HONOR 27-11)",
+     "prueba": "(DEDUP, lpvida.js; sustituye a pingdedup.js)"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 1 (hallado en el paso 2, 29-11): el plugin armaba a mano la foto que cruza a la app y se dejó el campo «all» (la lista de enlaces): en el teléfono ningún enlace Bluetooth habría quedado «listo» y el simulador no lo veía (su nativo copia la foto entera). Ahora los campos salen de LinkHost.snapMap (prueba JVM contra la lista «campos» de los vectores) y linkvec.js compara nombres de avisos, métodos, parámetros y campos entre el Kotlin, la app y el nativo simulado",
      "prueba": "la máquina del enlace por contacto (gemelo del simulador) da lo que dicen los vectores comunes"
     }
    ],

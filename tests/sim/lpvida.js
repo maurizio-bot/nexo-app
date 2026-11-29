@@ -16,9 +16,10 @@
 //        escritura sin suscripción (HalfOpenPolicy, que ya existía), A reconecta, verifica y el texto llega (nada se pierde).
 //   S14  copia LE Coded primero (diag. 26-11 08:30): A conecta a la copia de largo alcance de B, que abre pero no lleva nada. Nunca
 //        llega a «listo» (no verifica: se corta a los 6 s), la app no escribe nada por ella, y al verse la normal queda un enlace bueno.
+//   VUELTA y DEDUP: lo que antes cubrían zombivuelta.js, pingcongelado.js y pingdedup.js (ver cada bloque).
 // CONTRAPRUEBA (todas): con la build anterior y el nativo de antes del paso 2 → FALLO
 //   tests/sim/build.sh 75b78928 && NEXO_SIM_KPASO1=1 node lpvida.js builds/75b78928 S3
-// Uso: node lpvida.js <dir_build> <S2|S3|S11|S20|S23|S8|S14> [--sin-reloj]
+// Uso: node lpvida.js <dir_build> <S2|S3|S11|S20|S23|S8|S14|VUELTA|DEDUP> [--sin-reloj]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -307,5 +308,72 @@ function fin(r, ok) {
     return fin(r, r.conecta_a_la_copia_s !== null && r.cortada_sin_verificar_s !== null && r.listo_por_la_copia === 0 && r.escrituras_de_la_app_por_la_copia === 0 &&
       r.listo_por_la_normal_s !== null && r.texto_llega_s !== null && r.zombi === 0);
   }
+  // ───────────────────────────── VUELTA ─────────────────────────────
+  // (sustituye a zombivuelta.js y pingcongelado.js) Entrar y salir de la app no toca un enlace sano: el nativo lo ha seguido vigilando
+  // y la app solo lee la foto (ni «recuperar», ni «sin comprobar», ni un ping al volver). Y si el otro se congela con MI app dormida,
+  // lo detecta mi nativo sin la app; al volver, la app lo sabe en el acto (antes: 104 s y 9 pings entrando y saliendo; luego 60 s).
+  if (CASO === 'VUELTA') {
+    const RITMO = [[0, true], [5, false], [11, true], [16, false], [22, true]];
+    const t0 = Date.now(), dis0 = A.ev.dis, con0 = A.ev.con, desde0 = snap(A, idB).readySince, m0 = logs.length;
+    A.setActive(false); nA.setFrozen(true); await sleep(20000); // «las 5 h» con la app oculta y su JS parado
+    for (const [seg, on] of RITMO) { await sleep(Math.max(0, t0 + 20000 + seg * 1000 - Date.now())); nA.setFrozen(!on); A.setActive(on); }
+    await sleep(8000);
+    r.S_cortes = cuts(nA, t0).length + cuts(nB, t0).length;
+    r.S_caidas = A.ev.dis - dis0; r.S_reconexiones = A.ev.con - con0;
+    r.S_misma_vida_del_enlace = !!desde0 && snap(A, idB).readySince === desde0;
+    r.S_sigue_listo = listo(A, idB) && snap(A, idB).state === 'LISTO';
+    r.S_zombi = A.sintomas.filter((x) => /^zombi/.test(x)).length;
+    r.S_pings_de_la_app = logs.slice(m0).filter((l) => /\[A\].*(Ping a |sin respuesta al primer ping|sin comprobar)/.test(l)).length;
+    // el otro se congela con mi app dormida
+    A.setActive(false); nA.setFrozen(true); await sleep(1000);
+    const tF = Date.now();
+    B.setActive(false); nB.setProcFrozen(true);
+    r.Z_mi_nativo_lo_detecta_dormida_s = await waitFor(() => cuts(nA, tF).length > 0, 45000, 100);
+    r.Z_motivo = (cuts(nA, tF)[0] || {}).why || null;
+    await sleep(1500);
+    const tV = Date.now();
+    nA.setFrozen(false); A.setActive(true);
+    r.Z_la_app_lo_sabe_al_volver_s = await waitFor(() => !listo(A, idB), 30000, 50);
+    r.Z_sintoma = A.sintomas.filter((x) => x === 'zombi:' + idB).length;
+    void tV;
+    nB.setProcFrozen(false); B.setActive(true);
+    await openChatWith(A, 'B'); sendText(A, 'tras despertar');
+    r.R_texto_llega_s = await waitFor(() => hasMsg(B, idA, 'tras despertar'), 90000);
+    return fin(r, r.S_cortes === 0 && r.S_caidas === 0 && r.S_reconexiones === 0 && r.S_misma_vida_del_enlace && r.S_sigue_listo && r.S_zombi === 0 && r.S_pings_de_la_app === 0 &&
+      r.Z_mi_nativo_lo_detecta_dormida_s !== null && r.Z_mi_nativo_lo_detecta_dormida_s <= 30 && r.Z_motivo === 'medio_muerto' &&
+      r.Z_la_app_lo_sabe_al_volver_s !== null && r.Z_la_app_lo_sabe_al_volver_s <= 2 && r.Z_sintoma === 1 && r.R_texto_llega_s !== null);
+  }
+
+  // ───────────────────────────── DEDUP ─────────────────────────────
+  // (sustituye a pingdedup.js, 3172: zombi falso con el HONOR) Con una pregunta en vuelo, la APP cierra ese enlace (repetido, tope…):
+  // no es un medio muerto ni un síntoma. Control: el mismo enlace sin que nadie lo cierre y el otro sin contestar SÍ se corta, una vez.
+  if (CASO === 'DEDUP') {
+    const t0 = Date.now();
+    nB.opts.noLpAnswer = true; // B deja de contestar las preguntas
+    const plugB = B.win.Capacitor.Plugins.NexoBLE, sendB = plugB.sendMessage, lpB = nB._linkSendLp.bind(nB);
+    const callaB = (on) => { plugB.sendMessage = on ? () => Promise.resolve({ sent: true }) : sendB; nB._linkSendLp = on ? () => {} : lpB; };
+    callaB(true);
+    r.pregunta_en_vuelo_s = await waitFor(() => lps(nA, t0).length >= 1, 40000, 20);
+    const mac = norm(A.bi._bleReadyFor(idB) || '');
+    A.bi._linkClose(mac, 'prueba'); // la app cierra ese enlace por su cuenta (como el desempate de repetidos o el tope)
+    nB.opts.noLpAnswer = false; callaB(false); // B vuelve a contestar: lo único raro fue la pregunta que se quedó sin respuesta al cerrar
+    await sleep(14000);
+    r.falso_corte = cuts(nA, t0).map((x) => x.why).join(',');
+    r.falso_zombi = A.sintomas.filter((x) => /^zombi/.test(x)).length + logs.filter((l) => /\[A\].*medio muerto/.test(l)).length;
+    // control: con el enlace otra vez en pie, B deja de contestar y nadie lo cierra
+    if (!A.bi.isScanning) { A.bi.togglePanel(); click(A.win, A.win.document.getElementById('ble-scan-btn')); await sleep(300); if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.bi.togglePanel(); }
+    r.vuelve_el_enlace_s = await waitFor(() => listo(A, idB) && listo(B, idA), 60000);
+    await sleep(2000);
+    const t1 = Date.now();
+    nB.opts.noLpAnswer = true; callaB(true);
+    r.control_corta_s = await waitFor(() => cuts(nA, t1).length > 0, 50000, 100);
+    await sleep(8000);
+    r.control_cortes = cuts(nA, t1).filter((x) => x.why === 'medio_muerto').length;
+    r.control_sintomas = A.sintomas.filter((x) => x === 'zombi:' + idB).length;
+    r.control_avisos = logs.filter((l) => /\[A\] warn: \[BLEInterface\] Enlace \S+ medio muerto/.test(l)).length;
+    return fin(r, r.pregunta_en_vuelo_s !== null && !!mac && r.falso_corte === '' && r.falso_zombi === 0 && r.vuelve_el_enlace_s !== null &&
+      r.control_corta_s !== null && r.control_corta_s <= 30 && r.control_cortes === 1 && r.control_sintomas === 1 && r.control_avisos === 1);
+  }
+
   return fin(Object.assign(r, { error: 'caso desconocido: ' + CASO }), false);
 })().catch((e) => { save(); console.log(TAG + ' ' + JSON.stringify({ prueba: 'lpvida', caso: CASO, resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 600) })); process.exit(0); });

@@ -91,7 +91,7 @@ const has = (p, from, pred) => p.win.vaultLoadMessages(from).then((l) => l.some(
   r.Z2_llega_s = await waitFor(() => has(B, idA, (m) => (m.content || m.text) === 'tras encender'), 30000);
   const mine = logs.slice(logFrom).filter((l) => /\[A\]/.test(l));
   r.Z2_muertos = mine.filter((l) => /soltó un mensaje \(muerto\)/.test(l)).length;
-  r.Z2_zombi = symptoms.filter((k) => k === 'zombi').length + mine.filter((l) => /sin respuesta a \d+ pings/.test(l)).length;
+  r.Z2_zombi = symptoms.filter((k) => k === 'zombi').length + mine.filter((l) => /medio muerto|sin respuesta a \d+ pings/.test(l)).length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch|WebSocket/.test(l)).slice(0, 5);
   const ok = r.listo_antes && r.Z1_suelta_enlace_s !== null && r.Z2_llega_s !== null && r.Z2_muertos === 0 && r.Z2_zombi === 0 && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';

@@ -6,6 +6,16 @@
 //  V4 al volver a la app un enlace «viejo» sigue listo en el acto (antes: se borraba y se «recuperaba» después)
 //  V5 lo que el nativo ya no tiene deja de estar listo al pedir la foto   V6 lo heredado llega con la foto, «sin comprobar»
 //  V7 un enlace que la app manda cortar no resucita   V8 Bluetooth apagado: nada listo
+// Paso 2 (la prueba de vida es del nativo y «listo» es VERIFICADO; la app ya no vigila los enlaces):
+//  V9  un enlace de un contacto puesto en marcha pero SIN verificar no es listo: la app no escribe por él hasta la ida y vuelta
+//  V10 un enlace sin identificar queda listo (como anónimo) tras su espera; al saberse de quién es se verifica y se saluda UNA vez
+//  V11 `btAwake`: la app del otro despierta / dormida (sin cortar ni saludar de nuevo) / sin enlace
+//  V12 el nativo corta un enlace medio muerto y avisa con el motivo: deja de estar listo, un aviso, un síntoma, y se reintenta como siempre
+//  V13 un enlace que no prueba ser del contacto (firma) deja de ser SUYO en la app: no se le manda nada de ese contacto, sigue como
+//      enlace sin dueño, y nadie puede volver a apuntárselo mientras el nativo lo diga; con claves nuevas y prueba buena, vuelve
+//  V14 la app late al nativo a la vista y deja de latir oculta   V15 no queda vigilante de pings en la app; el RTT sale de la vista
+// Los «otros teléfonos» son de mentira (no hay nadie al otro lado): la prueba hace de su nativo y contesta la pregunta de cada
+// dirección según `auto` (sin entrada: nadie contesta). CONTRAPRUEBA: con la build anterior (tests/sim/build.sh 75b78928) V9–V15 fallan.
 // Uso: node linkvista.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -77,6 +87,14 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_linkvista.tx
   const nGreet = (i) => greets.filter((g) => g.startsWith(NORM(i) + '>')).length;
   const pl = bi.nativePlugin; pl.sendMessage = () => Promise.resolve({ sent: true, mtu: 0 }); pl.disconnectDevice = () => Promise.resolve({}); pl.connectToDevice = () => Promise.resolve({ connected: false, error: 'prueba' });
   r.A_la_vista_existe = typeof bi._onContactLink === 'function' && typeof bi._linkSnapshotLoad === 'function' && bi._macToNexoId instanceof win.Map;
+  // paso 2: la prueba hace de «nativo del otro»: contesta la pregunta de cada dirección según `auto` (a los 30 ms); el corte solo toca las tablas
+  const auto = new Map(), lastLp = new Map(), escritos = [];
+  for (let i = 1; i <= 9; i++) auto.set(NORM(i), { check: 'ok', aw: true });
+  const ackLp = (mac, check, aw) => { const a = lastLp.get(mac); if (!a) return; const now = Date.now(); nA._linkOut(nA.linkFsm.lpAck(mac, a.id, check || 'ok', aw !== false, now), now); };
+  nA._linkSendLp = (a) => { nA.linkLog.push({ t: Date.now(), what: 'lp', mac: a.mac, nx: a.nx }); lastLp.set(a.mac, a); const x = auto.get(a.mac); if (x) setTimeout(() => ackLp(a.mac, x.check, x.aw), 30); };
+  nA._linkCut = (a) => { nA.linkLog.push({ t: Date.now(), what: 'cut', mac: a.mac, why: a.why }); nA.clients.delete(a.mac); nA.serverConnected.delete(a.mac); nA.serverNotif.delete(a.mac); nA._linkSyncSoon(); };
+  pl.sendMessage = (o) => { escritos.push(String((o && o.deviceId) || '').toLowerCase().replace(/:/g, '')); return Promise.resolve({ sent: true, mtu: 0 }); };
+  const sintomas = []; win.addEventListener('nexo:diag:symptom', (e) => sintomas.push((e.detail && e.detail.kind) + ':' + (e.detail && e.detail.info)));
 
   // ===== V1: alguien ENTRA a nuestro servidor: no está «listo» hasta que se suscribe (antes: listo al entrar, sin poder contestarle) =====
   bi._macToNexoId.set(NORM(1), NX(1)); bi._nexoIdToMac.set(NX(1), NORM(1));
@@ -136,12 +154,16 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_linkvista.tx
 
   // ===== V6: un enlace que ya estaba listo en el nativo (la app llega después): la foto lo trae, «sin comprobar» =====
   bi._macToNexoId.set(NORM(3), NX(3)); bi._nexoIdToMac.set(NX(3), NORM(3));
-  nA.clients.set(NORM(3), { state: 'connected', peer: fake, rxReady: true, notif: true, mtu: 512 });
+  // (el nativo lo abrió y lo verificó cuando la app no escuchaba: esos avisos no le llegaron nunca)
+  nA.jsFrozen = true;
+  nA.clients.set(NORM(3), { state: 'connected', peer: fake, rxReady: true, notif: true, mtu: 512 }); nA._linkSyncNow();
+  await sleep(300);
+  nA.frozenQ = []; nA.jsFrozen = false;
   const marca6 = logs.length;
   if (bi._linkSnapshotLoad) await bi._linkSnapshotLoad(); else { bi._lastResumeAt = 0; bi._onAppResumed('prueba'); await sleep(600); }
   r.V6_heredado_listo = ready(3) && bi.getMtu(RAW(3)) === 512;
   r.V6_registro_recuperada = logs.slice(marca6).filter((l) => /recuperada al arrancar/.test(l)).length;
-  r.V6_sin_comprobar = !!(bi._unverified && Array.from(bi._unverified.keys()).some((k) => String(k).toLowerCase().replace(/:/g, '') === NORM(3)));
+  r.V6_sin_marca_sin_comprobar = bi._unverified === undefined; // paso 2: lo heredado ya no queda «sin comprobar» (el nativo no dejó de vigilarlo)
 
   // ===== V7: un enlace que la app manda cortar no «resucita» mientras llega el corte (queda el otro papel un instante) =====
   nA.serverConnected.set(NORM(3), fake); nA.serverNotif.set(NORM(3), true); nA.srvMtu.set(NORM(3), 512);
@@ -164,6 +186,88 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_linkvista.tx
   nA.emit('onBluetoothStateChanged', { state: 'off', enabled: false });
   await sleep(600);
   r.V8_nada_listo = !ready(1) && !ready(2) && !ready(3) && !bi._bleReadyFor(NX(1));
+
+  // (se enciende otra vez para lo del paso 2)
+  nA.emit('onBluetoothStateChanged', { state: 'on', enabled: true }); nA._linkOut(nA.linkFsm.btOn(Date.now()), Date.now());
+  await sleep(300);
+  const cli = (i, o) => { nA.clients.set(NORM(i), Object.assign({ state: 'connected', peer: fake, rxReady: true, notif: true, mtu: 247 }, o || {})); nA.emit('onDeviceConnected', { deviceId: RAW(i), direction: 'outgoing', role: 'client', servicesReady: false }); nA.emit('onNotificationsEnabled', { deviceId: RAW(i), notificationsEnabled: true }); };
+  const fotoDe = (nx) => ((bi.linkSnap && bi.linkSnap(nx)) || {});
+
+  // ===== V9: un enlace de un contacto puesto en marcha pero SIN verificar (nadie contesta la pregunta): no es listo y la app no escribe por él =====
+  auto.delete(NORM(4));
+  bi._macToNexoId.set(NORM(4), NX(4)); bi._nexoIdToMac.set(NX(4), NORM(4));
+  const e9 = escritos.length;
+  cli(4);
+  await sleep(2600);
+  r.V9_sin_verificar_no_esta_listo = !ready(4) && !bi._bleReadyFor(NX(4));
+  r.V9_estado_en_la_foto = fotoDe(NX(4)).state;
+  r.V9_la_app_no_escribe_por_el = escritos.slice(e9).filter((m) => m === NORM(4)).length;
+  r.V9_el_nativo_pregunto = nA.linkLog.some((x) => x.what === 'lp' && x.mac === NORM(4));
+  ackLp(NORM(4), 'ok', true);
+  r.V9_listo_con_la_ida_y_vuelta_s = await waitFor(() => ready(4) && bi._bleReadyFor(NX(4)) === NORM(4), 3000);
+  await sleep(700);
+  r.V9_saludo_una_vez = nGreet(4);
+  auto.set(NORM(4), { check: 'ok', aw: true });
+
+  // ===== V10: enlace sin identificar: listo (anónimo) tras su espera; al saberse de quién es, se verifica y se saluda UNA vez =====
+  cli(5);
+  r.V10_anonimo_listo_s = await waitFor(() => ready(5), 3000);
+  r.V10_aun_no_es_de_nadie = !bi._bleReadyFor(NX(5)) && nGreet(5) === 0;
+  bi._macToNexoId.set(NORM(5), NX(5)); bi._nexoIdToMac.set(NX(5), NORM(5)); // la app se entera (saludo, claves): se lo dice al nativo
+  r.V10_listo_para_el_contacto_s = await waitFor(() => bi._bleReadyFor(NX(5)) === NORM(5) && fotoDe(NX(5)).state === 'LISTO', 3000);
+  await sleep(800);
+  r.V10_saludo_una_vez = nGreet(5);
+
+  // ===== V11: btAwake: despierta, dormida (sin cortar ni saludar otra vez) y sin enlace =====
+  r.V11_despierta = typeof bi.btAwake === 'function' && bi.btAwake(NX(4)) === true;
+  { const now = Date.now(); nA._linkOut(nA.linkFsm.lpIn('c', NORM(4), NX(4), false, now), now); } // su pregunta firmada dice que su app duerme
+  await sleep(400);
+  r.V11_dormida = typeof bi.btAwake === 'function' && bi.btAwake(NX(4)) === false;
+  r.V11_dormida_sigue_listo = ready(4) && nGreet(4) === 1;
+  r.V11_sin_enlace = typeof bi.btAwake === 'function' && bi.btAwake('nxzzzzzz99') === null;
+
+  // ===== V12: el nativo corta un enlace medio muerto (deja de contestar y no se oye nada) y avisa con el motivo =====
+  auto.delete(NORM(4));
+  let reintentos = 0; const oRe = bi._attemptAutoReconnect.bind(bi); bi._attemptAutoReconnect = (d) => { if (String(d).toLowerCase().replace(/:/g, '') === NORM(4)) reintentos++; };
+  const m12 = logs.length, t12 = Date.now();
+  r.V12_medio_muerto_s = await waitFor(() => nA.linkLog.some((x) => x.what === 'cut' && x.mac === NORM(4) && x.t >= t12), 40000);
+  await sleep(1200);
+  r.V12_motivo = (nA.linkLog.filter((x) => x.what === 'cut' && x.mac === NORM(4)).pop() || {}).why;
+  r.V12_deja_de_estar_listo = !ready(4) && !bi._bleReadyFor(NX(4));
+  r.V12_un_aviso_con_el_motivo = logs.slice(m12).filter((l) => /Enlace nxcccccc04 medio muerto/.test(l)).length;
+  r.V12_un_sintoma = sintomas.filter((x) => x === 'zombi:' + NX(4)).length;
+  r.V12_se_reintenta_como_siempre = reintentos;
+  bi._attemptAutoReconnect = oRe;
+
+  // ===== V13: no prueba ser del contacto (firma mala): deja de ser SUYO en la app; con claves nuevas y prueba buena, vuelve =====
+  auto.set(NORM(6), { check: 'mala', aw: true });
+  bi._macToNexoId.set(NORM(6), NX(6)); bi._nexoIdToMac.set(NX(6), NORM(6));
+  cli(6);
+  r.V13_sigue_como_enlace_sin_dueno_s = await waitFor(() => ready(6) && fotoDe('a:' + NORM(6)).idFail === NX(6), 3000);
+  await sleep(500);
+  r.V13_no_es_del_contacto = !bi._bleReadyFor(NX(6)) && !bi._macToNexoId.get(NORM(6)) && nGreet(6) === 0;
+  bi._macToNexoId.set(NORM(6), NX(6)); // alguien (un paquete que dice ser suyo, la libreta) intenta apuntárselo otra vez
+  r.V13_no_se_le_vuelve_a_apuntar = !bi._macToNexoId.get(NORM(6)) && !bi._bleReadyFor(NX(6));
+  r.V13_no_se_corta = nA.clients.has(NORM(6)) && !nA.linkLog.some((x) => x.what === 'cut' && x.mac === NORM(6));
+  auto.set(NORM(6), { check: 'ok', aw: true });
+  { const now = Date.now(); nA._linkOut(nA.linkFsm.keys(now), now); } // claves de pareja nuevas: el nativo vuelve a probar
+  r.V13_con_prueba_buena_vuelve_s = await waitFor(() => bi._bleReadyFor(NX(6)) === NORM(6), 3000);
+  await sleep(700);
+  r.V13_saludo_una_vez = nGreet(6);
+
+  // ===== V14: la app late al nativo a la vista (de ahí sale «despierta» para los demás) y deja de latir oculta =====
+  const b0 = nA.stats.linkBeats || 0;
+  await sleep(6000);
+  r.V14_late_a_la_vista = (nA.stats.linkBeats || 0) - b0;
+  A.setActive(false); await sleep(300);
+  const b1 = nA.stats.linkBeats || 0;
+  await sleep(6000);
+  r.V14_no_late_oculta = (nA.stats.linkBeats || 0) - b1;
+  A.setActive(true);
+
+  // ===== V15: no queda vigilante de pings en la app; el RTT que enseña el rendimiento sale de la vista =====
+  r.V15_sin_vigilante = ['_pingDevice', '_pendingPings', '_pingFailCount', '_pingInFlight', '_pingMaxFails', '_pingTimeoutMs', '_supervisorStates', '_unverified', '_forceDisconnectAndReconnect', '_stopPingInterval'].filter((k) => bi[k] !== undefined);
+  r.V15_rtt_de_la_vista = typeof bi.linkRtts === 'function' && bi.linkRtts().length >= 1;
 
   r.errores = logs.filter((l) => /\] error: /.test(l) && !/favicon|Not implemented/.test(l)).slice(0, 5);
   save();
