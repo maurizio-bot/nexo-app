@@ -34,7 +34,7 @@ export function showThanks() {
   if (typeof document === 'undefined' || document.getElementById('nexo-thanks')) return;
   var o = document.createElement('div');
   o.id = 'nexo-thanks';
-  o.style.cssText = 'position:fixed;inset:0;z-index:2147483640;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
+  o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;';
   var c = document.createElement('div');
   c.style.cssText = 'width:100%;max-width:380px;max-height:86vh;overflow:auto;border-radius:22px;padding:24px 20px 18px;box-sizing:border-box;text-align:center;color:#fff;' +
     'background:linear-gradient(160deg,rgba(47,123,255,.18),rgba(138,61,255,.22));border:1px solid rgba(255,255,255,.16);';

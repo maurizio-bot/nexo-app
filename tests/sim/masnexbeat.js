@@ -47,6 +47,14 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.botones = !!$(A, 'nexo-about-web') && !!$(A, 'nexo-about-privacy') && !!$(A, 'nexo-about-thanks');
   click(A.win, $(A, 'nexo-about-thanks'));
   r.hoja = await wait(() => !!$(A, 'nexo-thanks'), 5);
+  // 3178 (dueño 29-11: «pulso Agradecimientos y no abre»): la hoja se abría DETRÁS de Ajustes (z-index 2147483640 < 2147483646).
+  // Debe quedar encima de todo lo fijo que esté a la vista (z-index máximo y la última en el DOM: con z igual gana la última).
+  const zOf = (el) => parseInt((el && el.style && el.style.zIndex) || '0', 10) || 0;
+  const th = $(A, 'nexo-thanks');
+  const otrosZ = Array.from(A.win.document.body.children).filter((el) => el !== th && el.style && el.style.position === 'fixed').map(zOf);
+  r.z_hoja = zOf(th); r.z_max_otros = Math.max(0, ...otrosZ);
+  const fijos = Array.from(A.win.document.body.children).filter((el) => el.style && el.style.position === 'fixed');
+  r.encima = r.z_hoja >= r.z_max_otros && fijos[fijos.length - 1] === th;
   const names = Array.from(A.win.document.querySelectorAll('#nexo-thanks-list span')).map((x) => x.textContent);
   r.nombres = names.join(',');
   const want = ['Arzel', 'Austin', 'Brad', 'Cari', 'Cesar', 'Consuelo', 'Emmanuel', 'George', 'Giacomo', 'Ivan', 'Jennifer', 'Jonathan', 'Katy', 'Mario', 'Martin', 'Roberto', 'Serena', 'Victor', 'Viri', 'Yaelito', 'Yasser'];
@@ -54,7 +62,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   click(A.win, $(A, 'nexo-thanks-close'));
   r.cierra = await wait(() => !$(A, 'nexo-thanks'), 5);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  r.resultado = r.ajustes && r.tarjeta && r.en_seguridad && r.botones && r.hoja && r.alfabetico_21 && r.cierra && !r.errores.length ? 'OK' : 'FALLO';
+  r.resultado = r.ajustes && r.tarjeta && r.en_seguridad && r.botones && r.hoja && r.encima && r.alfabetico_21 && r.cierra && !r.errores.length ? 'OK' : 'FALLO';
   console.log('MASNEXBEAT ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })();
