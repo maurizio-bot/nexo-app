@@ -21,6 +21,25 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **29-11 ~01:30 México (Opus) — DOC2 «PRIMEROS 10 MINUTOS» IMPLEMENTADO** (privado `negocio/DOC2_PRIMEROS_10_MINUTOS.md`, estados al día).
+  Nuevo `src/ui/primeros.js` + prueba `tests/sim/primeros.js` (en ci.js): portada antes de cualquier diálogo (Bluetooth al tocar
+  «Empezar»; los avisos YA NO van en `initializeBLE`: se piden tras el 1.er mensaje), nombre vacío, sin guía larga la 1.ª vez (sigue en
+  Ajustes), invitación = su «sí» (`ble_links.js`: req con código mío vigente → agregado solo + 'acc' con el código; 'acc' con MI código →
+  agregado solo; otro código → bandeja como antes), «Ana te está esperando» → un toque → chat con saludo listo, «Luis ya está en Nexbeat»,
+  lista vacía con 3 tarjetas, batería tras la 1.ª respuesta y fuera del chat, sin aviso de versión en la 1.ª vez, aviso de cifrado sin
+  palabras técnicas, momento mágico y pista del chat (una vez). Enlace con nombre `#NX…-CÓDIGO~Ana` (invite.js, i.html, InviteLink.kt);
+  `i.html`: «Ana te invita», botón «Hablar con Ana» (si no está instalada → Google Play con `referrer=inv=…`); nativo
+  `checkInstallReferrer()` (PluginShare.kt, dependencia `installreferrer:2.2`): al abrir por 1.ª vez desde Play entrega la invitación.
+  **NO hecho:** #5 «corregir el nombre UNA vez en 7 días» (solo vacío + texto sin el «NO» rojo); Bluetooth pedido de verdad «cuando
+  hace falta» (se pide en la portada CON explicación: diferirlo toca el arranque del servicio, riesgo sin teléfono); símbolo del camino
+  en la cabecera; pistas de llamada. **Falta publicar `web/i.html` en gh-pages** (cuando la ficha de Play exista; hoy el botón lleva a Play
+  y la app no está). APK: va en la siguiente tras la 3179.
+  **Limpieza de sesiones 29-11:** 6 archivadas; quedan «Seguimiento de traspaso» (aviso CI 01:02), «Noche 29-11 (Fable)» y
+  «Tutorial de inicio mejorado». OJO: **Fable NO trabajó la noche** (su `send_later` de las 02:07 se negó por permisos: no hay aviso).
+  La rama `ccr-fa8e247a-a5qzwi` YA está en NEXOCHAT. Commits sueltos fuera de NEXOCHAT para revisar: `6dc5c341` (rama
+  `ccr-cca1a24c-2c3nqi`, 26-11: «3346 envío por Bluetooth que no confirma se rehace por internet/Wi-Fi», `chat_stream.js` + `tests/sim/btsinack.js`),
+  `b0192ffd` (`ccr-578f057f-h662uj`: `docs/PLAN_ENTREGA_27-11.md`, decisión «Bluetooth solo conecta con motivo»). `fotocalidad`/`estadovideo`
+  fallan aquí porque el Chromium del contenedor bloquea ws://127.0.0.1 (con `--disable-features=LocalNetworkAccessChecks` pasan).
 - **29-11 ~00:00 México (Opus) — PLÁTICA DIARIA.** Dueño: (1) **`diagnosticos.json` pasó al PRIVADO** (`nexo-private/diagnosticos/`;
   `diag_stats.js` lo lee de ahí): **para leer o apuntar diagnósticos hay que conectar y clonar el privado** en `/home/user/nexo-private`.
   (Sigue en el historial de git del público; borrarlo de ahí reescribe la historia: no se hizo.) (2) Probadores: tabla + mensaje para

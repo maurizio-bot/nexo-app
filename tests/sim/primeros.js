@@ -1,0 +1,145 @@
+// DOC2 #12 (29-11, «los primeros 10 minutos»; dueño: «el momento más importante… fluido, fácil y rápido»): el recorrido COMPLETO de un
+// teléfono nuevo, por internet (relés), con la invitación de una amiga. Teléfonos: A (Ana, ya usa Nexbeat), L (Luis, instalación nueva
+// que llega por el enlace de Ana) y M (instalación nueva sin enlace).
+//  P1  L arranca: sale la PORTADA («Una app, todos los caminos.») ANTES de cualquier diálogo de Android (Bluetooth sin pedir, avisos
+//      sin pedir); «Empezar» pide el Bluetooth (initializeBLE) y la app sigue.
+//  P2  «¿Cómo te llamas?» VACÍO (no el nombre del teléfono) y sin la guía larga de 10 pantallas.
+//  P3  llegó la invitación de Ana (Play/enlace, con su nombre): tras el nombre, «Ana te está esperando» → [Hablar con Ana] → conectados
+//      SIN que nadie acepte (el enlace es el «sí» de Ana), se abre el chat con Ana y el saludo listo en la caja. Toques hasta el chat: 3.
+//  P4  a Ana le sale «Luis ya está en Nexbeat».
+//  P5  los avisos NO se piden hasta el primer mensaje; al mandarlo: «¿Te aviso cuando Ana te conteste?» → el diálogo de Android.
+//  P6  nada encima del primer chat: ni el aviso de batería ni el de versión nueva.
+//  P7  M (sin enlace): tras portada y nombre, la lista vacía trae las tres tarjetas (WhatsApp, junto a ti, su ID) y «Eres de los primeros».
+//  P8  en el aviso de cifrado del chat no salen palabras técnicas («clave de cifrado», «poscuántica»).
+// Contraprueba: en la 3179 sale la guía de 10 pantallas, el nombre viene prellenado y la invitación pide 3 aceptaciones (P1–P3 fallan).
+// Uso: node primeros.js <dir_build>
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const { NostrRelay } = require('./nostr_relay');
+
+const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
+const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onInviteLink'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true, alerts: { battery: false }, vendor: 'google' };
+let RELAYS = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DistLoader extends ResourceLoader {
+  constructor(dir) { super(); this.dir = dir; }
+  fetch(url) { const f = path.join(this.dir, decodeURIComponent(new URL(url).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); }
+}
+const logs = [];
+function boot(name, native, seed) {
+  native.listeners = new Map();
+  const vc = new VirtualConsole();
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
+    url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
+    resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) {
+      win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
+      win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
+      win.navigator.mediaDevices = { getUserMedia: () => Promise.reject(new Error('sin micrófono')) };
+      if (seed) { try { Object.keys(seed).forEach((k) => win.localStorage.setItem(k, seed[k])); } catch (e) {} }
+    },
+  });
+  return { name, native, win: dom.window, get bi() { return dom.window.bleInterface; } };
+}
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch (e) {} await sleep(200); } return false; }
+const click = (p, el) => el && el.dispatchEvent(new p.win.MouseEvent('click', { bubbles: true }));
+const $ = (p, id) => p.win.document.getElementById(id);
+const txt = (p, id) => (($(p, id) || {}).textContent || '');
+const ready = (p) => waitFor(() => p.win.NEXO && p.win.NEXO.initialized && p.bi, 20000);
+async function nombre(p, n) {
+  const ok = await waitFor(() => !!$(p, 'nexo-name-input'), 15000);
+  const inp = $(p, 'nexo-name-input'), r = { sale: ok, vacio: !!inp && inp.value === '' };
+  if (inp) { inp.value = n; inp.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p, $(p, 'nexo-name-ok')); }
+  return r;
+}
+const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : []).some((c) => (c.nexoId || c.deviceUUID || '').toLowerCase() === id);
+
+(async () => {
+  const r = { prueba: 'primeros', build: path.basename(buildDir) };
+  const r1 = new NostrRelay(), r2 = new NostrRelay({ authRequired: true });
+  RELAYS = [await r1.start(), await r2.start()];
+  const radio = new Radio();
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, { wifi: 'casa' }));
+  const nL = new NativePhone('L', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'oficina', bleUngranted: true }));
+  const nM = new NativePhone('M', 'CC:CC:CC:CC:CC:03', Object.assign({}, base, { wifi: 'calle', bleUngranted: true }));
+  [nA, nL, nM].forEach((n) => { radio.add(n); n.load(); });
+  const A = boot('A', nA, { nexo_display_name: 'Ana', nexo_welcome_done: '1' });
+  await ready(A); await sleep(800);
+  const idA = A.bi.localNexoId.toLowerCase();
+  const inv = A.win.__nexoInvite.create(idA, 'Ana');
+  const m = /#(NX[0-9A-Z]{8})-([2-9A-HJ-NP-Z]{8})~([^\s]+)/.exec(inv.link) || [];
+  r.enlace_con_nombre = !!m[3] && decodeURIComponent(m[3]) === 'Ana';
+
+  // P1: portada antes de cualquier diálogo
+  const L = boot('L', nL), M = boot('M', nM);
+  r.P1_portada = await waitFor(() => !!$(L, 'nx-portada'), 8000);
+  r.P1_frase = /todos los caminos/.test(txt(L, 'nx-portada'));
+  r.P1_sin_dialogos = !nL.bleAsked && !nL.notifPermAsked;
+  const toques = [];
+  toques.push('Empezar'); click(L, $(L, 'nx-portada-ok'));
+  r.P1_pide_bluetooth = await waitFor(() => nL.bleAsked >= 1, 5000);
+  r.P1_ok = r.P1_portada && r.P1_frase && r.P1_sin_dialogos && r.P1_pide_bluetooth;
+  await ready(L);
+  // llega la invitación de Ana (Google Play la pasa al abrir por primera vez; también al tocar el enlace)
+  nL.emit('onInviteLink', { id: m[1].toLowerCase(), code: m[2], name: 'Ana', play: true });
+
+  // P2: nombre vacío, sin la guía larga
+  const n2 = await nombre(L, 'Luis'); toques.push('Confirmar mi nombre');
+  r.P2_nombre_vacio = n2.sale && n2.vacio;
+  await sleep(400);
+  r.P2_sin_guia_larga = !$(L, 'nexo-welcome-overlay');
+  r.P2_ok = r.P2_nombre_vacio && r.P2_sin_guia_larga;
+
+  // P3: «Ana te está esperando» → un toque → conectados, chat abierto y saludo listo
+  r.P3_espera = await waitFor(() => /Ana te está esperando/.test(txt(L, 'nx-espera')), 8000);
+  r.P3_boton = txt(L, 'nx-espera-ok');
+  toques.push(r.P3_boton); click(L, $(L, 'nx-espera-ok'));
+  r.P3_conectados = await waitFor(() => hasContact(A, L.bi.localNexoId.toLowerCase()) && hasContact(L, idA), 40000);
+  r.P3_espera_txt = txt(L, 'nx-espera').slice(0, 160); r.P3_bandejaA = A.bi.pendingRequests().map((x) => x.id + (x.inv ? '+inv' : ''));
+  r.P3_sin_bandeja = !A.bi.pendingRequests().length && !L.bi.pendingRequests().length;
+  r.P3_chat_abierto = await waitFor(() => { const c = L.win.NEXO.app && L.win.NEXO.app.activeContact; return !!c && String(c.nexoId || c.id || '').toLowerCase() === idA && !$(L, 'nx-espera'); }, 10000);
+  r.P3_saludo = await waitFor(() => /Ya estoy en Nexbeat/.test(($(L, 'message-input') || {}).value || ''), 5000);
+  r.P3_toques = toques.length;
+  r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
+
+  // P4: a Ana le sale «Luis ya está en Nexbeat»
+  r.P4_aviso = await waitFor(() => /Luis ya está en Nexbeat/.test(txt(A, 'nx-pri-toast')), 5000);
+
+  // P5: avisos tras el primer mensaje
+  r.P5_aun_no = !nL.notifPermAsked;
+  click(L, $(L, 'send-btn'));
+  r.P5_tarjeta = await waitFor(() => /¿Te aviso cuando Ana te conteste\?/.test(txt(L, 'nx-pri-ask')), 6000);
+  click(L, $(L, 'nx-pri-ask-ok'));
+  r.P5_pide = await waitFor(() => nL.notifPermAsked >= 1, 4000);
+  r.P5_ok = r.P5_aun_no && r.P5_tarjeta && r.P5_pide;
+
+  // P6: nada encima del primer chat (batería, versión nueva)
+  await sleep(3500);
+  r.P6_sin_bateria = !$(L, 'nexo-bat-allow');
+  r.P6_sin_version = !$(L, 'nexo-update-banner');
+  r.P6_ok = r.P6_sin_bateria && r.P6_sin_version;
+
+  // P8: aviso de cifrado sin palabras técnicas
+  const ban = txt(L, 'e2e-banner');
+  r.P8_banner = ban.slice(0, 120);
+  r.P8_ok = !!ban && !/clave de cifrado|poscu[aá]ntic/i.test(ban);
+
+  // P7: M sin enlace: portada → nombre → lista vacía con tres tarjetas
+  click(M, $(M, 'nx-portada-ok'));
+  await ready(M);
+  await nombre(M, 'Marta');
+  r.P7_tarjetas = await waitFor(() => !!$(M, 'nx-pri-wa') && !!$(M, 'nx-pri-near') && !!$(M, 'nx-pri-id'), 8000);
+  r.P7_pionero = /Eres de los primeros/.test(txt(M, 'main-contacts-empty-msg'));
+  r.P7_sin_guia_larga = !$(M, 'nexo-welcome-overlay');
+  r.P7_ok = r.P7_tarjetas && r.P7_pionero && r.P7_sin_guia_larga;
+
+  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok;
+  r.resultado = ok ? 'OK' : 'FALLO';
+  console.log('PRIMEROS ' + JSON.stringify(r));
+  if (!ok) logs.filter((l) => /PRIMEROS|INVITE|NOTIF|error/i.test(l)).slice(-30).forEach((l) => console.log(l));
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.log('PRIMEROS ' + JSON.stringify({ prueba: 'primeros', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });

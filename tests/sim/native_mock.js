@@ -1061,8 +1061,9 @@ class NativePhone {
         p.remove = handle.remove;
         return p;
       },
-      checkBLEStatus: wrap('checkBLEStatus', (c) => c.resolve({ allGranted: true, scanGranted: true, connectGranted: true, advertiseGranted: true, locationGranted: true, notificationsGranted: true, foregroundConnectedGranted: true, serverReady: true })),
-      initializeBLE: wrap('initializeBLE', (c) => { self.emit('onServerReady', { ready: true, source: 'permissions_already_granted' }); c.resolve({ granted: true }); }),
+      // DOC2 (29-11): opts.bleUngranted = instalación NUEVA: sin el permiso del Bluetooth hasta que se pide (initializeBLE = el diálogo)
+      checkBLEStatus: wrap('checkBLEStatus', (c) => { const g = !self.opts.bleUngranted || !!self.bleAsked; c.resolve({ allGranted: g, scanGranted: g, connectGranted: g, advertiseGranted: g, locationGranted: g, notificationsGranted: g, foregroundConnectedGranted: g, serverReady: g }); }),
+      initializeBLE: wrap('initializeBLE', (c) => { self.bleAsked = (self.bleAsked || 0) + 1; self.bleAskedAt = Date.now(); self.emit('onServerReady', { ready: true, source: 'permissions_already_granted' }); c.resolve({ granted: true }); }),
       setActiveChat: wrap('setActiveChat', (c) => { self.activeChatNx = String(c.getString('chatId') || '').toLowerCase().trim(); c.resolve(); }),
       isBluetoothEnabled: wrap('isBluetoothEnabled', (c) => c.resolve({ enabled: !self.btOff, canAdvertise: !self.btOff && self.serviceRunning, serverReady: !self.btOff })),
       isAdvertising: wrap('isAdvertising', (c) => c.resolve({ isAdvertising: self.serviceRunning })),
@@ -1779,7 +1780,7 @@ class NativePhone {
       }),
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       setAckKeys: wrap('setAckKeys', (c, a) => { self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); c.resolve({ keys: self.ackKeys.size }); }),
-      ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; c.resolve({ granted: !self.opts.noNotifPerm }); }),
+      ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       clearChatNotification: wrap('clearChatNotification', (c, a) => { self.notifications.delete(String(a.chatId || '').toLowerCase()); c.resolve({}); }),
       syncUnread: wrap('syncUnread', (c, a) => {
         const want = new Map((a.chats || []).map((x) => [String(x.chatId).toLowerCase(), x.count || 0]));

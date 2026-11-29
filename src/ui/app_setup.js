@@ -292,6 +292,7 @@ export function _setupMessageInput() {
       };
       _renderMessage(vaultMsg);
       _noteContactMessage(chatContactId, text, vaultMsg.timestamp);
+      try { window.dispatchEvent(new CustomEvent('nexo:msg:sent', { detail: { cid: String(chatContactId || '').toLowerCase() } })); } catch (e) {} // DOC2 #4: tras el 1.er mensaje, los avisos
       _updateMessageStatus(msgId, 'sending');
       _updateMessageStorageStatus(msgId, 'sending');
       try {

@@ -402,6 +402,7 @@ class NexoBlePlugin : Plugin() {
         }.apply { priority = Thread.MIN_PRIORITY }.start()
         checkNotificationIntent()
         checkInviteIntent() // 3129: la app se abrió con un enlace de invitación
+        checkInstallReferrer() // DOC2 #2: instalada desde Play con una invitación (una vez)
         checkSharedTextIntent() // 3161: la app se abrió desde «Compartir» con un texto
         loadNexoMappings()
         remLog("INFO", "LIFECYCLE", "load - auto-starting GATT server, ${nxidToMacMap.size} mapeos cargados")
@@ -559,20 +560,22 @@ class NexoBlePlugin : Plugin() {
             call.resolve(JSObject().put("granted", true))
             return
         }
+        // DOC2 #4 (29-11): los avisos ya NO se piden aquí junto al Bluetooth; la app los pide aparte (ensureNotificationPermission),
+        // la primera vez tras el primer mensaje («¿Te aviso cuando X te conteste?»)
         ctx.getSharedPreferences("nexo_ble_prefs", Context.MODE_PRIVATE)
             .edit().putBoolean("ble_permissions_asked", true).apply()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             requestPermissionForAliases(
-                arrayOf("bluetoothScan", "bluetoothConnect", "bluetoothAdvertise", "postNotifications", "foregroundServiceConnectedDevice"),
+                arrayOf("bluetoothScan", "bluetoothConnect", "bluetoothAdvertise", "foregroundServiceConnectedDevice"),
                 call, "permissionsCallback"
             )
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             requestPermissionForAliases(
-                arrayOf("bluetoothScan", "bluetoothConnect", "bluetoothAdvertise", "postNotifications"),
+                arrayOf("bluetoothScan", "bluetoothConnect", "bluetoothAdvertise"),
                 call, "permissionsCallback"
             )
         } else {
-            requestPermissionForAliases(arrayOf("location", "postNotifications"), call, "permissionsCallback")
+            requestPermissionForAliases(arrayOf("location"), call, "permissionsCallback")
         }
     }
 

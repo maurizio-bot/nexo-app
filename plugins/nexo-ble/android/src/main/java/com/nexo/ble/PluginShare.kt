@@ -39,8 +39,38 @@ internal fun NexoBlePlugin.checkInviteIntent(given: Intent? = null) {
         if (intent.action != Intent.ACTION_VIEW) return
         val parsed = InviteLink.parse(intent.dataString) ?: return
         intent.data = null // que un giro o un «volver» no lo repita
-        notifyListenersExt("onInviteLink", JSObject().put("id", parsed.first).put("code", parsed.second), true)
+        notifyListenersExt("onInviteLink", JSObject().put("id", parsed.first).put("code", parsed.second).put("name", InviteLink.name(intent.dataString)), true)
     } catch (e: Exception) { Log.w(TAG, "Enlace de invitación: ${e.message}") }
+}
+
+/** DOC2 #2 (29-11): la PRIMERA vez que se abre la app instalada desde Google Play con un enlace de invitación, Play le pasa el
+ * código («referrer»): se entrega como si se hubiera tocado el enlace (onInviteLink). Una sola vez por instalación. */
+internal fun NexoBlePlugin.checkInstallReferrer() {
+    try {
+        val ctx = activity?.applicationContext ?: return
+        val prefs = ctx.getSharedPreferences("nexo_ble_prefs", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("install_referrer_done", false)) return
+        val client = com.android.installreferrer.api.InstallReferrerClient.newBuilder(ctx).build()
+        client.startConnection(object : com.android.installreferrer.api.InstallReferrerStateListener {
+            override fun onInstallReferrerSetupFinished(code: Int) {
+                try {
+                    if (code == com.android.installreferrer.api.InstallReferrerClient.InstallReferrerResponse.OK) {
+                        val url = InviteLink.fromReferrer(client.installReferrer?.installReferrer)
+                        prefs.edit().putBoolean("install_referrer_done", true).apply()
+                        val parsed = InviteLink.parse(url)
+                        if (url != null && parsed != null) {
+                            Log.i(TAG, "Instalada desde una invitación de ${parsed.first.uppercase()}")
+                            notifyListenersExt("onInviteLink", JSObject().put("id", parsed.first).put("code", parsed.second).put("name", InviteLink.name(url)).put("play", true), true)
+                        }
+                    } else if (code == com.android.installreferrer.api.InstallReferrerClient.InstallReferrerResponse.FEATURE_NOT_SUPPORTED) {
+                        prefs.edit().putBoolean("install_referrer_done", true).apply() // sin Play: no habrá nunca
+                    }
+                } catch (e: Exception) { Log.w(TAG, "Referrer: ${e.message}") }
+                try { client.endConnection() } catch (e: Exception) {}
+            }
+            override fun onInstallReferrerServiceDisconnected() {}
+        })
+    } catch (e: Throwable) { Log.w(TAG, "Referrer: ${e.message}") }
 }
 
 // 3161 (dueño 16-11): NEXO en el menú «Compartir» de Android (texto y enlaces) y enlaces del chat que se abren fuera (SharedText.kt).

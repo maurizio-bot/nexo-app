@@ -7,6 +7,7 @@ import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistem
 import { avatarOf, paintAvatar } from './avatar.js';
 import { t } from './i18n.js'; // #132 idioma
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
+import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
 import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { markMutedRow, muteMenuLabel, isMuted, openMuteSheet } from './chat_mute.js';
@@ -294,7 +295,7 @@ export const BLE_UI_METHODS = {
       var b = document.getElementById('ble-inv-' + k);
       if (!b) return;
       b.addEventListener('click', function() {
-        shareInvite(k, self.localNexoId).then(function(via) {
+        shareInvite(k, self.localNexoId, self.localDeviceName).then(function(via) {
           if (via === 'copiado') _showToast(t('invite_copied', 'Invitación copiada: pégala donde quieras.'), 'info');
         }).catch(function(e) { _showToast((e && e.message) || t('invite_copied', 'Invitación copiada: pégala donde quieras.'), 'info'); });
       });
@@ -305,6 +306,7 @@ export const BLE_UI_METHODS = {
         var d = (e && e.detail) || {}, id = String(d.id || '').toUpperCase();
         self._pendingInvite = null;
         if (!/^NX[0-9A-Z]{8}$/.test(id) || !addIdInput) return;
+        if (d.code && invitacionLlego(d)) return; // DOC2 #3: con código, «X te está esperando» y un toque (primeros.js)
         if (!self.elements.panel.classList.contains('active')) self.togglePanel();
         addIdInput.value = id + (d.code ? '-' + d.code : '');
         if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('invite_opened', 'Te invitó {id}: toca «Agregar» para mandarle la solicitud.').replace(/\{id\}/g, id); }
@@ -670,7 +672,7 @@ export const BLE_UI_METHODS = {
     if (contacts.length === 0) {
       list.innerHTML = '';
       if (!csq) self._prependReqBanner(list); // sin contactos todavía, pero la solicitud pendiente igual tiene que avisarse
-      if (this.elements.mainEmptyMsg) this.elements.mainEmptyMsg.classList.add('visible');
+      if (this.elements.mainEmptyMsg) { listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); } // DOC2 #6
       this.renderOnlineStrip();
       return;
     }

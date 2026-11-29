@@ -263,7 +263,7 @@ function _renderBanner() {
   try {
     var a = updaterAvailable();
     var ready = !!(a && _ready === a.build);
-    if (!a || !updaterEnabled() || (_snoozed(a) && !_busy && !ready)) { _removeBanner(); return; }
+    if (!a || !updaterEnabled() || (_snoozed(a) && !_busy && !ready) || _lsGet('nexbeat_primera_vez') === '1') { _removeBanner(); return; } // DOC2 #11: nada de «versión nueva» en el primer arranque
     var b = document.getElementById('nexo-update-banner');
     if (!b) {
       b = document.createElement('div'); b.id = 'nexo-update-banner'; b.setAttribute('data-nx-debajo', '1'); // la franja vive en la pantalla principal: que Ajustes la tape es lo correcto

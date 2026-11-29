@@ -91,6 +91,7 @@ import { NEXO_DIAG } from './core/nap.js';
 import { NexoApp, DEBUG } from './app/nexo_app.js';
 import { rem } from './ui/rem.js';
 import { ensureBLEPermissions, getPermissionShim } from './core/NexoPermissionShim.js';
+import { portadaGate } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { createAckSystem } from './ui/ble_ack.js';
 import {
   initVault,
@@ -628,6 +629,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     rem.init();
     var permissionsGranted = false;
     try {
+      await portadaGate(function() { return getPermissionShim().check({ bypassCache: true }); }); // DOC2 #4/#8: la portada dice para qué antes del diálogo
       var permPromise = ensureBLEPermissions();
       var permTimeout = new Promise(function(resolve, reject) {
         setTimeout(function() { reject(new Error('PERM_TIMEOUT')); }, (NEXO_CONFIG && NEXO_CONFIG.TIMEOUTS && NEXO_CONFIG.TIMEOUTS.SCAN) ? NEXO_CONFIG.TIMEOUTS.SCAN : 10000);

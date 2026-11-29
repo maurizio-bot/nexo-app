@@ -21,6 +21,7 @@ import { initBLEInterface } from './ui/ble_interface.js';
 import { createAckSystem } from './ui/ble_ack.js';
 import { loadDisplayName, nameGate, applyDisplayName } from './ui/display_name.js';
 import { welcomeGuide, welcomeSeen } from './ui/welcome_guide.js';
+import { primerosInstall, primeraVez, avisosTrasPrimerMensaje, trasElNombre } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
 import { avatarInit } from './ui/avatar.js';
@@ -453,11 +454,27 @@ async function initializeNexoApp() {
     // siempre. Si ya se vio la guía, welcomeGuide llama a _askBackgroundOnce al instante → mismo comportamiento de antes.
     // #dueño 06-11: ANTES de la bienvenida, la 1.ª vez se pide el NOMBRE (obligatorio, no se puede cambiar después; evita
     // perfiles falsos). Si ya está fijado, nameGate pasa de largo (y aplica el nombre). Luego la guía y el aviso de batería.
-    setTimeout(function() { _notifier.syncNative(); Promise.resolve(_notifier.ensurePermission()).then(function(pr) { try { notifBannerInit(!!(pr && pr.granted === false)); } catch (e) {} loadDisplayName().then(function() { nameGate(window.bleInterface, { onDone: function() { var fresh = !welcomeSeen(); welcomeGuide({ onDone: function() { _askBgWhenUseful(fresh); } }); } }); }); }).catch(function() {}); }, 4000);
+    // DOC2 #4 (29-11): en la PRIMERA vez (vino de la portada) los avisos no se piden aquí sino tras el primer mensaje que manda
+    // («¿Te aviso cuando X te conteste?»); y tras el nombre, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
+    primerosInstall();
+    var _askNotif = function() { return Promise.resolve(_notifier.ensurePermission()).then(function(pr) { try { notifBannerInit(!!(pr && pr.granted === false)); } catch (e) {} return pr; }); };
+    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosTrasPrimerMensaje(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { nameGate(window.bleInterface, { onDone: function() { var fresh = !welcomeSeen() || first; trasElNombre(); welcomeGuide({ onDone: function() { _askBgWhenUseful(fresh, first); } }); } }); }); }).catch(function() {}); }, 4000);
     // 26-11 (dueño, revisión externa: «primero demostrar valor, después pedir permisos»): en una instalación NUEVA y sin contactos, el aviso
     // de batería espera al PRIMER contacto agregado (antes no hay nada que recibir); si ya se había visto la guía o ya hay contactos, sale como siempre.
-    function _askBgWhenUseful(fresh) {
+    // DOC2 #7 (29-11): en la primera vez (portada), nunca encima del primer chat: espera a la PRIMERA respuesta y a que no haya un chat abierto.
+    function _askBgWhenUseful(fresh, first) {
       var n = 0; try { n = (_getBLEContacts() || []).length; } catch (e) {}
+      if (first) {
+        console.log('[NOTIF] Aviso de batería: espera a la primera respuesta, fuera del chat');
+        var onMsg = function(e) {
+          var d = (e && e.detail) || {}; if (d.groupId) return;
+          window.removeEventListener('nexo:ble:messageReceived', onMsg);
+          var tries = 0, wait = function() { if (_getCurrentContactId() && tries++ < 900) { setTimeout(wait, 2000); return; } _askBackgroundOnce(); };
+          setTimeout(wait, 2500);
+        };
+        window.addEventListener('nexo:ble:messageReceived', onMsg);
+        return;
+      }
       if (!fresh || n > 0) { _askBackgroundOnce(); return; }
       console.log('[NOTIF] Aviso de batería: espera al primer contacto');
       var on = function() { window.removeEventListener('nexo:ble:contactAdded', on); setTimeout(_askBackgroundOnce, 2500); };

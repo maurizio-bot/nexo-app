@@ -108,7 +108,7 @@ export const bleNativeEvents = {
     });
     // 3129: la app se abrió (o volvió) con un enlace de invitación (InviteLink.kt ya validó dirección, ID y código)
     this._nativeInviteListener = this.nativePlugin.addListener('onInviteLink', function(data) {
-      try { console.log('[INVITE] abierto con una invitación de ' + String((data && data.id) || '').toUpperCase()); self._pendingInvite = { id: data && data.id, code: (data && data.code) || '' }; _safeDispatchEvent('nexo:invite', self._pendingInvite); } catch (e) {}
+      try { console.log('[INVITE] abierto con una invitación de ' + String((data && data.id) || '').toUpperCase()); self._pendingInvite = { id: data && data.id, code: (data && data.code) || '', name: (data && data.name) || '' }; _safeDispatchEvent('nexo:invite', self._pendingInvite); } catch (e) {}
     });
   },
 

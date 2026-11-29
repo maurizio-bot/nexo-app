@@ -47,17 +47,17 @@
   <div class="brand"><span class="mk" aria-hidden="true"></span>Nexbeat</div>
 
   <section id="ok" hidden>
-    <h1>Te invitaron a Nexbeat</h1>
-    <p class="sub">Mensajes y llamadas aunque no haya señal, sin número de teléfono y cifrado de punta a punta.</p>
+    <h1 id="title">Te invitaron a Nexbeat</h1>
+    <p class="sub">Una app, todos los caminos: mensajes y llamadas aunque no haya señal, sin número de teléfono y cifrado de punta a punta.</p>
     <div class="card">
-      <div class="who">Te invita el Nexbeat ID</div>
+      <div class="who" id="who">Te invita el Nexbeat ID</div>
       <div class="id" id="inviter"></div>
-      <a class="btn primary" id="open" href="#">Abrir en Nexbeat</a>
+      <a class="btn primary" id="open" href="#">Hablar en Nexbeat</a>
+      <p class="note" id="how">Si ya tienes Nexbeat se abre sola; si no, te lleva a Google Play para instalarla y, al abrirla, ya estarán conectados.</p>
       <button class="btn secondary" id="copy" type="button">Copiar el código</button>
     </div>
-    <p class="steps">Si Nexbeat no se abre: abre Nexbeat, ve a <b>Agregar contactos</b> → <b>Agregar por Nexbeat ID</b> y pega este código:
+    <p class="steps">Si Nexbeat no se abre: abre Nexbeat, ve a <b>Agregar contactos</b> → <b>Con su Nexbeat ID</b> y pega este código:
       <span class="code" id="code"></span></p>
-    <p class="steps">¿Aún no tienes Nexbeat? Todavía no está en la tienda de apps. Cuando la tengas, vuelve a tocar el enlace.</p>
   </section>
 
   <section id="bad" hidden>
@@ -73,18 +73,26 @@
   'use strict';
   var RE = /^(NX[0-9A-Z]{8})(?:-([2-9A-HJ-NP-Z]{8}))?$/;
   var PKG = 'com.nexo.app';
+  // DOC2 #1 (29-11): tras «~» viene el nombre de quien invita (solo letras, espacios, ' y -; 30 como mucho)
+  function cleanName(n) { return String(n || '').replace(/[^\p{L}\s'\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30); }
   function parse(hash) {
-    var t = String(hash || '').replace(/^#/, '');
+    var t = String(hash || '').replace(/^#/, ''), nm = '';
+    var k = t.indexOf('~');
+    if (k >= 0) { try { nm = cleanName(decodeURIComponent(t.slice(k + 1))); } catch (e) { nm = ''; } t = t.slice(0, k); }
     try { t = decodeURIComponent(t); } catch (e) { return null; }
     t = t.trim().toUpperCase();
     if (t.length > 40) return null;
     var m = RE.exec(t);
-    return m ? { id: m[1], code: m[2] || '', tail: m[0] } : null;
+    if (!m) return null;
+    if (!m[2]) nm = '';
+    return { id: m[1], code: m[2] || '', name: nm, tail: m[0] + (nm ? '~' + encodeURIComponent(nm) : '') };
   }
-  function openHref(tail, ua, here) {
+  // Play con el código como «referrer»: al instalar y abrir, la app ya sabe quién invitó (InviteLink.fromReferrer)
+  function playUrl(tail) { return 'https://play.google.com/store/apps/details?id=' + PKG + '&referrer=' + encodeURIComponent('inv=' + tail); }
+  function openHref(tail, ua) {
     if (/Android/i.test(ua || '')) {
       return 'intent://i/' + tail + '#Intent;scheme=nexo;package=' + PKG +
-        ';S.browser_fallback_url=' + encodeURIComponent(here) + ';end';
+        ';S.browser_fallback_url=' + encodeURIComponent(playUrl(tail)) + ';end';
     }
     return 'nexo://i/' + tail;
   }
@@ -93,15 +101,20 @@
     document.getElementById('ok').hidden = !p;
     document.getElementById('bad').hidden = !!p;
     if (!p) return;
-    var here = location.href.split('#')[0] + '#' + p.tail;
     document.getElementById('inviter').textContent = p.id;
-    document.getElementById('code').textContent = p.tail;
-    document.getElementById('open').setAttribute('href', openHref(p.tail, navigator.userAgent, here));
+    document.getElementById('code').textContent = p.id + (p.code ? '-' + p.code : '');
+    if (p.name) {
+      document.getElementById('title').textContent = p.name + ' te invita a Nexbeat';
+      document.title = p.name + ' te invita a Nexbeat';
+      document.getElementById('who').textContent = 'Nexbeat ID de ' + p.name;
+      document.getElementById('open').textContent = 'Hablar con ' + p.name;
+    }
+    document.getElementById('open').setAttribute('href', openHref(p.tail, navigator.userAgent));
     var btn = document.getElementById('copy');
     btn.onclick = function () {
       var done = function () { btn.textContent = 'Copiado ✓'; };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(p.tail).then(done, function () { selectCode(); });
+        navigator.clipboard.writeText(p.id + (p.code ? '-' + p.code : '')).then(done, function () { selectCode(); });
       } else { selectCode(); }
     };
   }
@@ -110,7 +123,7 @@
     r.selectNodeContents(el);
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
   }
-  window.NEXO_INVITE_PAGE = { parse: parse, openHref: openHref };
+  window.NEXO_INVITE_PAGE = { parse: parse, openHref: openHref, playUrl: playUrl };
   window.addEventListener('hashchange', show);
   show();
 })();

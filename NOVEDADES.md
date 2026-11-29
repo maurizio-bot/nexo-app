@@ -19,15 +19,22 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Tus primeros minutos, más fáciles: una portada que te dice para qué es cada permiso, sin pantallas de más.
+- Si un amigo te invita con su enlace, un toque y ya están hablando: nadie tiene que aceptar nada.
+- El enlace dice quién te invita y, si no tienes Nexbeat, te lleva a instalarla.
+- Sin chats todavía: tres maneras rápidas de agregar a alguien.
+- Los avisos se piden cuando mandas tu primer mensaje.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3179 (29-11-2026)
 - ¡NEXO ahora se llama Nexbeat!
 - Chat: fecha de cada día, mensajes seguidos en una burbuja, desliza a la izquierda para reenviar y mantén presionado para seleccionar.
 - Solicitudes de contacto arriba de tus chats.
 - Guía de bienvenida nueva, más viva y completa.
 - Ajustes → Seguridad y privacidad → «Más sobre Nexbeat» y agradecimientos.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3172 (28-11-2026)
 - Toca la foto de un chat o grupo para verla en grande (en el grupo, también cambiarla).

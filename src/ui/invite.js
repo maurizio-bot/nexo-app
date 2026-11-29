@@ -35,18 +35,24 @@ function _code() {
 }
 
 /** Enlace con mi NEXO ID y un código. */
-export function inviteLink(myId, code) { return _base() + '#' + String(myId || '').toUpperCase() + (code ? '-' + code : ''); }
+export function inviteLink(myId, code, name) {
+  var nm = _cleanName(name);
+  return _base() + '#' + String(myId || '').toUpperCase() + (code ? '-' + code : '') + (code && nm ? '~' + encodeURIComponent(nm) : '');
+}
+// DOC2 #1 (29-11): el enlace lleva también mi nombre (tras «~», solo letras y espacios, 30 como mucho) para que la página y la app
+// digan «Ana te invita» antes de conectar. Va después de «#»: tampoco llega a ningún servidor.
+function _cleanName(n) { return String(n || '').replace(/[^\p{L}\s'\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30); }
 /** Texto de la invitación (el del idioma de la app) con el enlace. */
 export function inviteText(link) { return t('invite_text', 'Te invito a Nexbeat: mensajes y llamadas aunque no haya señal, sin número de teléfono y cifrado de punta a punta. Toca aquí para agregarme: {link}').replace('{link}', link); }
 
 /** Invitación nueva: guarda el código (7 días, un uso) y devuelve { code, link, text }; null sin NEXO ID. */
-export function createInvite(myId) {
+export function createInvite(myId, myName) {
   if (!/^nx[0-9a-z]{8}$/i.test(String(myId || ''))) return null;
   var m = _prune(_load()), code = _code();
   while (m[code]) code = _code();
   m[code] = { at: _now(), used: 0 };
   _save(_prune(m));
-  var link = inviteLink(myId, code);
+  var link = inviteLink(myId, code, myName);
   return { code: code, link: link, text: inviteText(link) };
 }
 
@@ -55,7 +61,9 @@ export function parseInvite(text) {
   var s = String(text || '').slice(0, 600).toUpperCase();
   var m = s.match(/NX[0-9A-Z]{8}(?:-([2-9A-HJ-NP-Z]{8}))?(?![0-9A-Z])/) || s.match(/NX[0-9A-Z]{8}/);
   if (!m) return null;
-  return { id: m[0].slice(0, 10).toLowerCase(), code: m[1] || '' };
+  var nm = '';
+  if (m[1]) { var raw = String(text || '').slice(0, 600), k = raw.toUpperCase().indexOf(m[0]); var tl = k >= 0 ? raw.slice(k + m[0].length) : ''; if (tl.charAt(0) === '~') { try { nm = _cleanName(decodeURIComponent((tl.slice(1).match(/^[^\s#?&]*/) || [''])[0])); } catch (e) { nm = ''; } } }
+  return { id: m[0].slice(0, 10).toLowerCase(), code: m[1] || '', name: nm };
 }
 
 /** ¿Este código es una invitación MÍA vigente y sin usar? Si `use`, queda usada (un uso). */
@@ -69,8 +77,8 @@ export function takeInviteCode(code, use) {
 export function inviteCodeOk(code) { return CODE_RE.test(String(code || '')); }
 
 /** Compartir una invitación nueva por WhatsApp / TikTok / el menú del teléfono. Devuelve una promesa con el camino ('copiado' si solo se pudo copiar). */
-export function shareInvite(target, myId) {
-  var inv = createInvite(myId);
+export function shareInvite(target, myId, myName) {
+  var inv = createInvite(myId, myName);
   if (!inv) return Promise.reject(new Error(t('invite_share_fail', 'No se pudo compartir la invitación')));
   var pl = (typeof window !== 'undefined') && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   var pkgs = SHARE_TARGETS[target] || [];

@@ -58,10 +58,11 @@ export function _renderE2EBanner() {
   else if (c.publicKey && c.verified === c.publicKey) txt = t('chat_e2e_verified', '🔒✔ Cifrado de extremo a extremo. Verificaste el número de seguridad de ') + name + '.';
   else if (c.publicKey && c.pkHearsay) txt = t('chat_e2e_hearsay_1', '⚠️ La clave de ') + name + t('chat_e2e_hearsay_2', ' llegó en una tarjeta compartida o por un grupo, SIN verificar. Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser (se confirma sola cuando conecten directo).');
   else if (c.publicKey && c.keyAcceptedAt) txt = t('chat_e2e_accepted', '🔒 Cifrado de extremo a extremo. Aceptaste una clave nueva de ') + name + ' (' + new Date(c.keyAcceptedAt).toLocaleString() + t('chat_e2e_accepted_tail', '). Toca para verificar.');
-  else if (c.publicKey) txt = t('chat_e2e_encrypted', '🔒 Mensajes cifrados de extremo a extremo. Nadie fuera de este chat puede leerlos. Toca para verificar.');
-  else txt = t('chat_e2e_waiting_key', '⏳ Esperando la clave de cifrado de ') + name + t('chat_e2e_waiting_tail', ': tus mensajes saldrán cifrados en cuanto conecte.');
+  // DOC2 #10 (29-11): sin palabras técnicas en lo que ve un usuario nuevo («clave de cifrado», «poscuántica»): lo técnico, al tocar
+  else if (c.publicKey) txt = t('chat_e2e_encrypted2', '🔒 Solo {name} y tú pueden leer estos mensajes. Toca para verificar.').replace('{name}', name);
+  else txt = t('chat_e2e_waiting2', '⏳ Conectando con {name}… tus mensajes saldrán protegidos en cuanto conecte.').replace('{name}', name);
   // v9.9.49: sesión empezada con el acuerdo poscuántico (ML-KEM): protegida también ante ordenadores cuánticos
-  if (c.publicKey && !c.pendingKey && ratchetSessionPq(cid, c.publicKey)) txt += t('chat_e2e_pq', ' Protección poscuántica activa.');
+  var _pq = !!(c.publicKey && !c.pendingKey && ratchetSessionPq(cid, c.publicKey)); // DOC2 #10: se dice al tocar (con el número de seguridad), no en el aviso
   var te = document.createElement('div');
   te.className = 'e2e-text';
   te.textContent = txt;
@@ -80,7 +81,7 @@ export function _renderE2EBanner() {
       var fmt = function(x) { var g = x.split(' '); return g.slice(0, 4).join(' ') + '\n' + g.slice(4, 8).join(' ') + '\n' + g.slice(8).join(' '); };
       fp.textContent = c.pendingKey
         ? t('chat_safety_prev', 'Número de seguridad con la clave anterior:\n') + (n[0] ? fmt(n[0]) : '—') + t('chat_safety_new', '\nCon la clave NUEVA:\n') + fmt(n[1])
-        : (n[0] ? t('chat_safety_same', 'Número de seguridad (debe ser idéntico en el teléfono de ') + name + '):\n' + fmt(n[0]) : t('chat_safety_nokey', 'Sin clave aún'));
+        : (n[0] ? t('chat_safety_same', 'Número de seguridad (debe ser idéntico en el teléfono de ') + name + '):\n' + fmt(n[0]) : t('chat_safety_nokey', 'Sin clave aún')) + (_pq ? '\n' + t('chat_e2e_pq', ' Protección poscuántica activa.').trim() : '');
       if (!c.pendingKey && c.publicKey && bi && typeof bi.setContactVerified === 'function') {
         var on = c.verified === c.publicKey;
         var vb = document.createElement('button');

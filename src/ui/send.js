@@ -343,6 +343,7 @@ export function _sendTextTo(cid, wire, plain, hidden) {
   if (!hidden && _normId(cid) === _normId(_getCurrentContactId())) _renderMessage(vm);
   else vaultAppendMessage(cid, vm).catch(function() {});
   if (!hidden) _noteContactMessage(cid, plain, vm.timestamp);
+  if (!hidden) { try { window.dispatchEvent(new CustomEvent('nexo:msg:sent', { detail: { cid: _normId(cid) } })); } catch (e) {} } // DOC2 #4: tras el 1.er mensaje, los avisos
   bi.sendChatMessage(cid, wire, msgId, seq).then(function() {
     if (_canUpgradeStatus(_getDomMessageStatus(msgId), 'sent')) _updateMessageStatus(msgId, 'sent');
     _updateMessageStorageStatus(msgId, 'sent', cid);

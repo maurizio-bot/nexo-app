@@ -7,7 +7,8 @@
 //  P4  enlace roto, código con letras que no están en el alfabeto (0, O, 1, I, L) o ID corto: «Enlace no válido», sin botón;
 //  P5  lo de la dirección nunca se pinta como HTML (un «<img onerror>» en el «#» no crea nada);
 //  P6  la página no carga nada de fuera (CSP default-src 'none', sin <script src>, sin <link>, sin <img> remotas);
-//  P7  la página acepta exactamente lo mismo que InviteLink.kt (mismo patrón).
+//  P7  la página acepta exactamente lo mismo que InviteLink.kt (mismo patrón);
+//  P8  DOC2 #1: con nombre (#NX…-CÓDIGO~Ana): «Ana te invita», «Hablar con Ana»; si no está instalada, a Google Play con el código (referrer).
 // Uso: node pagina_invitacion.js
 'use strict';
 const fs = require('fs');
@@ -38,7 +39,7 @@ function check(name, cond, info) { res[name] = cond ? 'OK' : 'FALLA'; console.lo
 let r = load('#NX1N36C283-K7F3Q9WZ');
 check('P1_android', r.ok && !r.bad && r.inviter === 'NX1N36C283' && r.code === 'NX1N36C283-K7F3Q9WZ' &&
   r.href.startsWith('intent://i/NX1N36C283-K7F3Q9WZ#Intent;') && r.href.includes(';scheme=nexo;') && r.href.includes(';package=com.nexo.app;') &&
-  r.href.includes('S.browser_fallback_url=' + encodeURIComponent(BASE + '#NX1N36C283-K7F3Q9WZ')) && r.href.endsWith(';end'), r);
+  r.href.includes('S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=com.nexo.app&referrer=' + encodeURIComponent('inv=NX1N36C283-K7F3Q9WZ'))) && r.href.endsWith(';end'), r);
 r = load('#NX1N36C283-K7F3Q9WZ', DESK);
 check('P1_otro', r.ok && r.href === 'nexo://i/NX1N36C283-K7F3Q9WZ', r);
 // P2
@@ -59,8 +60,14 @@ const r5b = load('#NX1N36C283-<b>X</b>');
 check('P5_sin_html', r.bad && !r.d.querySelector('img') && !r.dom.window.PWNED && r5b.bad && !r5b.d.querySelector('#inviter b'), {});
 // P6
 const csp = /Content-Security-Policy" content="default-src 'none'/.test(html);
-const ext = /<script[^>]+src=|<link[^>]+href=|<img[^>]+src=|https?:\/\/(?!maurizio-bot\.github\.io)[a-z]/i.test(html.replace(/<!--[\s\S]*?-->/g, ''));
+const ext = /<script[^>]+src=|<link[^>]+href=|<img[^>]+src=|https?:\/\/(?!maurizio-bot\.github\.io|play\.google\.com\/store\/apps\/details)[a-z]/i.test(html.replace(/<!--[\s\S]*?-->/g, ''));
 check('P6_nada_de_fuera', csp && !ext, { csp, ext });
+// P8 (DOC2 #1, 29-11): con el nombre tras «~»: «Ana López te invita», botón «Hablar con Ana López», y el nombre viaja a la app y a Play
+r = load('#NX1N36C283-K7F3Q9WZ~Ana%20L%C3%B3pez');
+const r8b = load('#NX1N36C283-K7F3Q9WZ~' + encodeURIComponent('<b>Ana</b>9'));
+check('P8_nombre', r.ok && r.d.getElementById('title').textContent === 'Ana López te invita a Nexbeat' && r.d.getElementById('open').textContent === 'Hablar con Ana López' &&
+  r.code === 'NX1N36C283-K7F3Q9WZ' && r.href.startsWith('intent://i/NX1N36C283-K7F3Q9WZ~Ana%20L%C3%B3pez#Intent;') &&
+  r8b.ok && !r8b.d.querySelector('#title b') && r8b.d.getElementById('title').textContent === 'bAnab te invita a Nexbeat', { t: r.d.getElementById('title').textContent, h: r.href, t2: r8b.d.getElementById('title').textContent });
 // P7
 const reKt = (kt.match(/Regex\("(\^\(NX[^"]+)"\)/) || [])[1];
 const reHtml = (html.match(/var RE = \/(\^\(NX[^/]+)\//) || [])[1];

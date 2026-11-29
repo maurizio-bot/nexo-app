@@ -232,7 +232,7 @@ export const BLE_LINK_METHODS = {
     if (inviteCodeOk(inviteCode)) extra.ic = inviteCode; // 3129: viene de su enlace de invitación (en su bandeja: «aceptó tu invitación»)
     return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).then(function() {
       var out = self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; });
-      out.unshift({ id: nx, at: Date.now() });
+      out.unshift(extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }); // DOC2 #3: con su código (su «sí» viene con él)
       self._reqSave('nexo_req_out', out);
       _safeDispatchEvent('nexo:ble:reqSent', { id: nx });
       return true;
@@ -266,6 +266,28 @@ export const BLE_LINK_METHODS = {
     var kxE = self._kxPeers && self._kxPeers.get(nx), wantPk = (outE && outE.pk) || (kxE && kxE.pk) || '';
     var wrongKey = !!(outE && outE.near && wantPk && wantPk !== pk);
     if (isMyAcc && !wrongKey) self._reqSave('nexo_req_out', out.filter(function(x) { return x.id !== nx; })); // ya respondió: fuera de salientes
+    // DOC2 #3 (dueño 29-11: «picar el link y entrar a través de un amigo cuenta como su sí»): (a) una 'acc' a MI solicitud que
+    // llevaba el código de SU invitación y lo devuelve igual → agregado sin confirmar (el código solo lo tenemos él y yo: un impostor
+    // que forje la 'acc' no lo sabe, así que SEC-2 sigue cubierto); (b) una 'req' con el código de una invitación MÍA vigente y sin
+    // usar → la acepto sola (el enlace lo hice yo: es mi «sí») y le devuelvo el código en la 'acc'.
+    if (isMyAcc && !wrongKey && outE && outE.ic && info.ic === outE.ic) {
+      self.addSharedContacts([{ nexoId: nx, name: name || '', publicKey: pk, nt: 1 }], null, { quiet: true });
+      self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
+      if (self.net) self.net.greet();
+      console.log('[INVITE] ' + nx + ' aceptó con el código de su invitación: agregado');
+      _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || '', invite: true });
+      return;
+    }
+    if (!isMyAcc && info.kind === 'req' && info.ic && takeInviteCode(info.ic, true)) {
+      self.addSharedContacts([{ nexoId: nx, name: name || '', publicKey: pk, nt: 1 }], null, { quiet: true });
+      self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
+      if (self.net) self.net.greet();
+      var _mpi = myProfile();
+      console.log('[INVITE] ' + nx + ' entró con mi invitación: agregado solo');
+      _safeDispatchEvent('nexo:invite:joined', { id: nx, name: name || '' });
+      if (self.net) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpi.phone), em: maskEmail(_mpi.email), ic: info.ic }).catch(function() {});
+      return;
+    }
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
     // 3129: trae el código de una invitación MÍA vigente → «aceptó tu invitación» (un uso). Se sigue aceptando a mano (SEC-2).
     var inv = !!(prev && prev.inv) || (!isMyAcc && !!(info && info.ic) && takeInviteCode(info.ic, true));

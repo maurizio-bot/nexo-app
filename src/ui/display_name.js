@@ -112,10 +112,10 @@ export function nameGate(bi, opts) {
   var input = document.createElement('input'); input.className = 'nm-input'; input.id = 'nexo-name-input';
   input.type = 'text'; input.maxLength = NAME_MAX; input.autocomplete = 'off'; input.autocapitalize = 'words'; input.spellcheck = false;
   input.placeholder = t('name_gate_ph', 'Tu nombre');
-  var pre = _clean(opts.prefill || (bi && bi.localDeviceName) || '');
+  var pre = _clean(opts.prefill || ''); // DOC2 #5 (29-11): vacío al empezar (antes el nombre del teléfono, p. ej. «Galaxy A54», que muchos aceptaban sin leer)
   if (pre) input.value = pre;
   var warn = document.createElement('div'); warn.className = 'nm-warn';
-  warn.innerHTML = t('name_gate_warn', '⚠️ <b>Escríbelo con atención: NO se puede cambiar después.</b> Tu nombre queda fijo para que nadie pueda hacerse pasar por otro (evita perfiles falsos y fraudes).');
+  warn.innerHTML = t('name_gate_warn2', '✍️ <b>Tu nombre real, como te conocen.</b> Queda fijo para que nadie pueda hacerse pasar por otro.'); // DOC2 #5: sin el «NO» en rojo
   var primary = document.createElement('button'); primary.className = 'nm-primary'; primary.id = 'nexo-name-ok';
   primary.textContent = t('name_gate_ok', 'Confirmar mi nombre');
   box.append(icon, title, body, input, warn, primary);

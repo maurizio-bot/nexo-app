@@ -33,7 +33,26 @@ object InviteLink {
             }
             else -> return null
         }
-        val m = ID_CODE.matchEntire(tail.trim().uppercase()) ?: return null
+        val m = ID_CODE.matchEntire(tail.substringBefore('~').trim().uppercase()) ?: return null
         return Pair(m.groupValues[1].lowercase(), m.groupValues[2])
+    }
+
+    /** DOC2 #1 (29-11): el nombre de quien invita, que va tras «~» (solo letras, espacios, ' y -; 30 como mucho); «» si no trae. */
+    fun name(url: String?): String {
+        if (url == null || url.length > 300 || parse(url) == null) return ""
+        val raw = url.substringAfter('#', url.substringAfter("nexo://i/", "")).substringAfter('~', "")
+        if (raw.isEmpty()) return ""
+        val dec = try { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { return "" }
+        return dec.filter { it.isLetter() || it == ' ' || it == '\'' || it == '-' }.replace(Regex("\\s+"), " ").trim().take(30)
+    }
+
+    /** DOC2 #2 (29-11): el «referrer» que Google Play le pasa a la app al instalarla desde el enlace («inv=NX…-CÓDIGO~Nombre»):
+     * el mismo enlace de invitación, como si se hubiera tocado. null si no es una invitación nuestra. */
+    fun fromReferrer(ref: String?): String? {
+        if (ref == null || ref.length > 300) return null
+        val dec = try { java.net.URLDecoder.decode(ref.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { return null }
+        val v = dec.split('&').firstOrNull { it.startsWith("inv=") }?.substring(4) ?: return null
+        val url = "nexo://i/" + v
+        return if (parse(url) != null) url else null
     }
 }
