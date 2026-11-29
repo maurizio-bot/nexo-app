@@ -21,12 +21,16 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-29 madrugada, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **29-11 04:40 México (Fable) — EMPEZAR AQUÍ.** APK subida a NEXOCHAT a las **04:40** (CI ~85 min: **revisarlo hacia las 06:10**; si
-  falla, arreglar eso primero). Batería local completa antes de subir: 452 de 454 y Kotlin 408; las 2 que fallan aquí son del Chromium
-  del contenedor y fallan IGUAL con la versión publicada: `fotocalidad.js` (pasa con `--disable-features=LocalNetworkAccessChecks`) y
-  `estadovideo.js` (solo el punto del vídeo HEVC en la vista previa: este Chromium lo abre con ancho 0).
-  **FASE 1b YA PROGRAMADA, SIN APK:** está en la rama **`claude/ccr-30eae412-traspaso-wj2zbc`** (encima de NEXOCHAT; ver la viñeta
-  «FASE 1b» de abajo). Le falta SOLO su batería completa; en verde, se sube en otra APK y se empieza la fase 2 de Bluetooth.
+- **29-11 06:25 México (Fable) — EMPEZAR AQUÍ.** APK subida a NEXOCHAT a las **06:23** (commit `e171543`; CI ~100 min: **revisarlo
+  hacia las 08:10**; si falla, arreglar eso primero). **Lleva TODO: lo de la madrugada + la FASE 1b entera.** La subida de las 04:38
+  (CI 3180) FALLÓ sin sacar APK por UNA prueba: `diagtend.js` buscaba `diagnosticos.json`, que desde hoy vive en el repo privado y en
+  el CI no está (aquí pasaba porque el privado está clonado al lado). Corregido: si no está, prueba solo con el ejemplo.
+  Batería local completa de la 1b: 3 fallos reales, corregidos y repetidos en verde con las cercanas: (1) de la APP: el reenvío por
+  «causa APP» (el contacto acaba de saludar) pedía un toque FCM de más y gastaba el freno del siguiente mensaje → ahora va sin toque
+  (`noWake`; `calnet.js` C4, `fcmwake.js`); (2) y (3) de las pruebas (`archivodoble.js` contaba la reentrada de «juntar»; `netmark.js`
+  repetía un id ya guardado). Las 2 que fallan solo en este contenedor (Chromium): `fotocalidad.js` (pasa con
+  `--disable-features=LocalNetworkAccessChecks`) y `estadovideo.js` (punto HEVC). Kotlin en verde.
+  **SIGUIENTE (sesión nueva): revisar ese CI y empezar la FASE 2 de Bluetooth, paso 0** (ver viñeta «FASE 1b», al final).
   **Lleva** (todo junto, UNA APK): DOC2 «primeros 10 minutos», avance de la carga de estados (los dos del 29-11 madrugada, detalle en
   `docs/historial/ESTADO_traspaso_hasta_2026-11-29.md`) y lo de esta noche:
   1. **Relés, pausa por CLASE** (`politica_reles.js` + `RelayPolicy.kt`, vectores comunes; `net_publish.js`): el «no» de un relé a un
@@ -63,17 +67,16 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 - **Análisis propio pedido por el dueño:** `docs/REVISION_FABLE_29-11.md` (los 5 fallos del 28-11 paso a paso, qué confirmo y qué
   rebato de la revisión adversaria, lo que no vio, 10 problemas con su prueba) y **decisiones en la sección G** de
   `docs/CONTRATO_CAMINOS_28-11.md`. Hallazgo propio: la pausa de un relé era ciega a QUÉ evento se rechazó (raíz de 2 de los 5 fallos).
-- **NO va en esta APK:** (a) la fase 1b entera (arriba). (b) MTU 23 → otro carril y un enlace
-  por contacto: fase 2 de Bluetooth (sin teléfono es riesgo alto). (c) `ninguno_suyo`: nadie abre uno de los relés del contacto cuando
-  no tengo ninguno abierto (queda pendiente sin mandar). (d) una sola `misLecturas` app/nativo (el nativo anuncia todos los configurados
-  y no manda `lv`). (e) con todos sus relés negando lo ligero, decirle «lee también en X» por Bluetooth/Wi-Fi/puente. (f) comprobar por
-  id lo guardado sin ✓✓ (F3). (g) del DOC2: #5 corregir el nombre una vez en 7 días, Bluetooth pedido «cuando hace falta», símbolo del
-  camino en la cabecera, pistas de llamada; `web/i.html` nueva sin publicar (espera la ficha de Play).
+- **NO va en esta APK:** (a) MTU 23 → otro carril y un enlace por contacto: fase 2 de Bluetooth. (b) con todos sus relés negando
+  lo ligero, decirle «lee también en X» por Bluetooth/Wi-Fi/puente. (c) el nativo no manda `lv`. (d) del DOC2: #5 corregir el nombre
+  una vez en 7 días, Bluetooth pedido «cuando hace falta», símbolo del camino en la cabecera, pistas de llamada; `web/i.html` nueva
+  sin publicar (espera la ficha de Play).
 - **PRUEBAS PARA EL DUEÑO (APK nueva en los dos teléfonos):** (1) pon una foto de perfil nueva desde una foto buena; en el otro
   teléfono tócala en la lista: debe verse grande y nítida a los pocos segundos. (2) Teléfono recién instalado (o datos borrados): portada →
   nombre → lista vacía con 3 tarjetas; abre un enlace de invitación: un toque y ya están hablando. (3) Estado con foto y mala señal: se
   ve el % y los segundos. (4) Manda un diagnóstico: abajo debe salir «Relés (n):» y en «Teléfono» la señal. (5) Wi-Fi apagado y sin
-  datos, con el otro teléfono al lado con internet: un texto debe salir por su internet en ≤ 15 s.
+  datos, con el otro teléfono al lado con internet: un texto debe salir por su internet en ≤ 15 s. (6) Con internet, manda 3 textos seguidos al otro con su app cerrada, ábrela y
+  vuelve a la tuya varias veces: llegan una sola vez, con ✓✓, y el diagnóstico trae la línea «Calendario de internet».
 - **DECISIONES DEL DUEÑO pendientes:** orden entre «Bluetooth fase 2» (MTU 23, un enlace por contacto) y «comprobar por id» (mi
   opinión: Bluetooth fase 2 primero, es lo que falló en la mano el 28-11); foto de grupo en grande (¿sí?); donaciones («Apoya a
   Nexbeat», DOC1 6.5: falta plática y contadora); correos de los probadores (`negocio/PROBADORES.md`); pistas de primer uso (idea
