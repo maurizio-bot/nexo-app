@@ -40,13 +40,20 @@ const GUARD_SRC = String.raw`(function () {
     var d = el.id ? '#' + el.id : (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : el.tagName.toLowerCase());
     return d + ' (z ' + zi(el) + ')';
   }
-  function check(n) {
+  // Pantallas BASE de la app (se construyen al arrancar y viven debajo de lo que se abra encima: no son «algo que se abre»)
+  var BASE = { 'ble-panel': 1, 'ble-overlay': 1, 'ble-fab-btn': 1, 'estados-screen': 1, 'nexo-est-edge': 1 };
+  // Pantallas de ARRANQUE que tapan todo a propósito mientras carga
+  // (y la del NOMBRE de un teléfono nuevo: es obligatoria y nada se puede tocar detrás; las pruebas que no ponen nombre manejan la app
+  // por código debajo de ella, cosa que una persona no puede hacer)
+  var BOOT = { 'splash-native': 1, 'nexo-name-overlay': 1 };
+  function check(n, before) {
     if (!n || !n.isConnected || !document.body || n.parentNode !== document.body) return;
-    if (!fixed(n) || !shown(n) || (n.getAttribute && n.getAttribute('data-nx-debajo') === '1')) return;
+    if (!fixed(n) || !shown(n) || BASE[n.id] || (n.getAttribute && n.getAttribute('data-nx-debajo') === '1')) return;
     var kids = Array.prototype.slice.call(document.body.children), i = kids.indexOf(n), zn = zi(n);
     for (var j = 0; j < kids.length; j++) {
       var e = kids[j];
-      if (e === n || !fixed(e) || !shown(e) || !full(e)) continue;
+      // solo cuenta lo que YA estaba a la vista cuando se abrió esta capa (si algo se abre DESPUÉS encima, la tapa a propósito)
+      if (e === n || BOOT[e.id] || (before && before.indexOf(e) < 0) || !fixed(e) || !shown(e) || !full(e)) continue;
       var ze = zi(e);
       if (ze > zn || (ze === zn && j > i)) {
         var msg = desc(n) + ' debajo de ' + desc(e);
@@ -56,15 +63,18 @@ const GUARD_SRC = String.raw`(function () {
     }
   }
   // al momento (la capa puede cerrarse enseguida) y otra vez a los 60 ms (por si su estilo se pone después de añadirla)
-  function later(n) { check(n); setTimeout(function () { check(n); }, 60); }
+  function later(n) {
+    var before = document.body ? Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n; }) : [];
+    check(n, before); setTimeout(function () { check(n, before); }, 60);
+  }
   function start() {
     var mo = new MutationObserver(function (list) {
       list.forEach(function (m) {
+        // solo lo que se AÑADE (una capa que «se abre»); un cambio de clase de algo que ya estaba no es abrir nada
         if (m.type === 'childList' && m.target === document.body) Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) later(n); });
-        else if (m.type === 'attributes' && m.target.parentNode === document.body) later(m.target);
       });
     });
-    mo.observe(document.body, { childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'], subtree: true });
+    mo.observe(document.body, { childList: true });
   }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();`;
