@@ -3,7 +3,14 @@
 Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
 que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
 
-- El bloque entre `<!-- APK -->` y `<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+- El bloque entre `<!-- APK -->
+<es-419>
+- «Agregar contactos» nuevo y más claro: cerca de ti, invitar por WhatsApp o TikTok, o con su Nexbeat ID.
+- Guía de bienvenida: toca a la derecha para avanzar y a la izquierda para regresar.
+- Los mensajes seguidos ya no se juntan si te contestaron en medio.
+- Arreglado: «Agradecimientos» y otras ventanas que se abrían detrás de Ajustes.
+</es-419>
+<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
   la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno

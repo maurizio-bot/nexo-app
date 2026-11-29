@@ -22,7 +22,9 @@ una con todo y en rojo.
 **Regla de corte:** si a las 04:45 algo de la lista no está en verde, se QUITA de esta APK (se deja en la rama) y se sube lo que sí.
 No se cancela un CI en curso por meter algo más (lección 3151/3152).
 
-## Lo que YA está hecho (rama `ccr-fa8e247a-a5qzwi`, se sube a NEXOCHAT antes de que empiece Fable)
+## Lo que YA está hecho y YA va en una APK (dueño 28-11 23:30: «súbela con todos los arreglos para que Fable se enfoque en una base ya lista»)
+Subido a NEXOCHAT hacia las 23:40 (CI ~90 min, termina ~01:15). **Lo primero que hace Fable: revisar que ese CI terminó en verde.** Si
+falló, arreglar ESO primero (es la base). La APK de Fable será la siguiente, solo con lo suyo.
 - «Agregar contactos» rehecho: 3 tarjetas (Cerca de ti / Invitar con un enlace con iconos de WhatsApp y TikTok / Con su Nexbeat ID).
 - Guía de bienvenida: tocar para pasar (izquierda = anterior; centro/derecha = siguiente) y sin «Siguiente/Atrás».
 - Burbujas juntas que respetan la respuesta del otro dentro de los 5 s.
