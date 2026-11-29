@@ -21,26 +21,19 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-26 noche, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **28-11 13:10 México (Opus) — CIERRE DE SESIÓN. NO SUBIR APK sin el OK del dueño (dueño: «no la subas de inmediato…
-  hay que agregar más cosas»).** NEXOCHAT af28098 tiene: Nexbeat en toda la app, guía nueva (portada meteoritos), solicitudes arriba,
-  evAt, y las pruebas al día (CI 3173/3174 fallaron SOLO por pruebas que esperaban «NEXO» y 79 claves de la guía sin tabla de idiomas:
-  todo corregido). CI 3176/3177 CANCELADAS a propósito. Batería local (`node ci.js`): 392/430 sin fallos de la app (los de Chromium
-  pasaban aquí tras enlazar /opt/pw-browsers/chromium_headless_shell-1194 → 1243). **REGLA aprendida: correr la batería COMPLETA aquí
-  antes de subir** (cambios de texto rompen pruebas que buscan el texto).
-  **ENCARGO DEL DUEÑO para la PRÓXIMA APK (una sola, tras batería completa local en verde):**
-  (a) diagnósticos completos (ver viñeta «SIGUIENTE TEMA» de abajo);
-  (b) **burbujas juntas SOLO en pantalla**: mensajes del mismo remitente mandados con ≤ 5 s entre uno y otro se ven en UNA burbuja
-      (no cambia envío ni avisos). Proponer al dueño/decidir: cada línea sigue siendo su mensaje (tocar/deslizar/mantener actúa sobre
-      la línea tocada), hora y ✓ al final del bloque (la ✓ más baja del grupo);
-  (c) deslizar de DERECHA a IZQUIERDA un mensaje (enviado o recibido) = reenviar (izq→der ya es responder);
-  (d) mantener presionado = queda SELECCIONADO directo, barra de opciones ABAJO, toques sueltos suman más; con 1 marcado, reacciones
-      rápidas arriba (propuesto por Claude);
-  (e) Ajustes → Seguridad y privacidad → «Más sobre Nexbeat» (versión, web maurizio-bot.github.io/nexo-app, política, agradecimientos);
-  (f) hoja de AGRADECIMIENTOS al final con los nombres de quienes probaron la app: **falta la lista de nombres del dueño**.
-  Pendientes del dueño: correo de contacto para la política ([CORREO] en web/privacidad.html y el privado), pantalla de arranque
-  (burbuja de trozos o icono F), sacar docs/diagnosticos.json del repo público (la política dice que es privado).
-  Después (con límite fresco, desde 29-11): Jump/Bluetooth fase 2 (447 fallos de reenvío en un día), juntar textos en un sobre,
-  calendario que manda, revisión visual de pantallas nuevas, pistas en el momento, pantallas vacías, ficha de Play.
+- **28-11 18:00 México (Opus) — APK 3178 PUBLICADA (CI verde).** Lleva: «Más sobre Nexbeat» (Ajustes → Seguridad y privacidad) con
+  AGRADECIMIENTOS (21 nombres del dueño, `src/ui/about.js`), arranque con la imagen de meteoritos, correo nexbeatapp@gmail.com en
+  `web/privacidad.html`, chat con fecha por día (gris), burbujas juntas ≤ 5 s (solo pantalla), deslizar der→izq = reenviar, mantener =
+  seleccionar con barra abajo. (El /clear de la sesión anterior no perdió nada: estaba en la rama `ccr-d887b627-qxmrfb`.)
+  Batería local en contenedor nuevo: `npm ci` en raíz y `tests/sim`; Kotlin = `gradle test` en `tests/kotlin` (no android/); Chromium:
+  `/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell` → enlazar al 1243. `fotocalidad.js` falla aquí (sin internet).
+  **PENDIENTE, en orden:** (1) publicar `web/privacidad.html` con el correo en gh-pages; (2) **RELÉS EN PAUSA ≥ 4 h en el S24** (diag. 15:24:
+  «todos en pausa 14959 s» con primal 3906/3906 OK; dejó ✓✓ del Redmi 70 min sin salir): primero que el diagnóstico liste cada relé en
+  pausa con tipo, texto del «no» y hasta cuándo (va con DIAGNÓSTICOS COMPLETOS, viñeta de abajo), luego arreglar; (3) Jump/puente: el S24
+  sin internet propio 1 h y el puente por el S23 «no pudo abrir la sesión (relé desconocido)»; (4) MTU 23: no insistir con un mensaje largo
+  (100 B/s, «incompleto descartado» en bucle) → otro camino; (5) anuncio «dónde leo» no se renueva al pasar a datos móviles; (6) enlaces
+  repetidos (los dos conectan a la vez). Detalle en `docs/diagnosticos.json` (28-11 15:24–16:44). Dueño: falta decidir sacar
+  `docs/diagnosticos.json` del repo público. Límite semanal se reinicia 29-11 02:00 México: lo grande después.
 - **28-11 México (Opus) — NEXO → NEXBEAT EN TODA LA APP (dueño: «hazlo de una vez») + APK con todo lo acumulado.** Cambiado lo que ve el
   usuario: valores de i18n (5 idiomas), fallbacks de t(), `app_name`, textos nativos (`NativeText.kt`, títulos de avisos, nombre de la
   cuenta de llamadas, carpeta de la galería `Pictures|Movies|Download/Nexbeat`), `index.html`, guía (portada con la imagen de meteoritos,
