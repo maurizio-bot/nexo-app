@@ -1,5 +1,5 @@
 import { baseLink } from './ble_base.js';
-import { _hasNativeMethod, _normMac, _normId, _getContactByDeviceId, BLE_STATES, _getBLEContacts, _saveBLEContacts, _autoScanUnregister, SUPERVISOR_STATES, _safeDispatchEvent, _autoScanRegister, _autoScanStart, _safeNativeCall } from './ble_helpers.js';
+import { _hasNativeMethod, _normMac, _normId, _getContactByDeviceId, BLE_STATES, _getBLEContacts, _saveBLEContacts, _autoScanUnregister, _safeDispatchEvent, _autoScanRegister, _autoScanStart, _safeNativeCall } from './ble_helpers.js';
 import { CODED_ONLY_MS, CODED_HOLD_MS } from './ble_interface_shared.js';
 // 3203: una ráfaga de desconexiones pide UN solo startAdvertising (ver _kickAdvertising)
 const ADV_KICK_MS = 400, ADV_KICK_MAX_MS = 2000;
@@ -139,8 +139,6 @@ export const bleNativeEvents = {
           if (idx >= 0) { contacts[idx].online = true; contacts[idx].lastSeen = Date.now(); contacts[idx].deviceId = deviceId; _saveBLEContacts(contacts); self.renderContactsList(); self.renderOnlineStrip(); }
           _autoScanUnregister(peerUUID);
         }
-        self._pingFailCount.set(deviceId, 0);
-        self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.HEALTHY, since: Date.now() });
         _safeDispatchEvent('nexo:ble:deviceConnected', { deviceId: deviceId, deviceUUID: peerUUID, name: displayName });
         // 3012: alguien desconocido se conectó a este teléfono (lado servidor) con «Agregar» abierto: preguntarle quién es
         // (0,6 s: lo que tarda el otro en poder recibir; _linkReadyUnknown insiste una vez más si no contesta)
@@ -220,9 +218,7 @@ export const bleNativeEvents = {
         // 3265 (vivoarriba.js con la fase 2): el freno de 15 s del «quién soy» (kx) es por CONEXIÓN; si el enlace se cae y vuelve antes de
         // 15 s, el otro lado se quedaba sin saber de quién era el enlace nuevo («Enlace ? …») y no reenviaba lo pendiente
         if (self._kxSentAt) { var kxM = _normMac(deviceId); delete self._kxSentAt[kxM]; delete self._kxSentAt[kxM + ':rq']; }
-        self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.OFFLINE, since: Date.now() });
         self._lastPongTime.delete(deviceId);
-        self._pingFailCount.delete(deviceId);
         // 3283 (diagnóstico automático S24 22-11 14:56, build 3117, «6 desconexiones en 10 min» con el vivo): con una dirección distinta
         // de la guardada en su contacto («Enlace ? …») la marca «llegó a estar listo» no se borraba y cada reintento fallido o aviso
         // repetido contaba como otra caída. Se borra también por el NEXO ID de la dirección (flapNx).
@@ -304,7 +300,6 @@ export const bleNativeEvents = {
         var deviceId = data.deviceId || '';
         if (!deviceId) return;
         self._setDeviceState(deviceId, BLE_STATES.ERROR, { lastError: data.reason });
-        self._supervisorStates.set(deviceId, { state: SUPERVISOR_STATES.OFFLINE, since: Date.now(), error: data.reason });
       } catch (e) {}
     });
   },

@@ -11,7 +11,6 @@ export const ackIncoming = {
       var type = msg.t || msg.type;
       if (type === 'ba' || type === 'block_ack') { this._handleBlockAck(msg); return true; }
       if (type === 'ack' || type === 'read_receipt') { this.processIncomingAck(content); return true; }
-      if (type === 'ping' || type === 'pong') { if (msg.bf) this.markBin(deviceId); return false; } // 'bf': entiende trozos binarios
       if (type === 'n') { this._handleNack(msg); return true; }
       if (type === 'a') { this._handleLegacyChunkAck(msg); return true; }
       if (type === 'ss') { this._handleSessionSync(deviceId, msg); return true; }
