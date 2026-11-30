@@ -111,7 +111,7 @@ export const BLE_CONN_SCAN = {
     // 4 = FEATURE_UNSUPPORTED: este equipo no puede escanear como se pidió → no reintentar en bucle.
     if (code === 4) { self._scanUnsupported = true; return; }
     var now = Date.now();
-    var wantScan = (self._presenceUntil || 0) > now || (self._userScanWanted || 0) > now;
+    var wantScan = !!(self._scanCal && self._scanCal.active().length) || (self._userScanWanted || 0) > now; // escalón 3: calendario en curso
     // 6 = SCANNING_TOO_FREQUENTLY (a veces aflora como 2 = APPLICATION_REGISTRATION_FAILED): esperar a vaciar la
     // ventana de 30 s y un solo reintento.
     if (code === 6 || code === 2) {

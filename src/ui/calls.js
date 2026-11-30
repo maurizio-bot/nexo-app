@@ -585,7 +585,7 @@ export class Calls {
     var link = self._link(c.nx, (c.lastRx && Date.now() - c.lastRx > 3000) || (c.rxBleAt && Date.now() - c.rxBleAt < 2000));
     if (!link) {
       // Se fue el Wi-Fi y aún no hay Bluetooth: buscarlo ya (sin esperar al margen de espera del Wi-Fi de lan.js)
-      if (!c.seeking && self.ble && typeof self.ble._markPeerLost === 'function') { c.seeking = true; console.log('[CALL] Sin enlace: buscando por Bluetooth'); self.ble._markPeerLost(c.nx); }
+      if (!c.seeking && self.ble && typeof self.ble._markPeerLost === 'function') { c.seeking = true; console.log('[CALL] Sin enlace: buscando por Bluetooth'); self.ble._markPeerLost(c.nx, { force: true, why: 'llamada' }); }
       return;
     }
     c.seeking = false;

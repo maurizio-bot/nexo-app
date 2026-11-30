@@ -48,7 +48,8 @@ export const bleStartup = {
     this.elements.overlay.classList.remove('active');
     this.renderContactsList();
     this.renderOnlineStrip();
-    setTimeout(function() { if (!self.isDummyMode && self.nativePlugin) self._autoScanForKnownContacts(); }, 500);
+    // escalón 3 (dueño 30-11): abrir la app NO es buscar a nadie (gastaba un cupo de los 5/30 s); solo se reanudan los
+    // calendarios de quien sigue en falla (abajo, a los 7 s)
     setTimeout(function() { self._flushAllPendingMessages(); }, 3000);
     // v6.1.7: antes un solo escaneo de 6 s al abrir; si no veía al otro, nadie volvía a buscar
     setTimeout(function() { if (!self.isDummyMode && self.nativePlugin) self._startPresenceSearch(120000); }, 7000);
@@ -272,7 +273,8 @@ export const bleStartup = {
             self._foreground = !!(state && state.isActive); // regla del dueño (07-11): usuario primero; primer plano → Fénix/fondo en pausa
             if (state && state.isActive === true) {
               self.renderContactsList(); self.renderOnlineStrip();
-              setTimeout(function() { if (!self.isDummyMode && self.nativePlugin && !self.isScanning) self._autoScanForKnownContacts(); }, 500);
+              // escalón 3: volver a primer plano no es buscar a nadie; los calendarios en falla siguen solos
+              setTimeout(function() { try { self._calArm(false); } catch (e) {} }, 500);
               if (!self.isAdvertising && self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'startAdvertising')) {
                 _safeNativeCall(self.nativePlugin, 'startAdvertising', {}).then(function() { self.isAdvertising = true; self.updateVisibilityButton(); }).catch(function() {});
               }
