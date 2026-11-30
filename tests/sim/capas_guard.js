@@ -75,7 +75,7 @@ const GUARD_SRC = String.raw`(function () {
   }
   // al momento (la capa puede cerrarse enseguida) y otra vez a los 60 ms (por si su estilo se pone después de añadirla)
   function later(n) {
-    var before = document.body ? Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n; }) : [];
+    var before = document.body ? Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n && shown(e); }) : []; // 30-11: solo lo que YA se veía (la pista de Estados salió y a los 60 ms la prueba abrió «Agregar» por código: falso aviso en impostor.js)
     check(n, before); setTimeout(function () { check(n, before); }, 60);
   }
   function start() {

@@ -198,6 +198,8 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   if (r.bt_de_nuevo_s === null) { A.win.bleInterface.togglePanel(); await addFound(A, 'B'); A.win.bleInterface.togglePanel(); r.bt_de_nuevo_s = await waitFor(() => !!A.win.bleInterface._bleReadyFor(idB), 45000); }
   // B se queda sin internet (relés cerrados, sin reintentar) y A lo da por ausente por internet
   B.win.bleInterface.net._closeAll(); B.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; });
+  // 30-11 (como en blobdup.js): el cierre de cada relé llega un instante después y repone su reintento a ~2 s; B se mantiene sin internet hasta el final
+  setInterval(() => { try { B.win.bleInterface.net.relays.forEach((rl) => { if (!rl.ws) rl.retryAt = Date.now() + 9e6; }); } catch (e) {} }, 20);
   const pB3 = netA().peers.get(idB); if (pB3) pB3.lastRx = 0; await netA().tick();
   r.B_sin_internet_con_bt = await waitFor(() => !netA().canReach(idB) && !!A.win.bleInterface._bleReadyFor(idB), 15000) !== null;
   const blobEvents5 = count1064();

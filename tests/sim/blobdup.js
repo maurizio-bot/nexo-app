@@ -89,6 +89,9 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   netA().tick(); B.win.bleInterface.net.tick();
   await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet', 40000);
   B.win.bleInterface.net._closeAll(); B.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; });
+  // 30-11: el cierre de cada relé llega un instante DESPUÉS y vuelve a poner su reintento a ~2 s: B volvía a internet solo. Antes del paso 3 el
+  // Bluetooth regresaba antes que eso y la prueba pasaba de casualidad; ahora B se mantiene sin internet de verdad hasta el final.
+  setInterval(() => { try { B.win.bleInterface.net.relays.forEach((rl) => { if (!rl.ws) rl.retryAt = Date.now() + 9e6; }); } catch (e) {} }, 20);
   const pB = netA().peers.get(idB); if (pB) pB.lastRx = 0; await netA().tick();
   r.B_ausente = await waitFor(() => !netA().canReach(idB) && !A.win.bleInterface._bleReadyFor(idB), 20000) !== null;
   r.A_buzon_ok = netA().mailboxOk(idB);
