@@ -24,8 +24,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Las fotos ya no esperan detrás de un vídeo grande.
 - Arreglado: un vídeo que llegaba dos veces.
 - La foto del grupo se ve en grande al tocarla.
-- Sin internet, encuentra antes un teléfono cercano que le preste el suyo.
-- Cerca, los textos van directo por Bluetooth, y busca menos: más batería.
+- Sin internet, halla antes un teléfono cercano que le preste el suyo.
+- Cerca, los textos van directo por Bluetooth.
 </es-419>
 <!-- /APK -->
 
