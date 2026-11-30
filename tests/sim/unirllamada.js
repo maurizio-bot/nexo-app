@@ -253,7 +253,11 @@ async function integracion(r) {
     await waitFor(() => N.every((n) => !bi(P[n]).gcall.gc && sinUnoAuno(P[n])), 20000);
     await sleep(3000);
   }
+  // 30-11 (3189): desde el paso 3 (tras un fallo de conexión no se rellama hasta verlo de nuevo) el enlace puede estar rehaciéndose
+  // tras emparejar a todos: se espera a que haya camino para la llamada antes de tocar «Llamar» (como call2.js)
+  const camino = (x, y) => waitFor(() => { const bi = P[x].win.bleInterface, nx = P[y].win.bleInterface.localNexoId.toLowerCase(); return !!(bi.calls && bi.calls._link && bi.calls._link(nx)); }, 60000);
   async function yLlamaA() {
+    await camino('Y', 'A');
     await openChatWith(P.Y, 'A');
     click(P.Y.win, doc(P.Y).getElementById('nexo-call-btn'));
     await waitFor(() => st(P.A, 1) === 'ringing', 20000);
@@ -263,6 +267,7 @@ async function integracion(r) {
     return s;
   }
   async function bLlamaY() {
+    await camino('B', 'Y');
     await openChatWith(P.B, 'Y');
     click(P.B.win, doc(P.B).getElementById('nexo-call-btn'));
     const s = await waitFor(() => st(P.Y, 2) === 'ringing', 20000);

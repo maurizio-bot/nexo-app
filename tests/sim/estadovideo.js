@@ -205,7 +205,8 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   await compose();
   m0 = mark();
   await pickHelper(F.noLee); spoil(F.noLee); await giveHelperToApp();
-  r.V3_aviso = await toastSince(/No se pudo leer el video: vuelve a elegirlo/, 4000);
+  r.V3_aviso = await toastSince(/No se pudo leer el video: vuelve a elegirlo/, 12000); // 30-11 (3189): 4 s se quedaba corto con el CI cargado
+  for (let i = 0; i < 40 && !since(m0, /\[VIDEO\] Estado: no se pudo leer el video elegido .*NotReadableError/).length; i++) await sleep(250);
   r.V3_registro = since(m0, /\[VIDEO\] Estado: no se pudo leer el video elegido .*NotReadableError/).length > 0;
   r.V3_boton_libre = !(await busy());
   await sleep(3200);

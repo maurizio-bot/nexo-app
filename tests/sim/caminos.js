@@ -223,7 +223,7 @@ function makeFile(name, bytes) { let h = 0; for (const ch of name) h = (h * 33 +
   tope('bluetooth_a_internet_texto_s', ca.bluetooth_a_internet_texto_s, 10);
   tope('internet_a_puente_texto_s', ca.internet_a_puente_texto_s, 20);
   tope('tras_volver_internet_texto_s', ca.tras_volver_internet_texto_s, 10);
-  tope('puente_listo_s', re.puente_listo_s, 20);
+  tope('puente_listo_s', re.puente_listo_s, 35); // 30-11: desde el paso 3 (no se rellama a ciegas tras un fallo; puente5 ~22 s) y con el CI cargado llegó a 27 s
   tope('internet_vuelve_s', re.internet_vuelve_s, 25);
   tope('suelta_puente_s', re.suelta_puente_s, 15); // 3052 (contraprueba 3051: 24 s)
   tope('archivo_2mb_puente_wd_s', v.archivo_2mb_puente_wd_s, 60);
