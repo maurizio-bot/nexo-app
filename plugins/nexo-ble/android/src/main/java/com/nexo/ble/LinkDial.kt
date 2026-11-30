@@ -59,6 +59,10 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private var pending: Pending? = null
     private var waitUntil = 0L; private var trimAt = 0L
     private val sig = HashMap<String, String>()
+    // 30-11 (puente5.js, verificación del paso 3): a quien falló la CONEXIÓN (12 s en el aire sin contestar = no está al alcance) no se le
+    // vuelve a llamar hasta verlo en un anuncio POSTERIOR al fallo. Antes se le llamaba a ciegas mientras constara «cerca» (2 min desde
+    // el último anuncio): 12 s de radio por intento y, como solo hay una llamada en el aire, nadie más entraba (los puentes de Jump).
+    private val connFail = HashMap<String, Long>()
     /** Cuándo hay que volver a llamar a `run` (0 = no hay nada esperando). Vale tras cada `run`. */
     @Volatile var wake = 0L; private set
 
@@ -95,19 +99,19 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     @Synchronized fun note(nx: String, mac: String, what: String, now: Long) {
         val k = LinkFsm.normNx(nx); val prisa = hurry(k, now)
         when (what) {
-            "listo" -> { mem.alive(k, now); manual.remove(k); redial.remove(k); back.remove(k) }
+            "listo" -> { mem.alive(k, now); manual.remove(k); redial.remove(k); back.remove(k); connFail.remove(k) }
             "caida" -> redial[k] = now + (azar() * LinkConf.T_REDIAL_MS).toLong()
             "medio_muerto", "sin_respuesta" -> mem.fail(k, LinkMemory.Fail.MEDIO_MUERTO, now, prisa)
             // «vida corta» (un enlace que VERIFICÓ y cae antes de 1 min) es radio o distancia, no un proceso congelado: cuenta como un
             // fallo más (espera creciente) pero NO congela. PORQUÉ: dos teléfonos en el borde del alcance se congelaban 10 min LOS DOS a la vez.
             "vida_corta" -> mem.fail(k, LinkMemory.Fail.A_MEDIAS, now, prisa)
-            else -> mem.fail(k, LinkMemory.Fail.of(what), now, prisa)
+            else -> { if (LinkMemory.Fail.of(what) == LinkMemory.Fail.CONEXION) connFail[k] = now; mem.fail(k, LinkMemory.Fail.of(what), now, prisa) }
         }
         if (pending?.mac == LinkFsm.normMac(mac)) pending = null
     }
 
     /** Se encendió el Bluetooth: todo vuelve a cero (el problema podía ser nuestra radio). */
-    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); back.clear(); pending = null }
+    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); back.clear(); connFail.clear(); pending = null }
     @Synchronized fun memJson(now: Long, wall: Long = now): String = mem.toJson(now, wall)
     @Synchronized fun memLoad(text: String?, now: Long, wall: Long = now): Int = mem.fromJson(text, now, wall)
     /** Una firma corta de lo recordado: cambia cuando cambia algo que merezca guardarse (un fallo nuevo, una congelación, un olvido). */
@@ -147,14 +151,14 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         // la llamada mandada: ¿ya salió en las tablas?
         pending?.let { p ->
             if (v.links.any { it.mac == p.mac }) pending = null
-            else if (now - p.at >= LinkConf.T_DIAL_START_MS) { mem.fail(p.nx, LinkMemory.Fail.CONEXION, now, hurry(p.nx, now)); pending = null }
+            else if (now - p.at >= LinkConf.T_DIAL_START_MS) { connFail[p.nx] = now; mem.fail(p.nx, LinkMemory.Fail.CONEXION, now, hurry(p.nx, now)); pending = null }
             else wakeAt(p.at + LinkConf.T_DIAL_START_MS)
         }
         // 1. plazos de los enlaces que abrí yo: un intento en el aire y la puesta en marcha
         for (l in live) {
             if (l.role != 'c' || !vivo(l)) continue
             if (!l.connected) {
-                if (now - l.at >= LinkConf.T_CONNECT_MS) { mem.fail(l.nx, LinkMemory.Fail.CONEXION, now, hurry(l.nx, now)); cut(l.mac, "conexion") }
+                if (now - l.at >= LinkConf.T_CONNECT_MS) { connFail[l.nx] = now; mem.fail(l.nx, LinkMemory.Fail.CONEXION, now, hurry(l.nx, now)); cut(l.mac, "conexion") }
                 else wakeAt(l.at + LinkConf.T_CONNECT_MS)
             } else if (!l.setUp) {
                 // conectó y nadie termina la puesta en marcha: con su servicio a la vista es «la radio acepta y su proceso no contesta»
@@ -218,6 +222,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             if (mac.isEmpty()) { elig.remove(nx); continue }             // no está cerca: no se intenta
             if (mac in macsUsadas || mac in cutMacs) continue             // esa dirección ya tiene un enlace (p. ej. uno sin dueño)
             val man = nx in manual; val prisa = man || w.prio >= LinkCap.PENDIENTE
+            if (!man && c != null) { val cf = connFail[nx]; if (cf != null) { if (c.seenAt <= cf) continue else connFail.remove(nx) } } // falló la conexión: hasta verlo de nuevo
             if (!man) {
                 val h = hold[nx]
                 if (h != null && h.until > now && !(h.why == "cede" && prisa)) { wakeAt(h.until); continue }
