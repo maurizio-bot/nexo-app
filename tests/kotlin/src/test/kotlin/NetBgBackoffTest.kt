@@ -32,6 +32,16 @@ class NetBgBackoffTest {
         assertEquals(10_000L, NetBg.retryDelayMs(fails))
     }
 
+    // 30-11 (diag. S24 29-11 noche: nostr.oxtr.dev, intento nº 72 cada 5 min durante horas): tras ~40 min fallando, 15 min y luego 30 min
+    @Test fun releCaidoHorasSeEspaciaMas() {
+        assertEquals(300_000L, NetBg.retryDelayMs(11))
+        assertEquals(900_000L, NetBg.retryDelayMs(12))
+        assertEquals(1_800_000L, NetBg.retryDelayMs(24))
+        var t = 0L; var n = 0; var fails = 0
+        while (t < 8 * 3_600_000L) { fails = NetBg.failsAfterClose(fails, 0L); t += NetBg.retryDelayMs(fails); n++ }
+        assertTrue(n <= 35, "intentos en 8 h con el relé caído: $n (antes ~100)")
+    }
+
     @Test fun sinRedNoLlegaAAbrir() {
         // Si ni siquiera abre (sin red), también crece la espera
         assertEquals(listOf(10_000L, 20_000L, 40_000L), waits(3, 0L))

@@ -114,7 +114,13 @@ class NetBg(
         const val RELAY_STABLE_MS = 60_000L
         // Fallos tras cerrarse una conexión que duró `livedMs` (0 = no llegó a abrir)
         fun failsAfterClose(fails: Int, livedMs: Long): Int = (if (livedMs >= RELAY_STABLE_MS) 0 else fails) + 1
-        fun retryDelayMs(fails: Int): Long = minOf(300000L, 5000L * (1L shl minOf(fails, 6)))
+        // 30-11 (diag. S24 29-11 noche: nostr.oxtr.dev abría y cerraba cada 5 min durante horas, intento nº 72): un relé que lleva ~40 min
+        // fallando (12 seguidos) pasa a 15 min y, tras 24, a 30 min. Si vuelve la red del teléfono los fallos se olvidan (setNet).
+        fun retryDelayMs(fails: Int): Long = when {
+            fails >= 24 -> 1_800_000L
+            fails >= 12 -> 900_000L
+            else -> minOf(300000L, 5000L * (1L shl minOf(fails, 6)))
+        }
         // 3188 (diagnóstico automático S24 3082 17-11 04:04): de noche se cerraron 3 de los 4 relés (00:14, 00:14, 01:43) y el registro
         // no decía si volvían: solo se anotaba el cierre (abrir de nuevo y los intentos fallidos eran mudos). Ahora se anota la vuelta
         // («abierta otra vez tras N min») y los intentos fallidos 1, 2, 4, 8, 16… (una noche con la red caída: ~7 líneas por relé).
@@ -396,6 +402,11 @@ class NetBg(
     }
     // 3204: el tipo de la red por defecto del teléfono (NetChange.typeOf, o "none"): con datos móviles se escuchan solo 2 relés
     fun setNet(type: String) {
+        // 30-11: al volver la red tras «sin red», lo que fallaba era el teléfono, no los relés: se olvidan los fallos y se intenta ya
+        // (con esperas de hasta 30 min, la vuelta de la red tardaría en notarse)
+        if (netType == "none" && type != "none" && type.isNotEmpty()) {
+            synchronized(lock) { relays.values.forEach { it.fails = 0; it.retryAt = 0L }; if (running) lock.notifyAll() }
+        }
         netType = type
         val now = cellAfter(cell, type)
         if (now == cell) return
