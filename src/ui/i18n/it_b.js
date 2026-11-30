@@ -379,6 +379,7 @@ export default {
   pri_magia_cerca: "✨ {name} está cerca. Apaga tu internet y escríbele: le llega por Bluetooth.",
   pri_magia_llego: "Llegó sin internet ✨ Esto solo lo hace Nexbeat.",
   pri_pista_chat: "Consejo: mantén un mensaje para seleccionarlo; deslízalo a la izquierda para reenviarlo.",
+  pri_pista_llamada: "Consejo: con la flecha de arriba minimizas la llamada y sigues usando Nexbeat; con «Agregar» sumas a otra persona.",
   name_gate_warn2: "✍️ <b>Tu nombre real, como te conocen.</b> Queda fijo para que nadie pueda hacerse pasar por otro.",
   chat_e2e_encrypted2: "🔒 Solo {name} y tú pueden leer estos mensajes. Toca para verificar.",
   chat_e2e_waiting2: "⏳ Conectando con {name}… tus mensajes saldrán protegidos en cuanto conecte.",

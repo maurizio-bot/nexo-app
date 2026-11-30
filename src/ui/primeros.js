@@ -20,7 +20,7 @@ import { vaultLoadContacts } from '../vault/vault_manager.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los avisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
-var K_MAGIA_CERCA = 'nexbeat_magia_cerca', K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_CHAT = 'nexbeat_pista_chat';
+var K_MAGIA_CERCA = 'nexbeat_magia_cerca', K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_CHAT = 'nexbeat_pista_chat', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
 var WELCOME_DONE = 'nexo_welcome_done'; // el de welcome_guide.js: la guía larga ya no sale sola
 
 function _get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -268,6 +268,14 @@ export function listaVacia(el) {
 }
 
 // ── QUIEN INVITÓ, MOMENTO MÁGICO Y PISTA (#7/#9/#8) ────────────────────────────────────────────────────────────────────────
+// 30-11 (DOC2 §5 punto 8: faltaban las pistas de llamada): la PRIMERA llamada que se conecta, una sola vez, qué se puede hacer en ella
+export function pistaLlamada() {
+  if (_get(K_PISTA_LLAMADA) === '1') return false;
+  _set(K_PISTA_LLAMADA, '1');
+  setTimeout(function() { _toast(t('pri_pista_llamada', 'Consejo: con la flecha de arriba minimizas la llamada y sigues usando Nexbeat; con «Agregar» sumas a otra persona.'), 7000); }, 1500);
+  return true;
+}
+
 export function primerosInstall() {
   if (typeof window === 'undefined' || window.__nexbeatPrimeros) return;
   window.__nexbeatPrimeros = true;
@@ -299,4 +307,4 @@ export function primerosInstall() {
   });
 }
 
-try { if (typeof window !== 'undefined') window.__nexbeatPri = { portada: portada, portadaNeeded: portadaNeeded, invitacion: invitacionLlego, trasElNombre: trasElNombre, listaVacia: listaVacia, saludo: saludoSugerido, primeraVez: primeraVez }; } catch (e) {}
+try { if (typeof window !== 'undefined') window.__nexbeatPri = { pistaLlamada: pistaLlamada, portada: portada, portadaNeeded: portadaNeeded, invitacion: invitacionLlego, trasElNombre: trasElNombre, listaVacia: listaVacia, saludo: saludoSugerido, primeraVez: primeraVez }; } catch (e) {}

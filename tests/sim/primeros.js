@@ -136,8 +136,13 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P7_pionero = /Eres de los primeros/.test(txt(M, 'main-contacts-empty-msg'));
   r.P7_sin_guia_larga = !$(M, 'nexo-welcome-overlay');
   r.P7_ok = r.P7_tarjetas && r.P7_pionero && r.P7_sin_guia_larga;
+  // P9 (30-11, DOC2 §5 punto 8): la pista de la primera llamada sale UNA vez y dice cómo minimizar y sumar a otra persona
+  const pri = M.win.__nexbeatPri;
+  const p1 = !!(pri && pri.pistaLlamada && pri.pistaLlamada()), p2 = !!(pri && pri.pistaLlamada && pri.pistaLlamada());
+  r.P9_pista = await waitFor(() => /minimizas la llamada/.test(txt(M, 'nx-pri-toast') || ''), 4000);
+  r.P9_ok = p1 && !p2 && r.P9_pista;
 
-  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok;
+  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRIMEROS ' + JSON.stringify(r));
   if (!ok) logs.filter((l) => /PRIMEROS|INVITE|NOTIF|error/i.test(l)).slice(-30).forEach((l) => console.log(l));

@@ -737,6 +737,7 @@ function _render(st) {
       } else note.textContent = _warnText(cur, name) || (bridgeOf(_bi()) ? t('call_bridge_note', 'Unidas por tu teléfono: si cuelgas, termina para los dos') : '');
     };
     upd(); _tick = setInterval(upd, 1000);
+    try { if (window.__nexbeatPri && typeof window.__nexbeatPri.pistaLlamada === 'function') window.__nexbeatPri.pistaLlamada(); } catch (e) {} // 30-11: pista de la primera llamada (primeros.js)
     if (st.video) bt.appendChild(_btn('flip', t('call_flip', 'Girar'), 'call-flip', function() { calls.flipCamera(); }));
     // 13-11 (dueño): compartir pantalla (aviso antes; si ya comparto, «Detener»)
     if (st.video && typeof calls.shareScreen === 'function') bt.appendChild(_btn('screen', st.screen ? t('call_screen_stop', 'Detener') : t('call_screen', 'Pantalla'), 'call-screen', function() {
