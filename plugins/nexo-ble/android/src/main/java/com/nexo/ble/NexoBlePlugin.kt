@@ -205,6 +205,10 @@ class NexoBlePlugin : Plugin() {
     // su MTU negociado y si NUESTRA suscripción quedó confirmada. Lo lee linkSyncNow (PluginLinks.kt).
     internal val clientMtu = ConcurrentHashMap<String, Int>()
     internal val clientNotifOn = ConcurrentHashMap<String, Boolean>()
+    // paso 5: el objeto de avisos de cada enlace de cliente (para relevarlo cuando otra instancia adopta el enlace) y «esta instancia ya
+    // se retiró» (la app se abrió de nuevo y otra atiende: esta no toca más la máquina del enlace)
+    internal val clientCallbacks = ConcurrentHashMap<String, android.bluetooth.BluetoothGattCallback>()
+    @Volatile internal var retired = false
     internal val linkSyncRun = Runnable { linkSyncNow() }
     // Paso 2: el despertador de la máquina del enlace (uno para todos sus plazos) y la última vez que el JS de la app llamó estando a
     // la vista (reloj de linkNow): de ahí sale `aw` («app despierta») en las respuestas de la prueba de vida.
@@ -530,9 +534,8 @@ class NexoBlePlugin : Plugin() {
         if (bluetoothGattServer != null && appCtx != null && checkCoreBLEPermissions(appCtx!!)) {
             try { stopScanInternal() } catch (e: Exception) { }
             closedMode = true
-            // paso 3: con la app cerrada esta instancia no lleva la máquina del enlace (paso 5): que no queden deseos de la app ni de
-            // la bandeja pidiendo llamadas que aquí nadie ejecuta (se apuntarían como fallos de conexión)
-            try { LinkHost.setWants("app", emptyList(), linkNow()); LinkHost.setWants("tray", emptyList(), linkNow()) } catch (e: Throwable) { }
+            // paso 5: con la app cerrada esta instancia SIGUE llevando la máquina del enlace (la misma del proceso): los deseos de la
+            // app caducan solos (T_WANT_TTL) y la bandeja nativa sigue sumando los suyos
             orphan = this
             GattServerHost.attach(gattServerCallback, "app cerrada") // 3263: sigue atendiendo esta instancia (mismo servidor, mismos enlaces)
             remLog("INFO", "LIFECYCLE", "handleOnDestroy - el Bluetooth sigue recibiendo con la app cerrada")

@@ -23,9 +23,22 @@ import com.nexo.ble.NexoBlePlugin.Companion.MTU_REQUEST_FALLBACK
 // Fase 2 de Bluetooth, paso 3: aquí estaba connectToDeviceImpl (la app pedía conectar desde nueve sitios, con su plazo de 15 s). Ya no
 // existe: quien llama es la máquina del enlace (LinkDial → PluginLinks.linkConnect), una sola entrada, con sus plazos y su memoria.
 
+/**
+ * Fase 2 de Bluetooth, paso 5: los avisos de un enlace de cliente pueden RELEVARSE. Android entrega los avisos de un enlace siempre al
+ * objeto con el que se abrió; para que quien abre la app ADOPTE un enlace que abrió la instancia anterior (la que atendía con la app
+ * cerrada) o el servicio sin la app, sin cerrarlo, el objeto viejo pasa cada aviso al nuevo (`next`). No se muda la fontanería: cada
+ * dueño sigue con sus tablas y sus colas; solo cambia quién atiende.
+ */
+internal abstract class RelayGattCallback : BluetoothGattCallback() {
+    @Volatile var next: BluetoothGattCallback? = null
+    @Volatile var setupDone = false
+    @Volatile var mtuRetries = 0
+}
+
 internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothGattCallback {
-    return object : BluetoothGattCallback() {
+    val cb = object : RelayGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            next?.let { it.onConnectionStateChange(gatt, status, newState); return }
             val address = gatt.device?.address ?: ""
             remLog("INFO", "GATT_CLIENT_CB", "onConnectionStateChange $address status=$status newState=$newState")
             clientConnectionStates[macNorm] = newState
@@ -83,6 +96,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            next?.let { it.onServicesDiscovered(gatt, status); return }
             val address = gatt.device?.address ?: ""
             remLog("INFO", "GATT_CLIENT_CB", "onServicesDiscovered $address status=$status")
             if (status != BluetoothGatt.GATT_SUCCESS) {
@@ -111,8 +125,6 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
             if (asked) mainHandler.postDelayed({ startNotifications(gatt, address) }, 2000) else startNotifications(gatt, address)
         }
 
-        private var setupDone = false
-        private var mtuRetries = 0
         // Activar las notificaciones del otro (una sola vez por conexión) y avisar de que está listo
         private fun startNotifications(gatt: BluetoothGatt, address: String) {
             if (setupDone) return
@@ -144,6 +156,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            next?.let { it.onMtuChanged(gatt, mtu, status); return }
             val address = gatt.device?.address ?: ""
             val effectiveMtu = if (status == BluetoothGatt.GATT_SUCCESS && mtu > 23) mtu else 23
             negotiatedMtu[macNorm] = effectiveMtu
@@ -154,6 +167,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            next?.let { it.onDescriptorWrite(gatt, descriptor, status); return }
             val address = gatt.device?.address ?: ""
             if (status == BluetoothGatt.GATT_SUCCESS && descriptor.uuid == NexoBleSpec.CCCD_UUID) {
                 clientNotifOn[macNorm] = true // paso 1: NUESTRA suscripción confirmada = enlace de cliente listo (linkSyncNow)
@@ -171,6 +185,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
 
         @Suppress("DEPRECATION")
         override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
+            next?.let { it.onCharacteristicWrite(gatt, characteristic, status); return }
             val address = gatt.device?.address ?: ""
             val macNormLocal = normalizeMac(address)
             if (characteristic.uuid == NexoBleSpec.RX_CHARACTERISTIC_UUID) {
@@ -183,6 +198,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
 
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+            next?.let { it.onCharacteristicChanged(gatt, characteristic); return }
             if (characteristic.uuid == NexoBleSpec.TX_CHARACTERISTIC_UUID) {
                 val address = gatt.device?.address ?: ""
                 remLog("INFO", "GATT_CLIENT_CB", "Received chunk (legacy) from $address: len=${characteristic.value?.size ?: 0}")
@@ -193,6 +209,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
         // NUEVO: Soporte para Android 13+ onCharacteristicChanged con payload directo
         @Suppress("DEPRECATION")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
+            next?.let { it.onCharacteristicChanged(gatt, characteristic, value); return }
             if (characteristic.uuid == NexoBleSpec.TX_CHARACTERISTIC_UUID) {
                 val address = gatt.device?.address ?: ""
                 remLog("INFO", "GATT_CLIENT_CB", "Received chunk (API 33+) from $address: len=${value.size}")
@@ -200,11 +217,78 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
             }
         }
     }
+    if (clientCallbacks.size > 64) clientCallbacks.keys.retainAll(gattClients.keys)
+    clientCallbacks[macNorm] = cb
+    return cb
+}
+
+/**
+ * Paso 5: esta instancia ADOPTA un enlace de cliente ya LISTO (conectado, con sus características y las notificaciones activas) que
+ * abrió otro dueño del mismo proceso. `relay` engancha el objeto de avisos nuevo al viejo. Devuelve false si no se pudo (quien llama
+ * lo cierra como antes). No avisa a la app: ella lo recoge al arrancar con getConnectedDevices y la máquina del enlace con las tablas
+ * (un enlace que no conocía pasa por su prueba de vida antes de darse por listo).
+ */
+internal fun NexoBlePlugin.adoptClientLink(mac: String, gatt: BluetoothGatt, rx: BluetoothGattCharacteristic?, tx: BluetoothGattCharacteristic?,
+                                           mtu: Int, coded: Boolean, nx: String, mtuRetries: Int, relay: (BluetoothGattCallback) -> Unit): Boolean {
+    if (mac.isEmpty() || rx == null || tx == null || gattClients.containsKey(mac)) return false
+    return try {
+        gattClients[mac] = gatt
+        clientConnectionStates[mac] = BluetoothProfile.STATE_CONNECTED
+        clientRxCharacteristics[mac] = rx; clientTxCharacteristics[mac] = tx
+        clientSetupDone[mac] = true; clientSetupWaitSince.remove(mac)
+        clientNotifOn[mac] = true
+        val m = if (mtu > 23) mtu else 23
+        clientMtu[mac] = m; negotiatedMtu[mac] = m
+        if (coded) codedLinks.add(mac) else codedLinks.remove(mac)
+        if (LinkDial.esNx(nx)) linkDialNx[mac] = nx
+        try { gatt.device?.let { scannedDevices[mac] = it } } catch (e: Throwable) { }
+        val cb = createGattClientCallback(mac) as RelayGattCallback
+        cb.setupDone = true; cb.mtuRetries = mtuRetries
+        relay(cb)
+        startKeepAlive(mac)
+        true
+    } catch (e: Throwable) {
+        gattClients.remove(mac); clientConnectionStates.remove(mac); clientRxCharacteristics.remove(mac); clientTxCharacteristics.remove(mac)
+        clientSetupDone.remove(mac); clientNotifOn.remove(mac); clientMtu.remove(mac); negotiatedMtu.remove(mac); linkDialNx.remove(mac)
+        false
+    }
+}
+
+/**
+ * Paso 5: la app se abre y la instancia anterior (la que siguió atendiendo con la app cerrada) le PASA sus enlaces de cliente listos en
+ * vez de cerrarlos (antes: cleanupAllConnections; cada vez que el usuario abría NEXO se cortaban y había que rehacerlos). Los que
+ * estaban a medias (conectando, sin notificaciones) se quedan en `old` y los cierra ella al retirarse. Hilo principal.
+ */
+internal fun NexoBlePlugin.adoptClientLinksFrom(old: NexoBlePlugin): Int {
+    var n = 0
+    for ((mac, gatt) in HashMap(old.gattClients)) {
+        try {
+            val oldCb = old.clientCallbacks[mac] as? RelayGattCallback ?: continue
+            if (old.clientConnectionStates[mac] != BluetoothProfile.STATE_CONNECTED || old.clientNotifOn[mac] != true || old.clientSetupDone[mac] != true) continue
+            val nx = old.outDialNx[mac] ?: old.linkDialNx[mac] ?: ""
+            val ok = adoptClientLink(mac, gatt, old.clientRxCharacteristics[mac], old.clientTxCharacteristics[mac], old.clientMtu[mac] ?: old.negotiatedMtu[mac] ?: 23,
+                old.codedLinks.contains(mac), nx, oldCb.mtuRetries) { oldCb.next = it }
+            if (!ok) continue
+            // si se cayó justo mientras se pasaba (su aviso lo atendió `old` y ya lo cerró), aquí no se queda apuntado
+            if (old.gattClients[mac] !== gatt || old.clientConnectionStates[mac] != BluetoothProfile.STATE_CONNECTED) { forgetClientLink(mac); continue }
+            old.gattClients.remove(mac) // ya no es suyo: al retirarse no lo cierra
+            n++
+        } catch (e: Throwable) { }
+    }
+    return n
+}
+
+/** Quita de las tablas un enlace de cliente SIN tocar a Android (ya está cerrado, o ya no es de esta instancia). */
+internal fun NexoBlePlugin.forgetClientLink(mac: String) {
+    stopKeepAlive(mac)
+    gattClients.remove(mac); clientConnectionStates.remove(mac); clientRxCharacteristics.remove(mac); clientTxCharacteristics.remove(mac)
+    clientSetupDone.remove(mac); clientSetupWaitSince.remove(mac); clientNotifOn.remove(mac); clientMtu.remove(mac); negotiatedMtu.remove(mac)
+    linkDialNx.remove(mac); clientCallbacks.remove(mac)
 }
 
 private fun NexoBlePlugin.closeClientWithoutService(gatt: BluetoothGatt, macNorm: String, address: String) {
     // paso 3: la máquina apunta este fallo como «sin servicio» (pausa B16: al 4.º seguido, 30 s doblando), no como un fallo cualquiera
-    if (!closedMode) try { LinkHost.services(macNorm, false, linkNow()) } catch (e: Throwable) { }
+    try { LinkHost.services(macNorm, false, linkNow()) } catch (e: Throwable) { }
     try { gatt.disconnect(); gatt.close() } catch (e: Exception) { }
     gattClients.remove(macNorm)
     clientRxCharacteristics.remove(macNorm)

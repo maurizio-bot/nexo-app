@@ -22,8 +22,11 @@ import android.os.Handler
  * (su ✓✓ firmada, o un mensaje suyo) va al mismo núcleo que lo recibido por el servidor (SinAppCore).
  *
  * Es lo mínimo del cliente de la app (PluginGatt), sin la app: el mismo orden (Android hace UNA operación GATT a la vez; el MTU antes
- * que las notificaciones, ronda 2757) y los mismos trozos (Utf8Split por MTU). Todo en el hilo principal. Al abrirse la app estos
- * enlaces se cierran (closeAll): ella abre los suyos. Un enlace sin nada pendiente para su contacto se cierra solo a los 45 s.
+ * que las notificaciones, ronda 2757) y los mismos trozos (Utf8Split por MTU). Todo en el hilo principal. Un enlace sin nada pendiente
+ * para su contacto se cierra solo a los 45 s.
+ *
+ * Fase 2 de Bluetooth, paso 5: al abrirse la app los enlaces LISTOS y sin nada a medias ya no se cierran: la app los ADOPTA (handOver)
+ * y desde entonces cada aviso de Android se le pasa a ella (`next`). Los que estén a medias se cierran como antes (closeAll).
  */
 internal class SinAppLinks(private val ctx: Context, private val handler: Handler, private val host: Host) {
 
@@ -59,6 +62,27 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
         var writing = false
         var writeSeq = 0
         var lastAt = 0L
+        @Volatile var next: BluetoothGattCallback? = null // paso 5: quien adoptó el enlace (la app); los avisos van a él
+    }
+
+    /** Paso 5: un enlace listo que se ofrece a la app. `relay` = «desde ahora los avisos de Android para este enlace son tuyos». */
+    class Handed(val nx: String, val gatt: BluetoothGatt, val rx: BluetoothGattCharacteristic?, val tx: BluetoothGattCharacteristic?, val mtu: Int,
+                 val relay: (BluetoothGattCallback) -> Unit)
+
+    /** Paso 5: la app se abre y adopta los enlaces listos y quietos (`take` = true si se lo quedó). Los demás siguen aquí (closeAll los cierra). */
+    fun handOver(take: (Handed) -> Boolean): Int {
+        var n = 0
+        for (l in links.values.toList()) {
+            val g = l.gatt
+            if (g == null || !l.ready || l.writing || l.q.isNotEmpty()) continue
+            val ok = try { take(Handed(l.nx, g, l.rx, l.tx, l.mtu) { l.next = it }) } catch (e: Throwable) { false }
+            if (!ok) { l.next = null; continue }
+            links.remove(l.link); l.ready = false
+            host.log("INFO", "Bandeja de salida: el enlace abierto por el teléfono con ${l.nx} pasa a la app sin cerrarse")
+            try { host.closed(l.link) } catch (e: Throwable) { }
+            n++
+        }
+        return n
     }
 
     private val links = HashMap<String, L>()
@@ -158,7 +182,9 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
 
     private fun callback(l: L) = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            l.next?.let { it.onConnectionStateChange(gatt, status, newState); return }
             handler.post {
+                l.next?.let { it.onConnectionStateChange(gatt, status, newState); return@post } // se adoptó entre el aviso y este turno
                 if (links[l.link] !== l) {
                     if (newState == BluetoothProfile.STATE_CONNECTED) { try { gatt.disconnect() } catch (e: Throwable) { }; try { gatt.close() } catch (e: Throwable) { } }
                     return@post
@@ -175,6 +201,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            l.next?.let { it.onServicesDiscovered(gatt, status); return }
             handler.post {
                 if (links[l.link] !== l) return@post
                 val svc = if (status == BluetoothGatt.GATT_SUCCESS) gatt.getService(NexoBleSpec.NEXO_SERVICE_UUID) else null
@@ -189,6 +216,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            l.next?.let { it.onMtuChanged(gatt, mtu, status); return }
             handler.post {
                 if (links[l.link] !== l) return@post
                 l.mtu = if (status == BluetoothGatt.GATT_SUCCESS && mtu > 23) mtu else 23
@@ -197,6 +225,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
         }
 
         override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
+            l.next?.let { it.onDescriptorWrite(gatt, descriptor, status); return }
             if (descriptor.uuid != NexoBleSpec.CCCD_UUID) return
             handler.post {
                 if (links[l.link] !== l || l.ready) return@post
@@ -208,6 +237,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
         }
 
         override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
+            l.next?.let { it.onCharacteristicWrite(gatt, characteristic, status); return }
             if (characteristic.uuid != NexoBleSpec.RX_CHARACTERISTIC_UUID) return
             handler.post {
                 if (links[l.link] !== l) return@post
@@ -219,6 +249,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
 
         @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic) {
+            l.next?.let { it.onCharacteristicChanged(gatt, characteristic); return }
             if (characteristic.uuid != NexoBleSpec.TX_CHARACTERISTIC_UUID) return
             val v = characteristic.value?.copyOf() ?: return // copia ya: la siguiente notificación pisa el valor
             deliver(v)
@@ -226,6 +257,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
 
         // Android 13+: el valor llega aparte
         override fun onCharacteristicChanged(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, value: ByteArray) {
+            l.next?.let { it.onCharacteristicChanged(gatt, characteristic, value); return }
             if (characteristic.uuid != NexoBleSpec.TX_CHARACTERISTIC_UUID) return
             deliver(value)
         }

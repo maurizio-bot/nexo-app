@@ -48,9 +48,9 @@ internal fun NexoBlePlugin.linkSyncSoon() {
 }
 
 internal fun NexoBlePlugin.linkSyncNow() {
-    // Con la app cerrada esta instancia no lleva la cuenta (sus tablas de cliente son solo suyas y pisarían las de la app que abra
-    // después): la foto se pone al día en cuanto la app vuelve y pide getLinkSnapshot. La misma máquina con la app cerrada es el paso 5.
-    if (closedMode) return
+    // Paso 5: con la app cerrada esta instancia SIGUE llevando la cuenta (la misma máquina del proceso). Solo calla la instancia que ya
+    // se retiró (la app se abrió otra vez y la nueva adoptó sus enlaces): sus tablas vacías borrarían los enlaces de la que atiende.
+    if (retired) return
     try {
         if (linkSinkOwner !== this) attachLinkSink()
         val cl = ArrayList<LinkFsm.In>()
@@ -115,24 +115,25 @@ internal fun linkJson(s: LinkCore.Snap): JSObject {
 
 // ── paso 2: lo que la máquina manda hacer ──
 
-/** El despertador de la máquina: UNO para todos sus plazos (−1 = ninguno). Con la app cerrada no se arma (paso 5). */
+/** El despertador de la máquina: UNO para todos sus plazos (−1 = ninguno). Paso 5: también con la app cerrada. */
 private fun NexoBlePlugin.linkArm(ms: Long) {
     mainHandler.removeCallbacks(linkTickRun)
-    if (ms >= 0L && !closedMode) mainHandler.postDelayed(linkTickRun, ms)
+    if (ms >= 0L && !retired) mainHandler.postDelayed(linkTickRun, ms)
 }
 
 /** Suena el despertador (o la app vuelve y se mira ya). */
 internal fun NexoBlePlugin.linkTick() {
-    if (closedMode) return
+    if (retired) return
     try { LinkHost.tick(linkNow()) } catch (e: Throwable) { remLog("WARN", "LINK", "repaso de enlaces: ${e.javaClass.simpleName}") }
 }
 
 /** Ejecuta una decisión de la máquina. Siempre en el hilo principal, como todo lo que toca las colas y las tablas de enlaces (la
  *  decisión puede nacer en el hilo de un aviso de Android). */
 private fun NexoBlePlugin.linkAct(a: LinkCore.Out) {
-    if (closedMode) return
+    if (retired) return
     mainHandler.post {
         try {
+            if (retired) return@post
             when (a) {
                 is LinkCore.Out.SendLp -> linkSendLp(a)
                 is LinkCore.Out.Cut -> {
@@ -187,11 +188,11 @@ private fun NexoBlePlugin.linkConnect(a: LinkCore.Out.Connect) {
     if (nx.isNotEmpty()) {
         if (linkDialNx.size > 64) linkDialNx.clear()
         linkDialNx[mac] = nx // las tablas dicen de quién es el enlace desde el primer momento (linkSyncNow)
-        // con la app oculta y algo suyo en la bandeja nativa: al quedar listo, lo pendiente sale ya por él (outboxDialed, 3271)
-        if (appInBackground) try { if (outBle().wanting().contains(nx)) { if (outDialNx.size > 64) outDialNx.clear(); outDialNx[mac] = nx } } catch (e: Throwable) { }
+        // con la app oculta o cerrada (paso 5) y algo suyo en la bandeja nativa: al quedar listo, lo pendiente sale ya por él (outboxDialed, 3271)
+        if (appInBackground || closedMode) try { if (outBle().wanting().contains(nx)) { if (outDialNx.size > 64) outDialNx.clear(); outDialNx[mac] = nx } } catch (e: Throwable) { }
     } else linkDialNx.remove(mac)
     remLog("INFO", "LINK", "Llamando a ${nx.ifEmpty { "un NEXO sin identificar" }} ($mac)" + if (a.coded) " por largo alcance" else "")
-    if (appInBackground) try { OutboxWake.busy(ctx) } catch (e: Throwable) { } // 3280: despierto mientras conecta y escribe
+    if (appInBackground || closedMode) try { OutboxWake.busy(ctx) } catch (e: Throwable) { } // 3280: despierto mientras conecta y escribe
     linkSyncSoon()
 }
 
@@ -216,16 +217,14 @@ private fun NexoBlePlugin.linkAwake(): Boolean = !closedMode && !appInBackground
 /**
  * Llegó por un enlace algo de la prueba de vida (LinkLp.looksLike). Lo atiende SIEMPRE el nativo: con la app a la vista, oculta o
  * cerrada. Una pregunta se contesta por el mismo enlace (`aw` = app a la vista y su JS latiendo); una respuesta a una pregunta
- * nuestra pasa a la máquina. Con la app cerrada solo se contesta (esta instancia no lleva la máquina: paso 5).
+ * nuestra pasa a la máquina. Paso 5: con la app cerrada es la misma máquina (`aw` va en falso: no hay app a la vista).
  */
 internal fun NexoBlePlugin.linkLpRx(macNorm: String, source: String, json: String) {
     try {
         val me = linkMe()
         val keysLoaded = ackKeys.isNotEmpty()
-        val reply = if (closedMode) LinkLp.read(json)?.let { if (it.ack) null else LinkLp.answer(it, me, false, keysLoaded) { nx, f -> linkSign(nx, f) } }
-        else {
-            LinkHost.lpRx(if (source == "gatt_server") "s" else "c", macNorm, json, me, linkAwake(), keysLoaded, { nx, f -> linkSign(nx, f) }, linkNow())
-        }
+        val reply = if (retired) LinkLp.read(json)?.let { if (it.ack) null else LinkLp.answer(it, me, false, keysLoaded) { nx, f -> linkSign(nx, f) } }
+        else LinkHost.lpRx(if (source == "gatt_server") "s" else "c", macNorm, json, me, linkAwake(), keysLoaded, { nx, f -> linkSign(nx, f) }, linkNow())
         if (reply != null) sendChunkedOrSingle(macNorm, macNorm, reply, true)
     } catch (e: Throwable) { }
 }
@@ -303,7 +302,7 @@ internal fun NexoBlePlugin.linkSeenImpl(call: PluginCall) {
 
 /** La bandeja nativa como un deseo más: los contactos con algo pendiente suyo y sin enlace listo (vacío con la app a la vista). */
 internal fun NexoBlePlugin.linkTrayWants(nxs: Set<String>) {
-    if (closedMode) return
+    if (retired) return
     val sig = nxs.sorted().joinToString(",")
     if (sig == linkTraySig) return
     linkTraySig = sig

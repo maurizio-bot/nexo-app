@@ -41,7 +41,7 @@ import org.json.JSONObject
  *
  * 3280 (remate de la fase 3): ya no solo recibe. Si la bandeja de salida tiene algo para un contacto sin enlace (NEXO volvió sola con
  * mensajes pendientes y los dos teléfonos duermen), lo BUSCA (escaneo corto y filtrado, plan de OutboxDial; lo reconoce por su código
- * rotativo, OutboxRid) y ABRE el enlace (SinAppLinks); al abrirse la app esos enlaces se cierran y ella abre los suyos.
+ * rotativo, OutboxRid) y ABRE el enlace (SinAppLinks); al abrirse la app los adopta sin cerrarlos (paso 5; los que estén a medias se cierran).
  */
 class BleSinApp(private val ctx: Context, private val me: String, private val onBluetoothOn: () -> Unit) {
 
@@ -90,6 +90,12 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
             val account = NetBgSaved.accountIdOf(st.read(RestartPolicy.NEXO_ID_FILE))
             if (s != null && NetBgSaved.sameAccount(s.id, account)) s else null
         } catch (e: Throwable) { null }
+
+        /** Paso 5: antes del relevo, la app adopta los enlaces listos que abrió el servicio (hilo principal). Cuántos se quedó. */
+        internal fun handToApp(take: (SinAppLinks.Handed) -> Boolean): Int {
+            val c = current ?: return 0
+            return if (c.stopped) 0 else try { c.links.handOver(take) } catch (e: Throwable) { 0 }
+        }
 
         /** La app toma el relevo (en el hilo principal, antes de abrir su servidor GATT). */
         fun stopForApp() { val c = current ?: return; c.stop("la app se abre: el Bluetooth pasa a ella") }
@@ -314,7 +320,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         btReceiver = null
         val had = attending
         attending = false
-        // 3280: lo que abrió el servicio se cierra (la app abre sus propios enlaces) y se deja de buscar
+        // 3280: lo que abrió el servicio y la app no adoptó (paso 5: los enlaces a medias) se cierra, y se deja de buscar
         handler.removeCallbacks(outTick); stopScan()
         try { links.closeAll(why) } catch (e: Throwable) { }
         try { OutboxWake.cancel(ctx) } catch (e: Throwable) { }

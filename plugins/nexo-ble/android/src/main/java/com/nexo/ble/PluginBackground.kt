@@ -233,11 +233,20 @@ private fun NexoBlePlugin.sendDeliveredAckLan(nx: String, info: BgInbox.Info) {
 // La app se abre: la instancia anterior (si siguió recibiendo) se retira y lo guardado se entrega a la app
 internal fun NexoBlePlugin.takeOverFromClosed() {
     // 3254: si el servicio recibía por Bluetooth sin la app (BleSinApp), deja de atender; lo que guardó en el buzón se entrega aquí abajo
+    // paso 5: los enlaces de cliente LISTOS que abrió el servicio pasan a esta instancia sin cerrarse; el resto lo cierra stopForApp
+    val keptSin = try { BleSinApp.handToApp { h -> adoptClientLink(normalizeMac(h.gatt.device?.address ?: ""), h.gatt, h.rx, h.tx, h.mtu, false, h.nx, 1, h.relay) } } catch (e: Throwable) { 0 }
+    if (keptSin > 0) { remLog("INFO", "LIFECYCLE", "la app se abre: $keptSin enlace(s) Bluetooth que abrió el servicio sin la app siguen abiertos (no se rehacen)"); linkSyncSoon() }
     try { BleSinApp.stopForApp() } catch (e: Throwable) { }
     val old = orphan
     if (old != null && old !== this) {
         orphan = null
+        // paso 5: sus enlaces de cliente listos pasan a esta instancia SIN cerrarse (antes se cerraban todos al abrir la app)
+        old.retired = true
+        try { old.mainHandler.removeCallbacks(old.linkSyncRun); old.mainHandler.removeCallbacks(old.linkTickRun) } catch (e: Throwable) { }
+        val kept = try { adoptClientLinksFrom(old) } catch (e: Throwable) { 0 }
+        if (kept > 0) remLog("INFO", "LIFECYCLE", "la app se abre: $kept enlace(s) Bluetooth que abrió este teléfono siguen abiertos (no se rehacen)")
         try { old.endClosedMode() } catch (e: Exception) { }
+        if (kept > 0) linkSyncSoon()
     }
     // 3263 (fase 2): el servidor GATT que ya estuviera abierto (el del servicio sin la app o el de la instancia anterior) pasa a esta
     // instancia SIN cerrarse y con sus enlaces: antes se cerraba y se abría otro, y cada vez que el usuario abría NEXO se cortaba el
@@ -252,9 +261,11 @@ internal fun NexoBlePlugin.takeOverFromClosed() {
     }
 }
 
-// La instancia vieja deja el Bluetooth a la nueva (cierra sus conexiones de cliente; el servidor y el anuncio siguen en el proceso)
+// La instancia vieja deja el Bluetooth a la nueva (paso 5: sus enlaces de cliente LISTOS ya los adoptó la nueva; aquí cierra los que
+// quedaron a medias; el servidor y el anuncio siguen en el proceso)
 private fun NexoBlePlugin.endClosedMode() {
     closedMode = false
+    retired = true
     cleanupAllConnections()
     try { unregisterServerReceivers() } catch (e: Exception) { }
     try { unregisterBluetoothStateReceiver() } catch (e: Exception) { }
@@ -457,22 +468,8 @@ internal fun NexoBlePlugin.outboxDialStep() {
     val urgent = outBle().urgent(want)
     val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter ?: return
     if (!adapter.isEnabled) return
-    val busy = { mac: String -> gattClients.containsKey(mac) || clientConnectionStates.containsKey(mac) || serverConnectedDevices.containsKey(mac) }
-    // Con la app CERRADA esta instancia no lleva la máquina (paso 5): sigue llamando la bandeja como hasta ahora. Con la app solo oculta
-    // llama la máquina (el deseo de arriba + lo visto en el escaneo, que PluginScan le pasa con LinkHost.seen).
-    if (closedMode) for ((nx, mac) in outDial.pick(want, HashMap(outSeen), gattClients.size, busy)) {
-        val device = scannedDevices[mac] ?: continue
-        try {
-            outDialNx[mac] = nx
-            if (outDialNx.size > 64) outDialNx.clear()
-            val gatt = connectLe(ctx, device, mac) ?: continue
-            gattClients[mac] = gatt
-            clientConnectionStates[mac] = android.bluetooth.BluetoothProfile.STATE_CONNECTING
-            clientNotifOn.remove(mac); clientMtu.remove(mac); linkSyncSoon()
-            OutboxWake.busy(ctx) // 3280: despierto mientras conecta y escribe
-            nlog()?.add("INFO", "BANDEJA", "hay mensajes pendientes para $nx y está cerca: el teléfono abre el enlace Bluetooth sin la app")
-        } catch (e: Throwable) { nlog()?.add("WARN", "BANDEJA", "no se pudo abrir el enlace con $nx (${e.javaClass.simpleName})") }
-    }
+    // Paso 5: con la app oculta O cerrada llama la máquina del enlace (el deseo de arriba + lo visto en el escaneo, que PluginScan le
+    // pasa con LinkHost.seen): una sola forma de llamar, con su memoria de fallos y su tope. Antes, cerrada, llamaba la bandeja (outDial.pick).
     val now = System.currentTimeMillis()
     val scanNow = now >= outScanUntil && outDial.scanDue(want, urgent)
     OutboxWake.set(ctx, outDial.wakeInMs(want, urgent)) // con el teléfono dormido del todo este repaso no corre solo: que lo despierte la alarma
@@ -561,7 +558,7 @@ internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
         // 3192 (#87, dueño 17-11 «Ok»): y cifradas en el teléfono (solo si cambiaron), para el ✓✓ de la escucha sin la app
         if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys))
         // paso 2: con claves nuevas, lo que falló la prueba de identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
-        if (!closedMode) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
+        if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", ackKeys.size))
     } catch (e: Exception) { call.reject("claves de confirmación ilegibles") }
 }
