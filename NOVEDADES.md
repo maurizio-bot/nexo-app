@@ -19,10 +19,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Bluetooth más firme: el teléfono lleva la cuenta de con quién estás conectado y la app ya no lo adivina.
-- Al volver a la app, tus contactos cercanos siguen conectados sin parpadear.
-- Si una conexión se quedó «colgada», se detecta y se rehace sola más rápido.
-- El diagnóstico trae un resumen del Bluetooth del día.
+- Bluetooth rehecho por dentro: una sola pieza decide con quién conectar, cuándo reintentar y cuándo dejar de insistir. Actualiza en los dos teléfonos.
+- Al abrir la app ya no se cortan las conexiones con tus contactos cercanos.
+- Si un contacto se alejó, deja de llamarlo hasta volver a verlo: menos batería gastada.
+- Arreglado: un vídeo que llegaba dos veces (ahora la versión buena reemplaza a la previa).
+- Sin internet, encuentra antes un teléfono cercano que le preste el suyo.
 </es-419>
 <!-- /APK -->
 

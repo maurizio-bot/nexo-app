@@ -18,74 +18,65 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-11-29 tarde, México)
+## Dónde estamos (actualizado: 2026-11-30 madrugada, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **30-11 01:00 México (Opus, plática con el dueño) — EMPEZAR AQUÍ: leer `docs/DECISIONES_30-11.md` (MANDA sobre el plan de
-  Bluetooth donde choquen).** Esta noche, por escalones y cada uno con su APK: verificar paso 3 → paso 5 → reglas de escaneo y texto
-  por Bluetooth + vídeo HD doble (causa confirmada, §6.1) → restos. Pruebas al mínimo útil (§2). Rama: `ccr-b364cdd6-89jkty` (= la
-  de abajo + estas decisiones). Con el dueño dormido se gasta el límite a fondo; despierto, con cuidado.
-- **29-11 noche México (Fable) — EMPEZAR AQUÍ. Dueño 29-11 mediodía: terminar TODO el Bluetooth (pasos 2–6) y subirlo en UNA APK**
-  (cada paso su commit `[skip ci]`; decisiones en `docs/PLAN_BLUETOOTH_28-11.md` §7.0, que MANDAN; P1–P3 = opción A). Rama de
-  trabajo `ccr-5c055f41-mtq9tr` (contiene `ccr-6ec70a90-ef3dce`; va por delante de NEXOCHAT: NO subirla a NEXOCHAT hasta acabar los
-  pasos y la batería completa). **APK de los pasos 0+1 = 3185 (CI verde, lista en NEXOCHAT).**
-  - **PASO 2 HECHO (29-11 tarde):** la prueba de vida del enlace es del NATIVO (`lp`/`lpa` firmadas, `LinkLp.kt`) y «listo» es
-    VERIFICADO (`LinkFsm`: callado 15 s → pregunta; 2 sin oír nada → corta los dos papeles con motivo). Detalle: nota «HECHO» del paso 2.
-  - **⚠ AL EMPEZAR (30-11): el paso 3 está PROGRAMADO pero SIN VERIFICAR.** El ayudante se cortó por el límite a mitad de las
-    comprobaciones: «JVMTOTAL» y «LOTE2» de abajo son marcas sin llenar (nadie corrió la JVM entera ni el lote de `ci.js` tras los
-    últimos cambios) y sus últimos cambios (7 archivos: `ble_camera_pause`, `ble_link_view`, `ble_relay`, `ble_relay_anon`, `blobdup`,
-    `ci.js`, `native_mock`) se guardaron sin revisar. PRIMERO: `tests/sim/build.sh wip`, tipos (`tests/kotlin-android`), `gradle test`
-    en `tests/kotlin`, los vectores y los escenarios de Bluetooth de `ci.js`; arreglar lo que falle; luego la segunda lectura del Kotlin
-    y recién entonces el paso 4. Contenedor nuevo: repetir `npm ci` (raíz y `tests/sim`), el enlace de Chromium y `~/.gradle/init.d/repos.gradle`.
-  - **PASO 3 PROGRAMADO (29-11 noche; commits `[skip ci]`): UN reconector, en el nativo; la app ya no conecta ni corta.** Puro:
-    `LinkDial.kt` (quién llama, cuándo, a quién se corta) + `LinkCore.kt` (`LinkFsm` + `LinkDial`), con `LinkMemory` (fallos, espera con
-    azar, CONGELADO 10/20/40/60 min) y `LinkCap` (tope 6 / 4 por cercanía); gemelos `link_dial.js`/`link_core.js`, vectores
-    `tests/vectores/link_dial.json`. App: `ble_link_view.js` manda la lista ENTERA de deseos (`setLinkWants`), suelta (`dropLink`) y
-    dice a quién ve (`linkSeen`); fuera `connectToDevice`/`disconnectDevice`, `ble_linkmgr.js`, el desempate de repetidos, la
-    reconexión y la pausa «sin servicio» de la app, y `startAutoReconnect` del Kotlin. Síntoma «zombi» → «congelado» + una línea
-    discreta en el chat (`bt_frozen_note.js`). **Comprobado:** tipos 0; JVM «JVMTOTAL»; vectores (`linkvec` 26 casos/637 pasos,
-    `linkdialvec` 20/315 con 6 contrapruebas, `linkmemvec`, `linkcapvec`); `reconecta.js` S3 (+S12, S21, S4), S6, S7, S17 y PURO
-    (S13, S24) en verde, con contraprueba (build `5a11e6d` + `NEXO_SIM_KPASO2=1`: FALLO); y de `ci.js`: «LOTE2».
-    **NO probado en teléfono (segunda lectura hecha; mirar otra vez al cerrar el paso 5):** `PluginLinks.kt` (`linkConnect`,
-    `setLinkWantsImpl`, `dropLinkImpl`, `linkSeenImpl`, `linkTrayWants`, `linkMemSave`, `linkAct` con los motivos nuevos),
-    `PluginGatt.kt` (lo que quedó tras quitar la conexión y la reconexión), `PluginBackground.outboxDialStep`.
-    **Desvíos a confirmar (nota «HECHO» del paso 3):** «vida corta» NO congela (congelaba a los dos teléfonos a la vez en el borde
-    del alcance); T_SETUP vencido cuenta como medio muerto; el NEXO ID mayor espera 9–12 s y llama él; regla nueva «se fue y
-    volvió»; S6 da 4 intentos (plan ≤ 3) y S13 8–9 llamadas en 4 h (plan ≤ 7). **NO hecho del paso 3 (queda para el 6):** quitar
-    `connectedDevices`/`_deviceStates` de Bluetooth y `_mtuByDevice`; `_bleDeadUntil` → `congested`; `sendToContact` nativo.
-  - **Piezas puras del paso 4 YA en la rama** (sin usar): `ScanPlan.kt` + `scan_plan.js` + vectores (`scanplanvec.js`). Avisos de
-    quien la hizo: «Agregar» va filtrado (seguir así); `PluginRx.quickScanForNexoId` arranca escaneos que nadie cuenta; el deseo a la
-    vista con Full Jitter escanea más que hoy (~110/h frente a ~66/h): usar espera entre la mitad y el total; no hay «pausa» para la
-    cámara. **Para el paso 4:** el nativo solo sabe quién está cerca por `linkSeen` (app a la vista) o por la bandeja (oculta).
-  - **Siguen:** paso 4 (escáner único) → paso 5 (`ClientGattHub`, app cerrada = misma máquina; hoy cerrada llama la bandeja con
-    `outDial.pick`) → paso 6 (restos, medidas, documentos) → batería completa + Kotlin + tipos → `NOVEDADES.md` → UNA subida a
-    NEXOCHAT. Método: un ayudante por paso (uno tras otro) y segunda lectura del Kotlin al cerrar cada paso. Contenedor: mientras
-    corre la batería NO recompilar `builds/wip` ni tocar `tests/sim` (los lee en vivo).
-- **Pasos 0 y 1 (APK 3185 si salió verde):** `_lastPongTime` con clave única, línea de base «Bluetooth de hoy» en el diagnóstico
-  y el estado del Bluetooth por contacto en el nativo (`LinkHost`/`LinkFsm`; la app lo lee en `ble_link_view.js`). Queda del paso 1
-  para el paso 3: quitar `connectedDevices`/`_deviceStates` de Bluetooth, `_mtuByDevice` y `_bleDeadUntil` → `congested`. Detalle,
-  FASE 1b, análisis del 29-11 y «no va en esta APK»: `docs/historial/ESTADO_traspaso_hasta_2026-11-29b.md`.
-  **Gradle aquí:** espejo de Maven en `~/.gradle/init.d/repos.gradle` (+ `--refresh-dependencies` la primera vez); antes de
-  `gradle test`, `tests/sim/build.sh wip`.
-- **PRUEBAS PARA EL DUEÑO (APK de los pasos 0+1 en los dos teléfonos, Bluetooth, sin Wi-Fi ni datos):** (1) juntos, manda un
-  texto y una foto en cada sentido: llegan con ✓✓. (2) Sal de la app 1 min y vuelve, 3 veces: el contacto sigue «conectado» sin
-  parpadear y un texto sale al momento. (3) Apaga y prende el Bluetooth de uno: en ≤ 30 s vuelven a verse y el texto pendiente llega.
-  (4) Cierra del todo la app del otro, mándale un texto, ábrela: llega una sola vez. (5) Tras un día de uso, manda el diagnóstico
-  (trae «Bluetooth de hoy:»). Siguen pendientes de probar las 6 de la APK 3181 (foto de perfil grande, portada, estados con %,
-  «Relés (n):», internet del amigo, «Calendario de internet»).
-- **DECISIONES DEL DUEÑO (29-11 ~07:00, contestadas):** MiroFish para Nexbeat: **NO**. Foto de GRUPO en grande: **SÍ** (hacerla
-  igual que la de perfil: `avatar_crop.js` `renderCropBig`, acción `avg`, archivo oculto `avbig`; prueba `fotogrande.js`). Donaciones
-  («Apoya a Nexbeat», DOC1 6.5): **SÍ** (sigue faltando la plática de cómo cobrar y la contadora antes de programarlo). Correos de
-  los probadores (`negocio/PROBADORES.md`): **AÚN NO**. Pistas de primer uso: **SÍ** (idea mínima en el historial del 29-11 ~00:00;
-  medido el 28-11: no es barato, hacerlo con el límite fresco). Orden: Bluetooth fase 2 primero («arranca con fase 2»); estas tres
-  van en sesiones propias (un tema por sesión) y pueden viajar en la APK del paso 1.
-- **Para la sesión que siga:** contenedor nuevo → `npm ci` en la raíz y en `tests/sim`; Chromium: crear
-  `/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/` con enlaces a `chromium_headless_shell-1243/chrome-headless-shell-linux64/*`
-  y `headless_shell` → `chrome-headless-shell`. Batería: ~85 min con 4 núcleos; mientras corre NO recompilar `builds/wip` NI editar
-  archivos de `tests/sim` (los lee en vivo: la batería base de esta noche se contaminó así). Privado clonado en
-  `/home/user/nexo-private` (diagnósticos y negocio). Commits sueltos fuera de NEXOCHAT por revisar: `6dc5c341` (rama
-  `ccr-cca1a24c-2c3nqi`: envío por Bluetooth que no confirma se rehace por internet/Wi-Fi) y `b0192ffd` (`ccr-578f057f-h662uj`:
-  `docs/PLAN_ENTREGA_27-11.md`). Lo anterior al 29-11 02:15: `docs/historial/ESTADO_traspaso_hasta_2026-11-29.md`.
+- **30-11 madrugada México (Fable) — EMPEZAR AQUÍ. Manda `docs/DECISIONES_30-11.md`** (dueño 29/30-11: escalones, pruebas al mínimo
+  útil, reglas de escaneo, caminos). Rama de trabajo: `ccr-52985b3d-k98rfa` (contiene todo lo anterior).
+  **ESCALONES 1 y 2 HECHOS Y SUBIDOS JUNTOS → APK «ESTADO_APK»** (pasos 2, 3 y 5 de Bluetooth + vídeo doble). Se juntaron en UNA
+  APK porque el dueño dormía y solo va a instalar la última: una batería y un CI en vez de dos (~3 h ahorradas); cada cosa va en su commit.
+  - **Verificación del paso 3** (lo que el ayudante dejó sin comprobar): tipos 0, JVM en verde, batería completa. Fallos de la PRUEBA
+    (arreglados): guarda de capas (contaba lo abierto 60 ms después), `blobdup`/`blobe2e` (B volvía solo a internet a los 2 s), S8 de
+    `lpvida` (medía los cortes por «repetido»). **Fallos REALES del paso 3 (arreglados):** (1) el deseo de una conexión de paso no se
+    retiraba si seguía «conectando»: el nativo rellamaba sin parar a un NEXO que no conecta (`ble_link_view.js`, `passfar.js`);
+    (2) a un contacto que se alejó se le llamaba a ciegas 2 min (12 s por intento) y los puentes de Jump no entraban: regla nueva en
+    `LinkDial` (Kotlin + gemelo + vectores): **tras fallar la CONEXIÓN no se le llama hasta verlo en un anuncio posterior**, tampoco
+    por un gesto del usuario; (3) el puente a internet pregunta a los NEXO de paso en cuanto quedan listos (`gw_link.js`; venía de
+    antes: `puente5.js` de 53–143 s a ~23 s).
+  - **PASO 5 HECHO (sin mudar la fontanería):** con la app CERRADA sigue la misma máquina del enlace (fuera `outDial.pick` del plugin;
+    solo calla la instancia `retired`) y **al abrir la app se ADOPTAN los enlaces de cliente listos** en vez de cerrarlos:
+    `RelayGattCallback` (el objeto de avisos viejo pasa cada aviso al nuevo), `adoptClientLink`/`adoptClientLinksFrom` (PluginGatt.kt),
+    `SinAppLinks.handOver` + `BleSinApp.handToApp` (los del servicio sin la app). Prueba `clientesigue.js` (contraprueba `--kpaso3`).
+    **NO hecho del paso 5:** `BleSinApp` (servicio sin la app) NO corre la máquina `LinkHost`: sigue llamando con `OutboxDial` y su
+    propio cliente; sus enlaces listos sí se adoptan al abrir. Queda para el paso 6 si estorba.
+    **NO probado en teléfono (Kotlin solo con tipos y JVM): la adopción.** Si algo falla se verá al abrir la app con un contacto
+    cerca: enlace «listo» que no manda (lo cortaría la prueba de vida en ≤ 30 s, «medio muerto») o desconexión al abrir.
+  - **Vídeo que salía DOS veces (§6.1): arreglado** (`main_chats.js`: el HD que llega como mensaje mejora la burbuja de su previa;
+    `hddoble.js`). Diagnósticos del 29-11 noche apuntados en `nexo-private/diagnosticos/diagnosticos.json`.
+  - **Aquí NO pasan (y con el código de la 3185 tampoco: es el contenedor, Chromium no alcanza los relés simulados):**
+    `fotocalidad.js` (tramo internet) y `estadovideo.js`. En el CI de GitHub sí corren.
+- **SIGUE — ESCALÓN 3 (sesión nueva, un tema): reglas de escaneo (§3) + texto por Bluetooth (§4) → batería → APK.**
+  - Quién arranca escaneos hoy (todo esto se sustituye por el calendario): `ble_startup.js:51` y `:275` (al abrir),
+    `ble_connections.js` `_startReconnectScanLoop` (re-búsqueda + presencia cada 15 s; lo llaman `_markPeerLost` y
+    `_startPresenceSearch`), `ble_conn_scan.js:141`, `ble_messages.js:37`, `ble_camera_pause.js:86`, `main.js` `_autoScan`,
+    `ble_relay.js:641` (`_scan` de Jump: es «falla internet», se queda). `ble_ui.js` `_startUserScan` («Agregar») se queda.
+  - Propuesta: módulo puro `scan_cal.js` (por contacto: cada 30 s × 5 min, luego 1, 2, 3… 10 min, PARA; se para al entregarse por
+    cualquier camino; reinicios: mensaje nuevo, abrir su chat, falla de un envío a él, cambio de red ≤ 1 cada 5 min) + UN temporizador
+    en `ble_connections.js` en lugar del bucle. Entradas: primer mensaje de una plática (≥ 15 min sin hablar o tras cambio de red) →
+    internet Y escaneo a la vez; falla = sin red o sin ✓✓ DEL OTRO (el ✓ del relé no cuenta).
+  - **OJO 1:** con la regla nueva de `LinkDial`, tras un fallo de conexión solo se vuelve a llamar al verlo en un escaneo: el
+    calendario es quien lo trae de vuelta. **OJO 2:** muchas pruebas de la batería dan por hecha la re-búsqueda automática (se fue y
+    volvió sin mensajes): habrá que adaptarlas (abrir el chat o mandar). VERIFICAR que el receptor descarta por id un texto que llega
+    por dos caminos (§3.3).
+  - Texto por Bluetooth con enlace LISTO verificado (§4.2) y, si no hay ✓✓, a internet: revisar y meter `6dc5c341` (rama `ccr-cca1a24c-2c3nqi`).
+- **Después:** restos del paso 6 que estorben → arreglos sueltos de internet (§6.2–6.4, 6.6, 6.7) → Wi-Fi Direct → cambio entre caminos.
+  **Mejora pendiente de la máquina (vista en S8):** si llega un enlace «repetido» del contacto mientras el nuestro consta listo y
+  callado, preguntar YA por el viejo (hoy se corta el nuevo hasta 4 veces y el viejo cae a los ~24 s por la prueba de vida).
+  Desvíos del paso 3 aún por confirmar con el dueño: nota «HECHO» del paso 3 en `docs/PLAN_BLUETOOTH_28-11.md`.
+- **PRUEBAS PARA EL DUEÑO (APK nueva en LOS DOS teléfonos; Bluetooth, sin Wi-Fi ni datos salvo donde se dice):**
+  (1) Juntos: un texto y una foto en cada sentido, ✓✓. (2) Cierra del todo la app de uno, espera 1 min y ábrela: el contacto sale
+  conectado al momento y un texto sale sin esperar (antes se cortaba al abrir). (3) Aléjate hasta perder el Bluetooth 2 min y vuelve,
+  abre su chat: reconecta en ≤ 30 s. (4) Apaga y prende el Bluetooth de uno: se ven de nuevo y el pendiente llega. (5) Con internet:
+  manda un vídeo de 20–30 s: llega UNA burbuja, que pasa de la previa al HD. (6) Tras un día de uso, manda el diagnóstico de los dos.
+- **Contenedor nuevo:** `npm ci` (raíz y `tests/sim`); enlace de Chromium (`/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/`
+  → los archivos de `chromium_headless_shell-1243/chrome-headless-shell-linux64/` y `headless_shell` → `chrome-headless-shell`);
+  Gradle: `~/.gradle/init.d/repos.gradle` con el espejo `https://maven-central.storage-download.googleapis.com/maven2` (+
+  `--refresh-dependencies` la primera vez). **Batería sin contaminar:** `git worktree add --detach /home/user/bat HEAD`, enlazar
+  `node_modules`, `tests/sim/node_modules` y `tests/sim/.deps`, `tests/sim/build.sh wip` allí y `CI_PARALLEL=4 node ci.js builds/wip`
+  (~95 min con 4 núcleos); así se sigue trabajando en el repo principal. Privado: `add_repo` + clonar en `/home/user/nexo-private`.
+- **Decisiones del dueño vigentes (29-11):** MiroFish NO; foto de GRUPO en grande SÍ; donaciones SÍ (falta la plática de cómo cobrar);
+  correos de probadores AÚN NO; pistas de primer uso SÍ. PENDIENTE suyo (§5): qué se congela del plan «Proof of Reliability».
+  Lo anterior (pasos 0–3 en detalle, piezas del paso 4, commits sueltos): `docs/historial/ESTADO_traspaso_hasta_2026-11-30.md`.
 
 ## ✅ Trabajo del teléfono — YA INTEGRADO
 > Acá se anota lo que se hizo en el teléfono y se trajo al repo.

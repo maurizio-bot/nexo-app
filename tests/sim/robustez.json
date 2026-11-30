@@ -480,6 +480,18 @@
     {
      "fallo": "Fase 2 Bluetooth, paso 3: al alejarse el otro los intentos seguían mientras se le recordaba y, con memoria de fallos, al volver habría que esperar lo sorteado. Ahora: pocos intentos y solo mientras «cerca»; al verle otra vez tras un rato sin verle se le llama ya",
      "prueba": "paso 3 — S6 (reconecta.js)"
+    },
+    {
+     "fallo": "Paso 5 (30-11): al ABRIR la app se cerraban los enlaces Bluetooth que había abierto este teléfono con la app cerrada (la instancia anterior los cerraba al retirarse y el servicio sin la app también): cada apertura cortaba 1–10 s con los contactos cercanos, y con la app cerrada no corría la máquina del enlace (llamaba la bandeja por su cuenta). Ahora la instancia nueva ADOPTA los enlaces listos (RelayGattCallback) y la máquina sigue con la app cerrada. clientesigue.js (contraprueba --kpaso3)",
+     "prueba": "paso 5 (30-11): al ABRIR la app no se cierran"
+    },
+    {
+     "fallo": "Verificación del paso 3 (30-11): a un contacto que se alejó, el reconector lo seguía llamando a ciegas mientras constara «cerca» (2 min desde su último anuncio): 12 s de radio por intento y, con una sola llamada en el aire, los puentes de Jump no entraban. Regla nueva (LinkDial, Kotlin y gemelo): tras fallar la CONEXIÓN no se le llama hasta verlo en un anuncio posterior, tampoco por un gesto del usuario (queda apuntado). Y el puente a internet pregunta a los NEXO de paso en cuanto quedan listos (antes la primera pregunta esperaba al latido de 15 s). puente5.js: de 53–143 s a ~23 s",
+     "prueba": "PUENTE EN CADENA (3072"
+    },
+    {
+     "fallo": "Verificación del paso 3 (30-11): el deseo de una conexión de paso no se retiraba si el intento seguía «conectando» al vencer su plazo: el nativo volvía a llamar al instante, una y otra vez, a un NEXO cercano que nunca conecta (lo del diagnóstico del vivo, 3024, otra vez). Ahora un intento que no pasó de CONECTANDO no cuenta como enlace y el deseo se retira (ble_link_view.js). passfar.js: de 4 intentos en 4 min a 2",
+     "prueba": "conexiones de paso para Jump (3024"
     }
    ],
    "debiles": [
@@ -1633,6 +1645,10 @@
     {
      "fallo": "3278 (dueño 22-11: «cuando pongo la videollamada en miniatura es porque quiero ocupar algo más… YouTube… el vídeo no se debe interrumpir ni ir a pausa; las dos cosas deben poder correr al mismo tiempo, cada una con su volumen»). Hallado al revisar: cuando OTRA APP tomaba el audio (un vídeo, música, la cámara grabando), NEXO le volvía a quitar el foco (el vídeo de la otra app se pausaba) y, si la otra insistía antes de 10 s, la llamada NEXO quedaba RETENIDA para siempre (ni voz ni imagen del otro = «la miniatura se pausa al usar otras apps»); una pérdida pasajera (un aviso) también la retenía. Venía de la regla para la llamada TELEFÓNICA (01-11) y de 3226. 3278: SOLO una llamada telefónica (modo del audio «sonando»/«en llamada») retiene; otra app → la llamada sigue y suenan las dos, sin volver a pedir el foco; un repaso del modo cada 1 s mientras NEXO está sin foco o retenida (la telefónica que entra sin aviso de foco; reanudar al terminar, sin parpadeo). `FocusPolicy.kt` + `callHold`/`focusWatch` (PluginCalls.kt). El diagnóstico apunta por qué volumen suena la voz (`callOut`: «Salida de sonido del teléfono»). SIN probar en teléfono (el audio de Android no se simula): prueba del dueño con YouTube en la miniatura",
      "prueba": "JVM"
+    },
+    {
+     "fallo": "30-11 (diag. S23 → S24 29-11 noche): un vídeo salió DOS veces: el HD llegó por el buzón de archivos, que lo entrega como mensaje normal, y solo el flujo de archivo miraba hdFor. Ahora el HD que llega como mensaje mejora la burbuja de su previa (main_chats.js). hddoble.js (la build anterior deja dos mensajes)",
+     "prueba": "vídeo que salió DOS veces"
     }
    ],
    "debiles": [

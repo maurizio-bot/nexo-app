@@ -775,6 +775,15 @@ la app con un contacto que llega.
 **Paso 5 — La app oculta es la misma máquina.**
 Kotlin: `BleSinApp` y la app cerrada se enganchan a `LinkHost`; `SinAppLinks` se funde en el cliente único; fuera `closeAll` al abrir.
 Pruebas: S18, S19, S2 con la app cerrada; para el dueño: app cerrada en los dos, mandar desde uno, abrir el otro.
+> **HECHO (30-11, Fable; escalón 2 de `docs/DECISIONES_30-11.md`).** Sin mudar la fontanería (§7.0.2): en vez de un `ClientGattHub`, cada
+> objeto de avisos de un enlace de cliente puede RELEVARSE (`RelayGattCallback.next`): al abrir la app la instancia nueva adopta los
+> enlaces LISTOS de la que atendía con la app cerrada (`adoptClientLinksFrom`) y los del servicio sin la app (`SinAppLinks.handOver`);
+> los que estaban a medias se cierran como antes. Con la app cerrada la instancia sigue llevando `LinkHost` (deseos de la bandeja,
+> llamadas, cortes, prueba de vida); la que se retira calla (`retired`). Fuera `outDial.pick` del plugin. **No hecho:** `BleSinApp` no
+> corre `LinkHost` (sigue con `OutboxDial` y `SinAppLinks`); «`kx` una sola vez por época del enlace» no se tocó. Prueba:
+> `clientesigue.js` (contraprueba `--kpaso3`). Kotlin comprobado solo con tipos y JVM: la adopción NO está probada en teléfono.
+> **Verificación del paso 3 (misma noche):** regla nueva de `LinkDial` «tras fallar la conexión, hasta verlo de nuevo» y el deseo de
+> paso que no se retiraba: ver el TRASPASO de `ESTADO.md` del 30-11.
 
 **Paso 6 — Cierre de la capa.**
 Quitar los restos (`BLE_STATES` para Bluetooth, `SUPERVISOR_STATES`, `_jitteredBackoff`), diagnóstico con las medidas de §5.7,
