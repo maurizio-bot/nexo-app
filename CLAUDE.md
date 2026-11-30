@@ -13,6 +13,14 @@ Wi-Fi Direct casi no se nota porque casi siempre hay Wi-Fi o datos; su caso es e
 funcionar y por eso se revisa. Al plantear una decisión: decir A/B con lo que vive el usuario en cada una (frecuente / de vez en cuando /
 una sola vez), qué prefiero yo y por qué; el usuario y que el mensaje llegue mandan sobre el ahorro.
 
+**ANTE UNA FALLA, PRIMERO LA SOLUCIÓN ROBUSTA; EL PARCHE AL FINAL (dueño 30-11):** cuando aparece una falla no se empieza por
+el parche del síntoma: se analiza la causa y se busca una opción viable que resuelva el problema de raíz; el parche solo como última
+opción, y dicho así. PORQUÉ: el 30-11, ante «tocar Llamar sin enlace no hace nada», se empezó a escribir un «Conectando… y reintenta»
+en vez de preguntarse por qué el enlace se cae sin que nadie lo vea venir. Su idea para los caminos (base del «cambio entre caminos»):
+medir la calidad de la conexión EN TIEMPO REAL y dar rangos — **bueno**: nada; **intermedio**: avisar al otro teléfono y, juntos,
+preparar la mejor alternativa disponible (si no hay ninguna, avisar a los dos de la mala conexión); **malo**: hacer el cambio al camino
+ya preparado. Detalle y decisiones: `docs/DECISIONES_30-11.md` §7.
+
 **LO QUE EL DUEÑO REPORTA DE PRUEBAS REALES ES UN HECHO (dueño 20-11: «si yo te digo algo, tómalo como verdadero; no tiene sentido que yo mienta»):**
 nunca cuestionarlo ni pedir «datos» para creerle (ej. batería/calor de una videollamada larga). Los diagnósticos sirven para EXPLICAR el porqué,
 encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con el diagnóstico, se dice como pregunta o contraste, sin dudar de su prueba.

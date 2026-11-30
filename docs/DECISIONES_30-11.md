@@ -65,3 +65,14 @@ densidad, no lanzamiento. PENDIENTE del dueño: qué se congela (foto de grupo g
    repetido lo frenó «ya está guardado». Bajo.
 7. Al volver a la app (S24) marca a todos «fuera de internet» y 1 s después «en línea»: parpadeo cosmético.
 Apuntar en `nexo-private/diagnosticos/diagnosticos.json` (no se clonó en esta plática).
+
+## 7. Cambio entre caminos por calidad medida (dueño 30-11, tras «tocar Llamar sin enlace no hace nada»)
+Regla: ante una falla, primero la solución robusta; el parche del síntoma solo al final (CLAUDE.md).
+Propuesta del dueño: medir la calidad de cada conexión en tiempo real y actuar por rangos:
+1. **Bueno**: todo sigue igual.
+2. **Intermedio**: avisar al otro teléfono (por el enlace que aún funciona) y, entre los dos, preparar la mejor alternativa disponible
+   (Wi-Fi local, internet, Wi-Fi Direct, otro Bluetooth, puente). Si no hay ninguna: avisar a los dos de la mala conexión.
+3. **Malo**: cambiar al camino ya preparado («preparar antes de soltar»), sin corte.
+Pendiente de diseño (Claude): qué se mide (RSSI suavizado + ida y vuelta del `lp` + confirmaciones perdidas + velocidad real), umbrales
+con margen para no brincar, y el coste de preparar (escaneo, Wi-Fi Direct tumba el Wi-Fi normal). El parche «Conectando…» de la
+llamada queda guardado como último recurso (cuando ningún aviso previo fue posible: caída brusca sin internet).
