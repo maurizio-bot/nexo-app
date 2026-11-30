@@ -53,6 +53,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   (`NetBg.kt`); relés: «no quiero archivos» = política y la pausa de política se dobla hasta 7 días (damus/offchain.pub quedan para
   escuchar; `politica_reles.js` + `RelayPolicy.kt` + vectores); el cierre de un relé ya no acorta una espera puesta (`net_relays.js`;
   arregla de raíz las 41 pruebas que cortaban internet). Repetidos por dos caminos: ya lo cubren `redseguridad.js` (S3) y `repetidos.js`.
+  Lo chico adelanta a lo grande en el buzón de archivos (`blob_mailbox.js`; `blobchico.js`).
   Aviso falso «sin confirmar por Bluetooth» (§6.6): NO se reproduce (un envío por internet no arma la red); hace falta el registro del diagnóstico.
 - **DESPUÉS de cerrar los dos ABIERTOS y subir la APK de los escalones 1+2 — ESCALÓN 3: reglas de escaneo (§3) + texto por Bluetooth (§4).**
   - Quién arranca escaneos hoy (todo esto se sustituye por el calendario): `ble_startup.js:51` y `:275` (al abrir),
