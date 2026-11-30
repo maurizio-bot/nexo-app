@@ -21,6 +21,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 madrugada, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **30-11 ~07:30 México (Opus): SUBIDO A NEXOCHAT (dueño: «sube la APK»).** Lleva pasos 2, 3 y 5 de Bluetooth, tormenta de repetidos
+  RESUELTA (aceptación de «Agregar» antes que su kx; repetido solo si el enlace probó ser el contacto; `resumeciego.js` 4/4), regla «tras
+  fallar la conexión, hasta verlo de nuevo» (`puente5` ~22 s), vídeo doble, lo chico primero, relés, foto de grupo grande, pista de
+  llamada. Revisar su CI en la sesión nueva. Pendientes del dueño: permisos de tienda (4 decisiones, `PLAY_FICHA/PERMISOS_Y_SERVICIOS.md`),
+  llave de firma (secrets `NEXO_UPLOAD_KEYSTORE_BASE64`/`NEXO_UPLOAD_KEY_PASS`), correos de probadores. Batería completa: solo en el CI
+  (dueño 30-11). Siguiente: escalón 3 (reglas de escaneo + texto por Bluetooth).
 - **30-11 ~03:30 México (Fable) — EMPEZAR AQUÍ. Manda `docs/DECISIONES_30-11.md`.** Rama de trabajo: `ccr-52985b3d-k98rfa`.
   **NO SE SUBIÓ APK: la verificación del paso 3 encontró dos fallos REALES sin cerrar** (regla del dueño: nada a medias; sigue
   valiendo la APK 3185). Todo lo hecho está en la rama, cada cosa en su commit `[skip ci]`.

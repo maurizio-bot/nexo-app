@@ -19,10 +19,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Bluetooth rehecho por dentro: una sola pieza decide con quién conectar, cuándo reintentar y cuándo dejar de insistir. Actualiza en los dos teléfonos.
-- Al abrir la app ya no se cortan las conexiones con tus contactos cercanos.
-- Si un contacto se alejó, deja de llamarlo hasta volver a verlo: menos batería gastada.
-- Arreglado: un vídeo que llegaba dos veces (ahora la versión buena reemplaza a la previa).
+- Bluetooth rehecho por dentro: más estable con los teléfonos dormidos y sin cortes al abrir la app. Actualiza en los dos teléfonos.
+- Si un contacto se alejó, deja de llamarlo hasta volver a verlo: menos batería.
+- Las fotos ya no esperan detrás de un vídeo grande.
+- Arreglado: un vídeo que llegaba dos veces.
+- La foto del grupo se ve en grande al tocarla.
 - Sin internet, encuentra antes un teléfono cercano que le preste el suyo.
 </es-419>
 <!-- /APK -->
