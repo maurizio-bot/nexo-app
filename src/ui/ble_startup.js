@@ -60,12 +60,17 @@ export const bleStartup = {
    * v6.1.1: Resolución robusta de deviceId.
    * Prioridad: mapeo actualizado → contact.deviceId → connectedDevices → foundDevices.
    */
-  _resolveDeviceIdForNexoId(nexoId, preferNet) {
+  _resolveDeviceIdForNexoId(nexoId, preferNet, kind) {
     var nx = _normId(nexoId);
     if (!nx) return null;
 
     // v6.10.0: misma red Wi-Fi (enlace comprobado): por ahí, es lo más rápido
     if (this.lan && this.lan.canReach(nx)) return _lanId(nx);
+    // Escalón 3 (DECISIONES_30-11 §4.2, dueño: «texto por Bluetooth desde ya»): CERCA, un TEXTO sale por el enlace Bluetooth
+    // LISTO con ese contacto (identificado y no marcado muerto) antes que por internet. PORQUÉ: si solo uno tiene Wi-Fi, internet le
+    // cobra datos al otro; cerca conviene lo directo. Si el Bluetooth no confirma, el envío pasa a internet (_markBleDead / 3346).
+    // Archivos y lo demás siguen la regla de abajo (el corte por velocidad medida va con el cambio entre caminos).
+    if (kind === 'text') { var bt = this._bleReadyFor(nx); if (bt) return bt; }
     // v6.13.0 (regla del dueño): los dos en Wi-Fi, aunque sean módems distintos → por internet antes que Bluetooth
     // 3079 (dueño 14-11: «el Bluetooth es la emergencia, solo por si no hay otro camino; fuera de eso, siempre el más rápido»):
     // también con datos móviles, internet va ANTES que un Bluetooth listo (antes, sin estar los dos en Wi-Fi, el Bluetooth listo
