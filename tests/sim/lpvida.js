@@ -171,7 +171,7 @@ function fin(r, ok) {
     const c = cuts(nA, t0).filter((x) => x.why === 'medio_muerto')[0] || {};
     r.motivo = c.why || null;
     // (paso 3: tras el corte el NATIVO vuelve a llamar con su espera sorteada, a veces enseguida: se mira que hubo un momento sin ningún papel)
-    r.los_dos_papeles_cortados = (await waitFor(() => (CASO === 'S11' || nA.clients.size === 0) && nA.serverConnected.size === 0, 4000, 15)) // 30-11: 1,5 s se quedaba corto con el CI cargado (3186) !== null;
+    r.los_dos_papeles_cortados = (await waitFor(() => (CASO === 'S11' || nA.clients.size === 0) && nA.serverConnected.size === 0, 4000, 15)) !== null; // 30-11: 1,5 s se quedaba corto con el CI cargado (3186)
     await sleep(600);
     r.app_ya_no_lo_da_por_listo = !listo(A, idB);
     r.foto_dice_el_motivo = (A.bi._linkLostSeen && A.bi._linkLostSeen.has(idB)) || snap(A, idB).lostWhy === 'medio_muerto';
