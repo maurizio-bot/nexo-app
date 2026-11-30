@@ -94,7 +94,7 @@ class LinkFsmTest {
         val conf = v.getJSONObject("conf")
         val mias = mapOf<String, Long>("MTU_MIN" to LinkConf.MTU_MIN.toLong(), "NEAR_SEEN_MS" to LinkConf.NEAR_SEEN_MS, "NEAR_DROP_MS" to LinkConf.NEAR_DROP_MS, "SHORT_LIFE_MS" to LinkConf.SHORT_LIFE_MS, "CODED_NEAR_MS" to LinkConf.CODED_NEAR_MS,
             "T_VERIFY_MS" to LinkConf.T_VERIFY_MS, "T_QUIET_MS" to LinkConf.T_QUIET_MS, "LP_FAILS" to LinkConf.LP_FAILS.toLong(), "T_JUMP_MS" to LinkConf.T_JUMP_MS,
-            "T_ANON_MS" to LinkConf.T_ANON_MS, "T_DUP_QUIET_MS" to LinkConf.T_DUP_QUIET_MS, "T_ID_RETRY_MS" to LinkConf.T_ID_RETRY_MS, "T_CUT_RETRY_MS" to LinkConf.T_CUT_RETRY_MS, "T_AWAKE_MS" to LinkConf.T_AWAKE_MS, "T_AWAKE_STALE_MS" to LinkConf.T_AWAKE_STALE_MS,
+            "T_ANON_MS" to LinkConf.T_ANON_MS, "T_ID_RETRY_MS" to LinkConf.T_ID_RETRY_MS, "T_CUT_RETRY_MS" to LinkConf.T_CUT_RETRY_MS, "T_AWAKE_MS" to LinkConf.T_AWAKE_MS, "T_AWAKE_STALE_MS" to LinkConf.T_AWAKE_STALE_MS,
             "LP_RTT_N" to LinkConf.LP_RTT_N.toLong())
         assertEquals(mias.keys, conf.keySet(), "las constantes del gemelo y las de LinkConf.kt no son las mismas")
         for ((k, x) in mias) assertEquals(conf.getLong(k), x, k)

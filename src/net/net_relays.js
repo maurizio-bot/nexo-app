@@ -235,8 +235,6 @@ export const netRelays = {
     var nm = function(x) { return NAMES[x] || x || '?'; };
     var burst = seq.length > 1 ? ' (' + seq.length + ' avisos seguidos: ' + [prev].concat(seq).map(nm).join(' → ') + '; una sola vez)' : ''; // i18n-ok: registro
     console.log('[NET] Cambio de red: ' + nm(prev) + ' → ' + nm(t) + burst + (t === 'none' ? ': espero a que vuelva' : ': reconecto los relés ya')); // i18n-ok: registro para el diagnóstico
-    self._lastNetChangeAt = Date.now(); // escalón 3: «primer mensaje tras un cambio de red» y reinicio del calendario Bluetooth
-    try { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('nexo:net:change', { detail: { type: t } })); } catch (e) {}
     if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; return; } // 3185: el reloj se para sin red
     self._noNet = false;
     // 3193: el tipo de red manda ya en las suscripciones que se rehacen ahora (sin esperar a la consulta del latido)

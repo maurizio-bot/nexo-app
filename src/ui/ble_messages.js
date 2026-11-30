@@ -34,7 +34,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           var isReady = state.state === BLE_STATES.READY_TO_CHAT || state.state === BLE_STATES.NOTIFICATIONS_READY;
           if (isReady) { self._resendPendingMessages(nx); }
           else { self._markPeerLost(nx); self._wantLink(nx, { why: 'pendientes' }); }
-        } else { self._markPeerLost(nx); } // escalón 3: busca su calendario si sigue en falla
+        } else { self._markPeerLost(nx); self._autoScanForKnownContacts(); }
       }).catch(function(e) { console.warn('[BLEInterface] Error flush', nx, e.message); });
     });
   },

@@ -48,10 +48,10 @@ const logs = [];
   bi._autoScanForKnownContacts = function (o) { searches++; return orig(o); };
   r.transferencia_vista = bi._transferActive(true);
   // un contacto perdido (como los 14 del S24 con pendientes)
-  bi._markPeerLost('nx0perdid1', { force: true, why: 'llamada' }); // escalón 3: sin falla no se busca; una llamada sin enlace sí
+  bi._markPeerLost('nx0perdid1');
   const k = logs.length;
   await sleep(70000);
-  r.H1_aplazadas = logs.slice(k).filter((l) => /[Bb]úsqueda aplazada/.test(l)).length;
+  r.H1_aplazadas = logs.slice(k).filter((l) => /Re-búsqueda aplazada/.test(l)).length;
   r.H1_busquedas = searches;
   // H2: la app estuvo suspendida 46 min (sin vueltas) con la búsqueda aplazada desde hacía 48
   const s0 = symptoms.length;

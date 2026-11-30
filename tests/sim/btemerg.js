@@ -2,8 +2,7 @@
 // rápido»). Antes, con un contacto en línea por internet pero sin estar los dos en Wi-Fi (uno con datos móviles), un Bluetooth listo
 // iba PRIMERO (regla vieja para ahorrar datos): textos y fotos salían por Bluetooth aunque hubiera internet. A en Wi-Fi, B con datos
 // móviles, emparejados por Bluetooth (MTU sano) y los dos en internet:
-//  E1  (escalón 3, DECISIONES_30-11 §4.2 reemplaza la 3079 para TEXTOS) un texto corto con el enlace Bluetooth listo sale por
-//      Bluetooth (cerca, lo directo: no le cobra datos al otro) y llega;
+//  E1  un texto corto va por internet (ninguna escritura Bluetooth con su id) y llega;
 //  E2  un archivo de 60 KB va por internet (ninguna escritura Bluetooth con su id) y llega;
 //  E3  sin internet (relés caídos) el Bluetooth sigue de emergencia: un texto sale por él y llega.
 // Uso: node btemerg.js <dir_build>
@@ -117,7 +116,7 @@ const btHas = (n, id) => n.btWrites.some((w) => w.indexOf(id) >= 0);
   const t3 = (await A.win.vaultLoadMessages(idB)).find((m) => m._own && m.content === 'emergencia por bluetooth');
   r.E3_por_bluetooth = !!(t3 && btHas(nA, t3.msgId || t3.messageId));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.bt_y_internet && r.no_ambos_wifi && r.E1_llega_s !== null && r.E1_por_bluetooth && r.E2_llega_s !== null && !r.E2_por_bluetooth &&
+  const ok = r.bt_y_internet && r.no_ambos_wifi && r.E1_llega_s !== null && !r.E1_por_bluetooth && r.E2_llega_s !== null && !r.E2_por_bluetooth &&
     r.E3_llega_s !== null && r.E3_por_bluetooth && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BTEMERG ' + JSON.stringify(r));

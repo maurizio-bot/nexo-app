@@ -21,19 +21,13 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         /** Espera entre escaneos: 20 s, 40 s, 80 s, 160 s y luego cada 5 min (n = escaneos ya hechos para lo que se busca ahora). */
         fun gapMs(n: Int): Long = minOf(300_000L, 20_000L * (1L shl minOf(maxOf(n - 1, 0), 4)))
         /**
-         * 3280 + escalón 3 (DECISIONES_30-11 §3, dueño 30-11): cuando todo lo pendiente ya está a salvo en el buzón de internet (lo aceptó
-         * un relé y solo falta que el otro lo baje), el calendario del dueño: cada 30 s los primeros ~5 min, luego +1, +2 … +9 min y PARA
-         * (-1). PORQUÉ: parar no pierde nada (el mensaje está en el relé) y recibir no necesita escanear; antes seguía cada 15 min y luego
-         * cada hora para siempre. Vuelve a empezar si cambia a quién se busca. Con prisa (ningún relé lo aceptó) sigue gapMs: ahí el
-         * Bluetooth es el único camino.
+         * 3280: lo mismo cuando todo lo pendiente ya está a salvo en el buzón de internet (lo aceptó un relé y solo falta que el otro lo
+         * baje): 1, 2, 4, 8 min, luego cada 15 min y, tras ~1,5 h sin verlo, cada hora. Se le sigue buscando por Bluetooth (puede estar al lado y sin internet), pero la
+         * batería manda más: ya tiene otro camino.
          */
-        fun calmGapMs(n: Int): Long = when {
-            n < CALM_FAST_SCANS -> 30_000L
-            n < CALM_FAST_SCANS + CALM_SLOW_SCANS -> (n - CALM_FAST_SCANS + 1) * 60_000L
-            else -> -1L
-        }
-        const val CALM_FAST_SCANS = 10     // escaneos cada 30 s (~5 min)
-        const val CALM_SLOW_SCANS = 9      // luego separaciones de 1 … 9 min (≈ 1 h en total) y se para
+        fun calmGapMs(n: Int): Long = if (n >= CALM_HOURLY_AFTER) 3_600_000L else minOf(900_000L, 3 * gapMs(n))
+        /** Tras ~1,5 h de buscarlo así sin verlo, una vez por hora (su teléfono estará apagado o lejos: días, y el mensaje ya espera en su buzón). */
+        const val CALM_HOURLY_AFTER = 10
         const val WAKE_MIN_MS = 15_000L     // el despertador nunca antes de 15 s
         const val WAKE_MAX_MS = 300_000L    // ni después de 5 min
     }
@@ -54,8 +48,7 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         if (s != sig) { sig = s; scans = 0; nextAt = t + FIRST_MS } // a alguien nuevo se le busca enseguida
         if (t < nextAt) return false
         scans++
-        val gap = if (urgent) gapMs(scans) else calmGapMs(scans)
-        nextAt = if (gap < 0) Long.MAX_VALUE else t + SCAN_MS + gap // escalón 3: calendario terminado → no más hasta que cambie a quién se busca
+        nextAt = t + SCAN_MS + if (urgent) gapMs(scans) else calmGapMs(scans)
         return true
     }
 

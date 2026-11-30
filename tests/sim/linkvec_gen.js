@@ -59,22 +59,6 @@ caso('dos enlaces listos del mismo contacto con el mismo MTU: manda aquel cuyo c
   [['mtu', 's', 'BB:BB:BB:BB:BB:02', 517, 1800], { [B]: ['link', 'mtu'] }],
   [['dropped', 's', 'BB:BB:BB:BB:BB:02', 1900], { [B]: ['state', 'link', 'mtu', 'links'] }],
 ]);
-caso('S8 (traspaso 30-11): llega un enlace repetido del contacto mientras el viejo está listo y CALLADO: se pregunta YA al viejo (3 s, no 15) y a la primera pregunta sin respuesta se corta; se queda el nuevo', 'nxaaaaaaaa', [
-  [['dial', 'AA:AA:AA:AA:AA:01', B, false, 1000], {}],
-  [['connected', 'c', 'AA:AA:AA:AA:AA:01', 1100], {}],
-  [['mtu', 'c', 'AA:AA:AA:AA:AA:01', 247, 1200], {}],
-  [['subscribed', 'c', 'AA:AA:AA:AA:AA:01', true, 1300], {}],
-  [['lpAck', 'AA:AA:AA:AA:AA:01', '00000001', 'ok', true, 1350], {}],
-  [['connected', 's', 'BB:BB:BB:BB:BB:02', 1400], {}],
-  [['mtu', 's', 'BB:BB:BB:BB:BB:02', 247, 1500], {}],
-  [['subscribed', 's', 'BB:BB:BB:BB:BB:02', true, 1600], {}],
-  [['lpIn', 's', 'BB:BB:BB:BB:BB:02', B, true, 1650], {}],
-  [['lpAck', 'BB:BB:BB:BB:BB:02', '00000002', 'ok', true, 1700], { [B]: ['state', 'links'] }],
-  [['tick', 4400], {}],
-  [['tick', 4800], {}],
-  [['heard', 's', 'BB:BB:BB:BB:BB:02', 5000], {}],
-  [['tick', 10400], { [B]: ['state', 'link', 'links', 'lostWhy', 'lostAt'] }],
-]);
 caso('lo mismo siendo yo el NEXO ID mayor: manda el enlace que abrió el otro', 'nxzzzzzzzz', [
   [['dial', 'AA:AA:AA:AA:AA:01', B, false, 1000], {}],
   [['connected', 'c', 'AA:AA:AA:AA:AA:01', 1100], {}],

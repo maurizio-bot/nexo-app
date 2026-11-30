@@ -25,7 +25,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Arreglado: un vídeo que llegaba dos veces.
 - La foto del grupo se ve en grande al tocarla.
 - Sin internet, halla antes un teléfono cercano que le preste el suyo.
-- Cerca, los textos van directo por Bluetooth.
 </es-419>
 <!-- /APK -->
 

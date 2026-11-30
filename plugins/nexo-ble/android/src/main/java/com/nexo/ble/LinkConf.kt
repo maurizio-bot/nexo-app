@@ -14,7 +14,6 @@ object LinkConf {
     const val T_SETUP_MS = 6_000L       // paso 3: conectado → servicios + MTU + suscripción (= HalfOpenPolicy.GRACE_MS)
     const val T_VERIFY_MS = 6_000L      // paso 2: ida y vuelta del `lp`
     const val T_QUIET_MS = 15_000L      // paso 2: enlace callado → `lp`
-    const val T_DUP_QUIET_MS = 3_000L   // S8: callado con OTRO enlace del mismo contacto ya montado → `lp` ya
     const val LP_FAILS = 2              // paso 2: `lp` seguidos sin respuesta = medio muerto
     const val T_JUMP_MS = 10_000L       // paso 2: un plazo que vence con más retraso que esto = NOSOTROS estuvimos congelados (3340): no cuenta
     const val T_ANON_MS = 400L          // paso 2: un enlace sin identificar espera esto antes de darse por listo (el `lp` firmado del otro llega antes y dice quién es)

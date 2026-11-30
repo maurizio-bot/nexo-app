@@ -297,7 +297,7 @@ export const BLE_SEND_METHODS = {
         // Ronda 2766: a quién va, desde el principio (dn del paquete y para quién se cifra)
         if (/^nx[0-9a-z]{8}$/.test(uuid)) { self._msgDest = self._msgDest || new Map(); self._msgDest.set(msgId, uuid); }
 
-        var deviceId = self._resolveDeviceIdForNexoId(uuid, false, 'text'); // escalón 3: cerca, el texto por Bluetooth
+        var deviceId = self._resolveDeviceIdForNexoId(uuid);
         // v6.3.0 Jump: sin enlace directo pero con ruta por otro teléfono → sale por él
         var relayHop = self.relay && self.relay.relayHop(uuid);
         self._rutaSombra(uuid, msgId, deviceId, relayHop && !self._cameraBlePaused); // fase 1: solo anota qué elegiría la tabla (no cambia nada)
