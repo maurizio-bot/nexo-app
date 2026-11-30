@@ -21,6 +21,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-29 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **30-11 01:00 México (Opus, plática con el dueño) — EMPEZAR AQUÍ: leer `docs/DECISIONES_30-11.md` (MANDA sobre el plan de
+  Bluetooth donde choquen).** Esta noche, por escalones y cada uno con su APK: verificar paso 3 → paso 5 → reglas de escaneo y texto
+  por Bluetooth + vídeo HD doble (causa confirmada, §6.1) → restos. Pruebas al mínimo útil (§2). Rama: `ccr-b364cdd6-89jkty` (= la
+  de abajo + estas decisiones). Con el dueño dormido se gasta el límite a fondo; despierto, con cuidado.
 - **29-11 noche México (Fable) — EMPEZAR AQUÍ. Dueño 29-11 mediodía: terminar TODO el Bluetooth (pasos 2–6) y subirlo en UNA APK**
   (cada paso su commit `[skip ci]`; decisiones en `docs/PLAN_BLUETOOTH_28-11.md` §7.0, que MANDAN; P1–P3 = opción A). Rama de
   trabajo `ccr-5c055f41-mtq9tr` (contiene `ccr-6ec70a90-ef3dce`; va por delante de NEXOCHAT: NO subirla a NEXOCHAT hasta acabar los

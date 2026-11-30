@@ -18,6 +18,13 @@ nunca cuestionarlo ni pedir «datos» para creerle (ej. batería/calor de una vi
 encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con el diagnóstico, se dice como pregunta o contraste, sin dudar de su prueba.
 
 **GASTO (dueño 20-11: su límite SEMANAL de uso es lo que frena; forma de trabajo «eficaz y eficiente»). Manda sobre lo de abajo:**
+- **Pruebas (dueño 30-11): lo mejor al menor precio; probar no debe costar más que el cambio.** Siempre compilar + tipos antes de
+  subir; batería completa una vez por APK; una prueba por cambio (la que reproduce el fallo); sin contrapruebas ni gemelos de todo;
+  prueba seria solo donde el diagnóstico después no alcanza (pérdida/duplicado, seguridad, que la app abra). PORQUÉ: el fin de
+  semana 28–30-11 se gastó más en verificar que en cambiar. Detalle: `docs/DECISIONES_30-11.md` §2.
+- **Límite de noche vs. de día (dueño 30-11):** con el dueño dormido, gastarlo a fondo (al terminar un escalón, seguir con el siguiente);
+  despierto, cuidarlo. PORQUÉ: de noche lo que sobra se pierde y él decide al despertar; de día puede cambiar el plan y hay que
+  cuidar la semana entera (no hay dinero para más créditos). Antes de lo grande, decir cuánto costará.
 - **Al empezar:** leer SOLO `ESTADO.md` (bloque TRASPASO, ≤ 60 líneas) y la lista 🔴 de `docs/AREAS.md`. `PROGRESO.md`, `PENDIENTES.md`,
   `ROBUSTEZ.md`, el privado y `docs/historial/` NO se leen enteros: se busca con grep lo que haga falta. El privado se clona solo si la
   tarea lo necesita (negocio, seguridad).

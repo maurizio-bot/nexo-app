@@ -1,0 +1,66 @@
+# Decisiones del dueño 29/30-11 noche (plática en Opus) — MANDAN sobre `PLAN_BLUETOOTH_28-11.md` y `CONTRATO_CAMINOS_28-11.md` donde choquen
+
+## 1. Esta noche (dueño dormido: gastar el límite a fondo, por escalones; cada escalón verificado y subido antes del siguiente)
+1. Verificar el paso 3 (web, tipos, `gradle test`, escenarios Bluetooth de `ci.js`), arreglar, batería, **APK**.
+2. Paso 5 (app oculta = mismo núcleo `LinkHost`; fuera `closeAll` al abrir). Batería, **APK**.
+3. Paso 4 CORTO = las reglas de escaneo de §3 (no el `ScanPlan` completo) + texto por Bluetooth (§4) + arreglo del vídeo doble (§6.1). **APK**.
+4. Del paso 6 solo los restos que estorben. Si sobra: arreglos sueltos de internet (§6).
+Si el límite se acaba a mitad de un escalón: NO se sube nada a medias; queda la APK del escalón anterior y el TRASPASO al día.
+Orden después: arreglos sueltos de internet (~1 sesión) → Wi-Fi Direct (Bluetooth como puente) → cambio entre caminos.
+PORQUÉ del orden: el plan de producto del dueño (P0 = nada se pierde, el estado no miente) pone internet (✓ que miente, castigos de
+relés) antes que la velocidad de lo pesado cerca. El dueño lo aceptó.
+
+## 2. Pruebas (dueño 30-11: «lo mejor al menor precio»; las pruebas no deben costar más que el cambio)
+- SIEMPRE: compilar web + tipos de Android antes de subir (un error ahí tira 85 min de CI). Batería completa UNA vez por APK (corre sola).
+- UNA prueba por cambio: la que reproduce el fallo. Sin contrapruebas salvo arreglo delicado. Gemelos JS↔Kotlin con vectores solo
+  para las máquinas de estado centrales. Segunda lectura del Kotlin solo de lo arriesgado. Diseño en media página, no documentos largos.
+- Prueba seria solo donde el diagnóstico después NO alcanza: mensajes perdidos/duplicados, cifrado/seguridad, que la app abra.
+- Lo de tiempos y reconexiones: con las pruebas reales del dueño y el diagnóstico.
+
+## 3. Escaneo Bluetooth (reemplaza la tabla de §5.4 del plan)
+1. Al abrir la app / llegar a los chats: **nada** (abrir no es buscar a alguien; gasta un cupo de los 5/30 s).
+2. «Buscar» / «Agregar»: escaneo.
+3. **Primer mensaje de una plática** (≥ 15 min sin hablar con ese contacto, o tras un cambio de red): se manda por internet Y se
+   escanea A LA VEZ, para saber si está cerca. Textos y acuses pueden salir por los dos (el receptor descarta repetidos por id:
+   VERIFICARLO); archivos por UN camino.
+4. Después solo se escanea si **falla internet** = sin red, o sin ✓✓ **del otro teléfono** (el ✓ del relé NO cuenta). Si el otro no
+   está en línea, es falla al momento; si está en línea, se espera lo normal del ✓✓ y si no llega, falla.
+5. Calendario mientras dure la falla: cada 30 s los primeros 5 min; luego separaciones de 1, 2, 3… hasta 10 min; luego PARA.
+   Para antes si se entrega por cualquier camino. Se reinicia con: mensaje nuevo a ese contacto, abrir su chat, falla de un envío a
+   ÉL, cambio de red (máx. 1 reinicio cada 5 min por este motivo). Sin escanear: si él se conecta a mí, por ese enlace salen mis
+   pendientes; si aparece en cualquier escaneo, se le conecta y se entrega.
+6. Fuera de eso, nada (ni «re-búsqueda + presencia» cada 15 s: el diagnóstico del S23 30-11 la muestra con la lista VACÍA `[]`,
+   también con la app oculta: 83 escaneos en ~1 h).
+PORQUÉ: el Bluetooth es el camino de respaldo y el de cercanía; recibir no necesita escanear (anuncio + servidor GATT). Parar a la
+hora no pierde nada: el mensaje está en el relé. El paso 3 ya hecho (congelado 10/20/40/60) se ajusta a este calendario, y la lista
+de «deseos» (`setLinkWants`) debe salir de estas reglas (pendientes sin ✓✓ + sondeo del primer mensaje): revisarlo al verificar el paso 3.
+
+## 4. Caminos (reemplaza la 3079 para textos y la regla 4 del 23-10 para lo cercano)
+1. Los dos en la MISMA Wi-Fi: Wi-Fi local (prioridad; margen 2–5 s sin brincar, como el 12-11).
+2. Cerca: **texto por Bluetooth** (enlace verificado LISTO; dueño: «desde ya»); fotos/audios medianos por L2CAP; vídeos y archivos
+   grandes por Wi-Fi Direct; el corte por VELOCIDAD MEDIDA, no por tamaño fijo. Si falla (sin ✓✓) → internet (pieza `6dc5c341`,
+   rama `ccr-cca1a24c-2c3nqi`: revisarla y meterla).
+3. Lejos: internet.
+PORQUÉ: «Wi-Fi primero» = gratis para los DOS. Si solo uno tiene Wi-Fi, internet le cobra datos al otro: cerca conviene lo directo.
+Ojo Wi-Fi Direct: en muchos teléfonos tumba la Wi-Fi normal mientras dura; grupo preparado y reutilizado; no funciona con la app oculta.
+
+## 5. Plan de producto del dueño «Proof of Reliability» (pasado en la plática; se adopta con ajustes)
+Base ligera con lo que ya existe; etapas 1–4 juntas guiadas por la lista P0; tortura con los teléfonos reales; EDC = prueba de
+densidad, no lanzamiento. PENDIENTE del dueño: qué se congela (foto de grupo grande, donaciones, videollamadas). Nombre: **Nexbeat**
+(confirmar la grafía con el dueño: escribió «Nextbeat»). Guardar el plan en `nexo-private/negocio/` cuando lo confirme.
+
+## 6. Diagnósticos 29-11 noche (S23 nx1e50c95d, S24 nx1n36c283, build 3185)
+1. **Vídeo de TikTok que salió DOS veces (S23 → S24), causa CONFIRMADA en el código:** el HD (`msg…qmdvt_hd`, 2750 KB) fue por el
+   buzón de archivos. El receptor solo aplica la mejora a HD en `nexo:ble:fileComplete` (`main_chats.js:306`); el buzón entrega el
+   archivo como mensaje de chat normal (`ble_blobs.js` `_blobComplete` → `_handlePayload`), que no mira `meta.hdFor` → burbuja nueva.
+   Arreglo: en `_blobComplete`, si `meta.hdFor`, llamar a la mejora (`_applyHdUpgrade`) en vez de crear mensaje (y confirmar). Prueba:
+   un escenario de vídeo con HD por el buzón → una sola burbuja.
+2. Foto de 291 KB tardó 59 s (4,9 KB/s): salió detrás del HD con el cupo de relés «uno cada 2 s». Lo chico debe adelantar a lo grande.
+3. relay.damus.io: castigos repetidos (S24: 23/359 OK, 50 castigos en 24 h) y «files on nostr is dumb»: lo pesado a damus debe
+   apagarse para siempre, no 10 min. offchain.pub «not in web of trust» ×3: pasarlo a solo escucha fijo.
+4. nostr.oxtr.dev (nativo S24): abre y cierra cada 5 min durante horas (intento 72): espaciar más tras muchos fallos.
+5. Zombi del vivo Y en el S24: «Enlace recuperado … medio muerto, lo rehago» = M8, lo quitan los pasos 2/3/5.
+6. Red de seguridad de Bluetooth armada en un texto por internet (`22grnwsj`): el aviso «sin confirmar por Bluetooth» es falso; el
+   repetido lo frenó «ya está guardado». Bajo.
+7. Al volver a la app (S24) marca a todos «fuera de internet» y 1 s después «en línea»: parpadeo cosmético.
+Apuntar en `nexo-private/diagnosticos/diagnosticos.json` (no se clonó en esta plática).
