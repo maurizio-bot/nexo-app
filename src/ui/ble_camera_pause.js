@@ -81,10 +81,8 @@ export const BLE_CAMERA_METHODS = {
     });
 
     return Promise.all(reconnectPromises).then(function() {
-      // Auto-scan de seguridad
-      setTimeout(function() {
-        if (!self.isDummyMode && self.nativePlugin) self._autoScanForKnownContacts();
-      }, 800);
+      // escalón 3: tras la cámara, los calendarios de búsqueda en falla siguen (sin escaneo «de seguridad» suelto)
+      setTimeout(function() { try { self._calArm(false); } catch (e) {} }, 800);
     });
   },
 

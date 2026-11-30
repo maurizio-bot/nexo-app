@@ -8,9 +8,15 @@ import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByD
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { baseTick } from './ble_base.js';
+import { ScanCal } from './scan_cal.js';
 
 // 3099: con una transferencia en curso la re-búsqueda de contactos perdidos se aplaza, pero como mucho esto seguido: luego una vuelta
 var SCAN_HOLD_MAX_MS = 180000;
+// Escalón 3: margen normal del ✓✓ del otro teléfono antes de dar un envío por fallido y buscarlo por Bluetooth
+var SCAN_ACK_WAIT_MS = 20000;
+// Escalón 3: «primer mensaje de una plática» = 15 min o más sin hablar con ese contacto
+var FIRST_MSG_GAP_MS = 900000;
+var PENDING_MAX_AGE_MS = 86400000;
 
 const _BLE_CONNECTION_METHODS_BASE = {
   _startConnectionSupervisor() {
@@ -22,6 +28,21 @@ const _BLE_CONNECTION_METHODS_BASE = {
     if (self.fenix) self.fenix.init();
     if (self.lan) self.lan.init();
     if (self.net) self.net.init();
+    // Escalón 3 (DECISIONES_30-11 §3): lo que arranca o reinicia el calendario de búsqueda Bluetooth
+    if (!self._calListeners && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      self._calListeners = true;
+      window.addEventListener('nexo:msg:sent', function(e) { try { self._calOnSent(e && e.detail && e.detail.cid); } catch (er) {} });
+      window.addEventListener('nexo:ble:openChat', function(e) {
+        var d = (e && e.detail) || {}, c = d.contact || {};
+        if (d.transport === 'group') return;
+        var nx = _normId(d.contactId || c.nexoId || c.deviceUUID);
+        if (/^nx[0-9a-z]{8}$/.test(nx)) { try { self._calCheckFail(nx, 'chat'); } catch (er) {} }
+      });
+      window.addEventListener('nexo:net:change', function(e) {
+        var tp = e && e.detail && e.detail.type;
+        try { self._calRestartPending(tp === 'none' ? 'sin_red' : 'red'); } catch (er) {}
+      });
+    }
     // 3013: aviso cuando Wi-Fi Direct no puede usarse por tener el Wi-Fi apagado (aquí o en el otro teléfono)
     if (self.wifiDirect && !self._wdOffListener && typeof window !== 'undefined') {
       self._wdOffListener = function(e) {
@@ -203,73 +224,171 @@ const _BLE_CONNECTION_METHODS_BASE = {
     }
   },
 
-  _markPeerLost(nexoId) {
+  // Escalón 3 (DECISIONES_30-11 §3): perder a un contacto ya NO arranca una re-búsqueda por sí solo. Se escanea solo si con él hay
+  // una FALLA: un pendiente sin ✓✓ de su teléfono pasado el margen normal (o sin red), una llamada sin enlace (opts.force) o al
+  // abrir su chat con algo pendiente. Sin pendientes no se busca: si él se conecta a mí, por ese enlace sale todo.
+  _markPeerLost(nexoId, opts) {
     var nx = _normId(nexoId);
     if (!nx) return;
     this._lostPeers.add(nx);
-    this._startReconnectScanLoop();
+    if (opts && opts.force) { this._calStart(nx, opts.why || 'llamada'); return; }
+    this._calCheckFail(nx, (opts && opts.why) || 'falla');
   },
 
-  _startReconnectScanLoop() {
+  // ¿Sigue en falla? Mira el pendiente más viejo: si ya pasó el margen del ✓✓ (o no hay red) arranca su calendario; si es
+  // reciente, vuelve a mirar cuando venza el margen.
+  _calCheckFail(nx, why) {
     var self = this;
-    if (self._reconnectScanTimer || self.isDummyMode || !self.nativePlugin) return;
-    self._reconnectScanAttempts = 0;
-    self._reconnectLoopStart = Date.now();
-    function schedule(ms) { self._reconnectScanTimer = setTimeout(tick, ms); }
-    function tick() {
-      self._reconnectScanTimer = null;
-      var now = Date.now();
-      var presence = now < (self._presenceUntil || 0) && self._hasUnreadyContacts();
-      // #87: los contactos en pausa de Bluetooth (no_service repetido) NO disparan re-búsqueda hasta que termine su
-      // pausa; así un teléfono con el GATT roto deja de martillar la radio (cientos de «despertares» en el diagnóstico).
-      var activeLost = [], nextCooldown = Infinity;
-      self._lostPeers.forEach(function(p) {
-        var cd = now + (typeof self.btPaused === 'function' ? self.btPaused(p) : 0); // paso 3: la pausa la lleva el nativo; aquí se lee
-        if (cd > now) nextCooldown = Math.min(nextCooldown, cd); else activeLost.push(p);
+    if (self.isDummyMode || !self.nativePlugin) return;
+    self._pendingAgeOf(nx).then(function(age) {
+      if (age < 0) return; // nada pendiente con él: no se busca
+      var wait = self._calAckWaitMs();
+      var noNet = !!(self.net && self.net._noNet);
+      if (noNet || age >= wait) { self._calStart(nx, why); return; }
+      if (!self._calRecheck) self._calRecheck = new Map();
+      if (self._calRecheck.has(nx)) return;
+      self._calRecheck.set(nx, setTimeout(function() { self._calRecheck.delete(nx); self._calCheckFail(nx, why); }, wait - age + 50));
+    }).catch(function() {});
+  },
+
+  _calAckWaitMs() { return (typeof window !== 'undefined' && window.NEXO_SCAN_ACK_WAIT_MS) || SCAN_ACK_WAIT_MS; },
+
+  // Edad (ms) del pendiente más viejo con ese contacto, o -1 si no hay ninguno.
+  _pendingAgeOf(nx) {
+    return _vaultLoadMessages(nx).then(function(msgs) {
+      var now = Date.now(), age = -1;
+      (msgs || []).forEach(function(m) {
+        // sin ✓✓ DEL OTRO: lo reenviable y lo que solo tiene el ✓ del relé ('sent'); lo de más de un día no reabre búsquedas
+        if (!_isResendable(m, nx) && !(m && m._own === true && m.status === 'sent' && m.hidden !== true)) return;
+        var ts = Number(m.timestamp || 0) || now;
+        if (now - ts > PENDING_MAX_AGE_MS) return;
+        age = Math.max(age, now - ts);
       });
-      if (activeLost.length === 0 && !presence) {
-        // si alguno está en pausa, volver a mirar justo cuando acabe; si no hay ninguno, parar el bucle
-        if (nextCooldown < Infinity) schedule(Math.min(60000, Math.max(1000, nextCooldown - now)));
-        else self._reconnectScanAttempts = 0;
+      return age;
+    }).catch(function() { return -1; });
+  },
+
+  _calStart(nx, why) {
+    if (!nx || this.isDummyMode || !this.nativePlugin) return;
+    if (!this._scanCal) this._scanCal = new ScanCal();
+    var had = this._scanCal.has(nx);
+    this._scanCal.start(nx, Date.now(), why);
+    console.log('[BLEInterface] Calendario de búsqueda ' + (had ? 'reiniciado' : 'arrancado') + ' para ' + nx + ' (' + why + ')'); // i18n-ok: registro para el diagnóstico
+    this._calArm(true);
+  },
+
+  _calStop(nx, why) {
+    if (!this._scanCal || !this._scanCal.has(nx)) return;
+    this._scanCal.stop(nx);
+    console.log('[BLEInterface] Calendario de búsqueda parado para ' + nx + ' (' + why + ')'); // i18n-ok: registro para el diagnóstico
+  },
+
+  // UN solo temporizador para todos los calendarios (lleva el nombre del bucle viejo para que lo encuentren las pruebas).
+  _calArm(now) {
+    var self = this;
+    if (!self._scanCal) return;
+    var at = self._scanCal.dueAt();
+    if (self._reconnectScanTimer) { clearTimeout(self._reconnectScanTimer); self._reconnectScanTimer = null; }
+    if (at === Infinity) return;
+    var ms = now ? 0 : Math.max(0, at - Date.now());
+    self._reconnectScanTimer = setTimeout(function() { self._reconnectScanTimer = null; self._calTick(); }, Math.max(200, ms));
+  },
+
+  // Compatibilidad: quien pedía «el bucle de re-búsqueda» ahora solo re-arma el calendario.
+  _startReconnectScanLoop() { this._calArm(false); },
+
+  _calTick() {
+    var self = this, now = Date.now();
+    if (!self._scanCal) return;
+    var due = self._scanCal.take(now);
+    // Para antes si ya se entregó o el enlace con él está listo
+    var check = due.map(function(nx) {
+      var dev = self._resolveDeviceIdForNexoId(nx);
+      var st = dev ? self._getDeviceState(dev).state : null;
+      if (st === BLE_STATES.READY_TO_CHAT || st === BLE_STATES.NOTIFICATIONS_READY) { self._calStop(nx, 'enlace listo'); return Promise.resolve(null); }
+      return self._pendingAgeOf(nx).then(function(age) {
+        var e = self._scanCal.c.get(nx);
+        if (age < 0 && !(e && e.why === 'llamada')) { self._calStop(nx, 'entregado'); return null; }
+        var cd = typeof self.btPaused === 'function' ? self.btPaused(nx) : 0; // paso 3: pausa nativa (GATT roto): no martillar
+        return cd > 0 ? null : nx;
+      });
+    });
+    Promise.all(check).then(function(r) {
+      var want = r.filter(Boolean);
+      if (want.length) self._calScanOnce(want);
+      self._calArm(false);
+    }).catch(function() { self._calArm(false); });
+  },
+
+  // Una vuelta de escaneo (sirve a todos los contactos a los que les tocaba).
+  _calScanOnce(list) {
+    var self = this;
+    // v6.1.13 / 3099: escanear comparte la radio; con una transferencia en curso se aplaza 5 s, como mucho SCAN_HOLD_MAX_MS seguidos
+    if (self._transferActive(true)) {
+      var nowP = Date.now();
+      var holdMax = (typeof window !== 'undefined' && window.NEXO_SCAN_HOLD_MAX_MS) || SCAN_HOLD_MAX_MS;
+      if (!self._scanHeldSince || nowP - (self._scanHeldLastAt || 0) > 120000) { self._scanHeldSince = nowP; self._scanHeldSaid = false; }
+      self._scanHeldLastAt = nowP;
+      var held = nowP - self._scanHeldSince;
+      if (held < holdMax) {
+        console.log('[BLEInterface] Búsqueda aplazada: transferencia en curso'); // i18n-ok: registro para el diagnóstico
+        if (self._calHoldTimer) clearTimeout(self._calHoldTimer);
+        self._calHoldTimer = setTimeout(function() { self._calHoldTimer = null; self._calScanOnce(list); }, 5000);
         return;
       }
-      var elapsed = now - self._reconnectLoopStart;
-      var hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-      var interval = hidden ? 60000 : (self._reconnectScanAttempts < 8 ? 15000 : 60000);
-      var go = function() {
-        // v6.1.13: escanear comparte la radio con las conexiones; durante una transferencia de archivo
-        // se salta este turno (en el teléfono real la foto/vídeo iba más lenta)
-        if (self._transferActive(true)) {
-          var nowP = Date.now();
-          var holdMax = (typeof window !== 'undefined' && window.NEXO_SCAN_HOLD_MAX_MS) || SCAN_HOLD_MAX_MS;
-          // 3099 (S24 3054 14-11 17:48: «48 min sin buscar … transferencia en curso», 46 de ellos con la app en segundo plano): un
-          // hueco largo entre vueltas es la app suspendida, no «sin buscar»: se vuelve a contar desde aquí
-          if (self._scanHeldLastAt && nowP - self._scanHeldLastAt > Math.max(3 * interval, 120000)) { self._scanHeldSince = 0; self._scanHeldSaid = false; }
-          self._scanHeldLastAt = nowP;
-          if (!self._scanHeldSince) self._scanHeldSince = nowP;
-          var held = nowP - self._scanHeldSince;
-          if (held < holdMax) { console.log('[BLEInterface] Re-búsqueda aplazada: transferencia en curso'); return; }
-          // 3020: búsqueda frenada más de 3 min seguidos (contactos perdidos sin buscarse) → síntoma, una vez por racha
-          if (!self._scanHeldSaid) { self._scanHeldSaid = true; _safeDispatchEvent('nexo:diag:symptom', { kind: 'busqueda_frenada', info: Math.round(held / 60000) + ' min sin buscar a ' + activeLost.length + ' contacto(s): transferencia en curso; se busca igual' }); }
-          // 3099: una transferencia que no acaba (el S23 mandaba un trozo por segundo) no deja sin buscar a los demás: una vuelta
-          // cada SCAN_HOLD_MAX_MS aunque siga (comparte la radio unos segundos; lo pendiente de los perdidos no espera para siempre)
-          console.log('[BLEInterface] Re-búsqueda aplazada ' + Math.round(held / 1000) + ' s por una transferencia: busco igual (una vuelta)');
-          self._scanHeldSince = nowP;
-        } else { self._scanHeldSince = 0; self._scanHeldSaid = false; self._scanHeldLastAt = 0; }
-        if (!self._cameraBlePaused && !self.isScanning) {
-          self._reconnectScanAttempts++;
-          console.log('[BLEInterface] Re-búsqueda de contactos', activeLost, presence ? '(+presencia)' : '', 'intento', self._reconnectScanAttempts, hidden ? 'oculta' : '');
-          self._autoScanForKnownContacts({ filtered: hidden });
-        }
-      };
-      if (elapsed < 1800000 || presence) { go(); schedule(interval); return; }
-      self._lostPeersWithPending().then(function(withPending) {
-        if (withPending.length === 0) { self._reconnectScanAttempts = 0; return; }
-        go(); schedule(300000);
-      }).catch(function() { schedule(300000); });
-    }
-    schedule(2000);
+      if (!self._scanHeldSaid) { self._scanHeldSaid = true; _safeDispatchEvent('nexo:diag:symptom', { kind: 'busqueda_frenada', info: Math.round(held / 60000) + ' min sin buscar a ' + list.length + ' contacto(s): transferencia en curso; se busca igual' }); }
+      self._scanHeldSince = nowP;
+    } else { self._scanHeldSince = 0; self._scanHeldSaid = false; self._scanHeldLastAt = 0; }
+    if (self._cameraBlePaused || self.isScanning) return;
+    self._reconnectScanAttempts = (self._reconnectScanAttempts || 0) + 1;
+    console.log('[BLEInterface] Búsqueda por calendario de', list, '·', self._scanCal ? self._scanCal.describe() : ''); // i18n-ok: registro para el diagnóstico
+    self._lastAutoScanAt = 0; // el calendario ya espacia las vueltas; la ventana 5/30 s sigue protegiendo
+    self._autoScanForKnownContacts({ filtered: true });
   },
+
+  // Reinicio por los motivos del dueño: abrir su chat, cambio de red (tope 1/5 min), Bluetooth encendido otra vez.
+  _calRestartPending(why) {
+    var self = this;
+    if (self.isDummyMode || !self.nativePlugin) return;
+    var peers = (_getBLEContacts() || []).map(function(c) { return _normId(c.nexoId || c.deviceUUID); }).filter(Boolean);
+    Promise.all(peers.map(function(nx) { return self._pendingAgeOf(nx).then(function(a) { return a >= 0 ? nx : null; }); })).then(function(r) {
+      var list = r.filter(function(nx) {
+        if (!nx) return false;
+        var dev = self._resolveDeviceIdForNexoId(nx);
+        var st = dev ? self._getDeviceState(dev).state : null;
+        return st !== BLE_STATES.READY_TO_CHAT && st !== BLE_STATES.NOTIFICATIONS_READY;
+      });
+      if (!list.length) return;
+      if (!self._scanCal) self._scanCal = new ScanCal();
+      if (why === 'red') {
+        if (!self._scanCal.netRestart(list, Date.now())) return;
+        console.log('[BLEInterface] Cambio de red: calendario de búsqueda reiniciado para', list); // i18n-ok: registro para el diagnóstico
+        self._calArm(true);
+      } else if (why === 'bt') list.forEach(function(nx) { self._calStart(nx, 'bluetooth_encendido'); });
+      else list.forEach(function(nx) { self._calCheckFail(nx, why); });
+    }).catch(function() {});
+  },
+
+  // Primer mensaje de una plática (≥ 15 min sin hablar con él, o tras un cambio de red): se manda por internet Y se escanea a
+  // la vez, para saber si está cerca. Después solo si falla (pendiente sin ✓✓ pasado el margen).
+  _calOnSent(nexoId) {
+    var self = this, nx = _normId(nexoId);
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || self.isDummyMode || !self.nativePlugin) return;
+    var now = Date.now();
+    if (!self._calLastTalk) self._calLastTalk = new Map();
+    var last = self._calLastTalk.get(nx) || 0;
+    self._calLastTalk.set(nx, now);
+    var netAt = (self.net && self.net._lastNetChangeAt) || 0;
+    var dev = self._resolveDeviceIdForNexoId(nx);
+    var st = dev ? self._getDeviceState(dev).state : null;
+    if (st === BLE_STATES.READY_TO_CHAT || st === BLE_STATES.NOTIFICATIONS_READY) return; // ya hay enlace: sale por él
+    if (now - last >= FIRST_MSG_GAP_MS || netAt > last) { self._calStart(nx, 'primer_mensaje'); return; }
+    self._calCheckFail(nx, 'falla');
+  },
+
+  // Antes: «presencia» (escanear 2 min al abrir, al agregar, al encender el Bluetooth). Dueño 30-11: abrir no es buscar a nadie.
+  // Ahora solo se reanudan los calendarios de los contactos que siguen en falla.
+  _startPresenceSearch(ms) { this._calRestartPending('reanudar'); },
 
   _stopAutoScan() {
     var self = this;
@@ -314,12 +433,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
     return Promise.all(peers.map(function(nx) {
       return _vaultLoadMessages(nx).then(function(msgs) { return (msgs || []).some(function(m) { return _isResendable(m, nx); }) ? nx : null; }).catch(function() { return null; });
     })).then(function(r) { return r.filter(Boolean); });
-  },
-
-  _startPresenceSearch(ms) {
-    this._presenceUntil = Date.now() + (ms || 120000);
-    if (this._reconnectScanTimer) { clearTimeout(this._reconnectScanTimer); this._reconnectScanTimer = null; }
-    this._startReconnectScanLoop();
   },
 
   _waitForReadyToChat(deviceId, timeoutMs) {
@@ -378,7 +491,8 @@ const _BLE_CONNECTION_METHODS_BASE = {
     self._lastAutoScanAt = 0;
     // el nativo rehace el servidor GATT y el anuncio al encenderse (Kotlin 3072): un momento antes de buscar
     setTimeout(function() {
-      try { self._startPresenceSearch(120000); } catch (e) {}
+      // escalón 3: con el Bluetooth apagado lo pendiente ya FALLÓ por Bluetooth: su calendario arranca ya (sin esperar el margen del ✓✓)
+      try { self._calRestartPending('bt'); } catch (e) {}
       try { self._flushAllPendingMessages(); } catch (e) {}
     }, 800);
   },

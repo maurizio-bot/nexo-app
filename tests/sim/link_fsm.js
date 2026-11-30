@@ -11,7 +11,7 @@
 const CONF = {
   MTU_MIN: 23, NEAR_SEEN_MS: 120000, NEAR_DROP_MS: 60000,
   SHORT_LIFE_MS: 60000, CODED_NEAR_MS: 20000,
-  T_VERIFY_MS: 6000, T_QUIET_MS: 15000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
+  T_VERIFY_MS: 6000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
 };
 const ORD = { SIN_ENLACE: 0, CONECTANDO: 1, PREPARANDO: 2, VERIFICANDO: 3, LISTO: 4 };
 const SIG0 = 'SIN_ENLACE||0||0||0';
@@ -148,10 +148,10 @@ class LinkFsm {
         else if (p.aliveAt > p.lpAt) { p.lpId = ''; p.fails = 0; }
         else {
           p.fails++;
-          if (!anyOk || p.fails >= CONF.LP_FAILS) this._cut(m, p, anyOk ? 'medio_muerto' : 'sin_respuesta', now);
+          if (!anyOk || p.fails >= CONF.LP_FAILS || this._dupOf(m)) this._cut(m, p, anyOk ? 'medio_muerto' : 'sin_respuesta', now);
           else this._sendLp(m, p, now);
         }
-      } else if (up.some((l) => l.ok) && now >= this._quietAt(p)) this._sendLp(m, p, now);
+      } else if (up.some((l) => l.ok) && now >= this._quietAt(p, this._dupOf(m))) this._sendLp(m, p, now);
     }
     return this._step(now);
   }
@@ -166,7 +166,7 @@ class LinkFsm {
       if (!up.length) continue;
       if (!this.macNx.has(m)) for (const l of up) if (!l.ok) at(l.setupAt + CONF.T_ANON_MS);
       if (p.lpId) at(p.lpAt + CONF.T_VERIFY_MS);
-      else if (up.some((l) => l.ok)) at(this._quietAt(p));
+      else if (up.some((l) => l.ok)) at(this._quietAt(p, this._dupOf(m)));
     }
     return w;
   }
@@ -258,8 +258,14 @@ class LinkFsm {
   _cutting(mac) { const p = this.peers.get(mac); return !!p && p.cutAt > 0; }
   _live(l) { return !l.cut && !this._cutting(l.mac); }
   _unsetOk(l) { l.ok = false; l.okAt = 0; }
-  _quietAt(p) {
-    const q = p.aliveAt + CONF.T_QUIET_MS;
+  // S8: ¿otra dirección del mismo contacto con un enlace montado y vivo? (un «repetido» que llegó mientras este callaba)
+  _dupOf(mac) {
+    const nx = this.macNx.get(mac); if (!nx) return false;
+    for (const l of this.links.values()) if (l.mac !== mac && this.macNx.get(l.mac) === nx && this._setUp(l) && this._live(l)) return true;
+    return false;
+  }
+  _quietAt(p, dup) {
+    const q = p.aliveAt + (dup ? CONF.T_DUP_QUIET_MS : CONF.T_QUIET_MS);
     if (!(p.awakeAt > 0)) return q;
     const stale = Math.max(p.awakeAt, p.lpAt) + CONF.T_AWAKE_STALE_MS;
     return stale < q ? stale : q;

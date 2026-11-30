@@ -102,6 +102,7 @@ async function openChatWith(p, name) {
     biA.isScanning = false; biA._cameraBlePaused = false; biA._scanUnsupported = false;
     biA._scanBlockedUntil = 0; biA._scanStartTimes = []; biA._lastAutoScanAt = 0;
     biA._presenceUntil = 0;
+    if (biA._scanCal) biA._scanCal.c.clear(); if (biA._calHoldTimer) { clearTimeout(biA._calHoldTimer); biA._calHoldTimer = null; }
     biA._lostPeers.clear(); biA._lostPeers.add(idB);
     if (biA._bleCooldownUntil) biA._bleCooldownUntil.delete(idB);
   };
@@ -109,25 +110,25 @@ async function openChatWith(p, name) {
   clear(); prep();
   ack.outgoingStreams.set('fx3', { type: 'file', aborted: false, meta: { type: 'fenix' }, lastAckAt: Date.now() });
   const sFenix0 = scans(nA);
-  biA._startReconnectScanLoop();
-  await sleep(2600); // primer tick a los 2000 ms
+  biA._calStart('nx0perdid1', 'llamada'); // escalón 3: el calendario de un contacto en falla (B sigue enlazado: no se le busca)
+  await sleep(2600); // primera vuelta del calendario enseguida
   r.fenix_no_frena_escaneo = scans(nA) > sFenix0;
   if (biA._reconnectScanTimer) { clearTimeout(biA._reconnectScanTimer); biA._reconnectScanTimer = null; }
   // (b) ARCHIVO de usuario en curso → NO escanea (regresión)
   clear(); prep();
   ack.outgoingStreams.set('ph3', { type: 'file', aborted: false, meta: { type: 'photo' }, lastAckAt: Date.now() });
   const sUser0 = scans(nA);
-  biA._startReconnectScanLoop();
+  biA._calStart('nx0perdid1', 'llamada'); // escalón 3: el calendario de un contacto en falla (B sigue enlazado: no se le busca)
   await sleep(2600);
   r.user_si_frena_escaneo = scans(nA) === sUser0;
-  r.bucle_sigue_vivo = !!biA._reconnectScanTimer; // no murió: reintenta al terminar la transferencia
+  r.bucle_sigue_vivo = !!(biA._reconnectScanTimer || biA._calHoldTimer); // no murió: reintenta al terminar la transferencia
   if (biA._reconnectScanTimer) { clearTimeout(biA._reconnectScanTimer); biA._reconnectScanTimer = null; }
   clear();
   // (c) 3016: ARCHIVO de usuario por INTERNET en curso → SÍ escanea (no usa la radio Bluetooth)
   clear(); prep();
   ack.outgoingStreams.set('nt3', { type: 'file', aborted: false, deviceId: 'net:' + idB, meta: { type: 'file' }, lastAckAt: Date.now() });
   const sNet0 = scans(nA);
-  biA._startReconnectScanLoop();
+  biA._calStart('nx0perdid1', 'llamada'); // escalón 3: el calendario de un contacto en falla (B sigue enlazado: no se le busca)
   await sleep(2600);
   r.net_no_frena_escaneo = scans(nA) > sNet0;
   if (biA._reconnectScanTimer) { clearTimeout(biA._reconnectScanTimer); biA._reconnectScanTimer = null; }

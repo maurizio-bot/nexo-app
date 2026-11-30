@@ -276,14 +276,15 @@ else (async () => {
     await sleep(1500);
     r.sin_enlace = !listo(A, idB) && !listo(B, idA);
     const t1 = Date.now();
-    nA.setBt(true); nB.setBt(true); // los dos empiezan a buscar a la vez
+    nA.setBt(true); nB.setBt(true);
+    // escalón 3 (DECISIONES_30-11 §3): sin nada pendiente no se busca; un mensaje de cada uno (sin internet) hace buscar a los dos a la vez
+    sendText(A, 'de A tras encender'); sendText(B, 'de B tras encender');
     r.listo_los_dos_s = await waitFor(() => listo(A, idB) && listo(B, idA), 40000, 100);
     await sleep(12000); // lo que tardaba el desempate de repetidos de antes
     r.llamadas_de_A = dials(nA, t1).length; r.llamadas_de_B = dials(nB, t1).length;
     r.enlaces_de_A = nA.clients.size + nA.serverConnected.size; r.enlaces_de_B = nB.clients.size + nB.serverConnected.size;
     r.cortes_por_repetido = cuts(nA, t1).concat(cuts(nB, t1)).filter((c) => c.why === 'repetido').length;
     r.llamo_el_menor = idA < idB ? (r.llamadas_de_A === 1 && r.llamadas_de_B === 0) : (r.llamadas_de_B === 1 && r.llamadas_de_A === 0);
-    sendText(A, 'de A tras encender'); sendText(B, 'de B tras encender');
     r.llegan_los_dos = (await waitFor(() => hasMsg(B, idA, 'de A tras encender'), 20000)) !== null && (await waitFor(() => hasMsg(A, idB, 'de B tras encender'), 20000)) !== null;
     void t0;
     return fin(r, r.sin_enlace && r.listo_los_dos_s !== null && r.llamo_el_menor && r.enlaces_de_A === 1 && r.enlaces_de_B === 1 && r.cortes_por_repetido === 0 && r.llegan_los_dos);
