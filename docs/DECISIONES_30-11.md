@@ -76,3 +76,7 @@ Propuesta del dueño: medir la calidad de cada conexión en tiempo real y actuar
 Pendiente de diseño (Claude): qué se mide (RSSI suavizado + ida y vuelta del `lp` + confirmaciones perdidas + velocidad real), umbrales
 con margen para no brincar, y el coste de preparar (escaneo, Wi-Fi Direct tumba el Wi-Fi normal). El parche «Conectando…» de la
 llamada queda guardado como último recurso (cuando ningún aviso previo fue posible: caída brusca sin internet).
+
+**Orden del dueño (30-11, tarde):** 1) terminar los arreglos pendientes de cada camino (Bluetooth —escalón 3—, Wi-Fi Direct, internet);
+2) el cambio entre caminos (switcheo) con los rangos de arriba; 3) con eso listo, la llamada que cambia de camino sin cortarse. PORQUÉ:
+cada paso se apoya en el anterior; la llamada viva es el último uso del switcheo, no un arreglo suelto.
