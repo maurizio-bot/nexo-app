@@ -1,0 +1,52 @@
+import { _isLanDevice, _isNetDevice, _normMac, _normId, _isFenixTx, NET_SILENT_PROBE_MS, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS } from './ble_ack_shared.js';
+
+// Métodos de ChatStream sobre el CAMINO del envío: enlace muerto, sondeo, camino mejor ya listo, quién es el otro extremo.
+// 30-11: movidos TAL CUAL desde chat_stream.js (pasaba de 1.000 líneas); chat_stream.js los une a la clase (como métodos normales).
+function _bleMax(meta) { return (meta && meta.hdFor) ? BLE_HD_MAX_CHARS : BLE_FILE_MAX_CHARS; }
+var P = {};
+// 3002: ¿el enlace de este flujo es un Bluetooth que el nativo ya marcó muerto/atascado (onWriteDropped → _markBleDead)?
+P._textOnDeadBle = function() {
+  var dev = this.deviceId;
+  if (_isNetDevice(dev) || _isLanDevice(dev)) return false;
+  try { return !!(this.ble && typeof this.ble._bleCongested === 'function' && this.ble._bleCongested(dev)); } catch (e) { return false; }
+};
+// 3005: «sondeo» de un archivo grande por internet cuyo receptor no confirma: reenvía SOLO el primer trozo sin confirmar y
+// revisa en NET_SILENT_PROBE_MS. Si el otro lo tiene a medias, lo confirma (→ ritmo normal); si lo perdió, pide lo que falta (NACK).
+P._probe = function(everyMs) {
+  var self = this;
+  var gapMs = everyMs || NET_SILENT_PROBE_MS; // 3124: el sondeo de una app dormida por un enlace local va cada SLEEP_PROBE_MS
+  var idx = self.windowStart;
+  while (idx < self.total && self.ackedMask[idx]) idx++;
+  self._retxGen = (self._retxGen || 0) + 1;   // corta una cadena de reenvío en curso
+  if (idx < self.total) {
+    console.log('[ChatStream] Sondeo: reenvío solo el trozo ' + idx + ' (reviso en ' + Math.round(gapMs / 1000) + ' s) msgId=' + self.msgId);
+    self._sendChunk(idx).then(function() { self._nativeFails = 0; }, function() {});
+  }
+  self._startWindowTimer(gapMs);
+};
+// 3346: ¿hay ahora un camino mejor (internet/Wi-Fi) que el Bluetooth directo que no confirma? Si sí, el envío se rehace por él (trozos
+// a su medida) y devuelve true. Un puente (dst/fwd) y un respaldo Fénix tienen sus propias reglas.
+P._betterPathNow = function() {
+  var self = this, bi = self.ble;
+  if (_isNetDevice(self.deviceId) || _isLanDevice(self.deviceId)) return false;
+  if (self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta))) return false;
+  if (!bi || typeof bi._resolveDeviceIdForNexoId !== 'function') return false;
+  var nx = _normId(self._dn || self._peerNexoId());
+  if (!/^nx[0-9a-z]{8}$/.test(nx)) return false;
+  var best = null;
+  try { best = bi._resolveDeviceIdForNexoId(nx, self.type === 'file' && self.content && self.content.length > _bleMax(self.meta)); } catch (e) { return false; }
+  if (!best || !(_isNetDevice(best) || _isLanDevice(best))) return false;
+  // un archivo por internet solo si ese contacto admite archivos por ahí (como al reanudar: ble_ack_resume._resumeRunOne)
+  if (self.type === 'file' && _isNetDevice(best) && !(bi.net && ((typeof bi.net.filesOk === 'function' && bi.net.filesOk(nx)) || (typeof bi.net.mailboxFilesOk === 'function' && bi.net.mailboxFilesOk(nx))))) return false;
+  console.log('[ChatStream] ' + self.msgId + ': el Bluetooth no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas y ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet') + ' está listo con ' + nx + ': sigue por ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro para el diagnóstico
+  self.ackSystem._restartStream(self, self.msgId, best);
+  return true;
+};
+// 3124: el NEXO ID del otro extremo de este flujo (para despertarlo): el destinatario del archivo o el dueño del enlace
+P._peerNexoId = function() {
+  var dev = this.deviceId;
+  try { if (this.meta && this.meta.to) return _normId(this.meta.to); } catch (e) {}
+  try { if (_isLanDevice(dev)) return _normId(String(dev).replace(/^lan:/i, '')); } catch (e) {}
+  try { return _normId(this.ble && this.ble._macToNexoId && this.ble._macToNexoId.get(_normMac(dev))) || ''; } catch (e) { return ''; }
+};
+export { P as streamPath, _bleMax };

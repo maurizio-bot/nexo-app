@@ -1,4 +1,5 @@
 import { FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
+import { streamPath, _bleMax } from './chat_stream_path.js';
 
 // 17: hasta cuántos trozos de internet (8000 letras c/u) sale un texto en una sola ventana (~200 KB; más largo, por ventanas como siempre)
 var NET_TEXT_WINDOW_MAX = 25;
@@ -6,7 +7,6 @@ var BT_SILENT_SWITCH_RETRIES = 2; // 3346: ventanas sin un trozo confirmado por 
 // 3272 (COLA 5, wifidirect.js --broken=fail): el HD de un vídeo (meta.hdFor) tiene su propio tope por Bluetooth (BLE_HD_MAX_CHARS, como en
 // ble_ack.js y ble_ack_files.js). Aquí se comparaba todo contra el tope de un archivo normal: si Wi-Fi Direct fallaba, el HD (3,4 M letras)
 // quedaba «demasiado grande para Bluetooth» y no salía nunca («HD interrumpido, se reintenta al reconectar»).
-function _bleMax(meta) { return (meta && meta.hdFor) ? BLE_HD_MAX_CHARS : BLE_FILE_MAX_CHARS; }
 // ChatStream: un envío troceado en curso (ventanas, reintentos, confirmaciones). Reestructuración 15-11: antes, al final de ble_ack.js.
 function ChatStream(ackSystem, deviceId, msgId, content, meta, type) {
   this.ackSystem = ackSystem;
@@ -839,51 +839,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     self._retransmitWindow();
   }
 };
-// 3002: ¿el enlace de este flujo es un Bluetooth que el nativo ya marcó muerto/atascado (onWriteDropped → _markBleDead)?
-ChatStream.prototype._textOnDeadBle = function() {
-  var dev = this.deviceId;
-  if (_isNetDevice(dev) || _isLanDevice(dev)) return false;
-  try { return !!(this.ble && typeof this.ble._bleCongested === 'function' && this.ble._bleCongested(dev)); } catch (e) { return false; }
-};
-// 3005: «sondeo» de un archivo grande por internet cuyo receptor no confirma: reenvía SOLO el primer trozo sin confirmar y
-// revisa en NET_SILENT_PROBE_MS. Si el otro lo tiene a medias, lo confirma (→ ritmo normal); si lo perdió, pide lo que falta (NACK).
-ChatStream.prototype._probe = function(everyMs) {
-  var self = this;
-  var gapMs = everyMs || NET_SILENT_PROBE_MS; // 3124: el sondeo de una app dormida por un enlace local va cada SLEEP_PROBE_MS
-  var idx = self.windowStart;
-  while (idx < self.total && self.ackedMask[idx]) idx++;
-  self._retxGen = (self._retxGen || 0) + 1;   // corta una cadena de reenvío en curso
-  if (idx < self.total) {
-    console.log('[ChatStream] Sondeo: reenvío solo el trozo ' + idx + ' (reviso en ' + Math.round(gapMs / 1000) + ' s) msgId=' + self.msgId);
-    self._sendChunk(idx).then(function() { self._nativeFails = 0; }, function() {});
-  }
-  self._startWindowTimer(gapMs);
-};
-// 3124: el NEXO ID del otro extremo de este flujo (para despertarlo): el destinatario del archivo o el dueño del enlace
-// 3346: ¿hay ahora un camino mejor (internet/Wi-Fi) que el Bluetooth directo que no confirma? Si sí, el envío se rehace por él (trozos
-// a su medida) y devuelve true. Un puente (dst/fwd) y un respaldo Fénix tienen sus propias reglas.
-ChatStream.prototype._betterPathNow = function() {
-  var self = this, bi = self.ble;
-  if (_isNetDevice(self.deviceId) || _isLanDevice(self.deviceId)) return false;
-  if (self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta))) return false;
-  if (!bi || typeof bi._resolveDeviceIdForNexoId !== 'function') return false;
-  var nx = _normId(self._dn || self._peerNexoId());
-  if (!/^nx[0-9a-z]{8}$/.test(nx)) return false;
-  var best = null;
-  try { best = bi._resolveDeviceIdForNexoId(nx, self.type === 'file' && self.content && self.content.length > _bleMax(self.meta)); } catch (e) { return false; }
-  if (!best || !(_isNetDevice(best) || _isLanDevice(best))) return false;
-  // un archivo por internet solo si ese contacto admite archivos por ahí (como al reanudar: ble_ack_resume._resumeRunOne)
-  if (self.type === 'file' && _isNetDevice(best) && !(bi.net && ((typeof bi.net.filesOk === 'function' && bi.net.filesOk(nx)) || (typeof bi.net.mailboxFilesOk === 'function' && bi.net.mailboxFilesOk(nx))))) return false;
-  console.log('[ChatStream] ' + self.msgId + ': el Bluetooth no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas y ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet') + ' está listo con ' + nx + ': sigue por ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro para el diagnóstico
-  self.ackSystem._restartStream(self, self.msgId, best);
-  return true;
-};
-ChatStream.prototype._peerNexoId = function() {
-  var dev = this.deviceId;
-  try { if (this.meta && this.meta.to) return _normId(this.meta.to); } catch (e) {}
-  try { if (_isLanDevice(dev)) return _normId(String(dev).replace(/^lan:/i, '')); } catch (e) {}
-  try { return _normId(this.ble && this.ble._macToNexoId && this.ble._macToNexoId.get(_normMac(dev))) || ''; } catch (e) { return ''; }
-};
+Object.assign(ChatStream.prototype, streamPath); // camino del envío: _textOnDeadBle, _probe, _betterPathNow, _peerNexoId (chat_stream_path.js)
 ChatStream.prototype._retransmitWindow = function() {
   var self = this;
   var end = Math.min(self.windowStart + self.windowSize, self.total);
