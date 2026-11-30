@@ -37,6 +37,9 @@ export var MAX_CONCURRENT = 3;                    // bajadas pesadas a la vez; e
 export var THUMB_MAX_BYTES = 16 * 1024;
 export var FETCH_BATCH = 16;                      // ids por REQ
 export var PUBLISH_ENOUGH = 2, PUBLISH_GRACE_MS = 1500; // 3042: réplica suficiente para seguir con el siguiente trozo
+var YIELD_MAX_MS = 60000;                          // 30-11: lo grande cede a lo chico como mucho 1 min seguido
+// ¿Hay otra subida en marcha a la que le falta menos de la mitad que a esta? (en trozos que faltan)
+function _smallerUp(ups, me) { var mine = ups.get(me) || 0; var found = false; ups.forEach(function(n, k) { if (k !== me && n > 0 && n * 2 < mine) found = true; }); return found; }
 export var PUBLISH_PARALLEL = 3;                  // trozos publicándose a la vez (ritmo acotado por relé)
 export var BLOB_KIND = 1064;                      // kind de los eventos-trozo: NO 1059 (los relés con NIP-42 solo dejan leer 1059 al etiquetado)
 
@@ -220,12 +223,20 @@ export async function stageBlob(net, dataB64, opts) {
     if (ok.length < st.minRep) st.minRep = ok.length;
     if (o.onProgress) o.onProgress(i + 1, pieces.length);
   };
+  // 30-11 (diag. S23 29-11 noche: una foto de 291 KB tardó 59 s detrás del HD de un vídeo de 2,7 MB, con el cupo de los relés «uno cada
+  // 2 s»): las subidas se turnaban a la par y lo chico esperaba a lo grande. Ahora una subida cede su turno mientras haya otra en marcha
+  // de menos de la mitad de su tamaño (lo chico adelanta a lo grande); como mucho YIELD_MAX_MS seguidos, para que lo grande no se quede parado.
+  var ups = net._blobUps || (net._blobUps = new Map()), upKey = {}; ups.set(upKey, pieces.length);
+  try {
   for (var b = 0; b < pieces.length;) {                             // 4) publicar, ritmo acotado
+    for (var y0 = Date.now(); Date.now() - y0 < YIELD_MAX_MS && _smallerUp(ups, upKey); ) await new Promise(function(r) { setTimeout(r, 250); });
     var par = (net.blobPar && net.blobPar()) || PUBLISH_PARALLEL, batch = [];
     for (var j = b; j < Math.min(b + par, pieces.length); j++) batch.push(publishOne(j));
     b += par;
     await Promise.all(batch);
+    ups.set(upKey, pieces.length - b);
   }
+  } finally { ups.delete(upKey); }
   // 3151: el relé propio, primero en el puntero (el que recibe lo intenta antes que a los públicos)
   var own = net.ownRelayUrls ? net.ownRelayUrls() : [];
   if (own.length && relays.length > 1) {
