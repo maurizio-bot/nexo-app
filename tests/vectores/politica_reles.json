@@ -64,6 +64,22 @@
   [
    "blocked: event violates relay policy",
    "policy"
+  ],
+  [
+   "blocked: files on nostr is dumb",
+   "policy"
+  ],
+  [
+   "invalid: event too large",
+   ""
+  ],
+  [
+   "restricted: event too big",
+   "policy"
+  ],
+  [
+   "error: max event size exceeded",
+   ""
   ]
  ],
  "pausaMs": [
@@ -130,12 +146,12 @@
   [
    "policy",
    6,
-   21600000
+   28800000
   ],
   [
    "policy",
    40,
-   21600000
+   604800000
   ],
   [
    "policy",
@@ -147,6 +163,23 @@
    "rate",
    2,
    40000,
+   true
+  ],
+  [
+   "policy",
+   7,
+   57600000
+  ],
+  [
+   "policy",
+   2,
+   43200000,
+   true
+  ],
+  [
+   "policy",
+   9,
+   604800000,
    true
   ]
  ],

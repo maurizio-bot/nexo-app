@@ -10,7 +10,8 @@ export const LIMITES = Object.freeze({
   RATE_COOL_MS: 20000, RATE_COOL_MAX_MS: 600000,     // «rate-limited / slow down / too many»: 20 s, 40 s … 10 min
   BAN_COOL_MS: 600000, BAN_COOL_MAX_MS: 7200000,     // «banned / restricted / blocked»: 10 min, 20 min … 2 h
   POLICY_COOL_MS: 6 * 3600000,                       // no nos deja publicar (web of trust, pago, prueba de trabajo…): 6 h (lo pesado; tope de lo ligero)
-  POLICY_SONDEO_MS: 900000,                          // 29-11: lo LIGERO se vuelve a probar a los 15 min, 30, 60… hasta 6 h (nunca 6 h de golpe)
+  POLICY_SONDEO_MS: 900000,                          // 29-11: lo LIGERO se vuelve a probar a los 15 min, 30, 60… (nunca 6 h de golpe)
+  POLICY_MAX_MS: 7 * 24 * 3600000,                   // 30-11: si sigue diciendo que no, la pausa se dobla hasta 7 días (= ese relé queda para escuchar)
   LIMIT_FORGET_MS: 1800000,                          // sin otro «no» en 30 min, la pausa vuelve a empezar desde abajo
   LIMIT_BURST_MS: 5000,                              // los «no» de una misma ráfaga (sobres que ya iban en camino) cuentan como UNO
   LECTURAS_VIGENCIA_MS: 24 * 3600000,                // un anuncio de «dónde leo» caduca a las 24 h (contrato B.5.1)
@@ -23,7 +24,8 @@ export function tipoLimite(msg) {
   if (/^(duplicate|invalid|auth-required|error):/i.test(m)) return '';
   // (la clave de cada sobre es nueva cada vez: «pubkey is not in our web of trust» no se arregla nunca con ese relé)
   // 29-11: palabras ENTERAS («unpaid» ya no casa con «paid»)
-  if (/web of trust|not in our|\bpolicy\b|pubkey is not|whitelist|allowlist|\bpaid\b|\bpayment\b|^pow:/i.test(m)) return 'policy';
+  // 30-11 (diag. S24 29-11: relay.damus.io «files on nostr is dumb», 50 castigos en 24 h): un relé que no quiere ARCHIVOS también es política
+  if (/web of trust|not in our|\bpolicy\b|pubkey is not|whitelist|allowlist|\bpaid\b|\bpayment\b|^pow:|\bfiles?\b|too (large|big)|max(imum)? (event )?size/i.test(m)) return 'policy';
   if (/banned|^restricted:|^blocked:/i.test(m)) return 'ban';
   if (/rate.?limit|slow down|too many|too fast/i.test(m)) return 'rate';
   return '';
@@ -38,7 +40,9 @@ export function soloDelEvento(msg) { return tipoLimite(msg) === 'policy' || /^(b
 // lo LIGERO (texto, ✓✓, saludo) ya no calla al relé 6 h de golpe: se vuelve a probar a los 15 min y, si sigue diciendo que no, 30, 60… 6 h.
 export function pausaMs(kind, n, pesado) {
   n = Math.max(1, n || 1);
-  if (kind === 'policy') return pesado ? LIMITES.POLICY_COOL_MS : Math.min(LIMITES.POLICY_SONDEO_MS * Math.pow(2, Math.min(n - 1, 30)), LIMITES.POLICY_COOL_MS);
+  // 30-11 (diag. S24 29-11: damus castigaba lo pesado una y otra vez; offchain.pub «not in web of trust» ×3): un «no» de política que se
+  // repite ya no se queda en 6 h: se dobla hasta 7 días. Lo pesado: 6 h, 12, 24… Lo ligero: 15 min, 30, 60… Así ese relé queda para escuchar.
+  if (kind === 'policy') return Math.min((pesado ? LIMITES.POLICY_COOL_MS : LIMITES.POLICY_SONDEO_MS) * Math.pow(2, Math.min(n - 1, 30)), LIMITES.POLICY_MAX_MS);
   if (kind === 'ban') return Math.min(LIMITES.BAN_COOL_MS * Math.pow(2, n - 1), LIMITES.BAN_COOL_MAX_MS);
   if (kind === 'rate') return Math.min(LIMITES.RATE_COOL_MS * Math.pow(2, n - 1), LIMITES.RATE_COOL_MAX_MS);
   return 0;

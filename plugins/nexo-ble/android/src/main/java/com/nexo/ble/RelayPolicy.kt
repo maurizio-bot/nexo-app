@@ -9,7 +9,8 @@ object RelayPolicy {
     const val RATE_COOL_MS = 20_000L; const val RATE_COOL_MAX_MS = 600_000L
     const val BAN_COOL_MS = 600_000L; const val BAN_COOL_MAX_MS = 7_200_000L
     const val POLICY_COOL_MS = 6 * 3_600_000L
-    const val POLICY_SONDEO_MS = 900_000L // 29-11: lo ligero se vuelve a probar a los 15 min, 30, 60… hasta 6 h (nunca 6 h de golpe)
+    const val POLICY_SONDEO_MS = 900_000L // 29-11: lo ligero se vuelve a probar a los 15 min, 30, 60… (nunca 6 h de golpe)
+    const val POLICY_MAX_MS = 7 * 24 * 3_600_000L // 30-11: si sigue diciendo que no, se dobla hasta 7 días (ese relé queda para escuchar)
     const val LIMIT_FORGET_MS = 1_800_000L
     const val LIMIT_BURST_MS = 5_000L // los «no» de una misma ráfaga cuentan como UNO (diag. 28-11: «37.ª vez» por ×35 sobres en camino)
     const val LECTURAS_VIGENCIA_MS = 24 * 3_600_000L
@@ -22,7 +23,8 @@ object RelayPolicy {
     data class Targets(val publicar: List<String>, val pausados: List<String>, val motivo: String)
 
     private val NOT_LIMIT = Regex("^(duplicate|invalid|auth-required|error):", RegexOption.IGNORE_CASE)
-    private val POLICY = Regex("web of trust|not in our|\\bpolicy\\b|pubkey is not|whitelist|allowlist|\\bpaid\\b|\\bpayment\\b|^pow:", RegexOption.IGNORE_CASE) // 29-11: palabras enteras
+    // 30-11: también «no quiero archivos» (damus: «files on nostr is dumb») es política
+    private val POLICY = Regex("web of trust|not in our|\\bpolicy\\b|pubkey is not|whitelist|allowlist|\\bpaid\\b|\\bpayment\\b|^pow:|\\bfiles?\\b|too (large|big)|max(imum)? (event )?size", RegexOption.IGNORE_CASE) // 29-11: palabras enteras
     private val BAN = Regex("banned|^restricted:|^blocked:", RegexOption.IGNORE_CASE)
     private val RATE = Regex("rate.?limit|slow down|too many|too fast", RegexOption.IGNORE_CASE)
 
@@ -40,7 +42,7 @@ object RelayPolicy {
         val n = maxOf(1, n0)
         val f = 1L shl minOf(n - 1, 30)
         return when (kind) {
-            "policy" -> if (pesado) POLICY_COOL_MS else minOf(POLICY_SONDEO_MS * f, POLICY_COOL_MS)
+            "policy" -> minOf((if (pesado) POLICY_COOL_MS else POLICY_SONDEO_MS) * f, POLICY_MAX_MS) // 30-11: se dobla hasta 7 días
             "ban" -> minOf(BAN_COOL_MS * f, BAN_COOL_MAX_MS)
             "rate" -> minOf(RATE_COOL_MS * f, RATE_COOL_MAX_MS)
             else -> 0L
