@@ -98,6 +98,9 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             "listo" -> { mem.alive(k, now); manual.remove(k); redial.remove(k); back.remove(k) }
             "caida" -> redial[k] = now + (azar() * LinkConf.T_REDIAL_MS).toLong()
             "medio_muerto", "sin_respuesta" -> mem.fail(k, LinkMemory.Fail.MEDIO_MUERTO, now, prisa)
+            // «vida corta» (un enlace que VERIFICÓ y cae antes de 1 min) es radio o distancia, no un proceso congelado: cuenta como un
+            // fallo más (espera creciente) pero NO congela. PORQUÉ: dos teléfonos en el borde del alcance se congelaban 10 min LOS DOS a la vez.
+            "vida_corta" -> mem.fail(k, LinkMemory.Fail.A_MEDIAS, now, prisa)
             else -> mem.fail(k, LinkMemory.Fail.of(what), now, prisa)
         }
         if (pending?.mac == LinkFsm.normMac(mac)) pending = null

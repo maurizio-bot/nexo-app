@@ -21,37 +21,36 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-29 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **29-11 15:25 México (Fable) — EMPEZAR AQUÍ. Dueño 29-11 mediodía: terminar TODO el Bluetooth (pasos 2–6) y subirlo en UNA APK**
+- **29-11 noche México (Fable) — EMPEZAR AQUÍ. Dueño 29-11 mediodía: terminar TODO el Bluetooth (pasos 2–6) y subirlo en UNA APK**
   (cada paso su commit `[skip ci]`; decisiones en `docs/PLAN_BLUETOOTH_28-11.md` §7.0, que MANDAN; P1–P3 = opción A). Rama de
-  trabajo `ccr-e5731af9-xnv2hn` (va por delante de NEXOCHAT: NO subirla a NEXOCHAT hasta acabar los pasos y la batería completa).
-  - **APK de los pasos 0+1:** la 3183 se CANCELÓ (el Kotlin `linkJson` no mandaba el campo `all`: sin él la app no daba por listo
-    ningún enlace Bluetooth en un teléfono real; el simulador no lo veía porque copia la foto entera) y la 3184 falló por una prueba
-    que dependía de la hora (`relepausa.js` P6: de 18 a 24 h del reloj el «hasta» de la pausa lleva fecha). Corregido y resubido
-    15:18 → **CI 3185** (acaba ~16:55): revisar; si verde, avisar al dueño con el número.
-  - **PASO 2 HECHO (29-11 tarde; commits `[skip ci]` en la rama, sin APK propia): la prueba de vida del enlace es del NATIVO y
-    «listo» es VERIFICADO.** Pregunta `lp` → respuesta `lpa` (firmadas con la clave de pareja, `LinkLp.kt`); `LinkFsm` con
-    `VERIFICANDO`: contacto listo solo con la ida y vuelta, enlace callado 15 s → pregunta, 2 sin OÍR nada → se cortan los dos papeles
-    y la app recibe el motivo (`lostWhy`), reloj que salta, `awake` (app del otro dormida = listo, NO se corta), identidad sin probar
-    → el enlace deja de ser del contacto sin cortarse. Lo contesta siempre el nativo (`PluginRx`, `SinAppCore`). En la app se quitó
-    ENTERO el vigilante de pings (`ble_link_view.js` lee todo del nativo y late con `linkBeat`). Detalle y desvíos: nota «HECHO 29-11»
-    del paso 2 en el plan. **Comprobado:** tipos 0, JVM 435/0, `linkvec.js` (21 casos/582 pasos + 46 de `lp`), `lpvida.js` (S2, S3,
-    S8, S11, S14, S20, S23, VUELTA, DEDUP; contraprueba con la build y el nativo anteriores: FALLO; 3 corridas seguidas iguales) y 63 escenarios cercanos de `ci.js` en verde (FALTA la batería completa: se corre al acabar los pasos).
-    **NO probado en teléfono** (segunda lectura hecha; mirar otra vez al cerrar el paso 5): `PluginLinks.kt` (`linkAct`, `linkSendLp`,
-    `linkLpRx`, `linkArm`), `PluginGatt.cutBothRoles`, `PluginBleSend` (`urgent`), `PluginRx`. **Regla nueva:** todo aviso nativo →
-    app sale de un mapa puro con prueba JVM (`LinkHost.snapMap`) y `linkvec.js` compara nombres Kotlin/app/simulador (fallo de `all`).
-    **Para el paso 3:** `Cut` y `lostWhy` (`medio_muerto`, `sin_respuesta`, `identidad`) son donde entra `LinkMemory`; hoy tras el
-    corte reconectan `startAutoReconnect` y `_attemptAutoReconnect`; quitar `_lastPongTime` y el síntoma «zombi» (→ «congelado»).
-  - **Piezas puras de los pasos 3 y 4 YA en la rama** (sin usar todavía): `LinkMemory.kt` (fallos, Full Jitter, sin servicio,
-    congelado), `LinkCap.kt` (tope) y `ScanPlan.kt` (escáner único), con gemelos `tests/sim/link_memory.js`, `link_cap.js`,
-    `scan_plan.js` y vectores comunes; pasan en Node y JVM y ya están en `ci.js` (`linkmemvec.js`,
-    `linkcapvec.js`, `scanplanvec.js`). Avisos del que hizo `ScanPlan` para el paso 4: «Agregar» hoy va filtrado (seguir así);
-    `PluginRx.quickScanForNexoId` arranca escaneos que nadie cuenta; el deseo a la vista con Full Jitter escanea más que hoy
-    (~110/h frente a ~66/h): usar espera entre la mitad y el total; no hay «pausa» para la cámara (cancelar y volver a pedir).
-    Del que hizo la memoria: S6 no llega a ≤ 3 intentos con BASE 1 s (caben 4); S13 da 7–8 intentos según el azar.
-  - **Siguen:** paso 3 (reconector único + memoria + tope + un enlace por contacto + envíos por contacto) →
-    paso 4 (escáner) → paso 5 (`ClientGattHub`, app cerrada = misma máquina) → paso 6 (restos, medidas, documentos) → batería
-    completa + Kotlin + tipos → `NOVEDADES.md` → UNA subida a NEXOCHAT. Método que funcionó: un ayudante por paso (uno tras otro,
-    comparten archivos) y, al cerrar cada paso, una segunda lectura del Kotlin que aquí no se puede probar en un teléfono.
+  trabajo `ccr-5c055f41-mtq9tr` (contiene `ccr-6ec70a90-ef3dce`; va por delante de NEXOCHAT: NO subirla a NEXOCHAT hasta acabar los
+  pasos y la batería completa). **APK de los pasos 0+1 = 3185 (CI verde, lista en NEXOCHAT).**
+  - **PASO 2 HECHO (29-11 tarde):** la prueba de vida del enlace es del NATIVO (`lp`/`lpa` firmadas, `LinkLp.kt`) y «listo» es
+    VERIFICADO (`LinkFsm`: callado 15 s → pregunta; 2 sin oír nada → corta los dos papeles con motivo). Detalle: nota «HECHO» del paso 2.
+  - **PASO 3 HECHO (29-11 noche; commits `[skip ci]`): UN reconector, en el nativo; la app ya no conecta ni corta.** Puro:
+    `LinkDial.kt` (quién llama, cuándo, a quién se corta) + `LinkCore.kt` (`LinkFsm` + `LinkDial`), con `LinkMemory` (fallos, espera con
+    azar, CONGELADO 10/20/40/60 min) y `LinkCap` (tope 6 / 4 por cercanía); gemelos `link_dial.js`/`link_core.js`, vectores
+    `tests/vectores/link_dial.json`. App: `ble_link_view.js` manda la lista ENTERA de deseos (`setLinkWants`), suelta (`dropLink`) y
+    dice a quién ve (`linkSeen`); fuera `connectToDevice`/`disconnectDevice`, `ble_linkmgr.js`, el desempate de repetidos, la
+    reconexión y la pausa «sin servicio» de la app, y `startAutoReconnect` del Kotlin. Síntoma «zombi» → «congelado» + una línea
+    discreta en el chat (`bt_frozen_note.js`). **Comprobado:** tipos 0; JVM «JVMTOTAL»; vectores (`linkvec` 26 casos/637 pasos,
+    `linkdialvec` 20/315 con 6 contrapruebas, `linkmemvec`, `linkcapvec`); `reconecta.js` S3 (+S12, S21, S4), S6, S7, S17 y PURO
+    (S13, S24) en verde, con contraprueba (build `5a11e6d` + `NEXO_SIM_KPASO2=1`: FALLO); y de `ci.js`: «LOTE2».
+    **NO probado en teléfono (segunda lectura hecha; mirar otra vez al cerrar el paso 5):** `PluginLinks.kt` (`linkConnect`,
+    `setLinkWantsImpl`, `dropLinkImpl`, `linkSeenImpl`, `linkTrayWants`, `linkMemSave`, `linkAct` con los motivos nuevos),
+    `PluginGatt.kt` (lo que quedó tras quitar la conexión y la reconexión), `PluginBackground.outboxDialStep`.
+    **Desvíos a confirmar (nota «HECHO» del paso 3):** «vida corta» NO congela (congelaba a los dos teléfonos a la vez en el borde
+    del alcance); T_SETUP vencido cuenta como medio muerto; el NEXO ID mayor espera 9–12 s y llama él; regla nueva «se fue y
+    volvió»; S6 da 4 intentos (plan ≤ 3) y S13 8–9 llamadas en 4 h (plan ≤ 7). **NO hecho del paso 3 (queda para el 6):** quitar
+    `connectedDevices`/`_deviceStates` de Bluetooth y `_mtuByDevice`; `_bleDeadUntil` → `congested`; `sendToContact` nativo.
+  - **Piezas puras del paso 4 YA en la rama** (sin usar): `ScanPlan.kt` + `scan_plan.js` + vectores (`scanplanvec.js`). Avisos de
+    quien la hizo: «Agregar» va filtrado (seguir así); `PluginRx.quickScanForNexoId` arranca escaneos que nadie cuenta; el deseo a la
+    vista con Full Jitter escanea más que hoy (~110/h frente a ~66/h): usar espera entre la mitad y el total; no hay «pausa» para la
+    cámara. **Para el paso 4:** el nativo solo sabe quién está cerca por `linkSeen` (app a la vista) o por la bandeja (oculta).
+  - **Siguen:** paso 4 (escáner único) → paso 5 (`ClientGattHub`, app cerrada = misma máquina; hoy cerrada llama la bandeja con
+    `outDial.pick`) → paso 6 (restos, medidas, documentos) → batería completa + Kotlin + tipos → `NOVEDADES.md` → UNA subida a
+    NEXOCHAT. Método: un ayudante por paso (uno tras otro) y segunda lectura del Kotlin al cerrar cada paso. Contenedor: mientras
+    corre la batería NO recompilar `builds/wip` ni tocar `tests/sim` (los lee en vivo).
 - **Pasos 0 y 1 (APK 3185 si salió verde):** `_lastPongTime` con clave única, línea de base «Bluetooth de hoy» en el diagnóstico
   y el estado del Bluetooth por contacto en el nativo (`LinkHost`/`LinkFsm`; la app lo lee en `ble_link_view.js`). Queda del paso 1
   para el paso 3: quitar `connectedDevices`/`_deviceStates` de Bluetooth, `_mtuByDevice` y `_bleDeadUntil` → `congested`. Detalle,

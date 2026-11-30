@@ -398,7 +398,7 @@
    ]
   },
   {
-   "nombre": "D14 (S24) caída de un enlace que llevaba tiempo listo: no es un fallo, pero el primer reintento sale con un azar de hasta 2 s; tres «vida corta» en 10 min = congelado",
+   "nombre": "D14 (S24) caída de un enlace que llevaba tiempo listo: no es un fallo, pero el primer reintento sale con un azar de hasta 2 s; un enlace que verificó y cae antes de 1 min («vida corta») es un fallo más (la espera crece) pero NO congela: es radio o distancia, no un proceso que no contesta",
    "my": "nxaaaaaaaa",
    "azar": [0.5],
    "pasos": [
@@ -422,7 +422,7 @@
     {"ev":["tick",124000],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":126000},
     {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],124300],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000004"],"wake":130300},
     {"ev":["lpAck","aabbccddee01","00000004","ok",true,124400],"out":["emit nxbbbbbbbb"],"wake":139400},
-    {"ev":["sync",[],[],130000],"out":["emit nxbbbbbbbb"],"wake":601001,"snap":{"nxbbbbbbbb":{"state":"CONGELADO","ready":false,"near":true,"pausedUntil":730000,"frozenUntil":730000,"why":"vida_corta","fails":3,"want":1}}}
+    {"ev":["sync",[],[],130000],"out":["emit nxbbbbbbbb"],"wake":134000,"snap":{"nxbbbbbbbb":{"state":"EN_PAUSA","ready":false,"near":true,"pausedUntil":134000,"frozenUntil":0,"why":"fallo","fails":3,"want":1}}}
    ]
   },
   {

@@ -225,7 +225,7 @@
     },
     {
      "fallo": "CONEXIONES BLUETOOTH REPETIDAS al mismo NEXO que tapaban la radio — «foto lenta de cerca» (#dueño 08-11, fase «conectar» del orden del Bluetooth). Android abre VARIAS conexiones a la misma persona (su dirección BT rota por privacidad + una para anunciar y otra para conectar: hasta 4-6 enlaces a un solo contacto en _deviceStates/_macToNexoId). Al mandar ya se elegía el mejor (_bleReadyFor por MTU), pero los enlaces de sobra quedaban ABIERTOS y congestionaban la radio → parte de la lentitud y de que una foto de cerca saliera lenta aunque el otro estuviera al lado. 2960 (dedup, solo JS, nada nativo nuevo): en cada ciclo del supervisor se agrupan los enlaces LISTOS por NEXO; con 2+, se conserva el mejor (mayor MTU no-muerto; empate → más reciente) y se cierran los de sobra con el disconnectDevice nativo que ya existía. Decisión pura _dupBleLinksToClose (ble_helpers.js); barrido _dedupBleLinks (ble_connections.js) en _runSupervisorCycle; estado/constantes en ble_interface.js. Salvaguardas: freno _dupDebounceMs=12 s (los duplicados deben coexistir, no cerrar en un traspaso de reconexión) + enfriamiento por MAC 60 s (no cerrar-y-reabrir) + NUNCA cierra un enlace en transferencia (_hasActiveFileTransfer) ni el del chat activo (_activeChatDeviceIdNative) ni el único. Cierra la fase «conectar» (descubrir→conectar→enviar); sigue la fase «enviar»",
-     "prueba": "dedup de enlaces Bluetooth repetidos"
+     "prueba": "paso 3 — S7 (reconecta.js)"
     },
     {
      "fallo": "SOLO se podía mandar UNA foto a la vez desde la galería (#dueño 08-11, tras probar la 2960: «quiero mandar más, al menos hasta 10»). El selector de galería (_pickFile en pickers.js) abría el <input type=file> sin el atributo multiple y tomaba solo files[0], así que elegías una sola. 2961 (solo JS): _pickFile gana `multiple`; _handleGallery usa _capAttachments(files, GALLERY_MAX=10) → manda hasta 10, cada una como su propio mensaje (como WhatsApp); con más de 10 manda las primeras 10 y avisa (_showInfoToast). Clave: se procesan DE A UNA por dentro (_sendGalleryItems: leer→comprimir→mandar la actual, recién ahí la siguiente) para no juntar 10 fotos enteras en memoria (evita el tipo de crash de archivos enormes, #2941) ni tapar la radio de golpe; la base ya pacea el envío. Vídeos de la tanda con _sendVideo (con un respiro entre ellos). La cámara sigue de a una. Decisión pura _capAttachments en attach_cap.js (sin dependencias, node-testeable)",
@@ -259,15 +259,15 @@
     },
     {
      "fallo": "Ping del vigilante TRIPLICADO (A3, diagnóstico del coche 02-11): el supervisor corre cada 6 s pero un ping caduca a los 8 s, así que se apilaban 2-3 pings del MISMO enlace en vuelo y, al caducar juntos, cada catch sumaba fallo y disparaba la desconexión → «sin respuesta a 2 pings» salía 2-3 veces y gastaba radio. 2887: un ping por enlace a la vez (_pingInFlight) + _forceDisconnectAndReconnect idempotente",
-     "prueba": "un ping por enlace a la vez"
+     "prueba": "no queda vigilante de pings"
     },
     {
      "fallo": "Tormenta «[JUMP] Conectando con» (D1, diagnóstico del coche 02-11): relay._connect llamaba connectToDevice en CADA tick de re-búsqueda para el MISMO contacto (12 en 1 ms, 104 crudas) porque el guard de 15 s solo cubría los NO-contactos. 2887: ventana de dedup de connect (_connecting) que cubre también a los contactos; pasada la ventana, si sigue sin conectar, se reintenta",
-     "prueba": "un connect por contacto dentro de la ventana"
+     "prueba": "paso 3: el RECONECTOR ÚNICO"
     },
     {
      "fallo": "Reintentos de reconexión SINCRONIZADOS entre teléfonos (C-1, Tanda 1, investigación 07-11): la espera del backoff era determinista (2,4,8,16,30 s clavados) en JS (_attemptAutoReconnect) y en el nativo (getReconnectDelay); si varios teléfonos se cortan en el MISMO instante (el dueño de un grupo se va, concierto, el Bluetooth del coche se apaga) TODOS reintentaban a la vez y chocaban en la radio compartida (colisiones de GATT 133, ventana de escaneo 5/30 s llena para todos a la vez). 2944: una sola regla común _jitteredBackoff en ble_helpers.js (jitter «igual» estilo AWS: suelo exp/2 + mitad aleatoria → [exp/2, exp]) usada por JS, y la misma fórmula replicada en Kotlin → los reintentos se reparten en el tiempo y dejan de chocar",
-     "prueba": "jitter en el backoff de reconexión"
+     "prueba": "la memoria del reconector"
     },
     {
      "fallo": "Enlace Bluetooth ZOMBI con transferencia en curso (diagnóstico del dueño S24 09-11 12:15): la tablet seguía conectada pero no contestaba nada (las escrituras «salían» NO_RESPONSE, ningún ACK) y el vigilante saltaba SIEMPRE el ping/zombie por «transferencia activa» → el enlace muerto no se detectaba nunca y cada pendiente (foto de grupo de 267 trozos, segmentos de Fénix) se arrastraba 8 reintentos de ventana sobre él, uno detrás de otro («Max window retries» en bucle). 2973: un flujo saliente > 20 s sin NINGÚN ACK no protege el enlace (hasActiveTransfer, XFER_STUCK_MS); se pinga, sin pong es zombi y se rehace; lo pendiente se reanuda por el enlace nuevo. Queda el caso «vivo pero atascado» (contesta pings, no confirma datos): sigue con sus 8 reintentos (PENDIENTES §3) [Fase 2 de Bluetooth, paso 2 (29-11): lo vigila ahora lpvida.js S20 — la prueba de vida es del nativo y lo que cuenta es oír; zombiexfer.js se quitó.]",
@@ -315,7 +315,7 @@
     },
     {
      "fallo": "Diagnóstico automático S24 13-11 15:04 (recién actualizado a la 3045): «enlace_abre_cierra» con el Motorola de app cerrada. Los intentos «sin servicio» (no_service y su eco) contaban como desconexiones de un enlace que abre y cierra, aunque nunca abrieron nada y ya los frena la pausa; tras reiniciar la app (4 intentos) saltaba la alarma. Ahora solo cuenta un enlace que llegó a estar listo (noservice.js 5; contraprueba 3067: aviso falso)",
-     "prueba": "GATT roto / no_service"
+     "prueba": "paso 3 — S17 (reconecta.js)"
     },
     {
      "fallo": "Diagnóstico S24 14-11 19:14 (3047): al volver al frente, el repaso de pendientes pedía al Bluetooth nativo conectar a contactos cuyo camino guardado es de internet/Wi-Fi («connectToDevice raw='net:nx…'» ×14) y dejaba un enlace fantasma «conectando»; con el realme, un «zombi» falso de ese enlace. 3072 había tapado abrir el chat y el envío; 3075 tapa la propia auto-conexión. netconn.js (contraprueba 3074: pide «net:…» y deja el fantasma)",
@@ -339,15 +339,15 @@
     },
     {
      "fallo": "Diagnóstico automático S24 14-11 11:52 («enlace_abre_cierra», nx09acdb61 6 desconexiones en 10 min, el vivo recién actualizado): el enlace REPETIDO que la propia app cierra (Dedup 6dad a las 11:50:21 y 11:51:39) contaba también como «desconexión», además de como «repetido»: aviso falso y un diagnóstico de 20 KB por la radio. 3093: lo cerrado por la deduplicación (enfriamiento _dupClosedUntil) no cuenta como corte. noservice 6): 3092 = 1 aviso falso; 3093 = 0",
-     "prueba": "GATT roto / no_service"
+     "prueba": "paso 3 — S17 (reconecta.js)"
     },
     {
      "fallo": "3139 (diagnóstico automático S24 3069 16-11 00:52, «zombi» con Yaelito 3070): con dos enlaces Bluetooth al mismo contacto, cada teléfono cerró uno distinto: el S24 eligió por el MTU que creía ver (517 en su enlace de cliente, menos en el de servidor) y Yaelito por el desempate común → el S24 mandaba por el enlace que el otro ya había cerrado (texto largo sin confirmar 8 veces, el puente no abría, «sin respuesta a 2 pings») mientras lo de Yaelito entraba por el bueno. 3139: con papeles distintos manda siempre el desempate común; el MTU solo entre enlaces del mismo papel. bledup.js 11 (contraprueba 3137: cierran enlaces distintos)",
-     "prueba": "dedup de enlaces Bluetooth repetidos"
+     "prueba": "paso 3 — S7 (reconecta.js)"
     },
     {
      "fallo": "3167 (diagnóstico S24↔realme 3075 16-11 15:17, «enlace_abre_cierra»): el desempate de enlaces repetidos no cerraba el enlace ENTRANTE (disconnectDevice solo cerraba el de cliente): seguía vivo un enlace de MTU 23 y cada mensaje salía por los dos; y el otro lado lo reabría solo al cortarse. 3167: cancelConnection en el servidor (server:true); 3167b: el que pierde un enlace de cliente con otro listo cancela sus reintentos y el escaneo no lo reabre. dupserver.js (contrapruebas 0df3ee28 y 69e317c4)",
-     "prueba": "enlace repetido ENTRANTE que de verdad s"
+     "prueba": "paso 3 — S7 (reconecta.js)"
     },
     {
      "fallo": "3168: con los dos enlaces de un contacto cayéndose a la vez, el primero marcaba su dirección «cortada por el otro» (3167b) y el escaneo no la reabría en 10 min. radiollamada.js L (contraprueba b3167)",
@@ -363,7 +363,7 @@
     },
     {
      "fallo": "3233 (S23 17-11 21:39 con Yaelito): el desempate de enlaces repetidos cerró el único enlace que seguía recibiendo y se quedó con uno callado (4 pings sin respuesta, reconexión a los 26 s). Ahora no cierra si el que se queda lleva > 15 s callado y otro recibe",
-     "prueba": "dedup de enlaces Bluetooth repetidos"
+     "prueba": "paso 3 — S7 (reconecta.js)"
     },
     {
      "fallo": "3250 (Roberto 19-11 07:14, 3107): al apagar el Bluetooth el nativo cierra sus enlaces sin avisar y la app los seguía creyendo listos: textos fallando 6 s cada uno y «zombi» a los ~50 s. Ahora se sueltan al momento. btoffsilencio.js (contraprueba 3107: el texto no llega en 30 s)",
@@ -371,7 +371,7 @@
     },
     {
      "fallo": "3262 (COLA 16; S24↔Austin 19-11 y S24↔Roberto 20-11): el enlace entrante repetido que se «cerraba» seguía vivo y «volvía» (Android no corta un enlace entrante si la app no lo «tiene»: cancelConnection no hacía nada). Ahora se toma (connect) y se corta de verdad. dupserver.js (contraprueba --sin-tomar: quedan 2 enlaces físicos). FALTA la confirmación del dueño en teléfonos",
-     "prueba": "3167 (diagnóstico S24"
+     "prueba": "paso 3 — S7 (reconecta.js)"
     },
     {
      "fallo": "3262 (COLA 16c, VICK↔S24 20-11 12:32): con TODOS los enlaces repetidos muertos el desempate elegía uno (también muerto); ahora los cierra todos (los no ocupados) y se abre uno limpio. bledup.js",
@@ -415,7 +415,7 @@
     },
     {
      "fallo": "3283 (diagnóstico automático S24 22-11 14:56, build 3117, «enlace_abre_cierra: nx09acdb61 6 desconexiones» con el vivo): falso aviso. Con el contacto conectado por una dirección distinta de la guardada («Enlace ?») la marca «llegó a estar listo» no se borraba y cada reintento fallido o aviso repetido contaba como otra caída (diagnóstico de 20 KB por la radio). Se borra también por el NEXO ID de la dirección",
-     "prueba": "GATT roto / no_service"
+     "prueba": "paso 3 — S17 (reconecta.js)"
     },
     {
      "fallo": "3284 (modo vagón / multitud, EDC; hallado con multitud.js --b-dormido, sin diagnóstico): mi contacto llega con el teléfono dormido entre 500 NEXO y su mensaje pendiente tardaba 33–50 s. Dos causas: (1) el gestor de enlaces (fase 4) no sabía que tenía un mensaje esperando (la marca solo se ponía por algunos caminos) y, con 4 contactos ya enlazados, le negaba el enlace; (2) su conexión hacía cola detrás de intentos sin prisa con teléfonos lejanos (~15 s cada uno). Ahora cuenta lo mandado en la sesión sin confirmar y los intentos sin prisa ceden el paso: enlace a los ~9 s y entrega a los ~13 s. multitud.js no va en la batería (Chromium, minutos)",
@@ -423,7 +423,7 @@
     },
     {
      "fallo": "3276 (PRIORIDAD 1, fase 4; estudio de multitud 17-11): sin tope ni orden de enlaces, con 10 contactos dormidos alrededor el que tenía un mensaje esperando no conectaba nunca (7 enlaces ocupados, 222 intentos rechazados) y las conexiones de paso se llevaban huecos. Gestor de enlaces: tope 6, 4 contactos por estar cerca, hueco reservado y desalojo por prioridad (pendientes > chat abierto > reciente)",
-     "prueba": "3276 GESTOR DE ENLACES"
+     "prueba": "el tope de enlaces (LinkCap.kt"
     },
     {
      "fallo": "Fase 2 Bluetooth, paso 0 (29-11, plan del 28-11 §3): la hora del último paquete de un enlace (_lastPongTime) se escribía con la dirección tal cual («AA:BB:…») y el tope de enlaces («el más callado») y el desempate de repetidos («el que sí se oye», 3233) la leían con la normalizada: siempre veían «nunca oído», así que el tope soltaba por hora de apertura y el desempate podía cerrar el único enlace que funcionaba. Mapa de clave normalizada (MacMap) + línea de base en el diagnóstico («Bluetooth de hoy»)",
@@ -464,6 +464,22 @@
     {
      "fallo": "Fase 2 Bluetooth, paso 1 (hallado en el paso 2, 29-11): el plugin armaba a mano la foto que cruza a la app y se dejó el campo «all» (la lista de enlaces): en el teléfono ningún enlace Bluetooth habría quedado «listo» y el simulador no lo veía (su nativo copia la foto entera). Ahora los campos salen de LinkHost.snapMap (prueba JVM contra la lista «campos» de los vectores) y linkvec.js compara nombres de avisos, métodos, parámetros y campos entre el Kotlin, la app y el nativo simulado",
      "prueba": "la máquina del enlace por contacto (gemelo del simulador) da lo que dicen los vectores comunes"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 3 (tablet 27-11 21:41): con el proceso del otro congelado (su radio acepta y nadie contesta) el enlace se rehacía y caía cada ~30 s sin fin (> 14 conexiones en 10 min): cada reconexión empezaba de cero, sin memoria. Ahora: el nativo recuerda los fallos, espera con azar creciente y al tercer «no contesta» en 10 min deja al contacto CONGELADO (10 → 20 → 40 → 60 min; sale antes si da señales de vida o se le abre a mano)",
+     "prueba": "paso 3 — S3, S12, S21 y S4"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 3 (Vivo 19-11 04:38 y 27-11 05:17): proceso congelado 4 h con un texto pendiente sin otro camino: reintentos de conexión sin fin. Ahora 8–9 llamadas en 4 h",
+     "prueba": "paso 3 — S13 y S24"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 3: nueve sitios de la app conectaban y ocho cortaban, más el reintento del nativo y la bandeja, cada uno con su espera y sin saber de los demás (dos teléfonos se llamaban a la vez y luego se cerraban el repetido). Ahora UNA entrada (lista de deseos), UN reconector, UNA memoria y UN tope, en el nativo; la app no conecta ni corta",
+     "prueba": "paso 3: el RECONECTOR ÚNICO"
+    },
+    {
+     "fallo": "Fase 2 Bluetooth, paso 3: al alejarse el otro los intentos seguían mientras se le recordaba y, con memoria de fallos, al volver habría que esperar lo sorteado. Ahora: pocos intentos y solo mientras «cerca»; al verle otra vez tras un rato sin verle se le llama ya",
+     "prueba": "paso 3 — S6 (reconecta.js)"
     }
    ],
    "debiles": [

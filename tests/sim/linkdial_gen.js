@@ -274,7 +274,7 @@ caso('D13 Bluetooth apagado y encendido: nada de llamadas apagado; al encender l
   [['btOn', 3000], { [B]: F }],
   [['seen', B, MB, -60, false, 3100], {}],
 ]);
-caso('D14 (S24) caída de un enlace que llevaba tiempo listo: no es un fallo, pero el primer reintento sale con un azar de hasta 2 s; tres «vida corta» en 10 min = congelado', YO, [0.5], [
+caso('D14 (S24) caída de un enlace que llevaba tiempo listo: no es un fallo, pero el primer reintento sale con un azar de hasta 2 s; un enlace que verificó y cae antes de 1 min («vida corta») es un fallo más (la espera crece) pero NO congela: es radio o distancia, no un proceso que no contesta', YO, [0.5], [
   [['setWants', 'app', [want(B, 1)], 1000, 0], {}],
   [['seen', B, MB, -60, false, 1000], {}],
   [['sync', [up(MB, B)], [], 1300], {}],

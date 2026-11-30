@@ -26,6 +26,13 @@ Archivos clave: `src/main.js`, `src/ui/ble_interface.js`, `src/ui/ble_ack.js` (p
 
 ## Historial
 
+- **29-11-2026 (Fable, noche; rama de trabajo, sin APK propia):** fase 2 de Bluetooth, paso 3: UN reconector, en el nativo
+  (`LinkDial.kt` + `LinkCore.kt`, con la memoria de fallos `LinkMemory` y el tope `LinkCap`). La app ya no conecta ni corta: pide con
+  la lista de deseos (`setLinkWants`), suelta (`dropLink`) y dice a quién ve (`linkSeen`); fuera `connectToDevice`/`disconnectDevice`,
+  `startAutoReconnect`, `ble_linkmgr.js`, el desempate de repetidos, la reconexión y la pausa «sin servicio» de la app. Contacto
+  CONGELADO (3 «no contesta» en 10 min → 10/20/40/60 min) con una línea discreta en su chat; síntoma «zombi» → «congelado».
+  Pruebas `reconecta.js` (S3, S4, S6, S7, S12, S13, S17, S21, S24), `linkdialvec.js`; retiradas `bledup`, `reconndedup`,
+  `enlacestope`, `dupserver`, `jitter`, `noservice` (sustituidas). Detalle y desvíos: `docs/PLAN_BLUETOOTH_28-11.md` §7 «Paso 3».
 - **29-11-2026 (Fable, tarde; rama de trabajo, sin APK propia):** fase 2 de Bluetooth, paso 2: la prueba de vida del enlace es del
   nativo (`lp` → `lpa` firmadas, `LinkLp.kt`) y «listo» es verificado (`LinkFsm` con `VERIFICANDO`, callado 15 s → pregunta, 2 sin oír
   nada → corte de los dos papeles con motivo, reloj que salta, `awake`); fuera el vigilante de pings de la app y el pong nativo.

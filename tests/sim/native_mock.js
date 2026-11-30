@@ -229,6 +229,7 @@ class NativePhone {
     const mac = a.mac;
     this.stats.linkCuts = (this.stats.linkCuts || 0) + 1;
     this.linkLog.push({ t: Date.now(), what: 'cut', mac, why: a.why });
+    if (process.env.NEXO_SIM_LINKLOG) process.stderr.write('[LINK ' + this.name + '] ' + new Date().toISOString().slice(14, 23) + ' cut ' + mac + ' ' + a.why + ' ' + JSON.stringify(this.linkFsm.dial ? this.linkFsm.dial.mem.snapshot(Date.now()).map((m) => m.nx.slice(-4) + ':n' + m.n + ':' + m.why + ':' + Math.round((m.nextAt - Date.now()) / 1000) + 's' + (m.frozen ? ':CONGELADO' : '')) : []) + '\n');
     this.stats.linkCutWhy = this.stats.linkCutWhy || {}; this.stats.linkCutWhy[a.why] = (this.stats.linkCutWhy[a.why] || 0) + 1;
     const sp = this.serverConnected.get(mac);
     if (sp) setTimeout(() => {
@@ -259,6 +260,7 @@ class NativePhone {
     if (this.clients.has(mac)) return;
     this.stats.linkDials = (this.stats.linkDials || 0) + 1;
     this.linkLog.push({ t: Date.now(), what: 'connect', mac, nx: a.nx });
+    if (process.env.NEXO_SIM_LINKLOG) process.stderr.write('[LINK ' + this.name + '] ' + new Date().toISOString().slice(14, 23) + ' connect ' + mac + ' ' + a.nx + '\n');
     const nx = /^nx[0-9a-z]{8}$/.test(a.nx) ? a.nx : '';
     if (nx) {
       this._linkDialNx.set(mac, nx);

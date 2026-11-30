@@ -95,7 +95,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.G1_diag_pendiente = !!D;
   // G2: A se reinicia
   A.win.close(); nA.destroyActivity(); await sleep(1500);
-  A = await boot('A', nA);
+  nA.load(); A = await boot('A', nA);
   r.G2_reiniciada = !!(A.win.bleInterface && A.win.bleInterface.localNexoId);
   // G3: B cerrada vuelve a estar cerca
   B.win.close(); nB.destroyActivity(); await sleep(1500);
@@ -121,7 +121,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const gmid = A.win.bleInterface.groups.sendText(grp.id, 'hola grupo pendiente');
   await sleep(4000);
   A.win.close(); nA.destroyActivity(); await sleep(1500);
-  A = await boot('A', nA);
+  nA.load(); A = await boot('A', nA);
   const t2 = Date.now();
   nB.rxClosed = [];
   if (!nB._ocr) { nB._ocr = nB._closedReceive.bind(nB); nB._closedReceive = (from, json) => { try { const o = JSON.parse(json); nB.rxClosed.push({ type: o.type || o.t, id: o.msgId || o.m, q: o.q, to: o.to, dn: o.dn }); } catch (e) {} return nB._ocr(from, json); }; }

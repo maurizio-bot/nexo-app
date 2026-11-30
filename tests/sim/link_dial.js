@@ -70,6 +70,9 @@ class LinkDial {
     if (what === 'listo') { this.mem.alive(k, now); this.manual.delete(k); this.redial.delete(k); this.back.delete(k); }
     else if (what === 'caida') this.redial.set(k, now + Math.floor(this.azar() * CONF.T_REDIAL_MS));
     else if (what === 'medio_muerto' || what === 'sin_respuesta') this.mem.fail(k, 'medio_muerto', now, prisa);
+    // «vida corta» (un enlace que VERIFICÓ y cae antes de 1 min) es radio o distancia, no un proceso congelado: cuenta como un fallo
+    // más (espera creciente) pero NO congela. PORQUÉ: dos teléfonos en el borde del alcance se congelaban 10 min LOS DOS a la vez.
+    else if (what === 'vida_corta') this.mem.fail(k, 'a_medias', now, prisa);
     else this.mem.fail(k, what, now, prisa);
     if (this.pending && this.pending.mac === normMac(mac)) this.pending = null;
   }

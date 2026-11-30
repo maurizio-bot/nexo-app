@@ -692,6 +692,70 @@ Pruebas: S2, S3 (sin memoria aún: se reintenta con la espera del nativo de hoy,
 Riesgo: dejar sin prueba de vida a una build vieja: aceptado (regla del 14-11: se arregla la última versión).
 
 **Paso 3 — Entrada única, un reconector, memoria y tope en el nativo.**
+> **HECHO 29-11 noche** (rama de trabajo, sin APK propia: va con los pasos 4–6). **Diseño real:**
+> - **Puro (JVM + gemelo + vectores):** `LinkDial.kt` = el RECONECTOR ÚNICO (gemelo `tests/sim/link_dial.js`) y `LinkCore.kt` = `LinkFsm`
+>   + `LinkDial` juntos (gemelo `link_core.js`); vectores `tests/vectores/link_dial.json` (20 casos / 315 pasos, `linkdial_gen.js`;
+>   pruebas `LinkDialTest` y `linkdialvec.js`). `LinkFsm` no decide llamadas: APUNTA lo que le pasa a cada enlace (acción `Note`:
+>   conexion, sin_servicio, a_medias, vida_corta, caida, medio_muerto, sin_respuesta, identidad, listo), corta a petición del reconector
+>   (`cutReq`: eso no es un fallo) y le enseña sus tablas (`dialView`). `LinkDial` usa `LinkMemory` y `LinkCap` (las piezas del 29-11).
+>   Los estados `EN_PAUSA` y `CONGELADO` y los campos `pausedUntil`, `frozenUntil`, `why`, `fails`, `want` los compone `LinkCore.snap`.
+> - **Lo que hace el reconector en cada repaso:** (0) corta lo que la app soltó (`dropLink`; no es fallo; 20 s sin llamarle);
+>   (1) plazos de los enlaces que abrió este teléfono: 12 s en el aire, 6 s de puesta en marcha; (2) un enlace por contacto;
+>   (3) tope (`LinkCap`, contando por DIRECCIÓN: los dos papeles de una dirección son una conexión); (4) a lo sumo UNA llamada en el
+>   aire, primero quien más prisa tiene, solo a quien está cerca, con la espera de la memoria; (5) listo y estable 2 min → olvida fallos.
+> - **Entrada de la app (declarativa):** `setLinkWants({ wants: [{ nx, prio, why, manual, alive }], addOpenUntil })` con la lista ENTERA
+>   (300 ms de agrupado, repetida cada 2 min), `dropLink({ nx, why })` y `linkSeen({ deviceId, nx, rssi, coded })`. Todo sale de
+>   `ble_link_view.js` (`_wantLink`, `_linkWants`, `_linkPassWant/_linkPassDrop` para el puente, `dropLink`, `_linkSeenTell`, `_linkAlive`).
+>   La bandeja nativa es otro deseo (`linkTrayWants`, prioridad PENDIENTE) con la app OCULTA.
+> - **Pegamento (no probado en teléfono):** `PluginLinks.kt` (`linkConnect` = la única llamada a conectar con la app abierta;
+>   `setLinkWantsImpl`, `dropLinkImpl`, `linkSeenImpl`, `linkTrayWants`, `linkMemSave`/`linkMemLoadOnce` → preferencias `nexo_link`),
+>   `PluginGatt.kt` (fuera `connectToDeviceImpl`, `disconnectDeviceImpl`, `startAutoReconnect`, `getReconnectDelay`, `forceReconnectImpl`,
+>   `reconnectDeviceImpl` y `pendingCalls`; `closeClientWithoutService` avisa `LinkHost.services(…, false)`), `PluginBackground.kt`
+>   (`outboxDialStep`: con la app oculta ya no conecta, pide; añade `linkTick()`), `NexoBlePlugin.kt` (métodos nuevos, deseos vacíos al
+>   cerrar la app), `PluginScan.kt` (`LinkHost.seen` solo con la app abierta u oculta).
+> - **App:** fuera `ble_linkmgr.js`, `_autoConnectGATT`, `_attemptAutoReconnect`, `_dedupBleLinks`, `_rebindOutgoing`, `_peerCutUntil`,
+>   la racha `_noService*`/`_bleCooldownUntil`, `_linkLostAt`, `_btNearby`/`_btPaused`/`_btFarSkip`/`_btPauseKey`, `_dupBleLinksToClose`,
+>   `_jitteredBackoff` y todas las llamadas a `connectToDevice`/`disconnectDevice` (envío, archivos, abrir chat, escribir, pendientes,
+>   cámara, puente, «Agregar»). El síntoma «zombi» ya no existe: es «congelado» (informativo, una vez por racha). P3 = A:
+>   `bt_frozen_note.js` (una línea discreta en el chat del congelado; texto `bt_frozen_note` en los 5 idiomas).
+> **Desvíos del plan (con su porqué):** (1) **T_SETUP vencido con el servicio a la vista cuenta como «medio muerto»**: en Android un
+> proceso congelado no contesta la suscripción, así que tras el primer medio muerto los reintentos mueren ahí; si contaran como «a
+> medias» nunca se llegaba a CONGELADO. (2) **«Vida corta» NO congela** (cuenta como un fallo más: la espera crece): un enlace que
+> VERIFICÓ y cae es radio o distancia, no un proceso que no contesta; con la regla del plan dos teléfonos en el borde del alcance se
+> congelaban 10 min LOS DOS a la vez (`vivoarriba.js` lo reprodujo). **Decisión a confirmar por el dueño/Fable principal.**
+> (3) **El de NEXO ID mayor sin prisa no «no llama»:** espera el triple (9–12 s) y llama él (no cerrar ese camino). (4) **Regla nueva
+> «se fue y volvió»** (`T_BACK` 20 s): a quien se dejó de ver ≥ 20 s y se le ve otra vez, si lo último que falló fue la conexión, se
+> le llama YA sin esperar lo sorteado; sin ella volver a casa podía tardar hasta 60 s (5 min sin prisa) en reconectar. (5) Tras una
+> caída limpia el primer reintento sale con azar ≤ 2 s (`T_REDIAL`). (6) **Un enlace por contacto** se aplica solo cuando el enlace
+> PREFERIDO (el que abrió el NEXO ID menor) ya está listo; si todos los abrí yo, decido yo; mientras, no se corta ninguno (cortar «el
+> que aún no está listo» desde los dos lados dejaba a los dos sin enlace). (7) `dropLink('a:<dirección>')` corta ESA dirección sea de
+> quien sea (la conexión de paso que resultó ser de un contacto ya enlazado). (8) `linkSeen` existe porque el nativo solo reconoce
+> los códigos rotativos de contactos con algo en la bandeja; con la app a la vista quien reconoce es la app. (9) Regla Coded mínima
+> en `LinkFsm.seen` (la copia de largo alcance de alguien visto por la normal hace < 20 s no cambia por dónde se le llama); la entera
+> sigue en la app hasta el paso 4. (10) **Los envíos NO son «por contacto» en el nativo** (`sendToContact` no se hizo): la dirección
+> la sigue resolviendo la app (`_bleReadyFor`), y por eso se CONSERVA el paso de envíos en curso al enlace que queda
+> (`_linkMoveOutgoing` en la vista, antes `_rebindOutgoing`). (11) `_lastPongTime` pasa a `_heardAt` y se queda: lo usa
+> `ble_ack.hasActiveTransfer`. (12) Abrir un chat A MANO es `manual` (un intento por gesto aunque haya pausa: sustituye a 3040).
+> **NO hecho de la lista del paso 3 (queda para el paso 6):** quitar `connectedDevices`/`_deviceStates` de Bluetooth y `_mtuByDevice`
+> (la vista sigue siendo su único escritor), `_bleDeadUntil` → `congested` (el nativo aún no lo da), `_waitForReadyToChat`/
+> `_readyResolvers`, `_noteLinkFlap`. `OutboxDial.pick`/`MAX_CLIENT_LINKS` siguen para la app CERRADA (paso 5).
+> **Medido:** S3 medio muerto 24 s, congelado ~15 s después con 2 llamadas (plan ≤ 3), 0 llamadas congelado, S21 intento a los 54 ms,
+> S4 listo 5 s tras descongelar; S6 4 intentos en 70 s de ausencia (plan ≤ 3; con BASE 1 s caben 4–5), 0 después, listo 0,2 s tras
+> volver a verlo; S7 una llamada (la del menor), un enlace, 0 cortes; S17 pausa al 4.º; S13 (máquina sola) 8–9 llamadas en 4 h (plan
+> ≤ 7); S24 solo lo de ESTE teléfono (de una en una; el «≤ 3 por segundo con 40 teléfonos» no se midió). Contraprueba con la build
+> `5a11e6d` y `NEXO_SIM_KPASO2=1` (nativo simulado de antes del paso 3): S3, S6, S7 y S17 → FALLO.
+> **Cabos para los pasos 4–6:** (a) el nativo solo sabe quién está «cerca» por lo que la app le dice al escanear (`linkSeen`) o, con la
+> app oculta, por los contactos de la bandeja: los escaneos siguen siendo de la app (`_startReconnectScanLoop`, presencia) → paso 4.
+> (b) Con la app CERRADA no corre la máquina: llama la bandeja como antes (`outDial.pick`) → paso 5. (c) El enlace que abre el OTRO es
+> anónimo hasta que se identifica (kx o su pregunta firmada): en ese hueco este teléfono puede llamarle también (se ve en S11 al
+> agregarse); el repetido lo resuelve la regla, pero es una llamada de más. (d) Un enlace atascado (`closeStuckLink`) se ve como caída o
+> vida corta, no como medio muerto. (e) `T_SETUP` solo se aplica a los enlaces que abrió este teléfono; el entrante a medias sigue con
+> `HalfOpenPolicy`. (f) La línea de base de la app («Bluetooth de hoy») ya no cuenta los cortes por tope ni por repetido (son del
+> nativo: el simulador los cuenta en `stats.linkCutWhy`; el diagnóstico nativo de §5.7 es del paso 6). (g) El fallo de identidad al
+> emparejar (aún sin claves) deja un fallo apuntado (n = 1) que se olvida a los 2 min de enlace estable. (h) Tras la copia Coded
+> «muerta» (S14) la vuelta por la normal tardó ~29 s (el fallo apuntado fue «medio muerto», no «conexión», y no aplica «se fue y
+> volvió»). (i) Para contrapruebas del paso 3: build `5a11e6d` + `NEXO_SIM_KPASO2=1`; `NEXO_SIM_LINKLOG=1` traza llamadas y cortes del
+> nativo simulado con la memoria de cada contacto.
 Kotlin: `setLinkWants`/`dropLink`, reconector con Full Jitter y `LinkMemory` (congelado), `LinkCap` (port de `linkPlan`/`linkTrim`),
 «un enlace por contacto» con `T_YIELD`, `Cut` de los dos papeles, bandeja nativa como un deseo más.
 **Se quitan**: los 9 sitios que conectan y los 8 que cortan (§4), `ble_linkmgr.js`, `_attemptAutoReconnect`, `_dedupBleLinks`,

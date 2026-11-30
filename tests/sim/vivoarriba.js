@@ -178,7 +178,8 @@ async function lastVisible(p, nx) {
   const re0 = reRx();
   for (let i = 0; i < 6 && reRx() === re0; i++) { radio.block(nA, nV); await sleep(2500); radio.unblock(nA, nV); await wait(() => readyWith(A, idV), 40); await sleep(8000); }
   r.V_reenvio = reRx() > re0;
-  await sleep(4000);
+  // (paso 3: tras reabrirse A el enlace lo rehace el nativo con su espera, unos segundos; el reenvío que cuenta es el que sale con el enlace ya listo)
+  await wait(() => readyWith(A, idV), 60); await sleep(6000);
   A.win.bleInterface.renderContactsList(); await sleep(300);
   r.orden_tras_reenvio = rowNames(A);
   const lmV3 = contactOf(A, idV).lastMessageAt || 0;
