@@ -135,6 +135,17 @@ caso('D7 (S7/S14/S15) un enlace por contacto: con dos direcciones se queda el qu
   [['lpAck', MC, '00000003', 'ok', true, 2100], {}],
   [['identified', MD, C, 3000], {}],
 ]);
+caso('D7c (30-11, resumeciego) sin clave de pareja no se corta por repetido: mi enlace quedó listo «sinclave» y él me llama por otra dirección → se dejan los dos; al llegar las claves se vuelve a preguntar y, probado, se queda uno', YO, [0.5], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [up(MB, B)], [], 1100], {}],
+  [['lpAck', MB, '00000001', 'sinclave', true, 1200], { [B]: ['state', 'link'] }],
+  [['sync', [up(MB, B)], [up(MB2, B)], 1300], {}],
+  [['lpAck', MB2, '00000002', 'sinclave', true, 1400], { [B]: ['state', 'link', 'links'] }],
+  [['tick', 5000], { [B]: ['state', 'link', 'links'] }],
+  [['keys', 6000], {}],
+  [['lpAck', MB, '00000003', 'ok', true, 6100], { [B]: ['state', 'link', 'links'] }],
+  [['sync', [up(MB, B)], [], 6200], { [B]: ['state', 'link', 'links'] }],
+]);
 caso('D7b (S15) una conexión de paso que resulta ser de un contacto ya enlazado por otra dirección (que abrió ÉL): la app la suelta por su dirección y se corta esa, no el enlace bueno', MAYOR, [0.5], [
   [['setWants', 'app', [want(B, 1), want('a:' + MB2, 0)], 1000, 0], {}],
   [['sync', [], [up(MB, B)], 1100], {}],

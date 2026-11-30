@@ -686,7 +686,8 @@ class NativePhone {
     if (cl && cl.state === 'connected' && cl.rxReady) {
       this.sent.push({ to: macNorm, chunk, mode: 'gatt_client' });
       this._remLog('INFO', 'SEND', 'GATT Client chunk sent (NO_RESPONSE) to ' + macNorm + ' len=' + chunk.length);
-      this._air(this.initAddress, cl.peer, chunk, 'gatt_server', tag); // write: el servidor nos ve por la de iniciador
+      if (cl.held) cl.held.push([chunk, tag]); // aún sin suscribir: sale al terminar la puesta en marcha (_connectClient)
+      else this._air(this.initAddress, cl.peer, chunk, 'gatt_server', tag); // write: el servidor nos ve por la de iniciador
       return { sent: true, mode: 'gatt_client' };
     }
     return { sent: false, mode: '' };
@@ -1234,6 +1235,15 @@ class NativePhone {
           return;
         }
         cl.rxReady = true;
+        // Kotlin PluginGatt.kt (onServicesDiscovered → requestMtu → onMtuChanged → startNotifications): el MTU se negocia ANTES de avisar
+        // «servicios listos» y de vaciar la cola pendiente (processPendingMessages). Aquí la cola salía con el MTU aún sin apuntar (23:
+        // 20 bytes por trozo): tres kx de 2,4 KB eran ~360 trozos (14 s) por delante de la prueba de vida, y el enlace recién hecho se
+        // cortaba por «sin_respuesta» a mitad de «Agregar» (resumeciego.js, 30-11). Y como en el teléfono (una operación GATT a la vez:
+        // la escritura del CCCD va delante), lo que se escribe en este hueco sale al aire DESPUÉS de la suscripción (`cl.held`): si
+        // llegara antes, el otro aún no puede contestar por este enlace y su respuesta se pierde.
+        this.mtu.set(macNorm, this.opts.mtu || 512);
+        cl.held = [];
+        const release = () => { const h = cl.held; cl.held = null; if (h && this.clients.get(macNorm) === cl) h.forEach(([ch, tg]) => this._air(this.initAddress, cl.peer, ch, 'gatt_server', tg)); };
         this.emit('onServicesReady', { deviceId: peer.address, servicesReady: true });
         this._flushPending(macNorm);
         const finishSetup = () => {
@@ -1243,6 +1253,7 @@ class NativePhone {
           peer.serverNotif.set(norm(this.initAddress), true);
           cl.notif = true; cl.mtu = mtu; peer.srvMtu.set(norm(this.initAddress), mtu); peer._linkSyncSoon(); // paso 1: suscripción y MTU de CADA enlace
           this.emit('onNotificationsEnabled', { deviceId: peer.address, notificationsEnabled: true });
+          release();
           // Kotlin 3271 outboxDialed: el enlace lo abrió la bandeja de salida → es de ese contacto y lo suyo sale ya
           const dnx = this._outDialNx && this._outDialNx.get(macNorm);
           if (dnx) { this._outDialNx.delete(macNorm); this._outboxLearn(macNorm, dnx); this._outboxSendVia(macNorm, dnx); }
@@ -1253,6 +1264,7 @@ class NativePhone {
         if (peer.procFrozen) {
           const mtuF = this.opts.mtu || 512;
           this.mtu.set(macNorm, mtuF); cl.mtu = mtuF; this._linkSyncSoon();
+          release(); // (el nativo no espera la respuesta del CCCD para escribir: sale ya, aunque nadie conteste)
           const t0 = Date.now(), wait = this.opts.attTimeoutMs || 30000;
           const iv = setInterval(() => {
             if (this.clients.get(macNorm) !== cl) { clearInterval(iv); return; }

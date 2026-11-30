@@ -17,6 +17,7 @@ import { e2eMyPublicKey, initE2E } from '../vault/e2e_crypto.js';
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
 var NET_FALLBACK_MS = 9000;         // sin respuesta por el enlace directo: también por internet (si hay)
+var ACC_KX_POLL_MS = 300, ACC_KX_TRIES = 40, ACC_KX_ASK_EVERY = 5; // una aceptación que llega antes que su kx espera a ese kx (hasta ~12 s, pidiéndolo cada 1,5 s)
 
 export const BLE_NEARREQ_METHODS = {
   // Simulador: la batería de pruebas (cientos de pruebas que agregan con «+») acepta sola, como antes; la prueba de esto lo apaga.
@@ -110,7 +111,7 @@ export const BLE_NEARREQ_METHODS = {
   },
 
   // Llega un paquete 'nq' por un enlace directo
-  _onNearReq(deviceId, p) {
+  _onNearReq(deviceId, p, late) {
     var self = this, nx = _normId(p && p.from), pk = p && p.pk;
     if (!NX_RE.test(nx) || typeof pk !== 'string' || !pk || nx === _normId(self.localNexoId)) return;
     if (p.k !== 'req' && p.k !== 'acc') return;
@@ -142,6 +143,25 @@ export const BLE_NEARREQ_METHODS = {
     // 'acc': aceptó MI solicitud. Con la misma llave que me dijo de cerca al pedirla → agregado; si no, a la bandeja (confirmar)
     if (known) return;
     var out = self._nearOut(nx);
+    // 30-11 (resumeciego.js): la aceptación llegó ANTES que su kx (mi solicitud esperó en la cola del nativo y salió al conectar, antes
+    // de que él dijera su llave): aún no hay llave «dicha de cerca» con la que comparar. Se le pide su kx y se espera un momento; la
+    // regla NO cambia (misma llave → agregado; otra, o no llega → a la bandeja). PORQUÉ: iba directa a la bandeja y se quedaba a medias
+    // —él con mi llave y yo sin la suya—: nada de lo que yo le escribía salía, y su teléfono, al no poder probarle quién soy, me
+    // llamaba sin fin mientras el mío le cortaba cada llamada por «repetida».
+    if (!late && out && out.near && !out.pk && !(kxp && kxp.pk)) {
+      self._nearAccT = self._nearAccT || {};
+      if (self._nearAccT[nx]) return; // ya se está esperando su kx
+      // (kx «ligero», solo «dime quién eres»: trae su llave; se repite por si el enlace se rehízo entre medias)
+      var tries = 0, ask = function() { if (typeof self._sendKx === 'function' && !/^(lan|net)/i.test(String(deviceId))) self._sendKx(deviceId, true, true, true); };
+      self._nearAccT[nx] = setInterval(function() {
+        var k = self._kxPeers && self._kxPeers.get(nx);
+        if (!(k && k.pk) && !_isBLEContact(nx) && ++tries < ACC_KX_TRIES) { if (tries % ACC_KX_ASK_EVERY === 0) ask(); return; }
+        clearInterval(self._nearAccT[nx]); delete self._nearAccT[nx];
+        try { self._onNearReq(deviceId, p, true); } catch (e) {}
+      }, ACC_KX_POLL_MS);
+      ask();
+      return;
+    }
     if (out && out.near && (out.pk ? out.pk === pk : (kxp && kxp.pk === pk))) {
       console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca: agregado'); // i18n-ok: registro
       self._nearAddContact(nx, name || out.name || '', pk, deviceId);

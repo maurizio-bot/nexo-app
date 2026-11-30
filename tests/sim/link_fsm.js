@@ -113,7 +113,7 @@ class LinkFsm {
       return this._step(now);
     }
     p.rtts.push(rtt < 0 ? 0 : rtt); while (p.rtts.length > CONF.LP_RTT_N) p.rtts.shift();
-    p.awake = !!aw; p.awakeAt = now; p.keyless = !!asked && check === 'sinclave';
+    p.awake = !!aw; p.awakeAt = now; p.keyless = !!asked && check === 'sinclave'; p.proven = !!asked && check === 'ok';
     if ((this.macNx.get(m) || '') === asked) {
       let nuevo = false;
       for (const l of this.links.values()) if (l.mac === m && this._setUp(l) && !l.ok) { l.ok = true; l.okAt = now; nuevo = true; }
@@ -228,7 +228,7 @@ class LinkFsm {
   dialView(now) {
     const contacts = [...this.contacts].map(([nx, c]) => ({ nx, near: this._near(c, now), mac: c.seenMac || c.lastMac || '', coded: !!c.seenMac && c.seenCoded, seenAt: c.seenAt })).sort((a, b) => cmp(a.nx, b.nx));
     const links = [...this.links.values()].map((l) => ({ key: l.key, role: l.role, mac: l.mac, nx: this._nxOf(l.mac), connected: l.connected, setUp: this._setUp(l), ok: this._ok(l), noService: l.noService,
-      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac) })).sort((a, b) => cmp(a.key, b.key));
+      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac), proven: !!(this.peers.get(l.mac) || {}).proven })).sort((a, b) => cmp(a.key, b.key));
     return { on: this.on, my: this.my, contacts, links };
   }
 
@@ -247,7 +247,7 @@ class LinkFsm {
   }
   _peer(mac) {
     let p = this.peers.get(mac);
-    if (!p) { p = { lpId: '', lpAt: 0, lpNx: '', fails: 0, aliveAt: 0, rtts: [], awake: false, awakeAt: 0, idFailNx: '', idFailAt: 0, cutAt: 0, keyless: false, reprove: false }; this.peers.set(mac, p); }
+    if (!p) { p = { lpId: '', lpAt: 0, lpNx: '', fails: 0, aliveAt: 0, rtts: [], awake: false, awakeAt: 0, idFailNx: '', idFailAt: 0, cutAt: 0, keyless: false, reprove: false, proven: false }; this.peers.set(mac, p); }
     return p;
   }
   _setUp(l) { return l.connected && l.subscribed; }
@@ -273,12 +273,12 @@ class LinkFsm {
     const a = this.contacts.get('a:' + mac);
     if (a) { this.contacts.delete('a:' + mac); const c = this._contact(nx); if (a.dropAt > c.dropAt) c.dropAt = a.dropAt; }
     for (const l of this.links.values()) if (l.mac === mac) this._unsetOk(l);
-    if (p) { p.lpId = ''; p.keyless = false; p.reprove = false; p.awake = false; p.awakeAt = 0; p.rtts = []; }
+    if (p) { p.lpId = ''; p.keyless = false; p.reprove = false; p.proven = false; p.awake = false; p.awakeAt = 0; p.rtts = []; }
     return true;
   }
   _idFail(mac, nx, now) {
     const p = this.peers.get(mac); if (!p) return;
-    p.idFailNx = nx; p.idFailAt = now; p.keyless = false; p.reprove = false; p.awake = false; p.awakeAt = 0;
+    p.idFailNx = nx; p.idFailAt = now; p.keyless = false; p.reprove = false; p.proven = false; p.awake = false; p.awakeAt = 0;
     this.macNx.delete(mac);
     const c = this._contact(nx); c.lostWhy = 'identidad'; c.lostAt = now;
     this.out.push({ t: 'note', nx, mac, what: 'identidad' });

@@ -44,7 +44,7 @@ class LinkDialTest {
     }
 
     private fun field(s: LinkCore.Snap, k: String): Any? = when (k) {
-        "state" -> s.state; "ready" -> s.base.ready; "near" -> s.base.near; "link" -> s.base.link
+        "state" -> s.state; "ready" -> s.base.ready; "near" -> s.base.near; "link" -> s.base.link; "links" -> s.base.links
         "pausedUntil" -> s.pausedUntil; "frozenUntil" -> s.frozenUntil; "why" -> s.why; "fails" -> s.fails; "want" -> s.want
         else -> fail("campo desconocido en los vectores: $k")
     }

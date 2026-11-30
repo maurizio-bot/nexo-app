@@ -49,7 +49,9 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     data class DialContact(val nx: String, val near: Boolean, val mac: String, val coded: Boolean, val seenAt: Long)
     /** … y un enlace de las tablas. `at` = cuándo empezó el intento; `cutting` = ya se mandó cortar. */
     data class DialLink(val key: String, val role: Char, val mac: String, val nx: String, val connected: Boolean, val setUp: Boolean, val ok: Boolean,
-        val noService: Boolean, val at: Long, val connAt: Long, val okAt: Long, val heardAt: Long, val mtu: Int, val cutting: Boolean)
+        val noService: Boolean, val at: Long, val connAt: Long, val okAt: Long, val heardAt: Long, val mtu: Int, val cutting: Boolean,
+        /** La dirección PROBÓ ser de ese contacto (respuesta con firma de pareja); false = solo se cree (aún sin clave suya). */
+        val proven: Boolean = false)
     data class DialView(val on: Boolean, val my: String, val contacts: List<DialContact>, val links: List<DialLink>)
 
     /** Lo que se cuenta de un contacto (§5.6). */
@@ -98,6 +100,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         var idFailNx = ""; var idFailAt = 0L
         var cutAt = 0L
         var keyless = false; var reprove = false   // verificado sin clave de pareja; al llegar claves se vuelve a preguntar
+        var proven = false                          // la última respuesta PROBÓ (firma de pareja) que la dirección es del contacto que se cree
     }
 
     private var my = normNx(myNx)
@@ -220,7 +223,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             return step(now)
         }
         p.rtts.add(if (rtt < 0) 0 else rtt); while (p.rtts.size > LinkConf.LP_RTT_N) p.rtts.removeAt(0)
-        p.awake = aw; p.awakeAt = now; p.keyless = asked.isNotEmpty() && check == "sinclave"
+        p.awake = aw; p.awakeAt = now; p.keyless = asked.isNotEmpty() && check == "sinclave"; p.proven = asked.isNotEmpty() && check == "ok"
         // listos, si la dirección sigue siendo de quien se preguntó (si entre tanto se supo otra cosa, `advance` vuelve a preguntar)
         if ((macNx[m] ?: "") == asked) {
             var nuevo = false
@@ -363,7 +366,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** Paso 3: lo que el reconector necesita ver: los contactos (cerca o no, por dónde llamarlos) y TODOS los enlaces. */
     @Synchronized fun dialView(now: Long): DialView = DialView(btOn, my,
         contacts.entries.map { (nx, c) -> DialContact(nx, near(c, now), c.seenMac ?: c.lastMac ?: "", c.seenMac != null && c.seenCoded, c.seenAt) }.sortedBy { it.nx },
-        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac)) }.sortedBy { it.key })
+        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac), peers[it.mac]?.proven == true) }.sortedBy { it.key })
 
     // ── lectura ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -405,14 +408,14 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         contacts.remove("a:$mac")?.let { a -> val c = contact(nx); if (a.dropAt > c.dropAt) c.dropAt = a.dropAt }
         // otra identidad = otra prueba: lo verificado era de quien se creía antes
         for (l in links.values) if (l.mac == mac) unsetOk(l)
-        if (p != null) { p.lpId = ""; p.keyless = false; p.reprove = false; p.awake = false; p.awakeAt = 0; p.rtts.clear() }
+        if (p != null) { p.lpId = ""; p.keyless = false; p.reprove = false; p.proven = false; p.awake = false; p.awakeAt = 0; p.rtts.clear() }
         return true
     }
 
     /** La respuesta no probó ser de `nx`: la dirección deja de ser suya. Vive (contestó): queda como enlace sin identificar, listo. */
     private fun idFail(mac: String, nx: String, now: Long) {
         val p = peers[mac] ?: return
-        p.idFailNx = nx; p.idFailAt = now; p.keyless = false; p.reprove = false; p.awake = false; p.awakeAt = 0
+        p.idFailNx = nx; p.idFailAt = now; p.keyless = false; p.reprove = false; p.proven = false; p.awake = false; p.awakeAt = 0
         macNx.remove(mac)
         contact(nx).let { it.lostWhy = "identidad"; it.lostAt = now }
         out.add(Action.Note(nx, mac, "identidad"))
