@@ -306,7 +306,7 @@ class LinkFsm {
     let what;
     if (this._ok(l)) what = now - l.okAt < CONF.SHORT_LIFE_MS ? 'vida_corta' : 'caida';
     else if (l.role !== 'c') return; // el que abrió el otro y no llegó a listo: el intento era suyo
-    else what = !l.connected ? 'conexion' : l.noService ? 'sin_servicio' : 'a_medias';
+    else what = l.noService ? 'sin_servicio' : !l.connected ? 'conexion' : 'a_medias';
     this.out.push({ t: 'note', nx, mac: l.mac, what });
   }
   _advance(now) {

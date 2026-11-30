@@ -603,12 +603,11 @@ export class BleRelay {
     if (t) self.transient.delete(key);
     var cap = self._transientCap();
     if (self.transient.size >= cap) self._closeIdleTransient(true);
-    if (self.transient.size >= cap || (typeof ble._linkRoom === 'function' && !ble._linkRoom({ hop: true }))) return false; // 3276: tope de enlaces
+    if (self.transient.size >= cap) return false; // (el tope general de enlaces lo aplica el nativo: paso 3)
     self.transient.set(key, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
     noteProbe(self, _mac(deviceId)); // 3332
     console.log('[JUMP] Conectando con un NEXO anónimo (de paso) para saber quién es');
-    var pl = ble.nativePlugin;
-    if (pl && typeof pl.connectToDevice === 'function') pl.connectToDevice({ deviceId: deviceId }).catch(function() {});
+    ble._linkPassWant(deviceId); // paso 3: se PIDE la conexión de paso; la abre el nativo (si cabe y nadie con prisa espera)
     return true;
   }
 
@@ -654,7 +653,7 @@ export class BleRelay {
     if (cAt && Date.now() - cAt < CONNECT_DEDUP_MS) return true;
     var isContact = self._isContact(nx);
     // 3033: un contacto con el Bluetooth en pausa (GATT roto, no_service repetido) tampoco se reconecta por aquí
-    if (isContact && typeof ble._btPaused === 'function' && ble._btPaused(nx)) return false;
+    if (isContact && typeof ble.btPaused === 'function' && ble.btPaused(nx)) return false;
     if (!isContact) {
       var t = self.transient.get(nx);
       if (t && Date.now() - t.since < 15000) return true; // conectando
@@ -662,7 +661,7 @@ export class BleRelay {
       if (!self._passOk(deviceId, nRec && nRec.rssi)) return false; // 3024
       if (t) self.transient.delete(nx);
       if (self.transient.size >= MAX_TRANSIENT) self._closeIdleTransient(true);
-      if (self.transient.size >= MAX_TRANSIENT || (typeof ble._linkRoom === 'function' && !ble._linkRoom({ hop: true }))) return false; // 3276: tope de enlaces
+      if (self.transient.size >= MAX_TRANSIENT) return false; // (el tope general de enlaces lo aplica el nativo: paso 3)
       // 3072: el intento se apunta solo si de verdad se conecta (antes, sin hueco, contaba igual y a la siguiente vuelta ese
       // teléfono quedaba castigado 1 min: el puente en cadena no llegaba al candidato bueno)
       if (!self._passTry(deviceId)) return false;
@@ -670,8 +669,8 @@ export class BleRelay {
     }
     self._connecting.set(nx, Date.now()); // #D1: marcar connect en vuelo (dedup); se reintenta pasada la ventana
     console.log('[JUMP] Conectando con ' + nx + (isContact ? '' : ' (no es contacto, de paso)'));
-    var pl = ble.nativePlugin;
-    if (pl && typeof pl.connectToDevice === 'function') pl.connectToDevice({ deviceId: deviceId }).catch(function() {});
+    // paso 3: un contacto se pide por su NEXO ID (el nativo lo llama si está cerca); quien no lo es, como conexión de paso por dirección
+    if (isContact) ble._wantLink(nx, { why: 'puente' }); else ble._linkPassWant(deviceId);
     return true;
   }
 
@@ -682,7 +681,7 @@ export class BleRelay {
   }
 
   _closeIdleTransient(force) {
-    var self = this, now = Date.now(), pl = self.ble && self.ble.nativePlugin;
+    var self = this, now = Date.now();
     var list = Array.from(self.transient.entries()).sort(function(a, b) { return a[1].lastUse - b[1].lastUse; });
     var cap = self._transientCap(), addOpen = !!(self.ble && now < (self.ble._visibleUntil || 0));
     list.forEach(function(e) {
@@ -714,14 +713,14 @@ export class BleRelay {
       self._closedT = self._closedT || new Map();
       self._closedT.set(_mac(t.deviceId), now); if (self._closedT.size > 100) self._closedT.delete(self._closedT.keys().next().value);
       console.log('[JUMP] Cierro conexión de paso con ' + nx + ' (sin uso)');
-      if (pl && typeof pl.disconnectDevice === 'function') pl.disconnectDevice({ deviceId: t.deviceId }).catch(function() {});
+      if (self.ble) self.ble._linkPassDrop(t.deviceId, 'de paso sin uso');
     });
   }
 
   // 3072 (puente en cadena): suelta la conexión de paso con un NEXO que no contestó (dormido) para que el hueco lo use el siguiente
   // candidato; no si algo de la cola va por él o si ya hace de puente
   releaseTransient(nx, why) {
-    var self = this, t = self.transient.get(nx), pl = self.ble && self.ble.nativePlugin;
+    var self = this, t = self.transient.get(nx);
     if (!t) return false;
     var busy = self.queue.some(function(q) { var r = self.routes.get(q.dst); return q.dst === nx || (r && r.via === nx); });
     try { var gw = self.ble && self.ble.net && self.ble.net.gw; if (gw && typeof gw.isBridge === 'function' && gw.isBridge(nx)) busy = true; } catch (e) {}
@@ -730,7 +729,7 @@ export class BleRelay {
     self._closedT = self._closedT || new Map();
     self._closedT.set(_mac(t.deviceId), Date.now()); if (self._closedT.size > 100) self._closedT.delete(self._closedT.keys().next().value);
     console.log('[JUMP] Cierro conexión de paso con ' + nx + (why ? ' (' + why + ')' : ''));
-    if (pl && typeof pl.disconnectDevice === 'function') pl.disconnectDevice({ deviceId: t.deviceId }).catch(function() {});
+    if (self.ble) self.ble._linkPassDrop(t.deviceId, why || 'de paso sin uso');
     return true;
   }
 

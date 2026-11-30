@@ -33,12 +33,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           var state = self._getDeviceState(deviceId);
           var isReady = state.state === BLE_STATES.READY_TO_CHAT || state.state === BLE_STATES.NOTIFICATIONS_READY;
           if (isReady) { self._resendPendingMessages(nx); }
-          else {
-            self._markPeerLost(nx);
-            if (state.state !== BLE_STATES.CONNECTING && state.state !== BLE_STATES.DISCOVERING_SERVICES) {
-              self._autoConnectGATT(deviceId, { name: contact.name, deviceUUID: nx }, { why: 'pendientes' });
-            }
-          }
+          else { self._markPeerLost(nx); self._wantLink(nx, { why: 'pendientes' }); }
         } else { self._markPeerLost(nx); self._autoScanForKnownContacts(); }
       }).catch(function(e) { console.warn('[BLEInterface] Error flush', nx, e.message); });
     });

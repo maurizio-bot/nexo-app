@@ -22,6 +22,7 @@ class LinkDialTest {
         "seen" -> f.seen(e.getString(1), e.getString(2), e.getInt(3), e.getBoolean(4), e.getLong(5))
         "sync" -> f.sync(ins(e.getJSONArray(1)), ins(e.getJSONArray(2)), e.getLong(3))
         "identified" -> f.identified(e.getString(1), e.getString(2), e.getLong(3))
+        "services" -> f.services(e.getString(1), e.getBoolean(2), e.getLong(3))
         "heard" -> { f.heard(e.getString(1), e.getString(2), e.getLong(3)); emptyList() }
         "lpIn" -> f.lpIn(e.getString(1), e.getString(2), e.getString(3), e.getBoolean(4), e.getLong(5))
         "lpAck" -> f.lpAck(e.getString(1), e.getString(2), e.getString(3), e.getBoolean(4), e.getLong(5))

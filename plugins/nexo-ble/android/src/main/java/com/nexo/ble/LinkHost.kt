@@ -46,6 +46,7 @@ object LinkHost {
     fun my(): String = core.my()
     fun sync(clients: List<LinkFsm.In>, servers: List<LinkFsm.In>, now: Long) = out(core.sync(clients, servers, now), now)
     fun identified(mac: String, nx: String, now: Long) = out(core.identified(mac, nx, now), now)
+    fun services(mac: String, ok: Boolean, now: Long) = out(core.services(mac, ok, now), now)
     fun seen(nx: String, mac: String, rssi: Int, coded: Boolean, now: Long) = out(core.seen(nx, mac, rssi, coded, now), now)
     fun heard(role: String, mac: String, now: Long) { core.heard(role, mac, now) }
     fun btOff(now: Long) = out(core.btOff(now), now)

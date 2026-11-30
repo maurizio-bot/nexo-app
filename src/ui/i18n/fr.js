@@ -572,6 +572,7 @@ export default {
   prof_net_off: "désactivé",
   est_open_chat: "Ouvrir la discussion",
   bt_off_hint: "Activez le Bluetooth pour communiquer avec les téléphones à proximité. Par internet, vous restez connecté.",
+  bt_frozen_note: "Son Bluetooth ne répond pas pour le moment. On réessaiera plus tard ; vos messages passent par un autre chemin ou attendent.",
   prof_net_ready: "prêt",
   prof_net_direct: " contact(s) en direct via Tor",
   prof_net_starting: "démarrage…",

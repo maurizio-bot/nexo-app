@@ -442,7 +442,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         if (links.values.any { it !== l && it.setUp && it.ok && live(it) && nxOf(it.mac) == nx }) return
         val what = if (l.setUp && l.ok) (if (now - l.okAt < LinkConf.SHORT_LIFE_MS) "vida_corta" else "caida")
             else if (l.role != 'c') return // el que abrió el otro y no llegó a listo: el intento era suyo
-            else if (!l.connected) "conexion" else if (l.noService) "sin_servicio" else "a_medias"
+            else if (l.noService) "sin_servicio" else if (!l.connected) "conexion" else "a_medias"
         out.add(Action.Note(nx, l.mac, what))
     }
 

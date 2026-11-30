@@ -111,7 +111,7 @@ export function baseTick(bi) {
   } catch (e) {}
 }
 
-var WHY = { repetido: 'repetido', tope: 'tope', zombi: 'medio muerto', app: 'la app', camara: 'cámara' }; // i18n-ok: texto para el desarrollador
+var WHY = { medio_muerto: 'medio muerto', app: 'la app', camara: 'cámara' }; // i18n-ok: texto para el desarrollador
 
 /** Líneas para el diagnóstico. `nameOf(nx)` da el nombre corto del contacto. */
 export function baseLines(nameOf) {

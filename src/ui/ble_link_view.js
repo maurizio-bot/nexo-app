@@ -15,6 +15,13 @@
  * el otro deja de contestar, corta los dos papeles y avisa aquí con el motivo (`lostWhy`). La app solo late (`linkBeat`, cada 5 s a la
  * vista) para que el nativo pueda decir a los demás que está despierta.
  *
+ * Paso 3: la app tampoco CONECTA ni CORTA. Antes lo hacía desde nueve sitios (al ver a alguien, al abrir un chat, al mandar, el puente,
+ * la cámara, su propio reintento…) y cortaba desde ocho, cada uno con su espera y sin saber de los demás. Ahora hay UNA entrada, y
+ * está aquí: la app dice a quién QUIERE enlazado y con cuánta prisa (`setLinkWants`, la lista entera cada vez que cambia), suelta
+ * (`dropLink`) y dice a quién reconoció en el escaneo (`linkSeen`); quién llama, cuándo, las esperas tras un fallo, el contacto
+ * «congelado» y el tope de enlaces los decide el nativo (LinkDial), que no se duerme con la app, y la app lo lee en la foto
+ * (`state` EN_PAUSA / CONGELADO, `frozenUntil`, `want`).
+ *
  * Lo que la vista hace con cada aviso:
  *  - un enlace pasa a listo → estado listo de esa dirección, su MTU, y UNA vez por vida del enlace («época» = enlace + desde cuándo):
  *    saludo, claves, lo pendiente (lo que antes hacía `onNotificationsEnabled`);
@@ -23,11 +30,20 @@
  */
 import { BLE_STATES, _getContactByDeviceId, _hasNativeMethod, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _safeNativeCall } from './ble_helpers.js';
 import { baseCut } from './ble_base.js';
+import { t } from './i18n.js';
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
 var BEAT_MS = 5000;       // latido al nativo mientras la app está a la vista (él da por dormida una app que lleva 15 s sin latir)
 var LOST_NOTE_MS = 5000;  // cuánto vale el motivo de una pérdida para el repaso que la aplica
+var WANT_GROUP_MS = 300;       // los cambios de deseos se juntan este rato antes de cruzar al nativo
+var WANT_REFRESH_MS = 120000;  // sin cambios se repite la lista cada 2 min (el nativo olvida los deseos de una app que lleva 10 min callada)
+var WANT_EXTRA_MS = 120000;    // un deseo suelto (solicitud a quien aún no es contacto) vale este rato
+var SEEN_TELL_MS = 1000;       // «lo vi» al nativo, como mucho una vez por segundo y dirección
+var ALIVE_TELL_MS = 30000;     // «se le oyó por otro camino», como mucho cada 30 s por contacto
+var LINK_PEND_MAX_MS = 30 * 60000; // 3284: lo mandado en esta sesión cuenta como «esperando» hasta 30 min sin confirmar
+/** Prioridades de un deseo (las mismas del nativo, LinkCap): ocupado > pendientes > chat abierto > cerca > de paso. */
+export var LINK_PRIO = { OCUPADO: 4, PENDIENTE: 3, CHAT: 2, CERCA: 1, PASO: 0 };
 // Lo que el nativo dice de una pérdida que decidió él, para el registro (lo lee el desarrollador en el diagnóstico)
 var LOST_TXT = { medio_muerto: 'medio muerto (no contesta la prueba de vida): el nativo lo cortó para rehacerlo', sin_respuesta: 'no contestó la primera prueba de vida: el nativo lo cortó', identidad: 'no probó ser de ese contacto: el enlace sigue, sin dueño' }; // i18n-ok: registro
 
@@ -64,6 +80,7 @@ export var BLE_LINK_VIEW_METHODS = {
     clearInterval(this._linkBeatT);
     this._linkBeatT = setInterval(function() { self._linkBeat(); }, BEAT_MS);
     this._linkBeat();
+    this._linkWantsSoon(); // paso 3: a quién quiero enlazado (el nativo llama; la app ya no)
   },
 
   /** Latido: «mi app está a la vista y su JS corre». Con la app oculta no se late: el nativo contesta a los demás `aw: 0`. */
@@ -116,7 +133,10 @@ export var BLE_LINK_VIEW_METHODS = {
       self._linkRttAt.set(nx, s.awakeAt);
       try { if (typeof window !== 'undefined' && window.nexoPerf) window.nexoPerf.record('rtt', s.rttMs); } catch (eP) {}
     }
-    if (!links.length) { this._linkView.delete(nx); this._linkRttAt.delete(nx); } else this._linkView.set(nx, s);
+    // paso 3: sin enlaces también se guarda la foto si el contacto está en espera o congelado: la leen `btPaused`, `btFrozen` y el chat
+    var waiting = s.state === 'EN_PAUSA' || s.state === 'CONGELADO';
+    if (!links.length && !waiting) { this._linkView.delete(nx); this._linkRttAt.delete(nx); } else this._linkView.set(nx, s);
+    if (!seeded || s.state === 'CONGELADO') this._linkFrozen(nx, s.state === 'CONGELADO' ? s : {});
     links.forEach(function(e) { if (e.state === 'LISTO') self._linkGain(e, nx, !!seeded); });
     if (!seeded) { clearTimeout(this._linkRecT); this._linkRecT = setTimeout(function() { self._linkReconcile(false); }, RECONCILE_MS); }
   },
@@ -139,9 +159,23 @@ export var BLE_LINK_VIEW_METHODS = {
     this._linkLostNote.set(nx, { why: why, t: Date.now() });
     if (this._linkLostNote.size > 100) this._linkLostNote.delete(this._linkLostNote.keys().next().value);
     console.warn('[BLEInterface] Enlace ' + nx + ' ' + (LOST_TXT[why] || why));
-    // Como el «zombi» de antes: síntoma para el diagnóstico automático, solo si es un CONTACTO (una conexión de paso que no contesta
-    // se suelta igual, pero no es un fallo que mandar al desarrollador) y solo cuando el enlace llegó a estar listo
-    if (why === 'medio_muerto' && isNx && _isBLEContact(nx)) _safeDispatchEvent('nexo:diag:symptom', { kind: 'zombi', info: String(nx) });
+    // Paso 3: un medio muerto suelto ya no es un síntoma (el nativo lo corta, espera y reintenta él). Lo que se cuenta al
+    // desarrollador es el CONGELADO (tres en 10 min: `_linkFrozen`), y es informativo: la máquina hizo lo que debía.
+    void isNx;
+  },
+
+  /** El nativo dejó a ese contacto CONGELADO (su radio acepta y su proceso no contesta, repetido): una vez por racha, una línea
+   *  discreta en su chat (P3 = A: sin marca ni ajuste) y el síntoma informativo «congelado» para el diagnóstico. */
+  _linkFrozen(nx, s) {
+    var until = Number(s.frozenUntil) || 0;
+    if (!until) { this._linkFrozenSeen.delete(nx); return; }
+    if (this._linkFrozenSeen.has(nx)) { this._linkFrozenSeen.set(nx, until); return; } // la misma racha (aunque se alargue): ya se dijo
+    this._linkFrozenSeen.set(nx, until);
+    if (this._linkFrozenSeen.size > 300) this._linkFrozenSeen.delete(this._linkFrozenSeen.keys().next().value);
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || !_isBLEContact(nx)) return;
+    console.warn('[BLEInterface] Bluetooth de ' + nx + ' congelado (' + (s.why || '?') + ', ' + (s.fails || 0) + ' fallos seguidos): no se le llama hasta ' + new Date(until).toLocaleTimeString() + ' salvo que dé señales de vida o se le abra a mano'); // i18n-ok: registro
+    _safeDispatchEvent('nexo:diag:symptom', { kind: 'congelado', info: String(nx) + ' ' + (s.why || '') });
+    _safeDispatchEvent('nexo:ble:frozen', { nexoId: nx, until: until, text: t('bt_frozen_note', 'Su Bluetooth no responde ahora. Se vuelve a intentar más tarde; tus mensajes siguen por otro camino o esperan.') });
   },
 
   _linkGain(e, nx, seeded) {
@@ -186,7 +220,6 @@ export var BLE_LINK_VIEW_METHODS = {
       setTimeout(function() { try { self._resendPendingMessages(peer); } catch (e4) {} }, seeded ? 0 : 500);
     } else if (seeded && typeof self._askWhoIs === 'function') self._askWhoIs(deviceId); // 3263: heredado sin saber de quién es
     else if (typeof self._linkReadyUnknown === 'function') self._linkReadyUnknown(deviceId); // 3012: «Agregar»: preguntar quién es YA
-    if (!seeded) self._lastPongTime.set(deviceId, now); // «última vez oído» de la app (para el tope y el desempate de repetidos)
   },
 
   _linkMtuSet(mac, mtu) {
@@ -212,10 +245,9 @@ export var BLE_LINK_VIEW_METHODS = {
         var nxG = _normId(self._macToNexoId.get(mac) || '') || ('a:' + mac), note = self._linkLostNote.get(nxG);
         var why = note && Date.now() - note.t < LOST_NOTE_MS ? note.why : '';
         console.log('[BLEInterface] Enlace ' + mac.slice(-4) + ': el nativo ya no lo tiene' + (why ? ' (' + why + ')' : ''));
-        if (why === 'medio_muerto') baseCut(self, deviceId, 'zombi');
+        if (why === 'medio_muerto') baseCut(self, deviceId, 'medio_muerto');
         self._onNativeDisconnected({ deviceId: deviceId, reason: why || 'vista' });
-        // la reconexión sigue siendo la de siempre hasta el paso 3 (un reconector único en el nativo)
-        if (why === 'medio_muerto' && typeof self._attemptAutoReconnect === 'function') setTimeout(function() { try { self._attemptAutoReconnect(deviceId); } catch (eR) {} }, 500);
+        // (paso 3: aquí la app reintentaba la conexión; ahora reconecta el nativo, con su memoria de fallos)
       }
       else { self.connectedDevices.delete(deviceId); self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED); }
     });
@@ -233,6 +265,7 @@ export var BLE_LINK_VIEW_METHODS = {
       var list = (res && res.contacts) || [];
       self._linkView.clear();
       list.forEach(function(s) { self._onContactLink(s, true); });
+      self._linkWantsSend(true); // paso 3: al arrancar y al volver, la lista entera otra vez (el proceso nativo puede ser nuevo)
       self._linkReconcile(true);
       // (3330: ya no hay enlaces «sin comprobar» al volver: el nativo no dejó de vigilarlos, y al pedir la foto repasa ya los callados)
       // 3332 (diagnóstico S24 24-11 17:23): con la foto ya entera, las conexiones de paso que resultan ser de un contacto con otro
@@ -245,9 +278,161 @@ export var BLE_LINK_VIEW_METHODS = {
     }).catch(function() { return false; });
   },
 
+  // ── paso 3: la entrada ÚNICA para pedir enlaces (declarativa) ──────────────────────────────────────────────────────────────
+
+  // ¿Ese contacto tiene algo esperando salir? (lo que ya se sabe sin leer historiales)
+  // 3284 (multitud.js --b-dormido): cuenta la bandeja, el calendario de toques y lo que se mandó en esta sesión y sigue sin confirmar
+  // (_msgDest + ackSystem.isDone: en memoria, sin leer historiales; se rehace como mucho cada 2 s).
+  _linkPendNow() {
+    var self = this, now = Date.now();
+    if (self._lpSet && now - (self._lpAt || 0) < 2000) return self._lpSet;
+    var set = new Set(), ack = self.ackSystem, first = self._lpFirst || (self._lpFirst = new Map());
+    try {
+      if (self._msgDest && ack && typeof ack.isDone === 'function') {
+        self._msgDest.forEach(function(nx, id) {
+          if (ack.isDone(id)) { first.delete(id); return; }
+          var t0 = first.get(id);
+          if (!t0) { t0 = now; first.set(id, t0); }
+          if (now - t0 < LINK_PEND_MAX_MS) set.add(_normId(nx));
+        });
+        if (first.size > 2500) Array.from(first.keys()).forEach(function(k) { if (!self._msgDest.has(k)) first.delete(k); });
+      }
+    } catch (e) {}
+    self._lpSet = set; self._lpAt = now;
+    return set;
+  },
+  _linkPending(nx) {
+    if (!nx) return false;
+    if (this._outboxNx && this._outboxNx.has(nx)) return true;
+    if (this._pendingWake && this._pendingWake.has(nx)) return true;
+    return this._linkPendNow().has(nx);
+  },
+
+  /** Un deseo tal como cruza al nativo: a quién, con cuánta prisa y por qué; `manual` = cuándo lo pidió el usuario a mano (Agregar,
+   *  abrir su chat): el nativo se salta su espera UNA vez por gesto; `alive` = cuándo se le oyó por otro camino (saca del congelado). */
+  _linkWantOf(nx, prio, why) {
+    return { nx: nx, prio: prio, why: why, manual: this._linkManualAt.get(nx) || 0, alive: this._linkAliveAt.get(nx) || 0 };
+  },
+
+  /** La lista ENTERA de a quién quiere la app enlazado por Bluetooth ahora. */
+  _linkWants() {
+    var self = this, out = [], seen = {}, now = Date.now();
+    if (self._cameraBlePaused || self.isDummyMode) return out; // con la cámara abierta no se quiere a nadie por Bluetooth (ble_camera_pause.js)
+    var active = _normId(self._activeChatDeviceId || '');
+    var callNx = (self.calls && self.calls.call) ? _normId(self.calls.call.peer || self.calls.call.nx || '') : '';
+    var contacts = [];
+    try { contacts = self.getBLEContacts() || []; } catch (e) {}
+    contacts.forEach(function(c) {
+      var nx = _normId(c && (c.nexoId || c.deviceUUID));
+      if (!/^nx[0-9a-z]{8}$/.test(nx) || seen[nx]) return;
+      seen[nx] = 1;
+      var dev = null, busy = nx === callNx;
+      if (!busy) { try { dev = self._bleReadyFor(nx); busy = !!dev && !!self._hasActiveFileTransfer(dev); } catch (e1) {} }
+      var pending = !busy && self._linkPending(nx);
+      if (busy) out.push(self._linkWantOf(nx, LINK_PRIO.OCUPADO, 'ocupado'));
+      else if (pending) out.push(self._linkWantOf(nx, LINK_PRIO.PENDIENTE, 'pendientes'));
+      else if (nx === active) out.push(self._linkWantOf(nx, LINK_PRIO.CHAT, 'chat'));
+      else out.push(self._linkWantOf(nx, LINK_PRIO.CERCA, 'cerca'));
+    });
+    // deseos sueltos con plazo: a quien aún no es contacto (una solicitud de «Agregar»)
+    self._linkExtra.forEach(function(e, nx) {
+      if (e.until <= now) { self._linkExtra.delete(nx); return; }
+      if (!seen[nx]) { seen[nx] = 1; out.push(self._linkWantOf(nx, e.prio, e.why)); }
+    });
+    // conexiones de paso que pide el puente (Jump, «quién es»): por dirección
+    self._linkPass.forEach(function(since, mac) { out.push(self._linkWantOf('a:' + mac, LINK_PRIO.PASO, 'paso')); });
+    return out;
+  },
+
+  /** Algo cambió (un chat abierto, un mensaje esperando, una transferencia…): la lista sale poco después, una sola vez. */
+  _linkWantsSoon(ms) {
+    var self = this;
+    if (self._linkWantsT) { if (ms !== 0) return; clearTimeout(self._linkWantsT); }
+    self._linkWantsT = setTimeout(function() { self._linkWantsT = null; self._linkWantsSend(false); }, ms === 0 ? 0 : (ms || WANT_GROUP_MS));
+  },
+  _linkWantsSend(force) {
+    var self = this;
+    if (!self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'setLinkWants')) return;
+    var list = self._linkWants(), until = Number(self._visibleUntil) || 0, now = Date.now();
+    var sig = JSON.stringify(list) + '|' + (until > now ? until : 0);
+    if (!force && sig === self._linkWantsSig && now - (self._linkWantsAt || 0) < WANT_REFRESH_MS) return;
+    self._linkWantsSig = sig; self._linkWantsAt = now;
+    _safeNativeCall(self.nativePlugin, 'setLinkWants', { wants: list, addOpenUntil: until }).catch(function() {});
+  },
+  /** Repaso (vigilante de la app): si algo cambió sin que nadie avisara, o toca repetirla. */
+  _linkWantsTick() { if (!this._linkWantsT) this._linkWantsSend(false); },
+
+  /**
+   * Quiero enlace con ese contacto. Es lo que queda de «conectar»: NO llama a nadie; apunta el deseo (y el gesto, si fue a mano) y
+   * el nativo llama si está cerca, respetando sus esperas y su tope. opts: { manual, why }.
+   */
+  _wantLink(nexoId, opts) {
+    var nx = _normId(nexoId || ''), o = opts || {};
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+    if (o.manual) { this._linkManualAt.set(nx, Date.now()); if (this._linkManualAt.size > 300) this._linkManualAt.delete(this._linkManualAt.keys().next().value); }
+    if (!_isBLEContact(nx)) this._linkExtra.set(nx, { prio: LINK_PRIO.PENDIENTE, why: o.why || 'solicitud', until: Date.now() + WANT_EXTRA_MS });
+    this._linkWantsSoon(o.manual ? 0 : WANT_GROUP_MS);
+  },
+  /** El puente pide (o deja de pedir) una conexión de paso con esa dirección. */
+  _linkPassWant(deviceId) {
+    var mac = _normMac(deviceId);
+    if (!/^[0-9a-f]{12}$/.test(mac) || this._linkPass.has(mac)) return;
+    this._linkPass.set(mac, Date.now());
+    this._linkWantsSoon(0);
+  },
+  _linkPassDrop(deviceId, why) {
+    var mac = _normMac(deviceId);
+    if (!/^[0-9a-f]{12}$/.test(mac)) return;
+    var had = this._linkPass.delete(mac);
+    // se suelta solo si para el nativo sigue siendo una conexión sin dueño: si resultó ser de un contacto, es SU enlace y lo
+    // llevan las reglas de siempre (un enlace por contacto, tope)
+    this.dropLink('a:' + mac, why || 'de paso sin uso');
+    if (had) this._linkWantsSoon();
+  },
+  /** Soltar a un contacto («nx…») o una conexión sin dueño («a:<dirección>»): el nativo corta sus dos papeles; no es un fallo. */
+  dropLink(nx, why) {
+    if (!nx || !this.nativePlugin || !_hasNativeMethod(this.nativePlugin, 'dropLink')) return;
+    _safeNativeCall(this.nativePlugin, 'dropLink', { nx: String(nx), why: String(why || '') }).catch(function() {});
+  },
+  /** Soltar lo que haya por esa DIRECCIÓN: de su contacto si la app sabe de quién es; si no, la conexión sin dueño. */
+  _dropLinkMac(deviceId, why) {
+    var mac = _normMac(deviceId), nx = _normId(this._macToNexoId.get(mac) || '');
+    this.dropLink(/^nx[0-9a-z]{8}$/.test(nx) ? nx : 'a:' + mac, why);
+    if (/^nx[0-9a-z]{8}$/.test(nx)) this.dropLink('a:' + mac, why); // por si el nativo aún no sabe de quién es
+  },
+  /** El escaneo reconoció a ese contacto en esa dirección: el nativo lo apunta como visto (cerca) y, si se le quiere, lo llama. */
+  _linkSeenTell(deviceId, nx, rssi, coded) {
+    if (!this.nativePlugin || !_hasNativeMethod(this.nativePlugin, 'linkSeen')) return;
+    var mac = _normMac(deviceId), id = _normId(nx), now = Date.now();
+    if (!/^[0-9a-f]{12}$/.test(mac) || !/^nx[0-9a-z]{8}$/.test(id)) return;
+    if (now - (this._linkSeenAt.get(mac) || 0) < SEEN_TELL_MS) return;
+    this._linkSeenAt.set(mac, now);
+    if (this._linkSeenAt.size > 400) this._linkSeenAt.delete(this._linkSeenAt.keys().next().value);
+    _safeNativeCall(this.nativePlugin, 'linkSeen', { deviceId: mac, nx: id, rssi: Number(rssi) || 0, coded: !!coded }).catch(function() {});
+  },
+  /** Se oyó a ese contacto por OTRO camino (internet, Wi-Fi): evidencia de vida. Si su Bluetooth estaba congelado, sale. */
+  _linkAlive(nexoId) {
+    var nx = _normId(nexoId || ''), s = this._linkView.get(nx), now = Date.now();
+    if (!s || s.state !== 'CONGELADO') return;
+    if (now - (this._linkAliveAt.get(nx) || 0) < ALIVE_TELL_MS) return;
+    this._linkAliveAt.set(nx, now);
+    if (this._linkAliveAt.size > 300) this._linkAliveAt.delete(this._linkAliveAt.keys().next().value);
+    this._linkWantsSoon();
+  },
+
   // ── lectura (§5.6): lo que el enrutado y el diagnóstico pueden preguntar por contacto ──
   linkSnap(nx) { return this._linkView.get(_normId(nx)) || null; },
-  btNear(nx) { var s = this.linkSnap(nx); return !!(s && (s.near || s.state !== 'SIN_ENLACE')); },
+  /** ¿Está cerca por Bluetooth? Con enlace (o intento) en marcha, o visto al escanear hace < 2 min (3084). */
+  btNear(nx) {
+    var s = this.linkSnap(nx);
+    if (s && s.state !== 'SIN_ENLACE' && s.state !== 'EN_PAUSA' && s.state !== 'CONGELADO') return true;
+    return !!(this.relay && typeof this.relay._seenRecently === 'function' && this.relay._seenRecently(_normId(nx), 120000));
+  },
+  /** ¿Bluetooth en espera con ese contacto? ms que faltan (0 = no): el nativo no le llama por un fallo reciente o por estar congelado. */
+  btPaused(nx) { var s = this.linkSnap(nx), u = s ? Math.max(Number(s.pausedUntil) || 0, Number(s.frozenUntil) || 0) : 0; return u > Date.now() ? u - Date.now() : 0; },
+  btFrozen(nx) { var s = this.linkSnap(nx); return !!(s && s.state === 'CONGELADO' && (Number(s.frozenUntil) || 0) > Date.now()); },
+  /** ¿El nativo sabe que la app quiere a ese contacto? (−1 = no) */
+  btWant(nx) { var s = this.linkSnap(nx); return s && typeof s.want === 'number' ? s.want : -1; },
   /** ¿La app del otro está despierta? true / false con enlace listo (lo dijo su última respuesta a la prueba de vida); null si no hay
    *  enlace listo. Un enlace listo con la app dormida NO se corta: lo que llega lo guarda y confirma su nativo. */
   btAwake(nx) { var s = this.linkSnap(nx); return s && s.state === 'LISTO' ? !!s.awake : null; },

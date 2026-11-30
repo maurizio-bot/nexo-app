@@ -187,6 +187,21 @@
    ]
   },
   {
+   "nombre": "D7b (S15) una conexión de paso que resulta ser de un contacto ya enlazado por otra dirección (que abrió ÉL): la app la suelta por su dirección y se corta esa, no el enlace bueno",
+   "my": "nxzzzzzzzz",
+   "azar": [0.5],
+   "pasos": [
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":1},{"nx":"a:aabbccddee02","prio":0}],1000,0],"out":["connect aabbccddee02 a:aabbccddee02 0"],"wake":3000},
+    {"ev":["sync",[],[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1100],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000001"],"wake":3000},
+    {"ev":["lpAck","aabbccddee01","00000001","ok",true,1200],"out":["emit nxbbbbbbbb"],"wake":3000},
+    {"ev":["sync",[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1500],"out":["emit a:aabbccddee02"],"wake":1900},
+    {"ev":["identified","aabbccddee02","nxbbbbbbbb",2000],"out":["emit a:aabbccddee02","emit nxbbbbbbbb","lp aabbccddee02 nxbbbbbbbb 00000002","cut aabbccddee02 repetido"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:aabbccddee01"}}},
+    {"ev":["drop","a:aabbccddee02","era un contacto ya enlazado",2010],"out":["emit a:aabbccddee02"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:aabbccddee01"}}},
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":1}],2020,0],"out":[],"wake":7000},
+    {"ev":["sync",[],[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],2100],"out":[],"wake":16200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:aabbccddee01","fails":0,"pausedUntil":0}}}
+   ]
+  },
+  {
    "nombre": "D8 (S10) el tope: 4 contactos «por estar cerca» y el quinto queda a demanda; con mensajes esperando entra; con los 6 llenos, quien tiene prisa desaloja al más callado; pasada la urgencia el repaso suelta los de sobra",
    "my": "nxaaaaaaaa",
    "azar": [0.5],
@@ -277,6 +292,48 @@
     {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],61100],"out":["emit nxbbbbbbbb"],"wake":73100},
     {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],61200],"out":["emit nxbbbbbbbb"],"wake":67200},
     {"ev":["sync",[],[],61400],"out":["emit nxbbbbbbbb"],"wake":69400,"snap":{"nxbbbbbbbb":{"state":"EN_PAUSA","ready":false,"near":true,"pausedUntil":69400,"frozenUntil":0,"why":"fallo","fails":4,"want":3}}}
+   ]
+  },
+  {
+   "nombre": "D17 (S17) el otro tiene la app cerrada sin servidor (sin servicio): al 4.º seguido, pausa de 30 s que se dobla (B16), y así se ve en la foto",
+   "my": "nxaaaaaaaa",
+   "azar": [0.5],
+   "pasos": [
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":1}],1000,0],"out":[],"wake":601001},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,1000],"out":["connect aabbccddee01 nxbbbbbbbb 0"],"wake":3000},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],1100],"out":["emit nxbbbbbbbb"],"wake":13100},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],1200],"out":["emit nxbbbbbbbb"],"wake":7200},
+    {"ev":["services","aabbccddee01",false,1300],"out":[],"wake":7200},
+    {"ev":["sync",[],[],1400],"out":["emit nxbbbbbbbb"],"wake":2400},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,41000],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":43000},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],41100],"out":["emit nxbbbbbbbb"],"wake":53100},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],41200],"out":["emit nxbbbbbbbb"],"wake":47200},
+    {"ev":["services","aabbccddee01",false,41300],"out":[],"wake":47200},
+    {"ev":["sync",[],[],41400],"out":["emit nxbbbbbbbb"],"wake":43400},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,81000],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":83000},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],81100],"out":["emit nxbbbbbbbb"],"wake":93100},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],81200],"out":["emit nxbbbbbbbb"],"wake":87200},
+    {"ev":["services","aabbccddee01",false,81300],"out":[],"wake":87200},
+    {"ev":["sync",[],[],81400],"out":["emit nxbbbbbbbb"],"wake":85400,"snap":{"nxbbbbbbbb":{"state":"EN_PAUSA","ready":false,"near":true,"pausedUntil":85400,"frozenUntil":0,"why":"fallo","fails":3,"want":1}}},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,121000],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":123000},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],121100],"out":["emit nxbbbbbbbb"],"wake":133100},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],121200],"out":["emit nxbbbbbbbb"],"wake":127200},
+    {"ev":["services","aabbccddee01",false,121300],"out":[],"wake":127200},
+    {"ev":["sync",[],[],121400],"out":["emit nxbbbbbbbb"],"wake":151400,"snap":{"nxbbbbbbbb":{"state":"EN_PAUSA","ready":false,"near":true,"pausedUntil":151400,"frozenUntil":0,"why":"sin_servicio","fails":4,"want":1}}},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,150000],"out":[],"wake":151400,"snap":{"nxbbbbbbbb":{"state":"EN_PAUSA","ready":false,"near":true,"pausedUntil":151400,"frozenUntil":0,"why":"sin_servicio","fails":4,"want":1}}},
+    {"ev":["tick",151399],"out":[],"wake":151400},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,151400],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":153400,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"near":true,"pausedUntil":0,"frozenUntil":0,"why":"","fails":4,"want":1}}}
+   ]
+  },
+  {
+   "nombre": "D18 (S6) solo se llama a quien está CERCA: visto hace más de 2 min no se le intenta por mucho que se le quiera; en cuanto se le vuelve a ver, sí",
+   "my": "nxaaaaaaaa",
+   "azar": [0.5],
+   "pasos": [
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,1000],"out":[],"wake":0},
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":3}],130000,0],"out":[],"wake":730001,"snap":{"nxbbbbbbbb":{"near":false,"state":"SIN_ENLACE"}}},
+    {"ev":["tick",140000],"out":[],"wake":730001},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,150000],"out":["connect aabbccddee01 nxbbbbbbbb 0"],"wake":152000,"snap":{"nxbbbbbbbb":{"near":true}}}
    ]
   },
   {

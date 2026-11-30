@@ -334,6 +334,7 @@ export const BLE_SEND_METHODS = {
           self._pendingMessageQueue.set('nx:' + uuid, q0);
           console.log('[BLEInterface] sendChatMessage: contacto aún no visto, en cola hasta encontrarlo', uuid);
           self._markPeerLost(uuid);
+          self._wantLink(uuid, { why: 'pendientes' });
           return;
         }
 
@@ -388,15 +389,10 @@ export const BLE_SEND_METHODS = {
         self._markPeerLost(uuid);
         // v6.4.0: sin enlace directo: buscar camino por otros teléfonos NEXO (Jump bajo demanda)
         if (self.relay) self.relay.discover(uuid);
-        // 3033: con el Bluetooth en pausa (GATT roto) no se fuerza la conexión: el texto espera por internet/Wi-Fi/Jump
-        // 3072: ni un destino «net:»/«lan:» (no es un Bluetooth; el nativo lo veía como «netnx…» y no hacía nada)
-        // 3084: ni a quien no está cerca por Bluetooth (no visto hace poco): el texto va por internet/Wi-Fi/Jump o espera a verlo
-        if (!isConnecting && !_isPathDev(deviceId) && typeof self._btNearby === 'function' && !self._btNearby(uuid)) self._btFarSkip(uuid, 'al mandar');
-        else if (!isConnecting && !_isPathDev(deviceId) && !(typeof self._btPaused === 'function' && self._btPaused(uuid)) && self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'connectToDevice')) {
-          console.log('[BLEInterface] sendChatMessage: forcing connectToDevice for', deviceId);
-          try { self._linkRoom({ nx: uuid, why: 'pendientes' }); } catch (eL) {} // 3276: un mensaje que sale hace sitio si los enlaces están llenos
-          _safeNativeCall(self.nativePlugin, 'connectToDevice', { deviceId: deviceId }).catch(function() {});
-        }
+        // Fase 2 de Bluetooth, paso 3: aquí se forzaba la conexión Bluetooth (con sus excepciones: en pausa, lejos, destino net:/lan:).
+        // Ahora el mensaje que espera es un DESEO con prisa: el nativo llama si el contacto está cerca, hace sitio si los enlaces
+        // están llenos y respeta sus esperas (ble_link_view.js `_wantLink`).
+        self._wantLink(uuid, { why: 'pendientes' });
       } catch (fatal) { reject(fatal); }
     });
   },
@@ -413,7 +409,7 @@ export const BLE_SEND_METHODS = {
       var yo = !!(net && net.online && net.online()), gw = !!(net && net.gwOnly && net.gwOnly());
       var hechos = {
         lan: !!(lan && lan.canReach && lan.canReach(uuid)),
-        cerca: !!(typeof this._btNearby === 'function' && this._btNearby(uuid)),
+        cerca: !!(typeof this.btNear === 'function' && this.btNear(uuid)),
         yoNet: yo && !gw, gw: gw,
         elNet: !!(net && net.canReach && net.canReach(uuid)),
         buzon: !!(net && net.mailboxOk && net.mailboxOk(uuid)),

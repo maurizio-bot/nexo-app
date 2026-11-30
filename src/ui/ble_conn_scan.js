@@ -1,5 +1,5 @@
 import { baseCut } from './ble_base.js';
-import { _hasNativeMethod, _safeNativeCall, _scanWindowFullAt, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, BLE_STATES, _showToast, _niceName, _isPathDev } from './ble_helpers.js';
+import { _hasNativeMethod, _safeNativeCall, _scanWindowFullAt, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, _showToast, _niceName } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { nearNote } from './find_near.js';
 // Métodos de BLE_CONNECTION_METHODS: búsqueda de contactos conocidos, ventanas de escaneo, teléfonos encontrados y conexión GATT automática.
@@ -179,25 +179,9 @@ export const BLE_CONN_SCAN = {
         this.renderContactsList();
         this.renderOnlineStrip();
       }
-      var state = this._getDeviceState(deviceId);
-      // 3019 (diagnóstico S24 del dueño 12-11, vivo nx09acdb61): si ya hay un enlace LISTO y sano con este contacto por OTRA
-      // dirección (Android usa una para anunciarse y otra para conectarse), no se abre un segundo: el limpiador de enlaces
-      // repetidos lo cerraba al minuto y el escaneo lo volvía a abrir (conectar/cerrar cada ~60 s). Sí se abre si el que hay
-      // va al mínimo (MTU 23: el nuevo puede ser mejor) o si esta dirección se acaba de cerrar por repetida.
-      // 3167b: ni si el OTRO acaba de cortar este enlace (su desempate, 3027): reabrirlo solo daba otro corte (abrir/cerrar cada ~60 s)
-      var readyOther = (typeof this._bleReadyFor === 'function') ? this._bleReadyFor(nx) : null;
-      var readyMtu = readyOther ? ((this._mtuByDevice && this._mtuByDevice.get(readyOther)) || 185) : 0;
-      var dupCooling = !!(this._dupClosedUntil && (this._dupClosedUntil.get(nd) || 0) > Date.now()) || !!(this._peerCutUntil && (this._peerCutUntil.get(nd) || 0) > Date.now());
-      var haveGoodLink = !!readyOther && readyOther !== nd && readyMtu > 23;
-      // 3327: ya no se frena el enlace nuevo de cliente del NEXO ID mayor (3257): el menor, que decide los repetidos, se queda con el
-      // más reciente, así que el nuevo no se cierra; y es lo que saca al mayor de un enlace de servidor viejo tras volver la app.
-      // v6.1.6: también desde ERROR (p.ej. se conectó cuando el otro tenía la app cerrada)
-      // 3168 (APK 3078 parada en radiollamada L): el enfriamiento solo frena si de verdad QUEDA otro enlace listo con el contacto; si
-      // se cayeron los dos a la vez (el primero aún veía al otro «listo»), esta dirección tiene que poder reabrirse ya
-      var cooling = dupCooling && !!readyOther && readyOther !== nd;
-      if ((state.state === BLE_STATES.DISCONNECTED || state.state === BLE_STATES.ERROR) && !haveGoodLink && !cooling) {
-        this._autoConnectGATT(deviceId, device);
-      }
+      // Fase 2 de Bluetooth, paso 3: aquí la app decidía si conectaba con el contacto recién visto (¿ya hay otro enlace bueno?, ¿se
+      // acaba de cerrar por repetido?, ¿lo cortó el otro?…). Ya no decide: el nativo sabe que se le quiere (lista de deseos) y que
+      // está cerca (`linkSeen`, en ble_native_events `_onScanFound`), y llama él con UNA regla.
       return;
     }
     var existing = this.foundDevices.get(nx);
@@ -260,7 +244,9 @@ export const BLE_CONN_SCAN = {
         _saveBLEContacts(contacts);
       }
     }
-    this._autoConnectGATT(device.id || deviceId, device, { manual: true }); // «Agregar» es intención del usuario → ignora la pausa Bluetooth
+    // «Agregar» es intención del usuario: deseo «a mano» (el nativo hace un intento ya, aunque el contacto estuviera en espera)
+    this._linkSeenTell(device.id || deviceId, nexoId, device.rssi, false);
+    this._wantLink(nexoId, { manual: true, why: 'agregar' });
     // Ronda 2764: si ya estaba conectado, su kx (clave y nombre del teléfono) no se repetía: se le pide
     if (typeof this._sendKx === 'function' && device.id && !/^(lan|net)/i.test(String(device.id))) { var selfK = this; setTimeout(function() { selfK._sendKx(device.id, true, true); }, 800); }
     this.foundDevices.delete(deviceId);
@@ -270,124 +256,16 @@ export const BLE_CONN_SCAN = {
     this.togglePanel();
   },
 
-  // 3033: NEXO ID con el que se guarda la pausa de Bluetooth de una dirección/contacto
-  _btPauseKey(deviceId, device) {
-    var nx = (device && (device.deviceUUID || device.nexoId)) || '';
-    if (!nx && deviceId && this._macToNexoId) nx = this._macToNexoId.get(_normMac(deviceId)) || '';
-    return _normId(nx || deviceId);
-  },
-  // 3033: ¿Bluetooth en pausa con este contacto (no_service repetido)? Lo consultan también Jump y los envíos
-  _btPaused(nxOrDevice) {
-    if (!this._bleCooldownUntil || !nxOrDevice) return 0;
-    var k = /^nx/i.test(String(nxOrDevice)) ? _normId(nxOrDevice) : this._btPauseKey(nxOrDevice, null);
-    var cd = this._bleCooldownUntil.get(k) || 0;
-    return cd > Date.now() ? cd - Date.now() : 0;
-  },
-
-  // 3084 (dueño 14-11: «si un contacto no está al alcance del Bluetooth ni siquiera debería intentarlo; siempre primero las vías
-  // más rápidas»; diagnóstico S24 08:06: al volver la app se pedía conectar por Bluetooth a los 15 contactos con algo pendiente, por
-  // su dirección guardada, sin haberlos visto: cada intento ocupa la cola de conexiones de Android unos segundos y retrasa las de
-  // verdad). Cerca = enlace listo, visto al escanear hace < 2 min, o enlace caído hace < 1 min (sigue al lado: reconexión rápida).
-  // Si no, no se intenta: lo suyo va por internet/Wi-Fi o espera, y en cuanto el escaneo lo vea se conecta solo (onDeviceFound).
-  _btNearby(nx) {
-    nx = _normId(nx);
-    if (!/^nx[0-9a-z]{8}$/.test(nx)) return true;   // un NEXO sin identificar (de paso): lo decide Jump
-    if (typeof this._bleReadyFor === 'function' && this._bleReadyFor(nx)) return true;
-    if (this.relay && typeof this.relay._seenRecently === 'function' && this.relay._seenRecently(nx, 120000)) return true;
-    var lost = this._linkLostAt && this._linkLostAt.get(nx);
-    return !!(lost && Date.now() - lost < 60000);
-  },
-  _btFarSkip(nx, why) {
-    nx = _normId(nx);
-    this._btFarLogAt = this._btFarLogAt || new Map();
-    var now = Date.now();
-    if (now - (this._btFarLogAt.get(nx) || 0) < 300000) return;
-    this._btFarLogAt.set(nx, now);
-    if (this._btFarLogAt.size > 300) this._btFarLogAt.delete(this._btFarLogAt.keys().next().value);
-    console.log('[BLEInterface] ' + nx + ': no está cerca por Bluetooth (no visto en 2 min): no intento conectar (' + why + '); va por internet/Wi-Fi o espera a verlo'); // i18n-ok: registro para el diagnóstico
-  },
-
-  _autoConnectGATT(deviceId, device, opts) {
-    var self = this;
-    if (!self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'connectToDevice')) return Promise.resolve();
-    if (!deviceId) return Promise.resolve();
-    // 3084: no a quien no está cerca (salvo el «Agregar» del usuario, que es intención explícita)
-    if (!(opts && opts.manual) && !_isPathDev(deviceId)) {
-      var nxNear = self._btPauseKey(deviceId, device);
-      if (nxNear && !self._btNearby(nxNear)) { self._btFarSkip(nxNear, (opts && opts.why) || 'reconexión'); return Promise.resolve(); }
-    }
-    // 3075 (diagnóstico S24 14-11 19:14): un camino guardado de internet / Wi-Fi local / Wi-Fi Direct («net:nx…», «lan:nx…»,
-    // «wd:nx…») NO es una dirección Bluetooth: pedir al nativo conectar ahí dejaba un enlace fantasma «conectando» y, con el
-    // realme, un «zombi» falso (pings a un Bluetooth que no existe). Esos caminos los lleva su propia capa; aquí no se toca nada.
-    if (_isPathDev(deviceId)) return Promise.resolve();
-    // #87 / A2 (análisis 02-11, batería): si este contacto está en PAUSA de Bluetooth (no_service repetido → backoff),
-    // NO auto-reconectar aunque el escaneo lo vea o un mensaje lo quiera enviar. Era la OTRA puerta por la que se saltaba
-    // el backoff y se volvía a martillar la radio (los «627 despertares» del diagnóstico del Vivo). El tick de re-búsqueda
-    // ya respetaba la pausa; ahora también la auto-conexión por resultado de escaneo/reconexión/cámara. Mientras tanto el
-    // contacto sigue llegando por internet/Wi-Fi/Jump (la pausa es SOLO del Bluetooth). Una conexión MANUAL del usuario
-    // (opts.manual, p.ej. tocar «Agregar») SÍ pasa, porque es intención explícita.
-    if (!(opts && opts.manual) && self._bleCooldownUntil) {
-      // 3033 (diagnóstico S24 12-11 22:25, Motorola con el GATT roto: «pauso Bluetooth 600 s» y aun así conectar/cortar cada
-      // 1–3 s, 21 veces): el resultado de escaneo trae el contacto en nexoId (no en deviceUUID) y se buscaba la pausa por la
-      // DIRECCIÓN → nunca la encontraba y volvía a conectar. Ahora se busca por su NEXO ID venga como venga.
-      var nxCd = self._btPauseKey(deviceId, device);
-      var cd = self._bleCooldownUntil.get(nxCd) || 0;
-      if (cd > Date.now()) { console.log('[BLEInterface] Auto-conexion omitida: ' + nxCd + ' en pausa Bluetooth (no_service), ' + Math.round((cd - Date.now()) / 1000) + ' s'); return Promise.resolve(); }
-    }
-    var state = self._getDeviceState(deviceId);
-    if (state.state === BLE_STATES.CONNECTING && state.timestamp && (Date.now() - state.timestamp > 8000)) {
-      // Un «conectando» que lleva más de 8 s sin llegar a listo (el intento se quedó a medias, o el otro no pasa la verificación):
-      // se suelta y se vuelve a intentar con la espera de siempre. (Antes esto pasaba por la rutina del «zombi», que ya no existe:
-      // el enlace medio muerto lo corta el nativo; aquí nunca hubo un enlace listo.)
-      console.log('[BLEInterface] ' + _normMac(deviceId).slice(-4) + ' lleva más de 8 s conectando: lo suelto y reintento');
-      self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
-      self.connectedDevices.delete(deviceId);
-      var again = function() { setTimeout(function() { self._attemptAutoReconnect(deviceId); }, 500); };
-      if (_hasNativeMethod(self.nativePlugin, 'disconnectDevice')) _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: deviceId }).catch(function() {}).then(again);
-      else again();
-      return Promise.resolve();
-    }
-    if (state.state === BLE_STATES.READY_TO_CHAT || state.state === BLE_STATES.NOTIFICATIONS_READY || state.state === BLE_STATES.CONNECTING) return Promise.resolve();
-    if (!self._linkGo(deviceId, device, opts)) return Promise.resolve(); // 3276 (fase 4): tope de enlaces y prioridades; 3284: paso libre en la cola (ble_linkmgr)
-    self._setDeviceState(deviceId, BLE_STATES.CONNECTING, { direction: 'outgoing', role: 'client', auto: true });
-    self.connectedDevices.set(deviceId, { id: deviceId, name: (device && device.name) || '', direction: 'outgoing', servicesReady: false, deviceUUID: device && device.deviceUUID });
-    var connTarget = deviceId;
-    var normTarget = _normMac(deviceId);
-    if (!/^[0-9a-f]{12}$/.test(normTarget)) {
-      var mapped = self._nexoIdToMac.get(_normId(deviceId));
-      if (mapped) connTarget = mapped;
-    }
-    return _safeNativeCall(self.nativePlugin, 'connectToDevice', { deviceId: connTarget })
-      .then(function(result) {
-        if (result && (result.connected || result.alreadyConnected)) {
-          return self._waitForReadyToChat(deviceId, 8000).then(function() {});
-        } else {
-          self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
-        }
-      })
-      .catch(function(e) {
-        self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
-      });
-  },
+  // Fase 2 de Bluetooth, paso 3: aquí estaban la pausa por «sin servicio», el «¿está cerca?» y la conexión automática de la app (con
+  // su tope y su reintento). Lo que queda de «conectar» es pedir: `_wantLink` (ble_link_view.js); la pausa y la cercanía se LEEN de
+  // la foto del nativo (`btPaused`, `btNear`).
 
   disconnect(deviceId) {
     var self = this;
-    if (self.isDummyMode) return Promise.resolve();
-    if (!deviceId) return Promise.resolve();
-    var bt = self._backoffTimers.get(deviceId);
-    if (bt) { clearTimeout(bt); self._backoffTimers.delete(deviceId); }
-    self._reconnectAttempts.delete(deviceId);
-    if (_hasNativeMethod(self.nativePlugin, 'disconnectDevice')) {
-      baseCut(self, deviceId, 'app');
-      return _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: deviceId })
-        .then(function() {
-          if (self._activeChatDeviceId) {
-            self._activeChatDeviceId = null;
-            self._activeChatDeviceIdNative = null;
-            self.updateBadge();
-          }
-        }).catch(function() {});
-    }
+    if (self.isDummyMode || !deviceId) return Promise.resolve();
+    baseCut(self, deviceId, 'app');
+    self._dropLinkMac(deviceId, 'la app'); // paso 3: se suelta; el nativo corta los dos papeles
+    if (self._activeChatDeviceId) { self._activeChatDeviceId = null; self._activeChatDeviceIdNative = null; self.updateBadge(); }
     return Promise.resolve();
   },
 };

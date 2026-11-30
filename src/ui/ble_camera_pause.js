@@ -13,6 +13,7 @@ export const BLE_CAMERA_METHODS = {
     console.log('[BLEInterface] pauseBLEForCamera');
     self._cameraBlePaused = true;
     self._cameraBlePausedDevices = [];
+    try { self._linkWantsSoon(0); } catch (eW) {} // paso 3: con la cámara abierta no se quiere a nadie por Bluetooth
     self._cameraBleWasAdvertising = self.isAdvertising;
 
     // Detener scan
@@ -29,10 +30,9 @@ export const BLE_CAMERA_METHODS = {
         deviceUUID: device.deviceUUID || self._macToNexoId.get(_normMac(deviceId)),
         name: device.name
       });
-      if (self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'disconnectDevice')) {
-        baseCut(self, deviceId, 'camara');
-        _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: deviceId }).catch(function() {});
-      }
+      // paso 3: se suelta (el nativo corta los dos papeles; no es un fallo) y, con la cámara abierta, la lista de deseos queda vacía
+      baseCut(self, deviceId, 'camara');
+      self._dropLinkMac(deviceId, 'camara');
       self.connectedDevices.delete(deviceId);
       self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
     });
@@ -51,6 +51,7 @@ export const BLE_CAMERA_METHODS = {
     console.log('[BLEInterface] resumeBLEAfterCamera — reconectando', self._cameraBlePausedDevices.length, 'dispositivos');
 
     self._cameraBlePaused = false;
+    try { self._linkWantsSoon(0); } catch (eW) {}
 
     // Notificar a todos los waiters
     var waiters = self._cameraBleResumeWaiters.slice();
@@ -72,13 +73,9 @@ export const BLE_CAMERA_METHODS = {
     var reconnectPromises = devices.map(function(d) {
       return new Promise(function(resolve) {
         setTimeout(function() {
-          if (d.deviceId) {
-            self._autoConnectGATT(d.deviceId, { name: d.name, deviceUUID: d.deviceUUID })
-              .then(function() { resolve(); })
-              .catch(function() { resolve(); });
-          } else {
-            resolve();
-          }
+          // paso 3: se vuelve a querer a quien estaba enlazado, «a mano» (un intento ya, sin esperar el rato de «lo soltamos nosotros»)
+          if (d.deviceUUID) self._wantLink(d.deviceUUID, { manual: true, why: 'vuelta de la cámara' });
+          resolve();
         }, 300 + Math.random() * 400);
       });
     });

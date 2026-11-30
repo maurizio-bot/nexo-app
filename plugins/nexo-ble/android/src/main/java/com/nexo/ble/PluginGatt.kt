@@ -203,6 +203,8 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
 }
 
 private fun NexoBlePlugin.closeClientWithoutService(gatt: BluetoothGatt, macNorm: String, address: String) {
+    // paso 3: la máquina apunta este fallo como «sin servicio» (pausa B16: al 4.º seguido, 30 s doblando), no como un fallo cualquiera
+    if (!closedMode) try { LinkHost.services(macNorm, false, linkNow()) } catch (e: Throwable) { }
     try { gatt.disconnect(); gatt.close() } catch (e: Exception) { }
     gattClients.remove(macNorm)
     clientRxCharacteristics.remove(macNorm)

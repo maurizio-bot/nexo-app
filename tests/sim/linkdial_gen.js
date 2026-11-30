@@ -135,6 +135,16 @@ caso('D7 (S7/S14/S15) un enlace por contacto: con dos direcciones se queda el qu
   [['lpAck', MC, '00000003', 'ok', true, 2100], {}],
   [['identified', MD, C, 3000], {}],
 ]);
+caso('D7b (S15) una conexión de paso que resulta ser de un contacto ya enlazado por otra dirección (que abrió ÉL): la app la suelta por su dirección y se corta esa, no el enlace bueno', MAYOR, [0.5], [
+  [['setWants', 'app', [want(B, 1), want('a:' + MB2, 0)], 1000, 0], {}],
+  [['sync', [], [up(MB, B)], 1100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1200], {}],
+  [['sync', [up(MB2, '')], [up(MB, B)], 1500], {}],
+  [['identified', MB2, B, 2000], { [B]: ['state', 'link'] }],
+  [['drop', 'a:' + MB2, 'era un contacto ya enlazado', 2010], { [B]: ['state', 'link'] }],
+  [['setWants', 'app', [want(B, 1)], 2020, 0], {}],
+  [['sync', [], [up(MB, B)], 2100], { [B]: ['state', 'link', 'fails', 'pausedUntil'] }],
+]);
 (function () {
   const macs = ['bb0000000001', 'bb0000000002', 'bb0000000003', 'bb0000000004', 'bb0000000005', 'bb0000000006'];
   const nxs = ['nxc0000001', 'nxc0000002', 'nxc0000003', 'nxc0000004', 'nxc0000005', 'nxc0000006'];
@@ -207,6 +217,28 @@ caso('D10 soltar (cámara, de paso sin uso): se cortan sus enlaces, no es un fal
   }
   caso('D11 fallos seguidos al conectar (el enlace se cae a medias): la espera crece con cada uno (Full Jitter, tope 60 s con prisa) y el contacto queda EN_PAUSA entre intentos', YO, [0.5], pasos);
 })();
+(function () {
+  const pasos = [[['setWants', 'app', [want(B, 1)], 1000, 0], {}]];
+  let t = 1000;
+  for (let i = 0; i < 4; i++) {
+    pasos.push([['seen', B, MB, -60, false, t], {}]);
+    pasos.push([['sync', [dialing(MB, B)], [], t + 100], {}]);
+    pasos.push([['sync', [conn(MB, B)], [], t + 200], {}]);
+    pasos.push([['services', MB, false, t + 300], {}]);
+    pasos.push([['sync', [], [], t + 400], i >= 2 ? { [B]: F } : {}]);
+    t += 40000;
+  }
+  pasos.push([['seen', B, MB, -60, false, 150000], { [B]: F }]);
+  pasos.push([['tick', 151399], {}]);
+  pasos.push([['seen', B, MB, -60, false, 151400], { [B]: F }]);
+  caso('D17 (S17) el otro tiene la app cerrada sin servidor (sin servicio): al 4.º seguido, pausa de 30 s que se dobla (B16), y así se ve en la foto', YO, [0.5], pasos);
+})();
+caso('D18 (S6) solo se llama a quien está CERCA: visto hace más de 2 min no se le intenta por mucho que se le quiera; en cuanto se le vuelve a ver, sí', YO, [0.5], [
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['setWants', 'app', [want(B, 3)], 130000, 0], { [B]: ['near', 'state'] }],
+  [['tick', 140000], {}],
+  [['seen', B, MB, -60, false, 150000], { [B]: ['near'] }],
+]);
 caso('D12 los deseos de la app caducan a los 10 min sin renovarse (app congelada); los de la bandeja nativa siguen', YO, [0.5], [
   [['setWants', 'app', [want(B, 1)], 1000, 0], {}],
   [['setWants', 'tray', [want(C, 3)], 1000, 0], {}],

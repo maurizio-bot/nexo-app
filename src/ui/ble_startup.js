@@ -166,10 +166,7 @@ export const bleStartup = {
   _notifyPeerReady(deviceId, nexoId) {
     if (!deviceId || !nexoId) return;
     this._lostPeers.delete(_normId(nexoId));
-    // #87: el contacto conectó bien → se olvida la racha de no_service y la pausa de Bluetooth
-    this._noServiceStreak.delete(_normId(nexoId));
-    this._noServiceLast.delete(_normId(nexoId));
-    this._bleCooldownUntil.delete(_normId(nexoId));
+    // (paso 3: la racha de «sin servicio» y la pausa de Bluetooth las lleva el nativo: LinkMemory)
     var ndPeer = _normMac(deviceId);
     if (!this._macToNexoId.get(ndPeer)) this._macToNexoId.set(ndPeer, _normId(nexoId));
     this._sendKx(deviceId, false);

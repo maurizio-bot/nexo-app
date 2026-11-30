@@ -24,7 +24,6 @@ import { BLE_LINK_METHODS } from './ble_links.js';
 import { BLE_CONTACT_METHODS } from './ble_contacts.js';
 import { BLE_OUTBOX_METHODS } from './ble_outbox.js'; // 3268: bandeja de salida nativa (fase 3)
 import { BLE_LINK_VIEW_METHODS, LinkIdMap } from './ble_link_view.js'; // fase 2 de Bluetooth, paso 1: el estado por contacto lo da el nativo
-import { BLE_LINKMGR_METHODS } from './ble_linkmgr.js'; // 3276: gestor de enlaces con tope y prioridades (fase 4)
 import { BLE_UI_METHODS } from './ble_ui.js';
 import { BLE_PRIVACY_METHODS } from './ble_privacy.js';
 import { bleStartup } from './ble_startup.js';
@@ -104,6 +103,8 @@ export class BLEInterface {
     this._linkOwner = new Map();  // paso 2: dirección -> contacto con el que la app la dio por lista ('' = sin identificar)
     this._linkIdFail = new Map(); // paso 2: dirección -> contacto que ese enlace decía ser y no probó (mientras lo diga el nativo)
     this._linkLostSeen = new Map(); // paso 2: contacto -> hora de la última pérdida ya atendida (una vez por pérdida)
+    // paso 3 (ble_link_view.js): la entrada única de deseos de enlace
+    this._linkManualAt = new Map(); this._linkAliveAt = new Map(); this._linkExtra = new Map(); this._linkPass = new Map(); this._linkSeenAt = new Map(); this._linkFrozenSeen = new Map();
     this._linkLostNote = new Map(); // paso 2: contacto -> { por qué, cuándo } de la pérdida que el repaso tiene que aplicar
     this._linkRttAt = new Map();  // paso 2: contacto -> hora de la última ida y vuelta ya apuntada en las medidas
     this._bleDeadUntil = new Map(); // #dueño 04-11: MAC BT -> hasta cuándo se considera muerta (soltó un mensaje) y se salta a internet
@@ -115,10 +116,6 @@ export class BLEInterface {
     // Build 2960: dedup de enlaces Bluetooth repetidos al mismo NEXO (fase «conectar»). El barrido corre en el ciclo del
     // supervisor; con freno para no cerrar en un traspaso momentáneo (los duplicados deben coexistir _dupDebounceMs) y
     // enfriamiento por MAC para no cerrar-y-reabrir. Nunca cierra un enlace en transferencia ni el del chat activo.
-    this._dupSeenSince = new Map();        // nexoId -> cuándo se vieron por primera vez ≥2 enlaces listos
-    this._dupClosedUntil = new Map();      // MAC -> hasta cuándo no reintentar cerrarla
-    this._dupDebounceMs = 12000;           // los duplicados deben coexistir este tiempo antes de cerrar (> un traspaso)
-    this._dupCloseCooldownMs = 60000;      // tras cerrar una MAC, no reintentar por un rato (ya está desconectada)
     this._pendingMessageQueue = new Map();
     this._readyResolvers = new Map();
     this.ackSystem = null;
@@ -148,7 +145,7 @@ export class BLEInterface {
     // Fase 2 de Bluetooth, paso 2: aquí estaba el vigilante de pings de la app (pings pendientes, cuenta de fallos, plazos). Ya no
     // existe: la prueba de vida de cada enlace la hace el nativo (LinkFsm + LinkLp) y la app la lee en ble_link_view.js.
     // Lo que queda es «la última vez que la app oyó algo por cada enlace» (para el tope de enlaces y el desempate de repetidos).
-    this._lastPongTime = new MacMap(); // fase 2, paso 0: clave siempre normalizada
+    this._heardAt = new MacMap(); // última vez que la app recibió algo por cada camino (la usa ble_ack.hasActiveTransfer; la vida del enlace es del nativo)
     // Ronda 2814 (#87): throttle del auto-escaneo (NO el del usuario). Android deja de dar resultados con >5 escaneos
     // en 30 s; con un enlace flojo que se corta y reconecta en bucle se lanzaban escaneos en ráfaga y lo saturaban
     // (scan lento). Mínimo 8 s entre auto-escaneos → como mucho ~4 en 30 s.
@@ -174,8 +171,6 @@ export class BLEInterface {
     this._scanUnsupported = false; // error 4: este equipo no puede escanear como se pidió
     this._supervisorTimer = null;
     this._supervisorIntervalMs = 6000;
-    this._backoffTimers = new Map();
-    this._reconnectAttempts = new Map();
     this._notifiedPeers = new Set();
     this._cameraBlePaused = false;
     this._cameraBleResumeWaiters = [];
@@ -185,13 +180,6 @@ export class BLEInterface {
     // #87 (diagnóstico del dueño 28-10): un contacto cuyo GATT nunca aparece (reason 'no_service', MTU 23) se
     // reconectaba por Bluetooth cada ~15 s PARA SIEMPRE → cientos de «despertares» y batería. Tras varios no_service
     // seguidos se pausa SOLO el Bluetooth con ese contacto (backoff exponencial); internet/Wi-Fi/Jump siguen igual.
-    this._noServiceStreak = new Map();   // NEXO ID -> no_service seguidos
-    this._bleCooldownUntil = new Map();  // NEXO ID -> hasta cuándo no reintentar Bluetooth
-    this._noServiceLast = new Map();     // 3025: NEXO ID -> cuándo fue el último no_service (la racha caduca)
-    this._noServiceDecayMs = 600000;     // 3025: 10 min sin no_service → la racha empieza de cero
-    this._noServiceThreshold = 4;        // a partir de aquí, pausa
-    this._bleCooldownBaseMs = 30000;     // 30 s, se duplica
-    this._bleCooldownMaxMs = 600000;     // tope 10 min
     this._mtuByDevice = new Map(); // MAC normalizada -> MTU negociado (lo devuelve sendMessage nativo)
     this._reconnectScanTimer = null;
     this._reconnectScanAttempts = 0;
@@ -389,20 +377,9 @@ export class BLEInterface {
         // TODO el historial leyendo de disco todos sus adjuntos y main.js lo dibujaba entero
         _safeDispatchEvent('nexo:vault:messagesLoaded', { contactId: uuid });
         resolve();
-        // 3072: un destino «net:» (solo por internet) no es un Bluetooth: no hay nada que conectar (el nativo lo veía como «netnx…»)
-        if (deviceId && !_isPathDev(deviceId) && !isFullyReady && self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'connectToDevice')) {
-          // 3040 (diagnóstico S24 13-11 21:28 con …707a, que tenía el Bluetooth apagado): abrir el chat forzaba la conexión
-          // aunque ese contacto estuviera en pausa Bluetooth (no_service repetido): otro no_service y una pausa más larga.
-          // Con la pausa puesta no se fuerza (el mensaje sale por internet/Wi-Fi/Jump; la pausa se acaba sola).
-          var paused = typeof self._btPaused === 'function' ? (self._btPaused(uuid) || self._btPaused(deviceId)) : 0;
-          if (paused) console.log('[BLEInterface] openChat: ' + _normId(uuid) + ' en pausa Bluetooth (' + Math.round(paused / 1000) + ' s): no fuerzo la conexión');
-          else if (typeof self._btNearby === 'function' && !self._btNearby(uuid)) self._btFarSkip(uuid, 'al abrir el chat'); // 3084
-          else if (!isConnecting) {
-            console.log('[BLEInterface] openChat: forcing connectToDevice for', deviceId);
-            try { self._linkRoom({ nx: uuid, manual: true }); } catch (eL) {} // 3276: el chat abierto hace sitio si los enlaces están llenos
-            _safeNativeCall(self.nativePlugin, 'connectToDevice', { deviceId: deviceId }).catch(function() {});
-          }
-        }
+        // Fase 2 de Bluetooth, paso 3: abrir el chat a mano es un deseo «a mano»: el nativo hace UN intento ya si el contacto está
+        // cerca (aunque estuviera en espera o congelado) y le hace sitio si los enlaces están llenos. Aquí ya no se conecta.
+        if (!isFullyReady) self._wantLink(uuid, { manual: true, why: 'chat' }); else self._linkWantsSoon();
       } catch (fatalErr) {
         console.error('[BLEInterface] FATAL openChat:', fatalErr);
         reject(fatalErr);
@@ -419,20 +396,9 @@ export class BLEInterface {
     var nx = _normId(nexoId), now = Date.now();
     if (!/^nx[0-9a-z]{8}$/.test(nx) || (this.groups && typeof this.groups.isGroup === 'function' && this.groups.isGroup(nx))) return;
     try { if (this.net && typeof this.net.probe === 'function') this.net.probe(nx, why); } catch (e) {}
-    if (internetOnly || !this.nativePlugin || !_hasNativeMethod(this.nativePlugin, 'connectToDevice')) return;
-    this._routeAt = this._routeAt || new Map();
-    if (now - (this._routeAt.get(nx) || 0) < 20000) return;
-    this._routeAt.set(nx, now);
-    if (this._routeAt.size > 200) this._routeAt.delete(this._routeAt.keys().next().value);
-    var dev = this._resolveDeviceIdForNexoId(nx) || ((_getContactByUUID(nx) || {}).deviceId) || null;
-    if (!dev || _isPathDev(dev)) return;
-    var st = this._getDeviceState(dev).state;
-    if (st === BLE_STATES.READY_TO_CHAT || st === BLE_STATES.NOTIFICATIONS_READY || st === BLE_STATES.CONNECTING || st === BLE_STATES.DISCOVERING_SERVICES) return;
-    if (typeof this._btPaused === 'function' && (this._btPaused(nx) || this._btPaused(dev))) return;
-    if (typeof this._btNearby === 'function' && !this._btNearby(nx)) return;
-    if (typeof this._linkRoom === 'function' && !this._linkRoom({ nx: nx })) return; // 3276: tope de enlaces
-    console.log('[RUTA] ' + why + ': ' + nx + ' está cerca: conecto por Bluetooth'); // i18n-ok
-    _safeNativeCall(this.nativePlugin, 'connectToDevice', { deviceId: dev }).catch(function() {});
+    if (internetOnly) return;
+    // paso 3: al empezar a escribir, el deseo de enlace sale ya (el chat abierto ya cuenta como prisa media); llama el nativo
+    this._linkWantsSoon();
   }
 
   // ---------------------------------------------------------------------------
@@ -481,9 +447,6 @@ export class BLEInterface {
     self._stopConnectionSupervisor();
     if (self._reconnectScanTimer) { clearTimeout(self._reconnectScanTimer); self._reconnectScanTimer = null; }
     self._lostPeers.clear();
-    self._backoffTimers.forEach(function(t) { clearTimeout(t); });
-    self._backoffTimers.clear();
-    self._reconnectAttempts.clear();
     ['_nativePayloadListener', '_nativeDeviceConnectedListener', '_nativeDeviceDisconnectedListener',
      '_nativeServicesReadyListener', '_nativeContactLinkListener', '_nativeConnectionFailedListener',
      '_nativeScanFailedListener', '_nativeServerReadyListener', '_nativeAdStartedListener',
@@ -501,7 +464,7 @@ export class BLEInterface {
     self.connectedDevices.clear();
     self.foundDevices.clear();
     self._deviceStates.clear();
-    self._lastPongTime.clear();
+    self._heardAt.clear();
     self._nexoIdToMac.clear();
     self._macToNexoId.clear();
     self._receivedMessageIds.clear();
@@ -521,7 +484,6 @@ Object.assign(BLEInterface.prototype, BLE_NEARREQ_METHODS);
 Object.assign(BLEInterface.prototype, BLE_LINK_METHODS);
 Object.assign(BLEInterface.prototype, BLE_CONTACT_METHODS);
 Object.assign(BLEInterface.prototype, BLE_OUTBOX_METHODS);
-Object.assign(BLEInterface.prototype, BLE_LINKMGR_METHODS);
 Object.assign(BLEInterface.prototype, BLE_LINK_VIEW_METHODS);
 Object.assign(BLEInterface.prototype, BLE_UI_METHODS);
 Object.assign(BLEInterface.prototype, BLE_PRIVACY_METHODS);

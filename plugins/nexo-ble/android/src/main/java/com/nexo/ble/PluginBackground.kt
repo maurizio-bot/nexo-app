@@ -450,6 +450,7 @@ internal fun NexoBlePlugin.outboxDialStep() {
     val want = outBle().wanting()
     // paso 3: con la app oculta la bandeja es un deseo más de la máquina del enlace (ella llama, con su memoria y su tope)
     linkTrayWants(want)
+    linkTick() // este repaso lo despierta la alarma con el teléfono dormido: que la máquina mire también sus plazos (su despertador no corre dormido)
     if (want.isEmpty()) { outDial.scanDue(want); appCtx?.let { OutboxWake.cancel(it) }; return }
     val ctx = appCtx ?: return
     // 3280: ¿corre prisa? (algo sin otro camino: ningún relé lo aceptó). Entonces ritmo normal y despertador para el próximo escaneo

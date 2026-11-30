@@ -363,11 +363,7 @@ export const BLE_BLOB_METHODS = {
               nudged = true;
               console.log('[BLEInterface] sendFile: contacto no listo (' + (st.state || '?') + '), buscando…');
               self._markPeerLost(uuid);
-              // 3084: ni a quien no está cerca por Bluetooth
-              if (dev && !_isPathDev(dev) && typeof self._btNearby === 'function' && !self._btNearby(uuid)) self._btFarSkip(uuid, 'al mandar un archivo');
-              else if (dev && !_isPathDev(dev) && !(typeof self._btPaused === 'function' && self._btPaused(uuid)) && self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'connectToDevice') && st.state !== BLE_STATES.CONNECTING) {
-                _safeNativeCall(self.nativePlugin, 'connectToDevice', { deviceId: dev }).catch(function() {});
-              }
+              self._wantLink(uuid, { why: 'pendientes' }); // paso 3: el archivo que espera es un deseo con prisa; llama el nativo si está cerca
             }
             if (Date.now() >= deadline) {
               if (self.relay) self.relay.discover(uuid);

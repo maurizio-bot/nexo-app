@@ -177,7 +177,9 @@ import { _waitForBLEReady, _sendAttachment, _sendFileFor, _sendTextTo, _noteCont
 import { appSetupUse, _bindAttachmentHandlers, _showPermissionOverlay, _hidePermissionOverlay, _ensureDOMStructure, _fixLogoPath, _setupMessageInput, _setupVaultToggle, _setupChatHeader, _setupKeyboardShortcuts, _setupJumpButton, _setupFABButton, _toggleVaultUI, _focusInput, _forceHideSplash, _enableFallbackMode } from './ui/app_setup.js';
 import { _handleIncomingMessage, initializeNexoApp } from './main_chats.js'; // reestructuración 15-11
 import { bgLimitInstall } from './ui/bg_limit.js'; // 3247: NEXO limitado por el ahorro de batería
+import { btFrozenNoteInstall } from './ui/bt_frozen_note.js';
 try { bgLimitInstall(); } catch (e) {}
+try { btFrozenNoteInstall(); } catch (e) {} // fase 2 de Bluetooth, paso 3: línea discreta en el chat de un contacto con el Bluetooth congelado
 import { phoneSleepInstall } from './ui/phone_sleep.js'; // COLA 22: «tu teléfono duerme a NEXO»
 try { phoneSleepInstall(); } catch (e) {}
 import { silencedInstall } from './ui/silenced.js'; // COLA 22: «tu teléfono silencia a NEXO» (canal de avisos apagado, No molestar)

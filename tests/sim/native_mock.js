@@ -61,6 +61,34 @@ class BinAssembler {
 const nodeCrypto = require('crypto');
 const { LinkFsm, CONF: LINK_CONF } = require('./link_fsm.js');
 const LinkLp = require('./link_lp.js');
+const { LinkCore } = require('./link_core.js');
+// El Kotlin de ANTES del paso 3 de la fase 2 de Bluetooth (opts.kotlinPaso2 o NEXO_SIM_KPASO2=1, para las contrapruebas con la build
+// anterior): la máquina solo SABE y vigila (paso 2); conectar, cortar y reconectar lo hacía la app (connectToDevice / disconnectDevice)
+// y el nativo reabría solo los enlaces de cliente caídos (startAutoReconnect). Misma forma que LinkCore, sin reconector.
+class CoreViejo {
+  constructor(fsm) { this.fsm = fsm; this.dial = null; }
+  _f(acts) { return (acts || []).filter((a) => a.t !== 'note'); }
+  seen(...a) { return this._f(this.fsm.seen(...a)); }
+  sync(...a) { return this._f(this.fsm.sync(...a)); }
+  identified(...a) { return this._f(this.fsm.identified(...a)); }
+  services(...a) { return this._f(this.fsm.services(...a)); }
+  heard(...a) { this.fsm.heard(...a); return []; }
+  lpIn(...a) { return this._f(this.fsm.lpIn(...a)); }
+  lpTarget(...a) { return this.fsm.lpTarget(...a); }
+  lpAck(...a) { return this._f(this.fsm.lpAck(...a)); }
+  keys(now) { return this._f(this.fsm.keys(now)); }
+  tick(now) { return this._f(this.fsm.tick(now)); }
+  clock(now) { return this._f(this.fsm.clock(now)); }
+  btOff(now) { return this._f(this.fsm.btOff(now)); }
+  btOn(now) { return this._f(this.fsm.btOn(now)); }
+  setMy(nx) { return this._f(this.fsm.setMy(nx)); }
+  setWants() { return []; }
+  drop() { return []; }
+  nextWake() { return this.fsm.nextWake(); }
+  snap(nx, now) { return this.fsm.snap(nx, now); }
+  snapshot(now) { return this.fsm.snapshot(now); }
+  contactOf(mac) { return this.fsm.contactOf(mac); }
+}
 // El Kotlin de ANTES del paso 2 de la fase 2 de Bluetooth (opts.kotlinPaso1 o NEXO_SIM_KPASO1=1, para las contrapruebas con la build
 // anterior): «listo» con la puesta en marcha, sin prueba de vida ni cortes del nativo, y el pong nativo del ping de la app solo con la app detrás.
 class LinkFsmPaso1 extends LinkFsm {
@@ -107,6 +135,8 @@ class NativePhone {
     // NEXO_SIM_K3262=1: toda la prueba con el Kotlin de antes de la fase 2 (cortaba los enlaces entrantes al abrir la app), para comparar
     if (process.env.NEXO_SIM_K3262 && opts && opts.kotlin3262 === undefined) opts.kotlin3262 = true;
     if (process.env.NEXO_SIM_KPASO1 && opts && opts.kotlinPaso1 === undefined) opts.kotlinPaso1 = true;
+    if (process.env.NEXO_SIM_KPASO2 && opts && opts.kotlinPaso2 === undefined) opts.kotlinPaso2 = true;
+    this.kViejo = !!(opts.kotlinPaso1 || opts.kotlinPaso2); // el Kotlin de antes del paso 3: la app conecta y corta, el nativo reconecta solo
     this.name = name;
     this.address = address; // dirección de anuncio: la que se ve al escanear y a la que se conectan
     // Dirección con la que ESTE teléfono aparece cuando se conecta como cliente a otro. En Android real
@@ -125,8 +155,12 @@ class NativePhone {
     this.mtu = new Map(); // macNorm -> mtu
     // Fase 2 de Bluetooth, paso 1 (Kotlin LinkHost + PluginLinks.kt): el estado del Bluetooth por contacto, con el gemelo de LinkFsm
     // Paso 2: la máquina además decide (preguntar `lp`, cortar) y aquí se ejecuta como en PluginLinks.kt (_linkOut)
-    this.linkFsm = opts.kotlinPaso1 ? new LinkFsmPaso1('', 0) : new (opts.sinRelojQueSalta ? LinkFsmSinReloj : LinkFsm)('', Math.floor(Math.random() * 4294967296));
-    this.linkLog = []; // lo que la máquina mandó hacer: { t, what: 'lp' | 'cut', mac, nx, why }
+    // Paso 3: la máquina con su RECONECTOR (LinkCore = LinkFsm + LinkDial): además de saber y vigilar, decide a quién se llama y a quién
+    // se corta; aquí se ejecuta como en PluginLinks.kt (_linkConnect, _linkCut). `linkFsm` conserva el nombre: es la máquina entera.
+    if (this.kViejo) this.linkFsm = new CoreViejo(opts.kotlinPaso1 ? new LinkFsmPaso1('', 0) : new (opts.sinRelojQueSalta ? LinkFsmSinReloj : LinkFsm)('', Math.floor(Math.random() * 4294967296)));
+    else { this.linkFsm = new LinkCore('', Math.floor(Math.random() * 4294967296), opts.linkAzar || Math.random); if (opts.sinRelojQueSalta) this.linkFsm.fsm = new LinkFsmSinReloj('', Math.floor(Math.random() * 4294967296)); }
+    this.linkLog = []; // lo que la máquina mandó hacer: { t, what: 'lp' | 'cut' | 'connect', mac, nx, why }
+    this._linkDialNx = new Map(); // Kotlin linkDialNx: a quién llamó la máquina por cada dirección
     this.srvMtu = new Map(); // macNorm -> MTU que negoció el otro por su enlace hacia nosotros (Kotlin GattServerHost.mtu)
     this.buffers = new Map(); // macNorm -> string (processReceivedChunk)
     this.bin = new BinAssembler(); // trozos binarios (processReceivedBytes)
@@ -147,7 +181,8 @@ class NativePhone {
     if (this.closedMode) return;
     if (this.procFrozen) { this._linkSyncLate = true; return; }
     const cl = [], sv = [], now = Date.now();
-    this.clients.forEach((c, mac) => cl.push({ mac, connected: c.state === 'connected', subscribed: !!c.notif, mtu: c.mtu || 0, coded: !!c.coded, nx: (this._outDialNx && this._outDialNx.get(mac)) || '' }));
+    this.clients.forEach((c, mac) => cl.push({ mac, connected: c.state === 'connected', subscribed: !!c.notif, mtu: c.mtu || 0, coded: !!c.coded, nx: (this._outDialNx && this._outDialNx.get(mac)) || this._linkDialNx.get(mac) || '' }));
+    for (const m of [...this._linkDialNx.keys()]) if (!this.clients.has(m)) this._linkDialNx.delete(m);
     this.serverConnected.forEach((p, mac) => sv.push({ mac, connected: true, subscribed: !!this.serverNotif.get(mac), mtu: this.srvMtu.get(mac) || 0 }));
     this._linkOut(this.linkFsm.sync(cl, sv, now), now);
   }
@@ -159,6 +194,7 @@ class NativePhone {
       else if (this.closedMode) continue;
       else if (a.t === 'lp') setTimeout(() => this._linkSendLp(a), 0);  // mainHandler.post
       else if (a.t === 'cut') setTimeout(() => this._linkCut(a), 0);
+      else if (a.t === 'connect') setTimeout(() => this._linkConnect(a), 0);
     }
     this._linkArm(now);
   }
@@ -193,6 +229,7 @@ class NativePhone {
     const mac = a.mac;
     this.stats.linkCuts = (this.stats.linkCuts || 0) + 1;
     this.linkLog.push({ t: Date.now(), what: 'cut', mac, why: a.why });
+    this.stats.linkCutWhy = this.stats.linkCutWhy || {}; this.stats.linkCutWhy[a.why] = (this.stats.linkCutWhy[a.why] || 0) + 1;
     const sp = this.serverConnected.get(mac);
     if (sp) setTimeout(() => {
       if (this.serverConnected.get(mac) !== sp) return;
@@ -203,11 +240,82 @@ class NativePhone {
     }, 50);
     const cl = this.clients.get(mac);
     if (!cl) return;
+    if (cl.state !== 'connected') { // un intento en el aire: se suelta (gatt.disconnect + close) y se avisa como una caída
+      this.clients.delete(mac); this.pendingQueue.delete(mac);
+      this.emit('onDeviceDisconnected', { deviceId: (cl.peer && cl.peer.address) || cl.addr || mac, reason: a.why });
+      return;
+    }
     this.clients.delete(mac); this.buffers.delete(mac); this.bin.reset(mac); this.pendingQueue.delete(mac);
     const me = norm(this.initAddress);
     if (cl.peer.serverConnected.get(me) === this) { cl.peer.serverConnected.delete(me); cl.peer.serverNotif.delete(me); cl.peer.srvMtu.delete(me); cl.peer.emit('onDeviceDisconnected', { deviceId: this.initAddress }); }
     this.emit('onDeviceDisconnected', { deviceId: cl.peer.address, reason: a.why });
     this._clientAutoReconnect(mac, cl.peer);
+  }
+  // Kotlin linkConnect (PluginLinks.kt, paso 3): la máquina manda abrir un enlace de cliente. Es la ÚNICA llamada a conectar con la app
+  // abierta. Sin plazos ni reintentos aquí: los lleva la máquina (T_CONNECT, T_SETUP y la memoria de fallos).
+  _linkConnect(a) {
+    if (this.closedMode || this.procFrozen || this.btOff || this.offline) return;
+    const mac = a.mac;
+    if (this.clients.has(mac)) return;
+    this.stats.linkDials = (this.stats.linkDials || 0) + 1;
+    this.linkLog.push({ t: Date.now(), what: 'connect', mac, nx: a.nx });
+    const nx = /^nx[0-9a-z]{8}$/.test(a.nx) ? a.nx : '';
+    if (nx) {
+      this._linkDialNx.set(mac, nx);
+      // con la app oculta y algo suyo en la bandeja nativa: al quedar listo, lo pendiente sale ya por él (Kotlin outboxDialed)
+      if ((this.appActive === false || this.jsFrozen) && this._outboxWanting().has(nx)) (this._outDialNx = this._outDialNx || new Map()).set(mac, nx);
+    } else this._linkDialNx.delete(mac);
+    this._dial(mac, null, mac);
+    this._linkSyncSoon();
+  }
+  // Abrir un enlace de cliente con esa dirección (lo que hace Android con connectGatt). `call` = la llamada de la app que espera
+  // respuesta (solo el Kotlin de antes del paso 3); sin ella, lo que pase se sabe por los avisos y las tablas.
+  _dial(mac, call, raw) {
+    const self = this, c = call;
+    const viejo = !!c;
+    const peer = self.radio.byNorm(mac);
+    // 3012: conexión a la copia de LARGO ALCANCE de un teléfono cercano: falla (133) tras varios segundos y, mientras, Android
+    // no atiende las demás conexiones (cola en serie) — diagnóstico S24 10:14 y registro de Marcos 13:45
+    const codedOf = !peer && self.radio.phones.find((x) => x.opts.codedCopy && norm(codedAddr(x.address)) === norm(mac));
+    // S14 (diag. 26-11 08:30): opts.codedDead en el otro = la conexión a su copia de largo alcance SÍ se abre (conectado, servicios,
+    // suscripción), pero por ella no llega ni vuelve nada: un enlace «listo» que era un zombi
+    if (codedOf && codedOf.opts.codedDead) {
+      const ghost = { name: codedOf.name + '(coded)', address: raw, initAddress: raw, opts: {}, stats: {}, serverConnected: new Map(), serverNotif: new Map(), srvMtu: new Map(), clients: new Map(), buffers: new Map(), mtu: new Map(), bin: { reset() {} }, emit() {}, _linkSyncSoon() {}, _processReceivedChunk() {}, _clientAutoReconnect() {} };
+      const clD = { state: 'connecting', peer: ghost, rxReady: false, coded: true };
+      self.clients.set(mac, clD); self.stats.codedDeadLinks = (self.stats.codedDeadLinks || 0) + 1;
+      setTimeout(() => {
+        if (self.clients.get(mac) !== clD) return;
+        clD.state = 'connected'; clD.rxReady = true;
+        if (c) c.resolve({ connected: true, alreadyConnected: false, deviceId: raw });
+        self.emit('onDeviceConnected', { deviceId: raw, direction: 'outgoing', role: 'client', servicesReady: false });
+        self.emit('onServicesReady', { deviceId: raw, servicesReady: true });
+        setTimeout(() => { if (self.clients.get(mac) !== clD) return; clD.notif = true; clD.mtu = 23; self.mtu.set(mac, 23); self.emit('onNotificationsEnabled', { deviceId: raw, notificationsEnabled: true }); }, 60);
+      }, 80);
+      return;
+    }
+    if (codedOf) {
+      const ms = self.opts.codedFailMs || 5000;
+      self.stats.codedConnects = (self.stats.codedConnects || 0) + 1;
+      self._connBlockedUntil = Math.max(self._connBlockedUntil || 0, Date.now()) + ms;
+      if (viejo) { setTimeout(() => { c.resolve({ connected: false, deviceId: raw, error: 'Connection error 133' }); self.emit('onDeviceDisconnected', { deviceId: raw, reason: 'status 133' }); }, ms); return; }
+      const clC = { state: 'connecting', peer: null, addr: raw, rxReady: false, coded: true };
+      self.clients.set(mac, clC);
+      setTimeout(() => { if (self.clients.get(mac) !== clC) return; self.clients.delete(mac); self.emit('onDeviceDisconnected', { deviceId: raw, status: 133 }); }, ms);
+      return;
+    }
+    if (peer) { peer.stats.connectsIn = (peer.stats.connectsIn || 0) + 1; } // 3024: cuántas veces intentan conectar con este teléfono
+    if (!peer || peer.offline || self.offline || !self.radio.inRange(self, peer) || peer.opts.connectFails) { // 3024: opts.connectFails = se ve al escanear pero nunca conecta (lejísimos)
+      if (viejo) { setTimeout(() => { c.resolve({ connected: false, deviceId: raw, error: 'Connection error 133' }); }, 200); return; }
+      // Como Android con connectGatt directo a quien no contesta: el intento se queda en el aire (hasta que la máquina lo corta a los
+      // T_CONNECT); opts.connectErrMs = el sistema lo da por fallido antes (133)
+      const clF = { state: 'connecting', peer: null, addr: raw, rxReady: false };
+      self.clients.set(mac, clF); self.stats.deadDials = (self.stats.deadDials || 0) + 1;
+      if (self.opts.connectErrMs) setTimeout(() => { if (self.clients.get(mac) !== clF) return; self.clients.delete(mac); self.emit('onDeviceDisconnected', { deviceId: raw, status: 133 }); }, self.opts.connectErrMs);
+      return;
+    }
+    const waitQ = Math.max(0, (self._connBlockedUntil || 0) - Date.now());
+    if (waitQ > 0) { self.stats.queuedConnects = (self.stats.queuedConnects || 0) + 1; if (!viejo) self.clients.set(mac, { state: 'connecting', peer, rxReady: false, queued: true }); setTimeout(() => { if (!viejo && !(self.clients.get(mac) || {}).queued) return; self._connectClient(peer, c); }, waitQ); return; }
+    self._connectClient(peer, c);
   }
   // Kotlin linkLpRx (PluginRx.kt → PluginLinks.kt): la prueba de vida la atiende SIEMPRE el nativo (app a la vista, oculta o cerrada)
   _linkLpRx(mac, source, json) {
@@ -278,6 +386,8 @@ class NativePhone {
     // escanear); opts.noClosedRx = Kotlin anterior (se cierra todo)
     if (!this.opts.noClosedRx && this.serverUp !== false) {
       this.closedMode = true; this.scanningUntil = 0;
+      // Kotlin handleOnDestroy (paso 3): con la app cerrada esta instancia no lleva la máquina: que no queden deseos pidiendo llamadas
+      try { this.linkFsm.setWants('app', [], Date.now(), 0); this.linkFsm.setWants('tray', [], Date.now(), 0); this._linkTraySig = ''; } catch (e) {}
       if (this.tor) { const me = this.tor.nx; this.tor.conns.forEach((p) => { if (p.tor) { p.tor.conns.delete(me); p.emit('onTorDown', { nx: me }); } }); this.tor = null; }
       return;
     }
@@ -969,13 +1079,23 @@ class NativePhone {
     if (this.outLinkNx) this.outLinkNx.forEach((nx, mac) => { if (this._outboxLinkReady(mac)) linked.add(nx); });
     return new Set(items.map((x) => x.nx).filter((nx) => !linked.has(nx)));
   }
+  // Kotlin linkTrayWants (paso 3): la bandeja nativa como un deseo más de la máquina (solo se repite si cambia)
+  _linkTrayWants(set) {
+    if (this.kViejo || this.closedMode) return;
+    const sig = Array.from(set).sort().join(',');
+    if (sig === (this._linkTraySig || '')) return;
+    this._linkTraySig = sig;
+    const now = Date.now();
+    this._linkOut(this.linkFsm.setWants('tray', Array.from(set).map((nx) => ({ nx, prio: 3, why: 'bandeja' })), now, 0), now);
+  }
   _outboxDialStep() {
     if (this.opts.noOutboxDial || this.opts.noOutboxBle || this.btOff || this.offline) return;
-    if (!(this.appActive === false || this.jsFrozen || this.closedMode)) return;
+    if (!(this.appActive === false || this.jsFrozen || this.closedMode)) { this._linkTrayWants(new Set()); return; }
     const want = this._outboxWanting();
-    if (!want.size) { this._dial = null; return; }
+    this._linkTrayWants(want);
+    if (!want.size) { this._outDial = null; return; }
     const now = Date.now(), sig = Array.from(want).sort().join(',');
-    const d = (this._dial && this._dial.sig === sig) ? this._dial : (this._dial = { sig, scans: 0, nextAt: now + 3000, tried: (this._dial && this._dial.tried) || new Map() });
+    const d = (this._outDial && this._outDial.sig === sig) ? this._outDial : (this._outDial = { sig, scans: 0, nextAt: now + 3000, tried: (this._outDial && this._outDial.tried) || new Map() });
     if (now < d.nextAt) return;
     // OutboxDial.gapMs; 3280: si todo lo de esos contactos ya lo aceptó un relé (a salvo en el buzón de internet), el ritmo calmado (×3, tope 15 min)
     const urgent = ((this.outbox && this.outbox.items) || []).some((x) => want.has(x.nx) && !x.okAt);
@@ -991,6 +1111,8 @@ class NativePhone {
         // Como el teléfono real (PluginScan → OutboxRid.resolve): el escaneo solo ve lo que el otro ANUNCIA. Con contactos, eso es su
         // código rotativo (R…), no su NEXO ID: se reconoce con la clave de códigos de ese contacto que la app dejó con la bandeja (rk).
         const nx = this._outboxRidResolve(p.advertised()), mac = norm(p.address);
+        // Paso 3: con la app solo oculta ya no llama la bandeja: lo visto pasa a la máquina (Kotlin PluginScan → LinkHost.seen) y llama ella
+        if (nx && !this.kViejo && !this.closedMode) { this.scanned.add(mac); const t = Date.now(); this._linkOut(this.linkFsm.seen(nx, mac, typeof p.opts.rssi === 'number' ? p.opts.rssi : -50, false, t), t); return; }
         if (!nx || !w.has(nx) || this.clients.has(mac) || this.clients.size >= 7) return;
         if (Date.now() - (d.tried.get(mac) || 0) < 30000) return;
         d.tried.set(mac, Date.now());
@@ -1071,10 +1193,11 @@ class NativePhone {
   // ---- conexión ----
   _connectClient(peer, call) {
     const macNorm = norm(peer.address);
-    this.clients.set(macNorm, { state: 'connecting', peer, rxReady: false });
+    const cl0 = { state: 'connecting', peer, rxReady: false };
+    this.clients.set(macNorm, cl0);
     setTimeout(() => {
       const cl = this.clients.get(macNorm);
-      if (!cl) return;
+      if (!cl || cl !== cl0) return; // el intento se soltó (o es otro) mientras estaba en el aire
       cl.state = 'connected';
       this.reconnAttempts.delete(macNorm);
       if (call) call.resolve({ connected: true, alreadyConnected: false, deviceId: peer.address });
@@ -1086,11 +1209,13 @@ class NativePhone {
       }
       // onServicesDiscovered -> requestMtu + escritura CCCD
       setTimeout(() => {
+        if (this.clients.get(macNorm) !== cl) return;
         if (peer.serverUp === false) {
           // Kotlin: "NEXO service not found" -> onConnectionFailed; la conexión GATT queda abierta sin rx
           // (salvo que el Kotlin la cierre: opts.closeOnNoService)
           this.emit('onConnectionFailed', { deviceId: peer.address, reason: 'NEXO service not found' });
           if (this.opts.closeOnNoService) {
+            if (!this.closedMode) { const nowS = Date.now(); this._linkOut(this.linkFsm.services(macNorm, false, nowS), nowS); } // Kotlin closeClientWithoutService: LinkHost.services(…, false)
             this.clients.delete(macNorm); peer.serverConnected.delete(norm(this.initAddress));
             this.emit('onDeviceDisconnected', { deviceId: peer.address, reason: 'no_service' });
           }
@@ -1140,6 +1265,7 @@ class NativePhone {
   // sigue en scannedDevices (escaneo en curso). disconnectDevice sobre esa dirección cancela los reintentos (reconnectTimers).
   // (Por ahora solo lo dispara el corte desde el servidor del otro: disconnectDevice con server:true.)
   _clientAutoReconnect(macNorm, peer) {
+    if (!this.kViejo) return; // paso 3: el nativo ya no reabre por su cuenta; decide la máquina (LinkDial)
     const n = this.reconnAttempts.get(macNorm) || 0;
     if (n >= 10) return;
     this.reconnAttempts.set(macNorm, n + 1);
@@ -1318,6 +1444,7 @@ class NativePhone {
             // con el mismo código; opts.codedCopy la modela y aquí llega ANTES que la normal (el orden real es arbitrario; este es el malo)
             const ev = { deviceId: p.address, name: p.opts.noAdvName ? 'Unknown' : (p.advertisedVisible() ? p.name : ''), rssi: typeof p.opts.rssi === 'number' ? p.opts.rssi : -50, nexoId: adv };
             self.scanned.add(norm(p.address)); // Kotlin onScanResult: scannedDevices[macNorm] = device
+            if (!self.kViejo && !self.closedMode && self.outbox && self.outbox.items && self.outbox.items.length) { const who = self._outboxRidResolve(adv); if (who) { const t = Date.now(); self._linkOut(self.linkFsm.seen(who, norm(p.address), ev.rssi, false, t), t); } }
             if (p.opts.codedCopy && !self.opts.noCodedScan) {
               scanEmit({ deviceId: codedAddr(p.address), name: 'Unknown', rssi: ev.rssi, nexoId: adv, coded: true });
               if (!p.opts.codedOnly) setTimeout(() => scanEmit(ev), 350); // codedOnly: el anuncio normal no llega (lejos: solo alcanza el de largo alcance)
@@ -1349,38 +1476,7 @@ class NativePhone {
         const cl = self.clients.get(mac);
         if (cl && cl.state === 'connecting') return c.resolve({ connected: false, error: 'Connection already in progress', deviceId: raw });
         if (cl && cl.state === 'connected') return c.resolve({ connected: true, alreadyConnected: true, deviceId: raw });
-        const peer = self.radio.byNorm(mac);
-        // 3012: conexión a la copia de LARGO ALCANCE de un teléfono cercano: falla (133) tras varios segundos y, mientras, Android
-        // no atiende las demás conexiones (cola en serie) — diagnóstico S24 10:14 y registro de Marcos 13:45
-        const codedOf = !peer && self.radio.phones.find((x) => x.opts.codedCopy && norm(codedAddr(x.address)) === norm(mac));
-        // S14 (diag. 26-11 08:30): opts.codedDead en el otro = la conexión a su copia de largo alcance SÍ se abre (conectado, servicios,
-        // suscripción), pero por ella no llega ni vuelve nada: un enlace «listo» que era un zombi
-        if (codedOf && codedOf.opts.codedDead) {
-          const ghost = { name: codedOf.name + '(coded)', address: raw, initAddress: raw, opts: {}, stats: {}, serverConnected: new Map(), serverNotif: new Map(), srvMtu: new Map(), clients: new Map(), buffers: new Map(), mtu: new Map(), bin: { reset() {} }, emit() {}, _linkSyncSoon() {}, _processReceivedChunk() {}, _clientAutoReconnect() {} };
-          const clD = { state: 'connecting', peer: ghost, rxReady: false, coded: true };
-          self.clients.set(mac, clD); self.stats.codedDeadLinks = (self.stats.codedDeadLinks || 0) + 1;
-          setTimeout(() => {
-            if (self.clients.get(mac) !== clD) return;
-            clD.state = 'connected'; clD.rxReady = true;
-            c.resolve({ connected: true, alreadyConnected: false, deviceId: raw });
-            self.emit('onDeviceConnected', { deviceId: raw, direction: 'outgoing', role: 'client', servicesReady: false });
-            self.emit('onServicesReady', { deviceId: raw, servicesReady: true });
-            setTimeout(() => { if (self.clients.get(mac) !== clD) return; clD.notif = true; clD.mtu = 23; self.mtu.set(mac, 23); self.emit('onNotificationsEnabled', { deviceId: raw, notificationsEnabled: true }); }, 60);
-          }, 80);
-          return;
-        }
-        if (codedOf) {
-          const ms = self.opts.codedFailMs || 5000;
-          self.stats.codedConnects = (self.stats.codedConnects || 0) + 1;
-          self._connBlockedUntil = Math.max(self._connBlockedUntil || 0, Date.now()) + ms;
-          setTimeout(() => { c.resolve({ connected: false, deviceId: raw, error: 'Connection error 133' }); self.emit('onDeviceDisconnected', { deviceId: raw, reason: 'status 133' }); }, ms);
-          return;
-        }
-        if (peer) { peer.stats.connectsIn = (peer.stats.connectsIn || 0) + 1; } // 3024: cuántas veces intentan conectar con este teléfono
-        if (!peer || peer.offline || self.offline || !self.radio.inRange(self, peer) || peer.opts.connectFails) { setTimeout(() => { c.resolve({ connected: false, deviceId: raw, error: 'Connection error 133' }); }, 200); return; } // 3024: opts.connectFails = se ve al escanear pero nunca conecta (lejísimos)
-        const waitQ = Math.max(0, (self._connBlockedUntil || 0) - Date.now());
-        if (waitQ > 0) { self.stats.queuedConnects = (self.stats.queuedConnects || 0) + 1; setTimeout(() => self._connectClient(peer, c), waitQ); return; }
-        self._connectClient(peer, c);
+        self._dial(mac, c, raw);
       }),
       // Kotlin disconnectDeviceImpl: cierra SOLO el lado cliente (gattClients); un enlace ENTRANTE (el otro es cliente de nuestro
       // servidor GATT) sigue vivo aunque al JS se le avise «desconectado». 3167: con server:true (desempate de repetidos) además
@@ -1414,6 +1510,7 @@ class NativePhone {
       }),
       forceReconnect: wrap('forceReconnect', (c) => c.resolve({ reconnecting: true })),
       reconnectDevice: wrap('reconnectDevice', (c) => c.resolve({ reconnecting: true })),
+      _kViejoHasta: null, // (marca: los cuatro métodos de arriba solo existen con el Kotlin de antes del paso 3; ver plugin())
       sendBinary: wrap('sendBinary', (c) => {
         if (self.opts.noBinNative) return c.reject('"NexoBle.sendBinary()" is not implemented on android', 'UNIMPLEMENTED');
         const raw = c.getString('deviceId') || '', header = c.getString('header') || '', data = c.getString('data');
@@ -1460,10 +1557,29 @@ class NativePhone {
       getLinkSnapshot: wrap('getLinkSnapshot', (c, o) => {
         const now = Date.now();
         if (!self.jsFrozen) self.jsBeatAt = now;
-        if (o.my) self._linkOut(self.linkFsm.setMy(o.my), now);
+        if (o.my) self._linkOut(self.linkFsm.setMy(o.my, now), now);
         self._linkSyncNow(); self._linkOut(self.linkFsm.clock(now), now);
         self._linkTick(); // paso 2: al volver a la app se mira YA lo que esté callado
         c.resolve({ contacts: self.linkFsm.snapshot(now).map((s) => self._linkJson(s)), at: now });
+      }),
+      // Paso 3 (Kotlin setLinkWantsImpl / dropLinkImpl / linkSeenImpl): la entrada ÚNICA de la app. No conecta ni corta: manda la lista
+      // entera de deseos, suelta, y dice a quién reconoció en el escaneo; decide la máquina (LinkDial).
+      setLinkWants: wrap('setLinkWants', (c, o) => {
+        const now = Date.now();
+        self.jsBeatAt = now;
+        self.stats.linkWants = (self.stats.linkWants || 0) + 1;
+        self.lastWants = o.wants || [];
+        if (!self.closedMode) self._linkOut(self.linkFsm.setWants('app', o.wants || [], now, Number(o.addOpenUntil) || 0), now);
+        c.resolve({ wants: (o.wants || []).length });
+      }),
+      dropLink: wrap('dropLink', (c, o) => {
+        self.stats.linkDrops = (self.stats.linkDrops || 0) + 1;
+        if (o.nx && !self.closedMode) self._linkOut(self.linkFsm.drop(o.nx, o.why || '', Date.now()), Date.now());
+        c.resolve({});
+      }),
+      linkSeen: wrap('linkSeen', (c, o) => {
+        if (o.deviceId && o.nx && !self.closedMode) self._linkOut(self.linkFsm.seen(o.nx, o.deviceId, Number(o.rssi) || 0, !!o.coded, Date.now()), Date.now());
+        c.resolve({});
       }),
       setLinkIdentity: wrap('setLinkIdentity', (c, o) => {
         if (o.deviceId && o.nx) self._linkOut(self.linkFsm.identified(o.deviceId, o.nx, Date.now()), Date.now());
@@ -2011,6 +2127,10 @@ class NativePhone {
       setSecureScreen: wrap('setSecureScreen', (c, a) => { self.secureScreen = a.on === true; c.resolve({ on: self.secureScreen }); }),
       startListeningMessages: wrap('startListeningMessages', (c) => c.resolve({ listening: true })),
     };
+    delete api._kViejoHasta;
+    // Paso 3: en el Kotlin nuevo la app no conecta ni corta (esos métodos no existen); en el de antes no hay entrada de deseos
+    if (!self.kViejo) { delete api.connectToDevice; delete api.disconnectDevice; delete api.forceReconnect; delete api.reconnectDevice; }
+    else { delete api.setLinkWants; delete api.dropLink; delete api.linkSeen; }
     return api;
   }
 }

@@ -14,6 +14,7 @@ class LinkCore {
   seen(nx, mac, rssi, coded, now) { return this._after(this.fsm.seen(nx, mac, rssi, coded, now), now); }
   sync(clients, servers, now) { return this._after(this.fsm.sync(clients, servers, now), now); }
   identified(mac, nx, now) { return this._after(this.fsm.identified(mac, nx, now), now); }
+  services(mac, ok, now) { return this._after(this.fsm.services(mac, ok, now), now); }
   heard(role, mac, now) { this.fsm.heard(role, mac, now); return []; }
   lpIn(role, mac, nx, aw, now) { return this._after(this.fsm.lpIn(role, mac, nx, aw, now), now); }
   lpTarget(mac, id) { return this.fsm.lpTarget(mac, id); }

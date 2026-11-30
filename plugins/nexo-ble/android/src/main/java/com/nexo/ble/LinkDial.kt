@@ -53,6 +53,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     private val hold = HashMap<String, Hold>()
     private val redial = HashMap<String, Long>()
     private val elig = HashMap<String, Elig>()
+    private val seenLast = HashMap<String, Long>()   // contacto → último anuncio suyo que se ha mirado
+    private val back = HashSet<String>()             // contactos que VOLVIERON (se dejó de verlos un rato y se les ve otra vez)
     private val drops = ArrayList<String>()
     private var pending: Pending? = null
     private var waitUntil = 0L; private var trimAt = 0L
@@ -93,7 +95,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     @Synchronized fun note(nx: String, mac: String, what: String, now: Long) {
         val k = LinkFsm.normNx(nx); val prisa = hurry(k, now)
         when (what) {
-            "listo" -> { mem.alive(k, now); manual.remove(k); redial.remove(k) }
+            "listo" -> { mem.alive(k, now); manual.remove(k); redial.remove(k); back.remove(k) }
             "caida" -> redial[k] = now + (azar() * LinkConf.T_REDIAL_MS).toLong()
             "medio_muerto", "sin_respuesta" -> mem.fail(k, LinkMemory.Fail.MEDIO_MUERTO, now, prisa)
             else -> mem.fail(k, LinkMemory.Fail.of(what), now, prisa)
@@ -102,7 +104,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     }
 
     /** Se encendió el Bluetooth: todo vuelve a cero (el problema podía ser nuestra radio). */
-    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); pending = null }
+    @Synchronized fun btOn() { mem.btOn(); hold.clear(); redial.clear(); elig.clear(); back.clear(); pending = null }
     @Synchronized fun memJson(now: Long, wall: Long = now): String = mem.toJson(now, wall)
     @Synchronized fun memLoad(text: String?, now: Long, wall: Long = now): Int = mem.fromJson(text, now, wall)
     /** Una firma corta de lo recordado: cambia cuando cambia algo que merezca guardarse (un fallo nuevo, una congelación, un olvido). */
@@ -136,7 +138,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         fun cut(mac: String, why: String) { if (cutMacs.add(mac)) acts.add(Action.Cut(mac, why)) }
         fun vivo(l: LinkFsm.DialLink) = l.mac !in cutMacs
         // 0. lo que la app mandó soltar
-        for (nx in drops) for (l in live) if (l.nx == nx) cut(l.mac, "suelta")
+        // («a:<dirección>» = esa dirección, sea de quien sea ya: la app la pidió «de paso» y resultó no hacer falta)
+        for (nx in drops) for (l in live) if (l.nx == nx || (esAnon(nx) && l.mac == nx.substring(2))) cut(l.mac, "suelta")
         drops.clear()
         // la llamada mandada: ¿ya salió en las tablas?
         pending?.let { p ->
@@ -188,6 +191,16 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             }
             wakeAt(maxOf(now, trimAt) + LinkConf.T_TRIM_MS)
         }
+        // se fue y volvió: a quien se dejó de ver T_BACK y se le ve otra vez, si lo último que falló fue la CONEXIÓN (no estaba al
+        // alcance), se le llama ya sin esperar lo sorteado: lo que fallaba era la distancia. (Volver a casa y reconectar al momento.)
+        for (c in v.contacts) {
+            val prev = seenLast[c.nx] ?: 0L
+            if (c.seenAt > prev) {
+                if (prev > 0 && c.seenAt - prev >= LinkConf.T_BACK_MS && mem.why(c.nx) == "conexion") back.add(c.nx)
+                seenLast[c.nx] = c.seenAt
+            }
+        }
+        if (seenLast.size > 600) { val vivos = v.contacts.map { it.nx }.toSet(); seenLast.keys.retainAll(vivos); back.retainAll(vivos) }
         // 4. el reconector: a lo sumo UNA llamada en el aire; primero quien más prisa tiene y, a igualdad, quien más lleva esperando
         val inAir = live.filter { it.role == 'c' && !it.connected && vivo(it) }
         val macsUsadas = v.links.map { it.mac }.toSet(); val nxEnlazados = v.links.map { it.nx }.toSet()
@@ -205,10 +218,11 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             if (!man) {
                 val h = hold[nx]
                 if (h != null && h.until > now && !(h.why == "cede" && prisa)) { wakeAt(h.until); continue }
+                val volvio = nx in back && !mem.isFrozen(nx, now)
                 val t = mem.nextAt(nx, prisa)
-                if (t > now) { wakeAt(t); continue }
+                if (t > now && !volvio) { wakeAt(t); continue }
                 val rd = redial[nx] ?: 0L
-                if (rd > now) { wakeAt(rd); continue }
+                if (rd > now && !volvio) { wakeAt(rd); continue }
                 if (!anon && v.my.isNotEmpty() && v.my > nx) {
                     // soy el de NEXO ID mayor: espero la llamada del menor (con prisa, T_YIELD; sin ella, el triple) y, si no entra, llamo yo
                     val e = elig.getOrPut(nx) { Elig(now, azar()) }
@@ -234,7 +248,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             for (key in plan.close) cut(key, "tope")
             acts.add(Action.Connect(mac, nx, c != null && c.coded))
             pending = Pending(mac, nx, now); wakeAt(now + LinkConf.T_DIAL_START_MS)
-            manual.remove(nx); elig.remove(nx)
+            manual.remove(nx); elig.remove(nx); back.remove(nx)
             break
         }
         // 5. listo y estable: se olvidan sus fallos

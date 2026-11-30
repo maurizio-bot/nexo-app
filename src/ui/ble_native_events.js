@@ -96,6 +96,8 @@ export const bleNativeEvents = {
       var nx = _normId(nexoId);
       if (nd && nx) { self._nexoIdToMac.set(nx, nd); self._macToNexoId.set(nd, nx); }
       if (nx && self.relay) self.relay.noteSeen(nx, deviceId, data.rssi);
+      // paso 3: el contacto reconocido en esta dirección está cerca: se lo digo al nativo, que es quien llama (y sabe si se le quiere)
+      if (nx && /^nx[0-9a-z]{8}$/.test(nx)) self._linkSeenTell(deviceId, nx, data.rssi, !!data.coded);
       self.onDeviceFound({ id: deviceId, name: name, rssi: data.rssi, nexoId: nexoId });
     } catch (e) {}
   },
@@ -191,38 +193,16 @@ export const bleNativeEvents = {
         // sin motivo ~1 s después) nunca abrieron nada: los frena la pausa por no_service y ya salen en el diagnóstico; contarlos
         // aquí daba la alarma cada vez que el otro tiene la app cerrada (y tras reiniciar la app, que vuelve a probar 4 veces).
         var flapNx = peerUUID || self._macToNexoId.get(_normMac(deviceId));
-        // 3093 (diagnóstico automático S24 14-11 11:52, «enlace_abre_cierra» con el vivo): el enlace REPETIDO que la propia app
-        // acaba de cerrar (Dedup) contaba también como «desconexión»: con sus cierres por repetido ya contados aparte, daba un
-        // aviso falso de enlace que se cae (y un diagnóstico de 20 KB por la radio). Lo cerrado por la deduplicación no cuenta.
-        var dupClosed = !!(self._dupClosedUntil && (self._dupClosedUntil.get(_normMac(deviceId)) || 0) > Date.now());
-        if (typeof self._noteLinkFlap === 'function' && flapNx && !dupClosed && data.reason !== 'bt_off' && self._notifiedPeers.has(_normMac(deviceId) + ':' + _normId(flapNx))) self._noteLinkFlap(flapNx, 'desconexion', Number(data.evAt) || 0); // 3020; 28-11: con la hora real del corte
-        var prevSt = self._getDeviceState(deviceId) || {};
-        var cutClient = !dupClosed && data.reason !== 'stuck' && prevSt.role === 'client' && (prevSt.state === BLE_STATES.READY_TO_CHAT || prevSt.state === BLE_STATES.NOTIFICATIONS_READY);
+        if (typeof self._noteLinkFlap === 'function' && flapNx && data.reason !== 'bt_off' && self._notifiedPeers.has(_normMac(deviceId) + ':' + _normId(flapNx))) self._noteLinkFlap(flapNx, 'desconexion', Number(data.evAt) || 0); // 3020; 28-11: con la hora real del corte
         self.connectedDevices.delete(deviceId);
         self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
-        // 3167b (diagnóstico S24↔realme 3075 16-11 15:17): el otro cortó un enlace nuestro de CLIENTE (p. ej. su desempate de
-        // repetidos, 3027) y con ese contacto queda OTRO enlace listo → el nativo lo reabría solo a los ~1,5–3 s (startAutoReconnect)
-        // y vuelta a empezar. disconnectDevice (sin server) cancela esos reintentos. Si era el ÚNICO enlace no se toca: sigue
-        // reconectando como siempre. Y el desempate ya no lo cuenta «ocupado» (chat abierto) si vuelve a aparecer (_peerCutUntil).
-        if (cutClient && flapNx) {
-          var cutKey = _normMac(deviceId), other = typeof self._bleReadyFor === 'function' ? self._bleReadyFor(flapNx) : null;
-          if (other && _normMac(other) !== cutKey) {
-            self._peerCutUntil = self._peerCutUntil || new Map(); self._peerCutUntil.set(cutKey, Date.now() + 600000);
-            if (self._peerCutUntil.size > 100) self._peerCutUntil.delete(self._peerCutUntil.keys().next().value);
-            console.log('[BLEInterface] Enlace ' + _normId(flapNx) + ' (' + cutKey.slice(-4) + ') cortado por el otro; sigo por (' + _normMac(other).slice(-4) + '): no lo reabro');
-            if (_hasNativeMethod(self.nativePlugin, 'disconnectDevice')) _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: deviceId }).catch(function() {});
-          }
-        }
-        // 3168: si con este contacto ya no queda NINGÚN enlace listo (p. ej. se cayeron los dos a la vez y el primero aún veía al otro),
-        // se quitan sus marcas de «cortado por el otro»: si no, su dirección quedaba 10 min sin reabrirse (radiollamada L: 54 s sin enlace)
-        if (flapNx && self._peerCutUntil && self._peerCutUntil.size && !(typeof self._bleReadyFor === 'function' && self._bleReadyFor(flapNx))) {
-          var cutNx = _normId(flapNx);
-          Array.from(self._peerCutUntil.keys()).forEach(function(k) { if (_normId(self._macToNexoId.get(k) || '') === cutNx) self._peerCutUntil.delete(k); });
-        }
+        // Fase 2 de Bluetooth, paso 3: aquí la app cancelaba la reconexión del nativo cuando el otro cortaba un enlace repetido
+        // («cortado por el otro», 3167b/3168). Ya no hay nada que cancelar: el nativo no reabre por su cuenta y los repetidos los
+        // resuelve una regla que los dos teléfonos calculan igual (LinkDial: se queda el enlace que abrió el NEXO ID menor).
         // 3265 (vivoarriba.js con la fase 2): el freno de 15 s del «quién soy» (kx) es por CONEXIÓN; si el enlace se cae y vuelve antes de
         // 15 s, el otro lado se quedaba sin saber de quién era el enlace nuevo («Enlace ? …») y no reenviaba lo pendiente
         if (self._kxSentAt) { var kxM = _normMac(deviceId); delete self._kxSentAt[kxM]; delete self._kxSentAt[kxM + ':rq']; }
-        self._lastPongTime.delete(deviceId);
+        self._heardAt.delete(deviceId);
         // 3283 (diagnóstico automático S24 22-11 14:56, build 3117, «6 desconexiones en 10 min» con el vivo): con una dirección distinta
         // de la guardada en su contacto («Enlace ? …») la marca «llegó a estar listo» no se borraba y cada reintento fallido o aviso
         // repetido contaba como otra caída. Se borra también por el NEXO ID de la dirección (flapNx).
@@ -232,34 +212,12 @@ export const bleNativeEvents = {
           var contacts = _getBLEContacts();
           var idx = contacts.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(peerUUID); });
           if (idx >= 0) { contacts[idx].online = false; _saveBLEContacts(contacts); self.renderContactsList(); self.renderOnlineStrip(); }
-          // #87: GATT roto (no_service) muchas veces seguidas → pausar Bluetooth con este contacto un rato (backoff)
-          var nsId = _normId(peerUUID);
-          if (data.reason === 'no_service') {
-            // 3025: la racha caduca si el último no_service fue hace más de 10 min (fallos sueltos de días distintos no suman)
-            // 3063 (diagnóstico automático S24 13-11 10:23, «enlace_abre_cierra» con el vivo, su app cerrada): la pausa máxima (10 min)
-            // duraba lo mismo que la caducidad, así que al acabar la pausa la racha ya había caducado y volvía a empezar de cero: 4
-            // intentos (8 cortes) en ráfaga cada 10 min. La caducidad cuenta desde el FIN de la pausa, no desde el último no_service.
-            var nsLast = Math.max(self._noServiceLast.get(nsId) || 0, self._bleCooldownUntil.get(nsId) || 0);
-            var streak = (Date.now() - nsLast > self._noServiceDecayMs ? 0 : (self._noServiceStreak.get(nsId) || 0)) + 1;
-            self._noServiceStreak.set(nsId, streak);
-            self._noServiceLast.set(nsId, Date.now());
-            if (streak >= self._noServiceThreshold) {
-              var backoff = Math.min(self._bleCooldownMaxMs, self._bleCooldownBaseMs * Math.pow(2, streak - self._noServiceThreshold));
-              self._bleCooldownUntil.set(nsId, Date.now() + backoff);
-              console.warn('[BLEInterface] ' + peerUUID + ' sin servicio GATT ' + streak + ' veces: pauso Bluetooth ' + Math.round(backoff / 1000) + ' s (sigo por internet/Wi-Fi/Jump)');
-            }
-          }
-          // 3025 (diagnósticos del S24 12-11 con el Motorola: «no_service» cada ~1-2 s durante minutos, en 3012, 3018 y 3019):
-          // cada no_service venía seguido ~1 s después de un corte SIN motivo de la misma dirección (el eco del lado servidor
-          // de la misma conexión), y ese corte borraba la racha → nunca llegaba a 4 y la pausa no saltaba nunca. Un corte
-          // normal ya NO borra la racha: solo la borra conectar bien (_notifyPeerReady), y caduca sola a los 10 min.
+          // (paso 3: la racha de «sin servicio» y su pausa las lleva el nativo —LinkMemory, regla B16—; la app las lee en la foto)
           self._markPeerLost(peerUUID);
           _autoScanRegister(peerUUID);
           _autoScanStart();
         }
         if (self.relay) self.relay.onLinkChange();
-        // 3084: el enlace se acaba de caer: sigue «cerca» 1 min para la reconexión rápida (_btNearby)
-        if (peerUUID && /^nx[0-9a-z]{8}$/.test(_normId(peerUUID))) { self._linkLostAt = self._linkLostAt || new Map(); self._linkLostAt.set(_normId(peerUUID), Date.now()); if (self._linkLostAt.size > 300) self._linkLostAt.delete(self._linkLostAt.keys().next().value); }
         _safeDispatchEvent('nexo:ble:deviceDisconnected', { deviceId: deviceId, deviceUUID: peerUUID });
         if (self.isAdvertising) self._kickAdvertising(); // 3203: agrupado (una ráfaga de desconexiones = un solo startAdvertising)
       } catch (e) {}

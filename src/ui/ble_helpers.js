@@ -201,55 +201,8 @@ export function _scanWindowFullAt(count, max) {
   return (count || 0) >= (max || 0);
 }
 
-// Build 2960: dedup de enlaces Bluetooth repetidos al MISMO NEXO (fase «conectar» del orden del Bluetooth). Android abre
-// varias conexiones a una persona (su dirección BT rota por privacidad + anunciar vs conectar); al mandar ya elegimos el
-// mejor enlace (mayor MTU, _bleReadyFor), pero los de sobra quedan ABIERTOS y tapan la radio (parte de la «foto lenta de
-// cerca» y de la lentitud). Dado el grupo de enlaces LISTOS a un NEXO, decide cuál se QUEDA y cuáles se pueden CERRAR.
-// Regla: se queda el MEJOR (no-muerto y mayor MTU; empate → el más reciente, mayor `since`); se cierran los demás que NO
-// estén ocupados (`busy`: transferencia en curso o chat activo). NUNCA cierra un enlace ocupado ni el único que haya
-// (con <2 enlaces devuelve []). Cada enlace: { key(MAC), mtu, dead, since, busy }. Pura y exportada: prueba bledup.js.
-// 3027 (diagnósticos S24↔Motorola 12-11, «enlace_abre_cierra» en los DOS teléfonos): cuando los dos se conectan a la vez
-// (cada uno como cliente del otro) hay dos enlaces físicos; cada teléfono deduplicaba por su cuenta y, con el mismo MTU, el
-// desempate «el más reciente» podía elegir enlaces DISTINTOS a cada lado → cada uno cerraba el del otro, caían los dos y
-// vuelta a empezar. Desempate común a los dos: se queda el enlace cuyo CLIENTE es el teléfono de NEXO ID menor (opts.iAmLower:
-// soy el menor → me quedo con mi enlace de cliente; si no, con el de servidor). Los dos calculan lo mismo → cierran el mismo.
-// 3327 (🔴 1, diez «zombi» del S24 el 24-11 con Roberto, Alex y Zhelowsky): el desempate común por PAPEL dejaba al de NEXO ID mayor con
-// su enlace de SERVIDOR, que al volver la app era el viejo (el S24 lo veía a MTU 23 y dejaba de contestar pings), y el menor, de
-// acuerdo, cerraba el bueno. Ni el papel ni el MTU sirven para ponerse de acuerdo (cada lado ve el MTU del mismo enlace distinto:
-// 3137/3139). ACUERDO EXPLÍCITO: decide UNO SOLO, el de NEXO ID menor (opts.iAmLower), con lo mejor que él ve (vivo, el más
-// reciente, luego el MTU); cerrar un enlace lo cierra para los dos, así que el otro solo ve que se cae y usa el que queda. El mayor
-// no cierra repetidos (salvo todos muertos, 16c) a menos que el menor lleve > 3 min sin hacerlo (opts.waitedMs: su app dormida).
-export var DUP_DECIDER_GRACE_MS = 180000;
-export function _dupBleLinksToClose(links, opts) {
-  if (!Array.isArray(links) || links.length < 2) return [];
-  var valid = links.filter(function (l) { return l && l.key; });
-  if (valid.length < 2) return [];
-  var alive = valid.filter(function (l) { return !l.dead; });
-  // 16c (diagnóstico 20-11 12:32, VICK↔S24): con TODOS los repetidos muertos no se elige uno (cada lado elegía otro y el «elegido»
-  // también estaba muerto): se cierran todos los que no estén ocupados y el supervisor abre uno limpio.
-  if (!alive.length) return valid.filter(function (l) { return !l.busy; }).map(function (l) { return l.key; });
-  if (opts && opts.iAmLower === false && !((opts.waitedMs || 0) >= DUP_DECIDER_GRACE_MS)) return []; // 3327: decide el otro
-  var keep = alive[0];
-  for (var i = 1; i < alive.length; i++) {
-    var l = alive[i], ls = l.since || 0, ks = keep.since || 0;
-    // 3262: lo que mejor distingue el bueno es el ORDEN en que se abrieron (la dirección actual del otro, el enlace de después de
-    // volver la app); el MTU solo desempata si no se sabe cuál es más nuevo
-    var better = ls !== ks ? ls > ks : (l.mtu || 0) > (keep.mtu || 0);
-    if (better) keep = l;
-  }
-  // 3233 (diagnóstico S23 17-11 21:39 con Yaelito): si el que se queda lleva > 15 s sin recibir nada y otro SÍ recibe, ahora no se
-  // cierra ninguno (se cerraba el único que funcionaba); el vigilante de pings tumba al callado y en la próxima vuelta se decide.
-  var now = opts && opts.now, QUIET = 15000;
-  if (now && keep.heard && now - keep.heard > QUIET && valid.some(function (l) { return l.key !== keep.key && l.heard && now - l.heard <= QUIET; })) return [];
-  var out = [];
-  for (var j = 0; j < valid.length; j++) {
-    var x = valid[j];
-    if (x.key === keep.key) continue;
-    if (x.busy) continue; // nunca cortar uno en transferencia o el del chat activo
-    out.push(x.key);
-  }
-  return out;
-}
+// Fase 2 de Bluetooth, paso 3: aquí estaba el desempate de enlaces repetidos de la app (`_dupBleLinksToClose`, 2960/3027/3327). Los
+// repetidos los resuelve el nativo con UNA regla que los dos teléfonos calculan igual (LinkDial: se queda el que abrió el NEXO ID menor).
 
 // 3016/3328: ¿este fallo de una vuelta de reenvío de pendientes pide ESPERAR antes de la siguiente (15 s → 2 min)? Lo que no confirma
 // (ACK timeout, ya en el buzón) y, desde 3328, que los relés limiten («rate-limited», «slow down», «too many…»): otra vuelta enseguida
@@ -310,20 +263,8 @@ export function _tooBigForBt(m) {
 // Recortar texto sin partir un emoji ni otro carácter de dos unidades (quedaría "�")
 export function _cut(s, n) { s = String(s == null ? '' : s); if (s.length <= n) return s; var c = s.charCodeAt(n - 1); return s.substring(0, (c >= 0xD800 && c <= 0xDBFF) ? n - 1 : n); }
 
-// C-1 (07-11): backoff exponencial CON "jitter" (igual), una sola regla para TODO reintento de reconexión (JS y Kotlin
-// usan la misma fórmula). Por qué: cuando varios teléfonos se cortan a la vez —el dueño de un grupo se va, todos pierden
-// la señal en un concierto, el Bluetooth del coche se apaga— SIN jitter TODOS reintentan en el MISMO instante (2 s, 4 s,
-// 8 s…) y chocan en la radio, que es compartida: colisiones de GATT (error 133), la ventana de escaneo de Android (5/30 s)
-// se llena para todos a la vez, y la reconexión se alarga justo cuando más se necesita. El jitter los reparte en el tiempo.
-// "Igual" (no "full", receta de AWS «Exponential Backoff And Jitter»): mitad FIJA (suelo = exp/2) + mitad ALEATORIA, para
-// repartir sin martillar la radio con esperas casi cero. Devuelve ms enteros en [exp/2, exp], con exp = min(base·2^intento, tope).
-export function _jitteredBackoff(attempt, baseMs, capMs) {
-  var base = baseMs || 2000, cap = capMs || 30000;
-  var a = (typeof attempt === 'number' && attempt > 0) ? attempt : 0;
-  var exp = Math.min(base * Math.pow(2, a), cap);
-  var half = exp / 2;
-  return Math.round(half + Math.random() * half);
-}
+// Fase 2 de Bluetooth, paso 3: aquí estaba `_jitteredBackoff` (la espera con azar de los reintentos de la app). La app ya no
+// reintenta conexiones: la espera (Full Jitter) y la memoria de fallos son del nativo (LinkMemory).
 
 // Build 2967 (Fase A, entrega offline — docs/CONTRATOS_ENTREGA_OFFLINE_FASE_AB.md): calendario del «toque» (wake FCM) para un
 // contacto con PENDIENTES. Funciones PURAS (el calendario exacto + jitter + rendición se testean sin DOM). El emisor toca al
@@ -454,7 +395,7 @@ export function _normMac(mac) {
 }
 
 // Fase 2 de Bluetooth, paso 0: un mapa cuya clave es SIEMPRE la dirección normalizada (`_normMac`). PORQUÉ: la hora del último
-// paquete (`_lastPongTime`) se escribía con la dirección tal cual («AA:BB:…») y el desempate de repetidos y el tope de enlaces la
+// paquete (entonces «_lastPong…») se escribía con la dirección tal cual («AA:BB:…») y el desempate de repetidos y el tope de enlaces la
 // leían con la normalizada («aabb…»): siempre veían 0 («nunca oído»). Así da igual con cuál se escriba o se lea.
 export class MacMap extends Map {
   get(k) { return super.get(_normMac(k)); }

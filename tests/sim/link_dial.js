@@ -99,7 +99,8 @@ class LinkDial {
     const cut = (mac, why) => { if (!cutMacs.has(mac)) { cutMacs.add(mac); acts.push({ t: 'cut', mac, why }); } };
     const vivo = (l) => !cutMacs.has(l.mac);
     // 0. lo que la app mandó soltar
-    for (const nx of this.drops) for (const l of live) if (l.nx === nx) cut(l.mac, 'suelta');
+    // («a:<dirección>» = esa dirección, sea de quien sea ya: la app la pidió «de paso» y resultó no hacer falta)
+    for (const nx of this.drops) for (const l of live) if (l.nx === nx || (esAnon(nx) && l.mac === nx.slice(2))) cut(l.mac, 'suelta');
     this.drops = [];
     // la llamada mandada: ¿ya salió en las tablas?
     if (this.pending) {

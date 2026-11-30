@@ -42,9 +42,9 @@ export const BLE_RECEIVE_METHODS = {
 
   _prePayload(data) {
     var self = this;
-    // La última vez que la app oyó algo por cada enlace Bluetooth (para el tope de enlaces y el desempate de repetidos; la prueba
-    // de vida del enlace ya no es de la app: fase 2 de Bluetooth, paso 2)
-    if (data && data.deviceId && !/^(lan|net)/i.test(data.deviceId) && self._lastPongTime) self._lastPongTime.set(data.deviceId, Date.now());
+    // La última vez que la app recibió algo por cada enlace Bluetooth (solo para saber si una transferencia sigue viva:
+    // ble_ack.hasActiveTransfer; la vida del enlace, el tope y los repetidos son del nativo: fase 2 de Bluetooth)
+    if (data && data.deviceId && !/^(lan|net)/i.test(data.deviceId) && self._heardAt) self._heardAt.set(data.deviceId, Date.now());
     // #dueño 04-11: recibir algo por un enlace BT es prueba de que está vivo → se quita el cooldown de «muerto» (vuelve a elegible)
     if (data && data.deviceId && !/^(lan|net)/i.test(data.deviceId) && typeof self._clearBleDead === 'function') self._clearBleDead(data.deviceId);
     // Ronda 2753: trozo binario (el nativo trae la cabecera y los datos en base64): se rehace el trozo JSON de siempre
@@ -300,7 +300,9 @@ export const BLE_RECEIVE_METHODS = {
       try {
         var deviceId = data.deviceId || '';
         if (!deviceId) return;
-        self._lastPongTime.set(deviceId, Date.now());
+        self._heardAt.set(deviceId, Date.now());
+        // paso 3: oírle por internet o por el Wi-Fi es evidencia de vida: si su Bluetooth estaba «congelado», deja de estarlo
+        if (/^(lan|net)/i.test(deviceId)) { try { self._linkAlive(self._macToNexoId.get(_normMac(deviceId)) || String(deviceId).replace(/^(lan|net):?/i, '')); } catch (eAl) {} }
         try {
           var raw0 = (data.content || data.data || '').trim();
           if (raw0.charAt(0) === '{') {

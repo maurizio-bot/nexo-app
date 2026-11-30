@@ -178,17 +178,18 @@ private fun NexoBlePlugin.linkConnect(a: LinkCore.Out.Connect) {
     // un resto de un enlace anterior a esa dirección que ya no está ni conectando ni conectado: se cierra antes de abrir el nuevo
     gattClients.remove(mac)?.let { old -> try { old.disconnect(); old.close() } catch (e: Exception) { } }
     val nx = if (LinkDial.esNx(a.nx)) a.nx else ""
+    val gatt = try { connectLe(ctx, device, mac) } catch (e: SecurityException) { null }
+    if (gatt == null) { remLog("WARN", "LINK", "no se pudo iniciar la conexión con $mac"); return }
+    gattClients[mac] = gatt
+    clientConnectionStates[mac] = BluetoothProfile.STATE_CONNECTING
+    clientNotifOn.remove(mac); clientMtu.remove(mac)
+    // de quién es el enlace, DESPUÉS de apuntarlo en las tablas (el repaso de las tablas borra lo de direcciones sin enlace)
     if (nx.isNotEmpty()) {
         if (linkDialNx.size > 64) linkDialNx.clear()
         linkDialNx[mac] = nx // las tablas dicen de quién es el enlace desde el primer momento (linkSyncNow)
         // con la app oculta y algo suyo en la bandeja nativa: al quedar listo, lo pendiente sale ya por él (outboxDialed, 3271)
         if (appInBackground) try { if (outBle().wanting().contains(nx)) { if (outDialNx.size > 64) outDialNx.clear(); outDialNx[mac] = nx } } catch (e: Throwable) { }
     } else linkDialNx.remove(mac)
-    val gatt = try { connectLe(ctx, device, mac) } catch (e: SecurityException) { null }
-    if (gatt == null) { remLog("WARN", "LINK", "no se pudo iniciar la conexión con $mac"); return }
-    gattClients[mac] = gatt
-    clientConnectionStates[mac] = BluetoothProfile.STATE_CONNECTING
-    clientNotifOn.remove(mac); clientMtu.remove(mac)
     remLog("INFO", "LINK", "Llamando a ${nx.ifEmpty { "un NEXO sin identificar" }} ($mac)" + if (a.coded) " por largo alcance" else "")
     if (appInBackground) try { OutboxWake.busy(ctx) } catch (e: Throwable) { } // 3280: despierto mientras conecta y escribe
     linkSyncSoon()

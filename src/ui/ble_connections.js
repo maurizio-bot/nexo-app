@@ -4,10 +4,10 @@
  * esperar a que un enlace esté listo.
  */
 import { t } from './i18n.js';
-import { BLE_STATES, _getBLEContacts, _jitteredBackoff, _showToast, _netNx, _lanNx, _getContactByDeviceId, _getContactByUUID, _hasNativeMethod, _isBLEContact, _isResendable, _normId, _normMac, _safeDispatchEvent, _safeNativeCall, _dupBleLinksToClose, _vNx, _vaultLoadMessages, _wakeShouldFire, _wakeAdvance, _wakeNewEntry, WAKE_GIVEUP_MS, _isQuietHidden, _isPathDev } from './ble_helpers.js';
+import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByDeviceId, _getContactByUUID, _hasNativeMethod, _isBLEContact, _isResendable, _normId, _normMac, _safeDispatchEvent, _safeNativeCall, _vNx, _vaultLoadMessages, _wakeShouldFire, _wakeAdvance, _wakeNewEntry, WAKE_GIVEUP_MS, _isQuietHidden, _isPathDev } from './ble_helpers.js';
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
-import { baseCut, baseTick } from './ble_base.js';
+import { baseTick } from './ble_base.js';
 
 // 3099: con una transferencia en curso la re-búsqueda de contactos perdidos se aplaza, pero como mucho esto seguido: luego una vuelta
 var SCAN_HOLD_MAX_MS = 180000;
@@ -45,8 +45,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
 
   _stopConnectionSupervisor() {
     if (this._supervisorTimer) { clearInterval(this._supervisorTimer); this._supervisorTimer = null; }
-    this._backoffTimers.forEach(function(t) { clearTimeout(t); });
-    this._backoffTimers.clear();
   },
 
   _hasActiveFileTransfer(deviceId) {
@@ -70,24 +68,12 @@ const _BLE_CONNECTION_METHODS_BASE = {
     try { if (self.ackSystem && typeof self.ackSystem.upgradeAll === 'function') self.ackSystem.upgradeAll('repaso'); } catch (e) {} // 3080
     // Build 2967 (Fase A, entrega offline): tocar (wake FCM) a los contactos con PENDIENTES, ANTES de la compuerta de abajo
     // (que corta si no hay enlaces vivos — justo el caso offline). El propio tick tiene su freno de 30 s.
-    self._tickWakePending(); try { self._pushAckKeysIfChanged(); self._linkTrimTick(); } catch (e) {} // 16b: claves de firma del ✓✓ nativo al día (contacto nuevo, clave aceptada)
-    if (self._cameraBlePaused) return;
-    if (!self._activeChatDeviceId && self.connectedDevices.size === 0) return;
-    // Fase 2 de Bluetooth, paso 2: aquí estaba el vigilante de pings de la app (un ping a cada enlace callado 16 s, 4 sin respuesta =
-    // «zombi», «transferencia activa: no se pinga», «recuperado sin comprobar», «ping de antes de congelarse»…). Ya no existe: la
-    // prueba de vida la hace el nativo, que no se duerme con la app (LinkFsm: enlace callado 15 s → pregunta `lp`; 2 sin oír nada →
-    // corta los dos papeles y avisa con el motivo; ble_link_view.js lo recibe). Una pregunta («¿se oye algo por este enlace?»)
-    // sustituye a aquellas cuatro reglas cruzadas.
-    // Build 2960: barrer enlaces Bluetooth repetidos al mismo NEXO y cerrar los de sobra (dedup).
-    self._dedupBleLinks();
+    self._tickWakePending(); try { self._pushAckKeysIfChanged(); self._linkWantsTick(); } catch (e) {} // 16b: claves de firma del ✓✓ nativo al día (contacto nuevo, clave aceptada)
+    // Fase 2 de Bluetooth: aquí estaban el vigilante de pings de la app (paso 2: la prueba de vida es del nativo) y, paso 3, el
+    // repaso del tope de enlaces y el cierre de enlaces repetidos: los decide el nativo (LinkDial / LinkCap), con una sola regla.
+    // A la app le queda decir a quién QUIERE enlazado (`_linkWantsTick`, arriba).
   },
 
-  // Build 2960: dedup de enlaces Bluetooth (fase «conectar» del orden del Bluetooth). Android abre varias conexiones a una
-  // misma persona (dirección BT rotativa + anunciar vs conectar); al mandar ya se elige el mejor (_bleReadyFor), pero los
-  // de sobra quedan ABIERTOS y tapan la radio (parte de la «foto lenta de cerca»). Acá, en cada ciclo del supervisor, se
-  // agrupan los enlaces LISTOS por NEXO; con 2+, se conserva el mejor (mayor MTU, no muerto) y se cierran los demás con el
-  // disconnectDevice nativo que ya existe. Salvaguardas: freno (_dupDebounceMs: deben coexistir un rato, no un traspaso),
-  // enfriamiento por MAC (_dupCloseCooldownMs), y NUNCA se cierra un enlace en transferencia ni el del chat activo (busy).
   // 3020 (diagnóstico más claro): un enlace Bluetooth que se abre y se cierra en bucle con el mismo contacto es un síntoma
   // (S24 12-11: conectar/cerrar «repetido» cada ~60 s). Cuenta cierres por contacto en 10 min: 6 desconexiones o 3 cierres
   // por repetido → diagnóstico automático (como mucho uno cada 30 min por contacto; los límites globales siguen aparte).
@@ -106,78 +92,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
       this._flapSaid.set(nx, now);
       _safeDispatchEvent('nexo:diag:symptom', { kind: 'enlace_abre_cierra', info: nx + ' ' + arr.length + ' ' + (why === 'repetido' ? 'cierres por enlace repetido' : 'desconexiones') + ' en 10 min' });
     }
-  },
-
-  _dedupBleLinks() {
-    var self = this;
-    if (self._cameraBlePaused || self.isDummyMode) return;
-    if (!self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'disconnectDevice')) return;
-    var now = Date.now();
-    var activeMac = self._activeChatDeviceIdNative ? _normMac(self._activeChatDeviceIdNative) : null;
-    var byNexo = new Map(), me = _normId(self.localNexoId);
-    self._deviceStates.forEach(function(st, key) {
-      if (/^(lan|net)nx/.test(key)) return; // solo Bluetooth (no internet/Wi-Fi)
-      if (st.state !== BLE_STATES.READY_TO_CHAT && st.state !== BLE_STATES.NOTIFICATIONS_READY) return;
-      var nx = _normId(self._macToNexoId.get(key));
-      if (!nx) return;
-      var arr = byNexo.get(nx) || [];
-      var decider = !!me && me < nx; // 3327: los repetidos con este contacto los decido yo
-      arr.push({
-        key: key,
-        mtu: (self._mtuByDevice && self._mtuByDevice.get(key)) || 185,
-        dead: self._bleCongested(key),
-        // 3262: cuándo se abrió el enlace. 3327: uno que yo cerré por repetido hace < 10 min y volvió a abrirse no cuenta como «el más
-        // nuevo» (si no, el que decide se quedaría con él al acabar el enfriamiento y cerraría el bueno: vaivén, dupserver.js S5)
-        since: ((self._dupClosedAt && now - (self._dupClosedAt.get(_normMac(key)) || -1e13) < 600000) ? 0 : ((st && (st.openedAt || st.since)) || 0)),
-        role: (st && st.role) || null, // 3027: cliente/servidor (desempate común con el otro teléfono)
-        heard: (self._lastPongTime && self._lastPongTime.get(key)) || 0, // 3233: último paquete recibido por este enlace
-        // 3167b: uno que el otro ya cortó (y el nativo reabrió) no cuenta como ocupado: si no, nadie lo cerraba de este lado
-        // 3327: para el que decide (NEXO ID menor) el chat abierto no frena el cierre: lo que iba por ahí pasa al que se queda (3239) y
-        // el chat sigue por él; si frenara, con el chat abierto por el enlace viejo nadie cerraría nunca el repetido
-        busy: (self._hasActiveFileTransfer(key) || (!decider && !!activeMac && _normMac(key) === activeMac)) && !((self._peerCutUntil && self._peerCutUntil.get(_normMac(key))) > now)
-      });
-      byNexo.set(nx, arr);
-    });
-    byNexo.forEach(function(links, nx) {
-      if (links.length < 2) { self._dupSeenSince.delete(nx); return; } // sin repetidos: nada que hacer
-      var seen = self._dupSeenSince.get(nx);
-      if (!seen) { self._dupSeenSince.set(nx, now); return; }           // primera vez: arrancar el freno, no cerrar aún
-      if (now - seen < self._dupDebounceMs) return;                     // aún no estables (podría ser un traspaso)
-      var toClose = _dupBleLinksToClose(links, me ? { iAmLower: me < nx, now: now, waitedMs: now - seen } : { now: now }); // 3327: decide el de NEXO ID menor (el otro solo ve caer uno)
-      for (var i = 0; i < toClose.length; i++) {
-        var key = toClose[i];
-        if ((self._dupClosedUntil.get(key) || 0) > now) continue;       // enfriamiento por MAC
-        self._dupClosedUntil.set(key, now + self._dupCloseCooldownMs);
-        self._dupClosedAt = self._dupClosedAt || new Map(); self._dupClosedAt.set(_normMac(key), now); if (self._dupClosedAt.size > 100) self._dupClosedAt.delete(self._dupClosedAt.keys().next().value);
-        console.log('[BLEInterface] Dedup: cierro enlace repetido ' + key + ' de ' + nx + ' (me quedo con el mejor); enlaces: ' + links.map(function(l) { return l.key.slice(-4) + ':' + (l.role || '?') + ':mtu' + l.mtu + (l.dead ? ':muerto' : ''); }).join(' '));
-        self._noteLinkFlap(nx, 'repetido');
-        // 3167 (diagnóstico S24↔realme 3075 16-11 15:17): server:true → el nativo corta también un enlace ENTRANTE (el otro es
-        // cliente de nuestro servidor GATT). Sin eso solo cerraba el lado cliente: el enlace de servidor que 3027 manda cerrar al
-        // de NEXO ID menor seguía vivo y se seguía usando (cada mensaje salía por los dos enlaces).
-        baseCut(self, key, 'repetido');
-        _safeNativeCall(self.nativePlugin, 'disconnectDevice', { deviceId: key, server: true }).catch(function() {});
-        // 3239 (diagnóstico del dueño 18-11 11:43: tras cerrar el repetido 44c15d1bcd55, el texto largo siguió escribiéndole 9 s al cerrado hasta
-        // «Write fallo ~6 s: 20 trozos descartados»): lo que iba por el enlace cerrado pasa AL INSTANTE al que se queda
-        self._rebindOutgoing(key, links.filter(function(l) { return toClose.indexOf(l.key) < 0; })[0]);
-      }
-    });
-  },
-
-  // 3239: pasa los envíos en curso (flujos por trozos y textos esperando su confirmación) de un enlace cerrado al que se queda
-  _rebindOutgoing(fromKey, keeper) {
-    var ack = this.ackSystem;
-    if (!ack || !keeper || !keeper.key || _normMac(keeper.key) === _normMac(fromKey)) return 0;
-    var from = _normMac(fromKey), n = 0;
-    try {
-      if (ack.outgoingStreams) ack.outgoingStreams.forEach(function(st) {
-        if (st && !st.aborted && st.deviceId && _normMac(st.deviceId) === from && typeof st.useLink === 'function') { st.useLink(keeper.key); n++; }
-      });
-      if (ack.pendingAcks) ack.pendingAcks.forEach(function(en) {
-        if (en && en.deviceId && !en.raw && _normMac(en.deviceId) === from) { en.deviceId = keeper.key; n++; }
-      });
-    } catch (e) {}
-    if (n) console.log('[BLEInterface] ' + n + ' envío(s) en curso pasan del enlace cerrado ' + fromKey + ' al que se queda ' + keeper.key);
-    return n;
   },
 
   // Build 2967 (Fase A, docs/CONTRATOS_ENTREGA_OFFLINE_FASE_AB.md): un contacto con PENDIENTES a quien no alcanzamos por
@@ -265,33 +179,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
     } catch (e) { return Promise.resolve(true); }
   },
 
-  _attemptAutoReconnect(deviceId) {
-    var self = this;
-    var nx = self._macToNexoId.get(_normMac(deviceId));
-    if ((self._reconnectAttempts.get(deviceId) || 0) % 2 === 0) self._autoScanForKnownContacts(); // una vuelta sí y otra no
-    if (nx) {
-      var contact = _getContactByUUID(nx);
-      if (contact && contact.deviceId) setTimeout(function() { self._autoConnectGATT(contact.deviceId, { name: contact.name, deviceUUID: nx }, { why: 'reconexión' }); }, 800);
-    }
-    // Ronda 2766 (revisión): la espera crece de verdad (antes el contador se borraba antes de cada reintento, siempre
-    // eran 2 s y cada vuelta lanzaba una búsqueda; Android ignora más de 5 en 30 s: a partir de ahí las búsquedas
-    // llegaban vacías). Se deja de insistir con esta dirección si el contacto ya está conectado por otro camino o tras
-    // ~2,5 min (la búsqueda de contactos perdidos sigue aparte).
-    // C-1 (07-11): la espera lleva JITTER (fórmula única _jitteredBackoff, misma que el nativo): ~1–2, 2–4, 4–8, 8–16,
-    // 15–30 s… en vez de 2, 4, 8, 16, 30 s clavados. Así, si varios teléfonos se cortan a la vez (grupo, concierto,
-    // coche), no reintentan todos en el MISMO instante chocando en la radio (GATT 133, ventana de escaneo llena).
-    var attempt = self._reconnectAttempts.get(deviceId) || 0;
-    if (attempt >= 8 || (nx && (self._bleReadyFor(nx) || (self.lan && self.lan.canReach(nx))))) { self._reconnectAttempts.delete(deviceId); self._backoffTimers.delete(deviceId); return; }
-    var delay = _jitteredBackoff(attempt, 2000, 30000);
-    self._reconnectAttempts.set(deviceId, attempt + 1);
-    var timer = setTimeout(function() {
-      var currentState = self._getDeviceState(deviceId);
-      if (currentState.state === BLE_STATES.DISCONNECTED || currentState.state === BLE_STATES.ERROR) self._attemptAutoReconnect(deviceId);
-      else self._reconnectAttempts.delete(deviceId);
-    }, delay);
-    self._backoffTimers.set(deviceId, timer);
-  },
-
   // 3323 (reciprocidad del puente): el NEXO de este enlace me trajo un paquete de otro (me hizo de puente): queda en la libreta
   _creditBridge(deviceId, origin) {
     var nx = _normId(this._macToNexoId && this._macToNexoId.get(_normMac(deviceId)));
@@ -337,7 +224,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
       // pausa; así un teléfono con el GATT roto deja de martillar la radio (cientos de «despertares» en el diagnóstico).
       var activeLost = [], nextCooldown = Infinity;
       self._lostPeers.forEach(function(p) {
-        var cd = (self._bleCooldownUntil && self._bleCooldownUntil.get(p)) || 0;
+        var cd = now + (typeof self.btPaused === 'function' ? self.btPaused(p) : 0); // paso 3: la pausa la lleva el nativo; aquí se lee
         if (cd > now) nextCooldown = Math.min(nextCooldown, cd); else activeLost.push(p);
       });
       if (activeLost.length === 0 && !presence) {

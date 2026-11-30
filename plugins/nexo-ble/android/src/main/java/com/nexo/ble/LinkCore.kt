@@ -30,6 +30,8 @@ class LinkCore(myNx: String, seed: Long = 0L, azar: () -> Double = { Math.random
     @Synchronized fun seen(nx: String, mac: String, rssi: Int, coded: Boolean, now: Long) = after(fsm.seen(nx, mac, rssi, coded, now), now)
     @Synchronized fun sync(clients: List<LinkFsm.In>, servers: List<LinkFsm.In>, now: Long) = after(fsm.sync(clients, servers, now), now)
     @Synchronized fun identified(mac: String, nx: String, now: Long) = after(fsm.identified(mac, nx, now), now)
+    /** Cliente: servicios descubiertos; `ok` = está el servicio NEXO (si no, el fallo se apunta como «sin servicio», B16). */
+    @Synchronized fun services(mac: String, ok: Boolean, now: Long) = after(fsm.services(mac, ok, now), now)
     fun heard(role: String, mac: String, now: Long) { fsm.heard(role, mac, now) }
     @Synchronized fun lpIn(role: String, mac: String, nx: String, aw: Boolean, now: Long) = after(fsm.lpIn(role, mac, nx, aw, now), now)
     fun lpTarget(mac: String, id: String): String? = fsm.lpTarget(mac, id)
