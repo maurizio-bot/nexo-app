@@ -178,7 +178,7 @@
     {"ev":["sync",[],[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1100],"out":["emit nxbbbbbbbb","lp aabbccddee02 nxbbbbbbbb 00000001"],"wake":7100},
     {"ev":["lpAck","aabbccddee02","00000001","ok",true,1200],"out":["emit nxbbbbbbbb"],"wake":16200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:aabbccddee02"}}},
     {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1300],"out":["emit nxbbbbbbbb"],"wake":7300},
-    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1400],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000002"],"wake":7400},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1400],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000002"],"wake":4200},
     {"ev":["lpAck","aabbccddee01","00000002","ok",true,1500],"out":["emit nxbbbbbbbb","cut aabbccddee02 repetido"],"wake":6500,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01"}}},
     {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1600],"out":[],"wake":16500,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","fails":0}}},
     {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"},{"mac":"aabbccddee03","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxcccccccc"},{"mac":"aabbccddee04","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],[],2000],"out":["emit a:aabbccddee04","emit nxcccccccc","lp aabbccddee03 nxcccccccc 00000003"],"wake":2400},
@@ -194,12 +194,12 @@
     {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":3}],1000,0],"out":[],"wake":601001},
     {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1100],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000001"],"wake":7100},
     {"ev":["lpAck","aabbccddee01","00000001","sinclave",true,1200],"out":["emit nxbbbbbbbb"],"wake":16200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01"}}},
-    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1300],"out":["emit nxbbbbbbbb","lp aabbccddee02 nxbbbbbbbb 00000002"],"wake":7300},
-    {"ev":["lpAck","aabbccddee02","00000002","sinclave",true,1400],"out":["emit nxbbbbbbbb"],"wake":16200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":2}}},
-    {"ev":["tick",5000],"out":[],"wake":16200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":2}}},
-    {"ev":["keys",6000],"out":["lp aabbccddee01 nxbbbbbbbb 00000003","lp aabbccddee02 nxbbbbbbbb 00000004"],"wake":12000},
-    {"ev":["lpAck","aabbccddee01","00000003","ok",true,6100],"out":["emit nxbbbbbbbb","cut aabbccddee02 repetido"],"wake":11100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":1}}},
-    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],6200],"out":[],"wake":21100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":1}}}
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],1300],"out":["emit nxbbbbbbbb","lp aabbccddee02 nxbbbbbbbb 00000002"],"wake":4200},
+    {"ev":["lpAck","aabbccddee02","00000002","sinclave",true,1400],"out":["emit nxbbbbbbbb"],"wake":4200,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":2}}},
+    {"ev":["tick",5000],"out":["lp aabbccddee01 nxbbbbbbbb 00000003","lp aabbccddee02 nxbbbbbbbb 00000004"],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":2}}},
+    {"ev":["keys",6000],"out":[],"wake":11000},
+    {"ev":["lpAck","aabbccddee01","00000003","ok",true,6100],"out":["emit nxbbbbbbbb","lp aabbccddee01 nxbbbbbbbb 00000005","cut aabbccddee02 repetido"],"wake":11100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":1}}},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],6200],"out":[],"wake":12100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee01","links":1}}}
    ]
   },
   {

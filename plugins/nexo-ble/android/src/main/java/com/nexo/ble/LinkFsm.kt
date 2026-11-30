@@ -269,11 +269,13 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
                     p.aliveAt > p.lpAt -> { p.lpId = ""; p.fails = 0 }
                     else -> {
                         p.fails++
-                        if (!anyOk || p.fails >= LinkConf.LP_FAILS) cut(m, p, if (anyOk) "medio_muerto" else "sin_respuesta", now)
+                        // S8 (traspaso 30-11): con OTRO enlace del mismo contacto ya montado, una pregunta sin respuesta basta: el viejo callado
+                        // se corta ya y se queda el nuevo (antes se cortaba el nuevo «por repetido» hasta 4 veces y el viejo caía a los ~24 s)
+                        if (!anyOk || p.fails >= LinkConf.LP_FAILS || dupOf(m)) cut(m, p, if (anyOk) "medio_muerto" else "sin_respuesta", now)
                         else sendLp(m, p, now)
                     }
                 }
-            } else if (up.any { it.ok } && now >= quietAt(p)) sendLp(m, p, now)
+            } else if (up.any { it.ok } && now >= quietAt(p, dupOf(m))) sendLp(m, p, now)
         }
         return step(now)
     }
@@ -290,7 +292,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             if (up.isEmpty()) continue
             if (!macNx.containsKey(m)) for (l in up) if (!l.ok) at(l.setupAt + LinkConf.T_ANON_MS)
             if (p.lpId.isNotEmpty()) at(p.lpAt + LinkConf.T_VERIFY_MS)
-            else if (up.any { it.ok }) at(quietAt(p))
+            else if (up.any { it.ok }) at(quietAt(p, dupOf(m)))
         }
         return w
     }
@@ -389,12 +391,18 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     private fun unsetOk(l: Link) { l.ok = false; l.okAt = 0 }
     /** Cuándo toca preguntar a un enlace listo: a los T_QUIET de no oírle nada o, aunque se le oiga (su nativo confirma lo que
      *  recibe con la app dormida), cuando lo que se sabe de si su app está despierta se queda viejo. */
-    private fun quietAt(p: Peer): Long {
-        val q = p.aliveAt + LinkConf.T_QUIET_MS
+    private fun quietAt(p: Peer, dup: Boolean = false): Long {
+        // S8: si llegó otro enlace del mismo contacto, se pregunta YA al callado (a los T_DUP_QUIET sin oírle), no a los T_QUIET
+        val q = p.aliveAt + if (dup) LinkConf.T_DUP_QUIET_MS else LinkConf.T_QUIET_MS
         if (p.awakeAt <= 0L) return q
         // (desde lo último que se supo o desde la última pregunta: una pregunta sin contestar no se repite antes de otro tanto)
         val stale = maxOf(p.awakeAt, p.lpAt) + LinkConf.T_AWAKE_STALE_MS
         return if (stale < q) stale else q
+    }
+    /** S8: ¿hay OTRA dirección del mismo contacto con un enlace montado y vivo? (un «repetido» que llegó mientras este callaba) */
+    private fun dupOf(mac: String): Boolean {
+        val nx = macNx[mac] ?: return false
+        return links.values.any { it.mac != mac && macNx[it.mac] == nx && it.setUp && live(it) }
     }
     private fun unset(l: Link) { l.setupAt = 0; unsetOk(l) }
 

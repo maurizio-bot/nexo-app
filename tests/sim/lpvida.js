@@ -302,10 +302,9 @@ function fin(r, ok) {
     radio.unblock(nA, nB);
     const t0 = Date.now();
     let listo_por_la_copia = 0; const vig = setInterval(() => { const k = A.bi._bleReadyFor(idB); if (k && norm(k) === coded) listo_por_la_copia++; }, 100);
-    A.bi.togglePanel(); click(A.win, A.win.document.getElementById('ble-scan-btn'));
-    r.conecta_a_la_copia_s = await waitFor(() => (nA.stats.codedDeadLinks || 0) > 0, 90000, 100); // (hasta 20 s después del último anuncio normal no se usa la copia)
-    if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.bi.togglePanel();
+    // escalón 3 (DECISIONES_30-11 §3): sin nada pendiente no se busca; el texto pendiente (sin internet) es lo que hace buscar a B
     await openChatWith(A, 'B'); sendText(A, 'con la copia de largo alcance');
+    r.conecta_a_la_copia_s = await waitFor(() => (nA.stats.codedDeadLinks || 0) > 0, 90000, 100); // (hasta 20 s después del último anuncio normal no se usa la copia)
     r.cortada_sin_verificar_s = await waitFor(() => cuts(nA, t0).some((x) => x.mac === coded && x.why === 'sin_respuesta'), 20000, 100);
     await sleep(1000);
     // lo que salió por la copia, juntando los trozos (MTU 23): solo puede ser la pregunta de la prueba de vida, nada de la app

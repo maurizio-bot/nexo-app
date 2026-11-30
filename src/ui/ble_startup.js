@@ -48,7 +48,8 @@ export const bleStartup = {
     this.elements.overlay.classList.remove('active');
     this.renderContactsList();
     this.renderOnlineStrip();
-    setTimeout(function() { if (!self.isDummyMode && self.nativePlugin) self._autoScanForKnownContacts(); }, 500);
+    // escalón 3 (dueño 30-11): abrir la app NO es buscar a nadie (gastaba un cupo de los 5/30 s); solo se reanudan los
+    // calendarios de quien sigue en falla (abajo, a los 7 s)
     setTimeout(function() { self._flushAllPendingMessages(); }, 3000);
     // v6.1.7: antes un solo escaneo de 6 s al abrir; si no veía al otro, nadie volvía a buscar
     setTimeout(function() { if (!self.isDummyMode && self.nativePlugin) self._startPresenceSearch(120000); }, 7000);
@@ -59,12 +60,17 @@ export const bleStartup = {
    * v6.1.1: Resolución robusta de deviceId.
    * Prioridad: mapeo actualizado → contact.deviceId → connectedDevices → foundDevices.
    */
-  _resolveDeviceIdForNexoId(nexoId, preferNet) {
+  _resolveDeviceIdForNexoId(nexoId, preferNet, kind) {
     var nx = _normId(nexoId);
     if (!nx) return null;
 
     // v6.10.0: misma red Wi-Fi (enlace comprobado): por ahí, es lo más rápido
     if (this.lan && this.lan.canReach(nx)) return _lanId(nx);
+    // Escalón 3 (DECISIONES_30-11 §4.2, dueño: «texto por Bluetooth desde ya»): CERCA, un TEXTO sale por el enlace Bluetooth
+    // LISTO con ese contacto (identificado y no marcado muerto) antes que por internet. PORQUÉ: si solo uno tiene Wi-Fi, internet le
+    // cobra datos al otro; cerca conviene lo directo. Si el Bluetooth no confirma, el envío pasa a internet (_markBleDead / 3346).
+    // Archivos y lo demás siguen la regla de abajo (el corte por velocidad medida va con el cambio entre caminos).
+    if (kind === 'text') { var bt = this._bleReadyFor(nx); if (bt) return bt; }
     // v6.13.0 (regla del dueño): los dos en Wi-Fi, aunque sean módems distintos → por internet antes que Bluetooth
     // 3079 (dueño 14-11: «el Bluetooth es la emergencia, solo por si no hay otro camino; fuera de eso, siempre el más rápido»):
     // también con datos móviles, internet va ANTES que un Bluetooth listo (antes, sin estar los dos en Wi-Fi, el Bluetooth listo
@@ -272,7 +278,8 @@ export const bleStartup = {
             self._foreground = !!(state && state.isActive); // regla del dueño (07-11): usuario primero; primer plano → Fénix/fondo en pausa
             if (state && state.isActive === true) {
               self.renderContactsList(); self.renderOnlineStrip();
-              setTimeout(function() { if (!self.isDummyMode && self.nativePlugin && !self.isScanning) self._autoScanForKnownContacts(); }, 500);
+              // escalón 3: volver a primer plano no es buscar a nadie; los calendarios en falla siguen solos
+              setTimeout(function() { try { self._calArm(false); } catch (e) {} }, 500);
               if (!self.isAdvertising && self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'startAdvertising')) {
                 _safeNativeCall(self.nativePlugin, 'startAdvertising', {}).then(function() { self.isAdvertising = true; self.updateVisibilityButton(); }).catch(function() {});
               }
