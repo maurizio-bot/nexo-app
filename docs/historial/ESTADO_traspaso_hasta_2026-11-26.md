@@ -18,4 +18,4 @@
   Pruebas en este contenedor: `PLAYWRIGHT_BROWSERS_PATH` a un enlace de `chromium_headless_shell-1243` (el de tests/sim pide la 1194); `estadovideo.js` falla aquí siempre.
 - **TANDA «TODO LO MENOR» (26-11, SUBIDA A NEXOCHAT por orden del dueño; detalle en `docs/PENDIENTES.md` «26-11»; revisar el CI ~85 min):** + botón +, «Chats», botón Estados, símbolo del camino tocable, guía de 7 pasos, Ajustes más humanos; destello de estados nuevos, pantallas parejas
   (Ajustes/Nuevo grupo = Contactos), grupos solo en los ⋮ del contacto, B0 hecho (3345 escondido), guía de 5 pasos, Contactos vacío con botón, voseo fuera.
-  **ANTES DE LA APK DE TIENDA:** `VIA_FADE_MS = 1000` en `main.js` (símbolo del camino 1 s) y decidir NOMBRE (NEXO/Kinway; ver FICHA.md). Revisión externa: `docs/REVISION_EXTERNA_26-11.md`.
+  **ANTES DE LA APK DE TIENDA:** `VIA_FADE_MS = 1000` en `main.js` (símbolo del camino 1 s) y decidir NOMBRE (NEXO/Kinway; ver FICHA.md). Revisión externa: `docs/historial/REVISION_EXTERNA_26-11.md`.

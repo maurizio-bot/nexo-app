@@ -269,5 +269,5 @@ hacerlos con cuidado y validarlos contra tu prueba, en vez de arriesgar la base 
 Resumen de lo cerrado en esta tanda (todo con batería verde y APK): seguridad — rollback del cifrado (2948),
 hombre en el medio al agregar por número (2949), clave «de oídas» de tarjetas/grupos (2950), control sin
 autenticar (2953); Bluetooth — Fénix no martilla un enlace atascado (2951) y la regla «el usuario es dueño de
-la radio» (2952). El análisis de la lentitud está en `docs/DIAGNOSTICO_BT_LENTITUD_2026-11-07.md` y el de
+la radio» (2952). El análisis de la lentitud está en `docs/historial/DIAGNOSTICO_BT_LENTITUD_2026-11-07.md` y el de
 seguridad en `nexo-private/seguridad/SEGURIDAD_ATAQUE_2026-11-07.md`.

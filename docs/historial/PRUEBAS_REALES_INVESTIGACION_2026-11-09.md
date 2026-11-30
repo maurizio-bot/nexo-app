@@ -140,7 +140,7 @@ o apagado con pregunta única; y declararlo en Play cuando toque.
 - Mandar diagnósticos a Crashlytics o similares: pasan por Google y el modelo de NEXO es sin servidor y sin terceros.
 
 ## 3. Siguientes pasos concretos
-1. Probar la 2974 en tus teléfonos (§A.27 de `docs/PRUEBAS_FISICAS_PENDIENTES_2026-11-08.md`).
+1. Probar la 2974 en tus teléfonos (§A.27 de `docs/historial/PRUEBAS_FISICAS_PENDIENTES_2026-11-08.md`).
 2. En el vivo: `adb shell am help | grep freeze` y `adb shell dumpsys activity processes | grep -B2 -A2 sandboxed` para
    confirmar qué se congela.
 3. Si querés el nivel 1, decime y armo: el cambio en NEXO (diagnóstico a archivo + broadcast), el testbed Mobly y los

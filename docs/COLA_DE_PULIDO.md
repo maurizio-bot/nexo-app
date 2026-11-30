@@ -28,7 +28,7 @@ estéticos; cosas que me puedas dejar como actividades cuando no tengo tiempo de
 |---|---|---|
 | B1 | **#89 notificación que solo muestra el iconito** (sin contenido ni aviso emergente) | Diagnóstico con líneas `[ENERGIA]` y reinstalar la app para recrear el canal |
 | B2 | **Foto del contacto como icono grande en las notificaciones** (nativo) | Ver una notificación real |
-| B3 | **Pruebas §A.29 y §A.30** de `PRUEBAS_FISICAS_PENDIENTES_2026-11-08.md` (se pueden hacer con un solo teléfono) | 10 minutos del dueño |
+| B3 | **Pruebas §A.29 y §A.30** de `docs/historial/PRUEBAS_FISICAS_PENDIENTES_2026-11-08.md` (se pueden hacer con un solo teléfono) | 10 minutos del dueño |
 
 ## C. Esperan una decisión del dueño
 - **Logo y sonidos** (mandados al dueño para que juzgue; no se despliega sin su OK, ya rechazó un logo dos veces).

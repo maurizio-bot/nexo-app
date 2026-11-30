@@ -27,33 +27,13 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   llamada. Revisar su CI en la sesión nueva. Pendientes del dueño: permisos de tienda (4 decisiones, `PLAY_FICHA/PERMISOS_Y_SERVICIOS.md`),
   llave de firma (secrets `NEXO_UPLOAD_KEYSTORE_BASE64`/`NEXO_UPLOAD_KEY_PASS`), correos de probadores. Batería completa: solo en el CI
   (dueño 30-11). Siguiente: escalón 3 (reglas de escaneo + texto por Bluetooth).
-- **30-11 ~03:30 México (Fable) — EMPEZAR AQUÍ. Manda `docs/DECISIONES_30-11.md`.** Rama de trabajo: `ccr-52985b3d-k98rfa`.
-  **NO SE SUBIÓ APK: la verificación del paso 3 encontró dos fallos REALES sin cerrar** (regla del dueño: nada a medias; sigue
-  valiendo la APK 3185). Todo lo hecho está en la rama, cada cosa en su commit `[skip ci]`.
-  - **ABIERTO 1 — «tormenta de repetidos» (`resumeciego.js`, falla ~1 de cada 2 corridas; en la batería pasaba de suerte):** A y B
-    enlazados, la app de B DORMIDA (`setFrozen`, su nativo vivo) y A con el NEXO ID menor. A abre su enlace de cliente con B; B no
-    lo cuenta como enlace de A y, pasado `T_YIELD`, llama él; A corta esa llamada por «repetido»; B vuelve a llamar cada 5–10 s sin
-    fin y los textos de A no llegan ni 90 s después de despertar B. Es el caso del Vivo/tablet. Visto: el nativo de B recibe la
-    pregunta `lp` de A con `prueba=SIN_CLAVE` (B con 0 claves de pareja en su nativo en esa prueba); probé a contar esa pregunta
-    como identificación (`LinkHost.lpRx`) y NO bastó: B siguió llamando → la causa está en otro sitio (¿`lpIn` identifica la dirección
-    de conexión `aa81` y el deseo/visto es por la de anuncio `aa01`?, ¿el corte «suelta» de la app sobre un enlace que pidió «de
-    paso»?). Reproducir: `NEXO_SIM_LINKLOG=1 node resumeciego.js builds/wip` varias veces (4 en paralelo) y mirar `[LINK A/B]`.
-  - **ABIERTO 2 — llamadas a ciegas (`puente5.js`: 41–113 s, tope 40):** a un contacto que se alejó se le llama mientras conste
-    «cerca» (2 min desde su último anuncio), 12 s por intento, y con una sola llamada en el aire los puentes de Jump no entran.
-    Arreglo probado: regla en `LinkDial` «tras fallar la CONEXIÓN no se le llama hasta verlo en un anuncio posterior» (commits
-    `3cda483` y `81192c7`, Kotlin + gemelo + vectores; `puente5` baja a ~23 s). **Retirada** porque al dejar libre la única llamada
-    en el aire hace salir SIEMPRE el ABIERTO 1 (antes lo tapaban esas llamadas a ciegas). Orden: cerrar el 1, volver a poner la regla.
-  - **Hecho y comprobado (se queda):** paso 5 (app cerrada = misma máquina; al abrir la app se ADOPTAN los enlaces de cliente listos:
-    `RelayGattCallback`, `adoptClientLink(sFrom)`, `SinAppLinks.handOver`; `clientesigue.js` con contraprueba; NO hecho: `BleSinApp` no
-    corre `LinkHost`; la adopción NO está probada en teléfono); el deseo de paso que no se retiraba (`ble_link_view.js`, `passfar.js`);
-    el puente pregunta a los NEXO de paso en cuanto quedan listos (`gw_link.js`); vídeo que salía DOS veces (`main_chats.js`,
-    `hddoble.js`); `NOVEDADES.md` escrito; diagnósticos del 29-11 apuntados en el privado.
-  - **Pruebas que fallaban por la propia prueba (arregladas):** guarda de capas; `blobdup`, `blobe2e` y `estadosbig` (tras
-    `_closeAll()` el cierre de cada relé repone su reintento a ~2 s y el teléfono vuelve solo a internet: **41 pruebas usan ese
-    patrón** y pueden fallar por tiempos; arreglo general posible: que el cierre no acorte una espera más larga ya puesta); S8 de `lpvida`.
-  - **Aquí NO pasan (con el código de la 3185 tampoco: es el contenedor):** `fotocalidad.js` (tramo internet) y `estadovideo.js`.
-    Sin mirar aún: «3216 llamada en llamada» falló en la 2.ª batería (¿tiempos?).
-  - **Dos baterías completas corridas** (paso 3 tal cual: 459 ✓ / 8 ✗; con arreglos + paso 5 + regla: 6 ✗, todos explicados arriba).
+- **30-11 ~08:30 México (Opus) — EMPEZAR AQUÍ.** CI de la APK **3186** (`c7795431`) en curso, termina ~09:10; aviso programado
+  a las 09:12. Si pasa → escalón 3. Si falla → arreglarlo primero. **OJO límite semanal en aviso (`allowed_warning`), se
+  reinicia el sáb 06-12 ~02:00 México:** hasta entonces, lo barato; lo grande (modo concierto) después del reinicio.
+  Hecho: 11 sesiones viejas archivadas; web (gh-pages + `web/`) con fondo azul noche `#0d1120`, textos grises al 80 % y azules
+  claros (el dueño: «fondo muy opaco, el azul oscuro casi no se lee»); 11 docs viejos de investigación movidos a `docs/historial/`.
+  El traspaso de las 03:30 (los dos ABIERTOS, ya cerrados en la 3186) pasó a `docs/historial/ESTADO_traspaso_hasta_2026-11-29.md`.
+  Orden del dueño 30-11: terminar lo funcional (Bluetooth → Wi-Fi → Wi-Fi Direct → cambio entre caminos); luego modo concierto.
 - **30-11 mañana (Opus, ligeros, cada uno con su commit `[skip ci]` y su prueba):** parpadeo «fuera de internet» al volver
   (`net_link.js`, margen 15 s; `volverlinea.js`); relé caído horas → 15 min y luego 30 min, y al volver la red se olvidan los fallos
   (`NetBg.kt`); relés: «no quiero archivos» = política y la pausa de política se dobla hasta 7 días (damus/offchain.pub quedan para
