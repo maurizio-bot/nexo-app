@@ -204,6 +204,14 @@ function _handleIncomingMessage(msg) {
       console.log('[MAIN] Mensaje propio ignorado');
       return;
     }
+    // 30-11 (diag. S23 → S24 29-11 noche, vídeo de TikTok que salió DOS veces; dueño: la 1.ª burbuja se ve mal y la 2.ª bien): el HD de
+    // un vídeo que llega como MENSAJE (por el buzón de archivos o por el reenvío de pendientes, no por el flujo de archivo) creaba otra
+    // burbuja: solo `nexo:ble:fileComplete` miraba `hdFor`. Llegue por donde llegue, el HD mejora la burbuja de su previa.
+    if (!msg._own && msg.attachmentPayload && msg.attachmentMeta && msg.attachmentMeta.hdFor) {
+      console.log('[VIDEO] El HD de ' + msg.attachmentMeta.hdFor + ' llegó como mensaje (' + (msg.messageId || msg.msgId || '?') + '): mejora la burbuja de su previa, no crea otra');
+      _applyHdUpgrade(senderUUID, msg.attachmentMeta.hdFor, msg.attachmentPayload, msg.attachmentMeta);
+      return;
+    }
     if (msg.senderNexoId) {
       vaultGetOrCreateContact(msg.senderNexoId, msg.senderName || 'NEXO');
       if (bi && typeof bi._applyFxKnown === 'function') bi._applyFxKnown(msg.senderNexoId); // 3176: su primer mensaje fue un texto largo
