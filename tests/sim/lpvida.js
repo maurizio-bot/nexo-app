@@ -159,15 +159,20 @@ function fin(r, ok) {
 
   // ───────────────────────────── S3 / S11 ─────────────────────────────
   if (CASO === 'S3' || CASO === 'S11') {
-    if (CASO === 'S11') { r.A_solo_servidor = nA.clients.size === 0 && nA.serverConnected.size === 1; r.foto_A_papel = snap(A, idB).role; }
+    if (CASO === 'S11') {
+      // (paso 3: al agregarse, A pudo llamar a B antes de saber que el enlace entrante era suyo; ese intento, que no abre, se suelta solo)
+      await waitFor(() => nA.clients.size === 0, 20000, 100);
+      r.A_solo_servidor = nA.clients.size === 0 && nA.serverConnected.size === 1; r.foto_A_papel = snap(A, idB).role;
+    }
     await sleep(2000);
     const t0 = Date.now();
     B.setActive(false); nB.setProcFrozen(true); // el sistema congela el proceso entero de B
-    r.medio_muerto_s = await waitFor(() => cuts(nA, t0).length > 0, 45000, 100);
-    const c = cuts(nA, t0)[0] || {};
+    r.medio_muerto_s = await waitFor(() => cuts(nA, t0).some((x) => x.why === 'medio_muerto'), 45000, 100);
+    const c = cuts(nA, t0).filter((x) => x.why === 'medio_muerto')[0] || {};
     r.motivo = c.why || null;
+    // (paso 3: tras el corte el NATIVO vuelve a llamar con su espera sorteada, a veces enseguida: se mira que hubo un momento sin ningún papel)
+    r.los_dos_papeles_cortados = (await waitFor(() => (CASO === 'S11' || nA.clients.size === 0) && nA.serverConnected.size === 0, 1500, 15)) !== null;
     await sleep(600);
-    r.los_dos_papeles_cortados = nA.clients.size === 0 && nA.serverConnected.size === 0;
     r.app_ya_no_lo_da_por_listo = !listo(A, idB);
     r.foto_dice_el_motivo = (A.bi._linkLostSeen && A.bi._linkLostSeen.has(idB)) || snap(A, idB).lostWhy === 'medio_muerto';
     r.registro = (logs.filter((l) => /\[A\] warn: \[BLEInterface\] Enlace \S+ medio muerto/.test(l))[0] || '').replace(/^.*\[BLEInterface\] /, '').slice(0, 120);
@@ -183,7 +188,7 @@ function fin(r, ok) {
     r.listo_al_volver_s = await waitFor(() => listo(A, idB) && listo(B, idA), 90000);
     r.texto_llega_s = await waitFor(() => hasMsg(B, idA, 'tras descongelar'), 90000);
     const ok = r.medio_muerto_s !== null && r.medio_muerto_s <= 30 && r.motivo === 'medio_muerto' && r.los_dos_papeles_cortados && r.app_ya_no_lo_da_por_listo &&
-      r.sintoma_zombi === 1 && r.listo_con_B_congelado === 0 && r.listo_al_volver_s !== null && r.texto_llega_s !== null && (CASO !== 'S11' || r.A_solo_servidor);
+      r.sintoma_zombi === 0 && r.listo_con_B_congelado === 0 && r.listo_al_volver_s !== null && r.texto_llega_s !== null && (CASO !== 'S11' || r.A_solo_servidor);
     return fin(r, ok);
   }
 
@@ -283,11 +288,12 @@ function fin(r, ok) {
     // B se aleja: cae el enlace. Vuelve a verse SOLO por su copia de largo alcance, que abre pero no lleva nada
     radio.block(nA, nB); await sleep(1500);
     nB.opts.codedCopy = true; nB.opts.codedOnly = true; nB.opts.codedDead = true;
+    nB.opts.connectFails = true; nA.opts.connectFails = true; // lejos: por las direcciones normales ya no abre ninguno de los dos (paso 3: cada nativo lo intenta él, sin esperar al escaneo)
     radio.unblock(nA, nB);
     const t0 = Date.now();
     let listo_por_la_copia = 0; const vig = setInterval(() => { const k = A.bi._bleReadyFor(idB); if (k && norm(k) === coded) listo_por_la_copia++; }, 100);
     A.bi.togglePanel(); click(A.win, A.win.document.getElementById('ble-scan-btn'));
-    r.conecta_a_la_copia_s = await waitFor(() => (nA.stats.codedDeadLinks || 0) > 0, 40000, 100);
+    r.conecta_a_la_copia_s = await waitFor(() => (nA.stats.codedDeadLinks || 0) > 0, 90000, 100); // (hasta 20 s después del último anuncio normal no se usa la copia)
     if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.bi.togglePanel();
     await openChatWith(A, 'B'); sendText(A, 'con la copia de largo alcance');
     r.cortada_sin_verificar_s = await waitFor(() => cuts(nA, t0).some((x) => x.mac === coded && x.why === 'sin_respuesta'), 20000, 100);
@@ -297,7 +303,7 @@ function fin(r, ok) {
     r.preguntas_por_la_copia = porLaCopia.filter((m) => /"type":"lp"/.test(m)).length;
     r.escrituras_de_la_app_por_la_copia = porLaCopia.filter((m) => !/"type":"lpa?"/.test(m)).length;
     // ahora llega también el anuncio normal
-    nB.opts.codedOnly = false; nB.opts.codedDead = false; nB.opts.codedCopy = false;
+    nB.opts.codedOnly = false; nB.opts.codedDead = false; nB.opts.codedCopy = false; nB.opts.connectFails = false; nA.opts.connectFails = false;
     if (!A.bi.isScanning) { A.bi.togglePanel(); click(A.win, A.win.document.getElementById('ble-scan-btn')); await sleep(300); if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.bi.togglePanel(); }
     r.listo_por_la_normal_s = await waitFor(() => { const k = A.bi._bleReadyFor(idB); return !!k && norm(k) !== coded; }, 60000);
     clearInterval(vig);
@@ -341,7 +347,7 @@ function fin(r, ok) {
     r.R_texto_llega_s = await waitFor(() => hasMsg(B, idA, 'tras despertar'), 90000);
     return fin(r, r.S_cortes === 0 && r.S_caidas === 0 && r.S_reconexiones === 0 && r.S_misma_vida_del_enlace && r.S_sigue_listo && r.S_zombi === 0 && r.S_pings_de_la_app === 0 &&
       r.Z_mi_nativo_lo_detecta_dormida_s !== null && r.Z_mi_nativo_lo_detecta_dormida_s <= 30 && r.Z_motivo === 'medio_muerto' &&
-      r.Z_la_app_lo_sabe_al_volver_s !== null && r.Z_la_app_lo_sabe_al_volver_s <= 2 && r.Z_sintoma === 1 && r.R_texto_llega_s !== null);
+      r.Z_la_app_lo_sabe_al_volver_s !== null && r.Z_la_app_lo_sabe_al_volver_s <= 2 && r.Z_sintoma === 0 && r.R_texto_llega_s !== null); // paso 3: un medio muerto suelto ya no es un síntoma «zombi»
   }
 
   // ───────────────────────────── DEDUP ─────────────────────────────
@@ -355,10 +361,10 @@ function fin(r, ok) {
     callaB(true);
     r.pregunta_en_vuelo_s = await waitFor(() => lps(nA, t0).length >= 1, 40000, 20);
     const mac = norm(A.bi._bleReadyFor(idB) || '');
-    A.bi._linkClose(mac, 'prueba'); // la app cierra ese enlace por su cuenta (como el desempate de repetidos o el tope)
+    A.bi._dropLinkMac(mac, 'prueba'); // la app SUELTA ese enlace (paso 3: ya no corta ella: se lo pide al nativo, que corta los dos papeles)
     nB.opts.noLpAnswer = false; callaB(false); // B vuelve a contestar: lo único raro fue la pregunta que se quedó sin respuesta al cerrar
     await sleep(14000);
-    r.falso_corte = cuts(nA, t0).map((x) => x.why).join(',');
+    r.falso_corte = cuts(nA, t0).map((x) => x.why).filter((w) => w !== 'suelta').join(','); // el único corte es el pedido («suelta»)
     r.falso_zombi = A.sintomas.filter((x) => /^zombi/.test(x)).length + logs.filter((l) => /\[A\].*medio muerto/.test(l)).length;
     // control: con el enlace otra vez en pie, B deja de contestar y nadie lo cierra
     if (!A.bi.isScanning) { A.bi.togglePanel(); click(A.win, A.win.document.getElementById('ble-scan-btn')); await sleep(300); if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.bi.togglePanel(); }
@@ -366,13 +372,13 @@ function fin(r, ok) {
     await sleep(2000);
     const t1 = Date.now();
     nB.opts.noLpAnswer = true; callaB(true);
-    r.control_corta_s = await waitFor(() => cuts(nA, t1).length > 0, 50000, 100);
+    r.control_corta_s = await waitFor(() => cuts(nA, t1).some((x) => x.why === 'medio_muerto'), 50000, 100);
     await sleep(8000);
     r.control_cortes = cuts(nA, t1).filter((x) => x.why === 'medio_muerto').length;
     r.control_sintomas = A.sintomas.filter((x) => x === 'zombi:' + idB).length;
     r.control_avisos = logs.filter((l) => /\[A\] warn: \[BLEInterface\] Enlace \S+ medio muerto/.test(l)).length;
     return fin(r, r.pregunta_en_vuelo_s !== null && !!mac && r.falso_corte === '' && r.falso_zombi === 0 && r.vuelve_el_enlace_s !== null &&
-      r.control_corta_s !== null && r.control_corta_s <= 30 && r.control_cortes === 1 && r.control_sintomas === 1 && r.control_avisos === 1);
+      r.control_corta_s !== null && r.control_corta_s <= 30 && r.control_cortes === 1 && r.control_sintomas === 0 && r.control_avisos === 1);
   }
 
   return fin(Object.assign(r, { error: 'caso desconocido: ' + CASO }), false);

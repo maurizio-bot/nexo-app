@@ -3,7 +3,8 @@
 //    («C0:FF:EE:00:00:01») y el tope de enlaces («el más callado») y el desempate de repetidos («el que sí se oye») la LEÍAN con la
 //    normalizada («c0ffee000001»): siempre veían «nunca oído». Las pruebas anteriores no lo veían porque usaban direcciones ya
 //    normalizadas. Ahora el mapa normaliza la clave (MacMap). CONTRAPRUEBA: con un mapa corriente (clave cruda) el tope ve la hora
-//    de apertura en vez de la real y el desempate cierra el único enlace que funcionaba.
+//    de apertura en vez de la real y el desempate cierra el único enlace que funcionaba. (PASO 3: el tope y el desempate ya son del
+//    nativo; de esta parte queda la clave normalizada del mapa, ahora `_heardAt`.)
 // 2) LÍNEA DE BASE (solo cuenta, no cambia conducta): reconexiones por contacto, cortes nuestros de enlaces listos por motivo,
 //    segundos con enlace repetido y escaneos (total y máximo en 30 s); sale en el diagnóstico («Bluetooth de hoy»).
 // Uso: node pongclave.js <dir_build>
@@ -81,51 +82,14 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_pongclave.tx
   const contacts = []; for (let i = 1; i <= 9; i++) contacts.push({ nexoId: NX(i), deviceUUID: NX(i), name: 'C' + i, publicKey: 'pk' + i });
   const getC = bi.getBLEContacts.bind(bi);
   bi.getBLEContacts = () => getC().concat(contacts);
-  const calls = [];
-  pl.connectToDevice = (a) => { calls.push('conecta ' + a.deviceId); return Promise.resolve({ connected: false, error: 'prueba' }); };
-  pl.disconnectDevice = (a) => { calls.push('cierra ' + a.deviceId + (a.server ? ' (servidor)' : '')); return Promise.resolve({}); };
-  const ABIERTO = 600000;
-  const enlace = (i, calladoMs, role, mac) => {
-    const m = mac || RAW(i);
-    bi._macToNexoId.set(m.toLowerCase().replace(/:/g, ''), NX(i)); bi._nexoIdToMac.set(NX(i), m.toLowerCase().replace(/:/g, ''));
-    bi._setDeviceState(m, 'ready_to_chat', { role: role || 'client' });
-    const st = bi._getDeviceState(m); st.openedAt = Date.now() - ABIERTO;
-    if (calladoMs != null) bi._lastPongTime.set(m, Date.now() - calladoMs); // como los 4 sitios de la app: con la dirección tal cual
-  };
-  const lastAt = (i) => { const l = bi._linkList().find((x) => x.key === NORM(i)); return l ? Date.now() - l.lastAt : null; };
-  r.A_es_un_mapa_normalizado = bi._lastPongTime instanceof win.Map && typeof bi._lastPongTime.get === 'function' && (bi._lastPongTime.set('AB:CD', 1), bi._lastPongTime.get('abcd') === 1 && bi._lastPongTime.delete('abcd'));
-  // un paquete que llega de verdad (sitio real: _prePayload) apunta la hora y se lee con la normalizada
+  // Fase 2 de Bluetooth, paso 3: el tope de enlaces y el desempate de repetidos de la app (que leían esta hora) ya no existen: los
+  // decide el nativo (LinkDial / LinkCap; vectores link_dial.json y link_cap.json). Lo que queda de «la última vez que la app recibió
+  // algo» (`_heardAt`, para saber si una transferencia sigue viva) conserva la clave normalizada:
+  r.A_es_un_mapa_normalizado = bi._heardAt instanceof win.Map && typeof bi._heardAt.get === 'function' && (bi._heardAt.set('AB:CD', 1), bi._heardAt.get('abcd') === 1 && bi._heardAt.delete('abcd'));
   bi._macToNexoId.set(NORM(9), NX(9));
   try { bi._prePayload({ deviceId: RAW(9), content: '' }); } catch (e) {}
-  r.A_paquete_real_apunta_la_hora = Date.now() - (bi._lastPongTime.get(NORM(9)) || 0) < 2000;
-  bi._lastPongTime.delete(RAW(9));
-  // el tope ve cuánto lleva callado cada enlace (antes: la hora de apertura para todos)
-  enlace(1, 5000); enlace(2, 3000); enlace(3, 200000); enlace(4, 400000, 'server'); enlace(5, 3000); enlace(6, 3000);
-  r.A_tope_ve_lo_callado = Math.abs(lastAt(1) - 5000) < 1500 && Math.abs(lastAt(3) - 200000) < 1500 && Math.abs(lastAt(4) - 400000) < 1500;
-  const n1 = calls.length; const sueltos = bi._linkTrimTick();
-  r.A_repaso_suelta_a_los_callados = sueltos === 2 && calls.slice(n1).join() === 'cierra ' + NORM(4) + ' (servidor),cierra ' + NORM(3);
-  // desempate de repetidos: el más nuevo lleva 60 s callado y el viejo SÍ se oye → no se cierra ninguno (3233)
-  const dup = (viejoCallado, nuevoCallado) => {
-    ['ready_to_chat'].forEach(() => { [1, 2, 3, 4, 5, 6].forEach((i) => bi._setDeviceState(RAW(i), 'disconnected')); });
-    bi._lastPongTime.clear(); bi._dupClosedUntil && bi._dupClosedUntil.clear(); bi._dupClosedAt && bi._dupClosedAt.clear();
-    enlace(7, viejoCallado, 'client', 'C0:FF:EE:00:00:71'); enlace(7, nuevoCallado, 'client', 'C0:FF:EE:00:00:72');
-    bi._getDeviceState('C0:FF:EE:00:00:72').openedAt = Date.now() - 30000; // el más nuevo
-    bi._dupSeenSince.set(NX(7), Date.now() - 20000);
-    const n = calls.length; bi._dedupBleLinks(); return calls.slice(n).join();
-  };
-  r.A_soy_quien_decide = String(bi.localNexoId || '').toLowerCase() < NX(7);
-  r.A_repetido_no_cierra_al_que_se_oye = dup(2000, 60000) === '';
-  r.A_repetido_los_dos_se_oyen_cierra_el_viejo = dup(2000, 2000) === 'cierra c0ffee000071 (servidor)';
-
-  // ===== CONTRAPRUEBA: con un mapa corriente (clave cruda), como antes =====
-  const bueno = bi._lastPongTime;
-  bi._lastPongTime = new win.Map();
-  [7].forEach(() => { bi._setDeviceState('C0:FF:EE:00:00:71', 'disconnected'); bi._setDeviceState('C0:FF:EE:00:00:72', 'disconnected'); });
-  enlace(1, 5000); enlace(3, 200000);
-  r.C_antes_el_tope_veia_la_apertura = Math.abs(lastAt(1) - ABIERTO) < 1500 && Math.abs(lastAt(3) - ABIERTO) < 1500;
-  r.C_antes_cerraba_al_que_se_oia = dup(2000, 60000) === 'cierra c0ffee000071 (servidor)';
-  bi._lastPongTime = bueno;
-  bi._setDeviceState('C0:FF:EE:00:00:71', 'disconnected'); bi._setDeviceState('C0:FF:EE:00:00:72', 'disconnected');
+  r.A_paquete_real_apunta_la_hora = Date.now() - (bi._heardAt.get(NORM(9)) || 0) < 2000;
+  bi._heardAt.delete(RAW(9));
 
   // ===== 2) línea de base =====
   B.reset();
@@ -159,15 +123,12 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_pongclave.tx
   bi._setDeviceState('C0:FF:EE:00:00:81', 'disconnected');
   // cortes nuestros: solo de enlaces LISTOS, por motivo, y por los caminos reales de la app
   const c0 = JSON.stringify(day().cut || {});
-  bi._linkClose(NORM(8), 'prueba');
-  bi._setDeviceState('C0:FF:EE:00:00:82', 'connecting'); bi._linkClose('c0ffee000082', 'prueba'); // no estaba listo: no cuenta
-  r.B_corte_por_tope = c0 === '{}' && day().cut.tope === 1 && Object.keys(day().cut).length === 1;
-  enlace(7, 2000, 'client', 'C0:FF:EE:00:00:71'); enlace(7, 2000, 'client', 'C0:FF:EE:00:00:72');
-  bi._getDeviceState('C0:FF:EE:00:00:72').openedAt = Date.now() - 30000; bi._dupSeenSince.set(NX(7), Date.now() - 20000); bi._dupClosedUntil.clear();
-  bi._dedupBleLinks();
-  r.B_corte_por_repetido = day().cut.repetido === 1;
+  // (paso 3: los cortes por tope y por repetido los hace el nativo y ya no pasan por la app; a la app le quedan «la app» y «cámara»)
+  B.cut(bi, NORM(8), 'app');
+  bi._setDeviceState('C0:FF:EE:00:00:82', 'connecting'); B.cut(bi, 'c0ffee000082', 'app'); // no estaba listo: no cuenta
+  r.B_corte_de_la_app = c0 === '{}' && day().cut.app === 1 && Object.keys(day().cut).length === 1;
+  bi._macToNexoId.set('c0ffee000072', NX(7)); bi._nexoIdToMac.set(NX(7), 'c0ffee000072'); bi._setDeviceState('C0:FF:EE:00:00:72', 'ready_to_chat', { role: 'client' });
   bi.connectedDevices.set('C0:FF:EE:00:00:72', { deviceId: 'C0:FF:EE:00:00:72' });
-  bi._attemptAutoReconnect = () => {};
   // paso 2: el medio muerto lo corta el NATIVO y avisa con el motivo; la vista lo apunta como corte nuestro al aplicarlo
   // (lo demás que esta prueba tiene «listo» sin nativo detrás se deja en la foto, para que el repaso solo toque ese enlace)
   { const resto = []; bi._deviceStates.forEach((st, k) => { if (!/^(lan|net)nx/.test(k) && k !== 'c0ffee000072' && (st.state === 'ready_to_chat' || st.state === 'notifications_ready')) resto.push('c:' + k + '|LISTO|247|1'); });
@@ -176,7 +137,7 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_pongclave.tx
   bi._onContactLink({ nx: NX(7), state: 'SIN_ENLACE', all: [], lostWhy: 'medio_muerto', lostAt: Date.now() }, false);
   await sleep(450);
   bi._onNativeDisconnected = oDisc; bi._linkView.delete('nxresto0000');
-  r.B_corte_por_medio_muerto = day().cut.zombi === 1;
+  r.B_corte_por_medio_muerto = day().cut.medio_muerto === 1;
   bi._setDeviceState('C0:FF:EE:00:00:72', 'disconnected'); bi.connectedDevices.delete('C0:FF:EE:00:00:72');
   // escaneos: el gancho real (cualquier startScan de la app) y el máximo en 30 s
   const s0 = day().sc;
@@ -189,13 +150,13 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_pongclave.tx
   clock += 40000; B.scan(); B.scan();
   r.B_escaneos_total_y_maximo = day().sc === 6 && day().scMax === 4;
   // sobrevive al reinicio (se guarda) y sale en el diagnóstico
-  bi._setDeviceState(RAW(8), 'disconnected'); clock += 2000; bi._setDeviceState(RAW(8), 'ready_to_chat'); bi._linkClose(NORM(8), 'prueba'); B.tick(bi);
+  bi._setDeviceState(RAW(8), 'disconnected'); clock += 2000; bi._setDeviceState(RAW(8), 'ready_to_chat'); B.cut(bi, NORM(8), 'app'); B.tick(bi);
   let saved = {}; try { saved = JSON.parse(win.localStorage.getItem('nexo_bt_base') || '{}'); } catch (e) {}
   const sd = saved[Object.keys(saved).sort().pop()] || {};
-  r.B_se_guarda = sd.sc === 6 && !!(sd.rc && sd.rc[NX(8)] && sd.rc[NX(8)].n === 1) && sd.cut.tope === 1;
+  r.B_se_guarda = sd.sc === 6 && !!(sd.rc && sd.rc[NX(8)] && sd.rc[NX(8)].n === 1) && sd.cut.app === 1;
   const txt = String(win.NEXO_diagText());
   const blk = (txt.split('Bluetooth de hoy:')[1] || '').split('\n').slice(1, 5).join('\n');
-  r.D_diagnostico = /reconexiones: 1 · …cc08\S* 1 \(máx 1\/min\)/.test(blk) && /cortes nuestros de enlaces listos: 1 \(tope 1\)/.test(blk) && /enlace repetido: 0 s/.test(blk) && /escaneos pedidos por la app: 6 \(máx 4 en 30 s\)/.test(blk);
+  r.D_diagnostico = /reconexiones: 1 · …cc08\S* 1 \(máx 1\/min\)/.test(blk) && /cortes nuestros de enlaces listos: 1 \(la app 1\)/.test(blk) && /enlace repetido: 0 s/.test(blk) && /escaneos pedidos por la app: 6 \(máx 4 en 30 s\)/.test(blk);
   if (!r.D_diagnostico) r.D_texto = blk;
   r.errores = logs.filter((l) => /TypeError|ReferenceError/.test(l)).slice(0, 3);
 

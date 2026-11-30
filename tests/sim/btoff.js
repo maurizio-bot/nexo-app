@@ -53,7 +53,7 @@ const logs = [];
   plg.sendMessage = function (a) { if (/"type":"(ping|pong|lpa?)"/.test(String((a && (a.message || a.content)) || ''))) pings++; return oSend.apply(plg, arguments); };
   bi.connectedDevices.set(mac, { id: mac });
   bi._setDeviceState(mac, 'ready_to_chat');
-  for (let i = 0; i < 4; i++) { bi._lastPongTime.set(mac, 0); bi._runSupervisorCycle(); await sleep(150); }
+  for (let i = 0; i < 4; i++) { bi._heardAt.set(mac, 0); bi._runSupervisorCycle(); await sleep(150); }
   r.pings_con_bt_apagado = pings; r.zombi_falso = symptoms.filter((k) => k === 'zombi').length;
   r.sin_vigilante_en_la_app = typeof bi._pingDevice === 'undefined' && typeof bi._forceDisconnectAndReconnect === 'undefined';
   // (3) se enciende el Bluetooth: tras el minuto de espera vuelve a escanear y ya no está «apagado»

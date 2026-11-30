@@ -10,7 +10,8 @@
 //  V9  un enlace de un contacto puesto en marcha pero SIN verificar no es listo: la app no escribe por él hasta la ida y vuelta
 //  V10 un enlace sin identificar queda listo (como anónimo) tras su espera; al saberse de quién es se verifica y se saluda UNA vez
 //  V11 `btAwake`: la app del otro despierta / dormida (sin cortar ni saludar de nuevo) / sin enlace
-//  V12 el nativo corta un enlace medio muerto y avisa con el motivo: deja de estar listo, un aviso, un síntoma, y se reintenta como siempre
+//  V12 el nativo corta un enlace medio muerto y avisa con el motivo: deja de estar listo y un aviso; paso 3: ni síntoma «zombi» ni
+//      reintento de la app (reintenta el nativo)
 //  V13 un enlace que no prueba ser del contacto (firma) deja de ser SUYO en la app: no se le manda nada de ese contacto, sigue como
 //      enlace sin dueño, y nadie puede volver a apuntárselo mientras el nativo lo diga; con claves nuevas y prueba buena, vuelve
 //  V14 la app late al nativo a la vista y deja de latir oculta   V15 no queda vigilante de pings en la app; el RTT sale de la vista
@@ -179,7 +180,7 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_linkvista.tx
   nA.serverConnected.delete(NORM(3)); nA.serverNotif.delete(NORM(3));
   nA.emit('onDeviceDisconnected', { deviceId: RAW(3) });
   await sleep(400);
-  r.V7_caido_del_todo = !ready(3) && !(bi.linkSnap && bi.linkSnap(NX(3)));
+  r.V7_caido_del_todo = !ready(3) && (((bi.linkSnap && bi.linkSnap(NX(3))) || {}).all || []).length === 0; // (paso 3: la foto puede seguir, sin enlaces, si el contacto quedó en espera)
 
   // ===== V8: Bluetooth apagado: nada listo =====
   nA.serverConnected.clear(); nA.serverNotif.clear(); nA.clients.clear();
@@ -228,16 +229,15 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_linkvista.tx
 
   // ===== V12: el nativo corta un enlace medio muerto (deja de contestar y no se oye nada) y avisa con el motivo =====
   auto.delete(NORM(4));
-  let reintentos = 0; const oRe = bi._attemptAutoReconnect.bind(bi); bi._attemptAutoReconnect = (d) => { if (String(d).toLowerCase().replace(/:/g, '') === NORM(4)) reintentos++; };
+  // (paso 3: la app ya no reintenta la conexión ni da un síntoma por un medio muerto suelto: reintenta el nativo, con su memoria)
   const m12 = logs.length, t12 = Date.now();
-  r.V12_medio_muerto_s = await waitFor(() => nA.linkLog.some((x) => x.what === 'cut' && x.mac === NORM(4) && x.t >= t12), 40000);
+  r.V12_medio_muerto_s = await waitFor(() => nA.linkLog.some((x) => x.what === 'cut' && x.why === 'medio_muerto' && x.mac === NORM(4) && x.t >= t12), 40000);
   await sleep(1200);
-  r.V12_motivo = (nA.linkLog.filter((x) => x.what === 'cut' && x.mac === NORM(4)).pop() || {}).why;
+  r.V12_motivo = (nA.linkLog.filter((x) => x.what === 'cut' && x.why === 'medio_muerto' && x.mac === NORM(4)).pop() || {}).why;
   r.V12_deja_de_estar_listo = !ready(4) && !bi._bleReadyFor(NX(4));
   r.V12_un_aviso_con_el_motivo = logs.slice(m12).filter((l) => /Enlace nxcccccc04 medio muerto/.test(l)).length;
-  r.V12_un_sintoma = sintomas.filter((x) => x === 'zombi:' + NX(4)).length;
-  r.V12_se_reintenta_como_siempre = reintentos;
-  bi._attemptAutoReconnect = oRe;
+  r.V12_sin_sintoma_zombi = sintomas.filter((x) => /^zombi/.test(x)).length === 0;
+  r.V12_la_app_no_reintenta = typeof bi._attemptAutoReconnect === 'undefined';
 
   // ===== V13: no prueba ser del contacto (firma mala): deja de ser SUYO en la app; con claves nuevas y prueba buena, vuelve =====
   auto.set(NORM(6), { check: 'mala', aw: true });

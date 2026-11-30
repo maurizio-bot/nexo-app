@@ -128,44 +128,13 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   }
 
   // ---------- 1. pausa de Bluetooth ----------
-  const biA = A.win.bleInterface;
-  if (typeof biA._stopConnectionSupervisor === 'function') biA._stopConnectionSupervisor();
-  if (biA._reconnectScanTimer) { clearTimeout(biA._reconnectScanTimer); biA._reconnectScanTimer = null; }
-  if (biA.isScanning && typeof biA.toggleScan === 'function') await biA.toggleScan();
-  await sleep(300);
-  let conn = 0; const realConn = biA.nativePlugin.connectToDevice;
-  biA.nativePlugin.connectToDevice = function () { conn++; return Promise.resolve({ connected: false }); };
-  // pausa como la del diagnóstico (no_service repetido)
-  biA._bleCooldownUntil.set(idB, Date.now() + 600000);
-  // (a) el escaneo ve a B: onDeviceFound llama _autoConnectGATT con el dispositivo TAL CUAL llega del escaneo (nexoId, sin
-  //     deviceUUID). Se usa una dirección sin enlace para que nada más (enlace bueno por otra dirección) lo frene.
-  const scanMac = 'BB:BB:BB:BB:BB:99';
-  const scanDev = { id: scanMac, name: 'B', rssi: -60, nexoId: idB.toUpperCase() };
-  try { biA._setDeviceState(scanMac, 'disconnected'); } catch (e) {}
-  let c0 = conn;
-  biA._autoConnectGATT(scanMac, scanDev); await sleep(150);
-  r.escaneo_en_pausa_no_conecta = conn === c0;
-  // (b) Jump: el contacto en pausa tampoco se conecta por ahí (sin vecino ni enlace listo con esa dirección)
-  const nb = biA.relay && biA.relay.neighbors && biA.relay.neighbors.get(idB);
-  if (biA.relay) { if (nb) biA.relay.neighbors.delete(idB); biA.relay._connecting && biA.relay._connecting.delete(idB); }
-  c0 = conn;
-  if (biA.relay) biA.relay._connect(idB, scanMac);
-  await sleep(150);
-  r.jump_en_pausa_no_conecta = !!biA.relay && conn === c0;
-  // (c) sin pausa, lo mismo SÍ conecta (la reconexión normal no se rompió)
-  biA._bleCooldownUntil.delete(idB);
-  try { biA._setDeviceState(scanMac, 'disconnected'); } catch (e) {} biA.connectedDevices.delete(scanMac);
-  c0 = conn;
-  biA._autoConnectGATT(scanMac, scanDev); await sleep(150);
-  r.escaneo_sin_pausa_conecta = conn > c0;
-  try { biA._setDeviceState(scanMac, 'disconnected'); } catch (e) {} biA.connectedDevices.delete(scanMac);
-  if (biA.relay) { biA.relay._connecting && biA.relay._connecting.delete(idB); c0 = conn; biA.relay._connect(idB, scanMac); await sleep(150); r.jump_sin_pausa_conecta = conn > c0; }
-  if (nb) biA.relay.neighbors.set(idB, nb);
-  biA.nativePlugin.connectToDevice = realConn;
+  // Fase 2 de Bluetooth, paso 3: la pausa por «sin servicio» ya no es de la app (se buscaba por la dirección y se saltaba: 3033).
+  // La lleva el nativo por CONTACTO y ni el escaneo ni Jump conectan por su cuenta: piden, y decide la máquina. Lo cubren el vector
+  // D17 de tests/vectores/link_dial.json y reconecta.js S17 (4.º «sin servicio» → pausa; la app la lee en la foto).
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.emparejados && r.estado_publicado && r.B_lo_tiene && r.no_sale_la_vieja && r.B_sin_foto_vieja && r.viejas_borradas && r.B_sin_estado_viejo && r.B_sigue_con_su_estado && r.B_tiene_estado_nuevo && r.ocultas_en_cola > 0 && r.ocultas_calladas &&
-    r.foto_original_se_ve && r.foto_copia_escondida && r.escaneo_en_pausa_no_conecta && r.jump_en_pausa_no_conecta && r.escaneo_sin_pausa_conecta && r.jump_sin_pausa_conecta && !r.errores.length;
+    r.foto_original_se_ve && r.foto_copia_escondida && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('COLA3033 ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_cola3033.txt'), logs.join('\n'));

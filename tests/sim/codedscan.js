@@ -88,8 +88,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   bi._onScanFound = (d, retried) => { if (d && /BB:BB/i.test(String(d.deviceId || ''))) lastB = Object.assign({}, d); return origScan(d, retried); };
   for (let i = 0; i < 40 && !lastB; i++) { if (!bi.isScanning) bi.toggleScan(); await sleep(500); }
   r.visto_normal = !!lastB;
-  const conn = []; const origConn = bi._autoConnectGATT.bind(bi);
-  bi._autoConnectGATT = (dev, d, o) => { conn.push(String(dev)); return origConn(dev, d, o); };
+  // paso 3: la app ya no conecta; lo que cuenta es a qué dirección le dice al nativo «lo vi aquí» (por ahí lo llamaría él)
+  const conn = []; const origConn = bi._linkSeenTell.bind(bi);
+  bi._linkSeenTell = (dev, nx, rssi, coded) => { conn.push(String(dev)); return origConn(dev, nx, rssi, coded); };
   const ridCalls = { n: 0 }; const origRid = bi._ridFound.bind(bi);
   bi._ridFound = (d, rt) => { ridCalls.n++; return origRid(d, rt); };
   const macAntes = bi._nexoIdToMac.get(idB);

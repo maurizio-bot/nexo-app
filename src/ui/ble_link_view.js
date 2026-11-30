@@ -248,6 +248,9 @@ export var BLE_LINK_VIEW_METHODS = {
         if (why === 'medio_muerto') baseCut(self, deviceId, 'medio_muerto');
         self._onNativeDisconnected({ deviceId: deviceId, reason: why || 'vista' });
         // (paso 3: aquí la app reintentaba la conexión; ahora reconecta el nativo, con su memoria de fallos)
+        // 3239: si a ese contacto le queda OTRO enlace listo (el nativo cortó el repetido), lo que iba por el cortado sigue por él
+        var kp = /^nx[0-9a-z]{8}$/.test(nxG) ? self._bleReadyFor(nxG) : null;
+        if (kp && _normMac(kp) !== mac) self._linkMoveOutgoing(mac, kp);
       }
       else { self.connectedDevices.delete(deviceId); self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED); }
     });
@@ -255,6 +258,24 @@ export var BLE_LINK_VIEW_METHODS = {
     var live = {};
     self._linkView.forEach(function(s) { parseLinks(s.all).forEach(function(e) { if (e.state === 'LISTO') live[e.link] = 1; }); });
     self._linkEpoch.forEach(function(v, link) { if (!live[link]) self._linkEpoch.delete(link); });
+  },
+
+  // 3239 (diagnóstico del dueño 18-11 11:43: tras cerrarse un enlace repetido, el texto largo siguió escribiéndole 9 s al cerrado):
+  // los envíos en curso (flujos por trozos y textos esperando su confirmación) de un enlace que ya no está pasan al que queda.
+  _linkMoveOutgoing(fromKey, toKey) {
+    var ack = this.ackSystem;
+    if (!ack || !toKey || _normMac(toKey) === _normMac(fromKey)) return 0;
+    var from = _normMac(fromKey), n = 0;
+    try {
+      if (ack.outgoingStreams) ack.outgoingStreams.forEach(function(st) {
+        if (st && !st.aborted && st.deviceId && _normMac(st.deviceId) === from && typeof st.useLink === 'function') { st.useLink(toKey); n++; }
+      });
+      if (ack.pendingAcks) ack.pendingAcks.forEach(function(en) {
+        if (en && en.deviceId && !en.raw && _normMac(en.deviceId) === from) { en.deviceId = toKey; n++; }
+      });
+    } catch (e) {}
+    if (n) console.log('[BLEInterface] ' + n + ' envío(s) en curso pasan del enlace cerrado ' + fromKey + ' al que se queda ' + toKey);
+    return n;
   },
 
   /** La foto entera (al arrancar y al volver a la app): sustituye a «recuperar conexiones» y a la limpieza de estados viejos. */

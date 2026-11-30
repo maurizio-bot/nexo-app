@@ -102,21 +102,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const f = ack._resumeFail && ack._resumeFail.get(tx.transferId); if (f) f.at = Date.now() - 3600000;
   await scan(); r.s2_tras_espera = runs;             // 3: pasada la espera, vuelve a probar
   biA.getBLEContacts = realContacts; // (§2 lo cambió)
-  // §3 (diagnóstico S24 21:28 con …707a, Bluetooth apagado): abrir el chat de un contacto en pausa Bluetooth no fuerza la
-  //    conexión (antes: otro no_service y la pausa crecía); sin pausa, sí (como siempre)
-  {
-    radio.block(nA, nB); await sleep(2500);
-    let conn = 0; const realConn = biA.nativePlugin.connectToDevice;
-    biA.nativePlugin.connectToDevice = function () { conn++; return Promise.resolve({ connected: false }); };
-    biA._bleCooldownUntil = biA._bleCooldownUntil || new Map();
-    biA._bleCooldownUntil.set(idB, Date.now() + 60000);
-    await biA.openChat(idB).catch(() => {}); await sleep(300);
-    r.s3_en_pausa_no_fuerza = conn === 0;
-    biA._bleCooldownUntil.delete(idB);
-    await biA.openChat(idB).catch(() => {}); await sleep(300);
-    r.s3_sin_pausa_fuerza = conn > 0;
-    biA.nativePlugin.connectToDevice = realConn;
-  }
+  // §3 (3040: abrir el chat de un contacto en pausa Bluetooth no forzaba la conexión). Fase 2 de Bluetooth, paso 3: la app ya no
+  //    conecta; abrir el chat A MANO es un deseo «a mano» y el nativo hace UN intento por gesto aunque haya pausa (decisión del plan,
+  //    §5.1: se salta la espera una vez y no borra la memoria). Lo cubren el vector D5 de link_dial.json y reconecta.js S3 (S21).
   // §4 (3041, diagnóstico Honor …c1ee 21:25): la transferencia de una copia de estado cuyo mensaje ya no está (huérfana) se borra
   //    sin reanudarla; un texto normal sin mensaje en el historial NO se toca (p. ej. copias de grupo, guardadas en el grupo)
   {
@@ -135,7 +123,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT/.test(l)).slice(0, 5);
   const ok = r.enlace && r.s1_estado === 'failed' && r.s1_marca && r.s1b_cuenta_guardada === 2 && r.s1b_estado === 'failed' && r.s1b_marca && r.s1_no_relee && r.s1_reintentar_vuelve &&
-    r.s2_primera === 1 && r.s2_en_espera === 1 && r.s2_su_enlace === 2 && r.s2_tras_espera === 3 && r.s3_en_pausa_no_fuerza && r.s3_sin_pausa_fuerza && r.s4_estado_huerfano_borrado && r.s4_texto_sigue && !r.errores.length;
+    r.s2_primera === 1 && r.s2_en_espera === 1 && r.s2_su_enlace === 2 && r.s2_tras_espera === 3 && r.s4_estado_huerfano_borrado && r.s4_texto_sigue && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('COLA3038 ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_cola3038.txt'), logs.join('\n'));

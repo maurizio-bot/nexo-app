@@ -37,8 +37,8 @@ const logs = [];
   const busy = (streams, heardAgo) => {
     ack.outgoingStreams.clear(); ack.incomingBuffers.clear();
     streams.forEach((s, i) => ack.outgoingStreams.set('m' + i, s));
-    bi._lastPongTime.clear();
-    if (heardAgo != null) bi._lastPongTime.set(MAC, now - heardAgo);
+    bi._heardAt.clear();
+    if (heardAgo != null) bi._heardAt.set(MAC, now - heardAgo);
     const v = ack.hasActiveTransfer(MAC);
     ack.outgoingStreams.clear();
     return v;
@@ -56,9 +56,9 @@ const logs = [];
   // 6. 3338 (Zhelowsky 25-11): el Bluetooth lleva 60 s mudo, pero se le OYE por internet hace 3 s; el texto atascado se acaba de reanudar → NO protege
   bi._macToNexoId.set('4573f757c23c', 'nx0x4029e6');
   ack.outgoingStreams.clear(); ack.incomingBuffers.clear(); ack.outgoingStreams.set('m0', stream('a', 2000, null));
-  bi._lastPongTime.clear(); bi._lastPongTime.set(MAC, now - 60000); bi._lastPongTime.set('net:nx0x4029e6', now - 3000);
+  bi._heardAt.clear(); bi._heardAt.set(MAC, now - 60000); bi._heardAt.set('net:nx0x4029e6', now - 3000);
   r.oido_solo_por_internet = ack.hasActiveTransfer(MAC);
-  ack.outgoingStreams.clear(); bi._lastPongTime.clear();
+  ack.outgoingStreams.clear(); bi._heardAt.clear();
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.reanudado_callado === false && r.nuevo_oido === true && r.con_ack === true && r.sin_registro === true && r.atascado === false && r.oido_solo_por_internet === false && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';

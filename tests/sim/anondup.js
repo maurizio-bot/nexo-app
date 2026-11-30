@@ -32,14 +32,16 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
   const nm = (d) => d.toLowerCase().replace(/:/g, '');
   const setReady = (dev, nx) => { ble._deviceStates.set(nm(dev), { state: 'ready_to_chat' }); ble._macToNexoId.set(nm(dev), nx); };
   const disc = [], conn = [];
-  ble.nativePlugin.disconnectDevice = (o) => { disc.push(o.deviceId); return Promise.resolve(); };
-  ble.nativePlugin.connectToDevice = (o) => { conn.push(o.deviceId); return Promise.resolve(); };
-  ble._linkRoom = () => true;
+  // paso 3: la app no conecta ni corta: PIDE la conexión de paso (deseo «a:<dirección>») y la SUELTA por su dirección (dropLink)
+  const hex = (d) => String(d).toLowerCase().replace(/[^0-9a-f]/g, ''), comoAntes = (m) => m.toUpperCase().replace(/(..)(?=.)/g, '$1:');
+  ble.nativePlugin.dropLink = (o) => { if (/^a:/.test(o.nx)) disc.push(comoAntes(o.nx.slice(2))); return Promise.resolve(); };
+  ble.nativePlugin.setLinkWants = (o) => { (o.wants || []).forEach((w) => { if (/^a:/.test(w.nx)) { const d = comoAntes(w.nx.slice(2)); if (conn.indexOf(d) < 0) conn.push(d); } }); return Promise.resolve(); };
+  void hex;
   // Alex ya enlazado por su dirección vieja
   setReady(OLD, ALEX);
   // 1. aparece una dirección anónima y se sondea de paso
   rel.noteAnon(ANON, 'Rabcdefghi', -60);
-  r.sondea = rel._connectAnon(ANON, true) && conn.indexOf(ANON) >= 0;
+  r.sondea = rel._connectAnon(ANON, true); await sleep(50); r.sondea = r.sondea && conn.indexOf(ANON) >= 0;
   setReady(ANON, ALEX);
   rel.identify(ANON, ALEX);
   chk('cierra', disc.indexOf(ANON) >= 0);
