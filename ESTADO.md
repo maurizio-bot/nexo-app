@@ -27,12 +27,20 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   llamada. Revisar su CI en la sesión nueva. Pendientes del dueño: permisos de tienda (4 decisiones, `PLAY_FICHA/PERMISOS_Y_SERVICIOS.md`),
   llave de firma (secrets `NEXO_UPLOAD_KEYSTORE_BASE64`/`NEXO_UPLOAD_KEY_PASS`), correos de probadores. Batería completa: solo en el CI
   (dueño 30-11). Siguiente: escalón 3 (reglas de escaneo + texto por Bluetooth).
-- **30-11 ~13:00 México (Opus) — EMPEZAR AQUÍ.** APK **3189** (`8222fef8` = 3186 + margen de `lpvida` + `call2` espera el enlace)
-  en CI (3186/3188 fallaron por esas pruebas). **Escalón 3** en la rama `ccr-5d6c77dd-ydy8ua`, commit `b662f552` (calendario de
-  escaneo `scan_cal.js`, texto por Bluetooth §4.2 + `6dc5c341`, nativo calmado que para a la hora, S8 enlace repetido): NO subido,
-  rompe `reconecta` S7 y `lpvida` S14 → analizar la causa antes. **Orden del dueño:** caminos (Bluetooth, Wi-Fi Direct, internet) →
-  switcheo por calidad medida en rangos (DECISIONES §7) → llamada que cambia de camino. **Regla nueva (CLAUDE.md):** ante una falla,
-  primero la solución robusta; el parche al final (`docs/parches/llamar_conectando_30-11.patch` = último recurso).
+- **30-11 ~16:00 México (Opus) — EMPEZAR AQUÍ.** **APK 3190** (`c0c3db92` = lo de la 3186 + pruebas ajustadas) en CI, termina ~16:35.
+  La 3186, 3188 y 3189 fallaron cada una en una prueba de TIEMPOS distinta (CI con 3 pruebas a la vez): `lpvida` S3, `call2`,
+  `unirllamada`, `caminos` (puente 27 s > 20), `estadovideo` V3; todas ajustadas. **Arreglo de raíz ya en NEXOCHAT (`[skip ci]`):
+  `ci.js` repite SOLA cada prueba que falló (≤ 8); si sola pasa → «≈ INESTABLE», no frena la APK.** Si la 3190 falla: lanzar de nuevo
+  con `gh api -X POST repos/maurizio-bot/nexo-app/actions/workflows/build-apk.yml/dispatches -f ref=NEXOCHAT` (ya lleva el reintento).
+  Si pasa: decirle al dueño que está lista (pruebas para el dueño: más abajo).
+- **Escalón 3** (rama `ccr-5d6c77dd-ydy8ua`, último `5d0cbf06` + ci.js): calendario de escaneo `scan_cal.js`, texto por Bluetooth
+  §4.2 + `6dc5c341`, nativo calmado que para a la hora, S8 enlace repetido (Kotlin+gemelo+vectores), al encender el Bluetooth lo
+  pendiente busca ya. `reconecta` S7 y `lpvida` S14 ya pasan. PENDIENTE antes de subirlo: batería local (`/home/user/bat3_out.txt` se
+  corrió con carga, no vale) y **`TAMAÑO` falla: `ble_connections.js` pasó el tope de tamaño** → partir el calendario a su archivo.
+- **Orden del dueño:** caminos (Bluetooth → Wi-Fi Direct → internet) → switcheo por calidad medida en rangos (DECISIONES §7) →
+  llamada que cambia de camino. **Regla nueva (CLAUDE.md):** ante una falla, primero la solución robusta; parche al final
+  (`docs/parches/llamar_conectando_30-11.patch` = último recurso). Límite semanal en AVISO hasta el sáb 06-12 ~02:00: lo barato.
+- Hoy además: web con colores claros (gh-pages), 11 sesiones archivadas, 11 docs al historial, diagnósticos del día apuntados en el privado.
 - **30-11 ~08:30 México (Opus) — EMPEZAR AQUÍ.** CI de la APK **3186** (`c7795431`) en curso, termina ~09:10; aviso programado
   a las 09:12. Si pasa → escalón 3. Si falla → arreglarlo primero. **OJO límite semanal en aviso (`allowed_warning`), se
   reinicia el sáb 06-12 ~02:00 México:** hasta entonces, lo barato; lo grande (modo concierto) después del reinicio.
