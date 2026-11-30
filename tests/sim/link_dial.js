@@ -12,7 +12,7 @@ const Cap = require('./link_cap.js');
 
 const CONF = {
   T_CONNECT_MS: 12000, T_SETUP_MS: 6000, T_HOLD_MS: 20000, T_YIELD_MS: 3000, T_YIELD_JITTER_MS: 1000, YIELD_CALM_X: 3, T_WANT_TTL_MS: 600000,
-  T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000,
+  T_CEDE_MIN_MS: 1500, T_CEDE_HOLD_MS: 20000, T_REDIAL_MS: 2000, T_TRIM_MS: 6000, T_DIAL_START_MS: 2000, T_BACK_MS: 20000, T_STABLE_MS: 120000, LINK_WAIT_MS: 30000,
 };
 const PENDIENTE = 3, CHAT = 2;
 const normNx = (nx) => String(nx || '').trim().toLowerCase();
@@ -35,6 +35,8 @@ class LinkDial {
     this.hold = new Map();          // contacto → { until, why } (lo soltamos nosotros, o cedió el paso)
     this.redial = new Map();        // contacto → no antes de (tras una caída: los reintentos de muchos se reparten)
     this.elig = new Map();          // contacto → { at, r } desde cuándo se le podría llamar (el de NEXO ID mayor cede al menor)
+    this.seenLast = new Map();      // contacto → último anuncio suyo que se ha mirado
+    this.back = new Set();          // contactos que VOLVIERON (se dejó de verlos un rato y se les ve otra vez)
     this.drops = [];                // contactos que la app mandó soltar
     this.pending = null;            // { mac, nx, at }: llamada mandada que aún no sale en las tablas
     this.waitUntil = 0; this.trimAt = 0;
@@ -65,13 +67,13 @@ class LinkDial {
   /** Lo que la máquina del enlace apunta de un enlace de ese contacto (LinkFsm `note`). */
   note(nx, mac, what, now) {
     const k = normNx(nx), prisa = this._hurry(k, now);
-    if (what === 'listo') { this.mem.alive(k, now); this.manual.delete(k); this.redial.delete(k); }
+    if (what === 'listo') { this.mem.alive(k, now); this.manual.delete(k); this.redial.delete(k); this.back.delete(k); }
     else if (what === 'caida') this.redial.set(k, now + Math.floor(this.azar() * CONF.T_REDIAL_MS));
     else if (what === 'medio_muerto' || what === 'sin_respuesta') this.mem.fail(k, 'medio_muerto', now, prisa);
     else this.mem.fail(k, what, now, prisa);
     if (this.pending && this.pending.mac === normMac(mac)) this.pending = null;
   }
-  btOn() { this.mem.btOn(); this.hold.clear(); this.redial.clear(); this.elig.clear(); this.pending = null; }
+  btOn() { this.mem.btOn(); this.hold.clear(); this.redial.clear(); this.elig.clear(); this.back.clear(); this.pending = null; }
   memJson(now, wall) { return this.mem.toJson(now, wall); }
   memLoad(text, now, wall) { return this.mem.fromJson(text, now, wall); }
 
@@ -153,6 +155,16 @@ class LinkDial {
       }
       this._wakeAt(Math.max(now, this.trimAt) + CONF.T_TRIM_MS);
     }
+    // se fue y volvió: a quien se dejó de ver T_BACK y se le ve otra vez, si lo último que falló fue la CONEXIÓN (no estaba al
+    // alcance), se le llama ya sin esperar lo sorteado: lo que fallaba era la distancia. (Volver a casa y reconectar al momento.)
+    for (const c of v.contacts) {
+      const prev = this.seenLast.get(c.nx) || 0;
+      if (c.seenAt > prev) {
+        if (prev > 0 && c.seenAt - prev >= CONF.T_BACK_MS && this.mem.why(c.nx) === 'conexion') this.back.add(c.nx);
+        this.seenLast.set(c.nx, c.seenAt);
+      }
+    }
+    if (this.seenLast.size > 600) { const vivos = new Set(v.contacts.map((c) => c.nx)); for (const k of [...this.seenLast.keys()]) if (!vivos.has(k)) this.seenLast.delete(k); for (const k of [...this.back]) if (!vivos.has(k)) this.back.delete(k); }
     // 4. el reconector: a lo sumo UNA llamada en el aire; primero quien más prisa tiene y, a igualdad, quien más lleva esperando
     const inAir = live.filter((l) => l.role === 'c' && !l.connected && vivo(l));
     const macsUsadas = new Set(v.links.map((l) => l.mac)), nxEnlazados = new Set(v.links.map((l) => l.nx));
@@ -170,10 +182,11 @@ class LinkDial {
       if (!manual) {
         const h = this.hold.get(nx);
         if (h && h.until > now && !(h.why === 'cede' && prisa)) { this._wakeAt(h.until); continue; }
+        const volvio = this.back.has(nx) && !this.mem.isFrozen(nx, now);
         const t = this.mem.nextAt(nx, prisa);
-        if (t > now) { this._wakeAt(t); continue; }
+        if (t > now && !volvio) { this._wakeAt(t); continue; }
         const rd = this.redial.get(nx) || 0;
-        if (rd > now) { this._wakeAt(rd); continue; }
+        if (rd > now && !volvio) { this._wakeAt(rd); continue; }
         if (!anon && v.my && v.my > nx) {
           // soy el de NEXO ID mayor: espero la llamada del menor (con prisa, T_YIELD; sin ella, el triple) y, si no entra, llamo yo
           let e = this.elig.get(nx);
@@ -200,7 +213,7 @@ class LinkDial {
       for (const key of plan.close) cut(key, 'tope');
       acts.push({ t: 'connect', mac, nx, coded: !!(c && c.coded) });
       this.pending = { mac, nx, at: now }; this._wakeAt(now + CONF.T_DIAL_START_MS);
-      this.manual.delete(nx); this.elig.delete(nx);
+      this.manual.delete(nx); this.elig.delete(nx); this.back.delete(nx);
       break;
     }
     // 5. listo y estable: se olvidan sus fallos

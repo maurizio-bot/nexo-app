@@ -239,6 +239,22 @@ caso('D18 (S6) solo se llama a quien está CERCA: visto hace más de 2 min no se
   [['tick', 140000], {}],
   [['seen', B, MB, -60, false, 150000], { [B]: ['near'] }],
 ]);
+(function () {
+  // cinco intentos que no conectan (se fue): la espera sorteada crece hasta ~29 s; se le ve otra vez con esa espera a medias
+  const pasos = [[['setWants', 'app', [want(B, 1)], 1000, 0], {}], [['seen', B, MB, -60, false, 1000], {}]];
+  let t = 1000;
+  for (const espera of [1800, 3600, 7200, 14400, 28800]) {
+    pasos.push([['sync', [dialing(MB, B)], [], t + 100], {}]);
+    pasos.push([['sync', [], [], t + 300], {}]);
+    if (espera < 28800) { pasos.push([['tick', t + 300 + espera - 1], {}]); pasos.push([['tick', t + 300 + espera], {}]); t = t + 300 + espera; }
+  }
+  pasos.push([['tick', t + 5000], { [B]: F }]);
+  pasos.push([['seen', B, MB, -60, false, t + 12000], { [B]: F }]);
+  pasos.push([['sync', [dialing(MB, B)], [], t + 12100], {}]);
+  pasos.push([['sync', [], [], t + 12300], { [B]: F }]);
+  pasos.push([['seen', B, MB, -60, false, t + 13000], {}]);
+  caso('D19 (S6) se fue y volvió: los intentos mientras no está fallan (conexión) y la espera sorteada crece; al verle otra vez tras > 20 s sin verle se le llama YA, sin esperar lo que quedaba; si vuelve a fallar, un anuncio seguido no adelanta otro intento', YO, [0.9], pasos);
+})();
 caso('D12 los deseos de la app caducan a los 10 min sin renovarse (app congelada); los de la bandeja nativa siguen', YO, [0.5], [
   [['setWants', 'app', [want(B, 1)], 1000, 0], {}],
   [['setWants', 'tray', [want(C, 3)], 1000, 0], {}],

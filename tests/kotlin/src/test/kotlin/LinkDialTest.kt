@@ -78,7 +78,7 @@ class LinkDialTest {
         val conf = v.getJSONObject("conf")
         val mias = mapOf<String, Long>("T_CONNECT_MS" to LinkConf.T_CONNECT_MS, "T_SETUP_MS" to LinkConf.T_SETUP_MS, "T_HOLD_MS" to LinkConf.T_HOLD_MS, "T_YIELD_MS" to LinkConf.T_YIELD_MS,
             "T_YIELD_JITTER_MS" to LinkConf.T_YIELD_JITTER_MS, "YIELD_CALM_X" to LinkConf.YIELD_CALM_X, "T_WANT_TTL_MS" to LinkConf.T_WANT_TTL_MS, "T_CEDE_MIN_MS" to LinkConf.T_CEDE_MIN_MS,
-            "T_CEDE_HOLD_MS" to LinkConf.T_CEDE_HOLD_MS, "T_REDIAL_MS" to LinkConf.T_REDIAL_MS, "T_TRIM_MS" to LinkConf.T_TRIM_MS, "T_DIAL_START_MS" to LinkConf.T_DIAL_START_MS,
+            "T_CEDE_HOLD_MS" to LinkConf.T_CEDE_HOLD_MS, "T_REDIAL_MS" to LinkConf.T_REDIAL_MS, "T_TRIM_MS" to LinkConf.T_TRIM_MS, "T_DIAL_START_MS" to LinkConf.T_DIAL_START_MS, "T_BACK_MS" to LinkConf.T_BACK_MS,
             "T_STABLE_MS" to LinkConf.T_STABLE_MS, "LINK_WAIT_MS" to LinkConf.LINK_WAIT_MS)
         assertEquals(mias.keys, conf.keySet(), "las constantes del gemelo y las de LinkConf.kt no son las mismas")
         for ((k, x) in mias) assertEquals(conf.getLong(k), x, k)

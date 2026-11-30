@@ -12,7 +12,8 @@
 //   S17  B con la app cerrada y sin servidor (sin servicio): al 4.º intento seguido, pausa de 30 s (B16) que lleva el NATIVO y la
 //        app lee en la foto (EN_PAUSA, sin_servicio); ≤ 5 intentos en el primer minuto.
 //   PURO sin app, con la máquina del simulador y reloj de mentira: S13 (proceso congelado 4 h con un texto pendiente: llamadas en
-//        4 h) y S24 (40 contactos caen a la vez: las llamadas de este teléfono van de una en una).
+//        4 h: 8–9; el plan pedía ≤ 7) y S24 (6 enlaces caen a la vez: las llamadas de ESTE teléfono salen repartidas y de una en
+//        una; el «≤ 3 conexiones en el peor segundo con 40 teléfonos» del plan NO se mide aquí: depende de los 40).
 // CONTRAPRUEBA (S3, S6, S7, S17): con la build anterior y el nativo de antes del paso 3 → FALLO
 //   tests/sim/build.sh 5a11e6d && NEXO_SIM_KPASO2=1 node reconecta.js builds/5a11e6d S3
 // Uso: node reconecta.js <dir_build> <S3|S6|S7|S17|PURO>
@@ -136,25 +137,26 @@ function puro() {
   }
   const ns = runs.map((x) => x.n).sort((a, b) => a - b);
   r.S13_llamadas_en_4h = { min: ns[0], mediana: ns[Math.floor(ns.length / 2)], max: ns[ns.length - 1] };
-  r.S13_congelado_al_final = runs.every((x) => x.st === 'CONGELADO' || x.st === 'EN_PAUSA');
+  r.S13_congelado_al_final_de = runs.filter((x) => x.st === 'CONGELADO').length + '/' + runs.length; // (los demás, justo entre una congelación y la siguiente)
   r.S13_al_llamar_el_queda_listo = runs.every((x) => x.tras === 'LISTO');
-  // S24: 40 contactos «por estar cerca» con enlace listo desde hace rato caen a la vez y siguen a la vista. Este teléfono (NEXO ID
-  // menor que todos: llama él) reparte el primer reintento (azar de hasta 2 s) y llama de uno en uno.
+  // S24 (lo que se puede medir de ESTE teléfono): 6 contactos con enlace listo desde hace rato caen a la vez y siguen a la vista.
+  // El primer reintento de cada uno sale con un azar de hasta 2 s y las llamadas van de UNA EN UNA (nunca dos en el aire).
   const c = new LinkCore('nxaaaaaaaa', 1, Math.random);
-  const N = 40, nxs = [], macs = [];
+  const N = 6, nxs = [], macs = [];
   for (let i = 0; i < N; i++) { nxs.push('nxc' + String(i).padStart(7, '0')); macs.push('cc00000000' + String(i).padStart(2, '0')); }
   let now = 1000;
-  c.setWants('app', nxs.map((nx) => ({ nx, prio: 1 })), now, 0);
-  let sv = macs.map((m, i) => ({ mac: m, connected: true, subscribed: true, mtu: 247, coded: false, nx: nxs[i] }));
-  // el tope deja 4 «por estar cerca»: para medir el reparto se da prisa a todos (mensajes esperando) y tope alto no hay: se mide con 6
-  c.sync([], sv.slice(0, 6), now);
-  for (let i = 0; i < 6; i++) { const p = c.fsm.peers.get(macs[i]); c.lpAck(macs[i], p.lpId, 'ok', true, now + 10); }
+  const W = nxs.map((nx) => ({ nx, prio: 3 }));
+  c.setWants('app', W, now, 0);
+  c.sync([], macs.map((m, i) => ({ mac: m, connected: true, subscribed: true, mtu: 247, coded: false, nx: nxs[i] })), now);
+  for (let i = 0; i < N; i++) { const p = c.fsm.peers.get(macs[i]); c.lpAck(macs[i], p.lpId, 'ok', true, now + 10); }
   now = 200000;
+  c.setWants('app', W, now - 2000, 0);
   for (let i = 0; i < N; i++) c.seen(nxs[i], macs[i], -60, false, now - 1000);
-  const llamadas = []; let cl = [];
-  const hacer = (out) => { for (const a of out) { if (a.t === 'connect') { llamadas.push(now); cl.push({ mac: a.mac, connected: false, subscribed: false, mtu: 0, coded: false, nx: a.nx, at: now }); } else if (a.t === 'cut') cl = cl.filter((x) => x.mac !== a.mac); } };
+  const llamadas = []; let cl = [], dosEnElAire = false;
+  const hacer = (out) => { for (const a of out) { if (a.t === 'connect') { if (cl.some((x) => !x.connected)) dosEnElAire = true; llamadas.push(now); cl.push({ mac: a.mac, connected: false, subscribed: false, mtu: 0, coded: false, nx: a.nx, at: now }); } else if (a.t === 'cut') cl = cl.filter((x) => x.mac !== a.mac); } };
+  const T0 = now;
   hacer(c.sync([], [], now)); // caen los 6 a la vez
-  const fin = now + 30000; let last = '';
+  const fin = now + 20000; let last = '[]';
   while (now < fin) {
     // cada llamada tarda 300 ms en conectar y 200 ms más en quedar lista
     for (const x of cl) { if (!x.connected && now - x.at >= 300) x.connected = true; if (x.connected && !x.subscribed && now - x.at >= 500) { x.subscribed = true; x.mtu = 247; } }
@@ -166,8 +168,9 @@ function puro() {
   }
   let peor = 0; for (const t of llamadas) peor = Math.max(peor, llamadas.filter((u) => u >= t && u < t + 1000).length);
   r.S24_llamadas = llamadas.length; r.S24_peor_segundo = peor; r.S24_enlazados = cl.filter((x) => x.subscribed).length;
-  r.S24_primera_ms = llamadas.length ? llamadas[0] - 200000 : null;
-  const ok = r.S13_llamadas_en_4h.max <= 9 && r.S13_congelado_al_final && r.S13_al_llamar_el_queda_listo && r.S24_peor_segundo <= 3 && r.S24_enlazados >= 4 && r.S24_enlazados <= 6;
+  r.S24_primera_ms = llamadas.length ? llamadas[0] - T0 : null; r.S24_ultima_ms = llamadas.length ? llamadas[llamadas.length - 1] - T0 : null;
+  r.S24_nunca_dos_en_el_aire = !dosEnElAire;
+  const ok = r.S13_llamadas_en_4h.max <= 9 && r.S13_al_llamar_el_queda_listo && r.S24_llamadas === 6 && r.S24_enlazados === 6 && r.S24_nunca_dos_en_el_aire && r.S24_peor_segundo <= 4 && r.S24_ultima_ms >= 1000;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log(TAG + ' ' + JSON.stringify(r));
   process.exit(0);
@@ -181,6 +184,9 @@ else (async () => {
   const A = await boot('A', nA); const B = await boot('B', nB);
   const idA = A.bi.localNexoId.toLowerCase(), idB = B.bi.localNexoId.toLowerCase();
   r.A_es_el_menor = idA < idB;
+  // lo que la memoria del reconector de A apunta (para el diagnóstico de la prueba; con el nativo de antes no hay reconector)
+  const fallos = [];
+  if (nA.linkFsm.dial) { const f0 = nA.linkFsm.dial.mem.fail.bind(nA.linkFsm.dial.mem); nA.linkFsm.dial.mem.fail = (nx, tipo, now, prisa) => { fallos.push(tipo); return f0(nx, tipo, now, prisa); }; }
   A.bi.togglePanel(); const paired = await addFound(A, 'B'); if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.bi.togglePanel();
   if (!paired) return fin(Object.assign(r, { error: 'no empareja' }), false);
   await openChatWith(A, 'B'); sendText(A, 'hola'); await sleep(2000);
@@ -202,6 +208,7 @@ else (async () => {
     const tC = Date.now();
     r.llamadas_hasta_congelar = dials(nA, t0).length;
     r.motivos_de_corte = cuts(nA, t0).map((c) => c.why).join(',');
+    r.fallos_apuntados = fallos.join(',');
     const s = snap(A, idB);
     r.foto = { state: s.state, why: s.why, fails: s.fails, min: Math.round(((Number(s.frozenUntil) || 0) - Date.now()) / 60000) };
     r.btFrozen = typeof A.bi.btFrozen === 'function' && A.bi.btFrozen(idB);

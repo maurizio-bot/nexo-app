@@ -168,7 +168,7 @@ export var BLE_LINK_VIEW_METHODS = {
    *  discreta en su chat (P3 = A: sin marca ni ajuste) y el síntoma informativo «congelado» para el diagnóstico. */
   _linkFrozen(nx, s) {
     var until = Number(s.frozenUntil) || 0;
-    if (!until) { this._linkFrozenSeen.delete(nx); return; }
+    if (!until) { if (this._linkFrozenSeen.delete(nx)) _safeDispatchEvent('nexo:ble:frozen', { nexoId: nx, until: 0, text: '' }); return; } // salió del congelado: fuera la línea
     if (this._linkFrozenSeen.has(nx)) { this._linkFrozenSeen.set(nx, until); return; } // la misma racha (aunque se alargue): ya se dijo
     this._linkFrozenSeen.set(nx, until);
     if (this._linkFrozenSeen.size > 300) this._linkFrozenSeen.delete(this._linkFrozenSeen.keys().next().value);

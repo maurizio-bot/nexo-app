@@ -1,6 +1,6 @@
 {
  "_": "Fase 2 de Bluetooth, paso 3: vectores comunes del reconector con la máquina del enlace. Los corren LinkDialTest.kt (LinkCore.kt = LinkFsm + LinkDial) y tests/sim/linkdialvec.js (tests/sim/link_core.js). Cada paso: ev = [evento, argumentos…], out = lo que sale, en orden («emit <contacto>», «lp <dirección> <contacto o -> <id>», «cut <dirección> <motivo>», «connect <dirección> <contacto> <coded 0|1>»), wake = cuándo quiere que la despierten (0 = nunca), snap = campos de la foto del contacto tras el paso. azar = la lista de números (0–1) que se le da como azar, en bucle. Generado con tests/sim/linkdial_gen.js; no editar a mano.",
- "conf": {"T_CONNECT_MS":12000,"T_SETUP_MS":6000,"T_HOLD_MS":20000,"T_YIELD_MS":3000,"T_YIELD_JITTER_MS":1000,"YIELD_CALM_X":3,"T_WANT_TTL_MS":600000,"T_CEDE_MIN_MS":1500,"T_CEDE_HOLD_MS":20000,"T_REDIAL_MS":2000,"T_TRIM_MS":6000,"T_DIAL_START_MS":2000,"T_STABLE_MS":120000,"LINK_WAIT_MS":30000},
+ "conf": {"T_CONNECT_MS":12000,"T_SETUP_MS":6000,"T_HOLD_MS":20000,"T_YIELD_MS":3000,"T_YIELD_JITTER_MS":1000,"YIELD_CALM_X":3,"T_WANT_TTL_MS":600000,"T_CEDE_MIN_MS":1500,"T_CEDE_HOLD_MS":20000,"T_REDIAL_MS":2000,"T_TRIM_MS":6000,"T_DIAL_START_MS":2000,"T_BACK_MS":20000,"T_STABLE_MS":120000,"LINK_WAIT_MS":30000},
  "campos": ["nx","state","ready","link","role","mac","mtu","mtuExplicit","coded","near","seenAt","rssi","readySince","heardAt","links","all","awake","awakeAt","rttMs","lostWhy","lostAt","idFail","pausedUntil","frozenUntil","why","fails","want"],
  "casos": [
   {
@@ -334,6 +334,38 @@
     {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":3}],130000,0],"out":[],"wake":730001,"snap":{"nxbbbbbbbb":{"near":false,"state":"SIN_ENLACE"}}},
     {"ev":["tick",140000],"out":[],"wake":730001},
     {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,150000],"out":["connect aabbccddee01 nxbbbbbbbb 0"],"wake":152000,"snap":{"nxbbbbbbbb":{"near":true}}}
+   ]
+  },
+  {
+   "nombre": "D19 (S6) se fue y volvió: los intentos mientras no está fallan (conexión) y la espera sorteada crece; al verle otra vez tras > 20 s sin verle se le llama YA, sin esperar lo que quedaba; si vuelve a fallar, un anuncio seguido no adelanta otro intento",
+   "my": "nxaaaaaaaa",
+   "azar": [0.9],
+   "pasos": [
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":1}],1000,0],"out":[],"wake":601001},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,1000],"out":["connect aabbccddee01 nxbbbbbbbb 0"],"wake":3000},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],1100],"out":["emit nxbbbbbbbb"],"wake":13100},
+    {"ev":["sync",[],[],1300],"out":["emit nxbbbbbbbb"],"wake":3100},
+    {"ev":["tick",3099],"out":[],"wake":3100},
+    {"ev":["tick",3100],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":5100},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],3200],"out":["emit nxbbbbbbbb"],"wake":15200},
+    {"ev":["sync",[],[],3400],"out":["emit nxbbbbbbbb"],"wake":7000},
+    {"ev":["tick",6999],"out":[],"wake":7000},
+    {"ev":["tick",7000],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":9000},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],7100],"out":["emit nxbbbbbbbb"],"wake":19100},
+    {"ev":["sync",[],[],7300],"out":["emit nxbbbbbbbb"],"wake":14500},
+    {"ev":["tick",14499],"out":[],"wake":14500},
+    {"ev":["tick",14500],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":16500},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],14600],"out":["emit nxbbbbbbbb"],"wake":26600},
+    {"ev":["sync",[],[],14800],"out":["emit nxbbbbbbbb"],"wake":29200},
+    {"ev":["tick",29199],"out":[],"wake":29200},
+    {"ev":["tick",29200],"out":["emit nxbbbbbbbb","connect aabbccddee01 nxbbbbbbbb 0"],"wake":31200},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],29300],"out":["emit nxbbbbbbbb"],"wake":41300},
+    {"ev":["sync",[],[],29500],"out":["emit nxbbbbbbbb"],"wake":58300},
+    {"ev":["tick",34200],"out":[],"wake":58300,"snap":{"nxbbbbbbbb":{"state":"EN_PAUSA","ready":false,"near":true,"pausedUntil":58300,"frozenUntil":0,"why":"fallo","fails":5,"want":1}}},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,41200],"out":["connect aabbccddee01 nxbbbbbbbb 0"],"wake":43200,"snap":{"nxbbbbbbbb":{"state":"EN_PAUSA","ready":false,"near":true,"pausedUntil":58300,"frozenUntil":0,"why":"fallo","fails":5,"want":1}}},
+    {"ev":["sync",[{"mac":"aabbccddee01","connected":false,"subscribed":false,"mtu":0,"coded":false,"nx":"nxbbbbbbbb"}],[],41300],"out":["emit nxbbbbbbbb"],"wake":53300},
+    {"ev":["sync",[],[],41500],"out":["emit nxbbbbbbbb"],"wake":99100,"snap":{"nxbbbbbbbb":{"state":"EN_PAUSA","ready":false,"near":true,"pausedUntil":99100,"frozenUntil":0,"why":"fallo","fails":6,"want":1}}},
+    {"ev":["seen","nxbbbbbbbb","aabbccddee01",-60,false,42200],"out":[],"wake":99100}
    ]
   },
   {

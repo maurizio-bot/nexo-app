@@ -32,6 +32,7 @@ export function btFrozenNoteInstall() {
   if (typeof window === 'undefined' || window.__nexoBtFrozenNote) return; window.__nexoBtFrozenNote = true;
   window.addEventListener('nexo:ble:frozen', function(e) {
     var d = e && e.detail; if (!d || !d.nexoId) return;
+    if (!(Number(d.until) > 0)) { if (_rachas.delete(_nid(d.nexoId))) _paint(); return; } // salió del congelado
     _rachas.set(_nid(d.nexoId), { until: Number(d.until) || 0, text: String(d.text || ''), shown: false, closed: false });
     if (_rachas.size > 100) _rachas.delete(_rachas.keys().next().value);
     _paint();
