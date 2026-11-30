@@ -190,7 +190,10 @@ async function lastVisible(p, nx) {
     // 3263 (fase 2): al reabrir A sus enlaces entrantes ya no se cortan y la confirmación que faltaba le llega al vivo por el enlace que
     // sigue: entonces NO hay nada que reenviar (mejor todavía). Vale cualquiera de las dos: reenvió y A lo recibió otra vez, o quedó ✓✓ solo.
     const enV = ((await V.win.vaultLoadMessages(idA)) || []).find((m) => m.content === 'viejo del vivo');
-    r.V_confirmado_sin_reenviar = !r.V_reenvio && !!enV && /^(delivered|read)$/.test(enV.status || ''); }
+    r.V_confirmado_sin_reenviar = !r.V_reenvio && !!enV && /^(delivered|read)$/.test(enV.status || '');
+    // 30-11 (tras el arreglo de la tormenta de repetidos): a veces el vivo dice «Reenviando» y su ✓✓ llega por el enlace que sigue antes de
+    // que A tenga que procesarlo otra vez: el resultado es el bueno (entregado, una copia, su hora, V abajo); vale igual
+    r.V_entregado_al_final = !!enV && /^(delivered|read)$/.test(enV.status || ''); }
   V.setActive(false); nV.setFrozen(true);
 
   // 6. Hora del otro teléfono adelantada (2 h): un mensaje de verdad de V no puede quedar «en el futuro» (arriba para siempre)
@@ -215,7 +218,7 @@ async function lastVisible(p, nx) {
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.agrega_V && r.agrega_B && r.agrega_C && r.chat_V && r.chat_B && r.chat_C && r.V_abajo && r.V_hora_no_cambia &&
-    r.reenvio_llega && ((r.V_reenvio && r.reenvio_A_lo_recibe_veces >= 2) || r.V_confirmado_sin_reenviar) && r.reenvio_V_abajo && r.reenvio_copias_en_chat === 1 && r.reenvio_hora_original && r.futuro_llega && r.futuro_V_no_en_futuro && r.futuro_acotado && r.futuro_B_arriba && !r.errores.length;
+    r.reenvio_llega && ((r.V_reenvio && r.reenvio_A_lo_recibe_veces >= 2) || r.V_confirmado_sin_reenviar || r.V_entregado_al_final) && r.reenvio_V_abajo && r.reenvio_copias_en_chat === 1 && r.reenvio_hora_original && r.futuro_llega && r.futuro_V_no_en_futuro && r.futuro_acotado && r.futuro_B_arriba && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('VIVOARRIBA ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_vivoarriba.txt'), logs.join('\n'));

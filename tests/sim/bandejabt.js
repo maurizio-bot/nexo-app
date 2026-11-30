@@ -141,7 +141,10 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejabt.tx
     const dials0 = nA.stats.outboxDials || 0, escritas3 = nA.stats.outboxBle || 0, avisos0 = nB.notifLog.length;
     await sleep(2000);
     radio.unblock(nA, nB); // se acercan, los dos con la pantalla apagada
-    r.z_nativo_abre_el_enlace_s = await waitFor(() => (nA.stats.outboxDials || 0) > dials0, 240000);
+    // 30-11 (paso 3): con la máquina del enlace también en el nativo de B (app dormida), a veces llama B primero; lo que cuenta es que haya
+    // enlace entre los dos sin abrir ninguna app y que el nativo de A escriba por él lo pendiente (z_lo_escribio_el_nativo_s)
+    const macB = String(nB.address).toLowerCase().replace(/:/g, ''), macBi = String(nB.initAddress).toLowerCase().replace(/:/g, '');
+    r.z_nativo_abre_el_enlace_s = await waitFor(() => (nA.stats.outboxDials || 0) > dials0 || nA.clients.has(macB) || nA.serverConnected.has(macBi), 240000);
     r.z_lo_escribio_el_nativo_s = await waitFor(() => (nA.stats.outboxBle || 0) > escritas3, 60000);
     r.z_B_avisa_dormido_s = await waitFor(() => nB.notifLog.length > avisos0, 60000);
     r.z_confirmado_en_el_nativo_s = await waitFor(() => nA.outbox && nA.outbox.items.length === 0, 60000);
