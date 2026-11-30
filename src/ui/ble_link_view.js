@@ -252,6 +252,10 @@ export var BLE_LINK_VIEW_METHODS = {
         // 3239: si a ese contacto le queda OTRO enlace listo (el nativo cortó el repetido), lo que iba por el cortado sigue por él
         var kp = /^nx[0-9a-z]{8}$/.test(nxG) ? self._bleReadyFor(nxG) : null;
         if (kp && _normMac(kp) !== mac) self._linkMoveOutgoing(mac, kp);
+        // escalón 3 (reconecta S4): el enlace se perdió SIN que esta app lo viera (dormía o estaba congelada) y no queda otro: el
+        // otro puede tenernos por «congelado» con algo pendiente y sin llamar hasta ver señales de vida, y nosotros sin pendientes no
+        // buscaríamos nunca. UNA vuelta de escaneo (no un calendario): si está cerca se le llama y sale del congelado; si no, nada más.
+        else if (!kp && !why && /^nx[0-9a-z]{8}$/.test(nxG) && typeof self._calStart === 'function') self._calStart(nxG, 'dormido');
       }
       else { self.connectedDevices.delete(deviceId); self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED); }
     });

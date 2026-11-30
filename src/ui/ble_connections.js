@@ -306,6 +306,8 @@ const _BLE_CONNECTION_METHODS_BASE = {
       var dev = self._resolveDeviceIdForNexoId(nx);
       var st = dev ? self._getDeviceState(dev).state : null;
       if (st === BLE_STATES.READY_TO_CHAT || st === BLE_STATES.NOTIFICATIONS_READY) { self._calStop(nx, 'enlace listo'); return Promise.resolve(null); }
+      var e0 = self._scanCal.c.get(nx);
+      if (e0 && e0.why === 'dormido') { self._calStop(nx, 'una vuelta'); return Promise.resolve(nx); } // perdido mientras dormíamos: un solo intento
       return self._pendingAgeOf(nx).then(function(age) {
         var e = self._scanCal.c.get(nx);
         if (age < 0 && !(e && e.why === 'llamada')) { self._calStop(nx, 'entregado'); return null; }
