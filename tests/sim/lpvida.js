@@ -261,8 +261,13 @@ function fin(r, ok) {
     // (a) enlace callado y B sin la regla del enlace a medias: lo encuentra la prueba de vida de A (15 s callado + 2 preguntas)
     let t0 = Date.now(), con0 = A.ev.con;
     if (!aMedias()) return fin(Object.assign(r, { error: 'A no es cliente de B' }), false);
-    r.a_corte_s = await waitFor(() => cuts(nA, t0).length > 0, 45000, 100);
-    r.a_quien_corta = cuts(nA, t0).length ? 'A, por su prueba de vida (' + cuts(nA, t0)[0].why + ')' : '?';
+    // 30-11 (verificación del paso 3): el corte que se mide es el de la prueba de vida. Antes de él, si el NEXO ID menor es A, B llama y A
+    // corta esos enlaces nuevos por «repetido» (su enlace viejo aún consta listo): contaban como «el corte» y el reenlace salía a 21 s
+    // medido desde ahí. PENDIENTE de la máquina (anotado en el TRASPASO): al llegar un repetido, preguntar YA por el enlace viejo.
+    const vida = () => cuts(nA, t0).filter((c) => c.why === 'medio_muerto' || c.why === 'sin_respuesta');
+    r.a_corte_s = await waitFor(() => vida().length > 0, 45000, 100);
+    r.a_repetidos_antes = cuts(nA, t0).filter((c) => c.why === 'repetido').length;
+    r.a_quien_corta = vida().length ? 'A, por su prueba de vida (' + vida()[0].why + ')' : '?';
     let tC = Date.now();
     r.a_listo_de_nuevo_s = await waitFor(() => listo(A, idB) && listo(B, idA) && A.ev.con > con0, 40000, 100);
     await openChatWith(A, 'B'); sendText(A, 'tras el enlace a medias');
