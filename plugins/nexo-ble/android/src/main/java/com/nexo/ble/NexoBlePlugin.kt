@@ -98,9 +98,6 @@ class NexoBlePlugin : Plugin() {
         fun telecomEnded(from: String) { live?.onTelecomEnded(from) }
         internal const val TAG = "NexoBlePlugin"
         internal const val SCAN_TIMEOUT_MS = 15000L
-        internal const val RECONNECT_DELAY_MS = 3000L
-        internal const val MAX_RECONNECT_DELAY_MS = 30000L
-        internal const val MAX_RECONNECT_ATTEMPTS = 10
         internal const val MESSAGE_REASSEMBLY_TIMEOUT_MS = 5000L
         internal const val MESSAGE_MAX_PENDING_MS = 10000L
         // Auditoría: el reensamblado de TEXTO acumulaba por tiempo pero sin tope de bytes → un vecino podía mandar trozos
@@ -186,12 +183,8 @@ class NexoBlePlugin : Plugin() {
     // Ronda 2766 (revisión): al pararse sola a los 15 s, se avisa a la app (antes seguía creyendo que buscaba y ya no
     // volvía a buscar: "Agregar" sin nadie y el botón en PARAR)
     internal val scanTimeoutRunnable = Runnable { stopScanInternal(); notifyListeners("onScanStopped", JSObject().put("reason", "timeout")) }
-    internal val reconnectTimers = ConcurrentHashMap<String, Runnable>()
-    internal val reconnectAttempts = ConcurrentHashMap<String, Int>()
-    internal val reconnectDelays = ConcurrentHashMap<String, Long>()
     internal val keepAliveTimers = ConcurrentHashMap<String, Runnable>()
     internal val pendingMessageQueue = ConcurrentHashMap<String, MutableList<String>>()
-    internal val pendingCalls = ConcurrentHashMap<String, PluginCall>()
     internal var messageReceiver: BroadcastReceiver? = null
     internal var bluetoothStateReceiver: BroadcastReceiver? = null
     internal var isAdvertisingActive = false
@@ -231,6 +224,10 @@ class NexoBlePlugin : Plugin() {
     internal val outRid = OutboxRid() // 3279: de lo anunciado (código rotativo) al NEXO ID del contacto con algo pendiente
     internal val outSeen = ConcurrentHashMap<String, Pair<String, Long>>()
     internal val outDialNx = ConcurrentHashMap<String, String>()
+    // paso 3: a quién llamó la máquina por cada dirección (para que las tablas digan de quién es el enlace desde el principio) y
+    // los últimos deseos que dio la bandeja nativa (solo se repiten a la máquina si cambian)
+    internal val linkDialNx = ConcurrentHashMap<String, String>()
+    @Volatile internal var linkTraySig = ""
     @Volatile internal var outScanUntil = 0L
     internal val clientSetupWaitSince = ConcurrentHashMap<String, Long>() // 3059: desde cuándo esperan las escrituras a eso
     internal val nxidToMacMap = ConcurrentHashMap<String, String>()
@@ -533,6 +530,9 @@ class NexoBlePlugin : Plugin() {
         if (bluetoothGattServer != null && appCtx != null && checkCoreBLEPermissions(appCtx!!)) {
             try { stopScanInternal() } catch (e: Exception) { }
             closedMode = true
+            // paso 3: con la app cerrada esta instancia no lleva la máquina del enlace (paso 5): que no queden deseos de la app ni de
+            // la bandeja pidiendo llamadas que aquí nadie ejecuta (se apuntarían como fallos de conexión)
+            try { LinkHost.setWants("app", emptyList(), linkNow()); LinkHost.setWants("tray", emptyList(), linkNow()) } catch (e: Throwable) { }
             orphan = this
             GattServerHost.attach(gattServerCallback, "app cerrada") // 3263: sigue atendiendo esta instancia (mismo servidor, mismos enlaces)
             remLog("INFO", "LIFECYCLE", "handleOnDestroy - el Bluetooth sigue recibiendo con la app cerrada")
@@ -593,13 +593,13 @@ class NexoBlePlugin : Plugin() {
 
     internal val gattServerCallback = newGattServerCallback()
 
-    @PluginMethod fun connectToDevice(call: PluginCall) = connectToDeviceImpl(call)
+    // Fase 2 de Bluetooth, paso 3: connectToDevice / disconnectDevice / forceReconnect / reconnectDevice ya no existen: la app no
+    // conecta ni corta. Pide (setLinkWants), suelta (dropLink) y lee (onContactLink / getLinkSnapshot); decide la máquina (LinkDial).
+    @PluginMethod fun setLinkWants(call: PluginCall) = setLinkWantsImpl(call)
 
-    @PluginMethod fun disconnectDevice(call: PluginCall) = disconnectDeviceImpl(call)
+    @PluginMethod fun dropLink(call: PluginCall) = dropLinkImpl(call)
 
-    @PluginMethod fun forceReconnect(call: PluginCall) = forceReconnectImpl(call)
-
-    @PluginMethod fun reconnectDevice(call: PluginCall) = reconnectDeviceImpl(call)
+    @PluginMethod fun linkSeen(call: PluginCall) = linkSeenImpl(call)
 
     @PluginMethod fun sendBinary(call: PluginCall) = sendBinaryImpl(call)
 

@@ -3,10 +3,14 @@
 // tests/vectores/link_fsm.json (linkvec.js aquí, LinkFsmTest.kt en Kotlin): si se cambia uno sin el otro, fallan.
 // Paso 2: «listo» = verificado con la pregunta `lp` (o anónimo pasada su espera), enlace callado → pregunta, medio muerto → corte de
 // los dos papeles, reloj que salta. Las acciones: { t: 'emit', nx } · { t: 'lp', mac, nx, id } · { t: 'cut', mac, why }.
+// Paso 3: además APUNTA lo que le pasa a cada enlace ({ t: 'note', nx, mac, what }: conexion, sin_servicio, a_medias, vida_corta, caida,
+// medio_muerto, sin_respuesta, identidad, listo) para la memoria del reconector (link_dial.js), corta a petición suya (`cutReq`) y le
+// enseña sus tablas (`dialView`).
 'use strict';
 
 const CONF = {
   MTU_MIN: 23, NEAR_SEEN_MS: 120000, NEAR_DROP_MS: 60000,
+  SHORT_LIFE_MS: 60000, CODED_NEAR_MS: 20000,
   T_VERIFY_MS: 6000, T_QUIET_MS: 15000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
 };
 const ORD = { SIN_ENLACE: 0, CONECTANDO: 1, PREPARANDO: 2, VERIFICANDO: 3, LISTO: 4 };
@@ -34,8 +38,10 @@ class LinkFsm {
   // ── eventos ──
   seen(nx, mac, rssi, coded, now) {
     const n = normNx(nx), m = normMac(mac); if (!n || !m) return [];
-    const c = this._contact(n); c.seenAt = now; c.seenMac = m; c.rssi = rssi; c.seenCoded = !!coded;
-    this._setNx(m, n, now);
+    const c = this._contact(n); c.seenAt = now; c.rssi = rssi;
+    // la copia de largo alcance (LE Coded) de alguien a quien se acaba de ver por la normal está cerca: no se le llama por ahí (3009)
+    if (!(coded && c.seenMac && c.seen1MAt > 0 && now - c.seen1MAt < CONF.CODED_NEAR_MS)) { c.seenMac = m; c.seenCoded = !!coded; this._setNx(m, n, now); }
+    if (!coded) c.seen1MAt = now;
     return this._step(now);
   }
   dial(mac, nx, coded, now) {
@@ -55,7 +61,7 @@ class LinkFsm {
   dropped(role, mac, now) {
     const k = linkKey(role, mac), l = this.links.get(k); if (!l) return [];
     this.links.delete(k);
-    if (l.connected && !this._cutting(l.mac)) this._contact(this._nxOf(l.mac)).dropAt = now;
+    this._gone(l, now);
     return this._step(now);
   }
   services(mac, ok, now) {
@@ -108,7 +114,11 @@ class LinkFsm {
     }
     p.rtts.push(rtt < 0 ? 0 : rtt); while (p.rtts.length > CONF.LP_RTT_N) p.rtts.shift();
     p.awake = !!aw; p.awakeAt = now; p.keyless = !!asked && check === 'sinclave';
-    if ((this.macNx.get(m) || '') === asked) for (const l of this.links.values()) if (l.mac === m && this._setUp(l) && !l.ok) { l.ok = true; l.okAt = now; }
+    if ((this.macNx.get(m) || '') === asked) {
+      let nuevo = false;
+      for (const l of this.links.values()) if (l.mac === m && this._setUp(l) && !l.ok) { l.ok = true; l.okAt = now; nuevo = true; }
+      if (nuevo && asked) this.out.push({ t: 'note', nx: asked, mac: m, what: 'listo' });
+    }
     return this._step(now);
   }
   keys(now) {
@@ -124,7 +134,7 @@ class LinkFsm {
       const p = this.peers.get(m); if (!p) continue;
       const ls = [...this.links.values()].filter((l) => l.mac === m);
       if (p.cutAt > 0) {
-        if (now - p.cutAt >= CONF.T_CUT_RETRY_MS && ls.some((l) => l.connected)) { p.cutAt = 0; p.aliveAt = now; ls.forEach((l) => this._unsetOk(l)); }
+        if (now - p.cutAt >= CONF.T_CUT_RETRY_MS && ls.some((l) => l.connected || l.cut)) { p.cutAt = 0; p.aliveAt = now; ls.forEach((l) => { this._unsetOk(l); l.cut = false; }); }
         continue;
       }
       const up = ls.filter((l) => this._setUp(l));
@@ -151,7 +161,7 @@ class LinkFsm {
     for (const m of this._macs()) {
       const p = this.peers.get(m); if (!p) continue;
       const ls = [...this.links.values()].filter((l) => l.mac === m);
-      if (p.cutAt > 0) { if (ls.some((l) => l.connected)) at(p.cutAt + CONF.T_CUT_RETRY_MS); continue; }
+      if (p.cutAt > 0) { if (ls.some((l) => l.connected || l.cut)) at(p.cutAt + CONF.T_CUT_RETRY_MS); continue; }
       const up = ls.filter((l) => this._setUp(l));
       if (!up.length) continue;
       if (!this.macNx.has(m)) for (const l of up) if (!l.ok) at(l.setupAt + CONF.T_ANON_MS);
@@ -176,12 +186,12 @@ class LinkFsm {
     const want = new Map();
     for (const i of clients || []) { const m = normMac(i.mac); if (m) want.set('c:' + m, i); }
     for (const i of servers || []) { const m = normMac(i.mac); if (m) want.set('s:' + m, i); }
-    for (const [k, l] of [...this.links]) if (!want.has(k)) { this.links.delete(k); if (l.connected && !this._cutting(l.mac)) this._contact(this._nxOf(l.mac)).dropAt = now; }
+    for (const [k, l] of [...this.links]) if (!want.has(k)) { this.links.delete(k); this._gone(l, now); }
     for (const [k, i] of want) {
       const m = k.slice(2), n = normNx(i.nx); if (n) this._setNx(m, n, now);
       const l = this._link(k[0], m);
       if (!i.connected) {
-        if (l.connected) { if (!this._cutting(m)) this._contact(this._nxOf(m)).dropAt = now; l.connected = false; l.subscribed = false; l.mtu = 0; this._unset(l); l.dialAt = now; }
+        if (l.connected) { this._gone(l, now); l.connected = false; l.subscribed = false; l.mtu = 0; l.noService = false; l.cut = false; this._unset(l); l.dialAt = now; }
         if (l.dialAt === 0) l.dialAt = now;
         l.coded = !!i.coded;
       } else {
@@ -203,6 +213,25 @@ class LinkFsm {
     return this._step(now);
   }
 
+  // Paso 3: el reconector (link_dial.js) pide cortar los dos papeles de una dirección (tope, cede el paso, plazo, repetido, suelta).
+  // No es un fallo del otro: lo que caiga por esto no se apunta.
+  cutReq(mac, why, now) {
+    const m = normMac(mac), ls = [...this.links.values()].filter((l) => l.mac === m);
+    if (!ls.length || this._cutting(m) || ls.every((l) => l.cut)) return [];
+    const p = this._peer(m);
+    p.cutAt = now; p.lpId = ''; p.fails = 0;
+    for (const l of ls) { this._unsetOk(l); l.cut = true; }
+    this.out.push({ t: 'cut', mac: m, why });
+    return this._step(now);
+  }
+  // Lo que el reconector necesita ver: los contactos (cerca o no, por dónde llamarlos) y TODOS los enlaces.
+  dialView(now) {
+    const contacts = [...this.contacts].map(([nx, c]) => ({ nx, near: this._near(c, now), mac: c.seenMac || c.lastMac || '', coded: !!c.seenMac && c.seenCoded, seenAt: c.seenAt })).sort((a, b) => cmp(a.nx, b.nx));
+    const links = [...this.links.values()].map((l) => ({ key: l.key, role: l.role, mac: l.mac, nx: this._nxOf(l.mac), connected: l.connected, setUp: this._setUp(l), ok: this._ok(l), noService: l.noService,
+      at: l.dialAt, connAt: l.connAt, okAt: l.okAt, heardAt: l.heardAt, mtu: this._mtuUse(l), cutting: l.cut || this._cutting(l.mac) })).sort((a, b) => cmp(a.key, b.key));
+    return { on: this.on, my: this.my, contacts, links };
+  }
+
   // ── lectura ──
   snapshot(now) { return [...this._allNx()].sort().map((nx) => this._snapOf(nx, now)); }
   snap(nx, now) { return this._snapOf(normNx(nx), now); }
@@ -210,10 +239,10 @@ class LinkFsm {
 
   // ── por dentro ──
   _nxOf(mac) { return this.macNx.get(mac) || 'a:' + mac; }
-  _contact(nx) { let c = this.contacts.get(nx); if (!c) { c = { seenAt: 0, seenMac: null, rssi: 0, seenCoded: false, dropAt: 0, lostWhy: '', lostAt: 0 }; this.contacts.set(nx, c); } return c; }
+  _contact(nx) { let c = this.contacts.get(nx); if (!c) { c = { seenAt: 0, seenMac: null, rssi: 0, seenCoded: false, seen1MAt: 0, dropAt: 0, lostWhy: '', lostAt: 0, lastMac: null }; this.contacts.set(nx, c); } return c; }
   _link(role, mac) {
     const r = role === 's' ? 's' : 'c', k = r + ':' + mac; let l = this.links.get(k);
-    if (!l) { l = { key: k, role: r, mac, dialAt: 0, connected: false, connAt: 0, subscribed: false, mtu: 0, setupAt: 0, heardAt: 0, coded: false, noService: false, ok: false, okAt: 0 }; this.links.set(k, l); }
+    if (!l) { l = { key: k, role: r, mac, dialAt: 0, connected: false, connAt: 0, subscribed: false, mtu: 0, setupAt: 0, heardAt: 0, coded: false, noService: false, ok: false, okAt: 0, cut: false }; this.links.set(k, l); }
     return l;
   }
   _peer(mac) {
@@ -227,7 +256,7 @@ class LinkFsm {
   _allNx() { const s = new Set(this.contacts.keys()); for (const l of this.links.values()) s.add(this._nxOf(l.mac)); for (const k of this.lastSig.keys()) s.add(k); return s; }
   _macs() { return [...new Set([...this.links.values()].map((l) => l.mac))].sort(); }
   _cutting(mac) { const p = this.peers.get(mac); return !!p && p.cutAt > 0; }
-  _live(l) { return !this._cutting(l.mac); }
+  _live(l) { return !l.cut && !this._cutting(l.mac); }
   _unsetOk(l) { l.ok = false; l.okAt = 0; }
   _quietAt(p) {
     const q = p.aliveAt + CONF.T_QUIET_MS;
@@ -252,6 +281,7 @@ class LinkFsm {
     p.idFailNx = nx; p.idFailAt = now; p.keyless = false; p.reprove = false; p.awake = false; p.awakeAt = 0;
     this.macNx.delete(mac);
     const c = this._contact(nx); c.lostWhy = 'identidad'; c.lostAt = now;
+    this.out.push({ t: 'note', nx, mac, what: 'identidad' });
     for (const l of this.links.values()) if (l.mac === mac && this._setUp(l)) { l.ok = true; l.okAt = now; }
   }
   _sendLp(mac, p, now) {
@@ -262,8 +292,22 @@ class LinkFsm {
   _cut(mac, p, why, now) {
     const c = this._contact(this._nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now;
     p.cutAt = now; p.lpId = ''; p.fails = 0;
-    for (const l of this.links.values()) if (l.mac === mac) this._unsetOk(l);
+    for (const l of this.links.values()) if (l.mac === mac) { this._unsetOk(l); l.cut = true; if (l.role === 'c') c.lastMac = mac; }
+    this.out.push({ t: 'note', nx: this._nxOf(mac), mac, what: why });
     this.out.push({ t: 'cut', mac, why });
+  }
+  // Un enlace desapareció de las tablas (o volvió a «llamando»): se apunta qué le pasó. Lo que cortamos nosotros no es un fallo.
+  _gone(l, now) {
+    const nx = this._nxOf(l.mac);
+    if (l.cut || this._cutting(l.mac)) return;
+    if (l.connected) { const c = this._contact(nx); c.dropAt = now; if (l.role === 'c') c.lastMac = l.mac; }
+    // si al contacto le queda otro enlace listo, no perdió nada
+    if ([...this.links.values()].some((x) => x !== l && this._ok(x) && this._live(x) && this._nxOf(x.mac) === nx)) return;
+    let what;
+    if (this._ok(l)) what = now - l.okAt < CONF.SHORT_LIFE_MS ? 'vida_corta' : 'caida';
+    else if (l.role !== 'c') return; // el que abrió el otro y no llegó a listo: el intento era suyo
+    else what = !l.connected ? 'conexion' : l.noService ? 'sin_servicio' : 'a_medias';
+    this.out.push({ t: 'note', nx, mac: l.mac, what });
   }
   _advance(now) {
     const ms = this._macs(), set = new Set(ms);
@@ -271,7 +315,7 @@ class LinkFsm {
     for (const m of ms) {
       const ls = [...this.links.values()].filter((l) => l.mac === m);
       const p = this._peer(m);
-      if (p.cutAt > 0) { if (!ls.some((l) => l.connected)) p.cutAt = 0; else continue; }
+      if (p.cutAt > 0) { if (!ls.some((l) => l.connected || l.cut)) p.cutAt = 0; else continue; }
       const up = ls.filter((l) => this._setUp(l));
       if (!up.length) { p.lpId = ''; p.fails = 0; continue; }
       const first = Math.min(...up.map((l) => l.setupAt));
@@ -333,4 +377,12 @@ class LinkFsm {
   }
 }
 
-module.exports = { LinkFsm, CONF, normMac, normNx, linkKey };
+// Las tablas que ve el reconector, como texto (para comparar con el Kotlin en los vectores)
+const b01 = (v) => (v ? 1 : 0);
+function dialTxt(v) {
+  return 'on=' + b01(v.on) + ' my=' + v.my + ' C[' + v.contacts.map((c) => [c.nx, b01(c.near), c.mac, b01(c.coded), c.seenAt].join('|')).join(' ') + '] L[' +
+    v.links.map((l) => [l.key, l.nx, b01(l.connected), b01(l.setUp), b01(l.ok), b01(l.noService), l.at, l.connAt, l.okAt, l.heardAt, l.mtu, b01(l.cutting)].join('|')).join(' ') + ']';
+}
+const actTxt = (a) => (a.t === 'lp' ? 'lp ' + a.mac + ' ' + (a.nx || '-') + ' ' + a.id : a.t === 'note' ? 'note ' + a.mac + ' ' + a.nx + ' ' + a.what : 'cut ' + a.mac + ' ' + a.why);
+
+module.exports = { LinkFsm, CONF, normMac, normNx, linkKey, dialTxt, actTxt };

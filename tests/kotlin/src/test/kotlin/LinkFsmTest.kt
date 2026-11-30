@@ -34,6 +34,7 @@ class LinkFsmTest {
         "btOn" -> f.btOn(e.getLong(1))
         "clock" -> f.clock(e.getLong(1))
         "setMy" -> f.setMy(e.getString(1))
+        "cutReq" -> f.cutReq(e.getString(1), e.getString(2), e.getLong(3))
         "sync" -> f.sync(ins(e.getJSONArray(1)), ins(e.getJSONArray(2)), e.getLong(3))
         else -> fail("evento desconocido en los vectores: " + e.getString(0))
     }
@@ -46,6 +47,12 @@ class LinkFsmTest {
         else -> fail("campo desconocido en los vectores: $k")
     }
 
+    private fun b01(v: Boolean) = if (v) 1 else 0
+    /** Las tablas que ve el reconector, como texto (igual que `dialTxt` de tests/sim/link_fsm.js). */
+    private fun dialTxt(v: LinkFsm.DialView): String = "on=${b01(v.on)} my=${v.my} C[" +
+        v.contacts.joinToString(" ") { c -> listOf(c.nx, b01(c.near), c.mac, b01(c.coded), c.seenAt).joinToString("|") } + "] L[" +
+        v.links.joinToString(" ") { l -> listOf(l.key, l.nx, b01(l.connected), b01(l.setUp), b01(l.ok), b01(l.noService), l.at, l.connAt, l.okAt, l.heardAt, l.mtu, b01(l.cutting)).joinToString("|") } + "]"
+
     @Test fun vectores() {
         val casos = v.getJSONArray("casos"); var pasos = 0
         for (i in 0 until casos.length()) {
@@ -57,12 +64,14 @@ class LinkFsmTest {
                     assertEquals(if (p.isNull("ret")) null else p.getString("ret"), f.lpTarget(e.getString(1), e.getString(2)), donde)
                     continue
                 }
+                if (e.getString(0) == "dialView") { assertEquals(p.getString("ret"), dialTxt(f.dialView(e.getLong(1))), donde); continue }
                 val res = apply(f, e)
                 val strs = { a: JSONArray -> (0 until a.length()).map { a.getString(it) } }
                 assertEquals(strs(p.getJSONArray("emit")), res.filterIsInstance<LinkFsm.Action.Emit>().map { it.nx }, "$donde: avisos")
                 assertEquals(strs(p.getJSONArray("acts")), res.mapNotNull { a -> when (a) {
                     is LinkFsm.Action.SendLp -> "lp ${a.mac} ${a.nx.ifEmpty { "-" }} ${a.id}"
                     is LinkFsm.Action.Cut -> "cut ${a.mac} ${a.why}"
+                    is LinkFsm.Action.Note -> "note ${a.mac} ${a.nx} ${a.what}"
                     else -> null
                 } }, "$donde: lo que manda hacer")
                 assertEquals(p.getLong("wake"), f.nextWake(), "$donde: despertador")
@@ -78,12 +87,12 @@ class LinkFsmTest {
                 }
             }
         }
-        assertTrue(casos.length() >= 19 && pasos >= 500, "los vectores se quedaron cortos: ${casos.length()} casos, $pasos pasos")
+        assertTrue(casos.length() >= 25 && pasos >= 630, "los vectores se quedaron cortos: ${casos.length()} casos, $pasos pasos")
     }
 
     @Test fun constantes() {
         val conf = v.getJSONObject("conf")
-        val mias = mapOf<String, Long>("MTU_MIN" to LinkConf.MTU_MIN.toLong(), "NEAR_SEEN_MS" to LinkConf.NEAR_SEEN_MS, "NEAR_DROP_MS" to LinkConf.NEAR_DROP_MS,
+        val mias = mapOf<String, Long>("MTU_MIN" to LinkConf.MTU_MIN.toLong(), "NEAR_SEEN_MS" to LinkConf.NEAR_SEEN_MS, "NEAR_DROP_MS" to LinkConf.NEAR_DROP_MS, "SHORT_LIFE_MS" to LinkConf.SHORT_LIFE_MS, "CODED_NEAR_MS" to LinkConf.CODED_NEAR_MS,
             "T_VERIFY_MS" to LinkConf.T_VERIFY_MS, "T_QUIET_MS" to LinkConf.T_QUIET_MS, "LP_FAILS" to LinkConf.LP_FAILS.toLong(), "T_JUMP_MS" to LinkConf.T_JUMP_MS,
             "T_ANON_MS" to LinkConf.T_ANON_MS, "T_ID_RETRY_MS" to LinkConf.T_ID_RETRY_MS, "T_CUT_RETRY_MS" to LinkConf.T_CUT_RETRY_MS, "T_AWAKE_MS" to LinkConf.T_AWAKE_MS, "T_AWAKE_STALE_MS" to LinkConf.T_AWAKE_STALE_MS,
             "LP_RTT_N" to LinkConf.LP_RTT_N.toLong())

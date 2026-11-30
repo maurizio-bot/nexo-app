@@ -10,10 +10,9 @@ const path = require('path');
 const crypto = require('crypto');
 const V = require('../vectores/link_fsm.json');
 const VL = require('../vectores/link_lp.json');
-const { LinkFsm, CONF } = require('./link_fsm.js');
+const { LinkFsm, CONF, dialTxt, actTxt } = require('./link_fsm.js');
 const Lp = require('./link_lp.js');
 
-const actTxt = (a) => (a.t === 'lp' ? 'lp ' + a.mac + ' ' + (a.nx || '-') + ' ' + a.id : 'cut ' + a.mac + ' ' + a.why);
 
 function run(Fsm) {
   const fallos = [];
@@ -23,6 +22,7 @@ function run(Fsm) {
       const [name, ...args] = p.ev;
       const donde = caso.nombre.slice(0, 50) + ' #' + (i + 1) + ' ' + name;
       if (name === 'lpTarget') { const r = f.lpTarget(...args); if (r !== p.ret) fallos.push(donde + ': devuelve ' + JSON.stringify(r) + ', esperado ' + JSON.stringify(p.ret)); return; }
+      if (name === 'dialView') { const r = dialTxt(f.dialView(...args)); if (r !== p.ret) fallos.push(donde + ': ve ' + r + ', esperado ' + p.ret); return; }
       const res = f[name](...(name === 'setMy' ? args.slice(0, 1) : args));
       const emit = res.filter((a) => a.t === 'emit').map((a) => a.nx), acts = res.filter((a) => a.t !== 'emit').map(actTxt);
       if (JSON.stringify(emit) !== JSON.stringify(p.emit)) fallos.push(donde + ': avisa ' + JSON.stringify(emit) + ', esperado ' + JSON.stringify(p.emit));
@@ -103,10 +103,11 @@ for (const [quien, txt, pat] of [['PluginLinks.kt', ktLinks, '"onContactLink"'],
 // 3. los campos de la foto: los que manda el Kotlin (LinkHost.snapMap) = los del gemelo (V.campos) ⊇ los que lee la app
 const mapa = (ktHost.match(/fun snapMap\([\s\S]*?linkedMapOf\(([\s\S]*?)\n    \)/) || [])[1] || '';
 const delKotlin = [...mapa.matchAll(/"(\w+)" to/g)].map((x) => x[1]);
-if (!igual(delKotlin, V.campos)) pegamento.push('campos de la foto: el Kotlin manda [' + delKotlin + '] y el simulador [' + V.campos + ']');
+const CAMPOS = require('../vectores/link_dial.json').campos; // paso 3: la foto que cruza es la de la máquina + lo del reconector (link_core.js)
+if (!igual(delKotlin, CAMPOS)) pegamento.push('campos de la foto: el Kotlin manda [' + delKotlin + '] y el simulador [' + CAMPOS + ']');
 if (ktLinks.indexOf('LinkHost.snapMap(s)') < 0) pegamento.push('PluginLinks.linkJson no arma la foto con LinkHost.snapMap');
 const leeLaApp = [...new Set([...view.matchAll(/\bs\.(\w+)/g)].map((x) => x[1]))];
-const deMas = leeLaApp.filter((k) => !V.campos.includes(k));
+const deMas = leeLaApp.filter((k) => !CAMPOS.includes(k));
 if (deMas.length) pegamento.push('la app lee de la foto campos que el nativo no manda: ' + deMas);
 if (!['nx', 'all', 'state', 'awake', 'lostWhy', 'lostAt', 'idFail', 'rttMs'].every((k) => leeLaApp.includes(k))) pegamento.push('no se reconocen las lecturas de la foto en ble_link_view.js (¿cambió el nombre de la variable?): ' + leeLaApp);
 // 4. los avisos tras los que se repasan las tablas

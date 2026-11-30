@@ -19,6 +19,11 @@ import com.nexo.ble.NexoBlePlugin.Companion.ackTag
  * teléfonos): mandar la pregunta `lp` por delante de todo (`linkSendLp`), cortar los dos papeles de una dirección medio muerta
  * (`cutBothRoles`, PluginGatt.kt) y UN despertador para todos sus plazos (`linkArm`). Lo que llega de la prueba de vida lo atiende
  * siempre el nativo (`linkLpRx`, desde PluginRx.kt) y no sube a la app.
+ *
+ * Paso 3: el RECONECTOR ÚNICO vive en la máquina (LinkDial). La app ya no conecta ni corta: manda su lista de deseos (`setLinkWants`),
+ * suelta (`dropLink`) y dice a quién ve (`linkSeen`); la bandeja nativa suma sus deseos (`linkTrayWants`). Aquí se ejecuta lo que la
+ * máquina decide: abrir un enlace de cliente (`linkConnect`: la única llamada a conectar con la app abierta) y cortar los dos papeles
+ * de una dirección por el motivo que sea. La memoria de fallos se guarda pequeña en las preferencias (`linkMemSave`).
  */
 
 /** La instancia del plugin que avisa a la app y ejecuta lo que decide la máquina (una por proceso; al reabrir la app, la nueva). */
@@ -52,11 +57,11 @@ internal fun NexoBlePlugin.linkSyncNow() {
         for ((mac, st) in HashMap(clientConnectionStates)) {
             if (!gattClients.containsKey(mac)) continue
             if (st != BluetoothProfile.STATE_CONNECTING && st != BluetoothProfile.STATE_CONNECTED) continue
-            cl.add(LinkFsm.In(mac, st == BluetoothProfile.STATE_CONNECTED, clientNotifOn[mac] == true, clientMtu[mac] ?: 0, codedLinks.contains(mac), outDialNx[mac] ?: ""))
+            cl.add(LinkFsm.In(mac, st == BluetoothProfile.STATE_CONNECTED, clientNotifOn[mac] == true, clientMtu[mac] ?: 0, codedLinks.contains(mac), outDialNx[mac] ?: linkDialNx[mac] ?: ""))
         }
         // lo de un enlace de cliente que ya no existe no debe heredarlo el siguiente a esa dirección
         val live = cl.map { it.mac }.toSet()
-        clientNotifOn.keys.retainAll(live); clientMtu.keys.retainAll(live)
+        clientNotifOn.keys.retainAll(live); clientMtu.keys.retainAll(live); linkDialNx.keys.retainAll(live)
         val sv = serverConnectedDevices.keys.map { LinkFsm.In(it, true, serverNotificationEnabled[it] == true, GattServerHost.mtu[it] ?: 0) }
         LinkHost.sync(cl, sv, linkNow())
     } catch (e: Throwable) { remLog("WARN", "LINK", "no se pudo poner al día el estado por contacto: ${e.javaClass.simpleName}") }
@@ -68,11 +73,39 @@ internal fun NexoBlePlugin.attachLinkSink() {
     LinkHost.sink = { s -> notifyListenersExt("onContactLink", linkJson(s)) }
     LinkHost.actor = { a -> linkAct(a) }
     LinkHost.timer = { ms -> linkArm(ms) }
+    LinkHost.saver = { txt -> linkMemSave(txt) }
+    linkMemLoadOnce()
+}
+
+// ── paso 3: la memoria del reconector se guarda pequeña (un reinicio del proceso no olvida quién está congelado) ──
+private const val LINK_PREFS = "nexo_link"
+@Volatile private var linkMemLoaded = false
+@Volatile private var linkMemPending: String? = null
+
+private fun NexoBlePlugin.linkMemLoadOnce() {
+    if (linkMemLoaded) return
+    linkMemLoaded = true
+    try {
+        val txt = (appCtx ?: return).getSharedPreferences(LINK_PREFS, android.content.Context.MODE_PRIVATE).getString("mem", null) ?: return
+        val n = LinkHost.memLoad(txt, linkNow(), System.currentTimeMillis())
+        if (n > 0) remLog("INFO", "LINK", "memoria del reconector: $n contacto(s) con fallos recientes recordados de antes")
+    } catch (e: Throwable) { }
+}
+
+/** La memoria cambió: se escribe como mucho una vez cada 2 s (lo último gana). */
+private fun NexoBlePlugin.linkMemSave(txt: String) {
+    val first = linkMemPending == null
+    linkMemPending = txt
+    if (!first) return
+    mainHandler.postDelayed({
+        val t = linkMemPending; linkMemPending = null
+        try { if (t != null) appCtx?.getSharedPreferences(LINK_PREFS, android.content.Context.MODE_PRIVATE)?.edit()?.putString("mem", t)?.apply() } catch (e: Throwable) { }
+    }, 2000)
 }
 
 /** La foto de un contacto para la app. Los campos los pone LinkHost.snapMap (probado en JVM contra lo que lee la app); aquí solo se
  *  pasan al formato del puente. */
-internal fun linkJson(s: LinkFsm.Snap): JSObject {
+internal fun linkJson(s: LinkCore.Snap): JSObject {
     val o = JSObject()
     for ((k, v) in LinkHost.snapMap(s) { linkWall(it) }) {
         if (v is List<*>) o.put(k, JSArray(v)) else o.put(k, v)
@@ -96,20 +129,69 @@ internal fun NexoBlePlugin.linkTick() {
 
 /** Ejecuta una decisión de la máquina. Siempre en el hilo principal, como todo lo que toca las colas y las tablas de enlaces (la
  *  decisión puede nacer en el hilo de un aviso de Android). */
-private fun NexoBlePlugin.linkAct(a: LinkFsm.Action) {
+private fun NexoBlePlugin.linkAct(a: LinkCore.Out) {
     if (closedMode) return
     mainHandler.post {
         try {
             when (a) {
-                is LinkFsm.Action.SendLp -> linkSendLp(a)
-                is LinkFsm.Action.Cut -> {
-                    remLog("WARN", "LINK", "Enlace ${a.mac} ${if (a.why == "medio_muerto") "medio muerto (dos preguntas sin respuesta y sin oír nada)" else "sin respuesta a la primera pregunta"}: se cortan sus dos papeles")
+                is LinkCore.Out.SendLp -> linkSendLp(a)
+                is LinkCore.Out.Cut -> {
+                    remLog(if (a.why == "medio_muerto" || a.why == "sin_respuesta") "WARN" else "INFO", "LINK", "Enlace ${a.mac}: ${linkCutTxt(a.why)}; se cortan sus dos papeles")
                     cutBothRoles(a.mac, a.why, true)
                 }
+                is LinkCore.Out.Connect -> linkConnect(a)
                 else -> Unit
             }
         } catch (e: Throwable) { remLog("WARN", "LINK", "no se pudo ejecutar una decisión del enlace: ${e.javaClass.simpleName}") }
     }
+}
+
+/** El motivo de un corte que decidió la máquina, para el registro (lo lee el desarrollador en el diagnóstico). */
+private fun linkCutTxt(why: String): String = when (why) {
+    "medio_muerto" -> "medio muerto (dos preguntas sin respuesta y sin oír nada)"
+    "sin_respuesta" -> "sin respuesta a la primera pregunta"
+    "conexion" -> "el intento lleva ${LinkConf.T_CONNECT_MS / 1000} s sin conectar"
+    "a_medias" -> "conectó y en ${LinkConf.T_SETUP_MS / 1000} s nadie terminó la puesta en marcha"
+    "repetido" -> "ya hay otro enlace listo con ese contacto (se queda el que abrió el NEXO ID menor)"
+    "tope" -> "tope de enlaces: hace sitio a quien tiene más prisa, o sobra y lleva callado"
+    "cede" -> "intento sin prisa: cede el paso a un contacto con mensajes esperando"
+    "suelta" -> "lo soltó la app"
+    else -> why
+}
+
+/**
+ * Paso 3: la máquina manda abrir un enlace de cliente con esa dirección. Es la ÚNICA llamada a conectar con la app abierta (antes:
+ * connectToDevice desde nueve sitios de la app, el reintento del nativo y la bandeja). No lleva plazos ni reintentos: los lleva la
+ * máquina (T_CONNECT, T_SETUP y la memoria de fallos); si aquí no arranca, ella lo nota porque el enlace no sale en las tablas.
+ */
+private fun NexoBlePlugin.linkConnect(a: LinkCore.Out.Connect) {
+    val mac = a.mac
+    val st = clientConnectionStates[mac]
+    if (gattClients.containsKey(mac) && (st == BluetoothProfile.STATE_CONNECTING || st == BluetoothProfile.STATE_CONNECTED)) return
+    val ctx = appCtx ?: return
+    val adapter = (ctx.getSystemService(android.content.Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter ?: return
+    if (!adapter.isEnabled) return
+    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && !isGranted(ctx, android.Manifest.permission.BLUETOOTH_CONNECT)) return
+    // el teléfono tal como lo dio el escaneo; si ya no está en la lista de vistos, se le pide a Android por su dirección (3264: en MAYÚSCULAS)
+    val device = scannedDevices[mac] ?: try { formatMacForAndroid(mac)?.let { adapter.getRemoteDevice(it.uppercase()) } } catch (e: Exception) { null }
+    if (device == null) { remLog("WARN", "LINK", "no se puede llamar a $mac: dirección no válida para Android"); return }
+    // un resto de un enlace anterior a esa dirección que ya no está ni conectando ni conectado: se cierra antes de abrir el nuevo
+    gattClients.remove(mac)?.let { old -> try { old.disconnect(); old.close() } catch (e: Exception) { } }
+    val nx = if (LinkDial.esNx(a.nx)) a.nx else ""
+    if (nx.isNotEmpty()) {
+        if (linkDialNx.size > 64) linkDialNx.clear()
+        linkDialNx[mac] = nx // las tablas dicen de quién es el enlace desde el primer momento (linkSyncNow)
+        // con la app oculta y algo suyo en la bandeja nativa: al quedar listo, lo pendiente sale ya por él (outboxDialed, 3271)
+        if (appInBackground) try { if (outBle().wanting().contains(nx)) { if (outDialNx.size > 64) outDialNx.clear(); outDialNx[mac] = nx } } catch (e: Throwable) { }
+    } else linkDialNx.remove(mac)
+    val gatt = try { connectLe(ctx, device, mac) } catch (e: SecurityException) { null }
+    if (gatt == null) { remLog("WARN", "LINK", "no se pudo iniciar la conexión con $mac"); return }
+    gattClients[mac] = gatt
+    clientConnectionStates[mac] = BluetoothProfile.STATE_CONNECTING
+    clientNotifOn.remove(mac); clientMtu.remove(mac)
+    remLog("INFO", "LINK", "Llamando a ${nx.ifEmpty { "un NEXO sin identificar" }} ($mac)" + if (a.coded) " por largo alcance" else "")
+    if (appInBackground) try { OutboxWake.busy(ctx) } catch (e: Throwable) { } // 3280: despierto mientras conecta y escribe
+    linkSyncSoon()
 }
 
 /** Firma de pareja con ese contacto (la del ✓✓), o null si aún no hay clave. */
@@ -117,7 +199,7 @@ private fun linkSign(nx: String, fields: String): String? = try { ackKeys[nx]?.l
 
 /** La pregunta `lp` sale por la cola de siempre, delante de todo lo encolado (WritePacing.urgentIndex). Si ya no hay enlace con esa
  *  dirección no se encola nada (la máquina lo sabrá con las tablas). */
-private fun NexoBlePlugin.linkSendLp(a: LinkFsm.Action.SendLp) {
+private fun NexoBlePlugin.linkSendLp(a: LinkCore.Out.SendLp) {
     if (!gattClients.containsKey(a.mac) && !serverConnectedDevices.containsKey(a.mac)) return
     val json = LinkHost.lpJson(a, linkMe(), linkAwake()) { nx, f -> linkSign(nx, f) }
     sendChunkedOrSingle(a.mac, a.mac, json, true)
@@ -173,4 +255,59 @@ internal fun NexoBlePlugin.setLinkIdentityImpl(call: PluginCall) {
     val nx = call.getString("nx") ?: ""
     if (mac.isNotEmpty() && nx.isNotEmpty()) LinkHost.identified(normalizeMac(mac), nx, linkNow())
     call.resolve()
+}
+
+// ── paso 3: la entrada única de la app (declarativa) ──
+
+/**
+ * La app manda su lista ENTERA de deseos cada vez que cambia: `wants` = [{ nx, prio, why, manual, alive }] (`nx` = contacto o
+ * «a:<dirección>» para una conexión de paso; `prio` 0–4 como LinkCap; `manual` y `alive` = la hora del gesto del usuario / de la
+ * última vez que se le oyó por otro camino, 0 si no) y `addOpenUntil` = hasta cuándo está «Agregar» abierto (hora de pared, 0 = no).
+ */
+internal fun NexoBlePlugin.setLinkWantsImpl(call: PluginCall) {
+    val now = linkNow()
+    jsBeatAt = now
+    val list = ArrayList<LinkDial.WantIn>()
+    try {
+        val arr = call.getArray("wants")
+        if (arr != null) for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            list.add(LinkDial.WantIn(o.optString("nx"), o.optInt("prio"), o.optString("why"), o.optLong("manual"), o.optLong("alive")))
+        }
+    } catch (e: Throwable) { }
+    // «Agregar» abierto hasta: de hora de pared al reloj de la máquina
+    val until = call.getLong("addOpenUntil") ?: 0L
+    val untilM = if (until > 0L) now + (until - System.currentTimeMillis()) else 0L
+    if (!closedMode) try { if (linkSinkOwner !== this) attachLinkSink(); LinkHost.setWants("app", list, now, untilM) } catch (e: Throwable) { remLog("WARN", "LINK", "deseos de enlace: ${e.javaClass.simpleName}") }
+    call.resolve(JSObject().put("wants", list.size))
+}
+
+/** La app suelta a un contacto (o una conexión de paso «a:<dirección>»): se cortan sus enlaces y no se le llama en un rato. No es un fallo. */
+internal fun NexoBlePlugin.dropLinkImpl(call: PluginCall) {
+    val nx = call.getString("nx") ?: ""
+    val why = call.getString("why") ?: ""
+    if (nx.isNotEmpty() && !closedMode) try { LinkHost.drop(nx, why, linkNow()) } catch (e: Throwable) { }
+    call.resolve()
+}
+
+/** La app reconoció en el escaneo a un contacto (por su código rotativo) en esa dirección: la máquina lo apunta como visto (cerca). */
+internal fun NexoBlePlugin.linkSeenImpl(call: PluginCall) {
+    val mac = call.getString("deviceId") ?: ""
+    val nx = call.getString("nx") ?: ""
+    val rssi = call.getInt("rssi") ?: 0
+    val coded = call.getBoolean("coded") ?: false
+    if (mac.isNotEmpty() && nx.isNotEmpty() && !closedMode) try { LinkHost.seen(nx, normalizeMac(mac), rssi, coded, linkNow()) } catch (e: Throwable) { }
+    call.resolve()
+}
+
+/** La bandeja nativa como un deseo más: los contactos con algo pendiente suyo y sin enlace listo (vacío con la app a la vista). */
+internal fun NexoBlePlugin.linkTrayWants(nxs: Set<String>) {
+    if (closedMode) return
+    val sig = nxs.sorted().joinToString(",")
+    if (sig == linkTraySig) return
+    linkTraySig = sig
+    try {
+        if (linkSinkOwner !== this) attachLinkSink()
+        LinkHost.setWants("tray", nxs.map { LinkDial.WantIn(it, LinkCap.PENDIENTE, "bandeja") }, linkNow())
+    } catch (e: Throwable) { }
 }

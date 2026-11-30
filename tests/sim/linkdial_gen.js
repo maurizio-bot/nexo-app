@@ -1,0 +1,300 @@
+// Genera tests/vectores/link_dial.json: los vectores comunes del RECONECTOR con la máquina del enlace (LinkCore.kt = LinkFsm + LinkDial
+// ↔ tests/sim/link_core.js). Aquí se escriben los CASOS (qué eventos y a qué hora); lo esperado lo calcula el gemelo del simulador.
+// OJO: lo esperado se REVISA a mano antes de subirlo (node tests/sim/linkdial_gen.js --ver): el generador solo fija lo que hace para
+// que el Kotlin (LinkDialTest) y el gemelo (linkdialvec.js) no puedan separarse sin que se note.
+// Uso: node tests/sim/linkdial_gen.js   (reescribe tests/vectores/link_dial.json)
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { LinkCore } = require('./link_core.js');
+const { CONF } = require('./link_dial.js');
+
+const casos = [];
+function caso(nombre, my, azar, pasos) { casos.push({ nombre, my, azar, pasos }); }
+const outTxt = (a) => (a.t === 'emit' ? 'emit ' + a.nx : a.t === 'lp' ? 'lp ' + a.mac + ' ' + (a.nx || '-') + ' ' + a.id : a.t === 'cut' ? 'cut ' + a.mac + ' ' + a.why : 'connect ' + a.mac + ' ' + a.nx + ' ' + (a.coded ? 1 : 0));
+const azarDe = (lista) => { let i = 0; return () => lista[i++ % lista.length]; };
+
+const YO = 'nxaaaaaaaa', B = 'nxbbbbbbbb', C = 'nxcccccccc', D = 'nxdddddddd', MAYOR = 'nxzzzzzzzz';
+const MB = 'aabbccddee01', MB2 = 'aabbccddee02', MC = 'aabbccddee03', MD = 'aabbccddee04';
+const F = ['state', 'ready', 'near', 'pausedUntil', 'frozenUntil', 'why', 'fails', 'want'];
+const dialing = (mac, nx) => ({ mac, connected: false, subscribed: false, mtu: 0, coded: false, nx: nx || '' });
+const conn = (mac, nx) => ({ mac, connected: true, subscribed: false, mtu: 0, coded: false, nx: nx || '' });
+const up = (mac, nx, mtu) => ({ mac, connected: true, subscribed: true, mtu: mtu || 247, coded: false, nx: nx || '' });
+const want = (nx, prio, o) => Object.assign({ nx, prio }, o || {});
+
+caso('D1 lo normal: quiero a un contacto «por estar cerca», no se le llama hasta verlo; visto → una llamada; mientras está en el aire o enlazado no hay otra; verificado = listo', YO, [0.5], [
+  [['setWants', 'app', [want(B, 1)], 1000, 0], { [B]: F }],
+  [['tick', 5000], {}],
+  [['seen', B, MB, -60, false, 6000], { [B]: F }],
+  [['tick', 6100], {}],
+  [['sync', [dialing(MB, B)], [], 6200], { [B]: F }],
+  [['seen', B, MB, -60, false, 6300], {}],
+  [['sync', [up(MB, B)], [], 6500], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 6600], { [B]: F }],
+  [['setWants', 'app', [want(B, 3)], 7000, 0], { [B]: ['want', 'state'] }],
+  [['tick', 60000], {}],
+]);
+caso('D2 la llamada que no arranca (no sale en las tablas en 2 s) y la que no conecta en T_CONNECT (12 s): fallo de conexión, corte, espera sorteada (Full Jitter) y otro intento al acabar', YO, [0.5], [
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['tick', 2999], {}],
+  [['tick', 3000], { [B]: F }],
+  [['seen', B, MB, -60, false, 3900], {}],
+  [['tick', 4000], { [B]: F }],
+  [['sync', [dialing(MB, B)], [], 4100], {}],
+  [['tick', 16099], {}],
+  [['tick', 16100], { [B]: F }],
+  [['sync', [], [], 16200], { [B]: F }],
+  [['seen', B, MB, -60, false, 17000], {}],
+  [['tick', 18099], {}],
+  [['tick', 18100], { [B]: F }],
+]);
+// el proceso del otro congelado: la radio acepta la conexión y nadie contesta la suscripción
+(function () {
+  const pasos = [
+    [['seen', B, MB, -60, false, 1000], {}],
+    [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+    [['sync', [up(MB, B)], [], 1300], {}],
+    [['lpAck', MB, '00000001', 'ok', true, 1400], { [B]: F }],
+    // se congela: dos preguntas sin respuesta → medio muerto (1)
+    [['tick', 16400], {}], [['tick', 22400], {}], [['tick', 28400], { [B]: F }],
+    [['sync', [], [], 28500], { [B]: F }],
+  ];
+  let t = 28500;
+  // cada reintento: llama, conecta, y a los 6 s sin puesta en marcha se corta (cuenta como medio muerto)
+  for (let i = 0; i < 2; i++) {
+    pasos.push([['seen', B, MB, -60, false, t + 100], {}]);
+    t += 30000;
+    pasos.push([['seen', B, MB, -60, false, t - 10], {}]);
+    pasos.push([['tick', t], { [B]: F }]);
+    pasos.push([['sync', [dialing(MB, B)], [], t + 100], {}]);
+    pasos.push([['sync', [conn(MB, B)], [], t + 300], {}]);
+    pasos.push([['tick', t + 6299], {}]);
+    pasos.push([['tick', t + 6300], { [B]: F }]);
+    pasos.push([['sync', [], [], t + 6400], { [B]: F }]);
+    t += 6400;
+  }
+  // congelado: aunque se le vea y se le quiera, ni una llamada
+  for (let k = 1; k <= 5; k++) { pasos.push([['setWants', 'app', [want(B, 3)], t + k * 100000 - 10, 0], {}]); pasos.push([['seen', B, MB, -60, false, t + k * 100000], {}]); pasos.push([['tick', t + k * 100000 + 10], k === 3 ? { [B]: F } : {}]); }
+  pasos.push([['setWants', 'app', [want(B, 3)], t + 590000, 0], {}]);
+  pasos.push([['seen', B, MB, -60, false, t + 599000], {}]);
+  pasos.push([['tick', t + 599899], { [B]: F }]);
+  pasos.push([['tick', t + 599900], { [B]: F }]);
+  caso('D3 (S3/S12) el proceso del otro congelado: medio muerto, dos reintentos que conectan y nadie termina (T_SETUP) = tercer medio muerto en 10 min → CONGELADO ~10 min sin una sola llamada; al salir, un intento', YO, [0.5], pasos);
+})();
+caso('D4 (S4) congelado y la app dice que se le oyó por otro camino (alive): sale del congelado; la espera sorteada del último fallo sigue valiendo; un sello repetido no cuenta dos veces', YO, [0.5], [
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['sync', [dialing(MB, B)], [], 1100], {}], [['sync', [conn(MB, B)], [], 1200], {}], [['tick', 7200], {}], [['sync', [], [], 7300], {}],
+  [['tick', 9000], {}],
+  [['sync', [dialing(MB, B)], [], 9100], {}], [['sync', [conn(MB, B)], [], 9200], {}], [['tick', 15200], {}], [['sync', [], [], 15300], {}],
+  [['tick', 20000], {}],
+  [['sync', [dialing(MB, B)], [], 20100], {}], [['sync', [conn(MB, B)], [], 20200], {}], [['tick', 26200], { [B]: F }], [['sync', [], [], 26300], { [B]: F }],
+  [['seen', B, MB, -60, false, 60000], {}],
+  [['setWants', 'app', [want(B, 3, { alive: 61000 })], 61000, 0], { [B]: F }],
+  [['setWants', 'app', [want(B, 3, { alive: 61000 })], 62000, 0], {}],
+  [['sync', [dialing(MB, B)], [], 61100], {}],
+]);
+caso('D5 (S21) «a mano» (Agregar, abrir el chat) con el contacto congelado: un intento ya, saltándose la congelación UNA vez; el mismo sello no vale otro', YO, [0.5], [
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['setWants', 'app', [want(B, 1)], 1000, 0], {}],
+  [['sync', [dialing(MB, B)], [], 1100], {}], [['sync', [conn(MB, B)], [], 1200], {}], [['tick', 7200], {}], [['sync', [], [], 7300], {}],
+  [['seen', B, MB, -60, false, 9990], {}], [['tick', 10000], {}],
+  [['sync', [dialing(MB, B)], [], 10100], {}], [['sync', [conn(MB, B)], [], 10200], {}], [['tick', 16200], {}], [['sync', [], [], 16300], {}],
+  [['seen', B, MB, -60, false, 19990], {}], [['tick', 20000], {}],
+  [['sync', [dialing(MB, B)], [], 20100], {}], [['sync', [conn(MB, B)], [], 20200], {}], [['tick', 26200], {}], [['sync', [], [], 26300], { [B]: F }],
+  [['seen', B, MB, -60, false, 30000], {}],
+  [['setWants', 'app', [want(B, 2, { manual: 30500 })], 30500, 0], { [B]: F }],
+  [['sync', [dialing(MB, B)], [], 30600], {}], [['sync', [conn(MB, B)], [], 30700], {}], [['tick', 36700], {}], [['sync', [], [], 36800], { [B]: F }],
+  [['setWants', 'app', [want(B, 2, { manual: 30500 })], 37000, 0], {}],
+  [['setWants', 'app', [want(B, 2, { manual: 38000 })], 38000, 0], {}],
+]);
+caso('D6 (S7) no llamarse a la vez: soy el NEXO ID mayor → espero la llamada del menor (sin prisa: 3 × (3 s + azar); con el chat abierto: 3 s + azar) y si no entra llamo yo; si entra, no llamo', MAYOR, [0.5], [
+  [['setWants', 'app', [want(B, 1), want(C, 2), want(D, 1)], 1000, 0], {}],
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['seen', D, MD, -60, false, 1000], {}],
+  [['seen', C, MC, -60, false, 2000], {}],
+  [['tick', 5499], {}],
+  [['tick', 5500], {}],
+  [['sync', [dialing(MC, C)], [], 5600], {}],
+  [['sync', [up(MC, C)], [up(MD, D)], 6000], {}],
+  [['lpAck', MC, '00000001', 'ok', true, 6100], {}],
+  [['lpAck', MD, '00000002', 'ok', true, 6100], {}],
+  [['tick', 11499], {}],
+  [['tick', 11500], {}],
+]);
+caso('D7 (S7/S14/S15) un enlace por contacto: con dos direcciones se queda el que abrió el NEXO ID menor en cuanto está listo (mientras no lo esté no se corta ninguno); si los dos los abrí yo, me quedo el listo', YO, [0.5], [
+  [['setWants', 'app', [want(B, 1), want(C, 1)], 1000, 0], {}],
+  [['sync', [], [up(MB2, B)], 1100], {}],
+  [['lpAck', MB2, '00000001', 'ok', true, 1200], { [B]: ['state', 'link'] }],
+  [['sync', [conn(MB, B)], [up(MB2, B)], 1300], {}],
+  [['sync', [up(MB, B)], [up(MB2, B)], 1400], {}],
+  [['lpAck', MB, '00000002', 'ok', true, 1500], { [B]: ['state', 'link'] }],
+  [['sync', [up(MB, B)], [], 1600], { [B]: ['state', 'link', 'fails'] }],
+  [['sync', [up(MB, B), up(MC, C), up(MD, '')], [], 2000], {}],
+  [['lpAck', MC, '00000003', 'ok', true, 2100], {}],
+  [['identified', MD, C, 3000], {}],
+]);
+(function () {
+  const macs = ['bb0000000001', 'bb0000000002', 'bb0000000003', 'bb0000000004', 'bb0000000005', 'bb0000000006'];
+  const nxs = ['nxc0000001', 'nxc0000002', 'nxc0000003', 'nxc0000004', 'nxc0000005', 'nxc0000006'];
+  const todos = nxs.map((n) => want(n, 1));
+  const pasos = [[['setWants', 'app', todos.concat([want(B, 1)]), 1000, 0], {}]];
+  // cuatro contactos «por estar cerca» ya enlazados (los abrió el otro) y verificados
+  pasos.push([['sync', [], macs.slice(0, 4).map((m, i) => up(m, nxs[i])), 1100], {}]);
+  for (let i = 0; i < 4; i++) pasos.push([['lpAck', macs[i], '0000000' + (i + 1), 'ok', false, 1200 + i], {}]);
+  // el quinto «por estar cerca» no entra (a demanda)
+  pasos.push([['seen', nxs[4], macs[4], -60, false, 2000], { [nxs[4]]: ['state', 'want'] }]);
+  pasos.push([['setWants', 'app', todos.concat([want(B, 1)]), 30000, 0], {}]);
+  // con mensajes esperando sí entra
+  pasos.push([['seen', nxs[4], macs[4], -60, false, 30500], {}]);
+  pasos.push([['setWants', 'app', todos.slice(0, 4).concat([want(nxs[4], 3), want(nxs[5], 1), want(B, 1)]), 31000, 0], {}]);
+  pasos.push([['sync', [up(macs[4], nxs[4])], macs.slice(0, 4).map((m, i) => up(m, nxs[i])), 31500], {}]);
+  pasos.push([['lpAck', macs[4], '00000005', 'ok', false, 31600], {}]);
+  pasos.push([['sync', [up(macs[4], nxs[4])], macs.slice(0, 4).map((m, i) => up(m, nxs[i])).concat([up(macs[5], nxs[5])]), 32000], {}]);
+  pasos.push([['lpAck', macs[5], '00000006', 'ok', false, 32100], {}]);
+  // lleno (6): llega B con mensajes esperando → desaloja al contacto que lleva más tiempo callado (no a los recién abiertos)
+  pasos.push([['heard', 's', macs[0], 60000], {}]);
+  pasos.push([['seen', B, MB, -60, false, 60000], {}]);
+  pasos.push([['setWants', 'app', todos.slice(0, 4).concat([want(nxs[4], 3), want(nxs[5], 1), want(B, 3)]), 61000, 0], {}]);
+  // y el repaso suelta a los «por estar cerca» de sobra que llevan > 2 min callados
+  pasos.push([['sync', [up(macs[4], nxs[4]), up(MB, B)], [macs[0], macs[2], macs[3], macs[5]].map((m) => up(m, nxs[macs.indexOf(m)])), 61500], {}]);
+  pasos.push([['lpAck', MB, '00000007', 'ok', false, 61600], {}]);
+  pasos.push([['setWants', 'app', todos.concat([want(B, 1)]), 62000, 0], {}]);
+  pasos.push([['setWants', 'app', todos.concat([want(B, 1)]), 200000, 0], {}]);
+  pasos.push([['sync', [up(macs[4], nxs[4]), up(MB, B)], [macs[0], macs[5]].map((m) => up(m, nxs[macs.indexOf(m)])), 200100], {}]);
+  pasos.push([['setWants', 'app', todos.concat([want(B, 1)]), 206100, 0], {}]);
+  caso('D8 (S10) el tope: 4 contactos «por estar cerca» y el quinto queda a demanda; con mensajes esperando entra; con los 6 llenos, quien tiene prisa desaloja al más callado; pasada la urgencia el repaso suelta los de sobra', YO, [0.5], pasos);
+})();
+caso('D9 paso libre: un intento sin prisa que lleva > 1,5 s en el aire cede ante un contacto con mensajes esperando (no es un fallo) y no se repite sin prisa en 20 s', YO, [0.5], [
+  [['setWants', 'app', [want(B, 1), want(C, 1)], 1000, 0], {}],
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['sync', [dialing(MB, B)], [], 1100], {}],
+  [['seen', C, MC, -60, false, 1200], {}],
+  [['setWants', 'app', [want(B, 1), want(C, 3)], 1500, 0], {}],
+  [['tick', 2600], { [B]: F }],
+  [['sync', [], [], 2700], {}],
+  [['sync', [dialing(MC, C)], [], 2800], {}],
+  [['sync', [up(MC, C)], [], 3000], {}],
+  [['lpAck', MC, '00000001', 'ok', true, 3100], {}],
+  [['seen', B, MB, -60, false, 22000], {}],
+  [['tick', 22599], {}],
+  [['tick', 22600], { [B]: F }],
+]);
+caso('D10 soltar (cámara, de paso sin uso): se cortan sus enlaces, no es un fallo y no se le llama en 20 s; luego sí', YO, [0.5], [
+  [['setWants', 'app', [want(B, 1), want('a:' + MC, 0)], 1000, 0], {}],
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['sync', [up(MB, B)], [], 1300], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1400], {}],
+  [['sync', [up(MB, B), dialing(MC, '')], [], 1600], {}],
+  [['drop', B, 'camara', 5000], { [B]: F }],
+  [['drop', 'a:' + MC, 'sin uso', 5000], {}],
+  [['setWants', 'app', [want(B, 1)], 5050, 0], {}],
+  [['sync', [], [], 5100], { [B]: F }],
+  [['seen', B, MB, -60, false, 24000], {}],
+  [['tick', 24999], {}],
+  [['tick', 25000], { [B]: F }],
+]);
+(function () {
+  const pasos = [[['setWants', 'app', [want(B, 3)], 1000, 0], {}]];
+  let t = 1000;
+  for (let i = 0; i < 4; i++) {
+    pasos.push([['seen', B, MB, -60, false, t], {}]);
+    pasos.push([['sync', [dialing(MB, B)], [], t + 100], {}]);
+    pasos.push([['sync', [conn(MB, B)], [], t + 200], {}]);
+    pasos.push([['sync', [], [], t + 400], i === 3 ? { [B]: F } : {}]); // el plugin lo cierra al no ver el servicio (services(false) no llega por sync: se apunta «a_medias»)
+    t += 20000;
+  }
+  caso('D11 fallos seguidos al conectar (el enlace se cae a medias): la espera crece con cada uno (Full Jitter, tope 60 s con prisa) y el contacto queda EN_PAUSA entre intentos', YO, [0.5], pasos);
+})();
+caso('D12 los deseos de la app caducan a los 10 min sin renovarse (app congelada); los de la bandeja nativa siguen', YO, [0.5], [
+  [['setWants', 'app', [want(B, 1)], 1000, 0], {}],
+  [['setWants', 'tray', [want(C, 3)], 1000, 0], {}],
+  [['seen', B, MB, -60, false, 700000], { [B]: ['want'], [C]: ['want'] }],
+  [['seen', C, MC, -60, false, 700100], {}],
+  [['sync', [dialing(MC, C)], [], 700200], {}],
+  [['setWants', 'tray', [], 700300, 0], { [C]: ['want'] }],
+]);
+caso('D13 Bluetooth apagado y encendido: nada de llamadas apagado; al encender la memoria vuelve a cero (el problema podía ser nuestra radio) y se llama en cuanto se le ve', YO, [0.9], [
+  [['setWants', 'app', [want(B, 3)], 1000, 0], {}],
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['sync', [dialing(MB, B)], [], 1100], {}],
+  [['sync', [], [], 1300], { [B]: F }],
+  [['btOff', 2000], { [B]: F }],
+  [['seen', B, MB, -60, false, 2100], {}],
+  [['tick', 2500], {}],
+  [['btOn', 3000], { [B]: F }],
+  [['seen', B, MB, -60, false, 3100], {}],
+]);
+caso('D14 (S24) caída de un enlace que llevaba tiempo listo: no es un fallo, pero el primer reintento sale con un azar de hasta 2 s; tres «vida corta» en 10 min = congelado', YO, [0.5], [
+  [['setWants', 'app', [want(B, 1)], 1000, 0], {}],
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['sync', [up(MB, B)], [], 1300], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 1400], {}],
+  [['seen', B, MB, -60, false, 99000], {}],
+  [['sync', [], [], 100000], { [B]: F }],
+  [['tick', 100999], {}],
+  [['tick', 101000], {}],
+  [['sync', [up(MB, B)], [], 101300], {}],
+  [['lpAck', MB, '00000002', 'ok', true, 101400], {}],
+  [['sync', [], [], 110000], { [B]: F }],
+  [['seen', B, MB, -60, false, 111000], {}],
+  [['tick', 112000], {}],
+  [['sync', [up(MB, B)], [], 112300], {}],
+  [['lpAck', MB, '00000003', 'ok', true, 112400], {}],
+  [['sync', [], [], 120000], { [B]: F }],
+  [['seen', B, MB, -60, false, 121000], {}],
+  [['tick', 124000], {}],
+  [['sync', [up(MB, B)], [], 124300], {}],
+  [['lpAck', MB, '00000004', 'ok', true, 124400], {}],
+  [['sync', [], [], 130000], { [B]: F }],
+]);
+caso('D15 listo y estable 2 min: se olvidan los fallos (no antes); una identidad que falla se apunta y a esa dirección, que sigue enlazada sin dueño, no se la vuelve a llamar', YO, [0.5], [
+  [['setWants', 'app', [want(B, 1)], 1000, 0], {}],
+  [['seen', B, MB, -60, false, 1000], {}],
+  [['sync', [dialing(MB, B)], [], 1100], {}],
+  [['sync', [], [], 1300], { [B]: F }],
+  [['seen', B, MB, -60, false, 2000], {}],
+  [['tick', 3000], {}],
+  [['sync', [up(MB, B)], [], 3100], {}],
+  [['lpAck', MB, '00000001', 'ok', true, 3200], { [B]: F }],
+  [['tick', 123199], { [B]: ['fails'] }],
+  [['tick', 123200], { [B]: ['fails'] }],
+  [['lpAck', MB, '00000002', 'mala', false, 123300], { [B]: F, ['a:' + MB]: ['state'] }],
+  [['seen', B, MB, -60, false, 124000], { [B]: F }],
+  [['setWants', 'app', [want(B, 3)], 125000, 0], {}],
+  [['setWants', 'app', [want(B, 3)], 140000, 0], {}],
+]);
+caso('D16 conexiones de paso (a:<dirección>, prioridad PASO): se llama a la dirección pedida aunque no se haya «visto»; una llamada cada vez: la del contacto sale cuando la de paso ya está en las tablas', YO, [0.5], [
+  [['setWants', 'app', [want('a:' + MC, 0), want(B, 3)], 1000, 0], {}],
+  [['seen', B, MB, -60, false, 1100], {}],
+  [['sync', [up(MC, '')], [], 1300], {}],
+  [['tick', 1700], { ['a:' + MC]: ['state', 'want'] }],
+  [['sync', [up(MC, ''), up(MB, B)], [], 3200], {}],
+]);
+
+// ───────────── se calcula lo esperado ─────────────
+const ver = process.argv.includes('--ver');
+const outCasos = casos.map((c) => {
+  const f = new LinkCore(c.my, 0, azarDe(c.azar));
+  if (ver) console.log('\n== ' + c.nombre);
+  const pasos = c.pasos.map(([ev, campos]) => {
+    const [name, ...args] = ev;
+    const res = f[name](...args) || [];
+    const now = name === 'setWants' ? args[2] : name === 'drop' ? args[2] : args[args.length - 1];
+    const p = { ev, out: res.map(outTxt), wake: f.nextWake() };
+    const snap = {};
+    for (const nx of Object.keys(campos || {})) { const s = f.snap(nx, now); snap[nx] = {}; for (const k of campos[nx]) snap[nx][k] = s[k]; }
+    if (Object.keys(snap).length) p.snap = snap;
+    if (ver) console.log('  ' + (name + ' ' + args.map((a) => (typeof a === 'object' ? JSON.stringify(a).replace(/"/g, '').slice(0, 70) : a)).join(' ')).slice(0, 110).padEnd(112) + '→ ' + JSON.stringify(p.out) + ' w=' + p.wake + (p.snap ? ' ' + JSON.stringify(p.snap).replace(/"/g, '') : ''));
+    return p;
+  });
+  return { nombre: c.nombre, my: c.my, azar: c.azar, pasos };
+});
+const cab = 'Fase 2 de Bluetooth, paso 3: vectores comunes del reconector con la máquina del enlace. Los corren LinkDialTest.kt (LinkCore.kt = LinkFsm + LinkDial) y tests/sim/linkdialvec.js (tests/sim/link_core.js). Cada paso: ev = [evento, argumentos…], out = lo que sale, en orden («emit <contacto>», «lp <dirección> <contacto o -> <id>», «cut <dirección> <motivo>», «connect <dirección> <contacto> <coded 0|1>»), wake = cuándo quiere que la despierten (0 = nunca), snap = campos de la foto del contacto tras el paso. azar = la lista de números (0–1) que se le da como azar, en bucle. Generado con tests/sim/linkdial_gen.js; no editar a mano.';
+const campos = Object.keys(new LinkCore(YO, 0, () => 0).snap(B, 0));
+let txt = '{\n "_": ' + JSON.stringify(cab) + ',\n "conf": ' + JSON.stringify(CONF) + ',\n "campos": ' + JSON.stringify(campos) + ',\n "casos": [\n';
+txt += outCasos.map((c) => '  {\n   "nombre": ' + JSON.stringify(c.nombre) + ',\n   "my": ' + JSON.stringify(c.my) + ',\n   "azar": ' + JSON.stringify(c.azar) + ',\n   "pasos": [\n' + c.pasos.map((p) => '    ' + JSON.stringify(p)).join(',\n') + '\n   ]\n  }').join(',\n');
+txt += '\n ]\n}\n';
+fs.writeFileSync(path.join(__dirname, '../vectores/link_dial.json'), txt);
+console.log('link_dial.json: ' + outCasos.length + ' casos, ' + outCasos.reduce((n, c) => n + c.pasos.length, 0) + ' pasos');

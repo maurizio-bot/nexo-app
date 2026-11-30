@@ -128,10 +128,6 @@ internal fun NexoBlePlugin.cleanupAllConnections() {
     clientRxCharacteristics.clear()
     clientTxCharacteristics.clear()
     clientConnectionStates.clear()
-    reconnectTimers.forEach { (_, runnable) -> mainHandler.removeCallbacks(runnable) }
-    reconnectTimers.clear()
-    reconnectAttempts.clear()
-    reconnectDelays.clear()
     keepAliveTimers.forEach { (_, runnable) -> mainHandler.removeCallbacks(runnable) }
     keepAliveTimers.clear()
     pendingMessageQueue.clear()

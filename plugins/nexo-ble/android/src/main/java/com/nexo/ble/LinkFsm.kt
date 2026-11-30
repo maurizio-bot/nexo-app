@@ -25,8 +25,10 @@ package com.nexo.ble
  *    pregunta otra vez.
  *  - la respuesta no prueba ser del contacto (firma mala o ausente habiendo clave): el enlace deja de ser SUYO (queda anónimo, sirve
  *    para rehacer las claves) y no se corta (no se cierran caminos).
- * La máquina DECIDE y devuelve acciones; quien habla con Android las ejecuta (LinkHost → plugin). Conectar y reconectar siguen donde
- * estaban hasta el paso 3 (EN_PAUSA, CONGELADO y la memoria de fallos son de ese paso).
+ * La máquina DECIDE y devuelve acciones; quien habla con Android las ejecuta (LinkHost → plugin).
+ * PASO 3: quién llama, cuándo y a quién se corta por tope lo decide el reconector (LinkDial, con la memoria de fallos). Esta clase le
+ * APUNTA lo que le pasa a cada enlace (`Note`: no conectó, sin servicio, a medias, vida corta, caída, medio muerto, sin respuesta,
+ * identidad, listo), corta a petición suya (`cutReq`: eso no es un fallo del otro y no se apunta) y le enseña sus tablas (`dialView`).
  */
 class LinkFsm(myNx: String, private val seed: Long = 0L) {
     enum class State { SIN_ENLACE, CONECTANDO, PREPARANDO, VERIFICANDO, LISTO }
@@ -38,7 +40,17 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         data class SendLp(val mac: String, val nx: String, val id: String) : Action()
         /** Cortar LOS DOS papeles de esa dirección. `why`: «medio_muerto» (estaba listo) o «sin_respuesta» (no llegó a verificarse). */
         data class Cut(val mac: String, val why: String) : Action()
+        /** Paso 3: lo que le pasó a un enlace de ese contacto, para la memoria del reconector: «conexion», «sin_servicio», «a_medias»,
+         *  «vida_corta», «caida», «medio_muerto», «sin_respuesta», «identidad» o «listo». */
+        data class Note(val nx: String, val mac: String, val what: String) : Action()
     }
+
+    /** Lo que ve el reconector (paso 3): un contacto conocido (cerca o no, y por qué dirección llamarlo) … */
+    data class DialContact(val nx: String, val near: Boolean, val mac: String, val coded: Boolean, val seenAt: Long)
+    /** … y un enlace de las tablas. `at` = cuándo empezó el intento; `cutting` = ya se mandó cortar. */
+    data class DialLink(val key: String, val role: Char, val mac: String, val nx: String, val connected: Boolean, val setUp: Boolean, val ok: Boolean,
+        val noService: Boolean, val at: Long, val connAt: Long, val okAt: Long, val heardAt: Long, val mtu: Int, val cutting: Boolean)
+    data class DialView(val on: Boolean, val my: String, val contacts: List<DialContact>, val links: List<DialLink>)
 
     /** Lo que se cuenta de un contacto (§5.6). */
     data class Snap(
@@ -67,13 +79,16 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         var coded = false; var noService = false
         /** Listo de verdad (verificado, o anónimo pasada su espera) y desde cuándo. */
         var ok = false; var okAt = 0L
+        /** Mandado cortar (por la máquina o por el reconector): ya no cuenta y, cuando desaparezca, no se apunta como fallo. */
+        var cut = false
         val setUp get() = connected && subscribed
         /** El MTU que se usa: el negociado o, si el otro no contestó el intercambio, 23 dicho en claro. */
         val mtuUse get() = if (mtu > 0) mtu else LinkConf.MTU_MIN
     }
     private class Contact {
-        var seenAt = 0L; var seenMac: String? = null; var rssi = 0; var seenCoded = false; var dropAt = 0L
+        var seenAt = 0L; var seenMac: String? = null; var rssi = 0; var seenCoded = false; var seen1MAt = 0L; var dropAt = 0L
         var lostWhy = ""; var lostAt = 0L
+        var lastMac: String? = null      // la última dirección por la que YO lo llamé y conectó (para volver a llamarlo si no se le ha visto)
     }
     /** Lo que es de la DIRECCIÓN (sus dos papeles comparten radio y el plugin escribe por dirección): la pregunta en vuelo y lo que dijo la última respuesta. */
     private class Peer {
@@ -107,8 +122,10 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** Anuncio visto y ya resuelto a un contacto (escaneo). */
     @Synchronized fun seen(nx: String, mac: String, rssi: Int, coded: Boolean, now: Long): List<Action> {
         val n = normNx(nx); val m = normMac(mac); if (n.isEmpty() || m.isEmpty()) return emptyList()
-        val c = contact(n); c.seenAt = now; c.seenMac = m; c.rssi = rssi; c.seenCoded = coded
-        setNx(m, n, now)
+        val c = contact(n); c.seenAt = now; c.rssi = rssi
+        // la copia de largo alcance (LE Coded) de alguien a quien se acaba de ver por la normal está cerca: no se le llama por ahí (3009)
+        if (!(coded && c.seenMac != null && c.seen1MAt > 0 && now - c.seen1MAt < LinkConf.CODED_NEAR_MS)) { c.seenMac = m; c.seenCoded = coded; setNx(m, n, now) }
+        if (!coded) c.seen1MAt = now
         return step(now)
     }
 
@@ -132,7 +149,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** El enlace cayó, o el intento de cliente falló o se abandonó. */
     @Synchronized fun dropped(role: String, mac: String, now: Long): List<Action> {
         val l = links.remove(linkKey(role, mac)) ?: return emptyList()
-        if (l.connected && !cutting(l.mac)) contact(nxOf(l.mac)).dropAt = now
+        gone(l, now)
         return step(now)
     }
 
@@ -205,7 +222,11 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         p.rtts.add(if (rtt < 0) 0 else rtt); while (p.rtts.size > LinkConf.LP_RTT_N) p.rtts.removeAt(0)
         p.awake = aw; p.awakeAt = now; p.keyless = asked.isNotEmpty() && check == "sinclave"
         // listos, si la dirección sigue siendo de quien se preguntó (si entre tanto se supo otra cosa, `advance` vuelve a preguntar)
-        if ((macNx[m] ?: "") == asked) for (l in links.values) if (l.mac == m && l.setUp && !l.ok) { l.ok = true; l.okAt = now }
+        if ((macNx[m] ?: "") == asked) {
+            var nuevo = false
+            for (l in links.values) if (l.mac == m && l.setUp && !l.ok) { l.ok = true; l.okAt = now; nuevo = true }
+            if (nuevo && asked.isNotEmpty()) out.add(Action.Note(asked, m, "listo"))
+        }
         return step(now)
     }
 
@@ -227,7 +248,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             val ls = links.values.filter { it.mac == m }
             if (p.cutAt > 0L) {
                 // se mandó cortar y sigue en las tablas: se vuelve a comprobar desde cero
-                if (now - p.cutAt >= LinkConf.T_CUT_RETRY_MS && ls.any { it.connected }) { p.cutAt = 0L; p.aliveAt = now; for (l in ls) unsetOk(l) }
+                if (now - p.cutAt >= LinkConf.T_CUT_RETRY_MS && ls.any { it.connected || it.cut }) { p.cutAt = 0L; p.aliveAt = now; for (l in ls) { unsetOk(l); l.cut = false } }
                 continue
             }
             val up = ls.filter { it.setUp }
@@ -261,7 +282,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         for (m in macs()) {
             val p = peers[m] ?: continue
             val ls = links.values.filter { it.mac == m }
-            if (p.cutAt > 0L) { if (ls.any { it.connected }) at(p.cutAt + LinkConf.T_CUT_RETRY_MS); continue }
+            if (p.cutAt > 0L) { if (ls.any { it.connected || it.cut }) at(p.cutAt + LinkConf.T_CUT_RETRY_MS); continue }
             val up = ls.filter { it.setUp }
             if (up.isEmpty()) continue
             if (!macNx.containsKey(m)) for (l in up) if (!l.ok) at(l.setupAt + LinkConf.T_ANON_MS)
@@ -298,13 +319,13 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val want = LinkedHashMap<String, In>()
         for (i in clients) { val m = normMac(i.mac); if (m.isNotEmpty()) want["c:$m"] = i }
         for (i in servers) { val m = normMac(i.mac); if (m.isNotEmpty()) want["s:$m"] = i }
-        for (k in links.keys.toList()) if (k !in want) { val l = links.remove(k)!!; if (l.connected && !cutting(l.mac)) contact(nxOf(l.mac)).dropAt = now }
+        for (k in links.keys.toList()) if (k !in want) { val l = links.remove(k)!!; gone(l, now) }
         for ((k, i) in want) {
             val m = k.substring(2)
             val n = normNx(i.nx); if (n.isNotEmpty()) setNx(m, n, now)
             val l = link(k[0], m)
             if (!i.connected) {
-                if (l.connected) { if (!cutting(m)) contact(nxOf(m)).dropAt = now; l.connected = false; l.subscribed = false; l.mtu = 0; unset(l); l.dialAt = now }
+                if (l.connected) { gone(l, now); l.connected = false; l.subscribed = false; l.mtu = 0; l.noService = false; l.cut = false; unset(l); l.dialAt = now }
                 if (l.dialAt == 0L) l.dialAt = now
                 l.coded = i.coded
             } else {
@@ -327,6 +348,23 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         return step(now)
     }
 
+    /** Paso 3: el reconector pide cortar los dos papeles de una dirección (tope, cede el paso, plazo vencido, repetido, suelta). No es
+     *  un fallo del otro: lo que caiga por esto no se apunta. */
+    @Synchronized fun cutReq(mac: String, why: String, now: Long): List<Action> {
+        val m = normMac(mac); val ls = links.values.filter { it.mac == m }
+        if (ls.isEmpty() || cutting(m) || ls.all { it.cut }) return emptyList()
+        val p = peers.getOrPut(m) { Peer() }
+        p.cutAt = now; p.lpId = ""; p.fails = 0
+        for (l in ls) { unsetOk(l); l.cut = true }
+        out.add(Action.Cut(m, why))
+        return step(now)
+    }
+
+    /** Paso 3: lo que el reconector necesita ver: los contactos (cerca o no, por dónde llamarlos) y TODOS los enlaces. */
+    @Synchronized fun dialView(now: Long): DialView = DialView(btOn, my,
+        contacts.entries.map { (nx, c) -> DialContact(nx, near(c, now), c.seenMac ?: c.lastMac ?: "", c.seenMac != null && c.seenCoded, c.seenAt) }.sortedBy { it.nx },
+        links.values.map { DialLink(it.key, it.role, it.mac, nxOf(it.mac), it.connected, it.setUp, it.setUp && it.ok, it.noService, it.dialAt, it.connAt, it.okAt, it.heardAt, it.mtuUse, it.cut || cutting(it.mac)) }.sortedBy { it.key })
+
     // ── lectura ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     @Synchronized fun snapshot(now: Long): List<Snap> = allNx().sorted().map { snapOf(it, now) }
@@ -344,7 +382,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     private fun macs(): List<String> = links.values.map { it.mac }.distinct().sorted()
     private fun cutting(mac: String) = (peers[mac]?.cutAt ?: 0L) > 0L
     /** Un enlace que se está cortando ya no cuenta para nada (sigue aquí solo hasta que las tablas del plugin lo sueltan). */
-    private fun live(l: Link) = !cutting(l.mac)
+    private fun live(l: Link) = !l.cut && !cutting(l.mac)
     private fun unsetOk(l: Link) { l.ok = false; l.okAt = 0 }
     /** Cuándo toca preguntar a un enlace listo: a los T_QUIET de no oírle nada o, aunque se le oiga (su nativo confirma lo que
      *  recibe con la app dormida), cuando lo que se sabe de si su app está despierta se queda viejo. */
@@ -377,6 +415,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         p.idFailNx = nx; p.idFailAt = now; p.keyless = false; p.reprove = false; p.awake = false; p.awakeAt = 0
         macNx.remove(mac)
         contact(nx).let { it.lostWhy = "identidad"; it.lostAt = now }
+        out.add(Action.Note(nx, mac, "identidad"))
         for (l in links.values) if (l.mac == mac && l.setUp) { l.ok = true; l.okAt = now }
     }
 
@@ -387,10 +426,24 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     }
 
     private fun cut(mac: String, p: Peer, why: String, now: Long) {
-        contact(nxOf(mac)).let { it.dropAt = now; it.lostWhy = why; it.lostAt = now }
+        val c = contact(nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now
         p.cutAt = now; p.lpId = ""; p.fails = 0
-        for (l in links.values) if (l.mac == mac) unsetOk(l)
+        for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true; if (l.role == 'c') c.lastMac = mac }
+        out.add(Action.Note(nxOf(mac), mac, why))
         out.add(Action.Cut(mac, why))
+    }
+
+    /** Un enlace desapareció de las tablas (o volvió a «llamando»): se apunta qué le pasó. Lo que cortamos nosotros no es un fallo. */
+    private fun gone(l: Link, now: Long) {
+        val nx = nxOf(l.mac)
+        if (l.cut || cutting(l.mac)) return
+        if (l.connected) { val c = contact(nx); c.dropAt = now; if (l.role == 'c') c.lastMac = l.mac }
+        // si al contacto le queda otro enlace listo, no perdió nada
+        if (links.values.any { it !== l && it.setUp && it.ok && live(it) && nxOf(it.mac) == nx }) return
+        val what = if (l.setUp && l.ok) (if (now - l.okAt < LinkConf.SHORT_LIFE_MS) "vida_corta" else "caida")
+            else if (l.role != 'c') return // el que abrió el otro y no llegó a listo: el intento era suyo
+            else if (!l.connected) "conexion" else if (l.noService) "sin_servicio" else "a_medias"
+        out.add(Action.Note(nx, l.mac, what))
     }
 
     /** Tras cada evento: direcciones sin enlaces fuera; cortes ya hechos; y la pregunta a quien le toca probar su identidad. */
@@ -400,7 +453,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         for (m in ms) {
             val ls = links.values.filter { it.mac == m }
             val p = peers.getOrPut(m) { Peer() }
-            if (p.cutAt > 0L) { if (ls.none { it.connected }) p.cutAt = 0L else continue }
+            if (p.cutAt > 0L) { if (ls.none { it.connected || it.cut }) p.cutAt = 0L else continue }
             val up = ls.filter { it.setUp }
             if (up.isEmpty()) { p.lpId = ""; p.fails = 0; continue }
             if (p.aliveAt < up.minOf { it.setupAt }) p.aliveAt = up.minOf { it.setupAt }

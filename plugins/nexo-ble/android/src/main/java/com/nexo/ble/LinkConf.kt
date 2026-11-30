@@ -9,6 +9,7 @@ object LinkConf {
     const val MTU_MIN = 23              // MTU «explícito» cuando el otro no contestó el intercambio: se apunta, nunca se adivina 185
     const val NEAR_SEEN_MS = 120_000L   // «cerca» = anuncio visto hace menos de 2 min…
     const val NEAR_DROP_MS = 60_000L    // …o enlace caído hace menos de 1 min (B15)
+    const val CODED_NEAR_MS = 20_000L   // paso 3: visto por la dirección normal hace menos de esto = está cerca: su copia de largo alcance (LE Coded) no se usa para llamarlo (3009)
     const val T_CONNECT_MS = 12_000L    // paso 3: un intento de cliente en el aire
     const val T_SETUP_MS = 6_000L       // paso 3: conectado → servicios + MTU + suscripción (= HalfOpenPolicy.GRACE_MS)
     const val T_VERIFY_MS = 6_000L      // paso 2: ida y vuelta del `lp`
@@ -24,6 +25,13 @@ object LinkConf {
     const val T_STABLE_MS = 120_000L    // paso 3: «listo» estable para olvidar fallos
     const val T_HOLD_MS = 20_000L       // paso 3: tras soltar un enlace nosotros
     const val T_YIELD_MS = 3_000L       // paso 3: el de NEXO ID mayor espera la llamada del menor
+    const val T_YIELD_JITTER_MS = 1_000L // paso 3: …más un azar de hasta 1 s
+    const val YIELD_CALM_X = 3L         // paso 3: sin prisa (solo «por estar cerca») espera el triple; después llama él (no se cierra ese camino)
+    const val T_CEDE_MIN_MS = 1_500L    // paso 3: un intento sin prisa más joven que esto aún puede salir bien: no cede el paso (3284)
+    const val T_CEDE_HOLD_MS = 20_000L  // paso 3: quien cedió el paso no lo reintenta sin prisa en este rato (3284)
+    const val T_REDIAL_MS = 2_000L      // paso 3: tras una caída, el primer reintento sale con un azar de hasta 2 s (un vagón que se corta a la vez no vuelve a llamar a la vez)
+    const val T_TRIM_MS = 6_000L        // paso 3: repaso del tope, solo con los enlaces casi llenos
+    const val T_DIAL_START_MS = 2_000L  // paso 3: una llamada mandada que no aparece en las tablas en este rato no arrancó: fallo de conexión
     const val T_WANT_TTL_MS = 600_000L  // paso 3: deseos de una app que dejó de llamar
     const val CAP_LINKS = 6             // paso 3: tope de enlaces (dueño 22-11)
     const val CAP_NEAR = 4              // paso 3: de ellos, por simple cercanía

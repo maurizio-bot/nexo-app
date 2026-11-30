@@ -6,12 +6,11 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const { LinkFsm, CONF } = require('./link_fsm.js');
+const { LinkFsm, CONF, dialTxt, actTxt } = require('./link_fsm.js');
 
 const casos = [];
 // paso = [evento, { contacto: [campos de la foto] }, hora de la foto (si no es el último argumento)]
 function caso(nombre, my, pasos) { casos.push({ nombre, my, pasos }); }
-const actTxt = (a) => (a.t === 'lp' ? 'lp ' + a.mac + ' ' + (a.nx || '-') + ' ' + a.id : 'cut ' + a.mac + ' ' + a.why);
 
 const A1 = 'AA:BB:CC:DD:EE:01', B = 'nxbbbbbbbb', C = 'nxcccccccc', D = 'nxdddddddd';
 const cli = (mac, nx, mtu, o) => Object.assign({ mac, connected: true, subscribed: true, mtu: mtu || 247, coded: false, nx: nx || '' }, o || {});
@@ -294,6 +293,76 @@ caso('aún no sé quién soy (la app acaba de reabrirse): la pregunta no pudo ir
   [['tick', 2100], {}],
 ]);
 
+// ───────────── paso 3: lo que se APUNTA para la memoria del reconector, el corte a petición suya y lo que él ve ─────────────
+(function () {
+  const M = 'AA:BB:CC:DD:EE:31', m = 'aabbccddee31', M4 = 'AA:BB:CC:DD:EE:32';
+  caso('P3 notas: intento que no conecta = «conexion»; conectado sin servicio = «sin_servicio»; conectado sin acabar = «a_medias»; listo que cae antes de 1 min = «vida_corta», después = «caida»', 'nxaaaaaaaa', [
+    [['seen', B, M, -50, false, 1000], {}],
+    [['dial', M, B, false, 1100], {}],
+    [['dialView', 1150], {}],
+    [['dropped', 'c', M, 1300], { [B]: ['state', 'near'] }],
+    [['dial', M, B, false, 2000], {}],
+    [['connected', 'c', M, 2100], {}],
+    [['services', M, false, 2200], {}],
+    [['dropped', 'c', M, 2300], { [B]: ['state'] }],
+    [['dial', M, B, false, 3000], {}],
+    [['connected', 'c', M, 3100], {}],
+    [['dropped', 'c', M, 3300], {}],
+    [['sync', [cli(M, B)], [], 4000], {}],
+    [['lpAck', M, '00000001', 'ok', true, 4050], { [B]: ['state'] }],
+    [['dialView', 4060], {}],
+    [['sync', [], [], 30000], { [B]: ['state', 'near'] }],
+    [['sync', [cli(M, B)], [], 40000], {}],
+    [['lpAck', M, '00000002', 'ok', true, 40050], {}],
+    [['sync', [], [], 140000], { [B]: ['state'] }],
+    [['dialView', 140001], {}],
+  ]);
+  caso('P3 notas: el enlace que abrió el OTRO y no llega a listo no se apunta (el intento era suyo); con otro enlace listo del contacto, perder uno no es una pérdida', 'nxaaaaaaaa', [
+    [['connected', 's', M, 1000], {}],
+    [['identified', M, B, 1050], {}],
+    [['dropped', 's', M, 1200], {}],
+    [['sync', [cli(M, B)], [{ mac: M4, connected: true, subscribed: true, mtu: 247, nx: B }], 2000], {}],
+    [['lpAck', M, '00000001', 'ok', true, 2050], {}],
+    [['lpAck', M4, '00000002', 'ok', true, 2060], { [B]: ['links'] }],
+    [['dropped', 's', M4, 3000], { [B]: ['state', 'links'] }],
+  ]);
+  caso('P3 cutReq: el reconector corta un intento en el aire (cede el paso) y un enlace listo (tope): sale el corte, deja de contar al momento y lo que cae después NO se apunta; un corte repetido no hace nada; si no llega, se reintenta', 'nxaaaaaaaa', [
+    [['dial', M, B, false, 1000], {}],
+    [['cutReq', M, 'cede', 1500], { [B]: ['state', 'links'] }],
+    [['cutReq', M, 'cede', 1510], {}],
+    [['dialView', 1520], {}],
+    [['dropped', 'c', M, 1600], { [B]: ['state'] }],
+    [['sync', [cli(M, B)], [], 2000], {}],
+    [['lpAck', M, '00000001', 'ok', true, 2050], { [B]: ['state'] }],
+    [['cutReq', M, 'tope', 3000], { [B]: ['state', 'ready', 'lostWhy'] }],
+    [['tick', 7999], {}],
+    [['tick', 8000], { [B]: ['state'] }],
+    [['cutReq', M, 'tope', 9000], {}],
+    [['sync', [], [], 9100], { [B]: ['state', 'near'] }],
+    [['cutReq', '00:00:00:00:00:77', 'tope', 9200], {}],
+  ]);
+  caso('P3 la copia de largo alcance (LE Coded) de alguien visto por la dirección normal hace < 20 s no cambia por dónde se le llama; si SOLO se le ve por largo alcance (o la normal ya es vieja), sí', 'nxaaaaaaaa', [
+    [['seen', B, 'C0:DE:CC:DD:EE:31', -70, true, 1000], { [B]: ['mac', 'coded', 'near'] }],
+    [['seen', B, M, -50, false, 2000], { [B]: ['mac', 'coded'] }],
+    [['seen', B, 'C0:DE:CC:DD:EE:31', -70, true, 3000], { [B]: ['mac', 'coded', 'seenAt'] }],
+    [['dialView', 3001], {}],
+    [['seen', B, 'C0:DE:CC:DD:EE:31', -70, true, 22000], { [B]: ['mac', 'coded'] }],
+  ]);
+  caso('P3 notas: medio muerto y sin respuesta se apuntan al cortar (y lo que cae después ya no); la identidad que falla, también; el listo de un contacto, «listo»', 'nxaaaaaaaa', [
+    [['sync', [cli(M, B)], [], 1000], {}],
+    [['tick', 7000], { [B]: ['state', 'lostWhy'] }],
+    [['sync', [], [], 7100], {}],
+    [['sync', [cli(M, B)], [], 8000], {}],
+    [['lpAck', M, '00000002', 'ok', true, 8050], {}],
+    [['tick', 23050], {}],
+    [['tick', 29050], {}],
+    [['tick', 35050], { [B]: ['state', 'lostWhy'] }],
+    [['sync', [], [], 35100], {}],
+    [['sync', [cli(M, B)], [], 40000], {}],
+    [['lpAck', M, '00000005', 'mala', false, 40050], { [B]: ['state', 'lostWhy'], ['a:' + m]: ['state', 'idFail'] }],
+  ]);
+})();
+
 // ───────────── se calcula lo esperado ─────────────
 const outCasos = casos.map((c) => {
   const f = new LinkFsm(c.my, 0);
@@ -301,6 +370,7 @@ const outCasos = casos.map((c) => {
     const [name, ...args] = ev;
     const p = { ev };
     if (name === 'lpTarget') { p.ret = f.lpTarget(...args); return p; }
+    if (name === 'dialView') { p.ret = dialTxt(f.dialView(...args)); return p; }
     const res = f[name](...(name === 'setMy' ? args.slice(0, 1) : args));
     p.emit = res.filter((a) => a.t === 'emit').map((a) => a.nx);
     p.acts = res.filter((a) => a.t !== 'emit').map(actTxt);

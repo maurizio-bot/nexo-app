@@ -11,138 +11,17 @@ import android.content.Context
 import android.os.Build
 import com.getcapacitor.JSObject
 import com.getcapacitor.PluginCall
-import com.nexo.ble.NexoBlePlugin.Companion.RECONNECT_DELAY_MS
-import com.nexo.ble.NexoBlePlugin.Companion.MAX_RECONNECT_DELAY_MS
-import com.nexo.ble.NexoBlePlugin.Companion.MAX_RECONNECT_ATTEMPTS
 import com.nexo.ble.NexoBlePlugin.Companion.KEEPALIVE_INTERVAL_MS
 import com.nexo.ble.NexoBlePlugin.Companion.MTU_REQUEST
 import com.nexo.ble.NexoBlePlugin.Companion.MTU_REQUEST_FALLBACK
 
-// Bluetooth: conexiones GATT como cliente, keepalive y reconexión.
+// Bluetooth: conexiones GATT como cliente y keepalive (la reconexión es de la máquina del enlace: LinkDial).
 // 3118 (reestructuración 15-11): código movido TAL CUAL desde NexoBlePlugin.kt, sin cambiar lo que hace. Son extensiones
 // de NexoBlePlugin (el mismo objeto y los mismos campos, que siguen en la clase); los @PluginMethod siguen declarados
 // en la clase (Capacitor los busca allí) y solo llaman a su «…Impl» de aquí.
 
-internal fun NexoBlePlugin.connectToDeviceImpl(call: PluginCall) {
-    try {
-        val rawDeviceId = call.getString("deviceId") ?: call.getString("address") ?: ""
-        remLog("INFO", "GATT_CLIENT", "connectToDevice raw='$rawDeviceId'")
-        if (rawDeviceId.isEmpty()) {
-            call.reject("deviceId requerido", "INVALID_DEVICE_ID")
-            return
-        }
-
-        val idType = classifyDeviceId(rawDeviceId)
-        if (idType == "invalid") {
-            call.reject("ID invalido: no es NXID ni MAC", "INVALID_DEVICE_ID")
-            return
-        }
-
-        val macNorm: String
-        val resolvedNexoId: String?
-        if (idType == "nxid") {
-            resolvedNexoId = rawDeviceId.trim()
-            val resolvedMac = resolveMacForNexoId(resolvedNexoId)
-            if (resolvedMac == null) {
-                call.reject("NXID no resuelto a MAC: $rawDeviceId. Intenta escanear primero.", "NXID_UNRESOLVED")
-                return
-            }
-            macNorm = resolvedMac
-            remLog("INFO", "GATT_CLIENT", "connectToDevice NXID='$resolvedNexoId' → MAC='$macNorm'")
-        } else {
-            macNorm = normalizeMac(rawDeviceId)
-            resolvedNexoId = null
-            remLog("INFO", "GATT_CLIENT", "connectToDevice MAC='$macNorm'")
-        }
-
-        val existingState = clientConnectionStates[macNorm]
-        if (existingState == BluetoothProfile.STATE_CONNECTING) {
-            remLog("WARN", "GATT_CLIENT", "Conexion ya en progreso para $macNorm")
-            call.resolve(JSObject().put("connected", false).put("error", "Connection already in progress").put("deviceId", rawDeviceId))
-            return
-        }
-        if (gattClients.containsKey(macNorm) && existingState == BluetoothProfile.STATE_CONNECTED) {
-            remLog("INFO", "GATT_CLIENT", "Ya conectado a $macNorm")
-            call.resolve(JSObject()
-                .put("connected", true)
-                .put("alreadyConnected", true)
-                .put("deviceId", rawDeviceId)
-            )
-            return
-        }
-
-        val ctx = activity.applicationContext
-        val bluetoothManager = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-        val adapter = bluetoothManager.adapter
-        if (adapter == null || !adapter.isEnabled) {
-            call.reject("Bluetooth no disponible", "BLUETOOTH_UNAVAILABLE")
-            return
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isGranted(ctx, android.Manifest.permission.BLUETOOTH_CONNECT)) {
-            call.reject("BLUETOOTH_CONNECT no concedido", "PERMISSION_DENIED")
-            return
-        }
-        val device: BluetoothDevice = scannedDevices[macNorm] ?: run {
-            remLog("WARN", "GATT_CLIENT", "Device no en cache, intentando getRemoteDevice para $macNorm")
-            val macFormatted = formatMacForAndroid(rawDeviceId)
-            if (macFormatted == null) {
-                call.reject("MAC invalida: $rawDeviceId", "INVALID_MAC")
-                return
-            }
-            try {
-                // 3264: Android solo acepta la dirección en MAYÚSCULAS y formatMacForAndroid la da en minúsculas: con cualquier letra
-                // a–f esto lanzaba «MAC invalida» y conectar a un teléfono fuera de la lista de vistos fallaba siempre
-                adapter.getRemoteDevice(macFormatted.uppercase())
-            } catch (e: IllegalArgumentException) {
-                call.reject("MAC invalida para Bluetooth API: $macFormatted", "INVALID_MAC")
-                return
-            } catch (e: SecurityException) {
-                call.reject("Permiso BLUETOOTH_CONNECT requerido para conectar", "PERMISSION_DENIED")
-                return
-            }
-        }
-        remLog("INFO", "GATT_CLIENT", "Usando device: ${device.address} (cache=${scannedDevices.containsKey(macNorm)})")
-
-        gattClients[macNorm]?.let { oldGatt ->
-            try { oldGatt.disconnect(); oldGatt.close() } catch (e: Exception) { }
-        }
-        pendingCalls[macNorm] = call
-        call.setKeepAlive(true)
-        val gatt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            connectLe(ctx, device, macNorm)
-        } else {
-            device.connectGatt(ctx, false, createGattClientCallback(macNorm))
-        }
-        if (gatt == null) {
-            pendingCalls.remove(macNorm)
-            call.reject("No se pudo iniciar GATT", "GATT_NULL")
-            return
-        }
-        gattClients[macNorm] = gatt
-        clientConnectionStates[macNorm] = BluetoothProfile.STATE_CONNECTING
-        clientNotifOn.remove(macNorm); clientMtu.remove(macNorm); linkSyncSoon()
-        reconnectAttempts[macNorm] = 0
-        reconnectDelays.remove(macNorm)
-        remLog("INFO", "GATT_CLIENT", "Conexion iniciada a $macNorm")
-        mainHandler.postDelayed({
-            if (pendingCalls.containsKey(macNorm)) {
-                remLog("WARN", "GATT_CLIENT", "Timeout conectando a $macNorm")
-                pendingCalls.remove(macNorm)
-                gattClients[macNorm]?.let { g -> try { g.disconnect(); g.close() } catch (e: Exception) { } }
-                gattClients.remove(macNorm)
-                clientConnectionStates.remove(macNorm)
-                notifyListeners("onConnectionFailed", JSObject()
-                    .put("deviceId", rawDeviceId)
-                    .put("reason", "Connection timeout")
-                    .put("recoverable", true)
-                )
-            }
-        }, 15000)
-    } catch (e: Exception) {
-        remLog("ERROR", "GATT_CLIENT", "Fatal connectToDevice: ${e.message}")
-        call.reject("Error interno: ${e.message}", "INTERNAL_ERROR")
-    }
-}
+// Fase 2 de Bluetooth, paso 3: aquí estaba connectToDeviceImpl (la app pedía conectar desde nueve sitios, con su plazo de 15 s). Ya no
+// existe: quien llama es la máquina del enlace (LinkDial → PluginLinks.linkConnect), una sola entrada, con sus plazos y su memoria.
 
 internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothGattCallback {
     return object : BluetoothGattCallback() {
@@ -150,13 +29,8 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
             val address = gatt.device?.address ?: ""
             remLog("INFO", "GATT_CLIENT_CB", "onConnectionStateChange $address status=$status newState=$newState")
             clientConnectionStates[macNorm] = newState
-            val pendingCall = pendingCalls[macNorm]
             if (status != BluetoothGatt.GATT_SUCCESS && newState != BluetoothProfile.STATE_CONNECTED) {
-                remLog("WARN", "GATT_CLIENT_CB", "Error de conexion status=$status, forzando reconexion")
-                pendingCall?.let {
-                    it.resolve(JSObject().put("connected", false).put("deviceId", address).put("error", "Connection error $status"))
-                    pendingCalls.remove(macNorm)
-                }
+                remLog("WARN", "GATT_CLIENT_CB", "Error de conexion status=$status")
                 // Ronda 2766 (revisión): las caídas de verdad llegan así (8 = fuera de alcance, 19 = el otro la cerró):
                 // se avisa a la app y se limpia como en una desconexión normal. Antes la app seguía viendo el enlace
                 // listo (contacto "en línea", se le mandaba por ahí) hasta que el vigilante lo cortaba
@@ -169,17 +43,10 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
                 messageBuffers.remove(macNorm); binAssembler.reset(macNorm)
                 messageBufferTimers.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
                 try { gatt.close() } catch (e: Exception) { }
-                startAutoReconnect(macNorm)
-                return
+                return // paso 3: si se vuelve a llamar y cuándo lo decide la máquina (LinkDial), que ve caer el enlace de las tablas
             }
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 clientNotifOn.remove(macNorm); clientMtu.remove(macNorm) // enlace nuevo: nada heredado del anterior a esa dirección
-                reconnectAttempts[macNorm] = 0
-                reconnectDelays.remove(macNorm)
-                pendingCall?.let {
-                    it.resolve(JSObject().put("connected", true).put("alreadyConnected", false).put("deviceId", address))
-                    pendingCalls.remove(macNorm)
-                }
                 notifyListeners("onDeviceConnected", JSObject()
                     .put("deviceId", address)
                     .put("direction", "outgoing")
@@ -203,10 +70,6 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
                     remLog("ERROR", "GATT_CLIENT_CB", "SecurityException discoverServices: ${e.message}")
                 }
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                pendingCall?.let {
-                    it.resolve(JSObject().put("connected", false).put("deviceId", address).put("error", "Disconnected"))
-                    pendingCalls.remove(macNorm)
-                }
                 notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", address))
                 stopKeepAlive(macNorm)
                 gattClients.remove(macNorm)
@@ -216,7 +79,6 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
                 messageBuffers.remove(macNorm); binAssembler.reset(macNorm)
                 messageBufferTimers.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
                 try { gatt.close() } catch (e: Exception) { }
-                startAutoReconnect(macNorm)
             }
         }
 
@@ -378,110 +240,9 @@ private fun NexoBlePlugin.stopKeepAlive(macNorm: String) {
     keepAliveTimers.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
 }
 
-private fun NexoBlePlugin.getReconnectDelay(macNorm: String): Long {
-    val attempts = reconnectAttempts[macNorm] ?: 0
-    val exp = (RECONNECT_DELAY_MS * (1L shl attempts.coerceAtMost(4))).coerceAtMost(MAX_RECONNECT_DELAY_MS)
-    // C-1 (07-11): jitter "igual" (misma regla que el JS _jitteredBackoff en ble_helpers.js): suelo = exp/2 + mitad
-    // aleatoria. Sin esto, si varios teléfonos se cortan a la vez (el dueño de un grupo se va, concierto, el coche se
-    // apaga) TODOS reintentaban en el MISMO instante y chocaban en la radio (GATT 133, ventana de escaneo 5/30 s llena
-    // para todos a la vez). El jitter los reparte en el tiempo. Resultado en [exp/2, exp].
-    val half = exp / 2
-    return half + (Math.random() * half).toLong()
-}
-
-internal fun NexoBlePlugin.startAutoReconnect(macNorm: String) {
-    val currentAttempts = reconnectAttempts[macNorm] ?: 0
-    if (currentAttempts >= MAX_RECONNECT_ATTEMPTS) {
-        remLog("WARN", "RECONNECT", "Max reintentos alcanzado para $macNorm")
-        return
-    }
-    reconnectAttempts[macNorm] = currentAttempts + 1
-    val delayMs = getReconnectDelay(macNorm)
-    reconnectDelays[macNorm] = delayMs
-    reconnectTimers.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
-    val runnable = Runnable {
-        remLog("INFO", "RECONNECT", "Intentando reconectar a $macNorm (intento ${reconnectAttempts[macNorm]}, delay=${delayMs}ms)")
-        val ctx = activity.applicationContext
-        val bluetoothManager = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-        val adapter = bluetoothManager.adapter
-        if (adapter == null || !adapter.isEnabled) return@Runnable
-        // 3264: sin el teléfono en la lista de vistos se pide a Android por su dirección (como hace connectToDevice) en vez de rendirse
-        val device = scannedDevices[macNorm] ?: try { formatMacForAndroid(macNorm)?.let { adapter.getRemoteDevice(it.uppercase()) } } catch (e: Exception) { null }
-        if (device == null) {
-            remLog("WARN", "RECONNECT", "No hay device cacheado para $macNorm, no se puede reconectar")
-            return@Runnable
-        }
-        try {
-            gattClients[macNorm]?.let { old ->
-                try { old.disconnect(); old.close() } catch (e: Exception) { }
-            }
-            val gatt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                connectLe(ctx, device, macNorm)
-            } else {
-                device.connectGatt(ctx, false, createGattClientCallback(macNorm))
-            }
-            if (gatt != null) {
-                gattClients[macNorm] = gatt
-                clientConnectionStates[macNorm] = BluetoothProfile.STATE_CONNECTING
-                clientNotifOn.remove(macNorm); clientMtu.remove(macNorm); linkSyncSoon()
-            }
-        } catch (e: Exception) {
-            remLog("ERROR", "RECONNECT", "Fallo reconexion $macNorm: ${e.message}")
-        }
-    }
-    reconnectTimers[macNorm] = runnable
-    mainHandler.postDelayed(runnable, delayMs)
-}
-
-internal fun NexoBlePlugin.disconnectDeviceImpl(call: PluginCall) {
-    val rawDeviceId = call.getString("deviceId") ?: ""
-    if (rawDeviceId.isEmpty()) {
-        call.reject("deviceId requerido")
-        return
-    }
-    val idType = classifyDeviceId(rawDeviceId)
-    val macNorm = if (idType == "nxid") {
-        resolveMacForNexoId(rawDeviceId.trim()) ?: rawDeviceId.trim().lowercase()
-    } else {
-        normalizeMac(rawDeviceId)
-    }
-    remLog("INFO", "GATT_CLIENT", "disconnectDevice raw=$rawDeviceId resolved=$macNorm")
-    // 3167 (diagnóstico S24↔realme 3075 16-11 15:17): el desempate de enlaces repetidos (3027) le pide al de NEXO ID menor que cierre
-    // su enlace de SERVIDOR (el otro es cliente de nuestro servidor GATT). Aquí abajo solo se cierra el lado cliente: ese enlace
-    // entrante seguía vivo y se seguía usando (RX y notificaciones por él). Solo con server=true (lo pasa ese desempate) se corta
-    // también la conexión entrante con esa dirección; el resto de llamadas (pausa de cámara, zombi, desconectar) siguen igual.
-    if (call.getBoolean("server", false) == true) {
-        val srvDevice = serverConnectedDevices[macNorm]
-        val srv = bluetoothGattServer
-        if (srvDevice != null && srv != null) {
-            // 3262: cutServerLink «toma» el enlace si hacía falta (sin eso cancelConnection no cortaba nada: el enlace cerrado «volvía»)
-            cutServerLink(srvDevice, "enlace entrante repetido") // el corte lo confirma gattServerCallback (STATE_DISCONNECTED) y limpia allí
-            remLog("INFO", "GATT_SERVER", "disconnectDevice server: corto $macNorm (enlace entrante repetido)")
-        }
-    }
-    reconnectTimers.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
-    reconnectAttempts.remove(macNorm)
-    reconnectDelays.remove(macNorm)
-    stopKeepAlive(macNorm)
-    if (closedByUsAt.size > 200) closedByUsAt.clear()
-    closedByUsAt[macNorm] = android.os.SystemClock.elapsedRealtime() // 3267 (COLA 36): lo que llegue enseguida para esta dirección no se escribe
-    gattClients[macNorm]?.let { gatt -> try { gatt.disconnect(); gatt.close() } catch (e: Exception) { } }
-    gattClients.remove(macNorm)
-    clientRxCharacteristics.remove(macNorm)
-    clientTxCharacteristics.remove(macNorm)
-    clientConnectionStates.remove(macNorm)
-    messageBuffers.remove(macNorm); binAssembler.reset(macNorm)
-    messageBufferTimers.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
-    pendingCalls.remove(macNorm)
-    pendingMessageQueue.remove(macNorm)
-    writeQueues.remove(macNorm)
-    writeQueueProcessing.remove(macNorm)
-    writeQueueTimeouts.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
-    negotiatedMtu.remove(macNorm)
-    clientSetupDone.remove(macNorm); clientSetupWaitSince.remove(macNorm)
-    notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", rawDeviceId))
-    call.resolve(JSObject().put("disconnected", true))
-}
+// Fase 2 de Bluetooth, paso 3: aquí estaban getReconnectDelay / startAutoReconnect (el nativo reabría solo cada enlace de cliente caído,
+// hasta 10 veces, sin memoria de un intento al siguiente) y disconnectDeviceImpl (la app cortaba desde ocho sitios). Ya no existen:
+// reconecta y corta UNA máquina (LinkDial), con memoria de fallos, y el corte es siempre de los dos papeles (cutBothRoles).
 
 // 3262 (COLA 15; Motorola→S24 20-11 14:09: ≥ 20 s de «ocupado» seguidos por el enlace conservado): un enlace por el que no sale ni una
 // escritura en ~12 s (WriteRetry.shouldCloseStuckLink) no se arregla esperando: se cierra (los dos papeles que tenga esa dirección) y se
@@ -495,8 +256,8 @@ internal fun NexoBlePlugin.closeStuckLink(macNorm: String) {
 // que ya hacía closeStuckLink (3262), ahora también para el enlace «medio muerto» que decide la máquina (LinkFsm → linkAct): antes el
 // zombi lo cortaba la app y solo por el lado cliente (M5: el otro seguía escribiendo por el entrante). `reason` viaja a la app en el
 // aviso de caída. `byMachine`: lo decidió la máquina del enlace → lo que la app mande enseguida a esa dirección se rechaza al momento
-// («cerrado por nosotros», 3267) en vez de encolarse hacia un enlace que ya no está. La reconexión sigue siendo la de siempre
-// (startAutoReconnect) hasta el paso 3.
+// («cerrado por nosotros», 3267) en vez de encolarse hacia un enlace que ya no está. Paso 3: aquí ya no se reconecta; la máquina ve
+// caer el enlace de las tablas y decide si se vuelve a llamar y cuándo.
 internal fun NexoBlePlugin.cutBothRoles(macNorm: String, reason: String, byMachine: Boolean) {
     val address = gattClients[macNorm]?.device?.address ?: serverConnectedDevices[macNorm]?.address ?: (formatMacForAndroid(macNorm) ?: macNorm)
     if (byMachine) { if (closedByUsAt.size > 200) closedByUsAt.clear(); closedByUsAt[macNorm] = android.os.SystemClock.elapsedRealtime() }
@@ -520,55 +281,4 @@ internal fun NexoBlePlugin.cutBothRoles(macNorm: String, reason: String, byMachi
     clientNotifOn.remove(macNorm); clientMtu.remove(macNorm)
     // close() ya no deja llegar el aviso de Android: se da aquí, como en una caída (la app decide por dónde sigue y reconecta)
     notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", address).put("reason", reason))
-    startAutoReconnect(macNorm)
-}
-
-internal fun NexoBlePlugin.forceReconnectImpl(call: PluginCall) {
-    val rawDeviceId = call.getString("deviceId") ?: ""
-    if (rawDeviceId.isEmpty()) {
-        call.reject("deviceId requerido")
-        return
-    }
-    val idType = classifyDeviceId(rawDeviceId)
-    val macNorm = if (idType == "nxid") {
-        resolveMacForNexoId(rawDeviceId.trim()) ?: rawDeviceId.trim().lowercase()
-    } else {
-        normalizeMac(rawDeviceId)
-    }
-    remLog("INFO", "GATT_CLIENT", "forceReconnect raw=$rawDeviceId resolved=$macNorm")
-    reconnectAttempts[macNorm] = 0
-    reconnectDelays.remove(macNorm)
-    stopKeepAlive(macNorm)
-    gattClients[macNorm]?.let { gatt -> try { gatt.disconnect(); gatt.close() } catch (e: Exception) { } }
-    gattClients.remove(macNorm)
-    clientConnectionStates.remove(macNorm)
-    messageBuffers.remove(macNorm); binAssembler.reset(macNorm)
-    messageBufferTimers.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
-    writeQueues.remove(macNorm)
-    writeQueueProcessing.remove(macNorm)
-    writeQueueTimeouts.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
-    negotiatedMtu.remove(macNorm)
-    clientSetupDone.remove(macNorm); clientSetupWaitSince.remove(macNorm)
-    linkSyncSoon()
-    mainHandler.postDelayed({ startAutoReconnect(macNorm) }, 500)
-    call.resolve(JSObject().put("reconnecting", true))
-}
-
-internal fun NexoBlePlugin.reconnectDeviceImpl(call: PluginCall) {
-    val rawDeviceId = call.getString("deviceId") ?: ""
-    if (rawDeviceId.isEmpty()) {
-        call.reject("deviceId requerido")
-        return
-    }
-    val idType = classifyDeviceId(rawDeviceId)
-    val macNorm = if (idType == "nxid") {
-        resolveMacForNexoId(rawDeviceId.trim()) ?: rawDeviceId.trim().lowercase()
-    } else {
-        normalizeMac(rawDeviceId)
-    }
-    remLog("INFO", "GATT_CLIENT", "reconnectDevice manual raw=$rawDeviceId resolved=$macNorm")
-    reconnectAttempts[macNorm] = 0
-    reconnectDelays.remove(macNorm)
-    startAutoReconnect(macNorm)
-    call.resolve(JSObject().put("reconnecting", true))
 }

@@ -1,6 +1,6 @@
 {
  "_": "Fase 2 de Bluetooth: vectores comunes de la máquina del enlace por contacto. Los corren LinkFsmTest.kt (LinkFsm.kt) y tests/sim/linkvec.js (tests/sim/link_fsm.js). Cada paso: ev = [evento, argumentos…] (el último es la hora), emit = contactos avisados (en orden), acts = lo demás que la máquina manda hacer («lp <dirección> <contacto o -> <id>», «cut <dirección> <motivo>»), wake = cuándo quiere que la despierten (0 = nunca), snap = campos de la foto de cada contacto a esa hora (o a «at»); en «lpTarget», ret = lo que devuelve. Se generan con tests/sim/linkvec_gen.js (semilla 0: los id de las preguntas son 00000001, 00000002…).",
- "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"T_VERIFY_MS":6000,"T_QUIET_MS":15000,"LP_FAILS":2,"T_JUMP_MS":10000,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"T_AWAKE_STALE_MS":60000,"LP_RTT_N":5},
+ "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"SHORT_LIFE_MS":60000,"CODED_NEAR_MS":20000,"T_VERIFY_MS":6000,"T_QUIET_MS":15000,"LP_FAILS":2,"T_JUMP_MS":10000,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"T_AWAKE_STALE_MS":60000,"LP_RTT_N":5},
  "campos": ["nx","state","ready","link","role","mac","mtu","mtuExplicit","coded","near","seenAt","rssi","readySince","heardAt","links","all","awake","awakeAt","rttMs","lostWhy","lostAt","idFail"],
  "casos": [
   {
@@ -16,10 +16,10 @@
     {"ev":["subscribed","c","AA:BB:CC:DD:EE:01",true,3500],"emit":[],"acts":[],"wake":9000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
     {"ev":["lpTarget","AA:BB:CC:DD:EE:01","00000001"],"ret":"nxbbbbbbbb"},
     {"ev":["lpTarget","AA:BB:CC:DD:EE:01","0000000f"],"ret":null},
-    {"ev":["lpAck","AA:BB:CC:DD:EE:01","00000001","ok",true,3580],"emit":["nxbbbbbbbb"],"acts":[],"wake":18580,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"link":"c:aabbccddee01","mtu":247,"mtuExplicit":false,"readySince":3580,"links":1,"awake":true,"awakeAt":3580,"rttMs":580,"all":"c:aabbccddee01|LISTO|247|3580"}}},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:01","00000001","ok",true,3580],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee01 nxbbbbbbbb listo"],"wake":18580,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"link":"c:aabbccddee01","mtu":247,"mtuExplicit":false,"readySince":3580,"links":1,"awake":true,"awakeAt":3580,"rttMs":580,"all":"c:aabbccddee01|LISTO|247|3580"}}},
     {"ev":["lpAck","AA:BB:CC:DD:EE:01","00000001","ok",true,3600],"emit":[],"acts":[],"wake":18580,"snap":{"nxbbbbbbbb":{"readySince":3580}}},
     {"ev":["heard","c","aabbccddee01",4000],"emit":[],"acts":[],"wake":19000,"snap":{"nxbbbbbbbb":{"heardAt":4000}}},
-    {"ev":["dropped","c","AA:BB:CC:DD:EE:01",130000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"near":true,"links":0,"mtu":0,"lostWhy":""}}},
+    {"ev":["dropped","c","AA:BB:CC:DD:EE:01",130000],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee01 nxbbbbbbbb caida"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"near":true,"links":0,"mtu":0,"lostWhy":""}}},
     {"ev":["clock",189999],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"near":true}}},
     {"ev":["clock",190000],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":false,"seenAt":0}}}
    ]
@@ -34,7 +34,7 @@
     {"ev":["tick",1900],"emit":["a:112233445566"],"acts":[],"wake":16500,"snap":{"a:112233445566":{"state":"LISTO","ready":true,"mtu":23,"mtuExplicit":true,"readySince":1900}}},
     {"ev":["identified","11:22:33:44:55:66","NXCCCCCCCC",2000],"emit":["a:112233445566","nxcccccccc"],"acts":["lp 112233445566 nxcccccccc 00000001"],"wake":8000,"snap":{"nxcccccccc":{"state":"VERIFICANDO","link":"s:112233445566","mtu":0,"links":1},"a:112233445566":{"state":"SIN_ENLACE","links":0}}},
     {"ev":["identified","112233445566","nxcccccccc",2050],"emit":[],"acts":[],"wake":8000},
-    {"ev":["lpAck","112233445566","00000001","sinclave",false,2060],"emit":["nxcccccccc"],"acts":[],"wake":17060,"snap":{"nxcccccccc":{"state":"LISTO","mtu":23,"mtuExplicit":true,"readySince":2060,"awake":false}}},
+    {"ev":["lpAck","112233445566","00000001","sinclave",false,2060],"emit":["nxcccccccc"],"acts":["note 112233445566 nxcccccccc listo"],"wake":17060,"snap":{"nxcccccccc":{"state":"LISTO","mtu":23,"mtuExplicit":true,"readySince":2060,"awake":false}}},
     {"ev":["mtu","s","11:22:33:44:55:66",185,2100],"emit":["nxcccccccc"],"acts":[],"wake":17060,"snap":{"nxcccccccc":{"mtu":185,"mtuExplicit":false}}},
     {"ev":["mtu","s","11:22:33:44:55:66",5,2200],"emit":[],"acts":[],"wake":17060,"snap":{"nxcccccccc":{"mtu":185}}},
     {"ev":["subscribed","s","11:22:33:44:55:66",false,3000],"emit":["nxcccccccc"],"acts":[],"wake":0,"snap":{"nxcccccccc":{"state":"PREPARANDO","ready":false,"mtu":0}}}
@@ -48,12 +48,12 @@
     {"ev":["connected","c","AA:AA:AA:AA:AA:01",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
     {"ev":["mtu","c","AA:AA:AA:AA:AA:01",247,1200],"emit":[],"acts":[],"wake":0},
     {"ev":["subscribed","c","AA:AA:AA:AA:AA:01",true,1300],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":7300},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb listo"],"wake":16350},
     {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":16350},
     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":16350},
     {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
     {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",true,1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7650,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|VERIFICANDO|0|0"}}},
-    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1700],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|LISTO|247|1700"}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1700],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 nxbbbbbbbb listo"],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|LISTO|247|1700"}}},
     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",517,1800],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"link":"s:bbbbbbbbbb02","mtu":517}}},
     {"ev":["dropped","s","BB:BB:BB:BB:BB:02",1900],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","mtu":247,"links":1}}}
    ]
@@ -66,12 +66,12 @@
     {"ev":["connected","c","AA:AA:AA:AA:AA:01",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
     {"ev":["mtu","c","AA:AA:AA:AA:AA:01",247,1200],"emit":[],"acts":[],"wake":0},
     {"ev":["subscribed","c","AA:AA:AA:AA:AA:01",true,1300],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":7300},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb listo"],"wake":16350},
     {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":16350},
     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":16350},
     {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
     {"ev":["identified","BB:BB:BB:BB:BB:02","nxbbbbbbbb",1700],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7700,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","role":"c","links":2}}},
-    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1750],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb02","role":"s","links":2}}}
+    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1750],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 nxbbbbbbbb listo"],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb02","role":"s","links":2}}}
    ]
   },
   {
@@ -82,11 +82,11 @@
     {"ev":["connected","c","CC:CC:CC:CC:CC:03",1100],"emit":["nxdddddddd"],"acts":[],"wake":0},
     {"ev":["connected","s","CC:CC:CC:CC:CC:03",1150],"emit":["nxdddddddd"],"acts":[],"wake":0,"snap":{"nxdddddddd":{"state":"PREPARANDO","links":2,"all":"c:cccccccccc03|PREPARANDO|0|0,s:cccccccccc03|PREPARANDO|0|0"}}},
     {"ev":["subscribed","c","CC:CC:CC:CC:CC:03",true,1300],"emit":["nxdddddddd"],"acts":["lp cccccccccc03 nxdddddddd 00000001"],"wake":7300,"snap":{"nxdddddddd":{"state":"VERIFICANDO","link":"s:cccccccccc03","all":"c:cccccccccc03|VERIFICANDO|0|0,s:cccccccccc03|PREPARANDO|0|0"}}},
-    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000001","ok",false,1340],"emit":["nxdddddddd"],"acts":[],"wake":16340,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","mtu":23,"mtuExplicit":true,"all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|PREPARANDO|0|0"}}},
+    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000001","ok",false,1340],"emit":["nxdddddddd"],"acts":["note cccccccccc03 nxdddddddd listo"],"wake":16340,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","mtu":23,"mtuExplicit":true,"all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|PREPARANDO|0|0"}}},
     {"ev":["subscribed","s","CC:CC:CC:CC:CC:03",true,2000],"emit":["nxdddddddd"],"acts":["lp cccccccccc03 nxdddddddd 00000002"],"wake":8000,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|VERIFICANDO|0|0"}}},
-    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000002","ok",false,2030],"emit":["nxdddddddd"],"acts":[],"wake":17030,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|LISTO|23|2030"}}},
+    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000002","ok",false,2030],"emit":["nxdddddddd"],"acts":["note cccccccccc03 nxdddddddd listo"],"wake":17030,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|LISTO|23|2030"}}},
     {"ev":["dropped","c","CC:CC:CC:CC:CC:03",5000],"emit":["nxdddddddd"],"acts":[],"wake":17030,"snap":{"nxdddddddd":{"state":"LISTO","ready":true,"link":"s:cccccccccc03","links":1}}},
-    {"ev":["dropped","s","CC:CC:CC:CC:CC:03",5100],"emit":["nxdddddddd"],"acts":[],"wake":0,"snap":{"nxdddddddd":{"state":"SIN_ENLACE","near":true}}},
+    {"ev":["dropped","s","CC:CC:CC:CC:CC:03",5100],"emit":["nxdddddddd"],"acts":["note cccccccccc03 nxdddddddd vida_corta"],"wake":0,"snap":{"nxdddddddd":{"state":"SIN_ENLACE","near":true}}},
     {"ev":["dropped","s","CC:CC:CC:CC:CC:03",5200],"emit":[],"acts":[],"wake":0}
    ]
   },
@@ -113,7 +113,7 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["dial","AA:AA:AA:AA:AA:01","nxbbbbbbbb",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
-    {"ev":["dropped","c","AA:AA:AA:AA:AA:01",13000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":false}}},
+    {"ev":["dropped","c","AA:AA:AA:AA:AA:01",13000],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb conexion"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":false}}},
     {"ev":["connected","s","FF:FF:FF:FF:FF:06",14000],"emit":["a:ffffffffff06"],"acts":[],"wake":0},
     {"ev":["dropped","s","FF:FF:FF:FF:FF:06",15000],"emit":["a:ffffffffff06"],"acts":[],"wake":0,"snap":{"a:ffffffffff06":{"near":true}}},
     {"ev":["clock",80000],"emit":[],"acts":[],"wake":0,"snap":{"a:ffffffffff06":{"near":false,"links":0}}},
@@ -129,7 +129,7 @@
     {"ev":["connected","c","AABBCCDDEE07",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
     {"ev":["mtu","c","AA:BB:CC:DD:EE:07",100,1200],"emit":[],"acts":[],"wake":0},
     {"ev":["subscribed","c","aabbccddee07",true,1300],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee07 nxbbbbbbbb 00000001"],"wake":7300,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","link":"c:aabbccddee07","mac":"aabbccddee07","links":1}}},
-    {"ev":["lpAck","AA-BB-CC-DD-EE-07","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee07","mac":"aabbccddee07","mtu":100,"links":1}}}
+    {"ev":["lpAck","AA-BB-CC-DD-EE-07","00000001","ok",true,1350],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee07 nxbbbbbbbb listo"],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee07","mac":"aabbccddee07","mtu":100,"links":1}}}
    ]
   },
   {
@@ -140,12 +140,12 @@
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":false,"subscribed":false,"mtu":247,"coded":true,"nx":""}],[],1500],"emit":[],"acts":[],"wake":0},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":true,"subscribed":false,"mtu":247,"coded":true,"nx":""}],[{"mac":"BB:BB:BB:BB:BB:02","connected":true,"subscribed":false,"mtu":247,"coded":false,"nx":""}],2000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"PREPARANDO"},"a:bbbbbbbbbb02":{"state":"PREPARANDO"}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":true,"subscribed":true,"mtu":247,"coded":true,"nx":""}],[{"mac":"BB:BB:BB:BB:BB:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],3000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":3400,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","mtu":0},"a:bbbbbbbbbb02":{"state":"VERIFICANDO","mtu":0}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,3100],"emit":["nxbbbbbbbb"],"acts":[],"wake":3400,"snap":{"nxbbbbbbbb":{"state":"LISTO","mtu":247,"readySince":3100}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,3100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb listo"],"wake":3400,"snap":{"nxbbbbbbbb":{"state":"LISTO","mtu":247,"readySince":3100}}},
     {"ev":["tick",3400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":18000,"snap":{"a:bbbbbbbbbb02":{"state":"LISTO","mtu":247,"mtuExplicit":false,"readySince":3400}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":true,"subscribed":true,"mtu":247,"coded":true,"nx":""}],[{"mac":"BB:BB:BB:BB:BB:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],3500],"emit":[],"acts":[],"wake":18000,"snap":{"nxbbbbbbbb":{"readySince":3100}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":true,"subscribed":false,"mtu":247,"coded":true,"nx":""}],[{"mac":"BB:BB:BB:BB:BB:02","connected":true,"subscribed":true,"mtu":185,"coded":false,"nx":""}],4000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":[],"wake":18000,"snap":{"nxbbbbbbbb":{"state":"PREPARANDO","ready":false,"mtu":0},"a:bbbbbbbbbb02":{"mtu":185,"mtuExplicit":false}}},
-    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":false,"subscribed":false,"mtu":247,"coded":false,"nx":""}],[],5000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"CONECTANDO","near":true,"coded":false},"a:bbbbbbbbbb02":{"state":"SIN_ENLACE","near":true,"links":0}}},
-    {"ev":["sync",[],[],6000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:01","connected":false,"subscribed":false,"mtu":247,"coded":false,"nx":""}],[],5000],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 a:bbbbbbbbbb02 vida_corta","note aaaaaaaaaa01 nxbbbbbbbb a_medias"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"CONECTANDO","near":true,"coded":false},"a:bbbbbbbbbb02":{"state":"SIN_ENLACE","near":true,"links":0}}},
+    {"ev":["sync",[],[],6000],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb conexion"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0}}},
     {"ev":["setMy","nxzzzzzzzz",6100],"emit":[],"acts":[],"wake":0}
    ]
   },
@@ -154,7 +154,7 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
     {"ev":["tick",16099],"emit":[],"acts":[],"wake":16100},
     {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":true,"lostWhy":""}}},
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000002","ok",false,16160],"emit":["nxbbbbbbbb"],"acts":[],"wake":31160,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":false,"lostWhy":"","awakeAt":16160,"rttMs":100,"readySince":1100}}},
@@ -522,7 +522,7 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
     {"ev":["heard","c","AA:AA:AA:AA:AA:02",5000],"emit":[],"acts":[],"wake":20000},
     {"ev":["heard","c","AA:AA:AA:AA:AA:02",12000],"emit":[],"acts":[],"wake":27000},
     {"ev":["tick",16100],"emit":[],"acts":[],"wake":27000},
@@ -531,12 +531,12 @@
     {"ev":["tick",32999],"emit":[],"acts":[],"wake":33000},
     {"ev":["tick",33000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":39000,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
     {"ev":["tick",38999],"emit":[],"acts":[],"wake":39000,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
-    {"ev":["tick",39000],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":44000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"link":null,"links":0,"near":true,"lostWhy":"medio_muerto","lostAt":39000,"all":""}}},
+    {"ev":["tick",39000],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":44000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"link":null,"links":0,"near":true,"lostWhy":"medio_muerto","lostAt":39000,"all":""}}},
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,39100],"emit":[],"acts":[],"wake":44000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
     {"ev":["tick",43000],"emit":[],"acts":[],"wake":44000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
     {"ev":["sync",[],[],43500],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":true,"lostWhy":"medio_muerto"}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],60000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":66000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","lostWhy":"medio_muerto"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",true,60050],"emit":["nxbbbbbbbb"],"acts":[],"wake":75050,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"lostWhy":"medio_muerto","lostAt":39000}}}
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",true,60050],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":75050,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"lostWhy":"medio_muerto","lostAt":39000}}}
    ]
   },
   {
@@ -544,7 +544,7 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
     {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100},
     {"ev":["tick",22100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":28100},
     {"ev":["heard","c","AA:AA:AA:AA:AA:02",25000],"emit":[],"acts":[],"wake":28100},
@@ -554,7 +554,7 @@
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000005","ok",true,46500],"emit":[],"acts":[],"wake":61500,"snap":{"nxbbbbbbbb":{"state":"LISTO","rttMs":500}}},
     {"ev":["tick",61500],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":67500},
     {"ev":["tick",67500],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":73500},
-    {"ev":["tick",73500],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":78500,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}}
+    {"ev":["tick",73500],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":78500,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}}
    ]
   },
   {
@@ -563,10 +563,10 @@
    "pasos": [
     {"ev":["sync",[],[{"mac":"BB:BB:BB:BB:BB:09","connected":true,"subscribed":true,"mtu":185,"coded":false,"nx":""}],1000],"emit":["a:bbbbbbbbbb09"],"acts":[],"wake":1400,"snap":{"a:bbbbbbbbbb09":{"state":"VERIFICANDO"}}},
     {"ev":["lpIn","s","BB:BB:BB:BB:BB:09","nxbbbbbbbb",true,1200],"emit":["a:bbbbbbbbbb09","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb09 nxbbbbbbbb 00000001"],"wake":7200,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","link":"s:bbbbbbbbbb09"},"a:bbbbbbbbbb09":{"state":"SIN_ENLACE","links":0}}},
-    {"ev":["lpAck","BB:BB:BB:BB:BB:09","00000001","ok",true,1300],"emit":["nxbbbbbbbb"],"acts":[],"wake":16300,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb09","role":"s","mtu":185}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:09","00000001","ok",true,1300],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb09 nxbbbbbbbb listo"],"wake":16300,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb09","role":"s","mtu":185}}},
     {"ev":["tick",16300],"emit":[],"acts":["lp bbbbbbbbbb09 nxbbbbbbbb 00000002"],"wake":22300},
     {"ev":["tick",22300],"emit":[],"acts":["lp bbbbbbbbbb09 nxbbbbbbbb 00000003"],"wake":28300},
-    {"ev":["tick",28300],"emit":["nxbbbbbbbb"],"acts":["cut bbbbbbbbbb09 medio_muerto"],"wake":33300,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto","near":true}}}
+    {"ev":["tick",28300],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb09 nxbbbbbbbb medio_muerto","cut bbbbbbbbbb09 medio_muerto"],"wake":33300,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto","near":true}}}
    ]
   },
   {
@@ -574,7 +574,7 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
     {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100},
     {"ev":["tick",3616100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":3622100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,3616180],"emit":[],"acts":[],"wake":3631180,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"rttMs":100,"lostWhy":""}}},
@@ -582,7 +582,7 @@
     {"ev":["tick",3637180],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":3643180},
     {"ev":["tick",3653181],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":3659181,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
     {"ev":["tick",3659181],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":3665181,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
-    {"ev":["tick",3665181],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":3670181,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}}
+    {"ev":["tick",3665181],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":3670181,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}}
    ]
   },
   {
@@ -591,14 +591,14 @@
    "pasos": [
     {"ev":["sync",[{"mac":"C0:DE:AA:AA:AA:03","connected":true,"subscribed":true,"mtu":247,"coded":true,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp c0deaaaaaa03 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","coded":false,"ready":false}}},
     {"ev":["tick",6999],"emit":[],"acts":[],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["tick",7000],"emit":["nxbbbbbbbb"],"acts":["cut c0deaaaaaa03 sin_respuesta"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"lostWhy":"sin_respuesta","near":true}}},
+    {"ev":["tick",7000],"emit":["nxbbbbbbbb"],"acts":["note c0deaaaaaa03 nxbbbbbbbb sin_respuesta","cut c0deaaaaaa03 sin_respuesta"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"lostWhy":"sin_respuesta","near":true}}},
     {"ev":["sync",[],[],7100],"emit":[],"acts":[],"wake":0},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:03","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],8000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa03 nxbbbbbbbb 00000002"],"wake":14000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
     {"ev":["heard","c","AA:AA:AA:AA:AA:03",9000],"emit":[],"acts":[],"wake":14000},
     {"ev":["tick",14000],"emit":[],"acts":["lp aaaaaaaaaa03 nxbbbbbbbb 00000003"],"wake":20000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
     {"ev":["heard","c","AA:AA:AA:AA:AA:03",15000],"emit":[],"acts":[],"wake":20000},
     {"ev":["tick",20000],"emit":[],"acts":["lp aaaaaaaaaa03 nxbbbbbbbb 00000004"],"wake":26000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["tick",26000],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa03 sin_respuesta"],"wake":31000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"sin_respuesta"}}}
+    {"ev":["tick",26000],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa03 nxbbbbbbbb sin_respuesta","cut aaaaaaaaaa03 sin_respuesta"],"wake":31000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"sin_respuesta"}}}
    ]
   },
   {
@@ -606,18 +606,18 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","mala",true,1100],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0,"lostWhy":"identidad","lostAt":1100,"awake":false},"a:aaaaaaaaaa02":{"state":"LISTO","ready":true,"idFail":"nxbbbbbbbb","link":"c:aaaaaaaaaa02","readySince":1100,"awake":false}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","mala",true,1100],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb identidad"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0,"lostWhy":"identidad","lostAt":1100,"awake":false},"a:aaaaaaaaaa02":{"state":"LISTO","ready":true,"idFail":"nxbbbbbbbb","link":"c:aaaaaaaaaa02","readySince":1100,"awake":false}}},
     {"ev":["identified","AA:AA:AA:AA:AA:02","nxbbbbbbbb",1200],"emit":[],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"},"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1300],"emit":[],"acts":[],"wake":16100,"snap":{"a:aaaaaaaaaa02":{"state":"LISTO"}}},
     {"ev":["seen","nxbbbbbbbb","AA:AA:AA:AA:AA:02",-50,false,15000],"emit":[],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":true},"a:aaaaaaaaaa02":{"state":"LISTO"}}},
     {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 - 00000002"],"wake":22100},
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000002","ok",false,16150],"emit":[],"acts":[],"wake":31150,"snap":{"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
     {"ev":["identified","AA:AA:AA:AA:AA:02","nxbbbbbbbb",31100],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":37100,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"},"a:aaaaaaaaaa02":{"state":"SIN_ENLACE","links":0,"idFail":""}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","mala",false,31200],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":[],"wake":46200,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"},"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","mala",false,31200],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb identidad"],"wake":46200,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"},"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
     {"ev":["keys",32000],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":38000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"},"a:aaaaaaaaaa02":{"state":"SIN_ENLACE","links":0}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","mala",false,32100],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":[],"wake":47100,"snap":{"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","mala",false,32100],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb identidad"],"wake":47100,"snap":{"a:aaaaaaaaaa02":{"state":"LISTO","idFail":"nxbbbbbbbb"}}},
     {"ev":["lpIn","c","AA:AA:AA:AA:AA:02","nxbbbbbbbb",true,33000],"emit":["a:aaaaaaaaaa02","nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":39000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"},"a:aaaaaaaaaa02":{"links":0,"idFail":""}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000005","ok",true,33080],"emit":["nxbbbbbbbb"],"acts":[],"wake":48080,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":true}}}
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000005","ok",true,33080],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":48080,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"awake":true}}}
    ]
   },
   {
@@ -627,13 +627,13 @@
     {"ev":["sync",[{"mac":"DD:DD:DD:DD:DD:04","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],[{"mac":"EE:EE:EE:EE:EE:05","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],1000],"emit":["a:dddddddddd04","a:eeeeeeeeee05"],"acts":[],"wake":1400,"snap":{"a:dddddddddd04":{"state":"VERIFICANDO","ready":false},"a:eeeeeeeeee05":{"state":"VERIFICANDO"}}},
     {"ev":["lpIn","s","EE:EE:EE:EE:EE:05","nxcccccccc",true,1150],"emit":["a:eeeeeeeeee05","nxcccccccc"],"acts":["lp eeeeeeeeee05 nxcccccccc 00000001"],"wake":1400,"snap":{"nxcccccccc":{"state":"VERIFICANDO","link":"s:eeeeeeeeee05"},"a:eeeeeeeeee05":{"state":"SIN_ENLACE","links":0}}},
     {"ev":["tick",1400],"emit":["a:dddddddddd04"],"acts":[],"wake":7150,"snap":{"a:dddddddddd04":{"state":"LISTO","ready":true,"readySince":1400,"mtu":247},"nxcccccccc":{"state":"VERIFICANDO"}}},
-    {"ev":["lpAck","EE:EE:EE:EE:EE:05","00000001","ok",true,1450],"emit":["nxcccccccc"],"acts":[],"wake":16000,"snap":{"nxcccccccc":{"state":"LISTO","ready":true,"mtu":247,"mtuExplicit":false}}},
+    {"ev":["lpAck","EE:EE:EE:EE:EE:05","00000001","ok",true,1450],"emit":["nxcccccccc"],"acts":["note eeeeeeeeee05 nxcccccccc listo"],"wake":16000,"snap":{"nxcccccccc":{"state":"LISTO","ready":true,"mtu":247,"mtuExplicit":false}}},
     {"ev":["heard","c","DD:DD:DD:DD:DD:04",2000],"emit":[],"acts":[],"wake":16450},
     {"ev":["tick",16999],"emit":[],"acts":["lp eeeeeeeeee05 nxcccccccc 00000002"],"wake":17000},
     {"ev":["tick",17000],"emit":[],"acts":["lp dddddddddd04 - 00000003"],"wake":22999},
     {"ev":["lpAck","DD:DD:DD:DD:DD:04","00000003","ok",false,17040],"emit":[],"acts":[],"wake":22999,"snap":{"a:dddddddddd04":{"state":"LISTO","awake":false,"rttMs":40}}},
     {"ev":["identified","DD:DD:DD:DD:DD:04","nxdddddddd",18000],"emit":["a:dddddddddd04","nxdddddddd"],"acts":["lp dddddddddd04 nxdddddddd 00000004"],"wake":22999,"snap":{"nxdddddddd":{"state":"VERIFICANDO","ready":false},"a:dddddddddd04":{"state":"SIN_ENLACE","links":0}}},
-    {"ev":["lpAck","DD:DD:DD:DD:DD:04","00000004","sinclave",true,18050],"emit":["nxdddddddd"],"acts":[],"wake":22999,"snap":{"nxdddddddd":{"state":"LISTO","ready":true,"readySince":18050}}}
+    {"ev":["lpAck","DD:DD:DD:DD:DD:04","00000004","sinclave",true,18050],"emit":["nxdddddddd"],"acts":["note dddddddddd04 nxdddddddd listo"],"wake":22999,"snap":{"nxdddddddd":{"state":"LISTO","ready":true,"readySince":18050}}}
    ]
   },
   {
@@ -641,11 +641,11 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"BB:BB:BB:BB:BB:06","connected":true,"subscribed":true,"mtu":185,"coded":false,"nx":"nxcccccccc"}],1000],"emit":["nxbbbbbbbb","nxcccccccc"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001","lp bbbbbbbbbb06 nxcccccccc 00000002"],"wake":7000},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","sinclave",true,1080],"emit":["nxbbbbbbbb"],"acts":[],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true}}},
-    {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000002","sinclave",false,1090],"emit":["nxcccccccc"],"acts":[],"wake":16080,"snap":{"nxcccccccc":{"state":"LISTO"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","sinclave",true,1080],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000002","sinclave",false,1090],"emit":["nxcccccccc"],"acts":["note bbbbbbbbbb06 nxcccccccc listo"],"wake":16080,"snap":{"nxcccccccc":{"state":"LISTO"}}},
     {"ev":["keys",5000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003","lp bbbbbbbbbb06 nxcccccccc 00000004"],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true},"nxcccccccc":{"state":"LISTO","ready":true}}},
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,5060],"emit":[],"acts":[],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","readySince":1080}}},
-    {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000004","mala",false,5070],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":[],"wake":20060,"snap":{"nxcccccccc":{"state":"SIN_ENLACE","lostWhy":"identidad"},"a:bbbbbbbbbb06":{"state":"LISTO","idFail":"nxcccccccc"}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000004","mala",false,5070],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":["note bbbbbbbbbb06 nxcccccccc identidad"],"wake":20060,"snap":{"nxcccccccc":{"state":"SIN_ENLACE","lostWhy":"identidad"},"a:bbbbbbbbbb06":{"state":"LISTO","idFail":"nxcccccccc"}}},
     {"ev":["keys",6000],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":["lp bbbbbbbbbb06 nxcccccccc 00000005"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}}
    ]
   },
@@ -654,17 +654,17 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","links":2,"all":"c:aaaaaaaaaa02|VERIFICANDO|0|0,s:aaaaaaaaaa02|VERIFICANDO|0|0"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1050],"emit":["nxbbbbbbbb"],"acts":[],"wake":16050,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa02","all":"c:aaaaaaaaaa02|LISTO|247|1050,s:aaaaaaaaaa02|LISTO|247|1050"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1050],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16050,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa02","all":"c:aaaaaaaaaa02|LISTO|247|1050,s:aaaaaaaaaa02|LISTO|247|1050"}}},
     {"ev":["tick",16050],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22050},
     {"ev":["tick",22050],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":28050},
-    {"ev":["tick",28050],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0,"lostWhy":"medio_muerto"}}},
+    {"ev":["tick",28050],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0,"lostWhy":"medio_muerto"}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],28200],"emit":[],"acts":[],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0}}},
     {"ev":["tick",33049],"emit":[],"acts":[],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
     {"ev":["tick",33050],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":39050,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","links":2,"all":"c:aaaaaaaaaa02|VERIFICANDO|0|0,s:aaaaaaaaaa02|VERIFICANDO|0|0"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",true,33100],"emit":["nxbbbbbbbb"],"acts":[],"wake":48100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"all":"c:aaaaaaaaaa02|LISTO|247|33100,s:aaaaaaaaaa02|LISTO|247|33100"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",true,33100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":48100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"all":"c:aaaaaaaaaa02|LISTO|247|33100,s:aaaaaaaaaa02|LISTO|247|33100"}}},
     {"ev":["tick",48100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":54100},
     {"ev":["tick",54100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":60100},
-    {"ev":["tick",60100],"emit":["nxbbbbbbbb"],"acts":["cut aaaaaaaaaa02 medio_muerto"],"wake":65100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["tick",60100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":65100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":false,"subscribed":false,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],60300],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"CONECTANDO","link":"c:aaaaaaaaaa02"}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],62000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":68000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}}
    ]
@@ -674,7 +674,7 @@
    "my": "nxaaaaaaaa",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
     {"ev":["lpIn","c","AA:AA:AA:AA:AA:02","nxbbbbbbbb",false,9000],"emit":["nxbbbbbbbb"],"acts":[],"wake":24000,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":false,"awakeAt":9000,"readySince":1100}}},
     {"ev":["lpIn","c","AA:AA:AA:AA:AA:02","nxbbbbbbbb",false,24000],"emit":[],"acts":[],"wake":39000,"snap":{"nxbbbbbbbb":{"awake":false,"awakeAt":24000}}},
     {"ev":["lpIn","c","AA:AA:AA:AA:AA:02","nxbbbbbbbb",true,39000],"emit":["nxbbbbbbbb"],"acts":[],"wake":54000,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"awakeAt":39000}}},
@@ -703,12 +703,97 @@
    "my": "",
    "pasos": [
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","sinclave",true,1060],"emit":["nxbbbbbbbb"],"acts":[],"wake":16060,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","sinclave",true,1060],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16060,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
     {"ev":["setMy","nxaaaaaaaa",1500],"emit":[],"acts":[],"wake":16060,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
     {"ev":["tick",1600],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":7600,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000002","ok",true,1650],"emit":[],"acts":[],"wake":16650,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"readySince":1060}}},
     {"ev":["setMy","nxaaaaaaaa",2000],"emit":[],"acts":[],"wake":16650},
     {"ev":["tick",2100],"emit":[],"acts":[],"wake":16650}
+   ]
+  },
+  {
+   "nombre": "P3 notas: intento que no conecta = «conexion»; conectado sin servicio = «sin_servicio»; conectado sin acabar = «a_medias»; listo que cae antes de 1 min = «vida_corta», después = «caida»",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["seen","nxbbbbbbbb","AA:BB:CC:DD:EE:31",-50,false,1000],"emit":[],"acts":[],"wake":0},
+    {"ev":["dial","AA:BB:CC:DD:EE:31","nxbbbbbbbb",false,1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["dialView",1150],"ret":"on=1 my=nxaaaaaaaa C[nxbbbbbbbb|1|aabbccddee31|0|1000] L[c:aabbccddee31|nxbbbbbbbb|0|0|0|0|1100|0|0|0|23|0]"},
+    {"ev":["dropped","c","AA:BB:CC:DD:EE:31",1300],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb conexion"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":true}}},
+    {"ev":["dial","AA:BB:CC:DD:EE:31","nxbbbbbbbb",false,2000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["connected","c","AA:BB:CC:DD:EE:31",2100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["services","AA:BB:CC:DD:EE:31",false,2200],"emit":[],"acts":[],"wake":0},
+    {"ev":["dropped","c","AA:BB:CC:DD:EE:31",2300],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb sin_servicio"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["dial","AA:BB:CC:DD:EE:31","nxbbbbbbbb",false,3000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["connected","c","AA:BB:CC:DD:EE:31",3100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["dropped","c","AA:BB:CC:DD:EE:31",3300],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb a_medias"],"wake":0},
+    {"ev":["sync",[{"mac":"AA:BB:CC:DD:EE:31","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],4000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000001"],"wake":10000},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:31","00000001","ok",true,4050],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb listo"],"wake":19050,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["dialView",4060],"ret":"on=1 my=nxaaaaaaaa C[nxbbbbbbbb|1|aabbccddee31|0|1000] L[c:aabbccddee31|nxbbbbbbbb|1|1|1|0|0|4000|4050|0|247|0]"},
+    {"ev":["sync",[],[],30000],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb vida_corta"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":true}}},
+    {"ev":["sync",[{"mac":"AA:BB:CC:DD:EE:31","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],40000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000002"],"wake":46000},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:31","00000002","ok",true,40050],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb listo"],"wake":55050},
+    {"ev":["sync",[],[],140000],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb caida"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["dialView",140001],"ret":"on=1 my=nxaaaaaaaa C[nxbbbbbbbb|1|aabbccddee31|0|1000] L[]"}
+   ]
+  },
+  {
+   "nombre": "P3 notas: el enlace que abrió el OTRO y no llega a listo no se apunta (el intento era suyo); con otro enlace listo del contacto, perder uno no es una pérdida",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["connected","s","AA:BB:CC:DD:EE:31",1000],"emit":["a:aabbccddee31"],"acts":[],"wake":0},
+    {"ev":["identified","AA:BB:CC:DD:EE:31","nxbbbbbbbb",1050],"emit":["a:aabbccddee31","nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["dropped","s","AA:BB:CC:DD:EE:31",1200],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["sync",[{"mac":"AA:BB:CC:DD:EE:31","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:BB:CC:DD:EE:32","connected":true,"subscribed":true,"mtu":247,"nx":"nxbbbbbbbb"}],2000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000001","lp aabbccddee32 nxbbbbbbbb 00000002"],"wake":8000},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:31","00000001","ok",true,2050],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb listo"],"wake":8000},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:32","00000002","ok",true,2060],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee32 nxbbbbbbbb listo"],"wake":17050,"snap":{"nxbbbbbbbb":{"links":2}}},
+    {"ev":["dropped","s","AA:BB:CC:DD:EE:32",3000],"emit":["nxbbbbbbbb"],"acts":[],"wake":17050,"snap":{"nxbbbbbbbb":{"state":"LISTO","links":1}}}
+   ]
+  },
+  {
+   "nombre": "P3 cutReq: el reconector corta un intento en el aire (cede el paso) y un enlace listo (tope): sale el corte, deja de contar al momento y lo que cae después NO se apunta; un corte repetido no hace nada; si no llega, se reintenta",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["dial","AA:BB:CC:DD:EE:31","nxbbbbbbbb",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["cutReq","AA:BB:CC:DD:EE:31","cede",1500],"emit":["nxbbbbbbbb"],"acts":["cut aabbccddee31 cede"],"wake":6500,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["cutReq","AA:BB:CC:DD:EE:31","cede",1510],"emit":[],"acts":[],"wake":6500},
+    {"ev":["dialView",1520],"ret":"on=1 my=nxaaaaaaaa C[] L[c:aabbccddee31|nxbbbbbbbb|0|0|0|0|1000|0|0|0|23|1]"},
+    {"ev":["dropped","c","AA:BB:CC:DD:EE:31",1600],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
+    {"ev":["sync",[{"mac":"AA:BB:CC:DD:EE:31","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],2000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000001"],"wake":8000},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:31","00000001","ok",true,2050],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb listo"],"wake":17050,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["cutReq","AA:BB:CC:DD:EE:31","tope",3000],"emit":["nxbbbbbbbb"],"acts":["cut aabbccddee31 tope"],"wake":8000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"lostWhy":""}}},
+    {"ev":["tick",7999],"emit":[],"acts":[],"wake":8000},
+    {"ev":["tick",8000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000002"],"wake":14000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["cutReq","AA:BB:CC:DD:EE:31","tope",9000],"emit":["nxbbbbbbbb"],"acts":["cut aabbccddee31 tope"],"wake":14000},
+    {"ev":["sync",[],[],9100],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","near":false}}},
+    {"ev":["cutReq","00:00:00:00:00:77","tope",9200],"emit":[],"acts":[],"wake":0}
+   ]
+  },
+  {
+   "nombre": "P3 la copia de largo alcance (LE Coded) de alguien visto por la dirección normal hace < 20 s no cambia por dónde se le llama; si SOLO se le ve por largo alcance (o la normal ya es vieja), sí",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["seen","nxbbbbbbbb","C0:DE:CC:DD:EE:31",-70,true,1000],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"mac":"c0deccddee31","coded":true,"near":true}}},
+    {"ev":["seen","nxbbbbbbbb","AA:BB:CC:DD:EE:31",-50,false,2000],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"mac":"aabbccddee31","coded":false}}},
+    {"ev":["seen","nxbbbbbbbb","C0:DE:CC:DD:EE:31",-70,true,3000],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"mac":"aabbccddee31","coded":false,"seenAt":3000}}},
+    {"ev":["dialView",3001],"ret":"on=1 my=nxaaaaaaaa C[nxbbbbbbbb|1|aabbccddee31|0|3000] L[]"},
+    {"ev":["seen","nxbbbbbbbb","C0:DE:CC:DD:EE:31",-70,true,22000],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"mac":"c0deccddee31","coded":true}}}
+   ]
+  },
+  {
+   "nombre": "P3 notas: medio muerto y sin respuesta se apuntan al cortar (y lo que cae después ya no); la identidad que falla, también; el listo de un contacto, «listo»",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:BB:CC:DD:EE:31","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000001"],"wake":7000},
+    {"ev":["tick",7000],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb sin_respuesta","cut aabbccddee31 sin_respuesta"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"sin_respuesta"}}},
+    {"ev":["sync",[],[],7100],"emit":[],"acts":[],"wake":0},
+    {"ev":["sync",[{"mac":"AA:BB:CC:DD:EE:31","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],8000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000002"],"wake":14000},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:31","00000002","ok",true,8050],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb listo"],"wake":23050},
+    {"ev":["tick",23050],"emit":[],"acts":["lp aabbccddee31 nxbbbbbbbb 00000003"],"wake":29050},
+    {"ev":["tick",29050],"emit":[],"acts":["lp aabbccddee31 nxbbbbbbbb 00000004"],"wake":35050},
+    {"ev":["tick",35050],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb medio_muerto","cut aabbccddee31 medio_muerto"],"wake":40050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}},
+    {"ev":["sync",[],[],35100],"emit":[],"acts":[],"wake":0},
+    {"ev":["sync",[{"mac":"AA:BB:CC:DD:EE:31","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],40000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000005"],"wake":46000},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:31","00000005","mala",false,40050],"emit":["a:aabbccddee31","nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb identidad"],"wake":55050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"identidad"},"a:aabbccddee31":{"state":"LISTO","idFail":"nxbbbbbbbb"}}}
    ]
   }
  ]

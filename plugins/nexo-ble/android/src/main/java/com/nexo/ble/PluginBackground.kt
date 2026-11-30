@@ -446,8 +446,10 @@ internal fun NexoBlePlugin.outboxKick() {
 // 3271 (fase 3: conexiones salientes): para quien tiene algo pendiente y ningún enlace listo, el nativo lo busca (escaneo corto y
 // filtrado, lo único que Android entrega con la pantalla apagada) y conecta él. El plan (cuándo, a quién, tope) es OutboxDial (JVM).
 internal fun NexoBlePlugin.outboxDialStep() {
-    if (!(appInBackground || closedMode)) { appCtx?.let { OutboxWake.cancel(it) }; return }
+    if (!(appInBackground || closedMode)) { linkTrayWants(emptySet()); appCtx?.let { OutboxWake.cancel(it) }; return }
     val want = outBle().wanting()
+    // paso 3: con la app oculta la bandeja es un deseo más de la máquina del enlace (ella llama, con su memoria y su tope)
+    linkTrayWants(want)
     if (want.isEmpty()) { outDial.scanDue(want); appCtx?.let { OutboxWake.cancel(it) }; return }
     val ctx = appCtx ?: return
     // 3280: ¿corre prisa? (algo sin otro camino: ningún relé lo aceptó). Entonces ritmo normal y despertador para el próximo escaneo
@@ -455,7 +457,9 @@ internal fun NexoBlePlugin.outboxDialStep() {
     val adapter = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? android.bluetooth.BluetoothManager)?.adapter ?: return
     if (!adapter.isEnabled) return
     val busy = { mac: String -> gattClients.containsKey(mac) || clientConnectionStates.containsKey(mac) || serverConnectedDevices.containsKey(mac) }
-    for ((nx, mac) in outDial.pick(want, HashMap(outSeen), gattClients.size, busy)) {
+    // Con la app CERRADA esta instancia no lleva la máquina (paso 5): sigue llamando la bandeja como hasta ahora. Con la app solo oculta
+    // llama la máquina (el deseo de arriba + lo visto en el escaneo, que PluginScan le pasa con LinkHost.seen).
+    if (closedMode) for ((nx, mac) in outDial.pick(want, HashMap(outSeen), gattClients.size, busy)) {
         val device = scannedDevices[mac] ?: continue
         try {
             outDialNx[mac] = nx
