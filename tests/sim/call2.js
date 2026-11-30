@@ -93,6 +93,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const st = (p, lane) => { const c = lane === 2 ? p.win.bleInterface.calls2 : p.win.bleInterface.calls; return c && c.call ? c.call.state : null; };
   const doc = (p) => p.win.document;
   // A llama a B
+  // 30-11 (3188): desde el paso 3 tras un fallo de conexión no se vuelve a llamar hasta verlo de nuevo: el enlace A–B puede estar
+  // rehaciéndose tras emparejar a los cuatro; se espera a que esté listo antes de tocar «Llamar» (así era siempre en el teléfono)
+  await waitFor(() => !!P.A.win.bleInterface._bleReadyFor(id('B')) || !!(P.A.win.bleInterface.lan && P.A.win.bleInterface.lan.canReach(id('B'))), 60000);
   await openChatWith(P.A, 'B');
   click(P.A.win, doc(P.A).getElementById('nexo-call-btn'));
   await waitFor(() => st(P.B, 1) === 'ringing', 20000);
