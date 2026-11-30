@@ -222,7 +222,9 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
             if (mac.isEmpty()) { elig.remove(nx); continue }             // no está cerca: no se intenta
             if (mac in macsUsadas || mac in cutMacs) continue             // esa dirección ya tiene un enlace (p. ej. uno sin dueño)
             val man = nx in manual; val prisa = man || w.prio >= LinkCap.PENDIENTE
-            if (!man && c != null) { val cf = connFail[nx]; if (cf != null) { if (c.seenAt <= cf) continue else connFail.remove(nx) } } // falló la conexión: hasta verlo de nuevo
+            // falló la conexión: hasta verlo de nuevo (también con un gesto del usuario: abrir el chat y mandar eran un intento de 12 s cada
+            // uno a quien ya no está; el gesto queda apuntado y vale en cuanto se le vea)
+            if (c != null) { val cf = connFail[nx]; if (cf != null) { if (c.seenAt <= cf) continue else connFail.remove(nx) } }
             if (!man) {
                 val h = hold[nx]
                 if (h != null && h.until > now && !(h.why == "cede" && prisa)) { wakeAt(h.until); continue }

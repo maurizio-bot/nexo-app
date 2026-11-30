@@ -183,7 +183,7 @@ class LinkDial {
       if (!mac) { this.elig.delete(nx); continue; }             // no está cerca: no se intenta
       if (macsUsadas.has(mac) || cutMacs.has(mac)) continue;     // esa dirección ya tiene un enlace (p. ej. uno sin dueño)
       const manual = this.manual.has(nx), prisa = manual || w.prio >= PENDIENTE;
-      if (!manual && c) { const cf = this.connFail.get(nx); if (cf != null) { if (c.seenAt <= cf) continue; else this.connFail.delete(nx); } } // falló la conexión: hasta verlo de nuevo
+      if (c) { const cf = this.connFail.get(nx); if (cf != null) { if (c.seenAt <= cf) continue; else this.connFail.delete(nx); } } // falló la conexión: hasta verlo de nuevo (también con gesto del usuario)
       if (!manual) {
         const h = this.hold.get(nx);
         if (h && h.until > now && !(h.why === 'cede' && prisa)) { this._wakeAt(h.until); continue; }

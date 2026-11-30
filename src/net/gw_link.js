@@ -366,7 +366,9 @@ export class GwLink {
     var recent = !!this._bridgeAt && now - this._bridgeAt < GW_RECENT_MS;
     var every = need ? GW_SEEK_MS : recent ? GW_SEEK_RECENT_MS : GW_SEEK_IDLE_MS;
     var since = this._seekAt || (need || recent ? 0 : this._realOffSince);
-    if (!this.bridges.size && now - since >= every) { this._seekAt = now; this._seekStrangers(nb, now); }
+    // 30-11 (puente5.js): a los que se acaban de conectar de paso se les pregunta en cuanto estén listos (antes, en esta primera búsqueda,
+    // la pregunta esperaba al latido de 15 s: el puente tardaba hasta 12 s más)
+    if (!this.bridges.size && now - since >= every) { this._seekAt = now; if (this._seekStrangers(nb, now)) this._askSoon(); }
   }
 
   // again: segunda vuelta tras un escaneo propio (sin nada que mandar no hay re-búsqueda de contactos que escanee)
@@ -402,7 +404,9 @@ export class GwLink {
   _askSoon() {
     // a los recién conectados se les pregunta en cuanto estén listos (el latido de net_link es cada 15 s)
     var self = this;
-    [2500, 6000].forEach(function(ms) { setTimeout(function() { if (!_disabled() && !self._realOpen() && self.bridges.size < GW_MAX) self.tick(); }, ms); });
+    // 30-11 (puente5.js): y otra vez justo al cumplirse la espera de GW_AFTER_MS (con red: 8 s por si vuelven los relés propios); sin ella,
+    // si los vecinos quedaban listos dentro de esos 8 s, la primera pregunta esperaba al latido de 15 s
+    [2500, 6000, GW_AFTER_MS + 500].forEach(function(ms) { setTimeout(function() { if (!_disabled() && !self._realOpen() && self.bridges.size < GW_MAX) self.tick(); }, ms); });
   }
   _chainNext() {
     if (_disabled() || this._realOpen() || this.bridges.size) { this._chainSince = 0; return; }
