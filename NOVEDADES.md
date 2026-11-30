@@ -19,16 +19,22 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Estando cerca, los textos salen por Bluetooth directo: no gastan datos de nadie. Si no llegan, siguen por internet.
+- El Bluetooth ya solo busca cuando hay algo por entregar, y deja de buscar al entregarlo: menos batería.
+- Al encender el Bluetooth, lo pendiente se busca al momento.
+- Bluetooth más estable con los teléfonos dormidos. Actualiza en los dos teléfonos.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3190 (30-11-2026)
 - Bluetooth rehecho por dentro: más estable con los teléfonos dormidos y sin cortes al abrir la app. Actualiza en los dos teléfonos.
 - Si un contacto se alejó, deja de llamarlo hasta volver a verlo: menos batería.
 - Las fotos ya no esperan detrás de un vídeo grande.
 - Arreglado: un vídeo que llegaba dos veces.
 - La foto del grupo se ve en grande al tocarla.
 - Sin internet, halla antes un teléfono cercano que le preste el suyo.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3181 (29-11-2026)
 - Primeros minutos más fáciles: una portada explica cada permiso.
