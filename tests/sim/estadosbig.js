@@ -113,6 +113,10 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   r.B_sin_adjunto_en_chat = !(await B.win.vaultLoadMessages(idA)).some((m) => m.attachmentType);
 
   // ===== 2. Sin internet: video de 700 KB → sale sin puntero; B lo pide por Bluetooth («sm») y le llega como «stmedia» =====
+  // 30-11: el cierre de cada relé llega un instante después y repone su reintento a ~2 s: los dos volvían solos a internet. Antes del
+  // paso 3 el Bluetooth regresaba antes que eso y el vídeo salía «sin puntero» de casualidad; ahora se mantienen sin internet de verdad
+  let sinNet = true;
+  setInterval(() => { if (sinNet) [A, B].forEach((p) => { try { p.win.bleInterface.net.relays.forEach((rl) => { if (!rl.ws) rl.retryAt = Date.now() + 9e6; }); } catch (e) {} }); }, 20);
   [A, B].forEach((p) => { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); });
   await sleep(500);
   radio.unblock(nA, nB);
@@ -137,6 +141,8 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   const vel = B.win.document.getElementById('estado-video');
   r.visor_muestra_video = !!vel && vel.getAttribute('src') === VID;
 
+  sinNet = false; [A, B].forEach((p) => { p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; }); p.win.bleInterface.net.tick(); }); // (como pasaba antes sin querer: el tramo 3 corre con internet)
+  await sleep(2500);
   // ===== 3. Diagnóstico 12-11 15:07 (Honor): una foto MEDIANA (84 KB) ya no va dentro del estado (antes: 434 trozos por contacto
   //     por Bluetooth): el estado lleva solo el aviso y la foto se pide al verla =====
   const MED = mk('image/jpeg', 84, 5);
@@ -148,6 +154,7 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   const it3 = (B.win.NEXO_statusesOf(idA) || []).find((x) => x.sid === s3);
   r.mediana_se_ve_al_pedirla = !!it3 && (await Promise.race([B.win.NEXO_statusMedia(idA, it3), sleep(90000).then(() => null)])) === MED;
   // ===== 4. (3062) Foto publicada SIN internet y lejos de B; luego internet sin Bluetooth: B la ve =====
+  sinNet = true;
   [A, B].forEach((p) => { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); });
   radio.block(nA, nB);
   r.A_sin_internet = await waitFor(() => !A.win.bleInterface.net.online(), 20000) !== null;
@@ -156,6 +163,7 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   const s4 = A.win.NEXO_addMyStatus('foto sin internet', FOTO4, 'image/jpeg');
   await sleep(3000);
   r.sin_internet_sin_puntero = !((A.win.NEXO_myStatuses().find((x) => x.sid === s4) || {}).ptr);
+  sinNet = false;
   [A, B].forEach((p) => { p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; }); p.win.bleInterface.net.tick(); });
   r.vuelve_internet = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet' && B.win.bleInterface.linkOf(idA) === 'internet', 90000) !== null;
   r.B_recibe_estado_4 = await waitFor(() => (B.win.NEXO_statusesOf(idA) || []).some((x) => x.sid === s4), 90000) !== null;
