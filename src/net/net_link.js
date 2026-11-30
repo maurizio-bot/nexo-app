@@ -41,6 +41,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
+var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 import { netRelays } from './net_relays.js';
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
@@ -126,6 +127,7 @@ export class NetLink {
         if (self._hiddenAt && Date.now() - self._hiddenAt >= RELAY_BG_PROBE_MS) self._probeRelays('al volver a la app');
         self._hiddenAt = 0;
         self._drainPending = true; // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés
+        self._backAt = Date.now(); // 30-11: margen al volver (ver «En línea / desconectado»)
         self.tick().then(function() { self._helloAll(true); });
       }
     });
@@ -230,6 +232,10 @@ export class NetLink {
     // En línea / desconectado
     self.peers.forEach(function(p, nx) {
       var up = now - (p.lastRx || 0) < UP_MS && (self.online() || !!p.torUp); // 3050: sin relés no está «en línea por internet»
+      // 30-11 (diag. S24 29-11 noche: al volver a la app todos «fuera de internet» y 1 s después «en línea»): con la app oculta el JS no
+      // oye a nadie y su último saludo queda viejo; al volver se les saluda y contestan en segundos. Durante BACK_GRACE_MS no se da por
+      // caído a quien estaba en línea si hay relés (sin relés sí: eso es real)
+      if (!up && p.up && self.online() && now - (self._backAt || 0) < BACK_GRACE_MS) up = true;
       // Pasó a Wi-Fi estando en línea: lo que esperaba (archivos) puede salir ya
       if (up && p.up && p.wifi && !p.wifiWas && self.wifi && self.ble && typeof self.ble._netUp === 'function') self.ble._netUp(nx);
       p.wifiWas = !!p.wifi;
