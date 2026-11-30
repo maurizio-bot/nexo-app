@@ -366,7 +366,10 @@ export var BLE_LINK_VIEW_METHODS = {
     // nativo: pasado el rato sin enlace, el deseo se retira y no hay reintentos por la memoria del nativo)
     var macs = self._linkMacs();
     self._linkPass.forEach(function(since, mac) {
-      if (now - since > PASS_WANT_MS && !macs.has(mac)) { self._linkPass.delete(mac); return; }
+      // 30-11 (passfar.js en la batería del paso 3): un intento que sigue CONECTANDO no es un enlace: antes contaba, el deseo no se
+      // retiraba nunca y el nativo volvía a llamar al instante tras cada intento fallido (3 llamadas seguidas a quien no conecta)
+      var e = macs.get(mac);
+      if (now - since > PASS_WANT_MS && (!e || e.state === 'CONECTANDO')) { self._linkPass.delete(mac); return; }
       out.push(self._linkWantOf('a:' + mac, LINK_PRIO.PASO, 'paso'));
     });
     return out;
