@@ -133,7 +133,9 @@ export const netRelays = {
     // RELAY_OFFLINE_RETRY_MS (sin red, el intento falla al instante y no gasta). Con otros relés abiertos, la pausa de siempre.
     if (!this._realOpenCount()) delay = Math.min(delay, RELAY_OFFLINE_RETRY_MS);
     if (own) delay = Math.min(delay, OWN_RETRY_MAX_MS);
-    r.retryAt = now + delay;
+    // 30-11: no se ACORTA una espera más larga puesta a propósito antes del cierre (el cierre de un socket llega después de pedirlo:
+    // pisaba la espera con la de siempre, ~2 s, y el relé volvía a abrirse solo; en las pruebas, 41 lo sufrían al cortar internet)
+    r.retryAt = Math.max(now + delay, r.retryAt > now ? r.retryAt : 0);
     r.backoff = Math.min(r.backoff * 2, own ? OWN_RETRY_MAX_MS : 120000);
     return delay;
   },

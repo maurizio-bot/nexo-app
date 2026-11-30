@@ -48,6 +48,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   - **Aquí NO pasan (con el código de la 3185 tampoco: es el contenedor):** `fotocalidad.js` (tramo internet) y `estadovideo.js`.
     Sin mirar aún: «3216 llamada en llamada» falló en la 2.ª batería (¿tiempos?).
   - **Dos baterías completas corridas** (paso 3 tal cual: 459 ✓ / 8 ✗; con arreglos + paso 5 + regla: 6 ✗, todos explicados arriba).
+- **30-11 mañana (Opus, ligeros, cada uno con su commit `[skip ci]` y su prueba):** parpadeo «fuera de internet» al volver
+  (`net_link.js`, margen 15 s; `volverlinea.js`); relé caído horas → 15 min y luego 30 min, y al volver la red se olvidan los fallos
+  (`NetBg.kt`); relés: «no quiero archivos» = política y la pausa de política se dobla hasta 7 días (damus/offchain.pub quedan para
+  escuchar; `politica_reles.js` + `RelayPolicy.kt` + vectores); el cierre de un relé ya no acorta una espera puesta (`net_relays.js`;
+  arregla de raíz las 41 pruebas que cortaban internet). Repetidos por dos caminos: ya lo cubren `redseguridad.js` (S3) y `repetidos.js`.
+  Aviso falso «sin confirmar por Bluetooth» (§6.6): NO se reproduce (un envío por internet no arma la red); hace falta el registro del diagnóstico.
 - **DESPUÉS de cerrar los dos ABIERTOS y subir la APK de los escalones 1+2 — ESCALÓN 3: reglas de escaneo (§3) + texto por Bluetooth (§4).**
   - Quién arranca escaneos hoy (todo esto se sustituye por el calendario): `ble_startup.js:51` y `:275` (al abrir),
     `ble_connections.js` `_startReconnectScanLoop` (re-búsqueda + presencia cada 15 s; lo llaman `_markPeerLost` y
