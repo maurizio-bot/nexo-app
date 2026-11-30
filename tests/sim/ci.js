@@ -7,6 +7,7 @@ const path = require('path');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
 const PARALLEL = Number(process.env.CI_PARALLEL) || 3;
+const RETRY_MAX = Number(process.env.CI_RETRY_MAX) || 8; // 30-11: pruebas que fallaron que se repiten solas al final (más = algo roto de verdad)
 
 const isTrue = (v) => v === true;
 const isEmpty = (v) => Array.isArray(v) && v.length === 0;
@@ -577,7 +578,20 @@ function runOne(sc) {
       results.push(r);
     }
   }));
-  const bad = results.filter((r) => r.fails.length);
+  let bad = results.filter((r) => r.fails.length);
+  // 30-11 (3186–3189 fallaron cada vez en una prueba de TIEMPOS distinta, con 3 pruebas a la vez en la máquina chica del CI): la que
+  // falla se repite SOLA al final. Si sola pasa, era la carga («inestable», se avisa y no frena la APK); si vuelve a fallar, es un fallo
+  // de verdad. Con muchas caídas a la vez no se repite nada (algo se rompió de verdad y repetir solo alarga el CI).
+  if (bad.length && bad.length <= RETRY_MAX) {
+    console.log('\n(repito sola cada prueba que falló: ' + bad.length + ')');
+    const still = [];
+    for (const r0 of bad) {
+      const r1 = await runOne(r0.sc);
+      if (r1.fails.length) { console.log('✗✗ ' + r0.sc.name + ': falla también sola'); still.push(r1); }
+      else console.log('≈ INESTABLE (pasa sola, falló con carga): ' + r0.sc.name + ' (' + r1.secs + ' s) · antes: ' + r0.fails.join('; '));
+    }
+    bad = still;
+  }
   for (const r of bad) console.log('\n--- ' + r.sc.name + ' (final de la salida) ---\n' + r.tail);
   // Registros de la app de las pruebas que fallaron (en GitHub no se pueden descargar desde todas partes)
   const fs = require('fs');
