@@ -19,6 +19,7 @@ import { _getBLEContacts } from './ble_helpers.js';
 import { stageBlob, fetchBlob, validatePointer, _bytesToB64, _b64ToBytes } from '../net/blob_mailbox.js';
 import { setChatWallpaperFor, ensureChatWallpaperFor, setGroupWpOffer } from './wallpaper.js';
 import { t } from './i18n.js';
+import { groupPhotoBigSet } from './group_photo_big.js'; // 30-11: la foto del grupo también en grande
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 
@@ -187,7 +188,7 @@ export var groupAdminMethods = {
     if (img && (!PH_RE.test(img) || img.length > PH_MAX)) return Promise.reject(new Error(t('grp_err_photo', 'Esa foto no sirve')));
     var self = this, ph = groupPhotoHash(img);
     if (ph === (this.state(gid).ph || '')) return Promise.resolve(this.state(gid));   // la misma foto: nada que cambiar
-    return this.change(gid, { ph: ph }, { notice: '👥 ' + (img ? t('grp_n_photo', 'Foto del grupo nueva') : t('grp_n_photo0', 'Se quitó la foto del grupo')), pi: img || undefined }).then(function(s) { self._photoPut(gid, ph, img); return s; });
+    return this.change(gid, { ph: ph }, { notice: '👥 ' + (img ? t('grp_n_photo', 'Foto del grupo nueva') : t('grp_n_photo0', 'Se quitó la foto del grupo')), pi: img || undefined }).then(function(s) { self._photoPut(gid, ph, img); groupPhotoBigSet(gid, img, ph); return s; });
   },
   // Salir con estado firmado (si soy el creador, el mando pasa al admin más antiguo y, si no hay, al miembro más antiguo)
   leaveSigned(gid, quiet, notice, rj) {

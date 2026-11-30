@@ -346,6 +346,7 @@ export const ackResume = {
       if (m.type === 'fenix') { if (self.ble && self.ble.fenix) self.ble.fenix.onFile(fileId, data, m, sender); return; }
       // 3032: la media grande de un ESTADO (la pidió este teléfono con «sm»): a estados.js, nunca al chat
       // 29-11: la foto de perfil en GRANDE de un contacto (la pidió este teléfono con «avg»): a avatar.js, nunca al chat
+      if (m.type === 'gavbig') { try { if (typeof window.NEXO_groupPhotoBigIn === 'function') window.NEXO_groupPhotoBigIn(sender, m, data); } catch (e) {} return; } // 30-11: foto del grupo en grande
       if (m.type === 'avbig') { try { if (typeof window.NEXO_avatarBigIn === 'function') window.NEXO_avatarBigIn(sender, m, data); } catch (e) {} return; }
       if (m.type === 'stmedia') { try { if (typeof window.NEXO_statusMediaIn === 'function') window.NEXO_statusMediaIn(sender, m, data); } catch (e) {} return; }
       if (self.ble && typeof self.ble._citaResolved === 'function') self.ble._citaResolved(fileId); // Fase D (2972): si había un marcador de cita, se cumplió
