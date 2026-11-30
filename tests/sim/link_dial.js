@@ -35,7 +35,6 @@ class LinkDial {
     this.hold = new Map();          // contacto → { until, why } (lo soltamos nosotros, o cedió el paso)
     this.redial = new Map();        // contacto → no antes de (tras una caída: los reintentos de muchos se reparten)
     this.elig = new Map();          // contacto → { at, r } desde cuándo se le podría llamar (el de NEXO ID mayor cede al menor)
-    this.connFail = new Map();      // contacto → cuándo falló la CONEXIÓN: no se le llama hasta verlo en un anuncio posterior (30-11)
     this.seenLast = new Map();      // contacto → último anuncio suyo que se ha mirado
     this.back = new Set();          // contactos que VOLVIERON (se dejó de verlos un rato y se les ve otra vez)
     this.drops = [];                // contactos que la app mandó soltar
@@ -68,16 +67,16 @@ class LinkDial {
   /** Lo que la máquina del enlace apunta de un enlace de ese contacto (LinkFsm `note`). */
   note(nx, mac, what, now) {
     const k = normNx(nx), prisa = this._hurry(k, now);
-    if (what === 'listo') { this.mem.alive(k, now); this.manual.delete(k); this.redial.delete(k); this.back.delete(k); this.connFail.delete(k); }
+    if (what === 'listo') { this.mem.alive(k, now); this.manual.delete(k); this.redial.delete(k); this.back.delete(k); }
     else if (what === 'caida') this.redial.set(k, now + Math.floor(this.azar() * CONF.T_REDIAL_MS));
     else if (what === 'medio_muerto' || what === 'sin_respuesta') this.mem.fail(k, 'medio_muerto', now, prisa);
     // «vida corta» (un enlace que VERIFICÓ y cae antes de 1 min) es radio o distancia, no un proceso congelado: cuenta como un fallo
     // más (espera creciente) pero NO congela. PORQUÉ: dos teléfonos en el borde del alcance se congelaban 10 min LOS DOS a la vez.
     else if (what === 'vida_corta') this.mem.fail(k, 'a_medias', now, prisa);
-    else { if (what === 'conexion' || !['conexion', 'sin_servicio', 'medio_muerto', 'vida_corta', 'a_medias', 'identidad'].includes(what)) this.connFail.set(k, now); this.mem.fail(k, what, now, prisa); }
+    else this.mem.fail(k, what, now, prisa);
     if (this.pending && this.pending.mac === normMac(mac)) this.pending = null;
   }
-  btOn() { this.mem.btOn(); this.hold.clear(); this.redial.clear(); this.elig.clear(); this.back.clear(); this.connFail.clear(); this.pending = null; }
+  btOn() { this.mem.btOn(); this.hold.clear(); this.redial.clear(); this.elig.clear(); this.back.clear(); this.pending = null; }
   memJson(now, wall) { return this.mem.toJson(now, wall); }
   memLoad(text, now, wall) { return this.mem.fromJson(text, now, wall); }
 
@@ -112,14 +111,14 @@ class LinkDial {
     if (this.pending) {
       const p = this.pending;
       if (v.links.some((l) => l.mac === p.mac)) this.pending = null;
-      else if (now - p.at >= CONF.T_DIAL_START_MS) { this.connFail.set(p.nx, now); this.mem.fail(p.nx, 'conexion', now, this._hurry(p.nx, now)); this.pending = null; }
+      else if (now - p.at >= CONF.T_DIAL_START_MS) { this.mem.fail(p.nx, 'conexion', now, this._hurry(p.nx, now)); this.pending = null; }
       else this._wakeAt(p.at + CONF.T_DIAL_START_MS);
     }
     // 1. plazos de los enlaces que abrí yo: un intento en el aire y la puesta en marcha
     for (const l of live) {
       if (l.role !== 'c' || !vivo(l)) continue;
       if (!l.connected) {
-        if (now - l.at >= CONF.T_CONNECT_MS) { this.connFail.set(l.nx, now); this.mem.fail(l.nx, 'conexion', now, this._hurry(l.nx, now)); cut(l.mac, 'conexion'); }
+        if (now - l.at >= CONF.T_CONNECT_MS) { this.mem.fail(l.nx, 'conexion', now, this._hurry(l.nx, now)); cut(l.mac, 'conexion'); }
         else this._wakeAt(l.at + CONF.T_CONNECT_MS);
       } else if (!l.setUp) {
         // conectó y nadie termina la puesta en marcha: con su servicio a la vista es «la radio acepta y su proceso no contesta»
@@ -183,7 +182,6 @@ class LinkDial {
       if (!mac) { this.elig.delete(nx); continue; }             // no está cerca: no se intenta
       if (macsUsadas.has(mac) || cutMacs.has(mac)) continue;     // esa dirección ya tiene un enlace (p. ej. uno sin dueño)
       const manual = this.manual.has(nx), prisa = manual || w.prio >= PENDIENTE;
-      if (c) { const cf = this.connFail.get(nx); if (cf != null) { if (c.seenAt <= cf) continue; else this.connFail.delete(nx); } } // falló la conexión: hasta verlo de nuevo (también con gesto del usuario)
       if (!manual) {
         const h = this.hold.get(nx);
         if (h && h.until > now && !(h.why === 'cede' && prisa)) { this._wakeAt(h.until); continue; }

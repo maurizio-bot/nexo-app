@@ -21,31 +21,34 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 madrugada, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **30-11 madrugada México (Fable) — EMPEZAR AQUÍ. Manda `docs/DECISIONES_30-11.md`** (dueño 29/30-11: escalones, pruebas al mínimo
-  útil, reglas de escaneo, caminos). Rama de trabajo: `ccr-52985b3d-k98rfa` (contiene todo lo anterior).
-  **ESCALONES 1 y 2 HECHOS Y SUBIDOS JUNTOS → APK «ESTADO_APK»** (pasos 2, 3 y 5 de Bluetooth + vídeo doble). Se juntaron en UNA
-  APK porque el dueño dormía y solo va a instalar la última: una batería y un CI en vez de dos (~3 h ahorradas); cada cosa va en su commit.
-  - **Verificación del paso 3** (lo que el ayudante dejó sin comprobar): tipos 0, JVM en verde, batería completa. Fallos de la PRUEBA
-    (arreglados): guarda de capas (contaba lo abierto 60 ms después), `blobdup`/`blobe2e` (B volvía solo a internet a los 2 s), S8 de
-    `lpvida` (medía los cortes por «repetido»). **Fallos REALES del paso 3 (arreglados):** (1) el deseo de una conexión de paso no se
-    retiraba si seguía «conectando»: el nativo rellamaba sin parar a un NEXO que no conecta (`ble_link_view.js`, `passfar.js`);
-    (2) a un contacto que se alejó se le llamaba a ciegas 2 min (12 s por intento) y los puentes de Jump no entraban: regla nueva en
-    `LinkDial` (Kotlin + gemelo + vectores): **tras fallar la CONEXIÓN no se le llama hasta verlo en un anuncio posterior**, tampoco
-    por un gesto del usuario; (3) el puente a internet pregunta a los NEXO de paso en cuanto quedan listos (`gw_link.js`; venía de
-    antes: `puente5.js` de 53–143 s a ~23 s).
-  - **PASO 5 HECHO (sin mudar la fontanería):** con la app CERRADA sigue la misma máquina del enlace (fuera `outDial.pick` del plugin;
-    solo calla la instancia `retired`) y **al abrir la app se ADOPTAN los enlaces de cliente listos** en vez de cerrarlos:
-    `RelayGattCallback` (el objeto de avisos viejo pasa cada aviso al nuevo), `adoptClientLink`/`adoptClientLinksFrom` (PluginGatt.kt),
-    `SinAppLinks.handOver` + `BleSinApp.handToApp` (los del servicio sin la app). Prueba `clientesigue.js` (contraprueba `--kpaso3`).
-    **NO hecho del paso 5:** `BleSinApp` (servicio sin la app) NO corre la máquina `LinkHost`: sigue llamando con `OutboxDial` y su
-    propio cliente; sus enlaces listos sí se adoptan al abrir. Queda para el paso 6 si estorba.
-    **NO probado en teléfono (Kotlin solo con tipos y JVM): la adopción.** Si algo falla se verá al abrir la app con un contacto
-    cerca: enlace «listo» que no manda (lo cortaría la prueba de vida en ≤ 30 s, «medio muerto») o desconexión al abrir.
-  - **Vídeo que salía DOS veces (§6.1): arreglado** (`main_chats.js`: el HD que llega como mensaje mejora la burbuja de su previa;
-    `hddoble.js`). Diagnósticos del 29-11 noche apuntados en `nexo-private/diagnosticos/diagnosticos.json`.
-  - **Aquí NO pasan (y con el código de la 3185 tampoco: es el contenedor, Chromium no alcanza los relés simulados):**
-    `fotocalidad.js` (tramo internet) y `estadovideo.js`. En el CI de GitHub sí corren.
-- **SIGUE — ESCALÓN 3 (sesión nueva, un tema): reglas de escaneo (§3) + texto por Bluetooth (§4) → batería → APK.**
+- **30-11 ~03:30 México (Fable) — EMPEZAR AQUÍ. Manda `docs/DECISIONES_30-11.md`.** Rama de trabajo: `ccr-52985b3d-k98rfa`.
+  **NO SE SUBIÓ APK: la verificación del paso 3 encontró dos fallos REALES sin cerrar** (regla del dueño: nada a medias; sigue
+  valiendo la APK 3185). Todo lo hecho está en la rama, cada cosa en su commit `[skip ci]`.
+  - **ABIERTO 1 — «tormenta de repetidos» (`resumeciego.js`, falla ~1 de cada 2 corridas; en la batería pasaba de suerte):** A y B
+    enlazados, la app de B DORMIDA (`setFrozen`, su nativo vivo) y A con el NEXO ID menor. A abre su enlace de cliente con B; B no
+    lo cuenta como enlace de A y, pasado `T_YIELD`, llama él; A corta esa llamada por «repetido»; B vuelve a llamar cada 5–10 s sin
+    fin y los textos de A no llegan ni 90 s después de despertar B. Es el caso del Vivo/tablet. Visto: el nativo de B recibe la
+    pregunta `lp` de A con `prueba=SIN_CLAVE` (B con 0 claves de pareja en su nativo en esa prueba); probé a contar esa pregunta
+    como identificación (`LinkHost.lpRx`) y NO bastó: B siguió llamando → la causa está en otro sitio (¿`lpIn` identifica la dirección
+    de conexión `aa81` y el deseo/visto es por la de anuncio `aa01`?, ¿el corte «suelta» de la app sobre un enlace que pidió «de
+    paso»?). Reproducir: `NEXO_SIM_LINKLOG=1 node resumeciego.js builds/wip` varias veces (4 en paralelo) y mirar `[LINK A/B]`.
+  - **ABIERTO 2 — llamadas a ciegas (`puente5.js`: 41–113 s, tope 40):** a un contacto que se alejó se le llama mientras conste
+    «cerca» (2 min desde su último anuncio), 12 s por intento, y con una sola llamada en el aire los puentes de Jump no entran.
+    Arreglo probado: regla en `LinkDial` «tras fallar la CONEXIÓN no se le llama hasta verlo en un anuncio posterior» (commits
+    `3cda483` y `81192c7`, Kotlin + gemelo + vectores; `puente5` baja a ~23 s). **Retirada** porque al dejar libre la única llamada
+    en el aire hace salir SIEMPRE el ABIERTO 1 (antes lo tapaban esas llamadas a ciegas). Orden: cerrar el 1, volver a poner la regla.
+  - **Hecho y comprobado (se queda):** paso 5 (app cerrada = misma máquina; al abrir la app se ADOPTAN los enlaces de cliente listos:
+    `RelayGattCallback`, `adoptClientLink(sFrom)`, `SinAppLinks.handOver`; `clientesigue.js` con contraprueba; NO hecho: `BleSinApp` no
+    corre `LinkHost`; la adopción NO está probada en teléfono); el deseo de paso que no se retiraba (`ble_link_view.js`, `passfar.js`);
+    el puente pregunta a los NEXO de paso en cuanto quedan listos (`gw_link.js`); vídeo que salía DOS veces (`main_chats.js`,
+    `hddoble.js`); `NOVEDADES.md` escrito; diagnósticos del 29-11 apuntados en el privado.
+  - **Pruebas que fallaban por la propia prueba (arregladas):** guarda de capas; `blobdup`, `blobe2e` y `estadosbig` (tras
+    `_closeAll()` el cierre de cada relé repone su reintento a ~2 s y el teléfono vuelve solo a internet: **41 pruebas usan ese
+    patrón** y pueden fallar por tiempos; arreglo general posible: que el cierre no acorte una espera más larga ya puesta); S8 de `lpvida`.
+  - **Aquí NO pasan (con el código de la 3185 tampoco: es el contenedor):** `fotocalidad.js` (tramo internet) y `estadovideo.js`.
+    Sin mirar aún: «3216 llamada en llamada» falló en la 2.ª batería (¿tiempos?).
+  - **Dos baterías completas corridas** (paso 3 tal cual: 459 ✓ / 8 ✗; con arreglos + paso 5 + regla: 6 ✗, todos explicados arriba).
+- **DESPUÉS de cerrar los dos ABIERTOS y subir la APK de los escalones 1+2 — ESCALÓN 3: reglas de escaneo (§3) + texto por Bluetooth (§4).**
   - Quién arranca escaneos hoy (todo esto se sustituye por el calendario): `ble_startup.js:51` y `:275` (al abrir),
     `ble_connections.js` `_startReconnectScanLoop` (re-búsqueda + presencia cada 15 s; lo llaman `_markPeerLost` y
     `_startPresenceSearch`), `ble_conn_scan.js:141`, `ble_messages.js:37`, `ble_camera_pause.js:86`, `main.js` `_autoScan`,
@@ -54,8 +57,8 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
     cualquier camino; reinicios: mensaje nuevo, abrir su chat, falla de un envío a él, cambio de red ≤ 1 cada 5 min) + UN temporizador
     en `ble_connections.js` en lugar del bucle. Entradas: primer mensaje de una plática (≥ 15 min sin hablar o tras cambio de red) →
     internet Y escaneo a la vez; falla = sin red o sin ✓✓ DEL OTRO (el ✓ del relé no cuenta).
-  - **OJO 1:** con la regla nueva de `LinkDial`, tras un fallo de conexión solo se vuelve a llamar al verlo en un escaneo: el
-    calendario es quien lo trae de vuelta. **OJO 2:** muchas pruebas de la batería dan por hecha la re-búsqueda automática (se fue y
+  - **OJO 1:** con la regla de `LinkDial` (cuando vuelva), tras un fallo de conexión solo se vuelve a llamar al verlo en un escaneo:
+    el calendario es quien lo trae de vuelta. **OJO 2:** muchas pruebas de la batería dan por hecha la re-búsqueda automática (se fue y
     volvió sin mensajes): habrá que adaptarlas (abrir el chat o mandar). VERIFICAR que el receptor descarta por id un texto que llega
     por dos caminos (§3.3).
   - Texto por Bluetooth con enlace LISTO verificado (§4.2) y, si no hay ✓✓, a internet: revisar y meter `6dc5c341` (rama `ccr-cca1a24c-2c3nqi`).
@@ -63,7 +66,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   **Mejora pendiente de la máquina (vista en S8):** si llega un enlace «repetido» del contacto mientras el nuestro consta listo y
   callado, preguntar YA por el viejo (hoy se corta el nuevo hasta 4 veces y el viejo cae a los ~24 s por la prueba de vida).
   Desvíos del paso 3 aún por confirmar con el dueño: nota «HECHO» del paso 3 en `docs/PLAN_BLUETOOTH_28-11.md`.
-- **PRUEBAS PARA EL DUEÑO (APK nueva en LOS DOS teléfonos; Bluetooth, sin Wi-Fi ni datos salvo donde se dice):**
+- **PRUEBAS PARA EL DUEÑO (cuando salga la APK; en LOS DOS teléfonos; Bluetooth, sin Wi-Fi ni datos salvo donde se dice):**
   (1) Juntos: un texto y una foto en cada sentido, ✓✓. (2) Cierra del todo la app de uno, espera 1 min y ábrela: el contacto sale
   conectado al momento y un texto sale sin esperar (antes se cortaba al abrir). (3) Aléjate hasta perder el Bluetooth 2 min y vuelve,
   abre su chat: reconecta en ≤ 30 s. (4) Apaga y prende el Bluetooth de uno: se ven de nuevo y el pendiente llega. (5) Con internet:
