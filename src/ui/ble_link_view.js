@@ -39,6 +39,7 @@ var LOST_NOTE_MS = 5000;  // cuánto vale el motivo de una pérdida para el repa
 var WANT_GROUP_MS = 300;       // los cambios de deseos se juntan este rato antes de cruzar al nativo
 var WANT_REFRESH_MS = 120000;  // sin cambios se repite la lista cada 2 min (el nativo olvida los deseos de una app que lleva 10 min callada)
 var WANT_EXTRA_MS = 120000;    // un deseo suelto (solicitud a quien aún no es contacto) vale este rato
+var PASS_WANT_MS = 10000;      // una conexión de paso se pide este rato (menos que lo que tarda un intento en darse por fallido): UN intento por petición
 var SEEN_TELL_MS = 1000;       // «lo vi» al nativo, como mucho una vez por segundo y dirección
 var ALIVE_TELL_MS = 30000;     // «se le oyó por otro camino», como mucho cada 30 s por contacto
 var LINK_PEND_MAX_MS = 30 * 60000; // 3284: lo mandado en esta sesión cuenta como «esperando» hasta 30 min sin confirmar
@@ -361,7 +362,13 @@ export var BLE_LINK_VIEW_METHODS = {
       if (!seen[nx]) { seen[nx] = 1; out.push(self._linkWantOf(nx, e.prio, e.why)); }
     });
     // conexiones de paso que pide el puente (Jump, «quién es»): por dirección
-    self._linkPass.forEach(function(since, mac) { out.push(self._linkWantOf('a:' + mac, LINK_PRIO.PASO, 'paso')); });
+    // (3024: el puente decide cada cuánto reintenta un NEXO que no conecta —1, 2, 4… min—; cada petición suya vale UN intento del
+    // nativo: pasado el rato sin enlace, el deseo se retira y no hay reintentos por la memoria del nativo)
+    var macs = self._linkMacs();
+    self._linkPass.forEach(function(since, mac) {
+      if (now - since > PASS_WANT_MS && !macs.has(mac)) { self._linkPass.delete(mac); return; }
+      out.push(self._linkWantOf('a:' + mac, LINK_PRIO.PASO, 'paso'));
+    });
     return out;
   },
 
@@ -397,9 +404,12 @@ export var BLE_LINK_VIEW_METHODS = {
   /** El puente pide (o deja de pedir) una conexión de paso con esa dirección. */
   _linkPassWant(deviceId) {
     var mac = _normMac(deviceId);
-    if (!/^[0-9a-f]{12}$/.test(mac) || this._linkPass.has(mac)) return;
+    if (!/^[0-9a-f]{12}$/.test(mac)) return;
+    var self = this, nuevo = !this._linkPass.has(mac) || !this._linkMacs().has(mac);
+    if (!nuevo) return;
     this._linkPass.set(mac, Date.now());
     this._linkWantsSoon(0);
+    setTimeout(function() { try { self._linkWantsSoon(0); } catch (e) {} }, PASS_WANT_MS + 100); // si no enlazó, el deseo se retira a su hora
   },
   _linkPassDrop(deviceId, why) {
     var mac = _normMac(deviceId);
@@ -407,7 +417,7 @@ export var BLE_LINK_VIEW_METHODS = {
     var had = this._linkPass.delete(mac);
     // se suelta solo si para el nativo sigue siendo una conexión sin dueño: si resultó ser de un contacto, es SU enlace y lo
     // llevan las reglas de siempre (un enlace por contacto, tope)
-    this.dropLink('a:' + mac, why || 'de paso sin uso');
+    this.dropLink('a:' + mac, why || 'sin_uso');
     if (had) this._linkWantsSoon();
   },
   /** Soltar a un contacto («nx…») o una conexión sin dueño («a:<dirección>»): el nativo corta sus dos papeles; no es un fallo. */

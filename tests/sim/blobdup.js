@@ -106,11 +106,11 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   const recs0 = await A.win.vaultGetPendingOutgoingTransfers(idB);
   r.registro_guardado = (recs0 || []).some((t) => t.transferId === msgId);
   // B vuelve por Bluetooth (sin internet) y A reanuda lo guardado
+  const logs0 = logs.length; // (desde aquí: al volver el enlace la app reanuda sola lo guardado, a veces antes de que la prueba lo pida)
   radio.unblock(nA, nB);
   try { A.win.bleInterface.openChat(idB); } catch (e) {}
   r.bt_de_nuevo = await waitFor(() => !!A.win.bleInterface._bleReadyFor(idB), 45000) !== null;
   if (!r.bt_de_nuevo) { A.win.bleInterface.togglePanel(); await addFound(A, 'B'); A.win.bleInterface.togglePanel(); r.bt_de_nuevo = await waitFor(() => !!A.win.bleInterface._bleReadyFor(idB), 45000) !== null; }
-  const logs0 = logs.length;
   ackA()._resumeScanAt = 0; ackA().resumeOutgoingTransfers();
   await sleep(6000);
   const nuevos = logs.slice(logs0).filter((l) => /\[A\]/.test(l) && l.indexOf(msgId) >= 0);

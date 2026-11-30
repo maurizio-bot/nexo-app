@@ -33,7 +33,7 @@ export function anonIdentified(rel, deviceId, nx, wasProbe) {
   rel._closedT.set(m, Date.now()); if (rel._closedT.size > 100) rel._closedT.delete(rel._closedT.keys().next().value);
   if (rel.probeMacs) rel.probeMacs.delete(m);
   console.log('[JUMP] El NEXO de paso era ' + nx + ', ya enlazado por otra dirección: cierro esta conexión');
-  if (rel.ble) rel.ble._linkPassDrop(deviceId, 'era un contacto ya enlazado por otra dirección');
+  if (rel.ble) rel.ble._linkPassDrop(deviceId, 'repetido');
   return true;
 }
 

@@ -265,7 +265,7 @@ class NativePhone {
     if (nx) {
       this._linkDialNx.set(mac, nx);
       // con la app oculta y algo suyo en la bandeja nativa: al quedar listo, lo pendiente sale ya por él (Kotlin outboxDialed)
-      if ((this.appActive === false || this.jsFrozen) && this._outboxWanting().has(nx)) (this._outDialNx = this._outDialNx || new Map()).set(mac, nx);
+      if ((this.appActive === false || this.jsFrozen) && this._outboxWanting().has(nx)) { (this._outDialNx = this._outDialNx || new Map()).set(mac, nx); this.stats.outboxDials = (this.stats.outboxDials || 0) + 1; } // (la llamada es de la máquina, pedida por la bandeja)
     } else this._linkDialNx.delete(mac);
     this._dial(mac, null, mac);
     this._linkSyncSoon();

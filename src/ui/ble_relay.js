@@ -713,7 +713,7 @@ export class BleRelay {
       self._closedT = self._closedT || new Map();
       self._closedT.set(_mac(t.deviceId), now); if (self._closedT.size > 100) self._closedT.delete(self._closedT.keys().next().value);
       console.log('[JUMP] Cierro conexión de paso con ' + nx + ' (sin uso)');
-      if (self.ble) self.ble._linkPassDrop(t.deviceId, 'de paso sin uso');
+      if (self.ble) self.ble._linkPassDrop(t.deviceId, 'sin_uso');
     });
   }
 
@@ -729,7 +729,7 @@ export class BleRelay {
     self._closedT = self._closedT || new Map();
     self._closedT.set(_mac(t.deviceId), Date.now()); if (self._closedT.size > 100) self._closedT.delete(self._closedT.keys().next().value);
     console.log('[JUMP] Cierro conexión de paso con ' + nx + (why ? ' (' + why + ')' : ''));
-    if (self.ble) self.ble._linkPassDrop(t.deviceId, why || 'de paso sin uso');
+    if (self.ble) self.ble._linkPassDrop(t.deviceId, why || 'sin_uso');
     return true;
   }
 

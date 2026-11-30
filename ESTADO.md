@@ -27,7 +27,13 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   pasos y la batería completa). **APK de los pasos 0+1 = 3185 (CI verde, lista en NEXOCHAT).**
   - **PASO 2 HECHO (29-11 tarde):** la prueba de vida del enlace es del NATIVO (`lp`/`lpa` firmadas, `LinkLp.kt`) y «listo» es
     VERIFICADO (`LinkFsm`: callado 15 s → pregunta; 2 sin oír nada → corta los dos papeles con motivo). Detalle: nota «HECHO» del paso 2.
-  - **PASO 3 HECHO (29-11 noche; commits `[skip ci]`): UN reconector, en el nativo; la app ya no conecta ni corta.** Puro:
+  - **⚠ AL EMPEZAR (30-11): el paso 3 está PROGRAMADO pero SIN VERIFICAR.** El ayudante se cortó por el límite a mitad de las
+    comprobaciones: «JVMTOTAL» y «LOTE2» de abajo son marcas sin llenar (nadie corrió la JVM entera ni el lote de `ci.js` tras los
+    últimos cambios) y sus últimos cambios (7 archivos: `ble_camera_pause`, `ble_link_view`, `ble_relay`, `ble_relay_anon`, `blobdup`,
+    `ci.js`, `native_mock`) se guardaron sin revisar. PRIMERO: `tests/sim/build.sh wip`, tipos (`tests/kotlin-android`), `gradle test`
+    en `tests/kotlin`, los vectores y los escenarios de Bluetooth de `ci.js`; arreglar lo que falle; luego la segunda lectura del Kotlin
+    y recién entonces el paso 4. Contenedor nuevo: repetir `npm ci` (raíz y `tests/sim`), el enlace de Chromium y `~/.gradle/init.d/repos.gradle`.
+  - **PASO 3 PROGRAMADO (29-11 noche; commits `[skip ci]`): UN reconector, en el nativo; la app ya no conecta ni corta.** Puro:
     `LinkDial.kt` (quién llama, cuándo, a quién se corta) + `LinkCore.kt` (`LinkFsm` + `LinkDial`), con `LinkMemory` (fallos, espera con
     azar, CONGELADO 10/20/40/60 min) y `LinkCap` (tope 6 / 4 por cercanía); gemelos `link_dial.js`/`link_core.js`, vectores
     `tests/vectores/link_dial.json`. App: `ble_link_view.js` manda la lista ENTERA de deseos (`setLinkWants`), suelta (`dropLink`) y

@@ -74,7 +74,7 @@ export const BLE_CAMERA_METHODS = {
       return new Promise(function(resolve) {
         setTimeout(function() {
           // paso 3: se vuelve a querer a quien estaba enlazado, «a mano» (un intento ya, sin esperar el rato de «lo soltamos nosotros»)
-          if (d.deviceUUID) self._wantLink(d.deviceUUID, { manual: true, why: 'vuelta de la cámara' });
+          if (d.deviceUUID) self._wantLink(d.deviceUUID, { manual: true, why: 'camara' });
           resolve();
         }, 300 + Math.random() * 400);
       });
