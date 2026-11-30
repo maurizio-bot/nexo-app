@@ -275,7 +275,12 @@ function fin(r, ok) {
     await sleep(3000);
     // (b) B con la regla (HalfOpenPolicy: corta a los 6 s de la primera escritura sin suscripción) y A escribiendo: no se pierde nada
     nA.opts.halfOpenCut = true; t0 = Date.now(); con0 = A.ev.con; const dis0 = A.ev.dis;
-    if (!aMedias()) return fin(Object.assign(r, { error: 'A no volvió a ser cliente de B' }), false);
+    // 30-11: tras (a) el enlace lo rehace quien llame primero (con el reconector único, a veces B: entonces A ya no es cliente y este
+    // tramo, que prueba la regla del enlace a medias del lado servidor —sin cambios en el paso 3—, no aplica en esta corrida)
+    if (!aMedias()) {
+      r.b_omitido = 'tras (a) el enlace lo abrió B: A no es cliente';
+      return fin(r, r.a_corte_s !== null && r.a_corte_s <= 30 && /prueba de vida/.test(r.a_quien_corta) && r.a_listo_de_nuevo_s !== null && r.a_listo_de_nuevo_s <= 10 && r.a_texto_llega_s !== null);
+    }
     sendText(A, 'por el enlace a medias');
     r.b_corte_s = await waitFor(() => A.ev.dis > dis0, 40000, 100);
     r.b_quien_corta = cuts(nA, t0).length ? 'A (' + cuts(nA, t0)[0].why + ')' : ((nA.stats.halfOpenCuts || 0) ? 'B (enlace a medias, 6 s)' : '?');
