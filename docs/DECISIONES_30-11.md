@@ -47,14 +47,15 @@ Ojo Wi-Fi Direct: en muchos teléfonos tumba la Wi-Fi normal mientras dura; grup
 ## 5. Plan de producto del dueño «Proof of Reliability» (pasado en la plática; se adopta con ajustes)
 Base ligera con lo que ya existe; etapas 1–4 juntas guiadas por la lista P0; tortura con los teléfonos reales; EDC = prueba de
 densidad, no lanzamiento. PENDIENTE del dueño: qué se congela (foto de grupo grande, donaciones, videollamadas). Nombre: **Nexbeat**
-(confirmar la grafía con el dueño: escribió «Nextbeat»). Guardar el plan en `nexo-private/negocio/` cuando lo confirme.
+(confirmado por el dueño 30-11). Guardar el plan en `nexo-private/negocio/` cuando lo confirme.
 
 ## 6. Diagnósticos 29-11 noche (S23 nx1e50c95d, S24 nx1n36c283, build 3185)
 1. **Vídeo de TikTok que salió DOS veces (S23 → S24), causa CONFIRMADA en el código:** el HD (`msg…qmdvt_hd`, 2750 KB) fue por el
    buzón de archivos. El receptor solo aplica la mejora a HD en `nexo:ble:fileComplete` (`main_chats.js:306`); el buzón entrega el
    archivo como mensaje de chat normal (`ble_blobs.js` `_blobComplete` → `_handlePayload`), que no mira `meta.hdFor` → burbuja nueva.
    Arreglo: en `_blobComplete`, si `meta.hdFor`, llamar a la mejora (`_applyHdUpgrade`) en vez de crear mensaje (y confirmar). Prueba:
-   un escenario de vídeo con HD por el buzón → una sola burbuja.
+   un escenario de vídeo con HD por el buzón → una sola burbuja. **Dueño 30-11:** la 1.ª burbuja (previa) se ve mal y la 2.ª (HD)
+   bien y a pantalla completa → confirma que la 2.ª es el HD sin juntar; la que debe quedar es la HD, en el lugar de la previa.
 2. Foto de 291 KB tardó 59 s (4,9 KB/s): salió detrás del HD con el cupo de relés «uno cada 2 s». Lo chico debe adelantar a lo grande.
 3. relay.damus.io: castigos repetidos (S24: 23/359 OK, 50 castigos en 24 h) y «files on nostr is dumb»: lo pesado a damus debe
    apagarse para siempre, no 10 min. offchain.pub «not in web of trust» ×3: pasarlo a solo escucha fijo.
