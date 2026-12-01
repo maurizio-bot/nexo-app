@@ -21,6 +21,9 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~06:10 México:** diag. S24 05:38 (3193): fallo de la app ARREGLADO sin subir (`[skip ci]`, va en la próxima APK): un sobre sin
+  respuesta reconectaba TODOS los relés abiertos, también snort (solo escucha, sano) cada ~13 s → `net_publish.js` solo los que recibieron
+  el sobre; prueba `silenciorele.js` en ci.js. El vivo Y (3193) no contesta por ningún camino: app dormida por el sistema; pedir SU diagnóstico.
 - **01-12 ~06:00:** dueño «la guía no cambia de idioma»: 141 textos (welcome_*, pri_*, about_*, «Agregar») estaban en español en it/en/pt/fr
   (se aplicó a la app la regla «solo español» de NOVEDADES); traducidos, prueba `guiaidioma.js`. Va en la misma APK (se canceló el CI de
   62ab925 a los 4 min para meterla). Diagnóstico S23 05:06 (congelado con el Honor, build ?): externo, apuntado.

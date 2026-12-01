@@ -430,8 +430,12 @@ export const netPublish = {
       // conexión (fuga lenta).
       var cleanup = function() { open.forEach(function(r) { r.waits.delete(ev.id); }); };
       var tSent = Date.now(), early = null;
+      // 01-12 (diagnóstico S24 05:38): solo se dan por muertos los relés a los que SE MANDÓ este sobre. Antes se miraban todos los
+      // abiertos y un relé de solo escucha sano (snort, 390/390) callado 12 s —normal: no le llega nada nuevo— se reconectaba cada
+      // ~13 s junto al que sí falló: 43 de 47 KB bajados de él eran repetidos y la presencia de todos se caía a la vez.
+      var sentTo = open.map(function(r) { return r.url; });
       // 3011: sin respuesta de NINGÚN relé → los que no dijeron nada desde el envío están muertos: se reconectan (el reintento va por una conexión nueva)
-      var timer = setTimeout(function() { if (!done) { done = true; clearTimeout(early); cleanup(); self._dropSilent(tSent, 'sin respuesta a un envío', only); reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' })); } }, 12000);
+      var timer = setTimeout(function() { if (!done) { done = true; clearTimeout(early); cleanup(); self._dropSilent(tSent, 'sin respuesta a un envío', sentTo); reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' })); } }, 12000);
       // 3174 (dueño 17-11, diagnóstico S24 19:49:38: datos móviles trabados, «Texto entregado en 14085 ms»): si en SEND_SILENT_MS no
       // dijo NADA ningún relé (ni su OK ni otra cosa) se les pregunta lo mínimo; si tampoco contestan, el problema es la conexión
       // del teléfono: se reconectan ya (≈5 s, antes 12) y el envío se reintenta por las conexiones nuevas. Con que uno conteste algo
@@ -441,7 +445,7 @@ export const netPublish = {
         self._sendProbe(open, tSent, function(alive) {
           if (done || alive) return;
           done = true; clearTimeout(timer); cleanup();
-          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', only);
+          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', sentTo);
           reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
         });
       }, SEND_SILENT_MS);
