@@ -2,6 +2,8 @@
 //  V1  un teléfono que ya sabe que hay una versión más nueva (actualizador) no manda diagnósticos automáticos ni el resumen diario;
 //      con la última versión sí (contraprueba 3109: manda);
 //  V2  el teléfono del desarrollador NO guarda los que llegan de una build anterior a la suya (sí la misma, una más nueva o sin número);
+//  V4  (01-12, plan de transporte §5) un síntoma que nombra a un contacto con build MÁS VIEJA que la mía no se manda (se anota
+//      aquí); con la misma build, sí.
 //  V3  el lector del canal directo (tools/diag_reader.cjs) toma la última build de NOVEDADES.md y deja fuera las anteriores.
 // Uso: node diagviejo.js [dir_build]
 'use strict';
@@ -36,6 +38,13 @@ const { importSrc } = require('./srcmod');
   m.autoDiagReceived('nx1905c1ee', d('', 5));
   r.V2_buenas = m.autoDiagInbox().length;
   const v2 = r.V2_viejas_fuera === 0 && r.V2_buenas === 3;
+  // V4: síntoma de un contacto con build vieja
+  const ds = await importSrc('ui/diag_state.js');
+  ds.diagNotePeerBuild('nx0viejo01', '3100'); ds.diagNotePeerBuild('nx0nuevo01', '3110');
+  mem['nexo_autodiag_state'] = '{}';
+  r.V4_contacto_viejo = m.autoDiagReport('zombi', 'nx0viejo01 enlace');
+  r.V4_contacto_igual = m.autoDiagReport('zombi', 'nx0nuevo01 enlace');
+  const v4 = r.V4_contacto_viejo === 'contacto_viejo' && r.V4_contacto_igual !== 'contacto_viejo';
   // V3: lector del canal directo
   let v3 = false;
   try {
@@ -46,7 +55,7 @@ const { importSrc } = require('./srcmod');
     r.V3_quedan = rd.onlyLatest(list, r.V3_ultima).map((e) => e.build || '?');
     v3 = r.V3_ultima === 3109 && r.V3_quedan.join(',') === '3109,3110,?';
   } catch (e) { r.V3_error = String(e && e.message).slice(0, 120); }
-  r.resultado = v1 && v2 && v3 ? 'OK' : 'FALLO';
+  r.resultado = v1 && v2 && v3 && v4 ? 'OK' : 'FALLO';
   console.log('DIAGVIEJO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('DIAGVIEJO ' + JSON.stringify({ prueba: 'diagviejo', error: String(e && e.stack || e).slice(0, 500), resultado: 'FALLO' })); process.exit(1); });

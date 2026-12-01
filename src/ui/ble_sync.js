@@ -194,6 +194,12 @@ export const ackSync = {
     send.sort(function(a, b) { return a.ts - b.ts; });
     send = send.slice(0, MAX_RESEND);
     console.log('[SYNC] ' + nx + ': ' + dayList.length + ' día(s) distintos; le reenvío ' + send.length + ' mío(s) que le faltan; me faltan ' + want + ' suyo(s)');
+    // Diagnóstico de transporte (01-12, diag_cuadre.js): lo mío que tenía ✓✓ y el otro ya no tiene es una PÉRDIDA comprobada
+    try {
+      var lostIds = send.filter(function(x) { return x.m && (x.m.status === 'delivered' || x.m.status === 'read'); }).map(function(x) { return x.id; });
+      var dv = String(deviceId || ''), via = /^net:/.test(dv) ? 'internet' : /^lan:/.test(dv) ? 'wifi' : /^wd:/.test(dv) ? 'wifi-direct' : dv ? 'bluetooth' : '?';
+      if (typeof window !== 'undefined' && typeof window.NEXO_cuadreSync === 'function') window.NEXO_cuadreSync(nx, lostIds.length, want, via, lostIds);
+    } catch (eC) {}
     var i = 0;
     var next = function() {
       if (i >= send.length) return;

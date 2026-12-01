@@ -8,6 +8,8 @@ import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal } from './group_call.js';
 import { vaultEarlyTombstoned } from '../vault/vault_early_acts.js';
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js';
+// 01-12 (cuadre de transporte, diag_cuadre.js): por qué camino llegó (el prefijo del deviceId)
+function _rxVia(dev) { var d = String(dev || ''); return /^net:/.test(d) ? 'internet' : /^lan:/.test(d) ? 'wifi' : /^wd:/.test(d) ? 'wifi-direct' : d ? 'bluetooth' : '?'; }
 // 3069: ¿texto cifrado del protocolo 2 en una sesión ya hecha? (cabecera de 3 campos: no es un primer mensaje X3DH)
 function _e2Established(packed) {
   if (typeof packed !== 'string' || packed.indexOf('E2:') !== 0) return false;
@@ -483,6 +485,7 @@ export const BLE_RECEIVE_METHODS = {
         if (messageId && self._receivedMessageIds.has(messageId) && !isControl && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId); // S1
         if (messageId && self._receivedMessageIds.has(messageId)) {
           if (!isControl && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra);
+          if (!isControl && senderUUID && typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(senderUUID), _rxVia(deviceId), true, false); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
           return;
         }
         if (messageId) {
@@ -533,6 +536,7 @@ export const BLE_RECEIVE_METHODS = {
             attachmentMeta: attachmentData ? attachmentData.meta : null
           };
           _vaultAppendMessage(grp ? grp.gid : senderUUID, vaultMsg, false);
+          if (typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(grp ? grp.gid : senderUUID), _rxVia(deviceId), false, !!attachmentData); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
           if (!grp) self._citaResolved(messageId); // Fase D: si era el archivo de una cita, el marcador se cumplió
         }
         // v6.14.0: el contador de no leídos lo lleva notify.js (todas las vías: texto largo, fotos, archivos…)

@@ -1,7 +1,7 @@
 // S1 — SINCRONÍA DE CHATS POR TRAMOS (dueño 27-11 y 01-12, docs/PLAN_CAPACIDAD_27-11.md §0; src/ui/ble_sync.js).
 // La de antes («ss»/«sr») solo reenviaba MIS textos sin ✓✓ y con número mayor que el último del otro: lo que el otro tenía con ✓✓ y
 // perdió (Katy y Austin, HONOR) o lo que perdí yo NO volvía nunca. Dos teléfonos por Bluetooth con 3+3 textos entregados:
-//   (1) B pierde un texto de A ya entregado; A pierde uno de B (en los dos sentidos); B borra «para mí» otro texto de A;
+//   (1) B pierde un texto de A ya entregado (y el cuadre del diagnóstico de cada autor lo marca como PERDIDO comprobado, 01-12); A pierde uno de B (en los dos sentidos); B borra «para mí» otro texto de A;
 //   (2) una sincronía (la de entrar al chat o deslizar abajo) → A vuelve a tener el de B y B el de A, cada uno UNA vez, en su lugar
 //       (con la hora de quien lo escribió, no al final); el borrado a propósito NO vuelve;
 //   (3) otra sincronía con todo igual: ni un paquete «sd» (solo el resumen en el «ss»/«sr»).
@@ -105,12 +105,20 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const a0b = ((await has(P.B, idA, 'A0 hola'))[0] || {}).timestamp || 0, b0b = ((await has(P.B, idA, 'B0 hola'))[0] || {}).timestamp || 0;
   r.A1_en_su_lugar = !!a1b.timestamp && a1b.timestamp >= a0b && (!b0b || a1b.timestamp < b0b);
   r.A2_borrado_no_vuelve = !(await has(P.B, idA, 'A2 B lo borra')).length;
+  // (2b) 01-12, diagnóstico de transporte (diag_cuadre.js): cada AUTOR ve su pérdida comprobada en el cuadre, con el síntoma
+  const cuad = (p) => { const t = String(p.win.NEXO_diagText()); const i = t.indexOf('CUADRE DE HOY'); return i < 0 ? '' : t.substring(i, t.indexOf('\n', t.indexOf('\n', i) + 1)); };
+  const cA = cuad(P.A), cBq = cuad(P.B);
+  if (process.env.DBG) console.log(cA + '\n' + cBq);
+  r.cuadre_A_perdido = /⚠/.test(cA) && /PERDIDOS comprobados 1 ⚠/.test(cA) && /salieron 3 · ✓✓ 3/.test(cA) && /llegaron 4/.test(cA);
+  r.cuadre_B_perdido = /PERDIDOS comprobados 1 ⚠/.test(cBq);
+  r.sintoma_perdido = logs.some((l) => /\[A\].*\[AUTODIAG\] síntoma «perdido_recuperado»/.test(l)) || logs.some((l) => /\[A\].*\[CUADRE\] PÉRDIDA comprobada/.test(l));
   // (3) todo igual: solo el resumen
   const sd1 = sd(); sync(); await sleep(6000);
   r.igual_sin_sd = sd() - sd1 === 0;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.pareja_con_clave && r.perdidas_hechas && r.B_recupera_A1_s != null && r.A_recupera_B1_s != null && r.A1_una_vez && r.B1_una_vez &&
-    r.A1_hora_del_autor && r.A1_en_su_lugar && r.A2_borrado_no_vuelve && r.igual_sin_sd && r.paquetes_sd > 0 && !r.errores.length;
+    r.A1_hora_del_autor && r.A1_en_su_lugar && r.A2_borrado_no_vuelve && r.igual_sin_sd && r.paquetes_sd > 0 && !r.errores.length &&
+    r.cuadre_A_perdido && r.cuadre_B_perdido && r.sintoma_perdido;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SINCRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_sincro.txt'), logs.join('\n'));

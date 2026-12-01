@@ -15,6 +15,7 @@ import { _msgContactMap } from './chat_state.js'; // COLA 35: a quién va cada m
 import { exitsInit, exitsLines } from './diag_exits.js'; // 3120: cierres de la app
 import { baseLines } from './ble_base.js';
 import { thermalWord } from './call_power.js'; // 3256: temperatura y estado térmico
+import { cuadreInit, cuadreSent, cuadreStatus, cuadreLines } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
 
 var TRACE_MAX = 40;              // mensajes con línea de tiempo (los más recientes)
 var SLOW_MS = 2 * 60 * 1000;     // «entrega lenta»: más de 2 min con camino
@@ -67,6 +68,9 @@ export function diagNotePeerBuild(nx, bd) {
   _peerBuild[nx] = bd;
 }
 
+// 01-12: la build que dijo un contacto (autodiag: un contacto con build más vieja no dispara diagnóstico)
+export function diagPeerBuild(nx) { return _peerBuild[_normId(nx)] || ''; }
+
 // Por dónde sale un mensaje ahora: el enlace de su envío en curso (Bluetooth/Wi-Fi/internet) o «?»
 function _viaKind(dev) {
   var d = String(dev || '');
@@ -88,6 +92,7 @@ function _onStatus(e) {
   // a un teléfono con la app cerrada): lo oculto (estados, foto, señales) no es un mensaje del usuario: no se mide
   try { if (bi && bi._quietOut && bi._quietOut.has(id)) return; } catch (eq) {}
   try { var pa = bi && bi.ackSystem && bi.ackSystem.pendingAcks && bi.ackSystem.pendingAcks.get(id); dev = pa && pa.deviceId; } catch (e1) {}
+  try { cuadreStatus(id, d.status); } catch (eQ) {} // 01-12: cuadre (cierra con ✓✓, marca fallidos)
   var tr = _trace.get(id);
   if (!tr) {
     if (d.status === 'delivered' || d.status === 'read') return; // solo los que vimos salir (no los de otra sesión)
@@ -96,6 +101,7 @@ function _onStatus(e) {
     tr = { nx: nx, t0: now, via0: via0, ev: [] };
     _trace.set(id, tr);
     try { if (typeof window.NEXO_noteSent === 'function') window.NEXO_noteSent(via0); } catch (eS) {} // 3259: salió por este camino
+    try { cuadreSent(nx, id, via0); } catch (eQ) {} // 01-12: cuadre por contacto
     if (_trace.size > TRACE_MAX) _trace.delete(_trace.keys().next().value);
   }
   if (!tr.nx) tr.nx = (dev ? _nxOfDev(bi, dev) : '') || _nxOfMsg(bi, id);
@@ -134,6 +140,7 @@ var _inited = false;
 export function diagStateInit() {
   if (_inited || typeof window === 'undefined') return;
   _inited = true;
+  try { cuadreInit(); } catch (e) {} // 01-12: cuadre de transporte (antes que el primer estado)
   window.addEventListener('nexo:ble:ackStatus', _onStatus);
   if (typeof document !== 'undefined') {
     _hidden = document.visibilityState === 'hidden';
@@ -237,13 +244,19 @@ function _traceRows() {
 export function diagStateText() {
   var bi = _bi(), out = ['===== ESTADO (' + _hhmmss(Date.now()) + ' hora local) =====', 'Zona horaria: ' + _tz()];
   try { out.push('Teléfono: ' + _phoneLine(bi)); } catch (e) { out.push('Teléfono: ?'); }
+  // 01-12 (dueño: diagnóstico de TRANSPORTE): el cuadre de hoy por contacto, arriba de todo; lo que no cuadra lleva ⚠
+  try {
+    var cq = cuadreLines(function(nx) { return /^gr/.test(nx) ? _destOf(nx) : _tail(nx) + _nameOf(nx); });
+    out.push('CUADRE DE HOY ' + (cq.lines.length ? (cq.bad ? '(⚠ hay algo que no cuadra)' : '(todo cuadra)') : '(sin mensajes hoy)') + ':'); // i18n-ok: texto del diagnóstico
+    out = out.concat(cq.lines);
+  } catch (e) {}
   if (bi) {
     var rows = []; try { rows = _contactRows(bi); } catch (e) {}
     out.push('Contactos (' + rows.length + '):'); out = out.concat(rows);
   }
   try { // 01-12: de dónde salió la lista al arrancar y qué contactos se quitaron (cuándo y por qué)
     var rl = typeof window.vaultRemovedLog === 'function' ? window.vaultRemovedLog() : null;
-    if (rl && rl.load) out.push('Lista de contactos al arrancar: ' + rl.load);
+    if (rl && rl.load) out.push('Lista de contactos al arrancar: ' + rl.load); // i18n-ok: texto del diagnóstico
     if (rl && rl.removed && rl.removed.length) out.push('Contactos quitados (últimos): ' + rl.removed.slice(-8).map(function(r) {
       return '…' + String(r.nx).slice(-4) + ' ' + _dayTag(r.at) + _hhmmss(r.at) + ' (' + r.why + ', quedan ' + r.quedan + ')'; // i18n-ok: texto para el desarrollador
     }).join(' · '));

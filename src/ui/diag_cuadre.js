@@ -1,0 +1,140 @@
+/**
+ * NEXO — CUADRE DE TRANSPORTE por contacto (dueño 01-12: «que revisar los diagnósticos sea aburrido porque no pasa nada»;
+ * plan docs/DIAG_TRANSPORTE_PLAN.md §1, §2, §5 y §7). PORQUÉ: el diagnóstico tiene que DECIR, arriba y en una línea por contacto,
+ * si algo se perdió, se repitió, tardó o quedó sin salir, sin leer 40 KB de registro.
+ * Por contacto y por día (hora local): salieron (textos/archivos) · con ✓✓ · pendientes (el más viejo) · fallidos · llegaron
+ * (textos/archivos) · repetidos descartados · por camino (salida/llegada) · PERDIDOS comprobados por la sincronía S1 (ble_sync.js:
+ * un mensaje que el otro tenía con ✓✓ y ya no tiene). Lo que no cuadra lleva ⚠.
+ * Una pérdida comprobada es el síntoma «perdido_recuperado» (lo dispara el AUTOR, que es quien lo reenvía: una vez por pérdida).
+ * Sin contenido ni nombres más allá de los del diagnóstico: solo ids cortos y cuentas. Se guarda en localStorage (sobrevive al
+ * reinicio de la app); lo abierto de otros días se arrastra hasta OPEN_DAYS.
+ */
+var KEY = 'nexo_cuadre', OPEN_MAX = 300, OPEN_DAYS = 3, OLD_MS = 30 * 60 * 1000, LOST_EV = 5;
+var _s = null, _fileIds = new Set(), _sentIds = new Set(), _dirty = false;
+
+function _dayKey(ms) { var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function _hhmm(ts) { var d = new Date(ts); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function _load() {
+  if (_s) return _s;
+  try { _s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { _s = null; }
+  if (!_s || typeof _s !== 'object' || !_s.c || !_s.open) _s = { day: _dayKey(Date.now()), c: {}, open: {} };
+  return _s;
+}
+function _save() {
+  if (_dirty) return; _dirty = true;
+  setTimeout(function() { _dirty = false; try { localStorage.setItem(KEY, JSON.stringify(_s)); } catch (e) {} }, 2000);
+}
+// Cambio de día: las cuentas empiezan de cero; lo abierto (sin ✓✓) sigue contando como pendiente hasta OPEN_DAYS
+function _today() {
+  var s = _load(), now = Date.now(), d = _dayKey(now);
+  if (s.day !== d) {
+    s.day = d; s.c = {};
+    Object.keys(s.open).forEach(function(id) { if (now - s.open[id][1] > OPEN_DAYS * 86400000) delete s.open[id]; });
+  }
+  return s;
+}
+function _row(nx) {
+  var s = _today(), r = s.c[nx];
+  if (!r) r = s.c[nx] = { tt: 0, tf: 0, ok: 0, rt: 0, rf: 0, dup: 0, vo: {}, vi: {}, lost: 0, want: 0, ev: [] };
+  return r;
+}
+function _isNx(nx) { return /^(nx|gr)[0-9a-z]{8}$/.test(String(nx || '')); }
+
+/** Salió un mensaje propio (primera vez que se ve su estado). via = camino al mandarlo. */
+export function cuadreSent(nx, id, via) {
+  if (!_isNx(nx) || !id) return;
+  var s = _today(); if (s.open[id] || _sentIds.has(id)) return;
+  _sentIds.add(id); if (_sentIds.size > 1000) _sentIds.delete(_sentIds.values().next().value); // la línea de tiempo tiene tope: no contar dos veces
+  var f = _fileIds.has(id) ? 1 : 0, r = _row(nx);
+  if (f) r.tf++; else r.tt++;
+  var v = via || '?'; r.vo[v] = (r.vo[v] || 0) + 1;
+  s.open[id] = [nx, Date.now(), f, 0];
+  var ks = Object.keys(s.open); if (ks.length > OPEN_MAX) delete s.open[ks[0]];
+  _save();
+}
+/** Cambio de estado de un mensaje propio: ✓✓/leído cierra; «failed» lo marca fallido (si después llega, se cierra igual). */
+export function cuadreStatus(id, status) {
+  var s = _today(), o = s.open[id]; if (!o) return;
+  if (status === 'delivered' || status === 'read') { delete s.open[id]; _row(o[0]).ok++; _save(); }
+  else if (status === 'failed') { o[3] = 1; _save(); }
+  else if (o[3] && (status === 'sending' || status === 'sent')) { o[3] = 0; _save(); }
+}
+/** Un envío es de archivo (lo dice nexo:ble:fileProgress de salida). */
+export function cuadreMarkFile(id) {
+  if (!id) return; _fileIds.add(id); if (_fileIds.size > 200) _fileIds.delete(_fileIds.values().next().value);
+  var s = _today(), o = s.open[id];
+  if (o && !o[2]) { o[2] = 1; var r = _row(o[0]); if (r.tt > 0) r.tt--; r.tf++; _save(); }
+}
+/** Llegó un mensaje (dup = ya estaba: se confirmó de nuevo y se descartó). */
+export function cuadreRx(nx, via, dup, isFile) {
+  if (!_isNx(nx)) return;
+  var r = _row(nx);
+  if (dup) r.dup++;
+  else { if (isFile) r.rf++; else r.rt++; var v = via || '?'; r.vi[v] = (r.vi[v] || 0) + 1; }
+  _save();
+}
+/** La sincronía S1 comparó el chat: lost = míos con ✓✓ que el otro ya no tenía (pérdida comprobada); want = suyos que me faltaban. */
+export function cuadreSync(nx, lost, want, via, lostIds) {
+  if (!_isNx(nx) || (!lost && !want)) return;
+  var r = _row(nx), now = Date.now();
+  r.lost += lost || 0; r.want += want || 0;
+  if (lost) { r.ev.push([now, lost, via || '?']); if (r.ev.length > LOST_EV) r.ev.shift(); }
+  _save();
+  if (lost) {
+    console.warn('[CUADRE] PÉRDIDA comprobada: ' + nx + ' no tenía ' + lost + ' mensaje(s) míos que ya habían llegado (✓✓)' + (lostIds && lostIds.length ? ': ' + lostIds.slice(0, 5).join(', ') : '') + '; se los reenvío');
+    try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'perdido_recuperado', info: nx + ' ' + lost + ' con ✓✓ que no tenía, camino ' + (via || '?') } })); } catch (e) {} // i18n-ok: texto del diagnóstico
+  }
+}
+
+var _VIA = { bluetooth: 'BT', jump: 'puente BT', wifi: 'Wi-Fi', 'wifi-direct': 'WD', internet: 'internet', gw: 'puente internet', none: 'sin camino', '?': '?' };
+function _vias(r) {
+  var ks = {}; Object.keys(r.vo).concat(Object.keys(r.vi)).forEach(function(k) { ks[k] = 1; });
+  return Object.keys(ks).map(function(k) { return (_VIA[k] || k) + ' ' + (r.vo[k] || 0) + '/' + (r.vi[k] || 0); }).join(', ');
+}
+/**
+ * Líneas del cuadre (arriba del diagnóstico). name(nx) da «…1234 (Nombre)». Devuelve { lines, bad } (bad = hay ⚠).
+ */
+export function cuadreLines(name) {
+  var s = _today(), now = Date.now(), pend = {};
+  Object.keys(s.open).forEach(function(id) {
+    var o = s.open[id], p = pend[o[0]] = pend[o[0]] || { n: 0, f: 0, old: now };
+    if (o[3]) p.f++; else p.n++;
+    if (o[1] < p.old) p.old = o[1];
+  });
+  var nxs = {}; Object.keys(s.c).concat(Object.keys(pend)).forEach(function(k) { nxs[k] = 1; });
+  var bad = false, lines = Object.keys(nxs).map(function(nx) {
+    var r = s.c[nx] || { tt: 0, tf: 0, ok: 0, rt: 0, rf: 0, dup: 0, vo: {}, vi: {}, lost: 0, want: 0, ev: [] }, p = pend[nx] || { n: 0, f: 0, old: now }, x = [];
+    var tx = r.tt + r.tf, rx = r.rt + r.rf;
+    x.push('salieron ' + tx + (r.tf ? ' (' + r.tf + ' archivo' + (r.tf > 1 ? 's' : '') + ')' : '') + ' · ✓✓ ' + r.ok);
+    if (p.n) { var om = Math.round((now - p.old) / 60000), w = om * 60000 >= OLD_MS; if (w) bad = true; x.push('pendientes ' + p.n + ' (el más viejo ' + (om >= 120 ? Math.round(om / 60) + ' h' : om + ' min') + ')' + (w ? ' ⚠' : '')); } // i18n-ok: texto del diagnóstico
+    if (p.f) { bad = true; x.push('FALLIDOS ' + p.f + ' ⚠'); }
+    x.push('llegaron ' + rx + (r.rf ? ' (' + r.rf + ' archivo' + (r.rf > 1 ? 's' : '') + ')' : ''));
+    if (r.dup) x.push('repetidos descartados ' + r.dup);
+    var v = _vias(r); if (v) x.push('por camino (salida/llegada): ' + v);
+    if (r.lost) { bad = true; x.push('PERDIDOS comprobados ' + r.lost + ' ⚠ (' + r.ev.map(function(e) { return _hhmm(e[0]) + ' ×' + e[1] + ' ' + (_VIA[e[2]] || e[2]); }).join(', ') + '; reenviados)'); }
+    if (r.want) x.push('me faltaban ' + r.want + ' (los pidió la sincronía)'); // i18n-ok: texto del diagnóstico
+    return { k: (r.lost ? 0 : p.f ? 1 : 2), t: '  ⇄ ' + (name ? name(nx) : nx) + ': ' + x.join(' · ') };
+  }).sort(function(a, b) { return a.k - b.k; }).map(function(o) { return o.t; });
+  return { lines: lines, bad: bad };
+}
+
+/**
+ * Categoría sugerida del diagnóstico (plan §7) para diag_stats.js: «app» si hay pérdida, fallido o pendiente viejo con camino;
+ * «version_vieja» / «externa» / «ajuste» las pone el que llama (autodiag) según el síntoma. Aquí solo la parte del cuadre.
+ */
+export function cuadreHasLoss() { var s = _today(); return Object.keys(s.c).some(function(nx) { return s.c[nx].lost > 0; }); }
+
+export function cuadreInit() {
+  if (typeof window === 'undefined' || window.__nexoCuadre) return;
+  window.__nexoCuadre = { lines: cuadreLines, state: function() { return _today(); } };
+  window.NEXO_cuadreRx = cuadreRx;
+  window.NEXO_cuadreSync = cuadreSync;
+  window.addEventListener('nexo:ble:fileProgress', function(e) {
+    var d = e && e.detail; if (!d || d.direction !== 'out' || !d.fileId) return;
+    cuadreMarkFile(String(d.fileId));
+    if (d.status === 'delivered') cuadreStatus(String(d.fileId), 'delivered');
+  });
+}
+
+/** Solo para las pruebas: empezar de cero. */
+export function _cuadreReset() { _s = { day: _dayKey(Date.now()), c: {}, open: {} }; _fileIds = new Set(); _sentIds = new Set(); try { localStorage.removeItem(KEY); } catch (e) {} }

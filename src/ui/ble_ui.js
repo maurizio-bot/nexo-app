@@ -825,7 +825,7 @@ export const BLE_UI_METHODS = {
       else if (action === 'delete') { // 01-12: borrar un contacto es irreversible (se pierde su clave): antes se borraba al primer toque, sin preguntar
         var dc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); });
         var okDel = false; try { okDel = window.confirm(t('contact_delete_q', '¿Eliminar a {name}? Dejarás de tener su clave: no podrás escribirle ni confirmar sus mensajes hasta volver a agregarlo.').replace('{name}', (dc && dc.name) || String(uuid).toUpperCase())); } catch (e) { okDel = false; }
-        if (okDel) self.removeContact(uuid, 'el usuario lo borró (menú del contacto)');
+        if (okDel) self.removeContact(uuid, 'el usuario lo borró (menú del contacto)'); // i18n-ok: motivo para el diagnóstico
       }
       else if (action === 'profile') { _safeDispatchEvent('nexo:ble:goToProfile', { deviceUUID: uuid }); }
       else if (action === 'rename') {

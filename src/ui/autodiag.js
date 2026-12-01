@@ -22,6 +22,8 @@ import { t } from './i18n.js';
 import { diagChannelAvailable, diagChannelInit, diagChannelSend } from './diag_channel.js'; // 2992: canal directo a Claude
 import { updaterAvailable } from './updater.js';
 import { isStoreBuild } from './store_flag.js';
+import { diagPeerBuild } from './diag_state.js'; // 01-12: build del contacto implicado
+import { cuadreLines } from './diag_cuadre.js'; // 01-12: ¿cuadra el transporte?
 
 export var DIAG_DEV_NX = 'nx1n36c283'; // el S24 del dueño (Fénix conserva el NEXO ID al cambiar de teléfono)
 // 3020 (dueño 12-11, «más diagnósticos = más arreglos»): antes 2 h / 3 por día / el mismo síntoma 24 h; se perdían casi
@@ -87,7 +89,8 @@ export function autoDiagDevNx() { return _normId((typeof window !== 'undefined' 
 function _compose(kind, info) {
   var full = '';
   try { full = _diagnosticText(); } catch (e) { full = 'NEXO diagnóstico (no se pudo armar: ' + (e && e.message) + ')'; }
-  var head = 'NEXO diagnóstico AUTOMÁTICO · síntoma: ' + kind + (info ? ' (' + info + ')' : '') + ' · build ' + autoDiagBuild() + ' · ' + new Date().toISOString() + '\n';
+  var cq = ''; try { var cl = cuadreLines(); cq = ' · cuadre: ' + (cl.bad ? '⚠ algo no cuadra' : 'todo cuadra'); } catch (e) {} // i18n-ok: 01-12, plan de transporte §7
+  var head = 'NEXO diagnóstico AUTOMÁTICO · síntoma: ' + kind + (info ? ' (' + info + ')' : '') + ' · build ' + autoDiagBuild() + cq + ' · ' + new Date().toISOString() + '\n';
   var max = DIAG_MAX_CHARS - head.length;
   if (full.length <= max) return head + full;
   // 3020: se conserva la cabecera ENTERA hasta el primer registro (incluye la sección ESTADO: zona, caminos, línea de tiempo)
@@ -102,6 +105,10 @@ export function autoDiagReport(kind, info) {
   kind = String(kind || 'sintoma').substring(0, 40); info = String(info == null ? '' : info).substring(0, 120);
   if (!autoDiagEnabled()) return 'apagado';
   if (_outdated()) return 'version_vieja';
+  // 01-12 (plan de transporte §5; diagnóstico del 01-12 15:47 disparado por un contacto con la 3172): si el síntoma nombra a un
+  // contacto con una build MÁS VIEJA que la mía, el fallo puede ser de su versión (que ya no se arregla): se anota aquí y no se manda
+  var mp = /^(nx[0-9a-z]{8})\b/.exec(info);
+  if (mp && !/^par:/.test(kind) && _olderThanMine(diagPeerBuild(mp[1]))) { console.log('[AUTODIAG] síntoma «' + kind + '» (' + info + '): ese contacto tiene la build ' + diagPeerBuild(mp[1]) + ', anterior a la mía → no se manda'); return 'contacto_viejo'; }
   var now = Date.now(), s = _state(), dev = autoDiagDevNx(), me = _me(), id = null;
   var key = kind + '|' + info;
   if (s.same && s.same[key] && now - s.same[key] < SAME_MS) return 'repetido';
