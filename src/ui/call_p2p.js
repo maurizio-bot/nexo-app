@@ -32,6 +32,16 @@ export class CallP2P {
   enabled() { return !!_RTC() && !(typeof this.opts.privacy === 'function' && this.opts.privacy()); }
   ready(nx) { var p = this.peers.get(nx); return !!(p && p.open && p.dc && p.dc.readyState === 'open'); }
   trying(nx) { var p = this.peers.get(nx); return !!(p && !p.open); }
+  // E1 cambio de caminos (CAMBIO_CAMINOS_PLAN §1): ida y vuelta del par de candidatos en uso (ms), o null. Para el rango «p2p».
+  rtt(nx) {
+    var p = this.peers.get(nx);
+    if (!p || !p.open || !p.pc || typeof p.pc.getStats !== 'function') return Promise.resolve(null);
+    return p.pc.getStats().then(function(st) {
+      var ms = null;
+      st.forEach(function(r) { if (r && r.type === 'candidate-pair' && (r.nominated || r.selected) && r.state === 'succeeded' && typeof r.currentRoundTripTime === 'number') ms = Math.round(r.currentRoundTripTime * 1000); });
+      return ms;
+    }).catch(function() { return null; });
+  }
 
   // El que llama abre: canal + oferta
   start(nx) {

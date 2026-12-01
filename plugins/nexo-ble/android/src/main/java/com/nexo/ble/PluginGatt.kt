@@ -155,6 +155,18 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
             mainHandler.post { processWriteQueue(macNorm) }
         }
 
+        // E1 cambio de caminos (CAMBIO_CAMINOS_PLAN §1): la señal que el keep-alive lee cada 10 s, antes tirada → media y pendiente
+        override fun onReadRemoteRssi(gatt: BluetoothGatt, rssi: Int, status: Int) {
+            next?.let { it.onReadRemoteRssi(gatt, rssi, status); return }
+            if (status != BluetoothGatt.GATT_SUCCESS) return
+            try {
+                val r = LinkRssi.anotar(macNorm, rssi, android.os.SystemClock.elapsedRealtime()) ?: return
+                // la pendiente va en décimas de dB (entero): `put(String, Double)` es el de JSONObject y rompería la cadena de JSObject
+                notifyListeners("onLinkRssi", JSObject().put("deviceId", gatt.device?.address ?: macNorm).put("rssi", r.rssi)
+                    .put("media", r.media).put("pend10", Math.round(r.pendiente10s * 10).toInt()).put("n", r.n))
+            } catch (e: Throwable) { }
+        }
+
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
             next?.let { it.onMtuChanged(gatt, mtu, status); return }
             val address = gatt.device?.address ?: ""

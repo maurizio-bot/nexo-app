@@ -515,6 +515,7 @@ export class Calls {
       // para que al reanudar no cuente el tiempo que estuvo en pausa (ni marque «Reconectando…»).
       if (cc.held || cc.peerHeld) { cc.lastRx = Date.now(); if (cc.reconnecting) self._set({ reconnecting: false }); return; }
       var gap = Date.now() - (cc.lastRx || cc.startedAt || Date.now());
+      try { if (self.ble && self.ble.calidad) { self.ble.calidad.llamada(cc.nx, gap); if (self.p2p && self.p2p.ready(cc.nx)) self.ble.calidad.p2p(cc.nx, self.p2p, Date.now()); } } catch (eQ) {} // E1 cambio de caminos: hueco y WebRTC = señales de rango
       if (gap > rmax) { self._signal(cc.nx, 'end'); self._finish('lost', false); return; }
       var recon = gap > wmin;
       if (recon !== !!cc.reconnecting) self._set({ reconnecting: recon });
@@ -737,6 +738,7 @@ export class Calls {
     if (!c) return;
     if (self.lane === 1) _telecom('end');  // parte 2 (#220: la segunda llamada no pasa por Telecom): cerrar la llamada Telecom saliente (idempotente; no-op si no había)
     self._markDead(c.id);
+    try { if (self.ble && self.ble.calidad) self.ble.calidad.llamadaFin(c.nx); } catch (eQ) {}
     self._dropOffer(c.offerMid);
     clearTimeout(self._ringTimer); clearInterval(self._silenceTimer);
     if (self.lane === 1) _pipActive(false); // llamada terminada → ya no entrar en miniatura

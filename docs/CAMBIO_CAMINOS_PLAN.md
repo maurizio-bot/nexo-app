@@ -70,3 +70,12 @@ Pruebas: `tests/sim/calidad.js` (rangos, histéresis, pendiente) y, en E2, un es
 ### 6. Pregunta para el dueño (visual, suya)
 Dónde se ve el aviso de mala conexión. Propuesta: una línea discreta bajo el nombre en la cabecera del chat («Señal débil · preparando
 otro camino» / «Señal débil · sin otro camino») y, en llamada, la misma frase junto a «Reconectando…»; nada en la lista de chats.
+
+## E1 — HECHO (01-12, sin APK propia: va en la siguiente)
+- Nativo: `LinkRssi.kt` (media α 0,3 + pendiente dB/10 s, ≤ 8 lecturas en 60 s) y `onReadRemoteRssi` en el cliente GATT → evento
+  `onLinkRssi` (`pend10` en décimas). Solo el papel CLIENTE lee el RSSI (Android no deja leerlo desde el servidor): el otro lado lo
+  sabrá por el aviso `q` de E2. Prueba JVM `LinkRssiTest` (4).
+- App: `src/core/ruta/calidad.js` (puro: rangos ble/lan/net/p2p/llamada + anti-brincos 3/2/8) y `src/ui/calidad_live.js` (cada 5 s:
+  Bluetooth con la foto de enlaces + RSSI, Wi-Fi local con `lan.quality()`, llamada por su hueco y WebRTC por `call_p2p.rtt()`).
+  Diagnóstico: `[CALIDAD] <nx> <camino> <de>→<a> (señales)` y `[CALIDAD] resumen` por minuto. Prueba `tests/sim/calidad.js` (Q1–Q8).
+- FALTA de E1 (E1b, barato): internet por relés POR CONTACTO (OK del relé donde el otro lee) y pérdida del Bluetooth (NACK `n`).

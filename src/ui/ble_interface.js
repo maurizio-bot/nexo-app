@@ -1,6 +1,7 @@
 import { createRelay } from './ble_relay.js';
 import { createWifiDirect } from './wifi_direct.js';
 import { createLan } from './lan.js';
+import { createCalidad } from './calidad_live.js'; // E1 cambio de caminos por calidad
 import { createBigFiles } from './big_file.js';
 import { createL2Fast } from './l2_fast.js';
 import { createGroups } from './groups.js';
@@ -122,6 +123,7 @@ export class BLEInterface {
     this.relay = createRelay(this);
     this.wifiDirect = createWifiDirect(this);
     this.lan = createLan(this);
+    this.calidad = createCalidad(this); // E1: mide la calidad de cada camino con cada contacto (solo diagnóstico)
     this.bigFiles = createBigFiles(this);
     this.l2Fast = createL2Fast(this);   // 3288: archivos medianos por el canal rápido del Bluetooth (L2CAP)
     this.groups = createGroups(this); // ronda 2758: chats de grupo

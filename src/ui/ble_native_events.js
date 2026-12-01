@@ -264,6 +264,10 @@ export const bleNativeEvents = {
         self._setDeviceState(deviceId, BLE_STATES.ERROR, { lastError: data.reason });
       } catch (e) {}
     });
+    // E1 cambio de caminos (CAMBIO_CAMINOS_PLAN §1): la señal del enlace abierto, cada 10 s (calidad_live.js)
+    this._nativeLinkRssiListener = this.nativePlugin.addListener('onLinkRssi', function(data) {
+      try { if (self.calidad) self.calidad.bleRssi(data || {}); } catch (e) {}
+    });
   },
 
   _setDeviceState(deviceId, state, meta) {
