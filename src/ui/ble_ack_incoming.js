@@ -1,7 +1,17 @@
-import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, _chunkCheck, _isNetDevice, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq } from './ble_ack_shared.js';
+import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 // Métodos de BleAckSystem: RECEPCIÓN: trozos que llegan, armado, NACK y ack de bloque, sincronía de sesión.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
+// E1b del cambio de caminos (CAMBIO_CAMINOS_PLAN §1): parte de los trozos que faltaron al recibir por Bluetooth (huecos del NACK / mayor
+// índice), solo para el diagnóstico de calidad (calidad_live.js). Wi-Fi e internet tienen su propia medida.
+function _calidadPerdida(self, deviceId, senderId, frac) {
+  try {
+    if (_isNetDevice(deviceId) || /^lan/i.test(String(deviceId || ''))) return;
+    var nx = _nxOf(senderId), q = self.ble && self.ble.calidad;
+    if (nx && q && typeof q.perdidaBle === 'function') q.perdidaBle(nx, frac);
+  } catch (e) {}
+}
+
 export const ackIncoming = {
   processIncomingFragment(dataObj) {
     try {
@@ -183,6 +193,7 @@ export const ackIncoming = {
     self._bigxMaybeSave(deviceId, msgId, buf, idx);   // 3007
     var senderId = from || (buf.meta && buf.meta.fr) || 'unknown';
     if (buf.received >= buf.total) {
+      if (!buf.lastNackAt) _calidadPerdida(self, deviceId, senderId, 0); // E1b: llegó entero sin pedir nada = sin pérdida
       if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
       if (buf.ackTimer) { clearTimeout(buf.ackTimer); buf.ackTimer = null; }
       self._assembleAndDispatch(buf, deviceId, senderId, msgId);
@@ -198,6 +209,7 @@ export const ackIncoming = {
     if (gaps.length > 0 && (!buf.lastNackAt || now - buf.lastNackAt > NACK_INTERVAL_MS)) {
       buf.lastNackAt = now;
       self._sendNack(deviceId, msgId, gaps);
+      _calidadPerdida(self, deviceId, senderId, gaps.length / Math.max(1, buf.maxIdx));
     }
   },
   // ── 3007: recepción de archivos grandes por internet que sigue donde iba (bloques en el teléfono) ──
