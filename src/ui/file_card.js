@@ -14,7 +14,8 @@ import { bigToGroup } from './group_media.js';
 import { t } from './i18n.js';
 import { isStoreBuild, isApkFile, displayFileName } from './store_flag.js'; // COLA 26: en Google Play no se instalan APK
 import { blobForUrl } from './blob_registry.js'; // 3162: el vídeo se guarda sin fetch de su blob: (la CSP no lo deja)
-import { viewerGestures, viewerSlide } from './media_swipe.js';   // 3159: deslizar entre fotos y para cerrar
+import { viewerGestures, viewerSlide } from './media_swipe.js';
+import { pistaVisor } from './pistas.js'; // dueño 01-12: pista de primer uso del visor   // 3159: deslizar entre fotos y para cerrar
 
 
 export function _closeFullscreenMedia() {
@@ -65,6 +66,7 @@ export function _openFullscreenMedia(src, type, noSave, fromEl, onClose) {
     if (tg === overlay || (tg && tg.classList && tg.classList.contains('fs-slide'))) _closeFullscreenMedia();   // fuera de la foto
   });
   document.body.appendChild(overlay);
+  try { pistaVisor(overlay, !!fromEl); } catch (e) {} // dueño 01-12 (pistas, opción A): una vez, cómo cerrar, ampliar y pasar de foto
   viewerGestures(overlay, { slide: slide, el: (!noSave && fromEl) || null, show: show, leave: leave, close: _closeFullscreenMedia });
 }
 // 3159 (dueño 16-11: «quiero que lo muevas a la esquina baja a la derecha por una cuestión ergonómica»): el botón de guardar va ABAJO a la

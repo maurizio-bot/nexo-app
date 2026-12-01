@@ -10,17 +10,18 @@
  *    «Luis ya está en Nexbeat».
  *  - LISTA VACÍA (#6): tres tarjetas grandes (invitar por WhatsApp, está junto a ti, tengo su ID) + «Eres de los primeros».
  *  - MOMENTO MÁGICO (#9, una vez): «Ana está cerca. Apaga tu internet y escríbele» y «Llegó sin internet ✨».
- *  - PISTA (#8): la primera vez que se abre un chat, cómo seleccionar y reenviar.
+ *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
  */
 import { t } from './i18n.js';
 import { shareInvite } from './invite.js';
 import { displayNameLocked } from './display_name.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
+import { pistasChat } from './pistas.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los avisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
-var K_MAGIA_CERCA = 'nexbeat_magia_cerca', K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_CHAT = 'nexbeat_pista_chat', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
+var K_MAGIA_CERCA = 'nexbeat_magia_cerca', K_MAGIA_LLEGO = 'nexbeat_magia_llego', K_PISTA_LLAMADA = 'nexbeat_pista_llamada';
 var WELCOME_DONE = 'nexo_welcome_done'; // el de welcome_guide.js: la guía larga ya no sale sola
 
 function _get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -301,9 +302,8 @@ export function primerosInstall() {
   });
   window.addEventListener('nexo:ble:openChat', function(e) {
     var d = (e && e.detail) || {};
-    if (d.transport === 'group' || _get(K_PISTA_CHAT) === '1') return;
-    _set(K_PISTA_CHAT, '1');
-    setTimeout(function() { _toast(t('pri_pista_chat', 'Consejo: mantén un mensaje para seleccionarlo; deslízalo a la izquierda para reenviarlo.'), 7000); }, 1200);
+    if (d.transport === 'group') return;
+    pistasChat(); // dueño 01-12 (pistas, opción A): gestos del mensaje y, en otra ocasión, deslizar abajo para actualizar (pistas.js)
   });
 }
 

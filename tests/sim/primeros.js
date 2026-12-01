@@ -102,6 +102,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P3_espera_txt = txt(L, 'nx-espera').slice(0, 160); r.P3_bandejaA = A.bi.pendingRequests().map((x) => x.id + (x.inv ? '+inv' : ''));
   r.P3_sin_bandeja = !A.bi.pendingRequests().length && !L.bi.pendingRequests().length;
   r.P3_chat_abierto = await waitFor(() => { const c = L.win.NEXO.app && L.win.NEXO.app.activeContact; return !!c && String(c.nexoId || c.id || '').toLowerCase() === idA && !$(L, 'nx-espera'); }, 10000);
+  r.P10_chat_txt = (await waitFor(() => /responder/.test(txt(L, 'nx-pista')), 6000)) ? 'sale' : 'no';
   r.P3_saludo = await waitFor(() => /Ya estoy en Nexbeat/.test(($(L, 'message-input') || {}).value || ''), 5000);
   r.P3_toques = toques.length;
   r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
@@ -142,7 +143,32 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P9_pista = await waitFor(() => /minimizas la llamada/.test(txt(M, 'nx-pri-toast') || ''), 4000);
   r.P9_ok = p1 && !p2 && r.P9_pista;
 
-  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok;
+  // P10 (dueño 01-12, pistas de primer uso, opción A; pistas.js): L ya tuvo la del chat (responder/reenviar/❤️/seleccionar) al abrir el de Ana.
+  // En M: una pista NO sale (ni se da por vista) con una pantalla completa encima y sale al quitarla; una segunda dentro del hueco de 2 min
+  // espera a su próxima ocasión sin marcarse; sobre su propia pantalla (el visor) sí sale y queda al frente; cada una sale una sola vez.
+  r.P10_chat = logs.some((l) => /^\[L\] log: \[PISTA\] chat/.test(l)) && L.win.localStorage.getItem('nexbeat_pista_chat') === '1';
+  const ps = M.win.__nexbeatPistas, dM = M.win.document;
+  await waitFor(() => !$(M, 'nx-pri-toast'), 9000);
+  const tapa = dM.createElement('div'); tapa.style.cssText = 'position:fixed;inset:0;z-index:5000;'; dM.body.appendChild(tapa);
+  ps.pista('prueba1', 'Pista de prueba uno', { espera: 0 });
+  await sleep(2200);
+  r.P10_tapada_espera = !$(M, 'nx-pista') && !ps.vista('prueba1');
+  tapa.remove();
+  r.P10_sale_al_quitar = await waitFor(() => /prueba uno/.test(txt(M, 'nx-pista')), 4000) && ps.vista('prueba1');
+  ps.pista('prueba2', 'Pista de prueba dos', { espera: 0 });
+  await sleep(9500); // la primera se va sola a los 8 s; la segunda cae dentro del hueco de 2 min
+  r.P10_hueco = !$(M, 'nx-pista') && !ps.vista('prueba2');
+  M.win.NEXO_PISTA_GAP_MS = 0;
+  const visor = dM.createElement('div'); visor.id = 'fullscreen-media-overlay'; visor.style.cssText = 'position:fixed;inset:0;z-index:5000;'; dM.body.appendChild(visor);
+  r.P10_visor_pide = ps.visor(visor, true) === true;
+  r.P10_visor = await waitFor(() => /siguiente/.test(txt(M, 'nx-pista')), 4000);
+  const pv = $(M, 'nx-pista'); r.P10_visor_al_frente = !!pv && dM.body.lastElementChild === pv && parseInt(pv.ownerDocument.defaultView.getComputedStyle(pv).zIndex, 10) > 5000;
+  r.P10_una_vez = ps.visor(visor, true) === false && ps.pista('prueba1', 'x') === false;
+  r.P10_quitar = ps.quitar(2) === false && ps.quitar(3) === true;
+  visor.remove();
+  r.P10_ok = r.P10_chat && r.P10_chat_txt === 'sale' && r.P10_tapada_espera && r.P10_sale_al_quitar && r.P10_hueco && r.P10_visor_pide && r.P10_visor && r.P10_visor_al_frente && r.P10_una_vez && r.P10_quitar;
+
+  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRIMEROS ' + JSON.stringify(r));
   if (!ok) logs.filter((l) => /PRIMEROS|INVITE|NOTIF|error/i.test(l)).slice(-30).forEach((l) => console.log(l));

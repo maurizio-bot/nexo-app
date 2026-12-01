@@ -18,7 +18,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-01 ~15:45, México)
+## Dónde estamos (actualizado: 2026-12-01 ~17:20, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
@@ -48,6 +48,12 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   por contactos con build vieja. Detalle y lo que FALTA (§5 resto, §6): `docs/DIAG_TRANSPORTE_PLAN.md` «Hecho». También: i18n-ok
   en 4 textos de diagnóstico (uno venía de la 3202: `i18n_audit` daba 26 > 25 → si el CI 3202 falla por eso, ya está arreglado).
   `pongclave.js` B_hueco_largo_con_tope falla también sin estos cambios (no investigado). **Siguiente: E3.**
+- **PISTAS DE PRIMER USO HECHAS (01-12 ~17:20, NEXOCHAT con [skip ci], va en la próxima APK; dueño eligió la opción A):** archivo común
+  `src/ui/pistas.js` (una burbuja arriba, una vez por pista, NO sale ni se marca con algo encima, una nueva cada 2 min como mucho, se
+  cierra con un toque o a los 8 s). 5 pistas: chat (responder → / reenviar ← / ❤️ / seleccionar; reemplaza la de primeros.js), actualizar
+  (deslizar abajo = sincronizar; en otra apertura de chat), quitar de la lista (con ≥ 3 chats), visor (cerrar/ampliar/pasar) y
+  videollamada (zoom/pantalla completa/botones/minimizar). Prueba: `primeros.js` P10. NOVEDADES: «La primera vez que usas algo, Nexbeat
+  te enseña sus gestos con una pista corta.» Falta (opción B, si la pide): fondo y gestos dentro de Estados.
 - **En la 3202:** (1) «Eliminar» en el menú de un contacto ahora PREGUNTA antes (antes borraba al
   primer toque y se pierde la clave); (2) el diagnóstico muestra «Lista de contactos al arrancar» y «Contactos quitados (cuándo, por qué,
   cuántos quedan)» (`vault_contacts.js` `vaultRemovedLog`; prueba `readd.js`); (3) copia aparte de la última lista no vacía y recuperación sola si al arrancar sale vacía sin borrado del usuario (`contactoscopia.js`). Origen: Katy (HONOR, nx126df3f4)

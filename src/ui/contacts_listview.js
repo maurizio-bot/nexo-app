@@ -11,6 +11,7 @@
  */
 import { t } from './i18n.js';
 import { isMuted, setMuted } from './chat_mute.js';
+import { pistaQuitar, pistaVista } from './pistas.js'; // dueño 01-12: pista de primer uso del gesto de quitar
 
 export var LISTVIEW_FILE = 'nexo_listview.json';
 var ID_RE = /^(nx|gr)[0-9a-z]{8}$/;
@@ -143,6 +144,8 @@ function _reveal(row) {
 }
 export function attachRowSwipe(row, id) {
   if (!row || _view) return; // en la vista de archivados no se quita nada
+  // dueño 01-12 (pistas, opción A): con 3 chats o más, una vez, «desliza un chat a la derecha para quitarlo» (pistas.js)
+  if (!pistaVista('quitar')) setTimeout(function() { var p = row.parentNode; if (p) pistaQuitar(p.querySelectorAll('.ble-contact-row').length); }, 0);
   var g = null;
   row.addEventListener('touchstart', function(e) {
     var p = e.touches && e.touches[0];
