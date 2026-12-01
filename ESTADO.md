@@ -70,6 +70,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   prestado, preferir Jump BT→puente→Wi-Fi local (la tablet tenía la ruta y eligió relés; el S24 eligió gw). Decir el costo antes.
 - **Barato, cuando haya un rato:** `native_mock` `opts.dialWaitsRange` (hoy solo en `llamarsinenlace.js`) como lo normal del
   simulador (toca muchas pruebas).
+- **Dueño 01-12 ~17:50:** la PLÁTICA DE NEGOCIO (C1) empieza solo DESPUÉS de que Claude revise TODOS los documentos de negocio del
+  privado (`negocio/`: PLAN, DOC1, RUTA_LANZAMIENTO, LEGAL_Y_FISCAL, MODO_CONCIERTO…) y le traiga el resumen; una sesión aparte, decir el
+  costo antes. Clave de tienda (A4): el dueño no sabía que hace falta otra además de la de las APK de prueba → explicado; falta decidir.
 - **Decisiones del dueño vigentes:** «leído» sin entregar = A (espera al siguiente enlace, no dispara búsqueda). (29-11) MiroFish NO;
   foto de GRUPO en grande SÍ; donaciones SÍ (falta la plática de cómo cobrar); correos de probadores AÚN NO; pistas de primer uso SÍ.
   PENDIENTE suyo: qué se congela del plan «Proof of Reliability».
