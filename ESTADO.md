@@ -22,12 +22,14 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **Último publicado:** APK 3197 (01-12 ~13:00). **APK 3200** (663a017; se cancelaron 3198 y 3199 para meter más): hora de enlaces,
-  videollamada en cuadros, ✓✓ con clave pendiente, relé del puente, burbujas juntas con un solo «Reintentar» (captura del dueño) + E1
-  (solo diagnóstico). NOVEDADES escritas. Revisar su CI ~15:05 México (run 46727661934). `PluginGatt.kt` solo lo compila el CI.
-- **EN CURSO: cambio de caminos por calidad, opción B del dueño** (`docs/CAMBIO_CAMINOS_PLAN.md`): E0 y E1 HECHOS (líneas `[CALIDAD]`
-  en el diagnóstico). Siguiente: E1b (internet por contacto, pérdida BT) y E2 (aviso `q` al otro + aviso visual: pregunta al dueño en
-  §6 del plan). Con los diagnósticos de E1, afinar los umbrales de partida (§2). E3/E4 tras el reinicio del sáb 06-12.
+- **Último publicado:** APK 3197 (01-12 ~13:00). **APK 3201** (push ~15:00 México; se cancelaron 3198–3200 para juntar todo, pedido
+  del dueño: «E1, E2 y modo sol en una sola APK»): hora de enlaces, videollamada en cuadros, ✓✓ con clave pendiente, relé del puente,
+  burbujas juntas con un solo «Reintentar», E1+E1b (medición `[CALIDAD]`), E2 (aviso `cq` + «⚠ Señal débil…»), MODO SOL (sensor de luz,
+  `modo_sol.js`, `PluginLight.kt`, Ajustes → Apariencia). Kotlin compilado aquí (`tests/kotlin-android`, gradle compileKotlin ✓).
+- **Siguiente (cambio de caminos):** con los diagnósticos `[CALIDAD]` de la 3201, afinar los umbrales de partida (plan §2). E3 (preparar y
+  cambiar) y E4 (llamada que cambia de camino) tras el reinicio del sáb 06-12. Modo sol: la paleta es inversión con fotos/burbujas
+  vueltas a invertir; los emojis dentro del texto de los OTROS salen con el color invertido (límite conocido; paleta propia si el dueño
+  la pide). Capturas: `tests/sim/sol_shots.js`.
 - **Esperando al dueño:** ECO al hablar desde el vivo en grupo (Samsung+vivo+tablet): no hay reenvío en la malla → lo devuelve el
   altavoz de OTRO teléfono; se le pidió probar vivo↔Samsung y vivo↔tablet de a dos + diagnósticos de los tres.
 - **Tras el reinicio del límite (sáb 06-12 ~02:00 México):** E3 y E4 del plan (preparar/cambiar y llamada que cambia de camino); y con el otro solo con internet
