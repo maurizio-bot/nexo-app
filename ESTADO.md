@@ -18,7 +18,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-01 ~13:30, México)
+## Dónde estamos (actualizado: 2026-12-01 ~15:45, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
@@ -26,13 +26,22 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   del dueño: «E1, E2 y modo sol en una sola APK»): hora de enlaces, videollamada en cuadros, ✓✓ con clave pendiente, relé del puente,
   burbujas juntas con un solo «Reintentar», E1+E1b (medición `[CALIDAD]`), E2 (aviso `cq` + «⚠ Señal débil…»), MODO SOL (sensor de luz,
   `modo_sol.js`, `PluginLight.kt`, Ajustes → Apariencia). Kotlin compilado aquí (`tests/kotlin-android`, gradle compileKotlin ✓).
-- **Siguiente (cambio de caminos):** con los diagnósticos `[CALIDAD]` de la 3201, afinar los umbrales de partida (plan §2). E3 (preparar y
-  cambiar) y E4 (llamada que cambia de camino) tras el reinicio del sáb 06-12. Modo sol: la paleta es inversión con fotos/burbujas
-  vueltas a invertir; los emojis dentro del texto de los OTROS salen con el color invertido (límite conocido; paleta propia si el dueño
-  la pide). Capturas: `tests/sim/sol_shots.js`.
+- **ORDEN DEL DUEÑO 01-12 ~15:40: empezar YA el E3 (preparar y cambiar de camino, plan §4) y el MODO CONCIERTO (`docs/MODO_CONCIERTO.md`,
+  diseño acordado 25-11; reutiliza `find_near.js`/`find_ui.js`).** Adelanta lo que estaba para tras el reinicio del sáb 06-12: decirle el
+  costo de cada uno antes de lo grande (E3 ~12–15 %). Una sesión por tema. Luego, con los `[CALIDAD]` de la 3201, afinar umbrales (plan §2).
+  Modo sol: emojis del texto de los OTROS salen invertidos (límite conocido). Capturas: `tests/sim/sol_shots.js`.
+- **CI 3201:** revisar el run 46734083666 (seguía en curso 15:40). Si pasó: decirle al dueño qué trae + pruebas cortas y pasar el bloque de
+  `NOVEDADES.md` al historial como «APK 3201». Si falló: leer el log, corregir y subir.
+- **Para la SIGUIENTE APK (ya en NEXOCHAT con [skip ci]):** (1) «Eliminar» en el menú de un contacto ahora PREGUNTA antes (antes borraba al
+  primer toque y se pierde la clave); (2) el diagnóstico muestra «Lista de contactos al arrancar» y «Contactos quitados (cuándo, por qué,
+  cuántos quedan)» (`vault_contacts.js` `vaultRemovedLog`; prueba `readd.js`). Meter en NOVEDADES al subir. Origen: Katy (HONOR, nx126df3f4)
+  arrancó el 01-12 15:13 con 0 contactos (identidad intacta), el S24 le mandó por BT con su app cerrada, la parte nativa confirmó sin firma
+  (sin el contacto no tiene su clave de pareja) y el S24 reenvió sin fin hasta que ella abrió la app (le entró como Solicitud). Ya pasó con
+  Austin (otro HONOR) el 27-11. No hay en el código otro camino que vacíe la lista (solo borrar a mano, unir reinstalado o Fénix); se le
+  preguntó al dueño si alguien la borró. Si vuelve a pasar, el diagnóstico nuevo dirá el motivo.
 - **Esperando al dueño:** ECO al hablar desde el vivo en grupo (Samsung+vivo+tablet): no hay reenvío en la malla → lo devuelve el
   altavoz de OTRO teléfono; se le pidió probar vivo↔Samsung y vivo↔tablet de a dos + diagnósticos de los tres.
-- **Tras el reinicio del límite (sáb 06-12 ~02:00 México):** E3 y E4 del plan (preparar/cambiar y llamada que cambia de camino); y con el otro solo con internet
+- **Tras el reinicio del límite (sáb 06-12 ~02:00 México):** E4 (llamada que cambia de camino); y con el otro solo con internet
   prestado, preferir Jump BT→puente→Wi-Fi local (la tablet tenía la ruta y eligió relés; el S24 eligió gw). Decir el costo antes.
 - **Barato, cuando haya un rato:** `native_mock` `opts.dialWaitsRange` (hoy solo en `llamarsinenlace.js`) como lo normal del
   simulador (toca muchas pruebas).

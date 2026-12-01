@@ -44,6 +44,9 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   // A borra a B (menú del contacto → Eliminar)
   A.win.bleInterface.removeContact(idB.toUpperCase()); await sleep(1000);
   r.contactos_A_tras_borrar = contacts(A);
+  // 01-12 (Katy arrancó con 0 contactos sin rastro): el borrado queda apuntado con su motivo para el diagnóstico
+  const rl = A.win.vaultRemovedLog ? A.win.vaultRemovedLog() : null;
+  r.borrado_apuntado = !!(rl && rl.removed.some((x) => x.nx === idB && /usuario/.test(x.why) && x.quedan === 0));
   // 1. Solo A abre Agregar (B sigue con su código rotativo: tiene contactos). Ronda 2764: A lo identifica y lo ve
   A.win.bleInterface.togglePanel();
   await scanFor(A, 40);
@@ -63,7 +66,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const i = A.win.document.getElementById('message-input'); i.value = 'otra vez'; i.dispatchEvent(new A.win.Event('input', { bubbles: true })); click(A.win, A.win.document.getElementById('send-btn'));
   r.texto_llega = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'otra vez'), 60);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.B_tiene_a_A && r.solo_A_ve.length > 0 && r.agregado && r.nombre_no_unknown && r.nombre_de_verdad && r.texto_llega && !r.errores.length;
+  const ok = r.B_tiene_a_A && r.solo_A_ve.length > 0 && r.agregado && r.nombre_no_unknown && r.nombre_de_verdad && r.borrado_apuntado && r.texto_llega && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('READD ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_readd.txt'), logs.join('\n'));

@@ -822,7 +822,11 @@ export const BLE_UI_METHODS = {
       else if (action === 'mute') { openMuteSheet(uuid); } // 3219
       else if (action === 'archive') { archiveWithUndo(uuid); } // dueño 01-12
       else if (action === 'block') { var bc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); }); openBlockSheet(uuid, bc && bc.name); } // bloqueo (24-11)
-      else if (action === 'delete') { self.removeContact(uuid); }
+      else if (action === 'delete') { // 01-12: borrar un contacto es irreversible (se pierde su clave): antes se borraba al primer toque, sin preguntar
+        var dc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); });
+        var okDel = false; try { okDel = window.confirm(t('contact_delete_q', '¿Eliminar a {name}? Dejarás de tener su clave: no podrás escribirle ni confirmar sus mensajes hasta volver a agregarlo.').replace('{name}', (dc && dc.name) || String(uuid).toUpperCase())); } catch (e) { okDel = false; }
+        if (okDel) self.removeContact(uuid, 'el usuario lo borró (menú del contacto)');
+      }
       else if (action === 'profile') { _safeDispatchEvent('nexo:ble:goToProfile', { deviceUUID: uuid }); }
       else if (action === 'rename') {
         self.openChat(uuid);

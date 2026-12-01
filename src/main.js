@@ -95,7 +95,7 @@ import { portadaGate } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { createAckSystem } from './ui/ble_ack.js';
 import {
   initVault,
-  vaultLoadContacts, vaultSaveContacts, vaultSaveContact, vaultLoadMessages, vaultLoadRecent, vaultSaveMessages,
+  vaultLoadContacts, vaultSaveContacts, vaultSaveContact, vaultNoteRemoveWhy, vaultRemovedLog, vaultLoadMessages, vaultLoadRecent, vaultSaveMessages,
   vaultAppendMessage, vaultUpdateMessageStatus, vaultPatchMessage, vaultGetOrCreateContact, vaultFindContactByNexoId,
   vaultCreateTransfer, vaultAppendChunk, vaultGetTransfer, vaultCompleteTransfer,
   vaultGetIncompleteTransfers, vaultGetPendingOutgoingTransfers, vaultCreateOutgoingTransfer,
@@ -510,6 +510,7 @@ window.vaultSaveFile = vaultSaveFile; window.vaultLoadFile = vaultLoadFile; wind
 // FIX v9.9.29: ble_interface guarda los contactos con window.vaultSaveContacts; no estaba expuesto y
 // el último mensaje / no leídos nunca llegaban a disco
 window.vaultSaveContacts = vaultSaveContacts;
+window.vaultNoteRemoveWhy = vaultNoteRemoveWhy; window.vaultRemovedLog = vaultRemovedLog; // 01-12: contactos quitados, al diagnóstico
 window.vaultLoadMessages = vaultLoadMessages;
 window.vaultLoadRecent = vaultLoadRecent;
 // ronda 2889: fondo de pantalla (lo usa Ajustes y el simulador tests/sim/fondo.js)

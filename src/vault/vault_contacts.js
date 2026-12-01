@@ -5,6 +5,20 @@ import { vaultEarlyReady } from './vault_early_acts.js';
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 var _vaultContacts = [];
 var _vaultInitDone = false;
+// 01-12 (Katy arrancó con 0 contactos y no había forma de saber desde cuándo ni por qué): cada contacto que sale de la lista queda
+// apuntado (cuándo, por qué y cuántos quedan) dentro del mismo archivo de contactos; el diagnóstico lo muestra. Los últimos 20.
+var _removedLog = [], _removeWhy = '', _loadInfo = '';
+export function vaultNoteRemoveWhy(w) { _removeWhy = String(w || ''); }
+export function vaultRemovedLog() { return { removed: _removedLog.slice(), load: _loadInfo }; }
+function _noteRemoved(prev, next) {
+  try {
+    var keep = Object.create(null); next.forEach(function(c) { keep[_getContactIdentity(c)] = 1; });
+    var now = Date.now(), why = _removeWhy || 'sin motivo apuntado';
+    prev.forEach(function(c) { var id = _getContactIdentity(c); if (id && !keep[id]) _removedLog.push({ nx: id, at: now, why: why, quedan: next.length }); });
+    if (_removedLog.length > 20) _removedLog = _removedLog.slice(-20);
+  } catch (e) {}
+  _removeWhy = '';
+}
 function _getContactIdentity(contact) {
   if (!contact) return '';
   /*
@@ -119,6 +133,7 @@ export async function initVault() {
       /*
        * Limpieza automática de duplicados existentes.
        */
+      if (Array.isArray(data.removed)) _removedLog = data.removed.slice(-20);
       var cleanedContacts =
         _dedupeContacts(loadedContacts);
       _vaultContacts = cleanedContacts;
@@ -132,7 +147,9 @@ export async function initVault() {
     } else {
       _vaultContacts = [];
     }
+    _loadInfo = result && result.exists ? (_vaultContacts.length + ' contacto(s) en el archivo') : 'no había archivo de contactos';
   } catch (e) {
+    _loadInfo = 'no se pudo leer el archivo de contactos';
     console.error('[VaultManager] initVault:', e);
     _vaultContacts = [];
     _vaultLoadFailed = true; // auditoría #7: no pisar el archivo real mientras no se haya podido leer
@@ -156,7 +173,7 @@ function _persistContactsNow() {
   if (_vaultLoadFailed) { console.warn('[VaultManager] contactos no se guardan: la carga inicial había fallado (archivo conservado)'); return Promise.resolve(); }
   return _safeNativeCall(plugin, 'saveToFile', {
     filename: VAULT_CONTACTS_FILE,
-    content: JSON.stringify({ contacts: _vaultContacts, savedAt: Date.now() })
+    content: JSON.stringify({ contacts: _vaultContacts, savedAt: Date.now(), removed: _removedLog })
   }).catch(function(e) { console.warn('[VaultManager] fallo al guardar contactos (R2): ' + ((e && e.message) || e)); }); // R2: no tragar el error en silencio
 }
 export function vaultLoadContacts() { return _vaultContacts || []; }
@@ -165,11 +182,13 @@ export function vaultSaveContacts(contacts) {
     /*
      * Segunda barrera contra duplicados.
      */
+    var prev = _vaultContacts || [];
     _vaultContacts = _dedupeContacts(
       Array.isArray(contacts)
         ? contacts
         : []
     );
+    _noteRemoved(prev, _vaultContacts);
     _persistContacts();
     return true;
   } catch (e) {

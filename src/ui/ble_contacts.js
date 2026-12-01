@@ -160,8 +160,9 @@ export const BLE_CONTACT_METHODS = {
     }));
   },
 
-  removeContact(deviceUUID) {
+  removeContact(deviceUUID, why) {
     try {
+      try { if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy(why || 'el usuario lo borró'); } catch (e0) {}
       _removeBLEContact(deviceUUID);
       // Ronda 2764: sus códigos rotativos dejan de reconocerse ya (antes, hasta la siguiente revisión, ~30 s)
       if (this._ridBook) this._ridBook.refresh(_getBLEContacts(), true).catch(function() {});
@@ -289,7 +290,7 @@ export const BLE_CONTACT_METHODS = {
       _saveBLEContacts(all);
     }
     [self._lostPeers, self._pendingWake, self._resendBackoff, self._nexoIdToMac].forEach(function(m) { try { if (m && typeof m.delete === 'function') m.delete(oldNx); } catch (e) {} });
-    self.removeContact(oldNx);
+    self.removeContact(oldNx, 'unido a su NEXO ID nuevo (teléfono reinstalado)');
     var last = _lastVisible(merged); // 3183: el último que se VE
     if (last && typeof self.noteContactMessage === 'function') self.noteContactMessage(nx, _messagePreview(last.content || last.text, last.attachmentType), last.timestamp);
     console.log('[ADD] Unido ' + oldNx + ' → ' + nx + ' (mismo teléfono reinstalado): ' + a.length + ' mensaje(s) pasados');

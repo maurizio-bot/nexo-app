@@ -405,4 +405,5 @@ export default {
   sol_auto: "Automatique",
   sol_dark: "Toujours sombre",
   sol_light: "Toujours clair",
+  contact_delete_q: "Supprimer {name} ? Vous perdrez sa clé : vous ne pourrez plus lui écrire ni confirmer ses messages tant que vous ne l'aurez pas ajouté à nouveau.",
 };

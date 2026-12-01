@@ -241,6 +241,13 @@ export function diagStateText() {
     var rows = []; try { rows = _contactRows(bi); } catch (e) {}
     out.push('Contactos (' + rows.length + '):'); out = out.concat(rows);
   }
+  try { // 01-12: de dónde salió la lista al arrancar y qué contactos se quitaron (cuándo y por qué)
+    var rl = typeof window.vaultRemovedLog === 'function' ? window.vaultRemovedLog() : null;
+    if (rl && rl.load) out.push('Lista de contactos al arrancar: ' + rl.load);
+    if (rl && rl.removed && rl.removed.length) out.push('Contactos quitados (últimos): ' + rl.removed.slice(-8).map(function(r) {
+      return '…' + String(r.nx).slice(-4) + ' ' + _dayTag(r.at) + _hhmmss(r.at) + ' (' + r.why + ', quedan ' + r.quedan + ')'; // i18n-ok: texto para el desarrollador
+    }).join(' · '));
+  } catch (e) {}
   var tr = _traceRows();
   if (tr.length) { out.push('Mensajes propios recientes (línea de tiempo):'); out = out.concat(tr); }
   // 3081: velocidad real de hoy por camino y cuánto tarda cada camino en quedar listo (usage_stats)

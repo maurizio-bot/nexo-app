@@ -405,4 +405,5 @@ export default {
   sol_auto: "Automatica",
   sol_dark: "Sempre scuro",
   sol_light: "Sempre chiaro",
+  contact_delete_q: "Eliminare {name}? Perderai la sua chiave: non potrai scrivergli né confermare i suoi messaggi finché non lo aggiungi di nuovo.",
 };

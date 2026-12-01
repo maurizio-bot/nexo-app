@@ -405,4 +405,5 @@ export default {
   sol_auto: "Automatic",
   sol_dark: "Always dark",
   sol_light: "Always light",
+  contact_delete_q: "Delete {name}? You will lose their key: you won't be able to message them or confirm their messages until you add them again.",
 };
