@@ -3,7 +3,8 @@
 // app oculta: 83 escaneos en ~1 h sin nadie a quien buscar.
 //  C1  calendario puro: cada 30 s los primeros 5 min (10 vueltas), luego +1, +2 … +10 min (10 más) y PARA; un cambio de red
 //      reinicia como mucho una vez cada 5 min.
-//  C2  al abrir la app y con un contacto perdido SIN pendientes: 0 escaneos en 40 s (antes: uno al abrir + presencia cada 15 s).
+//  C2  al abrir la app y con un contacto perdido SIN pendientes: solo la MIRADA al abrir (dueño 01-12: 1 escaneo, máx. 1 cada 3 min),
+//      nada más en 40 s (antes: uno al abrir + presencia cada 15 s); volver a la app enseguida no mira otra vez.
 //  C3  un pendiente sin ✓✓ más viejo que el margen (20 s): busca ya y otra vez a los ~30 s.
 //  C4  cuando ya no queda pendiente (✓✓ por cualquier camino), el calendario de ese contacto PARA.
 //  C5  primer mensaje de una plática: escanea al momento (a la vez que sale por internet).
@@ -56,6 +57,7 @@ const logs = [];
   bi._markPeerLost('nx0perdid1');
   await sleep(40000);
   r.C2_escaneos_sin_pendientes = scans() - s0;
+  const s0b = scans(); bi._startPresenceSearch(); await sleep(1500); r.C2_volver_no_mira_otra_vez = scans() - s0b === 0;
 
   // C3: pendiente viejo (sin ✓✓ pasado el margen) → busca ya y a los ~30 s
   const s1 = scans();
@@ -82,7 +84,7 @@ const logs = [];
   pend.delete('nx0otro002');
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.C1_vueltas === 20 && r.C1_ultima_min === 59.5 && r.C1_vueltas_en_2h === 20 && r.C1_borrado && r.C1_red_tope && r.C2_escaneos_sin_pendientes === 0 && r.C3_busca_ya && r.C3_vueltas_en_34s >= 2 &&
+  const ok = r.C1_vueltas === 20 && r.C1_ultima_min === 59.5 && r.C1_vueltas_en_2h === 20 && r.C1_borrado && r.C1_red_tope && r.C2_escaneos_sin_pendientes <= 1 && r.C2_volver_no_mira_otra_vez && r.C3_busca_ya && r.C3_vueltas_en_34s >= 2 &&
     r.C3_vueltas_en_34s <= 3 && r.C4_para_tras_entregar && r.C5_primer_mensaje_busca && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SCANCAL ' + JSON.stringify(r));
