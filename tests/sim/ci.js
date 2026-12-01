@@ -214,6 +214,7 @@ const SCENARIOS = [
   { name: 'orden en el chat (reloj del otro adelantado; recibido con la app cerrada)', args: ['order.js'], tag: 'ORDER', checks: { resultado: (v) => v === 'OK' } },
   { name: 'cortes del Wi-Fi: breve (llega al volver) y largo (por Bluetooth), sin "!" mientras se espera', args: ['wificut.js'], tag: 'WIFICUT', checks: { resultado: (v) => v === 'OK' } },
   { name: 'borrar y volver a agregar un contacto (sin "Unknown"; nombre al conectar)', args: ['readd.js'], tag: 'READD', checks: { resultado: (v) => v === 'OK' } },
+  { name: '01-12 (Katy y Austin, HONOR, 0 contactos al arrancar): la lista tiene copia aparte y, si sale vacía sin que el usuario borrara el último, se recupera', args: ['contactoscopia.js'], tag: 'CONTACTOSCOPIA', checks: { resultado: (v) => v === 'OK' } },
   { name: 'interfaz: "Agregar" con tus contactos y buscador, textos, Perfil, cambiar nombre, avisos', args: ['ui4.js'], tag: 'UI4', logs: 'last_logs_ui4.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'avisos con la pantalla apagada (encender, ajustes, llamada sobre el bloqueo)', args: ['alerts.js'], tag: 'ALERTS', checks: { resultado: (v) => v === 'OK' } },
   { name: 'aviso de ahorro de batería al instalar (como un permiso, #dueño): sale si no está exento, abre el ajuste del sistema, 2º paso de fabricante en los agresivos (Vivo), «Ahora no» lo pospone, no sale si ya está exento ni tras posponerlo', args: ['battery_prompt.js'], tag: 'BATPROMPT', logs: 'last_logs_battery_prompt.txt', checks: { resultado: (v) => v === 'OK' } },

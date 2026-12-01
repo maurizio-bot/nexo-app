@@ -112,6 +112,8 @@ export async function initVault() {
   var plugin = _nativePlugin();
   if (!plugin) {
     _vaultContacts = [];
+    _vaultLoadFailed = true; // 01-12: sin plugin no se leyó nada: no pisar el archivo real con una lista vacía
+    _loadInfo = 'sin plugin nativo al arrancar';
     _vaultInitDone = true;
     return;
   }
@@ -148,6 +150,24 @@ export async function initVault() {
       _vaultContacts = [];
     }
     _loadInfo = result && result.exists ? (_vaultContacts.length + ' contacto(s) en el archivo') : 'no había archivo de contactos';
+    // 01-12 (Katy y Austin, los dos HONOR, arrancaron con 0 contactos y la identidad intacta): si la lista sale VACÍA y lo último
+    // apuntado no es «el usuario borró el último», se recupera la copia (última lista no vacía guardada aparte).
+    if (!_vaultContacts.length) {
+      var last = _removedLog.length ? _removedLog[_removedLog.length - 1] : null;
+      if (!(last && last.quedan === 0)) {
+        try {
+          var bk = await _safeNativeCall(plugin, 'loadFromFile', { filename: VAULT_CONTACTS_COPY });
+          var bl = bk && bk.exists && bk.content ? JSON.parse(bk.content) : null;
+          var bc = bl && Array.isArray(bl.contacts) ? _dedupeContacts(bl.contacts) : [];
+          if (bc.length) {
+            _vaultContacts = bc;
+            _loadInfo += '; VACÍA: recuperados ' + bc.length + ' de la copia del ' + (function(d) { function z(x) { return ('0' + x).slice(-2); } return z(d.getDate()) + '-' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); })(new Date(bl.savedAt || 0)) + ' (hora local)';
+            console.warn('[VaultManager] La lista de contactos salió vacía al arrancar: recuperados ' + bc.length + ' de la copia');
+            _persistContacts();
+          }
+        } catch (e2) {}
+      }
+    }
   } catch (e) {
     _loadInfo = 'no se pudo leer el archivo de contactos';
     console.error('[VaultManager] initVault:', e);
@@ -165,12 +185,19 @@ function _persistContacts() {
   if (_persistContactsTimer) return;
   _persistContactsTimer = setTimeout(function() { _persistContactsTimer = null; _persistContactsNow(); }, 300);
 }
+var VAULT_CONTACTS_COPY = 'nexo_vault_contacts_copia.json', _copyAt = 0, _copyN = -1;
 function _persistContactsNow() {
   var plugin = _nativePlugin();
   if (!plugin) return Promise.resolve();
   // Auditoría #7: si initVault no pudo LEER los contactos (error del plugin o JSON dañado), la lista en memoria no es
   // de fiar: no se sobrescribe el archivo (así no se pisan los contactos reales con una lista vacía/parcial).
   if (_vaultLoadFailed) { console.warn('[VaultManager] contactos no se guardan: la carga inicial había fallado (archivo conservado)'); return Promise.resolve(); }
+  // 01-12: copia aparte de la última lista NO vacía (como mucho 1 por minuto, o ya si cambió cuántos hay); ver initVault
+  var n = (_vaultContacts || []).length, now = Date.now();
+  if (n && (n !== _copyN || now - _copyAt > 60000)) {
+    _copyAt = now; _copyN = n;
+    _safeNativeCall(plugin, 'saveToFile', { filename: VAULT_CONTACTS_COPY, content: JSON.stringify({ contacts: _vaultContacts, savedAt: now }) }).catch(function() {});
+  }
   return _safeNativeCall(plugin, 'saveToFile', {
     filename: VAULT_CONTACTS_FILE,
     content: JSON.stringify({ contacts: _vaultContacts, savedAt: Date.now(), removed: _removedLog })
