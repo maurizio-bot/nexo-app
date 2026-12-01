@@ -22,11 +22,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **Último publicado:** APK 3197 (01-12 ~13:00). **3198** (8ecfa3f: hora de enlaces, videollamada en cuadros, ✓✓ con clave pendiente,
-  relé del puente; NOVEDADES escritas) en CI desde 13:11 → revisar ~14:40 (run 46723496179).
-- **EN CURSO: cambio de caminos por calidad, opción B del dueño** (`docs/CAMBIO_CAMINOS_PLAN.md`): E0 (diseño) HECHO; ahora E1
-  (medir en tiempo real: RSSI del enlace que hoy se tira, ida y vuelta de `ba`, pérdida, latido LAN, relés, WebRTC; línea `[CALIDAD]`)
-  y E2 (rangos + aviso `q` al otro). E3/E4 tras el reinicio del sáb 06-12. Pregunta visual al dueño en §6 del plan.
+- **Último publicado:** APK 3197 (01-12 ~13:00). **APK nueva** (push 01-12 ~13:30; se canceló la 3198 a los 15 min para meter el E1):
+  hora de enlaces, videollamada en cuadros, ✓✓ con clave pendiente, relé del puente (NOVEDADES escritas) + E1 (solo diagnóstico).
+  Revisar su CI ~15:00. `PluginGatt.kt` (`onReadRemoteRssi`) solo lo compila el CI.
+- **EN CURSO: cambio de caminos por calidad, opción B del dueño** (`docs/CAMBIO_CAMINOS_PLAN.md`): E0 y E1 HECHOS (líneas `[CALIDAD]`
+  en el diagnóstico). Siguiente: E1b (internet por contacto, pérdida BT) y E2 (aviso `q` al otro + aviso visual: pregunta al dueño en
+  §6 del plan). Con los diagnósticos de E1, afinar los umbrales de partida (§2). E3/E4 tras el reinicio del sáb 06-12.
 - **Esperando al dueño:** ECO al hablar desde el vivo en grupo (Samsung+vivo+tablet): no hay reenvío en la malla → lo devuelve el
   altavoz de OTRO teléfono; se le pidió probar vivo↔Samsung y vivo↔tablet de a dos + diagnósticos de los tres.
 - **Tras el reinicio del límite (sáb 06-12 ~02:00 México):** E3 y E4 del plan (preparar/cambiar y llamada que cambia de camino); y con el otro solo con internet
