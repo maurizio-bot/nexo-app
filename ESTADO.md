@@ -23,12 +23,14 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 - **01-12 ~05:30 México (Opus) — EMPEZAR AQUÍ.** (a) Dueño: «fuera del chat todas las pantallas se amplían con dos dedos como
   imágenes» → arreglado de raíz en `index.html` (viewport `maximum-scale=1, user-scalable=no`; el zoom de fotos/llamada es propio,
-  `file_card.js`/`call_gestos.js`), prueba `sinzoom.js` en ci.js. En NEXOCHAT con [skip ci]: va en la PRÓXIMA APK. (b) Wi-Fi Direct,
+  `file_card.js`/`call_gestos.js`), prueba `sinzoom.js` en ci.js. **APK 3194 = (a) + (b)1 (push ~05:40 México; revisar su CI ~07:05).** (b) Wi-Fi Direct,
   revisión (diagnósticos privados): CUANDO SE INTENTA FUNCIONA (19-11 y 24-11: grupo 0,4 s, unirse 2–3 s, 153 MB en 6–8 s ≈22 MB/s).
   Lo que falla: 1) **el Wi-Fi del OTRO apagado** (24-11 9/17 con 5 así; 28-11 0/6 con 5 así): `peers` solo dice que el otro LO TIENE
   (kx wd:1), no si su Wi-Fi está encendido AHORA → se manda la oferta, espera y falla cada vez. Arreglo robusto: que cada teléfono
   anuncie por el enlace su Wi-Fi encendido/apagado al cambiar (y en el saludo) y `_whyNot`/`canReach` lo miren antes; con el del otro
-  apagado, directo a L2CAP/internet sin intento perdido. 2) «2,9 KB/s de punta a punta» (22-11) en archivos chicos: el montaje pesa
+  apagado, directo a L2CAP/internet sin intento perdido. **HECHO:** nativo `registerWifiStateReceiver` (PluginBtState.kt) → `onWifiStateChanged`
+  → `_onMyWifi` manda «ws» por cada enlace; kx `wo:1`; `peerWifiOff` con TTL 10 min (si se pierde el aviso, una oferta y su «no» lo
+  marca); al encenderse, los grandes en «waitwifi» se reintentan ya. Prueba `wdavisowifi.js`; `wdoff.js` emite el aviso. 2) «2,9 KB/s de punta a punta» (22-11) en archivos chicos: el montaje pesa
   más que el archivo; revisar el umbral con `wdPlan`. 3) Oferta sin respuesta 25 s ×1 (27-11). Lo de AREAS «casi nunca funciona» está viejo.
 - **01-12 ~05:10 México — EMPEZAR AQUÍ.** APK 3193 publicada; S24, vivo y tablet ya en 3193. Siguiente: (1) pruebas del dueño
   (cambio Wi-Fi↔datos sin bloqueo de damus; «Llamar» sin camino; editar en grupo cerca) y ver si la tablet y el vivo siguen

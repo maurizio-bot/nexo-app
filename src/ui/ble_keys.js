@@ -32,6 +32,7 @@ export const BLE_KEY_METHODS = {
     if (self.bigFiles && self.bigFiles.l2Ok) pkt.l2 = 1; // ronda 2758: y por Bluetooth L2CAP (Android 10+)
     if (self.l2Fast && self.l2Fast.supported()) pkt.l2p = 1; // 3288: también los archivos medianos por ese canal (l2_fast.js)
     if (self.wifiDirect && self.wifiDirect.supported()) pkt.wd = 1;
+    if (pkt.wd && self.wifiDirect.status && self.wifiDirect.status.wifiOn === false) pkt.wo = 1; // 01-12: mi Wi-Fi está apagado (no me ofrezcas Wi-Fi Direct)
     return pkt;
   },
 

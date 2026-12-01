@@ -77,6 +77,36 @@ internal fun NexoBlePlugin.unregisterBluetoothStateReceiver() {
         try { activity.unregisterReceiver(it) } catch (e: Exception) { }
         bluetoothStateReceiver = null
     }
+    wifiStateReceiver?.let {
+        try { activity.unregisterReceiver(it) } catch (e: Exception) { }
+        wifiStateReceiver = null
+    }
+}
+
+// 01-12 (diagnósticos 24-11 y 28-11: Wi-Fi Direct 9/17 y 0/6, casi todos con el Wi-Fi del OTRO apagado): Wi-Fi Direct necesita el
+// Wi-Fi encendido (aunque no haya red). Encenderlo o apagarlo sin red no cambia el tipo de red, así que la app no se enteraba hasta
+// el siguiente intento fallido. Aquí se avisa en el momento; la app se lo dice a los de cerca y ellos no ofrecen en vano.
+internal fun NexoBlePlugin.registerWifiStateReceiver() {
+    if (wifiStateReceiver != null) return
+    wifiStateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            val st = intent?.getIntExtra(android.net.wifi.WifiManager.EXTRA_WIFI_STATE, -1) ?: -1
+            val on = when (st) {
+                android.net.wifi.WifiManager.WIFI_STATE_ENABLED -> true
+                android.net.wifi.WifiManager.WIFI_STATE_DISABLED -> false
+                else -> return   // encendiéndose / apagándose: se espera al estado final
+            }
+            notifyListeners("onWifiStateChanged", JSObject().put("wifiOn", on))
+        }
+    }
+    val filter = IntentFilter(android.net.wifi.WifiManager.WIFI_STATE_CHANGED_ACTION)
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) activity.registerReceiver(wifiStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else activity.registerReceiver(wifiStateReceiver, filter)
+    } catch (e: Exception) {
+        wifiStateReceiver = null
+        remLog("WARN", "WIFI_DIRECT", "No se pudo registrar el aviso de Wi-Fi encendido/apagado: ${e.message}")
+    }
 }
 internal fun NexoBlePlugin.autoStartGattServerAndAdvertising() {
     val ctx = activity.applicationContext

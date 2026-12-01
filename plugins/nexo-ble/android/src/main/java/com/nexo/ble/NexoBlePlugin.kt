@@ -187,6 +187,7 @@ class NexoBlePlugin : Plugin() {
     internal val pendingMessageQueue = ConcurrentHashMap<String, MutableList<String>>()
     internal var messageReceiver: BroadcastReceiver? = null
     internal var bluetoothStateReceiver: BroadcastReceiver? = null
+    internal var wifiStateReceiver: BroadcastReceiver? = null   // 01-12: Wi-Fi encendido/apagado → la app lo anuncia a los de cerca (Wi-Fi Direct)
     internal var isAdvertisingActive = false
     internal var nexoAdvertisingId: String? = null
     // ID rotativo (ronda 2755): clave de los códigos, hasta cuándo se anuncia el NEXO ID y duración de la época
@@ -418,6 +419,7 @@ class NexoBlePlugin : Plugin() {
         loadNexoMappings()
         remLog("INFO", "LIFECYCLE", "load - auto-starting GATT server, ${nxidToMacMap.size} mapeos cargados")
         registerBluetoothStateReceiver()
+        registerWifiStateReceiver()
         autoStartGattServerAndAdvertising()
         logFcmToken()
     }

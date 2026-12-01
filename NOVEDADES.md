@@ -19,16 +19,20 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Las pantallas ya no se agrandan con dos dedos (fotos y videollamada sí, como siempre).
+- Wi-Fi Direct: si el otro tiene el Wi-Fi apagado ya no se pierde tiempo intentándolo, y al encenderlo los archivos van rápido al momento.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3193 (01-12-2026)
 - Estando cerca, los textos van por Bluetooth directo, sin gastar datos; si no llegan, siguen por internet.
 - El Bluetooth ya no busca sin parar: mira al abrir la app y busca solo si hay algo por entregar. Menos batería.
 - Llamar a alguien a tu lado sin internet: «Conectando…» y suena.
 - Deslizar para actualizar trae también las fotos de quien acaba de llegar.
 - Al volver a la app, internet ya no se bloquea 10 minutos.
 - Más estable con los teléfonos dormidos. Actualiza en los dos.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3190 (30-11-2026)
 - Bluetooth rehecho por dentro: más estable con los teléfonos dormidos y sin cortes al abrir la app. Actualiza en los dos teléfonos.

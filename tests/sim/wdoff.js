@@ -71,7 +71,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const SIZE = 130000;
 
   // ---- W1: B con el Wi-Fi apagado ----
-  nB.opts.wifiOff = true;
+  nB.opts.wifiOff = true; nB.emit('onWifiStateChanged', { wifiOn: false }); // 01-12: el nativo avisa del cambio (como en el teléfono)
   let x = await send(SIZE, 13, 'uno.bin');
   r.W1_llega_s = x.s;
   r.W1_por_bluetooth = chunksOf(x.id) > 10;
@@ -80,7 +80,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.W1_aviso = avisos.indexOf('otro') >= 0;
   r.W1_castigo_s = castigo();
   // ---- W2: B enciende el Wi-Fi: el siguiente va YA por Wi-Fi Direct ----
-  nB.opts.wifiOff = false;
+  nB.opts.wifiOff = false; nB.emit('onWifiStateChanged', { wifiOn: true }); // 01-12: el nativo avisa del cambio (como en el teléfono)
   await sleep(4500);
   const wd0 = nA.stats.wdBytes || 0;
   x = await send(SIZE, 17, 'dos.bin');
@@ -88,7 +88,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.W2_por_wifi_direct = (nA.stats.wdBytes || 0) > wd0;
   r.W2_trozos_por_bluetooth = chunksOf(x.id);
   // ---- W3: A con el Wi-Fi apagado: ni lo ofrece ----
-  nA.opts.wifiOff = true;
+  nA.opts.wifiOff = true; nA.emit('onWifiStateChanged', { wifiOn: false }); // 01-12: el nativo avisa del cambio (como en el teléfono)
   await sleep(4500);
   const of0 = offers(), wd1 = nA.stats.wdBytes || 0;
   x = await send(SIZE, 19, 'tres.bin');
@@ -99,7 +99,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.W3_aviso = avisos.indexOf('yo') >= 0;
   r.W3_castigo_s = castigo();
   // ---- W4: A lo enciende: Wi-Fi Direct otra vez ----
-  nA.opts.wifiOff = false;
+  nA.opts.wifiOff = false; nA.emit('onWifiStateChanged', { wifiOn: true }); // 01-12: el nativo avisa del cambio (como en el teléfono)
   await sleep(4500);
   const wd2 = nA.stats.wdBytes || 0;
   x = await send(SIZE, 23, 'cuatro.bin');
