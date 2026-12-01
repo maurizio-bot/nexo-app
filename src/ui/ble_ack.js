@@ -6,6 +6,7 @@ import { ChatStream } from './chat_stream.js';
 import { ratchetCanEncrypt } from '../vault/e2e_ratchet.js';
 import { ackFiles } from './ble_ack_files.js';
 import { ackIncoming } from './ble_ack_incoming.js';
+import { ackSync } from './ble_sync.js';
 import { ackResume } from './ble_ack_resume.js';
 import { noteUnsignedAck } from './ack_lostme.js';
 /**
@@ -968,7 +969,7 @@ export class BleAckSystem {
 // Reestructuración 15-11: los métodos de BleAckSystem están repartidos en ble_ack_files.js (envío de archivos), ble_ack_incoming.js
 // (recepción) y ble_ack_resume.js (reanudar y limpiar). Se unen a la clase como sus métodos normales (no enumerables).
 function _mixAck(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(BleAckSystem.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume);
+_mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync);
 export function createAckSystem(bleInterface) {
 return new BleAckSystem(bleInterface);
 }

@@ -282,7 +282,7 @@ function _isProtocolPayload(txt) {
         p.type === 'file_chunk' || p.type === 'file_resume' || p.type === 'ack' ||
         p.type === 'read_receipt' || p.type === 'ping' || p.type === 'pong' || p.type === 'kx' || p.type === 'rt' || p.type === 'rk' || p.type === 'rq' || p.type === 'rp' || /^(w[qanfxsk]|l[qanx])$/.test(p.type || '') || /^f[poqd]$/.test(p.type || '') ||
         p.type === 'block_ack') return true;
-    if (p.t === 'c' || p.t === 'f' || p.t === 'n' || p.t === 'a' || p.t === 'ss' || p.t === 'sr') return true;
+    if (p.t === 'c' || p.t === 'f' || p.t === 'n' || p.t === 'a' || p.t === 'ss' || p.t === 'sr' || p.t === 'sd') return true;
   } catch(e) {}
   return false;
 }
@@ -327,6 +327,10 @@ async function _appendMessageNow(cid, message) {
   if (message.hidden) normalized.hidden = true;
   var existingIdx = messages.findIndex(function(m) { return m.msgId === normalized.msgId; });
   var existing = existingIdx >= 0 ? messages[existingIdx] : null;
+  // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
+  if (!existing && !normalized._own) {
+    try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
+  }
   // 3175: acciones de quien lo escribió que llegaron ANTES que el mensaje (vault_early_acts.js): «eliminar para todos» lo deja en
   // blanco ya (ni su texto ni su adjunto llegan al disco); una edición o una reacción se aplican al guardarlo
   var early = null;
@@ -499,6 +503,7 @@ export async function vaultDeleteMessage(contactNexoId, msgId) {
     messages.splice(idx, 1);
     _persistMessages(cid, messages);
     _noteGone(msgId); // 3173
+    if (!m.hidden) _tombAdd(cid, msgId); // S1: lo borrado por mí cuenta como «lo tengo» y la sincronía no lo trae de vuelta
     _deleteMessageFiles(m, msgId);
     vaultBigxOutDrop(msgId).catch(function() {}); vaultBigxInDrop(msgId).catch(function() {}); // 3007
     return true;
@@ -709,5 +714,31 @@ export async function vaultGetPendingMessages(contactNexoId) {
   return pending;
 }
 
+// S1 — SINCRONÍA DE CHATS POR TRAMOS (dueño 27-11/01-12, docs/PLAN_CAPACIDAD_27-11.md §0; ble_sync.js):
+// (1) marcas de «eliminar para mí» (y de los temporales que caducan): un id borrado a propósito cuenta como «lo tengo» al comparar
+//     los dos lados; si no, el otro lo vería faltar y lo volvería a mandar. Solo ids de mensajes de chat (msg…<13 cifras>), 1000 por chat.
+// (2) lo que la sincronía pidió entra con la hora de quien lo escribió (ble_sync.syncPlaceIncoming): en su lugar, no al final.
+var TOMB_FILE = 'nexo_sync_tombs.json', TOMB_MAX = 1000, SYNC_ID_RE = /^msg_?(\d{13})/;
+var _tombs = null, _tombsP = null;
+function _tombsLoad() {
+  if (_tombs) return Promise.resolve(_tombs);
+  if (!_tombsP) {
+    _tombsP = vaultLoadFile(TOMB_FILE).then(function(txt) {
+      var o = {}; try { o = txt ? JSON.parse(txt) : {}; } catch (e) { o = {}; }
+      _tombs = (o && typeof o === 'object') ? o : {}; return _tombs;
+    }, function() { _tombs = {}; return _tombs; });
+  }
+  return _tombsP;
+}
+function _tombAdd(cid, id) {
+  if (!SYNC_ID_RE.test(String(id || ''))) return;
+  _tombsLoad().then(function(t) {
+    var l = t[cid] || (t[cid] = []);
+    if (l.indexOf(id) >= 0) return;
+    l.push(id); if (l.length > TOMB_MAX) l.splice(0, l.length - TOMB_MAX);
+    vaultSaveFile(TOMB_FILE, JSON.stringify(t));
+  });
+}
+export function vaultSyncTombs(contactNexoId) { var cid = _normId(contactNexoId); return _tombsLoad().then(function(t) { return (t[cid] || []).slice(); }); }
 // Para las otras piezas de vault_manager.js
 export { _flushPendingWrites, _pendingAttachments };

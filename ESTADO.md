@@ -33,9 +33,16 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
 - **CI 3201 FALLÓ** (solo `gscreenui.js`: con los cuadros nuevos, 3 personas ya no van en rejilla; la prueba pasa ahora a 6 personas).
   **APK 3202** subida 01-12 15:47 México con eso + lo de contactos (abajo): revisar el CI (~17:15) y, si pasa, decirle al dueño qué trae
   (lo de la 3201 + contactos) con pruebas cortas y pasar NOVEDADES al historial como «APK 3202».
-- **Pendiente decisión del dueño:** sincronía de chats (plan `PLAN_CAPACIDAD_27-11.md` §0; hoy solo `ss/sr` = mis textos sin ✓✓ con seq
-  mayor, 7 días, 50, sin huecos, sin archivos ni grupos ni lo que YO perdí). Propuesto S1 (texto 1 a 1 por tramos, los dos sentidos,
-  ~6–8 %) ANTES del E3 (A) o E3 primero (B); luego S4 (sin tope de 2000) + S2 (archivos con marcas de borrado), S3 (grupos).
+- **S1 HECHO (01-12 ~16:25, NEXOCHAT con [skip ci], va en la próxima APK; decisión del dueño 16:00: S1 antes del E3).**
+  `src/ui/ble_sync.js` (diseño en su cabecera): sobre el mismo «ss»/«sr» firmado, total + huella del chat; si difiere, «sd» firmados
+  con el secreto de la pareja y atados al número del «ss» (meses → días → huellas de 8 cifras por partes de 150); cada lado reenvía
+  lo SUYO que al otro le falta (texto 1 a 1) y lo recuperado entra con la hora del id (la del autor). Marcas de «eliminar para mí»
+  (y temporales caducados) en `nexo_sync_tombs.json` = «lo tengo». El receptor deja pasar UNA vez lo pedido aunque lo recuerde
+  recibido (`syncBypassDedup`). Se dispara al conectar (como antes), al entrar a un chat (1/min) y al deslizar abajo. Prueba
+  `sincro.js` (contraprueba 851d9a0 falla). Sin tocar Kotlin. FALTA del plan §0: S2 archivos (con marcas de borrado), S3 grupos,
+  S4 sin tope de 2000; tampoco recupera lo MÍO que perdí yo (el otro lo tiene como recibido). Siguiente: **E3**.
+  NOVEDADES: al pasar el bloque de la 3202 al historial, poner en el nuevo «Los chats se sincronizan: si a ti o al otro le falta un
+  mensaje, al entrar al chat vuelve y queda en su lugar.»
 - **En la 3202:** (1) «Eliminar» en el menú de un contacto ahora PREGUNTA antes (antes borraba al
   primer toque y se pierde la clave); (2) el diagnóstico muestra «Lista de contactos al arrancar» y «Contactos quitados (cuándo, por qué,
   cuántos quedan)» (`vault_contacts.js` `vaultRemovedLog`; prueba `readd.js`); (3) copia aparte de la última lista no vacía y recuperación sola si al arrancar sale vacía sin borrado del usuario (`contactoscopia.js`). Origen: Katy (HONOR, nx126df3f4)

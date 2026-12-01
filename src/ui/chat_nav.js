@@ -39,6 +39,21 @@ export function _setupBackButton() {
     });
     _setupSwipeBack();
     _setupPullToClose();
+    // S1 (sincronía por tramos, dueño 27-11): al ENTRAR a un chat se comparan los dos lados (un resumen chico; solo si difiere se
+    // intercambia más). Como mucho una vez por minuto y contacto (entrar y salir seguido no repite)
+    window.addEventListener('nexo:ble:openChat', function(e) {
+      try {
+        var d = e && e.detail, c = d && d.contact, nx = String((d && d.contactId) || (c && (c.nexoId || c.deviceUUID)) || '').toLowerCase();
+        var bi = window.bleInterface;
+        if (!bi || !/^nx[0-9a-z]{8}$/.test(nx) || !bi.ackSystem || typeof bi.ackSystem.sendSessionSync !== 'function') return;
+        var last = (window.__nxOpenSync = window.__nxOpenSync || {});
+        if (Date.now() - (last[nx] || 0) < 60000) return;
+        var dev = typeof bi._resolveDeviceIdForNexoId === 'function' ? bi._resolveDeviceIdForNexoId(nx) : null;
+        if (!dev) return;
+        last[nx] = Date.now();
+        bi.ackSystem.sendSessionSync(dev, nx);
+      } catch (x) {}
+    });
     // Ronda 2801 (pedido del dueño #101): el «atrás» del sistema Android (botón o gesto de borde) lo maneja el
     // MainActivity nativo llamando a esta función. Cierra lo que esté arriba (en orden) y devuelve true si manejó
     // el «atrás»; si devuelve false, el nativo hace lo de siempre (mandar la app a segundo plano). Así deslizar-atrás

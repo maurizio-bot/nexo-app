@@ -240,7 +240,12 @@ export function _renderMessage(msg, skipSave) {
       // Fase D (2972): la burbuja de un marcador de cita («esperando el archivo») se reemplaza cuando llega el archivo de verdad
       var citaCard = (msg.attachmentPayload || (typeof msg.content === 'string' && msg.content.indexOf('"cita"') < 0)) ? document.querySelector('.message[data-msg-id="' + msgIdDedup + '"] .file-attachment[data-cita="1"]') : null;
       if (citaCard) { var oldBubble = citaCard.closest('.message'); if (oldBubble) oldBubble.remove(); _renderedMessageIds.delete(msgIdDedup); }
-      else { if (msg.status) _updateMessageStatus(msgIdDedup, msg.status); return; }
+      else {
+        if (msg.status) _updateMessageStatus(msgIdDedup, msg.status);
+        // S1 (ble_sync.js): la sincronía lo pidió porque NO está guardado (se perdió con la app abierta): se guarda aunque ya se dibujó
+        try { var saS = window.bleInterface && window.bleInterface.ackSystem; if (!skipSave && !msg._own && saS && saS.syncPlaceIncoming && saS.syncPlaceIncoming(msgIdDedup)) _saveMessageToStorage(msg); } catch (e) {}
+        return;
+      }
     }
     if (msgIdDedup) _renderedMessageIds.add(msgIdDedup);
 

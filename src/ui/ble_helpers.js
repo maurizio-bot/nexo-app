@@ -609,7 +609,7 @@ export function _isControlPacket(content) {
         obj.type === 'fp' || obj.type === 'fo' || obj.type === 'fq' || obj.type === 'fd' || obj.type === 'ig' || obj.type === 'oc' || obj.type === 'or' ||
         obj.type === 'chat_meta' || obj.type === 'chat_chunk' || obj.type === 'block_ack' ||
         obj.type === 'file_meta' || obj.type === 'file_chunk' || obj.type === 'file_resume') return true;
-    if (obj.t === 'c' || obj.t === 'f' || obj.t === 'n' || obj.t === 'a' || obj.t === 'ba' || obj.t === 'ss' || obj.t === 'sr') return true;
+    if (obj.t === 'c' || obj.t === 'f' || obj.t === 'n' || obj.t === 'a' || obj.t === 'ba' || obj.t === 'ss' || obj.t === 'sr' || obj.t === 'sd') return true;
     return false;
   } catch (e) { return false; }
 }

@@ -144,6 +144,8 @@ function _openChatFromNotification(deviceId) {
 function _handleIncomingMessage(msg) {
   try {
     if (!msg) return;
+    // S1: lo que la sincronía pidió porque me faltaba se dibuja en su lugar (hora de quien lo escribió), no al final
+    if (!msg.fromVault && !msg._own) { try { var sa = window.bleInterface && window.bleInterface.ackSystem, wts = sa && sa.syncPlaceIncoming ? sa.syncPlaceIncoming(msg.msgId || msg.messageId) : 0; if (wts) msg.timestamp = wts; } catch (e) {} }
     if (msg.fromVault === true) {
       _renderMessage(msg, true);
       return;
@@ -165,7 +167,7 @@ function _handleIncomingMessage(msg) {
               /^(w[qanfxsk]|l[qanx])$/.test(protoCheck.type || '') || /^f[poqd]$/.test(protoCheck.type || '') ||
               protoCheck.type === 'pong' ||
               protoCheck.t === 'c' || protoCheck.t === 'f' || protoCheck.t === 'n' ||
-              protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr') {
+              protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr' || protoCheck.t === 'sd') {
             console.warn('[MAIN] Protocol JSON defensively dropped:', protoCheck.type || protoCheck.t);
             return;
           }

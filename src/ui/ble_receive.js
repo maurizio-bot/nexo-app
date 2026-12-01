@@ -342,7 +342,7 @@ export const BLE_RECEIVE_METHODS = {
                 protoCheck.type === 'file_chunk' || protoCheck.type === 'file_resume' || protoCheck.type === 'ack' ||
                 protoCheck.type === 'read_receipt' || protoCheck.type === 'ping' ||
                 protoCheck.type === 'pong' || protoCheck.type === 'block_ack') isProtocol = true;
-            if (protoCheck.t === 'c' || protoCheck.t === 'f' || protoCheck.t === 'n' || protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr') isProtocol = true;
+            if (protoCheck.t === 'c' || protoCheck.t === 'f' || protoCheck.t === 'n' || protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr' || protoCheck.t === 'sd') isProtocol = true;
           }
         } catch (e) {}
         if (isProtocol) {
@@ -480,6 +480,7 @@ export const BLE_RECEIVE_METHODS = {
         if (messageId && self.ackSystem && typeof self.ackSystem.dropAssembly === 'function') self.ackSystem.dropAssembly(messageId);
         // 3075: el ✓✓ de un adjunto que llegó por el buzón de archivos dice «ya lo bajé» (got): solo así el otro borra sus trozos
         var ackExtra = data && data._blobResolved ? { got: 1 } : null;
+        if (messageId && self._receivedMessageIds.has(messageId) && !isControl && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId); // S1
         if (messageId && self._receivedMessageIds.has(messageId)) {
           if (!isControl && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra);
           return;

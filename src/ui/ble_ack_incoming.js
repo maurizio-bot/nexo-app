@@ -25,6 +25,7 @@ export const ackIncoming = {
       if (type === 'a') { this._handleLegacyChunkAck(msg); return true; }
       if (type === 'ss') { this._handleSessionSync(deviceId, msg); return true; }
       if (type === 'sr') { this._handleSessionSyncResponse(deviceId, msg); return true; }
+      if (type === 'sd') { this._handleSyncDiff(deviceId, msg); return true; } // S1: sincronía por tramos (ble_sync.js)
       if (type === 'c' || type === 'f') {
         this._handleIncomingChunk(deviceId, msg, type, dataObj.ts);
         return true;
@@ -64,6 +65,7 @@ export const ackIncoming = {
       if (!self.completedMessages.get(msgId)) self._sendNack(deviceId, msgId, [idx]);
       return;
     }
+    if (!self.incomingBuffers.has(msgId) && self.completedMessages.get(msgId) && typeof self.syncBypassDedup === 'function') self.syncBypassDedup(msgId); // S1
     var completed = self.completedMessages.get(msgId);
     if (completed) {
       // Ronda 2767: mientras se descifra no se confirma (si no se puede descifrar, el emisor no lo da por entregado)
@@ -582,7 +584,14 @@ export const ackIncoming = {
         var c = self._contactOf(null, peerNexoId), n = String(msg.n || '');
         if (!/^[0-9a-f]{16,32}$/.test(n) || !c || !c.publicKey) return send();
         resp.n = n;
-        e2eAckTag(c.publicKey, 'sr|' + n + '|' + myLastSeq + '|' + _normId(me) + '|' + _normId(peerNexoId)).then(function(a) { if (a) resp.a = a; send(); }, send);
+        // S1 (ble_sync.js): con la clave de pareja va también el resumen del chat (total + huella) y lo más viejo que guardo si estoy
+        // cerca del tope; entran en la firma. El que pidió compara y, si difiere, sigue con «sd» firmados atados a este número.
+        var sumP = (c.proto === 2 && 'o' in msg) ? self._syncSummary(peerNexoId, 0, msg.o).catch(function() { return null; }) : Promise.resolve(null);
+        sumP.then(function(S) {
+          var extra = '';
+          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; self._syncAnswered(deviceId, peerNexoId, n, S.floor); }
+          e2eAckTag(c.publicKey, 'sr|' + n + '|' + myLastSeq + '|' + _normId(me) + '|' + _normId(peerNexoId) + extra).then(function(a) { if (a) resp.a = a; send(); }, send);
+        });
       }).catch(function(){});
     }
   },
@@ -605,6 +614,7 @@ export const ackIncoming = {
         }
         return null;
       }
+      if (msg._n) self._syncStart(deviceId, peerNexoId, msg._n, msg); // S1: compara los dos chats por tramos (ble_sync.js)
       return window.vaultLoadMessages(peerNexoId);
     }).then(function(msgs) {
       if (!msgs) return;
@@ -656,16 +666,17 @@ export const ackIncoming = {
     var want = list.filter(function(w) { return w.n === n && now - w.at <= 120000; })[0];
     if (!want || !msg.a) return Promise.resolve(false);
     this._ssNonces.set(nx, list.filter(function(w) { return w !== want && now - w.at <= 120000; })); // una sola vez
-    var l = msg.l || 0;
+    var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z : ''; // S1: el resumen entra en la firma
     return this._whenMyNx().then(function(me) {
-      return e2eAckTag(c.publicKey, 'sr|' + want.n + '|' + l + '|' + nx + '|' + _normId(me));
-    }).then(function(exp) { return !!exp && _ctEq(String(msg.a), exp); }, function() { return false; });
+      return e2eAckTag(c.publicKey, 'sr|' + want.n + '|' + l + '|' + nx + '|' + _normId(me) + extra);
+    }).then(function(exp) { var ok = !!exp && _ctEq(String(msg.a), exp); if (ok) msg._n = want.n; return ok; }, function() { return false; });
   },
   sendSessionSync(deviceId, peerNexoId) {
     var self = this;
     var myLastSeq = 0;
     if (window.vaultLoadMessages) {
-      window.vaultLoadMessages(peerNexoId).then(function(msgs) {
+      Promise.all([window.vaultLoadMessages(peerNexoId), self._syncSummary(peerNexoId, 0).catch(function() { return null; })]).then(function(rr) {
+        var msgs = rr[0], S1 = rr[1];
         myLastSeq = _maxSeqFromPeer(msgs);
         // C-N10: número al azar que la respuesta («sr») tiene que firmar (uno por enlace; vale 2 min)
         var n = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(8)), function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
@@ -675,7 +686,9 @@ export const ackIncoming = {
         pend.push({ n: n, at: now0 });
         self._ssNonces.set(snx, pend);
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
-        var payload = JSON.stringify({ v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n });
+        var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n };
+        if (S1) ssObj.o = S1.own; // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo)
+        var payload = JSON.stringify(ssObj);
         if (self.ble && self.ble._sendMessageNative) {
           self.ble._sendMessageNative(deviceId, payload, null).catch(function(){});
         }
