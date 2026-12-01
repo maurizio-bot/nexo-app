@@ -21,6 +21,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~05:10 México — EMPEZAR AQUÍ.** APK 3193 publicada; S24, vivo y tablet ya en 3193. Siguiente: (1) pruebas del dueño
+  (cambio Wi-Fi↔datos sin bloqueo de damus; «Llamar» sin camino; editar en grupo cerca) y ver si la tablet y el vivo siguen
+  «medio muerto»/«a_medias» YA con 3193 (antes eran versiones viejas); (2) Wi-Fi Direct (grande: decir costo antes; límite en aviso
+  hasta el sáb 06-12) → cambio entre caminos por calidad → llamada que cambia de camino.
 - **30-11 ~22:20 México (Opus): diagnósticos automáticos S24 21:44 y S23 21:11 (3190).** Los «congelado» son la tablet (build ?) y
   el Redmi (3185): externo. CAUSA REAL de la app (3.ª vez): al volver a la app se saludaba DOS veces a los 27 contactos en el mismo
   instante (el latido ve «cambió dónde leo» y saluda a todos + el saludo de volver) → damus «rate-limited» + «banned» 10 min. Arreglado
