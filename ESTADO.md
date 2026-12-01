@@ -21,7 +21,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-- **01-12 ~12:35 México (Opus) — EMPEZAR AQUÍ.** CI de 3197 (6505fa1) en curso (revisión programada 12:56). Después, SIN subir
+- **01-12 ~12:05 México (Opus) — EMPEZAR AQUÍ.** CI de 3197 (6505fa1) en curso (revisión programada 12:56). Después, SIN subir
   (`[skip ci]`, van en la próxima APK; NOVEDADES aún sin escribir): (1) diag. vivo Y 11:46 (3196): la hora de pared de la foto de
   enlaces se calculaba una vez por proceso (`linkWallOffset` lazy) → llegaba ~6–7 h corrida («no se le llama hasta 5:08 a.m.»);
   ahora cada vez (`PluginLinks.kt` `linkWall`; sin compilar aquí: el portal de Gradle está bloqueado → lo compila el CI). (2) Dueño
