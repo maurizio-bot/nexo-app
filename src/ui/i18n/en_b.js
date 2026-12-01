@@ -400,4 +400,9 @@ export default {
   lv_swipe_go: "Release to remove",
   cq_weak_alt: "Weak signal · preparing another route",
   cq_weak_none: "Weak signal · no other route",
+  sol_title: "Sun mode",
+  sol_sub: "In direct sunlight the app switches to light colors so it's easier to read.",
+  sol_auto: "Automatic",
+  sol_dark: "Always dark",
+  sol_light: "Always light",
 };

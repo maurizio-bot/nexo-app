@@ -357,6 +357,8 @@ class NexoBlePlugin : Plugin() {
 
     @PluginMethod fun xferKeepAwake(call: PluginCall) = xferKeepAwakeImpl(call)
 
+    @PluginMethod fun lightSensor(call: PluginCall) = lightSensorImpl(call) // modo sol (PluginLight.kt)
+
     @PluginMethod fun updateCheck(call: PluginCall) = updateCheckImpl(call)
 
     @PluginMethod fun updateNotify(call: PluginCall) = updateNotifyImpl(call)
@@ -440,6 +442,7 @@ class NexoBlePlugin : Plugin() {
     } catch (e: Exception) { false }
     override fun handleOnResume() {
         super.handleOnResume()
+        lightResume() // modo sol: vuelve a leer la luz si la app lo pedía
         pauseSeq++
         if (pipHeld) {
             pipHeld = false
@@ -470,6 +473,7 @@ class NexoBlePlugin : Plugin() {
     }
     override fun handleOnPause() {
         super.handleOnPause()
+        lightPause() // modo sol: sin leer luz con la app oculta
         val seq = ++pauseSeq
         if (BleService.pipVideo) {
             // 3277: con videollamada, la pausa puede ser el paso a la miniatura, y Android avisa de la miniatura ANTES o DESPUÉS de la
@@ -509,6 +513,7 @@ class NexoBlePlugin : Plugin() {
     }
     override fun handleOnDestroy() {
         super.handleOnDestroy()
+        lightStop()
         if (live === this) live = null
         BleService.pipVideo = false // 3277: sin ventana no hay videollamada que pasar a la miniatura
         unwatchDefaultNetwork() // 3085

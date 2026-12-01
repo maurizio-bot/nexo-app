@@ -19,10 +19,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Videollamada de grupo con 4: cuatro cuadros iguales; con 5, cuatro cuadros y tú en pequeño.
-- Arreglado: mensajes que no se marcaban como entregados después de que un contacto cambió de clave.
-- Internet prestado por otro teléfono: elige mejor el servidor y llega más rápido.
-- Arreglado: los mensajes seguidos que se juntan en una burbuja ya no se deforman; si hay que reintentar, sale un solo «Reintentar» al final y se lee bien.
+- Modo sol: al sol directo la app pasa sola a colores claros para leer mejor (Ajustes → Apariencia: Automático, Siempre oscuro o Siempre claro).
+- Si la conexión con alguien se pone débil, el chat y la llamada te lo dicen y si hay otro camino listo.
+- Videollamada de grupo con 4: cuatro cuadros; con 5, tú en pequeño.
+- Arreglado: burbujas juntas que se deformaban y «Reintentar» que no se leía.
+- Arreglado: mensajes sin ✓✓ tras un cambio de clave de un contacto.
 </es-419>
 <!-- /APK -->
 

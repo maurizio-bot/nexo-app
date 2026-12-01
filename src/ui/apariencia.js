@@ -10,6 +10,7 @@
  * recalculan para seguir legibles sobre los dos colores.
  */
 import { t } from './i18n.js';
+import { solCardHtml, solWire } from './modo_sol.js'; // 01-12 (dueño): modo sol, en la misma tarjeta
 
 export var APAR_FILE = 'nexo_apariencia.json';
 export var DEF = { n: 2, c1: '#00c8ff', c2: '#a855f7', estilo: 'pleno', fuente: 'sistema' };
@@ -153,6 +154,7 @@ export function aparienciaCardHtml() {
     '<div class="apar-fonts" id="apar-fuente">' + Object.keys(FUENTES).map(function(k) {
       return '<button type="button" data-f="' + k + '"' + (FUENTES[k].pila ? ' style="font-family:' + FUENTES[k].pila.replace(/"/g, "'") + '"' : '') + '>' + FUENTES[k].nombre() + '</button>';
     }).join('') + '</div>' +
+    solCardHtml() +
     '<button type="button" id="apar-reset" class="nx-link">' + t('apar_reset', 'Restablecer') + '</button></div>';
 }
 
@@ -185,5 +187,6 @@ export function aparienciaWire(sheet) {
   Array.prototype.forEach.call(sheet.querySelectorAll('#apar-estilo button'), function(b) { b.onclick = function() { setApariencia({ estilo: b.getAttribute('data-e') }); pintar(); }; });
   Array.prototype.forEach.call(sheet.querySelectorAll('#apar-fuente button'), function(b) { b.onclick = function() { setApariencia({ fuente: b.getAttribute('data-f') }); pintar(); }; });
   $('#apar-reset').onclick = function() { restablecerApariencia(); pintar(); };
+  solWire(sheet);
   pintar();
 }

@@ -400,4 +400,9 @@ export default {
   lv_swipe_go: "Rilascia per togliere",
   cq_weak_alt: "Segnale debole · preparo un'altra strada",
   cq_weak_none: "Segnale debole · nessun'altra strada",
+  sol_title: "Modalità sole",
+  sol_sub: "Sotto il sole diretto l'app passa a colori chiari per leggere meglio.",
+  sol_auto: "Automatica",
+  sol_dark: "Sempre scuro",
+  sol_light: "Sempre chiaro",
 };

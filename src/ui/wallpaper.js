@@ -83,7 +83,9 @@ function _nameOf(nx) {
 // en las hojas de Perfil/Ajustes; el inline-important le gana al stylesheet-important. Al quitar, removeProperty devuelve el tema.
 function _paintEl(el, img) {
   if (!el) return;
-  var ok = !!(img && IMG_RE.test(img));
+  // 01-12 modo sol: al sol, sin foto de fondo (colores claros y lisos para leer); vuelve sola al salir del modo (evento nexo:sol)
+  var sol = false; try { sol = document.documentElement.classList.contains('nx-sol'); } catch (e) {}
+  var ok = !!(img && IMG_RE.test(img)) && !sol;
   el.setAttribute('data-nexo-wp', ok ? _hash(img) : '');   // para el simulador (jsdom no aplica bien la cascada)
   if (ok) {
     el.style.setProperty('background-image', 'linear-gradient(rgba(0,0,0,' + DIM + '),rgba(0,0,0,' + DIM + ')),url("' + img + '")', 'important');
@@ -146,6 +148,7 @@ export function wallpaperInit() {
     _refreshButton();
   });
   window.addEventListener('nexo:ble:closeChat', function() { _curNx = ''; _paint(_list); _refreshButton(); });
+  window.addEventListener('nexo:sol', function() { try { wallpaperRefresh(); _paintScreens(); } catch (e) {} });
   // El fondo por chat COMPARTIDO: cuando se entrega la copia oculta, se borra del vault (como la foto de perfil).
   window.addEventListener('nexo:ble:ackStatus', function(e) {
     var d = e && e.detail, nx = d && _outIds.get(d.msgId);
