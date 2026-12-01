@@ -37,6 +37,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   comprueba con la ACEPTADA (5A); `impostor.js` lo reproduce (B_real_ve_entregado_con_pendiente_s); e2e/move/ackarranque/hearsay/
   ackforge/lostme ✓. Sin confirmar que el vivo tenía clave pendiente de la tablet (su diag llegó cortado), pero es la única causa que
   explica las dos firmas fallidas a la vez.
+  (5) Prueba 2 (12:22, vivo ya en la red): lo del S24 SÍ llegó a la tablet (por internet prestado del vivo, 2–19 s) pero sin ✓✓, y lo
+  de la tablet al S24 solo al volver su Wi-Fi (88 s): el relé del puente salía en el orden de la oferta (damus castigado, luego
+  offchain.pub en pausa por política) → arreglado `gw_link.js` `_goodUrls` + `gwrelebueno.js` (`[skip ci]`). PENDIENTE (grande, sáb):
+  con el otro solo con internet prestado, preferir Jump BT→vivo→Wi-Fi local (la tablet tenía la ruta y eligió relés; el S24 eligió gw).
 - **01-12 ~11:30 México (Opus) — EMPEZAR AQUÍ.** Hecha la cola barata y subida UNA APK (push a NEXOCHAT sin `[skip ci]`; revisar su CI
   ~12:55): (1) Wi-Fi Direct elige por el montaje MEDIDO hoy (`usageRecentConnect`, `wdSlowSetup`; sin medida queda el mínimo de 100 KB;
   `wdplan.js` S); (2) acuse `wk` de la oferta: sin acuse en 8 s se sigue por otro camino (antes 25 s a ciegas; `wdoff.js` W6);
