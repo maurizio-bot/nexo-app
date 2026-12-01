@@ -22,7 +22,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **Último publicado:** APK 3197 (01-12 ~13:00). **APK 3201** (push ~15:00 México; se cancelaron 3198–3200 para juntar todo, pedido
+- **Último publicado:** APK 3197 (01-12 ~13:00). **APK 3201** (push 14:07 México, CI ~15:35, run 46734083666; se cancelaron 3198–3200 para juntar todo, pedido
   del dueño: «E1, E2 y modo sol en una sola APK»): hora de enlaces, videollamada en cuadros, ✓✓ con clave pendiente, relé del puente,
   burbujas juntas con un solo «Reintentar», E1+E1b (medición `[CALIDAD]`), E2 (aviso `cq` + «⚠ Señal débil…»), MODO SOL (sensor de luz,
   `modo_sol.js`, `PluginLight.kt`, Ajustes → Apariencia). Kotlin compilado aquí (`tests/kotlin-android`, gradle compileKotlin ✓).
