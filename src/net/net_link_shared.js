@@ -81,6 +81,8 @@ var RELAY_STABLE_MS = 20000;        // una conexión de relé de menos de esto c
 var RELAY_FLAP_WINDOW_MS = 300000;  // ventana para contar flaps (5 min)
 var RELAY_FLAP_MAX = 3;             // nº de flaps en la ventana para considerar el relé inestable
 var RELAY_FLAP_PENALTY_MS = 300000; // cuánto se aparta un relé inestable (5 min) antes de reintentar
+var RELAY_FLAP_PENALTY_MAX_MS = 1800000; // 01-12: tope del apartado que se dobla cada vez (30 min)
+var RELAY_FLAP_PENALTY_MAX_MS = 1800000; // 01-12: tope del apartado que se dobla cada vez (30 min)
 // 3011 (diagnóstico S24 3010, 11-11 19:25 UTC): conexión a un relé «abierta» pero MUERTA (tras un rato en segundo plano o un
 // cambio de red el teléfono no se entera hasta minutos después). Se le hace una pregunta mínima y, si no contesta, se reconecta.
 var RELAY_PROBE_MS = 5000;          // tiempo para contestar a la pregunta de comprobación
@@ -156,4 +158,4 @@ function _reqScalar(id, day) { return _scalar(sha256(_utf8('NEXO-REQ-v1|' + _nid
 function _reqTagPub(id, day) { return bytesToHex(schnorr.getPublicKey(_reqScalar(id, day))); }
 function _reqAesKey(id) { return sha256(_utf8('NEXO-REQ-ENC-v1|' + _nid(id))); }
 
-export { DEFAULT_RELAYS, SPARE_RELAYS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, OWN_RELAYS, OWN_PUBLIC_BACKUP, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, OWN_BLOB_PAR, OWN_BAD_MS, OWN_ANNOUNCE_GAP_MS, _relaySafe, KIND, BLOB_KIND, UP_MS, HELLO_MS, TICK_MS, TTL_MSG, TTL_CHUNK, TTL_HELLO, TTL_RT, MAX_CONTENT, MAX_RELAY_FRAME, NET_CHANGE_SETTLE_MS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_FLAP_PENALTY_MS, RELAY_PROBE_MS, RELAY_IDLE_PROBE_MS, RELAY_BG_PROBE_MS, RELAY_PROBE_ID, SEND_SILENT_MS, SEND_PROBE_MS, RELAY_OFFLINE_RETRY_MS, RELAY_MIN_OTHERS, WAKE_MIN_MS, CALL_WAKE_MIN_MS, XFER_WAKE_MIN_MS, DEFAULT_SENDER, STATE_FILE, N, _nid, _relayHost, _plugin, _day, _utf8, _b64, _unb64, _cat, _rnd, _scalar, _event, _reqScalar, _reqTagPub, _reqAesKey };
+export { DEFAULT_RELAYS, SPARE_RELAYS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, OWN_RELAYS, OWN_PUBLIC_BACKUP, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, OWN_BLOB_PAR, OWN_BAD_MS, OWN_ANNOUNCE_GAP_MS, _relaySafe, KIND, BLOB_KIND, UP_MS, HELLO_MS, TICK_MS, TTL_MSG, TTL_CHUNK, TTL_HELLO, TTL_RT, MAX_CONTENT, MAX_RELAY_FRAME, NET_CHANGE_SETTLE_MS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_PROBE_MS, RELAY_IDLE_PROBE_MS, RELAY_BG_PROBE_MS, RELAY_PROBE_ID, SEND_SILENT_MS, SEND_PROBE_MS, RELAY_OFFLINE_RETRY_MS, RELAY_MIN_OTHERS, WAKE_MIN_MS, CALL_WAKE_MIN_MS, XFER_WAKE_MIN_MS, DEFAULT_SENDER, STATE_FILE, N, _nid, _relayHost, _plugin, _day, _utf8, _b64, _unb64, _cat, _rnd, _scalar, _event, _reqScalar, _reqTagPub, _reqAesKey };

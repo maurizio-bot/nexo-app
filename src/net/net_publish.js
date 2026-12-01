@@ -158,6 +158,14 @@ export const netPublish = {
     this.relays.forEach(function(r, u) {
       if (r.gw || r.fetchOnly) return;
       var p = [r.open && r.ws ? 'abierto' : 'cerrado'];
+      // 01-12: un relé cerrado dice desde cuándo, cuántos intentos sin abrir y cuándo se reintenta (antes solo «cerrado»)
+      if (!(r.open && r.ws)) {
+        if (r.closedAt) p[0] += ' desde ' + hh(r.closedAt);
+        if (r.fails) p[0] += ', ' + r.fails + ' intento(s) sin abrir';
+        if (r._sidelined && r.retryAt > now) p[0] += ', apartado por inestable hasta ' + hh(r.retryAt);
+        else if (r.ws) p[0] += ', abriendo';
+        else if (r.retryAt > now) p[0] += ', reintento a las ' + hh(r.retryAt);
+      }
       if (r.lo) p.push('solo escucha');
       if (r.limitKind && r.coolUntil && now - r.coolUntil < 6 * 3600000) p.push(una({ kind: r.limitKind, n: r.limitN, at: r.limitAt, hasta: r.coolUntil, msg: r.limitMsg }, 'publicar TODO'));
       if (r.bulkLim && now - r.bulkLim.hasta < 6 * 3600000) p.push(una(r.bulkLim, 'lo PESADO (archivos y sobres grandes; los textos y ✓✓ siguen saliendo)'));

@@ -1,4 +1,4 @@
-import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event } from './net_link_shared.js';
+import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
@@ -76,6 +76,15 @@ export const netRelays = {
       var delay = self._noteRelayClose(r, url, stableFor);
       if (r._sidelined) { if (!r._sidelinedLog) { console.log('[NET] Relé inestable ' + _relayHost(url) + ': lo aparto ~' + Math.round(delay / 60000) + ' min (se cae sin parar)'); r._sidelinedLog = true; } }
       else { r._sidelinedLog = false; }
+      // 01-12 (dueño 28-11 «el diagnóstico debe salir completo»; diag. S24 3190 30-11 21:44: 6 de 9 relés cerrados con buen Wi-Fi y ninguna
+      // línea que dijera por qué): cuándo se cerró o no llegó a abrir y cuándo se reintenta (una línea por relé cada minuto como mucho)
+      if (!r.gw) {
+        r.closedAt = Date.now();
+        if (!r._sidelined && r.closedAt - (r._closeSaid || 0) > 60000) {
+          r._closeSaid = r.closedAt;
+          console.log('[NET] Relé ' + _relayHost(url) + (was ? ' se cerró tras ' + Math.round(stableFor / 1000) + ' s abierto' : ' no abrió (intento ' + r.fails + ' seguido)') + '; reintento en ~' + Math.round(delay / 1000) + ' s'); // i18n-ok: registro
+        }
+      }
       r.waits.forEach(function(fn) { fn(false); }); r.waits.clear();
       self._ownSync(); // 3151: se cayó el propio → a leer de todos los públicos ya; se cayó el lector → el siguiente
       // 3151: el propio caído se reintenta a su hora (≤ OWN_RETRY_MAX_MS) aunque haya otros abiertos: se vuelve a él en segundos
@@ -117,11 +126,15 @@ export const netRelays = {
       r.flapTimes = (r.flapTimes || []).filter(function(t) { return now - t < RELAY_FLAP_WINDOW_MS; });
       r.flapTimes.push(now);
     } else if (stableFor >= RELAY_STABLE_MS) {
-      r.flapTimes = []; // estuvo estable: no arrastrar flaps antiguos
+      r.flapTimes = []; r.sideN = 0; // estuvo estable: no arrastrar flaps antiguos
     }
     var own = this._isOwn(url); // 3151: el relé propio se aparta menos y se reintenta más seguido (es el camino rápido)
     if ((r.flapTimes || []).length >= RELAY_FLAP_MAX && this._openRelaysExcept(url) >= RELAY_MIN_OTHERS) {
       var pen = own ? OWN_FLAP_PENALTY_MS : RELAY_FLAP_PENALTY_MS;
+      // 01-12 (diag. S24 3190 30-11: nostr.oxtr.dev «lo aparto ~5 min» una y otra vez; DECISIONES_30-11 §6.4, como NetBg.kt): cada
+      // vez que se vuelve a apartar sin haber estado estable, la espera se dobla (5, 10, 20 min) hasta 30 min; un rato estable o un
+      // cambio de red la devuelve a 5 min
+      if (!own) { r.sideN = (r.sideN || 0) + 1; pen = Math.min(pen * Math.pow(2, r.sideN - 1), RELAY_FLAP_PENALTY_MAX_MS); }
       r._sidelined = true;
       r.retryAt = now + pen;
       return pen;
@@ -244,7 +257,7 @@ export const netRelays = {
     self._netChangeAt = Date.now();
     self.relays.forEach(function(r, u) {
       if (r.gw) return;   // los puentes Bluetooth no dependen de la red del teléfono
-      r.fails = 0; // 3114: los fallos de la red vieja no cuentan para la reserva
+      r.fails = 0; r.sideN = 0; // 3114: los fallos de la red vieja no cuentan para la reserva (01-12: ni el apartado creciente)
       if (r.ws) self._dropDead(u, r, 'cambio de red');
       else { r.retryAt = 0; r.backoff = 2000; }
     });

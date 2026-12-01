@@ -65,7 +65,25 @@ const { importSrc } = require('./srcmod');
     r.backoff_dobla = d1 === 2000 && d2 === 4000 && rel._sidelined === false;
   }
 
-  const ok = r.flaps_1_2_no_apartan && r.flap_3_aparta && r.retryAt_lejos && r.pocos_relés_no_aparta &&
+  // --- 01-12 (diag. S24 3190: nostr.oxtr.dev apartado 5 min una y otra vez): cada nuevo apartado sin estar estable dobla la espera
+  // (5, 10, 20, 30 min tope); un rato estable la devuelve a 5 min ---
+  {
+    const { net, url, rel } = mkNet(2);
+    let t = 5000000;
+    const pens = [];
+    for (let k = 0; k < 5; k++) {
+      let d = 0;
+      for (let i = 0; i < 3; i++) { d = net._noteRelayClose(rel, url, SHORT, t); t += 1000; }
+      pens.push(d); t += d;
+    }
+    net._noteRelayClose(rel, url, STABLE, t); t += 1000;
+    let d = 0;
+    for (let i = 0; i < 3; i++) { d = net._noteRelayClose(rel, url, SHORT, t); t += 1000; }
+    r.apartado_crece = pens;
+    r.apartado_dobla = pens.join() === [300000, 600000, 1200000, 1800000, 1800000].join() && d === PENALTY;
+  }
+
+  const ok = r.apartado_dobla && r.flaps_1_2_no_apartan && r.flap_3_aparta && r.retryAt_lejos && r.pocos_relés_no_aparta &&
     r.estable_resetea && r.backoff_dobla;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('RELAYFLAP ' + JSON.stringify(r));
