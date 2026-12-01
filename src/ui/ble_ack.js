@@ -705,7 +705,8 @@ export class BleAckSystem {
     // ✓✓). Con contactos de protocolo 1 o desconocidos se mantiene el comportamiento de antes (compatibilidad).
     var acker = _normId(ack.from);
     var c = this._contactOf(null, acker);
-    if (c && c.proto === 2 && c.publicKey && !c.pendingKey && _ackRe.test(acker)) {
+    // 01-12 (igual al comprobar: sin esto, una clave pendiente —p. ej. un kx falso de cualquiera cerca— dejaba pasar ✓✓ SIN firma) (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente se firma y se comprueba con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
+    if (c && c.proto === 2 && c.publicKey && _ackRe.test(acker)) {
       // 3215 (Marcos 17-11 16:13:41): al ARRANCAR, lo que llegó con la app cerrada se procesaba antes de cargar el NEXO ID propio y la
       // firma se comprobaba contra «…|» → «sin firma válida» con confirmaciones buenas (y el mensaje se volvía a mandar). Se espera al ID.
       this._whenMyNx().then(function(me) {
@@ -823,7 +824,8 @@ export class BleAckSystem {
       return self.ble._sendMessageNative(deviceId, JSON.stringify(obj), null).then(function(r) { return btReady && !(r && r.sent === false); }, function() { return false; });
     };
     var c = this._contactOf(deviceId, routeTo);
-    var p = (c && c.proto === 2 && c.publicKey && !c.pendingKey && _ackRe.test(target))
+    // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente se firma y se comprueba con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
+    var p = (c && c.proto === 2 && c.publicKey && _ackRe.test(target))
       ? e2eAckTag(c.publicKey, type + (obj.got === 1 ? '+got' : '') + '|' + msgId + '|' + _normId(myNx) + '|' + target).then(function(a) { if (a) obj.a = a; return out(); }, out)
       : out();
     return p.then(function(ok) { self._rcptNote(target, type, msgId, extra, ok); return ok; }, function() { self._rcptNote(target, type, msgId, extra, false); return false; });

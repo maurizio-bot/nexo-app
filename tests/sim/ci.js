@@ -21,7 +21,8 @@ const SCENARIOS = [
   { name: 'cifrado de extremo a extremo', args: ['e2e.js', '--io-delay=25'], tag: 'E2E', checks: {
     llega_corto: isTrue, llega_largo: isTrue, llega_emojis_identico: isTrue, vista_previa_sin_medio_emoji: isTrue, llega_foto_identica: isTrue, llega_respuesta: isTrue, en_el_aire_en_claro: isEmpty } },
   { name: 'impostor', args: ['impostor.js', '--io-delay=25'], tag: 'IMPOSTOR', checks: {
-    A_muestra_mensaje_del_impostor: (v) => v === false, impostor_recibe_algo: (v) => v === false, clave_de_B_intacta: isTrue, errores: isEmpty } },
+    A_muestra_mensaje_del_impostor: (v) => v === false, impostor_recibe_algo: (v) => v === false, clave_de_B_intacta: isTrue, errores: isEmpty,
+    A_con_clave_pendiente_de_B: isTrue, B_real_ve_entregado_con_pendiente_s: (v) => typeof v === 'number', B_real_sin_firma_mala: isTrue } }, // 01-12: ✓✓ firmadas con clave pendiente
   { name: 'Jump', args: ['jump.js', '--io-delay=25'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty } },
   { name: 'Jump con internet por datos móviles', args: ['jump.js', '--io-delay=25', '--net'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty } },
   { name: 'Wi-Fi (escaneo de la red)', args: ['lanscan.js'], tag: 'LANSCAN', checks: {

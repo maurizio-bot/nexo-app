@@ -634,7 +634,8 @@ export const ackIncoming = {
   // pareja sobre «sr|número|l|él|yo» (como las ✓✓, C1). Sin clave de pareja (protocolo 1), como antes.
   _srSigned(deviceId, peerNexoId, msg) {
     var nx = _normId(peerNexoId), c = this._contactOf(null, nx);
-    if (!c || c.proto !== 2 || !c.publicKey || c.pendingKey) return Promise.resolve(true);
+    // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente se firma y se comprueba con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
+    if (!c || c.proto !== 2 || !c.publicKey) return Promise.resolve(true);
     // 24-11 (diagnóstico S24 08:41: TODAS las respuestas de Roberto, 3142, «sin firma válida»): el número se guardaba por ENLACE (deviceId)
     // y uno solo: al pedir la sincronía dos o tres veces seguidas (al conectar, al volver la app, por cada enlace) cada pedido pisaba al
     // anterior, y la dirección del enlace no siempre se escribe igual al pedir y al contestar. Ahora se guardan los números pendientes por

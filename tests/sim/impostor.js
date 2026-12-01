@@ -99,6 +99,21 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const mGot = [];
   for (const c of P.M.win.vaultLoadContacts()) (await P.M.win.vaultLoadMessages(c.nexoId)).forEach((m) => mGot.push(m));
   r.impostor_recibe_algo = mGot.some((m) => m.content === 'hola B real');
+  // Diag. tablet 01-12 11:46–12:07: con una clave NUEVA pendiente de aceptar (aquí la del impostor), A dejaba de FIRMAR sus ✓✓ y la
+  // prueba de enlace para B, y el B real las rechazaba («Confirmación sin firma válida»): le reenviaba lo mismo sin parar y le decía
+  // «no te tiene como contacto». Con la clave aceptada (5A, como el cifrado) A sigue firmando: el texto del B real llega con ✓✓.
+  radio.block(nat.M, nat.A); radio.unblock(nat.B, nat.A); await closeChat(P.A);
+  // la clave pendiente de A para B (si la del impostor no quedó pendiente, una cualquiera ajena: la de M)
+  if (!r.clave_impostor_pendiente) {
+    const cs = P.A.win.vaultLoadContacts(), cb = cs.find((c) => c.nexoId.toLowerCase() === idB.toLowerCase());
+    const km = (cs.find((c) => c.nexoId.toLowerCase() === id('M').toLowerCase()) || {}).publicKey;
+    if (cb && km) { cb.pendingKey = km; cb.keyChangedAt = Date.now(); P.A.win.vaultSaveContacts(cs); }
+  }
+  r.A_con_clave_pendiente_de_B = !!(P.A.win.vaultLoadContacts().find((c) => c.nexoId.toLowerCase() === idB.toLowerCase()) || {}).pendingKey;
+  await openChatWith(P.B, 'A'); await sendText(P.B, 'B real con aviso pendiente');
+  r.B_real_ve_entregado_con_pendiente_s = await waitFor(() => /delivered|read/.test(status(P.B, 'B real con aviso pendiente') || ''), 30000);
+  r.B_real_sin_firma_mala = !logs.some((l) => /\[B\].*Confirmación sin firma válida/.test(l));
+  await closeChat(P.B); radio.block(nat.B, nat.A); radio.unblock(nat.M, nat.A); await openChatWith(P.A, 'B');
   // A rechaza la clave nueva; el B real vuelve a estar cerca
   click(P.A.win, P.A.win.document.querySelector('#e2e-banner .e2e-reject'));
   P.M.win.bleInterface.localNexoId = id('M') === idB ? P.M.native.advertisingId : P.M.win.bleInterface.localNexoId;

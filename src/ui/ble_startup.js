@@ -212,7 +212,8 @@ export const bleStartup = {
     var cs = _getBLEContacts(), jobs = [], keys = [], sig = self._ackKeysSig(cs);
     cs.forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
-      if (!/^nx[0-9a-z]{8}$/.test(nx) || !c.publicKey || c.pendingKey) return;
+      // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente el nativo firma sus ✓✓ y la prueba de enlace con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
+      if (!/^nx[0-9a-z]{8}$/.test(nx) || !c.publicKey) return;
       jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push({ nx: nx, key: k }); }).catch(function() {}));
     });
     return Promise.all(jobs).then(function() {
@@ -230,7 +231,7 @@ export const bleStartup = {
     var out = [];
     (cs || _getBLEContacts() || []).forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
-      if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey && !c.pendingKey) out.push(nx + ':' + c.publicKey);
+      if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey) out.push(nx + ':' + c.publicKey); // 01-12: también con clave pendiente (firma con la aceptada)
     });
     return out.sort().join('|');
   },
