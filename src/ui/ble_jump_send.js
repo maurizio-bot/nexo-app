@@ -13,6 +13,9 @@ export const BLE_JUMP_METHODS = {
     var nx = _normId(nexoId);
     var hop = self.relay && self.relay.relayHop(nx);
     if (!hop) return;
+    // 01-12 (radiollamada.js L con carga, CI 3191): en llamada por Bluetooth, lo pendiente para otro por un puente Bluetooth espera a
+    // colgar (la radio es de la llamada); _afterCallRadio lo saca. Antes este vaciado de la cola no lo miraba y salía en plena llamada
+    if (typeof self._callRadioHold === 'function' && self._callRadioHold(nx, 'lo pendiente por un puente')) return;
     var keys = ['nx:' + nx];
     var mac = self._nexoIdToMac.get(nx);
     if (mac) keys.push(_normMac(mac));
@@ -61,6 +64,9 @@ export const BLE_JUMP_METHODS = {
       else if (v.nx === nx && Date.now() - v.ts > 3000) ids.push(id);
     });
     if (!ids.length) return;
+    // 01-12 (radiollamada.js L): en llamada por Bluetooth, el reenvío directo de lo que salió por un puente espera a colgar (al colgar lo
+    // saca la vuelta de pendientes de _afterCallRadio: siguen sin ✓✓ en el almacén)
+    if (deviceId && !/^(lan|net)/i.test(String(deviceId)) && typeof self._callRadioHold === 'function' && self._callRadioHold(nx, 'el reenvío directo de lo que salió por un puente')) return;
     // 2974 (diagnóstico del dueño 13:21: «salió por un puente sin ✓✓: se reenvía directo» ×3 en 1,5 s, cada vez leyendo 35 MB): si el
     // camino directo es Bluetooth y no hay Wi-Fi/internet con el contacto, un archivo que no cabe por Bluetooth no se lee del disco
     var btDev = !!(deviceId && !/^(lan|net)/i.test(String(deviceId)));

@@ -117,7 +117,19 @@ function installHold(P) {
     } catch (e) {}
     return hp.apply(this, arguments);
   };
-  hold.release = (tk) => { hold.items.filter((x) => x.tk === tk).forEach((x) => { logs.push(ts() + ' [' + P.name + '] PRUEBA suelto ' + tk); x.orig.call(x.bi, x.d); }); hold.items = hold.items.filter((x) => x.tk !== tk); hold.tokens.delete(tk); };
+  // 01-12 (escalón 3, texto cerca por Bluetooth): un texto troceado por Bluetooth se rearma en el flujo y entra como evento
+  // «nexo:ble:messageReceived» sin volver a pasar por _handlePayload: se retiene también ahí (antes de que lo vea la app)
+  P.win.addEventListener('nexo:ble:messageReceived', function (ev) {
+    try {
+      if (ev.detail && ev.detail._released) return;
+      const c = String((ev.detail && ev.detail.content) || '');
+      for (const tk of hold.tokens) if (c.indexOf(tk) >= 0 && c.indexOf('nexo_act') < 0) {
+        ev.stopImmediatePropagation();
+        hold.items.push({ tk, ev: ev.detail }); logs.push(ts() + ' [' + P.name + '] PRUEBA retenido ' + tk + ' (evento)'); return;
+      }
+    } catch (e) {}
+  }, true);
+  hold.release = (tk) => { hold.tokens.delete(tk); hold.items.filter((x) => x.tk === tk).forEach((x) => { logs.push(ts() + ' [' + P.name + '] PRUEBA suelto ' + tk); if (x.ev) P.win.dispatchEvent(new P.win.CustomEvent('nexo:ble:messageReceived', { detail: Object.assign({}, x.ev, { _released: true }) })); else x.orig.call(x.bi, x.d); }); hold.items = hold.items.filter((x) => x.tk !== tk); hold.tokens.delete(tk); };
   hold.held = (tk) => hold.items.some((x) => x.tk === tk);
   return hold;
 }

@@ -87,6 +87,7 @@ export const BLE_CALLROUTE_METHODS = {
       held.forEach(function(nx) {
         try { var dev = self._resolveDeviceIdForNexoId(nx); if (dev) self._processPendingMessages(dev); } catch (e) {}
         try { self._resendPendingMessages(nx); } catch (e) {}
+        try { if (typeof self._flushPendingViaRelay === 'function') self._flushPendingViaRelay(nx); } catch (e) {} // 01-12: lo que esperaba por un puente
       });
       try { if (self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') self.ackSystem.resumeOutgoingTransfers(); } catch (e) {}
       try { if (self.relay && typeof self.relay._flushQueue === 'function') self.relay._flushQueue(); } catch (e) {}

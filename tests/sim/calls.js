@@ -196,8 +196,11 @@ const lines = (p) => Array.from(p.win.document.querySelectorAll('#messages-conta
   }
   // 5. Sin el contacto cerca
   const before = nA.sent.length;
-  click(A.win, A.win.document.getElementById('nexo-call-btn')); await sleep(800);
-  r.sin_alcance_aviso = Array.from(A.win.document.querySelectorAll('div')).some((d) => /hace falta Bluetooth, Wi-Fi o internet/.test(d.textContent) && d.children.length === 0);
+  // 01-12 (escalón 3): sin camino, «Llamar» primero dice «Conectando…» y busca el enlace hasta 15 s; sin camino, el aviso de siempre
+  click(A.win, A.win.document.getElementById('nexo-call-btn'));
+  const aviso = () => Array.from(A.win.document.querySelectorAll('div')).some((d) => /hace falta Bluetooth, Wi-Fi o internet/.test(d.textContent) && d.children.length === 0);
+  for (let i = 0; i < 90 && !aviso(); i++) await sleep(200);
+  r.sin_alcance_aviso = aviso();
   r.sin_alcance_no_llama = !A.win.bleInterface.calls.call;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
   const ok = r.boton && r.A_llamando && r.B_suena && r.en_llamada && r.voz_B_a_A >= 25 && r.voz_A_a_B >= 25 && r.en_orden && r.voz_en_el_aire && r.nada_en_claro && r.modo_llamada && r.altavoz && r.modo_normal_al_colgar && r.B_ve_fin &&

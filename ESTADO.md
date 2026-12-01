@@ -30,7 +30,11 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   6 de 9 cerrados con buen Wi-Fi del S24 21:44 no tenían ninguna línea). Revisado y YA HECHO antes: 3346 Bluetooth mudo → internet
   (en 3191), «Llamar» sin camino suena en 1,5 s, S8 en LinkFsm.kt, §6.1–6.7. «Wi-Fi apagado» de Wi-Fi Direct: el nativo lo mira en vivo
   (isWifiEnabled), no se reproduce: tomarlo como real. «sr sin firma o vencida»: los vencidos del fondo (3339), sin fallo.
-  NOVEDADES: bloque 3191 al historial y bloque nuevo. APK 3192 = esto, lanzada al terminar la 3191.
+  **CI 3191 FALLÓ (4 pruebas, efecto del escalón 3) y no se publicó;** arreglado: `calls.js` (el aviso llega tras «Conectando…» 15 s),
+  `editar.js` (la retención de la prueba también en el evento: el texto cerca va por Bluetooth troceado), `puente5.js` 52→17 s
+  (`gw_link.js`: el cercano intentado no se repite 1 min y la cadena sigue a los 5 s), `radiollamada.js` L (con carga, 2 de 3: lo
+  pendiente por un puente Jump salía en plena llamada; `ble_jump_send.js` ahora espera a colgar y `_afterCallRadio` lo saca).
+  NOVEDADES: el bloque de la 3191 junto con lo de hoy. APK 3192 = todo esto (push sin [skip ci] 01-12 ~00:00 México).
 - **01-12 ~20:00 México (Opus) — EMPEZAR AQUÍ.** Rama `ccr-c7f86a7a-s78i6m` = escalón 3 + esto. **Decisión del dueño 01-12 (cambia
   §3.1 «abrir no busca»): «Nexbeat debe tener contexto para decidir» → al abrir/volver a la app UNA mirada (escaneo filtrado ~6 s,
   máx. 1 cada 3 min, `_lookAround` en `ble_connections.js`) que ve quién está cerca SIN conectar.** «Llamar» sin camino → «Conectando…»,

@@ -19,19 +19,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al volver a la app ya no se manda un aluvión de avisos a la vez: los servidores de internet dejan de bloquearte 10 minutos.
-- Un servidor de internet que falla sin parar se deja descansar más tiempo: menos batería y datos.
+- Estando cerca, los textos van por Bluetooth directo, sin gastar datos; si no llegan, siguen por internet.
+- El Bluetooth ya no busca sin parar: mira al abrir la app y busca solo si hay algo por entregar. Menos batería.
+- Llamar a alguien a tu lado sin internet: «Conectando…» y suena.
+- Deslizar para actualizar trae también las fotos de quien acaba de llegar.
+- Al volver a la app, internet ya no se bloquea 10 minutos.
+- Más estable con los teléfonos dormidos. Actualiza en los dos.
 </es-419>
 <!-- /APK -->
 
 ## Historial
-
-### APK 3191 (30-11-2026)
-- Estando cerca, los textos salen por Bluetooth directo: no gastan datos de nadie. Si no llegan, siguen por internet.
-- El Bluetooth ya no busca sin parar: mira quién está cerca al abrir la app y busca solo si hay algo por entregar. Menos batería.
-- Llamar a alguien que está a tu lado, sin internet: «Conectando…» y suena.
-- Deslizar para actualizar trae también las fotos de quien acaba de llegar.
-- Bluetooth más estable con los teléfonos dormidos. Actualiza en los dos teléfonos.
 
 ### APK 3190 (30-11-2026)
 - Bluetooth rehecho por dentro: más estable con los teléfonos dormidos y sin cortes al abrir la app. Actualiza en los dos teléfonos.

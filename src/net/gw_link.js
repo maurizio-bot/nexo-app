@@ -44,6 +44,7 @@ var GW_SEEK_RECENT_MS = 60000;      // … sin nada que mandar pero con un puent
 var GW_RECENT_MS = 30 * 60000;
 var GW_SEEK_IDLE_MS = 10 * 60000;   // … si no, solo cada 10 min (para «recoge lo mío»): no gastar radio en un apagón general
 var GW_NEED_MS = 3 * 60000;         // «algo mío esperando» = Jump buscó camino para un mensaje propio hace menos de 3 min
+var GW_SEEK_TRY_MS = 60000;        // 01-12: a un cercano ya intentado en la búsqueda no se le vuelve a llamar en 1 min (que pase el siguiente)
 var GW_SEEK_N = 2;                  // … con 2 a la vez (los de mejor señal)
 // 3072 (dueño 13-11: «si el vivo no sirve o otro teléfono no sirve, se tiene que buscar otro, y así sucesivamente hasta encontrar
 // un puente válido»): BÚSQUEDA EN CADENA. Al preguntar, si en GW_ANSWER_MS nadie ofreció (dormido, sin internet), se prueba en el
@@ -377,17 +378,20 @@ export class GwLink {
     if (!rel || typeof rel._connect !== 'function') return;
     var fresh = function(v) { return v && now - (v.ts || 0) < 60000; };
     var byRssi = function(a, b) { return (b.rssi || -100) - (a.rssi || -100); };
-    var known = [];
+    var known = [], seekTry = this._seekTry || (this._seekTry = new Map());
     // 3072: también los CONTACTOS cercanos sin enlace (antes solo desconocidos); uno con el Bluetooth en pausa lo descarta _connect
     if (rel.nearby) rel.nearby.forEach(function(v, nx) {
-      if (fresh(v) && !nb.has(nx) && !self.bridges.has(nx) && now >= (self.asked.get(nx) || 0)) known.push({ nx: nx, dev: v.deviceId, rssi: v.rssi });
+      if (fresh(v) && !nb.has(nx) && !self.bridges.has(nx) && now >= (self.asked.get(nx) || 0) && now >= (seekTry.get(nx) || 0)) known.push({ nx: nx, dev: v.deviceId, rssi: v.rssi });
     });
-    known.sort(byRssi).slice(0, GW_SEEK_N).forEach(function(c) { if (rel._connect(c.nx, c.dev)) tried++; });
+    known.sort(byRssi).slice(0, GW_SEEK_N).forEach(function(c) { if (rel._connect(c.nx, c.dev)) { tried++; seekTry.set(c.nx, now + GW_SEEK_TRY_MS); } });
     if (tried < GW_SEEK_N && rel.anon && typeof rel._connectAnon === 'function') {
       var an = []; rel.anon.forEach(function(a) { if (fresh(a)) an.push(a); });
       an.sort(byRssi).slice(0, GW_SEEK_N - tried).forEach(function(a) { if (rel._connectAnon(a.deviceId, true)) tried++; });
     }
-    if (tried) console.log('[GW] Sin internet ni puente: pruebo con ' + tried + ' NEXO cercano(s) de paso');
+    // 01-12 (puente5.js tras el escalón 3: 52 s en vez de ~22): un contacto «cercano» al que no se llega (se fue) ocupaba la ronda y
+    // hasta la siguiente (30 s) no se probaba a nadie más. Ahora el intentado no se repite en GW_SEEK_TRY_MS y, si en GW_ANSWER_MS
+    // nadie de esta ronda llegó a contestar, la cadena sigue con los siguientes (_chainNext)
+    if (tried) { console.log('[GW] Sin internet ni puente: pruebo con ' + tried + ' NEXO cercano(s) de paso'); this._armChain(); }
     else if (!again && typeof rel._scan === 'function') {
       // Nadie visto en el último minuto: escaneo (como Jump al buscar camino) y pruebo con lo que aparezca
       rel._scan().then(function() { if (!self.bridges.size && !self._realOpen() && !_disabled() && self._seekStrangers(self._neighbors(), Date.now(), true)) self._askSoon(); }).catch(function() {});
