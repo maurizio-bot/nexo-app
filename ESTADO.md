@@ -21,6 +21,14 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~11:30 México (Opus) — EMPEZAR AQUÍ.** Hecha la cola barata y subida UNA APK (push a NEXOCHAT sin `[skip ci]`; revisar su CI
+  ~12:55): (1) Wi-Fi Direct elige por el montaje MEDIDO hoy (`usageRecentConnect`, `wdSlowSetup`; sin medida queda el mínimo de 100 KB;
+  `wdplan.js` S); (2) acuse `wk` de la oferta: sin acuse en 8 s se sigue por otro camino (antes 25 s a ciegas; `wdoff.js` W6);
+  (3) «llamada sin enlace a ~14 s» era del SIMULADOR: un intento de conexión hecho fuera de alcance quedaba muerto 12 s; Android de verdad
+  lo completa al volver el alcance → `native_mock` `opts.dialWaitsRange` (solo en `llamarsinenlace.js`, ahora suena en ~2 s; candidato
+  a ser lo normal del simulador, pero cambiarlo para todas toca muchas pruebas); (4) vivo Y: su diagnóstico se le pidió al dueño.
+  OJO: había una rama local `NEXOCHAT` vieja (30-11) en el contenedor; trabajar sobre `origin/NEXOCHAT`. Siguiente: lo grande (cambio de
+  caminos por calidad, llamada que cambia de camino) tras el reinicio del límite (sáb 06-12 ~02:00).
 - **01-12 ~11:05 México — EMPEZAR AQUÍ (sesión nueva).** Dueño decidió: «leído» sin entregar = **A** (espera al siguiente enlace, NO
   dispara búsqueda; cerrar ese pendiente). Siguiente, TODO lo barato en orden: (1) Wi-Fi Direct: umbral de tamaño con `wdPlan` (en chicos el
   montaje pesa más que el archivo); (2) Wi-Fi Direct: oferta sin respuesta 25 s (27-11); (3) llamada sin enlace suena en ~14 s en el

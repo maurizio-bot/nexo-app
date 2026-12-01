@@ -19,11 +19,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Las pantallas ya no se agrandan con dos dedos (fotos y videollamada sí, como siempre).
-- La guía de bienvenida y los primeros pasos ya salen en tu idioma.
-- Wi-Fi Direct: si el otro tiene el Wi-Fi apagado no se pierde tiempo, y al encenderlo los archivos van rápido.
-- Chats: buscador fijo arriba; desliza un chat para quitarlo hasta su próximo mensaje; «Archivar» en el menú ⋮.
-- Internet más estable: menos reconexiones a los servidores.
+- Al deslizar un chat ves «Quitar de la lista» y, al pasar el punto, «Suelta para quitar».
+- Wi-Fi Direct: los archivos chicos ya no esperan a montar la conexión si por Bluetooth llegan antes.
+- Wi-Fi Direct: si el otro no contesta, el archivo sigue por otro camino en segundos (antes esperaba 25 s).
 </es-419>
 <!-- /APK -->
 

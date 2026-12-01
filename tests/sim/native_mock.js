@@ -318,6 +318,16 @@ class NativePhone {
       const clF = { state: 'connecting', peer: null, addr: raw, rxReady: false };
       self.clients.set(mac, clF); self.stats.deadDials = (self.stats.deadDials || 0) + 1;
       if (self.opts.connectErrMs) setTimeout(() => { if (self.clients.get(mac) !== clF) return; self.clients.delete(mac); self.emit('onDeviceDisconnected', { deviceId: raw, status: 133 }); }, self.opts.connectErrMs);
+      // 01-12: opts.dialWaitsRange = como Android de verdad (connectGatt directo, ~30 s): si el otro vuelve a estar al alcance mientras el
+      // intento sigue en el aire, la conexión se completa (antes el intento quedaba muerto hasta que la máquina lo cortaba a los 12 s)
+      if (self.opts.dialWaitsRange && peer && !peer.opts.connectFails) {
+        const iv = setInterval(() => {
+          if (self.clients.get(mac) !== clF) { clearInterval(iv); return; }
+          if (peer.offline || self.offline || !self.radio.inRange(self, peer)) return;
+          clearInterval(iv); self.clients.delete(mac); self.stats.dialsCompletedLate = (self.stats.dialsCompletedLate || 0) + 1;
+          self._connectClient(peer, null);
+        }, 250);
+      }
       return;
     }
     const waitQ = Math.max(0, (self._connBlockedUntil || 0) - Date.now());

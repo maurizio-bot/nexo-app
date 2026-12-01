@@ -10,7 +10,7 @@ const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 
 const buildDir = path.resolve(process.argv[2]);
-const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, supervisionMs: 3000 };
+const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, supervisionMs: 3000, dialWaitsRange: true };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (m) => String(m || '').replace(/[:\-.]/g, '').toLowerCase();
 class DistLoader extends ResourceLoader {
@@ -91,7 +91,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.L1_aviso_conectando = toasts.length > 0;
   obs.disconnect();
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch|getUserMedia|AudioContext|media/i.test(l)).slice(0, 5);
-  const okAll = r.emparejados && r.enlace_listo && r.sin_enlace_al_tocar && r.L1_suena_s !== null && r.L1_aviso_conectando;
+  // 01-12: con el simulador como Android (el intento sigue en el aire y conecta al volver el alcance) suena en ~2 s; antes ~14 s
+  r.L1_rapido = r.L1_suena_s !== null && r.L1_suena_s < 8;
+  const okAll = r.emparejados && r.enlace_listo && r.sin_enlace_al_tocar && r.L1_suena_s !== null && r.L1_aviso_conectando && r.L1_rapido;
   r.resultado = okAll ? 'OK' : 'FALLO';
   console.log('LLAMARSINENLACE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_llamarsinenlace.txt'), logs.join('\n'));
