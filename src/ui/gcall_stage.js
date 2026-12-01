@@ -6,6 +6,10 @@
  *  - el que todavía suena: en su mitad, su círculo, su nombre, «Llamando…» y «Cancelar» (deja de sonarle; la llamada sigue);
  *  - dos toques (≤ 300 ms, en la misma persona): esa persona a toda la pantalla y la otra pequeña flotando; dos toques otra vez,
  *    mitades. Un toque solo muestra / oculta los botones (se espera a ver si hay un segundo toque: nunca hace las dos cosas).
+ *  - (dueño 01-12, opción A) con tres: la pantalla en CUATRO cuadros iguales y uno soy yo (sin miniatura); con cuatro (el tope de
+ *    5): los cuatro en cuadros y yo pequeña. Mismos toques: dos toques = esa persona a toda la pantalla y los demás pequeños en
+ *    columna a la izquierda; dos toques otra vez = cuadros. PORQUÉ: «media pantalla arriba y dos abajo se ve raro»; y los toques
+ *    iguales con 2, 3 o 4 para que «colgar» siempre salga con un toque en cualquier parte (también en mi cuadro).
  * Las imágenes son los MISMOS elementos de la llamada (no se recrean: sin parpadeo ni corte); groupcall_ui.js pone los botones.
  */
 import { t } from './i18n.js';
@@ -31,7 +35,7 @@ export function stageWanted(st, me) {
   if (!st || !st.video) return false;
   if (!(st.state === 'active' || (st.state === 'calling' && st.adopt))) return false;
   var n = _others(st, _norm(me)).length;
-  return n >= 1 && n <= 2;
+  return n >= 1 && n <= 4;
 }
 
 export function stageCss() { _css(); }
@@ -54,6 +58,17 @@ function _css() {
     '.gcs-tile.gcs-full{top:0;left:0;width:100%;height:100%;z-index:1}',
     '.gcs-tile.gcs-up{top:0;left:0;width:100%;height:50%;z-index:1}',
     '.gcs-tile.gcs-down{top:50%;left:0;width:100%;height:50%;z-index:1;box-shadow:0 -1px 0 2px rgba(255,255,255,.16)}',
+    '.gcs-tile.gcs-q0{top:0;left:0;width:50%;height:50%;z-index:1}.gcs-tile.gcs-q1{top:0;left:50%;width:50%;height:50%;z-index:1}',
+    '.gcs-tile.gcs-q2{top:50%;left:0;width:50%;height:50%;z-index:1}.gcs-tile.gcs-q3{top:50%;left:50%;width:50%;height:50%;z-index:1}',
+    '.gcs-tile.gcs-q0,.gcs-tile.gcs-q1,.gcs-tile.gcs-q2,.gcs-tile.gcs-q3{box-shadow:0 0 0 1px rgba(255,255,255,.16)}',
+    '.gcs-tile.gcs-q0>.gcs-ph,.gcs-tile.gcs-q1>.gcs-ph{padding-top:96px}.gcs-tile.gcs-q2>.gcs-ph,.gcs-tile.gcs-q3>.gcs-ph{padding-bottom:128px}',
+    '.gcs-tile[class*=gcs-q]>.gcs-ph{gap:5px}.gcs-tile[class*=gcs-q] .gcs-pname{font-size:15px}',
+    '.gcs-tile[class*=gcs-q] .gcs-avw,.gcs-tile[class*=gcs-q] .gcs-avw .nx-person-av{width:60px !important;height:60px !important;min-width:60px !important;font-size:22px !important}',
+    '.gcs-tile.gcs-q2 .gcs-lab,.gcs-tile.gcs-q3 .gcs-lab{top:10px;bottom:auto}',
+    // con tres: mi imagen es el cuarto cuadro (abajo a la derecha); con la cámara apagada, el cuadro queda con «Tú»
+    '.gcs-n3:not(.gcs-focus) .gcs-self{top:50%;left:50%;right:auto;width:50%;height:50%;border-radius:0;border:none;box-shadow:0 0 0 1px rgba(255,255,255,.16);z-index:1}',
+    '.gcs-n3:not(.gcs-focus) .gcs-self.gcs-off{display:block}.gcs-self.gcs-off>video{display:none}.gcs-self>.gcs-melab{display:none}',
+    '.gcs-n3:not(.gcs-focus) .gcs-self>.gcs-melab{display:block;position:absolute;left:10px;top:10px;z-index:2;font-size:12px;background:rgba(0,0,0,.55);padding:2px 8px;border-radius:8px}',
     '.gcs-tile.gcs-mini{top:84px;left:14px;width:104px;height:148px;z-index:4;border-radius:16px;border:2px solid rgba(255,255,255,.75);box-shadow:0 8px 26px rgba(0,0,0,.5)}',
     '.gcs-tile>.gcs-v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000}',
     '.gcs-tile.gcs-screen>.gcs-v{object-fit:contain}',
@@ -113,15 +128,16 @@ function _makeTile(stage, nx, name) {
   return tl;
 }
 
-// Un toque: botones sí / no; dos toques en la misma persona: a toda la pantalla ↔ mitades (solo con dos personas)
+// Un toque: botones sí / no; dos toques en la misma persona: a toda la pantalla ↔ mitades o cuadros (con dos o más personas).
+// Mi imagen: un toque también muestra / oculta los botones (con tres es un cuadro grande); dos toques en ella no amplían nada.
 function _onTap(el, stage, e) {
-  if (e.target && e.target.closest && e.target.closest('.nc-btn, .gcs-self')) return;
+  if (e.target && e.target.closest && e.target.closest('.nc-btn')) return;
   var tile = e.target && e.target.closest ? e.target.closest('.gcs-tile') : null;
   var nx = tile ? tile.getAttribute('data-nx') : '', now = Date.now(), last = _st.tap;
   clearTimeout(_st.single); _st.single = null;
   if (tile && last && last.nx === nx && now - last.at <= DBL_MS) {
     _st.tap = null;
-    if (!stage.classList.contains('gcs-n2')) return;
+    if (stage.querySelectorAll('.gcs-tile').length < 2) return;
     _st.focus = _st.focus === nx ? '' : nx;
     _layout(stage);
     return;
@@ -132,15 +148,19 @@ function _onTap(el, stage, e) {
 
 function _layout(stage) {
   var tiles = Array.prototype.slice.call(stage.querySelectorAll('.gcs-tile'));
-  var two = tiles.length === 2;
-  if (!two || !_tileOf(stage, _st.focus)) _st.focus = '';
-  stage.classList.toggle('gcs-n1', tiles.length === 1); stage.classList.toggle('gcs-n2', two);
+  var n = tiles.length, two = n === 2;
+  if (n < 2 || !_tileOf(stage, _st.focus)) _st.focus = '';
+  stage.classList.toggle('gcs-n1', n === 1); stage.classList.toggle('gcs-n2', two);
+  stage.classList.toggle('gcs-n3', n === 3); stage.classList.toggle('gcs-n4', n >= 4);
   stage.classList.toggle('gcs-focus', !!_st.focus);
   stage.setAttribute('data-focus', _st.focus);
+  var k = 0;
   tiles.forEach(function(tl, i) {
     var nx = tl.getAttribute('data-nx');
-    var pos = !two ? 'gcs-full' : _st.focus ? (nx === _st.focus ? 'gcs-full' : 'gcs-mini') : (i === 0 ? 'gcs-up' : 'gcs-down');
-    ['gcs-full', 'gcs-up', 'gcs-down', 'gcs-mini'].forEach(function(c) { tl.classList.toggle(c, c === pos); });
+    var pos = n === 1 ? 'gcs-full' : _st.focus ? (nx === _st.focus ? 'gcs-full' : 'gcs-mini') : two ? (i === 0 ? 'gcs-up' : 'gcs-down') : 'gcs-q' + Math.min(i, 3);
+    ['gcs-full', 'gcs-up', 'gcs-down', 'gcs-mini', 'gcs-q0', 'gcs-q1', 'gcs-q2', 'gcs-q3'].forEach(function(c) { tl.classList.toggle(c, c === pos); });
+    // los pequeños, en columna a la izquierda (con dos, uno solo: en su sitio de siempre)
+    tl.style.top = pos === 'gcs-mini' ? (84 + 160 * k++) + 'px' : '';
   });
 }
 
@@ -152,7 +172,7 @@ export function renderStage(el, st, gcall, opts) {
   var stage = el.querySelector('.gcs-stage');
   if (!stage) {
     stage = document.createElement('div'); stage.className = 'gcs-stage';
-    stage.innerHTML = '<div class="gcs-top"><div class="gcs-pill"><span>🔒</span><span class="gcs-e2e"></span></div><div class="gcs-names"></div><div class="gcs-time"></div></div><div class="gcs-self"></div>';
+    stage.innerHTML = '<div class="gcs-top"><div class="gcs-pill"><span>🔒</span><span class="gcs-e2e"></span></div><div class="gcs-names"></div><div class="gcs-time"></div></div><div class="gcs-self"><span class="gcs-melab"></span></div>';
     stage.addEventListener('click', function(e) { _onTap(el, stage, e); });
     el.insertBefore(stage, el.firstChild);
   }
@@ -197,7 +217,8 @@ export function renderStage(el, st, gcall, opts) {
   Array.prototype.slice.call(stage.querySelectorAll('.gcs-tile')).forEach(function(tl) { if (!keep[tl.getAttribute('data-nx')]) tl.remove(); });
   // Mi imagen, pequeña (como en la 1-a-1); oculta con la cámara apagada o compartiendo la pantalla
   var self = stage.querySelector('.gcs-self'), lv = gcall && gcall.localVideoEl ? gcall.localVideoEl() : null;
-  if (lv && lv.parentNode !== self) { lv.classList.remove('nc-pip', 'nc-full', 'nc-preview'); lv.style.cssText = ''; self.appendChild(lv); }
+  if (lv && lv.parentNode !== self) { lv.classList.remove('nc-pip', 'nc-full', 'nc-preview'); lv.style.cssText = ''; self.insertBefore(lv, self.firstChild); }
+  var ml = self.querySelector('.gcs-melab'); if (ml) ml.textContent = t('chat_you', 'Tú');
   if (lv) lv.style.transform = st.front !== false ? 'scaleX(-1)' : 'none';
   self.classList.toggle('gcs-off', !lv || !st.cameraOn || !!st.screen);
   _layout(stage);

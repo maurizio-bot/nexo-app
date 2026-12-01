@@ -21,6 +21,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~12:35 México (Opus) — EMPEZAR AQUÍ.** CI de 3197 (6505fa1) en curso (revisión programada 12:56). Después, SIN subir
+  (`[skip ci]`, van en la próxima APK; NOVEDADES aún sin escribir): (1) diag. vivo Y 11:46 (3196): la hora de pared de la foto de
+  enlaces se calculaba una vez por proceso (`linkWallOffset` lazy) → llegaba ~6–7 h corrida («no se le llama hasta 5:08 a.m.»);
+  ahora cada vez (`PluginLinks.kt` `linkWall`; sin compilar aquí: el portal de Gradle está bloqueado → lo compila el CI). (2) Dueño
+  (opción A): videollamada de grupo con 4 = cuatro cuadros (yo el 4.º con «Tú»), con 5 = cuatro cuadros + yo pequeña; mismos toques
+  (doble = pantalla completa, los demás en columna a la izquierda); `gcall_stage.js`, prueba `gcuadros.js` en ci.js; agregarvideo y
+  gcbotones ✓. (3) Pendiente del dueño: ECO al hablar desde el vivo en grupo (Samsung+vivo+tablet). No hay reenvío en la malla →
+  lo devuelve el altavoz de OTRO teléfono (Samsung o tablet) que no cancela la voz del vivo; se le pidió probar vivo↔Samsung y
+  vivo↔tablet de a dos + diagnósticos de los tres. Lo grande sigue tras el reinicio del sáb 06-12.
 - **01-12 ~11:30 México (Opus) — EMPEZAR AQUÍ.** Hecha la cola barata y subida UNA APK (push a NEXOCHAT sin `[skip ci]`; revisar su CI
   ~12:55): (1) Wi-Fi Direct elige por el montaje MEDIDO hoy (`usageRecentConnect`, `wdSlowSetup`; sin medida queda el mínimo de 100 KB;
   `wdplan.js` S); (2) acuse `wk` de la oferta: sin acuse en 8 s se sigue por otro camino (antes 25 s a ciegas; `wdoff.js` W6);
