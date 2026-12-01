@@ -97,7 +97,7 @@ Estas cifras son mi mejor estimación y pueden variar; las corrijo con lo que ta
 Olas 1–3 (todos los arreglos, sin servidor y sin el servicio nativo nuevo) van en un solo build, después de que `ci.js` completo y JVM estén en verde en el simulador. Las olas 4–6 (auditoría, servicio nativo, servidor) van en builds aparte, porque cambian más código.
 
 ## Modelo y esfuerzo por tarea (Fable con criterio)
-Cada tarea lleva su nivel [c], [m] o [g] en `docs/COLA.md`, y eso decide el modelo y el esfuerzo del ayudante:
+Cada tarea lleva su nivel [c], [m] o [g] en `docs/historial/COLA.md`, y eso decide el modelo y el esfuerzo del ayudante:
 - Trivial ([c]: textos, registros, constantes, documentos): Haiku o Sonnet, esfuerzo bajo. No se usa Fable.
 - Medio ([m] de JS, pruebas en el simulador, interfaz de grupos): Sonnet, esfuerzo medio. Fable solo si el ítem se atora dos veces.
 - Difícil ([m] de nativo, protocolo, desempate Bluetooth, reenvío, crash de llamada): Fable con esfuerzo alto.

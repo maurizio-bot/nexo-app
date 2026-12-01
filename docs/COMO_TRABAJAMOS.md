@@ -44,7 +44,7 @@ La idea de fondo: **el aburrimiento no se arregla con fuerza de voluntad, se rod
 | # | Propuesta | Qué problema ataca | ¿Aceptada? |
 |---|---|---|---|
 | P1 | **Decisiones con plazo y valor por defecto.** Cada decisión pendiente del dueño se lista con una recomendación de Claude y una fecha. Si pasa la fecha sin respuesta, se aplica la recomendación (salvo en seguridad, dinero o cosas irreversibles, donde nunca se asume) | Decisiones que esperan semanas | pendiente |
-| P2 | **Lo aburrido lo carga Claude por defecto.** La cola de `COLA_DE_PULIDO.md` y las limpiezas (textos, archivos grandes, documentación) son de Claude; al dueño solo le toca probar 2 o 3 cosas cortas | Pereza con lo aburrido | **aceptada 10-11** |
+| P2 | **Lo aburrido lo carga Claude por defecto.** La cola de `historial/COLA_DE_PULIDO.md` y las limpiezas (textos, archivos grandes, documentación) son de Claude; al dueño solo le toca probar 2 o 3 cosas cortas | Pereza con lo aburrido | **aceptada 10-11** |
 | P3 | **Una tarea aburrida por sesión.** Cada vez que el dueño pida algo, Claude cierra además una tarea pequeña de la cola y lo dice al final | Que lo aplazado nunca se vea | **aceptada 10-11** |
 | P4 | **Regla de alcance:** mientras el índice de robustez esté por debajo de 70, cada función nueva grande se discute primero con una frase: ¿para quién es y qué problema resuelve? Lo que no la tenga, espera | Abarcar demasiado | **aceptada 10-11** |
 | P5 | **Fase de simplificar** cada cierto tiempo: Claude propone una limpieza acotada (por ejemplo partir `ble_ack.js` en módulos) con pruebas antes y después, sin cambiar el comportamiento | Parches sobre parches | pendiente |
@@ -80,7 +80,7 @@ problema resuelve?, ¿cómo sabremos que funcionó?), Claude da su opinión y un
 cola, se pospone o se descarta. Si el dueño dice «urgente», se hace primero sin trámite.
 
 ## 6. Una tarea aburrida al día
-Aceptada. Mientras no haya sesión automática, Claude cierra **una tarea de `COLA_DE_PULIDO.md` en cada sesión** y lo dice al
+Aceptada. Mientras no haya sesión automática, Claude cierra **una tarea de `historial/COLA_DE_PULIDO.md` en cada sesión** y lo dice al
 final. Falta decidir si se programa una sesión diaria que lo haga sola (ver la decisión D1 en `ESTADO.md`).
 
 ## 8. Modo adelanto (autorización permanente del dueño, 10-11-2026)
@@ -92,7 +92,7 @@ sesión y me voy a dormir, ese tiempo se perdería: tomas la delantera y lo apro
 tiempo se perdería. No hace falta que lo repita cada vez.
 
 **Qué se hace, en este orden:**
-1. Las tareas de la sección A de `COLA_DE_PULIDO.md`.
+1. Las tareas de la sección A de `historial/COLA_DE_PULIDO.md`.
 2. Pendientes que el reparto de decisiones (§4) marca como «Claude decide y avisa después».
 3. Preparar, sin decidir, lo que es del dueño: diseño, borradores, pruebas y las opciones con recomendación, para que decida con
    una letra.
@@ -114,7 +114,7 @@ turnos, así que lo mide con un mensaje programado:
    puede cambiarlo) y guarda su identificador en el espacio temporal (`reloj_ausencia.id`).
 2. Si el dueño escribe antes, Claude borra ese aviso al empezar su turno y programa uno nuevo al terminar.
 3. Si el aviso llega y **no hay ningún mensaje del dueño posterior a mi última respuesta**, el dueño está ausente: Claude entra en
-   modo adelanto (arriba), toma la primera tarea sin hacer de la sección A de `COLA_DE_PULIDO.md`, la termina con el método de
+   modo adelanto (arriba), toma la primera tarea sin hacer de la sección A de `historial/COLA_DE_PULIDO.md`, la termina con el método de
    siempre y programa otro aviso. Si sí hubo un mensaje del dueño, ignora el aviso.
 4. El dueño puede decir **«sin adelanto»** para apagarlo en esa sesión, o **«estoy aquí»** para posponerlo.
 5. Costes y límites: cada aviso que dispara un turno gasta tokens aunque no haga nada, por eso se borra el pendiente cuando el

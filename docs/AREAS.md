@@ -1,4 +1,4 @@
-# NEXO — Estado por área (16-11-2026)
+# NEXO — Estado por área (16-11-2026; lista 🔴 al día 01-12; los % de la tabla son del 16-11, sin recalcular)
 
 **Método:** cada área cuenta sus bloques de trabajo grandes sin repetir (se quitan los que dejó viejos una build posterior o la regla
 «no se arreglan versiones viejas»); peso grande ×3, mediano ×2, pequeño ×1; «en prueba del dueño» cuenta 80 %; % = hecho / (hecho + falta).
@@ -19,21 +19,22 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 | 7 | Publicación | **25 %** | Actualizador y diagnóstico para probadores hechos; la versión para Google Play casi entera por hacer (iPhone espera ingresos). |
 | | **Global** | **50 %** | Media ponderada por el peso de cada área (sin iPhone: 51 %). |
 
-## 🔴 Problemas grandes (lista del 19-11, por lo que dicen los diagnósticos; de más a menos grave)
-1. **App dormida o muerta por el sistema y que no vuelve sola** (#87): 1.ª causa de los «zombi» (16 de ~50 diagnósticos). Roberto
-   (Motorola, batería exenta) estuvo 4 h sin NEXO el 19-11 (10:00–14:07); Austin (Honor) y el Vivo con la app congelada. Remedio: el
-   Bluetooth entero en el servicio nativo + que vuelva sola (PRIORIDAD 1, plan del domingo 22-11).
-2. **Entrega con la app CERRADA y la pantalla APAGADA**: no suena ni avisa (Conexión, ×3).
-3. **Enlaces repetidos que se abren y cierran** (había quedado arreglado en la 3027 y reaparece en la 3107/3109): el S24 reabre cada 1–2 min el
-   enlace que Austin le cierra (diagnósticos 19-11 14:23 y 14:56). Gasta radio y batería; no pierde mensajes.
-4. **Datos repetidos de los relés y batería**: al abrir la app en frío, 4,4 de 5,3 MB repetidos (3108); S24 7–9 %/h en segundo plano.
-5. **Puente nativo con la app dormida** y **modo multitud para EDC** (cientos de NEXO cerca): sin empezar.
-6. **Wi-Fi Direct** casi nunca funciona en teléfonos reales (un envío bueno el 15-11).
-7. **Llamadas**: eco en grupo y gasto de datos por relés.
-8. **Publicación en Google Play**: Android más reciente (targetSdk 34 → 35/36), versión de tienda sin actualizador propio, permisos,
-   privacidad, firma, prueba cerrada de 14 días.
-9. **Auditoría de seguridad completa** antes del cambio del Bluetooth (PASO 0, en el privado).
-Menores ya vistos: enlace viejo ~1 min tras actualizar la app del otro; «fallido» momentáneo con los relés reconectando (3252, hecho).
+## 🔴 Problemas grandes (al día 01-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
+1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
+   y **llamada que cambia de camino**: SIN EMPEZAR; es lo grande tras el reinicio del límite (sáb 06-12).
+2. **App dormida o muerta por el sistema** (#87): Bluetooth entero en el nativo (fase 2, pasos 1–5, APK 3190) y «vuelve sola»
+   (3189/3192): EN VIGILANCIA. 01-12: el vivo Y quedaba fuera de la red con «reconectar automáticamente» apagado (ajuste del teléfono).
+3. **Internet prestado y Jump**: el puente elige relé por puntos (01-12); FALTA preferir Jump BT→puente→Wi-Fi local cuando el otro
+   solo tiene internet prestado (grande, junto con el 1).
+4. **Wi-Fi Direct** (vagón, multitud): cuando se intenta funciona (≈22 MB/s); arreglados el Wi-Fi del otro apagado (3196), el montaje
+   medido y el acuse en 8 s (3197). Falta la prueba del dueño en el caso real sin Wi-Fi ni datos.
+5. **Llamadas**: eco al hablar desde el vivo en grupo de 3 (esperando pruebas del dueño de a dos y diagnósticos).
+6. **Entrega con la app CERRADA y la pantalla APAGADA** y **enlaces repetidos**: EN VIGILANCIA (23-11 llegó en 1 s; reconector único
+   en el nativo, 29-11).
+7. **Modo multitud para EDC** (cientos de Nexbeat cerca): estudio en `EDC_LIMITES.md`; sin empezar.
+8. **Google Play**: targetSdk 36, borde a borde y AAB hechos (23-11); falta probar en Android 15/16 y lo del dueño (cuenta, paquete,
+   privacidad, 12 probadores, prueba cerrada de 14 días).
+9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
 Pesos de cada área (hecho / total): 1 → 18,4/36 · 2 → 24,6/43 · 3 → 18/27 · 4 → 18,4/31 · 5 → 11,2/17 · 6 → 5/22 · 7 → 7,6/30.
 

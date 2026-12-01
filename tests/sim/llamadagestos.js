@@ -1,4 +1,4 @@
-// Gestos y pantalla de la videollamada (dueño 25-11; docs/PENDIENTES.md «Videollamada: 3 fallos de pantalla»). Chromium, A y B, videollamada real:
+// Gestos y pantalla de la videollamada (dueño 25-11; docs/historial/PENDIENTES_hasta_2026-12-01.md «Videollamada: 3 fallos de pantalla»). Chromium, A y B, videollamada real:
 //  z  la pantalla de la llamada bloquea el zoom del WebView (touch-action: none); dos dedos hacen zoom 1–4× SOLO de la imagen del otro, sin salirse
 //     de los bordes; con zoom, un dedo la mueve; la barra de botones no cambia de tamaño ni de sitio; dos dedos no cuentan como toque
 //  t  un toque muestra/oculta la barra (tras ~300 ms); dos toques NO la hacen parpadear y cambian entera ↔ toda la pantalla; con zoom, dos toques

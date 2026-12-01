@@ -62,28 +62,20 @@ encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con
   Si la sesión está en Sonnet/Haiku, avisar al dueño en una línea antes de trabajar.
 - **Lo grande, justo después del reinicio semanal** del límite (el dueño lo ve en Ajustes → Uso); cerca del tope, solo lo barato.
 
-**LO PRIMERO: leer `nexo-private/negocio/PLAN.md`** (repositorio PRIVADO `maurizio-bot/nexo-private`, desde el 15-11: conectarlo a la
-sesión con add_repo y clonarlo en `/home/user/nexo-private`; ahí van el plan, lo de negocio y las auditorías de seguridad, que NO
-deben volver al público) (plan maestro con etapas, fechas y la meta EDC México feb 2027; el dueño delega en Claude el orden y el ritmo) **y `ESTADO.md`** (en la raíz) — es el resumen vivo del estado y el punto de encuentro entre el
-Claude de la compu y el Claude del teléfono. Mantenerlo actualizado al terminar cada bloque (es lo que lee el otro Claude).
-
-Antes de empezar, leer `docs/PROGRESO.md` (estado, historial de builds y pendientes),
-`docs/PENDIENTES.md` (todo lo que falta, decisiones pendientes y las reglas del dueño para elegir el
-camino de envío) y `docs/ROBUSTEZ.md` (registro de revisiones, índice de robustez y rutina diaria), y
-actualizarlos al terminar cada bloque de trabajo.
+**`ESTADO.md`** (raíz) es el resumen vivo y el punto de encuentro entre el Claude de la compu y el del teléfono: su bloque
+TRASPASO se mantiene al día al terminar cada bloque. Lo vivo por área: `docs/AREAS.md`. Historial de builds: `NOVEDADES.md` y
+`docs/PROGRESO.md`; lo viejo en `docs/historial/` (buscar con grep, no leer entero). **Plan maestro, negocio, auditorías y
+diagnósticos van en el repositorio PRIVADO `maurizio-bot/nexo-private`** (desde el 15-11; NO deben volver al público): conectarlo con
+add_repo y clonarlo en `/home/user/nexo-private` solo si la tarea lo necesita (`negocio/PLAN.md`: etapas, fechas y la meta EDC México
+feb 2027; el dueño delega en Claude el orden y el ritmo).
 
 - **NUNCA esperar permiso para seguir (dueño 18-11: «no quiero volver a decirte que le sigas, tú sigue»):** al terminar algo,
   pasar SOLO al siguiente pendiente de la cola sin preguntar «¿sigo?» ni «cuando me digas». Preguntar solo lo que es del dueño
   (dinero, marca, publicar, datos de usuarios, cifrado/seguridad, irreversible) o una decisión de diseño que él debe tomar.
-- **Desde el reinicio del domingo 22-11 (dueño 19-11):** trabajar TODOS los pendientes sin parar hasta terminarlos de forma robusta, con
-  ayudantes en paralelo (Agent/Workflow autorizados por el dueño), y seguir en cualquier rato libre suyo sin que lo pida ni lo recuerde.
-  **ORDEN (dueño 21-11 noche, reemplaza al del 19-11): PRIMERO LO FUNCIONAL, sólido** (ver `docs/PLAN_ENTREGA.md`, «DECISIONES DEL DUEÑO 21-11 noche»).
-  La sesión principal (Fable) hace lo pesado: Bluetooth, zombis/app dormida, servicio nativo, Wi-Fi Direct; los ayudantes, diagnósticos y lo menor/estético.
-  UNA sola APK al terminar lo funcional + estético, tras una revisión propia buena y corta; auditoría de seguridad al final (una). Se acaba el modo ahorro.
-- **Modo adelanto (dueño, 10-11):** cuando el dueño esté ocupado o dormido, avanzar solo con la cola de pulido y los pendientes
-  que Claude decide, sin esperar; preguntar antes solo si es grande. Reglas y límites: `docs/COMO_TRABAJAMOS.md` §8. Léelo con
-  `ESTADO.md` al empezar. (El «reloj de ausencia» de 5 min quedó sustituido por la regla de GASTO: no se programa, se sigue
-  trabajando sin esperar.)
+- **Orden (dueño 21-11 noche, sigue vigente): PRIMERO LO FUNCIONAL, sólido**, luego lo estético; auditoría de seguridad al final
+  (una). Ayudantes en paralelo (Agent/Workflow, autorizados por el dueño) solo para trabajo que de verdad se reparte.
+- **Modo adelanto (dueño 10-11):** con el dueño ocupado o dormido, avanzar solo con la cola sin esperar; preguntar antes solo lo
+  grande. Límites: `docs/COMO_TRABAJAMOS.md` §8 y la regla de GASTO de arriba (noche vs. día).
   **Regla de cierre por contexto (dueño 18-11; 26-11 bajada a 20 %):** al llegar a ~20 % de la ventana de contexto (~200 000 de
   1 000 000; el dueño lo ve en la app), al terminar el tema en curso —nunca a la mitad— escribir el resumen en el bloque
   TRASPASO de `ESTADO.md` (lo pendiente, lo decidido, las pruebas en curso y los avisos programados; los diagnósticos largos van aparte,
@@ -93,15 +85,14 @@ actualizarlos al terminar cada bloque de trabajo.
   a media semana. Cada sesión arranca con ~100 000 fijos (instrucciones y herramientas). (`docs/contexto_estimar.py` queda de respaldo.)
   **Higiene de contexto (§9):** mantener el bloque TRASPASO de `ESTADO.md` y sugerir `/compact` o `/clear` al cerrar un bloque.
 
-- Rutina diaria (pedida por el dueño, `docs/ROBUSTEZ.md` §5): lo del dueño primero (sus pruebas y
-  diagnósticos); luego el área del día del calendario de la revisión en curso; un punto débil abierto;
-  medir (batería + `node tests/sim/robustez.js <salida de ci.js>`) y anotar la medición en el historial;
-  al subir, dejar al dueño 3–5 pruebas cortas. Cada fallo nuevo entra en `tests/sim/robustez.json` con su
-  prueba; cada prueba del dueño que confirma un área cambia su estado allí.
+- Rutina (dueño, `docs/ROBUSTEZ.md` §5): lo del dueño primero (sus pruebas y diagnósticos); luego lo que toca de la cola
+  (TRASPASO de `ESTADO.md` y 🔴 de `docs/AREAS.md`); al subir, dejar al dueño 3–5 pruebas cortas. Cada fallo nuevo entra en
+  `tests/sim/robustez.json` con su prueba; la medición de robustez se saca de la salida del CI (`node tests/sim/robustez.js`).
 
 - Rama principal: `NEXOCHAT`; cada push genera una APK (`.github/workflows/build-apk.yml`).
   El dueño autorizó subir cambios directamente a `NEXOCHAT`.
-- Base estable (actual): build **2882**, rama `base-estable-2882` (el dueño la guardó el 02-11 como base de emergencia tras probar nightly-2882 = commit `7a69bea9`: funcional —ConnectionService entrante+saliente por Telecom, llamada en el coche OK—; quedan detalles en curso de audio (volumen, foco/Spotify) y de envío de archivos por el diagnóstico del dueño). Anterior: build **2858**, rama `base-estable-2858` (31-10: llamada/videollamada de grupo «lo menos peor hasta ahora», el vídeo ya se ve). Probada a fondo para la ENTREGA con app cerrada + pantalla apagada ✓: build **2823**, rama `base-estable-2823` (dueño 28-10; no modificarla). Anteriores: `base-estable-2713`, `base-estable-2699`, `base-estable-2698`. Cómo volver a cualquiera: `docs/PROGRESO.md`.
+- Base estable (actual): build **2882**, rama `base-estable-2882` (dueño 02-11, nightly-2882 = `7a69bea9`). Para la ENTREGA con app
+  cerrada + pantalla apagada: **2823** (`base-estable-2823`, no modificarla). Anteriores y cómo volver: `docs/PROGRESO.md`.
 - **Conteo de diagnósticos (dueño 19-11):** cada diagnóstico que manda el dueño se apunta en `nexo-private/diagnosticos/diagnosticos.json` (repo PRIVADO desde 29-11, PORQUÉ: lleva NEXO ID y horas de personas reales; clonarlo para apuntar) (día y hora de México,
   NEXO ID, síntoma, categoría, causa) y `node tests/sim/diag_stats.js` da la estadística por día, categoría y causa (¿bajan?, ¿vuelven?).
 - Diagnóstico de fallos en teléfonos reales: pedir al dueño Perfil → Copiar diagnóstico (ambos teléfonos).
@@ -116,7 +107,7 @@ actualizarlos al terminar cada bloque de trabajo.
   breve y para el usuario (formato de Google Play, ≤ 500 caracteres). **Dueño 17-11: mientras sigamos en desarrollo, SOLO en español**
   (los 5 idiomas —es, it, en, pt, fr— al acercarse la publicación; `novedades.js` e `idiomas5.js` I5 ya aceptan solo español desde la 3230). La app lo muestra
   junto al botón de actualizar; tras publicar, pasar el bloque al historial con su número.
-- Método obligatorio: reproducir el fallo en `tests/sim`, corregir, confirmar con la batería y solo
-  entonces subir. No afirmar nada no comprobado. Respetar la estructura existente (NEXO ID, vault).
+- Método obligatorio: reproducir el fallo en `tests/sim`, corregir, confirmar con la prueba nueva y las cercanas (la batería
+  completa la corre el CI) y solo entonces subir. No afirmar nada no comprobado. Respetar la estructura existente (NEXO ID, vault).
 - No usar `npm run build:web` en el repo: borra `dist/`, que tiene archivos versionados.
   Para comprobar que compila, construir en una copia aparte.
