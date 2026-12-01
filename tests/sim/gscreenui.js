@@ -101,11 +101,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   st.legs[0].peerScreen = false; emit(); await sleep(150);
   const stile2 = gcs(B), slab2 = stile2 && stile2.querySelector('.gcs-lab');
   r.escenario_vuelve = !!stile2 && !stile2.classList.contains('gcs-screen') && w.getComputedStyle(canvas).objectFit === 'cover' && !!slab2 && !/^Pantalla de /.test(slab2.textContent) && !shown(slab2);
-  // con 3 personas o más: la rejilla de siempre
-  const C = 'nxb0000003', D2 = 'nxb0000004', cvs = { [B]: canvas, [C]: d.createElement('canvas'), [D2]: d.createElement('canvas') };
+  // con 6 personas o más (5 otros): la rejilla de siempre (01-12, APK 3201: de 2 a 5 personas van en cuadros, gcuadros.js)
+  const C = 'nxb0000003', D2 = 'nxb0000004', E = 'nxb0000005', F = 'nxb0000006';
+  const cvs = { [B]: canvas, [C]: d.createElement('canvas'), [D2]: d.createElement('canvas'), [E]: d.createElement('canvas'), [F]: d.createElement('canvas') };
   w.bleInterface.gcall.remoteVideoEl = (nx) => cvs[nx] || null;
-  st.members = [B, C, D2];
-  st.legs = [B, C, D2].map((nx) => ({ nx, state: 'active', talking: false, reconnecting: false, peerScreen: nx === B }));
+  st.members = [B, C, D2, E, F];
+  st.legs = [B, C, D2, E, F].map((nx) => ({ nx, state: 'active', talking: false, reconnecting: false, peerScreen: nx === B }));
   emit(); await sleep(200);
   const tile = d.querySelector('#nexo-gcall-screen .gc-tile[data-nx="' + B + '"]');
   r.baldosa_pantalla = !!tile && tile.classList.contains('gc-tile-screen') && /contain/.test(canvas.style.cssText) && !/scaleX\(-1\)/.test(canvas.style.cssText);

@@ -30,11 +30,15 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   diseño acordado 25-11; reutiliza `find_near.js`/`find_ui.js`).** Adelanta lo que estaba para tras el reinicio del sáb 06-12: decirle el
   costo de cada uno antes de lo grande (E3 ~12–15 %). Una sesión por tema. Luego, con los `[CALIDAD]` de la 3201, afinar umbrales (plan §2).
   Modo sol: emojis del texto de los OTROS salen invertidos (límite conocido). Capturas: `tests/sim/sol_shots.js`.
-- **CI 3201:** revisar el run 46734083666 (seguía en curso 15:40). Si pasó: decirle al dueño qué trae + pruebas cortas y pasar el bloque de
-  `NOVEDADES.md` al historial como «APK 3201». Si falló: leer el log, corregir y subir.
-- **Para la SIGUIENTE APK (ya en NEXOCHAT con [skip ci]):** (1) «Eliminar» en el menú de un contacto ahora PREGUNTA antes (antes borraba al
+- **CI 3201 FALLÓ** (solo `gscreenui.js`: con los cuadros nuevos, 3 personas ya no van en rejilla; la prueba pasa ahora a 6 personas).
+  **APK 3202** subida 01-12 ~16:10 México con eso + lo de contactos (abajo): revisar el CI (~17:35) y, si pasa, decirle al dueño qué trae
+  (lo de la 3201 + contactos) con pruebas cortas y pasar NOVEDADES al historial como «APK 3202».
+- **Pendiente decisión del dueño:** sincronía de chats (plan `PLAN_CAPACIDAD_27-11.md` §0; hoy solo `ss/sr` = mis textos sin ✓✓ con seq
+  mayor, 7 días, 50, sin huecos, sin archivos ni grupos ni lo que YO perdí). Propuesto S1 (texto 1 a 1 por tramos, los dos sentidos,
+  ~6–8 %) ANTES del E3 (A) o E3 primero (B); luego S4 (sin tope de 2000) + S2 (archivos con marcas de borrado), S3 (grupos).
+- **En la 3202:** (1) «Eliminar» en el menú de un contacto ahora PREGUNTA antes (antes borraba al
   primer toque y se pierde la clave); (2) el diagnóstico muestra «Lista de contactos al arrancar» y «Contactos quitados (cuándo, por qué,
-  cuántos quedan)» (`vault_contacts.js` `vaultRemovedLog`; prueba `readd.js`). Meter en NOVEDADES al subir. Origen: Katy (HONOR, nx126df3f4)
+  cuántos quedan)» (`vault_contacts.js` `vaultRemovedLog`; prueba `readd.js`); (3) copia aparte de la última lista no vacía y recuperación sola si al arrancar sale vacía sin borrado del usuario (`contactoscopia.js`). Origen: Katy (HONOR, nx126df3f4)
   arrancó el 01-12 15:13 con 0 contactos (identidad intacta), el S24 le mandó por BT con su app cerrada, la parte nativa confirmó sin firma
   (sin el contacto no tiene su clave de pareja) y el S24 reenvió sin fin hasta que ella abrió la app (le entró como Solicitud). Ya pasó con
   Austin (otro HONOR) el 27-11. No hay en el código otro camino que vacíe la lista (solo borrar a mano, unir reinstalado o Fénix); se le

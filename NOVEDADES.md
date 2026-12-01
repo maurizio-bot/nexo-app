@@ -5,10 +5,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- «Agregar contactos» nuevo y más claro: cerca de ti, invitar por WhatsApp o TikTok, o con su Nexbeat ID.
-- Guía de bienvenida: toca a la derecha para avanzar y a la izquierda para regresar.
-- Los mensajes seguidos ya no se juntan si te contestaron en medio.
-- Arreglado: «Agradecimientos» y otras ventanas que se abrían detrás de Ajustes.
+- Modo sol: al sol directo la app pasa sola a colores claros (Ajustes → Apariencia).
+- Si la conexión con alguien se pone débil, el chat y la llamada te lo dicen y si hay otro camino listo.
+- Videollamada de grupo con 4: cuatro cuadros; con 5, tú en pequeño.
+- Eliminar un contacto ahora pregunta antes, y tus contactos se recuperan solos si la lista se vacía.
+- Arreglado: burbujas juntas que se deformaban y «Reintentar» que no se leía.
+- Arreglado: mensajes sin ✓✓ tras un cambio de clave de un contacto.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
