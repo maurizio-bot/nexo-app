@@ -79,6 +79,14 @@ async function sendFile(p, name, bytes) {
   r.P_internet_rapido_se_queda = p4.use === false && p4.tNet < p4.tWd;
   r.P_por_poco_no_cambia = p5.use === false; // 6,5 s contra 4,8 s: no es 1,5 veces más rápido
   r.P_minimo = WD_MIN_BYTES === 100000;
+  // 01-12 (diag. 22-11: 2,9 KB/s de punta a punta en chicos): con el montaje MEDIDO hoy, lo chico que no compensa va por Bluetooth
+  const { wdSlowSetup } = await importSrc('ui/wifi_direct.js');
+  r.S_sin_medida_queda_el_minimo = wdSlowSetup(150000, null, null) === null;
+  r.S_montaje_lento_chico_por_bt = !!wdSlowSetup(300000, 20, null);           // 293 KB: 17 s por Bluetooth contra 20 s de montar
+  r.S_montaje_lento_grande_wd = wdSlowSetup(2000000, 20, null) === null;      // 1,9 MB: 115 s contra 20 s
+  r.S_montaje_rapido_wd = wdSlowSetup(300000, 2, null) === null;
+  r.S_bt_lento_medido_wd = wdSlowSetup(300000, 20, 3) === null;              // MTU chico: 98 s por Bluetooth
+  r.S_plan_internet_usa_montaje = wdPlan(409600, null, 20).use === false && wdPlan(409600, null, 1).use === true;
 
   const r1 = new NostrRelay(), r2 = new NostrRelay({ authRequired: true });
   RELAYS = [await r1.start(), await r2.start()];
@@ -132,7 +140,7 @@ async function sendFile(p, name, bytes) {
   r.una_copia_de_cada = (await B.win.vaultLoadMessages(idA)).filter((m) => m.attachmentType && !m._own).length === 3;
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
 
-  const bools = ['P_lento_gana_wd', 'P_sin_medida_supone_reles', 'P_chico_no_compensa', 'P_internet_rapido_se_queda', 'P_por_poco_no_cambia', 'P_minimo', 'en_linea_por_internet_y_cerca',
+  const bools = ['P_lento_gana_wd', 'P_sin_medida_supone_reles', 'P_chico_no_compensa', 'P_internet_rapido_se_queda', 'P_por_poco_no_cambia', 'P_minimo', 'S_sin_medida_queda_el_minimo', 'S_montaje_lento_chico_por_bt', 'S_montaje_lento_grande_wd', 'S_montaje_rapido_wd', 'S_bt_lento_medido_wd', 'S_plan_internet_usa_montaje', 'en_linea_por_internet_y_cerca',
     'L_por_wifi_direct', 'L_sin_subir_a_los_reles', 'L_decision_en_el_registro', 'R_sin_wifi_direct', 'R_decision_en_el_registro', 'F_lo_intento', 'F_por_internet', 'F_no_por_bluetooth', 'una_copia_de_cada'];
   const nums = ['L_llega_s', 'R_llega_s', 'F_llega_s'];
   r.fallan = bools.filter((k) => r[k] !== true).concat(nums.filter((k) => r[k] === null || r[k] === undefined));

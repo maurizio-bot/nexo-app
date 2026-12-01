@@ -101,6 +101,10 @@ export function usageRecentSpeed(via, dir) {
     return e.ms > 0 ? Math.round(_kbs(e.b, e.ms) * 10) / 10 : null;
   } catch (err) { return null; }
 }
+// 01-12: cuánto tarda HOY, en promedio, dejar listo un camino (Wi-Fi Direct: grupo del otro + unirse). null sin medida.
+export function usageRecentConnect(via) {
+  try { var d = _load()[usageDayKey()], e = d && d.k && d.k[via]; return e && e.n > 0 ? Math.round(e.ms / e.n) : null; } catch (err) { return null; }
+}
 export function usageNoteConnect(via, ms) {
   try {
     if (!VIAS[via] || !(ms >= 0) || ms > 600000) return;
@@ -256,7 +260,7 @@ export function usageSpeedLines(key) {
   out = out.concat(acLines(d), pfLines(d), pkLines(d), mtLines(d)); // COLA 7 (cronómetro), 10 (fallas por camino), 9 (picos)
   return out;
 }
-if (typeof window !== 'undefined') { window.NEXO_recentSpeed = usageRecentSpeed; window.NEXO_noteSpeed = usageNoteSpeed; window.NEXO_noteConnect = usageNoteConnect; window.NEXO_noteWd = usageNoteWd; window.NEXO_noteSent = usageNoteSent; window.NEXO_noteDelivered = usageNoteDelivered; window.NEXO_speedLines = usageSpeedLines; window.NEXO_noteLog = usageNoteLog; window.NEXO_notePathFail = usageNotePathFail; }
+if (typeof window !== 'undefined') { window.NEXO_recentSpeed = usageRecentSpeed; window.NEXO_noteSpeed = usageNoteSpeed; window.NEXO_noteConnect = usageNoteConnect; window.NEXO_recentConnect = usageRecentConnect; window.NEXO_noteWd = usageNoteWd; window.NEXO_noteSent = usageNoteSent; window.NEXO_noteDelivered = usageNoteDelivered; window.NEXO_speedLines = usageSpeedLines; window.NEXO_noteLog = usageNoteLog; window.NEXO_notePathFail = usageNotePathFail; }
 
 /** Texto del resumen de un día (solo números). */
 export function usageSummaryText(key) {
