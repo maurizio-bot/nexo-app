@@ -29,6 +29,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3196 (01-12-2026)
+- Las pantallas ya no se agrandan con dos dedos (fotos y videollamada sí, como siempre).
+- La guía de bienvenida y los primeros pasos ya salen en tu idioma.
+- Wi-Fi Direct: si el otro tiene el Wi-Fi apagado no se pierde tiempo, y al encenderlo los archivos van rápido.
+- Chats: buscador fijo arriba; desliza un chat para quitarlo hasta su próximo mensaje; «Archivar» en el menú ⋮.
+- Internet más estable: menos reconexiones a los servidores.
+
 ### APK 3193 (01-12-2026)
 - Estando cerca, los textos van por Bluetooth directo, sin gastar datos; si no llegan, siguen por internet.
 - El Bluetooth ya no busca sin parar: mira al abrir la app y busca solo si hay algo por entregar. Menos batería.

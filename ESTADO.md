@@ -25,7 +25,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   aquí): desde el escalón 3 un «leído» apuntado no es motivo para buscar al otro y, si el único reintento de reconexión cae con la
   radio aún cortada, nadie vuelve a mirar (§3, a propósito). La prueba suponía la regla vieja: ahora mira otra vez cada 6 s (= volver a
   abrir la app); 5 de 5. NOVEDADES: el bloque de 3195 sigue (no se publicó) + chats + relés. **APK nueva = 3195 + relés (d2f1859) +
-  lista de chats (d8f0c4a) + esto (push ~07:55 México; revisar su CI ~09:40).** Pendiente de decidir con el dueño (menor): ¿un
+  lista de chats (d8f0c4a) + esto → **APK 3196 PASÓ el CI y está publicada (01-12 ~09:30 México).** Pendiente de decidir con el dueño (menor): ¿un
   «leído» sin entregar debe contar como pendiente para buscar al otro (más escaneo) o esperar al siguiente enlace (como ahora)?
 - **01-12 ~06:40 México: lista de chats con forma propia (dueño: «no parecernos a WhatsApp»), SIN subir (`[skip ci]`):** barra de búsqueda
   fija «Busca por nombre» (sin lupa; la ✕ solo con texto), sin botón de Estados (puerta = gesto + destello del borde + aviso), deslizar
