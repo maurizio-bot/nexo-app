@@ -30,6 +30,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   diseño acordado 25-11; reutiliza `find_near.js`/`find_ui.js`).** Adelanta lo que estaba para tras el reinicio del sáb 06-12: decirle el
   costo de cada uno antes de lo grande (E3 ~12–15 %). Una sesión por tema. Luego, con los `[CALIDAD]` de la 3201, afinar umbrales (plan §2).
   Modo sol: emojis del texto de los OTROS salen invertidos (límite conocido). Capturas: `tests/sim/sol_shots.js`.
+- **CI 3202 FALLÓ (01-12 17:30)** solo por `i18n_audit` (27 textos fijos > 25; ya arreglado en fffdb31) + `COLA 4b grupos` inestable (pasa sola).
+  **APK 3203** subida 01-12 ~17:40 México = 3202 + S1 + diagnóstico de transporte + pistas de primer uso. CI ~19:10: revisarlo y, si
+  pasa, decirle al dueño qué trae con 3–5 pruebas cortas y pasar NOVEDADES al historial como «APK 3203».
 - **CI 3201 FALLÓ** (solo `gscreenui.js`: con los cuadros nuevos, 3 personas ya no van en rejilla; la prueba pasa ahora a 6 personas).
   **APK 3202** subida 01-12 15:47 México con eso + lo de contactos (abajo): revisar el CI (~17:15) y, si pasa, decirle al dueño qué trae
   (lo de la 3201 + contactos) con pruebas cortas y pasar NOVEDADES al historial como «APK 3202».

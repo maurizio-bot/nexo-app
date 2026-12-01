@@ -21,11 +21,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Modo sol: al sol directo la app pasa sola a colores claros para leer mejor (Ajustes → Apariencia: Automático, Siempre oscuro o Siempre claro).
-- Si la conexión con alguien se pone débil, el chat y la llamada te lo dicen y si hay otro camino listo.
-- Videollamada de grupo con 4: cuatro cuadros; con 5, tú en pequeño.
-- Arreglado: burbujas juntas que se deformaban y «Reintentar» que no se leía.
-- Arreglado: mensajes sin ✓✓ tras un cambio de clave de un contacto.
+- Los chats se sincronizan: si a ti o al otro le falta un mensaje, al entrar al chat vuelve a su lugar.
+- Modo sol: al sol la app pasa sola a colores claros (Ajustes → Apariencia).
+- Si la conexión se pone débil, el chat y la llamada te lo dicen.
+- La primera vez que usas algo, una pista corta te enseña sus gestos.
+- Eliminar un contacto pregunta antes, y la lista se recupera sola si se vacía.
+- Videollamada de grupo en cuadros.
+- Arreglado: burbujas deformadas y ✓✓ tras cambio de clave.
 </es-419>
 <!-- /APK -->
 
