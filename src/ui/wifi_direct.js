@@ -163,8 +163,17 @@ export class WifiDirect {
     if (!self._listener && typeof pl.addListener === 'function') {
       self._listener = pl.addListener('onWifiDirectReceived', function(ev) { self._onReceived(ev); });
     }
+    // 01-12 (diagnóstico S24 3190 19:28: «Wi-Fi APAGADO» con el teléfono en Wi-Fi a −56 dBm desde hacía 40 min): el estado se leía al abrir
+    // y solo se refrescaba al intentar Wi-Fi Direct; ahora también en cada cambio de red (al encender/apagar el Wi-Fi cambia la red)
+    if (!self._netListener && typeof window !== 'undefined' && window.addEventListener) {
+      self._netListener = function() { self._statusAt = 0; setTimeout(function() { self._refreshStatus(); }, 1500); };
+      window.addEventListener('nexo:net:change', self._netListener);
+      // y del aviso del propio teléfono (no depende de que internet esté arrancado)
+      if (typeof pl.addListener === 'function') try { pl.addListener('onNetChange', self._netListener); } catch (e) {}
+    }
     return pl.wifiDirectStatus().then(function(st) {
       self.status = st || null;
+      self._statusAt = Date.now();
       if (st && st.granted) self.denied = false;
       if (st && st.supported) console.log('[WIFI-DIRECT] Disponible' + (st.granted ? '' : ' (falta permiso)') + (st.wifiOn ? '' : ', Wi-Fi apagado'));
       return st;

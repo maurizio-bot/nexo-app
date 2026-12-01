@@ -10,6 +10,8 @@
 //  W4  A lo enciende: el siguiente va por Wi-Fi Direct;
 //  W5  con el Wi-Fi encendido el grupo no se puede montar (Android sigue «ocupado» tras los reintentos del nativo): va por
 //      Bluetooth y se vuelve a probar a los 2 min (no a los 10).
+//  W6  (01-12, diagnóstico S24 3190: «Wi-Fi APAGADO» con el teléfono en Wi-Fi desde hacía 40 min) sin mandar nada, el estado del Wi-Fi
+//      sigue a la red: apagarlo (pasa a datos) y encenderlo (vuelve a Wi-Fi) se ve en ≤ 5 s, sin esperar a un intento de Wi-Fi Direct.
 // Uso: node wdoff.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -111,13 +113,21 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.W5_llega_s = x.s;
   r.W5_por_bluetooth = chunksOf(x.id) > 10;
   r.W5_castigo_s = castigo();
+  // ---- W6: el estado del Wi-Fi sigue a la red sin intentar Wi-Fi Direct ----
+  const wdA6 = A.win.bleInterface.wifiDirect, wifiOnA = () => wdA6.status && wdA6.status.wifiOn;
+  nA.setNetwork('wifi', 'casa'); await sleep(5000); // en su Wi-Fi
+  nA.opts.wifiOff = true; nA.setNetwork('cell');
+  r.W6_apagado_s = await waitFor(() => wifiOnA() === false, 5000);
+  await sleep(5000);
+  nA.opts.wifiOff = false; nA.setNetwork('wifi', 'casa');
+  r.W6_encendido_s = await waitFor(() => wifiOnA() === true, 5000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   r.diag_A = logs.filter((l) => l.startsWith('[A]') && /WIFI-DIRECT/.test(l)).map((l) => l.replace(/^\[A\] \w+: /, '').substring(0, 130)).slice(0, 14);
   const ok = r.A_sabe_que_B_tiene && r.W1_llega_s !== null && r.W1_por_bluetooth && r.W1_B_no_intenta_montar_el_grupo && r.W1_A_lo_registra && r.W1_aviso && r.W1_castigo_s <= 0 &&
     r.W2_llega_s !== null && r.W2_por_wifi_direct && r.W2_trozos_por_bluetooth === 0 &&
     r.W3_llega_s !== null && r.W3_por_bluetooth && r.W3_sin_oferta && r.W3_A_lo_registra && r.W3_aviso && r.W3_castigo_s <= 0 &&
     r.W4_llega_s !== null && r.W4_por_wifi_direct &&
-    r.W5_llega_s !== null && r.W5_por_bluetooth && r.W5_castigo_s > 60 && r.W5_castigo_s <= 125 && !r.errores.length;
+    r.W5_llega_s !== null && r.W5_por_bluetooth && r.W5_castigo_s > 60 && r.W5_castigo_s <= 125 && r.W6_apagado_s !== null && r.W6_encendido_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('WDOFF ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_wdoff.txt'), logs.join('\n'));
