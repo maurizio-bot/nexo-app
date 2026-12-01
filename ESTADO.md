@@ -21,6 +21,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~11:05 México — EMPEZAR AQUÍ (sesión nueva).** Dueño decidió: «leído» sin entregar = **A** (espera al siguiente enlace, NO
+  dispara búsqueda; cerrar ese pendiente). Siguiente, TODO lo barato en orden: (1) Wi-Fi Direct: umbral de tamaño con `wdPlan` (en chicos el
+  montaje pesa más que el archivo); (2) Wi-Fi Direct: oferta sin respuesta 25 s (27-11); (3) llamada sin enlace suena en ~14 s en el
+  simulador (primer intento de conexión colgado ~10 s, `llamarsinenlace.js`); (4) vivo Y: pedir su diagnóstico al dueño cuando lo tenga.
+  Luego subir UNA APK con eso + «Quitar de la lista» (90a950a), reemplazando el bloque de NOVEDADES. Lo grande (cambio de caminos por
+  calidad, llamada que cambia de camino) tras el reinicio del límite (sáb 06-12 ~02:00).
 - **01-12 ~10:55 México:** dueño probó la lista nueva en 3196 («funciona todo bien»). Añadido SIN subir (`[skip ci]`): al deslizar una
   fila se descubre detrás «Quitar de la lista» (ojo tachado) y «Suelta para quitar» al pasar el punto (`contacts_listview.js` `_reveal`,
   `listavista.js` L5). NOVEDADES de la próxima APK: reemplazar el bloque (aún tiene lo de la 3196) con esto.
