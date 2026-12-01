@@ -21,6 +21,11 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~06:40 México: lista de chats con forma propia (dueño: «no parecernos a WhatsApp»), SIN subir (`[skip ci]`):** barra de búsqueda
+  fija «Busca por nombre» (sin lupa; la ✕ solo con texto), sin botón de Estados (puerta = gesto + destello del borde + aviso), deslizar
+  fila → derecha = quitar hasta el próximo mensaje (con «Deshacer»), Archivar en el ⋮ (contactos y grupos) = fuera de la lista + silencio
+  siempre (también nativo), cajita en la barra con no leídos de archivados (`contacts_listview.js`, `listavista.js`). Adaptadas
+  buscarcontactos/cabecera/estadospantalla. Próxima APK = relés + esto: ANTES pasar el bloque de NOVEDADES de 8ee89d1 al historial.
 - **01-12 ~06:10 México:** diag. S24 05:38 (3193): fallo de la app ARREGLADO sin subir (`[skip ci]`, va en la próxima APK): un sobre sin
   respuesta reconectaba TODOS los relés abiertos, también snort (solo escucha, sano) cada ~13 s → `net_publish.js` solo los que recibieron
   el sobre; prueba `silenciorele.js` en ci.js. El vivo Y (3193) no contesta por ningún camino: app dormida por el sistema; pedir SU diagnóstico.

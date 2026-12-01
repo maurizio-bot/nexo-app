@@ -388,4 +388,12 @@ export default {
   est_via_net: "Downloading over the internet",
   est_slow: "the signal is slow, still trying",
   est_media_fail2: "Couldn't download yet. Tap to try again.",
+  lv_undo: "Undo",
+  lv_archived: "Archived: no more alerts",
+  lv_unarchived: "Unarchived",
+  lv_hidden: "Removed until the next message",
+  lv_archive: "Archive",
+  lv_unarchive: "Unarchive",
+  lv_box: "Archived",
+  lv_box_title: "Archived · no alerts. Tap the box to go back",
 };

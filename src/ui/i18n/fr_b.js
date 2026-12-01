@@ -388,4 +388,12 @@ export default {
   est_via_net: "Téléchargement par internet",
   est_slow: "le réseau est lent, on continue d'essayer",
   est_media_fail2: "Impossible de télécharger pour l'instant. Touche pour réessayer.",
+  lv_undo: "Annuler",
+  lv_archived: "Archivé : plus d’alertes",
+  lv_unarchived: "Désarchivé",
+  lv_hidden: "Retiré jusqu’au prochain message",
+  lv_archive: "Archiver",
+  lv_unarchive: "Désarchiver",
+  lv_box: "Archivés",
+  lv_box_title: "Archivés · sans alertes. Touchez la boîte pour revenir",
 };

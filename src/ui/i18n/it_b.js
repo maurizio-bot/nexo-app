@@ -388,4 +388,12 @@ export default {
   est_via_net: "Scaricamento da internet",
   est_slow: "il segnale è lento, continuo a provare",
   est_media_fail2: "Non si è ancora potuto scaricare. Tocca per riprovare.",
+  lv_undo: "Annulla",
+  lv_archived: "Archiviato: niente più avvisi",
+  lv_unarchived: "Ripristinato",
+  lv_hidden: "Tolto fino al prossimo messaggio",
+  lv_archive: "Archivia",
+  lv_unarchive: "Ripristina",
+  lv_box: "Archiviati",
+  lv_box_title: "Archiviati · senza avvisi. Tocca la scatola per tornare",
 };

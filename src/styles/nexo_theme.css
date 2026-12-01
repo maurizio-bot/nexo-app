@@ -63,17 +63,15 @@ body::before {
    arriba a la IZQUIERDA, donde estaba, en la fila de los botones; mi foto y mi nombre van DEBAJO, a la izquierda. */
 #main-header {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-rows: 56px auto;
-  grid-template-areas: "title search group gear" "me me me me"; column-gap: 10px; align-items: center;
+  grid-template-areas: "title search group gear" "me me me me"; column-gap: 10px; align-items: center; /* 01-12: sin lupa ni Estados: título y ruedita */
   min-height: 0 !important; padding: 2px 16px 6px 16px !important;
 }
 #main-logo { display: none; }
 #main-title { grid-area: title; justify-self: start; max-width: 100%; min-width: 0; font-size: 21px !important; font-weight: 800 !important; letter-spacing: -0.2px;
   line-height: 28px; padding-bottom: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   background: linear-gradient(90deg, #fff 30%, #b9c4ff); -webkit-background-clip: text; background-clip: text; color: transparent !important; }
-#nexo-contacts-search-btn { grid-area: search; }
 #nexo-new-group-btn { grid-area: group; }
 #nexo-settings-btn { grid-area: gear; }
-#nexo-contacts-search-btn[aria-expanded="true"] { background: rgba(0, 200, 255, 0.16); border-color: rgba(0, 200, 255, 0.45); }
 /* «Yo»: mi círculo de color (38 px, el de Contactos, con mi foto si la hay) y mi nombre, sin caja (como en la muestra); un nombre largo
    se acorta con «…». Toda la franja (foto + nombre, 48 px de alto) es el botón: al presionarla se vela entera (press.js la trata como
    una fila: .nx-me-chip), no solo el círculo. */
@@ -105,6 +103,22 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
   color: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
 }
 #nexo-contacts-search-close svg { width: 18px; height: 18px; }
+/* 01-12 (dueño): la barra siempre a la vista; la ✕ solo con algo escrito; la cajita de archivados dentro del campo, a la derecha */
+#nexo-contacts-search-bar:not(.nx-cs-has) #nexo-contacts-search-close { display: none; }
+#nexo-archive-btn { position: relative; width: 34px; height: 34px; margin-right: -8px; flex-shrink: 0; border: none; border-radius: 10px; background: transparent;
+  color: var(--nx-muted); display: flex; align-items: center; justify-content: center; padding: 0; cursor: pointer; }
+#nexo-archive-btn svg { width: 20px; height: 20px; }
+#nexo-archive-btn[aria-pressed="true"] { color: #00c8ff; background: rgba(0, 200, 255, 0.16); }
+#nexo-archive-btn .nx-cs-boxn:empty { display: none; }
+#nexo-archive-btn .nx-cs-boxn { position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
+  background: var(--nx-grad); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; }
+#nx-lv-head { color: var(--nx-muted); font-size: 13px; text-align: center; padding: 6px 16px 10px; }
+.ble-contact-row.nx-lv-drag { transition: none; background: var(--nx-surface); }
+.ble-contact-row.nx-lv-pass { opacity: 0.55; }
+#nx-lv-undo { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 2147483000; display: flex;
+  align-items: center; gap: 14px; max-width: 92vw; padding: 10px 10px 10px 16px; border-radius: 14px; background: rgba(28, 32, 48, 0.97); color: #fff;
+  font-size: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
+#nx-lv-undo button { border: none; background: transparent; color: #00c8ff; font-weight: 700; font-size: 14px; padding: 8px 10px; cursor: pointer; }
 #contacts-view.nx-cs-filtering #main-contacts-online-strip { display: none !important; }
 #main-contacts-nomatch { text-align: center; color: var(--nx-muted); font-size: 15px; line-height: 1.5; padding: 40px 24px; }
 
@@ -700,8 +714,6 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 @media (max-width: 340px) { #chat-via-ico { left: 54px; } #chat-header.has-via #chat-contact-info { padding-left: 80px !important; } }
 
 /* 26-11: botón de Estados en la cabecera (la casilla «group» de la cuadrícula estaba libre); puntito cuando hay estados sin ver */
-#nexo-estados-btn { grid-area: group; position: relative; }
-#nexo-estados-btn.has-new::after { content: ""; position: absolute; top: 8px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--nx-grad); box-shadow: 0 0 8px rgba(0, 200, 255, 0.7); }
 
 /* 26-11: menú ⋮ del contacto con iconos de línea como el menú del chat */
 .ble-contact-menu .ble-menu-item { display: flex; align-items: center; gap: 12px; }

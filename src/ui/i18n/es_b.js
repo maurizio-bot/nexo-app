@@ -388,4 +388,12 @@ export default {
   est_via_net: "Bajando por internet",
   est_slow: "la señal va lenta, sigue intentando",
   est_media_fail2: "No se pudo bajar todavía. Toca para reintentar.",
+  lv_undo: "Deshacer",
+  lv_archived: "Archivado: ya no avisa",
+  lv_unarchived: "Desarchivado",
+  lv_hidden: "Quitado hasta el próximo mensaje",
+  lv_archive: "Archivar",
+  lv_unarchive: "Desarchivar",
+  lv_box: "Archivados",
+  lv_box_title: "Archivados · no avisan. Toca la caja para volver",
 };

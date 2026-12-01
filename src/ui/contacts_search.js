@@ -1,5 +1,8 @@
 /**
  * NEXO — Buscar en Contactos (3196, dueño 17-11: «falta el botón para buscar contactos en la pantalla Contactos»).
+ * Dueño 01-12: sin lupa: la BARRA queda siempre a la vista bajo la cabecera («Busca por nombre»; sigue encontrando por NEXO ID) y la ✕
+ * sale solo con algo escrito. A su derecha, la cajita de los ARCHIVADOS (contacts_listview.js) con el numerito de lo no leído.
+ * (Lo de abajo describe la lupa de antes: abrir = poner el foco; cerrar = borrar lo escrito.)
  * Una lupa en la cabecera de Contactos (redonda de 42 px, como Perfil y Grupo; la respuesta al dedo es la de press.js) abre una
  * barra justo debajo con el teclado abierto y una ✕ para cerrar. Mientras se escribe, la lista principal muestra solo lo que
  * coincide: por nombre sin distinguir mayúsculas ni acentos («jose» encuentra «José»; también los grupos por su nombre) o por un
@@ -9,8 +12,9 @@
  */
 import { t } from './i18n.js';
 import { applyHitAreas } from './press.js';
+import { archivedView, setArchivedView } from './contacts_listview.js';
 
-var BTN_ID = 'nexo-contacts-search-btn', BAR_ID = 'nexo-contacts-search-bar', INPUT_ID = 'nexo-contacts-search-input', CLOSE_ID = 'nexo-contacts-search-close';
+var BTN_ID = 'nexo-archive-btn', BAR_ID = 'nexo-contacts-search-bar', INPUT_ID = 'nexo-contacts-search-input', CLOSE_ID = 'nexo-contacts-search-close';
 // Con una lista grande (más de BIG_LIST filas al abrir) o un dibujo lento (> SLOW_MS) se espera a que se deje de escribir
 // DEBOUNCE_MS antes de redibujar; con las normales, al momento (con cada letra)
 var BIG_LIST = 150, SLOW_MS = 30, DEBOUNCE_MS = 100;
@@ -38,7 +42,7 @@ export function _csMatch(query, name, id, isGroup) {
 }
 
 // Lo que pregunta el dibujo de la lista: null con el buscador cerrado o vacío
-export function contactSearchQuery() { return _open ? _q : null; }
+export function contactSearchQuery() { return _q; }
 
 // ---------- la interfaz ----------
 function _el(id) { return document.getElementById(id); }
@@ -50,6 +54,8 @@ function _render() {
 }
 function _filtering(on) { var cv = _el('contacts-view'); if (cv) cv.classList.toggle('nx-cs-filtering', !!on); }
 function _apply(raw) {
+  var bar0 = _el(BAR_ID); if (bar0) bar0.classList.toggle('nx-cs-has', !!String(raw || '').length);
+  _open = !!String(raw || '').length || _open;
   var nq = _csQuery(raw), same = (!nq && !_q) || (nq && _q && nq.q === _q.q);
   _q = nq;
   _filtering(!!_q);
@@ -79,7 +85,7 @@ function _buildBar() {
   input.setAttribute('autocorrect', 'off');
   input.setAttribute('autocapitalize', 'off');
   input.setAttribute('spellcheck', 'false');
-  input.placeholder = t('ph_search_contact', 'Buscar por nombre o Nexbeat ID');
+  input.placeholder = t('ph_search_name', 'Busca por nombre');
   input.setAttribute('aria-label', t('contacts_search', 'Buscar contactos'));
   field.appendChild(input);
   var close = document.createElement('button');
@@ -94,8 +100,15 @@ function _buildBar() {
     else if (e.key === 'Enter') { e.preventDefault(); try { input.blur(); } catch (x) {} } // «buscar» del teclado: baja el teclado, el filtro queda
   });
   close.addEventListener('click', function(e) { e.stopPropagation(); closeContactSearch(); });
+  var box = document.createElement('button'); // 01-12: la cajita de los archivados (sale solo si hay alguno)
+  box.id = BTN_ID; box.type = 'button'; box.className = 'nx-cs-box';
+  box.title = t('lv_box', 'Archivados'); box.setAttribute('aria-label', t('lv_box', 'Archivados')); box.setAttribute('aria-pressed', 'false');
+  box.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></svg><span class="nx-cs-boxn"></span>';
+  box.addEventListener('click', function(e) { e.stopPropagation(); setArchivedView(!archivedView()); });
+  field.appendChild(box);
   bar.appendChild(field);
   bar.appendChild(close);
+  bar.classList.add('nx-cs-open'); // 01-12: siempre a la vista
   header.parentNode.insertBefore(bar, header.nextSibling);
   return bar;
 }
@@ -107,8 +120,7 @@ export function openContactSearch() {
     _open = true;
     _q = null;
     _rowsAtOpen = document.querySelectorAll('#main-contacts-list .ble-contact-row').length;
-    bar.classList.add('nx-cs-open');
-    var b = _el(BTN_ID); if (b) b.setAttribute('aria-expanded', 'true');
+
     // el área de toque de la ✕ (48 px, press.js): el motor la mide cuando cambia el DOM, y mostrar la barra no lo cambia (es una
     // clase). Con una lista grande no se mide aquí (recorre cada fila: ~0,2 s con 1000): la mide el propio motor tras el primer
     // filtrado, ya con menos filas
@@ -123,7 +135,7 @@ export function openContactSearch() {
 // Cierra y vuelve la lista completa. true = estaba abierto (lo usa el «atrás» de Android, chat_nav.js). lazy: la lista no se ve
 // (se abrió un chat): se redibuja por el camino de siempre (renderContactsList, agrupado) y no en medio de la apertura del chat
 export function closeContactSearch(lazy) {
-  if (!_open) return false;
+  if (!_open && !_q) { if (archivedView()) { setArchivedView(false); return true; } return false; }
   _open = false;
   if (_timer) { clearTimeout(_timer); _timer = null; }
   var had = !!_q;
@@ -131,8 +143,7 @@ export function closeContactSearch(lazy) {
   _filtering(false);
   var bar = _el(BAR_ID), i = _el(INPUT_ID), b = _el(BTN_ID);
   if (i) { i.value = ''; try { i.blur(); } catch (e) {} }
-  if (bar) bar.classList.remove('nx-cs-open');
-  if (b) b.setAttribute('aria-expanded', 'false');
+  if (bar) bar.classList.remove('nx-cs-has');
   if (had) { if (lazy === true && _bi && typeof _bi.renderContactsList === 'function') { try { _bi.renderContactsList(); } catch (e) {} } else _render(); }
   return true;
 }
@@ -140,23 +151,25 @@ export function closeContactSearch(lazy) {
 // La lupa en la cabecera (la llama ble_ui.setupEventListeners con la interfaz de contactos)
 export function installContactSearch(bi) {
   _bi = bi || _bi;
-  var header = _el('main-header');
-  if (!header || _el(BTN_ID)) return;
-  var b = document.createElement('button');
-  b.id = BTN_ID;
-  b.type = 'button';
-  b.className = 'nx-btn-s'; // 3218: estilo único SECUNDARIO, el mismo círculo que «nuevo grupo» y la ruedita (nexo_theme.css)
-  b.title = t('contacts_search', 'Buscar contactos');
-  b.setAttribute('aria-label', t('contacts_search', 'Buscar contactos'));
-  b.setAttribute('aria-expanded', 'false');
-  b.setAttribute('aria-controls', BAR_ID);
-  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
-  if (getComputedStyle(header).position === 'static') header.style.position = 'relative';
-  b.addEventListener('click', function(e) { e.stopPropagation(); if (_open) closeContactSearch(); else openContactSearch(); });
-  header.appendChild(b);
-  _buildBar();
-  // al abrir un chat (tocar un resultado, la tira «en línea», un aviso…) el buscador se cierra: al volver, la lista completa
+  if (!_el('main-header') || _el(BAR_ID)) return;
+  var bar = _buildBar();
+  var inp = _el(INPUT_ID);
+  if (inp) {
+    inp.addEventListener('focus', function() { if (!_open) { _open = true; _rowsAtOpen = document.querySelectorAll('#main-contacts-list .ble-contact-row').length; } });
+    inp.addEventListener('blur', function() { if (!inp.value) _open = false; });
+  }
+  if (bar && document.querySelectorAll('#main-contacts-list .ble-contact-row').length <= BIG_LIST) { try { applyHitAreas(document); } catch (e) {} }
+  // al abrir un chat (tocar un resultado, la tira «en línea», un aviso…) lo escrito se borra: al volver, la lista completa
   window.addEventListener('nexo:ble:openChat', function() { closeContactSearch(true); });
   window.__nexoCloseContactSearch = function() { return closeContactSearch(); };
   window.NEXO_contactSearch = { open: openContactSearch, close: closeContactSearch, query: contactSearchQuery, match: _csMatch, parse: _csQuery }; // pruebas
+}
+
+// La cajita (la pinta ble_ui tras cada dibujo): sale si hay archivados; el numerito, lo no leído de ellos; marcada con la vista puesta
+export function paintArchiveBox(info) {
+  var b = _el(BTN_ID); if (!b) return;
+  var on = archivedView();
+  b.style.display = (info && info.any) || on ? '' : 'none';
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  var n = b.querySelector('.nx-cs-boxn'); if (n) n.textContent = info && info.unread > 0 ? (info.unread > 99 ? '99+' : String(info.unread)) : '';
 }

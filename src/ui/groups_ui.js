@@ -12,6 +12,7 @@ import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { isMuted, muteMenuLabel, openMuteSheet } from './chat_mute.js'; // 3219: silenciar el grupo
+import { isArchived, archiveWithUndo } from './contacts_listview.js'; // dueño 01-12: archivar
 import { openGroupSettings, groupOptionsPicker, installGroupPanel } from './group_panel.js'; // 22-11 (COLA 4b): Ajustes del grupo
 import { historyAllowed, requestHistory } from './group_history.js'; // 24-11: historial para los nuevos
 import { sheetRow } from './chat_sheet.js'; // B-EST (26-11): filas de hoja comunes
@@ -209,6 +210,7 @@ export function openGroupMenu(gid) {
   var hid = isPreviewHidden(g.id);
   add(hid ? t('chat_show_preview', 'Mostrar el texto en los avisos') : t('chat_hide_preview', 'Ocultar el texto en los avisos'), 'gm-hidetext', function() { toggleHidePreview(g.id); }, false, hid ? 'nx-eye' : 'nx-eye-off');
   add(muteMenuLabel(g.id), 'gm-mute', function() { openMuteSheet(g.id); }, false, isMuted(g.id) ? 'chat-unmute' : 'chat-mute'); // 3219
+  add(isArchived(g.id) ? t('lv_unarchive', 'Desarchivar') : t('lv_archive', 'Archivar'), 'gm-archive', function() { archiveWithUndo(g.id); }, false, 'nx-archive'); // dueño 01-12
   add(g.kicked ? t('grp_remove_list', 'Quitar de la lista') : t('prof_group_leave', 'Salir del grupo'), 'gm-leave', function() {
     gs.leave(g.id);
     var bi = _bi();

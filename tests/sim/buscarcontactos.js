@@ -100,7 +100,7 @@ function pageHelpers() {
       const bar = document.getElementById('nexo-contacts-search-bar'), inp = document.getElementById('nexo-contacts-search-input');
       const strip = document.getElementById('main-contacts-online-strip');
       return {
-        bar: this.vis(bar), value: inp ? inp.value : null, foco: !!inp && document.activeElement === inp,
+        bar: this.vis(bar) && !!inp && (inp.value !== '' || document.activeElement === inp), value: inp ? inp.value : null, foco: !!inp && document.activeElement === inp,
         strip: !!strip && getComputedStyle(strip).display !== 'none', stripItems: strip ? strip.children.length : 0,
         nomatch: this.vis(document.getElementById('main-contacts-nomatch')) ? document.getElementById('main-contacts-nomatch').textContent : null,
         vacio: this.vis(document.getElementById('main-contacts-empty-msg')),
@@ -113,7 +113,7 @@ function pageHelpers() {
     header() {
       const W = document.documentElement.clientWidth, h = document.getElementById('main-header'), tt = document.getElementById('main-title');
       // 3218: «yo» (foto + nombre, abre Perfil) a la izquierda y la lupa, grupo y la ruedita de Ajustes a la derecha; el título debajo
-      const ids = ['nexo-profile-btn', 'nexo-contacts-search-btn', 'nexo-settings-btn']; // 3222: sin «nuevo grupo» arriba
+      const ids = ['nexo-profile-btn', 'nexo-settings-btn']; // 01-12 sin lupa; 3222: sin «nuevo grupo» arriba
       const out = { W, header: { scroll: h.scrollWidth, client: h.clientWidth }, titulo: q(tt), titulo_entero: tt.scrollWidth <= tt.clientWidth + 0.5, texto: tt.textContent, botones: {} };
       const malos = [];
       if (h.scrollWidth > h.clientWidth + 0.5) malos.push('cabecera desborda');
@@ -181,38 +181,33 @@ function pageHelpers() {
     return (base || full).filter((n) => fold(n).includes(fq) || (!info(n).group && iq.length >= 3 && info(n).id.includes(iq)));
   };
 
-  // ---------- L: la lupa ----------
+  // ---------- L: la barra (dueño 01-12: sin lupa, siempre a la vista bajo la cabecera) ----------
   const lupa = await ev(() => {
-    const b = document.getElementById('nexo-contacts-search-btn');
-    if (!b) return null;
+    const i = document.getElementById('nexo-contacts-search-input'), bar = document.getElementById('nexo-contacts-search-bar');
+    if (!i || !bar) return null;
     const h = document.getElementById('main-header');
-    return { enCabecera: h.contains(b), visible: window.__bc.vis(b), toque: window.__bc.hit(b), aria: b.getAttribute('aria-label'), title: b.title, w: b.offsetWidth, h: b.offsetHeight,
-      derecha: b.getBoundingClientRect().left > document.documentElement.clientWidth / 2, area: window.__bc.area(b),
-      areaPerfil: window.__bc.area(document.getElementById('nexo-profile-btn')), areaGrupo: window.__bc.area(document.getElementById('nexo-new-group-btn')),
-      areaAjustes: window.__bc.area(document.getElementById('nexo-settings-btn')) }; // 3218: + la ruedita
+    return { bajoCabecera: h.nextElementSibling === bar, visible: window.__bc.vis(bar), sinLupa: !document.getElementById('nexo-contacts-search-btn'), aria: i.getAttribute('aria-label'),
+      xOculta: !window.__bc.vis(document.getElementById('nexo-contacts-search-close')),
+      areaPerfil: window.__bc.area(document.getElementById('nexo-profile-btn')), areaAjustes: window.__bc.area(document.getElementById('nexo-settings-btn')) };
   });
   r.L_lupa = lupa;
-  check('L_hay_lupa', !!lupa);
+  check('L_hay_barra', !!lupa);
   if (!lupa) { await browser.close(); fin(false); process.exit(1); }
-  check('L_en_la_cabecera_a_la_derecha', lupa.enCabecera && lupa.visible && lupa.derecha && lupa.toque);
-  check('L_aria_label', lupa.aria === TXT.es.contacts_search && lupa.title === TXT.es.contacts_search, lupa.aria);
+  check('L_barra_fija_sin_lupa', lupa.bajoCabecera && lupa.visible && lupa.sinLupa && lupa.xOculta, JSON.stringify(lupa));
+  check('L_aria_label', lupa.aria === TXT.es.contacts_search, lupa.aria);
   const a44 = (a) => !!a && a.w >= 44 && a.h >= 44;
-  check('L_area_44', a44(lupa.area) && a44(lupa.areaPerfil) && a44(lupa.areaAjustes), JSON.stringify([lupa.area, lupa.areaPerfil, lupa.areaGrupo, lupa.areaAjustes]));
+  check('L_area_44', a44(lupa.areaPerfil) && a44(lupa.areaAjustes), JSON.stringify([lupa.areaPerfil, lupa.areaAjustes]));
   r.H_es_360 = await ev(() => window.__bc.header());
   if (shots) { fs.mkdirSync(shots, { recursive: true }); await A.screenshot({ path: path.join(shots, r.build + '_cabecera.png'), clip: { x: 0, y: 0, width: 360, height: 140 }, scale: 'css' }); }
-  // presionar (motor de press.js) y soltar: se abre con el teclado puesto
-  const lc = await center('#nexo-contacts-search-btn');
-  await touch('touchStart', lc.x, lc.y);
-  await sleep(140);
-  r.L_presionada = await ev(() => { const b = document.getElementById('nexo-contacts-search-btn'); return { pressable: b.classList.contains('nx-pressable'), pressed: b.classList.contains('is-pressed'), onda: !!b.querySelector('.nx-ripple') }; });
-  await touch('touchEnd');
-  await sleep(350);
-  check('L_responde_al_dedo', r.L_presionada.pressable && r.L_presionada.pressed && r.L_presionada.onda, JSON.stringify(r.L_presionada));
+  // tocar el campo: el teclado se pone
+  await tap('#nexo-contacts-search-input');
+  r.L_foco_ms = await waitFor(async () => (await st()).foco, 1500);
+  check('L_responde_al_dedo', r.L_foco_ms !== null);
   const s0 = await st();
   const campo = await ev(() => { const i = document.getElementById('nexo-contacts-search-input'), x = document.getElementById('nexo-contacts-search-close'); return { ph: i && i.placeholder, xVis: window.__bc.vis(x), xToque: window.__bc.hit(x), xAria: x && x.getAttribute('aria-label'), xArea: window.__bc.area(x) }; });
   r.L_abierta = Object.assign({}, s0, campo);
   check('L_abre_con_teclado', s0.bar && s0.foco && s0.value === '');
-  check('L_campo_y_x', campo.ph === TXT.es.ph_search_contact && campo.xVis && campo.xToque && campo.xAria === TXT.es.misc_search_close && a44(campo.xArea), JSON.stringify(campo));
+  check('L_campo', campo.ph === TXT.es.ph_search_name && campo.xAria === TXT.es.misc_search_close, JSON.stringify(campo)); // la ✕ sale con algo escrito
   check('L_lista_igual_al_abrir', same(await names(), full));
 
   // ---------- B1: «jose» (y «JOSÉ») ----------
@@ -332,7 +327,7 @@ function pageHelpers() {
   r.C_x = { bar: sX.bar, value: sX.value, filas: fullAfterX.length, tira: sX.strip, aviso: sX.banner, nomatch: sX.nomatch };
   check('C_x_responde_al_dedo', r.C_x_presionada.pressed && r.C_x_presionada.onda, JSON.stringify(r.C_x_presionada));
   check('C_x_cierra', !sX.bar && sX.value === '' && same(fullAfterX, fullR) && sX.strip === true && sX.banner === true && !sX.nomatch, JSON.stringify(r.C_x));
-  await tap('#nexo-contacts-search-btn');
+  await tap('#nexo-contacts-search-input');
   r.C_reabre_foco = (await st()).foco;
   await A.keyboard.type('jose', { delay: 40 });
   await waitFor(async () => same(await names(), expR), 2000);
@@ -344,7 +339,7 @@ function pageHelpers() {
   check('C_atras_cierra', r.C_reabre_foco && back1 === true && !sB.bar && sB.value === '' && same(await names(), fullR) && back2 === false, JSON.stringify(r.C_atras));
 
   // ---------- T: tocar un resultado abre su chat ----------
-  await tap('#nexo-contacts-search-btn');
+  await tap('#nexo-contacts-search-input');
   await A.keyboard.type('maria jose', { delay: 40 });
   await waitFor(async () => same(await names(), ['María José López']), 2000);
   // el toque en el nombre (no en el círculo ni en el ⋮)
@@ -360,7 +355,7 @@ function pageHelpers() {
   const listT = await names();
   r.T_vuelta = { chat: sT2.chat, bar: sT2.bar, filas: listT.length };
   check('T_vuelve_completa', !sT2.chat && !sT2.bar && listT.length === NAMES.length + 1 && (await ev(() => window.NEXO_contactSearch.query())) === null, JSON.stringify(r.T_vuelta));
-  await tap('#nexo-contacts-search-btn');
+  await tap('#nexo-contacts-search-input');
   await A.keyboard.type('familia', { delay: 40 });
   await waitFor(async () => (await names()).length === 1, 2000);
   await tap('#main-contacts-list .ble-contact-row .ble-contact-name');
@@ -396,8 +391,8 @@ function pageHelpers() {
     }
     await A.setViewportSize({ width: 360, height: 740 });
     await sleep(300);
-    c.aria = await ev(() => { const b = document.getElementById('nexo-contacts-search-btn'); return b && b.getAttribute('aria-label'); });
-    await tap('#nexo-contacts-search-btn');
+    c.aria = await ev(() => { const b = document.getElementById('nexo-contacts-search-input'); return b && b.getAttribute('aria-label'); });
+    await tap('#nexo-contacts-search-input');
     await A.keyboard.type('zzqx', { delay: 30 });
     await waitFor(async () => (await names()).length === 0, 2000);
     const sI = await st();
@@ -405,9 +400,9 @@ function pageHelpers() {
     c.nomatch = sI.nomatch;
     c.foco = sI.foco;
     await tap('#nexo-contacts-search-close');
-    c.ok = c.idioma === l && c.aria === TXT[l].contacts_search && c.campo.ph === TXT[l].ph_search_contact && c.campo.x === TXT[l].misc_search_close && c.nomatch === TXT[l].contacts_no_match && c.foco;
+    c.ok = c.idioma === l && c.aria === TXT[l].contacts_search && c.campo.ph === TXT[l].ph_search_name && c.campo.x === TXT[l].misc_search_close && c.nomatch === TXT[l].contacts_no_match && c.foco;
     header360[l] = !c.cabecera_360.malos.length;
-    r.I[l] = { ok: c.ok, aria: c.aria, ph: c.campo.ph, nomatch: c.nomatch, titulo: c.cabecera_360.texto, titulo_360: c.cabecera_360.titulo, malos_360: c.cabecera_360.malos, malos_320: c.cabecera_320.malos, lupa_360: c.cabecera_360.botones['nexo-contacts-search-btn'] };
+    r.I[l] = { ok: c.ok, aria: c.aria, ph: c.campo.ph, nomatch: c.nomatch, titulo: c.cabecera_360.texto, titulo_360: c.cabecera_360.titulo, malos_360: c.cabecera_360.malos, malos_320: c.cabecera_320.malos };
     if (shots) await A.screenshot({ path: path.join(shots, r.build + '_cabecera_' + l + '.png'), clip: { x: 0, y: 0, width: 360, height: 100 }, scale: 'css' }); // 3218: cabecera de dos filas
   }
   check('I_app_en_su_idioma', LANGS.every((l) => r.I[l].ok), JSON.stringify(LANGS.filter((l) => !r.I[l].ok)));
@@ -455,7 +450,7 @@ function pageHelpers() {
   r.P = { contactos: nP0, escrito: fq, esperado: expP };
   let back = true;
   for (const delay of [90, 200]) {
-    const ab = await perfOf(async () => { await tapP('nexo-contacts-search-btn'); await sleep(600); return {}; });
+    const ab = await perfOf(async () => { await tapP('nexo-contacts-search-input'); await sleep(600); return {}; });
     await P.evaluate(() => { window.__draws = []; });
     const m = await perfOf(async () => {
       const t0 = Date.now();

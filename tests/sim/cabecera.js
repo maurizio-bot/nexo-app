@@ -79,8 +79,8 @@ function pageHelpers() {
     header() {
       const W = document.documentElement.clientWidth, h = $('main-header'), tt = $('main-title');
       const me = $('nexo-profile-btn'), av = $('nexo-hdr-av'), nm = $('nexo-hdr-name');
-      const ids = ['nexo-profile-btn', 'nexo-contacts-search-btn', 'nexo-settings-btn']; // 3222: sin «nuevo grupo» arriba (va en el botón de agregar)
-      const fila3 = ['nexo-contacts-search-btn', 'nexo-settings-btn']; // 3218b: «yo» va en la fila de abajo
+      const ids = ['nexo-profile-btn', 'nexo-settings-btn']; // dueño 01-12: sin lupa (la barra de búsqueda queda fija); 3222: sin «nuevo grupo» arriba (va en el botón de agregar)
+      const fila3 = ['nexo-settings-btn']; // 3218b: «yo» va en la fila de abajo
       const malos = [];
       const out = { W, header: h ? { scroll: h.scrollWidth, client: h.clientWidth, alto: R(h.getBoundingClientRect().height) } : null, botones: {} };
       if (!h) return { malos: ['sin cabecera'] };
@@ -190,7 +190,7 @@ const R1 = (x) => Math.round(x);
 
   // ---------- E: estilo único (SECUNDARIO) en la lupa, grupo y ruedita ----------
   const est = {};
-  for (const id of ['nexo-contacts-search-btn', 'nexo-settings-btn']) est[id] = await ev((x) => window.__cab.estilo(x), id);
+  for (const id of ['nexo-settings-btn']) est[id] = await ev((x) => window.__cab.estilo(x), id);
   r.E_estilo = est;
   const e0 = est['nexo-settings-btn'];
   const iguales = Object.values(est).every((e) => e && JSON.stringify(e) === JSON.stringify(e0));

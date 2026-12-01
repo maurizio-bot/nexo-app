@@ -30,6 +30,7 @@ export default {
   view_once: "View once",
   add_contacts: "Add contacts",
   ph_search_contact: "Search by name or Nexbeat ID",
+  ph_search_name: "Search by name",
   contacts_search: "Search contacts",
   contacts_no_match: "No contacts match",
   add_by_id: "Add by Nexbeat ID (far away)",

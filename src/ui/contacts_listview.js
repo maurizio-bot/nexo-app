@@ -1,0 +1,171 @@
+/**
+ * NEXO — Qué sale en la lista de chats (dueño 01-12, con forma propia y no la de WhatsApp):
+ *  · QUITAR DE LA LISTA: deslizar una fila de izquierda a derecha la esconde HASTA que haya un mensaje nuevo con ese contacto (recibido
+ *    o mandado: su lastMessageAt pasa la hora en que se quitó). No borra nada ni toca los avisos. Un aviso breve «Quitado · Deshacer».
+ *    (El sentido contrario, de derecha a izquierda, es el gesto de los Estados: estados_screen.js; por eso este es solo hacia la derecha.)
+ *  · ARCHIVAR: desde el ⋮ de la fila (no por gesto: archivar por accidente callaría a alguien sin que se note). Un archivado no sale en
+ *    la lista normal, sigue funcionando y NO avisa: se silencia «siempre» con chat_mute.js (que también calla la parte nativa con la app
+ *    cerrada). Al desarchivar se quita el silencio solo si lo puso el archivado. Se ven tocando la cajita de la barra de búsqueda, que
+ *    lleva un numerito con lo no leído de los archivados (para que nada se pierda sin verse).
+ * Es solo de este teléfono. Se guarda en el vault (nexo_listview.json), como los silenciados.
+ */
+import { t } from './i18n.js';
+import { isMuted, setMuted } from './chat_mute.js';
+
+export var LISTVIEW_FILE = 'nexo_listview.json';
+var ID_RE = /^(nx|gr)[0-9a-z]{8}$/;
+var SWIPE_MIN = 0.35, SWIPE_EDGE = 24, SWIPE_SLOP = 10, UNDO_MS = 4500;
+var _arch = {};     // id → { at, m } (m: el silencio lo puso el archivado)
+var _hid = {};      // id → hora en que se quitó de la lista
+var _view = false;  // true = la lista muestra solo los archivados
+
+function _n(id) { return (id || '').toString().toLowerCase().trim(); }
+function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
+function _bi() { return typeof window !== 'undefined' ? window.bleInterface : null; }
+function _redraw() { var bi = _bi(); if (bi && typeof bi.renderContactsList === 'function') { try { bi.renderContactsList(); } catch (e) {} } }
+function _save() {
+  var p = _plugin();
+  if (p && typeof p.saveToFile === 'function') {
+    try { Promise.resolve(p.saveToFile({ filename: LISTVIEW_FILE, content: JSON.stringify({ archived: _arch, hidden: _hid, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
+  }
+}
+function _changed() { try { window.dispatchEvent(new CustomEvent('nexo:listview')); } catch (e) {} _redraw(); }
+
+export function isArchived(id) { return !!_arch[_n(id)]; }
+export function archivedView() { return _view; }
+export function setArchivedView(on) { _view = !!on; _changed(); }
+
+export function setArchived(id, on) {
+  var k = _n(id);
+  if (!ID_RE.test(k)) return false;
+  if (on && !_arch[k]) {
+    var m = !isMuted(k);
+    _arch[k] = { at: Date.now(), m: m };
+    delete _hid[k];
+    if (m) setMuted(k, 0);
+  } else if (!on && _arch[k]) {
+    var was = _arch[k];
+    delete _arch[k];
+    if (was.m && isMuted(k)) setMuted(k, null);
+  } else return isArchived(k);
+  console.log('[LISTA] ' + k + (on ? ' archivado' : ' desarchivado'));
+  _save(); _changed();
+  if (!Object.keys(_arch).length && _view) setArchivedView(false);
+  return isArchived(k);
+}
+
+export function hideRow(id) {
+  var k = _n(id);
+  if (!ID_RE.test(k)) return false;
+  _hid[k] = Date.now();
+  console.log('[LISTA] ' + k + ' quitado de la lista hasta el próximo mensaje');
+  _save(); _changed();
+  return true;
+}
+export function unhideRow(id) { var k = _n(id); if (!(k in _hid)) return; delete _hid[k]; _save(); _changed(); }
+
+// ¿Se ve esta fila en la lista? (pura: la prueba la llama sin pantalla) c = { id, lastMessageAt }
+export function _lvShow(c, view, arch, hid) {
+  var k = _n(c && c.id), a = !!arch[k];
+  if (view) return a;
+  if (a) return false;
+  var h = hid[k];
+  return !(h && !((c.lastMessageAt || 0) > h));
+}
+// Lo que dibuja la lista (ble_ui._renderContactsListNow): idOf(c) da el id de la fila. Los quitados con un mensaje nuevo se olvidan.
+export function listViewFilter(rows, idOf, searching) {
+  var drop = false;
+  var out = rows.filter(function(c) {
+    var id = _n(idOf(c)), lm = c.lastMessageAt || 0;
+    if (_hid[id] && lm > _hid[id]) { delete _hid[id]; drop = true; }
+    if (searching && !_view) return !_arch[id]; // buscando, también salen los quitados
+    return _lvShow({ id: id, lastMessageAt: lm }, _view, _arch, _hid);
+  });
+  if (drop) _save();
+  return out;
+}
+// El numerito de la cajita: lo no leído de los archivados (contactos y grupos)
+export function archivedUnread(rows, idOf) {
+  var n = 0, any = false;
+  rows.forEach(function(c) { if (_arch[_n(idOf(c))]) { any = true; n += c.unreadCount || 0; } });
+  return { any: any || Object.keys(_arch).length > 0, unread: n };
+}
+
+export function loadListView() {
+  var p = _plugin();
+  if (!p || typeof p.loadFromFile !== 'function') return Promise.resolve();
+  try {
+    return Promise.resolve(p.loadFromFile({ filename: LISTVIEW_FILE })).then(function(r) {
+      if (r && r.exists && r.content) {
+        try {
+          var d = JSON.parse(r.content);
+          if (d && d.archived && typeof d.archived === 'object') Object.keys(d.archived).forEach(function(k) { var v = d.archived[k]; if (ID_RE.test(_n(k)) && v && typeof v === 'object') _arch[_n(k)] = { at: Number(v.at) || 0, m: !!v.m }; });
+          if (d && d.hidden && typeof d.hidden === 'object') Object.keys(d.hidden).forEach(function(k) { var v = Number(d.hidden[k]); if (ID_RE.test(_n(k)) && isFinite(v) && v > 0) _hid[_n(k)] = v; });
+        } catch (e) {}
+      }
+      _changed();
+    }).catch(function() {});
+  } catch (e) { return Promise.resolve(); }
+}
+
+// ---------- «Quitado · Deshacer» ----------
+function _undoBar(text, undo) {
+  var old = document.getElementById('nx-lv-undo'); if (old) old.remove();
+  var bar = document.createElement('div');
+  bar.id = 'nx-lv-undo'; bar.setAttribute('role', 'status');
+  var tx = document.createElement('span'); tx.textContent = text;
+  var b = document.createElement('button'); b.type = 'button'; b.textContent = t('lv_undo', 'Deshacer');
+  var tm = setTimeout(function() { bar.remove(); }, UNDO_MS);
+  b.addEventListener('click', function(e) { e.stopPropagation(); clearTimeout(tm); bar.remove(); undo(); });
+  bar.appendChild(tx); bar.appendChild(b);
+  document.body.appendChild(bar);
+  return bar;
+}
+export function archiveWithUndo(id) {
+  var on = !isArchived(id);
+  setArchived(id, on);
+  _undoBar(on ? t('lv_archived', 'Archivado: ya no avisa') : t('lv_unarchived', 'Desarchivado'), function() { setArchived(id, !on); });
+}
+
+// ---------- Deslizar la fila de izquierda a derecha = quitar de la lista ----------
+export function attachRowSwipe(row, id) {
+  if (!row || _view) return; // en la vista de archivados no se quita nada
+  var g = null;
+  row.addEventListener('touchstart', function(e) {
+    var p = e.touches && e.touches[0];
+    g = null;
+    if (!p || e.touches.length !== 1 || p.clientX < SWIPE_EDGE) return; // el borde izquierdo es el «atrás» de Android
+    if (e.target.closest && e.target.closest('.ble-btn-menu')) return;
+    g = { x0: p.clientX, y0: p.clientY, dx: 0, on: false, W: row.offsetWidth || window.innerWidth || 360 };
+  }, { passive: true });
+  row.addEventListener('touchmove', function(e) {
+    if (!g) return;
+    var p = e.touches && e.touches[0]; if (!p) return;
+    var dx = p.clientX - g.x0, dy = p.clientY - g.y0;
+    if (!g.on) {
+      if (Math.abs(dx) < SWIPE_SLOP && Math.abs(dy) < SWIPE_SLOP) return;
+      if (Math.abs(dy) >= Math.abs(dx) || dx < 0) { g = null; return; } // lo vertical es la lista; hacia la izquierda, los Estados
+      g.on = true; row.classList.add('nx-lv-drag');
+    }
+    g.dx = Math.max(0, dx);
+    row.style.transform = 'translateX(' + g.dx + 'px)';
+    row.classList.toggle('nx-lv-pass', g.dx >= g.W * SWIPE_MIN);
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+  var end = function() {
+    var st = g; g = null;
+    if (!st || !st.on) return;
+    row.classList.remove('nx-lv-drag', 'nx-lv-pass');
+    if (st.dx >= st.W * SWIPE_MIN) {
+      row.style.transition = 'transform .18s ease-out, opacity .18s'; row.style.transform = 'translateX(' + st.W + 'px)'; row.style.opacity = '0';
+      setTimeout(function() { hideRow(id); _undoBar(t('lv_hidden', 'Quitado hasta el próximo mensaje'), function() { unhideRow(id); }); }, 180);
+    } else { row.style.transition = 'transform .18s ease-out'; row.style.transform = ''; setTimeout(function() { row.style.transition = ''; }, 200); }
+    // el toque que sigue al soltar no abre el chat
+    row._lvSwiped = Date.now();
+  };
+  row.addEventListener('touchend', end, { passive: true });
+  row.addEventListener('touchcancel', end, { passive: true });
+  row.addEventListener('click', function(e) { if (row._lvSwiped && Date.now() - row._lvSwiped < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+
+if (typeof window !== 'undefined') window.NEXO_listView = { setArchived: setArchived, isArchived: isArchived, hideRow: hideRow, unhideRow: unhideRow, setView: setArchivedView, view: archivedView, show: _lvShow }; // pruebas

@@ -37,7 +37,7 @@ export var HIT_TARGETS = [
   { sel: '#nexo-profile-btn', size: 48 }, { sel: '#nexo-new-group-btn', size: 48 }, { sel: '#nexo-call-btn', size: 48 }, { sel: '#nexo-video-btn', size: 48 },
   { sel: '#nexo-gcall-btn', size: 48 }, { sel: '#nexo-gvideo-btn', size: 48 }, { sel: '#nexo-search-btn', size: 48 }, { sel: '#nexo-lock-btn', size: 48 },
   { sel: '.ble-btn-add-small', size: 48 },
-  { sel: '#nexo-contacts-search-btn', size: 48 }, { sel: '#nexo-contacts-search-close', size: 48 }, // 3196: lupa de Contactos y su ✕
+  { sel: '#nexo-archive-btn', size: 48 }, { sel: '#nexo-contacts-search-close', size: 48 }, // 01-12: la cajita de archivados y la ✕ de la búsqueda
   { sel: '#nexo-settings-btn', size: 48 } // 3218: la ruedita de Ajustes en la cabecera
 ];
 

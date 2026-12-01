@@ -116,7 +116,8 @@ import { nameGate, loadDisplayName, applyDisplayName } from './ui/display_name.j
 import { createNotifier } from './ui/notify.js';
 import { isPreviewHidden, loadHidePreview } from './ui/chat_hide_preview.js';
 import { loadApariencia } from './ui/apariencia.js'; // cola 33: color de burbujas y letra elegidos en Ajustes → Apariencia
-import { isMuted, loadMuted } from './ui/chat_mute.js'; // 3219: silenciar un chat o grupo
+import { isMuted, loadMuted } from './ui/chat_mute.js';
+import { loadListView } from './ui/contacts_listview.js'; // 3219: silenciar un chat o grupo
 import { loadPins } from './ui/chat_pin.js'; // 3219: mensajes fijados arriba del chat
 import { installChatMenu } from './ui/chat_menu.js'; // 3219: opciones del chat (hoy dentro de «Información», chat_info.js)
 import { installChatInfo, openChatInfo } from './ui/chat_info.js'; // dueño 27-11 (propuesta B): foto = ver la foto; nombre › = «Información»
@@ -220,7 +221,7 @@ initPress(); // NEXO Touch (build 2968, dueño 09-11): hundirse/onda/pulso + tic
 initPerf(); // ronda 2808: medición de rendimiento (pasiva: escucha eventos ya existentes)
 // v9.9.52: mensajes sin leer y notificaciones (todas las vías de llegada pasan por _handleIncomingMessage)
 loadHidePreview(); // opción por chat «Ocultar el texto en los avisos»
-loadApariencia(); loadMuted(); loadPins(); // 3219: chats silenciados (también para la parte nativa) y mensajes fijados
+loadApariencia(); loadMuted(); loadPins(); loadListView(); // 3219: silenciados (también para la parte nativa) y fijados; 01-12: quitados y archivados de la lista
 loadBlocked(); // bloqueo (24-11): la lista también para la parte nativa (app cerrada o congelada)
 // Al DESBLOQUEAR, se le manda otra vez lo mío (foto, estados, datos) y el saludo de internet (vuelve a verme en línea)
 window.addEventListener('nexo:block', function(e) {

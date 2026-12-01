@@ -16,7 +16,8 @@ function _escMenu(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, fun
 import { blockMenuLabel, openBlockSheet } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { groupInviteRow } from './group_invite_row.js'; // invitación a grupo (24-11)
 import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitudes arriba de la lista
-import { contactSearchQuery, _csMatch, installContactSearch } from './contacts_search.js'; // 3196: lupa de Contactos
+import { contactSearchQuery, _csMatch, installContactSearch, paintArchiveBox } from './contacts_search.js';
+import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
 import { BLE_STATES, _formatTime, _niceName, _getBLEContacts, _getGradientForUUID, _getInitials, _getPinnedContacts, _hasNativeMethod, _isPinned, _normId, _rssiToBars, _safeDispatchEvent, _safeNativeCall, _showToast, _togglePinnedContact } from './ble_helpers.js';
 
 // #dueño 08-11 (scan rápido): barritas de señal (como el wifi) para una fila de contacto encontrado — de un vistazo se ve
@@ -668,10 +669,15 @@ export const BLE_UI_METHODS = {
       return { nexoId: g.id, name: '👥 ' + g.name, lastMessage: g.lastMessage || '', lastMessageAt: g.lastMessageAt || 0, addedAt: g.createdAt || 0, unreadCount: g.unreadCount || 0, isGroup: true };
     }) : [];
     contacts = contacts.concat(groupRows);
+    // Dueño 01-12 (contacts_listview.js): los quitados hasta su próximo mensaje y los archivados no salen; con la cajita, solo archivados
+    var _lvId = function(c) { return _normId(c.nexoId || c.deviceUUID); }, _lvv = archivedView();
+    paintArchiveBox(archivedUnread(contacts, _lvId)); var _lvAll = contacts.length;
+    contacts = listViewFilter(contacts, _lvId, !!csq);
+    if (_lvv) { var lvh = document.createElement('div'); lvh.id = 'nx-lv-head'; lvh.textContent = t('lv_box_title', 'Archivados · no avisan. Toca la caja para volver'); list.innerHTML = ''; list.appendChild(lvh); }
     if (contacts.length === 0) {
       list.innerHTML = '';
       if (!csq) self._prependReqBanner(list); // sin contactos todavía, pero la solicitud pendiente igual tiene que avisarse
-      if (this.elements.mainEmptyMsg) { listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); } // DOC2 #6
+      if (this.elements.mainEmptyMsg && !_lvAll) { listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); } // DOC2 #6 (01-12: no si solo están quitados o archivados)
       this.renderOnlineStrip();
       return;
     }
@@ -750,6 +756,7 @@ export const BLE_UI_METHODS = {
       if (unread > 0) metaHtml += '<div class="ble-unread-badge">' + unread + '</div>';
       meta.innerHTML = metaHtml;
       row.appendChild(meta);
+      attachRowSwipe(row, uuid); // dueño 01-12: de izquierda a derecha = quitar de la lista hasta el próximo mensaje
       markMutedRow(row, uuid); // 3219: altavoz tachado junto al nombre y el número en gris si está silenciado
       var menuBtn = document.createElement('button');
       menuBtn.className = 'ble-btn-menu';
@@ -789,7 +796,7 @@ export const BLE_UI_METHODS = {
     menu.innerHTML = _mi('pin', _P.pin, isPinned ? 'Desfijar' : 'Fijar') + _mi('rename', _P.rename, 'Cambiar nombre') +
       (typeof window.NEXO_newGroupWith === 'function' ? _mi('newgroup', _P.group, t('prof_group_create', 'Crear grupo')) : '') +
       _mi('hidetext', hidden ? _P.show : _P.hide, hidden ? t('chat_show_preview', 'Mostrar el texto en los avisos') : t('chat_hide_preview', 'Ocultar el texto en los avisos')) +
-      _mi('mute', SHEET_ICONS[muted ? 'chat-unmute' : 'chat-mute'], muteMenuLabel(uuid)) + _mi('profile', _P.profile, 'Perfil') +
+      _mi('mute', SHEET_ICONS[muted ? 'chat-unmute' : 'chat-mute'], muteMenuLabel(uuid)) + _mi('archive', SHEET_ICONS['nx-archive'], isArchived(uuid) ? t('lv_unarchive', 'Desarchivar') : t('lv_archive', 'Archivar')) + _mi('profile', _P.profile, 'Perfil') +
       _mi('block', SHEET_ICONS['chat-block'], blockMenuLabel(uuid)) + _mi('delete', _P.del, 'Eliminar', 'ble-menu-delete');
     var rect = btn.getBoundingClientRect();
     menu.style.right = (window.innerWidth - rect.right) + 'px';
@@ -813,6 +820,7 @@ export const BLE_UI_METHODS = {
       else if (action === 'hidetext') { toggleHidePreview(uuid); }
       else if (action === 'newgroup') { window.NEXO_newGroupWith(uuid); }
       else if (action === 'mute') { openMuteSheet(uuid); } // 3219
+      else if (action === 'archive') { archiveWithUndo(uuid); } // dueño 01-12
       else if (action === 'block') { var bc = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(uuid); }); openBlockSheet(uuid, bc && bc.name); } // bloqueo (24-11)
       else if (action === 'delete') { self.removeContact(uuid); }
       else if (action === 'profile') { _safeDispatchEvent('nexo:ble:goToProfile', { deviceUUID: uuid }); }
