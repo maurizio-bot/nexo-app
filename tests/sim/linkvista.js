@@ -179,8 +179,10 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_linkvista.tx
   r.V7_no_resucita = !ready(3);
   nA.serverConnected.delete(NORM(3)); nA.serverNotif.delete(NORM(3));
   nA.emit('onDeviceDisconnected', { deviceId: RAW(3) });
-  await sleep(400);
-  r.V7_caido_del_todo = !ready(3) && (((bi.linkSnap && bi.linkSnap(NX(3))) || {}).all || []).length === 0; // (paso 3: la foto puede seguir, sin enlaces, si el contacto quedó en espera)
+  // 01-12 (CI 3192, con carga: 400 ms fijos no bastaban para que llegara la foto nueva del nativo): se espera hasta 4 s
+  const caido = () => !ready(3) && (((bi.linkSnap && bi.linkSnap(NX(3))) || {}).all || []).length === 0;
+  for (let i = 0; i < 20 && !caido(); i++) await sleep(200);
+  r.V7_caido_del_todo = caido(); // (paso 3: la foto puede seguir, sin enlaces, si el contacto quedó en espera)
 
   // ===== V8: Bluetooth apagado: nada listo =====
   nA.serverConnected.clear(); nA.serverNotif.clear(); nA.clients.clear();

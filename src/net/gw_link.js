@@ -394,7 +394,10 @@ export class GwLink {
     if (tried) { console.log('[GW] Sin internet ni puente: pruebo con ' + tried + ' NEXO cercano(s) de paso'); this._armChain(); }
     else if (!again && typeof rel._scan === 'function') {
       // Nadie visto en el último minuto: escaneo (como Jump al buscar camino) y pruebo con lo que aparezca
-      rel._scan().then(function() { if (!self.bridges.size && !self._realOpen() && !_disabled() && self._seekStrangers(self._neighbors(), Date.now(), true)) self._askSoon(); }).catch(function() {});
+      // 01-12 (CI 3192, puente5 64 s): si el escaneo no trae a nadie (o Android lo frena por el cupo de escaneos), la cadena vuelve a
+      // probar a los GW_ANSWER_MS (dentro de sus 3 min) en vez de esperar a la siguiente ronda de 30 s
+      var retry = function() { if (!self.bridges.size && !self._realOpen() && !_disabled()) self._armChain(); };
+      rel._scan().then(function() { if (self.bridges.size || self._realOpen() || _disabled()) return; if (self._seekStrangers(self._neighbors(), Date.now(), true)) self._askSoon(); else retry(); }).catch(retry);
     }
     return tried;
   }
