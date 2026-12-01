@@ -21,6 +21,9 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~06:00:** dueño «la guía no cambia de idioma»: 141 textos (welcome_*, pri_*, about_*, «Agregar») estaban en español en it/en/pt/fr
+  (se aplicó a la app la regla «solo español» de NOVEDADES); traducidos, prueba `guiaidioma.js`. En NEXOCHAT con [skip ci]: va en la PRÓXIMA APK
+  (la 3194 ya compilaba). Diagnóstico S23 05:06 (congelado con el Honor, build ?): externo, apuntado.
 - **01-12 ~05:30 México (Opus) — EMPEZAR AQUÍ.** (a) Dueño: «fuera del chat todas las pantallas se amplían con dos dedos como
   imágenes» → arreglado de raíz en `index.html` (viewport `maximum-scale=1, user-scalable=no`; el zoom de fotos/llamada es propio,
   `file_card.js`/`call_gestos.js`), prueba `sinzoom.js` en ci.js. **APK 3194 = (a) + (b)1 (push ~05:40 México; revisar su CI ~07:05).** (b) Wi-Fi Direct,

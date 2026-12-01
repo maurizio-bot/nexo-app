@@ -20,6 +20,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Las pantallas ya no se agrandan con dos dedos (fotos y videollamada sí, como siempre).
+- La guía de bienvenida y los primeros pasos ya salen en tu idioma.
 - Wi-Fi Direct: si el otro tiene el Wi-Fi apagado ya no se pierde tiempo intentándolo, y al encenderlo los archivos van rápido al momento.
 </es-419>
 <!-- /APK -->
