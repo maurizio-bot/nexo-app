@@ -18,7 +18,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-11-30 madrugada, México)
+## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 - **30-11 ~07:30 México (Opus): SUBIDO A NEXOCHAT (dueño: «sube la APK»).** Lleva pasos 2, 3 y 5 de Bluetooth, tormenta de repetidos
@@ -27,27 +27,30 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   llamada. Revisar su CI en la sesión nueva. Pendientes del dueño: permisos de tienda (4 decisiones, `PLAY_FICHA/PERMISOS_Y_SERVICIOS.md`),
   llave de firma (secrets `NEXO_UPLOAD_KEYSTORE_BASE64`/`NEXO_UPLOAD_KEY_PASS`), correos de probadores. Batería completa: solo en el CI
   (dueño 30-11). Siguiente: escalón 3 (reglas de escaneo + texto por Bluetooth).
-- **30-11 ~16:00 México (Opus) — EMPEZAR AQUÍ.** **APK 3190** (`c0c3db92` = lo de la 3186 + pruebas ajustadas) en CI, termina ~16:35.
-  La 3186, 3188 y 3189 fallaron cada una en una prueba de TIEMPOS distinta (CI con 3 pruebas a la vez): `lpvida` S3, `call2`,
-  `unirllamada`, `caminos` (puente 27 s > 20), `estadovideo` V3; todas ajustadas. **Arreglo de raíz ya en NEXOCHAT (`[skip ci]`):
-  `ci.js` repite SOLA cada prueba que falló (≤ 8); si sola pasa → «≈ INESTABLE», no frena la APK.** Si la 3190 falla: lanzar de nuevo
-  con `gh api -X POST repos/maurizio-bot/nexo-app/actions/workflows/build-apk.yml/dispatches -f ref=NEXOCHAT` (ya lleva el reintento).
-  Si pasa: decirle al dueño que está lista (pruebas para el dueño: más abajo).
-- **Escalón 3** (rama `ccr-5d6c77dd-ydy8ua`, último `5d0cbf06` + ci.js): calendario de escaneo `scan_cal.js`, texto por Bluetooth
-  §4.2 + `6dc5c341`, nativo calmado que para a la hora, S8 enlace repetido (Kotlin+gemelo+vectores), al encender el Bluetooth lo
-  pendiente busca ya. `reconecta` S7 y `lpvida` S14 ya pasan. PENDIENTE antes de subirlo: batería local (`/home/user/bat3_out.txt` se
-  corrió con carga, no vale) y **`TAMAÑO` falla: `ble_connections.js` pasó el tope de tamaño** → partir el calendario a su archivo.
+- **30-11 ~18:20 México (Fable) — EMPEZAR AQUÍ.** **APK 3190 pasó el CI y está entregada al dueño** (pruebas para él: más abajo).
+  **Escalón 3 sigue SIN subir, en la rama `ccr-12fb2d11-9klum9`** (= NEXOCHAT + `ccr-5d6c77dd-ydy8ua` + 3 commits): `chat_stream.js`
+  partido (`chat_stream_path.js`; el `TAMAÑO` que fallaba era ese archivo), `btemerg` E1 al día en `ci.js`, y arreglo real de
+  `reconecta` S4: un enlace perdido mientras la app dormía = UNA vuelta de escaneo (`ble_link_view.js` → `_calStart(nx,'dormido')`;
+  desvío de «al abrir no se escanea», avisado al dueño, sin respuesta aún). NOVEDADES ya tiene el bloque del escalón 3. Kotlin ✓.
+- **Batería local del escalón 3 (limpia, `/home/user/bat_out.txt` ya no existe en un contenedor nuevo): 460 ✓, 14 ✗; repetidas solas,
+  11 siguen fallando = REALES, casi todas por lo mismo (OJO 2): tras emparejar o perder un enlace SIN nada pendiente ya nadie
+  re-busca, así que no hay enlaces de pie ni rutas Jump hasta que algo se manda.** Lista (archivo → dato que falla):
+  `jumpdead.js` (`ruta_por_B_s` null: espera la ruta ANTES de mandar), `colabt.js` (`ruta_s` null), `fcmwake.js` (`toque_llamado`
+  false: ¿el texto salió por Bluetooth?), `gruposbuzon.js` (`A_baja_la_copia`), `resumestorm.js` (0 arrancan), `call2.js` y el de
+  «MÁXIMO DOS llamadas» (`AB_activa_s` null: sin enlace no hay llamada), `calls2.js` oferta-vieja, `refresco.js` (`R2_foto_vuelve_s`,
+  `R4_registro`), MEDICIÓN de caminos, `fotocalidad.js` (internet `camino: none`), `videounavez.js`, `estadovideo.js` (VB). `pongclave`
+  falló solo con carga. Para cada una decidir: ¿la prueba daba por hecha la re-búsqueda (se adapta: abrir el chat o mandar) o es
+  un hueco del producto? **Hueco a pensar primero (robusto, no parche): con §3, dos contactos cerca sin pendientes no tienen
+  enlace → sin «cerca», sin ruta Jump lista y una LLAMADA empieza sin enlace.** `_markPeerLost(nx,{force:true})` ya arranca calendario
+  por llamada; Jump busca al mandar (`[JUMP] Buscando camino`). Repetir solo esas: `CI_ONLY='jumpdead.js|colabt.js|…' node ci.js builds/wip`.
+  No subir a NEXOCHAT hasta que esas 11 pasen (cada CI son ~85 min).
+- **Después (orden del dueño 30-11 tarde):** internet §6.2–6.4, 6.6, 6.7 → Wi-Fi Direct → cambio entre caminos por calidad → llamada
+  que cambia de camino. Wi-Fi Direct y el cambio de caminos son grandes: decir el costo antes; límite en aviso hasta el sáb 06-12.
+  El dueño dijo que a Fable le queda ~2 %: al acabarse, seguir en Opus (nunca Sonnet/Haiku).
 - **Orden del dueño:** caminos (Bluetooth → Wi-Fi Direct → internet) → switcheo por calidad medida en rangos (DECISIONES §7) →
   llamada que cambia de camino. **Regla nueva (CLAUDE.md):** ante una falla, primero la solución robusta; parche al final
   (`docs/parches/llamar_conectando_30-11.patch` = último recurso). Límite semanal en AVISO hasta el sáb 06-12 ~02:00: lo barato.
 - Hoy además: web con colores claros (gh-pages), 11 sesiones archivadas, 11 docs al historial, diagnósticos del día apuntados en el privado.
-- **30-11 ~08:30 México (Opus) — EMPEZAR AQUÍ.** CI de la APK **3186** (`c7795431`) en curso, termina ~09:10; aviso programado
-  a las 09:12. Si pasa → escalón 3. Si falla → arreglarlo primero. **OJO límite semanal en aviso (`allowed_warning`), se
-  reinicia el sáb 06-12 ~02:00 México:** hasta entonces, lo barato; lo grande (modo concierto) después del reinicio.
-  Hecho: 11 sesiones viejas archivadas; web (gh-pages + `web/`) con fondo azul noche `#0d1120`, textos grises al 80 % y azules
-  claros (el dueño: «fondo muy opaco, el azul oscuro casi no se lee»); 11 docs viejos de investigación movidos a `docs/historial/`.
-  El traspaso de las 03:30 (los dos ABIERTOS, ya cerrados en la 3186) pasó a `docs/historial/ESTADO_traspaso_hasta_2026-11-29.md`.
-  Orden del dueño 30-11: terminar lo funcional (Bluetooth → Wi-Fi → Wi-Fi Direct → cambio entre caminos); luego modo concierto.
 - **30-11 mañana (Opus, ligeros, cada uno con su commit `[skip ci]` y su prueba):** parpadeo «fuera de internet» al volver
   (`net_link.js`, margen 15 s; `volverlinea.js`); relé caído horas → 15 min y luego 30 min, y al volver la red se olvidan los fallos
   (`NetBg.kt`); relés: «no quiero archivos» = política y la pausa de política se dobla hasta 7 días (damus/offchain.pub quedan para
