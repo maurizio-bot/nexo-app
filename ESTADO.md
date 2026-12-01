@@ -21,6 +21,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~07:55 México (Opus) — EMPEZAR AQUÍ.** CI de 8ee89d1 (3195) FALLÓ en una sola prueba, `readbt.js` (intermitente, 3 de 5
+  aquí): desde el escalón 3 un «leído» apuntado no es motivo para buscar al otro y, si el único reintento de reconexión cae con la
+  radio aún cortada, nadie vuelve a mirar (§3, a propósito). La prueba suponía la regla vieja: ahora mira otra vez cada 6 s (= volver a
+  abrir la app); 5 de 5. NOVEDADES: el bloque de 3195 sigue (no se publicó) + chats + relés. **APK nueva = 3195 + relés (d2f1859) +
+  lista de chats (d8f0c4a) + esto (push ~07:55 México; revisar su CI ~09:40).** Pendiente de decidir con el dueño (menor): ¿un
+  «leído» sin entregar debe contar como pendiente para buscar al otro (más escaneo) o esperar al siguiente enlace (como ahora)?
 - **01-12 ~06:40 México: lista de chats con forma propia (dueño: «no parecernos a WhatsApp»), SIN subir (`[skip ci]`):** barra de búsqueda
   fija «Busca por nombre» (sin lupa; la ✕ solo con texto), sin botón de Estados (puerta = gesto + destello del borde + aviso), deslizar
   fila → derecha = quitar hasta el próximo mensaje (con «Deshacer»), Archivar en el ⋮ (contactos y grupos) = fuera de la lista + silencio

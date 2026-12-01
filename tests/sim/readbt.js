@@ -83,8 +83,14 @@ const status = (p, text) => { const el = Array.from(p.win.document.querySelector
   radio.unblock(nA, nB);
   [A, B].forEach(function (p) { try { if (p.win.bleInterface.isScanning) p.win.bleInterface.toggleScan(); } catch (e) {} });
   await sleep(300);
-  [A, B].forEach(function (p) { try { p.win.bleInterface._startPresenceSearch(60000); p.win.bleInterface._autoScanForKnownContacts(); } catch (e) {} });
+  // Escalón 3 (§3): un acuse apuntado no es motivo para buscar al otro, y un intento de reconexión que cayó con el enlace aún
+  // cortado espera a «verlo de nuevo». Por eso, si no reconecta solo, se mira otra vez cada 6 s (= el usuario vuelve a abrir la
+  // app); antes la prueba dependía de que el único intento cayera ya con la radio de vuelta (falló 3 de 5).
+  var look = function () { [A, B].forEach(function (p) { try { p.win.bleInterface._lookAt = 0; p.win.bleInterface._startPresenceSearch(60000); p.win.bleInterface._autoScanForKnownContacts(); } catch (e) {} }); };
+  look();
+  var lookT = setInterval(function () { if (!(biA.linkOf(idB) === 'bluetooth' && B.win.bleInterface.linkOf(idA) === 'bluetooth')) look(); }, 6000);
   r.reconecta_s = await waitFor(() => biA.linkOf(idB) === 'bluetooth' && B.win.bleInterface.linkOf(idA) === 'bluetooth', 45000);
+  clearInterval(lookT);
 
   // Tras reconectar, A ve «leído» (✓✓ azul = status-read) gracias al reenvío del acuse pendiente
   r.A_ve_leido_tras_reconectar = (await waitFor(() => status(A, 'hola B') === 'read', 25000)) !== null;
