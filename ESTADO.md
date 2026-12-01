@@ -22,15 +22,14 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **Último publicado:** APK 3196 (01-12 ~09:30). **3197** (6505fa1: Wi-Fi Direct por montaje medido, acuse `wk` en 8 s, «Quitar de la
-  lista») en CI al ordenar los documentos (01-12 ~13:30). Encima de ella, con `[skip ci]` y ya escritos en NOVEDADES: hora de pared de
-  la foto de enlaces (`PluginLinks.kt`, solo la compila el CI), videollamada de grupo en cuadros (`gcall_stage.js`), ✓✓/prueba de enlace
-  firmadas con la clave aceptada si hay una nueva pendiente (`impostor.js`), relé del puente por puntos (`gw_link.js`, `gwrelebueno.js`).
-  → Si 3197 pasa: subir UNA APK con eso (push sin `[skip ci]`). Si falla: arreglar y subir todo junto.
+- **Último publicado:** APK 3197 (01-12 ~13:00). **3198** (8ecfa3f: hora de enlaces, videollamada en cuadros, ✓✓ con clave pendiente,
+  relé del puente; NOVEDADES escritas) en CI desde 13:11 → revisar ~14:40 (run 46723496179).
+- **EN CURSO: cambio de caminos por calidad, opción B del dueño** (`docs/CAMBIO_CAMINOS_PLAN.md`): E0 (diseño) HECHO; ahora E1
+  (medir en tiempo real: RSSI del enlace que hoy se tira, ida y vuelta de `ba`, pérdida, latido LAN, relés, WebRTC; línea `[CALIDAD]`)
+  y E2 (rangos + aviso `q` al otro). E3/E4 tras el reinicio del sáb 06-12. Pregunta visual al dueño en §6 del plan.
 - **Esperando al dueño:** ECO al hablar desde el vivo en grupo (Samsung+vivo+tablet): no hay reenvío en la malla → lo devuelve el
   altavoz de OTRO teléfono; se le pidió probar vivo↔Samsung y vivo↔tablet de a dos + diagnósticos de los tres.
-- **Lo grande, tras el reinicio del límite (sáb 06-12 ~02:00 México; hasta entonces solo lo barato):** (1) cambio de caminos por
-  calidad medida en rangos (`docs/DECISIONES_30-11.md` §7); (2) llamada que cambia de camino; (3) con el otro solo con internet
+- **Tras el reinicio del límite (sáb 06-12 ~02:00 México):** E3 y E4 del plan (preparar/cambiar y llamada que cambia de camino); y con el otro solo con internet
   prestado, preferir Jump BT→puente→Wi-Fi local (la tablet tenía la ruta y eligió relés; el S24 eligió gw). Decir el costo antes.
 - **Barato, cuando haya un rato:** `native_mock` `opts.dialWaitsRange` (hoy solo en `llamarsinenlace.js`) como lo normal del
   simulador (toca muchas pruebas).
