@@ -21,6 +21,11 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **30-11 ~22:20 México (Opus): diagnósticos automáticos S24 21:44 y S23 21:11 (3190).** Los «congelado» son la tablet (build ?) y
+  el Redmi (3185): externo. CAUSA REAL de la app (3.ª vez): al volver a la app se saludaba DOS veces a los 27 contactos en el mismo
+  instante (el latido ve «cambió dónde leo» y saluda a todos + el saludo de volver) → damus «rate-limited» + «banned» 10 min. Arreglado
+  en `net_link.js` `_helloAll`/`_helloLater` (mismo saludo < 5 s no se repite; dormidos > 30 min en fila, uno cada 1,5 s) +
+  `saludoreparto.js` en ci.js; net/saludonuevo/calnet/volverlinea ✓. En NEXOCHAT con [skip ci]: va en la siguiente APK. CI 3191 en curso.
 - **01-12 ~20:00 México (Opus) — EMPEZAR AQUÍ.** Rama `ccr-c7f86a7a-s78i6m` = escalón 3 + esto. **Decisión del dueño 01-12 (cambia
   §3.1 «abrir no busca»): «Nexbeat debe tener contexto para decidir» → al abrir/volver a la app UNA mirada (escaneo filtrado ~6 s,
   máx. 1 cada 3 min, `_lookAround` en `ble_connections.js`) que ve quién está cerca SIN conectar.** «Llamar» sin camino → «Conectando…»,

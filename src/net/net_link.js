@@ -51,6 +51,7 @@ import { netOwn } from './net_own.js';
 import { netCal } from './net_cal.js'; // fase 1b: el calendario manda en lo que sale por internet
 
 var REFRESH_QUIET_MS = 30000, REFRESH_GAP_MS = 60000; // 3130: deslizar no vuelve a pedir a un relé que entrega en vivo, y 1 vez/min
+var HELLO_SAME_MS = 5000, HELLO_DORMANT_MS = 1800000, HELLO_SPREAD_MS = 1500; // 01-12: saludo repetido / contacto dormido / reparto
 var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, como mucho uno cada 20 s por contacto
 // Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
@@ -704,6 +705,7 @@ export class NetLink {
     var p = this.peers.get(nx) || {};
     this.peers.set(nx, p);
     p.helloAt = Date.now();
+    try { p.helloLee = this.myReads().join(','); } catch (e) {} // 01-12: con qué «dónde leo» se saludó (para no repetir el mismo)
     p.helloOwn = this._ownHealthy(); // 3151: este saludo dice «leo del propio» (ro)
     this.send(nx, '', { hello: true }).catch(function() {});
   }
@@ -751,15 +753,44 @@ export class NetLink {
     if (!self.online()) return;
     var first = !self._greeted;
     self._greeted = true;
-    if (force || first) { try { self._leeSaid = self.myReads().join(','); self._leeCand = null; } catch (e) {} } // 29-11: este saludo a todos ya lleva dónde leo ahora
+    var k = ''; try { k = self.myReads().join(','); } catch (e) {}
+    if (force || first) { self._leeSaid = k; self._leeCand = null; } // 29-11: este saludo a todos ya lleva dónde leo ahora
     self._netContacts().forEach(function(c) {
       var nx = _nid(c.nexoId || c.deviceUUID), p = self.peers.get(nx) || {};
       // 3133 (saludonuevo.js; destapado por blobfan.js en la 3129): un contacto que pasa a tener internet con los relés YA abiertos
       // (se conocieron en persona después de abrir la app) no recibía saludo: solo se saludaba al abrir los relés y luego a los que
       // ya estaban en línea; si los dos tenían internet de antes, ninguno saludaba y no se veían en línea por internet hasta reabrir
       // la app. Ahora, al que aún no se saludó en esta sesión, un saludo (uno solo: helloAt queda puesto).
-      if (force || first || !p.helloAt || (p.up && now - (p.helloAt || 0) > HELLO_MS)) self._hello(nx);
+      if (!(force || first || !p.helloAt || (p.up && now - (p.helloAt || 0) > HELLO_MS))) return;
+      // 01-12 (diag. S24 y S23 3190 30-11 21:11 y 21:36, y S24 19:27: «Cambió dónde leo: se lo digo a todos» y a los 100–200 ms
+      // relay.damus.io «rate-limited» + «banned» 10 min): al volver a la app se saludaba DOS veces a todos (el latido ve el cambio de
+      // dónde leo y saluda a todos; luego el saludo de volver, otra vez a todos) y de golpe: 2 × 27 sobres en el mismo instante. (a) el
+      // mismo saludo (mismo «dónde leo») a quien ya se saludó hace < 5 s no se repite; (b) al contacto DORMIDO (no en línea y sin verlo
+      // ni oírlo hace > 30 min) el saludo solo va a su buzón: se reparte, uno cada 1,5 s, en vez de salir todos en el mismo instante.
+      if (p.helloAt && now - p.helloAt < HELLO_SAME_MS && p.helloLee === k) return;
+      var seen = Math.max(c.lastSeen || 0, p.lastRx || 0);
+      if (!p.up && seen && now - seen > HELLO_DORMANT_MS) { self._helloLater(nx); return; }
+      self._hello(nx);
     });
+  }
+  // 01-12: saludos a contactos dormidos, en fila (uno cada HELLO_SPREAD_MS); el que ya se saludó mientras esperaba se salta
+  _helloLater(nx) {
+    var self = this, q = self._helloQ || (self._helloQ = new Map());
+    if (!q.has(nx)) q.set(nx, Date.now());
+    if (self._helloQT) return;
+    var step = function() {
+      self._helloQT = null;
+      var it = q.entries().next();
+      if (it.done) return;
+      var nx1 = it.value[0], at = it.value[1], p = self.peers.get(nx1) || {};
+      q.delete(nx1);
+      if (!self.online()) { q.clear(); return; } // sin internet: el siguiente saludo a todos (al volver la red) lo vuelve a poner
+      var sent = !(p.helloAt >= at);
+      if (sent) self._hello(nx1);
+      if (q.size) { self._helloQT = setTimeout(step, sent ? HELLO_SPREAD_MS : 0); if (self._helloQT && self._helloQT.unref) self._helloQT.unref(); }
+    };
+    self._helloQT = setTimeout(step, HELLO_SPREAD_MS);
+    if (self._helloQT && self._helloQT.unref) self._helloQT.unref();
   }
 }
 
