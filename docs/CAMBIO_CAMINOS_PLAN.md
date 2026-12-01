@@ -78,4 +78,14 @@ otro camino» / «Señal débil · sin otro camino») y, en llamada, la misma fr
 - App: `src/core/ruta/calidad.js` (puro: rangos ble/lan/net/p2p/llamada + anti-brincos 3/2/8) y `src/ui/calidad_live.js` (cada 5 s:
   Bluetooth con la foto de enlaces + RSSI, Wi-Fi local con `lan.quality()`, llamada por su hueco y WebRTC por `call_p2p.rtt()`).
   Diagnóstico: `[CALIDAD] <nx> <camino> <de>→<a> (señales)` y `[CALIDAD] resumen` por minuto. Prueba `tests/sim/calidad.js` (Q1–Q8).
-- FALTA de E1 (E1b, barato): internet por relés POR CONTACTO (OK del relé donde el otro lee) y pérdida del Bluetooth (NACK `n`).
+- E1b HECHO: internet por relés POR CONTACTO (mejor OK del relé donde el otro lee) y pérdida del Bluetooth (huecos del NACK al recibir).
+
+## E2 — HECHO (01-12, va en la APK 3201)
+- `cq` (control, `{type, v, ts, from, c, r, alt, re}`) al cambiar de rango ble/lan/net/p2p, por todos los caminos que haya (Wi-Fi,
+  Bluetooth, internet con TTL corto como las partes de llamada); como mucho uno cada 10 s por camino salvo al caer a malo. Seguridad:
+  solo vale si el camino por el que llega es de quien dice ser (enlace comprobado, Wi-Fi comprobado, internet cifrado) y si no es
+  viejo (> 5 min). El otro guarda su rango (el peor de los dos manda) y contesta UNA vez con sus caminos.
+- `alternativa()` (orden fijo lan > ble > p2p > net > wd > gw sobre lo que tienen los dos) = la misma en los dos teléfonos.
+- Aviso al usuario SOLO si ningún camino medido con él está bueno: subtítulo del chat «⚠ Señal débil · preparando otro camino» /
+  «· sin otro camino» y lo mismo en la llamada cuando está floja. Diagnóstico: `[CALIDAD] aviso a…`, `… me dice:`, `mala conexión por…`.
+- Prueba `calidad.js` Q10. En E2 NO se cambia de camino (E3).

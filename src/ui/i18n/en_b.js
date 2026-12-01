@@ -398,4 +398,6 @@ export default {
   lv_box_title: "Archived · no alerts. Tap the box to go back",
   lv_swipe: "Remove from list",
   lv_swipe_go: "Release to remove",
+  cq_weak_alt: "Weak signal · preparing another route",
+  cq_weak_none: "Weak signal · no other route",
 };

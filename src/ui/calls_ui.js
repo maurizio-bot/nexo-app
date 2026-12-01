@@ -723,6 +723,8 @@ function _render(st) {
       var weak = !recon && cur.lastRx && Date.now() - cur.lastRx > 3000;
       var hl = holdLabel(cur); // #222: en espera (yo o el otro): ni «inestable» ni «reconectando»
       var slabel = hl ? hl + ' · ' + dur : recon ? t('call_reconnecting', 'Reconectando…') : weak ? t('call_unstable', 'Conexión inestable…') : dur;
+      // E2 cambio de caminos: con la llamada floja, si ningún camino con él está bueno, se dice si hay otro preparado
+      if (!hl && (recon || weak)) { try { var bq = window.bleInterface && window.bleInterface.calidad, avq = bq && bq.aviso(st.nx); if (avq) slabel += ' · ' + (avq.alt ? t('cq_weak_alt', 'Señal débil · preparando otro camino') : t('cq_weak_none', 'Señal débil · sin otro camino')); } catch (eQ) {} }
       status.textContent = slabel;
       status.classList.toggle('nc-warn', !hl && (recon || !!weak));
       mini.textContent = shown + ' · ' + slabel;

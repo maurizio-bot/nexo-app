@@ -6,7 +6,7 @@
 // (foto de enlaces, `_linkView`); Wi-Fi local = `lan.quality()` (latido nativo); llamada = hueco sin recibir audio (calls.js) y,
 // por conexión directa (WebRTC), la ida y vuelta del par de candidatos; internet por relés = el mejor OK donde él lee (E1b);
 // pérdida del Bluetooth = huecos al recibir (E1b).
-import { Calidad } from '../core/ruta/calidad.js';
+import { Calidad, alternativa, peor } from '../core/ruta/calidad.js';
 import { _normMac } from './ble_helpers.js';
 
 var TICK_MS = 5000, RESUMEN_MS = 60000, RSSI_VIGENTE_MS = 30000;
@@ -37,8 +37,94 @@ export function CalidadLive(ble) {
 
 CalidadLive.prototype._anotar = function(nx, carril, s, now) {
   var r = this.c.anotar(nx, carril, s, now);
-  if (r.cambio) console.log('[CALIDAD] ' + nx + ' ' + carril + ' ' + (r.de || '?') + '→' + r.rango + ' (' + _fmt(carril, s) + ')');
+  if (r.cambio) {
+    console.log('[CALIDAD] ' + nx + ' ' + carril + ' ' + (r.de || '?') + '→' + r.rango + ' (' + _fmt(carril, s) + ')');
+    if (AVISA[carril]) this._avisar(nx, carril, r.rango, now, false);
+    this._recalc(nx);
+  }
   return r;
+};
+
+// ---- E2 (CAMBIO_CAMINOS_PLAN §3): aviso «cq» al otro teléfono y aviso visual de mala conexión ----
+// Al cambiar de rango un camino directo con un contacto, se le dice por los caminos que haya (pequeño, solo al cambiar, como mucho
+// uno cada 10 s por camino salvo al caer a malo): { type:'cq', c: camino, r: rango, alt: los caminos que YO tengo con él }. Él guarda
+// su rango (el peor de los dos manda: el servidor GATT no puede leer el RSSI y se entera así) y contesta UNA vez con los suyos. Los
+// dos calculan la MISMA alternativa (`alternativa`, orden fijo sobre lo que tienen ambos). En E2 no se cambia de camino (eso es E3):
+// sin ningún camino bueno con él, el chat y la llamada dicen «Señal débil · preparando otro camino» o «· sin otro camino».
+var AVISA = { ble: 1, lan: 1, net: 1, p2p: 1 }, CQ_GAP_MS = 10000, CQ_VIGENTE_MS = 120000;
+CalidadLive.prototype.misCaminos = function(nx) {
+  var ble = this.ble, out = [], self = this;
+  function ok(c) { return self.c.rango(nx, c) !== 'm'; }
+  try { if (ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx) && ok('lan')) out.push('lan'); } catch (e) {}
+  try { if (typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx) && ok('ble')) out.push('ble'); } catch (e) {}
+  try { var p2 = ble.calls && ble.calls.p2p; if (p2 && typeof p2.ready === 'function' && p2.ready(nx) && ok('p2p')) out.push('p2p'); } catch (e) {}
+  try {
+    var net = ble.net;
+    if (net && typeof net.canReach === 'function' && net.canReach(nx) && ok('net')) out.push(typeof net.gwOnly === 'function' && net.gwOnly() ? 'gw' : 'net');
+  } catch (e) {}
+  try { var wd = ble.wifiDirect; if (wd && typeof wd.supported === 'function' && wd.supported() && !(typeof wd._peerOff === 'function' && wd._peerOff(nx))) out.push('wd'); } catch (e) {}
+  return out;
+};
+CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta) {
+  var ble = this.ble, self = this;
+  this._cqAt = this._cqAt || {};
+  var k = nx + '|' + carril;
+  if (rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS) return;
+  this._cqAt[k] = now;
+  var me = _nid(ble.localNexoId);
+  if (!me || typeof ble._sendMessageNative !== 'function') return;
+  var obj = JSON.stringify({ type: 'cq', v: 1, ts: Date.now(), from: me, c: carril, r: rango, alt: this.misCaminos(nx), re: respuesta ? 1 : 0 });
+  var devs = [];
+  try { if (ble.lan && ble.lan.canReach(nx)) devs.push('lan:' + nx); } catch (e) {}
+  try { var bt = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; if (bt) devs.push(bt); } catch (e) {}
+  try { if (ble.net && ble.net.canReach(nx)) devs.push('net:' + nx); } catch (e) {}
+  devs.forEach(function(d) { try { var pr = ble._sendMessageNative(d, obj, null); if (pr && pr.catch) pr.catch(function() {}); } catch (e) {} });
+  if (devs.length) console.log('[CALIDAD] aviso a ' + nx + ': ' + carril + '=' + rango + (respuesta ? ' (respuesta)' : '') + ' por ' + devs.length + ' camino(s)');
+};
+// Llegó su «cq». `deviceId` dice por dónde: solo vale si ese camino es de quien dice ser (enlace comprobado / Wi-Fi / internet cifrado).
+CalidadLive.prototype.onPeer = function(p, deviceId) {
+  if (!p || p.type !== 'cq') return false;
+  var ble = this.ble, d = String(deviceId || ''), nx = '';
+  if (/^lan:/i.test(d) || /^net:/i.test(d)) nx = _nid(d.slice(4));
+  else { try { nx = _nid((ble._macToNexoId && ble._macToNexoId.get(_normMac(d))) || ''); } catch (e) {} }
+  var from = _nid(p.from);
+  if (!nx || (from && from !== nx) || !AVISA[p.c] || !/^[bim]$/.test(String(p.r))) return true;
+  if (p.ts && Math.abs(Date.now() - Number(p.ts)) > 300000) return true; // viejo (guardado en un relé): ya no dice nada de ahora
+  var alt = Array.isArray(p.alt) ? p.alt.filter(function(x) { return typeof x === 'string' && x.length < 8; }).slice(0, 8) : [];
+  this.peer = this.peer || new Map();
+  var e = this.peer.get(nx) || { r: {}, alt: null, at: 0 }, now = Date.now();
+  e.r[p.c] = { r: p.r, at: now }; e.alt = alt; e.at = now;
+  this.peer.set(nx, e);
+  console.log('[CALIDAD] ' + nx + ' me dice: ' + p.c + '=' + p.r + ' (tiene ' + (alt.join(',') || 'nada') + ')');
+  // Contesto UNA vez con lo mío del mismo camino (así los dos saben las alternativas del otro)
+  if (!p.re) this._avisar(nx, p.c, peor(this.c.rango(nx, p.c), p.r) || 'b', now, true);
+  this._recalc(nx);
+  return true;
+};
+// Rango efectivo de un camino = el peor entre el mío y el que me dijo él (vigente 2 min)
+CalidadLive.prototype.rangoDe = function(nx, carril) {
+  var mio = this.c.rango(nx, carril), e = this.peer && this.peer.get(nx), suyo = null;
+  if (e && e.r[carril] && Date.now() - e.r[carril].at < CQ_VIGENTE_MS) suyo = e.r[carril].r;
+  return peor(mio, suyo);
+};
+// ¿Hay que avisar al usuario? Solo si NINGÚN camino medido con él está bueno. → null | { carril, alt }
+CalidadLive.prototype.aviso = function(nx) {
+  nx = _nid(nx);
+  var self = this, medidos = [], bueno = false;
+  ['lan', 'ble', 'p2p', 'net'].forEach(function(c) { var r = self.rangoDe(nx, c); if (r) { medidos.push({ c: c, r: r }); if (r === 'b') bueno = true; } });
+  if (!medidos.length || bueno) return null;
+  var malo = medidos.filter(function(m) { return m.r === 'm'; })[0] || medidos[0];
+  var e = this.peer && this.peer.get(nx), suyas = e && Date.now() - e.at < CQ_VIGENTE_MS ? e.alt : null;
+  var mias = this.misCaminos(nx).filter(function(c) { var r = self.rangoDe(nx, c); return r !== 'm' && r !== 'i'; });
+  return { carril: malo.c, alt: alternativa(mias, suyas, malo.c) };
+};
+CalidadLive.prototype._recalc = function(nx) {
+  this._av = this._av || {};
+  var a = this.aviso(nx), k = a ? a.carril + '|' + (a.alt || '') : '';
+  if ((this._av[nx] || '') === k) return;
+  this._av[nx] = k;
+  console.log('[CALIDAD] ' + nx + ': ' + (a ? 'mala conexión por ' + a.carril + (a.alt ? ', alternativa ' + a.alt : ', SIN alternativa') : 'sin aviso'));
+  try { if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('nexo:calidad', { detail: { nx: nx } })); } catch (e) {}
 };
 
 // Evento nativo: { deviceId, rssi, media, pend10 (décimas de dB por 10 s), n }
@@ -60,7 +146,7 @@ CalidadLive.prototype.llamada = function(nx, hueco) {
   nx = _nid(nx); if (!nx) return;
   this._anotar(nx, 'llamada', { hueco: hueco }, Date.now());
 };
-CalidadLive.prototype.llamadaFin = function(nx) { this.c.olvidar(_nid(nx), 'llamada'); this.c.olvidar(_nid(nx), 'p2p'); };
+CalidadLive.prototype.llamadaFin = function(nx) { this.c.olvidar(_nid(nx), 'llamada'); this.c.olvidar(_nid(nx), 'p2p'); this._recalc(_nid(nx)); };
 // Conexión directa por internet (WebRTC) en llamada: ida y vuelta del par de candidatos, como mucho cada 5 s por contacto
 CalidadLive.prototype.p2p = function(nx, p2p, now) {
   nx = _nid(nx); var self = this;
@@ -87,7 +173,7 @@ CalidadLive.prototype.tick = function(now) {
     });
   } catch (e) {}
   this.c.foto().forEach(function(f) {
-    if (f.carril === 'ble' && !vistos[f.nx]) { self._anotar(f.nx, 'ble', { caido: true }, now); self.c.olvidar(f.nx, 'ble'); self.rssi.delete(f.nx); }
+    if (f.carril === 'ble' && !vistos[f.nx]) { self._anotar(f.nx, 'ble', { caido: true }, now); self.c.olvidar(f.nx, 'ble'); self.rssi.delete(f.nx); self._recalc(f.nx); }
   });
   // Wi-Fi local
   try {
@@ -97,7 +183,7 @@ CalidadLive.prototype.tick = function(now) {
       if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', { rtt: q.rtt, idle: q.idle }, now); }
     });
     this.c.foto().forEach(function(f) {
-      if (f.carril === 'lan' && !conLan[f.nx]) { self._anotar(f.nx, 'lan', { caido: true }, now); self.c.olvidar(f.nx, 'lan'); }
+      if (f.carril === 'lan' && !conLan[f.nx]) { self._anotar(f.nx, 'lan', { caido: true }, now); self.c.olvidar(f.nx, 'lan'); self._recalc(f.nx); }
     });
   } catch (e) {}
   // Internet (relés), por contacto (E1b): el mejor tiempo al OK entre los relés donde ÉL lee (su anuncio) o, sin anuncio, los míos
@@ -113,7 +199,7 @@ CalidadLive.prototype.tick = function(now) {
       if (best !== null) self._anotar(nx, 'net', { okMs: best }, now);
     });
     this.c.foto().forEach(function(f) {
-      if (f.carril === 'net' && !conNet[f.nx]) { self._anotar(f.nx, 'net', { caido: true }, now); self.c.olvidar(f.nx, 'net'); }
+      if (f.carril === 'net' && !conNet[f.nx]) { self._anotar(f.nx, 'net', { caido: true }, now); self.c.olvidar(f.nx, 'net'); self._recalc(f.nx); }
     });
   } catch (e) {}
   if (now - this._resumenAt >= RESUMEN_MS) {

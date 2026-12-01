@@ -398,4 +398,6 @@ export default {
   lv_box_title: "Archiviati · senza avvisi. Tocca la scatola per tornare",
   lv_swipe: "Togli dalla lista",
   lv_swipe_go: "Rilascia per togliere",
+  cq_weak_alt: "Segnale debole · preparo un'altra strada",
+  cq_weak_none: "Segnale debole · nessun'altra strada",
 };

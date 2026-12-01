@@ -3,7 +3,8 @@
 // lecturas, no a la primera; Q2 un pico suelto no cambia nada; Q3 caído = malo al momento; Q4 subir pide 8 buenas; Q5 Wi-Fi local con
 // latidos perdidos; Q6 llamada con hueco; Q7 en vivo (calidad_live.js): el evento nativo `onLinkRssi` + la foto de enlaces dan
 // `[CALIDAD] … ble b→i` y al cerrarse el enlace `i→m (caído)`; Q8 llamada por conexión directa (WebRTC): rango por su ida y vuelta;
-// Q9 (E1b) pérdida del Bluetooth al recibir y calidad por internet por contacto (el mejor OK entre los relés donde él lee).
+// Q9 (E1b) pérdida del Bluetooth al recibir y calidad por internet por contacto (el mejor OK entre los relés donde él lee);
+// Q10 (E2) aviso «cq» entre los dos teléfonos y la MISMA alternativa en los dos (o ninguna), sin aceptar remitentes falsos ni viejos.
 // Uso: node calidad.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -35,7 +36,7 @@ const { importSrc } = require('./srcmod');
   for (const [m, pd] of [[-80, -40], [-84, -40], [-87, -40]]) { L.bleRssi({ deviceId: 'AA:BB:CC:DD:EE:FF', media: m, pend10: pd }); L.tick(now += 5000); }
   linkView.delete('nxc'); L.tick(now += 5000);
   console.log = orig;
-  const q = logs.filter((l) => l.startsWith('[CALIDAD] nxc'));
+  const q = logs.filter((l) => l.startsWith('[CALIDAD] nxc ble'));
   r.Q7_vivo = q.length === 2 && /ble b→i \(-87 dBm, -4 dB\/10s, lp 150 ms\)/.test(q[0]) && /ble i→m \(caído\)/.test(q[1]);
   if (!r.Q7_vivo) r.q7_logs = q;
   // Q8 conexión directa (WebRTC): ida y vuelta del par de candidatos → rango «p2p»; como mucho una lectura cada 5 s
@@ -55,6 +56,33 @@ const { importSrc } = require('./srcmod');
   r.Q9_net_lento_intermedio = L2.c.rango('nxf', 'net') === 'i';
   for (let i = 0; i < 3; i++) { L2.perdidaBle('nxe', 0.25); L2.tick(n2 += 5000); }
   r.Q9_perdida_bt = L2.c.rango('nxe', 'ble') === 'i' && logs.some((l) => /nxe ble b→i \(lp 100 ms, pérdida 25 %\)/.test(l));
+  // Q10 (E2) aviso «cq» entre los dos: A ve el Bluetooth bajar a intermedio → se lo dice a B (que no mide RSSI: servidor GATT) → B lo
+  // toma y contesta con sus caminos → los dos eligen la MISMA alternativa (internet). Sin internet: sin alternativa en los dos.
+  const mk = (me, other, netOk) => {
+    const b = { localNexoId: me, _linkView: new Map(), _macToNexoId: new Map(), lan: null, sent: [],
+      _bleReadyFor: (nx) => nx === other ? 'AA:00:00:00:00:0' + (me === 'nxaaaaaaaa' ? '1' : '2') : null,
+      net: { canReach: () => netOk(), peers: new Map(), gwOnly: () => false } };
+    return b;
+  };
+  let netOk = true;
+  const bA = mk('nxaaaaaaaa', 'nxbbbbbbbb', () => netOk), bB = mk('nxbbbbbbbb', 'nxaaaaaaaa', () => netOk);
+  const QA = new CalidadLive(bA), QB = new CalidadLive(bB);
+  const wire = (from, to, Q) => { from._sendMessageNative = (dev, obj) => { from.sent.push(dev); Q.onPeer(JSON.parse(obj), 'net:' + from.localNexoId); return Promise.resolve(); }; };
+  wire(bA, bB, QB); wire(bB, bA, QA);
+  bA._linkView.set('nxbbbbbbbb', { state: 'LISTO', rttMs: 120 });
+  let n3 = 3e6;
+  QA.bleRssi({ deviceId: 'x', media: -70 }); // sin mapa: no cuenta
+  QA.rssi.set('nxbbbbbbbb', { media: -70, pend: 0, at: Date.now() }); QA.tick(n3 += 5000);
+  r.Q10_bueno_sin_aviso = QA.aviso('nxbbbbbbbb') === null && bA.sent.length === 0;
+  for (let i = 0; i < 3; i++) { QA.rssi.set('nxbbbbbbbb', { media: -86, pend: -1, at: Date.now() }); QA.tick(n3 += 5000); }
+  const aA = QA.aviso('nxbbbbbbbb'), aB = QB.aviso('nxaaaaaaaa');
+  r.Q10_avisa_y_contesta = bA.sent.length >= 1 && bB.sent.length >= 1 && QB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
+  r.Q10_misma_alternativa = !!(aA && aB && aA.alt === 'net' && aB.alt === 'net' && aA.carril === 'ble');
+  netOk = false; QA._recalc('nxbbbbbbbb'); QB._recalc('nxaaaaaaaa');
+  const zA = QA.aviso('nxbbbbbbbb'), zB = QB.aviso('nxaaaaaaaa');
+  r.Q10_sin_alternativa = !!(zA && zB && zA.alt === null && zB.alt === null);
+  r.Q10_falso_remitente = QB.onPeer({ type: 'cq', from: 'nxcccccccc', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa') === true && QB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
+  r.Q10_viejo = (QB.onPeer({ type: 'cq', ts: Date.now() - 600000, from: 'nxaaaaaaaa', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa'), QB.rangoDe('nxaaaaaaaa', 'ble') === 'i');
   console.log = orig;
   r.resultado = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CALIDAD ' + JSON.stringify(r));

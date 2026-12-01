@@ -336,6 +336,11 @@ function _refreshLinkSubtitle() {
   if (via === 'internet' && bi.net && typeof bi.net.gwOnly === 'function' && bi.net.gwOnly()) via = 'gw'; // parte 3 del puente
   var mtu = (via === 'bluetooth' && typeof bi.getMtu === 'function' && bi._activeChatDeviceId) ? bi.getMtu(bi._activeChatDeviceId) : 0;
   var r = _subtitleFor(via, mtu);
+  // E2 cambio de caminos (calidad_live.js): ningún camino bueno con él → «Señal débil · preparando otro camino» / «· sin otro camino»
+  try {
+    var av = bi.calidad && typeof bi.calidad.aviso === 'function' ? bi.calidad.aviso(cid) : null;
+    if (av) { var avt = av.alt ? _t('cq_weak_alt', 'Señal débil · preparando otro camino') : _t('cq_weak_none', 'Señal débil · sin otro camino'); r = Object.assign({}, r, { note: '<span class="via-weak">⚠ ' + avt + '</span>', text: (r.text ? r.text + ' · ' : '') + avt }); }
+  } catch (eAv) {}
   _viaNow = via;
   _viaSlot(r.ico, r.text);
   sub.innerHTML = r.note;       // solo texto fijo (sin datos del remitente)
@@ -395,7 +400,7 @@ function _fitContactName() {
   } catch (e) {}
 }
 window.addEventListener('nexo:ble:closeChat', function() { _viaSlot(''); }); // 24-11: el símbolo del camino se va con el chat
-['nexo:ble:linkChange', 'nexo:ble:deviceDisconnected', 'nexo:ble:openChat'].forEach(function(ev) {
+['nexo:ble:linkChange', 'nexo:ble:deviceDisconnected', 'nexo:ble:openChat', 'nexo:calidad'].forEach(function(ev) {
   window.addEventListener(ev, function() { setTimeout(function() { _refreshLinkSubtitle(); _fitContactName(); }, 50); });
 });
 // 3140 (dueño 16-11: «como mi pantalla de Contactos»): el círculo de color del contacto (o del grupo) en la cabecera del chat,

@@ -78,3 +78,20 @@ Calidad.prototype.foto = function() {
   var out = []; this.m.forEach(function(e, k) { var p = k.split('|'); out.push({ nx: p[0], carril: p[1], rango: e.rango, desde: e.at }); });
   return out;
 };
+
+// E2 (plan §3): la alternativa que preparan LOS DOS cuando un camino baja de rango. Misma respuesta en los dos teléfonos (el mismo
+// orden fijo sobre la intersección de lo que cada uno tiene), sin desempate: el primero de ORDEN_ALT que tienen ambos y que no es el
+// camino que bajó. `suyas` null = aún no sé las suyas (se usa lo mío). null = no hay alternativa → aviso a los dos.
+export var ORDEN_ALT = ['lan', 'ble', 'p2p', 'net', 'wd', 'gw'];
+export function alternativa(mias, suyas, sin) {
+  mias = mias || [];
+  for (var i = 0; i < ORDEN_ALT.length; i++) {
+    var c = ORDEN_ALT[i];
+    if (c === sin || mias.indexOf(c) < 0) continue;
+    if (suyas && suyas.indexOf(c) < 0) continue;
+    return c;
+  }
+  return null;
+}
+// El peor de dos rangos (el mío y el que me dijo él del mismo camino): el que no mide (servidor GATT sin RSSI) se entera por el otro.
+export function peor(a, b) { if (!a) return b || null; if (!b) return a; return ORDEN[a] >= ORDEN[b] ? a : b; }

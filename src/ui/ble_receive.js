@@ -77,6 +77,12 @@ export const BLE_RECEIVE_METHODS = {
       try { pl2 = JSON.parse(raw); } catch (e) {}
       if (pl2 && self.l2Fast.handle(pl2, data.deviceId)) return Promise.resolve(null);
     }
+    // E2 cambio de caminos (calidad_live.js): el otro me dice cómo ve un camino conmigo y qué caminos tiene
+    if (raw.indexOf('"type":"cq"') >= 0 && self.calidad) {
+      var pcq = null;
+      try { pcq = JSON.parse(raw); } catch (e) {}
+      if (pcq && pcq.type === 'cq') { try { self.calidad.onPeer(pcq, data.deviceId); } catch (e) {} return Promise.resolve(null); }
+    }
     // Wi-Fi Direct: control de una transferencia (por Bluetooth)
     if (/"type":"w[qanfxsk]"/.test(raw) && self.wifiDirect) {
       var pw = null;

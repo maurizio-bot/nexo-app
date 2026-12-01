@@ -514,6 +514,7 @@ export class NetLink {
   // ---------- enviar ----------
   _ttlFor(content) {
     if (/^\{"type":"vf"/.test(content)) return TTL_RT; // 3128: parte de llamada (1-a-1 o de grupo)
+    if (/^\{"type":"cq"/.test(content)) return TTL_RT; // E2 cambio de caminos: aviso de calidad, solo vale al momento
     if (/^\{"v":1,"t":"[cf]"/.test(content)) return TTL_CHUNK;
     return TTL_MSG;
   }
