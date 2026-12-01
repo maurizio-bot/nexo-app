@@ -61,6 +61,10 @@ export function wdSlowSetup(bytes, setupS, btKbps) {
 } // bytes por ms = 2 KB/s
 var WD_READY_TTL_MS = 45000;
 var OFFER_TIMEOUT_MS = 25000;
+// 01-12 (diag. 27-11: oferta sin respuesta, 25 s perdidos antes de seguir por otro camino): quien recibe la oferta contesta al instante 'wk'
+// («recibida, montando el grupo»). Si en OFFER_ACK_MS no llega NADA (ni 'wk' ni 'wa'/'wn'), la oferta se perdió o el otro está dormido:
+// se sigue ya por el siguiente camino en vez de esperar los 25 s, que quedan solo para montar el grupo de verdad.
+export var OFFER_ACK_MS = 8000;
 export var WD_ACK_WAIT_MS = 20000;   // T-E1: quien recibe tiene el socket abierto hasta esto esperando a descifrarlo (nativo: WD_ACK_WAIT_MS)
 var PERM_TIMEOUT_MS = 60000;
 var FAIL_COOLDOWN_MS = 10 * 60000;
@@ -289,6 +293,15 @@ export class WifiDirect {
     setTimeout(function() { self._ensurePermission().catch(function() {}); }, PERM_PROACTIVE_DELAY_MS);
   }
 
+  _ackWait(st, fileId, offerTimer, reject, offerMs) {
+    var self = this;
+    setTimeout(function() {
+      if (st.acked || self.out.get(fileId) !== st) return;
+      clearTimeout(offerTimer); self.out.delete(fileId);
+      console.warn('[WIFI-DIRECT] ' + fileId + ': la oferta no tuvo acuse en ' + OFFER_ACK_MS / 1000 + ' s → otro camino'); // i18n-ok: registro
+      reject(new Error('sin respuesta'));
+    }, Math.min(OFFER_ACK_MS, offerMs || OFFER_ACK_MS));
+  }
   _nexoOf(deviceId) { return _nid(this.ble && this.ble._macToNexoId && this.ble._macToNexoId.get(_mac(deviceId))); }
   // Auditoría 23-11 (T-E1): una respuesta ('wa'/'wn'/'wf') solo vale si llega por el MISMO enlace al que se ofreció (la misma
   // dirección o, si el Bluetooth la ve por el otro lado de la conexión, la del mismo NEXO). Antes valía desde cualquier enlace.
@@ -452,6 +465,7 @@ export class WifiDirect {
       return new Promise(function(resolve, reject) {
         var st = { reject: reject, deviceId: deviceId };
         var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(new Error('sin respuesta')); }, o.offerMs || OFFER_TIMEOUT_MS);
+        self._ackWait(st, fileId, offerTimer, reject, o.offerMs);
         st.onNo = function(why) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = new Error('el otro no puede (' + (why || '?') + ')'); if (WIFI_OFF_RE.test(String(why || ''))) { eNo.wifiOff = 'peer'; self.notePeerWifi(self._nexoOf(deviceId), false); } reject(eNo); };
         st.onCreds = function(c) {
           clearTimeout(offerTimer);
@@ -522,6 +536,7 @@ export class WifiDirect {
       return new Promise(function(resolve, reject) {
         var st = { deviceId: deviceId };
         var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(new Error('sin respuesta')); }, OFFER_TIMEOUT_MS);
+        self._ackWait(st, fileId, offerTimer, reject, 0);
         st.onNo = function(why) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = new Error('el otro no puede (' + (why || '?') + ')'); if (WIFI_OFF_RE.test(String(why || ''))) { eNo.wifiOff = 'peer'; self.notePeerWifi(self._nexoOf(deviceId), false); } reject(eNo); };
         st.onCreds = function(c) {
           clearTimeout(offerTimer);
@@ -572,15 +587,16 @@ export class WifiDirect {
   // Paquetes de control (llegan por Bluetooth). true si era de Wi-Fi Direct.
   handle(p, deviceId) {
     var self = this;
-    if (!p || !/^w[qanfxs]$/.test(p.type || '')) return false;
+    if (!p || !/^w[qanfxsk]$/.test(p.type || '')) return false;
     // 01-12: «mi Wi-Fi se encendió / apagó» (de quien está al otro lado de ESTE enlace)
     if (p.type === 'ws') { self.notePeerWifi(self._nexoOf(deviceId) || p.from, p.on === 1); return true; }
     var id = String(p.id || '');
     if (!id) return true;
     var st = self.out.get(id);
-    if (/^w[anf]$/.test(p.type) && st && !self._sameLink(st.deviceId, deviceId)) { console.warn('[WIFI-DIRECT] ' + id + ': respuesta por otro enlace: ignorada'); return true; }
-    if (p.type === 'wa') { if (st && st.onCreds) st.onCreds(p.c); return true; }
-    if (p.type === 'wn') { if (st && st.onNo) st.onNo(p.why); return true; }
+    if (/^w[anfk]$/.test(p.type) && st && !self._sameLink(st.deviceId, deviceId)) { console.warn('[WIFI-DIRECT] ' + id + ': respuesta por otro enlace: ignorada'); return true; }
+    if (p.type === 'wk') { if (st) st.acked = true; return true; }
+    if (p.type === 'wa') { if (st) st.acked = true; if (st && st.onCreds) st.onCreds(p.c); return true; }
+    if (p.type === 'wn') { if (st) st.acked = true; if (st && st.onNo) st.onNo(p.why); return true; }
     if (p.type === 'wf') { if (st && st.onDone) st.onDone(); return true; }
     if (p.type === 'wx') { self._onCancel(id, deviceId); return true; }
     // 'wq': nos ofrecen un archivo
@@ -606,6 +622,7 @@ export class WifiDirect {
     // Auditoría 23-11 (T-D1): un archivo GRANDE (a disco, hasta 1,1 GB) solo de un contacto con clave guardada, nunca con la que trae la oferta
     if (big && !(from && typeof self.ble._contactKey === 'function' && self.ble._contactKey(from))) { refuse('no es contacto'); return true; }
     if (big && self.ble.bigFiles.saved && self.ble.bigFiles.saved[id] === 'got') { refuse('ya lo tengo'); return true; }
+    self._ctl(deviceId, { type: 'wk', id: id }).catch(function() {}); // 01-12: «recibida, montando»: quien ofrece deja de esperar a ciegas
     self.busy = true;
     self._hosting = { id: id, deviceId: deviceId };   // por si llega su «cancelar» mientras se monta el grupo
     var tH = Date.now();

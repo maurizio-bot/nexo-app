@@ -78,7 +78,7 @@ export const BLE_RECEIVE_METHODS = {
       if (pl2 && self.l2Fast.handle(pl2, data.deviceId)) return Promise.resolve(null);
     }
     // Wi-Fi Direct: control de una transferencia (por Bluetooth)
-    if (/"type":"w[qanfxs]"/.test(raw) && self.wifiDirect) {
+    if (/"type":"w[qanfxsk]"/.test(raw) && self.wifiDirect) {
       var pw = null;
       try { pw = JSON.parse(raw); } catch (e) {}
       if (pw && self.wifiDirect.handle(pw, data.deviceId)) return Promise.resolve(null);
