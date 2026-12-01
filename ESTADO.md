@@ -22,11 +22,11 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 - **01-12 ~06:00:** dueño «la guía no cambia de idioma»: 141 textos (welcome_*, pri_*, about_*, «Agregar») estaban en español en it/en/pt/fr
-  (se aplicó a la app la regla «solo español» de NOVEDADES); traducidos, prueba `guiaidioma.js`. En NEXOCHAT con [skip ci]: va en la PRÓXIMA APK
-  (la 3194 ya compilaba). Diagnóstico S23 05:06 (congelado con el Honor, build ?): externo, apuntado.
+  (se aplicó a la app la regla «solo español» de NOVEDADES); traducidos, prueba `guiaidioma.js`. Va en la misma APK (se canceló el CI de
+  62ab925 a los 4 min para meterla). Diagnóstico S23 05:06 (congelado con el Honor, build ?): externo, apuntado.
 - **01-12 ~05:30 México (Opus) — EMPEZAR AQUÍ.** (a) Dueño: «fuera del chat todas las pantallas se amplían con dos dedos como
   imágenes» → arreglado de raíz en `index.html` (viewport `maximum-scale=1, user-scalable=no`; el zoom de fotos/llamada es propio,
-  `file_card.js`/`call_gestos.js`), prueba `sinzoom.js` en ci.js. **APK 3194 = (a) + (b)1 (push ~05:40 México; revisar su CI ~07:05).** (b) Wi-Fi Direct,
+  `file_card.js`/`call_gestos.js`), prueba `sinzoom.js` en ci.js. **APK = (a) + (b)1 + traducción de la guía (push ~05:46 México; revisar su CI ~07:10).** (b) Wi-Fi Direct,
   revisión (diagnósticos privados): CUANDO SE INTENTA FUNCIONA (19-11 y 24-11: grupo 0,4 s, unirse 2–3 s, 153 MB en 6–8 s ≈22 MB/s).
   Lo que falla: 1) **el Wi-Fi del OTRO apagado** (24-11 9/17 con 5 así; 28-11 0/6 con 5 así): `peers` solo dice que el otro LO TIENE
   (kx wd:1), no si su Wi-Fi está encendido AHORA → se manda la oferta, espera y falla cada vez. Arreglo robusto: que cada teléfono
