@@ -31,7 +31,7 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   costo de cada uno antes de lo grande (E3 ~12–15 %). Una sesión por tema. Luego, con los `[CALIDAD]` de la 3201, afinar umbrales (plan §2).
   Modo sol: emojis del texto de los OTROS salen invertidos (límite conocido). Capturas: `tests/sim/sol_shots.js`.
 - **CI 3201 FALLÓ** (solo `gscreenui.js`: con los cuadros nuevos, 3 personas ya no van en rejilla; la prueba pasa ahora a 6 personas).
-  **APK 3202** subida 01-12 ~16:10 México con eso + lo de contactos (abajo): revisar el CI (~17:35) y, si pasa, decirle al dueño qué trae
+  **APK 3202** subida 01-12 15:47 México con eso + lo de contactos (abajo): revisar el CI (~17:15) y, si pasa, decirle al dueño qué trae
   (lo de la 3201 + contactos) con pruebas cortas y pasar NOVEDADES al historial como «APK 3202».
 - **Pendiente decisión del dueño:** sincronía de chats (plan `PLAN_CAPACIDAD_27-11.md` §0; hoy solo `ss/sr` = mis textos sin ✓✓ con seq
   mayor, 7 días, 50, sin huecos, sin archivos ni grupos ni lo que YO perdí). Propuesto S1 (texto 1 a 1 por tramos, los dos sentidos,
