@@ -902,7 +902,7 @@ function _hideRetry(div) {
   if (!div) return;
   if (div._retryTimer) { clearTimeout(div._retryTimer); div._retryTimer = null; }
   var b = div.querySelector('.msg-retry');
-  if (b && b.parentNode) b.parentNode.removeChild(b);
+  if (b && b.parentNode) { b.parentNode.removeChild(b); chatLayoutSchedule(); } // 01-12: el bloque de burbujas juntas se rehace (su «Reintentar» y anchos)
 }
 
 function _showRetry(div, cid, msgId) {
@@ -912,10 +912,11 @@ function _showRetry(div, cid, msgId) {
   var b = document.createElement('button');
   b.className = 'msg-retry';
   b.textContent = t('chat_retry', '↻ Reintentar');
-  b.style.cssText = 'margin-left:8px;padding:1px 8px;font-size:12px;line-height:1.5;color:#00c8ff;background:rgba(0,200,255,0.12);border:1px solid rgba(0,200,255,0.4);border-radius:10px;cursor:pointer;';
+  b.style.cssText = 'margin-left:8px;padding:1px 8px;font-size:12px;line-height:1.5;border-radius:10px;cursor:pointer;';
   b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
   b.onclick = function(e) { e.stopPropagation(); e.preventDefault(); _retrySend(cid, msgId, div); };
   meta.appendChild(b);
+  chatLayoutSchedule(); // 01-12 (dueño, captura): sin esto el bloque de burbujas juntas guardaba los anchos de antes y se deformaba
 }
 
 export function _armRetry(div, cid, msgId, status) {

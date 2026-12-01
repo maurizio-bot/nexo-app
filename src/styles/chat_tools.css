@@ -138,7 +138,9 @@ body:has(#nx-grp-hist) #e2e-banner { margin-top: 48px !important; }
 /* La hora y las palomitas solo al final del bloque (la estrellita, «Editado» y «Reintentar» de cada línea se quedan) */
 #messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta > .msg-time,
 #messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta > .msg-status { display: none !important; }
-#messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta:not(:has(.msg-star, .msg-edited, .msg-retry)) { display: none !important; }
+#messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta:not(:has(.msg-star, .msg-edited)) { display: none !important; }
+/* 01-12 (dueño, captura): en un bloque, un solo «Reintentar» al final (chat_layout.js _blockRetry); el de cada línea, oculto */
+#messages-container .message.nx-blk .msg-meta > .msg-retry { display: none !important; }
 #messages-container .message.nx-blk-last .msg-meta > .msg-status { display: none !important; }   /* en su lugar, las del bloque */
 .nx-blk-status { font-size: 10px; font-weight: 700; }
 .message.own .nx-blk-status.status-pending, .message.own .nx-blk-status.status-queued, .message.own .nx-blk-status.status-sending { color: rgba(255, 255, 255, 0.45); }
@@ -178,3 +180,7 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 #nexo-select-bar #nexo-react-strip.nx-react-strip::before { content: none; display: none; }
 #nexo-react-strip .mm-react { width: 44px; height: 44px; padding: 0; border: none; background: none; font-size: 24px; line-height: 1; cursor: pointer;
   display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
+
+/* 01-12 (dueño, captura): «Reintentar» legible sobre el degradado de la burbuja propia (antes cian sobre azul: no se leía) */
+.message.own .msg-retry, .message.own .nx-blk-retry { color: #fff; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.55); font-weight: 600; }
+.message:not(.own) .msg-retry { color: #00c8ff; background: rgba(0, 200, 255, 0.12); border: 1px solid rgba(0, 200, 255, 0.4); }

@@ -9,7 +9,8 @@
 //      las reacciones arriba; un toque marca otro (también una línea de un bloque: solo esa) → «2 seleccionados» con las acciones de
 //      varios y sin reacciones; desmarcar vuelve a 1; una reacción reacciona a ESE mensaje y cierra; destacar y eliminar varios;
 //      un eliminado solo ofrece «Eliminar para mí»; el gesto atrás y ✕ la cierran;
-//  V5  los textos nuevos en los 5 idiomas (es, it, en, pt, fr).
+//  V5  los textos nuevos en los 5 idiomas (es, it, en, pt, fr);
+//  V6  (01-12, captura del dueño) con «Reintentar» en varias líneas de un bloque: UNO solo al final que reintenta todas.
 // Imprime CHATVISTA {json}. Uso: node chatvista.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -156,6 +157,21 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
   r.V2_ok = r.V2_bloque === 'first,mid,last' && r.V2_respuesta_en_medio === 'solo,solo,solo' && r.V2_respuesta_reloj_atrasado === 'solo,solo,solo' && r.V2_ayer === 'first,last' && r.V2_medianoche === 'solo,solo' && r.V2_gap === 'solo' &&
     r.V2_foto === 'solo,solo,solo' && r.V2_recibidos === 'first,last' && r.V2_cita_reenvio === 'solo,solo' && r.V2_antes_de_eliminar === 'first,last' && r.V2_eliminado_dibujado && r.V2_eliminado === 'solo,solo' &&
     r.V2_palomitas_bloque === 'sent ✓' && r.V2_una_sola_marca && r.V2_css && r.V2_cada_linea_su_mensaje;
+  // ---- V6 (01-12, captura del dueño): «Reintentar» en varias líneas de un bloque = UNO solo al final que reintenta todas ----
+  {
+    const doc = A.win.document, pulsados = [];
+    ['cv_b1', 'cv_b2'].forEach((id) => { const m = bubble(A, id).querySelector('.msg-meta'); const b = doc.createElement('button'); b.className = 'msg-retry'; b.onclick = () => pulsados.push(id); m.appendChild(b); });
+    A.win.__nexoChatLayout();
+    const blk = $$(A, '#messages-container .nx-blk-retry');
+    r.V6_uno_al_final = blk.length === 1 && blk[0].closest('.message').dataset.msgId === 'cv_b3';
+    if (blk[0]) blk[0].click();
+    r.V6_reintenta_todas = pulsados.sort().join(',') === 'cv_b1,cv_b2';
+    ['cv_b1', 'cv_b2'].forEach((id) => { const b = bubble(A, id).querySelector('.msg-retry'); if (b) b.parentNode.removeChild(b); });
+    A.win.__nexoChatLayout();
+    r.V6_se_quita = $$(A, '#messages-container .nx-blk-retry').length === 0;
+    r.V6_css = /\.message\.nx-blk \.msg-meta > \.msg-retry \{ display: none/.test(css) && /\.message\.own \.msg-retry, \.message\.own \.nx-blk-retry \{ color: #fff/.test(css);
+    r.V6_ok = r.V6_uno_al_final && r.V6_reintenta_todas && r.V6_se_quita && r.V6_css;
+  }
   // En vivo: A manda 3 textos seguidos → un bloque; al final todos llegan y las palomitas del bloque suben con el más atrasado
   typeSend(A, 'vivo 1'); await sleep(300); typeSend(A, 'vivo 2'); await sleep(300); typeSend(A, 'vivo 3'); await sleep(300);
   const liveIds = () => $$(A, '#messages-container .message.own').filter((e) => /^vivo \d$/.test((e.querySelector('.msg-content') || {}).textContent || '')).map((e) => e.dataset.msgId);
@@ -237,5 +253,5 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
   r.avisos_layout = logs.filter((l) => /chat_layout/.test(l)).slice(0, 3);
-  fin(r.V1_ok && r.V2_ok && r.V2_vivo_ok && r.V3_ok && r.V4_ok && r.V5_idiomas && !r.errores.length && !r.avisos_layout.length);
+  fin(r.V1_ok && r.V2_ok && r.V6_ok && r.V2_vivo_ok && r.V3_ok && r.V4_ok && r.V5_idiomas && !r.errores.length && !r.avisos_layout.length);
 })().catch((e) => { console.log('CHATVISTA ' + JSON.stringify({ prueba: 'chatvista', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_chatvista.txt'), logs.join('\n')); process.exit(1); });

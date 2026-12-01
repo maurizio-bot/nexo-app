@@ -22,6 +22,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Videollamada de grupo con 4: cuatro cuadros iguales; con 5, cuatro cuadros y tú en pequeño.
 - Arreglado: mensajes que no se marcaban como entregados después de que un contacto cambió de clave.
 - Internet prestado por otro teléfono: elige mejor el servidor y llega más rápido.
+- Arreglado: los mensajes seguidos que se juntan en una burbuja ya no se deforman; si hay que reintentar, sale un solo «Reintentar» al final y se lee bien.
 </es-419>
 <!-- /APK -->
 
