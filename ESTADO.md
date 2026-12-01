@@ -29,7 +29,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   Deslizar para actualizar: a los sin camino UNA búsqueda y se les pide estados/foto al conectar (`estados.js`, refresco R2).
   De las 11: 6 pruebas adaptadas (ruta Jump pedida con `relay.discover` como al mandar; esperar ✓✓/corte; solo internet en
   gruposbuzon; margen del agrupado en resumestorm); MEDICIÓN pasa; `fotocalidad`/`estadovideo` fallan TAMBIÉN con NEXOCHAT en este
-  contenedor (el Chromium no abre los relés locales: entorno, no app; el CI de GitHub las mide). Siguiente: subir a NEXOCHAT.
+  contenedor (el Chromium no abre los relés locales: entorno, no app; el CI de GitHub las mide).
+  **SUBIDO a NEXOCHAT 01-12 21:03 México (commit 3642a87): revisar su CI (~22:30) y avisar al dueño con el n.º de APK y las 3 pruebas
+  (abrir con el otro al lado → sale cerca; Llamar sin internet → «Conectando…» y suena; texto y foto ✓✓).** Después, en la rama
+  `ccr-c7f86a7a-s78i6m` sin subir: Wi-Fi Direct relee el estado del Wi-Fi en cada cambio de red (`wifi_direct.js`, wdoff W6;
+  diagnóstico S24 3190: «Wi-Fi APAGADO» 40 min estando en Wi-Fi) → va en la próxima APK. Vigilar: relay.damus.io nos banea 10 min
+  tras la ráfaga al volver a la app (45 sobres de fondo + reintentos). Siguiente: internet §6.2–6.4, 6.6, 6.7 → Wi-Fi Direct.
 - **30-11 ~07:30 México (Opus): SUBIDO A NEXOCHAT (dueño: «sube la APK»).** Lleva pasos 2, 3 y 5 de Bluetooth, tormenta de repetidos
   RESUELTA (aceptación de «Agregar» antes que su kx; repetido solo si el enlace probó ser el contacto; `resumeciego.js` 4/4), regla «tras
   fallar la conexión, hasta verlo de nuevo» (`puente5` ~22 s), vídeo doble, lo chico primero, relés, foto de grupo grande, pista de
