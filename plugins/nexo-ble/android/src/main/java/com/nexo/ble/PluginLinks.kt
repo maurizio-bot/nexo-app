@@ -37,8 +37,11 @@ internal val LINK_EVENTS = setOf("onDeviceConnected", "onDeviceDisconnected", "o
 internal fun linkNow(): Long = SystemClock.elapsedRealtime()
 /** De ese reloj a la hora de pared, para lo que cruza a la app. La diferencia se toma UNA vez por proceso: así la misma hora de la
  *  máquina da siempre el mismo número (la app distingue una pérdida de otra por su hora). */
-private val linkWallOffset: Long by lazy { System.currentTimeMillis() - SystemClock.elapsedRealtime() }
-internal fun linkWall(t: Long): Long = if (t <= 0L) 0L else t + linkWallOffset
+// La diferencia entre la hora de pared y el reloj de la máquina se mide CADA vez (antes: una sola vez por proceso). PORQUÉ: diag. vivo
+// 01-12 11:43 (3196): «congelado … no se le llama hasta 5:08 a.m.» con el congelado aún en curso = la foto llegó a la app ~6–7 h
+// corrida. El servicio vive días; si nació con el reloj del teléfono mal (antes de la hora de red) o la hora cambió, TODAS las horas
+// de la foto (visto, listo desde, oído, perdido, pausa, congelado) llegaban corridas y la app las comparaba con su Date.now().
+internal fun linkWall(t: Long): Long = if (t <= 0L) 0L else t + (System.currentTimeMillis() - SystemClock.elapsedRealtime())
 
 /** Las tablas pueden haber cambiado: se mira enseguida, una sola vez aunque lo pidan varios seguidos. El margen deja que quien
  *  avisó termine de limpiar sus tablas (los avisos de Android llegan por otros hilos). */
