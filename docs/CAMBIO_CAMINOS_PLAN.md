@@ -17,3 +17,56 @@ Cada escalón = su prueba en `tests/sim`, su APK y una prueba corta del dueño. 
 | E4 | Llamada que cambia de camino sin cortarse: prepara en intermedio, cambia en malo (Bluetooth ↔ Wi-Fi ↔ internet; por internet, reconexión WebRTC) | la llamada sigue al alejarse | 8–10 % | alto |
 
 Total ≈ 33–43 % de una semana, unos 5–7 días de trabajo de Claude más las pruebas del dueño entre escalones (cada APK ~85 min de CI).
+
+**Decidido por el dueño (01-12 ~14:00 México): opción B** — E0, E1 y E2 ahora; E3 y E4 tras el reinicio del sáb 06-12.
+
+---
+
+## E0 — Diseño (01-12)
+
+### 1. Qué se mide en cada camino (por contacto) — lo que ya hay y lo que se añade en E1
+| Camino | Señal | Hoy | E1 |
+|---|---|---|---|
+| Bluetooth | RSSI con el enlace abierto | se LEE cada 10 s (`PluginGatt.kt` `startKeepAlive` → `readRemoteRssi`) pero el valor se TIRA (no hay `onReadRemoteRssi`); solo hay el RSSI del escaneo (`LinkFsm` `c.rssi`), que con enlace abierto casi no se actualiza | guardar el RSSI del enlace en `LinkFsm` (media móvil α 0,3 + pendiente en dB/10 s) y sacarlo en la foto de enlaces |
+| Bluetooth | ida y vuelta del `lp` | mediana de 5 (`LinkFsm` `rtts`, `rttMs` en la foto); el `lp` solo sale con el enlace callado 15 s | además, ida y vuelta de los acuses de bloque `ba` con tráfico (app, `ble_ack.js`) |
+| Bluetooth | pérdida | no se cuenta | % de bloques con NACK `n` o reescritos en los últimos 60 s |
+| Bluetooth | silencio | `lp` sin respuesta ×2 = medio muerto | igual + «callado con algo pendiente» |
+| Wi-Fi local | ida y vuelta del latido + tiempo sin oír nada | sí (`LanHub` `rtt` EWMA, `quality()` → `nx, rtt, idle`) | leerlo cada 5 s en la app (ya está expuesto) |
+| Internet (relés) | tiempo al OK del relé | sí por relé (`reles_puntos.js` `tOk`) | por contacto: el mejor relé donde el otro lee + tiempo a ✓✓ |
+| Internet directo (WebRTC, llamadas) | rtt, paquetes perdidos, jitter | no | `getStats()` cada 2 s durante la llamada |
+| Wi-Fi Direct | montaje y velocidad | sí (`usage_stats` `usageRecentConnect`/`usageNoteSpeed`) | igual |
+| Llamada (cualquier camino) | hueco sin recibir audio | sí (`calls.js` `lastRx`, «Reconectando…» a 4 s) | igual, como señal de rango |
+
+Diagnóstico: línea `[CALIDAD] nx carril rango señales` en cada cambio de rango y un resumen por minuto con enlace abierto.
+
+### 2. Rangos (valores de PARTIDA; se afinan con los datos de E1 antes de E2)
+| Camino | Bueno | Intermedio | Malo |
+|---|---|---|---|
+| Bluetooth | RSSI ≥ −80, `lp`/`ba` ≤ 1,5 s, pérdida < 10 % | RSSI −80…−90 o cayendo > 3 dB/10 s, ida y vuelta 1,5–4 s, pérdida 10–40 % | RSSI < −92, 1 `lp` sin respuesta, > 8 s callado con algo pendiente o pérdida > 40 % |
+| Wi-Fi local | rtt < 300 ms y oído en el último latido | rtt 0,3–1,5 s o 1 latido sin oír | 2 latidos sin oír (el margen de hoy) |
+| Internet | OK del relé < 2 s | 2–8 s o el relé del otro castigado | ningún OK en 15 s o sin red |
+| Llamada | hueco < 1,5 s; WebRTC pérdida < 5 % | hueco 1,5–4 s; pérdida 5–15 % | hueco > 4 s (hoy «Reconectando…») |
+Anti-brincos (contrato B.3): 3 lecturas seguidas para BAJAR de rango y 8 para SUBIR; el rango es por (contacto, camino).
+PORQUÉ de la pendiente del RSSI: es lo que deja «verlo venir» (alejarse) antes de que el enlace se caiga, que es lo que pidió el dueño.
+
+### 3. Aviso entre los dos teléfonos (E2)
+- Mensaje de control `q` por el camino que aún va (y copia por internet si lo hay): `{c: carril, r: 'b'|'i'|'m', alt: [caminos que
+  YO tengo ahora: lan, net, p2p, wd, gw, jump]}`, firmado como el `lp`. Se manda al cambiar de rango (tras la histéresis), no periódico.
+- El otro contesta con su `q` (sus rangos y sus `alt`). Los dos calculan la MISMA alternativa con `elegir()` sobre los hechos de los
+  dos; si empatan, decide el NEXO ID menor (la regla de la llamada de grupo).
+- Sin alternativa: aviso a los dos de la mala conexión (ver la pregunta al dueño, abajo).
+- E2 vive en la app (avisa con la app abierta y en llamada); el gemelo en Kotlin para la app dormida va con E3.
+
+### 4. Preparar (E3, solo diseño aquí) — coste de cada alternativa
+Wi-Fi local: comprobación cifrada (barata). Internet: abrir el relé donde el otro lee + saludo (barato, datos). Directo WebRTC: abrirlo
+en la llamada al pasar a intermedio. Bluetooth: marcar (radio, 2–10 s). Wi-Fi Direct: montar el grupo TUMBA el Wi-Fi normal → solo sin
+Wi-Fi ni internet útil y con batería > 30 % (E8). Puente: `rq` (barato).
+
+### 5. Dónde vive y cómo se prueba
+`src/core/ruta/calidad.js` PURO (señales → rango con histéresis; sin reloj ni red), vectores JSON para el gemelo Kotlin de E3.
+Pruebas: `tests/sim/calidad.js` (rangos, histéresis, pendiente) y, en E2, un escenario de `tests/sim/mundo` «alejarse» (RSSI que baja
+→ intermedio → `q` al otro → los dos eligen la misma alternativa).
+
+### 6. Pregunta para el dueño (visual, suya)
+Dónde se ve el aviso de mala conexión. Propuesta: una línea discreta bajo el nombre en la cabecera del chat («Señal débil · preparando
+otro camino» / «Señal débil · sin otro camino») y, en llamada, la misma frase junto a «Reconectando…»; nada en la lista de chats.
