@@ -11,6 +11,31 @@
  */
 var KEY = 'nexo_cuadre', OPEN_MAX = 300, OPEN_DAYS = 3, OLD_MS = 30 * 60 * 1000, LOST_EV = 5;
 var _s = null, _fileIds = new Set(), _sentIds = new Set(), _dirty = false;
+var FX_MAX = 15, FX_STUCK_MS = 10 * 60 * 1000, _ctx = { nxOf: null, via: null };
+/** diag_state da cómo saber a quién va un id y por dónde se llega ahora a un contacto (sin importar ble_interface aquí). */
+export function cuadreSetCtx(nxOf, via) { _ctx.nxOf = nxOf; _ctx.via = via; }
+function _ctxNx(id) { try { return _ctx.nxOf ? String(_ctx.nxOf(id) || '') : ''; } catch (e) { return ''; } }
+function _ctxVia(nx) { try { return nx && _ctx.via ? String(_ctx.via(nx) || '?') : '?'; } catch (e) { return '?'; } }
+// Archivos (plan §3): cada envío con su camino al empezar y al terminar, reanudaciones, fallos y si quedó a medias
+function _fx(id, create) {
+  var s = _today(); s.fx = s.fx || [];
+  for (var i = 0; i < s.fx.length; i++) if (s.fx[i].id === id) return s.fx[i];
+  if (!create) return null;
+  var o = s.open[id], nx = (o && o[0]) || _ctxNx(id), r = { id: id, nx: nx, t0: Date.now(), v0: _ctxVia(nx), st: 'sending', fails: 0, res: 0, pct: 0 };
+  s.fx.push(r); if (s.fx.length > FX_MAX) s.fx.shift();
+  return r;
+}
+function _fxEvent(id, status, pct) {
+  var r = _fx(id, status === 'sending');
+  if (!r) return;
+  if (!r.nx) r.nx = _ctxNx(id);
+  if (typeof pct === 'number' && pct > r.pct) r.pct = pct;
+  if (status === 'failed') { if (r.st !== 'failed') r.fails++; r.st = 'failed'; }
+  else if (status === 'sending') { if (r.st === 'failed') r.res++; if (r.st !== 'delivered' && r.st !== 'read') r.st = 'sending'; }
+  else if ((status === 'delivered' || status === 'read' || status === 'sent') && !r.t1) { r.t1 = Date.now(); r.v1 = _ctxVia(r.nx); r.st = status; }
+  else return;
+  _save();
+}
 
 function _dayKey(ms) { var d = new Date(ms); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function _hhmm(ts) { var d = new Date(ts); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
@@ -49,13 +74,14 @@ export function cuadreSent(nx, id, via) {
   if (f) r.tf++; else r.tt++;
   var v = via || '?'; r.vo[v] = (r.vo[v] || 0) + 1;
   s.open[id] = [nx, Date.now(), f, 0];
+  var fr = _fx(id, false); if (fr && !fr.nx) { fr.nx = nx; if (fr.v0 === '?') fr.v0 = via || '?'; } // el progreso del archivo llegó antes
   var ks = Object.keys(s.open); if (ks.length > OPEN_MAX) delete s.open[ks[0]];
   _save();
 }
 /** Cambio de estado de un mensaje propio: ✓✓/leído cierra; «failed» lo marca fallido (si después llega, se cierra igual). */
 export function cuadreStatus(id, status) {
   var s = _today(), o = s.open[id]; if (!o) return;
-  if (status === 'delivered' || status === 'read') { delete s.open[id]; _row(o[0]).ok++; _save(); }
+  if (status === 'delivered' || status === 'read') { delete s.open[id]; _row(o[0]).ok++; if (o[2]) _fxEvent(id, 'delivered'); _save(); }
   else if (status === 'failed') { o[3] = 1; _save(); }
   else if (o[3] && (status === 'sending' || status === 'sent')) { o[3] = 0; _save(); }
 }
@@ -118,6 +144,21 @@ export function cuadreLines(name) {
   return { lines: lines, bad: bad };
 }
 
+/** Líneas de los archivos de hoy (los últimos FX_MAX), lo atascado primero. */
+export function cuadreFileLines(name) {
+  var s = _today(), now = Date.now(), dur = function(ms) { var sg = Math.round(ms / 1000); return sg < 120 ? sg + ' s' : Math.round(sg / 60) + ' min'; };
+  return (s.fx || []).map(function(r) {
+    if (!r.nx) r.nx = (s.open[r.id] && s.open[r.id][0]) || _ctxNx(r.id);
+    var v0 = _VIA[r.v0] || r.v0, x = [_hhmm(r.t0) + ' por ' + v0];
+    var stuck = !r.t1 && now - r.t0 > FX_STUCK_MS;
+    if (r.t1) { var v1 = _VIA[r.v1] || r.v1; x.push((r.st === 'sent' ? '✓ en el buzón/puente ' : '✓✓ ') + _hhmm(r.t1) + ' (' + dur(r.t1 - r.t0) + ')' + (r.v1 && r.v1 !== r.v0 ? ' · CAMBIÓ de camino → ' + v1 : '')); }
+    else x.push((stuck ? 'A MEDIAS ⚠ ' : 'en curso ') + (r.pct || 0) + ' % hace ' + dur(now - r.t0) + (r.st === 'failed' ? ' (fallado)' : ''));
+    if (r.res) x.push(r.res + ' reanudación' + (r.res > 1 ? 'es' : ''));
+    if (r.fails) x.push(r.fails + ' fallo' + (r.fails > 1 ? 's' : ''));
+    return { k: stuck ? 0 : r.t1 ? 2 : 1, t: '  ' + String(r.id).slice(-8) + ' → ' + (name ? name(r.nx) : r.nx || '?') + ': ' + x.join(' · ') }; // i18n-ok: texto del diagnóstico
+  }).sort(function(a, b) { return a.k - b.k; }).map(function(o) { return o.t; });
+}
+
 /**
  * Categoría sugerida del diagnóstico (plan §7) para diag_stats.js: «app» si hay pérdida, fallido o pendiente viejo con camino;
  * «version_vieja» / «externa» / «ajuste» las pone el que llama (autodiag) según el síntoma. Aquí solo la parte del cuadre.
@@ -132,6 +173,7 @@ export function cuadreInit() {
   window.addEventListener('nexo:ble:fileProgress', function(e) {
     var d = e && e.detail; if (!d || d.direction !== 'out' || !d.fileId) return;
     cuadreMarkFile(String(d.fileId));
+    _fxEvent(String(d.fileId), d.status, d.percent);
     if (d.status === 'delivered') cuadreStatus(String(d.fileId), 'delivered');
   });
 }

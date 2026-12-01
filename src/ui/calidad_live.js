@@ -38,6 +38,7 @@ export function CalidadLive(ble) {
 CalidadLive.prototype._anotar = function(nx, carril, s, now) {
   var r = this.c.anotar(nx, carril, s, now);
   if (r.cambio) {
+    this._nCambios = this._nCambios || {}; this._nCambios[nx] = (this._nCambios[nx] || 0) + 1; // 01-12: para el diagnóstico de transporte
     console.log('[CALIDAD] ' + nx + ' ' + carril + ' ' + (r.de || '?') + '→' + r.rango + ' (' + _fmt(carril, s) + ')');
     if (AVISA[carril]) this._avisar(nx, carril, r.rango, now, false);
     this._recalc(nx);
@@ -117,6 +118,26 @@ CalidadLive.prototype.aviso = function(nx) {
   var e = this.peer && this.peer.get(nx), suyas = e && Date.now() - e.at < CQ_VIGENTE_MS ? e.alt : null;
   var mias = this.misCaminos(nx).filter(function(c) { var r = self.rangoDe(nx, c); return r !== 'm' && r !== 'i'; });
   return { carril: malo.c, alt: alternativa(mias, suyas, malo.c) };
+};
+// 01-12 (diagnóstico de TRANSPORTE, plan §4): por contacto, el rango de cada camino medido (el mío / el que me dijo él), la
+// alternativa que ya está preparada si hace falta y cuántas veces cambió de rango en esta sesión. name(nx) → «…1234 (Nombre)».
+var _RW = { b: 'bueno', i: 'intermedio', m: 'MALO' };
+CalidadLive.prototype.diagLineas = function(name) {
+  var self = this, nxs = {}, out = [];
+  try { this.c.m.forEach(function(v, k) { var nx = String(k).split('|')[0]; if (/^nx[0-9a-z]{8}$/.test(nx)) nxs[nx] = 1; }); } catch (e) {}
+  if (this.peer) this.peer.forEach(function(v, nx) { nxs[nx] = 1; });
+  Object.keys(nxs).slice(0, 30).forEach(function(nx) {
+    var cs = [], e = self.peer && self.peer.get(nx);
+    ['ble', 'lan', 'p2p', 'net'].forEach(function(c) {
+      var mio = self.c.rango(nx, c), suyo = e && e.r[c] && Date.now() - e.r[c].at < CQ_VIGENTE_MS ? e.r[c].r : null;
+      if (mio || suyo) cs.push(c + '=' + (_RW[peor(mio, suyo)] || '?') + (suyo && suyo !== mio ? ' (yo ' + (_RW[mio] || '—') + ', él ' + _RW[suyo] + ')' : ''));
+    });
+    if (!cs.length) return;
+    var a = null; try { a = self.aviso(nx); } catch (e2) {}
+    out.push('  ≈ ' + (name ? name(nx) : nx) + ': ' + cs.join(', ') + (a ? ' · ⚠ sin camino bueno: alternativa ' + (a.alt || 'NINGUNA') : '') +
+      ' · cambios de rango ' + ((self._nCambios && self._nCambios[nx]) || 0)); // i18n-ok: texto del diagnóstico
+  });
+  return out;
 };
 CalidadLive.prototype._recalc = function(nx) {
   this._av = this._av || {};

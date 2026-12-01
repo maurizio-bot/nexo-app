@@ -15,7 +15,7 @@ import { _msgContactMap } from './chat_state.js'; // COLA 35: a quién va cada m
 import { exitsInit, exitsLines } from './diag_exits.js'; // 3120: cierres de la app
 import { baseLines } from './ble_base.js';
 import { thermalWord } from './call_power.js'; // 3256: temperatura y estado térmico
-import { cuadreInit, cuadreSent, cuadreStatus, cuadreLines } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
+import { cuadreInit, cuadreSent, cuadreStatus, cuadreLines, cuadreFileLines, cuadreSetCtx } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
 
 var TRACE_MAX = 40;              // mensajes con línea de tiempo (los más recientes)
 var SLOW_MS = 2 * 60 * 1000;     // «entrega lenta»: más de 2 min con camino
@@ -140,7 +140,7 @@ var _inited = false;
 export function diagStateInit() {
   if (_inited || typeof window === 'undefined') return;
   _inited = true;
-  try { cuadreInit(); } catch (e) {} // 01-12: cuadre de transporte (antes que el primer estado)
+  try { cuadreInit(); cuadreSetCtx(function(id) { return _nxOfMsg(_bi(), id); }, function(nx) { var b = _bi(); return b && typeof b.linkOf === 'function' ? b.linkOf(nx) : '?'; }); } catch (e) {} // 01-12: cuadre de transporte (antes que el primer estado)
   window.addEventListener('nexo:ble:ackStatus', _onStatus);
   if (typeof document !== 'undefined') {
     _hidden = document.visibilityState === 'hidden';
@@ -249,6 +249,10 @@ export function diagStateText() {
     var cq = cuadreLines(function(nx) { return /^gr/.test(nx) ? _destOf(nx) : _tail(nx) + _nameOf(nx); });
     out.push('CUADRE DE HOY ' + (cq.lines.length ? (cq.bad ? '(⚠ hay algo que no cuadra)' : '(todo cuadra)') : '(sin mensajes hoy)') + ':'); // i18n-ok: texto del diagnóstico
     out = out.concat(cq.lines);
+    var fl = cuadreFileLines(function(nx) { return /^gr/.test(nx) ? _destOf(nx) : _tail(nx) + _nameOf(nx); });
+    if (fl.length) { out.push('Archivos de hoy (camino al empezar → al terminar):'); out = out.concat(fl); } // i18n-ok: texto del diagnóstico
+    var ql = bi && bi.calidad && typeof bi.calidad.diagLineas === 'function' ? bi.calidad.diagLineas(function(nx) { return _tail(nx) + _nameOf(nx); }) : [];
+    if (ql.length) { out.push('Calidad de los caminos (bueno/intermedio/MALO; el peor entre el mío y el suyo):'); out = out.concat(ql); } // i18n-ok: texto del diagnóstico
   } catch (e) {}
   if (bi) {
     var rows = []; try { rows = _contactRows(bi); } catch (e) {}

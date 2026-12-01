@@ -43,9 +43,11 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   S4 sin tope de 2000; tampoco recupera lo MÍO que perdí yo (el otro lo tiene como recibido). Siguiente: **E3**.
   NOVEDADES: al pasar el bloque de la 3202 al historial, poner en el nuevo «Los chats se sincronizan: si a ti o al otro le falta un
   mensaje, al entrar al chat vuelve y queda en su lugar.»
-- **PEDIDO DEL DUEÑO 01-12 ~16:40: diagnóstico enfocado en TRANSPORTE** (conexión, envío/recibo de mensajes y archivos, cambio de
-  camino): plan en `docs/DIAG_TRANSPORTE_PLAN.md` (~6–10 %). **DECIDIDO (dueño 01-12 ~16:50): primero esto, después el E3.**
-  La sesión nueva empieza por aquí (antes: revisar el CI 3202, run 46752853627).
+- **DIAGNÓSTICO DE TRANSPORTE HECHO en lo principal (01-12 ~17:00, NEXOCHAT con [skip ci], va en la próxima APK):** cuadre de hoy
+  por contacto, pérdidas comprobadas por S1 (síntoma `perdido_recuperado`), archivos de hoy, calidad de los caminos, sin disparar
+  por contactos con build vieja. Detalle y lo que FALTA (§5 resto, §6): `docs/DIAG_TRANSPORTE_PLAN.md` «Hecho». También: i18n-ok
+  en 4 textos de diagnóstico (uno venía de la 3202: `i18n_audit` daba 26 > 25 → si el CI 3202 falla por eso, ya está arreglado).
+  `pongclave.js` B_hueco_largo_con_tope falla también sin estos cambios (no investigado). **Siguiente: E3.**
 - **En la 3202:** (1) «Eliminar» en el menú de un contacto ahora PREGUNTA antes (antes borraba al
   primer toque y se pierde la clave); (2) el diagnóstico muestra «Lista de contactos al arrancar» y «Contactos quitados (cuándo, por qué,
   cuántos quedan)» (`vault_contacts.js` `vaultRemovedLog`; prueba `readd.js`); (3) copia aparte de la última lista no vacía y recuperación sola si al arrancar sale vacía sin borrado del usuario (`contactoscopia.js`). Origen: Katy (HONOR, nx126df3f4)

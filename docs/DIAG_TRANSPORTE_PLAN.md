@@ -28,3 +28,19 @@ perdió, se repitió, tardó o cambió mal de camino, sin leer 40 KB de registro
    del síntoma (no «lo último» a ciegas).
 7. **Categoría sugerida** en la cabecera (versión vieja / externa / ajuste / app) para `diag_stats.js`.
 Aparte (arreglo, no diagnóstico): estado de grupo dos veces seguidas y la foto del grupo en cada envío (group_admin._pushState).
+
+## Hecho (01-12 ~17:00, va en la próxima APK; `src/ui/diag_cuadre.js`)
+- §1 **CUADRE DE HOY** arriba del diagnóstico (filas «  ⇄ …1234 (Nombre): salieron · ✓✓ · pendientes (el más viejo) · FALLIDOS ·
+  llegaron · repetidos descartados · por camino (salida/llegada) · PERDIDOS comprobados · me faltaban»), lo que no cuadra con ⚠ y
+  primero. Se guarda en localStorage por día; lo abierto (sin ✓✓) se arrastra 3 días. Ganchos: `diag_state._onStatus` (salida y
+  estados), `ble_receive` (llegada y repetido), `nexo:ble:fileProgress` (archivo).
+- §2 **Pérdidas comprobadas** (S1, `ble_sync._syncApply`): míos con ✓✓ que el otro ya no tenía → «PERDIDOS» + síntoma
+  `perdido_recuperado` (lo dispara el autor, una vez por pérdida). Prueba: `sincro.js` (2b).
+- §3 **Archivos de hoy**: id → contacto: hora y camino al empezar, ✓✓ (duración) y camino al terminar («CAMBIÓ de camino»),
+  reanudaciones, fallos, «A MEDIAS ⚠» si lleva > 10 min. Prueba: `bigsend.js` (F_*).
+- §4 **Calidad de los caminos** (`calidad_live.diagLineas`, filas «  ≈ »): rango de cada camino (el peor del mío y el suyo, con los
+  dos si difieren), «⚠ sin camino bueno: alternativa X / NINGUNA», cambios de rango. El «cambio hecho y si llegó» llega con el E3.
+- §5 parcial: un síntoma que nombra a un contacto con build MÁS VIEJA que la mía no se manda (`contacto_viejo`; `diagviejo.js` V4).
+- §7 parcial: la cabecera del automático dice «cuadre: todo cuadra / ⚠ algo no cuadra».
+- **FALTA:** §5 resto (repetido recibido / archivo atascado / cambio que no entregó como síntomas; causas externas y ajuste del
+  teléfono una sola vez), §6 (recorte por relevancia del registro crudo), y el arreglo aparte del estado de grupo dos veces.
