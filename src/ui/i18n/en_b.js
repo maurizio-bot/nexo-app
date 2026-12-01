@@ -396,4 +396,6 @@ export default {
   lv_unarchive: "Unarchive",
   lv_box: "Archived",
   lv_box_title: "Archived · no alerts. Tap the box to go back",
+  lv_swipe: "Remove from list",
+  lv_swipe_go: "Release to remove",
 };

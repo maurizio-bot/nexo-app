@@ -128,6 +128,19 @@ export function archiveWithUndo(id) {
 }
 
 // ---------- Deslizar la fila de izquierda a derecha = quitar de la lista ----------
+// Lo que queda al descubierto detrás de la fila: ojo tachado + «Quitar de la lista» («Suelta para quitar» al pasar el punto). No dice
+// «Eliminar»: no se borra nada (vuelve con el próximo mensaje)
+function _reveal(row) {
+  var p = row.parentNode; if (!p) return null;
+  if (getComputedStyle(p).position === 'static') p.style.position = 'relative';
+  var rv = document.createElement('div');
+  rv.className = 'nx-lv-reveal'; rv.setAttribute('aria-hidden', 'true');
+  rv.style.top = row.offsetTop + 'px'; rv.style.left = row.offsetLeft + 'px'; rv.style.width = row.offsetWidth + 'px'; rv.style.height = row.offsetHeight + 'px';
+  rv.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A9.8 9.8 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.1 3.9M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.2-.9"/></svg><span></span>';
+  rv.lastChild.textContent = t('lv_swipe', 'Quitar de la lista');
+  p.insertBefore(rv, row);
+  return rv;
+}
 export function attachRowSwipe(row, id) {
   if (!row || _view) return; // en la vista de archivados no se quita nada
   var g = null;
@@ -146,16 +159,20 @@ export function attachRowSwipe(row, id) {
       if (Math.abs(dx) < SWIPE_SLOP && Math.abs(dy) < SWIPE_SLOP) return;
       if (Math.abs(dy) >= Math.abs(dx) || dx < 0) { g = null; return; } // lo vertical es la lista; hacia la izquierda, los Estados
       g.on = true; row.classList.add('nx-lv-drag');
+      g.rv = _reveal(row); // dueño 01-12: lo que se descubre detrás dice qué va a pasar
     }
     g.dx = Math.max(0, dx);
     row.style.transform = 'translateX(' + g.dx + 'px)';
-    row.classList.toggle('nx-lv-pass', g.dx >= g.W * SWIPE_MIN);
+    var pass = g.dx >= g.W * SWIPE_MIN;
+    row.classList.toggle('nx-lv-pass', pass);
+    if (g.rv && g.rv._pass !== pass) { g.rv._pass = pass; g.rv.classList.toggle('nx-lv-pass', pass); g.rv.lastChild.textContent = pass ? t('lv_swipe_go', 'Suelta para quitar') : t('lv_swipe', 'Quitar de la lista'); }
     if (e.cancelable) e.preventDefault();
   }, { passive: false });
   var end = function() {
     var st = g; g = null;
     if (!st || !st.on) return;
     row.classList.remove('nx-lv-drag', 'nx-lv-pass');
+    if (st.rv) { var rv = st.rv; setTimeout(function() { try { rv.remove(); } catch (e) {} }, 200); }
     if (st.dx >= st.W * SWIPE_MIN) {
       row.style.transition = 'transform .18s ease-out, opacity .18s'; row.style.transform = 'translateX(' + st.W + 'px)'; row.style.opacity = '0';
       setTimeout(function() { hideRow(id); _undoBar(t('lv_hidden', 'Quitado hasta el próximo mensaje'), function() { unhideRow(id); }); }, 180);

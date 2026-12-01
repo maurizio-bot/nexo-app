@@ -34,6 +34,23 @@ const { importSrc } = require('./srcmod');
   r.L3_vista_se_cierra_sin_archivados = lv.archivedView() === false;
   mute.setMuted('nx0000000c', 0); lv.setArchived('nx0000000c', true); lv.setArchived('nx0000000c', false);
   r.L2_respeta_silencio_previo = mute.isMuted('nx0000000c');
+  // L5 (dueño 01-12): al deslizar, lo que se descubre detrás dice «Quitar de la lista» y, pasado el punto, «Suelta para quitar»
+  {
+    const { JSDOM } = require('jsdom');
+    const dom = new JSDOM('<div id="l"><div class="ble-contact-row" id="r"></div></div>');
+    global.document = dom.window.document; global.getComputedStyle = dom.window.getComputedStyle; global.innerWidth = 360;
+    const row = document.getElementById('r');
+    Object.defineProperty(row, 'offsetWidth', { value: 360 });
+    lv.attachRowSwipe(row, 'nx0000000d');
+    const tev = (type, x) => { const e = new dom.window.Event(type, { bubbles: true, cancelable: true }); e.touches = x == null ? [] : [{ clientX: x, clientY: 100 }]; row.dispatchEvent(e); };
+    tev('touchstart', 60); tev('touchmove', 100);
+    const { t } = await importSrc('ui/i18n.js');
+    const rv = document.querySelector('.nx-lv-reveal');
+    r.L5_texto = !!rv && rv.textContent === t('lv_swipe', 'Quitar de la lista') && !/limin/i.test(rv.textContent);
+    tev('touchmove', 250);
+    r.L5_suelta = !!rv && rv.textContent === t('lv_swipe_go', 'Suelta para quitar') && rv.classList.contains('nx-lv-pass');
+    tev('touchend');
+  }
   const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLA';
   console.log('LISTAVISTA ' + JSON.stringify(r));

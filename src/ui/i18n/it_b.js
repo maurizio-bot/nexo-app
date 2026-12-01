@@ -396,4 +396,6 @@ export default {
   lv_unarchive: "Ripristina",
   lv_box: "Archiviati",
   lv_box_title: "Archiviati · senza avvisi. Tocca la scatola per tornare",
+  lv_swipe: "Togli dalla lista",
+  lv_swipe_go: "Rilascia per togliere",
 };

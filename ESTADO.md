@@ -21,6 +21,9 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~10:55 México:** dueño probó la lista nueva en 3196 («funciona todo bien»). Añadido SIN subir (`[skip ci]`): al deslizar una
+  fila se descubre detrás «Quitar de la lista» (ojo tachado) y «Suelta para quitar» al pasar el punto (`contacts_listview.js` `_reveal`,
+  `listavista.js` L5). NOVEDADES de la próxima APK: reemplazar el bloque (aún tiene lo de la 3196) con esto.
 - **01-12 ~07:55 México (Opus) — EMPEZAR AQUÍ.** CI de 8ee89d1 (3195) FALLÓ en una sola prueba, `readbt.js` (intermitente, 3 de 5
   aquí): desde el escalón 3 un «leído» apuntado no es motivo para buscar al otro y, si el único reintento de reconexión cae con la
   radio aún cortada, nadie vuelve a mirar (§3, a propósito). La prueba suponía la regla vieja: ahora mira otra vez cada 6 s (= volver a

@@ -113,8 +113,10 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 #nexo-archive-btn .nx-cs-boxn { position: absolute; top: -3px; right: -4px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
   background: var(--nx-grad); color: #fff; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; }
 #nx-lv-head { color: var(--nx-muted); font-size: 13px; text-align: center; padding: 6px 16px 10px; }
-.ble-contact-row.nx-lv-drag { transition: none; background: var(--nx-surface); }
-.ble-contact-row.nx-lv-pass { opacity: 0.55; }
+.ble-contact-row.nx-lv-drag { transition: none; background: var(--nx-surface); position: relative; z-index: 1; }
+.nx-lv-reveal { position: absolute; z-index: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding-left: 20px; border-radius: 14px;
+  background: rgba(120, 130, 160, 0.22); color: var(--nx-muted); font-size: 14px; font-weight: 600; pointer-events: none; transition: background .15s, color .15s; }
+.nx-lv-reveal.nx-lv-pass { background: rgba(0, 200, 255, 0.22); color: #fff; }
 #nx-lv-undo { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 2147483000; display: flex;
   align-items: center; gap: 14px; max-width: 92vw; padding: 10px 10px 10px 16px; border-radius: 14px; background: rgba(28, 32, 48, 0.97); color: #fff;
   font-size: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }

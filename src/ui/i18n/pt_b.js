@@ -396,4 +396,6 @@ export default {
   lv_unarchive: "Desarquivar",
   lv_box: "Arquivados",
   lv_box_title: "Arquivados · sem avisos. Toque na caixa para voltar",
+  lv_swipe: "Tirar da lista",
+  lv_swipe_go: "Solte para tirar",
 };
