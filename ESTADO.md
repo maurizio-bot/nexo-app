@@ -22,9 +22,9 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **Último publicado:** APK 3197 (01-12 ~13:00). **APK nueva** (push 01-12 ~13:30; se canceló la 3198 a los 15 min para meter el E1):
-  hora de enlaces, videollamada en cuadros, ✓✓ con clave pendiente, relé del puente (NOVEDADES escritas) + E1 (solo diagnóstico).
-  Revisar su CI ~15:00. `PluginGatt.kt` (`onReadRemoteRssi`) solo lo compila el CI.
+- **Último publicado:** APK 3197 (01-12 ~13:00). **APK 3200** (663a017; se cancelaron 3198 y 3199 para meter más): hora de enlaces,
+  videollamada en cuadros, ✓✓ con clave pendiente, relé del puente, burbujas juntas con un solo «Reintentar» (captura del dueño) + E1
+  (solo diagnóstico). NOVEDADES escritas. Revisar su CI ~15:05 México (run 46727661934). `PluginGatt.kt` solo lo compila el CI.
 - **EN CURSO: cambio de caminos por calidad, opción B del dueño** (`docs/CAMBIO_CAMINOS_PLAN.md`): E0 y E1 HECHOS (líneas `[CALIDAD]`
   en el diagnóstico). Siguiente: E1b (internet por contacto, pérdida BT) y E2 (aviso `q` al otro + aviso visual: pregunta al dueño en
   §6 del plan). Con los diagnósticos de E1, afinar los umbrales de partida (§2). E3/E4 tras el reinicio del sáb 06-12.
