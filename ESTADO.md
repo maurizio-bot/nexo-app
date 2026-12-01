@@ -30,6 +30,13 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   gcbotones ✓. (3) Pendiente del dueño: ECO al hablar desde el vivo en grupo (Samsung+vivo+tablet). No hay reenvío en la malla →
   lo devuelve el altavoz de OTRO teléfono (Samsung o tablet) que no cancela la voz del vivo; se le pidió probar vivo↔Samsung y
   vivo↔tablet de a dos + diagnósticos de los tres. Lo grande sigue tras el reinicio del sáb 06-12.
+  (4) Diags 12:09–12:11 (prueba Jump S24 solo BT → vivo → tablet solo Wi-Fi): no había camino (el vivo sin «reconectar
+  automáticamente» quedó fuera de la red; el dueño ya lo activó y repite la prueba). FALLO DE LA APP arreglado (`[skip ci]`): con una
+  clave NUEVA pendiente, las ✓✓, el «sr» y la prueba de enlace (claves del nativo) iban SIN firma → el otro las rechazaba (reenvío sin
+  fin 20 min, «no te tiene como contacto», «no probó ser de ese contacto», accept de llamada de grupo sin ACK). Ahora se firma y se
+  comprueba con la ACEPTADA (5A); `impostor.js` lo reproduce (B_real_ve_entregado_con_pendiente_s); e2e/move/ackarranque/hearsay/
+  ackforge/lostme ✓. Sin confirmar que el vivo tenía clave pendiente de la tablet (su diag llegó cortado), pero es la única causa que
+  explica las dos firmas fallidas a la vez.
 - **01-12 ~11:30 México (Opus) — EMPEZAR AQUÍ.** Hecha la cola barata y subida UNA APK (push a NEXOCHAT sin `[skip ci]`; revisar su CI
   ~12:55): (1) Wi-Fi Direct elige por el montaje MEDIDO hoy (`usageRecentConnect`, `wdSlowSetup`; sin medida queda el mínimo de 100 KB;
   `wdplan.js` S); (2) acuse `wk` de la oferta: sin acuse en 8 s se sigue por otro camino (antes 25 s a ciegas; `wdoff.js` W6);
