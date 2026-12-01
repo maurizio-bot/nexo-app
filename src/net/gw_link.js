@@ -338,7 +338,8 @@ export class GwLink {
     var used = new Set(); this.bridges.forEach(function(b) { used.add(b.url); });
     this.offers.forEach(function(o, nx) {
       if (self.bridges.size >= GW_MAX || self.bridges.has(nx) || !nb.has(nx) || now - o.at > GW_OFFER_TTL_MS || !o.urls.length) return;
-      var url = o.urls.find(function(u) { return !used.has(u); }) || o.urls[self.bridges.size % o.urls.length];
+      var ok = self._goodUrls(o.urls);
+      var url = ok.find(function(u) { return !used.has(u); }) || ok[self.bridges.size % ok.length];
       used.add(url);
       self._use(nx, nb.get(nx), url);
     });
@@ -474,6 +475,19 @@ export class GwLink {
     if (!this.bridges.has(from) && this.bridges.size < GW_MAX && !this._realOpen()) this.tick();
   }
 
+  // 01-12 (diag. S24 12:22 sin Wi-Fi, por el puente del vivo): el relé del puente se elegía en el orden en que el otro los ofrece, sin mirar
+  // lo que YO sé de cada uno: primero relay.damus.io (me tenía castigado) y, al caerse el bueno, offchain.pub (en pausa por su política:
+  // no publica lo mío ni lo de mis contactos) → 2 min sin recibir nada de la tablet. Ahora: fuera los que tengo en pausa para publicar
+  // (si quedan otros) y el resto por sus puntos, como los relés propios.
+  _goodUrls(urls) {
+    var net = this.net, now = Date.now(), list = (urls || []).slice();
+    if (!net) return list;
+    var ok = list.filter(function(u) { var r = net.relays && net.relays.get(u); return !(r && typeof net.relayCooling === 'function' && net.relayCooling(r, now)); });
+    if (!ok.length) ok = list;
+    try { if (typeof net._ordenReles === 'function') ok = net._ordenReles(ok); } catch (e) {}
+    return ok;
+  }
+
   _use(nx, dev, url) {
     var self = this, net = this.net, key = 'gw:' + nx;
     var of = this.offers.get(nx) || {}, of0 = of;
@@ -489,7 +503,7 @@ export class GwLink {
       var now = Date.now(), of = self.offers.get(nx) || of0;
       if (b.sock && b.sock._openAt && now - b.sock._openAt < 40000) b.quick = (b.quick || 0) + 1; else if (b.sock) b.quick = 0;
       if (b.quick >= 2 && of && of.urls && of.urls.length > 1) {
-        var i = of.urls.indexOf(b.url), nu = of.urls[(i + 1) % of.urls.length];
+        var cand = self._goodUrls(of.urls), i = cand.indexOf(b.url), nu = cand[(i + 1) % cand.length];
         if (nu && nu !== b.url) { console.log('[GW] El relé ' + _host(b.url) + ' por el puente ' + nx + ' se cae enseguida: pruebo ' + _host(nu)); b.url = nu; r.realUrl = nu; b.quick = 0; }
       }
       var sid = _rid(); var vs = new VSock(self, b, sid, b.url); self.socks.set(sid, vs); b.sock = vs; return vs;
