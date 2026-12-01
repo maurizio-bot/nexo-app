@@ -306,6 +306,7 @@ export default {
   call_earpiece: "Auricular",
   call_incoming_notif: "📞 Llamada entrante",
   call_btn_call_title: "Llamar",
+  call_connecting: "Conectando…",
   call_btn_video_title: "Videollamada",
   call_err_already: "Ya hay una llamada",
   call_err_need_near: "Para llamar hace falta Bluetooth, Wi-Fi o internet con el contacto",

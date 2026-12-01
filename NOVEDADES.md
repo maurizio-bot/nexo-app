@@ -20,8 +20,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Estando cerca, los textos salen por Bluetooth directo: no gastan datos de nadie. Si no llegan, siguen por internet.
-- El Bluetooth ya solo busca cuando hay algo por entregar, y deja de buscar al entregarlo: menos batería.
-- Al encender el Bluetooth, lo pendiente se busca al momento.
+- El Bluetooth ya no busca sin parar: mira quién está cerca al abrir la app y busca solo si hay algo por entregar. Menos batería.
+- Llamar a alguien que está a tu lado, sin internet: «Conectando…» y suena.
+- Deslizar para actualizar trae también las fotos de quien acaba de llegar.
 - Bluetooth más estable con los teléfonos dormidos. Actualiza en los dos teléfonos.
 </es-419>
 <!-- /APK -->

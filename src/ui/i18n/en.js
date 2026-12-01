@@ -306,6 +306,7 @@ export default {
   call_earpiece: "Earpiece",
   call_incoming_notif: "📞 Incoming call",
   call_btn_call_title: "Call",
+  call_connecting: "Connecting…",
   call_btn_video_title: "Video call",
   call_err_already: "There's already a call in progress",
   call_err_need_near: "To call you need Bluetooth, Wi-Fi or internet with the contact",

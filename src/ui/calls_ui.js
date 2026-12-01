@@ -871,8 +871,30 @@ function _startCall(cid, video) {
   var busyWith = [c1.call, c2 && c2.call].filter(Boolean).some(function(c) { return _normId(c.nx) === nx; });
   if (busyWith) { callToast(t('call_already_with', 'Ya estás en una llamada con este contacto'), 3000); return; }
   var lane = c1.call && c2 ? c2 : c1;
-  lane.start(nx, !!video).catch(function(err) { callToast((err && err.message) || 'Error', 3500); });
+  var go = function() { lane.start(nx, !!video).catch(function(err) { callToast((err && err.message) || 'Error', 3500); }); };
+  // 01-12 (escalón 3, dueño: «abrir mira, no conecta»): sin nada pendiente dos contactos cercanos no tienen enlace; LLAMAR es quien lo
+  // abre (no un parche: sin enlace es lo normal por diseño, §3). 30-11 (dueño: «tocar Llamar sin enlace no hace nada»): sin camino AHORA
+  // no se rinde al momento: «Conectando…», se pide el enlace como gesto del usuario (el nativo llama ya si está cerca), se le busca y se
+  // llama en cuanto haya camino; tras CALL_CONNECT_WAIT_MS sin camino, el aviso de siempre (lane.start lo da).
+  if (typeof lane._link === 'function' && !lane._link(nx) && b) {
+    if (_connecting[nx]) return; // ya se está intentando (dos toques seguidos)
+    callToast(t('call_connecting', 'Conectando…'), 2500);
+    try { if (typeof b._wantLink === 'function') b._wantLink(nx, { manual: true, why: 'llamada' }); } catch (e) {}
+    // si no se le vio hace poco (la mirada al abrir), su calendario de búsqueda arranca ya (motivo «llamada»: §3, búsqueda inmediata)
+    try { if (typeof b._markPeerLost === 'function') b._markPeerLost(nx, { force: true, why: 'llamada' }); } catch (e) {}
+    var t0 = Date.now();
+    _connecting[nx] = setInterval(function() {
+      var ok = false; try { ok = !!lane._link(nx); } catch (e) {}
+      if (!ok && Date.now() - t0 < CALL_CONNECT_WAIT_MS) return;
+      clearInterval(_connecting[nx]); delete _connecting[nx];
+      go();
+    }, 400);
+    return;
+  }
+  go();
 }
+var CALL_CONNECT_WAIT_MS = 15000;
+var _connecting = {};
 if (typeof window !== 'undefined') window.NEXO_startCall = function(nx, video) { _startCall(nx, video); }; // 27-11: «Llamar» de la tarjeta de un miembro (member_card.js)
 function _refreshButton() {
   var cid = _getCurrentContactId(), gs = _bi() && _bi().groups, show = cid && !(gs && gs.isGroup(cid)) ? '' : 'none';

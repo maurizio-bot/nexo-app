@@ -18,7 +18,10 @@ relés) antes que la velocidad de lo pesado cerca. El dueño lo aceptó.
 - Lo de tiempos y reconexiones: con las pruebas reales del dueño y el diagnóstico.
 
 ## 3. Escaneo Bluetooth (reemplaza la tabla de §5.4 del plan)
-1. Al abrir la app / llegar a los chats: **nada** (abrir no es buscar a alguien; gasta un cupo de los 5/30 s).
+1. ~~Al abrir la app / llegar a los chats: **nada**~~ → **Dueño 01-12: al abrir / volver a la app, UNA mirada** (escaneo filtrado
+   corto, máx. 1 cada 3 min) que ve quién está cerca **sin conectar**. PORQUÉ: «Nexbeat debe tener contexto para tomar decisiones»
+   (llamar a alguien al lado sin internet, rutas Jump, cambio de caminos); lo que gastaba era escanear cada 15 s sin parar, no mirar
+   una vez al abrir. Conectar sigue siendo solo cuando hace falta (llamar, mandar, abrir su chat).
 2. «Buscar» / «Agregar»: escaneo.
 3. **Primer mensaje de una plática** (≥ 15 min sin hablar con ese contacto, o tras un cambio de red): se manda por internet Y se
    escanea A LA VEZ, para saber si está cerca. Textos y acuses pueden salir por los dos (el receptor descarta repetidos por id:

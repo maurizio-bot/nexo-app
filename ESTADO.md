@@ -21,6 +21,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-11-30 tarde, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
+- **01-12 ~20:00 México (Opus) — EMPEZAR AQUÍ.** Rama `ccr-c7f86a7a-s78i6m` = escalón 3 + esto. **Decisión del dueño 01-12 (cambia
+  §3.1 «abrir no busca»): «Nexbeat debe tener contexto para decidir» → al abrir/volver a la app UNA mirada (escaneo filtrado ~6 s,
+  máx. 1 cada 3 min, `_lookAround` en `ble_connections.js`) que ve quién está cerca SIN conectar.** «Llamar» sin camino → «Conectando…»,
+  pide el enlace y arranca su calendario (`calls_ui.js`, base: el parche del 30-11; ya no es parche: sin enlace es lo normal por §3);
+  `llamarsinenlace.js` en ci.js (suena en ~14 s en el simulador: un primer intento de conexión se cuelga ~10 s; mirarlo después).
+  Deslizar para actualizar: a los sin camino UNA búsqueda y se les pide estados/foto al conectar (`estados.js`, refresco R2).
+  De las 11: 6 pruebas adaptadas (ruta Jump pedida con `relay.discover` como al mandar; esperar ✓✓/corte; solo internet en
+  gruposbuzon; margen del agrupado en resumestorm); MEDICIÓN pasa; `fotocalidad`/`estadovideo` fallan TAMBIÉN con NEXOCHAT en este
+  contenedor (el Chromium no abre los relés locales: entorno, no app; el CI de GitHub las mide). Siguiente: subir a NEXOCHAT.
 - **30-11 ~07:30 México (Opus): SUBIDO A NEXOCHAT (dueño: «sube la APK»).** Lleva pasos 2, 3 y 5 de Bluetooth, tormenta de repetidos
   RESUELTA (aceptación de «Agregar» antes que su kx; repetido solo si el enlace probó ser el contacto; `resumeciego.js` 4/4), regla «tras
   fallar la conexión, hasta verlo de nuevo» (`puente5` ~22 s), vídeo doble, lo chico primero, relés, foto de grupo grande, pista de

@@ -14,6 +14,7 @@ import { ScanCal } from './scan_cal.js';
 var SCAN_HOLD_MAX_MS = 180000;
 // Escalón 3: margen normal del ✓✓ del otro teléfono antes de dar un envío por fallido y buscarlo por Bluetooth
 var SCAN_ACK_WAIT_MS = 20000;
+var LOOK_GAP_MS = 180000;     // dueño 01-12: la mirada al abrir, como mucho una cada 3 min
 // Escalón 3: «primer mensaje de una plática» = 15 min o más sin hablar con ese contacto
 var FIRST_MSG_GAP_MS = 900000;
 var PENDING_MAX_AGE_MS = 86400000;
@@ -389,8 +390,26 @@ const _BLE_CONNECTION_METHODS_BASE = {
   },
 
   // Antes: «presencia» (escanear 2 min al abrir, al agregar, al encender el Bluetooth). Dueño 30-11: abrir no es buscar a nadie.
-  // Ahora solo se reanudan los calendarios de los contactos que siguen en falla.
-  _startPresenceSearch(ms) { this._calRestartPending('reanudar'); },
+  // Dueño 01-12 (cambia lo del 30-11): «Nexbeat debe tener contexto para tomar decisiones»: al abrir / volver a la app, UNA mirada
+  // corta (un escaneo filtrado de ~6 s, como mucho una cada LOOK_GAP_MS) para saber quién está cerca, SIN conectar a nadie: con eso
+  // la lista sabe quién está al lado, Jump y «Llamar» conectan al momento y el cambio de caminos sabe qué hay. PORQUÉ del tope:
+  // lo que gastaba era escanear cada 15 s sin parar (S23 30-11: 83 escaneos/h), no mirar una vez al abrir.
+  // Además se reanudan los calendarios de los contactos que siguen en falla.
+  _startPresenceSearch(ms) {
+    this._calRestartPending('reanudar');
+    this._lookAround('abrir');
+  },
+
+  _lookAround(why) {
+    var self = this, now = Date.now();
+    if (self.isDummyMode || !self.nativePlugin) return;
+    var gap = (typeof window !== 'undefined' && window.NEXO_LOOK_GAP_MS) || LOOK_GAP_MS;
+    if (now - (self._lookAt || 0) < gap) return;
+    self._lookAt = now;
+    console.log('[BLEInterface] Mirada (' + why + '): quién está cerca, sin conectar'); // i18n-ok: registro para el diagnóstico
+    self._lastAutoScanAt = 0;
+    self._autoScanForKnownContacts({ filtered: true });
+  },
 
   _stopAutoScan() {
     var self = this;
