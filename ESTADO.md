@@ -43,6 +43,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   S4 sin tope de 2000; tampoco recupera lo MÍO que perdí yo (el otro lo tiene como recibido). Siguiente: **E3**.
   NOVEDADES: al pasar el bloque de la 3202 al historial, poner en el nuevo «Los chats se sincronizan: si a ti o al otro le falta un
   mensaje, al entrar al chat vuelve y queda en su lugar.»
+- **PEDIDO DEL DUEÑO 01-12 ~16:40: diagnóstico enfocado en TRANSPORTE** (conexión, envío/recibo de mensajes y archivos, cambio de
+  camino): plan en `docs/DIAG_TRANSPORTE_PLAN.md` (~6–10 %). Se le preguntó si va antes del E3 (recomendado: sí).
 - **En la 3202:** (1) «Eliminar» en el menú de un contacto ahora PREGUNTA antes (antes borraba al
   primer toque y se pierde la clave); (2) el diagnóstico muestra «Lista de contactos al arrancar» y «Contactos quitados (cuándo, por qué,
   cuántos quedan)» (`vault_contacts.js` `vaultRemovedLog`; prueba `readd.js`); (3) copia aparte de la última lista no vacía y recuperación sola si al arrancar sale vacía sin borrado del usuario (`contactoscopia.js`). Origen: Katy (HONOR, nx126df3f4)
