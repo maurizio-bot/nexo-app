@@ -77,7 +77,10 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   }
   for (const [x, y] of [['A', 'B'], ['B', 'C'], ['A', 'C']]) if (!(await pair(x, y))) { console.log('JUMPDEAD ' + JSON.stringify({ prueba: 'jumpdead', resultado: 'FALLO', error: 'no empareja ' + x + y })); process.exit(1); }
   radio.block(nat.A, nat.C);
-  r.ruta_por_B_s = await waitFor(() => !!P.A.win.bleInterface.relay.relayHop(id('C'), { files: true }), 60000);
+  // escalón 3 (DECISIONES_30-11 §3): ya no hay re-búsqueda automática que arme la ruta Jump sin mandar nada; se pide como al mandar
+  // (relay.discover, lo que hace un envío sin camino) y se repite cada 10 s mientras no haya ruta
+  let jAsk = 0;
+  r.ruta_por_B_s = await waitFor(() => { const rl = P.A.win.bleInterface.relay; if (rl.relayHop(id('C'), { files: true })) return true; if (Date.now() - jAsk > 10000) { jAsk = Date.now(); rl.discover(id('C'), true); } return false; }, 60000);
   r.A_buzon_de_C = P.A.win.bleInterface.net.mailboxOk(id('C'));
   // El puente se duerme (app congelada: el enlace sigue arriba, no reenvía ni confirma nada)
   nat.B.setFrozen(true);

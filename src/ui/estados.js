@@ -283,7 +283,7 @@ export function estadosInit() {
   });
   window.addEventListener('nexo:ble:peerReady', function(e) {
     var nx = _normId(e && e.detail && e.detail.nexoId);
-    if (NX_RE.test(nx)) setTimeout(function() { sendStatusTo(nx); }, 4000);
+    if (NX_RE.test(nx)) { _pullOnReady(nx); setTimeout(function() { sendStatusTo(nx); }, 4000); }
   });
   window.addEventListener('nexo:ble:ackStatus', function(e) {
     var d = e && e.detail, nx = d && _outIds.get(d.msgId);
@@ -432,20 +432,39 @@ export function statusQueryReceived(senderNx, auto) {
   return sendStatusTo(nx, true);
 }
 // Deslizar hacia abajo en Contactos: pedir los estados a los contactos a la vista (enlace vivo o internet)
-export function requestStatuses() {
-  var bi = window.bleInterface, now = Date.now(), n = 0;
+// Escalón 3 (01-12, refresco.js R2): sin re-búsqueda automática, tras volver al alcance un contacto sin pendientes no tiene enlace y el
+// gesto lo saltaba («pedidos a 0»). El gesto es un pedido EXPLÍCITO del usuario (como «Buscar»): a los que no tienen camino se les
+// busca con UNA vuelta de escaneo y se les pide en cuanto conecten (si conectan antes de PULL_WAIT_MS).
+var PULL_WAIT_MS = 60000;
+var _pullWant = new Map(); // nx → hasta cuándo se le pide al conectar
+function _askOne(nx, now) {
+  _sqOut.set(nx, now);
+  // 3095 (dueño 14-11: «con ese gesto quiero actualizar la pantalla completa… los estados y las fotos de perfiles»): av:1 = «y
+  // mándame tu foto de perfil otra vez» (el otro la reenvía aunque crea que ya la tengo)
+  return !!_sendAct(nx, { type: 'nexo_act', act: 'sq', ts: now, av: 1 });
+}
+export function requestStatuses(out) {
+  var bi = window.bleInterface, now = Date.now(), n = 0, later = 0;
   _contactIds().forEach(function(nx) {
     var via = 'none'; try { via = bi && typeof bi.linkOf === 'function' ? bi.linkOf(nx) : 'none'; } catch (e) {}
-    if (via === 'none' || now - (_sqOut.get(nx) || 0) < SQ_GAP_MS) return;
-    _sqOut.set(nx, now);
-    // 3095 (dueño 14-11: «con ese gesto quiero actualizar la pantalla completa… los estados y las fotos de perfiles»): av:1 = «y
-    // mándame tu foto de perfil otra vez» (el otro la reenvía aunque crea que ya la tengo)
-    if (_sendAct(nx, { type: 'nexo_act', act: 'sq', ts: now, av: 1 })) n++;
+    if (now - (_sqOut.get(nx) || 0) < SQ_GAP_MS) return;
+    if (via === 'none') { _pullWant.set(nx, now + PULL_WAIT_MS); later++; return; }
+    _pullWant.delete(nx);
+    if (_askOne(nx, now)) n++;
   });
   _contactIds().forEach(function(nx) { statusesOf(nx); }); // de paso, fuera los caducados
   _emit('');
-  console.log('[ESTADO] Actualizar: pedidos a ' + n + ' contacto(s)');
+  if (out) out.later = later;
+  console.log('[ESTADO] Actualizar: pedidos a ' + n + ' contacto(s)' + (later ? '; ' + later + ' sin camino: al conectar' : ''));
   return n;
+}
+// Un contacto pedido con el gesto conectó: se le pide ya (una vez)
+function _pullOnReady(nx) {
+  var until = _pullWant.get(nx);
+  if (!until) return;
+  _pullWant.delete(nx);
+  if (Date.now() > until) return;
+  if (_askOne(nx, Date.now())) console.log('[ESTADO] Actualizar: ' + nx + ' conectó tras el gesto: estados y foto pedidos');
 }
 
 // 3095 (dueño 14-11: «con ese gesto quiero actualizar la pantalla completa: los estados y las fotos de perfiles; y aprovechar para
@@ -454,11 +473,13 @@ export function requestStatuses() {
 // (3) pone al día lo de internet (comprueba los relés, vuelve a pedir lo de los últimos minutos y avisa de que estoy en línea) y
 // (4) vuelve a dibujar la lista. Ligero: nada se manda dos veces y los mensajes ya entregados no se repiten.
 export function refreshAll() {
-  var bi = window.bleInterface, n = requestStatuses(), net = bi && bi.net, r = null;
+  var bi = window.bleInterface, o = {}, n = requestStatuses(o), net = bi && bi.net, r = null;
+  // los que no tienen camino: UNA vuelta de escaneo (filtrada; la ventana 5/30 s de Android la sigue protegiendo)
+  if (o.later) try { if (bi && typeof bi._autoScanForKnownContacts === 'function' && !bi.isScanning) { bi._lastAutoScanAt = 0; bi._autoScanForKnownContacts({ filtered: true }); } } catch (e) {}
   try { if (bi && typeof bi._flushAllPendingMessages === 'function') bi._flushAllPendingMessages(); } catch (e) {}
   try { if (net && typeof net.refresh === 'function') r = net.refresh('deslizar para actualizar'); } catch (e) {}
   try { if (bi && typeof bi.renderContactsList === 'function') bi.renderContactsList(); } catch (e) {}
-  console.log('[ACTUALIZAR] Deslizar: estados y fotos pedidos a ' + n + ' contacto(s); pendientes reenviados; internet: ' +
+  console.log('[ACTUALIZAR] Deslizar: estados y fotos pedidos a ' + (n + (o.later || 0)) + ' contacto(s)' + (o.later ? ' (' + o.later + ' sin camino: búsqueda por Bluetooth y se piden al conectar)' : '') + '; pendientes reenviados; internet: ' +
     (r ? r.relays + ' relé(s) comprobados, lo reciente pedido otra vez' : 'sin conexión'));
   return n;
 }

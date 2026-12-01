@@ -388,7 +388,10 @@ async function consumed(p, chat, mid, ref) {
     const pj = (await pair(radio4, P, G, H)) && (await pair(radio4, P, H, I)) && (await pair(radio4, P, G, I));
     radio4.block(nG, nI);
     const idG = idOf(G), idI = idOf(I);
-    r.f_ruta = pj && await waitFor(() => !!G.win.bleInterface.relay.relayHop(idI), 60000);
+    // escalón 3 (DECISIONES_30-11 §3): ya no hay re-búsqueda automática que arme la ruta Jump sin mandar nada; se pide como al mandar
+    // (relay.discover, lo que hace un envío sin camino) y se repite cada 10 s mientras no haya ruta
+    let fAsk = 0;
+    r.f_ruta = pj && await waitFor(() => { const rl = G.win.bleInterface.relay; if (rl.relayHop(idI)) return true; if (Date.now() - fAsk > 10000) { fAsk = Date.now(); rl.discover(idI, true); } return false; }, 60000);
     await openChatWith(G, 'I');
     const l3 = logs.length;
     G.win.NEXO_sendVideo(vid(G.win, 50, 14), { name: 'puente.mp4', mime: 'video/mp4', duration: 3, once: true });

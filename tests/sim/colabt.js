@@ -94,7 +94,9 @@ const enCola = () => logs.filter((l) => l.indexOf('[B] log: [BleAckSystem] sendF
   const paired = (await pair('A', 'B')) && (await pair('B', 'C')) && (await pair('A', 'C'));
   if (!paired) { console.log('COLABT ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }))); process.exit(1); }
   radio.block(nat.A, nat.C);
-  r.ruta_s = await waitFor(() => A.win.bleInterface.linkOf(idC) === 'jump', 60000);
+  // escalón 3 (DECISIONES_30-11 §3): sin re-búsqueda automática la ruta Jump se pide como al mandar (relay.discover), cada 10 s
+  let cAsk = 0;
+  r.ruta_s = await waitFor(() => { if (A.win.bleInterface.linkOf(idC) === 'jump') return true; if (Date.now() - cAsk > 10000) { cAsk = Date.now(); A.win.bleInterface.relay.discover(idC, true); } return false; }, 60000);
   await openChatWith(A, 'C'); await openChatWith(B, 'C');
 
   // ---- 1: la foto de B espera en la cola (B reenvía el archivo de A) y tiene que salir al terminar el reenvío ----

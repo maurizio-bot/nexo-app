@@ -73,7 +73,10 @@ async function openChatWith(p, name) {
 
   // Reanudar: NO deben arrancar las 12 de golpe
   AS.resumeOutgoingTransfers();
-  await sleep(600); // esperar a vaultGetPendingOutgoingTransfers + _dropDeliveredTransfers
+  // esperar a vaultGetPendingOutgoingTransfers + _dropDeliveredTransfers; las llamadas se agrupan (RESUME_SCAN_GAP_MS = 2,5 s entre
+  // barridos, 3003): si abrir el chat ya pidió uno hace nada, el de la prueba corre al terminar ese margen
+  for (let i = 0; i < 40 && started.length < 3; i++) await sleep(150);
+  await sleep(600);
   r.arrancaron_primera_tanda = started.length;          // esperado: 3 (no 12)
   r.en_cola = (AS._resumeQueue || []).length;            // esperado: 9
   r.activas = AS._resumeActive;                          // esperado: 3

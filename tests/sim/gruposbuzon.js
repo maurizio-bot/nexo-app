@@ -59,6 +59,9 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const idB = B.win.bleInterface.localNexoId.toLowerCase();
   A.win.bleInterface.togglePanel(); r.empareja = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
   await openChatWith(A, 'B'); await sendText(A, 'hola B'); await sleep(3000);
+  // escalón 3 (§4.2): con el enlace Bluetooth listo los mensajes del grupo salen por él (y A se pone al día sin el buzón). Esta prueba
+  // mide el buzón de archivos: a partir de aquí, cada uno en su casa, solo internet
+  radio.block(nA, nB);
   r.A_en_linea = await wait(() => A.win.bleInterface.net && A.win.bleInterface.net.online(), 30);
   const gsA = A.win.bleInterface.groups, gsB = () => B.win.bleInterface.groups;
   const g = gsA.create('Buzón', [idB]);

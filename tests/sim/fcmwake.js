@@ -86,10 +86,17 @@ function installFetchSpy(win) {
   await openChatWith(A, 'B'); sendText(A, 'hola B'); await sleep(2000);
   await openChatWith(B, 'A'); sendText(B, 'hola A'); await sleep(2000);
 
+  // Escalón 3 (§4.2): con el enlace listo los textos salen por Bluetooth. Antes de separarlos, que todo tenga ✓✓: si no, un texto
+  // cortado en el aire activa la red de seguridad (buzón + toque FCM) y gasta el toque que mide la prueba (el límite no lo repite).
+  const unacked = async (p, peer) => ((await p.win.vaultLoadMessages(peer)) || []).filter((m) => m._own && !/^(delivered|read)$/.test(m.status || '')).length;
+  await waitFor(async () => (await unacked(A, idB)) === 0 && (await unacked(B, idA)) === 0, 20000);
+  await sleep(500);
   // Cada uno a su casa: solo internet. Fuerzan saludos → se intercambian los tokens FCM (body.f)
   radio.block(nA, nB);
   netA.tick(); netB.tick();
   r.en_linea_s = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet' && B.win.bleInterface.linkOf(idA) === 'internet', 60000);
+  // escalón 3 (§4.2): mientras A dé el enlace Bluetooth por listo, el texto sale por él (y solo tras sus reintentos va al buzón + toque)
+  await waitFor(() => !A.win.bleInterface._bleReadyFor(idB) && !B.win.bleInterface._bleReadyFor(idA), 20000);
   r.intercambio_token_s = await waitFor(() => {
     const pb = netA.peers.get(idB), pa = netB.peers.get(idA);
     return pb && pb.fcmToken === TOKB && pa && pa.fcmToken === TOKA;
