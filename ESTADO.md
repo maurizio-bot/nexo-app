@@ -36,7 +36,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   pendiente por un puente Jump salía en plena llamada; `ble_jump_send.js` ahora espera a colgar y `_afterCallRadio` lo saca).
   NOVEDADES: el bloque de la 3191 junto con lo de hoy. APK 3192 = todo esto (push sin [skip ci] 01-12 ~00:00 México).
   **CI 3192 falló (01:30):** `linkvista` V7 (400 ms fijos con carga → espera hasta 4 s) y `puente5` 64 s (si el escaneo de apoyo no
-  trae a nadie o Android lo frena, la cadena reintenta a los 5 s: `gw_link.js` `_seekStrangers`). APK 3193 lanzada ~01:55 México.
+  trae a nadie o Android lo frena, la cadena reintenta a los 5 s: `gw_link.js` `_seekStrangers`). APK 3193 lanzada ~01:55 México: **PASÓ el CI y está publicada (03:30)**; pruebas para el dueño en el chat (cambio Wi-Fi↔datos sin bloqueo de 10 min, «Llamar» sin camino, editar en grupo cerca).
 - **01-12 ~20:00 México (Opus) — EMPEZAR AQUÍ.** Rama `ccr-c7f86a7a-s78i6m` = escalón 3 + esto. **Decisión del dueño 01-12 (cambia
   §3.1 «abrir no busca»): «Nexbeat debe tener contexto para decidir» → al abrir/volver a la app UNA mirada (escaneo filtrado ~6 s,
   máx. 1 cada 3 min, `_lookAround` en `ble_connections.js`) que ve quién está cerca SIN conectar.** «Llamar» sin camino → «Conectando…»,
