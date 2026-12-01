@@ -19,13 +19,18 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al deslizar un chat ves «Quitar de la lista» y, al pasar el punto, «Suelta para quitar».
-- Wi-Fi Direct: los archivos chicos ya no esperan a montar la conexión si por Bluetooth llegan antes.
-- Wi-Fi Direct: si el otro no contesta, el archivo sigue por otro camino en segundos (antes esperaba 25 s).
+- Videollamada de grupo con 4: cuatro cuadros iguales; con 5, cuatro cuadros y tú en pequeño.
+- Arreglado: mensajes que no se marcaban como entregados después de que un contacto cambió de clave.
+- Internet prestado por otro teléfono: elige mejor el servidor y llega más rápido.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3197 (01-12-2026)
+- Al deslizar un chat ves «Quitar de la lista» y, al pasar el punto, «Suelta para quitar».
+- Wi-Fi Direct: los archivos chicos ya no esperan a montar la conexión si por Bluetooth llegan antes.
+- Wi-Fi Direct: si el otro no contesta, el archivo sigue por otro camino en segundos (antes esperaba 25 s).
 
 ### APK 3196 (01-12-2026)
 - Las pantallas ya no se agrandan con dos dedos (fotos y videollamada sí, como siempre).
