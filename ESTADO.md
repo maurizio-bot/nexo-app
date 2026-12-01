@@ -25,7 +25,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
   el Redmi (3185): externo. CAUSA REAL de la app (3.ª vez): al volver a la app se saludaba DOS veces a los 27 contactos en el mismo
   instante (el latido ve «cambió dónde leo» y saluda a todos + el saludo de volver) → damus «rate-limited» + «banned» 10 min. Arreglado
   en `net_link.js` `_helloAll`/`_helloLater` (mismo saludo < 5 s no se repite; dormidos > 30 min en fila, uno cada 1,5 s) +
-  `saludoreparto.js` en ci.js; net/saludonuevo/calnet/volverlinea ✓. En NEXOCHAT con [skip ci]: va en la siguiente APK. CI 3191 en curso.
+  `saludoreparto.js` en ci.js; net/saludonuevo/calnet/volverlinea ✓. Después (dueño: «mete los chicos y algo más»): relé que flapea →
+  apartado que se dobla 5→30 min (`net_relays.js`, `relayflap.js`); diagnóstico dice desde cuándo y por qué un relé está cerrado (los
+  6 de 9 cerrados con buen Wi-Fi del S24 21:44 no tenían ninguna línea). Revisado y YA HECHO antes: 3346 Bluetooth mudo → internet
+  (en 3191), «Llamar» sin camino suena en 1,5 s, S8 en LinkFsm.kt, §6.1–6.7. «Wi-Fi apagado» de Wi-Fi Direct: el nativo lo mira en vivo
+  (isWifiEnabled), no se reproduce: tomarlo como real. «sr sin firma o vencida»: los vencidos del fondo (3339), sin fallo.
+  NOVEDADES: bloque 3191 al historial y bloque nuevo. APK 3192 = esto, lanzada al terminar la 3191.
 - **01-12 ~20:00 México (Opus) — EMPEZAR AQUÍ.** Rama `ccr-c7f86a7a-s78i6m` = escalón 3 + esto. **Decisión del dueño 01-12 (cambia
   §3.1 «abrir no busca»): «Nexbeat debe tener contexto para decidir» → al abrir/volver a la app UNA mirada (escaneo filtrado ~6 s,
   máx. 1 cada 3 min, `_lookAround` en `ble_connections.js`) que ve quién está cerca SIN conectar.** «Llamar» sin camino → «Conectando…»,
