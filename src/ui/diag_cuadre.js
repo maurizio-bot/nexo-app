@@ -100,10 +100,11 @@ export function cuadreRx(nx, via, dup, isFile) {
   _save();
 }
 /** La sincronía S1 comparó el chat: lost = míos con ✓✓ que el otro ya no tenía (pérdida comprobada); want = suyos que me faltaban. */
-export function cuadreSync(nx, lost, want, via, lostIds) {
-  if (!_isNx(nx) || (!lost && !want)) return;
+export function cuadreSync(nx, lost, want, via, lostIds, lostOld) {
+  if (!_isNx(nx) || (!lost && !want && !lostOld)) return;
   var r = _row(nx), now = Date.now();
-  r.lost += lost || 0; r.want += want || 0;
+  r.lost += lost || 0; r.want += want || 0; r.old = (r.old || 0) + (lostOld || 0);
+  if (lostOld) console.log('[CUADRE] ' + nx + ': ' + lostOld + ' mensaje(s) míos de hace días (versiones anteriores) que no tenía: se los reenvío sin alarma');
   if (lost) { r.ev.push([now, lost, via || '?']); if (r.ev.length > LOST_EV) r.ev.shift(); }
   _save();
   if (lost) {
@@ -138,6 +139,7 @@ export function cuadreLines(name) {
     if (r.dup) x.push('repetidos descartados ' + r.dup);
     var v = _vias(r); if (v) x.push('por camino (salida/llegada): ' + v);
     if (r.lost) { bad = true; x.push('PERDIDOS comprobados ' + r.lost + ' ⚠ (' + r.ev.map(function(e) { return _hhmm(e[0]) + ' ×' + e[1] + ' ' + (_VIA[e[2]] || e[2]); }).join(', ') + '; reenviados)'); }
+    if (r.old) x.push('viejos recuperados ' + r.old + ' (de hace días; sin alarma)'); // i18n-ok: texto del diagnóstico
     if (r.want) x.push('me faltaban ' + r.want + ' (los pidió la sincronía)'); // i18n-ok: texto del diagnóstico
     return { k: (r.lost ? 0 : p.f ? 1 : 2), t: '  ⇄ ' + (name ? name(nx) : nx) + ': ' + x.join(' · ') };
   }).sort(function(a, b) { return a.k - b.k; }).map(function(o) { return o.t; });

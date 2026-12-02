@@ -86,6 +86,11 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await P.A.win.vaultSaveMessages(idB, (await P.A.win.vaultLoadMessages(idB)).filter((m) => m.msgId !== b1id));
   const a2id = ((await has(P.B, idA, 'A2 B lo borra'))[0] || {}).msgId;
   await P.B.win.vaultDeleteMessage(idA, a2id);
+  // 02-12 (dueño, diag. vivo↔S24↔tablet 3205): una pérdida VIEJA (de hace días, de versiones anteriores) se recupera igual pero
+  // SIN alarma (sin síntoma ni diagnóstico automático); solo cuenta aparte como «viejos recuperados»
+  const tpl = ((await has(P.A, idB, 'A0 hola'))[0]) || {};
+  const oldTs = Date.now() - 5 * 86400000, oldId = 'msg' + oldTs + 'viejo9x';
+  await P.A.win.vaultSaveMessages(idB, (await P.A.win.vaultLoadMessages(idB)).concat([Object.assign({}, tpl, { msgId: oldId, id: oldId, content: 'A9 viejo', text: 'A9 viejo', timestamp: oldTs, status: 'read' })]));
   await sleep(500);
   r.perdidas_hechas = !!a1id && !!b1id && !!a2id && !(await has(P.B, idA, 'A1 se pierde en B')).length && !(await has(P.A, idB, 'B1 se pierde en A')).length;
   // (2) una sincronía (la de entrar al chat / deslizar abajo)
@@ -117,7 +122,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   if (process.env.DBG) console.log(cA + '\n' + cBq);
   r.cuadre_A_perdido = /⚠/.test(cA) && /PERDIDOS comprobados 1 ⚠/.test(cA) && /salieron 3 · ✓✓ 3/.test(cA) && /llegaron 4/.test(cA);
   r.cuadre_B_perdido = /PERDIDOS comprobados 1 ⚠/.test(cBq);
-  r.faltaban_una_vez = /me faltaban 1 /.test(cA) && /me faltaban 1 /.test(cBq);
+  r.B_recupera_viejo = (await has(P.B, idA, 'A9 viejo')).length === 1;
+  r.cuadre_A_viejo_sin_alarma = /viejos recuperados 1 /.test(cA) && /PERDIDOS comprobados 1 ⚠/.test(cA);
+  r.faltaban_una_vez = /me faltaban 1 /.test(cA) && /me faltaban 2 /.test(cBq); // B: A1 y el viejo A9
   r.sintoma_perdido = logs.some((l) => /\[A\].*\[AUTODIAG\] síntoma «perdido_recuperado»/.test(l)) || logs.some((l) => /\[A\].*\[CUADRE\] PÉRDIDA comprobada/.test(l));
   // 02-12 (dueño, S24 3204: «veo el aviso y en la lista de chats el mensaje nuevo, pero al entrar al chat no hay nada»): tras la sincronía,
   // B abre el chat de A en pantalla, A manda uno nuevo y todo se ve
@@ -135,7 +142,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.pareja_con_clave && r.perdidas_hechas && r.B_recupera_A1_s != null && r.A_recupera_B1_s != null && r.A1_una_vez && r.B1_una_vez &&
     r.A1_hora_del_autor && r.A1_en_su_lugar && r.A2_borrado_no_vuelve && r.igual_sin_sd && r.paquetes_sd > 0 && !r.errores.length &&
-    r.cuadre_A_perdido && r.cuadre_B_perdido && r.sintoma_perdido && r.A_reenvios_sync === 1 && r.B_sin_no_leidos_por_recuperado && r.faltaban_una_vez;
+    r.cuadre_A_perdido && r.cuadre_B_perdido && r.sintoma_perdido && r.A_reenvios_sync === 2 && r.B_recupera_viejo && r.cuadre_A_viejo_sin_alarma && r.B_sin_no_leidos_por_recuperado && r.faltaban_una_vez;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SINCRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_sincro.txt'), logs.join('\n'));

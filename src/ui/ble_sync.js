@@ -19,6 +19,7 @@ var DAY = 86400000, SESSION_MS = 120000, IDS_PER_PKT = 150, MAX_FPS = 1500, MAX_
 // se reenviaban en cada vuelta porque el otro los recibía pero no le quedaban guardados; cada vuelta era una tanda de avisos sin nada
 // nuevo en el chat. El reenvío de lo que va de camino lo hace la entrega normal, no esto.
 var SYNC_RESEND_MS = 6 * 3600000;
+var LOST_RECENT_MS = 48 * 3600000; // pérdida «reciente» = alarma; más vieja = se recupera callada (diag_cuadre.js)
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
 
 function _fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
@@ -219,9 +220,13 @@ export const ackSync = {
     console.log('[SYNC] ' + nx + ': ' + dayList.length + ' día(s) distintos; le reenvío ' + send.length + ' mío(s) que le faltan; me faltan ' + want + ' suyo(s)');
     // Diagnóstico de transporte (01-12, diag_cuadre.js): lo mío que tenía ✓✓ y el otro ya no tiene es una PÉRDIDA comprobada
     try {
-      var lostIds = send.filter(function(x) { return x.m && (x.m.status === 'delivered' || x.m.status === 'read'); }).map(function(x) { return x.id; });
+      // 02-12 (dueño, diag. vivo↔S24↔tablet 3205): una pérdida RECIENTE (< 48 h) es alarma (síntoma y diagnóstico); lo de hace días
+      // viene de versiones anteriores: se recupera igual, callado, y solo se cuenta aparte (sin diagnóstico automático)
+      var lostAll = send.filter(function(x) { return x.m && (x.m.status === 'delivered' || x.m.status === 'read'); });
+      var lostIds = lostAll.filter(function(x) { return now - (Number(x.ts) || 0) < LOST_RECENT_MS; }).map(function(x) { return x.id; });
+      var lostOld = lostAll.length - lostIds.length;
       var dv = String(deviceId || ''), via = /^net:/.test(dv) ? 'internet' : /^lan:/.test(dv) ? 'wifi' : /^wd:/.test(dv) ? 'wifi-direct' : dv ? 'bluetooth' : '?';
-      if (typeof window !== 'undefined' && typeof window.NEXO_cuadreSync === 'function') window.NEXO_cuadreSync(nx, lostIds.length, want, via, lostIds);
+      if (typeof window !== 'undefined' && typeof window.NEXO_cuadreSync === 'function') window.NEXO_cuadreSync(nx, lostIds.length, want, via, lostIds, lostOld);
     } catch (eC) {}
     var i = 0;
     var next = function() {
