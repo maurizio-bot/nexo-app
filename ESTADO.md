@@ -24,7 +24,8 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
 - **AHORA (02-12 ~00:30 México): rama `ccr-e031d33b-08tol1` = la de la sesión anterior (`ccr-2cb3bd32-ou2vv7`) + NOVEDADES al
   día (3205 al historial; bloque nuevo) + `docs/PASO_A_TIENDA.md`. APK 3205 (E3) en verde y el dueño ya la tiene. Revisión previa
-  sobre la rama: verde salvo `fotocalidad`/`estadovideo` (Chromium del contenedor, como siempre); tipos Kotlin y `gradle test` OK.
+  sobre la rama: 223 ✓ y solo ✗ `fotocalidad`/`estadovideo` (Chromium del contenedor, como siempre); se cortó por tiempo al
+  REPETIR esas dos, sin veredicto final: antes de subir, volver a correrla (por si la rama cambia). Tipos Kotlin y `gradle test` OK.
   **Dueño 02-12 ~00:10: «no subas nada todavía»** → NO juntar en NEXOCHAT hasta que él lo diga. Trae: tienda A4 · diagask ·
   sincronía (no repetir 6 h, lo recuperado CALLADO, `_floorOf` cuenta todo: causa de los avisos repetidos S23↔S24, diagnóstico
   automático 01-12 23:14 apuntado) · chat sin saltar al final · actualizar = deslizar ARRIBA al final · doble toque aleja en el visor.
