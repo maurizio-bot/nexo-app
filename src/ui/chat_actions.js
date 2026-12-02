@@ -228,8 +228,9 @@ export function _setupMessageActions() {
   };
   var reply = function(div) {
     var id = div.dataset.msgId, cid = _getCurrentContactId();
-    if (!id || !cid) return;
-    _findMessage(cid, id).then(function(m) { _startReply(id, m || domMsg(div)); });
+    // 02-12 (dueño: deslizar no responde SOLO en un chat): registro de cada paso para verlo en el diagnóstico
+    if (!id || !cid) { console.log('[RESPONDER] deslizar sin ' + (!id ? 'id de mensaje' : 'chat actual') + ' (' + (cid || '?') + ')'); return; } // i18n-ok: registro
+    _findMessage(cid, id).then(function(m) { console.log('[RESPONDER] deslizar ' + id + ' en ' + cid + (m ? '' : ' (no está en el vault: desde la burbuja)')); _startReply(id, m || domMsg(div)); }); // i18n-ok: registro
   };
   // 28-11 (dueño: «deslizar de derecha a izquierda = reenviar»): abre la misma hoja «Reenviar a…» que la opción Reenviar
   var forward = function(div) {
@@ -290,6 +291,7 @@ export function _setupMessageActions() {
     if (swiping) {
       swiping = false;
       resetBubble(t);
+      if (Math.abs(dx) <= REPLY_PX) console.log('[RESPONDER] desliz corto (' + Math.round(dx) + ' px de ' + REPLY_PX + ')'); // i18n-ok: registro
       if (dx > REPLY_PX) reply(t);              // de izquierda a derecha: responder
       else if (dx < -REPLY_PX) forward(t);      // 28-11 (dueño): de derecha a izquierda: reenviar
       return;
@@ -391,10 +393,10 @@ export function _startReply(id, msg) {
   var cid = _getCurrentContactId();
   if (!id || !cid) return;
   (msg ? Promise.resolve(msg) : _findMessage(cid, id)).then(function(m) {
-    if (!m || m.deleted) return;
+    if (!m || m.deleted) { console.log('[RESPONDER] no se responde: ' + (!m ? 'mensaje no encontrado' : 'eliminado')); return; } // i18n-ok: registro
     if (_editing) _cancelEdit(); // 3195: responder deja la edición (las dos a la vez no tienen sentido)
     var sum = _msgSummary(m);
-    if (_normId(_getCurrentContactId()) !== _normId(cid)) return; // se cambió de chat mientras se buscaba el mensaje
+    if (_normId(_getCurrentContactId()) !== _normId(cid)) { console.log('[RESPONDER] no se responde: el chat cambió (' + cid + ' → ' + _getCurrentContactId() + ')'); return; } // i18n-ok: registro · se cambió de chat mientras se buscaba el mensaje
     _replyTo = { id: id, a: m._own ? _myNexoId() : _normId(m.senderNexoId || cid), s: sum.s, k: sum.k };
     _replyCid = _normId(cid);
     _renderReplyBar();
@@ -445,7 +447,7 @@ export function _renderReplyBar() {
   if (old) { old.remove(); _inputBarSpace(); }
   if (!_replyTo) return;
   var area = document.getElementById('input-area');
-  if (!area) return;
+  if (!area) { console.log('[RESPONDER] sin barra de escribir: no se muestra «Respondiendo a»'); return; } // i18n-ok: registro
   var bar = document.createElement('div');
   bar.id = 'reply-bar';
   bar.style.cssText = 'display:flex;align-items:center;gap:8px;padding:6px 10px;border-left:2px solid var(--nx-cyan,#00c8ff);border-radius:8px;color:#fff;font-size:13px;';

@@ -37,7 +37,7 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   **Deslizar para responder «roto» (dueño 02-12, en la 3205): NO se reproduce** en Chromium con toques reales (recibido, propio,
   bloque, chat largo: sale la barra; prueba en el scratchpad, se pierde con el contenedor; copia de `bloquecristal.js` con
   `Input.dispatchTouchEvent` de CDP). El código del gesto no cambió 3203→3205. Se le preguntó: qué teléfono, qué pasa exactamente,
-  chat de dos o grupo, tipo de mensaje y si estaba en modo sol. Esperar su respuesta antes de tocar. 02-12: le pasa SOLO en el chat de Patricio (contacto recién agregado); en otros chats va bien; su diagnóstico no llegó en el mensaje.
+  chat de dos o grupo, tipo de mensaje y si estaba en modo sol. Esperar su respuesta antes de tocar. 02-12: le pasa SOLO en el chat de Patricio (contacto recién agregado); en otros chats va bien; su diagnóstico (S24, 04:23) no registra el gesto: se añadió `[RESPONDER]` en `chat_actions.js` (cada salida del gesto) para verlo con la próxima APK. Patricio: solo internet, build «?». Se le preguntó si la burbuja se mueve y si es en sus mensajes o los de Patricio.
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
   no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
