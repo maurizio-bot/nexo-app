@@ -214,6 +214,8 @@ export const ackSync = {
     send.sort(function(a, b) { return a.ts - b.ts; });
     send = send.slice(0, MAX_RESEND);
     send.forEach(function(x) { recent.set(nx + '|' + x.id, now); });
+    // 02-12 (diag. S23 05:22, 3205): el otro DEMOSTRÓ que no lo tiene: el calendario de internet no lo frena por su ✓✓ de antes (SINCRO, net_cal.js)
+    try { var net = bi && bi.net; if (send.length && net && typeof net.calSincro === 'function') net.calSincro(nx, send.map(function(x) { return x.id; }), now); } catch (eS) {}
     // 02-12 (dueño: avisos de «mensaje nuevo» que al abrir el chat no estaban): lo reenviado por la sincronía es viejo y va CALLADO
     // (q=1: el otro teléfono no avisa ni se despierta por él, ni con la app cerrada); se guarda en su fecha
     if (bi && send.length) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { bi._quietOut.add(x.id); }); }

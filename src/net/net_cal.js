@@ -11,7 +11,8 @@ import { _relayHost, _nid } from './net_link_shared.js';
 //   LISTA_NUEVA  anuncia una lista de lectura sin el relé donde quedó;
 //   RELE_PERDIO  se pide por id a sus relés a los 10 min, 1 h y 6 h y ninguno lo tiene (F3: «✓ que miente»);
 //   CADUCA       está por caducar en el relé (7 días);
-//   USUARIO      «Reintentar» a mano.
+//   USUARIO      «Reintentar» a mano;
+//   SINCRO       la sincronía (ble_sync.js) comprobó que el otro NO lo tiene aunque dio ✓✓ (calSincro, 02-12).
 // Los toques que despiertan al que duerme siguen como siempre (net_wake). Otros caminos (Bluetooth, Wi-Fi local, Tor directo) no pasan
 // por aquí: no se cierra ningún camino. Lo que el nativo subió con la app oculta se une al volver (su bandeja dice cuándo lo guardó).
 // Lo decide el calendario puro (src/core/ruta/calendario.js); aquí solo se le cuentan los hechos y se guarda para sobrevivir al reinicio.
@@ -173,6 +174,23 @@ export const netCal = {
       n++;
     });
     if (n) { this._calTrim(); this._calSave(); console.log('[RUTA] La parte nativa subió ' + n + ' mensaje(s) con la app oculta: quedan como guardados (no se vuelven a subir)'); } // i18n-ok: registro
+    return n;
+  },
+  // 02-12 (diag. S23 05:22–05:27, 3205: «ya tiene ✓✓: no se sube otro sobre» para lo que la sincronía reenviaba): la sincronía
+  // (ble_sync.js) comprobó con las huellas del otro que NO tiene estos mensajes. Su ✓✓ de antes ya no vale para frenarlos: se olvida
+  // su registro y sale UN envío (causa SINCRO). Una vez por mensaje cada 10 min (si la sincronía se repite, no sube otro sobre).
+  calSincro(nx, ids, now) {
+    var cal = this._cal(), self = this, n = 0;
+    this._calSinc = this._calSinc || new Map();
+    (ids || []).forEach(function(id) {
+      var k = self._calKey(nx, id), r = cal.get(k);
+      if (!r || (r.estado !== 'ENTREGADO' && r.estado !== 'LEIDO' && r.estado !== 'GUARDADO')) return;
+      if (now - (self._calSinc.get(k) || 0) < 600000) return;
+      self._calSinc.set(k, now); if (self._calSinc.size > 500) self._calSinc.delete(self._calSinc.keys().next().value);
+      cal.m.delete(k); self._calX.delete(k);
+      var st = self._calStats; st.causas.SINCRO = (st.causas.SINCRO || 0) + 1; n++;
+    });
+    if (n) this._calSave();
     return n;
   },
   // Una línea al registro (con freno) cuando la compuerta para un sobre repetido

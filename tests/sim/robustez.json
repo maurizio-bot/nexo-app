@@ -718,6 +718,10 @@
     {
      "fallo": "Plan §0 / S1 (dueño 27-11 y 01-12): la sincronía de sesión («ss»/«sr») solo reenviaba MIS textos sin ✓✓ con número mayor que el último del otro: un texto que el otro tenía con ✓✓ y después perdió (Katy y Austin, HONOR) o uno que perdí yo no volvía nunca, y no veía huecos. Ahora (ble_sync.js) cada lado resume su chat por huellas de los ids (lo borrado a propósito cuenta como tenido); si difiere, «sd» firmados con el secreto de la pareja: meses → días → huellas; cada uno reenvía lo SUYO que al otro le falta y lo recuperado entra con la hora de quien lo escribió (en su lugar). Contraprueba 851d9a0: los perdidos no vuelven.",
      "prueba": "sincro.js"
+    },
+    {
+     "fallo": "02-12 (diag. automáticos S23→S24 05:22–05:31, 3205): la compuerta del calendario de internet frenaba el reenvío de la sincronía («ya tiene ✓✓: no se sube otro sobre»): un mensaje que el otro perdió después de dar ✓✓ en esta sesión no volvía por internet. Ahora la sincronía la abre una vez por mensaje cada 10 min (causa SINCRO, net_cal.calSincro). calnet.js C13.",
+     "prueba": "EL CALENDARIO MANDA EN LO QUE SALE POR INTERNET"
     }
    ],
    "debiles": [

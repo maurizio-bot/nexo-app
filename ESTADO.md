@@ -45,6 +45,11 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   **SESIÓN NUEVA EMPIEZA DESDE LA RAMA `ccr-e78d0af5-u1xcip`** (= ccr-b0e9b6a0-tqhkpf + BT 5 + modo sol, 02-12 ~06:30). Sigue el
   orden del PEDIDO 02-12 ~04:30: lo que FALTA ya es solo el MODO CONCIERTO (leer `docs/MODO_CONCIERTO.md` entero) y luego la revisión
   previa COMPLETA + subir. OJO: la carga de la máquina hace fallar pruebas de tiempos (btcopias): repetir sola una que falle antes de culpar.
+  **02-12 ~06:00 (sesión ccr-7dc4f6ad, rama `ccr-7dc4f6ad-1xurbi` = ccr-e78d0af5 + esto; SEGUIR DESDE ELLA):** diag. automáticos del
+  S23 05:20–05:31 («PERDIDOS 87» = los mismos ~25 de 16–17-11): causa = el tope de 2000 del S24 (ya arreglado aquí: suelo por el archivo
+  entero, 6 h sin repetir, viejos sin alarma). Faltaba: la COMPUERTA del calendario frenaba el reenvío de la sincronía («ya tiene ✓✓: no
+  se sube otro sobre»): ahora `net_cal.calSincro` la abre una vez (causa SINCRO; `calnet.js` C13). NOVEDADES al subir: «Arreglado: un
+  mensaje que el otro había perdido vuelve aunque antes tuviera ✓✓.»
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
   no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
