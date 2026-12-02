@@ -1,6 +1,6 @@
 {
   "appId": "com.nexo.app",
-  "appName": "NEXO",
+  "appName": "Nexbeat",
   "webDir": "dist",
   "bundledWebRuntime": false,
   "plugins": {
