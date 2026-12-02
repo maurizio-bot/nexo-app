@@ -63,7 +63,19 @@ const closeEst = (p) => { if (p.win.__nexoEstadosBack) p.win.__nexoEstadosBack()
   r.deslizar_actualiza = W.__nexoChatPullAt > 0;
   r.chat_sigue_abierto = W.document.body.classList.contains('chat-view-active');
   r.registro = logs.some((l) => /Chat actualizado al deslizar hacia abajo/.test(l));
-  const ok = r.emparejados && r.tiron_corto_nada && r.deslizar_actualiza && r.chat_sigue_abierto && r.registro;
+  // 02-12 (dueño: «al deslizar rápido hacia atrás a veces regresa al último mensaje»): leyendo más arriba, lo que llega NO baja la
+  // vista; lo que mando yo sí (contraprueba: antes, cada mensaje dibujado y cada foto cargada bajaba al final)
+  let top = 1000;
+  Object.defineProperty(mc, 'scrollTop', { get: () => top, set: (v) => { top = v; }, configurable: true });
+  Object.defineProperty(mc, 'scrollHeight', { get: () => 5000, configurable: true });
+  Object.defineProperty(mc, 'clientHeight', { get: () => 800, configurable: true });
+  mc.dispatchEvent(new W.Event('scroll'));
+  await openChatWith(B, 'A'); sendText(B, 'llega mientras leo arriba');
+  r.llego_arriba = await wait(() => mc.textContent.indexOf('llega mientras leo arriba') >= 0, 30); await sleep(300);
+  r.leyendo_arriba_no_baja = top === 1000;
+  sendText(A, 'lo mando yo'); await sleep(800);
+  r.lo_mio_si_baja = top === 5000;
+  const ok = r.emparejados && r.tiron_corto_nada && r.deslizar_actualiza && r.chat_sigue_abierto && r.registro && r.llego_arriba && r.leyendo_arriba_no_baja && r.lo_mio_si_baja;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CHATPULL ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

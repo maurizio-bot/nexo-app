@@ -133,6 +133,9 @@ export function _bindOlderMessagesScroll() {
   if (!mc || mc._olderBound) return;
   mc._olderBound = true;
   mc.addEventListener('scroll', function() {
+    // 02-12 (dueño: «al deslizar rápido hacia atrás a veces regresa al último mensaje»): si el usuario se alejó del final, lo que
+    // llega o termina de cargar (un mensaje, una foto que acaba de dibujarse, lo de arriba al subir) ya no lo baja de golpe.
+    mc._nxAway = (mc.scrollHeight - mc.scrollTop - mc.clientHeight) > 300;
     // Solo cuando el usuario sube (no por el scroll inicial, con el chat aún arriba del todo)
     if (_olderArmed && mc.scrollTop < 150 && _olderMessages.length && !_loadingOlder) _loadOlderMessages();
   }, { passive: true });
@@ -177,6 +180,7 @@ export async function _loadPersistedMessages() {
     var contactId = _getCurrentContactId();
     if (!contactId) return;
     _olderArmed = false;
+    var mcA = document.getElementById('messages-container'); if (mcA) mcA._nxAway = false; // 02-12: al abrir, se empieza por el final
     _olderMessages = [];
     _olderContactId = contactId;
     // #dueño 02-11 (fluidez «los chats tardan más al crecer»): pintar al INSTANTE con la COLA pequeña (archivo
@@ -219,7 +223,10 @@ async function _loadFullHistory(contactId, alreadyPainted) {
 // el chat; antes se hacía una vez por mensaje dibujado)
 export var _scrollPending = false;
 
-export function _scheduleScrollToBottom() {
+export function _scheduleScrollToBottom(force) {
+  var mc0 = document.getElementById('messages-container');
+  if (mc0 && mc0._nxAway && !force) return; // 02-12: el usuario está leyendo más arriba
+  if (mc0 && force) mc0._nxAway = false;
   if (_scrollPending) return;
   _scrollPending = true;
   requestAnimationFrame(function() {
@@ -361,10 +368,7 @@ export function _renderMessage(msg, skipSave) {
           if (img.dataset.fullLoading) return;
           imgSrc(function(s) { _openFullscreenMedia(s, 'image', false, img); });
         };
-        img.onload = function() {
-          var mc = document.getElementById('messages-container');
-          if (mc) mc.scrollTop = mc.scrollHeight;
-        };
+        img.onload = function() { _scheduleScrollToBottom(); }; // 02-12: antes bajaba siempre (también al subir y cargar fotos de arriba)
         contentDiv.appendChild(img);
       } else if (attachment.type === 'video') {
         // v9.9.32: la burbuja NO crea un reproductor <video> (en Android cada uno retiene un
@@ -787,7 +791,7 @@ export function _renderMessage(msg, skipSave) {
     else container.appendChild(div);
     if (isOwn) _armRetry(div, _getCurrentContactId(), msgId, msg.status || 'pending');
     chatLayoutSchedule(); // 28-11: separadores de día y burbujas juntas (una vez por tanda)
-    if (!_suppressAutoScroll) _scheduleScrollToBottom();
+    if (!_suppressAutoScroll) _scheduleScrollToBottom(isOwn && Date.now() - (Number(msg.timestamp) || 0) < 15000); // lo que YO acabo de mandar sí baja aunque esté arriba
     if (!skipSave) _saveMessageToStorage(msg);
     _renderedMessageCount++;
     // v9.9.31: antes cada 50 mensajes se revocaban TODAS las URL (vídeos/archivos visibles dejaban de
@@ -844,7 +848,7 @@ export function _onFileProgress(d) {
       c.className = 'msg-content';
       ph.appendChild(c);
       container.appendChild(ph);
-      requestAnimationFrame(function() { container.scrollTop = container.scrollHeight; });
+      _scheduleScrollToBottom();
     }
     ph.firstChild.textContent = label + '… ' + pct + '%';
     return;
