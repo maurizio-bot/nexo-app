@@ -22,6 +22,8 @@ function _pageAwakeSince(t0) {
 export const netRelays = {
 
   // ---------- relés ----------
+  // 02-12: el teléfono dice que no tiene red (aviso «sin red» del sistema o navigator.onLine falso)
+  _offlineNow() { return !!this._noNet || (typeof navigator !== 'undefined' && navigator.onLine === false); },
   _connect(url) {
     var self = this, r = self.relays.get(url) || { backoff: 2000, waits: new Map() };
     self.relays.set(url, r);
@@ -98,8 +100,9 @@ export const netRelays = {
         if (!r.ws && self.relays.get(url) === r && (r.fails || 0) < RELAY_DEAD_FAILS) self._connect(url);
       }, delay + 50);
       // 3050: sin internet propio, el reintento va a su hora (no al siguiente latido de 15 s): al volver la señal se nota en ≤ 15 s
-      if (!r.gw && !self._realOpenCount()) setTimeout(function() {
-        if (!r.ws && self.relays.get(url) === r && Date.now() >= (r.retryAt || 0) && (self.inTags.size || self.reqTags.size)) self._connect(url);
+      // 02-12: sin red en el teléfono no (lo hace el latido cada 2 min; el aviso de que volvió la red reconecta ya)
+      if (!r.gw && !self._realOpenCount() && !self._offlineNow()) setTimeout(function() {
+        if (!r.ws && self.relays.get(url) === r && Date.now() >= (r.retryAt || 0) && (self.inTags.size || self.reqTags.size) && !self._offlineNow()) self._connect(url);
       }, delay + 50);
     };
     ws.onerror = function() {};

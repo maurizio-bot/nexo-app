@@ -42,6 +42,7 @@ import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
+var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
 import { netRelays } from './net_relays.js';
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
@@ -218,9 +219,14 @@ export class NetLink {
     self._spareCheck(); // 3114: ¿falta algún relé sano? → uno de reserva
     self._ownSync(); // 3151: suscripciones según el relé propio (sin propio no hace nada)
     var urls = self.relayUrls();
+    // 02-12 (diag. vivo 3205 00:07–00:28: sin red en el teléfono, cada relé se reintentó 70 veces en 20 min, uno cada 15 s, con la app
+    // en segundo plano: batería para nada): sin red (aviso del sistema o navigator.onLine falso) el relé cerrado se reintenta cada
+    // 2 min como red de seguridad; al volver la red, el aviso de cambio de red (_applyNetChange) reconecta todo YA.
+    var offline = typeof self._offlineNow === 'function' && self._offlineNow();
     urls.forEach(function(u) {
       var r = self.relays.get(u);
       if (r && r.lo) r.lo = false; // 3355: está en la lista de uso: publica también
+      if (offline && r && !r.gw && !r.ws && now - (r.closedAt || 0) < OFFLINE_RETRY_MS) return;
       if (!r || (!r.ws && now >= (r.retryAt || 0))) self._connect(u);
       else if (changed && r.open) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r); }
     });

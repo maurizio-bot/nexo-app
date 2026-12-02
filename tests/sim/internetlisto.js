@@ -37,7 +37,7 @@ class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout((
       win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
       win.Capacitor = { Plugins: { NexoBLE: nA.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       const Real = win.WebSocket; win.__noNet = false;
-      win.WebSocket = function (u) { return win.__noNet ? new NoNetWS(u) : new Real(u); };
+      win.__wsSinRed = 0; win.WebSocket = function (u) { if (win.__noNet) win.__wsSinRed++; return win.__noNet ? new NoNetWS(u) : new Real(u); };
     },
   });
   const win = dom.window;
@@ -51,7 +51,10 @@ class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout((
   nA.setNetwork('none');
   try { net()._closeAll(); net().relays.forEach((rl) => { rl.retryAt = 0; }); net().tick(); } catch (e) {}
   const SIN_RED_S = 30;
-  await sleep(SIN_RED_S * 1000);
+  await sleep(3000); const tries0 = win.__wsSinRed; // lo que intentó justo al quedarse sin red (antes del aviso) no cuenta
+  await sleep((SIN_RED_S - 3) * 1000);
+  // 02-12 (diag. vivo 3205: sin red, cada relé se reintentaba cada 15 s, 70 veces en 20 min): sin red no se insiste
+  r.intentos_sin_red = win.__wsSinRed - tries0;
   // vuelve el Wi-Fi
   const mark = logs.length;
   win.__noNet = false;
@@ -64,7 +67,7 @@ class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout((
   r.sin_red_s = SIN_RED_S;
   r.medidas_al_volver_s = medidas;
   r.max_s = medidas.length ? Math.max.apply(null, medidas) : null;
-  r.ok = { conecta: r.conecta_al_inicio && r.reconecta, hay_medida: medidas.length > 0, sin_contar_tiempo_sin_red: r.max_s !== null && r.max_s < 6, una_sola_medida: medidas.length === 1 };
+  r.ok = { conecta: r.conecta_al_inicio && r.reconecta, hay_medida: medidas.length > 0, sin_contar_tiempo_sin_red: r.max_s !== null && r.max_s < 6, una_sola_medida: medidas.length === 1, sin_insistir_sin_red: r.intentos_sin_red === 0 };
   r.errores = logs.filter((l) => /Uncaught|PAGEERROR/.test(l)).slice(0, 5);
   const ok = Object.values(r.ok).every(Boolean) && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
