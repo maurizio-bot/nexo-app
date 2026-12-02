@@ -22,25 +22,19 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **AHORA (02-12 ~00:30 México): rama `ccr-e031d33b-08tol1` = la de la sesión anterior (`ccr-2cb3bd32-ou2vv7`) + NOVEDADES al
+- **AHORA (02-12 ~00:30 México; la sigue `ccr-3dbf12de-6rv13o`): rama `ccr-e031d33b-08tol1` = la de la sesión anterior (`ccr-2cb3bd32-ou2vv7`) + NOVEDADES al
   día (3205 al historial; bloque nuevo) + `docs/PASO_A_TIENDA.md`. APK 3205 (E3) en verde y el dueño ya la tiene. Revisión previa
   sobre la rama: 223 ✓ y solo ✗ `fotocalidad`/`estadovideo` (Chromium del contenedor, como siempre); se cortó por tiempo al
   REPETIR esas dos, sin veredicto final: antes de subir, volver a correrla (por si la rama cambia). Tipos Kotlin y `gradle test` OK.
   **Dueño 02-12 ~00:10: «no subas nada todavía»** → NO juntar en NEXOCHAT hasta que él lo diga. Trae: tienda A4 · diagask ·
   sincronía (no repetir 6 h, lo recuperado CALLADO, `_floorOf` cuenta todo: causa de los avisos repetidos S23↔S24, diagnóstico
   automático 01-12 23:14 apuntado) · chat sin saltar al final · actualizar = deslizar ARRIBA al final · doble toque aleja en el visor.
-- **SIGUIENTE (dueño 02-12: «guárdalo y lo hacemos en sesión nueva»): MODO SOL, observaciones del dueño en la tablet** (`src/ui/modo_sol.js`,
-  `nexo_theme.css` §MODO SOL, `wallpaper.js` `_paintEl`; prueba `modosol.js`, capturas `sol_shots.js`). Propuesto y sin objeción:
-  (1) ENTRAR al instante (hoy ENTRA_MS 4 s + `transition: filter 0.5s` en html: quitar ambos); SALIR con 2–3 s (hoy 8 s) para no
-  parpadear bajo un árbol. (2) Burbujas PROPIAS blancas con letra blanca (tablet; parece un BLOQUE de mensajes propios de ayer;
-  «Gghh» suelto se ve bien): NO se reproduce en el simulador (ni bloque ni cristal); se le preguntó el ESTILO de burbuja de la tablet
-  (normal/cristal/colores propios): esperar su respuesta. Sospecha: `backdrop-filter` (cristal) o el degradado partido del bloque
-  (`chat_layout.js` `_widthsLater`) en el WebView real; red de seguridad posible: `background-color` sólido bajo el degradado.
-  (3) El icono de conexión (Wi-Fi/BT) de la cabecera del chat tapa el borde de la foto del contacto: separarlo. (4) **Regla del
-  dueño: el modo sol NUNCA quita lo que eligió el usuario**: fondo de chat compartido o propio y los fondos de otras pantallas se
-  quedan (hoy `_paintEl` los quita con nx-sol: error de la 3204); solo cambia lo que no eligió. (5) En vez de blanco puro, gris
-  claro (~#E8E8E8): en AMOLED gasta algo menos y deslumbra menos (se le dijo honesto: cualquier claro gasta más que el negro).
-  Luego: revisión previa y, con el OK del dueño, UNA APK con la rama + esto.
+- **MODO SOL HECHO (02-12, rama `ccr-3dbf12de-6rv13o` = la anterior + esto; sin subir):** (1) entra AL INSTANTE (ENTRA_MS 0,
+  sin `transition` en html) y sale con 3 s; (3) símbolo del camino de la cabecera separado de la foto (left 62, nombre a 100 px);
+  (4) el fondo elegido (chat, compartido, otras pantallas) SE QUEDA: `_paintEl` lo pinta aclarado (velo blanco 60 %) y pre-invertido
+  en lienzo (`_solImg`, caché por foto); el CSS no re-invierte `[data-nexo-wp]`; (5) gris claro: `brightness(0.91)` en el filtro.
+  Prueba `modosol.js` (S1 instante, S7 fondo se queda) OK; visto en Chromium. FALTA (2) burbujas propias blancas en la tablet:
+  ESPERA la respuesta del dueño (¿estilo normal/cristal/colores propios?). Luego, con su OK, UNA APK con la rama.
 - **DECIDIDO (dueño 02-12 23:35): S4 sin tope de 2000 = ARCHIVAR lo viejo en el mismo teléfono** (archivos por tramos, p. ej.
   `…msgs.<año-mes>.json`), que cuente para la sincronía y entre en el respaldo de Fénix (hoy Fénix guarda los mensajes al llegar, en
   segmentos; al recuperar, rehacer también el archivo). Fluidez (su pedido): ya existe cola de 80 por chat para pintar al instante,

@@ -26,6 +26,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Leyendo más arriba en un chat, lo que llega ya no te baja al final.
 - Para actualizar un chat, desliza hacia arriba estando al final.
 - En el visor de fotos, el doble toque vuelve a alejar.
+- Modo sol: entra al instante, en gris claro, y respeta tu fondo de chat.
 </es-419>
 <!-- /APK -->
 
