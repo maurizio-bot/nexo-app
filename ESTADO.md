@@ -32,8 +32,13 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   chat: leyendo arriba ya no salta al final (solo lo que mando yo baja; `chatpull.js`) · actualizar el chat = deslizar hacia
   ARRIBA al final (dueño lo eligió; pista en 5 idiomas) · visor: el doble toque vuelve a alejar (temblor del dedo; `visorfotos.js`).
   NOVEDADES sugeridas: lo recuperado no avisa como nuevo; el chat no salta al final; deslizar arriba al final actualiza; doble toque aleja.
-- **Decisiones pendientes del dueño (02-12):** tope de 2000 por chat: A dejarlo / B archivar lo viejo aparte (yo prefiero B, tras la
-  tienda). Captura EXTENDIDA (con desplazamiento) casi seguro no anda en chats (scroll interno del WebView): arreglo nativo
+- **DECIDIDO (dueño 02-12 23:35): S4 sin tope de 2000 = ARCHIVAR lo viejo en el mismo teléfono** (archivos por tramos, p. ej.
+  `…msgs.<año-mes>.json`), que cuente para la sincronía y entre en el respaldo de Fénix (hoy Fénix guarda los mensajes al llegar, en
+  segmentos; al recuperar, rehacer también el archivo). Fluidez (su pedido): ya existe cola de 80 por chat para pintar al instante,
+  caché de 20 chats en memoria y páginas de 60 al subir; FALTA: al tener un chat ABIERTO, ir cargando lo anterior poco a poco en
+  segundo plano (los demás chats quietos, solo su cola). Hacerlo después de subir la APK; ~1 día. Antes de quitar el tope: el
+  archivo principal debe quedar chico (los 2000 hoy se leen enteros: «leyendo lento 300–800 ms»).
+  Otras pendientes: Captura EXTENDIDA (con desplazamiento) casi seguro no anda en chats (scroll interno del WebView): arreglo nativo
   (ScrollCaptureCallback), probar en teléfono real; la captura normal está permitida salvo Seguridad/bloqueo/«ver una vez».
   Segundo: en la S23 los mensajes del S24 de 10:24–10:25 mostraban 10:42 (hora de dibujado, no de envío): revisar.
 - **Último publicado: APK 3204** (CI verde 01-12 ~21:40; trae 3201–3203: S1 sincronía, modo sol, aviso de señal débil, pistas, contactos).
