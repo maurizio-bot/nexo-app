@@ -25,8 +25,12 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
 - **AHORA (02-12 ~07:00 México, sesión ccr-cd0d7a57): la rama vigente es `ccr-cd0d7a57-u6ujm3`** (= ccr-e78d0af5 + MODO CONCIERTO,
   parte de la APP hecha y probada: `tests/sim/concierto.js` OK en 3 teléfonos; `gruposadmin.js` adaptada a «Nuevo grupo» de una
   pantalla; `buscarcerca.js` quitada: «Buscar a X» suelto ya no existe). Detalle y archivos: `docs/MODO_CONCIERTO.md` (Estado).
-  FALTA: el NATIVO del concierto (ubicación del buscado con la app dormida): propuesta A en `docs/MODO_CONCIERTO.md` final, ESPERA el
-  OK del dueño (toca cifrado: clave del modo por grupo). Luego: revisión previa COMPLETA (`prepush.js`) y subir (dueño: no subir sin su OK).
+  **DUEÑO 02-12 ~07:10 (decidido):** (1) nativo del concierto con la CLAVE DEL MODO por grupo (propuesta A, `docs/MODO_CONCIERTO.md`
+  final): aprobada. (2) SUBIR YA una APK con lo de la rama: aprobado. Ambas cosas en SESIÓN NUEVA desde esta rama. ORDEN para la
+  sesión nueva: primero revisión previa COMPLETA (`node tests/sim/prepush.js`; en rojo no se sube) → juntar la rama en NEXOCHAT y subir
+  (APK) → mientras corre el CI (~85 min), el nativo del concierto (servicio `location` solo en el manifiesto de prueba: el de TIENDA lo
+  sigue quitando hasta después de la prueba cerrada del 10-12; clave del modo en las acciones 'on'; marca del 'seek' por fuera; GPS
+  nativo 20 min; ubicación cifrada por las bandejas; anuncio más seguido durante la búsqueda) → revisar el CI.
   NOVEDADES al día (499 car., con «Modo concierto»). Kotlin sin tocar en esta sesión.
 - **AHORA (02-12 ~04:10 México): rama `ccr-2a4c0534-kzmd5o` = UNIÓN de las dos ramas que corrieron en paralelo esta noche**
   (`ccr-cb31a335-ah1kog`: tienda A4, sincronía, damus, Bluetooth lento · `ccr-3dbf12de-6rv13o`: modo sol parcial, bloque de cristal,

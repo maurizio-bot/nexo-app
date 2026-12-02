@@ -108,7 +108,7 @@ teléfono mientras lo buscan dentro del grupo. Lo nuevo: interruptor y avisos, g
 - Texto final de la descripción y del aviso amarillo (lo ve el dueño).
 - Rediseño del menú de «Nuevo grupo».
 
-## Nativo: propuesta (02-12, pendiente del OK del dueño: toca cifrado)
+## Nativo: propuesta A (02-12) — APROBADA por el dueño (02-12 ~07:10)
 Con la app dormida la parte JS no corre: no se entera de que la buscan ni manda su ubicación (el nativo no descifra los mensajes).
 Propuesta A: al entrar al modo (app abierta) se arranca un servicio con tipo `location` (permiso «mientras se usa», opción B del dueño)
 y la app le da al nativo una CLAVE DEL MODO por grupo (al azar, repartida dentro de las acciones 'on' cifradas de punta a punta); el
