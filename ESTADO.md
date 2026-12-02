@@ -22,7 +22,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **AHORA (02-12): rama `ccr-cb31a335-ah1kog`** (= `ccr-0e3378e3-1isc09` + el 3). Antes: rama `ccr-0e3378e3-1isc09` = la de `ccr-e031d33b-08tol1` + 2 arreglos. **Dueño 02-12 ~01:50: NO SUBIR
+- **AHORA (02-12): rama `ccr-cb31a335-ah1kog`** (= `ccr-0e3378e3-1isc09` + el 3 y el 4). La sesión nueva empieza DESDE ESTA RAMA. Antes: rama `ccr-0e3378e3-1isc09` = la de `ccr-e031d33b-08tol1` + 2 arreglos. **Dueño 02-12 ~01:50: NO SUBIR
   nada a NEXOCHAT hasta tener TODO lo de esta lista** (creía que el modo sol ya estaba). Orden pedido: de lo más leve a lo más pesado.
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
@@ -30,7 +30,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   (3) HECHO 02-12 (sesión ccr-cb31a335, rama `ccr-cb31a335-ah1kog` = esta + el arreglo): **damus nos castigaba** porque filtra con
   noteguard (≈6 sobres/min POR IP; los teléfonos en la misma Wi-Fi comparten la cuenta) y solo teníamos cupo global para lo PESADO.
   Ahora TOPE POR RELÉ (`politica_reles.cupoRele/aprenderCupo/cabeEnRele`, gemelo `RelayPolicy.kt` con vectores comunes; damus 6/min
-  conocido; los demás se aprenden al 1.er «rate-limited»: uno menos de lo que aceptó, guardado 7 días): lo que no cabe va a los otros
+  conocido; los demás se aprenden solo del «no» de ritmo por minuto —«noting too much», `topeDeRitmo`—: uno menos de lo que aceptó,
+  guardado 7 días; otros «rate-limited» siguen con la pausa de siempre: aprender de ellos rompía `rechazoreles.js`): lo que no cabe va a los otros
   relés; el texto espera ≤ 20 s si todos los suyos están llenos; los saludos usan la mitad del tope; el saludo va solo donde el otro lee
   si se sabe; el calendario no resube (RELE_PERDIO) a un contacto sin señales > 24 h (sale al aparecer, causa APP). Diagnóstico nuevo:
   «Sobres a los relés (última hora)» por clase y por relé con pico/min y tope. Prueba `toperele.js`; `politicareles.js` y
