@@ -42,9 +42,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   (4) la JS en segundo plano se duerme a los segundos (el E3 de JS deja de mandar). Plan: medir con `tests/kotlin` (OutboxBleTest,
   NetOutboxTest) y `tests/sim/mundo`, portar los rangos de `core/ruta/calidad.js` (vectores JSON) a Kotlin, y cerrar los huecos por
   orden de lo que vive el usuario. Decirle al dueño el costo antes (≈ 10–15 % de la semana).
-- **Revisión previa:** la que corrió en esta sesión empezó ANTES de los cambios de burbujas y del diagnóstico por cambio de camino:
-  volver a correrla entera antes de subir (`node tests/sim/prepush.js`). Lo nuevo ya probado: modosol, bloquecristal, chatvista,
-  calidad, wifioff OK.
+- **Revisión previa ENTERA sobre la rama (02-12 ~02:20, con burbujas y diagnóstico por cambio de camino): 227 ✓; solo ✗
+  `fotocalidad`/`estadovideo` (Chromium del contenedor bloquea `ws://127.0.0.1`, como siempre).** Lista para subir cuando el dueño diga.
 - **MODO SOL HECHO (02-12, rama `ccr-3dbf12de-6rv13o` = la anterior + esto; sin subir):** (1) entra AL INSTANTE (ENTRA_MS 0,
   sin `transition` en html) y sale con 3 s; (3) símbolo del camino de la cabecera separado de la foto (left 62, nombre a 100 px);
   (4) el fondo elegido (chat, compartido, otras pantallas) SE QUEDA: `_paintEl` lo pinta aclarado (velo blanco 60 %) y pre-invertido
