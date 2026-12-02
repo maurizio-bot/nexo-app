@@ -117,7 +117,10 @@ export const ackSync = {
     if (busy) return; // ya hay una comparación en marcha con él (se pide la sincronía varias veces al conectar)
     self._syncSummary(nx, 0, srMsg.o).then(function(S) {
       floor = S.floor;
-      if (S.z === srMsg.z) { console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); return; }
+      // 02-12: se recuerda si quedó igual (por internet, un chat ya igual no se vuelve a comparar cada 15 s: chat_nav._syncWith)
+      self._syncEqAt = self._syncEqAt || {};
+      if (S.z === srMsg.z) { self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); return; }
+      delete self._syncEqAt[nx];
       var sess = { n: n, role: 'A', dev: deviceId, floor: floor, at: Date.now(), months: null, inBuf: {} };
       self._syncSess().set(nx + '|' + n, sess);
       console.log('[SYNC] ' + nx + ': el chat difiere (yo ' + S.z + ', el otro ' + srMsg.z + '): comparo por meses');

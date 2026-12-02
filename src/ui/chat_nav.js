@@ -46,7 +46,7 @@ export function _setupBackButton() {
     window.addEventListener('nexo:ble:openChat', function(e) {
       try {
         var d = e && e.detail, c = d && d.contact;
-        _syncWith(String((d && d.contactId) || (c && (c.nexoId || c.deviceUUID)) || '').toLowerCase());
+        _syncWith(String((d && d.contactId) || (c && (c.nexoId || c.deviceUUID)) || '').toLowerCase(), true); // entrar al chat: siempre (salvo < 15 s)
       } catch (x) {}
     });
     setInterval(function() { try { if (!document.hidden) _syncWith(_openChatNx()); } catch (x) {} }, SYNC_TICK_MS);
@@ -267,33 +267,50 @@ export function _setupSwipeBack() {
 // listo devuelve la dirección Bluetooth GUARDADA del contacto: con el Bluetooth apagado se escribía por él (y sin enlace no llega a
 // nadie). El pedido de sincronía es de control y no se guarda para reintentar: solo sale por un camino que de verdad llega AHORA
 // (Wi-Fi, internet o un enlace Bluetooth listo); si no hay, no se manda y la sincronía corre al conectar (ble_link_view/ble_keys).
-var SYNC_TICK_MS = 15000;
+var SYNC_TICK_MS = 15000, SYNC_NET_EQUAL_MS = 120000;
 function _openChatNx() {
   var c = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact;
   if (!c || !document.body.classList.contains('chat-view-active')) return '';
   return String(c.nexoId || c.deviceUUID || '').toLowerCase();
 }
 // Pide la comparación con un contacto si tiene camino ahora; como mucho una vez cada 15 s por contacto (entrar y salir seguido no repite)
-function _syncWith(nx) {
+function _syncWith(nx, force) {
   var bi = window.bleInterface;
   if (!bi || !/^nx[0-9a-z]{8}$/.test(nx) || !bi.ackSystem || typeof bi.ackSystem.sendSessionSync !== 'function') return false;
   var last = (window.__nxOpenSync = window.__nxOpenSync || {});
   if (Date.now() - (last[nx] || 0) < SYNC_TICK_MS - 500) return false;
   var dev = _syncDev(bi, nx);
   if (!dev) return false;
+  // 02-12 (dueño: «no quiero atascar los relés solo por la sincronía, que no nos corten otra vez»): por Bluetooth y Wi-Fi, cada 15 s sin
+  // más; por INTERNET (cada comparación son sobres a los relés): nada mientras un relé limite o castigue (la calma de net_publish), y
+  // con el chat ya igual en la última comparación, cada 2 min en vez de cada 15 s. Si difiere, cada 15 s hasta que quede igual.
+  if (/^net:/i.test(String(dev)) && !force) {
+    var net = bi.net, eq = bi.ackSystem._syncEqAt && bi.ackSystem._syncEqAt[nx];
+    try { if (net && typeof net.relayLimitedRecently === 'function' && net.relayLimitedRecently()) return false; } catch (x) {}
+    if (eq && Date.now() - eq < SYNC_NET_EQUAL_MS) return false;
+  }
   last[nx] = Date.now();
   bi.ackSystem.sendSessionSync(dev, nx);
   return true;
 }
-// Al volver a primer plano: el chat abierto primero y luego cada contacto con camino, de a uno cada 300 ms (sin ráfaga a los relés)
+// Al volver a primer plano: el chat abierto primero y luego cada contacto con camino. Bluetooth/Wi-Fi de a uno cada 300 ms; por internet
+// (sobres a los relés) solo los 10 con mensajes más recientes (últimos 7 días), uno cada 2 s: sin ráfaga que haga limitar a un relé
 function _syncAllOnResume() {
   var bi = window.bleInterface;
   if (!bi || typeof bi.getContacts !== 'function') return;
   _syncWith(_openChatNx());
   Promise.resolve(bi.getContacts()).then(function(list) {
-    var nxs = (list || []).map(function(c) { return String((c && (c.nexoId || c.deviceUUID)) || '').toLowerCase(); });
-    var k = 0;
-    nxs.forEach(function(nx) { setTimeout(function() { try { _syncWith(nx); } catch (x) {} }, 300 * (++k)); });
+    var now = Date.now(), loc = [], net = [];
+    (list || []).forEach(function(c) {
+      var nx = String((c && (c.nexoId || c.deviceUUID)) || '').toLowerCase(), dev = null;
+      try { dev = /^nx[0-9a-z]{8}$/.test(nx) ? _syncDev(bi, nx) : null; } catch (x) {}
+      if (!dev) return;
+      if (!/^net:/i.test(String(dev))) loc.push(nx);
+      else if (now - (Number(c.lastMessageAt) || 0) < 7 * 86400000) net.push({ nx: nx, at: Number(c.lastMessageAt) || 0 });
+    });
+    net.sort(function(a, b) { return b.at - a.at; });
+    loc.forEach(function(nx, k) { setTimeout(function() { try { _syncWith(nx); } catch (x) {} }, 300 * (k + 1)); });
+    net.slice(0, 10).forEach(function(o, k) { setTimeout(function() { try { _syncWith(o.nx); } catch (x) {} }, 2000 * (k + 1)); });
   }).catch(function() {});
 }
 export function _syncDev(bi, nx) {

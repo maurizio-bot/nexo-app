@@ -2,7 +2,8 @@
 // levantas falsos»): (1) lo que la sincronía reenvió y el otro SIGUE sin tener se vuelve a mandar al minuto (luego 2, 4… hasta 30 min;
 // antes, nada en 6 h); (2) un texto «ya guardado en un relé, espero ✓✓» que el otro demuestra no tener deja de contar como guardado (antes
 // la sincronía lo saltaba por «en camino» y la entrega normal no lo republicaba por «ya está en el relé»: nadie lo mandaba);
-// (3) con el chat abierto la comparación se pide cada 15 s y al volver a primer plano (antes solo al entrar, una vez por minuto).
+// (3) con el chat abierto la comparación se pide cada 15 s y al volver a primer plano (antes solo al entrar, una vez por minuto);
+// (4) dueño: sin atascar los relés: por internet, con el chat ya igual, cada 2 min, y nada mientras un relé limite.
 // Uso: node syncreenvio.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -66,6 +67,15 @@ const logs = [];
   if (win.__nxOpenSync) delete win.__nxOpenSync[peer];
   await sleep(16000);
   r.s6_chat_abierto_cada_15s = ss >= 1;
+  // (4) dueño: «no quiero atascar los relés»: por internet, con el chat igual hace < 2 min no se compara cada 15 s; con un relé limitando, nada
+  AS._syncEqAt = { [peer]: Date.now() }; ss = 0; delete win.__nxOpenSync[peer];
+  await sleep(16000);
+  r.s7_internet_igual_no_cada_15s = ss === 0;
+  AS._syncEqAt = {}; ss = 0; delete win.__nxOpenSync[peer];
+  bi.net = bi.net || {}; const oLim = bi.net.relayLimitedRecently; bi.net.relayLimitedRecently = () => true;
+  await sleep(16000);
+  r.s8_rele_limitando_nada = ss === 0;
+  bi.net.relayLimitedRecently = oLim;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = Object.keys(r).filter((k) => /^s\d_/.test(k)).every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
