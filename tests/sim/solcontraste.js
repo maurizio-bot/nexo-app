@@ -6,7 +6,9 @@
 //  S3  tus burbujas, emojis y fotos no cambian: el mismo fondo/color calculado que en oscuro;
 //  S4  el fondo de la app y la letra pasan a claro/oscuro (gris claro, no blanco);
 //  S5  al salir del modo sol todo vuelve exactamente como estaba (estilos en línea incluidos);
-//  S6  la cuenta de colores (pura): negro → gris claro 232, blanco → negro, y un color de la marca se queda en el mismo tono.
+//  S6  la cuenta de colores (pura): negro → gris claro 232, blanco → negro, y un color de la marca se queda en el mismo tono;
+//  S7  (dueño 02-12, foto: «en modo sol los mensajes recibidos ni se leen») con un FONDO ELEGIDO en el chat, la letra de lo recibido
+//      y el nombre de la cabecera se leen (contraste ≥ 3 contra el fondo aclarado). Antes todo lo de dentro del fondo quedaba oscuro.
 // Uso: node solcontraste.js <dir_build> [carpeta_capturas]
 'use strict';
 const fs = require('fs');
@@ -23,7 +25,7 @@ const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeO
 function scan() {
   const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const parse = (s) => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s || ''); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
-  const keep = '.message.own, .emoji-jumbo, .msg-sticker, [data-nexo-wp]:not([data-nexo-wp=""]), .nx-btn-p, .send-btn, #ble-fab-btn, .ble-unread-badge, .nx-btn-primary, .ble-contact-avatar, .ble-online-avatar, .nx-person-av, .chat-contact-avatar'; // lo que no cambia: como en oscuro
+  const keep = '.message.own, .emoji-jumbo, .msg-sticker, .nx-btn-p, .send-btn, #ble-fab-btn, .ble-unread-badge, .nx-btn-primary, .ble-contact-avatar, .ble-online-avatar, .nx-person-av, .chat-contact-avatar'; // lo que no cambia: como en oscuro
   const bgOf = (el) => {
     // capas de fondo de abajo arriba: se mezclan los colores semitransparentes; un degradado o una imagen = no se sabe (se salta)
     const layers = [];
@@ -112,6 +114,21 @@ function snapshot() {
   r.S4_fondo = sol.bg + ' / ' + sol.fg;
   const bgN = (/(\d+), (\d+), (\d+)/.exec(sol.bg) || []).slice(1).map(Number), fgN = (/(\d+), (\d+), (\d+)/.exec(sol.fg) || []).slice(1).map(Number);
   r.S4_claro = bgN.length === 3 && bgN.every((x) => x >= 200 && x <= 240) && fgN.every((x) => x <= 60);
+  // S7: fondo elegido oscuro (#204060) en el chat, al sol: se pinta con el velo gris claro (wallpaper.js SOL_VELO)
+  const wpImg = await A.evaluate(() => { const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#204060'; g.fillRect(0, 0, 64, 64); return c.toDataURL('image/png'); });
+  await A.evaluate((img) => window.setChatWallpaper(img), wpImg); await sleep(800);
+  await shot('02b_chat_sol_fondo');
+  r.S7 = await A.evaluate(() => {
+    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/, lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const wp = document.querySelector('[data-nexo-wp]:not([data-nexo-wp=""])'); if (!wp) return { error: 'sin fondo' };
+    const v = (m.exec(wp.style.backgroundImage) || []).slice(1).map(Number); // el velo
+    const bg = [0x20, 0x40, 0x60].map((x, k) => v[k] * v[3] + x * (1 - v[3]));
+    const cr = (el) => { if (!el) return null; const c = (m.exec(getComputedStyle(el).color) || []).slice(1).map(Number); const a = c[3] === undefined || isNaN(c[3]) ? 1 : c[3]; const f = c.slice(0, 3).map((x, k) => x * a + bg[k] * (1 - a)); const L1 = lum(f), L2 = lum(bg); return Math.round((Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05) * 10) / 10; };
+    const rec = Array.from(document.querySelectorAll('.message.other .msg-content')).pop();
+    return { velo: v.join(), recibido: cr(rec), nombre: cr(document.getElementById('chat-contact-name') || document.querySelector('.chat-contact-name')) };
+  });
+  r.S7_fondo_se_lee = !!r.S7 && r.S7.recibido >= 3 && (r.S7.nombre === null || r.S7.nombre >= 3);
+  await A.evaluate(() => window.clearChatWallpaper()); await sleep(400);
   await A.evaluate(() => window.dispatchEvent(new CustomEvent('nexo:ble:closeChat', { detail: {} }))); await sleep(500);
   const lista = await A.evaluate(scan);
   await shot('03_lista_sol');
@@ -130,7 +147,7 @@ function snapshot() {
   r.S2_se_lee = [chat, lista, perfil, ajustes].every((x) => x.n > 3 && x.nBad === 0) && apariencia.nBad === 0;
   r.registro = logs.filter((l) => /\[SOL\]/.test(l)).slice(0, 4);
   r.errores = logs.filter((l) => / error: /i.test(l) && /sol/i.test(l)).slice(0, 4);
-  r.resultado = ['S1_sin_filtros', 'S2_se_lee', 'S3_tus_burbujas_igual', 'S4_claro', 'S5_vuelve_igual', 'S6_cuenta'].every((x) => r[x] === true) && !r.errores.length ? 'OK' : 'FALLO';
+  r.resultado = ['S1_sin_filtros', 'S2_se_lee', 'S3_tus_burbujas_igual', 'S4_claro', 'S5_vuelve_igual', 'S6_cuenta', 'S7_fondo_se_lee'].every((x) => r[x] === true) && !r.errores.length ? 'OK' : 'FALLO';
   console.log('SOLCONTRASTE ' + JSON.stringify(r));
   await browser.close(); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('SOLCONTRASTE ' + JSON.stringify({ prueba: 'solcontraste', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });
