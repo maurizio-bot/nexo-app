@@ -22,6 +22,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **AHORA (02-12 ~17:40 México, sesión ccr-727b29c8): APK 3208 VERDE y publicada (16:57). DUEÑO: NO SUBIR APK todavía («ya es
+  tarde y no se nota»): ACUMULAR los demás detalles y subir UNA.** Ya en NEXOCHAT con [skip ci] (va en la siguiente): modo sol con FONDO
+  ELEGIDO en el chat: lo recibido no se leía (el fondo estaba en SOL_KEEP con todos sus hijos → quedaban con colores oscuros);
+  `sol_pintor.js` WP_SEL (solo su fondo en línea se respeta) + `solcontraste.js` S7 (recibido 7,1, nombre 8,3). SIGUIENTE: el 🔴 de
+  abajo (cola pesada por un puente que no confirma) y lo demás de la cola; al final revisión previa COMPLETA y UNA APK.
+  Pregunta abierta al dueño: «la foto de perfil tapada por el rectángulo del nombre» (lista de chats, su foto): medido en su captura,
+  la mancha es gris verdoso 202–214 dentro del círculo (el fondo de la app es 232 neutro) y en el simulador nada tapa el círculo →
+  parece parte de la foto; se le pidió compararla en grande en Perfil. Si dice que no está en la foto, buscar en `profile.js`
+  `refreshMyHeader`/`#nexo-hdr-av` con SU foto real.
 - **DIAGNÓSTICOS (dueño 02-12 tarde: «carta blanca», tras el «congelado ×21» del Motorola con Zhelowsky):** (1) cada corte de
   enlace dice su contexto (`ble_link_view._linkCtx`: versión del otro, si se le oye por internet, MTU); (2) «congelado» con versión
   DESCONOCIDA del otro se apunta y NO manda diagnóstico (casi siempre versión vieja que no contesta la prueba de vida); la versión
