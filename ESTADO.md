@@ -31,6 +31,16 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   camino al apagar el GPS; `[CC]`, `[CAMINO]` y `[CALIDAD]` entran en «eventos clave»; (5) el registro nativo resume al teléfono
   sin identificar que entra y sale (`diag_native.js`, prueba `diagflap.js`). La 3207 se canceló al minuto (el dueño pidió avisar
   antes) y se sube con esto. Sin apuntar aún en el privado: diag. del 02-12 00:07–00:28 y el del Motorola 12:43.
+- **PENDIENTE NUEVO 🔴 (diagnóstico del Motorola nx0g6ef54e, 02-12 16:02, build 3205): cola pesada por un puente que no confirma
+  deja esperando a los mensajes chicos.** Tenía 41 pendientes de ~240 KB (560–1000 trozos c/u, creados el 01-12) para nx14c44d5f; al
+  abrir los manda UNO POR UNO por el puente nx10b6f4ac (Bluetooth): 2 ventanas sin ACK (~8 s) → «lo suelto y va por otro camino» →
+  «Pending fallo: Contacto no disponible» (aunque nx14c44d5f estaba EN LÍNEA por internet) → siguiente. Mientras, los textos nuevos
+  (msg…q0fh2vbrt a nx1n36c283, gm…g97equ6x9 a dos contactos) repiten «Ventana sin ACK mientras otro envío avanza por la radio: espero
+  sin gastar reintento» más de 3 min (chat_stream.js:695–760; ble_messages.js:188). A revisar de raíz: (1) si un puente no confirma
+  ni un trozo de un mensaje, no probar por él los otros 40 (marcarlo malo un rato); (2) por qué «va por internet» acaba en «Contacto no
+  disponible» con el destino en línea; (3) que la espera «otro envío avanza» tenga tope y no cuente envíos que no avanzan.
+  CI 3208 (2a549fe) seguía compilando a las 16:05; aviso programado 16:49 para revisarlo (NOVEDADES al historial si sale verde).
+  Falta apuntar en el privado los diagnósticos del 02-12 (Motorola 12:43/13:30/15:59/16:02, S23 14:51/15:18, S24 15:59).
 - **ÚLTIMO (02-12 tarde, sesión ccr-2f696de5): el CI 3206 se CANCELÓ con 8 pruebas en rojo.** Causa: el «texto largo ENTERO por
   Bluetooth» (9a3b00d) → QUITADO (c52fd24); se rehará aparte y con la batería completa (pendiente). `btcopias.js` fallaba por la
   PRUEBA, no por la app (falla igual en 563a55d): medía mientras lo del emparejado aún se reintentaba; ahora espera al contacto, a
