@@ -37,6 +37,8 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 7. **Modo multitud para EDC** (cientos de Nexbeat cerca): estudio en `EDC_LIMITES.md`; sin empezar.
 8. **Google Play**: targetSdk 36, borde a borde y AAB hechos (23-11); falta probar en Android 15/16 y lo del dueño (cuenta, paquete,
    privacidad, 12 probadores, prueba cerrada de 14 días).
+   **Antes de que los contactos actuales bajen la de la tienda:** APK de GitHub con el paso de todo a la de la tienda (mismo NEXO ID;
+   dueño 02-12, cuando él diga): `docs/PASO_A_TIENDA.md`.
 9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
 Pesos de cada área (hecho / total): 1 → 18,4/36 · 2 → 24,6/43 · 3 → 18/27 · 4 → 18,4/31 · 5 → 11,2/17 · 6 → 5/22 · 7 → 7,6/30.
