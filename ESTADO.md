@@ -18,10 +18,24 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-01 ~20:40, México)
+## Dónde estamos (actualizado: 2026-12-02 ~17:40, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **SESIÓN 02-12 tarde (rama `ccr-6d8cc352-du2abt`, AÚN NO en NEXOCHAT; dueño: «A» = subir YA estos arreglos sin esperar lo grande):**
+  (1) `render.js`: con el chat abierto el mensaje se GUARDA antes de pintar (salía en la lista y no en el chat; `chatpinta.js`).
+  (2) Sincronía que sí repara (`ble_sync.js`): reenvío a 1-2-4…30 min (antes 6 h); la marca «ya en un relé, espero ✓✓» se olvida
+  si el otro demuestra no tenerlo (caso «Nada mas me levantas falsos», S23 → dueño 16:24). (3) `chat_nav.js`: comparación al volver
+  a primer plano con todos (internet: 10 recientes, 1 cada 2 s) y cada 15 s con el chat abierto SOLO si la última difirió; igual →
+  cada 2 min (todos los caminos: cada 15 s fijo rompía idle.js/lpvida S2 por quitarle la calma al enlace); por internet nada mientras
+  un relé limite (dueño: «no atascar los relés»). Prueba `syncreenvio.js` (contraprueba falla). NOVEDADES ya escrito; 3208 al historial.
+  FALTA: revisión previa completa en verde (la 1.ª se cortó por reinicio; fallaban por Chromium local —arreglado en pressall.js— y
+  idle/lpvida S2/linkvista por el tick de 15 s —arreglado—; `pongclave.js` B_hueco_largo_con_tope falla TAMBIÉN en NEXOCHAT aquí,
+  ajeno) → merge a NEXOCHAT → APK. Hecho: CI 3208 verde 16:58 México; 5 pruebas dadas al dueño.
+- **SIGUIENTE TEMA (dueño 02-12): ESTÁNDAR ÚNICO de sincronía + Fénix.** Completar S2 archivos, S3 grupos, «lo mío que perdí yo»,
+  y que la recuperación de Fénix use el MISMO comparador (meses → días → huellas; encaja con S4 archivo por mes). Estudiar cómo
+  trabaja Fénix hoy vs mensajes FIRMADOS por su autor y proponer un híbrido (mi apuesta: firma en cada mensaje = autenticidad;
+  Fénix = caja cifrada para recuperar de golpe; comparador = qué falta). Es de seguridad: proponer A/B al dueño con costo ANTES de construir.
 - **DIAGNÓSTICOS (dueño 02-12 tarde: «carta blanca», tras el «congelado ×21» del Motorola con Zhelowsky):** (1) cada corte de
   enlace dice su contexto (`ble_link_view._linkCtx`: versión del otro, si se le oye por internet, MTU); (2) «congelado» con versión
   DESCONOCIDA del otro se apunta y NO manda diagnóstico (casi siempre versión vieja que no contesta la prueba de vida); la versión

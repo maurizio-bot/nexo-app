@@ -267,7 +267,7 @@ export function _setupSwipeBack() {
 // listo devuelve la dirección Bluetooth GUARDADA del contacto: con el Bluetooth apagado se escribía por él (y sin enlace no llega a
 // nadie). El pedido de sincronía es de control y no se guarda para reintentar: solo sale por un camino que de verdad llega AHORA
 // (Wi-Fi, internet o un enlace Bluetooth listo); si no hay, no se manda y la sincronía corre al conectar (ble_link_view/ble_keys).
-var SYNC_TICK_MS = 15000, SYNC_NET_EQUAL_MS = 120000;
+var SYNC_TICK_MS = 15000, SYNC_EQUAL_MS = 120000;
 function _openChatNx() {
   var c = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact;
   if (!c || !document.body.classList.contains('chat-view-active')) return '';
@@ -281,13 +281,14 @@ function _syncWith(nx, force) {
   if (Date.now() - (last[nx] || 0) < SYNC_TICK_MS - 500) return false;
   var dev = _syncDev(bi, nx);
   if (!dev) return false;
-  // 02-12 (dueño: «no quiero atascar los relés solo por la sincronía, que no nos corten otra vez»): por Bluetooth y Wi-Fi, cada 15 s sin
-  // más; por INTERNET (cada comparación son sobres a los relés): nada mientras un relé limite o castigue (la calma de net_publish), y
-  // con el chat ya igual en la última comparación, cada 2 min en vez de cada 15 s. Si difiere, cada 15 s hasta que quede igual.
-  if (/^net:/i.test(String(dev)) && !force) {
-    var net = bi.net, eq = bi.ackSystem._syncEqAt && bi.ackSystem._syncEqAt[nx];
-    try { if (net && typeof net.relayLimitedRecently === 'function' && net.relayLimitedRecently()) return false; } catch (x) {}
-    if (eq && Date.now() - eq < SYNC_NET_EQUAL_MS) return false;
+  // 02-12 (dueño: «no quiero atascar los relés solo por la sincronía»; un estándar para todos los caminos): con el chat IGUAL en la
+  // última comparación, la siguiente a los 2 min; si difiere, cada 15 s hasta que quede igual. Por Bluetooth tampoco cada 15 s sin
+  // más: cada pregunta despierta la app del otro y le quita al enlace la calma con la que el nativo prueba que sigue vivo (idle.js,
+  // lpvida.js S2). Por internet, además, nada mientras un relé limite o castigue (la calma de net_publish).
+  if (!force) {
+    var eq = bi.ackSystem._syncEqAt && bi.ackSystem._syncEqAt[nx];
+    if (eq && Date.now() - eq < SYNC_EQUAL_MS) return false;
+    if (/^net:/i.test(String(dev))) { try { var net = bi.net; if (net && typeof net.relayLimitedRecently === 'function' && net.relayLimitedRecently()) return false; } catch (x) {} }
   }
   last[nx] = Date.now();
   bi.ackSystem.sendSessionSync(dev, nx);

@@ -67,7 +67,7 @@ const logs = [];
   if (win.__nxOpenSync) delete win.__nxOpenSync[peer];
   await sleep(16000);
   r.s6_chat_abierto_cada_15s = ss >= 1;
-  // (4) dueño: «no quiero atascar los relés»: por internet, con el chat igual hace < 2 min no se compara cada 15 s; con un relé limitando, nada
+  // (4) dueño: «no quiero atascar los relés»: con el chat igual hace < 2 min no se compara cada 15 s (ningún camino); con un relé limitando, nada
   AS._syncEqAt = { [peer]: Date.now() }; ss = 0; delete win.__nxOpenSync[peer];
   await sleep(16000);
   r.s7_internet_igual_no_cada_15s = ss === 0;
