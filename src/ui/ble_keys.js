@@ -8,7 +8,8 @@ import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { feNoteOldKey } from '../fenix/fenix_entorno.js';
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
-import { isBlocked, msgWhileBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
+import { isBlocked, msgWhileBlocked } from './bloqueo.js';
+import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 
 
 export const BLE_KEY_METHODS = {
@@ -193,7 +194,13 @@ export const BLE_KEY_METHODS = {
     return e2eOpenAnon(String(sealed).substring(3)).then(function(t) { var o = JSON.parse(t); return { f: String(o.f || ''), fr: _normId(o.fr) }; });
   },
 
-  _noteFenixPeer(nexoId, deviceId, level) {
+  // 02-12: lo que entiende su app, dicho en el saludo de internet (sin enlace Bluetooth: no toca Fénix)
+  _noteNetCaps(nexoId, fx, bd) {
+    if (fx > 0) this._noteFenixPeer(nexoId, null, fx, true);
+    if (/^\d{1,6}$/.test(String(bd || ''))) { try { diagNotePeerBuild(nexoId, String(bd)); } catch (e) {} }
+  },
+
+  _noteFenixPeer(nexoId, deviceId, level, noLink) {
     var nx = _normId(nexoId), lvl = Math.max(1, Math.min(9, Number(level) || 1));
     var contacts = _getBLEContacts();
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
@@ -206,7 +213,7 @@ export const BLE_KEY_METHODS = {
       this._fxKnown.delete(nx); this._fxKnown.set(nx, lvl);
       if (this._fxKnown.size > 200) this._fxKnown.delete(this._fxKnown.keys().next().value);
     }
-    if (this.fenix) this.fenix.markPeer(nx, deviceId, lvl);
+    if (this.fenix && !noLink) this.fenix.markPeer(nx, deviceId, lvl);
   },
 
   // 3176: el contacto se acaba de crear (agregarlo, su primer mensaje, la tarjeta de un grupo) y su kx con fx ya había llegado:

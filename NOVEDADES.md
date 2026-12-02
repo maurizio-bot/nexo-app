@@ -29,6 +29,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - En el visor de fotos, el doble toque vuelve a alejar.
 - Modo sol: entra al instante, en gris claro, y respeta tu fondo de chat.
 - Los mensajes seguidos que recibes se ven como una sola burbuja, sin líneas.
+- Arreglado: responder a un mensaje de alguien que agregaste por internet.
 </es-419>
 <!-- /APK -->
 

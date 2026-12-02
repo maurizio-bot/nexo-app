@@ -1,0 +1,22 @@
+import { _normMac, _isLanDevice, _isNetDevice } from './ble_ack_shared.js';
+// ===== 02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth con 3 reintentos; btcopias.js) =====
+// La espera del acuse era fija (1 s, 1 s, 1,5 s…). Por un enlace lento (MTU 23: el texto cifrado sale en ~110 escrituras y el acuse
+// vuelve en ~20) el acuse tarda de verdad varios segundos: cada espera vencía antes, se mandaba otra copia entera y el enlace se llenaba
+// de copias. Ahora se APRENDE lo que tarda el acuse por cada enlace Bluetooth (desde que salió la primera copia hasta el acuse; media
+// móvil) y la espera no baja de 1,3 veces eso (entre 1 y 8 s). Un enlace rápido sigue en 1 s; uno lento deja de duplicarse.
+export const ackBt = {
+  _btIsBt(deviceId) { var d = String(deviceId || '').toLowerCase(); return !!d && !_isLanDevice(d) && !_isNetDevice(d) && !/^wd:?nx/.test(d); },
+  _btRttNote(deviceId, ms) {
+    if (!this._btIsBt(deviceId) || !(ms > 0) || ms > 60000) return;
+    var m = this._btRtt || (this._btRtt = new Map()), k = _normMac(deviceId) || String(deviceId), prev = m.get(k);
+    var v = prev ? Math.round(prev * 0.7 + ms * 0.3) : ms;
+    m.set(k, v);
+    if (m.size > 50) m.delete(m.keys().next().value);
+    if (v > 1500 && (!prev || Math.abs(v - prev) > 500)) console.log('[BleAckSystem] Acuse por Bluetooth (' + k + ') tarda ≈' + v + ' ms en volver: espero eso antes de mandar otra copia'); // i18n-ok: registro
+  },
+  _btAckWait(deviceId) {
+    if (!this._btIsBt(deviceId) || !this._btRtt) return 0;
+    var v = this._btRtt.get(_normMac(deviceId) || String(deviceId));
+    return v ? Math.max(1000, Math.min(8000, Math.round(v * 1.3))) : 0;
+  }
+};

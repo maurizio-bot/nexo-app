@@ -427,6 +427,12 @@ export class NetLink {
     if (o.h && !o.r && now - t < UP_MS) { try { this.calContactoApp(nx, now); } catch (e) {} }
     // Fase 1b (29-11): ¿su app sabe leer sobres juntados? (jv en el saludo de su APP; el de su parte nativa —r— no lo dice: no cambia nada)
     if (o.h && !o.r && now - t < 86400000) { var jv = o.jv === 1; if (!this.state.peerJv) this.state.peerJv = {}; if (!!this.state.peerJv[nx] !== jv) { if (jv) this.state.peerJv[nx] = 1; else delete this.state.peerJv[nx]; this._saveState(); } } // fase 1 (28-11): dónde lee (saludo de su app o de su nativo)
+    // 02-12 (dueño: responder no salía a Patricio, contacto agregado y hablado SOLO por internet): qué entiende su app (fx: respuestas,
+    // reacciones, editar, eliminar para todos) y su build solo llegaban en el kx por Bluetooth; sin él, fx quedaba en 0 y la respuesta
+    // salía como texto suelto. Ahora también en el saludo de su APP (el del nativo —r— no lo trae).
+    if (o.h && !o.r && now - t < 86400000 && this.ble) {
+      if (typeof this.ble._noteNetCaps === 'function') this.ble._noteNetCaps(nx, Number(o.fx) || 0, typeof o.bd === 'string' ? o.bd : '');
+    }
     // 3247: ¿tiene NEXO limitado por el ahorro de batería? (solo lo dice el saludo de su app; el del nativo —r— no lo trae)
     if (o.h && !o.r && (o.lm === 0 || o.lm === 1) && now - t < UP_MS) {
       if (!this.state.peerLim) this.state.peerLim = {};
@@ -583,7 +589,7 @@ export class NetLink {
     var viaJoin = false;
     var body = { t: Date.now(), w: this.wifi ? 1 : 0 };
     if (this.gwOnly()) body.g = 1; // puente parte 4: «estoy por un puente»: mándame fotos/archivos al buzón de archivos
-    if (opts && opts.hello) { body.h = 1; if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; } if (this.fcmToken) body.f = this.fcmToken; if (this._ownHealthy()) body.ro = 1; body.lr = this.myReads(); body.lv = this._readsVersion(body.lr); body.jv = 1; if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0; if (this.fcmDeg) body.td = 1; } // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
+    if (opts && opts.hello) { body.h = 1; if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; } if (this.fcmToken) body.f = this.fcmToken; if (this._ownHealthy()) body.ro = 1; body.lr = this.myReads(); body.lv = this._readsVersion(body.lr); body.jv = 1; body.fx = 3; var bdH = (typeof window !== 'undefined' && window.NEXO_BUILD) || ''; if (/^\d{1,6}$/.test(String(bdH))) body.bd = String(bdH); if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0; if (this.fcmDeg) body.td = 1; } // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
     // #130b (dueño 31-10): una oferta de llamada/videollamada (1-a-1 o invitación de grupo) marca el sobre con cl:1, para
     // que la escucha nativa de internet en segundo plano (NetBg) la saque como LLAMADA a pantalla completa (enciende el
     // teléfono, Contestar/Rechazar), no como un aviso de mensaje. El síntoma del dueño era justo ese: con la pantalla

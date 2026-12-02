@@ -33,11 +33,15 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   NEXOCHAT, esperar el CI: verde → seguir con otros pendientes; rojo → corregir y volver a subir. Es trabajo de varias sesiones:
   cada una deja su TRASPASO aquí y sigue en ESTA rama. OJO concierto: la ubicación con la app cerrada necesita el servicio con tipo
   `location` (`FOREGROUND_SERVICE_LOCATION`), que la versión de TIENDA quitó (DECISIÓN 6/A4) y la ruta dice que el concierto NO entra
-  en la prueba cerrada → **DUEÑO 02-12: el concierto SÍ va en la tienda (es para EDC); se pide el permiso explicándolo bien.** Camino propuesto (falta su OK): permiso «mientras se usa» + servicio `location` arrancado al ACTIVAR el modo con la app abierta (sin «permitir siempre»); declarar FOREGROUND_SERVICE_LOCATION en Play con video; ¿desde la prueba cerrada o en la actualización siguiente?
-  **Deslizar para responder «roto» (dueño 02-12, en la 3205): NO se reproduce** en Chromium con toques reales (recibido, propio,
-  bloque, chat largo: sale la barra; prueba en el scratchpad, se pierde con el contenedor; copia de `bloquecristal.js` con
-  `Input.dispatchTouchEvent` de CDP). El código del gesto no cambió 3203→3205. Se le preguntó: qué teléfono, qué pasa exactamente,
-  chat de dos o grupo, tipo de mensaje y si estaba en modo sol. Esperar su respuesta antes de tocar. 02-12: le pasa SOLO en el chat de Patricio (contacto recién agregado); en otros chats va bien; su diagnóstico (S24, 04:23) no registra el gesto: se añadió `[RESPONDER]` en `chat_actions.js` (cada salida del gesto) para verlo con la próxima APK. Patricio: solo internet, build «?». Se le preguntó si la burbuja se mueve y si es en sus mensajes o los de Patricio.
+  en la prueba cerrada → **DUEÑO 02-12: el concierto SÍ va en la tienda (es para EDC); se pide el permiso explicándolo bien.** Camino ACEPTADO (opción B): permiso «mientras se usa» + servicio `location` arrancado al ACTIVAR el modo con la app abierta (sin «permitir siempre»); declarar FOREGROUND_SERVICE_LOCATION en Play con video; NO va en la prueba cerrada del 10-12, entra en la actualización siguiente.
+  **Deslizar para responder: HECHO 02-12 (dueño: en el chat de Patricio sale «Respondiendo a…» pero llega como mensaje normal):**
+  `fx` (entiende respuestas, reacciones, editar, eliminar para todos) solo se aprendía del kx por BLUETOOTH; Patricio (agregado y hablado
+  solo por internet) quedaba en fx=0 → `_peerUnderstands` falso → texto suelto (también reacciones/editar/eliminar). Ahora el saludo de
+  internet de la APP lleva `fx` y `bd` (`net_link._deliver` → `ble_keys._noteNetCaps`; el «build ?» del diagnóstico también se llena).
+  Prueba `respondernet.js` (en ci.js; contraprueba sin el arreglo: FALLO). Patricio tiene 3197: le funcionará cuando los dos tengan la
+  APK nueva. Registro `[RESPONDER]` en `chat_actions.js` se queda. Además: `ble_ack.js` pasaba de 1000 líneas (Bluetooth lento) →
+  métodos del acuse BT a `ble_ack_bt.js`; i18n 26>25 arreglado (registro). **Concierto: dueño eligió B** (prueba cerrada sin él;
+  entra en la actualización siguiente con permiso «mientras se usa» + servicio `location` al activar + declaración con video en Play).
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
   no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
