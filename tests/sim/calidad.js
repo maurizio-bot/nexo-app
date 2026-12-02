@@ -5,6 +5,9 @@
 // `[CALIDAD] … ble b→i` y al cerrarse el enlace `i→m (caído)`; Q8 llamada por conexión directa (WebRTC): rango por su ida y vuelta;
 // Q9 (E1b) pérdida del Bluetooth al recibir y calidad por internet por contacto (el mejor OK entre los relés donde él lee);
 // Q10 (E2) aviso «cq» entre los dos teléfonos y la MISMA alternativa en los dos (o ninguna), sin aceptar remitentes falsos ni viejos.
+// Q11 (E3) preparar y cambiar: Bluetooth en intermedio → prepara internet (saludo); en malo → el resolvedor deja el Bluetooth y lo que
+// iba por él pasa a internet (relink); todos malos → el de siempre; vuelve a bueno → otra vez Bluetooth; Wi-Fi flojo con él cerca →
+// el Bluetooth se pide con prisa («preparar»); el otro me dice «malo» por «cq» → también cambio yo.
 // Uso: node calidad.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -36,7 +39,7 @@ const { importSrc } = require('./srcmod');
   for (const [m, pd] of [[-80, -40], [-84, -40], [-87, -40]]) { L.bleRssi({ deviceId: 'AA:BB:CC:DD:EE:FF', media: m, pend10: pd }); L.tick(now += 5000); }
   linkView.delete('nxc'); L.tick(now += 5000);
   console.log = orig;
-  const q = logs.filter((l) => l.startsWith('[CALIDAD] nxc ble'));
+  const q = logs.filter((l) => /^\[CALIDAD\] nxc ble [bim]→/.test(l));
   r.Q7_vivo = q.length === 2 && /ble b→i \(-87 dBm, -4 dB\/10s, lp 150 ms\)/.test(q[0]) && /ble i→m \(caído\)/.test(q[1]);
   if (!r.Q7_vivo) r.q7_logs = q;
   // Q8 conexión directa (WebRTC): ida y vuelta del par de candidatos → rango «p2p»; como mucho una lectura cada 5 s
@@ -83,8 +86,52 @@ const { importSrc } = require('./srcmod');
   r.Q10_sin_alternativa = !!(zA && zB && zA.alt === null && zB.alt === null);
   r.Q10_falso_remitente = QB.onPeer({ type: 'cq', from: 'nxcccccccc', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa') === true && QB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
   r.Q10_viejo = (QB.onPeer({ type: 'cq', ts: Date.now() - 600000, from: 'nxaaaaaaaa', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa'), QB.rangoDe('nxaaaaaaaa', 'ble') === 'i');
+  // Q11 (E3)
+  const { bleStartup } = await importSrc('ui/ble_startup.js');
+  const { BLE_LINK_VIEW_METHODS } = await importSrc('ui/ble_link_view.js');
+  logs.length = 0;
+  const NX = 'nxbbbbbbbb', MAC = 'aa0000000001';
+  let netUp = false, lanUp = false;
+  const probes = [], relinks = [], resends = [];
+  const b3 = { localNexoId: 'nxaaaaaaaa', _linkView: new Map([[NX, { state: 'LISTO', rttMs: 120 }]]), _macToNexoId: new Map([[MAC, NX]]),
+    _nexoIdToMac: new Map(), connectedDevices: new Map(), foundDevices: new Map(), _macOfOther: () => false,
+    lan: { canReach: () => lanUp, links: new Map(), quality: () => null },
+    net: { canReach: () => netUp, online: () => true, gwOnly: () => false, peers: new Map(), probe: (nx, why) => { probes.push(nx); return true; } },
+    _bleReadyFor: (nx) => nx === NX ? MAC : null, btNear: () => true,
+    ackSystem: { relink: (a, b) => relinks.push(a + '>' + b), upgradeLinks: () => 0 }, _resendPendingMessages: (nx) => resends.push(nx),
+    _sendMessageNative: () => Promise.resolve() };
+  b3._resolveDeviceIdForNexoId = bleStartup._resolveDeviceIdForNexoId;
+  const Q3 = new CalidadLive(b3); b3.calidad = Q3; let n4 = 4e6;
+  const rs = (m) => { Q3.rssi.set(NX, { media: m, pend: 0, at: Date.now() }); Q3.tick(n4 += 5000); };
+  rs(-70);
+  r.Q11_texto_por_bt = b3._resolveDeviceIdForNexoId(NX, false, 'text') === MAC;
+  for (let i = 0; i < 3; i++) rs(-86);
+  r.Q11_intermedio_prepara = Q3.c.rango(NX, 'ble') === 'i' && probes.length === 1 && relinks.length === 0 && logs.some((l) => /nxbbbbbbbb ble flojo: preparo net/.test(l));
+  netUp = true; // el saludo trajo internet: ya está preparado
+  for (let i = 0; i < 2; i++) rs(-95);
+  r.Q11_malo_cambia = Q3.c.rango(NX, 'ble') === 'm' && relinks.indexOf(MAC + '>net:' + NX) >= 0 && resends.indexOf(NX) >= 0 &&
+    b3._resolveDeviceIdForNexoId(NX, false, 'text') === 'net:' + NX && logs.some((l) => /ble MALO: cambio a net/.test(l));
+  // internet también malo → no hay a dónde: el de siempre (Bluetooth)
+  Q3.c.anotar(NX, 'net', { sinOk: 20000 }, n4 += 1);
+  r.Q11_todos_malos = b3._resolveDeviceIdForNexoId(NX, false, 'text') === MAC;
+  Q3.c.olvidar(NX, 'net');
+  for (let i = 0; i < 8; i++) rs(-65);
+  r.Q11_vuelve = Q3.c.rango(NX, 'ble') === 'b' && b3._resolveDeviceIdForNexoId(NX, false, 'text') === MAC;
+  // Wi-Fi flojo, Bluetooth aún no listo pero cerca → se pide el enlace con prisa («preparar»)
+  b3._bleReadyFor = () => null; b3._linkPrepUntil = null; b3._linkManualAt = new Map(); b3._linkAliveAt = new Map(); b3._linkExtra = new Map();
+  b3._linkWantsSoon = () => {}; b3._linkPrepare = BLE_LINK_VIEW_METHODS._linkPrepare; b3._linkWantOf = BLE_LINK_VIEW_METHODS._linkWantOf;
+  b3.getBLEContacts = () => [{ nexoId: NX }]; b3._linkPending = () => false; b3._hasActiveFileTransfer = () => false; b3._linkPass = new Map(); b3._linkMacs = () => new Set();
+  Q3.preparar(NX, 'lan', n4 += 1);
+  const w = BLE_LINK_VIEW_METHODS._linkWants.call(b3).filter((x) => x.nx === NX)[0];
+  r.Q11_prepara_bt = !!(w && w.why === 'preparar' && w.prio === 3);
+  // el otro me dice que el Wi-Fi está MALO (él lo mide): yo también dejo el Wi-Fi
+  lanUp = true; b3._bleReadyFor = (nx) => nx === NX ? MAC : null; relinks.length = 0;
+  b3._resolveDeviceIdForNexoId(NX);
+  Q3.onPeer({ type: 'cq', from: NX, c: 'lan', r: 'm', alt: ['net', 'ble'] }, 'net:' + NX);
+  r.Q11_el_otro_dice_malo = b3._resolveDeviceIdForNexoId(NX) === 'net:' + NX && b3._resolveDeviceIdForNexoId(NX, false, 'text') === MAC && relinks.indexOf('lan:' + NX + '>net:' + NX) >= 0;
+  if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
   console.log = orig;
   r.resultado = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CALIDAD ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
-})().catch((e) => { console.log('CALIDAD ' + JSON.stringify({ prueba: 'calidad', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });
+})().catch((e) => { process.stdout.write('CALIDAD ' + JSON.stringify({ prueba: 'calidad', resultado: 'FALLO', error: String(e && e.stack || e) }) + '\n'); process.exit(1); });

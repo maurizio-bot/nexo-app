@@ -89,3 +89,19 @@ otro camino» / «Señal débil · sin otro camino») y, en llamada, la misma fr
 - Aviso al usuario SOLO si ningún camino medido con él está bueno: subtítulo del chat «⚠ Señal débil · preparando otro camino» /
   «· sin otro camino» y lo mismo en la llamada cuando está floja. Diagnóstico: `[CALIDAD] aviso a…`, `… me dice:`, `mala conexión por…`.
 - Prueba `calidad.js` Q10. En E2 NO se cambia de camino (E3).
+
+## E3 — HECHO la parte principal (01-12 noche, va en la APK siguiente a la 3204)
+- **Malo → cambiar:** el resolvedor de caminos (`ble_startup.js` `_resolveDeviceIdForNexoId`, el que usan textos, archivos, Jump y
+  demás) arma los caminos LISTOS en el orden de siempre (Wi-Fi local > [texto: Bluetooth] > internet > Bluetooth) y salta el que está en
+  rango MALO (el peor entre lo mío y lo que me dijo él con `cq`) mientras haya otro listo que no lo esté; todos malos → el de siempre.
+  Al caer a malo, lo que iba por ese camino (textos esperando ✓ y archivos que caben) pasa al nuevo con `ackSystem.relink`
+  (`keepTooBig`: lo que no cabe se queda) y se reenvía lo pendiente. Al volver de malo, lo nuevo vuelve solo y los archivos pasan al
+  camino rápido (`upgradeLinks`). Diagnóstico: `[CALIDAD] <nx> <camino> MALO: cambio a X`, `… en MALO, sale por X` y «cambios de camino N».
+- **Intermedio → preparar** (los dos teléfonos, porque los dos se enteran por el `cq`): internet = saludo cifrado (`net.probe`);
+  Bluetooth = deseo de enlace con prisa «preparar» 60 s (`_linkPrepare`, el nativo llama si está cerca); sin ninguno = búsqueda de
+  ruta Jump. Nada de Wi-Fi Direct (tumba el Wi-Fi normal; va aparte). `[CALIDAD] <nx> <camino> flojo: preparo …`.
+- Un «malo» que me dijo él de un enlace que después se cayó y volvió ya no cuenta (si no, saltaba el enlace nuevo hasta 2 min).
+- Prueba: `tests/sim/calidad.js` Q11 (prepara en intermedio, cambia en malo, todos malos, vuelve, prepara Bluetooth, el otro dice malo).
+- **FALTA de E3:** (a) el gemelo en Kotlin para la app DORMIDA (hoy decide la app abierta o en segundo plano con la app viva);
+  (b) darle el mando entero a `elegir()` (situaciones S1–S9, puente y Jump) quitando los órdenes viejos uno a uno — hoy manda el orden
+  de siempre con la calidad encima; (c) afinar los umbrales con los `[CALIDAD]` reales. Luego E4 (llamada).

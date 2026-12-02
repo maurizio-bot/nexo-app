@@ -64,32 +64,40 @@ export const bleStartup = {
     var nx = _normId(nexoId);
     if (!nx) return null;
 
-    // v6.10.0: misma red Wi-Fi (enlace comprobado): por ahí, es lo más rápido
-    if (this.lan && this.lan.canReach(nx)) return _lanId(nx);
-    // Escalón 3 (DECISIONES_30-11 §4.2, dueño: «texto por Bluetooth desde ya»): CERCA, un TEXTO sale por el enlace Bluetooth
-    // LISTO con ese contacto (identificado y no marcado muerto) antes que por internet. PORQUÉ: si solo uno tiene Wi-Fi, internet le
-    // cobra datos al otro; cerca conviene lo directo. Si el Bluetooth no confirma, el envío pasa a internet (_markBleDead / 3346).
-    // Archivos y lo demás siguen la regla de abajo (el corte por velocidad medida va con el cambio entre caminos).
-    if (kind === 'text') { var bt = this._bleReadyFor(nx); if (bt) return bt; }
-    // v6.13.0 (regla del dueño): los dos en Wi-Fi, aunque sean módems distintos → por internet antes que Bluetooth
-    // 3079 (dueño 14-11: «el Bluetooth es la emergencia, solo por si no hay otro camino; fuera de eso, siempre el más rápido»):
-    // también con datos móviles, internet va ANTES que un Bluetooth listo (antes, sin estar los dos en Wi-Fi, el Bluetooth listo
-    // iba primero para ahorrar datos: textos y fotos salían por Bluetooth con internet disponible; btemerg.js). canReach ya
-    // excluye el internet que llega solo por un PUENTE si con ese contacto hay Bluetooth directo (net_link.canReach).
-    if (this.net && this.net.canReach(nx)) return _netId(nx);
-
-    // #dueño 06-11 (diagnóstico: un APK de 25 MB a un contacto en línea por internet se iba por BLUETOOTH, partido en
-    // 148 mil trozos, y nunca llegaba): un archivo DEMASIADO GRANDE para Bluetooth prefiere internet ANTES que un
-    // Bluetooth listo. preferNet lo activan solo los envíos de archivo grande (ble_ack.js). Si el contacto no es
-    // alcanzable por internet ahora, cae al Bluetooth de abajo (y ble_ack lo deja pendiente hasta que haya internet/Wi-Fi).
-    if (preferNet && this.net && this.net.canReach(nx)) return _netId(nx);
-
-    // 0. v6.1.6: preferir un enlace YA LISTO con ese NEXO ID. Android usa direcciones distintas para
-    // anunciarse y para conectarse como cliente: el otro puede estar conectado por una dirección
-    // distinta de la del escaneo.
-    // Ronda 2760: el de MTU más alto si hay varios (_bleReadyFor)
-    var ready = this._bleReadyFor(nx);
-    if (ready) return ready;
+    // Caminos LISTOS en el orden de siempre:
+    //  - v6.10.0: misma red Wi-Fi (enlace comprobado): lo más rápido.
+    //  - Escalón 3 (DECISIONES_30-11 §4.2, dueño: «texto por Bluetooth desde ya»): CERCA, un TEXTO sale por el enlace Bluetooth LISTO
+    //    (identificado y no marcado muerto) antes que por internet. PORQUÉ: si solo uno tiene Wi-Fi, internet le cobra datos al otro;
+    //    cerca conviene lo directo. Si el Bluetooth no confirma, el envío pasa a internet (_markBleDead / 3346).
+    //  - v6.13.0 / 3079 (dueño 14-11: «el Bluetooth es la emergencia… siempre el más rápido»): internet ANTES que un Bluetooth listo
+    //    para todo lo demás (archivos, fotos), también con datos móviles. canReach ya excluye el internet que llega solo por un PUENTE si
+    //    con ese contacto hay Bluetooth directo (net_link.canReach). (#dueño 06-11 preferNet: lo cubre este mismo orden.)
+    //  - v6.1.6 / ronda 2760: un enlace Bluetooth YA LISTO con ese NEXO ID, el de MTU más alto (_bleReadyFor).
+    // E3 del cambio de caminos (CAMBIO_CAMINOS_PLAN §4; calidad_live.js): un camino en rango MALO (medido por mí o dicho por él) se
+    // salta mientras haya otro listo que no esté malo; si todos están malos, el de siempre.
+    var lanOk = !!(this.lan && this.lan.canReach(nx)), netOk = !!(this.net && this.net.canReach(nx));
+    var bt = this._bleReadyFor(nx), orden = [];
+    if (lanOk) orden.push(['lan', _lanId(nx)]);
+    if (kind === 'text' && bt) orden.push(['ble', bt]);
+    if (netOk) orden.push(['net', _netId(nx)]);
+    if (bt && kind !== 'text') orden.push(['ble', bt]);
+    if (orden.length) {
+      var cal = this.calidad;
+      if (orden.length > 1 && cal && typeof cal.malo === 'function') {
+        for (var i = 0; i < orden.length; i++) {
+          var esMalo = false;
+          try { esMalo = cal.malo(nx, orden[i][0]); } catch (e) {}
+          if (esMalo) continue;
+          if (i > 0) {
+            var k = orden[0][0] + '>' + orden[i][0];
+            this._calSkip = this._calSkip || {};
+            if (this._calSkip[nx] !== k) { this._calSkip[nx] = k; console.log('[CALIDAD] ' + nx + ': ' + orden[0][0] + ' en MALO, sale por ' + orden[i][0]); } // i18n-ok: registro
+          } else if (this._calSkip && this._calSkip[nx]) { delete this._calSkip[nx]; }
+          return orden[i][1];
+        }
+      }
+      return orden[0][1];
+    }
 
     // 1. Mapeo vivo
     // (ronda 2764: no una dirección que consta como de otro contacto)

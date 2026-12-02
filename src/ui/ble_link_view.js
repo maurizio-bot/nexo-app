@@ -357,6 +357,7 @@ export var BLE_LINK_VIEW_METHODS = {
       var pending = !busy && self._linkPending(nx);
       if (busy) out.push(self._linkWantOf(nx, LINK_PRIO.OCUPADO, 'ocupado'));
       else if (pending) out.push(self._linkWantOf(nx, LINK_PRIO.PENDIENTE, 'pendientes'));
+      else if (self._linkPrepUntil && (self._linkPrepUntil.get(nx) || 0) > now) out.push(self._linkWantOf(nx, LINK_PRIO.PENDIENTE, 'preparar'));
       else if (nx === active) out.push(self._linkWantOf(nx, LINK_PRIO.CHAT, 'chat'));
       else out.push(self._linkWantOf(nx, LINK_PRIO.CERCA, 'cerca'));
     });
@@ -407,6 +408,16 @@ export var BLE_LINK_VIEW_METHODS = {
     if (o.manual) { this._linkManualAt.set(nx, Date.now()); if (this._linkManualAt.size > 300) this._linkManualAt.delete(this._linkManualAt.keys().next().value); }
     if (!_isBLEContact(nx)) this._linkExtra.set(nx, { prio: LINK_PRIO.PENDIENTE, why: o.why || 'solicitud', until: Date.now() + WANT_EXTRA_MS });
     this._linkWantsSoon(o.manual ? 0 : WANT_GROUP_MS);
+  },
+  /** E3 del cambio de caminos (calidad_live.js `preparar`): otro camino con él va flojo → el Bluetooth se prepara con la prisa de
+   *  «pendientes» durante `ms` (el nativo llama si está cerca, con sus esperas y su tope), para que el cambio en malo sea inmediato. */
+  _linkPrepare(nexoId, ms) {
+    var nx = _normId(nexoId || '');
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+    this._linkPrepUntil = this._linkPrepUntil || new Map();
+    this._linkPrepUntil.set(nx, Date.now() + (ms || 60000));
+    if (this._linkPrepUntil.size > 100) this._linkPrepUntil.delete(this._linkPrepUntil.keys().next().value);
+    this._linkWantsSoon(0);
   },
   /** El puente pide (o deja de pedir) una conexión de paso con esa dirección. */
   _linkPassWant(deviceId) {

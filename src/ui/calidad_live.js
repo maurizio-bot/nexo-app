@@ -1,7 +1,7 @@
 // E1 del cambio de caminos por calidad (docs/CAMBIO_CAMINOS_PLAN.md §1): junta las señales que ya mide cada camino con cada contacto
 // y las pasa por `src/core/ruta/calidad.js` (rango bueno/intermedio/malo con anti-brincos). En E1 SOLO anota en el diagnóstico:
 // `[CALIDAD] <contacto> <camino> <de>→<a> (señales)` en cada cambio de rango y un resumen por minuto. No manda nada ni cambia de
-// camino (eso es E2/E3). PORQUÉ: los umbrales de partida se afinan con datos reales antes de que manden.
+// camino (E2 avisa; E3, abajo, prepara y cambia). PORQUÉ: los umbrales de partida se afinan con datos reales antes de que manden.
 // Fuentes: Bluetooth = RSSI del enlace abierto (evento nativo `onLinkRssi`, cada 10 s, media y pendiente) + ida y vuelta del `lp`
 // (foto de enlaces, `_linkView`); Wi-Fi local = `lan.quality()` (latido nativo); llamada = hueco sin recibir audio (calls.js) y,
 // por conexión directa (WebRTC), la ida y vuelta del par de candidatos; internet por relés = el mejor OK donde él lee (E1b);
@@ -42,8 +42,68 @@ CalidadLive.prototype._anotar = function(nx, carril, s, now) {
     console.log('[CALIDAD] ' + nx + ' ' + carril + ' ' + (r.de || '?') + '→' + r.rango + ' (' + _fmt(carril, s) + ')');
     if (AVISA[carril]) this._avisar(nx, carril, r.rango, now, false);
     this._recalc(nx);
+    if (!(s && s.caido)) this._actuar(nx, carril, r.de, now); // E3 (los caídos ya los mueven _lanDown/_netDown/_markBleDead)
   }
   return r;
+};
+
+// ---- E3 (CAMBIO_CAMINOS_PLAN §4; DECISIONES_30-11 §7): preparar en intermedio, cambiar en malo ----
+// Con el rango EFECTIVO de un camino (el peor entre el mío y el que me dijo él con «cq»):
+//  - intermedio: se PREPARA la alternativa que aún no está lista (internet: saludo cifrado al otro; Bluetooth: deseo de enlace con
+//    prisa, el nativo llama si está cerca; sin ninguno: búsqueda de ruta por otro teléfono). Los dos teléfonos lo hacen a la vez,
+//    porque los dos se enteran del rango por el «cq». Barato: nada de Wi-Fi Direct (tumba el Wi-Fi normal; va aparte, E8).
+//  - malo: el resolvedor de caminos (ble_startup `_resolveDeviceIdForNexoId`) deja de elegir ese camino mientras haya otro listo
+//    que no esté malo, y lo que iba por él (textos esperando confirmación y archivos que caben) se pasa al nuevo con `relink`
+//    («preparar antes de soltar»: si el preparado ya está listo, el cambio es inmediato). Lo grande que no cabe se queda donde va.
+//  - vuelve de malo: lo nuevo vuelve solo (el resolvedor lo elige otra vez) y los archivos pasan al camino rápido (upgradeLinks).
+// Sin alternativa no se cambia nada: sigue por donde va (y el aviso «sin otro camino» de E2).
+var PREP_GAP_MS = 30000, PREP_BT_MS = 60000, CAMBIA = { ble: 1, lan: 1, net: 1 };
+function _carrilDe(dev) { var d = String(dev || '').toLowerCase(); return /^lan:?nx/.test(d) ? 'lan' : /^net:?nx/.test(d) ? 'net' : /^wd:?nx/.test(d) ? 'wd' : d ? 'ble' : null; }
+CalidadLive.prototype.malo = function(nx, carril) { return this.rangoDe(_nid(nx), carril) === 'm'; };
+CalidadLive.prototype._actuar = function(nx, carril, de, now) {
+  if (!CAMBIA[carril]) return;
+  var r = this.rangoDe(nx, carril);
+  if (r === 'i' || r === 'm') this.preparar(nx, carril, now);
+  if (r === 'm') this.cambiar(nx, carril);
+  else if (de === 'm' && (carril === 'lan' || carril === 'net')) {
+    try { var ack = this.ble.ackSystem; if (ack && typeof ack.upgradeLinks === 'function') ack.upgradeLinks(nx, 'calidad buena otra vez'); } catch (e) {} // i18n-ok: registro
+  }
+};
+CalidadLive.prototype.preparar = function(nx, carril, now) {
+  var ble = this.ble, hecho = [];
+  this._prepAt = this._prepAt || {};
+  var k = nx + '|' + carril;
+  if (this._prepAt[k] && now - this._prepAt[k] < PREP_GAP_MS) return hecho;
+  this._prepAt[k] = now;
+  var net = ble.net, netYa = false, btYa = false;
+  try { netYa = !!(net && net.canReach(nx)); } catch (e) {}
+  try { btYa = !!(typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx)); } catch (e) {}
+  if (carril !== 'net' && !netYa) {
+    try { if (net && typeof net.probe === 'function' && net.probe(nx, 'Calidad: preparo internet')) hecho.push('net'); } catch (e) {} // i18n-ok: registro
+  }
+  if (carril !== 'ble' && !btYa) {
+    try { if (typeof ble.btNear === 'function' && ble.btNear(nx) && typeof ble._linkPrepare === 'function') { ble._linkPrepare(nx, PREP_BT_MS); hecho.push('ble'); } } catch (e) {}
+  }
+  if (!hecho.length && !netYa && !btYa) {
+    try { if (ble.relay && typeof ble.relay.discover === 'function') { ble.relay.discover(nx); hecho.push('jump'); } } catch (e) {}
+  }
+  var listos = this.misCaminos(nx).filter(function(c) { return c !== carril && c !== 'wd'; });
+  console.log('[CALIDAD] ' + nx + ' ' + carril + ' flojo: ' + (hecho.length ? 'preparo ' + hecho.join(',') : 'nada que preparar') + (listos.length ? ' · ya listo ' + listos.join(',') : '')); // i18n-ok: registro
+  return hecho;
+};
+CalidadLive.prototype.cambiar = function(nx, carril) {
+  var ble = this.ble, next = null, from = null;
+  try { next = ble._resolveDeviceIdForNexoId(nx); } catch (e) {} // lo que ya iba (textos y archivos) al mejor camino general; lo nuevo, cada uno por su orden
+  var a = _carrilDe(next);
+  if (!next || !a || a === carril || a === 'wd') { console.log('[CALIDAD] ' + nx + ' ' + carril + ' MALO: sin otro camino listo, sigue por ahí'); return null; } // i18n-ok: registro
+  if (carril === 'lan') from = 'lan:' + nx;
+  else if (carril === 'net') from = 'net:' + nx;
+  else { try { from = ble._bleReadyFor(nx) || null; } catch (e) {} }
+  this._nSwitch = this._nSwitch || {}; this._nSwitch[nx] = (this._nSwitch[nx] || 0) + 1;
+  console.log('[CALIDAD] ' + nx + ' ' + carril + ' MALO: cambio a ' + a + ' (lo que iba por ' + carril + ' sigue por ' + a + ')'); // i18n-ok: registro
+  try { if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true }); } catch (e) {}
+  try { if (typeof ble._resendPendingMessages === 'function') ble._resendPendingMessages(nx); } catch (e) {}
+  return a;
 };
 
 // ---- E2 (CAMBIO_CAMINOS_PLAN §3): aviso «cq» al otro teléfono y aviso visual de mala conexión ----
@@ -100,12 +160,17 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   // Contesto UNA vez con lo mío del mismo camino (así los dos saben las alternativas del otro)
   if (!p.re) this._avisar(nx, p.c, peor(this.c.rango(nx, p.c), p.r) || 'b', now, true);
   this._recalc(nx);
+  this._actuar(nx, p.c, null, now); // E3: él lo ve flojo/malo → yo también preparo y, en malo, cambio
   return true;
 };
 // Rango efectivo de un camino = el peor entre el mío y el que me dijo él (vigente 2 min)
 CalidadLive.prototype.rangoDe = function(nx, carril) {
   var mio = this.c.rango(nx, carril), e = this.peer && this.peer.get(nx), suyo = null;
   if (e && e.r[carril] && Date.now() - e.r[carril].at < CQ_VIGENTE_MS) suyo = e.r[carril].r;
+  // E3: lo que me dijo de un enlace que luego se cayó y volvió (mi medida empezó después) ya no cuenta: si no, un «malo» viejo
+  // haría saltarse el enlace nuevo hasta 2 min. Mi reloj y el suyo no se mezclan: los dos `at` son de este teléfono.
+  var t0 = this.c.desde(nx, carril);
+  if (suyo && t0 != null && e.r[carril].at < t0) suyo = null;
   return peor(mio, suyo);
 };
 // ¿Hay que avisar al usuario? Solo si NINGÚN camino medido con él está bueno. → null | { carril, alt }
@@ -135,7 +200,7 @@ CalidadLive.prototype.diagLineas = function(name) {
     if (!cs.length) return;
     var a = null; try { a = self.aviso(nx); } catch (e2) {}
     out.push('  ≈ ' + (name ? name(nx) : nx) + ': ' + cs.join(', ') + (a ? ' · ⚠ sin camino bueno: alternativa ' + (a.alt || 'NINGUNA') : '') +
-      ' · cambios de rango ' + ((self._nCambios && self._nCambios[nx]) || 0)); // i18n-ok: texto del diagnóstico
+      ' · cambios de rango ' + ((self._nCambios && self._nCambios[nx]) || 0) + ' · cambios de camino ' + ((self._nSwitch && self._nSwitch[nx]) || 0)); // i18n-ok: texto del diagnóstico
   });
   return out;
 };

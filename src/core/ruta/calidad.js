@@ -57,7 +57,7 @@ Calidad.prototype.anotar = function(nx, carril, senales, now) {
   if (!lec) return { rango: e ? e.rango : null, cambio: false };
   if (!e || senales && senales.caido) {
     var de0 = e ? e.rango : null;
-    e = { rango: lec, cand: null, racha: 0, at: now, s: senales };
+    e = { rango: lec, cand: null, racha: 0, at: now, t0: now, s: senales };
     this.m.set(k, e);
     return { rango: lec, cambio: de0 !== null && de0 !== lec, de: de0 };
   }
@@ -72,6 +72,8 @@ Calidad.prototype.anotar = function(nx, carril, senales, now) {
   return { rango: lec, cambio: true, de: de };
 };
 Calidad.prototype.rango = function(nx, carril) { var e = this.m.get(String(nx || '') + '|' + carril); return e ? e.rango : null; };
+// E3: desde cuándo mido este camino (un enlace nuevo tras caerse): lo que el otro dijo ANTES de eso ya no vale para él
+Calidad.prototype.desde = function(nx, carril) { var e = this.m.get(String(nx || '') + '|' + carril); return e ? e.t0 : null; };
 Calidad.prototype.olvidar = function(nx, carril) { this.m.delete(String(nx || '') + '|' + carril); };
 // Resumen para el diagnóstico: [{ nx, carril, rango, desde }]
 Calidad.prototype.foto = function() {
