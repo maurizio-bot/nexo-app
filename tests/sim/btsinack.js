@@ -90,7 +90,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.llega_desde_internet_s = r.llega_s === null ? null : Math.round((Date.now() - t0) / 100) / 10;
   r.tragados_por_bt = nA.swallowed || 0;
   r.reintentos_bt = logs.filter((l) => /^.{0,20}\[A\]/.test(l) && /Window timeout, reenviando/.test(l)).length;
-  r.cambio_de_camino = logs.some((l) => /\[A\]/.test(l) && /Bluetooth no confirma.*sigue por/.test(l));
+  // 02-12 (btlargo.js): un texto que cabe entero va como uno corto: se pasa a internet al ver que está listo, o lo toma la red de seguridad
+  // de entrega (buzón de internet, 3211) o queda ⏳ y lo manda la cola de pendientes (lo que se pide es lo mismo: que llegue por internet en ≤ 10 s)
+  r.cambio_de_camino = logs.some((l) => /\[A\]/.test(l) && /Bluetooth no confirma.*sigue por|Texto sin acuse por Bluetooth.*queda pendiente|red de seguridad de entrega: .* sin confirmar por Bluetooth → buzón/.test(l));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch|WebSocket/.test(l)).slice(0, 5);
   // antes: 8 ventanas por el Bluetooth mudo (~35 s) antes de rendirse y probar internet
   const ok = r.bt_y_internet && r.sin_internet_s !== null && r.internet_vuelve_s !== null && r.tragados_por_bt > 0 && r.llega_s !== null && r.llega_s <= 10 && r.cambio_de_camino && !r.errores.length;
