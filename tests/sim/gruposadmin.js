@@ -81,14 +81,14 @@ const check = (p, sel) => { const cb = q(p, sel); if (cb) { cb.checked = true; c
   // 1. A crea el grupo en modo Control con B y C
   A.win.NEXO_newGroupWith(); await sleep(400);
   const sheet = q(A, '#nexo-group-sheet');
-  // dueño 23-11: lo PRIMERO son las dos opciones; el nombre y los contactos aparecen al elegir una
-  r.opciones_primero = !!q(A, '#nexo-group-mode .gset-mode-o') && !!q(A, '#nexo-group-mode .gset-mode-p') && q(A, '#nexo-group-step2').style.display === 'none';
-  click(A.win, q(A, '#nexo-group-mode .gset-mode-p'));
-  r.personalizado_abre_paso_2 = q(A, '#nexo-group-step2').style.display === 'flex' && sheet.querySelectorAll('.gset-row .gset-who-adm[aria-pressed="true"]').length === 3;
+  // dueño 25-11 (docs/MODO_CONCIERTO.md 10, 11 y 14): UNA sola pantalla, sin opciones ni permisos al crear (el grupo nace «todos pueden
+  // todo» y se cambia en Ajustes). Esta prueba necesita un grupo en modo Control desde el principio: lo pide con el gancho de pruebas.
+  r.opciones_primero = !q(A, '#nexo-group-mode') && !!q(A, '#nexo-group-name') && !!q(A, '#nexo-group-cc-sw');
   sheet.querySelectorAll('.nexo-pick-row input').forEach((cb) => { const nm = cb.parentNode.querySelector('.nx-pick-name').textContent; if (nm === 'B' || nm === 'C') { cb.checked = true; cb.dispatchEvent(new A.win.Event('change')); } });
-  r.boton_admin_junto_a_elegidos = Array.from(sheet.querySelectorAll('.nexo-pick-admin')).filter((b) => b.style.display !== 'none').length === 2;
+  A.win.__nexoGrpOpts = { md: 'c', ow: 1, oa: 1, ad: [] };
   const nmIn = sheet.querySelector('#nexo-group-name'); nmIn.value = 'Equipo'; nmIn.dispatchEvent(new A.win.Event('input'));
   click(A.win, sheet.querySelector('#nexo-group-create')); await sleep(800);
+  A.win.__nexoGrpOpts = null;
   const gid = Object.keys(gsOf(A).list)[0];
   r.v1_firmado_en_A = !!st(A, gid) && st(A, gid).v === 1 && st(A, gid).md === 'c' && st(A, gid).ow === 1;
   r.v1_en_B = await wait(() => st(B, gid) && st(B, gid).v === 1 && st(B, gid).cr === id(A), 60);

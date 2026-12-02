@@ -3,7 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
-import { findOnAction, findOn } from './find_ui.js';
+import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.js';
 import { groupPhotoBigRequested } from './group_photo_big.js';
@@ -868,7 +868,8 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'vote') { pollOnAction(senderId, act); return; } // 3361: voto de una encuesta (poll.js)
   if (act && act.act === 'dsp') { disappearOnAction(senderId, act); return; } // 3360: mensajes temporales (chat_disappear.js)
   if (act && act.act === 'pin') { pinOnAction(senderId, act); return; } // 3219: fijar un mensaje arriba del chat (chat_pin.js)
-  if (act && act.act === 'fnd') { if (findOn()) findOnAction(senderId, act); return; } // 26-11 (B0): escondido; la acción se ignora // 3345 (modo multitud): buscarse entre la gente (find_ui.js)
+  if (act && act.act === 'fnd') return; // 3345: «Buscar a X» suelto (sin consentimiento) ya no existe: se ignora (docs/MODO_CONCIERTO.md)
+  if (act && act.act === 'cc') { ccOnAction(senderId, act); return; } // 02-12: modo concierto (concierto.js)
   if (act && act.act === 'ghq') { onHistoryQuery(senderId, act); return; } // 24-11: un nuevo del grupo me pide los mensajes anteriores
   if (act && act.act === 'ghr') { onHistoryReply(senderId, act); return; } // 24-11: llegan los mensajes anteriores del grupo
   if (act && act.act === 'game') { // ronda 2830+: juegos por turnos; se enruta por act.g

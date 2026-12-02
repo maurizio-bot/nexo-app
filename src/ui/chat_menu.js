@@ -12,7 +12,8 @@ import { isMuted, mutedLabel, muteMenuLabel, openMuteSheet, paintHeaderMute } fr
 import { openStarredSheet } from './chat_star.js';
 import { openChatSearch } from './search_ui.js';
 import { blockMenuLabel, openBlockSheet, paintBlockedBar } from './bloqueo_ui.js';
-import { openFind, openFindGroup, findOn } from './find_ui.js';
+import { ccOn } from './concierto.js';
+import { openCcAll } from './concierto_ui.js';
 import { disappearOf, disappearLabel, openDisappearSheet, installDisappear } from './chat_disappear.js';
 
 function _name() { var n = document.getElementById('chat-contact-name'); return (n && n.value) || ''; }
@@ -23,10 +24,9 @@ export function chatOptionItems(cid, name) {
   if (!cid) return [];
   name = name || _name();
   var muted = isMuted(cid);
-  // 3345 (dueño 25-11, modo multitud): buscar al contacto entre la gente; en un grupo, ver quién está cerca
+  // Modo concierto (dueño 25-11, docs/MODO_CONCIERTO.md): buscarse entre la gente solo dentro de un grupo con el modo encendido
   var bg = window.bleInterface && window.bleInterface.groups, grp = bg && bg.isGroup && bg.isGroup(cid) ? bg.get(cid) : null;
-  var find = !findOn() ? [] : /^nx[0-9a-z]{8}$/.test(cid) ? [{ label: t('find_menu', 'Buscar a {name} entre la gente').replace('{name}', name), cls: 'chat-find', fn: function() { openFind(cid, name); } }]
-    : grp ? [{ label: t('find_grp_menu', '¿Quién del grupo está cerca?'), cls: 'chat-find', fn: function() { openFindGroup(cid, grp.members || [], grp.name || name); } }] : [];
+  var find = grp && ccOn(cid) ? [{ label: t('cc_all', '¿Dónde están todos?'), cls: 'chat-find', fn: function() { openCcAll(cid); } }] : [];
   return find.concat([
     { label: t('misc_search_in_chat', 'Buscar en el chat'), cls: 'chat-search', fn: function() { openChatSearch(); } },
     { label: t('star_title', 'Mensajes destacados'), cls: 'chat-starred', fn: function() { openStarredSheet(cid); } },

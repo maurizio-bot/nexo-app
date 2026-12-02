@@ -13,9 +13,11 @@ import { t } from './i18n.js';
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { isMuted, muteMenuLabel, openMuteSheet } from './chat_mute.js'; // 3219: silenciar el grupo
 import { isArchived, archiveWithUndo } from './contacts_listview.js'; // dueño 01-12: archivar
-import { openGroupSettings, groupOptionsPicker, installGroupPanel } from './group_panel.js'; // 22-11 (COLA 4b): Ajustes del grupo
+import { openGroupSettings, installGroupPanel } from './group_panel.js'; // 22-11 (COLA 4b): Ajustes del grupo
 import { historyAllowed, requestHistory } from './group_history.js'; // 24-11: historial para los nuevos
 import { sheetRow } from './chat_sheet.js'; // B-EST (26-11): filas de hoja comunes
+import { ccStart } from './concierto.js'; // modo concierto (dueño 25-11, docs/MODO_CONCIERTO.md)
+import { ccSwitch, installCcUi } from './concierto_ui.js';
 
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
 function _groups() { var b = _bi(); return b && b.groups; }
@@ -66,40 +68,29 @@ export function openCreateGroupSheet(pre) {
   sheet.innerHTML = '<div class="nx-page-head nx-sheet-head">' +
     '<div class="nx-page-title">' + t('prof_group_new', 'Nuevo grupo') + '</div>' +
     '<button id="nexo-group-cancel" class="nx-round-btn" aria-label="' + t('cancel') + '" title="' + t('cancel') + '">' + SHEET_CLOSE_SVG + '</button></div>' +
-    // dueño 23-11: lo PRIMERO son las opciones (dos); el nombre y los contactos aparecen al elegir una
-    '<div style="font-size:15px;margin:2px 2px 8px;">' + t('grp_opts_q', '¿Cómo será el grupo?') + '</div>' +
-    '<div id="nexo-group-mode"></div>' +
-    '<div id="nexo-group-step2" style="display:none;flex:1;flex-direction:column;min-height:0;">' +
-    '<input id="nexo-group-name" maxlength="60" placeholder="' + t('prof_group_name_ph', 'Nombre del grupo') + '" style="background:rgba(255,255,255,0.08);border:none;border-radius:10px;padding:12px;color:#fff;font-size:16px;margin-bottom:8px;">' +
-    '<div style="font-size:13px;color:var(--nx-muted);margin:4px 2px 6px;">' + t('prof_group_choose', 'Elige quién está en el grupo') + '</div>' +
-    '<div id="nexo-group-admhint" style="display:none;font-size:13px;color:var(--nx-muted);margin:0 2px 6px;">' + t('grp_adm_hint', 'Toca «Admin» junto a quien quieras que administre contigo') + '</div>' +
-    '<div id="nexo-group-list" style="flex:1;overflow-y:auto;"></div>' +
-    '<button id="nexo-group-create" disabled style="background:linear-gradient(135deg,#00c8ff,#a855f7);color:#fff;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:600;margin-top:8px;opacity:0.5;">' + t('prof_group_create', 'Crear grupo') + '</button>' + '</div>';
+    // Dueño 25-11 (docs/MODO_CONCIERTO.md 10, 11 y 14): UNA sola pantalla de arriba abajo: «Modo concierto» (apagado, con su descripción y,
+    // al encenderlo, el aviso amarillo) → nombre («Grupo N») → contactos como en la lista de contactos (palomita a la derecha) → «Crear
+    // grupo». Sin opciones ni permisos al crear: el grupo nace «todos pueden todo» y se cambia en «Ajustes del grupo».
+    '<div id="nexo-group-body" style="flex:1;display:flex;flex-direction:column;min-height:0;overflow-y:auto;">' +
+    '<div id="nexo-group-cc"></div>' +
+    '<input id="nexo-group-name" maxlength="60" placeholder="' + t('prof_group_name_ph', 'Nombre del grupo') + '" style="background:rgba(255,255,255,0.08);border:none;border-radius:10px;padding:12px;color:#fff;font-size:16px;margin:4px 0 8px;flex-shrink:0;">' +
+    '<div class="nx-sec-label" style="margin:4px 2px 6px;">' + t('prof_group_choose', 'Elige quién está en el grupo') + '</div>' +
+    '<div id="nexo-group-list"></div></div>' +
+    '<button id="nexo-group-create" disabled style="background:linear-gradient(135deg,#00c8ff,#a855f7);color:#fff;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:600;margin-top:8px;opacity:0.5;flex-shrink:0;">' + t('prof_group_create', 'Crear grupo') + '</button>';
   document.body.appendChild(sheet);
   var listEl = sheet.querySelector('#nexo-group-list'), btn = sheet.querySelector('#nexo-group-create'), nameEl = sheet.querySelector('#nexo-group-name');
   // #dueño 31-10: nombre por defecto «Grupo N» (editable). Así siempre hay un nombre (no bloquea crear) y el dueño lo cambia si quiere.
   try { var _gn = Object.keys((gs && gs.list) || {}).length + 1; nameEl.value = t('prof_group_default_pre', 'Grupo ') + _gn; } catch (e) {}
-  var chosen = {}, admins = {}, step2 = sheet.querySelector('#nexo-group-step2'), admHint = sheet.querySelector('#nexo-group-admhint');
-  var mode = groupOptionsPicker(sheet.querySelector('#nexo-group-mode'), null, function() { paintAdmins(); }, function() { step2.style.display = 'flex'; paintAdmins(); });
-  // «Personalizado»: junto a cada contacto elegido, «Admin» para que administre con el creador desde el principio
-  function paintAdmins() {
-    var on = mode.custom();
-    admHint.style.display = on ? 'block' : 'none';
-    listEl.querySelectorAll('.nexo-pick-admin').forEach(function(b) {
-      var id = b.dataset.nx, vis = on && !!chosen[id], sel = vis && !!admins[id];
-      b.style.display = vis ? '' : 'none';
-      b.style.borderColor = sel ? '#00c8ff' : 'rgba(255,255,255,0.18)'; b.style.background = sel ? 'rgba(0,200,255,0.15)' : 'none';
-      b.setAttribute('aria-pressed', sel ? 'true' : 'false');
-    });
-  }
+  var chosen = {}, ccHost = sheet.querySelector('#nexo-group-cc');
+  var cc = ccSwitch(false, function() { refresh(); }, ccHost);
+  cc.el.id = 'nexo-group-cc-sw';
+  ccHost.insertBefore(cc.el, ccHost.firstChild);
   function refresh() {
     var n = Object.keys(chosen).length;
     var ok = n > 0;
     btn.disabled = !ok; btn.style.opacity = ok ? '1' : '0.5';
-    // Ronda 2792 + informe del dueño 31-10 («selecciono contactos pero no se habilita Crear grupo»): el NOMBRE es OPCIONAL
-    // (create() ya pone «Grupo» o uno por defecto con los nombres si se deja vacío), así que el botón se habilita en cuanto
-    // hay AL MENOS UN contacto. Antes exigía nombre y el dueño veía el botón gris aunque hubiera elegido a alguien.
-    btn.textContent = !n ? t('prof_group_need_contact', 'Elige al menos un contacto') : t('prof_group_create_n_pre', 'Crear grupo (') + (n + 1) + t('prof_group_create_n_post', ' personas)');
+    // Ronda 2792 + informe del dueño 31-10: el NOMBRE es OPCIONAL; el botón se habilita en cuanto hay AL MENOS UN contacto.
+    btn.textContent = !n ? t('prof_group_need_contact', 'Elige al menos un contacto') : (cc.on() ? '🎵 ' : '') + t('prof_group_create_n_pre', 'Crear grupo (') + (n + 1) + t('prof_group_create_n_post', ' personas)');
   }
   if (!all.length) listEl.innerHTML = '<div style="color:var(--nx-muted);font-size:15px;line-height:1.5;text-align:center;padding:24px;">' + t('prof_group_no_contacts', 'Aún no tienes contactos.') + '</div>';
   all.forEach(function(c) {
@@ -108,11 +99,8 @@ export function openCreateGroupSheet(pre) {
     row.className = 'nexo-pick-row';
     var cb = document.createElement('input'); cb.type = 'checkbox'; cb.dataset.nx = id;
     var nm = document.createElement('div'); nm.className = 'nx-pick-name'; nm.textContent = c.name || id.toUpperCase();
-    var ab = document.createElement('button'); ab.type = 'button'; ab.className = 'nexo-pick-admin'; ab.dataset.nx = id; ab.textContent = t('grp_admin_chip', 'Admin');
-    ab.style.cssText = 'display:none;margin-left:auto;padding:6px 10px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:none;color:#fff;font-size:13px;';
-    ab.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); if (admins[id]) delete admins[id]; else admins[id] = true; paintAdmins(); });
-    row.appendChild(cb); row.appendChild(_pickAvatar(id, c.name || id)); row.appendChild(nm); row.appendChild(ab);
-    cb.addEventListener('change', function() { if (cb.checked) chosen[id] = true; else { delete chosen[id]; delete admins[id]; } refresh(); paintAdmins(); });
+    row.appendChild(_pickAvatar(id, c.name || id)); row.appendChild(nm); row.appendChild(cb); // como la lista de contactos: la palomita a la derecha
+    cb.addEventListener('change', function() { if (cb.checked) chosen[id] = true; else delete chosen[id]; refresh(); });
     if (id === preNx) { cb.checked = true; chosen[id] = true; }
     listEl.appendChild(row);
   });
@@ -123,18 +111,20 @@ export function openCreateGroupSheet(pre) {
     var g;
     // El nombre viene con «Grupo N» por defecto y es editable; si aun así quedara vacío, create() pone «Grupo».
     try { g = gs.create(nameEl.value, Object.keys(chosen)); } catch (e) { _toast(e.message); return; }
+    var withCc = cc.on();
     sheet.remove();
     var bi = _bi();
     if (bi && typeof bi.renderContactsList === 'function') bi.renderContactsList();
     openGroupChat(g.id);
     // Primer mensaje: así el grupo aparece en los teléfonos de todos, con las tarjetas de los miembros
-    // 22-11 (COLA 4b): con el estado firmado (v1: modo elegido, el creador único admin); si no se pudo firmar, como antes
-    var opts = mode.value();
-    opts.ad = mode.custom() ? Object.keys(admins).filter(function(x) { return chosen[x]; }) : [];
+    // 22-11 (COLA 4b): con el estado firmado (v1: «todos pueden todo», el creador único admin); si no se pudo firmar, como antes.
+    // window.__nexoGrpOpts: solo las pruebas (gruposadmin.js) crean un grupo con otras opciones de entrada
+    var opts = Object.assign({ md: 'o', ow: 0, oa: 0, ad: [] }, window.__nexoGrpOpts || {});
     var txt = '👥 ' + t('grp_n_created', 'Creó el grupo ') + '«' + g.name + '»';
     var p = typeof gs.signGenesis === 'function' ? gs.signGenesis(g.id, opts) : Promise.resolve(null);
     p.then(function(chain) {
       sendGroupText(g.id, JSON.stringify(chain ? { type: 'nexo_txt', t: txt, gs: 1 } : { type: 'nexo_txt', t: txt }), '👥 ' + t('grp_n_created', 'Creó el grupo '), null, memberCards(g), chain ? { extra: { s: chain } } : null);
+      if (withCc) ccStart(g.id); // modo concierto: entro yo y a cada uno le llega la invitación con el aviso amarillo
     });
   };
 }
@@ -232,5 +222,7 @@ export function installGroupButton() {
   window.NEXO_groupPhoto = function(gid) { var gs = _groups(); return gs && typeof gs.photoOf === 'function' ? gs.photoOf(gid) : null; }; // G6: lista y cabecera
   installGroupPanel();
   window.NEXO_newGroupWith = function(uuid) { openCreateGroupSheet(uuid); };
+  window.NEXO_sendGroupText = sendGroupText; // modo concierto: lo que escribe el buscado va al chat del grupo (concierto_ui.js)
+  installCcUi();
 }
 

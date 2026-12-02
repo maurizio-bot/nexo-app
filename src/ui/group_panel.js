@@ -5,6 +5,7 @@
  * salir. Cada botón aparece solo si quien mira tiene permiso (group_state.gsCan); aun así, el que recibe vuelve a comprobarlo.
  * También bloquea la barra de escribir con el motivo cuando no se puede escribir en el grupo abierto (G5).
  */
+import { ccSettingsSection } from './concierto_ui.js'; // modo concierto (docs/MODO_CONCIERTO.md)
 import { _contactsStyles, _pickAvatar } from './share_contacts.js';
 import { _normId } from './chat_format.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
@@ -185,6 +186,8 @@ export function openGroupSettings(gid, opts) {
       if (img) b.appendChild(_btn('gset-photo-del', '🗑️  ' + t('grp_photo_del', 'Quitar la foto del grupo'), function() { _run(gs.setPhoto(gid, '')); }));
     }
     if (typeof opts.extra === 'function') { try { opts.extra(b); } catch (x) {} }
+    // Modo concierto (dueño 25-11, punto 13 y 15): cualquier integrante lo enciende; cada uno acepta o no con el aviso amarillo
+    if (!g.inv) b.appendChild(ccSettingsSection(gid));
     // Modo e interruptores (solo quien hace de creador los cambia; los demás los ven)
     var boss = can('settings');
     var mh = _el('div', 'gset-sec nx-sec-label', t('grp_opts', 'Opciones del grupo')); b.appendChild(mh);
