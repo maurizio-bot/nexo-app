@@ -22,6 +22,13 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **ÚLTIMO (02-12 tarde, sesión ccr-2f696de5): el CI 3206 se CANCELÓ con 8 pruebas en rojo.** Causa: el «texto largo ENTERO por
+  Bluetooth» (9a3b00d) → QUITADO (c52fd24); se rehará aparte y con la batería completa (pendiente). `btcopias.js` fallaba por la
+  PRUEBA, no por la app (falla igual en 563a55d): medía mientras lo del emparejado aún se reintentaba; ahora espera al contacto, a
+  que no quede nada sin acuse y a 10 s sin reintentos, y repite el escenario si no empareja. Las 11 del CI pasan aquí; se resubió.
+  PENDIENTE NUEVO (app, MTU 23): al emparejar con el Bluetooth más lento el enlace se corta varias veces por la prueba de vida
+  («medio muerto») y a veces la solicitud no llega a aceptarse; la foto de B (112 trozos) agota sus 5 reintentos. Reproduce ~1 de 5
+  corridas de `btcopias.js` (mirar `last_logs_btcopias.txt`). OJO revisión previa: `prepush.js` no eligió estas pruebas para 9a3b00d.
 - **AHORA (02-12 ~08:30 México, sesión ccr-2f696de5): APK SUBIDA a NEXOCHAT = `dfb4a62` (CI n.º 3206, arrancó 08:27, termina ~09:52).**
   Lleva todo lo de ccr-cd0d7a57 (BT 5, modo sol, modo concierto parte APP) + el arreglo de sincronía de `ccr-7dc4f6ad-1xurbi`
   (4d473c3, había quedado suelto). Revisión previa completa: verde salvo cosas del CONTENEDOR (orden de la lista `contactorder.js`
