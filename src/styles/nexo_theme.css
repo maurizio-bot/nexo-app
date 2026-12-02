@@ -842,23 +842,11 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 /* 29-11: «Agregar» no lista tus contactos (viven en Chats): su buscador no servía aquí */
 #ble-panel .ble-search-bar { display: none !important; }
 
-/* ====== 01-12 (dueño): MODO SOL — al sol directo, colores claros (modo_sol.js pone html.nx-sol). Toda la app (también los colores que
-   ponen los .js en línea) pasa de oscura a clara invirtiendo la luz y conservando el tono (invert + giro de 180°): fondo blanco, letra
-   negra, iconos oscuros. Lo que es IMAGEN o lleva color propio se vuelve a invertir para que se vea como siempre: fotos, vídeos (también
-   la videollamada), lienzos, stickers, avatares con foto (fondo con url en línea), el emoji grande y TUS burbujas (su degradado y su
-   letra blanca); y dentro de lo que ya se volvió a invertir, sus imágenes no se tocan otra vez. En el html el filtro no rompe lo fijo
-   (position: fixed): la raíz es la excepción de la norma. Los FONDOS que eligió el usuario (02-12: el modo sol nunca quita lo que él
-   eligió) no se re-invierten aquí: wallpaper.js los pinta ya preparados (aclarados y pre-invertidos), por eso :not([data-nexo-wp]). */
-/* 02-12 (dueño): entra AL INSTANTE (sin transición: al salir al sol no hay que esperar) y en GRIS CLARO (~#E8E8E8) en vez de blanco
-   puro: deslumbra menos y en AMOLED gasta algo menos (brightness 0.91 baja el blanco a 232; el negro de la letra no cambia) */
-html.nx-sol { filter: invert(1) hue-rotate(180deg) brightness(0.91); }
-html.nx-sol img, html.nx-sol video, html.nx-sol canvas, html.nx-sol picture, html.nx-sol .msg-sticker, html.nx-sol .emoji-jumbo,
-html.nx-sol [style*="url("]:not([data-nexo-wp]), html.nx-sol .message.own, html.nx-sol .nx-btn-p,
-/* los botones y marcas con el degradado de la marca (con su letra blanca) se ven como siempre */
-html.nx-sol .send-btn, html.nx-sol #ble-fab-btn, html.nx-sol .ble-unread-badge, html.nx-sol .nx-btn-primary, html.nx-sol .ble-btn-add-small,
-html.nx-sol .ble-btn-scan-round, html.nx-sol #ble-addid-btn, html.nx-sol #nexo-group-create, html.nx-sol #nexo-share-send, html.nx-sol .fw-send { filter: invert(1) hue-rotate(180deg); }
-html.nx-sol .message.own img, html.nx-sol .message.own video, html.nx-sol .message.own canvas, html.nx-sol .message.own picture,
-html.nx-sol .message.own .msg-sticker, html.nx-sol .message.own .emoji-jumbo, html.nx-sol .message.own [style*="url("],
-html.nx-sol [style*="url("] img, html.nx-sol .msg-sticker img, html.nx-sol picture img { filter: none; }
+/* ====== 01-12 (dueño): MODO SOL — al sol directo, colores claros (modo_sol.js pone html.nx-sol). 02-12 (dueño: «cambiar solo algunas
+   cosas, no todo»): ya NO hay filtro de inversión en <html> (cambiaba también emojis y, anidado, dejaba borrosas las burbujas propias
+   largas en la tablet). Los colores claros los escribe sol_pintor.js al entrar: cada color de la interfaz pasado por la misma cuenta
+   que hacía el filtro, y fotos, vídeos, emojis, stickers, tus burbujas, los botones de la marca y el fondo elegido sin tocar. */
+/* 02-12: al sol, la letra secundaria (último mensaje, hora, subtítulos) más firme: la cuenta la dejaba en gris medio (contraste 2:1) */
+html.nx-sol:root { --nx-muted: rgba(0, 0, 0, 0.6) !important; }
 /* las sombras de brillo (glow) sobre blanco ensucian: fuera en modo sol */
 html.nx-sol .message, html.nx-sol .nx-btn-s, html.nx-sol .nx-card { box-shadow: none !important; text-shadow: none !important; }

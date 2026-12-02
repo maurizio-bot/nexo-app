@@ -2,14 +2,15 @@
  * modo_sol.js — Modo sol (dueño 01-12: «salí al exterior, bajo el sol directo la pantalla se ve muy oscura y la lectura se dificulta»).
  * Al sol, un fondo negro con letra clara se «lava» con el reflejo; negro sobre blanco se lee mucho mejor. Tres opciones en
  * Ajustes → Apariencia: «Automático» (de fábrica: según la luz que mide el teléfono), «Siempre oscuro» y «Siempre claro».
- * Cómo se ve: la clase `nx-sol` en <html> pasa la app a colores claros (nexo_theme.css: inversión de claro/oscuro con el tono
- * conservado, y las fotos, vídeos, avatares, stickers y TUS burbujas se vuelven a invertir para que salgan con sus colores).
+ * Cómo se ve: la clase `nx-sol` en <html> pasa la app a colores claros (sol_pintor.js: solo los colores de la interfaz; fotos,
+ * vídeos, emojis, avatares, stickers, TUS burbujas y el fondo elegido se quedan como siempre).
  * Cuándo (Automático): el sensor de luz del teléfono (nativo `lightSensor`, PluginLight.kt; solo con la app a la vista). Entra AL
  * INSTANTE con ≥ 15 000 lux (sol directo; dueño 02-12: al salir al sol no hay que esperar) y sale con ≤ 5 000 lux sostenidos 3 s:
  * bajo un árbol o un toldo un momento no parpadea.
  * `decidir` es PURO (la prueba lo comprueba sin teléfono). Se guarda solo en este teléfono (archivo cifrado en reposo).
  */
 import { t } from './i18n.js';
+import { solAplicar } from './sol_pintor.js'; // 02-12: los colores claros sin filtros (emojis, fotos y tus burbujas no se tocan)
 
 export var SOL_FILE = 'nexo_sol.json';
 export var MODOS = ['auto', 'oscuro', 'claro'];
@@ -36,7 +37,9 @@ function _pintar() {
   try {
     var root = document.documentElement, on = solActivo();
     if (root.classList.contains('nx-sol') !== on) {
+      if (on) solAplicar(true); // primero los colores claros, luego la clase: entra de una vez, sin un instante a medias
       root.classList.toggle('nx-sol', on);
+      if (!on) solAplicar(false);
       console.log('[SOL] ' + (on ? 'colores claros' : 'colores oscuros') + ' (' + _modo + (_lastLux >= 0 ? ', ' + _lastLux + ' lux' : '') + ')');
       try { if (typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('nexo:sol', { detail: { on: on } })); } catch (e2) {}
     }

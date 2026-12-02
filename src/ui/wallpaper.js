@@ -84,14 +84,14 @@ function _nameOf(nx) {
 function _paintEl(el, img) {
   if (!el) return;
   // 02-12 (dueño): el modo sol NUNCA quita lo que eligió el usuario (en la 3204 se quitaba el fondo con nx-sol). Al sol, su foto se
-  // pinta ACLARADA (para que la letra oscura se lea) y pre-invertida: el filtro del <html> la vuelve a sus colores (_solImg).
+  // pinta ACLARADA con un velo gris claro (SOL_VELO) para que la letra oscura se lea; sin filtros, sus colores se ven como son.
   var sol = false; try { sol = document.documentElement.classList.contains('nx-sol'); } catch (e) {}
   var ok = !!(img && IMG_RE.test(img));
   var url = ok ? img : '', dim = ok;
-  if (ok && sol) { url = _solImg(img); dim = false; }
   el.setAttribute('data-nexo-wp', ok ? _hash(img) : '');   // para el simulador (jsdom no aplica bien la cascada) y el CSS del modo sol
   if (url) {
-    el.style.setProperty('background-image', (dim ? 'linear-gradient(rgba(0,0,0,' + DIM + '),rgba(0,0,0,' + DIM + ')),' : '') + 'url("' + url + '")', 'important');
+    var velo = sol ? 'rgba(232,232,232,' + SOL_VELO + ')' : 'rgba(0,0,0,' + DIM + ')';
+    el.style.setProperty('background-image', (dim ? 'linear-gradient(' + velo + ',' + velo + '),' : '') + 'url("' + url + '")', 'important');
     el.style.setProperty('background-size', 'cover', 'important');
     el.style.setProperty('background-position', 'center', 'important');
     el.style.setProperty('background-repeat', 'no-repeat', 'important');
@@ -102,37 +102,7 @@ function _paintEl(el, img) {
     el.style.removeProperty('background-repeat');
   }
 }
-// Versión «al sol» de un fondo: la foto con un velo blanco al 60 % y luego invertida + giro de 180° (lo mismo que hace el <html>
-// con nx-sol, que es casi su propia inversa): en pantalla se ve la foto clara y con sus colores. Se prepara una vez por foto (caché)
-// y, mientras, el fondo queda liso; si el WebView no sabe filtrar un lienzo, queda liso (como antes) en vez de verse en negativo.
-var _sol = new Map();
-export var SOL_VELO = 0.6;
-function _solImg(img) {
-  var h = _hash(img);
-  if (_sol.has(h)) return _sol.get(h);
-  _sol.set(h, '');
-  try {
-    if (typeof Image === 'undefined' || typeof document.createElement !== 'function') return '';
-    var im = new Image();
-    im.onload = function() {
-      try {
-        var w = im.naturalWidth || im.width, ht = im.naturalHeight || im.height;
-        if (!w || !ht) return;
-        var c1 = document.createElement('canvas'); c1.width = w; c1.height = ht;
-        var x1 = c1.getContext('2d'); x1.drawImage(im, 0, 0, w, ht);
-        x1.fillStyle = 'rgba(255,255,255,' + SOL_VELO + ')'; x1.fillRect(0, 0, w, ht);
-        var c2 = document.createElement('canvas'); c2.width = w; c2.height = ht;
-        var x2 = c2.getContext('2d'); x2.filter = 'invert(1) hue-rotate(180deg)';
-        if (x2.filter !== 'invert(1) hue-rotate(180deg)') return;   // sin filtros de lienzo: liso
-        x2.drawImage(c1, 0, 0);
-        _sol.set(h, c2.toDataURL('image/jpeg', 0.85));
-        wallpaperRefresh(); _paintScreens();
-      } catch (e) {}
-    };
-    im.src = img;
-  } catch (e) {}
-  return '';
-}
+export var SOL_VELO = 0.6; // al sol, el fondo elegido con un velo gris claro al 60 % (la letra oscura se lee encima)
 // Pinta el fondo en #app (no hace scroll; la cabecera y la barra de escribir, opacas, lo tapan donde toca).
 function _paint(img) {
   _applied = (img && IMG_RE.test(img)) ? img : '';

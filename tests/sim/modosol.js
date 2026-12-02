@@ -1,8 +1,8 @@
 // Modo sol (dueño 01-12: «bajo el sol directo la pantalla se ve muy oscura»): S1 al sol (≥ 15 000 lux) pasa a colores claros AL
 // INSTANTE (dueño 02-12); S2 una sombra corta (bajo un árbol) NO lo quita; S3 al volver a interior (≤ 5 000 lux 3 s) vuelve a oscuro; S4 «Siempre
-// claro» y «Siempre oscuro» mandan sobre el sensor; S5 la clase nx-sol en <html> y el CSS que vuelve a invertir fotos y tus burbujas;
+// claro» y «Siempre oscuro» mandan sobre el sensor; S5 la clase nx-sol en <html>, SIN filtro de inversión (02-12: sol_pintor.js; fotos, emojis y tus burbujas no se tocan);
 // S6 la opción en Ajustes en los 5 idiomas y el método nativo `lightSensor` (PluginLight.kt) declarado en el plugin; S7 (dueño 02-12)
-// el modo sol NUNCA quita el fondo que eligió el usuario (en la 3204 _paintEl lo quitaba) y ese fondo no se re-invierte con los avatares.
+// el modo sol NUNCA quita el fondo que eligió el usuario (en la 3204 _paintEl lo quitaba): se pinta con un velo claro y sus colores.
 // Uso: node modosol.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -23,11 +23,13 @@ const { importSrc } = require('./srcmod');
   setModoSol('oscuro'); notaLux(50000, 1); notaLux(50000, 99999); r.S4_siempre_oscuro = !solActivo() && !cls.has('nx-sol');
   setModoSol('auto'); notaLux(50000, 1000); notaLux(50000, 6000); r.S4_auto_sigue_al_sensor = solActivo() && cls.has('nx-sol');
   const css = fs.readFileSync(path.join(__dirname, '../../src/styles/nexo_theme.css'), 'utf8');
-  r.S5_css = /html\.nx-sol \{ filter: invert\(1\) hue-rotate\(180deg\) brightness\(0\.91\); \}/.test(css) && !/html \{ transition: filter/.test(css) && /html\.nx-sol img, html\.nx-sol video/.test(css) && /html\.nx-sol \.message\.own img/.test(css);
+  // 02-12 (dueño: «cambiar solo algunas cosas, no todo»): sin filtro de inversión; los colores claros los escribe sol_pintor.js (solcontraste.js)
+  const ms = fs.readFileSync(path.join(__dirname, '../../src/ui/modo_sol.js'), 'utf8'), sp = fs.readFileSync(path.join(__dirname, '../../src/ui/sol_pintor.js'), 'utf8');
+  r.S5_css = !/filter:\s*invert/.test(css) && !/html \{ transition: filter/.test(css) && /solAplicar\(true\)/.test(ms) && /'\.message\.own'/.test(sp) && /'\.emoji-jumbo'/.test(sp);
   const wp = fs.readFileSync(path.join(__dirname, '../../src/ui/wallpaper.js'), 'utf8');
-  const pe = wp.slice(wp.indexOf('function _paintEl('), wp.indexOf('function _solImg('));
-  r.S7_fondo_elegido_se_queda = /var ok = !!\(img && IMG_RE\.test\(img\)\);/.test(pe) && !/&& !sol/.test(pe) && /_solImg\(img\)/.test(pe) &&
-    /html\.nx-sol \[style\*="url\("\]:not\(\[data-nexo-wp\]\)/.test(css);
+  const pe = wp.slice(wp.indexOf('function _paintEl('), wp.indexOf('function _paint('));
+  r.S7_fondo_elegido_se_queda = /var ok = !!\(img && IMG_RE\.test\(img\)\);/.test(pe) && !/&& !sol/.test(pe) && /SOL_VELO/.test(pe) && !/_solImg|invert/.test(wp) &&
+    /\[data-nexo-wp\]:not\(\[data-nexo-wp=""\]\)/.test(sp);
   const keys = ['sol_title', 'sol_sub', 'sol_auto', 'sol_dark', 'sol_light', 'cq_weak_alt', 'cq_weak_none'];
   r.S6_idiomas = ['es', 'it', 'en', 'pt', 'fr'].every((l) => { const s = fs.readFileSync(path.join(__dirname, '../../src/ui/i18n', l + '_b.js'), 'utf8'); return keys.every((k) => new RegExp('\\n  ' + k + ': "').test(s)); });
   const kt = fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt'), 'utf8');
