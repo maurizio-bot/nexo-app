@@ -117,6 +117,16 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.cuadre_B_perdido = /PERDIDOS comprobados 1 ⚠/.test(cBq);
   r.faltaban_una_vez = /me faltaban 1 /.test(cA) && /me faltaban 1 /.test(cBq);
   r.sintoma_perdido = logs.some((l) => /\[A\].*\[AUTODIAG\] síntoma «perdido_recuperado»/.test(l)) || logs.some((l) => /\[A\].*\[CUADRE\] PÉRDIDA comprobada/.test(l));
+  // 02-12 (dueño, S24 3204: «veo el aviso y en la lista de chats el mensaje nuevo, pero al entrar al chat no hay nada»): tras la sincronía,
+  // B abre el chat de A en pantalla, A manda uno nuevo y todo se ve
+  await openChatWith(P.B, 'A');
+  await sleep(2500);
+  const burb = () => P.B.win.document.querySelectorAll('.message[data-msg-id]').length;
+  r.B_burbujas_al_abrir = burb();
+  await openChatWith(P.A, 'B'); await sendText(P.A, 'A3 nuevo tras sincronía');
+  await sleep(4000);
+  r.B_burbujas_tras_nuevo = burb();
+  r.B_ve_nuevo = /A3 nuevo tras sincronía/.test(P.B.win.document.body.textContent);
   // (3) todo igual: solo el resumen
   const sd1 = sd(); sync(); await sleep(6000);
   r.igual_sin_sd = sd() - sd1 === 0;
