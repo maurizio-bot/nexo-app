@@ -22,25 +22,31 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **AHORA (02-12 ~00:30 México): rama `ccr-e031d33b-08tol1` = la de la sesión anterior (`ccr-2cb3bd32-ou2vv7`) + NOVEDADES al
-  día (3205 al historial; bloque nuevo) + `docs/PASO_A_TIENDA.md`. APK 3205 (E3) en verde y el dueño ya la tiene. Revisión previa
-  sobre la rama: 223 ✓ y solo ✗ `fotocalidad`/`estadovideo` (Chromium del contenedor, como siempre); se cortó por tiempo al
-  REPETIR esas dos, sin veredicto final: antes de subir, volver a correrla (por si la rama cambia). Tipos Kotlin y `gradle test` OK.
-  **Dueño 02-12 ~00:10: «no subas nada todavía»** → NO juntar en NEXOCHAT hasta que él lo diga. Trae: tienda A4 · diagask ·
-  sincronía (no repetir 6 h, lo recuperado CALLADO, `_floorOf` cuenta todo: causa de los avisos repetidos S23↔S24, diagnóstico
-  automático 01-12 23:14 apuntado) · chat sin saltar al final · actualizar = deslizar ARRIBA al final · doble toque aleja en el visor.
-- **SIGUIENTE (dueño 02-12: «guárdalo y lo hacemos en sesión nueva»): MODO SOL, observaciones del dueño en la tablet** (`src/ui/modo_sol.js`,
-  `nexo_theme.css` §MODO SOL, `wallpaper.js` `_paintEl`; prueba `modosol.js`, capturas `sol_shots.js`). Propuesto y sin objeción:
-  (1) ENTRAR al instante (hoy ENTRA_MS 4 s + `transition: filter 0.5s` en html: quitar ambos); SALIR con 2–3 s (hoy 8 s) para no
-  parpadear bajo un árbol. (2) Burbujas PROPIAS blancas con letra blanca (tablet; parece un BLOQUE de mensajes propios de ayer;
-  «Gghh» suelto se ve bien): NO se reproduce en el simulador (ni bloque ni cristal); se le preguntó el ESTILO de burbuja de la tablet
-  (normal/cristal/colores propios): esperar su respuesta. Sospecha: `backdrop-filter` (cristal) o el degradado partido del bloque
-  (`chat_layout.js` `_widthsLater`) en el WebView real; red de seguridad posible: `background-color` sólido bajo el degradado.
-  (3) El icono de conexión (Wi-Fi/BT) de la cabecera del chat tapa el borde de la foto del contacto: separarlo. (4) **Regla del
-  dueño: el modo sol NUNCA quita lo que eligió el usuario**: fondo de chat compartido o propio y los fondos de otras pantallas se
-  quedan (hoy `_paintEl` los quita con nx-sol: error de la 3204); solo cambia lo que no eligió. (5) En vez de blanco puro, gris
-  claro (~#E8E8E8): en AMOLED gasta algo menos y deslumbra menos (se le dijo honesto: cualquier claro gasta más que el negro).
-  Luego: revisión previa y, con el OK del dueño, UNA APK con la rama + esto.
+- **AHORA (02-12 ~02:15 México): rama `ccr-0e3378e3-1isc09`** = la de `ccr-e031d33b-08tol1` + 2 arreglos. **Dueño 02-12 ~01:50: NO SUBIR
+  nada a NEXOCHAT hasta tener TODO lo de esta lista** (creía que el modo sol ya estaba). Orden pedido: de lo más leve a lo más pesado.
+  HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
+  diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
+  no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
+  FALTA, en este orden:
+  (3) **damus nos castiga** (S24: 39 castigos en 24 h, «you are noting too much»): MEDIR primero cuántos eventos publicamos por minuto y
+  por qué causa (saludos a 27 contactos al abrir, «saludo por internet al abrir el chat», calendario que republica 203 guardados sin ✓✓
+  —el más viejo de 60 h, a contactos «build ?» que nunca confirman—, sincronía, diagnósticos). Arreglar la causa, no solo pausar.
+  Para el usuario: que nunca parezca que la app no entrega por culpa del servidor.
+  (4) **Bluetooth lento**: casi todo texto por BT necesita 3 reintentos («ACK timeout reintento 1/5» ×3, «entregado en 4,5–5,7 s
+  reintentos 3»; vivo 23:38–23:39, S24 00:27:27); resumen S24: BT media 45 s hasta ✓✓. Buscar por qué falla el primer intento.
+  (5) **Texto largo (> 150 car., va en trozos ChatStream) por BT a una app dormida/congelada**: el nativo solo guarda mensajes enteros
+  (`frozenKeep`/`closedReceive` en `PluginBackground.kt`), los trozos no: ventanas sin ACK ×8 y queda pendiente hasta que el otro abre
+  (diag. vivo→S24 00:24–00:25, 153 trozos). Afecta a cualquier texto largo, no solo diagnósticos. Pensar la solución de raíz
+  (¿el nativo ya rearma JSON grande por GATT? entonces mandar entero al dormido).
+  (6) **MODO SOL REHECHO (dueño 02-12: «cambiar solo algunas cosas, no todo»)**: quitar la inversión global (`nexo_theme.css` §MODO SOL,
+  `html.nx-sol{filter:invert}`); en su lugar, con `nx-sol`, redefinir las variables base (`--nx-bg/--nx-surface/--nx-text/--nx-muted/
+  --nx-line`, >300 usos) a claro (gris claro ~#E8E8E8, no blanco) y retocar a mano lo grande que tenga color fijo (cabecera, lista,
+  barra de escribir, menús, hojas). Así emojis, burbujas propias, fotos y fondos elegidos por el usuario NO se tocan (capturas del dueño:
+  emojis de reacciones invertidos; burbujas propias LARGAS —diagnósticos— borrosas y blancas en la tablet: el filtro anidado en un
+  elemento muy alto falla en su GPU). Más: entrar al instante (quitar ENTRA_MS 4 s y la transición), salir con 2–3 s, separar el icono
+  de conexión de la foto en la cabecera. Revisar con capturas (`sol_shots.js`). Tablet del dueño: «Dos colores», «Pleno», «Siempre claro».
+  Luego: revisión previa (`prepush.js`; Kotlin ya pasó tipos y gradle test en esta rama) y, con el OK del dueño, UNA APK.
+  Diagnósticos del 02-12 00:07–00:28 (vivo, S24, tablet; 3205): sin apuntar aún en `nexo-private/diagnosticos/diagnosticos.json`.
 - **DECIDIDO (dueño 02-12 23:35): S4 sin tope de 2000 = ARCHIVAR lo viejo en el mismo teléfono** (archivos por tramos, p. ej.
   `…msgs.<año-mes>.json`), que cuente para la sincronía y entre en el respaldo de Fénix (hoy Fénix guarda los mensajes al llegar, en
   segmentos; al recuperar, rehacer también el archivo). Fluidez (su pedido): ya existe cola de 80 por chat para pintar al instante,
