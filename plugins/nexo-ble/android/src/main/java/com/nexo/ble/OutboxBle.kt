@@ -139,6 +139,11 @@ class OutboxBle(
 
     /** La app dice de quién es un enlace listo (al ocultarse): la app ya lo comprobó con el cifrado. */
     @Synchronized fun seed(mac: String, nx: String) { val n = nx.trim().lowercase(); learn(mac, n); if (linkNx[mac] == n) proven[mac] = n }
+    /**
+     * E3 dormida (02-12): un enlace que SOLO dice ser de ese contacto (una conexión de Wi-Fi local que la app no llegó a comprobar): se
+     * anota, y antes de mandarle nada pasa el reto 3A como un enlace Bluetooth desconocido.
+     */
+    @Synchronized fun claim(mac: String, nx: String) { learn(mac, nx.trim().lowercase()) }
     /** El enlace se cerró. */
     @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
@@ -169,7 +174,8 @@ class OutboxBle(
         val r = relayOf(json, me())
         // 3316: lo que ya dio un salto (una ✓✓ que pasó por otro puente) no es de quien tiene este enlace: no enseña de quién es
         val hopped = said != null && json.contains("\"hp\"") && try { JSONObject(json).optInt("hp", 0) > 0 } catch (e: Exception) { true }
-        val fresh = said != null && !hopped && learn(mac, said)
+        // E3 dormida: un enlace de Wi-Fi local ya sabe de quién es (su saludo); lo que diga un paquete no lo cambia
+        val fresh = said != null && !hopped && !OutboxLan.isLan(mac) && learn(mac, said)
         if (json.length < 600 && json.contains("\"type\":\"or\"")) { onAnswer(mac, json); return false } // 3A: respuesta al reto
         // 3315 (paso 2): «¿quién llega a X?» de un contacto: si X tiene enlace conmigo, «yo» (así se elige un puente dormido sin ruta previa)
         if (json.length < 2000 && json.contains("\"rq\"")) rqOf(json)?.let { onRq(mac, it); return false }
@@ -462,4 +468,18 @@ object OutboxChallenge {
         if (o.optString("type") != "oc" || !Regex("^[0-9a-f]{16,64}$").matches(n) || !Regex("^nx[0-9a-z]{8}$").matches(from)) null
         else sign(from, "or|$n|${me.lowercase()}|$from")?.let { JSONObject().put("v", 1).put("type", "or").put("n", n).put("from", me.lowercase()).put("a", it).toString() }
     } catch (e: Exception) { null }
+}
+
+/**
+ * E3 con la app DORMIDA (dueño 02-12: «NEXO = todos los caminos»): la bandeja de salida también por el WI-FI LOCAL. Antes, dormida, lo
+ * pendiente solo salía por Bluetooth (OutboxBle) e internet (NetOutbox): con el otro en la misma Wi-Fi SIN internet (una red de evento
+ * saturada, un router sin salida) y fuera del alcance del Bluetooth, quedaba ⏳ hasta abrir la app aunque la conexión Wi-Fi siguiera viva
+ * (LanHub la sostiene en el nativo). Ahora cada conexión Wi-Fi es un enlace más de OutboxBle con nombre «lan:<NEXO ID>»: mismo paquete,
+ * mismos reintentos, misma ✓✓ firmada para retirarlo y el mismo reto 3A si la app no la comprobó.
+ */
+object OutboxLan {
+    const val PREFIX = "lan:"
+    fun mac(nx: String) = PREFIX + nx.trim().lowercase()
+    fun isLan(mac: String) = mac.startsWith(PREFIX)
+    fun nxOf(mac: String): String? = if (isLan(mac)) mac.substring(PREFIX.length) else null
 }

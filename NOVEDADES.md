@@ -11,6 +11,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Eliminar un contacto ahora pregunta antes, y tus contactos se recuperan solos si la lista se vacía.
 - Arreglado: burbujas juntas que se deformaban y «Reintentar» que no se leía.
 - Arreglado: mensajes sin ✓✓ tras un cambio de clave de un contacto.
+- Con la app en segundo plano, lo pendiente también sale por el Wi-Fi local.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).

@@ -129,4 +129,24 @@ class OutboxBleTest {
         assertTrue(OutboxBle.answerValid(r, "00112233445566778899aabbccddeeff", A, B, keyA))
         assertNull(com.nexo.ble.OutboxChallenge.answer(oc, A) { _, _ -> null }, "sin clave de ese contacto: no se contesta")
     }
+
+    // E3 dormida (02-12): la conexión de Wi-Fi local es un enlace más («lan:<nx>»): sin comprobar pasa el reto, luego sale lo pendiente,
+    // un paquete que dice ser de otro no la cambia de dueño y su ✓✓ firmada lo retira.
+    @Test fun wifiLocalDormidaSaleLoPendienteTrasElReto() {
+        val (bg, f, o) = rig("msg_1")
+        val lan = com.nexo.ble.OutboxLan.mac(A)
+        assertEquals("lan:$A", lan); assertEquals(A, com.nexo.ble.OutboxLan.nxOf(lan)); assertNull(com.nexo.ble.OutboxLan.nxOf("aa01"))
+        f.ready.add(lan)
+        o.claim(lan, A)
+        assertEquals(setOf(A), o.wanting(), "sin comprobar no cuenta como camino: se le sigue buscando por Bluetooth")
+        assertEquals(0, o.pump()); assertTrue(f.sent.isEmpty()); assertEquals(lan, f.challenges.single().first)
+        o.heard(lan, ping(C))
+        assertEquals(A, o.nxOf(lan), "lo que diga un paquete no cambia de quién es la conexión Wi-Fi")
+        o.heard(lan, answer(f, lan, A, keyA))
+        assertEquals(listOf("$lan|msg_1"), f.sent, "reto contestado: sale por el Wi-Fi local")
+        assertTrue(o.wanting().isEmpty())
+        o.heard(lan, ack("msg_1", A, keyA))
+        assertNull(bg.outbox.get("msg_1"), "la ✓✓ firmada que llega por Wi-Fi lo retira")
+        o.closed(lan); assertNull(o.nxOf(lan))
+    }
 }

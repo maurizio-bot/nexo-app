@@ -34,14 +34,12 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `autoDiagReport('cambio_camino', 'nx lan→ble · ventana N s')` (vía `window.__nexoAutoDiag`, sin importar autodiag: rompía calidad.js).
   Límites propios en `autodiag.js` (CAM_*: 3 min, 40/día, misma secuencia 20 min); no pide el del otro (él lo detecta solo). Prueba:
   `wifioff.js` W6. OJO: solo con la JS viva; con la app dormida el cambio se ve al despertar (lo vigila otra vez).
-- **SIGUIENTE (dueño 02-12: «empieza ya y no pares hasta acabar»): E3 con la app en SEGUNDO PLANO y DORMIDA** (gemelo nativo).
-  Lo visto (sin medir aún): dormida, la bandeja nativa ya manda lo pendiente por Bluetooth (`OutboxBle`, reintentos 8 s…2 min) e
-  internet (`NetOutbox`/`NetBg`) A LA VEZ hasta la ✓✓, así que no se «atora» en un camino; huecos probables: (1) el Wi-Fi local
-  (`LanHub`) no lo usa la bandeja dormida; (2) sin rango de calidad nativo (el RSSI ya está: `LinkRssi.kt`): un Bluetooth malo se
-  sigue reintentando con su espera en vez de soltarlo y apurar internet/marcar; (3) volver a enlazar Bluetooth dormido (`OutboxDial`);
-  (4) la JS en segundo plano se duerme a los segundos (el E3 de JS deja de mandar). Plan: medir con `tests/kotlin` (OutboxBleTest,
-  NetOutboxTest) y `tests/sim/mundo`, portar los rangos de `core/ruta/calidad.js` (vectores JSON) a Kotlin, y cerrar los huecos por
-  orden de lo que vive el usuario. Decirle al dueño el costo antes (≈ 10–15 % de la semana).
+- **E3 DORMIDA (dueño 02-12: «empieza ya y no pares hasta acabar»), paso 1 HECHO (02-12 ~03:00, en la rama, sin subir):** el Wi-Fi
+  local entra en la bandeja nativa (`OutboxLan`, enlaces «lan:<nx>» de `OutboxBle`; reto 3A contestado en el nativo). Detalle y lo
+  medido en `docs/CAMBIO_CAMINOS_PLAN.md` «E3 dormida»: dormida la bandeja ya manda por TODOS los caminos a la vez hasta la ✓✓, así que
+  el «cambio de camino» nativo no hace falta; portar los rangos a Kotlin queda para cuando un diagnóstico lo pida. Kotlin: tipos OK y
+  `gradle test` 445/445. Pruebas para el dueño: dos teléfonos en la misma Wi-Fi SIN internet y lejos (sin Bluetooth), app de A en
+  segundo plano con un mensaje ⏳ → debe llegar sin abrir A.
 - **Revisión previa ENTERA sobre la rama (02-12 ~02:20, con burbujas y diagnóstico por cambio de camino): 227 ✓; solo ✗
   `fotocalidad`/`estadovideo` (Chromium del contenedor bloquea `ws://127.0.0.1`, como siempre).** Lista para subir cuando el dueño diga.
 - **MODO SOL HECHO (02-12, rama `ccr-3dbf12de-6rv13o` = la anterior + esto; sin subir):** (1) entra AL INSTANTE (ENTRA_MS 0,

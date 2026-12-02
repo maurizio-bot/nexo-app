@@ -105,3 +105,13 @@ otro camino» / «Señal débil · sin otro camino») y, en llamada, la misma fr
 - **FALTA de E3:** (a) el gemelo en Kotlin para la app DORMIDA (hoy decide la app abierta o en segundo plano con la app viva);
   (b) darle el mando entero a `elegir()` (situaciones S1–S9, puente y Jump) quitando los órdenes viejos uno a uno — hoy manda el orden
   de siempre con la calidad encima; (c) afinar los umbrales con los `[CALIDAD]` reales. Luego E4 (llamada).
+- **E3 dormida, paso 1 HECHO (02-12 madrugada, en la rama, sin subir): el Wi-Fi local en la bandeja nativa.** Dormida, lo pendiente
+  salía por Bluetooth (`OutboxBle`) e internet (`NetOutbox`) a la vez, pero NO por la conexión Wi-Fi local, que `LanHub` sigue
+  sosteniendo en el nativo. Caso: misma Wi-Fi sin internet (red de evento saturada, router sin salida) y fuera del alcance Bluetooth
+  → ⏳ hasta abrir la app. Ahora cada conexión Wi-Fi es un enlace más de `OutboxBle` («lan:<nx>», `OutboxLan`): si la app la
+  comprobó, lista; si no, reto 3A (el otro lo contesta en su nativo: `outboxLanHeard`); misma ✓✓ firmada para retirarlo; escribe en
+  `lanSendExec`. Prueba `OutboxBleTest.wifiLocalDormidaSaleLoPendienteTrasElReto`; tipos OK.
+  Lo que queda de la app dormida (medido leyendo el código): no hay que «cambiar de camino» porque la bandeja ya manda por TODOS a la
+  vez hasta la ✓✓; el rango de calidad nativo (portar `calidad.js` a Kotlin) solo serviría para espaciar los reintentos de un
+  Bluetooth malo: poco valor para el usuario, se deja para cuando un diagnóstico lo pida. El enlace Bluetooth dormido ya se rehace
+  (`OutboxDial`/máquina del enlace).
