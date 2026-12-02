@@ -122,7 +122,7 @@ function _blockRetry(el, rows) {
 
 function _unsize(el) {
   el.style.minWidth = '';
-  el.style.removeProperty('background-size'); el.style.removeProperty('background-position');
+  el.style.removeProperty('background-size'); el.style.removeProperty('background-position'); el.style.removeProperty('--nx-blk-h');
   delete el.dataset.nxW;
 }
 
@@ -226,6 +226,8 @@ function _widthsLater() {
     groups.forEach(function(g, i) {
       var q = geo[i];
       if (!q || !(q.h > 0)) return;
+      // 02-12: alto del bloque para su ÚNICA superficie de cristal (recibidos: el ::before de la primera línea, chat_tools.css)
+      g.forEach(function(el, j) { if (j) el.style.removeProperty('--nx-blk-h'); else el.style.setProperty('--nx-blk-h', q.h + 'px'); });
       g.forEach(function(el, j) {
         el.style.setProperty('background-size', ws[i] + 'px ' + q.h + 'px', 'important');
         el.style.setProperty('background-position', '0 ' + (-q.tops[j]) + 'px', 'important');

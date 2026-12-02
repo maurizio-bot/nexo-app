@@ -11,6 +11,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Eliminar un contacto ahora pregunta antes, y tus contactos se recuperan solos si la lista se vacía.
 - Arreglado: burbujas juntas que se deformaban y «Reintentar» que no se leía.
 - Arreglado: mensajes sin ✓✓ tras un cambio de clave de un contacto.
+- Con la app en segundo plano, lo pendiente también sale por el Wi-Fi local.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -26,6 +27,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Leyendo más arriba en un chat, lo que llega ya no te baja al final.
 - Para actualizar un chat, desliza hacia arriba estando al final.
 - En el visor de fotos, el doble toque vuelve a alejar.
+- Modo sol: entra al instante, en gris claro, y respeta tu fondo de chat.
+- Los mensajes seguidos que recibes se ven como una sola burbuja, sin líneas.
 </es-419>
 <!-- /APK -->
 

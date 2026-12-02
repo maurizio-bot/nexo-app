@@ -407,6 +407,8 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
             for (i in 0 until minOf(a.length(), OutboxBle.MAX_LINKS)) { val o = a.optJSONObject(i) ?: continue; outBle().seed(normalizeMac(o.optString("mac")), o.optString("nx")) }
         }
     } catch (e: Exception) { }
+    // E3 dormida (02-12): las conexiones de Wi-Fi local vivas también (comprobadas por la app = listas; si no, pasarán el reto)
+    try { lanHub?.let { hub -> hub.peers().forEach { nx -> if (hub.isVerified(nx)) outBle().seed(OutboxLan.mac(nx), nx) else outBle().claim(OutboxLan.mac(nx), nx) } } } catch (e: Exception) { }
     if (n > 0 && (appInBackground || closedMode)) outboxBleTick()
     val sent = JSArray()
     bg.outbox.ids().forEach { id -> if ((bg.outbox.get(id)?.okAt ?: 0L) > 0) sent.put(id) }
@@ -423,8 +425,14 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
 internal fun NexoBlePlugin.outBle(): OutboxBle = outBleRef ?: synchronized(this) {
     outBleRef ?: run {
         val lk = object : OutboxBle.Link {
-            override fun ready(mac: String) = (serverConnectedDevices[mac] != null && serverNotificationEnabled.getOrDefault(mac, false)) || clientRxCharacteristics[mac] != null
-            override fun send(mac: String, json: String) = sendChunkedOrSingle(mac, mac, json).sent
+            override fun ready(mac: String) = OutboxLan.nxOf(mac)?.let { lanHub?.isUp(it) == true }
+                ?: ((serverConnectedDevices[mac] != null && serverNotificationEnabled.getOrDefault(mac, false)) || clientRxCharacteristics[mac] != null)
+            override fun send(mac: String, json: String): Boolean {
+                // E3 dormida: la conexión de Wi-Fi local (LanHub) escribe en su hilo (nunca red en el principal)
+                OutboxLan.nxOf(mac)?.let { nx -> val hub = lanHub ?: return false; if (!hub.isUp(nx)) return false
+                    lanSendExec.execute { try { hub.send(nx, json) } catch (e: Exception) { } }; return true }
+                return sendChunkedOrSingle(mac, mac, json).sent
+            }
             override fun log(msg: String) { nlog()?.add("INFO", "BANDEJA", msg) }
         }
         val rok = { appCtx?.let { relayPowerOk(it) } ?: true }
@@ -561,4 +569,32 @@ internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
         if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", ackKeys.size))
     } catch (e: Exception) { call.reject("claves de confirmación ilegibles") }
+}
+
+// E3 dormida (02-12): la conexión de Wi-Fi local con un contacto subió, bajó o habló con la app oculta: la bandeja la usa como un enlace más.
+// Devuelve true si el nativo ya lo atendió (reto, o reenviado para otro) y no hay que pasárselo a la app.
+internal fun NexoBlePlugin.outboxLanUp(nx: String) {
+    if (!(appInBackground || closedMode)) return
+    try {
+        val hub = lanHub ?: return
+        val mac = OutboxLan.mac(nx)
+        if (hub.isVerified(nx)) outBle().seed(mac, nx) else outBle().claim(mac, nx)
+        netBgShared?.outbox?.bleFresh(nx.lowercase()) // conexión nueva: lo suyo sale ya
+        mainHandler.post { try { outBle().pump() } catch (e: Throwable) { } }
+        outboxBleTick()
+    } catch (e: Throwable) { }
+}
+internal fun NexoBlePlugin.outboxLanDown(nx: String) { try { outBle().closed(OutboxLan.mac(nx)) } catch (e: Throwable) { } }
+internal fun NexoBlePlugin.outboxLanHeard(nx: String, text: String): Boolean {
+    // el reto 3A de la bandeja de un contacto que llega por Wi-Fi: lo contesta el nativo (la app puede estar dormida)
+    if (text.length < 400 && text.contains("\"type\":\"oc\"")) {
+        val me = nexoAdvertisingId ?: return true
+        OutboxChallenge.answer(text, me) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
+            val hub = lanHub ?: return true
+            lanSendExec.execute { try { hub.send(nx.lowercase(), a) } catch (e: Exception) { } }
+        }
+        return true
+    }
+    if (!(appInBackground || closedMode)) return false
+    return try { outBle().heard(OutboxLan.mac(nx), text) } catch (e: Throwable) { false }
 }

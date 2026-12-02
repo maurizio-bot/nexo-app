@@ -300,11 +300,61 @@ CalidadLive.prototype.tick = function(now) {
       if (f.carril === 'net' && !conNet[f.nx]) { self._anotar(f.nx, 'net', { caido: true }, now); self.c.olvidar(f.nx, 'net'); self._recalc(f.nx); }
     });
   } catch (e) {}
+  this._vigilarCamino(now);
   if (now - this._resumenAt >= RESUMEN_MS) {
     this._resumenAt = now;
     var f = this.c.foto();
     if (f.length) console.log('[CALIDAD] resumen ' + f.map(function(x) { return x.nx + ':' + x.carril + '=' + x.rango; }).join(' '));
   }
+};
+
+// ---- 02-12 (dueño): diagnóstico AUTOMÁTICO en cada CAMBIO DE CAMINO ----
+// «Que lleguen solos los diagnósticos cuando hay un cambio de conexión, ya con el material que necesitas» (para afinar los umbrales
+// de E3 y la auditoría de caminos con pruebas reales). Cada 5 s se mira, por contacto, por dónde saldría AHORA un texto (el mismo
+// resolvedor que usa el envío, solo si hay algún camino listo; si no, «ninguno»). Si cambia: `[CAMINO] <nx> <de>→<a>` en el registro
+// y, CAMINO_ESPERA_MS después (para que el diagnóstico traiga también cómo terminó: si se reenvió lo pendiente, si volvió…), un
+// diagnóstico automático «cambio_camino» con la secuencia de ese rato (p. ej. «lan→ninguno→ble»). Los límites van en su propio carril
+// (autodiag.js CAM_*). Lo primero que se ve de un contacto (al arrancar) no cuenta como cambio.
+var CAMINO_ESPERA_MS = 45000;
+CalidadLive.prototype.caminoAhora = function(nx) {
+  var ble = this.ble, listo = false;
+  try { listo = !!((ble.lan && ble.lan.canReach(nx)) || (ble.net && ble.net.canReach(nx)) || (typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx))); } catch (e) {}
+  if (!listo) return 'ninguno';
+  var d = null; try { d = ble._resolveDeviceIdForNexoId(nx, false, 'text'); } catch (e) {}
+  var c = _carrilDe(d);
+  if (c === 'net') { try { if (typeof ble.net.gwOnly === 'function' && ble.net.gwOnly()) c = 'puente'; } catch (e) {} }
+  return c || 'ninguno';
+};
+CalidadLive.prototype._vigilarCamino = function(now) {
+  var self = this, ble = this.ble, nxs = {};
+  this._cam = this._cam || new Map();   // nx → { c: camino, seq: [..], at: hora del primer cambio pendiente de informar, t: timer }
+  try { this.c.foto().forEach(function(f) { nxs[f.nx] = 1; }); } catch (e) {}
+  try { if (ble._linkView) ble._linkView.forEach(function(s, nx) { nxs[_nid(nx)] = 1; }); } catch (e) {}
+  try { if (ble.lan && ble.lan.links) ble.lan.links.forEach(function(l, nx) { nxs[_nid(nx)] = 1; }); } catch (e) {}
+  try { if (ble.net && ble.net.peers) ble.net.peers.forEach(function(p, nx) { if (ble.net.canReach(nx)) nxs[_nid(nx)] = 1; }); } catch (e) {}
+  this._cam.forEach(function(v, nx) { nxs[nx] = 1; });
+  Object.keys(nxs).forEach(function(nx) {
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+    var c = self.caminoAhora(nx), v = self._cam.get(nx);
+    if (!v) { self._cam.set(nx, { c: c, seq: null, at: 0, t: null }); return; }
+    if (v.c === c) return;
+    console.log('[CAMINO] ' + nx + ' ' + v.c + '→' + c); // i18n-ok: registro
+    if (!v.seq) { v.seq = [v.c]; v.at = now; }
+    v.seq.push(c); if (v.seq.length > 8) v.seq.splice(1, v.seq.length - 8);
+    v.c = c;
+    if (!v.t && typeof setTimeout === 'function') {
+      v.t = setTimeout(function() {
+        v.t = null;
+        var seq = v.seq || [], dur = Math.round((Date.now() - v.at) / 1000);
+        v.seq = null; v.at = 0;
+        if (seq.length < 2) return;
+        var r = 'sin_autodiag', ad = (typeof window !== 'undefined') && window.__nexoAutoDiag; // autodiag.js (sin importarlo: lo pesado de diag.js no entra en las pruebas de calidad)
+        try { if (ad && typeof ad.report === 'function') r = ad.report('cambio_camino', nx + ' ' + seq.join('→') + ' · ventana ' + dur + ' s'); } catch (e) {}
+        console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': diagnóstico automático ' + r); // i18n-ok: registro
+      }, (typeof window !== 'undefined' && typeof window.NEXO_CAMINO_ESPERA_MS === 'number') ? window.NEXO_CAMINO_ESPERA_MS : CAMINO_ESPERA_MS);
+      if (v.t && v.t.unref) v.t.unref();
+    }
+  });
 };
 
 CalidadLive.prototype.stop = function() { try { if (this._timer) clearInterval(this._timer); } catch (e) {} this._timer = null; };

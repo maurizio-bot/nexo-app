@@ -22,8 +22,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **AHORA (02-12): rama `ccr-cb31a335-ah1kog`** (= `ccr-0e3378e3-1isc09` + el 3 y el 4). La sesión nueva empieza DESDE ESTA RAMA. Antes: rama `ccr-0e3378e3-1isc09` = la de `ccr-e031d33b-08tol1` + 2 arreglos. **Dueño 02-12 ~01:50: NO SUBIR
-  nada a NEXOCHAT hasta tener TODO lo de esta lista** (creía que el modo sol ya estaba). Orden pedido: de lo más leve a lo más pesado.
+- **AHORA (02-12 ~04:10 México): rama `ccr-2a4c0534-kzmd5o` = UNIÓN de las dos ramas que corrieron en paralelo esta noche**
+  (`ccr-cb31a335-ah1kog`: tienda A4, sincronía, damus, Bluetooth lento · `ccr-3dbf12de-6rv13o`: modo sol parcial, bloque de cristal,
+  diag. por cambio de camino, E3 dormida paso 1) + `appName` Nexbeat de NEXOCHAT. La sesión nueva empieza DESDE ESTA RAMA (las otras
+  dos quedan viejas). **Dueño 02-12: NO SUBIR nada a NEXOCHAT** hasta tener lo de abajo y su OK. Orden pedido: de lo más leve a lo más pesado.
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
   no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
@@ -50,7 +52,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   (`frozenKeep`/`closedReceive` en `PluginBackground.kt`), los trozos no: ventanas sin ACK ×8 y queda pendiente hasta que el otro abre
   (diag. vivo→S24 00:24–00:25, 153 trozos). Afecta a cualquier texto largo, no solo diagnósticos. Pensar la solución de raíz
   (¿el nativo ya rearma JSON grande por GATT? entonces mandar entero al dormido).
-  (6) **MODO SOL REHECHO (dueño 02-12: «cambiar solo algunas cosas, no todo»)**: quitar la inversión global (`nexo_theme.css` §MODO SOL,
+  (6) [en parte HECHO en la rama 3dbf12de: entra al instante, sale con 3 s, icono separado, gris claro, el fondo elegido se
+  queda —ver «MODO SOL» abajo—; FALTA lo de la inversión global: emojis y burbujas propias] **MODO SOL REHECHO (dueño 02-12: «cambiar solo algunas cosas, no todo»)**: quitar la inversión global (`nexo_theme.css` §MODO SOL,
   `html.nx-sol{filter:invert}`); en su lugar, con `nx-sol`, redefinir las variables base (`--nx-bg/--nx-surface/--nx-text/--nx-muted/
   --nx-line`, >300 usos) a claro (gris claro ~#E8E8E8, no blanco) y retocar a mano lo grande que tenga color fijo (cabecera, lista,
   barra de escribir, menús, hojas). Así emojis, burbujas propias, fotos y fondos elegidos por el usuario NO se tocan (capturas del dueño:
@@ -63,6 +66,29 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   0,5 s; también relés reintentados cada 15 s sin red (ya arreglado en el 2) y damus «noting too much» 4.ª vez (el 3). Pendiente mirar:
   «Respuesta de sincronía de nx1n36c283 sin firma válida o vencida» (00:28:01) y JUMP «ACK timeout» ×7.
   Diagnósticos del 02-12 00:07–00:28 (vivo, S24, tablet; 3205): sin apuntar aún en `nexo-private/diagnosticos/diagnosticos.json`.
+- **DIAG. AUTOMÁTICO POR CAMBIO DE CAMINO HECHO (02-12, dueño; en la rama, sin subir):** `calidad_live.js` `_vigilarCamino`: cada 5 s,
+  por contacto, por dónde saldría un texto (`caminoAhora`: lan/ble/net/puente/ninguno); al cambiar, `[CAMINO] nx de→a` y 45 s después
+  `autoDiagReport('cambio_camino', 'nx lan→ble · ventana N s')` (vía `window.__nexoAutoDiag`, sin importar autodiag: rompía calidad.js).
+  Límites propios en `autodiag.js` (CAM_*: 3 min, 40/día, misma secuencia 20 min); no pide el del otro (él lo detecta solo). Prueba:
+  `wifioff.js` W6. OJO: solo con la JS viva; con la app dormida el cambio se ve al despertar (lo vigila otra vez).
+- **E3 DORMIDA (dueño 02-12: «empieza ya y no pares hasta acabar»), paso 1 HECHO (02-12 ~03:00, en la rama, sin subir):** el Wi-Fi
+  local entra en la bandeja nativa (`OutboxLan`, enlaces «lan:<nx>» de `OutboxBle`; reto 3A contestado en el nativo). Detalle y lo
+  medido en `docs/CAMBIO_CAMINOS_PLAN.md` «E3 dormida»: dormida la bandeja ya manda por TODOS los caminos a la vez hasta la ✓✓, así que
+  el «cambio de camino» nativo no hace falta; portar los rangos a Kotlin queda para cuando un diagnóstico lo pida. Kotlin: tipos OK y
+  `gradle test` 445/445. Pruebas para el dueño: dos teléfonos en la misma Wi-Fi SIN internet y lejos (sin Bluetooth), app de A en
+  segundo plano con un mensaje ⏳ → debe llegar sin abrir A.
+- **Revisión previa ENTERA sobre la rama (02-12 ~02:20, con burbujas y diagnóstico por cambio de camino): 227 ✓; solo ✗
+  `fotocalidad`/`estadovideo` (Chromium del contenedor bloquea `ws://127.0.0.1`, como siempre).** Lista para subir cuando el dueño diga.
+- **MODO SOL HECHO (02-12, rama `ccr-3dbf12de-6rv13o` = la anterior + esto; sin subir):** (1) entra AL INSTANTE (ENTRA_MS 0,
+  sin `transition` en html) y sale con 3 s; (3) símbolo del camino de la cabecera separado de la foto (left 62, nombre a 100 px);
+  (4) el fondo elegido (chat, compartido, otras pantallas) SE QUEDA: `_paintEl` lo pinta aclarado (velo blanco 60 %) y pre-invertido
+  en lienzo (`_solImg`, caché por foto); el CSS no re-invierte `[data-nexo-wp]`; (5) gris claro: `brightness(0.91)` en el filtro.
+  Prueba `modosol.js` (S1 instante, S7 fondo se queda) OK; visto en Chromium. FALTA (2) burbujas propias blancas en la tablet:
+  ESPERA la respuesta del dueño (¿estilo normal/cristal/colores propios?). Luego, con su OK, UNA APK con la rama.
+  **Bloque RECIBIDO sin líneas (02-12, foto del dueño):** cada línea tenía su propio cristal (backdrop-filter) y los desenfoques no
+  casaban en la unión; ahora UNA superficie por bloque (::before de la primera línea, --nx-blk-h de `_widthsLater`; al deslizar se
+  queda quieta con --nx-sw). Prueba `bloquecristal.js` (contraprueba falla). Lo mismo puede pasar con TUS burbujas en estilo
+  «cristal» (Apariencia): sin tocar aún; quizá sea la causa de (2).
 - **DECIDIDO (dueño 02-12 23:35): S4 sin tope de 2000 = ARCHIVAR lo viejo en el mismo teléfono** (archivos por tramos, p. ej.
   `…msgs.<año-mes>.json`), que cuente para la sincronía y entre en el respaldo de Fénix (hoy Fénix guarda los mensajes al llegar, en
   segmentos; al recuperar, rehacer también el archivo). Fluidez (su pedido): ya existe cola de 80 por chat para pintar al instante,

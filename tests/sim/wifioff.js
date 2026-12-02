@@ -11,6 +11,8 @@
 //  W5 (3023): solo B se va del Wi-Fi (A sigue con Wi-Fi): A espera el margen medido (sin medidas: 5 s) y cambia en 4–7 s.
 //  W3: con el archivo yendo por Bluetooth, un texto nuevo llega en ≤ 10 s.
 //  W4: el archivo llega íntegro.
+//  W6 (dueño 02-12): el cambio de camino de A (Wi-Fi → Bluetooth) deja `[CAMINO]` en el registro y, al rato, un diagnóstico AUTOMÁTICO
+//     «cambio_camino» con la secuencia (aquí A hace de desarrollador: se guarda en su bandeja, sin viajar).
 // Uso: node wifioff.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -61,6 +63,7 @@ function watchBubble(p, text) {
   const biA = A.win.bleInterface, biB = B.win.bleInterface;
   const idA = biA.localNexoId.toLowerCase(), idB = biB.localNexoId.toLowerCase();
   const r = { prueba: 'wifioff', build: path.basename(buildDir) };
+  A.win.NEXO_DIAG_DEV = idA; A.win.NEXO_CAMINO_ESPERA_MS = 4000;   // W6
   biA.togglePanel(); let add = null;
   for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !biA.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
   click(A.win, add); await sleep(1500);
@@ -120,9 +123,12 @@ function watchBubble(p, text) {
   await wait(() => { const s4 = biA.ackSystem.outgoingStreams.get(f2); if (s4 && !/^lan/i.test(String(s4.deviceId))) { tSw2 = Date.now(); return true; } return false; }, 30);
   r.W5_cambio_tras_corte_s = tSw2 ? Math.round((tSw2 - tCut2) / 100) / 10 : null;
   r.W5_margen_medido = r.W5_cambio_tras_corte_s !== null && r.W5_cambio_tras_corte_s >= 4 && r.W5_cambio_tras_corte_s <= 7;
+  const camIn = (A.win.__nexoAutoDiag ? A.win.__nexoAutoDiag.inbox() : []).filter((e) => e.sym === 'cambio_camino');
+  r.W6_registro_camino = logs.some((l) => l.indexOf('[A]') >= 0 && l.indexOf('[CAMINO] ' + idB + ' lan→ble') >= 0);
+  r.W6_diag_cambio = camIn.some((e) => e.info.indexOf(idB + ' lan→ble') === 0 && /cambio_camino/.test(e.text));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.wifi_s !== null && r.bt_listo && typeof r.archivo_por_wifi_s === 'number' && r.W1_A_a_B_s !== null && r.W1_A_a_B_s <= 5 && r.W1_B_a_A_s !== null && r.W1_B_a_A_s <= 5 &&
-    r.W2_archivo_sigue_por_bt_s !== null && r.W2_cambio_rapido && r.W5_margen_medido && r.trozos_bt < 2000 && r.W3_texto_con_archivo_s !== null && r.W3_texto_con_archivo_s <= 10 && r.W4_archivo_llega_s !== null && !r.errores.length;
+    r.W2_archivo_sigue_por_bt_s !== null && r.W2_cambio_rapido && r.W5_margen_medido && r.trozos_bt < 2000 && r.W3_texto_con_archivo_s !== null && r.W3_texto_con_archivo_s <= 10 && r.W4_archivo_llega_s !== null && r.W6_registro_camino && r.W6_diag_cambio && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('WIFIOFF ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_wifioff.txt'), logs.join('\n'));

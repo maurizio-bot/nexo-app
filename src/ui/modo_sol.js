@@ -4,15 +4,16 @@
  * Ajustes → Apariencia: «Automático» (de fábrica: según la luz que mide el teléfono), «Siempre oscuro» y «Siempre claro».
  * Cómo se ve: la clase `nx-sol` en <html> pasa la app a colores claros (nexo_theme.css: inversión de claro/oscuro con el tono
  * conservado, y las fotos, vídeos, avatares, stickers y TUS burbujas se vuelven a invertir para que salgan con sus colores).
- * Cuándo (Automático): el sensor de luz del teléfono (nativo `lightSensor`, PluginLight.kt; solo con la app a la vista). Entra con
- * ≥ 15 000 lux sostenidos 4 s (sol directo) y sale con ≤ 5 000 lux sostenidos 8 s: bajo un árbol o un toldo un momento no brinca.
+ * Cuándo (Automático): el sensor de luz del teléfono (nativo `lightSensor`, PluginLight.kt; solo con la app a la vista). Entra AL
+ * INSTANTE con ≥ 15 000 lux (sol directo; dueño 02-12: al salir al sol no hay que esperar) y sale con ≤ 5 000 lux sostenidos 3 s:
+ * bajo un árbol o un toldo un momento no parpadea.
  * `decidir` es PURO (la prueba lo comprueba sin teléfono). Se guarda solo en este teléfono (archivo cifrado en reposo).
  */
 import { t } from './i18n.js';
 
 export var SOL_FILE = 'nexo_sol.json';
 export var MODOS = ['auto', 'oscuro', 'claro'];
-export var SOL = Object.freeze({ ENTRA_LUX: 15000, ENTRA_MS: 4000, SALE_LUX: 5000, SALE_MS: 8000 });
+export var SOL = Object.freeze({ ENTRA_LUX: 15000, ENTRA_MS: 0, SALE_LUX: 5000, SALE_MS: 3000 });
 
 // estado: { on, cand ('on'|'off'|null), desde } → el siguiente estado con una lectura de lux a la hora `now`
 export function decidir(estado, lux, now) {
@@ -20,7 +21,7 @@ export function decidir(estado, lux, now) {
   if (typeof lux !== 'number' || !isFinite(lux) || lux < 0) return e;
   var quiere = e.on ? (lux <= SOL.SALE_LUX ? 'off' : null) : (lux >= SOL.ENTRA_LUX ? 'on' : null);
   if (!quiere) { e.cand = null; e.desde = 0; return e; }
-  if (e.cand !== quiere) { e.cand = quiere; e.desde = now; return e; }
+  if (e.cand !== quiere) { e.cand = quiere; e.desde = now; }
   if (now - e.desde >= (quiere === 'on' ? SOL.ENTRA_MS : SOL.SALE_MS)) { e.on = quiere === 'on'; e.cand = null; e.desde = 0; }
   return e;
 }

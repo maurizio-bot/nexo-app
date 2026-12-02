@@ -245,6 +245,7 @@ export function _setupMessageActions() {
     window.__nexoBubbleSwiping = false;
     t.style.transition = 'transform 0.15s';
     t.style.transform = '';
+    t.style.removeProperty('--nx-sw');
     setTimeout(function() { t.style.transition = ''; }, 200);
   };
   mc.addEventListener('pointerdown', function(e) {
@@ -272,6 +273,7 @@ export function _setupMessageActions() {
     if (swiping) {
       var tx = dx > 0 ? Math.min(dx, 80) : Math.max(dx, -80);
       target.style.transform = 'translateX(' + tx + 'px)';
+      target.style.setProperty('--nx-sw', tx + 'px');   // 02-12: la superficie de un bloque recibido no se mueve (chat_tools.css)
       _showReplyHint(target, tx);
     }
   });
