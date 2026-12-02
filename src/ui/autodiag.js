@@ -24,6 +24,7 @@ import { updaterAvailable } from './updater.js';
 import { isStoreBuild } from './store_flag.js';
 import { diagPeerBuild } from './diag_state.js'; // 01-12: build del contacto implicado
 import { cuadreLines } from './diag_cuadre.js'; // 01-12: ¿cuadra el transporte?
+import { anonimizarDiag } from './diag_anon.js'; // DECISIÓN 1 (01-12): en la tienda, sin nombres ni IDs de contactos y grupos
 
 export var DIAG_DEV_NX = 'nx1n36c283'; // el S24 del dueño (Fénix conserva el NEXO ID al cambiar de teléfono)
 // 3020 (dueño 12-11, «más diagnósticos = más arreglos»): antes 2 h / 3 por día / el mismo síntoma 24 h; se perdían casi
@@ -64,19 +65,20 @@ export function autoDiagEnabled() { var v = _lsGet(KEY_ON); if (v === '1') retur
 /** ¿Falta contestar la pregunta única? (solo con NEXO_DIAG_DEFAULT = 'ask' y sin elección previa) */
 export function autoDiagNeedsAsk() { return _defaultAsk() && _lsGet(KEY_ON) == null; }
 /** Muestra la pregunta única (una vez). Devuelve true si la mostró. */
-export function autoDiagAskOnce() {
+// DECISIÓN 1 (01-12): es un paso de la BIENVENIDA, justo tras «¿Cómo te llamas?» (main_chats.js); onDone sigue con lo demás al contestar.
+export function autoDiagAskOnce(onDone) {
   try {
     if (!autoDiagNeedsAsk() || document.getElementById('nexo-diag-ask')) return false;
     var ov = document.createElement('div'); ov.id = 'nexo-diag-ask';
     ov.className = 'nx-ask'; // B-EST (26-11): el aviso común (nexo_theme.css): tarjeta, título, texto y dos botones parejos
     var box = document.createElement('div');
     box.className = 'nx-ask-card';
-    var h = document.createElement('div'); h.className = 'nx-ask-title'; h.textContent = t('diag_ask_title', 'Ayudar a mejorar Nexbeat');
-    var p = document.createElement('div'); p.className = 'nx-ask-text'; p.textContent = t('diag_ask_text', 'Si algo falla, Nexbeat puede mandar un diagnóstico técnico al desarrollador, y una vez al día un resumen de uso (solo números). Va cifrado y nunca incluye tus mensajes ni nombres. Puedes cambiarlo cuando quieras en Perfil → Ajustes.');
+    var h = document.createElement('div'); h.className = 'nx-ask-title'; h.textContent = t('diag_ask_title', 'Ayúdanos a mejorar Nexbeat');
+    var p = document.createElement('div'); p.className = 'nx-ask-text'; p.textContent = t('diag_ask_text', 'Si aceptas, Nexbeat enviará al equipo de desarrollo solo información técnica sobre el funcionamiento de la app: errores, por qué camino viajó cada envío (Bluetooth, Wi-Fi o internet), si llegó y cuánto tardó, el modelo de tu teléfono, la versión de la app y tu Nexbeat ID (para poder borrar estos datos si lo pides). Nunca se envían tus mensajes, fotos, archivos, audios ni llamadas, ni los nombres o datos de tus contactos y grupos. Todo viaja cifrado. Puedes cambiarlo cuando quieras en Ajustes.');
     var row = document.createElement('div'); row.className = 'nx-ask-actions';
     var no = document.createElement('button'); no.id = 'nexo-diag-ask-no'; no.textContent = t('diag_ask_no', 'Ahora no'); no.className = 'nx-btn';
     var yes = document.createElement('button'); yes.id = 'nexo-diag-ask-yes'; yes.textContent = t('diag_ask_yes', 'Aceptar'); yes.className = 'nx-btn nx-btn-primary';
-    var done = function(on) { setAutoDiagEnabled(on); if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    var done = function(on) { setAutoDiagEnabled(on); if (ov.parentNode) ov.parentNode.removeChild(ov); if (typeof onDone === 'function') { try { onDone(on); } catch (e) {} } };
     no.onclick = function() { done(false); }; yes.onclick = function() { done(true); };
     row.appendChild(no); row.appendChild(yes); box.appendChild(h); box.appendChild(p); box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov);
     return true;
@@ -100,6 +102,16 @@ function _compose(kind, info) {
   return head + top + full.substring(full.length - (max - top.length));
 }
 
+// DECISIÓN 1 del dueño (01-12): lo que SALE en la versión de tienda va sin nombres ni IDs de contactos/grupos (diag_anon.js). Las APK
+// de GitHub salen como siempre (con nombres: pedido del dueño 15-11). La detección (contacto viejo, pedido emparejado) usa el original.
+function _salida(x) {
+  if (!isStoreBuild()) return x;
+  var contactos = [], grupos = [];
+  try { (_getBLEContacts() || []).forEach(function(c) { contactos.push({ nx: _normId(c.nexoId || c.deviceUUID), name: c.name || c.displayName || '' }); }); } catch (e) {}
+  try { var gs = window.bleInterface && window.bleInterface.groups; if (gs && gs.list) Object.keys(gs.list).forEach(function(id) { grupos.push({ gr: id, name: (gs.list[id] && gs.list[id].name) || '' }); }); } catch (e) {}
+  return anonimizarDiag(x, { me: _me(), contactos: contactos, grupos: grupos });
+}
+
 // Síntoma → diagnóstico al desarrollador. Devuelve por qué NO se mandó, o 'enviado' / 'local' (soy el desarrollador).
 export function autoDiagReport(kind, info) {
   kind = String(kind || 'sintoma').substring(0, 40); info = String(info == null ? '' : info).substring(0, 120);
@@ -119,12 +131,12 @@ export function autoDiagReport(kind, info) {
   var viaCh = diagChannelAvailable();            // 2992: canal directo a Claude (relés, llave de diagnóstico aparte)
   var devOk = isDev || (!!dev && _isContact(dev));
   if (!devOk && !viaCh) { console.log('[AUTODIAG] síntoma «' + kind + '»: el desarrollador no está entre los contactos → no se manda'); return 'sin_contacto'; }
-  var text = _compose(kind, info);
-  if (viaCh) { try { diagChannelSend(kind, info, text, autoDiagBuild()); } catch (e) {} }
+  var text = _salida(_compose(kind, info)), infoOut = _salida(info);
+  if (viaCh) { try { diagChannelSend(kind, infoOut, text, autoDiagBuild()); } catch (e) {} }
   if (isDev) {
-    _store({ from: me, at: now, sym: kind, info: info, build: autoDiagBuild(), text: text, seen: false, local: true });
+    _store({ from: me, at: now, sym: kind, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
   } else if (devOk) {
-    var wire = JSON.stringify({ type: 'nexo_diag', v: 1, sym: kind, info: info, build: autoDiagBuild(), at: now, text: text });
+    var wire = JSON.stringify({ type: 'nexo_diag', v: 1, sym: kind, info: infoOut, build: autoDiagBuild(), at: now, text: text });
     id = _sendTextTo(dev, wire, '', true);
     if (!id) { if (!viaCh) return 'no_envio'; }
     else _ackIds[id] = now;
@@ -151,7 +163,7 @@ export function autoDiagSendSummary(day, text) {
   var now = Date.now(), dev = autoDiagDevNx(), me = _me(), isDev = !!me && me === dev;
   var viaCh = diagChannelAvailable(), devOk = isDev || (!!dev && _isContact(dev));
   if (!devOk && !viaCh) return 'sin_contacto';
-  var full = 'NEXO RESUMEN DIARIO de uso · ' + day + ' · build ' + autoDiagBuild() + '\n' + String(text || '').substring(0, 4000);
+  var full = _salida('NEXO RESUMEN DIARIO de uso · ' + day + ' · build ' + autoDiagBuild() + '\n' + String(text || '').substring(0, 4000));
   var sym = 'resumen_diario';
   if (viaCh) { try { diagChannelSend(sym, day, full, autoDiagBuild()); } catch (e) {} }
   if (isDev) { _store({ from: me, at: now, sym: sym, info: day, build: autoDiagBuild(), text: full, seen: false, local: true }); }

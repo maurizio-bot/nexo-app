@@ -15,6 +15,7 @@
  */
 
 import { t } from './i18n.js';
+import { isStoreBuild } from './store_flag.js'; // DECISIÓN 6: en la tienda, la lista de ahorro de batería
 
 var SKIP_LIMIT = 3; // tras posponerlo esta veces, deja de aparecer solo (sigue en Ajustes)
 var DONE_KEY = 'nexo_bat_prompt_done';
@@ -141,7 +142,11 @@ function _showOverlay(pl, settings, done) {
     primary.textContent = t('prof_bat_disable', 'Desactivar ahorro de batería');
     var ghost = document.createElement('button'); ghost.className = 'bat-ghost'; ghost.id = 'nexo-bat-skip';
     ghost.textContent = t('prof_bat_later', 'Ahora no');
-    box.append(icon, h, p, why, primary, ghost);
+    box.append(icon, h, p, why);
+    // DECISIÓN 6 del dueño (01-12): la versión de Google Play no lleva el permiso del diálogo directo; el botón abre la LISTA de ahorro
+    // de batería (PluginAlerts.kt «battery») y aquí se dice qué tocar ahí. Las APK de GitHub siguen con el diálogo directo.
+    if (isStoreBuild()) { var hint = document.createElement('p'); hint.className = 'bat-hint'; hint.textContent = t('prof_bat_store_hint', 'Se abre la lista de ahorro de batería: elige «Todas las apps», busca Nexbeat y marca «No optimizar».'); box.append(hint); }
+    box.append(primary, ghost);
     primary.onclick = function () {
       awaiting = true;
       try { pl.openAlertSetting({ what: 'battery' }).catch(function () {}); } catch (e) {}

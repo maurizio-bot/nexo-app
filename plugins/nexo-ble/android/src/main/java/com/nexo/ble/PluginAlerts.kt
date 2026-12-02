@@ -217,7 +217,12 @@ internal fun NexoBlePlugin.openAlertSettingImpl(call: PluginCall) {
         return
     }
     val i = when (call.getString("what")) {
-        "battery" -> Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
+        // DECISIÓN 6 del dueño (01-12): la versión de tienda NO declara REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (src/release/AndroidManifest.xml):
+        // sin él, el diálogo directo se cierra solo sin hacer nada → se abre la LISTA de ahorro de batería (no pide permiso) y la app
+        // explica qué tocar (battery_prompt.js). Es un permiso «normal»: declarado = concedido, así que esto distingue las dos versiones.
+        "battery" -> if (ctx.checkSelfPermission(android.Manifest.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)
+            else Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         // 3098: la ficha de la app (Permisos: cámara bloqueada en una videollamada)
         "app" -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else null

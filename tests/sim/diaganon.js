@@ -1,0 +1,38 @@
+// DECISIÓN 1 del dueño (01-12): en la versión de TIENDA el diagnóstico sale sin nombres ni Nexbeat ID de contactos y grupos (ni la cola
+// «…1234»); cada uno es «contacto-A»/«grupo-A» con el mismo alias en todo el texto; solo queda MI ID. A1 IDs, A2 colas, A3 nombres
+// (palabra entera, sin tocar palabras que los contienen), A4 grupos, A5 un ID que no es contacto también se tapa, A6 mi ID queda,
+// A7 el diagnóstico de verdad (líneas de diag_state con «…1234 (Nombre)») no deja nada, A8 lo conectado: autodiag lo aplica solo en
+// la tienda y la pregunta es un paso de la bienvenida tras el nombre.
+// Uso: node diaganon.js [dir_build]
+'use strict';
+const fs = require('fs'), path = require('path');
+const { importSrc, buildDir } = require('./srcmod');
+(async () => {
+  const { anonimizarDiag } = await importSrc('ui/diag_anon.js');
+  const r = { prueba: 'diaganon' };
+  const me = 'nxmmmmmmm1', ana = 'nxaaaa1234', beto = 'nxbbbb5678', gr = 'grgggg9012';
+  const opts = { me, contactos: [{ nx: ana, name: 'Ana López' }, { nx: beto, name: 'Beto' }, { nx: me, name: 'Yo' }], grupos: [{ gr, name: 'Familia' }] };
+  const txt = [
+    'NEXO DIAGNÓSTICO · ' + me + ' · build 3206',
+    '[CALIDAD] ' + ana + ' ble b→i (-87 dBm)',
+    '  …1234 (Ana López): hoy 3 enviados · …5678 (Beto): 1',
+    'grupo «Familia» (3 miembros) → ' + gr,
+    'Mensaje a Beto ok; Betoven no es un contacto; Anabel tampoco',
+    '[NET] saludo de nxzzzz0000 (no es contacto)'
+  ].join('\n');
+  const out = anonimizarDiag(txt, opts);
+  r.A1_ids = !out.includes(ana) && !out.includes(beto) && /contacto-A ble b→i/.test(out);
+  r.A2_colas = !/…1234|…5678/.test(out);
+  r.A3_nombres = !/Ana López|Beto\b/.test(out) && out.includes('Betoven') && out.includes('Anabel');
+  r.A4_grupos = !out.includes(gr) && !out.includes('Familia') && /grupo-A/.test(out);
+  r.A5_no_contacto = !out.includes('nxzzzz0000');
+  r.A6_mi_id = out.includes(me);
+  r.A_mismo_alias = (out.match(/contacto-A/g) || []).length >= 2;
+  if (!['A1_ids', 'A2_colas', 'A3_nombres', 'A4_grupos', 'A5_no_contacto', 'A6_mi_id', 'A_mismo_alias'].every((k) => r[k])) r.salida = out;
+  const ad = fs.readFileSync(path.join(buildDir, 'src/ui/autodiag.js'), 'utf8'), mc = fs.readFileSync(path.join(buildDir, 'src/main_chats.js'), 'utf8');
+  r.A8_conectado = /if \(!isStoreBuild\(\)\) return x;/.test(ad) && /_salida\(_compose\(kind, info\)\)/.test(ad) && /info: infoOut/.test(ad) &&
+    /_salida\('NEXO RESUMEN DIARIO/.test(ad) && /if \(!autoDiagAskOnce\(sigue\)\) sigue\(\);/.test(mc);
+  r.resultado = Object.keys(r).filter((k) => /^A\d|^A_/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  console.log('DIAGANON ' + JSON.stringify(r));
+  process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { console.log('DIAGANON ' + JSON.stringify({ prueba: 'diaganon', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });

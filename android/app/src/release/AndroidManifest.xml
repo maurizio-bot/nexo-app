@@ -5,4 +5,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <!-- DECISIÓN 6 del dueño (01-12): sin el diálogo directo de batería (el permiso de más riesgo de rechazo en Play); el botón abre la
+         lista de ahorro de batería (PluginAlerts.kt «battery»). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove" />
+    <!-- Ningún servicio es de tipo ubicación (BleService = connectedDevice|microphone): si quedara, Play pediría declarar un servicio de
+         ubicación con vídeo (PLAY_FICHA/PERMISOS_Y_SERVICIOS.md §1). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove" />
 </manifest>

@@ -7,7 +7,7 @@ import { _loadPersistedMessages, _renderMessage, _removeIncomingPlaceholder, _on
 import { parseCallSignal } from './ui/calls.js';
 import { parseGroupCallSignal } from './ui/group_call.js';
 import { _applyChatAction, _setupMessageActions } from './ui/chat_actions.js';
-import { autoDiagReceived, autoDiagInit } from './ui/autodiag.js';
+import { autoDiagReceived, autoDiagInit, autoDiagAskOnce } from './ui/autodiag.js'; // autoDiagAskOnce: DECISIÓN 1 (01-12), paso del diagnóstico en la bienvenida de la tienda
 import { _notifier, _autoScan, _refreshLinkSubtitle, _askBackgroundOnce, SAFETY_TIMEOUT } from './main.js';
 import { _resumeHdTransfers, _applyHdUpgrade, _onHdSent, _hdOutbox, _videoTimes, _startHd, _resumeHdForMsg } from './ui/video_send.js';
 import { _noteContactMessage } from './ui/send.js';
@@ -468,7 +468,7 @@ async function initializeNexoApp() {
     // («¿Te aviso cuando X te conteste?»); y tras el nombre, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
     primerosInstall();
     var _askNotif = function() { return Promise.resolve(_notifier.ensurePermission()).then(function(pr) { try { notifBannerInit(!!(pr && pr.granted === false)); } catch (e) {} return pr; }); };
-    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosTrasPrimerMensaje(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { nameGate(window.bleInterface, { onDone: function() { var fresh = !welcomeSeen() || first; trasElNombre(); welcomeGuide({ onDone: function() { _askBgWhenUseful(fresh, first); } }); } }); }); }).catch(function() {}); }, 4000);
+    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosTrasPrimerMensaje(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { nameGate(window.bleInterface, { onDone: function() { var fresh = !welcomeSeen() || first; var sigue = function() { trasElNombre(); welcomeGuide({ onDone: function() { _askBgWhenUseful(fresh, first); } }); }; if (!autoDiagAskOnce(sigue)) sigue(); } }); }); }).catch(function() {}); }, 4000);
     // 26-11 (dueño, revisión externa: «primero demostrar valor, después pedir permisos»): en una instalación NUEVA y sin contactos, el aviso
     // de batería espera al PRIMER contacto agregado (antes no hay nada que recibir); si ya se había visto la guía o ya hay contactos, sale como siempre.
     // DOC2 #7 (29-11): en la primera vez (portada), nunca encima del primer chat: espera a la PRIMERA respuesta y a que no haya un chat abierto.

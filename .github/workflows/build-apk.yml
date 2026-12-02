@@ -248,6 +248,14 @@ jobs:
             echo "::warning::Faltan los secrets NEXO_UPLOAD_KEYSTORE_BASE64 / NEXO_UPLOAD_KEY_PASS: no se genera el paquete de tienda"
             exit 0
           fi
+          # O1.3 (dueño 01-12): el paquete de Play es com.nexbeat.app y queda fijo PARA SIEMPRE con la primera subida. Sin su Firebase
+          # (src/release/google-services.json con ese paquete) NO se genera el AAB: uno con com.nexo.app subido por error ya no se cambia.
+          GSJ=android/app/src/release/google-services.json
+          if ! { [ -f "$GSJ" ] && grep -q '"com.nexbeat.app"' "$GSJ"; }; then
+            echo "::warning::Falta registrar com.nexbeat.app en Firebase ($GSJ): no se genera el paquete de tienda"
+            exit 0
+          fi
+          export NEXO_STORE_PKG=com.nexbeat.app
           KS="$RUNNER_TEMP/nexo-upload.p12"
           echo "$NEXO_UPLOAD_KEYSTORE_BASE64" | base64 -d > "$KS"
           sed -i 's/__NEXO_STORE__/1/g' android/app/src/main/assets/public/index.html
