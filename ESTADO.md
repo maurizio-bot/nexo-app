@@ -42,8 +42,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   APK nueva. Registro `[RESPONDER]` en `chat_actions.js` se queda. Además: `ble_ack.js` pasaba de 1000 líneas (Bluetooth lento) →
   métodos del acuse BT a `ble_ack_bt.js`; i18n 26>25 arreglado (registro). **Concierto: dueño eligió B** (prueba cerrada sin él;
   entra en la actualización siguiente con permiso «mientras se usa» + servicio `location` al activar + declaración con video en Play).
-  **SESIÓN NUEVA EMPIEZA DESDE LA RAMA `ccr-b0e9b6a0-tqhkpf`** (= ccr-2a4c0534-kzmd5o + esto). PRIMERO: correr `node tests/sim/btcopias.js builds/wip`
-  (tras `./build.sh`): quedó sin resultado al cerrar; comprueba que mover el acuse BT a `ble_ack_bt.js` no rompió «Bluetooth lento».
+  **SESIÓN NUEVA EMPIEZA DESDE LA RAMA `ccr-b0e9b6a0-tqhkpf`** (= ccr-2a4c0534-kzmd5o + esto). `btcopias.js` OK tras mover el acuse BT a `ble_ack_bt.js`
+  (3 acuses en 6,8 s, 0 reintentos). Sigue el orden del PEDIDO 02-12 ~04:30 (BT 5 → modo sol → concierto).
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
   no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
