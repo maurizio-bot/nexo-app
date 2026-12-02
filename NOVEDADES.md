@@ -22,6 +22,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Arreglado: un mensaje podía verse en la lista de chats pero no al abrir el chat.
+- La sincronía ahora sí repara: si al otro le falta un mensaje, se lo vuelve a mandar solo, sin saturar los servidores.
+- Con el chat abierto los dos chats se comparan cada poco; al volver a la app, con todos tus contactos.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3208 (02-12-2026)
 - Modo concierto (Nuevo grupo): encontrarse entre la gente.
 - Bluetooth: más rápido y sin repetirse.
 - Internet: sin saturar a los servidores.
@@ -31,10 +40,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Mensajes seguidos: una sola burbuja.
 - Fotos: el doble toque vuelve a alejar.
 - Arreglado: responder a alguien agregado por internet.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3205 (01-12-2026)
 - Si la conexión con alguien empieza a fallar, Nexbeat prepara otro camino y, si se pone mala, tus mensajes siguen por él solos.
