@@ -22,6 +22,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **AHORA (02-12 ~07:00 México, sesión ccr-cd0d7a57): la rama vigente es `ccr-cd0d7a57-u6ujm3`** (= ccr-e78d0af5 + MODO CONCIERTO,
+  parte de la APP hecha y probada: `tests/sim/concierto.js` OK en 3 teléfonos; `gruposadmin.js` adaptada a «Nuevo grupo» de una
+  pantalla; `buscarcerca.js` quitada: «Buscar a X» suelto ya no existe). Detalle y archivos: `docs/MODO_CONCIERTO.md` (Estado).
+  FALTA: el NATIVO del concierto (ubicación del buscado con la app dormida): propuesta A en `docs/MODO_CONCIERTO.md` final, ESPERA el
+  OK del dueño (toca cifrado: clave del modo por grupo). Luego: revisión previa COMPLETA (`prepush.js`) y subir (dueño: no subir sin su OK).
+  NOVEDADES al día (499 car., con «Modo concierto»). Kotlin sin tocar en esta sesión.
 - **AHORA (02-12 ~04:10 México): rama `ccr-2a4c0534-kzmd5o` = UNIÓN de las dos ramas que corrieron en paralelo esta noche**
   (`ccr-cb31a335-ah1kog`: tienda A4, sincronía, damus, Bluetooth lento · `ccr-3dbf12de-6rv13o`: modo sol parcial, bloque de cristal,
   diag. por cambio de camino, E3 dormida paso 1) + `appName` Nexbeat de NEXOCHAT. La sesión nueva empieza DESDE ESTA RAMA (las otras

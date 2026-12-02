@@ -22,13 +22,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Bluetooth: mensajes más rápidos y sin repetirse; los largos llegan aunque la app del otro duerma.
-- Internet: ya no saturamos a los servidores.
-- Modo sol: al instante, en gris claro, sin tocar emojis, fotos, tus burbujas ni tu fondo.
-- La sincronía pone lo viejo en su fecha, sin avisar.
-- Leyendo arriba, lo que llega ya no te baja.
-- Mensajes seguidos recibidos: una sola burbuja.
-- Visor de fotos: el doble toque vuelve a alejar.
+- Modo concierto (Nuevo grupo): encontrarse entre la gente.
+- Bluetooth: más rápido, sin repetirse; los largos llegan aunque la app del otro duerma.
+- Internet: sin saturar a los servidores.
+- Modo sol: al instante y en gris claro, sin tocar fotos, tus burbujas ni tu fondo.
+- Sincronía: lo viejo en su fecha, sin avisar.
+- Leyendo arriba, lo nuevo ya no te baja.
+- Mensajes seguidos: una sola burbuja.
+- Fotos: el doble toque vuelve a alejar.
 - Arreglado: responder a alguien agregado por internet.
 </es-419>
 <!-- /APK -->

@@ -1,6 +1,13 @@
 # Modo concierto — diseño acordado con el dueño (25-11-2026 noche, México)
 
-**Estado: DISEÑO CERRADO, SIN EMPEZAR.** Antes de programar nada, leer esto entero. Si algo no está aquí, se pregunta al dueño.
+**Estado (02-12): PARTE DE LA APP HECHA** (en la rama, sin subir): `src/ui/concierto.js` (estado, acciones 'cc', reglas),
+`concierto_ui.js` (interruptor + aviso amarillo, franja del grupo, «¿Dónde están todos?», aviso al buscado, «¿Sigues?»), `find_ui.js`
+(buscar con los colores, GPS cuando es 🔴, «¡Ya lo encontraste!»); «Nuevo grupo» de una pantalla (`groups_ui.js`), sección en Ajustes
+(`group_panel.js`), invitación con el aviso (`group_invite_row.js`). Prueba `tests/sim/concierto.js` (3 teléfonos). **FALTA el NATIVO**
+(ubicación del buscado con la app dormida, servicio `location`, anuncio más seguido): ver «Nativo: propuesta» al final.
+Decisiones técnicas tomadas por Claude: lo que el buscado escribe desde su aviso va al chat del GRUPO (no privado: el otro puede no ser
+su contacto); «Pídeles que te busquen» = acción 'call' a los del modo; un 'seek' de quien no está en el modo se ignora.
+Antes de programar más, leer esto entero. Si algo no está aquí, se pregunta al dueño.
 Meta: EDC México (feb 2027). Es lo que diferencia a NEXO: tiene que funcionar perfecto la primera vez que alguien lo usa en un concierto.
 
 ## Por qué (lección del 25-11)
@@ -100,3 +107,11 @@ teléfono mientras lo buscan dentro del grupo. Lo nuevo: interruptor y avisos, g
 ## Abierto
 - Texto final de la descripción y del aviso amarillo (lo ve el dueño).
 - Rediseño del menú de «Nuevo grupo».
+
+## Nativo: propuesta (02-12, pendiente del OK del dueño: toca cifrado)
+Con la app dormida la parte JS no corre: no se entera de que la buscan ni manda su ubicación (el nativo no descifra los mensajes).
+Propuesta A: al entrar al modo (app abierta) se arranca un servicio con tipo `location` (permiso «mientras se usa», opción B del dueño)
+y la app le da al nativo una CLAVE DEL MODO por grupo (al azar, repartida dentro de las acciones 'on' cifradas de punta a punta); el
+'seek' lleva por fuera una marca firmada con esa clave; el nativo del buscado la verifica, enciende el GPS 20 min y manda su ubicación
+cada 15 s cifrada con esa clave por sus bandejas (Bluetooth, Wi-Fi, internet); la app del que busca la descifra. Límite: cualquier
+integrante del modo de ESE grupo (todos dieron su consentimiento) podría leer esa ubicación si la intercepta; nadie más.
