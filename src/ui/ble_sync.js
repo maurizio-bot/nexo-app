@@ -42,7 +42,16 @@ export function syncItems(msgs, tombs) {
   (tombs || []).forEach(function(id) { var ts = _idTs(id); if (ts && !seen[id]) { seen[id] = 1; out.push({ id: id, ts: ts, fp: syncFp(id), m: null }); } });
   return out;
 }
-function _floorOf(items) { return items.length >= CAP_NEAR ? items.reduce(function(a, x) { return Math.min(a, x.ts); }, Infinity) : 0; }
+// 02-12: el tope de 2000 cuenta TODO lo guardado (archivos, ocultos…), no solo los textos que se comparan. Diag. S24 3204 23:01: 1566
+// textos pero el archivo lleno → el suelo no se activaba, la sincronía le pedía al otro textos viejos que el tope ya había sacado, al
+// guardarlos el tope sacaba otros igual de viejos, y así en cada vuelta (llegaban como «mensaje nuevo» y en el chat no se veían).
+export function _floorOf(items, raw) {
+  var n = Math.max(items.length, (raw || []).length);
+  if (n < CAP_NEAR) return 0;
+  var f = items.reduce(function(a, x) { return Math.min(a, x.ts); }, Infinity);
+  (raw || []).forEach(function(m) { var t = _idTs(m && (m.msgId || m.messageId)); if (t && t < f) f = t; });
+  return f === Infinity ? 0 : f;
+}
 function _day(ts) { return Math.floor(ts / DAY); }
 function _month(ts) { var d = new Date(ts); return d.getUTCFullYear() * 100 + d.getUTCMonth() + 1; }
 function _sum(list) { var fps = list.map(function(x) { return x.fp; }).sort(); return list.length + ':' + syncFp(fps.join('')); }
@@ -66,7 +75,7 @@ export const ackSync = {
     var self = this, nx = _normId(peer);
     return Promise.all([window.vaultLoadMessages ? window.vaultLoadMessages(nx) : Promise.resolve([]), vaultSyncTombs(nx).catch(function() { return []; })])
       .then(function(r) {
-        var all = syncItems(r[0], r[1]), own = _floorOf(all);
+        var all = syncItems(r[0], r[1]), own = _floorOf(all, r[0]);
         if (oPeer != null) floor = self._syncFloor(oPeer, own);
         var items = floor ? all.filter(function(x) { return x.ts >= floor; }) : all;
         return { items: items, own: own, floor: floor || 0, z: _sum(items) };
