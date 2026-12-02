@@ -169,9 +169,21 @@ CalidadLive.prototype.rangoDe = function(nx, carril) {
   if (e && e.r[carril] && Date.now() - e.r[carril].at < CQ_VIGENTE_MS) suyo = e.r[carril].r;
   // E3: lo que me dijo de un enlace que luego se cayó y volvió (mi medida empezó después) ya no cuenta: si no, un «malo» viejo
   // haría saltarse el enlace nuevo hasta 2 min. Mi reloj y el suyo no se mezclan: los dos `at` son de este teléfono.
-  var t0 = this.c.desde(nx, carril);
-  if (suyo && t0 != null && e.r[carril].at < t0) suyo = null;
+  // Igual si el enlace de ese camino se (re)abrió después de su aviso (Wi-Fi que vuelve antes de mi primera lectura: 3022 W5).
+  var t0 = this.c.desde(nx, carril), up = this._enlaceDesde(nx, carril);
+  if (suyo && ((t0 != null && e.r[carril].at < t0) || (up != null && e.r[carril].at < up))) suyo = null;
   return peor(mio, suyo);
+};
+// Desde cuándo está listo el enlace de ese camino con él (el `since` que ponen _lanUp/_netUp y el Bluetooth al quedar listo)
+CalidadLive.prototype._enlaceDesde = function(nx, carril) {
+  var ble = this.ble, key = null;
+  try {
+    if (carril === 'lan') key = _normMac('lan:' + nx);
+    else if (carril === 'net') key = _normMac('net:' + nx);
+    else if (carril === 'ble' && typeof ble._bleReadyFor === 'function') key = ble._bleReadyFor(nx);
+    var st = key && ble._deviceStates && ble._deviceStates.get(key);
+    return st && typeof st.since === 'number' ? st.since : null;
+  } catch (e) { return null; }
 };
 // ¿Hay que avisar al usuario? Solo si NINGÚN camino medido con él está bueno. → null | { carril, alt }
 CalidadLive.prototype.aviso = function(nx) {

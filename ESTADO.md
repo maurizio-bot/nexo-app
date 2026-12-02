@@ -22,23 +22,18 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **Último publicado:** APK 3197 (01-12 ~13:00). **APK 3201** (push 14:07 México, CI ~15:35, run 46734083666; se cancelaron 3198–3200 para juntar todo, pedido
-  del dueño: «E1, E2 y modo sol en una sola APK»): hora de enlaces, videollamada en cuadros, ✓✓ con clave pendiente, relé del puente,
-  burbujas juntas con un solo «Reintentar», E1+E1b (medición `[CALIDAD]`), E2 (aviso `cq` + «⚠ Señal débil…»), MODO SOL (sensor de luz,
-  `modo_sol.js`, `PluginLight.kt`, Ajustes → Apariencia). Kotlin compilado aquí (`tests/kotlin-android`, gradle compileKotlin ✓).
-- **ORDEN DEL DUEÑO 01-12 ~15:40: empezar YA el E3 (preparar y cambiar de camino, plan §4) y el MODO CONCIERTO (`docs/MODO_CONCIERTO.md`,
-  diseño acordado 25-11; reutiliza `find_near.js`/`find_ui.js`).** Adelanta lo que estaba para tras el reinicio del sáb 06-12: decirle el
-  costo de cada uno antes de lo grande (E3 ~12–15 %). Una sesión por tema. Luego, con los `[CALIDAD]` de la 3201, afinar umbrales (plan §2).
-  Modo sol: emojis del texto de los OTROS salen invertidos (límite conocido). Capturas: `tests/sim/sol_shots.js`.
-- **CI 3202 FALLÓ (01-12 17:30)** solo por `i18n_audit` (27 textos fijos > 25; ya arreglado en fffdb31) + `COLA 4b grupos` inestable (pasa sola).
-  **APK 3203** (01-12 ~17:40) FALLÓ en CI (3 pruebas): (1) la burbuja de las pistas tapaba la cabecera y se tragaba el toque
-  (✕ de la búsqueda, nombre → perfil): ahora `pointer-events:none` (pistas.js); (2) btonoff B2: la sincronía S1 al entrar al chat
-  escribía por la dirección Bluetooth guardada con el Bluetooth APAGADO: `_syncDev` (chat_nav.js) solo usa Wi-Fi/internet/enlace
-  listo. Resubida como **APK 3204** 01-12 ~19:55 México (mismas NOVEDADES); CI ~21:25: revisarlo, decir qué trae con 3–5 pruebas
-  cortas y pasar NOVEDADES al historial como «APK 3204».
-- **CI 3201 FALLÓ** (solo `gscreenui.js`: con los cuadros nuevos, 3 personas ya no van en rejilla; la prueba pasa ahora a 6 personas).
-  **APK 3202** subida 01-12 15:47 México con eso + lo de contactos (abajo): revisar el CI (~17:15) y, si pasa, decirle al dueño qué trae
-  (lo de la 3201 + contactos) con pruebas cortas y pasar NOVEDADES al historial como «APK 3202».
+- **Último publicado: APK 3204** (CI verde 01-12 ~21:40; trae 3201–3203: S1 sincronía, modo sol, aviso de señal débil, pistas, contactos).
+  **APK siguiente (01-12 ~21:50, push a NEXOCHAT): E3 del cambio de caminos** (preparar en intermedio, cambiar en malo; detalle y lo que
+  falta en `docs/CAMBIO_CAMINOS_PLAN.md` «E3»). Revisión previa: verde salvo `fotocalidad`/`estadovideo`, que aquí fallan porque el
+  Chromium 1243 del contenedor bloquea `ws://127.0.0.1` (ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS), no por el cambio: revisar su CI.
+  Al empezar en contenedor nuevo, enlazar Chromium ANTES de la revisión previa (si no, ~35 pruebas de pantalla fallan en 0 s).
+- **Plática con el dueño 01-12 noche (decidido):** cuenta de Play PERSONAL (empresa cuando crezca); ubicación aproximada e IP se
+  DECLARAN tal cual (DECISIONES 4 y 5 en el privado); se MANTIENE el 10-12 para la prueba cerrada → **siguiente: versión de tienda A4**
+  (mucho ya existe: sabor release, AAB en el CI, marca nexo-store, sin actualizador; falta: `com.nexbeat.app` solo con el
+  google-services.json nuevo en `android/app/src/release/` —el dueño lo registra en Firebase—, quitar `FOREGROUND_SERVICE_LOCATION` y
+  el permiso de batería en el manifiesto de tienda con el botón a la lista de ajustes (DECISIÓN 6), paso del diagnóstico en la bienvenida
+  y diagnóstico sin nombres (DECISIÓN 1), corregir «nunca incluye nombres» en las APK de GitHub). Correos de probadores: NO pedirlos,
+  solo recordarlos en una línea. Pendiente grande nuevo: `docs/AUDITORIA_CAMINOS.md` (cuando haya menos carga).
 - **S1 HECHO (01-12 ~16:25, NEXOCHAT con [skip ci], va en la próxima APK; decisión del dueño 16:00: S1 antes del E3).**
   `src/ui/ble_sync.js` (diseño en su cabecera): sobre el mismo «ss»/«sr» firmado, total + huella del chat; si difiere, «sd» firmados
   con el secreto de la pareja y atados al número del «ss» (meses → días → huellas de 8 cifras por partes de 150); cada lado reenvía
@@ -73,10 +68,6 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   prestado, preferir Jump BT→puente→Wi-Fi local (la tablet tenía la ruta y eligió relés; el S24 eligió gw). Decir el costo antes.
 - **Barato, cuando haya un rato:** `native_mock` `opts.dialWaitsRange` (hoy solo en `llamarsinenlace.js`) como lo normal del
   simulador (toca muchas pruebas).
-- **SESIÓN NUEVA (dueño 01-12 ~20:40): ARRANCAR CON EL E3** (plan `docs/CAMBIO_CAMINOS_PLAN.md` §4; costo ~12–15 %: decirlo antes).
-  El dueño está molesto por las fallas del CI («ya de fallas vi muchas»): quiere RESULTADOS. **Antes de cada push con APK:
-  `node tests/sim/prepush.js`** (nuevo, ver CLAUDE.md GASTO): en rojo no se sube. La 3204 (otra sesión, push 19:45) trae los arreglos
-  del CI 3203; su CI termina ~21:10: revisarlo al empezar.
 - **NEGOCIO (01-12, en pausa: «terminamos los pendientes de negocio en otro momento»):** todo en el privado. Plan vigente APROBADO:
   `negocio/PLAN_NEXBEAT.md` (rumbo · escalera de lanzamiento por peldaños · metas de negocio aparte); los demás planes apuntan a él.
   Decidido hoy: escribir a los probadores (texto en `PROBADORES.md`; él manda y pasa los correos); `com.nexbeat.app` solo en la

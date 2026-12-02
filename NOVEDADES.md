@@ -21,6 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si la conexión con alguien empieza a fallar, Nexbeat prepara otro camino y, si se pone mala, tus mensajes siguen por él solos.
+- Al volver la buena conexión, todo regresa solo al camino de siempre.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3204 (01-12-2026)
 - Los chats se sincronizan: si a ti o al otro le falta un mensaje, al entrar al chat vuelve a su lugar.
 - Modo sol: al sol la app pasa sola a colores claros (Ajustes → Apariencia).
 - Si la conexión se pone débil, el chat y la llamada te lo dicen.
@@ -28,10 +36,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Eliminar un contacto pregunta antes, y la lista se recupera sola si se vacía.
 - Videollamada de grupo en cuadros.
 - Arreglado: burbujas deformadas y ✓✓ tras cambio de clave.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3197 (01-12-2026)
 - Al deslizar un chat ves «Quitar de la lista» y, al pasar el punto, «Suelta para quitar».
