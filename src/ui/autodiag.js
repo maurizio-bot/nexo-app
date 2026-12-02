@@ -34,6 +34,10 @@ var MAX_PER_DAY = 30;                  // y 30 por día
 var SAME_MS = 2 * 60 * 60 * 1000;      // el mismo síntoma (tipo + detalle) una vez cada 2 h
 var DIAG_MAX_CHARS = 40000;            // ~40 KB por envío (cabecera + lo más reciente)
 var INBOX_MAX = 20, SENT_MAX = 10;
+// 02-12 (dueño: «que lleguen solos los diagnósticos cuando hay un cambio de conexión», para afinar el cambio de caminos con datos reales):
+// carril aparte para «cambio_camino» (calidad_live.js lo dispara ~45 s DESPUÉS del cambio, para que traiga cómo terminó): uno cada
+// 3 min, 40 por día, el mismo contacto y la misma secuencia una vez cada 20 min.
+var CAM_GAP_MS = 3 * 60 * 1000, CAM_MAX_DAY = 40, CAM_SAME_MS = 20 * 60 * 1000;
 var OLD_PENDING_MS = 30 * 60 * 1000;   // un pendiente de más de 30 min con el contacto ALCANZABLE es un síntoma
 var SCAN_MS = 5 * 60 * 1000;           // barrido de pendientes viejos
 var KEY_ON = 'nexo_autodiag', KEY_STATE = 'nexo_autodiag_state', KEY_INBOX = 'nexo_diag_in';
@@ -121,12 +125,14 @@ export function autoDiagReport(kind, info) {
   // contacto con una build MÁS VIEJA que la mía, el fallo puede ser de su versión (que ya no se arregla): se anota aquí y no se manda
   var mp = /^(nx[0-9a-z]{8})\b/.exec(info);
   if (mp && !/^par:/.test(kind) && _olderThanMine(diagPeerBuild(mp[1]))) { console.log('[AUTODIAG] síntoma «' + kind + '» (' + info + '): ese contacto tiene la build ' + diagPeerBuild(mp[1]) + ', anterior a la mía → no se manda'); return 'contacto_viejo'; }
-  var now = Date.now(), s = _state(), dev = autoDiagDevNx(), me = _me(), id = null;
+  var now = Date.now(), all = _state(), dev = autoDiagDevNx(), me = _me(), id = null;
+  // 02-12 (dueño): los de CAMBIO DE CAMINO llevan su propio carril de límites (CAM_*): no gastan el cupo de los fallos ni al revés
+  var cam = /^(par:)?cambio_camino/.test(kind), s = cam ? (all.cam = all.cam || {}) : all;
   var key = kind + '|' + info;
-  if (s.same && s.same[key] && now - s.same[key] < SAME_MS) return 'repetido';
-  if (s.lastAt && now - s.lastAt < _knob('NEXO_AUTODIAG_GAP_MS', GAP_MS)) return 'espera';
+  if (s.same && s.same[key] && now - s.same[key] < (cam ? CAM_SAME_MS : SAME_MS)) return 'repetido';
+  if (s.lastAt && now - s.lastAt < _knob(cam ? 'NEXO_AUTODIAG_CAM_GAP_MS' : 'NEXO_AUTODIAG_GAP_MS', cam ? CAM_GAP_MS : GAP_MS)) return 'espera';
   var day = _dayKey(now); if (s.day !== day) { s.day = day; s.count = 0; }
-  if ((s.count || 0) >= _knob('NEXO_AUTODIAG_MAX_DAY', MAX_PER_DAY)) return 'tope';
+  if ((s.count || 0) >= (cam ? CAM_MAX_DAY : _knob('NEXO_AUTODIAG_MAX_DAY', MAX_PER_DAY))) return 'tope';
   var isDev = !!me && me === dev;
   var viaCh = diagChannelAvailable();            // 2992: canal directo a Claude (relés, llave de diagnóstico aparte)
   var devOk = isDev || (!!dev && _isContact(dev));
@@ -143,13 +149,14 @@ export function autoDiagReport(kind, info) {
   }
   s.lastAt = now; s.count = (s.count || 0) + 1;
   s.same = s.same || {}; s.same[key] = now;
-  Object.keys(s.same).forEach(function(k) { if (now - s.same[k] > SAME_MS) delete s.same[k]; });
-  s.sent = s.sent || []; s.sent.unshift({ at: now, sym: kind, info: info, kb: _kb(text.length), id: id, ok: isDev || !devOk });
-  if (s.sent.length > SENT_MAX) s.sent.length = SENT_MAX;
-  var first = !s.first; if (first) s.first = now;
-  _saveState(s);
+  Object.keys(s.same).forEach(function(k) { if (now - s.same[k] > (cam ? CAM_SAME_MS : SAME_MS)) delete s.same[k]; });
+  all.sent = all.sent || []; all.sent.unshift({ at: now, sym: kind, info: info, kb: _kb(text.length), id: id, ok: isDev || !devOk });
+  if (all.sent.length > SENT_MAX) all.sent.length = SENT_MAX;
+  var first = !all.first; if (first) all.first = now;
+  _saveState(all);
   console.log('[AUTODIAG] síntoma «' + kind + '»' + (info ? ' (' + info + ')' : '') + ' → diagnóstico ' + (isDev ? 'guardado en este teléfono (soy el desarrollador)' : 'al desarrollador ' + dev + ' (' + id + ')') + ', ' + _kb(text.length) + ' KB');
-  _askPeer(kind, info, now); // 3020 (B): el otro teléfono implicado manda el suyo (si lo tiene encendido)
+  if (!cam) _askPeer(kind, info, now); // 3020 (B): el otro teléfono implicado manda el suyo (si lo tiene encendido). Un cambio de camino
+  // lo ve también el otro teléfono (pierde o gana el mismo camino conmigo) y manda el suyo solo: pedírselo sería un duplicado
   if (first && !isDev) { try { _showToast(t('autodiag_first_toast', 'Se mandó un diagnóstico técnico al desarrollador (sin tus mensajes). Puedes apagarlo en Perfil.'), 'info'); } catch (e) {} }
   _emit();
   return isDev ? 'local' : 'enviado';
