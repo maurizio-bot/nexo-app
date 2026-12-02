@@ -18,7 +18,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-01 ~17:20, México)
+## Dónde estamos (actualizado: 2026-12-01 ~20:40, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
@@ -73,9 +73,19 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   prestado, preferir Jump BT→puente→Wi-Fi local (la tablet tenía la ruta y eligió relés; el S24 eligió gw). Decir el costo antes.
 - **Barato, cuando haya un rato:** `native_mock` `opts.dialWaitsRange` (hoy solo en `llamarsinenlace.js`) como lo normal del
   simulador (toca muchas pruebas).
-- **Dueño 01-12 ~17:50:** la PLÁTICA DE NEGOCIO (C1) empieza solo DESPUÉS de que Claude revise TODOS los documentos de negocio del
-  privado (`negocio/`: PLAN, DOC1, RUTA_LANZAMIENTO, LEGAL_Y_FISCAL, MODO_CONCIERTO…) y le traiga el resumen; una sesión aparte, decir el
-  costo antes. Clave de tienda (A4): el dueño no sabía que hace falta otra además de la de las APK de prueba → explicado; falta decidir.
+- **SESIÓN NUEVA (dueño 01-12 ~20:40): ARRANCAR CON EL E3** (plan `docs/CAMBIO_CAMINOS_PLAN.md` §4; costo ~12–15 %: decirlo antes).
+  El dueño está molesto por las fallas del CI («ya de fallas vi muchas»): quiere RESULTADOS. **Antes de cada push con APK:
+  `node tests/sim/prepush.js`** (nuevo, ver CLAUDE.md GASTO): en rojo no se sube. La 3204 (otra sesión, push 19:45) trae los arreglos
+  del CI 3203; su CI termina ~21:10: revisarlo al empezar.
+- **NEGOCIO (01-12, en pausa: «terminamos los pendientes de negocio en otro momento»):** todo en el privado. Plan vigente APROBADO:
+  `negocio/PLAN_NEXBEAT.md` (rumbo · escalera de lanzamiento por peldaños · metas de negocio aparte); los demás planes apuntan a él.
+  Decidido hoy: escribir a los probadores (texto en `PROBADORES.md`; él manda y pasa los correos); `com.nexbeat.app` solo en la
+  versión de tienda (conviven con la de GitHub; registrar en Firebase); diagnóstico en tienda = paso propio en la BIENVENIDA con el
+  texto del dueño y SIN nombres ni IDs de contactos/grupos (`PLAY_FICHA/SEGURIDAD_DE_LOS_DATOS.md` DECISIÓN 1; hoy `diag_state.js`
+  `_nameOf` pone nombres y el aviso de las APK de GitHub dice «nunca incluye nombres»: corregir ese texto); sin permiso de batería en
+  tienda (abre la lista de ajustes, `PERMISOS_Y_SERVICIOS.md` DECISIÓN 6). Todo eso es código de la versión de tienda (O1.4).
+  **Siguiente pendiente de negocio:** declarar ubicación aproximada e IP en «Seguridad de los datos» (DECISIONES 4 y 5; se le
+  propuso A = declararlas); luego `PLAN_NEXBEAT.md` Parte 7.
 - **Decisiones del dueño vigentes:** «leído» sin entregar = A (espera al siguiente enlace, no dispara búsqueda). (29-11) MiroFish NO;
   foto de GRUPO en grande SÍ; donaciones SÍ (falta la plática de cómo cobrar); correos de probadores AÚN NO; pistas de primer uso SÍ.
   PENDIENTE suyo: qué se congela del plan «Proof of Reliability».

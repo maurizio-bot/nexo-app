@@ -30,6 +30,12 @@ encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con
   subir; batería completa una vez por APK; una prueba por cambio (la que reproduce el fallo); sin contrapruebas ni gemelos de todo;
   prueba seria solo donde el diagnóstico después no alcanza (pérdida/duplicado, seguridad, que la app abra). PORQUÉ: el fin de
   semana 28–30-11 se gastó más en verificar que en cambiar. Detalle: `docs/DECISIONES_30-11.md` §2.
+  **REVISIÓN PREVIA OBLIGATORIA antes de cada push que genere APK (dueño 01-12): `node tests/sim/prepush.js`** (`--list` dice qué
+  correría y por qué). Elige las pruebas por REGLA FIJA según los archivos cambiados (revisiones baratas siempre; las que usan el
+  archivo o sus funciones; todas las de pantalla si algo pinta; las de Bluetooth/internet si se tocó esa zona del envío). En rojo
+  NO se sube. PORQUÉ: del 29-11 al 01-12 fallaron 9 de 13 CI (~85 min cada uno) porque lo «cercano» lo decidía el criterio del
+  momento y se quedaba corto (3203: la burbuja de pistas tapaba toques en todas las pantallas; 3202: el tope de textos fijos).
+  Probado contra esos fallos: los habría atrapado todos. Tarda ~10–40 min según el cambio, no los 90 de la batería completa.
 - **Límite de noche vs. de día (dueño 30-11):** con el dueño dormido, gastarlo a fondo (al terminar un escalón, seguir con el siguiente);
   despierto, cuidarlo. PORQUÉ: de noche lo que sobra se pierde y él decide al despertar; de día puede cambiar el plan y hay que
   cuidar la semana entera (no hay dinero para más créditos). Antes de lo grande, decir cuánto costará.
@@ -50,7 +56,7 @@ encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con
      por APK; se acumula TODO lo pendiente y se sube UNA. Si él dijo «no subas hasta que te diga», eso manda hasta que lo levante.
   Origen de las reglas viejas: se canceló la 3151 para meter más y luego falló la 3152; se perdió mucho tiempo ese día. La lección
   es «no perder tiempo de CI», no «nunca subir» ni «solo cuando el dueño lo diga». Si de verdad hay duda, preguntar.
-  La batería completa la corre el CI; aquí solo la prueba nueva y las cercanas al cambio.
+  La batería completa la corre el CI; aquí, la revisión previa (`tests/sim/prepush.js`, arriba en GASTO).
 - **AL APUNTAR UNA REGLA DEL DUEÑO (26-11): siempre con su PORQUÉ**, no como «NUNCA/SIEMPRE» suelto. Una regla sin razón se aplica a
   ciegas en casos que no previó; con la razón se resuelven también los casos nuevos. Corregir un error no es poner un candado nuevo.
 - **Diagnósticos:** solo los de la última build; versiones viejas ni se abren. Un diagnóstico sin fallo de la app = una línea al dueño.
