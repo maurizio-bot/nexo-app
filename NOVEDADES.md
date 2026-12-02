@@ -21,12 +21,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si la conexión con alguien empieza a fallar, Nexbeat prepara otro camino y, si se pone mala, tus mensajes siguen por él solos.
-- Al volver la buena conexión, todo regresa solo al camino de siempre.
+- Los mensajes viejos que recupera la sincronía entran en su fecha, sin avisar como nuevos.
+- Arreglado: avisos repetidos de mensajes viejos al sincronizar.
+- Leyendo más arriba en un chat, lo que llega ya no te baja al final.
+- Para actualizar un chat, desliza hacia arriba estando al final.
+- En el visor de fotos, el doble toque vuelve a alejar.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3205 (01-12-2026)
+- Si la conexión con alguien empieza a fallar, Nexbeat prepara otro camino y, si se pone mala, tus mensajes siguen por él solos.
+- Al volver la buena conexión, todo regresa solo al camino de siempre.
 
 ### APK 3204 (01-12-2026)
 - Los chats se sincronizan: si a ti o al otro le falta un mensaje, al entrar al chat vuelve a su lugar.
