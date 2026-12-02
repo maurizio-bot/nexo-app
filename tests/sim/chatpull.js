@@ -53,16 +53,19 @@ const closeEst = (p) => { if (p.win.__nexoEstadosBack) p.win.__nexoEstadosBack()
   await openChatWith(A, 'B'); sendText(A, 'hola'); await sleep(2500);
   r.emparejados = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola'), 30);
   const W = A.win, mc = W.document.getElementById('messages-container');
-  Object.defineProperty(mc, 'scrollTop', { value: 0, configurable: true });
+  // 02-12 (dueño): se actualiza deslizando hacia ARRIBA estando al final del chat
+  Object.defineProperty(mc, 'scrollTop', { value: 4200, configurable: true });
+  Object.defineProperty(mc, 'scrollHeight', { value: 5000, configurable: true });
+  Object.defineProperty(mc, 'clientHeight', { value: 800, configurable: true });
   const touch = (type, y) => { const ev = new W.Event(type, { bubbles: true, cancelable: true }); ev.touches = type === 'touchend' ? [] : [{ clientY: y, clientX: 150 }]; mc.dispatchEvent(ev); };
-  const pull = async (dy) => { touch('touchstart', 100); for (let y = 110; y <= 100 + dy; y += 10) touch('touchmove', y); touch('touchend', 100 + dy); await sleep(400); };
+  const pull = async (dy) => { touch('touchstart', 600); for (let y = 590; y >= 600 - dy; y -= 10) touch('touchmove', y); touch('touchend', 600 - dy); await sleep(400); };
   W.__nexoChatPullAt = 0;
   await pull(40);
   r.tiron_corto_nada = !W.__nexoChatPullAt && W.document.body.classList.contains('chat-view-active');
   await pull(400);
   r.deslizar_actualiza = W.__nexoChatPullAt > 0;
   r.chat_sigue_abierto = W.document.body.classList.contains('chat-view-active');
-  r.registro = logs.some((l) => /Chat actualizado al deslizar hacia abajo/.test(l));
+  r.registro = logs.some((l) => /Chat actualizado al deslizar hacia arriba al final/.test(l));
   // 02-12 (dueño: «al deslizar rápido hacia atrás a veces regresa al último mensaje»): leyendo más arriba, lo que llega NO baja la
   // vista; lo que mando yo sí (contraprueba: antes, cada mensaje dibujado y cada foto cargada bajaba al final)
   let top = 1000;

@@ -125,7 +125,7 @@ export function pistasChat() {
     pista('chat', t('pista_chat', 'Desliza un mensaje a la derecha para responder y a la izquierda para reenviarlo. Dos toques le ponen ❤️; mantenlo para seleccionarlo.'), { icono: '👆', cuando: _enChat });
     return;
   }
-  pista('actualizar', t('pista_actualizar', 'Desliza hacia abajo para actualizar el chat: si a ti o al otro le falta un mensaje, vuelve.'), { icono: '🔄', cuando: _enChat });
+  pista('actualizar', t('pista_actualizar', 'Al final del chat, desliza hacia arriba para actualizarlo: si a ti o al otro le falta un mensaje, vuelve.'), { icono: '🔄', cuando: _enChat });
 }
 
 /** Lista de chats con al menos 3 filas: deslizar una a la derecha la quita de la lista. */

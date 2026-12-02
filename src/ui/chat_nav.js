@@ -287,7 +287,7 @@ export function _chatPullRefresh() {
     try { if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {}
     try { var dev = _syncDev(bi, nx); if (dev && bi.ackSystem && typeof bi.ackSystem.sendSessionSync === 'function') bi.ackSystem.sendSessionSync(dev, nx); } catch (e) {}
     try { if (bi.net && typeof bi.net.resync === 'function') bi.net.resync('deslizar abajo en el chat'); } catch (e) {}
-    console.log('[MAIN] Chat actualizado al deslizar hacia abajo: ' + nx); // i18n-ok: registro
+    console.log('[MAIN] Chat actualizado al deslizar hacia arriba al final: ' + nx); // i18n-ok: registro
   } catch (e) {}
 }
 
@@ -302,22 +302,24 @@ export function _setupPullToClose() {
     var sY = 0, cY = 0, active = false;
     mc.addEventListener('touchstart', function(e) {
       if (!document.body.classList.contains('chat-view-active') || !e.touches || !e.touches[0]) { active = false; return; }
-      sY = e.touches[0].clientY; cY = sY; active = (mc.scrollTop <= 2);
+      // 02-12 (dueño): se actualiza deslizando de abajo hacia ARRIBA al final del chat (lo más reciente, donde se está casi siempre).
+      // Antes era hacia abajo arriba del todo: casi nunca se llegaba y al subir rápido por el historial se disparaba sin querer.
+      sY = e.touches[0].clientY; cY = sY; active = (mc.scrollHeight - mc.scrollTop - mc.clientHeight <= 2);
     }, { passive: true });
     mc.addEventListener('touchmove', function(e) {
       if (!active || !e.touches || !e.touches[0]) return;
       if (window.__nexoBubbleSwiping) { active = false; app.style.transform = ''; app.style.opacity = ''; return; } // 3143: un desliz de burbuja no es «cerrar el chat»
       cY = e.touches[0].clientY;
-      var dy = cY - sY;
-      if (dy <= 0 || mc.scrollTop > 2) { active = false; app.style.transform = ''; app.style.opacity = ''; return; }
-      var ty = Math.min(dy * 0.4, 90); // 3359: solo un tirón corto (actualizar), sin desvanecer el chat como al cerrar
-      app.style.transform = 'translateY(' + ty + 'px)';
+      var dy = sY - cY; // hacia arriba
+      if (dy <= 0 || mc.scrollHeight - mc.scrollTop - mc.clientHeight > 2) { active = false; app.style.transform = ''; app.style.opacity = ''; return; }
+      var ty = Math.min(dy * 0.4, 90); // 3359: solo un tirón corto (actualizar)
+      app.style.transform = 'translateY(' + (-ty) + 'px)';
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
     var endPull = function() {
       if (!active) return;
       active = false;
-      var dy = cY - sY;
+      var dy = sY - cY;
       // 3359 (dueño 27-11, docs/PLAN_CAPACIDAD_27-11.md §0): deslizar hacia abajo ya NO cierra el chat: lo ACTUALIZA (como en Contactos)
       if (dy > Math.max(100, window.innerHeight * 0.18)) _chatPullRefresh();
       app.style.transition = 'transform 0.2s ease, opacity 0.2s ease';

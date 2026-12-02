@@ -380,7 +380,7 @@ export default {
   pri_magia_llego: "Llegó sin internet ✨ Esto solo lo hace Nexbeat.",
   pista_cerrar: "Toca para cerrar",
   pista_chat: "Desliza un mensaje a la derecha para responder y a la izquierda para reenviarlo. Dos toques le ponen ❤️; mantenlo para seleccionarlo.",
-  pista_actualizar: "Desliza hacia abajo para actualizar el chat: si a ti o al otro le falta un mensaje, vuelve.",
+  pista_actualizar: "Al final del chat, desliza hacia arriba para actualizarlo: si a ti o al otro le falta un mensaje, vuelve.",
   pista_quitar: "Desliza un chat a la derecha para quitarlo de la lista; vuelve solo con el próximo mensaje.",
   pista_visor: "Desliza arriba o abajo para cerrar, de lado para ver la siguiente; dos toques la amplían.",
   pista_visor_1: "Desliza arriba o abajo para cerrar; dos toques la amplían.",

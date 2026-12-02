@@ -380,7 +380,7 @@ export default {
   pri_magia_llego: "Arrivé sans internet ✨ Seul Nexbeat fait ça.",
   pista_cerrar: "Touche pour fermer",
   pista_chat: "Glisse un message à droite pour répondre et à gauche pour le transférer. Deux touches lui mettent ❤️ ; maintiens-le pour le sélectionner.",
-  pista_actualizar: "Glisse vers le bas pour actualiser la discussion : s'il manque un message à toi ou à l'autre, il revient.",
+  pista_actualizar: "À la fin de la discussion, glisse vers le haut pour l'actualiser : s'il manque un message à toi ou à l'autre, il revient.",
   pista_quitar: "Glisse une discussion à droite pour la retirer de la liste ; elle revient seule avec le prochain message.",
   pista_visor: "Glisse vers le haut ou le bas pour fermer, sur le côté pour la suivante ; deux touches l'agrandissent.",
   pista_visor_1: "Glisse vers le haut ou le bas pour fermer ; deux touches l'agrandissent.",

@@ -380,7 +380,7 @@ export default {
   pri_magia_llego: "Delivered without internet ✨ Only Nexbeat does this.",
   pista_cerrar: "Tap to close",
   pista_chat: "Swipe a message right to reply and left to forward it. Double-tap to ❤️ it; hold it to select it.",
-  pista_actualizar: "Swipe down to refresh the chat: if you or the other person is missing a message, it comes back.",
+  pista_actualizar: "At the end of the chat, swipe up to refresh it: if you or the other person is missing a message, it comes back.",
   pista_quitar: "Swipe a chat right to remove it from the list; it comes back with the next message.",
   pista_visor: "Swipe up or down to close, sideways for the next one; double-tap to zoom in.",
   pista_visor_1: "Swipe up or down to close; double-tap to zoom in.",

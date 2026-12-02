@@ -380,7 +380,7 @@ export default {
   pri_magia_llego: "Chegou sem internet ✨ Só o Nexbeat faz isso.",
   pista_cerrar: "Toque para fechar",
   pista_chat: "Deslize uma mensagem para a direita para responder e para a esquerda para encaminhar. Dois toques colocam ❤️; segure para selecionar.",
-  pista_actualizar: "Deslize para baixo para atualizar a conversa: se faltar uma mensagem para você ou para o outro, ela volta.",
+  pista_actualizar: "No fim da conversa, deslize para cima para atualizá-la: se faltar uma mensagem para você ou para o outro, ela volta.",
   pista_quitar: "Deslize uma conversa para a direita para tirá-la da lista; ela volta sozinha com a próxima mensagem.",
   pista_visor: "Deslize para cima ou para baixo para fechar, para o lado para ver a próxima; dois toques ampliam.",
   pista_visor_1: "Deslize para cima ou para baixo para fechar; dois toques ampliam.",
