@@ -22,6 +22,20 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **AHORA (02-12 23:25 México): rama `ccr-2cb3bd32-ou2vv7` lista para juntar en NEXOCHAT y subir UNA APK.** Pasos: (1) CI
+  46804856689 (APK 3205 = E3) debe terminar en verde (~23:30); (2) `node tests/sim/prepush.js` sobre la rama (la anterior se cortó
+  con 64 ✓ y 0 ✗ sin los últimos 3 cambios; fotocalidad/estadovideo fallan aquí por Chromium, no por el cambio); (3) merge a NEXOCHAT
+  + línea en NOVEDADES (`<!-- APK -->`) + push; avisar al dueño la hora de la APK (~1 h 45 de CI). La rama trae:
+  tienda A4 · diagask · sincronía: no repetir reenvíos 6 h, lo recuperado llega CALLADO (sin aviso ni no leído), registro
+  `[SYNC] guardo un texto viejo` · **causa raíz de «9 avisos y 2 en el chat» (S24↔S23):** el tope de 2000 cuenta archivos y el
+  suelo de la sincronía solo textos → pedía sin fin textos que el tope sacaba; `_floorOf` ahora cuenta todo (`synctope.mjs`) ·
+  chat: leyendo arriba ya no salta al final (solo lo que mando yo baja; `chatpull.js`) · actualizar el chat = deslizar hacia
+  ARRIBA al final (dueño lo eligió; pista en 5 idiomas) · visor: el doble toque vuelve a alejar (temblor del dedo; `visorfotos.js`).
+  NOVEDADES sugeridas: lo recuperado no avisa como nuevo; el chat no salta al final; deslizar arriba al final actualiza; doble toque aleja.
+- **Decisiones pendientes del dueño (02-12):** tope de 2000 por chat: A dejarlo / B archivar lo viejo aparte (yo prefiero B, tras la
+  tienda). Captura EXTENDIDA (con desplazamiento) casi seguro no anda en chats (scroll interno del WebView): arreglo nativo
+  (ScrollCaptureCallback), probar en teléfono real; la captura normal está permitida salvo Seguridad/bloqueo/«ver una vez».
+  Segundo: en la S23 los mensajes del S24 de 10:24–10:25 mostraban 10:42 (hora de dibujado, no de envío): revisar.
 - **Último publicado: APK 3204** (CI verde 01-12 ~21:40; trae 3201–3203: S1 sincronía, modo sol, aviso de señal débil, pistas, contactos).
   **APK siguiente (01-12 ~21:50, push a NEXOCHAT): E3 del cambio de caminos** (preparar en intermedio, cambiar en malo; detalle y lo que
   falta en `docs/CAMBIO_CAMINOS_PLAN.md` «E3»). Revisión previa: verde salvo `fotocalidad`/`estadovideo`, que aquí fallan porque el
