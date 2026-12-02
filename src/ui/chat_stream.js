@@ -694,7 +694,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     }
     // 2993: un TEXTO cuya ventana vence mientras otro envío avanza por la radio no gasta reintento ni reenvía (sería más carga): espera con
     // backoff (3,8 → 7,6 → 15 s) hasta TEXT_BUSY_GRACE_MS desde que arrancó; pasado eso, o sin otro envío avanzando, el presupuesto de siempre.
-    if (self.type !== 'file' && Date.now() - self.startTime < TEXT_BUSY_GRACE_MS && self.ackSystem._otherProgressing(self.msgId)) {
+    if (self.type !== 'file' && Date.now() - self.startTime < TEXT_BUSY_GRACE_MS && self.ackSystem._otherProgressing(self.msgId, self.deviceId)) {
       self._busyWaitMs = Math.min(Math.max((self._busyWaitMs || 0) * 2, self.windowTimeoutMs), 15000);
       console.log('[ChatStream] Ventana sin ACK mientras otro envío avanza por la radio: espero sin gastar reintento (reviso en ' + Math.round(self._busyWaitMs / 1000) + ' s) msgId=' + self.msgId);
       self._startWindowTimer(self._busyWaitMs);

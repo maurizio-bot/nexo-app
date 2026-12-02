@@ -310,6 +310,10 @@
      "prueba": "un texto que espera mientras otro envío avanza"
     },
     {
+     "fallo": "3209 (diagnóstico del Motorola 02-12 16:02, build 3205): 41 pendientes de ~240 KB salían uno por uno (~8 s cada uno) por un puente Bluetooth que no confirmaba, con el contacto ya en línea por internet, y los textos nuevos a otros contactos esperaban > 3 min «mientras otro envío avanza» (contaba como avance cada flujo recién arrancado, sin ACK). Ahora la espera cuenta solo ACKs reales en el mismo camino; la vuelta de pendientes rehace el camino si aparece uno directo; los textos largos no vuelven a un puente que no confirmó",
+     "prueba": "una cola por un puente que no confirma"
+    },
+    {
      "fallo": "Diagnóstico automático S24 3041 13-11 10:23 («enlace_abre_cierra», vivo con la app cerrada), 3064: la pausa máxima por no_service (10 min) duraba lo mismo que la caducidad de la racha: al acabar la pausa la racha volvía a cero y había 4 intentos (8 cortes) en ráfaga cada 10 min, con el aviso «abre y cierra». La caducidad cuenta desde el fin de la pausa. noservice.js paso 2b (contraprueba 3063: racha 1, sin pausa)",
      "prueba": "no_service"
     },

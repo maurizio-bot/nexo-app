@@ -221,11 +221,18 @@ export class BleAckSystem {
   // 2993 (diagnóstico automático del dueño, vivo 10-11 16:46: un mensaje de grupo al tablet, por el puente del S24, agotó sus 8 reintentos —31 s—
   // y quedó ✗ mientras una foto de 212 KB salía por ese mismo Bluetooth): ¿hay OTRO envío avanzando ahora (ACKs en los últimos 8 s)?
   // Mientras sí, un texto que espera no gasta reintentos (la radio está ocupada, no muerta).
-  _otherProgressing(excludeMsgId) {
+  // 3209 (diagnóstico del Motorola 02-12 16:02, build 3205: textos nuevos esperando > 3 min «mientras otro envío avanza»): contaba
+  // lastAckAt, que también se pone al ARRANCAR un flujo; una cola de 41 pendientes por un puente que no confirmaba arrancaba uno cada
+  // ~8 s y parecía «avanzar» sin un solo ACK. Ahora cuenta solo un ACK de verdad (_ackAt) y solo en el MISMO camino (Bluetooth,
+  // Wi-Fi local o internet): lo que avanza por internet no ocupa la radio Bluetooth de un texto, ni al revés.
+  _otherProgressing(excludeMsgId, deviceId) {
     var now = Date.now(), busy = false;
+    var cls = function(d) { return _isNetDevice(d) ? 'net' : (_isLanDevice(d) ? 'lan' : 'ble'); };
+    var mine = deviceId ? cls(deviceId) : null;
     this.outgoingStreams.forEach(function(st, id) {
       if (busy || id === excludeMsgId || !st || st.aborted) return;
-      if (st.lastAckAt && now - st.lastAckAt < 8000) busy = true;
+      if (mine && cls(st.deviceId) !== mine) return;
+      if (st._ackAt && now - st._ackAt < 8000) busy = true;
     });
     return busy;
   }
