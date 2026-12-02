@@ -40,20 +40,17 @@ export function _setupBackButton() {
     _setupSwipeBack();
     _setupPullToClose();
     // S1 (sincronía por tramos, dueño 27-11): al ENTRAR a un chat se comparan los dos lados (un resumen chico; solo si difiere se
-    // intercambia más). Como mucho una vez por minuto y contacto (entrar y salir seguido no repite)
+    // intercambia más). 02-12 (dueño: «la sincronía debe ser cada vez que pongo la app en primer plano y con la app abierta cada 15 s»):
+    // también cada 15 s con el chat abierto y la app a la vista, y al volver a primer plano con TODOS los contactos que tienen camino
+    // (antes: solo al entrar, una vez por minuto, y al volver solo los de Bluetooth; los de internet no se comparaban hasta abrir su chat)
     window.addEventListener('nexo:ble:openChat', function(e) {
       try {
-        var d = e && e.detail, c = d && d.contact, nx = String((d && d.contactId) || (c && (c.nexoId || c.deviceUUID)) || '').toLowerCase();
-        var bi = window.bleInterface;
-        if (!bi || !/^nx[0-9a-z]{8}$/.test(nx) || !bi.ackSystem || typeof bi.ackSystem.sendSessionSync !== 'function') return;
-        var last = (window.__nxOpenSync = window.__nxOpenSync || {});
-        if (Date.now() - (last[nx] || 0) < 60000) return;
-        var dev = _syncDev(bi, nx);
-        if (!dev) return;
-        last[nx] = Date.now();
-        bi.ackSystem.sendSessionSync(dev, nx);
+        var d = e && e.detail, c = d && d.contact;
+        _syncWith(String((d && d.contactId) || (c && (c.nexoId || c.deviceUUID)) || '').toLowerCase());
       } catch (x) {}
     });
+    setInterval(function() { try { if (!document.hidden) _syncWith(_openChatNx()); } catch (x) {} }, SYNC_TICK_MS);
+    document.addEventListener('visibilitychange', function() { try { if (!document.hidden) _syncAllOnResume(); } catch (x) {} });
     // Ronda 2801 (pedido del dueño #101): el «atrás» del sistema Android (botón o gesto de borde) lo maneja el
     // MainActivity nativo llamando a esta función. Cierra lo que esté arriba (en orden) y devuelve true si manejó
     // el «atrás»; si devuelve false, el nativo hace lo de siempre (mandar la app a segundo plano). Así deslizar-atrás
@@ -270,6 +267,35 @@ export function _setupSwipeBack() {
 // listo devuelve la dirección Bluetooth GUARDADA del contacto: con el Bluetooth apagado se escribía por él (y sin enlace no llega a
 // nadie). El pedido de sincronía es de control y no se guarda para reintentar: solo sale por un camino que de verdad llega AHORA
 // (Wi-Fi, internet o un enlace Bluetooth listo); si no hay, no se manda y la sincronía corre al conectar (ble_link_view/ble_keys).
+var SYNC_TICK_MS = 15000;
+function _openChatNx() {
+  var c = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact;
+  if (!c || !document.body.classList.contains('chat-view-active')) return '';
+  return String(c.nexoId || c.deviceUUID || '').toLowerCase();
+}
+// Pide la comparación con un contacto si tiene camino ahora; como mucho una vez cada 15 s por contacto (entrar y salir seguido no repite)
+function _syncWith(nx) {
+  var bi = window.bleInterface;
+  if (!bi || !/^nx[0-9a-z]{8}$/.test(nx) || !bi.ackSystem || typeof bi.ackSystem.sendSessionSync !== 'function') return false;
+  var last = (window.__nxOpenSync = window.__nxOpenSync || {});
+  if (Date.now() - (last[nx] || 0) < SYNC_TICK_MS - 500) return false;
+  var dev = _syncDev(bi, nx);
+  if (!dev) return false;
+  last[nx] = Date.now();
+  bi.ackSystem.sendSessionSync(dev, nx);
+  return true;
+}
+// Al volver a primer plano: el chat abierto primero y luego cada contacto con camino, de a uno cada 300 ms (sin ráfaga a los relés)
+function _syncAllOnResume() {
+  var bi = window.bleInterface;
+  if (!bi || typeof bi.getContacts !== 'function') return;
+  _syncWith(_openChatNx());
+  Promise.resolve(bi.getContacts()).then(function(list) {
+    var nxs = (list || []).map(function(c) { return String((c && (c.nexoId || c.deviceUUID)) || '').toLowerCase(); });
+    var k = 0;
+    nxs.forEach(function(nx) { setTimeout(function() { try { _syncWith(nx); } catch (x) {} }, 300 * (++k)); });
+  }).catch(function() {});
+}
 export function _syncDev(bi, nx) {
   var dev = typeof bi._resolveDeviceIdForNexoId === 'function' ? bi._resolveDeviceIdForNexoId(nx) : null;
   if (!dev) return null;

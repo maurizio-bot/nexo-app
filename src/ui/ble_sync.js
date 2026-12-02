@@ -15,10 +15,11 @@ import { vaultSyncTombs } from '../vault/vault_manager.js';
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
 var DAY = 86400000, SESSION_MS = 120000, IDS_PER_PKT = 150, MAX_FPS = 1500, MAX_RESEND = 100, CAP_NEAR = 1900;
-// 02-12: lo reenviado por la sincronía no se repite en 6 h. Diag. S23↔S24 3204 (21:36, 21:40, 22:23): los mismos 12 textos viejos
-// se reenviaban en cada vuelta porque el otro los recibía pero no le quedaban guardados; cada vuelta era una tanda de avisos sin nada
-// nuevo en el chat. El reenvío de lo que va de camino lo hace la entrega normal, no esto.
-var SYNC_RESEND_MS = 6 * 3600000;
+// 02-12 (dueño: «¿6 h? Está mal»; la sincronía corre al volver la app y cada 15 s con el chat abierto): si el otro SIGUE sin un mensaje,
+// se le vuelve a mandar en 1 min, luego 2, 4, 8… hasta 30 min (antes: una vez y nada en 6 h; diag. dueño 16:24–16:30, «me faltan 1
+// suyo» siete veces y nadie se lo mandaba). La espera que crece evita la ráfaga del diag. S23↔S24 3204 (21:36: los mismos 12 textos en
+// cada vuelta, que el otro recibía sin guardar; eso lo cierra de raíz guardar antes de pintar, render.js/chatpinta.js).
+var SYNC_RESEND_FIRST_MS = 60000, SYNC_RESEND_CAP_MS = 30 * 60000, SYNC_RESEND_FORGET_MS = 6 * 3600000;
 var LOST_RECENT_MS = 48 * 3600000; // pérdida «reciente» = alarma; más vieja = se recupera callada (diag_cuadre.js)
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
 
@@ -193,13 +194,17 @@ export const ackSync = {
   },
   // Con las huellas del otro: (1) reenvío lo MÍO que le falta; (2) apunto lo SUYO que me falta para colocarlo por su hora al llegar
   _syncApply(deviceId, nx, S, dayList, theirs) {
-    var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], want = 0;
+    var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], want = 0, now0 = Date.now();
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
       (mineByDay[d] || []).forEach(function(x) {
         mineFps[x.fp] = 1;
         if (have[x.fp] || !x.m || x.m._own !== true) return;
+        // 02-12 (diag. dueño 16:24, «Nada mas me levantas falsos»): «ya guardado en un relé, espero ✓✓» es una CREENCIA; el otro acaba de
+        // demostrar que no le llegó. Se olvida esa marca (si tiene > 1 min) y el envío en curso lo vuelve a publicar en su siguiente vuelta;
+        // si ya no está en curso, lo manda esta sincronía. Antes los dos se cedían el trabajo y nadie lo mandaba.
+        if (now0 - (Number(x.ts) || 0) > 60000) { try { if (self._netStored && self._netStored.delete(x.id)) console.log('[SYNC] ' + nx + ': ' + x.id + ' no le llegó aunque un relé lo guardó: se vuelve a publicar'); } catch (eN) {} }
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(x.id)) return;
         send.push(x);
       });
@@ -209,11 +214,12 @@ export const ackSync = {
     // aún no había llegado y cada vuelta lo mandaba OTRA vez y el cuadre contaba la pérdida otra vez, 12+9+7 por 13 reales; ráfaga
     // que ayuda a que un relé nos castigue): lo que la sincronía ya reenvió a este contacto hace < 2 min no se reenvía ni se cuenta
     var now = Date.now(), recent = self._syncResent || (self._syncResent = new Map());
-    recent.forEach(function(t, k) { if (now - t > SYNC_RESEND_MS) recent.delete(k); });
-    send = send.filter(function(x) { return !recent.has(nx + '|' + x.id); });
+    recent.forEach(function(r, k) { if (now - r.at > SYNC_RESEND_FORGET_MS) recent.delete(k); });
+    send = send.filter(function(x) { var r = recent.get(nx + '|' + x.id); return !r || now - r.at >= r.wait; });
     send.sort(function(a, b) { return a.ts - b.ts; });
     send = send.slice(0, MAX_RESEND);
-    send.forEach(function(x) { recent.set(nx + '|' + x.id, now); });
+    send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
+    if (recent.size > 3000) recent.delete(recent.keys().next().value);
     // 02-12 (diag. S23 05:22, 3205): el otro DEMOSTRÓ que no lo tiene: el calendario de internet no lo frena por su ✓✓ de antes (SINCRO, net_cal.js)
     try { var net = bi && bi.net; if (send.length && net && typeof net.calSincro === 'function') net.calSincro(nx, send.map(function(x) { return x.id; }), now); } catch (eS) {}
     // 02-12 (dueño: avisos de «mensaje nuevo» que al abrir el chat no estaban): lo reenviado por la sincronía es viejo y va CALLADO
