@@ -722,7 +722,8 @@
     {
      "fallo": "02-12 (diag. automáticos S23→S24 05:22–05:31, 3205): la compuerta del calendario de internet frenaba el reenvío de la sincronía («ya tiene ✓✓: no se sube otro sobre»): un mensaje que el otro perdió después de dar ✓✓ en esta sesión no volvía por internet. Ahora la sincronía la abre una vez por mensaje cada 10 min (causa SINCRO, net_cal.calSincro). calnet.js C13.",
      "prueba": "EL CALENDARIO MANDA EN LO QUE SALE POR INTERNET"
-    }
+    },
+    {"fallo": "02-12 16:27 (dueño, capturas: «Nada mas me levantas falsos» en la lista de chats, no en el chat): con el chat abierto, _renderMessage marcaba el id como dibujado y solo guardaba al final; un error al pintar dejaba el mensaje sin guardar y los reenvíos se descartaban. Ahora se guarda antes de pintar (render.js).", "prueba": "MENSAJE CON EL CHAT ABIERTO Y FALLA AL PINTAR"}
    ],
    "debiles": [
     {
