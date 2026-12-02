@@ -42,8 +42,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   APK nueva. Registro `[RESPONDER]` en `chat_actions.js` se queda. Además: `ble_ack.js` pasaba de 1000 líneas (Bluetooth lento) →
   métodos del acuse BT a `ble_ack_bt.js`; i18n 26>25 arreglado (registro). **Concierto: dueño eligió B** (prueba cerrada sin él;
   entra en la actualización siguiente con permiso «mientras se usa» + servicio `location` al activar + declaración con video en Play).
-  **SESIÓN NUEVA EMPIEZA DESDE LA RAMA `ccr-b0e9b6a0-tqhkpf`** (= ccr-2a4c0534-kzmd5o + esto). `btcopias.js` OK tras mover el acuse BT a `ble_ack_bt.js`
-  (3 acuses en 6,8 s, 0 reintentos). Sigue el orden del PEDIDO 02-12 ~04:30 (BT 5 → modo sol → concierto).
+  **SESIÓN NUEVA EMPIEZA DESDE LA RAMA `ccr-e78d0af5-u1xcip`** (= ccr-b0e9b6a0-tqhkpf + BT 5 + modo sol, 02-12 ~06:30). Sigue el
+  orden del PEDIDO 02-12 ~04:30: lo que FALTA ya es solo el MODO CONCIERTO (leer `docs/MODO_CONCIERTO.md` entero) y luego la revisión
+  previa COMPLETA + subir. OJO: la carga de la máquina hace fallar pruebas de tiempos (btcopias): repetir sola una que falle antes de culpar.
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
   no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
@@ -65,20 +66,24 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   copias y 1 acuse en 60 s («reintentos 3», el síntoma); ahora 3–4 copias y los 3 acuses en ≤ 7 s. Ojo: el texto de 23 letras pesa
   ~2,2 KB cifrado (112 trozos a MTU 23): si los teléfonos del dueño negocian MTU 23, eso es lo siguiente a mirar (el diagnóstico tiene
   [MTU]). Gradle test y tipos (kotlin-android) verdes. NOVEDADES: «Los mensajes por Bluetooth llegan antes y sin repetirse.»
-  FALTA, en este orden:
-  (5) **Texto largo (> 150 car., va en trozos ChatStream) por BT a una app dormida/congelada**: el nativo solo guarda mensajes enteros
-  (`frozenKeep`/`closedReceive` en `PluginBackground.kt`), los trozos no: ventanas sin ACK ×8 y queda pendiente hasta que el otro abre
-  (diag. vivo→S24 00:24–00:25, 153 trozos). Afecta a cualquier texto largo, no solo diagnósticos. Pensar la solución de raíz
-  (¿el nativo ya rearma JSON grande por GATT? entonces mandar entero al dormido).
-  (6) [en parte HECHO en la rama 3dbf12de: entra al instante, sale con 3 s, icono separado, gris claro, el fondo elegido se
-  queda —ver «MODO SOL» abajo—; FALTA lo de la inversión global: emojis y burbujas propias] **MODO SOL REHECHO (dueño 02-12: «cambiar solo algunas cosas, no todo»)**: quitar la inversión global (`nexo_theme.css` §MODO SOL,
-  `html.nx-sol{filter:invert}`); en su lugar, con `nx-sol`, redefinir las variables base (`--nx-bg/--nx-surface/--nx-text/--nx-muted/
-  --nx-line`, >300 usos) a claro (gris claro ~#E8E8E8, no blanco) y retocar a mano lo grande que tenga color fijo (cabecera, lista,
-  barra de escribir, menús, hojas). Así emojis, burbujas propias, fotos y fondos elegidos por el usuario NO se tocan (capturas del dueño:
-  emojis de reacciones invertidos; burbujas propias LARGAS —diagnósticos— borrosas y blancas en la tablet: el filtro anidado en un
-  elemento muy alto falla en su GPU). Más: entrar al instante (quitar ENTRA_MS 4 s y la transición), salir con 2–3 s, separar el icono
-  de conexión de la foto en la cabecera. Revisar con capturas (`sol_shots.js`). Tablet del dueño: «Dos colores», «Pleno», «Siempre claro».
-  Luego: revisión previa (`prepush.js`; Kotlin ya pasó tipos y gradle test en esta rama) y, con el OK del dueño, UNA APK.
+  (5) HECHO 02-12 (sesión ccr-e78d0af5): **texto largo por BT a una app dormida** → el nativo dormido solo guarda/confirma mensajes
+  ENTEROS: ahora un texto que cabe en ≤ 120 escrituras de ese enlace (≈ 55 KB a MTU 512; ≈ 2,4 KB a MTU 23) va ENTERO como uno corto
+  (`ble_ack_bt._btWholeFits/_btWhole`); más grande sigue en trozos. Con eso: un texto BT sin acuse tras sus intentos queda ⏳ (no ✗;
+  `_btUserText` en `_onAckTimeout`) y, con internet/Wi-Fi listo tras 2 intentos, sigue por ahí (`_btMoveIfBetter`). Prueba
+  `btlargo.js` (contraprueba con la build de antes: 39 ventanas sin acuse, sin ✓✓); `textdead.js` y `btsinack.js` adaptadas; 30 pruebas
+  de Bluetooth cercanas verdes. Sin tocar Kotlin. Pendiente de mirar en campo: el nativo descarta lo que lleva > 10 s a medias
+  (`MESSAGE_MAX_PENDING_MS`); con el tope de 120 escrituras no debería llegar, pero si un diagnóstico dice «Mensaje incompleto … descartado», es eso.
+  «Sincronía sin firma válida»: es el caso 3339 (se ignora y se vuelve a pedir, 1/min): sin más datos no es fallo. JUMP «ACK timeout ×7»:
+  sin diagnóstico nuevo no se pudo mirar más (el calendario del puente es el de 3354).
+  (6) HECHO 02-12: **MODO SOL SIN FILTROS** (`sol_pintor.js`): fuera `filter:invert` del <html> y los re-invertidos. Al entrar, se leen
+  las hojas cargadas (CSSOM) y se escribe `#nx-sol-css` con cada declaración de color pasada por la MISMA cuenta que hacía el filtro (el
+  aspecto que el dueño ya vio), con `html.nx-sol` delante de TODAS (así gana la misma regla que en oscuro) y `:not(:where(…))` para lo que
+  NO cambia (SOL_KEEP: tus burbujas, botones de la marca, emojis grandes, stickers, avatares, el fondo elegido); los colores en línea de
+  los .js se cambian y se devuelven al salir (MutationObserver solo durante el modo). Letra secundaria más firme (`--nx-muted` 60 %). El
+  fondo elegido: velo gris claro 60 % sin invertir. Prueba `solcontraste.js` (Chromium: sin filtros; contraste ≥ 3 en chat, lista,
+  perfil, Ajustes y Apariencia; tus burbujas iguales; vuelve igual); `modosol.js` adaptada. FALTA verlo el dueño en la tablet («Pleno» y
+  «Cristal»). Las pruebas de PANTALLA no se corrieron todas: van en la revisión previa completa.
+  NOVEDADES al día (491 car.).
   Diag. AUTOMÁTICO vivo nx09acdb61 02-12 00:28 (3205, «perdido_recuperado» de msg1793942057044 = del 06-11: con el (1) ya no salta)
   confirma el (5) con datos: 153 trozos al S24 dormido, ventanas sin ACK ×8 de 00:24 a 00:25:46 y al abrir el S24 «handleFinalAck» en
   0,5 s; también relés reintentados cada 15 s sin red (ya arreglado en el 2) y damus «noting too much» 4.ª vez (el 3). Pendiente mirar:

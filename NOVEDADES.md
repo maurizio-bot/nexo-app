@@ -22,14 +22,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los mensajes viejos que recupera la sincronía entran en su fecha, sin avisar como nuevos.
-- Arreglado: avisos repetidos de mensajes viejos al sincronizar.
-- Leyendo más arriba en un chat, lo que llega ya no te baja al final.
-- Para actualizar un chat, desliza hacia arriba estando al final.
-- En el visor de fotos, el doble toque vuelve a alejar.
-- Modo sol: entra al instante, en gris claro, y respeta tu fondo de chat.
-- Los mensajes seguidos que recibes se ven como una sola burbuja, sin líneas.
-- Arreglado: responder a un mensaje de alguien que agregaste por internet.
+- Bluetooth: mensajes más rápidos y sin repetirse; los largos llegan aunque la app del otro duerma.
+- Internet: ya no saturamos a los servidores.
+- Modo sol: al instante, en gris claro, sin tocar emojis, fotos, tus burbujas ni tu fondo.
+- La sincronía pone lo viejo en su fecha, sin avisar.
+- Leyendo arriba, lo que llega ya no te baja.
+- Mensajes seguidos recibidos: una sola burbuja.
+- Visor de fotos: el doble toque vuelve a alejar.
+- Arreglado: responder a alguien agregado por internet.
 </es-419>
 <!-- /APK -->
 
