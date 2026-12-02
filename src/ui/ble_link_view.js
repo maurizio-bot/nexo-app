@@ -31,6 +31,7 @@
 import { BLE_STATES, _getContactByDeviceId, _hasNativeMethod, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _safeNativeCall } from './ble_helpers.js';
 import { baseCut } from './ble_base.js';
 import { t } from './i18n.js';
+import { diagPeerBuild } from './diag_state.js'; // 02-12: versión del otro en los cortes
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
@@ -159,10 +160,22 @@ export var BLE_LINK_VIEW_METHODS = {
     var isNx = /^nx[0-9a-z]{8}$/.test(nx);
     this._linkLostNote.set(nx, { why: why, t: Date.now() });
     if (this._linkLostNote.size > 100) this._linkLostNote.delete(this._linkLostNote.keys().next().value);
-    console.warn('[BLEInterface] Enlace ' + nx + ' ' + (LOST_TXT[why] || why));
+    console.warn('[BLEInterface] Enlace ' + nx + ' ' + (LOST_TXT[why] || why) + (isNx ? ' · ' + this._linkCtx(nx) : ''));
+    try { if (isNx && typeof this._addCut === 'function') this._addCut(nx); } catch (e) {}
     // Paso 3: un medio muerto suelto ya no es un síntoma (el nativo lo corta, espera y reintenta él). Lo que se cuenta al
     // desarrollador es el CONGELADO (tres en 10 min: `_linkFrozen`), y es informativo: la máquina hizo lo que debía.
     void isNx;
+  },
+
+  /** 02-12 (dueño: carta blanca con diagnósticos): con qué se cortó. Versión del otro (o desconocida), si se le oye por internet
+   *  ahora mismo, y MTU/papel del enlace. PORQUÉ: el «congelado ×21» del Motorola no decía si el otro tenía versión vieja. */
+  _linkCtx(nx) {
+    var p = [], bd = '';
+    try { bd = diagPeerBuild(nx); } catch (e) {}
+    p.push('su versión ' + (bd || 'desconocida')); // i18n-ok: registro
+    try { var np = this.net && this.net.peers && this.net.peers.get(nx); p.push(np && np.up ? 'por internet se le oye' + (np.lastRx ? ' (hace ' + Math.round((Date.now() - np.lastRx) / 1000) + ' s)' : '') : 'por internet no se le oye'); } catch (e) {} // i18n-ok: registro
+    try { var v = this._linkView && this._linkView.get(nx); if (v) { if (v.mtu) p.push('MTU ' + v.mtu); if (v.role) p.push('papel ' + v.role); if (typeof v.rssi === 'number' && v.rssi) p.push('señal ' + v.rssi + ' dBm'); } } catch (e) {}
+    return p.join(', ');
   },
 
   /** El nativo dejó a ese contacto CONGELADO (su radio acepta y su proceso no contesta, repetido): una vez por racha, una línea
@@ -175,7 +188,11 @@ export var BLE_LINK_VIEW_METHODS = {
     if (this._linkFrozenSeen.size > 300) this._linkFrozenSeen.delete(this._linkFrozenSeen.keys().next().value);
     if (!/^nx[0-9a-z]{8}$/.test(nx) || !_isBLEContact(nx)) return;
     console.warn('[BLEInterface] Bluetooth de ' + nx + ' congelado (' + (s.why || '?') + ', ' + (s.fails || 0) + ' fallos seguidos): no se le llama hasta ' + new Date(until).toLocaleTimeString() + ' salvo que dé señales de vida o se le abra a mano'); // i18n-ok: registro
-    _safeDispatchEvent('nexo:diag:symptom', { kind: 'congelado', info: String(nx) + ' ' + (s.why || '') });
+    // 02-12: si no se sabe su versión, casi siempre es una vieja que no contesta la prueba de vida (Zhelowsky, 21 avisos en un día):
+    // se apunta aparte y NO manda diagnóstico; con versión conocida sí (si es más vieja que la mía, autodiag ya lo frena).
+    var bdF = ''; try { bdF = diagPeerBuild(nx); } catch (e) {}
+    console.warn('[BLEInterface] Congelado de ' + nx + ': ' + this._linkCtx(nx) + (bdF ? '' : ' → sin versión conocida: se apunta, no se manda diagnóstico')); // i18n-ok: registro
+    if (bdF) _safeDispatchEvent('nexo:diag:symptom', { kind: 'congelado', info: String(nx) + ' ' + (s.why || '') });
     _safeDispatchEvent('nexo:ble:frozen', { nexoId: nx, until: until, text: t('bt_frozen_note', 'Su Bluetooth no responde ahora. Se vuelve a intentar más tarde; tus mensajes siguen por otro camino o esperan.') });
   },
 

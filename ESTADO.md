@@ -22,6 +22,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **DIAGNÓSTICOS (dueño 02-12 tarde: «carta blanca», tras el «congelado ×21» del Motorola con Zhelowsky):** (1) cada corte de
+  enlace dice su contexto (`ble_link_view._linkCtx`: versión del otro, si se le oye por internet, MTU); (2) «congelado» con versión
+  DESCONOCIDA del otro se apunta y NO manda diagnóstico (casi siempre versión vieja que no contesta la prueba de vida); la versión
+  de cada contacto ahora se GUARDA entre arranques (`diag_state` `nexo_diag_peerbuild`: antes «build ?» al abrir); (3) emparejado
+  paso a paso (`[ADD] … agregado en X s, cortes N` y aviso a los 30/90 s sin aceptar); (4) modo concierto: línea en ESTADO
+  (`window.__nexoCCDiag`), `[CC] Primera ubicación…`, aviso a los 45 s sin ubicación, y el nativo cuenta posiciones y envíos por
+  camino al apagar el GPS; `[CC]`, `[CAMINO]` y `[CALIDAD]` entran en «eventos clave»; (5) el registro nativo resume al teléfono
+  sin identificar que entra y sale (`diag_native.js`, prueba `diagflap.js`). La 3207 se canceló al minuto (el dueño pidió avisar
+  antes) y se sube con esto. Sin apuntar aún en el privado: diag. del 02-12 00:07–00:28 y el del Motorola 12:43.
 - **ÚLTIMO (02-12 tarde, sesión ccr-2f696de5): el CI 3206 se CANCELÓ con 8 pruebas en rojo.** Causa: el «texto largo ENTERO por
   Bluetooth» (9a3b00d) → QUITADO (c52fd24); se rehará aparte y con la batería completa (pendiente). `btcopias.js` fallaba por la
   PRUEBA, no por la app (falla igual en 563a55d): medía mientras lo del emparejado aún se reintentaba; ahora espera al contacto, a

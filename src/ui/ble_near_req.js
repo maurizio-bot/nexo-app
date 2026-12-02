@@ -35,6 +35,8 @@ export const BLE_NEARREQ_METHODS = {
 
   _saveContactsNear(cs) { try { _saveBLEContacts(cs); _safeDispatchEvent('nexo:e2e:key', { changed: false, confirmed: true }); } catch (e) {} },
 
+  _addCut(nx) { var tr = this._addTrace && this._addTrace[nx]; if (tr) tr.cuts++; },
+
   _nearOut(nx) { return this._reqStore('nexo_req_out').find(function(x) { return x.id === nx; }) || null; },
 
   // El «+» de un teléfono cercano que no es contacto
@@ -47,6 +49,16 @@ export const BLE_NEARREQ_METHODS = {
     self._reqSave('nexo_req_out', out);
     _safeDispatchEvent('nexo:ble:reqSent', { id: nx, near: true });
     console.log('[ADD] Solicitud a ' + nx + ' (' + (name || '?') + ', cerca): espera a que la acepte'); // i18n-ok: registro
+    // 02-12: emparejado paso a paso (en el simulador, con Bluetooth lento, el enlace se cortaba en medio y a veces no terminaba;
+    // en un teléfono real no se veía). A los 30 y 90 s sin aceptar: cómo está el enlace y cuántos cortes hubo.
+    self._addTrace = self._addTrace || {}; self._addTrace[nx] = { t0: Date.now(), cuts: 0 };
+    [30000, 90000].forEach(function(ms) { setTimeout(function() {
+      var tr = self._addTrace && self._addTrace[nx];
+      if (!tr || _isBLEContact(nx)) return;
+      var bt = false, net = false; try { bt = !!self._bleReadyFor(nx); } catch (e) {} try { net = !!(self.net && self.net.canReach(nx)); } catch (e) {}
+      console.warn('[ADD] ' + nx + ': a los ' + (ms / 1000) + ' s la solicitud sigue sin aceptarse · cortes del enlace en medio ' + tr.cuts + ' · Bluetooth ' + (bt ? 'listo' : 'sin enlace') + ' · internet ' + (net ? 'sí' : 'no')); // i18n-ok: registro
+      if (ms >= 90000) delete self._addTrace[nx];
+    }, ms); });
     _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return name || nx.toUpperCase(); }), 'info');
     var devId = device && device.id;
     RETRY_MS.forEach(function(ms) { setTimeout(function() { if (self._nearOut(nx) && !_isBLEContact(nx)) self._sendNear(nx, 'req', devId); }, ms); });
@@ -163,7 +175,9 @@ export const BLE_NEARREQ_METHODS = {
       return;
     }
     if (out && out.near && (out.pk ? out.pk === pk : (kxp && kxp.pk === pk))) {
-      console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca: agregado'); // i18n-ok: registro
+      var trA = self._addTrace && self._addTrace[nx];
+      console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca: agregado' + (trA ? ' en ' + Math.round((Date.now() - trA.t0) / 100) / 10 + ' s, cortes del enlace en medio ' + trA.cuts : '')); // i18n-ok: registro
+      if (trA) delete self._addTrace[nx];
       self._nearAddContact(nx, name || out.name || '', pk, deviceId);
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || out.name || '' });
       _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return name || out.name || nx.toUpperCase(); }), 'info');

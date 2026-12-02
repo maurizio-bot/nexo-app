@@ -21,6 +21,10 @@ var TRACE_MAX = 40;              // mensajes con línea de tiempo (los más reci
 var SLOW_MS = 2 * 60 * 1000;     // «entrega lenta»: más de 2 min con camino
 var _trace = new Map();          // msgId -> { nx, t0, via0, ev: [[t, estado, vía]] }
 var _peerBuild = Object.create(null); // nx -> build que dijo en su kx
+// 02-12 (diag. Motorola: «build ?» en los 8 contactos al minuto de abrir, y un «congelado» que no se pudo atribuir a versión vieja):
+// lo último que dijo cada contacto se guarda entre arranques; el diagnóstico lo muestra y el autodiagnóstico lo usa desde el primer segundo.
+var PB_KEY = 'nexo_diag_peerbuild';
+try { var _pb0 = JSON.parse(localStorage.getItem(PB_KEY) || '{}'); Object.keys(_pb0 || {}).slice(0, 300).forEach(function(k) { if (/^nx[0-9a-z]{8}$/.test(k) && /^(\d{1,6}|dev)$/.test(String(_pb0[k]))) _peerBuild[k] = String(_pb0[k]); }); } catch (e) {}
 var _power = null, _powerAt = 0;
 // 3034 (diagnóstico de …c95d 12-11: «entrega lenta 2761 s»): con la app en segundo plano el teléfono no se entera de la ✓✓
 // hasta volver (la app está congelada), aunque el otro lo recibió al momento. Lo lento era ESTE teléfono dormido, no la
@@ -65,7 +69,9 @@ function _hhmmss(ts) { var d = new Date(ts); return ('0' + d.getHours()).slice(-
 export function diagNotePeerBuild(nx, bd) {
   nx = _normId(nx); bd = String(bd == null ? '' : bd);
   if (!/^nx[0-9a-z]{8}$/.test(nx) || !/^(\d{1,6}|dev)$/.test(bd)) return;
+  if (_peerBuild[nx] === bd) return;
   _peerBuild[nx] = bd;
+  try { localStorage.setItem(PB_KEY, JSON.stringify(_peerBuild)); } catch (e) {}
 }
 
 // 01-12: la build que dijo un contacto (autodiag: un contacto con build más vieja no dispara diagnóstico)
@@ -256,6 +262,7 @@ export function diagStateText() {
   } catch (e) {}
   if (bi) {
     var rows = []; try { rows = _contactRows(bi); } catch (e) {}
+    try { var ccl = typeof window.__nexoCCDiag === 'function' ? window.__nexoCCDiag() : ''; if (ccl) out.push(ccl); } catch (e) {} // 02-12: modo concierto
     out.push('Contactos (' + rows.length + '):'); out = out.concat(rows);
   }
   try { // 01-12: de dónde salió la lista al arrancar y qué contactos se quitaron (cuándo y por qué)

@@ -31,6 +31,8 @@ var _sought = new Map();   // quién me busca: nx → { g, until }
 var _seeking = new Map();  // a quién busco yo: nx → { g, until }
 var _early = [];           // acciones de un grupo que aún no conozco: { from, act, at }
 var _geo = null;           // mi ubicación mientras me buscan: { stop, me }
+// 02-12 (diagnóstico): cuentas desde que se abrió la app; salen en una línea del ESTADO (window.__nexoCCDiag)
+var _st = { seeks: 0, locIn: 0, locNat: 0, locTarde: 0, sinLoc: 0, natBad: 0 };
 var _locAt = new Map();    // nx → cuándo le mandé mi ubicación
 var _timer = null;
 
@@ -127,8 +129,8 @@ export function ccNativeLoc(from, ccl) {
   if (!c || !B64K.test(c.k || '') || !_seeking.has(nx)) return Promise.resolve(false);
   return ccOpenLoc(c.k, gid, nx, _me(), ccl.substring(i + 1)).then(function(s) {
     var o = null; try { o = s && JSON.parse(s); } catch (e) {}
-    if (!o || typeof o.la !== 'number' || typeof o.lo !== 'number') return false;
-    ccOnAction(nx, { g: gid, op: 'loc', la: o.la, lo: o.lo, ac: Number(o.ac) || 0, ts: Number(o.ts) || Date.now() });
+    if (!o || typeof o.la !== 'number' || typeof o.lo !== 'number') { _st.natBad++; return false; }
+    ccOnAction(nx, { g: gid, op: 'loc', la: o.la, lo: o.lo, ac: Number(o.ac) || 0, ts: Number(o.ts) || Date.now(), _nat: 1 });
     return true;
   });
 }
@@ -239,7 +241,15 @@ export function ccSeek(nx, gid) {
   nx = _normId(nx); gid = gid || ccShared(nx);
   if (!gid || ccMembersOn(gid).indexOf(nx) < 0 || !ccOn(gid)) return null;
   var until = Date.now() + SEEK_MS;
-  _seeking.set(nx, { g: gid, until: until });
+  _seeking.set(nx, { g: gid, until: until, t0: Date.now(), n: 0, nat: 0 });
+  _st.seeks++;
+  // 02-12 (diagnóstico): si a los 45 s de buscarlo no ha llegado NINGUNA ubicación suya, se dice con qué caminos se le alcanza
+  setTimeout(function() {
+    var s = _seeking.get(nx); if (!s || s.n || s.until !== until) return;
+    var bi = _bi(), bt = false, net = false; try { bt = !!bi._bleReadyFor(nx); } catch (e) {} try { net = !!(bi.net && bi.net.canReach(nx)); } catch (e) {}
+    _st.sinLoc++;
+    console.warn('[CC] Busco a ' + nx + ' hace 45 s y no llega su ubicación · Bluetooth ' + (bt ? 'listo' : 'sin enlace') + ' · internet ' + (net ? 'sí' : 'no') + ' (solo queda la señal Bluetooth)'); // i18n-ok: registro
+  }, 45000);
   _markFor(gid, nx, until).then(function(m) { _send(nx, m ? { g: gid, op: 'seek', u: until, m: m } : { g: gid, op: 'seek', u: until }, m); });
   console.log('[CC] Busco a ' + nx + ' (grupo ' + gid + ')');
   _tick(); _emit({ g: gid, seek: nx });
@@ -318,7 +328,16 @@ export function ccOnAction(sender, act) {
     _emit({ g: gid, sought: nx, end: 1, found: !!act.f });
     return;
   }
-  if (op === 'loc') { if (_seeking.has(nx) && locNote(nx, act)) _emit({ g: gid, loc: nx }); return; }
+  if (op === 'loc') {
+    var sk = _seeking.get(nx), okL = !!sk && locNote(nx, act);
+    if (okL) {
+      _st.locIn++; if (act._nat) _st.locNat++;
+      if (!sk.n) console.log('[CC] Primera ubicación de ' + nx + ' a los ' + Math.round((now - (sk.t0 || now)) / 100) / 10 + ' s de buscarlo' + (act._nat ? ' (la mandó su teléfono con la app oculta)' : ' (la mandó su app)') + ', precisión ' + Math.round(Number(act.ac) || 0) + ' m'); // i18n-ok: registro
+      sk.n = (sk.n || 0) + 1;
+      _emit({ g: gid, loc: nx });
+    } else if (!sk) _st.locTarde++;
+    return;
+  }
   if (op === 'call') { if (now - (Number(act.ts) || now) < 5 * 60000) _emit({ g: gid, call: nx }); }
 }
 
@@ -375,6 +394,12 @@ function _tick() {
 export function installConcierto() {
   if (typeof window === 'undefined' || window.__nexoCC) return;
   window.__nexoCC = { tick: _tick, sought: ccSoughtBy, seeking: function() { return Array.from(_seeking.keys()); }, native: ccNativeModes }; // gancho de pruebas
+  window.__nexoCCDiag = function() {
+    var now = Date.now(), gs = ccGroups(now) || [], sb = ccSoughtBy();
+    var sk = 0; _seeking.forEach(function(s) { if (s.until > now) sk++; });
+    if (!gs.length && !_st.seeks && !_st.locIn) return '';
+    return 'Modo concierto: activo en ' + gs.length + ' grupo(s) · me buscan ' + sb.length + ' · busco a ' + sk + ' · desde que abrí: búsquedas ' + _st.seeks + ', ubicaciones recibidas ' + _st.locIn + ' (' + _st.locNat + ' de su teléfono con la app oculta), sin ubicación a los 45 s ' + _st.sinLoc + ', llegadas sin estar buscando ' + _st.locTarde + ', del nativo que no abrieron ' + _st.natBad; // i18n-ok: diagnóstico
+  };
   window.__nexoCCLoc = ccNativeLoc; // la ubicación del nativo del buscado (net_link._deliver, ble_receive): sin ciclo de módulos
   window.addEventListener('nexo:groups', function(e) {
     if (e && e.detail && e.detail.cc) return; // el aviso es nuestro

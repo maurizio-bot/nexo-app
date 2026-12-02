@@ -33,9 +33,11 @@ object ConciertoNative {
     private var lm: LocationManager? = null
     private var gpsOn = false
     private var lastLoc: Location? = null
+    // 02-12 (diagnóstico): cuántas ubicaciones salieron por cada camino mientras el GPS estuvo encendido (se dice al apagarlo)
+    private var nBt = 0; private var nNet = 0; private var nNone = 0; private var nFix = 0; private var gpsAt = 0L; private var sentAny = false
 
     private val listener = object : LocationListener {
-        override fun onLocationChanged(l: Location) { lastLoc = l; sendLoc(l) }
+        override fun onLocationChanged(l: Location) { if (nFix++ == 0) log("Primera posición del GPS a los ${(System.currentTimeMillis() - gpsAt) / 1000} s (precisión ${l.accuracy.toInt()} m, ${l.provider})"); lastLoc = l; sendLoc(l) }
         @Deprecated("Android < 10") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
         override fun onProviderEnabled(p: String) {}
         override fun onProviderDisabled(p: String) {}
@@ -114,7 +116,7 @@ object ConciertoNative {
             if (m.isProviderEnabled(p)) { m.requestLocationUpdates(p, 5000L, 0f, listener, Looper.getMainLooper()); any = true }
         } catch (e: SecurityException) { } catch (e: Throwable) { }
         if (!any) { log("Me buscan pero la ubicación del teléfono está apagada: solo la señal Bluetooth", "WARN"); return }
-        gpsOn = true
+        gpsOn = true; nBt = 0; nNet = 0; nNone = 0; nFix = 0; sentAny = false; gpsAt = System.currentTimeMillis()
         log("GPS encendido para quien me busca (${if (BleService.fgsState.isNotEmpty()) "servicio: " + BleService.fgsState else "sin servicio"})")
         main.postDelayed(tick, ConciertoCore.LOC_MS)
     }
@@ -124,7 +126,7 @@ object ConciertoNative {
         gpsOn = false; lastLoc = null
         main.removeCallbacks(tick)
         try { lm?.removeUpdates(listener) } catch (e: Throwable) {}
-        log("GPS apagado ($why)")
+        log("GPS apagado ($why): ${(System.currentTimeMillis() - gpsAt) / 1000} s encendido, posiciones del GPS $nFix, ubicaciones mandadas por Bluetooth $nBt, por internet $nNet, sin camino $nNone")
     }
 
     private fun sendLoc(l: Location) {
@@ -134,7 +136,9 @@ object ConciertoNative {
             val ccl = "$g.$b64"
             val bt = try { OutboxBle.current?.sendRaw(nx, JSONObject().put("type", "ccl").put("from", me).put("to", nx).put("ccl", ccl).toString()) == true } catch (e: Throwable) { false }
             val net = try { NetBgHome.peek()?.sendCcLoc(nx, ccl) == true } catch (e: Throwable) { false }
-            if (!bt && !net) log("Ubicación para $nx sin camino ahora (ni Bluetooth ni internet)", "WARN")
+            if (bt) nBt++; if (net) nNet++
+            if (!bt && !net && nNone++ % 8 == 0) log("Ubicación para $nx sin camino ahora (ni Bluetooth ni internet)", "WARN")
+            else if ((bt || net) && !sentAny) { sentAny = true; log("Primera ubicación mandada a $nx (Bluetooth ${if (bt) "sí" else "no"}, internet ${if (net) "sí" else "no"})") }
         }
     }
 }
