@@ -871,16 +871,6 @@
    }
   ],
   [
-   null,
-   "nos.lol",
-   0,
-   1000,
-   {
-    "cap": 3,
-    "at": 1000
-   }
-  ],
-  [
    {
     "cap": 8,
     "at": 1
@@ -900,6 +890,36 @@
    1000,
    {
     "cap": 59,
+    "at": 1000
+   }
+  ],
+  [
+   null,
+   "nos.lol",
+   0,
+   1000,
+   null
+  ],
+  [
+   {
+    "cap": 8,
+    "at": 1
+   },
+   "nos.lol",
+   0,
+   1000,
+   {
+    "cap": 8,
+    "at": 1
+   }
+  ],
+  [
+   null,
+   "nos.lol",
+   1,
+   1000,
+   {
+    "cap": 3,
     "at": 1000
    }
   ]
@@ -945,6 +965,28 @@
    1,
    3,
    true,
+   false
+  ]
+ ],
+ "topeDeRitmo": [
+  [
+   "rate-limited: you are noting too much",
+   true
+  ],
+  [
+   "rate-limited: too many gift wraps from this address",
+   false
+  ],
+  [
+   "rate-limited: slow down",
+   false
+  ],
+  [
+   "banned: too many rate-limit violations",
+   false
+  ],
+  [
+   "",
    false
   ]
  ]

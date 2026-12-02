@@ -36,9 +36,15 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   «Sobres a los relés (última hora)» por clase y por relé con pico/min y tope. Prueba `toperele.js`; `politicareles.js` y
   RelayPolicyTest con los vectores nuevos; gradle test verde. NOVEDADES al subir: «Los mensajes por internet ya no saturan a los
   servidores (uno nos frenaba a ratos).» Con el próximo diagnóstico del dueño: mirar esa línea para ver si queda alguna causa.
+  (4) HECHO 02-12: **Bluetooth lento** = el nativo dice «enviado» al ENCOLAR y la app esperaba el acuse 1 s fijo; con enlace lento
+  (MTU 23: un texto cifrado son ~110 escrituras; el acuse ~20) la espera vencía antes de que saliera, se encolaba OTRA copia entera y el
+  acuse esperaba detrás de los textos. Ahora: el nativo no encola otra copia de un texto que aún sale (`WritePacing.textKey`, responde
+  `already-queued` + trozos que faltan; la app no gasta reintento), el acuse va delante (`isReceipt`, como la prueba de vida) y la espera
+  del acuse aprende lo que tarda por ESE enlace (`ble_ack._btRttNote/_btAckWait`, 1–8 s). Medido en `btcopias.js` (MTU 23): antes 40
+  copias y 1 acuse en 60 s («reintentos 3», el síntoma); ahora 3–4 copias y los 3 acuses en ≤ 7 s. Ojo: el texto de 23 letras pesa
+  ~2,2 KB cifrado (112 trozos a MTU 23): si los teléfonos del dueño negocian MTU 23, eso es lo siguiente a mirar (el diagnóstico tiene
+  [MTU]). Gradle test y tipos (kotlin-android) verdes. NOVEDADES: «Los mensajes por Bluetooth llegan antes y sin repetirse.»
   FALTA, en este orden:
-  (4) **Bluetooth lento**: casi todo texto por BT necesita 3 reintentos («ACK timeout reintento 1/5» ×3, «entregado en 4,5–5,7 s
-  reintentos 3»; vivo 23:38–23:39, S24 00:27:27); resumen S24: BT media 45 s hasta ✓✓. Buscar por qué falla el primer intento.
   (5) **Texto largo (> 150 car., va en trozos ChatStream) por BT a una app dormida/congelada**: el nativo solo guarda mensajes enteros
   (`frozenKeep`/`closedReceive` en `PluginBackground.kt`), los trozos no: ventanas sin ACK ×8 y queda pendiente hasta que el otro abre
   (diag. vivo→S24 00:24–00:25, 153 trozos). Afecta a cualquier texto largo, no solo diagnósticos. Pensar la solución de raíz

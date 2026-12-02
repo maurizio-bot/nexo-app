@@ -1,7 +1,7 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, cabeEnRele } from '../core/ruta/politica_reles.js';
+import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, cabeEnRele, topeDeRitmo } from '../core/ruta/politica_reles.js';
 import { cupoPorMin, anotar as anotarPuntos, puntuar, ordenar as ordenarReles } from '../core/ruta/reles_puntos.js';
 // Métodos de NetLink: PUBLICAR y BAJAR: eventos en los relés, buzón de archivos, publicar en varios y bajar por id.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
@@ -88,6 +88,7 @@ export const netPublish = {
   _relayLearnCap(u, r, now) {
     if (!this.state) return;
     var okT = (r._okT || []).filter(function(t) { return now - t <= QUOTA_WIN_MS; }), n = okT.length;
+    if (!n) return; // rechazó todo: no hay ritmo que aprender (lo cubre la pausa)
     var m = this.state.relayCupo || (this.state.relayCupo = {}), prev = this._relayCap(u, now);
     m[u] = aprenderCupo(m[u], _relayHost(u), n, now);
     console.log('[NET] Relé ' + _relayHost(u) + ' limitó tras aceptarme ' + n + ' sobre(s) en el último minuto: tope ' + (prev ? prev + ' → ' : '') + m[u].cap + ' por minuto; lo que no quepa va a los demás relés'); // i18n-ok: registro
@@ -259,7 +260,7 @@ export const netPublish = {
     if (!st) return;
     if (st.rafaga) return; // 28-11: otro «no» de la misma ráfaga: ya está en pausa, sin doblarla ni otra línea al registro
     r.limitN = st.n; r.limitKind = st.kind; r.limitAt = st.at; r.limitMsg = txt; this._limitAt = now;
-    if (st.kind === 'rate' || st.kind === 'ban') this._relayLearnCap(url, r, now); // 02-12: que no vuelva a pasar (tope por relé)
+    if (topeDeRitmo(msg)) this._relayLearnCap(url, r, now); // 02-12: que no vuelva a pasar (tope por relé; solo el «no» de ritmo por minuto)
     var ms = st.hasta - now;
     r.coolUntil = st.hasta;
     console.log('[NET] Relé ' + _relayHost(url) + ' limita («' + String(msg || '').substring(0, 90) + '»): en pausa ' + Math.round(ms / 1000) + ' s para publicar (' + r.limitN + '.ª vez); lo de ahora va a los demás'); // i18n-ok: registro

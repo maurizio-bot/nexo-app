@@ -241,7 +241,8 @@ class NexoBlePlugin : Plugin() {
     // msgId: de qué mensaje es el trozo (un mensaje nunca se parte: o salen todos sus trozos o ninguno más)
     // isHigh: ALTA prioridad = texto/control/ack (sendMessage); BAJA = trozo de archivo (sendBinary). Pacing 2b (#141):
     // el ALTA salta por delante de los trozos de archivo en la cola (WritePacing.insertIndex). Por defecto ALTA.
-    internal data class WriteQueueItem(val macNorm: String, val rawDeviceId: String, val chunk: String, val msgId: Long = 0L, val bytes: ByteArray? = null, val isHigh: Boolean = true)
+    // 02-12: key = llave del texto (WritePacing.textKey) y t0 = cuándo se encoló (para no encolar otra copia y medir cuánto tardó en salir)
+    internal data class WriteQueueItem(val macNorm: String, val rawDeviceId: String, val chunk: String, val msgId: Long = 0L, val bytes: ByteArray? = null, val isHigh: Boolean = true, val key: String? = null, val t0: Long = 0L, val n: Int = 0)
     // Trozos binarios de archivos (BinFrame.kt): se juntan aparte de los mensajes de texto
     internal val binAssembler = BinAssembler()
     internal val writeMsgCounter = java.util.concurrent.atomic.AtomicLong()
@@ -615,7 +616,7 @@ class NexoBlePlugin : Plugin() {
 
     @PluginMethod fun sendMessage(call: PluginCall) = sendMessageImpl(call)
 
-    internal data class SendResult(val sent: Boolean, val mode: String)
+    internal data class SendResult(val sent: Boolean, val mode: String, val left: Int = 0) // 02-12: left = trozos que le quedan a la copia anterior (already-queued)
 
     @PluginMethod fun setAdvertisingData(call: PluginCall) = setAdvertisingDataImpl(call)
 

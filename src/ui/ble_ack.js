@@ -628,13 +628,25 @@ export class BleAckSystem {
       return;
     }
     var delay = entry.ackWaitMs || SHORT_MSG_BACKOFF_DELAYS[Math.min(entry.retries, SHORT_MSG_BACKOFF_DELAYS.length - 1)];
+    // 02-12: por Bluetooth, nunca menos que lo que de verdad tarda el acuse en volver por ESE enlace (aprendido, _btRttNote)
+    if (!entry.ackWaitMs && !entry.raw) delay = Math.max(delay, this._btAckWait(entry.deviceId));
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : self.maxRetries;
     var sendP = entry.raw ? self.ble._sendRawNative(entry.deviceId, entry.content)
       : self.ble._sendMessageNative(entry.deviceId, entry.content, entry.msgId, undefined, entry.dst);
     var tOut = Date.now();
     sendP
-      .then(function() {
+      .then(function(r) {
         if (!entry.outMs) entry.outMs = Date.now() - tOut;
+        if (!entry.firstOut) entry.firstOut = Date.now();
+        // 02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth con 3 reintentos, «entregado en 4,5–5,7 s»): el nativo dice
+        // «enviado» al ENCOLAR; si la copia anterior aún no terminó de salir, ya no encola otra (already-queued, WritePacing.textKey) y
+        // dice cuántos trozos le quedan. Eso no es un reintento: no gasta uno y se espera lo que le falta (≈60 ms por trozo con la radio
+        // cargada) más la vuelta del acuse (1 s, que también sale en trozos), como mucho 8 veces.
+        if (r && r.mode === 'already-queued' && entry.retries > 0 && (entry.qWaits || 0) < 8) {
+          entry.qWaits = (entry.qWaits || 0) + 1; entry.retries--;
+          delay = Math.max(delay, 1000 + (Number(r.left) || 0) * 60);
+          if (entry.qWaits === 1) console.log('[BleAckSystem] ' + entry.msgId + ': la copia anterior aún sale por Bluetooth (' + (Number(r.left) || 0) + ' trozos): espero sin mandar otra');
+        }
         entry.timer = setTimeout(function() { self._onAckTimeout(entry.msgId); }, delay);
       })
       .catch(function(err) {
@@ -672,6 +684,25 @@ export class BleAckSystem {
           if (!entry.quiet) self._dispatchStatus(entry.msgId, waiting ? 'pending' : 'failed');
         }
       });
+  }
+  // ===== 02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth con 3 reintentos; btcopias.js) =====
+  // La espera del acuse era fija (1 s, 1 s, 1,5 s…). Por un enlace lento (MTU 23: el texto cifrado sale en ~110 escrituras y el acuse
+  // vuelve en ~20) el acuse tarda de verdad varios segundos: cada espera vencía antes, se mandaba otra copia entera y el enlace se llenaba
+  // de copias. Ahora se APRENDE lo que tarda el acuse por cada enlace Bluetooth (desde que salió la primera copia hasta el acuse; media
+  // móvil) y la espera no baja de 1,3 veces eso (entre 1 y 8 s). Un enlace rápido sigue en 1 s; uno lento deja de duplicarse.
+  _btIsBt(deviceId) { var d = String(deviceId || '').toLowerCase(); return !!d && !_isLanDevice(d) && !_isNetDevice(d) && !/^wd:?nx/.test(d); }
+  _btRttNote(deviceId, ms) {
+    if (!this._btIsBt(deviceId) || !(ms > 0) || ms > 60000) return;
+    var m = this._btRtt || (this._btRtt = new Map()), k = _normMac(deviceId) || String(deviceId), prev = m.get(k);
+    var v = prev ? Math.round(prev * 0.7 + ms * 0.3) : ms;
+    m.set(k, v);
+    if (m.size > 50) m.delete(m.keys().next().value);
+    if (v > 1500 && (!prev || Math.abs(v - prev) > 500)) console.log('[BleAckSystem] Acuse por Bluetooth (' + k + ') tarda ≈' + v + ' ms en volver: espero eso antes de mandar otra copia');
+  }
+  _btAckWait(deviceId) {
+    if (!this._btIsBt(deviceId) || !this._btRtt) return 0;
+    var v = this._btRtt.get(_normMac(deviceId) || String(deviceId));
+    return v ? Math.max(1000, Math.min(8000, Math.round(v * 1.3))) : 0;
   }
   _onAckTimeout(msgId) {
     var entry = this.pendingAcks.get(msgId);
@@ -786,6 +817,7 @@ export class BleAckSystem {
       if (entry) {
         clearTimeout(entry.timer);
         this.pendingAcks.delete(ackMsgId);
+        if (!entry.raw && entry.firstOut) this._btRttNote(entry.deviceId, Date.now() - entry.firstOut);
         entry.resolve();
         if (!entry.quiet) this._dispatchStatus(ackMsgId, status);
         if (!entry.quiet && !entry.raw && entry.t0) {
@@ -793,7 +825,7 @@ export class BleAckSystem {
           var dvia = String(entry.deviceId || '').toLowerCase();
           dvia = /^lan:?nx/.test(dvia) ? 'Wi-Fi' : /^net:?nx/.test(dvia) ? 'internet' : /^wd:?nx/.test(dvia) ? 'Wi-Fi Direct' : 'Bluetooth';
           console.log('[SEND] Texto entregado en ' + (Date.now() - entry.t0) + ' ms (cifrar ' + entry.seal + ' ms, salir por ' + dvia + ' ' +
-            entry.outMs + ' ms, reintentos ' + entry.retries + ')');
+            entry.outMs + ' ms, reintentos ' + entry.retries + (entry.qWaits ? ', esperas a que salga la copia anterior ' + entry.qWaits : '') + ')');
         }
       } else {
         this._dispatchStatus(ackMsgId, status);

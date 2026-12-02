@@ -36,4 +36,23 @@ object WritePacing {
         while (i < msgIds.size && msgIds[i] == msgIds[0]) i++
         return i
     }
+
+    // 02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth necesitaba 3 reintentos, «entregado en 4,5–5,7 s reintentos 3»):
+    // sendMessage dice «enviado» al ENCOLAR, y la app espera el acuse 1 s desde ahí; si el texto tarda más en salir (cola delante, MTU
+    // bajo, sobre cifrado de ~2 KB), la app lo vuelve a mandar y cada copia entera se pone detrás en la misma cola: el enlace se llena de
+    // copias y el acuse llega aún más tarde. La llave de un TEXTO (sobre v1 «chat» con su msgId) sirve para no encolar otra copia mientras
+    // la anterior no terminó de salir. Solo textos: los trozos de archivo, acuses y controles no se tocan. null = no es un texto.
+    private val CHAT_TYPE = Regex("^\\{\"v\":1,\"type\":\"chat\"")
+    private val MSG_ID = Regex("\"msgId\":\"([^\"]{1,80})\"")
+    fun textKey(message: String): String? {
+        if (message.length < 30 || !CHAT_TYPE.containsMatchIn(message)) return null
+        val head = if (message.length > 600) message.substring(0, 600) else message
+        return MSG_ID.find(head)?.groupValues?.get(1)?.let { "chat|$it" }
+    }
+
+    // 02-12 (misma causa): el ACUSE (✓✓ o leído) de un texto esperaba en la cola detrás de los textos enteros que ya había (con MTU 23,
+    // ~110 escrituras cada uno): el otro no lo veía a tiempo y volvía a mandar. Un acuse es chico y va delante, como la prueba de vida
+    // (urgentIndex: sin partir el mensaje que está saliendo).
+    private val RECEIPT = Regex("^\\{\"v\":1,\"type\":\"(ack|read_receipt)\"")
+    fun isReceipt(message: String): Boolean = message.length < 1500 && RECEIPT.containsMatchIn(message)
 }

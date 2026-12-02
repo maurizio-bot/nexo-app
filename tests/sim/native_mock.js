@@ -729,20 +729,30 @@ class NativePhone {
       }
       if (start < message.length) chunks.push(message.substring(start));
     }
+    // Kotlin 02-12 (WritePacing.textKey): el mismo TEXTO aún en la cola → no se encola otra copia (already-queued + trozos que le quedan)
+    // opts.copiasRepetidas: como antes (contraprueba)
+    const tkey = (!this.opts.copiasRepetidas && /^\{"v":1,"type":"chat"/.test(message)) ? ((/"msgId":"([^"]{1,80})"/.exec(message.substring(0, 600)) || [])[1] || null) : null;
+    if (tkey) {
+      const pa = (this.serverConnected.get(macNorm) || (this.clients.get(macNorm) || {}).peer || {}).address;
+      const q0 = pa && this.writeQ && this.writeQ.get(norm(pa));
+      const ya = q0 && q0.items.find((x) => x.tag && x.tag.tkey === tkey);
+      if (ya) { this.stats.copiasEvitadas = (this.stats.copiasEvitadas || 0) + 1; return { sent: true, mode: 'already-queued', left: q0.items.filter((x) => x.tag && x.tag.mid === ya.tag.mid).length }; }
+    }
     // Kotlin 2725: el mensaje entra entero o no entra (con la cola llena espera; antes se partía)
     if (!this.opts.kotlin2722) {
       const peerAddr = (this.serverConnected.get(macNorm) || (this.clients.get(macNorm) || {}).peer || {}).address;
       const q = peerAddr && this.writeQ && this.writeQ.get(norm(peerAddr));
       if (q && q.items.length > 0 && q.items.length + chunks.length > 500) { this.stats.queueFullMsgs = (this.stats.queueFullMsgs || 0) + 1; return { sent: false, mode: '', full: true }; }
     }
-    if (chunks.length <= 1) return this._sendSingleChunk(macNorm, message, { mid, last: true });
-    const first = this._sendSingleChunk(macNorm, chunks[0], { mid, last: chunks.length === 1 });
+    this.stats.textosEncolados = (this.stats.textosEncolados || 0) + (/^\{"v":1,"type":"chat"/.test(message) ? 1 : 0);
+    if (chunks.length <= 1) return this._sendSingleChunk(macNorm, message, { mid, last: true, tkey });
+    const first = this._sendSingleChunk(macNorm, chunks[0], { mid, last: chunks.length === 1, tkey });
     if (!first.sent) return { sent: false, mode: '' };
     // opts.dropMidEvery = N: cada N mensajes de varios trozos se pierde uno del medio (prueba la resincronización)
     // (opts.dropLast: se pierde el ÚLTIMO trozo: el mensaje nunca se cierra; diagnóstico del Motorola 13-11 07:50)
     const lose = this.opts.dropMidEvery && chunks.length >= 3 && mid % this.opts.dropMidEvery === 0 ? (this.opts.dropLast ? chunks.length - 1 : 1) : -1;
     if (lose > 0) this.stats.mutilated = (this.stats.mutilated || 0) + 1;
-    chunks.slice(1).forEach((c, k) => { if (k + 1 !== lose) this._sendSingleChunk(macNorm, c, { mid, last: k === chunks.length - 2 }); });
+    chunks.slice(1).forEach((c, k) => { if (k + 1 !== lose) this._sendSingleChunk(macNorm, c, { mid, last: k === chunks.length - 2, tkey }); });
     return { sent: true, mode: first.mode };
   }
 
@@ -1579,9 +1589,10 @@ class NativePhone {
           const mac = self._resolveMac(raw);
           if (!mac) return c.reject('NXID no resuelto a MAC: ' + raw, 'NXID_UNRESOLVED');
           self._remLog('INFO', 'SEND', 'sendMessage MAC=\'' + mac + '\' len=' + message.length);
-          const r = self._sendChunkedOrSingle(mac, message);
+          // Kotlin 02-12 (WritePacing.isReceipt): el acuse va delante (como la prueba de vida); opts.copiasRepetidas: como antes
+          const r = self._sendChunkedOrSingle(mac, message, !self.opts.copiasRepetidas && message.length < 1500 && /^\{"v":1,"type":"(ack|read_receipt)"/.test(message));
           const mtu = self.mtu.get(mac) || 23;
-          if (r.sent) c.resolve({ sent: true, mode: r.mode, deviceId: raw, mtu });
+          if (r.sent) c.resolve({ sent: true, mode: r.mode, deviceId: raw, mtu, left: r.left || 0 });
           // Kotlin 2729: cola llena (lo único que da sent:false con enlace) → "ocupado", la app reintenta
           else if (!self.opts.kotlin2722 && r.full) c.reject('Cola de escritura llena', 'BLE_BUSY');
           else { if (!self.pendingQueue.has(mac)) self.pendingQueue.set(mac, []); self.pendingQueue.get(mac).push(message); c.resolve({ sent: false, queued: true, mode: 'pending', deviceId: raw, mtu }); }

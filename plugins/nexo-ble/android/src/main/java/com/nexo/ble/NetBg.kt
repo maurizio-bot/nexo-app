@@ -725,7 +725,7 @@ class NetBg(
                 if (!m.optBoolean(2)) RelayPolicy.note(r.pause, m.optString(3), System.currentTimeMillis())?.takeIf { it !== r.pause }?.let { p ->
                     r.pause = p
                     // 02-12: un límite de ritmo o castigo nuevo → aprende su tope (uno menos de lo que me aceptó en el último minuto)
-                    if (p.kind == "rate" || p.kind == "ban") { val n = lastMin(r.okT, p.at); r.cupo = RelayPolicy.aprenderCupo(r.cupo, host(r.url), n, p.at); log("Relé ${host(r.url)} limitó tras aceptarme $n sobre(s) en el último minuto: tope ${r.cupo?.cap} por minuto") }
+                    if (RelayPolicy.topeDeRitmo(m.optString(3)) && lastMin(r.okT, p.at) > 0) { val n = lastMin(r.okT, p.at); r.cupo = RelayPolicy.aprenderCupo(r.cupo, host(r.url), n, p.at); log("Relé ${host(r.url)} limitó tras aceptarme $n sobre(s) en el último minuto: tope ${r.cupo?.cap} por minuto") }
                     log("Relé ${host(r.url)} limita («${m.optString(3).take(90)}»): en pausa ${(p.hasta - p.at) / 1000} s para publicar (${p.n}.ª vez), también para la app")
                 }
                 if (m.optBoolean(2)) { outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1)) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?

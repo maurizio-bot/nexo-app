@@ -108,10 +108,14 @@ object RelayPolicy {
         if (base > 0) cap = minOf(cap, base)
         return if (cap >= CUPO_RELE_MAX) 0 else cap
     }
-    fun aprenderCupo(est: Cupo?, host: String, aceptados: Int, now: Long): Cupo {
+    fun aprenderCupo(est: Cupo?, host: String, aceptados: Int, now: Long): Cupo? {
+        if (aceptados < 1) return est // rechaza TODO: no hay ritmo que aprender (lo cubre la pausa)
         val actual = cupoRele(est, host, now).takeIf { it > 0 } ?: CUPO_RELE_MAX
         return Cupo(maxOf(CUPO_RELE_MIN, minOf(actual - 1, aceptados - 1)), now)
     }
+    // ¿Es el «no» de un tope de sobres POR MINUTO (noteguard)? Solo ese enseña un tope (politica_reles.topeDeRitmo)
+    private val TOPE_RITMO = Regex("noting too much|notes? per minute|too many (notes|events) per", RegexOption.IGNORE_CASE)
+    fun topeDeRitmo(msg: String?): Boolean = TOPE_RITMO.containsMatchIn(msg ?: "")
     // ¿Cabe otro sobre este minuto? baja = saludo (solo la mitad del tope)
     fun cabeEnRele(enviados: Int, cap: Int, baja: Boolean): Boolean {
         if (cap <= 0) return true

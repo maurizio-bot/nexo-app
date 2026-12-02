@@ -712,6 +712,10 @@
      "prueba": "02-12 (diag. S24: damus"
     },
     {
+     "fallo": "02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth con 3 reintentos, «entregado en 4,5–5,7 s»; S24: BT media 45 s hasta ✓✓): el nativo dice «enviado» al ENCOLAR y el acuse se esperaba 1 s fijo; con un enlace lento (MTU 23: ~110 escrituras por texto cifrado) cada espera vencía antes de que saliera, se encolaba otra copia entera y el acuse esperaba detrás de los textos. Ahora: no se encola otra copia de un texto que aún sale (WritePacing.textKey), el acuse va delante (isReceipt, como la prueba de vida) y la espera del acuse aprende lo que tarda por ese enlace (1–8 s). btcopias.js (contraprueba --copias: 40 copias y 1 acuse en 60 s; ahora 3–4 copias y 3 acuses en ≤ 7 s)",
+     "prueba": "02-12 (diag. vivo y S24: casi todo texto por Bluetooth"
+    },
+    {
      "fallo": "Plan §0 / S1 (dueño 27-11 y 01-12): la sincronía de sesión («ss»/«sr») solo reenviaba MIS textos sin ✓✓ con número mayor que el último del otro: un texto que el otro tenía con ✓✓ y después perdió (Katy y Austin, HONOR) o uno que perdí yo no volvía nunca, y no veía huecos. Ahora (ble_sync.js) cada lado resume su chat por huellas de los ids (lo borrado a propósito cuenta como tenido); si difiere, «sd» firmados con el secreto de la pareja: meses → días → huellas; cada uno reenvía lo SUYO que al otro le falta y lo recuperado entra con la hora de quien lo escribió (en su lugar). Contraprueba 851d9a0: los perdidos no vuelven.",
      "prueba": "sincro.js"
     }

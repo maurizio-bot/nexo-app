@@ -93,11 +93,11 @@ internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
         if (message.length < 6000 && message.contains("\"hp\"") && outBleRef?.appSent(message) == true) {
             call.resolve(JSObject().put("sent", true).put("mode", "native-relay").put("deviceId", rawDeviceId).put("mtu", negotiatedMtu[macNorm] ?: 23)); return@post
         }
-        val result = sendChunkedOrSingle(macNorm, rawDeviceId, message)
+        val result = sendChunkedOrSingle(macNorm, rawDeviceId, message, urgent = WritePacing.isReceipt(message)) // 02-12: el acuse, delante
         // MTU negociado: el JS ajusta el tamaño de los trozos de archivos (ble_ack.js)
         val mtu = negotiatedMtu[macNorm] ?: 23
         if (result.sent) {
-            call.resolve(JSObject().put("sent", true).put("mode", result.mode).put("deviceId", rawDeviceId).put("mtu", mtu))
+            call.resolve(JSObject().put("sent", true).put("mode", result.mode).put("deviceId", rawDeviceId).put("mtu", mtu).put("left", result.left))
         } else {
             // v2729: solo pasa con la cola de escritura llena (el mensaje entero no cabe). "Ocupado": la app lo
             // reintenta en un momento. Antes se aparcaba en la cola de pendientes (solo se vaciaba al reconectar)
@@ -121,9 +121,20 @@ internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: Str
     }
     // Ronda 2757: por bytes reales (MTU - 3, máx. 512 por atributo), sin cortar caracteres (Utf8Split, BinFrame.kt)
     val maxBytes = ((negotiatedMtu[macNorm] ?: 23) - 3).coerceIn(20, 512)
-    val chunks = Utf8Split.split(message, maxBytes)
     val queue = writeQueues.getOrPut(macNorm) { java.util.Collections.synchronizedList(mutableListOf()) }
+    // 02-12 (WritePacing.textKey): el mismo texto aún en la cola (no terminó de salir) → no se encola otra copia; la app espera su acuse
+    val key = if (urgent) null else WritePacing.textKey(message)
+    if (key != null) synchronized(queue) {
+        val ya = queue.firstOrNull { it.key == key }
+        if (ya != null) {
+            val left = queue.count { it.msgId == ya.msgId }
+            remLog("INFO", "SEND", "Texto ${key.substringAfter('|')} a $macNorm: la copia anterior aún sale ($left de ${ya.n} trozos, ${System.currentTimeMillis() - ya.t0} ms en cola): no se encola otra")
+            return SendResult(true, "already-queued", left)
+        }
+    }
+    val chunks = Utf8Split.split(message, maxBytes)
     val msgId = writeMsgCounter.incrementAndGet()
+    val t0 = System.currentTimeMillis()
     synchronized(queue) {
         // (un mensaje más grande que la cola entera entra cuando está vacía: si no, esperaría para siempre)
         if (queue.isNotEmpty() && queue.size + chunks.size > MAX_QUEUE_SIZE) {
@@ -133,7 +144,7 @@ internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: Str
         // pacing 2b (#141): texto/control/ack = ALTA prioridad → se inserta DELANTE de los trozos de archivo ya
         // encolados (sin mover el item en vuelo, índice 0), para no esperar a que termine un archivo lento (MTU 23).
         var at = if (urgent) WritePacing.urgentIndex(queue.map { it.msgId }) else WritePacing.insertIndex(queue.map { it.isHigh }, true)
-        chunks.forEach { queue.add(at, WriteQueueItem(macNorm, rawDeviceId, it, msgId)); at++ }
+        chunks.forEach { queue.add(at, WriteQueueItem(macNorm, rawDeviceId, it, msgId, key = key, t0 = t0, n = chunks.size)); at++ }
     }
     // La cola se procesa solo en el hilo principal (los callbacks de Android también llegan ahí)
     mainHandler.post { processWriteQueue(macNorm) }
@@ -225,7 +236,9 @@ internal fun NexoBlePlugin.processWriteQueue(macNorm: String) {
 }
 
 private fun NexoBlePlugin.removeHead(queue: MutableList<WriteQueueItem>, item: WriteQueueItem) {
-    synchronized(queue) { if (queue.isNotEmpty() && queue[0] === item) queue.removeAt(0) }
+    val last = synchronized(queue) { if (queue.isNotEmpty() && queue[0] === item) queue.removeAt(0); item.key != null && queue.none { it.msgId == item.msgId } }
+    // 02-12: cuánto tardó un texto en SALIR del todo (la app espera su acuse 1 s desde que se encoló): al diagnóstico si pasó de 800 ms
+    if (last) { val ms = System.currentTimeMillis() - item.t0; if (ms > 800) remLog("INFO", "SEND", "Texto ${item.key?.substringAfter('|')} a ${item.macNorm}: salió en $ms ms (${item.n} trozos, MTU ${negotiatedMtu[item.macNorm] ?: 23})") }
 }
 
 // Llamado (en el hilo principal) cuando Android confirma la escritura/notificación o vence el timeout

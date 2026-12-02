@@ -55,4 +55,18 @@ class WritePacingTest {
         // toda la cola es un archivo de 200 trozos: espera a ese mensaje (no se mete en medio) y nada más
         assertEquals(200, WritePacing.urgentIndex(List(200) { 5L }))
     }
+
+    // 02-12: llave de un texto (no se encola otra copia mientras la anterior no salió)
+    @Test fun llaveDeTexto() {
+        assertEquals("chat|m1", WritePacing.textKey("{\"v\":1,\"type\":\"chat\",\"from\":\"nx1\",\"to\":\"\",\"ts\":1,\"seq\":2,\"msgId\":\"m1\",\"payload\":{}}"))
+        assertEquals(null, WritePacing.textKey("{\"v\":1,\"type\":\"ack\",\"msgId\":\"m1\",\"from\":\"nx1\"}"))
+        assertEquals(null, WritePacing.textKey("{\"type\":\"chunk\",\"msgId\":\"m1\",\"idx\":3,\"total\":9,\"data\":\"xx\"}"))
+        assertEquals(null, WritePacing.textKey("corto"))
+    }
+    @Test fun acuseVaDelante() {
+        assertEquals(true, WritePacing.isReceipt("{\"v\":1,\"type\":\"ack\",\"msgId\":\"m1\",\"from\":\"nx1\",\"ts\":1}"))
+        assertEquals(true, WritePacing.isReceipt("{\"v\":1,\"type\":\"read_receipt\",\"msgId\":\"m1\"}"))
+        assertEquals(false, WritePacing.isReceipt("{\"v\":1,\"type\":\"chat\",\"msgId\":\"m1\"}"))
+    }
 }
+

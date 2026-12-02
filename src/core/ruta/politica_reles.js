@@ -39,11 +39,17 @@ export function cupoRele(est, host, now) {
   return cap >= LIMITES.CUPO_RELE_MAX ? 0 : cap;
 }
 // Ese relé limitó por ritmo tras ACEPTARNOS `aceptados` sobres en el último minuto: el tope nuevo { cap, at }
+// Sin ninguno aceptado (rechaza TODO: castigo, política, o lo gastaron otros) no hay ritmo que aprender: lo cubre la pausa; queda como estaba.
 export function aprenderCupo(est, host, aceptados, now) {
+  if (!(aceptados >= 1)) return est || null;
   var actual = cupoRele(est, host, now) || LIMITES.CUPO_RELE_MAX;
   var cap = Math.max(LIMITES.CUPO_RELE_MIN, Math.min(actual - 1, (aceptados || 0) - 1));
   return { cap: cap, at: now };
 }
+// ¿Este «no» es el de un tope de sobres POR MINUTO (noteguard: «you are noting too much»)? Solo ese enseña un tope: otros «rate-limited»
+// (p. ej. «too many gift wraps», o uno que rechaza todo lo de una dirección) no dicen cuántos por minuto caben; los cubre la pausa de siempre
+// (rechazoreles.js: aprender 4/min de un relé que rechazaba todo dejaba un texto largo en 6 trozos sin caber nunca).
+export function topeDeRitmo(msg) { return /noting too much|notes? per minute|too many (notes|events) per/i.test(String(msg || '')); }
 // ¿Cabe otro sobre en ese relé este minuto? baja = saludo (solo la mitad del tope)
 export function cabeEnRele(enviados, cap, baja) {
   if (!cap) return true;

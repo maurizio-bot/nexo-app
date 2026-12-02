@@ -19,6 +19,7 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   // 02-12: tope de sobres por minuto por relé (damus «you are noting too much»)
   V.cupoRele.forEach(([e, h, n, w]) => chk('cupoRele', [e, h, n], w, P.cupoRele(e, h, n)));
   V.aprenderCupo.forEach(([e, h, a, n, w]) => chk('aprenderCupo', [e, h, a, n], w, P.aprenderCupo(e, h, a, n)));
+  V.topeDeRitmo.forEach(([m, w]) => chk('topeDeRitmo', [m], w, P.topeDeRitmo(m)));
   V.cabeEnRele.forEach(([s, c, b, w]) => chk('cabeEnRele', [s, c, b], w, P.cabeEnRele(s, c, b)));
   // la app usa ESTA política (no una copia): net_publish re-exporta las mismas funciones
   const NP = await importSrc('net/net_publish.js');

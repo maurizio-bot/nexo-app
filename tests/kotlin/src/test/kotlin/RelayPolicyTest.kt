@@ -47,7 +47,8 @@ class RelayPolicyTest {
     // 02-12: tope de sobres por minuto por relé (damus «you are noting too much»)
     private fun cupo(o: Any?): RelayPolicy.Cupo? = (o as? JSONObject)?.let { RelayPolicy.Cupo(it.getInt("cap"), it.getLong("at")) }
     @Test fun cupoRele() { val a = v.getJSONArray("cupoRele"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getInt(3), RelayPolicy.cupoRele(cupo(c.opt(0)), c.getString(1), c.getLong(2)), c.toString()) } }
-    @Test fun aprenderCupo() { val a = v.getJSONArray("aprenderCupo"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(cupo(c.get(4)), RelayPolicy.aprenderCupo(cupo(c.opt(0)), c.getString(1), c.getInt(2), c.getLong(3)), c.toString()) } }
+    @Test fun aprenderCupo() { val a = v.getJSONArray("aprenderCupo"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(cupo(c.opt(4)), RelayPolicy.aprenderCupo(cupo(c.opt(0)), c.getString(1), c.getInt(2), c.getLong(3)), c.toString()) } }
+    @Test fun topeDeRitmo() { val a = v.getJSONArray("topeDeRitmo"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getBoolean(1), RelayPolicy.topeDeRitmo(c.getString(0)), c.toString()) } }
     @Test fun cabeEnRele() { val a = v.getJSONArray("cabeEnRele"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getBoolean(3), RelayPolicy.cabeEnRele(c.getInt(0), c.getInt(1), c.getBoolean(2)), c.toString()) } }
     @Test fun daGuardado() { val a = v.getJSONArray("daGuardado"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getBoolean(2), RelayPolicy.givesSaved(c.getString(0), strs(c.optJSONArray(1))), c.toString()) } }
 }
