@@ -68,9 +68,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   nB.setFrozen(true);
 
   // un envío ajeno que AVANZA: un flujo «file» falso con ACKs recientes que se renuevan cada segundo
-  const fake = { type: 'file', aborted: false, deviceId: 'otro', startTime: Date.now(), lastAckAt: Date.now() };
+  const fake = { type: 'file', aborted: false, deviceId: 'otro', startTime: Date.now(), lastAckAt: Date.now(), _ackAt: Date.now() };
   AS.outgoingStreams.set('envio_ajeno_1', fake);
-  const iv = setInterval(() => { fake.lastAckAt = Date.now(); }, 1000);
+  const iv = setInterval(() => { fake.lastAckAt = fake._ackAt = Date.now(); }, 1000);
 
   const LONG = ('mensaje de grupo largo '.repeat(300)).trim();   // ~7 KB: varios trozos
   const t0 = Date.now();

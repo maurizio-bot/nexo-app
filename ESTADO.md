@@ -22,7 +22,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **SESIÓN 02-12 tarde (rama `ccr-6d8cc352-du2abt`, AÚN NO en NEXOCHAT; dueño: «A» = subir YA estos arreglos sin esperar lo grande):**
+- **SESIÓN 02-12 tarde (rama `ccr-6d8cc352-du2abt`, juntada con NEXOCHAT 9de7ea2; dueño ~17:20: «A» = subir estos arreglos sin esperar lo grande, pero ~17:40 en otra sesión: NO subir APK aún, acumular → van a NEXOCHAT con [skip ci] y la APK espera su OK):**
   (1) `render.js`: con el chat abierto el mensaje se GUARDA antes de pintar (salía en la lista y no en el chat; `chatpinta.js`).
   (2) Sincronía que sí repara (`ble_sync.js`): reenvío a 1-2-4…30 min (antes 6 h); la marca «ya en un relé, espero ✓✓» se olvida
   si el otro demuestra no tenerlo (caso «Nada mas me levantas falsos», S23 → dueño 16:24). (3) `chat_nav.js`: comparación al volver
@@ -36,6 +36,15 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   y que la recuperación de Fénix use el MISMO comparador (meses → días → huellas; encaja con S4 archivo por mes). Estudiar cómo
   trabaja Fénix hoy vs mensajes FIRMADOS por su autor y proponer un híbrido (mi apuesta: firma en cada mensaje = autenticidad;
   Fénix = caja cifrada para recuperar de golpe; comparador = qué falta). Es de seguridad: proponer A/B al dueño con costo ANTES de construir.
+- **AHORA (02-12 ~17:40 México, sesión ccr-727b29c8): APK 3208 VERDE y publicada (16:57). DUEÑO: NO SUBIR APK todavía («ya es
+  tarde y no se nota»): ACUMULAR los demás detalles y subir UNA.** Ya en NEXOCHAT con [skip ci] (va en la siguiente): modo sol con FONDO
+  ELEGIDO en el chat: lo recibido no se leía (el fondo estaba en SOL_KEEP con todos sus hijos → quedaban con colores oscuros);
+  `sol_pintor.js` WP_SEL (solo su fondo en línea se respeta) + `solcontraste.js` S7 (recibido 7,1, nombre 8,3). SIGUIENTE: el 🔴 de
+  abajo (cola pesada por un puente que no confirma) y lo demás de la cola; al final revisión previa COMPLETA y UNA APK.
+  Pregunta abierta al dueño: «la foto de perfil tapada por el rectángulo del nombre» (lista de chats, su foto): medido en su captura,
+  la mancha es gris verdoso 202–214 dentro del círculo (el fondo de la app es 232 neutro) y en el simulador nada tapa el círculo →
+  parece parte de la foto; se le pidió compararla en grande en Perfil. Si dice que no está en la foto, buscar en `profile.js`
+  `refreshMyHeader`/`#nexo-hdr-av` con SU foto real.
 - **DIAGNÓSTICOS (dueño 02-12 tarde: «carta blanca», tras el «congelado ×21» del Motorola con Zhelowsky):** (1) cada corte de
   enlace dice su contexto (`ble_link_view._linkCtx`: versión del otro, si se le oye por internet, MTU); (2) «congelado» con versión
   DESCONOCIDA del otro se apunta y NO manda diagnóstico (casi siempre versión vieja que no contesta la prueba de vida); la versión
@@ -45,16 +54,19 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   camino al apagar el GPS; `[CC]`, `[CAMINO]` y `[CALIDAD]` entran en «eventos clave»; (5) el registro nativo resume al teléfono
   sin identificar que entra y sale (`diag_native.js`, prueba `diagflap.js`). La 3207 se canceló al minuto (el dueño pidió avisar
   antes) y se sube con esto. Sin apuntar aún en el privado: diag. del 02-12 00:07–00:28 y el del Motorola 12:43.
-- **PENDIENTE NUEVO 🔴 (diagnóstico del Motorola nx0g6ef54e, 02-12 16:02, build 3205): cola pesada por un puente que no confirma
-  deja esperando a los mensajes chicos.** Tenía 41 pendientes de ~240 KB (560–1000 trozos c/u, creados el 01-12) para nx14c44d5f; al
-  abrir los manda UNO POR UNO por el puente nx10b6f4ac (Bluetooth): 2 ventanas sin ACK (~8 s) → «lo suelto y va por otro camino» →
-  «Pending fallo: Contacto no disponible» (aunque nx14c44d5f estaba EN LÍNEA por internet) → siguiente. Mientras, los textos nuevos
-  (msg…q0fh2vbrt a nx1n36c283, gm…g97equ6x9 a dos contactos) repiten «Ventana sin ACK mientras otro envío avanza por la radio: espero
-  sin gastar reintento» más de 3 min (chat_stream.js:695–760; ble_messages.js:188). A revisar de raíz: (1) si un puente no confirma
-  ni un trozo de un mensaje, no probar por él los otros 40 (marcarlo malo un rato); (2) por qué «va por internet» acaba en «Contacto no
-  disponible» con el destino en línea; (3) que la espera «otro envío avanza» tenga tope y no cuente envíos que no avanzan.
+- **HECHO 02-12 noche (sesión del puente, en NEXOCHAT con [skip ci], va en la APK siguiente): el 🔴 «cola pesada por un puente que no
+  confirma deja esperando a los mensajes chicos»** (Motorola nx0g6ef54e 16:02, build 3205). Causas y arreglo: (1) la espera «otro envío
+  avanza» contaba `lastAckAt`, que se pone al ARRANCAR un flujo: cada pendiente recién arrancado por el puente parecía «avanzar» → ahora
+  `ble_ack.js _otherProgressing` cuenta solo ACKs reales (`_ackAt`, `ble_ack_incoming.js`) y en el MISMO camino (BT/Wi-Fi/internet);
+  (2) la vuelta de pendientes decidía el camino una vez: ahora antes de cada mensaje por un puente, si ya hay camino directo (p. ej.
+  internet al subir su presencia) rehace la vuelta por él (`ble_messages.js`, «ya hay camino directo»); (3) un texto troceado no vuelve a
+  un puente marcado «sin confirmar» (antes solo archivos): espera ⏳. Prueba `tests/sim/puentecola.js` (falla en 4d755be, pasa ahora);
+  textbusy, reenvionet, jump, puentereint, colabt, puente5, blobpuente verdes. NOVEDADES: el bloque APK sigue siendo el de la 3208
+  (no pasó al historial): al preparar la siguiente, pasarlo y añadir «Arreglado: mensajes que esperaban detrás de un puente sin respuesta».
   CI 3208 (2a549fe) seguía compilando a las 16:05; aviso programado 16:49 para revisarlo (NOVEDADES al historial si sale verde).
-  Falta apuntar en el privado los diagnósticos del 02-12 (Motorola 12:43/13:30/15:59/16:02, S23 14:51/15:18, S24 15:59).
+  CI 3208 VERDE (salió 16:57). Falta apuntar en el privado los diagnósticos del 02-12 (Motorola 12:43/13:30/15:59/16:02, S23 14:51/15:18,
+  S24 15:59, S23 nx1e50c95d 16:47 con 3205: «perdido_recuperado» en bucle de 3 textos del 17-11 a nx1n36c283 = freno «ya tiene ✓✓»
+  + alarma de pérdida vieja + recuento repetido; los tres ya van arreglados en la 3208: 4d473c3, 6ca943b, 39dc07a).
 - **ÚLTIMO (02-12 tarde, sesión ccr-2f696de5): el CI 3206 se CANCELÓ con 8 pruebas en rojo.** Causa: el «texto largo ENTERO por
   Bluetooth» (9a3b00d) → QUITADO (c52fd24); se rehará aparte y con la batería completa (pendiente). `btcopias.js` fallaba por la
   PRUEBA, no por la app (falla igual en 563a55d): medía mientras lo del emparejado aún se reintentaba; ahora espera al contacto, a

@@ -16,9 +16,13 @@
 
 // Lo que NO cambia: con sus colores de siempre (también lo de dentro).
 export var SOL_KEEP = ['.message.own', '.nx-btn-p', '.send-btn', '#ble-fab-btn', '.ble-unread-badge', '.nx-btn-primary', '.ble-btn-add-small',
-  '.ble-btn-scan-round', '#ble-addid-btn', '#nexo-group-create', '#nexo-share-send', '.fw-send', '.emoji-jumbo', '.msg-sticker', '[data-nexo-wp]:not([data-nexo-wp=""])',
+  '.ble-btn-scan-round', '#ble-addid-btn', '#nexo-group-create', '#nexo-share-send', '.fw-send', '.emoji-jumbo', '.msg-sticker',
   '.ble-contact-avatar', '.ble-online-avatar', '.nx-person-av', '.chat-contact-avatar'];
 var KEEP_SEL = SOL_KEEP.join(',');
+// 02-12 (dueño, foto del chat con fondo al sol: «los mensajes recibidos ni se leen»): el fondo elegido estaba en SOL_KEEP y eso dejaba
+// con los colores OSCUROS todo lo que hay DENTRO de esa pantalla (letra clara sobre el fondo aclarado). Lo único que no cambia del
+// elemento con fondo es su fondo en línea (wallpaper.js lo pinta ya aclarado para el sol): lo demás, dentro y fuera, va al sol.
+var WP_SEL = '[data-nexo-wp]:not([data-nexo-wp=""])';
 // Colores puestos en línea que SON el dato (las muestras para elegir el color de tus burbujas): no se tocan; su aro (hoja de estilo) sí
 var KEEP_INLINE_SEL = KEEP_SEL + ', .apar-sw *';
 // Variables de la marca y de tus burbujas: no cambian (lo que las usa se ve con los colores de la marca / los que eligió el usuario)
@@ -166,6 +170,7 @@ function _inline(el) {
     for (var i = 0; i < st.length; i++) {
       var p = st[i];
       if (p.indexOf('--') === 0) continue;
+      if (p.indexOf('background') === 0 && el.matches && el.matches(WP_SEL)) continue; // el fondo elegido: ya viene aclarado
       var v = st.getPropertyValue(p);
       if (!v || !_hasColor(v) || (rec && rec.set && rec.set[p] === v)) continue;
       if (!rec) rec = { css: {}, at: {}, set: {}, attr0: el.getAttribute('style') };

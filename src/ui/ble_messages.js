@@ -336,6 +336,19 @@ const _BLE_MESSAGE_METHODS_BASE = {
           return;
         }
         if (blobOnly && !blobCandidate(msg)) { sendNext(); return; } // Fase B: sin enlace solo salen los archivos (al buzón de archivos)
+        // 3209 (diagnóstico del Motorola 02-12 16:02, build 3205: 41 pendientes de ~240 KB por un puente Bluetooth que no confirmaba,
+        // uno tras otro, ~8 s cada uno, con el contacto EN LÍNEA por internet): el camino se decidía UNA vez al empezar la vuelta y no
+        // se volvía a mirar. Antes de cada mensaje que va por un puente: si ya hay camino directo (internet, Wi-Fi, Bluetooth propio)
+        // se rehace la vuelta por él; si el puente acaba de quedar «sin confirmar» y no hay otro camino, lo troceado espera (abajo).
+        var bridgeStalled = !!(relayDst && rh && self.relay && typeof self.relay.isBridgeStalled === 'function' && self.relay.isBridgeStalled(rh.via));
+        if (relayDst && rh) {
+          var dNow = self._resolveDeviceIdForNexoId(nexoId), sNow = dNow ? self._getDeviceState(dNow) : {};
+          if (sNow.state === BLE_STATES.READY_TO_CHAT || sNow.state === BLE_STATES.NOTIFICATIONS_READY) {
+            console.log('[JUMP] ' + nxKey + ': ya hay camino directo (' + String(dNow).substring(0, 6) + '…): lo que queda (' + (pending.length - idx + 1) + ') sale por él, no por el puente ' + rh.via); // i18n-ok: registro
+            idx = pending.length; run.again = true; finish(); self._resendBackoff.delete(nxKey);
+            return;
+          }
+        }
         _vaultUpdateMessageStatus(nexoId, mid, 'sending');
         try {
           if (window.NEXO_updateMessageStatus) {
@@ -452,6 +465,15 @@ const _BLE_MESSAGE_METHODS_BASE = {
             return;
           }
           else txt = msg.content || msg.text || '';
+          // 3209: un texto troceado no vuelve por un puente que no confirmó ni un trozo hace poco (BRIDGE_STALL_MS): espera ⏳ a
+          // otro camino (lo corto sigue por el puente con su custodia). Antes salía cada uno ~8 s por el mismo puente muerto.
+          if (bridgeStalled && txt.length > 180) {
+            if (!run.stallSaid) { run.stallSaid = true; console.log('[JUMP] ' + nxKey + ': el puente ' + rh.via + ' no confirmó hace poco: los textos largos esperan otro camino (no se prueban uno por uno por él)'); } // i18n-ok: registro
+            _vaultUpdateMessageStatus(nexoId, mid, 'pending');
+            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(mid, 'pending'); } catch (e7) {}
+            sendNext();
+            return;
+          }
           if (
             txt.length > 180 &&
             self.ackSystem &&
