@@ -145,7 +145,7 @@ function _handleIncomingMessage(msg) {
   try {
     if (!msg) return;
     // S1: lo que la sincronía pidió porque me faltaba se dibuja en su lugar (hora de quien lo escribió), no al final
-    if (!msg.fromVault && !msg._own) { try { var sa = window.bleInterface && window.bleInterface.ackSystem, wts = sa && sa.syncPlaceIncoming ? sa.syncPlaceIncoming(msg.msgId || msg.messageId) : 0; if (wts) msg.timestamp = wts; } catch (e) {} }
+    if (!msg.fromVault && !msg._own) { try { var sa = window.bleInterface && window.bleInterface.ackSystem, wts = sa && sa.syncPlaceIncoming ? sa.syncPlaceIncoming(msg.msgId || msg.messageId) : 0; if (wts) { msg.timestamp = wts; msg._syncOld = true; } } catch (e) {} }
     if (msg.fromVault === true) {
       _renderMessage(msg, true);
       return;
@@ -255,8 +255,11 @@ function _handleIncomingMessage(msg) {
       var nId = (msg.attachmentMeta && msg.attachmentMeta.cita && !msg.attachmentPayload && !msg.attachmentRef) ? msgId + '#cita' : msgId;
       // 26-11: el aviso «✅ Se unió al grupo» (gj) es informativo: se ve en el chat pero no suma no-leídos ni suena (el contador variaba 1–3)
       var quiet = !!grpN && /"gj"\s*:\s*1/.test(String(msg.content || ''));
+      // 02-12 (dueño, S24↔S23 3204: «veo el aviso y en la lista el mensaje nuevo, pero en el chat no hay nada»): lo que la sincronía
+      // recupera es VIEJO y se coloca en su fecha (arriba en el chat): ni aviso ni no-leído, que no parezca un mensaje nuevo
+      if (msg._syncOld) quiet = true;
       _notifier.incoming(grpN ? { cid: grpN.id, msgId: nId, name: grpN.name, preview: who + ': ' + pvw, quiet: quiet }
-        : { cid: senderId, msgId: nId, name: who, preview: pvw });
+        : { cid: senderId, msgId: nId, name: who, preview: pvw, quiet: quiet });
     }
   } catch (err) {
     console.warn('[MAIN] _handleIncomingMessage error:', err && err.message);
