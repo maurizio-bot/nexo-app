@@ -206,7 +206,10 @@ const fin = (ok, extra) => {
   r.zoom_arrastre_mueve = /translate\(-?[1-9]\d*(\.\d+)?px/.test(s.transform) && /scale\(2\.5\)/.test(s.transform);
   await swipe(196, 300, 196, 700, 200); await sleep(600); s = await state();
   r.zoom_vertical_no_cierra = s.abierto && s.img === fullSrc(1);
-  await dtap(196, cy); s = await state();
+  // 02-12 (dueño: «los dos toques acercan pero después no regresan»): un dedo real tiembla 1–2 px al tocar; con la foto ampliada eso
+  // contaba como arrastre y el doble toque nunca alejaba (contraprueba 3205: sigue en 2,5×)
+  const dtapJ = async (x, y) => { for (let k = 0; k < 2; k++) { await touch('touchStart', x, y); await touch('touchMove', x + 2, y + 1); await touch('touchEnd'); await sleep(90); } await sleep(260); };
+  await dtapJ(196, cy); s = await state();
   r.zoom_vuelve = /scale\(1\)/.test(s.transform);
   // 9) vertical corto y lento: no cierra; ↑ cierra
   await swipe(196, 500, 196, 450, 600); await sleep(600); s = await state();

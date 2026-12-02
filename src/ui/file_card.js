@@ -120,7 +120,9 @@ function _viewerImage(src) {
       zApply(false);
       if (e.cancelable) e.preventDefault();
     } else if (t.length === 1 && zScale > 1) {
-      zMoved = true;
+      // 02-12 (dueño: «los dos toques acercan pero después no regresan»): con la foto ampliada, el temblor del dedo al tocar (1–2 px)
+      // contaba como arrastre y el segundo doble toque nunca alejaba. Solo es arrastre si se movió más de 10 px.
+      if (Math.abs(t[0].clientX - sx0) + Math.abs(t[0].clientY - sy0) > 10) zMoved = true;
       ztx = t[0].clientX - panX0; zty = t[0].clientY - panY0;
       zApply(false);
       if (e.cancelable) e.preventDefault();
