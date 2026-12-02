@@ -22,6 +22,16 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **AHORA (02-12 ~08:30 México, sesión ccr-2f696de5): APK SUBIDA a NEXOCHAT = `dfb4a62` (CI n.º 3206, arrancó 08:27, termina ~09:52).**
+  Lleva todo lo de ccr-cd0d7a57 (BT 5, modo sol, modo concierto parte APP) + el arreglo de sincronía de `ccr-7dc4f6ad-1xurbi`
+  (4d473c3, había quedado suelto). Revisión previa completa: verde salvo cosas del CONTENEDOR (orden de la lista `contactorder.js`
+  falla igual con la build base b1d55ea; `fotocalidad.js` y `estadovideo.js` con el Chromium del contenedor; los demás que fallaron
+  con carga pasaron solos); Kotlin 451/451. OJO contenedor: hace falta `npm install` en tests/sim, y para las pruebas de Chromium un
+  enlace `/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell` → el `chrome-headless-shell` de la 1243.
+  **Rama vigente: `ccr-2f696de5-pra2xg`** = NEXOCHAT + NATIVO DEL CONCIERTO (253cea7, 648210f, con [skip ci]: va en la APK SIGUIENTE;
+  detalle en `docs/MODO_CONCIERTO.md`, «Nativo: HECHO 02-12»). Pendiente: revisar el CI 3206 (verde → pruebas al dueño; rojo →
+  corregir); antes de la siguiente APK, revisión previa del nativo (concierto.js y ConciertoCoreTest ya verdes; tipos de Android
+  verdes). Límites del nativo: por internet solo a CONTACTOS; si el servicio vuelve solo sin la app, sin tipo `location`.
 - **AHORA (02-12 ~07:00 México, sesión ccr-cd0d7a57): la rama vigente es `ccr-cd0d7a57-u6ujm3`** (= ccr-e78d0af5 + MODO CONCIERTO,
   parte de la APP hecha y probada: `tests/sim/concierto.js` OK en 3 teléfonos; `gruposadmin.js` adaptada a «Nuevo grupo» de una
   pantalla; `buscarcerca.js` quitada: «Buscar a X» suelto ya no existe). Detalle y archivos: `docs/MODO_CONCIERTO.md` (Estado).
