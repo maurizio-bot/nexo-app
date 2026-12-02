@@ -43,6 +43,10 @@ class BleService : Service() {
         @Volatile var inCall = false
         /** Modo concierto (ConciertoNative): con modos vivos el servicio lleva también el tipo «ubicación» (si el manifiesto y el permiso lo dejan). */
         @Volatile var ccLoc = false
+        /** Concierto: alguien me está buscando → anuncio de largo alcance más seguido (y la señal se mide mejor de lejos). */
+        @Volatile var ccFast = false
+        /** Rehace el anuncio con el ritmo nuevo (al empezar o acabar una búsqueda). */
+        fun ccSetFast(on: Boolean) { if (ccFast == on) return; ccFast = on; live?.let { s -> s.handler.post(s.rotate) } }
         // #dueño 01-11: hay una VIDEOLLAMADA activa → al irse de la app (gesto de inicio) MainActivity entra en
         // Picture-in-Picture (miniatura flotante) sin cortar audio/vídeo. @JvmStatic para leerlo desde MainActivity (Java).
         @JvmStatic @Volatile var pipVideo = false
@@ -361,7 +365,8 @@ class BleService : Service() {
                 .setScannable(false)
                 .setPrimaryPhy(BluetoothDevice.PHY_LE_CODED)
                 .setSecondaryPhy(BluetoothDevice.PHY_LE_CODED)
-                .setInterval(AdvertisingSetParameters.INTERVAL_MEDIUM)
+                // Concierto: mientras alguien me busca, el anuncio de largo alcance va lo más seguido posible (el normal ya va al máximo)
+                .setInterval(if (ccFast) AdvertisingSetParameters.INTERVAL_LOW else AdvertisingSetParameters.INTERVAL_MEDIUM)
                 .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
                 .build()
             val data = AdvertiseData.Builder()

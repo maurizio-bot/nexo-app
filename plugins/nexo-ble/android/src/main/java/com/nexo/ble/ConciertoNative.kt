@@ -44,10 +44,16 @@ object ConciertoNative {
     private val tick = object : Runnable {
         override fun run() {
             if (!gpsOn) return
+            if (core.active().isEmpty()) BleService.ccSetFast(false)
             if (core.active().isEmpty() || appVisible) { stopGps("sin búsquedas"); return }
             lastLoc?.let { sendLoc(it) }
             main.postDelayed(this, ConciertoCore.LOC_MS)
         }
+    }
+
+    // Repaso cada minuto mientras el anuncio va rápido: al vencer la última búsqueda (también con la app a la vista) vuelve al normal
+    private val fastCheck = object : Runnable {
+        override fun run() { if (core.active().isEmpty()) BleService.ccSetFast(false) else main.postDelayed(this, 60_000L) }
     }
 
     private fun log(msg: String, level: String = "INFO") { ctx?.let { NetBgHome.log(it, "[CC] $msg", level) } }
@@ -75,14 +81,18 @@ object ConciertoNative {
             val r = try { BleService.live?.foreground(BleService.inCall) } catch (e: Throwable) { null }
             log("Modo concierto ${if (has) "encendido" else "apagado"}: servicio ${r ?: "sin cambio (no está en marcha)"}")
         }
-        if (!has) stopGps("sin modos")
+        if (!has) { stopGps("sin modos"); BleService.ccSetFast(false) }
     }
 
     /** La marca de «te busco» (de un camino nativo o reenviada por la app). */
     fun onMark(from: String, cs: String) {
         val r = core.onMark(from, cs) ?: return
         log(if (r == "seek") "$from me está buscando" else "$from dejó de buscarme")
-        main.post { if (r == "seek" && !appVisible) startGps() else if (core.active().isEmpty()) stopGps("terminó la búsqueda") }
+        main.post {
+            BleService.ccSetFast(core.active().isNotEmpty()) // con o sin la app: el buscado anuncia más seguido mientras lo buscan
+            main.removeCallbacks(fastCheck); if (core.active().isNotEmpty()) main.postDelayed(fastCheck, 60_000L)
+            if (r == "seek" && !appVisible) startGps() else if (core.active().isEmpty()) stopGps("terminó la búsqueda")
+        }
     }
 
     /** La app pasa a la vista (manda su JS) o se oculta (si alguien me busca, sigue el nativo). */

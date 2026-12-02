@@ -130,6 +130,8 @@ integrante del modo de ESE grupo (todos dieron su consentimiento) podría leer e
 - **Servicio**: con modos vivos `BleService` lleva también el tipo `location` (se pide con la app abierta al entrar al modo, y
   `geoAsk` pide antes el permiso «mientras se usa»); si Android no lo deja, sigue como siempre sin él. Manifiesto de PRUEBA:
   `connectedDevice|microphone|location`; el de TIENDA (release) lo deja como antes hasta después de la prueba cerrada del 10-12.
+- **Anuncio más seguido**: mientras alguien me busca (con o sin la app a la vista) el anuncio de largo alcance (LE Coded) pasa de
+  `INTERVAL_MEDIUM` a `INTERVAL_LOW` (`BleService.ccSetFast`); el normal ya iba al máximo (LOW_LATENCY, potencia alta). Vuelve solo al acabar.
 - Pruebas: `ConciertoCoreTest` (vectores comunes `tests/vectores/concierto.json`) y `tests/sim/concierto.js` (7 comprobaciones
   `nativo_*`). Límites conocidos: por internet solo a quien es CONTACTO (NetBg no tiene la clave de pareja de un integrante que no
   lo es; por Bluetooth sí llega); si Android mata el proceso y el servicio vuelve solo, ya no puede llevar `location` (lo pide en
