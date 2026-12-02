@@ -14,7 +14,9 @@
 //  C9  sobrevive al reinicio de la app (se guarda con el estado de la red);
 //  C10 lo que subió la parte nativa con la app oculta se une como guardado: la app no lo sube otra vez;
 //  C12 testigo (escenario 21): mientras un sobre está en vuelo la app dice cuánto debe esperarla el nativo; al terminar, 0;
-//  C11 el diagnóstico dice cuántos guardados sin ✓✓ hay, cuántos sobres repetidos se frenaron y las causas.
+//  C11 el diagnóstico dice cuántos guardados sin ✓✓ hay, cuántos sobres repetidos se frenaron y las causas;
+//  C13 (02-12, diag. S23 05:22) causa SINCRO: la sincronía demostró que el otro NO tiene un mensaje con ✓✓: sale UN sobre (antes «ya tiene
+//      ✓✓: no se sube otro sobre» y la pérdida no se reparaba); otra sincronía enseguida no sube otro.
 // Contraprueba (build anterior): C1 falla (7 sobres).
 // Uso: node calnet.js [dir_build]
 'use strict';
@@ -123,6 +125,15 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   x = await cuenta(() => send(B, chat('m6')));
   r.C8 = noGuardado && x.n === 1 && x.res === true && estado(B, 'm6') === 'GUARDADO';
 
+  // C13
+  const c13n = net.calSincro(B, ['m1'], Date.now());
+  x = await cuenta(async () => [await send(B, chat('m1')), await send(B, chat('m1'))]);
+  const c13a = x.n;
+  net.calAcuse('m1');
+  const c13again = net.calSincro(B, ['m1'], Date.now());
+  x = await cuenta(() => send(B, chat('m1')));
+  r.C13 = c13n === 1 && c13a === 1 && c13again === 0 && x.n === 0;
+
   // C10 (antes de reiniciar, para que también se guarde)
   net.calNativo([{ id: 'n1', nx: B, ok: true, okAt: Date.now() - 5000 }, { id: 'n2', nx: B, ok: true, okAt: 0 }]);
   x = await cuenta(async () => [await send(B, chat('n1')), await send(B, chat('n2'))]);
@@ -131,7 +142,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   // C11
   const line = net.calLine();
   r.diag = line;
-  r.C11 = /Calendario de internet: \d+ guardado\(s\) sin ✓✓/.test(line) && /frenados \d+/.test(line) && /APP ×1/.test(line) && /RELE_PERDIO ×1/.test(line) && /USUARIO ×1/.test(line) && /LISTA_NUEVA ×\d/.test(line);
+  r.C11 = /Calendario de internet: \d+ guardado\(s\) sin ✓✓/.test(line) && /frenados \d+/.test(line) && /APP ×1/.test(line) && /RELE_PERDIO ×1/.test(line) && /USUARIO ×1/.test(line) && /SINCRO ×1/.test(line) && /LISTA_NUEVA ×\d/.test(line);
 
   // C12 (testigo, escenario 21: la app se oculta a mitad de un envío): mientras el sobre está en vuelo, el nativo debe esperar
   let hold = null;
@@ -151,7 +162,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.C9_datos = { guardados: (guardado.cal || []).length, sobres: x.n };
   r.C9 = (guardado.cal || []).length >= 4 && x.n === 1;
 
-  r.resultado = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12', 'C13'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CALNET ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('CALNET {"resultado":"FALLO","error":' + JSON.stringify(String(e && e.stack)) + '}'); process.exit(1); });
