@@ -58,6 +58,10 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   elemento muy alto falla en su GPU). Más: entrar al instante (quitar ENTRA_MS 4 s y la transición), salir con 2–3 s, separar el icono
   de conexión de la foto en la cabecera. Revisar con capturas (`sol_shots.js`). Tablet del dueño: «Dos colores», «Pleno», «Siempre claro».
   Luego: revisión previa (`prepush.js`; Kotlin ya pasó tipos y gradle test en esta rama) y, con el OK del dueño, UNA APK.
+  Diag. AUTOMÁTICO vivo nx09acdb61 02-12 00:28 (3205, «perdido_recuperado» de msg1793942057044 = del 06-11: con el (1) ya no salta)
+  confirma el (5) con datos: 153 trozos al S24 dormido, ventanas sin ACK ×8 de 00:24 a 00:25:46 y al abrir el S24 «handleFinalAck» en
+  0,5 s; también relés reintentados cada 15 s sin red (ya arreglado en el 2) y damus «noting too much» 4.ª vez (el 3). Pendiente mirar:
+  «Respuesta de sincronía de nx1n36c283 sin firma válida o vencida» (00:28:01) y JUMP «ACK timeout» ×7.
   Diagnósticos del 02-12 00:07–00:28 (vivo, S24, tablet; 3205): sin apuntar aún en `nexo-private/diagnosticos/diagnosticos.json`.
 - **DECIDIDO (dueño 02-12 23:35): S4 sin tope de 2000 = ARCHIVAR lo viejo en el mismo teléfono** (archivos por tramos, p. ej.
   `…msgs.<año-mes>.json`), que cuente para la sincronía y entre en el respaldo de Fénix (hoy Fénix guarda los mensajes al llegar, en
