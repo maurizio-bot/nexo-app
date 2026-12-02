@@ -22,16 +22,21 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **AHORA (02-12 ~02:15 México): rama `ccr-0e3378e3-1isc09`** = la de `ccr-e031d33b-08tol1` + 2 arreglos. **Dueño 02-12 ~01:50: NO SUBIR
+- **AHORA (02-12): rama `ccr-cb31a335-ah1kog`** (= `ccr-0e3378e3-1isc09` + el 3). Antes: rama `ccr-0e3378e3-1isc09` = la de `ccr-e031d33b-08tol1` + 2 arreglos. **Dueño 02-12 ~01:50: NO SUBIR
   nada a NEXOCHAT hasta tener TODO lo de esta lista** (creía que el modo sol ya estaba). Orden pedido: de lo más leve a lo más pesado.
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
   no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
+  (3) HECHO 02-12 (sesión ccr-cb31a335, rama `ccr-cb31a335-ah1kog` = esta + el arreglo): **damus nos castigaba** porque filtra con
+  noteguard (≈6 sobres/min POR IP; los teléfonos en la misma Wi-Fi comparten la cuenta) y solo teníamos cupo global para lo PESADO.
+  Ahora TOPE POR RELÉ (`politica_reles.cupoRele/aprenderCupo/cabeEnRele`, gemelo `RelayPolicy.kt` con vectores comunes; damus 6/min
+  conocido; los demás se aprenden al 1.er «rate-limited»: uno menos de lo que aceptó, guardado 7 días): lo que no cabe va a los otros
+  relés; el texto espera ≤ 20 s si todos los suyos están llenos; los saludos usan la mitad del tope; el saludo va solo donde el otro lee
+  si se sabe; el calendario no resube (RELE_PERDIO) a un contacto sin señales > 24 h (sale al aparecer, causa APP). Diagnóstico nuevo:
+  «Sobres a los relés (última hora)» por clase y por relé con pico/min y tope. Prueba `toperele.js`; `politicareles.js` y
+  RelayPolicyTest con los vectores nuevos; gradle test verde. NOVEDADES al subir: «Los mensajes por internet ya no saturan a los
+  servidores (uno nos frenaba a ratos).» Con el próximo diagnóstico del dueño: mirar esa línea para ver si queda alguna causa.
   FALTA, en este orden:
-  (3) **damus nos castiga** (S24: 39 castigos en 24 h, «you are noting too much»): MEDIR primero cuántos eventos publicamos por minuto y
-  por qué causa (saludos a 27 contactos al abrir, «saludo por internet al abrir el chat», calendario que republica 203 guardados sin ✓✓
-  —el más viejo de 60 h, a contactos «build ?» que nunca confirman—, sincronía, diagnósticos). Arreglar la causa, no solo pausar.
-  Para el usuario: que nunca parezca que la app no entrega por culpa del servidor.
   (4) **Bluetooth lento**: casi todo texto por BT necesita 3 reintentos («ACK timeout reintento 1/5» ×3, «entregado en 4,5–5,7 s
   reintentos 3»; vivo 23:38–23:39, S24 00:27:27); resumen S24: BT media 45 s hasta ✓✓. Buscar por qué falla el primer intento.
   (5) **Texto largo (> 150 car., va en trozos ChatStream) por BT a una app dormida/congelada**: el nativo solo guarda mensajes enteros

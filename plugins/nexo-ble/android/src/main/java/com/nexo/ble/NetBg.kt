@@ -71,7 +71,9 @@ class NetBg(
     // pausa para publicar tras un «no» (RelayPolicy.note), compartida con la app
     private class Relay(val url: String) { var ws: WsClient? = null; var retryAt = 0L; var fails = 0; var authed = false; var openedAt = 0L; var closedAt = 0L
         @Volatile var lo = false; @Volatile var pause: RelayPolicy.Pause? = null
-        @Volatile var gapSince = -1L; @Volatile var gapAsked = false }
+        @Volatile var gapSince = -1L; @Volatile var gapAsked = false
+        // 02-12: tope por relé (RelayPolicy.cupoRele): envíos y aceptados del último minuto, y el tope aprendido
+        val sentT = ArrayDeque<Long>(); val okT = ArrayDeque<Long>(); @Volatile var cupo: RelayPolicy.Cupo? = null }
     // 3204: lo que la política de escucha necesita saber de cada relé (en el orden de la lista): abierto, o se puede intentar ya (pasó su espera)
     class RelayView(val open: Boolean, val due: Boolean)
     // listen = los que se escuchan (abiertos o recién abiertos), park = los que se sueltan (con datos, de los 2 escuchados en adelante)
@@ -343,21 +345,28 @@ class NetBg(
     }
     // Fase 1: las conexiones a las que va un sobre (para nx, solo las suyas si sé dónde lee; sin nx, las mías que publican), con la
     // MISMA política que la app (RelayPolicy.targets): nunca a un relé en pausa
-    private fun targetsFor(nx: String?): List<WsClient> {
+    private fun targetsFor(nx: String?, baja: Boolean = false): List<WsClient> = targetRelays(nx, baja).mapNotNull { it.ws }
+    // 02-12 (damus «you are noting too much»): además, solo los relés con sitio este minuto (tope por relé; el saludo, la mitad)
+    private fun targetRelays(nx: String?, baja: Boolean): List<Relay> {
         val now = System.currentTimeMillis()
         val list = synchronized(lock) { relays.values.toList() }
         val lee = if (nx != null) readsOf(nx) else null
         val t = RelayPolicy.targets(list.map { RelayPolicy.View(it.url, it.ws?.open == true, it.pause?.hasta ?: 0L, it.lo) }, lee, now)
         if (t.publicar.isEmpty() && t.motivo != "sin_reles") routeNote(nx ?: "", t.motivo, now)
         val byUrl = list.associateBy { it.url }
-        return t.publicar.mapNotNull { byUrl[it]?.ws }.filter { it.open }
+        val open = t.publicar.mapNotNull { byUrl[it] }.filter { it.ws?.open == true }
+        val libres = open.filter { RelayPolicy.cabeEnRele(lastMin(it.sentT, now), RelayPolicy.cupoRele(it.cupo, host(it.url), now), baja) }
+        if (open.isNotEmpty() && libres.isEmpty()) routeNote(nx ?: "", "llenos", now)
+        return libres
     }
+    private fun lastMin(q: ArrayDeque<Long>, now: Long): Int = synchronized(q) { while (q.isNotEmpty() && now - q.first() > 60_000L) q.removeFirst(); q.size }
     private val routeSaid = HashMap<String, Long>()
     private fun routeNote(nx: String, motivo: String, now: Long) {
         val k = "$nx|$motivo"
         synchronized(routeSaid) { if (now - (routeSaid[k] ?: 0L) < 60_000L) return; routeSaid[k] = now }
         log("[RUTA] Internet en segundo plano" + (if (nx.isNotEmpty()) " a $nx" else "") + ": " + when (motivo) {
             "en_pausa" -> "sus relés están en pausa (limitaron): espero sin mandar nada"
+            "llenos" -> "sus relés ya recibieron su tope de este minuto: espero sin mandar nada"
             "ninguno_suyo" -> "ninguno de los relés que lee está abierto: espero sin mandar (un ✓ en otro relé mentiría)"
             else -> "sin relé libre: espero"
         })
@@ -482,11 +491,11 @@ class NetBg(
     // El evento ya viene firmado por la app: va tal cual, a 3 relés abiertos como mucho (la réplica de la app)
     private fun publishRaw(ev: String, expectId: String): Boolean {
         if (!blobChunkOk(ev, expectId)) { log("Bandeja de salida: un trozo guardado no cuadra con su huella ($expectId): no se sube"); return false }
-        val open = targetsFor(null).take(3) // fase 1: no a los que están en pausa ni a los de solo escucha
+        val open = targetRelays(null, false).take(3) // fase 1: no a los que están en pausa ni a los de solo escucha (02-12: ni a los llenos)
         if (open.isEmpty()) return false
         val frame = "[\"EVENT\",$ev]"
         var sent = false
-        for (ws in open) try { if (ws.send(frame)) sent = true } catch (e: Exception) {}
+        for (r in open) try { if (r.ws?.send(frame) == true) { sent = true; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
         return sent
     }
 
@@ -712,8 +721,11 @@ class NetBg(
             "CLOSED" -> if (m.optString(2).startsWith("auth-required")) { /* se resuscribe tras identificarse */ }
             "OK" -> {
                 // Fase 1 (28-11): un «no» de límite, castigo o política pone a ESTE relé en pausa para publicar (como la app; antes se ignoraba)
+                if (m.optBoolean(2)) { val nowOk = System.currentTimeMillis(); synchronized(r.okT) { r.okT.addLast(nowOk) }; lastMin(r.okT, nowOk) }
                 if (!m.optBoolean(2)) RelayPolicy.note(r.pause, m.optString(3), System.currentTimeMillis())?.takeIf { it !== r.pause }?.let { p ->
                     r.pause = p
+                    // 02-12: un límite de ritmo o castigo nuevo → aprende su tope (uno menos de lo que me aceptó en el último minuto)
+                    if (p.kind == "rate" || p.kind == "ban") { val n = lastMin(r.okT, p.at); r.cupo = RelayPolicy.aprenderCupo(r.cupo, host(r.url), n, p.at); log("Relé ${host(r.url)} limitó tras aceptarme $n sobre(s) en el último minuto: tope ${r.cupo?.cap} por minuto") }
                     log("Relé ${host(r.url)} limita («${m.optString(3).take(90)}»): en pausa ${(p.hasta - p.at) / 1000} s para publicar (${p.n}.ª vez), también para la app")
                 }
                 if (m.optBoolean(2)) { outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1)) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
@@ -840,15 +852,15 @@ class NetBg(
     private fun publishHelloReply(c: Contact) {
         try {
             val body = JSONObject().put("t", System.currentTimeMillis()).put("w", 0).put("h", 1).put("r", 1).put("lr", JSONArray(myReads())) // fase 1: dónde leo
-            if (publishSealed(c, body, 600L)) log("Internet en segundo plano: saludo de ${c.nx} contestado (su app no hace falta despierta)")
+            if (publishSealed(c, body, 600L, baja = true)) log("Internet en segundo plano: saludo de ${c.nx} contestado (su app no hace falta despierta)")
         } catch (e: Exception) { log("Internet en segundo plano: no se pudo contestar el saludo ($e)") }
     }
 
     // Sella `body` para la pareja y lo sube a los relés abiertos (misma etiqueta y sobre que NetLink.send). false si no hay relé abierto.
-    private fun publishSealed(c: Contact, body: JSONObject, ttlSecs: Long): Boolean {
+    private fun publishSealed(c: Contact, body: JSONObject, ttlSecs: Long, baja: Boolean = false): Boolean {
         if (synchronized(lock) { relays.values.none { it.ws?.open == true } }) return false
-        if (targetsFor(c.nx).isEmpty()) return false // fase 1: sus relés en pausa o cerrados: no se sella para nada
-        return publishEvent(sealedEvent(c, body, ttlSecs), c.nx)
+        if (targetsFor(c.nx, baja).isEmpty()) return false // fase 1: sus relés en pausa o cerrados (02-12: o llenos este minuto): no se sella para nada
+        return publishEvent(sealedEvent(c, body, ttlSecs), c.nx, baja)
     }
     private fun sealedEvent(c: Contact, body: JSONObject, ttlSecs: Long): JSONObject {
         val b64 = seal(c.kraw, me, c.nx, body.toString())
@@ -856,12 +868,12 @@ class NetBg(
         return event(randomSk(), KIND, listOf(listOf("p", tagPub), listOf("expiration", (System.currentTimeMillis() / 1000 + ttlSecs).toString())), b64)
     }
     // Fase 1: a los relés de la política común (para nx: donde lee; nunca a uno en pausa)
-    private fun publishEvent(ev: JSONObject, nx: String?): Boolean {
-        val open = targetsFor(nx)
+    private fun publishEvent(ev: JSONObject, nx: String?, baja: Boolean = false): Boolean {
+        val open = targetRelays(nx, baja)
         if (open.isEmpty()) return false
         val frame = JSONArray(listOf("EVENT", ev)).toString()
         var sent = false
-        for (ws in open) try { if (ws.send(frame)) sent = true } catch (e: Exception) {}
+        for (r in open) try { if (r.ws?.send(frame) == true) { sent = true; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
         return sent
     }
 }

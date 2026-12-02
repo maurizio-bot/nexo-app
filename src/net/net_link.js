@@ -418,6 +418,8 @@ export class NetLink {
     }
     // Solo lo reciente cuenta para "en línea" (lo guardado de hace rato es del buzón)
     if (now - t < UP_MS && t > (peer.lastRx || 0)) { peer.lastRx = t; peer.wifi = !!o.w; peer.gw = !!o.g; }
+    // 02-12: lo último que oí de él (cualquier sobre suyo), guardado: el calendario no resube a quien no da señales hace > 24 h (net_cal)
+    if (t > 0 && t <= now + 600000) { var pr = this.state.peerRx || (this.state.peerRx = {}); if (t - (pr[nx] || 0) > 600000) { pr[nx] = Math.min(t, now); this._saveState(); } }
     if (o.h && !o.r && now - t < UP_MS && t >= (peer.roT || 0)) { peer.ro = o.ro === 1; peer.roT = t; } // 3151: ¿lee del relé propio?
     if (o.h && !o.r && now - t < UP_MS) { var td = o.td === 1; if (td !== !!peer.fcmDeg) { peer.fcmDeg = td; console.log('[WAKE] ' + nx + (td ? ': sus toques llegan DEGRADADOS (Android): solo se le toca para llamadas y el primer pendiente' : ': sus toques vuelven a llegar bien')); } } // i18n-ok: registro
     if (o.h && Array.isArray(o.lr) && t > 0 && now - t < 86400000) this._notePeerReads(nx, o.lr, t, o.lv);
@@ -568,6 +570,7 @@ export class NetLink {
     if (rep) {
       console.log('[NET] reintento a ' + nx + ': republico el mismo evento (' + String(rep.ev.id || '').slice(0, 8) + ', vez ' + (rep.veces + 1) + ')');
       calPre();
+      this._marcar(rep.ev, (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : 'reintento ' + this._claseDe(content)));
       var pubR = this._publishOwn(rep.ev, rep.ttl === TTL_MSG ? null : this._ownOnlyFor(nx), nx);
       calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;
@@ -618,7 +621,11 @@ export class NetLink {
     // 3151: lo pesado (parte de llamada, trozo de un archivo en vivo) solo al relé propio si los dos leemos de él (net_own.js)
     if (repOk) this._repub.guardar(nx, content, rdia, ev, ttl, Date.now());
     if (!viaJoin) calPre();
-    var pub = this._publishOwn(ev, (opts && opts.hello) || ttl === TTL_MSG ? null : this._ownOnlyFor(nx), (opts && opts.hello) ? null : nx); // fase 1: el saludo va a todos (aún no sé dónde lee); lo demás, a los suyos
+    this._marcar(ev, hello0 ? 'saludo' : (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : this._claseDe(content)), hello0);
+    // fase 1: lo demás, a los relés que él lee. El saludo iba a TODOS (aún no sé dónde lee); 02-12 (damus «noting too much»): si ya sé dónde
+    // lee (su anuncio vigente), el saludo va solo ahí: es donde lo va a leer, y a 27 contactos × todos los relés se pasaba el tope de damus
+    var helloNx = hello0 && this.peerReads(nx) ? nx : null;
+    var pub = this._publishOwn(ev, hello0 || ttl === TTL_MSG ? null : this._ownOnlyFor(nx), hello0 ? helloNx : nx);
     if (repOk) { var selfG = this; pub.then(function() { selfG._repub.guardado(nx, content, rdia); }, function() {}); } // 3172: guardado → el reintento va nuevo
     if (!viaJoin) calOut(pub, ev.id);
     // FCM «despertador» (#87, Fase 2): salió por el buzón de los relés (si fuera por Tor directo ya habría vuelto
@@ -675,6 +682,7 @@ export class NetLink {
     contents.forEach(function(p) { self._repub.guardar(nx, p, rdia, ev, TTL_MSG, now); });
     console.log('[NET] junto ' + contents.length + ' paquetes a ' + nx + ' en un sobre (' + String(ev.id || '').slice(0, 8) + ', ' + b64.length + ' car.)'); // i18n-ok: registro
     contents.forEach(function(p) { var cid0 = self._calId(p); if (cid0) self.calSale(nx, cid0, p.length, now); }); // el calendario: salen
+    this._marcar(ev, 'juntos (' + contents.map(function(p) { return self._claseDe(p); }).join('+').slice(0, 40) + ')');
     var pub = this._publishOwn(ev, null, nx);
     pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
     // el calendario: cada mensaje juntado queda guardado con este mismo sobre

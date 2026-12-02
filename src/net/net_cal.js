@@ -16,7 +16,7 @@ import { _relayHost, _nid } from './net_link_shared.js';
 // por aquí: no se cierra ningún camino. Lo que el nativo subió con la app oculta se une al volver (su bandeja dice cuándo lo guardó).
 // Lo decide el calendario puro (src/core/ruta/calendario.js); aquí solo se le cuentan los hechos y se guarda para sobrevivir al reinicio.
 var CAL_MAX = 300, CAL_P_MAX = 6000, CAL_CADUCA_MS = 7 * 86400000 - 3600000, CAL_CHECK_MS = [600000, 3600000, 21600000], CAL_CHECK_RELAYS = 3;
-var CARRIL = 'net.relay';
+var CARRIL = 'net.relay', CAL_AUSENTE_MS = 24 * 3600000;
 export const netCal = {
   _cal() {
     if (!this._calI) { this._calI = new Calendario({ quien: 'app' }); this._calX = new Map(); this._calStats = { frenados: 0, causas: {} }; this._calLoad(); }
@@ -95,7 +95,7 @@ export const netCal = {
     if (!ids.length) return 0;
     this._calStats.causas.APP = (this._calStats.causas.APP || 0) + ids.length;
     console.log('[RUTA] ' + nx + ' está con la app abierta y tiene ' + ids.length + ' mensaje(s) guardado(s) sin ✓✓: un envío más de cada uno'); // i18n-ok: registro
-    ids.forEach(function(k) { self._calResend(k, true); });   // acaba de saludar: está despierto, sin toque FCM
+    ids.forEach(function(k) { self._calResend(k, true, 'APP'); });   // acaba de saludar: está despierto, sin toque FCM
     return ids.length;
   },
   // Anunció una lista de lectura nueva: lo guardado en un relé que ya no lee se vuelve a subir donde sí lee
@@ -106,15 +106,16 @@ export const netCal = {
       if (r.nx !== nx || r.estado !== 'GUARDADO') return;
       var x = self._calX.get(k);
       if (!x || !x.urls.length || x.urls.some(function(u) { return lee.indexOf(u) >= 0; })) return;
-      if (self._calCausa(k, 'LISTA_NUEVA', now)) { n++; self._calResend(k); }
+      if (self._calCausa(k, 'LISTA_NUEVA', now)) { n++; self._calResend(k, false, 'LISTA_NUEVA'); }
     });
     if (n) console.log('[RUTA] ' + nx + ' ya no lee donde quedaron ' + n + ' mensaje(s) guardado(s): se suben donde lee ahora'); // i18n-ok: registro
     return n;
   },
-  _calResend(k, sinToque) {
+  _calResend(k, sinToque, causa) {
     var self = this, r = this._cal().get(k), x = this._calX.get(k);
     if (!r || !x || typeof x.p !== 'string') return;   // sin el paquete (muy largo o de antes de reiniciar): lo sube quien lo tenga pendiente
-    setTimeout(function() { try { self.send(r.nx, x.p, sinToque ? { solo: true, noWake: true } : { solo: true }).catch(function() {}); } catch (e) {} }, 50);
+    var o = sinToque ? { solo: true, noWake: true } : { solo: true }; if (causa) o.calCausa = causa; // 02-12: la causa, para la cuenta del diagnóstico
+    setTimeout(function() { try { self.send(r.nx, x.p, o).catch(function() {}); } catch (e) {} }, 50);
   },
   // F3 (contrato §F/§G): lo GUARDADO sin ✓✓ se comprueba pidiéndolo por id a los relés que él lee (10 min, 1 h, 6 h). Si ninguno lo
   // tiene, el relé lo perdió: sale otra vez. Lo llama el latido (tick); una comprobación a la vez.
@@ -140,12 +141,24 @@ export const netCal = {
       var r = cal.get(pick.k);
       if (!r || r.estado !== 'GUARDADO') return 'fin';
       if (has.some(Boolean)) { self._calSave(); return 'esta'; }
+      // 02-12 (diag. S24: 203 guardados sin ✓✓, el más viejo de 60 h, a contactos «build ?» que nunca confirman; damus «noting too much»):
+      // a un contacto del que no sé NADA hace > 24 h (ni saludo, ni ✓✓, ni nada; ni por Bluetooth) no se le vuelve a subir: no lo está
+      // leyendo y cada sobre suma al tope del relé. No se pierde: queda guardado y, cuando aparezca con su app abierta (su saludo), sale
+      // una vez más (causa APP); y «Reintentar» a mano sigue mandando.
+      if (self._calAusente(r.nx, Date.now())) { self._calStats.ausente = (self._calStats.ausente || 0) + 1; self._calSave(); console.log('[RUTA] ' + id + ' para ' + r.nx + ': sus relés ya no lo tienen, pero no sé nada de ' + r.nx + ' hace > 24 h: no se sube otra vez hasta que aparezca'); return 'ausente'; } // i18n-ok: registro
       if (!self._calCausa(pick.k, 'RELE_PERDIO', Date.now())) return 'fin';
       console.log('[RUTA] ' + id + ' para ' + r.nx + ': guardado hace ' + Math.round((Date.now() - r.guardadoAt) / 60000) + ' min y sin ✓✓; ninguno de sus relés (' + urls.map(_relayHost).join(', ') + ') lo tiene ya: sale otra vez'); // i18n-ok: registro
       self._calResend(pick.k);
       self._calSave();
       return 'perdido';
     }, function() { self._calChecking = false; return 'fin'; });
+  },
+  // 02-12: ¿no sé nada de ese contacto hace más de 24 h? (lo último que oí de él por internet o lo último que lo vi por cualquier camino)
+  _calAusente(nx, now) {
+    var p = (this.peers && this.peers.get(nx)) || {}, c = null;
+    try { c = this._netContacts().find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; }); } catch (e) {}
+    var seen = Math.max(p.lastRx || 0, (this.state && this.state.peerRx && this.state.peerRx[nx]) || 0, (c && c.lastSeen) || 0);
+    return !!seen && now - seen > CAL_AUSENTE_MS;
   },
   // Lo que el nativo subió con la app oculta (su bandeja de salida: id, contacto y cuándo lo aceptó un relé): se une sin mandar nada
   calNativo(items) {
@@ -176,7 +189,7 @@ export const netCal = {
     var n = 0, old = 0, now = Date.now();
     this._calI.m.forEach(function(r) { if (r.estado === 'GUARDADO') { n++; old = Math.max(old, now - r.guardadoAt); } });
     var c = this._calStats.causas, cs = Object.keys(c).map(function(k) { return k + ' ×' + c[k]; }).join(', ');
-    return 'Calendario de internet: ' + n + ' guardado(s) sin ✓✓' + (n ? ' (el más viejo hace ' + Math.round(old / 60000) + ' min)' : '') + ' · sobres repetidos frenados ' + this._calStats.frenados + (cs ? ' · envíos de más con causa: ' + cs : ''); // i18n-ok: diagnóstico
+    return 'Calendario de internet: ' + n + ' guardado(s) sin ✓✓' + (n ? ' (el más viejo hace ' + Math.round(old / 60000) + ' min)' : '') + ' · sobres repetidos frenados ' + this._calStats.frenados + (cs ? ' · envíos de más con causa: ' + cs : '') + (this._calStats.ausente ? ' · no resubidos por contacto ausente > 24 h: ' + this._calStats.ausente : ''); // i18n-ok: diagnóstico
   },
   _calTrim() {
     var cal = this._calI, self = this;

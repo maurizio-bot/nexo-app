@@ -16,6 +16,10 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   V.lecturasDe.forEach((c) => chk('lecturasDe', [c.anuncio, c.pool, c.now], c.out, P.lecturasDe(c.anuncio, c.pool, c.now)));
   V.destinos.forEach((c) => chk('destinos', [c._], c.out, P.destinos(c.relays, c.lee, c.now, c.pesado)));
   V.daGuardado.forEach(([u, l, w]) => chk('daGuardado', [u, l], w, P.daGuardado(u, l)));
+  // 02-12: tope de sobres por minuto por relé (damus «you are noting too much»)
+  V.cupoRele.forEach(([e, h, n, w]) => chk('cupoRele', [e, h, n], w, P.cupoRele(e, h, n)));
+  V.aprenderCupo.forEach(([e, h, a, n, w]) => chk('aprenderCupo', [e, h, a, n], w, P.aprenderCupo(e, h, a, n)));
+  V.cabeEnRele.forEach(([s, c, b, w]) => chk('cabeEnRele', [s, c, b], w, P.cabeEnRele(s, c, b)));
   // la app usa ESTA política (no una copia): net_publish re-exporta las mismas funciones
   const NP = await importSrc('net/net_publish.js');
   const misma = NP.relayLimitKind === P.tipoLimite && NP.relayCoolMs === P.pausaMs;

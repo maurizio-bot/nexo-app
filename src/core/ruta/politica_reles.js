@@ -16,7 +16,39 @@ export const LIMITES = Object.freeze({
   LIMIT_BURST_MS: 5000,                              // los «no» de una misma ráfaga (sobres que ya iban en camino) cuentan como UNO
   LECTURAS_VIGENCIA_MS: 24 * 3600000,                // un anuncio de «dónde leo» caduca a las 24 h (contrato B.5.1)
   LECTURAS_MAX: 12,                                  // relés que se anuncian / se aceptan de un contacto como mucho
+  CUPO_RELE_MIN: 3, CUPO_RELE_MAX: 60,               // 02-12: tope aprendido de sobres/min por relé (3…60; desde 60, sin tope)
+  CUPO_RELE_SUBE_MS: 6 * 3600000,                    // sin otro límite, el tope aprendido sube 1 cada 6 h
+  CUPO_RELE_VIGENCIA_MS: 7 * 24 * 3600000,           // y se olvida a los 7 días
+  CUPO_SALUDO_PARTE: 0.5,                            // los saludos (prioridad baja) usan como mucho la mitad del tope
 });
+
+// 02-12 (diag. S24 02-12: relay.damus.io 39 castigos en 24 h, «rate-limited: you are noting too much»): damus filtra con noteguard,
+// que cuenta los sobres por DIRECCIÓN IP (≈6–8 por minuto; los teléfonos en la misma Wi-Fi comparten la cuenta). Hasta hoy el único
+// cupo era global y solo para lo PESADO: los saludos a 27 contactos, los ✓✓ y los reenvíos salían a todos los relés sin mirar cuántos
+// llevaba cada uno, y el que limita bajo (damus) nos castigaba una y otra vez. Ahora cada relé tiene su TOPE por minuto: el conocido
+// (damus) o el que se aprende al primer «rate-limited» (uno menos de los que nos ACEPTÓ en ese minuto —con otros teléfonos en la misma
+// Wi-Fi le cabe menos a cada uno—, nunca más que el tope anterior).
+// Un relé lleno no recibe más ese minuto: el sobre va a los demás; los saludos solo usan la mitad del tope (los textos tienen sitio).
+export const CUPO_CONOCIDO = Object.freeze({ 'relay.damus.io': 6 });
+// El tope de un relé ahora (sobres/min; 0 = sin tope). est = { cap, at } aprendido o null; host = su nombre (relay.damus.io)
+export function cupoRele(est, host, now) {
+  var base = CUPO_CONOCIDO[host] || 0;
+  if (!est || !(est.cap > 0) || !(est.at > 0) || now - est.at > LIMITES.CUPO_RELE_VIGENCIA_MS) return base;
+  var cap = est.cap + Math.floor(Math.max(0, now - est.at) / LIMITES.CUPO_RELE_SUBE_MS);
+  if (base) cap = Math.min(cap, base);
+  return cap >= LIMITES.CUPO_RELE_MAX ? 0 : cap;
+}
+// Ese relé limitó por ritmo tras ACEPTARNOS `aceptados` sobres en el último minuto: el tope nuevo { cap, at }
+export function aprenderCupo(est, host, aceptados, now) {
+  var actual = cupoRele(est, host, now) || LIMITES.CUPO_RELE_MAX;
+  var cap = Math.max(LIMITES.CUPO_RELE_MIN, Math.min(actual - 1, (aceptados || 0) - 1));
+  return { cap: cap, at: now };
+}
+// ¿Cabe otro sobre en ese relé este minuto? baja = saludo (solo la mitad del tope)
+export function cabeEnRele(enviados, cap, baja) {
+  if (!cap) return true;
+  return enviados < (baja ? Math.max(1, Math.floor(cap * LIMITES.CUPO_SALUDO_PARTE)) : cap);
+}
 
 // Qué clase de «no» es el texto de un OK false: 'rate', 'ban', 'policy' o '' (no es un límite: duplicado, inválido, falta identificarse…)
 export function tipoLimite(msg) {

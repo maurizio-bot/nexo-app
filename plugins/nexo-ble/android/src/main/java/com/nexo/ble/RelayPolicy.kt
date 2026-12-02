@@ -92,4 +92,29 @@ object RelayPolicy {
     }
 
     fun givesSaved(url: String, lee: List<String>?): Boolean = lee == null || url in lee
+
+    // 02-12 (diag. S24: relay.damus.io 39 castigos en 24 h, «rate-limited: you are noting too much»; noteguard cuenta ≈6 sobres/min por
+    // IP): TOPE de sobres por minuto POR RELÉ, el conocido (damus) o el aprendido al primer «rate-limited» (uno menos de lo que aceptó en ese
+    // minuto, nunca más que el anterior). Copia línea a línea de politica_reles.cupoRele / aprenderCupo / cabeEnRele (mismos vectores).
+    const val CUPO_RELE_MIN = 3; const val CUPO_RELE_MAX = 60
+    const val CUPO_RELE_SUBE_MS = 6 * 3_600_000L; const val CUPO_RELE_VIGENCIA_MS = 7 * 24 * 3_600_000L
+    val CUPO_CONOCIDO: Map<String, Int> = mapOf("relay.damus.io" to 6)
+    data class Cupo(val cap: Int, val at: Long)
+    // El tope de ese relé ahora (sobres/min; 0 = sin tope)
+    fun cupoRele(est: Cupo?, host: String, now: Long): Int {
+        val base = CUPO_CONOCIDO[host] ?: 0
+        if (est == null || est.cap <= 0 || est.at <= 0 || now - est.at > CUPO_RELE_VIGENCIA_MS) return base
+        var cap = est.cap + (maxOf(0L, now - est.at) / CUPO_RELE_SUBE_MS).toInt()
+        if (base > 0) cap = minOf(cap, base)
+        return if (cap >= CUPO_RELE_MAX) 0 else cap
+    }
+    fun aprenderCupo(est: Cupo?, host: String, aceptados: Int, now: Long): Cupo {
+        val actual = cupoRele(est, host, now).takeIf { it > 0 } ?: CUPO_RELE_MAX
+        return Cupo(maxOf(CUPO_RELE_MIN, minOf(actual - 1, aceptados - 1)), now)
+    }
+    // ¿Cabe otro sobre este minuto? baja = saludo (solo la mitad del tope)
+    fun cabeEnRele(enviados: Int, cap: Int, baja: Boolean): Boolean {
+        if (cap <= 0) return true
+        return enviados < (if (baja) maxOf(1, cap / 2) else cap)
+    }
 }

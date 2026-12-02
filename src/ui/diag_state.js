@@ -272,6 +272,7 @@ export function diagStateText() {
   try { var pw = window.__nexoPower && typeof window.__nexoPower.lines === 'function' ? window.__nexoPower.lines() : []; if (pw.length) { out.push('Uso de hoy:'); out = out.concat(pw.map(function(l) { return '  ' + l; })); } } catch (e) {} // i18n-ok: 3119
   try { var rl = bi && bi.net && typeof bi.net.rxLine === 'function' ? bi.net.rxLine() : ''; if (rl) out.push('  ' + rl); } catch (e) {} // 3128: datos que llegan de los relés
   try { var cl = bi && bi.net && typeof bi.net.calLine === 'function' ? bi.net.calLine() : ''; if (cl) out.push('  ' + cl); } catch (e) {} // fase 1b: el calendario de internet
+  try { var pl = bi && bi.net && typeof bi.net.pubLine === 'function' ? bi.net.pubLine() : ''; if (pl) out.push('  ' + pl); } catch (e) {} // 02-12: sobres por clase y por relé (tope por relé)
   // 29-11: cada relé con su pausa (tipo, a qué afecta, texto del «no», desde y hasta)
   try { var rls = bi && bi.net && typeof bi.net.relayLines === 'function' ? bi.net.relayLines() : []; if (rls.length) { out.push('Relés (' + rls.length + '):'); out = out.concat(rls); } } catch (e) {} // i18n-ok: texto para el desarrollador
   // fase 2 de Bluetooth, paso 0: la línea de base (reconexiones, cortes nuestros, repetidos y escaneos de hoy)
