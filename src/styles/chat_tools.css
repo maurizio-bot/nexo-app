@@ -134,6 +134,21 @@ body:has(#nx-grp-hist) #e2e-banner { margin-top: 48px !important; }
 #messages-container .message.other.nx-blk-first { border-bottom-color: transparent !important; }
 #messages-container .message.other.nx-blk-mid { border-top-color: transparent !important; border-bottom-color: transparent !important; }
 #messages-container .message.other.nx-blk-last { border-top-color: transparent !important; }
+/* 02-12 (dueño, foto de la tablet): en un bloque RECIBIDO se notaba la línea entre un mensaje y otro. Causa: cada línea es su propio
+   .message con su PROPIO cristal (backdrop-filter: blur): cada una desenfoca solo el trozo de fondo que tiene detrás y, en la unión,
+   los dos desenfoques no casan (cada uno «refleja» su borde) → franja visible sobre una foto de fondo. Arreglo de raíz: el bloque
+   tiene UNA sola superficie de cristal, el ::before de la primera línea, alto de todo el bloque (--nx-blk-h, chat_layout.js
+   _widthsLater); las líneas quedan transparentes. Solo cuando ya se midió (data-nx-w): antes, el aspecto de siempre. Al deslizar la
+   primera línea, la superficie se queda en su sitio (--nx-sw, chat_actions.js) y solo se mueve el texto. */
+#messages-container .message.other.nx-blk[data-nx-w] { position: relative; background: transparent !important; border-color: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
+#messages-container .message.other.nx-blk-first[data-nx-w] { isolation: isolate; }
+#messages-container .message.other.nx-blk-first[data-nx-w]::before {
+  content: ''; position: absolute; left: -1px; top: -1px; width: calc(100% + 2px); height: var(--nx-blk-h, calc(100% + 2px)); box-sizing: border-box;
+  border-radius: 14px 14px 14px 6px; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--nx-line);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  z-index: -1; pointer-events: none; transform: translateX(calc(-1 * var(--nx-sw, 0px)));
+}
+#messages-container .message.other.nx-blk-first[data-nx-w][style*="transition"]::before { transition: transform 0.15s; }
 #messages-container .message.nx-blk:not(.nx-blk-first) .msg-group-from { display: none; }   /* en un grupo, el nombre solo arriba */
 /* La hora y las palomitas solo al final del bloque (la estrellita, «Editado» y «Reintentar» de cada línea se quedan) */
 #messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta > .msg-time,

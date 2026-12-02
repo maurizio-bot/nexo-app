@@ -35,6 +35,10 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   en lienzo (`_solImg`, caché por foto); el CSS no re-invierte `[data-nexo-wp]`; (5) gris claro: `brightness(0.91)` en el filtro.
   Prueba `modosol.js` (S1 instante, S7 fondo se queda) OK; visto en Chromium. FALTA (2) burbujas propias blancas en la tablet:
   ESPERA la respuesta del dueño (¿estilo normal/cristal/colores propios?). Luego, con su OK, UNA APK con la rama.
+  **Bloque RECIBIDO sin líneas (02-12, foto del dueño):** cada línea tenía su propio cristal (backdrop-filter) y los desenfoques no
+  casaban en la unión; ahora UNA superficie por bloque (::before de la primera línea, --nx-blk-h de `_widthsLater`; al deslizar se
+  queda quieta con --nx-sw). Prueba `bloquecristal.js` (contraprueba falla). Lo mismo puede pasar con TUS burbujas en estilo
+  «cristal» (Apariencia): sin tocar aún; quizá sea la causa de (2).
 - **DECIDIDO (dueño 02-12 23:35): S4 sin tope de 2000 = ARCHIVAR lo viejo en el mismo teléfono** (archivos por tramos, p. ej.
   `…msgs.<año-mes>.json`), que cuente para la sincronía y entre en el respaldo de Fénix (hoy Fénix guarda los mensajes al llegar, en
   segmentos; al recuperar, rehacer también el archivo). Fluidez (su pedido): ya existe cola de 80 por chat para pintar al instante,

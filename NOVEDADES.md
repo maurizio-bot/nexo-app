@@ -27,6 +27,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Para actualizar un chat, desliza hacia arriba estando al final.
 - En el visor de fotos, el doble toque vuelve a alejar.
 - Modo sol: entra al instante, en gris claro, y respeta tu fondo de chat.
+- Los mensajes seguidos que recibes se ven como una sola burbuja, sin líneas.
 </es-419>
 <!-- /APK -->
 
