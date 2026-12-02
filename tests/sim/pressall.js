@@ -210,7 +210,8 @@ function pageHelpers(SEL) {
 }
 
 (async () => {
-  const browser = await PW.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+  const lo = { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] };
+  let browser; try { browser = await PW.chromium.launch(lo); } catch (e) { browser = await PW.chromium.launch(Object.assign({ executablePath: '/opt/pw-browsers/chromium' }, lo)); } // como fotoajuste.js: el Chromium de esta máquina
   const radio = new Radio();
   const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [5, 5], ioDelay: 10, asymmetric: true, noTor: true };
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
