@@ -283,7 +283,6 @@ export class BleAckSystem {
     if (_isNetDevice(deviceId) && !dst && content.length <= NET_TEXT_ONE && (!e2eAvailable() || e2eAnyEncrypted(content))) {
       return self._sendWithRetryRaw(deviceId, content, messageId || _newMsgId(), seq);
     }
-    if (self._btWholeFits(deviceId, content, meta) && (!e2eAvailable() || e2eAnyEncrypted(content))) return self._btWhole(deviceId, content, meta, messageId, seq); // 02-12: entero (ble_ack_bt.js)
     if (dst && content.length > 150 && !(meta && 'sealedFrom' in meta)) {
       return self._withSealedFrom(Object.assign({}, meta)).then(function(m2) { return self.sendChunkedMessage(deviceId, content, m2, messageId, seq, _fromPrep); });
     }
@@ -692,7 +691,6 @@ export class BleAckSystem {
     var entry = this.pendingAcks.get(msgId);
     if (!entry) return;
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : this.maxRetries;
-    if (entry.retries >= 2 && this._btMoveIfBetter(entry)) return; // 02-12: Bluetooth mudo e internet/Wi-Fi listo → por ahí (ble_ack_bt.js)
     if (entry.retries < maxR) {
       entry.retries++;
       console.log('[BleAckSystem] ACK timeout msgId=' + msgId + ' reintento ' + entry.retries + '/' + maxR);
@@ -703,11 +701,7 @@ export class BleAckSystem {
       this.pendingAcks.delete(msgId);
       // 3211: ya salió por el buzón de internet (red de seguridad): está en camino (✓), no fallido (✗); su confirmación llega por ahí
       var inBox = !!(this.ble && this.ble._netSafeOut && this.ble._netSafeOut.has(msgId));
-      // 02-12: un TEXTO del usuario por Bluetooth que agota sus intentos sin acuse = el otro no contesta (app dormida sin nativo que lo guarde,
-      // enlace atascado): queda ⏳ y lo reenvía la cola de pendientes de ese contacto cuando vuelva, como el texto en trozos (3009), no ✗
-      var absent = !inBox && this._btUserText(entry);
-      entry.reject(Object.assign(new Error(inBox ? 'En el buzón de internet' : (absent ? 'Contacto no disponible: queda pendiente' : 'ACK timeout')), inBox ? { code: 'IN_MAILBOX' } : (absent ? { code: 'PEER_ABSENT' } : {}))); // i18n-ok: motivo interno
-      if (absent) { console.log('[BleAckSystem] Texto sin acuse por Bluetooth tras ' + maxR + ' intentos (el otro no contesta): queda pendiente, no ✗ msgId=' + msgId); this._dispatchStatus(msgId, 'pending'); return; } // i18n-ok: registro
+      entry.reject(Object.assign(new Error(inBox ? 'En el buzón de internet' : 'ACK timeout'), inBox ? { code: 'IN_MAILBOX' } : {})); // i18n-ok: motivo interno
       // 3238 (diagnóstico del dueño 18-11 11:43: dos textos por un puente salían «!» a los ~11 s y luego llegaban ✓✓): sin la confirmación del
       // puente (dst) el mensaje queda EN COLA para el contacto (ble_send.js) y se reintenta: es una espera (⏳), no un fallo
       if (!entry.quiet) this._dispatchStatus(msgId, inBox ? 'sent' : (entry.dst ? 'pending' : 'failed'));

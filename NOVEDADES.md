@@ -23,7 +23,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Modo concierto (Nuevo grupo): encontrarse entre la gente.
-- Bluetooth: más rápido, sin repetirse; los largos llegan aunque la app del otro duerma.
+- Bluetooth: más rápido y sin repetirse.
 - Internet: sin saturar a los servidores.
 - Modo sol: al instante y en gris claro, sin tocar fotos, tus burbujas ni tu fondo.
 - Sincronía: lo viejo en su fecha, sin avisar.

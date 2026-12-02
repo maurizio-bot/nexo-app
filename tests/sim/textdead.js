@@ -71,15 +71,14 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const largo = 'texto largo por Bluetooth con el enlace atascado. '.repeat(8);
   await openChatWith(A, 'B'); sendText(A, largo);
   let mid = null;
-  // 02-12 (btlargo.js): un texto largo que cabe en ~120 escrituras va ENTERO (pendingAcks), no en trozos: vale cualquiera de los dos
-  r.flujo_en_vuelo_s = await waitFor(() => { for (const [id, s] of AS.outgoingStreams) { if (s.type === 'chat') { mid = id; return true; } } for (const [id, e] of AS.pendingAcks) { if (/^msg/.test(id) && !e.raw && String(e.content || '').length > 300) { mid = id; return true; } } return false; }, 15000);
+  r.flujo_en_vuelo_s = await waitFor(() => { for (const [id, s] of AS.outgoingStreams) { if (s.type === 'chat') { mid = id; return true; } } return false; }, 15000);
   await sleep(500);
 
   // El nativo SUELTA el mensaje (onWriteDropped → _markBleDead). Sin otro camino, antes el JS reenviaba la ventana 8 veces y ponía ✗.
   biA._markBleDead(macB);
   r.enlace_marcado_muerto = !!biA._bleCongested(macB);
   const statusOf = async () => { const ms = await A.win.vaultLoadMessages(idB); const own = ms.filter((x) => x._own && x.content !== 'hola B'); const m = own.length ? own[own.length - 1] : null; return m ? m.status : null; };
-  r.se_rinde_s = await waitFor(() => !AS.outgoingStreams.has(mid) && !AS.pendingAcks.has(mid), 30000);   // antes: null (8 reintentos de ~8 s)
+  r.se_rinde_s = await waitFor(() => !AS.outgoingStreams.has(mid), 20000);   // antes: null (8 reintentos de ~8 s)
   r.estado_al_rendirse = await statusOf();                                    // antes: 'failed' al final de los reintentos
   r.nunca_fallido = r.estado_al_rendirse !== 'failed';
   await sleep(1500);
