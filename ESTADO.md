@@ -29,6 +29,22 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   **Dueño 02-12 ~00:10: «no subas nada todavía»** → NO juntar en NEXOCHAT hasta que él lo diga. Trae: tienda A4 · diagask ·
   sincronía (no repetir 6 h, lo recuperado CALLADO, `_floorOf` cuenta todo: causa de los avisos repetidos S23↔S24, diagnóstico
   automático 01-12 23:14 apuntado) · chat sin saltar al final · actualizar = deslizar ARRIBA al final · doble toque aleja en el visor.
+- **DIAG. AUTOMÁTICO POR CAMBIO DE CAMINO HECHO (02-12, dueño; en la rama, sin subir):** `calidad_live.js` `_vigilarCamino`: cada 5 s,
+  por contacto, por dónde saldría un texto (`caminoAhora`: lan/ble/net/puente/ninguno); al cambiar, `[CAMINO] nx de→a` y 45 s después
+  `autoDiagReport('cambio_camino', 'nx lan→ble · ventana N s')` (vía `window.__nexoAutoDiag`, sin importar autodiag: rompía calidad.js).
+  Límites propios en `autodiag.js` (CAM_*: 3 min, 40/día, misma secuencia 20 min); no pide el del otro (él lo detecta solo). Prueba:
+  `wifioff.js` W6. OJO: solo con la JS viva; con la app dormida el cambio se ve al despertar (lo vigila otra vez).
+- **SIGUIENTE (dueño 02-12: «empieza ya y no pares hasta acabar»): E3 con la app en SEGUNDO PLANO y DORMIDA** (gemelo nativo).
+  Lo visto (sin medir aún): dormida, la bandeja nativa ya manda lo pendiente por Bluetooth (`OutboxBle`, reintentos 8 s…2 min) e
+  internet (`NetOutbox`/`NetBg`) A LA VEZ hasta la ✓✓, así que no se «atora» en un camino; huecos probables: (1) el Wi-Fi local
+  (`LanHub`) no lo usa la bandeja dormida; (2) sin rango de calidad nativo (el RSSI ya está: `LinkRssi.kt`): un Bluetooth malo se
+  sigue reintentando con su espera en vez de soltarlo y apurar internet/marcar; (3) volver a enlazar Bluetooth dormido (`OutboxDial`);
+  (4) la JS en segundo plano se duerme a los segundos (el E3 de JS deja de mandar). Plan: medir con `tests/kotlin` (OutboxBleTest,
+  NetOutboxTest) y `tests/sim/mundo`, portar los rangos de `core/ruta/calidad.js` (vectores JSON) a Kotlin, y cerrar los huecos por
+  orden de lo que vive el usuario. Decirle al dueño el costo antes (≈ 10–15 % de la semana).
+- **Revisión previa:** la que corrió en esta sesión empezó ANTES de los cambios de burbujas y del diagnóstico por cambio de camino:
+  volver a correrla entera antes de subir (`node tests/sim/prepush.js`). Lo nuevo ya probado: modosol, bloquecristal, chatvista,
+  calidad, wifioff OK.
 - **MODO SOL HECHO (02-12, rama `ccr-3dbf12de-6rv13o` = la anterior + esto; sin subir):** (1) entra AL INSTANTE (ENTRA_MS 0,
   sin `transition` en html) y sale con 3 s; (3) símbolo del camino de la cabecera separado de la foto (left 62, nombre a 100 px);
   (4) el fondo elegido (chat, compartido, otras pantallas) SE QUEDA: `_paintEl` lo pinta aclarado (velo blanco 60 %) y pre-invertido
