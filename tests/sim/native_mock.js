@@ -2092,6 +2092,9 @@ class NativePhone {
       }),
       screenShareStop: wrap('screenShareStop', (c) => { self.stats.screenStops = (self.stats.screenStops || 0) + 1; if (self.screenTimer) { clearInterval(self.screenTimer); self.screenTimer = null; self.emit('onScreenShareStopped', {}); } c.resolve({}); }),
       // COLA 22 (SilencedPolicy.kt): self.silenced = { messages:'ok|off|quiet', calls:'ok|off|quiet', filter:1..4 }; silencedOpen arregla lo que abre
+      // Modo concierto, parte nativa (ConciertoNative.kt): los modos con sus claves y la marca de «te busco» que leyó la app
+      ccSetModes: wrap('ccSetModes', (c, a) => { try { self.ccModes = JSON.parse(a.json || '{}'); } catch (e) { self.ccModes = null; } c.resolve(); }),
+      ccMark: wrap('ccMark', (c, a) => { (self.ccMarks = self.ccMarks || []).push({ from: a.from, cs: a.cs }); c.resolve(); }),
       silencedState: wrap('silencedState', (c) => { const z = self.silenced || {}, f = z.filter || 1, m = z.messages || 'ok', k = z.calls || 'ok', iss = [];
         if (m === 'off') iss.push('msg_off'); if (k === 'off') iss.push('call_off'); if (m === 'quiet') iss.push('msg_quiet'); if (k === 'quiet') iss.push('call_quiet');
         if (f > 1) iss.push(f >= 3 ? 'dnd_total' : 'dnd_priority'); c.resolve({ messages: m, calls: k, dnd: f > 1, dndKind: f >= 3 ? 'total' : f === 2 ? 'priority' : 'none', issues: iss, appEnabled: true }); }),

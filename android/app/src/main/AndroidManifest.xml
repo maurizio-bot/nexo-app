@@ -132,7 +132,7 @@
             android:name="com.nexo.ble.BleService"
             android:enabled="true"
             android:exported="false"
-            android:foregroundServiceType="connectedDevice|microphone" />
+            android:foregroundServiceType="connectedDevice|microphone|location" />
 
         <!-- 13-11 (dueño): compartir pantalla en la videollamada. Android exige un servicio en primer plano de tipo
              mediaProjection mientras se captura la pantalla (con el permiso que el usuario da cada vez). -->

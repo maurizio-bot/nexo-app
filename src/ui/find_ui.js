@@ -120,7 +120,15 @@ export function geoWatch(onPos, onErr) {
     } catch (e) {}
   };
 }
-ccSetGeo(geoWatch);
+/** Concierto (opción B del dueño): el permiso de ubicación «mientras se usa» se pide al ENTRAR al modo, con la app abierta; así el
+ *  servicio puede llevar el tipo «ubicación» y el nativo mandar la ubicación si la app se duerme durante una búsqueda. */
+export function geoAsk() {
+  var G = _getAttachmentPlugins().Geolocation;
+  if (!G || typeof G.checkPermissions !== 'function' || typeof G.requestPermissions !== 'function') return Promise.resolve(false);
+  return G.checkPermissions().then(function(p) { return (p.location === 'granted' || p.coarseLocation === 'granted') ? p : G.requestPermissions(); })
+    .then(function(p) { return p.location === 'granted' || p.coarseLocation === 'granted'; }, function() { return false; });
+}
+ccSetGeo(geoWatch, geoAsk);
 
 // ─── brújula ───
 function _onOrient(e) {

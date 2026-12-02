@@ -359,6 +359,8 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun xferKeepAwake(call: PluginCall) = xferKeepAwakeImpl(call)
 
     @PluginMethod fun lightSensor(call: PluginCall) = lightSensorImpl(call) // modo sol (PluginLight.kt)
+    @PluginMethod fun ccSetModes(call: PluginCall) = ccSetModesImpl(call) // modo concierto, parte nativa (ConciertoNative.kt)
+    @PluginMethod fun ccMark(call: PluginCall) = ccMarkImpl(call)
 
     @PluginMethod fun updateCheck(call: PluginCall) = updateCheckImpl(call)
 
@@ -396,6 +398,7 @@ class NexoBlePlugin : Plugin() {
         super.load()
         appCtx = activity.applicationContext
         CrashLog.install(appCtx) // 3120: guardar las primeras líneas de un fallo al caer (diagnóstico)
+        try { ConciertoNative.init(appCtx!!); ConciertoNative.visible(true) } catch (e: Throwable) {}
         live = this
         // 3335 (diag. S23 24-11 22:10 y 23:04, 3 veces: llamada sin sonido 5–10 s al arrancar, «audio suspended»): el WebView pide un toque
         // del usuario DENTRO de la página para dejar sonar el audio; contestando desde el aviso (o con la app recién reiniciada) no lo hay
@@ -444,6 +447,7 @@ class NexoBlePlugin : Plugin() {
     override fun handleOnResume() {
         super.handleOnResume()
         lightResume() // modo sol: vuelve a leer la luz si la app lo pedía
+        ConciertoNative.visible(true) // concierto: a la vista manda el JS
         pauseSeq++
         if (pipHeld) {
             pipHeld = false
@@ -475,6 +479,7 @@ class NexoBlePlugin : Plugin() {
     override fun handleOnPause() {
         super.handleOnPause()
         lightPause() // modo sol: sin leer luz con la app oculta
+        ConciertoNative.visible(false) // concierto: si alguien me busca, sigue el nativo (GPS y ubicación)
         val seq = ++pauseSeq
         if (BleService.pipVideo) {
             // 3277: con videollamada, la pausa puede ser el paso a la miniatura, y Android avisa de la miniatura ANTES o DESPUÉS de la

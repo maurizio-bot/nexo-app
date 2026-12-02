@@ -41,6 +41,8 @@ class BleService : Service() {
         // Ronda 2770: el servicio en marcha (para cambiar sus tipos al empezar y acabar una llamada) y si hay llamada
         @Volatile var live: BleService? = null
         @Volatile var inCall = false
+        /** Modo concierto (ConciertoNative): con modos vivos el servicio lleva también el tipo «ubicación» (si el manifiesto y el permiso lo dejan). */
+        @Volatile var ccLoc = false
         // #dueño 01-11: hay una VIDEOLLAMADA activa → al irse de la app (gesto de inicio) MainActivity entra en
         // Picture-in-Picture (miniatura flotante) sin cortar audio/vídeo. @JvmStatic para leerlo desde MainActivity (Java).
         @JvmStatic @Volatile var pipVideo = false
@@ -81,6 +83,7 @@ class BleService : Service() {
         Log.i(TAG, "onCreate")
         CrashLog.install(this) // 3120
         live = this
+        try { ConciertoNative.init(this) } catch (e: Throwable) {}
         createNotificationChannel()
     }
 
@@ -95,7 +98,7 @@ class BleService : Service() {
     private fun foregroundTyped(mic: Boolean): String {
         val n = buildNotification()
         if (Build.VERSION.SDK_INT < 29) { startFg(n, 0); return if (inCall) "micrófono (Android 8–9)" else "normal" }
-        val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or locBit()
         if (inCall && Build.VERSION.SDK_INT >= 30) {
             if (!mic) { startFg(n, base); return "sin micrófono (al volver sola)" }
             if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -115,7 +118,17 @@ class BleService : Service() {
     // agotada la ventana de exención del despertar). Sin capturar = crash del proceso (la rama de micrófono ya lo sabía).
     // Este ayudante NUNCA deja escapar la excepción: reintenta sin tipo (precondiciones más laxas) y, si tampoco, se
     // detiene en vez de tumbar el proceso. Devuelve si el servicio quedó en primer plano.
+    // Concierto: el tipo «ubicación» solo con modos vivos y el permiso dado (si no, Android lo rechaza o el GPS no daría nada)
+    private fun locBit(): Int = if (ccLoc && Build.VERSION.SDK_INT >= 29 &&
+        (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+         checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED)) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
+
     private fun startFg(n: android.app.Notification, type: Int): Boolean {
+        // Concierto: si el tipo «ubicación» no se deja (manifiesto de tienda, segundo plano), sigue como siempre sin él
+        if (type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION != 0 && Build.VERSION.SDK_INT >= 29) {
+            try { startForeground(NOTIFICATION_ID, n, type); fgFail = null; return true }
+            catch (e: Throwable) { Log.w(TAG, "startForeground con ubicación falló: ${e.javaClass.simpleName}; sin ella"); return startFg(n, type and ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION.inv()) }
+        }
         try {
             if (type != 0 && Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, n, type) else startForeground(NOTIFICATION_ID, n)
             fgFail = null

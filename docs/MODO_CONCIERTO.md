@@ -115,3 +115,22 @@ y la app le da al nativo una CLAVE DEL MODO por grupo (al azar, repartida dentro
 'seek' lleva por fuera una marca firmada con esa clave; el nativo del buscado la verifica, enciende el GPS 20 min y manda su ubicación
 cada 15 s cifrada con esa clave por sus bandejas (Bluetooth, Wi-Fi, internet); la app del que busca la descifra. Límite: cualquier
 integrante del modo de ESE grupo (todos dieron su consentimiento) podría leer esa ubicación si la intercepta; nadie más.
+
+### Nativo: HECHO 02-12 (sesión ccr-2f696de5; va en la APK SIGUIENTE a la del 02-12 mañana)
+- **Clave del modo POR INTEGRANTE** (no una por grupo: así nunca chocan dos claves si dos encienden a la vez): cada uno saca la suya
+  al entrar (`c.k`, 32 bytes, nueva cada vez que entra) y la reparte dentro de sus 'inv'/'on'; las de los demás quedan en `c.mk`.
+  La app se las da a su nativo (`ccSetModes`, `concierto.ccNativeModes`); el nativo las guarda cifradas en reposo (`cc_modes.json`).
+- **Marca `cs`** = "grupo.hasta.mac" (HMAC con la clave DEL QUE BUSCA; hasta 0 = ya no): va por fuera del sobre (`env.cs` en
+  `ble_send._chatEnv`; `net_link` la copia al sobre de internet y no lo junta con otros) y dentro del 'seek'/'unseek' (`m`), que
+  la app del buscado le reenvía a su nativo (`ccMark`) por si luego se duerme.
+- **Nativo** (`ConciertoCore.kt` puro + `ConciertoNative.kt`): comprueba la marca (los dos en el modo, firma de ESE integrante,
+  ≤ 20 min); con la app OCULTA y alguien buscándola enciende el GPS y manda la ubicación cada 15 s cifrada con la clave del que
+  busca, por Bluetooth (`OutboxBle.sendRaw`, paquete `{type:'ccl'}`) y por internet (`NetBg.sendCcLoc`, sobre con `ccl`); a la
+  vista manda el JS como antes. La app del que busca la abre (`ccNativeLoc`, en `ble_receive` y `net_link._deliver`).
+- **Servicio**: con modos vivos `BleService` lleva también el tipo `location` (se pide con la app abierta al entrar al modo, y
+  `geoAsk` pide antes el permiso «mientras se usa»); si Android no lo deja, sigue como siempre sin él. Manifiesto de PRUEBA:
+  `connectedDevice|microphone|location`; el de TIENDA (release) lo deja como antes hasta después de la prueba cerrada del 10-12.
+- Pruebas: `ConciertoCoreTest` (vectores comunes `tests/vectores/concierto.json`) y `tests/sim/concierto.js` (7 comprobaciones
+  `nativo_*`). Límites conocidos: por internet solo a quien es CONTACTO (NetBg no tiene la clave de pareja de un integrante que no
+  lo es; por Bluetooth sí llega); si Android mata el proceso y el servicio vuelve solo, ya no puede llevar `location` (lo pide en
+  segundo plano) hasta que la app se abra. Medir en campo con dos teléfonos (diagnóstico: líneas `[CC]` del registro nativo).

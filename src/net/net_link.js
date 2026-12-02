@@ -406,6 +406,8 @@ export class NetLink {
 
   _deliver(nx, o) {
     var peer = this._peer(nx);
+    // Concierto: la ubicación que manda el NATIVO del buscado (app dormida): solo la abre la app del que busca (concierto.ccNativeLoc)
+    if (typeof o.ccl === 'string' && o.ccl.length < 400 && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(nx, o.ccl); } catch (e) {} }
     var t = Number(o.t) || 0, now = Date.now();
     // Su dirección de Tor (va en el saludo cifrado): si los dos tenemos Tor, conectar directamente
     if (typeof o.o === 'string' && /^[a-z2-7]{56}\.onion$/.test(o.o)) { peer.onion = o.o; peer.torPort = Number(o.op) || 0; this._torDial(nx); }
@@ -598,6 +600,8 @@ export class NetLink {
     // 3087: «colgar» del que llama (env.ce = id de su oferta) también por fuera del sobre: la escucha nativa de internet (NetBg) deja
     // de sonar al momento con la app cerrada
     if (body.p) { var ceM = /"ce":"(cs[0-9a-f]{12})"/.exec(body.p); if (ceM) body.ce = ceM[1]; }
+    // Concierto (nativo, propuesta A): la marca firmada de «te busco» también por fuera, para la escucha nativa (NetBg) del buscado
+    if (body.p) { var csM = /"cs":"(gr[0-9a-z]{8}\.\d{1,15}\.[A-Za-z0-9+\/]{16})"/.exec(body.p); if (csM) body.cs = csM[1]; }
     // 3089: oferta de VIDEOllamada (env.cv o la señal cruda con v:1): la escucha nativa de internet dice «Videollamada entrante»
     if (body.cl && body.p && (/"cv":1/.test(body.p) || (/"nexo_call"/.test(body.p) && /"op":"offer"/.test(body.p) && /"v":1/.test(body.p)))) body.cv = 1;
     // Build 2967 (Fase A, docs/CONTRATOS_ENTREGA_OFFLINE_FASE_AB.md §6 «token en los dos sentidos»): la MARCA del buzón de un
@@ -652,7 +656,7 @@ export class NetLink {
     if (typeof window !== 'undefined' && window.NEXO_NO_JOIN) return false;
     if (!this.state || !this.state.peerJv || !this.state.peerJv[nx]) return false;
     if (this._ttlFor(content) !== TTL_MSG || this._preferTor(opts) || this._torPreferred(nx)) return false;
-    if (this._isCallOffer(content) || /"ce":"cs[0-9a-f]{12}"/.test(content) || content.indexOf('nexo_call') >= 0 || content.indexOf('nexo_gcall') >= 0) return false;
+    if (this._isCallOffer(content) || /"ce":"cs[0-9a-f]{12}"/.test(content) || /"cs":"gr[0-9a-z]{8}\./.test(content) || content.indexOf('nexo_call') >= 0 || content.indexOf('nexo_gcall') >= 0) return false;
     return true;
   }
   _joinSend(nx, content) {

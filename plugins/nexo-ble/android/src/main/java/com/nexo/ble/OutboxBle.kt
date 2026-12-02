@@ -40,6 +40,20 @@ class OutboxBle(
     }
 
     companion object {
+        /** Concierto (nativo, propuesta A): quien atiende la marca `cs` de «te busco» (ConciertoNative; null en las pruebas JVM). */
+        @Volatile var ccHook: ((String, String) -> Unit)? = null
+        /** La bandeja que está oyendo ahora (la del plugin o la de BleSinApp): por ella sale la ubicación del concierto. */
+        @Volatile var current: OutboxBle? = null
+        private val CS_RE = Regex("^gr[0-9a-z]{8}\\.\\d{1,15}\\.[A-Za-z0-9+/]{16}$")
+        /** (de, marca) de un sobre de mensaje que trae la marca del concierto por fuera, o null. */
+        fun ccMarkOf(json: String, me: String): Pair<String, String>? {
+            if (json.length > 200_000 || !json.contains("\"cs\":\"gr")) return null
+            return try {
+                val o = JSONObject(json)
+                val cs = o.optString("cs"); val from = o.optString("from").lowercase().trim()
+                if (CS_RE.matches(cs) && Regex("^nx[0-9a-z]{8}$").matches(from) && o.optString("to").lowercase().trim() == me.lowercase().trim()) Pair(from, cs) else null
+            } catch (e: Exception) { null }
+        }
         const val MAX_LINKS = 64
         // 3315: el puente nativo (Jump con la app dormida)
         const val RELAY_MAX_HOPS = 8            // MAX_HOPS de la app
@@ -182,6 +196,9 @@ class OutboxBle(
         // 3315: un paquete Jump para otro: a su destino (o a esperar su enlace; entonces también lo ve la app, que si está viva da custodia)
         if (r != null) { if (r.origin.isNotEmpty() && said == null) learn(mac, r.origin); return onRelay(mac, r) }
         // 3315: este enlace habló: lo que se guardó para su NEXO sale ya por él
+        current = this
+        // Concierto: «te busco» firmado por fuera (la app dormida no lo lee): el nativo lo comprueba y, si vale, manda la ubicación
+        ccHook?.let { h -> ccMarkOf(json, me())?.let { (from, cs) -> try { h(from, cs) } catch (e: Throwable) {} } }
         if (held.isNotEmpty()) linkNx[mac]?.let { flushHeld(mac, it) }
         val b = bg() ?: return false
         if (b.outbox.size() == 0) return false
@@ -290,6 +307,13 @@ class OutboxBle(
             link.log("Bandeja de salida: ${x.id} para $nx sale por Bluetooth sin la app" + if (x.bleTries > 1) " (intento nº ${x.bleTries})" else "")
         }
         return n
+    }
+
+    /** Concierto: un paquete corto para nx por un enlace suyo ya listo (la ubicación cifrada para quien me busca). false = sin enlace. */
+    @Synchronized fun sendRaw(nx: String, json: String): Boolean {
+        val n = nx.lowercase()
+        for ((mac, who) in linkNx.entries.toList().asReversed()) if (who == n && link.ready(mac) && link.send(mac, json)) return true
+        return false
     }
 
     /** Repaso periódico: escribe lo que toca por los enlaces listos, el más reciente de cada contacto primero. Devuelve cuántos salieron. */

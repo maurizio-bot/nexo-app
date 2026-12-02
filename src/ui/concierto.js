@@ -42,16 +42,97 @@ function _emit(d) { try { window.dispatchEvent(new CustomEvent('nexo:cc', { deta
 function _emitG(gid) { try { window.dispatchEvent(new CustomEvent('nexo:groups', { detail: { id: gid, cc: 1 } })); } catch (e) {} }
 function _grp(gid) { var gs = _gs(), g = gs && gs.get(gid); return g && !g.left && !g.kicked && !g.inv ? g : null; }
 function _cc(g) { if (!g.cc || typeof g.cc !== 'object') g.cc = { me: 0, mem: {} }; if (!g.cc.mem) g.cc.mem = {}; return g.cc; }
-function _save() { var gs = _gs(); if (gs && typeof gs._save === 'function') gs._save(); }
+function _save() { var gs = _gs(); if (gs && typeof gs._save === 'function') gs._save(); _nativeSync(); }
 function _cap(u, now) { u = Number(u) || 0; return Math.max(0, Math.min(u, now + CC_MS + 5 * 60000)); } // nadie se da más de 12 h
 
-function _send(nx, o) {
+function _send(nx, o, cs) {
   var bi = _bi();
   if (!bi || typeof bi.sendChatMessage !== 'function' || !NX_RE.test(nx)) return Promise.resolve(false);
   var mid = 'cc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   bi._quietOut = bi._quietOut || new Set(); bi._quietOut.add(mid); // sin aviso en el otro teléfono (es una acción, no un mensaje)
+  // nativo (propuesta A): la marca de la búsqueda va también POR FUERA del sobre (env.cs, ble_send._chatEnv; net_link la copia)
+  if (cs) { bi._ccsOut = bi._ccsOut || new Map(); bi._ccsOut.set(mid, cs); if (bi._ccsOut.size > 50) bi._ccsOut.delete(bi._ccsOut.keys().next().value); }
   return bi.sendChatMessage(nx, JSON.stringify(Object.assign({ type: 'nexo_act', act: 'cc' }, o)), mid).then(function() { return true; }, function() { return false; });
 }
+
+// ─── parte NATIVA (docs/MODO_CONCIERTO.md, «Nativo: propuesta A», aprobada 02-12): la CLAVE DEL MODO ───
+// Con la app dormida el JS no corre. Cada uno tiene SU clave del modo por grupo (c.k, 32 bytes al azar, nueva cada vez que entra) y
+// la reparte DENTRO de sus 'inv'/'on' (cifradas de punta a punta); las de los demás quedan en c.mk. La app se las da a su nativo
+// (ccSetModes). El que busca firma con su clave la marca cs = "<grupo>.<hasta>.<mac>" (hasta 0 = ya no) y la pone por fuera del
+// sobre y dentro del 'seek' (m); el nativo del buscado la comprueba, enciende el GPS y le manda su ubicación cada 15 s cifrada con la
+// clave DEL QUE BUSCA (ConciertoCore.kt; vectores comunes tests/vectores/concierto.json). Límite (dicho al dueño): cualquiera del
+// modo de ese grupo conoce esa clave; nadie más.
+var B64K = /^[A-Za-z0-9+/]{43}=$/;
+function _b64(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
+function _unb64(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+function _utf8(s) { return new TextEncoder().encode(s); }
+function _subtle() { return (typeof crypto !== 'undefined' && crypto.subtle) || null; }
+function _myKey(c) { if (!B64K.test(c.k || '')) { var a = new Uint8Array(32); crypto.getRandomValues(a); c.k = _b64(a); } return c.k; }
+/** Marca de búsqueda (HMAC-SHA256 de "nexo-cc-seek|grupo|de|para|hasta", 12 bytes): igual que ConciertoCore.mark. */
+export function ccMark(kb64, g, from, to, u) {
+  var S = _subtle();
+  if (!S || !B64K.test(kb64 || '')) return Promise.resolve('');
+  return S.importKey('raw', _unb64(kb64), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+    .then(function(k) { return S.sign('HMAC', k, _utf8('nexo-cc-seek|' + g + '|' + from + '|' + to + '|' + u)); })
+    .then(function(sig) { return g + '.' + u + '.' + _b64(new Uint8Array(sig).subarray(0, 12)); }, function() { return ''; });
+}
+/** Abre la ubicación que manda el nativo del buscado (AES-GCM, datos asociados "NEXO-CC|grupo|de|para"): texto o null. */
+export function ccOpenLoc(kb64, g, from, to, b64) {
+  var S = _subtle();
+  if (!S || !B64K.test(kb64 || '') || typeof b64 !== 'string' || b64.length > 400) return Promise.resolve(null);
+  var raw; try { raw = _unb64(b64); } catch (e) { return Promise.resolve(null); }
+  if (raw.length < 29) return Promise.resolve(null);
+  return S.importKey('raw', _unb64(kb64), { name: 'AES-GCM' }, false, ['decrypt'])
+    .then(function(k) { return S.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: _utf8('NEXO-CC|' + g + '|' + from + '|' + to) }, k, raw.subarray(12)); })
+    .then(function(pt) { return new TextDecoder().decode(pt); }, function() { return null; });
+}
+function _markFor(gid, nx, u) {
+  var g = _grp(gid), c = g && g.cc;
+  if (!c || !(c.me > Date.now())) return Promise.resolve('');
+  return ccMark(_myKey(c), gid, _me(), nx, u);
+}
+function _plugin() { var b = _bi(); return b && b.nativePlugin; }
+var _syncT = null;
+/** Lo que necesita el nativo: mis modos vivos con mi clave y la de cada integrante dentro. */
+export function ccNativeModes(now) {
+  now = now || Date.now();
+  var me = _me(), out = [];
+  ccGroups(now).forEach(function(g) {
+    var c = g.cc, mem = [];
+    if (!B64K.test(c.k || '')) return;
+    _others(g).forEach(function(nx) { var u = c.mem[nx] || 0, k = c.mk && c.mk[nx]; if (u > now && B64K.test(k || '')) mem.push({ nx: nx, u: u, k: k }); });
+    out.push({ g: g.id, u: c.me, k: c.k, mem: mem });
+  });
+  return { me: me, modes: out };
+}
+function _nativeSync() {
+  if (_syncT) return;
+  _syncT = setTimeout(function() {
+    _syncT = null;
+    var p = _plugin();
+    if (!p || typeof p.ccSetModes !== 'function') return;
+    try { Promise.resolve(p.ccSetModes({ json: JSON.stringify(ccNativeModes()) })).catch(function() {}); } catch (e) {}
+  }, 300);
+}
+function _nativeMark(nx, m) {
+  var p = _plugin();
+  if (typeof m !== 'string' || m.length > 80 || !p || typeof p.ccMark !== 'function') return;
+  try { Promise.resolve(p.ccMark({ from: nx, cs: m })).catch(function() {}); } catch (e) {}
+}
+/** Ubicación que llega del NATIVO del buscado (sobre de internet `ccl` o paquete Bluetooth {type:'ccl'}): "<grupo>.<base64>". */
+export function ccNativeLoc(from, ccl) {
+  var nx = _normId(from), i = typeof ccl === 'string' ? ccl.indexOf('.') : -1;
+  if (!NX_RE.test(nx) || i < 0) return Promise.resolve(false);
+  var gid = ccl.substring(0, i), g = _grp(gid), c = g && g.cc;
+  if (!c || !B64K.test(c.k || '') || !_seeking.has(nx)) return Promise.resolve(false);
+  return ccOpenLoc(c.k, gid, nx, _me(), ccl.substring(i + 1)).then(function(s) {
+    var o = null; try { o = s && JSON.parse(s); } catch (e) {}
+    if (!o || typeof o.la !== 'number' || typeof o.lo !== 'number') return false;
+    ccOnAction(nx, { g: gid, op: 'loc', la: o.la, lo: o.lo, ac: Number(o.ac) || 0, ts: Number(o.ts) || Date.now() });
+    return true;
+  });
+}
+
 function _others(g) { var me = _me(); return (g.members || []).filter(function(x) { return x !== me && NX_RE.test(x) && !isBlocked(x); }); }
 function _toAll(g, o) { _others(g).forEach(function(nx) { _send(nx, Object.assign({ g: g.id }, o)); }); }
 
@@ -100,9 +181,10 @@ export function ccStart(gid) {
   var g = _grp(gid);
   if (!g) return false;
   var c = _cc(g), now = Date.now();
-  c.me = now + CC_MS; delete c.inv; delete c.ask;
+  c.me = now + CC_MS; delete c.inv; delete c.ask; delete c.k; _myKey(c);
   _save();
-  _toAll(g, { op: 'inv', u: c.me });
+  _toAll(g, { op: 'inv', u: c.me, k: c.k });
+  _askLoc();
   console.log('[CC] Modo concierto encendido en ' + g.id + ' hasta ' + new Date(c.me).toISOString().substring(11, 16));
   _tick(); _emit({ g: g.id }); _emitG(g.id);
   return true;
@@ -112,10 +194,11 @@ export function ccAccept(gid) {
   var gs = _gs(), g = gs && gs.get(gid);
   if (!g || g.left || g.kicked) return false;
   var c = _cc(g), now = Date.now();
-  delete c.inv; delete c.ask;
-  c.me = now + CC_MS;
+  delete c.inv; delete c.ask; delete c.k;
+  c.me = now + CC_MS; _myKey(c);
   _save();
-  _toAll(g, { op: 'on', u: c.me });
+  _toAll(g, { op: 'on', u: c.me, k: c.k });
+  _askLoc();
   console.log('[CC] Entré al modo concierto de ' + g.id);
   _tick(); _emit({ g: g.id }); _emitG(g.id);
   return true;
@@ -132,8 +215,8 @@ export function ccDecline(gid) {
 export function ccRenew(gid) {
   var g = _grp(gid);
   if (!g || !g.cc || !g.cc.me) return false;
-  g.cc.me = Date.now() + CC_MS; delete g.cc.ask;
-  _save(); _toAll(g, { op: 'on', u: g.cc.me }); _emit({ g: g.id }); _emitG(g.id);
+  g.cc.me = Date.now() + CC_MS; delete g.cc.ask; _myKey(g.cc);
+  _save(); _toAll(g, { op: 'on', u: g.cc.me, k: g.cc.k }); _emit({ g: g.id }); _emitG(g.id);
   console.log('[CC] Modo concierto de ' + g.id + ' renovado');
   return true;
 }
@@ -141,7 +224,7 @@ export function ccRenew(gid) {
 export function ccLeave(gid, why) {
   var gs = _gs(), g = gs && gs.get(gid);
   if (!g || !g.cc || !g.cc.me) return false;
-  g.cc.me = 0; delete g.cc.ask;
+  g.cc.me = 0; delete g.cc.ask; delete g.cc.k;
   _save();
   if (!g.left) _toAll(g, { op: 'off' });
   _endAll(g.id);
@@ -157,7 +240,7 @@ export function ccSeek(nx, gid) {
   if (!gid || ccMembersOn(gid).indexOf(nx) < 0 || !ccOn(gid)) return null;
   var until = Date.now() + SEEK_MS;
   _seeking.set(nx, { g: gid, until: until });
-  _send(nx, { g: gid, op: 'seek', u: until });
+  _markFor(gid, nx, until).then(function(m) { _send(nx, m ? { g: gid, op: 'seek', u: until, m: m } : { g: gid, op: 'seek', u: until }, m); });
   console.log('[CC] Busco a ' + nx + ' (grupo ' + gid + ')');
   _tick(); _emit({ g: gid, seek: nx });
   return { g: gid, until: until };
@@ -168,7 +251,7 @@ export function ccUnseek(nx, found) {
   var s = _seeking.get(nx);
   if (!s) return false;
   _seeking.delete(nx); locForget(nx);
-  _send(nx, { g: s.g, op: 'unseek', f: found ? 1 : 0 });
+  _markFor(s.g, nx, 0).then(function(m) { _send(nx, m ? { g: s.g, op: 'unseek', f: found ? 1 : 0, m: m } : { g: s.g, op: 'unseek', f: found ? 1 : 0 }, m); });
   console.log('[CC] Dejo de buscar a ' + nx + (found ? ' (encontrado)' : ''));
   _tick(); _emit({ g: s.g, unseek: nx });
   return true;
@@ -203,13 +286,14 @@ export function ccOnAction(sender, act) {
   var c = _cc(g), now = Date.now(), op = act.op;
   if (op === 'inv' || op === 'on') {
     c.mem[nx] = _cap(act.u, now);
+    if (B64K.test(act.k || '')) { c.mk = c.mk || {}; c.mk[nx] = act.k; }
     if (op === 'inv' && !(c.me > now)) { c.inv = { by: nx, at: now }; console.log('[CC] Invitación al modo concierto de ' + gid + ' de ' + nx); }
-    else if (c.me > now && !act.r) _send(nx, { g: gid, op: 'on', u: c.me, r: 1 }); // ya estoy: que sepa hasta cuándo
+    else if (c.me > now && !act.r) _send(nx, { g: gid, op: 'on', u: c.me, r: 1, k: _myKey(c) }); // ya estoy: que sepa hasta cuándo
     _save(); _emit({ g: gid, inv: op === 'inv' ? nx : '' }); _emitG(gid);
     return;
   }
   if (op === 'off') {
-    c.mem[nx] = 0; _save();
+    c.mem[nx] = 0; if (c.mk) delete c.mk[nx]; _save();
     if (_sought.has(nx)) { _sought.delete(nx); _geoCheck(); }
     if (_seeking.has(nx)) { _seeking.delete(nx); locForget(nx); }
     _emit({ g: gid, off: nx }); _emitG(gid);
@@ -223,10 +307,12 @@ export function ccOnAction(sender, act) {
     _sought.set(nx, { g: gid, until: until });
     console.log('[CC] ' + nx + ' me está buscando (grupo ' + gid + ')');
     _locAt.delete(nx); _geoCheck(); _tick();
+    _nativeMark(nx, act.m); // el nativo la guarda: si la app se duerme, él sigue mandando la ubicación
     _emit({ g: gid, sought: nx, isNew: !was });
     return;
   }
   if (op === 'unseek') {
+    _nativeMark(nx, act.m);
     if (!_sought.delete(nx)) return;
     _locAt.delete(nx); _geoCheck();
     _emit({ g: gid, sought: nx, end: 1, found: !!act.f });
@@ -249,7 +335,9 @@ function _flushEarly() {
 
 // ─── mi ubicación mientras me buscan (solo entonces; se para al terminar la última búsqueda) ───
 var _geoImpl = null; // geoWatch de find_ui.js (lo registra al cargar: evita el ciclo de módulos)
-export function ccSetGeo(fn) { _geoImpl = fn; }
+var _geoAsk = null; // geoAsk de find_ui.js: pide el permiso de ubicación «mientras se usa» al ENTRAR al modo (opción B del dueño)
+export function ccSetGeo(fn, ask) { _geoImpl = fn; if (ask) _geoAsk = ask; }
+function _askLoc() { if (_geoAsk) { try { Promise.resolve(_geoAsk()).then(_nativeSync, _nativeSync); } catch (e) {} } }
 function _geoCheck() {
   var need = ccSoughtBy().length > 0;
   if (need && !_geo && _geoImpl) {
@@ -286,14 +374,15 @@ function _tick() {
 
 export function installConcierto() {
   if (typeof window === 'undefined' || window.__nexoCC) return;
-  window.__nexoCC = { tick: _tick, sought: ccSoughtBy, seeking: function() { return Array.from(_seeking.keys()); } }; // gancho de pruebas
+  window.__nexoCC = { tick: _tick, sought: ccSoughtBy, seeking: function() { return Array.from(_seeking.keys()); }, native: ccNativeModes }; // gancho de pruebas
+  window.__nexoCCLoc = ccNativeLoc; // la ubicación del nativo del buscado (net_link._deliver, ble_receive): sin ciclo de módulos
   window.addEventListener('nexo:groups', function(e) {
     if (e && e.detail && e.detail.cc) return; // el aviso es nuestro
     _flushEarly();
     var id = e && e.detail && e.detail.id, gs = _gs(), g = id && gs && gs.get(id);
     if (g && (g.left || g.kicked) && g.cc && g.cc.me) { g.cc.me = 0; _endAll(g.id); _save(); _emit({ g: g.id, off: 1 }); } // salí del grupo: fuera del modo
   });
-  var start = function() { _flushEarly(); _tick(); };
+  var start = function() { _flushEarly(); _tick(); _nativeSync(); };
   var gs = _gs();
   if (gs && gs.ready && gs.ready.then) gs.ready.then(start); else setTimeout(start, 1500);
 }

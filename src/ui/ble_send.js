@@ -100,6 +100,8 @@ export const BLE_SEND_METHODS = {
     if (self._callVideoOut && self._callVideoOut.has(msgId)) env.cv = 1; // 3089: videollamada (el aviso nativo lo dice)
     // 3087: «colgar» del que llama: el id de su oferta por fuera, para que el nativo del otro deje de sonar con la app cerrada
     if (self._callEndOut && self._callEndOut.has(msgId)) env.ce = self._callEndOut.get(msgId);
+    // Concierto (nativo, propuesta A): la marca firmada de «te busco» por fuera, para el nativo del buscado con la app dormida
+    if (self._ccsOut && self._ccsOut.has(msgId)) env.cs = self._ccsOut.get(msgId);
     return env;
   },
 

@@ -139,11 +139,28 @@ const cc = (p) => p.win.bleInterface.groups;
   let foundB = false; B.win.addEventListener('nexo:cc', (e) => { if (e.detail && e.detail.found && e.detail.sought === id(A)) foundB = true; });
   const vibB = []; B.win.navigator.vibrate = (p) => { vibB.push(p); return true; };
   const notesB0 = nB.notifLog.length;
+  // nativo (propuesta A): la marca firmada sale POR FUERA del sobre (env.cs) y dentro del 'seek'
+  const envCs = []; { const bi = A.win.bleInterface, orig = bi._chatEnv; bi._chatEnv = function () { const e = orig.apply(this, arguments); if (e && e.cs) envCs.push(e.cs); return e; }; }
   click(A.win, rowOf(A, id(B))); await sleep(300);
   r.A_pantalla = !!$(A, '#nexo-find') && !$(A, '#nexo-cc-all');
   r.sin_hacer_sonar_ni_compartir = !$(A, '#nexo-find .find-ring') && !$(A, '#nexo-find .find-share');
   r.B_te_busca = await wait(() => /A te está buscando/.test(($(B, '#nexo-cc-sought') || {}).textContent || ''), 30);
   r.B_gps_encendido = await wait(() => gB.watches >= 1, 10);
+  { // ─── parte NATIVA (docs/MODO_CONCIERTO.md, propuesta A): claves repartidas, marca firmada y ubicación del nativo ───
+    const crypto = require('crypto');
+    const kA = cc(A).get(gid).cc.k, kB = cc(B).get(gid).cc.k;
+    const mac = (k, g, f, t, u) => crypto.createHmac('sha256', Buffer.from(k, 'base64')).update('nexo-cc-seek|' + g + '|' + f + '|' + t + '|' + u).digest().subarray(0, 12).toString('base64');
+    const seal = (k, g, f, t, txt) => { const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', Buffer.from(k, 'base64'), iv); c.setAAD(Buffer.from('NEXO-CC|' + g + '|' + f + '|' + t)); return Buffer.concat([iv, c.update(txt), c.final(), c.getAuthTag()]).toString('base64'); };
+    const modeOf = (n, g) => ((n.ccModes && n.ccModes.modes) || []).find((m) => m.g === g);
+    r.nativo_claves = await wait(() => { const ma = modeOf(nA, gid), mb = modeOf(nB, gid); return !!(kA && kB && kA !== kB && ma && mb && ma.k === kA && mb.k === kB &&
+      ma.mem.some((x) => x.nx === id(B) && x.k === kB) && mb.mem.some((x) => x.nx === id(A) && x.k === kA)); }, 10);
+    const okMark = (cs) => { const p = String(cs || '').split('.'); return p.length === 3 && p[0] === gid && p[2] === mac(kA, gid, id(A), id(B), p[1]); };
+    r.nativo_marca_por_fuera = envCs.some(okMark);
+    r.nativo_marca_al_nativo_de_B = await wait(() => (nB.ccMarks || []).some((m) => m.from === id(A) && okMark(m.cs) && m.cs.split('.')[1] !== '0'), 10);
+    const loc = JSON.stringify({ la: 19.4, lo: -99.1, ac: 9, ts: Date.now() });
+    r.nativo_ubicacion_abre = (await A.win.__nexoCCLoc(id(B), gid + '.' + seal(kA, gid, id(B), id(A), loc))) === true;
+    r.nativo_ubicacion_ajena_no = (await A.win.__nexoCCLoc(id(B), gid + '.' + seal(kB, gid, id(B), id(A), loc))) === false;
+  }
   r.A_recibe_ubicacion = await wait(() => gA.watches >= 1, 30); // A solo enciende su GPS (para la distancia) cuando llega la ubicación de B
   const lvl = () => { const e = $(A, '#nexo-find .find-level'); return e ? e.dataset.color : ''; };
   r.amarillo_sigue_color = await wait(() => lvl() === 'yellow' && /sigue el color/.test(($(A, '#nexo-find .find-geo') || {}).textContent || ''), 15);
@@ -172,6 +189,7 @@ const cc = (p) => p.win.bleInterface.groups;
   r.B_aviso_se_va = await wait(() => !$(B, '#nexo-cc-sought'), 30);
   r.B_gps_apagado = await wait(() => gB.cleared >= 1, 10);
   r.A_olvida_ubicacion = !A.win.__nexoCC.seeking().length;
+  r.nativo_fin_al_nativo_de_B = await wait(() => (nB.ccMarks || []).some((m) => m.from === id(A) && /^gr[0-9a-z]{8}\.0\./.test(m.cs || '')), 10);
   r.B_sabe_que_lo_encontro = foundB; // y le sale «A te encontró 🎉»
   await closeChat(A);
 

@@ -156,6 +156,14 @@ export const BLE_RECEIVE_METHODS = {
     // diciendo ser otro (el servidor Bluetooth acepta escrituras de cualquiera): se mostraba como suyo, sonaban llamadas
     // falsas y la voz salía cifrada con una clave del intruso. Desde la 2702 todo lo de un contacto va cifrado: lo que
     // dice ser de un contacto (o de alguien cuya clave tenemos) y no lo está, se descarta
+    // Concierto (nativo, propuesta A): la ubicación que manda el NATIVO del buscado con su app dormida; la abre concierto.ccNativeLoc
+    // (cifrada con MI clave del modo: si no cuadra, no pasa nada). No es un mensaje: no sigue.
+    if (raw.length < 700 && raw.indexOf('"type":"ccl"') >= 0) {
+      var pl = null;
+      try { pl = JSON.parse(raw); } catch (e) {}
+      if (pl && pl.type === 'ccl' && _normId(pl.to) === _normId(self.localNexoId) && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(pl.from, pl.ccl); } catch (e) {} }
+      if (pl && pl.type === 'ccl') return Promise.resolve(null);
+    }
     if (raw.indexOf('"type":"chat"') >= 0 && raw.indexOf('E1:') < 0 && raw.indexOf('E2:') < 0) {
       var pc = null;
       try { pc = JSON.parse(raw); } catch (e) {}

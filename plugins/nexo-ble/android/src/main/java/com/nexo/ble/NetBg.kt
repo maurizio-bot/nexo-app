@@ -80,6 +80,9 @@ class NetBg(
     class ListenPlan(val listen: List<Int>, val park: List<Int>)
 
     companion object {
+        /** Concierto (nativo, propuesta A): quien atiende la marca `cs` de «te busco» que llega por internet (ConciertoNative). */
+        @Volatile var ccHook: ((String, String) -> Unit)? = null
+        private val CS_RE = Regex("^gr[0-9a-z]{8}\\.\\d{1,15}\\.[A-Za-z0-9+/]{16}$")
         /** Fase 1b (29-11): dónde digo que leo: con datos móviles, solo los que escucho de verdad; con Wi-Fi (o sin saber cuáles), todos. */
         fun myReadsOf(cell: Boolean, all: List<String>, listening: List<String>): List<String> =
             if (cell && listening.isNotEmpty()) listening.filter { it in all }.take(RelayPolicy.LECTURAS_MAX) else all
@@ -792,6 +795,7 @@ class NetBg(
             if (outbox.size() > 0) NetOutbox.receiptOf(part.optString("p"))?.let { mid ->
                 if (outbox.confirmed(c.nx, mid)) { log("Bandeja de salida: $mid confirmado por ${c.nx} (✓✓)"); outboxChanged() }
             }
+            part.optString("cs").takeIf { CS_RE.matches(it) }?.let { cs -> ccHook?.let { h -> try { h(c.nx, cs) } catch (e: Throwable) {} } }
             val n = part.optString("n")
             val ce = part.optString("ce")
             if (BgInbox.CALL_ID.matches(ce)) onCallEnd(c.nx, ce)
@@ -854,6 +858,12 @@ class NetBg(
             val body = JSONObject().put("t", System.currentTimeMillis()).put("w", 0).put("h", 1).put("r", 1).put("lr", JSONArray(myReads())) // fase 1: dónde leo
             if (publishSealed(c, body, 600L, baja = true)) log("Internet en segundo plano: saludo de ${c.nx} contestado (su app no hace falta despierta)")
         } catch (e: Exception) { log("Internet en segundo plano: no se pudo contestar el saludo ($e)") }
+    }
+
+    /** Concierto: la ubicación cifrada (con la clave del modo del que busca) para nx por los relés. false = no es contacto o sin relé. */
+    fun sendCcLoc(nx: String, ccl: String): Boolean {
+        val c = contacts.firstOrNull { it.nx == nx.lowercase() } ?: return false
+        return try { publishSealed(c, JSONObject().put("t", System.currentTimeMillis()).put("w", 0).put("ccl", ccl), 120L) } catch (e: Exception) { false }
     }
 
     // Sella `body` para la pareja y lo sube a los relés abiertos (misma etiqueta y sobre que NetLink.send). false si no hay relé abierto.

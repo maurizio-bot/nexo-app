@@ -11,4 +11,10 @@
     <!-- Ningún servicio es de tipo ubicación (BleService = connectedDevice|microphone): si quedara, Play pediría declarar un servicio de
          ubicación con vídeo (PLAY_FICHA/PERMISOS_Y_SERVICIOS.md §1). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove" />
+    <!-- Modo concierto (02-12): la versión de prueba ya declara BleService con «location» (el nativo manda la ubicación a quien te busca
+         con la app dormida). La de TIENDA no, hasta después de la prueba cerrada del 10-12 (dueño: entra en la actualización siguiente,
+         con la declaración y el vídeo en Play): aquí se deja el tipo de siempre. Sin él, el servicio sigue igual y el GPS solo con la app. -->
+    <application>
+        <service android:name="com.nexo.ble.BleService" android:foregroundServiceType="connectedDevice|microphone" tools:replace="android:foregroundServiceType" />
+    </application>
 </manifest>
