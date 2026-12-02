@@ -23,6 +23,8 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
    y **llamada que cambia de camino**: E1 (medir), E2 (aviso entre los dos) y lo principal de E3 (preparar en intermedio, cambiar en
    malo; 01-12) HECHOS; falta el gemelo Kotlin (app dormida), el mando entero a `elegir()` y E4 (llamada). `CAMBIO_CAMINOS_PLAN.md`.
+1b. **AUDITORÍA DE CAMINOS (dueño 01-12, pendiente grande, sin empezar):** revisar parte por parte toda conexión, reconexión y cambio
+   de camino para que sea instantáneo y sin errores; por fases F0–F5 cuando haya menos carga: `docs/AUDITORIA_CAMINOS.md`.
 2. **App dormida o muerta por el sistema** (#87): Bluetooth entero en el nativo (fase 2, pasos 1–5, APK 3190) y «vuelve sola»
    (3189/3192): EN VIGILANCIA. 01-12: el vivo Y quedaba fuera de la red con «reconectar automáticamente» apagado (ajuste del teléfono).
 3. **Internet prestado y Jump**: el puente elige relé por puntos (01-12); FALTA preferir Jump BT→puente→Wi-Fi local cuando el otro
