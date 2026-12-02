@@ -40,7 +40,7 @@ async function boot(flag) {
   r.defecto_sin_pregunta = !w.document.getElementById('nexo-diag-ask') && w.__nexoAutoDiag.needsAsk() === false;
   // (2) 'ask' → Aceptar
   w = await boot('ask');
-  r.ask_pregunta = !!w.document.getElementById('nexo-diag-ask') && /Ayudar a mejorar Nexbeat/.test(w.document.getElementById('nexo-diag-ask').textContent);
+  r.ask_pregunta = !!w.document.getElementById('nexo-diag-ask') && /Ayúdanos a mejorar Nexbeat/.test(w.document.getElementById('nexo-diag-ask').textContent);
   r.ask_apagado_mientras = w.__nexoAutoDiag.enabled() === false && w.__nexoAutoDiag.report('zombi', 'prueba') === 'apagado';
   w.document.getElementById('nexo-diag-ask-yes').click(); await sleep(300);
   r.aceptar_enciende = w.__nexoAutoDiag.enabled() === true && w.localStorage.getItem('nexo_autodiag') === '1' && !w.document.getElementById('nexo-diag-ask');
