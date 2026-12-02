@@ -15,6 +15,7 @@ import { vaultSyncTombs } from '../vault/vault_manager.js';
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
 var DAY = 86400000, SESSION_MS = 120000, IDS_PER_PKT = 150, MAX_FPS = 1500, MAX_RESEND = 100, CAP_NEAR = 1900;
+var SYNC_RESEND_MS = 120000; // 02-12: lo reenviado por la sincronía no se repite en 2 min (otra vuelta antes de que llegue)
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
 
 function _fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
@@ -189,10 +190,17 @@ export const ackSync = {
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(x.id)) return;
         send.push(x);
       });
-      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp]) { want++; self._syncWantFp(fp, d); } });
+      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
     });
+    // 02-12 (diag. S23↔S24 3204 21:36–21:40: las dos apps abren el chat y la sincronía corre 3 veces en 3 s; por internet lo reenviado
+    // aún no había llegado y cada vuelta lo mandaba OTRA vez y el cuadre contaba la pérdida otra vez, 12+9+7 por 13 reales; ráfaga
+    // que ayuda a que un relé nos castigue): lo que la sincronía ya reenvió a este contacto hace < 2 min no se reenvía ni se cuenta
+    var now = Date.now(), recent = self._syncResent || (self._syncResent = new Map());
+    recent.forEach(function(t, k) { if (now - t > SYNC_RESEND_MS) recent.delete(k); });
+    send = send.filter(function(x) { return !recent.has(nx + '|' + x.id); });
     send.sort(function(a, b) { return a.ts - b.ts; });
     send = send.slice(0, MAX_RESEND);
+    send.forEach(function(x) { recent.set(nx + '|' + x.id, now); });
     console.log('[SYNC] ' + nx + ': ' + dayList.length + ' día(s) distintos; le reenvío ' + send.length + ' mío(s) que le faltan; me faltan ' + want + ' suyo(s)');
     // Diagnóstico de transporte (01-12, diag_cuadre.js): lo mío que tenía ✓✓ y el otro ya no tiene es una PÉRDIDA comprobada
     try {

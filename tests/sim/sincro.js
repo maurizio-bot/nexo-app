@@ -93,11 +93,15 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const sd = () => (air.A || []).concat(air.B || []).filter((c) => /"t":"sd"/.test(c)).length;
   const sd0 = sd();
   const sync = () => { const bi = P.A.win.bleInterface; bi.ackSystem.sendSessionSync(bi._resolveDeviceIdForNexoId(idB), idB); };
-  sync();
+  // 02-12 (diag. S23↔S24 3204 21:40: las dos apps entran al chat a la vez y la sincronía corre dos veces en 1 s: reenviaba lo mismo dos
+  // veces y el cuadre contaba la pérdida doble, 12+9+7): los DOS lados piden a la vez
+  const syncB = () => { const bi = P.B.win.bleInterface; bi.ackSystem.sendSessionSync(bi._resolveDeviceIdForNexoId(idA), idA); };
+  sync(); syncB(); setTimeout(sync, 300); setTimeout(syncB, 350); setTimeout(sync, 700);
   r.B_recupera_A1_s = await waitFor(async () => (await has(P.B, idA, 'A1 se pierde en B')).length > 0, 30000);
   r.A_recupera_B1_s = await waitFor(async () => (await has(P.A, idB, 'B1 se pierde en A')).length > 0, 30000);
   await sleep(4000);
   r.paquetes_sd = sd() - sd0;
+  r.A_reenvios_sync = logs.filter((l) => /\[A\].*\[SYNC\].*le reenvío \d+/.test(l)).reduce((a, l) => a + Number(/le reenvío (\d+)/.exec(l)[1]), 0);
   r.A1_una_vez = (await has(P.B, idA, 'A1 se pierde en B')).length === 1;
   r.B1_una_vez = (await has(P.A, idB, 'B1 se pierde en A')).length === 1;
   const a1b = (await has(P.B, idA, 'A1 se pierde en B'))[0] || {};
@@ -111,6 +115,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   if (process.env.DBG) console.log(cA + '\n' + cBq);
   r.cuadre_A_perdido = /⚠/.test(cA) && /PERDIDOS comprobados 1 ⚠/.test(cA) && /salieron 3 · ✓✓ 3/.test(cA) && /llegaron 4/.test(cA);
   r.cuadre_B_perdido = /PERDIDOS comprobados 1 ⚠/.test(cBq);
+  r.faltaban_una_vez = /me faltaban 1 /.test(cA) && /me faltaban 1 /.test(cBq);
   r.sintoma_perdido = logs.some((l) => /\[A\].*\[AUTODIAG\] síntoma «perdido_recuperado»/.test(l)) || logs.some((l) => /\[A\].*\[CUADRE\] PÉRDIDA comprobada/.test(l));
   // (3) todo igual: solo el resumen
   const sd1 = sd(); sync(); await sleep(6000);
@@ -118,7 +123,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.pareja_con_clave && r.perdidas_hechas && r.B_recupera_A1_s != null && r.A_recupera_B1_s != null && r.A1_una_vez && r.B1_una_vez &&
     r.A1_hora_del_autor && r.A1_en_su_lugar && r.A2_borrado_no_vuelve && r.igual_sin_sd && r.paquetes_sd > 0 && !r.errores.length &&
-    r.cuadre_A_perdido && r.cuadre_B_perdido && r.sintoma_perdido;
+    r.cuadre_A_perdido && r.cuadre_B_perdido && r.sintoma_perdido && r.A_reenvios_sync === 1 && r.faltaban_una_vez;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SINCRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_sincro.txt'), logs.join('\n'));
