@@ -40,7 +40,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   ni un trozo de un mensaje, no probar por él los otros 40 (marcarlo malo un rato); (2) por qué «va por internet» acaba en «Contacto no
   disponible» con el destino en línea; (3) que la espera «otro envío avanza» tenga tope y no cuente envíos que no avanzan.
   CI 3208 (2a549fe) seguía compilando a las 16:05; aviso programado 16:49 para revisarlo (NOVEDADES al historial si sale verde).
-  Falta apuntar en el privado los diagnósticos del 02-12 (Motorola 12:43/13:30/15:59/16:02, S23 14:51/15:18, S24 15:59).
+  CI 3208 VERDE (salió 16:57). Falta apuntar en el privado los diagnósticos del 02-12 (Motorola 12:43/13:30/15:59/16:02, S23 14:51/15:18,
+  S24 15:59, S23 nx1e50c95d 16:47 con 3205: «perdido_recuperado» en bucle de 3 textos del 17-11 a nx1n36c283 = freno «ya tiene ✓✓»
+  + alarma de pérdida vieja + recuento repetido; los tres ya van arreglados en la 3208: 4d473c3, 6ca943b, 39dc07a).
 - **ÚLTIMO (02-12 tarde, sesión ccr-2f696de5): el CI 3206 se CANCELÓ con 8 pruebas en rojo.** Causa: el «texto largo ENTERO por
   Bluetooth» (9a3b00d) → QUITADO (c52fd24); se rehará aparte y con la batería completa (pendiente). `btcopias.js` fallaba por la
   PRUEBA, no por la app (falla igual en 563a55d): medía mientras lo del emparejado aún se reintentaba; ahora espera al contacto, a
