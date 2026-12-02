@@ -708,12 +708,14 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 #ble-inv-whatsapp, #ble-inv-tiktok, #ble-inv-more, #ble-addid-btn { box-sizing: border-box; min-height: 43px; font-size: 14px !important; border-radius: 14px !important; }
 /* 24-11 (dueño): el símbolo del camino (Wi-Fi, Bluetooth, internet, Jump, internet prestado) entre la foto y el nombre; sin «En línea» */
 #chat-via-ico { position: absolute; left: 60px; top: 50%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; color: var(--nx-cyan); }
-#chat-via-ico { transition: opacity 0.5s ease; cursor: pointer; min-width: 36px; height: 36px; margin-left: -8px; }
+#chat-via-ico { transition: opacity 0.5s ease; cursor: pointer; min-width: 36px; height: 36px; margin-left: 0; }
+/* 02-12 (dueño, tablet): el símbolo tapaba el borde de la foto: se separa (la foto acaba en 56 px; el símbolo dibuja desde ~72) */
+#chat-via-ico { left: 62px; }
 #chat-via-ico.via-fade { opacity: 0; }
 #chat-via-ico .via-ico svg { width: 17px; height: 17px; display: block; }
 #chat-via-ico .via-ico svg[viewBox="0 0 30 24"] { width: 21px; }
-#chat-header.has-via #chat-contact-info { padding-left: 86px !important; }
-@media (max-width: 340px) { #chat-via-ico { left: 54px; } #chat-header.has-via #chat-contact-info { padding-left: 80px !important; } }
+#chat-header.has-via #chat-contact-info { padding-left: 100px !important; }
+@media (max-width: 340px) { #chat-via-ico { left: 58px; } #chat-header.has-via #chat-contact-info { padding-left: 94px !important; } }
 
 /* 26-11: botón de Estados en la cabecera (la casilla «group» de la cuadrícula estaba libre); puntito cuando hay estados sin ver */
 
@@ -845,11 +847,13 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
    negra, iconos oscuros. Lo que es IMAGEN o lleva color propio se vuelve a invertir para que se vea como siempre: fotos, vídeos (también
    la videollamada), lienzos, stickers, avatares con foto (fondo con url en línea), el emoji grande y TUS burbujas (su degradado y su
    letra blanca); y dentro de lo que ya se volvió a invertir, sus imágenes no se tocan otra vez. En el html el filtro no rompe lo fijo
-   (position: fixed): la raíz es la excepción de la norma. */
-html { transition: filter 0.5s ease; }
-html.nx-sol { filter: invert(1) hue-rotate(180deg); }
+   (position: fixed): la raíz es la excepción de la norma. Los FONDOS que eligió el usuario (02-12: el modo sol nunca quita lo que él
+   eligió) no se re-invierten aquí: wallpaper.js los pinta ya preparados (aclarados y pre-invertidos), por eso :not([data-nexo-wp]). */
+/* 02-12 (dueño): entra AL INSTANTE (sin transición: al salir al sol no hay que esperar) y en GRIS CLARO (~#E8E8E8) en vez de blanco
+   puro: deslumbra menos y en AMOLED gasta algo menos (brightness 0.91 baja el blanco a 232; el negro de la letra no cambia) */
+html.nx-sol { filter: invert(1) hue-rotate(180deg) brightness(0.91); }
 html.nx-sol img, html.nx-sol video, html.nx-sol canvas, html.nx-sol picture, html.nx-sol .msg-sticker, html.nx-sol .emoji-jumbo,
-html.nx-sol [style*="url("], html.nx-sol .message.own, html.nx-sol .nx-btn-p,
+html.nx-sol [style*="url("]:not([data-nexo-wp]), html.nx-sol .message.own, html.nx-sol .nx-btn-p,
 /* los botones y marcas con el degradado de la marca (con su letra blanca) se ven como siempre */
 html.nx-sol .send-btn, html.nx-sol #ble-fab-btn, html.nx-sol .ble-unread-badge, html.nx-sol .nx-btn-primary, html.nx-sol .ble-btn-add-small,
 html.nx-sol .ble-btn-scan-round, html.nx-sol #ble-addid-btn, html.nx-sol #nexo-group-create, html.nx-sol #nexo-share-send, html.nx-sol .fw-send { filter: invert(1) hue-rotate(180deg); }
