@@ -26,6 +26,18 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   (`ccr-cb31a335-ah1kog`: tienda A4, sincronía, damus, Bluetooth lento · `ccr-3dbf12de-6rv13o`: modo sol parcial, bloque de cristal,
   diag. por cambio de camino, E3 dormida paso 1) + `appName` Nexbeat de NEXOCHAT. La sesión nueva empieza DESDE ESTA RAMA (las otras
   dos quedan viejas). **Dueño 02-12: NO SUBIR nada a NEXOCHAT** hasta tener lo de abajo y su OK. Orden pedido: de lo más leve a lo más pesado.
+  **PEDIDO DEL DUEÑO 02-12 ~04:30 (manda sobre el orden de abajo): la SIGUIENTE APK lleva TODO: todos los errores corregidos, la parte
+  Bluetooth terminada (el 5 de abajo + «sincronía sin firma válida» + JUMP «ACK timeout»), modo sol terminado (el 6 + burbujas propias)
+  y el MODO CONCIERTO (`docs/MODO_CONCIERTO.md`, diseño cerrado: leerlo entero). Orden a criterio de Claude, lo más seguro primero
+  (sugerido: BT 5 → modo sol → concierto JS → concierto nativo/GPS). Al terminar: revisión previa COMPLETA (`prepush.js`), subir a
+  NEXOCHAT, esperar el CI: verde → seguir con otros pendientes; rojo → corregir y volver a subir. Es trabajo de varias sesiones:
+  cada una deja su TRASPASO aquí y sigue en ESTA rama. OJO concierto: la ubicación con la app cerrada necesita el servicio con tipo
+  `location` (`FOREGROUND_SERVICE_LOCATION`), que la versión de TIENDA quitó (DECISIÓN 6/A4) y la ruta dice que el concierto NO entra
+  en la prueba cerrada → en la APK de GitHub sí; en la de tienda, apagado (`isStoreBuild()`). Decirle al dueño este choque.
+  **Deslizar para responder «roto» (dueño 02-12, en la 3205): NO se reproduce** en Chromium con toques reales (recibido, propio,
+  bloque, chat largo: sale la barra; prueba en el scratchpad, se pierde con el contenedor; copia de `bloquecristal.js` con
+  `Input.dispatchTouchEvent` de CDP). El código del gesto no cambió 3203→3205. Se le preguntó: qué teléfono, qué pasa exactamente,
+  chat de dos o grupo, tipo de mensaje y si estaba en modo sol. Esperar su respuesta antes de tocar.
   HECHO (con [skip ci]): (1) sincronía: pérdidas VIEJAS (> 48 h, `LOST_RECENT_MS` en `ble_sync.js`) se recuperan sin síntoma ni
   diagnóstico; el cuadre las cuenta como «viejos recuperados» (prueba `sincro.js`). (2) relés sin red en el teléfono (`_offlineNow`):
   no se reintentan cada 15 s (cada 2 min de seguridad, `OFFLINE_RETRY_MS`; al volver la red, ya) (prueba `internetlisto.js`, intentos 0).
