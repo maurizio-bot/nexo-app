@@ -326,6 +326,9 @@ async function _appendMessageNow(cid, message) {
   // reenviarse pero no se dibuja (antes se perdía la marca al guardar y al reabrir el chat salía como texto)
   if (message.hidden) normalized.hidden = true;
   var existingIdx = messages.findIndex(function(m) { return m.msgId === normalized.msgId; });
+  // 02-12 (diag. S23↔S24 3204: textos viejos que la sincronía reenviaba y que el S24 recibía pero no guardaba): un recibido de hace
+  // más de un día se apunta al guardarse, para ver en el diagnóstico si llega aquí y con qué resultado
+  try { var mTs = /^msg_?(\d{13})/.exec(msgId); if (!normalized._own && mTs && Date.now() - Number(mTs[1]) > 86400000) console.log('[SYNC] guardo un texto viejo de ' + cid + ' (' + msgId + '): ' + (existingIdx >= 0 ? 'ya estaba' : 'nuevo') + ', total ' + messages.length); } catch (eL) {} // i18n-ok: registro
   var existing = existingIdx >= 0 ? messages[existingIdx] : null;
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {

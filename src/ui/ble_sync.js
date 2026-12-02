@@ -15,7 +15,10 @@ import { vaultSyncTombs } from '../vault/vault_manager.js';
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
 var DAY = 86400000, SESSION_MS = 120000, IDS_PER_PKT = 150, MAX_FPS = 1500, MAX_RESEND = 100, CAP_NEAR = 1900;
-var SYNC_RESEND_MS = 120000; // 02-12: lo reenviado por la sincronía no se repite en 2 min (otra vuelta antes de que llegue)
+// 02-12: lo reenviado por la sincronía no se repite en 6 h. Diag. S23↔S24 3204 (21:36, 21:40, 22:23): los mismos 12 textos viejos
+// se reenviaban en cada vuelta porque el otro los recibía pero no le quedaban guardados; cada vuelta era una tanda de avisos sin nada
+// nuevo en el chat. El reenvío de lo que va de camino lo hace la entrega normal, no esto.
+var SYNC_RESEND_MS = 6 * 3600000;
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
 
 function _fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
