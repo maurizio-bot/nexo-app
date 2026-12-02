@@ -53,7 +53,7 @@ function _styles() {
   var s = document.createElement('style'); s.id = 'nx-pista-styles';
   s.textContent = [
     '#nx-pista{position:fixed;left:14px;right:14px;top:calc(68px + env(safe-area-inset-top,0px));z-index:2147483646;max-width:440px;margin:0 auto;',
-    'display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(0,200,255,.96),rgba(168,85,247,.96));',
+    'pointer-events:none;display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:16px;background:linear-gradient(135deg,rgba(0,200,255,.96),rgba(168,85,247,.96));',
     'color:#fff;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.45);animation:nxPistaIn .35s ease both;}',
     '#nx-pista .pi{font-size:20px;line-height:1.1;flex-shrink:0;}',
     '#nx-pista .pc{font-size:12px;opacity:.8;display:block;margin-top:4px;}',
@@ -82,7 +82,8 @@ function _show(id, icono, texto) {
   document.body.appendChild(d);
   _cur = d; _last = _now();
   _set(PRE + id, '1');
-  // el toque que la cierra no se come: el gesto que se está enseñando sigue funcionando
+  // el toque que la cierra no se come: el gesto que se está enseñando sigue funcionando (CI 3203: la burbuja tapaba la cabecera y
+  // se tragaba el toque de la ✕ de la búsqueda o del nombre → pointer-events:none, el toque pasa a lo de abajo y la cierra igual)
   setTimeout(function() { if (_cur === d) { document.addEventListener('pointerdown', _hide, true); document.addEventListener('touchstart', _hide, true); } }, 400);
   _curT = setTimeout(_hide, SHOW_MS);
   console.log('[PISTA] ' + id);

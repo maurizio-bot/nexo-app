@@ -48,7 +48,7 @@ export function _setupBackButton() {
         if (!bi || !/^nx[0-9a-z]{8}$/.test(nx) || !bi.ackSystem || typeof bi.ackSystem.sendSessionSync !== 'function') return;
         var last = (window.__nxOpenSync = window.__nxOpenSync || {});
         if (Date.now() - (last[nx] || 0) < 60000) return;
-        var dev = typeof bi._resolveDeviceIdForNexoId === 'function' ? bi._resolveDeviceIdForNexoId(nx) : null;
+        var dev = _syncDev(bi, nx);
         if (!dev) return;
         last[nx] = Date.now();
         bi.ackSystem.sendSessionSync(dev, nx);
@@ -266,6 +266,17 @@ export function _setupSwipeBack() {
 
 // 3359 (dueño 27-11): «actualizar» el chat abierto: lo mío pendiente sale ya, se pide al otro lo que me falte (sincronía de sesión,
 // por el camino que haya) y a los relés lo reciente. La sincronía completa por tramos (archivos, grupos) es el punto 0 del plan.
+// CI 3203 (btonoff B2): la sincronía S1 al entrar al chat o al deslizar abajo se pedía a lo que diera el resolvedor, que sin camino
+// listo devuelve la dirección Bluetooth GUARDADA del contacto: con el Bluetooth apagado se escribía por él (y sin enlace no llega a
+// nadie). El pedido de sincronía es de control y no se guarda para reintentar: solo sale por un camino que de verdad llega AHORA
+// (Wi-Fi, internet o un enlace Bluetooth listo); si no hay, no se manda y la sincronía corre al conectar (ble_link_view/ble_keys).
+export function _syncDev(bi, nx) {
+  var dev = typeof bi._resolveDeviceIdForNexoId === 'function' ? bi._resolveDeviceIdForNexoId(nx) : null;
+  if (!dev) return null;
+  if (/^(lan|net|wd):/i.test(String(dev))) return dev;
+  if (typeof bi._btIsOff === 'function' && bi._btIsOff()) return null;
+  return typeof bi._bleReadyFor === 'function' && bi._bleReadyFor(nx) === dev ? dev : null;
+}
 export function _chatPullRefresh() {
   try {
     var bi = window.bleInterface, c = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact;
@@ -274,7 +285,7 @@ export function _chatPullRefresh() {
     try { if (typeof window.NEXO_toast === 'function') window.NEXO_toast(t('chat_pull_refresh', 'Actualizando el chat…')); } catch (e) {}
     if (!bi || !/^nx[0-9a-z]{8}$/.test(nx)) return;
     try { if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {}
-    try { var dev = typeof bi._resolveDeviceIdForNexoId === 'function' ? bi._resolveDeviceIdForNexoId(nx) : null; if (dev && bi.ackSystem && typeof bi.ackSystem.sendSessionSync === 'function') bi.ackSystem.sendSessionSync(dev, nx); } catch (e) {}
+    try { var dev = _syncDev(bi, nx); if (dev && bi.ackSystem && typeof bi.ackSystem.sendSessionSync === 'function') bi.ackSystem.sendSessionSync(dev, nx); } catch (e) {}
     try { if (bi.net && typeof bi.net.resync === 'function') bi.net.resync('deslizar abajo en el chat'); } catch (e) {}
     console.log('[MAIN] Chat actualizado al deslizar hacia abajo: ' + nx); // i18n-ok: registro
   } catch (e) {}
