@@ -4,7 +4,7 @@
 //  V2  el teléfono del desarrollador NO guarda los que llegan de una build anterior a la suya (sí la misma, una más nueva o sin número);
 //  V4  (01-12, plan de transporte §5) un síntoma que nombra a un contacto con build MÁS VIEJA que la mía no se manda (se anota
 //      aquí); con la misma build, sí.
-//  V5  (03-12) un «cambio_camino» de un contacto SIN versión conocida no se manda; con versión conocida (igual a la mía), sí.
+//  V5  (03-12) un «cambio_camino» o «perdido_recuperado» de un contacto SIN versión conocida no se manda; con versión conocida (igual a la mía), sí.
 //  V3  el lector del canal directo (tools/diag_reader.cjs) toma la última build de NOVEDADES.md y deja fuera las anteriores.
 // Uso: node diagviejo.js [dir_build]
 'use strict';
@@ -50,7 +50,11 @@ const { importSrc } = require('./srcmod');
   mem['nexo_autodiag_state'] = '{}';
   r.V5_sin_version = m.autoDiagReport('cambio_camino', 'nx10b6f4ac net→ninguno · ventana 414 s');
   r.V5_con_version = m.autoDiagReport('cambio_camino', 'nx0nuevo01 net→ninguno · ventana 45 s');
-  const v5 = r.V5_sin_version === 'contacto_sin_version' && r.V5_con_version !== 'contacto_sin_version' && r.V5_con_version !== 'contacto_viejo';
+  mem['nexo_autodiag_state'] = '{}';
+  r.V5_perdido_sin_version = m.autoDiagReport('perdido_recuperado', 'nx10b6f4ac 2 con ✓✓ que no tenía, camino internet');
+  r.V5_perdido_con_version = m.autoDiagReport('perdido_recuperado', 'nx0nuevo01 2 con ✓✓ que no tenía, camino internet');
+  const v5 = r.V5_sin_version === 'contacto_sin_version' && r.V5_con_version !== 'contacto_sin_version' && r.V5_con_version !== 'contacto_viejo' &&
+    r.V5_perdido_sin_version === 'contacto_sin_version' && !/^contacto_/.test(r.V5_perdido_con_version);
   // V3: lector del canal directo
   let v3 = false;
   try {

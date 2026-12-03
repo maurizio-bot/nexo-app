@@ -52,6 +52,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 09:50: también para la PRÓXIMA APK:** «perdido_recuperado» de un contacto sin versión conocida tampoco se manda
+  (diag. S24 09:26: Alex, build vieja; `autodiag.js`, prueba `diagviejo.js` V5).
 - **03-12 09:40: también para la PRÓXIMA APK:** `autodiag.js` `_salida` anonimiza con la misma condición que muestra la pregunta
   (`_defaultAsk`, no solo tienda), prueba `diaganon.js` A8.
 - **03-12 09:30 (sesión ccr-f93126e2): pendiente para la PRÓXIMA APK (sin subir, [skip ci]):** el diagnóstico automático

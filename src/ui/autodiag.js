@@ -129,7 +129,7 @@ export function autoDiagReport(kind, info) {
   // 03-12 (diag. automático 3211 del Motorola 09:16, Alex «net→ninguno», build nunca dicha, sin escribir hace 21 días): igual que el
   // «congelado» (02-12), un CAMBIO DE CAMINO de un contacto sin versión conocida casi siempre es una versión vieja que se fue: se
   // apunta aquí y no se manda (con versión conocida y no más vieja, sí)
-  if (mp && /^cambio_camino/.test(kind) && !diagPeerBuild(mp[1])) { console.log('[AUTODIAG] síntoma «' + kind + '» (' + info + '): sin versión conocida de ese contacto → no se manda'); return 'contacto_sin_version'; }
+  if (mp && /^(cambio_camino|perdido_recuperado)/.test(kind) && !diagPeerBuild(mp[1])) { console.log('[AUTODIAG] síntoma «' + kind + '» (' + info + '): sin versión conocida de ese contacto → no se manda'); return 'contacto_sin_version'; } // 03-12: también «perdido_recuperado» (diag. S24 09:26: Alex, sin versión desde el saludo de internet del 02-12 = build vieja; el reenvío ya lo arregla)
   var now = Date.now(), all = _state(), dev = autoDiagDevNx(), me = _me(), id = null;
   // 02-12 (dueño): los de CAMBIO DE CAMINO llevan su propio carril de límites (CAM_*): no gastan el cupo de los fallos ni al revés
   var cam = /^(par:)?cambio_camino/.test(kind), s = cam ? (all.cam = all.cam || {}) : all;
