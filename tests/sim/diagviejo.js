@@ -4,6 +4,7 @@
 //  V2  el teléfono del desarrollador NO guarda los que llegan de una build anterior a la suya (sí la misma, una más nueva o sin número);
 //  V4  (01-12, plan de transporte §5) un síntoma que nombra a un contacto con build MÁS VIEJA que la mía no se manda (se anota
 //      aquí); con la misma build, sí.
+//  V5  (03-12) un «cambio_camino» de un contacto SIN versión conocida no se manda; con versión conocida (igual a la mía), sí.
 //  V3  el lector del canal directo (tools/diag_reader.cjs) toma la última build de NOVEDADES.md y deja fuera las anteriores.
 // Uso: node diagviejo.js [dir_build]
 'use strict';
@@ -45,6 +46,11 @@ const { importSrc } = require('./srcmod');
   r.V4_contacto_viejo = m.autoDiagReport('zombi', 'nx0viejo01 enlace');
   r.V4_contacto_igual = m.autoDiagReport('zombi', 'nx0nuevo01 enlace');
   const v4 = r.V4_contacto_viejo === 'contacto_viejo' && r.V4_contacto_igual !== 'contacto_viejo';
+  // V5: cambio de camino de un contacto sin versión conocida
+  mem['nexo_autodiag_state'] = '{}';
+  r.V5_sin_version = m.autoDiagReport('cambio_camino', 'nx10b6f4ac net→ninguno · ventana 414 s');
+  r.V5_con_version = m.autoDiagReport('cambio_camino', 'nx0nuevo01 net→ninguno · ventana 45 s');
+  const v5 = r.V5_sin_version === 'contacto_sin_version' && r.V5_con_version !== 'contacto_sin_version' && r.V5_con_version !== 'contacto_viejo';
   // V3: lector del canal directo
   let v3 = false;
   try {
@@ -55,7 +61,7 @@ const { importSrc } = require('./srcmod');
     r.V3_quedan = rd.onlyLatest(list, r.V3_ultima).map((e) => e.build || '?');
     v3 = r.V3_ultima === 3109 && r.V3_quedan.join(',') === '3109,3110,?';
   } catch (e) { r.V3_error = String(e && e.message).slice(0, 120); }
-  r.resultado = v1 && v2 && v3 && v4 ? 'OK' : 'FALLO';
+  r.resultado = v1 && v2 && v3 && v4 && v5 ? 'OK' : 'FALLO';
   console.log('DIAGVIEJO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('DIAGVIEJO ' + JSON.stringify({ prueba: 'diagviejo', error: String(e && e.stack || e).slice(0, 500), resultado: 'FALLO' })); process.exit(1); });

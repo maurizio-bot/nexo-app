@@ -52,6 +52,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 09:30 (sesión ccr-f93126e2): pendiente para la PRÓXIMA APK (sin subir, [skip ci]):** el diagnóstico automático
+  «cambio_camino» ya no se manda si el contacto no dijo nunca su versión (`autodiag.js` → `contacto_sin_version`; prueba
+  `diagviejo.js` V5). Origen: diag. del Motorola 09:16, Alex «net→ninguno» (build ?, 21 días sin escribir) = ruido.
 - **PLAN DEL DOMINGO (tras el reinicio del límite; lo grande, dueño 03-12 «lo chico ahora, lo grande el domingo a las 2»):** en orden,
   decir el costo antes de cada uno:
   1. **M1c un solo escáner** (app + nativo; toca todas las búsquedas → batería completa una vez).
