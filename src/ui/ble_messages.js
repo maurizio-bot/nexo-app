@@ -467,6 +467,16 @@ const _BLE_MESSAGE_METHODS_BASE = {
           else txt = msg.content || msg.text || '';
           // 3209: un texto troceado no vuelve por un puente que no confirmó ni un trozo hace poco (BRIDGE_STALL_MS): espera ⏳ a
           // otro camino (lo corto sigue por el puente con su custodia). Antes salía cada uno ~8 s por el mismo puente muerto.
+          // 03-12 (diagnóstico de Roberto 09:03, 3211): lo mismo por un Bluetooth DIRECTO que el nativo ya soltó (_bleCongested, MTU 23 con
+          // Arzel): 30 textos de ~250 KB salían uno tras otro, ~10 s cada uno, y cada uno «se rinde, queda pendiente». Esperan otro camino.
+          var bleDeadNow = !relayDst && !/^(lan|net|wd)/i.test(String(deviceId)) && typeof self._bleCongested === 'function' && self._bleCongested(deviceId);
+          if (bleDeadNow && txt.length > 180) {
+            if (!run.deadSaid) { run.deadSaid = true; console.log('[BLEInterface] ' + nxKey + ': el Bluetooth directo quedó muerto: los textos largos esperan otro camino (no se prueban uno por uno por él)'); } // i18n-ok: registro
+            _vaultUpdateMessageStatus(nexoId, mid, 'pending');
+            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(mid, 'pending'); } catch (e8) {}
+            sendNext();
+            return;
+          }
           if (bridgeStalled && txt.length > 180) {
             if (!run.stallSaid) { run.stallSaid = true; console.log('[JUMP] ' + nxKey + ': el puente ' + rh.via + ' no confirmó hace poco: los textos largos esperan otro camino (no se prueban uno por uno por él)'); } // i18n-ok: registro
             _vaultUpdateMessageStatus(nexoId, mid, 'pending');

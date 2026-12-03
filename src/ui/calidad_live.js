@@ -382,6 +382,7 @@ CalidadLive.prototype.tick = function(now) {
     if (ble._linkView) ble._linkView.forEach(function(s, nx) {
       nx = _nid(nx);
       if (!s || s.state !== 'LISTO') return;
+      if (/^a:/.test(nx)) return; // 03-12: enlace de PASO anónimo del puente (aún sin NEXO ID): no es un contacto; al soltarlo «sin uso» salía «ble b→m (caído)»
       vistos[nx] = 1;
       var r = self.rssi.get(nx), sen = { rtt: typeof s.rttMs === 'number' ? s.rttMs : -1 };
       if (r && now - r.at < RSSI_VIGENTE_MS) { sen.rssi = r.media; sen.pend = r.pend; }
