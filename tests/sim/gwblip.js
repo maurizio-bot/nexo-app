@@ -5,6 +5,8 @@
 //  B2  si el relé de una sesión abierta se cae, el aviso al que pide lleva «reabre ya» (r:1);
 //  B3  una sesión pedida durante el corte no recibe «no»: se abre en cuanto vuelve su internet;
 //  B4  el que pide, con «reabre ya», reintenta en ~1 s (antes: la espera creciente del relé).
+//  B5  (AREAS 🔴3) el que PRESTA: con Bluetooth listo con quien le presta, «internet» con él no es otro camino (pasa por ese mismo
+//      Bluetooth): canReach falso; sí lo es si él dice que tiene internet propio o si el Bluetooth se cae.
 // Uso: node gwblip.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -47,7 +49,21 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const rr = c.net.relays.get('gw:nxbbbbbbbb');
   await sleep(1200);
   r.B4_reintenta_pronto = rr.retryAt - Date.now() < 1000 && rr.backoff === 2000 && ticks >= 1;
-  r.resultado = ['B1_espera', 'B1_corta_despues', 'B2_reabre_ya', 'B3_abre_al_volver', 'B4_reintenta_pronto'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  // B5: NetLink real del que presta
+  const { NetLink } = await importSrc('net/net_link.js');
+  const nl = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => [] }), X = 'nxbbbbbbbb';
+  nl.relays.set('wss://r', { open: true }); nl.peers.set(X, { up: true }); nl.pairs.set(X, {});
+  let est = null;
+  nl.ble = { _bleReadyFor: (nx) => (nx === X ? 'AA:BB' : null), calidad: { estDe: () => est } };
+  const b5 = { sin_prestar: nl.canReach(X) };
+  nl.gw.sess.set(X + '|s1', { from: X, open: true, dev: 'AA:BB' });
+  b5.prestando = nl.canReach(X);
+  est = { i: 'p' }; b5.prestado_dicho = nl.canReach(X);
+  est = { i: 'd' }; b5.con_datos_propios = nl.canReach(X);
+  est = null; nl.ble._bleReadyFor = () => null; b5.bt_caido = nl.canReach(X);
+  r.B5_dat = b5;
+  r.B5_no_es_otro_camino = b5.sin_prestar === true && b5.prestando === false && b5.prestado_dicho === false && b5.con_datos_propios === true && b5.bt_caido === true;
+  r.resultado = ['B1_espera', 'B1_corta_despues', 'B2_reabre_ya', 'B3_abre_al_volver', 'B4_reintenta_pronto', 'B5_no_es_otro_camino'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GWBLIP ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('GWBLIP ' + JSON.stringify({ prueba: 'gwblip', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });

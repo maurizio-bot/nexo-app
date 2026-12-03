@@ -277,6 +277,14 @@ export class NetLink {
     var nx = _nid(nexoId), p = this.peers.get(nx);
     // por el puente, un contacto con Bluetooth directo listo va por su Bluetooth (no «internet» por el Bluetooth de otro)
     if (this.gwOnly() && this.ble && typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(nx)) return false;
+    // 03-12 (AREAS 🔴3: con quien solo tiene internet prestado, Bluetooth antes que internet de doble salto): y al revés, si YO le
+    // presto internet por Bluetooth y ese Bluetooth está listo, su «internet» es ese mismo enlace (relé → yo → Bluetooth → él): va
+    // directo por Bluetooth y, si el Bluetooth se pone malo, internet no cuenta como alternativa (no lo es). Salvo que él diga que
+    // tiene internet propio (calidad: est.i Wi-Fi o datos).
+    if (this.gw && typeof this.gw.servingBt === 'function' && this.gw.servingBt(nx) && this.ble && typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(nx)) {
+      var est = null; try { est = this.ble.calidad && typeof this.ble.calidad.estDe === 'function' ? this.ble.calidad.estDe(nx) : null; } catch (e) {}
+      if (!est || (est.i !== 'w' && est.i !== 'd')) return false;
+    }
     return !!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx));
   }
   via(nexoId) { var p = this.peers.get(_nid(nexoId)); return p && p.torOk ? 'tor' : 'relés'; }
