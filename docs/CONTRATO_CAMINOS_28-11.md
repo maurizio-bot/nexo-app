@@ -505,10 +505,29 @@ que el camino esté `OCUPADO`; un relé limitando cuando hay otro suyo libre (se
 #### B.2.9 Lo que se deja fuera de este diseño (no se cierra ningún camino: queda anotado para después)
 - **Sumar caminos para un archivo** (aggregate): exige reanudación cruzada entre caminos ya madura; se revisa tras la fase 5.
 - **Voz/vídeo por Wi-Fi Direct y voz por puente**: WD hoy no tiene canal de flujo ni funciona sin la app; tras la fase 3 se mide.
-- **Wi-Fi Aware y hotspot local** (Nearby los usa): caminos futuros; requieren medir soporte en los teléfonos reales.
+- **Wi-Fi Aware y hotspot local**: YA NO quedan fuera; ver B.2.10 (dueño 03-12: se suman, no se espera a la demanda).
 - **Inundación en la malla con espera al azar** (bitchat/Meshtastic): el puente de NEXO es por rutas; con copias ≤ 2 basta hasta
   medir la multitud real (EDC). Si la prueba del vagón muestra rutas que caducan antes de usarse, se reconsidera.
 - **TTL de saltos según vecinos**: se queda `MAX_HOPS 8` fijo.
+
+#### B.2.10 Caminos nuevos (dueño 03-12-2026 ~01:00 México: «todos los caminos, no algunos»)
+PORQUÉ: el soporte en los teléfonos solo crece; esperar a la demanda deja a Nexbeat atrás. Medir el soporte sirve para saber a quién
+le funciona y diagnosticar, NO como condición para empezar. Cada uno entra en `docs/CALIDAD_CAMINOS.md` en nivel 0 y se mide igual.
+1. **Wi-Fi Aware (NAN)**: si LOS DOS lo tienen, tiene PRIORIDAD sobre Wi-Fi Direct y sobre Bluetooth para lo que se manda (textos,
+   llamadas, vídeo, archivos), porque es más rápido (100–250 Mbps vs 20–50 de WD). Bluetooth NO cambia: sigue para buscarse, mantenerse
+   enterados en reposo y como reserva (un enlace Wi-Fi abierto gasta más que uno BLE quieto). Si uno no lo tiene → Wi-Fi Direct, como hoy.
+   Mañas conocidas a medir: se apaga con el punto de acceso o sin ubicación; algunos chips aguantan 1–2 enlaces. iOS 26 lo abrió a las
+   apps (a confirmar): posible puente rápido Android↔iPhone. Primer paso: detección en el diagnóstico (FEATURE_WIFI_AWARE, disponible,
+   enlaces máximos).
+2. **Punto de acceso local de la app** (LocalOnlyHotspot): uno crea una red Wi-Fi solo para Nexbeat y el otro entra; reserva de
+   Wi-Fi Direct en los teléfonos donde WD falla (Quick Share lo usa igual).
+3. **Bluetooth clásico (RFCOMM)**: 2–3× BLE y lo tienen hasta los teléfonos viejos/baratos sin WD ni Aware; respaldo rápido para ellos.
+4. **Datos por satélite** (Pixel 9+, Galaxy S25+; WhatsApp ya lo usa con algunas compañías): declarar la app apta para redes
+   satelitales y mensajes ligeros sobre ellas. PENDIENTE averiguar si alguna compañía en México ya lo da.
+5. **Aparato externo (LoRa/Meshtastic)**: solo el HUECO en el diseño, sin programar (dueño 03-12: comunidad aún chica; se revisa si crece).
+6. **iPhone** (cuando haya versión): Bluetooth, la red propia de Apple (Multipeer/AWDL) y Wi-Fi Aware; dejar el diseño preparado.
+Descartados como camino de mensajes: **SMS** (dueño 03-12: no; Google Play solo deja enviarlos a la app de SMS principal), **NFC**
+(solo tocando; sirve para agregar contacto), **UWB** (mide distancia: va al modo concierto, `docs/MODO_CONCIERTO.md`), sonido.
 
 ### B.3 Anti-oscilación
 1. **Histéresis por camino** (A.4.5): bajar con 3 muestras malas, subir con 8 buenas (la del Wi-Fi de hoy, generalizada).
