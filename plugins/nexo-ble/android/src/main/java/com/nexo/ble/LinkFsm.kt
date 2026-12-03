@@ -258,7 +258,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             if (up.isEmpty()) continue
             if (!macNx.containsKey(m)) for (l in up) if (!l.ok && now - l.setupAt >= LinkConf.T_ANON_MS) { l.ok = true; l.okAt = now }
             if (p.lpId.isNotEmpty()) {
-                val due = p.lpAt + LinkConf.T_VERIFY_MS
+                val due = p.lpAt + verifyMs(up)
                 if (now < due) continue
                 val anyOk = up.any { it.ok }
                 when {
@@ -291,7 +291,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             val up = ls.filter { it.setUp }
             if (up.isEmpty()) continue
             if (!macNx.containsKey(m)) for (l in up) if (!l.ok) at(l.setupAt + LinkConf.T_ANON_MS)
-            if (p.lpId.isNotEmpty()) at(p.lpAt + LinkConf.T_VERIFY_MS)
+            if (p.lpId.isNotEmpty()) at(p.lpAt + verifyMs(up))
             else if (up.any { it.ok }) at(quietAt(p, dupOf(m)))
         }
         return w
@@ -429,6 +429,11 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         out.add(Action.Note(nx, mac, "identidad"))
         for (l in links.values) if (l.mac == mac && l.setUp) { l.ok = true; l.okAt = now }
     }
+
+    /** 03-12 (btcopias.js): con el MTU mínimo CONFIRMADO (23: 20 bytes por escritura) la respuesta al `lp` puede esperar detrás de un
+     *  mensaje entero en cada lado (~2 KB = ~115 escrituras, ~9 s): 6 s cortaba enlaces vivos a mitad de «Agregar». Con MTU desconocido
+     *  (0) o mayor, el plazo de siempre. */
+    private fun verifyMs(up: List<Link>): Long = if (up.any { it.mtu == LinkConf.MTU_MIN }) LinkConf.T_VERIFY_SLOW_MS else LinkConf.T_VERIFY_MS
 
     private fun sendLp(mac: String, p: Peer, now: Long) {
         lpN++

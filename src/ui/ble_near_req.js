@@ -17,7 +17,11 @@ import { e2eMyPublicKey, initE2E } from '../vault/e2e_crypto.js';
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
 var NET_FALLBACK_MS = 9000;         // sin respuesta por el enlace directo: también por internet (si hay)
-var ACC_KX_POLL_MS = 300, ACC_KX_TRIES = 40, ACC_KX_ASK_EVERY = 5; // una aceptación que llega antes que su kx espera a ese kx (hasta ~12 s, pidiéndolo cada 1,5 s)
+// Una aceptación que llega antes que su kx espera a ESE kx (sigue en cuanto llega, `_nearAccKx`), pidiéndolo cada 5 s, hasta 60 s.
+// 03-12 (btcopias.js, MTU 23): antes esperaba 12 s fijos y luego iba a la bandeja y borraba mi solicitud; con el Bluetooth más lento el
+// kx completo (~2,3 KB, ~115 escrituras) llegaba DESPUÉS y ya no había solicitud con la que juntarlo: «no empareja». Pedirlo cada 1,5 s
+// además llenaba ese mismo enlace lento.
+var ACC_KX_ASK_MS = 5000, ACC_KX_MAX_MS = 60000;
 
 export const BLE_NEARREQ_METHODS = {
   // Simulador: la batería de pruebas (cientos de pruebas que agregan con «+») acepta sola, como antes; la prueba de esto lo apaga.
@@ -122,6 +126,15 @@ export const BLE_NEARREQ_METHODS = {
     if (dev && !/^(lan|net)/i.test(String(dev)) && typeof self._sendKx === 'function') self._sendKx(dev, true, true);
   },
 
+  // Llegó el kx de `nx` (o se acabó la espera): la aceptación que lo esperaba sigue ya, con la misma regla de siempre
+  // (misma llave que dijo de cerca → agregado; otra, o no llegó → a la bandeja).
+  _nearAccKx(nx) {
+    var self = this, w = self._nearAccW && self._nearAccW[nx];
+    if (!w) return;
+    clearInterval(w.iv); delete self._nearAccW[nx];
+    try { self._onNearReq(w.dev, w.p, true); } catch (e) {}
+  },
+
   // Llega un paquete 'nq' por un enlace directo
   _onNearReq(deviceId, p, late) {
     var self = this, nx = _normId(p && p.from), pk = p && p.pk;
@@ -161,16 +174,15 @@ export const BLE_NEARREQ_METHODS = {
     // —él con mi llave y yo sin la suya—: nada de lo que yo le escribía salía, y su teléfono, al no poder probarle quién soy, me
     // llamaba sin fin mientras el mío le cortaba cada llamada por «repetida».
     if (!late && out && out.near && !out.pk && !(kxp && kxp.pk)) {
-      self._nearAccT = self._nearAccT || {};
-      if (self._nearAccT[nx]) return; // ya se está esperando su kx
+      self._nearAccW = self._nearAccW || {};
+      if (self._nearAccW[nx]) { self._nearAccW[nx].p = p; self._nearAccW[nx].dev = deviceId; return; } // ya se está esperando su kx
       // (kx «ligero», solo «dime quién eres»: trae su llave; se repite por si el enlace se rehízo entre medias)
-      var tries = 0, ask = function() { if (typeof self._sendKx === 'function' && !/^(lan|net)/i.test(String(deviceId))) self._sendKx(deviceId, true, true, true); };
-      self._nearAccT[nx] = setInterval(function() {
-        var k = self._kxPeers && self._kxPeers.get(nx);
-        if (!(k && k.pk) && !_isBLEContact(nx) && ++tries < ACC_KX_TRIES) { if (tries % ACC_KX_ASK_EVERY === 0) ask(); return; }
-        clearInterval(self._nearAccT[nx]); delete self._nearAccT[nx];
-        try { self._onNearReq(deviceId, p, true); } catch (e) {}
-      }, ACC_KX_POLL_MS);
+      var w = self._nearAccW[nx] = { p: p, dev: deviceId, t0: Date.now() };
+      var ask = function() { if (typeof self._sendKx === 'function' && !/^(lan|net)/i.test(String(w.dev))) self._sendKx(w.dev, true, true, true); };
+      w.iv = setInterval(function() {
+        if (_isBLEContact(nx) || Date.now() - w.t0 >= ACC_KX_MAX_MS) { self._nearAccKx(nx); return; }
+        ask();
+      }, ACC_KX_ASK_MS);
       ask();
       return;
     }

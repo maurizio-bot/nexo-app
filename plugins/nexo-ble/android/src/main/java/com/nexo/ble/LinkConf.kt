@@ -13,6 +13,7 @@ object LinkConf {
     const val T_CONNECT_MS = 12_000L    // paso 3: un intento de cliente en el aire
     const val T_SETUP_MS = 6_000L       // paso 3: conectado → servicios + MTU + suscripción (= HalfOpenPolicy.GRACE_MS)
     const val T_VERIFY_MS = 6_000L      // paso 2: ida y vuelta del `lp`
+    const val T_VERIFY_SLOW_MS = 18_000L // 03-12: …con MTU 23 confirmado (la respuesta puede esperar detrás de un mensaje entero en cada lado, ~9 s)
     const val T_QUIET_MS = 15_000L      // paso 2: enlace callado → `lp`
     const val T_DUP_QUIET_MS = 3_000L   // S8: callado con OTRO enlace del mismo contacto ya montado → `lp` ya
     const val LP_FAILS = 2              // paso 2: `lp` seguidos sin respuesta = medio muerto

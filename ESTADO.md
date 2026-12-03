@@ -24,6 +24,13 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
 - **PEDIDO DEL DUEÑO 02-12 ~18:30 México: «empieza de lo más chico hacia lo más grande y ve arreglando todos los pendientes» (Bluetooth y
   caminos). ORDEN para la sesión nueva (cada uno: reproducir en tests/sim → arreglar → prueba; [skip ci]; la APK sigue en espera del OK):**
+  **(1) HECHO 03-12 (sesión ccr-c5f13664, rama `ccr-c5f13664-wpu04b`, sin APK):** btcopias.js ahora empareja 5 de 5 (antes ~2 de 5 no) y
+  sin repetir el escenario. Causas y arreglos: aceptación antes que su kx → esperaba 12 s y se iba a la bandeja (ahora espera el kx hasta
+  60 s y sigue al llegar: `ble_near_req.js _nearAccKx`); el nativo tiraba a medias lo que tardaba > 10 s en llegar (MESSAGE_MAX_PENDING_MS y
+  SinAppCore 60 s); prueba de vida: cada TROZO cuenta como «oír» (PluginRx) y con MTU 23 confirmado el plazo es 18 s (T_VERIFY_SLOW_MS,
+  vectores regenerados, Kotlin verde); kx completo contestado en bucle sin fin (ahora la respuesta va con rp:1 y no se contesta). Faltó
+  confirmar las pruebas cercanas (CI_ONLY solicitudcerca/resumeciego/lpvida/zombi/puente…): correrlas en la revisión previa.
+  OJO prepush.js: con ble_near_req.js no elige solicitudcerca.js ni resumeciego.js.
   (1) emparejar con el BT más lento (MTU 23): cortes por la prueba de vida, solicitud que no se acepta, foto de B (112 trozos) que agota
   sus 5 reintentos (`btcopias.js` ~1 de 5, `last_logs_btcopias.txt`); (2) rehacer el «texto largo ENTERO por Bluetooth» (9a3b00d,
   quitado en c52fd24) sin romper los 6 escenarios del CI 3206 (batería completa); (3) internet prestado: preferir Jump BT→puente→Wi-Fi

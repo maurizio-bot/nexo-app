@@ -9,6 +9,8 @@
 //  C4  los 3 acuses (✓✓) vuelven en ≤ 10 s: la espera del acuse aprende lo que tarda por ese enlace (antes, fija en 1 s) y el acuse va
 //      delante en la cola (antes, detrás de los textos enteros).
 // Contraprueba: --copias (el nativo de antes; la app es la de la build): decenas de copias (medido: 40) y solo 1 acuse en 60 s.
+// 03-12 (pendiente del TRASPASO, MTU 23): además el EMPAREJADO tiene que terminar a la primera (C0 «no empareja»), y tras él el enlace
+// tiene que quedar en calma (sin el bucle de kx completos entre los dos ni la foto de B agotando sus 5 reintentos).
 // Uso: node btcopias.js <dir_build> [--copias]
 'use strict';
 const fs = require('fs');
@@ -66,13 +68,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // a que no quede nada del arranque esperando acuse antes de medir. PORQUÉ: los 3 textos medidos salían mientras un mensaje del
   // emparejado aún se reintentaba y, según el azar, se pisaban (fallaba 3 de 4 veces sin que la app tuviera nada que ver).
   const fila = (p, n) => Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).some((r) => (r.querySelector('.ble-contact-name') || {}).textContent === n);
+  // 03-12: el emparejado con MTU 23 TIENE que terminar (antes se repetía el escenario hasta 3 veces: ~2 de 5 corridas no emparejaban).
+  // Las causas, ya arregladas: la aceptación llegaba antes que su kx y se iba a la bandeja; el mensaje largo que tardaba > 10 s se tiraba
+  // a medias; la prueba de vida cortaba enlaces vivos (6 s, solo mensajes enteros); y los dos se mandaban el kx completo en bucle.
   if (await waitFor(() => fila(A, 'B'), 90000) === null) {
-    // El emparejado con MTU 23 a veces no termina (el enlace se corta varias veces por la prueba de vida: pendiente aparte, ESTADO.md).
-    // No es lo que mide esta prueba: se repite el escenario entero (hasta 3 intentos) y, si tampoco, FALLO «no empareja».
     fs.writeFileSync(path.join(__dirname, 'last_logs_btcopias.txt'), logs.join('\n'));
-    const n = Number(process.env.BTCOPIAS_INTENTO || 1);
-    if (n < 3) { const c = require('child_process').spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: Object.assign({}, process.env, { BTCOPIAS_INTENTO: String(n + 1) }) }); process.exit(c.status === null ? 1 : c.status); }
-    console.log('BTCOPIAS ' + JSON.stringify({ prueba: 'btcopias', resultado: 'FALLO', error: 'no empareja (3 intentos)' })); process.exit(1);
+    console.log('BTCOPIAS ' + JSON.stringify({ prueba: 'btcopias', resultado: 'FALLO', error: 'no empareja' })); process.exit(1);
   }
   await openChatWith(A, 'B'); sendText(A, 'hola B'); await sleep(3000);
   await waitFor(() => fila(B, 'A'), 60000); await openChatWith(B, 'A'); sendText(B, 'hola A'); await sleep(3000);

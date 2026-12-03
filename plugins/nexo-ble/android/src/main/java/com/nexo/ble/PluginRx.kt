@@ -84,6 +84,10 @@ private fun NexoBlePlugin.tryExtractCompleteJson(buffer: String): JsonExtraction
 // Ronda 2753: lo que llega por Bluetooth son bytes. Un trozo binario (BinFrame) se junta aparte y se entrega a la
 // app como cabecera + datos en base64; lo demás es el texto de siempre (antes se convertía cada escritura a texto).
 internal fun NexoBlePlugin.processReceivedBytes(deviceId: String, value: ByteArray, source: String) {
+    // 03-12: CADA trozo que llega es «oír» al otro por ese enlace, no solo el mensaje entero. PORQUÉ (btcopias.js, MTU 23): un kx de
+    // ~2 KB son ~100 escrituras (4–8 s); el enlace hablaba sin parar y la prueba de vida lo cortaba («sin respuesta» / «medio muerto») a
+    // mitad de «Agregar», y con el corte se perdía lo encolado. Un proceso congelado no escribe: un trozo prueba que vive.
+    if (value.isNotEmpty()) LinkHost.heard(if (source == "gatt_server") "s" else "c", normalizeMac(deviceId), linkNow())
     val out = binAssembler.feed(normalizeMac(deviceId), value, System.currentTimeMillis())
     if (out.dropped > 0) btErr("bin_drop", "Trozo binario incompleto de ${normalizeMac(deviceId)} descartado")
     // 3203 (diagnóstico de Roberto, Motorola edge 40 neo 3087, 17-11): un trozo binario entero = un NEXO que habla: nunca se le frena

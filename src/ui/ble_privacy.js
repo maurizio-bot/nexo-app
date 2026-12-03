@@ -54,6 +54,8 @@ export const BLE_PRIVACY_METHODS = {
     this._kxPeers.delete(nx);
     this._kxPeers.set(nx, { deviceId: clash ? old.deviceId : deviceId, name: nm || old.name || '', pk: clash ? old.pk : (npk || old.pk || ''), b2: clash ? old.b2 : (p.b2 || old.b2 || null), ts: Date.now(), cf: (clash || old.cf) ? 1 : 0 });
     if (this._kxPeers.size > 60) this._kxPeers.delete(this._kxPeers.keys().next().value);
+    // 03-12: una aceptación de cerca que esperaba este kx sigue ya (ble_near_req.js `_nearAccKx`)
+    if (npk && this._nearAccW && this._nearAccW[nx] && typeof this._nearAccKx === 'function') this._nearAccKx(nx);
     // 3012: sus códigos rotativos (de su clave): la próxima vez que el escaneo lo vea se reconoce sin conectar
     var self = this;
     // la fila «identificando…» de ESTA dirección ya sobra (si dijo quién es por otra dirección, la quita _anonResolved por código)

@@ -1,6 +1,6 @@
 {
  "_": "Fase 2 de Bluetooth: vectores comunes de la máquina del enlace por contacto. Los corren LinkFsmTest.kt (LinkFsm.kt) y tests/sim/linkvec.js (tests/sim/link_fsm.js). Cada paso: ev = [evento, argumentos…] (el último es la hora), emit = contactos avisados (en orden), acts = lo demás que la máquina manda hacer («lp <dirección> <contacto o -> <id>», «cut <dirección> <motivo>»), wake = cuándo quiere que la despierten (0 = nunca), snap = campos de la foto de cada contacto a esa hora (o a «at»); en «lpTarget», ret = lo que devuelve. Se generan con tests/sim/linkvec_gen.js (semilla 0: los id de las preguntas son 00000001, 00000002…).",
- "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"SHORT_LIFE_MS":60000,"CODED_NEAR_MS":20000,"T_VERIFY_MS":6000,"T_QUIET_MS":15000,"T_DUP_QUIET_MS":3000,"LP_FAILS":2,"T_JUMP_MS":10000,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"T_AWAKE_STALE_MS":60000,"LP_RTT_N":5},
+ "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"SHORT_LIFE_MS":60000,"CODED_NEAR_MS":20000,"T_VERIFY_MS":6000,"T_VERIFY_SLOW_MS":18000,"T_QUIET_MS":15000,"T_DUP_QUIET_MS":3000,"LP_FAILS":2,"T_JUMP_MS":10000,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"T_AWAKE_STALE_MS":60000,"LP_RTT_N":5},
  "campos": ["nx","state","ready","link","role","mac","mtu","mtuExplicit","coded","near","seenAt","rssi","readySince","heardAt","links","all","awake","awakeAt","rttMs","lostWhy","lostAt","idFail"],
  "casos": [
   {
