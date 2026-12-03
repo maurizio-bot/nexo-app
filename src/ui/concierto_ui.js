@@ -174,7 +174,11 @@ function _topStyles() {
     '#nexo-cc-top .cct-s{font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '#nexo-cc-top .cct-dot{width:9px;height:9px;border-radius:50%;background:#1a1300;flex:none;animation:cctPulse 1.6s ease-in-out infinite}@keyframes cctPulse{0%,100%{opacity:1}50%{opacity:.3}}',
     'html.nx-cctop #app{padding-top:var(--nx-cct-h,46px);box-sizing:border-box}',
-    'html.nx-callbar #nexo-cc-top,html.nx-pip #nexo-cc-top{display:none !important}',
+    // 03-12 (dueño): con llamada y concierto a la vez, las dos barras NO se tapan: la de la llamada arriba y la de concierto justo
+    // debajo (sea cual sea el orden en que empezaron); la app baja lo de las dos. En la miniatura (PiP) no va ninguna.
+    'html.nx-callbar #nexo-cc-top{top:var(--nx-cb-h,52px);padding-top:6px;min-height:44px}',
+    'html.nx-callbar.nx-cctop #app{padding-top:calc(var(--nx-cb-h,52px) + var(--nx-cct-h,44px))}',
+    'html.nx-pip #nexo-cc-top{display:none !important}',
     // la fila del grupo con el modo activo en la lista de chats
     '.ble-contact-row.nx-cc-row{background:linear-gradient(90deg,rgba(250,204,21,.26),rgba(245,158,11,.10));box-shadow:inset 4px 0 0 #f59e0b;border-radius:14px}',
     'html.nx-sol .ble-contact-row.nx-cc-row{background:linear-gradient(90deg,rgba(250,204,21,.5),rgba(250,204,21,.18)) !important;box-shadow:inset 4px 0 0 #b45309 !important}',
@@ -358,6 +362,14 @@ export function installCcUi() {
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(renderCcBar, 40); setTimeout(renderCcTop, 60); });
   window.addEventListener('nexo:ble:closeChat', function() { var b = document.getElementById('nexo-cc-bar'); if (b) b.remove(); setTimeout(renderCcTop, 0); });
   window.addEventListener('nexo:groups', function() { setTimeout(renderCcBar, 0); setTimeout(renderCcTop, 0); });
+  // 03-12: al aparecer o irse la barra de la llamada, la de concierto cambia de sitio y de alto: se vuelve a medir (solo eso)
+  try {
+    var _cbOn = document.documentElement.classList.contains('nx-callbar');
+    new MutationObserver(function() {
+      var on = document.documentElement.classList.contains('nx-callbar'); if (on === _cbOn) return; _cbOn = on;
+      var tp = document.getElementById('nexo-cc-top'); if (tp) document.documentElement.style.setProperty('--nx-cct-h', tp.offsetHeight + 'px');
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  } catch (e) {}
   window.__nexoMarkCcRow = markCcRow;
   setTimeout(renderCcTop, 1500);
   setInterval(function() { if (document.getElementById('nexo-cc-bar')) renderCcBar(); renderCcTop(); }, 60000); // lo que queda

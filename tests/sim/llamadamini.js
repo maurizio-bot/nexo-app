@@ -85,6 +85,18 @@ const SHOTS = process.env.AV_SHOTS || '';
     await sleep(500);
     r.b_barra = await barLook(P.A);
     if (SHOTS) await P.A.screenshot({ path: path.join(SHOTS, 'barra_384.png') });
+    // 03-12 (dueño): en llamada activo el modo concierto → las dos barras, una debajo de la otra, sin taparse, y la app debajo de las dos
+    const dos = () => P.A.evaluate(() => {
+      const cb = document.getElementById('nexo-call-bar'), ct = document.getElementById('nexo-cc-top'), app = document.getElementById('app');
+      const vis = (el) => !!el && el.checkVisibility() && el.getBoundingClientRect().height > 1;
+      const top = (el) => { const q = el.getBoundingClientRect(), e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return !!e && el.contains(e); };
+      const a = cb && cb.getBoundingClientRect(), c = ct && ct.getBoundingClientRect();
+      return { llamada: vis(cb) && top(cb), concierto: vis(ct) && top(ct), sin_tapar: !!(a && c) ? (c.top >= a.bottom - 1 || !vis(cb)) : null,
+        app_baja: !!c && parseFloat(getComputedStyle(app).paddingTop) >= c.bottom - 1, concierto_arriba: !!c && c.top <= 1,
+        dbg: c ? [c.top, c.height, getComputedStyle(app).paddingTop, ct.checkVisibility(), (() => { const e = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2); return e ? (e.id || e.className || e.tagName) + '<' + ((e.closest('[id]') || {}).id || '') : ''; })(), document.documentElement.className] : null };
+    });
+    await P.A.evaluate((b) => { const gs = window.bleInterface.groups, g = gs.create('EDC', [b]); window.__nexoCC.start(g.id); }, H.id.B); await sleep(800);
+    r.b_dos_barras = await dos();
     await click(P.A, '#nexo-call-bar .ncb-mute'); await sleep(500);
     r.b_silencio = { llamada: (await st1(P.A)).muted, barra: (await barLook(P.A)).silenciado };
     await click(P.A, '#nexo-call-bar .ncb-name'); await sleep(600);
@@ -94,6 +106,8 @@ const SHOTS = process.env.AV_SHOTS || '';
     r.b_colgar_s = await waitFor(async () => (await calls(P.A)).uno === null && (await calls(P.B)).uno === null, 10000);
     await sleep(600);
     r.b_tras_colgar = await barLook(P.A);
+    await waitFor(() => P.A.evaluate(() => { const e = document.getElementById('nexo-call-screen'); return !e || !e.checkVisibility(); }), 8000);
+    r.b_concierto_sube = await dos(); // colgada: la de concierto queda sola, arriba
     r.b_pip_apagado = nat.A.pipVideo === false; // 3227: al terminar se apaga la miniatura (el nativo cierra la ventanita si estaba abierta)
     await H.hangAll();
   });
@@ -120,6 +134,8 @@ const SHOTS = process.env.AV_SHOTS || '';
     r.bv_imagen_sigue >= 10 && !r.bv_vuelve.barra && r.bv_vuelve.pantalla_llamada);
   v.b = chk(() => num(r.b_activa_s) && r.b_atras === true && r.b_barra.barra && r.b_barra.arriba && /^B · \d+:\d\d$/.test(r.b_barra.texto) && r.b_barra.silenciar && r.b_barra.colgar && r.b_barra.app_debajo &&
     r.b_silencio.llamada === true && r.b_silencio.barra === true && !r.b_vuelve.barra && r.b_vuelve.pantalla_llamada && num(r.b_colgar_s) && !r.b_tras_colgar.barra && r.b_pip_apagado);
+  v.cc = chk(() => r.b_dos_barras.llamada && r.b_dos_barras.concierto && r.b_dos_barras.sin_tapar && r.b_dos_barras.app_baja &&
+    r.b_concierto_sube.concierto && r.b_concierto_sube.concierto_arriba && r.b_concierto_sube.app_baja);
   v.r = chk(() => !r.r_B.barra && r.r_B.contestar);
   r.casos = v;
   const ok = Object.values(v).every(Boolean) && !r.errores.length;
