@@ -2,7 +2,8 @@
 // index.html (igual que «__NEXO_BUILD__»); la APK de GitHub lo deja sin reemplazar y se comporta como siempre (prueba updater.js).
 // Un teléfono en jsdom con el plugin nativo SIMULADO. Se comprueba que, con NEXO_STORE=1 y un número de build (que SÍ consultaría):
 //   (1) pasados los 8 s del arranque NO se llamó a updateCheck, ni aviso, ni banner, ni se pidió ningún aviso del sistema;
-//   (2) Perfil → Ajustes NO tiene la tarjeta «Actualizaciones» (ni interruptor ni botón);
+//   (2) Perfil → Ajustes NO tiene la tarjeta «Actualizaciones» (ni interruptor ni botón) ni «Copiar diagnóstico» (dueño 16-11: en Play se
+//       esconde y sigue vivo por detrás: el envío automático queda); la APK de GitHub sí lo tiene;
 //   (3) la consulta manual responde «unsupported» y nunca llega al nativo; nada se ofrece aunque el almacenamiento tenga una versión guardada;
 //   (4) abrir un APK recibido (adjunto o archivo grande) NO llama al nativo y avisa; abrir un PDF sí;
 //   (5) contraprueba: con el marcador SIN reemplazar (APK de GitHub) y el mismo número, la app SÍ consulta (el actualizador sigue vivo).
@@ -68,6 +69,7 @@ async function phone(store) {
   const sheet = doc.getElementById('nexo-settings-sheet');
   r.ajustes_abre = !!sheet;
   r.sin_tarjeta = !!sheet && !sheet.querySelector('#nexo-updater-on') && !sheet.querySelector('#nexo-updater-now') && !/Actualizaciones/.test(sheet.textContent);
+  r.sin_copiar_diag = !!sheet && !sheet.querySelector('#nexo-diag-copy') && !sheet.querySelector('#nexo-diag-text') && !!sheet.querySelector('#nexo-autodiag-on, [id^="nexo-autodiag"]'); // dueño 16-11: escondido en Play, vivo por detrás
   r.nada_al_nativo = win.__upd.checks === 0 && win.__upd.installs === 0;
   // (4) APK recibido: no se abre con el instalador; un PDF sí
   const open = win.__nexoOpenFile;
@@ -89,13 +91,14 @@ async function phone(store) {
   g.dispatchEvent(new g.CustomEvent('nexo:ui:settings')); await sleep(600);
   const gs = g.document.getElementById('nexo-settings-sheet');
   r.github_tarjeta = !!(gs && gs.querySelector('#nexo-updater-on') && gs.querySelector('#nexo-updater-now'));
+  r.github_copiar_diag = !!(gs && gs.querySelector('#nexo-diag-copy') && gs.querySelector('#nexo-diag-text').value.length > 0);
   g.__upd.opens.length = 0;
   if (g.__nexoOpenFile) { g.__nexoOpenFile('QUJD', 'app.apk', 'application/vnd.android.package-archive'); await sleep(200); }
   r.github_apk_se_abre = g.__upd.opens.length === 1;
   g.close();
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const keys = ['marca_tienda', 'no_consulta', 'sin_aviso', 'gancho', 'manual_no_soportada', 'nada_disponible', 'ajustes_abre', 'sin_tarjeta', 'nada_al_nativo', 'gancho_abrir', 'apk_no_se_abre', 'pdf_si_se_abre', 'github_marca_sin_reemplazar', 'github_consulta', 'github_tarjeta', 'github_apk_se_abre'];
+  const keys = ['marca_tienda', 'no_consulta', 'sin_aviso', 'gancho', 'manual_no_soportada', 'nada_disponible', 'ajustes_abre', 'sin_tarjeta', 'sin_copiar_diag', 'github_copiar_diag', 'nada_al_nativo', 'gancho_abrir', 'apk_no_se_abre', 'pdf_si_se_abre', 'github_marca_sin_reemplazar', 'github_consulta', 'github_tarjeta', 'github_apk_se_abre'];
   const ok = keys.every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('UPDATER_TIENDA ' + JSON.stringify(r));

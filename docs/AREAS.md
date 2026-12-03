@@ -231,7 +231,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Términos de uso y formularios de Play (seguridad de datos con el diagnóstico, edad, revisor). ×2
 - Prueba cerrada de 14 días con al menos 12 personas, desde mediados de diciembre. ×2
 - Ficha de la tienda: capturas y vídeo (los textos e icono, hechos). ×1
-- Diagnóstico escondido en la versión de Play, vivo por detrás (dueño 16-11). ×1
+- Diagnóstico escondido en la versión de Play, vivo por detrás (dueño 16-11): HECHO 03-12 (sin «Copiar diagnóstico» en la de tienda; el envío automático sigue; `updater_tienda.js`); va en la APK siguiente a la de hoy. ×1
 - Firma de publicación con la llave del dueño (secretos de la llave de subida). ×1
 - Página web del enlace de invitación (PENDIENTES 15-11 noche). ×1
 - Invitar con un motivo fuerte: propuestas (dueño 16-11). ×1

@@ -289,7 +289,7 @@ function _openSettings(fromProfile) {
     notif: [t('set_sec_notif', 'Notificaciones'), t('set_sec_notif_d', 'Avisos con la pantalla apagada, vibración y llamadas')],
     net: [t('set_sec_net', 'Conexión e internet'), t('set_sec_net_d', 'Relés públicos, Tor y rendimiento en vivo')],
     backup: [t('set_sec_backup', 'Respaldo y cambio de teléfono'), t('set_sec_backup_d', 'Fénix y pasar tu cuenta a otro teléfono')],
-    diag: [t('set_sec_diag', 'Diagnóstico y ayuda'), t('set_sec_diag_d', 'Copiar diagnóstico, envío automático y guía de bienvenida')]
+    diag: [t('set_sec_diag', 'Diagnóstico y ayuda'), (isStoreBuild() ? t('set_sec_diag_d_store', 'Envío automático de diagnósticos y guía de bienvenida') : t('set_sec_diag_d', 'Copiar diagnóstico, envío automático y guía de bienvenida'))]
   };
   var setRow = function(k, d) {
     return '<button class="nx-set-row" data-sec="' + k + '"><span class="nx-set-ico"><svg viewBox="0 0 24 24"><path d="' + d + '"/></svg></span>' +
@@ -370,9 +370,11 @@ function _openSettings(fromProfile) {
     // #dueño 05-11: volver a ver la guía de bienvenida (welcome_guide.js) cuando se quiera
     card('👋', t('welcome_settings_title', 'Guía de bienvenida'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('welcome_settings_sub', 'Vuelve a ver la introducción: cómo agregar un contacto y mandar tu primer mensaje.') + '</div>' +
       '<button id="nexo-show-welcome" class="nx-btn">' + t('welcome_settings_btn', 'Ver la guía otra vez') + '</button>') +
-    card('🩺', t('diagnostics'), '<div class="nx-sub">' + t('prof_diag_sub', 'Registro de lo que hace la app (incluye la sesión anterior). Cópialo y pégalo para revisar un fallo.') + '</div>' +
+    // Dueño 16-11: en la versión de Google Play «Copiar diagnóstico» se esconde, pero sigue vivo por detrás (el envío automático, que
+    // en la tienda siempre pregunta y sale sin nombres: autodiag.js). En las APK de GitHub se queda: es la fuente de los probadores.
+    (isStoreBuild() ? '' : card('🩺', t('diagnostics'), '<div class="nx-sub">' + t('prof_diag_sub', 'Registro de lo que hace la app (incluye la sesión anterior). Cópialo y pégalo para revisar un fallo.') + '</div>' +
       '<button id="nexo-diag-copy" class="nx-btn nx-btn-primary">' + t('prof_diag_copy', 'Copiar diagnóstico') + '</button>' +
-      '<textarea id="nexo-diag-text" readonly style="min-height:220px;width:100%;box-sizing:border-box;color:var(--nx-muted);font-size:10px;font-family:monospace;padding:8px;"></textarea>') +
+      '<textarea id="nexo-diag-text" readonly style="min-height:220px;width:100%;box-sizing:border-box;color:var(--nx-muted);font-size:10px;font-family:monospace;padding:8px;"></textarea>')) +
     // 2974: diagnóstico automático al desarrollador (interruptor, últimos envíos; en el teléfono del desarrollador, la bandeja)
     card('📡', t('autodiag_title', 'Diagnóstico automático'), autoDiagInnerHtml()) +
     '</div>' +
@@ -383,8 +385,7 @@ function _openSettings(fromProfile) {
   if (hsel) hsel.onchange = function() { setHapticMode(hsel.value); haptic('confirm'); };
   // (Ronda 2810) El gesto secreto de la «N» ya NO vive aquí: el scroll de Ajustes se comía el trazo. Está en Perfil.
   var ta = sheet.querySelector('#nexo-diag-text');
-  ta.value = _diagnosticText();
-  ta.scrollTop = ta.scrollHeight;
+  if (ta) { ta.value = _diagnosticText(); ta.scrollTop = ta.scrollHeight; }
   sheet.querySelector('#nexo-settings-close').onclick = function() { sheet.remove(); };
   // 3142: navegación lista ⇄ sección. «Atrás» (botón redondo o gesto) cierra la sección y, desde la lista, vuelve a donde estabas
   // (3218: la lista de Contactos, o Perfil si se entró por su atajo). __nexoBack lo usa también el gesto atrás (chat_nav.js).
@@ -481,7 +482,8 @@ function _openSettings(fromProfile) {
   };
   try { aboutBind(sheet); } catch (eAb) {}
   { var wB = sheet.querySelector('#nexo-show-welcome'); if (wB) wB.onclick = function() { sheet.remove(); welcomeGuide({ force: true }); }; }
-  sheet.querySelector('#nexo-diag-copy').onclick = function() {
+  var dcB = sheet.querySelector('#nexo-diag-copy');
+  if (dcB) dcB.onclick = function() {
     var btn = this, txt = ta.value;
     var ok = function() { btn.textContent = t('prof_copied', 'Copiado ✓'); setTimeout(function() { btn.textContent = t('prof_diag_copy', 'Copiar diagnóstico'); }, 2000); };
     var fallback = function() { try { ta.focus(); ta.select(); document.execCommand('copy'); ok(); } catch (e) { btn.textContent = t('prof_select_copy', 'Selecciona el texto y cópialo'); } };

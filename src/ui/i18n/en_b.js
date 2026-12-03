@@ -479,4 +479,5 @@ export default {
   pe_add: "Add",
   pe_tap: "Tap to edit",
   pe_hint: "Tap a photo to edit it.",
+  set_sec_diag_d_store: "Automatic diagnostics and welcome guide",
 };

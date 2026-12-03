@@ -479,4 +479,5 @@ export default {
   pe_add: "Ajouter",
   pe_tap: "Touche pour modifier",
   pe_hint: "Touche une photo pour la modifier.",
+  set_sec_diag_d_store: "Envoi automatique des diagnostics et guide de bienvenue",
 };
