@@ -187,6 +187,8 @@ class NexoPermissionShim {
       };
       this.state.granted = allGranted;
       this.state.isPermanentlyDenied = nativeResult && nativeResult.isPermanentlyDenied === true;
+      // 03-12: Android 8–11 con la ubicación apagada no encuentra a nadie por Bluetooth: se avisa (ble_connections muestra el aviso)
+      if (nativeResult && nativeResult.locationOn === false && typeof window !== 'undefined') { try { window.dispatchEvent(new CustomEvent('nexo:ble:locationOff')); } catch (e) {} }
       this.state.checked = true;
       this.state.lastCheck = Date.now();
       _napLog(NAP_CODES.SHIM_CHECK, 'checkBLEStatus: allGranted=' + allGranted + ', permanent=' + this.state.isPermanentlyDenied, 'DEBUG', nativeResult);

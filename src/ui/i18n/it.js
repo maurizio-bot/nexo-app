@@ -574,6 +574,7 @@ export default {
   prof_net_off: "spento",
   est_open_chat: "Apri la chat",
   bt_off_hint: "Attiva il Bluetooth per parlare con i telefoni vicini. Via internet resti connesso.",
+  loc_off_hint: "Attiva la posizione del telefono per trovare i telefoni vicini via Bluetooth. Via internet resti connesso.",
   bt_frozen_note: "Il suo Bluetooth non risponde in questo momento. Si riprova più tardi; i tuoi messaggi proseguono per un'altra via o aspettano.",
   prof_net_ready: "pronto",
   prof_net_direct: " contatto/i diretto tramite Tor",

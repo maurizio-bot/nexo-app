@@ -105,7 +105,11 @@ private fun NexoBlePlugin.wdTearDown(waitedMs: Long = 0L) {
 internal fun NexoBlePlugin.wifiDirectStatusImpl(call: PluginCall) {
     val supported = p2pInit()
     val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-    call.resolve(JSObject().put("supported", supported).put("granted", wdPermissionGranted()).put("wifiOn", wm?.isWifiEnabled ?: false))
+    // 03-12 (caminos nuevos, CONTRATO_CAMINOS §B.2.10): ¿el teléfono tiene Wi-Fi Aware y UWB? Solo se informa en el diagnóstico, para
+    // saber cuántos teléfonos reales los traen antes de construir esos caminos (nombres de la función como texto: valen en cualquier API)
+    val pm = context.packageManager
+    call.resolve(JSObject().put("supported", supported).put("granted", wdPermissionGranted()).put("wifiOn", wm?.isWifiEnabled ?: false)
+        .put("aware", pm.hasSystemFeature("android.hardware.wifi.aware")).put("uwb", pm.hasSystemFeature("android.hardware.uwb")))
 }
 
 internal fun NexoBlePlugin.wifiDirectPermCallbackImpl(call: PluginCall) {

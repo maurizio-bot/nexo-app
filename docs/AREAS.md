@@ -207,7 +207,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 
 **Espera decisión del dueño**
 - Sonidos propios (COLA_DE_PULIDO C).
-- Peso muerto: `src/assets/logo.png` (1,7 MB ×2 en `dist`) nunca se muestra: quitarlo en una APK.
 
 ## 6. Negocio y dinero — 23 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).

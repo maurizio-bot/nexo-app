@@ -195,6 +195,16 @@ internal fun NexoBlePlugin.checkBLEStatusImpl(call: PluginCall) {
     result.put("foregroundConnectedGranted", foregroundConnectedGranted)
     result.put("allGranted", allGranted)
     result.put("serverReady", bluetoothGattServer != null)
+    // 03-12 (robustez.json «escaneo»: Android 8–11 sin la ubicación activada no escanea y no se avisaba): en Android < 12 el escaneo
+    // Bluetooth necesita la UBICACIÓN del teléfono encendida (no solo el permiso); se informa para avisar al usuario
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as? android.location.LocationManager
+        val on = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lm?.isLocationEnabled ?: true
+            else android.provider.Settings.Secure.getInt(ctx.contentResolver, android.provider.Settings.Secure.LOCATION_MODE, 1) != 0
+        } catch (e: Exception) { true }
+        result.put("locationOn", on)
+    }
     call.resolve(result)
 }
 

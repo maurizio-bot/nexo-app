@@ -10,6 +10,16 @@ import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { baseTick } from './ble_base.js';
 import { ScanCal } from './scan_cal.js';
 
+// 03-12 (robustez.json «escaneo»): en Android 8–11 sin la ubicación encendida el Bluetooth no encuentra a nadie y no se avisaba. Lo avisa
+// el permiso (NexoPermissionShim, evento nexo:ble:locationOff); como mucho una vez cada 10 min
+var _locOffAt = 0;
+if (typeof window !== 'undefined') window.addEventListener('nexo:ble:locationOff', function() {
+  if (Date.now() - _locOffAt < 600000) return;
+  _locOffAt = Date.now();
+  console.log('[BLEInterface] Ubicación del teléfono apagada (Android < 12): el Bluetooth no encuentra teléfonos cercanos; aviso al usuario');
+  try { _showToast(t('loc_off_hint', 'Activa la ubicación del teléfono para encontrar teléfonos cercanos por Bluetooth. Por internet sigues conectado.'), 'warn'); } catch (e) {}
+});
+
 // 3099: con una transferencia en curso la re-búsqueda de contactos perdidos se aplaza, pero como mucho esto seguido: luego una vuelta
 var SCAN_HOLD_MAX_MS = 180000;
 // Escalón 3: margen normal del ✓✓ del otro teléfono antes de dar un envío por fallido y buscarlo por Bluetooth
