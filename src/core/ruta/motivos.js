@@ -34,6 +34,13 @@ export function error(causa, esperaMs, alcance) {
     reintentable: t !== 'NO_REINTENTAR' && t !== 'CANCELADO' };
 }
 
+// M9b (03-12, CALIDAD_CAMINOS): lo que dice el Bluetooth de un envío o de un enlace → su causa de la lista cerrada (A.6.1). PORQUÉ: el
+// enrutador tiene que saber si ESPERAR (APP_CALLA: el otro duerme; MTU_MINIMA: lento pero vivo) o CAMBIAR YA (RADIO_APAGADA, SIN_RUTA).
+var BT_CAUSA = { radio_apagada: 'RADIO_APAGADA', sin_permiso: 'SIN_PERMISO', mtu_minima: 'MTU_MINIMA', escritura_soltada: 'SIN_AVANCE',
+  medio_muerto: 'APP_CALLA', sin_respuesta: 'APP_CALLA', congelado: 'APP_CALLA', a_medias: 'APP_CALLA', sin_servicio: 'APP_CALLA',
+  caida: 'ENLACE_CAIDO', vida_corta: 'ENLACE_CAIDO', conexion: 'SIN_RUTA', identidad: 'INVALIDO', tope: 'SIN_CAPACIDAD', repetido: 'OCUPADO_LOCAL' };
+export function deBluetooth(situacion, esperaMs) { return error(BT_CAUSA[situacion] || 'DESCONOCIDO', esperaMs); }
+
 // La respuesta de un relé Nostr («OK id true/false msg») → { aceptado } o { error } (A.6.2, última tabla)
 export function deRele(ok, msg) {
   var m = String(msg || '');

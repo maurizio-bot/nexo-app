@@ -32,6 +32,7 @@ import { BLE_STATES, _getContactByDeviceId, _hasNativeMethod, _isBLEContact, _no
 import { baseCut } from './ble_base.js';
 import { t } from './i18n.js';
 import { diagPeerBuild } from './diag_state.js'; // 02-12: versión del otro en los cortes
+import { btFalla } from './bt_fallos.js';
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
@@ -162,6 +163,7 @@ export var BLE_LINK_VIEW_METHODS = {
     if (this._linkLostNote.size > 100) this._linkLostNote.delete(this._linkLostNote.keys().next().value);
     console.warn('[BLEInterface] Enlace ' + nx + ' ' + (LOST_TXT[why] || why) + (isNx ? ' · ' + this._linkCtx(nx) : ''));
     try { if (isNx && typeof this._addCut === 'function') this._addCut(nx); } catch (e) {}
+    try { if (isNx) btFalla(this, nx, why); } catch (e) {} // M9b: tipificado (APP_CALLA, SIN_RUTA…)
     // Paso 3: un medio muerto suelto ya no es un síntoma (el nativo lo corta, espera y reintenta él). Lo que se cuenta al
     // desarrollador es el CONGELADO (tres en 10 min: `_linkFrozen`), y es informativo: la máquina hizo lo que debía.
     void isNx;

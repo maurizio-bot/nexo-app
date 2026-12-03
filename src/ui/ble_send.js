@@ -2,6 +2,7 @@ import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _ne
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { isBlocked, isGroupWire } from './bloqueo.js';
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
+import { btFalla } from './bt_fallos.js';
 // Build 2836 (pedido del dueño): margen para la «red de seguridad de entrega». Si un mensaje enviado por Bluetooth no
 // se confirma «entregado» en este tiempo, se deja además en el buzón de relés (dispara el toque FCM de alta prioridad).
 var DELIVERY_SAFETY_MS = 10000;
@@ -234,6 +235,7 @@ export const BLE_SEND_METHODS = {
     if (mtu <= 23) {
       lw.set(nd, setTimeout(function() {
         lw.delete(nd);
+        if (self._mtuByDevice.get(nd) <= 23) { try { btFalla(self, _normId(self._macToNexoId.get(nd) || nx), 'mtu_minima'); } catch (e) {} } // M9b
         if (self._mtuByDevice.get(nd) <= 23) console.warn('[MTU] ' + (self._macToNexoId.get(nd) || nx) + ': ' + self._mtuByDevice.get(nd) + ' (mínimo: Bluetooth muy lento con este teléfono)');
       }, 4000));
     } else console.log('[MTU] ' + nx + ': ' + mtu);

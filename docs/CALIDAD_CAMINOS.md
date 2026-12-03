@@ -42,7 +42,7 @@ evidencia escrita (hoy `docs/MATRIZ_MISIONES.md` tiene el registro VACÍO, así 
 Orden acordado: Bluetooth primero; después, de lo más leve a lo más pesado.
 | # | Camino | % | Casillas < 2 | Estado |
 |---|---|---|---|---|
-| 1 | Bluetooth | **46 %** (134 / 290) | 13 de 31 | medido (§3) |
+| 1 | Bluetooth | **47 %** (136 / 290) | 13 de 31 | medido (§3) |
 | 2 | Wi-Fi local | — | — | pendiente |
 | 3 | Wi-Fi Direct | — | — | pendiente |
 | 4 | Internet | — | — | pendiente |
@@ -66,7 +66,7 @@ Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/c
 | **M2a** Conectar con la app viva (un solo reconector, desempate por NEXO ID, ceder el paso, medio abierto, servidor que se rehace) | frecuente ×3 | 3 | `LinkDial.kt`, `LinkHost.kt`, `HalfOpenPolicy.kt`, `ServerFlapPolicy.kt`; `linkdialvec`, `gattreabre`, `LinkDialTest`, `HalfOpenPolicyTest`, `ServerFlapPolicyTest` | 4: misión escrita |
 | **M2b** Conectar con la app cerrada (`BleSinApp`/`SinAppLinks`) y adopción al abrir | de vez en cuando ×2 | 3 | `BleSinApp.kt:43`, `SinAppLinks.handOver`, `adoptClientLinksFrom`; `clientesigue` (paso 5), `SinAppDialTest` | 5: que `BleSinApp` corra `LinkHost` (hoy otro reconector: `OutboxDial`) |
 | **M2c** Emparejar/agregar a un cercano (solicitud por Bluetooth) | raro ×1 | 3 | `src/ui/ble_near_req.js`; `solicitudcerca` | 4: misión escrita |
-| **M2d** Emparejar con MTU 23 (kx 60 s, aceptación antes del kx, solicitud repetida al rehacer enlace) | raro ×1 | 2 | commits `8234e1a` y `0aa8b1e`: `ble_near_req.js:20`, `ble_keys.js`, `PluginRx.kt` | 3: prueba propia (agregar con MTU 23 en `native_mock`); hoy solo corrió `btcopias` |
+| **M2d** Emparejar con MTU 23 (kx 60 s, aceptación antes del kx, solicitud repetida al rehacer enlace) | raro ×1 | 3 | commits `8234e1a` y `0aa8b1e`; **03-12: prueba propia en el CI**: `btcopias.js` C0 (agregar con MTU 23 en `native_mock`, a la primera) | 4: medido en teléfonos reales (diagnóstico «enlaces a MTU 23» + agregados que terminan) |
 | **M3a** «Listo» verificado (servicios, MTU real, suscripción, `lp` contestado; 18 s con MTU 23) | frecuente ×3 | 3 | `LinkFsm.kt` (`verifyMs` :436), `LinkLp.kt`, `T_SETUP/T_VERIFY(_SLOW)`; `linkvista`, `lpvida` (S8, S14), `link_fsm`, `mtuaviso`, `LinkFsmTest` | 4: misión escrita |
 | **M3b** `kx`/`sessionSync` UNA vez por época del enlace (no repetir al volver a la app) | de vez en cuando ×2 | 1 (→ 2 con la APK) | plan §5.5; **03-12 hecho en código**: `_linkGreetSync` (una «ss» por vida del enlace; al volver a la app solo `chat_nav` con su calma); el `kx` ya era 1 por época (`_linkEpoch` + 15 s de `_sendKx`); prueba `sssaludo.js` (antes 2 «ss» al reconectar y 1 con el chat igual; ahora 1 y 0) | pasa a 2 cuando salga en una APK funcional |
 | **M4a** Calidad con la app viva (RSSI del cliente, ida y vuelta del `lp`, pérdida por NACK, MTU) | de vez en cuando ×2 | 3 | `LinkRssi.kt`, `PluginGatt.kt:159/321`, `src/core/ruta/calidad.js`, `src/ui/calidad_live.js`; `calidad` Q1–Q8, `mtu23`, `LinkRssiTest` | 4: afinar umbrales con `[CALIDAD]` reales (E3 c) |
@@ -78,7 +78,7 @@ Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/c
 | **M6b** Reconectar con la app cerrada | de vez en cuando ×2 | 3 | `OutboxDial.kt`, `BleSinApp.kt`; `SinAppDialTest`, `OutboxDialTest` | 5: un solo reconector (`LinkHost` también ahí) |
 | **M7** Entregar con mi app dormida/cerrada y pantalla apagada | frecuente ×3 | 3 | `OutboxBle.kt`, `SinAppCore.kt`, `BleSinApp.kt`, `XferAwake.kt`; `OutboxBleTest`, `SinAppCoreTest`, `clientesigue`, `wakebt`, `resumeciego` | 4: misión escrita (condición «pantalla apagada»); 5: un decisor |
 | **M8a** Tope de enlaces (6 / 4 por cercanía, desalojo) | raro ×1 | 3 | `LinkCap.kt` en `PluginLinks.kt`; `linkcapvec`, `multitud`, `LinkCapTest` | 4: medir en campo |
-| **M8b** Vagón: 40 se cortan a la vez y vuelven (reintentos repartidos, S24 del plan) | raro ×1 | 2 | `T_REDIAL_MS` con azar en `LinkDial.kt:103` | 3: escenario S24 en `tests/sim` (peor segundo ≤ 3 conexiones) |
+| **M8b** Vagón: 40 se cortan a la vez y vuelven (reintentos repartidos, S24 del plan) | raro ×1 | 3 | `T_REDIAL_MS` con azar en `LinkDial.kt:103`; **03-12: `vagon.js` en el CI** (40 teléfonos × 3 contactos, reconector real): de una en una, 120/120 pares vuelven, tL p90 5,6 s. Medido: el «≤ 3 conexiones en el peor segundo» del plan no aplica contando las que se RECIBEN (4–5) y el azar del reintento casi no cambia nada: reparten «llama el menor» y «de una en una» | 4: un vagón real (dueño) |
 | **M8c** Modo multitud/EDC (prioridad de contactos con hueco reservado, «modo multitud» de radio) | raro ×1 | 1 | `EDC_LIMITES.md` cambios 2 y 6 (sin hacer); hechos 4, 5 y 10 (`ScanBook`, `escaneotanda`, buscar a los tuyos) | código de los cambios 2 y 6 |
 | **M9a** Causas internas de la máquina (conexión, sin servicio, medio muerto, vida corta, BT apagado) | de vez en cuando ×2 | 3 | `LinkMemory.Fail`, `LinkFsm.Cut(why)`; `btoff`, `btoffsilencio`, `btonoff`, `lpvida` | 4: misión escrita |
 | **M9b** Error tipificado hacia el enrutador (`ErrorCamino`, causas A.6: `APP_CALLA`, `MTU_MINIMA`, `RADIO_APAGADA`…) | de vez en cuando ×2 | 1 | contrato §A.6; `src/core/ruta/motivos.js` existe pero ningún `ble_*.js` lo usa | traducir los fallos de Bluetooth a `motivos.error()` |
@@ -112,7 +112,7 @@ Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/c
 | 12 | **M11c** mando entero a `elegir()` | frecuente (indirecto): dos sitios que deciden distinto = casos sin dueño | grande | `ble_startup.js` (resolvedor), `src/core/ruta/`, `_markBleDead`, `relink`, `upgradeLinks` |
 | 13 | **M11d** llamada que cambia de camino (E4) | de vez en cuando: la llamada se corta al alejarse | grande | `calls.js`, `ble_callroute.js`, `call_p2p` |
 
-Ya en nivel 2 y que suben barato a 3: **M2d** (prueba propia del emparejado con MTU 23) y **M8b** (escenario S24 del vagón).
+03-12: **M2d** y **M8b** subieron a 3 (`btcopias.js` C0 y `vagon.js` en el CI).
 
 ## 5. Cómo se actualiza
 
