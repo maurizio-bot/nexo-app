@@ -52,6 +52,7 @@ internal fun NexoBlePlugin.callAudioImpl(call: PluginCall) {
             @Suppress("DEPRECATION")
             am.isSpeakerphoneOn = speaker
             callScreen(true, !speaker)
+            proxAuto(speaker && call.getBoolean("ear", false) == true) // 03-12: voz con altavoz → al oído pasa al auricular
             callFgs = callForeground(true)
             callFocus(am, true)
             // 3318: una llamada que empieza con la app en segundo plano (contestada desde el aviso): la escucha nativa de internet se
@@ -300,6 +301,7 @@ private fun NexoBlePlugin.requestFocusWithRetry(am: android.media.AudioManager) 
 }
 
 internal fun NexoBlePlugin.callScreen(on: Boolean, earpiece: Boolean) {
+    if (!on) proxAuto(false)
     val act = activity
     act?.runOnUiThread {
         try {
@@ -322,6 +324,53 @@ internal fun NexoBlePlugin.callScreen(on: Boolean, earpiece: Boolean) {
             if (wl != null && wl.isHeld) wl.release(android.os.PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
         }
     } catch (e: Exception) { Log.w(TAG, "Sensor de proximidad: ${e.message}") }
+}
+
+// 03-12 (AREAS 4, #128 punto 7): auricular/altavoz AUTOMÁTICO, como en el teléfono y WhatsApp. En una llamada de VOZ con el altavoz
+// puesto, acercar el teléfono al oído (sensor de proximidad) pasa el sonido al auricular y apaga la pantalla; al alejarlo vuelve al
+// altavoz. Con cascos o manos libres Bluetooth no se toca nada. La app dice si aplica («ear»: voz, no vídeo); se quita al colgar.
+private var proxListener: android.hardware.SensorEventListener? = null
+@Volatile private var proxNear = false
+
+internal fun NexoBlePlugin.proxAuto(want: Boolean) {
+    val sm = context.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+    if (!want) {
+        proxListener?.let { try { sm.unregisterListener(it) } catch (e: Exception) { } }
+        proxListener = null; proxNear = false
+        return
+    }
+    if (proxListener != null) { if (proxNear) proxRoute(true); return } // la app volvió a poner el altavoz con el teléfono al oído
+    val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_PROXIMITY) ?: return
+    val l = object : android.hardware.SensorEventListener {
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            val near = e.values.isNotEmpty() && e.values[0] < minOf(5f, sensor.maximumRange)
+            if (near == proxNear) return
+            proxNear = near
+            proxRoute(near)
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, accuracy: Int) { }
+    }
+    proxListener = l
+    try { sm.registerListener(l, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) } catch (e: Exception) { proxListener = null }
+}
+
+private fun NexoBlePlugin.proxRoute(near: Boolean) {
+    try {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        if (Build.VERSION.SDK_INT >= 31) {
+            val cur = am.communicationDevice?.type
+            if (cur != android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && cur != android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE) return
+            val want = if (near) android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE else android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            am.availableCommunicationDevices.firstOrNull { it.type == want }?.let { am.setCommunicationDevice(it) }
+        } else {
+            @Suppress("DEPRECATION")
+            if (am.isBluetoothScoOn || am.isWiredHeadsetOn) return
+        }
+        @Suppress("DEPRECATION")
+        am.isSpeakerphoneOn = !near
+        callScreen(true, near)
+        remLog("INFO", "CALL", if (near) "teléfono al oído: el sonido pasa al auricular" else "teléfono lejos del oído: vuelve el altavoz")
+    } catch (e: Exception) { Log.w(TAG, "Auricular automático: ${e.message}") }
 }
 
 // 3134 (dueño 15-11: «cuando marco a un contacto no escucho el clásico sonido del tuuu… tuuu…»): tono de llamada SALIENTE del

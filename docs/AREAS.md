@@ -157,6 +157,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Llamada del sistema (Telecom / ConnectionService): con la app cerrada, en el coche (base 2882). ×3
 - Llamadas y videollamadas de grupo: malla, agregar, «No contestó», invitados a destiempo (2839–2857, 3100, 3106). ×3
 - Foco de audio con otras apps (Spotify se pausa y vuelve; `PluginCalls` AudioFocusRequest) y pantalla apagada al acercar el oído (proximidad; visto 03-12). ×1
+- Auricular/altavoz automático: en voz con altavoz, al oído pasa al auricular y al alejarlo vuelve (`proxAuto`, prueba `proximidad.js`; HECHO 03-12, va en la APK siguiente a la de hoy). ×1
 
 **En prueba del dueño**
 - APK 3075: agregar a una videollamada sin cortar el vídeo (3152), llamada minimizada en una barra y de voz a vídeo sin colgar (3155), aguanta el cambio de Wi-Fi a datos (3156), «Pantalla de …» en la de grupo (3157). ×1
@@ -175,7 +176,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Eco: la voz propia vuelve, sobre todo en grupo (PENDIENTES #128 punto 7). ×2
 - Gasto de datos por relés: escucha nativa doble durante la llamada y cada parte por 3 relés (PENDIENTES 15-11 08:41). ×2
 - Segunda llamada por la llamada del sistema con la app cerrada, «Mensaje» desde la pantalla de bloqueo, una cámara para dos (PENDIENTES 15-11). ×2
-- Auricular/altavoz automático por el sensor de proximidad (#128 punto 7). ×1
 - Compartir pantalla en llamada de voz y en grupo por Bluetooth (PENDIENTES 13-11). ×1
 - Empezar una videollamada solo con Bluetooth (hoy solo voz; PENDIENTES 13-11 07:28). ×1
 - Voz también en los silencios: sin DTX (robustez.json «llamadas»). ×1

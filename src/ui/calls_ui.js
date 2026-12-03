@@ -103,7 +103,8 @@ function _audioMode(on) {
   if (!on) { var bo = _bi(); if (bo && ((bo.calls2 && bo.calls2.call) || (bo.gcall && bo.gcall.gc))) return; }
   try {
     var pl = _plugin();
-    if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _speaker }).then(function(r) {
+    var cst = on && _calls() ? _calls().state() : null; // 03-12: «ear» = voz (no vídeo): con el altavoz, al oído pasa solo al auricular
+    if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _speaker, ear: !!on && !(cst && cst.video) }).then(function(r) {
       if (!on) callEndedBg(_bi()); // 3318
       // Ronda 2761: al diagnóstico por dónde sale el sonido y con qué volumen (el audio de la llamada sale como multimedia);
       // ronda 2770: si el micrófono sigue con la pantalla bloqueada u otra app (servicio de micrófono del nativo) y si
