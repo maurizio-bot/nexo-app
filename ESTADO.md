@@ -37,7 +37,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   anterior publicada es la 3208. NOVEDADES: la 3210 ya en el historial (en la rama). Lo que seguía: 3–5 pruebas al dueño (sincronía al volver con varios chats; agregar
   con Bluetooth lento; aviso de ubicación en Android 8–11; diagnóstico con Wi-Fi Aware/UWB y «fallos BT 24 h») y pasar el bloque de
   NOVEDADES al historial con su número; rojo → mirar qué parte (si es la matriz de 2 partes, arreglar el workflow, no las pruebas).
-  (4) **APK SIGUIENTE = la rama `ccr-b6ee2381-osyo9s` (subida, por encima de NEXOCHAT 2236586; NO está en NEXOCHAT):** editor de fotos
+  (4) **SUBIDA a NEXOCHAT 03-12 ~04:45 (revisión previa 2236586: 299 ✓ + i18n arreglado; solo `estadovideo.js`, ajena). REVISAR SU CI
+  (siguiente número tras 3210) y dar al dueño 3–5 pruebas:** editor de fotos, auricular al oído, datos al abrir en frío. Lo que lleva: editor de fotos
   (`photo_edit.js`, `fotoeditar.js`), auricular automático (`proxAuto`, `proximidad.js`; Kotlin compila), coordinación P1+P2
   (`calidad_live` est; `calidad.js` Q12), «Copiar diagnóstico» escondido en tienda (`updater_tienda.js`), Nearby fuera de tienda,
   margen de relés al abrir en frío (`margencongelado.js` M4), AREAS (global 56 %). Pruebas nuevas ya en verde una por una. FALTA:
