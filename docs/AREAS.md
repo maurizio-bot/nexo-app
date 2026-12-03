@@ -98,7 +98,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Causa raíz del estado de cifrado que vuelve atrás (Nubia; PENDIENTES 13-11, 3067). ×1
 - Cuotas de espacio por contacto (Grok 4; PENDIENTES 15-11 tarde). ×1
 - Al ABRIR la app en frío (3108, S24 19-11 09:57: 4,4 MB repetidos de los relés): lo guardado mientras estaba cerrada subía el margen a 10 min; HECHO 03-12 (`net_relays._noteLag`, `margencongelado.js` M4), va en la APK siguiente a la de hoy. ×1
-- El S24 reabre cada ~60 s el enlace de cliente que Austin le cierra por repetido (3 cierres en 10 min; diagnóstico de Austin 19-11 14:23). ×1
 - **Mensaje atorado durante una videollamada** (S23→S24, 19-11 21:28–21:46): el S23 no oía la presencia del S24 por internet aunque estaban en videollamada; un texto de 9 trozos quedó ≥ 17 min sin llegar («Buzón no disponible: Abortado»). Revisar por qué la presencia por relés se pierde de un solo lado con datos móviles + ahorro de batería. ×2
 - Videollamada: tras cada cambio de red del otro, errores de decodificación y huecos sin imagen de hasta ~25 s (19-11 21:21). ×1
 - Al ACTUALIZAR la app, los contactos cercanos quedan con un enlace viejo ~1 min (MTU 23 y zombi): el proceso muere sin cortar nada (3251 no lo cubre). Vigilar; con menos actualizaciones pasará poco. ×1
@@ -108,6 +107,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Recibir por Bluetooth SIN la app (NEXO vuelta sola tras reinicio, actualización, cierre del sistema o toque FCM): anuncio + servidor GATT del servicio, buzón, ✓✓ y aviso (`SinAppCore`/`BleSinApp`). Fases 2–4 pendientes (ver ESTADO). ×3
 
 **Por comprobar (de la 3109)**
+- El S24 reabría cada ~60 s el enlace que Austin le cerraba por repetido (19-11, antes de la 3190): desde la fase 2 llama solo el de NEXO ID menor y de una en una (`LinkDial`, `vagon.js`); vigilar en los diagnósticos de la última versión.
 - Servidor GATT al abrir la app: cortar antes los enlaces entrantes (3251, `gattreabre.js` en ci.js). Subida a NEXOCHAT como APK 3109; la batería la corre el CI y compila el Kotlin (sin SDK aquí). Pendiente: que el dueño pruebe con dos teléfonos (abrir la app con el Bluetooth recibiendo y mandar al momento). ×2
 
 **Espera decisión del dueño**
