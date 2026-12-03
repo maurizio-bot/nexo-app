@@ -43,7 +43,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
 
     companion object {
         const val REASSEMBLY_TIMEOUT_MS = 5000L   // como PluginRx: sin trozos nuevos, lo pendiente se tira
-        const val MAX_PENDING_MS = 10000L         // lo pendiente que no forma mensaje en 10 s era un mensaje cortado
+        // lo pendiente que no forma mensaje en 60 s era un mensaje cortado. 03-12 (btcopias.js, MTU 23): 10 s era menos de lo que tarda en llegar un mensaje largo por el Bluetooth más lento (~2 KB = ~115 escrituras de 20 bytes, más la cola de lo urgente): se tiraba A MEDIAS siempre, su resto llegaba sin cabeza y el emisor agotaba los 5 reintentos (la foto de B, 112 trozos). Lo que este tope arreglaba (un resto cortado que se traga lo que viene detrás) ya lo resuelve 3059 al llegar el principio del mensaje siguiente; queda de último recurso.
+        const val MAX_PENDING_MS = 60000L
         const val BUFFER_MAX_CHARS = 2 * 1024 * 1024 // S-B5 (23-11): antes 8 M; lo que viaja entero por Bluetooth es mucho menor (lo largo va en trozos)
         const val KX_GAP_MS = 8000L
 

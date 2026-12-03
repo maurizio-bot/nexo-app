@@ -22,6 +22,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **TODO JUNTO EN UNA SESIÓN (dueño 02-12 ~19:50 México: «toda la información en una sola sesión»; sesión ccr-90521815, rama
+  `ccr-90521815-2t2hsk`):** archivadas las 4 sesiones abiertas («Nueva sesión» ccr-2f7592af, «Traspaso desde lo básico» ccr-c5f13664,
+  «Revisión de sesiones pendientes», «Logo design concept» ccr-6d8cc352). Esta rama = NEXOCHAT (dbaac9a) + `ccr-6d8cc352-du2abt` (chat
+  abierto que guarda, sincronía que repara, Fénix 4 guardianes) + lo PROPIO de `ccr-c5f13664-wpu04b` (8b0820f), que arregló el MISMO
+  emparejado MTU 23 que 8234e1a: se dejó el de NEXOCHAT (8234e1a: espera del kx, solicitud al rehacer enlace, foto tras ✓✓) y se
+  añadió de 8b0820f solo lo que no tenía: cada TROZO cuenta como «oír» (PluginRx + mock), plazo de 18 s de la prueba de vida con
+  MTU 23 (LinkConf/LinkFsm, vectores, LinkFsmTest), kx de respuesta `rp:1` sin bucle (ble_keys/ble_receive), SinAppCore 60 s,
+  btcopias.js. Su `_nearAccKx` NO entró (duplicaba `_nearKxArrived`). Ramas viejas (antes del 01-12, historia rehecha) sin borrar.
+  SIGUIENTE: revisión previa completa (`prepush.js`) de esta rama → a NEXOCHAT con [skip ci] → APK única con el OK del dueño.
 - **SESIÓN 02-12 tarde (rama `ccr-6d8cc352-du2abt`, juntada con NEXOCHAT 9de7ea2; dueño ~17:20: «A» = subir estos arreglos sin esperar lo grande, pero ~17:40 en otra sesión: NO subir APK aún, acumular → van a NEXOCHAT con [skip ci] y la APK espera su OK):**
   (1) `render.js`: con el chat abierto el mensaje se GUARDA antes de pintar (salía en la lista y no en el chat; `chatpinta.js`).
   (2) Sincronía que sí repara (`ble_sync.js`): reenvío a 1-2-4…30 min (antes 6 h); la marca «ya en un relé, espero ✓✓» se olvida

@@ -58,7 +58,10 @@ export const BLE_KEY_METHODS = {
     if (n < 16) setTimeout(function() { self._askWhoIs(deviceId, n + 1); }, 1500);
   },
 
-  _sendKx(deviceId, request, force, lite) {
+  // reply (03-12): es la RESPUESTA a un kx suyo (va con rp:1 y el otro no la contesta). PORQUÉ (btcopias.js, MTU 23): cada kx completo se
+  // contestaba con el propio si pasaron 15 s desde el último; con el Bluetooth más lento el kx (~2,3 KB) tarda más que eso en ir y volver,
+  // así que los dos se lo mandaban en bucle sin fin (~10 s de radio cada uno) y los textos del usuario esperaban detrás ~30 s.
+  _sendKx(deviceId, request, force, lite, reply) {
     var self = this;
     if (!deviceId) return;
     var key = _normMac(deviceId) + (request ? ':rq' : '');
@@ -79,6 +82,7 @@ export const BLE_KEY_METHODS = {
         if (rs) pkt.rs = rs;
       }
       if (request) pkt.rq = 1;
+      else if (reply) pkt.rp = 1;
       // Auditoría 23-11 (N-A): «recuperé mi cuenta: sesiones nuevas» (rs) va FIRMADO con mi identidad; sin firma, cualquiera cerca que
       // supiera mi clave pública hacía que mis contactos tiraran sus sesiones conmigo
       if (pkt.rs) return e2eSign(new TextEncoder().encode('NEXO-RS-v1|' + _normId(pkt.from) + '|' + pkt.rs)).then(function(sg) {

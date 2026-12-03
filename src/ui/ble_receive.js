@@ -230,7 +230,8 @@ export const BLE_RECEIVE_METHODS = {
       // Responder con el nuestro (cada lado sabe así que el otro entiende Jump; máx. 1 cada 15 s)
       // (3012: a «solo dime quién eres» —id— se contesta ligero; el completo va al agregar o al escribirse)
       // y a una RESPUESTA ligera (lt) o del nativo con la app dormida (nk) no se le contesta nada: ya se sabe lo que hacía falta
-      if (p.rq || (p.j && !p.lt && !p.nk)) self._sendKx(data.deviceId, false, !!p.rq, !!(p.rq && p.id));
+      // (03-12: ni a una respuesta completa, rp: con MTU 23 los dos se contestaban en bucle sin fin; ble_keys.js `_sendKx`)
+      if (p.rq || (p.j && !p.lt && !p.nk && !p.rp)) self._sendKx(data.deviceId, false, !!p.rq, !!(p.rq && p.id), true);
       return Promise.resolve(null);
     }
     // 3207: solicitud de contacto de cerca (o su respuesta): solo por un enlace directo, nunca de paso por otro teléfono

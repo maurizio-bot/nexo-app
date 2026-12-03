@@ -11,7 +11,7 @@
 const CONF = {
   MTU_MIN: 23, NEAR_SEEN_MS: 120000, NEAR_DROP_MS: 60000,
   SHORT_LIFE_MS: 60000, CODED_NEAR_MS: 20000,
-  T_VERIFY_MS: 6000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
+  T_VERIFY_MS: 6000, T_VERIFY_SLOW_MS: 18000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
 };
 const ORD = { SIN_ENLACE: 0, CONECTANDO: 1, PREPARANDO: 2, VERIFICANDO: 3, LISTO: 4 };
 const SIG0 = 'SIN_ENLACE||0||0||0';
@@ -141,7 +141,7 @@ class LinkFsm {
       if (!up.length) continue;
       if (!this.macNx.has(m)) for (const l of up) if (!l.ok && now - l.setupAt >= CONF.T_ANON_MS) { l.ok = true; l.okAt = now; }
       if (p.lpId) {
-        const due = p.lpAt + CONF.T_VERIFY_MS;
+        const due = p.lpAt + this._verifyMs(up);
         if (now < due) continue;
         const anyOk = up.some((l) => l.ok);
         if (now - due > CONF.T_JUMP_MS) { p.fails = 0; this._sendLp(m, p, now); }
@@ -165,7 +165,7 @@ class LinkFsm {
       const up = ls.filter((l) => this._setUp(l));
       if (!up.length) continue;
       if (!this.macNx.has(m)) for (const l of up) if (!l.ok) at(l.setupAt + CONF.T_ANON_MS);
-      if (p.lpId) at(p.lpAt + CONF.T_VERIFY_MS);
+      if (p.lpId) at(p.lpAt + this._verifyMs(up));
       else if (up.some((l) => l.ok)) at(this._quietAt(p, this._dupOf(m)));
     }
     return w;
@@ -252,6 +252,10 @@ class LinkFsm {
   }
   _setUp(l) { return l.connected && l.subscribed; }
   _mtuUse(l) { return l.mtu > 0 ? l.mtu : CONF.MTU_MIN; }
+  // 03-12 (btcopias.js): con el MTU mínimo CONFIRMADO (23: 20 bytes por escritura) la respuesta al `lp` puede esperar detrás de un
+  // mensaje entero en cada lado (~2 KB = ~115 escrituras, ~9 s): 6 s cortaba enlaces vivos a mitad de «Agregar». Con MTU desconocido
+  // (0) o mayor, el plazo de siempre.
+  _verifyMs(up) { return up.some((l) => l.mtu === CONF.MTU_MIN) ? CONF.T_VERIFY_SLOW_MS : CONF.T_VERIFY_MS; }
   _near(c, now) { return (c.seenAt > 0 && now - c.seenAt < CONF.NEAR_SEEN_MS) || (c.dropAt > 0 && now - c.dropAt < CONF.NEAR_DROP_MS); }
   _allNx() { const s = new Set(this.contacts.keys()); for (const l of this.links.values()) s.add(this._nxOf(l.mac)); for (const k of this.lastSig.keys()) s.add(k); return s; }
   _macs() { return [...new Set([...this.links.values()].map((l) => l.mac))].sort(); }

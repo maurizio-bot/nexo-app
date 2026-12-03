@@ -764,6 +764,10 @@ class NativePhone {
     if (this.offline || this.serverUp === false || (sender && sender.offline) || (sender && !this.radio.inRange(this, sender))) { this.stats.voidWrites = (this.stats.voidWrites || 0) + 1; return; }
     const mac = norm(fromAddress);
     this._remLog('INFO', source === 'gatt_client' ? 'GATT_CLIENT_CB' : 'GATT_SERVER', 'RX chunk from ' + mac + ': len=' + chunk.length);
+    // 03-12 (Kotlin PluginRx.processReceivedBytes): CADA trozo que llega es «oír» al otro por ese enlace, no solo el mensaje entero.
+    // PORQUÉ: con MTU 23 un kx de ~2 KB son ~100 trozos (4–8 s): el enlace hablaba sin parar y la prueba de vida lo cortaba
+    // («sin_respuesta» / «medio muerto») a mitad de «Agregar» (btcopias.js). Un proceso congelado no escribe: un trozo prueba que vive.
+    if (!this.opts.oirSoloEnteros) this.linkFsm.heard(source === 'gatt_server' ? 's' : 'c', mac, Date.now());
     // Kotlin processReceivedBytes: por la radio llegan bytes; un trozo binario se junta aparte
     if (!this.opts.noBinNative) {
       const out = this.bin.feed(mac, Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8'), Date.now());
