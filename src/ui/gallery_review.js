@@ -8,11 +8,13 @@
  * sale aunque solo se elijan vídeos. «Enviar (N)» devuelve cuáles van de una vez y
  * pickers.js manda todo como siempre (mismo orden, de a una, mismos topes); la ✕ «Cancelar» o el atrás de Android (chat_nav.js,
  * por __nexoClose) cierran sin mandar nada. Las miniaturas son URL de objeto del archivo (3199: de la copia en memoria que pickers.js
- * hace al elegirlo; el original de Android puede dejar de leerse a los pocos segundos) y se liberan al cerrar. El aspecto vive en nexo_theme.css (.nx-grev…).
+ * hace al elegirlo; el original de Android puede dejar de leerse a los pocos segundos) y se liberan al cerrar. 03-12: tocar una FOTO
+ * la abre en el editor (photo_edit.js: dibujar, texto, girar, recortar); «Listo» la cambia en `files` (pickers.js manda ese arreglo). El aspecto vive en nexo_theme.css (.nx-grev…).
  */
 import { t } from './i18n.js';
 import { _releaseMedia } from './ui_bits.js';
 import { SHEET_CLOSE_SVG } from './share_contacts.js';
+import { openPhotoEditor } from './photo_edit.js';
 
 var EYE_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>';
 var PLAY_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="#fff" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>';
@@ -36,7 +38,7 @@ export function _openGalleryReview(files, opts, onSend) {
   var cancelTxt = t('media_cancel', 'Cancelar');
   ov.innerHTML = '<div class="nx-page-head"><div class="nx-page-title">' + t('grev_title', 'Antes de enviar') + '</div>' +
     '<button id="nexo-grev-cancel" class="nx-round-btn" type="button" aria-label="' + cancelTxt + '" title="' + cancelTxt + '">' + SHEET_CLOSE_SVG + '</button></div>' +
-    (eyes ? '<div class="nx-grev-hint">' + EYE_SVG + '<span>' + t('grev_hint', 'Toca el ojo de una foto o un vídeo para que se vea una sola vez') + '</span></div>' : '') +
+    (eyes ? '<div class="nx-grev-hint">' + EYE_SVG + '<span>' + t('grev_hint', 'Toca el ojo de una foto o un vídeo para que se vea una sola vez') + '. ' + t('pe_hint', 'Toca una foto para editarla.') + '</span></div>' : '') +
     '<div class="nx-grev-grid"></div>' +
     '<div class="nx-grev-bar"><input id="nexo-grev-cap" class="nx-grev-cap" type="text" maxlength="1000" enterkeyhint="send" placeholder="' + t('grev_caption', 'Añade un comentario…') + '"><button id="nexo-grev-send" class="nx-grev-send" type="button"></button></div>';
   var grid = ov.querySelector('.nx-grev-grid');
@@ -61,6 +63,16 @@ export function _openGalleryReview(files, opts, onSend) {
       m = document.createElement('img');
       m.alt = ''; m.decoding = 'async';
       if (url) m.src = url;
+      cell.title = t('pe_tap', 'Toca para editar');
+      cell.addEventListener('click', function() {
+        if (closed) return;
+        openPhotoEditor(files[i], function(nf) {
+          if (closed) return;
+          files[i] = nf;
+          var nu = _objUrl(nf); if (nu) { urls.push(nu); cell.querySelector('img').src = nu; }
+          cell.classList.add('is-edited');
+        });
+      });
     }
     m.className = (opts && opts.file) ? 'nx-grev-media nx-grev-file' : 'nx-grev-media';
     cell.appendChild(m);
@@ -95,6 +107,8 @@ export function _openGalleryReview(files, opts, onSend) {
   function close() {
     if (closed) return;
     closed = true;
+    var pe = document.getElementById('nexo-photo-edit');
+    if (pe && typeof pe.__nexoClose === 'function') pe.__nexoClose();
     _releaseMedia(ov);
     urls.forEach(function(u) { try { URL.revokeObjectURL(u); } catch (e) {} });
     urls = [];

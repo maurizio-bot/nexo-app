@@ -69,6 +69,8 @@ export function _setupBackButton() {
         if (bat) { var bsk = document.getElementById('nexo-bat-skip'); if (bsk) bsk.click(); else bat.remove(); return true; }
         var sted = document.getElementById('sticker-editor');
         if (sted) { sted.remove(); return true; } // 2878: editor de stickers (el modal más alto)
+        var pedit = document.getElementById('nexo-photo-edit'); // 03-12: editor de fotos (encima de la revisión) = salir sin cambios
+        if (pedit) { if (typeof pedit.__nexoClose === 'function') pedit.__nexoClose(); else pedit.remove(); return true; }
         var grev = document.getElementById('nexo-gallery-review'); // 3160: revisión de la galería = Cancelar (no manda nada)
         if (grev) { if (typeof grev.__nexoClose === 'function') grev.__nexoClose(); else grev.remove(); return true; }
         var smalls = ['nexo-member-card', 'nexo-msg-menu', 'nexo-group-menu', 'nexo-contact-picker', 'cobro-sheet', 'nexo-forward-sheet', 'nexo-share-sheet', 'nexo-group-sheet', 'nexo-wp-sheet', 'nexo-sendto-sheet', 'nexo-mute-menu', 'nexo-chat-menu', 'nexo-starred-sheet']; // 3161: «Enviar a…» (share_in.js); 3219: silenciar, opciones del chat, destacados
