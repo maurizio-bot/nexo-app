@@ -11,6 +11,10 @@
     <!-- Ningún servicio es de tipo ubicación (BleService = connectedDevice|microphone): si quedara, Play pediría declarar un servicio de
          ubicación con vídeo (PLAY_FICHA/PERMISOS_Y_SERVICIOS.md §1). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove" />
+    <!-- 03-12 (PLAY_FICHA/PERMISOS_Y_SERVICIOS.md §1 n.º 2): Nearby Connections de Google no se usa en ningún sitio (los caminos son
+         Bluetooth LE, Wi-Fi local, Wi-Fi Direct e internet propios); fuera de la tienda para no tener que justificarlo. READ_MEDIA_* se
+         quedan hasta probar en un Android 13+ que elegir y guardar fotos sigue igual sin ellos (§1 n.º 3). -->
+    <uses-permission android:name="com.google.android.gms.permission.NEARBY_CONNECTIONS" tools:node="remove" />
     <!-- Modo concierto (02-12): la versión de prueba ya declara BleService con «location» (el nativo manda la ubicación a quien te busca
          con la app dormida). La de TIENDA no, hasta después de la prueba cerrada del 10-12 (dueño: entra en la actualización siguiente,
          con la declaración y el vídeo en Play): aquí se deja el tipo de siempre. Sin él, el servicio sigue igual y el GPS solo con la app. -->

@@ -227,7 +227,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Versión de tienda sin actualizador propio (código 01-12, Firebase 03-12; AAB desde la 3261): falta probar el AAB instalado. ×2
 
 **Falta**
-- Permisos delicados justificados y quitar los que sobren. ×2
+- Permisos delicados justificados y quitar los que sobren (03-12: en la versión de tienda ya fuera instalar APK, batería directa, servicio de ubicación y Nearby Connections; FALTA probar en Android 13+ sin `READ_MEDIA_*` y quitarlos). ×2
 - Términos de uso y formularios de Play (seguridad de datos con el diagnóstico, edad, revisor). ×2
 - Prueba cerrada de 14 días con al menos 12 personas, desde mediados de diciembre. ×2
 - Ficha de la tienda: capturas y vídeo (los textos e icono, hechos). ×1
