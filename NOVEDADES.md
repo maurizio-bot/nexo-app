@@ -22,14 +22,17 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta.
-- En llamada con altavoz, al acercarte el teléfono al oído el sonido pasa al auricular.
-- Al abrir la app se gastan menos datos.
-- Tu teléfono y el de tu contacto se cuentan cómo está su conexión, para elegir mejor el camino.
+- Arreglos y mejoras de conexión.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3211 (03-12-2026)
+- Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta.
+- En llamada con altavoz, al acercarte el teléfono al oído el sonido pasa al auricular.
+- Al abrir la app se gastan menos datos.
+- Tu teléfono y el de tu contacto se cuentan cómo está su conexión, para elegir mejor el camino.
 
 ### APK 3210 (03-12-2026)
 - Arreglado: un mensaje podía verse en la lista de chats pero no al abrir el chat.

@@ -37,6 +37,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   anterior publicada es la 3208. NOVEDADES: la 3210 ya en el historial (en la rama). Lo que seguía: 3–5 pruebas al dueño (sincronía al volver con varios chats; agregar
   con Bluetooth lento; aviso de ubicación en Android 8–11; diagnóstico con Wi-Fi Aware/UWB y «fallos BT 24 h») y pasar el bloque de
   NOVEDADES al historial con su número; rojo → mirar qué parte (si es la matriz de 2 partes, arreglar el workflow, no las pruebas).
+  (6) **03-12 06:40: la parte 2 relanzada salió VERDE → APK 3211 PUBLICADA** (lpvida S8 era de tiempos). NOVEDADES: 3211 al historial.
+  Siguiente: lo del domingo (plan arriba) y las pruebas del dueño.
   (5) **03-12 05:40: CI de la 3211 (run 47087762612) ROJO solo en `lpvida.js` S8, dos veces en la parte 2: tras el primer corte el enlace lo
   reabrió B y no A («b_omitido»), así que faltó `b_corte_s`. Aquí pasa 3 de 3 (tiempos). Relanzada SOLO la parte 2 (rerun-failed-jobs,
   ~55 min). Si vuelve a fallar: sospechar el «cq» de estado nuevo (P1, `avisarEst` en `_linkGreetSync`) que escribe una vez más por el
