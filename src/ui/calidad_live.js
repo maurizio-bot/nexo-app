@@ -465,6 +465,13 @@ CalidadLive.prototype._vigilarCamino = function(now) {
     if (c === 'ninguno' && v.c === 'net' && !v.seq) {
       var nt = ble.net, back = (nt && nt._backAt) || 0, pr = null;
       try { pr = nt && nt.peers && nt.peers.get(nx); } catch (e) {}
+      // 03-12 (diag. automático S24 09:31 y 09:41: su Wi-Fi débil pasó a datos y volvió; TODOS «net→ninguno→net»): si la que se cayó es
+      // MI red (cambio de red o sin relés hace < 1 min), no es un cambio de camino del otro: se apunta igual que al volver a la app
+      var own = (nt && nt._ownNetAt) || 0;
+      if (own && now - own < 60000) {
+        console.log('[CAMINO] ' + nx + ' net→ninguno: se cayó MI internet (cambio de red), no el suyo'); // i18n-ok: registro
+        v.c = c; v.vuelta = now; return;
+      }
       if (back && now - back < 60000 && pr && (pr.lastRx || 0) < back) {
         console.log('[CAMINO] ' + nx + ' net→ninguno: ya no se le oía antes de volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
         v.c = c; v.vuelta = now; v.desde = now; return;

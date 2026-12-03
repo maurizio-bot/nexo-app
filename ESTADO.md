@@ -22,6 +22,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **03-12 ~11:05 México — SUBIDA a NEXOCHAT (sesión ccr-f494ae34): REVISAR SU CI (~85 min, 2 shards; Kotlin `NetForAppTest` en shard 1, no compilado aquí).**
+  Lleva: NetForApp (✓✓ con app cerrada a disco), _defaultAsk, perdido sin versión, mi red no es cambio de camino (Q14), editor de fotos a la vista,
+  diagfenix. Revisión previa en verde (solo `estadovideo.js`, ajena: HEVC). Pruebas para el dueño: forzar cierre con un mensaje llegando por
+  internet y abrir (debe estar); cambiar Wi-Fi→datos y ver que no llega aviso de cambio de camino; lápiz en foto de galería y de cámara.
 - **03-12 ~03:00 México (sesión ccr-b6ee2381, rama `ccr-b6ee2381-osyo9s`) — EMPEZAR AQUÍ.** Lo anterior (03-12 y antes) pasó a
   `docs/historial/ESTADO_traspaso_hasta_2026-12-03.md` (buscar con grep).
   (1) **APK siguiente = TODO JUNTO (dueño 03-12):** arreglos del CI rojo de la 3261 (`tamano`: `fenix_util.js`, `interpAt`,
@@ -56,8 +60,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Diags 3211 de 09:26/10:52/11:00: (a) ruido «ninguno→net» al volver de quien ya estaba sin camino ANTES de volver → `calidad_live.js`
   (`v.desde`), prueba `calidad.js` Q13b (roja sin el arreglo). (b) Arzel (nx14c44d5f, build ?) no confirma 42 textos de ~250–350 KB
   del 01-12 por ningún camino en 41 h: versión vieja probable (sin pérdida). (c) Wi-Fi local del Motorola: una conexión de 72,5 s:
-  el diagnóstico no dice con quién ni qué esperó → pendiente CHICO: apuntar el más lento (contacto + causa). PRÓXIMA APK:
-  `prepush.js --base 2236586` (incluye todo lo de abajo) + Kotlin (NetForApp).
+  el diagnóstico no dice con quién ni qué esperó → pendiente CHICO: apuntar el más lento (contacto + causa). OJO: NO van en la APK
+  subida a las 11:05 (416b7e3, CI en curso): van en la SIGUIENTE (`prepush.js --base 416b7e3`: calidad.js y puentecola.js ya verdes aquí).
 - **03-12 ~10:30: diag. automático Motorola 09:45 (cambio_camino Marcos ble→lan→net):** externa (Marcos entró a la Wi-Fi y se le cortó
   28 s después; BT a -89 dBm); todo cuadra. Para la PRÓXIMA APK: «visto» con fecha si no es de hoy (`diag_state.js`). También: «Archivos de hoy … → ? por ?» eran copias
   de FÉNIX (fx_/fxs_): su progreso va marcado `kind:'fenix'` (`chat_stream.js`, `ble_ack_incoming.js`) y `diag_cuadre.js` no las apunta
