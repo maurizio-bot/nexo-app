@@ -274,7 +274,7 @@ export function _renderMessage(msg, skipSave) {
       }
     }
     var container = document.getElementById('messages-container');
-    if (!container) return;
+    if (!container) { if (!skipSave) _saveMessageToStorage(msg); return; } // 02-12: sin contenedor tampoco se pierde
     var msgId = msg.msgId || msg.messageId || msg.id || '';
     if (!msgId) {
       msgId = 'msg' + (msg.timestamp || Date.now()) + '' + Math.random().toString(36).substr(2, 5);
@@ -289,6 +289,10 @@ export function _renderMessage(msg, skipSave) {
       }
       return;
     }
+    // 02-12 (dueño: «aparece en la lista de chats pero al abrir el chat no está»): se GUARDA ANTES de pintar. Antes se guardaba al
+    // final; un error al dibujar la burbuja (atrapado abajo) dejaba el mensaje sin guardar, con su vista previa en la lista, y su id
+    // ya marcado como dibujado hacía descartar cualquier reenvío. Lo que llega no puede depender de que se pinte bien (chatpinta.js).
+    if (!skipSave) _saveMessageToStorage(msg);
     var attachment = null;
     if (msg.attachmentType && msg.attachmentPayload) {
       attachment = {
@@ -792,7 +796,6 @@ export function _renderMessage(msg, skipSave) {
     if (isOwn) _armRetry(div, _getCurrentContactId(), msgId, msg.status || 'pending');
     chatLayoutSchedule(); // 28-11: separadores de día y burbujas juntas (una vez por tanda)
     if (!_suppressAutoScroll) _scheduleScrollToBottom(isOwn && Date.now() - (Number(msg.timestamp) || 0) < 15000); // lo que YO acabo de mandar sí baja aunque esté arriba
-    if (!skipSave) _saveMessageToStorage(msg);
     _renderedMessageCount++;
     // v9.9.31: antes cada 50 mensajes se revocaban TODAS las URL (vídeos/archivos visibles dejaban de
     // funcionar); se liberan al salir del chat

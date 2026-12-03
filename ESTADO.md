@@ -18,10 +18,43 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-01 ~20:40, México)
+## Dónde estamos (actualizado: 2026-12-02 ~17:40, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **SESIÓN 02-12 tarde (rama `ccr-6d8cc352-du2abt`, juntada con NEXOCHAT 9de7ea2; dueño ~17:20: «A» = subir estos arreglos sin esperar lo grande, pero ~17:40 en otra sesión: NO subir APK aún, acumular → van a NEXOCHAT con [skip ci] y la APK espera su OK):**
+  (1) `render.js`: con el chat abierto el mensaje se GUARDA antes de pintar (salía en la lista y no en el chat; `chatpinta.js`).
+  (2) Sincronía que sí repara (`ble_sync.js`): reenvío a 1-2-4…30 min (antes 6 h); la marca «ya en un relé, espero ✓✓» se olvida
+  si el otro demuestra no tenerlo (caso «Nada mas me levantas falsos», S23 → dueño 16:24). (3) `chat_nav.js`: comparación al volver
+  a primer plano con todos (internet: 10 recientes, 1 cada 2 s) y cada 15 s con el chat abierto SOLO si la última difirió; igual →
+  cada 2 min (todos los caminos: cada 15 s fijo rompía idle.js/lpvida S2 por quitarle la calma al enlace); por internet nada mientras
+  un relé limite (dueño: «no atascar los relés»). Prueba `syncreenvio.js` (contraprueba falla). NOVEDADES ya escrito; 3208 al historial.
+  FALTA: revisión previa completa en verde (la 1.ª se cortó por reinicio; fallaban por Chromium local —arreglado en pressall.js— y
+  idle/lpvida S2/linkvista por el tick de 15 s —arreglado—; `pongclave.js` B_hueco_largo_con_tope falla TAMBIÉN en NEXOCHAT aquí,
+  ajeno) → merge a NEXOCHAT → APK. Hecho: CI 3208 verde 16:58 México; 5 pruebas dadas al dueño.
+- **ESTADO 02-12 ~19:30 México (sesión «Logo design concept»):** rama `ccr-6d8cc352-du2abt` YA junta NEXOCHAT hasta dc60013. Dueño:
+  NO subir a NEXOCHAT mientras otra sesión trabaja (la de «falla al emparejar con Bluetooth lento»); al terminar ella: juntar su
+  trabajo y el de `ccr-c5f13664-wpu04b` («Traspaso desde lo básico», 8b0820f, sus pruebas no terminaron), revisión previa y APK
+  única con su OK. Revisión previa de esta rama: ~230 verdes; rojos a revisar: `btcopias.js` (1 de 2 falla: la foto del emparejado
+  reintenta sin fin con BT MTU 23; ¿es la falla que persigue la otra sesión?) y `fotocalidad.js` (540 s, sin mirar aún: comparar con
+  NEXOCHAT). Para Chromium local: `PLAYWRIGHT_BROWSERS_PATH` a una carpeta con `chromium[_headless_shell]-1194` enlazando a
+  /opt/pw-browsers/*-1243 (el Playwright de tests/sim es 1.56.1); la máquina se reinició 3 veces y cortó la revisión.
+- **DECIDIDO (dueño 02-12 ~19:30): FÉNIX con MÍNIMO 4 guardianes** (antes 10: el usuario nuevo quedaba sin respaldo). La LLAVE en
+  Shamir 3 de 4 (robarla exige 3 de acuerdo; aguanta perder 1); al crecer sube sola (4 de 6, 6 de 10). Los DATOS (cifrados) en dos
+  mitades, cada una en 2 guardianes (nadie guarda todo; idea del dueño). Si un guardián no responde (7 días): se rehacen TODOS los
+  pedazos (el viejo deja de servir) y se busca otro. Al recuperar, cada contacto confirma en pantalla (como hoy).
+  PENDIENTE de su respuesta: (2) firmar cada mensaje (~100 B c/u, no firma con la app cerrada) vs MI PROPUESTA: huella que cubre el
+  contenido + índice chico (id+huella) cifrado en Fénix; cualquier contacto devuelve el texto y se compara con el índice.
+  Estudio (subagente, solo código): Fénix hoy = fenix.js (CFG.min:10 l.39/251; Shamir 6/10; segmentos de mensajes cada 10 min de
+  ≤48 KB en 2 contactos; media 30 días/30 MB; prueba diaria fp/fo). Huecos: `_tryRestore` usa solo los 6 primeros trozos (l.943, un
+  trozo malo bloquea; arreglo pequeño); tope 2 MB borra lo viejo (l.588); ediciones/borrados no entran (l.515); la prueba diaria usa
+  la huella guardada, no el contenido (l.413/656); grupos probablemente fuera. Mensajes hoy: sello de pareja `sl` (HMAC, no cubre
+  el texto), ratchet simétrico; firma real `e2eSign` solo en grupos y control Fénix. Orden propuesto: _tryRestore → S1 huella con
+  contenido + «lo mío que perdí» → S2/S3 → comparador+Fénix (índice) → mínimo 4 → (firma 1 a 1 solo si el dueño la pide).
+- **SIGUIENTE TEMA (dueño 02-12): ESTÁNDAR ÚNICO de sincronía + Fénix.** Completar S2 archivos, S3 grupos, «lo mío que perdí yo»,
+  y que la recuperación de Fénix use el MISMO comparador (meses → días → huellas; encaja con S4 archivo por mes). Estudiar cómo
+  trabaja Fénix hoy vs mensajes FIRMADOS por su autor y proponer un híbrido (mi apuesta: firma en cada mensaje = autenticidad;
+  Fénix = caja cifrada para recuperar de golpe; comparador = qué falta). Es de seguridad: proponer A/B al dueño con costo ANTES de construir.
 - **PEDIDO DEL DUEÑO 02-12 ~18:30 México: «empieza de lo más chico hacia lo más grande y ve arreglando todos los pendientes» (Bluetooth y
   caminos). ORDEN para la sesión nueva (cada uno: reproducir en tests/sim → arreglar → prueba; [skip ci]; la APK sigue en espera del OK):**
   (1) HECHO 02-12 ~20:30 (sesión ccr-2f7592af, [skip ci]): emparejar con el BT más lento (MTU 23). Reproducía 3 de 4 en `btcopias.js`.
