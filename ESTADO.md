@@ -33,10 +33,16 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   matriz misma (primera vez), arreglar el workflow, no las pruebas.
   (2) Docs al día: AREAS (global 54 %, área 2 51 %), INDICE, CALIDAD (Bluetooth 48 %: M2d, M8b a 3; M9b hecho en código).
   (3) **03-12 ~03:30: revisión previa VERDE (244/245; solo `estadovideo.js`, ajena: HEVC del Chromium de aquí) → SUBIDA a NEXOCHAT.**
-  Revisar el CI en DOS partes (primera vez). Después: rama `ccr-chicos` (copia `scratchpad/wt`, sin subir) = APK SIGUIENTE: editor de
-  fotos (`photo_edit.js`, `fotoeditar.js`), auricular automático (`proxAuto`, `proximidad.js`; FALTA compilar Kotlin), coordinación
-  P1+P2 (`calidad_live` est; `calidad.js` Q12), «Copiar diagnóstico» escondido en tienda, Nearby fuera de tienda, margen de relés al
-  abrir en frío (`margencongelado.js` M4), AREAS (global 56 %). Falta: Kotlin + revisión previa de esa rama + NOVEDADES.
+  CI = run 47076116657 (aviso programado 04:26 México): verde → 3–5 pruebas al dueño (sincronía al volver con varios chats; agregar
+  con Bluetooth lento; aviso de ubicación en Android 8–11; diagnóstico con Wi-Fi Aware/UWB y «fallos BT 24 h») y pasar el bloque de
+  NOVEDADES al historial con su número; rojo → mirar qué parte (si es la matriz de 2 partes, arreglar el workflow, no las pruebas).
+  (4) **APK SIGUIENTE = la rama `ccr-b6ee2381-osyo9s` (subida, por encima de NEXOCHAT 2236586; NO está en NEXOCHAT):** editor de fotos
+  (`photo_edit.js`, `fotoeditar.js`), auricular automático (`proxAuto`, `proximidad.js`; Kotlin compila), coordinación P1+P2
+  (`calidad_live` est; `calidad.js` Q12), «Copiar diagnóstico» escondido en tienda (`updater_tienda.js`), Nearby fuera de tienda,
+  margen de relés al abrir en frío (`margencongelado.js` M4), AREAS (global 56 %). Pruebas nuevas ya en verde una por una. FALTA:
+  `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
+  «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
+  auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
 - **PLAN DEL DOMINGO (tras el reinicio del límite; lo grande, dueño 03-12 «lo chico ahora, lo grande el domingo a las 2»):** en orden,
   decir el costo antes de cada uno:
   1. **M1c un solo escáner** (app + nativo; toca todas las búsquedas → batería completa una vez).
