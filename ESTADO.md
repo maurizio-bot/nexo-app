@@ -18,10 +18,22 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-03 ~03:00, México)
+## Dónde estamos (actualizado: 2026-12-03 ~11:15, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **03-12 ~11:15 México (sesión ccr-2d9c328a, rama `ccr-2d9c328a-p969ps`, ya con NEXOCHAT dentro) — EMPEZAR AQUÍ.**
+  (1) **PRÓXIMA APK (todo lo de abajo con [skip ci] + esto):** logo con FONDO BLANCO (dueño 03-12: ícono adaptativo
+  `ic_launcher_background` #FFFFFF, PNG de mipmap rehechos, `nexo_logo.png`, `web/logo.png`, fondos en `primeros.js`/`welcome_guide.js`/web;
+  la pantalla de arranque sigue negra: preguntar si la quiere blanca) y Bluetooth: un enlace NUEVO listo borra la marca de «muerto» del
+  anterior (`ble_startup.js` `_notifyPeerReady`; diag. Marcos 10:46, Roberto ~10 s sin camino con BT listo; prueba `deadbt.js` (5)).
+  (2) **Revisión previa `--base 2236586` (antes del logo y del arreglo BT): 298/301; rojas: `lpvida.js` S8 (la MISMA del CI 3211, ya no
+  parece de tiempos → mirar la sospecha del «cq» de estado en `_linkGreetSync`, ver (5) del bloque de abajo) y `deadbt.js` (esperado: la
+  prueba nueva corrió contra la build vieja).** Siguiente: repetir `prepush.js --base 2236586` (o `--base 2c6799f` + las de antes),
+  arreglar S8 de raíz, y subir a NEXOCHAT sin [skip ci] cuando el dueño tarde en escribir. Kotlin (`NetForApp`) NO compila aquí (Maven 429;
+  el init de espejo lo bloquea el permiso): lo compila el CI.
+  (3) Diagnósticos 10:13–10:51 apuntados en el privado (+ tiempos de conexión: S24 Wi-Fi local 11,1 s otra vez; demás ~1,2 s).
+  (4) TABLERO §1: lo siguiente mío tras la APK = instalar y probar el AAB de tienda (punto 2). Límite semanal en AVISO: solo lo chico.
 - **03-12 ~03:00 México (sesión ccr-b6ee2381, rama `ccr-b6ee2381-osyo9s`) — EMPEZAR AQUÍ.** Lo anterior (03-12 y antes) pasó a
   `docs/historial/ESTADO_traspaso_hasta_2026-12-03.md` (buscar con grep).
   (1) **APK siguiente = TODO JUNTO (dueño 03-12):** arreglos del CI rojo de la 3261 (`tamano`: `fenix_util.js`, `interpAt`,
