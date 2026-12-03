@@ -35,8 +35,11 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `chrome-headless-shell` de la 1243; también salió `ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS` en las de relé con Chromium); 2 tardaron
   ~540 s (¿fotocalidad/estadovideo, ya sospechosas del contenedor?). Kotlin (tipos `tests/kotlin-android` + `gradle test` en `tests/kotlin`)
   SIN correr. Ya pasaron aquí: btcopias, solicitudcerca, resumeciego, lpvida S2/S20/S23, idle, link_fsm.
-  SIGUIENTE (sesión nueva): poner el enlace del Chromium, repetir SOLO esas 29 + Kotlin; en verde → a NEXOCHAT con [skip ci] → APK
-  única con el OK del dueño. Después: huecos de Bluetooth de `CALIDAD_CAMINOS.md` (el 1, M3b: `ble_startup.js _onAppResumed` manda
+  **03-12 ~21:50 México (sesión ccr-03edfc81): repetidas las 29 → 28 verdes; `estadovideo.js` (hevc_sin_reproductor_roto) falla IGUAL con
+  NEXOCHAT dbaac9a aquí → ajena (Chromium del contenedor). Kotlin: tipos OK, `gradle test` 456 verdes (NetBgDatosTest falló con la máquina
+  cargada y pasa sola). → rama pasada a NEXOCHAT con [skip ci]; la APK espera el OK del dueño.** Contenedor: faltaba `npm ci` en
+  tests/sim (sin jsdom ni Playwright 1.56); enlace 1194 → 1243 con un lanzador que añade `--disable-features=LocalNetworkAccessChecks`
+  (el Chromium de aquí bloquea `ws://127.0.0.1` de los relés del simulador). Después: huecos de Bluetooth de `CALIDAD_CAMINOS.md` (el 1, M3b: `ble_startup.js _onAppResumed` manda
   `sessionSync` a cada enlace listo, duplicando `chat_nav._syncAllOnResume`, que sí tiene la regla de calma del 02-12; el saludo por
   época ya lo hace `ble_link_view.js` con `_linkEpoch`), alternando con la teoría (`COORDINACION_CAMINOS.md`, escalón P1).
 - **ESTÁNDAR DE CALIDAD DE LOS CAMINOS (dueño 02-12 ~20:30, opción A):** `docs/CALIDAD_CAMINOS.md` mide por momento (M1–M11) qué tan
