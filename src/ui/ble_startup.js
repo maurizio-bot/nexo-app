@@ -310,14 +310,15 @@ export const bleStartup = {
     try { self.renderContactsList(); self.renderOnlineStrip(); } catch (e) {}
     // paso 1: ni se borran los estados «viejos» ni se «recuperan»: se pide la foto al nativo y lo que él tiene listo sigue listo
     self._linkSnapshotLoad();
-    // Conexiones que siguieron vivas: pedir al otro lo que nos falte y reenviar lo nuestro
+    // Conexiones que siguieron vivas: reenviar lo nuestro. La comparación («ss») NO sale de aquí (M3b, 03-12): la hace
+    // chat_nav._syncAllOnResume con todos los caminos y la calma de 2 min si la última salió igual (antes salían las dos)
     self._deviceStates.forEach(function(st, key) {
       if (st.state !== BLE_STATES.READY_TO_CHAT && st.state !== BLE_STATES.NOTIFICATIONS_READY) return;
       var nx = self._macToNexoId.get(key);
       if (!nx) return;
-      if (self.ackSystem && self.ackSystem.sendSessionSync) self.ackSystem.sendSessionSync(key, nx);
       self._resendPendingMessages(nx);
     });
+    try { if (typeof window.__nexoSyncAllOnResume === 'function') window.__nexoSyncAllOnResume(); } catch (e) {}
     self._startPresenceSearch(120000);
     setTimeout(function() { self._flushAllPendingMessages(); }, 1500);
   },

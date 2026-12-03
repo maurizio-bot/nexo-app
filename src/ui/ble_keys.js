@@ -50,7 +50,7 @@ export const BLE_KEY_METHODS = {
     var nx = _normId(self._macToNexoId.get(nd) || '');
     if (nx) { // ya contestó: desde aquí es un enlace listo como cualquier otro (aviso a la app, sesión al día y lo pendiente)
       self._notifyPeerReady(deviceId, nx);
-      if (self.ackSystem && self.ackSystem.sendSessionSync) self.ackSystem.sendSessionSync(deviceId, nx);
+      self._linkGreetSync(deviceId, nx);
       self._resendPendingMessages(nx);
       return;
     }

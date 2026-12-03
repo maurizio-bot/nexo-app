@@ -51,6 +51,7 @@ export function _setupBackButton() {
     });
     setInterval(function() { try { if (!document.hidden) _syncWith(_openChatNx()); } catch (x) {} }, SYNC_TICK_MS);
     document.addEventListener('visibilitychange', function() { try { if (!document.hidden) _syncAllOnResume(); } catch (x) {} });
+    window.__nexoSyncAllOnResume = _syncAllOnResume; // M3b: también al volver por el aviso nativo (ble_startup._onAppResumed); cada contacto, 1 vez / 15 s
     // Ronda 2801 (pedido del dueño #101): el «atrás» del sistema Android (botón o gesto de borde) lo maneja el
     // MainActivity nativo llamando a esta función. Cierra lo que esté arriba (en orden) y devuelve true si manejó
     // el «atrás»; si devuelve false, el nativo hace lo de siempre (mandar la app a segundo plano). Así deslizar-atrás

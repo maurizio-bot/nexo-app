@@ -5,6 +5,7 @@ import { CODED_ONLY_MS, CODED_HOLD_MS } from './ble_interface_shared.js';
 const ADV_KICK_MS = 400, ADV_KICK_MAX_MS = 2000;
 // Métodos de BLEInterface: AVISOS DEL NATIVO: escaneo (lo que se encuentra), servidor listo, conexiones y desconexiones, estado de cada teléfono.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_interface.js, que los une a la clase (como métodos normales).
+function _rdy(s) { return s === BLE_STATES.READY_TO_CHAT || s === BLE_STATES.NOTIFICATIONS_READY; }
 export const bleNativeEvents = {
 
   _setupNativeScanListeners() {
@@ -161,7 +162,7 @@ export const bleNativeEvents = {
           var st2 = self._getDeviceState(deviceId);
           if (st2.state !== BLE_STATES.READY_TO_CHAT && st2.state !== BLE_STATES.NOTIFICATIONS_READY) return;
           if (self.ackSystem && self.ackSystem.sendSessionSync && peerUUID) {
-            self.ackSystem.sendSessionSync(deviceId, peerUUID);
+            self._linkGreetSync(deviceId, peerUUID);
           }
         }, 2000);
       } catch (e) {}
@@ -285,7 +286,9 @@ export const bleNativeEvents = {
     // 3262: cuándo se abrió ESTE enlace (se conserva entre sus cambios de estado; al caerse se olvida). El desempate de enlaces
     // repetidos del mismo papel se queda con el más reciente (antes miraba `since`, que nadie ponía: siempre 0)
     if (state !== BLE_STATES.DISCONNECTED && state !== BLE_STATES.ERROR) {
-      stateObj.openedAt = (prevC && prevC.openedAt && prevC.state !== BLE_STATES.DISCONNECTED && prevC.state !== BLE_STATES.ERROR) ? prevC.openedAt : Date.now();
+      var sameLife = !!(prevC && prevC.openedAt && prevC.state !== BLE_STATES.DISCONNECTED && prevC.state !== BLE_STATES.ERROR);
+      stateObj.openedAt = sameLife ? prevC.openedAt : Date.now();
+      if (sameLife && prevC.greeted && _rdy(prevC.state) && _rdy(state)) stateObj.greeted = prevC.greeted; // M3b: el saludo de sincronía ya hecho en esta vida del enlace
     }
     // 3027: el papel del enlace (cliente/servidor) se conserva entre cambios de estado del MISMO enlace (lo usa el dedup
     // para desempatar igual que el otro teléfono); al desconectarse se olvida
@@ -295,6 +298,19 @@ export const bleNativeEvents = {
     }
     // FIX v6.1.3: clave normalizada; los eventos nativos traen 'AA:BB:..' y el mapeo NXID->MAC 'aabb..'
     this._deviceStates.set(_normMac(deviceId), stateObj);
+  },
+
+  // M3b (CALIDAD_CAMINOS.md, 03-12): la comparación de sesión («ss») al quedar listo un enlace sale UNA vez por vida del enlace y
+  // contacto. Antes salía dos veces en cada conexión (la vista del enlace a los 0,3 s y onDeviceConnected a los 2 s) y otra vez a cada
+  // enlace listo al volver a la app, además de la de chat_nav (que sí tiene la calma de 2 min con el chat igual): por Bluetooth lento
+  // cada «ss» repetido despierta al otro y gasta escrituras. Volver a la app ya no saluda aquí: lo hace chat_nav._syncAllOnResume.
+  _linkGreetSync(deviceId, nexoId) {
+    var nx = _normId(nexoId), st = deviceId ? this._deviceStates.get(_normMac(deviceId)) : null;
+    if (!nx || !st || !this.ackSystem || typeof this.ackSystem.sendSessionSync !== 'function') return false;
+    if (st.greeted === nx) return false;
+    st.greeted = nx;
+    this.ackSystem.sendSessionSync(deviceId, nx);
+    return true;
   },
 
   _getDeviceState(deviceId) {

@@ -95,3 +95,37 @@ red (malla); Jump, internet prestado y puente deben estar disponibles para todos
 6 banderas, nada que identifique.
 (b) **Batería: solo dos señales, «baja» (< 15 %) y «cargando»**, no el porcentaje (decisión de Claude: es lo único que cambia la
 decisión —no pedirle ser puente ni Wi-Fi Direct a quien está bajo— y el porcentaje cambiaría a cada rato: más mensajes sin mejor decisión).
+
+## 11. P1 a detalle (teoría 03-12, mientras corría la revisión previa)
+**De dónde sale cada campo hoy (sin inventar datos nuevos salvo la batería):**
+| Campo | Fuente en el código | Nota |
+|---|---|---|
+| `i` internet | `net._realOpenCount() > 0` → propio: `net.wifi` ? `'w'` : `'d'`; `net.gwOnly()` → `'p'`; nada → `'-'` | ya se calcula para `misCaminos` (`gw`) |
+| `l` / `L` enlaces | `l` = enlaces `LISTO` en `_linkView` (la foto del nativo); `L` = el tope que mande la foto | hoy el tope vive solo en `LinkConf.CAP_LINKS` (6): que el nativo lo ponga en la foto, para no duplicar la constante en la app |
+| `b` / `z` batería | **no existe en la app** (`alertSettings().battery` es la exención de ahorro, no la carga) | falta un dato chico del nativo (`BatteryManager`: < 15 % y cargando), en la foto del enlace; sin él, los campos van AUSENTES = «no sé» |
+| `g` puedo ser puente | internet propio (`gw._realOpen() > 0`), puente no desactivado (`_disabled()`), y no `b` | P1 solo lo INFORMA; ofrecer o no sigue igual (P3) |
+| `wd` Wi-Fi Direct ocupado | `gw.wdAny()` o un grupo Wi-Fi Direct abierto (`wifiDirect`) | |
+
+**Mensaje:** el `cq` de hoy lleva un campo opcional `e` con el `est` (`{type:'cq', …, e:{v:1,i,l,L,b,z,g,wd,t}}`). Quien no lo
+entiende lo ignora (versiones viejas: no se cuidan, regla del 14-11). ~40 bytes de más por `cq`.
+
+**Cuándo sale:** (1) al saludar un enlace nuevo, en el MISMO punto que la comparación de sesión (`_linkGreetSync`, M3b: una vez por
+vida del enlace) — así P1 se apoya en lo arreglado hoy y no añade otro «una vez por época»; (2) al cambiar de rango (lo de E2); (3) la
+respuesta `re:1` lleva el `e` propio; (4) por Wi-Fi local / internet: al quedar alcanzable el contacto (el saludo de `net_link` ya
+existe; no se añade otro). Tope: el de E2 (uno cada 10 s por camino salvo urgencia).
+
+**Validación (como `cq`):** solo si llega por un camino comprobado de quien dice ser (`from` = dueño del enlace / id de Wi-Fi o
+internet); `t` no más viejo que 5 min; campos fuera de rango se tiran (`l ≤ L ≤ 10`, banderas 0/1, `i` de la lista).
+
+**Dónde se guarda:** `CalidadLive._est[nx] = { e, at, via }`; `estDe(nx)` → el `est` vigente o `null` (> 5 min). En P1 NO cambia
+ninguna decisión (eso es P3): se usa solo en el diagnóstico (`_linkCtx`: «el otro: internet prestado · 5/6 enlaces · batería baja»),
+para medir en teléfonos reales qué tan seguido el otro está lleno, sin internet o bajo de batería ANTES de dejar que decida.
+PORQUÉ: primero ver los datos reales; si la regla de P3 se escribe a ciegas, se repite lo del 30-11 (parchar sin causa medida).
+
+**Prueba (`calidad.js`, caso nuevo):** A con internet solo prestado y 5 enlaces → B, tras el saludo del enlace, tiene
+`estDe(A) = { i:'p', l:5 }`; A cambia de rango → B recibe el `e` nuevo; pasados 5 min → `null`; un `cq` con `e` que dice ser de A
+por un enlace que no es de A → ignorado. Batería: con el mock del nativo dando < 15 % → `b:1`.
+
+**Costo estimado:** app ~60 líneas (`calidad_live.js`, `ble_receive.js` ya enruta `cq`) + Kotlin chico (batería y tope en la foto,
+`LinkSnapshot`/`LinkConf`) + la prueba. Una APK. Orden: primero la parte de la app con los campos que ya existen (i, l, g, wd);
+la batería y el tope del nativo en el mismo escalón si cabe en la revisión, si no en P1b.
