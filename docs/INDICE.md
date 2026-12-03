@@ -17,11 +17,11 @@ AREAS.md o el que calcula el propio documento; «—» si no aplica.
 |---|---|---|---|---|---|
 | `CLAUDE.md` | reglas | ✅ | — | — | Reglas del dueño (gasto, cuándo subir, cómo probar). |
 | `ESTADO.md` (bloque TRASPASO) | estado | ✅ | — | 🔴 | Lo inmediato: qué sigue, pruebas en curso. Se lee al empezar. |
-| `docs/AREAS.md` | estado | ✅ | global 54 % | 🔴 | Avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
+| `docs/AREAS.md` | estado | ✅ | global 55 % | 🔴 | Avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
 | `nexo-private/TABLERO.md` | estado | ✅ | — | 🔴 | Lo que no es código y lo URGENTE de la semana (§1). |
 | `docs/INDICE.md` | índice | ✅ | — | — | Este archivo. |
 
-## 1. Caminos: conexión, cambio de camino y robustez (área 2 — 51 %)
+## 1. Caminos: conexión, cambio de camino y robustez (área 2 — 53 %)
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/DECISIONES_30-11.md` | reglas | ✅ | — | 🔴 | Decisiones del dueño 29/30-11 (rangos bueno/intermedio/malo, pruebas); manda sobre el plan BT y el contrato. |
