@@ -27,6 +27,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - En el aviso de un chat se leen los últimos mensajes (hasta 10), no solo el primero.
 - Llamada y modo concierto a la vez: las dos barras, una debajo de la otra.
 - Si un teléfono te presta internet por Bluetooth, ya no se toma como otro camino.
+- Bluetooth a medias: ya no va y viene entre Bluetooth e internet.
 </es-419>
 <!-- /APK -->
 
