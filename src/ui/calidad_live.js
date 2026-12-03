@@ -457,7 +457,7 @@ CalidadLive.prototype._vigilarCamino = function(now) {
   Object.keys(nxs).forEach(function(nx) {
     if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
     var c = self.caminoAhora(nx), v = self._cam.get(nx);
-    if (!v) { self._cam.set(nx, { c: c, seq: null, at: 0, t: null }); return; }
+    if (!v) { self._cam.set(nx, { c: c, seq: null, at: 0, t: null, desde: now }); return; }
     if (v.c === c) return;
     // 02-12 (diag. automático S24 18:09, Roberto «net→ninguno»): con la app 45 min detrás, al volver se descubre que alguien ya no está
     // por internet (no se le oía desde ANTES de volver). No es un cambio de ahora ni un fallo de camino: se apunta como punto de
@@ -467,7 +467,7 @@ CalidadLive.prototype._vigilarCamino = function(now) {
       try { pr = nt && nt.peers && nt.peers.get(nx); } catch (e) {}
       if (back && now - back < 60000 && pr && (pr.lastRx || 0) < back) {
         console.log('[CAMINO] ' + nx + ' net→ninguno: ya no se le oía antes de volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
-        v.c = c; v.vuelta = now; return;
+        v.c = c; v.vuelta = now; v.desde = now; return;
       }
     }
     // 03-12 (diag. automático S24 3211 09:18, Jhonnatan y vivo Y: «fuera de internet» 24 s después de volver a la app y «en línea» 5 s
@@ -475,9 +475,16 @@ CalidadLive.prototype._vigilarCamino = function(now) {
     // tampoco es un cambio de camino: es la app poniéndose al día tras volver (antes llegaba un diagnóstico «ninguno→net» por cada uno)
     if (v.vuelta && !v.seq && v.c === 'ninguno' && now - v.vuelta < 60000) {
       console.log('[CAMINO] ' + nx + ' ninguno→' + c + ': volvió al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
-      v.c = c; v.vuelta = 0; return;
+      v.c = c; v.vuelta = 0; v.desde = now; return;
     }
-    v.vuelta = 0;
+    // 03-12 (diag. automático S24 3211 10:52, Zhelowsky «ninguno→net»): ya estaba en «ninguno» ANTES de volver a la app (con la app
+    // detrás no se le oía) y aparece al reabrirse los relés tras volver: tampoco es un cambio de ahora, es la app poniéndose al día.
+    var bk = (ble.net && ble.net._backAt) || 0;
+    if (v.c === 'ninguno' && c !== 'ninguno' && !v.seq && bk && now - bk < 60000 && (v.desde || 0) < bk) {
+      console.log('[CAMINO] ' + nx + ' ninguno→' + c + ': ya estaba sin camino antes de volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
+      v.c = c; v.vuelta = 0; v.desde = now; return;
+    }
+    v.vuelta = 0; v.desde = now;
     console.log('[CAMINO] ' + nx + ' ' + v.c + '→' + c); // i18n-ok: registro
     if (!v.seq) { v.seq = [v.c]; v.at = now; }
     v.seq.push(c); if (v.seq.length > 8) v.seq.splice(1, v.seq.length - 8);

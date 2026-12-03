@@ -190,9 +190,18 @@ const { importSrc } = require('./srcmod');
     const sinCambio = diags === 0 && !lg.some((l) => /\[CAMINO\] nxjjjjjjjj (net|ninguno)→(net|ninguno)$/.test(l));
     up = false; nt.peers.get('nxjjjjjjjj').lastRx = t0 + 100000; LJ._vigilarCamino(t0 + 200000); // caída de verdad (lejos de volver)
     await new Promise((ok) => setTimeout(ok, 60));
+    // Q13b (03-12, diag. S24 10:52, Zhelowsky): ya «ninguno» desde ANTES de volver y aparece 20 s después de volver → sin diagnóstico
+    const d0 = diags; up = false; const LK = new CalidadLive(bj); nt._backAt = 0; bj._linkView.set('nxjjjjjjjj', {}); // a la vista (como ya conocido)
+    LK._vigilarCamino(t0 + 300000);                          // con la app detrás: sin camino
+    nt._backAt = t0 + 400000; up = true; nt.peers.get('nxjjjjjjjj').lastRx = t0 + 420000; LK._vigilarCamino(t0 + 420000); // vuelve la app; 20 s después ya se le oye
+    await new Promise((ok) => setTimeout(ok, 60));
+    r.Q13b_ninguno_de_antes_no_cuenta = diags === d0 && lg.some((l) => /nxjjjjjjjj ninguno→net: ya estaba sin camino/.test(l));
+    up = false; LK._vigilarCamino(t0 + 430000); up = true; LK._vigilarCamino(t0 + 440000); // caída y vuelta DESPUÉS de volver: sí cuenta
+    await new Promise((ok) => setTimeout(ok, 60));
+    r.Q13b_caida_tras_volver_si = diags === d0 + 1;
     r.Q13_volver_no_es_cambio = sinCambio;
-    r.Q13_caida_real_si = diags === 1;
-    if (!(r.Q13_volver_no_es_cambio && r.Q13_caida_real_si)) r.q13_logs = lg.filter((l) => /CAMINO/.test(l));
+    r.Q13_caida_real_si = d0 === 1;
+    if (!(r.Q13_volver_no_es_cambio && r.Q13_caida_real_si && r.Q13b_ninguno_de_antes_no_cuenta && r.Q13b_caida_tras_volver_si)) r.q13_logs = lg.filter((l) => /CAMINO/.test(l));
     w.__nexoAutoDiag = oldAd; w.NEXO_CAMINO_ESPERA_MS = oldEs; console.log = orig;
   }
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
