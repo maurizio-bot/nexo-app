@@ -229,6 +229,29 @@ const { importSrc } = require('./srcmod');
     }
     w.__nexoAutoDiag = oldAd; w.NEXO_CAMINO_ESPERA_MS = oldEs; console.log = orig;
   }
+  // Q15 (P3, COORDINACION_CAMINOS §5): la regla común con los «est». Él lleno (6 enlaces, sin enlace conmigo) + internet → no se le pide
+  // enlace Bluetooth (sin internet, sí); batería baja de cualquiera + internet → no Wi-Fi Direct; sin datos («no sé») no cambia nada.
+  {
+    const { reglaP3, estLleno } = await importSrc('ui/calidad_live.js');
+    const { BLE_LINK_VIEW_METHODS } = await importSrc('ui/ble_link_view.js');
+    const n = Date.now(), lleno = { v: 1, i: 'd', l: 6, t: n }, libre = { v: 1, i: 'd', l: 2, t: n }, baja = { v: 1, i: 'd', l: 1, b: 1, t: n };
+    r.Q15_regla = estLleno(lleno) && !estLleno(libre) && estLleno({ v: 1, i: 'd', l: 3, L: 3, t: n }) &&
+      reglaP3(null, lleno, { netOk: true }).pedirBt === false && reglaP3(null, lleno, { netOk: false }).pedirBt === true &&
+      reglaP3(null, lleno, { netOk: true, enlace: true }).pedirBt === true && reglaP3(null, null, { netOk: true }).pedirBt === true &&
+      reglaP3(baja, null, { netOk: true }).wd === false && reglaP3(null, baja, { netOk: true }).wd === false && reglaP3(baja, baja, { netOk: false }).wd === true &&
+      reglaP3(libre, libre, { netOk: true }).wd === true;
+    const ests = { nxllllllll: lleno, nxffffffff: libre };
+    let netOk = true;
+    const fake = Object.assign({}, BLE_LINK_VIEW_METHODS, { _cameraBlePaused: false, isDummyMode: false, _activeChatDeviceId: null, calls: null,
+      getBLEContacts: () => [{ nexoId: 'nxllllllll' }, { nexoId: 'nxffffffff' }], _bleReadyFor: () => null, _hasActiveFileTransfer: () => false,
+      _linkPending: () => true, _linkManualAt: new Map(), _linkAliveAt: new Map(), _linkExtra: new Map(), _linkPass: new Map(), _linkMacs: () => new Map(),
+      calidad: { estDe: (x) => ests[x] || null }, net: { canReach: () => netOk } });
+    const quien = () => fake._linkWants().map((w) => w.nx).join(',');
+    const conNet = quien(); netOk = false; const sinNet = quien();
+    netOk = true; fake._linkManualAt.set('nxllllllll', Date.now()); const aMano = quien();
+    r.Q15_no_pedir_al_lleno = conNet === 'nxffffffff' && sinNet === 'nxllllllll,nxffffffff' && aMano === 'nxllllllll,nxffffffff';
+    if (!r.Q15_no_pedir_al_lleno) r.q15 = { conNet, sinNet, aMano };
+  }
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
   console.log = orig;
   r.resultado = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
