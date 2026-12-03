@@ -91,13 +91,15 @@ export class L2Fast {
   }
 
   // ¿Hoy, en este teléfono, el canal rápido mide más rápido que Wi-Fi Direct? (l2BeatsWd con las velocidades del día)
-  fasterThanWd() {
+  // M4b (03-12): con lo medido con ESE contacto si lo hay (usage_stats: velocidad por contacto); si no, lo del día
+  fasterThanWd(deviceId) {
     try {
       var f = typeof window !== 'undefined' && window.NEXO_recentSpeed;
       if (typeof f !== 'function') return false;
-      var l2 = f('l2', 'out'), wd = f('wifi-direct', 'out');
+      var nx = deviceId ? this._nexoOf(deviceId) : '';
+      var l2 = f('l2', 'out', nx), wd = f('wifi-direct', 'out', nx);
       var yes = l2BeatsWd(l2, wd);
-      if (yes) console.log('[L2] Canal rápido antes que Wi-Fi Direct: hoy mide ' + l2 + ' KB/s contra ' + wd + ' KB/s');
+      if (yes) console.log('[L2] Canal rápido antes que Wi-Fi Direct' + (nx ? ' con ' + nx : '') + ': mide ' + l2 + ' KB/s contra ' + wd + ' KB/s');
       return yes;
     } catch (e) { return false; }
   }
@@ -138,7 +140,7 @@ export class L2Fast {
       console.log('[L2] ' + fileId + ' entregado por el canal rápido de Bluetooth: ' + Math.round(data.length / 1024) + ' KB en ' + Math.round(ms / 100) / 10 + ' s' +
         (r && r.connectMs >= 0 ? ' (abrir el canal ' + Math.round(r.connectMs / 100) / 10 + ' s)' : ''));
       _note('ok', { chars: data.length, ms: ms });
-      try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('l2', 'out', Math.round(data.length * 3 / 4), ms); } catch (e) {}
+      try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('l2', 'out', Math.round(data.length * 3 / 4), ms, deviceId); } catch (e) {}
     }, function(e) {
       self.busy = false;
       self.stats.failed++;
@@ -218,7 +220,7 @@ export class L2Fast {
     }
     self.stats.received++;
     console.log('[L2] Recibido ' + id + ' por el canal rápido de Bluetooth (' + Math.round(ev.data.length / 1024) + ' KB' + (ev.readMs ? ', lectura ' + Math.round(ev.readMs / 100) / 10 + ' s' : '') + ')');
-    try { if (typeof window.NEXO_noteSpeed === 'function' && ev.readMs > 0) window.NEXO_noteSpeed('l2', 'in', Math.round(ev.data.length * 3 / 4), ev.readMs); } catch (e) {}
+    try { if (typeof window.NEXO_noteSpeed === 'function' && ev.readMs > 0) window.NEXO_noteSpeed('l2', 'in', Math.round(ev.data.length * 3 / 4), ev.readMs, inc.from || inc.deviceId); } catch (e) {}
     var ack = self.ble.ackSystem;
     if (!ack) { self._nativeAck(id, false); return; }
     // T-E1 (como los trozos desde la 2767): completo y confirmado SOLO tras descifrarlo bien. Antes se marcaba completo y el byte de

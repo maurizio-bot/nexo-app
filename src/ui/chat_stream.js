@@ -930,7 +930,7 @@ ChatStream.prototype._finish = function() {
   if (relay && this.type === 'file') relay.noteSpeed(this.content.length, Date.now() - this.startTime);
   // 3081: velocidad real de este envío directo hasta la ✓✓ (para el diagnóstico y el resumen diario)
   if (this.type === 'file' && !this.meta.fwd && !this.meta.dst && !_isFenixTx(this.meta) && typeof window.NEXO_noteSpeed === 'function') {
-    try { window.NEXO_noteSpeed(_isLanDevice(this.deviceId) ? 'wifi' : (_isNetDevice(this.deviceId) ? 'internet' : 'bluetooth'), 'out', Math.round(String(this.content || '').length * 3 / 4), Date.now() - this.startTime); } catch (e) {}
+    try { window.NEXO_noteSpeed(_isLanDevice(this.deviceId) ? 'wifi' : (_isNetDevice(this.deviceId) ? 'internet' : 'bluetooth'), 'out', Math.round(String(this.content || '').length * 3 / 4), Date.now() - this.startTime, this.deviceId); } catch (e) {}
   }
   // Jump: el ack final de un puente es custodia (✓); el ✓✓ llega con el ack del destino
   if (!this.meta.fwd) this.ackSystem._dispatchStatus(this.msgId, this.meta.dst ? 'sent' : 'delivered');

@@ -66,10 +66,36 @@ var VIAS = { wifi: 'Wi-Fi local', 'wifi-direct': 'Wi-Fi Direct', internet: 'inte
 var VIA_ORDER = ['wifi', 'wifi-direct', 'internet', 'buzon', 'bluetooth', 'l2', 'ruta']; // ruta: 3147
 function _kbs(bytes, ms) { return (bytes / 1024) / Math.max(0.001, ms / 1000); }
 function _n1(x) { return (Math.round(x * 10) / 10).toString().replace('.', ','); }
-export function usageNoteSpeed(via, dir, bytes, ms) {
+// M4b (CALIDAD_CAMINOS.md, hueco 2 de Bluetooth; 03-12): además de la del día, la velocidad POR CONTACTO (lo último medido con ese
+// teléfono, media móvil; vale 7 días). PORQUÉ: el canal rápido, Wi-Fi Direct o Bluetooth no van igual con un teléfono viejo que con
+// uno nuevo; decidir con la media del día (otro teléfono) elegía mal el camino para ESE contacto. `who`: NEXO ID o el id del camino
+// (dirección Bluetooth, «lan:»/«net:»/«wd:» + NEXO ID). Solo números y un NEXO ID que ya está en la libreta; máx. 300 entradas.
+var PEER_KEY = 'nexo_peer_speed', PEER_SPEED_MS = 7 * 86400000, PEER_MAX = 300;
+function _peerOf(who) {
+  var s = String(who || '').toLowerCase().trim();
+  if (/^nx[0-9a-z]{8}$/.test(s)) return s;
+  var m = /^(lan|net|wd):(nx[0-9a-z]{8})$/.exec(s);
+  if (m) return m[2];
+  try { var bi = typeof window !== 'undefined' && window.bleInterface, nx = bi && bi._macToNexoId && bi._macToNexoId.get(s.replace(/[^0-9a-f]/g, '')); if (/^nx[0-9a-z]{8}$/.test(String(nx || ''))) return String(nx); } catch (e) {}
+  return '';
+}
+function _peerLoad() { try { var o = JSON.parse(_lsGet(PEER_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
+function _peerNote(nx, k, rate) {
+  var o = _peerLoad(), now = Date.now(), key = nx + '|' + k, e = o[key];
+  o[key] = { r: Math.round((e && e.r > 0 && now - e.at < PEER_SPEED_MS ? (e.r + rate) / 2 : rate) * 10) / 10, at: now };
+  var keys = Object.keys(o);
+  if (keys.length > PEER_MAX) keys.sort(function(a, b) { return o[a].at - o[b].at; }).slice(0, keys.length - PEER_MAX).forEach(function(x) { delete o[x]; });
+  _lsSet(PEER_KEY, JSON.stringify(o));
+}
+/** KB/s medidos con ESE contacto por ese camino (últimos 7 días), o null. */
+export function usagePeerSpeed(via, dir, who) {
+  try { var nx = _peerOf(who), e = nx && _peerLoad()[nx + '|' + via + '|' + (dir || 'out')]; return e && e.r > 0 && Date.now() - e.at < PEER_SPEED_MS ? e.r : null; } catch (err) { return null; }
+}
+export function usageNoteSpeed(via, dir, bytes, ms, who) {
   try {
     if (!VIAS[via] || !(bytes > 0) || !(ms > 0) || (dir !== 'out' && dir !== 'in')) return;
     var o = _load(), day = _day(o, usageDayKey()), k = via + '|' + dir, rate = _kbs(bytes, ms);
+    try { var pnx = who ? _peerOf(who) : ''; if (pnx) _peerNote(pnx, k, rate); } catch (e0) {}
     day.v = day.v || {};
     var e = day.v[k] || (day.v[k] = { n: 0, b: 0, ms: 0, lo: rate, hi: rate });
     e.n++; e.b += bytes; e.ms += ms; e.lo = Math.min(e.lo, rate); e.hi = Math.max(e.hi, rate);
@@ -93,8 +119,9 @@ if (typeof document !== 'undefined' && document && typeof document.addEventListe
 // 3261 (diseño del dueño 20-11: «evaluar la velocidad de internet de ESE momento»): KB/s de lo último que se midió por ese camino si
 // es de hace poco (30 min); si no, la media de hoy; sin datos, null (quien pregunta usa su supuesto).
 var RECENT_SPEED_MS = 30 * 60000;
-export function usageRecentSpeed(via, dir) {
+export function usageRecentSpeed(via, dir, who) {
   try {
+    if (who) { var ps = usagePeerSpeed(via, dir, who); if (ps) return ps; } // M4b: con ESE contacto, si hay medida; si no, la del día
     var o = _load(), day = _day(o, usageDayKey()), e = day.v && day.v[via + '|' + (dir || 'out')];
     if (!e || !(e.n > 0)) return null;
     if (e.last > 0 && e.lastAt && Date.now() - e.lastAt < RECENT_SPEED_MS) return e.last;

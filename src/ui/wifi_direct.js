@@ -355,7 +355,7 @@ export class WifiDirect {
     var mtu = (this.ble && typeof this.ble.getMtu === 'function') ? this.ble.getMtu(deviceId) : 0;
     var tiny = (typeof window !== 'undefined' && Number(window.NEXO_TINY_MTU)) || 50;
     var btLento = ((typeof window === 'undefined') || window.NEXO_WD_TINY !== false) && mtu > 0 && mtu <= tiny;
-    if (bytes >= WD_MIN_BYTES) { var sl = this._slowSetup(bytes); return sl ? { no: 'montarlo hoy tarda ' + sl.tWd + ' s (Bluetooth ≈ ' + sl.tNet + ' s)' } : { use: 'tamaño' }; } // i18n-ok: texto para el desarrollador
+    if (bytes >= WD_MIN_BYTES) { var sl = this._slowSetup(bytes, nx); return sl ? { no: 'montarlo hoy tarda ' + sl.tWd + ' s (Bluetooth ≈ ' + sl.tNet + ' s)' } : { use: 'tamaño' }; } // i18n-ok: texto para el desarrollador
     if (this._isWdReady(nx)) return bytes >= WD_MIN_BYTES_READY ? { use: 'grupo ya preparado' } : { no: 'archivo chico' };
     if (btLento) return bytes >= WD_MIN_BYTES_READY ? { use: 'Bluetooth lento (MTU 23)' } : { no: 'archivo chico' };
     return { no: 'archivo chico (<100 KB) con Bluetooth normal' };
@@ -370,7 +370,7 @@ export class WifiDirect {
     var dev = (this.ble && typeof this.ble._bleReadyFor === 'function') ? this.ble._bleReadyFor(nx) : null;
     if (!dev || !this._directReady(dev)) return null;
     var kbps = null;
-    try { kbps = (typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function') ? window.NEXO_recentSpeed('internet', 'out') : null; } catch (e) {}
+    try { kbps = (typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function') ? window.NEXO_recentSpeed('internet', 'out', nx) : null; } catch (e) {}
     var p = wdPlan(bytes, kbps, _wdSetupS());
     p.dev = dev; p.netKbps = kbps;
     console.log('[WIFI-DIRECT] ' + nx + ' está en línea por internet y cerca por Bluetooth: ' + Math.round(bytes / 1024) + ' KB ≈ ' + p.tNet + ' s por internet (' +
@@ -400,12 +400,12 @@ export class WifiDirect {
     // 01-12: su Wi-Fi está apagado (lo dijo él): ni se ofrece (antes: oferta, espera y «no» en cada archivo); aviso al usuario
     if (bytes >= min && this._peerOff(nx)) { this._wifiOffNote(true); return false; }
     if (!(bytes >= min)) return false;
-    if (min === WD_MIN_BYTES && this._slowSetup(bytes)) return false; // 01-12: el montaje medido hoy pesa más que el archivo → Bluetooth
+    if (min === WD_MIN_BYTES && this._slowSetup(bytes, nx)) return false; // 01-12: el montaje medido hoy pesa más que el archivo → Bluetooth
     return true;
   }
-  _slowSetup(bytes) {
+  _slowSetup(bytes, nx) {
     var bt = null;
-    try { bt = (typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function') ? window.NEXO_recentSpeed('bluetooth', 'out') : null; } catch (e) {}
+    try { bt = (typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function') ? window.NEXO_recentSpeed('bluetooth', 'out', nx) : null; } catch (e) {} // M4b: el Bluetooth con ESE contacto
     var p = wdSlowSetup(bytes, _wdSetupS(), bt);
     if (p) console.log('[WIFI-DIRECT] ' + Math.round(bytes / 1024) + ' KB: montarlo hoy tarda ≈ ' + p.tWd + ' s y por Bluetooth ≈ ' + p.tNet + ' s → Bluetooth'); // i18n-ok: registro
     return p;
@@ -505,7 +505,7 @@ export class WifiDirect {
       _noteWd('ok', { dir: 'out', act: Date.now() - t0 });
       _wdPowerEnd(pw, 'envío ' + fileId, true);
       console.log('[WIFI-DIRECT] ' + fileId + ' entregado en ' + Math.round((Date.now() - t0) / 100) / 10 + ' s');
-      try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('wifi-direct', 'out', Math.round(String(data || '').length * 3 / 4), Date.now() - t0); } catch (e) {} // 3081
+      try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('wifi-direct', 'out', Math.round(String(data || '').length * 3 / 4), Date.now() - t0, peer || deviceId); } catch (e) {} // 3081; M4b: y con ESE contacto
     }, function(e) {
       self.busy = false;
       if (hosted) self._cancelPeer(deviceId, fileId);

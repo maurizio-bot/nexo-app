@@ -391,7 +391,7 @@ export const ackIncoming = {
     } else {
       // 3081: velocidad real de esta recepción (desde el primer trozo hasta tenerlo entero)
       if (buf.t0 && !(buf.meta && (buf.meta.hp > 0 || _isFenixTx(buf.meta))) && typeof window.NEXO_noteSpeed === 'function') {
-        try { window.NEXO_noteSpeed(_isLanDevice(deviceId) ? 'wifi' : (_isNetDevice(deviceId) ? 'internet' : 'bluetooth'), 'in', Math.round(String(assembled || '').length * 3 / 4), Date.now() - buf.t0); } catch (e) {}
+        try { window.NEXO_noteSpeed(_isLanDevice(deviceId) ? 'wifi' : (_isNetDevice(deviceId) ? 'internet' : 'bluetooth'), 'in', Math.round(String(assembled || '').length * 3 / 4), Date.now() - buf.t0, deviceId); } catch (e) {}
       }
       self._dispatchFileComplete(msgId, assembled, buf.meta, done);
       self._dispatchFileProgress(msgId, buf.total, buf.total, 'received', 100);

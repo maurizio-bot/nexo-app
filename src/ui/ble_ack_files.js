@@ -102,7 +102,7 @@ export const ackFiles = {
     // 3289 (dueño 23-11): el canal rápido del Bluetooth va ANTES que Wi-Fi Direct solo si las medidas de hoy en este teléfono dicen
     // que es más rápido (l2_fast.fasterThanWd). Si no sale, sigue por aquí mismo: Wi-Fi Direct y, si tampoco, trozos.
     var l2f = self.ble && self.ble.l2Fast;
-    if (!planned && l2f && !(self._l2Tried && self._l2Tried.has(fileId)) && l2f.eligible(deviceId, data.length) && l2f.fasterThanWd()) return self._sendFileL2OrJS(deviceId, fileId, data, meta, true);
+    if (!planned && l2f && !(self._l2Tried && self._l2Tried.has(fileId)) && l2f.eligible(deviceId, data.length) && l2f.fasterThanWd(deviceId)) return self._sendFileL2OrJS(deviceId, fileId, data, meta, true);
     self._dispatchFileProgress(fileId, 0, 1, 'sending', 1);
     return wd.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
       self._dispatchStatus(fileId, 'delivered');
