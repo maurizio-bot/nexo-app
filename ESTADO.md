@@ -26,7 +26,7 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Lleva: NetForApp (✓✓ con app cerrada a disco), _defaultAsk, perdido sin versión, mi red no es cambio de camino (Q14), editor de fotos a la vista,
   diagfenix. Revisión previa en verde (solo `estadovideo.js`, ajena: HEVC). Pruebas para el dueño: forzar cierre con un mensaje llegando por
   internet y abrir (debe estar); cambiar Wi-Fi→datos y ver que no llega aviso de cambio de camino; lápiz en foto de galería y de cámara.
-- **03-12 ~15:40 México — SUBIDA a NEXOCHAT (sesión ccr-a301d320): REVISAR SU CI (~85 min).** Lleva: modo sol (colores con significado),
+- **03-12 ~13:41 México — SUBIDA a NEXOCHAT (sesión ccr-a301d320): REVISAR SU CI (~85 min).** Lleva: modo sol (colores con significado),
   sin «X» + atrás por gestos, puente que no corta al cambiar de red (gwblip), editor de fotos (dos dedos, stickers, música) y estados con
   «Editar», filtros de avisos de cambio de camino (Q13b/Q13c). Revisiones previas en verde salvo `estadovideo.js` (idéntica a la 3212:
   el Chromium del contenedor no abre esos videos). Pruebas para el dueño: modo sol en concierto; salir de concierto/buscar con el gesto;
