@@ -22,7 +22,22 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **03-12 ~01:00 México (sesión ccr-cc26540a, rama `ccr-cc26540a-rin7g7` = NEXOCHAT bd6eab5 + 3 commits [skip ci]) — EMPEZAR AQUÍ:**
+- **03-12 ~02:00 México (sesión ccr-dc0c6564, rama `ccr-dc0c6564-xcj5ae` = la de abajo + diseño) — EMPEZAR AQUÍ:**
+  (1) CI de la APK 3261 (run 47046249929) SIN revisar aún (no hay aviso programado: revisarlo al empezar). Verde → 3–5 pruebas al dueño.
+  (2) M9c + arreglo de sincronía (abajo): revisión previa `--base origin/NEXOCHAT` HECHA: 168 ✓, solo rojo `estadovideo.js` (3200,
+  ajena: falla igual con NEXOCHAT en el contenedor). FALTA Kotlin (tipos `tests/kotlin-android` compileKotlin + `gradle test` en
+  `tests/kotlin`; se cortó al cerrar la sesión) → verde → merge a NEXOCHAT con [skip ci].
+  (3) HECHO (dueño 03-12): diseño de caminos nuevos en `CONTRATO_CAMINOS_28-11.md` §B.2.10 (Wi-Fi Aware con PRIORIDAD sobre WD y BT para
+  lo que se manda cuando los dos lo tienen, BT igual para buscarse/reposo/reserva; punto de acceso local; Bluetooth clásico; satélite;
+  LoRa solo hueco; SMS fuera) y UWB para los últimos metros en `MODO_CONCIERTO.md`. Siguiente barato: detección Aware/UWB en el diagnóstico.
+  (4) **TEMA DE LA SESIÓN NUEVA (dueño 03-12, aprobado): ORGANIZAR LOS DOCUMENTOS.** Sin mover rutas que nombran código/pruebas:
+  índice único `docs/INDICE.md` por objetivo (caminos, llamadas, seguridad, entrega cerrada, concierto, tienda…) con tipo (diseño/plan/
+  auditoría/historia), vigente o no, % de avance y prioridad; una línea de estado arriba en cada documento vigente; pasar a
+  `docs/historial/` lo que sea historia y nadie nombra (sin referencias: PRUEBAS_FISICAS, ENTREGA_CERRADA_INVESTIGACION; con pocas,
+  arreglando el enlace: PLAN_ENTREGA, REVISION_ADVERSA/FABLE, MEDICION_CAMINOS, NEXO_CONTEXTO; PENDIENTES, CONTRATOS_ENTREGA_OFFLINE y
+  PLAN_CAPACIDAD los nombra el código: se quedan); recalcular los % de `AREAS.md` (son del 16-11) y enlazar el índice desde
+  `nexo-private/TABLERO.md`. Solo documentos: [skip ci].
+- **03-12 ~01:00 México (sesión ccr-cc26540a, rama `ccr-cc26540a-rin7g7` = NEXOCHAT bd6eab5 + 3 commits [skip ci]):**
   (1) Revisar CI de la APK 3261 (run 47046249929, NEXOCHAT bd6eab5; debía acabar ~01:20 México). Verde → 3–5 pruebas al dueño.
   (2) La rama trae M9c (fcb62b8: `LinkFsm.stats` + `getLinkStats` + líneas «medido por el nativo» del diagnóstico; `LinkStatsTest`
   y `linkstats.js` verdes) y el ARREGLO de sincronía en el tope (f830fdb, diag. S23↔S24 3208 22:29: el suelo va en el primer «sd» y
