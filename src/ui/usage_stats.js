@@ -70,6 +70,7 @@ function _n1(x) { return (Math.round(x * 10) / 10).toString().replace('.', ',');
 // teléfono, media móvil; vale 7 días). PORQUÉ: el canal rápido, Wi-Fi Direct o Bluetooth no van igual con un teléfono viejo que con
 // uno nuevo; decidir con la media del día (otro teléfono) elegía mal el camino para ESE contacto. `who`: NEXO ID o el id del camino
 // (dirección Bluetooth, «lan:»/«net:»/«wd:» + NEXO ID). Solo números y un NEXO ID que ya está en la libreta; máx. 300 entradas.
+var PEER_VIAS = { l2: 1, 'wifi-direct': 1, bluetooth: 1, wifi: 1 };
 var PEER_KEY = 'nexo_peer_speed', PEER_SPEED_MS = 7 * 86400000, PEER_MAX = 300;
 function _peerOf(who) {
   var s = String(who || '').toLowerCase().trim();
@@ -121,7 +122,9 @@ if (typeof document !== 'undefined' && document && typeof document.addEventListe
 var RECENT_SPEED_MS = 30 * 60000;
 export function usageRecentSpeed(via, dir, who) {
   try {
-    if (who) { var ps = usagePeerSpeed(via, dir, who); if (ps) return ps; } // M4b: con ESE contacto, si hay medida; si no, la del día
+    // M4b: con ESE contacto, si hay medida, en los caminos donde el otro teléfono pesa (su radio, su Wi-Fi Direct); internet, buzón y
+    // ruta dependen de MI conexión de este momento (3261): ahí manda lo medido hace poco con cualquiera (wdplan.js lo atrapó)
+    if (who && PEER_VIAS[via]) { var ps = usagePeerSpeed(via, dir, who); if (ps) return ps; }
     var o = _load(), day = _day(o, usageDayKey()), e = day.v && day.v[via + '|' + (dir || 'out')];
     if (!e || !(e.n > 0)) return null;
     if (e.last > 0 && e.lastAt && Date.now() - e.lastAt < RECENT_SPEED_MS) return e.last;
