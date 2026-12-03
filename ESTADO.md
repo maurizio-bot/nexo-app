@@ -18,10 +18,19 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-02 ~17:40, México)
+## Dónde estamos (actualizado: 2026-12-03 ~02:00, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **03-12 ~02:00 México (sesión ccr-b6ee2381, rama `ccr-b6ee2381-osyo9s`) — EMPEZAR AQUÍ.** (1) CI de la 3261 (run 47046249929)
+  ROJO, sin APK: `tamano.js` (`ble_ack.js` 1001 líneas; en NEXOCHAT además `fenix.js` 1045) y `thrash.js` (prueba anterior a la espera de
+  18 s con MTU 23 de 8b0820f: cortaba en 6 pasos y esperaba 2). Arreglado: `fenix_util.js` (utilidades), `ShardCrypto.interpAt`,
+  `_nextCombo` (fenix_pure); `thrash.js` mide aparte MTU normal (2) y MTU 23 (6). (2) La batería del CI tardaba 98 de 120 min: ahora
+  va en DOS trabajos en paralelo (`CI_SHARD=i/n` en ci.js, matriz `shard` en build-apk.yml; Kotlin solo en la parte 1). Para
+  `robustez.js` juntar las dos salidas. (3) Revisión previa `--base origin/NEXOCHAT` (160 pruebas) corriendo; VERDE → merge a NEXOCHAT
+  SIN [skip ci] = APK siguiente (dueño: «en cuanto salga verde, súbela»). (4) Documentos HECHOS: AREAS al día y recalculado (global 53 %;
+  `areas_calc.py` ya junta viñetas de varias líneas), `docs/INDICE.md`, línea de estado en 28 documentos, TABLERO enlaza el índice.
+  (5) Diagnósticos 03-12 00:29 y 01:40 (3208): versiones viejas (Marcos, vivo Y, tablet), apuntados en el privado.
 - **03-12 ~01:35 México (sesión ccr-021867fc «Organizar documentos», rama `ccr-021867fc-4qalf7`) — EMPEZAR AQUÍ. TODO JUNTO EN UNA
   SESIÓN (dueño 03-12 ~01:30): se juntaron aquí `ccr-dc0c6564-xcj5ae` (diseño de caminos nuevos, no estaba en NEXOCHAT) y
   `ccr-03edfc81-7ukzgg` (Fénix + «tiempo hasta listo» de M9c); sesiones viejas archivadas.
