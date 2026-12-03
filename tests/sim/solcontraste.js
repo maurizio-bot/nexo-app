@@ -7,6 +7,9 @@
 //  S4  el fondo de la app y la letra pasan a claro/oscuro (gris claro, no blanco);
 //  S5  al salir del modo sol todo vuelve exactamente como estaba (estilos en línea incluidos);
 //  S6  la cuenta de colores (pura): negro → gris claro 232, blanco → negro, y un color de la marca se queda en el mismo tono;
+//  S8  (dueño 03-12, foto del modo concierto al sol: amarillo «intermedio» café, rojo rosa, botones perdidos en el fondo) los
+//      colores con significado (.nx-sem: esferas y leyenda) quedan EXACTOS como en oscuro y con aro oscuro; una capa clara muy
+//      transparente (botón de la interfaz oscura) al sol se distingue del fondo (contraste ≥ 1,4 entre botón y fondo);
 //  S7  (dueño 02-12, foto: «en modo sol los mensajes recibidos ni se leen») con un FONDO ELEGIDO en el chat, la letra de lo recibido
 //      y el nombre de la cabecera se leen (contraste ≥ 3 contra el fondo aclarado). Antes todo lo de dentro del fondo quedaba oscuro.
 // Uso: node solcontraste.js <dir_build> [carpeta_capturas]
@@ -127,6 +130,24 @@ function snapshot() {
     const rec = Array.from(document.querySelectorAll('.message.other .msg-content')).pop();
     return { velo: v.join(), recibido: cr(rec), nombre: cr(document.getElementById('chat-contact-name') || document.querySelector('.chat-contact-name')) };
   });
+  // S8: esferas del modo concierto y un botón con capa clara transparente, pintados como los pinta concierto_ui.js (estilo en línea)
+  r.S8 = await A.evaluate(() => {
+    const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/, lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;top:0;padding:10px;z-index:9;background:var(--nx-bg,#0b0c1a)'; document.body.appendChild(box);
+    const cols = { yellow: '#f5c400', red: '#ef4444', green: '#20c35a', blue: '#2f7bff' }, dots = {};
+    Object.keys(cols).forEach((k) => { const i = document.createElement('i'); i.className = 'nx-sem'; i.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:50%'; i.style.background = cols[k]; box.appendChild(i); dots[k] = i; });
+    const b = document.createElement('button'); b.style.cssText = 'display:block;padding:13px;border:none;background:rgba(255,255,255,0.10)'; b.textContent = 'Pantalla de luz'; box.appendChild(b);
+    return new Promise((ok) => setTimeout(() => {
+      const hex = (s) => { const c = (m.exec(s) || []).slice(1, 4).map(Number); return '#' + c.map((x) => (x < 16 ? '0' : '') + x.toString(16)).join(''); };
+      const igual = Object.keys(cols).every((k) => hex(getComputedStyle(dots[k]).backgroundColor) === cols[k]);
+      const aro = /rgba\(0, 0, 0/.test(getComputedStyle(dots.yellow).boxShadow);
+      const fondo = (m.exec(getComputedStyle(box).backgroundColor) || []).slice(1, 4).map(Number), cb = (m.exec(getComputedStyle(b).backgroundColor) || []).slice(1).map(Number);
+      const a = cb[3] === undefined || isNaN(cb[3]) ? 1 : cb[3], mez = cb.slice(0, 3).map((x, k) => x * a + fondo[k] * (1 - a));
+      const L1 = lum(mez), L2 = lum(fondo), cr = Math.round((Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05) * 100) / 100;
+      box.remove(); ok({ igual, aro, boton: cr, amarillo: getComputedStyle(dots.yellow).backgroundColor });
+    }, 300));
+  });
+  r.S8_significado_y_botones = !!r.S8 && r.S8.igual && r.S8.aro && r.S8.boton >= 1.4;
   r.S7_fondo_se_lee = !!r.S7 && r.S7.recibido >= 3 && (r.S7.nombre === null || r.S7.nombre >= 3);
   await A.evaluate(() => window.clearChatWallpaper()); await sleep(400);
   await A.evaluate(() => window.dispatchEvent(new CustomEvent('nexo:ble:closeChat', { detail: {} }))); await sleep(500);
@@ -147,7 +168,7 @@ function snapshot() {
   r.S2_se_lee = [chat, lista, perfil, ajustes].every((x) => x.n > 3 && x.nBad === 0) && apariencia.nBad === 0;
   r.registro = logs.filter((l) => /\[SOL\]/.test(l)).slice(0, 4);
   r.errores = logs.filter((l) => / error: /i.test(l) && /sol/i.test(l)).slice(0, 4);
-  r.resultado = ['S1_sin_filtros', 'S2_se_lee', 'S3_tus_burbujas_igual', 'S4_claro', 'S5_vuelve_igual', 'S6_cuenta', 'S7_fondo_se_lee'].every((x) => r[x] === true) && !r.errores.length ? 'OK' : 'FALLO';
+  r.resultado = ['S1_sin_filtros', 'S2_se_lee', 'S3_tus_burbujas_igual', 'S4_claro', 'S5_vuelve_igual', 'S6_cuenta', 'S7_fondo_se_lee', 'S8_significado_y_botones'].every((x) => r[x] === true) && !r.errores.length ? 'OK' : 'FALLO';
   console.log('SOLCONTRASTE ' + JSON.stringify(r));
   await browser.close(); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('SOLCONTRASTE ' + JSON.stringify({ prueba: 'solcontraste', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });

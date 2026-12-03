@@ -173,7 +173,7 @@ export function openCcAll(gid) {
   var sub = _el('div', 'cc-all-sub'); ov.appendChild(sub);
   var lg = _el('div', 'cc-legend');
   [['blue', t('cc_c_blue', 'juntos')], ['green', t('cc_c_green', 'cerca')], ['yellow', t('cc_c_yellow', 'intermedio')], ['red', t('cc_c_red', 'lejos')], ['grey', t('cc_c_grey', 'no se le alcanza')]].forEach(function(c) {
-    var s = _el('span'); var i = _el('i'); i.style.background = CC_COLORS[c[0]]; s.appendChild(i); s.appendChild(document.createTextNode(c[1])); lg.appendChild(s);
+    var s = _el('span'); var i = _el('i', 'nx-sem'); i.style.background = CC_COLORS[c[0]]; s.appendChild(i); s.appendChild(document.createTextNode(c[1])); lg.appendChild(s);
   });
   ov.appendChild(lg);
   var list = _el('div', 'cc-all-list'); ov.appendChild(list);
@@ -196,7 +196,7 @@ export function openCcAll(gid) {
       var row = _el('button', 'cc-row'); row.type = 'button'; row.dataset.nx = r.nx; row.dataset.color = r.c;
       row.appendChild(_pickAvatar(r.nx, nm));
       row.appendChild(_el('div', 'nx-pick-name', nm));
-      var d = _el('span', 'nx-cc-dot'); d.style.background = CC_COLORS[r.c]; d.style.color = CC_COLORS[r.c]; row.appendChild(d);
+      var d = _el('span', 'nx-cc-dot nx-sem'); d.style.background = CC_COLORS[r.c]; d.style.color = CC_COLORS[r.c]; row.appendChild(d);
       row.onclick = function() { shut(); openFind(r.nx, nm, gid); };
       list.appendChild(row);
     });

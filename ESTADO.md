@@ -26,6 +26,10 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Lleva: NetForApp (✓✓ con app cerrada a disco), _defaultAsk, perdido sin versión, mi red no es cambio de camino (Q14), editor de fotos a la vista,
   diagfenix. Revisión previa en verde (solo `estadovideo.js`, ajena: HEVC). Pruebas para el dueño: forzar cierre con un mensaje llegando por
   internet y abrir (debe estar); cambiar Wi-Fi→datos y ver que no llega aviso de cambio de camino; lápiz en foto de galería y de cámara.
+- **03-12 ~12:00 (sesión ccr-a301d320): MODO SOL, colores con significado (dueño, foto del modo concierto: amarillo café, rojo rosa,
+  botones perdidos):** `sol_pintor.js`: `.nx-sem` (esferas/leyenda del concierto, esfera de buscar) y avisos amarillos no se invierten
+  (aro oscuro al sol, `nexo_theme.css`); capas claras muy transparentes al doble de opacas al sol (`solAlpha`, tope 0,3). Prueba
+  `solcontraste.js` S8 (roja antes: amarillo cambiado, botón 1,25; verde ahora). Va en la APK siguiente.
 - **03-12 ~11:40 (sesión ccr-a301d320): la rama `ccr-2d9c328a-p969ps` (logo blanco + deadbt) NO estaba en NEXOCHAT: JUNTADA.** Aquí,
   con todo junto: `deadbt.js`, `lpvida.js` y `calidad.js` en VERDE. NOVEDADES de la APK siguiente (tras la 3212): añadir «Nuevo ícono con
   fondo blanco» y «Arreglos y mejoras de conexión» (no se pusieron aún para no mezclarlas con las de la 3212 en curso).

@@ -848,6 +848,9 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
    que hacía el filtro, y fotos, vídeos, emojis, stickers, tus burbujas, los botones de la marca y el fondo elegido sin tocar. */
 /* 02-12: al sol, la letra secundaria (último mensaje, hora, subtítulos) más firme: la cuenta la dejaba en gris medio (contraste 2:1) */
 html.nx-sol:root { --nx-muted: rgba(0, 0, 0, 0.6) !important; }
+/* 03-12 (dueño, foto del modo concierto): los colores con significado no se invierten (sol_pintor.js SOL_KEEP .nx-sem); al sol, un aro
+   oscuro para que el amarillo y el gris se vean sobre el fondo claro */
+html.nx-sol .nx-sem { box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55) !important; }
 /* las sombras de brillo (glow) sobre blanco ensucian: fuera en modo sol */
 html.nx-sol .message, html.nx-sol .nx-btn-s, html.nx-sol .nx-card { box-shadow: none !important; text-shadow: none !important; }
 

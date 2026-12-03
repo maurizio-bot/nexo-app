@@ -17,7 +17,11 @@
 // Lo que NO cambia: con sus colores de siempre (también lo de dentro).
 export var SOL_KEEP = ['.message.own', '.nx-btn-p', '.send-btn', '#ble-fab-btn', '.ble-unread-badge', '.nx-btn-primary', '.ble-btn-add-small',
   '.ble-btn-scan-round', '#ble-addid-btn', '#nexo-group-create', '#nexo-share-send', '.fw-send', '.emoji-jumbo', '.msg-sticker',
-  '.ble-contact-avatar', '.ble-online-avatar', '.nx-person-av', '.chat-contact-avatar'];
+  '.ble-contact-avatar', '.ble-online-avatar', '.nx-person-av', '.chat-contact-avatar',
+  // 03-12 (dueño, foto del modo concierto al sol: «los colores se ven afectados y no es posible entender»): los colores que SON un
+  // significado (🔵 juntos 🟢 cerca 🟡 intermedio 🔴 lejos, avisos amarillos) no se invierten: el amarillo salía café y el rojo rosa.
+  // Se quedan como en oscuro; al sol llevan un aro oscuro para verse sobre el fondo claro (nexo_theme.css, html.nx-sol .nx-sem).
+  '.nx-sem', '.nx-cc-note', '#nexo-cc-bar.cc-inv'];
 var KEEP_SEL = SOL_KEEP.join(',');
 // 02-12 (dueño, foto del chat con fondo al sol: «los mensajes recibidos ni se leen»): el fondo elegido estaba en SOL_KEEP y eso dejaba
 // con los colores OSCUROS todo lo que hay DENTRO de esa pantalla (letra clara sobre el fondo aclarado). Lo único que no cambia del
@@ -41,8 +45,17 @@ function _hex(h) {
   if (h.length === 3 || h.length === 4) h = h.split('').map(function(c) { return c + c; }).join('');
   return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1];
 }
+// 03-12 (misma foto: los botones grises se perdían en el fondo gris): una capa CLARA muy transparente (los botones y tarjetas de la
+// interfaz oscura: blanco al 6–18 %) al invertirse queda negra al 6–18 % sobre gris claro, casi invisible. Al sol, esas capas van al
+// doble de opacas (tope 0,3): botón y fondo se distinguen.
+var SOL_CAPA_MAX = 0.3;
+export function solAlpha(c, a) {
+  var claro = (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255 > 0.8;
+  return claro && a > 0 && a < SOL_CAPA_MAX ? Math.min(SOL_CAPA_MAX, a * 2) : a;
+}
 function _out(c, a) {
   var m = solMapColor(c[0], c[1], c[2]);
+  a = solAlpha(c, a);
   return a >= 1 ? 'rgb(' + m.join(', ') + ')' : 'rgba(' + m.join(', ') + ', ' + (Math.round(a * 1000) / 1000) + ')';
 }
 // Colores dentro de un valor CSS: #hex, rgb()/rgba() (con comas o espacios), white/black, y %23hex dentro de un SVG en data: URI

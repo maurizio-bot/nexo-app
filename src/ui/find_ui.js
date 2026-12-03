@@ -162,7 +162,7 @@ export function openFind(nx, name, gid) {
   x.setAttribute('aria-label', t('find_close', 'Cerrar'));
   head.appendChild(x); ov.appendChild(head);
   var viz = _el('div', 'position:relative;width:min(64vw,260px);height:min(64vw,260px);margin:18px auto 10px;display:flex;align-items:center;justify-content:center;');
-  var dot = _el('div', 'border-radius:50%;transition:all 0.6s ease;'); dot.className = 'find-dot';
+  var dot = _el('div', 'border-radius:50%;transition:all 0.6s ease;'); dot.className = 'find-dot nx-sem';
   var arrow = _el('div', 'position:absolute;inset:0;display:none;align-items:flex-start;justify-content:center;font-size:40px;transition:transform 0.4s ease;', '▲'); arrow.className = 'find-arrow';
   viz.appendChild(dot); viz.appendChild(arrow); ov.appendChild(viz);
   var lv = _el('div', 'font-size:24px;font-weight:700;min-height:30px;'); lv.className = 'find-level'; ov.appendChild(lv);
