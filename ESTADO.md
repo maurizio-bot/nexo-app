@@ -22,6 +22,18 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **PEDIDO DEL DUEÑO 02-12 ~18:30 México: «empieza de lo más chico hacia lo más grande y ve arreglando todos los pendientes» (Bluetooth y
+  caminos). ORDEN para la sesión nueva (cada uno: reproducir en tests/sim → arreglar → prueba; [skip ci]; la APK sigue en espera del OK):**
+  (1) emparejar con el BT más lento (MTU 23): cortes por la prueba de vida, solicitud que no se acepta, foto de B (112 trozos) que agota
+  sus 5 reintentos (`btcopias.js` ~1 de 5, `last_logs_btcopias.txt`); (2) rehacer el «texto largo ENTERO por Bluetooth» (9a3b00d,
+  quitado en c52fd24) sin romper los 6 escenarios del CI 3206 (batería completa); (3) internet prestado: preferir Jump BT→puente→Wi-Fi
+  local cuando el otro solo tiene internet prestado (AREAS 🔴3); (4) mando entero a `elegir()` del cambio de caminos (E3); (5) E4 llamada
+  que cambia de camino; (6) auditoría de caminos F0–F5 (`docs/AUDITORIA_CAMINOS.md`). E4 y lo grande: el dueño los había dejado para
+  tras el reinicio del sáb 06-12; decir el costo antes. (El RSSI del enlace YA está: `LinkRssi.kt`, E1.)
+  Hecho esta sesión: nombre de la cabecera de Chats ~4 mm a la derecha de la foto (dc60013, gap 10→35 px; dueño: el rectángulo del
+  nombre tapaba su foto). Burbujas recibidas al sol medidas: gris (negro 8 % sobre 232) con letra 24,24,24, fondo 232: vigente.
+  Sesión «Logo design concept» (rama ccr-6d8cc352-du2abt: chat abierto que no guardaba + sincronía) lleva su rama a NEXOCHAT al salir
+  verde; sin APK.
 - **AHORA (02-12 ~17:40 México, sesión ccr-727b29c8): APK 3208 VERDE y publicada (16:57). DUEÑO: NO SUBIR APK todavía («ya es
   tarde y no se nota»): ACUMULAR los demás detalles y subir UNA.** Ya en NEXOCHAT con [skip ci] (va en la siguiente): modo sol con FONDO
   ELEGIDO en el chat: lo recibido no se leía (el fondo estaba en SOL_KEEP con todos sus hijos → quedaban con colores oscuros);
