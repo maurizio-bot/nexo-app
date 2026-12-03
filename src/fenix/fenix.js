@@ -39,7 +39,10 @@ var RATCHET_FILE = 'nexo_ratchet.json';
 var NEXO_ID_FILE = 'nexo_advertising_id.json';
 var CLOSE_FILE = 'nexo_fenix_close.json';  // 3137: días con Bluetooth con cada contacto (para elegir los guardianes; nadie lo elige a mano)
 var DAY = 86400000;
-var CFG = { n: 10, t: 6, min: 10, mirror: 20, pingMs: DAY, lostMs: 7 * DAY, tickMs: 60000, rebuildMs: 600000,
+// DECIDIDO por el dueño (02-12): Fénix desde 4 guardianes (antes 10: el usuario nuevo se quedaba sin respaldo). La llave se parte
+// «3 de 4»; al crecer sube sola: «4 de 6» y «6 de 10» (robarla exige ponerse de acuerdo la mayoría; aguanta perder a 1, 2 o 4).
+function _tier(el) { return el >= 10 ? { n: 10, t: 6 } : el >= 6 ? { n: 6, t: 4 } : { n: 4, t: 3 }; }
+var CFG = { n: 10, t: 6, min: 4, mirror: 20, pingMs: DAY, lostMs: 7 * DAY, tickMs: 60000, rebuildMs: 600000,
   maxOwners: 50, maxBlob: 400000, resetMs: 7 * DAY,
   // Fase 2: segmento con ≥ segMin mensajes nuevos o con alguno de hace > segMaxMs; tamaño y límites
   segMin: 20, segMaxMs: DAY, segBytes: 48000, msgsMax: 2000000, nodeSegCap: 2500000, segCopies: 2,
@@ -201,7 +204,7 @@ export class Fenix {
       .sort(function(a, b) { return order.indexOf(a) - order.indexOf(b); }); // el último = el contacto menos reciente
     while (newClose.length && far.length && s.swaps.n < (self.cfg.swapsPerDay || 2)) {
       var drop = far.pop(), n = s.nodes[drop], inn = newClose.shift();
-      n.lost = true; n.lostAt = now; n.why = 'cercano'; s.swaps.n++; changed = true;
+      n.lost = true; n.lostAt = now; n.why = 'cercano'; s.swaps.n++; changed = true; self._swapped = true;
       console.log('[FENIX] ' + _nid(inn.nexoId || inn.deviceUUID) + ' es cercano (Bluetooth ' + inn._btDays + ' días): toma el fragmento ' + n.idx + ' de ' + drop + ' (por internet)');
     }
     return changed;
@@ -265,7 +268,14 @@ export class Fenix {
         console.warn('[FENIX] Nodo ' + nx + ' perdido (' + (!elSet[nx] ? 'ya no es contacto válido' : 'sin pingeo') + '): su fragmento ' + n.idx + ' pasa a otro contacto');
       }
     });
-    if (this._rebalance(el)) changed = true; // 3137
+    this._swapped = false;
+    if (this._rebalance(el)) changed = true; // 3137 (cambiar de vía no rehace nada; cambiar un guardián por uno cercano, sí)
+    var swapped = this._swapped;
+    // Dueño 02-12: si un guardián se pierde (7 días sin responder) o se cambia por uno cercano, se rehacen TODOS los pedazos con una llave
+    // nueva: el que tenía el viejo deja de servir. También al crecer de escalón (4 → 6 → 10 guardianes).
+    var lostNow = Object.keys(s.nodes).some(function(nx) { return s.nodes[nx].lost && s.nodes[nx].lostAt === now; });
+    var grow = _tier(el.length).n > s.n;
+    if (lostNow || swapped || grow) { await this._resplit(el, grow ? 'más contactos' : 'guardián perdido o cambiado'); changed = true; }
     if (this._assign(el)) changed = true;
     if (changed) await this._saveState();
     await this._msgTick(el);
@@ -287,14 +297,34 @@ export class Fenix {
     }
   }
 
-  async _start() {
+  _split(n, t) {
     var sc = new ShardCrypto();
-    sc.n = this.cfg.n; sc.k = this.cfg.t;
+    sc.n = n; sc.k = t;
     var K = _rand(32);
-    var shares = sc.splitSecret(K).map(function(x) { return String(x.value).toLowerCase(); }); // ya en hexadecimal
-    this.state = { v: 1, k: _hex(K), n: this.cfg.n, t: this.cfg.t, shares: shares, ep: 0, nodes: {}, startedAt: Date.now() };
-    console.log('[FENIX] Activado: clave maestra creada y partida en ' + this.cfg.n + ' fragmentos (' + this.cfg.t + ' para recuperar)');
+    return { k: _hex(K), shares: sc.splitSecret(K).map(function(x) { return String(x.value).toLowerCase(); }) }; // ya en hexadecimal
+  }
+
+  async _start() {
+    var tr = this._tierFor(this._eligible().length), sp = this._split(tr.n, tr.t);
+    this.state = { v: 1, k: sp.k, n: tr.n, t: tr.t, shares: sp.shares, ep: 0, nodes: {}, startedAt: Date.now() };
+    console.log('[FENIX] Activado: clave maestra creada y partida en ' + tr.n + ' fragmentos (' + tr.t + ' para recuperar)');
     await this._saveState();
+  }
+  // El escalón según los guardianes posibles; con cfg.n/cfg.t cambiados a mano (pruebas) mandan ésos
+  _tierFor(el) { return (this.cfg.n !== CFG.n || this.cfg.t !== CFG.t) ? { n: this.cfg.n, t: this.cfg.t } : _tier(el); }
+
+  // Llave nueva y pedazos nuevos para todos: la copia se rehace con ella (época nueva) y cada guardián recibe su pedazo nuevo
+  async _resplit(el, why) {
+    var s = this.state, tr = this._tierFor(el.length), sp = this._split(tr.n, tr.t), now = Date.now();
+    Object.keys(s.nodes).forEach(function(nx) {
+      var nd = s.nodes[nx];
+      if (!nd.lost && nd.idx > tr.n) { nd.lost = true; nd.lostAt = now; nd.why = 'menos pedazos'; } // se le pide borrar (abajo, al verlo)
+      if (!nd.lost) nd.ep = -1;
+    });
+    s.k = sp.k; s.shares = sp.shares; s.n = tr.n; s.t = tr.t; s.blob = null; s.accHash = null; s.backupAt = 0;
+    console.log('[FENIX] Pedazos rehechos con llave nueva (' + why + '): ' + tr.t + ' de ' + tr.n + '; los anteriores ya no sirven');
+    this._assign(el);
+    await this._maybeBackup();
   }
 
   // Elige contactos para cada fragmento: 1 copia; con cfg.mirror contactos, 2 (gemelos en contactos distintos)
@@ -938,32 +968,53 @@ export class Fenix {
     return out;
   }
 
+  // 03-12 (estudio de Fénix del 02-12, hueco «un trozo malo bloquea»): antes se usaban SIEMPRE los t primeros trozos que llegaron; si
+  // uno venía dañado o era de una copia anterior (otro reparto), la cuenta no se descifraba nunca, aunque llegaran más trozos buenos.
+  // Ahora se prueban combinaciones de t trozos (de la copia más nueva primero) hasta que una descifra (AES-GCM comprueba que trozos y
+  // copia son buenos), con un tope para no colgar el teléfono. Los trozos que se reparten de nuevo salen de la combinación buena.
   async _tryRestore(o) {
     var r = this.recovery, pieces = r.pieces[o], list = Object.keys(pieces).map(function(k) { return pieces[k]; });
-    var t = list[0].t, sc = new ShardCrypto();
-    var pts = list.slice(0, t).map(function(x) { return { x: x.idx, y: _unhex(x.share) }; });
-    var K = this._interp(sc, pts, 0);
-    var key = await _subtle().importKey('raw', K, 'AES-GCM', false, ['decrypt']);
-    // La copia más reciente que se descifre (AES-GCM comprueba que trozos y copia son buenos)
-    var blobs = list.slice().sort(function(a, b) { return b.ep - a.ep; });
-    var acc = null, ep = 0;
-    for (var i = 0; i < blobs.length && !acc; i++) {
-      try {
-        var raw = _unb64(blobs[i].blob);
-        var pt = await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: _aad(o, blobs[i].ep) }, key, raw.subarray(12));
-        acc = JSON.parse(new TextDecoder().decode(new Uint8Array(pt))); ep = blobs[i].ep;
-      } catch (e) {}
+    list.sort(function(a, b) { return (b.ep - a.ep) || (a.idx - b.idx); });
+    var t = list[0].t, sc = new ShardCrypto(), self = this;
+    if (!(t >= 1) || list.length < t) return;
+    var seen = {}, blobs = list.filter(function(p) { if (!p.blob || seen[p.blob]) return false; seen[p.blob] = 1; return true; });
+    var open = async function(K) {
+      var key = await _subtle().importKey('raw', K, 'AES-GCM', false, ['decrypt']);
+      for (var i = 0; i < blobs.length; i++) {
+        try {
+          var raw = _unb64(blobs[i].blob);
+          var pt = await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: _aad(o, blobs[i].ep) }, key, raw.subarray(12));
+          var acc = JSON.parse(new TextDecoder().decode(new Uint8Array(pt)));
+          if (acc && _nid(acc.nexoId) === o) return { acc: acc, ep: blobs[i].ep };
+        } catch (e) {}
+      }
+      return null;
+    };
+    var pick = [], tries = 0, MAX_TRIES = 300, got = null, pts = null, K = null;
+    for (var a = 0; a < t; a++) pick.push(a);
+    while (pick && tries < MAX_TRIES && !got) {
+      tries++;
+      pts = pick.map(function(k) { return { x: list[k].idx, y: _unhex(list[k].share) }; });
+      K = self._interp(sc, pts, 0);
+      got = await open(K);
+      if (got) break;
+      // siguiente combinación (orden lexicográfico)
+      var i = t - 1;
+      while (i >= 0 && pick[i] === list.length - t + i) i--;
+      if (i < 0) pick = null;
+      else { pick[i]++; for (var j = i + 1; j < t; j++) pick[j] = pick[j - 1] + 1; }
     }
-    if (!acc || _nid(acc.nexoId) !== o) {
-      console.warn('[FENIX] Con estos ' + list.length + ' fragmentos la cuenta no se descifra; espero más');
+    if (!got) {
+      console.warn('[FENIX] Con estos ' + list.length + ' fragmentos la cuenta no se descifra (' + tries + ' combinaciones); espero más');
       return;
     }
+    if (tries > 1) console.warn('[FENIX] Recuperada con otra combinación de fragmentos (' + tries + ' intentos): alguno venía dañado o era de una copia anterior');
     r.done = true;
     clearTimeout(r.timer);
     // Todos los trozos del mismo polinomio (para seguir cuidando la cuenta)
     var shares = [];
-    for (var x = 1; x <= acc.n; x++) shares.push(_hex(this._interp(sc, pts, x)));
-    await this._restore(acc, K, shares, ep, list);
+    for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(this._interp(sc, pts, x)));
+    await this._restore(got.acc, K, shares, got.ep, list);
   }
 
   async _restore(acc, K, shares, ep, pieces) {
