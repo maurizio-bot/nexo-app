@@ -22,6 +22,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta.
+- En llamada con altavoz, al acercarte el teléfono al oído el sonido pasa al auricular.
+- Al abrir la app se gastan menos datos.
+- Tu teléfono y el de tu contacto se cuentan cómo está su conexión, para elegir mejor el camino.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3210 (03-12-2026)
 - Arreglado: un mensaje podía verse en la lista de chats pero no al abrir el chat.
 - Si al otro le falta un mensaje, se le vuelve a mandar solo.
 - Al volver a la app, los chats se comparan con todos tus contactos.
@@ -29,10 +39,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Los mensajes cortos ya no esperan tras un envío pesado por un puente.
 - Modo sol con fondo de chat: ahora todo se lee bien.
 - Android 8 a 11: aviso si la ubicación está apagada (sin ella no se ve a nadie cerca).
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3208 (02-12-2026)
 - Modo concierto (Nuevo grupo): encontrarse entre la gente.
