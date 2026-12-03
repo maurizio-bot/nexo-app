@@ -365,7 +365,7 @@ function pageHelpers(SEL) {
   // 3195 (dueño 17-11: editar un mensaje enviado): «Editar» del menú → la barra «Editando mensaje» con su ✕ (como la de responder)
   r.menu_editar = await ev(() => { const b = document.querySelector('#nexo-msg-menu .mm-edit'); if (b) b.click(); return !!b; });
   // (antes de la 3195 la barra quedaba DETRÁS de la barra de escribir y su ✕ no se podía tocar: aquí no salía ningún botón)
-  if (r.menu_editar) { await sleep(400); r.barra_editar = (await scan('barra_editar', '#edit-bar')).length; await ev(() => { const x = document.querySelector('#edit-bar .edit-cancel'); if (x) x.click(); }); await sleep(300); }
+  if (r.menu_editar) { await sleep(400); r.barra_editar = (await scan('barra_editar', '#edit-bar')).length; r.barra_editar_vista = await ev(() => { const b = document.getElementById('edit-bar'); return !!b && getComputedStyle(b).display !== 'none'; }); await ev(() => { const x = document.querySelector('#edit-bar .edit-cancel'); if (x) x.click(); }); await sleep(300); }
   else { await ev(() => window.__nexoHandleBack && window.__nexoHandleBack()); await sleep(400); }
   // stickers y juegos (desde el menú «+»)
   await ev(() => { const it = document.querySelector('.attach-menu-item[data-type="sticker"]'); if (it) it.click(); }); await sleep(800);
@@ -471,6 +471,6 @@ function pageHelpers(SEL) {
   console.log('casos', casos.length, 'malos', malos.length);
   r.casos = casos.length; r.malos = malos.map((x) => x.pantalla + ' ' + x.nombre + ' [' + ['P1', 'P2', 'P3', 'P4', 'P5'].filter((k) => !x[k]).join(',') + (x.error ? ' ' + x.error : '') + ']');
   await browser.close();
-  fin(r.preparado && !malos.length && r.M_ok && r.menu_editar && r.barra_editar >= 1);
+  fin(r.preparado && !malos.length && r.M_ok && r.menu_editar && r.barra_editar_vista === true);   // 03-12 (dueño «no quiero X»): la barra de editar ya no tiene ✕ (se sale con atrás)
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('PRESSALL ' + JSON.stringify({ prueba: 'pressall', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });
