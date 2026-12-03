@@ -941,7 +941,7 @@ ChatStream.prototype._finish = function() {
   // NO disparar fileComplete en el emisor: el receptor lo emite al ensamblar.
   // Antes se enviaba data=null y podía interferir con listeners.
   if (this.type === 'file' && !this.meta.fwd) {
-    this.ackSystem._dispatchFileProgress(this.msgId, this.total, this.total, this.meta.dst ? 'sent' : 'delivered', 100);
+    this.ackSystem._dispatchFileProgress(this.msgId, this.total, this.total, this.meta.dst ? 'sent' : 'delivered', 100, this.meta.type === 'fenix' ? { kind: 'fenix' } : null); // 03-12: Fénix marcado (no es un archivo del usuario)
   }
   if (this.resolve) {
     this.resolve();
