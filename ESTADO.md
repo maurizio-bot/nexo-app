@@ -22,11 +22,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **03-12 (sesión ccr-03edfc81, rama `ccr-03edfc81-7ukzgg` = NEXOCHAT 90693ce + 2 commits, SIN subir a NEXOCHAT; la APK espera el OK del
-  dueño):** hueco 1 **M3b** (`_linkGreetSync`: una «ss» por vida del enlace; al volver a la app solo `chat_nav` con su calma;
-  `sssaludo.js`) y hueco 2 **M4b** (velocidad por contacto en `usage_stats.js`, usada por `l2_fast.fasterThanWd` y Wi-Fi Direct;
-  `velcontacto.js`), las dos con contraprueba que falla en la versión vieja. Revisión previa de M3b (150 pruebas, `--base origin/NEXOCHAT`)
-  corriendo; M4b necesita la suya (`--base` = commit de M3b). Teoría P1 a detalle: `COORDINACION_CAMINOS.md` §11. SIGUIENTE: hueco 3 M9c.
+- **03-12 (sesión ccr-03edfc81): DUEÑO: «súbela así cuando salgan en verde» (APK con lo acumulado).** Rama `ccr-03edfc81-7ukzgg` =
+  NEXOCHAT 90693ce + M3b (`_linkGreetSync`, `sssaludo.js`) + M4b (velocidad por contacto, `velcontacto.js`) + `preflight.js` (revisión del
+  equipo antes de probar; la llaman ci.js y prepush.js) + NOVEDADES. Revisión previa M3b (`--base origin/NEXOCHAT`): verde salvo
+  `estadovideo.js`, que falla IGUAL con NEXOCHAT en este contenedor (HEVC del Chromium de aquí; ajena). M4b: revisión `--base dd08d15`
+  en curso → en verde: merge a NEXOCHAT SIN [skip ci] = APK. Mientras compila, rama `ccr-03edfc81-sig` (copia aparte `/home/user/nexo-w2`):
+  Fénix recupera aunque un trozo venga dañado (`fenixpiezas.js`) y Fénix desde 4 guardianes (3 de 4 → 4 de 6 → 6 de 10; llave nueva y
+  pedazos nuevos para todos al perder/cambiar un guardián o al crecer; las «mitades» de los datos quedan para otro escalón). Las 12
+  pruebas de Fénix del CI verdes; `fenix.js` (punta a punta) corriendo. La versión de tienda YA tenía el código (01-12, DOC1 1.4): lo
+  que frena el AAB es Firebase de `com.nexbeat.app` + secretos (dueño). Tablero de todo: `nexo-private/TABLERO.md`. SIGUIENTE: M9c.
 - **TODO JUNTO EN UNA SESIÓN (dueño 02-12 ~19:50 México: «toda la información en una sola sesión»; sesión ccr-90521815, rama
   `ccr-90521815-2t2hsk`):** archivadas las 4 sesiones abiertas («Nueva sesión» ccr-2f7592af, «Traspaso desde lo básico» ccr-c5f13664,
   «Revisión de sesiones pendientes», «Logo design concept» ccr-6d8cc352). Esta rama = NEXOCHAT (dbaac9a) + `ccr-6d8cc352-du2abt` (chat
