@@ -338,6 +338,17 @@ CalidadLive.prototype._vigilarCamino = function(now) {
     var c = self.caminoAhora(nx), v = self._cam.get(nx);
     if (!v) { self._cam.set(nx, { c: c, seq: null, at: 0, t: null }); return; }
     if (v.c === c) return;
+    // 02-12 (diag. automático S24 18:09, Roberto «net→ninguno»): con la app 45 min detrás, al volver se descubre que alguien ya no está
+    // por internet (no se le oía desde ANTES de volver). No es un cambio de ahora ni un fallo de camino: se apunta como punto de
+    // partida, sin diagnóstico automático (antes llegaba uno al desarrollador por cada contacto que se había ido mientras tanto).
+    if (c === 'ninguno' && v.c === 'net' && !v.seq) {
+      var nt = ble.net, back = (nt && nt._backAt) || 0, pr = null;
+      try { pr = nt && nt.peers && nt.peers.get(nx); } catch (e) {}
+      if (back && now - back < 60000 && pr && (pr.lastRx || 0) < back) {
+        console.log('[CAMINO] ' + nx + ' net→ninguno: ya no se le oía antes de volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
+        v.c = c; return;
+      }
+    }
     console.log('[CAMINO] ' + nx + ' ' + v.c + '→' + c); // i18n-ok: registro
     if (!v.seq) { v.seq = [v.c]; v.at = now; }
     v.seq.push(c); if (v.seq.length > 8) v.seq.splice(1, v.seq.length - 8);
