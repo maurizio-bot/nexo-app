@@ -99,7 +99,11 @@ class NexoBlePlugin : Plugin() {
         internal const val TAG = "NexoBlePlugin"
         internal const val SCAN_TIMEOUT_MS = 15000L
         internal const val MESSAGE_REASSEMBLY_TIMEOUT_MS = 5000L
-        internal const val MESSAGE_MAX_PENDING_MS = 10000L
+        // 02-12 (btcopias.js, MTU 23): 10 s → 60 s. Con el Bluetooth más lento (20 bytes por escritura, ~80 ms cada una) un kx con
+        // su paquete de claves (~2,4 KB, ~120 escrituras) tarda ~10–12 s en llegar ENTERO: se tiraba siempre por «mutilado» y el
+        // otro no sabía mi llave (emparejado a medias ~40 s, hasta que un kx ligero pasaba). Lo que esta regla cubría (reenvíos sin
+        // parar detrás de un resto cortado) ya lo resuelve 3059 al momento; quedan además los 5 s sin trozos y el tope de bytes.
+        internal const val MESSAGE_MAX_PENDING_MS = 60000L
         // Auditoría: el reensamblado de TEXTO acumulaba por tiempo pero sin tope de bytes → un vecino podía mandar trozos
         // sin cerrar nunca el JSON y hacer crecer la memoria. Un mensaje de texto/acción legítimo de NEXO no se acerca a
         // esto (el sobre va ~1 MB como mucho); al pasarse se descarta el buffer de ese enlace y se resincroniza.

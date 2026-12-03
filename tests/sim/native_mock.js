@@ -779,11 +779,11 @@ class NativePhone {
       chunk = out.text.toString('utf8');
     } else if (Buffer.isBuffer(chunk)) chunk = chunk.toString('utf8'); // Kotlin anterior: todo a texto
     // Como el Kotlin: el búfer se limpia tras 5 s SIN trozos nuevos; desde la 2723 además si lo pendiente lleva
-    // más de 10 s sin formar un mensaje (mutilado: se perdió un trozo)
+    // más de 10 s (60 s desde el 02-12) sin formar un mensaje (mutilado: se perdió un trozo)
     if (!this.bufTimers) this.bufTimers = new Map();
     if (!this.bufSince) this.bufSince = new Map();
     clearTimeout(this.bufTimers.get(mac));
-    if (!this.opts.kotlin2722 && this.buffers.get(mac) && Date.now() - (this.bufSince.get(mac) || Date.now()) > 10000) {
+    if (!this.opts.kotlin2722 && this.buffers.get(mac) && Date.now() - (this.bufSince.get(mac) || Date.now()) > (this.opts.pendiente10s ? 10000 : 60000)) { // 02-12: 60 s (Kotlin MESSAGE_MAX_PENDING_MS)
       this.buffers.delete(mac); this.stats.resyncs = (this.stats.resyncs || 0) + 1;
     }
     // Kotlin 3059 (SafeJson.startsMessage): llega un trozo que EMPIEZA un mensaje y con lo pendiente no se forma ninguno → lo

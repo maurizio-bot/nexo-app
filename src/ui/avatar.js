@@ -49,6 +49,9 @@ var PAST_MAX = 8, PAST_KEEP_MS = 180 * 86400000;   // 3065: 8 (también las que 
 var _hist = {};               // NEXO ID → [{ b, c, until }]
 var _sent = {};               // NEXO ID → h que ya se le mandó
 var _outIds = new Map();      // id de la copia oculta → NEXO ID (se borra al entregarse)
+var _pushAfter = new Map();   // 02-12: id del «sq» al agregar → NEXO ID: con su ✓✓ sale mi foto
+var _pushWait = new Map();    // 02-12: NEXO ID → desde cuándo mi foto espera ese ✓✓ (≤ 10 min)
+function _waiting(nx) { var t = _pushWait.get(nx); if (t && Date.now() - t > 600000) { _pushWait.delete(nx); t = 0; } return !!t; }
 var _started = false;
 var _readyRes, _ready = new Promise(function(r) { _readyRes = r; });   // 3062: fotos guardadas ya cargadas (al abrir la app)
 var READY_MAX_MS = 20000;
@@ -217,13 +220,15 @@ export function avatarInit() {
   }).then(_recompute).catch(function() {}).then(function() { _readyRes(); });
   window.addEventListener('nexo:ble:peerReady', function(e) {
     var nx = _normId(e && e.detail && e.detail.nexoId);
-    if (NX_RE.test(nx)) setTimeout(function() { sendAvatarTo(nx); _checkFresh(nx); }, 4000);
+    if (NX_RE.test(nx)) setTimeout(function() { if (!_waiting(nx)) sendAvatarTo(nx); _checkFresh(nx); }, 4000);
   });
   window.addEventListener('nexo:ble:contactRemoved', function(e) { avatarForget(e && e.detail && e.detail.nexoId); });
   window.addEventListener('nexo:ble:contactAdded', function(e) { var nx = e && e.detail && e.detail.nexoId; setTimeout(function() { avatarRefresh(nx); }, 1500); });
   window.addEventListener('nexo:ble:ackStatus', function(e) {
     var d = e && e.detail, nx = d && _outIds.get(d.msgId);
     if (nx && (d.status === 'delivered' || d.status === 'read')) { _outIds.delete(d.msgId); vaultDeleteMessage(nx, d.msgId).catch(function() {}); }
+    var nxP = d && _pushAfter.get(d.msgId);
+    if (nxP && (d.status === 'delivered' || d.status === 'read')) { _pushAfter.delete(d.msgId); if (_pushWait.delete(nxP)) sendAvatarTo(nxP, true); }
   });
 }
 
@@ -288,6 +293,7 @@ export function avatarQueryReceived(senderNx, theirH) {
   // la pregunta con huella (avq) solo llega si la suya NO es la de ahora: basta un freno corto contra repetidos; «deslizar» (sq) 15 s
   if (now - (_avAsked.get(nx) || 0) < (typeof theirH === 'string' ? 3000 : 15000)) return false;
   _avAsked.set(nx, now);
+  _pushWait.delete(nx);
   sendAvatarTo(nx, true);
   return true;
 }
@@ -319,8 +325,13 @@ export function avatarRefresh(nx) {
   _checked.add(nx);
   var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_act', act: 'sq', ts: Date.now(), av: 1, auto: 1 }), '', true); // 3138: auto = no gasta el freno de «deslizar»
   if (id) _outIds.set(id, nx);
-  sendAvatarTo(nx, true);
-  console.log('[AVATAR] Contacto nuevo: le pido su foto y le mando la mía (' + nx + ')');
+  // 02-12 (btcopias.js, Bluetooth más lento, MTU 23): al aceptar una solicitud de cerca, mi foto (112 trozos) salía al momento hacia
+  // quien AÚN no me tenía (su app la retiene sin ✓✓) y se reintentaba 5 veces: ~1 min de enlace ocupado, y su kx —lo que le falta
+  // para agregarme— esperaba detrás. Ahora mi foto sale cuando mi petición (sq) le llega con ✓✓ (ya me tiene) o cuando él me la
+  // pide; si en 10 min no pasa ninguna de las dos, se vuelve a lo de siempre (al conectar).
+  if (id) { _pushAfter.set(id, nx); _pushWait.set(nx, Date.now()); }
+  else sendAvatarTo(nx, true);
+  console.log('[AVATAR] Contacto nuevo: le pido su foto' + (id ? '; la mía, cuando me confirme que me tiene' : ' y le mando la mía') + ' (' + nx + ')');
 }
 var _checked = new Set();     // 3129: contactos a los que ya se preguntó en esta sesión si su foto está al día
 function _checkFresh(nx) {

@@ -110,7 +110,7 @@ internal fun NexoBlePlugin.processReceivedBytes(deviceId: String, value: ByteArr
 private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, source: String) {
     val macNorm = normalizeMac(deviceId)
     messageBufferTimers[macNorm]?.let { mainHandler.removeCallbacks(it) }
-    // v2723: si lo pendiente lleva más de 10 s sin formar un mensaje, es un mensaje mutilado (se perdió un
+    // v2723: si lo pendiente lleva más de MESSAGE_MAX_PENDING_MS (10 s; 60 s desde el 02-12) sin formar un mensaje, es un mensaje mutilado (se perdió un
     // trozo): fuera, y se sigue con lo que llega. Antes solo se limpiaba tras 5 s SIN trozos nuevos, y con
     // los reenvíos llegando sin parar nunca se limpiaba: todo lo siguiente quedaba tragado (foto parada).
     val pendingSince = messageBufferSince[macNorm]

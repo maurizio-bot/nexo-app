@@ -61,6 +61,7 @@ export const BLE_NEARREQ_METHODS = {
     }, ms); });
     _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return name || nx.toUpperCase(); }), 'info');
     var devId = device && device.id;
+    self._nearReadyHook();
     RETRY_MS.forEach(function(ms) { setTimeout(function() { if (self._nearOut(nx) && !_isBLEContact(nx)) self._sendNear(nx, 'req', devId); }, ms); });
     setTimeout(function() {
       if (!self._nearOut(nx) || _isBLEContact(nx) || !self.net || typeof self.net.sendRequest !== 'function') return;
@@ -69,6 +70,28 @@ export const BLE_NEARREQ_METHODS = {
         console.log('[ADD] Solicitud a ' + nx + ' también por internet (sin respuesta por el enlace directo)'); // i18n-ok: registro
       }, function() {});
     }, NET_FALLBACK_MS);
+  },
+
+  // 02-12 (btcopias.js, Bluetooth más lento, MTU 23: ~3 de 4 emparejados no terminaban): la solicitud se repetía solo a los 0,9/3/8 s
+  // y la aceptación del otro sale UNA vez. Si el enlace se corta en ese rato (con MTU 23 un mensaje tarda segundos), él me agrega y yo
+  // no me entero nunca: quedábamos a medias (él con mi llave, yo sin la suya; su prueba de vida me daba por «no probó ser él»).
+  // Ahora, mientras mi solicitud de cerca siga sin contestar (≤ 10 min), cada vez que el enlace con él vuelve a quedar LISTO se la
+  // repito; si ya me aceptó, su app me contesta 'acc' sola (ya soy su contacto). Sin reloj ni reintentos extra: solo al rehacerse.
+  _nearReadyHook() {
+    var self = this;
+    if (self._nearReadyOn || typeof window === 'undefined') return;
+    self._nearReadyOn = true;
+    self._nearReadyAt = {};
+    window.addEventListener('nexo:ble:peerReady', function(e) {
+      var d = (e && e.detail) || {}, nx = _normId(d.nexoId || '');
+      if (!NX_RE.test(nx) || _isBLEContact(nx)) return;
+      var out = self._nearOut(nx);
+      if (!out || !out.near || Date.now() - (out.at || 0) > 600000) return;
+      if (Date.now() - (self._nearReadyAt[nx] || 0) < 3000) return;
+      self._nearReadyAt[nx] = Date.now();
+      console.log('[ADD] Enlace con ' + nx + ' listo otra vez y la solicitud sigue sin contestar: se repite'); // i18n-ok: registro
+      self._sendNear(nx, 'req', d.deviceId || null);
+    });
   },
 
   // Manda la solicitud o la respuesta por el enlace directo con ese teléfono (la dirección que dio, o la de su NEXO ID)
@@ -183,6 +206,29 @@ export const BLE_NEARREQ_METHODS = {
       _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return name || out.name || nx.toUpperCase(); }), 'info');
       return;
     }
-    self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'acc', near: 1, dev: deviceId });
+    // 02-12 (btcopias.js, MTU 23: su kx tardó ~40 s en llegar, detrás de su foto): la aceptación llegó y su kx no en los ~12 s de
+    // espera. Va a la bandeja como antes (se puede confirmar a mano), pero mi solicitud NO se da por contestada: si después llega su kx
+    // con ESA MISMA llave, queda agregado solo (`_nearKxArrived`). PORQUÉ: antes se borraba mi solicitud y, al llegar su kx, ya no había
+    // con qué compararla: quedábamos a medias para siempre (él con mi llave, yo sin la suya) aunque todo era correcto.
+    var waitKx = !!(out && out.near && !out.pk && !(kxp && kxp.pk));
+    if (waitKx) {
+      self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').map(function(x) { return x.id === nx ? Object.assign({}, x, { accPk: pk, accName: name || x.accName || '' }) : x; }));
+      console.log('[ADD] ' + nx + ' aceptó, pero su llave «de cerca» (kx) aún no llega: a la bandeja, y se agrega solo si llega con la misma'); // i18n-ok: registro
+    }
+    self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'acc', near: 1, dev: deviceId, keepOut: waitKx });
+  },
+
+  // Llega el kx de un teléfono cercano: si me había aceptado antes de que llegara (ver arriba) y la llave es la misma, agregado
+  _nearKxArrived(nx) {
+    var self = this, out = self._nearOut(nx), kxp = self._kxPeers && self._kxPeers.get(nx);
+    if (!out || !out.near || !out.accPk || !kxp || !kxp.pk || kxp.cf || _isBLEContact(nx)) return;
+    if (kxp.pk !== out.accPk) { console.warn('[ADD] ' + nx + ': su kx trae otra llave que su aceptación: sigue en la bandeja'); return; } // i18n-ok: registro
+    var trA = self._addTrace && self._addTrace[nx];
+    console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca (su kx llegó después, misma llave): agregado' + (trA ? ' en ' + Math.round((Date.now() - trA.t0) / 100) / 10 + ' s, cortes del enlace en medio ' + trA.cuts : '')); // i18n-ok: registro
+    if (trA) delete self._addTrace[nx];
+    var nm = out.accName || out.name || kxp.name || '';
+    self._nearAddContact(nx, nm, out.accPk, kxp.deviceId);
+    _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: nm });
+    _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return nm || nx.toUpperCase(); }), 'info');
   },
 };

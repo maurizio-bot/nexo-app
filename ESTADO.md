@@ -24,8 +24,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
 - **PEDIDO DEL DUEÑO 02-12 ~18:30 México: «empieza de lo más chico hacia lo más grande y ve arreglando todos los pendientes» (Bluetooth y
   caminos). ORDEN para la sesión nueva (cada uno: reproducir en tests/sim → arreglar → prueba; [skip ci]; la APK sigue en espera del OK):**
-  (1) emparejar con el BT más lento (MTU 23): cortes por la prueba de vida, solicitud que no se acepta, foto de B (112 trozos) que agota
-  sus 5 reintentos (`btcopias.js` ~1 de 5, `last_logs_btcopias.txt`); (2) rehacer el «texto largo ENTERO por Bluetooth» (9a3b00d,
+  (1) HECHO 02-12 ~20:30 (sesión ccr-2f7592af, [skip ci]): emparejar con el BT más lento (MTU 23). Reproducía 3 de 4 en `btcopias.js`.
+  Causas: (a) el receptor tiraba todo mensaje que tardara > 10 s en armarse (regla 2723): el kx con claves (~2,4 KB, ~120 escrituras)
+  nunca llegaba → `MESSAGE_MAX_PENDING_MS` 10→60 s (Kotlin + mock; lo que cubría ya lo hace 3059); (b) la aceptación llegaba antes que
+  su kx y, a los 12 s, se borraba mi solicitud: si el kx llegaba luego, ya no se agregaba (`ble_near_req.js _nearKxArrived`, misma
+  llave → agregado; `ble_links.js keepOut`); (c) la solicitud se repite al rehacerse el enlace (`_nearReadyHook`); (d) mi foto al
+  agregar sale tras el ✓✓ de la petición `sq` (antes, 112 trozos ×5 a quien aún no me tenía; `avatar.js _pushWait`). Ahora 4 de 4:
+  agregado en ~13 s, 0 cortes, acuses en 4–8 s. Verdes: btcopias, solicitudcerca, solicitudaviso, resumeciego, avatar, avatarcruce,
+  avatardup, btcerca, colabt. FALTA antes de la APK: tipos Kotlin (cambió una constante) dentro de la revisión previa completa.
+  NOVEDADES: «Arreglado: agregar un contacto cercano con Bluetooth lento a veces no terminaba». (2) rehacer el «texto largo ENTERO por Bluetooth» (9a3b00d,
   quitado en c52fd24) sin romper los 6 escenarios del CI 3206 (batería completa); (3) internet prestado: preferir Jump BT→puente→Wi-Fi
   local cuando el otro solo tiene internet prestado (AREAS 🔴3); (4) mando entero a `elegir()` del cambio de caminos (E3); (5) E4 llamada
   que cambia de camino; (6) auditoría de caminos F0–F5 (`docs/AUDITORIA_CAMINOS.md`). E4 y lo grande: el dueño los había dejado para

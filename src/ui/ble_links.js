@@ -265,7 +265,7 @@ export const BLE_LINK_METHODS = {
     // saliente (antes la borraba y, cuando llegaba la aceptación buena, ya no se reconocía: se quedaba sin agregar)
     var kxE = self._kxPeers && self._kxPeers.get(nx), wantPk = (outE && outE.pk) || (kxE && kxE.pk) || '';
     var wrongKey = !!(outE && outE.near && wantPk && wantPk !== pk);
-    if (isMyAcc && !wrongKey) self._reqSave('nexo_req_out', out.filter(function(x) { return x.id !== nx; })); // ya respondió: fuera de salientes
+    if (isMyAcc && !wrongKey && !info.keepOut) self._reqSave('nexo_req_out', out.filter(function(x) { return x.id !== nx; })); // ya respondió: fuera de salientes
     // DOC2 #3 (dueño 29-11: «picar el link y entrar a través de un amigo cuenta como su sí»): (a) una 'acc' a MI solicitud que
     // llevaba el código de SU invitación y lo devuelve igual → agregado sin confirmar (el código solo lo tenemos él y yo: un impostor
     // que forje la 'acc' no lo sabe, así que SEC-2 sigue cubierto); (b) una 'req' con el código de una invitación MÍA vigente y sin
