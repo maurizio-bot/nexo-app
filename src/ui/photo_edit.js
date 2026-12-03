@@ -37,7 +37,7 @@ function _loadImage(file) {
     try { url = URL.createObjectURL(file); } catch (e) { rej(e); return; }
     var img = new Image();
     img.onload = function() { res({ img: img, url: url }); };
-    img.onerror = function() { try { URL.revokeObjectURL(url); } catch (e) {} rej(new Error('no se pudo leer la foto')); };
+    img.onerror = function() { try { URL.revokeObjectURL(url); } catch (e) {} rej(new Error('no se pudo leer la foto')); }; // i18n-ok: registro
     img.src = url;
   });
 }
