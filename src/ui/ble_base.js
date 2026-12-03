@@ -5,7 +5,8 @@
  *   (total del día y el máximo en un minuto);
  * - cortes NUESTROS de enlaces listos, por motivo (repetido, tope, medio muerto, la app, cámara);
  * - segundos con enlace repetido (dos enlaces Bluetooth listos con el mismo contacto a la vez), medidos en cada ciclo del vigilante;
- * - escaneos pedidos por la app: total del día y el máximo en 30 s (Android admite 5 por 30 s y a la sexta falla sin avisar).
+ * - escaneos pedidos por la app: total del día y el máximo en 30 s (Android admite 5 por 30 s y a la sexta falla sin avisar);
+ * - tiempo hasta listo (M9c, 03-12): desde el aviso «conectado» del nativo (o «conectando») hasta que queda listo (mediana y máximo del día).
  * Solo números, en localStorage (`nexo_bt_base`, 14 días). Sale en el diagnóstico («Bluetooth de hoy»).
  * Perilla de prueba: window.NEXO_BASE_NOW (reloj). Sin importar nada de la app: lo llama `_safeNativeCall` (ble_helpers).
  */
@@ -17,6 +18,8 @@ var _times = {};      // nx → horas de las reconexiones del último minuto
 var _pend = {};       // enlace listo del que aún no se sabe de quién es → hora en que quedó listo
 var _scans = [];      // horas de los escaneos de los últimos 30 s
 var _lastTick = 0;
+var _start = {};      // enlace que empezó a conectarse → hora (tiempo hasta listo)
+var SETUP = { connecting: 1, discovering_services: 1, reconnecting: 1 }, TR_MAX_MS = 120000, TR_KEEP = 60;
 
 function _now() { return (typeof window !== 'undefined' && typeof window.NEXO_BASE_NOW === 'function') ? window.NEXO_BASE_NOW() : Date.now(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
@@ -60,8 +63,11 @@ export function baseLink(bi, deviceId, prev, next) {
   try {
     if (!_isBt(deviceId)) return;
     var key = _mac(deviceId), was = !!LIVE[prev], is = !!LIVE[next];
+    if (SETUP[next] && !LIVE[prev] && !SETUP[prev] && !_start[key]) _start[key] = _now();
+    if (!is && !SETUP[next]) delete _start[key];
     if (was === is) return;
     var now = _now(), nx = _nxOf(bi, key);
+    if (is && _start[key]) { var dt = now - _start[key]; delete _start[key]; if (dt >= 0 && dt <= TR_MAX_MS) { var d0 = _day(); if (!d0.tr) d0.tr = []; d0.tr.push(Math.round(dt / 100) / 10); if (d0.tr.length > TR_KEEP) d0.tr.shift(); if (dt / 1000 > (d0.trMax || 0)) d0.trMax = Math.round(dt / 100) / 10; _dirty = true; } }
     if (is) { if (nx) _ready(nx, now); else _pend[key] = now; }
     else { delete _pend[key]; if (nx) _lastLive[nx] = now; }
   } catch (e) {}
@@ -127,10 +133,12 @@ export function baseLines(nameOf) {
     var dup = d.dup || {}, dk = Object.keys(dup).sort(function(a, b) { return dup[b] - dup[a]; }), dn = dk.reduce(function(s, x) { return s + dup[x]; }, 0);
     out.push('  enlace repetido: ' + Math.round(dn) + ' s' + (dk.length ? ' (' + dk.slice(0, 8).map(function(x) { return nm(x) + ' ' + Math.round(dup[x]) + ' s'; }).join(', ') + ')' : '')); // i18n-ok
     out.push('  escaneos pedidos por la app: ' + (d.sc || 0) + ' (máx ' + (d.scMax || 0) + ' en 30 s)'); // i18n-ok
+    var tr = (d.tr || []).slice().sort(function(a, b) { return a - b; });
+    if (tr.length) out.push('  tiempo hasta listo: mediana ' + tr[Math.floor(tr.length / 2)] + ' s, máx ' + (d.trMax || tr[tr.length - 1]) + ' s (' + tr.length + ' enlaces)'); // i18n-ok
   } catch (e) {}
   return out;
 }
 
 // Gancho de pruebas
-export function baseReset() { _data = null; _dirty = false; _lastLive = {}; _times = {}; _pend = {}; _scans = []; _lastTick = 0; try { localStorage.removeItem(KEY); } catch (e) {} }
+export function baseReset() { _data = null; _dirty = false; _lastLive = {}; _times = {}; _pend = {}; _scans = []; _lastTick = 0; _start = {}; try { localStorage.removeItem(KEY); } catch (e) {} }
 try { if (typeof window !== 'undefined') window.__nexoBtBase = { link: baseLink, cut: baseCut, scan: baseScan, tick: baseTick, lines: baseLines, reset: baseReset, data: function() { return _load(); } }; } catch (e) {}

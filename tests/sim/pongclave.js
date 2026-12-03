@@ -158,9 +158,18 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_pongclave.tx
   const blk = (txt.split('Bluetooth de hoy:')[1] || '').split('\n').slice(1, 5).join('\n');
   r.D_diagnostico = /reconexiones: 1 · …cc08\S* 1 \(máx 1\/min\)/.test(blk) && /cortes nuestros de enlaces listos: 1 \(la app 1\)/.test(blk) && /enlace repetido: 0 s/.test(blk) && /escaneos pedidos por la app: 6 \(máx 4 en 30 s\)/.test(blk);
   if (!r.D_diagnostico) r.D_texto = blk;
+  // M9c (03-12): tiempo hasta listo (desde que empieza a conectarse); un enlace que no llega a listo no cuenta
+  B.reset();
+  bi._setDeviceState(RAW(8), 'disconnected'); bi._setDeviceState(RAW(8), 'connecting'); clock += 3000; bi._setDeviceState(RAW(8), 'discovering_services'); clock += 1000; bi._setDeviceState(RAW(8), 'ready_to_chat');
+  bi._setDeviceState(RAW(8), 'disconnected'); bi._setDeviceState(RAW(8), 'connecting'); clock += 9000; bi._setDeviceState(RAW(8), 'disconnected');
+  bi._setDeviceState(RAW(8), 'connecting'); clock += 2000; bi._setDeviceState(RAW(8), 'ready_to_chat');
+  bi._setDeviceState(RAW(8), 'disconnected'); bi._setDeviceState(RAW(8), 'connecting'); clock += 6000; bi._setDeviceState(RAW(8), 'ready_to_chat');
+  r.C_tiempo_hasta_listo = JSON.stringify(day().tr) === '[4,2,6]' && day().trMax === 6;
+  if (!r.C_tiempo_hasta_listo) r.C_tr = day().tr;
+  r.C_en_diagnostico = /tiempo hasta listo: mediana 4 s, máx 6 s \(3 enlaces\)/.test(String(win.NEXO_diagText()));
   r.errores = logs.filter((l) => /TypeError|ReferenceError/.test(l)).slice(0, 3);
 
-  const skip = { prueba: 1, build: 1, errores: 1, D_texto: 1 };
+  const skip = { prueba: 1, build: 1, errores: 1, D_texto: 1, C_tr: 1 };
   r.fallan = Object.keys(r).filter((k) => !skip[k] && r[k] !== true);
   if (r.errores.length) r.fallan.push('errores');
   r.resultado = r.fallan.length ? 'FALLO' : 'OK';
