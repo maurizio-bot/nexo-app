@@ -42,6 +42,14 @@ internal fun NexoBlePlugin.callAudioImpl(call: PluginCall) {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
         val on = call.getBoolean("on", false) == true
         val speaker = on && call.getBoolean("speaker", false) == true
+        // 03-12: con quién y desde cuándo (aviso «En llamada» con cronómetro, BleService.callNotification)
+        if (on) {
+            val who = call.getString("who") ?: ""
+            if (who.isNotBlank()) BleService.callWho = who.take(80)
+            val since = (call.getDouble("since") ?: 0.0).toLong()
+            if (since > 0) BleService.callSince = since else if (!BleService.inCall || BleService.callSince == 0L) BleService.callSince = System.currentTimeMillis()
+            BleService.callVideo = call.getBoolean("video", false) == true
+        } else { BleService.callWho = ""; BleService.callSince = 0L; BleService.callVideo = false }
         if (on) {
             am.mode = android.media.AudioManager.MODE_IN_COMMUNICATION
             if (Build.VERSION.SDK_INT >= 31) {

@@ -41,6 +41,11 @@ class BleService : Service() {
         // Ronda 2770: el servicio en marcha (para cambiar sus tipos al empezar y acabar una llamada) y si hay llamada
         @Volatile var live: BleService? = null
         @Volatile var inCall = false
+        /** 03-12 (dueño: fuera de la app no se veía la llamada): con quién y desde cuándo, para el aviso «En llamada» con cronómetro. */
+        @Volatile var callWho = ""
+        @Volatile var callSince = 0L
+        @Volatile var callVideo = false
+        internal const val CALL_LIVE_CHANNEL_ID = "nexo_call_live"
         /** Modo concierto (ConciertoNative): con modos vivos el servicio lleva también el tipo «ubicación» (si el manifiesto y el permiso lo dejan). */
         @Volatile var ccLoc = false
         /** Concierto: alguien me está buscando → anuncio de largo alcance más seguido (y la señal se mide mejor de lejos). */
@@ -252,6 +257,13 @@ class BleService : Service() {
             manager?.createNotificationChannel(channel)
             // 3165: el canal viejo (importancia BAJA) ya no se usa; si Android no deja borrarlo ahora, se intenta en el próximo arranque
             try { manager?.deleteNotificationChannel(OLD_CHANNEL_ID) } catch (e: Exception) { Log.w(TAG, "Canal viejo del servicio: ${e.message}") }
+            // 03-12: la llamada en curso (sin sonido ni ventana emergente; se ve en la barra de arriba y en la pantalla bloqueada)
+            try {
+                val cl = NotificationChannel(CALL_LIVE_CHANNEL_ID, NativeLang.t(this, "ch_call_live"), NotificationManager.IMPORTANCE_LOW).apply {
+                    setShowBadge(false); setSound(null, null); enableVibration(false); lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+                manager?.createNotificationChannel(cl)
+            } catch (e: Exception) { Log.w(TAG, "Canal de llamada en curso: ${e.message}") }
         }
     }
 
@@ -261,6 +273,7 @@ class BleService : Service() {
             packageManager.getLaunchIntentForPackage(packageName),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
+        if (inCall && callWho.isNotBlank()) callNotification(pendingIntent)?.let { return it }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(NativeLang.t(this, "svc_title"))
             .setContentText(NativeLang.t(this, "svc_text"))
@@ -278,6 +291,31 @@ class BleService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)
             .build()
     }
+
+    /**
+     * 03-12 (dueño: «cuando estás en una llamada y sales de la app… una barra arriba con cuánto tiempo»): durante una llamada el aviso
+     * fijo del servicio pasa a ser el de la LLAMADA EN CURSO: con quién, cronómetro desde que empezó, «Colgar», y tocarlo vuelve a la
+     * llamada. Estilo de llamada (CallStyle.forOngoingCall): Android lo muestra como llamada (chip verde con el tiempo en la barra de
+     * estado donde el teléfono lo tiene). Si el estilo falla, un aviso normal con cronómetro y el botón.
+     */
+    private fun callNotification(open: PendingIntent): Notification? = try {
+        val hang = PendingIntent.getBroadcast(this, 3993, Intent(this, CallHangupReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val since = if (callSince > 0) callSince else System.currentTimeMillis()
+        val text = NativeLang.t(this, if (callVideo) "vcall_live" else "call_live")
+        val b = NotificationCompat.Builder(this, CALL_LIVE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_phone_call)
+            .setContentTitle(callWho).setContentText(text)
+            .setContentIntent(open).setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_CALL).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setWhen(since).setShowWhen(true).setUsesChronometer(true)
+        try {
+            val person = androidx.core.app.Person.Builder().setName(callWho).setImportant(true).build()
+            b.setStyle(NotificationCompat.CallStyle.forOngoingCall(person, hang)).build()
+        } catch (e: Throwable) {
+            Log.w(TAG, "CallStyle en curso no disponible: ${e.message}")
+            b.addAction(0, NativeLang.t(this, "call_hangup"), hang).build()
+        }
+    } catch (e: Exception) { Log.w(TAG, "Aviso de llamada en curso: ${e.message}"); null }
 
     private fun startAdvertisingInternal(nexoId: String) {
         if (isAdvertising) {

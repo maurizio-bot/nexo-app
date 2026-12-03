@@ -9,6 +9,10 @@
  *    «Pantalla de luz» y «Salir del modo concierto» (sin salir del grupo).
  *  - Al buscado: aviso FIJO y SILENCIOSO «Ana te está buscando» con «Estoy cerca de …», «Te veo en …» y la barra para escribir
  *    (dueño 25-11: nada de «Ya voy» ni «Ya no me busques»). Lo escrito va al chat del grupo.
+ *  - 03-12 (dueño: «como cuando estás en una llamada… una barra arriba»): con el modo activo en algún grupo, una BARRA ÁMBAR arriba en
+ *    toda la app («🎵 Modo concierto activo · Grupo · quedan 11 h», o quién te busca); tocarla abre el chat del grupo. No sale dentro
+ *    del chat de ese grupo (ya tiene su franja), con la barra de una llamada ni en la miniatura del sistema. Y en la lista de chats el
+ *    grupo con el modo activo va en ÁMBAR (fila .nx-cc-row) para distinguirlo de los demás.
  *  - 15 min antes de las 12 h: «¿Sigues en modo concierto?»; sin respuesta, se apaga solo a esa persona (concierto.js).
  */
 import { t } from './i18n.js';
@@ -16,7 +20,7 @@ import { _normId } from './ble_helpers.js';
 import { _getCurrentContactId } from './chat_format.js';
 import { _pickAvatar } from './share_contacts.js';
 import { haptic } from './haptics.js';
-import { ccOn, ccUntil, ccInvite, ccMembersOn, ccAccept, ccDecline, ccStart, ccRenew, ccLeave, ccSoughtBy, ccCallAll, ccColor, ccLeft, CC_COLORS, installConcierto } from './concierto.js';
+import { ccOn, ccUntil, ccInvite, ccMembersOn, ccAccept, ccDecline, ccStart, ccRenew, ccLeave, ccSoughtBy, ccCallAll, ccColor, ccLeft, CC_COLORS, installConcierto, ccGroups } from './concierto.js';
 import { openFind, openLight, findName, scanHold, scanRelease } from './find_ui.js';
 
 function _bi() { return (typeof window !== 'undefined' && window.bleInterface) || null; }
@@ -157,6 +161,59 @@ export function renderCcBar() {
   return bar;
 }
 
+// ─── 03-12: barra arriba en toda la app con el modo activo ───
+var _topCss = false;
+function _topStyles() {
+  if (_topCss || typeof document === 'undefined') return;
+  _topCss = true;
+  var s = document.createElement('style'); s.id = 'nexo-cctop-css';
+  s.textContent = [
+    '#nexo-cc-top{position:fixed;top:0;left:0;right:0;z-index:2147483643;display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:calc(6px + env(safe-area-inset-top,0px)) 14px 6px;min-height:46px;background:linear-gradient(135deg,#f59e0b,#facc15);color:#1a1300;box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer;-webkit-tap-highlight-color:transparent;font-family:inherit}',
+    '#nexo-cc-top .cct-ic{font-size:20px;flex:none}#nexo-cc-top .cct-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}',
+    '#nexo-cc-top .cct-n{font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#nexo-cc-top .cct-s{font-size:12px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#nexo-cc-top .cct-dot{width:9px;height:9px;border-radius:50%;background:#1a1300;flex:none;animation:cctPulse 1.6s ease-in-out infinite}@keyframes cctPulse{0%,100%{opacity:1}50%{opacity:.3}}',
+    'html.nx-cctop #app{padding-top:var(--nx-cct-h,46px);box-sizing:border-box}',
+    'html.nx-callbar #nexo-cc-top,html.nx-pip #nexo-cc-top{display:none !important}',
+    // la fila del grupo con el modo activo en la lista de chats
+    '.ble-contact-row.nx-cc-row{background:linear-gradient(90deg,rgba(250,204,21,.26),rgba(245,158,11,.10));box-shadow:inset 4px 0 0 #f59e0b;border-radius:14px}',
+    'html.nx-sol .ble-contact-row.nx-cc-row{background:linear-gradient(90deg,rgba(250,204,21,.5),rgba(250,204,21,.18)) !important;box-shadow:inset 4px 0 0 #b45309 !important}',
+    '.ble-contact-row.nx-cc-row .nx-cc-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:9px;background:#f59e0b;color:#1a1300;font-size:11px;font-weight:700;vertical-align:middle}'
+  ].join('\n');
+  document.head.appendChild(s);
+}
+export function renderCcTop() {
+  if (typeof document === 'undefined') return null;
+  var gs = ccGroups() || [], top = document.getElementById('nexo-cc-top'), root = document.documentElement;
+  // chat abierto = hay contacto activo (chat_nav lo pone a null al cerrar, justo después del evento: por eso el setTimeout de abajo)
+  var cur = _normId(_getCurrentContactId());
+  var show = gs.filter(function(g) { return !(cur && _normId(g.id) === cur); });
+  if (!show.length) { if (top) top.remove(); root.classList.remove('nx-cctop'); return null; }
+  _topStyles();
+  if (!top) {
+    top = _el('div'); top.id = 'nexo-cc-top'; top.setAttribute('role', 'button');
+    top.innerHTML = '<span class="cct-ic">🎵</span><div class="cct-t"><div class="cct-n"></div><div class="cct-s"></div></div><span class="cct-dot"></span>';
+    top.addEventListener('click', function() { var g = top.dataset.g, b = _bi(); if (g && b && typeof b.openChat === 'function') b.openChat(g); });
+    document.body.appendChild(top);
+  }
+  var g0 = show[0], sb = ccSoughtBy();
+  top.dataset.g = g0.id;
+  top.querySelector('.cct-n').textContent = t('cc_top', 'Modo concierto activo') + ' · ' + (show.length > 1 ? t('cc_top_n', '{n} grupos').replace('{n}', show.length) : (g0.name || _gname(g0.id)));
+  top.querySelector('.cct-s').textContent = sb.length ? (sb.length > 1 ? t('cc_sought_n', '{names} te están buscando') : t('cc_sought', '{names} te está buscando')).replace('{names}', sb.map(function(x) { return findName(x.nx); }).join(', '))
+    : t('cc_top_left', 'Quedan {t} · toca para abrir el grupo').replace('{t}', ccLeft(ccUntil(g0.id) - Date.now()));
+  root.classList.add('nx-cctop');
+  root.style.setProperty('--nx-cct-h', top.offsetHeight + 'px');
+  return top;
+}
+// La fila de un grupo en la lista de chats (ble_ui.js): ámbar con la etiqueta «Concierto» si el modo está activo
+export function markCcRow(row, gid) {
+  if (!row || !ccOn(gid)) return;
+  _topStyles();
+  row.classList.add('nx-cc-row');
+  var nm = row.querySelector('.ble-contact-name');
+  if (nm) { var tg = _el('span', 'nx-cc-tag', '🎵 ' + t('cc_tag', 'Concierto')); nm.appendChild(tg); }
+}
+
 // ─── «¿Dónde están todos?» ───
 export function openCcAll(gid) {
   var gs = _gs(), g = gs && gs.get(gid);
@@ -290,15 +347,18 @@ export function installCcUi() {
   installConcierto();
   window.addEventListener('nexo:cc', function(e) {
     var d = (e && e.detail) || {};
-    renderCcBar(); renderSought();
+    renderCcBar(); renderSought(); renderCcTop();
+    var bi = _bi(); if (bi && typeof bi.renderContactsList === 'function' && d.g && !d.seek && !d.unseek && !d.sought) { try { bi.renderContactsList(); } catch (er) {} }
     if (d.ask && d.g) _askRenew(d.g);
     if (d.call && d.g) _callShow(d.call, d.g);
     if (d.sought && d.end && d.found) _toast(t('cc_found_you', '{name} te encontró 🎉').replace('{name}', findName(d.sought)));
     if (d.off && d.why === 'venció') _toast(t('cc_expired', 'El modo concierto de «{group}» se apagó (12 h).').replace('{group}', _gname(d.g)));
     if (d.off) { var a = document.getElementById('nexo-cc-ask'); if (a && a.dataset.g === d.g) a.remove(); }
   });
-  window.addEventListener('nexo:ble:openChat', function() { setTimeout(renderCcBar, 40); });
-  window.addEventListener('nexo:ble:closeChat', function() { var b = document.getElementById('nexo-cc-bar'); if (b) b.remove(); });
-  window.addEventListener('nexo:groups', function() { setTimeout(renderCcBar, 0); });
-  setInterval(function() { if (document.getElementById('nexo-cc-bar')) renderCcBar(); }, 60000); // lo que queda
+  window.addEventListener('nexo:ble:openChat', function() { setTimeout(renderCcBar, 40); setTimeout(renderCcTop, 60); });
+  window.addEventListener('nexo:ble:closeChat', function() { var b = document.getElementById('nexo-cc-bar'); if (b) b.remove(); setTimeout(renderCcTop, 0); });
+  window.addEventListener('nexo:groups', function() { setTimeout(renderCcBar, 0); setTimeout(renderCcTop, 0); });
+  window.__nexoMarkCcRow = markCcRow;
+  setTimeout(renderCcTop, 1500);
+  setInterval(function() { if (document.getElementById('nexo-cc-bar')) renderCcBar(); renderCcTop(); }, 60000); // lo que queda
 }

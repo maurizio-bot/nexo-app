@@ -461,6 +461,11 @@ class CallTap(val from: String, val at: Long, val offer: String)
 
 // "Rechazar" en el aviso de llamada (sin abrir la app): se quita el aviso y se apunta para rechazarla al abrir NEXO.
 // Ronda 2768: si la app sigue viva en segundo plano, se le dice ya (rechaza cifrado y el que llama lo ve al momento).
+/** 03-12: «Colgar» del aviso de la llamada en curso (BleService.callNotification): la app cuelga la llamada NEXO (1-a-1 o de grupo). */
+class CallHangupReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) { NexoBlePlugin.telecomEnded("") }
+}
+
 class CallDeclineReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         val from = intent.getStringExtra(MsgNotifier.EXTRA_CALL_FROM) ?: return

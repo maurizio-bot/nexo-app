@@ -125,9 +125,15 @@ const cc = (p) => p.win.bleInterface.groups;
   r.A_ve_a_C = await wait(() => cc(A).get(gid).cc.mem[id(C)] > Date.now(), 30);
   r.B_ve_a_C = await wait(() => cc(B).get(gid).cc && cc(B).get(gid).cc.mem[id(C)] > Date.now(), 30);
 
+  // 03-12 (dueño): fuera del chat del grupo, barra arriba «Modo concierto activo» (como la de llamada) y el grupo en ámbar en la lista
+  A.win.__nexoHandleBack(); await sleep(800); A.win.bleInterface.renderContactsList(); await sleep(300); // atrás de verdad (chat_nav suelta el contacto activo)
+  r.barra_arriba_dat = { cur: String((A.win.NEXO.app.activeContact || {}).nexoId || ''), top: !!$(A, '#nexo-cc-top') };
+  r.barra_arriba = await wait(() => { const t = $(A, '#nexo-cc-top'); return !!t && t.style.display !== 'none' && /Modo concierto activo/.test(t.textContent) && /EDC/.test(t.textContent); }, 5);
+  r.fila_ambar = await wait(() => { const x = $(A, '.ble-contact-row.nx-cc-row'); return !!x && !!x.querySelector('.nx-cc-tag'); }, 5);
   // 3. A: franja y «¿Dónde están todos?»
   await openChatWith(A, 'EDC');
   r.A_franja = await wait(() => !!$(A, '#nexo-cc-bar.cc-on'), 5);
+  r.barra_arriba_oculta_en_su_chat = await wait(() => { const t = $(A, '#nexo-cc-top'); return !t || t.style.display === 'none'; }, 5);
   const it = await menuItem(A, 'chat-find');
   r.A_opcion_todos = !!it && /Dónde están todos/.test(it.textContent);
   click(A.win, it); await sleep(400); closeMenu(A);
@@ -221,7 +227,7 @@ const cc = (p) => p.win.bleInterface.groups;
   r.A_sabe_que_B_salio = await wait(() => !(cc(A).get(gid).cc.mem[id(B)] > Date.now()), 30);
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const keys = Object.keys(r).filter((k) => !['prueba', 'build', 'rojo_texto', 'errores'].includes(k));
+  const keys = Object.keys(r).filter((k) => !['prueba', 'build', 'rojo_texto', 'errores', 'barra_arriba_dat'].includes(k));
   const bad = keys.filter((k) => r[k] !== true);
   const ok = !bad.length && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';

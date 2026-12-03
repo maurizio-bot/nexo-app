@@ -426,6 +426,8 @@ export class BLEInterface {
         var st = self.calls && typeof self.calls.state === 'function' ? self.calls.state() : null;
         var nx = (ev && ev.nx ? String(ev.nx) : '').toLowerCase();
         if (st && st.nx && (!nx || String(st.nx).toLowerCase() === nx) && typeof self.calls.hangup === 'function') self.calls.hangup();
+        // 03-12: «Colgar» del aviso «En llamada» (sin contacto): si no hay 1-a-1, la de grupo
+        else if (!nx && self.gcall && self.gcall.gc && typeof self.gcall.hangup === 'function') self.gcall.hangup();
       } catch (e) {}
     });
   }

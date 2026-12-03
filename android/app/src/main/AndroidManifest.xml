@@ -118,6 +118,7 @@
         <!-- SERVICIO BLE FOREGROUND -->
         <!-- Ronda 2763: "Rechazar" en el aviso de llamada -->
         <receiver android:name="com.nexo.ble.CallDeclineReceiver" android:exported="false" />
+        <receiver android:name="com.nexo.ble.CallHangupReceiver" android:exported="false" />
         <!-- 3189 (diagnósticos tableta SM-T220 y S24 17-11 04:46, #87): NEXO vuelve sola tras una actualización de NEXO sin abrirla
              (MY_PACKAGE_REPLACED), un reinicio (BOOT_COMPLETED, tras desbloquear: no LOCKED_BOOT_COMPLETED, los datos siguen cifrados
              hasta entonces) o si el sistema la mata (su alarma de vigilancia cada ~15 min, p. ej. al actualizarse el WebView).
