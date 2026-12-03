@@ -238,7 +238,7 @@ function _contactRows(bi) {
     try { var bf = btFallosTxt(bi, nx, now); if (bf) p.push('fallos BT 24 h: ' + bf); } catch (e) {} // M9b
     try { var bo = bi._resendBackoff && bi._resendBackoff.get(nx); if (bo && bo.n) p.push('reenvío en espera ×' + bo.n); } catch (e) {}
     try { if (typeof window.NEXO_avatarDiag === 'function') p.push(window.NEXO_avatarDiag(nx)); } catch (e) {} // 3060: estado de su foto de perfil
-    if (c.lastSeen) p.push('visto ' + _hhmmss(c.lastSeen));
+    if (c.lastSeen) p.push('visto ' + _dayTag(c.lastSeen) + _hhmmss(c.lastSeen)); // 03-12: con fecha si no es de hoy (diag. Motorola 09:45: «visto 09:49:16» de otro día parecía del futuro)
     // 3183 (dueño 17-11, el vivo siempre arriba): qué lo pone en su lugar de la lista (fijado / hora del último mensaje)
     try { if (_isPinned(nx)) p.push('FIJADO arriba'); } catch (e) {}
     if (c.lastMessageAt) { var lm = Math.round((now - c.lastMessageAt) / 60000); p.push(lm < -1 ? 'últ. msj EN EL FUTURO (+' + (-lm) + ' min)' : 'últ. msj hace ' + Math.max(0, lm) + ' min'); } // i18n-ok: texto para el desarrollador

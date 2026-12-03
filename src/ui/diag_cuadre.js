@@ -174,6 +174,7 @@ export function cuadreInit() {
   window.NEXO_cuadreSync = cuadreSync;
   window.addEventListener('nexo:ble:fileProgress', function(e) {
     var d = e && e.detail; if (!d || d.direction !== 'out' || !d.fileId) return;
+    if (d.kind === 'fenix') return; // 03-12 (diag. Roberto 09:16: «fea_56cd → ? por ?»): las copias de Fénix no son archivos del usuario ni van al cuadre
     cuadreMarkFile(String(d.fileId));
     _fxEvent(String(d.fileId), d.status, d.percent);
     if (d.status === 'delivered') cuadreStatus(String(d.fileId), 'delivered');

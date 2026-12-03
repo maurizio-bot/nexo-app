@@ -492,7 +492,7 @@ export const ackIncoming = {
       var pctOut = Math.floor(stream.windowStart * 100 / stream.total);
       if (stream.type === 'file' && !stream.meta.fwd && pctOut < 100 && (typeof stream._lastPct !== 'number' || pctOut - stream._lastPct >= 5)) {
         stream._lastPct = pctOut;
-        this._dispatchFileProgress(msgId, stream.windowStart, stream.total, 'sending', pctOut);
+        this._dispatchFileProgress(msgId, stream.windowStart, stream.total, 'sending', pctOut, stream.meta && stream.meta.type === 'fenix' ? { kind: 'fenix' } : null);
       }
     }
     if (stream.windowStart < stream.total) {

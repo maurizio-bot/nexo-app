@@ -7,6 +7,8 @@
 //  E6  «Listo» entrega un JPEG nuevo con el tamaño editado (mismo nombre, .jpg)
 //  E7  la ✕ sale sin cambiar nada (no entrega archivo) y el editor se va
 //  E8  `_cropPx` (pura): el marco se queda dentro de la foto y nunca < 16 px
+//  E10 (03-12, dueño «no lo veo»): lápiz VISIBLE en cada foto de la revisión y el editor también en la revisión de la cámara propia
+//      (botón #cam-review-edit solo con foto; «Listo» cambia la foto que se manda; el editor queda encima de la cámara)
 //  E9  conectado: tocar una FOTO en la revisión la abre (gallery_review.js) y el atrás de Android lo cierra primero (chat_nav.js)
 // Chromium real (el lienzo de jsdom no pinta). Sirve los módulos de <build>/src tal cual. Uso: node fotoeditar.js [dir_build]
 'use strict';
@@ -83,7 +85,12 @@ const SRC = path.join(buildDir, 'src');
   } finally { await browser.close(); }
   const gr = fs.readFileSync(path.join(SRC, 'ui/gallery_review.js'), 'utf8'), cn = fs.readFileSync(path.join(SRC, 'ui/chat_nav.js'), 'utf8');
   r.E9 = /openPhotoEditor\(files\[i\]/.test(gr) && /files\[i\] = nf/.test(gr) && cn.indexOf("'nexo-photo-edit'") > 0 && cn.indexOf("'nexo-photo-edit'") < cn.indexOf("'nexo-gallery-review'");
-  const ok = Object.keys(r).filter((k) => /^E\d(_color)?$|^E_sin/.test(k)).every((k) => r[k] === true);
+  const cam = fs.readFileSync(path.join(SRC, 'ui/camera.js'), 'utf8'), html = fs.readFileSync(path.join(buildDir, 'index.html'), 'utf8');
+  const peCss = fs.readFileSync(path.join(SRC, 'ui/photo_edit.js'), 'utf8'), crit = fs.readFileSync(path.join(SRC, 'styles/critical.css'), 'utf8');
+  const zPe = +(peCss.match(/#nexo-photo-edit\{[^}]*z-index:(\d+)/) || [])[1], zCam = +(crit.match(/\.camera-preview-overlay \{[^}]*z-index: (\d+)/) || [])[1];
+  r.E10 = /nx-grev-pen/.test(gr) && /id="cam-review-edit"/.test(html) && /on\('cam-review-edit', _editReview\)/.test(cam) && /openPhotoEditor\(file, function\(nf\)/.test(cam) &&
+    /r\.b64 = url\.substring/.test(cam) && /editBtn\.style\.display = r\.type === 'photo'/.test(cam) && zPe > zCam;
+  const ok = Object.keys(r).filter((k) => /^E\d+(_color)?$|^E_sin/.test(k)).every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('FOTOEDITAR ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('FOTOEDITAR {"resultado":"FALLO","error":"' + String(e && e.stack || e).replace(/"/g, "'").slice(0, 500) + '"}'); process.exit(1); });

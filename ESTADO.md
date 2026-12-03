@@ -52,6 +52,15 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 ~10:30: diag. automático Motorola 09:45 (cambio_camino Marcos ble→lan→net):** externa (Marcos entró a la Wi-Fi y se le cortó
+  28 s después; BT a -89 dBm); todo cuadra. Para la PRÓXIMA APK: «visto» con fecha si no es de hoy (`diag_state.js`). También: «Archivos de hoy … → ? por ?» eran copias
+  de FÉNIX (fx_/fxs_): su progreso va marcado `kind:'fenix'` (`chat_stream.js`, `ble_ack_incoming.js`) y `diag_cuadre.js` no las apunta
+  (prueba `diagfenix.js`). Diag. Roberto 09:16 (Alex net→ninguno, build ?) = ruido ya arreglado por V5, pendiente de APK.
+- **03-12 ~10:15 (sesión ccr-917780d2): todo lo de abajo ya está en NEXOCHAT con [skip ci] (sin APK). La PRÓXIMA APK lo junta todo:
+  correr `node tests/sim/prepush.js --base 2236586` (+ Kotlin por NetForApp) y subir sin [skip ci] cuando el dueño duerma o tarde en escribir.**
+- **03-12 ~10:00: editor de fotos A LA VISTA (dueño: «no lo veo»; en la 3211 solo se abría tocando la foto en la revisión de la galería):**
+  lápiz visible en cada foto (`gallery_review.js` `.nx-grev-pen`) y botón ✎ en la revisión de la cámara propia (`camera.js` `_editReview`,
+  `#cam-review-edit` en index.html). Prueba `fotoeditar.js` E10; `fotocamara.js` e `i18n.js` en verde. Para la PRÓXIMA APK.
 - **03-12 10:10: registro de TIEMPOS DE CONEXIÓN** (`tools/tiempos_conexion.cjs`, datos en el privado; regla en CLAUDE.md). Con 4 diags
   de hoy: Bluetooth mediana 0,9 s, internet 0,5 s, Wi-Fi local 0,8 s, PERO el S24 tarda 11,1 s en Wi-Fi local (1 vez): vigilar; si se
   repite, mirar en su registro qué espera (la comprobación de la app del otro, «su app no contestó» ×6 hoy).
