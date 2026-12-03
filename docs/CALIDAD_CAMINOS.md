@@ -15,6 +15,8 @@ otro dormida vs. radio caída) · M6 recuperarse/reconectar (un solo reconector,
 dormida o cerrada y pantalla apagada · M8 convivir con muchos (cupo de enlaces, multitud) · M9 fallar con causa (errores
 tipificados, diagnóstico) · M10 transferencias grandes (L2CAP, troceado, reanudación, texto largo) · M11 lo que se expone al
 cambio de caminos (eventos/estado/medidas que usa el enrutador).
+M12 se coordina con el otro (comparte su estado `est` y respeta la regla común; dueño 02-12, base en `docs/COORDINACION_CAMINOS.md`;
+aún sin medir en Bluetooth). En el cambio entre caminos, la primera fila será C0 «conversación entre los dos».
 
 **Nivel de cada casilla** (se sube de uno en uno; no se salta):
 | Nivel | Significa |
