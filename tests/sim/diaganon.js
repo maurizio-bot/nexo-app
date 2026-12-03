@@ -30,7 +30,7 @@ const { importSrc, buildDir } = require('./srcmod');
   r.A_mismo_alias = (out.match(/contacto-A/g) || []).length >= 2;
   if (!['A1_ids', 'A2_colas', 'A3_nombres', 'A4_grupos', 'A5_no_contacto', 'A6_mi_id', 'A_mismo_alias'].every((k) => r[k])) r.salida = out;
   const ad = fs.readFileSync(path.join(buildDir, 'src/ui/autodiag.js'), 'utf8'), mc = fs.readFileSync(path.join(buildDir, 'src/main_chats.js'), 'utf8');
-  r.A8_conectado = /if \(!isStoreBuild\(\)\) return x;/.test(ad) && /_salida\(_compose\(kind, info\)\)/.test(ad) && /info: infoOut/.test(ad) &&
+  r.A8_conectado = /if \(!_defaultAsk\(\)\) return x;/.test(ad) && /_salida\(_compose\(kind, info\)\)/.test(ad) && /info: infoOut/.test(ad) &&
     /_salida\('NEXO RESUMEN DIARIO/.test(ad) && /if \(!autoDiagAskOnce\(sigue\)\) sigue\(\);/.test(mc);
   r.resultado = Object.keys(r).filter((k) => /^A\d|^A_/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('DIAGANON ' + JSON.stringify(r));

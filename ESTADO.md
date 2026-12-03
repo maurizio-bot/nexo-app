@@ -52,6 +52,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 09:40: también para la PRÓXIMA APK:** `autodiag.js` `_salida` anonimiza con la misma condición que muestra la pregunta
+  (`_defaultAsk`, no solo tienda), prueba `diaganon.js` A8.
 - **03-12 09:30 (sesión ccr-f93126e2): pendiente para la PRÓXIMA APK (sin subir, [skip ci]):** el diagnóstico automático
   «cambio_camino» ya no se manda si el contacto no dijo nunca su versión (`autodiag.js` → `contacto_sin_version`; prueba
   `diagviejo.js` V5). Origen: diag. del Motorola 09:16, Alex «net→ninguno» (build ?, 21 días sin escribir) = ruido.
@@ -80,7 +82,7 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Decidido hoy: escribir a los probadores (texto en `PROBADORES.md`; él manda y pasa los correos); `com.nexbeat.app` solo en la
   versión de tienda (conviven con la de GitHub; registrar en Firebase); diagnóstico en tienda = paso propio en la BIENVENIDA con el
   texto del dueño y SIN nombres ni IDs de contactos/grupos (`PLAY_FICHA/SEGURIDAD_DE_LOS_DATOS.md` DECISIÓN 1; hoy `diag_state.js`
-  `_nameOf` pone nombres y el aviso de las APK de GitHub dice «nunca incluye nombres»: corregir ese texto); sin permiso de batería en
+  `_nameOf` pone nombres; el texto «nunca incluye nombres» ya no está, y desde 03-12 sale anónimo siempre que se muestre la pregunta, `_defaultAsk`); sin permiso de batería en
   tienda (abre la lista de ajustes, `PERMISOS_Y_SERVICIOS.md` DECISIÓN 6). Todo eso es código de la versión de tienda (O1.4).
   **Siguiente pendiente de negocio:** declarar ubicación aproximada e IP en «Seguridad de los datos» (DECISIONES 4 y 5; se le
   propuso A = declararlas); luego `PLAN_NEXBEAT.md` Parte 7.
