@@ -32,6 +32,11 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `--base 888a5fc` + Kotlin (`gradle test` verde): al salir VERDE → a NEXOCHAT SIN [skip ci]. Si el CI de 2 partes falla por la
   matriz misma (primera vez), arreglar el workflow, no las pruebas.
   (2) Docs al día: AREAS (global 54 %, área 2 51 %), INDICE, CALIDAD (Bluetooth 48 %: M2d, M8b a 3; M9b hecho en código).
+  (3) **03-12 ~03:30: revisión previa VERDE (244/245; solo `estadovideo.js`, ajena: HEVC del Chromium de aquí) → SUBIDA a NEXOCHAT.**
+  Revisar el CI en DOS partes (primera vez). Después: rama `ccr-chicos` (copia `scratchpad/wt`, sin subir) = APK SIGUIENTE: editor de
+  fotos (`photo_edit.js`, `fotoeditar.js`), auricular automático (`proxAuto`, `proximidad.js`; FALTA compilar Kotlin), coordinación
+  P1+P2 (`calidad_live` est; `calidad.js` Q12), «Copiar diagnóstico» escondido en tienda, Nearby fuera de tienda, margen de relés al
+  abrir en frío (`margencongelado.js` M4), AREAS (global 56 %). Falta: Kotlin + revisión previa de esa rama + NOVEDADES.
 - **PLAN DEL DOMINGO (tras el reinicio del límite; lo grande, dueño 03-12 «lo chico ahora, lo grande el domingo a las 2»):** en orden,
   decir el costo antes de cada uno:
   1. **M1c un solo escáner** (app + nativo; toca todas las búsquedas → batería completa una vez).
