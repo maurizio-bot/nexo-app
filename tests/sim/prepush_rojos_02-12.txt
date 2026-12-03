@@ -1,0 +1,30 @@
+# Revisión previa 02-12 ~21:30 México, rama ccr-90521815-2t2hsk (dd75206): 29 en rojo. 26 en 0 s = no arrancó el Chromium del contenedor (falta chromium_headless_shell-1194; enlace puesto a mitad); 2 de ~540 s; Kotlin (tipos + gradle test) SIN correr. Repetir estas con el enlace del TRASPASO.
+Cabecera «propuesta B» (dueño 27-11): la foto abre el visor (en grupo con «Cambiar foto»), el nombre › abre «Información» con toda
+Lista de chats y grupos con tarjetas (dueño 27-11): fondo, aro, esquinas de 14 y 6 px entre tarjetas, nada se sale a 360 y 320 px (Chromium
+Cabecera de un grupo (dueño 25-11): nombre largo y «6 personas: …» no se meten debajo de los botones, «…» al final y tocarla abre l
+MODO SOL REHECHO (dueño 02-12: «cambiar solo algunas cosas, no todo»; emojis en negativo y burbujas propias largas borrosas en la tablet 
+bloque de mensajes RECIBIDOS sin líneas entre uno y otro (dueño 02-12, foto de la tablet): UNA superficie de cristal por bloque (el ::befo
+huella de la foto de perfil en Chrome DE VERDAD (3065, dueño 13-11: «cualquier cosa subida por un user se debe ligar a su ID»): retratos 
+EMOJI GRANDE Y SIN BURBUJA (3151, dueño 16-11: «los emoji del teclado… que no tengan burbuja y que sean más grandes, ni se ven»): un m
+ENLACES QUE SE TOCAN + NEXO EN «COMPARTIR» (3161, dueño 16-11: «compartir de forma práctica vídeos de TikTok, Facebook, Instagram (y Y
+COLA 31 VISTA PREVIA REAL DE ENLACES (dueño 23-11): la baja el que RECIBE por Tor en nativo (linkPreview; LinkPreview.kt en tests/kotlin): 
+fotos en el chat: miniatura al abrir, original al tocar (2987, diagnóstico del dueño S24 10-11, build 2984: cada vez que abría un chat sa
+COLA 33 (dueño 21-11) Ajustes → Apariencia (Chromium): color de las burbujas propias (dos colores primero, o uno), estilo pleno o cristal
+COLA 32 botones parejos (Chromium, 360 px): en Agregar contactos, adjuntar, Perfil y Ajustes los botones de texto hermanos miden lo mismo (a
+videollamada: imagen con su forma, sin estirar ni recortar, entera y en espejo con la cámara de delante; y los 7 botones de abajo caben en 
+cámara BLOQUEADA en una videollamada (3098, diagnósticos Honor 3055 y S24 3054 del 14-11 16:07–16:18: en 4 videollamadas el S24 nunca vi
+DOS llamadas a la vez con la pantalla dividida (#220 fase 1, dueño 15-11: «estaba en dos llamadas diferentes al mismo tiempo… hay que ha
+AGREGAR a una VIDEOLLAMADA sin quitar el vídeo (#224, dueño 16-11: «cuando hago una videollamada con otro contacto y luego agrego un cont
+GESTOS y pantalla de la VIDEOLLAMADA (dueño 25-11): zoom del WebView bloqueado en la llamada; dos dedos = zoom 1–4× solo de la imagen de
+llamada MINIMIZADA y de VOZ a VÍDEO sin colgar (3155, dueño 16-11): Chromium, A y B. «Vídeo» en una llamada de voz la pasa a videollama
+MINIATURA de la videollamada a prueba de avisos perdidos (3277, dueño 22-11: «al pasar varias veces de pantalla normal a miniatura, que ya
+AVISOS CORTOS visibles (3225, dueño 17-11: «sí»): «Copiado», «Reenviado a…», los errores y los de estados no se veían desde el 10
+llamada de GRUPO: los 7 botones en una sola fila de círculos que cabe en 360/384/412 de ancho, colgar entero y nombres enteros en español 
+videollamada de GRUPO de 4 y 5 (dueño 01-12, opción A): cuatro cuadros iguales (con tres más, el cuarto soy yo con «Tú»; con cuatro, y
+LOS ESTADOS EN SU PROPIA PANTALLA (3169, dueño 17-11: «sacar los estados de arriba de Contactos y llevarlos a una pantalla nueva a la que 
+LOS ESTADOS COMO TIKTOK (3230, dueño 17-11 23:40): arriba los círculos DE LADO (el mío primero con «Mi estado» debajo); cada estado a T
+MENÚ «+» DEL CHAT: 4 A LA VISTA Y LA FLECHITA PARA EL RESTO (dueño 23-11): cámara, galería, archivo y ubicación; la flechita sube con
+COMENTARIO CON FOTO, IMAGEN Y ARCHIVO (3242, dueño 18-11: «agregar un comentario al sacar una foto, subir una imagen y compartir un archiv
+FOTO PANORÁMICA Y FORMATOS QUE NO SE PUEDEN MOSTRAR (3243, dueño 18-11: «mandé una foto panorámica y no se refleja en el chat»): una p
+CALIDAD DE LAS FOTOS por camino (3170, usuarios 17-11: «las fotos se ven mal»): hasta la 3169 salían a 800 px y JPEG 65 % salvo con Wi-Fi
+3200 (dueño 17-11: Roberto no puede subir un video como estado; el dueño lo repitió en su S24 con un MP4 de 5,2 MB): la CSP de la app (me

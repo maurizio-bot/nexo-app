@@ -30,7 +30,15 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   añadió de 8b0820f solo lo que no tenía: cada TROZO cuenta como «oír» (PluginRx + mock), plazo de 18 s de la prueba de vida con
   MTU 23 (LinkConf/LinkFsm, vectores, LinkFsmTest), kx de respuesta `rp:1` sin bucle (ble_keys/ble_receive), SinAppCore 60 s,
   btcopias.js. Su `_nearAccKx` NO entró (duplicaba `_nearKxArrived`). Ramas viejas (antes del 01-12, historia rehecha) sin borrar.
-  SIGUIENTE: revisión previa completa (`prepush.js`) de esta rama → a NEXOCHAT con [skip ci] → APK única con el OK del dueño.
+  Revisión previa 02-12 ~21:30 (286 pruebas): 257 verdes, 29 rojas → `tests/sim/prepush_rojos_02-12.txt`. 26 cayeron en 0 s porque
+  no arrancó el Chromium (contenedor: faltaba `/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell` → enlazar al
+  `chrome-headless-shell` de la 1243; también salió `ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS` en las de relé con Chromium); 2 tardaron
+  ~540 s (¿fotocalidad/estadovideo, ya sospechosas del contenedor?). Kotlin (tipos `tests/kotlin-android` + `gradle test` en `tests/kotlin`)
+  SIN correr. Ya pasaron aquí: btcopias, solicitudcerca, resumeciego, lpvida S2/S20/S23, idle, link_fsm.
+  SIGUIENTE (sesión nueva): poner el enlace del Chromium, repetir SOLO esas 29 + Kotlin; en verde → a NEXOCHAT con [skip ci] → APK
+  única con el OK del dueño. Después: huecos de Bluetooth de `CALIDAD_CAMINOS.md` (el 1, M3b: `ble_startup.js _onAppResumed` manda
+  `sessionSync` a cada enlace listo, duplicando `chat_nav._syncAllOnResume`, que sí tiene la regla de calma del 02-12; el saludo por
+  época ya lo hace `ble_link_view.js` con `_linkEpoch`), alternando con la teoría (`COORDINACION_CAMINOS.md`, escalón P1).
 - **ESTÁNDAR DE CALIDAD DE LOS CAMINOS (dueño 02-12 ~20:30, opción A):** `docs/CALIDAD_CAMINOS.md` mide por momento (M1–M11) qué tan
   definido y autónomo está cada camino (niveles 0–5). Bluetooth 46 %. Dueño: ir por partes y TERMINARLAS al menos a nivel 2 (hecho en
   código, con respaldo de una APK funcional); Bluetooth primero (sus 13 huecos, de lo chico a lo grande), luego de lo más leve a lo
