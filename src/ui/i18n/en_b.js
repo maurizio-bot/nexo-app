@@ -477,6 +477,8 @@ export default {
   pe_apply: "Apply",
   pe_text_ph: "Type the text…",
   pe_add: "Add",
+  pe_sticker: "Sticker",
+  pe_pinch: "Two fingers: bigger, smaller or tilted",
   pe_tap: "Tap to edit",
   pe_hint: "Tap a photo to edit it.",
   set_sec_diag_d_store: "Automatic diagnostics and welcome guide",

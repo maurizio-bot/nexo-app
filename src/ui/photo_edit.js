@@ -6,8 +6,12 @@
  *  - Girar y recortar «aplanan» lo dibujado (queda pegado a la foto); el lápiz y los textos se deshacen de uno en uno.
  *  - La foto se trabaja a 2048 px como mucho (al mandar se comprime a 1600 px de todos modos) y sale en JPEG 92 % como un File
  *    nuevo con el mismo nombre; el envío sigue igual (pickers.js manda el arreglo de archivos tal cual).
+ *  - 03-12 (dueño): con DOS DEDOS sobre un texto o un sticker (o sobre la foto: el último tocado, marcado con un recuadro) se agranda,
+ *    se achica y se inclina. El texto se parte solo en las líneas que hagan falta para caber a lo ancho y nunca pasa de lo alto
+ *    de la foto (_wrap/_fitText). Stickers: los del pack y los propios (imagen), se ponen al centro y se mueven igual.
  */
 import { t } from './i18n.js';
+import { STICKER_ORDER, stickerAsset, loadUserStickers, getUserStickers } from './stickers.js';
 
 var MAX_SIDE = 2048, MAX_UNDO = 6;
 var COLORS = ['#ffffff', '#111111', '#ff3b30', '#ffcc00', '#34c759', '#0a84ff'];
@@ -24,6 +28,9 @@ var CSS = '#nexo-photo-edit{position:fixed;inset:0;z-index:9210;background:#000;
   '#nexo-photo-edit .pe-dot.on{border:3px solid #fff;transform:scale(1.15)}' +
   '#nexo-photo-edit .pe-row input{flex:1;min-width:0;font-size:16px;padding:8px 10px;border-radius:16px;border:0}' +
   '#nexo-photo-edit .pe-crop{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.55);pointer-events:none}' +
+  '#nexo-photo-edit .pe-hint{width:100%;text-align:center;font-size:12.5px;opacity:.75}' +
+  '#nexo-photo-edit .pe-stk{display:flex;gap:6px;overflow-x:auto;width:100%;padding:2px 0}' +
+  '#nexo-photo-edit .pe-stk button{min-width:52px;height:52px;padding:4px;border-radius:12px}#nexo-photo-edit .pe-stk img{width:44px;height:44px;object-fit:contain}' +
   '#nexo-photo-edit .pe-h{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff}';
 
 function _css() {
@@ -50,6 +57,37 @@ export function _cropPx(r, w, h) {
   return { x: x, y: y, w: Math.max(16, Math.min(w - x, Math.round((x1 - x0) * w))), h: Math.max(16, Math.min(h - y, Math.round((y1 - y0) * h))) };
 }
 
+// Pura: parte `text` en líneas que quepan en maxW (measure(str) → ancho). Una palabra más ancha que maxW se corta por letras.
+export function _wrap(measure, text, maxW) {
+  var out = [];
+  String(text || '').split(/\n/).forEach(function(par) {
+    var line = '';
+    par.split(/\s+/).filter(Boolean).forEach(function(w) {
+      var tryL = line ? line + ' ' + w : w;
+      if (measure(tryL) <= maxW) { line = tryL; return; }
+      if (line) out.push(line);
+      line = '';
+      if (measure(w) <= maxW) { line = w; return; }
+      var cur = '';
+      Array.from(w).forEach(function(ch) { if (cur && measure(cur + ch) > maxW) { out.push(cur); cur = ch; } else cur += ch; });
+      line = cur;
+    });
+    if (line) out.push(line);
+  });
+  return out.length ? out : [''];
+}
+var LH = 1.2;   // alto de línea (× tamaño de letra)
+// Pura: el tamaño pedido `s` se baja lo justo para que las líneas quepan en el alto H; ancho máx. W. measureAt(str, s) → ancho.
+export function _fitText(measureAt, text, s, W, H) {
+  s = Math.max(12, Math.round(s));
+  var lines = _wrap(function(x) { return measureAt(x, s); }, text, W);
+  while (s > 12 && lines.length * s * LH > H) {
+    s = Math.max(12, Math.floor(s * 0.94));
+    lines = _wrap(function(x) { return measureAt(x, s); }, text, W);
+  }
+  return { s: s, lines: lines };
+}
+
 // file: la foto. onDone(nuevoFile) solo si se cambió algo y se tocó «Listo». Devuelve el overlay (o null si no es una foto).
 export function openPhotoEditor(file, onDone) {
   if (!file || String(file.type || '').indexOf('image') !== 0) return null;
@@ -61,21 +99,22 @@ export function openPhotoEditor(file, onDone) {
   var L = {
     cancel: t('media_cancel', 'Cancelar'), done: t('pe_done', 'Listo'), draw: t('pe_draw', 'Dibujar'), text: t('pe_text', 'Texto'),
     rot: t('pe_rotate', 'Girar'), crop: t('pe_crop', 'Recortar'), undo: t('pe_undo', 'Deshacer'), apply: t('pe_apply', 'Aplicar'),
-    ph: t('pe_text_ph', 'Escribe el texto…'), add: t('pe_add', 'Poner')
+    ph: t('pe_text_ph', 'Escribe el texto…'), add: t('pe_add', 'Poner'), stk: t('pe_sticker', 'Sticker'),
+    hint: t('pe_pinch', 'Con dos dedos: más grande, más chico o inclinado')
   };
   ov.innerHTML = '<div class="pe-top"><button type="button" class="pe-x" aria-label="' + L.cancel + '">✕</button>' +
     '<button type="button" class="pe-undo" aria-label="' + L.undo + '" title="' + L.undo + '">↶</button>' +
     '<button type="button" class="pe-done">' + L.done + '</button></div>' +
     '<div class="pe-stage"><canvas></canvas></div><div class="pe-row"></div>' +
     '<div class="pe-tools"><button type="button" data-m="draw">✏️ ' + L.draw + '</button><button type="button" data-m="text">Aa ' + L.text + '</button>' +
-    '<button type="button" data-m="rot" aria-label="' + L.rot + '">⟳</button><button type="button" data-m="crop">⛶ ' + L.crop + '</button></div>';
+    '<button type="button" data-m="stk">😀 ' + L.stk + '</button><button type="button" data-m="rot" aria-label="' + L.rot + '">⟳</button><button type="button" data-m="crop">⛶ ' + L.crop + '</button></div>';
   var cv = ov.querySelector('canvas'), stage = ov.querySelector('.pe-stage'), row = ov.querySelector('.pe-row');
-  var base = null, strokes = [], texts = [], undo = [], mode = '', color = COLORS[2], changed = false, closed = false, url = '';
+  var base = null, strokes = [], texts = [], sel = null, ptrs = {}, pinch = null, undo = [], mode = '', color = COLORS[2], changed = false, closed = false, url = '';
   var crop = null, cropEl = null, drag = null;
 
   function lw() { return Math.max(3, Math.round(Math.max(base.width, base.height) * 0.008)); }
   function fs() { return Math.max(18, Math.round(Math.max(base.width, base.height) * 0.06)); }
-  function paint(ctx) {
+  function paint(ctx, ui) {
     ctx.drawImage(base, 0, 0);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     strokes.forEach(function(s) {
@@ -85,12 +124,26 @@ export function openPhotoEditor(file, onDone) {
       ctx.stroke();
     });
     texts.forEach(function(x) {
-      ctx.font = 'bold ' + x.s + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = Math.max(2, x.s / 8); ctx.strokeStyle = x.c === '#111111' ? '#fff' : '#000'; ctx.strokeText(x.v, x.x, x.y);
-      ctx.fillStyle = x.c; ctx.fillText(x.v, x.x, x.y);
+      ctx.save(); ctx.translate(x.x, x.y); ctx.rotate(x.r || 0);
+      if (x.k === 's') { if (x.img && x.img.complete && x.img.naturalWidth) ctx.drawImage(x.img, -x.w / 2, -x.w / 2, x.w, x.w); }
+      else {
+        ctx.font = 'bold ' + x.s + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.lineWidth = Math.max(2, x.s / 8); ctx.lineJoin = 'round'; ctx.strokeStyle = x.c === '#111111' ? '#fff' : '#000'; ctx.fillStyle = x.c;
+        var n = x.lines.length;
+        x.lines.forEach(function(l, i) { var y = (i - (n - 1) / 2) * x.s * LH; ctx.strokeText(l, 0, y); ctx.fillText(l, 0, y); });
+      }
+      if (ui && x === sel) { var b = box(x); ctx.setLineDash([b.hw / 8, b.hw / 10]); ctx.lineWidth = Math.max(2, lw() / 2); ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.strokeRect(-b.hw, -b.hh, b.hw * 2, b.hh * 2); ctx.setLineDash([]); }
+      ctx.restore();
     });
   }
-  function render() { if (!base) return; if (cv.width !== base.width || cv.height !== base.height) { cv.width = base.width; cv.height = base.height; } paint(cv.getContext('2d')); placeCrop(); }
+  function measureAt(str, s) { var ctx = cv.getContext('2d'); ctx.font = 'bold ' + s + 'px sans-serif'; return ctx.measureText(str).width; }
+  function fit(x) { var f = _fitText(measureAt, x.v, x.s, base.width * 0.92, base.height * 0.98); x.s = f.s; x.lines = f.lines; }
+  function box(x) {
+    if (x.k === 's') return { hw: x.w / 2 + 6, hh: x.w / 2 + 6 };
+    var w = 0; x.lines.forEach(function(l) { w = Math.max(w, measureAt(l, x.s)); });
+    return { hw: w / 2 + x.s * 0.3, hh: x.lines.length * x.s * LH / 2 + x.s * 0.2 };
+  }
+  function render() { if (!base) return; if (cv.width !== base.width || cv.height !== base.height) { cv.width = base.width; cv.height = base.height; } paint(cv.getContext('2d'), true); placeCrop(); }
   function flat() { var c = _canvas(base.width, base.height); paint(c.getContext('2d')); return c; }
   function pushUndo(kind) { undo.push({ k: kind, base: base, strokes: strokes.slice(), texts: texts.map(function(x) { return Object.assign({}, x); }) }); if (undo.length > MAX_UNDO) undo.shift(); }
   function pt(e) {
@@ -116,22 +169,39 @@ export function openPhotoEditor(file, onDone) {
       var ok = document.createElement('button'); ok.type = 'button'; ok.textContent = L.add;
       var put = function() {
         var v = String(inp.value || '').trim(); if (!v) return;
-        pushUndo('t'); texts.push({ v: v, c: color, s: fs(), x: base.width / 2, y: base.height / 2 }); changed = true; inp.value = ''; render();
+        pushUndo('t'); var it = { k: 't', v: v, c: color, s: fs(), r: 0, x: base.width / 2, y: base.height / 2 }; fit(it); texts.push(it); sel = it; changed = true; inp.value = ''; render();
         console.log('[ATTACH] Editar foto: texto puesto');
       };
       ok.addEventListener('click', put);
       inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); put(); } });
       var r2 = document.createElement('div'); r2.className = 'pe-row'; r2.style.width = '100%'; r2.appendChild(inp); r2.appendChild(ok);
-      row.style.flexWrap = 'wrap'; row.appendChild(r2);
+      row.style.flexWrap = 'wrap'; row.appendChild(r2); hint();
     }
+    if (mode === 'stk') stickerRow();
     if (mode === 'crop') startCrop();
+  }
+  function hint() { var h = document.createElement('div'); h.className = 'pe-hint'; h.textContent = L.hint; row.style.flexWrap = 'wrap'; row.appendChild(h); }
+  function addSticker(src) {
+    if (!base) return;
+    var img = new Image(), w = Math.round(Math.min(base.width, base.height) * 0.3);
+    pushUndo('s'); var it = { k: 's', img: img, w: w, r: 0, x: base.width / 2, y: base.height / 2 }; texts.push(it); sel = it; changed = true;
+    img.onload = function() { render(); }; img.src = src; render();
+    console.log('[ATTACH] Editar foto: sticker puesto');
+  }
+  function stickerRow() {
+    var g = document.createElement('div'); g.className = 'pe-stk';
+    var put = function(src, lab) { var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', lab); var im = document.createElement('img'); im.src = src; im.alt = ''; b.appendChild(im); b.addEventListener('click', function() { addSticker(src); }); g.appendChild(b); };
+    STICKER_ORDER.forEach(function(id) { var a = stickerAsset(id); if (a) put(a, id); });
+    var mine = function() { getUserStickers().forEach(function(u) { if (u && u.img) put(u.img, u.id || 'propio'); }); };
+    if (getUserStickers().length) mine(); else { try { loadUserStickers().then(function() { if (mode === 'stk' && g.isConnected) mine(); }); } catch (e) {} }
+    row.appendChild(g); hint();
   }
   function rotate() {
     if (mode === 'crop') endCrop(false);
     pushUndo('r');
     var src = flat(), c = _canvas(src.height, src.width), x = c.getContext('2d');
     x.translate(c.width, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0);
-    base = c; strokes = []; texts = []; changed = true; render();
+    base = c; strokes = []; texts = []; sel = null; changed = true; render();
     console.log('[ATTACH] Editar foto: girada 90°');
   }
   function startCrop() {
@@ -158,7 +228,7 @@ export function openPhotoEditor(file, onDone) {
       if (p.w < base.width || p.h < base.height) {
         pushUndo('c');
         var src = flat(), c = _canvas(p.w, p.h); c.getContext('2d').drawImage(src, p.x, p.y, p.w, p.h, 0, 0, p.w, p.h);
-        base = c; strokes = []; texts = []; changed = true;
+        base = c; strokes = []; texts = []; sel = null; changed = true;
         console.log('[ATTACH] Editar foto: recortada a ' + p.w + '×' + p.h);
       }
     }
@@ -167,38 +237,60 @@ export function openPhotoEditor(file, onDone) {
   }
   function hitText(p) {
     for (var i = texts.length - 1; i >= 0; i--) {
-      var x = texts[i], ctx = cv.getContext('2d'); ctx.font = 'bold ' + x.s + 'px sans-serif';
-      var w = ctx.measureText(x.v).width / 2 + x.s * 0.3, h = x.s * 0.8;
-      if (Math.abs(p[0] - x.x) <= w && Math.abs(p[1] - x.y) <= h) return x;
+      var x = texts[i], b = box(x), dx = p[0] - x.x, dy = p[1] - x.y, c = Math.cos(-(x.r || 0)), sn = Math.sin(-(x.r || 0));
+      if (Math.abs(dx * c - dy * sn) <= b.hw && Math.abs(dx * sn + dy * c) <= b.hh) return x;
     }
     return null;
+  }
+  // dos dedos: tamaño e inclinación del texto/sticker tocado o, si no, del último elegido
+  function startPinch() {
+    var ids = Object.keys(ptrs); if (ids.length < 2) return;
+    var a = ptrs[ids[0]], b = ptrs[ids[1]], tg = hitText(a) || hitText(b) || hitText([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) || sel;
+    if (!tg || texts.indexOf(tg) < 0) { pinch = null; return; }
+    if (drag && drag.stroke) { var k = strokes.indexOf(drag.stroke); if (k >= 0) strokes.splice(k, 1); var u = undo.pop(); if (u && u.k !== 'd') undo.push(u); }
+    if (!(drag && drag.text === tg)) pushUndo('p');
+    drag = null; sel = tg;
+    pinch = { it: tg, ids: [ids[0], ids[1]], d0: Math.max(1, Math.hypot(b[0] - a[0], b[1] - a[1])), a0: Math.atan2(b[1] - a[1], b[0] - a[0]), s0: tg.k === 's' ? tg.w : tg.s, r0: tg.r || 0 };
+    render();
+  }
+  function movePinch() {
+    var a = ptrs[pinch.ids[0]], b = ptrs[pinch.ids[1]]; if (!a || !b) return;
+    var k = Math.hypot(b[0] - a[0], b[1] - a[1]) / pinch.d0, it = pinch.it;
+    it.r = pinch.r0 + Math.atan2(b[1] - a[1], b[0] - a[0]) - pinch.a0;
+    if (it.k === 's') it.w = Math.max(24, Math.min(Math.max(base.width, base.height) * 1.5, pinch.s0 * k));
+    else { it.s = pinch.s0 * k; fit(it); }
+    changed = true; render();
   }
   stage.addEventListener('pointerdown', function(e) {
     if (!base) return;
     var p = pt(e);
     try { stage.setPointerCapture(e.pointerId); } catch (er) {}
+    ptrs[e.pointerId] = p;
+    if (Object.keys(ptrs).length >= 2) { if (mode !== 'crop') startPinch(); return; }
     if (mode === 'crop' && crop) {
       var nx = p[0] / cv.width, ny = p[1] / cv.height, best = null, bd = 0.08;
       [['x0', 'y0'], ['x1', 'y0'], ['x0', 'y1'], ['x1', 'y1']].forEach(function(k) { var d = Math.hypot(crop[k[0]] - nx, crop[k[1]] - ny); if (d < bd) { bd = d; best = k; } });
       drag = best ? { crop: best } : null; return;
     }
     var tx = mode !== 'draw' && hitText(p);
-    if (tx) { pushUndo('m'); drag = { text: tx, dx: tx.x - p[0], dy: tx.y - p[1] }; return; }
+    if (tx) { pushUndo('m'); sel = tx; drag = { text: tx, dx: tx.x - p[0], dy: tx.y - p[1] }; render(); return; }
     if (mode === 'draw') { pushUndo('d'); var s = { c: color, w: lw(), p: [p] }; strokes.push(s); drag = { stroke: s }; changed = true; render(); }
   });
   stage.addEventListener('pointermove', function(e) {
+    if (ptrs[e.pointerId]) ptrs[e.pointerId] = pt(e);
+    if (pinch) { movePinch(); return; }
     if (!drag) return;
     var p = pt(e);
     if (drag.crop) { crop[drag.crop[0]] = Math.max(0, Math.min(1, p[0] / cv.width)); crop[drag.crop[1]] = Math.max(0, Math.min(1, p[1] / cv.height)); placeCrop(); return; }
     if (drag.text) { drag.text.x = p[0] + drag.dx; drag.text.y = p[1] + drag.dy; changed = true; render(); return; }
     if (drag.stroke) { drag.stroke.p.push(p); render(); }
   });
-  function up() { drag = null; }
+  function up(e) { delete ptrs[e.pointerId]; if (pinch && pinch.ids.indexOf(String(e.pointerId)) >= 0) pinch = null; drag = null; }
   stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
   ov.querySelector('.pe-undo').addEventListener('click', function() {
     var u = undo.pop(); if (!u) return;
     if (mode === 'crop') endCrop(false);
-    base = u.base; strokes = u.strokes; texts = u.texts; render();
+    base = u.base; strokes = u.strokes; texts = u.texts; sel = null; render();
     if (!undo.length) changed = false;
   });
   ov.querySelectorAll('.pe-tools button').forEach(function(b) { b.addEventListener('click', function(e) { e.stopPropagation(); setMode(b.dataset.m); }); });
@@ -211,6 +303,7 @@ export function openPhotoEditor(file, onDone) {
     base = null; undo = []; strokes = []; texts = [];
     if (ov.parentNode) ov.remove();
   }
+  ov.__nxItems = function() { return texts.map(function(x) { return { k: x.k, s: x.s, w: x.w, r: x.r, lines: x.lines && x.lines.slice(), sel: x === sel }; }); };   // para las pruebas
   ov.__nexoClose = function() { if (!closed) console.log('[ATTACH] Editar foto: salir sin cambios'); close(); };
   ov.querySelector('.pe-x').addEventListener('click', function(e) { e.stopPropagation(); ov.__nexoClose(); });
   ov.querySelector('.pe-done').addEventListener('click', function(e) {

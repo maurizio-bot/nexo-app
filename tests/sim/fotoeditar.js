@@ -9,6 +9,9 @@
 //  E8  `_cropPx` (pura): el marco se queda dentro de la foto y nunca < 16 px
 //  E10 (03-12, dueño «no lo veo»): lápiz VISIBLE en cada foto de la revisión y el editor también en la revisión de la cámara propia
 //      (botón #cam-review-edit solo con foto; «Listo» cambia la foto que se manda; el editor queda encima de la cámara)
+//  E11 (03-12, dueño: texto con dos dedos) `_wrap`/`_fitText` (puras): parte en líneas a lo ancho y el alto nunca pasa del de la foto
+//  E12 dos dedos sobre un texto: lo agranda (se parte solo en varias líneas, sin pasar de lo alto) y lo inclina; Deshacer lo regresa
+//  E13 stickers: «Sticker» muestra el pack; tocar uno lo pinta en la foto; dos dedos lo agrandan e inclinan; «Listo» lo entrega pegado
 //  E9  conectado: tocar una FOTO en la revisión la abre (gallery_review.js) y el atrás de Android lo cierra primero (chat_nav.js)
 // Chromium real (el lienzo de jsdom no pinta). Sirve los módulos de <build>/src tal cual. Uso: node fotoeditar.js [dir_build]
 'use strict';
@@ -25,7 +28,7 @@ const SRC = path.join(buildDir, 'src');
     await page.route('http://nexo.test/**', (rt) => {
       const u = new URL(rt.request().url()), f = path.join(SRC, decodeURIComponent(u.pathname));
       if (u.pathname === '/') return rt.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head></head><body></body></html>' });
-      return fs.existsSync(f) ? rt.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(f) }) : rt.fulfill({ status: 404, body: '' });
+      return fs.existsSync(f) ? rt.fulfill({ contentType: /\.png$/.test(f) ? 'image/png' : 'text/javascript', body: fs.readFileSync(f) }) : rt.fulfill({ status: 404, body: '' });
     });
     await page.goto('http://nexo.test/');
     await page.evaluate(async () => {
@@ -80,6 +83,47 @@ const SRC = path.join(buildDir, 'src');
       return a.x === 900 && a.y === 0 && a.w === 100 && a.h === 450 && b.w === 16 && b.h === 16;
     });
     r.E8 = r.E8 && await page.evaluate(() => window.PE.openPhotoEditor({ type: 'video/mp4' }, () => {}) === null);
+    r.E11 = await page.evaluate(() => {
+      const m = (x) => x.length * 10, a = window.PE._wrap(m, 'uno dos tres cuatro', 75), b = window.PE._wrap(m, 'abcdefghijkl', 50);
+      const f = window.PE._fitText((x, s) => x.length * s * 0.6, 'hola que tal como estas hoy', 400, 300, 200);
+      return a.join('|') === 'uno dos|tres|cuatro' && b.join('|') === 'abcde|fghij|kl' && f.lines.length * f.s * 1.2 <= 200 && f.lines.length > 1 && f.lines.every((l) => l.length * f.s * 0.6 <= 300);
+    });
+    // E12/E13: dedos simulados (PointerEvent con dos pointerId)
+    await page.evaluate(() => { window.OUT = null; window.PE.openPhotoEditor(window.F, (f) => { window.OUT = f; }); });
+    await wait(async () => !!(await cvSize()));
+    const fingers = (pts) => page.evaluate((pts) => {
+      const st = document.querySelector('#nexo-photo-edit .pe-stage');
+      pts.forEach(([ty, id, x, y]) => st.dispatchEvent(new PointerEvent(ty, { pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: id === 1 })));
+    }, pts);
+    const items = () => page.evaluate(() => document.getElementById('nexo-photo-edit').__nxItems());
+    await page.click('#nexo-photo-edit [data-m="text"]');
+    await page.fill('#nexo-photo-edit .pe-row input', 'HOLA MUNDO QUE TAL');
+    await page.click('#nexo-photo-edit .pe-row .pe-row button');
+    const i0 = (await items())[0];
+    const [cx, cy] = await at(0.5, 0.5);
+    await fingers([['pointerdown', 1, cx - 20, cy], ['pointerdown', 2, cx + 20, cy]]);
+    for (let k = 1; k <= 6; k++) await fingers([['pointermove', 1, cx - 20 - k * 20, cy - k * 20], ['pointermove', 2, cx + 20 + k * 20, cy + k * 20]]);
+    await fingers([['pointerup', 1, 0, 0], ['pointerup', 2, 0, 0]]);
+    const i1 = (await items())[0];
+    r.E12_dat = { antes: i0, despues: i1 };
+    r.E12 = !!i0 && !!i1 && i0.lines.length === 1 && i1.s > i0.s * 2 && i1.lines.length > 1 && i1.lines.length * i1.s * 1.2 <= 300 && Math.abs(i1.r - Math.PI / 4) < 0.1 && i1.sel === true;
+    await page.click('#nexo-photo-edit .pe-undo');
+    const i2 = (await items())[0]; r.E12 = r.E12 && i2.s === i0.s && i2.r === 0;
+    await page.click('#nexo-photo-edit [data-m="stk"]');
+    r.E13_pack = await page.locator('#nexo-photo-edit .pe-stk button').count();
+    const sinStk = await page.evaluate(() => document.querySelector('#nexo-photo-edit canvas').toDataURL());
+    await page.click('#nexo-photo-edit .pe-stk button >> nth=0');
+    await page.waitForTimeout(400);
+    const conStk = await page.evaluate(() => document.querySelector('#nexo-photo-edit canvas').toDataURL());
+    const s0 = (await items()).find((x) => x.k === 's');
+    await fingers([['pointerdown', 1, cx - 10, cy - 10], ['pointerdown', 2, cx + 10, cy + 10]]);
+    await fingers([['pointermove', 1, cx - 40, cy], ['pointermove', 2, cx + 40, cy]]);
+    await fingers([['pointerup', 1, 0, 0], ['pointerup', 2, 0, 0]]);
+    const s1 = (await items()).find((x) => x.k === 's');
+    await page.click('#nexo-photo-edit .pe-top .pe-done');
+    const fueOk = await wait(() => page.evaluate(() => !!window.OUT));
+    r.E13_dat = { pack: r.E13_pack, s0, s1 };
+    r.E13 = r.E13_pack >= 20 && sinStk !== conStk && !!s0 && !!s1 && s1.w > s0.w * 1.5 && Math.abs(s1.r + Math.PI / 4) < 0.1 && fueOk && logs.some((l) => /sticker puesto/.test(l));
     r.errores = logs.filter((l) => /^ERROR/.test(l)).slice(0, 3);
     r.E_sin_errores = r.errores.length === 0;
   } finally { await browser.close(); }

@@ -477,6 +477,8 @@ export default {
   pe_apply: "Aplicar",
   pe_text_ph: "Escribe el texto…",
   pe_add: "Poner",
+  pe_sticker: "Sticker",
+  pe_pinch: "Con dos dedos: más grande, más chico o inclinado",
   pe_tap: "Toca para editar",
   pe_hint: "Toca una foto para editarla.",
   set_sec_diag_d_store: "Envío automático de diagnósticos y guía de bienvenida",
