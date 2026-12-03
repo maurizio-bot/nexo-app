@@ -22,15 +22,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **03-12 ~01:00 México (sesión ccr-cc26540a, rama `ccr-cc26540a-rin7g7` = NEXOCHAT bd6eab5 + 3 commits [skip ci]) — EMPEZAR AQUÍ:**
+- **03-12 ~01:00 México (sesión ccr-cc26540a) — EMPEZAR AQUÍ:** M9c (`LinkFsm.stats` + `getLinkStats` + líneas «medido por el
+  nativo» del diagnóstico) y el ARREGLO de sincronía en el tope (diag. S23↔S24 3208 22:29: el suelo va en el primer «sd» y B usa el
+  mayor; `syncsuelo.mjs`) YA ESTÁN EN NEXOCHAT con [skip ci]. Revisión previa `--base origin/NEXOCHAT` verde salvo `estadovideo.js`
+  (HEVC del Chromium de aquí, ajena); Kotlin: tipos OK, `gradle test` 457 verdes.
   (1) Revisar CI de la APK 3261 (run 47046249929, NEXOCHAT bd6eab5; debía acabar ~01:20 México). Verde → 3–5 pruebas al dueño.
-  (2) La rama trae M9c (fcb62b8: `LinkFsm.stats` + `getLinkStats` + líneas «medido por el nativo» del diagnóstico; `LinkStatsTest`
-  y `linkstats.js` verdes) y el ARREGLO de sincronía en el tope (f830fdb, diag. S23↔S24 3208 22:29: el suelo va en el primer «sd» y
-  B usa el mayor; `syncsuelo.mjs` reproduce y pasa; `synctope.mjs` verde). La revisión previa de M9c quedó a medias al cerrar la
-  sesión → correr UNA `node tests/sim/prepush.js --base origin/NEXOCHAT` (cubre los dos) + Kotlin (tipos y `gradle test`); verde
-  → merge a NEXOCHAT; APK cuando toque (sentido común, con lo acumulado). Pendiente del diag: archivo 029l2nuo al S24 parado en 95 %
-  y 8 pendientes de 24 h (nacieron antes de 3208): mirar si siguen con 3261. Diagnósticos ya apuntados (nexo-private bd17dac).
-  El `google-services.json` que pegó el dueño = el subido en 13cf479. SIGUIENTE en la cola: M9b.
+  NO se subió APK nueva antes porque el workflow cancela el CI en curso (cancel-in-progress) y a la 3261 le faltaban ~25 min.
+  (2) APK SIGUIENTE (con lo acumulado: sincronía en el tope + M9c): subir cuando acabe la 3261 (sentido común; el arreglo de
+  sincronía es de los que pesan). Pendiente del diag: archivo 029l2nuo al S24 parado en 95 % y 8 pendientes de 24 h (nacieron antes
+  de 3208): mirar si siguen con 3261. El `google-services.json` que pegó el dueño = el subido en 13cf479. SIGUIENTE en la cola: M9b.
 - **03-12 (sesión ccr-03edfc81): DUEÑO: «súbela así cuando salgan en verde» (APK con lo acumulado).** Rama `ccr-03edfc81-7ukzgg` =
   NEXOCHAT 90693ce + M3b (`_linkGreetSync`, `sssaludo.js`) + M4b (velocidad por contacto, `velcontacto.js`) + `preflight.js` (revisión del
   equipo antes de probar; la llaman ci.js y prepush.js) + NOVEDADES. Revisión previa M3b (`--base origin/NEXOCHAT`): verde salvo
