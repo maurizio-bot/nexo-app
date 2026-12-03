@@ -591,6 +591,8 @@ function runOne(sc) {
 }
 
 (async () => {
+  // dueño 03-12: antes de probar, el equipo completo (Chromium, dependencias, disco); si falta algo, se para aquí y no salen «rojas» falsas
+  if (!(await require('./preflight').preflight())) process.exit(2);
   // CI_ONLY=texto: solo los escenarios cuyo nombre lo contiene
   const only = process.env.CI_ONLY;
   // CI_RESUME=<salida de una corrida anterior>: se saltan las que ya pasaron (✓) en ella (un reinicio del contenedor corta la batería)

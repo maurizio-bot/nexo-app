@@ -98,9 +98,13 @@ if (argv.includes('--list') || argv.includes('--why')) {
 if (changed.some((c) => /\.kt$|^android\/|^plugins\//.test(c))) console.log('OJO: cambió Kotlin/Android → además: tipos (tests/kotlin-android, gradle compileKotlin) y gradle test en tests/kotlin.');
 if (argv.includes('--list') || !sel.length) process.exit(0);
 
-// Compilar y correr (la misma máquina del CI: ci.js con CI_ONLY por archivo)
+// Compilar y correr (la misma máquina del CI: ci.js con CI_ONLY por archivo). Antes, el equipo (dueño 03-12): si falta algo, no se empieza
+(async () => {
+const kt = changed.some((c) => /\.kt$|^android\/|^plugins\//.test(c));
+if (!(await require('./preflight').preflight({ kotlin: kt }))) process.exit(2);
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
 const r = spawnSync('node', ['ci.js', 'builds/wip'], { cwd: SIM, stdio: 'inherit', env: Object.assign({}, process.env, { CI_ONLY: sel.join('|') }) });
 console.log(r.status === 0 ? '\n✓ REVISIÓN PREVIA EN VERDE: se puede subir (la batería completa la corre el CI).' : '\n✗ REVISIÓN PREVIA EN ROJO: NO subir hasta arreglarlo.');
 process.exit(r.status === 0 ? 0 : 1);
+})();

@@ -36,6 +36,11 @@ encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con
   NO se sube. PORQUÉ: del 29-11 al 01-12 fallaron 9 de 13 CI (~85 min cada uno) porque lo «cercano» lo decidía el criterio del
   momento y se quedaba corto (3203: la burbuja de pistas tapaba toques en todas las pantallas; 3202: el tope de textos fijos).
   Probado contra esos fallos: los habría atrapado todos. Tarda ~10–40 min según el cambio, no los 90 de la batería completa.
+  **EQUIPO ANTES DE PROBAR (dueño 03-12): `node tests/sim/preflight.js [--kotlin]`** antes de CUALQUIER prueba (ci.js y prepush.js ya
+  la llaman solos; a mano, antes de correr una prueba suelta o Gradle). Arregla sola lo que puede (`npm ci` de tests/sim, el Chromium que
+  pide el Playwright del simulador con su lanzador sin bloqueo de red local, dependencias de webpack) y, si algo falta, PARA antes de
+  empezar. PORQUÉ: el 02-12/03-12 se perdieron horas en «rojas» que eran del contenedor (sin navegador, sin jsdom, relés locales
+  bloqueados), no de la app. Una roja nueva que huele a equipo (0 s, «Executable doesn't exist», ERR_BLOCKED…) se arregla AQUÍ, no a mano.
 - **Límite de noche vs. de día (dueño 30-11):** con el dueño dormido, gastarlo a fondo (al terminar un escalón, seguir con el siguiente);
   despierto, cuidarlo. PORQUÉ: de noche lo que sobra se pierde y él decide al despertar; de día puede cambiar el plan y hay que
   cuidar la semana entera (no hay dinero para más créditos). Antes de lo grande, decir cuánto costará.
