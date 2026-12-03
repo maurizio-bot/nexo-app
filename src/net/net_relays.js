@@ -95,7 +95,7 @@ export const netRelays = {
       self._ownSync(); // 3151: se cayó el propio → a leer de todos los públicos ya; se cayó el lector → el siguiente
       // 3151: el propio caído se reintenta a su hora (≤ OWN_RETRY_MAX_MS) aunque haya otros abiertos: se vuelve a él en segundos
       if (self._isOwn(url) && !r._sidelined) setTimeout(function() { if (!r.ws && self.relays.get(url) === r) self._connect(url); }, delay + 50);
-      if (was && !self.online()) { console.log('[NET] Sin relés: internet no disponible'); self._peersDown(); }
+      if (was && !self.online()) { console.log('[NET] Sin relés: internet no disponible'); self._ownNetAt = Date.now(); self._peersDown(); }
       if (was && !r.gw && !self._realOpenCount() && self.gw && typeof self.gw.realLost === 'function') self.gw.realLost();
       if (!was && r.fails >= RELAY_DEAD_FAILS) self._spareCheck(); // 3114: no conecta → reserva al momento (sin esperar al latido)
       // 3114: un relé que se cae (o cuyo primer reintento falla) vuelve a probarse a su hora (unos segundos) aunque haya otros abiertos:
@@ -261,7 +261,7 @@ export const netRelays = {
     self._noNet = false;
     // 3193: el tipo de red manda ya en las suscripciones que se rehacen ahora (sin esperar a la consulta del latido)
     if (t === 'wifi' || t === 'eth') { self.wifi = true; self._metered = false; } else if (t === 'cell') { self.wifi = false; self._metered = true; }
-    self._netChangeAt = Date.now();
+    self._netChangeAt = Date.now(); self._ownNetAt = self._netChangeAt; // 03-12: la caída es MÍA (calidad_live no la cuenta como cambio de camino del otro)
     self.relays.forEach(function(r, u) {
       if (r.gw) return;   // los puentes Bluetooth no dependen de la red del teléfono
       r.fails = 0; r.sideN = 0; // 3114: los fallos de la red vieja no cuentan para la reserva (01-12: ni el apartado creciente)
@@ -283,7 +283,7 @@ export const netRelays = {
     if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} }
     r.open = false; r.ws = null; r.sub = null; r.openedAt = 0; r.probing = false; r.eoseOnce = false;
     r.waits.forEach(function(fn) { try { fn(false, 'conexión muerta'); } catch (e) {} }); r.waits.clear();
-    if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._peersDown(); }
+    if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._peersDown(); }
     r.retryAt = 0; r.backoff = 2000;
     this._connect(url);
     // 3151: el propio muerto → leer de todos los públicos mientras se reconecta. 3193: después de volver a conectar (no antes): con datos

@@ -189,6 +189,15 @@ const { importSrc } = require('./srcmod');
     r.Q13_volver_no_es_cambio = sinCambio;
     r.Q13_caida_real_si = diags === 1;
     if (!(r.Q13_volver_no_es_cambio && r.Q13_caida_real_si)) r.q13_logs = lg.filter((l) => /CAMINO/.test(l));
+    // Q14 (03-12, diag. S24 09:31/09:41): MI red cambia (Wi-Fi → datos) y todos «se caen» unos segundos: ni «net→ninguno» ni el regreso
+    // cuentan como cambio de camino (sin diagnóstico)
+    up = true; nt._backAt = 0; LJ._vigilarCamino(t0 + 400000); await new Promise((ok) => setTimeout(ok, 60)); // vuelve a net y se asienta
+    diags = 0; lg.length = 0;
+    nt._ownNetAt = t0 + 500000; up = false; LJ._vigilarCamino(t0 + 501000);
+    up = true; LJ._vigilarCamino(t0 + 511000);
+    await new Promise((ok) => setTimeout(ok, 60));
+    r.Q14_mi_red_no_es_cambio = diags === 0 && !lg.some((l) => /\[CAMINO\] nxjjjjjjjj (net|ninguno)→(net|ninguno)$/.test(l));
+    if (!r.Q14_mi_red_no_es_cambio) r.q14_logs = lg.filter((l) => /CAMINO/.test(l));
     w.__nexoAutoDiag = oldAd; w.NEXO_CAMINO_ESPERA_MS = oldEs; console.log = orig;
   }
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
