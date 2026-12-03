@@ -134,6 +134,10 @@ const cc = (p) => p.win.bleInterface.groups;
   const rowOf = (p, nx) => $(p, '#nexo-cc-all .cc-row[data-nx="' + nx + '"]');
   r.todos_B_amarillo = await wait(() => { const x = rowOf(A, id(B)); return x && x.dataset.color === 'yellow'; }, 15);
   r.todos_C = !!rowOf(A, id(C));
+  // 03-12 (dueño: «no quiero "x" en ninguna pantalla», salir con gestos): el atrás de Android cierra «¿Dónde están todos?» y se reabre
+  r.todos_atras_cierra = A.win.__nexoHandleBack() === true && !$(A, '#nexo-cc-all');
+  { const it2 = await menuItem(A, 'chat-find'); click(A.win, it2); await sleep(400); closeMenu(A); }
+  r.todos_reabre = await wait(() => !!rowOf(A, id(B)), 15);
 
   // 4. A busca a B
   let foundB = false; B.win.addEventListener('nexo:cc', (e) => { if (e.detail && e.detail.found && e.detail.sought === id(A)) foundB = true; });
@@ -144,6 +148,8 @@ const cc = (p) => p.win.bleInterface.groups;
   click(A.win, rowOf(A, id(B))); await sleep(300);
   r.A_pantalla = !!$(A, '#nexo-find') && !$(A, '#nexo-cc-all');
   r.sin_hacer_sonar_ni_compartir = !$(A, '#nexo-find .find-ring') && !$(A, '#nexo-find .find-share');
+  r.buscar_atras_cierra = (() => { const ok1 = A.win.__nexoHandleBack() === true && !$(A, '#nexo-find'); click(A.win, null); return ok1; })();
+  { const it3 = await menuItem(A, 'chat-find'); click(A.win, it3); await sleep(400); closeMenu(A); await wait(() => !!rowOf(A, id(B)), 15); click(A.win, rowOf(A, id(B))); await sleep(300); }
   r.B_te_busca = await wait(() => /A te está buscando/.test(($(B, '#nexo-cc-sought') || {}).textContent || ''), 30);
   r.B_gps_encendido = await wait(() => gB.watches >= 1, 10);
   { // ─── parte NATIVA (docs/MODO_CONCIERTO.md, propuesta A): claves repartidas, marca firmada y ubicación del nativo ───

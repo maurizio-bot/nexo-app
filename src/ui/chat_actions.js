@@ -340,7 +340,7 @@ export var _MM_ICONS = {
   'mm-pin': '<path d="M12 17v5"/><path d="M9 3h6"/><path d="M10 3v6.5L6.5 13.5V15h11v-1.5L14 9.5V3"/>', // 3219
   'mm-del-me': '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
   'mm-del-all': '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',
-  'mm-cancel': '<path d="M18 6L6 18"/><path d="M6 6l12 12"/>'
+  'mm-cancel': '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-1"/>'
 };
 // 28-11 (dueño: «mantener presionado un mensaje = queda seleccionado directo, con la barra de opciones abajo»): la pulsación larga (o
 // el clic derecho) ya no abre una hoja: marca el mensaje y abre la selección (msg_select.js), con sus acciones en la barra de abajo y

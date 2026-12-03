@@ -167,6 +167,13 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
    desde el borde los cierran. Siguen en el DOM (sus handlers y los tests siguen vivos), solo no se ven. */
 #chat-back-btn, .chat-back-btn, #ble-panel-back,
 #nexo-settings-back, #nexo-settings-close, #nexo-profile-close { display: none !important; }
+/* Dueño 03-12 (foto del modo concierto: «no quiero "x" en ninguna pantalla», salir con gestos): fuera también las ✕ de las hojas,
+   barras y pantallas que quedaban (buscar, selección, responder/editar, editor de fotos, «Antes de enviar», reenviar, compartir,
+   enviar a…, destacados, crear grupo, juego, modo concierto, buscar a alguien). Las cierra el gesto de atrás (chat_nav.js
+   __nexoHandleBack, cada una con su cierre de siempre). Siguen en el DOM (sus handlers y las pruebas siguen vivos). */
+#nexo-search-close, #nexo-contacts-search-close, #nexo-select-close, .reply-cancel, .edit-cancel, #nexo-photo-edit .pe-x,
+.cc-all-x, .find-close, #nexo-grev-cancel, #nexo-group-cancel, #nexo-share-cancel, #nexo-starred-close, #nexo-sendto-cancel,
+#nexo-forward-cancel, .nexo-game-close { display: none !important; }
 /* Sin botón «atrás» a la izquierda, el nombre del contacto se centra de verdad (se quita el hueco de 44px). */
 /* 3140: el nombre va a la izquierda, junto al círculo (16 de la cabecera + 52 = 14 + 42 + 12, el hueco de la lista de
    Contactos); a la derecha, el hueco de llamada + videollamada (16 + 96 = 14 + 42 + 6 + 42 + 8) */
@@ -607,7 +614,7 @@ button, input, textarea, select { font-family: inherit; }
 .nx-notif-banner { display: flex; align-items: center; gap: 10px; margin: 8px 12px 4px; padding: 12px 12px 12px 14px; background: var(--nx-surface); border: 1px solid var(--nx-line); border-radius: var(--nx-radius); color: var(--nx-text); font-size: 13px; line-height: 1.4; }
 .nx-notif-banner .nx-notif-txt { flex: 1; min-width: 0; color: var(--nx-muted); }
 .nx-notif-banner .nx-notif-go { flex: none; padding: 9px 14px; background: var(--nx-grad); color: #fff; border: none; border-radius: 12px; font-weight: 700; font-size: 13px; cursor: pointer; }
-.nx-notif-banner .nx-notif-x { flex: none; width: 30px; height: 30px; background: transparent; color: var(--nx-muted); border: none; font-size: 15px; cursor: pointer; }
+.nx-notif-banner .nx-notif-x { flex: none; width: auto; height: 30px; padding: 0 6px; font-size: 13px; background: transparent; color: var(--nx-muted); border: none; cursor: pointer; }
 
 /* ====== 3160 (dueño 16-11: «el puntito para palomear varias… ese concepto en la esquina puesta con el ojo»): revisión de lo elegido
    en la galería antes de mandarlo (gallery_review.js). Pantalla como las demás (fondo liso, cabecera .nx-page-head con la ✕ =

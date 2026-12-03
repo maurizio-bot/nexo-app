@@ -72,7 +72,7 @@ const SRC = path.join(buildDir, 'src');
     await page.evaluate(() => { window.OUT = null; window.PE.openPhotoEditor(window.F, (f) => { window.OUT = f; }); });
     await wait(async () => !!(await cvSize()));
     await page.click('#nexo-photo-edit [data-m="rot"]');
-    await page.click('#nexo-photo-edit .pe-x');
+    await page.evaluate(() => { const x = document.querySelector('#nexo-photo-edit .pe-x'); window.__peXoculta = !!x && getComputedStyle(x).display === 'none'; (window.__nexoHandleBack || (() => x.click()))(); });
     await page.waitForTimeout(300);
     r.E7 = await page.evaluate(() => !window.OUT && !document.getElementById('nexo-photo-edit'));
     r.E8 = await page.evaluate(() => {

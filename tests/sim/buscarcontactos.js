@@ -315,17 +315,14 @@ function pageHelpers() {
 
   // ---------- C: la ✕ y el atrás ----------
   await ev(() => { const cs = window.vaultLoadContacts(); cs.forEach((c) => { if (c.online) c.lastSeen = Date.now(); }); window.vaultSaveContacts(cs); window.bleInterface.renderOnlineStrip(); });
-  // la ✕ también responde al dedo (motor de press.js) y al soltar cierra
-  const xc = await center('#nexo-contacts-search-close');
-  await touch('touchStart', xc.x, xc.y);
-  await sleep(140);
-  r.C_x_presionada = await ev(() => { const b = document.getElementById('nexo-contacts-search-close'); return { pressed: b.classList.contains('is-pressed'), onda: !!b.querySelector('.nx-ripple') }; });
-  await touch('touchEnd');
+  // 03-12 (dueño: «no quiero "x" en ninguna pantalla»): la ✕ no se ve; se cierra con el gesto de atrás
+  r.C_x_oculta = await ev(() => !window.__bc.vis(document.getElementById('nexo-contacts-search-close')));
+  await ev(() => window.__nexoHandleBack());
   await sleep(650);
   const sX = await st();
   const fullAfterX = await names();
   r.C_x = { bar: sX.bar, value: sX.value, filas: fullAfterX.length, tira: sX.strip, aviso: sX.banner, nomatch: sX.nomatch };
-  check('C_x_responde_al_dedo', r.C_x_presionada.pressed && r.C_x_presionada.onda, JSON.stringify(r.C_x_presionada));
+  check('C_x_oculta', r.C_x_oculta === true);
   check('C_x_cierra', !sX.bar && sX.value === '' && same(fullAfterX, fullR) && sX.strip === true && sX.banner === true && !sX.nomatch, JSON.stringify(r.C_x));
   await tap('#nexo-contacts-search-input');
   r.C_reabre_foco = (await st()).foco;
@@ -399,7 +396,7 @@ function pageHelpers() {
     c.campo = await ev(() => { const i = document.getElementById('nexo-contacts-search-input'), x = document.getElementById('nexo-contacts-search-close'); return { ph: i.placeholder, x: x.getAttribute('aria-label') }; });
     c.nomatch = sI.nomatch;
     c.foco = sI.foco;
-    await tap('#nexo-contacts-search-close');
+    await ev(() => window.__nexoHandleBack()); await sleep(250);
     c.ok = c.idioma === l && c.aria === TXT[l].contacts_search && c.campo.ph === TXT[l].ph_search_name && c.campo.x === TXT[l].misc_search_close && c.nomatch === TXT[l].contacts_no_match && c.foco;
     header360[l] = !c.cabecera_360.malos.length;
     r.I[l] = { ok: c.ok, aria: c.aria, ph: c.campo.ph, nomatch: c.nomatch, titulo: c.cabecera_360.texto, titulo_360: c.cabecera_360.titulo, malos_360: c.cabecera_360.malos, malos_320: c.cabecera_320.malos };
@@ -465,7 +462,7 @@ function pageHelpers() {
     m.abrir_larga_max = ab.larga_max;
     r.P['teclas_' + delay] = m;
     // cerrar: las 1000 de nuevo
-    await tapP('nexo-contacts-search-close');
+    await P.evaluate(() => window.__nexoHandleBack());
     let ok = false; for (let i = 0; i < 100 && !ok; i++) { await sleep(50); ok = (await countP()) === N; }
     m.cerrar_vuelven_todas = ok;
     back = back && ok;

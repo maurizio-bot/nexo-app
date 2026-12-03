@@ -26,6 +26,14 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Lleva: NetForApp (✓✓ con app cerrada a disco), _defaultAsk, perdido sin versión, mi red no es cambio de camino (Q14), editor de fotos a la vista,
   diagfenix. Revisión previa en verde (solo `estadovideo.js`, ajena: HEVC). Pruebas para el dueño: forzar cierre con un mensaje llegando por
   internet y abrir (debe estar); cambiar Wi-Fi→datos y ver que no llega aviso de cambio de camino; lápiz en foto de galería y de cámara.
+- **03-12 ~12:40 (sesión ccr-a301d320): SIN «X» EN NINGUNA PANTALLA (dueño) y PUENTE que se cortaba (12 diags 11:48–11:57, vivo
+  sin red + S24 puente + tablet, modo concierto al sol):** (a) ✕ ocultas por CSS (`nexo_theme.css`, siguen en el DOM) en buscar, selección,
+  responder/editar, editor de fotos, hojas, juego, concierto y buscar; el gesto de atrás (`chat_nav.js`) ahora cierra también «¿Dónde
+  están todos?», buscar a alguien, la pantalla de luz y las barras de responder/editar; «Cancelar» de los menús con flecha; aviso de
+  notificaciones con «Ahora no». Pruebas: `concierto.js` (atrás cierra), `buscarcontactos.js`, `fotoeditar.js` adaptadas. (b) El S24 al
+  pasar Wi-Fi→datos cortaba AL MOMENTO el internet prestado al vivo (7–14 s sin camino cada 20–30 s): `gw_link.js` espera 15 s
+  (`SRV_BLIP_MS`), avisa «reabre ya» (x r:1) y el vivo reabre en ~1 s; prueba `gwblip.js` (roja antes). Resto de los diags: cuadre con
+  pendientes de contactos ausentes (externo) y lo ya arreglado en 3212 (Q14, NetForApp). Todo para la APK siguiente.
 - **03-12 ~12:00 (sesión ccr-a301d320): MODO SOL, colores con significado (dueño, foto del modo concierto: amarillo café, rojo rosa,
   botones perdidos):** `sol_pintor.js`: `.nx-sem` (esferas/leyenda del concierto, esfera de buscar) y avisos amarillos no se invierten
   (aro oscuro al sol, `nexo_theme.css`); capas claras muy transparentes al doble de opacas al sol (`solAlpha`, tope 0,3). Prueba

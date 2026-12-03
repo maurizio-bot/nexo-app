@@ -63,6 +63,17 @@ export function _setupBackButton() {
         // 3035 (dueño 13-11: «¿los gestos de regreso están en todas las pantallas?»): faltaban la guía de bienvenida, el aviso
         // de batería, los menús (mensaje, grupo, adjuntar), las hojas (reenviar, compartir contactos, elegir contacto, cobrar,
         // ficha del grupo, fondo de pantalla), el juego NEXO y la búsqueda del chat. Las llamadas NO se cierran con atrás.
+        // 03-12 (dueño: «no quiero "x" en ninguna pantalla», salir con gestos): modo concierto y buscar a alguien (las de más arriba)
+        var flight = document.getElementById('nexo-find-light');
+        if (flight) { flight.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; } // pantalla de luz: como tocarla
+        var ccc = document.getElementById('nexo-cc-call') || document.getElementById('nexo-cc-ask');
+        if (ccc) { ccc.remove(); return true; } // «te buscan» / «¿12 horas más?»: atrás = después (el aviso del modo sigue en la barra)
+        var ffound = document.getElementById('nexo-find-found');
+        if (ffound) { ffound.remove(); return true; }
+        var ffind = document.getElementById('nexo-find');
+        if (ffind) { if (typeof ffind.__nexoClose === 'function') ffind.__nexoClose(); else ffind.remove(); return true; }
+        var ccall = document.getElementById('nexo-cc-all');
+        if (ccall) { if (typeof ccall._nxShut === 'function') ccall._nxShut(); else ccall.remove(); return true; }
         var wel = document.getElementById('nexo-welcome-overlay');
         if (wel) { var wsk = document.getElementById('nexo-welcome-skip'); if (wsk) wsk.click(); else wel.remove(); return true; }
         var bat = document.getElementById('nexo-bat-overlay');
@@ -130,6 +141,9 @@ export function _setupBackButton() {
         if (typeof window.__nexoCloseSearch === 'function' && window.__nexoCloseSearch()) return true; // 3035: búsqueda del chat
         if (typeof window.__nexoEstadosBack === 'function' && window.__nexoEstadosBack()) return true; // 3169: pantalla Estados → Contactos
         if (typeof window.__nexoCloseContactSearch === 'function' && window.__nexoCloseContactSearch()) return true; // 3196: buscador de Contactos (vuelve la lista completa)
+        // 03-12: sin ✕ en las barras de responder/editar: atrás las quita antes de salir del chat
+        var rcan = document.querySelector('#edit-bar .edit-cancel') || document.querySelector('#reply-bar .reply-cancel');
+        if (rcan && document.body.classList.contains('chat-view-active')) { rcan.click(); return true; }
         if (document.body.classList.contains('chat-view-active')) { _doChatBack(); return true; }
         return false;
       } catch (e) { return false; }

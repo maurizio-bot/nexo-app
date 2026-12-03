@@ -955,6 +955,7 @@ export default {
   notif_banner_text: "Activa las notificaciones de Nexbeat para recibir mensajes y llamadas con la app cerrada.",
   notif_banner_btn: "Activar",
   notif_banner_close: "Ocultar 24 horas",
+  notif_banner_later: "Ahora no",
   grev_title: "Antes de enviar", grev_caption: 'Añade un comentario…',
   grev_hint: "Toca el ojo de una foto o un vídeo para que se vea una sola vez",
   grev_video: "Vídeo",

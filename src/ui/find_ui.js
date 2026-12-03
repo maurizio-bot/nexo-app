@@ -151,7 +151,7 @@ export function openFind(nx, name, gid) {
   if (!seek) { console.warn('[FIND] ' + nx + ' no está en el modo concierto contigo'); return null; }
   var nm = name || findName(nx);
   var ov = _el('div', 'position:fixed;inset:0;' + Z + 'background:var(--nx-bg,#0b0c1a);color:#fff;display:flex;flex-direction:column;align-items:stretch;padding:16px;box-sizing:border-box;overflow-y:auto;text-align:center;');
-  ov.id = 'nexo-find';
+  ov.id = 'nexo-find'; ov.__nexoClose = function() { closeFind(); }; // 03-12: sin ✕, el gesto de atrás (chat_nav.js)
   var head = _el('div', 'display:flex;align-items:center;gap:12px;text-align:left;margin-bottom:8px;');
   var av = _el('div', 'width:44px;height:44px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.12);font-weight:700;overflow:hidden;');
   var avs = _el('span', '', _getInitials(nm)); av.appendChild(avs);

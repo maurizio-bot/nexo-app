@@ -57,6 +57,11 @@ var GW_OPEN_MS = 10000;             // la sesión tiene que abrirse en 10 s
 var GW_REAL_BACK_MS = 5000;         // volvió el internet propio y sigue 5 s → se sueltan los puentes
 var SRV_MAX_SESSIONS = 4;           // sesiones a la vez en el que presta
 var SRV_IDLE_MS = 10 * 60000;       // sesión callada 10 min → se cierra
+// 03-12 (diag. vivo + S24 11:54–11:56, al sol con Wi-Fi débil): el que presta pasa de Wi-Fi a datos, sus relés vuelven en 0,4 s, pero
+// cortaba la sesión AL MOMENTO («sin internet») y el que pide quedaba 7–14 s sin internet y sin camino con todos, cada 20–30 s. Ahora
+// un «sin internet» del que presta se espera SRV_BLIP_MS antes de cortar; una sesión cuyo relé se cae avisa «reabre ya» (x con r:1) y el
+// que pide la reabre en ~1 s; una sesión pedida en ese rato se abre en cuanto vuelve su internet (no se dice «no»).
+var SRV_BLIP_MS = 15000;
 var SRV_EV_PER_MIN = 40;            // eventos por minuto por sesión
 var SRV_EV_PER_DAY = 1500;          // eventos por día por teléfono que pide
 var SRV_UP_MAX = 70000;             // tamaño máximo de un frame que sube (un evento de texto cabe de sobra)
@@ -286,7 +291,7 @@ export class GwLink {
       case 'a': this._cliOffer(from, deviceId, p); break;
       case 'k': this._cliOpened(p); break;
       case 'e': this._cliFrame(p); break;
-      case 'x': { var vs = this.socks.get(String(p.s)); if (vs) { console.log('[GW] El puente ' + from + ' cerró la sesión'); vs._end(); } break; }
+      case 'x': { var vs = this.socks.get(String(p.s)); if (vs) { console.log('[GW] El puente ' + from + ' cerró la sesión' + (p.r ? ': se le cayó el relé, la reabro ya' : '')); vs._end(); if (p.r) this._cliReopen(vs); } break; }
     }
     return true;
   }
@@ -520,6 +525,14 @@ export class GwLink {
     this.bridges.delete(b.nx);
     if (why) console.log('[GW] Suelto el puente ' + b.nx + ' (' + why + ')');
     if (r) { try { if (r.ws) r.ws.close(); } catch (e) {} net.relays.delete(b.key); }
+  }
+
+  // 03-12: el puente perdió su relé (cambio de red): se reabre la sesión en ~1 s (antes esperaba la espera creciente del relé: 7–14 s)
+  _cliReopen(vs) {
+    var self = this, r = this.net.relays.get(vs.br.key);
+    if (!r || !this.bridges.has(vs.br.nx)) return;
+    r.retryAt = Date.now() + 1000; r.backoff = 2000;
+    setTimeout(function() { self.tick(); }, 1050);
   }
 
   _cliOpened(p) {
@@ -765,6 +778,11 @@ export class GwLink {
     var no = function(why) { self.stats.rejected++; self._tx(dev, { op: 'k', s: sid, ok: 0, why: why }); };
     if (!/^[0-9a-f]{12}$/.test(sid)) return;
     var why = this._canShare();
+    if (why !== 'ok' && this._srvBlip(why, Date.now()) && (p._w || 0) < 12) {
+      var q = Object.assign({}, p, { _w: (p._w || 0) + 1 });
+      setTimeout(function() { self._srvOpen(from, dev, q); }, 700);
+      return;
+    }
     if (why !== 'ok') return no(why);
     // 29-11: si de verdad no lo conozco, el «no» lleva mi lista de ahora para que siga con ella sin volver a preguntar
     if (!this._srvKnows(from, url)) { self.stats.rejected++; self._tx(dev, { op: 'k', s: sid, ok: 0, why: 'relé desconocido', u: this._realUrls() }); return; }
@@ -790,7 +808,7 @@ export class GwLink {
       if (s.bulk.size && self._bulkDown(s, d)) return; // parte 4: trozos pedidos «por Wi-Fi Direct»: se juntan
       self._tx(s.dev, { op: 'e', s: sid, d: d });
     };
-    ws.onclose = function() { if (self.sess.get(key) === s) { self.sess.delete(key); self._tx(s.dev, { op: s.open ? 'x' : 'k', s: sid, ok: 0 }); } };
+    ws.onclose = function() { if (self.sess.get(key) === s) { self.sess.delete(key); self._tx(s.dev, s.open ? { op: 'x', s: sid, ok: 0, r: 1 } : { op: 'k', s: sid, ok: 0 }); } };
     ws.onerror = function() {};
   }
 
@@ -873,13 +891,20 @@ export class GwLink {
     console.log('[GW] Dejo de prestar internet a ' + s.from + ' (' + why + ')');
   }
 
+  // ¿un «sin internet» de hace menos de SRV_BLIP_MS? (cambio de red del que presta: sus relés suelen volver en segundos)
+  _srvBlip(share, now) {
+    if (share !== 'sin internet') { this._noShareAt = 0; return false; }
+    if (!this._noShareAt) this._noShareAt = now;
+    return now - this._noShareAt < SRV_BLIP_MS;
+  }
+
   _srvTick(now) {
     var self = this;
     if (!this.sess.size) return;
-    var share = this._canShare();
+    var share = this._canShare(), blip = this._srvBlip(share, now);
     var nb = this._neighbors();
     this.sess.forEach(function(s, k) {
-      if (share !== 'ok') self._srvClose(k, share, false);
+      if (share !== 'ok' && !blip) self._srvClose(k, share, false);
       else if (now - s.rxAt > SRV_IDLE_MS) self._srvClose(k, 'sin actividad', false);
       else if (!nb.has(s.from) && now - s.rxAt > 60000) self._srvClose(k, 'ya no está cerca', true);
     });

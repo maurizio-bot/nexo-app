@@ -1,0 +1,53 @@
+// 03-12 (diag. vivo + S24 11:54–11:56, al sol con Wi-Fi débil): el S24 prestaba internet al vivo (sin red) y pasaba de Wi-Fi a datos;
+// sus relés volvían en 0,4 s pero cortaba la sesión del puente AL MOMENTO («sin internet») y el vivo quedaba 7–14 s sin internet y
+// sin camino con todos, cada 20–30 s.
+//  B1  un «sin internet» del que presta no corta la sesión antes de 15 s; pasado ese rato, sí;
+//  B2  si el relé de una sesión abierta se cae, el aviso al que pide lleva «reabre ya» (r:1);
+//  B3  una sesión pedida durante el corte no recibe «no»: se abre en cuanto vuelve su internet;
+//  B4  el que pide, con «reabre ya», reintenta en ~1 s (antes: la espera creciente del relé).
+// Uso: node gwblip.js [dir_build]
+'use strict';
+const { importSrc } = require('./srcmod');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  global.window = global; global.CustomEvent = class { constructor(n, o) { this.type = n; this.detail = o && o.detail; } }; global.dispatchEvent = () => true; global.addEventListener = () => {};
+  const { GwLink } = await importSrc('net/gw_link.js');
+  const R = 'wss://relay.snort.social', r = { prueba: 'gwblip' };
+  const relays = new Map([[R, { open: true }]]), socks = [];
+  const net = { me: () => 'nxcccccccc', relays, relayUrls: () => [R], _newSocket: () => { const w = { close() {}, send() {} }; socks.push(w); return w; } };
+  const g = new GwLink(net), sent = [];
+  g._tx = (dev, o) => sent.push(o);
+  g._neighbors = () => new Map([['nxaaaaaaaa', 'AA:00']]);
+  g.handle({ type: 'ig', op: 'o', from: 'nxaaaaaaaa', s: '0123456789ab', u: R }, 'AA:00');
+  socks[0].onopen();
+  const key = 'nxaaaaaaaa|0123456789ab', t0 = Date.now();
+  relays.get(R).open = false;                      // cambio de red del que presta
+  g._srvTick(t0); g._srvTick(t0 + 5000);
+  r.B1_espera = g.sess.has(key);
+  g._srvTick(t0 + 16000);
+  r.B1_corta_despues = !g.sess.has(key);
+  // B2: sesión abierta cuyo relé se cae
+  relays.get(R).open = true; g._noShareAt = 0; sent.length = 0;
+  g.handle({ type: 'ig', op: 'o', from: 'nxaaaaaaaa', s: '0123456789ac', u: R }, 'AA:00');
+  socks[1].onopen(); sent.length = 0; socks[1].onclose();
+  r.B2_reabre_ya = sent.some((o) => o.op === 'x' && o.r === 1);
+  // B3: pide durante el corte → nada de «no»; al volver el internet, se abre
+  relays.get(R).open = false; g._noShareAt = 0; g._srvTick(Date.now()); sent.length = 0; const n0 = socks.length;
+  g.handle({ type: 'ig', op: 'o', from: 'nxaaaaaaaa', s: '0123456789ad', u: R }, 'AA:00');
+  await sleep(800);
+  const sinNo = !sent.some((o) => o.op === 'k' && !o.ok);
+  relays.get(R).open = true; await sleep(800);
+  r.B3_abre_al_volver = sinNo && socks.length === n0 + 1;
+  // B4: el que pide
+  const c = new GwLink({ me: () => 'nxdddddddd', relays: new Map([['gw:nxbbbbbbbb', { backoff: 8000, retryAt: Date.now() + 8000 }]]) });
+  c._tx = () => {}; let ticks = 0; c.tick = () => { ticks++; };
+  c.bridges.set('nxbbbbbbbb', { nx: 'nxbbbbbbbb', dev: 'BB:00', key: 'gw:nxbbbbbbbb', url: R });
+  c.socks.set('0123456789ae', { br: c.bridges.get('nxbbbbbbbb'), _end() {} });
+  c.handle({ type: 'ig', op: 'x', from: 'nxbbbbbbbb', s: '0123456789ae', r: 1 }, 'BB:00');
+  const rr = c.net.relays.get('gw:nxbbbbbbbb');
+  await sleep(1200);
+  r.B4_reintenta_pronto = rr.retryAt - Date.now() < 1000 && rr.backoff === 2000 && ticks >= 1;
+  r.resultado = ['B1_espera', 'B1_corta_despues', 'B2_reabre_ya', 'B3_abre_al_volver', 'B4_reintenta_pronto'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  console.log('GWBLIP ' + JSON.stringify(r));
+  process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { console.log('GWBLIP ' + JSON.stringify({ prueba: 'gwblip', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });

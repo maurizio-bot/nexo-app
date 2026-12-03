@@ -151,7 +151,7 @@ export function openNexoGame() {
   canvas.style.cssText = 'display:block;width:100%;height:100%;';
   ov.appendChild(canvas);
   var closeBtn = document.createElement('button');
-  closeBtn.textContent = '✕'; closeBtn.setAttribute('aria-label', t('misc_close_game', 'Cerrar juego'));
+  closeBtn.className = 'nexo-game-close'; closeBtn.textContent = '✕'; closeBtn.setAttribute('aria-label', t('misc_close_game', 'Cerrar juego'));
   closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,0.12);color:#fff;font-size:18px;z-index:3;cursor:pointer;';
   ov.appendChild(closeBtn);
   document.body.appendChild(ov);

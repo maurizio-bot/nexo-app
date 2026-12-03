@@ -27,7 +27,7 @@ function _show() {
   var go = document.createElement('button'); go.id = 'nexo-notif-go'; go.className = 'nx-notif-go';
   go.textContent = t('notif_banner_btn', 'Activar');
   var x = document.createElement('button'); x.id = 'nexo-notif-x'; x.className = 'nx-notif-x';
-  x.textContent = '✕'; x.setAttribute('aria-label', t('notif_banner_close', 'Ocultar 24 horas'));
+  x.textContent = t('notif_banner_later', 'Ahora no'); x.setAttribute('aria-label', t('notif_banner_close', 'Ocultar 24 horas')); // 03-12 (dueño): sin ✕
   b.append(txt, go, x);
   host.insertBefore(b, host.firstChild);
   x.onclick = function() { _set(HIDE_KEY, String(Date.now())); _remove(); };
