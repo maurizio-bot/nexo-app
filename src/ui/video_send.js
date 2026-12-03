@@ -46,6 +46,7 @@ export function _sendVideo(blob, meta) {
   meta = Object.assign({}, meta || {});
   var once = !!meta.once;
   if (!once) delete meta.once;
+  var ready = !!meta.ready; delete meta.ready;   // 03-12: foto con música (editor de fotos): ya es corto y liviano, va tal cual
   var thumbOf = function(src) { return once ? Promise.resolve(null) : _makeVideoThumb(src, 320); };
   var mime = (blob.type || meta.mime || 'video/webm').split(';')[0];
   _showOwnPreparing(true);
@@ -62,6 +63,13 @@ export function _sendVideo(blob, meta) {
         onWdFail: function(msgId) { _videoViaBle(contactId, msgId, blob, meta, mime, makePreview, tStart); }
       });
     }).catch(function(e) { _showOwnPreparing(false); console.warn('[VIDEO] Error preparando vídeo:', e && e.message); _showPermissionError(t('media_video_fail_a', 'No se pudo preparar el vídeo (') + ((e && e.message) || 'error') + t('media_video_fail_b', '). Prueba con uno más corto, o envía una foto.')); });
+  }
+  if (ready && blob.size <= MAX_BLE_FILE_BYTES) {
+    console.log('[VIDEO] Foto con música: va tal cual (' + Math.round(blob.size / 1024) + ' KB)');
+    return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
+      _showOwnPreparing(false);
+      _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }));
+    }).catch(function(e) { _showOwnPreparing(false); console.warn('[VIDEO] Error preparando vídeo:', e && e.message); });
   }
   return makePreview(blob, meta.duration).then(function(preview) {
     _showOwnPreparing(false);

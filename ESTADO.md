@@ -26,6 +26,11 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Lleva: NetForApp (✓✓ con app cerrada a disco), _defaultAsk, perdido sin versión, mi red no es cambio de camino (Q14), editor de fotos a la vista,
   diagfenix. Revisión previa en verde (solo `estadovideo.js`, ajena: HEVC). Pruebas para el dueño: forzar cierre con un mensaje llegando por
   internet y abrir (debe estar); cambiar Wi-Fi→datos y ver que no llega aviso de cambio de camino; lápiz en foto de galería y de cámara.
+- **03-12 ~14:00 (sesión ccr-a301d320): EDITOR DE FOTOS (dueño): texto y stickers con DOS DEDOS** (tamaño + inclinación; el texto se parte
+  solo en líneas y no pasa de lo alto: `_wrap`/`_fitText`), **stickers** (pack + propios) y **MÚSICA** (dueño eligió A: la foto sale como video
+  webm corto, 15/30 s de una canción del teléfono, grabado en tiempo real; `__nxReady` → `_sendVideo` lo manda tal cual sin recodificar).
+  Galería y estados (botón «Editar» en la foto del estado) con música; la cámara sin ella. `fotoeditar.js` E11–E15. Dueño: música y videos
+  de OTRAS apps (compartir a NEXO) «lo veremos en otro momento». Revisión previa de todo esto pendiente antes de la APK.
 - **03-12 ~12:40 (sesión ccr-a301d320): SIN «X» EN NINGUNA PANTALLA (dueño) y PUENTE que se cortaba (12 diags 11:48–11:57, vivo
   sin red + S24 puente + tablet, modo concierto al sol):** (a) ✕ ocultas por CSS (`nexo_theme.css`, siguen en el DOM) en buscar, selección,
   responder/editar, editor de fotos, hojas, juego, concierto y buscar; el gesto de atrás (`chat_nav.js`) ahora cierra también «¿Dónde

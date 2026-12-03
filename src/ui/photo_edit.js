@@ -9,6 +9,9 @@
  *  - 03-12 (dueño): con DOS DEDOS sobre un texto o un sticker (o sobre la foto: el último tocado, marcado con un recuadro) se agranda,
  *    se achica y se inclina. El texto se parte solo en las líneas que hagan falta para caber a lo ancho y nunca pasa de lo alto
  *    de la foto (_wrap/_fitText). Stickers: los del pack y los propios (imagen), se ponen al centro y se mueven igual.
+ *  - 03-12 (dueño, opción A): MÚSICA (solo con opts.music: galería y estados; la cámara no). Se elige una canción del teléfono,
+ *    desde qué segundo y 15 o 30 s; con «Listo» la foto sale como un VIDEO corto (foto quieta + ese trozo de canción, webm) que
+ *    va por el camino de siempre de los videos. Se graba en tiempo real (tarda lo que dura el trozo), en silencio.
  */
 import { t } from './i18n.js';
 import { STICKER_ORDER, stickerAsset, loadUserStickers, getUserStickers } from './stickers.js';
@@ -31,6 +34,8 @@ var CSS = '#nexo-photo-edit{position:fixed;inset:0;z-index:9210;background:#000;
   '#nexo-photo-edit .pe-hint{width:100%;text-align:center;font-size:12.5px;opacity:.75}' +
   '#nexo-photo-edit .pe-stk{display:flex;gap:6px;overflow-x:auto;width:100%;padding:2px 0}' +
   '#nexo-photo-edit .pe-stk button{min-width:52px;height:52px;padding:4px;border-radius:12px}#nexo-photo-edit .pe-stk img{width:44px;height:44px;object-fit:contain}' +
+  '#nexo-photo-edit .pe-mrow{display:flex;gap:8px;align-items:center;width:100%}#nexo-photo-edit .pe-mrow input{flex:1;min-width:0}' +
+  '#nexo-photo-edit .pe-mfrom{font-size:13px;white-space:nowrap}#nexo-photo-edit .pe-mpick{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
   '#nexo-photo-edit .pe-h{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#fff}';
 
 function _css() {
@@ -89,7 +94,62 @@ export function _fitText(measureAt, text, s, W, H) {
 }
 
 // file: la foto. onDone(nuevoFile) solo si se cambió algo y se tocó «Listo». Devuelve el overlay (o null si no es una foto).
-export function openPhotoEditor(file, onDone) {
+export var MUSIC_LENS = [15, 30];
+var VID_MAX_SIDE = 1280;
+function _mmss(x) { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ':' + ('0' + (x % 60)).slice(-2); }
+// La foto (lienzo) + un trozo de la canción → video webm (en tiempo real, sin sonar). onProg(segundos). Promesa de Blob.
+export function _photoMusicVideo(src, music, onProg) {
+  return new Promise(function(resolve, reject) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (typeof MediaRecorder === 'undefined' || !AC || typeof src.captureStream !== 'function') { reject(new Error('sin grabador')); return; }
+    var k = Math.min(1, VID_MAX_SIDE / Math.max(src.width, src.height));
+    var vc = _canvas(Math.max(2, Math.round(src.width * k / 2) * 2), Math.max(2, Math.round(src.height * k / 2) * 2)), vx = vc.getContext('2d');
+    var draw = function() { vx.drawImage(src, 0, 0, vc.width, vc.height); };
+    draw();
+    var url = '', a = new Audio(), ac = null, rec = null, timer = null, wd = null, done = false;
+    var end = function(err, blob) {
+      if (done) return; done = true;
+      clearInterval(timer); clearTimeout(wd);
+      try { a.pause(); } catch (e) {} try { a.removeAttribute('src'); a.load(); } catch (e) {}
+      try { if (url) URL.revokeObjectURL(url); } catch (e) {} try { if (ac) ac.close(); } catch (e) {}
+      if (err) reject(err); else resolve(blob);
+    };
+    try { url = URL.createObjectURL(music.file); } catch (e) { end(e); return; }
+    wd = setTimeout(function() { end(new Error('la canción no cargó')); }, 15000); // i18n-ok: registro
+    a.preload = 'auto'; a.onerror = function() { end(new Error('el teléfono no puede leer la canción')); }; // i18n-ok: registro
+    a.src = url;
+    a.addEventListener('loadedmetadata', function() { try { a.currentTime = music.start || 0; } catch (e) {} }, { once: true });
+    a.addEventListener('canplay', function go() {
+      a.removeEventListener('canplay', go);
+      if (done || rec) return;
+      clearTimeout(wd);
+      try {
+        ac = new AC();
+        var dest = ac.createMediaStreamDestination(); ac.createMediaElementSource(a).connect(dest);
+        var tracks = vc.captureStream(4).getVideoTracks().concat(dest.stream.getAudioTracks());
+        var mime = ['video/webm;codecs=vp8,opus', 'video/webm'].filter(function(m) { return MediaRecorder.isTypeSupported(m); })[0] || '';
+        rec = new MediaRecorder(new MediaStream(tracks), Object.assign(mime ? { mimeType: mime } : {}, { videoBitsPerSecond: 350000, audioBitsPerSecond: 96000 }));
+      } catch (e) { end(e); return; }
+      var parts = [], t0 = 0;
+      rec.ondataavailable = function(e) { if (e.data && e.data.size) parts.push(e.data); };
+      rec.onstop = function() { end(null, new Blob(parts, { type: 'video/webm' })); };
+      rec.onerror = function() { end(new Error('error del grabador')); }; // i18n-ok: registro
+      var startRec = function() {
+        rec.start(1000); t0 = Date.now();
+        timer = setInterval(function() {
+          draw();
+          var sec = (Date.now() - t0) / 1000;
+          try { if (onProg) onProg(Math.min(music.len, Math.floor(sec))); } catch (e) {}
+          if (sec >= music.len || a.ended) { clearInterval(timer); try { rec.stop(); } catch (e) { end(e); } }
+        }, 250);
+      };
+      Promise.resolve(ac.resume && ac.resume()).catch(function() {}).then(function() { return a.play(); })
+        .then(startRec, function(e) { end(e || new Error('no se pudo reproducir')); }); // i18n-ok: registro
+    });
+  });
+}
+
+export function openPhotoEditor(file, onDone, opts) {
   if (!file || String(file.type || '').indexOf('image') !== 0) return null;
   var old = document.getElementById('nexo-photo-edit');
   if (old && typeof old.__nexoClose === 'function') old.__nexoClose();
@@ -100,6 +160,8 @@ export function openPhotoEditor(file, onDone) {
     cancel: t('media_cancel', 'Cancelar'), done: t('pe_done', 'Listo'), draw: t('pe_draw', 'Dibujar'), text: t('pe_text', 'Texto'),
     rot: t('pe_rotate', 'Girar'), crop: t('pe_crop', 'Recortar'), undo: t('pe_undo', 'Deshacer'), apply: t('pe_apply', 'Aplicar'),
     ph: t('pe_text_ph', 'Escribe el texto…'), add: t('pe_add', 'Poner'), stk: t('pe_sticker', 'Sticker'),
+    mus: t('pe_music', 'Música'), pick: t('pe_music_pick', 'Elegir canción'), from: t('pe_music_from', 'Desde'),
+    rm: t('pe_music_remove', 'Quitar'), prep: t('pe_music_prep', 'Preparando'), fail: t('pe_music_fail', 'No se pudo poner la música; se manda la foto sola'),
     hint: t('pe_pinch', 'Con dos dedos: más grande, más chico o inclinado')
   };
   ov.innerHTML = '<div class="pe-top"><button type="button" class="pe-x" aria-label="' + L.cancel + '">✕</button>' +
@@ -107,10 +169,10 @@ export function openPhotoEditor(file, onDone) {
     '<button type="button" class="pe-done">' + L.done + '</button></div>' +
     '<div class="pe-stage"><canvas></canvas></div><div class="pe-row"></div>' +
     '<div class="pe-tools"><button type="button" data-m="draw">✏️ ' + L.draw + '</button><button type="button" data-m="text">Aa ' + L.text + '</button>' +
-    '<button type="button" data-m="stk">😀 ' + L.stk + '</button><button type="button" data-m="rot" aria-label="' + L.rot + '">⟳</button><button type="button" data-m="crop">⛶ ' + L.crop + '</button></div>';
+    '<button type="button" data-m="stk">😀 ' + L.stk + '</button>' + (opts && opts.music ? '<button type="button" data-m="mus">🎵 ' + L.mus + '</button>' : '') + '<button type="button" data-m="rot" aria-label="' + L.rot + '">⟳</button><button type="button" data-m="crop">⛶ ' + L.crop + '</button></div>';
   var cv = ov.querySelector('canvas'), stage = ov.querySelector('.pe-stage'), row = ov.querySelector('.pe-row');
-  var base = null, strokes = [], texts = [], sel = null, ptrs = {}, pinch = null, undo = [], mode = '', color = COLORS[2], changed = false, closed = false, url = '';
-  var crop = null, cropEl = null, drag = null;
+  var base = null, strokes = [], texts = [], sel = null, music = null, mAud = null, ptrs = {}, pinch = null, undo = [], mode = '', color = COLORS[2], changed = false, closed = false, url = '';
+  var crop = null, cropEl = null, drag = null, busy = false;
 
   function lw() { return Math.max(3, Math.round(Math.max(base.width, base.height) * 0.008)); }
   function fs() { return Math.max(18, Math.round(Math.max(base.width, base.height) * 0.06)); }
@@ -178,6 +240,7 @@ export function openPhotoEditor(file, onDone) {
       row.style.flexWrap = 'wrap'; row.appendChild(r2); hint();
     }
     if (mode === 'stk') stickerRow();
+    if (mode === 'mus') musicRow();
     if (mode === 'crop') startCrop();
   }
   function hint() { var h = document.createElement('div'); h.className = 'pe-hint'; h.textContent = L.hint; row.style.flexWrap = 'wrap'; row.appendChild(h); }
@@ -195,6 +258,57 @@ export function openPhotoEditor(file, onDone) {
     var mine = function() { getUserStickers().forEach(function(u) { if (u && u.img) put(u.img, u.id || 'propio'); }); };
     if (getUserStickers().length) mine(); else { try { loadUserStickers().then(function() { if (mode === 'stk' && g.isConnected) mine(); }); } catch (e) {} }
     row.appendChild(g); hint();
+  }
+  function stopPreview() { if (mAud) { try { mAud.pause(); } catch (e) {} } }
+  function setMusic(f, start, len) {
+    stopPreview();
+    if (mAud && mAud._u) { try { URL.revokeObjectURL(mAud._u); } catch (e) {} }
+    mAud = null; music = null;
+    if (!f) { if (mode === 'mus') musicRow(); return; }
+    music = { file: f, name: String(f.name || '').replace(/\.[a-z0-9]+$/i, '') || L.mus, dur: 0, start: start || 0, len: len || MUSIC_LENS[0] };
+    mAud = new Audio(); mAud.preload = 'metadata';
+    try { mAud._u = URL.createObjectURL(f); mAud.src = mAud._u; } catch (e) {}
+    mAud.addEventListener('loadedmetadata', function() { if (music && isFinite(mAud.duration)) { music.dur = mAud.duration; if (mode === 'mus') musicRow(); } });
+    console.log('[ATTACH] Editar foto: música elegida (' + Math.round((f.size || 0) / 1024) + ' KB)');
+    if (mode === 'mus') musicRow();
+  }
+  function musicRow() {
+    if (mode !== 'mus') return;
+    row.innerHTML = ''; row.style.flexWrap = 'wrap';
+    var fin = document.createElement('input'); fin.type = 'file'; fin.accept = 'audio/*'; fin.style.display = 'none';
+    fin.addEventListener('change', function() { var f = fin.files && fin.files[0]; if (f) setMusic(f); });
+    row.appendChild(fin);
+    var pick = document.createElement('button'); pick.type = 'button'; pick.className = 'pe-mpick';
+    pick.textContent = music ? '🎵 ' + music.name : '🎵 ' + L.pick;
+    pick.addEventListener('click', function() { try { fin.value = ''; } catch (e) {} fin.click(); });
+    row.appendChild(pick);
+    if (!music) return;
+    var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = L.rm; rm.addEventListener('click', function() { setMusic(null); });
+    row.appendChild(rm);
+    var r2 = document.createElement('div'); r2.className = 'pe-mrow';
+    var play = document.createElement('button'); play.type = 'button'; play.textContent = '▶';
+    play.addEventListener('click', function() {
+      if (!mAud) return;
+      if (!mAud.paused) { stopPreview(); play.textContent = '▶'; return; }
+      try { mAud.currentTime = music.start; } catch (e) {}
+      var p = mAud.play(); if (p && p.catch) p.catch(function() {});
+      play.textContent = '⏸';
+      var stopAt = music.start + music.len;
+      mAud.ontimeupdate = function() { if (mAud.currentTime >= stopAt) { stopPreview(); play.textContent = '▶'; } };
+    });
+    var lab = document.createElement('span'); lab.className = 'pe-mfrom';
+    var rg = document.createElement('input'); rg.type = 'range'; rg.min = '0'; rg.step = '1';
+    var maxS = Math.max(0, Math.floor((music.dur || 0) - music.len)); rg.max = String(maxS); rg.value = String(Math.min(music.start, maxS)); rg.disabled = !maxS;
+    var showFrom = function() { lab.textContent = L.from + ' ' + _mmss(music.start); };
+    rg.addEventListener('input', function() { music.start = +rg.value || 0; showFrom(); });
+    showFrom();
+    r2.appendChild(play); r2.appendChild(lab); r2.appendChild(rg);
+    MUSIC_LENS.forEach(function(n) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = n + ' s'; b.className = music.len === n ? 'on' : '';
+      b.addEventListener('click', function() { music.len = n; musicRow(); });
+      r2.appendChild(b);
+    });
+    row.appendChild(r2);
   }
   function rotate() {
     if (mode === 'crop') endCrop(false);
@@ -300,9 +414,11 @@ export function openPhotoEditor(file, onDone) {
     closed = true;
     window.removeEventListener('resize', placeCrop);
     if (url) { try { URL.revokeObjectURL(url); } catch (e) {} }
+    stopPreview(); if (mAud && mAud._u) { try { URL.revokeObjectURL(mAud._u); } catch (e) {} }
     base = null; undo = []; strokes = []; texts = [];
     if (ov.parentNode) ov.remove();
   }
+  ov.__nxSetMusic = function(f, start, len) { setMusic(f, start, len); };   // para las pruebas (len corto)
   ov.__nxItems = function() { return texts.map(function(x) { return { k: x.k, s: x.s, w: x.w, r: x.r, lines: x.lines && x.lines.slice(), sel: x === sel }; }); };   // para las pruebas
   ov.__nexoClose = function() { if (!closed) console.log('[ATTACH] Editar foto: salir sin cambios'); close(); };
   ov.querySelector('.pe-x').addEventListener('click', function(e) { e.stopPropagation(); ov.__nexoClose(); });
@@ -310,9 +426,30 @@ export function openPhotoEditor(file, onDone) {
     e.stopPropagation();
     if (closed) return;
     if (mode === 'crop') endCrop(true);
-    if (!changed || !base) { close(); return; }
+    if ((!changed && !music) || !base) { close(); return; }
+    if (busy) return;
     var out = flat();
     var name = String(file.name || 'foto').replace(/\.[a-z0-9]+$/i, '') + '.jpg';
+    if (music) {
+      busy = true; stopPreview();
+      var btn = ov.querySelector('.pe-top .pe-done'), m = music;
+      btn.textContent = L.prep + '… 0/' + m.len + ' s';
+      console.log('[ATTACH] Editar foto: con música (' + m.len + ' s desde ' + _mmss(m.start) + '), preparando el video');
+      _photoMusicVideo(out, m, function(sec) { btn.textContent = L.prep + '… ' + sec + '/' + m.len + ' s'; }).then(function(vb) {
+        if (closed) return;
+        var vn = name.replace(/\.jpg$/, '.webm'), vf;
+        try { vf = new File([vb], vn, { type: 'video/webm', lastModified: Date.now() }); } catch (er) { vf = vb; vf.name = vn; }
+        vf.__nxReady = true;   // ya está listo para mandar: no se recodifica otra vez
+        console.log('[ATTACH] Editar foto: video con música listo (' + Math.round(vb.size / 1024) + ' KB)');
+        out.toBlob(function(pb) { close(); try { onDone(vf, { preview: pb }); } catch (er2) { console.warn('[ATTACH] Editar foto: ' + (er2 && er2.message)); } }, 'image/jpeg', 0.85);
+      }).catch(function(err) {
+        busy = false; btn.textContent = L.done;
+        console.warn('[ATTACH] Editar foto: sin música (' + ((err && err.message) || err) + ')');
+        setMusic(null); changed = true;
+        var n = document.createElement('div'); n.className = 'pe-hint'; n.textContent = L.fail; row.appendChild(n);
+      });
+      return;
+    }
     out.toBlob(function(b) {
       close();
       if (!b) { console.warn('[ATTACH] Editar foto: no se pudo guardar'); return; }

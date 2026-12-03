@@ -12,6 +12,10 @@
 //  E11 (03-12, dueño: texto con dos dedos) `_wrap`/`_fitText` (puras): parte en líneas a lo ancho y el alto nunca pasa del de la foto
 //  E12 dos dedos sobre un texto: lo agranda (se parte solo en varias líneas, sin pasar de lo alto) y lo inclina; Deshacer lo regresa
 //  E13 stickers: «Sticker» muestra el pack; tocar uno lo pinta en la foto; dos dedos lo agrandan e inclinan; «Listo» lo entrega pegado
+//  E14 (03-12, dueño, opción A) música: con opts.music sale «Música»; con una canción, «Listo» entrega un VIDEO webm corto (foto + canción,
+//      con pista de audio) marcado listo (__nxReady) y la foto de muestra; sin opts.music (cámara) no hay botón
+//  E15 conectado: la galería edita con música y muestra la foto con ▶; un video listo se manda tal cual (sin recodificar); en los
+//      estados la foto elegida tiene «Editar» (mismo editor con música; con música se publica como estado de video)
 //  E9  conectado: tocar una FOTO en la revisión la abre (gallery_review.js) y el atrás de Android lo cierra primero (chat_nav.js)
 // Chromium real (el lienzo de jsdom no pinta). Sirve los módulos de <build>/src tal cual. Uso: node fotoeditar.js [dir_build]
 'use strict';
@@ -21,7 +25,7 @@ const PW = (() => { try { return require('playwright'); } catch (e) { return req
 const SRC = path.join(buildDir, 'src');
 (async () => {
   const r = { prueba: 'fotoeditar' };
-  const browser = await PW.chromium.launch();
+  const browser = await PW.chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   try {
     const page = await browser.newPage({ viewport: { width: 400, height: 800 } });
     const logs = []; page.on('console', (m) => logs.push(m.text())); page.on('pageerror', (e) => logs.push('ERROR ' + e.message));
@@ -124,6 +128,35 @@ const SRC = path.join(buildDir, 'src');
     const fueOk = await wait(() => page.evaluate(() => !!window.OUT));
     r.E13_dat = { pack: r.E13_pack, s0, s1 };
     r.E13 = r.E13_pack >= 20 && sinStk !== conStk && !!s0 && !!s1 && s1.w > s0.w * 1.5 && Math.abs(s1.r + Math.PI / 4) < 0.1 && fueOk && logs.some((l) => /sticker puesto/.test(l));
+    // E14: música
+    r.E14_sin_opcion = await page.evaluate(() => { const o = window.PE.openPhotoEditor(window.F, () => {}); const no = !o.querySelector('[data-m="mus"]'); o.__nexoClose(); return no; });
+    await page.evaluate(async () => {
+      const sr = 8000, n = sr * 4, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(i * 2 * Math.PI * 440 / sr) * 12000), true);
+      window.SONG = new File([b], 'cancion.wav', { type: 'audio/wav' });
+      window.OUT = null; window.EXTRA = null;
+      window.PE.openPhotoEditor(window.F, (f, x) => { window.OUT = f; window.EXTRA = x; }, { music: true });
+    });
+    await wait(async () => !!(await cvSize()));
+    r.E14_boton = await page.locator('#nexo-photo-edit [data-m="mus"]').count() === 1;
+    await page.click('#nexo-photo-edit [data-m="mus"]');
+    r.E14_elegir = await page.locator('#nexo-photo-edit .pe-mpick').count() === 1;
+    await page.evaluate(() => document.getElementById('nexo-photo-edit').__nxSetMusic(window.SONG, 0, 2));
+    await page.waitForTimeout(300);
+    r.E14_fila = await page.locator('#nexo-photo-edit .pe-mrow input[type=range]').count() === 1;
+    await page.click('#nexo-photo-edit .pe-top .pe-done');
+    const vOk = await wait(() => page.evaluate(() => !!window.OUT), 15000);
+    r.E14_dat = await page.evaluate(async () => {
+      const f = window.OUT; if (!f) return null;
+      const u = URL.createObjectURL(f), v = document.createElement('video'); v.muted = true; v.src = u;
+      const meta = await new Promise((res) => { v.onloadedmetadata = () => res({ w: v.videoWidth, h: v.videoHeight }); v.onerror = () => res(null); setTimeout(() => res(null), 4000); });
+      return { t: f.type, n: f.name, kb: Math.round(f.size / 1024), listo: f.__nxReady === true, previa: !!(window.EXTRA && window.EXTRA.preview && window.EXTRA.preview.size), meta };
+    });
+    const d14 = r.E14_dat || {};
+    r.E14 = r.E14_sin_opcion && r.E14_boton && r.E14_elegir && r.E14_fila && vOk && d14.t === 'video/webm' && d14.n === 'prueba.webm' && d14.listo && d14.previa && d14.kb > 1 &&
+      !!d14.meta && d14.meta.w === 400 && d14.meta.h === 300 && logs.some((l) => /video con música listo/.test(l));
     r.errores = logs.filter((l) => /^ERROR/.test(l)).slice(0, 3);
     r.E_sin_errores = r.errores.length === 0;
   } finally { await browser.close(); }
@@ -134,6 +167,9 @@ const SRC = path.join(buildDir, 'src');
   const zPe = +(peCss.match(/#nexo-photo-edit\{[^}]*z-index:(\d+)/) || [])[1], zCam = +(crit.match(/\.camera-preview-overlay \{[^}]*z-index: (\d+)/) || [])[1];
   r.E10 = /nx-grev-pen/.test(gr) && /id="cam-review-edit"/.test(html) && /on\('cam-review-edit', _editReview\)/.test(cam) && /openPhotoEditor\(file, function\(nf\)/.test(cam) &&
     /r\.b64 = url\.substring/.test(cam) && /editBtn\.style\.display = r\.type === 'photo'/.test(cam) && zPe > zCam;
+  const pk = fs.readFileSync(path.join(SRC, 'ui/pickers.js'), 'utf8'), vs = fs.readFileSync(path.join(SRC, 'ui/video_send.js'), 'utf8'), ec = fs.readFileSync(path.join(SRC, 'ui/estados_compose.js'), 'utf8');
+  r.E15 = /\{ music: true \}\);/.test(gr) && /nf\.__nxPhoto/.test(gr) && /file\.__nxReady\) vMeta\.ready = true/.test(pk) && /if \(ready && blob\.size <= MAX_BLE_FILE_BYTES\)/.test(vs) &&
+    /id = 'estado-editar'/.test(ec) && /openPhotoEditor\(src, function\(nf\)/.test(ec) && /_pickVid\(nf\)/.test(ec) && /\}, \{ music: true \}\);/.test(ec) && !/openPhotoEditor\([^)]*music/.test(cam);
   const ok = Object.keys(r).filter((k) => /^E\d+(_color)?$|^E_sin/.test(k)).every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('FOTOEDITAR ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);

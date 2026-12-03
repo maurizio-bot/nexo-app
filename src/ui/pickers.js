@@ -211,6 +211,7 @@ function _sendGalleryItems(files, i, once, cap) {
     var vMeta = { name: file.name, size: file.size, mime: file.type };
     if (capHere) vMeta.caption = capHere;
     if (once && once[i]) vMeta.once = true; // 3163: vídeo «ver una vez», marcado con el ojo en la revisión
+    if (file.__nxReady) vMeta.ready = true; // 03-12: foto con música del editor: ya es un video corto listo, no se recodifica
     try { _sendVideo(file, vMeta); } catch (e) { console.warn('[ATTACH] vídeo galería: ' + (e && e.message)); }
     setTimeout(next, 500);
     return;

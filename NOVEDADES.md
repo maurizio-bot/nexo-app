@@ -26,7 +26,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sin botones «X»: todas las pantallas se cierran con el gesto de atrás.
 - Modo sol: los colores del modo concierto se entienden al sol y los botones se distinguen.
 - Si un teléfono te presta internet y cambia de red, ya no te quedas sin conexión.
-- Editar fotos: el texto se agranda, se achica y se inclina con dos dedos, y se acomoda solo en líneas; también stickers.
+- Editar fotos: texto que se agranda, achica e inclina con dos dedos y se acomoda solo; stickers y música (la foto va como video corto). También en los estados.
 - Arreglos y mejoras de conexión por Bluetooth.
 </es-419>
 <!-- /APK -->

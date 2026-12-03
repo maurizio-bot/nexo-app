@@ -70,12 +70,19 @@ export function _openGalleryReview(files, opts, onSend) {
       cell.appendChild(pen);
       cell.addEventListener('click', function() {
         if (closed) return;
-        openPhotoEditor(files[i], function(nf) {
+        // 03-12 (dueño): con música la foto vuelve como VIDEO (nf.__nxReady); se ve su foto con el ▶ y, al tocarla otra vez, se edita
+        // esa foto (con lo ya puesto) y no el video
+        openPhotoEditor(files[i].__nxPhoto || files[i], function(nf, extra) {
           if (closed) return;
           files[i] = nf;
-          var nu = _objUrl(nf); if (nu) { urls.push(nu); cell.querySelector('img').src = nu; }
+          var isV = String(nf.type || '').indexOf('video') === 0, pv = isV && extra && extra.preview;
+          if (pv) { try { nf.__nxPhoto = new File([pv], String(nf.name || 'foto').replace(/\.[a-z0-9]+$/i, '') + '.jpg', { type: 'image/jpeg' }); } catch (e) { nf.__nxPhoto = pv; } }
+          var nu = _objUrl(pv || nf); if (nu) { urls.push(nu); cell.querySelector('img').src = nu; }
           cell.classList.add('is-edited');
-        });
+          var vb0 = cell.querySelector('.nx-grev-vid');
+          if (isV && !vb0) { vb0 = document.createElement('span'); vb0.className = 'nx-grev-vid'; vb0.setAttribute('aria-label', t('grev_video', 'Vídeo')); vb0.innerHTML = PLAY_SVG; cell.appendChild(vb0); }
+          else if (!isV && vb0) vb0.remove();
+        }, { music: true });
       });
     }
     m.className = (opts && opts.file) ? 'nx-grev-media nx-grev-file' : 'nx-grev-media';

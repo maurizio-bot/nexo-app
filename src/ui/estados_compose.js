@@ -1,5 +1,6 @@
 import { _overlay, _blobUrl, _b64Of, MAX_LEN, makeStatusImage, _validImg, _bigOf, _toast, _validAud, AUD_SECS, BIG_MAX, _validVid, VID_HD_TARGET, addMyStatus } from './estados.js';
 import { t } from './i18n.js';
+import { openPhotoEditor } from './photo_edit.js';
 import { _b64ToBlob, _blobToB64, _makeVideoPreview } from './video_tools.js';
 // estados.js — publicar un estado (la ventana «Mi estado»: texto, foto, audio grabado y video elegido).
 // Reestructuración 17-11: movido TAL CUAL desde estados.js (solo declaraciones; lo que se ejecuta al arrancar sigue allí, en su orden).
@@ -45,7 +46,27 @@ function _compose() {
   }
   function _noVid() { picked.vid = ''; vidPrev._nxInfo = null; _prevSrc(vidPrev, null); vidPrev.style.display = 'none'; vidCover.style.display = 'none'; }
   function _noAud() { picked.aud = ''; _prevSrc(audPrev, null); audPrev.style.display = 'none'; }
-  function _noImg() { picked.img = ''; prev.removeAttribute('src'); prev.style.display = 'none'; }
+  function _noImg() { picked.img = ''; picked.file = null; prev.removeAttribute('src'); prev.style.display = 'none'; editBtn.style.display = 'none'; }
+  // 03-12 (dueño): la foto del estado se edita con el mismo editor que en el chat (texto con dos dedos, stickers, música);
+  // con música vuelve como video corto y se publica como un estado de video
+  var editBtn = document.createElement('button'); editBtn.id = 'estado-editar'; editBtn.type = 'button'; editBtn.className = 'nx-btn';
+  editBtn.textContent = '✏️ ' + t('est_edit_photo', 'Editar'); editBtn.style.display = 'none';
+  editBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    var src = picked.file; if (!src) return;
+    openPhotoEditor(src, function(nf) {
+      if (!o.isConnected) return;
+      if (String(nf.type || '').indexOf('video') === 0) { _pickVid(nf); return; }
+      _useImg(nf);
+    }, { music: true });
+  });
+  function _useImg(f) {
+    makeStatusImage(f).then(function(dataUri) {
+      if (!_validImg(dataUri) && !_bigOf(dataUri)) { _toast(t('est_img_too_big', 'La foto es muy pesada para un estado')); return; }
+      _noAud(); _noVid(); // una sola media por estado
+      picked.img = dataUri; picked.mime = 'image/jpeg'; picked.file = f; prev.src = dataUri; prev.style.display = 'block'; editBtn.style.display = '';
+    }).catch(function() { _toast(t('misc_avatar_not_image', 'no es una imagen')); });
+  }
   // el video elegido (data URI que se publica) y su previa (blob); info: { desc, name, size } para la portada y el registro
   function _useVid(d, mime, blob, info) {
     _noImg(); _noAud(); // una sola media por estado
@@ -83,11 +104,7 @@ function _compose() {
   var fin = document.createElement('input'); fin.type = 'file'; fin.accept = 'image/*'; fin.style.display = 'none';
   fin.addEventListener('change', function() {
     var f = fin.files && fin.files[0]; if (!f) return;
-    makeStatusImage(f).then(function(dataUri) {
-      if (!_validImg(dataUri) && !_bigOf(dataUri)) { _toast(t('est_img_too_big', 'La foto es muy pesada para un estado')); return; }
-      picked.img = dataUri; picked.mime = 'image/jpeg'; prev.src = dataUri; prev.style.display = 'block';
-      _noAud(); _noVid(); // una sola media por estado
-    }).catch(function() { _toast(t('misc_avatar_not_image', 'no es una imagen')); });
+    _useImg(f);
   });
   var photoBtn = document.createElement('button');
   photoBtn.id = 'estado-foto';
@@ -142,8 +159,8 @@ function _compose() {
     console.warn('[VIDEO] Estado: no se pudo leer el video elegido (' + desc + '): ' + ((e && (e.name || e.message)) || e));
     _toast(t('est_vid_read_fail', 'No se pudo leer el video: vuelve a elegirlo'));
   }
-  vfin.addEventListener('change', function() {
-    var f = vfin.files && vfin.files[0]; if (!f) return;
+  vfin.addEventListener('change', function() { var f = vfin.files && vfin.files[0]; if (f) _pickVid(f); });
+  function _pickVid(f) {
     var vt = _vidMime(f), desc = (vt || f.type || '?') + ', ' + Math.round(f.size / 1024) + ' KB';
     _busy(true);
     // 3032: un video de hasta 5 MB va tal cual (sin recomprimir); más grande, se recodifica.
@@ -184,7 +201,7 @@ function _compose() {
         });
       });
     }, function(e) { _busy(false); _readFail(e, desc); }).catch(function() { _busy(false); _toast(t('est_vid_fail', 'No se pudo preparar el video')); });
-  });
+  }
   vidBtn.addEventListener('click', function(e) { e.stopPropagation(); try { vfin.value = ''; } catch (x) {} vfin.click(); });   // 3200: el mismo video se puede volver a elegir
   var row = document.createElement('div'); row.className = 'nx-ask-actions';
   var pub = document.createElement('button');
@@ -201,7 +218,7 @@ function _compose() {
     if (addMyStatus(ta.value, picked.img, picked.mime, picked.aud, picked.amime, picked.vid, picked.vmime)) o.remove();
   });
   row.appendChild(pub);
-  box.appendChild(h); box.appendChild(prev); box.appendChild(vidPrev); box.appendChild(vidCover); box.appendChild(audPrev); box.appendChild(ta);
+  box.appendChild(h); box.appendChild(prev); box.appendChild(editBtn); box.appendChild(vidPrev); box.appendChild(vidCover); box.appendChild(audPrev); box.appendChild(ta);
   var mrow = document.createElement('div'); mrow.className = 'nx-ask-actions';
   mrow.appendChild(photoBtn); mrow.appendChild(audBtn); mrow.appendChild(vidBtn);
   box.appendChild(mrow); box.appendChild(fin); box.appendChild(vfin); box.appendChild(row);
