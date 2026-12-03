@@ -85,8 +85,35 @@ const { importSrc } = require('./srcmod');
   r.c3_esperan = ['msg_l1', 'msg_l2', 'msg_l3', 'msg_l4'].every((id) => b.estados[id] === 'pending');
   r.c3_ok = r.c3_largos_por_puente === 1 && r.c3_corto_sale && r.c3_esperan;
 
+  // (4) 03-12 (Roberto 09:03, 3211): Bluetooth DIRECTO que el nativo suelta tras el primero (_bleCongested): los demás largos esperan
+  {
+    const BT = 'AA:00:00:00:00:0b', pend = [], estados = {}, envios = [];
+    let muerto = false;
+    for (let i = 0; i < 5; i++) pend.push({ msgId: 'msg_d' + i, _own: true, status: 'pending', content: largo(i) });
+    pend.push({ msgId: 'msg_dcorto', _own: true, status: 'pending', content: 'hola' });
+    window.vaultGetPendingMessages = () => Promise.resolve(pend.filter((m) => !(estados[m.msgId] === 'sent')));
+    window.vaultUpdateMessageStatus = (nx, id, s) => { estados[id] = s; return Promise.resolve(); };
+    const bi = Object.assign(Object.create(null), BLE_MESSAGE_METHODS, {
+      localNexoId: 'nxcccccccc',
+      _callRadioHold: () => false, _isMsgInFlight: () => false, _markHiddenQuiet: noop, _noteRelayedOut: noop, _noteWakePending: noop,
+      _resolveDeviceIdForNexoId: () => BT, _getDeviceState: () => ({ state: 'ready_to_chat' }), _bleCongested: (d) => muerto && d === BT,
+      relay: { relayHop: () => null, isBridgeStalled: () => false, discover: noop },
+      net: { canReach: () => false, mailboxOk: () => false, mailboxFilesOk: () => false, gwOnly: () => false, viaBridge: () => false },
+      lan: { canReach: () => false },
+      ackSystem: {
+        flushReceipts: noop, isDone: () => false, resumeOutgoingTransfers: noop,
+        sendChunkedMessage: (dev, txt, meta, mid) => { envios.push({ dev, mid }); muerto = true; return Promise.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' })); },
+        sendWithRetry: (dev, txt, mid) => { envios.push({ dev, mid }); return Promise.resolve(); },
+      },
+    });
+    bi._resendPendingMessages('nxeeeeeeee');
+    await sleep(1500);
+    r.c4_largos_por_bt = envios.filter((e) => e.mid !== 'msg_dcorto').length;
+    r.c4_ok = r.c4_largos_por_bt === 1 && envios.some((e) => e.mid === 'msg_dcorto') && ['msg_d1', 'msg_d2', 'msg_d3', 'msg_d4'].every((id) => estados[id] === 'pending');
+  }
+
   console.log = oLog; console.warn = oWarn;
-  const ok = r.arrancado_no_cuenta && r.otro_camino_no_cuenta && r.mismo_camino_cuenta && r.c2_ok && r.c3_ok;
+  const ok = r.arrancado_no_cuenta && r.otro_camino_no_cuenta && r.mismo_camino_cuenta && r.c2_ok && r.c3_ok && r.c4_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   if (!ok) console.log(logs.filter((l) => /JUMP|BLEInterface/.test(l)).slice(-30).join('\n'));
   console.log('PUENTECOLA ' + JSON.stringify(r));

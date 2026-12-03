@@ -54,6 +54,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
 - **03-12 09:00 (rama `ccr-72135e1e-yh5npv`, para la PRÓXIMA APK):** calidad ya no califica los enlaces de paso anónimos del puente
   (`a:<mac>`; salían «ble b→m (caído)» al soltarlos). `calidad_live.js` tick + prueba Q7b en `calidad.js` (roja sin el arreglo).
+  Y: vuelta de pendientes por un Bluetooth DIRECTO que el nativo soltó (`_bleCongested`): los textos largos esperan otro camino en vez de
+  probarse uno por uno ~10 s cada uno (Roberto→Arzel 09:03, 30 × ~250 KB). `ble_messages.js` + caso c4 en `puentecola.js`.
+  ANTES DE SUBIR: `prepush.js --base 8fa4a97` (toca la zona de envío: lista larga).
 - **PLAN DEL DOMINGO (tras el reinicio del límite; lo grande, dueño 03-12 «lo chico ahora, lo grande el domingo a las 2»):** en orden,
   decir el costo antes de cada uno:
   1. **M1c un solo escáner** (app + nativo; toca todas las búsquedas → batería completa una vez).
