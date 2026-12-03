@@ -22,10 +22,28 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-- **03-12 ~01:00 México (sesión ccr-cc26540a) — EMPEZAR AQUÍ:** M9c (`LinkFsm.stats` + `getLinkStats` + líneas «medido por el
-  nativo» del diagnóstico) y el ARREGLO de sincronía en el tope (diag. S23↔S24 3208 22:29: el suelo va en el primer «sd» y B usa el
-  mayor; `syncsuelo.mjs`) YA ESTÁN EN NEXOCHAT con [skip ci]. Revisión previa `--base origin/NEXOCHAT` verde salvo `estadovideo.js`
-  (HEVC del Chromium de aquí, ajena); Kotlin: tipos OK, `gradle test` 457 verdes.
+- **03-12 ~01:35 México (sesión ccr-021867fc «Organizar documentos», rama `ccr-021867fc-4qalf7`) — EMPEZAR AQUÍ. TODO JUNTO EN UNA
+  SESIÓN (dueño 03-12 ~01:30): se juntaron aquí `ccr-dc0c6564-xcj5ae` (diseño de caminos nuevos, no estaba en NEXOCHAT) y
+  `ccr-03edfc81-7ukzgg` (Fénix + «tiempo hasta listo» de M9c); sesiones viejas archivadas.
+  (1) CI de la APK 3261 (run 47046249929): revisar. Verde → 3–5 pruebas al dueño → APK siguiente con lo acumulado.
+  (2) M9c + arreglo de sincronía: YA EN NEXOCHAT (Kotlin verde, 457). (3) diseño caminos nuevos: hecho (abajo).
+  (4) Organizar los documentos (abajo, punto 4).
+- **03-12 ~02:00 México (sesión ccr-dc0c6564, rama `ccr-dc0c6564-xcj5ae` = la de abajo + diseño):**
+  (1) CI de la APK 3261 (run 47046249929) SIN revisar aún (no hay aviso programado: revisarlo al empezar). Verde → 3–5 pruebas al dueño.
+  (2) M9c + arreglo de sincronía (abajo): revisión previa `--base origin/NEXOCHAT` HECHA: 168 ✓, solo rojo `estadovideo.js` (3200,
+  ajena: falla igual con NEXOCHAT en el contenedor). FALTA Kotlin (tipos `tests/kotlin-android` compileKotlin + `gradle test` en
+  `tests/kotlin`; se cortó al cerrar la sesión) → verde → merge a NEXOCHAT con [skip ci].
+  (3) HECHO (dueño 03-12): diseño de caminos nuevos en `CONTRATO_CAMINOS_28-11.md` §B.2.10 (Wi-Fi Aware con PRIORIDAD sobre WD y BT para
+  lo que se manda cuando los dos lo tienen, BT igual para buscarse/reposo/reserva; punto de acceso local; Bluetooth clásico; satélite;
+  LoRa solo hueco; SMS fuera) y UWB para los últimos metros en `MODO_CONCIERTO.md`. Siguiente barato: detección Aware/UWB en el diagnóstico.
+  (4) **TEMA DE LA SESIÓN NUEVA (dueño 03-12, aprobado): ORGANIZAR LOS DOCUMENTOS.** Sin mover rutas que nombran código/pruebas:
+  índice único `docs/INDICE.md` por objetivo (caminos, llamadas, seguridad, entrega cerrada, concierto, tienda…) con tipo (diseño/plan/
+  auditoría/historia), vigente o no, % de avance y prioridad; una línea de estado arriba en cada documento vigente; pasar a
+  `docs/historial/` lo que sea historia y nadie nombra (sin referencias: PRUEBAS_FISICAS, ENTREGA_CERRADA_INVESTIGACION; con pocas,
+  arreglando el enlace: PLAN_ENTREGA, REVISION_ADVERSA/FABLE, MEDICION_CAMINOS, NEXO_CONTEXTO; PENDIENTES, CONTRATOS_ENTREGA_OFFLINE y
+  PLAN_CAPACIDAD los nombra el código: se quedan); recalcular los % de `AREAS.md` (son del 16-11) y enlazar el índice desde
+  `nexo-private/TABLERO.md`. Solo documentos: [skip ci].
+- **03-12 ~01:00 México (sesión ccr-cc26540a, rama `ccr-cc26540a-rin7g7` = NEXOCHAT bd6eab5 + 3 commits [skip ci]):**
   (1) Revisar CI de la APK 3261 (run 47046249929, NEXOCHAT bd6eab5; debía acabar ~01:20 México). Verde → 3–5 pruebas al dueño.
   NO se subió APK nueva antes porque el workflow cancela el CI en curso (cancel-in-progress) y a la 3261 le faltaban ~25 min.
   (2) APK SIGUIENTE (con lo acumulado: sincronía en el tope + M9c): subir cuando acabe la 3261 (sentido común; el arreglo de

@@ -136,3 +136,12 @@ integrante del modo de ESE grupo (todos dieron su consentimiento) podría leer e
   `nativo_*`). Límites conocidos: por internet solo a quien es CONTACTO (NetBg no tiene la clave de pareja de un integrante que no
   lo es; por Bluetooth sí llega); si Android mata el proceso y el servicio vuelve solo, ya no puede llevar `location` (lo pide en
   segundo plano) hasta que la app se abra. Medir en campo con dos teléfonos (diagnóstico: líneas `[CC]` del registro nativo).
+
+## UWB para los últimos metros (dueño 03-12-2026 ~01:30 México: «nos vendría muy bien para el modo concierto»)
+La señal Bluetooth en la multitud rebota y los cuerpos la tapan: da «cerca/lejos» y tendencia, no más. UWB (banda ultraancha) mide la
+distancia a ~10 cm y, en teléfonos con varias antenas, la DIRECCIÓN (flecha, como el AirTag). Escalera de la búsqueda: GPS de lejos →
+Bluetooth → si LOS DOS tienen UWB y están a ≲ 50 m: «a 12 m, a tu izquierda» con flecha. Los datos para arrancar la sesión UWB se
+pasan por el Bluetooth que ya hay (androidx.core.uwb). Límites a confirmar: solo gama alta (Pixel 6 Pro+, Galaxy S21+/Ultra en adelante,
+Z Fold; los modelos base no); probablemente pide la app a la vista al menos en el que busca; Android↔iPhone no está claro.
+Cuándo: después de medir en campo el nativo del modo (arriba); entra como mejora de la parte de cerca. Primer paso barato: que el
+diagnóstico diga si el teléfono tiene UWB (FEATURE_UWB).
