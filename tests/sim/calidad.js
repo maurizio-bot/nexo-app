@@ -43,6 +43,10 @@ const { importSrc } = require('./srcmod');
   const q = logs.filter((l) => /^\[CALIDAD\] nxc ble [bim]→/.test(l));
   r.Q7_vivo = q.length === 2 && /ble b→i \(-87 dBm, -4 dB\/10s, lp 150 ms\)/.test(q[0]) && /ble i→m \(caído\)/.test(q[1]);
   if (!r.Q7_vivo) r.q7_logs = q;
+  // Q7b (diagnóstico 03-12 09:00): un enlace de PASO anónimo del puente («a:<mac>») no se califica: al soltarlo no sale «caído»
+  const lvA = new Map([['a:43bda292aada', { state: 'LISTO', rttMs: 90 }]]); const LA = new CalidadLive({ _linkView: lvA, _macToNexoId: new Map(), lan: null });
+  const nLog = logs.length; console.log = (...a) => logs.push(a.join(' ')); LA.tick(now += 5000); lvA.clear(); LA.tick(now += 5000); console.log = orig;
+  r.Q7b_paso_anonimo = !logs.slice(nLog).some((l) => /a:43bda292aada/.test(l)) && !LA.diagLineas().some((l) => /a:/.test(l));
   // Q8 conexión directa (WebRTC): ida y vuelta del par de candidatos → rango «p2p»; como mucho una lectura cada 5 s
   r.Q8_p2p_rangos = [rangoLectura('p2p', { rtt: 80 }), rangoLectura('p2p', { rtt: 500 }), rangoLectura('p2p', { rtt: 1500 })].join('') === 'bim';
   let pide = 0; const p2p = { rtt: () => { pide++; return Promise.resolve(120); } };
