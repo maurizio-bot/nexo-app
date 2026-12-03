@@ -15,12 +15,12 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 |---|---|---|---|
 | 1 | Seguridad | **54 %** | Cifrado sólido y auditado; Fénix desde 4 guardianes y con trozos dañados (03-12); falta Fénix Entorno y la auditoría final. Detalle en el privado. |
 | 2 | Conexión y robustez | **53 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Baja del 57 % porque se sumó trabajo nuevo, no porque algo se rompiera. |
-| 3 | Mensajes y chat | **75 %** | Todo lo básico hecho; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada y el punto de encuentro. |
-| 4 | Llamadas | **59 %** | Voz, vídeo, grupo, dos a la vez y pantalla compartida hechos; falta el eco, el auricular/altavoz automático, el gasto de datos por relés y la llamada que cambia de camino (E4). |
-| 5 | Interfaz | **69 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2; estados en su pantalla y modo sol en prueba; falta la bienvenida ≤ 40 s y quitar los avisos de camino en la app final. |
+| 3 | Mensajes y chat | **78 %** | Todo lo básico hecho; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada y el punto de encuentro. |
+| 4 | Llamadas | **62 %** | Voz, vídeo, grupo, dos a la vez y pantalla compartida hechos; falta el eco, el auricular/altavoz automático, el gasto de datos por relés y la llamada que cambia de camino (E4). |
+| 5 | Interfaz | **74 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2; estados en su pantalla y modo sol en prueba; falta la bienvenida ≤ 40 s y quitar los avisos de camino en la app final. |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
 | 7 | Publicación | **48 %** | Cuenta, paquete, privacidad y ficha hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
-| | **Global** | **55 %** | Media ponderada por el peso de cada área (sin iPhone: 55 %). |
+| | **Global** | **56 %** | Media ponderada por el peso de cada área (sin iPhone: 56 %). |
 
 ## 🔴 Problemas grandes (al día 03-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
@@ -47,7 +47,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    dueño 02-12, cuando él diga): `docs/PASO_A_TIENDA.md`.
 9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
-Pesos de cada área (hecho / total, 03-12): 1 → 19,4/36 · 2 → 43,2/82 · 3 → 27,8/37 · 4 → 20,2/34 · 5 → 13,8/20 · 6 → 5/22 · 7 → 14,8/31.
+Pesos de cada área (hecho / total, 03-12): 1 → 19,4/36 · 2 → 43,2/82 · 3 → 28,8/37 · 4 → 21,2/34 · 5 → 14,8/20 · 6 → 5/22 · 7 → 14,8/31.
 
 ## 1. Seguridad — 54 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
@@ -114,7 +114,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Internet rápido para archivos por conexión directa (WebRTC, paso 4; PENDIENTES 14-11 «caminos», PREPARADO).
 - Relés propios / servidor TURN: decidido esperar a que NEXO dé ingresos (16-11).
 
-## 3. Mensajes y chat — 75 %
+## 3. Mensajes y chat — 78 %
 **Hecho**
 - Texto cifrado con ✓ / ✓✓ / leído; responder, reenviar, editar, eliminar, copiar. ×3
 - Fotos, vídeos y archivos con miniaturas; guardar en la galería con respuesta (3130). ×2
@@ -126,6 +126,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Fotos con la cámara del propio teléfono (modo noche, su calidad): «Cámara» abre la del teléfono y vuelve a «Antes de enviar» con el ojo; la de NEXO queda para vídeo (dueño 17-11, opción A; 3171). ×1
 - Sin avisos del chat abierto también por internet (dueño 17-11; 3172). ×1
 - «Ver una vez» también para vídeos (3163) y foto del contacto como icono grande en el aviso (`MsgNotifier` setLargeIcon; visto 03-12). ×2
+- Abrir el chat tocando el aviso manda el «leído» de lo que ya estaba (3158, prueba en ci.js; visto 03-12). ×1
 
 **En prueba del dueño (rama, APK 3072)**
 - Nota de voz: mantener y soltar envía; deslizar a la izquierda cancela (3143, 3145). ×1
@@ -142,7 +143,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 **Falta**
 - Texto del mensaje en el aviso con la app cerrada (llave en el Keystore; aprobado; PENDIENTES 15-11 noche «anti-suplantación»). ×2
 - Punto de encuentro sin señal («¿dónde están?»), para EDC (plan, etapa 4). ×2
-- ¿Abrir el chat desde el aviso manda el «leído» de lo que ya estaba? Sin confirmar (PENDIENTES 13-11, puente). ×1
 - Adjuntos de grupo por Bluetooth de más de ~1 MB (robustez.json «grupos»). ×1
 - Editor de fotos antes de mandar: dibujar, texto, girar, recortar, deshacer (`photo_edit.js`, prueba `fotoeditar.js`; HECHO 03-12, va en la APK siguiente a la de hoy). ×1
 
@@ -150,7 +150,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Vídeos de TikTok/Instagram/Facebook (dueño 16-11): propuesta (1) enlaces tocables con tarjeta del sitio, abre en su app; (2) NEXO en el menú «Compartir» de Android (nativo); volver con el gesto de atrás (deslizar desde abajo es «inicio» del sistema). Después: vista previa generada por quien manda. Ver dentro de NEXO: no por ahora (inicio de sesión, abrir la seguridad de la app). ×1
 - Ninguna abierta.
 
-## 4. Llamadas — 59 %
+## 4. Llamadas — 62 %
 **Hecho**
 - Voz 1-a-1 por Bluetooth, Wi-Fi e internet directo (WebRTC). ×3
 - Vídeo 1-a-1 por Wi-Fi e internet directo; por relés en imágenes pequeñas (3056). ×3
@@ -185,13 +185,14 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - «Rechazar» con la app cerrada firmado por el nativo, para que el que llama se entere al momento (§4.7).
 - Llamadas por internet que caen a relés con datos móviles: sin servidor TURN propio no hay arreglo completo (espera ingresos).
 
-## 5. Interfaz — 69 %
+## 5. Interfaz — 74 %
 **Hecho**
 - 5 idiomas (español, italiano, inglés, portugués de Brasil, francés), también en los avisos del teléfono (3121–3123). ×3
 - Estilo unificado con la pantalla de Contactos en toda la app (3140, APK 3071). ×2
 - Salón de juegos (Conecta 4, tres en raya, Tetris…). ×2
 - Textos auditados, todo en «tú», chat aligerado con miniaturas (2979–2990, 2987). ×1
 - Nombre «Nexbeat» y logo «E2» (29-11; detalle en el privado). ×1
+- Asistente de batería al instalar: pantalla que explica y abre el ajuste, y guía al «inicio automático» del fabricante (`battery_prompt.js`, 2811; visto 03-12). ×1
 
 **En prueba del dueño**
 - NEXO Touch: tick, onda y pulso al tocar, ajuste de vibración (2968; §A.21). ×2
@@ -204,7 +205,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Bienvenida ≤ 40 s (introducción, foto, retrato vivo, firma viva, huella), oculta tras una bandera (dueño 16-11). ×2
 - Quitar los avisos de camino («por Bluetooth», «conectado/en línea por…») en la app terminada (dueño 16-11). ×1
 - NEXO Touch parte 2: áreas de toque en hojas, cámara y juegos; diagnóstico del motor de vibración. ×1
-- Asistente de batería de un toque al instalar (plan, etapa 2). ×1
 
 **Espera decisión del dueño**
 - Sonidos propios (COLA_DE_PULIDO C).
