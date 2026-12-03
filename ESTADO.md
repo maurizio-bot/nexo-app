@@ -56,6 +56,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   28 s después; BT a -89 dBm); todo cuadra. Para la PRÓXIMA APK: «visto» con fecha si no es de hoy (`diag_state.js`). También: «Archivos de hoy … → ? por ?» eran copias
   de FÉNIX (fx_/fxs_): su progreso va marcado `kind:'fenix'` (`chat_stream.js`, `ble_ack_incoming.js`) y `diag_cuadre.js` no las apunta
   (prueba `diagfenix.js`). Diag. Roberto 09:16 (Alex net→ninguno, build ?) = ruido ya arreglado por V5, pendiente de APK.
+- **03-12 ~10:15 (sesión ccr-917780d2): todo lo de abajo ya está en NEXOCHAT con [skip ci] (sin APK). La PRÓXIMA APK lo junta todo:
+  correr `node tests/sim/prepush.js --base 2236586` (+ Kotlin por NetForApp) y subir sin [skip ci] cuando el dueño duerma o tarde en escribir.**
 - **03-12 ~10:00: editor de fotos A LA VISTA (dueño: «no lo veo»; en la 3211 solo se abría tocando la foto en la revisión de la galería):**
   lápiz visible en cada foto (`gallery_review.js` `.nx-grev-pen`) y botón ✎ en la revisión de la cámara propia (`camera.js` `_editReview`,
   `#cam-review-edit` en index.html). Prueba `fotoeditar.js` E10; `fotocamara.js` e `i18n.js` en verde. Para la PRÓXIMA APK.
