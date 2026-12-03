@@ -52,6 +52,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 10:10: registro de TIEMPOS DE CONEXIÓN** (`tools/tiempos_conexion.cjs`, datos en el privado; regla en CLAUDE.md). Con 4 diags
+  de hoy: Bluetooth mediana 0,9 s, internet 0,5 s, Wi-Fi local 0,8 s, PERO el S24 tarda 11,1 s en Wi-Fi local (1 vez): vigilar; si se
+  repite, mirar en su registro qué espera (la comprobación de la app del otro, «su app no contestó» ×6 hoy).
 - **03-12 10:00 — IMPORTANTE para la PRÓXIMA APK (pérdida con ✓✓):** con la app cerrada, `NetBg` daba la ✓✓ de lo que llega por
   internet y lo guardaba solo en MEMORIA (`forApp`): si el proceso moría antes de volver la app (forzar cierre, ahorro, actualización), se
   perdía con la ✓✓ dada (diag. S24 09:26: Alex, 3205, forzó cierre 09:13). Ahora a DISCO antes de la ✓✓: `NetForApp.kt` (+ `keep` en

@@ -108,6 +108,9 @@ feb 2027; el dueño delega en Claude el orden y el ritmo).
   cerrada + pantalla apagada: **2823** (`base-estable-2823`, no modificarla). Anteriores y cómo volver: `docs/PROGRESO.md`.
 - **Conteo de diagnósticos (dueño 19-11):** cada diagnóstico que manda el dueño se apunta en `nexo-private/diagnosticos/diagnosticos.json` (repo PRIVADO desde 29-11, PORQUÉ: lleva NEXO ID y horas de personas reales; clonarlo para apuntar) (día y hora de México,
   NEXO ID, síntoma, categoría, causa) y `node tests/sim/diag_stats.js` da la estadística por día, categoría y causa (¿bajan?, ¿vuelven?).
+- **Tiempos de conexión (dueño 03-12):** cada diagnóstico que llega se pasa también por `node tools/tiempos_conexion.cjs <texto>` (registro en
+  `nexo-private/diagnosticos/tiempos_conexion.json`; `--resumen` da por camino la mediana y el peor). PORQUÉ: ver si cada camino tarda
+  más o menos con las builds y cazar los lentos (03-12: Wi-Fi local 11,1 s en el S24 frente a 0,8 s en los demás).
 - Diagnóstico de fallos en teléfonos reales: pedir al dueño Perfil → Copiar diagnóstico (ambos teléfonos).
 - **Versiones viejas (dueño 14-11):** la app aún no está en la tienda; se arregla la ÚLTIMA versión. No dar peso a los teléfonos con
   versiones anteriores (sí o sí tendrán que actualizar) ni engordar la app con compatibilidad o avisos pensados para ellas.
