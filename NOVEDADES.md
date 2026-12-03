@@ -22,7 +22,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglos y mejoras de conexión.
+- Arreglado: un mensaje recibido con la app cerrada podía perderse si el teléfono cerraba NEXO antes de abrirla.
+- Menos avisos falsos de «cambio de camino» cuando el que cambia de red eres tú.
+- El diagnóstico automático respeta lo que elegiste al empezar (con o sin nombres).
 </es-419>
 <!-- /APK -->
 
