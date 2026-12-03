@@ -97,7 +97,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Batería de un día entero: latido del Wi-Fi cada 4 s, medir al final del día (PENDIENTES 15-11 tarde; robustez.json «caminos»). ×2
 - Causa raíz del estado de cifrado que vuelve atrás (Nubia; PENDIENTES 13-11, 3067). ×1
 - Cuotas de espacio por contacto (Grok 4; PENDIENTES 15-11 tarde). ×1
-- Al ABRIR la app en frío (3108, diagnóstico del S24 09:57): bajó 5,3 MB de los relés en el primer minuto y 4,4 MB eran repetidos; el margen de 3249 cubre el regreso de segundo plano, no el arranque. Ver `nx1n36c283` 19-11 09:57. ×1
+- Al ABRIR la app en frío (3108, S24 19-11 09:57: 4,4 MB repetidos de los relés): lo guardado mientras estaba cerrada subía el margen a 10 min; HECHO 03-12 (`net_relays._noteLag`, `margencongelado.js` M4), va en la APK siguiente a la de hoy. ×1
 - El S24 reabre cada ~60 s el enlace de cliente que Austin le cierra por repetido (3 cierres en 10 min; diagnóstico de Austin 19-11 14:23). ×1
 - **Mensaje atorado durante una videollamada** (S23→S24, 19-11 21:28–21:46): el S23 no oía la presencia del S24 por internet aunque estaban en videollamada; un texto de 9 trozos quedó ≥ 17 min sin llegar («Buzón no disponible: Abortado»). Revisar por qué la presencia por relés se pierde de un solo lado con datos móviles + ahorro de batería. ×2
 - Videollamada: tras cada cambio de red del otro, errores de decodificación y huecos sin imagen de hasta ~25 s (19-11 21:21). ×1

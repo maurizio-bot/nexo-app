@@ -708,6 +708,10 @@
      "prueba": "3249 (diagnósticos 19-11"
     },
     {
+     "fallo": "03-12 (S24 3108 19-11 09:57, al ABRIR la app en frío: 5,3 MB bajados en el primer minuto, 4,4 MB repetidos): lo que el relé guardó mientras la app estaba cerrada contaba al arrancar como retraso del relé (3249 solo cubría la vuelta de segundo plano) y subía el margen a 10 min durante 12 h. Ahora lo de antes de abrir la app no cuenta. margencongelado.js M4 (contraprueba: 331 s)",
+     "prueba": "3249 (diagnósticos 19-11"
+    },
+    {
      "fallo": "3348 (diagnósticos del dueño 26-11 14:47–17:11, 3156/3159: 4 textos al S23 con «!»; relés «rate-limited: too many gift wraps» → «banned»; otro «not in our web of trust»): cada sobre seguía yendo a todos los relés aunque uno ya limitara (cada uno, otra infracción). Ahora el relé que limita/castiga/no deja publicar queda en pausa (20 s → 10 min; castigo 10 min → 2 h; política 6 h), entra la reserva, con todos en pausa queda pendiente sin mandar nada y tras un límite lo pesado sale con respiro. relelimita.js (contraprueba: 7 sobres también a los que limitaban)",
      "prueba": "3348 (diag. del dueño 26-11"
     },

@@ -11,6 +11,10 @@ var RESYNC_MIN_GAP_MS = 15000, RESYNC_MAX_BACK_MS = 120000;
 // llegara «en vivo» y tarde: el margen subía al máximo (10 min) y se recordaba 12 h, así que cada vuelta a la app y cada «deslizar»
 // volvía a bajar 10 min de todo de cada relé (S24: 12,2 MB repetidos en 18 min). Como las medidas de velocidad (3241): un retraso cuyo
 // rato abarca la app en segundo plano (o su vuelta) no es el del relé ni el del reloj del otro: no cuenta.
+// 03-12 (AREAS 2, diagnóstico S24 3108 19-11 09:57: al ABRIR la app en frío bajó 5,3 MB en el primer minuto, 4,4 MB repetidos): lo
+// mismo al ARRANCAR: un sobre de antes de que esta app existiera (lo que el relé guardó mientras estaba cerrada) llega «tarde» por la
+// app, no por el relé; contaba como desfase, subía el margen a 10 min y se recordaba 12 h. `_appStart` (prueba: se puede cambiar).
+var _PG_START = Date.now();
 var _pgHiddenAt = 0, _pgVisibleAt = 0;
 if (typeof document !== 'undefined' && document && typeof document.addEventListener === 'function') {
   try { document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') _pgHiddenAt = Date.now(); else _pgVisibleAt = Date.now(); }); } catch (e) {}
@@ -400,6 +404,7 @@ export const netRelays = {
     var lag = Date.now() / 1000 - ca;
     if (!(lag > 0) || lag > 86400) return;                    // reloj adelantado (no hace falta margen) o algo de otro día
     if (!_pageAwakeSince(ca * 1000)) return;                  // 3249: esperó a que esta app despertara (no es retraso del relé)
+    if (ca * 1000 < (typeof this._appStart === 'number' ? this._appStart : _PG_START)) return; // 03-12: de antes de abrir la app (arranque en frío)
     var st = this.state || (this.state = {}), now = Date.now();
     var cur = (Number(st.lagS) > 0 && now - (Number(st.lagAt) || 0) < LAG_KEEP_MS) ? Number(st.lagS) : 0;
     if (lag <= cur) return;

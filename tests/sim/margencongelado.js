@@ -5,6 +5,7 @@
 //  M1  sobre de hace 429 s procesado justo al volver la app a la vista (estuvo oculta) → el margen NO sube (sigue en 120 s);
 //  M2  sobre procesado con la app oculta → no cuenta;
 //  M3  desfase de verdad (app a la vista todo el rato, sobre de hace 200 s) → sí cuenta (margen 230 s), como en 3212.
+//  M4  (03-12, S24 3108 al abrir en frío: 4,4 MB repetidos) sobre de ANTES de abrir la app, procesado al arrancar → no cuenta (120 s).
 // Contraprueba (build anterior): M1 y M2 fallan.
 // Uso: node margencongelado.js <dir_build>
 'use strict';
@@ -25,8 +26,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const check = (id, ok, msg) => { res.push(ok); console.log((ok ? 'OK  ' : 'FAIL') + ' ' + id + ' ' + msg); };
 
   // M3 primero: la app lleva a la vista todo el rato (ningún cambio de visibilidad en el rato del sobre)
-  const a = mk();
+  const a = mk(); a._appStart = 0;   // la app lleva abierta desde antes del sobre
   a._noteLag({ created_at: now() - 200 });
+  const d = mk();                     // recién abierta: lo de hace 300 s es de cuando estaba cerrada
+  d._noteLag({ created_at: now() - 300 });
+  check('M4', d._sinceMarginS() === 120, 'sobre de antes de abrir la app (arranque en frío): margen ' + d._sinceMarginS() + ' s (esperado 120)');
   check('M3', Math.abs(a._sinceMarginS() - 230) <= 2, 'desfase real a la vista: margen ' + a._sinceMarginS() + ' s (esperado 230)');
 
   // La app pasa a segundo plano y se congela; al volver se procesa lo detenido
@@ -42,6 +46,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check('M1', c._sinceMarginS() === 120, 'sobre detenido mientras estaba congelada, al volver: margen ' + c._sinceMarginS() + ' s (esperado 120)');
 
   const ok = res.every(Boolean);
-  console.log('MARGENCONGELADO ' + JSON.stringify({ resultado: ok ? 'OK' : 'FALLO', M1_margen_s: c._sinceMarginS(), M2_margen_s: b._sinceMarginS(), M3_margen_s: a._sinceMarginS() }));
+  console.log('MARGENCONGELADO ' + JSON.stringify({ resultado: ok ? 'OK' : 'FALLO', M1_margen_s: c._sinceMarginS(), M2_margen_s: b._sinceMarginS(), M3_margen_s: a._sinceMarginS(), M4_margen_s: d._sinceMarginS() }));
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(2); });
