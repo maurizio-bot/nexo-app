@@ -158,6 +158,13 @@ const { importSrc } = require('./srcmod');
   EA.avisarEst('nxbbbbbbbb', false);
   const eb = EB.estDe('nxaaaaaaaa'); EA._bat = { level: 0.1, charging: true };
   r.Q12_bateria = !!eb && eb.b === 1 && eb.z === 0 && EA.miEst().b === 0 && EA.miEst().z === 1 && new CalidadLive(pA).miEst().b === undefined;
+  // P2: A recupera internet (Wi-Fi) → antes de 10 s espera el tope; pasado, en el siguiente paso del reloj B lo sabe; sin cambio no sale nada; A se
+  // queda sin internet → urgente, sale aunque acabe de mandar.
+  EA._bat = null; pA.net._realOpenCount = () => 1; pA.net.wifi = true; const s0 = pA.sent.length;
+  EA.tick(Date.now()); const t0x = pA.sent.length; EA._estAt.nxbbbbbbbb -= 11000; EA.tick(Date.now()); const tr1 = EB.estDe('nxaaaaaaaa');
+  EA.tick(Date.now()); const s1 = pA.sent.length;
+  pA.net._realOpenCount = () => 0; EA.tick(Date.now()); const tr2 = EB.estDe('nxaaaaaaaa');
+  r.Q12_cambio_al_momento = s0 > 0 && t0x === s0 && !!tr1 && tr1.i === 'w' && s1 === s0 + 1 && !!tr2 && tr2.i === '-' && pA.sent.length === s0 + 2;
   EB._est.get('nxaaaaaaaa').at -= 301000;
   r.Q12_caduca = EB.estDe('nxaaaaaaaa') === null;
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);

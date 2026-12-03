@@ -232,22 +232,40 @@ CalidadLive.prototype.estDe = function(nx) {
   return x && Date.now() - x.at < EST_VIGENTE_MS ? x.e : null;
 };
 // Mi estado al otro en un «cq» solo de estado (al quedar listo un enlace; respuesta: una vez). Tope: uno cada 10 s por contacto.
-CalidadLive.prototype.avisarEst = function(nx, respuesta) {
+CalidadLive.prototype.avisarEst = function(nx, respuesta, urgente) {
   var ble = this.ble, now = Date.now();
   nx = _nid(nx);
-  this._estAt = this._estAt || {};
-  if (!nx || (this._estAt[nx] && now - this._estAt[nx] < EST_GAP_MS)) return false;
-  this._estAt[nx] = now;
+  this._estAt = this._estAt || {}; this._estSent = this._estSent || {};
+  if (!nx || (!urgente && this._estAt[nx] && now - this._estAt[nx] < EST_GAP_MS)) return false;
   var me = _nid(ble.localNexoId);
   if (!me || typeof ble._sendMessageNative !== 'function') return false;
-  var obj = JSON.stringify({ type: 'cq', v: 1, ts: now, from: me, e: this.miEst(), re: respuesta ? 1 : 0 });
   var dev = null;
   try { dev = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; } catch (er) {}
   try { if (!dev && ble.lan && ble.lan.canReach(nx)) dev = 'lan:' + nx; } catch (er) {}
   try { if (!dev && ble.net && ble.net.canReach(nx)) dev = 'net:' + nx; } catch (er) {}
   if (!dev) return false;
+  var e = this.miEst();
+  this._estAt[nx] = now; this._estSent[nx] = _estFirma(e);
+  var obj = JSON.stringify({ type: 'cq', v: 1, ts: now, from: me, e: e, re: respuesta ? 1 : 0 });
   try { var pr = ble._sendMessageNative(dev, obj, null); if (pr && pr.catch) pr.catch(function() {}); } catch (er) { return false; }
   return true;
+};
+// P2 (COORDINACION_CAMINOS §4 N1): si MI estado cambia en lo que importa (internet, puente, Wi-Fi Direct, batería, lleno), se lo digo
+// a quien ya lo sabía (le mandé mi estado en los últimos 30 min y tengo camino con él) en el siguiente paso del reloj (≤ 5 s). Tope:
+// uno cada 10 s por contacto, salvo lo urgente (me quedo sin internet, me lleno o se me acaba la batería): eso sale ya.
+// Va en un «cq» de estado y no pegado a cada acuse: así no se toca el formato de los acuses y el Bluetooth lento no paga nada si no cambia.
+function _estFirma(e) { return [e.i, e.g || 0, e.wd || 0, e.b === undefined ? '?' : e.b, e.z === undefined ? '?' : e.z, e.L && e.l >= e.L ? 'lleno' : ''].join(','); }
+CalidadLive.prototype._estCambio = function(now) {
+  if (!this._estSent) return 0;
+  var e = this.miEst(), f = _estFirma(e), self = this, n = 0;
+  var urg = e.i === '-' || e.b === 1 || (e.L && e.l >= e.L);
+  Object.keys(this._estSent).forEach(function(nx) {
+    if (self._estSent[nx] === f) return;
+    if (now - (self._estAt[nx] || 0) > 1800000) { delete self._estSent[nx]; return; } // ya no estamos en contacto
+    if (self.avisarEst(nx, false, urg)) n++;
+  });
+  if (n) console.log('[CALIDAD] mi estado cambió (' + estTxt(e) + '): avisado a ' + n + ' contacto(s)' + (urg ? ' (urgente)' : ''));
+  return n;
 };
 // «internet prestado · 5/6 enlaces · puede ser puente · Wi-Fi Direct ocupado · batería baja»
 export function estTxt(e) {
@@ -358,6 +376,7 @@ CalidadLive.prototype.p2p = function(nx, p2p, now) {
 
 CalidadLive.prototype.tick = function(now) {
   var ble = this.ble, self = this, vistos = {};
+  try { this._estCambio(now); } catch (e) {} // P2
   // Bluetooth: solo con el enlace LISTO; si estaba medido y ya no lo está → caído (una vez) y se olvida
   try {
     if (ble._linkView) ble._linkView.forEach(function(s, nx) {
