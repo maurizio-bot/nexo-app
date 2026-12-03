@@ -22,6 +22,11 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **03-12 (sesión ccr-03edfc81, rama `ccr-03edfc81-7ukzgg` = NEXOCHAT 90693ce + 2 commits, SIN subir a NEXOCHAT; la APK espera el OK del
+  dueño):** hueco 1 **M3b** (`_linkGreetSync`: una «ss» por vida del enlace; al volver a la app solo `chat_nav` con su calma;
+  `sssaludo.js`) y hueco 2 **M4b** (velocidad por contacto en `usage_stats.js`, usada por `l2_fast.fasterThanWd` y Wi-Fi Direct;
+  `velcontacto.js`), las dos con contraprueba que falla en la versión vieja. Revisión previa de M3b (150 pruebas, `--base origin/NEXOCHAT`)
+  corriendo; M4b necesita la suya (`--base` = commit de M3b). Teoría P1 a detalle: `COORDINACION_CAMINOS.md` §11. SIGUIENTE: hueco 3 M9c.
 - **TODO JUNTO EN UNA SESIÓN (dueño 02-12 ~19:50 México: «toda la información en una sola sesión»; sesión ccr-90521815, rama
   `ccr-90521815-2t2hsk`):** archivadas las 4 sesiones abiertas («Nueva sesión» ccr-2f7592af, «Traspaso desde lo básico» ccr-c5f13664,
   «Revisión de sesiones pendientes», «Logo design concept» ccr-6d8cc352). Esta rama = NEXOCHAT (dbaac9a) + `ccr-6d8cc352-du2abt` (chat
