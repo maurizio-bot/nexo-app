@@ -26,6 +26,12 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Lleva: NetForApp (✓✓ con app cerrada a disco), _defaultAsk, perdido sin versión, mi red no es cambio de camino (Q14), editor de fotos a la vista,
   diagfenix. Revisión previa en verde (solo `estadovideo.js`, ajena: HEVC). Pruebas para el dueño: forzar cierre con un mensaje llegando por
   internet y abrir (debe estar); cambiar Wi-Fi→datos y ver que no llega aviso de cambio de camino; lápiz en foto de galería y de cámara.
+- **03-12 ~15:40 México — SUBIDA a NEXOCHAT (sesión ccr-a301d320): REVISAR SU CI (~85 min).** Lleva: modo sol (colores con significado),
+  sin «X» + atrás por gestos, puente que no corta al cambiar de red (gwblip), editor de fotos (dos dedos, stickers, música) y estados con
+  «Editar», filtros de avisos de cambio de camino (Q13b/Q13c). Revisiones previas en verde salvo `estadovideo.js` (idéntica a la 3212:
+  el Chromium del contenedor no abre esos videos). Pruebas para el dueño: modo sol en concierto; salir de concierto/buscar con el gesto;
+  texto con dos dedos + sticker + música en una foto de galería y en un estado; prestar internet y pasar Wi-Fi→datos.
+  NO lleva aún: «internet prestado por mi Bluetooth no es otro camino» (gwblip B5, en la rama de trabajo; falta su revisión previa).
 - **03-12 ~14:00 (sesión ccr-a301d320): EDITOR DE FOTOS (dueño): texto y stickers con DOS DEDOS** (tamaño + inclinación; el texto se parte
   solo en líneas y no pasa de lo alto: `_wrap`/`_fitText`), **stickers** (pack + propios) y **MÚSICA** (dueño eligió A: la foto sale como video
   webm corto, 15/30 s de una canción del teléfono, grabado en tiempo real; `__nxReady` → `_sendVideo` lo manda tal cual sin recodificar).
