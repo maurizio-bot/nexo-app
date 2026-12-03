@@ -418,7 +418,21 @@ class MsgNotifier(private val ctx: Context) {
             .setOnlyAlertOnce(!alert)
             .setContentIntent(pi)
         // 3094: la foto del contacto (la que la app le pasó, solo en memoria), redonda; sin foto, como antes
-        avatarBitmap(chatId)?.let { b.setLargeIcon(it) }
+        val av = avatarBitmap(chatId)
+        av?.let { b.setLargeIcon(it) }
+        // 03-12 (dueño: «solo aparece el primer mensaje… que se vean los que llegan, hasta unos 10»): con 2 o más, el aviso es una
+        // conversación con los últimos (hasta 10) en orden; cerrado dice el último. Si la app oculta el contenido, el texto ya viene
+        // genérico («Mensaje nuevo»), así que nada se filtra por aquí.
+        val lines = c.lines()
+        if (lines.size > 1) try {
+            val me = androidx.core.app.Person.Builder().setName(NativeLang.t(ctx, "me")).build()
+            val who = androidx.core.app.Person.Builder().setName(c.name.ifBlank { "Nexbeat" }).apply {
+                av?.let { setIcon(androidx.core.graphics.drawable.IconCompat.createWithBitmap(it)) } }.build()
+            val st = NotificationCompat.MessagingStyle(me)
+            lines.forEach { (t, x) -> st.addMessage(x.ifBlank { NativeLang.t(ctx, "msg_new") }, t, who) }
+            if (n > lines.size) st.setConversationTitle(c.name.ifBlank { "Nexbeat" } + " · " + NativeLang.t(ctx, "msg_new_n", "n" to n))
+            b.setStyle(st).setContentText(lines.last().second.ifBlank { NativeLang.t(ctx, "msg_new") })
+        } catch (e: Throwable) { Log.w(TAG, "Aviso con varios mensajes: ${e.message}") }
         try { nm.notify(notifId(chatId), b.build()) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones"); logNative("WARN", "Aviso NO publicado: sin permiso de notificaciones"); return }
         if (alert) logAlert(chatId)
         if (alert && wakeOnMsg()) wakeScreen(5000)

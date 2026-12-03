@@ -24,6 +24,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Llamada fuera de la app: aviso arriba con el nombre, el tiempo y «Colgar».
 - Modo concierto: barra arriba que te recuerda que está activo, y el grupo se ve en ámbar en tus chats.
+- En el aviso de un chat se leen los últimos mensajes (hasta 10), no solo el primero.
+- Llamada y modo concierto a la vez: las dos barras, una debajo de la otra.
 - Si un teléfono te presta internet por Bluetooth, ya no se toma como otro camino.
 </es-419>
 <!-- /APK -->

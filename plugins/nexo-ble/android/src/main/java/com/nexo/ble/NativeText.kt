@@ -13,6 +13,7 @@ object NativeText {
     private val T: Map<String, Array<String>> = mapOf(
         //                       es                                  it                                      en                                   pt                                        fr
         "msg_new" to arrayOf("Mensaje nuevo", "Nuovo messaggio", "New message", "Nova mensagem", "Nouveau message"),
+        "me" to arrayOf("Tú", "Tu", "You", "Você", "Toi"),
         "msg_new_n" to arrayOf("{n} mensajes nuevos", "{n} nuovi messaggi", "{n} new messages", "{n} novas mensagens", "{n} nouveaux messages"),
         "msg_photo" to arrayOf("📷 Foto", "📷 Foto", "📷 Photo", "📷 Foto", "📷 Photo"),
         "msg_video" to arrayOf("🎥 Vídeo", "🎥 Video", "🎥 Video", "🎥 Vídeo", "🎥 Vidéo"),

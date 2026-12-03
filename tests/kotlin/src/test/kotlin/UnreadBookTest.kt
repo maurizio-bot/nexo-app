@@ -69,6 +69,21 @@ class UnreadBookTest {
         assertFalse(b.refreshText("nxaaaaaaaa", "f1", "otro"), "otro chat: no")
     }
 
+    // 03-12 (dueño): el aviso deja leer los mensajes que llegan (hasta 10), no solo el primero
+    @Test fun guardaLosUltimosDiezTextos() {
+        val b = UnreadBook()
+        for (i in 1..12) b.add("nxaaaaaaaa", "Ana", "m$i", "texto $i")
+        val l = b.get("nxaaaaaaaa")!!.lines().map { it.second }
+        assertEquals((3..12).map { "texto $it" }, l, "los 10 últimos, en orden")
+        assertEquals(12, b.get("nxaaaaaaaa")!!.count, "la cuenta sigue siendo de todos")
+        b.sync(mapOf("nxaaaaaaaa" to 4))
+        assertEquals((9..12).map { "texto $it" }, b.get("nxaaaaaaaa")!!.lines().map { it.second }, "la app leyó los viejos: quedan los 4 sin leer")
+        b.add("grabcdefgh", "Familia", "f1", "Ana: Mensaje nuevo"); b.add("grabcdefgh", "Familia", "f2", "Beto: hola")
+        b.refreshText("grabcdefgh", "f1", "Ana: 📷 Foto")
+        assertEquals(listOf("Ana: 📷 Foto", "Beto: hola"), b.get("grabcdefgh")!!.lines().map { it.second })
+        assertEquals("Beto: hola", b.get("grabcdefgh")!!.last, "el último sigue siendo el último")
+    }
+
     @Test fun losRecordadosTienenLimite() {
         val b = UnreadBook(maxSeen = 10)
         for (i in 0 until 20) b.add("nxaaaaaaaa", "Ana", "m$i", "")
