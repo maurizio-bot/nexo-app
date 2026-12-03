@@ -52,6 +52,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 09:00 (rama `ccr-72135e1e-yh5npv`, para la PRÓXIMA APK):** calidad ya no califica los enlaces de paso anónimos del puente
+  (`a:<mac>`; salían «ble b→m (caído)» al soltarlos). `calidad_live.js` tick + prueba Q7b en `calidad.js` (roja sin el arreglo).
 - **PLAN DEL DOMINGO (tras el reinicio del límite; lo grande, dueño 03-12 «lo chico ahora, lo grande el domingo a las 2»):** en orden,
   decir el costo antes de cada uno:
   1. **M1c un solo escáner** (app + nativo; toca todas las búsquedas → batería completa una vez).
