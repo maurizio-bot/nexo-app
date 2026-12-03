@@ -36,7 +36,7 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   código, con respaldo de una APK funcional); Bluetooth primero (sus 13 huecos, de lo chico a lo grande), luego de lo más leve a lo
   más pesado (Wi-Fi local siguiente); lo grande, tras el reinicio del sáb 06-12.
 - **COORDINACIÓN ENTRE DOS (dueño 02-12 ~21:00):** los dos Nexbeat se dicen su estado y deciden juntos con la misma regla; base en
-  `docs/COORDINACION_CAMINOS.md` (escalones P1–P5, 2 preguntas al dueño en §10). FORMA DE TRABAJO del dueño: la parte teórica avanza
+  `docs/COORDINACION_CAMINOS.md` (escalones P1–P5; §10 decidido: banderas abiertas, batería baja/cargando). FORMA DE TRABAJO del dueño: la parte teórica avanza
   mientras corre una revisión o un CI; al quedar libre, se implementa un escalón y se manda a revisión. OJO: si el dueño pregunta
   «¿qué opinas?», es opinión, NO luz verde para arrancar.
 - **SESIÓN 02-12 tarde (rama `ccr-6d8cc352-du2abt`, juntada con NEXOCHAT 9de7ea2; dueño ~17:20: «A» = subir estos arreglos sin esperar lo grande, pero ~17:40 en otra sesión: NO subir APK aún, acumular → van a NEXOCHAT con [skip ci] y la APK espera su OK):**

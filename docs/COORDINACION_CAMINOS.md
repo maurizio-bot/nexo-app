@@ -42,10 +42,10 @@ Solo vale si llega por un camino comprobado de quien dice ser (como `cq`) y si n
 por escritura). Por eso no va en cada mensaje: solo cuando algo cambia (§4).
 
 ## 4. Por dónde viaja (tres niveles)
-- **N0, en el anuncio (sin conectar):** solo banderas de 1 byte: tengo internet · es prestado · estoy lleno · puedo ser puente ·
+- **N0, en el anuncio (sin conectar; ABIERTO a todos, §10a):** solo banderas de 1 byte: tengo internet · es prestado · estoy lleno · puedo ser puente ·
   batería baja · app despierta. Sirve para que en la multitud cada uno decida A QUIÉN conectarse sin conectarse a todos.
   Espacio (a medir en teléfono real): el anuncio normal tiene 31 bytes; hoy usa ~19 (banderas del sistema 3 + cabecera de fabricante
-  4 + marca NEXO 2 + ID 10) → quedan ~12. El largo alcance (LE Coded, extendido) admite mucho más. Privacidad: pregunta (a) de §10.
+  4 + marca NEXO 2 + ID 10) → quedan ~12. El largo alcance (LE Coded, extendido) admite mucho más. Abiertas (§10a).
 - **N1, pegado a lo que ya viaja:** `est` como campo opcional en acuses y latidos, SOLO cuando cambió algo, con tope de uno cada
   10 s salvo un cambio urgente (lleno, sin internet).
 - **N2, `cq` ampliado:** el estado completo al quedar listo un enlace (una vez por época) y cuando cambia el rango. El otro contesta
@@ -86,11 +86,12 @@ fila **C0 «conversación»** al empezar la medición del cambio entre caminos (
 | P1 | `cq` ampliado con `est` (internet, carga, batería, puente) al quedar listo el enlace y al cambiar el rango | chico | `calidad.js` (caso nuevo) |
 | P2 | `est` diferencial pegado a acuses/latidos, con tope | mediano | caso nuevo: cambio de internet → el otro lo sabe en ≤ 10 s |
 | P3 | la regla común usa los datos (lleno, dormido, batería, prestado) | mediano | vectores compartidos app/Kotlin, como `link_cap.json` |
-| P4 | banderas en el anuncio (tras decidir §10a) + decidir a quién conectar | mediano | `multitud.js` |
+| P4 | banderas en el anuncio (abiertas, §10a) + decidir a quién conectar | mediano | `multitud.js` |
 | P5 | multitud: reparto de quién hace de puente entre vecinos | grande (tras el reinicio del sáb 06-12) | `multitud.js`, `EDC_LIMITES.md` |
 
-## 10. Preguntas para el dueño (suyas)
-(a) **Banderas en el anuncio:** cualquiera cerca vería «tiene internet / está lleno / puede ser puente». A = abiertas (sirven también
-a desconocidos para elegir puente en la multitud; dan un poco más de huella); B = cifradas con la clave de contactos (solo contactos
-las leen; un desconocido no puede usarlas para elegir puente). Yo prefiero A con solo esas 6 banderas, sin nada que identifique.
-(b) **Batería:** compartir solo «baja / cargando» (lo que propongo) o el nivel exacto.
+## 10. Decidido
+(a) **Banderas del anuncio ABIERTAS** (dueño 02-12): cualquier Nexbeat cerca las lee, sea contacto o no. PORQUÉ: la idea es crear una
+red (malla); Jump, internet prestado y puente deben estar disponibles para todos: poner barreras propias impediría armarla. Solo las
+6 banderas, nada que identifique.
+(b) **Batería: solo dos señales, «baja» (< 15 %) y «cargando»**, no el porcentaje (decisión de Claude: es lo único que cambia la
+decisión —no pedirle ser puente ni Wi-Fi Direct a quien está bajo— y el porcentaje cambiaría a cada rato: más mensajes sin mejor decisión).
