@@ -144,6 +144,9 @@ class BleService : Service() {
             return true
         } catch (e: Throwable) {
             Log.w(TAG, "startForeground(tipo=$type) falló: ${e.javaClass.simpleName} ${e.message}")
+            // 03-12: si lo que Android rechaza es el aviso de LLAMADA EN CURSO, se repite con el aviso normal y el MISMO tipo
+            // (la llamada no puede quedarse sin micrófono por un aviso)
+            if (builtCall && !callStyleOff) { callStyleOff = true; Log.w(TAG, "Aviso de llamada rechazado: se usa el normal"); return startFg(buildNotification(), type) }
             var last = e
             if (type != 0) { try { startForeground(NOTIFICATION_ID, n); fgFail = null; return true } catch (e2: Throwable) { Log.e(TAG, "startForeground sin tipo también falló: ${e2.message}"); last = e2 } }
             fgFail = "${last.javaClass.simpleName}: ${last.message}"
@@ -267,13 +270,16 @@ class BleService : Service() {
         }
     }
 
+    private var builtCall = false
+    private var callStyleOff = false
     private fun buildNotification(): Notification {
         val pendingIntent = PendingIntent.getActivity(
             this, 0,
             packageManager.getLaunchIntentForPackage(packageName),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
-        if (inCall && callWho.isNotBlank()) callNotification(pendingIntent)?.let { return it }
+        builtCall = false
+        if (inCall && callWho.isNotBlank() && !callStyleOff) callNotification(pendingIntent)?.let { builtCall = true; return it }
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(NativeLang.t(this, "svc_title"))
             .setContentText(NativeLang.t(this, "svc_text"))
