@@ -32,6 +32,16 @@ export function CalidadLive(ble) {
   this._resumenAt = 0;
   this._timer = null;
   var self = this;
+  // P1b: batería del teléfono por la API del navegador (la WebView de Android la tiene): solo «baja» (< 15 %) y «cargando». Sin ella,
+  // los campos van ausentes («no sé»); no se pide nada al nativo.
+  try {
+    if (typeof navigator !== 'undefined' && navigator && typeof navigator.getBattery === 'function') Promise.resolve(navigator.getBattery()).then(function(bm) {
+      if (!bm) return;
+      var up = function() { self._bat = { level: Number(bm.level), charging: !!bm.charging }; };
+      up();
+      if (typeof bm.addEventListener === 'function') { bm.addEventListener('levelchange', up); bm.addEventListener('chargingchange', up); }
+    }).catch(function() {});
+  } catch (e) {}
   try { if (typeof setInterval === 'function') { this._timer = setInterval(function() { self.tick(Date.now()); }, TICK_MS); if (this._timer && this._timer.unref) this._timer.unref(); } } catch (e) {}
 }
 
@@ -168,8 +178,8 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
 };
 // ---- P1 (COORDINACION_CAMINOS §3 y §11): el estado compacto «est» de cada teléfono, para que los dos sepan del otro lo que hoy no
 // saben: internet (i: w Wi-Fi · d datos · p prestado por un puente · - ninguno), enlaces Bluetooth listos (l; L = el tope, cuando la
-// foto del nativo lo diga), si puede hacer de puente (g) y si tiene Wi-Fi Direct ocupado (wd). La batería (b baja, z cargando) llega en
-// P1b desde el nativo: mientras, AUSENTE = «no sé». Viaja en el «cq» (campo e) al cambiar de rango y una vez al quedar listo un enlace
+// foto del nativo lo diga), si puede hacer de puente (g), si tiene Wi-Fi Direct ocupado (wd) y la batería (b baja < 15 % sin cargar,
+// z cargando; P1b, de navigator.getBattery; sin ella AUSENTE = «no sé»). Viaja en el «cq» (campo e) al cambiar de rango y una vez al quedar listo un enlace
 // (avisarEst, desde el saludo del enlace); quien no lo entiende lo ignora. En P1 NO cambia ninguna decisión (eso es P3): se guarda
 // (vigente 5 min) y se ve en el diagnóstico, para medir con teléfonos reales qué tan seguido el otro está lleno o sin internet.
 var EST_VIGENTE_MS = 300000, EST_GAP_MS = 10000;
@@ -192,6 +202,8 @@ CalidadLive.prototype.miEst = function() {
     e.l = n; if (cap) e.L = cap;
   } catch (er) {}
   try { var wdx = ble.wifiDirect; if (!e.wd && wdx && typeof wdx.busy === 'function' && wdx.busy()) e.wd = 1; } catch (er) {}
+  var bat = this._bat;
+  if (bat && bat.level >= 0 && bat.level <= 1) { e.b = bat.level < 0.15 && !bat.charging ? 1 : 0; e.z = bat.charging ? 1 : 0; if (e.b) e.g = 0; } // P1b
   return e;
 };
 // Pura (prueba calidad.js): ¿es un «est» bien formado? → el est limpio o null. Fuera de rango o raro se tira entero.
