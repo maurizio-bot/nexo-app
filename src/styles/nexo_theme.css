@@ -77,7 +77,7 @@ body::before {
    una fila: .nx-me-chip), no solo el círculo. */
 #nexo-profile-btn {
   grid-area: me; justify-self: start; position: relative; max-width: calc(100% + 4px); min-width: 0; height: 48px; box-sizing: border-box; margin: 0 0 0 -4px;
-  display: inline-flex; align-items: center; gap: 10px; padding: 0 12px 0 4px; border-radius: 24px;
+  display: inline-flex; align-items: center; gap: 35px; padding: 0 12px 0 4px; border-radius: 24px; /* 03-12 (dueño): el nombre ~4 mm más a la derecha de la foto (antes 10 px) */
   background: transparent; border: none; color: var(--nx-text); font: inherit; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent;
 }
 #nexo-profile-btn.is-pressed { background: var(--nx-surface); }
