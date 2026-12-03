@@ -22,6 +22,11 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
+  (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
+  (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.
+  Revisión previa `--base 30e15421` con (a)–(f) corriendo (log en el scratchpad, `prepush6.log`). Verde → a NEXOCHAT sin [skip ci]
+  (6 arreglos, ya no son «pocos»). Siguiente: gemelo Kotlin de P3, luego P4.
 - **03-12 ~15:20 México (sesión ccr-a301d320, rama `ccr-a301d320-6vd8k0`) — EMPEZAR AQUÍ.** Lo anterior: `docs/historial/ESTADO_traspaso_hasta_2026-12-03.md`.
   **APK 3213 VERDE** (subida 13:41, CI terminó 14:41; pruebas dadas al dueño). **Dueño 15:10: NO SUBIR todavía si hay pocos arreglos;
   seguir con Bluetooth y luego otra red (Wi-Fi) o lo más urgente.** En la rama (todo con [skip ci], aún NO en NEXOCHAT), para la APK siguiente:
