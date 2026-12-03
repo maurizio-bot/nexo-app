@@ -56,6 +56,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 ~11:30 (sesión ccr-a301d320): diag. automático Motorola 11:07 (Zhelowsky «ble→net→ble», 6 s, 2 s tras volver a la app) = ruido:**
+  el BT murió con la app detrás y la prueba de vida lo rehízo al volver. `calidad_live.js`: ida y vuelta al MISMO camino empezada < 15 s
+  tras volver y resuelta en < 15 s no manda diagnóstico (prueba `calidad.js` Q13c, roja sin el arreglo). Va en la APK SIGUIENTE.
 - **03-12 ~11:20 (sesión ccr-66a02483): la rama `ccr-72135e1e-yh5npv` (c4 BT muerto + Q7b paso anónimo) NO estaba en NEXOCHAT: JUNTADA.**
   Diags 3211 de 09:26/10:52/11:00: (a) ruido «ninguno→net» al volver de quien ya estaba sin camino ANTES de volver → `calidad_live.js`
   (`v.desde`), prueba `calidad.js` Q13b (roja sin el arreglo). (b) Arzel (nx14c44d5f, build ?) no confirma 42 textos de ~250–350 KB

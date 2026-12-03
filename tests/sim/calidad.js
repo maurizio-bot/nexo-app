@@ -211,6 +211,22 @@ const { importSrc } = require('./srcmod');
     await new Promise((ok) => setTimeout(ok, 60));
     r.Q14_mi_red_no_es_cambio = diags === 0 && !lg.some((l) => /\[CAMINO\] nxjjjjjjjj (net|ninguno)→(net|ninguno)$/.test(l));
     if (!r.Q14_mi_red_no_es_cambio) r.q14_logs = lg.filter((l) => /CAMINO/.test(l));
+    // Q13c (03-12, diag. Motorola 11:07, Zhelowsky «ble→net→ble»): 2 s tras volver el enlace BT medio muerto se corta y 6 s después
+    // vuelve → sin diagnóstico; la misma ida y vuelta lejos de volver, sí
+    {
+      let bt = true; const nc = { peers: new Map(), canReach: () => true, _backAt: 0, gwOnly: () => false };
+      const bc = { _linkView: new Map([['nxkkkkkkkk', {}]]), _macToNexoId: new Map(), lan: null, net: nc, _bleReadyFor: () => bt,
+        _resolveDeviceIdForNexoId: () => (bt ? 'AA:BB:CC:DD:EE:FF' : 'net:nxkkkkkkkk') };
+      const LC = new CalidadLive(bc); const c0 = 0; diags = 0; lg.length = 0;
+      LC._vigilarCamino(t0); r.Q13c_carril_ble = LC.caminoAhora('nxkkkkkkkk') === 'ble';
+      nc._backAt = t0 + 100000; bt = false; LC._vigilarCamino(t0 + 102000); bt = true; LC._vigilarCamino(t0 + 108000);
+      await new Promise((ok) => setTimeout(ok, 60));
+      r.Q13c_rehecho_al_volver_no = diags === c0 && lg.some((l) => /nxkkkkkkkk ble→net→ble: se rehízo/.test(l));
+      bt = false; LC._vigilarCamino(t0 + 300000); bt = true; LC._vigilarCamino(t0 + 306000);
+      await new Promise((ok) => setTimeout(ok, 60));
+      r.Q13c_lejos_de_volver_si = diags === c0 + 1;
+      if (!(r.Q13c_carril_ble && r.Q13c_rehecho_al_volver_no && r.Q13c_lejos_de_volver_si)) r.q13c_logs = lg.filter((l) => /CAMINO/.test(l));
+    }
     w.__nexoAutoDiag = oldAd; w.NEXO_CAMINO_ESPERA_MS = oldEs; console.log = orig;
   }
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);

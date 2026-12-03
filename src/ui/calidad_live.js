@@ -494,14 +494,23 @@ CalidadLive.prototype._vigilarCamino = function(now) {
     v.vuelta = 0; v.desde = now;
     console.log('[CAMINO] ' + nx + ' ' + v.c + '→' + c); // i18n-ok: registro
     if (!v.seq) { v.seq = [v.c]; v.at = now; }
+    v.ult = now;
     v.seq.push(c); if (v.seq.length > 8) v.seq.splice(1, v.seq.length - 8);
     v.c = c;
     if (!v.t && typeof setTimeout === 'function') {
       v.t = setTimeout(function() {
         v.t = null;
-        var seq = v.seq || [], dur = Math.round((Date.now() - v.at) / 1000);
+        var seq = v.seq || [], dur = Math.round((Date.now() - v.at) / 1000), at = v.at, ult = v.ult || at;
         v.seq = null; v.at = 0;
         if (seq.length < 2) return;
+        // 03-12 (diag. automático Motorola 3211 11:07, Zhelowsky «ble→net→ble»): al volver a la app, el enlace Bluetooth que murió con la
+        // app detrás se descubre medio muerto, se corta y se rehace en ~6 s (internet cubre mientras). Ida y vuelta al MISMO camino,
+        // empezada < 15 s tras volver (lo que tarda la prueba de vida en descubrirlo) y resuelta en < 15 s: es la app poniéndose al día, no un cambio de camino (sin diagnóstico).
+        var bk2 = (ble.net && ble.net._backAt) || 0;
+        if (seq[0] === seq[seq.length - 1] && bk2 && at >= bk2 && at - bk2 < 15000 && ult - at < 15000) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': se rehízo al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
+          return;
+        }
         var r = 'sin_autodiag', ad = (typeof window !== 'undefined') && window.__nexoAutoDiag; // autodiag.js (sin importarlo: lo pesado de diag.js no entra en las pruebas de calidad)
         try { if (ad && typeof ad.report === 'function') r = ad.report('cambio_camino', nx + ' ' + seq.join('→') + ' · ventana ' + dur + ' s'); } catch (e) {}
         console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': diagnóstico automático ' + r); // i18n-ok: registro
