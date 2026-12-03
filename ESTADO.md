@@ -22,6 +22,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **CIERRE 03-12 ~00:30 México (sesión ccr-03edfc81, contexto lleno) — LO SIGUIENTE:** APK **3261** subida a NEXOCHAT a las 23:56 (`bd6eab5`:
+  M3b + M4b + preflight + Firebase de tienda → debe salir también el **AAB**); CI ~85 min (aviso programado ~01:25 México en esta sesión;
+  la sesión nueva lo revisa: `gh api repos/maurizio-bot/nexo-app/actions/runs?branch=NEXOCHAT&per_page=1`). Si verde: 3–5 pruebas cortas
+  al dueño (sincronía al volver a la app con varios chats; agregar con Bluetooth lento; modo sol), M3b/M4b → nivel 2 en CALIDAD, TABLERO §1.
+  Rama `ccr-03edfc81-7ukzgg` = 3261 + **M9c** (`tiempo hasta listo` en «Bluetooth de hoy», `pongclave.js` verde) + **Fénix** (combinaciones
+  de trozos + desde 4 guardianes; revisión previa VERDE 34 ✓) → para la SIGUIENTE APK. Revisión previa de esa rama (`--base bd6eab5`, 114
+  pruebas) corriendo en el contenedor viejo: si se perdió, repetirla (`node tests/sim/prepush.js --base bd6eab5`). `fenix.js` (punta a
+  punta, no está en CI) falla igual en la base: los trozos a C y D salen ~6 min tarde en el simulador (tiempos), no es del cambio.
+  Pendiente del dueño: correos de probadores (5-12); firma vs huella en Fénix. Siguiente hueco: M9b, luego M1c.
 - **03-12 (sesión ccr-03edfc81): DUEÑO: «súbela así cuando salgan en verde» (APK con lo acumulado).** Rama `ccr-03edfc81-7ukzgg` =
   NEXOCHAT 90693ce + M3b (`_linkGreetSync`, `sssaludo.js`) + M4b (velocidad por contacto, `velcontacto.js`) + `preflight.js` (revisión del
   equipo antes de probar; la llaman ci.js y prepush.js) + NOVEDADES. Revisión previa M3b (`--base origin/NEXOCHAT`): verde salvo
