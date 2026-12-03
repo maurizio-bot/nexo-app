@@ -310,6 +310,7 @@ export const bleNativeEvents = {
     if (st.greeted === nx) return false;
     st.greeted = nx;
     this.ackSystem.sendSessionSync(deviceId, nx);
+    try { if (this.calidad && typeof this.calidad.avisarEst === 'function') this.calidad.avisarEst(nx, false); } catch (e) {} // P1: mi estado, una vez por enlace
     return true;
   },
 

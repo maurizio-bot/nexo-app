@@ -85,7 +85,7 @@ fila **C0 «conversación»** al empezar la medición del cambio entre caminos (
 ## 9. Escalones de implementación (cada uno cabe en una APK; de lo chico a lo grande)
 | # | Qué | Tamaño | Prueba |
 |---|---|---|---|
-| P1 | `cq` ampliado con `est` (internet, carga, batería, puente) al quedar listo el enlace y al cambiar el rango | chico | `calidad.js` (caso nuevo) |
+| P1 | `cq` ampliado con `est` (internet, carga, batería, puente) al quedar listo el enlace y al cambiar el rango | chico | `calidad.js` Q12. **03-12 HECHA la parte de la app** (`miEst`/`avisarEst`/`estDe`/`estValido` en `calidad_live.js`; saludo del enlace; diagnóstico «él: …»); FALTA P1b: batería (`b`/`z`) y tope `L` en la foto del nativo |
 | P2 | `est` diferencial pegado a acuses/latidos, con tope | mediano | caso nuevo: cambio de internet → el otro lo sabe en ≤ 10 s |
 | P3 | la regla común usa los datos (lleno, dormido, batería, prestado) | mediano | vectores compartidos app/Kotlin, como `link_cap.json` |
 | P4 | banderas en el anuncio (abiertas, §10a) + decidir a quién conectar | mediano | `multitud.js` |

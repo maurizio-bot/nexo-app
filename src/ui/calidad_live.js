@@ -134,7 +134,7 @@ CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta) {
   this._cqAt[k] = now;
   var me = _nid(ble.localNexoId);
   if (!me || typeof ble._sendMessageNative !== 'function') return;
-  var obj = JSON.stringify({ type: 'cq', v: 1, ts: Date.now(), from: me, c: carril, r: rango, alt: this.misCaminos(nx), re: respuesta ? 1 : 0 });
+  var obj = JSON.stringify({ type: 'cq', v: 1, ts: Date.now(), from: me, c: carril, r: rango, alt: this.misCaminos(nx), re: respuesta ? 1 : 0, e: this.miEst() }); // P1: + mi estado
   var devs = [];
   try { if (ble.lan && ble.lan.canReach(nx)) devs.push('lan:' + nx); } catch (e) {}
   try { var bt = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; if (bt) devs.push(bt); } catch (e) {}
@@ -149,8 +149,11 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   if (/^lan:/i.test(d) || /^net:/i.test(d)) nx = _nid(d.slice(4));
   else { try { nx = _nid((ble._macToNexoId && ble._macToNexoId.get(_normMac(d))) || ''); } catch (e) {} }
   var from = _nid(p.from);
-  if (!nx || (from && from !== nx) || !AVISA[p.c] || !/^[bim]$/.test(String(p.r))) return true;
+  if (!nx || (from && from !== nx)) return true;
   if (p.ts && Math.abs(Date.now() - Number(p.ts)) > 300000) return true; // viejo (guardado en un relé): ya no dice nada de ahora
+  if (p.e) this._guardaEst(nx, p.e, _carrilDe(d));                   // P1: su estado (internet, enlaces, puente, Wi-Fi Direct)
+  if (p.c === undefined && p.r === undefined) { if (p.e && !p.re) this.avisarEst(nx, true); return true; } // P1: «cq» solo de estado
+  if (!AVISA[p.c] || !/^[bim]$/.test(String(p.r))) return true;
   var alt = Array.isArray(p.alt) ? p.alt.filter(function(x) { return typeof x === 'string' && x.length < 8; }).slice(0, 8) : [];
   this.peer = this.peer || new Map();
   var e = this.peer.get(nx) || { r: {}, alt: null, at: 0 }, now = Date.now();
@@ -163,6 +166,89 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   this._actuar(nx, p.c, null, now); // E3: él lo ve flojo/malo → yo también preparo y, en malo, cambio
   return true;
 };
+// ---- P1 (COORDINACION_CAMINOS §3 y §11): el estado compacto «est» de cada teléfono, para que los dos sepan del otro lo que hoy no
+// saben: internet (i: w Wi-Fi · d datos · p prestado por un puente · - ninguno), enlaces Bluetooth listos (l; L = el tope, cuando la
+// foto del nativo lo diga), si puede hacer de puente (g) y si tiene Wi-Fi Direct ocupado (wd). La batería (b baja, z cargando) llega en
+// P1b desde el nativo: mientras, AUSENTE = «no sé». Viaja en el «cq» (campo e) al cambiar de rango y una vez al quedar listo un enlace
+// (avisarEst, desde el saludo del enlace); quien no lo entiende lo ignora. En P1 NO cambia ninguna decisión (eso es P3): se guarda
+// (vigente 5 min) y se ve en el diagnóstico, para medir con teléfonos reales qué tan seguido el otro está lleno o sin internet.
+var EST_VIGENTE_MS = 300000, EST_GAP_MS = 10000;
+CalidadLive.prototype.miEst = function() {
+  var ble = this.ble, e = { v: 1, i: '-', l: 0, g: 0, wd: 0, t: Date.now() };
+  try {
+    var net = ble.net, real = net && typeof net._realOpenCount === 'function' ? net._realOpenCount() : 0;
+    if (real > 0) e.i = net.wifi ? 'w' : 'd';
+    else if (net && typeof net.gwOnly === 'function' && net.gwOnly()) e.i = 'p';
+    var gw = net && net.gw;
+    e.g = real > 0 && !(typeof window !== 'undefined' && window.NEXO_GW === false) ? 1 : 0;
+    if (gw && typeof gw.wdAny === 'function' && gw.wdAny()) e.wd = 1;
+  } catch (er) {}
+  try {
+    var n = 0, cap = 0;
+    if (ble._linkView && typeof ble._linkView.forEach === 'function') ble._linkView.forEach(function(s) {
+      (Array.isArray(s && s.all) ? s.all : []).forEach(function(t) { if (String(t).split('|')[1] === 'LISTO') n++; });
+      if (s && Number(s.cap) > 0) cap = Number(s.cap);
+    });
+    e.l = n; if (cap) e.L = cap;
+  } catch (er) {}
+  try { var wdx = ble.wifiDirect; if (!e.wd && wdx && typeof wdx.busy === 'function' && wdx.busy()) e.wd = 1; } catch (er) {}
+  return e;
+};
+// Pura (prueba calidad.js): ¿es un «est» bien formado? → el est limpio o null. Fuera de rango o raro se tira entero.
+export function estValido(e, now) {
+  if (!e || typeof e !== 'object' || e.v !== 1 || ['w', 'd', 'p', '-'].indexOf(e.i) < 0) return null;
+  var l = Number(e.l), L = e.L === undefined ? undefined : Number(e.L), t = Number(e.t);
+  if (!(l >= 0 && l <= 10) || (L !== undefined && !(L >= l && L <= 10))) return null;
+  if (!(t > 0) || Math.abs((now || Date.now()) - t) > EST_VIGENTE_MS) return null;
+  var out = { v: 1, i: e.i, l: Math.round(l), t: t };
+  if (L !== undefined) out.L = Math.round(L);
+  for (var k of ['b', 'z', 'g', 'wd']) { if (e[k] === undefined) continue; if (e[k] !== 0 && e[k] !== 1) return null; out[k] = e[k]; }
+  return out;
+}
+CalidadLive.prototype._guardaEst = function(nx, e, via) {
+  var ok = estValido(e, Date.now());
+  if (!ok) { console.log('[CALIDAD] ' + nx + ': estado no válido, se ignora'); return false; }
+  this._est = this._est || new Map();
+  var prev = this._est.get(nx);
+  this._est.set(nx, { e: ok, at: Date.now(), via: via || '?' });
+  if (!prev || estTxt(prev.e) !== estTxt(ok)) console.log('[CALIDAD] ' + nx + ' está: ' + estTxt(ok) + ' (por ' + (via || '?') + ')');
+  return true;
+};
+// El «est» vigente del otro (≤ 5 min) o null
+CalidadLive.prototype.estDe = function(nx) {
+  var x = this._est && this._est.get(_nid(nx));
+  return x && Date.now() - x.at < EST_VIGENTE_MS ? x.e : null;
+};
+// Mi estado al otro en un «cq» solo de estado (al quedar listo un enlace; respuesta: una vez). Tope: uno cada 10 s por contacto.
+CalidadLive.prototype.avisarEst = function(nx, respuesta) {
+  var ble = this.ble, now = Date.now();
+  nx = _nid(nx);
+  this._estAt = this._estAt || {};
+  if (!nx || (this._estAt[nx] && now - this._estAt[nx] < EST_GAP_MS)) return false;
+  this._estAt[nx] = now;
+  var me = _nid(ble.localNexoId);
+  if (!me || typeof ble._sendMessageNative !== 'function') return false;
+  var obj = JSON.stringify({ type: 'cq', v: 1, ts: now, from: me, e: this.miEst(), re: respuesta ? 1 : 0 });
+  var dev = null;
+  try { dev = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; } catch (er) {}
+  try { if (!dev && ble.lan && ble.lan.canReach(nx)) dev = 'lan:' + nx; } catch (er) {}
+  try { if (!dev && ble.net && ble.net.canReach(nx)) dev = 'net:' + nx; } catch (er) {}
+  if (!dev) return false;
+  try { var pr = ble._sendMessageNative(dev, obj, null); if (pr && pr.catch) pr.catch(function() {}); } catch (er) { return false; }
+  return true;
+};
+// «internet prestado · 5/6 enlaces · puede ser puente · Wi-Fi Direct ocupado · batería baja»
+export function estTxt(e) {
+  if (!e) return '';
+  var p = [{ w: 'internet por Wi-Fi', d: 'internet por datos', p: 'internet prestado', '-': 'sin internet' }[e.i] || '?'];
+  p.push(e.l + (e.L ? '/' + e.L : '') + ' enlaces BT');
+  if (e.g) p.push('puede ser puente');
+  if (e.wd) p.push('Wi-Fi Direct ocupado');
+  if (e.b) p.push('batería baja');
+  if (e.z) p.push('cargando');
+  return p.join(' · ');
+}
+
 // Rango efectivo de un camino = el peor entre el mío y el que me dijo él (vigente 2 min)
 CalidadLive.prototype.rangoDe = function(nx, carril) {
   var mio = this.c.rango(nx, carril), e = this.peer && this.peer.get(nx), suyo = null;
@@ -203,16 +289,19 @@ CalidadLive.prototype.diagLineas = function(name) {
   var self = this, nxs = {}, out = [];
   try { this.c.m.forEach(function(v, k) { var nx = String(k).split('|')[0]; if (/^nx[0-9a-z]{8}$/.test(nx)) nxs[nx] = 1; }); } catch (e) {}
   if (this.peer) this.peer.forEach(function(v, nx) { nxs[nx] = 1; });
+  if (this._est) this._est.forEach(function(v, nx) { nxs[nx] = 1; }); // P1
   Object.keys(nxs).slice(0, 30).forEach(function(nx) {
     var cs = [], e = self.peer && self.peer.get(nx);
     ['ble', 'lan', 'p2p', 'net'].forEach(function(c) {
       var mio = self.c.rango(nx, c), suyo = e && e.r[c] && Date.now() - e.r[c].at < CQ_VIGENTE_MS ? e.r[c].r : null;
       if (mio || suyo) cs.push(c + '=' + (_RW[peor(mio, suyo)] || '?') + (suyo && suyo !== mio ? ' (yo ' + (_RW[mio] || '—') + ', él ' + _RW[suyo] + ')' : ''));
     });
-    if (!cs.length) return;
+    var est = self.estDe(nx); // P1: lo que me dijo de él (internet, enlaces, puente)
+    if (!cs.length && !est) return;
     var a = null; try { a = self.aviso(nx); } catch (e2) {}
     out.push('  ≈ ' + (name ? name(nx) : nx) + ': ' + cs.join(', ') + (a ? ' · ⚠ sin camino bueno: alternativa ' + (a.alt || 'NINGUNA') : '') +
-      ' · cambios de rango ' + ((self._nCambios && self._nCambios[nx]) || 0) + ' · cambios de camino ' + ((self._nSwitch && self._nSwitch[nx]) || 0)); // i18n-ok: texto del diagnóstico
+      ' · cambios de rango ' + ((self._nCambios && self._nCambios[nx]) || 0) + ' · cambios de camino ' + ((self._nSwitch && self._nSwitch[nx]) || 0) +
+      (est ? ' · él: ' + estTxt(est) : '')); // i18n-ok: texto del diagnóstico
   });
   return out;
 };

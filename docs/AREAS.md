@@ -27,7 +27,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    y **llamada que cambia de camino**: E1 (medir), E2 (aviso entre los dos) y lo principal de E3 (preparar en intermedio, cambiar en
    malo; 01-12) HECHOS; falta el gemelo Kotlin (app dormida), el mando entero a `elegir()` y E4 (llamada). `CAMBIO_CAMINOS_PLAN.md`.
 1a. **Coordinación entre dos Nexbeat** (se dicen su estado y eligen juntos el camino; base del modo multitud): diseño y P1 a detalle
-   hechos (`COORDINACION_CAMINOS.md`), código sin empezar; escalones P1–P5. **Caminos nuevos** (Wi-Fi Aware, punto de acceso local,
+   hechos (`COORDINACION_CAMINOS.md`), P1 de la app hecho 03-12; escalones P1–P5. **Caminos nuevos** (Wi-Fi Aware, punto de acceso local,
    Bluetooth clásico): diseño 03-12 (`CONTRATO_CAMINOS_28-11.md` §B.2.10).
 1b. **AUDITORÍA DE CAMINOS (dueño 01-12, pendiente grande, sin empezar):** revisar parte por parte toda conexión, reconexión y cambio
    de camino para que sea instantáneo y sin errores; por fases F0–F5 cuando haya menos carga: `docs/AUDITORIA_CAMINOS.md`.
@@ -88,7 +88,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Diagnóstico S24 3073 (16-11): el Wi-Fi con el vivo se abre y se cierra cada ~3 min porque la app del vivo duerme y no contesta la comprobación (con Bluetooth listo); revisar si conviene dejar de reintentar tan seguido. Internet listo en 0,6 s (el 15-11 eran 13,7 s): no se repitió.
 - Resúmenes del 15-11 (build 3070): el S24 tardó en tener internet listo 13,7 s de media (máx. 119 s, 21 veces); el S23 gastó 11,6 %/h de batería en segundo plano (todo el teléfono) y 50,9 MB de datos móviles en NEXO. Revisar en cuanto haya diagnóstico de la 3073.
 - Cambio de camino: gemelo Kotlin (app dormida) y el mando entero a `elegir()` (`CAMBIO_CAMINOS_PLAN.md`). ×2
-- Coordinación entre dos Nexbeat, escalones P1–P4 (se dicen su estado y eligen juntos; diseño hecho en `COORDINACION_CAMINOS.md`, código sin empezar). ×3
+- Coordinación entre dos Nexbeat, escalones P1–P4 (se dicen su estado y eligen juntos; diseño hecho en `COORDINACION_CAMINOS.md`; 03-12: P1 de la app hecho —estado en el saludo y en el «cq», visto en el diagnóstico—, falta P1b batería y P2–P4). ×3
 - Internet prestado: preferir Jump BT → puente → Wi-Fi local cuando el otro solo tiene internet prestado (🔴 3). ×2
 - Caminos nuevos: Wi-Fi Aware (prioridad sobre WD y BT para lo que se manda), punto de acceso local, Bluetooth clásico (diseño en `CONTRATO_CAMINOS_28-11.md` §B.2.10, 03-12). ×3
 - Auditoría de caminos F0–F5: cada conexión, reconexión y cambio, instantáneo y sin errores (`AUDITORIA_CAMINOS.md`; estándar en `CALIDAD_CAMINOS.md`). ×3

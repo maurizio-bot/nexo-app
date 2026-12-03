@@ -33,6 +33,7 @@ import { baseCut } from './ble_base.js';
 import { t } from './i18n.js';
 import { diagPeerBuild } from './diag_state.js'; // 02-12: versión del otro en los cortes
 import { btFalla } from './bt_fallos.js';
+import { estTxt } from './calidad_live.js'; // P1: estado del otro en los cortes
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
@@ -177,6 +178,7 @@ export var BLE_LINK_VIEW_METHODS = {
     p.push('su versión ' + (bd || 'desconocida')); // i18n-ok: registro
     try { var np = this.net && this.net.peers && this.net.peers.get(nx); p.push(np && np.up ? 'por internet se le oye' + (np.lastRx ? ' (hace ' + Math.round((Date.now() - np.lastRx) / 1000) + ' s)' : '') : 'por internet no se le oye'); } catch (e) {} // i18n-ok: registro
     try { var v = this._linkView && this._linkView.get(nx); if (v) { if (v.mtu) p.push('MTU ' + v.mtu); if (v.role) p.push('papel ' + v.role); if (typeof v.rssi === 'number' && v.rssi) p.push('señal ' + v.rssi + ' dBm'); } } catch (e) {}
+    try { var es = this.calidad && typeof this.calidad.estDe === 'function' ? this.calidad.estDe(nx) : null; if (es) p.push('él: ' + estTxt(es)); } catch (e) {} // P1 // i18n-ok: registro
     return p.join(', ');
   },
 

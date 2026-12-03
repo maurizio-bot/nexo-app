@@ -8,6 +8,7 @@
 // Q11 (E3) preparar y cambiar: Bluetooth en intermedio → prepara internet (saludo); en malo → el resolvedor deja el Bluetooth y lo que
 // iba por él pasa a internet (relink); todos malos → el de siempre; vuelve a bueno → otra vez Bluetooth; Wi-Fi flojo con él cerca →
 // el Bluetooth se pide con prisa («preparar»); el otro me dice «malo» por «cq» → también cambio yo.
+// Q12 (P1) el estado compacto «est» (internet, enlaces, puente, Wi-Fi Direct) entre los dos: al saludar el enlace y en el «cq».
 // Uso: node calidad.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -129,6 +130,32 @@ const { importSrc } = require('./srcmod');
   b3._resolveDeviceIdForNexoId(NX);
   Q3.onPeer({ type: 'cq', from: NX, c: 'lan', r: 'm', alt: ['net', 'ble'] }, 'net:' + NX);
   r.Q11_el_otro_dice_malo = b3._resolveDeviceIdForNexoId(NX) === 'net:' + NX && b3._resolveDeviceIdForNexoId(NX, false, 'text') === MAC && relinks.indexOf('lan:' + NX + '>net:' + NX) >= 0;
+  // Q12 (P1, COORDINACION_CAMINOS §11): el estado compacto «est». A tiene internet SOLO prestado y 5 enlaces listos; al saludar el
+  // enlace (avisarEst) B lo sabe (estDe) y le contesta una vez con el suyo; tope de uno cada 10 s; un remitente falso o un est raro se
+  // ignoran; a los 5 min ya no vale; el «cq» de rango también lo lleva; el diagnóstico lo dice («él: internet prestado · 5 enlaces BT»).
+  const { estValido, estTxt } = await importSrc('ui/calidad_live.js');
+  const five = { all: ['c:AA|LISTO|247|1', 's:BB|LISTO|185|1', 'c:CC|CONECTANDO|0|1'] }, two = { all: ['c:DD|LISTO|247|1', 'c:EE|LISTO|23|1', 's:FF|LISTO|185|1'] };
+  const pA = mk('nxaaaaaaaa', 'nxbbbbbbbb', () => true), pB = mk('nxbbbbbbbb', 'nxaaaaaaaa', () => true);
+  pA._linkView = new Map([['nxbbbbbbbb', five], ['nxdddddddd', two]]);
+  pA.net = { canReach: () => true, peers: new Map(), gwOnly: () => true, _realOpenCount: () => 0 };
+  pB.net = { canReach: () => true, peers: new Map(), gwOnly: () => false, _realOpenCount: () => 2, wifi: true, gw: { wdAny: () => false } };
+  const EA = new CalidadLive(pA), EB = new CalidadLive(pB);
+  wire(pA, pB, EB); wire(pB, pA, EA);
+  r.Q12_saludo = EA.avisarEst('nxbbbbbbbb', false) === true && (EB.estDe('nxaaaaaaaa') || {}).i === 'p' && EB.estDe('nxaaaaaaaa').l === 5 &&
+    EB.estDe('nxaaaaaaaa').g === 0 && (EA.estDe('nxbbbbbbbb') || {}).i === 'w' && EA.estDe('nxbbbbbbbb').g === 1 && pB.sent.length === 1;
+  r.Q12_tope = EA.avisarEst('nxbbbbbbbb', false) === false && pA.sent.length === 1;
+  EB.onPeer({ type: 'cq', from: 'nxcccccccc', ts: Date.now(), e: { v: 1, i: '-', l: 0, t: Date.now() } }, 'net:nxaaaaaaaa');
+  EB.onPeer({ type: 'cq', from: 'nxaaaaaaaa', ts: Date.now(), e: { v: 1, i: 'x', l: 0, t: Date.now() } }, 'net:nxaaaaaaaa');
+  r.Q12_falso_o_raro = EB.estDe('nxcccccccc') === null && EB.estDe('nxaaaaaaaa').i === 'p';
+  const now12 = Date.now();
+  r.Q12_valida = !estValido({ v: 1, i: 'w', l: 7, L: 6, t: now12 }, now12) && !estValido({ v: 1, i: 'w', l: 1, t: now12 - 400000 }, now12) &&
+    !estValido({ v: 1, i: 'w', l: 1, b: 2, t: now12 }, now12) && !!estValido({ v: 1, i: 'd', l: 1, L: 6, b: 1, z: 0, t: now12 }, now12);
+  pA.net.gwOnly = () => false; // A pierde el internet prestado: el «cq» de rango lleva el estado nuevo
+  EA._avisar('nxbbbbbbbb', 'ble', 'i', Date.now(), false);
+  r.Q12_en_cq = EB.estDe('nxaaaaaaaa').i === '-' && EB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
+  r.Q12_diag = EB.diagLineas().some((l) => /él: sin internet · 5 enlaces BT/.test(l)) && estTxt({ v: 1, i: 'p', l: 5, L: 6, g: 1, b: 1 }) === 'internet prestado · 5/6 enlaces BT · puede ser puente · batería baja';
+  EB._est.get('nxaaaaaaaa').at -= 301000;
+  r.Q12_caduca = EB.estDe('nxaaaaaaaa') === null;
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
   console.log = orig;
   r.resultado = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
