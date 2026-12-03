@@ -27,7 +27,13 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `ccr-03edfc81-7ukzgg` (Fénix + «tiempo hasta listo» de M9c); sesiones viejas archivadas.
   (1) CI de la APK 3261 (run 47046249929): revisar. Verde → 3–5 pruebas al dueño → APK siguiente con lo acumulado.
   (2) M9c + arreglo de sincronía: YA EN NEXOCHAT (Kotlin verde, 457). (3) diseño caminos nuevos: hecho (abajo).
-  (4) Organizar los documentos (abajo, punto 4).
+  (4) Organizar los documentos (abajo, punto 4). HECHO: 7 a `docs/historial/` (PRUEBAS_FISICAS, ENTREGA_CERRADA_INVESTIGACION,
+  PLAN_ENTREGA, REVISION_ADVERSA_29-11, REVISION_FABLE_29-11, MEDICION_CAMINOS, NEXO_CONTEXTO; enlaces arreglados). Fénix ya en NEXOCHAT
+  (revisión previa verde, 31). FALTA: % de `AREAS.md` → `python3 tools/areas_calc.py docs/AREAS.md` cuenta con el método del archivo
+  (hoy: 2→49 % 31/63, 3→66 %, 4→60 %, 5→62 %, 7→25 %; 1 y 6 del privado: 54 % y 23 %); antes mover a Hecho/En prueba lo ya
+  entregado (visor 3159, varias fotos 3160, buscador 3196, estados 3169, entrega cerrada y puente dormido 3127, MTU 23, targetSdk 36,
+  enlace de invitación 3181, nombre Nexbeat) y añadir lo nuevo (cambio de camino E1–E3, sincronía, modo sol, encuestas/temporales,
+  bloquear, coordinación P1–P5, caminos nuevos); luego `docs/INDICE.md`, línea de estado en cada documento vigente y enlace en TABLERO.
 - **03-12 ~02:00 México (sesión ccr-dc0c6564, rama `ccr-dc0c6564-xcj5ae` = la de abajo + diseño):**
   (1) CI de la APK 3261 (run 47046249929) SIN revisar aún (no hay aviso programado: revisarlo al empezar). Verde → 3–5 pruebas al dueño.
   (2) M9c + arreglo de sincronía (abajo): revisión previa `--base origin/NEXOCHAT` HECHA: 168 ✓, solo rojo `estadovideo.js` (3200,

@@ -11,7 +11,7 @@ Lo que es decisión del dueño no se decide aquí: va a la sección E y, mientra
 > **ANTES DE EMPEZAR: aplica la «INSTRUCCIÓN DEL DUEÑO PARA FABLE» del bloque TRASPASO de `ESTADO.md` (análisis propio en 6 pasos).**
 >
 > **AVISO 29-11 (léelo antes de programar nada): este documento tiene HUECOS CONFIRMADOS.** La revisión adversaria del 29-11
-> (`docs/REVISION_ADVERSA_29-11.md`) encontró que, tal como está escrito, el diseño NO resuelve 4 de los 5 fallos reales del 28-11 y que
+> (`docs/historial/REVISION_ADVERSA_29-11.md`) encontró que, tal como está escrito, el diseño NO resuelve 4 de los 5 fallos reales del 28-11 y que
 > el código ya escrito de la fase 1 lo contradice en 8 puntos. La sección **F** (al final) recoge las correcciones PROPUESTAS, como
 > opciones, no como decisiones: quien siga (Fable) debe hacer su propio análisis, confirmar o rebatir cada punto con evidencia y
 > reescribir las secciones afectadas antes de seguir con la fase 1.
@@ -865,7 +865,7 @@ por archivo; menos batería). Prefiero **A** con batería > 30 % y B por debajo.
 
 ## F. Correcciones propuestas tras la revisión adversaria (29-11-2026, Opus) — OPCIONES para revisar, no decisiones
 
-Base: `docs/REVISION_ADVERSA_29-11.md` (evidencia con archivo:línea y fuentes). Cada punto dice qué sección cambia, la opción que
+Base: `docs/historial/REVISION_ADVERSA_29-11.md` (evidencia con archivo:línea y fuentes). Cada punto dice qué sección cambia, la opción que
 propongo y otra alternativa. Las marcas: **[confirmado]** visto en el código o en un diagnóstico; **[sospecha]** falta medir.
 
 **F1. Todos sus relés en pausa (afecta B.2.3 M1, B.5.3, A.6.2) [confirmado: diag. S24 28-11 15:24 y Redmi 16:36].**
@@ -936,10 +936,10 @@ IP fija del dueño (192.168.49.1): medir PRONTO si `jump.wd` es posible antes de
 
 **F11. Migración (afecta D.3).** Durante las fases 1–4 cada mensaje tiene dos dueños (calendario en internet, mecanismos viejos en
 BLE/LAN): definir quién manda por mensaje (un solo dueño a la vez) y medir la sombra contra el RESULTADO (¿llegó? ¿cuánto tardó?), no
-contra lo que hace el código de hoy (que sabemos mal). Escenarios nuevos de la matriz C: los 7 de `REVISION_ADVERSA_29-11.md` §Huecos.
+contra lo que hace el código de hoy (que sabemos mal). Escenarios nuevos de la matriz C: los 7 de `historial/REVISION_ADVERSA_29-11.md` §Huecos.
 
 ## G. DECISIONES tras el análisis propio (29-11-2026, Fable) — reemplazan a las opciones de F donde se nombran
-Detalle y evidencia: `docs/REVISION_FABLE_29-11.md`. Solo queda «decidido» lo que se programa ya; lo demás de F sigue como opción.
+Detalle y evidencia: `docs/historial/REVISION_FABLE_29-11.md`. Solo queda «decidido» lo que se programa ya; lo demás de F sigue como opción.
 - **G.1 (F1, B.5.3, A.6.2) Pausa por CLASE de evento.** El «no» de un relé a un evento PESADO (trozo de archivo o contenido ≥ 4000
   caracteres) pausa solo lo pesado; el «no» a uno LIGERO pausa todo. Para lo ligero, el tipo `policy` se sondea: 15 min, 30, 60… hasta
   6 h (antes 6 h de golpe). El olvido (30 min) cuenta desde el FIN de la pausa. `policy` deja de casar palabras sueltas («unpaid»).

@@ -1,6 +1,6 @@
 # Protocolo Fénix — fase 1: la cuenta; fase 2: los mensajes
 
-Definición del dueño: `docs/NEXO_CONTEXTO.md`, sección 7. Decisiones del 22-10-2026:
+Definición del dueño: `docs/historial/NEXO_CONTEXTO.md`, sección 7. Decisiones del 22-10-2026:
 
 | Pregunta | Decisión |
 |---|---|

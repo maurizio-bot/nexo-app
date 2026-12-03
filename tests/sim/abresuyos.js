@@ -1,4 +1,4 @@
-// Fase 1b (29-11, docs/REVISION_FABLE_29-11.md §3.4): el contacto anunció dónde lee y aquí no hay abierto NINGUNO de esos relés: el envío
+// Fase 1b (29-11, docs/historial/REVISION_FABLE_29-11.md §3.4): el contacto anunció dónde lee y aquí no hay abierto NINGUNO de esos relés: el envío
 // quedaba pendiente «en espera» y nadie abría uno de los suyos, aunque están en mi lista conocida. Ahora se intenta abrir (hasta 2, una
 // vez por minuto cada uno) y el reintento del mensaje sale por él.
 //  S1  B lee solo en un relé de mi lista que tengo cerrado: el primer envío queda en espera sin mandar nada (no se da ✓ en otro relé);

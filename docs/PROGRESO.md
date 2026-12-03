@@ -47,7 +47,7 @@ Archivos clave: `src/main.js`, `src/ui/ble_interface.js`, `src/ui/ble_ack.js` (p
   3 s sin suscripción, «recuperar» al volver). Pruebas `pongclave.js`, `linkvec.js`, `linkvista.js`; vectores comunes Kotlin/JS.
 - **29-11-2026 (Fable, noche):** APK siguiente a la 3179. DOC2 «primeros 10 minutos», avance de la carga de estados, pausa de relés por
   clase (un «no» a un archivo ya no calla los textos; política sondeada a los 15 min), diagnóstico con pausas de relés y señal, «dónde
-  leo» con versión, puente que acepta lo que ofreció, foto de perfil en grande. Análisis propio: `docs/REVISION_FABLE_29-11.md`.
+  leo» con versión, puente que acepta lo que ofreció, foto de perfil en grande. Análisis propio: `docs/historial/REVISION_FABLE_29-11.md`.
   Pruebas nuevas: `relepausa.js`, `leoversion.js`, `puenteoferta.js`, `fotogrande.js`, `primeros.js`; Kotlin 408.
 - **Desde la APK 3190 (30-11)** lo de cada APK está en `NOVEDADES.md` (Historial) y el detalle técnico en los commits y en
   `docs/historial/ESTADO_traspaso_hasta_*.md`. La tabla de builds 2679→3189 y las rondas de octubre/noviembre:

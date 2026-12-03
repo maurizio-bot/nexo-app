@@ -10,7 +10,7 @@ que deje cada transición definida, medida y probada, en vez de arreglos sueltos
 - `CONTRATO_CAMINOS_28-11.md`: el DISEÑO (contrato de un camino, estados, tabla de decisiones S1–S9, anti-oscilación, calendario
   por mensaje, escenarios §C, orden de migración §D). Es el «cómo debería ser».
 - `CAMBIO_CAMINOS_PLAN.md`: calidad medida E1–E4 (E1, E2 y lo principal de E3 hechos el 01-12).
-- `MEDICION_CAMINOS.md`, `ENRUTADO_27-11.md`, `DECISIONES_30-11.md` §7.
+- `historial/MEDICION_CAMINOS.md`, `ENRUTADO_27-11.md`, `DECISIONES_30-11.md` §7.
 Esta auditoría es el «cómo ES hoy, cuánto tarda y dónde falla», contrastado con ese diseño.
 
 **Diagnóstico de partida (Claude, 01-12; se confirma en la fase 2, no son medidas):** algunas transiciones ya son rápidas (Wi-Fi propio
