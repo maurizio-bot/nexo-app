@@ -33,7 +33,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   matriz misma (primera vez), arreglar el workflow, no las pruebas.
   (2) Docs al día: AREAS (global 54 %, área 2 51 %), INDICE, CALIDAD (Bluetooth 48 %: M2d, M8b a 3; M9b hecho en código).
   (3) **03-12 ~03:30: revisión previa VERDE (244/245; solo `estadovideo.js`, ajena: HEVC del Chromium de aquí) → SUBIDA a NEXOCHAT.**
-  CI = run 47076116657 (aviso programado 04:26 México): verde → 3–5 pruebas al dueño (sincronía al volver con varios chats; agregar
+  **CI VERDE 03-12 04:26 = APK 3210** (59 min en 2 partes; antes ~90). OJO: la «3261» de arriba era el run 3209 (rojo, sin APK); la
+  anterior publicada es la 3208. NOVEDADES: la 3210 ya en el historial (en la rama). Lo que seguía: 3–5 pruebas al dueño (sincronía al volver con varios chats; agregar
   con Bluetooth lento; aviso de ubicación en Android 8–11; diagnóstico con Wi-Fi Aware/UWB y «fallos BT 24 h») y pasar el bloque de
   NOVEDADES al historial con su número; rojo → mirar qué parte (si es la matriz de 2 partes, arreglar el workflow, no las pruebas).
   (4) **APK SIGUIENTE = la rama `ccr-b6ee2381-osyo9s` (subida, por encima de NEXOCHAT 2236586; NO está en NEXOCHAT):** editor de fotos
