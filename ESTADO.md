@@ -22,6 +22,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **03-12 ~01:00 México (sesión ccr-cc26540a, rama `ccr-cc26540a-rin7g7` = NEXOCHAT bd6eab5 + 3 commits [skip ci]) — EMPEZAR AQUÍ:**
+  (1) Revisar CI de la APK 3261 (run 47046249929, NEXOCHAT bd6eab5; debía acabar ~01:20 México). Verde → 3–5 pruebas al dueño.
+  (2) La rama trae M9c (fcb62b8: `LinkFsm.stats` + `getLinkStats` + líneas «medido por el nativo» del diagnóstico; `LinkStatsTest`
+  y `linkstats.js` verdes) y el ARREGLO de sincronía en el tope (f830fdb, diag. S23↔S24 3208 22:29: el suelo va en el primer «sd» y
+  B usa el mayor; `syncsuelo.mjs` reproduce y pasa; `synctope.mjs` verde). La revisión previa de M9c quedó a medias al cerrar la
+  sesión → correr UNA `node tests/sim/prepush.js --base origin/NEXOCHAT` (cubre los dos) + Kotlin (tipos y `gradle test`); verde
+  → merge a NEXOCHAT; APK cuando toque (sentido común, con lo acumulado). Pendiente del diag: archivo 029l2nuo al S24 parado en 95 %
+  y 8 pendientes de 24 h (nacieron antes de 3208): mirar si siguen con 3261. Diagnósticos ya apuntados (nexo-private bd17dac).
+  El `google-services.json` que pegó el dueño = el subido en 13cf479. SIGUIENTE en la cola: M9b.
 - **03-12 (sesión ccr-03edfc81): DUEÑO: «súbela así cuando salgan en verde» (APK con lo acumulado).** Rama `ccr-03edfc81-7ukzgg` =
   NEXOCHAT 90693ce + M3b (`_linkGreetSync`, `sssaludo.js`) + M4b (velocidad por contacto, `velcontacto.js`) + `preflight.js` (revisión del
   equipo antes de probar; la llaman ci.js y prepush.js) + NOVEDADES. Revisión previa M3b (`--base origin/NEXOCHAT`): verde salvo
@@ -30,7 +39,7 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Fénix recupera aunque un trozo venga dañado (`fenixpiezas.js`) y Fénix desde 4 guardianes (3 de 4 → 4 de 6 → 6 de 10; llave nueva y
   pedazos nuevos para todos al perder/cambiar un guardián o al crecer; las «mitades» de los datos quedan para otro escalón). Las 12
   pruebas de Fénix del CI verdes; `fenix.js` (punta a punta) corriendo. La versión de tienda YA tenía el código (01-12, DOC1 1.4): lo
-  que frena el AAB es Firebase de `com.nexbeat.app` + secretos (dueño). Tablero de todo: `nexo-private/TABLERO.md`. SIGUIENTE: M9c.
+  que frena el AAB es Firebase de `com.nexbeat.app` + secretos (dueño). Tablero de todo: `nexo-private/TABLERO.md`.
 - **TODO JUNTO EN UNA SESIÓN (dueño 02-12 ~19:50 México: «toda la información en una sola sesión»; sesión ccr-90521815, rama
   `ccr-90521815-2t2hsk`):** archivadas las 4 sesiones abiertas («Nueva sesión» ccr-2f7592af, «Traspaso desde lo básico» ccr-c5f13664,
   «Revisión de sesiones pendientes», «Logo design concept» ccr-6d8cc352). Esta rama = NEXOCHAT (dbaac9a) + `ccr-6d8cc352-du2abt` (chat
