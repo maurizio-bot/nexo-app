@@ -23,11 +23,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: un mensaje podía verse en la lista de chats pero no al abrir el chat.
-- La sincronía ahora sí repara: si al otro le falta un mensaje, se lo vuelve a mandar solo, sin saturar los servidores.
+- Si al otro le falta un mensaje, se le vuelve a mandar solo.
 - Al volver a la app, los chats se comparan con todos tus contactos.
-- Arreglado: agregar a alguien cercano con Bluetooth lento a veces no terminaba.
+- Arreglado: agregar a alguien con Bluetooth lento a veces no terminaba.
 - Los mensajes cortos ya no esperan tras un envío pesado por un puente.
 - Modo sol con fondo de chat: ahora todo se lee bien.
+- Android 8 a 11: aviso si la ubicación está apagada (sin ella no se ve a nadie cerca).
 </es-419>
 <!-- /APK -->
 
