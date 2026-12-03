@@ -26,7 +26,7 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   NEXOCHAT 90693ce + M3b (`_linkGreetSync`, `sssaludo.js`) + M4b (velocidad por contacto, `velcontacto.js`) + `preflight.js` (revisión del
   equipo antes de probar; la llaman ci.js y prepush.js) + NOVEDADES. Revisión previa M3b (`--base origin/NEXOCHAT`): verde salvo
   `estadovideo.js`, que falla IGUAL con NEXOCHAT en este contenedor (HEVC del Chromium de aquí; ajena). M4b: revisión `--base dd08d15`
-  en curso → en verde: merge a NEXOCHAT SIN [skip ci] = APK. Mientras compila, rama `ccr-03edfc81-sig` (copia aparte `/home/user/nexo-w2`):
+  verde (174 ✓; solo `estadovideo.js`, ajena) → subida a NEXOCHAT = APK 3261 + AAB de tienda (con el Firebase del dueño). Mientras compila, rama `ccr-03edfc81-sig` (copia aparte `/home/user/nexo-w2`):
   Fénix recupera aunque un trozo venga dañado (`fenixpiezas.js`) y Fénix desde 4 guardianes (3 de 4 → 4 de 6 → 6 de 10; llave nueva y
   pedazos nuevos para todos al perder/cambiar un guardián o al crecer; las «mitades» de los datos quedan para otro escalón). Las 12
   pruebas de Fénix del CI verdes; `fenix.js` (punta a punta) corriendo. La versión de tienda YA tenía el código (01-12, DOC1 1.4): lo
