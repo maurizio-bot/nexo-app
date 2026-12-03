@@ -55,6 +55,10 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
 - **03-12 09:30 (sesión ccr-f93126e2): pendiente para la PRÓXIMA APK (sin subir, [skip ci]):** el diagnóstico automático
   «cambio_camino» ya no se manda si el contacto no dijo nunca su versión (`autodiag.js` → `contacto_sin_version`; prueba
   `diagviejo.js` V5). Origen: diag. del Motorola 09:16, Alex «net→ninguno» (build ?, 21 días sin escribir) = ruido.
+  Y (`calidad_live.js`, prueba `calidad.js` Q13): al volver a la app, el «ninguno→net» de quien vuelve en < 1 min tras un «net→ninguno»
+  que ya no contaba, tampoco cuenta (diag. S24 09:18: Jhonnatan y vivo Y «fuera» 24 s tras volver, de vuelta 5 s después). OJO
+  (sin tocar): el margen al volver `BACK_GRACE_MS` 15 s (`net_link.js`) se quedó corto ahí; si se repite, contarlo desde que los
+  relés vuelven a oír, no desde el regreso a la app.
 - **PLAN DEL DOMINGO (tras el reinicio del límite; lo grande, dueño 03-12 «lo chico ahora, lo grande el domingo a las 2»):** en orden,
   decir el costo antes de cada uno:
   1. **M1c un solo escáner** (app + nativo; toca todas las búsquedas → batería completa una vez).

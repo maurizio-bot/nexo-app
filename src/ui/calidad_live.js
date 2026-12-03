@@ -466,9 +466,17 @@ CalidadLive.prototype._vigilarCamino = function(now) {
       try { pr = nt && nt.peers && nt.peers.get(nx); } catch (e) {}
       if (back && now - back < 60000 && pr && (pr.lastRx || 0) < back) {
         console.log('[CAMINO] ' + nx + ' net→ninguno: ya no se le oía antes de volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
-        v.c = c; return;
+        v.c = c; v.vuelta = now; return;
       }
     }
+    // 03-12 (diag. automático S24 3211 09:18, Jhonnatan y vivo Y: «fuera de internet» 24 s después de volver a la app y «en línea» 5 s
+    // más tarde, al llegar su respuesta al saludo de volver): si el «net→ninguno» de arriba no contó, su regreso dentro del minuto
+    // tampoco es un cambio de camino: es la app poniéndose al día tras volver (antes llegaba un diagnóstico «ninguno→net» por cada uno)
+    if (v.vuelta && !v.seq && v.c === 'ninguno' && now - v.vuelta < 60000) {
+      console.log('[CAMINO] ' + nx + ' ninguno→' + c + ': volvió al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
+      v.c = c; v.vuelta = 0; return;
+    }
+    v.vuelta = 0;
     console.log('[CAMINO] ' + nx + ' ' + v.c + '→' + c); // i18n-ok: registro
     if (!v.seq) { v.seq = [v.c]; v.at = now; }
     v.seq.push(c); if (v.seq.length > 8) v.seq.splice(1, v.seq.length - 8);

@@ -167,6 +167,30 @@ const { importSrc } = require('./srcmod');
   r.Q12_cambio_al_momento = s0 > 0 && t0x === s0 && !!tr1 && tr1.i === 'w' && s1 === s0 + 1 && !!tr2 && tr2.i === '-' && pA.sent.length === s0 + 2;
   EB._est.get('nxaaaaaaaa').at -= 301000;
   r.Q12_caduca = EB.estDe('nxaaaaaaaa') === null;
+  // Q13 (03-12, diag. S24 3211 09:18): al volver a la app, un contacto que «se cae» de internet (ya no se le oía antes de volver) y
+  // vuelve 5 s después NO es un cambio de camino (ni «net→ninguno» ni «ninguno→net», sin diagnóstico); uno de verdad (sin volver a la
+  // app), sí.
+  {
+    const lg = []; console.log = (...a) => lg.push(a.join(' '));
+    let diags = 0; global.window = global.window || {}; const w = global.window;
+    const oldAd = w.__nexoAutoDiag, oldEs = w.NEXO_CAMINO_ESPERA_MS;
+    w.__nexoAutoDiag = { report: () => { diags++; return 'enviado'; } }; w.NEXO_CAMINO_ESPERA_MS = 20;
+    let up = true; const t0 = Date.now();
+    const nt = { peers: new Map([['nxjjjjjjjj', { lastRx: t0 - 200000 }]]), canReach: () => up, _backAt: 0, gwOnly: () => false };
+    const bj = { _linkView: new Map(), _macToNexoId: new Map(), lan: null, net: nt, _bleReadyFor: () => null, _resolveDeviceIdForNexoId: () => (up ? 'net:nxjjjjjjjj' : null) };
+    const LJ = new CalidadLive(bj);
+    LJ._vigilarCamino(t0);                                  // primera vista: net
+    nt._backAt = t0 + 1000; up = false; LJ._vigilarCamino(t0 + 25000); // 24 s tras volver: «se cae» (no se le oía desde antes)
+    up = true; LJ._vigilarCamino(t0 + 30000);               // 5 s después contesta
+    await new Promise((ok) => setTimeout(ok, 60));
+    const sinCambio = diags === 0 && !lg.some((l) => /\[CAMINO\] nxjjjjjjjj (net|ninguno)→(net|ninguno)$/.test(l));
+    up = false; nt.peers.get('nxjjjjjjjj').lastRx = t0 + 100000; LJ._vigilarCamino(t0 + 200000); // caída de verdad (lejos de volver)
+    await new Promise((ok) => setTimeout(ok, 60));
+    r.Q13_volver_no_es_cambio = sinCambio;
+    r.Q13_caida_real_si = diags === 1;
+    if (!(r.Q13_volver_no_es_cambio && r.Q13_caida_real_si)) r.q13_logs = lg.filter((l) => /CAMINO/.test(l));
+    w.__nexoAutoDiag = oldAd; w.NEXO_CAMINO_ESPERA_MS = oldEs; console.log = orig;
+  }
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
   console.log = orig;
   r.resultado = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
