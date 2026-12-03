@@ -1,0 +1,49 @@
+package com.nexo.ble
+
+import java.io.File
+
+// 03-12 (diag. S24 09:26, «perdido_recuperado»: Alex dio ✓✓ a 2 textos y luego no los tenía): con la app cerrada la escucha nativa de
+// internet (NetBg) confirma la ENTREGA (✓✓) de cada mensaje nuevo, pero lo guardaba para la app solo en MEMORIA (lista forApp). Si el
+// proceso moría antes de que la app volviera (forzar cierre, el ahorro de batería, una actualización), el mensaje se perdía con su ✓✓ ya
+// dada: el otro lo daba por entregado. Como lo que llega por Bluetooth sin la app (BgInbox) y los trozos de archivo (NetChunkSpool), lo
+// que se guarda para la app va a DISCO antes de confirmar: el evento del relé tal cual (cifrado de pareja; el nativo no lo abre más).
+// Una línea por evento; con tope (lo más viejo sale primero, como antes en memoria). La app lo recoge al volver (netBgDrain), también
+// tras un arranque en frío sin escucha viva (drainFile).
+class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_APP_MAX, private val maxChars: Long = NetBg.FOR_APP_MAX_CHARS) {
+    companion object {
+        const val FILE = "nexo_netbg_forapp.jsonl"
+        /** Lo guardado en [dir] sin necesidad de una escucha viva (la app arranca tras morir el proceso). */
+        fun drainFile(dir: File): List<String> = try { NetForApp(File(dir, FILE)).drain() } catch (e: Throwable) { emptyList() }
+    }
+
+    /** Guarda el evento (una línea). Devuelve false si no se pudo escribir (entonces queda en memoria, como antes). */
+    @Synchronized fun add(ev: String): Boolean {
+        if (ev.isEmpty() || ev.contains('\n') || ev.length > maxChars) return false
+        return try {
+            file.parentFile?.mkdirs()
+            file.appendText(ev + "\n")
+            if (file.length() > maxChars || lines().size > maxCount) trim()
+            true
+        } catch (e: Throwable) { false }
+    }
+
+    /** Todo lo guardado, en orden, y el archivo queda vacío. */
+    @Synchronized fun drain(): List<String> {
+        if (!file.exists()) return emptyList()
+        val out = try { lines() } catch (e: Throwable) { emptyList() }
+        try { file.delete() } catch (e: Throwable) {}
+        return out
+    }
+
+    @Synchronized fun size(): Int = try { lines().size } catch (e: Throwable) { 0 }
+
+    private fun lines(): List<String> = if (!file.exists()) emptyList() else file.readLines().filter { it.startsWith("{") }
+
+    private fun trim() {
+        val l = ArrayList(lines()); var chars = l.sumOf { it.length.toLong() + 1 }
+        while (l.isNotEmpty() && (l.size > maxCount || chars > maxChars)) chars -= l.removeAt(0).length + 1
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(if (l.isEmpty()) "" else l.joinToString("\n", postfix = "\n"))
+        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+    }
+}

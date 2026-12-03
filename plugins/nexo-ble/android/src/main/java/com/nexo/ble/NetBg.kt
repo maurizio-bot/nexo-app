@@ -312,10 +312,13 @@ class NetBg(
     private var forAppChars = 0L
     // 3336: los trozos de archivo van a disco (NetChunkSpool) y se confirman; la app los recoge aquí con lo demás (primero los trozos)
     @Volatile var spool: NetChunkSpool? = null
+    // 03-12: y lo demás (mensajes con su ✓✓ ya dada) también a DISCO (NetForApp): si el proceso muere, no se pierde
+    @Volatile var keep: NetForApp? = null
     fun drainForApp(): List<String> {
         val chunks = try { spool?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }
         if (chunks.isNotEmpty()) log("Internet en segundo plano: ${chunks.size} trozo(s) de archivo guardados sin la app pasan a ella")
-        return chunks + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }
+        val kept = try { keep?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }
+        return chunks + kept + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }
     }
     // 3205: los relés soltados con datos a los que aún no se les pidió lo suyo (url → desde cuándo, ms) pasan a la app al volver ella
     // (netBgDrain): stop() los guarda aquí antes de olvidarlos, y los que sigan pendientes al recoger (si recoge antes de parar) también.
@@ -374,7 +377,11 @@ class NetBg(
             else -> "sin relé libre: espero"
         })
     }
-    private fun keepForApp(ev: String) = synchronized(forApp) {
+    private fun keepForApp(ev: String) {
+        if (keep?.add(ev) == true) return   // 03-12: a disco antes de la ✓✓ (si no se pudo, en memoria como antes)
+        keepInRam(ev)
+    }
+    private fun keepInRam(ev: String) = synchronized(forApp) {
         forApp.add(ev); forAppChars += ev.length
         while (forApp.size > FOR_APP_MAX || forAppChars > FOR_APP_MAX_CHARS) { forAppChars -= forApp.removeAt(0).length }
     }

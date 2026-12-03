@@ -357,7 +357,8 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
 // 3033: lo que la escucha de internet en segundo plano recibió (eventos del relé, cifrados) para que la app lo procese
 // al volver sin esperar a los relés (ver NetBg.drainForApp)
 internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
-    val list = try { netBgShared?.drainForApp() ?: emptyList() } catch (e: Exception) { emptyList<String>() }
+    // 03-12: sin escucha viva (el proceso murió y la app arranca en frío) lo guardado en disco se recoge igual
+    val list = try { netBgShared?.drainForApp() ?: NetForApp.drainFile((appCtx ?: activity.applicationContext).filesDir) } catch (e: Exception) { emptyList<String>() }
     val arr = JSArray()
     for (s in list) arr.put(s)
     // 3205: y los relés que soltó con datos móviles sin pedirles aún lo suyo (url → desde cuándo, ms): se lo pide la app (net_relays._bgGaps)

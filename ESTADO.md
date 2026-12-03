@@ -52,6 +52,11 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 10:00 — IMPORTANTE para la PRÓXIMA APK (pérdida con ✓✓):** con la app cerrada, `NetBg` daba la ✓✓ de lo que llega por
+  internet y lo guardaba solo en MEMORIA (`forApp`): si el proceso moría antes de volver la app (forzar cierre, ahorro, actualización), se
+  perdía con la ✓✓ dada (diag. S24 09:26: Alex, 3205, forzó cierre 09:13). Ahora a DISCO antes de la ✓✓: `NetForApp.kt` (+ `keep` en
+  NetBg/NetBgHome, `drainFile` en `netBgDrainImpl` para el arranque en frío), prueba `NetForAppTest`. NO compilado aquí (Maven 429 en
+  el contenedor; el init de espejo de Gradle no se pudo escribir): lo compila y prueba el CI (shard 1). Antes de subir: `prepush.js`.
 - **03-12 09:50: también para la PRÓXIMA APK:** «perdido_recuperado» de un contacto sin versión conocida tampoco se manda
   (diag. S24 09:26: Alex, build vieja; `autodiag.js`, prueba `diagviejo.js` V5).
 - **03-12 09:40: también para la PRÓXIMA APK:** `autodiag.js` `_salida` anonimiza con la misma condición que muestra la pregunta
