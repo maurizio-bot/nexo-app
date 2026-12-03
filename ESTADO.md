@@ -52,6 +52,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   `gradle test` + `prepush.js --base 2236586` (273 pruebas; se dejó corriendo en la sesión vieja, repetir) → NOVEDADES (borrador:
   «Edita tus fotos antes de mandarlas: dibuja, escribe, gira y recorta» · «En llamada con altavoz, al oído el sonido pasa al
   auricular» · «Al abrir la app se gastan menos datos») → merge a NEXOCHAT sin [skip ci] cuando el dueño duerma o tarde en escribir.
+- **03-12 ~10:30: diag. automático Motorola 09:45 (cambio_camino Marcos ble→lan→net):** externa (Marcos entró a la Wi-Fi y se le cortó
+  28 s después; BT a -89 dBm); todo cuadra. Para la PRÓXIMA APK: «visto» con fecha si no es de hoy (`diag_state.js`). Pendiente chico:
+  «Archivos de hoy: …0d5_bc05 → ? por ?» (envío de archivo sin contacto ni camino conocidos en `diag_cuadre.js` `_fx`; si se repite, ver qué lo emite).
 - **03-12 10:10: registro de TIEMPOS DE CONEXIÓN** (`tools/tiempos_conexion.cjs`, datos en el privado; regla en CLAUDE.md). Con 4 diags
   de hoy: Bluetooth mediana 0,9 s, internet 0,5 s, Wi-Fi local 0,8 s, PERO el S24 tarda 11,1 s en Wi-Fi local (1 vez): vigilar; si se
   repite, mirar en su registro qué espera (la comprobación de la app del otro, «su app no contestó» ×6 hoy).
