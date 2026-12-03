@@ -183,6 +183,11 @@ export const bleStartup = {
     // (paso 3: la racha de «sin servicio» y la pausa de Bluetooth las lleva el nativo: LinkMemory)
     var ndPeer = _normMac(deviceId);
     if (!this._macToNexoId.get(ndPeer)) this._macToNexoId.set(ndPeer, _normId(nexoId));
+    // 03-12 (diag. automático Marcos 3211 10:46, Roberto «ninguno→net→ninguno→ble»): el enlace viejo soltó un mensaje (MTU 23) y quedó
+    // «muerto» 20 s; 9 s después se rehízo un enlace NUEVO por la misma dirección (MTU 517, listo) pero seguía saltándose por esa marca y
+    // Roberto estuvo ~10 s sin camino con un Bluetooth listo. Un enlace recién listo (no el aviso repetido del mismo) borra la marca.
+    var keyNew = ndPeer + ':' + _normId(nexoId);
+    if (!this._notifiedPeers.has(keyNew) && typeof this._clearBleDead === 'function') this._clearBleDead(deviceId);
     this._sendKx(deviceId, false);
     // 24-11 (diagnóstico S24 22:52): el Vivo dormido se identificó por el nativo (sin kx por la app): su conexión «de paso» seguía
     // apuntada como anónima y a los 60 s se cerraba «sin uso» con mensajes para él. Al estar listo, ya se sabe quién es.

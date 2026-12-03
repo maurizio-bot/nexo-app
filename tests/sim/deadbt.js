@@ -93,8 +93,16 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
   var dev4 = bi._resolveDeviceIdForNexoId(idB);
   r.sin_internet_no_rompe = !!dev4; // da algo (el BT u otra dirección), no null
 
+  // (5) 03-12 (diag. Marcos 10:46): un enlace NUEVO listo por esa dirección borra la marca de muerto; el aviso repetido del mismo, no
+  bi._markBleDead(btMac);
+  bi._notifyPeerReady(btMac, idB.toUpperCase()); // repetido (el enlace ya estaba avisado)
+  r.repetido_sigue_muerto = bi._bleCongested(btMac) === true;
+  bi._notifiedPeers.clear(); // como tras desconectar: el siguiente listo es un enlace nuevo
+  bi._notifyPeerReady(btMac, idB.toUpperCase());
+  r.enlace_nuevo_borra_muerto = bi._bleCongested(btMac) === false;
+
   r.errores = logs.filter((l) => /TypeError|undefined is not|is not a function/.test(l) && /error/.test(l)).slice(0, 4);
-  const ok = r.emparejados && r.con_internet_elige_internet && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.errores.length === 0;
+  const ok = r.emparejados && r.con_internet_elige_internet && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DEADBT ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_deadbt.txt'), logs.join('\n'));
