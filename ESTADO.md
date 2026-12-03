@@ -32,6 +32,25 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   FALTA: revisión previa completa en verde (la 1.ª se cortó por reinicio; fallaban por Chromium local —arreglado en pressall.js— y
   idle/lpvida S2/linkvista por el tick de 15 s —arreglado—; `pongclave.js` B_hueco_largo_con_tope falla TAMBIÉN en NEXOCHAT aquí,
   ajeno) → merge a NEXOCHAT → APK. Hecho: CI 3208 verde 16:58 México; 5 pruebas dadas al dueño.
+- **ESTADO 02-12 ~19:30 México (sesión «Logo design concept»):** rama `ccr-6d8cc352-du2abt` YA junta NEXOCHAT hasta dc60013. Dueño:
+  NO subir a NEXOCHAT mientras otra sesión trabaja (la de «falla al emparejar con Bluetooth lento»); al terminar ella: juntar su
+  trabajo y el de `ccr-c5f13664-wpu04b` («Traspaso desde lo básico», 8b0820f, sus pruebas no terminaron), revisión previa y APK
+  única con su OK. Revisión previa de esta rama: ~230 verdes; rojos a revisar: `btcopias.js` (1 de 2 falla: la foto del emparejado
+  reintenta sin fin con BT MTU 23; ¿es la falla que persigue la otra sesión?) y `fotocalidad.js` (540 s, sin mirar aún: comparar con
+  NEXOCHAT). Para Chromium local: `PLAYWRIGHT_BROWSERS_PATH` a una carpeta con `chromium[_headless_shell]-1194` enlazando a
+  /opt/pw-browsers/*-1243 (el Playwright de tests/sim es 1.56.1); la máquina se reinició 3 veces y cortó la revisión.
+- **DECIDIDO (dueño 02-12 ~19:30): FÉNIX con MÍNIMO 4 guardianes** (antes 10: el usuario nuevo quedaba sin respaldo). La LLAVE en
+  Shamir 3 de 4 (robarla exige 3 de acuerdo; aguanta perder 1); al crecer sube sola (4 de 6, 6 de 10). Los DATOS (cifrados) en dos
+  mitades, cada una en 2 guardianes (nadie guarda todo; idea del dueño). Si un guardián no responde (7 días): se rehacen TODOS los
+  pedazos (el viejo deja de servir) y se busca otro. Al recuperar, cada contacto confirma en pantalla (como hoy).
+  PENDIENTE de su respuesta: (2) firmar cada mensaje (~100 B c/u, no firma con la app cerrada) vs MI PROPUESTA: huella que cubre el
+  contenido + índice chico (id+huella) cifrado en Fénix; cualquier contacto devuelve el texto y se compara con el índice.
+  Estudio (subagente, solo código): Fénix hoy = fenix.js (CFG.min:10 l.39/251; Shamir 6/10; segmentos de mensajes cada 10 min de
+  ≤48 KB en 2 contactos; media 30 días/30 MB; prueba diaria fp/fo). Huecos: `_tryRestore` usa solo los 6 primeros trozos (l.943, un
+  trozo malo bloquea; arreglo pequeño); tope 2 MB borra lo viejo (l.588); ediciones/borrados no entran (l.515); la prueba diaria usa
+  la huella guardada, no el contenido (l.413/656); grupos probablemente fuera. Mensajes hoy: sello de pareja `sl` (HMAC, no cubre
+  el texto), ratchet simétrico; firma real `e2eSign` solo en grupos y control Fénix. Orden propuesto: _tryRestore → S1 huella con
+  contenido + «lo mío que perdí» → S2/S3 → comparador+Fénix (índice) → mínimo 4 → (firma 1 a 1 solo si el dueño la pide).
 - **SIGUIENTE TEMA (dueño 02-12): ESTÁNDAR ÚNICO de sincronía + Fénix.** Completar S2 archivos, S3 grupos, «lo mío que perdí yo»,
   y que la recuperación de Fénix use el MISMO comparador (meses → días → huellas; encaja con S4 archivo por mes). Estudiar cómo
   trabaja Fénix hoy vs mensajes FIRMADOS por su autor y proponer un híbrido (mi apuesta: firma en cada mensaje = autenticidad;
