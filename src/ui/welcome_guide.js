@@ -108,7 +108,7 @@ function _injectStyles() {
     O + ' .glow{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px;border-radius:50%;background:radial-gradient(circle,var(--wa,#00c8ff) 0%,transparent 70%);opacity:.45;animation:welPulse 2.6s ease-in-out infinite;}',
     '@keyframes welPulse{50%{transform:scale(1.25);opacity:.25;}}',
     // 1 · logo con las rutas en órbita
-    O + ' .wel-mark{position:absolute;left:50%;top:50%;width:86px;height:86px;margin:-43px;border-radius:26px;background:#0b0d18 center/70% no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 0 40px rgba(0,200,255,.45);animation:welBreath 3s ease-in-out infinite;}',
+    O + ' .wel-mark{position:absolute;left:50%;top:50%;width:86px;height:86px;margin:-43px;border-radius:26px;background:#fff center/70% no-repeat;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 0 40px rgba(0,200,255,.45);animation:welBreath 3s ease-in-out infinite;}',
     '@keyframes welBreath{50%{transform:scale(1.06);box-shadow:0 0 0 1px rgba(255,255,255,.2),0 0 60px rgba(168,85,247,.55);}}',
     O + ' .orbit{position:absolute;left:50%;top:50%;width:190px;height:190px;margin:-95px;border-radius:50%;border:1px dashed rgba(255,255,255,.16);animation:welSpin 16s linear infinite;}',
     O + ' .orbit b{position:absolute;width:40px;height:40px;margin:-20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:19px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(6px);animation:welSpin 16s linear infinite reverse;}',
@@ -166,7 +166,7 @@ function _injectStyles() {
     // 10 · segundo plano: luna y aviso que llega
     O + ' .moon{position:absolute;right:22px;top:12px;font-size:34px;animation:welBob 3s ease-in-out infinite;}',
     O + ' .notif{position:absolute;left:50%;top:22%;width:190px;margin-left:-95px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(8px);display:flex;gap:8px;align-items:center;font-size:12px;text-align:left;animation:welDrop 3.4s ease-in-out infinite;}',
-    O + ' .notif .ni{flex:0 0 26px;height:26px;border-radius:8px;background:#0b0d18 center/80% no-repeat;}',
+    O + ' .notif .ni{flex:0 0 26px;height:26px;border-radius:8px;background:#fff center/80% no-repeat;}',
     '@keyframes welDrop{0%,10%{opacity:0;transform:translateY(-26px);}22%,80%{opacity:1;transform:none;}100%{opacity:0;transform:translateY(-10px);}}',
     O + ' .dark{position:absolute;left:50%;top:50%;width:110px;height:100%;max-height:200px;margin-left:-55px;transform:translateY(-50%);border-radius:22px;background:#000;border:1px solid rgba(255,255,255,.16);}',
     // ——— portada (dueño 28-11): la imagen de la burbuja con meteoritos, el nombre arriba a la izquierda y la frase abajo a la derecha ———
