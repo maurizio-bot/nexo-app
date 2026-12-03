@@ -44,7 +44,9 @@ encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con
 - **Límite de noche vs. de día (dueño 30-11):** con el dueño dormido, gastarlo a fondo (al terminar un escalón, seguir con el siguiente);
   despierto, cuidarlo. PORQUÉ: de noche lo que sobra se pierde y él decide al despertar; de día puede cambiar el plan y hay que
   cuidar la semana entera (no hay dinero para más créditos). Antes de lo grande, decir cuánto costará.
-- **Al empezar:** leer SOLO `ESTADO.md` (bloque TRASPASO, ≤ 60 líneas) y la lista 🔴 de `docs/AREAS.md`. `PROGRESO.md`, `PENDIENTES.md`,
+- **Al empezar:** leer SOLO `ESTADO.md` (bloque TRASPASO, ≤ 60 líneas) y la lista 🔴 de `docs/AREAS.md`. **Lo que no es código**
+  (tienda, lanzamiento, marca, negocio, legal) y las URGENTES de la semana: `TABLERO.md` del privado (§1), una fila por área con estado
+  0–5 y prioridad (dueño 03-12; PORQUÉ: sin vista única se perdía el camino crítico). Al cerrar un bloque, su fila y la §1 al día. `PROGRESO.md`, `PENDIENTES.md`,
   `ROBUSTEZ.md`, el privado y `docs/historial/` NO se leen enteros: se busca con grep lo que haga falta. El privado se clona solo si la
   tarea lo necesita (negocio, seguridad).
 - **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir, y pedir sesión nueva (`/clear`). Nada de sesiones de un día entero.
