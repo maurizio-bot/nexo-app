@@ -31,6 +31,10 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   MTU 23 (LinkConf/LinkFsm, vectores, LinkFsmTest), kx de respuesta `rp:1` sin bucle (ble_keys/ble_receive), SinAppCore 60 s,
   btcopias.js. Su `_nearAccKx` NO entró (duplicaba `_nearKxArrived`). Ramas viejas (antes del 01-12, historia rehecha) sin borrar.
   SIGUIENTE: revisión previa completa (`prepush.js`) de esta rama → a NEXOCHAT con [skip ci] → APK única con el OK del dueño.
+- **ESTÁNDAR DE CALIDAD DE LOS CAMINOS (dueño 02-12 ~20:30, opción A):** `docs/CALIDAD_CAMINOS.md` mide por momento (M1–M11) qué tan
+  definido y autónomo está cada camino (niveles 0–5). Bluetooth 46 %. Dueño: ir por partes y TERMINARLAS al menos a nivel 2 (hecho en
+  código, con respaldo de una APK funcional); Bluetooth primero (sus 13 huecos, de lo chico a lo grande), luego de lo más leve a lo
+  más pesado (Wi-Fi local siguiente); lo grande, tras el reinicio del sáb 06-12.
 - **SESIÓN 02-12 tarde (rama `ccr-6d8cc352-du2abt`, juntada con NEXOCHAT 9de7ea2; dueño ~17:20: «A» = subir estos arreglos sin esperar lo grande, pero ~17:40 en otra sesión: NO subir APK aún, acumular → van a NEXOCHAT con [skip ci] y la APK espera su OK):**
   (1) `render.js`: con el chat abierto el mensaje se GUARDA antes de pintar (salía en la lista y no en el chat; `chatpinta.js`).
   (2) Sincronía que sí repara (`ble_sync.js`): reenvío a 1-2-4…30 min (antes 6 h); la marca «ya en un relé, espero ✓✓» se olvida

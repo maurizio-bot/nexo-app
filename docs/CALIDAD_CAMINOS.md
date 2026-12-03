@@ -1,0 +1,115 @@
+# Calidad de los caminos: qué tan definido y autónomo está cada uno (estándar de medición, 03-12-2026)
+
+**Para qué (dueño 03-12):** que la app decida SOLA en cualquier situación. Si cada camino ya sabe qué hacer en cada momento
+(descubrir, conectar, medir, notar que empeora, recuperarse, entregar dormida…), el cambio entre caminos es rápido y fiable:
+solo elige entre caminos que ya se cuidan solos. Este documento mide eso casilla por casilla y se actualiza arreglo a arreglo.
+Hoy se mide SOLO Bluetooth; el resto queda «pendiente».
+
+## 1. Método y escala
+
+**Momentos de cada camino** (las casillas; con sub-casillas cuando cambia el nivel, p. ej. app abierta vs. dormida/cerrada):
+M1 descubrir/ver al otro (escaneo: cuándo, cuánto, coordinado) · M2 conectar (incluye emparejar/agregar contacto, papeles GATT
+cliente/servidor) · M3 confirmar «listo de verdad» (MTU, suscripción, kx/llaves, verificación) · M4 medir la calidad (RSSI,
+pérdida, velocidad, MTU, por contacto) · M5 notar que empeora o que el otro calla (prueba de vida, medio muerto, zombi, app del
+otro dormida vs. radio caída) · M6 recuperarse/reconectar (un solo reconector, esperas, memoria) · M7 entregar con la app propia
+dormida o cerrada y pantalla apagada · M8 convivir con muchos (cupo de enlaces, multitud) · M9 fallar con causa (errores
+tipificados, diagnóstico) · M10 transferencias grandes (L2CAP, troceado, reanudación, texto largo) · M11 lo que se expone al
+cambio de caminos (eventos/estado/medidas que usa el enrutador).
+
+**Nivel de cada casilla** (se sube de uno en uno; no se salta):
+| Nivel | Significa |
+|---|---|
+| 0 | sin definir: nadie decidió qué hacer |
+| 1 | definido: regla escrita (qué hacer y en cuánto tiempo) |
+| 2 | hecho en código (app y/o nativo, según corresponda) |
+| 3 | probado en el simulador (`tests/sim` o JVM `tests/kotlin`): una prueba lo reproduce |
+| 4 | confirmado en real: pruebas del dueño/diagnósticos en ≥ 2 modelos, ESCRITO (p. ej. `docs/MATRIZ_MISIONES.md`) |
+| 5 | autónomo: también con la app dormida/cerrada, un solo lugar decide, tiempo meta cumplido |
+
+**Peso por lo que vive el usuario:** frecuente ×3 · de vez en cuando ×2 · raro ×1.
+**% del camino** = Σ(nivel × peso) / Σ(5 × peso).
+**Meta del dueño por ahora:** cada casilla al menos en nivel 2 («hecho en código»), y de ahí subir.
+
+Criterio estricto usado: sin regla escrita → 0; escrita sin código → 1; código sin prueba que lo cubra → 2; nivel 4 solo con
+evidencia escrita (hoy `docs/MATRIZ_MISIONES.md` tiene el registro VACÍO, así que ninguna casilla pasa de 3).
+
+## 2. Resumen por camino
+
+Orden acordado: Bluetooth primero; después, de lo más leve a lo más pesado.
+| # | Camino | % | Casillas < 2 | Estado |
+|---|---|---|---|---|
+| 1 | Bluetooth | **46 %** (134 / 290) | 13 de 31 | medido (§3) |
+| 2 | Wi-Fi local | — | — | pendiente |
+| 3 | Wi-Fi Direct | — | — | pendiente |
+| 4 | Internet | — | — | pendiente |
+| 5 | Puente (Jump) | — | — | pendiente |
+| 6 | Internet prestado (`net.gw`) | — | — | pendiente |
+| 7 | Cambio entre caminos | — | — | pendiente |
+
+## 3. BLUETOOTH
+
+Fuentes (no se repiten aquí): `docs/PLAN_BLUETOOTH_28-11.md` (§5 especificación, §5.8 constantes, §6 matriz S1–S24, §7 pasos:
+0–3 y 5 hechos; 4 «un solo escáner» y 6 «cierre» NO), `docs/CONTRATO_CAMINOS_28-11.md` §A.8 «Bluetooth (`ble`)» y §B.2.2
+(M2 zombi, M3 MTU mínima, M4 app oculta), `docs/CAMBIO_CAMINOS_PLAN.md` (E1–E3 hechos; E4 no), `docs/DECISIONES_30-11.md` §3
+(calendario de escaneo), `docs/EDC_LIMITES.md`, `docs/AUDITORIA_CAMINOS.md`. Constantes: `LinkConf.kt` (espejo `tests/sim/linkconf.json`).
+Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/com/nexo/ble/`.
+
+| Momento | Peso | Nivel | Evidencia | Hueco para subir de nivel |
+|---|---|---|---|---|
+| **M1a** Escaneo con la app a la vista (calendario por contacto, cupo 4+1/30 s, regla Coded) | frecuente ×3 | 3 | `src/ui/scan_cal.js`, `…/ble/PluginScan.kt`, Coded en `LinkFsm.kt:130`; pruebas `scancal`, `scancupo`, `scanhold`, `codedscan`, `btcerca` | 4: misión escrita en ≥ 2 modelos; 5: un solo escáner (M1c) |
+| **M1b** Escaneo con la app oculta/cerrada | frecuente ×3 | 3 | `OutboxDial.kt` (plan oculto), `PluginBackground.kt`, `BleSinApp.kt` + `OutboxWake`; `OutboxDialTest`, `SinAppDialTest`, `ScanBookTest` | 5: mismo planificador que con la app abierta |
+| **M1c** Un solo escáner (`ScanPlan`: quién pide, cuánto, cupo de todo el proceso, ritmo con transferencia) | de vez en cuando ×2 | 1 | `…/ble/ScanPlan.kt` + `scanplanvec.js`/`ScanPlanTest` existen pero es «pieza pura, aún sin usar» (`ci.js:250`); paso 4 del plan sin hacer | conectarlo en `PluginScan.kt`/`BleSinApp.kt` y quitar los escaneos sueltos (§7 paso 4) |
+| **M2a** Conectar con la app viva (un solo reconector, desempate por NEXO ID, ceder el paso, medio abierto, servidor que se rehace) | frecuente ×3 | 3 | `LinkDial.kt`, `LinkHost.kt`, `HalfOpenPolicy.kt`, `ServerFlapPolicy.kt`; `linkdialvec`, `gattreabre`, `LinkDialTest`, `HalfOpenPolicyTest`, `ServerFlapPolicyTest` | 4: misión escrita |
+| **M2b** Conectar con la app cerrada (`BleSinApp`/`SinAppLinks`) y adopción al abrir | de vez en cuando ×2 | 3 | `BleSinApp.kt:43`, `SinAppLinks.handOver`, `adoptClientLinksFrom`; `clientesigue` (paso 5), `SinAppDialTest` | 5: que `BleSinApp` corra `LinkHost` (hoy otro reconector: `OutboxDial`) |
+| **M2c** Emparejar/agregar a un cercano (solicitud por Bluetooth) | raro ×1 | 3 | `src/ui/ble_near_req.js`; `solicitudcerca` | 4: misión escrita |
+| **M2d** Emparejar con MTU 23 (kx 60 s, aceptación antes del kx, solicitud repetida al rehacer enlace) | raro ×1 | 2 | commits `8234e1a` y `0aa8b1e`: `ble_near_req.js:20`, `ble_keys.js`, `PluginRx.kt` | 3: prueba propia (agregar con MTU 23 en `native_mock`); hoy solo corrió `btcopias` |
+| **M3a** «Listo» verificado (servicios, MTU real, suscripción, `lp` contestado; 18 s con MTU 23) | frecuente ×3 | 3 | `LinkFsm.kt` (`verifyMs` :436), `LinkLp.kt`, `T_SETUP/T_VERIFY(_SLOW)`; `linkvista`, `lpvida` (S8, S14), `link_fsm`, `mtuaviso`, `LinkFsmTest` | 4: misión escrita |
+| **M3b** `kx`/`sessionSync` UNA vez por época del enlace (no repetir al volver a la app) | de vez en cuando ×2 | 1 | plan §5.5; paso 5: «"kx una sola vez por época" no se tocó» | marcar la época en `LinkFsm`/snapshot y que `ble_keys.js`/`ble_native_events.js` no repitan |
+| **M4a** Calidad con la app viva (RSSI del cliente, ida y vuelta del `lp`, pérdida por NACK, MTU) | de vez en cuando ×2 | 3 | `LinkRssi.kt`, `PluginGatt.kt:159/321`, `src/core/ruta/calidad.js`, `src/ui/calidad_live.js`; `calidad` Q1–Q8, `mtu23`, `LinkRssiTest` | 4: afinar umbrales con `[CALIDAD]` reales (E3 c) |
+| **M4b** Velocidad por contacto (hoy L2/WD «del día», no por contacto) | raro ×1 | 1 | contrato §A.8 «Medidas: falta por contacto»; `l2_fast.js:43-100` | guardar la velocidad por `nx` y exponerla en la foto |
+| **M4c** Calidad con la app dormida (rango nativo) | raro ×1 | 1 | `CAMBIO_CAMINOS_PLAN.md` E3: «portar `calidad.js` a Kotlin… se deja» | portar el rango ble a Kotlin para espaciar reintentos |
+| **M5a** Prueba de vida, medio muerto, zombi, «app dormida» (`aw`) vs. radio caída — app viva o en fondo | frecuente ×3 | 3 | `LinkLp.kt`, `LinkFsm.kt`, `SinAppCore.kt:174` (contesta `lpa aw:0`), `T_QUIET/LP_FAILS/T_JUMP`; `lpvida` (S3, S8, S11, S23), `idle`, `link_fsm` (zombi falso app dormida), `xferstuck`, `LinkLpTest` | 4: misión escrita |
+| **M5b** Notar que el otro calla con MI app CERRADA (servicio `BleSinApp`) | de vez en cuando ×2 | 1 | plan §5.5 «la misma máquina»; paso 5: «`BleSinApp` no corre `LinkHost`»; solo `HalfOpenPolicy` al montar | que `BleSinApp` mande/cuente `lp` (`LinkLp`) y corte al medio muerto |
+| **M6a** Reconectar: un reconector, Full Jitter, memoria, congelado 10/20/40/60 min, «hasta verlo de nuevo» | frecuente ×3 | 3 | `LinkDial.kt:103`, `LinkMemory.kt:79-94`; `linkmemvec`, `linkdialvec`, `lpvida`, `btonoff`, `deadbt`, `LinkMemoryTest` | 4: misión escrita (casos tablet/Vivo S12–S13) |
+| **M6b** Reconectar con la app cerrada | de vez en cuando ×2 | 3 | `OutboxDial.kt`, `BleSinApp.kt`; `SinAppDialTest`, `OutboxDialTest` | 5: un solo reconector (`LinkHost` también ahí) |
+| **M7** Entregar con mi app dormida/cerrada y pantalla apagada | frecuente ×3 | 3 | `OutboxBle.kt`, `SinAppCore.kt`, `BleSinApp.kt`, `XferAwake.kt`; `OutboxBleTest`, `SinAppCoreTest`, `clientesigue`, `wakebt`, `resumeciego` | 4: misión escrita (condición «pantalla apagada»); 5: un decisor |
+| **M8a** Tope de enlaces (6 / 4 por cercanía, desalojo) | raro ×1 | 3 | `LinkCap.kt` en `PluginLinks.kt`; `linkcapvec`, `multitud`, `LinkCapTest` | 4: medir en campo |
+| **M8b** Vagón: 40 se cortan a la vez y vuelven (reintentos repartidos, S24 del plan) | raro ×1 | 2 | `T_REDIAL_MS` con azar en `LinkDial.kt:103` | 3: escenario S24 en `tests/sim` (peor segundo ≤ 3 conexiones) |
+| **M8c** Modo multitud/EDC (prioridad de contactos con hueco reservado, «modo multitud» de radio) | raro ×1 | 1 | `EDC_LIMITES.md` cambios 2 y 6 (sin hacer); hechos 4, 5 y 10 (`ScanBook`, `escaneotanda`, buscar a los tuyos) | código de los cambios 2 y 6 |
+| **M9a** Causas internas de la máquina (conexión, sin servicio, medio muerto, vida corta, BT apagado) | de vez en cuando ×2 | 3 | `LinkMemory.Fail`, `LinkFsm.Cut(why)`; `btoff`, `btoffsilencio`, `btonoff`, `lpvida` | 4: misión escrita |
+| **M9b** Error tipificado hacia el enrutador (`ErrorCamino`, causas A.6: `APP_CALLA`, `MTU_MINIMA`, `RADIO_APAGADA`…) | de vez en cuando ×2 | 1 | contrato §A.6; `src/core/ruta/motivos.js` existe pero ningún `ble_*.js` lo usa | traducir los fallos de Bluetooth a `motivos.error()` |
+| **M9c** Medidas del diagnóstico §5.7 (reconexiones/min, tiempo hasta listo, cortes innecesarios, enlace repetido) | raro ×1 | 1 | plan §5.7 y paso 6 (sin hacer); solo el síntoma `enlace_abre_cierra` (`ble_connections.js:115`) | contadores en `LinkFsm`/`LinkDial` y línea en el diagnóstico |
+| **M10a** Archivos medianos por L2CAP y grandes de disco a disco | de vez en cuando ×2 | 3 | `src/ui/l2_fast.js`, `BigFile.kt`, `PluginFiles.kt`; `l2mediano`, `BigFileTest` | 4: misión escrita |
+| **M10b** Troceado con reanudación y MTU mínima (no martillar 20 bytes) | de vez en cuando ×2 | 3 | `ble_ack_resume.js`, `ble_ack_bt.js`; `filetinymtu`, `resumeciego`, `xferstuck`, `btcopias`, `colabt` | 4: misión escrita |
+| **M10c** Texto largo ENTERO por Bluetooth | de vez en cuando ×2 | 1 | hecho en `9a3b00d`, QUITADO en `c52fd24` (rompió 6 escenarios del CI 3206) | rehacerlo pasando esos 6 escenarios |
+| **M10d** Avance y reanudación NATIVOS del L2CAP | raro ×1 | 1 | contrato §A.8 «L2: falta avance nativo; reanudación»; §B.2.2 M4: L2 espera a la app (por diseño) | evento de avance y reanudar desde el último bloque |
+| **M11a** Lo que ve el enrutador con la app viva (`onContactLink`/`getLinkSnapshot`, vista JS, `cq`, malo → cambio) | de vez en cuando ×2 | 3 | `NexoBlePlugin.kt:617-646`, `src/ui/ble_link_view.js`, `_resolveDeviceIdForNexoId`; `linkvista`, `calidad` Q10–Q11 | faltan en la foto `quality/congested/stats` de §5.6 (hoy en JS) |
+| **M11b** Gemelo en Kotlin del cambio de caminos (app dormida) | raro ×1 | 1 | E3 «FALTA (a)»; hoy la bandeja nativa manda por todos a la vez | decisor nativo con el rango del camino |
+| **M11c** Un solo decisor `elegir()` (hoy ~10 sitios) | de vez en cuando ×2 | 1 | E3 «FALTA (b)», auditoría F5 | quitar los órdenes viejos uno a uno |
+| **M11d** Llamada que cambia de camino (E4) | raro ×1 | 1 | `CAMBIO_CAMINOS_PLAN.md:17` (E4, para tras el reinicio) | hacerlo en `calls.js`/`ble_callroute.js` |
+
+**Cuenta:** Σ peso = 58 → máximo 290; Σ nivel×peso = 134 → **46 %**. En nivel ≥ 2: 18 de 31 casillas. Ninguna en 4 ni en 5.
+
+## 4. Huecos de Bluetooth para llevar todo a nivel 2 (de lo más chico a lo más grande)
+
+| # | Hueco (casilla) | Por qué importa (qué vive el usuario) | Tamaño | Archivos probables |
+|---|---|---|---|---|
+| 1 | **M3b** `kx` una vez por época | de vez en cuando (cada vuelta a la app): se repite el intercambio de llaves (tráfico y espera en enlaces lentos) | chico | `LinkFsm.kt` (época/`readySince`), `ble_keys.js`, `ble_native_events.js` |
+| 2 | **M4b** velocidad por contacto | de vez en cuando: elegir L2/WD con la velocidad de ESE teléfono, no la del día | chico | `l2_fast.js`, `calidad_live.js`, `usage_stats` |
+| 3 | **M9c** medidas §5.7 en el diagnóstico | de vez en cuando (para nosotros): sin ellas no se sabe si reconecta de más ni cuánto tarda en estar listo | chico–mediano | `LinkFsm.kt`, `LinkDial.kt`, `NexoBlePlugin.kt`, `diag_state.js` |
+| 4 | **M9b** errores tipificados A.6 desde Bluetooth | de vez en cuando: el enrutador sabe si esperar o cambiar ya (MTU mínima, app que calla, radio apagada) | mediano | `src/core/ruta/motivos.js`, `ble_send.js`, `ble_ack_bt.js`, `LinkMemory.Fail` |
+| 5 | **M1c** un solo escáner (paso 4) | frecuente: menos escaneos repetidos y nada de «Android nos tacha»; base para multitud | mediano | `ScanPlan.kt`, `PluginScan.kt`, `BleSinApp.kt`, `ble_conn_scan.js`, `scan_cal.js` |
+| 6 | **M5b** prueba de vida con la app cerrada | de vez en cuando: con mi app cerrada, un enlace zombi retiene lo pendiente hasta que el sistema lo tumba | mediano | `BleSinApp.kt`, `SinAppLinks`, `LinkLp.kt` (o `LinkHost` en el servicio: paso 5 restante) |
+| 7 | **M10d** avance/reanudación nativos del L2CAP | de vez en cuando: un archivo mediano cortado a la mitad vuelve a empezar | mediano | `l2_fast.js`, `PluginFiles.kt`, `BigFile.kt` |
+| 8 | **M4c** calidad nativa con la app dormida | raro: espaciar reintentos de un Bluetooth malo con la app dormida | mediano | `calidad.js` → Kotlin, `OutboxBle.kt` |
+| 9 | **M10c** texto largo ENTERO por Bluetooth | de vez en cuando: textos largos lentos y con reanudaciones en enlaces lentos | mediano–grande | `ble_ack.js`, `ble_ack_bt.js` (rehacer `9a3b00d` con los 6 escenarios del CI 3206 en verde) |
+| 10 | **M8c** multitud/EDC | raro hoy, central en EDC/transporte: no quedarse sin hueco para los propios | grande | `LinkCap.kt`, `ScanPlan.kt`, `EDC_LIMITES.md` cambios 2 y 6 |
+| 11 | **M11b** gemelo Kotlin del cambio de caminos | de vez en cuando: con la app dormida decide la bandeja «por todos», sin rango | grande | `OutboxBle.kt`, nuevo `Calidad.kt`, `NetOutbox.kt` |
+| 12 | **M11c** mando entero a `elegir()` | frecuente (indirecto): dos sitios que deciden distinto = casos sin dueño | grande | `ble_startup.js` (resolvedor), `src/core/ruta/`, `_markBleDead`, `relink`, `upgradeLinks` |
+| 13 | **M11d** llamada que cambia de camino (E4) | de vez en cuando: la llamada se corta al alejarse | grande | `calls.js`, `ble_callroute.js`, `call_p2p` |
+
+Ya en nivel 2 y que suben barato a 3: **M2d** (prueba propia del emparejado con MTU 23) y **M8b** (escenario S24 del vagón).
+
+## 5. Cómo se actualiza
+
+Al cerrar cada arreglo: subir el nivel de su casilla (con la evidencia: archivo y prueba), recalcular el % del camino y la fila del §2.
