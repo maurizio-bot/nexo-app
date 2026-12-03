@@ -1,5 +1,7 @@
 # NEXO — Robustez: registro de revisiones, medición y rutina diaria
 
+> **Estado del documento (03-12):** VIGENTE · tipo: registro + reglas · índice: `docs/INDICE.md`
+
 Pedido del dueño (25-10-2026), al cerrar la primera revisión completa: tener un registro de cada revisión de robustez,
 una medición para saber en qué estado está la app y tareas diarias para seguir mejorando. Se actualiza al terminar cada
 bloque de trabajo, igual que `PROGRESO.md` y `PENDIENTES.md`.

@@ -1,5 +1,7 @@
 # Wi-Fi normal y cambio automático de camino
 
+> **Estado del documento (03-12):** REFERENCIA (cómo se armó; no se mantiene) · tipo: diseño · índice: `docs/INDICE.md`
+
 Pedido del dueño (23-10-2026): "implementa wifi normal y la parte de switcheo entre bluetooth, wifi direct y wifi".
 
 ## Qué hace

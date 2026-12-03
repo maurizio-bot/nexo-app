@@ -66,6 +66,25 @@ export class ShardCrypto {
   /**
    * Suma en GF(2^8): XOR (característica 2)
    */
+  // GF(256): valor en x del polinomio que pasa por los puntos {x, y: Uint8Array(32)} (Lagrange). x=0 → la clave (Fénix)
+  interpAt(points, x) {
+    var out = new Uint8Array(32);
+    for (var b = 0; b < 32; b++) {
+      var acc = 0;
+      for (var i = 0; i < points.length; i++) {
+        var num = 1, den = 1;
+        for (var j = 0; j < points.length; j++) {
+          if (i === j) continue;
+          num = this._gfMul(num, x ^ points[j].x);
+          den = this._gfMul(den, points[i].x ^ points[j].x);
+        }
+        acc ^= this._gfMul(points[i].y[b], this._gfMul(num, this._gfInv(den)));
+      }
+      out[b] = acc;
+    }
+    return out;
+  }
+
   _gfAdd(a, b) {
     return a ^ b;
   }

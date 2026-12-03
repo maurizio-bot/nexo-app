@@ -1,5 +1,7 @@
 # NEXO — panorama de cada red (para pulir, no solo arreglar)
 
+> **Estado del documento (03-12):** REFERENCIA (foto del 20-11; no se mantiene) · tipo: estudio · índice: `docs/INDICE.md`
+
 Pedido del dueño (20-11): cuando los diagnósticos bajen, el trabajo pasa de «resolver problemas» a **pulir, robustecer y hacer más eficiente cada camino**
 (Bluetooth, Wi-Fi local, Wi-Fi Direct, internet, puente…). Para eso, de cada camino hay que tener claros cuatro números: **velocidad de conexión**,
 **velocidad de transporte**, **capacidad** y **fallas que se repiten**. Principio (CLAUDE.md): se mide para MEJORAR cada camino, nunca para cerrar ninguno.

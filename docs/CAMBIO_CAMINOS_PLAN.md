@@ -1,5 +1,7 @@
 # Cambio de caminos por calidad — plan por escalones (01-12-2026, para el dueño)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: plan · E1–E3 hechos, falta el gemelo Kotlin y E4 · prioridad 🔴 · índice: `docs/INDICE.md`
+
 Base: `DECISIONES_30-11.md` §7 (rangos del dueño) y `CONTRATO_CAMINOS_28-11.md` (§A.4 medidas, §B.2 tabla, §B.3 anti-oscilación,
 §D.3 fase 5). Lo que YA existe: la tabla `elegir()` en modo sombra (solo anota `[RUTA-SOMBRA]`), el calendario y las causas
 (`src/core/ruta/`), el Bluetooth en el nativo con prueba de vida `lp` (fase 2), el Wi-Fi con histéresis 3/8 y la llamada que reelige

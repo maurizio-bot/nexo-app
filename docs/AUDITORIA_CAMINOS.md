@@ -1,5 +1,7 @@
 # Auditoría de caminos y cambios de camino — PENDIENTE GRANDE (dueño 01-12-2026 ~21:30)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: plan · 0 % (sin empezar) · prioridad 🟠 · índice: `docs/INDICE.md`
+
 **Encargo del dueño:** revisar parte por parte TODAS las condiciones de conexión, reconexión y cambio de camino, para que cada
 punto sea **instantáneo, eficiente, elástico y sin errores**. Es «nuestro caballo de batalla». Se hace **por partes y con calma**,
 cuando haya menos carga (no compite con la tienda ni con lo urgente). PORQUÉ: primero se crearon los caminos, luego el cambio entre

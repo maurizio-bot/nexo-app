@@ -5,7 +5,12 @@ res={}
 for i in range(1,len(areas),2):
     n=areas[i]; body=areas[i+1]
     sec=None; done=0; tot=0
-    for line in body.split('\n'):
+    lines=[]
+    for line in body.split('\n'):  # una viñeta puede seguir en líneas sangradas: se juntan
+        if lines and line.startswith('  ') and not line.strip().startswith(('-','**')) and lines[-1].strip().startswith('-'):
+            lines[-1]+=' '+line.strip()
+        else: lines.append(line)
+    for line in lines:
         l=line.strip()
         if l.startswith('**'):
             h=l.lower()

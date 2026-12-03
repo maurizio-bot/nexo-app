@@ -1,5 +1,7 @@
 # Coordinación entre dos Nexbeat para elegir camino (base, 02-12-2026 ~21:00 México)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: diseño + plan (P1–P5) · código 0 % · prioridad 🔴 · índice: `docs/INDICE.md`
+
 **Idea del dueño (02-12):** un teléfono solo ve SU mitad (su señal, su red); no sabe si el otro se quedó sin datos, tiene la app
 dormida, poca batería o ya no le caben enlaces. Para que la app decida sola y bien —sobre todo con MUCHOS teléfonos cerca, sin
 «relajo»— los dos se dicen «yo estoy así, ¿y tú?» y eligen juntos. PORQUÉ: menos errores, mejores decisiones en momentos críticos y

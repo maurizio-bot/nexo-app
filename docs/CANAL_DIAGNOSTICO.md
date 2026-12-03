@@ -1,5 +1,7 @@
 # Canal directo de diagnósticos a Claude (build 2993)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: referencia · índice: `docs/INDICE.md`
+
 Pedido del dueño (10-11): «que los diagnósticos lleguen a Claude directamente, por tiempo, sin copiar y pegar». Visto bueno del dueño a la llave
 aparte: «lo de las llaves está bien, estamos en fase de testeo».
 

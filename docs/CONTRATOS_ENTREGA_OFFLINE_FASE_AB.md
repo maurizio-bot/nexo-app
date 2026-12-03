@@ -1,5 +1,7 @@
 # NEXO — Contratos Fase A + B: entrega offline (buzón de archivos + wake robusto)
 
+> **Estado del documento (03-12):** REFERENCIA (hecho; el código lo nombra) · tipo: contrato · índice: `docs/INDICE.md`
+
 **Spec para codear sin ambigüedad.** 09-11-2026. Deriva de `docs/historial/DISENO_ENTREGA_OFFLINE_2026-11-08.md` + los 7 puntos de endurecimiento. Incluye el puntero v1 (aunque se use pleno en Fase C) para no re-trabajar.
 
 ## 0. Alcance

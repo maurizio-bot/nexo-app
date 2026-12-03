@@ -1,5 +1,7 @@
 # Plan «acortar la distancia» (dueño 27-11, tras `docs/COMPARATIVA_APPS.md`)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: plan · prioridad 🟢 · índice: `docs/INDICE.md`
+
 Todo lo de abajo está APROBADO por el dueño («donde tú me propones la solución, se hace esa»). Orden de trabajo:
 
 ## 0. Sincronía de chats (dueño 27-11) — base de 1 y del «deslizar abajo»

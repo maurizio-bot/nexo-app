@@ -1,5 +1,7 @@
 # Plan de la capa Bluetooth (28-11-2026, Opus) — especificación para programar
 
+> **Estado del documento (03-12):** VIGENTE · tipo: contrato + plan · fases 1–2 hechas · prioridad 🟠 · índice: `docs/INDICE.md`
+
 Decisión del dueño (28-11): arreglar las conexiones **una a la vez** hasta que cada una sea sólida (Bluetooth → Wi-Fi Direct →
 internet → Wi-Fi local) y **solo al final** el cambio entre caminos (enrutado). No se borra todo: se conserva lo que funciona y se quita
 lo que sobra. Este documento es la parte del Bluetooth. Base: `docs/AUDITORIA_CONEXIONES_28-11.md` (§5 y §7), lectura del código de

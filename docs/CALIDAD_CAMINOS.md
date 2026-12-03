@@ -1,5 +1,7 @@
 # Calidad de los caminos: qué tan definido y autónomo está cada uno (estándar de medición, 03-12-2026)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: estándar + registro · Bluetooth 46 % · prioridad 🔴 · índice: `docs/INDICE.md`
+
 **Para qué (dueño 03-12):** que la app decida SOLA en cualquier situación. Si cada camino ya sabe qué hacer en cada momento
 (descubrir, conectar, medir, notar que empeora, recuperarse, entregar dormida…), el cambio entre caminos es rápido y fiable:
 solo elige entre caminos que ya se cuidan solos. Este documento mide eso casilla por casilla y se actualiza arreglo a arreglo.

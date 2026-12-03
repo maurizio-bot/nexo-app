@@ -1,5 +1,7 @@
 # Modo concierto — diseño acordado con el dueño (25-11-2026 noche, México)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: diseño · parte de la app hecha · prioridad 🟢 · índice: `docs/INDICE.md`
+
 **Estado (02-12): PARTE DE LA APP HECHA** (en la rama, sin subir): `src/ui/concierto.js` (estado, acciones 'cc', reglas),
 `concierto_ui.js` (interruptor + aviso amarillo, franja del grupo, «¿Dónde están todos?», aviso al buscado, «¿Sigues?»), `find_ui.js`
 (buscar con los colores, GPS cuando es 🔴, «¡Ya lo encontraste!»); «Nuevo grupo» de una pantalla (`groups_ui.js`), sección en Ajustes

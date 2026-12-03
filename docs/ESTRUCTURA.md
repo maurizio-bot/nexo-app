@@ -1,5 +1,7 @@
 # Estructura del código de la app (ronda 2752)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: referencia del código · índice: `docs/INDICE.md`
+
 Reestructuración pedida por el dueño ("con mucho cuidado de no romper nada"): `src/main.js` (4.281 líneas) y
 `src/ui/ble_interface.js` (3.732) se repartieron en módulos por tema. **El código no cambió**: cada función se movió
 con su texto exacto (comprobado con `tests/sim/same_text.py` en cada paso) y nada quedó sin definir

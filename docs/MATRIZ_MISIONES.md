@@ -1,5 +1,7 @@
 # Matriz de misiones (Puerta 1 del sistema de lanzamiento; plantilla 30-11)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: registro · prioridad 🟠 · índice: `docs/INDICE.md`
+
 Para qué: una función NO está validada porque funcionó una vez. Aquí se apunta cada prueba física del dueño (que es un hecho) para saber
 qué está probado, en qué teléfonos y con qué camino. Claude la llena con lo que el dueño cuenta y con su diagnóstico; el dueño solo
 dice qué hizo y qué pasó. Plan completo: `nexo-private/negocio/SISTEMA_LANZAMIENTO_HIBRIDO_2026-11-30.md`.

@@ -1,5 +1,7 @@
 # NEXO — Cómo trabajamos: lo que Claude ve y cómo mejorarlo
 
+> **Estado del documento (03-12):** VIGENTE · tipo: reglas · índice: `docs/INDICE.md`
+
 Pedido del dueño (10-11-2026), después de pedirle a Claude una opinión sin matices sobre él y sobre el desarrollo: «tienes
 razón en muchos aspectos y lo reconozco […] espero me puedas apoyar buscando soluciones a problemas que yo no estoy
 resolviendo […] esos análisis deberías tomarlos en cuenta y apuntarlos para pensar cómo resolverlos».

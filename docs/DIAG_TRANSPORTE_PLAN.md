@@ -1,5 +1,7 @@
 # Diagnóstico de TRANSPORTE (pedido del dueño 01-12 ~16:40)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: plan · prioridad 🟠 · índice: `docs/INDICE.md`
+
 PORQUÉ (dueño): antes de la tienda, la conexión, el envío y recibo de mensajes y archivos y el cambio de camino tienen que estar
 tan sólidos que revisar los diagnósticos sea aburrido porque no pasa nada. Para eso el diagnóstico tiene que DECIR si algo se
 perdió, se repitió, tardó o cambió mal de camino, sin leer 40 KB de registro.

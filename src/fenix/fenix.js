@@ -26,6 +26,7 @@
  * NEXO ID, identidad, claves y contactos y la app se reinicia como el usuario de siempre.
  */
 import { ShardCrypto } from './shard_crypto.js';
+import { _nextCombo } from './fenix_pure.js';
 import { e2eEncryptB64, e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { fctlSign, fctlOk } from './fenix_ctl.js'; // 6A (23-11)
 import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js';
@@ -60,35 +61,7 @@ var CFG = { n: 10, t: 6, min: 4, mirror: 20, pingMs: DAY, lostMs: 7 * DAY, tickM
 import { _fenixSkipHolder, _fenixFgPaused, _recWindowOk, _fenixNoteBt, _fenixBtDays, _fenixRank } from './fenix_pure.js';
 export { _fenixSkipHolder, _fenixFgPaused, _recWindowOk, _fenixNoteBt, _fenixBtDays, _fenixRank };
 var MED_TYPES = { image: 1, video: 1, audio: 1, file: 1 };
-function _medFile(id) { return 'nexo_fenix_d_' + String(id).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64'; }
-function _nodeMedFile(owner, id) { return 'nexo_fenix_n_' + _nid(owner) + '_' + String(id).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64'; }
-function _del(name) { var pl = _plugin(); if (pl && typeof pl.deleteFile === 'function') pl.deleteFile({ filename: name }).catch(function() {}); }
-
-function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
-function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
-function _isNx(nx) { return /^nx[0-9a-z]{8}$/.test(nx || ''); }
-function _subtle() { return window.crypto && window.crypto.subtle; }
-function _rand(n) { return window.crypto.getRandomValues(new Uint8Array(n)); }
-function _hex(b) { return Array.prototype.map.call(b, function(x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
-function _unhex(h) { var o = new Uint8Array(h.length / 2); for (var i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; }
-function _b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
-function _unb64(b) { var s = atob(b), o = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
-function _utf8(s) { return new TextEncoder().encode(s); }
-function _jsonB64(o) { return _b64(_utf8(JSON.stringify(o))); }
-function _b64Json(b) { return JSON.parse(new TextDecoder().decode(_unb64(b))); }
-function _sha(str) { return _subtle().digest('SHA-256', _utf8(str)).then(function(h) { return _hex(new Uint8Array(h)); }); }
-function _aad(owner, ep) { return _utf8('NEXO-FENIX|v1|' + _nid(owner) + '|' + ep); }
-function _load(name) {
-  var pl = _plugin();
-  if (!pl || typeof pl.loadFromFile !== 'function') return Promise.resolve(null);
-  return pl.loadFromFile({ filename: name }).then(function(r) { return (r && r.exists && r.content) ? r.content : null; }).catch(function() { return null; });
-}
-function _save(name, content) {
-  var pl = _plugin();
-  if (!pl || typeof pl.saveToFile !== 'function') return Promise.resolve();
-  return pl.saveToFile({ filename: name, content: content }).catch(function() {});
-}
-
+import { _medFile, _nodeMedFile, _del, _plugin, _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _utf8, _jsonB64, _b64Json, _sha, _aad, _load, _save } from './fenix_util.js';
 
 export class Fenix {
   constructor(ble) {
@@ -949,25 +922,6 @@ export class Fenix {
     if (got >= p.t) await this._tryRestore(o);
   }
 
-  // GF(256): valor en x del polinomio que pasa por los puntos (Lagrange). x=0 → la clave
-  _interp(sc, points, x) {
-    var out = new Uint8Array(32);
-    for (var b = 0; b < 32; b++) {
-      var acc = 0;
-      for (var i = 0; i < points.length; i++) {
-        var num = 1, den = 1;
-        for (var j = 0; j < points.length; j++) {
-          if (i === j) continue;
-          num = sc._gfMul(num, x ^ points[j].x);
-          den = sc._gfMul(den, points[i].x ^ points[j].x);
-        }
-        acc ^= sc._gfMul(points[i].y[b], sc._gfMul(num, sc._gfInv(den)));
-      }
-      out[b] = acc;
-    }
-    return out;
-  }
-
   // 03-12 (estudio de Fénix del 02-12, hueco «un trozo malo bloquea»): antes se usaban SIEMPRE los t primeros trozos que llegaron; si
   // uno venía dañado o era de una copia anterior (otro reparto), la cuenta no se descifraba nunca, aunque llegaran más trozos buenos.
   // Ahora se prueban combinaciones de t trozos (de la copia más nueva primero) hasta que una descifra (AES-GCM comprueba que trozos y
@@ -975,7 +929,7 @@ export class Fenix {
   async _tryRestore(o) {
     var r = this.recovery, pieces = r.pieces[o], list = Object.keys(pieces).map(function(k) { return pieces[k]; });
     list.sort(function(a, b) { return (b.ep - a.ep) || (a.idx - b.idx); });
-    var t = list[0].t, sc = new ShardCrypto(), self = this;
+    var t = list[0].t, sc = new ShardCrypto();
     if (!(t >= 1) || list.length < t) return;
     var seen = {}, blobs = list.filter(function(p) { if (!p.blob || seen[p.blob]) return false; seen[p.blob] = 1; return true; });
     var open = async function(K) {
@@ -995,14 +949,10 @@ export class Fenix {
     while (pick && tries < MAX_TRIES && !got) {
       tries++;
       pts = pick.map(function(k) { return { x: list[k].idx, y: _unhex(list[k].share) }; });
-      K = self._interp(sc, pts, 0);
+      K = sc.interpAt(pts, 0);
       got = await open(K);
       if (got) break;
-      // siguiente combinación (orden lexicográfico)
-      var i = t - 1;
-      while (i >= 0 && pick[i] === list.length - t + i) i--;
-      if (i < 0) pick = null;
-      else { pick[i]++; for (var j = i + 1; j < t; j++) pick[j] = pick[j - 1] + 1; }
+      pick = _nextCombo(pick, list.length); // siguiente combinación (orden lexicográfico)
     }
     if (!got) {
       console.warn('[FENIX] Con estos ' + list.length + ' fragmentos la cuenta no se descifra (' + tries + ' combinaciones); espero más');
@@ -1013,7 +963,7 @@ export class Fenix {
     clearTimeout(r.timer);
     // Todos los trozos del mismo polinomio (para seguir cuidando la cuenta)
     var shares = [];
-    for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(this._interp(sc, pts, x)));
+    for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(sc.interpAt(pts, x)));
     await this._restore(got.acc, K, shares, got.ep, list);
   }
 

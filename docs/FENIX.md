@@ -1,5 +1,7 @@
 # Protocolo Fénix — fase 1: la cuenta; fase 2: los mensajes
 
+> **Estado del documento (03-12):** VIGENTE · tipo: diseño · prioridad 🟢 · índice: `docs/INDICE.md`
+
 Definición del dueño: `docs/historial/NEXO_CONTEXTO.md`, sección 7. Decisiones del 22-10-2026:
 
 | Pregunta | Decisión |

@@ -1,5 +1,7 @@
 # Decisiones del dueño 29/30-11 noche (plática en Opus) — MANDAN sobre `PLAN_BLUETOOTH_28-11.md` y `CONTRATO_CAMINOS_28-11.md` donde choquen
 
+> **Estado del documento (03-12):** VIGENTE · tipo: reglas (decisiones del dueño) · prioridad 🔴 · índice: `docs/INDICE.md`
+
 ## 1. Esta noche (dueño dormido: gastar el límite a fondo, por escalones; cada escalón verificado y subido antes del siguiente)
 1. Verificar el paso 3 (web, tipos, `gradle test`, escenarios Bluetooth de `ci.js`), arreglar, batería, **APK**.
 2. Paso 5 (app oculta = mismo núcleo `LinkHost`; fuera `closeAll` al abrir). Batería, **APK**.

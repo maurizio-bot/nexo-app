@@ -89,12 +89,19 @@ async function openChatWith(p, name) {
   r.hay_enlace = !!dev;
   {
     const { LinkFsm } = require('./link_fsm.js');
-    const f = new LinkFsm('nxaaaaaaaa', 0), mac = 'CC:CC:CC:CC:CC:03', cuts = (a) => a.filter((x) => x.t === 'cut').length;
-    f.sync([{ mac, connected: true, subscribed: true, mtu: 23, coded: false, nx: 'nxbbbbbbbb' }], [], 1000); f.lpAck(mac, '00000001', 'ok', true, 1100);
-    let n = 0, cutAt = 0, t = 1100 + 15000;
-    f.tick(t);                                   // callado 15 s: primera pregunta
-    for (let k = 1; k <= 6 && !cutAt; k++) { t += 6000; n = cuts(f.tick(t)); if (n) cutAt = k; }
-    r.corta_en_fallo = cutAt;                    // 2 (antes, con los pings de la app: 4; y antes de la 2814: 2 SIN mirar si se oía algo)
+    const mac = 'CC:CC:CC:CC:CC:03', cuts = (a) => a.filter((x) => x.t === 'cut').length;
+    // en cuántos pasos de 6 s corta un enlace callado. CI 3261: con MTU 23 cada pregunta espera 18 s (T_VERIFY_SLOW_MS, 8b0820f:
+    // un enlace lento no es un enlace muerto), así que se mide aparte: MTU normal → 2 pasos; MTU 23 → 6 (2 preguntas de 18 s)
+    const cortaEn = (mtu) => {
+      const f = new LinkFsm('nxaaaaaaaa', 0);
+      f.sync([{ mac, connected: true, subscribed: true, mtu, coded: false, nx: 'nxbbbbbbbb' }], [], 1000); f.lpAck(mac, '00000001', 'ok', true, 1100);
+      let cutAt = 0, t = 1100 + 15000;
+      f.tick(t);                                 // callado 15 s: primera pregunta
+      for (let k = 1; k <= 8 && !cutAt; k++) { t += 6000; if (cuts(f.tick(t))) cutAt = k; }
+      return cutAt;
+    };
+    r.corta_en_fallo = cortaEn(247);             // 2 (antes, con los pings de la app: 4; y antes de la 2814: 2 SIN mirar si se oía algo)
+    r.corta_en_fallo_mtu23 = cortaEn(23);        // 6
     // el mismo enlace, pero entre pregunta y pregunta se le oye algo (lento, no muerto): nunca se corta
     const g = new LinkFsm('nxaaaaaaaa', 0);
     g.sync([{ mac, connected: true, subscribed: true, mtu: 23, coded: false, nx: 'nxbbbbbbbb' }], [], 1000); g.lpAck(mac, '00000001', 'ok', true, 1100);
@@ -104,7 +111,7 @@ async function openChatWith(p, name) {
   }
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.conecta && r.throttle_bloquea && r.throttle_permite && r.usuario_no_throttle && r.hay_enlace && r.corta_en_fallo === 2 && r.vivo_pero_lento_no_se_corta && !r.errores.length;
+  const ok = r.conecta && r.throttle_bloquea && r.throttle_permite && r.usuario_no_throttle && r.hay_enlace && r.corta_en_fallo === 2 && r.corta_en_fallo_mtu23 === 6 && r.vivo_pero_lento_no_se_corta && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('THRASH ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_thrash.txt'), logs.join('\n'));

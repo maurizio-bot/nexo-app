@@ -992,9 +992,7 @@ export class BleAckSystem {
 // (recepción) y ble_ack_resume.js (reanudar y limpiar). Se unen a la clase como sus métodos normales (no enumerables).
 function _mixAck(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(BleAckSystem.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
 _mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync); _mixAck(ackBt);
-export function createAckSystem(bleInterface) {
-return new BleAckSystem(bleInterface);
-}
+export function createAckSystem(bleInterface) { return new BleAckSystem(bleInterface); }
 
 // Lo que otros archivos y las pruebas importan de aquí (ahora en ble_ack_shared.js)
 export { _isBusyErr, _busyBackoffMs, _fenixYieldBle, _readTooEarly, _netFileAutoRetry, _bigxFullBlock, _assemblyTimeoutFor } from './ble_ack_shared.js';

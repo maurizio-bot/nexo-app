@@ -1,5 +1,7 @@
 # Paso de la APK de GitHub a la de la tienda (pendiente; dueño 02-12)
 
+> **Estado del documento (03-12):** VIGENTE · tipo: plan · 0 % · prioridad 🟠 · índice: `docs/INDICE.md`
+
 **Qué es:** pasar todo de la app de GitHub a la de Google Play en el MISMO teléfono, sin perder nada y sin que los contactos
 noten el cambio. **Cuándo:** en una APK de GitHub ANTERIOR a que los contactos actuales bajen la de la tienda (p. ej. antes de
 invitarlos a la prueba cerrada). Decidido como idea, NO empezado: el dueño dice cuándo («tomarlo en cuenta para cuando sea el momento»).

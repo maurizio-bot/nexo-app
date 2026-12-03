@@ -68,3 +68,12 @@ export function _fenixRank(list, close, now, cfg) {
     return (b.lastMessageAt || 0) - (a.lastMessageAt || 0);
   });
 }
+
+// 03-12 (Fénix: un trozo malo no bloquea): siguiente combinación de pick.length índices entre 0..n-1 en orden lexicográfico; null al acabar
+export function _nextCombo(pick, n) {
+  var t = pick.length, i = t - 1;
+  while (i >= 0 && pick[i] === n - t + i) i--;
+  if (i < 0) return null;
+  pick[i]++; for (var j = i + 1; j < t; j++) pick[j] = pick[j - 1] + 1;
+  return pick;
+}

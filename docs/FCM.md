@@ -1,5 +1,7 @@
 # NEXO — Despertador tipo WhatsApp (FCM) para cerrar el #87
 
+> **Estado del documento (03-12):** VIGENTE · tipo: diseño · prioridad 🟠 · índice: `docs/INDICE.md`
+
 **Objetivo:** que NEXO reciba mensajes y llamadas **aunque esté cerrada** y el fabricante (Vivo, Samsung…)
 la congele — como WhatsApp — **sin perder la privacidad** (sin servidores que vean el contenido).
 

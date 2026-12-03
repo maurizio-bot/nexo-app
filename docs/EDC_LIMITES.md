@@ -1,5 +1,7 @@
 # Estudio de límites para EDC (17-11-2026, idea del dueño) — multitud y capacidad
 
+> **Estado del documento (03-12):** VIGENTE · tipo: estudio (multitud) · n.º 1 hecho · prioridad 🟠 · índice: `docs/INDICE.md`
+
 Herramientas: `tests/sim/multitud.js` y `tests/sim/capacidad.js` (Chromium, CPU ×4 más lenta; no van en ci.js). Build b3181.
 Supuestos de Android ajustables: 7 enlaces máximo, conexiones de una en una, 15 s para que falle una conexión.
 
