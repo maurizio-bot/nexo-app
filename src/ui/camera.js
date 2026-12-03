@@ -8,6 +8,7 @@ import { PREVIEW_MAX_SECONDS, _videoFormat } from './video_tools.js';
 import { _getCurrentContactId } from './chat_format.js';
 import { t } from './i18n.js';
 import { _showInfoToast } from './ui_bits.js';
+import { openPhotoEditor } from './photo_edit.js';
 
 // [pegamento] Lo que la cámara usa del resto de la app: main.js lo da al arrancar (cameraUse), antes de que se abra la cámara
 var _wdReach, _photoFast, _photoBridgeOnly, _waitForBLEReady, _sendAttachment, _closeAttachMenu, _releaseMedia, _handleGallery, _sendVideo, _reviewAndSendPhotos;
@@ -345,6 +346,8 @@ export function _showReview(r) {
   _cameraReviewOnce = false;
   var onceBtn = document.getElementById('cam-review-once');
   if (onceBtn) { onceBtn.style.display = 'inline-flex'; onceBtn.classList.remove('active'); }
+  var editBtn = document.getElementById('cam-review-edit'); // 03-12 (dueño: «no lo veo»): editar también la foto de la cámara
+  if (editBtn) editBtn.style.display = r.type === 'photo' ? 'inline-flex' : 'none';
   var box = document.getElementById('cam-review'), media = document.getElementById('cam-review-media');
   if (!box || !media) return;
   media.innerHTML = '';
@@ -397,6 +400,32 @@ export function _sendReview() {
   });
 }
 
+// 03-12 (dueño: «¿ya implementamos lo de editar imagen? no lo veo»): el editor (photo_edit.js) también en la revisión de la cámara
+// propia, con su lápiz a la vista. «Listo» cambia la foto de la revisión (b64, ancho y alto) y se manda la editada.
+function _editReview() {
+  var r = _cameraReview;
+  if (!r || r.type !== 'photo' || !r.b64) return;
+  var file;
+  try {
+    var bin = atob(r.b64), u8 = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    file = new File([u8], 'foto.jpg', { type: 'image/jpeg' });
+  } catch (e) { return; }
+  openPhotoEditor(file, function(nf) {
+    if (_cameraReview !== r) return;
+    var fr = new FileReader();
+    fr.onload = function() {
+      if (_cameraReview !== r) return;
+      var url = String(fr.result || ''), k = url.indexOf(',');
+      if (k < 0) return;
+      r.b64 = url.substring(k + 1);
+      var img = document.querySelector('#cam-review-media img');
+      if (img) { img.onload = function() { r.w = img.naturalWidth || r.w; r.h = img.naturalHeight || r.h; }; img.src = url; }
+    };
+    fr.readAsDataURL(nf);
+  });
+}
+
 // #94: alternar «ver una vez» en la revisión (👁; foto o vídeo). Se ata en _bindCameraPreviewHandlers.
 function _toggleReviewOnce() {
   _cameraReviewOnce = !_cameraReviewOnce;
@@ -415,6 +444,7 @@ export function _bindCameraPreviewHandlers() {
   on('cam-mode-photo', function() { _setCameraMode('photo'); });
   on('cam-review-retake', _retakeReview);
   on('cam-review-once', _toggleReviewOnce);
+  on('cam-review-edit', _editReview);
   on('cam-review-send', _sendReview);
 }
 

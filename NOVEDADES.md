@@ -22,6 +22,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Editar fotos más a la vista: un lápiz en cada foto antes de mandarla, y ahora también en las fotos de la cámara.
 - Arreglos y mejoras de conexión.
 </es-419>
 <!-- /APK -->

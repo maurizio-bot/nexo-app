@@ -850,3 +850,6 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 html.nx-sol:root { --nx-muted: rgba(0, 0, 0, 0.6) !important; }
 /* las sombras de brillo (glow) sobre blanco ensucian: fuera en modo sol */
 html.nx-sol .message, html.nx-sol .nx-btn-s, html.nx-sol .nx-card { box-shadow: none !important; text-shadow: none !important; }
+
+/* 03-12: lápiz visible en cada foto de «Antes de enviar» (tocar la foto abre el editor, photo_edit.js) */
+.nx-grev-pen{position:absolute;left:6px;bottom:6px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2}
