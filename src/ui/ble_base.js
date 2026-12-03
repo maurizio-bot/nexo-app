@@ -131,6 +131,38 @@ export function baseLines(nameOf) {
   return out;
 }
 
+/**
+ * M9c (plan §5.7): las medidas que cuenta el NATIVO (LinkFsm, también con la app cerrada), tal como las da `getLinkStats`:
+ * { since, readyMs: [ms…], reconn: { nx: [veces, máx/min] }, cuts: { motivo: n }, dupS: { nx: s }, frozen: { nx: n } }.
+ * Devuelve las líneas del diagnóstico (vacío si no hay nada que contar).
+ */
+export function linkStatsLines(st, nameOf) {
+  var out = [];
+  try {
+    if (!st || typeof st !== 'object') return out;
+    var nm = function(nx) { try { return typeof nameOf === 'function' ? nameOf(nx) : '…' + String(nx).slice(-4); } catch (e) { return '…' + String(nx).slice(-4); } };
+    var hh = function(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); };
+    var s1 = function(ms) { return (Math.round(ms / 100) / 10) + ' s'; };
+    var rd = (st.readyMs || []).map(Number).filter(function(x) { return x >= 0; });
+    var rc = st.reconn || {}, cut = st.cuts || {}, dup = st.dupS || {}, fr = st.frozen || {};
+    if (!rd.length && !Object.keys(rc).length && !Object.keys(cut).length && !Object.keys(dup).length && !Object.keys(fr).length) return out;
+    out.push('  medido por el nativo' + (st.since ? ' desde ' + hh(st.since) : '') + ':'); // i18n-ok: texto para el desarrollador
+    if (rd.length) {
+      var so = rd.slice().sort(function(a, b) { return a - b; });
+      out.push('  de conectado a listo: mediana ' + s1(so[Math.floor(so.length / 2)]) + ', máx ' + s1(so[so.length - 1]) + ' (' + so.length + ' veces)'); // i18n-ok
+    }
+    var rk = Object.keys(rc).sort(function(a, b) { return rc[b][0] - rc[a][0]; }), rn = rk.reduce(function(s, x) { return s + (rc[x][0] || 0); }, 0);
+    out.push('  reconexiones (< 10 min): ' + rn + (rk.length ? ' · ' + rk.slice(0, 8).map(function(x) { return nm(x) + ' ' + rc[x][0] + ' (máx ' + rc[x][1] + '/min)'; }).join(' · ') : '')); // i18n-ok
+    var ck = Object.keys(cut).sort(), cn = ck.reduce(function(s, x) { return s + cut[x]; }, 0);
+    out.push('  cortes nuestros de enlaces listos: ' + cn + (ck.length ? ' (' + ck.map(function(x) { return (WHY[x] || x.replace(/_/g, ' ')) + ' ' + cut[x]; }).join(', ') + ')' : '')); // i18n-ok
+    var dk = Object.keys(dup).filter(function(x) { return dup[x] > 0; }).sort(function(a, b) { return dup[b] - dup[a]; });
+    if (dk.length) out.push('  enlace repetido: ' + dk.reduce(function(s, x) { return s + dup[x]; }, 0) + ' s (' + dk.slice(0, 8).map(function(x) { return nm(x) + ' ' + dup[x] + ' s'; }).join(', ') + ')'); // i18n-ok
+    var fk = Object.keys(fr);
+    if (fk.length) out.push('  congelados ahora: ' + fk.slice(0, 8).map(function(x) { return nm(x) + ' ×' + fr[x]; }).join(', ')); // i18n-ok
+  } catch (e) {}
+  return out;
+}
+
 // Gancho de pruebas
 export function baseReset() { _data = null; _dirty = false; _lastLive = {}; _times = {}; _pend = {}; _scans = []; _lastTick = 0; try { localStorage.removeItem(KEY); } catch (e) {} }
 try { if (typeof window !== 'undefined') window.__nexoBtBase = { link: baseLink, cut: baseCut, scan: baseScan, tick: baseTick, lines: baseLines, reset: baseReset, data: function() { return _load(); } }; } catch (e) {}

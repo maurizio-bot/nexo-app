@@ -644,6 +644,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun getConnectedDevices(call: PluginCall) = getConnectedDevicesImpl(call)
 
     @PluginMethod fun getLinkSnapshot(call: PluginCall) = getLinkSnapshotImpl(call)
+    @PluginMethod fun getLinkStats(call: PluginCall) = getLinkStatsImpl(call)
 
     @PluginMethod fun setLinkIdentity(call: PluginCall) = setLinkIdentityImpl(call)
     // Paso 2: latido barato del JS de la app mientras está a la vista (cada 5 s)

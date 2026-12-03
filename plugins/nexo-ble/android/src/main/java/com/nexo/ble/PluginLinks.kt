@@ -252,6 +252,17 @@ internal fun NexoBlePlugin.getLinkSnapshotImpl(call: PluginCall) {
     call.resolve(JSObject().put("contacts", arr).put("at", System.currentTimeMillis()))
 }
 
+/** M9c: las medidas del Bluetooth para el diagnóstico (solo lee: no repasa ni cambia nada). */
+internal fun NexoBlePlugin.getLinkStatsImpl(call: PluginCall) {
+    val o = JSObject()
+    for ((k, v) in LinkHost.statsMap(linkNow()) { linkWall(it) }) when (v) {
+        is List<*> -> o.put(k, JSArray(v))
+        is Map<*, *> -> { val m = JSObject(); for ((a, b) in v) m.put(a.toString(), if (b is List<*>) JSArray(b) else b); o.put(k, m) }
+        else -> o.put(k, v)
+    }
+    call.resolve(o)
+}
+
 /** La app sabe de quién es una dirección (por el saludo, el intercambio de claves o el código rotativo) y lo dice aquí. */
 internal fun NexoBlePlugin.setLinkIdentityImpl(call: PluginCall) {
     val mac = call.getString("deviceId") ?: ""

@@ -65,6 +65,18 @@ object LinkHost {
     fun snapshot(now: Long): List<LinkCore.Snap> = core.snapshot(now)
     fun snap(nx: String, now: Long): LinkCore.Snap = core.snap(nx, now)
     fun contactOf(mac: String): String = core.contactOf(mac)
+
+    /**
+     * M9c (plan §5.7): las medidas para el diagnóstico tal como cruzan a la app. `since` = desde cuándo cuenta (hora de pared);
+     * `readyMs` = de conectado a listo (las últimas 50); `reconn` = { contacto: [veces, máx/min] }; `cuts` = { motivo: n } (cortes
+     * NUESTROS de enlaces listos); `dupS` = { contacto: segundos con dos enlaces listos }; `frozen` = { contacto: congelaciones seguidas }.
+     */
+    fun statsMap(now: Long, wall: (Long) -> Long = { it }): Map<String, Any> {
+        val (s, fr) = core.stats(now)
+        return linkedMapOf("since" to (if (s.since > 0) wall(s.since) else 0L), "readyMs" to s.readyMs,
+            "reconn" to s.reconn.mapValues { listOf(it.value[0], it.value[1]) }, "cuts" to s.cuts,
+            "dupS" to s.dupMs.mapValues { Math.round(it.value / 1000.0) }, "frozen" to fr)
+    }
     /** Solo para las pruebas: una máquina nueva (el objeto es uno por proceso y las pruebas comparten proceso). */
     fun resetForTest(azar: () -> Double = { 0.5 }) { core = LinkCore("", 0L, azar); memSaved = "" }
 

@@ -68,6 +68,8 @@ class LinkCore(myNx: String, seed: Long = 0L, azar: () -> Double = { Math.random
         return out.keys.sorted().map { merge(out[it]!!, now) }
     }
     fun contactOf(mac: String): String = fsm.contactOf(mac)
+    /** M9c: las medidas de la máquina + las congelaciones del reconector. */
+    @Synchronized fun stats(now: Long): Pair<LinkFsm.Stats, Map<String, Int>> = Pair(fsm.stats(now), dial.frozenCounts(now))
 
     private fun merge(s: LinkFsm.Snap, now: Long): Snap {
         val i = dial.info(s.nx, now)

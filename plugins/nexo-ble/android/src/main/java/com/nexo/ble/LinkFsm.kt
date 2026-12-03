@@ -72,6 +72,12 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val idFail: String = ""
     )
 
+    /** M9c (plan §5.7): las medidas del diagnóstico, contadas aquí (también con la app cerrada) desde que arrancó el proceso (`since`).
+     *  Solo cuentan: no cambian ninguna decisión. `readyMs` = de CONECTADO a LISTO de las últimas veces (la más nueva al final);
+     *  `reconn` = por contacto, veces que volvió a quedar listo tras haberlo estado hace < 10 min, y el máximo en un minuto;
+     *  `cuts` = cortes NUESTROS de enlaces listos, por motivo; `dupMs` = por contacto, tiempo con dos enlaces listos a la vez. */
+    data class Stats(val since: Long, val readyMs: List<Long>, val reconn: Map<String, IntArray>, val cuts: Map<String, Int>, val dupMs: Map<String, Long>)
+
     /** Un enlace tal como lo tiene AHORA quien habla con Android (para `sync`). `mtu` 0 = sin negociar; `nx` vacío = no se sabe. */
     data class In(val mac: String, val connected: Boolean, val subscribed: Boolean, val mtu: Int, val coded: Boolean = false, val nx: String = "")
 
@@ -112,12 +118,24 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     private var btOn = true
     private var lpN = 0L
     private val out = ArrayList<Action>()                // acciones del evento en curso (además de los avisos)
+    // M9c: medidas (solo cuentan)
+    private var stSince = 0L
+    private val stReady = ArrayList<Long>()
+    private val stWasReady = HashSet<String>()
+    private val stLastReady = HashMap<String, Long>()       // contacto → última vez que estuvo listo
+    private val stReconn = HashMap<String, IntArray>()      // contacto → [veces, máximo en un minuto]
+    private val stReconnAt = HashMap<String, ArrayList<Long>>()
+    private val stCuts = HashMap<String, Int>()
+    private val stDupSince = HashMap<String, Long>()
+    private val stDup = HashMap<String, Long>()
 
     companion object {
         fun normMac(mac: String?): String { val s = StringBuilder(); for (ch in (mac ?: "").lowercase()) if (ch in '0'..'9' || ch in 'a'..'f') s.append(ch); return s.toString() }
         fun normNx(nx: String?): String = (nx ?: "").trim().lowercase()
         fun linkKey(role: String, mac: String?): String = (if (role.startsWith("s")) "s:" else "c:") + normMac(mac)
         private const val SIG0 = "SIN_ENLACE||0||0||0"
+        private const val STATS_N = 50                 // M9c: tiempos hasta listo que se guardan
+        private const val STATS_RECONN_MS = 600_000L   // M9c: «reconexión» = listo otra vez antes de 10 min
     }
 
     // ── eventos ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -359,6 +377,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val m = normMac(mac); val ls = links.values.filter { it.mac == m }
         if (ls.isEmpty() || cutting(m) || ls.all { it.cut }) return emptyList()
         val p = peers.getOrPut(m) { Peer() }
+        countCut(m, why)
         p.cutAt = now; p.lpId = ""; p.fails = 0
         for (l in ls) { unsetOk(l); l.cut = true }
         out.add(Action.Cut(m, why))
@@ -442,6 +461,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     }
 
     private fun cut(mac: String, p: Peer, why: String, now: Long) {
+        countCut(mac, why)
         val c = contact(nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now
         p.cutAt = now; p.lpId = ""; p.fails = 0
         for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true; if (l.role == 'c') c.lastMac = mac }
@@ -479,6 +499,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
 
     private fun step(now: Long): List<Action> {
         advance(now)
+        measure(now)
         val res = ArrayList<Action>(changes()); res.addAll(out); out.clear()
         return res
     }
@@ -521,6 +542,40 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             if (sig == SIG0) lastSig.remove(nx) else lastSig[nx] = sig
         }
         return res
+    }
+
+    // ── M9c: medidas ──
+
+    private fun countCut(mac: String, why: String) {
+        if (links.values.any { it.mac == mac && it.setUp && it.ok && live(it) }) stCuts[why] = (stCuts[why] ?: 0) + 1
+    }
+
+    /** Tras cada evento: quién pasó a listo (cuánto tardó, ¿es una reconexión?), quién dejó de estarlo y quién tiene dos enlaces listos. */
+    private fun measure(now: Long) {
+        if (stSince == 0L) stSince = now
+        val ready = HashMap<String, MutableList<Link>>()
+        for (l in links.values) if (l.setUp && l.ok && live(l)) { val nx = nxOf(l.mac); if (!nx.startsWith("a:")) ready.getOrPut(nx) { ArrayList() }.add(l) }
+        for ((nx, ls) in ready) {
+            if (nx !in stWasReady) {
+                val b = ls.minByOrNull { it.okAt }!!
+                if (b.connAt > 0 && b.okAt >= b.connAt) { stReady.add(b.okAt - b.connAt); while (stReady.size > STATS_N) stReady.removeAt(0) }
+                val last = stLastReady[nx] ?: 0L
+                if (last > 0 && now - last < STATS_RECONN_MS) {
+                    val ts = stReconnAt.getOrPut(nx) { ArrayList() }; ts.removeAll { now - it >= 60_000L }; ts.add(now)
+                    val r = stReconn.getOrPut(nx) { IntArray(2) }; r[0]++; if (ts.size > r[1]) r[1] = ts.size
+                }
+                stWasReady.add(nx)
+            }
+            stLastReady[nx] = now
+            if (ls.size >= 2) { if (nx !in stDupSince) stDupSince[nx] = now } else dupEnd(nx, now)
+        }
+        for (nx in stWasReady.toList()) if (nx !in ready) { stWasReady.remove(nx); stLastReady[nx] = now; dupEnd(nx, now) }
+    }
+    private fun dupEnd(nx: String, now: Long) { val t = stDupSince.remove(nx) ?: return; stDup[nx] = (stDup[nx] ?: 0L) + (now - t) }
+
+    @Synchronized fun stats(now: Long): Stats {
+        val dup = HashMap(stDup); for ((nx, t) in stDupSince) dup[nx] = (dup[nx] ?: 0L) + (now - t)
+        return Stats(stSince, ArrayList(stReady), stReconn.mapValues { it.value.copyOf() }, HashMap(stCuts), dup)
     }
 
     private fun snapOf(nx: String, now: Long): Snap {

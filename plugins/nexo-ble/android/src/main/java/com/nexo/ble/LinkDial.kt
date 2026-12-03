@@ -132,6 +132,8 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
     }
 
     /** Los contactos con una espera o una congelación en curso (para que salgan en la foto aunque ya no estén cerca). */
+    /** M9c: contactos con congelaciones encadenadas ahora (cuántas). */
+    @Synchronized fun frozenCounts(now: Long): Map<String, Int> = mem.snapshot(now).filter { it.frozenCount > 0 }.associate { it.nx to it.frozenCount }
     @Synchronized fun remembered(now: Long): List<String> = mem.snapshot(now).filter { it.frozen || it.nextAt > now }.map { it.nx }
 
     // ── el repaso ────────────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -13,7 +13,7 @@
 import { _getBLEContacts, _isPinned, _normId, _normMac } from './ble_helpers.js';
 import { _msgContactMap } from './chat_state.js'; // COLA 35: a quién va cada mensaje propio
 import { exitsInit, exitsLines } from './diag_exits.js'; // 3120: cierres de la app
-import { baseLines } from './ble_base.js';
+import { baseLines, linkStatsLines } from './ble_base.js';
 import { thermalWord } from './call_power.js'; // 3256: temperatura y estado térmico
 import { cuadreInit, cuadreSent, cuadreStatus, cuadreLines, cuadreFileLines, cuadreSetCtx } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
 
@@ -135,6 +135,13 @@ function _onStatus(e) {
 }
 
 // Batería, pantalla, ahorro, Doze y red del teléfono (nativo getPowerStatus; se pide como mucho cada 60 s)
+// M9c: las medidas del Bluetooth que cuenta el nativo (getLinkStats), leídas cada minuto como el estado de energía
+var _linkStats = null;
+function _refreshLinkStats() {
+  var pl = (typeof window !== 'undefined') && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
+  if (!pl || typeof pl.getLinkStats !== 'function') return;
+  try { pl.getLinkStats().then(function(r) { if (r) _linkStats = r; }).catch(function() {}); } catch (e) {}
+}
 function _refreshPower() {
   var pl = (typeof window !== 'undefined') && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   if (!pl || typeof pl.getPowerStatus !== 'function' || Date.now() - _powerAt < 60000) return;
@@ -158,6 +165,8 @@ export function diagStateInit() {
   }
   setTimeout(_refreshPower, 3000);
   setInterval(_refreshPower, 60000);
+  setTimeout(_refreshLinkStats, 4000);
+  setInterval(_refreshLinkStats, 60000);
   setTimeout(function() { try { exitsInit(); } catch (e) {} }, 2000); // 3120: una vez por arranque
 }
 
@@ -284,6 +293,7 @@ export function diagStateText() {
   try { var rls = bi && bi.net && typeof bi.net.relayLines === 'function' ? bi.net.relayLines() : []; if (rls.length) { out.push('Relés (' + rls.length + '):'); out = out.concat(rls); } } catch (e) {} // i18n-ok: texto para el desarrollador
   // fase 2 de Bluetooth, paso 0: la línea de base (reconexiones, cortes nuestros, repetidos y escaneos de hoy)
   try { var bl = baseLines(function(nx) { return _tail(nx) + _nameOf(nx); }); if (bl.length) { out.push('Bluetooth de hoy:'); out = out.concat(bl); } } catch (e) {} // i18n-ok: texto para el desarrollador
+  try { var ls = linkStatsLines(_linkStats, function(nx) { return _tail(nx) + _nameOf(nx); }); if (ls.length) out = out.concat(ls); } catch (e) {} // M9c
   try { out = out.concat(exitsLines()); } catch (e) {} // 3120: cierres de la app y su motivo
   return out.join('\n') + '\n';
 }

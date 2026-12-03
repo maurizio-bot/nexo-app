@@ -1,0 +1,25 @@
+// M9c (docs/CALIDAD_CAMINOS.md; plan §5.7): las medidas del Bluetooth que cuenta el NATIVO (LinkFsm.kt, prueba JVM LinkStatsTest)
+// salen en el diagnóstico: de conectado a listo (mediana y máximo), reconexiones por contacto, cortes nuestros de enlaces listos,
+// segundos con enlace repetido y congelados. Sin nada contado no sale ninguna línea.
+// Uso: node linkstats.js <dir_build>
+'use strict';
+const { importSrc } = require('./srcmod');
+
+(async () => {
+  const { linkStatsLines } = await importSrc('ui/ble_base.js');
+  const r = { prueba: 'linkstats' };
+  r.vacio_sin_lineas = linkStatsLines({ since: 0, readyMs: [], reconn: {}, cuts: {}, dupS: {}, frozen: {} }).length === 0 && linkStatsLines(null).length === 0;
+  const st = { since: new Date(2026, 11, 3, 9, 5).getTime(), readyMs: [700, 1200, 400, 9000], reconn: { nx_bob: [3, 2], nx_eva: [1, 1] },
+    cuts: { tope: 1, medio_muerto: 2 }, dupS: { nx_bob: 12 }, frozen: { nx_eva: 2 } };
+  const t = linkStatsLines(st, (nx) => nx.slice(3)).join('\n');
+  r.texto = t;
+  r.desde = /desde 09:05/.test(t);
+  r.hasta_listo = /de conectado a listo: mediana 1\.2 s, máx 9 s \(4 veces\)/.test(t);
+  r.reconexiones = /reconexiones \(< 10 min\): 4 · bob 3 \(máx 2\/min\) · eva 1/.test(t);
+  r.cortes = /cortes nuestros de enlaces listos: 3 \(medio muerto 2, tope 1\)/.test(t);
+  r.repetido = /enlace repetido: 12 s \(bob 12 s\)/.test(t);
+  r.congelados = /congelados ahora: eva ×2/.test(t);
+  r.resultado = r.vacio_sin_lineas && r.desde && r.hasta_listo && r.reconexiones && r.cortes && r.repetido && r.congelados ? 'OK' : 'FALLO';
+  console.log('LINKSTATS ' + JSON.stringify(r));
+  process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { console.log('LINKSTATS ' + JSON.stringify({ prueba: 'linkstats', error: String(e && e.stack || e).slice(0, 400), resultado: 'FALLO' })); process.exit(1); });
