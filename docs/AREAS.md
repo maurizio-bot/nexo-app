@@ -14,13 +14,13 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 | # | Área | % | Estado en una línea |
 |---|---|---|---|
 | 1 | Seguridad | **54 %** | Cifrado sólido y auditado; Fénix desde 4 guardianes y con trozos dañados (03-12); falta Fénix Entorno y la auditoría final. Detalle en el privado. |
-| 2 | Conexión y robustez | **50 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Baja del 57 % porque se sumó trabajo nuevo, no porque algo se rompiera. |
+| 2 | Conexión y robustez | **51 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Baja del 57 % porque se sumó trabajo nuevo, no porque algo se rompiera. |
 | 3 | Mensajes y chat | **72 %** | Todo lo básico hecho; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada y el punto de encuentro. |
 | 4 | Llamadas | **56 %** | Voz, vídeo, grupo, dos a la vez y pantalla compartida hechos; falta el eco, el audio fino, el gasto de datos por relés y la llamada que cambia de camino (E4). |
 | 5 | Interfaz | **69 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2; estados en su pantalla y modo sol en prueba; falta la bienvenida ≤ 40 s y quitar los avisos de camino en la app final. |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
 | 7 | Publicación | **48 %** | Cuenta, paquete, privacidad y ficha hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
-| | **Global** | **53 %** | Media ponderada por el peso de cada área (sin iPhone: 54 %). |
+| | **Global** | **54 %** | Media ponderada por el peso de cada área (sin iPhone: 54 %). |
 
 ## 🔴 Problemas grandes (al día 03-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
@@ -47,12 +47,12 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    dueño 02-12, cuando él diga): `docs/PASO_A_TIENDA.md`.
 9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
-Pesos de cada área (hecho / total, 03-12): 1 → 19,4/36 · 2 → 40,6/81 · 3 → 25,8/36 · 4 → 19,2/34 · 5 → 13,8/20 · 6 → 5/22 · 7 → 14,8/31.
+Pesos de cada área (hecho / total, 03-12): 1 → 19,4/36 · 2 → 42,2/82 · 3 → 25,8/36 · 4 → 19,2/34 · 5 → 13,8/20 · 6 → 5/22 · 7 → 14,8/31.
 
 ## 1. Seguridad — 54 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 
-## 2. Conexión y robustez — 50 %
+## 2. Conexión y robustez — 51 %
 **Hecho**
 - Bluetooth LE estable: pings y pong nativo, enlaces repetidos, solo a quien está cerca (3084), Bluetooth apagado/encendido (2995, 3082). ×3
 - Internet por relés públicos + Tor + relés de reserva en segundos (3114). ×3
@@ -73,7 +73,9 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Un teléfono cercano con la app dormida o cerrada pasa mensajes y archivos, y la confirmación vuelve por el mismo camino (3127). ×3
 - Emparejar con MTU 23 (espera del kx, solicitud al rehacer enlace; 8234e1a + 8b0820f, APK 3261). ×1
 - Cambio de camino por calidad medida: E1 medir, E2 aviso entre los dos, E3 preparar en intermedio y cambiar en malo (01-12; `CAMBIO_CAMINOS_PLAN.md`). ×3
-- Sincronía que repara al volver (arreglo en el tope), saludo una vez por enlace (M3b) y velocidad por contacto (M4b) (APK 3261). ×2
+- Sincronía que repara al volver (arreglo en el tope), saludo una vez por enlace (M3b) y velocidad por contacto (M4b) (APK siguiente a la 3208). ×2
+- Fallos de Bluetooth con causa (M9b: el otro duerme / MTU mínima / no avanza / sin alcance) en el diagnóstico; vagón de 40 que se cortan y vuelven medido (`vagon.js`) (03-12). ×1
+- Aviso en Android 8–11 con la ubicación apagada (sin ella no se ve a nadie por Bluetooth) (03-12). ×1
 - Ahorro con datos móviles (dueño 17-11 «Ok»): la app y la escucha sin la app oyen 2 relés y suben 2 copias; al volver al Wi-Fi o a la app se pide lo que quedó en los otros (3193, 3204, 3205; APK 3087 y 3090). ×2
 
 **Falta**
@@ -94,7 +96,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Batería de un día entero: latido del Wi-Fi cada 4 s, medir al final del día (PENDIENTES 15-11 tarde; robustez.json «caminos»). ×2
 - Causa raíz del estado de cifrado que vuelve atrás (Nubia; PENDIENTES 13-11, 3067). ×1
 - Cuotas de espacio por contacto (Grok 4; PENDIENTES 15-11 tarde). ×1
-- Android 8–11 sin la ubicación activada no escanea y no avisa (robustez.json «escaneo»). ×1
 - Al ABRIR la app en frío (3108, diagnóstico del S24 09:57): bajó 5,3 MB de los relés en el primer minuto y 4,4 MB eran repetidos; el margen de 3249 cubre el regreso de segundo plano, no el arranque. Ver `nx1n36c283` 19-11 09:57. ×1
 - El S24 reabre cada ~60 s el enlace de cliente que Austin le cierra por repetido (3 cierres en 10 min; diagnóstico de Austin 19-11 14:23). ×1
 - **Mensaje atorado durante una videollamada** (S23→S24, 19-11 21:28–21:46): el S23 no oía la presencia del S24 por internet aunque estaban en videollamada; un texto de 9 trozos quedó ≥ 17 min sin llegar («Buzón no disponible: Abortado»). Revisar por qué la presencia por relés se pierde de un solo lado con datos móviles + ahorro de batería. ×2
@@ -197,7 +198,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Ajustes en 7 secciones (3142, rama). ×1
 - Textos largos de portugués y francés en los botones (plan, etapa 1). ×1
 - Estados en su propia pantalla, deslizando ← desde Contactos (3169). ×1
-- Modo sol: fondo y textos legibles a pleno sol (APK 3261). ×1
+- Modo sol: fondo y textos legibles a pleno sol (APK siguiente a la 3208). ×1
 
 **Falta**
 - Bienvenida ≤ 40 s (introducción, foto, retrato vivo, firma viva, huella), oculta tras una bandera (dueño 16-11). ×2

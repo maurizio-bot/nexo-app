@@ -17,15 +17,15 @@ AREAS.md o el que calcula el propio documento; «—» si no aplica.
 |---|---|---|---|---|---|
 | `CLAUDE.md` | reglas | ✅ | — | — | Reglas del dueño (gasto, cuándo subir, cómo probar). |
 | `ESTADO.md` (bloque TRASPASO) | estado | ✅ | — | 🔴 | Lo inmediato: qué sigue, pruebas en curso. Se lee al empezar. |
-| `docs/AREAS.md` | estado | ✅ | global 53 % | 🔴 | Avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
+| `docs/AREAS.md` | estado | ✅ | global 54 % | 🔴 | Avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
 | `nexo-private/TABLERO.md` | estado | ✅ | — | 🔴 | Lo que no es código y lo URGENTE de la semana (§1). |
 | `docs/INDICE.md` | índice | ✅ | — | — | Este archivo. |
 
-## 1. Caminos: conexión, cambio de camino y robustez (área 2 — 50 %)
+## 1. Caminos: conexión, cambio de camino y robustez (área 2 — 51 %)
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/DECISIONES_30-11.md` | reglas | ✅ | — | 🔴 | Decisiones del dueño 29/30-11 (rangos bueno/intermedio/malo, pruebas); manda sobre el plan BT y el contrato. |
-| `docs/CALIDAD_CAMINOS.md` | estándar + registro | ✅ | Bluetooth 46 % | 🔴 | Casillas M1–M12 por camino, nivel 0–5 y peso; qué falta para que cada camino decida solo. |
+| `docs/CALIDAD_CAMINOS.md` | estándar + registro | ✅ | Bluetooth 48 % | 🔴 | Casillas M1–M12 por camino, nivel 0–5 y peso; qué falta para que cada camino decida solo. |
 | `docs/COORDINACION_CAMINOS.md` | diseño + plan | ✅ | 0 % en código | 🔴 | Dos Nexbeat se dicen su estado y eligen juntos; escalones P1–P5 (P1 a detalle). |
 | `docs/CAMBIO_CAMINOS_PLAN.md` | plan | ✅ | E1–E3 hechos | 🔴 | Cambio de camino por calidad medida, escalones E0–E4 (E4 = llamada). |
 | `docs/AUDITORIA_CAMINOS.md` | plan | ✅ | 0 % | 🟠 | Revisar parte por parte cada conexión, reconexión y cambio (F0–F5). |

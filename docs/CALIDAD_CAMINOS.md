@@ -1,6 +1,6 @@
 # Calidad de los caminos: qué tan definido y autónomo está cada uno (estándar de medición, 03-12-2026)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: estándar + registro · Bluetooth 46 % · prioridad 🔴 · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** VIGENTE · tipo: estándar + registro · Bluetooth 48 % · prioridad 🔴 · índice: `docs/INDICE.md`
 
 **Para qué (dueño 03-12):** que la app decida SOLA en cualquier situación. Si cada camino ya sabe qué hacer en cada momento
 (descubrir, conectar, medir, notar que empeora, recuperarse, entregar dormida…), el cambio entre caminos es rápido y fiable:
@@ -42,7 +42,7 @@ evidencia escrita (hoy `docs/MATRIZ_MISIONES.md` tiene el registro VACÍO, así 
 Orden acordado: Bluetooth primero; después, de lo más leve a lo más pesado.
 | # | Camino | % | Casillas < 2 | Estado |
 |---|---|---|---|---|
-| 1 | Bluetooth | **47 %** (136 / 290) | 13 de 31 | medido (§3) |
+| 1 | Bluetooth | **48 %** (138 / 290) | 12 de 31 | medido (§3) |
 | 2 | Wi-Fi local | — | — | pendiente |
 | 3 | Wi-Fi Direct | — | — | pendiente |
 | 4 | Internet | — | — | pendiente |
@@ -81,7 +81,7 @@ Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/c
 | **M8b** Vagón: 40 se cortan a la vez y vuelven (reintentos repartidos, S24 del plan) | raro ×1 | 3 | `T_REDIAL_MS` con azar en `LinkDial.kt:103`; **03-12: `vagon.js` en el CI** (40 teléfonos × 3 contactos, reconector real): de una en una, 120/120 pares vuelven, tL p90 5,6 s. Medido: el «≤ 3 conexiones en el peor segundo» del plan no aplica contando las que se RECIBEN (4–5) y el azar del reintento casi no cambia nada: reparten «llama el menor» y «de una en una» | 4: un vagón real (dueño) |
 | **M8c** Modo multitud/EDC (prioridad de contactos con hueco reservado, «modo multitud» de radio) | raro ×1 | 1 | `EDC_LIMITES.md` cambios 2 y 6 (sin hacer); hechos 4, 5 y 10 (`ScanBook`, `escaneotanda`, buscar a los tuyos) | código de los cambios 2 y 6 |
 | **M9a** Causas internas de la máquina (conexión, sin servicio, medio muerto, vida corta, BT apagado) | de vez en cuando ×2 | 3 | `LinkMemory.Fail`, `LinkFsm.Cut(why)`; `btoff`, `btoffsilencio`, `btonoff`, `lpvida` | 4: misión escrita |
-| **M9b** Error tipificado hacia el enrutador (`ErrorCamino`, causas A.6: `APP_CALLA`, `MTU_MINIMA`, `RADIO_APAGADA`…) | de vez en cuando ×2 | 1 | contrato §A.6; `src/core/ruta/motivos.js` existe pero ningún `ble_*.js` lo usa | traducir los fallos de Bluetooth a `motivos.error()` |
+| **M9b** Error tipificado hacia el enrutador (`ErrorCamino`, causas A.6: `APP_CALLA`, `MTU_MINIMA`, `RADIO_APAGADA`…) | de vez en cuando ×2 | 2 | **03-12 hecho en código**: `motivos.deBluetooth`, `src/ui/bt_fallos.js` (por contacto, 20 / 24 h, evento `nexo:ruta:error`), apuntado en `_linkLost`, `_markBleDead` y el aviso de MTU 23; diagnóstico «fallos BT 24 h»; prueba `btfallos.js` | 3: que `elegir()` lo use para esperar o cambiar (E3, mando entero) |
 | **M9c** Medidas del diagnóstico §5.7 (reconexiones/min, tiempo hasta listo, cortes innecesarios, enlace repetido) | raro ×1 | 1→2 al salir la APK | 03-12: `LinkFsm.stats` (de conectado a listo, reconexiones < 10 min, cortes nuestros de listos por motivo, repetido) + congelados de `LinkDial`; `getLinkStats` → diagnóstico «medido por el nativo» (`ble_base.js linkStatsLines`); `LinkStatsTest`, `linkstats.js`. Falta: escaneos por 30 s del nativo (ScanPlan) y el resumen diario | — |
 | **M10a** Archivos medianos por L2CAP y grandes de disco a disco | de vez en cuando ×2 | 3 | `src/ui/l2_fast.js`, `BigFile.kt`, `PluginFiles.kt`; `l2mediano`, `BigFileTest` | 4: misión escrita |
 | **M10b** Troceado con reanudación y MTU mínima (no martillar 20 bytes) | de vez en cuando ×2 | 3 | `ble_ack_resume.js`, `ble_ack_bt.js`; `filetinymtu`, `resumeciego`, `xferstuck`, `btcopias`, `colabt` | 4: misión escrita |
