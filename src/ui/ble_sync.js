@@ -124,7 +124,10 @@ export const ackSync = {
       var sess = { n: n, role: 'A', dev: deviceId, floor: floor, at: Date.now(), months: null, inBuf: {} };
       self._syncSess().set(nx + '|' + n, sess);
       console.log('[SYNC] ' + nx + ': el chat difiere (yo ' + S.z + ', el otro ' + srMsg.z + '): comparo por meses');
-      self._syncSend(deviceId, nx, sess, 'm', 0, { m: _sums(S.items, _month) });
+      // 03-12 (diag. S23↔S24 3208 22:29, syncsuelo.mjs): mi suelo va en el primer «sd». B fijó el suyo con lo más viejo que dije en
+      // el «ss»; si entre tanto guardé mensajes nuevos y el tope sacó mis más viejos, el mío es más alto y B contaría textos que yo
+      // ya no comparo («me faltan 9» que ya tenía, «le reenvío 6» que ya tenía, en cada vuelta): B usa el mayor de los dos
+      self._syncSend(deviceId, nx, sess, 'm', 0, { m: _sums(S.items, _month), f: floor || 0 });
     }).catch(function() {});
   },
   // Lado que contestó (B): guarda la sesión de ese «ss» para aceptar sus «sd»
@@ -149,11 +152,13 @@ export const ackSync = {
   _syncStep(deviceId, nx, sess, msg) {
     var self = this, b = msg.b || {}, s = msg.s;
     sess.at = Date.now(); sess.dev = deviceId;
+    if (s === 'm' && !msg.r && Number(b.f) > (sess.floor || 0)) sess.floor = Number(b.f); // 03-12: el suelo común = el mayor
     self._syncSummary(nx, sess.floor).then(function(S) {
       if (s === 'm' && !msg.r) return self._syncSend(deviceId, nx, sess, 'm', 1, { m: _sums(S.items, _month) });
       if (s === 'm' && msg.r) {
         var months = _diffKeys(_sums(S.items, _month), b.m).slice(0, 6);
-        if (!months.length) return;
+        // 03-12: desde el suelo común los meses coinciden = el chat es igual (el total del «sr» se contó con el suelo de B)
+        if (!months.length) { self._syncEqAt = self._syncEqAt || {}; self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual desde el suelo común (' + S.items.length + ')'); return; }
         return self._syncSend(deviceId, nx, sess, 'd', 0, { q: months, d: _sums(S.items, _day).filter(function(x) { return months.indexOf(_month(x[0] * DAY)) >= 0; }) });
       }
       if (s === 'd') {
