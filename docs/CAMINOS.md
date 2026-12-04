@@ -80,3 +80,7 @@ Texto original del encargo: `docs/historial/AUDITORIA_CAMINOS.md`.
 ## 7. Cómo se actualiza
 Al cerrar un escalón: su documento de detalle (§2), la fila de §4 si cambia el estado y AREAS §2 con su %. Lo cumplido de un plan largo
 pasa a `docs/historial/` dejando aquí una línea.
+
+
+## Regla: buzón y cercanía a la par (dueño, 04-12)
+Si el contacto no está a la vista, lo que se manda (texto o archivo) se sube COMPLETO al buzón de internet y, al mismo tiempo, se le busca por Bluetooth/Wi-Fi local. Lo primero que entregue gana; el otro se cancela. Porqué: es más probable que el otro tenga red y lo baje del buzón antes de estar cerca; pero si está cerca, la cercanía es más rápida. Un rechazo de un servidor no deja nada a medias: se sube por otro.
