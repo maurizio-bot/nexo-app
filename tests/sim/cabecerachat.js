@@ -61,7 +61,7 @@ const NX = 'nxcabcht01';
   const bF = await back();
   r.F1.atras = !!bF && !(await has('#nexo-photo-view')) && (await ev(() => document.body.classList.contains('chat-view-active')));
   check('F1_foto_abre_visor', r.chat_abierto && r.F1.visor && !r.F1.info && !r.F1.hojaVieja && r.F1.ini === 'CM' && !r.F1.cambiar && r.F1.nombre === 'Carla Méndez' && r.F1.atras, JSON.stringify(r.F1));
-  // N1: el nombre con su «›»
+  // N1: el nombre es el botón, SIN «›» gris (dueño 04-12)
   r.N1_geo = await ev(() => {
     const nm = document.getElementById('chat-contact-name'), ch = document.getElementById('chat-name-chev'), act = document.getElementById('chat-head-actions');
     const c = ch && ch.getBoundingClientRect(), a = act && act.getBoundingClientRect();
@@ -71,7 +71,7 @@ const NX = 'nxcabcht01';
     return { role: document.getElementById('chat-contact-info').getAttribute('role'), ro: nm.readOnly, chev: !!c && c.width > 0, chevL: c ? Math.round(c.left) : null, chevR: c ? Math.round(c.right) : null, textoFin: Math.round(textoFin), actL: Math.round(actL),
       enLinea: c ? Math.abs((c.top + c.bottom) / 2 - (n.top + Math.min(n.height, parseFloat(cs.lineHeight) || 23) / 2)) < 8 : false };
   });
-  { const g = r.N1_geo; check('N1_nombre_boton_con_flecha', g.role === 'button' && g.ro === true && g.chev && g.chevL >= g.textoFin - 2 && g.chevL <= g.textoFin + 14 && g.chevR <= g.actL && g.enLinea, JSON.stringify(g)); }
+  { const g = r.N1_geo; check('N1_nombre_boton_sin_flecha', g.role === 'button' && g.ro === true && !g.chev, JSON.stringify(g)); }
   await shot('2_cabecera_contacto');
   await tap('#chat-contact-name');
   r.N1 = await ev(() => ({ info: !!document.getElementById('nexo-chat-info'), visor: !!document.getElementById('nexo-photo-view'), titulo: ((document.querySelector('#nexo-chat-info .nx-page-title') || {}).textContent) || '',
