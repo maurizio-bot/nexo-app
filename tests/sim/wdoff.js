@@ -10,6 +10,7 @@
 //  W4  A lo enciende: el siguiente va por Wi-Fi Direct;
 //  W5  con el Wi-Fi encendido el grupo no se puede montar (Android sigue «ocupado» tras los reintentos del nativo): va por
 //      Bluetooth y se vuelve a probar a los 2 min (no a los 10).
+//  W7  (04-12) B ocupado con otra transferencia: por Bluetooth y solo ~30 s de pausa (antes 10 min); después, Wi-Fi Direct.
 // Uso: node wdoff.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -122,13 +123,25 @@ const castigo = () => Math.round(((wdA.failUntil[nxB] || 0) - Date.now()) / 1000
   r.W6_por_bluetooth = chunksOf(x.id) > 10;
   r.W6_sin_acuse_en_el_registro = logA(/la oferta no tuvo acuse en 8 s/);
   r.W6_no_espera_25_s = x.s !== null && r.W1_llega_s !== null && x.s < r.W1_llega_s + 15;
+  // ---- W7 (04-12): B «ocupado» con otra transferencia: va por Bluetooth y A solo pausa ~30 s (antes 10 min); luego Wi-Fi Direct otra vez ----
+  wdA.failUntil[nxB] = 0; wdB.busy = true;
+  x = await send(SIZE, 37, 'siete.bin');
+  wdB.busy = false;
+  r.W7_llega_s = x.s;
+  r.W7_por_bluetooth = chunksOf(x.id) > 10;
+  r.W7_castigo_s = castigo();
+  await sleep(Math.max(0, r.W7_castigo_s * 1000 + 1500));
+  const wd7 = nA.stats.wdBytes || 0;
+  x = await send(SIZE, 41, 'ocho.bin');
+  r.W7_luego_por_wifi_direct = (nA.stats.wdBytes || 0) > wd7 && chunksOf(x.id) === 0;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   r.diag_A = logs.filter((l) => l.startsWith('[A]') && /WIFI-DIRECT/.test(l)).map((l) => l.replace(/^\[A\] \w+: /, '').substring(0, 130)).slice(0, 14);
   const ok = r.A_sabe_que_B_tiene && r.W1_llega_s !== null && r.W1_por_bluetooth && r.W1_B_no_intenta_montar_el_grupo && r.W1_A_lo_registra && r.W1_aviso && r.W1_castigo_s <= 0 &&
     r.W2_llega_s !== null && r.W2_por_wifi_direct && r.W2_trozos_por_bluetooth === 0 &&
     r.W3_llega_s !== null && r.W3_por_bluetooth && r.W3_sin_oferta && r.W3_A_lo_registra && r.W3_aviso && r.W3_castigo_s <= 0 &&
     r.W4_llega_s !== null && r.W4_por_wifi_direct &&
-    r.W5_llega_s !== null && r.W5_por_bluetooth && r.W5_castigo_s > 60 && r.W5_castigo_s <= 125 && r.W6_llega_s !== null && r.W6_por_bluetooth && r.W6_sin_acuse_en_el_registro && r.W6_no_espera_25_s && !r.errores.length;
+    r.W5_llega_s !== null && r.W5_por_bluetooth && r.W5_castigo_s > 60 && r.W5_castigo_s <= 125 && r.W6_llega_s !== null && r.W6_por_bluetooth && r.W6_sin_acuse_en_el_registro && r.W6_no_espera_25_s &&
+    r.W7_llega_s !== null && r.W7_por_bluetooth && r.W7_castigo_s > 0 && r.W7_castigo_s <= 35 && r.W7_luego_por_wifi_direct && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('WDOFF ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_wdoff.txt'), logs.join('\n'));

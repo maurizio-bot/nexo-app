@@ -80,6 +80,11 @@ var WIFI_OFF_NOTE_MS = 60000;
 var WIFI_OFF_NOTE_BIG_MS = 600000;
 var WIFI_OFF_RE = /wi-?fi apagado/i;
 var GROUP_FAIL_RE = /crear el grupo|no se pudo conectar|grupo no se form/i;
+// 04-12 (auditoría de Wi-Fi Direct): el otro dijo «ocupado» = está recibiendo otra cosa por Wi-Fi Direct; no es un fallo del camino.
+// Antes contaba como fallo y dejaba al contacto 10 MIN sin Wi-Fi Direct (en el vagón, dos archivos seguidos = el 2.º y todo lo de esos
+// 10 min por Bluetooth). Ahora solo una pausa corta, lo que suele durar su transferencia.
+var PEER_BUSY_PAUSE_MS = 30000;
+var PEER_BUSY_RE = /el otro no puede \(ocupado\)/i;
 // P8 (dueño 01-11): al ver el 1er contacto cercano con Wi-Fi Direct, pedir el permiso un poco después (no justo al
 // conectar, para no chocar con la interfaz de conexión) y UNA sola vez por sesión, para que esté listo antes de la 1ª
 // transferencia grande. Antes solo se pedía al intentar una transferencia; si el usuario estaba lejos entonces, se perdía.
@@ -227,10 +232,10 @@ export class WifiDirect {
   noteFail(nexoId, why) {
     var nx = _nid(nexoId);
     if (!nx) return;
-    var ms = GROUP_FAIL_RE.test(String(why || '')) ? GROUP_FAIL_COOLDOWN_MS : FAIL_COOLDOWN_MS;
+    var ms = PEER_BUSY_RE.test(String(why || '')) ? PEER_BUSY_PAUSE_MS : GROUP_FAIL_RE.test(String(why || '')) ? GROUP_FAIL_COOLDOWN_MS : FAIL_COOLDOWN_MS;
     this.failUntil[nx] = Date.now() + ms;
     this._dropWdReady(nx);       // si falló, el «preparado» ya no vale
-    console.warn('[WIFI-DIRECT] Con ' + nx + ' no funcionó: por Bluetooth durante ' + Math.round(ms / 60000) + ' min');
+    console.warn('[WIFI-DIRECT] Con ' + nx + ' no funcionó: por Bluetooth durante ' + (ms < 60000 ? Math.round(ms / 1000) + ' s' : Math.round(ms / 60000) + ' min')); // i18n-ok: registro
   }
   // 3013: estado al día antes de cada intento (¿sigue el Wi-Fi encendido? ¿se concedió el permiso?)
   _refreshStatus() {
