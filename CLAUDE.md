@@ -70,6 +70,13 @@ encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con
   Origen de las reglas viejas: se canceló la 3151 para meter más y luego falló la 3152; se perdió mucho tiempo ese día. La lección
   es «no perder tiempo de CI», no «nunca subir» ni «solo cuando el dueño lo diga». Si de verdad hay duda, preguntar.
   La batería completa la corre el CI; aquí, la revisión previa (`tests/sim/prepush.js`, arriba en GASTO).
+  **Dueño 04-12: la PRISA solo existe si los usuarios actuales notan una falla o un faltante** (se les da lo antes posible para que vean
+  que se arregló). Sin eso, se sube a criterio de Claude; conviene subir mientras se trabaja en lo siguiente para descubrir fallos en
+  teléfonos reales PRONTO. PORQUÉ: evitar retrabajo (el dueño no tiene margen para pagar errores apilados).
+- **PATRONES DE LA PLÁTICA (dueño 04-12):** cuando el dueño explica el porqué de una decisión, sacar el patrón y guardarlo (memoria y,
+  si es del proyecto, aquí) con su porqué, sin que lo pida. PORQUÉ: que cada sesión trabaje con más criterio propio y no repregunte.
+- **RESPUESTAS (dueño 04-12):** contestar SOLO lo preguntado, en pocas líneas; detalle solo si lo pide. PORQUÉ: tokens y su tiempo.
+  Lo que se ahorra son tokens y tiempo de Claude, no minutos de CI (gratis en repo público).
 - **AL APUNTAR UNA REGLA DEL DUEÑO (26-11): siempre con su PORQUÉ**, no como «NUNCA/SIEMPRE» suelto. Una regla sin razón se aplica a
   ciegas en casos que no previó; con la razón se resuelven también los casos nuevos. Corregir un error no es poner un candado nuevo.
 - **Diagnósticos:** solo los de la última build; versiones viejas ni se abren. Un diagnóstico sin fallo de la app = una línea al dueño.

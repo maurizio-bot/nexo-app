@@ -23,7 +23,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
 Detalle de cada arreglo hasta el 04-12 (archivos, funciones, pruebas): `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
-- **ORDEN DEL DUEÑO (03-12 ~20:00, manda): NO SUBIR APK hasta que él lo diga.** Todo va con [skip ci] en la rama.
+- **04-12: orden de «no subir» LEVANTADA** (sin fallas que noten los usuarios, se sube a criterio de Claude; ver CLAUDE.md).
 - **Dueño 04-12: lo que importa ahorrar es tiempo y TOKENS de Claude, no minutos de CI.** Leer poco, paquetes por zona, sesiones cortas.
 - **Rama viva: `ccr-c7ee70d7-m29g96`** (= ccr-b9ff2805 + esto). Lo que lleva y aún NO está en una APK verde:
   · De la 3214/3215 (CI 3215 ROJO solo por la PRUEBA `lpvida` S8, ya arreglada): (a) internet prestado por MI BT no es otro camino;

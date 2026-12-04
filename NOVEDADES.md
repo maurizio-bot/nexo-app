@@ -29,6 +29,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si un teléfono te presta internet por Bluetooth, ya no se toma como otro camino.
 - Bluetooth a medias: ya no va y viene entre Bluetooth e internet.
 - Textos largos por Bluetooth a una app dormida: ✓✓ sin esperar a que la abran.
+- Un archivo por Bluetooth cortado sigue donde iba.
+- «Agregar» sin nadie cerca: Reintentar o Invitar por enlace.
 </es-419>
 <!-- /APK -->
 
