@@ -52,6 +52,7 @@ internal fun NexoBlePlugin.registerBluetoothStateReceiver() {
                     remLog("INFO", "BT_STATE", "Bluetooth encendido" + if (bluetoothGattServer != null) ": rehago el servidor GATT (el de antes ya no sirve)" else "")
                     if (bluetoothGattServer != null) try { stopGattServer() } catch (e: Exception) { }
                     LinkHost.btOn(linkNow())
+                    ScanHub.shared.btOn(System.currentTimeMillis()) // M1c: tras «sin soporte» (4) se vuelve a intentar
                     notifyListeners("onBluetoothStateChanged", JSObject()
                         .put("state", "on")
                         .put("enabled", true)

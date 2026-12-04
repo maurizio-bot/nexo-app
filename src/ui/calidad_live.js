@@ -241,7 +241,19 @@ CalidadLive.prototype._guardaEst = function(nx, e, via) {
   var prev = this._est.get(nx);
   this._est.set(nx, { e: ok, at: Date.now(), via: via || '?' });
   if (!prev || estTxt(prev.e) !== estTxt(ok)) console.log('[CALIDAD] ' + nx + ' está: ' + estTxt(ok) + ' (por ' + (via || '?') + ')');
+  this._estAlNativo(nx, ok);
   return true;
+};
+// P3 gemelo (EstRegla.kt): lo que decide la regla (lleno, batería baja) pasa al nativo para la bandeja que llama por Bluetooth SIN la app.
+// Solo si cambió o cada 2 min (el nativo lo olvida a los 5, como estDe).
+CalidadLive.prototype._estAlNativo = function(nx, e) {
+  try {
+    var pl = this.ble && this.ble.nativePlugin; if (!pl || typeof pl.setPeerEst !== 'function') return;
+    var k = (e.l || 0) + '/' + (e.L || 0) + '/' + (e.b || 0), m = this._estNat || (this._estNat = new Map()), p = m.get(nx);
+    if (p && p.k === k && Date.now() - p.at < 120000) return;
+    m.set(nx, { k: k, at: Date.now() }); if (m.size > 300) m.delete(m.keys().next().value);
+    var r = pl.setPeerEst({ nx: nx, l: e.l || 0, L: e.L || 0, b: e.b || 0 }); if (r && typeof r.catch === 'function') r.catch(function() {});
+  } catch (eN) {}
 };
 // El «est» vigente del otro (≤ 5 min) o null
 CalidadLive.prototype.estDe = function(nx) {

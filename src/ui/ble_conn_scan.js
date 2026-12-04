@@ -37,8 +37,9 @@ export const BLE_CONN_SCAN = {
     // Build 2838: SIEMPRE con el filtro NEXO (manufacturer-data). En un concierto el controlador descarta el ruido del
     // estadio (miles de pulseras/beacons/otros teléfonos) ANTES de llegar a la app — palanca nº1 de robustez a escala;
     // antes el auto-escaneo en primer plano iba sin filtro. Solo nos interesan anuncios NEXO de todos modos.
-    _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true })
-      .then(function() {
+    _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: 'auto' })
+      .then(function(r) {
+        if (r && r.started === false) { self._scanBlockedUntil = Date.now() + Math.max(500, Math.min(31000, Number(r.retryInMs) || 31000)); return; } // M1c: cupo de todo el proceso (nativo)
         self._scanFailBackoff = 0;
         if (self._btOffLogged) { console.log('[BLEInterface] Bluetooth encendido otra vez'); }
         self._btOffUntil = 0; self._btOffLogged = false;

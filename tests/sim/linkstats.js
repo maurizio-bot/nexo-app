@@ -19,7 +19,12 @@ const { importSrc } = require('./srcmod');
   r.cortes = /cortes nuestros de enlaces listos: 3 \(medio muerto 2, tope 1\)/.test(t);
   r.repetido = /enlace repetido: 12 s \(bob 12 s\)/.test(t);
   r.congelados = /congelados ahora: eva ×2/.test(t);
-  r.resultado = r.vacio_sin_lineas && r.desde && r.hasta_listo && r.reconexiones && r.cortes && r.repetido && r.congelados ? 'OK' : 'FALLO';
+  // M1c: los escaneos de todo el proceso (ScanHub) salen en una línea; sin escaneos ni negados, no
+  const t2 = linkStatsLines({ scan: { en30: 2, max30: 4, porHora: 37, negados: 3, ultimoNo: 'oculto: cupo 4/30 s', porQuien: { 'app:auto': 30, oculto: 7 }, bloqueo: '' } }).join('\n');
+  r.escaneos = /escaneos \(todo el proceso\): 2 en 30 s, máx 4 · 37 en la última hora \(app:auto 30, oculto 7\) · no arrancados por el cupo de Android 3 \(último: oculto: cupo 4\/30 s\)/.test(t2);
+  r.escaneos_vacio = linkStatsLines({ scan: { en30: 0, max30: 0, porHora: 0, negados: 0 } }).length === 0;
+  if (!r.escaneos) r.texto2 = t2;
+  r.resultado = r.escaneos && r.escaneos_vacio && r.vacio_sin_lineas && r.desde && r.hasta_listo && r.reconexiones && r.cortes && r.repetido && r.congelados ? 'OK' : 'FALLO';
   console.log('LINKSTATS ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('LINKSTATS ' + JSON.stringify({ prueba: 'linkstats', error: String(e && e.stack || e).slice(0, 400), resultado: 'FALLO' })); process.exit(1); });

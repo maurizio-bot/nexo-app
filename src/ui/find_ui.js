@@ -66,7 +66,8 @@ function _scanTick() {
   var start = function() {
     if (!_sc.want) return;
     if (bi._noteScanStart) bi._noteScanStart();
-    _safeNativeCall(bi.nativePlugin, 'startScan', { filtered: true, durationMs: FIND_SCAN_MS }).then(function() {
+    _safeNativeCall(bi.nativePlugin, 'startScan', { filtered: true, durationMs: FIND_SCAN_MS, who: 'usuario' }).then(function(r) {
+      if (r && r.started === false) { bi._scanBlockedUntil = Date.now() + Math.max(500, Math.min(31000, Number(r.retryInMs) || 31000)); _sc.tryAt = 0; return; } // M1c: cupo de todo el proceso
       if (!_sc.want) { _safeNativeCall(bi.nativePlugin, 'stopScan', {}).catch(function() {}); return; }
       _sc.mine = true; _sc.at = Date.now();
       bi.isScanning = true; bi._autoScanActive = false;

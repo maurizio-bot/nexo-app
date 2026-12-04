@@ -30,6 +30,12 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   Avance (marcar aquí al cerrar cada parte):
   · ✅ btcopias inestable: tope de la espera del acuse BT 8→15 s (`ble_ack_bt._btAckWait`); 5/5 verde (antes ~½ roja); btsinack, textdead, colabt, cola3033, btemerg verdes.
   · ✅ M9c: medidas del nativo también en el resumen diario (`usage_stats.usageNoteLinkStats`, `ble_base.linkStatsCompact`; `usage.js`). Escaneos del nativo → con M1c.
+  · ✅ P3 gemelo Kotlin: `EstRegla.kt` (regla + lo último que la app supo del otro, 5 min; `setPeerEst` desde `calidad_live._estAlNativo`);
+    `BleSinApp.dialStep` no le pide BT al lleno si hay internet. Vectores comunes `tests/vectores/regla_p3.json` (`reglap3vec.js` en ci.js, `EstReglaTest`).
+  · 🟡 M1c paso A: `ScanHub.kt` = cupo de escaneos de TODO el proceso (app `startScan` con `who`, bandeja oculta, servicio sin app, búsqueda
+    rápida): 4/30 s automáticos, 5.º del usuario, nunca 6.º; fallos 6/2/4 compartidos; «no cabe» → la app espera `retryInMs`
+    (`ble_ui`, `find_ui`, `ble_conn_scan`). Escaneos en el diagnóstico (`linkStatsLines` «escaneos (todo el proceso)»; `linkstats.js`). `ScanHubTest`.
+    Falta paso B: que `ScanPlan` decida (quitar `_autoScanForKnownContacts`, re-búsqueda y presencia JS, `relay._scan`).
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.

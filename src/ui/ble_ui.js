@@ -514,7 +514,15 @@ export const BLE_UI_METHODS = {
         self._userScanWanted = Date.now() + 20000;
         if (self._noteScanStart) self._noteScanStart();
         // Build 2838: con filtro NEXO siempre (el controlador descarta el ruido de una multitud antes de llegar a la app)
-        return _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true }).then(function() {
+        return _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: 'usuario' }).then(function(r) {
+          // M1c: el nativo cuenta el cupo de Android de TODO el proceso; si no cabe, dice cuándo sí y se reintenta una vez entonces
+          if (r && r.started === false) {
+            var w = Math.max(500, Math.min(31000, Number(r.retryInMs) || 31000)); self._scanBlockedUntil = Date.now() + w;
+            console.log('[BLEInterface] «Buscar» espera ' + Math.round(w / 1000) + ' s: el cupo de escaneos de Android está lleno'); // i18n-ok: registro
+            self._userScanWanted = Date.now() + w + 20000;
+            clearTimeout(self._userDeferTimer); self._userDeferTimer = setTimeout(function() { if (!self.isScanning) self._executeToggleScan(); }, w + 120);
+            return;
+          }
           self._scanFailBackoff = 0;
           self.isScanning = true;
           self._autoScanActive = false;

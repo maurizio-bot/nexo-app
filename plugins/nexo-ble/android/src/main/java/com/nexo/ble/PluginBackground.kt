@@ -490,6 +490,7 @@ internal fun NexoBlePlugin.outboxDialStep() {
         val scanner = adapter.bluetoothLeScanner ?: return
         val filters = listOf(android.bluetooth.le.ScanFilter.Builder()
             .setManufacturerData(NexoBlePlugin.MANUFACTURER_ID, byteArrayOf(NexoBlePlugin.NEXO_MAGIC_HIGH, NexoBlePlugin.NEXO_MAGIC_LOW), byteArrayOf(0xFF.toByte(), 0xFF.toByte())).build())
+        if (!ScanHub.shared.tryStart("oculto", false, now)) return // M1c: el cupo de Android es de todo el proceso
         scanner.startScan(filters, scanSettings(), scanCallback)
         outScanUntil = now + OutboxDial.SCAN_MS
         OutboxWake.busy(ctx) // 3280: despierto lo que dura el escaneo

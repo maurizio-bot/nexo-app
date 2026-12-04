@@ -260,6 +260,12 @@ internal fun NexoBlePlugin.getLinkStatsImpl(call: PluginCall) {
         is Map<*, *> -> { val m = JSObject(); for ((a, b) in v) m.put(a.toString(), if (b is List<*>) JSArray(b) else b); o.put(k, m) }
         else -> o.put(k, v)
     }
+    // M1c / M9c (§5.7): escaneos de todo el proceso (en 30 s, máximo visto, por hora, negados por el cupo y quién arrancó)
+    try {
+        val sc = JSObject()
+        for ((k, v) in ScanHub.shared.stats(System.currentTimeMillis())) if (v is Map<*, *>) { val m = JSObject(); for ((a, b) in v) m.put(a.toString(), b); sc.put(k, m) } else sc.put(k, v)
+        o.put("scan", sc)
+    } catch (e: Throwable) { }
     call.resolve(o)
 }
 
@@ -268,6 +274,13 @@ internal fun NexoBlePlugin.setLinkIdentityImpl(call: PluginCall) {
     val mac = call.getString("deviceId") ?: ""
     val nx = call.getString("nx") ?: ""
     if (mac.isNotEmpty() && nx.isNotEmpty()) LinkHost.identified(normalizeMac(mac), nx, linkNow())
+    call.resolve()
+}
+
+/** P3 gemelo: la app recibió el «est» de un contacto (enlaces usados, tope, batería baja) y lo deja aquí para la bandeja sin la app. */
+internal fun NexoBlePlugin.setPeerEstImpl(call: PluginCall) {
+    val nx = call.getString("nx") ?: ""
+    if (nx.isNotEmpty()) EstRegla.peers.put(nx, EstRegla.Est(call.getInt("l") ?: 0, call.getInt("L") ?: 0, call.getInt("b") ?: 0), System.currentTimeMillis())
     call.resolve()
 }
 

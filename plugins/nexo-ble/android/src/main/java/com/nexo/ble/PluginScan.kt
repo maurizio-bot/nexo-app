@@ -106,6 +106,13 @@ internal fun NexoBlePlugin.startScanImpl(call: PluginCall) {
             .setManufacturerData(MANUFACTURER_ID, byteArrayOf(NEXO_MAGIC_HIGH, NEXO_MAGIC_LOW), byteArrayOf(0xFF.toByte(), 0xFF.toByte()))
             .build()
     ) else emptyList()
+    // M1c paso A: el cupo de escaneos es de TODO el proceso (ScanHub); «usuario» = «Agregar» / «Buscar a…» (el 5.º hueco es suyo)
+    val who = call.getString("who") ?: "app"; val usuario = who == "usuario"; val tNow = System.currentTimeMillis()
+    if (!ScanHub.shared.tryStart("app:$who", usuario, tNow)) {
+        val w = ScanHub.shared.waitMs(usuario, tNow)
+        remLog("WARN", "SCAN", "startScan ($who) no arranca: cupo de Android de todo el proceso; cabe otro en ${w / 1000} s")
+        call.resolve(JSObject().put("started", false).put("cupo", true).put("retryInMs", w)); return
+    }
     try {
         bluetoothScanner?.startScan(filters, settings, scanCallback)
         mainHandler.removeCallbacks(scanTimeoutRunnable)
@@ -241,6 +248,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
     }
 
     override fun onScanFailed(errorCode: Int) {
+        ScanHub.shared.failed(errorCode, System.currentTimeMillis()) // M1c: 6/2 → nadie del proceso arranca en 31 s
         notifyListeners("onScanFailed", JSObject().put("errorCode", errorCode))
     }
 }

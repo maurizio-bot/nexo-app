@@ -145,7 +145,8 @@ export function linkStatsLines(st, nameOf) {
     var s1 = function(ms) { return (Math.round(ms / 100) / 10) + ' s'; };
     var rd = (st.readyMs || []).map(Number).filter(function(x) { return x >= 0; });
     var rc = st.reconn || {}, cut = st.cuts || {}, dup = st.dupS || {}, fr = st.frozen || {};
-    if (!rd.length && !Object.keys(rc).length && !Object.keys(cut).length && !Object.keys(dup).length && !Object.keys(fr).length) return out;
+    var sc = st.scan && typeof st.scan === 'object' && (st.scan.porHora > 0 || st.scan.negados > 0) ? st.scan : null;
+    if (!rd.length && !Object.keys(rc).length && !Object.keys(cut).length && !Object.keys(dup).length && !Object.keys(fr).length && !sc) return out;
     out.push('  medido por el nativo' + (st.since ? ' desde ' + hh(st.since) : '') + ':'); // i18n-ok: texto para el desarrollador
     if (rd.length) {
       var so = rd.slice().sort(function(a, b) { return a - b; });
@@ -157,6 +158,11 @@ export function linkStatsLines(st, nameOf) {
     out.push('  cortes nuestros de enlaces listos: ' + cn + (ck.length ? ' (' + ck.map(function(x) { return (WHY[x] || x.replace(/_/g, ' ')) + ' ' + cut[x]; }).join(', ') + ')' : '')); // i18n-ok
     var dk = Object.keys(dup).filter(function(x) { return dup[x] > 0; }).sort(function(a, b) { return dup[b] - dup[a]; });
     if (dk.length) out.push('  enlace repetido: ' + dk.reduce(function(s, x) { return s + dup[x]; }, 0) + ' s (' + dk.slice(0, 8).map(function(x) { return nm(x) + ' ' + dup[x] + ' s'; }).join(', ') + ')'); // i18n-ok
+    if (sc) { // M1c (§5.7): escaneos de TODO el proceso; el máximo en 30 s debe ser ≤ 4 (5 si lo pidió el usuario)
+      var pq = sc.porQuien && typeof sc.porQuien === 'object' ? Object.keys(sc.porQuien).map(function(k) { return k + ' ' + sc.porQuien[k]; }).join(', ') : '';
+      out.push('  escaneos (todo el proceso): ' + (sc.en30 || 0) + ' en 30 s, máx ' + (sc.max30 || 0) + ' · ' + (sc.porHora || 0) + ' en la última hora' + (pq ? ' (' + pq + ')' : '') + // i18n-ok
+        (sc.negados ? ' · no arrancados por el cupo de Android ' + sc.negados + (sc.ultimoNo ? ' (último: ' + sc.ultimoNo + ')' : '') : '') + (sc.bloqueo ? ' · bloqueado: ' + sc.bloqueo : '')); // i18n-ok: texto para el desarrollador
+    }
     var fk = Object.keys(fr);
     if (fk.length) out.push('  congelados ahora: ' + fk.slice(0, 8).map(function(x) { return nm(x) + ' ×' + fr[x]; }).join(', ')); // i18n-ok
   } catch (e) {}
@@ -174,7 +180,8 @@ export function linkStatsCompact(st) {
   var pick = function(o, n) { var r = {}; Object.keys(o || {}).slice(0, n).forEach(function(k) { r[tail(k)] = o[k]; }); return r; };
   var cuts = {}; Object.keys(st.cuts || {}).slice(0, 12).forEach(function(k) { cuts[k] = st.cuts[k]; });
   return { since: Number(st.since) || 0, readyMs: (st.readyMs || []).map(Number).filter(function(x) { return x >= 0; }).slice(-60),
-    reconn: pick(st.reconn, 12), cuts: cuts, dupS: pick(st.dupS, 12), frozen: pick(st.frozen, 12) };
+    reconn: pick(st.reconn, 12), cuts: cuts, dupS: pick(st.dupS, 12), frozen: pick(st.frozen, 12),
+    scan: st.scan && typeof st.scan === 'object' ? { en30: st.scan.en30 | 0, max30: st.scan.max30 | 0, porHora: st.scan.porHora | 0, negados: st.scan.negados | 0 } : undefined };
 }
 
 // Gancho de pruebas

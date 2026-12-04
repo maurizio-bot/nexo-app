@@ -328,9 +328,11 @@ private fun NexoBlePlugin.quickScanForNexoId(targetNexoId: String, timeoutMs: Lo
             }
         }
         override fun onScanFailed(errorCode: Int) {
+            ScanHub.shared.failed(errorCode, System.currentTimeMillis())
             quickScanLatch?.countDown()
         }
     }
+    if (!ScanHub.shared.tryStart("rapida", false, System.currentTimeMillis())) { quickScanLatch?.countDown(); return null } // M1c: cupo de todo el proceso
     try {
         val settings = scanSettings()
         scanner.startScan(emptyList(), settings, callback)

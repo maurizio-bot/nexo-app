@@ -220,6 +220,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                 seen[nx] = mac to System.currentTimeMillis(); scanned[mac] = dev
             }
         }
+        override fun onScanFailed(errorCode: Int) { ScanHub.shared.failed(errorCode, System.currentTimeMillis()) } // M1c
     }
 
     private fun canScan(): Boolean = try {
@@ -235,25 +236,36 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
 
     // Para quien tiene algo pendiente y ningún enlace listo: conectar con quien ya se vio y, cuando toca, otro escaneo corto y filtrado
     // (solo anuncios de NEXO: lo único que Android entrega con la pantalla apagada). El plan es OutboxDial, el mismo que con la app dormida.
+    private val llenoDicho = HashSet<String>() // P3: para no repetir el registro
     private fun dialStep() {
         val want = outBle.wanting()
         if (want.isEmpty()) { outDial.scanDue(want); OutboxWake.cancel(ctx); return }
         val adapter = try { (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter } catch (e: Throwable) { null } ?: return
         if (!adapter.isEnabled) return
         val urgent = outBle.urgent(want)
-        for ((nx, mac) in outDial.pick(want, HashMap(seen), links.count()) { m -> links.has(m) || devices.containsKey(m) }) {
+        // P3 (EstRegla, gemelo de la app): a quien está LLENO de enlaces no se le pide uno nuevo si internet lo lleva (la bandeja de
+        // internet ya sale sin la app); sin internet, sí: Bluetooth es la emergencia.
+        val netOk = try { NetBgHome.peek()?.openUrls()?.isNotEmpty() == true } catch (e: Throwable) { false }
+        val tNow = System.currentTimeMillis()
+        val pedir = if (!netOk) want else want.filterTo(HashSet()) { nx ->
+            val r = EstRegla.regla(null, EstRegla.peers.get(nx, tNow), netOk = true, enlace = false)
+            if (!r.pedirBt && llenoDicho.add(nx)) nlog(ctx, "INFO", "Bandeja de salida: $nx está lleno de enlaces Bluetooth y hay internet: no le pido otro")
+            r.pedirBt
+        }
+        for ((nx, mac) in outDial.pick(pedir, HashMap(seen), links.count()) { m -> links.has(m) || devices.containsKey(m) }) {
             val dev = scanned[mac] ?: continue
             if (links.connect(nx, mac, dev)) { OutboxWake.busy(ctx); nlog(ctx, "INFO", "Bandeja de salida: hay mensajes pendientes para $nx y está cerca: el teléfono abre el enlace Bluetooth sin la app") }
             else nlog(ctx, "WARN", "Bandeja de salida: no se pudo abrir el enlace con $nx")
         }
         val now = System.currentTimeMillis()
-        val scanNow = now >= scanUntil && outDial.scanDue(want, urgent)
-        OutboxWake.set(ctx, outDial.wakeInMs(want, urgent)) // con el teléfono dormido del todo el repaso no corre solo: que lo despierte la alarma
+        val scanNow = now >= scanUntil && outDial.scanDue(pedir, urgent)
+        OutboxWake.set(ctx, outDial.wakeInMs(if (pedir.isEmpty()) want else pedir, urgent)) // con el teléfono dormido del todo el repaso no corre solo: que lo despierte la alarma
         if (!scanNow || !canScan()) return
         try {
             val sc = adapter.bluetoothLeScanner ?: return
             val filters = listOf(ScanFilter.Builder().setManufacturerData(NexoBlePlugin.MANUFACTURER_ID,
                 byteArrayOf(NexoBlePlugin.NEXO_MAGIC_HIGH, NexoBlePlugin.NEXO_MAGIC_LOW), byteArrayOf(0xFF.toByte(), 0xFF.toByte())).build())
+            if (!ScanHub.shared.tryStart("sinapp", false, now)) return // M1c: el cupo de Android es de todo el proceso
             sc.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scanCb)
             scanner = sc
             scanUntil = now + OutboxDial.SCAN_MS
@@ -348,7 +360,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                 if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED || stopped) return
                 when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
                     BluetoothAdapter.STATE_OFF -> { closeServer(); stopScan(); try { links.closeAll("el Bluetooth se apagó") } catch (e: Throwable) { } }
-                    BluetoothAdapter.STATE_ON -> { closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
+                    BluetoothAdapter.STATE_ON -> { ScanHub.shared.btOn(System.currentTimeMillis()); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
                 }
             }
         }

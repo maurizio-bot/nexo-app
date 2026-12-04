@@ -647,6 +647,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun getLinkStats(call: PluginCall) = getLinkStatsImpl(call)
 
     @PluginMethod fun setLinkIdentity(call: PluginCall) = setLinkIdentityImpl(call)
+    @PluginMethod fun setPeerEst(call: PluginCall) = setPeerEstImpl(call) // P3 gemelo (EstRegla)
     // Paso 2: latido barato del JS de la app mientras está a la vista (cada 5 s)
     @PluginMethod fun linkBeat(call: PluginCall) = linkBeatImpl(call)
 
