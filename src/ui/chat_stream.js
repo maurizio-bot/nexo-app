@@ -744,6 +744,8 @@ ChatStream.prototype._onWindowTimeout = function() {
     // escritura nativa: un Bluetooth que el nativo del otro sí contesta (pings) pero cuya app no confirma se martillaba 8 ventanas aunque
     // el contacto ya estuviera en línea por internet (salió por Bluetooth porque en ese instante los relés reconectaban).
     if (self.windowStart === 0 && !(self.lastAckAt && Date.now() - self.lastAckAt < 2 * self.windowTimeoutMs) && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && self._betterPathNow()) return;
+    // M10c: el otro no confirma ni un trozo (su app duerme; solo su nativo, que guarda mensajes enteros): el texto va una vez ENTERO (chat_stream_path)
+    if (self.windowStart === 0 && !self._ackAt && self.windowRetryCount >= BT_SILENT_SWITCH_RETRIES && !(self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta))) && self.ackSystem._btIsBt && self.ackSystem._btIsBt(self.deviceId) && self._btWholeRescue()) return;
     // 3044: respaldo Fénix con el enlace vivo y ni un trozo confirmado → la app del otro duerme: se rinde (ver FENIX_SILENT_RETRIES)
     if (self.meta && self.meta.type === 'fenix' && self.windowStart === 0 && self.windowRetryCount >= FENIX_SILENT_RETRIES) {
       console.log('[ChatStream] Respaldo Fénix: el otro no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas (su app duerme): se rinde, queda para más tarde msgId=' + self.msgId);

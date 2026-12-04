@@ -85,9 +85,14 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     // Llamada: suena ya (si la app está viva también la avisa: es el mismo aviso, no sale dos veces)
     if (info.call || info.what == "call") { if (!silent) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId); return }
     mainHandler.postDelayed({
-        if (!appInBackground || MsgNotifier.get(ctx).book.hasMsg(info.msgId)) return@postDelayed
+        // M10c (03-12): un aviso ya dado por un TROZO de ese mensaje (solo-aviso, sin texto) no frena el mensaje ENTERO que llega luego
+        // (el rescate de chat_stream_path._btWholeRescue): se guarda y se confirma sin avisar otra vez. Antes «ya avisado» lo tiraba y
+        // el otro no veía nunca la ✓✓ de su texto largo hasta que esta app abría.
+        val seen = MsgNotifier.get(ctx).book.hasMsg(info.msgId)
+        val soloAviso = seen && synchronized(bgOnlyIds) { info.msgId in bgOnlyIds }
+        if (!appInBackground || (seen && !(soloAviso && info.kind == BgInbox.Kind.MESSAGE))) return@postDelayed
         if (info.kind == BgInbox.Kind.MESSAGE) {
-            if (!silent) notifyMessage(ctx, info)
+            if (!silent && !seen) notifyMessage(ctx, info)
             // #87 / dueño 29-10 (2833): el JS no confirmó en 4 s (lo normal: lo confirma él, pero algunos teléfonos —
             // el Vivo del dueño— congelan la app y el JS no corre). Al avisar, mandar también la confirmación de
             // ENTREGA firmada por Bluetooth, para que el emisor vea el ✓✓ sin esperar a que la app vuelva.
@@ -95,7 +100,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
             // era falso con el JS congelado) y el emisor reenviaba sin fin; ahora vuelve por la misma conexión Wi-Fi.
             if (deviceId != null) { if (frozenKeep(deviceId, json, info)) sendDeliveredAck(deviceId, info) }
             else if (lanNx != null) sendDeliveredAckLan(lanNx, info)
-        } else if (!silent) notifyOnly(ctx, info)
+        } else if (!silent) { notifyOnly(ctx, info); synchronized(bgOnlyIds) { bgOnlyIds.add(info.msgId); if (bgOnlyIds.size > 200) bgOnlyIds.remove(bgOnlyIds.first()) } }
     }, BG_NOTIFY_DELAY_MS)
 }
 

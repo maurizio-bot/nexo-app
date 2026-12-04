@@ -698,6 +698,7 @@ export class BleAckSystem {
     var entry = this.pendingAcks.get(msgId);
     if (!entry) return;
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : this.maxRetries;
+    if (entry.rescue && entry.retries >= 2 && this._btMoveIfBetter(entry)) return; // M10c: el rescate entero tampoco se confirma e internet/Wi-Fi ya está listo → por ahí (ble_ack_bt.js)
     if (entry.retries < maxR) {
       entry.retries++;
       console.log('[BleAckSystem] ACK timeout msgId=' + msgId + ' reintento ' + entry.retries + '/' + maxR);
@@ -708,6 +709,9 @@ export class BleAckSystem {
       this.pendingAcks.delete(msgId);
       // 3211: ya salió por el buzón de internet (red de seguridad): está en camino (✓), no fallido (✗); su confirmación llega por ahí
       var inBox = !!(this.ble && this.ble._netSafeOut && this.ble._netSafeOut.has(msgId));
+      // M10c: el rescate ENTERO de un texto en trozos que el otro no confirmaba (chat_stream_path._btWholeRescue) sin acuse tampoco: el otro
+      // no contesta → ⏳ pendiente (lo reenvía su cola al volver), como el texto en trozos (3009), no ✗
+      if (!inBox && entry.rescue) { entry.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' })); if (!entry.quiet) this._dispatchStatus(msgId, 'pending'); return; } // i18n-ok: motivo interno
       entry.reject(Object.assign(new Error(inBox ? 'En el buzón de internet' : 'ACK timeout'), inBox ? { code: 'IN_MAILBOX' } : {})); // i18n-ok: motivo interno
       // 3238 (diagnóstico del dueño 18-11 11:43: dos textos por un puente salían «!» a los ~11 s y luego llegaban ✓✓): sin la confirmación del
       // puente (dst) el mensaje queda EN COLA para el contacto (ble_send.js) y se reintenta: es una espera (⏳), no un fallo

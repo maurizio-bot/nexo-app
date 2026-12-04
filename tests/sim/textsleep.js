@@ -2,7 +2,8 @@
 // del otro congelada su nativo avisa pero no puede confirmar un texto TROCEADO (largo, o la copia de grupo), así que el que envía
 // agotaba la ventana y lo marcaba ✗ aunque el enlace estuviera vivo. Ahora queda ⏳ pendiente y llega cuando el otro despierta.
 // Dos teléfonos por Bluetooth: B en segundo plano y CONGELADA; A manda un texto largo (troceado, el mismo camino que las copias de grupo):
-//  T1  tras agotar los reintentos el estado es «pending» (⏳), no «failed» (✗);
+//  T1  tras agotar los reintentos el estado es «pending» (⏳), no «failed» (✗); M10c (03-12): o ya ✓✓, si su nativo guardó el texto
+//      que le llegó ENTERO (chat_stream_path._btWholeRescue) — mejor aún; lo que nunca vale es ✗;
 //  T2  B despierta → el texto le llega y A lo ve entregado.
 // Uso: node textsleep.js <dir_build>
 'use strict';
@@ -88,9 +89,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   sendText(A, txt);
   await sleep(1500);
   const st = async () => { const m = (await A.win.vaultLoadMessages(idB)).find((x) => x._own && x.content === txt.trim()); return m ? m.status : null; };
-  r.T1_estado_s = await waitFor(async () => /pending|failed/.test(String(await st())), 150000);
+  r.T1_estado_s = await waitFor(async () => /pending|failed|delivered|read/.test(String(await st())), 150000);
   r.T1_estado = await st();
-  r.T1_no_falla = r.T1_estado === 'pending';
+  r.T1_no_falla = /pending|delivered|read/.test(String(r.T1_estado));
   nB.setFrozen(false); nB.setAppActive(true);
   { const bi = B.win.bleInterface; bi._supervisorTimer = B.win.setInterval(() => bi._runSupervisorCycle(), bi._supervisorIntervalMs); }
   r.T2_llega_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => !m._own && m.content === txt.trim()), 60000);

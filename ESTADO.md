@@ -46,7 +46,13 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
     `lpa` buena borra fallos) en `SinAppCore.vidaTick`, repaso cada 5 s en `BleSinApp` (corta cliente/servidor). `SinAppVidaTest` 5/5; tipos Android verdes.
   · ✅ M4c: con la app dormida el servicio espacia los reintentos a un BT malo (`OutboxDial.bad/good/heard/retryMs`: enlace que no abre
     o muere por la prueba de vida → 60 s, 3 min, 5 min; señal ≤ −92 → 60 s; algo recibido lo borra). `OutboxDialRachaTest` 4/4; tipos verdes.
-  · SIGUIENTE: BT mediano que falta = M10c (texto largo entero por BT: rehacer 9a3b00d pasando los 6 escenarios del CI 3206), M1c paso B. Luego (3) Wi-Fi Direct.
+  · ✅ M10c texto largo a app DORMIDA: lo normal sigue en trozos; si el otro no confirma ni un trozo en 2 ventanas (BT directo, sin camino
+    mejor), va UNA vez entero (`chat_stream_path._btWholeRescue`) y su nativo lo guarda y da ✓✓; sin acuse → ⏳ (no ✗) o a internet/Wi-Fi
+    si ya está (`ble_ack_bt._btMoveIfBetter`). Causa raíz nativa: el «solo aviso» de un TROZO tiraba luego el mensaje entero sin ✓✓
+    (`PluginBackground.backgroundNotify` + `bgOnlyIds`; gemelo en native_mock). `btlargo.js` (roja antes, en ci.js); los 8 del CI 3206
+    verdes (btcopias, textsleep*, textbusy, resendloop, notifghost, resumeciego, gruposadmin, calls2 oferta-vieja) + btsinack*, textdead,
+    colabt, btemerg, notify ble. *Pruebas ajustadas: textsleep acepta ✓✓ (mejor que ⏳); btsinack acepta la red de seguridad 3211.
+  · SIGUIENTE: BT mediano que falta = M1c paso B. Luego (3) Wi-Fi Direct.
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.

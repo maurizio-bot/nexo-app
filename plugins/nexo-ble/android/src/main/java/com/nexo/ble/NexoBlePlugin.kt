@@ -837,6 +837,7 @@ class NexoBlePlugin : Plugin() {
     // de un contacto por el SOCKS de Tor. Lo que viaja ya va cifrado por la app (sobre de pareja + E2E).
     internal var torSvc: org.torproject.jni.TorService? = null
     @Volatile internal var appInBackground = false
+    internal val bgOnlyIds = LinkedHashSet<String>() // M10c: mensajes de los que el aviso de 2.º plano solo dio «solo aviso» (un trozo)
     @Volatile internal var frozenKept = false // 3333: hay mensajes con ✓✓ nativa guardados en el buzón mientras la app estaba congelada
     @Volatile internal var bgSinceMs = 0L // 3086: cuándo pasó la app a segundo plano
     internal var torBind: android.content.ServiceConnection? = null

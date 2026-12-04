@@ -42,6 +42,27 @@ P._betterPathNow = function() {
   self.ackSystem._restartStream(self, self.msgId, best);
   return true;
 };
+// M10c (03-12; diag. vivo→S24 02-12 00:24: texto largo a una app DORMIDA, 153 trozos, «ventanas sin ACK ×8», pendiente hasta que abrió):
+// cada trozo pide su acuse a la APP del otro; dormida o congelada solo contesta su NATIVO, que guarda y confirma mensajes ENTEROS. Un
+// texto por Bluetooth directo sin ni un trozo confirmado en BT_WHOLE_RESCUE_RETRIES ventanas (y sin camino mejor listo: _betterPathNow va
+// antes) se manda una vez ENTERO por el mismo enlace si cabe: el nativo dormido lo guarda y da la ✓✓. Solo en este atasco: lo normal sigue
+// en trozos (en 9a3b00d iba entero SIEMPRE y rompió 6 escenarios del CI 3206). Sin acuse tampoco así: ⏳ pendiente (PEER_ABSENT), no ✗.
+P._btWholeRescue = function() {
+  var self = this, ack = self.ackSystem;
+  if (self.type !== 'chat' || self._wholeTried || !ack || typeof ack._btWholeFits !== 'function') return false;
+  if (!/^(msg|gm)[0-9a-z]+/i.test(String(self.msgId || ''))) return false;
+  if (!ack._btWholeFits(self.deviceId, self.content, self.meta)) return false;
+  self._wholeTried = true;
+  var id = self.msgId, res = self.resolve, rej = self.reject, seq = self.meta && self.meta.seq;
+  self.resolve = null; self.reject = null;
+  self.abort();
+  if (ack.outgoingStreams.get(id) === self) ack.outgoingStreams.delete(id);
+  console.log('[ChatStream] ' + id + ': el otro no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas (su app duerme): va ENTERO por el mismo Bluetooth, así su nativo lo guarda y confirma'); // i18n-ok: registro
+  var p = ack._sendWithRetryRaw(self.deviceId, self.content, id, seq);
+  var e0 = ack.pendingAcks.get(id); if (e0) e0.rescue = true;
+  p.then(function(v) { if (res) res(v); }, function(e) { if (rej) rej(e); });
+  return true;
+};
 // 3124: el NEXO ID del otro extremo de este flujo (para despertarlo): el destinatario del archivo o el dueño del enlace
 P._peerNexoId = function() {
   var dev = this.deviceId;

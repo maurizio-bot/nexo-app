@@ -992,9 +992,11 @@ class NativePhone {
     // Kotlin 2763: una llamada suena ya (aviso de llamada del teléfono)
     if (info.call || info.what === 'call') { if (!silent) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { bg: true }); return; }
     this._uptimeTimeout(() => {
-      if (this.appActive !== false || this.closedMode || (this.msgChat && this.msgChat.has(String(info.msgId)))) return;
+      // Kotlin M10c (03-12): ya avisado por un TROZO (solo aviso) no frena el mensaje ENTERO que llega luego: se confirma sin avisar otra vez
+      const seen = !!(this.msgChat && this.msgChat.has(String(info.msgId))), soloAviso = seen && !!(this.bgOnlyIds && this.bgOnlyIds.has(String(info.msgId))) && !process.env.NEXO_OLD_BGONLY;
+      if (this.appActive !== false || this.closedMode || (seen && !(soloAviso && info.kind === 'MESSAGE'))) return;
       if (info.kind === 'MESSAGE') {
-        if (!silent) this._notifyMsg(info, { bg: true });
+        if (!silent && !seen) this._notifyMsg(info, { bg: true });
         // #87 / dueño 29-10 (2833): al avisar con el JS congelado (el Vivo lo congela y no pudo confirmar), mandar
         // también la confirmación de ENTREGA firmada, para que el emisor vea el ✓✓ sin esperar a que la app vuelva.
         // 3016: si llegó por Wi-Fi local (lanNx), la confirmación vuelve por esa misma conexión Wi-Fi
@@ -1005,6 +1007,7 @@ class NativePhone {
       else if (this._mutedInfo(info)) { /* 3219: chat silenciado: sin aviso */ }
       else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = NativePhone.whatText(info.what); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true }); }
       else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, NativePhone.whatText(info.what), { bg: true });
+      if (info.kind !== 'MESSAGE' && !silent && !this._mutedInfo(info)) (this.bgOnlyIds = this.bgOnlyIds || new Set()).add(String(info.msgId));
     }, 4000);
   }
   // #87 (C1, 2777): confirmación de ENTREGA firmada al emisor (el mensaje ya está a salvo aquí). La usan el modo cerrado

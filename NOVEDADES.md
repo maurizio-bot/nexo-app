@@ -28,6 +28,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Llamada y modo concierto a la vez: las dos barras, una debajo de la otra.
 - Si un teléfono te presta internet por Bluetooth, ya no se toma como otro camino.
 - Bluetooth a medias: ya no va y viene entre Bluetooth e internet.
+- Textos largos por Bluetooth a quien tiene la app dormida: ahora llegan con ✓✓ sin esperar a que la abra.
 </es-419>
 <!-- /APK -->
 

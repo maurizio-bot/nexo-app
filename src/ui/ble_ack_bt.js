@@ -1,4 +1,4 @@
-import { _normMac, _isLanDevice, _isNetDevice } from './ble_ack_shared.js';
+import { _isFenixTx, _normId, _normMac, _isLanDevice, _isNetDevice } from './ble_ack_shared.js';
 // ===== 02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth con 3 reintentos; btcopias.js) =====
 // La espera del acuse era fija (1 s, 1 s, 1,5 s…). Por un enlace lento (MTU 23: el texto cifrado sale en ~110 escrituras y el acuse
 // vuelve en ~20) el acuse tarda de verdad varios segundos: cada espera vencía antes, se mandaba otra copia entera y el enlace se llenaba
@@ -21,5 +21,31 @@ export const ackBt = {
     if (!this._btIsBt(deviceId) || !this._btRtt) return 0;
     var v = this._btRtt.get(_normMac(deviceId) || String(deviceId));
     return v ? Math.max(1000, Math.min(15000, Math.round(v * 1.3))) : 0;
+  },
+  // M10c: el texto rescatado ENTERO (chat_stream_path._btWholeRescue) sin acuse tras 2 intentos y con internet o el Wi-Fi ya listos para
+  // ese contacto sigue por ahí (el mismo sobre cifrado, en trozos a su medida), como el 3346 de los textos en trozos (btsinack.js)
+  _btMoveIfBetter(entry) {
+    if (!entry || !entry.rescue || !this.ble || typeof this.ble._resolveDeviceIdForNexoId !== 'function') return false;
+    var nx = _normId(this._resolveNexoId(entry.deviceId) || ''), best = null;
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return false;
+    try { best = this.ble._resolveDeviceIdForNexoId(nx); } catch (e) { return false; }
+    if (!best || !(_isNetDevice(best) || _isLanDevice(best))) return false;
+    var mid = entry.msgId;
+    clearTimeout(entry.timer);
+    this.pendingAcks.delete(mid);
+    console.log('[BleAckSystem] ' + mid + ': el Bluetooth no confirma (sin acuse en ' + entry.retries + ' intentos) y ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet') + ' está listo con ' + nx + ': sigue por ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro
+    this.sendChunkedMessage(best, entry.content, { to: nx }, mid, undefined, true).then(entry.resolve, entry.reject);
+    return true;
+  },
+  // M10c (chat_stream_path._btWholeRescue): ¿este texto cabe ENTERO en BT_WHOLE_MAX_WRITES escrituras de ese enlace? (el nativo lo rearma
+  // solo, lo guarda y confirma aunque la app duerma). Ni puentes, ni reenvíos, ni paquetes con tipo, ni respaldo Fénix.
+  _btWholeFits(deviceId, content, meta) {
+    if (!this._btIsBt(deviceId) || !content || (meta && (meta.dst || meta.fwd || meta.type || _isFenixTx(meta)))) return false;
+    var mtu = 0;
+    try { mtu = (this.ble && typeof this.ble.getMtu === 'function') ? Number(this.ble.getMtu(deviceId)) || 0 : 0; } catch (e) {}
+    var perWrite = Math.min(Math.max((mtu || 23) - 3, 20), 512);
+    return Math.ceil((content.length + 400) / perWrite) <= BT_WHOLE_MAX_WRITES; // +400: el sobre del paquete
   }
 };
+// M10c: ~110 escrituras es lo que ya ocupa un texto corto cifrado con MTU 23 y sale bien (btcopias.js); a MTU 512 son ~55 KB
+var BT_WHOLE_MAX_WRITES = 120;
