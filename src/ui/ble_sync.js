@@ -119,7 +119,7 @@ export const ackSync = {
       floor = S.floor;
       // 02-12: se recuerda si quedó igual (por internet, un chat ya igual no se vuelve a comparar cada 15 s: chat_nav._syncWith)
       self._syncEqAt = self._syncEqAt || {};
-      if (S.z === srMsg.z) { self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); return; }
+      if (S.z === srMsg.z) { self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); self._syncHasIt(nx, S.items); return; }
       delete self._syncEqAt[nx];
       var sess = { n: n, role: 'A', dev: deviceId, floor: floor, at: Date.now(), months: null, inBuf: {} };
       self._syncSess().set(nx + '|' + n, sess);
@@ -200,6 +200,22 @@ export const ackSync = {
     parts.forEach(function(part, k) { p = p.then(function() { return self._syncSend(deviceId, nx, sess, 'i', r, { i: part, e: k === parts.length - 1 ? 1 : 0 }); }); });
     return p;
   },
+  // 04-12 (diag. S23 3213 21:42: «pendientes 8, el más viejo 47 h» y 6 «guardados sin ✓✓» con el chat IGUAL en los dos): el ✓✓ de esos
+  // textos se perdió (versión vieja, relé que no lo entregó…) y nadie lo volvía a dar: quedaban con una sola ✓ para siempre, el cuadre
+  // marcaba ⚠ y el calendario los seguía contando. La sincronía (respuesta FIRMADA por el otro) DEMUESTRA que él los tiene: eso es el ✓✓.
+  // Solo sube «sent» → «delivered» (nunca toca «read» ni lo que aún no salió) con el mismo aviso que una confirmación (ackStatus: vault,
+  // pantalla y calendario de internet). No por _applyAck: descarta un «ack» ya visto en esta sesión, y aquí justo se perdió su efecto.
+  _syncHasIt(nx, items) {
+    var self = this, n = 0;
+    (items || []).forEach(function(x) {
+      var m = x && x.m;
+      if (!m || m._own !== true || m.status !== 'sent') return;
+      if (self.pendingAcks && self.pendingAcks.has(x.id)) return; // en vuelo: su propia confirmación lo cierra
+      try { self._dispatchStatus(x.id, 'delivered'); n++; } catch (e) {}
+    });
+    if (n) console.log('[SYNC] ' + nx + ': ' + n + ' mío(s) sin ✓✓ que el otro SÍ tiene (lo comprobó la sincronía): pasan a ✓✓');
+    return n;
+  },
   // Con las huellas del otro: (1) reenvío lo MÍO que le falta; (2) apunto lo SUYO que me falta para colocarlo por su hora al llegar
   _syncApply(deviceId, nx, S, dayList, theirs) {
     var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], want = 0, now0 = Date.now();
@@ -208,7 +224,8 @@ export const ackSync = {
       var mineFps = {};
       (mineByDay[d] || []).forEach(function(x) {
         mineFps[x.fp] = 1;
-        if (have[x.fp] || !x.m || x.m._own !== true) return;
+        if (have[x.fp]) { if (x.m && x.m._own === true) self._syncHasIt(nx, [x]); return; }
+        if (!x.m || x.m._own !== true) return;
         // 02-12 (diag. dueño 16:24, «Nada mas me levantas falsos»): «ya guardado en un relé, espero ✓✓» es una CREENCIA; el otro acaba de
         // demostrar que no le llegó. Se olvida esa marca (si tiene > 1 min) y el envío en curso lo vuelve a publicar en su siguiente vuelta;
         // si ya no está en curso, lo manda esta sincronía. Antes los dos se cedían el trabajo y nadie lo mandaba.
