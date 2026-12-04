@@ -40,7 +40,11 @@ Detalle de cada arreglo hasta el 04-12 (archivos, funciones, pruebas): `docs/his
 - **04-12: APK subida a NEXOCHAT** con todo lo de arriba + Wi-Fi Direct «ocupado» sin 10 min de castigo (pausa 30 s; `wdoff` W7).
   Revisión previa: rojas explicadas — `wdoff` (prueba nueva contra código viejo; con el arreglo verde), `pressall` (ajustada: «Reintentar»
   quita el aviso a propósito y se prueba al final; verde 139/139), `estadovideo` (Chromium del contenedor: falla también con la base).
-  Kotlin `gradle test` y tipos Android verdes. REVISAR SU CI (4 partes, ~30 min) y dar al dueño las pruebas cortas.
+  Kotlin `gradle test` y tipos Android verdes. **= CI 3216** (lanzado 04-12 01:12 México, commit 48feaa6; 1.º con 4 partes).
+  **EMPEZAR AQUÍ (sesión nueva): revisar el CI 3216**; si verde, dar al dueño 3–5 pruebas cortas (llamada con la app atrás y Colgar;
+  modo concierto; aviso con varios mensajes; «Agregar» sin nadie → Reintentar/Invitar; archivo por Wi-Fi Direct dos seguidos).
+  Si rojo, ver qué prueba y por qué. Luego: cambio de camino («switcheo»), solo lo chico y mediano (Wi-Fi Direct chico ya cerrado:
+  lo que queda es grande o sin fallo medido). Rama viva: `ccr-c7ee70d7-m29g96` (= NEXOCHAT 48feaa6 + este TRASPASO).
 - **Pendiente:**
   · DOMINGO 06-12 tras el reinicio (2:00): M1c paso B (`ScanPlan` decide los escaneos; plan de 4 pasos en el historial) y chats > 2000
     mensajes (`docs/PLAN_CAPACIDAD_27-11.md` §1, aprobado 27-11). Ambos GRANDES.
