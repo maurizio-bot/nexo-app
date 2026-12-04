@@ -453,7 +453,9 @@ function pageHelpers(SEL) {
   await ev(() => { const b = document.getElementById('ble-fab-btn'); if (b) b.click(); }); await sleep(600);
   // 3222: el botón redondo pregunta «Agregar contactos» / «Crear grupo»
   if (await ev(() => !!document.getElementById('nexo-fab-menu'))) { await scan('menu_agregar', '#nexo-fab-menu'); await ev(() => { const b = document.getElementById('nexo-fab-add'); if (b) b.click(); }); await sleep(800); }
-  await scan('agregar', '#ble-panel');
+  // 04-12: «Reintentar» de «Agregar» vacío vuelve a buscar y quita el aviso (con «Invitar») mientras busca (agregarvacio V2): se prueba al final
+  await scan('agregar', '#ble-panel', '.nx-add-empty-retry');
+  await scan('agregar', '.nx-add-empty-retry');
   await ev(() => { if (document.getElementById('ble-panel').classList.contains('active')) window.bleInterface.togglePanel(); }); await sleep(600);
   // Estados (deslizar Contactos a la izquierda)
   { const n = 12; await touch('touchStart', 270, 420); for (let i = 1; i <= n; i++) { await sleep(16); await touch('touchMove', 270 - 210 * i / n, 420); } await touch('touchEnd'); await sleep(700); }

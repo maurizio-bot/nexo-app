@@ -25,11 +25,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Llamada fuera de la app: aviso con «Colgar».
 - Modo concierto: barra arriba y grupo en ámbar.
 - El aviso de un chat muestra hasta 10 mensajes.
-- Llamada y concierto a la vez: las dos barras.
 - Internet prestado por Bluetooth ya no cuenta como otro camino.
 - Bluetooth a medias: ya no va y viene entre Bluetooth e internet.
 - Textos largos a una app dormida: ✓✓ sin abrirla.
 - Un archivo por Bluetooth cortado sigue donde iba.
+- Wi-Fi Direct: si el otro está ocupado, vuelve en 30 s.
 - «Agregar» sin nadie cerca: Reintentar o Invitar.
 </es-419>
 <!-- /APK -->

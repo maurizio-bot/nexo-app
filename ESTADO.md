@@ -37,6 +37,10 @@ Detalle de cada arreglo hasta el 04-12 (archivos, funciones, pruebas): `docs/his
   · NOVEDADES (bloque APK) escritas para (a)–(d); faltan las de lo demás antes de subir.
 - **Antes de subir (cuando el dueño diga):** `prepush.js` con todo + NOVEDADES al día; commit normal encima (un push solo de [skip ci] no
   dispara el CI). Pruebas para el dueño: llamada con la app atrás; modo concierto; aviso con varios mensajes; prestar internet por BT.
+- **04-12: APK subida a NEXOCHAT** con todo lo de arriba + Wi-Fi Direct «ocupado» sin 10 min de castigo (pausa 30 s; `wdoff` W7).
+  Revisión previa: rojas explicadas — `wdoff` (prueba nueva contra código viejo; con el arreglo verde), `pressall` (ajustada: «Reintentar»
+  quita el aviso a propósito y se prueba al final; verde 139/139), `estadovideo` (Chromium del contenedor: falla también con la base).
+  Kotlin `gradle test` y tipos Android verdes. REVISAR SU CI (4 partes, ~30 min) y dar al dueño las pruebas cortas.
 - **Pendiente:**
   · DOMINGO 06-12 tras el reinicio (2:00): M1c paso B (`ScanPlan` decide los escaneos; plan de 4 pasos en el historial) y chats > 2000
     mensajes (`docs/PLAN_CAPACIDAD_27-11.md` §1, aprobado 27-11). Ambos GRANDES.
