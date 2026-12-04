@@ -37,7 +37,10 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   `estadovideo.js` falla AQUÍ también con la base (Chromium local), no es de estos cambios. Notas de vídeo: función nueva, no chica.
 - **04-12 noche: documentos al día con la 3219** (comparados con el código): AREAS (diagnósticos 3070–3107 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`;
   §3 + S2/S3 y notas de vídeo; % 2 → 61, 3 → 74), CALIDAD (Bluetooth 49 %: M3b, M4b, M9c en nivel 2 desde la 3210), CAMINOS, INDICE,
-  NOVEDADES (3218 al historial), PROGRESO (base actual 2882), TABLERO del privado (APK y Firebase ✅). Sigue: lo chico y lo mediano.
+  NOVEDADES (3218 al historial), PROGRESO (base actual 2882), TABLERO del privado (APK y Firebase ✅).
+- **04-12 noche, hecho (va en la APK siguiente a la 3219):** versión de tienda sin avisos de camino (símbolo 1 s y se apaga, llamada sin
+  «por …»; `updater_tienda.js` roja antes/verde). **S2/S3 → domingo** (límite semanal en aviso): S2 necesita una marca de versión en
+  «ss»/«sr» (`ble_sync.js`): si un lado cuenta adjuntos y el otro no, los totales nunca coinciden y se reenviarían archivos en bucle.
 - **Diagnóstico v2 (DISEÑO hecho, `docs/DIAGNOSTICO.md` §2):** solo para Claude; eventos de formato fijo, diálogo y sincronización entre
   los dos teléfonos (rondas con id), anomalías marcadas por la app, tiempos por ETAPA de cada flujo. Se construye CON el mando único.
 - **Multimedia (decidido 04-12, después del mando único, un paquete):** fotos en AVIF codificadas en Kotlin con librería en TODOS los
