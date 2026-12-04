@@ -98,3 +98,20 @@ distintos · sincronización que no cuadra (faltan ids tras cuadrar) · escáner
 - **Cambio de camino:** hueco y mensajes en vuelo: ¿se perdió o duplicó alguno en el cambio?
 - **Analizador (`tools/diag_analyze.cjs`):** se amplía para cruzar los dos diagnósticos del emparejado por id de ronda y de mensaje y
   dar primero las anomalías; el crudo solo se abre si el analizador no basta.
+
+### 2.5 Tiempos por etapa (dueño 04-12: «ver dónde se atrasan las cosas»)
+Hoy se mide el TOTAL (conexión lista por camino, entrega hasta ✓✓, Bluetooth conectado → listo; `tools/tiempos_conexion.cjs`), pero no
+en qué paso se va el tiempo. **Se mide por ETAPAS de cada flujo, no cada función:** medir todo mete ruido y costo (también en batería)
+y no dice más. Cada flujo lleva un id y marca sus etapas; al cerrar escribe UNA línea `T flujo id total=… e1=… e2=…` (ms por etapa).
+| Flujo | Etapas |
+|---|---|
+| Conexión | arranca escáner → encontrado → conectar → enlace → intercambio de llaves (kx) → listo |
+| Envío | encolado → camino elegido → enviado → confirmación (ack) → ✓✓ |
+| Cambio de camino | detecta malo/intermedio → aviso/propuesta → respuesta del otro → camino nuevo listo → primer mensaje por él |
+| Cambio de servidor | detecta caída/lento → elige otro → conecta → suscrito → primer evento recibido |
+| Sincronización | reconecta → intercambio de «qué tengo» → reenvíos → cuadrado |
+| Arranque de la app | abrir → registros leídos → caminos arriba → primer contacto listo |
+- Si un flujo pasa su umbral (o falla a la mitad), se marca `ANOM lento` con la etapa culpable: el analizador dice «lento en kx», no solo «lento».
+- `tiempos_conexion.cjs` se amplía para guardar las etapas por build: así se ve qué etapa empeora o mejora con cada APK y se ataca la lenta.
+- Cuando una etapa sea el cuello de botella, se le añade detalle fino SOLO a ella (y se quita al arreglarla): el diagnóstico se ajusta
+  a lo que se está mejorando, como manda el §2.
