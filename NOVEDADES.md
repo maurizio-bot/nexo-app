@@ -24,10 +24,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Notas de voz 4–5 veces más ligeras: los audios largos salen mucho más rápido.
-- Recuperadas las ✓✓ de mensajes que el otro sí recibió.
-- Internet: si un contacto usa otros servidores, la app se conecta a los suyos.
-- Cabecera del chat más limpia.
+- Seguridad: al abrir un archivo recibido se revisa lo que de verdad contiene; uno disfrazado ya no se abre como lo que dice ser.
+- Diagnóstico: un archivo que ya está en el buzón ya no sale como «a medias».
 </es-419>
 <!-- /APK -->
 
