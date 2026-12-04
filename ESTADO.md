@@ -27,6 +27,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   diagnóstico), gemelo Kotlin de P3; (2) Bluetooth MEDIANO (CALIDAD_CAMINOS §4 n.º 5–9: M1c un escáner, M5b prueba de vida app cerrada,
   M10d reanudar L2CAP, M4c calidad nativa dormida, M10c texto largo entero); (3) Wi-Fi Direct chico y mediano; (4) internet; (5) Wi-Fi
   Aware; (6) «modo switcheo»: UN solo sitio decide y mueve el cambio de camino (M11c, `elegir()`), robusto, nada repartido.
+  **CI 3215 (los (a)–(f)) ROJO: sin APK.** Solo `lpvida` S8: la prueba saltaba su parte (b) cuando el enlace lo rehacía B y el CI pedía sus
+  números igual (mismo rojo que la 3211). Arreglada la PRUEBA (no la app): la parte (b) se mide con quien sea el cliente; 3/3 verde (A y B).
+  La APK con todo sale en la próxima subida, cuando el dueño lo diga.
   Avance (marcar aquí al cerrar cada parte):
   · ✅ btcopias inestable: tope de la espera del acuse BT 8→15 s (`ble_ack_bt._btAckWait`); 5/5 verde (antes ~½ roja); btsinack, textdead, colabt, cola3033, btemerg verdes.
   · ✅ M9c: medidas del nativo también en el resumen diario (`usage_stats.usageNoteLinkStats`, `ble_base.linkStatsCompact`; `usage.js`). Escaneos del nativo → con M1c.

@@ -12,7 +12,7 @@
 //   S23  reloj que salta (3340): A se congela con una pregunta en vuelo (y una ya sin contestar) y vuelve 18 s después: ese plazo NO
 //        cuenta, se pregunta otra vez y no se corta un enlace sano. Contraprueba propia: --sin-reloj (la máquina sin esa regla corta).
 //   S8   enlace a medias: el servidor de B se rehízo con el enlace de A abierto: A escribe al vacío. (a) Enlace callado: lo encuentra
-//        la prueba de vida de A en ≤ 30 s, corta, reconecta y verifica en ≤ 10 s. (b) Con A escribiendo, B corta a los 6 s de la primera
+//        la prueba de vida de A en ≤ 30 s, corta, reconecta y verifica en ≤ 10 s. (b) Con el cliente (A o B, quien rehízo el enlace) escribiendo, el otro corta a los 6 s de la primera
 //        escritura sin suscripción (HalfOpenPolicy, que ya existía), A reconecta, verifica y el texto llega (nada se pierde).
 //   S14  copia LE Coded primero (diag. 26-11 08:30): A conecta a la copia de largo alcance de B, que abre pero no lleva nada. Nunca
 //        llega a «listo» (no verifica: se corta a los 6 s), la app no escribe nada por ella, y al verse la normal queda un enlace bueno.
@@ -273,21 +273,27 @@ function fin(r, ok) {
     await openChatWith(A, 'B'); sendText(A, 'tras el enlace a medias');
     r.a_texto_llega_s = await waitFor(() => hasMsg(B, idA, 'tras el enlace a medias'), 40000);
     await sleep(3000);
-    // (b) B con la regla (HalfOpenPolicy: corta a los 6 s de la primera escritura sin suscripción) y A escribiendo: no se pierde nada
-    nA.opts.halfOpenCut = true; t0 = Date.now(); con0 = A.ev.con; const dis0 = A.ev.dis;
-    // 30-11: tras (a) el enlace lo rehace quien llame primero (con el reconector único, a veces B: entonces A ya no es cliente y este
-    // tramo, que prueba la regla del enlace a medias del lado servidor —sin cambios en el paso 3—, no aplica en esta corrida)
-    if (!aMedias()) {
-      r.b_omitido = 'tras (a) el enlace lo abrió B: A no es cliente';
-      return fin(r, r.a_corte_s !== null && r.a_corte_s <= 30 && /prueba de vida/.test(r.a_quien_corta) && r.a_listo_de_nuevo_s !== null && r.a_listo_de_nuevo_s <= 10 && r.a_texto_llega_s !== null);
-    }
-    sendText(A, 'por el enlace a medias');
-    r.b_corte_s = await waitFor(() => A.ev.dis > dis0, 40000, 100);
-    r.b_quien_corta = cuts(nA, t0).length ? 'A (' + cuts(nA, t0)[0].why + ')' : ((nA.stats.halfOpenCuts || 0) ? 'B (enlace a medias, 6 s)' : '?');
+    // (b) el SERVIDOR con la regla (HalfOpenPolicy: corta a los 6 s de la primera escritura sin suscripción) y el CLIENTE escribiendo:
+    // no se pierde nada. 03-12 (CI 3211 y 3215: ✗ dos veces «b_omitido»): tras (a) el enlace lo rehace quien llame primero (reconector
+    // único: a veces B). Antes ese tramo se saltaba y el CI pedía sus números igual; ahora se prueba con quien sea el cliente.
+    const w = nA.clients.get(macB) ? { P: A, n: nA, Q: B, nq: nB, idQ: idB, idP: idA, nameQ: 'B', nameP: 'A' } : { P: B, n: nB, Q: A, nq: nA, idQ: idA, idP: idB, nameQ: 'A', nameP: 'B' };
+    const aMediasDe = () => {
+      const cl = w.n.clients.get(norm(w.nq.address)); if (!cl) return false;
+      cl.stale = true; w.nq.serverConnected.delete(norm(w.n.initAddress)); w.nq.serverNotif.delete(norm(w.n.initAddress)); w.nq.srvMtu.delete(norm(w.n.initAddress));
+      w.nq.emit('onDeviceDisconnected', { deviceId: w.n.initAddress });
+      return true;
+    };
+    w.n.opts.halfOpenCut = true; t0 = Date.now(); con0 = w.P.ev.con; const dis0 = w.P.ev.dis;
+    if (!aMediasDe()) return fin(Object.assign(r, { error: 'tras (a) ninguno es cliente del otro' }), false);
+    r.b_escribe = w.nameP;
+    if (w.P !== A) await openChatWith(w.P, w.nameQ);
+    sendText(w.P, 'por el enlace a medias');
+    r.b_corte_s = await waitFor(() => w.P.ev.dis > dis0, 40000, 100);
+    r.b_quien_corta = cuts(w.n, t0).length ? w.nameP + ' (' + cuts(w.n, t0)[0].why + ')' : ((w.n.stats.halfOpenCuts || 0) ? w.nameQ + ' (enlace a medias, 6 s)' : '?');
     tC = Date.now();
-    r.b_listo_de_nuevo_s = await waitFor(() => listo(A, idB) && listo(B, idA) && A.ev.con > con0, 40000, 100);
-    r.b_texto_llega_s = await waitFor(() => hasMsg(B, idA, 'por el enlace a medias'), 60000);
-    r.escrituras_al_vacio = nA.stats.staleWrites || 0;
+    r.b_listo_de_nuevo_s = await waitFor(() => listo(A, idB) && listo(B, idA) && w.P.ev.con > con0, 40000, 100);
+    r.b_texto_llega_s = await waitFor(() => hasMsg(w.Q, w.idP, 'por el enlace a medias'), 60000);
+    r.escrituras_al_vacio = w.n.stats.staleWrites || 0;
     return fin(r, r.a_corte_s !== null && r.a_corte_s <= 30 && /prueba de vida/.test(r.a_quien_corta) && r.a_listo_de_nuevo_s !== null && r.a_listo_de_nuevo_s <= 10 && r.a_texto_llega_s !== null &&
       r.b_corte_s !== null && r.b_corte_s <= 10 && r.b_listo_de_nuevo_s !== null && r.b_listo_de_nuevo_s <= 10 && r.b_texto_llega_s !== null);
   }
