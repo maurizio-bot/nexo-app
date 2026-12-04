@@ -50,14 +50,15 @@ encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con
 - **Límite de noche vs. de día (dueño 30-11):** con el dueño dormido, gastarlo a fondo (al terminar un escalón, seguir con el siguiente);
   despierto, cuidarlo. PORQUÉ: de noche lo que sobra se pierde y él decide al despertar; de día puede cambiar el plan y hay que
   cuidar la semana entera (no hay dinero para más créditos). Antes de lo grande, decir cuánto costará.
-- **Al empezar:** leer SOLO `ESTADO.md` (bloque TRASPASO, ≤ 60 líneas) y la lista 🔴 de `docs/AREAS.md`. **Lo que no es código**
+- **Al empezar:** leer SOLO `ESTADO.md` (bloque TRASPASO, ≤ 60 líneas) y la lista 🔴 de `docs/AREAS.md`. Para encontrar cualquier otra cosa:
+  `docs/INDICE.md` (tabla «si buscas X → abre Y», público y privado; cada doc lleva arriba su línea «Estado del documento»). **Lo que no es código**
   (tienda, lanzamiento, marca, negocio, legal) y las URGENTES de la semana: `TABLERO.md` del privado (§1), una fila por área con estado
   0–5 y prioridad (dueño 03-12; PORQUÉ: sin vista única se perdía el camino crítico). Al cerrar un bloque, su fila y la §1 al día. `PROGRESO.md`, `PENDIENTES.md`,
   `ROBUSTEZ.md`, el privado y `docs/historial/` NO se leen enteros: se busca con grep lo que haga falta. El privado se clona solo si la
   tarea lo necesita (negocio, seguridad).
 - **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir, y pedir sesión nueva (`/clear`). Nada de sesiones de un día entero.
 - **CUÁNDO SUBIR UNA APK: SENTIDO COMÚN, NO REGLA FIJA (dueño 26-11; reemplaza las reglas rígidas del 23-11 y 24-11).**
-  El PORQUÉ: cada subida a NEXOCHAT cuesta ~85 min de CI; lo que se cuida es no tirar ese tiempo. Se decide con el contexto:
+  El PORQUÉ: cada subida a NEXOCHAT cuesta CI (~85 min hasta el 04-12; ~30 min desde la 3216, en 4 partes); lo que se cuida es no tirar ese tiempo. Se decide con el contexto:
   1. **Urgencia:** un fallo fundamental o grave se sube ya. Si hay varios cambios acumulados, también se sube. Un día tranquilo con
      un cambio que aporta poco puede esperar (con `[skip ci]`) a que haya una razón de peso. Antes de subir, meter lo que cabe ya.
   2. **Cuánto se pierde con un CI en curso:** si arrancó hace ~2 min, cancelarlo para meter algo más cuesta poco y se puede; si le

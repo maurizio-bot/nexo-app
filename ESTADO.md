@@ -1,5 +1,7 @@
 # 📌 ESTADO ACTUAL DE NEXO — LEER ESTO PRIMERO
 
+> **Estado del documento (04-12):** VIGENTE · tipo: estado (bloque TRASPASO = lo inmediato) · índice: `docs/INDICE.md`
+
 > **Este archivo es el punto de encuentro entre el Claude de la compu (Claude Code) y el Claude del teléfono.**
 > Quien entre —sea quien sea— lo PRIMERO que hace es leer este archivo para saber en qué punto está el proyecto.
 > Vive en GitHub (rama `NEXOCHAT`), así que los dos lo pueden leer desde donde estén.
@@ -41,15 +43,22 @@ Detalle de cada arreglo hasta el 04-12 (archivos, funciones, pruebas): `docs/his
   Revisión previa: rojas explicadas — `wdoff` (prueba nueva contra código viejo; con el arreglo verde), `pressall` (ajustada: «Reintentar»
   quita el aviso a propósito y se prueba al final; verde 139/139), `estadovideo` (Chromium del contenedor: falla también con la base).
   Kotlin `gradle test` y tipos Android verdes. **= CI 3216** (lanzado 04-12 01:12 México, commit 48feaa6; 1.º con 4 partes).
-  **EMPEZAR AQUÍ (sesión nueva): revisar el CI 3216**; si verde, dar al dueño 3–5 pruebas cortas (llamada con la app atrás y Colgar;
-  modo concierto; aviso con varios mensajes; «Agregar» sin nadie → Reintentar/Invitar; archivo por Wi-Fi Direct dos seguidos).
-  Si rojo, ver qué prueba y por qué. Luego: cambio de camino («switcheo»), solo lo chico y mediano (Wi-Fi Direct chico ya cerrado:
-  lo que queda es grande o sin fallo medido). Rama viva: `ccr-c7ee70d7-m29g96` (= NEXOCHAT 48feaa6 + este TRASPASO).
+  CI 3216: las 4 partes de pruebas VERDES (04-12 01:42 México); la APK aún armándose al cerrar este bloque.
+- **04-12 madrugada (sesión `claude/apk-3216-ci-review-hv19z8`, sin APK, todo [skip ci]):** internet medido (CALIDAD_CAMINOS §6: 58 %,
+  todo ≥ 2; prueba nueva `tocadeg`); ✕ de la cámara fuera; `READ_MEDIA_IMAGES/VIDEO` fuera del manifiesto (sin uso; PROBAR en Android
+  13+: elegir foto/archivo y guardar adjunto); borrador de términos de uso (privado `PLAY_FICHA/TERMINOS_DE_USO.md`, revisa el dueño);
+  roja-antes del domingo `tests/sim/chat2000.js` (hoy 2000 de 2101 y 692 KB reescritos por mensaje; NO está en ci.js: se añade con el
+  arreglo). Docs al día y ordenados: `docs/INDICE.md` = puerta de entrada; cada doc con su línea de estado (público y privado).
+  DTX en llamadas: NO es chico (sin latido, el otro ve «Reconectando…» a los 4 s y corta a los 15 s): mediano, con latido de control.
+- **Siguiente APK (a criterio, cuando haya más):** commit normal encima de esta rama → NEXOCHAT, con NOVEDADES al día y `prepush.js`.
 - **Pendiente:**
-  · DOMINGO 06-12 tras el reinicio (2:00): M1c paso B (`ScanPlan` decide los escaneos; plan de 4 pasos en el historial) y chats > 2000
-    mensajes (`docs/PLAN_CAPACIDAD_27-11.md` §1, aprobado 27-11). Ambos GRANDES.
-  · Hasta el domingo, solo lo barato: Wi-Fi Direct, primero su auditoría de calidad (CALIDAD_CAMINOS §2 fila 3).
-  · Después: Wi-Fi Direct mediano → internet → Wi-Fi Aware → «modo switcheo» (un solo sitio decide el cambio de camino, `elegir()`).
+  · DOMINGO 06-12 tras el reinicio (2:00), en este orden y por qué: (1) diagnósticos/pruebas del dueño; (2) chats > 2000 (pérdida
+    silenciosa e irreversible; PLAN_CAPACIDAD §1; arranca con `chat2000.js` en rojo); (3) M1c paso B (`ScanPlan` decide; mejora de
+    batería/multitud sin falla visible; plan de 4 pasos en el historial).
+  · Hasta el domingo, lo chico NO de caminos (lista completa en AREAS «Falta»): aviso con texto con la app cerrada (`BgInbox.kt`),
+    revisar adjuntos por su contenido real (seguridad, aprobado), sincronía S2/S3, notas de vídeo. Del dueño: quitar «por Bluetooth/en
+    línea por…» en la versión de tienda (¿ya?), ubicación en vivo (choca con «sin ubicación en segundo plano»), APK de tienda antes del 10-12.
+  · Después: Wi-Fi Direct mediano → internet mediano (M3 «listo» según dónde lee él) → Wi-Fi Aware → «modo switcheo» (`elegir()`).
   · Temporizadores en segundo plano → con rendimiento.
 
 ## ✅ Trabajo del teléfono — YA INTEGRADO

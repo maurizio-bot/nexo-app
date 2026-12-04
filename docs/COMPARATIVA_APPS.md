@@ -1,6 +1,6 @@
 # Comparativa de funciones y capacidades (27-11-2026)
 
-> **Estado del documento (03-12):** REFERENCIA (foto del 27-11) · tipo: estudio · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** REFERENCIA (foto del 27-11; columna NEXO puesta al día el 04-12 donde cambió, marcado «(04-12)») · tipo: estudio · índice: `docs/INDICE.md`
 
 Fuentes: NEXO = el código (constante y archivo en `docs/` del inventario de la sesión 27-11); las demás = ayuda oficial, blogs
 oficiales y prensa técnica (no se pudieron abrir directo las páginas de Signal, Telegram y Briar: solo sus extractos).
@@ -18,11 +18,11 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 | Responder / citar | sí | sí (y parte del texto) | sí | — | ? | sí (deslizar burbuja) |
 | Reacciones | cualquier emoji | cualquier emoji (+Premium) | cualquier emoji | — | — | **6 emojis fijos** |
 | Reenviar | 5 chats (1 si «muchas veces») | sin límite | 5 (c) | — | — | sí, varios |
-| Mensajes que desaparecen | 24 h / 7 d / 90 d | 1 d / 1 sem / 1 mes | 30 s – 4 sem | — | sí | **—** |
+| Mensajes que desaparecen | 24 h / 7 d / 90 d | 1 d / 1 sem / 1 mes | 30 s – 4 sem | — | sí | **24 h / 7 d / 90 d (04-12)** |
 | Ver una vez | foto, vídeo, audio | medios con autodestrucción | foto, vídeo | — | — | foto, vídeo |
 | Fijar | 3 | muchos | 3 | — | — | 3 |
 | Destacados / guardados | sí | «Guardados» con etiquetas | — | — | — | sí (solo este teléfono) |
-| Encuestas | sí (12 opciones, c) | sí | sí | — | — | **—** |
+| Encuestas | sí (12 opciones, c) | sí | sí | — | — | **sí (04-12)** |
 | Programar envío | beta | sí (+ «cuando esté en línea») | — | — | — | **—** |
 | Traducción | parcial | sí (chat entero con Premium) | — | — | — | **—** |
 | Búsqueda | todo el historial | global y con filtros | todo | ? | ? | **solo lo que está pintado en pantalla** |
@@ -79,7 +79,7 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 |---|---|---|---|---|
 | Duración | 24 h | 6–48 h | 24 h | 24 h, hasta 10 activos |
 | Tipos | texto, foto, vídeo, voz, música | foto, vídeo | foto, vídeo, texto | texto 280, foto, vídeo, audio 60 s, enlace (hasta 5 MB) |
-| Quién lo ve | listas («todos excepto», «solo») | listas, amigos cercanos | listas | **todos los contactos menos bloqueados (sin listas)** |
+| Quién lo ve | listas («todos excepto», «solo») | listas, amigos cercanos | listas | **«todos excepto» / «solo» (04-12)** |
 | Me gusta / comentarios | reacción | reacciones | respuestas | me gusta + comentarios (solo los ve el dueño) |
 | Sin internet | — | — | — | **sí (Bluetooth, Wi-Fi, saltos)** |
 

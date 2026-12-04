@@ -4,7 +4,7 @@
 
 Decisión del dueño (28-11): arreglar las conexiones **una a la vez** hasta que cada una sea sólida (Bluetooth → Wi-Fi Direct →
 internet → Wi-Fi local) y **solo al final** el cambio entre caminos (enrutado). No se borra todo: se conserva lo que funciona y se quita
-lo que sobra. Este documento es la parte del Bluetooth. Base: `docs/AUDITORIA_CONEXIONES_28-11.md` (§5 y §7), lectura del código de
+lo que sobra. Este documento es la parte del Bluetooth. Base: `docs/historial/AUDITORIA_CONEXIONES_28-11.md` (§5 y §7), lectura del código de
 hoy (rama NEXOCHAT, build 3166) y los diagnósticos reales de `nexo-private/diagnosticos/diagnosticos.json`.
 
 Marcas: **[confirmado]** = leído en el código; **[probable]** = deducido leyendo, falta reproducirlo en `tests/sim`;
