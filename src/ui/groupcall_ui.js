@@ -13,7 +13,7 @@ import { _getCurrentContactId, _normId } from './chat_format.js';
 import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdButton, replyButton, dropHandedOffScreen } from './calls_ui.js';
 import { callToast } from './call_join_ui.js';
 import { stageWanted, renderStage, clearStage, stageCss } from './gcall_stage.js';
-import { registerCallBar, minimizeCall, canMinimize } from './call_bar.js';
+import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
 import { closeCallReply } from './call_reply.js';
 import { personAvatar } from './person_avatar.js';
 
@@ -110,7 +110,8 @@ var _gcSpeaker = true, _gcAudioFor = null;
 function _gAudioMode(on) {
   // #220: al colgar la de grupo, si sigue una 1-a-1, el teléfono sigue en modo llamada
   if (!on) { var bo = window.bleInterface; if (bo && ((bo.calls && bo.calls.call) || (bo.calls2 && bo.calls2.call))) return; }
-  try { var pl = _plugin(); if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _gcSpeaker }).then(function() { if (!on) callEndedBg(window.bleInterface); }).catch(function() {}); } catch (e) {} // 3318
+  var inf = on ? callInfo('g') : null, gs0 = on && _gcall() && _gcall().state ? _gcall().state() : null; // 03-12: para el aviso «En llamada» fuera de la app
+  try { var pl = _plugin(); if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _gcSpeaker, who: (inf && inf.name) || '', since: (inf && inf.since) || 0, video: !!(gs0 && gs0.video), group: true }).then(function() { if (!on) callEndedBg(window.bleInterface); }).catch(function() {}); } catch (e) {} // 3318
 }
 
 // 3216 («Unir», dueño 17-11: «A y B ven al momento quién entró»): «B se unió a la llamada» cuando alguien entra a una llamada en la

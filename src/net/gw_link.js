@@ -575,6 +575,14 @@ export class GwLink {
     return true;
   }
 
+  // 03-12 (AREAS 🔴3; diags vivo + S24 11:48–12:01): ¿le presto internet a nx por un enlace Bluetooth (no Wi-Fi Direct)? Entonces SU
+  // internet pasa por ESE Bluetooth: «internet» con él no es otro camino (ida al relé y vuelta por el mismo enlace).
+  servingBt(nx) {
+    var on = false;
+    this.sess.forEach(function(s) { if (s.from === nx && s.open && !s.wd && !/^wd:/i.test(String(s.dev || ''))) on = true; });
+    return on;
+  }
+
   // Para el diagnóstico y la interfaz
   summary() {
     var out = [];

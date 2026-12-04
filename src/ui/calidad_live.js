@@ -206,6 +206,23 @@ CalidadLive.prototype.miEst = function() {
   if (bat && bat.level >= 0 && bat.level <= 1) { e.b = bat.level < 0.15 && !bat.charging ? 1 : 0; e.z = bat.charging ? 1 : 0; if (e.b) e.g = 0; } // P1b
   return e;
 };
+// P3 (COORDINACION_CAMINOS §5, 03-12): la regla común con los «est» de los dos. Pura (prueba calidad.js Q13). mio/suyo = est o null
+// (null = «no sé»: no cambia nada). o = { netOk: hay internet con él, enlace: ya hay Bluetooth listo con él, grande: transferencia }.
+//  · él LLENO (enlaces usados = tope; el tope es 6 en todos, LinkConf.CAP_LINKS, aunque su foto no lo diga) y SIN enlace conmigo → no se le
+//    pide uno nuevo si hay internet (él tendría que soltar a otro); sin internet SÍ (Bluetooth es la emergencia: puente o turno).
+//  · batería baja (< 15 % sin cargar) de cualquiera de los dos → no se monta Wi-Fi Direct si internet lo lleva (el grupo enciende otra
+//    radio); con solo Bluetooth, sí (llega antes y la radio trabaja menos tiempo: el mensaje manda sobre el ahorro).
+// PORQUÉ: el dueño 20-11 «NEXO = todos los caminos»: ninguna regla cierra un camino; solo elige entre los que hay.
+export var EST_CAP = 6;
+export function estLleno(e) { return !!e && e.l >= (e.L || EST_CAP); }
+export function reglaP3(mio, suyo, o) {
+  o = o || {};
+  var r = { pedirBt: true, wd: true, por: [] };
+  if (estLleno(suyo) && !o.enlace && o.netOk) { r.pedirBt = false; r.por.push('él lleno'); }
+  var baja = (mio && mio.b === 1) || (suyo && suyo.b === 1);
+  if (baja && o.netOk) { r.wd = false; r.por.push('batería baja ' + (mio && mio.b === 1 ? 'aquí' : 'en él')); }
+  return r;
+}
 // Pura (prueba calidad.js): ¿es un «est» bien formado? → el est limpio o null. Fuera de rango o raro se tira entero.
 export function estValido(e, now) {
   if (!e || typeof e !== 'object' || e.v !== 1 || ['w', 'd', 'p', '-'].indexOf(e.i) < 0) return null;

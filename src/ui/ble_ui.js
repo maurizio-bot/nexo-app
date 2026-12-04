@@ -757,6 +757,7 @@ export const BLE_UI_METHODS = {
       meta.innerHTML = metaHtml;
       row.appendChild(meta);
       attachRowSwipe(row, uuid); // dueño 01-12: de izquierda a derecha = quitar de la lista hasta el próximo mensaje
+      if (contact.isGroup && typeof window.__nexoMarkCcRow === 'function') { try { window.__nexoMarkCcRow(row, uuid); } catch (e) {} } // 03-12 (dueño): el grupo en modo concierto, en ámbar
       markMutedRow(row, uuid); // 3219: altavoz tachado junto al nombre y el número en gris si está silenciado
       var menuBtn = document.createElement('button');
       menuBtn.className = 'ble-btn-menu';

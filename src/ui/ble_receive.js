@@ -48,7 +48,7 @@ export const BLE_RECEIVE_METHODS = {
     // ble_ack.hasActiveTransfer; la vida del enlace, el tope y los repetidos son del nativo: fase 2 de Bluetooth)
     if (data && data.deviceId && !/^(lan|net)/i.test(data.deviceId) && self._heardAt) self._heardAt.set(data.deviceId, Date.now());
     // #dueño 04-11: recibir algo por un enlace BT es prueba de que está vivo → se quita el cooldown de «muerto» (vuelve a elegible)
-    if (data && data.deviceId && !/^(lan|net)/i.test(data.deviceId) && typeof self._clearBleDead === 'function') self._clearBleDead(data.deviceId);
+    if (data && data.deviceId && !/^(lan|net)/i.test(data.deviceId) && typeof self._clearBleDeadOnRecv === 'function') self._clearBleDeadOnRecv(data.deviceId);
     // Ronda 2753: trozo binario (el nativo trae la cabecera y los datos en base64): se rehace el trozo JSON de siempre
     if (data && typeof data.bin === 'string') {
       var bh = String(data.content || '');

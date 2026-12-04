@@ -14,6 +14,10 @@ import { btFalla } from './bt_fallos.js';
 // enlace se considera muerto este rato y NO se elige para enviar → el resolvedor cae a internet/Wi-Fi («internet antes
 // que un Bluetooth muerto»). Vuelve a estar disponible al expirar o al recibir algo por él (prueba de vida).
 var BLE_DEAD_TTL_MS = 20000;
+// 03-12 (diag. S24 14:36, enlace BT a medias con el S23: mis escrituras se soltaban pero las suyas llegaban): cada mensaje que me llegaba
+// borraba la marca de «muerto» y volvía a elegir ese Bluetooth sin comprobarlo (vaivén ble→net→ble cada ~20 s). Con la 2.ª soltada en
+// < 3 min, recibir ya no basta (lo que falla es MI escritura) y la espera crece 20 → 60 → 180 s; solo un enlace NUEVO la borra.
+var BLE_DEAD_STRIKE_MS = 180000, BLE_DEAD_TTL_MAX_MS = 180000;
 
 export const BLE_LINK_METHODS = {
   _lanUp(nexoId) {
@@ -75,29 +79,42 @@ export const BLE_LINK_METHODS = {
   _markBleDead(mac) {
     var self = this, nd = _normMac(mac);
     if (!nd || !this._bleDeadUntil) return;
-    var until = Date.now() + BLE_DEAD_TTL_MS;
+    var now = Date.now();
+    if (!this._bleDeadStrikes) this._bleDeadStrikes = new Map();
+    var st0 = this._bleDeadStrikes.get(nd), n = st0 && now - st0.at < BLE_DEAD_STRIKE_MS ? st0.n + 1 : 1;
+    var ttl = Math.min(BLE_DEAD_TTL_MAX_MS, BLE_DEAD_TTL_MS * Math.pow(3, n - 1));
+    var until = now + ttl;
     this._bleDeadUntil.set(nd, until);
     var nx = _normId(this._macToNexoId.get(nd));
+    this._bleDeadStrikes.set(nd, { n: n, at: now });
     if (!nx) return;
     try { btFalla(this, nx, 'escritura_soltada'); } catch (e) {} // M9b: SIN_AVANCE
     // 24-11 (diagnóstico S24 07:38, puente con Roberto): el enlace por el que un vecino me PRESTA su internet no se da por muerto por una
     // escritura soltada en la ráfaga del arranque (saludos y suscripciones): era mi único camino a internet; al marcarlo muerto el desempate
     // cerraba sus dos enlaces y se reconectaba 3 veces en 10 min. El puente reintenta lo suyo en orden (gw_link _txPump).
-    try { if (this.net && this.net.gw && this.net.gw.isBridge(nx)) { this._bleDeadUntil.delete(nd); console.log('[BLEInterface] BT de ' + nx + ' soltó un mensaje, pero es mi puente a internet: no lo doy por muerto'); return; } } catch (e) {}
+    try { if (this.net && this.net.gw && this.net.gw.isBridge(nx)) { this._bleDeadUntil.delete(nd); this._bleDeadStrikes.delete(nd); console.log('[BLEInterface] BT de ' + nx + ' soltó un mensaje, pero es mi puente a internet: no lo doy por muerto'); return; } } catch (e) {}
     // Android usa VARIAS direcciones BT para el mismo NEXO (anunciar vs conectar); con MTU 23 suelen estar todas igual de
     // mal. Marco muertas TODAS las de este contacto → el resolvedor cae a internet de una, sin ir dirección por dirección.
     this._deviceStates.forEach(function (st, key) {
       if (/^(lan|net)nx/.test(key)) return;
-      if (_normId(self._macToNexoId.get(key)) === nx) self._bleDeadUntil.set(key, until);
+      if (_normId(self._macToNexoId.get(key)) === nx) { self._bleDeadUntil.set(key, until); self._bleDeadStrikes.set(key, { n: n, at: now }); }
     });
     var next = this._resolveDeviceIdForNexoId(nx); // ya saltea el BT muerto (cooldown) → internet/Wi-Fi si hay
     if (next && _vNx(next)) {
-      console.warn('[BLEInterface] BT de ' + nx + ' soltó un mensaje (muerto): re-ruteo a ' + next + ' (lo salto ' + Math.round(BLE_DEAD_TTL_MS / 1000) + ' s)');
+      console.warn('[BLEInterface] BT de ' + nx + ' soltó un mensaje (muerto): re-ruteo a ' + next + ' (lo salto ' + Math.round(ttl / 1000) + ' s' + (n > 1 ? ', soltada n.º ' + n : '') + ')');
       if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(nd, next);
       if (typeof this._resendPendingMessages === 'function') this._resendPendingMessages(nx);
     }
   },
-  _clearBleDead(mac) { var nd = _normMac(mac); if (nd && this._bleDeadUntil) this._bleDeadUntil.delete(nd); },
+  // Enlace nuevo listo (o prueba explícita): borra la marca y la racha.
+  _clearBleDead(mac) { var nd = _normMac(mac); if (nd && this._bleDeadUntil) this._bleDeadUntil.delete(nd); if (nd && this._bleDeadStrikes) this._bleDeadStrikes.delete(nd); },
+  // Me llegó algo por ese enlace: prueba de vida solo si soltó UNA vez; con racha (2.ª soltada en < 3 min) lo que falla es mi escritura.
+  _clearBleDeadOnRecv(mac) {
+    var nd = _normMac(mac); if (!nd || !this._bleDeadUntil) return;
+    var st = this._bleDeadStrikes && this._bleDeadStrikes.get(nd);
+    if (st && st.n >= 2 && Date.now() - st.at < BLE_DEAD_STRIKE_MS) return;
+    this._bleDeadUntil.delete(nd);
+  },
   // Lentitud en Bluetooth (#dueño 07-11): ¿este enlace está marcado muerto/atascado AHORA (el nativo soltó un mensaje por él)?
   // Lo usa Fénix para NO mandar respaldos por un Bluetooth atascado (congestiona la radio y retrasa los chats del usuario).
   _bleCongested(deviceId) { var nd = _normMac(deviceId); return !!(nd && this._bleDeadUntil && (this._bleDeadUntil.get(nd) || 0) > Date.now()); },

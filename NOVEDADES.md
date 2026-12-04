@@ -22,16 +22,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Llamada fuera de la app: aviso arriba con el nombre, el tiempo y «Colgar».
+- Modo concierto: barra arriba que te recuerda que está activo, y el grupo se ve en ámbar en tus chats.
+- En el aviso de un chat se leen los últimos mensajes (hasta 10), no solo el primero.
+- Llamada y modo concierto a la vez: las dos barras, una debajo de la otra.
+- Si un teléfono te presta internet por Bluetooth, ya no se toma como otro camino.
+- Bluetooth a medias: ya no va y viene entre Bluetooth e internet.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3213 (03-12-2026)
 - Nuevo ícono con fondo blanco.
 - Sin botones «X»: todas las pantallas se cierran con el gesto de atrás.
 - Modo sol: los colores del modo concierto se entienden al sol y los botones se distinguen.
 - Si un teléfono te presta internet y cambia de red, ya no te quedas sin conexión.
 - Editar fotos: texto que se agranda, achica e inclina con dos dedos y se acomoda solo; stickers y música (la foto va como video corto). También en los estados.
 - Arreglos y mejoras de conexión por Bluetooth.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3212 (03-12-2026)
 - Arreglado: un mensaje recibido con la app cerrada podía perderse si el teléfono cerraba NEXO antes de abrirla.

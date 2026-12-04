@@ -13,6 +13,7 @@ object NativeText {
     private val T: Map<String, Array<String>> = mapOf(
         //                       es                                  it                                      en                                   pt                                        fr
         "msg_new" to arrayOf("Mensaje nuevo", "Nuovo messaggio", "New message", "Nova mensagem", "Nouveau message"),
+        "me" to arrayOf("Tú", "Tu", "You", "Você", "Toi"),
         "msg_new_n" to arrayOf("{n} mensajes nuevos", "{n} nuovi messaggi", "{n} new messages", "{n} novas mensagens", "{n} nouveaux messages"),
         "msg_photo" to arrayOf("📷 Foto", "📷 Foto", "📷 Photo", "📷 Foto", "📷 Photo"),
         "msg_video" to arrayOf("🎥 Vídeo", "🎥 Video", "🎥 Video", "🎥 Vídeo", "🎥 Vidéo"),
@@ -23,6 +24,11 @@ object NativeText {
         "vcall_in_nexo" to arrayOf("Videollamada entrante · Nexbeat", "Videochiamata in arrivo · Nexbeat", "Incoming video call · Nexbeat", "Videochamada recebida · Nexbeat", "Appel vidéo entrant · Nexbeat"),
         "call_answer" to arrayOf("Contestar", "Rispondi", "Answer", "Atender", "Répondre"),
         "call_decline" to arrayOf("Rechazar", "Rifiuta", "Decline", "Recusar", "Refuser"),
+        // 03-12 (dueño): el aviso de la llamada EN CURSO fuera de la app (con quién y cuánto lleva) y su botón
+        "call_live" to arrayOf("En llamada · Nexbeat", "In chiamata · Nexbeat", "On a call · Nexbeat", "Em chamada · Nexbeat", "En appel · Nexbeat"),
+        "vcall_live" to arrayOf("En videollamada · Nexbeat", "In videochiamata · Nexbeat", "On a video call · Nexbeat", "Em videochamada · Nexbeat", "En appel vidéo · Nexbeat"),
+        "call_hangup" to arrayOf("Colgar", "Riaggancia", "Hang up", "Desligar", "Raccrocher"),
+        "ch_call_live" to arrayOf("Llamada en curso", "Chiamata in corso", "Ongoing call", "Chamada em curso", "Appel en cours"),
         "fcm_maybe" to arrayOf("Puede haber mensajes nuevos: abre Nexbeat", "Potrebbero esserci nuovi messaggi: apri Nexbeat", "There may be new messages: open Nexbeat", "Pode haver novas mensagens: abra o Nexbeat", "Vous avez peut-être de nouveaux messages : ouvrez Nexbeat"),
         "upd_title" to arrayOf("Hay una versión nueva de Nexbeat ({b})", "C'è una nuova versione di Nexbeat ({b})", "A new version of Nexbeat is available ({b})", "Há uma nova versão do Nexbeat ({b})", "Une nouvelle version de Nexbeat est disponible ({b})"),
         "upd_text" to arrayOf("Toca «Actualizar» para instalarla{mb}", "Tocca «Aggiorna» per installarla{mb}", "Tap «Update» to install it{mb}", "Toque em «Atualizar» para instalá-la{mb}", "Touchez «Mettre à jour» pour l'installer{mb}"),

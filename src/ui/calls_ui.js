@@ -20,7 +20,7 @@ import { vaultAppendMessage, vaultFindContactByNexoId } from '../vault/vault_man
 import { t } from './i18n.js';
 import { isBlocked } from './bloqueo.js';
 import { openCallReply, closeCallReply } from './call_reply.js';
-import { registerCallBar, minimizeCall, canMinimize } from './call_bar.js';
+import { registerCallBar, minimizeCall, canMinimize, callInfo } from './call_bar.js';
 import { initCallPip, miniOpen } from './call_pip.js';
 import { bindCallGestures, peerTransform, zoomReset } from './call_gestos.js';
 import { mergeCheck, mergeCalls } from './call_merge.js';
@@ -104,7 +104,9 @@ function _audioMode(on) {
   try {
     var pl = _plugin();
     var cst = on && _calls() ? _calls().state() : null; // 03-12: «ear» = voz (no vídeo): con el altavoz, al oído pasa solo al auricular
-    if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _speaker, ear: !!on && !(cst && cst.video) }).then(function(r) {
+    // 03-12 (dueño): con quién y desde cuándo, para el aviso «En llamada» con su tiempo fuera de la app (Kotlin callNotif)
+    var inf = on ? callInfo('1') : null;
+    if (pl && typeof pl.callAudio === 'function') pl.callAudio({ on: !!on, speaker: !!on && _speaker, ear: !!on && !(cst && cst.video), who: (inf && inf.name) || '', since: (inf && inf.since) || 0, video: !!(cst && cst.video) }).then(function(r) {
       if (!on) callEndedBg(_bi()); // 3318
       // Ronda 2761: al diagnóstico por dónde sale el sonido y con qué volumen (el audio de la llamada sale como multimedia);
       // ronda 2770: si el micrófono sigue con la pantalla bloqueada u otra app (servicio de micrófono del nativo) y si

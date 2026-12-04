@@ -23,6 +23,7 @@ import { e2eEncryptText, e2eDecryptText, e2eMyPublicKey } from '../vault/e2e_cry
 import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { t } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
+import { reglaP3 } from './calidad_live.js'; // P3: batería baja → internet antes que montar Wi-Fi Direct
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
 // 3023 (dueño 12-11: «quiero que entre en automático si hay Bluetooth y el Wi-Fi de los dos activo»): desde ~100 KB en base64
@@ -369,6 +370,10 @@ export class WifiDirect {
     if (!this.peers.has(nx) || this._cooling(nx) || this._peerOff(nx) || (this.status && this.status.wifiOn === false)) return null;
     var dev = (this.ble && typeof this.ble._bleReadyFor === 'function') ? this.ble._bleReadyFor(nx) : null;
     if (!dev || !this._directReady(dev)) return null;
+    try { // P3 (03-12): batería baja aquí o en él, e internet lo lleva → no se monta el grupo
+      var cal = this.ble && this.ble.calidad, rg = cal ? reglaP3(cal.miEst(), cal.estDe(nx), { netOk: true, enlace: true, grande: true }) : null;
+      if (rg && !rg.wd) { console.log('[WIFI-DIRECT] ' + nx + ': ' + rg.por.join(', ') + ' → por internet'); _noteWd('no', { why: rg.por.join(', ') }); return null; } // i18n-ok: registro
+    } catch (eP3) {}
     var kbps = null;
     try { kbps = (typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function') ? window.NEXO_recentSpeed('internet', 'out') : null; } catch (e) {}
     var p = wdPlan(bytes, kbps, _wdSetupS());

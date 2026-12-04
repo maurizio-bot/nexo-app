@@ -38,6 +38,8 @@ function _css() {
 }
 
 export function registerCallBar(kind, prov) { _prov[kind] = prov; }
+// 03-12 (dueño: fuera de la app no se veía con quién ni cuánto): con quién y desde cuándo, para el aviso de llamada del teléfono
+export function callInfo(kind) { var p = _prov[kind]; try { return p && p.info ? p.info() : null; } catch (e) { return null; } }
 
 function _screenOf(kind) { var p = _prov[kind]; return p && p.el ? p.el() : null; }
 // La pantalla de llamada que se ve ahora y se puede minimizar (con dos llamadas a la vez, ninguna)

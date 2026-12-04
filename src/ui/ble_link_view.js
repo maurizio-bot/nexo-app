@@ -33,7 +33,7 @@ import { baseCut } from './ble_base.js';
 import { t } from './i18n.js';
 import { diagPeerBuild } from './diag_state.js'; // 02-12: versión del otro en los cortes
 import { btFalla } from './bt_fallos.js';
-import { estTxt } from './calidad_live.js'; // P1: estado del otro en los cortes
+import { estTxt, reglaP3 } from './calidad_live.js'; // P1: estado del otro en los cortes; P3: la regla común
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
@@ -376,6 +376,18 @@ export var BLE_LINK_VIEW_METHODS = {
       var dev = null, busy = nx === callNx;
       if (!busy) { try { dev = self._bleReadyFor(nx); busy = !!dev && !!self._hasActiveFileTransfer(dev); } catch (e1) {} }
       var pending = !busy && self._linkPending(nx);
+      // P3 (03-12): él está lleno (6 enlaces) y no tiene uno conmigo: con internet entre los dos no se le pide otro (lo haría soltar a
+      // alguien); sin internet, sí. Lo pedido a mano o lo ocupado no se toca.
+      if (!busy && !dev && !self._linkManualAt.get(nx)) {
+        try {
+          var cal = self.calidad, su = cal && typeof cal.estDe === 'function' ? cal.estDe(nx) : null;
+          if (su && !reglaP3(null, su, { netOk: !!(self.net && self.net.canReach(nx)), enlace: false }).pedirBt) {
+            if (!self._p3Lleno || !self._p3Lleno[nx]) { (self._p3Lleno = self._p3Lleno || {})[nx] = 1; console.log('[CALIDAD] ' + nx + ' está lleno (' + su.l + ' enlaces BT) y hay internet: no le pido enlace Bluetooth nuevo'); }
+            return;
+          }
+          if (self._p3Lleno) delete self._p3Lleno[nx];
+        } catch (eP3) {}
+      }
       if (busy) out.push(self._linkWantOf(nx, LINK_PRIO.OCUPADO, 'ocupado'));
       else if (pending) out.push(self._linkWantOf(nx, LINK_PRIO.PENDIENTE, 'pendientes'));
       else if (self._linkPrepUntil && (self._linkPrepUntil.get(nx) || 0) > now) out.push(self._linkWantOf(nx, LINK_PRIO.PENDIENTE, 'preparar'));

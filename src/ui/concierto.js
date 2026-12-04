@@ -393,7 +393,7 @@ function _tick() {
 
 export function installConcierto() {
   if (typeof window === 'undefined' || window.__nexoCC) return;
-  window.__nexoCC = { tick: _tick, sought: ccSoughtBy, seeking: function() { return Array.from(_seeking.keys()); }, native: ccNativeModes }; // gancho de pruebas
+  window.__nexoCC = { tick: _tick, sought: ccSoughtBy, seeking: function() { return Array.from(_seeking.keys()); }, native: ccNativeModes, start: ccStart }; // gancho de pruebas
   window.__nexoCCDiag = function() {
     var now = Date.now(), gs = ccGroups(now) || [], sb = ccSoughtBy();
     var sk = 0; _seeking.forEach(function(s) { if (s.until > now) sk++; });

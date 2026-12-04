@@ -4,6 +4,7 @@
 //       internet, el Bluetooth vivo (la emergencia).
 //   (2) cuando el nativo suelta un mensaje (_markBleDead, lo que dispara 'onWriteDropped'), ese BT se marca muerto y el
 //       resolvedor SALTA a internet (net:) — no se queda pegado al Bluetooth muerto.
+//   (6) con la 2.ª soltada en < 3 min, recibir ya no la borra y la espera crece; un enlace nuevo sí (diag. S24 14:36).
 //   (3) recibir algo por ese BT (prueba de vida, _clearBleDead) lo vuelve a habilitar → sin internet, el resolvedor vuelve al
 //       Bluetooth.
 // Uso: node deadbt.js <dir_build>
@@ -101,8 +102,25 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
   bi._notifyPeerReady(btMac, idB.toUpperCase());
   r.enlace_nuevo_borra_muerto = bi._bleCongested(btMac) === false;
 
+  // (6) 03-12 (diag. S24 14:36, enlace a medias): 2.ª soltada en < 3 min → recibir algo por ese enlace ya NO borra la marca (lo que
+  //     falla es MI escritura) y la espera crece (20 → 60 s); un enlace nuevo sí la borra y reinicia la racha.
+  bi._clearBleDead(btMac); // racha limpia
+  bi._markBleDead(btMac);
+  var u1 = bi._bleDeadUntil.get(btMac.toLowerCase()) || bi._bleDeadUntil.get(btMac) || 0;
+  await bi._prePayload({ deviceId: btMac, content: 'x' });
+  r.primera_soltada_recibir_borra = bi._bleCongested(btMac) === false;
+  bi._markBleDead(btMac);
+  var u2 = Math.max(...Array.from(bi._bleDeadUntil.values()));
+  await bi._prePayload({ deviceId: btMac, content: 'x' });
+  r.racha_recibir_no_borra = bi._bleCongested(btMac) === true;
+  r.racha_espera_crece = u2 - Date.now() > 40000 && u1 - Date.now() < 25000;
+  bi._notifiedPeers.clear();
+  bi._notifyPeerReady(btMac, idB.toUpperCase());
+  bi._markBleDead(btMac);
+  r.enlace_nuevo_reinicia_racha = (Math.max(...Array.from(bi._bleDeadUntil.values())) - Date.now()) < 25000;
+
   r.errores = logs.filter((l) => /TypeError|undefined is not|is not a function/.test(l) && /error/.test(l)).slice(0, 4);
-  const ok = r.emparejados && r.con_internet_elige_internet && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.errores.length === 0;
+  const ok = r.emparejados && r.con_internet_elige_internet && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.primera_soltada_recibir_borra && r.racha_recibir_no_borra && r.racha_espera_crece && r.enlace_nuevo_reinicia_racha && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DEADBT ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_deadbt.txt'), logs.join('\n'));

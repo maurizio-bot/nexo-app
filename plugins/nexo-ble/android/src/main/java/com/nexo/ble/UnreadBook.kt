@@ -15,7 +15,11 @@ class UnreadBook(private val maxSeen: Int = 3000) {
         val ids = LinkedHashSet<String>()
         var last = ""
         val count get() = base + ids.size
+        // 03-12 (dueño: «solo aparece el primer mensaje; que se vean los que llegan, hasta unos 10»): los últimos textos, en orden
+        val recent = LinkedHashMap<String, Pair<Long, String>>() // msgId → (hora, texto)
+        fun lines(): List<Pair<Long, String>> = recent.values.toList()
     }
+    companion object { const val MAX_LINES = 10 }
     private val chats = HashMap<String, Chat>()
     private val seen = object : LinkedHashMap<String, Boolean>(256, 0.75f, false) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?) = size > maxSeen
@@ -34,6 +38,8 @@ class UnreadBook(private val maxSeen: Int = 3000) {
         if (name.isNotBlank()) c.name = name
         c.ids.add(msgId)
         c.last = text
+        c.recent[msgId] = Pair(System.currentTimeMillis(), text)
+        while (c.recent.size > MAX_LINES) c.recent.remove(c.recent.keys.first())
         msgChat[msgId] = id
         return true
     }
@@ -46,8 +52,9 @@ class UnreadBook(private val maxSeen: Int = 3000) {
         val id = chatId.lowercase()
         if (text.isBlank() || msgChat[msgId] != id) return false
         val c = chats[id] ?: return false
-        if (!c.ids.contains(msgId) || c.last == text) return false
-        c.last = text
+        if (!c.ids.contains(msgId) || c.recent[msgId]?.second == text) return false
+        c.recent[msgId]?.let { c.recent[msgId] = Pair(it.first, text) }
+        if (c.ids.lastOrNull() == msgId) c.last = text
         return true
     }
 
@@ -58,6 +65,8 @@ class UnreadBook(private val maxSeen: Int = 3000) {
         if (prev == id) return emptyList()
         val c = chats[prev] ?: return emptyList()
         if (!c.ids.remove(msgId)) return emptyList()
+        c.recent.remove(msgId)
+        if (c.recent.isNotEmpty()) c.last = c.recent.values.last().second
         if (c.count <= 0) chats.remove(prev)
         return listOf(prev)
     }
@@ -72,7 +81,10 @@ class UnreadBook(private val maxSeen: Int = 3000) {
             val (id, c) = it.next()
             val k = counts[id] ?: 0
             if (k <= 0) { it.remove(); remove.add(id) }
-            else if (k != c.count || c.ids.isNotEmpty()) { c.base = k; c.ids.clear(); update.add(id) }
+            else if (k != c.count || c.ids.isNotEmpty()) {
+                c.base = k; c.ids.clear(); update.add(id)
+                while (c.recent.size > k) c.recent.remove(c.recent.keys.first()) // los ya leídos (los más viejos) salen del aviso
+            }
         }
         return Pair(remove, update)
     }
