@@ -28,6 +28,7 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   M10d reanudar L2CAP, M4c calidad nativa dormida, M10c texto largo entero); (3) Wi-Fi Direct chico y mediano; (4) internet; (5) Wi-Fi
   Aware; (6) «modo switcheo»: UN solo sitio decide y mueve el cambio de camino (M11c, `elegir()`), robusto, nada repartido.
   Avance (marcar aquí al cerrar cada parte):
+  · ✅ btcopias inestable: tope de la espera del acuse BT 8→15 s (`ble_ack_bt._btAckWait`); 5/5 verde (antes ~½ roja); btsinack, textdead, colabt, cola3033, btemerg verdes.
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.
