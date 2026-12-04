@@ -57,3 +57,44 @@ el registro, versión) y el resumen diario (solo contadores). **Nunca el conteni
 `src/ui/diag_channel.js` (app) · `src/ui/diag_state.js` (ESTADO, línea de tiempo, compactación; 3020) · `src/ui/autodiag.js` (síntomas,
 límites, emparejado) · `tools/diag_keygen.cjs` · `tools/diag_reader.cjs` · `tools/diag_analyze.cjs` (3020) · pruebas `tests/sim/diagchannel.js`,
 `tests/sim/diagplus.js`, `tests/sim/diaganalyze.js`.
+
+## 2. Diagnóstico v2 — DISEÑO (04-12; se construye junto con el mando único, 06-12)
+**Para quién y para qué (dueño 04-12):** el diagnóstico es SOLO para Claude (el dueño no lo lee): datos para hallar la causa raíz con
+los menos tokens posibles; nada «para el dueño». Su contenido se decide por «¿qué estamos resolviendo ahora?» y se rehace al cambiar de
+etapa. Hoy: conexiones, envíos, escáner, cambio de red/camino, cambio de servidor, sincronización y diálogo entre los dos teléfonos.
+**Por qué con el mando único y no antes:** el mando único (`elegir()`) será el ÚNICO sitio que decide y mueve el cambio de camino y de
+servidor; los eventos deben salir de ahí. Hecho antes sobre el código repartido, se rehace el domingo.
+
+### 2.1 Formato
+- Una línea por evento, campos fijos y cortos: `HH:MM:SS.mmm TIPO ctc=…xxxx cam=BT|WL|WD|NET|JUMP|GW srv=… <campos> causa=…`
+  (hora de México, contacto con 4 últimos del NEXO ID). Sin texto libre: el código del evento dice qué pasó.
+- Contexto UNA vez al inicio (no repetido): build, teléfono/Android, ajustes que estorban (batería, Doze, permisos, avisos), red
+  (Wi-Fi/datos, señal en dBm), servidores/relés configurados.
+- Ventana por EVENTOS, no por 30 min: con líneas cortas cabe más tiempo. Registro crudo SOLO ±N líneas alrededor de cada anomalía
+  (para la falla que nadie previó y aún no tiene evento).
+
+### 2.2 Qué eventos
+| Zona | Evento | Campos clave |
+|---|---|---|
+| Enlace | `ENL+` / `ENL-` | camino, contacto, causa de caída, duración que estuvo arriba |
+| Calidad | `CAL` (solo al cambiar de rango) | rango bueno/intermedio/malo, RTT, pérdida, señal |
+| Escáner | `SCAN` inicio/fin | modo, duración, hallados (contacto + RSSI), por qué arrancó/paró |
+| Cambio de camino | `CAMB` | de→a, causa medida, quién lo pidió (yo/él), hueco sin camino (ms), mensajes en vuelo |
+| Cambio de servidor | `SRV` | de→a, causa (caída, lento, rechazo), tiempo hasta reconectar |
+| Mensaje | `MSG` | id corto, camino, intento n, confirmación sí/no, ms hasta confirmar |
+| Diálogo | `DLG>` / `DLG<` | tipo (estado, aviso de intermedio, propuesta, acepto/rechazo, listo, cambio hecho), camino/servidor anunciado, id de la ronda |
+| Sincronización | `SYNC` | al reconectar: qué dice tener cada uno (último enviado/recibido por id), diferencias, qué se reenvió, duplicados descartados, ms hasta cuadrar |
+| Anomalía | `ANOM` | marcada por la app sola (ver 2.3), con su ventana de crudo |
+
+### 2.3 Anomalías que la app marca sola
+Mensaje sin confirmación > X con camino arriba · duplicado recibido · hueco sin ningún camino > X · enlace que sube y baja (bucle) ·
+ronda de diálogo sin respuesta o con respuestas cruzadas (los dos proponen a la vez) · los dos teléfonos creen estar en caminos/servidores
+distintos · sincronización que no cuadra (faltan ids tras cuadrar) · escáner que no arranca o no encuentra a un contacto con enlace previo.
+
+### 2.4 Cómo se evalúa si funciona (lo que Claude mira)
+- **Diálogo:** cada ronda tiene id; en el emparejado se cruzan `DLG>` de uno con `DLG<` del otro: ¿llegó?, ¿cuánto tardó?, ¿acabaron los
+  dos en el mismo camino/servidor? Una ronda sin cierre = falla del protocolo, no de la red.
+- **Sincronización:** el `SYNC` de ambos debe coincidir (lo que A cree que B tiene = lo que B dice tener). Si no coincide, ahí está la causa.
+- **Cambio de camino:** hueco y mensajes en vuelo: ¿se perdió o duplicó alguno en el cambio?
+- **Analizador (`tools/diag_analyze.cjs`):** se amplía para cruzar los dos diagnósticos del emparejado por id de ronda y de mensaje y
+  dar primero las anomalías; el crudo solo se abre si el analizador no basta.
