@@ -17,6 +17,8 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         const val FIRST_MS = 3_000L         // el primero, a los 3 s de haber algo que buscar (la app aún puede estar despierta)
         const val SEEN_FRESH_MS = 60_000L   // un anuncio de hace más de 1 min ya no dice que esté cerca
         const val RETRY_MAC_MS = 30_000L    // no se insiste en la misma dirección antes de 30 s
+        const val STRIKE_RESET_MS = 600_000L // M4c: una racha de hace > 10 min ya no cuenta
+        const val RSSI_MALO = -92            // M4c: el «malo» del rango ble de la app (src/core/ruta/calidad.js)
         const val MAX_CLIENT_LINKS = 7      // Android atiende ~7 enlaces: no se abre otro por encima de eso
         /** Espera entre escaneos: 20 s, 40 s, 80 s, 160 s y luego cada 5 min (n = escaneos ya hechos para lo que se busca ahora). */
         fun gapMs(n: Int): Long = minOf(300_000L, 20_000L * (1L shl minOf(maxOf(n - 1, 0), 4)))
@@ -42,6 +44,33 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
     private var scans = 0
     private var nextAt = 0L
     private val tried = HashMap<String, Long>()
+
+    // ---- M4c (03-12; CALIDAD_CAMINOS «calidad con la app dormida»): espaciar los reintentos a un Bluetooth MALO sin la app ----
+    // Gemelo del rango `ble` de la app (src/core/ruta/calidad.js: rssiMalo −92) y de la racha de `ble_links` (20→60→180 s): con la app
+    // dormida el servicio volvía a esa dirección cada 30 s aunque el enlace no llegara a abrirse o muriera (prueba de vida, M5b):
+    // conexiones fallidas seguidas que gastan batería y el cupo de Android. Ahora: cada enlace que falla o muere suma una racha (60 s,
+    // 3 min, 5 min); una señal mala vista en el escaneo pide al menos 60 s; un enlace que de verdad habla la borra.
+    private class Racha(var n: Int, var at: Long)
+    private val rachas = HashMap<String, Racha>()
+    private val rssi = HashMap<String, Int>()
+    /** Ese enlace no llegó a abrirse o murió (sin contestar). */
+    @Synchronized fun bad(mac: String) {
+        val t = now(); val r = rachas[mac]
+        if (r == null || t - r.at > STRIKE_RESET_MS) rachas[mac] = Racha(1, t) else { r.n++; r.at = t }
+        if (rachas.size > 200) rachas.clear()
+    }
+    /** Por ese enlace llegó algo de verdad: vuelve el ritmo normal. */
+    @Synchronized fun good(mac: String) { rachas.remove(mac) }
+    /** La señal con que se le oyó en el último escaneo. */
+    @Synchronized fun heard(mac: String, dbm: Int) { rssi[mac] = dbm; if (rssi.size > 200) rssi.clear() }
+    @Synchronized fun strikes(mac: String): Int = rachas[mac]?.let { if (now() - it.at > STRIKE_RESET_MS) 0 else it.n } ?: 0
+    /** Lo que se espera antes de volver a intentar esa dirección. */
+    @Synchronized fun retryMs(mac: String): Long {
+        val n = strikes(mac)
+        val porRacha = when { n <= 0 -> RETRY_MAC_MS; n == 1 -> 60_000L; n == 2 -> 180_000L; else -> 300_000L }
+        val porSenal = if ((rssi[mac] ?: 0) <= RSSI_MALO) 60_000L else 0L
+        return maxOf(porRacha, porSenal)
+    }
 
     /**
      * want = contactos con algo pendiente y sin enlace listo. ¿Toca escanear ahora? (si devuelve true, se da por empezado)
@@ -82,7 +111,7 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
             if (links >= MAX_CLIENT_LINKS) break
             val (mac, at) = seen[nx] ?: continue
             if (t - at > SEEN_FRESH_MS || busy(mac)) continue
-            if (t - (tried[mac] ?: 0L) < RETRY_MAC_MS) continue
+            if (t - (tried[mac] ?: 0L) < retryMs(mac)) continue
             tried[mac] = t
             if (tried.size > 200) tried.clear()
             out.add(nx to mac); links++

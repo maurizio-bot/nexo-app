@@ -49,6 +49,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
         /** Clave del enlace de cliente a esa dirección (distinta de la de un enlace entrante de la misma dirección). */
         fun key(mac: String) = PREFIX + mac
         fun isClient(link: String) = link.startsWith(PREFIX)
+        fun macOf(link: String) = link.removePrefix(PREFIX)
     }
 
     private class L(val link: String, val nx: String) {

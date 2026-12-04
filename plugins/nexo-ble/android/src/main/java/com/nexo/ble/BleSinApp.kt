@@ -181,14 +181,20 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
 
     // ---- 3280: el servicio sin la app también ABRE enlaces para lo pendiente de la bandeja ----
     private val links: SinAppLinks = SinAppLinks(ctx, handler, object : SinAppLinks.Host {
-        override fun ready(link: String, nx: String) { outBle.seed(link, nx); try { outBle.pump() } catch (e: Throwable) { } }
+        override fun ready(link: String, nx: String) { abiertos.add(link); outBle.seed(link, nx); try { outBle.pump() } catch (e: Throwable) { } }
         override fun bytes(link: String, value: ByteArray) {
             if (stopped) return
+            outDial.good(SinAppLinks.macOf(link)) // M4c: por ese enlace llega algo: vuelve el ritmo normal
             try { core.onBytes(link, value) } catch (e: Throwable) { nlog(ctx, "WARN", "trozo sin procesar (${e.javaClass.simpleName})") }
         }
-        override fun closed(link: String) { outBle.closed(link); core.linkClosed(link) }
+        override fun closed(link: String) {
+            // M4c: no llegó a abrirse = intento fallido (la racha espacia el siguiente: 60 s, 3 min, 5 min)
+            if (!abiertos.remove(link)) outDial.bad(SinAppLinks.macOf(link))
+            outBle.closed(link); core.linkClosed(link)
+        }
         override fun log(level: String, msg: String) = nlog(ctx, level, msg)
     })
+    private val abiertos = HashSet<String>() // M4c: enlaces de cliente que llegaron a estar listos
     private val outDial = OutboxDial()
     private val outRid = OutboxRid()
     private val seen = HashMap<String, Pair<String, Long>>()   // NEXO ID → (dirección, cuándo se le vio)
@@ -211,7 +217,9 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
             for (i in 0 until md.size()) { adv = AdvertisedId.fromManufacturerData(md.valueAt(i)); if (adv != null) break }
             val said = adv ?: return
             val mac = norm(dev.address)
+            val dbm = result.rssi
             handler.post {
+                outDial.heard(mac, dbm) // M4c: señal mala → no se insiste antes de 60 s
                 if (stopped) return@post
                 // solo interesa quien tiene algo pendiente: lo anunciado es casi siempre su código rotativo (OutboxRid)
                 val ob = NetBgHome.peek()?.outbox ?: return@post
@@ -301,7 +309,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                     val cut = core.vidaTick(live, { l -> if (SinAppLinks.isClient(l)) links.slow(l) else (mtu[l] ?: 23) <= 23 }, { l -> if (SinAppLinks.isClient(l)) links.nxOf(l) else "" })
                     for (l in cut) {
                         nlog(ctx, "WARN", "Bluetooth sin la app: $l no contesta la prueba de vida (medio muerto): se corta para que la bandeja busque otro camino o reconecte")
-                        if (SinAppLinks.isClient(l)) links.cut(l, "medio muerto (no contesta la prueba de vida)") else devices[l]?.let { cut(l, it) }
+                        if (SinAppLinks.isClient(l)) { outDial.bad(SinAppLinks.macOf(l)); links.cut(l, "medio muerto (no contesta la prueba de vida)") } else devices[l]?.let { cut(l, it) }
                     }
                 }
             } catch (e: Throwable) { }

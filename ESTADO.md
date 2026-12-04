@@ -44,8 +44,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
     `cortado` (roja antes), `PayloadResumeTest`; tipos Android verdes. Falta solo el evento de avance (sin pantalla que lo use aún).
   · ✅ M5b prueba de vida con la app CERRADA: `SinAppVida.kt` (callado 15 s → `lp`; 2 sin respuesta en 6 s/18 s MTU 23 → corta; oír algo o
     `lpa` buena borra fallos) en `SinAppCore.vidaTick`, repaso cada 5 s en `BleSinApp` (corta cliente/servidor). `SinAppVidaTest` 5/5; tipos Android verdes.
-  · SIGUIENTE (sesión nueva, 03-12 ~20:30): BT mediano que falta = M4c (calidad nativa con app dormida: rango de `ble` en Kotlin para
-    espaciar reintentos), M10c (texto largo entero por BT: rehacer 9a3b00d pasando los 6 escenarios del CI 3206), M1c paso B. Luego (3) Wi-Fi Direct.
+  · ✅ M4c: con la app dormida el servicio espacia los reintentos a un BT malo (`OutboxDial.bad/good/heard/retryMs`: enlace que no abre
+    o muere por la prueba de vida → 60 s, 3 min, 5 min; señal ≤ −92 → 60 s; algo recibido lo borra). `OutboxDialRachaTest` 4/4; tipos verdes.
+  · SIGUIENTE: BT mediano que falta = M10c (texto largo entero por BT: rehacer 9a3b00d pasando los 6 escenarios del CI 3206), M1c paso B. Luego (3) Wi-Fi Direct.
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.
