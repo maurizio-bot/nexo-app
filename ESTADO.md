@@ -52,6 +52,9 @@ Detalle de cada arreglo hasta el 04-12 (archivos, funciones, pruebas): `docs/his
   DTX en llamadas: NO es chico (sin latido, el otro ve «Reconectando…» a los 4 s y corta a los 15 s): mediano, con latido de control.
 - **04-12 diag. S23 (3213):** propios con una ✓ 47 h con el chat igual → la sincronía firmada ahora pone ✓✓ (`ble_sync._syncHasIt`,
   `sincro.js` paso 4; [skip ci], va en la siguiente APK).
+- **04-12 día (misma rama, [skip ci]):** sin «›» gris en la cabecera del chat; internet «listo» solo con alguno de SUS relés abierto
+  (`canReach`, `leeen` E7); cuadre con «texto hasta ✓✓ (media)» por contacto y camino. Internet prestado «Jump→puente→Wi-Fi» = parte
+  del mando único (grande). Siguiente chico de caminos: MEDIR Wi-Fi local, Wi-Fi Direct, puente, `net.gw` y cambio (CALIDAD §2).
 - **Siguiente APK (a criterio, cuando haya más):** commit normal encima de esta rama → NEXOCHAT, con NOVEDADES al día y `prepush.js`.
 - **Pendiente:**
   · DOMINGO 06-12 tras el reinicio (2:00), en este orden y por qué: (1) diagnósticos/pruebas del dueño; (2) chats > 2000 (pérdida
