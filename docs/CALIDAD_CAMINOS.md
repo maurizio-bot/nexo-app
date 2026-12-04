@@ -1,6 +1,6 @@
 # Calidad de los caminos: qué tan definido y autónomo está cada uno (estándar de medición, 03-12-2026)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: estándar + registro · Bluetooth 48 % · prioridad 🔴 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** VIGENTE · tipo: estándar + registro · Bluetooth 49 % · prioridad 🔴 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
 **Para qué (dueño 03-12):** que la app decida SOLA en cualquier situación. Si cada camino ya sabe qué hacer en cada momento
 (descubrir, conectar, medir, notar que empeora, recuperarse, entregar dormida…), el cambio entre caminos es rápido y fiable:
@@ -42,7 +42,7 @@ evidencia escrita (hoy `docs/TIENDA.md` §2 tiene el registro VACÍO, así que n
 Orden acordado: Bluetooth primero; después, de lo más leve a lo más pesado.
 | # | Camino | % | Casillas < 2 | Estado |
 |---|---|---|---|---|
-| 1 | Bluetooth | **48 %** (138 / 290) | 12 de 31 | medido (§3) |
+| 1 | Bluetooth | **49 %** (142 / 290) | 9 de 31 | medido (§3), al día 04-12 |
 | 2 | Wi-Fi local | — | — | pendiente |
 | 3 | Wi-Fi Direct | — | — | pendiente |
 | 4 | Internet | **58 %** (87 / 150) | 0 de 12 | medido 04-12 (§6) |
@@ -68,9 +68,9 @@ Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/c
 | **M2c** Emparejar/agregar a un cercano (solicitud por Bluetooth) | raro ×1 | 3 | `src/ui/ble_near_req.js`; `solicitudcerca` | 4: misión escrita |
 | **M2d** Emparejar con MTU 23 (kx 60 s, aceptación antes del kx, solicitud repetida al rehacer enlace) | raro ×1 | 3 | commits `8234e1a` y `0aa8b1e`; **03-12: prueba propia en el CI**: `btcopias.js` C0 (agregar con MTU 23 en `native_mock`, a la primera) | 4: medido en teléfonos reales (diagnóstico «enlaces a MTU 23» + agregados que terminan) |
 | **M3a** «Listo» verificado (servicios, MTU real, suscripción, `lp` contestado; 18 s con MTU 23) | frecuente ×3 | 3 | `LinkFsm.kt` (`verifyMs` :436), `LinkLp.kt`, `T_SETUP/T_VERIFY(_SLOW)`; `linkvista`, `lpvida` (S8, S14), `link_fsm`, `mtuaviso`, `LinkFsmTest` | 4: misión escrita |
-| **M3b** `kx`/`sessionSync` UNA vez por época del enlace (no repetir al volver a la app) | de vez en cuando ×2 | 1 (→ 2 con la APK) | plan §5.5; **03-12 hecho en código**: `_linkGreetSync` (una «ss» por vida del enlace; al volver a la app solo `chat_nav` con su calma); el `kx` ya era 1 por época (`_linkEpoch` + 15 s de `_sendKx`); prueba `sssaludo.js` (antes 2 «ss» al reconectar y 1 con el chat igual; ahora 1 y 0) | pasa a 2 cuando salga en una APK funcional |
+| **M3b** `kx`/`sessionSync` UNA vez por época del enlace (no repetir al volver a la app) | de vez en cuando ×2 | 2 (APK 3210) | plan §5.5; **03-12 hecho en código**: `_linkGreetSync` (una «ss» por vida del enlace; al volver a la app solo `chat_nav` con su calma); el `kx` ya era 1 por época (`_linkEpoch` + 15 s de `_sendKx`); prueba `sssaludo.js` (antes 2 «ss» al reconectar y 1 con el chat igual; ahora 1 y 0) | pasa a 2 cuando salga en una APK funcional |
 | **M4a** Calidad con la app viva (RSSI del cliente, ida y vuelta del `lp`, pérdida por NACK, MTU) | de vez en cuando ×2 | 3 | `LinkRssi.kt`, `PluginGatt.kt:159/321`, `src/core/ruta/calidad.js`, `src/ui/calidad_live.js`; `calidad` Q1–Q8, `mtu23`, `LinkRssiTest` | 4: afinar umbrales con `[CALIDAD]` reales (E3 c) |
-| **M4b** Velocidad por contacto (hoy L2/WD «del día», no por contacto) | raro ×1 | 1 (→ 2 con la APK) | contrato §A.8; **03-12 hecho en código**: `usage_stats.js` guarda la velocidad por contacto (`usagePeerSpeed`, media móvil, 7 días, ≤ 300) y `NEXO_recentSpeed(via, dir, quién)` la usa antes que la del día; `l2_fast.fasterThanWd(deviceId)` y el montaje de Wi-Fi Direct (`_slowSetup`, `planFor`) deciden con ESE contacto; prueba `velcontacto.js` | pasa a 2 con la APK; falta mostrarla en el diagnóstico |
+| **M4b** Velocidad por contacto (hoy L2/WD «del día», no por contacto) | raro ×1 | 2 (APK 3210) | contrato §A.8; **03-12 hecho en código**: `usage_stats.js` guarda la velocidad por contacto (`usagePeerSpeed`, media móvil, 7 días, ≤ 300) y `NEXO_recentSpeed(via, dir, quién)` la usa antes que la del día; `l2_fast.fasterThanWd(deviceId)` y el montaje de Wi-Fi Direct (`_slowSetup`, `planFor`) deciden con ESE contacto; prueba `velcontacto.js` | pasa a 2 con la APK; falta mostrarla en el diagnóstico |
 | **M4c** Calidad con la app dormida (rango nativo) | raro ×1 | 1 | `CAMBIO_CAMINOS_PLAN.md` E3: «portar `calidad.js` a Kotlin… se deja» | ✅ 03-12: `OutboxDial` rachas + señal (`OutboxDialRachaTest`) |
 | **M5a** Prueba de vida, medio muerto, zombi, «app dormida» (`aw`) vs. radio caída — app viva o en fondo | frecuente ×3 | 3 | `LinkLp.kt`, `LinkFsm.kt`, `SinAppCore.kt:174` (contesta `lpa aw:0`), `T_QUIET/LP_FAILS/T_JUMP`; `lpvida` (S3, S8, S11, S23), `idle`, `link_fsm` (zombi falso app dormida), `xferstuck`, `LinkLpTest` | 4: misión escrita |
 | **M5b** Notar que el otro calla con MI app CERRADA (servicio `BleSinApp`) | de vez en cuando ×2 | 1 | plan §5.5 «la misma máquina»; paso 5: «`BleSinApp` no corre `LinkHost`»; solo `HalfOpenPolicy` al montar | ✅ 03-12: `SinAppVida.kt` + `SinAppCore.vidaTick` + repaso 5 s en `BleSinApp` (`SinAppVidaTest`) |
@@ -82,7 +82,7 @@ Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/c
 | **M8c** Modo multitud/EDC (prioridad de contactos con hueco reservado, «modo multitud» de radio) | raro ×1 | 1 | `EDC_LIMITES.md` cambios 2 y 6 (sin hacer); hechos 4, 5 y 10 (`ScanBook`, `escaneotanda`, buscar a los tuyos) | código de los cambios 2 y 6 |
 | **M9a** Causas internas de la máquina (conexión, sin servicio, medio muerto, vida corta, BT apagado) | de vez en cuando ×2 | 3 | `LinkMemory.Fail`, `LinkFsm.Cut(why)`; `btoff`, `btoffsilencio`, `btonoff`, `lpvida` | 4: misión escrita |
 | **M9b** Error tipificado hacia el enrutador (`ErrorCamino`, causas A.6: `APP_CALLA`, `MTU_MINIMA`, `RADIO_APAGADA`…) | de vez en cuando ×2 | 2 | **03-12 hecho en código**: `motivos.deBluetooth`, `src/ui/bt_fallos.js` (por contacto, 20 / 24 h, evento `nexo:ruta:error`), apuntado en `_linkLost`, `_markBleDead` y el aviso de MTU 23; diagnóstico «fallos BT 24 h»; prueba `btfallos.js` | 3: que `elegir()` lo use para esperar o cambiar (E3, mando entero) |
-| **M9c** Medidas del diagnóstico §5.7 (reconexiones/min, tiempo hasta listo, cortes innecesarios, enlace repetido) | raro ×1 | 1→2 al salir la APK | 03-12: `LinkFsm.stats` (de conectado a listo, reconexiones < 10 min, cortes nuestros de listos por motivo, repetido) + congelados de `LinkDial`; `getLinkStats` → diagnóstico «medido por el nativo» (`ble_base.js linkStatsLines`); `LinkStatsTest`, `linkstats.js`. 03-12 noche: también en el RESUMEN DIARIO (`usageNoteLinkStats`, la última foto del día sin nombres; `usage.js` nativo_en_resumen). Falta: escaneos por 30 s del nativo (va con M1c, ScanPlan) | — |
+| **M9c** Medidas del diagnóstico §5.7 (reconexiones/min, tiempo hasta listo, cortes innecesarios, enlace repetido) | raro ×1 | 2 (APK 3210) | 03-12: `LinkFsm.stats` (de conectado a listo, reconexiones < 10 min, cortes nuestros de listos por motivo, repetido) + congelados de `LinkDial`; `getLinkStats` → diagnóstico «medido por el nativo» (`ble_base.js linkStatsLines`); `LinkStatsTest`, `linkstats.js`. 03-12 noche: también en el RESUMEN DIARIO (`usageNoteLinkStats`, la última foto del día sin nombres; `usage.js` nativo_en_resumen). Falta: escaneos por 30 s del nativo (va con M1c, ScanPlan) | — |
 | **M10a** Archivos medianos por L2CAP y grandes de disco a disco | de vez en cuando ×2 | 3 | `src/ui/l2_fast.js`, `BigFile.kt`, `PluginFiles.kt`; `l2mediano`, `BigFileTest` | 4: misión escrita |
 | **M10b** Troceado con reanudación y MTU mínima (no martillar 20 bytes) | de vez en cuando ×2 | 3 | `ble_ack_resume.js`, `ble_ack_bt.js`; `filetinymtu`, `resumeciego`, `xferstuck`, `btcopias`, `colabt` | 4: misión escrita |
 | **M10c** Texto largo ENTERO por Bluetooth | de vez en cuando ×2 | 1 | hecho en `9a3b00d`, QUITADO en `c52fd24` (rompió 6 escenarios del CI 3206) | ✅ 03-12: rescate entero solo en el atasco (`_btWholeRescue`) + `bgOnlyIds` nativo (`btlargo.js`) |
@@ -92,14 +92,14 @@ Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/c
 | **M11c** Un solo decisor `elegir()` (hoy ~10 sitios) | de vez en cuando ×2 | 1 | E3 «FALTA (b)», auditoría F5 | quitar los órdenes viejos uno a uno |
 | **M11d** Llamada que cambia de camino (E4) | raro ×1 | 1 | `CAMBIO_CAMINOS_PLAN.md:17` (E4, para tras el reinicio) | hacerlo en `calls.js`/`ble_callroute.js` |
 
-**Cuenta:** Σ peso = 58 → máximo 290; Σ nivel×peso = 134 → **46 %**. En nivel ≥ 2: 18 de 31 casillas. Ninguna en 4 ni en 5.
+**Cuenta (04-12, APK 3219):** Σ peso = 58 → máximo 290; Σ nivel×peso = 142 → **49 %**. En nivel ≥ 2: 22 de 31 casillas. Ninguna en 4 ni en 5.
 
 ## 4. Huecos de Bluetooth para llevar todo a nivel 2 (de lo más chico a lo más grande)
 
 | # | Hueco (casilla) | Por qué importa (qué vive el usuario) | Tamaño | Archivos probables |
 |---|---|---|---|---|
-| 1 | **M3b** `kx` una vez por época | de vez en cuando (cada vuelta a la app): se repite el intercambio de llaves (tráfico y espera en enlaces lentos) | chico | **HECHO en código 03-12** (`ble_native_events.js _linkGreetSync`, `ble_startup.js`, `chat_nav.js`; `sssaludo.js`); falta la APK |
-| 2 | **M4b** velocidad por contacto | de vez en cuando: elegir L2/WD con la velocidad de ESE teléfono, no la del día | chico | **HECHO en código 03-12** (`usage_stats.js`, `l2_fast.js`, `wifi_direct.js`; `velcontacto.js`); falta la APK |
+| 1 | **M3b** `kx` una vez por época | de vez en cuando (cada vuelta a la app): se repite el intercambio de llaves (tráfico y espera en enlaces lentos) | chico | **HECHO en código 03-12** (`ble_native_events.js _linkGreetSync`, `ble_startup.js`, `chat_nav.js`; `sssaludo.js`); en la APK 3210 |
+| 2 | **M4b** velocidad por contacto | de vez en cuando: elegir L2/WD con la velocidad de ESE teléfono, no la del día | chico | **HECHO en código 03-12** (`usage_stats.js`, `l2_fast.js`, `wifi_direct.js`; `velcontacto.js`); en la APK 3210 |
 | 3 | **M9c** medidas §5.7 en el diagnóstico | de vez en cuando (para nosotros): sin ellas no se sabe si reconecta de más ni cuánto tarda en estar listo | chico–mediano | `LinkFsm.kt`, `LinkDial.kt`, `NexoBlePlugin.kt`, `diag_state.js` — **HECHO 03-12** (resumen diario y diagnóstico) |
 | 4 | **M9b** errores tipificados A.6 desde Bluetooth | de vez en cuando: el enrutador sabe si esperar o cambiar ya (MTU mínima, app que calla, radio apagada) | mediano | `src/core/ruta/motivos.js`, `ble_send.js`, `ble_ack_bt.js`, `LinkMemory.Fail` — **HECHO 03-12** (`motivos.js`, `bt_fallos.js`) |
 | 5 | **M1c** un solo escáner (paso 4) | frecuente: menos escaneos repetidos y nada de «Android nos tacha»; base para multitud | mediano | `ScanPlan.kt`, `PluginScan.kt`, `BleSinApp.kt`, `ble_conn_scan.js`, `scan_cal.js` — **paso A HECHO 03-12** (`ScanHub.kt`, cupo de todo el proceso); paso B (que `ScanPlan` decida) = GRANDE, tras el reinicio |

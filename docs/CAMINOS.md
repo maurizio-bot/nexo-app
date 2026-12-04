@@ -41,10 +41,10 @@ Referencia (fotos de un día; no se mantienen, el código las nombra): `docs/RED
 ## 4. Estado por camino (resumen; el detalle de lo que falta, en AREAS §2)
 | Camino | Calidad (CALIDAD_CAMINOS) | Estado vigente | Detalle |
 |---|---|---|---|
-| Bluetooth | 48 % medido (03-12) | Capa entera en el nativo (fases 1–2); chico/mediano de §4 hecho 03/04-12; falta **M1c paso B** (`ScanPlan` decide los escaneos, GRANDE: tras el reinicio) | PLAN_BLUETOOTH, CALIDAD §3–4, DECISIONES §3 |
+| Bluetooth | 49 % medido (04-12, APK 3219) | Capa entera en el nativo (fases 1–2); chico/mediano de §4 hecho 03/04-12; falta **M1c paso B** (`ScanPlan` decide los escaneos, GRANDE: tras el reinicio) | PLAN_BLUETOOTH, CALIDAD §3–4, DECISIONES §3 |
 | Wi-Fi local | sin medir | cambio al instante, Wi-Fi ↔ datos (3023, 3085) | WIFI.md, contrato A.8 |
 | Wi-Fi Direct | sin medir (siguiente) | funciona cuando se intenta (≈ 22 MB/s); «ocupado» sin castigo de 10 min (04-12); falta la prueba del dueño sin Wi-Fi ni datos (vagón) | contrato A.8, AREAS 🔴 4 |
-| Internet | sin medir | relés por puntos, pausas por clase de evento (contrato §G), ahorro con datos móviles | contrato §B.5, §G |
+| Internet | 58 % medido (04-12, CALIDAD §6) | relés por puntos, pausas por clase de evento (contrato §G), ahorro con datos móviles | contrato §B.5, §G |
 | Puente / Jump | sin medir | en cadena (3072); falta preferir Jump BT → puente → Wi-Fi local con internet prestado | contrato §B.6, AREAS 🔴 3 |
 | Internet prestado | sin medir | el de MI propio Bluetooth no cuenta como otro camino (P3, 04-12) | COORDINACION §9 |
 | Caminos nuevos | nivel 0 | diseño (Wi-Fi Aware, punto de acceso local, BT clásico, satélite; LoRa solo el hueco); descartados SMS, NFC, UWB | contrato §B.2.10 |

@@ -31,6 +31,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3218 (04-12-2026)
+- Notas de voz 4–5 veces más ligeras: los audios largos salen mucho más rápido.
+- Recuperadas las ✓✓ de mensajes que el otro sí recibió.
+- Internet: si un contacto usa otros servidores, la app se conecta a los suyos.
+- Cabecera del chat más limpia.
+
 ### APK 3216 (04-12-2026)
 - Llamada fuera de la app: aviso con «Colgar».
 - Modo concierto: barra arriba y grupo en ámbar.

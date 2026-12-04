@@ -1,8 +1,8 @@
 # NEXO — Estado del proyecto
 
-> **Estado del documento (03-12):** HISTÓRICO (historial de builds; se busca con grep) · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** HISTÓRICO (historial de builds; se busca con grep) · índice: `docs/INDICE.md`
 
-Última actualización: 2026-12-01 (último publicado: APK 3196). Lo vivo está en `ESTADO.md` (TRASPASO) y lo de cada APK en `NOVEDADES.md`.
+Última actualización: 2026-12-04 (último publicado: APK 3219, en CI el 04-12 16:23 México). Lo vivo está en `ESTADO.md` (TRASPASO) y lo de cada APK en `NOVEDADES.md`.
 
 ## Construcción y firma
 - Push a `NEXOCHAT` → `.github/workflows/build-apk.yml` publica la pre-release `nightly-<run>` (APK debug).
@@ -55,7 +55,20 @@ Archivos clave: `src/main.js`, `src/ui/ble_interface.js`, `src/ui/ble_ack.js` (p
   `docs/historial/ESTADO_traspaso_hasta_*.md`. La tabla de builds 2679→3189 y las rondas de octubre/noviembre:
   `docs/historial/PROGRESO_hasta_2026-12-01.md` (buscar con grep).
 
-## Base estable (actual): build 2858
+## Base estable (actual): build 2882
+Fijada por el dueño el **02-11-2026** (rama **`base-estable-2882`**, release `nightly-2882` = `7a69bea9`). Trae la llamada del
+sistema (Telecom / ConnectionService, entrante y saliente) sobre la 2858. Para la entrega con app cerrada + pantalla apagada, la
+referencia sigue siendo la **2823**.
+- Volver a la base (genera una build nueva con el código de la 2882, sin reescribir la historia):
+  ```
+  git checkout NEXOCHAT && git pull
+  git restore --source=base-estable-2882 --staged --worktree -- src plugins android index.html package.json package-lock.json
+  git commit -m "Volver a la base estable 2882" && git push origin NEXOCHAT
+  ```
+- Desde entonces cambió mucho (Bluetooth en el nativo, fase 2): antes de volver a ella, comprobar en `tests/sim` que se entiende
+  con la build vigente.
+
+## Base estable: build 2858
 El dueño la guardó como base el **31-10-2026** tras probar en los teléfonos: la llamada/videollamada de grupo es «lo
 menos peor hasta ahora» (el vídeo de grupo ya se ve tras el arreglo del `.media`), con detalles de UX por pulir
 (igualar la pantalla de grupo a la 1-a-1, el eco, proximidad) que se harán en otro momento.
@@ -76,7 +89,7 @@ menos peor hasta ahora» (el vídeo de grupo ya se ve tras el arreglo del `.medi
 ## Base estable: build 2823
 Probada por el dueño en los teléfonos el **28-10-2026**: ENTREGA con la app cerrada + la pantalla apagada ✓ (el
 escenario grave que se perseguía). Rama **`base-estable-2823`**. No modificarla. Es la referencia para ese escenario
-de entrega aunque la base «actual» de trabajo sea la 2858.
+de entrega aunque la base «actual» de trabajo sea la 2882.
 
 ## Base estable: build 2713
 Probada por el dueño en teléfonos reales ("funciona como esperado", Wi-Fi Direct incluido), fijada el

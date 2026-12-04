@@ -14,8 +14,8 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 | # | Área | % | Estado en una línea |
 |---|---|---|---|
 | 1 | Seguridad | **54 %** | Cifrado sólido y auditado; Fénix desde 4 guardianes y con trozos dañados (03-12); falta Fénix Entorno y la auditoría final. Detalle en el privado. |
-| 2 | Conexión y robustez | **57 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Medición de internet: `CALIDAD_CAMINOS.md` §6. |
-| 3 | Mensajes y chat | **81 %** | Todo lo básico hecho, editor de fotos y lista de quién ve mis estados; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada y el punto de encuentro. |
+| 2 | Conexión y robustez | **61 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Medición de internet: `CALIDAD_CAMINOS.md` §6. |
+| 3 | Mensajes y chat | **74 %** | Todo lo básico hecho, editor de fotos, lista de quién ve mis estados, voz en Opus y adjuntos por su contenido real; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada, la sincronía S2/S3, las notas de vídeo y el punto de encuentro. |
 | 4 | Llamadas | **62 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; falta el eco, el gasto de datos por relés, sin DTX y la llamada que cambia de camino (E4). |
 | 5 | Interfaz | **75 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; falta la bienvenida ≤ 40 s y quitar los avisos de camino en la app final. |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
@@ -48,12 +48,12 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    dueño 02-12, cuando él diga): `docs/TIENDA.md` §1.
 9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
-Pesos de cada área (hecho / total, 04-12): 1 → 19,4/36 · 2 → 46,2/81 · 3 → 30,8/38 · 4 → 21,2/34 · 5 → 15,8/21 · 6 → 5/22 · 7 → 16,8/31.
+Pesos de cada área (hecho / total, 04-12 noche, APK 3219; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/76 · 3 → 31,8/43 · 4 → 21,2/34 · 5 → 15,8/21 · 6 → 5/22 · 7 → 16,8/31.
 
 ## 1. Seguridad — 54 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 
-## 2. Conexión y robustez — 57 %
+## 2. Conexión y robustez — 61 %
 **Hecho**
 - Bluetooth LE estable: pings y pong nativo, enlaces repetidos, solo a quien está cerca (3084), Bluetooth apagado/encendido (2995, 3082). ×3
 - Internet por relés públicos + Tor + relés de reserva en segundos (3114). ×3
@@ -83,13 +83,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Ahorro con datos móviles (dueño 17-11 «Ok»): la app y la escucha sin la app oyen 2 relés y suben 2 copias; al volver al Wi-Fi o a la app se pide lo que quedó en los otros (3193, 3204, 3205; APK 3087 y 3090). ×2
 
 **Falta**
-- Diagnósticos 16-11 17:38–18:18 (3077): S23 con AHORRO DE BATERÍA y NEXO cerrada desde recientes 11 veces hoy (más el fallo nativo de las 11:13): por eso «duerme» y no confirma. El «enlace_abre_cierra» S24↔S23 (3 cierres por repetido) es lo que arregla la APK 3079 (3167/3168). ×1
-- Diagnósticos 16-11 16:20–16:35 (S24 y Yaelito/Xiaomi en 3077): «reenvío sin fin» a nx1e50c95d (S23): su app dormida (enlace BT físico vivo, no contesta pings ni confirma; Wi-Fi «su app no contesta»). Pedir al S23: batería «Sin restricciones», fuera de «Apps en suspensión», actualizar y su diagnóstico. El Xiaomi de Yaelito cierra NEXO al deslizarla de recientes (SwipeUpClean ×6, OneKeyClean): candado en recientes + inicio automático. ×1
-- «Confirmación sin firma válida de nx1n36c283: ignorada» (Yaelito 16:31:42, al arrancar): confirmaciones sin firma descartadas a propósito (auditoría C1); provocan reenvíos de más pero los mensajes llegaron. Revisar de dónde salen sin firma (¿nativo con la app dormida? → #226 Keystore). ×1
-- Diagnóstico S24↔realme 3075 (16-11 15:17, «enlace_abre_cierra»): el desempate de enlaces repetidos no cierra el enlace ENTRANTE (disconnectDevice solo cierra el de cliente): el realme siguió usando un enlace de MTU 23 y mandaba cada mensaje por los dos. Arreglado en 3167/3167b (en la APK siguiente a la 3077). Ráfaga provocada además por borrar y volver a agregar el contacto (el realme cambió de anuncio varias veces → direcciones nuevas). ×1
-- Diagnóstico S23 3073 (16-11): cierre por FALLO nativo a las 11:13, en segundo plano, justo tras quitar la app de recientes con la llamada de grupo fantasma viva (arreglada en la APK siguiente); sin traza en el diagnóstico: vigilar si se repite. Además, con la app cerrada (y ahorro de batería) los mensajes del S24 esperaron ~12 min hasta abrirla (#87). «Internet listo» del S23: media 20,7 s, máx. 119,6 s al cambiar de red (el relé propio lo debe bajar).
-- Diagnóstico S24 3073 (16-11): el Wi-Fi con el vivo se abre y se cierra cada ~3 min porque la app del vivo duerme y no contesta la comprobación (con Bluetooth listo); revisar si conviene dejar de reintentar tan seguido. Internet listo en 0,6 s (el 15-11 eran 13,7 s): no se repitió.
-- Resúmenes del 15-11 (build 3070): el S24 tardó en tener internet listo 13,7 s de media (máx. 119 s, 21 veces); el S23 gastó 11,6 %/h de batería en segundo plano (todo el teléfono) y 50,9 MB de datos móviles en NEXO. Revisar en cuanto haya diagnóstico de la 3073.
 - Cambio de camino: gemelo Kotlin (app dormida) y el mando entero a `elegir()` (`CAMBIO_CAMINOS_PLAN.md`). ×2
 - Coordinación entre dos Nexbeat, escalones P1–P4 (se dicen su estado y eligen juntos; diseño hecho en `COORDINACION_CAMINOS.md`; 03-12: P1 y P2 de la app hechos —estado en el saludo, en el «cq» y al cambiar, con batería; visto en el diagnóstico—; falta el tope de enlaces del nativo y P3–P4). ×3
 - Internet prestado: preferir Jump BT → puente → Wi-Fi local cuando el otro solo tiene internet prestado (🔴 3; hecho en parte 03-12: con quien le presto internet por Bluetooth, va por ese Bluetooth, `net_link.canReach`/`gw.servingBt`; falta el resto). ×2
@@ -102,7 +95,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Cuotas de espacio por contacto (Grok 4; PENDIENTES 15-11 tarde). ×1
 - Videollamada: tras cada cambio de red del otro, errores de decodificación y huecos sin imagen de hasta ~25 s (19-11 21:21). ×1
 - Al ACTUALIZAR la app, los contactos cercanos quedan con un enlace viejo ~1 min (MTU 23 y zombi): el proceso muere sin cortar nada (3251 no lo cubre). Vigilar; con menos actualizaciones pasará poco. ×1
-- Diagnósticos de la 3097–3107 con «Bluetooth apagado/encendido» suelto y ~20 desconexiones viejas al volver a primer plano (Zhelowsky 11:32, 18-11). Revisar si 3251 lo cubre. ×1
 
 **En prueba (3254, Bluetooth en el servicio, fases 1–2 en APK 3190; EN VIGILANCIA)**
 - Recibir por Bluetooth SIN la app (NEXO vuelta sola tras reinicio, actualización, cierre del sistema o toque FCM): anuncio + servidor GATT del servicio, buzón, ✓✓ y aviso (`SinAppCore`/`BleSinApp`). Fases 2–4 pendientes (ver ESTADO). ×3
@@ -115,11 +107,11 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Internet rápido para archivos por conexión directa (WebRTC, paso 4; PENDIENTES 14-11 «caminos», PREPARADO).
 - Relés propios / servidor TURN: decidido esperar a que NEXO dé ingresos (16-11).
 
-## 3. Mensajes y chat — 81 %
+## 3. Mensajes y chat — 74 %
 **Hecho**
 - Texto cifrado con ✓ / ✓✓ / leído; responder, reenviar, editar, eliminar, copiar. ×3
 - Fotos, vídeos y archivos con miniaturas; guardar en la galería con respuesta (3130). ×2
-- Notas de voz como archivo, a 1,5× y 2× (3015, 3132). ×2
+- Notas de voz como archivo, a 1,5× y 2× (3015, 3132); en Opus a 24 kb/s, 4–5 veces más ligeras (APK 3218). ×2
 - Grupos: texto y adjuntos (≤ 5 MB por internet, una sola subida), desatasco también en grupos (2971, 3071). ×3
 - Estados v3, me gusta, stickers, reacciones, cobros en el chat. ×2
 - Avisos limpios: uno por chat, sin fantasmas ni repetidos, tocar abre el chat (3076–3078). ×2
@@ -130,6 +122,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Abrir el chat tocando el aviso manda el «leído» de lo que ya estaba (3158, prueba en ci.js; visto 03-12). ×1
 - Editor de fotos antes de mandar: dibujar, texto, girar, recortar, deshacer (`photo_edit.js`, prueba `fotoeditar.js`; 03-12, APK 04-12). ×1
 - Lista de quién ve mis estados («todos excepto» / «solo», `estados.js` statusAllowed/setStatusPrivacy, 3358). ×1
+- Adjuntos que se abren por su contenido real: una APK falsa no se instala, un HTML o ejecutable disfrazado no se abre como lo que dice ser (`OpenType.forContent`; APK 3219). ×1
 
 **En prueba del dueño (rama, APK 3072)**
 - Nota de voz: mantener y soltar envía; deslizar a la izquierda cancela (3143, 3145). ×1
@@ -147,6 +140,8 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Texto del mensaje en el aviso con la app cerrada (llave en el Keystore; aprobado; PENDIENTES 15-11 noche «anti-suplantación»). ×2
 - Punto de encuentro sin señal («¿dónde están?»), para EDC (plan, etapa 4). ×2
 - Adjuntos de grupo por Bluetooth de más de ~1 MB (robustez.json «grupos»). ×1
+- Sincronía igual para todo: S2 archivos y S3 grupos con el mismo comparador que los textos (ESTADO 02-12). ×2
+- Notas de vídeo (función nueva; mediana). ×2
 
 **Espera decisión del dueño**
 - Vídeos de TikTok/Instagram/Facebook (dueño 16-11): propuesta (1) enlaces tocables con tarjeta del sitio, abre en su app; (2) NEXO en el menú «Compartir» de Android (nativo); volver con el gesto de atrás (deslizar desde abajo es «inicio» del sistema). Después: vista previa generada por quien manda. Ver dentro de NEXO: no por ahora (inicio de sesión, abrir la seguridad de la app). ×1
@@ -158,7 +153,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Llamada del sistema (Telecom / ConnectionService): con la app cerrada, en el coche (base 2882). ×3
 - Llamadas y videollamadas de grupo: malla, agregar, «No contestó», invitados a destiempo (2839–2857, 3100, 3106). ×3
 - Foco de audio con otras apps (Spotify se pausa y vuelve; `PluginCalls` AudioFocusRequest) y pantalla apagada al acercar el oído (proximidad; visto 03-12). ×1
-- Auricular/altavoz automático: en voz con altavoz, al oído pasa al auricular y al alejarlo vuelve (`proxAuto`, prueba `proximidad.js`; HECHO 03-12, va en la APK siguiente a la de hoy). ×1
+- Auricular/altavoz automático: en voz con altavoz, al oído pasa al auricular y al alejarlo vuelve (`proxAuto`, prueba `proximidad.js`; HECHO 03-12, desde la APK 3210). ×1
 
 **En prueba del dueño**
 - APK 3075: agregar a una videollamada sin cortar el vídeo (3152), llamada minimizada en una barra y de voz a vídeo sin colgar (3155), aguanta el cambio de Wi-Fi a datos (3156), «Pantalla de …» en la de grupo (3157). ×1

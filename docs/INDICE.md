@@ -1,6 +1,6 @@
 # Índice de documentos (creado 03-12-2026)
 
-> **Estado del documento:** VIGENTE · tipo: índice · al día 04-12 (reordenado por área). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
+> **Estado del documento:** VIGENTE · tipo: índice · al día 04-12 noche, APK 3219 (reordenado por área). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
 
 **Para qué (dueño 03-12):** saber de un vistazo qué documento manda para cada objetivo, si sigue vigente, cuánto va y qué prioridad
 tiene, sin abrirlos todos. **Cómo se lee:** se busca el objetivo y se abre solo el documento que manda. El estado vivo por área está en
@@ -22,17 +22,17 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | `CLAUDE.md` | reglas | ✅ | — | — | Lo indispensable de cada sesión (idioma, principio, qué leer, preflight/prepush, 20 %). |
 | `docs/ESTANDAR.md` | reglas | ✅ | — | — | Estándar de trabajo único: todas las reglas con su porqué (gasto, decidir, pruebas, subir, diagnósticos, documentos). Se lee por secciones. |
 | `ESTADO.md` (bloque TRASPASO) | estado | ✅ | — | 🔴 | Lo inmediato: qué sigue, pruebas en curso. Se lee al empezar. |
-| `docs/AREAS.md` | estado | ✅ | global 56 % | 🔴 | Avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
+| `docs/AREAS.md` | estado | ✅ | global 59 % | 🔴 | Avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
 | `nexo-private/TABLERO.md` | estado | ✅ | — | 🔴 | Lo que no es código y lo URGENTE de la semana (§1). |
 | `docs/INDICE.md` | índice | ✅ | — | — | Este archivo. |
 
-## 1. Caminos: conexión, cambio de camino y robustez (área 2 — 53 %)
+## 1. Caminos: conexión, cambio de camino y robustez (área 2 — 61 %)
 **Hub del área: `docs/CAMINOS.md`** (principios, qué documento manda, estado por camino, cambio de camino, auditoría F0–F5).
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/CAMINOS.md` | estado + decisiones | ✅ | — | 🔴 | Documento vivo del área: empezar aquí. |
 | `docs/DECISIONES_30-11.md` | decisiones del dueño | ✅ | — | 🔴 | §3 escaneo BT, §4 camino según dónde está el otro, §6 diagnósticos 29-11, §7 rangos bueno/intermedio/malo; manda sobre el plan BT y el contrato. |
-| `docs/CALIDAD_CAMINOS.md` | estándar + registro | ✅ | Bluetooth 48 % | 🔴 | Casillas M1–M12 por camino, nivel 0–5; huecos de Bluetooth. |
+| `docs/CALIDAD_CAMINOS.md` | estándar + registro | ✅ | Bluetooth 49 % · internet 58 % | 🔴 | Casillas M1–M12 por camino, nivel 0–5; huecos de Bluetooth. |
 | `docs/COORDINACION_CAMINOS.md` | diseño + plan | ✅ | P1–P3 en app | 🔴 | Dos Nexbeat se dicen su estado y eligen juntos; escalones P1–P5. |
 | `docs/CAMBIO_CAMINOS_PLAN.md` | plan | ✅ | E1–E3 hechos | 🔴 | Cambio de camino por calidad medida, E0–E4 (E4 = llamada). |
 | `docs/CONTRATO_CAMINOS_28-11.md` | contrato + diseño | ✅ | — | 🟠 | Contrato común, tabla `elegir()`, anti-oscilación, calendario; §G manda sobre §F; §B.2.10 caminos nuevos. |
@@ -66,7 +66,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 |---|---|---|---|---|---|
 | `docs/MODO_CONCIERTO.md` | diseño | ✅ | parte de la app hecha | 🟢 | Grupo en un concierto, «¿Dónde están todos?», UWB para los últimos metros. |
 
-## 6. Tienda y publicación (área 7 — 48 %)
+## 6. Tienda y publicación (área 7 — 54 %)
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `nexo-private/TABLERO.md` §1 y `negocio/DOC1_LANZAMIENTO.md` | estado + plan | ✅ | — | 🔴 | Camino crítico de la tienda (probadores, AAB, Play Console, capturas). |

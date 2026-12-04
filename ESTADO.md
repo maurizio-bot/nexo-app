@@ -31,10 +31,13 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   cabecera sin «›», cuadre ✓✓, ✕ cámara fuera, `READ_MEDIA_*` fuera) + **voz: Opus en MP4 a 24 kb/s (AAC 32 kb/s si no)**; antes AAC sin
   tope (~128 kb/s). Pruebas para el dueño: audio largo (≥ 30 s) por internet y por Bluetooth: tarda menos y se oye bien;
   elegir foto/archivo y guardar adjunto en Android 13+; un chat con ✓ viejas que deben pasar a ✓✓.
-- **04-12 tarde (APK de 4d013f5, CI en curso):** (1) diag. «A MEDIAS 95 %» de archivos YA en el buzón arreglado (`diag_cuadre.js`:
+- **APK 3219 (04-12 tarde, 4d013f5; CI en curso desde las 16:23 México):** (1) diag. «A MEDIAS 95 %» de archivos YA en el buzón arreglado (`diag_cuadre.js`:
   el ✓ de custodia cierra «esperando al contacto», la ✓✓ se apunta; `cuadrebuzon.js`). (2) Adjuntos por su contenido real
   (`OpenType.forContent`, JVM `OpenTypeTest.contenidoReal`): APK falsa no instala; HTML/ejecutable disfrazado → octet-stream.
   `estadovideo.js` falla AQUÍ también con la base (Chromium local), no es de estos cambios. Notas de vídeo: función nueva, no chica.
+- **04-12 noche: documentos al día con la 3219** (comparados con el código): AREAS (diagnósticos 3070–3107 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`;
+  §3 + S2/S3 y notas de vídeo; % 2 → 61, 3 → 74), CALIDAD (Bluetooth 49 %: M3b, M4b, M9c en nivel 2 desde la 3210), CAMINOS, INDICE,
+  NOVEDADES (3218 al historial), PROGRESO (base actual 2882), TABLERO del privado (APK y Firebase ✅). Sigue: lo chico y lo mediano.
 - **Diagnóstico v2 (DISEÑO hecho, `docs/DIAGNOSTICO.md` §2):** solo para Claude; eventos de formato fijo, diálogo y sincronización entre
   los dos teléfonos (rondas con id), anomalías marcadas por la app, tiempos por ETAPA de cada flujo. Se construye CON el mando único.
 - **Multimedia (decidido 04-12, después del mando único, un paquete):** fotos en AVIF codificadas en Kotlin con librería en TODOS los
