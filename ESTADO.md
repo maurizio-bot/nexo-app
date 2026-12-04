@@ -25,7 +25,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.
-  **03-12 ~19:10: SUBIDA a NEXOCHAT con (a)–(f): REVISAR SU CI (~60 min, 2 partes).** Revisión previa 298/301 + Kotlin verde; rojas:
+  **03-12 ~19:15: SUBIDA a NEXOCHAT con (a)–(f) = run 3214 (lanzado a mano: un push cuyos commits llevan `[skip ci]` no dispara el CI
+  aunque el merge no lo lleve → subir con un commit normal encima o `workflow_dispatch`). REVISAR SU CI (~60 min, 2 partes).** Revisión previa 298/301 + Kotlin verde; rojas:
   `btcopias` (INESTABLE: falla ~½ de las veces también con la base 30e15421 ya publicada; 3/3 verde con la nueva al repetir → mirar su
   causa de tiempos, NO es de estos cambios), `gruposbuzon` y `lpvida` S8 (pasan solas: carga), `estadovideo` (Chromium de aquí).
   Pruebas para el dueño: llamada con la app atrás (aviso con Colgar); modo concierto (barra arriba, grupo ámbar); aviso con varios
