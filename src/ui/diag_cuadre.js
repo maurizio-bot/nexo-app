@@ -73,15 +73,25 @@ export function cuadreSent(nx, id, via) {
   var f = _fileIds.has(id) ? 1 : 0, r = _row(nx);
   if (f) r.tf++; else r.tt++;
   var v = via || '?'; r.vo[v] = (r.vo[v] || 0) + 1;
-  s.open[id] = [nx, Date.now(), f, 0];
+  s.open[id] = [nx, Date.now(), f, 0, String(via || '?').slice(0, 12)];
   var fr = _fx(id, false); if (fr && !fr.nx) { fr.nx = nx; if (fr.v0 === '?') fr.v0 = via || '?'; } // el progreso del archivo llegó antes
   var ks = Object.keys(s.open); if (ks.length > OPEN_MAX) delete s.open[ks[0]];
   _save();
 }
 /** Cambio de estado de un mensaje propio: ✓✓/leído cierra; «failed» lo marca fallido (si después llega, se cierra igual). */
-export function cuadreStatus(id, status) {
+// 04-12 (CALIDAD_CAMINOS §6 hueco 3: «calidad por contacto»): con la ✓✓ de un TEXTO se apunta cuánto tardó, por contacto y por el
+// camino de salida, salvo que la app haya estado atrás mientras esperaba (backAt > salida: ese tiempo no es de la red).
+export function cuadreStatus(id, status, backAt) {
   var s = _today(), o = s.open[id]; if (!o) return;
-  if (status === 'delivered' || status === 'read') { delete s.open[id]; _row(o[0]).ok++; if (o[2]) _fxEvent(id, 'delivered'); _save(); }
+  if (status === 'delivered' || status === 'read') {
+    delete s.open[id]; var r0 = _row(o[0]); r0.ok++;
+    var ms = Date.now() - o[1];
+    if (!o[2] && ms >= 0 && !(backAt > o[1]) && !(typeof document !== 'undefined' && document && document.visibilityState === 'hidden')) {
+      var tv = r0.tv = r0.tv || {}, k = o[4] || '?', e = tv[k] = tv[k] || [0, 0, 0, 0];
+      e[0]++; e[1] += ms; if (ms > e[2]) e[2] = ms; if (ms > 30000) e[3]++;
+    }
+    if (o[2]) _fxEvent(id, 'delivered'); _save();
+  }
   else if (status === 'failed') { o[3] = 1; _save(); }
   else if (o[3] && (status === 'sending' || status === 'sent')) { o[3] = 0; _save(); }
 }
@@ -113,6 +123,7 @@ export function cuadreSync(nx, lost, want, via, lostIds, lostOld) {
   }
 }
 
+function _s1(ms) { return String(Math.round(ms / 100) / 10).replace('.', ','); }
 var _VIA = { bluetooth: 'BT', jump: 'puente BT', wifi: 'Wi-Fi', 'wifi-direct': 'WD', internet: 'internet', gw: 'puente internet', none: 'sin camino', '?': '?' };
 function _vias(r) {
   var ks = {}; Object.keys(r.vo).concat(Object.keys(r.vi)).forEach(function(k) { ks[k] = 1; });
@@ -138,6 +149,8 @@ export function cuadreLines(name) {
     x.push('llegaron ' + rx + (r.rf ? ' (' + r.rf + ' archivo' + (r.rf > 1 ? 's' : '') + ')' : ''));
     if (r.dup) x.push('repetidos descartados ' + r.dup);
     var v = _vias(r); if (v) x.push('por camino (salida/llegada): ' + v);
+    var tvs = r.tv && Object.keys(r.tv).map(function(k) { var e = r.tv[k]; return (_VIA[k] || k) + ' ' + _s1(e[1] / e[0]) + ' s (máx ' + _s1(e[2]) + (e[3] ? ', >30 s ×' + e[3] : '') + ')'; }); // i18n-ok
+    if (tvs && tvs.length) x.push('texto hasta ✓✓ (media): ' + tvs.join(', ')); // i18n-ok: texto del diagnóstico
     if (r.lost) { bad = true; x.push('PERDIDOS comprobados ' + r.lost + ' ⚠ (' + r.ev.map(function(e) { return _hhmm(e[0]) + ' ×' + e[1] + ' ' + (_VIA[e[2]] || e[2]); }).join(', ') + '; reenviados)'); }
     if (r.old) x.push('viejos recuperados ' + r.old + ' (de hace días; sin alarma)'); // i18n-ok: texto del diagnóstico
     if (r.want) x.push('me faltaban ' + r.want + ' (los pidió la sincronía)'); // i18n-ok: texto del diagnóstico

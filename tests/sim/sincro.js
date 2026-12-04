@@ -122,6 +122,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   if (process.env.DBG) console.log(cA + '\n' + cBq);
   r.cuadre_A_perdido = /⚠/.test(cA) && /PERDIDOS comprobados 1 ⚠/.test(cA) && /salieron 3 · ✓✓ 3/.test(cA) && /llegaron 4/.test(cA);
   r.cuadre_B_perdido = /PERDIDOS comprobados 1 ⚠/.test(cBq);
+  r.cuadre_A_tiempo = (cA.match(/texto hasta ✓✓ \(media\): [^·\n]+/) || [''])[0]; // 04-12: calidad por contacto (CALIDAD_CAMINOS §6 hueco 3)
   r.B_recupera_viejo = (await has(P.B, idA, 'A9 viejo')).length === 1;
   r.cuadre_A_viejo_sin_alarma = /viejos recuperados 1 /.test(cA) && /PERDIDOS comprobados 1 ⚠/.test(cA);
   r.faltaban_una_vez = /me faltaban 1 /.test(cA) && /me faltaban 2 /.test(cBq); // B: A1 y el viejo A9
@@ -139,10 +140,21 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // (3) todo igual: solo el resumen
   const sd1 = sd(); sync(); await sleep(6000);
   r.igual_sin_sd = sd() - sd1 === 0;
+  // (4) 04-12 (diag. S23 3213: «pendientes 8, el más viejo 47 h» con el chat IGUAL): A perdió el ✓✓ de un texto que B SÍ tiene → la
+  //     sincronía (todo igual, respuesta firmada de B) lo demuestra y A lo pasa a ✓✓ (antes quedaba con una sola ✓ para siempre)
+  {
+    const a0 = ((await has(P.A, idB, 'A0 hola'))[0]) || {};
+    await P.A.win.vaultSaveMessages(idB, (await P.A.win.vaultLoadMessages(idB)).map((m) => (m.msgId === a0.msgId ? Object.assign({}, m, { status: 'sent' }) : m)));
+    await sleep(300);
+    r.A0_sin_dobleck_antes = ((await has(P.A, idB, 'A0 hola'))[0] || {}).status === 'sent';
+    await sleep(15000); // la comparación anterior con B (rol A) cuenta como «en marcha» 20 s (ble_sync._syncStart)
+    sync(); await sleep(5000);
+    r.A0_dobleck_por_sincronia = ((await has(P.A, idB, 'A0 hola'))[0] || {}).status === 'delivered';
+  }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.pareja_con_clave && r.perdidas_hechas && r.B_recupera_A1_s != null && r.A_recupera_B1_s != null && r.A1_una_vez && r.B1_una_vez &&
     r.A1_hora_del_autor && r.A1_en_su_lugar && r.A2_borrado_no_vuelve && r.igual_sin_sd && r.paquetes_sd > 0 && !r.errores.length &&
-    r.cuadre_A_perdido && r.cuadre_B_perdido && r.sintoma_perdido && r.A_reenvios_sync === 2 && r.B_recupera_viejo && r.cuadre_A_viejo_sin_alarma && r.B_sin_no_leidos_por_recuperado && r.faltaban_una_vez;
+    r.cuadre_A_perdido && r.cuadre_B_perdido && /^texto hasta ✓✓ \(media\): \S+ [\d,]+ s \(máx [\d,]+/.test(r.cuadre_A_tiempo) && r.sintoma_perdido && r.A_reenvios_sync === 2 && r.B_recupera_viejo && r.cuadre_A_viejo_sin_alarma && r.B_sin_no_leidos_por_recuperado && r.faltaban_una_vez && r.A0_sin_dobleck_antes && r.A0_dobleck_por_sincronia;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SINCRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_sincro.txt'), logs.join('\n'));

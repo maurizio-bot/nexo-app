@@ -285,7 +285,19 @@ export class NetLink {
       var est = null; try { est = this.ble.calidad && typeof this.ble.calidad.estDe === 'function' ? this.ble.calidad.estDe(nx) : null; } catch (e) {}
       if (!est || (est.i !== 'w' && est.i !== 'd')) return false;
     }
-    return !!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx));
+    if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx))) return false;
+    // 04-12 (CALIDAD_CAMINOS M3, contrato §A fase 1 «Estado»): con su anuncio de «dónde leo», listo SOLO si tengo abierto y sin pausa
+    // alguno de SUS relés. Antes bastaba cualquier relé: el enrutador elegía internet, el sobre quedaba «en espera» (_publishNow no
+    // publica donde él no lee) y no se probaba Bluetooth ni Wi-Fi. Ninguno suyo: no listo y se abre uno de los suyos (_openTheirs,
+    // ≤ 2 y una vez por minuto cada uno). Sin relés (solo Tor) o por el puente, como antes.
+    if (this.online() && !this.gwOnly() && typeof this.peerReads === 'function') {
+      var lee = this.peerReads(nx);
+      if (lee && lee.length) {
+        var self = this, now = Date.now(), alguno = lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly && !self.relayCooling(r, now)); });
+        if (!alguno) { try { this._openTheirs(nx, lee); } catch (e) {} return false; }
+      }
+    }
+    return true;
   }
   via(nexoId) { var p = this.peers.get(_nid(nexoId)); return p && p.torOk ? 'tor' : 'relés'; }
   bothWifi(nexoId) { var p = this.peers.get(_nid(nexoId)); return !!(this.wifi && p && p.wifi); }

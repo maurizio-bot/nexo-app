@@ -99,7 +99,7 @@ function _onStatus(e) {
   // a un teléfono con la app cerrada): lo oculto (estados, foto, señales) no es un mensaje del usuario: no se mide
   try { if (bi && bi._quietOut && bi._quietOut.has(id)) return; } catch (eq) {}
   try { var pa = bi && bi.ackSystem && bi.ackSystem.pendingAcks && bi.ackSystem.pendingAcks.get(id); dev = pa && pa.deviceId; } catch (e1) {}
-  try { cuadreStatus(id, d.status); } catch (eQ) {} // 01-12: cuadre (cierra con ✓✓, marca fallidos)
+  try { cuadreStatus(id, d.status, _backAt); } catch (eQ) {} // 01-12: cuadre (cierra con ✓✓, marca fallidos)
   var tr = _trace.get(id);
   if (!tr) {
     if (d.status === 'delivered' || d.status === 'read') return; // solo los que vimos salir (no los de otra sesión)

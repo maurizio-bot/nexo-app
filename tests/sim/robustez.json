@@ -16,7 +16,8 @@
  "debil": {
   "grave": 9,
   "media": 4,
-  "leve": 2
+  "leve": 2,
+  "resuelto": 0
  },
  "areas": [
   {
@@ -148,8 +149,9 @@
    ],
    "debiles": [
     {
-     "g": "media",
-     "d": "Android 8–11: sin la ubicación activada no escanea y no se avisa"
+     "g": "resuelto",
+     "d": "Android 8–11: sin la ubicación activada no escanea y no se avisa",
+     "resuelto": "03-12: aviso «Activa la ubicación…» (ble_connections.js loc_off_hint; PluginBtState isLocationEnabled). Revisado 04-12."
     }
    ]
   },
@@ -504,8 +506,9 @@
      "d": "Varios enlaces con el mismo contacto a la vez; en algunos sitios la identidad aún se deduce de la dirección"
     },
     {
-     "g": "leve",
-     "d": "disconnectDevice solo cierra los enlaces en los que este teléfono es el cliente"
+     "g": "resuelto",
+     "d": "disconnectDevice solo cierra los enlaces en los que este teléfono es el cliente",
+     "resuelto": "3167: el servidor GATT también corta el entrante (PluginBtState/BleSinApp cancelConnection). Revisado 04-12."
     },
     {
      "g": "leve",
@@ -2355,8 +2358,9 @@
      "d": "F6/ring: la radio renueva el wakelock y las ofertas de llamada falsas suenan (molestia/batería)"
     },
     {
-     "g": "leve",
-     "d": "F7: FileProvider con rutas demasiado amplias (latente)"
+     "g": "resuelto",
+     "d": "F7: FileProvider con rutas demasiado amplias (latente)",
+     "resuelto": "2947: file_paths.xml solo expone cacheDir/nexo_open y Pictures/ de la cámara (3171). Revisado 04-12."
     },
     {
      "g": "leve",

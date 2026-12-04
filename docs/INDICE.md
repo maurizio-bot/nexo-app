@@ -92,3 +92,32 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | `docs/PROGRESO.md` | Historial de builds y bases estables (cómo volver a una). |
 | `docs/PENDIENTES.md` | Puntero: la lista vieja de pendientes está en `docs/historial/`. El código lo nombra: no se mueve. |
 | `docs/historial/` | Planes, revisiones, traspasos y pendientes viejos. Movidos el 04-12: `COMO_TRABAJAMOS` (→ ESTANDAR), `AUDITORIA_CAMINOS` (→ CAMINOS §6), `AUDITORIA_CONEXIONES_28-11`, `INTERNET`, `CANAL_DIAGNOSTICO` (→ DIAGNOSTICO), `PASO_A_TIENDA` y `MATRIZ_MISIONES` (→ TIENDA), `COMPARATIVA_APPS`, `DECISIONES_30-11_cumplido` (§1–§2). Antes: `PRUEBAS_FISICAS`, `PLAN_ENTREGA`, `NEXO_CONTEXTO`, `REVISION_*_29-11`, `MEDICION_CAMINOS`, `COLA_DE_PULIDO`. |
+
+## 10. Repositorio privado (`nexo-private`; se clona solo si la tarea lo necesita)
+| Si buscas | Abre | Dónde |
+|---|---|---|
+| Lo urgente de la semana que no es código (tienda, probadores, fechas) | `nexo-private/TABLERO.md` | §1 URGENTE; §3 decisiones del dueño |
+| Fechas de la tienda y la prueba cerrada | `nexo-private/negocio/DOC1_LANZAMIENTO.md` | tabla de fechas y O1 |
+| Rumbo del producto, lanzamiento y metas de negocio | `nexo-private/negocio/PLAN_NEXBEAT.md` | partes 1–5 |
+| Seguridad: qué falta y qué espera decisión | `nexo-private/AREAS_PRIVADAS.md` | §1 |
+| Negocio y dinero: qué falta | `nexo-private/AREAS_PRIVADAS.md` | §6 |
+
+| Documento | Estado | Para qué sirve / cuándo abrirlo |
+|---|---|---|
+| `TABLERO.md` | VIGENTE (estado) | Lo primero en cualquier sesión que no sea solo código: urgentes §1, áreas §2, decisiones §3. |
+| `AREAS_PRIVADAS.md` | VIGENTE (estado) | Áreas 1 Seguridad y 6 Negocio, con pesos (entran en el global de AREAS). |
+| `README.md` | VIGENTE | Qué hay en el privado. |
+| `negocio/PLAN_NEXBEAT.md` | VIGENTE (plan; manda) | Rumbo, escalera de lanzamiento y metas de negocio. |
+| `negocio/DOC1_LANZAMIENTO.md` | VIGENTE (plan con fechas) | Tareas de tienda y lanzamiento con fecha y estado. |
+| `negocio/DOC2_PRIMEROS_10_MINUTOS.md` | VIGENTE (diseño) | Experiencia del usuario nuevo (bienvenida, primer chat). |
+| `negocio/PLAY_FICHA/` (FICHA, PERMISOS_Y_SERVICIOS, SEGURIDAD_DE_LOS_DATOS, CLASIFICACION_Y_PRUEBA_CERRADA, POLITICA_DE_PRIVACIDAD, TERMINOS_DE_USO) | VIGENTE (textos listos; términos en borrador) | Al llenar Play Console. |
+| `negocio/PROBADORES.md` | VIGENTE (registro) | Lista de la prueba cerrada. |
+| `negocio/LEGAL_Y_FISCAL.md` | VIGENTE (plan) | Contadora, IMPI, términos. |
+| `negocio/icono_nexbeat_E2/`, `negocio/sitio_nexbeat/` | VIGENTE | Logo vigente; página pública de privacidad. |
+| `seguridad/FENIX_ENTORNO.md` | VIGENTE (diseño) | Recuperación de cuenta (manda sobre `FENIX_RECUPERACION.md`). |
+| `seguridad/PARA_LA_AUDITORIA_FINAL.md` | VIGENTE (lista) | Apuntes para la auditoría final antes de la tienda. |
+| `seguridad/AUDITORIA_FINAL_2026-11-23.md`, `AUDITORIA_COMPLETA_03-11.md`, `AUDITORIA_ZIP_03-11.md`, `SEGURIDAD.md`, `SEGURIDAD_ATAQUE_2026-11-07.md` | REFERENCIA | Auditorías y análisis; AREAS_PRIVADAS cita sus pendientes. |
+| `negocio/PLAN_NEGOCIO.md`, `RENTABILIDAD_MX.md`, `PAGOS_PROPUESTA.md`, `DIFUSION.md`, `CONVERSACION_ESTRATEGIA_2026-11-10.md`, `REVISION_EXTERNA_2026-11-19.md`, `PROPUESTA_RETENCION_2026-11-30.md`, `WHATSAPP_VS_NEXO.md`, `NOMBRE.md`, `PLAY_CODIGO_2026-11-22.md`, `PENDIENTES_NEGOCIO.md`, `icono_sol/` | REFERENCIA | Fuentes que resume `PLAN_NEXBEAT.md`; se consultan, no se mantienen. |
+| `negocio/IDEAS.md`, `EMPRESAS_*`, `ESTUDIO_MINIJUEGOS.md`, `STREAM_PROPUESTA.md`, `IOS_*` | REFERENCIA ⏸ | Después de EDC. |
+| `negocio/PLAN.md`, `PLAN_DE_BATALLA.md`, `RUTA_LANZAMIENTO.md`, `LANZAMIENTO.md`, `SISTEMA_LANZAMIENTO_HIBRIDO_2026-11-30.md`, `MONETIZACION_Y_ENTRETENIMIENTO.md`, `DICIEMBRE.md`, `A_LA_PAR.md`, `COMPARATIVA.md`, `IDENTIDAD.md`, `DISENO_2026.md`, iconos viejos, `seguridad/AUDITORIA.md`, `FENIX_RECUPERACION.md`, `VERIFICACION_ANALISIS_03-11.md` | HISTÓRICO | Superados (casi todos por `PLAN_NEXBEAT.md`); se quedan en su sitio porque otros documentos los nombran. |
+| `diagnosticos/diagnosticos.json`, `tiempos_conexion.json` | registro | Cada diagnóstico del dueño (datos de personas reales: no al público). |

@@ -134,7 +134,6 @@ export function openChatInfo(cid) {
     h.value = v;
     try { h.dispatchEvent(new Event('blur')); } catch (e) {}
     try { h.dispatchEvent(new Event('input')); } catch (e) {} // el alto y la letra del nombre (main._fitContactName)
-    placeChevron();
     var bi = _bi(); if (bi && typeof bi.renderContactsList === 'function') { try { bi.renderContactsList(); } catch (e) {} }
   });
   nm.addEventListener('keydown', function(e) { if (e.key === 'Enter') { e.preventDefault(); nm.blur(); } });
@@ -144,30 +143,6 @@ export function openChatInfo(cid) {
   _optionRows(b, cid, function() { return p.sheet; });
   return p.sheet;
 }
-
-// ===== El «›» junto al nombre: al final de la última línea del nombre =====
-var _mir = null;
-export function placeChevron() {
-  try {
-    var info = $('chat-contact-info'), nm = $('chat-contact-name'), ch = $('chat-name-chev');
-    if (!info || !nm || !ch) return;
-    if (!nm.value || !nm.clientWidth) { ch.style.display = 'none'; return; }
-    var cs = getComputedStyle(nm);
-    if (!_mir) { _mir = _el('div'); _mir.setAttribute('aria-hidden', 'true'); _mir.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;'; document.body.appendChild(_mir); }
-    ['fontSize', 'fontWeight', 'fontFamily', 'letterSpacing', 'lineHeight', 'wordBreak', 'overflowWrap', 'whiteSpace', 'paddingLeft', 'paddingRight', 'boxSizing'].forEach(function(k) { _mir.style[k] = cs[k]; });
-    _mir.style.width = nm.clientWidth + 'px';
-    _mir.textContent = nm.value;
-    var mk = _el('span', '', '​'); _mir.appendChild(mk);
-    var lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.15 || 20;
-    var maxTop = Math.ceil(nm.clientHeight - lh + 1); // si el nombre pasa de 2 líneas, el «›» va al final de lo que se ve
-    var x = mk.offsetLeft, y = Math.min(mk.offsetTop, Math.max(0, maxTop));
-    var ir = info.getBoundingClientRect(), nr = nm.getBoundingClientRect();
-    ch.style.display = '';
-    ch.style.left = Math.round(nr.left - ir.left + x + 2) + 'px';
-    ch.style.top = Math.round(nr.top - ir.top + y + (lh - ch.offsetHeight) / 2) + 'px';
-  } catch (e) {}
-}
-function _soonChev() { setTimeout(placeChevron, 0); setTimeout(placeChevron, 120); setTimeout(placeChevron, 450); }
 
 export function installChatInfo() {
   var av = $('chat-contact-avatar');
@@ -188,12 +163,7 @@ export function installChatInfo() {
     info.setAttribute('aria-label', t('chat_info', 'Información'));
     info.style.cursor = 'pointer';
     info.addEventListener('click', function(e) { e.stopPropagation(); e.preventDefault(); try { nm.blur(); } catch (x) {} openChatInfo(); });
-    var ch = _el('span', '', '›'); ch.id = 'chat-name-chev'; ch.setAttribute('aria-hidden', 'true');
-    info.appendChild(ch);
-    nm.addEventListener('input', _soonChev);
+    // Dueño 04-12: sin el «›» gris junto al nombre (se veía como un tercer color pegado al nombre); el nombre sigue siendo el botón
   }
-  window.addEventListener('nexo:ble:openChat', _soonChev);
-  window.addEventListener('nexo:groups', _soonChev);
-  window.addEventListener('resize', _soonChev);
   // Si la foto cambia con el visor abierto (llega la del contacto o la del grupo), se repinta al reabrir; la cabecera ya la repinta main.js
 }

@@ -1,6 +1,6 @@
-# Nexbeat — Estado por área (% recalculados 03-12-2026 con `tools/areas_calc.py`; lista 🔴 al día 03-12)
+# Nexbeat — Estado por área (% recalculados 04-12-2026 con `tools/areas_calc.py`; lista 🔴 al día 04-12)
 
-> **Estado del documento:** VIGENTE · tipo: estado/avance · al día 03-12 · índice de todos los documentos: `docs/INDICE.md`
+> **Estado del documento (04-12):** VIGENTE · tipo: estado/avance · al día 04-12 · índice de todos los documentos: `docs/INDICE.md`
 
 **Método:** cada área cuenta sus bloques de trabajo grandes sin repetir (se quitan los que dejó viejos una build posterior o la regla
 «no se arreglan versiones viejas»); peso grande ×3, mediano ×2, pequeño ×1; «en prueba del dueño» cuenta 80 %; % = hecho / (hecho + falta).
@@ -14,15 +14,15 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 | # | Área | % | Estado en una línea |
 |---|---|---|---|
 | 1 | Seguridad | **54 %** | Cifrado sólido y auditado; Fénix desde 4 guardianes y con trozos dañados (03-12); falta Fénix Entorno y la auditoría final. Detalle en el privado. |
-| 2 | Conexión y robustez | **53 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Baja del 57 % porque se sumó trabajo nuevo, no porque algo se rompiera. |
-| 3 | Mensajes y chat | **78 %** | Todo lo básico hecho; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada y el punto de encuentro. |
-| 4 | Llamadas | **62 %** | Voz, vídeo, grupo, dos a la vez y pantalla compartida hechos; falta el eco, el auricular/altavoz automático, el gasto de datos por relés y la llamada que cambia de camino (E4). |
-| 5 | Interfaz | **74 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2; estados en su pantalla y modo sol en prueba; falta la bienvenida ≤ 40 s y quitar los avisos de camino en la app final. |
+| 2 | Conexión y robustez | **57 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Medición de internet: `CALIDAD_CAMINOS.md` §6. |
+| 3 | Mensajes y chat | **81 %** | Todo lo básico hecho, editor de fotos y lista de quién ve mis estados; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada y el punto de encuentro. |
+| 4 | Llamadas | **62 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; falta el eco, el gasto de datos por relés, sin DTX y la llamada que cambia de camino (E4). |
+| 5 | Interfaz | **75 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; falta la bienvenida ≤ 40 s y quitar los avisos de camino en la app final. |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
-| 7 | Publicación | **48 %** | Cuenta, paquete, privacidad y ficha hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
-| | **Global** | **56 %** | Media ponderada por el peso de cada área (sin iPhone: 56 %). |
+| 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
+| | **Global** | **59 %** | Media ponderada por el peso de cada área (sin iPhone: 60 %). |
 
-## 🔴 Problemas grandes (al día 03-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
+## 🔴 Problemas grandes (al día 04-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
    y **llamada que cambia de camino**: E1 (medir), E2 (aviso entre los dos) y lo principal de E3 (preparar en intermedio, cambiar en
    malo; 01-12) HECHOS; falta el gemelo Kotlin (app dormida), el mando entero a `elegir()` y E4 (llamada). `CAMBIO_CAMINOS_PLAN.md`.
@@ -33,8 +33,9 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    de camino para que sea instantáneo y sin errores; por fases F0–F5 cuando haya menos carga: `docs/CAMINOS.md` §6.
 2. **App dormida o muerta por el sistema** (#87): Bluetooth entero en el nativo (fase 2, pasos 1–5, APK 3190) y «vuelve sola»
    (3189/3192): EN VIGILANCIA. 01-12: el vivo Y quedaba fuera de la red con «reconectar automáticamente» apagado (ajuste del teléfono).
-3. **Internet prestado y Jump**: el puente elige relé por puntos (01-12); FALTA preferir Jump BT→puente→Wi-Fi local cuando el otro
-   solo tiene internet prestado (grande, junto con el 1).
+3. **Internet prestado y Jump**: el puente elige relé por puntos (01-12); HECHO EN PARTE 03-12: si YO le presto internet por Bluetooth
+   y ese Bluetooth está listo, su «internet» no cuenta como otro camino y va directo por Bluetooth (`net_link.js` `canReach` +
+   `gw.servingBt`). FALTA el resto de preferir Jump BT→puente→Wi-Fi local cuando el otro solo tiene internet prestado (junto con el 1).
 4. **Wi-Fi Direct** (vagón, multitud): cuando se intenta funciona (≈22 MB/s); arreglados el Wi-Fi del otro apagado (3196), el montaje
    medido y el acuse en 8 s (3197). Falta la prueba del dueño en el caso real sin Wi-Fi ni datos.
 5. **Llamadas**: eco al hablar desde el vivo en grupo de 3 (esperando pruebas del dueño de a dos y diagnósticos).
@@ -47,12 +48,12 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    dueño 02-12, cuando él diga): `docs/TIENDA.md` §1.
 9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
-Pesos de cada área (hecho / total, 03-12): 1 → 19,4/36 · 2 → 43,2/82 · 3 → 28,8/37 · 4 → 21,2/34 · 5 → 14,8/20 · 6 → 5/22 · 7 → 14,8/31.
+Pesos de cada área (hecho / total, 04-12): 1 → 19,4/36 · 2 → 46,2/81 · 3 → 30,8/38 · 4 → 21,2/34 · 5 → 15,8/21 · 6 → 5/22 · 7 → 16,8/31.
 
 ## 1. Seguridad — 54 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 
-## 2. Conexión y robustez — 53 %
+## 2. Conexión y robustez — 57 %
 **Hecho**
 - Bluetooth LE estable: pings y pong nativo, enlaces repetidos, solo a quien está cerca (3084), Bluetooth apagado/encendido (2995, 3082). ×3
 - Internet por relés públicos + Tor + relés de reserva en segundos (3114). ×3
@@ -64,6 +65,8 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Entrega con la app cerrada y la pantalla encendida (prueba del dueño 14-11: llegan puntuales). ×2
 - Archivo a una app dormida: despertar primero y sondear (3124, 3127). ×1
 - Aviso al usuario si Nexbeat se quitó de recientes o con «Forzar detención» (deja de recibir; `phone_sleep.js`; visto 03-12). ×1
+- Al ABRIR la app en frío (3108, S24 19-11: 4,4 MB repetidos de los relés): lo guardado con la app cerrada ya no sube el margen a 10 min (`net_relays._noteLag`, `margencongelado.js` M4; 03-12, APK 04-12). ×1
+- Mensaje atorado durante una videollamada (S23→S24, 19-11: texto de 9 trozos ≥ 17 min, «Buzón no disponible: Abortado»): arreglado, prueba `tests/sim/textoatorado.js` (T1 llega entero ≤ 90 s, T2 ✓✓ ≤ 120 s, T3 sin «Abortado»). ×2
 
 **En prueba del dueño**
 - Camino preparado al abrir el chat: saludo por internet al abrir y repaso al empezar a escribir (3147, APK 3075). ×1
@@ -89,7 +92,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Resúmenes del 15-11 (build 3070): el S24 tardó en tener internet listo 13,7 s de media (máx. 119 s, 21 veces); el S23 gastó 11,6 %/h de batería en segundo plano (todo el teléfono) y 50,9 MB de datos móviles en NEXO. Revisar en cuanto haya diagnóstico de la 3073.
 - Cambio de camino: gemelo Kotlin (app dormida) y el mando entero a `elegir()` (`CAMBIO_CAMINOS_PLAN.md`). ×2
 - Coordinación entre dos Nexbeat, escalones P1–P4 (se dicen su estado y eligen juntos; diseño hecho en `COORDINACION_CAMINOS.md`; 03-12: P1 y P2 de la app hechos —estado en el saludo, en el «cq» y al cambiar, con batería; visto en el diagnóstico—; falta el tope de enlaces del nativo y P3–P4). ×3
-- Internet prestado: preferir Jump BT → puente → Wi-Fi local cuando el otro solo tiene internet prestado (🔴 3). ×2
+- Internet prestado: preferir Jump BT → puente → Wi-Fi local cuando el otro solo tiene internet prestado (🔴 3; hecho en parte 03-12: con quien le presto internet por Bluetooth, va por ese Bluetooth, `net_link.canReach`/`gw.servingBt`; falta el resto). ×2
 - Caminos nuevos: Wi-Fi Aware (prioridad sobre WD y BT para lo que se manda), punto de acceso local, Bluetooth clásico (diseño en `CONTRATO_CAMINOS_28-11.md` §B.2.10, 03-12). ×3
 - Auditoría de caminos F0–F5: cada conexión, reconexión y cambio, instantáneo y sin errores (`docs/CAMINOS.md` §6; estándar en `CALIDAD_CAMINOS.md`). ×3
 - Modo multitud (P5): cientos de NEXO cerca, primero los contactos (meta EDC; ESTADO 15-11). Estudio en `docs/EDC_LIMITES.md`; hecho el n.º 1 (3184, «Agregar» con freno: 500 NEXO CPU 95 % → 18 %); faltan el gestor de enlaces con prioridad de contactos y los demás (esperan al dueño). ×3
@@ -97,8 +100,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Batería de un día entero: latido del Wi-Fi cada 4 s, medir al final del día (PENDIENTES 15-11 tarde; robustez.json «caminos»). ×2
 - Causa raíz del estado de cifrado que vuelve atrás (Nubia; PENDIENTES 13-11, 3067). ×1
 - Cuotas de espacio por contacto (Grok 4; PENDIENTES 15-11 tarde). ×1
-- Al ABRIR la app en frío (3108, S24 19-11 09:57: 4,4 MB repetidos de los relés): lo guardado mientras estaba cerrada subía el margen a 10 min; HECHO 03-12 (`net_relays._noteLag`, `margencongelado.js` M4), va en la APK siguiente a la de hoy. ×1
-- **Mensaje atorado durante una videollamada** (S23→S24, 19-11 21:28–21:46): el S23 no oía la presencia del S24 por internet aunque estaban en videollamada; un texto de 9 trozos quedó ≥ 17 min sin llegar («Buzón no disponible: Abortado»). Revisar por qué la presencia por relés se pierde de un solo lado con datos móviles + ahorro de batería. ×2
 - Videollamada: tras cada cambio de red del otro, errores de decodificación y huecos sin imagen de hasta ~25 s (19-11 21:21). ×1
 - Al ACTUALIZAR la app, los contactos cercanos quedan con un enlace viejo ~1 min (MTU 23 y zombi): el proceso muere sin cortar nada (3251 no lo cubre). Vigilar; con menos actualizaciones pasará poco. ×1
 - Diagnósticos de la 3097–3107 con «Bluetooth apagado/encendido» suelto y ~20 desconexiones viejas al volver a primer plano (Zhelowsky 11:32, 18-11). Revisar si 3251 lo cubre. ×1
@@ -114,7 +115,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Internet rápido para archivos por conexión directa (WebRTC, paso 4; PENDIENTES 14-11 «caminos», PREPARADO).
 - Relés propios / servidor TURN: decidido esperar a que NEXO dé ingresos (16-11).
 
-## 3. Mensajes y chat — 78 %
+## 3. Mensajes y chat — 81 %
 **Hecho**
 - Texto cifrado con ✓ / ✓✓ / leído; responder, reenviar, editar, eliminar, copiar. ×3
 - Fotos, vídeos y archivos con miniaturas; guardar en la galería con respuesta (3130). ×2
@@ -127,6 +128,8 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Sin avisos del chat abierto también por internet (dueño 17-11; 3172). ×1
 - «Ver una vez» también para vídeos (3163) y foto del contacto como icono grande en el aviso (`MsgNotifier` setLargeIcon; visto 03-12). ×2
 - Abrir el chat tocando el aviso manda el «leído» de lo que ya estaba (3158, prueba en ci.js; visto 03-12). ×1
+- Editor de fotos antes de mandar: dibujar, texto, girar, recortar, deshacer (`photo_edit.js`, prueba `fotoeditar.js`; 03-12, APK 04-12). ×1
+- Lista de quién ve mis estados («todos excepto» / «solo», `estados.js` statusAllowed/setStatusPrivacy, 3358). ×1
 
 **En prueba del dueño (rama, APK 3072)**
 - Nota de voz: mantener y soltar envía; deslizar a la izquierda cancela (3143, 3145). ×1
@@ -137,18 +140,16 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Visor de fotos: deslizar entre fotos y vídeos del chat, arriba/abajo para cerrar (3159). ×1
 - Varias fotos eligiendo cuáles van de «ver una vez» (3160). ×1
 - Buscador fijo arriba en Chats, deslizar para quitar un chat, «Archivar» (3196). ×1
-- Encuestas y mensajes temporales (3167). ×2
+- Encuestas y mensajes temporales 24 h / 7 d / 90 d (3167; `poll.js`, `chat_disappear.js`). ×2
 - Bloquear contacto (3153). ×1
 
 **Falta**
 - Texto del mensaje en el aviso con la app cerrada (llave en el Keystore; aprobado; PENDIENTES 15-11 noche «anti-suplantación»). ×2
 - Punto de encuentro sin señal («¿dónde están?»), para EDC (plan, etapa 4). ×2
 - Adjuntos de grupo por Bluetooth de más de ~1 MB (robustez.json «grupos»). ×1
-- Editor de fotos antes de mandar: dibujar, texto, girar, recortar, deshacer (`photo_edit.js`, prueba `fotoeditar.js`; HECHO 03-12, va en la APK siguiente a la de hoy). ×1
 
 **Espera decisión del dueño**
 - Vídeos de TikTok/Instagram/Facebook (dueño 16-11): propuesta (1) enlaces tocables con tarjeta del sitio, abre en su app; (2) NEXO en el menú «Compartir» de Android (nativo); volver con el gesto de atrás (deslizar desde abajo es «inicio» del sistema). Después: vista previa generada por quien manda. Ver dentro de NEXO: no por ahora (inicio de sesión, abrir la seguridad de la app). ×1
-- Ninguna abierta.
 
 ## 4. Llamadas — 62 %
 **Hecho**
@@ -185,7 +186,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - «Rechazar» con la app cerrada firmado por el nativo, para que el que llama se entere al momento (§4.7).
 - Llamadas por internet que caen a relés con datos móviles: sin servidor TURN propio no hay arreglo completo (espera ingresos).
 
-## 5. Interfaz — 74 %
+## 5. Interfaz — 75 %
 **Hecho**
 - 5 idiomas (español, italiano, inglés, portugués de Brasil, francés), también en los avisos del teléfono (3121–3123). ×3
 - Estilo unificado con la pantalla de Contactos en toda la app (3140, APK 3071). ×2
@@ -193,6 +194,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Textos auditados, todo en «tú», chat aligerado con miniaturas (2979–2990, 2987). ×1
 - Nombre «Nexbeat» y logo «E2» (29-11; detalle en el privado). ×1
 - Asistente de batería al instalar: pantalla que explica y abre el ajuste, y guía al «inicio automático» del fabricante (`battery_prompt.js`, 2811; visto 03-12). ×1
+- Sin ✕ ni «atrás» visibles: se sale con el gesto de atrás (chat, Perfil, Ajustes y Agregar 2875; hojas, barras, editor, reenviar, compartir, destacados, crear grupo, juego, concierto 03-12; cámara 04-12; `nexo_theme.css`). ×1
 
 **En prueba del dueño**
 - NEXO Touch: tick, onda y pulso al tocar, ajuste de vibración (2968; §A.21). ×2
@@ -212,7 +214,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 ## 6. Negocio y dinero — 23 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 
-## 7. Publicación — 48 % (53 % sin iPhone)
+## 7. Publicación — 54 % (60 % sin iPhone)
 **Hecho**
 - Actualizador automático para probadores, con las novedades de cada versión (2986, 3105, 3107, 3110). ×2
 - NOVEDADES en 5 idiomas y flujo de lanzamiento. ×1
@@ -220,6 +222,8 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Licencia «Todos los derechos reservados» y documentos privados en su repositorio (15-11). ×1
 - Cuenta de desarrollador de Google Play y paquete `com.nexbeat.app` (nombre de tienda Nexbeat). ×2
 - Política de privacidad y borrado de datos publicados; textos de la ficha e icono (TABLERO del privado). ×2
+- Diagnóstico escondido en la versión de Play, vivo por detrás (dueño 16-11): sin «Copiar diagnóstico» en la de tienda; el envío automático sigue (`updater_tienda.js`; 03-12, APK 04-12). ×1
+- Página web del enlace de invitación en GitHub Pages (`web/i.html`, rama `gh-pages`; `invite.js` apunta a `maurizio-bot.github.io/nexo-app/i`). ×1
 
 **En prueba del dueño**
 - Enlace de invitación desde «Agregar» (WhatsApp, TikTok, «Más»; 3129, 3181). ×2
@@ -227,19 +231,17 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Versión de tienda sin actualizador propio (código 01-12, Firebase 03-12; AAB desde la 3261): falta probar el AAB instalado. ×2
 
 **Falta**
-- Permisos delicados justificados y quitar los que sobren (03-12: en la versión de tienda ya fuera instalar APK, batería directa, servicio de ubicación y Nearby Connections; FALTA probar en Android 13+ sin `READ_MEDIA_*` y quitarlos). ×2
-- Términos de uso y formularios de Play (seguridad de datos con el diagnóstico, edad, revisor). ×2
+- Permisos delicados justificados y quitar los que sobren (03-12: en la versión de tienda ya fuera instalar APK, batería directa, servicio de ubicación y Nearby Connections; 04-12: QUITADOS `READ_MEDIA_IMAGES/VIDEO` del manifiesto (no los usaba nada); FALTA probar en Android 13+ que fotos, vídeos y galería siguen funcionando). ×2
+- Términos de uso (BORRADOR 04-12 en `nexo-private/negocio/PLAY_FICHA/TERMINOS_DE_USO.md`, espera al dueño; falta publicarlo en `web/terminos.html`) y formularios de Play (seguridad de datos con el diagnóstico, edad, revisor). ×2
 - Prueba cerrada de 14 días con al menos 12 personas, desde mediados de diciembre. ×2
 - Ficha de la tienda: capturas y vídeo (los textos e icono, hechos). ×1
-- Diagnóstico escondido en la versión de Play, vivo por detrás (dueño 16-11): HECHO 03-12 (sin «Copiar diagnóstico» en la de tienda; el envío automático sigue; `updater_tienda.js`); va en la APK siguiente a la de hoy. ×1
 - Firma de publicación con la llave del dueño (secretos de la llave de subida). ×1
-- Página web del enlace de invitación (PENDIENTES 15-11 noche). ×1
 - Invitar con un motivo fuerte: propuestas (dueño 16-11). ×1
 - Paso a producción. ×1
 - iPhone: espera a que NEXO dé ingresos (dueño 16-11). ×3
 
 **Espera decisión del dueño**
-- Dónde va la página del enlace de invitación (su GitHub, gratis, o dominio propio).
+- Dominio propio para la página de invitación (hoy en su GitHub, gratis; ver «Hecho»): solo si se compra `nexbeat.app/.com`.
 - ¿Se acepta sola una invitación que trae un código válido mío? (PENDIENTES 15-11 noche).
 
   - 20-11 (dueño, prueba real): ha hecho mucho tiempo total de videollamada con el S23 y «me sigue sobrando batería, es alucinante». Es un HECHO; 3114 lo medirá solo para tener la cifra, no para validarlo.

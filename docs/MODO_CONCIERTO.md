@@ -1,12 +1,14 @@
 # Modo concierto — diseño acordado con el dueño (25-11-2026 noche, México)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: diseño · parte de la app hecha · prioridad 🟢 · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** VIGENTE · tipo: diseño · app y nativo hechos (propuesta A), falta medir en campo · prioridad 🟢 · índice: `docs/INDICE.md`
 
-**Estado (02-12): PARTE DE LA APP HECHA** (en la rama, sin subir): `src/ui/concierto.js` (estado, acciones 'cc', reglas),
+**Estado (04-12): APP Y NATIVO HECHOS** (en la APK del 04-12): `src/ui/concierto.js` (estado, acciones 'cc', reglas),
 `concierto_ui.js` (interruptor + aviso amarillo, franja del grupo, «¿Dónde están todos?», aviso al buscado, «¿Sigues?»), `find_ui.js`
 (buscar con los colores, GPS cuando es 🔴, «¡Ya lo encontraste!»); «Nuevo grupo» de una pantalla (`groups_ui.js`), sección en Ajustes
-(`group_panel.js`), invitación con el aviso (`group_invite_row.js`). Prueba `tests/sim/concierto.js` (3 teléfonos). **FALTA el NATIVO**
-(ubicación del buscado con la app dormida, servicio `location`, anuncio más seguido): ver «Nativo: propuesta» al final.
+(`group_panel.js`), invitación con el aviso (`group_invite_row.js`). Prueba `tests/sim/concierto.js` (3 teléfonos). **NATIVO HECHO** (propuesta A, 02-12/03-12):
+`ConciertoCore.kt` + `ConciertoNative.kt` (modos cifrados en reposo, servicio con tipo «ubicación», GPS del buscado con la app oculta
+cada 15 s por Bluetooth `OutboxBle` e internet `NetBg`). La versión de TIENDA no declara aún el tipo «ubicación» hasta después de la
+prueba cerrada. FALTA medirlo en campo con dos teléfonos (líneas `[CC]`) (el primer paso de UWB, que el diagnóstico diga si el teléfono lo tiene, ya está: `diag_state.js`).
 Decisiones técnicas tomadas por Claude: lo que el buscado escribe desde su aviso va al chat del GRUPO (no privado: el otro puede no ser
 su contacto); «Pídeles que te busquen» = acción 'call' a los del modo; un 'seek' de quien no está en el modo se ignora.
 Antes de programar más, leer esto entero. Si algo no está aquí, se pregunta al dueño.
@@ -146,4 +148,4 @@ Bluetooth → si LOS DOS tienen UWB y están a ≲ 50 m: «a 12 m, a tu izquierd
 pasan por el Bluetooth que ya hay (androidx.core.uwb). Límites a confirmar: solo gama alta (Pixel 6 Pro+, Galaxy S21+/Ultra en adelante,
 Z Fold; los modelos base no); probablemente pide la app a la vista al menos en el que busca; Android↔iPhone no está claro.
 Cuándo: después de medir en campo el nativo del modo (arriba); entra como mejora de la parte de cerca. Primer paso barato: que el
-diagnóstico diga si el teléfono tiene UWB (FEATURE_UWB).
+diagnóstico diga si el teléfono tiene UWB (FEATURE_UWB) — HECHO 03-12 (`diag_state.js`, «Wi-Fi Aware sí/no · UWB sí/no»).

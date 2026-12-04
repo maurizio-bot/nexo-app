@@ -86,12 +86,10 @@ body:not(.chat-view-active) #nexo-pin-bar, body.vault-visible #nexo-pin-bar { di
 /* Revisión visual 28-11: el botón flotante tapaba el aviso de cifrado (el primer elemento del chat): se le deja su hueco */
 body:has(#nx-grp-hist) #e2e-banner { margin-top: 48px !important; }
 
-/* ===== Dueño 27-11 (propuesta B, chat_info.js): foto = ver la foto; nombre › = «Información» ===== */
+/* ===== Dueño 27-11 (propuesta B, chat_info.js): foto = ver la foto; nombre = «Información» (sin «›» desde 04-12) ===== */
 #chat-contact-info { position: relative; }
 #chat-contact-avatar { z-index: 3; } /* el nombre (relative, por el «›») no debe tapar la foto */
 #chat-contact-name[readonly] { cursor: pointer; caret-color: transparent; -webkit-user-select: none; user-select: none; }
-#chat-contact-name { padding-right: 16px !important; }
-#chat-name-chev { position: absolute; font-size: 22px; line-height: 1; font-weight: 700; color: var(--nx-muted, rgba(255,255,255,0.6)); pointer-events: none; padding: 0 2px; }
 #chat-contact-name[readonly] { pointer-events: none; } /* el toque lo recibe el bloque del nombre (#chat-contact-info, el botón) */
 .nx-photo-view { position: fixed; inset: 0; z-index: 2147483646; background: #000; display: flex; flex-direction: column; box-sizing: border-box;
   padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }

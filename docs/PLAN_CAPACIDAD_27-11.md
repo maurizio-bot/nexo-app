@@ -1,6 +1,10 @@
 # Plan «acortar la distancia» (dueño 27-11, tras `docs/historial/COMPARATIVA_APPS.md`)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: plan · prioridad 🟢 · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** VIGENTE · tipo: plan · prioridad 🟢 · índice: `docs/INDICE.md`
+>
+> **Avance (revisado en el código 04-12):** §0 S1 HECHO (`ble_sync.js`: 1 a 1, texto, dos sentidos; deslizar abajo = actualizar,
+> `chat_nav._chatPullRefresh`); faltan S2 archivos, S3 grupos y «lo mío que perdí yo». §1 (tope 2000) pendiente, GRANDE (domingo 06-12).
+> §2–§5 y §7 sin empezar (`GMAX_AUDIO` 5, `GS_MAX_MEMBERS` 32). §6: ver marcas en la lista.
 
 Todo lo de abajo está APROBADO por el dueño («donde tú me propones la solución, se hace esa»). Orden de trabajo:
 
@@ -42,11 +46,14 @@ PORQUÉ: que nada se pierda y que los dos (o todos en un grupo) tengan la misma 
 ## 5. Grupos de hasta 100 (hoy 32, `GS_MAX_MEMBERS`): junto con el buzón (un archivo se sube una vez) y cuidando los límites de relés.
 
 ## 6. Baratos (entre medio)
-- Quitar los ~20 botones de atrás/X que quedan (lista en la comparativa / inventario: Nuevo grupo, Reenviar, Compartir contactos,
-  Enviar a, Destacados, revisión de galería, cobro, pasar cuenta, editor de stickers, cámara, buscar en chat, selección, guía, juegos).
-- Lista de quién ve mis estados. Mensajes que desaparecen (24 h / 7 d / 90 d). Notas de vídeo (botón junto al de foto en la cámara).
-  Encuestas. Ubicación en vivo (permiso de ubicación; «todo el tiempo» para pantalla apagada).
-- Por comprobar: «stickers/emoji con audio» de WhatsApp (no confirmado).
+- ✅ (03-12) Quitar los ~20 botones de atrás/X que quedan (Nuevo grupo, Reenviar, Compartir contactos, Enviar a, Destacados, revisión
+  de galería, buscar en chat, selección, juegos…): ocultos por CSS (`nexo_theme.css`, regla del 03-12). Los «Cancelar» de cobro, pasar
+  cuenta y editor de stickers quedan (son acciones). ✅ La ✕ de la cámara, oculta el 04-12.
+- ✅ Lista de quién ve mis estados (`estados.js`, 3358). ✅ Mensajes que desaparecen 24 h / 7 d / 90 d (`chat_disappear.js`, 3167).
+  ✅ Encuestas (`poll.js`, 3167). ⬜ Notas de vídeo (botón junto al de foto en la cámara): sin empezar.
+  ⬜ Ubicación en vivo (permiso de ubicación; «todo el tiempo» para pantalla apagada): sin empezar; ojo, choca con la versión de
+  tienda «sin ubicación en el servicio» → decisión del dueño.
+- ⬜ Por comprobar: «stickers/emoji con audio» de WhatsApp (no confirmado).
 
 ## 7. Traducción dentro del teléfono, sin internet (ML Kit).
 

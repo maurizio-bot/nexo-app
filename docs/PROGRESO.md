@@ -1,6 +1,6 @@
 # NEXO — Estado del proyecto
 
-> **Estado del documento (03-12):** HISTORIA (historial de builds; se busca con grep) · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** HISTÓRICO (historial de builds; se busca con grep) · índice: `docs/INDICE.md`
 
 Última actualización: 2026-12-01 (último publicado: APK 3196). Lo vivo está en `ESTADO.md` (TRASPASO) y lo de cada APK en `NOVEDADES.md`.
 
