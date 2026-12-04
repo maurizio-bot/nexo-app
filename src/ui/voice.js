@@ -191,11 +191,14 @@ async function _startVoiceRecording() {
     // sources»); mp4/AAC sí se reproduce NATIVO siempre. Por eso se prefiere mp4 antes que webm (solo cambia en los
     // teléfonos que soportan grabar mp4, donde es estrictamente mejor; donde no, cae a webm como antes — p.ej. Chrome
     // de escritorio y el simulador graban webm y lo reproducen bien).
-    var audioCandidates = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/wav'];
+    // 04-12 (audios largos lentos y trabados): Opus dentro de MP4 primero (se reproduce como el MP4 y pesa ~5 veces menos que el AAC
+    // sin tope, que grababa a ~128 kb/s); para voz bastan 24 kb/s en Opus / 32 kb/s en AAC (mismo audio, 4–5 veces menos bytes).
+    var audioCandidates = ['audio/mp4;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/wav'];
     for (var ai = 0; ai < audioCandidates.length; ai++) {
       if (MediaRecorder.isTypeSupported(audioCandidates[ai])) { audioMimeType = audioCandidates[ai]; console.log('[VOICE] MimeType seleccionado:', audioMimeType); break; }
     }
     var audioOptions = audioMimeType ? { mimeType: audioMimeType } : {};
+    if (audioMimeType && audioMimeType !== 'audio/wav') audioOptions.audioBitsPerSecond = /opus/.test(audioMimeType) ? 24000 : 32000;
     _mediaRecorder = new MediaRecorder(stream, audioOptions);
     _audioChunks = [];
     _voiceStartTime = Date.now(); _pausedMs = 0; _pauseStart = 0; _isPaused = false; _discard = false;

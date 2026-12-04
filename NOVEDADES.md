@@ -24,6 +24,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Notas de voz 4–5 veces más ligeras: los audios largos salen mucho más rápido.
+- Recuperadas las ✓✓ de mensajes que el otro sí recibió.
+- Internet: si un contacto usa otros servidores, la app se conecta a los suyos.
+- Cabecera del chat más limpia.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3216 (04-12-2026)
 - Llamada fuera de la app: aviso con «Colgar».
 - Modo concierto: barra arriba y grupo en ámbar.
 - El aviso de un chat muestra hasta 10 mensajes.
@@ -33,10 +43,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Un archivo por Bluetooth cortado sigue donde iba.
 - Wi-Fi Direct: si el otro está ocupado, vuelve en 30 s.
 - «Agregar» sin nadie cerca: Reintentar o Invitar.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3213 (03-12-2026)
 - Nuevo ícono con fondo blanco.
