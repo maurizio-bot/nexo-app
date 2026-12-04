@@ -36,7 +36,7 @@ class OpenTypeTest {
         val zip = b(0x50, 0x4B, 3, 4, 20, 0)
         val jpg = b(0xFF, 0xD8, 0xFF, 0xE0, 0, 16)
         val pdf = s("%PDF-1.7\n")
-        val html = s("﻿  <!DOCTYPE html><html><script>x</script>")
+        val html = b(0xEF, 0xBB, 0xBF) + s("  <!DOCTYPE html><html><script>x</script>")
         val mp4 = b(0, 0, 0, 0x20) + s("ftypisom")
         val elf = b(0x7F) + s("ELF")
         // APK de verdad (ZIP) → instalador; «.apk» que no es ZIP → nunca al instalador
