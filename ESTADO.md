@@ -52,7 +52,14 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
     (`PluginBackground.backgroundNotify` + `bgOnlyIds`; gemelo en native_mock). `btlargo.js` (roja antes, en ci.js); los 8 del CI 3206
     verdes (btcopias, textsleep*, textbusy, resendloop, notifghost, resumeciego, gruposadmin, calls2 oferta-vieja) + btsinack*, textdead,
     colabt, btemerg, notify ble. *Pruebas ajustadas: textsleep acepta ✓✓ (mejor que ⏳); btsinack acepta la red de seguridad 3211.
-  · SIGUIENTE: BT mediano que falta = M1c paso B. Luego (3) Wi-Fi Direct.
+  · ⏸ M1c paso B → DOMINGO 06-12 tras el reinicio de las 2:00 (04-12 ~22:20, sesión ccr-b9ff2805: límite semanal en aviso y es GRANDE,
+    no mediano). Lo que da al usuario ya está casi todo con el paso A (cupo de TODO el proceso; nadie pasa de 4+1/30 s). Plan para el domingo:
+    (1) `PluginScan.startScan(who)` → `ScanPlan.request(Who)` y el plugin EJECUTA sus acciones (Start/Stop/Extend/WakeAt con un Handler);
+    `ScanHub` pasa a envolver ese plan (hoy solo cuenta). (2) JS: `_autoScanForKnownContacts` solo pide (`who`: deseo/presencia/puente) y
+    deja de parar a los 6 s y de llevar `_scanStartTimes`/`_scanBlockedUntil`/`_onScanFailed` (lo hace el plan); `ScanCal` sigue eligiendo
+    A QUIÉN se busca (o se cambia a DESEO con `cancel`). (3) `BleSinApp`/bandeja oculta → `request(OCULTO, huecoMs=OutboxDial.gapMs)`.
+    (4) native_mock: gemelo con `tests/sim/scan_plan.js`. Pruebas: scancupo, scanhold, scancal, btcerca, codedscan, S6/S10/S14/S18, scanplanvec, ScanPlanTest.
+  · SIGUIENTE (barato, hasta el domingo): nada grande. Luego (3) Wi-Fi Direct: primero su auditoría de calidad (CALIDAD_CAMINOS §2 fila 3, «pendiente»).
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.
