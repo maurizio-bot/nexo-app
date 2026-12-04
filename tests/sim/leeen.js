@@ -100,12 +100,14 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const s0 = net.relays.get(S0), r0 = net.relays.get(R0);
   r.E7_con_s0 = net.canReach(B);                 // lee en R0 (en pausa) y S0 (abierto): sí
   s0.open = false; net._theirsAt = new Map();
-  r.E7_sin_ninguno = net.canReach(B);            // R0 en pausa, S0 cerrado: no
-  r.E7_abre_suyo = abiertos.indexOf(S0) >= 0;
-  r0.coolUntil = 0;
+  r.E7_r0_en_pausa = net.canReach(B);           // R0 abierto EN PAUSA, S0 cerrado: sí (CI 3217: la pausa es pasajera; el sobre espera)
+  const r0open = r0.open; r0.open = false; net._theirsAt = new Map();
+  r.E7_sin_ninguno = net.canReach(B);            // ninguno suyo abierto: no, y se abre uno de los suyos
+  r.E7_abre_suyo = abiertos.indexOf(S0) >= 0 || abiertos.indexOf(R0) >= 0;
+  r0.open = r0open; r0.coolUntil = 0;
   r.E7_r0_libre = net.canReach(B);               // R0 sin pausa: sí
   s0.open = true;
-  r.E7 = r.E7_con_s0 === true && r.E7_sin_ninguno === false && r.E7_abre_suyo && r.E7_r0_libre === true;
+  r.E7 = r.E7_con_s0 === true && r.E7_r0_en_pausa === true && r.E7_sin_ninguno === false && r.E7_abre_suyo && r.E7_r0_libre === true;
 
   const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E7;
   r.resultado = ok ? 'OK' : 'FALLO';

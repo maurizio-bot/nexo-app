@@ -290,10 +290,13 @@ export class NetLink {
     // alguno de SUS relés. Antes bastaba cualquier relé: el enrutador elegía internet, el sobre quedaba «en espera» (_publishNow no
     // publica donde él no lee) y no se probaba Bluetooth ni Wi-Fi. Ninguno suyo: no listo y se abre uno de los suyos (_openTheirs,
     // ≤ 2 y una vez por minuto cada uno). Sin relés (solo Tor) o por el puente, como antes.
+    // CI 3217 (prueba `acuses` G): uno suyo ABIERTO pero EN PAUSA cuenta como listo. La pausa tras un rechazo es pasajera y solo se sabe
+    // que acabó probando: si no contara, tras rechazos seguidos (pausa creciente) los acuses de un grupo no salían por internet hasta que
+    // vencía y agotaban sus intentos (✓ para siempre). En pausa el sobre espera (E3, «espera», no fallo) y sale al terminar.
     if (this.online() && !this.gwOnly() && typeof this.peerReads === 'function') {
       var lee = this.peerReads(nx);
       if (lee && lee.length) {
-        var self = this, now = Date.now(), alguno = lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly && !self.relayCooling(r, now)); });
+        var self = this, alguno = lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly); });
         if (!alguno) { try { this._openTheirs(nx, lee); } catch (e) {} return false; }
       }
     }
