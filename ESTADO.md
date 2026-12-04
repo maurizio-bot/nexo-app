@@ -27,9 +27,9 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **04-12 mañana (sesión de orden):** reglas de trabajo en UN documento, `docs/ESTANDAR.md` (CLAUDE.md queda corto); `docs/` por área
   (`CAMINOS`, `DIAGNOSTICO`, `TIENDA`; mapa en `docs/INDICE.md`, con el privado en §10). Pendiente: recortar `CONTRATO_CAMINOS` y
   `PLAN_BLUETOOTH` (el código los cita) junto con la reestructura de archivos > 1000 líneas, DESPUÉS del mando único.
-- **APK 3217 (04-12, ~10:30 México):** lo de la rama `claude/apk-3216-ci-review-hv19z8` (sincronía ✓✓, internet «listo» con SUS relés,
+- **APK 3218 VERDE (04-12, 6:20 México; la 3217 fue roja: acuses de grupo en ✓ por M3 con relés en pausa → arreglado, un suyo abierto en pausa cuenta):** lo de la rama `claude/apk-3216-ci-review-hv19z8` (sincronía ✓✓, internet «listo» con SUS relés,
   cabecera sin «›», cuadre ✓✓, ✕ cámara fuera, `READ_MEDIA_*` fuera) + **voz: Opus en MP4 a 24 kb/s (AAC 32 kb/s si no)**; antes AAC sin
-  tope (~128 kb/s). REVISAR SU CI. Pruebas para el dueño: audio largo (≥ 30 s) por internet y por Bluetooth: tarda menos y se oye bien;
+  tope (~128 kb/s). Pruebas para el dueño: audio largo (≥ 30 s) por internet y por Bluetooth: tarda menos y se oye bien;
   elegir foto/archivo y guardar adjunto en Android 13+; un chat con ✓ viejas que deben pasar a ✓✓.
 - **Diagnóstico v2 (DISEÑO hecho, `docs/DIAGNOSTICO.md` §2):** solo para Claude; eventos de formato fijo, diálogo y sincronización entre
   los dos teléfonos (rondas con id), anomalías marcadas por la app, tiempos por ETAPA de cada flujo. Se construye CON el mando único.
