@@ -1,23 +1,9 @@
 # Decisiones del dueño 29/30-11 noche (plática en Opus) — MANDAN sobre `PLAN_BLUETOOTH_28-11.md` y `CONTRATO_CAMINOS_28-11.md` donde choquen
 
-> **Estado del documento (03-12):** VIGENTE · tipo: reglas (decisiones del dueño) · prioridad 🔴 · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** VIGENTE (§3–§7) · tipo: decisiones del dueño sobre caminos · prioridad 🔴 · hub del área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
-## 1. Esta noche (dueño dormido: gastar el límite a fondo, por escalones; cada escalón verificado y subido antes del siguiente)
-1. Verificar el paso 3 (web, tipos, `gradle test`, escenarios Bluetooth de `ci.js`), arreglar, batería, **APK**.
-2. Paso 5 (app oculta = mismo núcleo `LinkHost`; fuera `closeAll` al abrir). Batería, **APK**.
-3. Paso 4 CORTO = las reglas de escaneo de §3 (no el `ScanPlan` completo) + texto por Bluetooth (§4) + arreglo del vídeo doble (§6.1). **APK**.
-4. Del paso 6 solo los restos que estorben. Si sobra: arreglos sueltos de internet (§6).
-Si el límite se acaba a mitad de un escalón: NO se sube nada a medias; queda la APK del escalón anterior y el TRASPASO al día.
-Orden después: arreglos sueltos de internet (~1 sesión) → Wi-Fi Direct (Bluetooth como puente) → cambio entre caminos.
-PORQUÉ del orden: el plan de producto del dueño (P0 = nada se pierde, el estado no miente) pone internet (✓ que miente, castigos de
-relés) antes que la velocidad de lo pesado cerca. El dueño lo aceptó.
-
-## 2. Pruebas (dueño 30-11: «lo mejor al menor precio»; las pruebas no deben costar más que el cambio) — integrado en `docs/ESTANDAR.md` §5.2
-- SIEMPRE: compilar web + tipos de Android antes de subir (un error ahí tira 85 min de CI). Batería completa UNA vez por APK (corre sola).
-- UNA prueba por cambio: la que reproduce el fallo. Sin contrapruebas salvo arreglo delicado. Gemelos JS↔Kotlin con vectores solo
-  para las máquinas de estado centrales. Segunda lectura del Kotlin solo de lo arriesgado. Diseño en media página, no documentos largos.
-- Prueba seria solo donde el diagnóstico después NO alcanza: mensajes perdidos/duplicados, cifrado/seguridad, que la app abra.
-- Lo de tiempos y reconexiones: con las pruebas reales del dueño y el diagnóstico.
+## 1. Plan de la noche 29/30-11 — CUMPLIDO (texto en `docs/historial/DECISIONES_30-11_cumplido.md`)
+## 2. Pruebas — integrado en `docs/ESTANDAR.md` §5.2 (texto original en `docs/historial/DECISIONES_30-11_cumplido.md`)
 
 ## 3. Escaneo Bluetooth (reemplaza la tabla de §5.4 del plan)
 1. ~~Al abrir la app / llegar a los chats: **nada**~~ → **Dueño 01-12: al abrir / volver a la app, UNA mirada** (escaneo filtrado

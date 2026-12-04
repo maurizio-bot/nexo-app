@@ -57,7 +57,7 @@
   2 archivos grandes por internet directo; 3 llamadas de grupo por internet (vídeo 9, voz 30); 4 Wi-Fi Direct listo por intención (B);
   5 grupos de 100; 6 baratos (botones de atrás que quedan, lista de estados, mensajes que desaparecen, notas de vídeo, encuestas,
   ubicación en vivo); 7 traducción. Lo pesado (1–4) con el límite fresco: se reinicia el domingo 29-11 a las 2:00 México.
-  Comparativa con las demás apps: `docs/COMPARATIVA_APPS.md`.
+  Comparativa con las demás apps: `docs/historial/COMPARATIVA_APPS.md`.
 - **APK 3161 SUBIDA (27-11, Opus): los 4 detalles del dueño en la 3160** (grupo «Pura gente del señor Nexo»). Revisar el CI (~85 min) y, si pasa,
   NOVEDADES al historial como 3161.
   1. **Historial de grupo:** imagen mandada desde «Archivo» ('file', png con nombre, > 200 KB) va como FOTO reducida (JPEG) en vez de «📎 Archivo

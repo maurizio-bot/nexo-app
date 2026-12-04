@@ -193,7 +193,7 @@ Punto de partida clave: **NetBg ya ES el modelo (B)**, el mismo que Pokey/Signal
 - Los "push de Nostr" que existen (el servidor de push de **Amethyst**, **notify.damus.io** de Damus, el servidor de
   **Pokey**) están atados a los **DMs/eventos estándar de Nostr** y a los **servidores de push de esas apps**. NEXO **no**
   publica eventos estándar: publica **eventos a medida, doblemente cifrados, dirigidos a una etiqueta que cambia cada
-  día y firmados con una clave distinta al azar** (por diseño de privacidad, ver `docs/INTERNET.md`). Un servidor de
+  día y firmados con una clave distinta al azar** (por diseño de privacidad, ver `docs/historial/INTERNET.md`). Un servidor de
   push genérico de Nostr **no puede saber que un evento es "para ti"** — justamente lo que hace a NEXO privado es lo que
   impide que un push ajeno lo reconozca.
 - Por tanto, para tener un push, NEXO necesitaría que **alguien corra un PUENTE** que: conozca un **identificador opaco**

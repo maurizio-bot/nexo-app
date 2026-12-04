@@ -780,7 +780,7 @@ Orden: 1) Bluetooth solo de emergencia (3079) · 2) un archivo que va por Blueto
 ## 🆕 12-11 (diagnósticos S24, S23, Redmi y HONOR con la 3014) — en curso
 - **Hecho 3015/3016:** nota de voz como archivo; confirmación por Wi-Fi con la app dormida; espera creciente al reenviar; envío por internet no frena la búsqueda Bluetooth (detalle en `ESTADO.md`).
 - **Hecho 3017/3018/3019:** dirección vieja al abrir chat, contacto reinstalado (opción A) y segundo enlace por la dirección de anuncio (detalle en `ESTADO.md`).
-- **Hecho 3020:** el «tiene internet» de un contacto recién agregado se guarda al momento (si la app se cerraba enseguida, no se leía su buzón al volver); y el plan de diagnósticos del dueño completo (A: ESTADO/línea de tiempo/compactación/síntomas nuevos/límites; B: emparejado; C: `tools/diag_analyze.cjs`; D: recogida cada hora con aviso solo si es nuevo o grave). Detalle en `ESTADO.md` y `docs/CANAL_DIAGNOSTICO.md`.
+- **Hecho 3020:** el «tiene internet» de un contacto recién agregado se guarda al momento (si la app se cerraba enseguida, no se leía su buzón al volver); y el plan de diagnósticos del dueño completo (A: ESTADO/línea de tiempo/compactación/síntomas nuevos/límites; B: emparejado; C: `tools/diag_analyze.cjs`; D: recogida cada hora con aviso solo si es nuevo o grave). Detalle en `ESTADO.md` y `docs/historial/CANAL_DIAGNOSTICO.md`.
 - **Hecho 3021 (era «abierto, sin reproducir»; reproducido con `jumpdead.js`):** una foto de 57 KB del S23 al S24 salió por el Redmi como puente Bluetooth (22:13:49, justo tras usar la cámara, que desconecta y reconecta todos los enlaces) con internet «no listo para archivos» (relés fallando); 73 s sin una sola confirmación, luego por internet en 2 s. Posibles causas: puente con la app dormida, enlace recién rehecho a medias, o internet descartado por un fallo pasajero de los relés. Hace falta reproducirlo antes de tocar nada.
 - **Wi-Fi Direct:** sigue sin probarse (en la prueba del dueño el Wi-Fi estaba apagado).
 
@@ -869,7 +869,7 @@ automático de punta a punta y que las actualizaciones sean automáticas. Orden:
    terceros. Responde «¿lo usan entre ellos?» sin preguntar. Hay que avisar bien a quien lo recibe (incluidos los hijos de la
    novia del dueño). **Aclaración:** el diagnóstico automático por síntoma ya existe desde la 2974 y llega a la bandeja; los
    teléfonos con una versión anterior no pueden mandarlo.
-3. ✅ **Canal directo a Claude por tiempo — HECHO en la 2993 (falta que el dueño guarde `NEXO_DIAG_PRIV`; ver `docs/CANAL_DIAGNOSTICO.md`).** Hoy el último tramo (bandeja → Claude) es copiar y pegar, y este entorno no alcanza
+3. ✅ **Canal directo a Claude por tiempo — HECHO en la 2993 (falta que el dueño guarde `NEXO_DIAG_PRIV`; ver `docs/historial/CANAL_DIAGNOSTICO.md`).** Hoy el último tramo (bandeja → Claude) es copiar y pegar, y este entorno no alcanza
    los relés (error 403). Diseño: reporte cifrado a una **llave de diagnóstico aparte** (no la identidad del dueño), enviado por
    los relés que la app ya usa; la mitad privada guardada como secreto en el entorno de Claude; permitir los relés en la red del
    entorno; tarea programada que lee, descifra, analiza y deja un informe. **Visto bueno del dueño (10-11):** «lo de las llaves
@@ -1665,7 +1665,7 @@ cerrado — en cuyo caso el #87 de mensajes ya está, y solo queda la llamada ce
 - **Chats de grupo**: hechos en la 2758 (textos y adjuntos de hasta ~1 MB); HD de vídeo y archivos grandes (hasta
   1 GB) en grupos: hechos en la 2764. Nombre del grupo en el aviso con la app cerrada o congelada: hecho (2763).
 - **Internet** (contactos lejos, Wi-Fi de módems distintos): hecho en la ronda 2739 con relés públicos Nostr y Tor
-  (decisión del dueño 23-10, "2 y 3"; ver `docs/INTERNET.md`). Falta: confirmar en los teléfonos (los relés y Tor
+  (decisión del dueño 23-10, "2 y 3"; ver `docs/historial/INTERNET.md`). Falta: confirmar en los teléfonos (los relés y Tor
   reales no se alcanzan desde el entorno de desarrollo); servidor propio si los relés públicos fallan o limitan.
   Recibir con la app en segundo plano: hecho en la 2751 (NetBg nativo).
 - **iPhone**: plugin en Swift, cuenta Apple Developer (99 USD/año), Mac o runners macOS, iPhones para probar.

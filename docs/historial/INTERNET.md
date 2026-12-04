@@ -1,6 +1,7 @@
 # Internet: hablar con un contacto que está lejos
 
-> **Estado del documento (03-12):** REFERENCIA (cómo se armó; no se mantiene) · tipo: diseño · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** HISTORIA · movido a `docs/historial/`; lo vigente está en `docs/CAMINOS.md (cómo se armaron relés y Tor; oct-11)`.
+
 
 Pedido del dueño (23-10-2026): "si estoy en Wi-Fi y el otro también, sea el mismo módem o no, la conexión debe ser
 Wi-Fi". Entre módems distintos solo hay camino por internet, y por internet hace falta un punto de encuentro. El dueño

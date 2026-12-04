@@ -30,7 +30,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    hechos (`COORDINACION_CAMINOS.md`), P1 de la app hecho 03-12; escalones P1–P5. **Caminos nuevos** (Wi-Fi Aware, punto de acceso local,
    Bluetooth clásico): diseño 03-12 (`CONTRATO_CAMINOS_28-11.md` §B.2.10).
 1b. **AUDITORÍA DE CAMINOS (dueño 01-12, pendiente grande, sin empezar):** revisar parte por parte toda conexión, reconexión y cambio
-   de camino para que sea instantáneo y sin errores; por fases F0–F5 cuando haya menos carga: `docs/AUDITORIA_CAMINOS.md`.
+   de camino para que sea instantáneo y sin errores; por fases F0–F5 cuando haya menos carga: `docs/CAMINOS.md` §6.
 2. **App dormida o muerta por el sistema** (#87): Bluetooth entero en el nativo (fase 2, pasos 1–5, APK 3190) y «vuelve sola»
    (3189/3192): EN VIGILANCIA. 01-12: el vivo Y quedaba fuera de la red con «reconectar automáticamente» apagado (ajuste del teléfono).
 3. **Internet prestado y Jump**: el puente elige relé por puntos (01-12); FALTA preferir Jump BT→puente→Wi-Fi local cuando el otro
@@ -44,7 +44,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 8. **Google Play**: targetSdk 36, borde a borde, versión de tienda y AAB en código; cuenta, paquete, privacidad y Firebase hechos (03-12);
    falta probar el AAB instalado y en Android 15/16, formularios, capturas, 12 probadores y la prueba cerrada (estado al día: TABLERO del privado §1).
    **Antes de que los contactos actuales bajen la de la tienda:** APK de GitHub con el paso de todo a la de la tienda (mismo NEXO ID;
-   dueño 02-12, cuando él diga): `docs/PASO_A_TIENDA.md`.
+   dueño 02-12, cuando él diga): `docs/TIENDA.md` §1.
 9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
 Pesos de cada área (hecho / total, 03-12): 1 → 19,4/36 · 2 → 43,2/82 · 3 → 28,8/37 · 4 → 21,2/34 · 5 → 14,8/20 · 6 → 5/22 · 7 → 14,8/31.
@@ -91,7 +91,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Coordinación entre dos Nexbeat, escalones P1–P4 (se dicen su estado y eligen juntos; diseño hecho en `COORDINACION_CAMINOS.md`; 03-12: P1 y P2 de la app hechos —estado en el saludo, en el «cq» y al cambiar, con batería; visto en el diagnóstico—; falta el tope de enlaces del nativo y P3–P4). ×3
 - Internet prestado: preferir Jump BT → puente → Wi-Fi local cuando el otro solo tiene internet prestado (🔴 3). ×2
 - Caminos nuevos: Wi-Fi Aware (prioridad sobre WD y BT para lo que se manda), punto de acceso local, Bluetooth clásico (diseño en `CONTRATO_CAMINOS_28-11.md` §B.2.10, 03-12). ×3
-- Auditoría de caminos F0–F5: cada conexión, reconexión y cambio, instantáneo y sin errores (`AUDITORIA_CAMINOS.md`; estándar en `CALIDAD_CAMINOS.md`). ×3
+- Auditoría de caminos F0–F5: cada conexión, reconexión y cambio, instantáneo y sin errores (`docs/CAMINOS.md` §6; estándar en `CALIDAD_CAMINOS.md`). ×3
 - Modo multitud (P5): cientos de NEXO cerca, primero los contactos (meta EDC; ESTADO 15-11). Estudio en `docs/EDC_LIMITES.md`; hecho el n.º 1 (3184, «Agregar» con freno: 500 NEXO CPU 95 % → 18 %); faltan el gestor de enlaces con prioridad de contactos y los demás (esperan al dueño). ×3
 - Comprobación de identidad en la Wi-Fi contestada por el nativo con la app dormida (decisión del dueño, PENDIENTES 14-11 noche). ×2
 - Batería de un día entero: latido del Wi-Fi cada 4 s, medir al final del día (PENDIENTES 15-11 tarde; robustez.json «caminos»). ×2

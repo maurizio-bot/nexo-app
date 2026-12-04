@@ -1,9 +1,9 @@
 # Contrato común de los caminos y diseño del cambio entre caminos (28-11-2026, en papel)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: contrato + diseño · prioridad 🟠 · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** VIGENTE · tipo: contrato + diseño · prioridad 🟠 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
 Fase (0) de la decisión del dueño del 28-11: **(0) contrato + diseño en papel** → (1) internet → (2) Bluetooth → (3) Wi-Fi Direct →
-(4) Wi-Fi local → (5) programar el cambio entre caminos. Base: `docs/AUDITORIA_CONEXIONES_28-11.md` (auditoría + §7 cómo lo hacen otros)
+(4) Wi-Fi local → (5) programar el cambio entre caminos. Base: `docs/historial/AUDITORIA_CONEXIONES_28-11.md` (auditoría + §7 cómo lo hacen otros)
 y `docs/ENRUTADO_27-11.md` (aprobado por el dueño). El detalle del Bluetooth (máquina de estados, zombi) va en
 `docs/PLAN_BLUETOOTH_28-11.md`; aquí solo lo que el Bluetooth tiene que **cumplir** hacia afuera.
 

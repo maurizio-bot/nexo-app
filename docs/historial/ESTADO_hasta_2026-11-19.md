@@ -577,7 +577,7 @@
 - **El dueño solo tiene el S24** (tablet y vivo en la oficina). Pruebas que puede hacer solo: §A.29 y §A.30 de
   `docs/historial/PRUEBAS_FISICAS_PENDIENTES_2026-11-08.md`; §A.31 necesita la tablet.
 - **Decisiones del 10-11:** modelo CEO (el dueño decide, Claude ejecuta y lo guía), modo adelanto, reloj de ausencia de 5 min,
-  una tarea aburrida al día, preguntas ¿para quién? ¿qué resuelve? antes de funciones nuevas. Todo en `docs/COMO_TRABAJAMOS.md`.
+  una tarea aburrida al día, preguntas ¿para quién? ¿qué resuelve? antes de funciones nuevas. Todo en `docs/historial/COMO_TRABAJAMOS.md`.
 - **Importantes por hacer (orden):** (1) ✅ actualizador automático (2986/2992/2994) — **probado por el dueño 10-11: actualizó a la 2997 desde la app y funcionó perfecto**; (3) ✅ canal directo a Claude (2993; falta la variable `NEXO_DIAG_PRIV`); (2) resumen diario a la
   bandeja; (3) canal directo a Claude por tiempo (el dueño dio el visto bueno a las llaves); detalle en `docs/PENDIENTES.md` ⭐.
 - **Cola de pulido:** `docs/COLA_DE_PULIDO.md`, A1 (2979), A2 (2980), A1b (2981), A3 (2982), A5 (2983) y A6 (2984) hechas; la cola autónoma está AGOTADA: A4 se investigó y se dejó (ver `docs/COLA_DE_PULIDO.md`, es de vídeos propios y toca el visor); lo que sigue es B (necesita teléfono), C (decisiones del dueño) y los importantes (actualizador automático, resumen diario, canal directo a Claude). Ideas en `nexo-private/negocio/IDEAS.md`.
@@ -695,7 +695,7 @@ Equipos/Plus (§4.1). También la siembra en universidades, el piloto con una em
 Play (incluye búsqueda de marca: «Nexo» es una empresa cripto). Decisión del dueño aún pendiente: diagnóstico automático
 encendido o apagado con pregunta, sobre todo antes de dárselo a probadores externos.
 
-**📌 10-11 (3.ª) — `docs/COMO_TRABAJAMOS.md` (LEER después de este archivo).** El dueño aceptó el **modelo de delegación**: él decide
+**📌 10-11 (3.ª) — `docs/historial/COMO_TRABAJAMOS.md` (LEER después de este archivo).** El dueño aceptó el **modelo de delegación**: él decide
 lo importante (dirección, dinero, marca, publicar, datos de usuarios, seguridad, lo irreversible) y Claude ejecuta, decide lo
 pequeño, lo guía, lo corrige y le da opciones; las ideas que llegan de repente se anotan en `nexo-private/negocio/IDEAS.md` con tres preguntas
 (¿para quién?, ¿qué resuelve?, ¿cómo sabremos que funcionó?) antes de construirlas. Aceptó también **una tarea aburrida al día**

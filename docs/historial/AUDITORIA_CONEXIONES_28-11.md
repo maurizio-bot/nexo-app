@@ -1,6 +1,7 @@
 # Auditoría de conexiones (28-11-2026, Opus) — qué tenemos de verdad
 
-> **Estado del documento (03-12):** REFERENCIA (foto del 28-11; no se mantiene) · tipo: auditoría · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** HISTORIA · movido a `docs/historial/`; lo vigente está en `docs/CAMINOS.md (foto del 28-11, base del contrato y del plan BT)`.
+
 
 Pedido del dueño (28-11): «revisar toda la parte de conexiones, escaneos y lo funcional, para saber si es sólido antes de decidir cómo
 enfrentarlo». Cuatro revisiones de solo lectura en paralelo (elección de camino y reenvíos · Bluetooth · internet · Wi-Fi local / Wi-Fi

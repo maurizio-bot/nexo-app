@@ -1,6 +1,7 @@
 # Comparativa de funciones y capacidades (27-11-2026)
 
-> **Estado del documento (03-12):** REFERENCIA (foto del 27-11) · tipo: estudio · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** HISTORIA · movido a `docs/historial/`; lo vigente está en `docs/PLAN_CAPACIDAD_27-11.md (foto del 27-11)`.
+
 
 Fuentes: NEXO = el código (constante y archivo en `docs/` del inventario de la sesión 27-11); las demás = ayuda oficial, blogs
 oficiales y prensa técnica (no se pudieron abrir directo las páginas de Signal, Telegram y Briar: solo sus extractos).

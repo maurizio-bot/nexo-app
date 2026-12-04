@@ -136,7 +136,7 @@
   NOVEDADES: «Arreglado: agregar un contacto cercano con Bluetooth lento a veces no terminaba». (2) rehacer el «texto largo ENTERO por Bluetooth» (9a3b00d,
   quitado en c52fd24) sin romper los 6 escenarios del CI 3206 (batería completa); (3) internet prestado: preferir Jump BT→puente→Wi-Fi
   local cuando el otro solo tiene internet prestado (AREAS 🔴3); (4) mando entero a `elegir()` del cambio de caminos (E3); (5) E4 llamada
-  que cambia de camino; (6) auditoría de caminos F0–F5 (`docs/AUDITORIA_CAMINOS.md`). E4 y lo grande: el dueño los había dejado para
+  que cambia de camino; (6) auditoría de caminos F0–F5 (`docs/historial/AUDITORIA_CAMINOS.md`). E4 y lo grande: el dueño los había dejado para
   tras el reinicio del sáb 06-12; decir el costo antes. (El RSSI del enlace YA está: `LinkRssi.kt`, E1.)
   Hecho esta sesión: nombre de la cabecera de Chats ~4 mm a la derecha de la foto (dc60013, gap 10→35 px; dueño: el rectángulo del
   nombre tapaba su foto). Burbujas recibidas al sol medidas: gris (negro 8 % sobre 232) con letra 24,24,24, fondo 232: vigente.
@@ -315,7 +315,7 @@
   google-services.json nuevo en `android/app/src/release/` —el dueño lo registra en Firebase—, quitar `FOREGROUND_SERVICE_LOCATION` y
   el permiso de batería en el manifiesto de tienda con el botón a la lista de ajustes (DECISIÓN 6), paso del diagnóstico en la bienvenida
   y diagnóstico sin nombres (DECISIÓN 1), corregir «nunca incluye nombres» en las APK de GitHub). Correos de probadores: NO pedirlos,
-  solo recordarlos en una línea. Pendiente grande nuevo: `docs/AUDITORIA_CAMINOS.md` (cuando haya menos carga).
+  solo recordarlos en una línea. Pendiente grande nuevo: `docs/historial/AUDITORIA_CAMINOS.md` (cuando haya menos carga).
 - **S1 HECHO (01-12 ~16:25, NEXOCHAT con [skip ci], va en la próxima APK; decisión del dueño 16:00: S1 antes del E3).**
   `src/ui/ble_sync.js` (diseño en su cabecera): sobre el mismo «ss»/«sr» firmado, total + huella del chat; si difiere, «sd» firmados
   con el secreto de la pareja y atados al número del «ss» (meses → días → huellas de 8 cifras por partes de 150); cada lado reenvía
@@ -468,7 +468,7 @@
      `docs/COORDINACION_CAMINOS.md` (P2: avisar al otro en «intermedio» y preparar juntos la alternativa).
   3. **E4 llamada que cambia de camino** (`CAMBIO_CAMINOS_PLAN.md`); con el otro solo con internet prestado, preferir Jump
      BT→puente→Wi-Fi local (la tablet eligió relés, el S24 gw).
-  4. **Auditoría de caminos F0–F5** (`docs/AUDITORIA_CAMINOS.md`), por partes.
+  4. **Auditoría de caminos F0–F5** (`docs/historial/AUDITORIA_CAMINOS.md`), por partes.
   5. **S4 sin tope de 2000 = ARCHIVAR lo viejo en el teléfono** (decidido 02-12 23:35; tramos `msgs.<año-mes>.json`, cuenta para
      sincronía y Fénix) + cargar lo anterior del chat abierto en segundo plano (~1 día). Sincronía FALTA: S2 archivos, S3 grupos.
 - **Esperando al dueño:** Fénix: firmar cada mensaje vs MI PROPUESTA (huella + índice chico cifrado en Fénix); modo sol: verlo en la

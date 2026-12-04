@@ -96,7 +96,7 @@ Archivos clave: `src/main.js`, `src/ui/ble_interface.js`, `src/ui/ble_ack.js` (p
 | 2733 | `d20e1b6` | Compilación de prueba en la rama de trabajo (Kotlin del escaneo de la red), sin release |
 | 2734 | `a5f9d77` | Wi-Fi: escaneo activo de la red (idea del dueño): los teléfonos en el mismo Wi-Fi se encuentran aunque el router no deje pasar el anuncio mDNS. APK verificada (firma 23d86688…, sin copias) |
 | 2735–2738 | | Compilaciones de prueba en la rama de trabajo (Tor): la 2735 y la 2738 fallaron (versiones de tor-android que el Gradle del proyecto no admite), la 2737 compiló con la 0.4.9.5 |
-| 2739 | `f51dec6` | Internet: relés públicos Nostr (buzón cifrado, etiquetas diarias, sin NEXO IDs) y Tor (servicio oculto, directo y sin IP visible). Wi-Fi de módems distintos = internet antes que Bluetooth. `docs/INTERNET.md`. APK verificada (firma 23d86688…, sin copias, TorService y libtor.so ARM 64/32); pesa 26,9 MB (la 2734, 10 MB) |
+| 2739 | `f51dec6` | Internet: relés públicos Nostr (buzón cifrado, etiquetas diarias, sin NEXO IDs) y Tor (servicio oculto, directo y sin IP visible). Wi-Fi de módems distintos = internet antes que Bluetooth. `docs/historial/INTERNET.md`. APK verificada (firma 23d86688…, sin copias, TorService y libtor.so ARM 64/32); pesa 26,9 MB (la 2734, 10 MB) |
 | 2740–2743 | | Compilaciones de prueba en la rama de trabajo (pruebas automáticas en GitHub); la 2740–2742 pararon en las pruebas por el fallo de Jump con internet |
 | 2744 | `56f6991` | Pruebas automáticas antes de cada APK, Jump: fotos ya no se atascan con el puente conectado por internet, vista previa sin medio emoji, limpieza (versiones, manifiesto, tarjetas de pago). APK verificada (firma 23d86688…, sin copias, Tor incluido) |
 | 2745–2748 | | Compilaciones de prueba en la rama de trabajo (AGP 9): 2745 y 2746 fallaron (proguard-android.txt, compileSdk 37.1), 2747 (AGP 9.2) y 2748 (AGP 9.4) compilaron con la firma de siempre |
@@ -1434,7 +1434,7 @@ teléfonos). El límite existía porque todo archivo pasaba entero por la memori
   en la pantalla de bloqueo solo "Mensaje nuevo"; tocarla abre el chat (también con la app ya abierta:
   `handleOnNewIntent`). **Faltaba declarar `POST_NOTIFICATIONS` en el manifiesto** (en Android 13+ no se podía mostrar
   ninguna) y quien ya tenía los permisos de Bluetooth nunca lo pedía: ahora se pide al arrancar.
-- **Internet en segundo plano** (`NetBg.kt`, `WsClient.kt`, `Secp256k1.kt`; `docs/INTERNET.md` § Segundo plano): el
+- **Internet en segundo plano** (`NetBg.kt`, `WsClient.kt`, `Secp256k1.kt`; `docs/historial/INTERNET.md` § Segundo plano): el
   emisor marca `n` = msgId dentro del sobre cifrado de los mensajes nuevos; con la app en segundo plano la parte nativa
   escucha los relés con las etiquetas del día, se identifica (NIP-42) y avisa. JVM: firmas, etiquetas, sobres e ids
   iguales que la app y de punta a punta con un relé que exige identificación. Sim: 3/3 mensajes con aviso, 0 en
@@ -1475,7 +1475,7 @@ teléfonos). El límite existía porque todo archivo pasaba entero por la memori
 - **ID Bluetooth rotativo**: no aplicado (ver PENDIENTES §5 punto 4).
 - Batería completa (bat32, 52 ejecuciones con `jump --net`) sin cambios respecto a la 2739.
 
-## Ronda 2739: internet por relés públicos y Tor (decisión del dueño: "2 y 3 por ahora") — `docs/INTERNET.md`
+## Ronda 2739: internet por relés públicos y Tor (decisión del dueño: "2 y 3 por ahora") — `docs/historial/INTERNET.md`
 - Pedido: "si estoy en Wi-Fi y el otro también, sea el mismo módem o no, la conexión debe ser Wi-Fi" y "con Wi-Fi
   debería poder llegar a cualquier lado". Entre módems distintos hace falta un punto de encuentro en internet; el dueño
   eligió relés públicos y Tor, sin servidor propio.

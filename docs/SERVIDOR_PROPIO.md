@@ -1,6 +1,6 @@
 # Relé propio de NEXO (servidor Nostr de pago) — qué tiene que aceptar
 
-> **Estado del documento (03-12):** REFERENCIA · tipo: diseño · ⏸ espera ingresos · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** REFERENCIA · tipo: diseño · ⏸ espera ingresos · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
 Decisión del dueño (16-11): NEXO tendrá **su propio servidor de relé** (un servidor alquilado con un relé Nostr, *strfry*, detrás
 de TLS) para que mensajes y archivos vayan tan rápido como en WhatsApp. Los relés públicos quedan solo de respaldo.

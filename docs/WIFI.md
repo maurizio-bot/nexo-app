@@ -1,6 +1,6 @@
 # Wi-Fi normal y cambio automático de camino
 
-> **Estado del documento (03-12):** REFERENCIA (cómo se armó; no se mantiene) · tipo: diseño · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** REFERENCIA (cómo se armó; no se mantiene) · tipo: diseño · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
 Pedido del dueño (23-10-2026): "implementa wifi normal y la parte de switcheo entre bluetooth, wifi direct y wifi".
 
@@ -11,7 +11,7 @@ Pedido del dueño (23-10-2026): "implementa wifi normal y la parte de switcheo e
   a alcance de Bluetooth (otra habitación, otra planta).
 - **Cambio automático** (por contacto, en cada envío; orden de `_resolveDeviceIdForNexoId`, al día con la 2768):
   1. Wi-Fi de la misma red, si hay enlace comprobado con ese contacto.
-  2. Internet, si los dos están en Wi-Fi (aunque sean módems distintos; ronda 2739, `docs/INTERNET.md`).
+  2. Internet, si los dos están en Wi-Fi (aunque sean módems distintos; ronda 2739, `docs/historial/INTERNET.md`).
   3. Bluetooth directo (si hay varias conexiones, la de MTU más alto); un archivo de ~110 KB a ~22 MB va por Wi-Fi
      Direct si los dos lo tienen. Archivos grandes (hasta 1 GB, `big_file.js`): Wi-Fi común, Wi-Fi Direct o L2CAP.
   4. Internet con datos móviles en alguno: solo textos (fotos y archivos esperan al Wi-Fi o van por Bluetooth).
@@ -49,7 +49,7 @@ Dos teléfonos en redes Wi-Fi distintas no tienen camino local entre ellos: solo
 "escanear" la casa de otro (los teléfonos tienen direcciones privadas detrás de su módem, que no deja entrar conexiones
 que nadie pidió). Para hablar por internet hace falta un punto de encuentro donde cada teléfono diga "estoy aquí":
 servidor propio, Tor o relés públicos. Decidido por el dueño y hecho en la ronda 2739: relés públicos y Tor
-(`docs/INTERNET.md`).
+(`docs/historial/INTERNET.md`).
 
 ## Privacidad y seguridad
 - En la red cada teléfono se anuncia (NSD/mDNS, `_nexo._tcp`) con una **marca del día**:

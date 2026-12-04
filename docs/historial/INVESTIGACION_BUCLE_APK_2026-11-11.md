@@ -8,7 +8,7 @@ Escrito con el modelo rápido (Sonnet 5.5), así que todo lo marcado **[HIPÓTES
 tal cual los pegó el dueño, 10-25 a 11-11; `INDICE.md`; y `testimonio_dueno_11-11.txt` con sus mensajes textuales). Se extrajeron
 del registro de la sesión `/root/.claude/projects/-home-user-nexo-app/5098f60a-…jsonl` (líneas indicadas en el nombre de cada archivo).
 Si el contenedor se pierde, siguen en: la bandeja «Diagnósticos recibidos» del S24 del dueño y (un tiempo, no se sabe cuánto) los relés
-(canal directo kind 1065, ver `docs/CANAL_DIAGNOSTICO.md`).
+(canal directo kind 1065, ver `docs/historial/CANAL_DIAGNOSTICO.md`).
 
 ## 1. Qué pasó (relato del dueño, fiel)
 1. Un amigo con NEXO le escribió: «me mandaste algo pero no lo puedo ver». El dueño dijo que le mandaba la última versión de pruebas y le

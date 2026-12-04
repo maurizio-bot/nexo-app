@@ -1,6 +1,7 @@
 # Matriz de misiones (Puerta 1 del sistema de lanzamiento; plantilla 30-11)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: registro · prioridad 🟠 · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** HISTORIA · movido a `docs/historial/`; lo vigente está en `docs/TIENDA.md §2 (el registro vivo sigue ahí)`.
+
 
 Para qué: una función NO está validada porque funcionó una vez. Aquí se apunta cada prueba física del dueño (que es un hecho) para saber
 qué está probado, en qué teléfonos y con qué camino. Claude la llena con lo que el dueño cuenta y con su diagnóstico; el dueño solo

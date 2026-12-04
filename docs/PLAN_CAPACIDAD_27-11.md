@@ -1,4 +1,4 @@
-# Plan «acortar la distancia» (dueño 27-11, tras `docs/COMPARATIVA_APPS.md`)
+# Plan «acortar la distancia» (dueño 27-11, tras `docs/historial/COMPARATIVA_APPS.md`)
 
 > **Estado del documento (03-12):** VIGENTE · tipo: plan · prioridad 🟢 · índice: `docs/INDICE.md`
 

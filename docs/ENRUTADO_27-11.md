@@ -1,6 +1,6 @@
 # Enrutado por contacto con causa (aprobado por el dueño 27-11-2026 noche)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: diseño (base del contrato de caminos) · prioridad 🟢 · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** VIGENTE · tipo: diseño (base del contrato de caminos) · prioridad 🟢 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
 PORQUÉ (dueño): «todos los caminos» no es probarlos todos sin orden. Cada cambio de camino necesita una causa medida y un orden que dependa de
 dónde está el otro. Tampoco hay que autolimitarse (escuchar solo 2 relés con datos móviles). Que el mensaje llegue manda sobre el ahorro.

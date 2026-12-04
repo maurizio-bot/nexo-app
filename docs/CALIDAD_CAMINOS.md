@@ -1,6 +1,6 @@
 # Calidad de los caminos: qué tan definido y autónomo está cada uno (estándar de medición, 03-12-2026)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: estándar + registro · Bluetooth 48 % · prioridad 🔴 · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** VIGENTE · tipo: estándar + registro · Bluetooth 48 % · prioridad 🔴 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
 **Para qué (dueño 03-12):** que la app decida SOLA en cualquier situación. Si cada camino ya sabe qué hacer en cada momento
 (descubrir, conectar, medir, notar que empeora, recuperarse, entregar dormida…), el cambio entre caminos es rápido y fiable:
@@ -27,7 +27,7 @@ aún sin medir en Bluetooth). En el cambio entre caminos, la primera fila será 
 | 1 | definido: regla escrita (qué hacer y en cuánto tiempo) |
 | 2 | hecho en código (app y/o nativo, según corresponda) |
 | 3 | probado en el simulador (`tests/sim` o JVM `tests/kotlin`): una prueba lo reproduce |
-| 4 | confirmado en real: pruebas del dueño/diagnósticos en ≥ 2 modelos, ESCRITO (p. ej. `docs/MATRIZ_MISIONES.md`) |
+| 4 | confirmado en real: pruebas del dueño/diagnósticos en ≥ 2 modelos, ESCRITO (p. ej. `docs/TIENDA.md` §2) |
 | 5 | autónomo: también con la app dormida/cerrada, un solo lugar decide, tiempo meta cumplido |
 
 **Peso por lo que vive el usuario:** frecuente ×3 · de vez en cuando ×2 · raro ×1.
@@ -35,7 +35,7 @@ aún sin medir en Bluetooth). En el cambio entre caminos, la primera fila será 
 **Meta del dueño por ahora:** cada casilla al menos en nivel 2 («hecho en código»), y de ahí subir.
 
 Criterio estricto usado: sin regla escrita → 0; escrita sin código → 1; código sin prueba que lo cubra → 2; nivel 4 solo con
-evidencia escrita (hoy `docs/MATRIZ_MISIONES.md` tiene el registro VACÍO, así que ninguna casilla pasa de 3).
+evidencia escrita (hoy `docs/TIENDA.md` §2 tiene el registro VACÍO, así que ninguna casilla pasa de 3).
 
 ## 2. Resumen por camino
 
@@ -55,7 +55,7 @@ Orden acordado: Bluetooth primero; después, de lo más leve a lo más pesado.
 Fuentes (no se repiten aquí): `docs/PLAN_BLUETOOTH_28-11.md` (§5 especificación, §5.8 constantes, §6 matriz S1–S24, §7 pasos:
 0–3 y 5 hechos; 4 «un solo escáner» y 6 «cierre» NO), `docs/CONTRATO_CAMINOS_28-11.md` §A.8 «Bluetooth (`ble`)» y §B.2.2
 (M2 zombi, M3 MTU mínima, M4 app oculta), `docs/CAMBIO_CAMINOS_PLAN.md` (E1–E3 hechos; E4 no), `docs/DECISIONES_30-11.md` §3
-(calendario de escaneo), `docs/EDC_LIMITES.md`, `docs/AUDITORIA_CAMINOS.md`. Constantes: `LinkConf.kt` (espejo `tests/sim/linkconf.json`).
+(calendario de escaneo), `docs/EDC_LIMITES.md`, `docs/CAMINOS.md` §6. Constantes: `LinkConf.kt` (espejo `tests/sim/linkconf.json`).
 Rutas nativas abreviadas: `…/ble/` = `plugins/nexo-ble/android/src/main/java/com/nexo/ble/`.
 
 | Momento | Peso | Nivel | Evidencia | Hueco para subir de nivel |
