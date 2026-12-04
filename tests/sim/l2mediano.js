@@ -5,6 +5,7 @@
 //  canal_falla el canal no se abre en ese par de teléfonos: el archivo llega IGUAL, en trozos como siempre; quien recibe no
 //              se queda esperando (cancelar) y con ese contacto no se vuelve a probar en un rato (el segundo va directo en trozos).
 //  mtu23       COLA 13: enlace a MTU 23 (Vivo Y03, Katy): también el chico (15 KB) va por el canal (en trozos de 20 B tardaría mucho).
+//  cortado     M10d: el canal se corta al 60 % ya mandando: se reintenta al momento y sale SOLO lo que faltaba (quien recibe guardó lo que llegó).
 //  otro_no     el otro no lo tiene (no lo anuncia): ni se ofrece; en trozos como siempre.
 // 3289 (dueño 23-11: «ok solo si me aseguras que es más rápido»), los dos con Wi-Fi Direct Y canal rápido:
 //  sin_medidas   sin medidas de hoy → Wi-Fi Direct primero (decisión del 12-11).
@@ -96,6 +97,13 @@ async function caso(nombre, pA, pB) {
     const x2 = await send(15000, 17, 'chico.bin');
     r.chico_llega_s = x2.s; r.chico_trozos = chunksOf(x2.id);
     chk('chico_en_trozos', x2.s !== null && (nA.stats.l2pSends || 0) === 1 && r.chico_trozos > 0);
+  } else if (nombre === 'cortado') {
+    // M10d (03-12): el canal se corta al 60 % ya mandando → reintento al momento desde lo que ya llegó (no vuelve a empezar ni va en trozos)
+    r.desde = nA.stats.l2pFrom || []; r.bytes_mandados = nA.stats.l2pSentBytes || 0; r.from_malo = nA.stats.l2pBadFrom || 0;
+    chk('reanudo_desde_lo_que_llego', r.desde.length === 2 && r.desde[0] === 0 && r.desde[1] > 0 && r.from_malo === 0);
+    r.tamano = r.desde.length === 2 ? r.desde[1] / 0.6 : 0;
+    chk('no_mando_todo_dos_veces', r.desde.length === 2 && r.bytes_mandados <= r.tamano * 1.02);
+    chk('fue_por_el_canal_sin_trozos', r.por_canal_A === 1 && r.mediano_trozos === 0);
   } else if (nombre === 'mtu23') {
     r.mtu_A = A.win.bleInterface._mtuByDevice && Array.from(A.win.bleInterface._mtuByDevice.values()).join(',');
     chk('chico_por_el_canal', r.por_canal_A === 1 && r.mediano_trozos === 0);
@@ -121,7 +129,7 @@ async function caso(nombre, pA, pB) {
 
 (async () => {
   const WD = { wifiDirect: true };
-  const casos = [['rapido', {}, {}], ['mtu23', { mtu23After: true }, {}], ['canal_falla', { l2pFail: true }, {}], ['otro_no', {}, { noL2Payload: true }],
+  const casos = [['rapido', {}, {}], ['cortado', { l2CutAt: 0.6 }, {}], ['mtu23', { mtu23After: true }, {}], ['canal_falla', { l2pFail: true }, {}], ['otro_no', {}, { noL2Payload: true }],
     ['sin_medidas', WD, WD], ['mide_mas', Object.assign({ medidas: [800, 100] }, WD), WD], ['mide_menos', Object.assign({ medidas: [100, 800] }, WD), WD],
     ['mide_mas_falla', Object.assign({ medidas: [800, 100], l2pFail: true }, WD), WD]].filter((c) => !solo || c[0] === solo);
   const res = [];

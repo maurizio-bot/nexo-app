@@ -39,6 +39,9 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
     rápida): 4/30 s automáticos, 5.º del usuario, nunca 6.º; fallos 6/2/4 compartidos; «no cabe» → la app espera `retryInMs`
     (`ble_ui`, `find_ui`, `ble_conn_scan`). Escaneos en el diagnóstico (`linkStatsLines` «escaneos (todo el proceso)»; `linkstats.js`). `ScanHubTest`.
     Falta paso B: que `ScanPlan` decida (quitar `_autoScanForKnownContacts`, re-búsqueda y presencia JS, `relay._scan`).
+  · ✅ M10d reanudación del L2CAP: quien recibe guarda lo que llegó si el canal se corta (`PayloadNet.Partials`, 10 min) y lo dice en «la»
+    (`have`); quien envía, si se cortó YA mandando (`L2_CUT`), reintenta al momento y manda solo el resto (`from`). `l2mediano.js` caso
+    `cortado` (roja antes), `PayloadResumeTest`; tipos Android verdes. Falta solo el evento de avance (sin pantalla que lo use aún).
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.

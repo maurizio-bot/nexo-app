@@ -1791,7 +1791,9 @@ class NativePhone {
         const psm = 0x80 + Math.floor(Math.random() * 100) * 2 + 1;
         self.radio.l2pServers.set(psm, { host: self, id: a.transferId, size: a.size, token: a.token || null });
         self.stats.l2pHosts = (self.stats.l2pHosts || 0) + 1;
-        c.resolve({ psm });
+        // M10d: lo que ya llegó de este archivo en un intento cortado (PayloadNet.Partials, 10 min)
+        const part = self.l2pPartial && self.l2pPartial.get(a.transferId);
+        c.resolve(part && Date.now() - part.at < 600000 ? { psm, have: part.data.length } : { psm, have: 0 });
         setTimeout(() => { const s = self.radio.l2pServers.get(psm); if (s && s.id === a.transferId) { self.radio.l2pServers.delete(psm); self.emit('onL2PayloadReceived', { transferId: a.transferId, error: 'Accept timed out' }); } }, 15000);
       }),
       l2PayloadSend: wrap('l2PayloadSend', (c, a) => {
@@ -1806,9 +1808,26 @@ class NativePhone {
         }
         // T-L1: solo con el token del canal y el tamaño anunciado
         if (!srv.token || a.token !== srv.token || (srv.size > 0 && srv.size !== data.length)) { self.stats.l2pBadTok = (self.stats.l2pBadTok || 0) + 1; return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'L2_SEND'), 1500); }
-        const ms = 300 + Math.round(data.length / ((self.opts.l2Bps || 1e6) / 1000));
+        // M10d: `from` = el otro ya tiene esos bytes (PayloadNet.head lo exige ≤ lo guardado; si no, conexión ajena)
+        const from = Math.max(0, Number(a.from) || 0), part = peer.l2pPartial && peer.l2pPartial.get(a.transferId);
+        if (from > 0 && (!part || part.data.length < from || part.data.slice(0, from) !== data.slice(0, from))) { self.stats.l2pBadFrom = (self.stats.l2pBadFrom || 0) + 1; return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'L2_SEND'), 1500); }
+        self.stats.l2pSentBytes = (self.stats.l2pSentBytes || 0) + (data.length - from); self.stats.l2pFrom = (self.stats.l2pFrom || []).concat([from]);
+        const ms = 300 + Math.round((data.length - from) / ((self.opts.l2Bps || 1e6) / 1000));
+        // opts.l2CutAt (0–1, una vez): el canal se corta a esa fracción ya mandando; quien recibe guarda lo que llegó
+        if (self.opts.l2CutAt > 0 && !self._l2CutDone) {
+          self._l2CutDone = true;
+          const upTo = from + Math.floor((data.length - from) * self.opts.l2CutAt);
+          return setTimeout(() => {
+            self.radio.l2pServers.delete(a.psm);
+            peer.l2pPartial = peer.l2pPartial || new Map(); peer.l2pPartial.set(a.transferId, { data: data.slice(0, upTo), at: Date.now() });
+            self.stats.l2pSentBytes -= (data.length - upTo); // solo salió hasta el corte
+            peer.emit('onL2PayloadReceived', { transferId: a.transferId, error: 'conexión cortada (' + upTo + ' de ' + data.length + ' bytes)' });
+            c.reject('Envío fallido: read failed, socket might closed or timeout', 'L2_CUT');
+          }, Math.round(ms * self.opts.l2CutAt));
+        }
         setTimeout(() => {
           self.radio.l2pServers.delete(a.psm);
+          if (peer.l2pPartial) peer.l2pPartial.delete(a.transferId);
           if (!self.radio.inRange(self, peer) || peer.offline || self.offline) return c.reject('Envío fallido: se cortó', 'L2_SEND');
           // T-E1: el byte de «recibido» sale cuando la app del otro lo descifró (l2PayloadCancel con ack)
           peer.l2AckWait = peer.l2AckWait || new Map();

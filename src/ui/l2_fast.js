@@ -110,23 +110,28 @@ export class L2Fast {
     return this.ble._sendMessageNative(deviceId, JSON.stringify(obj), null);
   }
 
-  // Resuelve cuando el otro lo tiene; rechaza si hay que ir por el camino de siempre
-  send(deviceId, fileId, data, meta) {
-    var self = this, peer = self._nexoOf(deviceId), offered = false, t0 = Date.now();
+  // Resuelve cuando el otro lo tiene; rechaza si hay que ir por el camino de siempre.
+  // M10d (03-12): si el canal se cortó YA MANDANDO (no al abrirlo), se reintenta una vez al momento y quien recibe dice cuánto ya tiene
+  // ('la' con `have`): sale solo el resto. Antes un archivo cortado al 80 % volvía a empezar, y en trozos a ~17 KB/s.
+  send(deviceId, fileId, data, meta, _retry) {
+    var self = this, peer = self._nexoOf(deviceId), offered = false, t0 = Date.now(), accepted = false;
     self.busy = true;
     return new Promise(function(resolve, reject) {
       var timer = setTimeout(function() { self.out.delete(fileId); reject(new Error('sin respuesta')); }, OFFER_TIMEOUT_MS);
       self.out.set(fileId, {
         deviceId: deviceId,
         onNo: function(why) { offered = false; clearTimeout(timer); self.out.delete(fileId); reject(new Error('el otro no puede (' + (why || '?') + ')')); }, // i18n-ok: registro
-        onAccept: function(psm, tk) {
+        onAccept: function(psm, tk, have) {
           clearTimeout(timer); self.out.delete(fileId);
           if (!(psm > 0)) { reject(new Error('canal no válido')); return; }
+          accepted = true;
+          var from = (have > 0 && have < data.length) ? Math.floor(have) : 0;
+          if (from) console.log('[L2] ' + fileId + ': el otro ya tiene ' + Math.round(from / 1024) + ' KB de un intento cortado: mando solo el resto (' + Math.round((data.length - from) / 1024) + ' KB)'); // i18n-ok: registro
           var sendTimer = null;
           // Tope: abrir el canal (~10 s como mucho) + el contenido a 20 KB/s como mínimo (más lento que eso, mejor lo de siempre)
           // + ACK_WAIT_MS: T-E1, el otro confirma cuando ya lo pudo descifrar (no al tener los bytes)
           Promise.race([
-            _plugin().l2PayloadSend({ deviceId: deviceId, psm: psm, transferId: fileId, data: data, token: tk }),
+            _plugin().l2PayloadSend({ deviceId: deviceId, psm: psm, transferId: fileId, data: data, token: tk, from: from }),
             new Promise(function(res, rej) { sendTimer = setTimeout(function() { rej(new Error('envío sin terminar')); }, 12000 + ACK_WAIT_MS + Math.round(data.length / L2_BACKSTOP_BPMS)); })
           ]).then(function(r) { clearTimeout(sendTimer); resolve(r); }, function(e) { clearTimeout(sendTimer); reject(e); });
         }
@@ -143,6 +148,12 @@ export class L2Fast {
       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('l2', 'out', Math.round(data.length * 3 / 4), ms, deviceId); } catch (e) {}
     }, function(e) {
       self.busy = false;
+      // M10d: cortado ya mandando y es el primer intento → otra vez al momento (quien recibe guardó lo que llegó)
+      if (accepted && !_retry && e && e.code === 'L2_CUT') {
+        console.warn('[L2] ' + fileId + ': el canal se cortó mandando (' + (e && e.message) + '): reintento al momento desde lo que ya llegó'); // i18n-ok: registro
+        _note('retry', {});
+        return self.send(deviceId, fileId, data, meta, true);
+      }
       self.stats.failed++;
       if (offered) self._ctl(deviceId, { type: 'lx', id: fileId }).catch(function() {});
       if (peer) self.failUntil[peer] = Date.now() + FAIL_PAUSE_MS;
@@ -160,7 +171,7 @@ export class L2Fast {
     if (!id) return true;
     var st = self.out.get(id);
     if ((p.type === 'la' || p.type === 'ln') && st && !self._sameLink(st.deviceId, deviceId)) { console.warn('[L2] ' + id + ': respuesta por otro enlace: ignorada'); return true; }
-    if (p.type === 'la') { if (st && st.onAccept) st.onAccept(Number(p.psm) || 0, typeof p.tk === 'string' ? p.tk : ''); return true; }
+    if (p.type === 'la') { if (st && st.onAccept) st.onAccept(Number(p.psm) || 0, typeof p.tk === 'string' ? p.tk : '', Number(p.have) || 0); return true; }
     if (p.type === 'ln') { if (st && st.onNo) st.onNo(p.why); return true; }
     if (p.type === 'lx') {
       var inc0 = self.incoming.get(id);
@@ -182,7 +193,9 @@ export class L2Fast {
       if (!r || !(r.psm > 0)) throw new Error('sin canal');
       var timer = setTimeout(function() { if (self.incoming.has(id)) { self._nativeCancel(id); self._free(id); } }, HOST_BACKSTOP_MS + Math.round(p.size / L2_BACKSTOP_BPMS));
       self.incoming.set(id, { meta: p.meta || {}, deviceId: deviceId, from: from, ts: Date.now(), timer: timer });
-      return self._ctl(deviceId, { type: 'la', id: id, psm: r.psm, tk: tk });
+      var la = { type: 'la', id: id, psm: r.psm, tk: tk };
+      if (r.have > 0) la.have = r.have; // M10d: lo que ya llegó de un intento cortado
+      return self._ctl(deviceId, la);
     }).catch(function(e) {
       self._nativeCancel(id); self._free(id);
       console.warn('[L2] No puedo recibir ' + id + ' por el canal rápido: ' + (e && e.message));
@@ -215,7 +228,7 @@ export class L2Fast {
     self._free(id);
     if (ev.error || !ev.data || !e2eAnyEncrypted(ev.data)) {
       if (!ev.error) self._nativeAck(id, false);
-      console.warn('[L2] Recepción de ' + id + ' fallida: ' + (ev.error || 'contenido no válido') + ' (quien envía sigue por el camino de siempre)');
+      console.warn('[L2] Recepción de ' + id + ' fallida: ' + (ev.error || 'contenido no válido') + (/cortada/.test(String(ev.error || '')) ? ' (lo que llegó queda guardado: si quien envía reintenta, sigue desde ahí)' : ' (quien envía sigue por el camino de siempre)')); // i18n-ok: registro
       return;
     }
     self.stats.received++;

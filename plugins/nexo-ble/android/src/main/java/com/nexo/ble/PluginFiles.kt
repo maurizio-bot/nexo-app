@@ -344,8 +344,9 @@ internal fun NexoBlePlugin.l2PayloadHostImpl(call: PluginCall) {
         val server = adapter.listenUsingInsecureL2capChannel()
         l2PayloadServer = server
         l2PayloadFor = id
-        call.resolve(JSObject().put("psm", server.psm))
-        remLog("INFO", "FILE_IO", "[L2CAP] Esperando el archivo mediano $id en el canal ${server.psm}")
+        val have = PayloadNet.Partials.have(id)   // M10d: lo que ya llegó de este archivo en un intento cortado
+        call.resolve(JSObject().put("psm", server.psm).put("have", have))
+        remLog("INFO", "FILE_IO", "[L2CAP] Esperando el archivo mediano $id en el canal ${server.psm}" + if (have > 0) " (ya tengo ${have / 1024} KB de un intento cortado)" else "")
         Thread {
             // T-L1: se aceptan conexiones hasta la buena (id + token + el tamaño anunciado); una ajena se cierra y se sigue esperando.
             // T-E1: el byte de «recibido» sale cuando la app confirma que lo descifró (l2PayloadCancel con ack), no al tener los bytes.
@@ -354,7 +355,7 @@ internal fun NexoBlePlugin.l2PayloadHostImpl(call: PluginCall) {
                     60000 + (expect / 20).toInt(), { buf, readMs ->
                         remLog("INFO", "FILE_IO", "[L2CAP] Recibido $id (${buf.size} bytes) en $readMs ms: la app lo descifra antes de confirmar")
                         notifyListeners("onL2PayloadReceived", JSObject().put("transferId", id).put("data", String(buf, Charsets.UTF_8)).put("bytes", buf.size).put("readMs", readMs), true)
-                    })
+                    }, resume = true)
                 remLog(if (res.delivered) "INFO" else "WARN", "FILE_IO", "[L2CAP] $id " + (if (res.delivered) "confirmado" else "SIN confirmar (la app no lo pudo leer): quien envía sigue en trozos") +
                     (if (res.rejected > 0) " (${res.rejected} conexiones ajenas descartadas)" else ""))
             } catch (e: Exception) {
@@ -389,6 +390,7 @@ internal fun NexoBlePlugin.l2PayloadSendImpl(call: PluginCall) {
     val psm = call.getInt("psm") ?: 0
     val data = call.getString("data") ?: ""
     val token = call.getString("token") ?: ""   // T-L1: el que puso quien recibe (en «la»)
+    val from = maxOf(0, call.getInt("from") ?: 0)   // M10d: quien recibe ya tiene esto (dicho en «la»): se manda solo el resto
     val adapter = l2Adapter() ?: run { call.reject("L2CAP no disponible", "L2_NONE"); return }
     if (psm <= 0 || data.isEmpty() || token.length < 16) { call.reject("Nada que enviar", "L2_NONE"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) { call.reject("L2CAP no disponible", "L2_NONE"); return }
@@ -398,6 +400,7 @@ internal fun NexoBlePlugin.l2PayloadSendImpl(call: PluginCall) {
         ?: run { call.reject("Dirección no válida: $raw", "INVALID_MAC"); return }
     Thread {
         var s: android.bluetooth.BluetoothSocket? = null
+        var connected = false   // M10d: cortado YA mandando (L2_CUT: la app reintenta desde lo que llegó) o sin abrir (L2_SEND)
         // Abrir el canal puede colgarse si el otro ya no está: a los 10 s se corta (cerrar el canal desde otro hilo lo desbloquea)
         val guard = Runnable { try { s?.close() } catch (e: Exception) {} }
         try {
@@ -407,20 +410,22 @@ internal fun NexoBlePlugin.l2PayloadSendImpl(call: PluginCall) {
             mainHandler.postDelayed(guard, 10000)
             s.connect()
             mainHandler.removeCallbacks(guard)
+            connected = true
             val connectMs = System.currentTimeMillis() - t0
             // contenido a 20 KB/s como mínimo + lo que el otro tarda en descifrarlo antes de confirmar (T-E1)
             mainHandler.postDelayed(guard, 15000L + PayloadNet.ACK_WAIT_MS + bytes.size / 20)
             val out = java.io.DataOutputStream(java.io.BufferedOutputStream(s.outputStream))
-            out.writeUTF(PayloadNet.headerJson(id, token, bytes.size))
-            out.write(bytes)
+            val off = if (from in 1 until bytes.size) from else 0
+            out.writeUTF(PayloadNet.headerJson(id, token, bytes.size, off))
+            out.write(bytes, off, bytes.size - off)
             out.flush()
             if (s.inputStream.read() != 1) throw Exception("sin confirmación")
             val ms = System.currentTimeMillis() - t0
-            remLog("INFO", "FILE_IO", "[L2CAP] $id: ${bytes.size / 1024} KB en $ms ms (abrir el canal $connectMs ms)")
-            call.resolve(JSObject().put("ok", true).put("bytes", bytes.size).put("ms", ms).put("connectMs", connectMs))
+            remLog("INFO", "FILE_IO", "[L2CAP] $id: ${bytes.size / 1024} KB en $ms ms (abrir el canal $connectMs ms)" + if (off > 0) " — reanudado: solo faltaban ${(bytes.size - off) / 1024} KB" else "")
+            call.resolve(JSObject().put("ok", true).put("bytes", bytes.size).put("sent", bytes.size - off).put("ms", ms).put("connectMs", connectMs))
         } catch (e: Exception) {
-            remLog("WARN", "FILE_IO", "[L2CAP] Envío fallido de $id: ${e.message}")
-            call.reject("Envío fallido: ${e.message}", "L2_SEND")
+            remLog("WARN", "FILE_IO", "[L2CAP] Envío fallido de $id" + (if (connected) " (ya mandando)" else "") + ": ${e.message}")
+            call.reject("Envío fallido: ${e.message}", if (connected) "L2_CUT" else "L2_SEND")
         } finally {
             mainHandler.removeCallbacks(guard)
             try { s?.close() } catch (e: Exception) {}
