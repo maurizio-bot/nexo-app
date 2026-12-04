@@ -27,8 +27,7 @@ internal fun NexoBlePlugin.sendBinaryImpl(call: PluginCall) {
     val data = try { Base64.decode(call.getString("data") ?: "", Base64.NO_WRAP) } catch (e: Exception) { null }
     if (rawDeviceId.isEmpty() || header.isEmpty() || data == null) { call.reject("deviceId, header y data requeridos"); return }
     if (classifyDeviceId(rawDeviceId) == "invalid") { call.reject("ID invalido: no es NXID ni MAC", "INVALID_DEVICE_ID"); return }
-    mainHandler.post {
-        val macNorm = if (classifyDeviceId(rawDeviceId) == "nxid") resolveMacForNexoId(rawDeviceId.trim()) else normalizeMac(rawDeviceId)
+    withMacFor(rawDeviceId) post@{ macNorm ->
         if (macNorm == null) { call.reject("NXID no resuelto a MAC: $rawDeviceId", "NXID_UNRESOLVED"); return@post }
         if (justClosedByUs(macNorm)) { call.reject("Sin enlace con $macNorm (recién cerrado)", "NOT_CONNECTED"); return@post }
         val frame = try { BinFrame.encode(header, data) } catch (e: Exception) { call.reject(e.message ?: "trozo binario no válido"); return@post }
@@ -58,6 +57,23 @@ internal fun NexoBlePlugin.justClosedByUs(macNorm: String): Boolean {
     return gattClients[macNorm] == null && serverNotificationEnabled[macNorm] != true
 }
 
+// 04-12 (revisión externa de la 3213): un envío a un NEXO ID sin dirección conocida buscaba 5 s DENTRO del hilo principal
+// (`quickScanForNexoId` espera con un cerrojo): pantalla, cola de escritura, prueba de vida y estados quedaban congelados hasta 5 s.
+// Ahora: con dirección ya aprendida (los escaneos y enlaces la ponen al día) se usa al momento, sin buscar; sin ella, la búsqueda va
+// en un hilo aparte (uno solo, en orden: dos envíos al mismo desconocido no se adelantan) y lo demás sigue en el hilo principal.
+// `then` corre SIEMPRE en el hilo principal (como antes), con la dirección o null.
+private val nxResolveExec: java.util.concurrent.ExecutorService = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-nxid").apply { isDaemon = true } }
+internal fun NexoBlePlugin.withMacFor(rawDeviceId: String, then: (String?) -> Unit) {
+    if (classifyDeviceId(rawDeviceId) != "nxid") { val mac = normalizeMac(rawDeviceId); mainHandler.post { then(mac) }; return }
+    val nid = rawDeviceId.lowercase().trim()
+    val known = nxidToMacMap[nid]
+    if (known != null) { mainHandler.post { then(known) }; return }
+    nxResolveExec.execute {
+        val mac = try { resolveMacForNexoId(nid) } catch (e: Exception) { null }
+        mainHandler.post { then(mac) }
+    }
+}
+
 // === FIX vFIX-3: sendMessage corre SIEMPRE en mainHandler (single-threaded) ===
 internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
     val rawDeviceId = call.getString("deviceId") ?: ""
@@ -73,10 +89,9 @@ internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
         return
     }
 
-    mainHandler.post {
+    withMacFor(rawDeviceId) post@{ resolvedMac ->
         val macNorm: String
         if (idType == "nxid") {
-            val resolvedMac = resolveMacForNexoId(rawDeviceId.trim())
             if (resolvedMac == null) {
                 call.reject("NXID no resuelto a MAC: $rawDeviceId", "NXID_UNRESOLVED")
                 return@post

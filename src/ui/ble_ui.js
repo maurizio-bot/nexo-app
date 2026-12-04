@@ -7,6 +7,7 @@ import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistem
 import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { t } from './i18n.js'; // #132 idioma
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
+import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
 import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
@@ -84,6 +85,10 @@ export const BLE_UI_METHODS = {
     btn.style.display = panelActive ? 'flex' : 'none';
     if (this.isScanning) btn.classList.add('scanning');
     else btn.classList.remove('scanning');
+    // 04-12: una búsqueda del USUARIO que acaba → la barra de «Agregar» puede decir «no se ve a nadie» (add_empty.js)
+    if (this.isScanning) { this._userScanEmptyAt = 0; }
+    else if (this._scanWasOn && !this._autoScanActive && (this._userScanWanted || 0) > Date.now()) { this._userScanEmptyAt = Date.now(); if (panelActive) { var sNb = this; setTimeout(function() { try { sNb.renderNewDeviceBar(); } catch (e) {} }, 0); } }
+    this._scanWasOn = !!this.isScanning;
     // 29-11: la tarjeta «Cerca de ti» dice si está buscando (el radar late solo mientras busca: CSS .nx-add-near.on)
     var nearCard = btn.closest ? btn.closest('.nx-add-near') : null, nearSub = document.getElementById('nx-add-near-sub');
     if (nearCard) nearCard.classList.toggle('on', !!this.isScanning);
@@ -898,7 +903,10 @@ export const BLE_UI_METHODS = {
     // son NO salen como filas sin nombre. Una sola línea discreta dice cuántos se están identificando (solo los vistos hace poco: el
     // que no contesta deja de contar) y cada uno aparece, con su nombre, en cuanto contesta.
     var fresh = anonRows.filter(function(a) { return !a.waiting; }).length;
-    if (newDevices.length === 0 && fresh === 0) { bar.style.display = 'none'; bar.innerHTML = ''; if (anonRows.length && !this._anonRowTimer) { this._anonRowTimer = setTimeout(function() { self._anonRowTimer = null; try { self.renderNewDeviceBar(); } catch (e) {} }, 2500); } return; }
+    if (newDevices.length === 0 && fresh === 0) {
+      var emptyNote = (this.elements.panel && this.elements.panel.classList.contains('active')) ? addEmptyNote(this) : null; // 04-12
+      if (emptyNote) { bar.style.display = 'flex'; bar.style.flexDirection = 'column'; bar.innerHTML = ''; bar.appendChild(emptyNote); return; }
+      bar.style.display = 'none'; bar.innerHTML = ''; if (anonRows.length && !this._anonRowTimer) { this._anonRowTimer = setTimeout(function() { self._anonRowTimer = null; try { self.renderNewDeviceBar(); } catch (e) {} }, 2500); } return; }
     bar.style.display = 'flex';
     bar.style.flexDirection = 'column';
     bar.style.gap = '8px';

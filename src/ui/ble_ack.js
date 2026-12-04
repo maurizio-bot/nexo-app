@@ -709,8 +709,7 @@ export class BleAckSystem {
       this.pendingAcks.delete(msgId);
       // 3211: ya salió por el buzón de internet (red de seguridad): está en camino (✓), no fallido (✗); su confirmación llega por ahí
       var inBox = !!(this.ble && this.ble._netSafeOut && this.ble._netSafeOut.has(msgId));
-      // M10c: el rescate ENTERO de un texto en trozos que el otro no confirmaba (chat_stream_path._btWholeRescue) sin acuse tampoco: el otro
-      // no contesta → ⏳ pendiente (lo reenvía su cola al volver), como el texto en trozos (3009), no ✗
+      // M10c: rescate ENTERO (chat_stream_path._btWholeRescue) sin acuse → ⏳ pendiente (su cola lo reenvía al volver), como en trozos (3009), no ✗
       if (!inBox && entry.rescue) { entry.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' })); if (!entry.quiet) this._dispatchStatus(msgId, 'pending'); return; } // i18n-ok: motivo interno
       entry.reject(Object.assign(new Error(inBox ? 'En el buzón de internet' : 'ACK timeout'), inBox ? { code: 'IN_MAILBOX' } : {})); // i18n-ok: motivo interno
       // 3238 (diagnóstico del dueño 18-11 11:43: dos textos por un puente salían «!» a los ~11 s y luego llegaban ✓✓): sin la confirmación del
@@ -991,12 +990,10 @@ export class BleAckSystem {
     if (!tx.legacy) { tx.resolve(); this._dispatchStatus(transferId, 'delivered'); }
   }
 }
-
 // Reestructuración 15-11: los métodos de BleAckSystem están repartidos en ble_ack_files.js (envío de archivos), ble_ack_incoming.js
 // (recepción) y ble_ack_resume.js (reanudar y limpiar). Se unen a la clase como sus métodos normales (no enumerables).
 function _mixAck(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(BleAckSystem.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
 _mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync); _mixAck(ackBt);
 export function createAckSystem(bleInterface) { return new BleAckSystem(bleInterface); }
-
 // Lo que otros archivos y las pruebas importan de aquí (ahora en ble_ack_shared.js)
 export { _isBusyErr, _busyBackoffMs, _fenixYieldBle, _readTooEarly, _netFileAutoRetry, _bigxFullBlock, _assemblyTimeoutFor } from './ble_ack_shared.js';

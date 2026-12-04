@@ -296,7 +296,7 @@ internal fun NexoBlePlugin.resolveMacForNexoId(nexoId: String): String? {
     if (foundMac != null) {
         if (foundMac != cachedMac) {
             remLog("INFO", "NXID_RESOLVE", "MAC cambió para $nid: $cachedMac → $foundMac")
-            registerNexoMapping(nid, foundMac)
+            mainHandler.post { registerNexoMapping(nid, foundMac) } // 04-12: esto ya corre fuera del hilo principal (withMacFor)
         }
         return foundMac
     }

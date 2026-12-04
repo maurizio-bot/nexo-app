@@ -59,6 +59,13 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
     deja de parar a los 6 s y de llevar `_scanStartTimes`/`_scanBlockedUntil`/`_onScanFailed` (lo hace el plan); `ScanCal` sigue eligiendo
     A QUIÉN se busca (o se cambia a DESEO con `cancel`). (3) `BleSinApp`/bandeja oculta → `request(OCULTO, huecoMs=OutboxDial.gapMs)`.
     (4) native_mock: gemelo con `tests/sim/scan_plan.js`. Pruebas: scancupo, scanhold, scancal, btcerca, codedscan, S6/S10/S14/S18, scanplanvec, ScanPlanTest.
+  · ✅ 04-12 ~23:30 (revisión externa de la 3213, aprobada por el dueño): (1) enviar a un NEXO ID sin dirección ya no congela 5 s el hilo
+    principal (`PluginBleSend.withMacFor`: dirección aprendida al momento; si no, búsqueda en un hilo aparte, en orden); tipos Android verdes.
+    (2) `index.html` sin el `styles.css` que no existía. (3) «Agregar» sin nadie: aviso con Reintentar / Invitar por enlace; (4) quien entró
+    con «Seguir sin Bluetooth» ve «solo por ID o enlace» + «Activar Bluetooth» (`add_empty.js`, marca `nexo_bt_skipped`). `agregarvacio.js`
+    (en ci.js) verde; addlento, agregarfreno, i18n, idiomas5, xss, welcome, primeros, btcerca verdes; `ble_ack.js` a 999 líneas (tamano).
+    PENDIENTE de la misma revisión: chats > 2000 mensajes = `docs/PLAN_CAPACIDAD_27-11.md` §1 (YA aprobado 27-11: archivo vivo chico +
+    histórico en bloques, tope por tamaño 1 GB, búsqueda en todo) → GRANDE, tras el reinicio; temporizadores en segundo plano → con rendimiento.
   · SIGUIENTE (barato, hasta el domingo): nada grande. Luego (3) Wi-Fi Direct: primero su auditoría de calidad (CALIDAD_CAMINOS §2 fila 3, «pendiente»).
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto

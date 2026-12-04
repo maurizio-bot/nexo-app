@@ -24,6 +24,7 @@ import { openTttForContact } from './ttt.js';
 import { openGamePicker } from './game_menu.js';
 import { openChatSearch } from './search_ui.js';
 import { getPermissionShim } from '../core/NexoPermissionShim.js';
+import { markBtSkipped } from './add_empty.js'; // 04-12: «Seguir sin Bluetooth» deja rastro (aviso en Agregar)
 import { rem } from './rem.js';
 import { vaultFindContactByNexoId, vaultSaveContact } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
@@ -144,6 +145,7 @@ export function _showPermissionOverlay() {
           var shim = getPermissionShim();
           var granted = await shim.request();
           if (granted) {
+            markBtSkipped(false);
             _hidePermissionOverlay();
             await initializeNexoApp();
           }
@@ -165,6 +167,7 @@ export function _showPermissionOverlay() {
     }
     if (btnSkip) {
       btnSkip.addEventListener('click', async function() {
+        markBtSkipped(true);
         _hidePermissionOverlay();
         await initializeNexoApp();
       });
