@@ -23,49 +23,27 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-12-04, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
-Detalle de cada arreglo hasta el 04-12 (archivos, funciones, pruebas): `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
-- **04-12: orden de «no subir» LEVANTADA** (sin fallas que noten los usuarios, se sube a criterio de Claude; ver CLAUDE.md).
-- **Dueño 04-12: lo que importa ahorrar es tiempo y TOKENS de Claude, no minutos de CI.** Leer poco, paquetes por zona, sesiones cortas.
-- **Rama viva: `ccr-c7ee70d7-m29g96`** (= ccr-b9ff2805 + esto). Lo que lleva y aún NO está en una APK verde:
-  · De la 3214/3215 (CI 3215 ROJO solo por la PRUEBA `lpvida` S8, ya arreglada): (a) internet prestado por MI BT no es otro camino;
-    (b) llamada fuera de la app con aviso y Colgar; (c) barra del modo concierto; (d) aviso con los últimos 10 mensajes; (e) P3; (f) vaivén BT.
-  · Bluetooth chico/mediano ✅: btcopias inestable (espera del acuse 8→15 s), M9c (medidas en el resumen diario), gemelo Kotlin de P3
-    (`EstRegla.kt`), M1c paso A (`ScanHub.kt`, cupo de escaneos de todo el proceso), M10d (reanudar L2CAP), M5b (prueba de vida app cerrada,
-    `SinAppVida.kt`), M4c (reintentos espaciados con app dormida, `OutboxDial`), M10c (texto largo entero a app dormida).
-  · Revisión externa de la 3213 ✅: enviar sin dirección no congela el hilo; `index.html` sin styles.css; «Agregar» vacío con Reintentar/Invitar.
-  · Forma de trabajo ✅ (04-12): CI en 4 partes (sale con la próxima APK); `node tests/sim/preflight.js --base` = base publicada en
-    `builds/base` para la «roja antes»; paquetes por zona (CLAUDE.md GASTO). Script de Gradle descartado (Default; falta NEXO_DIAG_PRIV).
-  · NOVEDADES (bloque APK) escritas para (a)–(d); faltan las de lo demás antes de subir.
-- **Antes de subir (cuando el dueño diga):** `prepush.js` con todo + NOVEDADES al día; commit normal encima (un push solo de [skip ci] no
-  dispara el CI). Pruebas para el dueño: llamada con la app atrás; modo concierto; aviso con varios mensajes; prestar internet por BT.
-- **04-12: APK subida a NEXOCHAT** con todo lo de arriba + Wi-Fi Direct «ocupado» sin 10 min de castigo (pausa 30 s; `wdoff` W7).
-  Revisión previa: rojas explicadas — `wdoff` (prueba nueva contra código viejo; con el arreglo verde), `pressall` (ajustada: «Reintentar»
-  quita el aviso a propósito y se prueba al final; verde 139/139), `estadovideo` (Chromium del contenedor: falla también con la base).
-  Kotlin `gradle test` y tipos Android verdes. **= CI 3216** (lanzado 04-12 01:12 México, commit 48feaa6; 1.º con 4 partes).
-  CI 3216: las 4 partes de pruebas VERDES (04-12 01:42 México); la APK aún armándose al cerrar este bloque.
-- **04-12 madrugada (sesión `claude/apk-3216-ci-review-hv19z8`, sin APK, todo [skip ci]):** internet medido (CALIDAD_CAMINOS §6: 58 %,
-  todo ≥ 2; prueba nueva `tocadeg`); ✕ de la cámara fuera; `READ_MEDIA_IMAGES/VIDEO` fuera del manifiesto (sin uso; PROBAR en Android
-  13+: elegir foto/archivo y guardar adjunto); borrador de términos de uso (privado `PLAY_FICHA/TERMINOS_DE_USO.md`, revisa el dueño);
-  roja-antes del domingo `tests/sim/chat2000.js` (hoy 2000 de 2101 y 692 KB reescritos por mensaje; NO está en ci.js: se añade con el
-  arreglo). Docs al día y ordenados: `docs/INDICE.md` = puerta de entrada; cada doc con su línea de estado (público y privado).
-  DTX en llamadas: NO es chico (sin latido, el otro ve «Reconectando…» a los 4 s y corta a los 15 s): mediano, con latido de control.
-- **04-12 diag. S23 (3213):** propios con una ✓ 47 h con el chat igual → la sincronía firmada ahora pone ✓✓ (`ble_sync._syncHasIt`,
-  `sincro.js` paso 4; [skip ci], va en la siguiente APK).
-- **04-12 día (misma rama, [skip ci]):** sin «›» gris en la cabecera del chat; internet «listo» solo con alguno de SUS relés abierto
-  (`canReach`, `leeen` E7); cuadre con «texto hasta ✓✓ (media)» por contacto y camino. Internet prestado «Jump→puente→Wi-Fi» = parte
-  del mando único (grande). Siguiente chico de caminos: MEDIR Wi-Fi local, Wi-Fi Direct, puente, `net.gw` y cambio (CALIDAD §2).
-- **Siguiente APK (a criterio, cuando haya más):** commit normal encima de esta rama → NEXOCHAT, con NOVEDADES al día y `prepush.js`.
-- **Pendiente:**
-  · DOMINGO 06-12 tras el reinicio (2:00), en este orden y por qué: (1) diagnósticos/pruebas del dueño; (2) chats > 2000 (pérdida
-    silenciosa e irreversible; PLAN_CAPACIDAD §1; arranca con `chat2000.js` en rojo); (3) mando único `elegir()` (M11c;
-    dueño 04-12: conexiones y cambio dirigidos desde un solo sitio; incluye internet prestado Jump→puente→Wi-Fi); (4) medir Wi-Fi local,
-    WD, puente, `net.gw` y cambio (CALIDAD §2); (5) M1c paso B (mejora sin falla visible). Editor de fotos más ágil: NO es prioridad.
-  · Hasta el domingo, lo chico NO de caminos (lista completa en AREAS «Falta»): aviso con texto con la app cerrada (`BgInbox.kt`),
-    revisar adjuntos por su contenido real (seguridad, aprobado), sincronía S2/S3, notas de vídeo. Del dueño: quitar «por Bluetooth/en
-    línea por…» en la versión de tienda (¿ya?), ubicación en vivo (choca con «sin ubicación en segundo plano»), APK de tienda antes del 10-12.
-  · Después: Wi-Fi Direct mediano → internet mediano (M3 «listo» según dónde lee él) → Wi-Fi Aware → «modo switcheo» (`elegir()`).
-  · Temporizadores en segundo plano → con rendimiento.
+Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **04-12 mañana (sesión de orden):** reglas de trabajo en UN documento, `docs/ESTANDAR.md` (CLAUDE.md queda corto); `docs/` por área
+  (`CAMINOS`, `DIAGNOSTICO`, `TIENDA`; mapa en `docs/INDICE.md`, con el privado en §10). Pendiente: recortar `CONTRATO_CAMINOS` y
+  `PLAN_BLUETOOTH` (el código los cita) junto con la reestructura de archivos > 1000 líneas, DESPUÉS del mando único.
+- **APK 3217 (04-12, ~10:30 México):** lo de la rama `claude/apk-3216-ci-review-hv19z8` (sincronía ✓✓, internet «listo» con SUS relés,
+  cabecera sin «›», cuadre ✓✓, ✕ cámara fuera, `READ_MEDIA_*` fuera) + **voz: Opus en MP4 a 24 kb/s (AAC 32 kb/s si no)**; antes AAC sin
+  tope (~128 kb/s). REVISAR SU CI. Pruebas para el dueño: audio largo (≥ 30 s) por internet y por Bluetooth: tarda menos y se oye bien;
+  elegir foto/archivo y guardar adjunto en Android 13+; un chat con ✓ viejas que deben pasar a ✓✓.
+- **Diagnóstico v2 (DISEÑO hecho, `docs/DIAGNOSTICO.md` §2):** solo para Claude; eventos de formato fijo, diálogo y sincronización entre
+  los dos teléfonos (rondas con id), anomalías marcadas por la app, tiempos por ETAPA de cada flujo. Se construye CON el mando único.
+- **Multimedia (decidido 04-12, después del mando único, un paquete):** fotos en AVIF codificadas en Kotlin con librería en TODOS los
+  teléfonos (dueño: «no importa que la APK sea más grande»); GIF de teclado → vídeo corto en bucle (reusar `sticker_video.js`). El
+  CONGELAMIENTO de envíos largos a cierto % (con señal) es fallo de transporte: se caza con los tiempos por etapa (avance por bloques,
+  último bloque confirmado, por qué paró).
+- **DOMINGO 06-12 tras el reinicio (2:00), en orden:** (1) diagnósticos/pruebas del dueño; (2) chats > 2000 (`chat2000.js` en rojo,
+  PLAN_CAPACIDAD §1); (3) mando único `elegir()` + diagnóstico v2; (4) medir Wi-Fi local, WD, puente, `net.gw` y cambio (CALIDAD §2);
+  (5) M1c paso B; (6) paquete multimedia. Editor de fotos más ágil: NO es prioridad.
+- **Hasta el domingo, lo chico NO de caminos** (AREAS «Falta»): aviso con texto con la app cerrada (`BgInbox.kt`), revisar adjuntos por su
+  contenido real, sincronía S2/S3, notas de vídeo. Del dueño: «por Bluetooth/en línea por…» en la versión de tienda, ubicación en vivo,
+  APK de tienda antes del 10-12. DTX en llamadas: mediano (necesita latido de control).
+- **Después:** Wi-Fi Direct mediano → internet mediano → Wi-Fi Aware → llamada que cambia de camino. Temporizadores → con rendimiento.
 
 ## ✅ Trabajo del teléfono — YA INTEGRADO
 > Acá se anota lo que se hizo en el teléfono y se trajo al repo.
