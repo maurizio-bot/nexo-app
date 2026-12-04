@@ -22,13 +22,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Llamada fuera de la app: aviso arriba con el nombre, el tiempo y «Colgar».
-- Modo concierto: barra arriba que te recuerda que está activo, y el grupo se ve en ámbar en tus chats.
-- En el aviso de un chat se leen los últimos mensajes (hasta 10), no solo el primero.
-- Llamada y modo concierto a la vez: las dos barras, una debajo de la otra.
+- Llamada fuera de la app: aviso con nombre, tiempo y «Colgar».
+- Modo concierto: barra que lo recuerda y el grupo en ámbar.
+- El aviso de un chat muestra hasta 10 mensajes.
+- Llamada y concierto a la vez: las dos barras.
 - Si un teléfono te presta internet por Bluetooth, ya no se toma como otro camino.
 - Bluetooth a medias: ya no va y viene entre Bluetooth e internet.
-- Textos largos por Bluetooth a quien tiene la app dormida: ahora llegan con ✓✓ sin esperar a que la abra.
+- Textos largos por Bluetooth a una app dormida: ✓✓ sin esperar a que la abran.
 </es-419>
 <!-- /APK -->
 
