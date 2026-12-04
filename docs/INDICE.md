@@ -15,7 +15,8 @@ AREAS.md o el que calcula el propio documento; «—» si no aplica.
 ## 0. Para empezar una sesión
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
-| `CLAUDE.md` | reglas | ✅ | — | — | Reglas del dueño (gasto, cuándo subir, cómo probar). |
+| `CLAUDE.md` | reglas | ✅ | — | — | Lo indispensable de cada sesión (idioma, principio, qué leer, preflight/prepush, 20 %). |
+| `docs/ESTANDAR.md` | reglas | ✅ | — | — | Estándar de trabajo único: todas las reglas con su porqué (gasto, decidir, pruebas, subir, diagnósticos, documentos). |
 | `ESTADO.md` (bloque TRASPASO) | estado | ✅ | — | 🔴 | Lo inmediato: qué sigue, pruebas en curso. Se lee al empezar. |
 | `docs/AREAS.md` | estado | ✅ | global 56 % | 🔴 | Avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
 | `nexo-private/TABLERO.md` | estado | ✅ | — | 🔴 | Lo que no es código y lo URGENTE de la semana (§1). |
@@ -72,7 +73,6 @@ AREAS.md o el que calcula el propio documento; «—» si no aplica.
 ## 7. Cómo trabajamos, pruebas y código
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
-| `docs/COMO_TRABAJAMOS.md` | reglas | ✅ | — | — | Forma de trabajo con el dueño (modo adelanto §8, contexto §9). |
 | `docs/ROBUSTEZ.md` | registro + reglas | ✅ | — | — | Revisiones de robustez, medición y rutina diaria (se busca con grep). |
 | `docs/ESTRUCTURA.md` | referencia | ✅ | — | — | Qué módulo hace qué en el código. |
 | `docs/CANAL_DIAGNOSTICO.md` | referencia | ✅ | — | — | Canal directo de diagnósticos a Claude. |

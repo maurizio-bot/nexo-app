@@ -1,6 +1,6 @@
 # NEXO — Cómo trabajamos: lo que Claude ve y cómo mejorarlo
 
-> **Estado del documento (03-12):** VIGENTE · tipo: reglas · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** HISTORIA · lo vigente se integró en `docs/ESTANDAR.md` (con las contradicciones resueltas en su §9).
 
 Pedido del dueño (10-11-2026), después de pedirle a Claude una opinión sin matices sobre él y sobre el desarrollo: «tienes
 razón en muchos aspectos y lo reconozco […] espero me puedas apoyar buscando soluciones a problemas que yo no estoy

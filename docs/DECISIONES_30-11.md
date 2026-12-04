@@ -12,7 +12,7 @@ Orden después: arreglos sueltos de internet (~1 sesión) → Wi-Fi Direct (Blue
 PORQUÉ del orden: el plan de producto del dueño (P0 = nada se pierde, el estado no miente) pone internet (✓ que miente, castigos de
 relés) antes que la velocidad de lo pesado cerca. El dueño lo aceptó.
 
-## 2. Pruebas (dueño 30-11: «lo mejor al menor precio»; las pruebas no deben costar más que el cambio)
+## 2. Pruebas (dueño 30-11: «lo mejor al menor precio»; las pruebas no deben costar más que el cambio) — integrado en `docs/ESTANDAR.md` §5.2
 - SIEMPRE: compilar web + tipos de Android antes de subir (un error ahí tira 85 min de CI). Batería completa UNA vez por APK (corre sola).
 - UNA prueba por cambio: la que reproduce el fallo. Sin contrapruebas salvo arreglo delicado. Gemelos JS↔Kotlin con vectores solo
   para las máquinas de estado centrales. Segunda lectura del Kotlin solo de lo arriesgado. Diseño en media página, no documentos largos.

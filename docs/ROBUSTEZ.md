@@ -315,6 +315,7 @@ Una línea por medición (al terminar cada día de trabajo, con la batería del 
 | 29-11-2026 | pasos 0+1 de Bluetooth (tras la 3181) | 459/461 (los 2 que fallan son del contenedor: `fotocalidad.js`, `estadovideo.js`) | 70,9 | 30,5 | 28,1 | 9,7 | 2,7 | **Fase 2 de Bluetooth, pasos 0 y 1.** El estado del Bluetooth por contacto vive en el nativo (`LinkFsm`/`LinkHost`) y la app lo lee (`ble_link_view.js`); fuera los «listo» adivinados. La batería cazó un fallo propio: al no «recuperar» ya el enlace al volver, se perdía la comprobación rápida de la 3330 (zombi a los 50 s en vez de ≤ 25 s); ahora todo enlace listo queda «sin comprobar» al cargar la foto. Pruebas nuevas `pongclave.js`, `linkvec.js`, `linkvista.js`; Kotlin 80 clases en verde. |
 
 ## 5. Rutina diaria
+> **04-12:** lo vigente de esta rutina está en `docs/ESTANDAR.md` §5–§7 (la batería completa y «una APK al día» quedaron reemplazadas por `prepush.js` y «cuándo subir»).
 Cada día de trabajo, en este orden:
 1. **Lo del dueño primero**: sus pruebas y diagnósticos (Perfil → Copiar diagnóstico de los dos teléfonos). Cada fallo
    se reproduce en el simulador, se arregla y entra en el catálogo con su prueba. Cada prueba que confirma un área sube
