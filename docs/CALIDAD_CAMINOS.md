@@ -45,7 +45,7 @@ Orden acordado: Bluetooth primero; después, de lo más leve a lo más pesado.
 | 1 | Bluetooth | **48 %** (138 / 290) | 12 de 31 | medido (§3) |
 | 2 | Wi-Fi local | — | — | pendiente |
 | 3 | Wi-Fi Direct | — | — | pendiente |
-| 4 | Internet | **57 %** (85 / 150) | 0 de 12 | medido 04-12 (§6) |
+| 4 | Internet | **58 %** (87 / 150) | 0 de 12 | medido 04-12 (§6) |
 | 5 | Puente (Jump) | — | — | pendiente |
 | 6 | Internet prestado (`net.gw`) | — | — | pendiente |
 | 7 | Cambio entre caminos | — | — | pendiente |
@@ -136,11 +136,11 @@ toque FCM degradado (`td`). El calendario (`net_cal.js`) manda en lo que se vuel
 | **M9** Fallar con causa (`motivos.deRele`, por qué falló el nativo) | de vez en cuando ×2 | 3 | `motivos.js:45`; `relepausa`, `NetBgFailWhyTest` | 4 |
 | **M10** Grandes (trozos 16 KB, buzón 5 MB, Tor, archivos solo con Wi-Fi) | de vez en cuando ×2 | 3 | `blob_mailbox.js`, `NetChunkSpool.kt`; `bignet`, `bigtor`, `netfileauto`, `NetOutboxFilesTest` | **grande**: archivos 1–2 GB directo por WebRTC (`PLAN_CAPACIDAD_27-11.md` §2) |
 | **M11** Lo que ve el enrutador (`canReach`, `filesOk`, `gwOnly`, prestar por BT ≠ internet) | de vez en cuando ×2 | 3 | `net_link.js:275-293`; `calnet`, `gwrelebueno`, `puente*` | un solo `elegir()` (M11c de §3, grande) |
-| **M12** Coordinarse (`est` y avisos en el saludo: `td` toques degradados, `lm` ahorro de batería, `lr` lecturas) | de vez en cuando ×2 | 2 | `net_link.js:434/602`, `net_wake.js:36-62` | **chico**: `td` (toque degradado) no tiene prueba: una en `fcmwake` lo sube a 3 |
+| **M12** Coordinarse (`est` y avisos en el saludo: `td` toques degradados, `lm` ahorro de batería, `lr` lecturas) | de vez en cuando ×2 | 3 | `net_link.js:434/602`, `net_wake.js:36-62`; **04-12: `tocadeg`** (D1–D4) | 4: misión escrita |
 
-**Cuenta:** Σ peso = 30 → máximo 150; Σ nivel×peso = 85 → **57 %**. Todas las casillas en nivel ≥ 2 (10 en 3); ninguna en 4 ni 5 (sin misiones escritas).
+**Cuenta:** Σ peso = 30 → máximo 150; Σ nivel×peso = 87 → **58 %**. Todas las casillas en nivel ≥ 2 (11 en 3); ninguna en 4 ni 5 (sin misiones escritas).
 
-**Huecos de internet, de chico a grande:** (1) prueba de `td` (chico); (2) M3 «listo» según los relés que lee él (mediano);
+**Huecos de internet, de chico a grande:** (1) ✅ 04-12 prueba de `td` (`tocadeg`); (2) M3 «listo» según los relés que lee él (mediano);
 (3) calidad por contacto en el diagnóstico (mediano); (4) archivos grandes directos por WebRTC (grande, §2 del plan de capacidad);
 (5) relé propio / TURN (espera ingresos, decisión del dueño 16-11).
 

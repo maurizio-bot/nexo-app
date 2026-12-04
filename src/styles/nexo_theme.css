@@ -174,6 +174,9 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 #nexo-search-close, #nexo-contacts-search-close, #nexo-select-close, .reply-cancel, .edit-cancel, #nexo-photo-edit .pe-x,
 .cc-all-x, .find-close, #nexo-grev-cancel, #nexo-group-cancel, #nexo-share-cancel, #nexo-starred-close, #nexo-sendto-cancel,
 #nexo-forward-cancel, .nexo-game-close { display: none !important; }
+/* 04-12 (misma orden del dueño 03-12): la ✕ de la cámara también fuera; la cierra el gesto (chat_nav.js → __nexoHideCamera). Se oculta
+   con visibility para no mover el temporizador ni la linterna de la barra de arriba. */
+#camera-btn-close { visibility: hidden !important; pointer-events: none !important; }
 /* Sin botón «atrás» a la izquierda, el nombre del contacto se centra de verdad (se quita el hueco de 44px). */
 /* 3140: el nombre va a la izquierda, junto al círculo (16 de la cabecera + 52 = 14 + 42 + 12, el hueco de la lista de
    Contactos); a la derecha, el hueco de llamada + videollamada (16 + 96 = 14 + 42 + 6 + 42 + 8) */
