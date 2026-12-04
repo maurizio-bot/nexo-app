@@ -58,8 +58,9 @@ Detalle de cada arreglo hasta el 04-12 (archivos, funciones, pruebas): `docs/his
 - **Siguiente APK (a criterio, cuando haya más):** commit normal encima de esta rama → NEXOCHAT, con NOVEDADES al día y `prepush.js`.
 - **Pendiente:**
   · DOMINGO 06-12 tras el reinicio (2:00), en este orden y por qué: (1) diagnósticos/pruebas del dueño; (2) chats > 2000 (pérdida
-    silenciosa e irreversible; PLAN_CAPACIDAD §1; arranca con `chat2000.js` en rojo); (3) M1c paso B (`ScanPlan` decide; mejora de
-    batería/multitud sin falla visible; plan de 4 pasos en el historial).
+    silenciosa e irreversible; PLAN_CAPACIDAD §1; arranca con `chat2000.js` en rojo); (3) mando único `elegir()` (M11c;
+    dueño 04-12: conexiones y cambio dirigidos desde un solo sitio; incluye internet prestado Jump→puente→Wi-Fi); (4) medir Wi-Fi local,
+    WD, puente, `net.gw` y cambio (CALIDAD §2); (5) M1c paso B (mejora sin falla visible). Editor de fotos más ágil: NO es prioridad.
   · Hasta el domingo, lo chico NO de caminos (lista completa en AREAS «Falta»): aviso con texto con la app cerrada (`BgInbox.kt`),
     revisar adjuntos por su contenido real (seguridad, aprobado), sincronía S2/S3, notas de vídeo. Del dueño: quitar «por Bluetooth/en
     línea por…» en la versión de tienda (¿ya?), ubicación en vivo (choca con «sin ubicación en segundo plano»), APK de tienda antes del 10-12.
