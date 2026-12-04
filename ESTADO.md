@@ -31,6 +31,10 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   cabecera sin «›», cuadre ✓✓, ✕ cámara fuera, `READ_MEDIA_*` fuera) + **voz: Opus en MP4 a 24 kb/s (AAC 32 kb/s si no)**; antes AAC sin
   tope (~128 kb/s). Pruebas para el dueño: audio largo (≥ 30 s) por internet y por Bluetooth: tarda menos y se oye bien;
   elegir foto/archivo y guardar adjunto en Android 13+; un chat con ✓ viejas que deben pasar a ✓✓.
+- **04-12 tarde (APK de 4d013f5, CI en curso):** (1) diag. «A MEDIAS 95 %» de archivos YA en el buzón arreglado (`diag_cuadre.js`:
+  el ✓ de custodia cierra «esperando al contacto», la ✓✓ se apunta; `cuadrebuzon.js`). (2) Adjuntos por su contenido real
+  (`OpenType.forContent`, JVM `OpenTypeTest.contenidoReal`): APK falsa no instala; HTML/ejecutable disfrazado → octet-stream.
+  `estadovideo.js` falla AQUÍ también con la base (Chromium local), no es de estos cambios. Notas de vídeo: función nueva, no chica.
 - **Diagnóstico v2 (DISEÑO hecho, `docs/DIAGNOSTICO.md` §2):** solo para Claude; eventos de formato fijo, diálogo y sincronización entre
   los dos teléfonos (rondas con id), anomalías marcadas por la app, tiempos por ETAPA de cada flujo. Se construye CON el mando único.
 - **Multimedia (decidido 04-12, después del mando único, un paquete):** fotos en AVIF codificadas en Kotlin con librería en TODOS los
@@ -45,8 +49,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   cambio_camino no debe saltar el 1.er minuto tras agregar (diag. v2). Por comprobar: archivos «A MEDIAS 95 %» a un contacto apagado
   (¿espera del receptor o atasco?) y 376 saludos/hora + 87 % de lo bajado repetido en el S24 (eficiencia).
 - **ESPERAS ETERNAS (dueño 04-12, PRIORIDAD dentro del mando único):** diag 14:21: 3 archivos al S23 (sin internet) esperaron 3 h; el BT solo lo encontró al ABRIR la app (búsqueda por calendario se para en segundo plano y tras 20 vueltas). Arreglos puntuales: (a) contacto con pendientes y sin camino → búsqueda BT nativa en segundo plano que conecta al verlo, sin tope de vueltas (cadencia lenta); (b) al volver un camino, lo pendiente sale PRIMERO y al momento (sin pausa Fénix); (c) cada espera con su tiempo en el diag v2 (`T flujo`) y tope medido; (d) UI: «esperando al contacto», no «95 %». (e) CORREGIDO tras revisar el código: los 3 archivos SÍ quedaron en el buzón (✓ «sent» 11:01, `_sendFileViaBlobMailbox`); el «A MEDIAS 95 %» es un fallo del DIAGNÓSTICO (`diag_cuadre` solo oye `fileProgress`, que en el buzón llega hasta 95 % y nunca trae el ✓: tomar también el ✓ de `_dispatchStatus`). La espera real: el S23 sin internet todo el día y la búsqueda BT parada en segundo plano. Por comprobar en `tests/sim` («roja antes»): al volver el BT, ¿lo que está ✓ en el buzón sale por BT al momento? REGLA del dueño (04-12): las dos cosas A LA PAR, no una tras otra: subir completo al buzón (internet/Wi-Fi) Y buscar por BT al mismo tiempo; lo que llegue primero gana y el otro se cancela.
-- **Hasta el domingo, lo chico NO de caminos** (AREAS «Falta»): aviso con texto con la app cerrada (`BgInbox.kt`), revisar adjuntos por su
-  contenido real, sincronía S2/S3, notas de vídeo. Del dueño: «por Bluetooth/en línea por…» en la versión de tienda, ubicación en vivo,
+- **Hasta el domingo, lo chico NO de caminos** (AREAS «Falta»): aviso con texto con la app cerrada (`BgInbox.kt`), sincronía S2/S3, notas de vídeo. Del dueño: «por Bluetooth/en línea por…» en la versión de tienda, ubicación en vivo,
   APK de tienda antes del 10-12. DTX en llamadas: mediano (necesita latido de control).
 - **Después:** Wi-Fi Direct mediano → internet mediano → Wi-Fi Aware → llamada que cambia de camino. Temporizadores → con rendimiento.
 
