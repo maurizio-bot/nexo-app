@@ -22,6 +22,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-01.md`.
+- **03-12 ~20:00 ORDEN DEL DUEÑO (manda sobre todo lo de abajo): NO SUBIR APK hasta que él lo diga.** Hacer, sin parar, cada parte con
+  su prueba (roja antes / verde después) y [skip ci] en la rama: (1) Bluetooth CHICO: btcopias inestable, M9c (medidas §5.7 en el
+  diagnóstico), gemelo Kotlin de P3; (2) Bluetooth MEDIANO (CALIDAD_CAMINOS §4 n.º 5–9: M1c un escáner, M5b prueba de vida app cerrada,
+  M10d reanudar L2CAP, M4c calidad nativa dormida, M10c texto largo entero); (3) Wi-Fi Direct chico y mediano; (4) internet; (5) Wi-Fi
+  Aware; (6) «modo switcheo»: UN solo sitio decide y mueve el cambio de camino (M11c, `elegir()`), robusto, nada repartido.
+  Avance (marcar aquí al cerrar cada parte):
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.
