@@ -6,6 +6,7 @@
 //  E3  B lee solo en r0 y r1, los dos en pausa: queda pendiente al momento SIN mandar nada (y lo reconoce como espera, no como fallo);
 //  E4  ninguno de los de B abierto: pendiente «en espera» sin mandar nada; un anuncio con relés que no conozco se ignora (como hasta hoy);
 //  E5  sin anuncio: como hasta la 3167 (los míos abiertos sin pausa que no son solo de escucha);
+//  E7  «listo por internet» solo con alguno de SUS relés abierto y sin pausa (si no, se abre uno suyo);
 //  E6  la parte nativa recibe lo mismo: lo que escucho (también lo), dónde lee cada contacto y las pausas; y las pausas que pone el nativo
 //      se respetan al volver la app.
 // Uso: node leeen.js [dir_build]
@@ -92,7 +93,21 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.E6_pausa_del_nativo = net.relayCooling(net.relays.get(R0));
   r.E6 = !!cfg && cfg.lo.join() === S0 && net.relays.get(S0).lo === true && (cfg.contacts[0].lee || []).join() === [R0, S0].join() && cfg.cool[R1] && cfg.cool[R1].hasta > Date.now() && r.E6_pausa_del_nativo === true;
 
-  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6;
+  // E7 (04-12, CALIDAD_CAMINOS M3): «internet listo» con B solo si tengo abierto (y sin pausa) alguno de los relés que ÉL lee; si no,
+  //     el enrutador no debe elegir internet (el sobre quedaría en espera) y se abre uno de los suyos.
+  net._peer(B).up = true; net.pairs.set(B, net.pairs.get(B) || {});
+  const abiertos = []; net.ensureRelay = (u) => { abiertos.push(u); return Promise.resolve(); };
+  const s0 = net.relays.get(S0), r0 = net.relays.get(R0);
+  r.E7_con_s0 = net.canReach(B);                 // lee en R0 (en pausa) y S0 (abierto): sí
+  s0.open = false; net._theirsAt = new Map();
+  r.E7_sin_ninguno = net.canReach(B);            // R0 en pausa, S0 cerrado: no
+  r.E7_abre_suyo = abiertos.indexOf(S0) >= 0;
+  r0.coolUntil = 0;
+  r.E7_r0_libre = net.canReach(B);               // R0 sin pausa: sí
+  s0.open = true;
+  r.E7 = r.E7_con_s0 === true && r.E7_sin_ninguno === false && r.E7_abre_suyo && r.E7_r0_libre === true;
+
+  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E7;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LEEEN ' + JSON.stringify(r));
   try { net._closeAll(); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); clearInterval(net._timer); } catch (e) {}

@@ -127,7 +127,7 @@ toque FCM degradado (`td`). El calendario (`net_cal.js`) manda en lo que se vuel
 |---|---|---|---|---|
 | **M1** Ver al otro (saludo al abrir y cada minuto, «en línea» < 150 s, anuncio de dónde lee) | frecuente ×3 | 3 | `net_link.js` (`UP_MS`, `myReads`); `saludonuevo`, `sssaludo`, `saludoreparto`, `leeen`, `leoversion`, `internetlisto`, `NetBgSaludoTest` | 4: misión escrita |
 | **M2** Conectar (relés con NIP-42, reservas en segundos, Tor directo) | frecuente ×3 | 3 | `net_relays.js`, `net_tor.js`, `TorRoute.kt`; `netconn`, `relaytls`, `tordefault`, `torsiempre`, `torkeep`, `LanHubTorTest`, `TorRouteTest` | 4 |
-| **M3** «Listo» de verdad con ESE contacto | frecuente ×3 | 2 | `canReach` = saludo < 150 s + algún relé abierto (`net_link.js:276`) | contrato §A fase 1 «Estado»: listo = tengo abierto ≥ 1 relé de los que ÉL lee (`leeEn`), no cualquiera (mediano) |
+| **M3** «Listo» de verdad con ESE contacto | frecuente ×3 | 2 | `canReach` = saludo < 150 s + algún relé abierto (`net_link.js:276`) | **04-12 HECHO** (`net_link.canReach`: con su anuncio, listo solo con ≥ 1 de SUS relés abierto y sin pausa; si no, abre uno suyo; `leeen` E7) |
 | **M4** Medir la calidad (puntos por relé: % OK, tiempo hasta OK, castigos 24 h) | de vez en cuando ×2 | 3 | `reles_puntos.js`, `net_publish._relayScore`; `calvectores`, `cuporele` | por contacto (tiempo hasta ✓✓ con él) no existe: 4 tras misión |
 | **M5** Notar que empeora (relé mudo, trabado, que pierde, el otro calla) | frecuente ×3 | 3 | `relaymudo`, `relaytrabado`, `silenciorele`, `netsilence`, `relayflap`, `textoatorado` | 4 |
 | **M6** Recuperarse (pausas 20 s→10 min, castigo, política 6 h, reservas) | frecuente ×3 | 3 | `net_publish.js`, `RelayPolicy.kt`; `relepausa`, `relelimita`, `politicareles`, `rechazoreles`, `NetBgBackoffTest`, `RelayPolicyTest` | 4 |
@@ -140,7 +140,7 @@ toque FCM degradado (`td`). El calendario (`net_cal.js`) manda en lo que se vuel
 
 **Cuenta:** Σ peso = 30 → máximo 150; Σ nivel×peso = 87 → **58 %**. Todas las casillas en nivel ≥ 2 (11 en 3); ninguna en 4 ni 5 (sin misiones escritas).
 
-**Huecos de internet, de chico a grande:** (1) ✅ 04-12 prueba de `td` (`tocadeg`); (2) M3 «listo» según los relés que lee él (mediano);
+**Huecos de internet, de chico a grande:** (1) ✅ 04-12 prueba de `td` (`tocadeg`); (2) ✅ 04-12 M3 «listo» según los relés que lee él (`leeen` E7);
 (3) calidad por contacto en el diagnóstico (mediano); (4) archivos grandes directos por WebRTC (grande, §2 del plan de capacidad);
 (5) relé propio / TURN (espera ingresos, decisión del dueño 16-11).
 
