@@ -12,6 +12,7 @@ import { vaultSetUsageHook } from '../vault/vault_manager.js';
 import { _getBLEContacts, _showToast } from './ble_helpers.js';
 import { autoDiagSendSummary, autoDiagBuild } from './autodiag.js';
 import { t } from './i18n.js';
+import { linkStatsCompact, linkStatsLines } from './ble_base.js'; // M9c: medidas del nativo en el resumen diario
 import { powerInit, powerLines } from './usage_power.js'; // 3119: tiempo de uso y batería
 import { distPush } from './usage_dist.js'; // COLA 8: muestras acotadas, mediana y percentiles
 import { distExtras, pfNote, pfLines, pfClassify, pkNote, pkLines, btLinksNow, acNote, acLines, acKindOf, mtClassify, mtRoleOf, mtNote, mtLines } from './usage_extra.js'; // COLA 7, 9, 10
@@ -269,6 +270,10 @@ function _wdLines(d) {
   if (u || n) out.push('  Wi-Fi Direct en archivos de 20 KB o más: elegido por ' + (u || 'ninguno') + ' · no se pudo usar por ' + (n || 'ninguno')); // i18n-ok
   return out;
 }
+// M9c (§5.7): la última foto del día de lo que cuenta el nativo (getLinkStats, la lee diag_state cada minuto). Sin nombres: cola del ID.
+export function usageNoteLinkStats(st) {
+  try { var c = linkStatsCompact(st); if (!c) return false; var all = _load(); _day(all, usageDayKey()).ls = c; _save(all); return true; } catch (e) { return false; }
+}
 /** Líneas de velocidad y conexión de un día (para el resumen diario y el diagnóstico); [] si no hay datos. */
 export function usageSpeedLines(key) {
   var d = _load()[key || usageDayKey()], out = [];
@@ -288,9 +293,10 @@ export function usageSpeedLines(key) {
   out = out.concat(_wdLines(d)); // 3258
   out = out.concat(_delLines(d)); // 3259
   out = out.concat(acLines(d), pfLines(d), pkLines(d), mtLines(d)); // COLA 7 (cronómetro), 10 (fallas por camino), 9 (picos)
+  if (d.ls && !(key == null || key === usageDayKey())) out = out.concat(linkStatsLines(d.ls)); // M9c: solo en el resumen de un día pasado (hoy ya sale en el diagnóstico en vivo)
   return out;
 }
-if (typeof window !== 'undefined') { window.NEXO_recentSpeed = usageRecentSpeed; window.NEXO_noteSpeed = usageNoteSpeed; window.NEXO_noteConnect = usageNoteConnect; window.NEXO_recentConnect = usageRecentConnect; window.NEXO_noteWd = usageNoteWd; window.NEXO_noteSent = usageNoteSent; window.NEXO_noteDelivered = usageNoteDelivered; window.NEXO_speedLines = usageSpeedLines; window.NEXO_noteLog = usageNoteLog; window.NEXO_notePathFail = usageNotePathFail; }
+if (typeof window !== 'undefined') { window.NEXO_recentSpeed = usageRecentSpeed; window.NEXO_noteSpeed = usageNoteSpeed; window.NEXO_noteConnect = usageNoteConnect; window.NEXO_recentConnect = usageRecentConnect; window.NEXO_noteWd = usageNoteWd; window.NEXO_noteSent = usageNoteSent; window.NEXO_noteDelivered = usageNoteDelivered; window.NEXO_speedLines = usageSpeedLines; window.NEXO_noteLog = usageNoteLog; window.NEXO_notePathFail = usageNotePathFail; window.NEXO_noteLinkStats = usageNoteLinkStats; }
 
 /** Texto del resumen de un día (solo números). */
 export function usageSummaryText(key) {
@@ -343,4 +349,4 @@ export function usageInit() {
   } catch (e) {}
 }
 
-try { if (typeof window !== 'undefined') window.__nexoUsage = { key: usageDayKey, text: usageSummaryText, send: usageMaybeSend, load: _load, build: autoDiagBuild, hook: _hook }; } catch (e) {}
+try { if (typeof window !== 'undefined') window.__nexoUsage = { noteLinkStats: usageNoteLinkStats, key: usageDayKey, text: usageSummaryText, send: usageMaybeSend, load: _load, build: autoDiagBuild, hook: _hook }; } catch (e) {}

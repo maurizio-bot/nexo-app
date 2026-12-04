@@ -163,6 +163,20 @@ export function linkStatsLines(st, nameOf) {
   return out;
 }
 
+/**
+ * M9c (§5.7 «y en el resumen diario»): copia corta de las medidas del nativo para guardarla en el día (usage_stats) — la última foto del
+ * día manda (el nativo cuenta desde su arranque: `since`). Solo números y la cola del NEXO ID; topes para no engordar el almacenamiento.
+ * null si no hay nada contado.
+ */
+export function linkStatsCompact(st) {
+  if (!st || typeof st !== 'object' || !linkStatsLines(st).length) return null;
+  var tail = function(nx) { return String(nx).slice(-4); };
+  var pick = function(o, n) { var r = {}; Object.keys(o || {}).slice(0, n).forEach(function(k) { r[tail(k)] = o[k]; }); return r; };
+  var cuts = {}; Object.keys(st.cuts || {}).slice(0, 12).forEach(function(k) { cuts[k] = st.cuts[k]; });
+  return { since: Number(st.since) || 0, readyMs: (st.readyMs || []).map(Number).filter(function(x) { return x >= 0; }).slice(-60),
+    reconn: pick(st.reconn, 12), cuts: cuts, dupS: pick(st.dupS, 12), frozen: pick(st.frozen, 12) };
+}
+
 // Gancho de pruebas
 export function baseReset() { _data = null; _dirty = false; _lastLive = {}; _times = {}; _pend = {}; _scans = []; _lastTick = 0; try { localStorage.removeItem(KEY); } catch (e) {} }
 try { if (typeof window !== 'undefined') window.__nexoBtBase = { link: baseLink, cut: baseCut, scan: baseScan, tick: baseTick, lines: baseLines, reset: baseReset, data: function() { return _load(); } }; } catch (e) {}

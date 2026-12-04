@@ -85,6 +85,8 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   // (3a) el interruptor del diagnóstico apagado: no manda (y no junta para después)
   const ayer = usA().key(Date.now() - 86400000);
   const mover = (w) => { const o = w.__nexoUsage.load(); const t0 = w.__nexoUsage.key(); if (o[t0]) { o[ayer] = o[t0]; delete o[t0]; } w.localStorage.setItem('nexo_usage', JSON.stringify(o)); w.localStorage.removeItem('nexo_usage_sent'); w.localStorage.removeItem('nexo_usage_try'); };
+  // (5) M9c: las medidas del nativo (getLinkStats) se guardan en el día SIN el NEXO ID entero y salen en el resumen de ese día
+  r.nativo_guardado = usA().noteLinkStats({ since: Date.now() - 3600000, readyMs: [800, 1500, 600], reconn: { [idB]: [3, 2] }, cuts: { medio_muerto: 1 }, dupS: { [idB]: 7 }, frozen: {} }) === true;
   mover(A.win);   // los contadores de hoy pasan a «ayer»: el resumen de un día completo
   adA().setEnabled(false);
   r.apagado_no_manda = usA().send(true) === 'apagado' && adB().inbox().length === 0;
@@ -101,6 +103,7 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   r.numeros_ok = !!m && Number(m[1]) === d.s && Number(m[2]) === d.r;
   r.texto_resumen = typeof e.text === 'string' && e.text.indexOf('RESUMEN DIARIO') >= 0 && e.text.indexOf('chats con actividad: 1') >= 0;
   r.sin_contenido = !!e.text && e.text.indexOf('secreto') < 0 && e.text.indexOf('privado') < 0 && e.text.indexOf('segundo mensaje') < 0 && e.text.indexOf(idA) < 0 && e.text.indexOf(idB) < 0;
+  r.nativo_en_resumen = /medido por el nativo/.test(e.text || '') && /reconexiones \(< 10 min\): 3 · …\w{4} 3/.test(e.text || '') && /enlace repetido: 7 s/.test(e.text || '');
   r.no_en_chat = (await B.win.vaultLoadMessages(idA)).every((x) => String(x.content || '').indexOf('RESUMEN') < 0);
 
   // (3b) una vez por día: el siguiente intento no manda nada
@@ -111,7 +114,7 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   r.dev_local = usB().send(true) === 'enviado' && adB().inbox().filter((x) => x.sym === 'resumen_diario' && x.from === idB).length === 1;
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const keys = ['modulo_activo', 'cuenta_enviados', 'cuenta_recibidos', 'cuenta_llegados', 'cuenta_texto', 'cuenta_un_chat', 'abierta_hoy', 'sin_ids_guardados', 'llegada_tardia_en_su_dia', 'apagado_no_manda', 'manda', 'remitente_ok', 'numeros_ok', 'texto_resumen', 'sin_contenido', 'no_en_chat', 'una_vez', 'dev_local'];
+  const keys = ['modulo_activo', 'cuenta_enviados', 'cuenta_recibidos', 'cuenta_llegados', 'cuenta_texto', 'cuenta_un_chat', 'abierta_hoy', 'sin_ids_guardados', 'llegada_tardia_en_su_dia', 'apagado_no_manda', 'manda', 'remitente_ok', 'numeros_ok', 'texto_resumen', 'sin_contenido', 'no_en_chat', 'una_vez', 'dev_local', 'nativo_guardado', 'nativo_en_resumen'];
   const ok = typeof r.emparejados_s === 'number' && typeof r.llega_s === 'number' && keys.every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('USAGE ' + JSON.stringify(r));

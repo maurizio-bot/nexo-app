@@ -141,7 +141,7 @@ var _linkStats = null;
 function _refreshLinkStats() {
   var pl = (typeof window !== 'undefined') && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   if (!pl || typeof pl.getLinkStats !== 'function') return;
-  try { pl.getLinkStats().then(function(r) { if (r) _linkStats = r; }).catch(function() {}); } catch (e) {}
+  try { pl.getLinkStats().then(function(r) { if (r) { _linkStats = r; try { if (typeof window.NEXO_noteLinkStats === 'function') window.NEXO_noteLinkStats(r); } catch (e2) {} } }).catch(function() {}); } catch (e) {}
 }
 function _refreshPower() {
   var pl = (typeof window !== 'undefined') && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
