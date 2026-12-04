@@ -33,6 +33,7 @@ function _fxEvent(id, status, pct) {
   if (status === 'failed') { if (r.st !== 'failed') r.fails++; r.st = 'failed'; }
   else if (status === 'sending') { if (r.st === 'failed') r.res++; if (r.st !== 'delivered' && r.st !== 'read') r.st = 'sending'; }
   else if ((status === 'delivered' || status === 'read' || status === 'sent') && !r.t1) { r.t1 = Date.now(); r.v1 = _ctxVia(r.nx); r.st = status; }
+  else if ((status === 'delivered' || status === 'read') && r.st === 'sent' && !r.t2) { r.t2 = Date.now(); r.st = status; } // ✓✓ tras el buzón
   else return;
   _save();
 }
@@ -82,6 +83,9 @@ export function cuadreSent(nx, id, via) {
 // 04-12 (CALIDAD_CAMINOS §6 hueco 3: «calidad por contacto»): con la ✓✓ de un TEXTO se apunta cuánto tardó, por contacto y por el
 // camino de salida, salvo que la app haya estado atrás mientras esperaba (backAt > salida: ese tiempo no es de la red).
 export function cuadreStatus(id, status, backAt) {
+  // 04-12 (diag. 14:21, «A MEDIAS 95 %» con los 3 archivos YA en el buzón): el ✓ del buzón/puente (custodia, «sent») de un archivo solo
+  // llega por aquí —fileProgress del buzón se queda en 95 %—: lo cierra como «en el buzón, esperando al contacto», no atascado
+  if (status === 'sent' && _fileIds.has(id)) _fxEvent(id, 'sent');
   var s = _today(), o = s.open[id]; if (!o) return;
   if (status === 'delivered' || status === 'read') {
     delete s.open[id]; var r0 = _row(o[0]); r0.ok++;
@@ -166,7 +170,11 @@ export function cuadreFileLines(name) {
     if (!r.nx) r.nx = (s.open[r.id] && s.open[r.id][0]) || _ctxNx(r.id);
     var v0 = _VIA[r.v0] || r.v0, x = [_hhmm(r.t0) + ' por ' + v0];
     var stuck = !r.t1 && now - r.t0 > FX_STUCK_MS;
-    if (r.t1) { var v1 = _VIA[r.v1] || r.v1; x.push((r.st === 'sent' ? '✓ en el buzón/puente ' : '✓✓ ') + _hhmm(r.t1) + ' (' + dur(r.t1 - r.t0) + ')' + (r.v1 && r.v1 !== r.v0 ? ' · CAMBIÓ de camino → ' + v1 : '')); }
+    if (r.t1) {
+      var v1 = _VIA[r.v1] || r.v1, bz = r.st === 'sent' || r.t2;
+      x.push((bz ? '✓ en el buzón/puente ' : '✓✓ ') + _hhmm(r.t1) + ' (' + dur(r.t1 - r.t0) + ')' + (r.v1 && r.v1 !== r.v0 ? ' · CAMBIÓ de camino → ' + v1 : ''));
+      if (r.t2) x.push('✓✓ ' + _hhmm(r.t2) + ' (' + dur(r.t2 - r.t0) + ')'); else if (bz) x.push('esperando al contacto ' + dur(now - r.t1)); // i18n-ok: texto del diagnóstico
+    }
     else x.push((stuck ? 'A MEDIAS ⚠ ' : 'en curso ') + (r.pct || 0) + ' % hace ' + dur(now - r.t0) + (r.st === 'failed' ? ' (fallado)' : ''));
     if (r.res) x.push(r.res + ' reanudación' + (r.res > 1 ? 'es' : ''));
     if (r.fails) x.push(r.fails + ' fallo' + (r.fails > 1 ? 's' : ''));
