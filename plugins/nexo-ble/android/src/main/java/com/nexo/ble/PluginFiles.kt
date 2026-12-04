@@ -78,7 +78,7 @@ internal fun NexoBlePlugin.openFileImpl(call: PluginCall) {
             return
         }
         val file = writeCacheFile("nexo_open", name, b64)
-        launchView(file, mime)
+        launchView(file, OpenType.forContent(mime, fileHead(file))) // 04-12: el contenido real manda
         call.resolve(JSObject().put("opened", true))
     } catch (e: ActivityNotFoundException) {
         call.resolve(JSObject().put("opened", false).put("reason", "no_app"))
@@ -87,6 +87,11 @@ internal fun NexoBlePlugin.openFileImpl(call: PluginCall) {
         call.reject("Error abriendo archivo: ${e.message}")
     }
 }
+
+// Primeros bytes de un archivo (para OpenType.forContent); vacío si no se puede leer
+private fun fileHead(f: File): ByteArray = try {
+    f.inputStream().use { s -> val b = ByteArray(512); val n = s.read(b); if (n <= 0) ByteArray(0) else b.copyOf(n) }
+} catch (e: Exception) { ByteArray(0) }
 
 internal fun NexoBlePlugin.launchView(file: File, mime: String) {
     val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
@@ -499,7 +504,7 @@ internal fun NexoBlePlugin.bigOpenImpl(call: PluginCall) {
             val out = File(dir, name)
             FileOutputStream(out).use { BigReader.decrypt(enc, key, id, it) }
             mainHandler.post {
-                try { launchView(out, mime); call.resolve(JSObject().put("opened", true)) }
+                try { launchView(out, OpenType.forContent(mime, fileHead(out))); call.resolve(JSObject().put("opened", true)) } // 04-12: el contenido real manda
                 catch (e: ActivityNotFoundException) { call.resolve(JSObject().put("opened", false).put("reason", "no_app")) }
                 catch (e: Exception) { call.reject("Error abriendo archivo: ${e.message}") }
             }
