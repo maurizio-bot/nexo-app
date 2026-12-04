@@ -81,6 +81,9 @@ async function phone(store) {
     open('QUJD', 'doc.pdf', 'application/pdf'); await sleep(200);
     r.pdf_si_se_abre = win.__upd.opens.length === 1 && win.__upd.opens[0] === 'doc.pdf';
   }
+  // dueño 16-11 / 26-11: avisos de camino. Tienda: símbolo ~1 s y se apaga; llamada sin «por Bluetooth». GitHub: como siempre.
+  { const bi = win.bleInterface, c = bi && bi.calls, old = c && c._link; if (c) c._link = () => 'bt:AA'; r.via_fade = win.__nexoViaFadeMs; r.via_llamada = typeof win.__nexoCallLinkText === 'function' ? win.__nexoCallLinkText('nx1') : null; if (c) c._link = old; }
+  r.sin_avisos_camino = r.via_fade === 1000 && r.via_llamada === '';
   win.close();
 
   // ---------- GITHUB (contraprueba: marcador sin reemplazar) ----------
@@ -95,10 +98,13 @@ async function phone(store) {
   g.__upd.opens.length = 0;
   if (g.__nexoOpenFile) { g.__nexoOpenFile('QUJD', 'app.apk', 'application/vnd.android.package-archive'); await sleep(200); }
   r.github_apk_se_abre = g.__upd.opens.length === 1;
+  // dueño 16-11 / 26-11: avisos de camino. Tienda: símbolo ~1 s y se apaga; llamada sin «por Bluetooth». GitHub: como siempre.
+  { const bi = g.bleInterface, c = bi && bi.calls, old = c && c._link; if (c) c._link = () => 'bt:AA'; r.github_via_fade = g.__nexoViaFadeMs; r.github_via_llamada = typeof g.__nexoCallLinkText === 'function' ? g.__nexoCallLinkText('nx1') : null; if (c) c._link = old; }
+  r.github_avisos_camino = r.github_via_fade === 0 && /Bluetooth/.test(r.github_via_llamada || '');
   g.close();
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const keys = ['marca_tienda', 'no_consulta', 'sin_aviso', 'gancho', 'manual_no_soportada', 'nada_disponible', 'ajustes_abre', 'sin_tarjeta', 'sin_copiar_diag', 'github_copiar_diag', 'nada_al_nativo', 'gancho_abrir', 'apk_no_se_abre', 'pdf_si_se_abre', 'github_marca_sin_reemplazar', 'github_consulta', 'github_tarjeta', 'github_apk_se_abre'];
+  const keys = ['sin_avisos_camino', 'github_avisos_camino', 'marca_tienda', 'no_consulta', 'sin_aviso', 'gancho', 'manual_no_soportada', 'nada_disponible', 'ajustes_abre', 'sin_tarjeta', 'sin_copiar_diag', 'github_copiar_diag', 'nada_al_nativo', 'gancho_abrir', 'apk_no_se_abre', 'pdf_si_se_abre', 'github_marca_sin_reemplazar', 'github_consulta', 'github_tarjeta', 'github_apk_se_abre'];
   const ok = keys.every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('UPDATER_TIENDA ' + JSON.stringify(r));

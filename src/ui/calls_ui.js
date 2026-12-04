@@ -9,6 +9,7 @@
  * ocultan solos a los 5 s). "Conexión inestable" si la voz del otro deja de llegar unos segundos.
  */
 import { callEndedBg } from './call_bg.js';
+import { isStoreBuild } from './store_flag.js';
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { paintAvatar } from './avatar.js';
 import { _normId, _getCurrentContactId } from './chat_format.js';
@@ -602,9 +603,11 @@ function _isBtLink(nx) {
 }
 
 function _linkText(nx) {
+  if (isStoreBuild()) return ''; // dueño 16-11: sin avisos de camino («por Bluetooth»…) en la app de la tienda
   var calls = _calls(), l = calls && typeof calls._link === 'function' ? calls._link(nx) : null;
   return l ? (l.indexOf('lan:') === 0 ? t('call_via_wifi', 'por Wi-Fi') : l.indexOf('net:') === 0 ? t('call_via_internet', 'por internet') : t('call_via_bt', 'por Bluetooth')) : '';
 }
+try { if (typeof window !== 'undefined') window.__nexoCallLinkText = _linkText; } catch (e) {} // gancho de pruebas (updater_tienda.js)
 // #dueño: al cerrarse la llamada cortada, volver al chat del contacto donde se hizo
 function _openChatOf(nx) { try { var b = _bi(); if (b && typeof b.openChat === 'function') b.openChat(_normId(nx)).catch(function() {}); } catch (e) {} }
 

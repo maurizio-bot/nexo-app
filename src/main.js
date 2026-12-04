@@ -82,6 +82,7 @@
  */
 import { installChatHeadFit } from './ui/chat_head_fit.js';
 import { NEXO_CONFIG } from './core/nexo_config.js';
+import { isStoreBuild } from './ui/store_flag.js';
 import './styles/critical.css';
 import './styles/nexo_theme.css'; // ronda 2763: estilo NEXO en toda la app
 import './styles/estados.css'; // 3169: pantalla Estados (estados_screen.js)
@@ -301,8 +302,10 @@ try { if (typeof window !== 'undefined') window.__nexoViaSubtitle = _subtitleFor
 
 // v9.9.48: por dónde va el contacto del chat abierto (Wi-Fi de la misma red, Bluetooth, Jump, internet o internet prestado)
 // 26-11 (dueño): para la TIENDA, el símbolo del camino se ve ~1 s al entrar al chat (o al cambiar de camino) y se apaga solo: ni fijo ni oculto.
-// Interruptor: VIA_FADE_MS > 0 lo activa (hoy 0 = símbolo fijo, que el dueño usa para probar). Para la versión de la tienda: poner 1000.
-var VIA_FADE_MS = 0, _viaFadeT = null, _viaLastHtml = '';
+// Interruptor: VIA_FADE_MS > 0 lo activa (0 = símbolo fijo, el que el dueño usa para probar).
+// 04-12: la tienda lo activa sola (isStoreBuild), la APK de GitHub sigue con el símbolo fijo.
+var VIA_FADE_MS = isStoreBuild() ? 1000 : 0, _viaFadeT = null, _viaLastHtml = '';
+try { if (typeof window !== 'undefined') window.__nexoViaFadeMs = VIA_FADE_MS; } catch (e) {} // gancho de pruebas (updater_tienda.js)
 function _viaFade(el, html) {
   if (!VIA_FADE_MS || !el) return;
   if (html === _viaLastHtml && el.classList.contains('via-fade')) return;   // mismo camino y ya apagado: se queda apagado

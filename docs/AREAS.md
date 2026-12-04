@@ -17,10 +17,10 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 | 2 | Conexión y robustez | **61 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Medición de internet: `CALIDAD_CAMINOS.md` §6. |
 | 3 | Mensajes y chat | **74 %** | Todo lo básico hecho, editor de fotos, lista de quién ve mis estados, voz en Opus y adjuntos por su contenido real; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada, la sincronía S2/S3, las notas de vídeo y el punto de encuentro. |
 | 4 | Llamadas | **62 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; falta el eco, el gasto de datos por relés, sin DTX y la llamada que cambia de camino (E4). |
-| 5 | Interfaz | **75 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; falta la bienvenida ≤ 40 s y quitar los avisos de camino en la app final. |
+| 5 | Interfaz | **80 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); falta la bienvenida ≤ 40 s. |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
 | 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
-| | **Global** | **59 %** | Media ponderada por el peso de cada área (sin iPhone: 60 %). |
+| | **Global** | **60 %** | Media ponderada por el peso de cada área (sin iPhone: 60 %). |
 
 ## 🔴 Problemas grandes (al día 04-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
@@ -48,7 +48,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    dueño 02-12, cuando él diga): `docs/TIENDA.md` §1.
 9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
-Pesos de cada área (hecho / total, 04-12 noche, APK 3219; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/76 · 3 → 31,8/43 · 4 → 21,2/34 · 5 → 15,8/21 · 6 → 5/22 · 7 → 16,8/31.
+Pesos de cada área (hecho / total, 04-12 noche, APK 3219; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/76 · 3 → 31,8/43 · 4 → 21,2/34 · 5 → 16,8/21 · 6 → 5/22 · 7 → 16,8/31.
 
 ## 1. Seguridad — 54 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
@@ -181,7 +181,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - «Rechazar» con la app cerrada firmado por el nativo, para que el que llama se entere al momento (§4.7).
 - Llamadas por internet que caen a relés con datos móviles: sin servidor TURN propio no hay arreglo completo (espera ingresos).
 
-## 5. Interfaz — 75 %
+## 5. Interfaz — 80 %
 **Hecho**
 - 5 idiomas (español, italiano, inglés, portugués de Brasil, francés), también en los avisos del teléfono (3121–3123). ×3
 - Estilo unificado con la pantalla de Contactos en toda la app (3140, APK 3071). ×2
@@ -190,6 +190,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Nombre «Nexbeat» y logo «E2» (29-11; detalle en el privado). ×1
 - Asistente de batería al instalar: pantalla que explica y abre el ajuste, y guía al «inicio automático» del fabricante (`battery_prompt.js`, 2811; visto 03-12). ×1
 - Sin ✕ ni «atrás» visibles: se sale con el gesto de atrás (chat, Perfil, Ajustes y Agregar 2875; hojas, barras, editor, reenviar, compartir, destacados, crear grupo, juego, concierto 03-12; cámara 04-12; `nexo_theme.css`). ×1
+- Sin avisos de camino en la versión de tienda: el símbolo del camino se ve ~1 s al entrar al chat y se apaga (tocarlo lo explica); la llamada no dice «por Bluetooth/Wi-Fi/internet» (dueño 16-11 y 26-11; `VIA_FADE_MS`, `updater_tienda.js`; 04-12, va en la APK siguiente a la 3219). ×1
 
 **En prueba del dueño**
 - NEXO Touch: tick, onda y pulso al tocar, ajuste de vibración (2968; §A.21). ×2
@@ -200,7 +201,6 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 
 **Falta**
 - Bienvenida ≤ 40 s (introducción, foto, retrato vivo, firma viva, huella), oculta tras una bandera (dueño 16-11). ×2
-- Quitar los avisos de camino («por Bluetooth», «conectado/en línea por…») en la app terminada (dueño 16-11). ×1
 - NEXO Touch parte 2: áreas de toque en hojas, cámara y juegos; diagnóstico del motor de vibración. ×1
 
 **Espera decisión del dueño**
