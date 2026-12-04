@@ -98,10 +98,25 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         private set
 
     /** El enlace se cerró: fuera lo pendiente suyo. */
-    @Synchronized fun linkClosed(link: String) { buffers.remove(link); since.remove(link); lastChunk.remove(link); bin.reset(link) }
+    @Synchronized fun linkClosed(link: String) { buffers.remove(link); since.remove(link); lastChunk.remove(link); bin.reset(link); vida.closed(link) }
+
+    // M5b: la prueba de vida de los enlaces sin la app (SinAppVida). `nxOf` = de quién es el enlace (vacío si no se sabe: va sin firma).
+    val vida = SinAppVida(now)
+    private val nxDe = HashMap<String, String>()
+    /** El repaso de la prueba de vida: manda las preguntas que tocan y devuelve los enlaces medio muertos que hay que cortar. */
+    @Synchronized fun vidaTick(live: Collection<String>, slow: (String) -> Boolean, nxOf: (String) -> String): List<String> {
+        val (ask, cut) = vida.tick(live, slow)
+        for ((link, id) in ask) {
+            val nx = nxOf(link); if (nx.isNotEmpty()) nxDe[link] = nx else nxDe.remove(link)
+            sink.send(link, LinkLp.build(id, me, nx, false) { n, f -> sink.ackSign(n, f) })
+        }
+        for (l in cut) nxDe.remove(l)
+        return cut
+    }
 
     /** Lo que llega por un enlace (una escritura GATT). */
     @Synchronized fun onBytes(link: String, value: ByteArray) {
+        vida.heard(link) // M5b: oír algo por el enlace = vive
         val out = bin.feed(link, value, now())
         out.frames.forEach { handle(link, it.header) }
         val text = out.text ?: return
@@ -173,7 +188,10 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
 
     private fun lp(link: String, json: String) {
         val p = LinkLp.read(json) ?: return
-        if (p.ack) return // sin la app nadie pregunta: una respuesta suelta no es de nada
+        if (p.ack) { // M5b: la respuesta a la prueba de vida del servicio
+            val ok = LinkLp.check(p, me, nxDe[link] ?: "") { nx, fields -> sink.ackSign(nx, fields) } != LinkLp.Check.MALA
+            vida.answered(link, p.id, ok); return
+        }
         sink.send(link, LinkLp.answer(p, me, false, sink.hasKeys()) { nx, fields -> sink.ackSign(nx, fields) })
     }
 

@@ -125,6 +125,11 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
     }
 
     fun closeAll(why: String) { links.values.toList().forEach { close(it, why) } }
+    // M5b: para la prueba de vida del servicio (SinAppVida)
+    fun readyLinks(): List<String> = links.values.filter { it.ready && it.next == null }.map { it.link }
+    fun nxOf(link: String): String = links[link]?.nx ?: ""
+    fun slow(link: String): Boolean = (links[link]?.mtu ?: 23) <= 23
+    fun cut(link: String, why: String) { links[link]?.let { close(it, why) } }
 
     private fun close(l: L, why: String) {
         if (links[l.link] !== l) return

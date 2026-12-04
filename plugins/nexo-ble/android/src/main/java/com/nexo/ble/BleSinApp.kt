@@ -290,6 +290,25 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
             handler.postDelayed(this, if (pending) 10_000L else 30_000L)
         }
     }
+    // M5b: la prueba de vida de los enlaces sin la app, cada 5 s mientras haya alguno (SinAppVida: callado 15 s → `lp`; 2 sin respuesta → se corta)
+    private val vidaTick = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            try {
+                val srv = devices.keys.filter { notifOn[it] == true }
+                val live = srv + links.readyLinks()
+                if (live.isNotEmpty()) {
+                    val cut = core.vidaTick(live, { l -> if (SinAppLinks.isClient(l)) links.slow(l) else (mtu[l] ?: 23) <= 23 }, { l -> if (SinAppLinks.isClient(l)) links.nxOf(l) else "" })
+                    for (l in cut) {
+                        nlog(ctx, "WARN", "Bluetooth sin la app: $l no contesta la prueba de vida (medio muerto): se corta para que la bandeja busque otro camino o reconecte")
+                        if (SinAppLinks.isClient(l)) links.cut(l, "medio muerto (no contesta la prueba de vida)") else devices[l]?.let { cut(l, it) }
+                    }
+                }
+            } catch (e: Throwable) { }
+            handler.postDelayed(this, 5_000L)
+        }
+    }
+
     /** Sonó el despertador de la bandeja (OutboxWake) o la alarma de vigilancia: un repaso YA (hilo principal). */
     fun outboxKick() {
         if (stopped) return
@@ -305,6 +324,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         watchBluetooth()
         val ok = openServer()
         handler.removeCallbacks(outTick); handler.postDelayed(outTick, 3_000L) // 3280: la bandeja de salida (espera a que cargue lo guardado)
+        handler.removeCallbacks(vidaTick); handler.postDelayed(vidaTick, 5_000L) // M5b
         // 3264 (J Manuel 21-11: «no se pudo abrir el servidor… no se recibe hasta abrir NEXO» ×3 con el Bluetooth APAGADO): eso era falso,
         // al encenderlo se abre solo (watchBluetooth). Se dice lo que pasa.
         val off = !ok && try { (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter?.isEnabled != true } catch (e: Throwable) { false }
@@ -333,7 +353,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         val had = attending
         attending = false
         // 3280: lo que abrió el servicio y la app no adoptó (paso 5: los enlaces a medias) se cierra, y se deja de buscar
-        handler.removeCallbacks(outTick); stopScan()
+        handler.removeCallbacks(outTick); handler.removeCallbacks(vidaTick); stopScan()
         try { links.closeAll(why) } catch (e: Throwable) { }
         try { OutboxWake.cancel(ctx) } catch (e: Throwable) { }
         GattServerHost.detach(callback)

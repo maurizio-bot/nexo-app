@@ -42,6 +42,8 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
   · ✅ M10d reanudación del L2CAP: quien recibe guarda lo que llegó si el canal se corta (`PayloadNet.Partials`, 10 min) y lo dice en «la»
     (`have`); quien envía, si se cortó YA mandando (`L2_CUT`), reintenta al momento y manda solo el resto (`from`). `l2mediano.js` caso
     `cortado` (roja antes), `PayloadResumeTest`; tipos Android verdes. Falta solo el evento de avance (sin pantalla que lo use aún).
+  · ✅ M5b prueba de vida con la app CERRADA: `SinAppVida.kt` (callado 15 s → `lp`; 2 sin respuesta en 6 s/18 s MTU 23 → corta; oír algo o
+    `lpa` buena borra fallos) en `SinAppCore.vidaTick`, repaso cada 5 s en `BleSinApp` (corta cliente/servidor). `SinAppVidaTest` 5/5; tipos Android verdes.
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto
   (`ble_links._clearBleDeadOnRecv`, racha `_bleDeadStrikes`) y la espera crece 20→60→180 s; un enlace nuevo la borra. `deadbt.js` (6): roja antes, verde.
