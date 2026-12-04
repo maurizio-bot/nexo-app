@@ -66,11 +66,11 @@ Lo anterior a este bloque, con el detalle de cada arreglo: `docs/historial/ESTAD
     (en ci.js) verde; addlento, agregarfreno, i18n, idiomas5, xss, welcome, primeros, btcerca verdes; `ble_ack.js` a 999 líneas (tamano).
     PENDIENTE de la misma revisión: chats > 2000 mensajes = `docs/PLAN_CAPACIDAD_27-11.md` §1 (YA aprobado 27-11: archivo vivo chico +
     histórico en bloques, tope por tamaño 1 GB, búsqueda en todo) → GRANDE, tras el reinicio; temporizadores en segundo plano → con rendimiento.
-  · PROPUESTA AL DUEÑO (04-12 ~23:50, forma de trabajar más rápida; esperando su sí): (1) CI de la APK en 4 partes (`build-apk.yml`
-    matrix shard [1,2,3,4] + CI_SHARD n/4: ~55→~30 min; repo público = minutos gratis); (2) arreglos en PAQUETES por zona (un análisis,
-    todas las pruebas, una compilación y una revisión al final); (3) build base ya compilada al empezar (para la «roja antes»); (4) script de
-    preparación del entorno con las dependencias de Gradle (evita los 429 de Maven; lo aprueba él); (5) ayudantes en paralelo solo tras el
-    reinicio y en lo grande. Recomendé hacer ya 1 y 2. Preguntarle si los aprueba antes de tocarlos.
+  · ✅ 04-12 PROPUESTA de trabajo más rápido — el dueño aprobó (1) CI de la APK en 4 partes (`build-apk.yml` shard 1–4, `CI_SHARD n/4`;
+    sale en la próxima subida) y (2) arreglos en paquetes por zona (regla en CLAUDE.md GASTO). (3) «solo si es seguro»: hecho como
+    `node tests/sim/preflight.js --base` (compila origin/NEXOCHAT en `builds/base`, carpeta aparte, una vez por commit; ~10 s). (4) script
+    de Gradle NO hecho: el entorno es el Default (un script de repo no va ahí) y uno nuevo no tendría la variable NEXO_DIAG_PRIV (no se
+    puede copiar su valor): riesgo de sesiones rotas → descartado salvo que el dueño cree el entorno. (5) ayudantes: no aprobado.
   · SIGUIENTE (barato, hasta el domingo): nada grande. Luego (3) Wi-Fi Direct: primero su auditoría de calidad (CALIDAD_CAMINOS §2 fila 3, «pendiente»).
 - **03-12 ~16:40 México (sesión ccr-b371e581, rama `ccr-b371e581-4v76hg` = la de ccr-a301d320 + esto) — EMPEZAR AQUÍ.**
   (f) **vaivén BT hecho** (diag. S24 14:36): con la 2.ª escritura soltada en < 3 min, recibir ya no borra la marca de muerto

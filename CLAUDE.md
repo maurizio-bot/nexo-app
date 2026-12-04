@@ -41,6 +41,12 @@ encontrar fallos y medir cuánto, no para validarlo a él. Si algo no cuadra con
   pide el Playwright del simulador con su lanzador sin bloqueo de red local, dependencias de webpack) y, si algo falta, PARA antes de
   empezar. PORQUÉ: el 02-12/03-12 se perdieron horas en «rojas» que eran del contenedor (sin navegador, sin jsdom, relés locales
   bloqueados), no de la app. Una roja nueva que huele a equipo (0 s, «Executable doesn't exist», ERR_BLOCKED…) se arregla AQUÍ, no a mano.
+- **ARREGLOS EN PAQUETES POR ZONA (dueño 04-12):** los arreglos de una misma zona (p. ej. Bluetooth sin app, Wi-Fi Direct) se juntan:
+  un análisis, la prueba «roja antes» de cada uno, el código de todos, y AL FINAL una sola compilación + tipos + `prepush.js` + revisión.
+  La base para la «roja antes» se deja lista con `node tests/sim/preflight.js --base` (compila origin/NEXOCHAT en `builds/base`, una vez
+  por commit). PORQUÉ: repetir compilar/probar/revisar por cada arreglo chico se comía el límite. Límite: el dueño no quiere ganar tiempo a
+  costa de errores de compilación (salen más caros): si un arreglo toca Kotlin, sus tipos se compilan antes de pasar al siguiente de otra zona.
+  El CI de la APK corre en 4 partes en paralelo (`build-apk.yml`, `CI_SHARD n/4`; ~30 min en vez de ~55).
 - **Límite de noche vs. de día (dueño 30-11):** con el dueño dormido, gastarlo a fondo (al terminar un escalón, seguir con el siguiente);
   despierto, cuidarlo. PORQUÉ: de noche lo que sobra se pierde y él decide al despertar; de día puede cambiar el plan y hay que
   cuidar la semana entera (no hay dinero para más créditos). Antes de lo grande, decir cuánto costará.

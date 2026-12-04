@@ -4,7 +4,10 @@
 // Chromium de aquí (más nuevo que el del CI) bloquea ws://127.0.0.1 (los relés del simulador). Esta revisión ARREGLA lo que puede sola
 // y, si algo no se puede, para ANTES de empezar diciendo qué falta (nada de «rojas» que no son de la app).
 // La llaman ci.js y prepush.js al arrancar (en GitHub no hace nada: allí el flujo instala lo suyo).
-// Uso: node tests/sim/preflight.js [--kotlin]   (--kotlin: además Java y Gradle para tests/kotlin y tests/kotlin-android)
+// Uso: node tests/sim/preflight.js [--kotlin] [--base]   (--kotlin: además Java y Gradle para tests/kotlin y tests/kotlin-android)
+//   --base (dueño 04-12): deja compilada en tests/sim/builds/base la ÚLTIMA versión publicada (origin/NEXOCHAT) para la prueba «roja antes»
+//   (`node <prueba>.js builds/base` debe fallar y `builds/wip` pasar). Carpeta aparte: no toca builds/wip ni el código; si ya está
+//   compilada para ese mismo commit no se repite. PORQUÉ: compilar la base a mitad de un arreglo costaba tiempo cada vez.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -92,6 +95,17 @@ function kotlin() {
   try { sh('gradle --version'); } catch (e) { problems.push('falta Gradle (pruebas de Kotlin)'); }
 }
 
+function base() {
+  const out = path.join(SIM, 'builds/base'), mark = path.join(out, '.commit');
+  try { sh('git fetch -q origin NEXOCHAT', { cwd: ROOT }); } catch (e) { /* sin red: se usa la que haya */ }
+  let sha; try { sh('git rev-parse -q --verify origin/NEXOCHAT', { cwd: ROOT }); sha = sh('git rev-parse origin/NEXOCHAT', { cwd: ROOT }); } catch (e) { problems.push('no se encontró origin/NEXOCHAT para compilar la base'); return; }
+  if (has(path.join(out, 'dist')) && has(mark) && fs.readFileSync(mark, 'utf8').trim() === sha) return;
+  const r = spawnSync('bash', [path.join(SIM, 'build.sh'), sha], { cwd: ROOT, stdio: 'pipe', env: Object.assign({}, process.env, { NEXO_OUT: 'base' }) });
+  if (r.status !== 0 || !has(path.join(out, 'dist'))) { problems.push('no se pudo compilar la base (' + sha.slice(0, 8) + '): ' + String(r.stderr).slice(-300)); return; }
+  fs.writeFileSync(mark, sha + '\n');
+  fixed.push('compilada la base publicada ' + sha.slice(0, 8) + ' en tests/sim/builds/base (para la «roja antes»)');
+}
+
 function disk() {
   try { const free = +sh("df -Pk " + JSON.stringify(ROOT) + " | tail -1 | awk '{print $4}'"); if (free < 3 * 1024 * 1024) problems.push('queda poco disco (' + Math.round(free / 1048576) + ' GB; hacen falta ~3 GB)'); } catch (e) {}
 }
@@ -99,11 +113,11 @@ function disk() {
 async function preflight(opts) {
   opts = opts || {};
   if (process.env.GITHUB_ACTIONS) return true; // el CI instala lo suyo
-  deps(); await browsers(); disk(); if (opts.kotlin) kotlin();
+  deps(); await browsers(); disk(); if (opts.kotlin) kotlin(); if (opts.base) base();
   fixed.forEach((f) => console.log('🔧 preflight: ' + f));
   if (problems.length) { problems.forEach((p) => console.error('✗ preflight: ' + p)); console.error('✗ EQUIPO INCOMPLETO: no se empieza a probar (esto no es un fallo de la app).'); return false; }
   console.log('✓ preflight: equipo listo para probar' + (opts.kotlin ? ' (también Kotlin)' : ''));
   return true;
 }
 module.exports = { preflight };
-if (require.main === module) preflight({ kotlin: process.argv.includes('--kotlin') }).then((ok) => process.exit(ok ? 0 : 1));
+if (require.main === module) preflight({ kotlin: process.argv.includes('--kotlin'), base: process.argv.includes('--base') }).then((ok) => process.exit(ok ? 0 : 1));

@@ -33,10 +33,12 @@ jobs:
     timeout-minutes: 120
     # 03-12 (APK 3261, run 47046249929): las pruebas del simulador tardaron 98 min y el trabajo ~102 de los 120: se parte la batería en
     # DOS trabajos en paralelo (CI_SHARD en ci.js). Margen de sobra y el CI completo baja de ~100 a ~55 min.
+    # 04-12 (dueño aprobó): CUATRO trabajos (~55 → ~30 min por APK; repo público = minutos gratis). Las MISMAS pruebas, solo repartidas
+    # (reparto fijo por posición en ci.js); las Kotlin siguen solo en la parte 1.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -92,7 +94,7 @@ jobs:
       - name: Pruebas del simulador
         working-directory: ./tests/sim
         env:
-          CI_SHARD: ${{ matrix.shard }}/2
+          CI_SHARD: ${{ matrix.shard }}/4
         run: node ci.js builds/wip
 
       - name: Registros de las pruebas (si alguna falla)
