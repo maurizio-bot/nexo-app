@@ -50,6 +50,8 @@ Detalle de cada arreglo hasta el 04-12 (archivos, funciones, pruebas): `docs/his
   roja-antes del domingo `tests/sim/chat2000.js` (hoy 2000 de 2101 y 692 KB reescritos por mensaje; NO está en ci.js: se añade con el
   arreglo). Docs al día y ordenados: `docs/INDICE.md` = puerta de entrada; cada doc con su línea de estado (público y privado).
   DTX en llamadas: NO es chico (sin latido, el otro ve «Reconectando…» a los 4 s y corta a los 15 s): mediano, con latido de control.
+- **04-12 diag. S23 (3213):** propios con una ✓ 47 h con el chat igual → la sincronía firmada ahora pone ✓✓ (`ble_sync._syncHasIt`,
+  `sincro.js` paso 4; [skip ci], va en la siguiente APK).
 - **Siguiente APK (a criterio, cuando haya más):** commit normal encima de esta rama → NEXOCHAT, con NOVEDADES al día y `prepush.js`.
 - **Pendiente:**
   · DOMINGO 06-12 tras el reinicio (2:00), en este orden y por qué: (1) diagnósticos/pruebas del dueño; (2) chats > 2000 (pérdida
