@@ -10,9 +10,9 @@
 //  P4  a Ana le sale «Luis ya está en Nexbeat».
 //  P5  los avisos NO se piden al abrir; con el PRIMER CONTACTO (05-12): «¿Te aviso cuando Ana te escriba?» → el diálogo de Android.
 //  P6  nada encima del primer chat: ni el aviso de batería ni el de versión nueva.
-//  P7  M (sin enlace): tras la portada, la lista vacía trae (05-12) invitar con enlace, mi QR, «Cerca de ti» en positivo y el chat de
+//  P7  M (sin enlace): tras la portada, la lista vacía trae (05-12) invitar con enlace, «Tengo su ID o su enlace», «Cerca de ti» en positivo y el chat de
 //      prueba, y «Eres de los primeros»; ni avisos ni la pregunta del diagnóstico (versión que pregunta) antes del primer chat.
-//  P11 (05-12) el QR lleva el enlace de invitación de M; el chat de prueba responde (✓ → ✓✓, tres respuestas y «Invitar a alguien»)
+//  P11 (05-12) el chat de prueba responde (✓ → ✓✓, tres respuestas y «Invitar a alguien»)
 //      sin mandar nada por ningún camino.
 //  P8  en el aviso de cifrado del chat no salen palabras técnicas («clave de cifrado», «poscuántica»).
 // Contraprueba: en la 3179 sale la guía de 10 pantallas, el nombre viene prellenado y la invitación pide 3 aceptaciones (P1–P3 fallan).
@@ -131,7 +131,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   // P7: M sin enlace: portada → lista vacía con las cuatro tarjetas, sin pedir nada más
   click(M, $(M, 'nx-portada-ok'));
   await ready(M);
-  r.P7_tarjetas = await waitFor(() => ['nx-pri-link', 'nx-pri-qr', 'nx-pri-near', 'nx-pri-test'].every((id) => !!$(M, id)), 8000);
+  r.P7_tarjetas = await waitFor(() => ['nx-pri-link', 'nx-pri-id', 'nx-pri-near', 'nx-pri-test'].every((id) => !!$(M, id)), 8000);
   r.P7_pionero = /Eres de los primeros/.test(txt(M, 'main-contacts-empty-msg'));
   r.P7_cerca_positivo = /Cerca de ti/.test(txt(M, 'nx-pri-near')) && /En cuanto llegue alguien/.test(txt(M, 'nx-pri-near'));
   await sleep(7000); // pasan el arranque (4 s) y la pregunta del diagnóstico (6 s) de autodiag.js
@@ -139,12 +139,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P7_sin_nombre = !$(M, 'nexo-name-overlay');
   r.P7_sin_diag_ni_avisos = !$(M, 'nexo-diag-ask') && !nM.notifPermAsked && !$(M, 'nx-pri-ask');
   r.P7_ok = r.P7_tarjetas && r.P7_pionero && r.P7_cerca_positivo && r.P7_sin_guia_larga && r.P7_sin_nombre && r.P7_sin_diag_ni_avisos;
-  // P11: el QR de invitación y el chat de prueba
-  click(M, $(M, 'nx-pri-qr'));
-  const idM = M.bi.localNexoId.toUpperCase();
-  r.P11_qr = await waitFor(() => { const q = M.win.document.querySelector('#nx-pri-qr-ov .qb'); return !!q && !!q.querySelector('svg') && q.dataset.link.indexOf('#' + idM + '-') > 0; }, 4000);
-  click(M, $(M, 'nx-pri-qr-ok'));
-  r.P11_qr_cierra = !$(M, 'nx-pri-qr-ov');
+  // P11: el chat de prueba
   const sentAntes = nM.sent ? nM.sent.length : 0;
   click(M, $(M, 'nx-pri-test'));
   r.P11_prueba_hola = await waitFor(() => /chat de prueba/.test(txt(M, 'nx-prueba-list')), 3000);
@@ -157,7 +152,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P11_prueba_local = (nM.sent ? nM.sent.length : 0) === sentAntes && !logs.some((l) => /^\[M\].*(SEND|ENVÍO).*hola/i.test(l));
   click(M, $(M, 'nx-prueba-back'));
   r.P11_prueba_cierra = !$(M, 'nx-prueba');
-  r.P11_ok = r.P11_qr && r.P11_qr_cierra && r.P11_prueba_hola && r.P11_prueba_leido && r.P11_prueba_r1 && r.P11_prueba_invitar && r.P11_prueba_local && r.P11_prueba_cierra;
+  r.P11_ok = r.P11_prueba_hola && r.P11_prueba_leido && r.P11_prueba_r1 && r.P11_prueba_invitar && r.P11_prueba_local && r.P11_prueba_cierra;
   // P9 (30-11, DOC2 §5 punto 8): la pista de la primera llamada sale UNA vez y dice cómo minimizar y sumar a otra persona
   const pri = M.win.__nexbeatPri;
   const p1 = !!(pri && pri.pistaLlamada && pri.pistaLlamada()), p2 = !!(pri && pri.pistaLlamada && pri.pistaLlamada());

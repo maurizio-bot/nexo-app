@@ -65,7 +65,7 @@ No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 
   tiempos, batería, primer minuto) antes de decir «mejor que» (§1.9 i). (2) Uso diario (FireChat): lo que hace volver cada día.
   (3) Modo multitud a prueba de cascadas (Skype 2007) — ya 🔴 7. (4) Moderación de grupos grandes o abiertos si llegan.
 - **Del estudio de lanzamientos y primeros 60 s (05-12, `ESTANDAR` §1.9 j–n):** urgente: (8) ✅ 05-12 la bienvenida sigue §1.9 l (identidad sin
-  escribir, avisos con el 1.er contacto, batería y diagnóstico tras el 1.er chat, lista vacía con enlace/QR/«Cerca de ti»/chat de prueba;
+  escribir, avisos con el 1.er contacto, batería y diagnóstico tras el 1.er chat, lista vacía con enlace/su ID/«Cerca de ti»/chat de prueba;
   `tests/sim/primeros.js`); queda: mensaje claro si dos teléfonos juntos no se ven y por qué; (9) verificar identidad del contacto visible y canal de reporte de fallos de seguridad (decisión del dueño: seguridad); (10) que
   una APK de prueba o filtrada no pueda saturar relés/buzón. Corto: prueba de carga ×100 (ya en «listos para la ola»); APK firmado
   como distribución alternativa. Lo de comunidad semilla, prensa y festival: negocio, en el privado.

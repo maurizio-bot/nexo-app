@@ -26,7 +26,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Bienvenida más rápida: ya no hay que escribir tu nombre al empezar (lo pones cuando quieras en Perfil).
 - Los permisos se piden cuando hacen falta: los avisos con tu primer contacto y la batería tras tu primer chat.
-- Sin contactos aún: invita con un enlace o tu QR, mira quién está cerca de ti o prueba un chat de prueba.
+- Sin contactos aún: invita con un enlace o con su ID, mira quién está cerca de ti o prueba un chat de prueba.
 </es-419>
 <!-- /APK -->
 

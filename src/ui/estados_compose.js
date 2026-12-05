@@ -80,7 +80,7 @@ function _compose() {
     var du = vidPrev.duration;
     // 05-12: un video cuya IMAGEN este teléfono no sabe leer (p. ej. HEVC sin decodificador) abre igual por el audio, sin error y con
     // 0×0: quedaba un reproductor negro. Se trata como el que no abre: portada con el aviso, y se publica tal cual.
-    if (!vidPrev.videoWidth && !vidPrev.videoHeight) { _sinPrevia('imagen 0x0: el teléfono no lee la imagen de este video (' + inf.desc + ')'); return; }
+    if (!vidPrev.videoWidth && !vidPrev.videoHeight) { _sinPrevia('imagen 0x0: el teléfono no lee la imagen de este video (' + inf.desc + ')'); return; } // i18n-ok: registro para el desarrollador
     console.log('[VIDEO] Estado: video elegido (' + inf.desc + ', ' + (isFinite(du) && du > 0 ? Math.round(du * 10) / 10 + ' s' : 'duración desconocida') + ', ' + vidPrev.videoWidth + 'x' + vidPrev.videoHeight + '): se ve');
   });
   vidPrev.addEventListener('error', function() {

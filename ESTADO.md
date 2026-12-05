@@ -26,7 +26,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
 - **05-12 BIENVENIDA ≤ 40 s (dueño, §1.9 l), va en la APK siguiente a la 3220:** sin «¿Cómo te llamas?» al arrancar (lo ven con el nombre
   del teléfono; «Ponerte tu nombre» en Perfil, una vez y fijo); al abrir solo «Dispositivos cercanos»; avisos con el 1.er CONTACTO; batería y
-  pregunta del diagnóstico tras el 1.er chat (`nexbeat_bienvenida`, 3 días máx.); lista vacía: enlace, QR (cámara del otro), «Cerca de ti»
+  pregunta del diagnóstico tras el 1.er chat (`nexbeat_bienvenida`, 3 días máx.); lista vacía: enlace, «Tengo su ID o su enlace» (el QR se quitó: no aporta frente al BT y al enlace), «Cerca de ti»
   en positivo y chat de prueba local; la guía larga ya no sale sola (Ajustes). `primeros.js` roja antes/verde; prepush verde salvo
   `estadovideo.js` (falla igual con la base aquí). Pruebas del dueño: instalación nueva con y sin enlace.
 - **04-12 mañana (sesión de orden):** reglas de trabajo en UN documento, `docs/ESTANDAR.md` (CLAUDE.md queda corto); `docs/` por área

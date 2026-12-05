@@ -10,18 +10,17 @@
  *  - INVITACIÓN (#2/#3/#7): llegó por el enlace de un amigo (tocado o desde Google Play): «Ana te está esperando» → [Hablar con Ana]
  *    → un toque y quedan conectados (el enlace es el «sí» de Ana) → se abre el chat con un saludo listo para mandar. Al que invitó:
  *    «Luis ya está en Nexbeat».
- *  - LISTA VACÍA (#6; 05-12): invitar con un enlace, mostrar mi QR, «Cerca de ti» en positivo y un chat de prueba (solo en el
+ *  - LISTA VACÍA (#6; 05-12): invitar con un enlace, «Tengo su ID o su enlace», «Cerca de ti» en positivo y un chat de prueba (solo en el
  *    teléfono) + «Eres de los primeros».
  *  - MOMENTO MÁGICO (#9, una vez): «Ana está cerca. Apaga tu internet y escríbele» y «Llegó sin internet ✨».
  *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
  */
 import { t } from './i18n.js';
-import { shareInvite, createInvite } from './invite.js';
+import { shareInvite } from './invite.js';
 import { displayNameLocked } from './display_name.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { pistasChat } from './pistas.js';
-import { qrSvg } from './qr_verify.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los avisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
@@ -89,10 +88,6 @@ function _styles() {
     '.nx-pri-card.wa .ci{background:#25d366;}',
     '.nx-pri-card .ct{font-size:16px;font-weight:700;display:block;}',
     '.nx-pri-card .cs{font-size:12.5px;color:var(--nx-muted,#aab);display:block;margin-top:2px;line-height:1.35;}',
-    '#nx-pri-qr-ov{position:fixed;inset:0;z-index:2147483646;background:var(--nx-bg,#000);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;box-sizing:border-box;text-align:center;}',
-    '#nx-pri-qr-ov .qb{background:#fff;padding:10px;border-radius:18px;width:min(78vw,320px);height:min(78vw,320px);box-sizing:border-box;}',
-    '#nx-pri-qr-ov .qc{max-width:340px;font-size:14px;line-height:1.5;color:rgba(255,255,255,.8);}',
-    '#nx-pri-qr-ov .nx-pri-btn{max-width:340px;}',
     '#nx-prueba{position:fixed;inset:0;z-index:2147483645;background:var(--nx-bg,#000);color:var(--nx-text,#fff);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box;}',
     '#nx-prueba .ph{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--nx-line,#2a2b40);}',
     '#nx-prueba .pb{background:none;border:none;color:inherit;font-size:30px;line-height:1;padding:0 6px;cursor:pointer;font-family:inherit;}',
@@ -291,29 +286,12 @@ export function listaVacia(el) {
   card('nx-pri-link', '', '🔗', t('pri_c_link', 'Invitar con un enlace'), t('pri_c_link_s', 'Por WhatsApp o la app que quieras: un toque y ya están hablando.'), function() {
     var bi = _bi(); shareInvite('more', bi && bi.localNexoId, bi && bi.localDeviceName).then(function(via) { if (via === 'copiado') _toast(t('invite_copied', 'Invitación copiada: pégala donde quieras.'), 4000); }).catch(function() {});
   });
-  card('nx-pri-qr', '', '▦', t('pri_c_qr', 'Mostrar mi QR'), t('pri_c_qr_s', 'Si está contigo: que lo escanee con la cámara de su teléfono.'), function() { miQr(); });
+  card('nx-pri-id', '', '🔑', t('pri_c_id', 'Tengo su ID o su enlace'), t('pri_c_id_s', 'Pégalo y le mandas tu solicitud.'), function() {
+    _openAgregar(false); var i = document.getElementById('ble-addid-input'); if (i) setTimeout(function() { try { i.focus(); } catch (e) {} }, 300);
+  });
   card('nx-pri-near', '', '📡', t('pri_c_cerca2', 'Cerca de ti'), t('pri_c_cerca2_s', 'Todavía no hay nadie con Nexbeat a tu lado. En cuanto llegue alguien lo verás aquí, aunque no haya internet.'), function() { _openAgregar(true); });
   card('nx-pri-test', '', '💬', t('pri_c_test', 'Chat de prueba'), t('pri_c_test_s', 'Escribe algo y mira cómo funciona, sin molestar a nadie.'), function() { chatPrueba(); });
   el.appendChild(w);
-  return true;
-}
-
-/** Mi QR de invitación (el mismo enlace, un uso y 7 días): con la cámara del teléfono del otro se abre Nexbeat y quedan conectados. */
-export function miQr() {
-  if (typeof document === 'undefined') return false;
-  var bi = _bi(), inv = createInvite(bi && bi.localNexoId, bi && bi.localDeviceName);
-  if (!inv) { _toast(t('invite_share_fail', 'No se pudo compartir la invitación'), 4000); return false; }
-  _styles();
-  var old = document.getElementById('nx-pri-qr-ov'); if (old && old.parentNode) old.parentNode.removeChild(old);
-  var ov = _el('div'); ov.id = 'nx-pri-qr-ov'; ov.setAttribute('role', 'dialog');
-  var box = _el('div', 'qb'); box.dataset.link = inv.link; box.innerHTML = qrSvg(inv.link);
-  var svg = box.querySelector('svg'); if (svg) { svg.style.width = '100%'; svg.style.height = '100%'; }
-  var cap = _el('div', 'qc', t('pri_qr_cap', 'Que lo escanee con la cámara de su teléfono: se abre Nexbeat y quedan conectados. Sirve para una persona, 7 días.'));
-  var ok = _el('button', 'nx-pri-btn', t('pri_listo', 'Listo')); ok.id = 'nx-pri-qr-ok';
-  ok.onclick = function() { if (ov.parentNode) ov.parentNode.removeChild(ov); };
-  ov.append(box, cap, ok);
-  document.body.appendChild(ov);
-  console.log('[PRIMEROS] QR de invitación a la vista');
   return true;
 }
 
@@ -321,7 +299,7 @@ export function miQr() {
 function _pruebaR(i) {
   if (i === 0) return t('pri_test_r1', '¡Llegó! ✓✓ quiere decir que tu mensaje llegó. Con tus contactos viaja por internet, Wi-Fi o Bluetooth: el camino que haya, aunque no tengas señal.');
   if (i === 1) return t('pri_test_r2', 'Tus mensajes van cifrados: solo tú y con quien hablas pueden leerlos.');
-  return t('pri_test_r3', 'Ya lo tienes 🙌 Para hablar con alguien de verdad, invítalo con un enlace o tu QR.');
+  return t('pri_test_r3', 'Ya lo tienes 🙌 Para hablar con alguien de verdad, invítalo con un enlace.');
 }
 var _PRUEBA_N = 3;
 export function chatPrueba() {
@@ -408,4 +386,4 @@ export function primerosInstall() {
   });
 }
 
-try { if (typeof window !== 'undefined') window.__nexbeatPri = { pistaLlamada: pistaLlamada, portada: portada, portadaNeeded: portadaNeeded, invitacion: invitacionLlego, trasElNombre: trasElNombre, listaVacia: listaVacia, saludo: saludoSugerido, primeraVez: primeraVez, miQr: miQr, chatPrueba: chatPrueba, bienvenidaEnCurso: bienvenidaEnCurso }; } catch (e) {}
+try { if (typeof window !== 'undefined') window.__nexbeatPri = { pistaLlamada: pistaLlamada, portada: portada, portadaNeeded: portadaNeeded, invitacion: invitacionLlego, trasElNombre: trasElNombre, listaVacia: listaVacia, saludo: saludoSugerido, primeraVez: primeraVez, chatPrueba: chatPrueba, bienvenidaEnCurso: bienvenidaEnCurso }; } catch (e) {}
