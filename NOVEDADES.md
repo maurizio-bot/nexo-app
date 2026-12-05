@@ -26,6 +26,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Arreglado: al volver a conectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
 - Arreglado: avisos de «mensaje nuevo» de un grupo que no traían nada (eran ajustes internos del grupo).
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir, y si alguien escribió sin saber del cambio, su mensaje dice «No se entregó».
 </es-419>
 <!-- /APK -->
 
