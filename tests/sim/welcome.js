@@ -1,4 +1,5 @@
 // #dueño 05-11: guía de bienvenida la PRIMERA vez (welcome_guide.js) — una pantalla con diapositivas que explica lo
+// 05-12 (dueño, bienvenida ≤ 40 s): la guía ya NO sale sola (la portada dice lo que ofrecemos); N y S la abren como desde Ajustes (force).
 // básico (qué es NEXO, agregar un contacto, mandar un mensaje) y, al terminar, enlaza con el aviso de batería de siempre.
 // Escenarios (cada uno un teléfono que arranca; no hablan entre sí):
 //   N (nuevo): SALE la guía (portada + 10 pasos con escena animada desde el 28-11; «Atrás» off y «Saltar» en la 1ª; al cerrar, tarjeta de dónde volver a verla). Avanzar con «Siguiente» hasta la última
@@ -57,7 +58,10 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const r = { build: path.basename(buildDir) };
 
   // N: nuevo — sale la guía; se recorre entera y al «Empezar» se cierra, marca el flag y sale el aviso de batería
-  r.N_sale_guia = await wait(() => !!$(N, 'nexo-welcome-overlay'), 20);
+  // 05-12 (bienvenida ≤ 40 s): la guía larga ya NO sale sola; se abre desde Ajustes (force) y se prueba igual
+  r.N_sin_guia_sola = !(await wait(() => !!$(N, 'nexo-welcome-overlay'), 9)) && N.win.localStorage.getItem('nexo_welcome_done') === '1';
+  try { N.win.NEXO_welcome({ force: true }); } catch (e) {}
+  r.N_sale_guia = await wait(() => !!$(N, 'nexo-welcome-overlay'), 5);
   r.N_once_pasos = (() => { const o = $(N, 'nexo-welcome-overlay'); return !!o && o.querySelectorAll('.wel-dot').length === 11; })();
   r.N_primera_es_bienvenida = /Nexbeat/.test(txt(N, 'nexo-welcome-overlay')) && $(N, 'nexo-welcome-overlay').classList.contains('is-cover'); // 28-11: portada con la imagen, el nombre y la frase
   // 29-11 (dueño): sin botones «Atrás/Siguiente»; se pasa TOCANDO (izquierda = anterior; centro/derecha = siguiente) o deslizando
@@ -95,7 +99,8 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.N_luego_aviso_bateria = r.N_bateria_espera && await wait(() => !!$(N, 'nexo-bat-allow'), 15);
 
   // S: saltar — «Saltar» cierra la guía de una, marca el flag y también enlaza con el aviso de batería
-  r.S_sale_guia = await wait(() => !!$(S, 'nexo-welcome-overlay'), 20);
+  try { S.win.NEXO_welcome({ force: true }); } catch (e) {}
+  r.S_sale_guia = await wait(() => !!$(S, 'nexo-welcome-overlay'), 5);
   // 28-11: flechas del teclado (como deslizar) avanzan y vuelven
   S.win.document.dispatchEvent(new S.win.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   r.S_avanza_con_flecha = /^2 \//.test(((qs(S, '#nexo-welcome-overlay .wel-kicker') || {}).textContent || '').trim());
@@ -121,13 +126,9 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   //    arrancar (sale directo la guía) y sus contactos lo ven con el nombre del teléfono. El nombre se pone en Perfil («Ponerte tu nombre»):
   //    la misma pantalla de siempre (#dueño 06-11): avisa que queda fijo, Confirmar apagado si está vacío, sin números ni símbolos, y al
   //    confirmar queda FIJO y es el que ven los contactos.
-  r.G_luego_guia = await wait(() => !!$(G, 'nexo-welcome-overlay'), 20);
+  r.G_sin_guia = !(await wait(() => !!$(G, 'nexo-welcome-overlay'), 6));
   r.G_sin_pantalla_nombre = !$(G, 'nexo-name-overlay');
   r.G_nombre_del_telefono = (G.win.bleInterface && G.win.bleInterface.localDeviceName) === 'G';
-  click(G.win, $(G, 'nexo-welcome-skip'));
-  await wait(() => !!$(G, 'nexo-welcome-outro'), 5);
-  click(G.win, $(G, 'nexo-welcome-outro-ok'));
-  await wait(() => !$(G, 'nexo-welcome-overlay'), 10);
   click(G.win, $(G, 'nexo-profile-btn'));
   r.G_perfil_ofrece_nombre = await wait(() => !!$(G, 'nexo-name-set'), 8) && /nombre de tu teléfono/.test(txt(G, 'nexo-profile-seen'));
   click(G.win, $(G, 'nexo-name-set'));
@@ -147,11 +148,11 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.G_perfil_ya_fijo = !$(G, 'nexo-name-set') && /no se puede cambiar/.test(txt(G, 'nexo-profile-seen'));
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.N_sale_guia && r.N_once_pasos && r.N_primera_es_bienvenida && r.N_sin_atras_ni_siguiente && r.N_boton_oculto_antes_de_la_ultima && r.N_toque_centro_avanza && r.N_toque_derecha_avanza && r.N_toque_izquierda_regresa && r.N_destello_del_toque && r.N_punto_no_es_toque &&
+  const ok = r.N_sin_guia_sola && r.N_sale_guia && r.N_once_pasos && r.N_primera_es_bienvenida && r.N_sin_atras_ni_siguiente && r.N_boton_oculto_antes_de_la_ultima && r.N_toque_centro_avanza && r.N_toque_derecha_avanza && r.N_toque_izquierda_regresa && r.N_destello_del_toque && r.N_punto_no_es_toque &&
     r.N_aviso_bateria_aun_no && r.N_ultima_es_empezar && r.N_escena_y_consejos && r.N_saltar_oculto_en_ultima && r.N_tarjeta_donde_verla && r.N_bateria_no_antes_de_entendido && r.N_cierra && r.N_marca_vista && r.N_luego_aviso_bateria &&
     r.S_sale_guia && r.S_avanza_con_flecha && r.S_saltar_avisa_donde && r.S_cierra && r.S_marca_vista && r.S_luego_aviso_bateria &&
     r.A_sin_guia && r.A_force_reabre && r.A_force_cierra &&
-    r.G_luego_guia && r.G_sin_pantalla_nombre && r.G_nombre_del_telefono && r.G_perfil_ofrece_nombre &&
+    r.G_sin_guia && r.G_sin_pantalla_nombre && r.G_nombre_del_telefono && r.G_perfil_ofrece_nombre &&
     r.G_sale_pantalla_nombre && r.G_aviso_permanente && r.G_confirmar_off_si_vacio && r.G_sin_numeros_ni_simbolos &&
     r.G_confirmar_on_con_nombre && r.G_cierra_nombre && r.G_nombre_fijado && r.G_contactos_ven_el_nombre && r.G_perfil_ya_fijo &&
     !r.errores.length;

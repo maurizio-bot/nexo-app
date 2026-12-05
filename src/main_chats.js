@@ -20,7 +20,7 @@ import { rem } from './ui/rem.js';
 import { initBLEInterface } from './ui/ble_interface.js';
 import { createAckSystem } from './ui/ble_ack.js';
 import { loadDisplayName, applyDisplayName } from './ui/display_name.js';
-import { welcomeGuide, welcomeSeen } from './ui/welcome_guide.js';
+import { welcomeSeen } from './ui/welcome_guide.js';
 import { primerosInstall, primeraVez, avisosConPrimerContacto, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
@@ -474,10 +474,13 @@ async function initializeNexoApp() {
     // 05-12 (dueño, bienvenida ≤ 40 s, ESTANDAR §1.9 l): identidad AUTOMÁTICA, sin «¿Cómo te llamas?» al arrancar (el nombre fijo, si ya lo
     // eligió, se aplica; si no, sus contactos ven el del teléfono hasta que se ponga el suyo en Perfil); avisos con el PRIMER contacto; la
     // pregunta del diagnóstico, después del primer chat (autodiag.js mira bienvenidaEnCurso).
-    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosConPrimerContacto(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { applyDisplayName(window.bleInterface); var fresh = !welcomeSeen() || first; var sigue = function() { trasElNombre(); welcomeGuide({ onDone: function() { _askBgWhenUseful(fresh, first); } }); }; if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue(); }); }).catch(function() {}); }, 4000);
+    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosConPrimerContacto(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { applyDisplayName(window.bleInterface); var fresh = !welcomeSeen() || first; var sigue = function() { trasElNombre(); _guiaVista(); _askBgWhenUseful(fresh, first); }; if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue(); }); }).catch(function() {}); }, 4000);
     // 26-11 (dueño, revisión externa: «primero demostrar valor, después pedir permisos»): en una instalación NUEVA y sin contactos, el aviso
     // de batería espera al PRIMER contacto agregado (antes no hay nada que recibir); si ya se había visto la guía o ya hay contactos, sale como siempre.
     // DOC2 #7 (29-11): en la primera vez (portada), nunca encima del primer chat: espera a la PRIMERA respuesta y a que no haya un chat abierto.
+    // 05-12 (bienvenida ≤ 40 s): la guía larga de 10 pantallas ya NO sale sola (la portada dice lo que ofrecemos en una); se ve en
+    // Ajustes → Diagnóstico y ayuda → Guía de bienvenida
+    function _guiaVista() { try { if (!welcomeSeen()) localStorage.setItem('nexo_welcome_done', '1'); } catch (e) {} }
     function _askBgWhenUseful(fresh, first) {
       var n = 0; try { n = (_getBLEContacts() || []).length; } catch (e) {}
       if (first) {

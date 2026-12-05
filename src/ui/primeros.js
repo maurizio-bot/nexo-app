@@ -318,9 +318,12 @@ export function miQr() {
 }
 
 // CHAT DE PRUEBA (05-12): solo en este teléfono, no viaja ni se guarda; enseña ✓/✓✓, los caminos y el cifrado, y termina en «invitar».
-var _PRUEBA_R = [['pri_test_r1', '¡Llegó! ✓✓ quiere decir que tu mensaje llegó. Con tus contactos viaja por internet, Wi-Fi o Bluetooth: el camino que haya, aunque no tengas señal.'],
-  ['pri_test_r2', 'Tus mensajes van cifrados: solo tú y con quien hablas pueden leerlos.'],
-  ['pri_test_r3', 'Ya lo tienes 🙌 Para hablar con alguien de verdad, invítalo con un enlace o tu QR.']];
+function _pruebaR(i) {
+  if (i === 0) return t('pri_test_r1', '¡Llegó! ✓✓ quiere decir que tu mensaje llegó. Con tus contactos viaja por internet, Wi-Fi o Bluetooth: el camino que haya, aunque no tengas señal.');
+  if (i === 1) return t('pri_test_r2', 'Tus mensajes van cifrados: solo tú y con quien hablas pueden leerlos.');
+  return t('pri_test_r3', 'Ya lo tienes 🙌 Para hablar con alguien de verdad, invítalo con un enlace o tu QR.');
+}
+var _PRUEBA_N = 3;
 export function chatPrueba() {
   if (typeof document === 'undefined' || document.getElementById('nx-prueba')) return false;
   _styles();
@@ -347,11 +350,11 @@ export function chatPrueba() {
   var go = function() {
     var v = String(inp.value || '').trim(); if (!v) return;
     inp.value = '';
-    var st = bubble(v, true), i = Math.min(n++, _PRUEBA_R.length - 1);
+    var st = bubble(v, true), i = Math.min(n++, _PRUEBA_N - 1);
     later(function() { st.textContent = '✓✓'; st.className = 'pk ok'; }, 700);
     later(function() {
-      bubble(t(_PRUEBA_R[i][0], _PRUEBA_R[i][1]), false);
-      if (i === _PRUEBA_R.length - 1 && !document.getElementById('nx-prueba-inv')) {
+      bubble(_pruebaR(i), false);
+      if (i === _PRUEBA_N - 1 && !document.getElementById('nx-prueba-inv')) {
         var inv = _el('button', 'nx-pri-btn', t('pri_test_salir', 'Invitar a alguien')); inv.id = 'nx-prueba-inv';
         inv.onclick = function() { close(); var bi = _bi(); shareInvite('more', bi && bi.localNexoId, bi && bi.localDeviceName).catch(function() {}); };
         list.appendChild(inv); list.scrollTop = list.scrollHeight;
