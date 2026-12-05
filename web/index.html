@@ -26,7 +26,7 @@
   .wrap { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 0 16px; }
   nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: #fff; text-decoration: none; }
-  .brand img { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 0 22px rgba(0,200,255,.45); }
+  .brand img { width: 38px; height: 38px; border-radius: 11px; }
   nav a.l { color: var(--muted); text-decoration: none; font-size: 14px; margin-left: 16px; }
   .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding: 48px 0 56px; }
   .kick { color: #ff6a4d !important; border-color: rgba(255,35,1,.45) !important; display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; margin-bottom: 18px; }
@@ -41,7 +41,7 @@
   .orbit { position: absolute; left: 50%; top: 50%; width: 270px; height: 270px; margin: -135px; border-radius: 50%; border: 1px dashed rgba(255,255,255,.18); animation: spin 22s linear infinite; }
   .orbit b { position: absolute; width: 52px; height: 52px; margin: -26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); animation: spin 22s linear infinite reverse; }
   .orbit b:nth-child(1) { left: 50%; top: 0; } .orbit b:nth-child(2) { left: 100%; top: 50%; } .orbit b:nth-child(3) { left: 50%; top: 100%; } .orbit b:nth-child(4) { left: 0; top: 50%; }
-  .core { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; border-radius: 34px; background: #fff url(logo.png) center/cover no-repeat; box-shadow: 0 0 0 1px rgba(255,255,255,.14); animation: breath 3.2s ease-in-out infinite; }
+  .core { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; border-radius: 34px; background: #000 url(logo.png) center/cover no-repeat; box-shadow: 0 0 0 1px rgba(255,255,255,.14); animation: breath 3.2s ease-in-out infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes breath { 50% { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255,255,255,.2); } }
   section { padding: 44px 0; }
