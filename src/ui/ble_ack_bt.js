@@ -12,6 +12,7 @@ export const ackBt = {
   _btRttNote(deviceId, ms) {
     if (!this._btIsBt(deviceId) || !(ms > 0) || ms > 60000) return;
     var m = this._btRtt || (this._btRtt = new Map()), k = _normMac(deviceId) || String(deviceId), prev = m.get(k);
+    if (ms <= 1500) { try { var q = this.ble && this.ble.calidad, nq = typeof this._resolveNexoId === 'function' ? this._resolveNexoId(deviceId) : null; if (nq && q && typeof q.okBle === 'function') q.okBle(nq, ms); } catch (e) {} } // 05-12: el enlace va bien (calidad)
     var v = prev ? Math.round(prev * 0.7 + ms * 0.3) : ms;
     m.set(k, v);
     if (m.size > 50) m.delete(m.keys().next().value);

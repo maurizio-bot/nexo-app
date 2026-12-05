@@ -24,6 +24,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **05-12 diag. S24 3224 (09:52/09:56, Vivo reinstalado):** su «ble=m» al reconectar valía 2 min y todo iba por internet con el BT entregando en 209 ms → un acuse rápido por el enlace DESPUÉS de su aviso le gana (`calidad_live.okBle`, desde `ble_ack_bt._btRttNote`; `calidad.js` Q16). Va en la APK siguiente.
 - **05-12 LOGO NUEVO: el PULPO (dibujo del dueño, versión 4):** en toda la app (icono adaptativo + monocromo, `mipmap-*`, arranque
   `ic_splash_logo` y `splash.png`, `nexo_logo.png`, `nexo_splash.jpg`, `guia_portada.jpg`, icono de notificación `ic_stat_message`) y en
   `web/` (versión negra: fondo #000, ojos negros). Reglas del dueño: SIN brillo ni desenfoque, fondo oscuro = #000, ojos huecos (color del

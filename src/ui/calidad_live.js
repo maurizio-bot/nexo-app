@@ -317,7 +317,18 @@ CalidadLive.prototype.rangoDe = function(nx, carril) {
   // Igual si el enlace de ese camino se (re)abrió después de su aviso (Wi-Fi que vuelve antes de mi primera lectura: 3022 W5).
   var t0 = this.c.desde(nx, carril), up = this._enlaceDesde(nx, carril);
   if (suyo && ((t0 != null && e.r[carril].at < t0) || (up != null && e.r[carril].at < up))) suyo = null;
+  // 05-12 (diag. S24 3224 09:53): un acuse rápido por ese Bluetooth DESPUÉS de su aviso es medida mía de ahora: su «malo» ya no cuenta
+  // (el Vivo dijo «ble=m» al reconectar y todo fue por internet 2 min con el texto entregado por Bluetooth en 209 ms). Uno nuevo, sí.
+  var okb = carril === 'ble' && this._okBle && this._okBle.get(_nid(nx));
+  if (suyo && okb && okb > e.r[carril].at) suyo = null;
   return peor(mio, suyo);
+};
+// Acuse que volvió rápido por el Bluetooth de ese contacto (ble_ack_bt._btRttNote): el enlace funciona de verdad ahora
+CalidadLive.prototype.okBle = function(nx, ms) {
+  nx = _nid(nx); if (!nx) return;
+  var e = this.peer && this.peer.get(nx), sm = e && e.r.ble, antes = sm && sm.r === 'm' && Date.now() - sm.at < CQ_VIGENTE_MS && this.rangoDe(nx, 'ble') === 'm';
+  (this._okBle || (this._okBle = new Map())).set(nx, Date.now());
+  if (antes && this.rangoDe(nx, 'ble') !== 'm') { console.log('[CALIDAD] ' + nx + ': él dijo ble=m, pero el acuse por Bluetooth volvió en ' + (ms || '?') + ' ms: sigo por Bluetooth'); this._recalc(nx); } // i18n-ok: registro
 };
 // Desde cuándo está listo el enlace de ese camino con él (el `since` que ponen _lanUp/_netUp y el Bluetooth al quedar listo)
 CalidadLive.prototype._enlaceDesde = function(nx, carril) {

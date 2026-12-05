@@ -252,6 +252,23 @@ const { importSrc } = require('./srcmod');
     r.Q15_no_pedir_al_lleno = conNet === 'nxffffffff' && sinNet === 'nxllllllll,nxffffffff' && aMano === 'nxllllllll,nxffffffff';
     if (!r.Q15_no_pedir_al_lleno) r.q15 = { conNet, sinNet, aMano };
   }
+  // Q16 (diag. S24 3224 05-12 09:53): el Vivo dijo «ble=m» justo al reconectar y el S24 mandó todo por internet 2 min, aunque por ese
+  // mismo Bluetooth el texto se entregó en 209 ms. Un acuse rápido por el enlace DESPUÉS de su aviso es medida mía y vale más que su «malo».
+  {
+    const NQ = 'nxqqqqqqqq', MQ = '11:22:33:44:55:66';
+    const lvq = new Map([[NQ, { state: 'LISTO', rttMs: 80 }]]);
+    const bq = { _linkView: lvq, _macToNexoId: new Map([['112233445566', NQ]]), lan: null, net: null, localNexoId: 'nxmmmmmmmm',
+      _bleReadyFor: () => MQ, _deviceStates: new Map([['112233445566', { since: Date.now() - 30000 }], [MQ, { since: Date.now() - 30000 }]]), _sendMessageNative: () => Promise.resolve() };
+    const QQ = new CalidadLive(bq); QQ.tick(Date.now());
+    QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now(), c: 'ble', r: 'm', alt: ['net'] }, MQ);
+    const antes = QQ.rangoDe(NQ, 'ble');
+    await new Promise((res) => setTimeout(res, 5));
+    if (typeof QQ.okBle === 'function') QQ.okBle(NQ);
+    const despues = QQ.rangoDe(NQ, 'ble');
+    QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 10, c: 'ble', r: 'm', alt: ['net'] }, MQ); // un «malo» NUEVO, después del acuse, sí cuenta
+    r.Q16_acuse_rapido_gana = antes === 'm' && despues === 'b' && QQ.rangoDe(NQ, 'ble') === 'm';
+    if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.rangoDe(NQ, 'ble') };
+  }
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
   console.log = orig;
   r.resultado = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
