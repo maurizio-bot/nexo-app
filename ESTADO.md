@@ -51,6 +51,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **DOMINGO 06-12 tras el reinicio (2:00), en orden:** (1) diagnósticos/pruebas del dueño; (2) chats > 2000 (`chat2000.js` en rojo,
   PLAN_CAPACIDAD §1); (3) mando único `elegir()` + diagnóstico v2; (4) medir Wi-Fi local, WD, puente, `net.gw` y cambio (CALIDAD §2);
   (5) M1c paso B; (6) paquete multimedia. Editor de fotos más ágil: NO es prioridad.
+  **Plática 05-12:** lo del fin de semana NO se mueve (obligatorio). Se suman: las ESPERAS ETERNAS antes del mando único y
+  ARRANCAR YA la prueba cerrada (AAB probado + 12 probadores: el reloj de 14 días de Google corre en paralelo).
 - **Diag. 04-12 13:07 (vivo nuevo ↔ S24, 3218; detalle en el privado):** (dueño: REINSTALÓ la app del vivo; el enlace BT de la instalación vieja siguió vivo) al AGREGAR quedan 2 enlaces (s y c,
   uno MTU 23), identidad sin probar ~6 s → se recupera en 8 s, nada perdido → arreglo de raíz (mando único): un enlace que no prueba identidad mientras el mismo teléfono ya tiene otro probado se cierra al momento (no «sigue sin dueño»); el síntoma
   cambio_camino no debe saltar el 1.er minuto tras agregar (diag. v2). Por comprobar: archivos «A MEDIAS 95 %» a un contacto apagado
