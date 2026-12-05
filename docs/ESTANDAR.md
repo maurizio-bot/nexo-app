@@ -40,6 +40,25 @@
    frase: ¿para quién es y qué problema resuelve? Lo que no la tenga, espera. PORQUÉ: abarcar demasiado dejaba la entrega a medias.
 8. **El usuario y que el mensaje llegue mandan sobre el ahorro** (20-11). Versiones viejas: la app aún no está en la tienda; se arregla
    la ÚLTIMA versión, sin compatibilidad ni avisos para las viejas (14-11). PORQUÉ: sí o sí tendrán que actualizar; no engordar la app.
+9. **Lecciones de la competencia (dueño 05-12; historias en `nexo-private/negocio/LECCIONES_COMPETENCIA.md`).** Al diseñar, revisar o
+   subir algo se comprueba contra estas reglas; los objetivos de código que salen de ellas están en `docs/AREAS.md`.
+   a. **Simple como WhatsApp** al agregar contacto y en el primer minuto. PORQUÉ: WhatsApp ganó por cero fricción; Briar, sólida pero
+      difícil, se quedó en el nicho.
+   b. **Prometer solo lo que se garantiza** (privacidad, «ver una vez», temporales, «sin internet»); cada texto de la app y de la ficha
+      se revisa con eso. PORQUÉ: Snapchat (FTC 2014), LINE (2021) y Telegram pagaron promesas que no cumplían; Bridgefy y bitchat
+      quedaron como «inseguras» por fallas halladas después de la fama.
+   c. **Útil todos los días**, no solo en la emergencia. PORQUÉ: FireChat explotó en protestas y murió porque nadie la abría después.
+   d. **Listos para la ola:** relés, buzón y versión publicada aguantan una llegada masiva (cae WhatsApp o internet). PORQUÉ: Telegram
+      ganó millones en cada caída de WhatsApp; Signal se cayó con su ola de 2021.
+   e. **Ninguna falla en cadena:** todo reintento lleva azar y tope; una versión mala no puede tumbar la red; versiones distintas se
+      toleran (campo de versión en lo que se cuentan dos teléfonos). PORQUÉ: la red P2P de Skype colapsó en todo el mundo en 2007 y 2010.
+   f. **Funciona en lo peor:** gama baja, 2G/3G, señal mala, poca batería; se mide, no se supone. PORQUÉ: imo ganó donde la cobertura es
+      mala porque su llamada no se caía; Snapchat perdió mercados Android por una app mala en gama baja.
+   g. **Constancia:** un nombre, sin rediseños que nadie pidió. PORQUÉ: Google cambió de chat cinco veces y nadie confió; Snapchat 2018.
+   h. **Seguridad y menores desde el diseño** (bloquear y reportar, auditoría antes de publicar). PORQUÉ: Kik casi cierra por abuso
+      infantil; Telegram por moderación.
+   i. **Pies en la tierra:** «mejor que Briar/bitchat/Bridgefy» solo con prueba medida lado a lado; antes es hipótesis. PORQUÉ (dueño
+      05-12): no autosabotearnos ni creernos mejores antes de tiempo.
 
 ## 2. Sesión y contexto
 1. **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir, y pedir sesión nueva (`/clear`). Nada de sesiones de un día entero.

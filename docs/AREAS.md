@@ -48,6 +48,25 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    dueño 02-12, cuando él diga): `docs/TIENDA.md` §1.
 9. **Auditoría de seguridad final** (una, al privado) antes de la tienda.
 
+## 🎯 Objetivos por lecciones de la competencia (05-12; reglas en `ESTANDAR.md` §1.9, historias en el privado `negocio/LECCIONES_COMPETENCIA.md`)
+No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 🔴 solo se marca con su lección.
+- **Urgente (antes de la tienda):** (1) auditoría de seguridad final — ya 🔴 9 (Bridgefy, bitchat). (2) Revisar cada texto de la app y
+  de la ficha: prometer solo lo garantizado («ver una vez» ya usa FLAG_SECURE, pero no impide una foto con otro teléfono: decirlo) (§1.9 b).
+  (3) Esperas eternas — ya en el TRASPASO. (4) Batería y datos: saludos (376/h) y 87 % de bajadas repetidas en el S24 (Android marca la
+  app y la desinstalan). (5) Bienvenida ≤ 40 s y agregar contacto tan simple como en WhatsApp (§1.9 a). (6) Bloquear y reportar: ver qué
+  pide Google Play a una app de mensajes (contenido de usuarios, protección de menores) y que esté (§1.9 h). (7) Prueba cerrada ya.
+- **Corto (≤ 1 mes tras la tienda):** (1) **Modo red lenta** (imo): apuntar el tipo de red móvil (2G/3G/4G/5G) en el diagnóstico;
+  medir texto, voz, llamada y archivo en 2G/3G (el dueño fuerza la red en el teléfono); con red lenta, texto primero, menos saludos, voz
+  y foto más comprimidas, archivos reanudables por trozos. (2) **Listos para la ola:** prueba de carga de relés y buzón (Signal 2021).
+  (3) **Sin fallas en cadena:** azar en todos los reintentos (revisar `net_publish`/`net_relays`, BLE y Kotlin) y campo de versión en lo
+  que se cuentan dos teléfonos (ya pedido por S2); en la tienda, publicación escalonada (Skype 2010). (4) Medir la app en un teléfono de
+  gama baja (memoria, arranque, tamaño de la APK; el dueño ya decidió que la APK puede crecer por AVIF: se mide, no se discute).
+- **Mediano (1–3 meses):** (1) Prueba lado a lado con Briar, bitchat y Bridgefy (mismas condiciones, mismos teléfonos: entrega,
+  tiempos, batería, primer minuto) antes de decir «mejor que» (§1.9 i). (2) Uso diario (FireChat): lo que hace volver cada día.
+  (3) Modo multitud a prueba de cascadas (Skype 2007) — ya 🔴 7. (4) Moderación de grupos grandes o abiertos si llegan.
+- **Largo (3+ meses):** (1) iPhone con fecha (BBM; bitchat salió en iPhone primero). (2) Una función viral con sentido en México
+  (WeChat y sus sobres rojos). (3) Buzón y relés sin punto único de falla (KakaoTalk 2022).
+
 Pesos de cada área (hecho / total, 04-12 noche, APK 3219; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/76 · 3 → 31,8/43 · 4 → 21,2/34 · 5 → 16,8/21 · 6 → 5/22 · 7 → 16,8/31.
 
 ## 1. Seguridad — 54 %

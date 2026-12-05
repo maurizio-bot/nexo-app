@@ -53,6 +53,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   (5) M1c paso B; (6) paquete multimedia. Editor de fotos más ágil: NO es prioridad.
   **Plática 05-12:** lo del fin de semana NO se mueve (obligatorio). Se suman: las ESPERAS ETERNAS antes del mando único y
   ARRANCAR YA la prueba cerrada (AAB probado + 12 probadores: el reloj de 14 días de Google corre en paralelo).
+  Lecciones de la competencia → reglas `ESTANDAR.md` §1.9 y objetivos 🎯 en `AREAS.md` (urgente/corto/mediano/largo).
 - **Diag. 04-12 13:07 (vivo nuevo ↔ S24, 3218; detalle en el privado):** (dueño: REINSTALÓ la app del vivo; el enlace BT de la instalación vieja siguió vivo) al AGREGAR quedan 2 enlaces (s y c,
   uno MTU 23), identidad sin probar ~6 s → se recupera en 8 s, nada perdido → arreglo de raíz (mando único): un enlace que no prueba identidad mientras el mismo teléfono ya tiene otro probado se cierra al momento (no «sigue sin dueño»); el síntoma
   cambio_camino no debe saltar el 1.er minuto tras agregar (diag. v2). Por comprobar: archivos «A MEDIAS 95 %» a un contacto apagado
