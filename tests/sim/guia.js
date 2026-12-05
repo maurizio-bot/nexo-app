@@ -1,7 +1,8 @@
 // GUÍA INTERACTIVA (dueño 05-12, aprobada con el letrero a los 2–3 s): el chat «Nexbeat» fijo arriba de la lista enseña HACIENDO.
 // Teléfonos: M (instalación nueva, sin enlace) y N (ya usa Nexbeat, a su lado por Bluetooth).
 //  G1  tras la portada, la fila «Nexbeat» (0 de 5) está ARRIBA de la lista; la lista vacía ya no trae la tarjeta del chat de prueba.
-//  G2  «Cerca de ti» busca SOLO (sin tocar nada) y muestra a N con «Agregar» en la misma tarjeta.
+//  G2  «Cerca de ti» muestra SOLO (sin tocar nada) a N, con «Agregar», en la misma tarjeta, con la mirada que la app ya hace al abrir
+//      (sin escaneos extra con la lista vacía: escalón 3, scancal.js).
 //  G3  la pista de los estados NO sale con la lista vacía (tapaba las tarjetas) ni se da por vista.
 //  G4  abrir la fila: el chat de la guía queda AL FRENTE; quieto 2,5 s → letrero «Escribe aquí» (no antes de 2 s); al escribir se va;
 //      mandar → ✓✓ y la explicación.
@@ -74,10 +75,9 @@ const ls = (p, k) => p.win.localStorage.getItem(k);
   r.G1_ok = r.G1_fila && r.G1_arriba && r.G1_cuenta && r.G1_sin_tarjeta_prueba;
 
   // G2: «Cerca de ti» busca solo y muestra a Nora
-  r.G2_busca_solo = await waitFor(() => logs.some((l) => /^\[M\].*Cerca de ti» busca solo/.test(l)), 8000);
   r.G2_muestra = await waitFor(() => /^(Nora|N)$/.test(((dM.querySelector('#nx-pri-near-list .nx-pri-near-row span') || {}).textContent || '')) && !!dM.querySelector('#nx-pri-near-list .nx-pri-near-add'), 20000);
   r.G2_texto = txt(M, 'nx-pri-near').slice(0, 90); if (!r.G2_muestra) r.G2_html = ($(M, 'nx-pri-near-list') || {}).outerHTML;
-  r.G2_ok = r.G2_busca_solo && r.G2_muestra;
+  r.G2_ok = r.G2_muestra;
 
   // G3: sin la pista de estados con la lista vacía
   await sleep(2500);

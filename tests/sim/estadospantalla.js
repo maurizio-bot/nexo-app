@@ -60,6 +60,10 @@ const fin = (ok) => {
   const enContactos = (s) => !s.abierta && s.app === 0 && (s.scr === null || s.scr >= s.W || s.vis === 'hidden');
   const W = 360, CY = 420;
 
+  // 05-12 (dueño): con la lista VACÍA el aviso no sale (tapaba las tarjetas de la lista vacía); los estados son de los contactos: A tiene uno
+  await A.evaluate(() => { const c = window.vaultLoadContacts() || []; c.push({ nexoId: 'nx0amigo01', deviceUUID: 'nx0amigo01', name: 'Amigo', addedAt: Date.now() }); window.vaultSaveContacts(c); window.bleInterface.renderContactsList(); });
+  await sleep(800);
+  r.E9_con_contacto = await A.evaluate(() => !document.getElementById('main-contacts-empty-msg').classList.contains('visible'));
   // E9a: el aviso de una vez sale (texto, sin botón) y se va al primer toque
   let hint = null;
   for (let i = 0; i < 40 && !hint; i++) { hint = await A.evaluate(() => { const h = document.getElementById('nexo-est-hint'); return h ? { t: h.textContent, botones: h.querySelectorAll('button').length } : null; }); if (!hint) await sleep(200); }

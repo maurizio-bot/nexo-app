@@ -27,6 +27,10 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **APK 3221 VERDE (05-12 1:16 México, 4d7ae53) = bienvenida ≤ 40 s (abajo).** Va en la siguiente: sin la tarjeta del QR (vuelve «Tengo su
   ID»), vídeo HEVC de estados sin reproductor negro (`estadovideo.js` era fallo REAL, no del equipo) y `contactorder.js` (la prueba leía
   antes del redibujado de 300 ms). Las 6 «fallan igual con la base» de traspasos viejos: revisadas, todas verdes.
+- **05-12 diag. resumen 04-12 (3220):** «Bluetooth 1816 KB/s» era medida falsa (reenvío de algo que el otro ya tenía: «completo» al 1.er
+  trozo) → solo se anota lo que viajó (`chat_stream.js`, `velocidad.js` V6 roja antes/verde). Los 2 «WD fallaron: Wi-Fi apagado» son a
+  propósito (avisan al usuario; `wdoff.js`). Relés inestables ×17 / sin relés ×9 y Jump ×20 → domingo (4). Simulador: teléfono que ya
+  usaba la app trae su nombre (native_mock); el nuevo (`bleUngranted`) no.
 - **05-12 SEGURO DEL NOMBRE (dueño, tras instalar la 3221):** sin nombre fijado no se habla con nadie: invitar (`shareInvite`), aceptar la
   invitación («Hablar con…»), aceptar solicitudes e invitaciones de grupo, mandar solicitud por ID, «+» de cercanos y «Agregar» de un
   miembro piden antes el nombre (`conNombre` en `display_name.js`; «Ahora no» → no se hace). Prueba: `primeros.js` P12.
@@ -34,7 +38,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   (`src/ui/guia_chat.js`, solo instalaciones que pasaron por la portada): escribir → ✓✓, dos toques = ❤️, nota de voz (mantener 🎤,
   simulada y dicho así), cerca, invitar; letrero animado a los 2,5 s quieto; salta lo que el usuario ya hizo DE VERDAD (`nexo:guia`
   desde voz/reacción/invitar/«Buscar», y `nexo:msg:sent`); cada paso se salta; ✕ quita la fila. El chat de prueba pasó a ser la guía.
-  «Cerca de ti» busca solo con la lista vacía (permiso ya dado; cada 45 s) y muestra a quien está cerca con «Agregar». La pista de
+  «Cerca de ti» muestra solo, con lo que halla la mirada al abrir (sin escaneos extra: escalón 3), a quien está cerca con «Agregar». La pista de
   estados ya no sale con la lista vacía (tapaba las tarjetas). Prueba `tests/sim/guia.js` (roja con la 3221, verde) + `primeros.js`.
 - **05-12 BIENVENIDA ≤ 40 s (dueño, §1.9 l), APK 3221:** sin «¿Cómo te llamas?» al arrancar (lo ven con el nombre
   del teléfono; «Ponerte tu nombre» en Perfil, una vez y fijo); al abrir solo «Dispositivos cercanos»; avisos con el 1.er CONTACTO; batería y

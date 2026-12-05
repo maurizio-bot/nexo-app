@@ -39,7 +39,8 @@ export function loadDisplayName() {
   var pl = _pl();
   if (!pl || typeof pl.loadFromFile !== 'function') { _loaded = true; return Promise.resolve(_state.name); }
   return pl.loadFromFile({ filename: FILE }).then(function (r) {
-    if (r && r.exists && r.content) { try { var o = JSON.parse(r.content); if (o && o.name) _state = { name: _clean(o.name), locked: !!o.locked }; } catch (e) {} }
+    // 05-12: el archivo manda salvo que ya haya un nombre FIJADO por el espejo local (es el mismo; el espejo se escribe a la vez)
+    if (r && r.exists && r.content && !(ls && _state.locked && _state.name)) { try { var o = JSON.parse(r.content); if (o && o.name) _state = { name: _clean(o.name), locked: !!o.locked }; } catch (e) {} }
     _loaded = true;
     return _state.name;
   }).catch(function () { _loaded = true; return _state.name; });

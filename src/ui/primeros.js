@@ -10,8 +10,8 @@
  *  - INVITACIÓN (#2/#3/#7): llegó por el enlace de un amigo (tocado o desde Google Play): «Ana te está esperando» → [Hablar con Ana]
  *    → un toque y quedan conectados (el enlace es el «sí» de Ana) → se abre el chat con un saludo listo para mandar. Al que invitó:
  *    «Luis ya está en Nexbeat».
- *  - LISTA VACÍA (#6; 05-12): invitar con un enlace, «Tengo su ID o su enlace» y «Cerca de ti», que busca solo y muestra aquí a quien
- *    está cerca + «Eres de los primeros». El chat de prueba pasó a ser la guía interactiva, el chat «Nexbeat» fijo arriba (guia_chat.js).
+ *  - LISTA VACÍA (#6; 05-12): invitar con un enlace, «Tengo su ID o su enlace» y «Cerca de ti», que muestra aquí a quien está cerca
+ *    + «Eres de los primeros». El chat de prueba pasó a ser la guía interactiva, el chat «Nexbeat» fijo arriba (guia_chat.js).
  *  - MOMENTO MÁGICO (#9, una vez): «Ana está cerca. Apaga tu internet y escríbele» y «Llegó sin internet ✨».
  *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
@@ -286,23 +286,17 @@ export function listaVacia(el) {
   return true;
 }
 
-// «CERCA DE TI» QUE BUSCA SOLO (dueño 05-12): con la lista vacía a la vista y el permiso ya dado, busca por Bluetooth sin que nadie toque
-// nada y muestra aquí mismo a quien tiene Nexbeat cerca, con «Agregar». Sin permiso no pregunta nada (eso es la portada, §1.9 l).
-var CERCA_CADA_MS = 45000, CERCA_MAX = 3;
+// «CERCA DE TI» QUE MUESTRA SOLO A QUIEN ESTÁ CERCA (dueño 05-12): con la lista vacía, lo que encuentra la MIRADA que la app ya hace al
+// abrir (escalón 3, DECISIONES_30-11 §3: con la lista vacía no se escanea por su cuenta; 83 escaneos/h en el S23) sale aquí mismo, con
+// «Agregar»; tocar la tarjeta busca otra vez. Nada de escaneos extra desde aquí.
+var CERCA_MAX = 3;
 function _cercaVivo(el, box) {
-  var lastScan = 0, timer = null, granted = null;
+  var timer = null;
   var sub = function() { var c = document.getElementById('nx-pri-near'); return c && c.querySelector('.cs'); };
-  var buscar = function() {
-    var bi = _bi(); if (!bi || bi.isScanning || typeof bi._startUserScan !== 'function') return;
-    lastScan = Date.now();
-    console.log('[PRIMEROS] «Cerca de ti» busca solo (lista vacía a la vista)');
-    try { Promise.resolve(bi._startUserScan()).catch(function() {}); } catch (e) {}
-  };
   var paint = function() {
     if (!el.isConnected) { clearInterval(timer); return; }
     if (!el.classList.contains('visible') || document.visibilityState === 'hidden') return;
     var bi = _bi(); if (!bi || !bi.foundDevices) return;
-    if (granted === true && !bi.isScanning && Date.now() - lastScan > CERCA_CADA_MS) buscar();
     var book = {}; (vaultLoadContacts() || []).forEach(function(c) { book[_nid(c.nexoId || c.deviceUUID)] = 1; });
     var found = [];
     bi.foundDevices.forEach(function(d, id) { var u = _nid(d && d.deviceUUID); if (u && !book[u]) found.push({ id: id, d: d }); });
@@ -323,8 +317,7 @@ function _cercaVivo(el, box) {
         : t('pri_c_cerca2_s', 'Todavía no hay nadie con Nexbeat a tu lado. En cuanto llegue alguien lo verás aquí, aunque no haya internet.');
     }
   };
-  var chk = function() { try { return (window.getPermissionShim && window.getPermissionShim().check({ bypassCache: true })) || false; } catch (e) { return false; } };
-  Promise.resolve(chk()).catch(function() { return false; }).then(function(g) { granted = !!g; paint(); });
+  paint();
   timer = setInterval(paint, 2000);
 }
 
