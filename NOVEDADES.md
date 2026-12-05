@@ -27,6 +27,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Nuevo chat «Nexbeat» arriba: te enseña en un minuto a escribir, reaccionar y mandar una nota de voz, probándolo tú mismo.
 - Sin contactos aún: «Cerca de ti» te muestra a quien tenga Nexbeat a tu lado y lo agregas con un toque; o invita con un enlace o con su ID.
 - Antes de invitar o aceptar a alguien se te pide tu nombre, para que siempre sepan quién eres.
+- Nuevo logo de Nexbeat: el pulpo.
 </es-419>
 <!-- /APK -->
 

@@ -136,7 +136,7 @@ async function scanUntil(p, cond, s) { for (let i = 0; i < s * 10; i++) { await 
     sin_filtro: has(r.sin_filtro.encontrados, /Tablet/) && !r.sin_filtro.contactos.length,
     textos: !r.textos_mal.length,
     boton: r.boton.icono && r.boton.burbuja === '2',
-    perfil: r.perfil.circulo === 'VY' && /Vivo Y21/.test(r.perfil.te_ven || ''),
+    perfil: r.perfil.circulo === 'VY' && /Vivo Y/.test(r.perfil.te_ven || ''), // 05-12: el seguro del nombre lo fija sin cifras («Vivo Y»)
     aviso_sin_micro: r.aviso_sin_micro === 'No se encontró el micrófono del teléfono',
     aviso_permiso_micro: /^Permiso de micrófono denegado\./.test(r.aviso_permiso_micro || ''),
     textos_en_codigo: !r.textos_viejos_en_codigo.length,

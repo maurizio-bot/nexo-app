@@ -60,9 +60,9 @@ function _styles() {
   if (document.getElementById('nx-pri-styles')) return;
   var s = document.createElement('style'); s.id = 'nx-pri-styles';
   s.textContent = [
-    '#nx-portada{position:fixed;inset:0;z-index:2147483647;background:radial-gradient(60vmax 60vmax at -10% -10%,rgba(0,200,255,.30),transparent 60%),radial-gradient(60vmax 60vmax at 110% 110%,rgba(168,85,247,.32),transparent 60%),#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;}',
+    '#nx-portada{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;}',
     '#nx-portada .pi{width:100%;max-width:380px;display:flex;flex-direction:column;align-items:center;text-align:center;}',
-    '#nx-portada .pm{width:92px;height:92px;border-radius:26px;background:#fff url(assets/nexo_logo.png) center/cover no-repeat;box-shadow:0 0 40px rgba(0,200,255,.5);margin-bottom:18px;}',
+    '#nx-portada .pm{width:92px;height:92px;border-radius:26px;background:#fff url(assets/nexo_logo.png) center/cover no-repeat;margin-bottom:18px;}',
     '#nx-portada .pn{font-size:34px;font-weight:800;letter-spacing:-.5px;}',
     '#nx-portada .pf{font-size:18px;color:rgba(255,255,255,.8);margin:4px 0 22px;}',
     '#nx-portada .pf b{background:linear-gradient(90deg,#5fd8ff,#c58bff);-webkit-background-clip:text;background-clip:text;color:transparent;}',

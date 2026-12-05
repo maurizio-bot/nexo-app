@@ -73,13 +73,11 @@ export const BLE_UI_METHODS = {
     self.updateVisibilityButton('');
     return Promise.resolve();
   },
-
   updateVisibilityButton() {
     var btn = this.elements.visibilityBtn;
     if (!btn) return;
     if (this.isAdvertising) btn.classList.add('active'); else btn.classList.remove('active');
   },
-
   updateScanButton() {
     var btn = this.elements.scanBtn;
     if (!btn) return;
@@ -97,7 +95,6 @@ export const BLE_UI_METHODS = {
     if (nearSub) nearSub.textContent = this.isScanning ? t('add_near_on', 'Buscando… mantén esta pantalla abierta') : t('add_near_s', 'Busca teléfonos con Nexbeat a tu alrededor');
     if (panelActive) { this.renderPanelLists(); this.updateStatus(); } // (ronda 2771: el número de conectados, al día)
   },
-
   // Ronda 2771 (revisión, parte 4: interfaz): en "Agregar" no se rellenaban nunca "En línea ahora" ni la lista (decía "No
   // hay contactos" aunque los hubiera): tus contactos cerca y todos (los últimos agregados primero), con el buscador
   _panelMatch(name, id) {
@@ -123,7 +120,6 @@ export const BLE_UI_METHODS = {
       : t('add_near_list_off', 'Toca «Buscar» para encontrar teléfonos con Nexbeat cerca. Tus contactos están en Chats.');
     list.appendChild(hint);
   },
-
   toggleVisibility() {
     var self = this;
     if (self.isDummyMode) return Promise.resolve();
