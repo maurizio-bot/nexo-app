@@ -59,6 +59,20 @@
       infantil; Telegram por moderación.
    i. **Pies en la tierra:** «mejor que Briar/bitchat/Bridgefy» solo con prueba medida lado a lado; antes es hipótesis. PORQUÉ (dueño
       05-12): no autosabotearnos ni creernos mejores antes de tiempo.
+   Del estudio de lanzamientos (`nexo-private/negocio/LECCIONES_LANZAMIENTOS.md`, con fuentes, 05-12):
+   j. **Listos para el pico:** el empujón llega de fuera (caída de WhatsApp, sismo, apagón, protesta) y de golpe; alta sin SMS ni servidor
+      central y relés/buzón probados para un pico ×100; una APK de prueba nunca puede saturar lo de producción. PORQUÉ: Signal (SMS
+      atascados y caída, 2021), Telegram (2014) y BBM (APK filtrado, lanzamiento pausado un mes) se cayeron en su mejor momento.
+   k. **Seguridad verificable antes de anunciarla:** auditoría → beta → 1.0 (orden de Briar); verificar la identidad del contacto (huella/QR);
+      canal de reporte de fallos con respuesta en días; nada de concursos «rómpelo». PORQUÉ: Bridgefy, FireChat y bitchat despegaron con
+      crisis y la reputación se les cayó cuando los investigadores llegaron con el pico; Snapchat ignoró un aviso durante meses.
+   l. **Bienvenida ≤ 40 s:** identidad automática sin escribir nada; una pantalla de valor antes de pedir; permisos en contexto (al inicio
+      solo «Dispositivos cercanos»; notificaciones al primer contacto o mensaje; batería después del primer chat; cámara al escanear); si
+      niega, aviso suave, nunca muro; sin internet obligatorio en el primer arranque; pantalla vacía con acción (invitar por enlace/QR,
+      «Cerca de ti» en positivo, chat de prueba). PORQUÉ: bitchat llega al primer mensaje en 10–20 s; Bridgefy se atasca pidiendo internet
+      y número; el PIN de Signal y la contraseña de Briar son lo más criticado; «0 usuarios cerca» deja la app vacía.
+   m. **La agenda no sale del teléfono sin permiso claro.** PORQUÉ: Viber fue criticada por copiarla entera a sus servidores.
+   n. **No depender de una sola tienda:** APK firmado listo fuera de Play. PORQUÉ: RIM sacó a Kik de su tienda y la demandó.
 
 ## 2. Sesión y contexto
 1. **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir, y pedir sesión nueva (`/clear`). Nada de sesiones de un día entero.

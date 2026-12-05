@@ -107,6 +107,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | `TABLERO.md` | VIGENTE (estado) | Lo primero en cualquier sesión que no sea solo código: urgentes §1, áreas §2, decisiones §3. |
 | `AREAS_PRIVADAS.md` | VIGENTE (estado) | Áreas 1 Seguridad y 6 Negocio, con pesos (entran en el global de AREAS). |
 | `README.md` | VIGENTE | Qué hay en el privado. |
+| `negocio/LECCIONES_LANZAMIENTOS.md` | VIGENTE | Lanzamientos de la competencia y sus primeros 60 s, con fuentes (05-12). |
 | `negocio/LECCIONES_COMPETENCIA.md` | VIGENTE | Historias de la competencia (por qué subieron y cayeron), reglas y objetivos (05-12). |
 | `negocio/PLAN_NEXBEAT.md` | VIGENTE (plan; manda) | Rumbo, escalera de lanzamiento y metas de negocio. |
 | `negocio/DOC1_LANZAMIENTO.md` | VIGENTE (plan con fechas) | Tareas de tienda y lanzamiento con fecha y estado. |

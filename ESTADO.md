@@ -53,7 +53,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   (5) M1c paso B; (6) paquete multimedia. Editor de fotos más ágil: NO es prioridad.
   **Plática 05-12:** lo del fin de semana NO se mueve (obligatorio). Se suman: las ESPERAS ETERNAS antes del mando único y
   ARRANCAR YA la prueba cerrada (AAB probado + 12 probadores: el reloj de 14 días de Google corre en paralelo).
-  Lecciones de la competencia → reglas `ESTANDAR.md` §1.9 y objetivos 🎯 en `AREAS.md` (urgente/corto/mediano/largo).
+  Lecciones de la competencia → reglas `ESTANDAR.md` §1.9 a–i y objetivos 🎯 en `AREAS.md` (urgente/corto/mediano/largo). Lanzamientos y primeros 60 s (con fuentes) → §1.9 j–n.
 - **Diag. 04-12 19:13–22:10 (3218, S24 ↔ S23; detalle en el privado) → domingo punto (1):** al VOLVER a primer plano el JS corta enlaces BT
   «?» que el nativo tenía vivos (×5, ×2, ×2) → ble→ninguno; con el S23 sin internet, su búsqueda BT arrancó solo al escribir (34 s). Además:
   ráfaga de ~30 acuses al S23 en 1 ms atascó el enlace (juntarlos); «sincronía sin firma válida o vencida» en cada vuelta; el S23 cree

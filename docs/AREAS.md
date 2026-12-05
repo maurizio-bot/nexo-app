@@ -64,6 +64,11 @@ No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 
 - **Mediano (1–3 meses):** (1) Prueba lado a lado con Briar, bitchat y Bridgefy (mismas condiciones, mismos teléfonos: entrega,
   tiempos, batería, primer minuto) antes de decir «mejor que» (§1.9 i). (2) Uso diario (FireChat): lo que hace volver cada día.
   (3) Modo multitud a prueba de cascadas (Skype 2007) — ya 🔴 7. (4) Moderación de grupos grandes o abiertos si llegan.
+- **Del estudio de lanzamientos y primeros 60 s (05-12, `ESTANDAR` §1.9 j–n):** urgente: (8) la bienvenida sigue §1.9 l (revisar el orden
+  actual de permisos contra esa regla: batería y notificaciones fuera del arranque; mensaje claro si dos teléfonos juntos no se ven y por
+  qué); (9) verificar identidad del contacto visible y canal de reporte de fallos de seguridad (decisión del dueño: seguridad); (10) que
+  una APK de prueba o filtrada no pueda saturar relés/buzón. Corto: prueba de carga ×100 (ya en «listos para la ola»); APK firmado
+  como distribución alternativa. Lo de comunidad semilla, prensa y festival: negocio, en el privado.
 - **Largo (3+ meses):** (1) iPhone con fecha (BBM; bitchat salió en iPhone primero). (2) Una función viral con sentido en México
   (WeChat y sus sobres rojos). (3) Buzón y relés sin punto único de falla (KakaoTalk 2022).
 
