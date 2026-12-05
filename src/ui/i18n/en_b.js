@@ -38,6 +38,7 @@ export default {
   grp_wp_use_offer: "Use the wallpaper shared by",
   grp_wp_got_offer: "shared a group wallpaper. Yours stays; to use theirs: ⚙️ → Group wallpaper",
   grp_only_admins_write: "Only admins can write in this group",
+  grp_rej_msg: "Not delivered: only admins can write in this group",
   grp_err_not_member: "You’re no longer in this group",
   grp_err_not_allowed: "You don’t have permission to do that in this group",
   grp_err_sign: "Couldn’t sign the change",

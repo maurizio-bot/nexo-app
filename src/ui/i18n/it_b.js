@@ -38,6 +38,7 @@ export default {
   grp_wp_use_offer: "Usa lo sfondo condiviso da",
   grp_wp_got_offer: "ha condiviso uno sfondo del gruppo. Il tuo resta; per usarlo: ⚙️ → Sfondo del gruppo",
   grp_only_admins_write: "Solo gli amministratori possono scrivere in questo gruppo",
+  grp_rej_msg: "Non consegnato: solo gli amministratori possono scrivere in questo gruppo",
   grp_err_not_member: "Non sei più in questo gruppo",
   grp_err_not_allowed: "Non hai il permesso di farlo in questo gruppo",
   grp_err_sign: "Impossibile firmare la modifica",

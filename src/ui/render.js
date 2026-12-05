@@ -27,6 +27,7 @@ import { vaultAppendMessage, vaultHydrateAttachments, vaultLoadFile, vaultLoadMe
 import { t } from './i18n.js';
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
+import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
 import { _locMapOk } from '../vault/vault_shared.js'; // 3201: la miniatura del mapa de una ubicación (solo imagen en base64)
 
 
@@ -765,6 +766,7 @@ export function _renderMessage(msg, skipSave) {
       metaDiv.appendChild(statusSpan);
     }
     div.appendChild(metaDiv);
+    if (isOwn && msg.rej) paintRejected(div);   // dueño 05-12: mensaje de grupo que no se aceptó (solo admins escriben)
     if (msg.reactions) _renderReactions(div, msg.reactions, isOwn);   // ronda 2783: reacciones (emoji) bajo la burbuja
     // v9.9.34: se busca la posición desde el final (un mensaje nuevo casi siempre va al final). Antes
     // se recorrían TODAS las burbujas por cada mensaje: abrir un chat de 400 mensajes = ~100.000
@@ -868,7 +870,7 @@ export function _updateMessageStatus(messageId, status) {
     if (!messageId || !status) return;
     if (typeof document === 'undefined' || !document) return;   // 3231: la app ya se cerró (un aviso tardío; CI 3095, Estados v3)
     var statusEl = document.querySelector('.msg-status[data-msg-id="' + messageId + '"]');
-    if (!statusEl) return;
+    if (!statusEl || statusEl.closest('.nx-rej')) return;   // dueño 05-12: «No se entregó» no lo pisa un ✓/✓✓ tardío
     var current = null;
     var cls = statusEl.className || '';
     var m = cls.match(/status-(pending|queued|sending|sent|delivered|read|failed)/);

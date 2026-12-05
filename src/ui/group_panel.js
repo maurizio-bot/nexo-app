@@ -14,6 +14,7 @@ import { makeWallpaper, setChatWallpaperFor, chatWallpaperFor, clearChatWallpape
 import { _showInfoToast } from './ui_bits.js';
 import { GS_MAX_MEMBERS } from './group_state.js';
 import { t } from './i18n.js';
+import { installGroupReject } from './group_reject.js'; // dueño 05-12: «No se entregó» a quien escribió sin permiso
 import { _doChatBack } from './chat_nav.js';
 import { openMemberCard } from './member_card.js'; // 27-11: la tarjeta de un miembro
 import { sheetSvg, SHEET_ICONS } from './chat_sheet.js'; // B-EST (26-11): iconos de trazo de las hojas
@@ -343,16 +344,26 @@ export function refreshGroupComposer() {
     if (g.kicked || g.left) why = t('grp_err_not_member', 'Ya no estás en este grupo');
     else if (g.s && !gs.canWrite(cid)) why = t('grp_only_admins_write', 'Solo los administradores pueden escribir en este grupo');
   }
+  // Dueño 05-12: sin permiso NO hay barra de escribir (ni texto, ni adjuntar, ni micrófono): en su lugar, la línea con el motivo
+  // (como el chat de un bloqueado). Así nadie cree que mandó algo que no sale.
+  var area = document.getElementById('input-area'), bar = document.getElementById('nx-gro-bar');
   if (why) {
     if (_phOrig === null) _phOrig = input.getAttribute('placeholder') || '';
     input.value = ''; input.disabled = true; input.setAttribute('placeholder', why); input.classList.add('nx-locked');
     if (send) send.disabled = true; if (att) att.disabled = true;
+    if (area) {
+      area.classList.add('nx-gro');
+      if (!bar) { bar = document.createElement('div'); bar.id = 'nx-gro-bar'; area.appendChild(bar); }
+      bar.textContent = why;
+    }
   } else if (input.classList.contains('nx-locked')) {
     input.disabled = false; input.setAttribute('placeholder', _phOrig || ''); input.classList.remove('nx-locked'); _phOrig = null;
     if (send) send.disabled = false; if (att) att.disabled = false;
   }
+  if (!why) { if (area) area.classList.remove('nx-gro'); if (bar) bar.remove(); }
 }
 export function installGroupPanel() {
+  installGroupReject();
   setGroupWpOpener(function(gid) { _wpSheet(gid); }); // 27-11: pulsación larga sobre el fondo de un grupo → su hoja del fondo
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
   window.addEventListener('nexo:ble:closeChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });

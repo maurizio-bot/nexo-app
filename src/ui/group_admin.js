@@ -256,8 +256,9 @@ export var groupAdminMethods = {
         }
         // Grupo viejo (sin estado): una salida que no se pudo validar sigue como antes (quita al que se va)
         if (!res.applied.length && inner && inner.gl && g && !g.s) return undefined;
-        if (inner && inner.gs) return { ret: null };
+        if (inner && inner.gs) { if (env.nk) this._nkCheck(gid, env, from); return { ret: null }; }
       }
+      if (env.nk) { this._nkCheck(gid, env, from); return { ret: null }; }
       if (env.q) {
         if (g && g.s && !g.left && !g.kicked && g.s.m.indexOf(from) >= 0) {
           // ¿Su estado está en mi cadena? Si no (otra rama, o demasiado atrás) y yo hago de creador, reafirmo el estado: de mí
@@ -292,7 +293,7 @@ export var groupAdminMethods = {
       if (g && g.s && !g.left && !g.kicked) {
         if (g.s.m.indexOf(from) < 0) { this._pushRemoval(g, from); return undefined; }   // lo de siempre lo descarta (no es miembro)
         this._syncCheck(g, env, from);
-        if (!gsCan(g.s, from, 'write')) { console.warn('[GROUP] Mensaje de ' + from + ' en ' + gid + ' descartado: solo los administradores escriben'); return { ret: null }; }
+        if (!gsCan(g.s, from, 'write')) { console.warn('[GROUP] Mensaje de ' + from + ' en ' + gid + ' descartado: solo los administradores escriben'); this._rejectWrite(g, from, env.i); return { ret: null }; }
       } else if (g && g.s && (g.left || g.kicked) && g.s.m.indexOf(me) < 0 && env.sv !== undefined && this._keyOf(from)) {
         // Salí (o me sacaron) y alguien me sigue escribiendo al grupo: en su teléfono sigo dentro (mi salida perdió un cruce,
         // o me volvieron a meter). Le pido su estado: si de verdad sigo dentro, repito la salida (o vuelvo a entrar si me sacaron).
@@ -522,6 +523,25 @@ export var groupAdminMethods = {
     else if (sv < v) this._pushState(g.id, from);
     // misma versión y otra huella: dos ramas. Le mando la mía (él hará lo mismo con la suya) y en los dos gana la misma
     else if (typeof env.sh === 'string' && env.sh !== this._headId(g)) this._pushState(g.id, from);
+  },
+  // Dueño 05-12: a quien escribió sin permiso (iba atrasado) se le contesta con el estado y el id del mensaje: su teléfono se
+  // pone al día (se le quita la barra de escribir) y ese mensaje pasa a «No se entregó» (group_reject.js). El estado, como mucho
+  // cada 15 s por persona; el aviso, por cada mensaje.
+  _rejectWrite(g, from, msgId) {
+    if (typeof msgId !== 'string' || !/^gm[0-9a-z]{4,40}$/.test(msgId)) return;
+    var extra = { nk: msgId };
+    if (this._throttle('R|' + g.id + '|' + from, 15000)) extra.s = this._chain(g);
+    this.sendText(g.id, JSON.stringify({ type: 'nexo_txt', t: '', gs: 1 }), null, null, [from], null, extra);
+  },
+  // Me dicen que un mensaje mío no se aceptó. Solo cuenta si, con mi estado (ya con lo que venía), de verdad no puedo escribir;
+  // si aún creo que puedo, pido el estado y lo miro otra vez en un rato (nunca marca algo que sí se entregó a quien sí podía).
+  _nkCheck(gid, env, from, again) {
+    var self = this, g = this.get(gid), id = env.nk;
+    if (typeof id !== 'string' || !/^gm[0-9a-z]{4,40}$/.test(id) || !g || !g.s || g.s.m.indexOf(_nid(from)) < 0) return;
+    if (!this.canWrite(gid)) { _emit('nexo:groups:rejected', { gid: gid, msgId: id }); return; }
+    if (again) return;
+    this._askState(gid, from);
+    setTimeout(function() { self._nkCheck(gid, env, from, true); }, 8000);
   },
   _throttle(key, ms) {
     this._syncAt = this._syncAt || new Map();

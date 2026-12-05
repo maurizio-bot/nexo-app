@@ -38,6 +38,7 @@ export default {
   grp_wp_use_offer: "Usar el fondo que compartió",
   grp_wp_got_offer: "compartió un fondo del grupo. El tuyo se queda; para usarlo: ⚙️ → Fondo del grupo",
   grp_only_admins_write: "Solo los administradores pueden escribir en este grupo",
+  grp_rej_msg: "No se entregó: solo los administradores pueden escribir en este grupo",
   grp_err_not_member: "Ya no estás en este grupo",
   grp_err_not_allowed: "No tienes permiso para hacer eso en este grupo",
   grp_err_sign: "No se pudo firmar el cambio",
