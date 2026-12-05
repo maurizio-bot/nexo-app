@@ -28,7 +28,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   `ic_splash_logo` y `splash.png`, `nexo_logo.png`, `nexo_splash.jpg`, `guia_portada.jpg`, icono de notificación `ic_stat_message`) y en
   `web/` (versión negra: fondo #000, ojos negros). Reglas del dueño: SIN brillo ni desenfoque, fondo oscuro = #000, ojos huecos (color del
   fondo), no tocar el degradado. Origen y tamaños: privado `negocio/icono_nexbeat_pulpo/`. El CI de 48bb8b9 (3223) salió ROJO
-  (`ble_ui.js` 1004 líneas; UI4 esperaba «Vivo Y21» y el seguro fija «Vivo Y»): arreglado y subido junto con el logo.
+  (`ble_ui.js` 1004 líneas; UI4 esperaba «Vivo Y21» y el seguro fija «Vivo Y»): arreglado y subido junto con el logo → **APK 3224 VERDE (05-12 7:40 México, 356afe0)**, con la guía y el seguro del nombre.
 - **APK 3222 VERDE (05-12 2:50 México, 3e08ec2):** sobre la 3221 (bienvenida ≤ 40 s, abajo): sin la tarjeta del QR (vuelve «Tengo su
   ID»), vídeo HEVC de estados sin reproductor negro (`estadovideo.js` era fallo REAL, no del equipo) y `contactorder.js` (la prueba leía
   antes del redibujado de 300 ms). Las 6 «fallan igual con la base» de traspasos viejos: revisadas, todas verdes.

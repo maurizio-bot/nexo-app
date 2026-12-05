@@ -33,6 +33,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3224 (05-12-2026)
+- Nuevo chat «Nexbeat» arriba: te enseña en un minuto a escribir, reaccionar y mandar una nota de voz, probándolo tú mismo.
+- Sin contactos aún: «Cerca de ti» te muestra a quien tenga Nexbeat a tu lado y lo agregas con un toque; o invita con un enlace o con su ID.
+- Antes de invitar o aceptar a alguien se te pide tu nombre, para que siempre sepan quién eres.
+- Nuevo logo de Nexbeat: el pulpo.
+
 ### APK 3222 (05-12-2026)
 - Sin contactos aún: invita con un enlace, agrega con su ID, mira quién está cerca o prueba un chat de prueba.
 - Estados: un video que tu teléfono no puede mostrar ya no sale como un reproductor negro; avisa y se publica tal cual.
