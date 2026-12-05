@@ -7,13 +7,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Modo sol: al sol directo la app pasa sola a colores claros (Ajustes → Apariencia).
-- Si la conexión con alguien se pone débil, el chat y la llamada te lo dicen y si hay otro camino listo.
-- Videollamada de grupo con 4: cuatro cuadros; con 5, tú en pequeño.
-- Eliminar un contacto ahora pregunta antes, y tus contactos se recuperan solos si la lista se vacía.
-- Arreglado: burbujas juntas que se deformaban y «Reintentar» que no se leía.
-- Arreglado: mensajes sin ✓✓ tras un cambio de clave de un contacto.
-- Con la app en segundo plano, lo pendiente también sale por el Wi-Fi local.
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -27,6 +24,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Arreglado: al volver a conectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
 - Arreglado: avisos de «mensaje nuevo» de un grupo que no traían nada (eran ajustes internos del grupo).
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir, y si alguien escribió sin saber del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 </es-419>
 <!-- /APK -->
 

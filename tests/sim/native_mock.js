@@ -1432,6 +1432,8 @@ class NativePhone {
       initializeBLE: wrap('initializeBLE', (c) => { self.bleAsked = (self.bleAsked || 0) + 1; self.bleAskedAt = Date.now(); self.emit('onServerReady', { ready: true, source: 'permissions_already_granted' }); c.resolve({ granted: true }); }),
       setActiveChat: wrap('setActiveChat', (c) => { self.activeChatNx = String(c.getString('chatId') || '').toLowerCase().trim(); c.resolve(); }),
       isBluetoothEnabled: wrap('isBluetoothEnabled', (c) => c.resolve({ enabled: !self.btOff, canAdvertise: !self.btOff && self.serviceRunning, serverReady: !self.btOff })),
+      // 05-12 (bt_aviso.js): diálogo de Android «¿Activar Bluetooth?» (Kotlin requestEnableBluetoothImpl); opts.btEnableDeny = «No»
+      requestEnableBluetooth: wrap('requestEnableBluetooth', (c) => { self.btEnableAsked = (self.btEnableAsked || 0) + 1; if (!self.btOff) return c.resolve({ enabled: true }); if (self.opts.btEnableDeny) return setTimeout(() => c.resolve({ enabled: false }), 200); setTimeout(() => { self.setBt(true); c.resolve({ enabled: true }); }, 300); }),
       isAdvertising: wrap('isAdvertising', (c) => c.resolve({ isAdvertising: self.serviceRunning })),
       startAdvertising: wrap('startAdvertising', (c) => { self.serviceRunning = true; c.resolve({ started: true }); }),
       stopAdvertising: wrap('stopAdvertising', (c) => { self.serviceRunning = false; c.resolve({ stopped: true }); }),

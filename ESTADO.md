@@ -39,10 +39,9 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **05-12: APK 3225 (avisos vacíos de grupo, c81ae7f) y 3226 («solo administradores», 9d965e2) VERDES.** El dueño volverá a pedir los
   correos en el grupo con la 3226 instalada.
 - **PENDIENTE (aprobado por el dueño 05-12 ~10:15 México), en sesión nueva tras el reinicio semanal (dom 6-12 2:00 México):**
-  1. **Aviso Bluetooth + recomendación** (dueño: «Sí»): en el paso «cerca» de la guía, antes de buscar: «Funciona mejor con alguien a tu
-     lado: pídele que abra Nexbeat con el Bluetooth encendido». Con el BT apagado, en vez del toast suelto (`ble_ui.js` toggleScan, «Bluetooth
-     apagado: actívalo para buscar.», solo en español): aviso claro con botón «Activar Bluetooth» (diálogo de Android) y la búsqueda arranca
-     sola al encenderlo; en la guía, «Cerca de ti» y «Agregar». Los 5 idiomas + prueba en `tests/sim`.
+  1. ~~Aviso Bluetooth + recomendación~~ **HECHO 05-12 tarde** (va en la APK siguiente a la 3226): `src/ui/bt_aviso.js` (aviso con
+     «Activar Bluetooth» → Kotlin `requestEnableBluetooth`, `ACTION_REQUEST_ENABLE`; al encenderse busca sola, 2 min máx.; «Ahora no» no
+     busca), recomendación `guia_p4b` en el paso «cerca». Prueba `tests/sim/btaviso.js` (roja con la 3226, verde) + `guia.js` G7.
   2. **Idiomas nuevos, TODOS de una vez** (dueño): alemán, indonesio, hindi, ucraniano, ruso, turco, vietnamita, tailandés, filipino, árabe
      (RTL: voltear la interfaz), japonés, coreano y chino (tradicional; simplificado opcional). Cada uno = `xx.js` + `xx_b.js` en
      `src/ui/i18n/` (mismas claves que `es`), en `LANGS`/`LANG_NAMES`/`TABLES` de `i18n.js`, `i18n_audit --strict`, bloque de NOVEDADES por
@@ -51,8 +50,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   **ORDEN para las 2:00 (dueño 05-12 tarde, CORREGIDO): LO PESADO PRIMERO**, que es la prioridad: la lista «DOMINGO 06-12» de abajo
   (diagnósticos/pruebas del dueño → esperas eternas → chats > 2000 → mando único `elegir()` + diag. v2 → medir Wi-Fi local/WD/puente/
   `net.gw` → M1c paso B → multimedia) + prueba cerrada (AAB). Los idiomas (2) y el aviso BT (1) NO van primero: en agentes, de fondo,
-  sin frenar lo pesado. Revisión del COBRO (ya urgente) y cómo impedir que una empresa use gratis la versión normal: propuesta para
-  que el dueño decida (privado `negocio/PAGOS_PROPUESTA.md`, `EMPRESAS_*`), sin código hasta que apruebe. Correos: los revisa el dueño.
+  sin frenar lo pesado. COBRO: propuesta ESCRITA (privado `negocio/COBRO_Y_EMPRESAS_2026-12-05.md`; Fundador «paga lo que quieras» y beneficios ya
+  decididos); faltan sus respuestas a §4 (empresas fuera de la app, límites 10 personas / grupos de 100, funciones de pago, precios). Correos: los revisa el dueño.
 - **05-12 diag. S24 3224 (09:52/09:56, Vivo reinstalado):** su «ble=m» al reconectar valía 2 min y todo iba por internet con el BT entregando en 209 ms → un acuse rápido por el enlace DESPUÉS de su aviso le gana (`calidad_live.okBle`, desde `ble_ack_bt._btRttNote`; `calidad.js` Q16). Va en la APK siguiente.
 - **05-12 LOGO NUEVO: el PULPO (dibujo del dueño, versión 4):** en toda la app (icono adaptativo + monocromo, `mipmap-*`, arranque
   `ic_splash_logo` y `splash.png`, `nexo_logo.png`, `nexo_splash.jpg`, `guia_portada.jpg`, icono de notificación `ic_stat_message`) y en

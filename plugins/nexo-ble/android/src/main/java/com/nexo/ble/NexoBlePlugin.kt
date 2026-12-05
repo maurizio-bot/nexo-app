@@ -638,6 +638,8 @@ class NexoBlePlugin : Plugin() {
     internal val scanCallback = newScanCallback()
 
     @PluginMethod fun isBluetoothEnabled(call: PluginCall) = isBluetoothEnabledImpl(call)
+    @PluginMethod fun requestEnableBluetooth(call: PluginCall) = requestEnableBluetoothImpl(call) // 05-12: «Activar Bluetooth» (PluginBtState.kt)
+    @ActivityCallback private fun btEnableResult(call: PluginCall?, result: ActivityResult) = btEnableResultImpl(call, result)
 
     @PluginMethod fun getLocalDeviceInfo(call: PluginCall) = getLocalDeviceInfoImpl(call)
 

@@ -14,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.result.ActivityResult
 import androidx.core.content.ContextCompat
 import com.getcapacitor.JSObject
 import com.getcapacitor.PluginCall
@@ -26,6 +27,28 @@ import com.getcapacitor.PluginCall
 private fun NexoBlePlugin.isScanning(): Boolean {
     return bluetoothScanner != null
 }
+// 05-12 (dueño, bt_aviso.js): «Activar Bluetooth» del aviso al buscar con el Bluetooth apagado. El diálogo del sistema
+// (ACTION_REQUEST_ENABLE) enciende el Bluetooth con un toque; necesita BLUETOOTH_CONNECT en Android 12+ (ya pedido con los permisos
+// de Bluetooth). Al encenderse, el receptor de arriba avisa onBluetoothStateChanged y la app busca sola.
+internal fun NexoBlePlugin.requestEnableBluetoothImpl(call: PluginCall) {
+    val adapter = (activity.applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+    if (adapter == null) { call.resolve(JSObject().put("enabled", false).put("error", "sin Bluetooth")); return }
+    if (adapter.isEnabled) { call.resolve(JSObject().put("enabled", true)); return }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        ContextCompat.checkSelfPermission(activity, android.Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+        call.resolve(JSObject().put("enabled", false).put("error", "sin permiso BLUETOOTH_CONNECT")); return
+    }
+    try { startActivityForResult(call, Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), "btEnableResult") }
+    catch (e: Exception) { call.resolve(JSObject().put("enabled", false).put("error", e.message ?: "no se pudo abrir")) }
+}
+internal fun NexoBlePlugin.btEnableResultImpl(call: PluginCall?, result: ActivityResult) {
+    if (call == null) return
+    val adapter = (activity.applicationContext.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+    val on = result.resultCode == android.app.Activity.RESULT_OK || (adapter != null && adapter.isEnabled)
+    remLog("INFO", "BT_STATE", if (on) "El usuario encendió el Bluetooth desde el aviso" else "Diálogo de encender Bluetooth cerrado sin encenderlo")
+    call.resolve(JSObject().put("enabled", on))
+}
+
 internal fun NexoBlePlugin.registerBluetoothStateReceiver() {
     if (bluetoothStateReceiver != null) return
     bluetoothStateReceiver = object : BroadcastReceiver() {

@@ -181,6 +181,7 @@ function _siguiente(delay) {
     }
     g.paso = p;
     var b = _burbuja(_pide(p), false);
+    if (p === 'cerca') _burbuja(t('guia_p4b', 'Funciona mejor con alguien a tu lado: pídele que abra Nexbeat con el Bluetooth encendido.'), false); // dueño 05-12
     if (p === 'escribir') g.obj = g.inp;
     else if (p === 'reaccionar') { b.classList.add('objetivo'); b.id = 'nx-guia-reaccion'; g.obj = b; }
     else if (p === 'voz') g.obj = g.send;

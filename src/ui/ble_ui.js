@@ -10,6 +10,7 @@ import { t } from './i18n.js'; // #132 idioma
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
+import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
 import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
@@ -564,8 +565,7 @@ export const BLE_UI_METHODS = {
       return _safeNativeCall(self.nativePlugin, 'isBluetoothEnabled', {})
         .then(function(btState) {
           if (!btState || !btState.enabled) {
-            _showToast('Bluetooth apagado: actívalo para buscar.', 'warn');
-            self.updateStatusBar('Bluetooth apagado');
+            btOffAviso(self); // dueño 05-12: aviso con «Activar Bluetooth»; al encenderse busca sola (bt_aviso.js)
             return Promise.resolve();
           }
           return self._doToggleScan();

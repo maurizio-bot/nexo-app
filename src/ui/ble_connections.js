@@ -9,6 +9,7 @@ import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { baseTick } from './ble_base.js';
 import { ScanCal } from './scan_cal.js';
+import { btBuscarAlEncender } from './bt_aviso.js';
 
 // 03-12 (robustez.json «escaneo»): en Android 8–11 sin la ubicación encendida el Bluetooth no encuentra a nadie y no se avisaba. Lo avisa
 // el permiso (NexoPermissionShim, evento nexo:ble:locationOff); como mucho una vez cada 10 min
@@ -517,7 +518,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     if (!on) { self._noteBtOff(); self._dropBtLinks(); return; }
     var wasOff = self._btOffLogged || self._btIsOff();
     self._btOffUntil = 0; self._btOffLogged = false;
-    if (!wasOff) return;
+    if (!wasOff && !self._btScanWanted) return; // con una búsqueda esperando (bt_aviso.js) se sigue aunque no constara «apagado»
     console.log('[BLEInterface] Bluetooth encendido otra vez: busco y reintento lo pendiente'); // i18n-ok: registro para el diagnóstico
     self._lastAutoScanAt = 0;
     // el nativo rehace el servidor GATT y el anuncio al encenderse (Kotlin 3072): un momento antes de buscar
@@ -525,6 +526,8 @@ const _BLE_CONNECTION_METHODS_BASE = {
       // escalón 3: con el Bluetooth apagado lo pendiente ya FALLÓ por Bluetooth: su calendario arranca ya (sin esperar el margen del ✓✓)
       try { self._calRestartPending('bt'); } catch (e) {}
       try { self._flushAllPendingMessages(); } catch (e) {}
+      // dueño 05-12 (bt_aviso.js): se tocó «Buscar» con el Bluetooth apagado: al encenderse, la búsqueda arranca sola
+      try { if (btBuscarAlEncender(self) && !self.isScanning && typeof self.toggleScan === 'function') self.toggleScan(); } catch (e) {}
     }, 800);
   },
 

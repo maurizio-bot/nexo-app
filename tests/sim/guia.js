@@ -8,7 +8,8 @@
 //      mandar → ✓✓ y la explicación.
 //  G5  reaccionar: dos toques en el mensaje → ❤️.
 //  G6  nota de voz: mantener el micrófono ~0,7 s y soltar → nota en el chat (un toque corto solo dice «Mantenlo presionado»).
-//  G7  cerca: «Buscar cerca de mí» cierra la guía y abre «Agregar» buscando.
+//  G7  cerca: antes del botón, la recomendación «Funciona mejor con alguien a tu lado…» (dueño 05-12); «Buscar cerca de mí» cierra la
+//      guía y abre «Agregar» buscando.
 //  G8  volver a abrir: «Hola de nuevo», salta lo hecho (empieza en invitar); «Saltar este paso» → fin y la fila se va.
 //  G9  nada viajó por ningún camino; lo que el usuario hace DE VERDAD (nexo:msg:sent, nexo:guia) marca el paso.
 //  G10 un teléfono que ya usaba la app (sin portada) no ve la fila.
@@ -127,10 +128,11 @@ const ls = (p, k) => p.win.localStorage.getItem(k);
 
   // G7: cerca → abre «Agregar»
   r.G7_boton = await waitFor(() => !!$(M, 'nx-guia-cerca'), 4000);
+  r.G7_recomienda = /alguien a tu lado: pídele que abra Nexbeat con el Bluetooth encendido/.test(txt(M, 'nx-guia-list'));
   click(M, $(M, 'nx-guia-cerca'));
   r.G7_cierra = !$(M, 'nx-guia');
   r.G7_panel = await waitFor(() => { const p = $(M, 'ble-panel'); return !!p && p.classList.contains('active'); }, 3000);
-  r.G7_ok = r.G7_boton && r.G7_cierra && r.G7_panel && ls(M, 'nexbeat_guia_cerca') === '1';
+  r.G7_ok = r.G7_boton && r.G7_recomienda && r.G7_cierra && r.G7_panel && ls(M, 'nexbeat_guia_cerca') === '1';
   M.bi.togglePanel();
   await sleep(500);
 
