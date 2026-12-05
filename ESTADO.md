@@ -24,6 +24,20 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **FÉNIX FASE 3 — APROBADO por el dueño 05-12 ~13:50 México («Sí, hazlo»), PRIMERO de lo pesado a las 2:00** (diseño completo:
+  `docs/FENIX.md` §Fase 3). Caso: reseteo/reinstalación en el MISMO teléfono y recuperar con pocos contactos; requisito: rápido como la
+  primera instalación. Partes: (1) primera pantalla «Crear cuenta / Ya tengo cuenta» (busca copia del teléfono → Google → Fénix);
+  (2) copia con contraseña de la cuenta (fuera del teléfono de la app): tras reinstalar, Android 13+ no deja leer un archivo de la
+  instalación anterior sin el selector (SAF `ACTION_OPEN_DOCUMENT`, un toque); al crearla, `ACTION_CREATE_DOCUMENT` + permiso
+  persistente para refrescarla sola; (3) Google Block Store (Kotlin, `play-services-auth-blockstore`, `setShouldBackupToCloud`), solo con
+  servicios de Google; probar que sobrevive a desinstalar; (4) guardianes 1 en persona (BT, obligatorio) + 3 por internet, ajustado
+  a los contactos (3→1+2, 2→1+1, 1→en persona + PIN de Fénix) y un toque para confirmar; (5) la cuenta se usa YA; aviso 24/48 h a los
+  contactos con «No fue él» (teléfono anterior o cualquier guardián) que revoca la llave nueva; (6) teléfono usado: «Crear cuenta»
+  reemplaza la copia vieja preguntando antes. Base de código: `src/fenix/fenix.js` (serializa la cuenta), `shard_crypto.js`,
+  `welcome_guide.js`; `allowBackup=false` en el manifiesto. Prueba roja antes en `tests/sim` (reinstalar = mismo teléfono sin datos).
+  Pruebas reales del dueño: S23 desinstalar/reinstalar SOLO cuando esté en la APK.
+- **05-12: APK 3225 (avisos vacíos de grupo, c81ae7f) y 3226 («solo administradores», 9d965e2) VERDES.** El dueño volverá a pedir los
+  correos en el grupo con la 3226 instalada.
 - **PENDIENTE (aprobado por el dueño 05-12 ~10:15 México), en sesión nueva tras el reinicio semanal (dom 6-12 2:00 México):**
   1. **Aviso Bluetooth + recomendación** (dueño: «Sí»): en el paso «cerca» de la guía, antes de buscar: «Funciona mejor con alguien a tu
      lado: pídele que abra Nexbeat con el Bluetooth encendido». Con el BT apagado, en vez del toast suelto (`ble_ui.js` toggleScan, «Bluetooth
