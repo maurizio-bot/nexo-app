@@ -27,8 +27,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **APK 3221 VERDE (05-12 1:16 México, 4d7ae53) = bienvenida ≤ 40 s (abajo).** Va en la siguiente: sin la tarjeta del QR (vuelve «Tengo su
   ID»), vídeo HEVC de estados sin reproductor negro (`estadovideo.js` era fallo REAL, no del equipo) y `contactorder.js` (la prueba leía
   antes del redibujado de 300 ms). Las 6 «fallan igual con la base» de traspasos viejos: revisadas, todas verdes.
-  **Propuesto al dueño (espera su sí):** chat «Nexbeat» fijo arriba como guía INTERACTIVA (letrero que aparece si se queda ~4–5 s
-  quieto, salta lo ya hecho, nada bloquea) + «Cerca de ti» que busca solo y muestra a quien está cerca; sin diapositivas ni vídeo
+  **SIGUIENTE TEMA (aprobado por el dueño 05-12, con letrero a los 2–3 s, no 4–5):** chat «Nexbeat» fijo arriba como guía INTERACTIVA
+  (letrero animado si se queda 2–3 s quieto, salta lo ya hecho, nada bloquea; pasos: escribir → ✓✓, reaccionar, nota de voz, cerca, invitar) + «Cerca de ti» que busca solo y muestra a quien está cerca; sin diapositivas ni vídeo
   (NN/g: el tutorial no ayuda y hace sentir la app más difícil). Arreglo pendiente: la pista de estados tapa la tarjeta del chat de prueba.
 - **05-12 BIENVENIDA ≤ 40 s (dueño, §1.9 l), APK 3221:** sin «¿Cómo te llamas?» al arrancar (lo ven con el nombre
   del teléfono; «Ponerte tu nombre» en Perfil, una vez y fijo); al abrir solo «Dispositivos cercanos»; avisos con el 1.er CONTACTO; batería y
