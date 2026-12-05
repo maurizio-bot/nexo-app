@@ -77,7 +77,9 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_pongclave.tx
   radio.add(nA); nA.load();
   const A = await boot('A', nA);
   const win = A.win, bi = win.bleInterface, pl = bi.nativePlugin, B = win.__nexoBtBase;
-  let clock = Date.now(); win.NEXO_BASE_NOW = () => clock;
+  // CI 3228 (05-12 ~17:00 México = 23:00 UTC): con «ahora» de verdad, la hora que se suma en el hueco largo cruzaba la medianoche y
+  // caía en otro día (B_hueco_largo_con_tope rojo por la hora, no por el código): el reloj empieza a las 08:00 del día
+  let clock = new Date(new Date().setHours(8, 0, 0, 0)).getTime(); win.NEXO_BASE_NOW = () => clock;
   const NX = (i) => 'nxcccccc' + String(i).padStart(2, '0'), RAW = (i) => 'C0:FF:EE:00:00:' + String(i).padStart(2, '0'), NORM = (i) => RAW(i).toLowerCase().replace(/:/g, '');
   const contacts = []; for (let i = 1; i <= 9; i++) contacts.push({ nexoId: NX(i), deviceUUID: NX(i), name: 'C' + i, publicKey: 'pk' + i });
   const getC = bi.getBLEContacts.bind(bi);
