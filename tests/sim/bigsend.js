@@ -178,7 +178,7 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   { const t = String(A.win.NEXO_diagText()), i = t.indexOf('Archivos de hoy'); const sec = i < 0 ? '' : t.substring(i).split('\n').slice(0, 16).filter((l) => /^ {2}\S/.test(l) || /Archivos/.test(l)).join('\n');
     if (process.env.DBG) console.log(sec);
     r.F_archivos_entregados = (sec.match(/✓✓ \d\d:\d\d/g) || []).length >= 1;
-    r.F_reintento_con_destino = new RegExp(gid.slice(-8) + ' → …' + idB.slice(-4) + '.*por internet · ✓✓ ').test(sec); }
+    r.F_reintento_con_destino = new RegExp(gid.slice(-8) + ' → …' + idB.slice(-4) + '.*por internet · (✓ en el buzón/puente [^·]*· )?✓✓ ').test(sec); } // 04-12: por el buzón primero sale su ✓ de custodia
   r.max_guardado_no_adjunto = maxNonAttSave();
   r.errores = logs.filter((l) => / error: /.test(l) && !/\(ventana cerrada\)/.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
   const LIM = 2000000;
