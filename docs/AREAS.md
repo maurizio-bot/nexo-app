@@ -17,7 +17,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 | 2 | Conexión y robustez | **61 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Medición de internet: `CALIDAD_CAMINOS.md` §6. |
 | 3 | Mensajes y chat | **74 %** | Todo lo básico hecho, editor de fotos, lista de quién ve mis estados, voz en Opus y adjuntos por su contenido real; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada, la sincronía S2/S3, las notas de vídeo y el punto de encuentro. |
 | 4 | Llamadas | **62 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; falta el eco, el gasto de datos por relés, sin DTX y la llamada que cambia de camino (E4). |
-| 5 | Interfaz | **80 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); falta la bienvenida ≤ 40 s. |
+| 5 | Interfaz | **80 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); bienvenida ≤ 40 s hecha (05-12, §1.9 l; falta probarla en teléfonos). |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
 | 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
 | | **Global** | **60 %** | Media ponderada por el peso de cada área (sin iPhone: 60 %). |
@@ -53,7 +53,7 @@ No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 
 - **Urgente (antes de la tienda):** (1) auditoría de seguridad final — ya 🔴 9 (Bridgefy, bitchat). (2) Revisar cada texto de la app y
   de la ficha: prometer solo lo garantizado («ver una vez» ya usa FLAG_SECURE, pero no impide una foto con otro teléfono: decirlo) (§1.9 b).
   (3) Esperas eternas — ya en el TRASPASO. (4) Batería y datos: saludos (376/h) y 87 % de bajadas repetidas en el S24 (Android marca la
-  app y la desinstalan). (5) Bienvenida ≤ 40 s y agregar contacto tan simple como en WhatsApp (§1.9 a). (6) Bloquear y reportar: ver qué
+  app y la desinstalan). (5) Bienvenida ≤ 40 s ✅ 05-12 (falta probarla en teléfonos) y agregar contacto tan simple como en WhatsApp (§1.9 a). (6) Bloquear y reportar: ver qué
   pide Google Play a una app de mensajes (contenido de usuarios, protección de menores) y que esté (§1.9 h). (7) Prueba cerrada ya.
 - **Corto (≤ 1 mes tras la tienda):** (1) **Modo red lenta** (imo): apuntar el tipo de red móvil (2G/3G/4G/5G) en el diagnóstico;
   medir texto, voz, llamada y archivo en 2G/3G (el dueño fuerza la red en el teléfono); con red lenta, texto primero, menos saludos, voz
@@ -64,9 +64,9 @@ No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 
 - **Mediano (1–3 meses):** (1) Prueba lado a lado con Briar, bitchat y Bridgefy (mismas condiciones, mismos teléfonos: entrega,
   tiempos, batería, primer minuto) antes de decir «mejor que» (§1.9 i). (2) Uso diario (FireChat): lo que hace volver cada día.
   (3) Modo multitud a prueba de cascadas (Skype 2007) — ya 🔴 7. (4) Moderación de grupos grandes o abiertos si llegan.
-- **Del estudio de lanzamientos y primeros 60 s (05-12, `ESTANDAR` §1.9 j–n):** urgente: (8) la bienvenida sigue §1.9 l (revisar el orden
-  actual de permisos contra esa regla: batería y notificaciones fuera del arranque; mensaje claro si dos teléfonos juntos no se ven y por
-  qué); (9) verificar identidad del contacto visible y canal de reporte de fallos de seguridad (decisión del dueño: seguridad); (10) que
+- **Del estudio de lanzamientos y primeros 60 s (05-12, `ESTANDAR` §1.9 j–n):** urgente: (8) ✅ 05-12 la bienvenida sigue §1.9 l (identidad sin
+  escribir, avisos con el 1.er contacto, batería y diagnóstico tras el 1.er chat, lista vacía con enlace/QR/«Cerca de ti»/chat de prueba;
+  `tests/sim/primeros.js`); queda: mensaje claro si dos teléfonos juntos no se ven y por qué; (9) verificar identidad del contacto visible y canal de reporte de fallos de seguridad (decisión del dueño: seguridad); (10) que
   una APK de prueba o filtrada no pueda saturar relés/buzón. Corto: prueba de carga ×100 (ya en «listos para la ola»); APK firmado
   como distribución alternativa. Lo de comunidad semilla, prensa y festival: negocio, en el privado.
 - **Largo (3+ meses):** (1) iPhone con fecha (BBM; bitchat salió en iPhone primero). (2) Una función viral con sentido en México

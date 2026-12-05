@@ -897,7 +897,7 @@ export default {
   add_nobt: "Senza Bluetooth: non vedrai chi è vicino né potrai parlare senza internet. Puoi aggiungere con ID o link.",
   add_nobt_btn: "Attiva Bluetooth",
   add_nobt_denied: "Senza il permesso non si può. Puoi darlo in Impostazioni > App > Nexbeat > Autorizzazioni.",
-  add_empty: "Nessuno con Nexbeat è visibile qui vicino. Chiedi di aprire l'app e controlla che il tuo Bluetooth sia acceso.",
+  add_empty: "Ancora nessuno con Nexbeat qui vicino. Se l'altra persona è accanto a te, che apra l'app; controlla anche che il tuo Bluetooth sia acceso.",
   add_empty_retry: "Riprova",
   add_empty_invite: "Invita con un link",
   add_anon_count: "Ricerca… {n} telefoni Nexbeat vicini",

@@ -54,7 +54,7 @@ export function addEmptyNote(ble) {
     return s;
   }
   if (!ble || ble.isScanning || !ble._userScanEmptyAt) return null;
-  var d = box('nx-add-empty', t('add_empty', 'No se ve a nadie con Nexbeat cerca. Pide que abran la app y revisa que tu Bluetooth esté encendido.'));
+  var d = box('nx-add-empty', t('add_empty', 'Aún no hay nadie con Nexbeat cerca. Si la otra persona está a tu lado, que abra la app; revisa también que tu Bluetooth esté encendido.'));
   d.appendChild(btn(t('add_empty_retry', 'Reintentar'), 'nx-add-empty-retry', function() {
     ble._userScanEmptyAt = 0;
     try { ble._startUserScan(); } catch (e) {}

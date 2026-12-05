@@ -19,9 +19,9 @@ import { _toggleVaultUI, _focusInput, _setupMessageInput, _setupVaultToggle, _se
 import { rem } from './ui/rem.js';
 import { initBLEInterface } from './ui/ble_interface.js';
 import { createAckSystem } from './ui/ble_ack.js';
-import { loadDisplayName, nameGate, applyDisplayName } from './ui/display_name.js';
+import { loadDisplayName, applyDisplayName } from './ui/display_name.js';
 import { welcomeGuide, welcomeSeen } from './ui/welcome_guide.js';
-import { primerosInstall, primeraVez, avisosTrasPrimerMensaje, trasElNombre } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
+import { primerosInstall, primeraVez, avisosConPrimerContacto, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
 import { avatarInit } from './ui/avatar.js';
@@ -471,7 +471,10 @@ async function initializeNexoApp() {
     // («¿Te aviso cuando X te conteste?»); y tras el nombre, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
     primerosInstall();
     var _askNotif = function() { return Promise.resolve(_notifier.ensurePermission()).then(function(pr) { try { notifBannerInit(!!(pr && pr.granted === false)); } catch (e) {} return pr; }); };
-    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosTrasPrimerMensaje(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { nameGate(window.bleInterface, { onDone: function() { var fresh = !welcomeSeen() || first; var sigue = function() { trasElNombre(); welcomeGuide({ onDone: function() { _askBgWhenUseful(fresh, first); } }); }; if (!autoDiagAskOnce(sigue)) sigue(); } }); }); }).catch(function() {}); }, 4000);
+    // 05-12 (dueño, bienvenida ≤ 40 s, ESTANDAR §1.9 l): identidad AUTOMÁTICA, sin «¿Cómo te llamas?» al arrancar (el nombre fijo, si ya lo
+    // eligió, se aplica; si no, sus contactos ven el del teléfono hasta que se ponga el suyo en Perfil); avisos con el PRIMER contacto; la
+    // pregunta del diagnóstico, después del primer chat (autodiag.js mira bienvenidaEnCurso).
+    setTimeout(function() { _notifier.syncNative(); var first = primeraVez(); if (first) avisosConPrimerContacto(_askNotif); Promise.resolve(first ? null : _askNotif()).then(function() { loadDisplayName().then(function() { applyDisplayName(window.bleInterface); var fresh = !welcomeSeen() || first; var sigue = function() { trasElNombre(); welcomeGuide({ onDone: function() { _askBgWhenUseful(fresh, first); } }); }; if (bienvenidaEnCurso() || !autoDiagAskOnce(sigue)) sigue(); }); }).catch(function() {}); }, 4000);
     // 26-11 (dueño, revisión externa: «primero demostrar valor, después pedir permisos»): en una instalación NUEVA y sin contactos, el aviso
     // de batería espera al PRIMER contacto agregado (antes no hay nada que recibir); si ya se había visto la guía o ya hay contactos, sale como siempre.
     // DOC2 #7 (29-11): en la primera vez (portada), nunca encima del primer chat: espera a la PRIMERA respuesta y a que no haya un chat abierto.
@@ -482,7 +485,7 @@ async function initializeNexoApp() {
         var onMsg = function(e) {
           var d = (e && e.detail) || {}; if (d.groupId) return;
           window.removeEventListener('nexo:ble:messageReceived', onMsg);
-          var tries = 0, wait = function() { if (_getCurrentContactId() && tries++ < 900) { setTimeout(wait, 2000); return; } _askBackgroundOnce(); };
+          var tries = 0, wait = function() { if (_getCurrentContactId() && tries++ < 900) { setTimeout(wait, 2000); return; } bienvenidaTermina(); _askBackgroundOnce(); };
           setTimeout(wait, 2500);
         };
         window.addEventListener('nexo:ble:messageReceived', onMsg);

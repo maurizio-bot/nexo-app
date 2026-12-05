@@ -47,7 +47,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const nG = new NativePhone('G', 'GG:GG:GG:GG:GG:04', Object.assign({}, opts, { alerts: { battery: false }, vendor: 'google' }));
   [nN, nS, nA, nG].forEach((n) => { radio.add(n); n.load(); });
   // N/S/A ya tienen el nombre fijado (nexo_display_name) → la pantalla de nombre NO sale, prueban la guía en aislado (como
-  // antes). G es un teléfono NUEVO del todo (sin nombre) → sale la pantalla OBLIGATORIA del nombre ANTES de la guía (#dueño 06-11).
+  // antes). G es un teléfono NUEVO del todo (sin nombre): 05-12, sin pantalla del nombre al arrancar; se pone en Perfil.
   const [N, S, A, G] = await Promise.all([
     boot('N', nN, { nexo_display_name: 'Tester' }),
     boot('S', nS, { nexo_display_name: 'Tester' }),
@@ -117,12 +117,22 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   click(A.win, $(A, 'nexo-welcome-outro-ok'));
   r.A_force_cierra = await wait(() => !$(A, 'nexo-welcome-overlay'), 10);
 
-  // G: teléfono NUEVO del todo (#dueño 06-11) — ANTES de la guía sale la pantalla OBLIGATORIA del nombre: avisa que NO se
-  //    puede cambiar (anti perfiles falsos), el botón Confirmar está apagado si está vacío, y al confirmar el nombre queda
-  //    FIJO y es el que verán los contactos (bi.localDeviceName). Recién después sale la guía.
-  r.G_sale_pantalla_nombre = await wait(() => !!$(G, 'nexo-name-overlay'), 20);
+  // G: teléfono NUEVO del todo. 05-12 (dueño, bienvenida ≤ 40 s, ESTANDAR §1.9 l): identidad AUTOMÁTICA → ya NO sale «¿Cómo te llamas?» al
+  //    arrancar (sale directo la guía) y sus contactos lo ven con el nombre del teléfono. El nombre se pone en Perfil («Ponerte tu nombre»):
+  //    la misma pantalla de siempre (#dueño 06-11): avisa que queda fijo, Confirmar apagado si está vacío, sin números ni símbolos, y al
+  //    confirmar queda FIJO y es el que ven los contactos.
+  r.G_luego_guia = await wait(() => !!$(G, 'nexo-welcome-overlay'), 20);
+  r.G_sin_pantalla_nombre = !$(G, 'nexo-name-overlay');
+  r.G_nombre_del_telefono = (G.win.bleInterface && G.win.bleInterface.localDeviceName) === 'G';
+  click(G.win, $(G, 'nexo-welcome-skip'));
+  await wait(() => !!$(G, 'nexo-welcome-outro'), 5);
+  click(G.win, $(G, 'nexo-welcome-outro-ok'));
+  await wait(() => !$(G, 'nexo-welcome-overlay'), 10);
+  click(G.win, $(G, 'nexo-profile-btn'));
+  r.G_perfil_ofrece_nombre = await wait(() => !!$(G, 'nexo-name-set'), 8) && /nombre de tu teléfono/.test(txt(G, 'nexo-profile-seen'));
+  click(G.win, $(G, 'nexo-name-set'));
+  r.G_sale_pantalla_nombre = await wait(() => !!$(G, 'nexo-name-overlay'), 8);
   r.G_aviso_permanente = /no se puede cambiar|no se podrá cambiar|queda fijo/i.test((qs(G, '#nexo-name-overlay .nm-warn') || {}).textContent || '');
-  r.G_guia_aun_no = !$(G, 'nexo-welcome-overlay');   // el nombre va ANTES de la guía
   (() => { const inp = $(G, 'nexo-name-input'); if (inp) { inp.value = ''; inp.dispatchEvent(new G.win.Event('input', { bubbles: true })); } })();
   r.G_confirmar_off_si_vacio = (() => { const b = $(G, 'nexo-name-ok'); return !!b && b.disabled === true; })();
   // #dueño 06-11: el campo NO admite números ni caracteres especiales (un nombre de verdad, no un alias) → se limpian al teclear
@@ -134,16 +144,16 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.G_cierra_nombre = await wait(() => !$(G, 'nexo-name-overlay'), 10);
   r.G_nombre_fijado = (() => { try { return G.win.NEXO_displayNameLocked() === true && G.win.NEXO_myDisplayName() === 'Maurizio Real'; } catch (e) { return false; } })();
   r.G_contactos_ven_el_nombre = (G.win.bleInterface && G.win.bleInterface.localDeviceName) === 'Maurizio Real';
-  r.G_luego_guia = await wait(() => !!$(G, 'nexo-welcome-overlay'), 15);   // tras fijar el nombre, sí sale la guía
+  r.G_perfil_ya_fijo = !$(G, 'nexo-name-set') && /no se puede cambiar/.test(txt(G, 'nexo-profile-seen'));
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.N_sale_guia && r.N_once_pasos && r.N_primera_es_bienvenida && r.N_sin_atras_ni_siguiente && r.N_boton_oculto_antes_de_la_ultima && r.N_toque_centro_avanza && r.N_toque_derecha_avanza && r.N_toque_izquierda_regresa && r.N_destello_del_toque && r.N_punto_no_es_toque &&
     r.N_aviso_bateria_aun_no && r.N_ultima_es_empezar && r.N_escena_y_consejos && r.N_saltar_oculto_en_ultima && r.N_tarjeta_donde_verla && r.N_bateria_no_antes_de_entendido && r.N_cierra && r.N_marca_vista && r.N_luego_aviso_bateria &&
     r.S_sale_guia && r.S_avanza_con_flecha && r.S_saltar_avisa_donde && r.S_cierra && r.S_marca_vista && r.S_luego_aviso_bateria &&
     r.A_sin_guia && r.A_force_reabre && r.A_force_cierra &&
-    r.G_sale_pantalla_nombre && r.G_aviso_permanente && r.G_guia_aun_no && r.G_confirmar_off_si_vacio &&
-    r.G_sin_numeros_ni_simbolos &&
-    r.G_confirmar_on_con_nombre && r.G_cierra_nombre && r.G_nombre_fijado && r.G_contactos_ven_el_nombre && r.G_luego_guia &&
+    r.G_luego_guia && r.G_sin_pantalla_nombre && r.G_nombre_del_telefono && r.G_perfil_ofrece_nombre &&
+    r.G_sale_pantalla_nombre && r.G_aviso_permanente && r.G_confirmar_off_si_vacio && r.G_sin_numeros_ni_simbolos &&
+    r.G_confirmar_on_con_nombre && r.G_cierra_nombre && r.G_nombre_fijado && r.G_contactos_ven_el_nombre && r.G_perfil_ya_fijo &&
     !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('WELCOME ' + JSON.stringify(r));

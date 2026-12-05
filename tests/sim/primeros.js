@@ -3,13 +3,17 @@
 // que llega por el enlace de Ana) y M (instalación nueva sin enlace).
 //  P1  L arranca: sale la PORTADA («Una app, todos los caminos.») ANTES de cualquier diálogo de Android (Bluetooth sin pedir, avisos
 //      sin pedir); «Empezar» pide el Bluetooth (initializeBLE) y la app sigue.
-//  P2  «¿Cómo te llamas?» VACÍO (no el nombre del teléfono) y sin la guía larga de 10 pantallas.
-//  P3  llegó la invitación de Ana (Play/enlace, con su nombre): tras el nombre, «Ana te está esperando» → [Hablar con Ana] → conectados
-//      SIN que nadie acepte (el enlace es el «sí» de Ana), se abre el chat con Ana y el saludo listo en la caja. Toques hasta el chat: 3.
+//  P2  05-12 (dueño, bienvenida ≤ 40 s, §1.9 l): identidad AUTOMÁTICA: sin «¿Cómo te llamas?» (lo ven con el nombre del teléfono hasta que
+//      se ponga el suyo en Perfil) y sin la guía larga de 10 pantallas.
+//  P3  llegó la invitación de Ana (Play/enlace, con su nombre): «Ana te está esperando» → [Hablar con Ana] → conectados SIN que nadie
+//      acepte (el enlace es el «sí» de Ana), se abre el chat con Ana y el saludo listo en la caja. Toques hasta el chat: 2, sin escribir nada.
 //  P4  a Ana le sale «Luis ya está en Nexbeat».
-//  P5  los avisos NO se piden hasta el primer mensaje; al mandarlo: «¿Te aviso cuando Ana te conteste?» → el diálogo de Android.
+//  P5  los avisos NO se piden al abrir; con el PRIMER CONTACTO (05-12): «¿Te aviso cuando Ana te escriba?» → el diálogo de Android.
 //  P6  nada encima del primer chat: ni el aviso de batería ni el de versión nueva.
-//  P7  M (sin enlace): tras portada y nombre, la lista vacía trae las tres tarjetas (WhatsApp, junto a ti, su ID) y «Eres de los primeros».
+//  P7  M (sin enlace): tras la portada, la lista vacía trae (05-12) invitar con enlace, mi QR, «Cerca de ti» en positivo y el chat de
+//      prueba, y «Eres de los primeros»; ni avisos ni la pregunta del diagnóstico (versión que pregunta) antes del primer chat.
+//  P11 (05-12) el QR lleva el enlace de invitación de M; el chat de prueba responde (✓ → ✓✓, tres respuestas y «Invitar a alguien»)
+//      sin mandar nada por ningún camino.
 //  P8  en el aviso de cifrado del chat no salen palabras técnicas («clave de cifrado», «poscuántica»).
 // Contraprueba: en la 3179 sale la guía de 10 pantallas, el nombre viene prellenado y la invitación pide 3 aceptaciones (P1–P3 fallan).
 // Uso: node primeros.js <dir_build>
@@ -40,7 +44,8 @@ function boot(name, native, seed) {
       win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
       win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       win.navigator.mediaDevices = { getUserMedia: () => Promise.reject(new Error('sin micrófono')) };
-      if (seed) { try { Object.keys(seed).forEach((k) => win.localStorage.setItem(k, seed[k])); } catch (e) {} }
+      if (seed && seed.__diagAsk) win.NEXO_DIAG_DEFAULT = 'ask'; // la versión que pregunta lo del diagnóstico (tienda / probadores)
+      if (seed) { try { Object.keys(seed).filter((k) => k !== '__diagAsk').forEach((k) => win.localStorage.setItem(k, seed[k])); } catch (e) {} }
     },
   });
   return { name, native, win: dom.window, get bi() { return dom.window.bleInterface; } };
@@ -50,12 +55,6 @@ const click = (p, el) => el && el.dispatchEvent(new p.win.MouseEvent('click', { 
 const $ = (p, id) => p.win.document.getElementById(id);
 const txt = (p, id) => (($(p, id) || {}).textContent || '');
 const ready = (p) => waitFor(() => p.win.NEXO && p.win.NEXO.initialized && p.bi, 20000);
-async function nombre(p, n) {
-  const ok = await waitFor(() => !!$(p, 'nexo-name-input'), 15000);
-  const inp = $(p, 'nexo-name-input'), r = { sale: ok, vacio: !!inp && inp.value === '' };
-  if (inp) { inp.value = n; inp.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p, $(p, 'nexo-name-ok')); }
-  return r;
-}
 const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : []).some((c) => (c.nexoId || c.deviceUUID || '').toLowerCase() === id);
 
 (async () => {
@@ -75,7 +74,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.enlace_con_nombre = !!m[3] && decodeURIComponent(m[3]) === 'Ana';
 
   // P1: portada antes de cualquier diálogo
-  const L = boot('L', nL), M = boot('M', nM);
+  const L = boot('L', nL), M = boot('M', nM, { __diagAsk: '1' });
   r.P1_portada = await waitFor(() => !!$(L, 'nx-portada'), 8000);
   r.P1_frase = /todos los caminos/.test(txt(L, 'nx-portada'));
   r.P1_sin_dialogos = !nL.bleAsked && !nL.notifPermAsked;
@@ -87,15 +86,16 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   // llega la invitación de Ana (Google Play la pasa al abrir por primera vez; también al tocar el enlace)
   nL.emit('onInviteLink', { id: m[1].toLowerCase(), code: m[2], name: 'Ana', play: true });
 
-  // P2: nombre vacío, sin la guía larga
-  const n2 = await nombre(L, 'Luis'); toques.push('Confirmar mi nombre');
-  r.P2_nombre_vacio = n2.sale && n2.vacio;
-  await sleep(400);
+  // P2: identidad automática, sin pantalla del nombre ni guía larga
+  await sleep(4800); // la cadena de la bienvenida corre a los 4 s del arranque
+  r.P2_sin_nombre = !$(L, 'nexo-name-overlay');
+  r.P2_identidad = /^nx[0-9a-z]{8}$/.test(L.bi.localNexoId.toLowerCase()) && L.bi.localDeviceName === 'L';
   r.P2_sin_guia_larga = !$(L, 'nexo-welcome-overlay');
-  r.P2_ok = r.P2_nombre_vacio && r.P2_sin_guia_larga;
+  r.P2_ok = r.P2_sin_nombre && r.P2_identidad && r.P2_sin_guia_larga;
 
   // P3: «Ana te está esperando» → un toque → conectados, chat abierto y saludo listo
   r.P3_espera = await waitFor(() => /Ana te está esperando/.test(txt(L, 'nx-espera')), 8000);
+  r.P5_aun_no = !nL.notifPermAsked && !$(L, 'nx-pri-ask');
   r.P3_boton = txt(L, 'nx-espera-ok');
   toques.push(r.P3_boton); click(L, $(L, 'nx-espera-ok'));
   r.P3_conectados = await waitFor(() => hasContact(A, L.bi.localNexoId.toLowerCase()) && hasContact(L, idA), 40000);
@@ -105,18 +105,17 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P10_chat_txt = (await waitFor(() => /responder/.test(txt(L, 'nx-pista')), 6000)) ? 'sale' : 'no';
   r.P3_saludo = await waitFor(() => /Ya estoy en Nexbeat/.test(($(L, 'message-input') || {}).value || ''), 5000);
   r.P3_toques = toques.length;
-  r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
+  r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 2;
 
   // P4: a Ana le sale «Luis ya está en Nexbeat»
-  r.P4_aviso = await waitFor(() => /Luis ya está en Nexbeat/.test(txt(A, 'nx-pri-toast')), 5000);
+  r.P4_aviso = await waitFor(() => /🎉 L ya está en Nexbeat/.test(txt(A, 'nx-pri-toast')), 5000);
 
-  // P5: avisos tras el primer mensaje
-  r.P5_aun_no = !nL.notifPermAsked;
-  click(L, $(L, 'send-btn'));
-  r.P5_tarjeta = await waitFor(() => /¿Te aviso cuando Ana te conteste\?/.test(txt(L, 'nx-pri-ask')), 6000);
+  // P5: avisos con el primer contacto (antes de mandar nada)
+  r.P5_tarjeta = await waitFor(() => /¿Te aviso cuando Ana te escriba\?/.test(txt(L, 'nx-pri-ask')), 6000);
   click(L, $(L, 'nx-pri-ask-ok'));
   r.P5_pide = await waitFor(() => nL.notifPermAsked >= 1, 4000);
   r.P5_ok = r.P5_aun_no && r.P5_tarjeta && r.P5_pide;
+  click(L, $(L, 'send-btn'));
 
   // P6: nada encima del primer chat (batería, versión nueva)
   await sleep(3500);
@@ -129,14 +128,36 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P8_banner = ban.slice(0, 120);
   r.P8_ok = !!ban && !/clave de cifrado|poscu[aá]ntic/i.test(ban);
 
-  // P7: M sin enlace: portada → nombre → lista vacía con tres tarjetas
+  // P7: M sin enlace: portada → lista vacía con las cuatro tarjetas, sin pedir nada más
   click(M, $(M, 'nx-portada-ok'));
   await ready(M);
-  await nombre(M, 'Marta');
-  r.P7_tarjetas = await waitFor(() => !!$(M, 'nx-pri-wa') && !!$(M, 'nx-pri-near') && !!$(M, 'nx-pri-id'), 8000);
+  r.P7_tarjetas = await waitFor(() => ['nx-pri-link', 'nx-pri-qr', 'nx-pri-near', 'nx-pri-test'].every((id) => !!$(M, id)), 8000);
   r.P7_pionero = /Eres de los primeros/.test(txt(M, 'main-contacts-empty-msg'));
+  r.P7_cerca_positivo = /Cerca de ti/.test(txt(M, 'nx-pri-near')) && /En cuanto llegue alguien/.test(txt(M, 'nx-pri-near'));
+  await sleep(7000); // pasan el arranque (4 s) y la pregunta del diagnóstico (6 s) de autodiag.js
   r.P7_sin_guia_larga = !$(M, 'nexo-welcome-overlay');
-  r.P7_ok = r.P7_tarjetas && r.P7_pionero && r.P7_sin_guia_larga;
+  r.P7_sin_nombre = !$(M, 'nexo-name-overlay');
+  r.P7_sin_diag_ni_avisos = !$(M, 'nexo-diag-ask') && !nM.notifPermAsked && !$(M, 'nx-pri-ask');
+  r.P7_ok = r.P7_tarjetas && r.P7_pionero && r.P7_cerca_positivo && r.P7_sin_guia_larga && r.P7_sin_nombre && r.P7_sin_diag_ni_avisos;
+  // P11: el QR de invitación y el chat de prueba
+  click(M, $(M, 'nx-pri-qr'));
+  const idM = M.bi.localNexoId.toUpperCase();
+  r.P11_qr = await waitFor(() => { const q = M.win.document.querySelector('#nx-pri-qr-ov .qb'); return !!q && !!q.querySelector('svg') && q.dataset.link.indexOf('#' + idM + '-') > 0; }, 4000);
+  click(M, $(M, 'nx-pri-qr-ok'));
+  r.P11_qr_cierra = !$(M, 'nx-pri-qr-ov');
+  const sentAntes = nM.sent ? nM.sent.length : 0;
+  click(M, $(M, 'nx-pri-test'));
+  r.P11_prueba_hola = await waitFor(() => /chat de prueba/.test(txt(M, 'nx-prueba-list')), 3000);
+  const manda = (v) => { const i = $(M, 'nx-prueba-input'); i.value = v; click(M, $(M, 'nx-prueba-send')); };
+  manda('hola');
+  r.P11_prueba_leido = await waitFor(() => { const k = M.win.document.querySelector('#nx-prueba .pm.me .pk'); return !!k && k.textContent === '✓✓'; }, 3000);
+  r.P11_prueba_r1 = await waitFor(() => /Llegó/.test(txt(M, 'nx-prueba-list')), 3000);
+  manda('dos'); await sleep(1700); manda('tres');
+  r.P11_prueba_invitar = await waitFor(() => !!$(M, 'nx-prueba-inv'), 3000);
+  r.P11_prueba_local = (nM.sent ? nM.sent.length : 0) === sentAntes && !logs.some((l) => /^\[M\].*(SEND|ENVÍO).*hola/i.test(l));
+  click(M, $(M, 'nx-prueba-back'));
+  r.P11_prueba_cierra = !$(M, 'nx-prueba');
+  r.P11_ok = r.P11_qr && r.P11_qr_cierra && r.P11_prueba_hola && r.P11_prueba_leido && r.P11_prueba_r1 && r.P11_prueba_invitar && r.P11_prueba_local && r.P11_prueba_cierra;
   // P9 (30-11, DOC2 §5 punto 8): la pista de la primera llamada sale UNA vez y dice cómo minimizar y sumar a otra persona
   const pri = M.win.__nexbeatPri;
   const p1 = !!(pri && pri.pistaLlamada && pri.pistaLlamada()), p2 = !!(pri && pri.pistaLlamada && pri.pistaLlamada());
@@ -168,7 +189,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   visor.remove();
   r.P10_ok = r.P10_chat && r.P10_chat_txt === 'sale' && r.P10_tapada_espera && r.P10_sale_al_quitar && r.P10_hueco && r.P10_visor_pide && r.P10_visor && r.P10_visor_al_frente && r.P10_una_vez && r.P10_quitar;
 
-  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok;
+  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && r.P11_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRIMEROS ' + JSON.stringify(r));
   if (!ok) logs.filter((l) => /PRIMEROS|INVITE|NOTIF|error/i.test(l)).slice(-30).forEach((l) => console.log(l));

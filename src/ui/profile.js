@@ -27,6 +27,7 @@ import { aparienciaCardHtml, aparienciaWire } from './apariencia.js'; // cola 33
 import { blockMenuLabel, openBlockSheet, blockedListHtml, paintBlockedList } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { blockedIds } from './bloqueo.js';
 import { welcomeGuide } from './welcome_guide.js';
+import { nameGate, displayNameLocked } from './display_name.js'; // 05-12: sin nombre elegido, se pone aquí (una vez)
 import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
 // 3218: la ruedita de Ajustes, la de la muestra aprobada por el dueño (SVG de línea, sin colores propios: toma el trazo del botón
@@ -87,7 +88,17 @@ function _openProfileSheet() {
   // #dueño 06-11: cómo te ven tus contactos — el NOMBRE FIJO que elegiste al instalar (bi.localDeviceName, ya pisado por
   // display_name.js). Es el MISMO en todos lados (lista, ficha, al agregar por ID, al compartir) y NO se puede cambiar.
   var myName = String(bi.localDeviceName || '').trim();
-  sheet.querySelector('#nexo-profile-seen').textContent = myName ? t('prof_seen_pre', 'Tus contactos te ven como «') + myName + t('prof_seen_post', '» (no se puede cambiar)') : '';
+  var seenEl = sheet.querySelector('#nexo-profile-seen');
+  var paintSeen = function() {
+    myName = String(bi.localDeviceName || '').trim();
+    if (displayNameLocked()) { seenEl.textContent = myName ? t('prof_seen_pre', 'Tus contactos te ven como «') + myName + t('prof_seen_post', '» (no se puede cambiar)') : ''; return; }
+    // 05-12 (bienvenida ≤ 40 s: identidad automática): sin nombre elegido, lo ven con el del teléfono; aquí se pone el suyo (una vez, fijo)
+    seenEl.textContent = myName ? t('prof_seen_auto', 'Tus contactos te ven como «{name}» (el nombre de tu teléfono).').replace(/\{name\}/g, function() { return myName; }) + ' ' : '';
+    var b = document.createElement('button'); b.id = 'nexo-name-set'; b.className = 'nx-link'; b.textContent = t('prof_name_set', 'Ponerte tu nombre');
+    b.onclick = function() { nameGate(bi, { onDone: function() { paintSeen(); try { paintMine(); } catch (e) {} } }); };
+    seenEl.appendChild(b);
+  };
+  paintSeen();
   // Ronda 2765: foto de perfil (avatar.js): tocar el círculo o "Cambiar foto"
   var avEl = sheet.querySelector('#nexo-profile-av'), clr = sheet.querySelector('#nexo-av-clear');
   var paintMine = function() { _paintMyCircle(avEl, 'nx-av', myName, bi.localNexoId); clr.style.display = myAvatar() ? '' : 'none'; };

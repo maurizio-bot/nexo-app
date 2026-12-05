@@ -332,6 +332,10 @@ const R1 = (x) => Math.round(x);
   const B = phB.page;
   await B.evaluate(pageHelpers);
   const antes = await B.evaluate(() => (document.getElementById('nexo-hdr-name') || {}).textContent || null);
+  // 05-12 (bienvenida ≤ 40 s): el nombre ya no se pide al arrancar; se elige desde Perfil («Ponerte tu nombre»), la misma pantalla
+  await (async () => { for (let i = 0; i < 80; i++) { if (await B.evaluate(() => !!(window.NEXO && window.NEXO.initialized && window.bleInterface && window.NEXO_nameGate))) return; await sleep(100); } })();
+  await sleep(4500); // tras el arranque (la cadena de la bienvenida corre a los 4 s)
+  await B.evaluate(() => window.NEXO_nameGate(window.bleInterface));
   const gate = await (async () => { for (let i = 0; i < 80; i++) { if (await B.evaluate(() => !!document.getElementById('nexo-name-input'))) return true; await sleep(100); } return false; })();
   const LARGO = 'Maximiliano Alejandro de la Fuente';
   await B.evaluate((n) => { const i = document.getElementById('nexo-name-input'); if (!i) return; i.value = n; i.dispatchEvent(new Event('input', { bubbles: true })); }, LARGO);

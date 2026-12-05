@@ -69,10 +69,12 @@ export function autoDiagEnabled() { var v = _lsGet(KEY_ON); if (v === '1') retur
 /** ¿Falta contestar la pregunta única? (solo con NEXO_DIAG_DEFAULT = 'ask' y sin elección previa) */
 export function autoDiagNeedsAsk() { return _defaultAsk() && _lsGet(KEY_ON) == null; }
 /** Muestra la pregunta única (una vez). Devuelve true si la mostró. */
-// DECISIÓN 1 (01-12): es un paso de la BIENVENIDA, justo tras «¿Cómo te llamas?» (main_chats.js); onDone sigue con lo demás al contestar.
+// DECISIÓN 1 (01-12): onDone sigue con lo demás al contestar. 05-12 (bienvenida ≤ 40 s, ESTANDAR §1.9 l): ya no se pregunta en el arranque
+// de una instalación nueva, sino después del primer chat (primeros.js `nexbeat_bienvenida`: la fecha de la portada, '0' al terminar).
+function _bienvenidaEnCurso() { var v = Number(_lsGet('nexbeat_bienvenida') || 0); return v > 0 && Date.now() - v < 3 * 86400000; }
 export function autoDiagAskOnce(onDone) {
   try {
-    if (!autoDiagNeedsAsk() || document.getElementById('nexo-diag-ask')) return false;
+    if (!autoDiagNeedsAsk() || _bienvenidaEnCurso() || document.getElementById('nexo-diag-ask')) return false;
     var ov = document.createElement('div'); ov.id = 'nexo-diag-ask';
     ov.className = 'nx-ask'; // B-EST (26-11): el aviso común (nexo_theme.css): tarjeta, título, texto y dos botones parejos
     var box = document.createElement('div');
