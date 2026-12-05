@@ -34,6 +34,11 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
      `src/ui/i18n/` (mismas claves que `es`), en `LANGS`/`LANG_NAMES`/`TABLES` de `i18n.js`, `i18n_audit --strict`, bloque de NOVEDADES por
      idioma si aplica y la ficha de Play (privado `PLAY_FICHA/FICHA.md`, línea «Disponible en…»). Aviso al dueño: revisión de un nativo
      antes de publicar. Mucho texto (~85 KB por idioma): repartir en agentes por idioma.
+  **ORDEN para las 2:00 (dueño 05-12 tarde):** (a) idiomas PRIMERO, en agentes por idioma; (b) aviso BT (1); (c) **revisión del COBRO
+  (ya urgente)**: leer en el privado `negocio/PAGOS_PROPUESTA.md`, `EMPRESAS_*`, `PLAN_NEGOCIO.md` y dejar propuesta lista para que el
+  dueño decida; (d) **cómo impedir que una empresa use la versión gratuita como usuario normal** (que no nos «brinquen» el cobro):
+  señales medibles (nº de contactos/grupos, uso en horario laboral desde la misma red, dominio de correo, cuentas ligadas) y el límite
+  que obliga a pasar al plan empresa — propuesta, no código, hasta que el dueño apruebe. Correos: los revisa el dueño.
 - **05-12 diag. S24 3224 (09:52/09:56, Vivo reinstalado):** su «ble=m» al reconectar valía 2 min y todo iba por internet con el BT entregando en 209 ms → un acuse rápido por el enlace DESPUÉS de su aviso le gana (`calidad_live.okBle`, desde `ble_ack_bt._btRttNote`; `calidad.js` Q16). Va en la APK siguiente.
 - **05-12 LOGO NUEVO: el PULPO (dibujo del dueño, versión 4):** en toda la app (icono adaptativo + monocromo, `mipmap-*`, arranque
   `ic_splash_logo` y `splash.png`, `nexo_logo.png`, `nexo_splash.jpg`, `guia_portada.jpg`, icono de notificación `ic_stat_message`) y en
