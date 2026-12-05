@@ -31,6 +31,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3222 (05-12-2026)
+- Sin contactos aún: invita con un enlace, agrega con su ID, mira quién está cerca o prueba un chat de prueba.
+- Estados: un video que tu teléfono no puede mostrar ya no sale como un reproductor negro; avisa y se publica tal cual.
+
 ### APK 3221 (05-12-2026)
 - Bienvenida más rápida: ya no hay que escribir tu nombre al empezar (lo pones cuando quieras en Perfil).
 - Los permisos se piden cuando hacen falta: los avisos con tu primer contacto y la batería tras tu primer chat.

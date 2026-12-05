@@ -24,7 +24,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
-- **APK 3221 VERDE (05-12 1:16 México, 4d7ae53) = bienvenida ≤ 40 s (abajo).** Va en la siguiente: sin la tarjeta del QR (vuelve «Tengo su
+- **APK 3222 VERDE (05-12 2:50 México, 3e08ec2):** sobre la 3221 (bienvenida ≤ 40 s, abajo): sin la tarjeta del QR (vuelve «Tengo su
   ID»), vídeo HEVC de estados sin reproductor negro (`estadovideo.js` era fallo REAL, no del equipo) y `contactorder.js` (la prueba leía
   antes del redibujado de 300 ms). Las 6 «fallan igual con la base» de traspasos viejos: revisadas, todas verdes.
   **SIGUIENTE TEMA (aprobado por el dueño 05-12, con letrero a los 2–3 s, no 4–5):** chat «Nexbeat» fijo arriba como guía INTERACTIVA
