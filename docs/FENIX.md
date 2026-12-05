@@ -64,6 +64,38 @@ Definición del dueño: `docs/historial/NEXO_CONTEXTO.md`, sección 7. Decisione
 - Pruebas: `tests/sim/fenix.js` (y `--mirror`): segmentos en 2 contactos, nadie los lee, pingeo de segmentos,
   historial recuperado 6 de 6 tras recuperar la cuenta en un teléfono nuevo.
 
+## Fase 3: recuperación rápida (PROPUESTA 05-12, espera el sí del dueño; sin código)
+Caso que faltaba (dueño 05-12): reseteo o reinstalación en el MISMO teléfono, y recuperar con pocos contactos.
+Hoy reinstalar = teléfono nuevo (`allowBackup=false`) y Fénix pide 6 de 10 (o 3 de 4) EN PERSONA. Requisito del
+dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (puede ser una urgencia grave).
+
+1. **Primera pantalla: «Crear cuenta» / «Ya tengo cuenta».** «Ya tengo cuenta» busca solo, en este orden, y usa
+   lo primero que encuentre: (a) copia del teléfono, (b) copia de Google, (c) Fénix. Sin menús.
+2. **Copia en el teléfono (para todos, con o sin Google):** la llave de la cuenta cifrada con contraseña en
+   Documentos/Nexbeat (MediaStore). Sobrevive a desinstalar; a un reseteo no (Android lo borra todo a propósito):
+   para eso, el usuario puede copiarla fuera (SD, PC) y está Fénix. Al reinstalar: contraseña → cuenta, en segundos.
+3. **Copia en Google Block Store** (solo si el teléfono tiene servicios de Google): unos KB con la llave, cifrados
+   de extremo a extremo con el bloqueo de pantalla; Google no la lee. Vuelve al restaurar la cuenta de Google en un
+   teléfono reseteado o nuevo → la cuenta vuelve sin preguntar nada. Confirmar en pruebas que sobrevive a desinstalar.
+4. **Fénix con guardianes que se ajustan a los contactos que hay:**
+
+   | Contactos | Confirman | Además |
+   |---|---|---|
+   | 4 o más | 1 en persona (Bluetooth, obligatorio) + 3 por internet | aviso 24 h |
+   | 3 | 1 en persona + 2 por internet | aviso 24 h |
+   | 2 | 1 en persona + 1 por internet | aviso 48 h |
+   | 1 | ese contacto en persona + PIN de Fénix | aviso 48 h |
+   | 0 | — (solo copia del teléfono o de Google) | — |
+
+   Confirmar = un toque («Sí, es él/ella»). Las piezas se rehacen solas con la regla nueva al cambiar los contactos.
+5. **Rapidez sin perder seguridad: la cuenta se usa YA; el aviso no frena.** Al juntar las confirmaciones la cuenta
+   vuelve al momento (chats, llamadas). Durante el aviso (24/48 h) todos los contactos ven «X recuperó su cuenta en
+   otro teléfono» y el teléfono anterior (si sigue vivo) o cualquier guardián puede tocar «No fue él»: entonces la
+   llave nueva se revoca y los contactos dejan de confiar en ese teléfono.
+6. **Teléfono usado con restos de otra cuenta:** sin su contraseña o su bloqueo de pantalla nadie la abre. «Crear
+   cuenta» la ignora y la reemplaza, preguntando antes: «Había una cuenta en este teléfono; ya no se podrá recuperar
+   desde aquí. ¿Seguir?» (por si es el mismo dueño que se equivocó de botón).
+
 ## Archivos
 - `src/fenix/fenix.js` (en la APK): todo lo anterior. Estado del dueño en `nexo_fenix.json` y sus segmentos de
   mensajes en `nexo_fenix_msgs.json`; lo que se guarda de otros en `nexo_fenix_store.json` (`owners` y `segs`).
