@@ -556,10 +556,12 @@ export var groupAdminMethods = {
     console.log('[GROUP] Voy atrasado (o en otra rama) en ' + gid + ': le pido el estado a ' + nx + (stuck ? ' (atascado)' : ''));
     this.sendText(gid, JSON.stringify({ type: 'nexo_txt', t: '', gs: 1 }), null, null, [nx], null, stuck ? { q: 1, qg: 1 } : { q: 1 });
   },
-  // force: me lo pidió (q): le mando TODO lo que guardo (hasta GS_LOG_KEEP), no solo lo último
+  // force: me lo pidió (q): le mando TODO lo que guardo (hasta GS_LOG_KEEP), no solo lo último. Un pedido se contesta SIEMPRE (como
+  // mucho uno por segundo y persona, contra ráfagas): quien pide ya se frena (60 s por «q» y por «Q» aparte); con 60 s también aquí,
+  // su pedido normal tras uno «atascado» se quedaba sin respuesta un minuto (CI 3227, gruposadmin «B_al_dia»; grupopide.js).
   _pushState(gid, nx, force) {
     var g = this.get(gid);
-    if (!g || !g.s || (!force && !this._throttle('p|' + gid + '|' + nx)) || (force && !this._throttle('P|' + gid + '|' + nx))) return;
+    if (!g || !g.s || (!force && !this._throttle('p|' + gid + '|' + nx)) || (force && !this._throttle('P|' + gid + '|' + nx, 1000))) return;
     console.log('[GROUP] ' + nx + ' va atrasado (o en otra rama) en ' + gid + ': le mando el estado v' + g.s.v);
     var extra = { s: force ? (g.sl || [g.s]).slice() : this._chain(g) }, ph = this.photoOf(gid);
     if (ph) extra.pi = ph;

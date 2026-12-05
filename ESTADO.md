@@ -39,7 +39,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **05-12: APK 3225 (avisos vacíos de grupo, c81ae7f) y 3226 («solo administradores», 9d965e2) VERDES.** El dueño volverá a pedir los
   correos en el grupo con la 3226 instalada.
 - **PENDIENTE (aprobado por el dueño 05-12 ~10:15 México), en sesión nueva tras el reinicio semanal (dom 6-12 2:00 México):**
-  1. ~~Aviso Bluetooth + recomendación~~ **HECHO 05-12 tarde** (va en la APK siguiente a la 3226): `src/ui/bt_aviso.js` (aviso con
+  1. ~~Aviso Bluetooth + recomendación~~ **HECHO 05-12 tarde** (APK 3227 ROJA por `gruposadmin` B_al_dia: quien contesta un pedido del
+     estado de grupo usaba 60 s para «Q» y «q» juntos → el 2.º pedido sin respuesta; `_pushState` force ahora 1 s, `grupopide.js` roja/verde; va en la 3228): `src/ui/bt_aviso.js` (aviso con
      «Activar Bluetooth» → Kotlin `requestEnableBluetooth`, `ACTION_REQUEST_ENABLE`; al encenderse busca sola, 2 min máx.; «Ahora no» no
      busca), recomendación `guia_p4b` en el paso «cerca». Prueba `tests/sim/btaviso.js` (roja con la 3226, verde) + `guia.js` G7.
   2. **Idiomas nuevos, TODOS de una vez** (dueño): alemán, indonesio, hindi, ucraniano, ruso, turco, vietnamita, tailandés, filipino, árabe
