@@ -78,13 +78,21 @@ function _compose() {
   vidPrev.addEventListener('loadedmetadata', function() {
     var inf = vidPrev._nxInfo; if (!inf || inf.ok) return; inf.ok = 1;
     var du = vidPrev.duration;
+    // 05-12: un video cuya IMAGEN este teléfono no sabe leer (p. ej. HEVC sin decodificador) abre igual por el audio, sin error y con
+    // 0×0: quedaba un reproductor negro. Se trata como el que no abre: portada con el aviso, y se publica tal cual.
+    if (!vidPrev.videoWidth && !vidPrev.videoHeight) { _sinPrevia('imagen 0x0: el teléfono no lee la imagen de este video (' + inf.desc + ')'); return; }
     console.log('[VIDEO] Estado: video elegido (' + inf.desc + ', ' + (isFinite(du) && du > 0 ? Math.round(du * 10) / 10 + ' s' : 'duración desconocida') + ', ' + vidPrev.videoWidth + 'x' + vidPrev.videoHeight + '): se ve');
   });
   vidPrev.addEventListener('error', function() {
     var inf = vidPrev._nxInfo;
     if (!inf || !picked.vid || !vidPrev._nxUrl || vidPrev.getAttribute('src') !== vidPrev._nxUrl) return;
     var er = vidPrev.error;
-    console.warn('[VIDEO] Estado: este teléfono no puede abrir el video elegido (' + inf.desc + ', duración desconocida, código ' + (er && er.code) + (er && er.message ? ': ' + er.message : '') + '): se publica tal cual, sin vista previa');
+    _sinPrevia('código ' + (er && er.code) + (er && er.message ? ': ' + er.message : ''));
+  });
+  function _sinPrevia(porque) {
+    var inf = vidPrev._nxInfo || {};
+    console.warn('[VIDEO] Estado: este teléfono no puede abrir el video elegido (' + inf.desc + ', duración desconocida, ' + porque + '): se publica tal cual, sin vista previa');
+    try { vidPrev.pause(); } catch (e) {}
     vidPrev.style.display = 'none';
     vidCover.innerHTML = '';
     var ic = document.createElement('div'); ic.style.cssText = 'font-size:40px;line-height:1;'; ic.textContent = '🎥';
@@ -94,7 +102,7 @@ function _compose() {
     nt.textContent = t('est_vid_no_preview', 'Tu teléfono no puede mostrar este video aquí, pero se publicará tal cual.');
     vidCover.appendChild(ic); vidCover.appendChild(nm); vidCover.appendChild(nt);
     vidCover.style.display = 'flex';
-  });
+  }
   var ta = document.createElement('textarea');
   ta.id = 'estado-input';
   ta.maxLength = MAX_LEN;
