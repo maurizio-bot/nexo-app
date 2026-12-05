@@ -2,7 +2,7 @@
 // «…1234»); cada uno es «contacto-A»/«grupo-A» con el mismo alias en todo el texto; solo queda MI ID. A1 IDs, A2 colas, A3 nombres
 // (palabra entera, sin tocar palabras que los contienen), A4 grupos, A5 un ID que no es contacto también se tapa, A6 mi ID queda,
 // A7 el diagnóstico de verdad (líneas de diag_state con «…1234 (Nombre)») no deja nada, A8 lo conectado: autodiag lo aplica solo en
-// la tienda y la pregunta es un paso de la bienvenida tras el nombre.
+// la tienda y la pregunta sigue en la cadena del arranque (05-12: salvo durante la bienvenida, que la deja para después del 1.er chat).
 // Uso: node diaganon.js [dir_build]
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -31,7 +31,7 @@ const { importSrc, buildDir } = require('./srcmod');
   if (!['A1_ids', 'A2_colas', 'A3_nombres', 'A4_grupos', 'A5_no_contacto', 'A6_mi_id', 'A_mismo_alias'].every((k) => r[k])) r.salida = out;
   const ad = fs.readFileSync(path.join(buildDir, 'src/ui/autodiag.js'), 'utf8'), mc = fs.readFileSync(path.join(buildDir, 'src/main_chats.js'), 'utf8');
   r.A8_conectado = /if \(!_defaultAsk\(\)\) return x;/.test(ad) && /_salida\(_compose\(kind, info\)\)/.test(ad) && /info: infoOut/.test(ad) &&
-    /_salida\('NEXO RESUMEN DIARIO/.test(ad) && /if \(!autoDiagAskOnce\(sigue\)\) sigue\(\);/.test(mc);
+    /_salida\('NEXO RESUMEN DIARIO/.test(ad) && /if \(bienvenidaEnCurso\(\) \|\| !autoDiagAskOnce\(sigue\)\) sigue\(\);/.test(mc);
   r.resultado = Object.keys(r).filter((k) => /^A\d|^A_/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('DIAGANON ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
