@@ -535,4 +535,7 @@ export default {
   pri_cerca_n: "{n} persone con Nexbeat vicino a te",
   pri_cerca_add: "Aggiungi",
   pri_cerca_busca: "Sto cercando intorno a te… Appena c’è qualcuno con Nexbeat lo vedrai qui, anche senza internet.",
+  name_gate_antes: "Prima di parlare con qualcuno, metti il tuo nome: così sa chi sei.",
+  name_gate_invitar: "Prima di invitare, metti il tuo nome: così sa chi gli scrive.",
+  name_gate_aceptar: "Prima di parlare con {name}, metti il tuo nome: così sa che sei tu.",
 };

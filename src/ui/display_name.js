@@ -108,7 +108,7 @@ export function nameGate(bi, opts) {
   var box = document.createElement('div'); box.className = 'nm-in'; overlay.appendChild(box);
   var icon = document.createElement('div'); icon.className = 'nm-icon'; icon.textContent = '🪪';
   var title = document.createElement('div'); title.className = 'nm-title'; title.textContent = t('name_gate_title', '¿Cómo te llamas?');
-  var body = document.createElement('div'); body.className = 'nm-body'; body.textContent = t('name_gate_body', 'Este es el nombre con el que te van a ver tus contactos en Nexbeat.');
+  var body = document.createElement('div'); body.className = 'nm-body'; body.textContent = opts.motivo || t('name_gate_body', 'Este es el nombre con el que te van a ver tus contactos en Nexbeat.');
   var input = document.createElement('input'); input.className = 'nm-input'; input.id = 'nexo-name-input';
   input.type = 'text'; input.maxLength = NAME_MAX; input.autocomplete = 'off'; input.autocapitalize = 'words'; input.spellcheck = false;
   input.placeholder = t('name_gate_ph', 'Tu nombre');
@@ -119,6 +119,13 @@ export function nameGate(bi, opts) {
   var primary = document.createElement('button'); primary.className = 'nm-primary'; primary.id = 'nexo-name-ok';
   primary.textContent = t('name_gate_ok', 'Confirmar mi nombre');
   box.append(icon, title, body, input, warn, primary);
+  // 05-12 (seguro del dueño): pedido ANTES de invitar o aceptar se puede dejar para luego, pero entonces no se hace lo que pidió
+  if (typeof opts.onCancel === 'function') {
+    var later = document.createElement('button'); later.id = 'nexo-name-later'; later.textContent = t('pri_ahora_no', 'Ahora no');
+    later.style.cssText = 'display:block;width:100%;margin-top:10px;padding:11px;border:none;background:transparent;color:var(--nx-muted,#aab);font-size:14px;cursor:pointer;font-family:inherit;';
+    later.onclick = function () { if (overlay.parentNode) overlay.parentNode.removeChild(overlay); try { opts.onCancel(); } catch (e) {} };
+    box.appendChild(later);
+  }
 
   function refresh() {
     var live = _stripName(input.value);
@@ -141,6 +148,21 @@ export function nameGate(bi, opts) {
   try { input.focus(); } catch (e) {}
 }
 
+/**
+ * SEGURO DEL NOMBRE (dueño 05-12: «antes de enviar una invitación o antes de aceptar una invitación debe aparecer el aviso de poner tu
+ * nombre… no quiero que se pueda interactuar sin poner un nombre»). La bienvenida ya no lo pide al arrancar (≤ 40 s, §1.9 l), pero
+ * nadie recibe nada de ti (invitación, solicitud, aceptar) mientras no lo hayas puesto. Resuelve true si ya está (o se acaba de poner)
+ * y false si dijo «Ahora no» (entonces no se hace la acción).
+ */
+export function conNombre(bi, motivo) {
+  if (displayNameLocked() || typeof document === 'undefined') return Promise.resolve(true);
+  return new Promise(function (resolve) {
+    if (document.getElementById('nexo-name-overlay')) { resolve(false); return; }
+    console.log('[NOMBRE] Seguro: falta el nombre antes de hablar con alguien');
+    nameGate(bi || (window.bleInterface || null), { motivo: motivo || t('name_gate_antes', 'Antes de hablar con alguien, pon tu nombre: así sabe quién eres.'), onDone: function () { resolve(true); }, onCancel: function () { resolve(false); } });
+  });
+}
+
 // UMD / global, como el resto de módulos de UI (y ganchos para el simulador)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { nameGate: nameGate, nameGateNeeded: nameGateNeeded, loadDisplayName: loadDisplayName, applyDisplayName: applyDisplayName, setDisplayNameOnce: setDisplayNameOnce, myDisplayName: myDisplayName, displayNameLocked: displayNameLocked };
@@ -150,5 +172,6 @@ if (typeof module !== 'undefined' && module.exports) {
     window.__nexoNameGateNeeded = nameGateNeeded;
     window.NEXO_myDisplayName = myDisplayName;
     window.NEXO_displayNameLocked = displayNameLocked;
+    window.NEXO_conNombre = conNombre;
   } catch (e) {}
 }

@@ -9,6 +9,7 @@
  * Perillas de prueba: window.NEXO_INVITE_BASE (otra dirección https), window.NEXO_INVITE_NOW (reloj).
  */
 import { guiaAviso } from './guia_chat.js';
+import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { t } from './i18n.js';
 
 export var INVITE_BASE = 'https://maurizio-bot.github.io/nexo-app/i';
@@ -79,6 +80,14 @@ export function inviteCodeOk(code) { return CODE_RE.test(String(code || '')); }
 
 /** Compartir una invitación nueva por WhatsApp / TikTok / el menú del teléfono. Devuelve una promesa con el camino ('copiado' si solo se pudo copiar). */
 export function shareInvite(target, myId, myName) {
+  // 05-12 (dueño): seguro del nombre: sin nombre no sale ninguna invitación («Ahora no» → no se comparte nada, resuelve null)
+  return conNombre(null, t('name_gate_invitar', 'Antes de invitar, pon tu nombre: así sabe quién le escribe.')).then(function(ok) {
+    if (!ok) return null;
+    var bi = (typeof window !== 'undefined') && window.bleInterface;
+    return _shareInvite(target, myId, (bi && bi.localDeviceName) || myName);
+  });
+}
+function _shareInvite(target, myId, myName) {
   var inv = createInvite(myId, myName);
   if (!inv) return Promise.reject(new Error(t('invite_share_fail', 'No se pudo compartir la invitación')));
   var pl = (typeof window !== 'undefined') && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;

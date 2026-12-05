@@ -14,6 +14,8 @@
 //      y «Eres de los primeros»; ni avisos ni la pregunta del diagnóstico (versión que pregunta) antes del primer chat.
 //  P11 (05-12) el chat de prueba pasó a ser la guía interactiva: la fila «Nexbeat» arriba abre el chat de la guía, que responde (✓ → ✓✓)
 //      sin mandar nada por ningún camino (el recorrido entero, en guia.js).
+//  P12 (dueño 05-12, seguro del nombre) sin nombre puesto no se habla con nadie: «Hablar con Ana» y «Invitar con un enlace» piden antes
+//      el nombre («Ahora no» → no se conecta ni se comparte nada).
 //  P8  en el aviso de cifrado del chat no salen palabras técnicas («clave de cifrado», «poscuántica»).
 // Contraprueba: en la 3179 sale la guía de 10 pantallas, el nombre viene prellenado y la invitación pide 3 aceptaciones (P1–P3 fallan).
 // Uso: node primeros.js <dir_build>
@@ -98,6 +100,12 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P5_aun_no = !nL.notifPermAsked && !$(L, 'nx-pri-ask');
   r.P3_boton = txt(L, 'nx-espera-ok');
   toques.push(r.P3_boton); click(L, $(L, 'nx-espera-ok'));
+  // P12 (dueño 05-12, seguro del nombre): antes de aceptar la invitación, su nombre; sin él no se conecta
+  r.P12_nombre_al_aceptar = await waitFor(() => /Antes de hablar con Ana/.test(txt(L, 'nexo-name-overlay')), 4000);
+  await sleep(600);
+  r.P12_sin_nombre_no_conecta = !A.bi.pendingRequests().length && !hasContact(A, L.bi.localNexoId.toLowerCase());
+  const nin = $(L, 'nexo-name-input'); if (nin) { nin.value = 'Luis'; nin.dispatchEvent(new L.win.Event('input', { bubbles: true })); }
+  toques.push('Confirmar mi nombre'); click(L, $(L, 'nexo-name-ok'));
   r.P3_conectados = await waitFor(() => hasContact(A, L.bi.localNexoId.toLowerCase()) && hasContact(L, idA), 40000);
   r.P3_espera_txt = txt(L, 'nx-espera').slice(0, 160); r.P3_bandejaA = A.bi.pendingRequests().map((x) => x.id + (x.inv ? '+inv' : ''));
   r.P3_sin_bandeja = !A.bi.pendingRequests().length && !L.bi.pendingRequests().length;
@@ -105,10 +113,10 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P10_chat_txt = (await waitFor(() => /responder/.test(txt(L, 'nx-pista')), 6000)) ? 'sale' : 'no';
   r.P3_saludo = await waitFor(() => /Ya estoy en Nexbeat/.test(($(L, 'message-input') || {}).value || ''), 5000);
   r.P3_toques = toques.length;
-  r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 2;
+  r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
 
   // P4: a Ana le sale «Luis ya está en Nexbeat»
-  r.P4_aviso = await waitFor(() => /🎉 L ya está en Nexbeat/.test(txt(A, 'nx-pri-toast')), 5000);
+  r.P4_aviso = await waitFor(() => /🎉 (L|Luis) ya está en Nexbeat/.test(txt(A, 'nx-pri-toast')), 5000);
 
   // P5: avisos con el primer contacto (antes de mandar nada)
   r.P5_tarjeta = await waitFor(() => /¿Te aviso cuando Ana te escriba\?/.test(txt(L, 'nx-pri-ask')), 6000);
@@ -139,6 +147,13 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P7_sin_nombre = !$(M, 'nexo-name-overlay');
   r.P7_sin_diag_ni_avisos = !$(M, 'nexo-diag-ask') && !nM.notifPermAsked && !$(M, 'nx-pri-ask');
   r.P7_ok = r.P7_tarjetas && r.P7_pionero && r.P7_cerca_positivo && r.P7_sin_guia_larga && r.P7_sin_nombre && r.P7_sin_diag_ni_avisos;
+  // P12: invitar sin nombre → primero el nombre; «Ahora no» → no se comparte nada
+  click(M, $(M, 'nx-pri-link'));
+  r.P12_nombre_al_invitar = await waitFor(() => /Antes de invitar/.test(txt(M, 'nexo-name-overlay')), 3000);
+  click(M, $(M, 'nexo-name-later'));
+  await sleep(300);
+  r.P12_ahora_no = !$(M, 'nexo-name-overlay') && !logs.some((l) => /^\[M\].*\[INVITE\] invitación nueva/.test(l));
+  r.P12_ok = r.P12_nombre_al_aceptar && r.P12_sin_nombre_no_conecta && r.P12_nombre_al_invitar && r.P12_ahora_no;
   // P11: el chat de prueba
   const sentAntes = nM.sent ? nM.sent.length : 0;
   click(M, $(M, 'nx-guia-fila'));
@@ -182,7 +197,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   visor.remove();
   r.P10_ok = r.P10_chat && r.P10_chat_txt === 'sale' && r.P10_tapada_espera && r.P10_sale_al_quitar && r.P10_hueco && r.P10_visor_pide && r.P10_visor && r.P10_visor_al_frente && r.P10_una_vez && r.P10_quitar;
 
-  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && r.P11_ok;
+  const ok = r.enlace_con_nombre && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_aviso && r.P5_ok && r.P6_ok && r.P7_ok && r.P8_ok && r.P9_ok && r.P10_ok && r.P11_ok && r.P12_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRIMEROS ' + JSON.stringify(r));
   if (!ok) logs.filter((l) => /PRIMEROS|INVITE|NOTIF|error/i.test(l)).slice(-30).forEach((l) => console.log(l));

@@ -18,7 +18,7 @@
  */
 import { t } from './i18n.js';
 import { shareInvite } from './invite.js';
-import { displayNameLocked } from './display_name.js';
+import { displayNameLocked, conNombre } from './display_name.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { pistasChat } from './pistas.js';
 import { guiaEmpieza, guiaAbrir, guiaAviso } from './guia_chat.js'; // dueño 05-12: la guía interactiva (chat «Nexbeat» fijo arriba)
@@ -220,7 +220,9 @@ function _showEspera() {
     _openChat(inv.id).then(function() { setTimeout(saludoSugerido, 350); });
   }
   later.onclick = close;
-  go.onclick = function() {
+  // 05-12 (dueño, seguro del nombre): antes de aceptar la invitación, su nombre («Ahora no» → no se conecta todavía)
+  go.onclick = function() { conNombre(bi, t('name_gate_aceptar', 'Antes de hablar con {name}, pon tu nombre: así sabe que eres tú.').replace(/\{name\}/g, put)).then(function(ok) { if (ok) conectar(); }); };
+  var conectar = function() {
     if (!bi || typeof bi.addByNexoId !== 'function') { sub.textContent = t('pri_espera_err', 'No se pudo conectar ahora. Inténtalo desde «Agregar contactos».'); return; }
     go.disabled = true; later.style.display = 'none';
     sub.textContent = t('pri_conectando', 'Conectando con {name}…').replace(/\{name\}/g, put);
@@ -313,7 +315,7 @@ function _cercaVivo(el, box) {
         var row = _el('div', 'nx-pri-near-row'); row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;background:var(--nx-surface,#16172a);border:1px solid var(--nx-line,#2a2b40);';
         var n = _el('span', '', nm); n.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;';
         var add = _el('button', 'nx-pri-near-add', t('pri_cerca_add', 'Agregar')); add.style.cssText = 'border:none;border-radius:12px;padding:8px 14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7);font-family:inherit;cursor:pointer;';
-        add.onclick = function() { guiaAviso('cerca'); try { if (typeof bi._addNewDevice === 'function') bi._addNewDevice(f.id); } catch (e) {} };
+        add.onclick = function() { guiaAviso('cerca'); conNombre(bi).then(function(ok) { if (ok && typeof bi._addNewDevice === 'function') bi._addNewDevice(f.id); }).catch(function() {}); }; // 05-12: seguro del nombre
         row.append(n, add); box.appendChild(row);
       });
     } else if (s) {

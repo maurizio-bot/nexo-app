@@ -3,6 +3,7 @@
  * sin cambios): panel, botones de visibilidad y búsqueda, lista de chats, franja de en línea, menú de cada contacto,
  * barra de teléfonos nuevos, insignia y estado.
  */
+import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { t } from './i18n.js'; // #132 idioma
@@ -280,7 +281,7 @@ export const BLE_UI_METHODS = {
     var self = this;
     this.elements.overlay.addEventListener('click', function() { self.togglePanel(); });
     this.elements.scanBtn.addEventListener('click', function() { guiaAviso('cerca'); self.toggleScan(); }); // ya sabe buscar cerca: la guía se salta ese paso
-    this.elements.addBtn.addEventListener('click', function() { self._addNewDevice(); });
+    this.elements.addBtn.addEventListener('click', function() { conNombre(self).then(function(ok) { if (ok) self._addNewDevice(); }); }); // 05-12: seguro del nombre
     // Ronda 2779 (pedido del dueño): agregar por NEXO ID a alguien que está lejos (solicitud por internet) + bandeja
     var addIdBtn = document.getElementById('ble-addid-btn'), addIdInput = document.getElementById('ble-addid-input'), addNote = document.getElementById('ble-addid-note');
     var doAddId = function() {
@@ -292,10 +293,10 @@ export const BLE_UI_METHODS = {
       if (inv) { v = inv.id.toUpperCase(); code = inv.code; }
       if (addNote) { addNote.style.color = ''; addNote.textContent = t('add_sending', 'Enviando solicitud…'); }
       if (typeof self.addByNexoId !== 'function') { if (addNote) addNote.textContent = t('add_unsupported', 'Esta versión no lo permite.'); return; }
-      self.addByNexoId(v, code).then(function() {
+      conNombre(self).then(function(ok) { if (!ok) { if (addNote) addNote.textContent = ''; return Promise.reject(null); } return self.addByNexoId(v, code); }).then(function() {
         addIdInput.value = '';
         if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('ble_req_sent', 'Solicitud enviada a {id}. Aparecerás cuando la acepte.').replace(/\{id\}/g, v); }
-      }).catch(function(e) { if (addNote) { addNote.style.color = '#ff8a80'; addNote.textContent = (e && e.message) || t('ble_req_fail', 'No se pudo enviar la solicitud.'); } });
+      }).catch(function(e) { if (e === null) return; if (addNote) { addNote.style.color = '#ff8a80'; addNote.textContent = (e && e.message) || t('ble_req_fail', 'No se pudo enviar la solicitud.'); } });
     };
     // 3129: invitar por WhatsApp / TikTok / el menú del teléfono (una invitación nueva por toque: código de un uso, 7 días)
     ['whatsapp', 'tiktok', 'more'].forEach(function(k) {
@@ -942,7 +943,7 @@ export const BLE_UI_METHODS = {
       addBtn.className = 'ble-btn-add-small';
       addBtn.addEventListener('click', function(e) {
         e.stopPropagation();
-        self._addNewDevice(deviceId);
+        conNombre(self).then(function(ok) { if (ok) self._addNewDevice(deviceId); }); // 05-12: seguro del nombre
       });
       // 3140: el círculo de color (un <div>, sin <span>: el nombre sigue siendo el PRIMER <span> de la fila)
       row.appendChild(personAvatar(device.deviceUUID || deviceId, displayName));

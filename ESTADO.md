@@ -27,6 +27,9 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **APK 3221 VERDE (05-12 1:16 México, 4d7ae53) = bienvenida ≤ 40 s (abajo).** Va en la siguiente: sin la tarjeta del QR (vuelve «Tengo su
   ID»), vídeo HEVC de estados sin reproductor negro (`estadovideo.js` era fallo REAL, no del equipo) y `contactorder.js` (la prueba leía
   antes del redibujado de 300 ms). Las 6 «fallan igual con la base» de traspasos viejos: revisadas, todas verdes.
+- **05-12 SEGURO DEL NOMBRE (dueño, tras instalar la 3221):** sin nombre fijado no se habla con nadie: invitar (`shareInvite`), aceptar la
+  invitación («Hablar con…»), aceptar solicitudes e invitaciones de grupo, mandar solicitud por ID, «+» de cercanos y «Agregar» de un
+  miembro piden antes el nombre (`conNombre` en `display_name.js`; «Ahora no» → no se hace). Prueba: `primeros.js` P12.
 - **05-12 GUÍA INTERACTIVA (aprobada por el dueño, letrero a los 2–3 s), va en la APK siguiente a la 3222:** chat «Nexbeat» fijo arriba
   (`src/ui/guia_chat.js`, solo instalaciones que pasaron por la portada): escribir → ✓✓, dos toques = ❤️, nota de voz (mantener 🎤,
   simulada y dicho así), cerca, invitar; letrero animado a los 2,5 s quieto; salta lo que el usuario ya hizo DE VERDAD (`nexo:guia`

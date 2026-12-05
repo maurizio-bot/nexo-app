@@ -5,6 +5,7 @@
  * PORQUÉ: antes tocar a un miembro abría su chat directo (o solo «Agregar»); la tarjeta deja elegir sin salir del grupo.
  * Vive encima de todo (también de «Información», que es una pantalla completa); atrás o tocar fuera la cierra.
  */
+import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { t } from './i18n.js';
 import { _normId } from './chat_format.js';
 import { personAvatar } from './person_avatar.js';
@@ -70,7 +71,7 @@ export function openMemberCard(nx, name) {
     add.addEventListener('click', function(e) {
       e.stopPropagation(); close();
       var bi = _bi(); if (!bi || typeof bi.addByNexoId !== 'function') return;
-      Promise.resolve(bi.addByNexoId(nx)).then(function() { _toast(t('grp_req_sent', 'Solicitud enviada')); }, function(err) { _toast((err && err.message) || 'Error'); });
+      conNombre(bi).then(function(ok) { if (!ok) return; Promise.resolve(bi.addByNexoId(nx)).then(function() { _toast(t('grp_req_sent', 'Solicitud enviada')); }, function(err) { _toast((err && err.message) || 'Error'); }); }); // 05-12: seguro del nombre
     });
     sheet.appendChild(add);
   }

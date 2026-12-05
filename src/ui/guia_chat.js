@@ -243,7 +243,7 @@ function _cerca() {
 }
 function _invitar() {
   var g = _g, bi = _bi();
-  shareInvite('more', bi && bi.localNexoId, bi && bi.localDeviceName).then(function() { marcarPaso('invitar'); if (_g === g) _siguiente(); }).catch(function() {});
+  shareInvite('more', bi && bi.localNexoId, bi && bi.localDeviceName).then(function(via) { if (!via) return; marcarPaso('invitar'); if (_g === g) _siguiente(); }).catch(function() {}); // sin nombre y «Ahora no»: null
 }
 
 function _micEventos(send) {

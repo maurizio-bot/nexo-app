@@ -8,6 +8,7 @@
  *  - Rechazar la quita y ya. Más de 3: «Ver todas (N)» abre «Solicitudes para ti».
  * La fila (requestRow) es la misma en la lista y en el panel «Agregar» (sacada de ble_ui.js: tope de 1000 líneas).
  */
+import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js';
 import { t } from './i18n.js';
 import { personAvatar } from './person_avatar.js';
@@ -95,7 +96,7 @@ export function requestRow(self, req) {
   ok.addEventListener('click', function(e) {
     if (e && e.stopPropagation) e.stopPropagation();
     ok.disabled = no.disabled = true;
-    self.acceptRequest(req.id).then(function() {
+    conNombre(self).then(function(conN) { if (!conN) { ok.disabled = no.disabled = false; return Promise.reject(null); } return self.acceptRequest(req.id); }).then(function() { // 05-12: seguro del nombre
       haptic('confirm'); self.renderRequests(); self.renderContactsList();
       openAfterAccept(self, String(req.id || '').toLowerCase(), req.name || '', !req.msg); // «te escribió»: se abre con su mensaje
     }).catch(function() { ok.disabled = no.disabled = false; });

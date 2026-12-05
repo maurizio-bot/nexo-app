@@ -535,4 +535,7 @@ export default {
   pri_cerca_n: "{n} people with Nexbeat near you",
   pri_cerca_add: "Add",
   pri_cerca_busca: "Searching around you… As soon as someone with Nexbeat is near, you’ll see them here, even with no internet.",
+  name_gate_antes: "Before talking to anyone, add your name so they know who you are.",
+  name_gate_invitar: "Before inviting, add your name so they know who’s writing.",
+  name_gate_aceptar: "Before talking to {name}, add your name so they know it’s you.",
 };
