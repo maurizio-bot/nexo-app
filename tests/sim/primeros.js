@@ -43,7 +43,7 @@ function boot(name, native, seed) {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
-      win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
+      win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; win.NEXO_SIM_NOMBRE_MANUAL = true; installWebCrypto(win);
       win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       win.navigator.mediaDevices = { getUserMedia: () => Promise.reject(new Error('sin micrófono')) };
       if (seed && seed.__diagAsk) win.NEXO_DIAG_DEFAULT = 'ask'; // la versión que pregunta lo del diagnóstico (tienda / probadores)

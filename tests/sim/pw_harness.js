@@ -37,6 +37,8 @@ async function bootPhone(browser, name, native, dist, opts = {}) {
   // prueba no fija sus relés (los del simulador), ninguno. Con opts.realRelays se deja el comportamiento de la app (no lo usa nadie).
   if (!opts.realRelays) await page.addInitScript(() => { if (!('NEXO_NET_RELAYS' in window)) window.NEXO_NET_RELAYS = []; });
   await page.addInitScript(() => { if (!('NEXO_FILE_REVIEW' in window)) window.NEXO_FILE_REVIEW = !!window.__fileReview; }); // 3242
+  // 05-12 (seguro del nombre): como en native_mock.simNombreAuto, el «usuario» pone su nombre al momento (opts.nombreManual: no)
+  if (!opts.nombreManual) await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { new MutationObserver(() => { const l = document.getElementById('nexo-name-later'), i = document.getElementById('nexo-name-input'), o = document.getElementById('nexo-name-ok'); if (!l || !i || !o) return; i.value = String((window.bleInterface && window.bleInterface.localDeviceName) || '').replace(/[^A-Za-zÀ-ÿ' -]/g, '').trim() || 'Prueba'; i.dispatchEvent(new Event('input', { bubbles: true })); setTimeout(() => o.click(), 0); }).observe(document.body, { childList: true }); }); });
   // dueño 24-11: entrar a un grupo es una invitación; en estas pruebas el usuario la acepta al momento (opts.keepInvites: no)
   if (!opts.keepInvites) await page.addInitScript(() => { window.addEventListener('nexo:groups:invite', (e) => setTimeout(() => { try { window.bleInterface.groups.acceptInvite(e.detail.id); } catch (x) {} }, 50)); });
   // opts.seedName: nombre ya elegido (salta la pantalla «¿cómo te llamas?»); opts.lang: idioma de la interfaz

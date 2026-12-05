@@ -98,6 +98,24 @@ function pickFile(p, name, b) {
   r.V1_llega_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.attachmentType && !m._own && (m.attachmentMeta || {}).name === 'uno.bin'), 120000);
   r.V1_A_anota = await waitFor(() => has('A', /\[VELOCIDAD\] Bluetooth enviado: [\d,]+ KB en [\d,]+ s = [\d,]+ KB\/s/), 20000) !== null;
   r.V1_B_anota = has('B', /\[VELOCIDAD\] Bluetooth recibido: [\d,]+ KB/);
+  // V6 (diag. resumen diario 04-12 del dueño, build 3220: «archivos por Bluetooth: enviados 1, media 1816 KB/s», imposible por Bluetooth):
+  // si el otro YA tenía el archivo (llegó por otro camino o un reenvío), contesta «completo» al primer trozo y el envío se anotaba como si los
+  // 200 KB hubieran viajado en un instante. Ahora solo se anota lo que de verdad viajó: un reenvío de algo que el otro ya tiene no se anota.
+  {
+    const mine = (await A.win.vaultLoadMessages(idB)).find((m) => m._own && m.attachmentType && (m.attachmentMeta || {}).name === 'uno.bin');
+    const mid = mine && (mine.msgId || mine.messageId);
+    const dev = Array.from(A.win.bleInterface.connectedDevices.entries()).find(([, d]) => String(d.deviceUUID || '').toLowerCase() === idB);
+    const antes = logs.filter((l) => l.indexOf('[A]') >= 0 && /\[VELOCIDAD\] Bluetooth enviado/.test(l)).length;
+    r.V6_prep = !!mid && !!dev;
+    if (mid && dev) {
+      const b64 = Buffer.alloc(200000, 3).toString('base64');
+      try { await Promise.race([A.win.bleInterface.ackSystem.sendFile(dev[0], mid, b64, { type: 'file', name: 'uno.bin' }), sleep(20000)]); } catch (e) { r.V6_err = String(e && e.message); }
+      await sleep(1500);
+    }
+    const nuevas = logs.filter((l) => l.indexOf('[A]') >= 0 && /\[VELOCIDAD\] Bluetooth enviado/.test(l)).slice(antes);
+    r.V6_reenvio = nuevas.map((l) => l.replace(/^.*\[VELOCIDAD\] /, '')).join(' | ');
+    r.V6_ok = r.V6_prep && nuevas.length === 0;
+  }
   // V2: mismo Wi-Fi
   nA.setWifi('casa'); nB.setWifi('casa');
   r.V2_wifi_listo_s = await waitFor(() => has('A', /\[VELOCIDAD\] Wi-Fi local listo en [\d,]+ s/), 60000);
@@ -116,7 +134,7 @@ function pickFile(p, name, b) {
   const lines = A.win.NEXO_speedLines ? A.win.NEXO_speedLines() : [];
   r.V3_lineas = lines.slice(0, 4);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.V4_bluetooth_listo && r.V1_llega_s !== null && r.V1_A_anota && r.V1_B_anota && r.V2_wifi_listo_s !== null && r.V2_llega_s !== null && r.V2_A_anota && r.V2_wifi_mas_rapido && r.V3_diag && r.V5_nombre && !r.errores.length;
+  const ok = r.V4_bluetooth_listo && r.V1_llega_s !== null && r.V1_A_anota && r.V1_B_anota && r.V2_wifi_listo_s !== null && r.V2_llega_s !== null && r.V2_A_anota && r.V2_wifi_mas_rapido && r.V3_diag && r.V5_nombre && r.V6_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('VELOCIDAD ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_velocidad.txt'), logs.join('\n'));

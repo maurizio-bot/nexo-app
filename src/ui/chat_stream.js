@@ -550,6 +550,10 @@ ChatStream.prototype._netFileAutoRetryNow = function() {
 // v3.13.0: binario si se puede (no el trozo 0, que lleva los datos del archivo y la miniatura); si no, JSON
 ChatStream.prototype._sendChunk = function(idx) {
   var d = this.chunks[idx];
+  // 05-12 (diag. resumen diario 04-12, 3220: «Bluetooth enviados 1, media 1816 KB/s», imposible): lo que DE VERDAD sale, trozo por trozo
+  // (sin contar reenvíos), y desde cuándo; la velocidad se calcula con eso y no con el archivo entero
+  var sb = this._sentIdx || (this._sentIdx = {});
+  if (!sb[idx]) { sb[idx] = 1; this._sentB = (this._sentB || 0) + String(d || '').length; if (!this._t1) this._t1 = Date.now(); }
   // Ronda 2764: la conexión resultó ser de otro (ver _remapDevice): no seguir por ella
   if (this._dn && this.ble && typeof this.ble._destNx === 'function') {
     var cur = this.ble._destNx(this.deviceId);
@@ -931,8 +935,11 @@ ChatStream.prototype._finish = function() {
   var relay = this.ackSystem.ble && this.ackSystem.ble.relay;
   if (relay && this.type === 'file') relay.noteSpeed(this.content.length, Date.now() - this.startTime);
   // 3081: velocidad real de este envío directo hasta la ✓✓ (para el diagnóstico y el resumen diario)
-  if (this.type === 'file' && !this.meta.fwd && !this.meta.dst && !_isFenixTx(this.meta) && typeof window.NEXO_noteSpeed === 'function') {
-    try { window.NEXO_noteSpeed(_isLanDevice(this.deviceId) ? 'wifi' : (_isNetDevice(this.deviceId) ? 'internet' : 'bluetooth'), 'out', Math.round(String(this.content || '').length * 3 / 4), Date.now() - this.startTime, this.deviceId); } catch (e) {}
+  // 05-12: si el otro ya lo tenía (llegó por otro camino o es un reenvío) contesta «completo» al primer trozo: eso no es velocidad del
+  // camino y no se anota (se anotaba el archivo entero en décimas de segundo → «1816 KB/s por Bluetooth»). Solo con ≥ 90 % enviado aquí.
+  var sentB = this._sentB || 0, allB = String(this.content || '').length;
+  if (this.type === 'file' && !this.meta.fwd && !this.meta.dst && !_isFenixTx(this.meta) && typeof window.NEXO_noteSpeed === 'function' && allB > 0 && sentB >= allB * 0.9) {
+    try { window.NEXO_noteSpeed(_isLanDevice(this.deviceId) ? 'wifi' : (_isNetDevice(this.deviceId) ? 'internet' : 'bluetooth'), 'out', Math.round(sentB * 3 / 4), Date.now() - (this._t1 || this.startTime), this.deviceId); } catch (e) {}
   }
   // Jump: el ack final de un puente es custodia (✓); el ✓✓ llega con el ack del destino
   if (!this.meta.fwd) this.ackSystem._dispatchStatus(this.msgId, this.meta.dst ? 'sent' : 'delivered');

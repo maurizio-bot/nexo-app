@@ -396,6 +396,8 @@ export class WifiDirect {
 
   eligible(deviceId, bytes) {
     if (this.busy || !this.supported() || bytes > WD_MAX_BYTES) return false;
+    // 05-12 (resumen diario 04-12, 3220: «Wi-Fi Direct enviar 2, fallaron 2: Wi-Fi apagado»): con MI Wi-Fi apagado ni se intenta
+    if (this.status && this.status.wifiOn === false) return false;
     var nx = this._nexoOf(deviceId);
     if (!(this.peers.has(nx) && !this._cooling(nx) && this._directReady(deviceId))) return false;
     // Umbral dinámico (política de caminos, dueño 04-11): WD vale la pena para archivos MEDIANOS (no solo ≥150 KB) cuando:

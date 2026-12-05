@@ -2237,6 +2237,17 @@ function extractJson(buffer) {
 
 // WebCrypto real (la de Node) en la ventana de jsdom: el cifrado E2E de la app funciona igual que en
 // el teléfono (sin esto e2eAvailable() es falso y la app no cifraría nada en las pruebas)
+function simNombreAuto(win) {
+  if (win.NEXO_SIM_NOMBRE_MANUAL || !win.MutationObserver || !win.document.body) return;
+  const mo = new win.MutationObserver(() => {
+    const later = win.document.getElementById('nexo-name-later'), inp = win.document.getElementById('nexo-name-input'), ok = win.document.getElementById('nexo-name-ok');
+    if (!later || !inp || !ok) return; // solo el seguro (el de Perfil no lleva «Ahora no»)
+    let n = String((win.bleInterface && win.bleInterface.localDeviceName) || '').replace(/[^A-Za-zÀ-ÿ' -]/g, '').trim() || 'Prueba';
+    inp.value = n; inp.dispatchEvent(new win.Event('input', { bubbles: true }));
+    setTimeout(() => ok.click(), 0);
+  });
+  mo.observe(win.document.body, { childList: true });
+}
 function installWebCrypto(win) {
   // Internet: sin relés salvo que la prueba ponga los suyos (en GitHub hay salida a internet y los "teléfonos"
   // se conectaban a los relés públicos de verdad)
@@ -2247,6 +2258,9 @@ function installWebCrypto(win) {
   if (!win.NEXO_FORCE_LANG) win.NEXO_FORCE_LANG = 'es';
   // 3242: los archivos pasan por la revisión (comentario); en las pruebas de siempre salen directo (comentario.js la prueba aparte)
   if (!('NEXO_FILE_REVIEW' in win)) win.NEXO_FILE_REVIEW = false;
+  // 05-12 (seguro del nombre, dueño): sin nombre fijado la app lo pide antes de invitar/aceptar/agregar. En las pruebas de siempre el
+  // «usuario» lo pone al momento (el mismo nombre del teléfono, sin cifras); las de la bienvenida lo prueban a mano (NEXO_SIM_NOMBRE_MANUAL).
+  try { win.document.addEventListener('DOMContentLoaded', () => simNombreAuto(win)); } catch (e) {}
   const wc = require('crypto').webcrypto;
   Object.defineProperty(win, 'crypto', { configurable: true, value: wc });
   const util = require('util');
