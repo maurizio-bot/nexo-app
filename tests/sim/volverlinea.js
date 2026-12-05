@@ -3,6 +3,8 @@
 // que contesten al saludo que se manda al volver. A y B solo por internet; A se oculta 3 min (su último «oí a B» queda viejo) y vuelve:
 //  P1  B no pasa a «fuera de internet» al volver (ni un «ya no está en línea» en 10 s) y sigue en línea;
 //  P2  si de verdad B se fue (sin internet), A lo nota igual (≤ 30 s tras el margen).
+//  P3  (diag. automático 3226 05-12 16:33: 5 contactos «ya no está en línea» a la vez con la app DETRÁS y «en línea» 1 s después de
+//      volver; el diagnóstico lo contó como «net→ninguno→net»): con la app oculta no se da a nadie por caído (no se le puede oír).
 // Contraprueba (build anterior): P1 falla.
 // Uso: node volverlinea.js <dir_build>
 'use strict';
@@ -94,6 +96,10 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   // A oculta 3 min: su JS no oye a nadie (el último «oí a B» queda más viejo que UP_MS)
   A.setVis('hidden'); await sleep(1500);
   const pB = netA.peers.get(idB); if (pB) pB.lastRx = Date.now() - 180000;
+  const k3 = logs.length;
+  for (let i = 0; i < 3; i++) { await netA.tick(); await sleep(300); }
+  r.P3_oculta_avisos_fuera = logs.slice(k3).filter((l) => /\[A\].*ya no está en línea por internet/.test(l)).length;
+  r.P3_oculta_sigue = !!(netA.peers.get(idB) || {}).up;
   const k = logs.length;
   A.setVis('visible');
   await sleep(10000);
@@ -104,7 +110,7 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   const p2 = netA.peers.get(idB); if (p2) p2.lastRx = Date.now() - 180000;
   r.P2_lo_nota_s = await waitFor(() => { netA.tick(); return !(netA.peers.get(idB) || {}).up; }, 40000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.en_linea_antes && r.P1_avisos_fuera === 0 && r.P1_sigue_en_linea && r.P2_lo_nota_s !== null && !r.errores.length;
+  const ok = r.en_linea_antes && r.P3_oculta_avisos_fuera === 0 && r.P3_oculta_sigue && r.P1_avisos_fuera === 0 && r.P1_sigue_en_linea && r.P2_lo_nota_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('VOLVERLINEA ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_volverlinea.txt'), logs.join('\n'));

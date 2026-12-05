@@ -243,6 +243,9 @@ export class NetLink {
       // oye a nadie y su último saludo queda viejo; al volver se les saluda y contestan en segundos. Durante BACK_GRACE_MS no se da por
       // caído a quien estaba en línea si hay relés (sin relés sí: eso es real)
       if (!up && p.up && self.online() && now - (self._backAt || 0) < BACK_GRACE_MS) up = true;
+      // 05-12 (diag. automático 3226 16:33: 5 contactos «ya no está en línea» a la vez con la app DETRÁS, «en línea» 1 s después de
+      // volver, y un «net→ninguno→net» falso): con la app oculta tampoco se da a nadie por caído; al volver, el margen de arriba decide
+      if (!up && p.up && self.online() && typeof document !== 'undefined' && document.visibilityState === 'hidden') up = true;
       // Pasó a Wi-Fi estando en línea: lo que esperaba (archivos) puede salir ya
       if (up && p.up && p.wifi && !p.wifiWas && self.wifi && self.ble && typeof self.ble._netUp === 'function') self.ble._netUp(nx);
       p.wifiWas = !!p.wifi;
