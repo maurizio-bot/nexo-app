@@ -45,7 +45,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const nN = new NativePhone('N', 'NN:NN:NN:NN:NN:01', Object.assign({}, opts, { alerts: { battery: false }, vendor: 'google' }));
   const nS = new NativePhone('S', 'SS:SS:SS:SS:SS:02', Object.assign({}, opts, { alerts: { battery: false }, vendor: 'google' }));
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:03', Object.assign({}, opts, { alerts: { battery: true }, vendor: 'google' }));
-  const nG = new NativePhone('G', 'GG:GG:GG:GG:GG:04', Object.assign({}, opts, { alerts: { battery: false }, vendor: 'google' }));
+  const nG = new NativePhone('G', 'GG:GG:GG:GG:GG:04', Object.assign({}, opts, { alerts: { battery: false }, vendor: 'google', sinNombre: true }));  // 05-12: teléfono nuevo, sin nombre (native_mock)
   [nN, nS, nA, nG].forEach((n) => { radio.add(n); n.load(); });
   // N/S/A ya tienen el nombre fijado (nexo_display_name) → la pantalla de nombre NO sale, prueban la guía en aislado (como
   // antes). G es un teléfono NUEVO del todo (sin nombre): 05-12, sin pantalla del nombre al arrancar; se pone en Perfil.

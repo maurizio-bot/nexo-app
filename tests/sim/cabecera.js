@@ -326,7 +326,7 @@ const R1 = (x) => Math.round(x);
   await A.close();
 
   // ---------- M: el nombre elegido por primera vez → la cabecera cambia al momento; uno largo, con «…» ----------
-  const nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
+  const nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, opts, { sinNombre: true })); // 05-12: B sin nombre (native_mock)
   radio.add(nB); nB.load();
   const phB = await bootPhone(browser, 'B', nB, dist, { phone: true, logs, lang: 'es' });
   const B = phB.page;
