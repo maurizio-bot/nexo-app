@@ -52,7 +52,7 @@ const findC = (p, id) => (p.win.vaultLoadContacts() || []).find((c) => (c.nexoId
   A.bi.noteContactMessage('NXRECIE003', 'hola reciente', now);
   await sleep(200);
   A.bi.renderContactsList();
-  await sleep(200);
+  await sleep(450); // 05-12: el redibujado tiene un tope de uno cada 300 ms
 
   // (1) El flag «nuevo» se limpia con un mensaje, y queda solo en el que no cruzó ninguno.
   r.nuevo_sigue_nuevo = !!(findC(A, 'nxnuevo001') || {}).isNewShared;
@@ -76,8 +76,9 @@ const findC = (p, id) => (p.win.vaultLoadContacts() || []).find((c) => (c.nexoId
   clav.isNewShared = true; clav.lastMessageAt = now - 7200000; clav.lastMessage = 'mensaje viejo'; // 2 h atrás, flag viejo intacto
   A.win.vaultSaveContacts(cs);
   A.bi.renderContactsList();
-  await sleep(200);
+  await sleep(450); // 05-12: la lista se redibuja como mucho cada 300 ms (renderContactsList): a los 200 ms a veces se leía la de antes
   const names2 = rowNames(A);
+  r.orden2 = names2;
   const iClav = names2.indexOf('Clavado'), iRec2 = names2.indexOf('Reciente');
   r.clavado_no_flota = iClav >= 0 && iRec2 >= 0 && iClav > iRec2; // con mensaje de 2 h va DEBAJO de «Reciente» (ahora), no clavado arriba
   // (4) Al arrancar, el backfill limpia el flag viejo persistido de los que ya tienen mensaje.
