@@ -21,6 +21,7 @@ import { initBLEInterface } from './ui/ble_interface.js';
 import { createAckSystem } from './ui/ble_ack.js';
 import { loadDisplayName, applyDisplayName } from './ui/display_name.js';
 import { welcomeSeen } from './ui/welcome_guide.js';
+import { guiaInstall } from './ui/guia_chat.js';
 import { primerosInstall, primeraVez, avisosConPrimerContacto, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
@@ -469,7 +470,7 @@ async function initializeNexoApp() {
     // perfiles falsos). Si ya está fijado, nameGate pasa de largo (y aplica el nombre). Luego la guía y el aviso de batería.
     // DOC2 #4 (29-11): en la PRIMERA vez (vino de la portada) los avisos no se piden aquí sino tras el primer mensaje que manda
     // («¿Te aviso cuando X te conteste?»); y tras el nombre, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
-    primerosInstall();
+    primerosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
     var _askNotif = function() { return Promise.resolve(_notifier.ensurePermission()).then(function(pr) { try { notifBannerInit(!!(pr && pr.granted === false)); } catch (e) {} return pr; }); };
     // 05-12 (dueño, bienvenida ≤ 40 s, ESTANDAR §1.9 l): identidad AUTOMÁTICA, sin «¿Cómo te llamas?» al arrancar (el nombre fijo, si ya lo
     // eligió, se aplica; si no, sus contactos ven el del teléfono hasta que se ponga el suyo en Perfil); avisos con el PRIMER contacto; la

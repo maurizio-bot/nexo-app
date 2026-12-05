@@ -3,6 +3,7 @@
  * (ronda 2781, pedido del dueño). Al empezar a grabar se para cualquier nota de voz que esté sonando. _sendAttachment
  * lo da main.js con voiceUse().
  */
+import { guiaAviso } from './guia_chat.js';
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { _showPermissionError } from './ui_bits.js';
 import { _fmtTime } from './file_tools.js';
@@ -221,6 +222,7 @@ async function _startVoiceRecording() {
         var fmt = (audioMimeType || 'webm').split('/')[1];
         if (fmt.indexOf(';') > -1) fmt = fmt.split(';')[0];
         _sendAttachment('audio', base64, { format: fmt, duration: duration, mimeType: audioMimeType || 'audio/webm' });
+        guiaAviso('voz'); // ya sabe mandar notas de voz: la guía se salta ese paso
         haptic('confirm'); // NEXO Touch (2968): nota de voz grabada y enviada (3143: la línea estaba suelta al inicio del archivo)
         console.log('[ATTACH] Audio enviado, duracion:', duration);
       };

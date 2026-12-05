@@ -8,6 +8,7 @@ import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { t } from './i18n.js'; // #132 idioma
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
+import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
 import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
@@ -278,7 +279,7 @@ export const BLE_UI_METHODS = {
   setupEventListeners() {
     var self = this;
     this.elements.overlay.addEventListener('click', function() { self.togglePanel(); });
-    this.elements.scanBtn.addEventListener('click', function() { self.toggleScan(); });
+    this.elements.scanBtn.addEventListener('click', function() { guiaAviso('cerca'); self.toggleScan(); }); // ya sabe buscar cerca: la guía se salta ese paso
     this.elements.addBtn.addEventListener('click', function() { self._addNewDevice(); });
     // Ronda 2779 (pedido del dueño): agregar por NEXO ID a alguien que está lejos (solicitud por internet) + bandeja
     var addIdBtn = document.getElementById('ble-addid-btn'), addIdInput = document.getElementById('ble-addid-input'), addNote = document.getElementById('ble-addid-note');
@@ -690,11 +691,13 @@ export const BLE_UI_METHODS = {
     if (contacts.length === 0) {
       list.innerHTML = '';
       if (!csq) self._prependReqBanner(list); // sin contactos todavía, pero la solicitud pendiente igual tiene que avisarse
+      if (!csq && !_lvv) guiaFila(list); // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba
       if (this.elements.mainEmptyMsg && !_lvAll) { listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); } // DOC2 #6 (01-12: no si solo están quitados o archivados)
       this.renderOnlineStrip();
       return;
     }
     if (this.elements.mainEmptyMsg) this.elements.mainEmptyMsg.classList.remove('visible');
+    if (!csq && !_lvv) guiaFila(list); // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba, antes de los chats
     // 3196: por nombre sin acentos ni mayúsculas, o por un trozo del NEXO ID (con o sin «NX»); los grupos, por su nombre. Se filtra
     // antes de ordenar: lo que queda sale en el mismo orden que en la lista completa (fijados, nuevo, el más reciente arriba).
     if (csq) {

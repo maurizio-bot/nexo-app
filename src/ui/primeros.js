@@ -10,8 +10,8 @@
  *  - INVITACIÓN (#2/#3/#7): llegó por el enlace de un amigo (tocado o desde Google Play): «Ana te está esperando» → [Hablar con Ana]
  *    → un toque y quedan conectados (el enlace es el «sí» de Ana) → se abre el chat con un saludo listo para mandar. Al que invitó:
  *    «Luis ya está en Nexbeat».
- *  - LISTA VACÍA (#6; 05-12): invitar con un enlace, «Tengo su ID o su enlace», «Cerca de ti» en positivo y un chat de prueba (solo en el
- *    teléfono) + «Eres de los primeros».
+ *  - LISTA VACÍA (#6; 05-12): invitar con un enlace, «Tengo su ID o su enlace» y «Cerca de ti», que busca solo y muestra aquí a quien
+ *    está cerca + «Eres de los primeros». El chat de prueba pasó a ser la guía interactiva, el chat «Nexbeat» fijo arriba (guia_chat.js).
  *  - MOMENTO MÁGICO (#9, una vez): «Ana está cerca. Apaga tu internet y escríbele» y «Llegó sin internet ✨».
  *  - PISTA (#8): la primera vez que se abre un chat, sus gestos; desde 01-12 en pistas.js (archivo común de pistas de primer uso).
  * Prueba: tests/sim/primeros.js (recorrido completo, #12).
@@ -21,6 +21,7 @@ import { shareInvite } from './invite.js';
 import { displayNameLocked } from './display_name.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { pistasChat } from './pistas.js';
+import { guiaEmpieza, guiaAbrir, guiaAviso } from './guia_chat.js'; // dueño 05-12: la guía interactiva (chat «Nexbeat» fijo arriba)
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los avisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
@@ -88,22 +89,8 @@ function _styles() {
     '.nx-pri-card.wa .ci{background:#25d366;}',
     '.nx-pri-card .ct{font-size:16px;font-weight:700;display:block;}',
     '.nx-pri-card .cs{font-size:12.5px;color:var(--nx-muted,#aab);display:block;margin-top:2px;line-height:1.35;}',
-    '#nx-prueba{position:fixed;inset:0;z-index:2147483645;background:var(--nx-bg,#000);color:var(--nx-text,#fff);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px);box-sizing:border-box;}',
-    '#nx-prueba .ph{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--nx-line,#2a2b40);}',
-    '#nx-prueba .pb{background:none;border:none;color:inherit;font-size:30px;line-height:1;padding:0 6px;cursor:pointer;font-family:inherit;}',
-    '#nx-prueba .pa{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:linear-gradient(135deg,#00c8ff,#a855f7);}',
-    '#nx-prueba .pn{font-size:16px;font-weight:700;}',
-    '#nx-prueba .ps{font-size:12px;color:var(--nx-muted,#aab);}',
-    '#nx-prueba .pl{flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:8px;}',
-    '#nx-prueba .pm{max-width:80%;padding:9px 12px;border-radius:16px;font-size:15px;line-height:1.4;word-wrap:break-word;}',
-    '#nx-prueba .pm.it{align-self:flex-start;background:var(--nx-surface,#16172a);border-bottom-left-radius:4px;}',
-    '#nx-prueba .pm.me{align-self:flex-end;background:linear-gradient(135deg,#0090c0,#7a3fd0);border-bottom-right-radius:4px;}',
-    '#nx-prueba .pk{margin-left:8px;font-size:12px;opacity:.75;}',
-    '#nx-prueba .pk.ok{color:#5fd8ff;opacity:1;}',
-    '#nx-prueba .pl .nx-pri-btn{align-self:center;max-width:300px;margin-top:6px;}',
-    '#nx-prueba .pf{display:flex;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--nx-line,#2a2b40);}',
-    '#nx-prueba .pf input{flex:1;min-width:0;padding:12px 14px;border-radius:22px;border:1px solid var(--nx-line,#2a2b40);background:var(--nx-surface,#16172a);color:inherit;font-size:16px;outline:none;font-family:inherit;}',
-    '#nx-prueba .pe{width:46px;height:46px;border-radius:50%;border:none;color:#fff;font-size:18px;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);}'
+    '.nx-pri-card .cn{display:flex;flex-direction:column;gap:6px;margin-top:8px;}',
+    '.nx-pri-card .cn .ble-found-row{padding:6px 0;}'
   ].join('\n');
   document.head.appendChild(s);
 }
@@ -127,7 +114,7 @@ export function portada() {
     var go = _el('button', 'nx-pri-btn', t('pri_empezar', 'Empezar')); go.id = 'nx-portada-ok';
     box.appendChild(go);
     go.onclick = function() {
-      _set(K_PORTADA, '1'); _set(K_FIRST, '1'); _set(WELCOME_DONE, '1'); _set(K_BIEN, String(Date.now()));
+      _set(K_PORTADA, '1'); _set(K_FIRST, '1'); _set(WELCOME_DONE, '1'); _set(K_BIEN, String(Date.now())); guiaEmpieza();
       console.log('[PRIMEROS] Portada vista: ahora el permiso del Bluetooth');
       if (ov.parentNode) ov.parentNode.removeChild(ov);
       resolve();
@@ -266,6 +253,7 @@ function _showEspera() {
 // ── LISTA VACÍA (#6; 05-12, §1.9 l: «0 usuarios cerca» no puede dejar la app vacía) ──────────────────────────────────────────
 function _openAgregar(scan) {
   var bi = _bi(); if (!bi) return;
+  if (scan) guiaAviso('cerca'); // ya sabe buscar cerca: la guía se salta ese paso
   try { if (bi.elements && bi.elements.panel && !bi.elements.panel.classList.contains('active')) bi.togglePanel(); if (scan && !bi.isScanning && typeof bi.toggleScan === 'function') bi.toggleScan(); } catch (e) {}
 }
 export function listaVacia(el) {
@@ -290,62 +278,56 @@ export function listaVacia(el) {
     _openAgregar(false); var i = document.getElementById('ble-addid-input'); if (i) setTimeout(function() { try { i.focus(); } catch (e) {} }, 300);
   });
   card('nx-pri-near', '', '📡', t('pri_c_cerca2', 'Cerca de ti'), t('pri_c_cerca2_s', 'Todavía no hay nadie con Nexbeat a tu lado. En cuanto llegue alguien lo verás aquí, aunque no haya internet.'), function() { _openAgregar(true); });
-  card('nx-pri-test', '', '💬', t('pri_c_test', 'Chat de prueba'), t('pri_c_test_s', 'Escribe algo y mira cómo funciona, sin molestar a nadie.'), function() { chatPrueba(); });
+  var near = _el('div', 'cn'); near.id = 'nx-pri-near-list'; w.appendChild(near);
   el.appendChild(w);
+  _cercaVivo(el, near);
   return true;
 }
 
-// CHAT DE PRUEBA (05-12): solo en este teléfono, no viaja ni se guarda; enseña ✓/✓✓, los caminos y el cifrado, y termina en «invitar».
-function _pruebaR(i) {
-  if (i === 0) return t('pri_test_r1', '¡Llegó! ✓✓ quiere decir que tu mensaje llegó. Con tus contactos viaja por internet, Wi-Fi o Bluetooth: el camino que haya, aunque no tengas señal.');
-  if (i === 1) return t('pri_test_r2', 'Tus mensajes van cifrados: solo tú y con quien hablas pueden leerlos.');
-  return t('pri_test_r3', 'Ya lo tienes 🙌 Para hablar con alguien de verdad, invítalo con un enlace.');
-}
-var _PRUEBA_N = 3;
-export function chatPrueba() {
-  if (typeof document === 'undefined' || document.getElementById('nx-prueba')) return false;
-  _styles();
-  var ov = _el('div'); ov.id = 'nx-prueba'; ov.setAttribute('role', 'dialog');
-  var head = _el('div', 'ph'), back = _el('button', 'pb', '‹'); back.id = 'nx-prueba-back'; back.setAttribute('aria-label', t('nav_back', 'Atrás'));
-  var ht = _el('div', 'pt'); ht.append(_el('div', 'pn', t('pri_test_title', 'Chat de prueba')), _el('div', 'ps', t('pri_test_sub', 'Solo en tu teléfono')));
-  head.append(back, _el('div', 'pa', 'N'), ht);
-  var list = _el('div', 'pl'); list.id = 'nx-prueba-list';
-  var bar = _el('div', 'pf'), inp = _el('input'); inp.id = 'nx-prueba-input'; inp.type = 'text'; inp.maxLength = 500; inp.autocomplete = 'off';
-  inp.placeholder = t('pri_test_ph', 'Escribe un mensaje');
-  var send = _el('button', 'pe', '➤'); send.id = 'nx-prueba-send'; send.setAttribute('aria-label', t('media_send', 'Enviar'));
-  bar.append(inp, send);
-  ov.append(head, list, bar);
-  var n = 0, timers = [];
-  var later = function(fn, ms) { timers.push(setTimeout(fn, ms)); };
-  var bubble = function(txt, mine) {
-    var b = _el('div', 'pm ' + (mine ? 'me' : 'it')); b.appendChild(_el('span', '', txt));
-    var st = null; if (mine) { st = _el('span', 'pk', '✓'); b.appendChild(st); }
-    list.appendChild(b); list.scrollTop = list.scrollHeight;
-    return st;
+// «CERCA DE TI» QUE BUSCA SOLO (dueño 05-12): con la lista vacía a la vista y el permiso ya dado, busca por Bluetooth sin que nadie toque
+// nada y muestra aquí mismo a quien tiene Nexbeat cerca, con «Agregar». Sin permiso no pregunta nada (eso es la portada, §1.9 l).
+var CERCA_CADA_MS = 45000, CERCA_MAX = 3;
+function _cercaVivo(el, box) {
+  var lastScan = 0, timer = null, granted = null;
+  var sub = function() { var c = document.getElementById('nx-pri-near'); return c && c.querySelector('.cs'); };
+  var buscar = function() {
+    var bi = _bi(); if (!bi || bi.isScanning || typeof bi._startUserScan !== 'function') return;
+    lastScan = Date.now();
+    console.log('[PRIMEROS] «Cerca de ti» busca solo (lista vacía a la vista)');
+    try { Promise.resolve(bi._startUserScan()).catch(function() {}); } catch (e) {}
   };
-  var close = function() { timers.forEach(clearTimeout); if (ov.parentNode) ov.parentNode.removeChild(ov); };
-  back.onclick = close;
-  var go = function() {
-    var v = String(inp.value || '').trim(); if (!v) return;
-    inp.value = '';
-    var st = bubble(v, true), i = Math.min(n++, _PRUEBA_N - 1);
-    later(function() { st.textContent = '✓✓'; st.className = 'pk ok'; }, 700);
-    later(function() {
-      bubble(_pruebaR(i), false);
-      if (i === _PRUEBA_N - 1 && !document.getElementById('nx-prueba-inv')) {
-        var inv = _el('button', 'nx-pri-btn', t('pri_test_salir', 'Invitar a alguien')); inv.id = 'nx-prueba-inv';
-        inv.onclick = function() { close(); var bi = _bi(); shareInvite('more', bi && bi.localNexoId, bi && bi.localDeviceName).catch(function() {}); };
-        list.appendChild(inv); list.scrollTop = list.scrollHeight;
-      }
-    }, 1500);
+  var paint = function() {
+    if (!el.isConnected) { clearInterval(timer); return; }
+    if (!el.classList.contains('visible') || document.visibilityState === 'hidden') return;
+    var bi = _bi(); if (!bi || !bi.foundDevices) return;
+    if (granted === true && !bi.isScanning && Date.now() - lastScan > CERCA_CADA_MS) buscar();
+    var book = {}; (vaultLoadContacts() || []).forEach(function(c) { book[_nid(c.nexoId || c.deviceUUID)] = 1; });
+    var found = [];
+    bi.foundDevices.forEach(function(d, id) { var u = _nid(d && d.deviceUUID); if (u && !book[u]) found.push({ id: id, d: d }); });
+    var s = sub();
+    box.textContent = '';
+    if (found.length) {
+      if (s) s.textContent = (found.length === 1 ? t('pri_cerca_uno', '1 persona con Nexbeat cerca de ti') : t('pri_cerca_n', '{n} personas con Nexbeat cerca de ti').replace('{n}', String(found.length)));
+      found.slice(0, CERCA_MAX).forEach(function(f) {
+        var nm = String((f.d && f.d.name) || '').trim() || String(f.d.deviceUUID || '').toUpperCase();
+        var row = _el('div', 'nx-pri-near-row'); row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:14px;background:var(--nx-surface,#16172a);border:1px solid var(--nx-line,#2a2b40);';
+        var n = _el('span', '', nm); n.style.cssText = 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;';
+        var add = _el('button', 'nx-pri-near-add', t('pri_cerca_add', 'Agregar')); add.style.cssText = 'border:none;border-radius:12px;padding:8px 14px;font-weight:700;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7);font-family:inherit;cursor:pointer;';
+        add.onclick = function() { guiaAviso('cerca'); try { if (typeof bi._addNewDevice === 'function') bi._addNewDevice(f.id); } catch (e) {} };
+        row.append(n, add); box.appendChild(row);
+      });
+    } else if (s) {
+      s.textContent = bi.isScanning ? t('pri_cerca_busca', 'Buscando a tu alrededor… En cuanto haya alguien con Nexbeat lo verás aquí, aunque no haya internet.')
+        : t('pri_c_cerca2_s', 'Todavía no hay nadie con Nexbeat a tu lado. En cuanto llegue alguien lo verás aquí, aunque no haya internet.');
+    }
   };
-  send.onclick = go;
-  inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') go(); });
-  document.body.appendChild(ov);
-  later(function() { bubble(t('pri_test_hola', '¡Hola! 👋 Este es un chat de prueba. Escríbeme algo y mira cómo llega.'), false); }, 300);
-  console.log('[PRIMEROS] Chat de prueba abierto (solo en este teléfono)');
-  return true;
+  var chk = function() { try { return (window.getPermissionShim && window.getPermissionShim().check({ bypassCache: true })) || false; } catch (e) { return false; } };
+  Promise.resolve(chk()).catch(function() { return false; }).then(function(g) { granted = !!g; paint(); });
+  timer = setInterval(paint, 2000);
 }
+
+// CHAT DE PRUEBA → GUÍA (dueño 05-12): el chat de prueba pasó a ser el chat «Nexbeat» fijo arriba, una guía interactiva (guia_chat.js).
+export function chatPrueba() { return guiaAbrir(); }
 
 // ── QUIEN INVITÓ, MOMENTO MÁGICO Y PISTA (#7/#9/#8) ────────────────────────────────────────────────────────────────────────
 // 30-11 (DOC2 §5 punto 8: faltaban las pistas de llamada): la PRIMERA llamada que se conecta, una sola vez, qué se puede hacer en ella

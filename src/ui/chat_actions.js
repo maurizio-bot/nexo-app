@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { guiaAviso } from './guia_chat.js';
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.js';
@@ -814,6 +815,7 @@ export function _reactTo(cid, msgId, emoji) {
     var next = (cur === emoji) ? '' : emoji;            // el mismo otra vez = quitar
     if (_peerUnderstands(cid)) _sendTextTo(cid, JSON.stringify({ type: 'nexo_act', act: 'react', id: msgId, e: next }), '', true);
     vaultReactMessage(cid, msgId, me, next).then(function() { _rerenderReactions(cid, msgId); });
+    if (next) guiaAviso('reaccionar'); // ya sabe reaccionar: la guía se salta ese paso
   });
 }
 

@@ -20,16 +20,19 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-04, México)
+## Dónde estamos (actualizado: 2026-12-05, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
 - **APK 3221 VERDE (05-12 1:16 México, 4d7ae53) = bienvenida ≤ 40 s (abajo).** Va en la siguiente: sin la tarjeta del QR (vuelve «Tengo su
   ID»), vídeo HEVC de estados sin reproductor negro (`estadovideo.js` era fallo REAL, no del equipo) y `contactorder.js` (la prueba leía
   antes del redibujado de 300 ms). Las 6 «fallan igual con la base» de traspasos viejos: revisadas, todas verdes.
-  **SIGUIENTE TEMA (aprobado por el dueño 05-12, con letrero a los 2–3 s, no 4–5):** chat «Nexbeat» fijo arriba como guía INTERACTIVA
-  (letrero animado si se queda 2–3 s quieto, salta lo ya hecho, nada bloquea; pasos: escribir → ✓✓, reaccionar, nota de voz, cerca, invitar) + «Cerca de ti» que busca solo y muestra a quien está cerca; sin diapositivas ni vídeo
-  (NN/g: el tutorial no ayuda y hace sentir la app más difícil). Arreglo pendiente: la pista de estados tapa la tarjeta del chat de prueba.
+- **05-12 GUÍA INTERACTIVA (aprobada por el dueño, letrero a los 2–3 s), va en la APK siguiente a la 3222:** chat «Nexbeat» fijo arriba
+  (`src/ui/guia_chat.js`, solo instalaciones que pasaron por la portada): escribir → ✓✓, dos toques = ❤️, nota de voz (mantener 🎤,
+  simulada y dicho así), cerca, invitar; letrero animado a los 2,5 s quieto; salta lo que el usuario ya hizo DE VERDAD (`nexo:guia`
+  desde voz/reacción/invitar/«Buscar», y `nexo:msg:sent`); cada paso se salta; ✕ quita la fila. El chat de prueba pasó a ser la guía.
+  «Cerca de ti» busca solo con la lista vacía (permiso ya dado; cada 45 s) y muestra a quien está cerca con «Agregar». La pista de
+  estados ya no sale con la lista vacía (tapaba las tarjetas). Prueba `tests/sim/guia.js` (roja con la 3221, verde) + `primeros.js`.
 - **05-12 BIENVENIDA ≤ 40 s (dueño, §1.9 l), APK 3221:** sin «¿Cómo te llamas?» al arrancar (lo ven con el nombre
   del teléfono; «Ponerte tu nombre» en Perfil, una vez y fijo); al abrir solo «Dispositivos cercanos»; avisos con el 1.er CONTACTO; batería y
   pregunta del diagnóstico tras el 1.er chat (`nexbeat_bienvenida`, 3 días máx.); lista vacía: enlace, «Tengo su ID o su enlace» (el QR se quitó: no aporta frente al BT y al enlace), «Cerca de ti»

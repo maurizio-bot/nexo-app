@@ -8,6 +8,7 @@
  * sale «aceptó tu invitación»; se sigue aceptando A MANO (SEC-2, 07-11: nada entra solo, por los impostores).
  * Perillas de prueba: window.NEXO_INVITE_BASE (otra dirección https), window.NEXO_INVITE_NOW (reloj).
  */
+import { guiaAviso } from './guia_chat.js';
 import { t } from './i18n.js';
 
 export var INVITE_BASE = 'https://maurizio-bot.github.io/nexo-app/i';
@@ -83,9 +84,10 @@ export function shareInvite(target, myId, myName) {
   var pl = (typeof window !== 'undefined') && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
   var pkgs = SHARE_TARGETS[target] || [];
   console.log('[INVITE] invitación nueva (' + target + '), caduca en 7 días');
-  if (pl && typeof pl.shareText === 'function') return Promise.resolve(pl.shareText({ text: inv.text, pkgs: pkgs })).then(function(r) { return (r && r.via) || target; });
-  if (typeof navigator !== 'undefined' && navigator.share) return navigator.share({ text: inv.text }).then(function() { return 'menu'; });
-  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(inv.text).then(function() { return 'copiado'; });
+  var ok = function(via) { guiaAviso('invitar'); return via; }; // ya sabe invitar: la guía se salta ese paso
+  if (pl && typeof pl.shareText === 'function') return Promise.resolve(pl.shareText({ text: inv.text, pkgs: pkgs })).then(function(r) { return ok((r && r.via) || target); });
+  if (typeof navigator !== 'undefined' && navigator.share) return navigator.share({ text: inv.text }).then(function() { return ok('menu'); });
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(inv.text).then(function() { return ok('copiado'); });
   return Promise.reject(new Error(t('invite_share_fail', 'No se pudo compartir la invitación')));
 }
 
