@@ -52,6 +52,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   `net.gw` → M1c paso B → multimedia) + prueba cerrada (AAB). Los idiomas (2) y el aviso BT (1) NO van primero: en agentes, de fondo,
   sin frenar lo pesado. COBRO: propuesta ESCRITA (privado `negocio/COBRO_Y_EMPRESAS_2026-12-05.md`; Fundador «paga lo que quieras» y beneficios ya
   decididos); faltan sus respuestas a §4 (empresas fuera de la app, límites 10 personas / grupos de 100, funciones de pago, precios). Correos: los revisa el dueño.
+- **05-12 diag. S24 3226 (14:42, Jenny net→ninguno):** sin fallo de entrega (ella dejó de estar en línea). Arreglado: los sobres de control del grupo (estado/llave/pídeme el estado) salían como «Sobre de grupo descartado» → `groups.lastCtl` (gruposadmin `estado_sin_falso_descartado`). Subido con `[skip ci]`: va en la APK siguiente.
 - **05-12 diag. S24 3224 (09:52/09:56, Vivo reinstalado):** su «ble=m» al reconectar valía 2 min y todo iba por internet con el BT entregando en 209 ms → un acuse rápido por el enlace DESPUÉS de su aviso le gana (`calidad_live.okBle`, desde `ble_ack_bt._btRttNote`; `calidad.js` Q16). Va en la APK siguiente.
 - **05-12 LOGO NUEVO: el PULPO (dibujo del dueño, versión 4):** en toda la app (icono adaptativo + monocromo, `mipmap-*`, arranque
   `ic_splash_logo` y `splash.png`, `nexo_logo.png`, `nexo_splash.jpg`, `guia_portada.jpg`, icono de notificación `ic_stat_message`) y en

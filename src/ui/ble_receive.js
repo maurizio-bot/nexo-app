@@ -513,7 +513,7 @@ export const BLE_RECEIVE_METHODS = {
         var grp = null, genv = !attachmentData ? parseGroupEnvelope(msgContent) : null;
         if (genv) {
           grp = senderUUID && self.groups ? self.groups.receive(genv, senderUUID, messageId) : null;
-          if (!grp) { console.warn('[GROUP] Sobre de grupo descartado (de ' + senderUUID + ')'); return; }
+          if (!grp) { if (!(self.groups && self.groups.lastCtl)) console.warn('[GROUP] Sobre de grupo descartado (de ' + senderUUID + ')'); return; }
           msgContent = grp.content;
           attachmentData = groupAttachment(msgContent); // foto, audio, archivo… dentro del sobre (fase 2)
         }

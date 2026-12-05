@@ -102,6 +102,10 @@ const check = (p, sel) => { const cb = q(p, sel); if (cb) { cb.checked = true; c
     const nuevos = [...(bi._quietOut || [])].filter((x) => !before.has(x));
     const normal = g.sendText(gid, JSON.stringify({ type: 'nexo_txt', t: 'visible' }), null, null, [id(B)], null, { s: [st(A, gid)] });
     r.estado_va_oculto = nuevos.length === 2 && nuevos.every((x) => x.endsWith('_' + sfx)) && !(bi._quietOut || new Set()).has(normal + '_' + sfx); }
+  // Diag. S24 3226 (05-12): un sobre de estado (gs:1) se atiende aunque no traiga mensaje: no es un «Sobre de grupo descartado»
+  { const S = st(A, gid), env = { g: gid, m: S.m, c: JSON.stringify({ type: 'nexo_txt', t: '', gs: 1 }), s: [S] };
+    const gB = gsOf(B), ret = gB.receive(env, id(A), 'gmtest_estado');
+    r.estado_sin_falso_descartado = ret === null && gB.lastCtl === true; }
   await closeChat(A);
   await openChatWith(C, '👥 Equipo');
   { const i = q(C, '#message-input'); r.C_barra_bloqueada = !!i && i.disabled && /Solo los administradores/.test(i.getAttribute('placeholder') || ''); }

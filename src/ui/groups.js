@@ -263,10 +263,11 @@ export class Groups {
     var me = this._me(), nx = _nid(from);
     var members = env.m.map(_nid).filter(function(x, i, a) { return NX_RE.test(x) && a.indexOf(x) === i; }).slice(0, MAX_MEMBERS);
     var gid = _nid(env.g);
+    this.lastCtl = false; // 05-12: true = sobre de control ya atendido (estado, llave, pedir estado): no es un «descartado»
     if (!me || !NX_RE.test(nx)) return null;
     // 22-11 (COLA 4b): estado firmado, permisos y ponerse al día (group_admin.js); undefined = sigue lo de siempre
     var adm = typeof this._adminReceive === 'function' ? this._adminReceive(env, nx, wireId) : undefined;
-    if (adm) return adm.ret;
+    if (adm) { this.lastCtl = adm.ret === null; return adm.ret; }
     if (members.indexOf(nx) < 0) return null;
     var g = this.list[gid];
     var leaving = false;
