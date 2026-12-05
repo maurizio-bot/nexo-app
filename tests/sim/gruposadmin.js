@@ -94,6 +94,14 @@ const check = (p, sel) => { const cb = q(p, sel); if (cb) { cb.checked = true; c
   r.v1_en_B = await wait(() => st(B, gid) && st(B, gid).v === 1 && st(B, gid).cr === id(A), 60);
   r.v1_en_C = await wait(() => st(C, gid) && st(C, gid).v === 1, 60);
   r.aviso_creado_en_C = await wait(() => vaultHas(C, gid, /Creó el grupo/), 20);
+  // Diag. dueño 05-12: pedir/mandar el estado del grupo (gs:1 sin texto) va oculto (sin «mensaje nuevo» en el otro teléfono); un
+  // mensaje normal del grupo, no
+  { const g = gsOf(A); g._syncAt = new Map(); const bi = A.win.bleInterface, sfx = id(B).substring(2);
+    const before = new Set(bi._quietOut || []);
+    g._pushState(gid, id(B), true); g._askState(gid, id(B));
+    const nuevos = [...(bi._quietOut || [])].filter((x) => !before.has(x));
+    const normal = g.sendText(gid, JSON.stringify({ type: 'nexo_txt', t: 'visible' }), null, null, [id(B)], null, { s: [st(A, gid)] });
+    r.estado_va_oculto = nuevos.length === 2 && nuevos.every((x) => x.endsWith('_' + sfx)) && !(bi._quietOut || new Set()).has(normal + '_' + sfx); }
   await closeChat(A);
   await openChatWith(C, '👥 Equipo');
   { const i = q(C, '#message-input'); r.C_barra_bloqueada = !!i && i.disabled && /Solo los administradores/.test(i.getAttribute('placeholder') || ''); }

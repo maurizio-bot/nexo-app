@@ -25,6 +25,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: al volver a conectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de «mensaje nuevo» de un grupo que no traían nada (eran ajustes internos del grupo).
 </es-419>
 <!-- /APK -->
 

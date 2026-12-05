@@ -196,6 +196,10 @@ export class Groups {
     // quien contesta y no se filtran si la pregunta va a quien no debía)
     if (envO.q) { delete envO.n; envO.m = []; delete envO.k; }
     var env = JSON.stringify(envO);
+    // Diag. dueño 05-12 («me llegan avisos del grupo y no aparece nada»): lo interno del grupo (pedir/mandar el estado: gs:1, sin
+    // texto) no es un mensaje: va oculto (sin aviso ni toque en el otro teléfono), como las reacciones o las ediciones
+    var quiet = false;
+    try { var wi = JSON.parse(wire); quiet = !!(wi && wi.gs === 1 && !wi.t); } catch (eQ) {}
     self.st[msgId] = { g: g.id, m: {}, t: Date.now(), k: env.length <= KEEP_MAX_CHARS ? 1 : 0 };
     to.forEach(function(nx) { self.st[msgId].m[nx] = 'sending'; });
     self._save();
@@ -206,6 +210,7 @@ export class Groups {
       var vm = { msgId: wid, messageId: wid, contactNexoId: nx, content: env, _own: true, status: 'sending', timestamp: Date.now(), seq: s, hidden: true };
       if (window.vaultAppendMessage) window.vaultAppendMessage(nx, vm).catch(function() {});
       // Ronda 2763: el id del grupo va por fuera del sobre (directo) para el aviso con la app cerrada (ble_messages.js)
+      if (quiet) { bi._quietOut = bi._quietOut || new Set(); bi._quietOut.add(wid); if (bi._quietOut.size > 2000) bi._quietOut.delete(bi._quietOut.values().next().value); }
       bi._groupOut = bi._groupOut || new Map(); bi._groupOut.set(wid, g.id);
       if (bi._groupOut.size > 500) bi._groupOut.delete(bi._groupOut.keys().next().value);
       bi.sendChatMessage(nx, env, wid, s).then(function() {
