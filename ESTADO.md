@@ -54,6 +54,10 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   **Plática 05-12:** lo del fin de semana NO se mueve (obligatorio). Se suman: las ESPERAS ETERNAS antes del mando único y
   ARRANCAR YA la prueba cerrada (AAB probado + 12 probadores: el reloj de 14 días de Google corre en paralelo).
   Lecciones de la competencia → reglas `ESTANDAR.md` §1.9 y objetivos 🎯 en `AREAS.md` (urgente/corto/mediano/largo).
+- **Diag. 04-12 19:13–22:10 (3218, S24 ↔ S23; detalle en el privado) → domingo punto (1):** al VOLVER a primer plano el JS corta enlaces BT
+  «?» que el nativo tenía vivos (×5, ×2, ×2) → ble→ninguno; con el S23 sin internet, su búsqueda BT arrancó solo al escribir (34 s). Además:
+  ráfaga de ~30 acuses al S23 en 1 ms atascó el enlace (juntarlos); «sincronía sin firma válida o vencida» en cada vuelta; el S23 cree
+  8 pendientes de 68 h (S2/S3).
 - **Diag. 04-12 13:07 (vivo nuevo ↔ S24, 3218; detalle en el privado):** (dueño: REINSTALÓ la app del vivo; el enlace BT de la instalación vieja siguió vivo) al AGREGAR quedan 2 enlaces (s y c,
   uno MTU 23), identidad sin probar ~6 s → se recupera en 8 s, nada perdido → arreglo de raíz (mando único): un enlace que no prueba identidad mientras el mismo teléfono ya tiene otro probado se cierra al momento (no «sigue sin dueño»); el síntoma
   cambio_camino no debe saltar el 1.er minuto tras agregar (diag. v2). Por comprobar: archivos «A MEDIAS 95 %» a un contacto apagado
