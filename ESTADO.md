@@ -31,8 +31,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   cabecera sin «›», cuadre ✓✓, ✕ cámara fuera, `READ_MEDIA_*` fuera) + **voz: Opus en MP4 a 24 kb/s (AAC 32 kb/s si no)**; antes AAC sin
   tope (~128 kb/s). Pruebas para el dueño: audio largo (≥ 30 s) por internet y por Bluetooth: tarda menos y se oye bien;
   elegir foto/archivo y guardar adjunto en Android 13+; un chat con ✓ viejas que deben pasar a ✓✓.
-- **APK 3219 ROJA (04-12 16:52 México; solo `bigsend.js`: esperaba el texto viejo del diagnóstico del buzón; prueba ajustada, `dac046f`).
-  NO SE SUBE la siguiente (dueño 04-12 19:20: está pensando cambiar el logo): espera su decisión.** Lo de la 3219: (1) diag. «A MEDIAS 95 %» de archivos YA en el buzón arreglado (`diag_cuadre.js`:
+- **APK 3220 VERDE (04-12 21:19 México; 089eaf9):** lo de la 3219 (roja solo por `bigsend.js`, prueba ajustada) + tienda sin avisos de
+  camino. Logo: el dueño lo dejó (G, J «parece comunista», K no convencen; `negocio/icono_nexbeat_G/`); sigue el E2. Lo de la 3219: (1) diag. «A MEDIAS 95 %» de archivos YA en el buzón arreglado (`diag_cuadre.js`:
   el ✓ de custodia cierra «esperando al contacto», la ✓✓ se apunta; `cuadrebuzon.js`). (2) Adjuntos por su contenido real
   (`OpenType.forContent`, JVM `OpenTypeTest.contenidoReal`): APK falsa no instala; HTML/ejecutable disfrazado → octet-stream.
   `estadovideo.js` falla AQUÍ también con la base (Chromium local), no es de estos cambios. Notas de vídeo: función nueva, no chica.

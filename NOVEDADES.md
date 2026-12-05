@@ -31,6 +31,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3220 (04-12-2026)
+- Seguridad: al abrir un archivo recibido se revisa lo que de verdad contiene; uno disfrazado ya no se abre como lo que dice ser.
+- Diagnóstico: un archivo que ya está en el buzón ya no sale como «a medias».
+
 ### APK 3218 (04-12-2026)
 - Notas de voz 4–5 veces más ligeras: los audios largos salen mucho más rápido.
 - Recuperadas las ✓✓ de mensajes que el otro sí recibió.
