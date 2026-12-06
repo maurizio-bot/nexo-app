@@ -217,14 +217,18 @@ class NativePhone {
     this._linkOut(this.linkFsm.tick(now), now);
   }
   // diag. 3232 (Kotlin linkSign): la clave de contacto o, si no la hay, la de un agregado de cerca en curso (setAddKeys; solo para la prueba de vida)
-  _linkSign(nx, fields) { const k = (this.ackKeys && this.ackKeys.get(nx)) || (this.addKeys && this.addKeys.get(nx)); return k ? nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + fields).digest().subarray(0, 12).toString('base64') : null; }
+  _linkSign(nx, fields, ask) { const k = (this.ackKeys && this.ackKeys.get(nx)) || (!ask && this.addKeys && this.addKeys.get(nx)); return k ? nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + fields).digest().subarray(0, 12).toString('base64') : null; }
   // Kotlin linkSendLp: la pregunta sale por la cola de siempre, delante de todo (WritePacing.urgentIndex)
   _linkSendLp(a) {
     if (this._noMach() || this.procFrozen) return;
     if (!this.clients.has(a.mac) && !this.serverConnected.has(a.mac)) return;
     this.stats.lpOut = (this.stats.lpOut || 0) + 1;
     this.linkLog.push({ t: Date.now(), what: 'lp', mac: a.mac, nx: a.nx });
-    this._sendChunkedOrSingle(a.mac, LinkLp.build(a.id, this.advertisingId || '', a.nx, this._linkAwake(), (nx, f) => this._linkSign(nx, f)), true);
+    // diag. 3232 (Kotlin linkSignAsk): mis preguntas, solo con la clave de CONTACTO; la del agregado en curso solo sirve para contestar
+    const j = LinkLp.build(a.id, this.advertisingId || '', a.nx, this._linkAwake(), (nx, f) => this._linkSign(nx, f, true));
+    // diag. 3232 (Kotlin LinkHost.lpJson): las que salen a un contacto SIN firma se recuerdan; su respuesta se juzga sin clave
+    if (a.nx && j.indexOf('"t":') < 0) { this._lpUnsigned = this._lpUnsigned || new Set(); this._lpUnsigned.add(a.id); if (this._lpUnsigned.size > 64) this._lpUnsigned.delete(this._lpUnsigned.values().next().value); }
+    this._sendChunkedOrSingle(a.mac, j, true);
   }
   // Kotlin linkAwake: `aw` = la app a la vista y su JS latiendo (linkBeat) hace menos de T_AWAKE
   _linkAwake() { return !this.closedMode && this.appActive !== false && !this.jsFrozen && Date.now() - (this.jsBeatAt || 0) < LINK_CONF.T_AWAKE_MS; }
@@ -344,7 +348,8 @@ class NativePhone {
     else if (p.ack) {
       const now = Date.now(), to = this.linkFsm.lpTarget(mac, p.id);
       if (to == null) return;
-      const chk = (!me && to) ? 'SIN_CLAVE' : LinkLp.check(p, me, to, sign); // Kotlin LinkHost.lpRx: sin saber aún quién soy, solo prueba que vive
+      const signed = !(this._lpUnsigned && this._lpUnsigned.delete(p.id));
+      const chk = (!me && to) ? 'SIN_CLAVE' : LinkLp.check(p, me, to, sign, signed); // Kotlin LinkHost.lpRx: sin saber aún quién soy, solo prueba que vive
       this.stats.lpAcks = (this.stats.lpAcks || 0) + 1;
       this._linkOut(this.linkFsm.lpAck(mac, p.id, chk === 'OK' ? 'ok' : chk === 'SIN_CLAVE' ? 'sinclave' : 'mala', p.aw === 1 && chk !== 'MALA', now), now);
       return;

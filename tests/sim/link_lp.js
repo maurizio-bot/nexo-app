@@ -47,10 +47,12 @@ function answer(p, me, awake, keysLoaded, sign) {
   return '{"v":1,"type":"lpa","id":"' + p.id + '","fr":"' + my + '","aw":' + aw + (t != null ? ',"t":"' + t + '"' : '') + '}';
 }
 
-function check(p, me, to, sign) {
+function check(p, me, to, sign, askedSigned) {
   const peer = low(to);
   if (!p.ack) return 'MALA';
   if (!peer) return 'OK';
+  // diag. 3232 / btcopias.js (Kotlin LinkLp.check): la pregunta salió sin firma (sin clave aún): la respuesta se juzga sin clave
+  if (askedSigned === false) return (!p.fr || p.fr === peer) ? 'SIN_CLAVE' : 'MALA';
   const want = sign(peer, 'lpa|' + p.id + '|' + peer + '|' + low(me) + '|' + p.aw);
   if (want == null) return (!p.fr || p.fr === peer) ? 'SIN_CLAVE' : 'MALA';
   return (p.fr === peer && p.aw >= 0 && p.t && want === p.t) ? 'OK' : 'MALA';

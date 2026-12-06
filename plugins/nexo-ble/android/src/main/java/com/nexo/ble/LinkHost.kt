@@ -97,7 +97,13 @@ object LinkHost {
 
     /** El texto de la pregunta que la máquina mandó hacer. `me` = mi NEXO ID; `awake` = mi app está despierta; `sign` = firma de
      *  pareja con ese contacto (null sin clave). */
-    fun lpJson(a: LinkCore.Out.SendLp, me: String, awake: Boolean, sign: (String, String) -> String?): String = LinkLp.build(a.id, me, a.nx, awake, sign)
+    fun lpJson(a: LinkCore.Out.SendLp, me: String, awake: Boolean, sign: (String, String) -> String?): String {
+        val j = LinkLp.build(a.id, me, a.nx, awake, sign)
+        // diag. 3232: las preguntas a un contacto que salen SIN firma (aún sin clave): su respuesta se juzga sin clave (LinkLp.check)
+        if (a.nx.isNotEmpty() && !j.contains("\"t\":")) synchronized(lpUnsigned) { lpUnsigned.add(a.id); while (lpUnsigned.size > 64) lpUnsigned.remove(lpUnsigned.first()) }
+        return j
+    }
+    private val lpUnsigned = LinkedHashSet<String>()
 
     /**
      * Llegó por esa dirección algo que parece de la prueba de vida (LinkLp.looksLike). Si es una PREGUNTA devuelve la respuesta que
@@ -111,7 +117,8 @@ object LinkHost {
             val to = core.lpTarget(mac, p.id) ?: return null
             // Si aún no sé quién soy, mi pregunta no pudo decirlo ni ir firmada: la respuesta solo prueba que el otro vive (se
             // vuelve a preguntar, ya firmado, en cuanto se sepa: LinkFsm.setMy). Nunca cuenta como «no probó ser él».
-            val chk = if (me.isBlank() && to.isNotEmpty()) LinkLp.Check.SIN_CLAVE else LinkLp.check(p, me, to, sign)
+            val signed = synchronized(lpUnsigned) { !lpUnsigned.remove(p.id) }
+            val chk = if (me.isBlank() && to.isNotEmpty()) LinkLp.Check.SIN_CLAVE else LinkLp.check(p, me, to, signed, sign)
             val name = when (chk) { LinkLp.Check.OK -> "ok"; LinkLp.Check.SIN_CLAVE -> "sinclave"; LinkLp.Check.MALA -> "mala" }
             out(core.lpAck(mac, p.id, name, p.aw == 1 && chk != LinkLp.Check.MALA, now), now)
             return null

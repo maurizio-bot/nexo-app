@@ -38,6 +38,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
      decisión del dueño); soltada tardía BT (`deadbt.js`).
   4. Fallo del Vivo al agregar de cerca (diag. 3232), de raíz: claves de «agregado de cerca en curso» (≤ 10 min, solo memoria) que SOLO
      firman/comprueban la prueba de vida (`NexoBlePlugin.addKeys`, `_addKeysList` en `ble_startup.js`); prueba `agregarmedias.js`.
+     Corregido el mismo día (eeb16b4; `btcopias` y reconecta S17 salían rojas): esa llave solo sirve para CONTESTAR firmado
+     (`linkSignAsk` para preguntar) y una pregunta sin firma se juzga sin clave (`LinkLp.check(askedSigned)`).
   5. Seguridad (aprobada por el dueño 06-12): marca `e2eOk` local en vez de fiarse de `payload.e2e` (`ble_receive.js`) y etiqueta del
      sobre de grupo = HMAC de la llave de remitente.
   6. Medición de todos los caminos: `docs/CALIDAD_CAMINOS.md` §7–§12 (Wi-Fi local 47 %, WD 45 %, puente 50 %, `net.gw` 52 %, cambio 59 %).

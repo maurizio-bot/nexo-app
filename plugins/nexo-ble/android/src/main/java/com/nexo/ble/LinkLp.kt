@@ -93,10 +93,14 @@ object LinkLp {
      * Lo que prueba una respuesta sobre el contacto `to` al que pregunté. Con clave de pareja: tiene que venir de él y firmada.
      * Sin clave todavía: basta la ida y vuelta, salvo que la respuesta diga ser de OTRO. `to` vacío (enlace sin identificar): vale.
      */
-    fun check(p: Packet, me: String, to: String, sign: (String, String) -> String?): Check {
+    fun check(p: Packet, me: String, to: String, askedSigned: Boolean = true, sign: (String, String) -> String?): Check {
         val peer = to.trim().lowercase()
         if (!p.ack) return Check.MALA
         if (peer.isEmpty()) return Check.OK
+        // Diag. 3232 / btcopias.js: la pregunta salió SIN firma (aún no había clave) y la respuesta llega cuando ya la hay. Esa respuesta
+        // no pudo ir firmada (el otro solo firma a quien le firma): se juzga como entonces, sin clave. Antes salía «no probó ser él» →
+        // enlace sin dueño → el otro llamaba sin fin por otra dirección y se le cortaba por «repetido». Ya con clave se pregunta firmado.
+        if (!askedSigned) return if (p.fr.isEmpty() || p.fr == peer) Check.SIN_CLAVE else Check.MALA
         val want = sign(peer, "lpa|${p.id}|$peer|${me.trim().lowercase()}|${p.aw}")
             ?: return if (p.fr.isEmpty() || p.fr == peer) Check.SIN_CLAVE else Check.MALA
         return if (p.fr == peer && p.aw >= 0 && p.t.isNotEmpty() && same(want, p.t)) Check.OK else Check.MALA
