@@ -1,4 +1,4 @@
-import { _nid, _utf8, _day, _scalar, _event, _relayHost, KIND, TTL_MSG, UP_MS, MAX_CONTENT } from './net_link_shared.js';
+import { _nid, _utf8, _unb64, _day, _scalar, _event, _relayHost, KIND, TTL_MSG, UP_MS, MAX_CONTENT } from './net_link_shared.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -7,24 +7,34 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 // los relés nos frenaron, «too many gift wraps»). Antes un mensaje de grupo era un sobre por miembro (groups.js sendText): 25 sobres por
 // mensaje en un grupo de 26. Ahora, a los miembros que pueden leerlo (su build sabe, ya tienen mi llave del grupo y su app está a la
 // vista), UN sobre con la etiqueta del grupo, cifrado con mi llave de remitente del grupo (group_sobre.js) y en los relés que ellos leen.
-// Aquí solo la parte de los relés: la etiqueta (rota cada día; sale del id del grupo: solo los miembros lo saben, el relé no), escuchar
+// Aquí solo la parte de los relés: la etiqueta (rota cada día; sale de la llave de remitente de quien manda —ver _grpTag—), escuchar
 // esas etiquetas, publicar en los relés que cubren a todos (hasta 2 de los de cada uno) y la COMPUERTA de net.send: la copia por
 // miembro de quien quedó cubierto no sube otro sobre (queda «guardado» en el calendario con el sobre del grupo: si su app no confirma, el
 // calendario la manda como siempre). Bluetooth, Wi-Fi y demás caminos no pasan por aquí: no se cierra ninguno.
 var GRP_COV_MS = 120000; // la cobertura de un mensaje vale para su primer envío por internet en 2 min; después, el sobre por miembro de siempre
 
 export const netGrp = {
-  // Etiqueta de un grupo para un día (la misma para todos los miembros: sale del id del grupo)
-  _grpTag(gid, day) {
-    var sk = _scalar(hmac(sha256, _utf8('nexo-gtag|' + gid), _utf8('dia|' + day)));
+  // Etiqueta de los sobres de un REMITENTE en un grupo para un día. 06-12 (seguridad, aprobado por el dueño): antes salía solo del id del
+  // grupo, y quien lo conociera (un ex miembro, alguien que vio una invitación) podía vigilar en los relés cuándo y cuánto habla el grupo.
+  // Ahora sale de la LLAVE DE REMITENTE de quien manda (k, base64; group_sobre.js): solo la tienen los miembros a los que se la dio por el
+  // canal cifrado de siempre, rota cada día y cambia con la lista de miembros (la llave es nueva si la lista cambia: quien sale ya no la
+  // calcula). Una etiqueta por remitente: quien recibe sabe además de quién es el sobre sin probar todas las llaves.
+  _grpTag(gid, day, k) {
+    var raw = null; try { raw = typeof k === 'string' ? _unb64(k) : null; } catch (e) { raw = null; }
+    if (!raw || raw.length !== 32) return null;
+    var sk = _scalar(hmac(sha256, raw, _utf8('nexo-gtag2|' + _nid(gid) + '|dia|' + day)));
     return { sk: sk, pub: bytesToHex(schnorr.getPublicKey(sk)) };
   },
-  // Las etiquetas que escucho (hoy y ayer de cada grupo mío): { map: tag → gid, keys: [sk] } (para la suscripción y la identificación)
+  // Las etiquetas que escucho: por cada grupo mío y cada miembro cuya llave tengo, la de su llave de ahora (hoy y ayer: sobres de antes
+  // de medianoche) y la de la anterior (hoy: sobres en camino al cambiar). { map: tag → gid, keys: [sk] } (suscripción e identificación);
+  // this.grpTagFrom: tag → quién lo manda.
   _grpTagsCalc() {
-    var map = new Map(), keys = [], self = this, gs = this.ble && this.ble.groups;
-    var ids = (gs && typeof gs.sobreGroups === 'function') ? gs.sobreGroups() : [];
-    ids.forEach(function(gid) { [0, -1].forEach(function(o) { var t = self._grpTag(gid, _day(o)); map.set(t.pub, gid); keys.push(t.sk); }); });
-    this.grpTags = map;
+    var map = new Map(), from = new Map(), keys = [], self = this, gs = this.ble && this.ble.groups;
+    var ls = (gs && typeof gs.sobreListenKeys === 'function') ? gs.sobreListenKeys() : [];
+    ls.forEach(function(x) {
+      (x.o || [0]).forEach(function(o) { var t = self._grpTag(x.gid, _day(o), x.k); if (!t || map.has(t.pub)) return; map.set(t.pub, x.gid); from.set(t.pub, x.from); keys.push(t.sk); });
+    });
+    this.grpTags = map; this.grpTagFrom = from;
     return { map: map, keys: keys };
   },
   // ¿Su app está a la vista ahora? (su aviso de presencia «a la vista» o un saludo de su APP hace < 150 s, sin un «me voy» después).
@@ -35,10 +45,11 @@ export const netGrp = {
   },
   // Publicar el sobre de un grupo (b64 = lo cifrado) para los miembros `cub`. Va a los relés que los cubren a todos: hasta 2 de los que lee
   // cada uno (prefiriendo los ya elegidos). Devuelve { ev: id, oks: [urls que lo guardaron] } (oks vacío si no salió).
-  publishGroup(gid, b64, cub) {
+  // k = mi llave de remitente de ahora (de ella sale la etiqueta; sin ella no sale: van los sobres por miembro de siempre)
+  publishGroup(gid, b64, cub, k) {
     var self = this, now = Date.now();
-    if (typeof b64 !== 'string' || b64.length > MAX_CONTENT) return Promise.resolve({ ev: '', oks: [] });
-    var tag = this._grpTag(gid, _day(0));
+    var tag = this._grpTag(gid, _day(0), k);
+    if (!tag || typeof b64 !== 'string' || b64.length > MAX_CONTENT) return Promise.resolve({ ev: '', oks: [] });
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', tag.pub], ['expiration', String(Math.floor(now / 1000) + TTL_MSG)]], b64);
     this._marcar(ev, 'grupo');
     if (this.seen) this.seen.set(ev.id, now); // el mío no vuelve a mí (escucho la misma etiqueta)
@@ -75,11 +86,11 @@ export const netGrp = {
     try { return (await v.p) || ''; } catch (e) { return ''; }
   },
   // Llegó un sobre con la etiqueta de un grupo mío: lo abre group_sobre.js (llaves de remitente de los miembros)
-  async _onGrpEv(gid, ev) {
+  async _onGrpEv(gid, ev, from) {
     var gs = this.ble && this.ble.groups;
     if (!gs || typeof gs.onSobre !== 'function') return;
     var at = Math.min((Number(ev.created_at) || 0) * 1000, Date.now());
     if (at > (this.state.lastSeen || 0)) { this.state.lastSeen = at; this._saveState(); }
-    try { await gs.onSobre(gid, ev.content); } catch (e) { console.warn('[GROUP] Sobre de grupo ilegible: ' + ((e && e.message) || e)); } // i18n-ok: registro
+    try { await gs.onSobre(gid, ev.content, from); } catch (e) { console.warn('[GROUP] Sobre de grupo ilegible: ' + ((e && e.message) || e)); } // i18n-ok: registro
   },
 };
