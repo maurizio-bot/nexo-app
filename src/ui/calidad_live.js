@@ -218,7 +218,8 @@ CalidadLive.prototype.miEst = function() {
     });
     e.l = n; if (cap) e.L = cap;
   } catch (er) {}
-  try { var wdx = ble.wifiDirect; if (!e.wd && wdx && typeof wdx.busy === 'function' && wdx.busy()) e.wd = 1; } catch (er) {}
+  // 06-12: «busy» de wifi_direct.js es un booleano (getter del turno), no una función: con typeof === 'function' nunca se marcaba
+  try { var wdx = ble.wifiDirect, wb = wdx && wdx.busy; if (!e.wd && (typeof wb === 'function' ? wb.call(wdx) : wb === true)) e.wd = 1; } catch (er) {}
   var bat = this._bat;
   if (bat && bat.level >= 0 && bat.level <= 1) { e.b = bat.level < 0.15 && !bat.charging ? 1 : 0; e.z = bat.charging ? 1 : 0; if (e.b) e.g = 0; } // P1b
   return e;
