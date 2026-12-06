@@ -373,6 +373,8 @@ export function clearMyStatus() {
 function _sendAct(nx, act) {
   var id = _sendTextTo(nx, JSON.stringify(act), '', true);
   if (id) _outIds.set(id, nx);
+  // 06-12 (docs/PRESENCIA_RELES.md condición 5): por internet, un estado se recorta solo si un relé va muy lleno (net_publish _prioPaquete)
+  try { var bi = window.bleInterface; if (id && bi) { var eo = bi._estadoOut || (bi._estadoOut = new Set()); eo.add(id); if (eo.size > 2000) eo.delete(eo.values().next().value); } } catch (e) {}
   return id;
 }
 function _broadcastItem(nx, s) {

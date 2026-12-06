@@ -50,7 +50,19 @@ export function aprenderCupo(est, host, aceptados, now) {
 // (p. ej. «too many gift wraps», o uno que rechaza todo lo de una dirección) no dicen cuántos por minuto caben; los cubre la pausa de siempre
 // (rechazoreles.js: aprender 4/min de un relé que rechazaba todo dejaba un texto largo en 6 trozos sin caber nunca).
 export function topeDeRitmo(msg) { return /noting too much|notes? per minute|too many (notes|events) per/i.test(String(msg || '')); }
-// ¿Cabe otro sobre en ese relé este minuto? baja = saludo (solo la mitad del tope)
+// 06-12 (docs/PRESENCIA_RELES.md condición 5, orden del dueño): CUPO CON PRIORIDADES cuando un relé no da más. Parte del tope de cada relé que
+// puede usar cada clase: el mensaje, el saludo/aviso de presencia y las ✓✓ (alta) NUNCA se recortan: todo el tope y, si está lleno, esperan
+// su sitio; los estados solo se recortan si es grave (pasado el 80 % del tope); la sincronía es lo PRIMERO que se recorta (la mitad; se
+// rehace en la siguiente vuelta). Antes la mitad era para el saludo (02-12) y los estados y la sincronía usaban todo el tope.
+export const CUPO_PARTE = Object.freeze({ alta: 1, estado: 0.8, sincro: 0.5 });
+// Sobres por minuto que puede usar esa clase en un relé con tope `cap` (0 = sin tope)
+export function limitePrio(cap, prio) {
+  if (!cap) return 0;
+  var parte = CUPO_PARTE[prio] || 1;
+  return parte >= 1 ? cap : Math.max(1, Math.floor(cap * parte));
+}
+export function cabePrio(enviados, cap, prio) { return !cap || enviados < limitePrio(cap, prio); }
+// ¿Cabe otro sobre en ese relé este minuto? baja = saludo (solo la mitad del tope). (Lo usa la parte nativa y los vectores; la app usa cabePrio.)
 export function cabeEnRele(enviados, cap, baja) {
   if (!cap) return true;
   return enviados < (baja ? Math.max(1, Math.floor(cap * LIMITES.CUPO_SALUDO_PARTE)) : cap);

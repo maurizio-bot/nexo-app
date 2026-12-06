@@ -57,10 +57,9 @@ export function ordenar(urls, mapa, now) {
 // mitad queda fuera) se ROTA, para repartir la cuenta entre todos sus relés. Las 2 primeras son las copias; las demás, la reserva (si uno
 // no da OK a tiempo o dice que no, el siguiente). Si solo lee 2, esos 2.
 export const COPIAS = Object.freeze({ N: 2, OK_MS: 4000, ROT_MARGEN: 0.2, CERCA_PARTE: 0.2 });
-// ¿Está cerca de su tope este minuto? enviados, cap (0 = sin tope), baja (saludo: la mitad). Cerca = le queda ≤ 20 % (mín. 1) de sitio.
-export function cercaDelTope(enviados, cap, baja) {
-  if (!cap) return false;
-  var lim = baja ? Math.max(1, Math.floor(cap / 2)) : cap;
+// ¿Está cerca de su tope este minuto? enviados; lim = lo que puede usar esta clase de sobre (0 = sin tope). Cerca = le queda ≤ 20 % (mín. 1).
+export function cercaDelTope(enviados, lim) {
+  if (!lim) return false;
   return lim - enviados <= Math.max(1, Math.ceil(lim * COPIAS.CERCA_PARTE));
 }
 // cand: [{ u, p (puntuar), cerca (bool), libre (sitio este minuto; Infinity sin tope) }] en el orden de la lista; rot: contador de rotación.

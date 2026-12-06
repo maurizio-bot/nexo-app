@@ -1,7 +1,7 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
-import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, cabeEnRele, topeDeRitmo } from '../core/ruta/politica_reles.js';
+import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
 import { cupoPorMin, anotar as anotarPuntos, puntuar, ordenar as ordenarReles, COPIAS, cercaDelTope, elegirCopias } from '../core/ruta/reles_puntos.js';
 // Métodos de NetLink: PUBLICAR y BAJAR: eventos en los relés, buzón de archivos, publicar en varios y bajar por id.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
@@ -36,14 +36,14 @@ export const netPublish = {
     return t.length;
   },
   _relayCap(u, now) { var m = this.state && this.state.relayCupo; return cupoRele(m && m[u], _relayHost(u), now); },
-  // ¿Este relé está lleno este minuto para este sobre? (baja = saludo)
-  _relayFull(r, u, now, baja) { return !!r && !r.gw && !cabeEnRele(this._relaySent(r, now), this._relayCap(u || r.url, now), baja); },
+  // ¿Este relé está lleno este minuto para este sobre? prio: 'alta' (o nada), 'estado' o 'sincro' (politica_reles.CUPO_PARTE)
+  _relayFull(r, u, now, prio) { return !!r && !r.gw && !cabePrio(this._relaySent(r, now), this._relayCap(u || r.url, now), prio); },
   // ms hasta que alguno de esos relés tenga sitio (0 = ya hay sitio en alguno)
-  _relaySlotIn(list, now, baja) {
+  _relaySlotIn(list, now, prio) {
     var self = this, best = Infinity;
     list.forEach(function(o) {
-      if (!self._relayFull(o.r, o.u, now, baja)) { best = 0; return; }
-      var t = o.r._sentT || [], cap = self._relayCap(o.u, now), lim = baja ? Math.max(1, Math.floor(cap / 2)) : cap;
+      if (!self._relayFull(o.r, o.u, now, prio)) { best = 0; return; }
+      var t = o.r._sentT || [], cap = self._relayCap(o.u, now), lim = limitePrio(cap, prio);
       var at = t.length >= lim ? t[t.length - lim] + QUOTA_WIN_MS + 50 : now;
       best = Math.min(best, Math.max(0, at - now));
     });
@@ -74,12 +74,28 @@ export const netPublish = {
     if (ps.res.length > 6000) ps.res.splice(0, ps.res.length - 6000);
     if (ok && !info.ok) { info.ok = true; ps.tot[info.cl].ok++; }
   },
-  // De qué clase es un sobre (para la cuenta del diagnóstico) y si es de prioridad baja (saludo: solo la mitad del tope de cada relé)
-  _marcar(ev, clase, baja) {
+  // De qué clase es un sobre (para la cuenta del diagnóstico) y su PRIORIDAD en el cupo de cada relé (06-12, condición 5): 'alta' (mensaje,
+  // saludo/presencia, ✓✓: nunca se recorta), 'estado' (solo si es grave) o 'sincro' (lo primero que se recorta). true = 'sincro' (la mitad,
+  // lo que era el saludo antes del 06-12).
+  _marcar(ev, clase, prio) {
     if (!ev) return ev;
     (this._evClase || (this._evClase = new WeakMap())).set(ev, clase);
-    if (baja) (this._baja || (this._baja = new WeakSet())).add(ev);
+    if (prio && prio !== 'alta') (this._evPrio || (this._evPrio = new WeakMap())).set(ev, prio === true ? 'sincro' : prio);
     return ev;
+  },
+  _prioOf(ev) { return (this._evPrio && this._evPrio.get(ev)) || 'alta'; },
+  // La prioridad de un paquete que sale por net.send (condición 5): el saludo, los mensajes y las ✓✓ son 'alta'; un mensaje de un ESTADO
+  // (ble._estadoOut, estados.js) es 'estado'; la sincronía (sus paquetes «sd» y el reenvío de lo que la sincronía vio que falta) es 'sincro'.
+  _prioPaquete(nx, content, opts, calId) {
+    if (opts && opts.hello) return 'alta';
+    if (calId) {
+      if (this.ble && this.ble._estadoOut && this.ble._estadoOut.has(calId)) return 'estado';
+      var tS = this._calSinc && this._calSinc.get(this._calKey(nx, calId));
+      if ((opts && opts.calCausa === 'SINCRO') || (tS && Date.now() - tS < 600000 && !(opts && opts.calCausa))) return 'sincro'; // lo que la sincronía vio que falta (10 min)
+      return 'alta';
+    }
+    var c = typeof content === 'string' ? content.slice(0, 120) : '';
+    return /"t":"sd"/.test(c) ? 'sincro' : 'alta';
   },
   _claseDe(content) {
     var c = typeof content === 'string' ? content.slice(0, 300) : '', m = /"type":"([A-Za-z0-9_-]{1,24})"/.exec(c) || /"t":"([A-Za-z0-9_-]{1,24})"/.exec(c) || /"op":"([A-Za-z0-9_-]{1,24})"/.exec(c);
@@ -236,11 +252,11 @@ export const netPublish = {
   _ordenReles(urls) { return ordenarReles(urls, this._puntos || {}, Date.now()); },
   // 06-12 (condición 8): los relés de un envío (objetos) en el orden en que se usan: las COPIAS.N primeras son las copias; el resto, reserva.
   // Por puntuación, sin los que están cerca de su tope este minuto (se desvía antes del castigo), con más hueco libre y rotando.
-  _copiasOrden(list, now, baja) {
+  _copiasOrden(list, now, prio) {
     var self = this, m = this._puntos || {};
     var cand = list.map(function(r) {
-      var u = r.url, sent = self._relaySent(r, now), cap = self._relayCap(u, now), lim = baja ? Math.max(1, Math.floor(cap / 2)) : cap;
-      return { u: u, p: puntuar(m[u], now), cerca: cercaDelTope(sent, cap, baja), libre: cap ? lim - sent : Infinity };
+      var u = r.url, sent = self._relaySent(r, now), lim = limitePrio(self._relayCap(u, now), prio);
+      return { u: u, p: puntuar(m[u], now), cerca: cercaDelTope(sent, lim), libre: lim ? lim - sent : Infinity };
     });
     this._copiaRot = (this._copiaRot || 0) + 1;
     var byU = new Map(list.map(function(r) { return [r.url, r]; }));
@@ -446,7 +462,7 @@ export const netPublish = {
   // de los datos las dos copias tardan parecido y un margen fijo de 1,5 s daba por perdida la segunda y subía una tercera
   publishEach(ev, timeoutMs, opts) {
     var self = this, qw = (opts && opts.only && self._ownList && self._ownList().length && opts.only.every(function(u) { return self._isOwn && self._isOwn(u); })) ? 0 : self._quotaWait(ev); // 3357: al relé propio no
-    qw = Math.max(qw, self._slotWait(opts && opts.only, false)); // 02-12: si todos están llenos este minuto, espera su sitio (máx. 20 s)
+    qw = Math.max(qw, self._slotWait(opts && opts.only, 'alta')); // 02-12: si todos están llenos este minuto, espera su sitio (máx. 20 s)
     if (qw > 0) return new Promise(function(res) { setTimeout(res, qw); }).then(function() { return self._publishEachNow(ev, timeoutMs, opts); });
     return self._publishEachNow(ev, timeoutMs, opts);
   },
@@ -455,7 +471,7 @@ export const netPublish = {
     return new Promise(function(resolve) {
       var open = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev);
       self.relays.forEach(function(r, u) { if (r.open && !r.gw && !r.lo && (!only || only.indexOf(u) >= 0) && !self.relayCooling(r, now0, bulk0)) open.push({ r: r, u: u }); }); // 3348: no a los que están en pausa; 3355: ni a los de solo escucha
-      open = self._dropFull(open, now0, false); // 02-12: ni a los llenos este minuto
+      open = self._dropFull(open, now0, 'alta'); // 02-12: ni a los llenos este minuto
       // Sin relés propios: un trozo del buzón de archivos sale por los puentes (parte 3; el puente lo acota por bytes). Lo demás
       // (borrados, el canal de diagnósticos…) no pasa por un puente. Se informa la URL del relé de verdad (va en el puntero).
       var viaGw = false;
@@ -501,17 +517,17 @@ export const netPublish = {
   },
 
   // 02-12: candidatos de un envío (los abiertos que publican; con nx y su anuncio, los que él lee) → ms hasta que alguno tenga sitio
-  _slotWait(only, baja, nx) {
+  _slotWait(only, prio, nx) {
     var self = this, now = Date.now(), lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null, list = [];
     self.relays.forEach(function(r, u) { if (r.open && r.ws && !r.gw && (lee ? lee.indexOf(u) >= 0 : !r.lo) && (!only || only.indexOf(u) >= 0) && !self.relayCooling(r, now)) list.push({ r: r, u: u }); });
     if (!list.length) return 0;
-    var w = self._relaySlotIn(list, now, baja);
+    var w = self._relaySlotIn(list, now, prio);
     if (w > 0 && w <= SLOT_WAIT_MAX_MS && (!self._slotSaid || now - self._slotSaid > 30000)) { self._slotSaid = now; console.log('[NET] Todos los relés de este envío están llenos este minuto (tope por relé): espera ' + Math.round(w / 1000) + ' s a tener sitio'); } // i18n-ok: registro
     return w > SLOT_WAIT_MAX_MS ? 0 : w;
   },
   // Quita los relés llenos este minuto (lista de { r, u } o de relés); los cuenta para el diagnóstico
-  _dropFull(list, now, baja) {
-    var self = this, out = list.filter(function(o) { var r = o.r || o; return !self._relayFull(r, o.u || r.url, now, baja); });
+  _dropFull(list, now, prio) {
+    var self = this, out = list.filter(function(o) { var r = o.r || o; return !self._relayFull(r, o.u || r.url, now, prio); });
     if (out.length < list.length) this._fullSkips = (this._fullSkips || 0) + (list.length - out.length);
     return out;
   },
@@ -520,15 +536,16 @@ export const netPublish = {
   // nx (fase 1, 28-11): el sobre es para ese contacto: va solo a los relés que él lee (si los anunció; política común destinos())
   _publish(ev, only, nx) {
     var self = this, wait = only ? 0 : Math.max(self._bulkWait(ev), self._quotaWait(ev)); // al relé propio (only) no: no limita; 3357: cupo
-    // 02-12: todos sus relés llenos este minuto → el texto espera su sitio (≤ 20 s); el saludo no espera (sale por los que tengan sitio o no sale)
-    if (!(self._baja && self._baja.has(ev))) wait = Math.max(wait, self._slotWait(only, false, nx));
+    // 02-12: todos sus relés llenos este minuto → el texto espera su sitio (≤ 20 s). 06-12 (condición 5): lo de prioridad alta (mensaje,
+    // saludo/presencia, ✓✓) espera su sitio; un estado o la sincronía no esperan: salen por los que tengan sitio o se recortan (se rehacen)
+    if (self._prioOf(ev) === 'alta') wait = Math.max(wait, self._slotWait(only, 'alta', nx));
     if (wait > 0) return new Promise(function(res) { setTimeout(res, wait); }).then(function() { return self._publishNow(ev, only, nx); });
     return self._publishNow(ev, only, nx);
   },
   _publishNow(ev, only, nx) {
     var self = this;
     return new Promise(function(resolve, reject) {
-      var open = [], cooling = [], reserva = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev), baja = !!(self._baja && self._baja.has(ev));
+      var open = [], cooling = [], reserva = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev);
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
       if (lee) {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
@@ -537,7 +554,7 @@ export const netPublish = {
         self.relays.forEach(function(r, u) { if (!r.fetchOnly) vista.push({ url: u, abierto: !!(r.open && r.ws), hasta: r.coolUntil || 0, soloLeer: !!r.lo, puente: !!r.gw, hastaPesado: (r.bulkLim && r.bulkLim.hasta) || 0 }); });
         var d = destinos(vista, lee, now0, bulk0);
         self._ordenReles(d.publicar).forEach(function(u) { open.push(self.relays.get(u)); }); // fase 1 B.5.3: los mejor puntuados primero
-        var open0 = open.length; open = self._dropFull(open, now0, baja); // 02-12: ni a los llenos este minuto (tope por relé)
+        var open0 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open0 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (los relés que lee ' + nx + ' están llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno
         if (!open.length) {
           self._routeNote(nx, d.motivo, lee);
@@ -551,11 +568,11 @@ export const netPublish = {
         }
         // 06-12 (docs/PRESENCIA_RELES.md condición 8): hasta 2 copias aceptadas, no a todos sus relés: los 2 mejores (rotando) y el resto de
         // reserva, por si uno no da OK a tiempo o dice que no
-        var orden = self._copiasOrden(open, now0, baja);
+        var orden = self._copiasOrden(open, now0, prio);
         open = orden.slice(0, COPIAS.N); reserva = orden.slice(COPIAS.N);
       } else {
         self.relays.forEach(function(r, u) { if (r.open && !r.lo && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
-        var open1 = open.length; open = self._dropFull(open, now0, baja); // 02-12: ni a los llenos este minuto (tope por relé)
+        var open1 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open1 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (todos llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno
       }
       // 3348: todos los abiertos en pausa → pendiente ya, sin mandarles nada (cada sobre más sería otra infracción)
@@ -584,7 +601,7 @@ export const netPublish = {
         if (fin) return;
         while (oks + vivos < need && reserva.length) {
           var r = reserva.shift(), now = Date.now();
-          if (!r || !r.open || !r.ws || self.relayCooling(r, now, bulk0) || self._relayFull(r, r.url, now, baja)) continue;
+          if (!r || !r.open || !r.ws || self.relayCooling(r, now, bulk0) || self._relayFull(r, r.url, now, prio)) continue;
           lanzar(r, true);
         }
         if (oks >= need || (!esperan && !reserva.length)) terminar();

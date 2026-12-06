@@ -618,6 +618,7 @@ export class NetLink {
       var gEv = this._grpCov ? await this._grpCovered(nx, calId) : '';
       if (gEv) { var nowG = Date.now(); this.calSale(nx, calId, content.length, nowG); this.calGuardado(nx, calId, nowG, gEv, content); return true; }
     }
+    var prio = this._prioPaquete(nx, content, opts, calId); // 06-12 (condición 5): la prioridad en el cupo de cada relé
     var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
       if (!calId) return;
       pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
@@ -627,7 +628,7 @@ export class NetLink {
     if (rep) {
       console.log('[NET] reintento a ' + nx + ': republico el mismo evento (' + String(rep.ev.id || '').slice(0, 8) + ', vez ' + (rep.veces + 1) + ')');
       calPre();
-      this._marcar(rep.ev, (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : 'reintento ' + this._claseDe(content)));
+      this._marcar(rep.ev, (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : 'reintento ' + this._claseDe(content)), prio);
       var pubR = this._publishOwn(rep.ev, rep.ttl === TTL_MSG ? null : this._ownOnlyFor(nx), nx);
       calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;
@@ -681,7 +682,7 @@ export class NetLink {
     // 3151: lo pesado (parte de llamada, trozo de un archivo en vivo) solo al relé propio si los dos leemos de él (net_own.js)
     if (repOk) this._repub.guardar(nx, content, rdia, ev, ttl, Date.now());
     if (!viaJoin) calPre();
-    this._marcar(ev, hello0 ? 'saludo' : (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : this._claseDe(content)), hello0);
+    this._marcar(ev, hello0 ? 'saludo' : (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : this._claseDe(content)), prio);
     // fase 1: lo demás, a los relés que él lee. El saludo iba a TODOS (aún no sé dónde lee); 02-12 (damus «noting too much»): si ya sé dónde
     // lee (su anuncio vigente), el saludo va solo ahí: es donde lo va a leer, y a 27 contactos × todos los relés se pasaba el tope de damus
     var helloNx = hello0 && this.peerReads(nx) ? nx : null;
