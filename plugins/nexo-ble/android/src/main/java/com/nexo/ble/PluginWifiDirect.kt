@@ -1,9 +1,13 @@
 package com.nexo.ble
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.wifi.WifiManager
 import android.net.wifi.p2p.WifiP2pConfig
+import android.net.wifi.p2p.WifiP2pInfo
 import android.net.wifi.p2p.WifiP2pManager
 import android.os.Build
 import android.os.Looper
@@ -86,6 +90,29 @@ private fun NexoBlePlugin.wdState(cb: (String) -> Unit) {
     } catch (e: Exception) { parts["p2p"] = "error ${e.message}"; finish() }
 }
 
+// 06-12 (auditoría, hallazgo 6): esperar al AVISO de Android (WIFI_P2P_CONNECTION_CHANGED) en vez de preguntar cada 250 ms. `listo(info)`
+// dice si ese aviso es el que se espera; `fin(info)` se llama una vez: con el aviso, o con null al vencer `topeMs`. El aviso es «pegajoso»:
+// al registrarse llega el estado de ahora (si ya está como se espera, termina al momento).
+@Suppress("DEPRECATION")
+private fun NexoBlePlugin.wdAlAviso(topeMs: Long, listo: (WifiP2pInfo?) -> Boolean, fin: (WifiP2pInfo?) -> Unit) {
+    val hecho = java.util.concurrent.atomic.AtomicBoolean(false)
+    var rcv: BroadcastReceiver? = null
+    fun terminar(info: WifiP2pInfo?) {
+        if (!hecho.compareAndSet(false, true)) return
+        rcv?.let { try { context.unregisterReceiver(it) } catch (e: Exception) {} }
+        fin(info)
+    }
+    rcv = object : BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: Intent?) {
+            val info = try { if (Build.VERSION.SDK_INT >= 33) i?.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO, WifiP2pInfo::class.java) else i?.getParcelableExtra(WifiP2pManager.EXTRA_WIFI_P2P_INFO) } catch (e: Exception) { null }
+            if (listo(info)) mainHandler.post { terminar(info) }
+        }
+    }
+    val f = IntentFilter(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
+    try { if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(rcv, f, Context.RECEIVER_NOT_EXPORTED) else context.registerReceiver(rcv, f) } catch (e: Exception) { rcv = null }
+    mainHandler.postDelayed({ terminar(null) }, topeMs)
+}
+
 private fun NexoBlePlugin.wdTearDown(waitedMs: Long = 0L) {
     // 3341: con un archivo grande yendo por Wi-Fi local (quizá por la red de este grupo) no se desmonta: se mira otra vez en 5 s (tope 30 min)
     if (BigLanBusy.n.get() > 0 && waitedMs < 30 * 60000L) {
@@ -138,8 +165,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     val pass = wdRandom(16)
     val cfg = WifiP2pConfig.Builder().setNetworkName(name).setPassphrase(pass)
         .enablePersistentMode(false).setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_AUTO).build()
-    // Esperas antes de cada reintento (en total ~5 s; la oferta del otro espera 25 s)
-    val retryMs = longArrayOf(700, 1500, 2500)
+    // 06-12 (hallazgo 6): reintentos según el motivo (WdDecide: solo «ocupado» se reintenta; «no soportado» falla al momento)
     var start: (Int) -> Unit = { _ -> }
     fun create(attempt: Int) {
         val m = p2pManager
@@ -170,30 +196,38 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
             }
             override fun onFailure(reason: Int) {
                 failReasons.append(reason).append(',')
-                if (!wdWifiOn()) {
-                    remLog("WARN", "WIFI_DIRECT", "Crear grupo para $transferId falló ($reason): Wi-Fi APAGADO")
-                    call.reject("Wi-Fi apagado", "WD_WIFI_OFF")
-                } else if (attempt < retryMs.size) {
-                    remLog("WARN", "WIFI_DIRECT", "Crear grupo para $transferId falló ($reason), intento ${attempt + 1}: se reintenta en ${retryMs[attempt]} ms")
-                    mainHandler.postDelayed({
-                        if (attempt == 1) p2pReset()   // al segundo reintento, canal nuevo
-                        start(attempt + 1)
-                    }, retryMs[attempt])
-                } else wdState { st ->
-                    remLog("WARN", "WIFI_DIRECT", "No se pudo crear el grupo para $transferId ($reason) tras ${attempt + 1} intentos. Estado: $st")
-                    call.reject("No se pudo crear el grupo ($reason; $st)", "WD_GROUP")
+                when (val paso = WdDecide.alFallar(reason, attempt, wdWifiOn(), "WD_GROUP")) {
+                    is WdDecide.Paso.Reintentar -> {
+                        remLog("WARN", "WIFI_DIRECT", "Crear grupo para $transferId falló ($reason), intento ${attempt + 1}: se reintenta en ${paso.enMs} ms" + (if (paso.canalNuevo) " con canal nuevo" else ""))
+                        mainHandler.postDelayed({ if (paso.canalNuevo) p2pReset(); start(attempt + 1) }, paso.enMs)
+                    }
+                    is WdDecide.Paso.Fallar -> if (paso.code == "WD_WIFI_OFF") {
+                        remLog("WARN", "WIFI_DIRECT", "Crear grupo para $transferId falló ($reason): Wi-Fi APAGADO")
+                        call.reject("Wi-Fi apagado", "WD_WIFI_OFF")
+                    } else wdState { st ->
+                        remLog("WARN", "WIFI_DIRECT", "No se pudo crear el grupo para $transferId ($reason) tras ${attempt + 1} intento(s). Estado: $st")
+                        call.reject("No se pudo crear el grupo ($reason; $st)", paso.code)
+                    }
                 }
             }
         })
     }
+    // 06-12 (hallazgo 6): si queda un grupo de antes, se quita y se ESPERA al aviso de Android de que ya no está (antes se creaba el nuevo
+    // nada más aceptar la orden de quitarlo, con el anterior aún montado: «ocupado» y reintentos). Sin grupo, se crea directo.
     start = { attempt ->
         val m = p2pManager
         val ch = p2pChannel
         if (m == null || ch == null) call.reject("Wi-Fi Direct no disponible", "WD_UNAVAILABLE")
-        else m.removeGroup(ch, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() { create(attempt) }
-            override fun onFailure(reason: Int) { create(attempt) }
-        })
+        else m.requestGroupInfo(ch) { g ->
+            if (g == null) create(attempt)
+            else {
+                wdAlAviso(WdDecide.REMOVE_WAIT_MS, { info -> info != null && !info.groupFormed }) { info ->
+                    if (info == null) remLog("WARN", "WIFI_DIRECT", "El grupo anterior no confirmó que se quitó en ${WdDecide.REMOVE_WAIT_MS / 1000} s: se crea igual")
+                    create(attempt)
+                }
+                m.removeGroup(ch, null)
+            }
+        }
     }
     mainHandler.post { start(0) }
 }
@@ -316,26 +350,37 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
             }
         }.start()
     }
-    fun waitGroup(attempt: Int) {
-        m.requestConnectionInfo(ch) { info ->
+    // 06-12 (hallazgo 6): se espera el AVISO de Android de que el grupo se formó (antes: preguntar cada 250 ms, 80 veces)
+    fun waitGroup() {
+        wdAlAviso(WdDecide.JOIN_TIMEOUT_MS, { info -> info != null && info.groupFormed && info.groupOwnerAddress != null }) { info ->
             val addr = info?.groupOwnerAddress
-            if (info != null && info.groupFormed && addr != null) push(addr)
-            else if (attempt < 80) mainHandler.postDelayed({ waitGroup(attempt + 1) }, 250)
+            if (info != null && addr != null) push(addr)
             else wdState { st ->
-                remLog("WARN", "WIFI_DIRECT", "No se pudo entrar al grupo del otro para $transferId en 20 s. Estado: $st")
+                remLog("WARN", "WIFI_DIRECT", "No se pudo entrar al grupo del otro para $transferId en ${WdDecide.JOIN_TIMEOUT_MS / 1000} s. Estado: $st")
                 wdTearDown(); call.reject("El grupo no se formó ($st)", "WD_TIMEOUT")
             }
         }
     }
-    mainHandler.post {
-        m.connect(ch, cfg, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() { waitGroup(0) }
+    var join: (Int) -> Unit = { _ -> }
+    join = { attempt ->
+        val mm = p2pManager ?: m
+        val cc = p2pChannel ?: ch
+        mm.connect(cc, cfg, object : WifiP2pManager.ActionListener {
+            override fun onSuccess() { waitGroup() }
             override fun onFailure(reason: Int) {
-                wdState { st ->
-                    remLog("WARN", "WIFI_DIRECT", "No se pudo conectar al grupo del otro para $transferId ($reason). Estado: $st")
-                    call.reject("No se pudo conectar ($reason; $st)", "WD_CONNECT")
+                when (val paso = WdDecide.alFallar(reason, attempt, wdWifiOn(), "WD_CONNECT")) {
+                    is WdDecide.Paso.Reintentar -> {
+                        remLog("WARN", "WIFI_DIRECT", "Unirse al grupo para $transferId falló ($reason), intento ${attempt + 1}: se reintenta en ${paso.enMs} ms")
+                        mainHandler.postDelayed({ if (paso.canalNuevo) p2pReset(); join(attempt + 1) }, paso.enMs)
+                    }
+                    is WdDecide.Paso.Fallar -> if (paso.code == "WD_WIFI_OFF") call.reject("Wi-Fi apagado", "WD_WIFI_OFF")
+                    else wdState { st ->
+                        remLog("WARN", "WIFI_DIRECT", "No se pudo conectar al grupo del otro para $transferId ($reason). Estado: $st")
+                        call.reject("No se pudo conectar ($reason; $st)", paso.code)
+                    }
                 }
             }
         })
     }
+    mainHandler.post { join(0) }
 }
