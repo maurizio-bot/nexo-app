@@ -1,0 +1,263 @@
+/**
+ * fenix_aviso.js — Fénix fase 3, punto 5 (dueño 06-12, docs/FENIX.md): «la cuenta se usa YA; el aviso no frena».
+ *
+ * Teléfono nuevo (recién recuperado): crea un id de dispositivo propio (rd, no va en la copia) y avisa a TODOS sus contactos
+ * «X recuperó su cuenta en otro teléfono» (paquete 'fa', firmado con la identidad de la cuenta): de cerca al conectar y por internet
+ * por el buzón por NEXO ID (net_link.sendFenix: llega aunque no esté en línea; los relés lo guardan 7 días). También a su propio
+ * buzón: si el teléfono anterior sigue vivo, lo ve.
+ * Contactos: ven el aviso durante 24 h (3+ trozos) o 48 h (1–2) desde que les llega; los guardianes de X (y el teléfono anterior)
+ * tienen el botón «No fue él». Al tocarlo sale un 'fn' firmado (el guardián con SU clave + la lista de guardianes firmada por X al
+ * respaldar, para que lo compruebe quien no lo conoce; el teléfono anterior con la identidad de X y su desbloqueo) a todos los
+ * contactos de X (lista firmada) y al buzón de X. Quien lo acepta deja de confiar en ese teléfono (fenix_rev.js): no le entrega ni
+ * le acepta mensajes y muestra un aviso claro.
+ */
+import { e2eSign, e2eMyPublicKey } from '../vault/e2e_crypto.js';
+import { t } from '../ui/i18n.js';
+import { fxAvisoBody, fxVetoBody, fxRosBody, FX_AVISO_LONG, FX_AVISO_SHORT } from './fenix_regla.js';
+import { fxRevLoad, fxRevNoteLink } from './fenix_rev.js';
+import { _nid, _isNx, _rand, _hex, _utf8, _b64, _unb64, _load, _save } from './fenix_util.js';
+
+var FILE = 'nexo_fenix_aviso.json';
+var RD_KEY = 'nexo_fenix_rd'; // copia inmediata del rd (el kx puede salir antes de leer el archivo)
+function _lsGet() { try { return (typeof localStorage !== 'undefined' && localStorage.getItem(RD_KEY)) || ''; } catch (e) { return ''; } }
+function _lsSet(v) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(RD_KEY, v); } catch (e) {} }
+var SLACK = 3600000, FUTURE = 600000, PUMP_MS = 30000;
+var _HEX32 = /^[0-9a-f]{32}$/, _SIG = /^[A-Za-z0-9+/=]{40,200}$/, _PK = /^[A-Za-z0-9+/=]{80,100}$/;
+
+async function _verify(pkB64, sigB64, text) {
+  try {
+    if (!_PK.test(pkB64 || '') || !_SIG.test(sigB64 || '')) return false;
+    var s = crypto.subtle, k = await s.importKey('raw', _unb64(pkB64), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return await s.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(sigB64), _utf8(text));
+  } catch (e) { return false; }
+}
+async function _sign(text) { var s = await e2eSign(_utf8(text)); return s ? _b64(s) : null; }
+function _ev(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {} }
+function _clampMs(ms) { return Math.max(FX_AVISO_SHORT, Math.min(FX_AVISO_LONG, Number(ms) || FX_AVISO_LONG)); }
+
+export class FenixAviso {
+  constructor(ble, fx) {
+    this.ble = ble; this.fx = fx;
+    this.d = { mine: null, seen: {}, claims: {}, rev: {}, out: [] };
+    this.sent = {};      // (sesión) qué se mandó ya por cada enlace
+    this.gate = null;    // pruebas: sustituye al desbloqueo (fx.ent.gate = appLockConfirm)
+    this.ready = null;
+    this._timer = null;
+  }
+  me() { return _nid(this.ble && this.ble.localNexoId); }
+  _contacts() { return (this.ble && typeof this.ble.getBLEContacts === 'function') ? (this.ble.getBLEContacts() || []) : []; }
+  _contact(nx) { return this._contacts().find(function(c) { return _nid(c.nexoId || c.deviceUUID) === nx; }) || null; }
+  init() {
+    var self = this;
+    if (self.ready) return self.ready;
+    self.ready = _load(FILE).then(function(t) {
+      try { var d = t ? JSON.parse(t) : null; if (d) ['mine', 'seen', 'claims', 'rev', 'out'].forEach(function(k) { if (d[k] != null) self.d[k] = d[k]; }); } catch (e) {}
+      fxRevLoad(self.d.rev);
+      if (self.d.mine && self.d.mine.rd) _lsSet(self.d.mine.rd);
+      if (!self._timer) self._timer = setInterval(function() { self._pump(); }, PUMP_MS);
+      setTimeout(function() { self._pump(); }, 3000);
+    });
+    return self.ready;
+  }
+  _save() { return _save(FILE, JSON.stringify(this.d)); }
+
+  // ---------- teléfono nuevo ----------
+  myRd() { var rd = (this.d.mine && this.d.mine.rd) || _lsGet(); return /^[0-9a-f]{32}$/.test(rd) ? rd : ''; }
+  async onRestored(acc, rs, ms) {
+    var pk = null;
+    try { pk = JSON.parse(acc.identity || 'null').pub || null; } catch (e) {}
+    this.d.mine = { nx: _nid(acc.nexoId), rs: rs, rd: _hex(_rand(16)), ms: _clampMs(ms), pk: pk, done: {} };
+    _lsSet(this.d.mine.rd);
+    await this._save();
+    console.log('[FENIX] Cuenta usable ya; aviso a los contactos durante ' + Math.round(this.d.mine.ms / 3600000) + ' h (pueden decir «No fue él»)');
+  }
+  // El aviso firmado (con la identidad de la cuenta: se firma tras el reinicio, cuando ya es la recuperada)
+  async _aviso() {
+    var m = this.d.mine;
+    if (!m || m.vetoed || Date.now() > m.rs + m.ms) return null;
+    if (m.sig) return { nx: m.nx, rs: m.rs, rd: m.rd, ms: m.ms, sig: m.sig };
+    if (!m.pk || e2eMyPublicKey() !== m.pk || this.me() !== m.nx) return null;
+    var a = { nx: m.nx, rs: m.rs, rd: m.rd, ms: m.ms };
+    a.sig = await _sign(fxAvisoBody(a));
+    if (!a.sig) return null;
+    m.sig = a.sig;
+    await this._save();
+    return a;
+  }
+
+  // Un contacto conectado (kx): el aviso y los «No fue él» pendientes, una vez por sesión y enlace
+  onPeer(nx, dev) {
+    var self = this;
+    if (!dev || !self.fx || typeof self.fx._ctl !== 'function') return;
+    var s = self.sent[nx + '|' + dev] = self.sent[nx + '|' + dev] || {};
+    self.init().then(function() { return self._aviso(); }).then(function(a) {
+      if (a && !s.fa) { s.fa = 1; self.fx._ctl(dev, { type: 'fa', a: a }); }
+      self.d.out.forEach(function(o) { if (o.to.indexOf(nx) >= 0 && !s['fn' + o.v.rd]) { s['fn' + o.v.rd] = 1; self.fx._ctl(dev, { type: 'fn', v: o.v }); } });
+    }).catch(function() {});
+  }
+  // El kx de un enlace dice qué teléfono es (rd, solo el que recuperó una cuenta)
+  noteKx(nx, dev, rd) { fxRevNoteLink(nx, dev, rd); }
+
+  // Por el buzón de internet: avisos a todos mis contactos (y a mi propio buzón) y los «No fue él» pendientes. Reintenta lo que no salió
+  async _pump() {
+    var net = this.ble && this.ble.net, self = this;
+    if (!net || typeof net.sendFenix !== 'function' || this._pumping) return;
+    this._pumping = true;
+    try {
+      var a = await this._aviso();
+      if (a) {
+        var m = this.d.mine, to = this._contacts().map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx).concat([m.nx]);
+        for (var i = 0; i < to.length; i++) {
+          if (m.done[to[i]]) continue;
+          try { await net.sendFenix(to[i], { k: 'fa', p: { a: a } }); m.done[to[i]] = Date.now(); } catch (e) { break; } // sin red: la próxima vuelta
+        }
+        await this._save();
+      }
+      var now = Date.now();
+      this.d.out = this.d.out.filter(function(o) { return now - o.v.ts < 7 * 86400000; });
+      for (var j = 0; j < this.d.out.length; j++) {
+        var o = this.d.out[j];
+        for (var k = 0; k < o.to.length; k++) {
+          if (o.done[o.to[k]]) continue;
+          try { await net.sendFenix(o.to[k], { k: 'fn', p: { v: o.v } }); o.done[o.to[k]] = Date.now(); } catch (e) { break; }
+        }
+      }
+      if (this.d.out.length) await this._save();
+    } catch (e) { console.warn('[FENIX] Avisos: ' + (e && e.message)); }
+    self._pumping = false;
+  }
+
+  // ---------- lo que llega ('fa' / 'fn') ----------
+  handle(p, dev, info) {
+    var self = this;
+    self.init().then(function() { return p.type === 'fa' ? self._onAviso(p.a, dev) : self._onVeto(p.v, dev); })
+      .catch(function(e) { console.warn('[FENIX] ' + (e && e.message)); });
+    return true;
+  }
+
+  async _onAviso(a, dev) {
+    if (!a || !_isNx(_nid(a.nx)) || !(a.rs > 0) || !_HEX32.test(a.rd || '') || !_SIG.test(a.sig || '')) return 'shape';
+    var nx = _nid(a.nx), now = Date.now();
+    if (nx === this.me()) {
+      // Alguien recuperó MI cuenta en otro teléfono (yo soy el anterior), o es mi propio aviso que vuelve
+      if (a.rd === this.myRd() || this.d.claims[a.rd]) return 'mine';
+      if (!(await _verify(e2eMyPublicKey(), a.sig, fxAvisoBody(a)))) return 'bad_sig';
+      this.d.claims[a.rd] = { rs: a.rs, rd: a.rd, at: now, until: now + _clampMs(a.ms) };
+      await this._save();
+      console.warn('[FENIX] Otro teléfono recuperó MI cuenta: puedo decir «No fui yo»');
+      _ev('nexo:fenix:aviso', { self: true, nx: nx, rd: a.rd, until: this.d.claims[a.rd].until, canVeto: true });
+      return 'claim';
+    }
+    var c = this._contact(nx);
+    if (!c || !c.publicKey) return 'not_contact';
+    if (dev && !/^(net|lan)/i.test(String(dev))) fxRevNoteLink(nx, dev, a.rd); // llegó por un enlace de cerca: ese enlace es el teléfono nuevo
+    var cur = this.d.seen[nx];
+    if (cur && cur.rd === a.rd) return 'dup';
+    if (!(await _verify(c.publicKey, a.sig, fxAvisoBody(a)))) { console.warn('[FENIX] Aviso de recuperación de ' + nx + ' sin firma válida: ignorado'); return 'bad_sig'; }
+    this.d.seen[nx] = { rs: a.rs, rd: a.rd, at: now, until: now + _clampMs(a.ms) };
+    await this._save();
+    var guardian = !!(this.fx && this.fx.store && this.fx.store.owners[nx]);
+    console.log('[FENIX] ' + nx + ' recuperó su cuenta en otro teléfono' + (guardian ? ' (soy su guardián: puedo decir «No fue él»)' : ''));
+    _ev('nexo:fenix:aviso', { nx: nx, name: c.name || nx, rd: a.rd, until: this.d.seen[nx].until, canVeto: guardian });
+    return 'seen';
+  }
+
+  // Avisos activos (para Ajustes y la primera pantalla): [{ nx, name, rd, until, canVeto, self }]
+  list() {
+    var now = Date.now(), self = this, out = [];
+    Object.keys(this.d.seen).forEach(function(nx) {
+      var s = self.d.seen[nx];
+      if (s.until > now && !s.vetoed) { var c = self._contact(nx); out.push({ nx: nx, name: (c && c.name) || nx, rd: s.rd, until: s.until, canVeto: !!(self.fx && self.fx.store && self.fx.store.owners[nx]) }); }
+    });
+    Object.keys(this.d.claims).forEach(function(rd) { var s = self.d.claims[rd]; if (s.until > now && !s.vetoed) out.push({ nx: self.me(), self: true, rd: rd, until: s.until, canVeto: true }); });
+    return out;
+  }
+
+  // «No fue él» (guardián) / «No fui yo» (teléfono anterior). → 'sent' | motivo
+  async veto(nx, rd) {
+    await this.init();
+    nx = _nid(nx);
+    var me = this.me(), now = Date.now(), v, to;
+    if (nx === me) {
+      var cl = this.d.claims[rd];
+      if (!cl || now > cl.until) return 'no_claim';
+      // Como Fénix Entorno (3150, dueño 16-11): desde el teléfono anterior exige su desbloqueo (un ladrón con el teléfono abierto no frena al dueño)
+      var gate = this.gate || (this.fx && this.fx.ent && this.fx.ent.gate);
+      var g = gate ? await gate(t('fx3_veto_auth', 'Confirma que no fuiste tú')) : { ok: true };
+      if (!g || g.none) return 'no_lock';
+      if (!g.ok) return 'auth_failed';
+      v = { o: me, rs: cl.rs, rd: rd, by: me, ts: now, k: 'o' };
+      to = this._contacts().map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx);
+      cl.vetoed = now;
+    } else {
+      var s = this.d.seen[nx], rec = this.fx && this.fx.store && this.fx.store.owners[nx];
+      if (!rec) return 'not_guardian';
+      if (!s || s.rd !== rd || now > s.until) return 'no_aviso';
+      if (!rec.ros) return 'no_roster';
+      v = { o: nx, rs: s.rs, rd: rd, by: me, ts: now, k: 'g', ros: rec.ros };
+      to = (rec.ros.cs || []).concat((rec.ros.g || []).map(function(x) { return x[0]; })).concat([nx]);
+    }
+    v.sig = await _sign(fxVetoBody(v));
+    if (!v.sig) return 'no_key';
+    if (nx !== me) await this._apply(v);
+    var seen = {};
+    to = to.map(_nid).filter(function(x) { if (!_isNx(x) || (x === me && nx !== me) || seen[x]) return false; seen[x] = 1; return true; }); // el anterior: también a mi buzón (lo ve el nuevo)
+    if (nx === me) to.push(me);
+    this.d.out.push({ v: v, to: to, done: {} });
+    await this._save();
+    var self = this;
+    to.forEach(function(x) { var dev = self.fx && self.fx._readyDevice && self.fx._readyDevice(x); if (dev) { (self.sent[x + '|' + dev] = self.sent[x + '|' + dev] || {})['fn' + rd] = 1; self.fx._ctl(dev, { type: 'fn', v: v }); } });
+    console.warn('[FENIX] «No fue él» para el teléfono que recuperó la cuenta ' + nx + ': aviso a ' + to.length + ' contacto(s)');
+    this._pump();
+    return 'sent';
+  }
+
+  async _onVeto(v, dev) {
+    if (!v || !_isNx(_nid(v.o)) || !_isNx(_nid(v.by)) || !(v.rs > 0) || !_HEX32.test(v.rd || '') || !(v.ts > 0) || (v.k !== 'o' && v.k !== 'g') || !_SIG.test(v.sig || '')) return 'shape';
+    var o = _nid(v.o), now = Date.now(), me = this.me();
+    if (v.ts > now + FUTURE) return 'future';
+    var ownerKey = o === me ? e2eMyPublicKey() : ((this._contact(o) || {}).publicKey || null);
+    if (!ownerKey) return 'not_contact';
+    var key = null;
+    if (v.k === 'o') { if (_nid(v.by) !== o) return 'shape'; key = ownerKey; }
+    else {
+      var by = _nid(v.by), gc = this._contact(by);
+      if (gc && gc.publicKey && !gc.pendingKey && !gc.pkHearsay) key = gc.publicKey;
+      var ros = v.ros;
+      if (!key && ros && _nid(ros.nx) === o && Array.isArray(ros.g) && (await _verify(ownerKey, ros.sig, fxRosBody(ros)))) {
+        var hit = ros.g.find(function(x) { return Array.isArray(x) && _nid(x[0]) === by; });
+        if (hit) key = hit[1];
+      }
+      if (!key) return 'unknown_guardian';
+    }
+    if (!(await _verify(key, v.sig, fxVetoBody(v)))) { console.warn('[FENIX] «No fue él» de ' + v.by + ' sin firma válida: ignorado'); return 'bad_sig'; }
+    if (o === me) {
+      if (v.rd === this.myRd() && this.d.mine && !this.d.mine.vetoed) {
+        this.d.mine.vetoed = now; await this._save();
+        console.warn('[FENIX] Mi recuperación fue rechazada («No fue él»): los contactos ya no confían en este teléfono');
+        _ev('nexo:fenix:vetoed', { self: true, nx: o, by: _nid(v.by) });
+      }
+      return 'self';
+    }
+    // Dentro del aviso (desde que me llegó, o si aún no me llegó: un «No fue él» reciente vale y frena al teléfono cuando aparezca)
+    var s = this.d.seen[o];
+    if (s && s.rd === v.rd ? v.ts > s.at + FX_AVISO_LONG + SLACK : now - v.ts > FX_AVISO_LONG + SLACK) return 'late';
+    return (await this._apply(v)) ? 'applied' : 'dup';
+  }
+
+  async _apply(v) {
+    var o = _nid(v.o), r = this.d.rev[o] = this.d.rev[o] || { rd: [], at: 0 };
+    if (r.rd.indexOf(v.rd) >= 0) return false;
+    r.rd.push(v.rd); r.rd = r.rd.slice(-10); r.at = Date.now(); r.by = _nid(v.by);
+    if (this.d.seen[o] && this.d.seen[o].rd === v.rd) this.d.seen[o].vetoed = r.at;
+    fxRevLoad(this.d.rev);
+    await this._save();
+    try { if (this.ble && this.ble.net && typeof this.ble.net._bgConfig === 'function') this.ble.net._bgConfig(); } catch (e) {}
+    var c = this._contact(o), bc = this._contact(r.by);
+    console.warn('[FENIX] Ya no confío en el teléfono que recuperó la cuenta de ' + o + ' («No fue él» de ' + r.by + '): no le entrego ni le acepto mensajes');
+    _ev('nexo:fenix:vetoed', { nx: o, name: (c && c.name) || o, by: r.by, byName: r.by === this.me() ? '' : ((bc && bc.name) || r.by) });
+    return true;
+  }
+}
+
+export function createFenixAviso(ble, fx) { return new FenixAviso(ble, fx); }

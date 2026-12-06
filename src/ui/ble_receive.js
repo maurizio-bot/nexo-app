@@ -8,6 +8,7 @@ import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal } from './group_call.js';
 import { vaultEarlyTombstoned } from '../vault/vault_early_acts.js';
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js';
+import { fxRevoked } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 // 01-12 (cuadre de transporte, diag_cuadre.js): por qué camino llegó (el prefijo del deviceId)
 function _rxVia(dev) { var d = String(dev || ''); return /^net:/.test(d) ? 'internet' : /^lan:/.test(d) ? 'wifi' : /^wd:/.test(d) ? 'wifi-direct' : d ? 'bluetooth' : '?'; }
 // 3069: ¿texto cifrado del protocolo 2 en una sesión ya hecha? (cabecera de 3 campos: no es un primer mensaje X3DH)
@@ -115,11 +116,12 @@ export const BLE_RECEIVE_METHODS = {
       try { pgw = JSON.parse(raw); } catch (e) {}
       if (pgw && pgw.type === 'ig' && self.net.gw.handle(pgw, data.deviceId)) return Promise.resolve(null);
     }
-    // Fénix: pingeo, borrado y petición de recuperación (directos, sin 'to'); 3148: registro de sucesión y veto ('fs'/'fv', ocultos)
-    if (/"type":"f[poqdsv]"/.test(raw) && self.fenix) {
+    // Fénix: pingeo, borrado y petición de recuperación (directos, sin 'to'); 3148: registro de sucesión y veto ('fs'/'fv', ocultos);
+    // fase 3 (06-12): aviso «recuperé mi cuenta» ('fa') y «No fue él» ('fn'). sealed = llegó en un sobre de Jump (no es «en persona»)
+    if (/"type":"f[poqdsvan]"/.test(raw) && self.fenix) {
       var pf = null;
       try { pf = JSON.parse(raw); } catch (e) {}
-      if (pf && !pf.to && self.fenix.handle(pf, data.deviceId)) return Promise.resolve(null);
+      if (pf && !pf.to && self.fenix.handle(pf, data.deviceId, { sealed: !!data.sealed, hp: Number(pf.hp) || 0 })) return Promise.resolve(null);
     }
     // v6.11.1: un puente con una build anterior (sin 'sx') reenvía el sobre como texto suyo ({type:'chat', payload:
     // {text: sobre}}): se saca el sobre y se trata como si hubiera llegado tal cual (abrir si es para mí; si no, Jump)
@@ -198,6 +200,7 @@ export const BLE_RECEIVE_METHODS = {
       }
       if (p.from && p.pk) self._noteSenderKey(p.from, p.pk);
       if (p.from && p.pk && self.fenix && self.fenix.ent) self.fenix.ent.onKx(p.from, p.pk, data.deviceId); // 3148: llave vieja tras una sucesión
+      if (p.from && !data.sealed && self.fenix && self.fenix.aviso) self.fenix.aviso.noteKx(p.from, data.deviceId, p.rd); // Fénix fase 3: qué teléfono es
       if (p.from && p.b2) self._notePeerBundle(p.from, p.b2);
       // Ronda 2764: el kx dice quién está al otro lado de esta conexión: si la tenía apuntada como de otro, se corrige
       // (solo si su clave es la que conozco de él: un impostor no se lleva lo de otro)
@@ -440,6 +443,11 @@ export const BLE_RECEIVE_METHODS = {
             if (!self._blockLogAt || Date.now() - self._blockLogAt > 60000) { self._blockLogAt = Date.now(); console.log('[BLOQUEO] Llega algo de ' + _normId(senderUUID) + ' (bloqueado): descartado sin ✓✓'); }
             return;
           }
+        }
+        // Fénix fase 3 (06-12): el teléfono que recuperó la cuenta de este contacto y del que alguien dijo «No fue él» (fenix_rev.js)
+        if (!isControl && senderUUID && fxRevoked(_normId(senderUUID), deviceId, { relayed: !!(data.viaRelay || data.sealed) })) {
+          console.warn('[FENIX] Llega algo de ' + _normId(senderUUID) + ' por un teléfono en el que ya no se confía («No fue él»): descartado');
+          return;
         }
         // Lo que mandó MIENTRAS lo tenía bloqueado y su teléfono reintenta tras desbloquearlo: tampoco entra (como WhatsApp). La hora es la
         // de cuando lo escribió (va en el id, «msg» + hora; si no, la del sobre, que es la del reenvío). Se confirma (✓✓) para que pare.

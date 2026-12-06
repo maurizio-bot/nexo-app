@@ -64,7 +64,7 @@ Definición del dueño: `docs/historial/NEXO_CONTEXTO.md`, sección 7. Decisione
 - Pruebas: `tests/sim/fenix.js` (y `--mirror`): segmentos en 2 contactos, nadie los lee, pingeo de segmentos,
   historial recuperado 6 de 6 tras recuperar la cuenta en un teléfono nuevo.
 
-## Fase 3: recuperación rápida (PROPUESTA 05-12, espera el sí del dueño; sin código)
+## Fase 3: recuperación rápida (APROBADA por el dueño 06-12; puntos 4 y 5 HECHOS, ver «Fase 3: lo hecho»)
 Caso que faltaba (dueño 05-12): reseteo o reinstalación en el MISMO teléfono, y recuperar con pocos contactos.
 Hoy reinstalar = teléfono nuevo (`allowBackup=false`) y Fénix pide 6 de 10 (o 3 de 4) EN PERSONA. Requisito del
 dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (puede ser una urgencia grave).
@@ -96,9 +96,57 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
    cuenta» la ignora y la reemplaza, preguntando antes: «Había una cuenta en este teléfono; ya no se podrá recuperar
    desde aquí. ¿Seguir?» (por si es el mismo dueño que se equivocó de botón).
 
+### Fase 3: lo hecho de los puntos 4 y 5 (06-12)
+- **Regla** (`fenix_regla.js`, `fxRule`): n = contactos válidos → trozos `n` (1, 2, 3, 4 con 4–5, 6 con 6–9, 10 con 10+) y
+  confirmaciones `t = min(n, 4)`; con 1, además PIN. Las piezas se rehacen solas (versión nueva) al crecer, al perder o cambiar un
+  guardián y al pasar de la regla vieja a la nueva (`s.redo`). Con 1 contacto sin PIN, Fénix espera al PIN (Ajustes → Fénix).
+- **En persona, criptográfico:** K = K_bt ⊕ K_sh ⊕ K_pin. K_sh con Shamir t de n; K_bt entera en cada guardián, que la entrega SOLO si
+  la petición llegó por un enlace Bluetooth directo (`fxDirect`: ni `net:`/`lan:`, ni sobre de Jump, ni saltos). K_pin =
+  PBKDF2-SHA256 (600 000 vueltas, sal aleatoria de 16 bytes; se guarda la llave derivada, nunca el PIN).
+- **Por internet:** el teléfono nuevo no es contacto de nadie, así que petición (`fq`) y respuesta (`rec`, cifrada de extremo a
+  extremo para su clave) van por el buzón por NEXO ID de `net_link` (`sendFenix`, `t:'fx'`; el del alta por ID: llega aunque el otro
+  no esté en línea, los relés lo guardan 7 días). Orden: primero uno en persona (su respuesta trae K_bt y la lista de guardianes `gs`),
+  después se pide a los demás por internet y se sigue buscando de cerca. Por internet la copia solo viaja si es pequeña (la trae el de
+  en persona). Confirmar = un toque («Es X» de cerca; «Sí, es X» por internet, con aviso de asegurarse antes).
+- **Compatibilidad:** trozos de la regla vieja (sin K_bt) siguen recuperando (se prueba K = interpolación). El dueño con estado viejo
+  migra solo en la siguiente vuelta. Un guardián con una build anterior guarda su trozo pero no da K_bt ni contesta por internet:
+  sirve en persona junto a otro guardián actualizado. Al rehacer pedazos la llave cambia; las anteriores van en la copia (`ks`) y los
+  segmentos de mensajes hechos con ellas se siguen recuperando (antes se perdían al rehacer).
+- **Aviso y «No fue él»** (`fenix_aviso.js`, `fenix_rev.js`, `ui/fenix_aviso_ui.js`): al recuperar, el teléfono nuevo crea un id de
+  dispositivo `rd` (16 bytes al azar, no va en la copia), lo anuncia en su kx y manda a todos sus contactos y a su propio buzón el
+  aviso `fa` (firmado con la identidad de la cuenta) durante 24 h (3+ trozos) o 48 h (1–2). Cada contacto lo ve desde que le llega
+  (ventana acotada a 24–48 h); los guardianes y el teléfono anterior (con su desbloqueo, como Fénix Entorno 3150) tienen «No fue él».
+  El `fn` va firmado por el guardián con SU clave + la lista de guardianes y contactos firmada por el dueño al respaldar (`ros`), a
+  todos los contactos de la lista y al buzón de la cuenta. Quien lo acepta: descarta lo que llegue de ese teléfono (enlace cuyo kx
+  trae ese `rd`, o sin kx: Jump/puente), no le manda nada (`FENIX_REVOKED`), deja internet en pausa con ese contacto (saludo y escucha
+  nativa) y muestra «Ya no se confía en el teléfono nuevo de X». El teléfono nuevo también se entera.
+- **API para «Ya tengo cuenta»:** `bleInterface.fenix.startRecovery(nombre)`, `recoveryState()` → `{ active, done, owner, got, need,
+  bt, needPin, asked, net }`, `recoveryPin(pin)`, `cancelRecovery()`; evento `nexo:fenix:recovery` (`searching`, `asking`,
+  `progress`, `need_bt`, `need_pin`, `pin_bad`, `cancelled`) y `nexo:fenix:restored`. El PIN lo pide `fenix_aviso_ui.js` solo.
+- **Límites (honestos):** (1) quien junta t guardianes de acuerdo (uno de ellos da K_bt) recupera sin el dueño, como antes; (2) con 1
+  contacto, ese guardián tiene K_bt, K_sh, la sal y la copia: puede probar PINs fuera de línea (600 000 vueltas por intento lo frenan,
+  no lo impiden; un PIN de 6 cifras cae en horas con hardware dedicado); (3) «en persona» = la petición llegó por un enlace Bluetooth
+  directo: un cómplice cerca del guardián que retransmita por radio (ataque de relé) lo burla, por eso el guardián ve la pantalla y
+  confirma a la persona; (4) quien recuperó tiene la clave de identidad: puede leer lo que se mande a esa cuenta por internet (por eso
+  internet queda en pausa tras «No fue él») y con una app modificada puede no mandar su `rd` y pasar por el teléfono anterior en un
+  enlace de cerca; separar del todo exige cambiar de llave (Fénix Entorno, oculto); (5) los guardianes conocen los NEXO ID de los
+  contactos del dueño (lista firmada, para poder avisarles); (6) el aviso se ve al abrir Nexbeat (el buzón de internet no se escucha
+  con la app cerrada); (7) un «No fue él» no se deshace desde la app (el dueño de verdad habla con sus contactos y recupera otra vez).
+- **Dos fallos de antes que salieron al probar (arreglados):** (a) de cerca, el teléfono nuevo se conectaba «de paso» a los
+  contactos (anuncian código rotativo) pero nunca les preguntaba «quién eres»: la conexión se cerraba «sin uso» y no se pedía nada
+  (ahora `_identifyNearby`, como «Agregar»); (b) un guardián con enlace heredado al arrancar cuyo kx no llegaba en esa sesión nunca
+  entraba en `peers` y su pedazo nuevo no salía: se le pide el kx (`_askKx`, cada 20 s).
+- Pruebas: `tests/sim/fenix3.js` (regla, K_bt, PIN, migración, contraprueba «todo por internet», recuperación 1 en persona + 3 por
+  internet, aviso, «No fue él» y uno falso).
+
 ## Archivos
 - `src/fenix/fenix.js` (en la APK): todo lo anterior. Estado del dueño en `nexo_fenix.json` y sus segmentos de
   mensajes en `nexo_fenix_msgs.json`; lo que se guarda de otros en `nexo_fenix_store.json` (`owners` y `segs`).
 - Paquetes de control: `fp`, `fo`, `fq`, `fd`. Entregas (`put`) y respuestas de recuperación (`rec`) van como
   archivo con `meta.type = 'fenix'` (flujo fiable de siempre; no se muestran en el chat).
-- Pruebas: `tests/sim/fenix.js`.
+- Fase 3 (06-12): `src/fenix/fenix_regla.js` (regla, llave en tres partes, PIN), `src/fenix/fenix_rec.js` (la recuperación, sacada
+  de fenix.js por tamaño), `src/fenix/fenix_aviso.js` (aviso y «No fue él»; estado en `nexo_fenix_aviso.json`), `src/fenix/fenix_rev.js`
+  (¿enlace del teléfono no confiable?), `src/ui/fenix_aviso_ui.js`; PIN en `nexo_fenix_pin.json`. Paquetes nuevos `fa` y `fn`; por el
+  buzón de internet `t:'fx'` (`net_link.sendFenix`). Ganchos: `ble_receive` (descarta y apunta el `rd` del kx), `ble_send`
+  (`FENIX_REVOKED`), `ble_keys` (`rd` en el kx), `net_link` (pausa con el contacto).
+- Pruebas: `tests/sim/fenix.js`, `tests/sim/fenix3.js`.

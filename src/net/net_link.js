@@ -35,6 +35,7 @@
 import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
 import { isBlocked, blockedIds } from '../ui/bloqueo.js';
+import { fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { noNetStep, DEFAULT_RELAYS, SPARE_RELAYS, OWN_PUBLIC_BACKUP, OWN_BLOB_PAR, _relaySafe, _nid, _plugin, STATE_FILE, RELAY_BG_PROBE_MS, TICK_MS, _cat, _utf8, _scalar, _day, _reqScalar, _reqTagPub, UP_MS, RELAY_IDLE_PROBE_MS, netEventValid, _unb64, _reqAesKey, TTL_CHUNK, TTL_MSG, TTL_RT, _rnd, _b64, MAX_CONTENT, TTL_HELLO, _event, KIND, HELLO_MS } from './net_link_shared.js';
 import { e2eIdentityDH, e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -421,6 +422,7 @@ export class NetLink {
       var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12));
       o = JSON.parse(new TextDecoder().decode(new Uint8Array(pt)));
     } catch (e) { return; }
+    if (o && o.t === 'fx') { this._onFenix(o); return; } // Fénix fase 3: recuperar por internet, aviso y «No fue él» (sendFenix)
     if (!o || (o.t !== 'req' && o.t !== 'acc')) return;
     var from = _nid(o.from);
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return;
@@ -522,7 +524,7 @@ export class NetLink {
     var cs = this._netContacts(), list = [];
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
-      if (isBlocked(nx)) continue; // bloqueo (24-11): sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
+      if (isBlocked(nx) || fxRevHas(nx)) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
       try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [] }); } catch (e) {}
     }
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): la parte nativa también escucha mi
@@ -751,8 +753,30 @@ export class NetLink {
     return this._publish(ev);
   }
 
+  // Fénix fase 3 (06-12): el teléfono nuevo aún no es contacto de nadie (no hay canal de pareja). Peticiones de recuperación, trozos
+  // (cifrados de extremo a extremo para su clave: e2eEncryptB64), avisos y «No fue él» (firmados) van por el buzón por NEXO ID, el
+  // mismo camino del alta por ID: llega aunque el otro no esté en línea (los relés lo guardan 7 días). Resuelve cuando un relé lo guardó.
+  async sendFenix(toId, body) {
+    var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey();
+    if (!/^nx[0-9a-z]{8}$/.test(to) || !me || !pk) throw new Error('Fénix: destino o identidad no válidos');
+    if (!this.online()) { await this.tick(); }
+    if (!this.online()) throw Object.assign(new Error('Sin internet'), { code: 'NET_DOWN' });
+    var payload = Object.assign({}, body || {}, { v: 1, t: 'fx', from: me, pk: pk, ts: Date.now() });
+    var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
+    var iv = _rnd(12);
+    var b64 = _b64(_cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(payload))))));
+    if (b64.length > MAX_CONTENT - 2000) throw new Error('Fénix: demasiado grande para el buzón');
+    return this._publish(_event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64));
+  }
+  _onFenix(o) {
+    var from = _nid(o.from), fx = this.ble && this.ble.fenix;
+    if (!/^nx[0-9a-z]{8}$/.test(from) || typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk) || !fx || typeof fx.onNet !== 'function') return;
+    if (isBlocked(from)) return;
+    fx.onNet(o);
+  }
+
   _hello(nx) {
-    if (isBlocked(nx)) return; // bloqueo (dueño 24-11): no le digo que estoy en línea
+    if (isBlocked(nx) || fxRevHas(nx)) return; // Fénix fase 3: con un «No fue él» de por medio, internet con ese contacto en pausa // bloqueo (dueño 24-11): no le digo que estoy en línea
     var p = this.peers.get(nx) || {};
     this.peers.set(nx, p);
     p.helloAt = Date.now();

@@ -80,6 +80,8 @@ export const BLE_KEY_METHODS = {
         if (peerNx) pkt.ph = ratchetPeerPqId(peerNx); // v6.12.0: qué clave poscuántica suya tengo (no hace falta repetirla)
         var rs = self.fenix ? self.fenix.resetMark() : 0;
         if (rs) pkt.rs = rs;
+        var rd = self.fenix && self.fenix.aviso ? self.fenix.aviso.myRd() : ''; // Fénix fase 3: id de este teléfono tras recuperar (para el «No fue él»)
+        if (rd) pkt.rd = rd;
       }
       if (request) pkt.rq = 1;
       else if (reply) pkt.rp = 1;

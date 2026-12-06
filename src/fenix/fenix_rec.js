@@ -1,0 +1,322 @@
+/**
+ * fenix_rec.js — la RECUPERACIÓN de Fénix (antes dentro de fenix.js; aparte por el tope de 1000 líneas). Se mezcla en Fenix.prototype.
+ *
+ * Fase 3 (dueño 06-12, docs/FENIX.md puntos 4 y 5):
+ *  - Guardián: una petición ('fq') puede llegar por Bluetooth (de cerca) o por INTERNET (buzón por NEXO ID de net_link: el teléfono
+ *    nuevo aún no es contacto de nadie, así que no hay canal de pareja). En las dos sale el mismo aviso y se confirma con un toque.
+ *    Lo que se entrega va cifrado de extremo a extremo para la clave del teléfono nuevo (e2eEncryptB64). K_bt SOLO si la petición
+ *    llegó por un enlace Bluetooth directo (fxDirect): sin una confirmación en persona la copia no se abre.
+ *  - Teléfono nuevo: primero un contacto en persona (Bluetooth); su respuesta trae la lista de guardianes (gs) y entonces se pide
+ *    a los demás por internet, a la vez que se sigue buscando de cerca. Con t trozos + K_bt (+ PIN si la regla lo pide) → la cuenta.
+ *  - Trozos de la regla vieja (sin K_bt) siguen sirviendo (fxKeyCandidates).
+ * API para «Ya tengo cuenta» (primera pantalla): startRecovery(nombre), recoveryState(), recoveryPin(pin), cancelRecovery() y el
+ * evento 'nexo:fenix:recovery' { state: searching|asking|progress|need_bt|need_pin|pin_bad|cancelled, got, need, bt, asked, net }.
+ */
+import { ShardCrypto } from './shard_crypto.js';
+import { _nextCombo, _recWindowOk } from './fenix_pure.js';
+import { e2eEncryptB64, e2eMyPublicKey, e2eDecryptToB64 } from '../vault/e2e_crypto.js';
+import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
+import { fxDirect, fxKeyCandidates, fxPinKey, fxAvisoMs } from './fenix_regla.js';
+
+var NEXO_ID_FILE = 'nexo_advertising_id.json', IDENTITY_FILE = 'nexo_e2e_identity.json', RATCHET_FILE = 'nexo_ratchet.json';
+var NET_BLOB_MAX = 20000;   // por el buzón de internet (eventos de ~60 KB) la copia solo va si es pequeña; la trae el de en persona
+var NET_RETRY_MS = 30000;   // una petición por internet que no salió (sin red) se reintenta
+
+export var fenixRecMixin = {
+  // ---------- recuperación: lado del contacto (guardián) ----------
+  _onRecoveryRequest(p, from, deviceId, info) {
+    var owners = this.store.owners, list = Object.keys(owners);
+    var net = !!(info && info.net), rid0 = String(p.rid || '');
+    // La misma petición puede llegarme por internet y luego de cerca (para dar K_bt): cada camino es una petición aparte
+    var rid = rid0 + (net ? ':n' : '');
+    if (!list.length || !/^[0-9a-z]{1,32}$/i.test(rid0) || this.requests.has(rid)) return;
+    var only = net ? _nid(p.o) : '';
+    if (net && !owners[only]) return; // por internet solo se pregunta por una cuenta concreta que yo guarde
+    // Un aviso a la vez: otra petición mientras hay una sin contestar (de hace <20 s) se ignora
+    var now = Date.now(), busy = false;
+    this.requests.forEach(function(q) { if (!q.answered && now - q.ts < 20000) busy = true; });
+    if (busy) return;
+    if (typeof p.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(p.pk)) return;
+    // Anti-abuso / anti-IA (07-11): además del «una a la vez», un tope por ventana (cada aviso engañado filtra un fragmento — H4)
+    this._recWin = this._recWin || [];
+    if (!_recWindowOk(this._recWin, now, this.cfg.recMax || 5, this.cfg.recWinMs || 3600000)) { console.warn('[FENIX] Demasiadas peticiones de recuperación en poco tiempo: ignoro (anti-spam)'); return; }
+    var contacts = this._contacts();
+    var choices = (only ? [only] : list).map(function(nx) {
+      var c = contacts.find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
+      return { nx: nx, name: (c && c.name) || owners[nx].name || nx.toUpperCase() };
+    });
+    var direct = fxDirect(deviceId, info);
+    this.requests.set(rid, { from: from, deviceId: deviceId, pk: p.pk, ts: now, answered: false, net: net, direct: direct, fe: this.ent ? this.ent.reqExtra(p) : null });
+    console.log('[FENIX] Un teléfono nuevo (' + from + ') pide recuperar una cuenta ' + (net ? 'por internet' : direct ? 'en persona (Bluetooth directo)' : 'de cerca, sin enlace directo') + ': pregunto al usuario');
+    try { window.dispatchEvent(new CustomEvent('nexo:fenix:request', { detail: { rid: rid, from: from, name: String(p.nm || '').substring(0, 40), choices: choices, net: net, direct: direct } })); } catch (e) {}
+  },
+
+  // El usuario confirmó quién es (ownerNx) o lo rechazó (null)
+  async answerRecovery(rid, ownerNx) {
+    var req = this.requests.get(rid);
+    if (!req || req.answered) return false;
+    req.answered = true;
+    var o = _nid(ownerNx), rec = o && this.store.owners[o];
+    if (!rec) { console.log('[FENIX] Petición de recuperación rechazada por el usuario'); return false; }
+    var payload = { v: 1, k: 'rec', o: o, ep: rec.ep, n: rec.n, t: rec.t, idx: rec.idx, share: rec.share, bh: rec.bh, by: this.me() };
+    if (rec.r) payload.r = rec.r;
+    if (rec.gs) payload.gs = rec.gs;
+    if (rec.pz) payload.pz = rec.pz;
+    // Fase 3: la parte «en persona» de la llave, SOLO por un enlace Bluetooth directo (la decisión es de este teléfono, no del que pide)
+    if (rec.kb && req.direct && !req.net) payload.kb = rec.kb;
+    if (!req.net || (rec.blob && rec.blob.length <= NET_BLOB_MAX)) payload.blob = rec.blob;
+    if (req.fe && this.ent) { var fa = await this.ent.attest(o, req); if (fa) payload.fa = fa; } // 3148: atestación firmada
+    var data = await e2eEncryptB64(req.pk, _jsonB64(payload)); // solo lo abre ese teléfono
+    if (req.net) {
+      try {
+        await this.ble.net.sendFenix(req.from, { k: 'rec', d: data });
+        console.log('[FENIX] Fragmento ' + rec.idx + ' de ' + o + ' enviado al teléfono nuevo por internet (sin la parte en persona)');
+        return true;
+      } catch (e) { req.answered = false; console.warn('[FENIX] Envío por internet al teléfono nuevo fallido: ' + (e && e.message)); return false; }
+    }
+    var dev = await this._ensureLink(req.from, req.deviceId);
+    if (!dev) { console.warn('[FENIX] No llego al teléfono nuevo para enviarle el fragmento'); req.answered = false; return false; }
+    try {
+      await this.ble.ackSystem.sendFile(dev, 'fxr_' + rid.replace(/[^0-9a-z]/gi, '') + '_' + this.me(), data, { type: 'fenix', fx: 'rec' });
+      console.log('[FENIX] Fragmento ' + rec.idx + ' de ' + o + ' enviado al teléfono nuevo' + (payload.kb ? ' (con la parte en persona)' : ''));
+      return true;
+    } catch (e) { req.answered = false; console.warn('[FENIX] Envío al teléfono nuevo fallido: ' + (e && e.message)); return false; }
+  },
+
+  // Conexión directa (de paso si no es contacto), esperando hasta 20 s
+  async _ensureLink(nx, deviceId) {
+    var ble = this.ble, relay = ble.relay;
+    var ready = function() { var st = deviceId && ble._getDeviceState(deviceId); return st && (st.state === 'ready_to_chat' || st.state === 'notifications_ready'); };
+    if (ready()) return deviceId;
+    if (relay && typeof relay._connect === 'function') relay._connect(nx, deviceId);
+    for (var i = 0; i < 40; i++) {
+      await new Promise(function(r) { setTimeout(r, 500); });
+      if (ready()) return deviceId;
+    }
+    return null;
+  },
+
+  // Lo que llega por el buzón de internet (net_link._onReq, t:'fx'): peticiones, fragmentos, avisos y «No fue él»
+  onNet(o) {
+    var self = this, from = _nid(o && o.from);
+    if (!o || !_isNx(from) || (from === self.me() && o.k !== 'fa' && o.k !== 'fn')) return; // (el aviso y el «No fue él» de mi otro teléfono llegan con mi mismo NEXO ID)
+    self.init().then(function() {
+      if (o.k === 'fq') return self._onRecoveryRequest(o, from, 'net:' + from, { net: true });
+      if (o.k === 'rec' && typeof o.d === 'string' && o.d.length < 120000 && self.recovery) {
+        return e2eDecryptToB64(o.d).then(function(r) { return self._onRecoveryPiece(_b64Json(r.b64), from, { net: true }); });
+      }
+      if ((o.k === 'fa' || o.k === 'fn') && self.aviso && o.p && typeof o.p === 'object') return self.aviso.handle(Object.assign({}, o.p, { type: o.k }), 'net:' + from, { net: true, mailbox: true });
+    }).catch(function(e) { console.warn('[FENIX] Buzón: ' + (e && e.message)); });
+  },
+
+  // ---------- recuperación: teléfono nuevo ----------
+  startRecovery(name) {
+    var self = this;
+    if (self.recovery) return;
+    self.recovery = { rid: _hex(_rand(8)), name: String(name || '').substring(0, 40), asked: {}, askedNet: {}, pieces: {}, kbs: {}, gs: {}, pz: {}, pin: null,
+      startedAt: Date.now(), done: false };
+    console.log('[FENIX] Recuperación iniciada: busco contactos cerca');
+    self._recoveryEvent('searching');
+    var relay = self.ble.relay;
+    var loop = function() {
+      if (!self.recovery || self.recovery.done) return;
+      if (relay && typeof relay._scan === 'function') relay._scan();
+      // Conectar de paso con los NEXO vistos (de 3 en 3; la relay cierra los que no se usan)
+      if (relay && relay.nearby) relay.nearby.forEach(function(n, nx) {
+        if (self.recovery.asked[nx] || Date.now() - n.ts > 120000) return;
+        if (self._readyDevice(nx) || (relay._isReady && relay._isReady(n.deviceId))) {
+          if (self.peers.has(nx)) self._askForRecovery(nx, n.deviceId);
+        } else relay._connect(nx, n.deviceId);
+      });
+      // Ronda 2755: los contactos ya no anuncian su NEXO ID (código rotativo): se conecta de paso con los NEXO anónimos
+      // 06-12: conectar SOLO no basta: sin «quién eres» (kx) el anónimo nunca se identificaba y no se le pedía nada (la conexión
+      // se cerraba «sin uso» a los 30 s). _identifyNearby conecta y, al quedar lista, pregunta (ble_privacy.js, como «Agregar»).
+      if (relay && relay.anon && typeof relay._connectAnon === 'function') relay.anon.forEach(function(a) {
+        if (Date.now() - a.ts > 120000) return;
+        if (typeof self.ble._identifyNearby === 'function') self.ble._identifyNearby(a.deviceId, a.tok);
+        else relay._connectAnon(a.deviceId);
+      });
+      // Mantener abiertas las conexiones con quien ya preguntamos (le toca confirmar a una persona)
+      Object.keys(self.recovery.asked).forEach(function(nx) { var t = relay && relay.transient && relay.transient.get(nx); if (t) t.lastUse = Date.now(); });
+      self._askNetPending(); // fase 3: los guardianes que ya conozco (lista del primero en persona), por internet
+      self.recovery.timer = setTimeout(loop, 4000);
+    };
+    loop();
+  },
+
+  cancelRecovery() {
+    if (!this.recovery) return;
+    clearTimeout(this.recovery.timer);
+    this.recovery = null;
+    this._recoveryEvent('cancelled');
+  },
+
+  // Foto de la recuperación en curso (para la primera pantalla «Ya tengo cuenta» y Ajustes)
+  recoveryState() {
+    var r = this._recNorm();
+    if (!r) return { active: false };
+    var o = this._recBest();
+    var pcs = o ? r.pieces[o] : {};
+    var t = o ? pcs[Object.keys(pcs)[0]].t : 0;
+    return { active: true, done: !!r.done, owner: o || '', got: o ? Object.keys(pcs).length : 0, need: t || 0, bt: !!(o && r.kbs[o] && Object.keys(r.kbs[o]).length),
+      needPin: !!(o && r.pz[o] && !r.pin), asked: Object.keys(r.asked).length, net: Object.keys(r.askedNet).filter(function(k) { return r.askedNet[k] > 0; }).length };
+  },
+
+  // El PIN de Fénix (regla de 1 contacto): se prueba al momento
+  async recoveryPin(pin) {
+    var r = this.recovery;
+    if (!r || r.done) return false;
+    r.pin = String(pin == null ? '' : pin);
+    var o = this._recBest();
+    if (o) await this._tryRestore(o);
+    return !!(this.recovery && this.recovery.done);
+  },
+
+  // (una recuperación hecha a mano —pruebas, versiones anteriores— puede no traer los campos nuevos)
+  _recNorm() {
+    var r = this.recovery;
+    if (r) ['asked', 'askedNet', 'pieces', 'kbs', 'gs', 'pz'].forEach(function(k) { if (!r[k]) r[k] = {}; });
+    return r;
+  },
+
+  _recBest() {
+    var r = this.recovery;
+    if (!r) return '';
+    return Object.keys(r.pieces).sort(function(a, b) { return Object.keys(r.pieces[b]).length - Object.keys(r.pieces[a]).length; })[0] || '';
+  },
+
+  _askForRecovery(nx, deviceId) {
+    var r = this.recovery;
+    if (!r || r.done || r.asked[nx] || !deviceId) return;
+    var pk = e2eMyPublicKey();
+    if (!pk) return;
+    r.asked[nx] = Date.now();
+    this._ctl(deviceId, Object.assign({ type: 'fq', rid: r.rid, pk: pk, nm: r.name }, this.ent ? this.ent.askExtra(r) : null)); // 3148
+    console.log('[FENIX] Pido ayuda para recuperar a ' + nx);
+    this._recoveryEvent('asking');
+  },
+
+  // Fase 3: a cada guardián de la lista (que no haya dado ya su trozo) se le pide por internet; si no salió, se reintenta
+  _askNetPending() {
+    var r = this.recovery, self = this, net = self.ble && self.ble.net, pk = e2eMyPublicKey(), now = Date.now();
+    if (!r || r.done || !net || typeof net.sendFenix !== 'function' || !pk) return;
+    Object.keys(r.gs).forEach(function(o) {
+      var given = {};
+      Object.keys(r.pieces[o] || {}).forEach(function(i) { given[r.pieces[o][i].by] = 1; });
+      Object.keys(r.gs[o]).forEach(function(g) {
+        var a = r.askedNet[g];
+        if (given[g] || g === self.me() || a > 0 || (a < 0 && now + a < NET_RETRY_MS)) return;
+        r.askedNet[g] = now;
+        net.sendFenix(g, { k: 'fq', rid: r.rid, pk: pk, nm: r.name, o: o }).then(function() {
+          console.log('[FENIX] Pido por internet a ' + g + ' que confirme la cuenta ' + o);
+          self._recoveryEvent('asking');
+        }, function(e) { if (r.askedNet[g] === now) r.askedNet[g] = -now; console.warn('[FENIX] Petición por internet a ' + g + ' no salió: ' + (e && e.message) + ' (reintento)'); });
+      });
+    });
+  },
+
+  _recoveryEvent(state, extra) {
+    var s = this.recoveryState();
+    try { window.dispatchEvent(new CustomEvent('nexo:fenix:recovery', { detail: Object.assign({ state: state, asked: s.asked || 0, net: s.net || 0,
+      got: s.got || 0, need: s.need || this.cfg.t, bt: !!s.bt }, extra || {}) })); } catch (e) {}
+  },
+
+  async _onRecoveryPiece(p, from, info) {
+    var r = this._recNorm();
+    if (!r || r.done || !p || !_isNx(_nid(p.o)) || !/^[0-9a-f]{64}$/.test(p.share || '') || !(p.idx >= 1 && p.idx <= 255)) return;
+    var o = _nid(p.o);
+    r.pieces[o] = r.pieces[o] || {};
+    r.pieces[o][p.idx] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net) };
+    if (/^[0-9a-f]{64}$/.test(p.kb || '')) (r.kbs[o] = r.kbs[o] || {})[p.kb] = 1;
+    if (Array.isArray(p.gs)) p.gs.slice(0, 20).forEach(function(g) { g = _nid(g); if (_isNx(g)) (r.gs[o] = r.gs[o] || {})[g] = 1; });
+    if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i) };
+    var got = Object.keys(r.pieces[o]).length;
+    console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (info && info.net ? ', por internet' : '') + (p.kb ? ', con la parte en persona' : '') + ')');
+    this._recoveryEvent('progress');
+    this._askNetPending();
+    if (got >= p.t) await this._tryRestore(o);
+  },
+
+  // 03-12: se prueban combinaciones de t trozos (de la copia más nueva primero) hasta que una descifra (AES-GCM comprueba trozos y
+  // copia), con un tope. Fase 3: cada combinación con cada llave posible (⊕ K_bt recibida, ⊕ K_pin; y la regla vieja sin K_bt).
+  async _tryRestore(o) {
+    var r = this.recovery, pieces = r.pieces[o], list = Object.keys(pieces).map(function(k) { return pieces[k]; });
+    list.sort(function(a, b) { return (b.ep - a.ep) || (a.idx - b.idx); });
+    var t = list[0].t, sc = new ShardCrypto();
+    if (!(t >= 1) || list.length < t) return;
+    var kbs = Object.keys(r.kbs[o] || {}).map(_unhex), pz = r.pz[o], kp = null;
+    var v2 = list.some(function(p) { return p.r >= 2; });
+    if (v2 && !kbs.length) { console.log('[FENIX] Hay ' + list.length + ' fragmentos pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre'); this._recoveryEvent('need_bt'); return; }
+    if (pz) {
+      if (!r.pin) { console.log('[FENIX] Esta cuenta pide además su PIN de Fénix'); this._recoveryEvent('need_pin'); return; }
+      kp = await fxPinKey(r.pin, pz.s, pz.i);
+      if (!kp) { r.pin = null; this._recoveryEvent('pin_bad'); return; }
+    }
+    var seen = {}, blobs = list.filter(function(p) { if (!p.blob || seen[p.blob]) return false; seen[p.blob] = 1; return true; });
+    if (!blobs.length) { console.log('[FENIX] Aún no tengo la copia cifrada (la trae un contacto en persona)'); return; }
+    var open = async function(K) {
+      var key = await _subtle().importKey('raw', K, 'AES-GCM', false, ['decrypt']);
+      for (var i = 0; i < blobs.length; i++) {
+        try {
+          var raw = _unb64(blobs[i].blob);
+          var pt = await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: _aad(o, blobs[i].ep) }, key, raw.subarray(12));
+          var acc = JSON.parse(new TextDecoder().decode(new Uint8Array(pt)));
+          if (acc && _nid(acc.nexoId) === o) return { acc: acc, ep: blobs[i].ep };
+        } catch (e) {}
+      }
+      return null;
+    };
+    var pick = [], tries = 0, MAX_TRIES = 300, got = null, pts = null, K = null, cand = null;
+    for (var a = 0; a < t; a++) pick.push(a);
+    while (pick && tries < MAX_TRIES && !got) {
+      tries++;
+      pts = pick.map(function(k) { return { x: list[k].idx, y: _unhex(list[k].share) }; });
+      var cs = fxKeyCandidates(sc.interpAt(pts, 0), kbs, kp);
+      for (var c = 0; c < cs.length && !got; c++) { got = await open(cs[c].k); if (got) { K = cs[c].k; cand = cs[c]; } }
+      if (got) break;
+      pick = _nextCombo(pick, list.length); // siguiente combinación (orden lexicográfico)
+    }
+    if (!got) {
+      if (pz) { r.pin = null; console.warn('[FENIX] La cuenta no se abre: PIN equivocado (o faltan fragmentos)'); this._recoveryEvent('pin_bad'); return; }
+      console.warn('[FENIX] Con estos ' + list.length + ' fragmentos la cuenta no se descifra (' + tries + ' combinaciones); espero más');
+      return;
+    }
+    if (tries > 1) console.warn('[FENIX] Recuperada con otra combinación de fragmentos (' + tries + ' intentos): alguno venía dañado o era de una copia anterior');
+    r.done = true;
+    clearTimeout(r.timer);
+    // Todos los trozos del mismo polinomio (para seguir cuidando la cuenta)
+    var shares = [];
+    for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(sc.interpAt(pts, x)));
+    await this._restore(got.acc, K, shares, got.ep, list, { kb: cand.kb ? _hex(cand.kb) : null, pz: pz ? { s: pz.s, i: pz.i, kp: _hex(kp) } : null });
+  },
+
+  async _restore(acc, K, shares, ep, pieces, keys) {
+    var now = Date.now();
+    keys = keys || {};
+    console.log('[FENIX] Cuenta ' + acc.nexoId + ' recuperada (' + acc.contacts.length + ' contactos): escribiendo y reiniciando');
+    await _save(NEXO_ID_FILE, JSON.stringify({ nexoId: acc.nexoId, createdAt: now, restored: true }));
+    var keepNew = this.ent ? await this.ent.onRestore(acc, pieces, this.recovery) : false; // 3148: principio A (llave nueva)
+    // 3149 (revisión): una copia hecha con Fénix Entorno no trae llaves privadas: sin él, el teléfono nuevo se queda con las suyas
+    if (!keepNew && acc.feOnly) console.warn('[FENIX] La copia no trae llaves privadas (Fénix Entorno): me quedo con mi llave nueva');
+    else if (!keepNew) await _save(IDENTITY_FILE, acc.identity);
+    if (!keepNew && !acc.feOnly && acc.ratchet && acc.ratchet.ik) await _save(RATCHET_FILE, JSON.stringify({ v: 1, ik: acc.ratchet.ik, sign: acc.ratchet.sign, spks: acc.ratchet.spks, peers: {}, sessions: {}, seenEk: {} }));
+    var contacts = acc.contacts.map(function(c) {
+      return { nexoId: c.nexoId, deviceUUID: c.nexoId, name: c.name, publicKey: c.publicKey, proto: c.proto || undefined, proto2At: c.proto2At || undefined,
+        fx: c.fx || undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' };
+    });
+    if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy('cuenta recuperada con Fénix (lista de la copia)');
+    if (typeof window.vaultSaveContacts === 'function') window.vaultSaveContacts(contacts);
+    var nodes = {};
+    Object.keys(acc.nodes || {}).forEach(function(nx) { nodes[nx] = { idx: acc.nodes[nx], assignedAt: now, ep: ep, lastPing: 0, lastProof: 0 }; });
+    pieces.forEach(function(p) { if (nodes[p.by]) nodes[p.by].lastProof = now; });
+    // Fase 3: con K_bt se sigue con la regla nueva; recuperada con trozos de la regla vieja, la próxima vuelta del dueño la migra
+    this.state = { v: 1, k: _hex(K), n: acc.n, t: acc.t, shares: shares, ep: ep, nodes: nodes, startedAt: now, restoredAt: now };
+    if (keys.kb) { this.state.r = 2; this.state.kb = keys.kb; this.state.pin = !!keys.pz; }
+    if (Array.isArray(acc.ks)) this.state.oldKs = acc.ks.filter(function(k) { return /^[0-9a-f]{64}$/.test(k || ''); }).slice(0, 8);
+    if (keys.pz) { this.pz = keys.pz; await this._savePin(); }
+    await this._saveState();
+    // Fase 3 punto 5: la cuenta se usa YA; durante 24 h (3+ trozos) o 48 h (1–2) los contactos ven el aviso con «No fue él»
+    if (this.aviso) await this.aviso.onRestored(acc, now, fxAvisoMs(acc.n));
+    try { window.dispatchEvent(new CustomEvent('nexo:fenix:restored', { detail: { nexoId: acc.nexoId, contacts: contacts.length } })); } catch (e) {}
+  },
+};
