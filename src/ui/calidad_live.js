@@ -111,7 +111,11 @@ CalidadLive.prototype.cambiar = function(nx, carril) {
   else { try { from = ble._bleReadyFor(nx) || null; } catch (e) {} }
   this._nSwitch = this._nSwitch || {}; this._nSwitch[nx] = (this._nSwitch[nx] || 0) + 1;
   console.log('[CALIDAD] ' + nx + ' ' + carril + ' MALO: cambio a ' + a + ' (lo que iba por ' + carril + ' sigue por ' + a + ')'); // i18n-ok: registro
-  try { if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true }); } catch (e) {}
+  // 06-12 (auditoría, hallazgo 5): textos y archivos en vuelo, cada uno con el orden de su tipo (elegir.js), como lo nuevo
+  try {
+    if (from && typeof ble._relinkPorTipo === 'function') ble._relinkPorTipo(from, nx, { keepTooBig: true, nadaSinCamino: true }, function(d) { var c = _carrilDe(d); return !!c && c !== carril && c !== 'wd'; });
+    else if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true });
+  } catch (e) { console.warn('[RUTA-ERR] calidad.cambiar relink: ' + (e && e.message)); } // i18n-ok: registro
   try { if (typeof ble._resendPendingMessages === 'function') ble._resendPendingMessages(nx); } catch (e) {}
   return a;
 };

@@ -21,8 +21,36 @@ export function situacion(h) {
   return 'S9';
 }
 
-// Tabla TEXTO (B.2.3): el 1.º de cada situación
-var PRIMERO_TEXTO = { S1: 'lan', S2: 'net.relay', S3: 'net.relay', S4: 'ble.gatt', S5: 'net.relay', S6: 'net.relay', S7: 'net.gw', S8: 'jump', S9: 'PAUSADO' };
+// ---- 06-12 (auditoría, hallazgo 5): UNA sola función de ORDEN de los caminos listos, la que usan todos ----
+// Antes había cuatro órdenes distintos: el resolvedor (ble_startup), esta tabla (S3 = internet, contra el «texto por Bluetooth» del
+// escalón 3, DECISIONES_30-11 §4.2), la alternativa de calidad (ORDEN_ALT) y el Wi-Fi degradado (ble_links._lanDegraded movía lo que
+// iba en vuelo a internet antes que a Bluetooth, mientras lo nuevo salía por Bluetooth). Ahora:
+//  · TEXTO (y avisos): misma Wi-Fi → Bluetooth listo (cerca: escalón 3) → conexión directa por internet → relés → Wi-Fi Direct → puente.
+//  · ARCHIVO (y todo lo demás): misma Wi-Fi → internet (3079: «Bluetooth es la emergencia») → Bluetooth.
+// Lo que va en vuelo se mueve con el MISMO orden que lo nuevo de su tipo (textos con TEXTO, archivos con ARCHIVO).
+export var ORDEN_TEXTO = Object.freeze(['lan', 'ble', 'p2p', 'net', 'wd', 'gw']);
+export var ORDEN_ARCHIVO = Object.freeze(['lan', 'net', 'p2p', 'ble', 'wd', 'gw']);
+export function ordenCaminos(tipo) { return (tipo === 'text' ? ORDEN_TEXTO : ORDEN_ARCHIVO).slice(); }
+// PURA. listos = { lan: id, ble: id, net: id, … } (id del enlace listo o falsy); tipo = 'text' | otro; malo(carril) → true si ese camino
+// está en rango MALO (calidad E3). Devuelve { carril, id, salta } — el primero del orden que no está malo (salta = el primero, malo, que se
+// saltó) — o, si todos los listos están malos, el primero de todos; null si no hay ninguno listo.
+export function elegirCamino(listos, tipo, malo) {
+  listos = listos || {};
+  var orden = ordenCaminos(tipo).filter(function(c) { return !!listos[c]; });
+  if (!orden.length) return null;
+  if (orden.length > 1 && typeof malo === 'function') {
+    for (var i = 0; i < orden.length; i++) {
+      var m = false;
+      try { m = !!malo(orden[i]); } catch (e) { m = false; }
+      if (!m) return { carril: orden[i], id: listos[orden[i]], salta: i > 0 ? orden[0] : null };
+    }
+  }
+  return { carril: orden[0], id: listos[orden[0]], salta: null };
+}
+
+// Tabla TEXTO (B.2.3): el 1.º de cada situación. 06-12 (hallazgo 5): S3 (cerca y los dos con internet) = Bluetooth, como ORDEN_TEXTO
+// (DECISIONES_30-11 §4.2, escalón 3: «texto por Bluetooth desde ya», que reemplazó la regla 3079 para los textos)
+var PRIMERO_TEXTO = { S1: 'lan', S2: 'net.relay', S3: 'ble.gatt', S4: 'ble.gatt', S5: 'net.relay', S6: 'net.relay', S7: 'net.gw', S8: 'jump', S9: 'PAUSADO' };
 export function elegirTexto(h) { var s = situacion(h); return { sit: s, carril: PRIMERO_TEXTO[s] }; }
 
 // El camino que se usó de verdad, con lo que decidió el código de hoy

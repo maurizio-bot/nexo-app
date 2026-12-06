@@ -35,8 +35,26 @@ export const BLE_LINK_METHODS = {
   // 3022: corte de Wi-Fi en su margen con otro camino listo: los TEXTOS en vuelo pasan a ese camino; los archivos se quedan
   // esperando el margen (regla del dueño 23-10: «una foto a medias no cambia de camino por un pico»). lan.canReach ya no da el
   // Wi-Fi para lo nuevo mientras esté caído.
+  // 06-12 (auditoría, hallazgo 5): lo que iba por `from` sigue, CADA COSA con el orden de su tipo (elegir.js): los textos por donde
+  // saldría un texto nuevo y los archivos por donde saldría un archivo nuevo. Antes todo iba con el orden de los archivos (internet antes
+  // que Bluetooth) y un texto en vuelo acababa por internet mientras el siguiente salía por Bluetooth. `vale(id)` filtra destinos.
+  _relinkPorTipo(from, nx, opts, vale) {
+    var ack = this.ackSystem, o = opts || {};
+    if (!ack || typeof ack.relink !== 'function') return { text: null, file: null };
+    var ok = typeof vale === 'function' ? vale : function(d) { return !!d; };
+    var tN = this._resolveDeviceIdForNexoId(nx, false, 'text'), fN = o.textsOnly ? null : this._resolveDeviceIdForNexoId(nx);
+    if (!ok(tN)) tN = null;
+    if (!ok(fN)) fN = null;
+    var go = function(d, oo) { if (d || !o.nadaSinCamino) ack.relink(from, d, oo); }; // nadaSinCamino: sin destino, lo suyo se queda donde va
+    if (o.textsOnly) { go(tN, o); return { text: tN, file: null }; }
+    if (_normMac(tN || '') === _normMac(fN || '')) { go(fN, o); return { text: tN, file: fN }; }
+    go(tN, Object.assign({}, o, { textsOnly: true }));
+    go(fN, o);
+    return { text: tN, file: fN };
+  },
+
   _lanSoftDown(nexoId) {
-    var nx = _normId(nexoId), next = this._resolveDeviceIdForNexoId(nx);
+    var nx = _normId(nexoId), next = this._resolveDeviceIdForNexoId(nx, false, 'text'); // 06-12 (hallazgo 5): los textos, con el orden de los textos
     if (!next || /^lan/i.test(String(next))) return;
     console.log('[WIFI] Corte con ' + nx + ': los textos en vuelo siguen por ' + (_netNx(next) ? 'internet' : 'Bluetooth') + ' mientras se espera al Wi-Fi');
     if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(_lanId(nx), next, { textsOnly: true });
@@ -45,12 +63,16 @@ export const BLE_LINK_METHODS = {
   _lanDown(nexoId) {
     var self = this, nx = _normId(nexoId), nd = _normMac(_lanId(nx));
     self._deviceStates.delete(nd);
-    var next = self._resolveDeviceIdForNexoId(nx);
-    var st = next ? self._getDeviceState(next) : {};
-    var direct = !!next && !_vNx(next) && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY);
-    if (!direct && next && _netNx(next) && this.net && this.net.canReach(nx)) direct = true; // sigue por internet
-    // Textos esperando confirmación y envíos por trozos siguen por Bluetooth donde iban (ble_ack.relink)
-    if (self.ackSystem && typeof self.ackSystem.relink === 'function') self.ackSystem.relink(_lanId(nx), direct ? next : null);
+    // Un destino vale si es un Bluetooth listo o internet con él (no un enlace de la lista vieja sin comprobar)
+    var vale = function(d) {
+      if (!d) return false;
+      var st = self._getDeviceState(d);
+      if (!_vNx(d) && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY)) return true;
+      return !!(_netNx(d) && self.net && self.net.canReach(nx)); // sigue por internet
+    };
+    // Textos esperando confirmación y envíos por trozos siguen, cada uno con el orden de su tipo (06-12, hallazgo 5)
+    var dst = self._relinkPorTipo(_lanId(nx), nx, {}, vale);
+    var direct = !!(dst.text || dst.file);
     if (!direct) self._markPeerLost(nx);
     if (self.relay) self.relay.onLinkChange();
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: direct ? 'bluetooth' : 'none' });
@@ -122,9 +144,10 @@ export const BLE_LINK_METHODS = {
   _lanDegraded(nexoId, on) {
     var nx = _normId(nexoId);
     if (on) {
-      // Ronda 2760 (regla del dueño): Wi-Fi muy malo → internet; si no, Bluetooth (3079: también con datos móviles, Bluetooth de emergencia)
-      var to = (this.net && this.net.canReach(nx)) ? _netId(nx) : this._bleReadyFor(nx);
-      if (to && this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(_lanId(nx), to, { keepTooBig: true }); // 2975: lo grande sigue por el Wi-Fi (degradado ≠ caído)
+      // 06-12 (auditoría, hallazgo 5): lo que iba por el Wi-Fi malo sigue con el MISMO orden que lo nuevo de su tipo (textos: Bluetooth
+      // antes que internet, escalón 3; archivos: internet antes que Bluetooth, 3079). Antes todo iba a internet primero.
+      // 2975: lo grande sigue por el Wi-Fi (degradado ≠ caído). Sin otro camino, nada se mueve.
+      this._relinkPorTipo(_lanId(nx), nx, { keepTooBig: true, nadaSinCamino: true }, function(d) { return !!d && !/^lan/i.test(String(d)); });
     }
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
   },
