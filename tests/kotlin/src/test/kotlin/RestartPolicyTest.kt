@@ -96,6 +96,6 @@ class RestartPolicyTest {
     @Test fun elArchivoDelNexoIdEsElDeLaApp() {
         val name = RestartPolicy.NEXO_ID_FILE
         assertTrue(File(repo(), "src/ui/ble_helpers.js").readText().contains("BLE_NEXO_ID_VAULT_FILE = '$name'"), "ble_helpers.js")
-        assertTrue(File(repo(), "src/fenix/fenix.js").readText().contains("NEXO_ID_FILE = '$name'"), "fenix.js (cuenta recuperada)")
+        assertTrue(File(repo(), "src/fenix/cuenta_datos.js").readText().contains("NEXO_ID_FILE = '$name'"), "cuenta_datos.js (cuenta recuperada: Fénix y la copia)")
     }
 }
