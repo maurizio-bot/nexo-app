@@ -1,5 +1,8 @@
-import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, BLE_STATES } from './ble_helpers.js';
+import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, _isBLEContact, BLE_STATES } from './ble_helpers.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
+
+// Diag. 3232: una solicitud de cerca vale para firmar la prueba de vida del enlace mientras está en curso (como _nearReadyHook)
+const ADD_KEYS_MS = 600000;
 // Métodos de BLEInterface: ARRANQUE y vuelta de la app: contactos, NEXO ID, estados viejos, a qué enlace va cada contacto, MTU, primer plano / segundo plano.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_interface.js, que los une a la clase (como métodos normales).
 export const bleStartup = {
@@ -250,11 +253,45 @@ export const bleStartup = {
   },
   _pushAckKeysIfChanged() {
     var sig = this._ackKeysSig();
-    if (sig === (this._ackKeysPushed || '') || this._ackKeysBusy) return false;
+    if (sig === (this._ackKeysPushed || '') || this._ackKeysBusy) { if (!this._ackKeysBusy) this._pushAddKeysIfChanged(); return false; }
     var self = this; self._ackKeysBusy = true;
-    var done = function() { self._ackKeysBusy = false; };
+    // (las de un agregado en curso, DESPUÉS: al pasar a contacto su clave entra antes en ackKeys de lo que sale de la lista aparte)
+    var done = function() { self._ackKeysBusy = false; self._pushAddKeysIfChanged(); };
     this._pushAckKeys().then(done, done);
     return true;
+  },
+
+  // Diag. 3232 (Vivo ↔ S24, 05-12 23:50, agregar de cerca 29,5 s): mientras dos teléfonos se agregan de cerca, uno ya tiene al otro como
+  // contacto (firma la prueba de vida del enlace) y el otro aún no (su aceptación no le llegó): éste contestaba sin firma y el primero
+  // lo leía como «no probó ser él» → enlace sin dueño → otra llamada por otra dirección (MTU 23, ble→ninguno). Ahora, con una solicitud
+  // DE CERCA en curso (mía o suya, ≤ 10 min) y su llave dicha de cerca, el nativo puede firmar y comprobar la prueba de vida con esa
+  // pareja. SOLO eso: no la hace contacto (no entra en ackKeys: ni ✓✓, ni recibir con la app cerrada, ni «tengo claves»). No revela nada
+  // nuevo: solo contesta firmado a quien prueba tener la otra mitad del secreto, el teléfono con el que ya me estoy agregando.
+  _addKeysList() {
+    var self = this, out = [], seen = {}, now = Date.now();
+    var put = function(x, inbound) {
+      var nx = _normId(x && x.id);
+      if (!/^nx[0-9a-z]{8}$/.test(nx) || seen[nx] || !x.near || now - (Number(x.at) || 0) > ADD_KEYS_MS || _isBLEContact(nx)) return;
+      var kxp = self._kxPeers && self._kxPeers.get(nx);
+      if (kxp && kxp.cf) return; // dos teléfonos dicen ser él: nada
+      var pk = x.pk || x.accPk || (kxp && kxp.pk) || '';
+      // la llave tiene que ser la misma que dijo de cerca (si la dijo): si no, no se firma con ella
+      if (!pk || (kxp && kxp.pk && kxp.pk !== pk) || (inbound && x.msg)) return;
+      seen[nx] = 1; out.push({ nx: nx, pk: pk });
+    };
+    (self._reqStore ? self._reqStore('nexo_req_out') : []).forEach(function(x) { put(x, false); });
+    (self._reqStore ? self._reqStore('nexo_req_in') : []).forEach(function(x) { put(x, true); });
+    return out;
+  },
+  _pushAddKeysIfChanged() {
+    var self = this, pl = self.nativePlugin;
+    if (!pl || !_hasNativeMethod(pl, 'setAddKeys') || self._addKeysBusy) return;
+    var list = self._addKeysList(), sig = list.map(function(k) { return k.nx + ':' + k.pk; }).sort().join('|');
+    if (sig === (self._addKeysPushed || '')) return;
+    self._addKeysBusy = true;
+    Promise.all(list.map(function(k) { return e2eAckKey(k.pk).then(function(key) { return key ? { nx: k.nx, key: key } : null; }, function() { return null; }); })).then(function(keys) {
+      return _safeNativeCall(pl, 'setAddKeys', { keys: keys.filter(Boolean) }).then(function() { self._addKeysPushed = sig; });
+    }).catch(function() {}).then(function() { self._addKeysBusy = false; });
   },
 
   _setupAppStateListener() {

@@ -48,6 +48,7 @@ export const BLE_NEARREQ_METHODS = {
     out.unshift({ id: nx, at: Date.now(), near: 1, pk: (kxp && kxp.pk) || '', name: name || '' });
     self._reqSave('nexo_req_out', out);
     _safeDispatchEvent('nexo:ble:reqSent', { id: nx, near: true });
+    if (typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232: la prueba de vida del enlace, ya firmada con él
     console.log('[ADD] Solicitud a ' + nx + ' (' + (name || '?') + ', cerca): espera a que la acepte'); // i18n-ok: registro
     // 02-12: emparejado paso a paso (en el simulador, con Bluetooth lento, el enlace se cortaba en medio y a veces no terminaba;
     // en un teléfono real no se veía). A los 30 y 90 s sin aceptar: cómo está el enlace y cuántos cortes hubo.

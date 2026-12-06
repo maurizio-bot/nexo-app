@@ -216,7 +216,8 @@ class NativePhone {
     const now = Date.now();
     this._linkOut(this.linkFsm.tick(now), now);
   }
-  _linkSign(nx, fields) { const k = this.ackKeys && this.ackKeys.get(nx); return k ? nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + fields).digest().subarray(0, 12).toString('base64') : null; }
+  // diag. 3232 (Kotlin linkSign): la clave de contacto o, si no la hay, la de un agregado de cerca en curso (setAddKeys; solo para la prueba de vida)
+  _linkSign(nx, fields) { const k = (this.ackKeys && this.ackKeys.get(nx)) || (this.addKeys && this.addKeys.get(nx)); return k ? nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + fields).digest().subarray(0, 12).toString('base64') : null; }
   // Kotlin linkSendLp: la pregunta sale por la cola de siempre, delante de todo (WritePacing.urgentIndex)
   _linkSendLp(a) {
     if (this._noMach() || this.procFrozen) return;
@@ -2192,6 +2193,8 @@ class NativePhone {
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
+      // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace
+      setAddKeys: wrap('setAddKeys', (c, a) => { self.addKeys = new Map(); (a.keys || []).forEach((k) => { try { self.addKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } c.resolve({ keys: self.addKeys.size }); }),
       setAckKeys: wrap('setAckKeys', (c, a) => { self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
       ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       clearChatNotification: wrap('clearChatNotification', (c, a) => { self.notifications.delete(String(a.chatId || '').toLowerCase()); c.resolve({}); }),

@@ -318,6 +318,7 @@ export const BLE_LINK_METHODS = {
     inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, dev: (info && info.near && info.dev) || '' }); // 3207: near = llegó de cerca
     self._reqSave('nexo_req_in', inbox);
     _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc });
+    if (info && info.near && typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232
   },
 
   // 7A (23-11): alguien que no es contacto me escribe: a Solicitudes («te escribió»), con el mismo freno anti-inundación, y su mensaje

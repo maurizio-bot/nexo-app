@@ -24,6 +24,17 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **06-12 tarde, sesión «Nuevas tareas pendientes»: fallo del Vivo al agregar de cerca (diag. 3232) ARREGLADO DE RAÍZ.** Causa: mientras
+  dos teléfonos se agregan, uno ya tiene al otro como contacto (firma la prueba de vida `lp`) y el otro aún no (su aceptación no le llegó):
+  éste contestaba sin firma → «no probó ser él» (MALA → idFail) → enlace bueno SIN DUEÑO → LinkDial llamaba por la otra dirección (la del
+  anuncio «Agregar») → 2.º enlace MTU 23 → ble→ninguno. Los puntos (1) y (3) del diagnóstico eran efectos de esto. Arreglo: claves de
+  «agregado de cerca en curso» (solicitud mía o suya ≤ 10 min, con la llave dicha de cerca) en una lista APARTE del nativo
+  (`NexoBlePlugin.addKeys`, `setAddKeys`): SOLO firman/comprueban la `lp` (`linkSign`), no hacen contacto (ni ✓✓, ni recibir con la app
+  cerrada, ni «hay claves»). JS: `_addKeysList`/`_pushAddKeysIfChanged` (`ble_startup.js`), se dan al pedir, al llegar su kx o su
+  solicitud. Prueba `agregarmedias.js` (roja con la base: 2 MALA, SIN_ENLACE, 2 direcciones; verde: 0 MALA, LISTO, 1; contraprueba sin la
+  lista aparte → roja). Falta: apuntar el diag. 3232 en el privado; nativo de la rama ccr-22158a93 (corta el enlace sin dueño si hay otro
+  probado) es compatible. **Idiomas nuevos** (lista abajo, punto 2): son ~14 × 90 KB → con el dueño dormido, en agentes por idioma, y
+  antes cargar cada idioma aparte (hoy van TODOS en el paquete inicial: 5 × 90 KB; con 19 serían ~1,7 MB al abrir) + RTL del árabe.
 - **06-12 tarde, sesión «medir caminos y multimedia»: HECHO, solo docs.** (1) Medidos TODOS los caminos sobre la rama ccr-22158a93
   (`docs/CALIDAD_CAMINOS.md` §7–§12): Wi-Fi local 47 %, WD 45 %, puente 50 %, `net.gw` 52 %, cambio entre caminos 59 % (BT 49 %, internet 58 %).
   Lo común (§12): errores tipificados solo en BT (`deLan`/`deWd`/`SALTO_FALLA`, un paquete chico), gemelo Kotlin en 1 en todos, pruebas
@@ -47,17 +58,6 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   Siguiente: con (1)–(4) verdes → prepush limpio → NOVEDADES → push a NEXOCHAT → UNA APK. Luego: medir caminos (CALIDAD §2), paquete
   multimedia (definir en TABLERO del privado), prueba cerrada AAB, idiomas. Dueño: revisar propuesta de cobro §4. Pendiente nativo:
   2 copias/prioridades/etiqueta de grupo en RelayPolicy.kt/NetBg; ✓✓ de grupo juntas (sin diseño).
-- **06-12 diag. automáticos 3232 (Vivo Y03 nuevo nx1ddc1dea ↔ S24, 05-12 23:50), CAUSA HALLADA, SIN ARREGLAR:** agregar de cerca tardó 29,5 s
-  con un enlace BT LISTO (517) desde las 23:50:13. (1) Al tocar «+», `_addNewDevice` (`ble_conn_scan.js`) hace `_linkSeenTell` con la
-  dirección del anuncio «Agregar» (otra MAC del mismo teléfono: 40:7C…/53:36…) y `_wantLink` manual: el nativo apunta ahí al contacto y,
-  como el enlace de antes aún no tiene dueño probado, LLAMA otra vez → 2.º enlace MTU 23 → MTU_MINIMA + SIN_AVANCE → ble→ninguno
-  (S24 cliente / Vivo servidor). Arreglo: con enlace listo a ese NEXO ID, no apuntar otra dirección (en `_linkSeenTell`, también desde
-  el escaneo) y mandar solicitud y kx por el enlace listo. (2) Hermano: solicitudes cruzadas; el Vivo agrega al S24 (23:50:42) antes que
-  el S24 al Vivo (23:51:00); su prueba de vida `lp` sale como «no probó ser él» (INVALIDO, idFail en `LinkFsm.kt`) en vez de «sin clave»
-  → el enlace bueno queda sin dueño y `LinkDial` vuelve a llamar (23:50:52). Falta prueba roja: el simulador tiene UNA dirección por
-  teléfono → añadir a `native_mock.js` una 2.ª dirección de anuncio con «Agregar» abierto. (3) La «mediana 53,2 s de conectado a listo»
-  del Vivo = ese mismo enlace sin dueño (23:50:13 → 23:51:06), no otro fallo. (4) 00:08:51 ble MALO por −94 dBm: cambio con causa medida
-  (bien). (5) Saludos ×233/h: la 3232 (5b724a6) NO lleva la presencia (a)(c); ya está en NEXOCHAT. Falta apuntarlos en el privado.
 - **06-12 (sesión «pulpo, Enter y conteo de relés»), pedidos del dueño HECHOS:** (1) deslizar abajo en la lista de chats = pulpo
   (`src/ui/pull_pulpo.js`, SVG propio con los colores del logo; `estados.js` attachPullRefresh sin host): se abre el hueco, los
   tentáculos se estiran hacia abajo con el dedo, al soltar giran en rueda y se cierra al callar los relés (0,9–1,2 s); colores originales siempre (fuera de `sol_pintor`), ojos del color del fondo (claros en modo sol); la pantalla de

@@ -23,6 +23,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Nuevo: al deslizar hacia abajo la lista de chats aparece el pulpo de Nexbeat; estira sus tentáculos contigo y gira mientras actualiza.
 - La tecla Enter del teclado ahora hace un salto de línea; el mensaje solo se envía con el botón azul.
+- Arreglado: agregar a alguien a tu lado ya no tarda medio minuto cuando los dos se agregan a la vez.
 </es-419>
 <!-- /APK -->
 

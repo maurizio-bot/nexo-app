@@ -81,6 +81,10 @@ class NexoBlePlugin : Plugin() {
         // (setAckKeys) y vive en el proceso (sobrevive con la app cerrada, como la config de internet). 3192: también se guarda
         // cifrada en el teléfono (NetBgHome.saveAck) para la escucha de internet sin la app.
         internal val ackKeys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+        // Diag. 3232 (Vivo ↔ S24, agregar de cerca 29,5 s): claves de los agregados DE CERCA en curso (solicitud mía o suya sin contestar).
+        // SOLO firman y comprueban la prueba de vida del enlace (linkSign): no hacen contacto a nadie (ni ✓✓, ni recibir con la app
+        // cerrada, ni «ya hay claves»). Solo en memoria: duran lo que dura el agregado. La pone la app (setAddKeys).
+        internal val addKeys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
         // Firma corta (base64 de 12 bytes) de una confirmación, igual que e2eAckTag en la app (HMAC-SHA256 de
         // "nexo-ack|<campos>" con la clave de la pareja).
         internal fun ackTag(key: ByteArray, fields: String): String {
@@ -735,6 +739,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun netOutboxList(call: PluginCall) = netOutboxListImpl(call)
 
     @PluginMethod fun setAckKeys(call: PluginCall) = setAckKeysImpl(call)
+    @PluginMethod fun setAddKeys(call: PluginCall) = setAddKeysImpl(call) // diag. 3232: agregados de cerca en curso (solo prueba de vida)
     @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call) // 3219: chats silenciados (MutedChats)
 
     @PluginMethod fun notifyCall(call: PluginCall) = notifyCallImpl(call)
