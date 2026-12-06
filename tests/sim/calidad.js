@@ -298,6 +298,44 @@ const { importSrc } = require('./srcmod');
     r.Q16_acuse_rapido_gana = antes === 'm' && despues === 'b' && QQ.rangoDe(NQ, 'ble') === 'm';
     if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.rangoDe(NQ, 'ble') };
   }
+  // Q17 (diag. automático S24 3232 06-12 13:14, Vivo «ble→net→ble→net» en 46 s): el enlace se cae (13:13:54, ble→net), vuelve a los
+  // 19 s y, SIN ninguna señal medida (el RSSI se borró al caer; la 1.ª lectura solo trae el `lp`), el camino vuelve a Bluetooth
+  // (13:14:17); 16 s después la primera señal es −98 dBm → MALO → otra vez internet. Tras una caída, el enlace nuevo no se usa
+  // mientras haya otro camino listo hasta tener su primera señal (RSSI, o lo que mida el otro con «cq»; sin RSSI, 30 s: servidor GATT).
+  {
+    const NX = 'nxvvvvvvvv', MAC = '5D:93:65:C9:46:6C', MK = '5d9365c9466c';
+    const lv = new Map([[NX, { state: 'LISTO', rttMs: 80 }]]);
+    const bv = { localNexoId: 'nxssssssss', _linkView: lv, _macToNexoId: new Map([[MK, NX]]), lan: null, _sendMessageNative: () => Promise.resolve(),
+      net: { peers: new Map([[NX, {}]]), canReach: () => true, relayUrls: () => [], _puntos: {} },
+      _bleReadyFor: (nx) => (lv.has(nx) ? MAC : null) };
+    const QV = new CalidadLive(bv);
+    bv._resolveDeviceIdForNexoId = (nx) => (lv.has(nx) && !QV.malo(nx, 'ble') ? MAC : 'net:' + nx);
+    const cam = () => QV.caminoAhora(NX); let nv = 7e6; const sec = [];
+    QV.bleRssi({ deviceId: MAC, media: -88, pend10: 0 }); QV.tick(nv += 5000); sec.push(cam());          // ble (flojo pero vivo)
+    lv.delete(NX); QV.tick(nv += 5000); sec.push(cam());                                                  // se cae → net
+    lv.set(NX, { state: 'LISTO', rttMs: 78 }); sec.push(cam());                                           // vuelve, sin tick aún
+    QV.tick(nv += 5000); sec.push(cam()); QV.tick(nv += 5000); sec.push(cam());                           // sin RSSI: sigue net
+    QV.bleRssi({ deviceId: MAC, media: -98, pend10: 0 }); QV.tick(nv += 5000); sec.push(cam());           // −98: MALO, sigue net
+    QV.tick(nv += 5000); sec.push(cam());
+    r.Q17_sin_vaiven_tras_caida = sec.join(',') === 'ble,net,net,net,net,net,net' && QV.c.rango(NX, 'ble') === 'm';
+    if (!r.Q17_sin_vaiven_tras_caida) r.q17 = { sec, rango: QV.c.rango(NX, 'ble') };
+    // Contraprueba 1: cerca (señal buena) → vuelve a Bluetooth con su primera señal, sin esperar las 8 lecturas de subir
+    const s2 = [];
+    lv.delete(NX); QV.tick(nv += 5000); lv.set(NX, { state: 'LISTO', rttMs: 60 }); QV.tick(nv += 5000); s2.push(cam());
+    QV.bleRssi({ deviceId: MAC, media: -62, pend10: 0 }); QV.tick(nv += 5000); s2.push(cam());
+    // Contraprueba 2: servidor GATT (sin RSSI nunca) → a los 30 s de listo se usa con lo que haya (el `lp`)
+    lv.delete(NX); QV.rssi.clear(); QV.tick(nv += 5000); lv.set(NX, { state: 'LISTO', rttMs: 60 });
+    QV.tick(nv += 5000); s2.push(cam()); QV.tick(nv += 25000); s2.push(cam()); QV.tick(nv += 5000); s2.push(cam());
+    // Contraprueba 3: lo que mide el otro («cq» con su rango del enlace nuevo) también termina la espera
+    lv.delete(NX); QV.tick(nv += 5000); lv.set(NX, { state: 'LISTO', rttMs: 60 }); QV.tick(nv += 5000); s2.push(cam());
+    QV.onPeer({ type: 'cq', from: NX, ts: Date.now(), c: 'ble', r: 'b', alt: ['net'] }, MAC); s2.push(cam());
+    // Contraprueba 4: sin otro camino, el Bluetooth recién vuelto se usa al momento (la espera nunca deja sin camino)
+    lv.delete(NX); QV.tick(nv += 5000); bv.net.canReach = () => false; lv.set(NX, { state: 'LISTO', rttMs: 60 });
+    bv._resolveDeviceIdForNexoId = (nx) => (lv.has(nx) && (!QV.malo(nx, 'ble') || !bv.net.canReach(nx)) ? MAC : 'net:' + nx);
+    s2.push(cam());
+    r.Q17b_contrapruebas = s2.join(',') === 'net,ble,net,net,ble,net,ble,ble';
+    if (!r.Q17b_contrapruebas) r.q17b = s2;
+  }
   if (!Object.keys(r).filter((k) => /^Q11/.test(k)).every((k) => r[k])) r.q11_logs = logs.filter((l) => /CALIDAD/.test(l)).slice(-12);
   console.log = orig;
   r.resultado = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';

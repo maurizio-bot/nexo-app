@@ -10,6 +10,13 @@ import { Calidad, alternativa, peor } from '../core/ruta/calidad.js';
 import { _normMac } from './ble_helpers.js';
 
 var TICK_MS = 5000, RESUMEN_MS = 60000, RSSI_VIGENTE_MS = 30000;
+// 06-12 (diag. automático S24 3232 13:14, Vivo «ble→net→ble→net» en 46 s): tras CAERSE el Bluetooth con un contacto, el enlace que
+// vuelve queda «en prueba»: mientras haya otro camino listo no se usa hasta tener su PRIMERA SEÑAL (RSSI del nativo, cada 10 s, o el
+// rango que mida el otro y me diga con «cq»). Antes, al caer se olvidaba todo y el enlace nuevo, sin medir (rango vacío = no malo;
+// 1.ª lectura solo con el `lp`), se volvía a usar al momento; con −98 dBm su primera señal lo devolvía a internet 16 s después.
+// Sin RSSI nunca (servidor GATT), a los 30 s de listo se usa con lo que haya. Pasados 10 min de la caída, el enlace nuevo ya no es
+// «el mismo que se cayó» y vale como cualquiera. Sin otro camino, la prueba no frena nada (elegir() usa el Bluetooth aunque sea malo).
+var PRUEBA_SIN_RSSI_MS = 30000, PRUEBA_MAX_MS = 600000;
 
 function _nid(x) { return String(x || '').trim().toLowerCase(); }
 function _fmt(carril, s) {
@@ -141,7 +148,7 @@ CalidadLive.prototype.cambiar = function(nx, carril) {
 var AVISA = { ble: 1, lan: 1, net: 1, p2p: 1 }, CQ_GAP_MS = 10000, CQ_VIGENTE_MS = 120000;
 CalidadLive.prototype.misCaminos = function(nx) {
   var ble = this.ble, out = [], self = this;
-  function ok(c) { return self.c.rango(nx, c) !== 'm'; }
+  function ok(c) { return self.c.rango(nx, c) !== 'm' && !(c === 'ble' && self._enPruebaBle(nx)); }
   try { if (ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx) && ok('lan')) out.push('lan'); } catch (e) {}
   try { if (typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx) && ok('ble')) out.push('ble'); } catch (e) {}
   try { var p2 = ble.calls && ble.calls.p2p; if (p2 && typeof p2.ready === 'function' && p2.ready(nx) && ok('p2p')) out.push('p2p'); } catch (e) {}
@@ -188,6 +195,7 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   var e = this.peer.get(nx) || { r: {}, alt: null, at: 0 }, now = Date.now();
   e.r[p.c] = { r: p.r, at: now }; e.alt = alt; e.at = now;
   this.peer.set(nx, e);
+  if (p.c === 'ble' && this._enPruebaBle(nx)) this._finPrueba(nx, 'lo mide él (' + p.r + ')');
   console.log('[CALIDAD] ' + nx + ' me dice: ' + p.c + '=' + p.r + ' (tiene ' + (alt.join(',') || 'nada') + ')');
   // Contesto UNA vez con lo mío del mismo camino (así los dos saben las alternativas del otro)
   // 06-12 (auditoría, hallazgo 2): contesto con MI rango, no con el peor de los dos: devolverle su propio «m» lo dejaba en malo aunque su
@@ -332,6 +340,7 @@ export function estTxt(e) {
 
 // Rango efectivo de un camino = el peor entre el mío y el que me dijo él (vigente 2 min)
 CalidadLive.prototype.rangoDe = function(nx, carril) {
+  if (carril === 'ble' && this._enPruebaBle(nx)) return 'm';
   var mio = this.c.rango(nx, carril), e = this.peer && this.peer.get(nx), suyo = null;
   if (e && e.r[carril] && Date.now() - e.r[carril].at < CQ_VIGENTE_MS) suyo = e.r[carril].r;
   // E3: lo que me dijo de un enlace que luego se cayó y volvió (mi medida empezó después) ya no cuenta: si no, un «malo» viejo
@@ -353,6 +362,17 @@ CalidadLive.prototype.okBle = function(nx, ms) {
   if (antes && this.rangoDe(nx, 'ble') !== 'm') { console.log('[CALIDAD] ' + nx + ': él dijo ble=m, pero el acuse por Bluetooth volvió en ' + (ms || '?') + ' ms: sigo por Bluetooth'); this._recalc(nx); } // i18n-ok: registro
 };
 // Desde cuándo está listo el enlace de ese camino con él (el `since` que ponen _lanUp/_netUp y el Bluetooth al quedar listo)
+// ¿El Bluetooth con él volvió tras caerse y aún no tiene su primera señal? (solo con el enlace listo: sin enlace no hay nada que frenar)
+CalidadLive.prototype._enPruebaBle = function(nx) {
+  var pb = this._prueba && this._prueba.get(_nid(nx));
+  if (!pb) return false;
+  try { return !!(typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(_nid(nx))); } catch (e) { return false; }
+};
+CalidadLive.prototype._finPrueba = function(nx, por) {
+  if (!this._prueba || !this._prueba.has(nx)) return;
+  this._prueba.delete(nx);
+  console.log('[CALIDAD] ' + nx + ' ble de vuelta tras caerse: ' + por); // i18n-ok: registro
+};
 CalidadLive.prototype._enlaceDesde = function(nx, carril) {
   var ble = this.ble, key = null;
   try {
@@ -450,11 +470,29 @@ CalidadLive.prototype.tick = function(now) {
       if (r && now - r.at < RSSI_VIGENTE_MS) { sen.rssi = r.media; sen.pend = r.pend; }
       var pq = self.perd && self.perd.get(nx);
       if (pq && now - pq.at < 60000) sen.perdida = pq.f;
+      var pb = self._prueba && self._prueba.get(nx);
+      if (pb) {
+        if (!pb.listo) pb.listo = now;
+        if (sen.rssi == null && now - pb.listo < PRUEBA_SIN_RSSI_MS) {
+          if (!pb.dicho) { pb.dicho = 1; console.log('[CALIDAD] ' + nx + ' ble volvió tras caerse: espero su primera señal antes de usarlo (si hay otro camino)'); } // i18n-ok: registro
+          return; // sin lectura: la 1.ª con RSSI fija el rango al momento (el camino se olvidó al caer)
+        }
+        self._finPrueba(nx, sen.rssi != null ? 'primera señal ' + sen.rssi + ' dBm' : 'sin RSSI en 30 s (servidor GATT): uso lo que hay');
+      }
       self._anotar(nx, 'ble', sen, now);
     });
   } catch (e) {}
   this.c.foto().forEach(function(f) {
-    if (f.carril === 'ble' && !vistos[f.nx]) { self._anotar(f.nx, 'ble', { caido: true }, now); self.c.olvidar(f.nx, 'ble'); self.rssi.delete(f.nx); self._recalc(f.nx); }
+    if (f.carril === 'ble' && !vistos[f.nx]) {
+      self._anotar(f.nx, 'ble', { caido: true }, now); self.c.olvidar(f.nx, 'ble'); self.rssi.delete(f.nx);
+      (self._prueba = self._prueba || new Map()).set(f.nx, { caida: now, listo: 0 });
+      self._recalc(f.nx);
+    }
+  });
+  if (this._prueba) this._prueba.forEach(function(pb, nx) {
+    if (vistos[nx]) return;
+    if (now - pb.caida > PRUEBA_MAX_MS) self._prueba.delete(nx);
+    else if (pb.listo) { pb.caida = now; pb.listo = 0; pb.dicho = 0; } // se volvió a caer aún en prueba: la espera empieza de nuevo
   });
   // Wi-Fi local
   try {
