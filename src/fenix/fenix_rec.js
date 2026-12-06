@@ -17,8 +17,8 @@ import { _nextCombo, _recWindowOk } from './fenix_pure.js';
 import { e2eEncryptB64, e2eMyPublicKey, e2eDecryptToB64 } from '../vault/e2e_crypto.js';
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
 import { fxDirect, fxKeyCandidates, fxPinKey, fxAvisoMs } from './fenix_regla.js';
+import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
-var NEXO_ID_FILE = 'nexo_advertising_id.json', IDENTITY_FILE = 'nexo_e2e_identity.json', RATCHET_FILE = 'nexo_ratchet.json';
 var NET_BLOB_MAX = 20000;   // por el buzón de internet (eventos de ~60 KB) la copia solo va si es pequeña; la trae el de en persona
 var NET_RETRY_MS = 30000;   // una petición por internet que no salió (sin red) se reintenta
 
@@ -294,16 +294,13 @@ export var fenixRecMixin = {
     var now = Date.now();
     keys = keys || {};
     console.log('[FENIX] Cuenta ' + acc.nexoId + ' recuperada (' + acc.contacts.length + ' contactos): escribiendo y reiniciando');
-    await _save(NEXO_ID_FILE, JSON.stringify({ nexoId: acc.nexoId, createdAt: now, restored: true }));
     var keepNew = this.ent ? await this.ent.onRestore(acc, pieces, this.recovery) : false; // 3148: principio A (llave nueva)
     // 3149 (revisión): una copia hecha con Fénix Entorno no trae llaves privadas: sin él, el teléfono nuevo se queda con las suyas
     if (!keepNew && acc.feOnly) console.warn('[FENIX] La copia no trae llaves privadas (Fénix Entorno): me quedo con mi llave nueva');
-    else if (!keepNew) await _save(IDENTITY_FILE, acc.identity);
-    if (!keepNew && !acc.feOnly && acc.ratchet && acc.ratchet.ik) await _save(RATCHET_FILE, JSON.stringify({ v: 1, ik: acc.ratchet.ik, sign: acc.ratchet.sign, spks: acc.ratchet.spks, peers: {}, sessions: {}, seenEk: {} }));
-    var contacts = acc.contacts.map(function(c) {
-      return { nexoId: c.nexoId, deviceUUID: c.nexoId, name: c.name, publicKey: c.publicKey, proto: c.proto || undefined, proto2At: c.proto2At || undefined,
-        fx: c.fx || undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' };
-    });
+    // 06-12: NEXO ID y llaves con el mismo código que la copia del teléfono (cuenta_datos.js; el NEXO ID en MAYÚSCULAS, como lo lee
+    // ble_helpers). Antes el NEXO ID iba al archivo antes de onRestore; el orden no importa: nada lo lee hasta reiniciar.
+    await cuentaEscribirLlaves(acc, _save, { sinLlaves: keepNew || acc.feOnly });
+    var contacts = cuentaContactosRecuperados(acc, now);
     if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy('cuenta recuperada con Fénix (lista de la copia)');
     if (typeof window.vaultSaveContacts === 'function') window.vaultSaveContacts(contacts);
     var nodes = {};

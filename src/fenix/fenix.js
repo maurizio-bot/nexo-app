@@ -33,13 +33,11 @@ import { fxRule, fxXor, fxPinKey, fxPinOk, fxRosBody, FX_RULE, FX_PIN_ITERS } fr
 import { fenixRecMixin } from './fenix_rec.js';       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
 import { createFenixAviso } from './fenix_aviso.js';   // fase 3 punto 5: aviso 24/48 h y «No fue él»
 import { e2eSign } from '../vault/e2e_crypto.js';
+import { cuentaLeer } from './cuenta_datos.js'; // 06-12: el formato de la cuenta, una sola fuente con la copia
 
 var STATE_FILE = 'nexo_fenix.json';        // dueño: K, trozos, copia y nodos
 var STORE_FILE = 'nexo_fenix_store.json';  // nodo: lo que guarda de otros
 var MSGS_FILE = 'nexo_fenix_msgs.json';    // dueño: segmentos de mensajes (cifrados) y quién los guarda
-var IDENTITY_FILE = 'nexo_e2e_identity.json';
-var RATCHET_FILE = 'nexo_ratchet.json';
-var NEXO_ID_FILE = 'nexo_advertising_id.json';
 var PIN_FILE = 'nexo_fenix_pin.json';      // fase 3: PIN de Fénix (regla de 1 contacto): sal, vueltas y la llave derivada (nunca el PIN)
 var CLOSE_FILE = 'nexo_fenix_close.json';  // 3137: días con Bluetooth con cada contacto (para elegir los guardianes; nadie lo elige a mano)
 var DAY = 86400000;
@@ -362,16 +360,8 @@ export class Fenix {
     return changed;
   }
 
-  async _account() {
-    var ble = this.ble;
-    var id = await _load(IDENTITY_FILE), rat = null;
-    try { var r = JSON.parse(await _load(RATCHET_FILE) || 'null'); if (r) rat = { ik: r.ik, sign: r.sign, spks: r.spks }; } catch (e) {}
-    var contacts = this._contacts().filter(function(c) { return c && (c.nexoId || c.deviceUUID); }).map(function(c) {
-      return { nexoId: _nid(c.nexoId || c.deviceUUID), name: c.name || '', publicKey: c.publicKey || '', proto: c.proto || 0,
-        proto2At: c.proto2At || 0, fx: c.fx || 0, verified: c.verified || null, addedAt: c.addedAt || 0 };
-    }).sort(function(a, b) { return a.nexoId < b.nexoId ? -1 : 1; });
-    return { v: 1, nexoId: String(ble.localNexoId || ''), name: ble.localDeviceName || '', identity: id, ratchet: rat, contacts: contacts };
-  }
+  // La forma de la cuenta vive en cuenta_datos.js (una sola fuente con la copia del teléfono)
+  async _account() { return cuentaLeer(this.ble, this._contacts()); }
 
   // Rehace la copia si la cuenta cambió (contactos, claves). true si hay versión nueva
   async _maybeBackup() {

@@ -182,11 +182,16 @@ function _fenixArranca(bi) {
   var x = _btn('nx-fenix-rec-no', 'nx-ci-ghost', t('ci_cancelar', 'Cancelar'));
   c.append(tt, st, x);
   x.onclick = function() { try { fx.cancelRecovery(); } catch (e) {} _rm(c); };
+  // API de los guardianes (fenix_rec.js): estados searching|asking|progress|need_bt|need_pin|pin_bad|cancelled y nexo:fenix:restored.
+  // El PIN lo pide fenix_aviso_ui.js y el reinicio tras recuperar lo hace profile.js: aquí solo se dice en qué va.
   window.addEventListener('nexo:fenix:recovery', function(e) {
     var d = (e && e.detail) || {};
     if (d.state === 'cancelled') { _rm(c); return; }
+    if (d.state === 'need_bt') { st.textContent = t('fx3_need_bt', 'Ya tienes {got} confirmaciones, pero falta una EN PERSONA: acércate a uno de tus contactos con Nexbeat abierto (Bluetooth).').replace('{got}', d.got || 0); return; }
+    if (d.state === 'need_pin' || d.state === 'pin_bad') { st.textContent = t('fx3_pin_need', 'Esta cuenta tiene un solo contacto: escribe tu PIN de Fénix para terminar.'); return; }
     if (d.got) st.textContent = t('ci_fenix_van', 'Confirmaron {got} de {need}.').replace('{got}', d.got).replace('{need}', d.need);
   });
+  window.addEventListener('nexo:fenix:restored', function() { tt.textContent = t('prof_fenix_restored_toast', '✅ Cuenta recuperada. Reiniciando Nexbeat…'); st.textContent = ''; x.style.display = 'none'; });
   document.body.appendChild(c);
 }
 
