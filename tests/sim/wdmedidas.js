@@ -50,7 +50,7 @@ const { importSrc } = require('./srcmod');
     // M4: _whyNot
     const mtuOf = { v: 517 };
     const links = new Map(); const macs = new Map([['aabbccddee01', 'nx1aaaaaaa']]);
-    const ble = { localNexoId: 'nx1zzzzzzz', _macToNexoId: macs, _resolveDeviceIdForNexoId: () => 'AA:BB:CC:DD:EE:01', _getDeviceState: (d) => ({ state: links.get(d) || 'disconnected' }), getMtu: () => mtuOf.v, ackSystem: null };
+    const ble = { localNexoId: 'nx1zzzzzzz', _macToNexoId: macs, _resolveDeviceIdForNexoId: () => 'AA:BB:CC:DD:EE:01', _bleReadyFor: () => 'AA:BB:CC:DD:EE:01', _getDeviceState: (d) => ({ state: links.get(d) || 'disconnected' }), getMtu: () => mtuOf.v, ackSystem: null };
     const wd = new wdm.WifiDirect(ble);
     const dev = 'AA:BB:CC:DD:EE:01';
     r.M4a = wd._whyNot(dev, 150000).no === 'este teléfono no lo tiene';

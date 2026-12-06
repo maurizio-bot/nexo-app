@@ -210,7 +210,7 @@ export class WifiDirect {
     if (on) { try { var bf = self.ble && self.ble.bigFiles; if (bf && bf._wait) Object.keys(bf._wait).forEach(function(id) { var c = bf.st && bf.st[id]; if (c && c.state === 'waitwifi' && c.nx) bf.retryNow(c.nx, id); }); } catch (e) {} }
     this.peers.forEach(function(nx) {
       var dev = null;
-      try { dev = self.ble && typeof self.ble._resolveDeviceIdForNexoId === 'function' ? self.ble._resolveDeviceIdForNexoId(nx) : null; } catch (e) {}
+      try { dev = self._btDev(nx); } catch (e) {}
       if (!dev || sent[_mac(dev)] || !self._directReady(dev)) return;
       sent[_mac(dev)] = 1;
       self._ctl(dev, { type: 'ws', on: on ? 1 : 0 }).catch(function() {});
@@ -323,7 +323,18 @@ export class WifiDirect {
     if (pl && typeof pl.wifiDirectCancel === 'function') { try { pl.wifiDirectCancel({ transferId: id, ack: ok ? 1 : 0 }).catch(function() {}); } catch (e) {} }
   }
 
+  // 06-12 (auditoría, hallazgo 1): el enlace Bluetooth DIRECTO con este contacto (nunca «lan:»/«net:»). Antes se usaba el camino
+  // elegido para mensajes (_resolveDeviceIdForNexoId), que con el contacto solo por internet da «net:nx», listo para chatear: Wi-Fi Direct
+  // se daba por alcanzable con alguien a kilómetros y el archivo grande se ofrecía por internet, esperaba y fallaba.
+  _btDev(nexoId) {
+    var b = this.ble;
+    return b && typeof b._bleReadyFor === 'function' ? (b._bleReadyFor(_nid(nexoId)) || null) : null;
+  }
+  // Enlace que no es Bluetooth directo (Wi-Fi local o internet): por ahí no se negocia Wi-Fi Direct (hace falta tenerlo al lado)
+  _notDirect(deviceId) { var d = String(deviceId || '').toLowerCase(); return /^(lan|net):/.test(d) || /^(lan|net)nx[0-9a-z]{8}$/.test(d); }
+
   _directReady(deviceId) {
+    if (this._notDirect(deviceId)) return false;
     var st = this.ble && typeof this.ble._getDeviceState === 'function' ? this.ble._getDeviceState(deviceId) : null;
     return !!(st && (st.state === 'ready_to_chat' || st.state === 'notifications_ready'));
   }
@@ -338,7 +349,7 @@ export class WifiDirect {
     if (!this._statusAt || Date.now() - this._statusAt > 15000) this._refreshStatus();
     if (this.status && this.status.wifiOn === false) return false;
     if (!ignoreCool && this._peerOff(nx)) return false;   // 01-12 (un archivo grande sí lo intenta: espera su Wi-Fi)
-    var dev = typeof this.ble._resolveDeviceIdForNexoId === 'function' ? this.ble._resolveDeviceIdForNexoId(nx) : null;
+    var dev = this._btDev(nx);
     return !!dev && this._directReady(dev);
   }
 
@@ -614,6 +625,8 @@ export class WifiDirect {
     var no = function(why) { self._ctl(deviceId, { type: 'wn', id: id, why: why }).catch(function() {}); };
     // 3258: un rechazo nuestro también cuenta como intento fallido de recibir (con su causa)
     var refuse = function(why) { _noteWd('try', { dir: 'in' }); _noteWd('fail', { dir: 'in', cause: 'rechazamos: ' + why }); no(why); };
+    // 06-12 (hallazgo 1): una oferta llegada por Wi-Fi local o internet no tiene enlace directo: no se monta un grupo para quien puede estar lejos
+    if (self._notDirect(deviceId)) { refuse('sin enlace directo'); return true; }
     if (!self.supported()) { refuse('no soportado'); return true; }
     if (self.busy || self.incoming.size) { refuse('ocupado'); return true; }
     var big = p.big === 1 && self.ble.bigFiles;

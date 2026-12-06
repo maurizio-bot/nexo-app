@@ -152,10 +152,11 @@ export class BigFiles {
 
   _dev(nx, via) {
     if (via === 'lan') return 'lan:' + _nid(nx);
-    if (via === 'l2') return this._bleReady(_nid(nx));
-    var ble = this.ble;
-    return ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(nx) : null;
+    if (via === 'l2' || via === 'wd') return this._bleReady(_nid(nx)); // 06-12 (hallazgo 1): Wi-Fi Direct se negocia SOLO por el Bluetooth directo, nunca por «net:»
+    return null;
   }
+  // Un aviso de control («gf», ya lo tengo) puede ir por cualquier camino listo, también internet
+  _anyDev(nx) { var ble = this.ble; return ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(nx) : null; }
   _ctl(dev, obj) {
     obj.v = 1; obj.from = _nid(this.ble && this.ble.localNexoId);
     return this.ble._sendMessageNative(dev, JSON.stringify(obj), null);
@@ -325,7 +326,7 @@ export class BigFiles {
         this._set(ev.id, { dir: 'in', state: 'done' });
         console.log('[BIG] Recibido ' + ev.id);
         var s = this.st[ev.id];
-        if (s && s.nx) { var dev = this._dev(s.nx, this.route(s.nx) || 'wd'); if (dev) this._ctl(dev, { type: 'gf', id: ev.id }).catch(function() {}); }
+        if (s && s.nx) { var rt = this.route(s.nx), dev = (rt && this._dev(s.nx, rt)) || this._anyDev(s.nx); if (dev) this._ctl(dev, { type: 'gf', id: ev.id }).catch(function() {}); }
       } else {
         this._set(ev.id, { dir: 'in', state: 'failed', error: ev.error });
         console.warn('[BIG] Recepción de ' + ev.id + ' fallida: ' + ev.error);
