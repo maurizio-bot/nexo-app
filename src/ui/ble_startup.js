@@ -1,5 +1,7 @@
 import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, BLE_STATES } from './ble_helpers.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
+import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
+import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
 // Métodos de BLEInterface: ARRANQUE y vuelta de la app: contactos, NEXO ID, estados viejos, a qué enlace va cada contacto, MTU, primer plano / segundo plano.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_interface.js, que los une a la clase (como métodos normales).
 export const bleStartup = {
@@ -42,6 +44,8 @@ export const bleStartup = {
     _loadDeviceUUID().then(function(uuid) { self.localDeviceUUID = uuid; }).catch(function() { self.localDeviceUUID = _generateUUID(); });
     this._startConnectionSupervisor();
     this._setupAppStateListener();
+    // M9b paso 3 (06-12): los fallos tipificados del Bluetooth van al que decide el camino (ble_links._rutaError)
+    try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:ruta:error', function(ev) { try { self._rutaError(ev && ev.detail); } catch (e) {} }); } catch (eR) {}
     setTimeout(function() { self._pushAckKeys(); }, 4000); // C1 (2777): dar pronto a la parte nativa las claves de firma del ✓✓
     try { self._outboxInit(); } catch (eO) {} // 3268 (fase 3): bandeja de salida nativa (los textos pendientes salen aunque la app se duerma)
     this.elements.panel.classList.remove('active');
@@ -60,7 +64,7 @@ export const bleStartup = {
    * v6.1.1: Resolución robusta de deviceId.
    * Prioridad: mapeo actualizado → contact.deviceId → connectedDevices → foundDevices.
    */
-  _resolveDeviceIdForNexoId(nexoId, preferNet, kind) {
+  _resolveDeviceIdForNexoId(nexoId, preferNet, kind, opts) {
     var nx = _normId(nexoId);
     if (!nx) return null;
 
@@ -75,30 +79,15 @@ export const bleStartup = {
     //  - v6.1.6 / ronda 2760: un enlace Bluetooth YA LISTO con ese NEXO ID, el de MTU más alto (_bleReadyFor).
     // E3 del cambio de caminos (CAMBIO_CAMINOS_PLAN §4; calidad_live.js): un camino en rango MALO (medido por mí o dicho por él) se
     // salta mientras haya otro listo que no esté malo; si todos están malos, el de siempre.
-    var lanOk = !!(this.lan && this.lan.canReach(nx)), netOk = !!(this.net && this.net.canReach(nx));
-    var bt = this._bleReadyFor(nx), orden = [];
-    if (lanOk) orden.push(['lan', _lanId(nx)]);
-    if (kind === 'text' && bt) orden.push(['ble', bt]);
-    if (netOk) orden.push(['net', _netId(nx)]);
-    if (bt && kind !== 'text') orden.push(['ble', bt]);
-    if (orden.length) {
-      var cal = this.calidad;
-      if (orden.length > 1 && cal && typeof cal.malo === 'function') {
-        for (var i = 0; i < orden.length; i++) {
-          var esMalo = false;
-          try { esMalo = cal.malo(nx, orden[i][0]); } catch (e) {}
-          if (esMalo) continue;
-          if (i > 0) {
-            var k = orden[0][0] + '>' + orden[i][0];
-            this._calSkip = this._calSkip || {};
-            if (this._calSkip[nx] !== k) { this._calSkip[nx] = k; console.log('[CALIDAD] ' + nx + ': ' + orden[0][0] + ' en MALO, sale por ' + orden[i][0]); } // i18n-ok: registro
-          } else if (this._calSkip && this._calSkip[nx]) { delete this._calSkip[nx]; }
-          return orden[i][1];
-        }
-      }
-      return orden[0][1];
-    }
+    // M11c (06-12): el ORDEN lo decide `elegir()` (src/core/ruta/elegir.js), el único decisor; aquí solo se dan los hechos (_rutaHechos)
+    // y se traduce su carril al enlace. tests/sim/mando.js compara caso por caso con el orden que vivía aquí.
+    var ru = this._rutaElegir(nx, kind, opts);
+    if (ru.id) return ru.id;
+    return this._resolveFallback(nx);
+  },
 
+  // Sin camino LISTO: la dirección Bluetooth conocida de ese contacto (para encolar y pedir el enlace; no es elegir camino)
+  _resolveFallback(nx) {
     // 1. Mapeo vivo
     // (ronda 2764: no una dirección que consta como de otro contacto)
     var mappedMac = this._nexoIdToMac.get(nx);
@@ -127,6 +116,46 @@ export const bleStartup = {
       if (!found && _normId(d.deviceUUID) === nx) found = d.id;
     });
     return found;
+  },
+
+  // M11c (06-12): los HECHOS de ahora con un contacto para `elegir()` (adaptadores de lo de hoy: cada camino lleva su estado; aquí solo
+  // se leen). opts.sin: un camino que no cuenta en esta pregunta.
+  _rutaHechos(nx, opts) {
+    var h = { lan: false, ble: false, net: false, malo: {}, now: Date.now(), sin: opts && opts.sin };
+    try { h.lan = !!(this.lan && this.lan.canReach(nx)); } catch (e) {}
+    try { h.net = !!(this.net && this.net.canReach(nx)); } catch (e) {}
+    var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) {}
+    h.ble = !!bt; h._bt = bt;
+    if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }
+    var cal = this.calidad;
+    if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c); } catch (e) {} } });
+    var fl = this._btFallos && this._btFallos.get(nx); if (fl && fl.length) h.btErr = fl[fl.length - 1];
+    try { h.gw = !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly()); } catch (e) {}
+    if (opts) { h.jump = !!opts.jump; h.buzon = !!opts.buzon; }
+    return h;
+  },
+  // La decisión de `elegir()` y el enlace de su carril ({ e, h, id }). Deja en el registro el salto por calidad (como antes) y la línea
+  // CAMB del diagnóstico v2 cuando la decisión con ese contacto cambia.
+  _rutaElegir(nx, kind, opts) {
+    var h = this._rutaHechos(nx, opts), e = elegir(h, kind), c = e.orden[0], id = null;
+    if (c === 'lan') id = _lanId(nx); else if (c === 'net') id = _netId(nx); else if (c === 'ble') id = h._bt;
+    if (/MALO: sale por/.test(e.motivo)) {
+      var k = e.motivo; this._calSkip = this._calSkip || {};
+      if (this._calSkip[nx] !== k) { this._calSkip[nx] = k; console.log('[CALIDAD] ' + nx + ': ' + e.motivo.replace(' MALO: sale por ', ' en MALO, sale por ')); } // i18n-ok: registro
+    } else if (this._calSkip && this._calSkip[nx] && !(opts && opts.sin)) delete this._calSkip[nx];
+    if (!(opts && opts.sin)) this._rutaCamb(nx, kind, e, h);
+    return { e: e, h: h, id: id };
+  },
+  // Diagnóstico v2 (DIAGNOSTICO.md §2.2, evento CAMB): una línea por CAMBIO de la decisión con un contacto (no por consulta). Lo primero
+  // que se decide con él no cuenta como cambio.
+  _rutaCamb(nx, kind, e, h) {
+    var m = this._rutaUlt || (this._rutaUlt = new Map()), key = nx + '|' + (kind || 'gen'), antes = m.get(key);
+    if (antes === e.carril) return;
+    m.set(key, e.carril);
+    if (m.size > 400) m.delete(m.keys().next().value);
+    if (antes === undefined) return;
+    console.log(dv2.linea('CAMB', { ctc: dv2.ctc(nx), cam: dv2.cam(e.carril, h.gw), de: dv2.cam(antes, h.gw), tipo: kind || 'gen',
+      causa: dv2.causaCambio(e.motivo, antes, e.orden), sit: e.sit })); // i18n-ok: registro
   },
 
   getMtu(deviceId) {
