@@ -105,8 +105,20 @@ otro camino» / «Señal débil · sin otro camino») y, en llamada, la misma fr
 - Un «malo» que me dijo él de un enlace que después se cayó y volvió ya no cuenta (si no, saltaba el enlace nuevo hasta 2 min).
 - Prueba: `tests/sim/calidad.js` Q11 (prepara en intermedio, cambia en malo, todos malos, vuelve, prepara Bluetooth, el otro dice malo).
 - **FALTA de E3:** (a) el gemelo en Kotlin para la app DORMIDA (hoy decide la app abierta o en segundo plano con la app viva);
-  (b) darle el mando entero a `elegir()` (situaciones S1–S9, puente y Jump) quitando los órdenes viejos uno a uno — hoy manda el orden
-  de siempre con la calidad encima; (c) afinar los umbrales con los `[CALIDAD]` reales. Luego E4 (llamada).
+  (b) darle el mando entero a `elegir()` — **HECHO 06-12 (rama, sin subir; ver abajo)**; (c) afinar los umbrales con los `[CALIDAD]`
+  reales. Luego E4 (llamada).
+- **E3 (b) HECHO (06-12, rama sin subir): `elegir()` (`src/core/ruta/elegir.js`) es el ÚNICO que ordena los caminos.** Los sitios dan
+  hechos y ejecutan: resolvedor (`ble_startup` `_rutaHechos`/`_rutaElegir`; por él pasan textos, archivos, `_markBleDead`, `_lanDown`,
+  `_lanSoftDown`, `_netDown`, `calidad_live.cambiar`, Jump `nextHop`, Wi-Fi Direct, archivos grandes), `_lanDegraded`, `upgradeLinks`,
+  `net_link.canReach` (reglas de doble salto → `internetCuenta`) y el envío de textos (directo > Jump > buzón > cola). Error tipificado
+  (M9b): RADIO_APAGADA/SIN_PERMISO = cambiar ya (`_rutaError` por `nexo:ruta:error`); APP_CALLA/MTU_MINIMA/OCUPADO = esperar; el resto
+  lo lleva el estado del enlace. Prueba `tests/sim/mando.js` (copia literal de cada orden viejo frente a `elegir()` en las 64 × 3
+  combinaciones). Diferencias, todas con causa medida (calidad): no se manda lo del Wi-Fi degradado a un internet en MALO si el Bluetooth
+  está bien; no se sube un archivo a un camino en MALO (Wi-Fi malo → internet; destino malo y Bluetooth bueno → se queda). Jump antes que
+  buzón (como siempre; la tabla del contrato decía lo contrario: Jump = el otro vivo y cerca → ✓✓ ahora; buzón solo guarda).
+  Diagnóstico v2: línea `CAMB` desde el mando. Pendiente: el «internet admite archivos» (`filesOk`) como hecho de `elegir()` (hoy lo
+  aplican aparte `ble_relay.nextHop` y `ble_blobs`); la alternativa del aviso (`calidad.alternativa`, solo la etiqueta) con el orden de
+  `elegir()`; la llamada (E4); el gemelo Kotlin dormido no ordena (manda por todos a la vez), nada que portar.
 - **E3 dormida, paso 1 HECHO (02-12 madrugada, en la rama, sin subir): el Wi-Fi local en la bandeja nativa.** Dormida, lo pendiente
   salía por Bluetooth (`OutboxBle`) e internet (`NetOutbox`) a la vez, pero NO por la conexión Wi-Fi local, que `LanHub` sigue
   sosteniendo en el nativo. Caso: misma Wi-Fi sin internet (red de evento saturada, router sin salida) y fuera del alcance Bluetooth

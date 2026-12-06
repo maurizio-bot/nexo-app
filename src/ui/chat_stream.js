@@ -1,5 +1,6 @@
 import { FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
 import { streamPath, _bleMax } from './chat_stream_path.js';
+import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): etapas y causas de cada archivo (diag. v2 ARCH)
 
 // 17: hasta cuántos trozos de internet (8000 letras c/u) sale un texto en una sola ventana (~200 KB; más largo, por ventanas como siempre)
 var NET_TEXT_WINDOW_MAX = 25;
@@ -241,6 +242,7 @@ ChatStream.prototype._start0 = function() {
     var cap = (self.type === 'file') ? Math.min(3600000, Math.max(900000, Math.round(self.content.length / 1.5))) : 900000;
     if (self.globalTimeoutMs > cap) self.globalTimeoutMs = cap;
     console.log('[ChatStream] START msgId=' + self.msgId + ' type=' + self.type + ' totalChunks=' + self.total + ' totalWindows=' + estimatedWindows + ' timeout=' + self.globalTimeoutMs + 'ms');
+    if (self._etapaSigue()) { try { etapas.ini(self.msgId, { nx: self._peerNexoId(), cam: etapas.camDe(self.deviceId, self.meta), bytes: Math.round(String(self.content || '').length * 3 / 4) }); } catch (eE) {} } // M1
     // Ronda 2768: una señal de llamada no se guarda para reanudarla (al reiniciar la app se reenviaba la oferta de una
     // llamada ya terminada)
     // 3026 (diagnósticos del S24 12-11: el mismo segmento Fénix de 800 KB salía 2-4 veces seguidas al mismo contacto): un respaldo
@@ -456,6 +458,7 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   var refused = rejected || (err && (err.code === 'LAN_DOWN' || (err.code === 'NET_DOWN' && /^Sin internet con /.test(String(err.message || ''))))); // i18n-ok: mensaje de error interno
   if (refused && (rejected || fails >= 3) && !moved) {
     console.log('[ChatStream] ' + self.msgId + ': el camino dice que no (' + String(err.message || err.code).substring(0, 80) + ') y no hay otro: queda pendiente, sin insistir'); // i18n-ok: registro
+    self._etapa('camino_no');
     self._giveUpPending();
     return false;
   }
@@ -682,6 +685,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       // para no aflojar ese latido; el resto (texto, lo demás) llega a 30 s.
       var _cap = (_isNetDevice(self.deviceId) && self.type === 'file') ? LINK_DOWN_WAIT_FILE_MS : LINK_DOWN_WAIT_MAX_MS;
       self._downWaitMs = Math.min(Math.max((self._downWaitMs || 0) * 2, self.windowTimeoutMs), _cap);
+      self._etapa('caida');
       console.log('[ChatStream] Ventana sin ACK con el enlace caído: espero a que vuelva (no gasta reintento; reviso en ' + Math.round(self._downWaitMs / 1000) + ' s) msgId=' + self.msgId);
       self._startWindowTimer(self._downWaitMs);
       return;
@@ -762,6 +766,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     if ((self.type === 'file' || self.type === 'chat') && self.meta && self.meta.dst && self.windowStart === 0 && self.windowRetryCount >= BRIDGE_STALL_RETRIES && !_isNetDevice(self.deviceId)) {
       var dstS = _normId(self.meta.dst), viaS = '';
       try { viaS = _normId(self.ble && self.ble._macToNexoId && self.ble._macToNexoId.get(_normMac(self.deviceId))); } catch (e) {}
+      self._etapa('puente');
       console.warn('[ChatStream] Puente ' + (viaS || self.deviceId) + ' sin confirmar ni un trozo de ' + self.msgId + ' tras ' + self.windowRetryCount + ' ventanas: lo suelto y va por otro camino (buzón/internet) a ' + dstS);
       try { if (self.ble && self.ble.relay && typeof self.ble.relay.bridgeStalled === 'function') self.ble.relay.bridgeStalled(viaS || self.deviceId, BRIDGE_STALL_MS); } catch (e) {}
       try { self.ackSystem._dispatchStatus(self.msgId, 'pending'); } catch (e) {}
@@ -778,6 +783,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       if (!self._sleepSince) {
         self._sleepSince = nowS;
         var nxS = self._peerNexoId();
+        self._etapa('dormido');
         console.log('[ChatStream] Archivo sin un trozo confirmado en ' + self.windowRetryCount + ' ventanas con el enlace vivo: la app del otro duerme; la despierto y pruebo con 1 trozo cada ' + Math.round(SLEEP_PROBE_MS / 1000) + ' s msgId=' + self.msgId);
         try { if (nxS && self.ble && typeof self.ble._wakeSleepingPeer === 'function') self.ble._wakeSleepingPeer(nxS, 'archivo sin confirmar'); } catch (e) {}
         try { if (nxS && self.ble && typeof self.ble._noteWakePending === 'function') self.ble._noteWakePending(nxS); } catch (e) {}
@@ -805,6 +811,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       }
       if (self.windowRetryCount <= self.maxWindowRetries) {
         var gapN = netBig ? NET_SILENT_PROBE_MS : NET_SMALL_PROBE_MS;
+        self._etapa('calla');
         if (!self._probing) console.log('[ChatStream] El otro no confirma: pruebo con 1 trozo cada ' + Math.round(gapN / 1000) + ' s hasta que conteste msgId=' + self.msgId);
         self._probing = true;
         self._probe(gapN);
@@ -829,6 +836,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       // depender de un re-disparo externo (contacto que vuelve / app al frente) que antes no llegaba solo.
       if (self._netFileAutoRetryNow()) { self.windowRetryCount = 0; try { self.ackSystem._dispatchStatus(self.msgId, 'pending'); } catch (e) {} self._retransmitWindow(); return; }
       console.warn('[ChatStream] Max window retries alcanzado para', self.msgId);
+      self._etapa('reintentos');
       try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'reintentos', info: self.type + ' ' + self.msgId } })); } catch (e) {} // 2974: síntoma → diagnóstico automático
       self.abort();
       if (self._windowReject) {
@@ -842,10 +850,14 @@ ChatStream.prototype._onWindowTimeout = function() {
       return;
     }
     console.log('[ChatStream] Window timeout, reenviando ventana desde', self.windowStart, 'retry', self.windowRetryCount, 'msgId=' + self.msgId);
+    if (self.windowRetryCount >= 2) self._etapa('calla'); // M1: con el enlace vivo, 2 ventanas seguidas sin confirmar = el otro dejó de confirmar
     self._retransmitWindow();
   }
 };
 Object.assign(ChatStream.prototype, streamPath); // camino del envío: _textOnDeadBle, _probe, _betterPathNow, _peerNexoId (chat_stream_path.js)
+// M1 (paquete multimedia): solo los archivos del usuario (no Fénix ni reenvíos de paso) dejan etapas
+ChatStream.prototype._etapaSigue = function() { return this.type === 'file' && !(this.meta && (this.meta.type === 'fenix' || this.meta.fwd)); };
+ChatStream.prototype._etapa = function(causa) { if (!this._etapaSigue()) return; try { etapas.para(this.msgId, causa); } catch (e) {} };
 ChatStream.prototype._retransmitWindow = function() {
   var self = this;
   var end = Math.min(self.windowStart + self.windowSize, self.total);

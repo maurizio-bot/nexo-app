@@ -126,6 +126,7 @@ export function _updateMessageStorageStatus(messageId, status, contactId) {
 
 export var HISTORY_PAGE = 60;
 
+var _bulkOlder = false;
 export var _olderMessages = [], _olderContactId = null, _loadingOlder = false, _suppressAutoScroll = false, _olderArmed = false;
 
 // Al acercarse arriba del todo se dibujan los 60 anteriores sin que la vista salte
@@ -142,18 +143,29 @@ export function _bindOlderMessagesScroll() {
   }, { passive: true });
 }
 
-export async function _loadOlderMessages() {
+// PLAN_CAPACIDAD §1 (06-12): para SALTAR a un mensaje muy viejo (destacado, fijado, búsqueda) se pinta de una vez todo lo anterior
+// hasta él (más media página de contexto) en lugar de tanda a tanda: con miles de mensajes, cada tanda volvía a recorrer el chat entero
+// (maquetación y separadores) y el salto tardaba minutos. Devuelve true si el mensaje estaba entre los anteriores.
+export async function _loadOlderUntil(msgId) {
+  var idx = -1;
+  for (var i = _olderMessages.length - 1; i >= 0; i--) { var m = _olderMessages[i]; if (m && (m.msgId || m.messageId) === msgId) { idx = i; break; } }
+  if (idx < 0) return false;
+  await _loadOlderMessages(_olderMessages.length - Math.max(0, idx - (HISTORY_PAGE >> 1)));
+  return true;
+}
+
+export async function _loadOlderMessages(count) {
   var mc = document.getElementById('messages-container');
   var cid = _getCurrentContactId();
   if (!mc || !cid || cid !== _olderContactId) return;
   _loadingOlder = true;
   try {
-    var batch = _olderMessages.splice(Math.max(0, _olderMessages.length - HISTORY_PAGE));
+    var batch = _olderMessages.splice(Math.max(0, _olderMessages.length - (count > 0 ? count : HISTORY_PAGE)));
     batch = await vaultHydrateAttachments(batch, { preferHd: true, thumbs: true });
     if (_getCurrentContactId() !== cid) return;
     var h0 = mc.scrollHeight, t0 = mc.scrollTop;
-    _suppressAutoScroll = true;
-    for (var i = batch.length - 1; i >= 0; i--) { if (isGroupId(cid)) batch[i].groupId = cid; _renderMessage(batch[i], true); }
+    _suppressAutoScroll = true; _bulkOlder = true;
+    try { for (var i = batch.length - 1; i >= 0; i--) { if (isGroupId(cid)) batch[i].groupId = cid; _renderMessage(batch[i], true); } } finally { _bulkOlder = false; }
     _suppressAutoScroll = false;
     chatLayoutNow(); // 28-11: los separadores de día de lo que se agregó arriba, ANTES de medir (si no, la vista salta)
     mc.scrollTop = t0 + (mc.scrollHeight - h0);
@@ -282,7 +294,9 @@ export function _renderMessage(msg, skipSave) {
       msg.msgId = msgId;
       msg.messageId = msgId;
     }
-    var existing = document.querySelector('[data-msg-id="' + msgId + '"]');
+    // PLAN_CAPACIDAD §1 (06-12): al pintar una tanda de ANTERIORES (del almacén, sin repetidos y ya filtrados por _renderedMessageIds)
+    // no se busca la burbuja en todo el documento: con miles pintadas, esa búsqueda por cada mensaje hacía el salto cuadrático
+    var existing = msgIdDedup && _bulkOlder ? null : document.querySelector('[data-msg-id="' + msgId + '"]');
     if (existing) {
       if (msg.status) {
         _updateMessageStatus(msgId, msg.status);
@@ -338,6 +352,18 @@ export function _renderMessage(msg, skipSave) {
     if (attachment) {
       if (attachment.meta && attachment.meta.once) {
         _renderOnceBubble(contentDiv, msg, attachment, isOwn);
+      } else if (attachment.type === 'video' && attachment.meta && (attachment.meta.gifv || /;\s*gifv/i.test(String(attachment.meta.mime || ''))) && typeof attachment.payload === 'string' && attachment.payload.length > 100) {
+        // M3 (paquete multimedia): el GIF del teclado hecho vídeo se ve como un GIF: en bucle, mudo, sin controles ni miniatura. La marca va
+        // en el tipo («video/webm;gifv»): los trozos por Bluetooth solo llevan algunos campos de meta y el tipo es uno de ellos
+        var gv = document.createElement('video');
+        gv.className = 'gifv';
+        gv.muted = true; gv.defaultMuted = true; gv.loop = true; gv.autoplay = true; gv.playsInline = true;
+        gv.setAttribute('muted', ''); gv.setAttribute('playsinline', ''); gv.setAttribute('loop', ''); gv.setAttribute('autoplay', '');
+        gv.style.cssText = 'max-width:220px;max-height:280px;display:block;border-radius:8px;';
+        var gvMime = (attachment.meta.mime && String(attachment.meta.mime).indexOf('video/') === 0) ? String(attachment.meta.mime).split(';')[0] : 'video/' + (attachment.meta.format || 'webm');
+        try { var gvUrl = URL.createObjectURL(_b64ToBlob(attachment.payload, gvMime)); _objectURLRegistry.push(gvUrl); gv.src = gvUrl; } catch (gvErr) { console.warn('[VIDEO] GIF hecho vídeo: ' + (gvErr && gvErr.message)); }
+        try { var gvP = gv.play(); if (gvP && gvP.catch) gvP.catch(function() {}); } catch (e) {}
+        contentDiv.appendChild(gv);
       } else if (attachment.type === 'image') {
         var img = document.createElement('img');
         var _thumbOnly = !!(attachment.meta && attachment.meta.thumbOnly && attachment.meta.fullRef);

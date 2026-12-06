@@ -31,6 +31,16 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   y es booleano → «WD ocupado» nunca se avisa (§8 M12b). `elegir()` aún tiene ~11 sitios fuera (§11 C1). Al integrar `ccr-242968a6` (WDP_*),
   re-medir WD M1b/M9b. (2) **Paquete multimedia DEFINIDO** en el privado `TABLERO.md` §3b: M1 tiempos por etapa de envíos largos →
   M2 fotos AVIF en Kotlin (solo a quien anuncia que entiende; si no, JPEG) → M3 GIF → vídeo en bucle; cada uno con prueba roja antes.
+- **06-12 tarde, sesión «paquete multimedia» (cerrada al 20 %): M1, M2 y M3 HECHOS en la rama `ccr-014422ec-n8xryj` (encima de
+  ccr-22158a93), NO en NEXOCHAT (la sube la sesión de coordinación). Commits f6d100d (M1), 8ab7807 (M2), 8cda0a7 (M3).** M1: líneas ARCH del
+  diag. v2 por archivo (ini/pct cada 10 %/para con causa/sigue/camb/fin; `src/core/ruta/etapas_archivo.js`) y «se paró en X % por …» en
+  el cuadre; prueba `etapasarchivo.js`. Visto: al pasar de BT a Wi-Fi/internet el archivo EMPIEZA DE CERO (`_restartStream`, rs:1) → M1b.
+  M2: AVIF en Kotlin (`PluginAvif.kt`, avif-coder 3.0.0) solo a quien anuncia `md` bit 1 (su WebView pinta AVIF, probado al arrancar);
+  grupo con alguien viejo, reenvío o fallo → JPEG (`src/ui/avif.js`); prueba `avif.js`. Medido: AVIF = 66–76 % del JPEG (no ½); WebP no
+  ahorra. M3: GIF del teclado → WebM en bucle (`gif_video.js`, `md` bit 2, tipo `video/webm;gifv`); 3 403 KB → 103 KB; prueba `gifvideo.js`.
+  Las 3 pruebas en `ci.js`, rojas con la base. **Pendiente:** CI despachado en la rama (run 47686701777: que compile el Kotlin con
+  avif-coder y medir la APK antes/después); prepush final; NOVEDADES al fusionar; prueba del dueño (misma foto y GIF lejos por internet
+  y cerca solo por Bluetooth).
 - **06-12 DÍA, sesión «Estatus sesiones anteriores» (cerrada al 20 %): TODO en la rama `ccr-22158a93-fd9kk9` (pusheada), AÚN NO en NEXOCHAT
   ni APK.** Hecho y fusionado ahí: presencia (b) 2 copias, (d) grupo con un sobre (`net_grp.js`, `group_sobre.js`), (e) cupo con prioridades
   (`doscopias`, `gruposobre`, `cupoprio`); chats > 2000 (`vault_messages.js` vivo + bloques; `chat2000`, `chat2000ui`); esperas eternas BT
@@ -77,27 +87,6 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   ni saludos a dormidos). Pruebas `traficoreles.js` (3231: 1110 saludos/h con 30 contactos, pico 31/min → ahora 24, pico 4) y
   `presenciae2e.js` (ido en 0,3 s, vuelve en 0,3 s sin saludos), rojas con la 3231, contrapruebas rojas. **Sigue: (b) 2 copias, (d) grupo
   con un sobre, (e) cupo con prioridades** (detalle y notas: final de PRESENCIA_RELES.md). Al terminar todo: juntar y UNA APK.
-- **EN CURSO 05-12 19:15 México (sesión «Diagnósticos y análisis de fallos»): 4 agentes en worktrees (`.claude/worktrees/agent-*`, una
-  rama por agente, SIN push):** (1) Fénix fase 3 puntos 4–5 (guardianes 1 BT + resto internet, K = K_bt ⊕ K_shamir, PIN con 1
-  contacto, aviso 24/48 h con «No fue él»); (2) Fénix fase 3 puntos 1–3 y 6 (primera pantalla, copia SAF con contraseña, Block
-  Store, cuenta con restos); (3) diagnósticos 03–05-12 a fondo (151 cambio_camino, miniatura, botones) + diag. manual S24 3226
-  19:05 (archivos de grupo 95 %, Katy sin ✓✓, calidad «caído» a todos tras corte de 0,6 s, firma de sincronía inválida, ráfaga de
-  saludos y límites de relés); (4) arreglo de los 19 parches de la auditoría de caminos (WD con contacto solo por internet,
-  dos medidores de calidad LAN, blip del puente en GwServe.kt, orden único de caminos, reintentos WD a ciegas…). Al terminar:
-  fusionar en NEXOCHAT, prepush, una APK. Diag. 19:05 «avisos sin mensaje»: pedidos ocultos de estado de grupo de builds
-  3212/3218 (arreglado al enviar en la 3225); falta quitar el aviso al ver que era interno (lado receptor).
-- **FÉNIX FASE 3 — APROBADO por el dueño 05-12 ~13:50 México («Sí, hazlo»), PRIMERO de lo pesado a las 2:00** (diseño completo:
-  `docs/FENIX.md` §Fase 3). Caso: reseteo/reinstalación en el MISMO teléfono y recuperar con pocos contactos; requisito: rápido como la
-  primera instalación. Partes: (1) primera pantalla «Crear cuenta / Ya tengo cuenta» (busca copia del teléfono → Google → Fénix);
-  (2) copia con contraseña de la cuenta (fuera del teléfono de la app): tras reinstalar, Android 13+ no deja leer un archivo de la
-  instalación anterior sin el selector (SAF `ACTION_OPEN_DOCUMENT`, un toque); al crearla, `ACTION_CREATE_DOCUMENT` + permiso
-  persistente para refrescarla sola; (3) Google Block Store (Kotlin, `play-services-auth-blockstore`, `setShouldBackupToCloud`), solo con
-  servicios de Google; probar que sobrevive a desinstalar; (4) guardianes 1 en persona (BT, obligatorio) + 3 por internet, ajustado
-  a los contactos (3→1+2, 2→1+1, 1→en persona + PIN de Fénix) y un toque para confirmar; (5) la cuenta se usa YA; aviso 24/48 h a los
-  contactos con «No fue él» (teléfono anterior o cualquier guardián) que revoca la llave nueva; (6) teléfono usado: «Crear cuenta»
-  reemplaza la copia vieja preguntando antes. Base de código: `src/fenix/fenix.js` (serializa la cuenta), `shard_crypto.js`,
-  `welcome_guide.js`; `allowBackup=false` en el manifiesto. Prueba roja antes en `tests/sim` (reinstalar = mismo teléfono sin datos).
-  Pruebas reales del dueño: S23 desinstalar/reinstalar SOLO cuando esté en la APK.
 - **05-12: APK 3225 (avisos vacíos de grupo, c81ae7f) y 3226 («solo administradores», 9d965e2) VERDES.** El dueño volverá a pedir los
   correos en el grupo con la 3226 instalada.
 - **PENDIENTE (aprobado por el dueño 05-12 ~10:15 México), en sesión nueva tras el reinicio semanal (dom 6-12 2:00 México):**

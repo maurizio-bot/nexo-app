@@ -158,8 +158,10 @@ internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: Str
         }
         // pacing 2b (#141): texto/control/ack = ALTA prioridad → se inserta DELANTE de los trozos de archivo ya
         // encolados (sin mover el item en vuelo, índice 0), para no esperar a que termine un archivo lento (MTU 23).
-        var at = if (urgent) WritePacing.urgentIndex(queue.map { it.msgId }) else WritePacing.insertIndex(queue.map { it.isHigh }, true)
-        chunks.forEach { queue.add(at, WriteQueueItem(macNorm, rawDeviceId, it, msgId, key = key, t0 = t0, n = chunks.size)); at++ }
+        // esperas eternas, punto 4: lo urgente por rango (prueba de vida delante de los acuses; entre iguales, en orden de llegada)
+        val rank = if (!urgent) 0 else if (WritePacing.isReceipt(message)) WritePacing.RANK_RECEIPT else WritePacing.RANK_LP
+        var at = if (urgent) WritePacing.rankedIndex(queue.map { it.msgId }, queue.map { it.rank }, rank) else WritePacing.insertIndex(queue.map { it.isHigh }, true)
+        chunks.forEach { queue.add(at, WriteQueueItem(macNorm, rawDeviceId, it, msgId, key = key, t0 = t0, n = chunks.size, rank = rank)); at++ }
     }
     // La cola se procesa solo en el hilo principal (los callbacks de Android también llegan ahí)
     mainHandler.post { processWriteQueue(macNorm) }

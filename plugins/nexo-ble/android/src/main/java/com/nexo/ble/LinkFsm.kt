@@ -446,6 +446,17 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         macNx.remove(mac)
         contact(nx).let { it.lostWhy = "identidad"; it.lostAt = now }
         out.add(Action.Note(nx, mac, "identidad"))
+        // Diag. 04-12 13:07 (vivo reinstalado ↔ S24, «esperas eternas» punto 5): al agregar quedaban dos enlaces del mismo teléfono y el que
+        // no probaba ser él seguía «sin dueño» (MTU 23, ~6 s de identidad sin probar, ble→ninguno→net). Si ese contacto YA tiene otro
+        // enlace que sí lo probó (firma de pareja), este sobra: se corta al momento. Sin otro probado sigue como antes (sin dueño: puede ser
+        // una conexión de paso legítima, o el único camino mientras llegan las claves).
+        if (links.values.any { it.mac != mac && macNx[it.mac] == nx && it.setUp && it.ok && live(it) && peers[it.mac]?.proven == true }) {
+            countCut(mac, "identidad")
+            p.cutAt = now; p.lpId = ""; p.fails = 0
+            for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true }
+            out.add(Action.Cut(mac, "identidad"))
+            return
+        }
         for (l in links.values) if (l.mac == mac && l.setUp) { l.ok = true; l.okAt = now }
     }
 

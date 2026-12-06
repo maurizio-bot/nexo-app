@@ -63,6 +63,19 @@ class WritePacingTest {
         assertEquals(null, WritePacing.textKey("{\"type\":\"chunk\",\"msgId\":\"m1\",\"idx\":3,\"total\":9,\"data\":\"xx\"}"))
         assertEquals(null, WritePacing.textKey("corto"))
     }
+    // esperas eternas, punto 4: lo urgente por rango; entre acuses, en orden de llegada; la prueba de vida delante de los acuses
+    @Test fun urgentesPorRangoYEnOrden() {
+        val R = WritePacing.RANK_RECEIPT; val P = WritePacing.RANK_LP
+        // [texto 7 saliendo (2 trozos), acuse 8, acuse 9, texto 10] + acuse -> 4: detrás de los acuses ya encolados (antes: 2, al revés)
+        assertEquals(4, WritePacing.rankedIndex(listOf(7L, 7L, 8L, 9L, 10L), listOf(0, 0, R, R, 0), R))
+        // + prueba de vida -> 2: delante de los acuses
+        assertEquals(2, WritePacing.rankedIndex(listOf(7L, 7L, 8L, 9L, 10L), listOf(0, 0, R, R, 0), P))
+        // [pregunta 5 saliendo, pregunta 6, acuse 8 (3 trozos)] + pregunta -> 2; + acuse -> 5
+        assertEquals(2, WritePacing.rankedIndex(listOf(5L, 6L, 8L, 8L, 8L), listOf(P, P, R, R, R), P))
+        assertEquals(5, WritePacing.rankedIndex(listOf(5L, 6L, 8L, 8L, 8L), listOf(P, P, R, R, R), R))
+        assertEquals(0, WritePacing.rankedIndex(emptyList(), emptyList(), R))
+        assertEquals(true, WritePacing.isReceipt("{\"v\":1,\"type\":\"acks\",\"from\":\"nx1\",\"ts\":1,\"l\":[]}"))
+    }
     @Test fun acuseVaDelante() {
         assertEquals(true, WritePacing.isReceipt("{\"v\":1,\"type\":\"ack\",\"msgId\":\"m1\",\"from\":\"nx1\",\"ts\":1}"))
         assertEquals(true, WritePacing.isReceipt("{\"v\":1,\"type\":\"read_receipt\",\"msgId\":\"m1\"}"))

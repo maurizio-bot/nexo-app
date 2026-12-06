@@ -6,8 +6,13 @@ var VAULT_MESSAGES_PREFIX = 'nexo_vault_msgs_v2_';
 var VAULT_TRANSFERS_PREFIX = 'nexo_vault_transfers_v2_';
 var VAULT_OUTGOING_PREFIX = 'nexo_vault_outgoing_v2_';
 
-function _createLRU(maxSize) {
-  var map = new Map();
+// PLAN_CAPACIDAD §1 (06-12, chats sin tope de 2000): además del número de entradas, un tope de PESO opcional (weigh(valor)); al
+// pasarlo se sueltan las más viejas, pero nunca la recién puesta. Los historiales pesan lo que miden (mensajes): sin tope de 2000 por
+// chat, 20 chats grandes en memoria serían cientos de MB; así la memoria queda acotada (un chat soltado se vuelve a leer del disco).
+function _createLRU(maxSize, maxWeight, weigh) {
+  var map = new Map(), total = 0;
+  function w(v) { if (!weigh) return 0; try { return weigh(v) || 0; } catch (e) { return 0; } }
+  function drop(key) { if (!map.has(key)) return; total -= w(map.get(key)); map.delete(key); }
   return {
     get: function(key) {
       var val = map.get(key);
@@ -18,19 +23,22 @@ function _createLRU(maxSize) {
       return val;
     },
     set: function(key, value) {
-      if (map.has(key)) map.delete(key);
-      map.set(key, value);
-      if (map.size > maxSize) {
+      drop(key);
+      map.set(key, value); total += w(value);
+      while (map.size > 1 && (map.size > maxSize || (maxWeight && total > maxWeight))) {
         var first = map.keys().next().value;
-        map.delete(first);
+        if (first === key) break;
+        drop(first);
       }
     },
     has: function(key) { return map.has(key); },
-    delete: function(key) { map.delete(key); },
-    clear: function() { map.clear(); }
+    delete: function(key) { drop(key); },
+    clear: function() { map.clear(); total = 0; },
+    weight: function() { return total; }
   };
 }
-var _msgCache = _createLRU(20);
+var MSG_CACHE_MAX_MSGS = 40000; // ~15 MB de texto entre todos los chats en memoria
+var _msgCache = _createLRU(20, MSG_CACHE_MAX_MSGS, function(v) { return Array.isArray(v) ? v.length : 0; });
 var _msgLocks = new Map();
    // cid -> promesa del último cambio en cola
 var _msgLoading = new Map();

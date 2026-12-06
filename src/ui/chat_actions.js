@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { guiaAviso } from './guia_chat.js';
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
@@ -669,6 +670,7 @@ export async function _forwardTo(cid, msg, prep, onSettled) {
     ['preview', 'hdSize', 'hdFor', 'hd', 'wdOnly', 'fwd', 'rp'].forEach(function(k) { delete meta[k]; });
     if (!payload) { _showInfoToast(t('chat_forward_file_gone', 'No se pudo reenviar: el archivo ya no está'), 2500); return; }
     console.log('[ATTACH] Reenviando ' + msg.attachmentType + ' a ' + cid);
+    if (msg.attachmentType === 'image' && meta.format === 'avif') { var fF = await photoForForward(cid, payload, meta); payload = fF.b64; meta = fF.meta; } // M2: a quien no entiende AVIF, JPEG
     var gsF = window.bleInterface && window.bleInterface.groups;
     var idF = _sendAttachment(msg.attachmentType, payload, meta, { contactId: cid, onSettled: (gsF && gsF.isGroup(cid)) ? null : onSettled });
     return !!idF && !(gsF && gsF.isGroup(cid));   // true: el envío avisará (onSettled) al terminar

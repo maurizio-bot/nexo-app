@@ -37,6 +37,18 @@ object WritePacing {
         return i
     }
 
+    // Esperas eternas, punto 4 (diag. S24 04-12: ~30 acuses al S23 en 1 ms atascaron el enlace): con urgentIndex a secas cada acuse se
+    // metía DELANTE de los urgentes ya encolados (el último, el primero: al revés) y una ráfaga de acuses no dejaba pasar nada. Ahora lo
+    // urgente tiene rango: la prueba de vida (RANK_LP) va delante de los acuses (RANK_RECEIPT); entre iguales, en orden de llegada (como
+    // el nativo simulado). ranks: el rango de cada item de la cola (0 = lo demás), en orden.
+    const val RANK_RECEIPT = 1
+    const val RANK_LP = 2
+    fun rankedIndex(msgIds: List<Long>, ranks: List<Int>, rank: Int): Int {
+        var i = urgentIndex(msgIds)
+        while (i < ranks.size && ranks[i] >= rank) i++
+        return i
+    }
+
     // 02-12 (diag. vivo 23:38 y S24 00:27: casi todo texto por Bluetooth necesitaba 3 reintentos, «entregado en 4,5–5,7 s reintentos 3»):
     // sendMessage dice «enviado» al ENCOLAR, y la app espera el acuse 1 s desde ahí; si el texto tarda más en salir (cola delante, MTU
     // bajo, sobre cifrado de ~2 KB), la app lo vuelve a mandar y cada copia entera se pone detrás en la misma cola: el enlace se llena de
@@ -53,6 +65,6 @@ object WritePacing {
     // 02-12 (misma causa): el ACUSE (✓✓ o leído) de un texto esperaba en la cola detrás de los textos enteros que ya había (con MTU 23,
     // ~110 escrituras cada uno): el otro no lo veía a tiempo y volvía a mandar. Un acuse es chico y va delante, como la prueba de vida
     // (urgentIndex: sin partir el mensaje que está saliendo).
-    private val RECEIPT = Regex("^\\{\"v\":1,\"type\":\"(ack|read_receipt)\"")
+    private val RECEIPT = Regex("^\\{\"v\":1,\"type\":\"(ack|acks|read_receipt)\"") // acks: varios juntos (esperas eternas, punto 4)
     fun isReceipt(message: String): Boolean = message.length < 1500 && RECEIPT.containsMatchIn(message)
 }

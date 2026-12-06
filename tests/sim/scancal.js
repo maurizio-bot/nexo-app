@@ -1,8 +1,10 @@
 // Escalón 3 (docs/DECISIONES_30-11.md §3, dueño 30-11): calendario de escaneo Bluetooth por contacto.
 // Fallo reproducido (diagnóstico S23 nx1e50c95d 29/30-11): «re-búsqueda + presencia» cada 15 s con la lista VACÍA, también con la
 // app oculta: 83 escaneos en ~1 h sin nadie a quien buscar.
-//  C1  calendario puro: cada 30 s los primeros 5 min (10 vueltas), luego +1, +2 … +10 min (10 más) y PARA; un cambio de red
-//      reinicia como mucho una vez cada 5 min.
+//  C1  calendario puro: cada 30 s los primeros 5 min (10 vueltas), luego +1, +2 … +10 min (10 más) y, desde «esperas eternas»
+//      (diag. 04-12: 3 archivos al S23 esperaron 3 h; antes PARABA a la hora), una cada 5 min mientras siga habiendo algo sin ✓✓ (lo
+//      para ble_connections al entregarse: C4); una llamada sin enlace sí para a las 20; un cambio de red reinicia como mucho una vez
+//      cada 5 min.
 //  C2  al abrir la app y con un contacto perdido SIN pendientes: solo la MIRADA al abrir (dueño 01-12: 1 escaneo, máx. 1 cada 3 min),
 //      nada más en 40 s (antes: uno al abrir + presencia cada 15 s); volver a la app enseguida no mira otra vez.
 //  C3  un pendiente sin ✓✓ más viejo que el margen (20 s): busca ya y otra vez a los ~30 s.
@@ -47,7 +49,10 @@ const logs = [];
   r.C1_vueltas = T.length; r.C1_ultima_min = T[T.length - 1] / 60000;
   const c = new M.ScanCal(); c.start('nx1', 0, 'falla');
   let n = 0, t = 0; for (; t < 7200000; t += 1000) n += c.take(t).length;
-  r.C1_vueltas_en_2h = n; r.C1_borrado = !c.has('nx1');
+  r.C1_vueltas_en_2h = n; r.C1_sigue_tras_la_hora = c.has('nx1');
+  const cl = new M.ScanCal(); cl.start('nx2', 0, 'llamada');
+  let nl = 0; for (t = 0; t < 7200000; t += 1000) nl += cl.take(t).length;
+  r.C1_llamada_vueltas_en_2h = nl; r.C1_llamada_borrada = !cl.has('nx2');
   r.C1_red_tope = c.netRestart(['nx1'], 0) === true && c.netRestart(['nx1'], 200000) === false && c.netRestart(['nx1'], 300000) === true;
 
   // C2: abrir la app + un contacto perdido sin pendientes → nada
@@ -84,7 +89,7 @@ const logs = [];
   pend.delete('nx0otro002');
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.C1_vueltas === 20 && r.C1_ultima_min === 59.5 && r.C1_vueltas_en_2h === 20 && r.C1_borrado && r.C1_red_tope && r.C2_escaneos_sin_pendientes <= 1 && r.C2_volver_no_mira_otra_vez && r.C3_busca_ya && r.C3_vueltas_en_34s >= 2 &&
+  const ok = r.C1_vueltas === 20 && r.C1_ultima_min === 59.5 && r.C1_vueltas_en_2h === 32 && r.C1_sigue_tras_la_hora && r.C1_llamada_vueltas_en_2h === 20 && r.C1_llamada_borrada && r.C1_red_tope && r.C2_escaneos_sin_pendientes <= 1 && r.C2_volver_no_mira_otra_vez && r.C3_busca_ya && r.C3_vueltas_en_34s >= 2 &&
     r.C3_vueltas_en_34s <= 3 && r.C4_para_tras_entregar && r.C5_primer_mensaje_busca && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SCANCAL ' + JSON.stringify(r));

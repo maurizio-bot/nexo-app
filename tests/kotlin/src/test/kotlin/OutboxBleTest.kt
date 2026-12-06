@@ -114,6 +114,20 @@ class OutboxBleTest {
         assertEquals(A to "msg_1", OutboxBle.signedReceipt(ack("msg_1", A, keyA), B) { keyA })
     }
 
+    // esperas eternas, punto 4: varios acuses juntos («acks»): cada uno retira lo suyo con SU firma; uno sin firma o de otra clave, no
+    @Test fun acusesJuntosRetiranCadaUnoLoSuyo() {
+        val (bg, f, o) = rig("msg_1", "msg_2", "msg_3")
+        o.seed("aa01", A); f.ready.add("aa01"); o.pump()
+        fun it(id: String, key: ByteArray?, t: String = "a") = JSONObject().put("t", t).put("m", id)
+            .also { if (key != null) it.put("a", NetBg.ackMac(key, "${if (t == "r") "read_receipt" else "ack"}|$id|$A|$B")) }
+        val l = org.json.JSONArray().put(it("msg_1", keyA)).put(it("msg_2", keyC)).put(it("msg_3", keyA, "r"))
+        o.heard("aa01", """{"v":1,"type":"acks","from":"$A","ts":1,"l":$l}""")
+        assertEquals(listOf("msg_2"), bg.outbox.ids(), "msg_1 (✓✓) y msg_3 (leído) firmados por A: fuera; msg_2 con otra clave: se queda")
+        assertEquals(3, OutboxBle.splitAcks("""{"v":1,"type":"acks","from":"$A","l":$l}""").size)
+        assertEquals(0, OutboxBle.splitAcks("""{"v":1,"type":"ack","msgId":"acks","from":"$A"}""").size, "un acuse suelto no es un paquete «acks»")
+        assertEquals(A, NetOutbox.linkNxOf("""{"v":1,"type":"acks","from":"$A","l":[]}"""))
+    }
+
     @Test fun deQuienEsElEnlace() {
         assertEquals(A, NetOutbox.linkNxOf(ping(A))); assertEquals(A, NetOutbox.linkNxOf("""{"type":"lpa","fr":"${A.uppercase()}"}"""))
         assertEquals(A, NetOutbox.linkNxOf("""{"v":1,"type":"kx","from":"$A","pk":"x"}""")); assertEquals(A, NetOutbox.linkNxOf(ack("m", A, null)))

@@ -1,4 +1,4 @@
-> **Estado del documento (06-12 noche):** APROBADO por el dueño 06-12 ~21:45 México · **pasos (a) y (c) HECHOS** (sin APK; ver «Hecho» al final); faltan (b), (d), (e) · tipo: diseño + plan · índice: `docs/INDICE.md`
+> **Estado del documento (06-12 noche):** APROBADO por el dueño 06-12 ~21:45 México · **pasos (a), (b), (c), (d) y (e) HECHOS** (sin APK; ver «Hecho» al final) · pendiente: lo nativo (ver notas) y juntar las ✓✓ de grupo · tipo: diseño + plan · índice: `docs/INDICE.md`
 
 # Presencia y carga en los relés (que el tráfico dependa de lo que hace el usuario, no del tamaño de su lista)
 
@@ -66,6 +66,37 @@ todavía con 1–8.
   no se contesta). **Decisión de Claude:** la condición 4 se cumple para todo salvo la pregunta de abrir el chat: contestarla es ∝ acciones
   (regla 6) y es lo que deja «en línea en < 5 s» (riesgo vigilado). A los dormidos (> 30 min sin señales) ya no se les saluda, ni en fila
   (su app, al volver, me saluda y le contesto). Builds viejas (sin `pv`): saludo de siempre, solo con ellas (condición 9).
+- **(b) 2 copias** (`net_publish _publishNow`, puro en `reles_puntos.js` `elegirCopias`/`cercaDelTope`): con su anuncio de «dónde leo», 2 copias
+  en los 2 mejores de los suyos (fuera los que están cerca de su tope —le queda ≤ 20 %—, luego puntuación, luego hueco libre; rota entre
+  los que están a 0,2 del mejor); el resto es reserva: si una copia no da OK en 4 s o dice que no, sale a la siguiente (la tardía que luego
+  dice OK también cuenta). El ✓ sale con el PRIMER OK (de uno que lee, como antes); las copias que falten siguen en segundo plano. Sin
+  anuncio, como siempre (a todos los míos). Prueba `tests/sim/doscopias.js`: **base 4 copias por sobre y 5 al relé con tope 5 → ROJA;
+  ahora 2 copias, reparto 8/9/12/11 entre 4 relés, el mudo y el que rechaza pasan al siguiente, 4 al relé con tope 5 → VERDE.**
+  Contrapruebas: sin tope de copias, sin reserva por tiempo, sin desvío o sin rotar → roja.
+- **(d) grupo con un sobre** (`src/ui/group_sobre.js`, `src/net/net_grp.js`): llave de REMITENTE por miembro y grupo (como las «sender keys»;
+  atada a la lista: si cambia, llave nueva y quien salió no lee lo siguiente), en mis sobres por miembro (gv = 1 siempre; gk mientras alguno no la
+  tenga confirmada y una vez por hora: no carga de más lo que va por Bluetooth/Jump). A los miembros con
+  build nueva que ya tienen mi llave (✓✓ de un sobre que la llevaba), con la app a la vista (aviso «a la vista» o saludo de su app < 150 s)
+  y que sé dónde leen: UN sobre (kind 1059, etiqueta del grupo que rota cada día, cifrado AES-GCM con mi llave, firmado con mi clave de
+  identidad) en los relés que los cubren (hasta 2 de cada uno). Su copia por miembro no sube por internet (net.send la deja GUARDADA en el
+  calendario con el sobre del grupo: si no confirma, el calendario la reenvía como siempre); Bluetooth/Wi-Fi/Jump siguen igual. Builds
+  viejas: el de siempre, solo a ellas (9). Quien lo abre comprueba la firma y lo mete como un mensaje suyo por internet (sus ✓✓ salen como
+  siempre). Prueba `tests/sim/gruposobre.js` (4 teléfonos solo por internet, D build vieja): **base 12 sobres para 4 mensajes → ROJA; ahora
+  4 de grupo + 4 a D, todo llega en ~2 s y ✓✓ → VERDE.** Contrapruebas: sin cubrir a nadie, o sin dejar entrar lo de dentro (llega tarde por
+  el calendario) → roja.
+- **(e) cupo con prioridades** (`politica_reles.js` `CUPO_PARTE`/`limitePrio`/`cabePrio`, `net_publish _prioPaquete`): mensaje, saludo/presencia
+  y ✓✓ = todo el tope y esperan su sitio (≤ 20 s); estados (ids en `ble._estadoOut`, estados.js) hasta el 80 %; la sincronía («sd» y el
+  reenvío de lo que vio que falta) la mitad, sin esperar (se rehace). Antes la mitad era del saludo. Prueba `tests/sim/cupoprio.js`: **base:
+  saludo y ✓✓ recortados (alta 6/8), estados 3/3 → ROJA; ahora alta 8/8, estados 2/3, sincronía 0/3, el relé nunca pasa de 10 → VERDE.**
+- **Decisiones de Claude:** (b) con el ✓ en el primer OK (no se espera a la segunda copia: el ✓ no se retrasa); (d) la etiqueta del grupo sale
+  del id del grupo (no de la lista): si dos miembros tuvieran listas distintas, igual se oyen (que llegue manda); un expulsado podría
+  calcularla y ver CUÁNDO hay tráfico, nunca leerlo (la llave rota) — **para el dueño (seguridad):** si prefiere atarla a la lista; (d) las
+  llaves de remitente se guardan en `nexo_groups.json` como el resto del grupo; (d) solo con la app a la vista porque la parte nativa no
+  conoce el sobre del grupo (con la app cerrada, el de siempre: el aviso nativo no se pierde).
 - **Pendiente / notas:** el nativo (NetBg) contesta la pregunta sin `pk` (la llave llega en el primer mensaje o en un saludo de la app);
-  rotar la llave al BORRAR un contacto (hoy no rota: un borrado podría seguir viendo «en línea»); (b) 2 copias, (d) grupo con un sobre,
-  (e) cupo con prioridades; e2e con teléfonos simulados de dos builds nuevas viéndose por el aviso.
+  rotar la llave al BORRAR un contacto (hoy no rota: un borrado podría seguir viendo «en línea»); la parte nativa (RelayPolicy.kt / NetBg)
+  sigue mandando a todos los relés del contacto con la app oculta (2 copias y prioridades solo en la app: copiarlo al nativo con vectores) y
+  no escucha la etiqueta de los grupos (por eso el sobre de grupo es solo para quien tiene la app a la vista); **✓✓ de grupo sin cambiar:
+  una por miembro de vuelta (juntarlas: diseño fino pendiente, concierto de 500)**; las claves de identificación (AUTH) se cortan a 40: con
+  muchos contactos las de los grupos pueden quedar fuera (relés con NIP-42 no darían el sobre del grupo: llega la copia del calendario);
+  e2e con teléfonos simulados de dos builds nuevas viéndose por el aviso.

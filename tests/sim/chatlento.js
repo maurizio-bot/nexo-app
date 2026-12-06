@@ -4,7 +4,7 @@
 // completo sigue siendo la FUENTE DE VERDAD intacta (la cola es solo caché aditiva).
 //
 // Esta prueba guarda 300 mensajes, REINICIA la app (caché en frío, archivos persisten en el teléfono simulado) y
-// comprueba: (1) la apertura en frío lee SOLO la cola (≤80, no los 300); (2) CRÍTICO — no se pierde historial: tras
+// comprueba (06-12, PLAN_CAPACIDAD §1: la cola aparte pasó a ser el archivo VIVO + bloques): (1) la apertura en frío lee poco (no los 300); (2) CRÍTICO — no se pierde historial: tras
 // leer la cola en frío y ENVIAR un mensaje, el disco conserva los 301 (no se trunca a la cola); (3) la cola en disco
 // queda con los últimos 80 incluyendo el nuevo.
 // Uso: node chatlento.js <dir_build>
@@ -54,13 +54,18 @@ async function boot(name, native) {
   // ---- Arranque 2: apertura EN FRÍO ----
   const A2 = await boot('A2', nA);
 
-  // (1) Lectura en frío de la cola: aunque pida 200, solo puede devolver la cola (≤80), NO los 300 → leyó el archivo
-  //     de cola, no el completo.
-  const recent = await A2.win.vaultLoadRecent(cid, 200);
+  // (1) Lectura en frío para pintar: PLAN_CAPACIDAD §1 (06-12) cambió la cola aparte por el archivo VIVO (lo último) + el último
+  //     bloque del histórico si el vivo trae menos de lo pedido. Pide 60 (HISTORY_PAGE): devuelve los últimos 60 en orden y lee del
+  //     disco mucho menos que el historial entero (antes: la cola de 80).
+  const c0 = nA.calls.length;
+  const recent = await A2.win.vaultLoadRecent(cid, 60);
+  const leidos = nA.calls.slice(c0).filter((c) => c.name === 'loadFromFile').map((c) => String(nA.files.get(c.args.filename) || '').length);
+  let total = 0; for (const [k, v] of nA.files) if (k.indexOf(cid) >= 0) total += v.length;
   r.recent_len = Array.isArray(recent) ? recent.length : -1;
-  r.recent_es_cola = Array.isArray(recent) && recent.length === 80;                 // TAIL_N
+  r.bytes_leidos = leidos.reduce((x, y) => x + y, 0); r.bytes_historial = total;
+  r.recent_es_cola = Array.isArray(recent) && recent.length === 60 && r.bytes_leidos < total / 2;
   r.recent_ultimo_m299 = Array.isArray(recent) && recent[recent.length - 1] && recent[recent.length - 1].msgId === 'm299';
-  r.recent_primero_m220 = Array.isArray(recent) && recent[0] && recent[0].msgId === 'm220'; // últimos 80: m220..m299
+  r.recent_primero_m220 = Array.isArray(recent) && recent[0] && recent[0].msgId === 'm240'; // últimos 60: m240..m299
 
   // (2) CRÍTICO (sin pérdida): la caché sigue en frío (vaultLoadRecent NO cachea). Al ENVIAR un mensaje, el append
   //     debe cargar el historial COMPLETO primero y NO truncar a la cola.
@@ -72,15 +77,16 @@ async function boot(name, native) {
   r.full_conserva_m0 = Array.isArray(full) && full.some((m) => m.msgId === 'm0');    // el más viejo sigue
   r.full_tiene_nuevo = Array.isArray(full) && full.some((m) => m.msgId === 'm_nuevo');
 
-  // (3) En DISCO (nA.files): el completo tiene 301 y la cola 80 (últimos, con el nuevo) — leer directo del teléfono.
-  let fullDisk = -1, tailDisk = -1, tailUltimo = null;
-  for (const [k, v] of nA.files) {
-    if (new RegExp(cid + '\\.json$').test(k) && !/\.tail\.json$/.test(k)) { try { fullDisk = JSON.parse(v).messages.length; } catch (e) {} }
-    if (new RegExp(cid + '\\.tail\\.json$').test(k)) { try { const mm = JSON.parse(v).messages; tailDisk = mm.length; tailUltimo = mm[mm.length - 1] && mm[mm.length - 1].msgId; } catch (e) {} }
-  }
-  r.disco_completo_301 = fullDisk === N + 1;
-  r.disco_cola_80 = tailDisk === 80;
-  r.disco_cola_ultimo_nuevo = tailUltimo === 'm_nuevo';
+  // (3) En DISCO (nA.files): vivo + bloques del índice = 301 mensajes distintos; el vivo es chico (< 120) y acaba en el nuevo.
+  const ids = new Set(); let vivo = null;
+  const rd = (k) => { try { return JSON.parse(nA.files.get(k)).messages || []; } catch (e) { return []; } };
+  const pre = 'nexo_vault_msgs_v2_' + cid;
+  let idx = null; try { idx = JSON.parse(nA.files.get(pre + '.idx.json')); } catch (e) {}
+  ((idx && idx.blocks) || []).forEach((b) => rd(b.f).forEach((m) => ids.add(m.msgId)));
+  vivo = rd(pre + '.json'); vivo.forEach((m) => ids.add(m.msgId));
+  r.disco_completo_301 = ids.size === N + 1;
+  r.disco_cola_80 = vivo.length > 0 && vivo.length < 120 && !nA.files.has(pre + '.tail.json');
+  r.disco_cola_ultimo_nuevo = vivo.length > 0 && vivo[vivo.length - 1].msgId === 'm_nuevo';
   A2.win.close();
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);

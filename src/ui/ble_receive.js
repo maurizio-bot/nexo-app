@@ -168,7 +168,8 @@ export const BLE_RECEIVE_METHODS = {
       var pc = null;
       try { pc = JSON.parse(raw); } catch (e) {}
       var claimed = pc && pc.type === 'chat' && pc.payload ? _normId(pc.from || pc.payload.senderNexoId || '') : '';
-      if (claimed && self._isKnownSender(claimed)) {
+      // 06-12 (group_sobre.js): salvo el de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda
+      if (claimed && self._isKnownSender(claimed) && !(data.grpSobre && data.source === 'net')) {
         console.warn('[E2E] Mensaje sin cifrar que dice ser de ' + claimed + ': descartado');
         return Promise.resolve(null);
       }
@@ -216,9 +217,11 @@ export const BLE_RECEIVE_METHODS = {
         self.onDeviceFound({ id: data.deviceId, name: typeof p.nm === 'string' ? p.nm.substring(0, 40) : '', rssi: -60, nexoId: String(p.from).toUpperCase(), kx: true }); // 3184: kx = dijo quién es (se dibuja al momento)
       if (p.from && p.rs) self._noteRestored(p.from, p.pk, p.rs, p.rsg);
       if (p.fx && p.from) self._noteFenixPeer(p.from, data.deviceId, Number(p.fx) || 1);
+      if (p.from && typeof self._noteMediaCaps === 'function') self._noteMediaCaps(p.from, Number(p.md) || 0); // M2: ¿muestra AVIF?
       if (p.ss && p.from) self._noteSealPeer(p.from);
       if (p.nt && p.from) self._noteNetPeer(p.from);
       if (p.from && p.bd) diagNotePeerBuild(p.from, p.bd); // 3020: su build, para el diagnóstico
+      if (self.ackSystem && /^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self.ackSystem.markAckBatch === 'function') self.ackSystem.markAckBatch(p.from, p.ab === 1); // esperas eternas, punto 4
       if (self.ackSystem) self.ackSystem.markBin(data.deviceId, !p.bf); // ronda 2753: trozos binarios (una build anterior no los entiende)
       // (3012: un kx «ligero» —lt— o contestado por el nativo con la app dormida —nk— no dice nada de lo poscuántico: no se toca)
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && !p.lt && !p.nk) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
@@ -350,7 +353,7 @@ export const BLE_RECEIVE_METHODS = {
           if (trimmedContent.charAt(0) === '{') {
             var protoCheck = JSON.parse(trimmedContent);
             if (protoCheck.type === 'chat_meta' || protoCheck.type === 'chat_chunk' || protoCheck.type === 'file_meta' ||
-                protoCheck.type === 'file_chunk' || protoCheck.type === 'file_resume' || protoCheck.type === 'ack' ||
+                protoCheck.type === 'file_chunk' || protoCheck.type === 'file_resume' || protoCheck.type === 'ack' || protoCheck.type === 'acks' ||
                 protoCheck.type === 'read_receipt' || protoCheck.type === 'ping' ||
                 protoCheck.type === 'pong' || protoCheck.type === 'block_ack') isProtocol = true;
             if (protoCheck.t === 'c' || protoCheck.t === 'f' || protoCheck.t === 'n' || protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr' || protoCheck.t === 'sd') isProtocol = true;
@@ -373,7 +376,7 @@ export const BLE_RECEIVE_METHODS = {
         try { if (content && content.charAt(0) === '{') ctrl = JSON.parse(content); } catch (e) { ctrl = null; }
 
         var isControl = !!(ctrl && (
-          ctrl.type === 'ack' || ctrl.type === 'read_receipt' || ctrl.type === 'ping' || ctrl.type === 'pong' ||
+          ctrl.type === 'ack' || ctrl.type === 'acks' || ctrl.type === 'read_receipt' || ctrl.type === 'ping' || ctrl.type === 'pong' ||
           ctrl.type === 'chat_meta' || ctrl.type === 'chat_chunk' || ctrl.type === 'block_ack' ||
           ctrl.type === 'file_meta' || ctrl.type === 'file_chunk' || ctrl.type === 'file_resume' ||
           ctrl.t === 'ba'
@@ -422,7 +425,8 @@ export const BLE_RECEIVE_METHODS = {
         }
         // Ronda 2768 (seguridad): un mensaje de un contacto que no llegó cifrado lo escribió otro (ver _prePayload): ni se
         // guarda, ni se muestra, ni cambia la dirección del contacto (antes la pasaba a la del intruso)
-        if (!isControl && senderUUID && self._isKnownSender(senderUUID) && !(ctrl && ctrl.type === 'chat' && ctrl.payload && ctrl.payload.e2e === true)) {
+        // (06-12: o lo de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda: group_sobre.js)
+        if (!isControl && senderUUID && self._isKnownSender(senderUUID) && !(ctrl && ctrl.type === 'chat' && ctrl.payload && ctrl.payload.e2e === true) && !(data.grpSobre && data.source === 'net')) {
           console.warn('[E2E] Mensaje sin cifrar atribuido a ' + _normId(senderUUID) + ': descartado');
           return;
         }

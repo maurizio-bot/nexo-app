@@ -99,7 +99,7 @@ export function onHistoryQuery(from, act) {
       // 26-11 (dueño, 3160: «📎 Archivo grande no incluido: 1000103065.png»): una imagen mandada desde «Archivo» viaja como 'file'
       // con su nombre y mime image/*; se reduce igual y en el historial va como FOTO (JPEG), ya no como el aviso.
       var asFile = _isImageFile(m);
-      if ((m.attachmentType !== 'image' && !asFile) || !pl || pl === 'big' || pl.length <= HIST_ATT_MAX * 4 / 3 || (m.attachmentMeta && m.attachmentMeta.once)) return m;
+      if ((m.attachmentType !== 'image' && !asFile) || !pl || pl === 'big' || (pl.length <= HIST_ATT_MAX * 4 / 3 && !(m.attachmentMeta && m.attachmentMeta.format === 'avif')) || (m.attachmentMeta && m.attachmentMeta.once)) return m;
       return _smallImage(m, pl).then(function(s) {
         if (!s) return m;
         var am = Object.assign({}, m.attachmentMeta || {}, { format: 'jpeg', histSmall: 1 });

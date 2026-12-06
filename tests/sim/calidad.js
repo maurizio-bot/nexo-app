@@ -105,7 +105,7 @@ const { importSrc } = require('./srcmod');
     _bleReadyFor: (nx) => nx === NX ? MAC : null, btNear: () => true,
     ackSystem: { relink: (a, b) => relinks.push(a + '>' + b), upgradeLinks: () => 0 }, _resendPendingMessages: (nx) => resends.push(nx),
     _sendMessageNative: () => Promise.resolve() };
-  b3._resolveDeviceIdForNexoId = bleStartup._resolveDeviceIdForNexoId;
+  ['_resolveDeviceIdForNexoId', '_resolveFallback', '_rutaHechos', '_rutaElegir', '_rutaCamb'].forEach((k) => { if (bleStartup[k]) b3[k] = bleStartup[k]; }); // M11c: el resolvedor pide a elegir()
   const Q3 = new CalidadLive(b3); b3.calidad = Q3; let n4 = 4e6;
   const rs = (m) => { Q3.rssi.set(NX, { media: m, pend: 0, at: Date.now() }); Q3.tick(n4 += 5000); };
   rs(-70);

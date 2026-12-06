@@ -64,6 +64,10 @@ los menos tokens posibles; nada «para el dueño». Su contenido se decide por �
 etapa. Hoy: conexiones, envíos, escáner, cambio de red/camino, cambio de servidor, sincronización y diálogo entre los dos teléfonos.
 **Por qué con el mando único y no antes:** el mando único (`elegir()`) será el ÚNICO sitio que decide y mueve el cambio de camino y de
 servidor; los eventos deben salir de ahí. Hecho antes sobre el código repartido, se rehace el domingo.
+**Construido 06-12 (rama):** formato en `src/core/ruta/diag_v2.js` (`linea`, hora de México, `ctc=…xxxx`); primer evento `CAMB`
+(`… CAMB ctc=…bbbb cam=NET de=BT tipo=text causa=calidad|error:X|caida|mejor|listo sit=S3`), desde el mando (`ble_startup._rutaCamb`),
+una línea por cambio de decisión, no por consulta. El síntoma «cambio_camino» ya no salta el primer minuto tras agregar un contacto mientras sus caminos solo suben; una bajada (Wi-Fi → Bluetooth) sí
+(sus caminos van subiendo). Falta: el resto de eventos (ENL, SRV, MSG, DLG, SYNC, ANOM), el contexto inicial y el analizador.
 
 ### 2.1 Formato
 - Una línea por evento, campos fijos y cortos: `HH:MM:SS.mmm TIPO ctc=…xxxx cam=BT|WL|WD|NET|JUMP|GW srv=… <campos> causa=…`
@@ -82,6 +86,7 @@ servidor; los eventos deben salir de ahí. Hecho antes sobre el código repartid
 | Cambio de camino | `CAMB` | de→a, causa medida, quién lo pidió (yo/él), hueco sin camino (ms), mensajes en vuelo |
 | Cambio de servidor | `SRV` | de→a, causa (caída, lento, rechazo), tiempo hasta reconectar |
 | Mensaje | `MSG` | id corto, camino, intento n, confirmación sí/no, ms hasta confirmar |
+| Archivo (HECHO 06-12, M1 multimedia) | `ARCH` | `ev=ini` (tam) · `pct` cada 10 % · `para` con `causa=caida\|calla\|dormido\|puente\|reintentos\|camino_no\|wd_fallo\|sin_avance` (60 s quieto sin causa) · `sigue` (desde %, parado s) · `camb` de→a a mitad · `fin` (dur, paradas, cambios) · `falla`; el cuadre añade «se quedó en X % por …» / «se paró en X % por …; terminó por …» (`src/core/ruta/etapas_archivo.js`, prueba `etapasarchivo.js`) |
 | Diálogo | `DLG>` / `DLG<` | tipo (estado, aviso de intermedio, propuesta, acepto/rechazo, listo, cambio hecho), camino/servidor anunciado, id de la ronda |
 | Sincronización | `SYNC` | al reconectar: qué dice tener cada uno (último enviado/recibido por id), diferencias, qué se reenvió, duplicados descartados, ms hasta cuadrar |
 | Anomalía | `ANOM` | marcada por la app sola (ver 2.3), con su ventana de crudo |

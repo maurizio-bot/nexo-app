@@ -1,3 +1,4 @@
+import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
 import { _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
@@ -103,7 +104,7 @@ export const ackFiles = {
     // que es más rápido (l2_fast.fasterThanWd). Si no sale, sigue por aquí mismo: Wi-Fi Direct y, si tampoco, trozos.
     var l2f = self.ble && self.ble.l2Fast;
     if (!planned && l2f && !(self._l2Tried && self._l2Tried.has(fileId)) && l2f.eligible(deviceId, data.length) && l2f.fasterThanWd(deviceId)) return self._sendFileL2OrJS(deviceId, fileId, data, meta, true);
-    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1);
+    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, { cam: 'WD' });
     return wd.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
       self._dispatchStatus(fileId, 'delivered');
       self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100);
@@ -116,6 +117,7 @@ export const ackFiles = {
       if ((meta && meta.wdOnly) || data.length > limit) {
         var e = new Error('Wi-Fi Direct falló (' + (err && err.message) + ')');
         e.code = 'WD_FAILED';
+        try { etapas.para(fileId, 'wd_fallo'); } catch (eE) {} // M1
         self._dispatchFileProgress(fileId, 0, 1, 'failed', 0);
         throw e;
       }
@@ -136,7 +138,7 @@ export const ackFiles = {
     if (running && !running.aborted && running._promise) return running._promise;
     (self._l2Tried || (self._l2Tried = new Set())).add(fileId);
     if (self._l2Tried.size > 200) self._l2Tried.delete(self._l2Tried.values().next().value);
-    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1);
+    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, { cam: 'BT' });
     var p = l2.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
       self._l2Pending.delete(fileId);
       self._dispatchStatus(fileId, 'delivered');
@@ -178,10 +180,10 @@ export const ackFiles = {
     if (!self._blobOutRunning) self._blobOutRunning = new Map();
     if (self._blobOutRunning.has(fileId)) return self._blobOutRunning.get(fileId);
     var type = (meta && meta.type) || 'file';
-    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1);
+    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, { cam: 'NET' });
     console.log('[BLOB] ' + fileId + ' (' + type + ', ' + Math.round(data.length * 3 / 4 / 1024) + ' KB) → buzón de archivos: cifro una vez y subo trozos a los relés');
     var tUp = Date.now(); // 3081: velocidad de subida al buzón de archivos
-    var p = stageBlob(net, data, { resumeKey: fileId, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n))); } }).then(function(res) {
+    var p = stageBlob(net, data, { resumeKey: fileId, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), { cam: 'NET' }); } }).then(function(res) {
       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('buzon', 'out', Math.round(data.length * 3 / 4), Date.now() - tUp); } catch (e) {}
       var rec = { expires: res.pointer.expires * 1000, rec: res.outRecord, ptr: res.pointer, to: {} };
       self._blobOut.set(fileId, rec); saveBlobOut(self._blobOut);

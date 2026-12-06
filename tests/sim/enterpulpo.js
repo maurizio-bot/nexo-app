@@ -1,7 +1,7 @@
 // Dueño 06-12:
 //  E1  el Enter del teclado en el cuadro del mensaje NO envía: hace salto de línea (no se cancela el Enter; el texto queda); el teclado
 //      muestra la tecla de salto de línea (enterkeyhint="enter"). Solo envía el botón azul.
-//  P1  deslizar hacia abajo en la lista de chats: se abre el hueco con el pulpo (8 tentáculos dibujados) y al estirar más los tentáculos
+//  P1  deslizar hacia abajo en la lista de chats: se abre el hueco con el pulpo (6 tentáculos dibujados) y al estirar más los tentáculos
 //      se alargan (derechitos hacia abajo)
 //  P2  al soltar: queda girando con «Actualizando…»; al terminar (≤ 1,5 s) el hueco se cierra y el pulpo desaparece
 //  P3  (dueño 06-12) ojos huecos del color de la pantalla: oscuros en modo oscuro, claros en modo sol; el pulpo (degradado) con sus
@@ -44,10 +44,10 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
   // P1
   const cv = doc.getElementById('contacts-view');
   const touch = (type, y) => { const ev = new win.Event(type, { bubbles: true }); Object.defineProperty(ev, 'touches', { value: y === null ? [] : [{ clientY: y }] }); cv.dispatchEvent(ev); };
-  const len = (b) => [...b.querySelectorAll('.nx-pp-t path')].reduce((s, p) => { const n = (p.getAttribute('d') || '').match(/-?\d+(\.\d+)?/g) || []; return s + Math.abs(+n[n.length - 1] - +n[1]); }, 0);
+  const len = (b) => { const ys = [...b.querySelectorAll('.nx-pp-t path')].flatMap((p) => ((p.getAttribute('d') || '').match(/-?\d+(\.\d+)?/g) || []).filter((_, k) => k % 2 === 1).map(Number)); return Math.max(...ys) - Math.min(...ys); };
   touch('touchstart', 100); touch('touchmove', 140);
   const box = cv.querySelector('.nx-pulpo-pull');
-  r.P1_hueco_con_pulpo = !!box && box === cv.firstElementChild && parseFloat(box.style.height) > 0 && box.querySelectorAll('.nx-pp-t path').length === 8;
+  r.P1_hueco_con_pulpo = !!box && box === cv.firstElementChild && parseFloat(box.style.height) > 0 && box.querySelectorAll('.nx-pp-t path').length === 6;
   const l1 = box ? len(box) : 0;
   touch('touchmove', 260);
   const l2 = box ? len(box) : 0;

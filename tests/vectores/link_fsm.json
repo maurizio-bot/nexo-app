@@ -641,6 +641,17 @@
    ]
   },
   {
+   "nombre": "diag. 04-12 13:07 (esperas eternas, punto 5): un SEGUNDO enlace del contacto (MTU 23, al agregar) que no prueba ser suyo mientras el primero ya lo probó: sobra y se corta AL MOMENTO (motivo identidad); el bueno sigue listo",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"},{"mac":"AA:AA:AA:AA:AA:07","connected":true,"subscribed":true,"mtu":23,"coded":false,"nx":"nxbbbbbbbb"}],[],2000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa07 nxbbbbbbbb 00000002"],"wake":4100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"links":2}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:07","00000002","mala",true,2100],"emit":["a:aaaaaaaaaa07","nxbbbbbbbb"],"acts":["note aaaaaaaaaa07 nxbbbbbbbb identidad","cut aaaaaaaaaa07 identidad"],"wake":7100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"links":1,"mtu":247},"a:aaaaaaaaaa07":{"state":"SIN_ENLACE","links":0}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],2200],"emit":["a:aaaaaaaaaa07"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"links":1}}}
+   ]
+  },
+  {
    "nombre": "anónimo («Agregar», de paso): listo tras T_ANON; callado se le pregunta sin decir quién soy; si antes de T_ANON se sabe quién es, pasa directo a verificarse (nunca se avisa un «anónimo listo» que al instante deja de serlo)",
    "my": "nxaaaaaaaa",
    "pasos": [

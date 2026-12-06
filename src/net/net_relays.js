@@ -324,7 +324,7 @@ export const netRelays = {
       if (r.resyncAtS) since = Math.max(since, r.resyncAtS - 10);
       r.resyncAtS = Math.floor(Date.now() / 1000);
     }
-    var req = ['REQ', r.sub, { kinds: [KIND], '#p': Array.from(this.inTags.keys()).concat(Array.from(this.reqTags.keys())), since: since }];
+    var req = ['REQ', r.sub, { kinds: [KIND], '#p': Array.from(this.inTags.keys()).concat(Array.from(this.reqTags.keys())).concat(this.grpTags ? Array.from(this.grpTags.keys()) : []), since: since }]; // 06-12: y las de mis grupos
     // 06-12 (docs/PRESENCIA_RELES.md): y los avisos de presencia de mis contactos (por firmante; reemplazables: el relé da el último)
     if (this.presAuth && this.presAuth.size) req.push({ kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 });
     this._send(r, req);

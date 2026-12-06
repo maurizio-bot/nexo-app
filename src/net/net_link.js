@@ -44,12 +44,14 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
 import { netRelays } from './net_relays.js';
+import { internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
 import { Republicar, huella } from '../core/ruta/republicar.js'; // fase 1 (contrato B.4.2): reintentar = el MISMO evento
 import { netPublish } from './net_publish.js';
 import { netOwn } from './net_own.js';
 import { netCal } from './net_cal.js';
+import { netGrp } from './net_grp.js'; // 06-12: un sobre por mensaje de grupo (docs/PRESENCIA_RELES.md condición 7)
 import { netPres, PRES_KIND, PRES_FRESH_MS } from './net_pres.js'; // 06-12: un aviso de presencia por persona (docs/PRESENCIA_RELES.md) // fase 1b: el calendario manda en lo que sale por internet
 
 var REFRESH_QUIET_MS = 30000, REFRESH_GAP_MS = 60000; // 3130: deslizar no vuelve a pedir a un relé que entrega en vivo, y 1 vez/min
@@ -200,7 +202,9 @@ export class NetLink {
     }
     this.inTags = inTags; this.reqTags = reqTags; this.tagKeys = keys;
     var pa = this._presAuthors(cs); // 06-12: los avisos de presencia de mis contactos (por firmante)
-    var sig = Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).concat(Array.from(pa.keys())).sort().join(',');
+    var gt = { map: new Map(), keys: [] }; try { gt = this._grpTagsCalc(); } catch (e) {} // 06-12: las etiquetas de mis grupos (un sobre por mensaje)
+    if (gt.keys.length) this.tagKeys = keys.concat(gt.keys);
+    var sig = Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).concat(Array.from(pa.keys())).concat(Array.from(gt.map.keys())).sort().join(',');
     var changed = sig !== this._tagSig;
     this._tagSig = sig;
     return changed;
@@ -286,14 +290,17 @@ export class NetLink {
   canReach(nexoId) {
     var nx = _nid(nexoId), p = this.peers.get(nx);
     // por el puente, un contacto con Bluetooth directo listo va por su Bluetooth (no «internet» por el Bluetooth de otro)
-    if (this.gwOnly() && this.ble && typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(nx)) return false;
+    // M11c (06-12): las dos reglas de «este internet es en realidad el mismo Bluetooth» las decide elegir.js (internetCuenta); aquí
+    // solo se reúnen los hechos.
     // 03-12 (AREAS 🔴3: con quien solo tiene internet prestado, Bluetooth antes que internet de doble salto): y al revés, si YO le
     // presto internet por Bluetooth y ese Bluetooth está listo, su «internet» es ese mismo enlace (relé → yo → Bluetooth → él): va
     // directo por Bluetooth y, si el Bluetooth se pone malo, internet no cuenta como alternativa (no lo es). Salvo que él diga que
     // tiene internet propio (calidad: est.i Wi-Fi o datos).
-    if (this.gw && typeof this.gw.servingBt === 'function' && this.gw.servingBt(nx) && this.ble && typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(nx)) {
-      var est = null; try { est = this.ble.calidad && typeof this.ble.calidad.estDe === 'function' ? this.ble.calidad.estDe(nx) : null; } catch (e) {}
-      if (!est || (est.i !== 'w' && est.i !== 'd')) return false;
+    var gwO = this.gwOnly(), sirvo = !!(this.gw && typeof this.gw.servingBt === 'function' && this.gw.servingBt(nx));
+    if (gwO || sirvo) {
+      var btL = !!(this.ble && typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(nx)), est = null;
+      if (sirvo && btL) { try { est = this.ble.calidad && typeof this.ble.calidad.estDe === 'function' ? this.ble.calidad.estDe(nx) : null; } catch (e) {} }
+      if (!internetCuenta({ gwOnly: gwO, bleListo: btL, sirvoPorBt: sirvo, suInternet: est && est.i })) return false;
     }
     if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx))) return false;
     // 04-12 (CALIDAD_CAMINOS M3, contrato §A fase 1 «Estado»): con su anuncio de «dónde leo», listo SOLO si tengo abierto y sin pausa
@@ -352,6 +359,7 @@ export class NetLink {
     var p = (ev.tags || []).filter(function(t) { return t && t[0] === 'p'; }).map(function(t) { return t[1]; });
     var nx = null;
     for (var i = 0; i < p.length && !nx; i++) nx = this.inTags.get(p[i]) || null;
+    if (!nx && this.grpTags) { var gid0 = null; for (var gi = 0; gi < p.length && !gid0; gi++) gid0 = this.grpTags.get(p[gi]) || null; if (gid0) { await this._onGrpEv(gid0, ev); return; } } // 06-12: sobre de un grupo mío
     if (!nx) {
       // Alta por ID (ronda 2779): ¿va dirigido a mi buzón de solicitudes? (req = me quieren agregar; acc = aceptaron la mía)
       if (p.some(function(x) { return self._isReqTag(x); })) await this._onReq(ev.content);
@@ -455,6 +463,8 @@ export class NetLink {
     }
     // Solo lo reciente cuenta para "en línea" (lo guardado de hace rato es del buzón)
     if (now - t < UP_MS && t > (peer.lastRx || 0) && !(o.ps && o.v !== 1)) { peer.lastRx = t; peer.wifi = !!o.w; peer.gw = !!o.g; }
+    // 06-12 (condición 7): ¿su APP está a la vista? (su aviso «a la vista» o un saludo de su app; el de su parte nativa —r— no; «me voy», fuera)
+    if (o.h && !o.r && now - t < UP_MS) { if (o.ps && o.v !== 1) { if (t >= (peer.appAt || 0)) peer.appAt = 0; } else if (t > (peer.appAt || 0)) peer.appAt = t; }
     // 02-12: lo último que oí de él (cualquier sobre suyo), guardado: el calendario no resube a quien no da señales hace > 24 h (net_cal)
     if (t > 0 && t <= now + 600000) { var pr = this.state.peerRx || (this.state.peerRx = {}); if (t - (pr[nx] || 0) > 600000) { pr[nx] = Math.min(t, now); this._saveState(); } }
     if (o.h && !o.r && now - t < UP_MS && t >= (peer.roT || 0)) { peer.ro = o.ro === 1; peer.roT = t; } // 3151: ¿lee del relé propio?
@@ -468,7 +478,7 @@ export class NetLink {
     // reacciones, editar, eliminar para todos) y su build solo llegaban en el kx por Bluetooth; sin él, fx quedaba en 0 y la respuesta
     // salía como texto suelto. Ahora también en el saludo de su APP (el del nativo —r— no lo trae).
     if (o.h && !o.r && now - t < 86400000 && this.ble) {
-      if (typeof this.ble._noteNetCaps === 'function') this.ble._noteNetCaps(nx, Number(o.fx) || 0, typeof o.bd === 'string' ? o.bd : '');
+      if (typeof this.ble._noteNetCaps === 'function') this.ble._noteNetCaps(nx, Number(o.fx) || 0, typeof o.bd === 'string' ? o.bd : '', Number(o.md) || 0); // M2: md = muestra AVIF
     }
     // 3247: ¿tiene NEXO limitado por el ahorro de batería? (solo lo dice el saludo de su app; el del nativo —r— no lo trae)
     if (o.h && !o.r && (o.lm === 0 || o.lm === 1) && now - t < UP_MS) {
@@ -607,7 +617,12 @@ export class NetLink {
     if (calId) {
       var per = this.calPermiso(nx, calId, Date.now());
       if (!per.ok) { this._calFreno(nx, calId, per); return true; }
+      // 06-12 (condición 7): la copia de un mensaje de grupo para un miembro que el sobre del grupo ya dejó en un relé que él lee: no sube
+      // otro sobre; queda GUARDADA en el calendario (si su app no confirma, el calendario la manda como siempre)
+      var gEv = this._grpCov ? await this._grpCovered(nx, calId) : '';
+      if (gEv) { var nowG = Date.now(); this.calSale(nx, calId, content.length, nowG); this.calGuardado(nx, calId, nowG, gEv, content); return true; }
     }
+    var prio = this._prioPaquete(nx, content, opts, calId); // 06-12 (condición 5): la prioridad en el cupo de cada relé
     var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
       if (!calId) return;
       pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
@@ -617,7 +632,7 @@ export class NetLink {
     if (rep) {
       console.log('[NET] reintento a ' + nx + ': republico el mismo evento (' + String(rep.ev.id || '').slice(0, 8) + ', vez ' + (rep.veces + 1) + ')');
       calPre();
-      this._marcar(rep.ev, (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : 'reintento ' + this._claseDe(content)));
+      this._marcar(rep.ev, (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : 'reintento ' + this._claseDe(content)), prio);
       var pubR = this._publishOwn(rep.ev, rep.ttl === TTL_MSG ? null : this._ownOnlyFor(nx), nx);
       calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;
@@ -671,7 +686,7 @@ export class NetLink {
     // 3151: lo pesado (parte de llamada, trozo de un archivo en vivo) solo al relé propio si los dos leemos de él (net_own.js)
     if (repOk) this._repub.guardar(nx, content, rdia, ev, ttl, Date.now());
     if (!viaJoin) calPre();
-    this._marcar(ev, hello0 ? 'saludo' : (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : this._claseDe(content)), hello0);
+    this._marcar(ev, hello0 ? 'saludo' : (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : this._claseDe(content)), prio);
     // fase 1: lo demás, a los relés que él lee. El saludo iba a TODOS (aún no sé dónde lee); 02-12 (damus «noting too much»): si ya sé dónde
     // lee (su anuncio vigente), el saludo va solo ahí: es donde lo va a leer, y a 27 contactos × todos los relés se pasaba el tope de damus
     var helloNx = hello0 && this.peerReads(nx) ? nx : null;
@@ -774,6 +789,7 @@ export class NetLink {
     body.lv = this._readsVersion(body.lr);
     body.jv = 1;
     body.fx = 3;
+    if (typeof window !== 'undefined' && typeof window.NEXO_avifMd === 'function') body.md = window.NEXO_avifMd(); // M2 (src/ui/avif.js)
     var bdH = (typeof window !== 'undefined' && window.NEXO_BUILD) || '';
     if (/^\d{1,6}$/.test(String(bdH))) body.bd = String(bdH);
     if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0;
@@ -871,7 +887,7 @@ export class NetLink {
 
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres);
+_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netGrp);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)

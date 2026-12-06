@@ -3,6 +3,7 @@
  * intercambio de claves (kx), clave de cada contacto y cambio de clave (retener/aceptar/rechazar), remitente sellado
  * para Jump, poscuántico, Fénix y verificación.
  */
+import { avifMd } from './avif.js'; // M2 (paquete multimedia): md en el kx
 import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../vault/e2e_crypto.js';
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
@@ -28,6 +29,8 @@ export const BLE_KEY_METHODS = {
     // 3020: la build instalada (solo para el diagnóstico del otro: ver qué versión tiene cada contacto)
     var bd = (typeof window !== 'undefined' && window.NEXO_BUILD) || ''; pkt.bd = /^\d{1,6}$/.test(String(bd)) ? String(bd) : 'dev';
     pkt.bf = 1; // ronda 2753: entiende trozos binarios de archivos por Bluetooth
+    pkt.md = avifMd(); // M2 (paquete multimedia): 1 = esta app muestra fotos AVIF (probado en su WebView); sin md o 0 → JPEG
+    pkt.ab = 1; // esperas eternas, punto 4: entiende varios acuses en un paquete «acks» (ble_ack _ackBatchFlush)
     if (self.localDeviceName) pkt.nm = String(self.localDeviceName).substring(0, 40); // ronda 2764: nombre del teléfono (el anuncio no lo trae)
     pkt.bg = 1; // ronda 2756: archivos grandes por Wi-Fi / Wi-Fi Direct (big_file.js)
     if (self.bigFiles && self.bigFiles.l2Ok) pkt.l2 = 1; // ronda 2758: y por Bluetooth L2CAP (Android 10+)
@@ -199,9 +202,23 @@ export const BLE_KEY_METHODS = {
   },
 
   // 02-12: lo que entiende su app, dicho en el saludo de internet (sin enlace Bluetooth: no toca Fénix)
-  _noteNetCaps(nexoId, fx, bd) {
+  _noteNetCaps(nexoId, fx, bd, md) {
     if (fx > 0) this._noteFenixPeer(nexoId, null, fx, true);
+    if (typeof md === 'number') this._noteMediaCaps(nexoId, md);
     if (/^\d{1,6}$/.test(String(bd || ''))) { try { diagNotePeerBuild(nexoId, String(bd)); } catch (e) {} }
+  },
+
+  // M2 (paquete multimedia): qué medios muestra su app (md: 1 = AVIF). Se guarda en el contacto; si aún no lo es, se recuerda y se le
+  // pone al crearlo (como fx, 3176). Una build vieja no lo dice → 0 → le van fotos JPEG.
+  _noteMediaCaps(nexoId, md) {
+    var nx = _normId(nexoId), v = (Number(md) || 0) & 255;
+    var contacts = _getBLEContacts();
+    var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (c) { if ((c.md || 0) !== v) { c.md = v; _saveBLEContacts(contacts); } return; }
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+    this._mdKnown = this._mdKnown || new Map();
+    this._mdKnown.delete(nx); this._mdKnown.set(nx, v);
+    if (this._mdKnown.size > 200) this._mdKnown.delete(this._mdKnown.keys().next().value);
   },
 
   _noteFenixPeer(nexoId, deviceId, level, noLink) {
@@ -224,6 +241,7 @@ export const BLE_KEY_METHODS = {
   // se le pone ahora. Quien de verdad no lo anuncia (una build que no lo entiende) sigue sin fx.
   _applyFxKnown(nexoId) {
     var nx = _normId(nexoId);
+    if (nx && this._mdKnown && this._mdKnown.has(nx)) { var mdK = this._mdKnown.get(nx); this._mdKnown.delete(nx); this._noteMediaCaps(nx, mdK); } // M2
     if (!nx || !this._fxKnown || !this._fxKnown.has(nx)) return;
     var contacts = _getBLEContacts();
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });

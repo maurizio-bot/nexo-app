@@ -1,0 +1,32 @@
+// Diagnóstico v2 (docs/DIAGNOSTICO.md §2.1, 06-12: «se construye junto con el mando único»): UNA línea por evento, campos fijos y cortos,
+// sin texto libre: `HH:MM:SS.mmm TIPO ctc=…xxxx cam=BT|WL|WD|NET|JUMP|GW <campos> causa=…` (hora de México, contacto con los 4 últimos
+// del NEXO ID). PURO. PORQUÉ: el diagnóstico es solo para Claude; con líneas cortas y fijas cabe más tiempo y el analizador las cruza
+// sin leer prosa. El primer evento que sale de aquí es `CAMB` (cambio de camino), desde el ÚNICO sitio que decide (elegir()).
+
+// Hora de México (Ciudad de México, UTC−6 todo el año desde 2022: sin horario de verano)
+export function horaMx(ms) {
+  var d = new Date((typeof ms === 'number' ? ms : Date.now()) - 6 * 3600000);
+  var p = function(n, w) { n = String(n); while (n.length < (w || 2)) n = '0' + n; return n; };
+  return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()) + ':' + p(d.getUTCSeconds()) + '.' + p(d.getUTCMilliseconds(), 3);
+}
+// carril de elegir() → nombre corto del camino en la línea
+var CAM = { lan: 'WL', ble: 'BT', net: 'NET', gw: 'GW', wd: 'WD', jump: 'JUMP', buzon: 'NET', PAUSADO: '-' };
+export function cam(carril, gw) { if (carril === 'net' && gw) return 'GW'; return CAM[carril] || String(carril || '-'); }
+export function ctc(nx) { nx = String(nx || ''); return '…' + nx.slice(-4); }
+// campos: objeto en el orden en que se quiere ver; los vacíos no salen
+export function linea(tipo, campos, ms) {
+  var out = [horaMx(ms), tipo];
+  Object.keys(campos || {}).forEach(function(k) { var v = campos[k]; if (v === undefined || v === null || v === '') return; out.push(k + '=' + String(v).replace(/\s+/g, '_')); });
+  return out.join(' ');
+}
+// Causa de un cambio de camino (B.2.4, nombre corto): por qué la decisión de ahora no es la de antes
+//   motivo = el de elegir(); antes = carril anterior; listos = los caminos directos listos ahora
+export function causaCambio(motivo, antes, listos) {
+  var m = String(motivo || '');
+  if (/MALO/.test(m)) return 'calidad';
+  var e = /^ble (\w+): cambia/.exec(m);
+  if (e) return 'error:' + e[1];
+  if (antes && antes !== 'PAUSADO' && (listos || []).indexOf(antes) < 0) return 'caida';
+  if (antes === 'PAUSADO') return 'listo';
+  return 'mejor';
+}

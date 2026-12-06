@@ -717,6 +717,7 @@ export default {
   misc_search_close: "Cerrar búsqueda",
   misc_search_result: " resultado",
   misc_search_results: " resultados",
+  misc_search_older: " más arriba ↑",
   misc_read_error: "error de lectura",
   misc_file_read_fail: "Archivo: no se pudo leer (",
   misc_file_too_big_a: "Archivo demasiado grande (",

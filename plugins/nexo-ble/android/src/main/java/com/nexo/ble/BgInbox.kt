@@ -119,6 +119,9 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
                 return Info(Kind.NOTIFY_ONLY, if (NX.matches(from)) from else "", o.optString("m"), o.optInt("q") == 1, if (t == "c") (if (o.optInt("cl") == 1) "call" else "text") else o.optString("tp").ifEmpty { "file" }, o.optInt("cl") == 1, video = o.optInt("cv") == 1)
             if ((type == "ack" || type == "read_receipt") && o.optString("msgId").isNotEmpty() && o.optString("to").isEmpty())
                 return Info(Kind.RECEIPT, from, o.optString("msgId"), true, type)
+            // esperas eternas, punto 4: varios acuses de un enlace en un paquete (la app los separa al leer el buzón)
+            if (type == "acks" && NX.matches(from) && o.optString("to").isEmpty() && (o.optJSONArray("l")?.length() ?: 0) > 0)
+                return Info(Kind.RECEIPT, from, "", true, type)
             if ((t == "c" || t == "f") && o.optInt("i", -1) == 0 && NX.matches(from) && o.optString("dt").isEmpty())
                 return Info(Kind.NOTIFY_ONLY, from, o.optString("m"), o.optInt("q") == 1, if (t == "c") (if (o.optInt("cl") == 1) "call" else "text") else o.optString("tp").ifEmpty { "file" },
                     group = o.optString("g").lowercase().takeIf { GID.matches(it) } ?: "", video = o.optInt("cv") == 1)
