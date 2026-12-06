@@ -2,7 +2,7 @@
  * i18n.js (#132, pedido del dueño 30-10) — selección de idioma de NEXO.
  * Idiomas: español (es), italiano (it), inglés (en), portugués de Brasil (pt) y francés (fr) (3123). Para añadir uno: su archivo en src/ui/i18n/ (mismas claves), importarlo
  * aquí en TABLES y sumarlo a LANGS/LANG_NAMES.
- *   - Por DEFECTO se ajusta al idioma del TELÉFONO (navigator.language, el mismo criterio que cobro.js usa para la moneda
+ *   - Por DEFECTO se ajusta al idioma del TELÉFONO (el primero de su lista que tengamos; si ninguno, inglés — dueño 06-12) (navigator.languages, el mismo criterio que cobro.js usa para la moneda
  *     «del país/idioma del teléfono»). NO usa GPS ni pide permisos (encaja con la privacidad de NEXO). El dueño confirmó
  *     este criterio el 30-10.
  *   - Se puede CAMBIAR en Perfil → Ajustes (🌐 Idioma); la elección se guarda por teléfono en localStorage (NO viaja).
@@ -34,19 +34,28 @@ export var LANG_NAMES = { es: 'Español', it: 'Italiano', en: 'English', pt: 'Po
 function _join(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
 var TABLES = { es: _join(ES, ES_B), it: _join(IT, IT_B), en: _join(EN, EN_B), pt: _join(PT, PT_B), fr: _join(FR, FR_B) };
 
-// El idioma del teléfono (navigator.language), reducido a dos letras; si no es uno de los nuestros → español.
+// El idioma del teléfono: se recorre la lista de idiomas preferidos (navigator.languages, en orden) y gana el primero que
+// tengamos; si ninguno es nuestro → inglés (dueño 06-12: un teléfono en alemán o japonés entiende antes inglés que español).
+export function pickLang(list) {
+  var arr = list || [];
+  for (var i = 0; i < arr.length; i++) {
+    var two = String(arr[i] || '').toLowerCase().slice(0, 2);
+    if (LANGS.indexOf(two) >= 0) return two;
+  }
+  return 'en';
+}
 function detectLang() {
   try {
     var nav = (typeof navigator !== 'undefined') ? navigator : null;
-    var loc = (nav && nav.languages && nav.languages[0]) || (nav && nav.language) || '';
-    var two = String(loc).toLowerCase().slice(0, 2);
-    return LANGS.indexOf(two) >= 0 ? two : 'es';
-  } catch (e) { return 'es'; }
+    var list = (nav && nav.languages && nav.languages.length) ? Array.prototype.slice.call(nav.languages) : [];
+    if (nav && nav.language) list.push(nav.language);
+    return pickLang(list);
+  } catch (e) { return 'en'; }
 }
 
 var _lang = null; // caché del idioma activo
 
-// Idioma activo: el guardado (si vale), si no el del teléfono. Se cachea tras el primero.
+// Idioma activo: el guardado (si vale), si no el del teléfono (o inglés si no tenemos ninguno de los suyos). Se cachea tras el primero.
 export function getLang() {
   // Semilla para pruebas/sim: una pantalla de pruebas puede fijar el idioma con window.NEXO_FORCE_LANG (el simulador lo
   // pone en español para que los textos sean deterministas; los teléfonos reales no lo tienen y siguen su locale).

@@ -14,7 +14,8 @@ global.localStorage = {
   removeItem(k) { delete store[k]; },
 };
 let navLang = 'es-ES';
-Object.defineProperty(global, 'navigator', { configurable: true, value: { get language() { return navLang; }, get languages() { return [navLang]; } } });
+let navList = null; // lista de idiomas preferidos (si null: solo navLang)
+Object.defineProperty(global, 'navigator', { configurable: true, value: { get language() { return navLang; }, get languages() { return navList || [navLang]; } } });
 let lastLangEvent = null;
 class CE { constructor(name, init) { this.type = name; this.detail = init && init.detail; } }
 global.CustomEvent = CE;
@@ -32,9 +33,15 @@ global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:lang') lastLan
   store = {}; navLang = 'en-US'; m._resetForTest();
   r.default_en = m.getLang() === 'en' && m.t('settings_title') === 'Settings';
 
-  // 3) Idioma del teléfono desconocido (p. ej. alemán; el francés ya está desde la 3123) → español (base)
+  // 3) Idioma del teléfono desconocido (p. ej. alemán) y sin otro nuestro en la lista → inglés (dueño 06-12)
   store = {}; navLang = 'de-DE'; m._resetForTest();
-  r.desconocido_cae_a_es = m.getLang() === 'es' && m.t('settings_title') === 'Ajustes';
+  r.desconocido_cae_a_en = m.getLang() === 'en' && m.t('settings_title') === 'Settings';
+
+  // 3b) Primero alemán, luego italiano → italiano (se mira la lista entera, no solo el primero)
+  store = {}; navLang = 'de-DE'; navList = ['de-DE', 'it-IT', 'es-MX']; m._resetForTest();
+  r.segundo_de_la_lista = m.getLang() === 'it';
+  navList = null;
+  r.pickLang = m.pickLang(['ja-JP', 'pt-BR']) === 'pt' && m.pickLang([]) === 'en' && m.pickLang(['ES-mx']) === 'es';
 
   // 4) La elección guardada manda sobre el del teléfono (teléfono en alemán, guardado italiano)
   store = { nexo_lang: 'it' }; navLang = 'de-DE'; m._resetForTest();
@@ -83,7 +90,7 @@ global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:lang') lastLan
     m.t('media_save_gallery') === 'Guardar en galería' && m.t('prof_title') === 'Perfil' &&
     m.t('grp_publish') === 'Publicar' && m.t('misc_search_in_chat') === 'Buscar en el chat';
 
-  const ok = r.default_it && r.default_en && r.desconocido_cae_a_es && r.guardado_manda &&
+  const ok = r.default_it && r.default_en && r.desconocido_cae_a_en && r.segundo_de_la_lista && r.pickLang && r.guardado_manda &&
     r.setlang_cambia && r.setlang_guarda && r.setlang_avisa && r.invalido_ignorado &&
     r.fallback_clave && r.it_tiene_privacy &&
     r.zona1_en && r.zona1_it && r.zona1_es &&

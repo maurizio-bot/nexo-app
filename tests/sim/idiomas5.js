@@ -32,7 +32,7 @@ global.window = { dispatchEvent: () => true, Capacitor: { Plugins: { NexoBLE: { 
   store = {}; navLang = 'de-DE'; m._resetForTest();
   const de = m.getLang();
   r.I2_telefono = { pt, ptTxt, fr, frTxt, de };
-  r.I2_ok = pt === 'pt' && fr === 'fr' && de === 'es' && !!T.pt && ptTxt === T.pt.settings_title && !!T.fr && frTxt === T.fr.settings_title && ptTxt !== 'Ajustes' && frTxt !== 'Ajustes';
+  r.I2_ok = pt === 'pt' && fr === 'fr' && de === 'en' && !!T.pt && ptTxt === T.pt.settings_title && !!T.fr && frTxt === T.fr.settings_title && ptTxt !== 'Ajustes' && frTxt !== 'Ajustes';
   const es = T.es || {};
   const faltan = {};
   for (const l of ['pt', 'fr']) faltan[l] = T[l] ? Object.keys(es).filter((k) => !(k in T[l])).length : -1;

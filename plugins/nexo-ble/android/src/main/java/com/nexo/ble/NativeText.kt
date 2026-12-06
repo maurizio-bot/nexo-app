@@ -65,6 +65,13 @@ object NativeText {
     /** Idioma de la app reducido a uno de los nuestros (dos letras); cualquier otro → español. */
     fun norm(lang: String?): String { val l = (lang ?: "").lowercase().take(2); return if (l in LANGS) l else "es" }
 
+    /** Idioma por defecto según la lista de idiomas del teléfono (en orden): el primero que tengamos; si ninguno, inglés (dueño 06-12,
+     *  igual que pickLang de src/ui/i18n.js). */
+    fun fromDevice(langs: List<String?>): String {
+        for (x in langs) { val l = (x ?: "").lowercase().take(2); if (l in LANGS) return l }
+        return "en"
+    }
+
     /** Texto [key] en [lang] con las {marcas} de [args] reemplazadas; una clave desconocida devuelve la propia clave. */
     fun t(lang: String?, key: String, vararg args: Pair<String, Any?>): String {
         val row = T[key] ?: return key
