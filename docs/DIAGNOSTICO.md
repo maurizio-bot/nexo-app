@@ -66,7 +66,7 @@ etapa. Hoy: conexiones, envíos, escáner, cambio de red/camino, cambio de servi
 servidor; los eventos deben salir de ahí. Hecho antes sobre el código repartido, se rehace el domingo.
 **Construido 06-12 (rama):** formato en `src/core/ruta/diag_v2.js` (`linea`, hora de México, `ctc=…xxxx`); primer evento `CAMB`
 (`… CAMB ctc=…bbbb cam=NET de=BT tipo=text causa=calidad|error:X|caida|mejor|listo sit=S3`), desde el mando (`ble_startup._rutaCamb`),
-una línea por cambio de decisión, no por consulta. El síntoma «cambio_camino» ya no salta el primer minuto tras agregar un contacto
+una línea por cambio de decisión, no por consulta. El síntoma «cambio_camino» ya no salta el primer minuto tras agregar un contacto mientras sus caminos solo suben; una bajada (Wi-Fi → Bluetooth) sí
 (sus caminos van subiendo). Falta: el resto de eventos (ENL, SRV, MSG, DLG, SYNC, ANOM), el contexto inicial y el analizador.
 
 ### 2.1 Formato
