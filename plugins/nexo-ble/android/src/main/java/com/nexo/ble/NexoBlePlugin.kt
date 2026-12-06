@@ -968,6 +968,8 @@ class NexoBlePlugin : Plugin() {
     internal var p2pChannel: WifiP2pManager.Channel? = null
     internal var wdServer: java.net.ServerSocket? = null
     @Volatile internal var wdServerFor: String? = null   // 3287: para qué transferencia espera (wifiDirectCancel)
+    internal val wdTearPending = java.util.concurrent.atomic.AtomicBoolean(false)   // 06-12 (hallazgo 19): desmontar el grupo al acabar el grande
+    internal val wdTurno = WdTurno()   // 06-12 (auditoría, hallazgo 10): un solo turno de Wi-Fi Direct con dueño e id (WdDecide.kt)
     @Volatile internal var wdCancelledId: String? = null
     internal val WD_MAX_BYTES = 40_000_000L
 

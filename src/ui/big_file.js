@@ -222,7 +222,9 @@ export class BigFiles {
       if (typeof self.onSent === 'function') self.onSent(nx, id); // grupos (group_media.js)
     }, function(e) {
       // Wi-Fi apagado (aquí o en el otro) o sin camino por ahora: queda esperando y se reintenta solo (no «No se pudo enviar»)
-      if ((e && (e.wifiOff || e.code === 'WD_WIFI_OFF' || WIFI_OFF_RE.test(String(e.message || ''))))) {
+      // 06-12 (auditoría, hallazgo 7): por el código (WD_WIFI_OFF aquí, WDP_WIFI_OFF dicho por el otro); el texto solo sin código (build anterior)
+      var wc = e && typeof e.code === 'string' && /^WDP?_/.test(e.code) ? e.code : '';
+      if (e && (e.wifiOff || wc === 'WD_WIFI_OFF' || wc === 'WDP_WIFI_OFF' || (!wc && WIFI_OFF_RE.test(String(e.message || ''))))) {
         self._esperaWifi(nx, id, e && e.message);
         throw e;
       }

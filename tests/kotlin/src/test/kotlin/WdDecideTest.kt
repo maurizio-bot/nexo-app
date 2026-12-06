@@ -1,4 +1,6 @@
 import com.nexo.ble.WdDecide
+import com.nexo.ble.WdTurno
+import com.nexo.ble.Ocupados
 import com.nexo.ble.WdDecide.Paso
 import kotlin.test.*
 
@@ -27,5 +29,48 @@ class WdDecideTest {
     }
     @Test fun loTotalDeReintentosCabeEnLaOfertaDelOtro() {
         assertTrue(WdDecide.BUSY_RETRY_MS.sum() + WdDecide.REMOVE_WAIT_MS < 25_000L, "la oferta del otro espera 25 s (wifi_direct.js OFFER_TIMEOUT_MS)")
+    }
+}
+
+/** 06-12 (auditoría, hallazgo 10): un turno con dueño e id; antes montar un grupo cerraba el servidor de la transferencia en curso. */
+class WdTurnoTest {
+    @Test fun otraTransferenciaNoPisaLaEnCurso() {
+        val t = WdTurno()
+        assertTrue(t.tomar("in", "a"))
+        assertFalse(t.tomar("in", "b"), "rojo antes: la segunda cerraba el servidor de la primera")
+        assertFalse(t.tomar("out", "a"), "otro dueño con el mismo id tampoco")
+        assertTrue(t.tomar("in", "a"), "el mismo dueño puede volver a pedirlo")
+    }
+    @Test fun soloLoSueltaQuienLoTiene() {
+        val t = WdTurno()
+        t.tomar("out", "a")
+        assertFalse(t.soltar("in", "b"))
+        assertEquals("out:a", t.quien())
+        assertTrue(t.soltar("out", "a"))
+        assertTrue(t.tomar("in", "b"))
+    }
+    @Test fun unTurnoPerdidoNoBloqueaParaSiempre() {
+        var ahora = 0L
+        val t = WdTurno(topeMs = 1000, reloj = { ahora })
+        t.tomar("in", "a")
+        ahora = 999; assertFalse(t.tomar("in", "b"))
+        ahora = 1000; assertTrue(t.tomar("in", "b"))
+    }
+}
+
+/** 06-12 (auditoría, hallazgo 19): aviso al quedar libre en vez de preguntar cada 5 s. */
+class OcupadosTest {
+    @Test fun avisaAlTerminarLaUltima() {
+        val o = Ocupados(); var avisos = 0
+        o.empieza(); o.empieza()
+        o.alQuedarLibre { avisos++ }
+        o.termina(); assertEquals(0, avisos, "aún queda una")
+        o.termina(); assertEquals(1, avisos)
+        o.empieza(); o.termina(); assertEquals(1, avisos, "una sola vez")
+    }
+    @Test fun sinNingunaAvisaYa() {
+        val o = Ocupados(); var avisos = 0
+        o.alQuedarLibre { avisos++ }
+        assertEquals(1, avisos)
     }
 }

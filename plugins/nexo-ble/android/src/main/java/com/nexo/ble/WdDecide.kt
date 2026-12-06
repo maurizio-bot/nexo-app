@@ -37,3 +37,48 @@ object WdDecide {
         else -> Paso.Fallar(codigoFallo)
     }
 }
+
+/**
+ * 06-12 (auditoría, hallazgo 10): UN turno de Wi-Fi Direct en el nativo, con dueño e id ("in"/"out" + transferencia). Antes, al montar un
+ * grupo para una transferencia se cerraba el servidor GLOBAL (wdServer) de la que estuviera en curso y se quitaba su grupo: dos ofertas
+ * seguidas se pisaban. Ahora quien no tiene el turno recibe WD_BUSY, y solo lo suelta quien lo tiene (por su clave), al terminar de verdad
+ * (fin del socket, error o rechazo). PURA: la prueba WdDecideTest en JVM.
+ * `topeMs`: un turno más viejo que esto se da por perdido (un camino que no lo soltó) y se puede tomar; ninguna transferencia dura tanto.
+ */
+class WdTurno(private val topeMs: Long = 30 * 60_000L, private val reloj: () -> Long = { System.currentTimeMillis() }) {
+    private var clave: String? = null
+    private var desde = 0L
+    @Synchronized fun tomar(dir: String, id: String): Boolean {
+        val k = "$dir:$id"
+        val c = clave
+        if (c != null && c != k && reloj() - desde < topeMs) return false
+        clave = k; desde = reloj(); return true
+    }
+    @Synchronized fun soltar(dir: String, id: String): Boolean {
+        if (clave != "$dir:$id") return false
+        clave = null; return true
+    }
+    @Synchronized fun quien(): String? = clave
+}
+
+/**
+ * 06-12 (auditoría, hallazgo 19): cuántas transferencias grandes van por Wi-Fi local y AVISO al quedar en 0. Antes wdTearDown preguntaba
+ * cada 5 s (hasta 30 min) si ya había terminado. Ahora se apunta con alQuedarLibre y se le llama al terminar la última. PURA (WdDecideTest).
+ */
+class Ocupados {
+    private val n = java.util.concurrent.atomic.AtomicInteger(0)
+    private val espera = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    fun cuantos(): Int = n.get()
+    fun empieza() { n.incrementAndGet() }
+    fun termina() {
+        if (n.decrementAndGet() > 0) return
+        if (n.get() < 0) n.set(0)
+        val l = espera.toList(); espera.removeAll(l.toSet())
+        l.forEach { try { it() } catch (e: Exception) { } }
+    }
+    /** `f` se llama UNA vez: ya si no hay ninguna, o al terminar la última. */
+    fun alQuedarLibre(f: () -> Unit) {
+        espera.add(f)
+        if (n.get() <= 0 && espera.remove(f)) f()
+    }
+}
