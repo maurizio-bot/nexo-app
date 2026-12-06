@@ -21,6 +21,7 @@ export const ackIncoming = {
       var type = msg.t || msg.type;
       if (type === 'ba' || type === 'block_ack') { this._handleBlockAck(msg); return true; }
       if (type === 'ack' || type === 'read_receipt') { this.processIncomingAck(content); return true; }
+      if (type === 'acks') { this.processAckBatch(msg); return true; } // esperas eternas, punto 4: varios acuses en un paquete
       if (type === 'n') { this._handleNack(msg); return true; }
       if (type === 'a') { this._handleLegacyChunkAck(msg); return true; }
       if (type === 'ss') { this._handleSessionSync(deviceId, msg); return true; }

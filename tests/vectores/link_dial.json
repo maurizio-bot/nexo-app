@@ -218,6 +218,20 @@
    ]
   },
   {
+   "nombre": "D7d (diag. S24 04-12 19:13, esperas eternas) una conexión de paso que resultó ser el ÚNICO enlace de un contacto: si la app la suelta «de paso» (su repaso de transitorias, al volver) NO se corta: ya es SU enlace y lo llevan las reglas de siempre",
+   "my": "nxzzzzzzzz",
+   "azar": [0.5],
+   "pasos": [
+    {"ev":["setWants","app",[{"nx":"a:aabbccddee02","prio":0}],1000,0],"out":["connect aabbccddee02 a:aabbccddee02 0"],"wake":3000},
+    {"ev":["sync",[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],[],1500],"out":["emit a:aabbccddee02"],"wake":1900},
+    {"ev":["identified","aabbccddee02","nxbbbbbbbb",2000],"out":["emit a:aabbccddee02","emit nxbbbbbbbb","lp aabbccddee02 nxbbbbbbbb 00000001"],"wake":8000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","link":"c:aabbccddee02"}}},
+    {"ev":["lpAck","aabbccddee02","00000001","ok",true,2100],"out":["emit nxbbbbbbbb"],"wake":17100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee02"}}},
+    {"ev":["drop","a:aabbccddee02","transitoria sin uso",62000],"out":["emit a:aabbccddee02"],"wake":17100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee02"}}},
+    {"ev":["setWants","app",[{"nx":"nxbbbbbbbb","prio":1}],62010,0],"out":[],"wake":17100},
+    {"ev":["sync",[{"mac":"aabbccddee02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],62100],"out":[],"wake":17100,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aabbccddee02","fails":0}}}
+   ]
+  },
+  {
    "nombre": "D8 (S10) el tope: 4 contactos «por estar cerca» y el quinto queda a demanda; con mensajes esperando entra; con los 6 llenos, quien tiene prisa desaloja al más callado; pasada la urgencia el repaso suelta los de sobra",
    "my": "nxaaaaaaaa",
    "azar": [0.5],

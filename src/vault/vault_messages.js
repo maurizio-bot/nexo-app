@@ -92,55 +92,119 @@ export async function vaultHydrateAttachments(messages, opts) {
 function _msgFileName(contactNexoId) {
   return VAULT_MESSAGES_PREFIX + _normId(contactNexoId) + '.json';
 }
-// #dueño 02-11 (fluidez: «los chats con el tiempo tardan más en cargar»): el archivo completo (hasta 2000
-// mensajes) se lee+descifra+parsea entero al abrir en frío (en el diagnóstico, «leyendo lento 800 ms»). Por eso
-// mantenemos además un archivo de COLA pequeño con solo los últimos TAIL_N mensajes: al abrir se lee ESE (rápido)
-// para pintar al instante, y el completo se carga perezosamente (al subir a ver anteriores o al enviar). El archivo
-// completo sigue siendo la FUENTE DE VERDAD intacta (la cola es solo una caché aditiva: si falta o está dañada, se
-// cae al completo sin perder nada).
-var TAIL_N = 80;
- // un poco más que HISTORY_PAGE (60) de la interfaz, para que la 1.ª página entre entera
-function _tailFileName(contactNexoId) {
+// PLAN_CAPACIDAD §1 (06-12, «mensajes sin tope de 2000»). ANTES: un archivo por chat con TODO el historial, recortado a los últimos
+// 2000 (`slice(-2000)`: al pasar de 2000, lo más viejo se BORRABA sin avisar) y reescrito ENTERO en cada mensaje (~700 KB con 2000
+// mensajes; prueba tests/sim/chat2000.js). AHORA, por chat:
+//  · archivo VIVO (el de siempre, `<prefijo><cid>.json`): solo lo último (entre SEG_KEEP y SEG_KEEP+SEG_N-1 mensajes); es lo único
+//    que se reescribe con cada mensaje nuevo;
+//  · HISTÓRICO en bloques (`<prefijo><cid>.b<n>.json`): cuando el vivo llega a SEG_KEEP+SEG_N, sus SEG_N más viejos pasan a un bloque
+//    que ya no se reescribe salvo que cambie uno de SUS mensajes (estado, reacción, edición, borrado); cada SEG_MERGE bloques chicos
+//    seguidos se juntan en uno (menos archivos que leer al abrir el historial entero);
+//  · ÍNDICE (`<prefijo><cid>.idx.json`): la lista ordenada de bloques; se escribe solo cuando cambia la lista.
+// Orden de escritura: bloques → índice → vivo. Si la app muere a medias, al leer un mensaje puede estar en un bloque Y en el vivo:
+// se queda uno (gana el vivo) y nada se pierde. Un historial viejo (sin índice) se pasa a este formato al leerlo (una vez).
+// En memoria el chat sigue entero (las ~40 funciones que leen el historial no cambian); la memoria la acota la caché por peso
+// (vault_shared MSG_CACHE_MAX_MSGS). Nada se borra por antigüedad ni por número.
+var SEG_KEEP = 20, SEG_N = 100, SEG_MERGE = 5;
+var TAIL_N = 80; // lo que pide de golpe la interfaz al abrir (HISTORY_PAGE 60 + margen)
+function _tailFileName(contactNexoId) { // cola del formato viejo (hasta 2000 en un archivo): solo se LEE en historiales aún sin pasar
   return VAULT_MESSAGES_PREFIX + _normId(contactNexoId) + '.tail.json';
 }
-function _writeTailFile(cid) {
-  var plugin = _nativePlugin();
-  var msgs = _msgCache.get(cid) || _unsaved.get(cid);
-  if (!plugin || !msgs) return Promise.resolve();
-  var tail = msgs.slice(-TAIL_N);
-  return _safeNativeCall(plugin, 'saveToFile', {
-    filename: _tailFileName(cid),
-    content: JSON.stringify({ messages: tail, savedAt: Date.now(), tail: true })
-  }).catch(function(e) {});
+function _idxFileName(cid) { return VAULT_MESSAGES_PREFIX + cid + '.idx.json'; }
+function _blockFileName(cid, n) { return VAULT_MESSAGES_PREFIX + cid + '.b' + n + '.json'; }
+// cid → { blocks: [{ f, lv, n, ws, opaque }], loc: Map(msgId → bloque), ctr, idxDirty, legacy, forceAll }
+// ws = WeakSet de los objetos tal como se escribieron (las funciones de este archivo REEMPLAZAN el objeto al cambiar un mensaje: uno
+// distinto = bloque por reescribir). opaque = bloque que no se pudo leer: se conserva tal cual en el índice y nunca se reescribe.
+var _segs = new Map();
+function _parseList(content) {
+  var data = JSON.parse(content);
+  return Array.isArray(data.messages) ? data.messages : (Array.isArray(data) ? data : []);
 }
-// Lectura RÁPIDA para pintar al instante: solo la cola. NO toca _msgCache (no es el historial completo; cachearlo
-// como «completo» haría que un guardado posterior truncara el historial). Devuelve null si no hay archivo de cola
-// (historial viejo aún sin migrar) → el llamador carga el completo como siempre.
+function _fixIds(msgs) {
+  msgs.forEach(function(m) { var mid = m.msgId || m.messageId || m.id || ('msg_' + (m.timestamp || Date.now())); m.msgId = mid; m.messageId = mid; });
+  return msgs;
+}
+function _sortMsgs(msgs) {
+  msgs.sort(function(a, b) {
+    var tsA = a.timestamp || 0, tsB = b.timestamp || 0;
+    if (tsA !== tsB) return tsA - tsB;
+    var seqA = (typeof a.seq === 'number') ? a.seq : 0, seqB = (typeof b.seq === 'number') ? b.seq : 0;
+    if (seqA !== seqB) return seqA - seqB;
+    return (a.msgId || '').localeCompare(b.msgId || '');
+  });
+  return msgs;
+}
+async function _loadIdx(plugin, cid) {
+  var r = await _safeNativeCall(plugin, 'loadFromFile', { filename: _idxFileName(cid) });
+  if (!(r && r.exists && r.content)) return null;
+  var o = JSON.parse(r.content);
+  return (o && Array.isArray(o.blocks)) ? o : null;
+}
+// Lee del disco índice, bloques y vivo. Devuelve { idx, blocks: [{ f, lv, n, msgs|null }], live: [] | null (no existe) }.
+async function _readDisk(plugin, cid) {
+  var idx = await _loadIdx(plugin, cid);
+  var list = idx ? idx.blocks.filter(function(b) { return b && typeof b.f === 'string'; }) : [];
+  var reads = list.map(function(b) {
+    return _safeNativeCall(plugin, 'loadFromFile', { filename: b.f }).then(function(r) {
+      if (r && r.exists && r.content) return { f: b.f, lv: b.lv || 0, n: 0, msgs: _fixIds(_parseList(r.content)) };
+      console.warn('[VaultManager] falta el bloque ' + b.f + ' del historial de ' + cid);
+      return null;
+    }, function(e) {
+      console.warn('[VaultManager] no se pudo leer el bloque ' + b.f + ' de ' + cid + ': ' + ((e && e.message) || e) + ' (se conserva)');
+      return { f: b.f, lv: b.lv || 0, n: b.n || 0, msgs: null };
+    });
+  });
+  var main = await _safeNativeCall(plugin, 'loadFromFile', { filename: _msgFileName(cid) });
+  var blocks = (await Promise.all(reads)).filter(Boolean);
+  var live = (main && main.exists && main.content) ? _fixIds(_parseList(main.content)) : (main && !main.exists ? null : []);
+  return { idx: idx, blocks: blocks, live: live };
+}
+// Une lo leído (sin repetidos; gana el vivo, luego el bloque más nuevo) y arma el estado de segmentos
+function _mergeDisk(cid, d) {
+  var byId = new Map(), owner = new Map();
+  d.blocks.forEach(function(b) { if (b.msgs) { b.n = b.msgs.length; b.msgs.forEach(function(m) { byId.set(m.msgId, m); owner.set(m.msgId, b); }); } });
+  (d.live || []).forEach(function(m) { byId.set(m.msgId, m); owner.delete(m.msgId); });
+  var S = { blocks: [], loc: new Map(), ctr: (d.idx && d.idx.ctr) || 0, idxDirty: !d.idx, legacy: !d.idx, forceAll: false };
+  var entries = new Map();
+  d.blocks.forEach(function(b) {
+    var e = { f: b.f, lv: b.lv, n: b.n, ws: new WeakSet(), opaque: !b.msgs };
+    var m = /\.b(\d+)\.json$/.exec(b.f); if (m && Number(m[1]) > S.ctr) S.ctr = Number(m[1]);
+    entries.set(b, e); S.blocks.push(e);
+  });
+  owner.forEach(function(b, id) { var e = entries.get(b), m = byId.get(id); e.ws.add(m); S.loc.set(id, e); });
+  return { S: S, msgs: Array.from(byId.values()) };
+}
+
+// Lectura RÁPIDA para pintar al instante: el vivo (y, si trae menos de lo pedido, el último bloque). NO toca _msgCache (no es el
+// historial completo). Devuelve null si no se puede (el llamador carga el completo).
 export async function vaultLoadRecent(contactNexoId, limit) {
   if (!contactNexoId) return [];
   var cid = _normId(contactNexoId);
   var n = (typeof limit === 'number' && limit > 0) ? limit : TAIL_N;
-  var cached = _msgCache.get(cid) || _unsaved.get(cid); // 3173: lo aún sin escribir es más nuevo que la cola del disco
+  var cached = _msgCache.get(cid) || _unsaved.get(cid); // 3173: lo aún sin escribir es más nuevo que el disco
   if (cached !== undefined) return cached.slice(-n); // caché caliente: el completo ya está, usa su cola
   var plugin = _nativePlugin();
   if (!plugin) return null;
   try {
-    var result = await _safeNativeCall(plugin, 'loadFromFile', { filename: _tailFileName(cid) });
-    if (result && result.exists && result.content) {
-      var data = JSON.parse(result.content);
-      var msgs = Array.isArray(data.messages) ? data.messages : (Array.isArray(data) ? data : []);
-      msgs.forEach(function(m) { var mid = m.msgId || m.messageId || m.id || ('msg_' + (m.timestamp || Date.now())); m.msgId = mid; m.messageId = mid; });
-      // ordenar la cola (es chica, trivial) por si el orden de escritura no fuera perfecto
-      msgs.sort(function(a, b) {
-        var tsA = a.timestamp || 0, tsB = b.timestamp || 0;
-        if (tsA !== tsB) return tsA - tsB;
-        var seqA = (typeof a.seq === 'number') ? a.seq : 0, seqB = (typeof b.seq === 'number') ? b.seq : 0;
-        if (seqA !== seqB) return seqA - seqB;
-        return (a.msgId || '').localeCompare(b.msgId || '');
-      });
-      return msgs.slice(-n);
+    var idx = await _loadIdx(plugin, cid);
+    var msgs;
+    if (idx) {
+      var main = await _safeNativeCall(plugin, 'loadFromFile', { filename: _msgFileName(cid) });
+      msgs = (main && main.exists && main.content) ? _parseList(main.content) : [];
+      var last = idx.blocks.length ? idx.blocks[idx.blocks.length - 1] : null;
+      if (msgs.length < n && last && last.f) {
+        var rb = await _safeNativeCall(plugin, 'loadFromFile', { filename: last.f });
+        if (rb && rb.exists && rb.content) {
+          var seen = new Set(msgs.map(function(m) { return m.msgId; }));
+          msgs = _parseList(rb.content).filter(function(m) { return !seen.has(m.msgId); }).concat(msgs);
+        }
+      }
+    } else {
+      var result = await _safeNativeCall(plugin, 'loadFromFile', { filename: _tailFileName(cid) });
+      if (!(result && result.exists && result.content)) return null; // sin cola → cargar completo
+      msgs = _parseList(result.content);
     }
-    return null; // sin cola → cargar completo
+    return _sortMsgs(_fixIds(msgs)).slice(-n);
   } catch (e) { return null; }
 }
 
@@ -162,35 +226,23 @@ async function _loadMessagesFromDisk(cid) {
   var plugin = _nativePlugin();
   if (!plugin) return [];
   try {
-    var result = await _safeNativeCall(plugin, 'loadFromFile', { filename: _msgFileName(cid) });
-    // Si mientras se leía alguien guardó (caché ya puesta), lo guardado es más nuevo que el archivo leído
+    var d = await _readDisk(plugin, cid);
+    // Si mientras se leía alguien guardó (caché ya puesta), lo guardado es más nuevo que lo leído
     if (_msgCache.get(cid) !== undefined) return _msgCache.get(cid).slice();
     if (_unsaved.has(cid)) { _msgCache.set(cid, _unsaved.get(cid)); return _unsaved.get(cid).slice(); } // 3173: ídem, sin escribir aún
-    if (result && result.exists && result.content) {
-      var data = JSON.parse(result.content);
-      var msgs = Array.isArray(data.messages) ? data.messages : (Array.isArray(data) ? data : []);
-      msgs.forEach(function(m) {
-        var mid = m.msgId || m.messageId || m.id || ('msg_' + (m.timestamp || Date.now()));
-        m.msgId = mid; m.messageId = mid;
-      });
-      // Migración: historiales antiguos con fotos dentro del JSON
-      var migrated = false;
-      msgs.forEach(function(m) { if (_externalizeAttachment(m, null)) migrated = true; });
-      msgs.sort(function(a, b) {
-        var tsA = a.timestamp || 0, tsB = b.timestamp || 0;
-        if (tsA !== tsB) return tsA - tsB;
-        var seqA = (typeof a.seq === 'number') ? a.seq : 0;
-        var seqB = (typeof b.seq === 'number') ? b.seq : 0;
-        if (seqA !== seqB) return seqA - seqB;
-        return (a.msgId || '').localeCompare(b.msgId || '');
-      });
-      _msgCache.set(cid, msgs.slice());
-      _writeTailFile(cid); // #fluidez: tras la 1.ª carga completa, dejar la cola lista → próximas aperturas instantáneas
-      if (migrated) _persistMessages(cid, msgs);
-      return msgs;
-    }
-    if (result && !result.exists) _msgCache.set(cid, []);
-  } catch (e) {}
+    var md = _mergeDisk(cid, d), msgs = md.msgs;
+    _segs.set(cid, md.S);
+    if (d.live === null && !d.blocks.length) { _msgCache.set(cid, []); return []; }
+    // Migración: historiales antiguos con fotos dentro del JSON
+    var migrated = false;
+    msgs.forEach(function(m) { if (_externalizeAttachment(m, null)) migrated = true; });
+    if (migrated) md.S.forceAll = true;
+    _sortMsgs(msgs);
+    _msgCache.set(cid, msgs.slice());
+    // historial del formato viejo (todo en un archivo) o recién migrado: se pasa a vivo + bloques ya (una vez)
+    if (migrated || md.S.legacy) _persistMessages(cid, msgs);
+    return msgs;
+  } catch (e) { console.warn('[VaultManager] no se pudo leer el historial de ' + cid + ': ' + ((e && e.message) || e)); }
   return [];
 }
 
@@ -209,7 +261,7 @@ var _msgRetry = new Map();
  // R2 (auditoría 03-11): cid -> {timer,tries} para reintentar una escritura de mensajes que FALLÓ (sin tragarse el error)
 function _persistMessages(contactNexoId, messages, immediate) {
   var cid = _normId(contactNexoId);
-  var list = messages.slice(-2000);
+  var list = messages.slice(); // PLAN_CAPACIDAD §1: sin recorte (antes slice(-2000) borraba lo viejo)
   _msgCache.set(cid, list);
   _unsaved.set(cid, list); // 3173
   // Un mensaje nuevo se escribe ya (durabilidad); los cambios de estado y duplicados, agrupados
@@ -217,35 +269,87 @@ function _persistMessages(contactNexoId, messages, immediate) {
   if (_persistTimers.has(cid)) return;
   _persistTimers.set(cid, setTimeout(function() { _writeMessagesFile(cid); }, 300));
 }
+// Las escrituras de un chat van en fila (sellar un bloque y el índice desde dos escrituras a la vez los pisaría); una escritura que
+// aún no empezó sirve para todos los que la piden (escribe lo último que haya en memoria al empezar).
+var _wChain = new Map(), _wQueued = new Map();
 function _writeMessagesFile(cid) {
   var t = _persistTimers.get(cid);
   if (t) { clearTimeout(t); _persistTimers.delete(cid); }
+  if (_wQueued.has(cid)) return _wQueued.get(cid);
+  var prev = _wChain.get(cid) || Promise.resolve();
+  var p = prev.then(function() { _wQueued.delete(cid); return _doWriteMessages(cid); });
+  _wQueued.set(cid, p);
+  var tail = p.catch(function() {});
+  _wChain.set(cid, tail);
+  tail.then(function() { if (_wChain.get(cid) === tail) _wChain.delete(cid); });
+  return p;
+}
+function _save(plugin, filename, content) { return _safeNativeCall(plugin, 'saveToFile', { filename: filename, content: content }); }
+async function _doWriteMessages(cid) {
   var plugin = _nativePlugin();
   var msgs = _msgCache.get(cid) || _unsaved.get(cid); // 3173: aunque la caché lo haya soltado
-  if (!plugin || !msgs) return Promise.resolve();
-  var p = _safeNativeCall(plugin, 'saveToFile', {
-    filename: _msgFileName(cid),
-    content: JSON.stringify({ messages: msgs, savedAt: Date.now() })
-  }).then(function() {
+  if (!plugin || !msgs) return true;
+  try {
+    var S = _segs.get(cid);
+    if (!S) { S = _mergeDisk(cid, await _readDisk(plugin, cid)).S; S.forceAll = true; _segs.set(cid, S); }
+    // 1) repartir lo que hay en memoria: cada mensaje a su bloque (o al vivo si es nuevo)
+    var groups = new Map(), live = [];
+    S.blocks.forEach(function(b) { groups.set(b, []); });
+    for (var i = 0; i < msgs.length; i++) { var b = S.loc.get(msgs[i].msgId), g = b && groups.get(b); if (g) g.push(msgs[i]); else live.push(msgs[i]); }
+    var writes = [], drop = [];
+    var blocks = S.blocks.filter(function(x) {
+      var gx = groups.get(x);
+      if (x.opaque) return true;
+      if (!gx.length) { drop.push(x); return false; }
+      if (S.forceAll || gx.length !== x.n || gx.some(function(m) { return !x.ws.has(m); })) writes.push(x);
+      return true;
+    });
+    // 2) sellar: los más viejos del vivo pasan a un bloque nuevo
+    while (live.length >= SEG_KEEP + SEG_N) {
+      var nb = { f: _blockFileName(cid, ++S.ctr), lv: 0, n: 0, ws: null, opaque: false };
+      groups.set(nb, live.splice(0, SEG_N)); blocks.push(nb); writes.push(nb);
+    }
+    // 3) juntar SEG_MERGE bloques chicos seguidos en uno
+    for (var k = 0; k + SEG_MERGE <= blocks.length; k++) {
+      var run = blocks.slice(k, k + SEG_MERGE);
+      if (!run.every(function(x) { return x.lv === 0 && !x.opaque; })) continue;
+      var mb = { f: _blockFileName(cid, ++S.ctr), lv: 1, n: 0, ws: null, opaque: false };
+      groups.set(mb, [].concat.apply([], run.map(function(x) { return groups.get(x); })));
+      blocks.splice(k, SEG_MERGE, mb);
+      writes = writes.filter(function(x) { return run.indexOf(x) < 0; }); writes.push(mb);
+      run.forEach(function(x) { if (S.blocks.indexOf(x) >= 0) drop.push(x); });
+    }
+    var idxChanged = S.idxDirty || blocks.length !== S.blocks.length || blocks.some(function(x, j) { return x !== S.blocks[j]; });
+    var now = Date.now();
+    for (var w = 0; w < writes.length; w++) await _save(plugin, writes[w].f, JSON.stringify({ messages: groups.get(writes[w]), savedAt: now, block: true }));
+    if (idxChanged) await _save(plugin, _idxFileName(cid), JSON.stringify({ v: 3, ctr: S.ctr, blocks: blocks.map(function(x) { return { f: x.f, lv: x.lv, n: x.opaque ? x.n : groups.get(x).length }; }), savedAt: now }));
+    await _save(plugin, _msgFileName(cid), JSON.stringify({ messages: live, savedAt: now, v: 3 }));
+    // 4) escrito: el estado en memoria pasa a ser lo del disco
+    writes.forEach(function(x) { var gx = groups.get(x); x.n = gx.length; x.ws = new WeakSet(gx); });
+    S.loc = new Map();
+    blocks.forEach(function(x) { if (!x.opaque) groups.get(x).forEach(function(m) { S.loc.set(m.msgId, x); }); });
+    S.blocks = blocks; S.idxDirty = false; S.forceAll = false;
+    drop.forEach(function(x) { _safeNativeCall(plugin, 'deleteFile', { filename: x.f }).catch(function() {}); });
+    if (S.legacy) { S.legacy = false; _safeNativeCall(plugin, 'deleteFile', { filename: _tailFileName(cid) }).catch(function() {}); }
     if (_unsaved.get(cid) === msgs) _unsaved.delete(cid); // 3173: ya está en el disco (si cambió entretanto, queda lo nuevo)
     var rt = _msgRetry.get(cid); if (rt) { clearTimeout(rt.timer); _msgRetry.delete(cid); } // guardó bien: olvida el reintento
-  }).catch(function(e) {
+    return true;
+  } catch (e) {
     // R2 (auditoría 03-11): NO tragar el fallo de escritura de mensajes (p.ej. la clave del Keystore un instante no
     // disponible). Antes el `.catch` vacío lo ocultaba → el mensaje se perdía al reiniciar SIN aviso. Ahora AVISA y
-    // reintenta con backoff; los mensajes siguen en `_msgCache`, así que el reintento los recupera (nada se pierde en silencio).
-    var rt = _msgRetry.get(cid) || { tries: 0, timer: null };
-    rt.tries++; if (rt.timer) clearTimeout(rt.timer);
-    if (rt.tries <= 5) {
-      console.warn('[VaultManager] fallo al guardar mensajes de ' + cid + ' (intento ' + rt.tries + '): ' + ((e && e.message) || e) + ' → reintento');
-      rt.timer = setTimeout(function() { _writeMessagesFile(cid); }, Math.min(500 * rt.tries, 4000));
-      _msgRetry.set(cid, rt);
+    // reintenta con backoff; los mensajes siguen en memoria, así que el reintento los recupera (nada se pierde en silencio).
+    var rt2 = _msgRetry.get(cid) || { tries: 0, timer: null };
+    rt2.tries++; if (rt2.timer) clearTimeout(rt2.timer);
+    if (rt2.tries <= 5) {
+      console.warn('[VaultManager] fallo al guardar mensajes de ' + cid + ' (intento ' + rt2.tries + '): ' + ((e && e.message) || e) + ' → reintento');
+      rt2.timer = setTimeout(function() { _writeMessagesFile(cid); }, Math.min(500 * rt2.tries, 4000));
+      _msgRetry.set(cid, rt2);
     } else {
       console.error('[VaultManager] NO se pudieron guardar los mensajes de ' + cid + ' tras varios reintentos; quedan en memoria y se reintentará con el próximo mensaje');
       _msgRetry.delete(cid);
     }
-  });
-  _writeTailFile(cid); // #fluidez: cola pequeña para abrir rápido (aditiva; el completo es la fuente de verdad)
-  return p;
+    return false;
+  }
 }
 function _flushPendingWrites() {
   return Promise.all(Array.from(_persistTimers.keys()).map(_writeMessagesFile));
@@ -256,19 +360,18 @@ export async function vaultSaveMessages(contactNexoId, messages) {
   var cid = _normId(contactNexoId);
   return _withMsgLock(cid, function() { return _saveMessagesNow(cid, messages); });
 }
+// Guarda la lista ENTERA (unir contactos, Fénix): es la verdad del chat; lo que no esté en ella sale también de los bloques.
 async function _saveMessagesNow(cid, messages) {
-  var toSave = messages.slice(-2000);
-  var list = toSave.slice();
-  _msgCache.set(cid, list);
-  _unsaved.set(cid, list); // 3173: un guardado agrupado pendiente no escribe una lista anterior encima de esta
   var plugin = _nativePlugin();
   if (!plugin) return false;
-  try {
-    await _safeNativeCall(plugin, 'saveToFile', { filename: _msgFileName(cid), content: JSON.stringify({ messages: toSave, savedAt: Date.now() }) });
-    if (_unsaved.get(cid) === list) _unsaved.delete(cid);
-    await _writeTailFile(cid); // #fluidez: actualizar también la cola (durable antes de volver)
-    return true;
-  } catch (e) { console.warn('[VaultManager] no se pudieron guardar los mensajes (vaultSaveMessages) de ' + cid + ': ' + ((e && e.message) || e)); return false; }
+  if (!_segs.has(cid)) await vaultLoadMessages(cid); // para saber qué bloques tiene ya en el disco
+  var list = messages.slice();
+  _msgCache.set(cid, list);
+  _unsaved.set(cid, list); // 3173: un guardado agrupado pendiente no escribe una lista anterior encima de esta
+  var S = _segs.get(cid); if (S) S.forceAll = true; // quien llama pudo cambiar los objetos en el sitio: se reescribe todo
+  var ok = await _writeMessagesFile(cid);
+  if (!ok) console.warn('[VaultManager] no se pudieron guardar los mensajes (vaultSaveMessages) de ' + cid);
+  return ok;
 }
 
 // FIX v2.2.2: Filtro defensivo anti-protocolo TURBO compacto + legacy

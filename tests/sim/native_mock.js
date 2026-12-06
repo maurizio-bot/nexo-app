@@ -628,11 +628,12 @@ class NativePhone {
     if (this.opts.kotlin2722 && q.items.length >= 500) { this.stats.dropped = (this.stats.dropped || 0) + 1; return; }
     const item = () => toPhone._processReceivedChunk(fromAddress, bytes, source);
     item.tag = tag || {}; item.tries = 0;
-    // Kotlin WritePacing.urgentIndex (paso 2, la prueba de vida): delante de todo lo encolado, pero detrás de los trozos que le quedan
-    // al mensaje que está saliendo (q.cur) y de lo urgente que ya espera
+    // Kotlin WritePacing.rankedIndex (paso 2, la prueba de vida; esperas eternas, punto 4): delante de todo lo encolado, pero detrás de
+    // los trozos que le quedan al mensaje que está saliendo (q.cur) y de lo urgente de igual o más rango que ya espera (urgent = rango:
+    // 2 la prueba de vida, 1 un acuse)
     if (item.tag.urgent) {
       let at = 0;
-      while (at < q.items.length && ((q.cur != null && q.items[at].tag.mid === q.cur) || q.items[at].tag.urgent)) at++;
+      while (at < q.items.length && ((q.cur != null && q.items[at].tag.mid === q.cur) || (q.items[at].tag.urgent || 0) >= item.tag.urgent)) at++;
       q.items.splice(at, 0, item);
     } else q.items.push(item);
     this.stats.maxQueue = Math.max(this.stats.maxQueue || 0, q.items.length);
@@ -705,13 +706,14 @@ class NativePhone {
 
   _sendChunkedOrSingle(macNorm, message, urgent) {
     const mtu = this.mtu.get(macNorm) || 23;
+    if (urgent) urgent = /^\{"v":1,"type":"(ack|acks|read_receipt)"/.test(message) ? 1 : 2; // rango (Kotlin WritePacing.RANK_*)
     const mid = (this._mid = (this._mid || 0) + 1);
     if (urgent) {
       // la prueba de vida: cabe en un trozo salvo con MTU 23 (va en varios, seguidos)
       const max = Math.min(Math.max(mtu - 3, 20), 512), parts = [];
       for (let i = 0; i < message.length; i += max) parts.push(message.substring(i, i + max));
       let ok = true;
-      parts.forEach((c, k) => { if (ok) ok = this._sendSingleChunk(macNorm, c, { mid, last: k === parts.length - 1, urgent: true }).sent; });
+      parts.forEach((c, k) => { if (ok) ok = this._sendSingleChunk(macNorm, c, { mid, last: k === parts.length - 1, urgent }).sent; });
       return { sent: ok, mode: '' };
     }
     // Kotlin 2757 (Utf8Split): por bytes reales, MTU - 3 (máx. 512), sin cortar caracteres; opts.kotlin2756: como
@@ -864,6 +866,7 @@ class NativePhone {
     if (mine && o.type === 'sx' && o.msgId && String(o.to).toLowerCase() === me) { if (process.env.NEXO_OLD_SX !== '1' && String(o.msgId).indexOf('sx') === 0) return { kind: 'IGNORE', from: '', msgId: '' }; return { kind: 'NOTIFY_ONLY', from: '', msgId: o.msgId, quiet: process.env.NEXO_OLD_SX !== '1' && o.q === 1, what: 'text' }; }
     if (mine && (o.t === 'c' || o.t === 'f') && o.i === 0 && String(o.dt || '').toLowerCase() === me) return { kind: 'NOTIFY_ONLY', from: NX.test(from) ? from : '', msgId: o.m, quiet: o.q === 1, what: what(), video: o.cv === 1 };
     if ((o.type === 'ack' || o.type === 'read_receipt') && o.msgId && !o.to) return { kind: 'RECEIPT', from, msgId: o.msgId };
+    if (o.type === 'acks' && NX.test(from) && !o.to && Array.isArray(o.l) && o.l.length) return { kind: 'RECEIPT', from, msgId: '' }; // esperas eternas, punto 4
     if ((o.t === 'c' || o.t === 'f') && o.i === 0 && NX.test(from) && !o.dt) return { kind: 'NOTIFY_ONLY', from, msgId: o.m, quiet: o.q === 1, what: what(), video: o.cv === 1, group: /^gr[0-9a-z]{8}$/.test(String(o.g || '').toLowerCase()) ? String(o.g).toLowerCase() : '' };
     return { kind: 'IGNORE' };
   }
@@ -1025,7 +1028,7 @@ class NativePhone {
   static outboxLinkNxOf(json) {
     if (json.length > 6000 || json.charAt(0) !== '{') return null;
     let o; try { o = JSON.parse(json); } catch (e) { return null; }
-    const nx = String((o.type === 'lp' || o.type === 'lpa') ? (o.fr || '') : (process.env.NEXO_SIM_KPASO1 && (o.type === 'ping' || o.type === 'pong')) ? (o.fromNexoId || '') : (o.type === 'kx' || o.type === 'ack' || o.type === 'read_receipt') ? (o.from || '') : '').trim().toLowerCase();
+    const nx = String((o.type === 'lp' || o.type === 'lpa') ? (o.fr || '') : (process.env.NEXO_SIM_KPASO1 && (o.type === 'ping' || o.type === 'pong')) ? (o.fromNexoId || '') : (o.type === 'kx' || o.type === 'ack' || o.type === 'acks' || o.type === 'read_receipt') ? (o.from || '') : '').trim().toLowerCase();
     return /^nx[0-9a-z]{8}$/.test(nx) ? nx : null;
   }
   _outboxLearn(mac, nx) {
@@ -1085,11 +1088,13 @@ class NativePhone {
       return;
     }
     // la ✓✓ firmada con la clave de la pareja retira el mensaje (OutboxBle.signedReceipt)
-    let o = null; try { o = JSON.parse(json); } catch (e) {}
-    if (o && (o.type === 'ack' || o.type === 'read_receipt') && o.msgId && o.a) {
+    let o0 = null; try { o0 = JSON.parse(json); } catch (e) {}
+    // esperas eternas, punto 4 (OutboxBle.splitAcks): un paquete «acks» son varios acuses, cada uno con su firma
+    const rcpts = o0 && o0.type === 'acks' && Array.isArray(o0.l) ? o0.l.slice(0, 60).filter((x) => x && typeof x.m === 'string').map((x) => ({ type: x.t === 'r' ? 'read_receipt' : 'ack', msgId: x.m, from: o0.from, a: x.a })) : [o0];
+    for (const o of rcpts) if (o && (o.type === 'ack' || o.type === 'read_receipt') && o.msgId && o.a) {
       const from = String(o.from || '').toLowerCase(), me = String(this.advertisingId || '').toLowerCase(), k = this.ackKeys && this.ackKeys.get(from);
       const exp = k && me ? nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + o.type + '|' + o.msgId + '|' + from + '|' + me).digest().subarray(0, 12).toString('base64') : null;
-      if (exp && exp === o.a && items.some((x) => x.id === o.msgId && x.nx === from)) { this.outbox.items = items.filter((x) => x.id !== o.msgId); (this.outboxConfirmed = this.outboxConfirmed || []).push(o.msgId); }
+      if (exp && exp === o.a && this.outbox.items.some((x) => x.id === o.msgId && x.nx === from)) { this.outbox.items = this.outbox.items.filter((x) => x.id !== o.msgId); (this.outboxConfirmed = this.outboxConfirmed || []).push(o.msgId); }
     }
     const nx = this.outLinkNx && this.outLinkNx.get(mac);
     if (!nx || !this.outbox.items.some((x) => x.nx === nx)) return;
@@ -1113,11 +1118,16 @@ class NativePhone {
     return null;
   }
   // ---- 3271: la bandeja abre ella el enlace (Kotlin OutboxDial + outboxDialStep; JVM: OutboxDialTest) ----
+  _outboxSeek() { // NetOutbox.seekNxs
+    const s = (this.outbox && this.outbox.seek) || new Map(), t = Date.now();
+    s.forEach((until, nx) => { if (until <= t) s.delete(nx); });
+    return Array.from(s.keys());
+  }
   _outboxWanting() {
     const items = (this.outbox && this.outbox.items) || [];
     const linked = new Set();
     if (this.outLinkNx) this.outLinkNx.forEach((nx, mac) => { if (this._outboxLinkReady(mac)) linked.add(nx); });
-    return new Set(items.map((x) => x.nx).filter((nx) => !linked.has(nx)));
+    return new Set(items.map((x) => x.nx).concat(this._outboxSeek()).filter((nx) => !linked.has(nx)));
   }
   // Kotlin linkTrayWants (paso 3): la bandeja nativa como un deseo más de la máquina (solo se repite si cambia)
   _linkTrayWants(set) {
@@ -1137,10 +1147,14 @@ class NativePhone {
     const now = Date.now(), sig = Array.from(want).sort().join(',');
     const d = (this._outDial && this._outDial.sig === sig) ? this._outDial : (this._outDial = { sig, scans: 0, nextAt: now + 3000, tried: (this._outDial && this._outDial.tried) || new Map() });
     if (now < d.nextAt) return;
-    // OutboxDial.gapMs; 3280: si todo lo de esos contactos ya lo aceptó un relé (a salvo en el buzón de internet), el ritmo calmado (×3, tope 15 min)
+    // OutboxDial.scanDue: con prisa gapMs; 3280 + escalón 3: si todo lo de esos contactos ya lo aceptó un relé (o solo se le busca: seek),
+    // el calmado (calmGapMs: 30 s ×10, luego 1…9 min y, desde «esperas eternas», cada 5 min; opts.kotlinCalmStops = el de antes: PARA)
     const urgent = ((this.outbox && this.outbox.items) || []).some((x) => want.has(x.nx) && !x.okAt);
-    const gap = Math.min(300000, 20000 * Math.pow(2, Math.min(Math.max(d.scans, 0), 4)));
-    d.scans++; d.nextAt = now + 4000 + (urgent ? gap : Math.min(900000, 3 * gap));
+    d.scans++;
+    const n = d.scans, k = this.opts.outDialScale || 1;
+    const gap = urgent ? Math.min(300000, 20000 * Math.pow(2, Math.min(Math.max(n - 1, 0), 4)))
+      : n < 10 ? 30000 : n < 19 ? (n - 9) * 60000 : (this.opts.kotlinCalmStops ? -1 : 300000);
+    d.nextAt = gap < 0 ? Infinity : now + Math.round((4000 + gap) * k);
     this.stats.outboxScans = (this.stats.outboxScans || 0) + 1;
     // escaneo filtrado de 4 s (solo anuncios de NEXO: lo que Android entrega con la pantalla apagada) y a conectar con quien se vio
     setTimeout(() => {
@@ -1168,7 +1182,7 @@ class NativePhone {
   _outboxTickStart() {
     if (this._outTick) return;
     this._outTick = setInterval(() => {
-      if (!this.outbox || !this.outbox.items.length) return;
+      if (!this.outbox || (!this.outbox.items.length && !this._outboxSeek().length)) return;
       try { this.outboxBlePump(); this._outboxDialStep(); } catch (e) {}
     }, this.opts.outboxTickMs || 10000);
     if (this._outTick.unref) this._outTick.unref();
@@ -1599,7 +1613,7 @@ class NativePhone {
           if (!mac) return c.reject('NXID no resuelto a MAC: ' + raw, 'NXID_UNRESOLVED');
           self._remLog('INFO', 'SEND', 'sendMessage MAC=\'' + mac + '\' len=' + message.length);
           // Kotlin 02-12 (WritePacing.isReceipt): el acuse va delante (como la prueba de vida); opts.copiasRepetidas: como antes
-          const r = self._sendChunkedOrSingle(mac, message, !self.opts.copiasRepetidas && message.length < 1500 && /^\{"v":1,"type":"(ack|read_receipt)"/.test(message));
+          const r = self._sendChunkedOrSingle(mac, message, !self.opts.copiasRepetidas && message.length < 1500 && /^\{"v":1,"type":"(ack|acks|read_receipt)"/.test(message));
           const mtu = self.mtu.get(mac) || 23;
           if (r.sent) c.resolve({ sent: true, mode: r.mode, deviceId: raw, mtu, left: r.left || 0 });
           // Kotlin 2729: cola llena (lo único que da sent:false con enlace) → "ocupado", la app reintenta
@@ -2167,8 +2181,12 @@ class NativePhone {
           return it;
         }).filter(Boolean);
         // 3279: las claves de los códigos rotativos de esos contactos (nx → hex 64) y la duración de la época: solo de quien tiene algo pendiente
-        const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if (items.some((x) => x.nx === nx) && /^[0-9a-f]{64}$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
-        self.outbox = { items, f: a.f || '', url: a.url || '', rk, ep: Math.max(1, Number(a.ep) || 900) };
+        // esperas eternas, puntos 1 y 2 (NetOutbox.setSeek): a quién buscar aunque lo suyo ya esté en su buzón (un día como mucho)
+        const seekPrev = (self.outbox && self.outbox.seek) || new Map(), seek = new Map();
+        if (Array.isArray(a.seek)) a.seek.slice(0, 50).forEach((x) => { const nx = String(x || '').trim().toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(nx)) seek.set(nx, seekPrev.get(nx) || (Date.now() + 86400000)); });
+        else seekPrev.forEach((v, k) => seek.set(k, v));
+        const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx)) && /^[0-9a-f]{64}$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
+        self.outbox = { items, f: a.f || '', url: a.url || '', rk, ep: Math.max(1, Number(a.ep) || 900), seek };
         self._outboxTickStart();
         (a.links || []).slice(0, 64).forEach((l) => { if (l) self._outboxLearn(norm(String(l.mac || '')), String(l.nx || '').toLowerCase()); }); // 3269
         self.outboxCalls = (self.outboxCalls || 0) + 1;

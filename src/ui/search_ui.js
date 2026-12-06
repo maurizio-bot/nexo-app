@@ -2,9 +2,14 @@
 // barra de búsqueda DEBAJO (sin amontonar botones). Filtra los mensajes del chat (oculta los que no
 // coinciden), resalta los que sí y muestra cuántos coinciden. Cerrar o vaciar restaura todo.
 // No toca el almacenamiento ni el envío: solo muestra/oculta burbujas ya pintadas en #messages-container.
+// PLAN_CAPACIDAD §1 (06-12): busca también en lo NO pintado (lo anterior del chat, en memoria: vivo + histórico); el contador dice
+// cuántos hay más arriba y tocarlo (o Intro) lleva al más reciente de ellos (cargando lo anterior hasta él).
 'use strict';
 
 import { t } from './i18n.js';
+import { _olderMessages } from './render.js';
+import { _plainText } from './chat_format.js';
+import { jumpToMessage } from './chat_star.js';
 
 var _bar = null;
 var _active = false;
@@ -49,7 +54,8 @@ function _buildBar() {
   close.textContent = '✕';
   close.style.cssText = 'width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,0.1);color:#fff;border:none;cursor:pointer;flex-shrink:0;font-size:15px;';
   input.addEventListener('input', function() { _apply(input.value); });
-  input.addEventListener('keydown', function(e) { if (e.key === 'Escape') { e.preventDefault(); _toggle(); } });
+  input.addEventListener('keydown', function(e) { if (e.key === 'Escape') { e.preventDefault(); _toggle(); } else if (e.key === 'Enter') { e.preventDefault(); _goOlder(); } });
+  count.addEventListener('click', function(e) { e.stopPropagation(); _goOlder(); });
   close.addEventListener('click', function(e) { e.stopPropagation(); _toggle(); });
   _bar.appendChild(input);
   _bar.appendChild(count);
@@ -75,10 +81,32 @@ function _toggle() {
 
 // Filtra las burbujas: oculta las que no contienen el texto, resalta las que sí y cuenta. Compara contra el
 // texto visible de la burbuja (.msg-content), sin la hora ni la palomita de estado (que están en .msg-meta).
-function _apply(q) {
+// Coincidencias entre los mensajes aún no pintados (más arriba), del más viejo al más nuevo
+function _olderHits(query) {
+  if (!query || !_olderMessages || !_olderMessages.length) return [];
+  return _olderMessages.filter(function(m) {
+    if (!m || m.hidden || m.deleted) return false;
+    var txt = _plainText(m.content || m.text || '');
+    if (txt.charAt(0) === '{') return false; // adjunto u otro JSON del protocolo: no es texto que se vea
+    return txt.toLowerCase().indexOf(query) >= 0;
+  });
+}
+var _query = '';
+async function _goOlder() {
+  var hits = _olderHits(_query);
+  if (!hits.length) return;
+  var id = hits[hits.length - 1].msgId || hits[hits.length - 1].messageId;
+  await jumpToMessage(id);
+  _apply(_query, true);
+  var el = document.querySelector('.message[data-msg-id="' + id + '"]');
+  if (el && typeof el.scrollIntoView === 'function') { try { el.scrollIntoView({ block: 'center' }); } catch (e) {} }
+}
+
+function _apply(q, noScroll) {
   var c = _container();
   if (!c) return;
   var query = String(q || '').trim().toLowerCase();
+  _query = query;
   var msgs = c.querySelectorAll('.message');
   var hits = 0, last = null;
   for (var k = 0; k < msgs.length; k++) {
@@ -93,8 +121,14 @@ function _apply(q) {
     }
   }
   var cnt = document.getElementById('nexo-search-count');
-  if (cnt) cnt.textContent = !query ? '' : (hits + (hits === 1 ? t('misc_search_result', ' resultado') : t('misc_search_results', ' resultados')));
-  // Llevar la vista al coincidente más reciente (el de más abajo)
+  var older = _olderHits(query).length;
+  if (cnt) {
+    cnt.textContent = !query ? '' : (hits + (hits === 1 ? t('misc_search_result', ' resultado') : t('misc_search_results', ' resultados')) + (older ? ' · ' + older + t('misc_search_older', ' más arriba ↑') : ''));
+    cnt.style.cursor = older ? 'pointer' : '';
+  }
+  // Llevar la vista al coincidente más reciente (el de más abajo). Los de más arriba, solo al pedirlo (Intro o tocar el contador):
+  // saltar solo mientras se escribe cargaría cientos de burbujas por cada letra
+  if (noScroll) return;
   if (last && typeof last.scrollIntoView === 'function') { try { last.scrollIntoView({ block: 'center' }); } catch (e) {} }
 }
 

@@ -187,8 +187,14 @@ export const bleNativeEvents = {
         var peerUUID = null;
         var contact = _getContactByDeviceId(deviceId);
         if (contact) peerUUID = contact.nexoId || contact.deviceUUID;
+        // ESPERAS ETERNAS (diag. S24 04-12 19:13, «Enlace ? (40c5)»): la libreta guarda UNA dirección por contacto y Android la rota, así
+        // que el enlace caído casi nunca es la dirección guardada: salía «?» y, sin dueño, no se apuntaba la pérdida → con el S23 sin
+        // internet y 3 archivos suyos sin ✓✓ NO arrancaba su búsqueda Bluetooth (arrancó 34 s después, al escribirle). De quién es la
+        // dirección lo sabe la app por el enlace mismo (kx, prueba de vida del nativo: _macToNexoId); si es de un contacto, cuenta.
+        var mapNx = _normId(self._macToNexoId.get(_normMac(deviceId)) || '');
+        var lostNx = peerUUID ? null : (/^nx[0-9a-z]{8}$/.test(mapNx) && _getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === mapNx; }) ? mapNx : null);
         // Ronda 2760: al diagnóstico (con la dirección: puede haber varios enlaces con el mismo contacto)
-        console.log('[BLEInterface] Enlace ' + (peerUUID || '?') + ' (' + _normMac(deviceId).slice(-4) + ') desconectado' + (data.reason ? ': ' + data.reason : ''));
+        console.log('[BLEInterface] Enlace ' + (peerUUID || lostNx || '?') + ' (' + _normMac(deviceId).slice(-4) + ') desconectado' + (data.reason ? ': ' + data.reason : ''));
         // 3068 (diagnóstico automático S24 13-11 15:04, recién actualizado: «enlace_abre_cierra» con el Motorola, su app cerrada): solo
         // cuenta como «abre y cierra» un enlace que llegó a estar LISTO (peerReady). Los intentos «sin servicio» (no_service y su eco
         // sin motivo ~1 s después) nunca abrieron nada: los frena la pausa por no_service y ya salen en el diagnóstico; contarlos
@@ -217,7 +223,7 @@ export const bleNativeEvents = {
           self._markPeerLost(peerUUID);
           _autoScanRegister(peerUUID);
           _autoScanStart();
-        }
+        } else if (lostNx && !(typeof self._bleReadyFor === 'function' && self._bleReadyFor(lostNx))) self._markPeerLost(lostNx); // sin otro enlace listo con él: si tiene algo pendiente, se le busca ya
         if (self.relay) self.relay.onLinkChange();
         _safeDispatchEvent('nexo:ble:deviceDisconnected', { deviceId: deviceId, deviceUUID: peerUUID });
         if (self.isAdvertising) self._kickAdvertising(); // 3203: agrupado (una ráfaga de desconexiones = un solo startAdvertising)

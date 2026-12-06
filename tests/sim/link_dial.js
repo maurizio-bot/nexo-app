@@ -106,7 +106,10 @@ class LinkDial {
     const vivo = (l) => !cutMacs.has(l.mac);
     // 0. lo que la app mandó soltar
     // («a:<dirección>» = esa dirección, sea de quien sea ya: la app la pidió «de paso» y resultó no hacer falta)
-    for (const nx of this.drops) for (const l of live) if (l.nx === nx || (esAnon(nx) && l.mac === nx.slice(2))) cut(l.mac, 'suelta');
+    // «a:<dirección>» = una conexión de paso: se corta solo si para la máquina SIGUE sin dueño (si ya probó ser un contacto es SU enlace:
+    // lo llevan las reglas de siempre). Diag. S24 04-12 19:13 (esperas eternas): al volver la app soltaba «de paso» enlaces de contactos
+    // vivos (×5). CONF.SUELTA_CUALQUIERA (solo contraprueba): como antes, sea de quien sea.
+    for (const nx of this.drops) for (const l of live) if (l.nx === nx || (esAnon(nx) && l.mac === nx.slice(2) && (CONF.SUELTA_CUALQUIERA || !esNx(l.nx)))) cut(l.mac, 'suelta');
     this.drops = [];
     // la llamada mandada: ¿ya salió en las tablas?
     if (this.pending) {

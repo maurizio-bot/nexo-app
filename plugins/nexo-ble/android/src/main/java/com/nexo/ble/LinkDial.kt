@@ -147,8 +147,11 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         fun cut(mac: String, why: String) { if (cutMacs.add(mac)) acts.add(Action.Cut(mac, why)) }
         fun vivo(l: LinkFsm.DialLink) = l.mac !in cutMacs
         // 0. lo que la app mandó soltar
-        // («a:<dirección>» = esa dirección, sea de quien sea ya: la app la pidió «de paso» y resultó no hacer falta)
-        for (nx in drops) for (l in live) if (l.nx == nx || (esAnon(nx) && l.mac == nx.substring(2))) cut(l.mac, "suelta")
+        // («a:<dirección>» = esa conexión de paso, solo si para la máquina SIGUE sin dueño: si ya probó ser un contacto es SU enlace y lo
+        // llevan las reglas de siempre —un enlace por contacto, tope—. PORQUÉ: diag. S24 04-12 19:13/21:04/22:10, «esperas eternas»: al
+        // volver la app soltaba «sin uso» conexiones que la prueba de vida ya había identificado como Katy y el S23 (×5, ×2, ×2) y los
+        // cortaba vivos → ble→ninguno con el S23 sin internet. Antes: esa dirección, fuera de quien fuera.)
+        for (nx in drops) for (l in live) if (l.nx == nx || (esAnon(nx) && l.mac == nx.substring(2) && !esNx(l.nx))) cut(l.mac, "suelta")
         drops.clear()
         // la llamada mandada: ¿ya salió en las tablas?
         pending?.let { p ->

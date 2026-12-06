@@ -160,6 +160,7 @@ private fun linkCutTxt(why: String): String = when (why) {
     "tope" -> "tope de enlaces: hace sitio a quien tiene más prisa, o sobra y lleva callado"
     "cede" -> "intento sin prisa: cede el paso a un contacto con mensajes esperando"
     "suelta" -> "lo soltó la app"
+    "identidad" -> "no probó ser de ese contacto y ese teléfono ya tiene otro enlace que sí lo probó"
     else -> why
 }
 

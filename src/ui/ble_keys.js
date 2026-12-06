@@ -28,6 +28,7 @@ export const BLE_KEY_METHODS = {
     // 3020: la build instalada (solo para el diagnóstico del otro: ver qué versión tiene cada contacto)
     var bd = (typeof window !== 'undefined' && window.NEXO_BUILD) || ''; pkt.bd = /^\d{1,6}$/.test(String(bd)) ? String(bd) : 'dev';
     pkt.bf = 1; // ronda 2753: entiende trozos binarios de archivos por Bluetooth
+    pkt.ab = 1; // esperas eternas, punto 4: entiende varios acuses en un paquete «acks» (ble_ack _ackBatchFlush)
     if (self.localDeviceName) pkt.nm = String(self.localDeviceName).substring(0, 40); // ronda 2764: nombre del teléfono (el anuncio no lo trae)
     pkt.bg = 1; // ronda 2756: archivos grandes por Wi-Fi / Wi-Fi Direct (big_file.js)
     if (self.bigFiles && self.bigFiles.l2Ok) pkt.l2 = 1; // ronda 2758: y por Bluetooth L2CAP (Android 10+)

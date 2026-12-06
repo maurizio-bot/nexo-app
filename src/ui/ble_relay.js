@@ -692,7 +692,11 @@ export class BleRelay {
       if (nx.indexOf('anon:') !== 0 && self._isContact(nx)) { self.transient.delete(nx); return; }
       // 24-11: un «anónimo» cuya dirección ya es de un contacto (se identificó sin pasar por identify) tampoco es de paso
       if (nx.indexOf('anon:') === 0) {
-        var mapped = _nid(self.ble && self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(t.deviceId)));
+        // ESPERAS ETERNAS (diag. S24 04-12 19:13/21:04/22:10: «el JS corta enlaces ? que el nativo tenía vivos», ×5/×2/×2 al VOLVER):
+        // la marca «de paso» es de la app; quién es de verdad esa dirección lo sabe el NATIVO (la prueba de vida firmada la identifica
+        // aunque la app esté dormida y no llegue a leer su kx). Con la app dormida esta vuelta no corría y al volver soltaba de golpe,
+        // «sin uso», enlaces que ya eran de contactos. Se mira primero la foto del nativo.
+        var mapped = _nid((self.ble && self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(t.deviceId))) || self._nativeOwner(t.deviceId));
         if (_isNx(mapped) && self._isContact(mapped)) {
           self.transient.delete(nx);
           // 3332: si ese contacto ya tiene otro enlace listo, esta conexión de paso sobra: se cierra (antes quedaba como repetido)
@@ -717,11 +721,20 @@ export class BleRelay {
     });
   }
 
+  // De quién es esa dirección según la foto del nativo (LinkHost): '' si para él sigue sin dueño
+  _nativeOwner(deviceId) {
+    var ble = this.ble;
+    try { return (ble && typeof ble._linkMacOwner === 'function' && ble._linkMacOwner(deviceId)) || ''; } catch (e) { return ''; }
+  }
+
   // 3072 (puente en cadena): suelta la conexión de paso con un NEXO que no contestó (dormido) para que el hueco lo use el siguiente
   // candidato; no si algo de la cola va por él o si ya hace de puente
   releaseTransient(nx, why) {
     var self = this, t = self.transient.get(nx);
     if (!t) return false;
+    // un «anónimo» que el nativo ya identificó como contacto no es de paso: es SU enlace (no se suelta por aquí)
+    var own = nx.indexOf('anon:') === 0 ? _nid(self._nativeOwner(t.deviceId)) : '';
+    if (_isNx(own) && self._isContact(own)) { self.transient.delete(nx); return false; }
     var busy = self.queue.some(function(q) { var r = self.routes.get(q.dst); return q.dst === nx || (r && r.via === nx); });
     try { var gw = self.ble && self.ble.net && self.ble.net.gw; if (gw && typeof gw.isBridge === 'function' && gw.isBridge(nx)) busy = true; } catch (e) {}
     if (busy) return false;

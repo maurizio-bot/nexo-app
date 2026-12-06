@@ -24,16 +24,20 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         fun gapMs(n: Int): Long = minOf(300_000L, 20_000L * (1L shl minOf(maxOf(n - 1, 0), 4)))
         /**
          * 3280 + escalón 3 (DECISIONES_30-11 §3, dueño 30-11): cuando todo lo pendiente ya está a salvo en el buzón de internet (lo aceptó
-         * un relé y solo falta que el otro lo baje), el calendario del dueño: cada 30 s los primeros ~5 min, luego +1, +2 … +9 min y PARA
-         * (-1). PORQUÉ: parar no pierde nada (el mensaje está en el relé) y recibir no necesita escanear; antes seguía cada 15 min y luego
+         * un relé y solo falta que el otro lo baje), el calendario del dueño: cada 30 s los primeros ~5 min, luego +1, +2 … +9 min y PARABA
+         * (-1; desde «esperas eternas», cada 5 min: CALM_TAIL_MS). PORQUÉ de entonces: parar no pierde nada (el mensaje está en el relé) y recibir no necesita escanear; antes seguía cada 15 min y luego
          * cada hora para siempre. Vuelve a empezar si cambia a quién se busca. Con prisa (ningún relé lo aceptó) sigue gapMs: ahí el
          * Bluetooth es el único camino.
          */
         fun calmGapMs(n: Int): Long = when {
             n < CALM_FAST_SCANS -> 30_000L
             n < CALM_FAST_SCANS + CALM_SLOW_SCANS -> (n - CALM_FAST_SCANS + 1) * 60_000L
-            else -> -1L
+            else -> CALM_TAIL_MS
         }
+        // Esperas eternas, punto 1 (diag. 04-12: 3 archivos al S23 esperaron 3 h; el Bluetooth solo lo encontró al abrir la app): pasada la
+        // hora ya NO se para: cada 5 min mientras siga pendiente (la app deja de pedirlo al día: NetOutbox.SEEK_TTL_MS; la bandeja, a los 7).
+        // Que el mensaje llegue manda sobre el ahorro: el otro puede volver con su app cerrada (él no busca) y sin internet.
+        const val CALM_TAIL_MS = 300_000L
         const val CALM_FAST_SCANS = 10     // escaneos cada 30 s (~5 min)
         const val CALM_SLOW_SCANS = 9      // luego separaciones de 1 … 9 min (≈ 1 h en total) y se para
         const val WAKE_MIN_MS = 15_000L     // el despertador nunca antes de 15 s
@@ -84,17 +88,17 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         if (t < nextAt) return false
         scans++
         val gap = if (urgent) gapMs(scans) else calmGapMs(scans)
-        nextAt = if (gap < 0) Long.MAX_VALUE else t + SCAN_MS + gap // escalón 3: calendario terminado → no más hasta que cambie a quién se busca
+        nextAt = t + SCAN_MS + gap
         return true
     }
 
     /**
      * 3280: el DESPERTADOR. Con el teléfono dormido del todo los repasos no corren (el reloj del proceso se para): para que el próximo
-     * escaneo ocurra hace falta una alarma. Devuelve en cuánto ponerla (ms), o -1 si no hace falta: nada que buscar, o lo pendiente ya
-     * está a salvo en el buzón de internet (entonces basta la alarma de vigilancia de cada 15 min, que también repasa la bandeja).
+     * escaneo ocurra hace falta una alarma. Devuelve en cuánto ponerla (ms), o -1 si no hace falta: nada que buscar. (Esperas eternas: antes
+     * también -1 con lo pendiente ya a salvo en el buzón de internet; dormido del todo, el escaneo calmado quedaba a la alarma de 15 min.)
      */
     @Synchronized fun wakeInMs(want: Set<String>, urgent: Boolean): Long {
-        if (want.isEmpty() || !urgent) return -1L
+        if (want.isEmpty()) return -1L // esperas eternas: también sin prisa (lo calmado): dormido del todo, sin alarma no habría escaneo
         if (sig.isEmpty()) return WAKE_MIN_MS
         return (nextAt - now()).coerceIn(WAKE_MIN_MS, WAKE_MAX_MS)
     }

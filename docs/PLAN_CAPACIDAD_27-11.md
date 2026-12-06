@@ -3,7 +3,7 @@
 > **Estado del documento (04-12):** VIGENTE · tipo: plan · prioridad 🟢 · índice: `docs/INDICE.md`
 >
 > **Avance (revisado en el código 04-12):** §0 S1 HECHO (`ble_sync.js`: 1 a 1, texto, dos sentidos; deslizar abajo = actualizar,
-> `chat_nav._chatPullRefresh`); faltan S2 archivos, S3 grupos y «lo mío que perdí yo». §1 (tope 2000) pendiente, GRANDE (domingo 06-12).
+> `chat_nav._chatPullRefresh`); faltan S2 archivos, S3 grupos y «lo mío que perdí yo». §1 HECHO 06-12 en almacenamiento y búsqueda (ver §1; faltan el tope por tamaño en Ajustes y la memoria por tramos).
 > §2–§5 y §7 sin empezar (`GMAX_AUDIO` 5, `GS_MAX_MEMBERS` 32). §6: ver marcas en la lista.
 
 Todo lo de abajo está APROBADO por el dueño («donde tú me propones la solución, se hace esa»). Orden de trabajo:
@@ -28,6 +28,19 @@ PORQUÉ: que nada se pierda y que los dos (o todos en un grupo) tengan la misma 
   viejo se borra sin avisar). Arreglo: el archivo vivo chico + «histórico» en bloques que no se reescriben; tope por TAMAÑO
   (1 GB mínimo, ajustable en Ajustes), nada se borra mientras haya espacio.
 - Búsqueda (`search_ui.js`): hoy solo en las burbujas pintadas → buscar en todo (vivo + histórico) y llevar al mensaje.
+- **Estado 06-12 (HECHO, sin APK aún):** causa raíz medida con `tests/sim/chat2000.js` (roja antes: 2000 de 2101 y 692 KB por mensaje;
+  sin el `slice(-2000)` solo, T1/T2 pasan y T3 sigue rojo con 725 KB: eran las dos mitades). `vault_messages.js`: archivo VIVO
+  (20–119 mensajes) + HISTÓRICO en bloques de 100 que se juntan de 5 en 5 (500) + índice; solo se reescribe el vivo y el bloque del
+  mensaje que cambia; orden bloques → índice → vivo (morir a medias no pierde ni repite); el formato viejo se pasa al leerlo y su
+  `.tail.json` se borra. Números (2100 msg): añadir 1 = 34 KB (antes 692 KB); cambiar uno viejo ≤ 200 KB (un bloque de 500);
+  abrir en frío lee 34 KB de 699 KB. Memoria: caché de historiales con tope de 40 000 mensajes entre chats (`vault_shared`).
+  Búsqueda: cuenta también lo no pintado («N más arriba ↑»; Intro o tocar el contador lleva al más reciente). Saltar a un
+  destacado/fijado ya no para a las 60 tandas (3600 mensajes) y pinta lo anterior de UNA vez (`render._loadOlderUntil`; al pintar
+  anteriores ya no se busca cada burbuja en todo el documento: en jsdom, 2000 anteriores pasaron de > 30 s a 3 s). Pruebas: `chat2000.js` (T1–T10) y `chat2000ui.js` (5000 en pantalla),
+  en `ci.js`; `chatlento.js` adaptado (la cola aparte pasó a ser el vivo).
+  **Falta:** (a) tope por TAMAÑO ajustable en Ajustes (hoy no se borra nada nunca); (b) memoria por tramos: el chat abierto sigue
+  entero en memoria (~40 funciones leen la lista completa) y el DOM crece al subir mucho (sin «ventana» de burbujas); (c) volver a una
+  build anterior (2882) solo ve el vivo; lo viejo sigue en los bloques y reaparece al actualizar.
 
 ## 2. Archivos grandes por internet sin relés
 - Hoy ~40 MB por relés públicos (miles de trozos, los relés limitan: 3160). Arreglo: conexión DIRECTA entre los dos teléfonos (la

@@ -69,6 +69,10 @@ import { noteUnsignedAck } from './ack_lostme.js';
 // de enlace, y espera tras una vuelta que no salió (sin evento de enlace)
 var RCPT_MAX = 300, RCPT_TRIES = 8, RCPT_TTL_MS = 6 * 3600000, RCPT_GAP_MS = 4000;
 var RCPT_WAIT_MS = [3000, 15000, 45000, 120000, 300000, 600000];
+// Diag. S24 04-12 (esperas eternas, punto 4): ~30 acuses al S23 en 1 ms, cada uno un paquete con su cabecera (~200 letras): con MTU 23
+// son cientos de escrituras seguidas y el enlace se atascaba. Los acuses de un mismo enlace que salen juntos (en ACK_BATCH_MS) van en UN
+// paquete «acks» (cada uno con su firma, como antes), a quien dice entenderlo (kx ab:1); a los demás, uno por uno como siempre.
+var ACK_BATCH_MS = 25, ACK_BATCH_CHARS = 1300;
 function _relayLimited(e) { var m = String((e && e.message) || ''); return /Rechazado por los relés/.test(m) && /rate.?limit|slow down|too many|banned|en espera/i.test(m); } // 3347; fase 1: «en espera» = ninguno de sus relés abierto
 
 export class BleAckSystem {
@@ -847,7 +851,8 @@ export class BleAckSystem {
     var out = function() {
       if (routeTo) { obj.to = String(routeTo).toLowerCase(); self._sendRouted(obj, deviceId); return Promise.resolve(true); } // queda en la cola de Jump
       if (!deviceId || !self.ble || !self.ble._sendMessageNative) return Promise.resolve(false);
-      return self.ble._sendMessageNative(deviceId, JSON.stringify(obj), null).then(function(r) { return btReady && !(r && r.sent === false); }, function() { return false; });
+      var sent = self._ackBatchOk(deviceId, target) ? self._ackBatchAdd(deviceId, obj) : self.ble._sendMessageNative(deviceId, JSON.stringify(obj), null);
+      return sent.then(function(r) { return btReady && !(r && r.sent === false); }, function() { return false; });
     };
     var c = this._contactOf(deviceId, routeTo);
     // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente se firma y se comprueba con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
@@ -855,6 +860,65 @@ export class BleAckSystem {
       ? e2eAckTag(c.publicKey, type + (obj.got === 1 ? '+got' : '') + '|' + msgId + '|' + _normId(myNx) + '|' + target).then(function(a) { if (a) obj.a = a; return out(); }, out)
       : out();
     return p.then(function(ok) { self._rcptNote(target, type, msgId, extra, ok); return ok; }, function() { self._rcptNote(target, type, msgId, extra, false); return false; });
+  }
+  // ===== Esperas eternas, punto 4: acuses juntos por Bluetooth (ver ACK_BATCH_MS) =====
+  // ab:1 en su kx = entiende el paquete «acks» (ble_receive). Se guarda (al arrancar, lo atrasado sale en ráfaga antes de otro kx).
+  markAckBatch(nexoId, on) {
+    var nx = _normId(nexoId);
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+    var set = this._abSet();
+    if (!!on === set.has(nx)) return;
+    if (on) set.add(nx); else set.delete(nx);
+    try { localStorage.setItem('nexo_ack_batch', JSON.stringify(Array.from(set).slice(-500))); } catch (e) {}
+  }
+  _abSet() {
+    if (!this._abPeers) {
+      this._abPeers = new Set();
+      try { var a = JSON.parse(localStorage.getItem('nexo_ack_batch') || '[]'); if (Array.isArray(a)) a.forEach((x) => { if (/^nx[0-9a-z]{8}$/.test(x)) this._abPeers.add(x); }); } catch (e) {}
+    }
+    return this._abPeers;
+  }
+  _ackBatchOk(deviceId, nx) {
+    return !_isLanDevice(deviceId) && !_isNetDevice(deviceId) && !!nx && this._abSet().has(nx) && (typeof window === 'undefined' || !window.NEXO_ACK_SUELTOS); // NEXO_ACK_SUELTOS: contraprueba
+  }
+  _ackBatchAdd(deviceId, obj) {
+    var self = this;
+    if (!this._abQ) this._abQ = new Map();
+    var q = this._abQ.get(deviceId);
+    if (!q) { q = { items: [], timer: null }; this._abQ.set(deviceId, q); }
+    return new Promise(function(resolve) {
+      q.items.push({ obj: obj, resolve: resolve });
+      if (!q.timer) q.timer = setTimeout(function() { q.timer = null; self._abQ.delete(deviceId); self._ackBatchFlush(deviceId, q.items); }, ACK_BATCH_MS);
+    });
+  }
+  _ackBatchFlush(deviceId, items) {
+    var self = this, ble = this.ble, groups = [], cur = null, len = 0;
+    var itemOf = function(o) { var it = { t: o.type === 'read_receipt' ? 'r' : 'a', m: o.msgId }; if (o.a) it.a = o.a; if (o.got === 1) it.g = 1; return it; };
+    items.forEach(function(e) {
+      var n = JSON.stringify(itemOf(e.obj)).length + 1;
+      if (!cur || len + n > ACK_BATCH_CHARS) { cur = []; groups.push(cur); len = 80; }
+      cur.push(e); len += n;
+    });
+    groups.forEach(function(g) {
+      var json = g.length === 1 ? JSON.stringify(g[0].obj)
+        : JSON.stringify({ v: 1, type: 'acks', from: g[0].obj.from, ts: Date.now(), l: g.map(function(e) { return itemOf(e.obj); }) });
+      if (g.length > 1) console.log('[ACUSE] ' + g.length + ' confirmaciones juntas en un paquete a ' + deviceId + ' (' + json.length + ' car.)');
+      var p = (ble && ble._sendMessageNative) ? ble._sendMessageNative(deviceId, json, null) : Promise.resolve({ sent: false });
+      p.then(function(r) { g.forEach(function(e) { e.resolve(r); }); }, function() { g.forEach(function(e) { e.resolve({ sent: false }); }); });
+    });
+  }
+  // Llegó un paquete «acks»: cada confirmación se comprueba y se aplica como si hubiera llegado sola (misma firma, mismas reglas)
+  processAckBatch(msg) {
+    if (!msg || !Array.isArray(msg.l) || typeof msg.from !== 'string') return false;
+    var self = this;
+    msg.l.slice(0, 60).forEach(function(it) {
+      if (!it || typeof it.m !== 'string' || !it.m || it.m.length > 100) return;
+      var o = { v: 1, type: it.t === 'r' ? 'read_receipt' : 'ack', msgId: it.m, from: msg.from, ts: msg.ts };
+      if (typeof it.a === 'string') o.a = it.a;
+      if (it.g === 1) o.got = 1;
+      self.processIncomingAck(JSON.stringify(o));
+    });
+    return true;
   }
   // ===== 3178 (ciudad 17-11: 41 «leído» que no volvían y grupos en ✓ con todos los miembros servidos) =====
   // Un acuse (entregado/leído) es un paquete de UN intento y el emisor no reintenta lo que ya dejó en un relé (✓) ni lo ya entregado

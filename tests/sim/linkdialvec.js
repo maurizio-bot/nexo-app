@@ -57,6 +57,7 @@ const contra = {
   sin_ceder_al_menor: run((f) => { f.fsm.dialView = ((orig) => function (now) { const v = orig.call(this, now); v.my = ''; return v; })(f.fsm.dialView); }).length,
   sin_mirar_si_esta_cerca: run((f) => { f.fsm.dialView = ((orig) => function (now) { const v = orig.call(this, now); v.contacts.forEach((c) => { c.near = true; }); return v; })(f.fsm.dialView); }).length,
   sin_llamar_ya_al_que_vuelve: run((f) => { f.dial.back.add = () => {}; }).length,
+  sin_respetar_al_dueno: (() => { CONF.SUELTA_CUALQUIERA = true; try { return run().length; } finally { delete CONF.SUELTA_CUALQUIERA; } })(),
   sin_un_enlace_por_contacto: run((f) => { f.fsm.cutReq = ((orig) => function (mac, why, now) { return why === 'repetido' ? [] : orig.call(this, mac, why, now); })(f.fsm.cutReq); }).length,
 };
 // «sin tope»: el plan siempre deja pasar y el repaso no suelta a nadie

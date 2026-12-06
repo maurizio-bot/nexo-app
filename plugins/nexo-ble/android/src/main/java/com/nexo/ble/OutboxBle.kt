@@ -118,6 +118,27 @@ class OutboxBle(
          * La confirmación (✓✓ o leído) que llegó por Bluetooth, si vale para retirar el mensaje: (quién confirma, msgId). Solo con la
          * firma de la pareja (la misma regla que la app con un contacto moderno: «type|msgId|quien confirma|yo»).
          */
+        /**
+         * Esperas eternas, punto 4: un paquete «acks» (varios acuses de un enlace juntos) como los acuses sueltos que lleva, en el mismo
+         * formato (para comprobarlos con signedReceipt, uno por uno). Vacío si no es uno.
+         */
+        fun splitAcks(json: String): List<String> {
+            if (json.length > 6000 || !json.startsWith("{") || !json.contains("\"acks\"")) return emptyList()
+            return try {
+                val o = JSONObject(json)
+                if (o.optString("type") != "acks") return emptyList()
+                val l = o.optJSONArray("l") ?: return emptyList()
+                val from = o.optString("from")
+                (0 until minOf(l.length(), 60)).mapNotNull { i ->
+                    val it = l.optJSONObject(i) ?: return@mapNotNull null
+                    val m = it.optString("m").takeIf { s -> s.isNotEmpty() && s.length <= 100 } ?: return@mapNotNull null
+                    val r = JSONObject().put("v", 1).put("type", if (it.optString("t") == "r") "read_receipt" else "ack").put("msgId", m).put("from", from)
+                    if (it.optString("a").isNotEmpty()) r.put("a", it.optString("a"))
+                    if (it.optInt("g") == 1) r.put("got", 1)
+                    r.toString()
+                }
+            } catch (e: Exception) { emptyList() }
+        }
         fun signedReceipt(json: String, me: String, keyOf: (String) -> ByteArray?): Pair<String, String>? {
             val mid = NetOutbox.receiptOf(json) ?: return null
             return try {
@@ -203,6 +224,7 @@ class OutboxBle(
         val b = bg() ?: return false
         if (b.outbox.size() == 0) return false
         signedReceipt(json, me(), keyOf)?.let { (from, mid) -> b.outboxConfirmed(from, mid, "por Bluetooth") }
+        for (one in splitAcks(json)) signedReceipt(one, me(), keyOf)?.let { (from, mid) -> b.outboxConfirmed(from, mid, "por Bluetooth") }
         val nx = linkNx[mac] ?: return false
         if (!b.outbox.hasFor(nx)) return false
         if (fresh) b.outbox.bleFresh(nx) // enlace nuevo con él: lo suyo sale ya (sin esperar el plazo del enlace anterior)
@@ -441,10 +463,12 @@ class OutboxBle(
     /** 3271: contactos con algo pendiente y SIN enlace listo: a esos hay que buscarlos y conectar (OutboxDial). */
     @Synchronized fun wanting(): Set<String> {
         val b = bg() ?: return emptySet()
-        if (b.outbox.size() == 0) return emptySet()
+        // esperas eternas, puntos 1 y 2: también a quien la app pidió buscar (seek: algo suyo en su buzón sin ✓✓) aunque la bandeja esté vacía
+        val seek = b.outbox.seekNxs(now())
+        if (b.outbox.size() == 0 && seek.isEmpty()) return emptySet()
         // 3A (auditoría S-B3/S-B4): solo cuenta un enlace COMPROBADO (la app o el reto); uno que solo dice ser él no frena la búsqueda del de verdad
         val linked = linkNx.entries.filter { link.ready(it.key) && proven[it.key] == it.value }.map { it.value }.toSet()
-        return b.outbox.nxs().filter { it !in linked }.toSet()
+        return (b.outbox.nxs() + seek).filter { it !in linked }.toSet()
     }
 
     /**
@@ -455,7 +479,7 @@ class OutboxBle(
     fun urgent(want: Set<String>): Boolean = want.isNotEmpty() && bg()?.outbox?.unsentNxs()?.any { it in want } == true
 
     /** ¿Queda algo que podría salir por Bluetooth? (para el repaso periódico) */
-    fun pending(): Boolean = (bg()?.outbox?.size() ?: 0) > 0
+    fun pending(): Boolean = bg()?.outbox?.let { it.size() > 0 || it.seekNxs(now()).isNotEmpty() } ?: false
 
     // 3A: ¿se puede escribir ya? true = sin clave de ese contacto no hay con qué comprobar (como antes); false = se mandó (o espera) el reto
     private fun challenge(mac: String, nx: String, t: Long): Boolean {

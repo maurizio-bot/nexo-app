@@ -292,6 +292,14 @@ class LinkFsm {
     this.macNx.delete(mac);
     const c = this._contact(nx); c.lostWhy = 'identidad'; c.lostAt = now;
     this.out.push({ t: 'note', nx, mac, what: 'identidad' });
+    // diag. 04-12 13:07 (esperas eternas, punto 5): con OTRO enlace de ese contacto que sí probó serlo, este sobra: se corta al momento
+    // (LinkFsm.kt idFail). CONF.ID_FAIL_SIGUE (solo contraprueba): como antes, sigue sin dueño.
+    if (!CONF.ID_FAIL_SIGUE && [...this.links.values()].some((l) => l.mac !== mac && this.macNx.get(l.mac) === nx && this._setUp(l) && l.ok && this._live(l) && (this.peers.get(l.mac) || {}).proven)) {
+      p.cutAt = now; p.lpId = ''; p.fails = 0;
+      for (const l of this.links.values()) if (l.mac === mac) { this._unsetOk(l); l.cut = true; }
+      this.out.push({ t: 'cut', mac, why: 'identidad' });
+      return;
+    }
     for (const l of this.links.values()) if (l.mac === mac && this._setUp(l)) { l.ok = true; l.okAt = now; }
   }
   _sendLp(mac, p, now) {

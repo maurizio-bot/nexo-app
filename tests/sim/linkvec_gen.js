@@ -237,6 +237,11 @@ caso('identidad: la respuesta no prueba ser del contacto (firma mala o ausente h
   [['lpIn', 'c', M2, B, true, 33000], { [B]: ['state'], ['a:' + m2]: ['links', 'idFail'] }],
   [['lpAck', M2, '00000005', 'ok', true, 33080], { [B]: ['state', 'ready', 'awake'] }],
 ]);
+caso('diag. 04-12 13:07 (esperas eternas, punto 5): un SEGUNDO enlace del contacto (MTU 23, al agregar) que no prueba ser suyo mientras el primero ya lo probó: sobra y se corta AL MOMENTO (motivo identidad); el bueno sigue listo', 'nxaaaaaaaa', listo().concat([
+  [['sync', [cli(M2, B), cli('AA:AA:AA:AA:AA:07', B, 23)], [], 2000], { [B]: ['state', 'ready', 'links'] }],
+  [['lpAck', 'AA:AA:AA:AA:AA:07', '00000002', 'mala', true, 2100], { [B]: ['state', 'ready', 'links', 'mtu'], 'a:aaaaaaaaaa07': ['state', 'links'] }],
+  [['sync', [cli(M2, B)], [], 2200], { [B]: ['state', 'ready', 'links'] }],
+]));
 caso('anónimo («Agregar», de paso): listo tras T_ANON; callado se le pregunta sin decir quién soy; si antes de T_ANON se sabe quién es, pasa directo a verificarse (nunca se avisa un «anónimo listo» que al instante deja de serlo)', 'nxaaaaaaaa', [
   [['sync', [cli('DD:DD:DD:DD:DD:04', '')], [cli('EE:EE:EE:EE:EE:05', '', 0)], 1000], { 'a:dddddddddd04': ['state', 'ready'], 'a:eeeeeeeeee05': ['state'] }],
   [['lpIn', 's', 'EE:EE:EE:EE:EE:05', C, true, 1150], { [C]: ['state', 'link'], 'a:eeeeeeeeee05': ['state', 'links'] }],
