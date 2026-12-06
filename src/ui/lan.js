@@ -191,6 +191,16 @@ export class LanLink {
     try { if (b.net && b.net.canReach(nx)) return true; } catch (e) {}
     return false;
   }
+  // ¿Hay un archivo/texto largo yendo o viniendo por ESTE enlace Wi-Fi? (2975: el latido viaja por el mismo canal y se infla por la carga)
+  _carga(nx) { var ack = this.ble && this.ble.ackSystem; try { return !!(ack && typeof ack.hasActiveTransferOn === 'function' && ack.hasActiveTransferOn('lan:' + nx)); } catch (e) { return false; } }
+  // 06-12 (hallazgo 2): la señal del Wi-Fi local que cuenta para la calidad: con carga la ida y vuelta no vale (rtt −1 = sin dato); solo
+  // «sin recibir». Única fuente para lan.js y calidad_live.js.
+  senal(nexoId) {
+    var nx = _nid(nexoId), l = this.links.get(nx);
+    if (!l || !l.up || typeof l.idle !== 'number') return null;
+    var carga = this._carga(nx);
+    return { rtt: carga ? -1 : (typeof l.rtt === 'number' ? l.rtt : -1), idle: l.idle, carga: carga };
+  }
   quality(nexoId) { var l = this.links.get(_nid(nexoId)); return l ? { rtt: l.rtt, idle: l.idle, degraded: !!l.degraded, up: !!l.up } : null; }
 
   send(nexoId, content) {
@@ -369,12 +379,23 @@ export class LanLink {
       // y el enlace se daba por malo justo cuando mejor andaba (y el archivo caía a Bluetooth, donde no cabe → ⏳ y de cero).
       // Ahora, mientras haya un archivo/texto largo yendo o viniendo por ESTE enlace Wi-Fi (con confirmaciones recientes), la ida
       // y vuelta alta no cuenta: solo «sin recibir» > 12 s. Sin transferencia, la regla de siempre (mala señal = ida y vuelta alta).
-      var ack = self.ble && self.ble.ackSystem;
-      var carga = !!(ack && typeof ack.hasActiveTransferOn === 'function' && ack.hasActiveTransferOn('lan:' + nx));
-      var bad = (p.idle > BAD_IDLE_MS) || (p.rtt > BAD_RTT_MS && !carga);
-      var good = p.rtt >= 0 && p.rtt < GOOD_RTT_MS && p.idle < BAD_IDLE_MS;
-      l.bad = bad ? (l.bad || 0) + 1 : 0;
-      l.good = good ? (l.good || 0) + 1 : 0;
+      // 06-12 (auditoría, hallazgo 2): UNA sola medida del Wi-Fi local. La señal filtrada (senal(): sin la ida y vuelta mientras hay carga)
+      // es la que alimenta calidad_live, y «degradado» sale del rango de calidad (el mismo «malo» que salta el resolvedor de caminos).
+      // Antes calidad recibía la ida y vuelta CRUDA: con un archivo en vuelo daba «malo», el resolvedor saltaba el Wi-Fi y calidad.cambiar
+      // movía lo que iba por él aunque lan.js (2975) dijera que estaba bien: dos medidores que se contradecían.
+      var sg = self.senal(nx) || { rtt: -1, idle: p.idle };
+      var cal = self.ble && self.ble.calidad, bad, good;
+      if (cal && typeof cal.malo === 'function') {
+        var malo = false;
+        try { malo = !!cal.malo(nx, 'lan'); } catch (eC) { console.warn('[RUTA-ERR] lan calidad.malo: ' + (eC && eC.message)); } // i18n-ok: registro
+        bad = malo; good = !malo;
+        l.bad = bad ? BAD_TICKS : 0; l.good = good ? GOOD_TICKS : 0;
+      } else { // sin calidad_live (pruebas aisladas): la misma señal filtrada con el anti-brincos propio
+        bad = (sg.idle > BAD_IDLE_MS) || (sg.rtt > BAD_RTT_MS);
+        good = sg.rtt >= 0 ? (sg.rtt < GOOD_RTT_MS && sg.idle < BAD_IDLE_MS) : sg.idle < BAD_IDLE_MS;
+        l.bad = bad ? (l.bad || 0) + 1 : 0;
+        l.good = good ? (l.good || 0) + 1 : 0;
+      }
       if (!l.degraded && l.bad >= BAD_TICKS) {
         l.degraded = true;
         console.log('[WIFI] Señal Wi-Fi mala con ' + nx + ' (ida y vuelta ' + p.rtt + ' ms, ' + Math.round(p.idle / 1000) + ' s sin recibir): lo nuevo por otro camino');

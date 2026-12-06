@@ -439,7 +439,9 @@ CalidadLive.prototype.tick = function(now) {
     var lan = ble.lan, conLan = {};
     if (lan && lan.links && typeof lan.quality === 'function') lan.links.forEach(function(l, nx) {
       nx = _nid(nx); var q = lan.quality(nx);
-      if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', { rtt: q.rtt, idle: q.idle }, now); }
+      // 06-12 (hallazgo 2): la señal FILTRADA de lan.js (sin la ida y vuelta inflada por un archivo en vuelo, 2975): una sola medida
+      var sg = typeof lan.senal === 'function' ? lan.senal(nx) : null;
+      if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', sg ? { rtt: sg.rtt, idle: sg.idle } : { rtt: q.rtt, idle: q.idle }, now); }
     });
     this.c.foto().forEach(function(f) {
       if (f.carril === 'lan' && !conLan[f.nx]) { self._anotar(f.nx, 'lan', { caido: true }, now); self.c.olvidar(f.nx, 'lan'); self._recalc(f.nx); }
