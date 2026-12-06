@@ -21,9 +21,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Nuevo: al deslizar hacia abajo la lista de chats aparece el pulpo de Nexbeat; estira sus tentáculos contigo y gira mientras actualiza.
-- La tecla Enter del teclado ahora hace un salto de línea; el mensaje solo se envía con el botón azul.
-- Arreglado: agregar a alguien a tu lado ya no tarda medio minuto cuando los dos se agregan a la vez.
+- Nuevo: desliza hacia abajo la lista de chats y aparece el pulpo de Nexbeat mientras actualiza.
+- Enter ahora hace salto de línea; se envía con el botón azul.
+- Fotos más ligeras y GIF del teclado como vídeo corto: llegan más rápido.
+- Recuperar tu cuenta al reinstalar es más rápido: copia protegida en tu teléfono.
+- Chats muy largos abren sin trabarse.
+- Menos esperas por Bluetooth y al agregar a alguien a tu lado.
+- Arreglado: por un puente dejaban de llegar mensajes.
 </es-419>
 <!-- /APK -->
 
