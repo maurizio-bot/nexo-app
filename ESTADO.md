@@ -24,6 +24,17 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **06-12 tarde, sesión «Nuevas tareas pendientes»: fallo del Vivo al agregar de cerca (diag. 3232) ARREGLADO DE RAÍZ.** Causa: mientras
+  dos teléfonos se agregan, uno ya tiene al otro como contacto (firma la prueba de vida `lp`) y el otro aún no (su aceptación no le llegó):
+  éste contestaba sin firma → «no probó ser él» (MALA → idFail) → enlace bueno SIN DUEÑO → LinkDial llamaba por la otra dirección (la del
+  anuncio «Agregar») → 2.º enlace MTU 23 → ble→ninguno. Los puntos (1) y (3) del diagnóstico eran efectos de esto. Arreglo: claves de
+  «agregado de cerca en curso» (solicitud mía o suya ≤ 10 min, con la llave dicha de cerca) en una lista APARTE del nativo
+  (`NexoBlePlugin.addKeys`, `setAddKeys`): SOLO firman/comprueban la `lp` (`linkSign`), no hacen contacto (ni ✓✓, ni recibir con la app
+  cerrada, ni «hay claves»). JS: `_addKeysList`/`_pushAddKeysIfChanged` (`ble_startup.js`), se dan al pedir, al llegar su kx o su
+  solicitud. Prueba `agregarmedias.js` (roja con la base: 2 MALA, SIN_ENLACE, 2 direcciones; verde: 0 MALA, LISTO, 1; contraprueba sin la
+  lista aparte → roja). Falta: apuntar el diag. 3232 en el privado; nativo de la rama ccr-22158a93 (corta el enlace sin dueño si hay otro
+  probado) es compatible. **Idiomas nuevos** (lista abajo, punto 2): son ~14 × 90 KB → con el dueño dormido, en agentes por idioma, y
+  antes cargar cada idioma aparte (hoy van TODOS en el paquete inicial: 5 × 90 KB; con 19 serían ~1,7 MB al abrir) + RTL del árabe.
 - **06-12 tarde, sesión «medir caminos y multimedia»: HECHO, solo docs.** (1) Medidos TODOS los caminos sobre la rama ccr-22158a93
   (`docs/CALIDAD_CAMINOS.md` §7–§12): Wi-Fi local 47 %, WD 45 %, puente 50 %, `net.gw` 52 %, cambio entre caminos 59 % (BT 49 %, internet 58 %).
   Lo común (§12): errores tipificados solo en BT (`deLan`/`deWd`/`SALTO_FALLA`, un paquete chico), gemelo Kotlin en 1 en todos, pruebas

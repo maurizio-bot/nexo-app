@@ -561,6 +561,24 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
 // Auditoría C1 (ronda 2777): la app nos da, por contacto, la clave con la que firmar la confirmación (✓✓) del modo
 // cerrado (ver closedReceive). La clave (base64) la deriva la app del secreto de la pareja; aquí se guarda en memoria del
 // proceso (y, desde la 3192, cifrada en el teléfono para la escucha sin la app). Se reemplaza el conjunto en cada llamada.
+// Diag. 3232: las claves de los agregados de cerca en curso (ver NexoBlePlugin.addKeys). Se reemplaza el conjunto; solo en memoria.
+internal fun NexoBlePlugin.setAddKeysImpl(call: PluginCall) {
+    try {
+        val arr = call.getArray("keys")
+        val m = HashMap<String, ByteArray>()
+        if (arr != null) for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val nx = o.getString("nx").lowercase()
+            val key = Base64.decode(o.getString("key"), Base64.NO_WRAP)
+            if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) m[nx] = key
+        }
+        NexoBlePlugin.addKeys.keys.retainAll(m.keys); NexoBlePlugin.addKeys.putAll(m)
+        // como con setAckKeys: lo que falló por identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
+        if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
+        call.resolve(JSObject().put("keys", m.size))
+    } catch (e: Exception) { call.reject("claves de agregado ilegibles") }
+}
+
 internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
     try {
         val arr = call.getArray("keys")

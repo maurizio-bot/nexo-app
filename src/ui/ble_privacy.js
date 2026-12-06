@@ -55,6 +55,7 @@ export const BLE_PRIVACY_METHODS = {
     this._kxPeers.set(nx, { deviceId: clash ? old.deviceId : deviceId, name: nm || old.name || '', pk: clash ? old.pk : (npk || old.pk || ''), b2: clash ? old.b2 : (p.b2 || old.b2 || null), ts: Date.now(), cf: (clash || old.cf) ? 1 : 0 });
     if (this._kxPeers.size > 60) this._kxPeers.delete(this._kxPeers.keys().next().value);
     if (npk && typeof this._nearKxArrived === 'function') { try { this._nearKxArrived(nx); } catch (e) {} }
+    if (npk && typeof this._pushAddKeysIfChanged === 'function') { try { this._pushAddKeysIfChanged(); } catch (e) {} } // diag. 3232: firmar ya la prueba de vida con quien me estoy agregando
     // 3012: sus códigos rotativos (de su clave): la próxima vez que el escaneo lo vea se reconoce sin conectar
     var self = this;
     // la fila «identificando…» de ESTA dirección ya sobra (si dijo quién es por otra dirección, la quita _anonResolved por código)

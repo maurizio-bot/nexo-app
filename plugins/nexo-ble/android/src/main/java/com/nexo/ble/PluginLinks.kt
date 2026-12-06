@@ -201,7 +201,9 @@ private fun NexoBlePlugin.linkConnect(a: LinkCore.Out.Connect) {
 }
 
 /** Firma de pareja con ese contacto (la del ✓✓), o null si aún no hay clave. */
-private fun linkSign(nx: String, fields: String): String? = try { ackKeys[nx]?.let { ackTag(it, fields) } } catch (e: Throwable) { null }
+// Diag. 3232: la clave del contacto o, si aún no lo es, la de un agregado de cerca en curso (NexoBlePlugin.addKeys). PORQUÉ: mientras dos
+// teléfonos se agregan, uno ya firma y el otro contestaba sin firma → «no probó ser él» → enlace sin dueño → 2.º enlace MTU 23.
+private fun linkSign(nx: String, fields: String): String? = try { (ackKeys[nx] ?: NexoBlePlugin.addKeys[nx])?.let { ackTag(it, fields) } } catch (e: Throwable) { null }
 
 /** La pregunta `lp` sale por la cola de siempre, delante de todo lo encolado (WritePacing.urgentIndex). Si ya no hay enlace con esa
  *  dirección no se encola nada (la máquina lo sabrá con las tablas). */
