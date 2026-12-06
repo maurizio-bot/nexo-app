@@ -92,7 +92,7 @@ class SinAppDialTest {
         assertEquals(-1L, dial.wakeInMs(out.wanting(), false), "sin nada que buscar no hay despertador")
     }
 
-    @Test fun loQueYaEstaEnElBuzonDeInternetSeBuscaConCalmaYSinDespertador() {
+    @Test fun loQueYaEstaEnElBuzonDeInternetSeBuscaConCalmaYNoSePara() {
         var t = 1_000_000L
         val bg = NetBg({ _, _, _, _, _, _ -> }, { })
         bg.outboxSet(listOf(NetOutbox.Item("msg_1", A, p("msg_1"), t)), "", "", mapOf(A to ridA), 900)
@@ -108,15 +108,17 @@ class SinAppDialTest {
         assertEquals(setOf(A), out.wanting(), "se le sigue buscando por Bluetooth (puede estar al lado y sin internet)")
         assertFalse(out.urgent(out.wanting()))
         val d = OutboxDial { t }
-        assertEquals(-1L, d.wakeInMs(want, false), "sin despertador propio: lo repasa la alarma de vigilancia")
+        assertEquals(OutboxDial.WAKE_MIN_MS, d.wakeInMs(want, false), "esperas eternas: también con calma lleva despertador (dormido del todo no habría escaneo)")
         assertFalse(d.scanDue(want, false)); t += OutboxDial.FIRST_MS
         assertTrue(d.scanDue(want, false))
         t += OutboxDial.SCAN_MS + 30_000L - 1; assertFalse(d.scanDue(want, false))
         t += 1; assertTrue(d.scanDue(want, false), "escalón 3: el segundo a los 30 s (calendario del dueño)")
-        assertEquals(listOf(30_000L, 30_000L, 60_000L, 120_000L, 540_000L, -1L, -1L), listOf(1, 9, 10, 11, 18, 19, 40).map { OutboxDial.calmGapMs(it) }, "30 s ~5 min, luego 1…9 min y PARA")
-        // escalón 3: tras el último escaneo del calendario no vuelve a escanear (lo pendiente está en el buzón de internet)
+        assertEquals(listOf(30_000L, 30_000L, 60_000L, 120_000L, 540_000L, 300_000L, 300_000L), listOf(1, 9, 10, 11, 18, 19, 40).map { OutboxDial.calmGapMs(it) }, "30 s ~5 min, luego 1…9 min y cada 5 min (esperas eternas: antes PARABA)")
+        // esperas eternas, punto 1 (diag. 04-12, 3 h): pasado el calendario sigue cada 5 min mientras siga pendiente
         repeat(17) { t += 600_000L; assertTrue(d.scanDue(want, false)) }
-        t += 86_400_000L; assertFalse(d.scanDue(want, false), "calendario terminado: no busca más")
+        t += OutboxDial.SCAN_MS + OutboxDial.CALM_TAIL_MS - 1; assertFalse(d.scanDue(want, false))
+        t += 1; assertTrue(d.scanDue(want, false), "pasada la hora: otro escaneo a los 5 min (antes: ninguno más)")
+        assertEquals(OutboxDial.WAKE_MAX_MS, d.wakeInMs(want, false), "con su despertador (tope 5 min)")
         assertTrue(d.scanDue(want + "nx0nuevo01", false) || run { t += OutboxDial.FIRST_MS; d.scanDue(want + "nx0nuevo01", false) }, "a alguien nuevo se le busca otra vez")
         // con prisa: el despertador apunta al próximo escaneo, entre 15 s y 5 min
         val d2 = OutboxDial { t }
@@ -125,6 +127,31 @@ class SinAppDialTest {
         repeat(6) { t += 400_000L; assertTrue(d2.scanDue(want, true)) }
         assertEquals(OutboxDial.WAKE_MAX_MS, d2.wakeInMs(want, true))
         assertEquals(-1L, d2.wakeInMs(emptySet(), true))
+    }
+
+    // esperas eternas, puntos 1 y 2 (diag. 04-12: 3 archivos al S23 en su buzón, ✓ sin ✓✓, 3 h sin buscarlo por Bluetooth): lo que la app
+    // pide buscar (seek) se busca aunque la bandeja esté vacía, con sus claves de código; enlazado, no; pasado un día, tampoco
+    @Test fun loQueLaAppPideBuscarSeBuscaAunqueLaBandejaEsteVacia() {
+        var t = System.currentTimeMillis() // (NetBg.outboxSet mira la hora de verdad)
+        val bg = NetBg({ _, _, _, _, _, _ -> }, { })
+        val ready = HashSet<String>()
+        val out = OutboxBle({ ME }, { bg }, { null }, object : OutboxBle.Link {
+            override fun ready(mac: String) = mac in ready
+            override fun send(mac: String, json: String) = false
+            override fun log(msg: String) {}
+        }) { t }
+        assertTrue(out.wanting().isEmpty()); assertFalse(out.pending())
+        bg.outbox.setSeek(listOf(A.uppercase(), "basura"), t)
+        bg.outboxSet(emptyList(), "", "", mapOf(A to ridA), 900)
+        assertEquals(setOf(A), out.wanting(), "se le busca aunque no haya nada en la bandeja")
+        assertTrue(out.pending()); assertFalse(out.urgent(out.wanting()), "con calma (lo suyo está en su buzón)")
+        assertEquals(mapOf(A to ridA), bg.outbox.ridKeys(), "y se le reconoce en el aire (su clave de códigos se guarda)")
+        ready.add("aa01"); out.seed("aa01", A)
+        assertTrue(out.wanting().isEmpty(), "con enlace listo: no se le busca")
+        ready.clear(); out.closed("aa01")
+        t += NetOutbox.SEEK_TTL_MS
+        assertTrue(out.wanting().isEmpty(), "pasado un día: ya no"); assertFalse(out.pending())
+        bg.outbox.setSeek(emptyList(), t); assertTrue(bg.outbox.ridKeys().isEmpty())
     }
 
     @Test fun loAnunciadoSaleDeLosDatosDeFabricanteSoloSiEsDeNexoYBienFormado() {

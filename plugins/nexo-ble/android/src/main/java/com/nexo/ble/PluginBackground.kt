@@ -406,6 +406,9 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     val rk: Map<String, String>? = try {
         call.data.optJSONObject("rk")?.let { o -> HashMap<String, String>().also { m -> o.keys().forEach { nx -> m[nx.lowercase()] = o.optString(nx) } } }
     } catch (e: Exception) { null }
+    // esperas eternas, puntos 1 y 2: a quién buscar aunque lo suyo ya esté en su buzón (antes de outboxSet: sus claves de código se conservan)
+    val seek = try { call.data.optJSONArray("seek")?.let { a -> (0 until a.length()).map { a.optString(it) } } } catch (e: Exception) { null }
+    if (seek != null) bg.outbox.setSeek(seek, now)
     val n = bg.outboxSet(list, call.data.optString("f"), call.data.optString("url"), rk, call.data.optLong("ep", 0L))
     // 3269: los enlaces Bluetooth listos de esos contactos (los identificó la app): por ellos también sale lo pendiente
     try {
@@ -415,7 +418,7 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     } catch (e: Exception) { }
     // E3 dormida (02-12): las conexiones de Wi-Fi local vivas también (comprobadas por la app = listas; si no, pasarán el reto)
     try { lanHub?.let { hub -> hub.peers().forEach { nx -> if (hub.isVerified(nx)) outBle().seed(OutboxLan.mac(nx), nx) else outBle().claim(OutboxLan.mac(nx), nx) } } } catch (e: Exception) { }
-    if (n > 0 && (appInBackground || closedMode)) outboxBleTick()
+    if ((n > 0 || outBle().pending()) && (appInBackground || closedMode)) outboxBleTick()
     val sent = JSArray()
     bg.outbox.ids().forEach { id -> if ((bg.outbox.get(id)?.okAt ?: 0L) > 0) sent.put(id) }
     // 3281: de los archivos, cuáles tiene con sus trozos (have) y cuáles dijo la app que tenía y no (miss: que los vuelva a dar)

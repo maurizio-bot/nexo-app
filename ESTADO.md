@@ -24,6 +24,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **06-12, agente «esperas eternas» (diag. 04-12 S24↔S23), en su worktree SIN subir:** búsqueda calmada que ya no para (JS y nativo,
+  cada 5 min mientras haya algo sin ✓✓ < 1 día; lista `seek` al nativo), «Enlace ?» y pausa nativa ya no pierden la búsqueda, el
+  repaso «de paso» no suelta enlaces de contactos (y LinkDial no corta por «suelta» un enlace con dueño), acuses juntos («acks», kx
+  `ab:1`; urgentes por rango en WritePacing), corte «identidad» del enlace duplicado. Prueba: `tests/sim/esperas.js` (+ `--antes`).
 - **06-12 (sesión «pulpo, Enter y conteo de relés»), pedidos del dueño HECHOS:** (1) deslizar abajo en la lista de chats = pulpo
   (`src/ui/pull_pulpo.js`, SVG propio con los colores del logo; `estados.js` attachPullRefresh sin host): se abre el hueco, los
   tentáculos se estiran hacia abajo con el dedo, al soltar giran en rueda y se cierra al callar los relés (0,9–1,2 s); colores originales siempre (fuera de `sol_pintor`), ojos del color del fondo (claros en modo sol); la pantalla de

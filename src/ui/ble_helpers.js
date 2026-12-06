@@ -602,7 +602,7 @@ export function _isControlPacket(content) {
   if (!content || typeof content !== 'string' || content.charAt(0) !== '{') return false;
   try {
     var obj = JSON.parse(content);
-    if (obj.type === 'ack' || obj.type === 'read_receipt' || obj.type === 'ping' || obj.type === 'pong' || obj.type === 'kx' || obj.type === 'nq' || obj.type === 'ni' || obj.type === 'rt' || obj.type === 'rk' || obj.type === 'rq' || obj.type === 'rp' ||
+    if (obj.type === 'ack' || obj.type === 'acks' || obj.type === 'read_receipt' || obj.type === 'ping' || obj.type === 'pong' || obj.type === 'kx' || obj.type === 'nq' || obj.type === 'ni' || obj.type === 'rt' || obj.type === 'rk' || obj.type === 'rq' || obj.type === 'rp' ||
         obj.type === 'wq' || obj.type === 'wa' || obj.type === 'wn' || obj.type === 'wf' || obj.type === 'wx' || obj.type === 'ws' || obj.type === 'wk' || obj.type === 'cq' ||
         obj.type === 'lq' || obj.type === 'la' || obj.type === 'ln' || obj.type === 'lx' ||
         obj.type === 'gq' || obj.type === 'ga' || obj.type === 'gn' || obj.type === 'gf' || obj.type === 'gr' || obj.type === 'vf' ||

@@ -324,6 +324,10 @@ const _BLE_CONNECTION_METHODS_BASE = {
         var e = self._scanCal.c.get(nx);
         if (age < 0 && !(e && e.why === 'llamada')) { self._calStop(nx, 'entregado'); return null; }
         var cd = typeof self.btPaused === 'function' ? self.btPaused(nx) : 0; // paso 3: pausa nativa (GATT roto): no martillar
+        // ESPERAS ETERNAS (diag. S24 04-12, punto 2: la búsqueda del S23 arrancó 34 s después): justo al perder el enlace el nativo deja
+        // al contacto unos segundos en pausa y esta vuelta se perdía entera: la siguiente era a los 30 s. Ahora la vuelta se hace al
+        // terminar la pausa (escanear no martilla el GATT: las llamadas las sigue espaciando el nativo con su memoria).
+        if (cd > 0) self._calAfterPause(nx, cd);
         return cd > 0 ? null : nx;
       });
     });
@@ -332,6 +336,21 @@ const _BLE_CONNECTION_METHODS_BASE = {
       if (want.length) self._calScanOnce(want);
       self._calArm(false);
     }).catch(function() { self._calArm(false); });
+  },
+
+  // La vuelta que tocaba durante una pausa nativa, al terminar la pausa (si el contacto sigue en el calendario, sin enlace y con falla)
+  _calAfterPause(nx, ms) {
+    var self = this;
+    if (!self._calPauseT) self._calPauseT = new Map();
+    if (self._calPauseT.has(nx)) return;
+    self._calPauseT.set(nx, setTimeout(function() {
+      self._calPauseT.delete(nx);
+      if (!self._scanCal || !self._scanCal.has(nx)) return;
+      var dev = self._resolveDeviceIdForNexoId(nx), st = dev ? self._getDeviceState(dev).state : null;
+      if (st === BLE_STATES.READY_TO_CHAT || st === BLE_STATES.NOTIFICATIONS_READY) return;
+      if ((typeof self.btPaused === 'function' ? self.btPaused(nx) : 0) > 0) return; // otra pausa: la siguiente vuelta del calendario
+      self._calScanOnce([nx]);
+    }, Math.min(ms, 60000) + 200));
   },
 
   // Una vuelta de escaneo (sirve a todos los contactos a los que les tocaba).

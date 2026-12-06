@@ -18,6 +18,10 @@ class BgInboxTest {
         assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(chat.replace("\"to\":\"\"", "\"to\":\"nx99999999\"")).kind, "de paso para otro (Jump): no")
         assertEquals(BgInbox.Kind.RECEIPT, BgInbox.classify("""{"v":1,"type":"ack","msgId":"m9","from":"nx12345678","ts":1}""").kind)
         assertEquals(BgInbox.Kind.RECEIPT, BgInbox.classify("""{"v":1,"type":"read_receipt","msgId":"m9","from":"nx12345678"}""").kind)
+        // esperas eternas, punto 4: varios acuses juntos también se guardan para la app; vacío o dirigido a otro, no
+        assertEquals(BgInbox.Kind.RECEIPT, BgInbox.classify("""{"v":1,"type":"acks","from":"nx12345678","ts":1,"l":[{"t":"a","m":"m9","a":"x"}]}""").kind)
+        assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify("""{"v":1,"type":"acks","from":"nx12345678","l":[]}""").kind)
+        assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify("""{"v":1,"type":"acks","from":"nx12345678","to":"nx87654321","l":[{"t":"a","m":"m9"}]}""").kind)
         val c0 = BgInbox.classify("""{"v":2,"t":"f","m":"f1","i":0,"n":9,"d":"x","fr":"NX12345678","tp":"image","k":"a"}""")
         assertEquals(BgInbox.Kind.NOTIFY_ONLY, c0.kind); assertEquals("image", c0.what)
         assertEquals("call", BgInbox.classify("""{"v":2,"t":"c","m":"cs1","i":0,"n":3,"d":"x","fr":"NX12345678","cl":1,"k":"a"}""").what, "oferta de llamada troceada")

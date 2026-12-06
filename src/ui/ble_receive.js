@@ -219,6 +219,7 @@ export const BLE_RECEIVE_METHODS = {
       if (p.ss && p.from) self._noteSealPeer(p.from);
       if (p.nt && p.from) self._noteNetPeer(p.from);
       if (p.from && p.bd) diagNotePeerBuild(p.from, p.bd); // 3020: su build, para el diagnóstico
+      if (self.ackSystem && /^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self.ackSystem.markAckBatch === 'function') self.ackSystem.markAckBatch(p.from, p.ab === 1); // esperas eternas, punto 4
       if (self.ackSystem) self.ackSystem.markBin(data.deviceId, !p.bf); // ronda 2753: trozos binarios (una build anterior no los entiende)
       // (3012: un kx «ligero» —lt— o contestado por el nativo con la app dormida —nk— no dice nada de lo poscuántico: no se toca)
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && !p.lt && !p.nk) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
@@ -350,7 +351,7 @@ export const BLE_RECEIVE_METHODS = {
           if (trimmedContent.charAt(0) === '{') {
             var protoCheck = JSON.parse(trimmedContent);
             if (protoCheck.type === 'chat_meta' || protoCheck.type === 'chat_chunk' || protoCheck.type === 'file_meta' ||
-                protoCheck.type === 'file_chunk' || protoCheck.type === 'file_resume' || protoCheck.type === 'ack' ||
+                protoCheck.type === 'file_chunk' || protoCheck.type === 'file_resume' || protoCheck.type === 'ack' || protoCheck.type === 'acks' ||
                 protoCheck.type === 'read_receipt' || protoCheck.type === 'ping' ||
                 protoCheck.type === 'pong' || protoCheck.type === 'block_ack') isProtocol = true;
             if (protoCheck.t === 'c' || protoCheck.t === 'f' || protoCheck.t === 'n' || protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr' || protoCheck.t === 'sd') isProtocol = true;
@@ -373,7 +374,7 @@ export const BLE_RECEIVE_METHODS = {
         try { if (content && content.charAt(0) === '{') ctrl = JSON.parse(content); } catch (e) { ctrl = null; }
 
         var isControl = !!(ctrl && (
-          ctrl.type === 'ack' || ctrl.type === 'read_receipt' || ctrl.type === 'ping' || ctrl.type === 'pong' ||
+          ctrl.type === 'ack' || ctrl.type === 'acks' || ctrl.type === 'read_receipt' || ctrl.type === 'ping' || ctrl.type === 'pong' ||
           ctrl.type === 'chat_meta' || ctrl.type === 'chat_chunk' || ctrl.type === 'block_ack' ||
           ctrl.type === 'file_meta' || ctrl.type === 'file_chunk' || ctrl.type === 'file_resume' ||
           ctrl.t === 'ba'

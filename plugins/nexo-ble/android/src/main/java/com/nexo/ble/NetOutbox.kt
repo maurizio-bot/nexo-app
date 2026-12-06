@@ -56,6 +56,8 @@ class NetOutbox {
     }
 
     companion object {
+        const val MAX_SEEK = 50               // esperas eternas: contactos a buscar (seek) como mucho
+        const val SEEK_TTL_MS = 24 * 3_600_000L // y durante un día como mucho (como el calendario de la app: _pendingAgeOf)
         const val MAX_ITEMS = 100
         // 3281: archivos
         const val MAX_CHUNKS = 26               // 1 MB en trozos de 40 KB (como OUT_FILE_MAX_BYTES de la app)
@@ -136,7 +138,7 @@ class NetOutbox {
                 val o = JSONObject(json)
                 val nx = when (o.optString("type")) {
                     "lp", "lpa" -> o.optString("fr")
-                    "kx", "ack", "read_receipt" -> o.optString("from")
+                    "kx", "ack", "read_receipt", "acks" -> o.optString("from")
                     else -> ""
                 }.trim().lowercase()
                 if (NX.matches(nx)) nx else null
@@ -167,7 +169,22 @@ class NetOutbox {
      */
     private val rid = HashMap<String, String>()
     @Volatile var ridEpochS = 900L; private set
-    @Synchronized fun ridKeys(): Map<String, String> { val nxs = items.values.map { it.nx }.toSet(); return rid.filterKeys { it in nxs } }
+    @Synchronized fun ridKeys(): Map<String, String> { val nxs = items.values.map { it.nx }.toSet() + seekNxs(); return rid.filterKeys { it in nxs } }
+
+    /**
+     * Esperas eternas, puntos 1 y 2 (diag. 04-12: 3 archivos al S23 esperaron 3 h y el Bluetooth solo lo encontró al abrir la app): lo
+     * que ya está en su buzón de internet (✓, sin ✓✓) no está en esta bandeja y el nativo no buscaba a ese contacto por Bluetooth. La
+     * app da también a QUIÉN buscar (seek: contactos con algo suyo aún sin ✓✓, hasta SEEK_TTL_MS): el nativo lo busca (OutboxBle.wanting,
+     * al ritmo calmado de OutboxDial) y, con el enlace abierto, lo entrega la app. Reemplaza a la lista anterior.
+     */
+    private val seek = HashMap<String, Long>()
+    @Synchronized fun setSeek(nxs: Collection<String>, t: Long = System.currentTimeMillis()): Boolean {
+        val next = nxs.map { it.trim().lowercase() }.filter { NX.matches(it) }.take(MAX_SEEK).associateWith { seek[it] ?: (t + SEEK_TTL_MS) }
+        val changed = next.keys != seek.keys
+        seek.clear(); seek.putAll(next)
+        return changed
+    }
+    @Synchronized fun seekNxs(t: Long = System.currentTimeMillis()): Set<String> { seek.entries.removeAll { it.value <= t }; return seek.keys.toSet() }
 
     @Synchronized fun size() = items.size
     @Synchronized fun ids(): List<String> = items.keys.toList()
@@ -196,7 +213,8 @@ class NetOutbox {
         val url = if (wakeUrl.startsWith("https://") && wakeUrl.length <= 300) wakeUrl else ""
         // 3279: las claves de los códigos (ridKeys null = no se dijo nada: se conservan las de quien sigue en la lista)
         val nxs = next.values.map { it.nx }.toSet()
-        val nextRid = (ridKeys ?: rid).filter { (nx, k) -> nx in nxs && RID_KEY.matches(k) }
+        val seekNow = seekNxs(t)
+        val nextRid = (ridKeys ?: rid).filter { (nx, k) -> (nx in nxs || nx in seekNow) && RID_KEY.matches(k) }
         val ep = if (epochS > 0) epochS else ridEpochS
         val changed = next.keys.toList() != items.keys.toList() || tok != this.myToken || url != this.wakeUrl || nextRid != ridKeys() || ep != ridEpochS
         items.clear(); items.putAll(next)

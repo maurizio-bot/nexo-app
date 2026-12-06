@@ -34,6 +34,7 @@ var OUT_P_MAX = 40000;      // NetOutbox.MAX_P
 var OUT_SOON_MS = 400;
 var OUT_FILE_MAX_BYTES = 1024 * 1024; // 3281: archivo que el nativo puede terminar de subir (26 trozos de 40 KB: NetOutbox.MAX_CHUNKS)
 var OUT_FILES_MAX = 4;                // a la vez en la bandeja (NetOutbox.MAX_FILE_ITEMS)
+var OUT_SEEK_MS = 24 * 3600000;       // esperas eternas: a quién pedir al nativo que busque (seek): algo suyo sin ✓✓ de hace menos de un día
 var OUT_PTR_RELAYS = 5;               // relés que nombra el puntero (el que recibe los abre a demanda: pocos y los más probables)
 
 // ¿Este mensaje guardado es un texto que puede ir a la bandeja? (pura: bandeja.js)
@@ -76,6 +77,7 @@ export const BLE_OUTBOX_METHODS = {
       window.addEventListener('nexo:ble:ackStatus', function(e) {
         var d = e && e.detail;
         if (d && d.msgId && (d.status === 'sent' || d.status === 'delivered' || d.status === 'read')) self._outboxDrop(d.msgId);
+        if (d && (d.status === 'delivered' || d.status === 'read') && self._outboxSeekSig) self._outboxSoon('entregado: ¿sigue habiendo a quién buscar?'); // esperas eternas
         else if (d && d.msgId && d.status === 'pending') self._outboxSoon('un mensaje quedó pendiente'); // también con la app ya oculta
       });
     } catch (e) {}
@@ -220,7 +222,7 @@ export const BLE_OUTBOX_METHODS = {
       if (!it.skip && !seen[it.id] && items.length < OUT_MAX) { seen[it.id] = 1; items.push(it); }
     };
     var work = Promise.resolve();
-    var netNx = {}, cand = {}, pubs = {};
+    var netNx = {}, cand = {}, pubs = {}, seek = {}, tNow = Date.now();
     // 3269: cualquier contacto con clave (no solo los de internet): por Bluetooth el nativo no necesita nada más; por internet solo
     // sube lo de quienes tienen secreto de pareja (los demás esperan en la bandeja)
     try { (self.getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (c && c.publicKey && !c.pendingKey && /^nx[0-9a-z]{8}$/.test(nx)) { netNx[nx] = 1; pubs[nx] = c.publicKey; } }); } catch (e) {}
@@ -236,6 +238,9 @@ export const BLE_OUTBOX_METHODS = {
           var chain = Promise.resolve(), any = false;
           (list || []).forEach(function(m) {
             var id = m && (m.msgId || m.messageId || m.id);
+            // esperas eternas, puntos 1 y 2 (diag. 04-12: 3 archivos al S23 en su buzón, ✓ sin ✓✓, 3 h; el Bluetooth solo lo encontró al
+            // abrir la app): algo mío aún sin ✓✓ de hace menos de un día (en su buzón, o que no cabe en la bandeja) → que el nativo lo busque
+            if (m && m._own === true && m.hidden !== true && (m.status === 'sent' || m.status === 'pending' || m.status === 'sending') && tNow - (Number(m.timestamp) || 0) < OUT_SEEK_MS) seek[nx] = 1;
             // 3281: un adjunto pequeño pendiente: el nativo termina de subirlo
             if (id && files < OUT_FILES_MAX && outboxFileFits(m)) {
               files++; any = true;
@@ -263,17 +268,20 @@ export const BLE_OUTBOX_METHODS = {
       var cache = self._outboxPk || (self._outboxPk = new Map());
       cache.forEach(function(v, k) { if (!seen[k]) cache.delete(k); });
       var sig = items.map(function(x) { return x.id; }).join(',');
+      var seekL = Object.keys(seek).sort(), ssig = seekL.join(',');
       // 3269: los enlaces Bluetooth LISTOS de esos contactos (ya identificados por la app): por ellos también sale lo pendiente
       var links = [], want = {};
       items.forEach(function(x) { want[x.nx] = 1; });
+      var wantLinks = Object.assign({}, want);
       try {
         if (items.length && self._macToNexoId) self._macToNexoId.forEach(function(nx, mac) {
           var st = self._getDeviceState(mac) || {};
-          if (want[_normId(nx)] && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY) && links.length < 64) links.push({ mac: mac, nx: _normId(nx) });
+          if (wantLinks[_normId(nx)] && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY) && links.length < 64) links.push({ mac: mac, nx: _normId(nx) });
         });
       } catch (e) {}
       var lsig = links.map(function(l) { return l.mac; }).sort().join(',');
-      if (sig === (self._outboxSig || '') && (!items.length || lsig === (self._outboxLinks || ''))) return items.length;
+      if (sig === (self._outboxSig || '') && (!items.length || lsig === (self._outboxLinks || '')) && ssig === (self._outboxSeekSig || '')) return items.length;
+      seekL.forEach(function(nx) { want[nx] = 1; }); // sus claves de código también: el nativo lo reconoce en el aire
       // 3279: la clave de los códigos rotativos de cada contacto con algo pendiente. El nativo busca a ese contacto escaneando y lo que
       // ve en el aire es su código de los 15 min, no su NEXO ID: con esta clave (la misma con la que la app lo reconoce, sale de su clave
       // PÚBLICA) lo reconoce él también (OutboxRid.kt). Sin ella el nativo no abría nunca el enlace en teléfonos reales (3271).
@@ -295,9 +303,10 @@ export const BLE_OUTBOX_METHODS = {
         return y;
       });
       return rkWork.then(function() {
-        return _safeNativeCall(pl, 'netOutboxSet', { items: wire, links: links, rk: rk, ep: ridEpochSeconds(), f: self.net.fcmToken || '', url: (typeof self.net.senderUrl === 'function' && self.net.senderUrl()) || '' });
+        return _safeNativeCall(pl, 'netOutboxSet', { items: wire, links: links, rk: rk, ep: ridEpochSeconds(), f: self.net.fcmToken || '', url: (typeof self.net.senderUrl === 'function' && self.net.senderUrl()) || '', seek: (typeof window !== 'undefined' && window.NEXO_SIN_SEEK) ? [] : seekL }); // NEXO_SIN_SEEK: contraprueba
       }).then(function(r) {
-        self._outboxSig = sig; self._outboxLinks = lsig;
+        self._outboxSig = sig; self._outboxLinks = lsig; self._outboxSeekSig = ssig;
+        if (seekL.length) console.log('[NET] Bandeja de salida: el teléfono busca por Bluetooth a ' + seekL.join(', ') + ' (algo suyo sin ✓✓) aunque NEXO se duerma'); // i18n-ok: registro
         self._outboxHave = new Set((r && Array.isArray(r.have)) ? r.have : []);
         var miss = (r && Array.isArray(r.miss)) ? r.miss : [];
         if (miss.length) {
