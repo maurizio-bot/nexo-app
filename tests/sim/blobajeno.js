@@ -14,7 +14,10 @@ const { NostrRelay } = require('./nostr_relay');
   const U1 = await mine.start(), UX = await foreign.start();
   const seenX = [];
   // el relé ajeno pide identificarse (NIP-42) a todo el que entra: B no debe contestar
-  foreign.wss.on('connection', (ws, req) => { ws.on('message', (m) => seenX.push(String(m))); setTimeout(() => { try { ws.send(JSON.stringify(['AUTH', 'reto-ajeno'])); } catch (e) {} }, 20); });
+  // 06-12: solo cuenta lo que llega por las conexiones abiertas DESPUÉS de subir el archivo (las de B): A usa ese relé como suyo y,
+  // desde la presencia (net_pres.js), publica su aviso al conectar; a veces llegaba después de subir y se contaba como «EVENT de B»
+  let conns = 0, firstB = Infinity;
+  foreign.wss.on('connection', (ws, req) => { const n = ++conns; ws.on('message', (m) => { if (n >= firstB) seenX.push(String(m)); }); setTimeout(() => { try { ws.send(JSON.stringify(['AUTH', 'reto-ajeno'])); } catch (e) {} }, 20); });
   global.window = { NEXO_NET_RELAYS: [U1] };
   const { NetLink } = await importSrc('net/net_link.js');
   const B = await importSrc('net/blob_mailbox.js');
@@ -34,6 +37,7 @@ const { NostrRelay } = require('./nostr_relay');
   const staged = await B.stageBlob(netA, b64);
   const ptr = staged.pointer;
   r.puntero_reles = ptr.relays;
+  firstB = conns + 1;
   const before = seenX.length;
   const got = await B.fetchBlob(netB, ptr, { log: () => {} });
   await sleep(300);
