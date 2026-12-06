@@ -121,7 +121,10 @@ export class Fenix {
   // no contesta el mío) → nunca entraba en peers y su pedazo nuevo no salía. Se le pide el kx (con rq contesta siempre), cada 20 s.
   _askKx(nx, dev) {
     this._kxAsk = this._kxAsk || {};
-    if (Date.now() - (this._kxAsk[nx] || 0) < 20000 || typeof this.ble._sendKx !== 'function' || /^(lan|net)/i.test(String(dev))) return;
+    // 06-12 (fusión): el camino elegido para lo grande suele ser internet (net:) aunque haya Bluetooth listo; el kx va por Bluetooth: se
+    // pide por el enlace Bluetooth listo con él (antes se rendía y el pedazo de ese guardián no salía nunca: fenix3 F1b).
+    if (/^(lan|net)/i.test(String(dev))) { try { dev = typeof this.ble._bleReadyFor === 'function' ? this.ble._bleReadyFor(nx) : null; } catch (e) { dev = null; } }
+    if (!dev || Date.now() - (this._kxAsk[nx] || 0) < 20000 || typeof this.ble._sendKx !== 'function') return;
     this._kxAsk[nx] = Date.now();
     this.ble._sendKx(dev, true, true);
   }
