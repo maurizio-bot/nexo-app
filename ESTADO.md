@@ -31,6 +31,9 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   sin respuesta) y «Desde que abrió la app» por clase (guardados en algún relé / enviados) (`net_publish.js` _relayResult/_resLine,
   llamado desde el OK en `net_relays.js`). (3) Enter del teclado = salto de línea, no envía (`app_setup.js`, `enterkeyhint="enter"`).
   Pruebas `conteorele.js` y `enterpulpo.js` (rojas con 821e67f, verdes; en `ci.js`).
+  APK con lo anterior: 5b724a6. Después, pulpo REDISEÑADO con visto bueno del dueño (6 tentáculos que se adelgazan, abanico al estirar,
+  estirado ~22 px = mitad de una foto de contacto): en la rama `ccr-71bb8860-8gzmyc` (b8291af, a6a18f5), falta pasarlo a NEXOCHAT;
+  **el dueño: NO subir APK hasta revisar las demás sesiones.**
 - **06-12 diag. manual S24 3229 (05-12 19:34), sesión «NEXO diagnostic log»:** 2 fallos reales arreglados, **APK 3231 VERDE** (05-12 21:26 México, e1194c5):
   (1) un NACK (el otro pide trozos) ya olvida la marca «guardado en un relé» de esos trozos: el grupo a Marcos se abortaba en bucle sin
   republicarse (`chat_stream.js` handleNack; `reenvionet.js` nack_*); (2) «vuelvo a pedir a los relés» pide a cada relé solo desde su vuelta
