@@ -1,8 +1,10 @@
 import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { isBlocked, isGroupWire } from './bloqueo.js';
+import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
 import { btFalla } from './bt_fallos.js';
+import { t } from './i18n.js';
 // Build 2836 (pedido del dueño): margen para la «red de seguridad de entrega». Si un mensaje enviado por Bluetooth no
 // se confirma «entregado» en este tiempo, se deja además en el buzón de relés (dispara el toque FCM de alta prioridad).
 var DELIVERY_SAFETY_MS = 10000;
@@ -178,6 +180,9 @@ export const BLE_SEND_METHODS = {
         if (sealTo) ready = self._pairSeal(msgId, sealTo).then(function(sl) { if (sl) { env.sl = sl; outgoing = JSON.stringify(env); } });
       }
       var send = function(out) {
+        // Fénix fase 3: ni reintentos ni la bandeja de salida llevan un mensaje al teléfono del «No fue él» (los de control sí: kx, acuses)
+        var dnR = dst ? _normId(dst) : self._destNx(deviceId);
+        if (!_isControlPacket(content) && dnR && fxRevoked(dnR, deviceId, { relayed: !!dst })) { var eR = new Error('FENIX_REVOKED'); eR.code = 'FENIX_REVOKED'; reject(eR); return; }
         if (viaLan) { self.lan.send(viaLan, out).then(resolve).catch(reject); return; }
         if (viaNet) {
           if (!self.net) { reject(new Error('Sin internet')); return; }
@@ -296,6 +301,8 @@ export const BLE_SEND_METHODS = {
         if (!uuid) { reject(new Error('deviceUUID vacio')); return; }
         // Bloqueo (dueño 24-11): a un contacto bloqueado no le sale nada mío (mensajes, llamadas, estados, foto, datos); lo de grupo sí
         if (isBlocked(uuid) && !isGroupWire(content)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }
+        // Fénix fase 3: con un «No fue él», nada mío sale hacia un enlace que no sea el teléfono de siempre (fenix_rev.js)
+        if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en ese teléfono de este contacto («No fue él»): el mensaje no sale. Habla con él en persona.')); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
         var msgId = messageId || ('msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5));
         var msgSeq = (typeof seq === 'number') ? seq : self.getNextSeq();
         // Ronda 2766: a quién va, desde el principio (dn del paquete y para quién se cifra)
