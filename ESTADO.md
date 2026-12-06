@@ -24,6 +24,16 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **06-12 tarde, sesión «paquete multimedia» (cerrada al 20 %): M1, M2 y M3 HECHOS en la rama `ccr-014422ec-n8xryj` (encima de
+  ccr-22158a93), NO en NEXOCHAT (la sube la sesión de coordinación). Commits f6d100d (M1), 8ab7807 (M2), 8cda0a7 (M3).** M1: líneas ARCH del
+  diag. v2 por archivo (ini/pct cada 10 %/para con causa/sigue/camb/fin; `src/core/ruta/etapas_archivo.js`) y «se paró en X % por …» en
+  el cuadre; prueba `etapasarchivo.js`. Visto: al pasar de BT a Wi-Fi/internet el archivo EMPIEZA DE CERO (`_restartStream`, rs:1) → M1b.
+  M2: AVIF en Kotlin (`PluginAvif.kt`, avif-coder 3.0.0) solo a quien anuncia `md` bit 1 (su WebView pinta AVIF, probado al arrancar);
+  grupo con alguien viejo, reenvío o fallo → JPEG (`src/ui/avif.js`); prueba `avif.js`. Medido: AVIF = 66–76 % del JPEG (no ½); WebP no
+  ahorra. M3: GIF del teclado → WebM en bucle (`gif_video.js`, `md` bit 2, tipo `video/webm;gifv`); 3 403 KB → 103 KB; prueba `gifvideo.js`.
+  Las 3 pruebas en `ci.js`, rojas con la base. **Pendiente:** CI despachado en la rama (run 47686701777: que compile el Kotlin con
+  avif-coder y medir la APK antes/después); prepush final; NOVEDADES al fusionar; prueba del dueño (misma foto y GIF lejos por internet
+  y cerca solo por Bluetooth).
 - **06-12 DÍA, sesión «Estatus sesiones anteriores» (cerrada al 20 %): TODO en la rama `ccr-22158a93-fd9kk9` (pusheada), AÚN NO en NEXOCHAT
   ni APK.** Hecho y fusionado ahí: presencia (b) 2 copias, (d) grupo con un sobre (`net_grp.js`, `group_sobre.js`), (e) cupo con prioridades
   (`doscopias`, `gruposobre`, `cupoprio`); chats > 2000 (`vault_messages.js` vivo + bloques; `chat2000`, `chat2000ui`); esperas eternas BT
