@@ -27,12 +27,15 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **06-12 tarde, sesión «Nuevas tareas pendientes»: fallo del Vivo al agregar de cerca (diag. 3232) ARREGLADO DE RAÍZ.** Causa: mientras
   dos teléfonos se agregan, uno ya tiene al otro como contacto (firma la prueba de vida `lp`) y el otro aún no (su aceptación no le llegó):
   éste contestaba sin firma → «no probó ser él» (MALA → idFail) → enlace bueno SIN DUEÑO → LinkDial llamaba por la otra dirección (la del
-  anuncio «Agregar») → 2.º enlace MTU 23 → ble→ninguno. Los puntos (1) y (3) del diagnóstico eran efectos de esto. Arreglo: claves de
-  «agregado de cerca en curso» (solicitud mía o suya ≤ 10 min, con la llave dicha de cerca) en una lista APARTE del nativo
-  (`NexoBlePlugin.addKeys`, `setAddKeys`): SOLO firman/comprueban la `lp` (`linkSign`), no hacen contacto (ni ✓✓, ni recibir con la app
-  cerrada, ni «hay claves»). JS: `_addKeysList`/`_pushAddKeysIfChanged` (`ble_startup.js`), se dan al pedir, al llegar su kx o su
-  solicitud. Prueba `agregarmedias.js` (roja con la base: 2 MALA, SIN_ENLACE, 2 direcciones; verde: 0 MALA, LISTO, 1; contraprueba sin la
-  lista aparte → roja). Falta: apuntar el diag. 3232 en el privado; nativo de la rama ccr-22158a93 (corta el enlace sin dueño si hay otro
+  anuncio «Agregar») → 2.º enlace MTU 23 → ble→ninguno. Los puntos (1) y (3) del diagnóstico eran efectos de esto. Arreglo en dos partes:
+  (a) claves de «agregado de cerca en curso» (solicitud mía o suya ≤ 10 min, llave dicha de cerca) en una lista APARTE del nativo
+  (`NexoBlePlugin.addKeys`, `setAddKeys`; JS `_addKeysList`/`_pushAddKeysIfChanged` en `ble_startup.js`): SOLO para CONTESTAR firmado a
+  quien ya firma (`linkSign`); mis preguntas van solo con la de contacto (`linkSignAsk`): firmar al preguntar creaba el hueco al revés
+  (reconecta S17); no hacen contacto (ni ✓✓, ni app cerrada, ni «hay claves»). (b) una pregunta que salió SIN firma y cuya respuesta
+  llega ya con clave se juzga sin clave (`LinkLp.check(askedSigned)`, `LinkHost.lpUnsigned`; gemelos `link_lp.js`/`native_mock.js`):
+  antes «no probó ser él» → el otro llamaba sin fin y se le cortaba por «repetido» (btcopias). Prueba `agregarmedias.js` (roja con la
+  base: 2 MALA, SIN_ENLACE, 2 direcciones; verde: 0 MALA, LISTO, 1; contraprueba sin (a) → roja); btcopias y reconecta S17 3/3.
+  Falta: apuntar el diag. 3232 en el privado. Entregado a la coordinadora (NO se sube a NEXOCHAT: lo integra ella). El nativo de ccr-22158a93 (corta el enlace sin dueño si hay otro
   probado) es compatible. **Idiomas nuevos** (lista abajo, punto 2): son ~14 × 90 KB → con el dueño dormido, en agentes por idioma, y
   antes cargar cada idioma aparte (hoy van TODOS en el paquete inicial: 5 × 90 KB; con 19 serían ~1,7 MB al abrir) + RTL del árabe.
 - **06-12 tarde, sesión «medir caminos y multimedia»: HECHO, solo docs.** (1) Medidos TODOS los caminos sobre la rama ccr-22158a93

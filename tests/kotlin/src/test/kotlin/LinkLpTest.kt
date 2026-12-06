@@ -37,7 +37,7 @@ class LinkLpTest {
                 "read" -> assertEquals(txt(c.opt("out")), txt(LinkLp.read(c.getString("json"))), donde)
                 "proof" -> assertEquals(c.getString("out"), LinkLp.proofOf(LinkLp.read(c.getString("json"))!!, c.getString("me"), sign(c.getString("llaves"))).name, donde)
                 "answer" -> assertEquals(c.getString("out"), LinkLp.answer(LinkLp.read(c.getString("json"))!!, c.getString("me"), c.getBoolean("awake"), c.getBoolean("keysLoaded"), sign(c.getString("llaves"))), donde)
-                "check" -> assertEquals(c.getString("out"), LinkLp.check(LinkLp.read(c.getString("json"))!!, c.getString("me"), c.getString("to"), sign(c.getString("llaves"))).name, donde)
+                "check" -> assertEquals(c.getString("out"), LinkLp.check(LinkLp.read(c.getString("json"))!!, c.getString("me"), c.getString("to"), sign = sign(c.getString("llaves"))).name, donde)
                 else -> fail("operación desconocida en los vectores: " + c.getString("op"))
             }
             n++

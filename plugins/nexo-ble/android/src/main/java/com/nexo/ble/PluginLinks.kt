@@ -202,13 +202,17 @@ private fun NexoBlePlugin.linkConnect(a: LinkCore.Out.Connect) {
 /** Firma de pareja con ese contacto (la del ✓✓), o null si aún no hay clave. */
 // Diag. 3232: la clave del contacto o, si aún no lo es, la de un agregado de cerca en curso (NexoBlePlugin.addKeys). PORQUÉ: mientras dos
 // teléfonos se agregan, uno ya firma y el otro contestaba sin firma → «no probó ser él» → enlace sin dueño → 2.º enlace MTU 23.
+// Solo para CONTESTAR (y reconocer una pregunta firmada): mis PREGUNTAS van con la clave de contacto (linkSignAsk). PORQUÉ (reconecta.js
+// S17): si quien pide agregar preguntaba firmado con la del agregado antes de que el otro tuviera la suya, el otro contestaba sin firma
+// → «no probó ser él» al revés. Contestar firmado solo a quien ya firma no crea ese hueco.
 private fun linkSign(nx: String, fields: String): String? = try { (ackKeys[nx] ?: NexoBlePlugin.addKeys[nx])?.let { ackTag(it, fields) } } catch (e: Throwable) { null }
+private fun linkSignAsk(nx: String, fields: String): String? = try { ackKeys[nx]?.let { ackTag(it, fields) } } catch (e: Throwable) { null }
 
 /** La pregunta `lp` sale por la cola de siempre, delante de todo lo encolado (WritePacing.urgentIndex). Si ya no hay enlace con esa
  *  dirección no se encola nada (la máquina lo sabrá con las tablas). */
 private fun NexoBlePlugin.linkSendLp(a: LinkCore.Out.SendLp) {
     if (!gattClients.containsKey(a.mac) && !serverConnectedDevices.containsKey(a.mac)) return
-    val json = LinkHost.lpJson(a, linkMe(), linkAwake()) { nx, f -> linkSign(nx, f) }
+    val json = LinkHost.lpJson(a, linkMe(), linkAwake()) { nx, f -> linkSignAsk(nx, f) }
     sendChunkedOrSingle(a.mac, a.mac, json, true)
 }
 

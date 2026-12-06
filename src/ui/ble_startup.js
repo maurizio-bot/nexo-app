@@ -281,6 +281,13 @@ export const bleStartup = {
     };
     (self._reqStore ? self._reqStore('nexo_req_out') : []).forEach(function(x) { put(x, false); });
     (self._reqStore ? self._reqStore('nexo_req_in') : []).forEach(function(x) { put(x, true); });
+    // recién pasado a contacto: su solicitud ya se borró, pero su clave aún no está en las del nativo (ackKeys, se dan en el siguiente
+    // repaso): se mantiene hasta entonces. PORQUÉ (btcopias.js, MTU 23): quitarla antes dejaba un hueco sin clave → «no probó ser él».
+    var pushed = '|' + (self._ackKeysPushed || '') + '|';
+    (self._addKeysLast || []).forEach(function(k) {
+      if (seen[k.nx] || !_isBLEContact(k.nx) || pushed.indexOf('|' + k.nx + ':') >= 0 || pushed.indexOf('|' + k.nx.toUpperCase() + ':') >= 0) return;
+      seen[k.nx] = 1; out.push(k);
+    });
     return out;
   },
   _pushAddKeysIfChanged() {
@@ -290,7 +297,7 @@ export const bleStartup = {
     if (sig === (self._addKeysPushed || '')) return;
     self._addKeysBusy = true;
     Promise.all(list.map(function(k) { return e2eAckKey(k.pk).then(function(key) { return key ? { nx: k.nx, key: key } : null; }, function() { return null; }); })).then(function(keys) {
-      return _safeNativeCall(pl, 'setAddKeys', { keys: keys.filter(Boolean) }).then(function() { self._addKeysPushed = sig; });
+      return _safeNativeCall(pl, 'setAddKeys', { keys: keys.filter(Boolean) }).then(function() { self._addKeysPushed = sig; self._addKeysLast = list; });
     }).catch(function() {}).then(function() { self._addKeysBusy = false; });
   },
 
