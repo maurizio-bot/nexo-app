@@ -897,6 +897,9 @@ ChatStream.prototype.handleNack = function(indices) {
   console.log('[ChatStream] handleNack: ' + indices.length + ' trozo(s)' + (indices.length ? ' [' + indices[0] + '…' + indices[indices.length - 1] + ']' : '') + (self._nackMerged ? ' (' + self._nackMerged + ' avisos juntados)' : '') + ' msgId=' + self.msgId);
   self._nackMerged = 0;
   if (self.timer) clearTimeout(self.timer);
+  // 06-12 (diag. S24 3229 19:08–19:32, grupo a Marcos): pedir un trozo DEMUESTRA que la copia del relé no le llegó; la marca «guardado»
+  // (3353) se olvida para esos trozos. Si no, cada vuelta siguiente decía «Ya guardado… no se republica» y acababa en «Abortado» sin fin.
+  try { var _ns = self.ackSystem && self.ackSystem._netStored, _nr = _ns && _ns.get(self.msgId); if (_nr) indices.forEach(function(i) { delete _nr.idx[i]; }); } catch (eNs) {}
   var promises = [];
   indices.forEach(function(idx) {
     if (idx >= 0 && idx < self.total) {

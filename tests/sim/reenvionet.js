@@ -78,6 +78,24 @@ const { importSrc } = require('./srcmod');
   h.st.ackedMask = [true, false, false, false];
   r.falta_uno_sin_guardar = h.st._netWindowStored() === false;
 
+  // (9) 06-12 (diag. S24 3229 19:08–19:32, grupo a Marcos …2876, gm…soagma): el otro PIDE los trozos (NACK) = demostró que la copia
+  // del relé no le llegó. Esa marca «guardado» es una creencia que el NACK desmiente: se olvida (como hace la sincronía desde el 02-12).
+  // Antes seguía 30 min: cada vuelta de pendientes decía «Ya guardado en un relé hace poco: no se republica» y acababa en GLOBAL TIMEOUT
+  // → «Abortado» ×4 sin volver a publicarlo nunca.
+  shared = new Map();
+  const n = make(); for (let i = 0; i < 4; i++) n.st._noteNetStored(i);
+  n.st.handleNack([0, 1, 2, 3]);
+  await new Promise((ok2) => setTimeout(ok2, 1100));
+  r.nack_reenvia = n.sends === 4;
+  r.nack_olvida_guardado = [0, 1, 2, 3].every((i) => n.st._netStoredRecently(i) === false);
+  r.nack_vuelta_nueva_republica = make().st._netWindowStored() === false;
+  // contraprueba: un NACK de 2 trozos solo olvida esos 2
+  shared = new Map();
+  const n2 = make(); for (let i = 0; i < 4; i++) n2.st._noteNetStored(i);
+  n2.st.handleNack([2, 3]);
+  await new Promise((ok2) => setTimeout(ok2, 1100));
+  r.nack_parcial_solo_esos = n2.st._netStoredRecently(0) && n2.st._netStoredRecently(1) && !n2.st._netStoredRecently(2) && !n2.st._netStoredRecently(3);
+
   const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('REENVIONET ' + JSON.stringify(r));

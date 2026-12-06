@@ -301,7 +301,7 @@ export const netRelays = {
     self._resyncAt = now;
     var n = 0;
     self.relays.forEach(function(r) { if (r.open && r.ws && r.sub) { self._subscribe(r, fromMs); n++; } });
-    if (n) console.log('[NET] Sin confirmación de ' + (why || '?') + ': vuelvo a pedir a ' + n + ' relé(s) lo de los últimos ' + Math.round((now - fromMs) / 1000) + ' s'); // i18n-ok: registro
+    if (n) console.log('[NET] Sin confirmación de ' + (why || '?') + ': vuelvo a pedir a ' + n + ' relé(s) lo reciente (desde la vuelta anterior, 2 min como mucho; el envío salió hace ' + Math.round((now - fromMs) / 1000) + ' s)'); // i18n-ok: registro
     return n;
   },
   _subscribe(r, fromMs) {
@@ -316,7 +316,13 @@ export const netRelays = {
     if (gap !== undefined && !this._cellMode()) { from = Math.max(Math.min(from, gap), Date.now() - TTL_MSG * 1000); this._unread.delete(r.url); }
     var since = Math.max(0, Math.floor(from / 1000) - this._sinceMarginS());
     // 17: resync: solo lo de desde que salió el envío (30 s de margen), no el margen largo de siempre (serían datos repetidos)
-    if (typeof fromMs === 'number' && fromMs > 0) since = Math.max(Math.floor((Date.now() - RESYNC_MAX_BACK_MS) / 1000), Math.floor(fromMs / 1000) - 30);   // como mucho 2 min (lección 3130)
+    if (typeof fromMs === 'number' && fromMs > 0) {
+      since = Math.max(Math.floor((Date.now() - RESYNC_MAX_BACK_MS) / 1000), Math.floor(fromMs / 1000) - 30);   // como mucho 2 min (lección 3130)
+      // 06-12 (diag. S24 3229: 9090 de 9616 eventos bajados ya vistos): lo que trajo la vuelta anterior a ESTE relé ya está; solo pudo
+      // perderse lo repartido en vivo después: desde esa vuelta (10 s de margen). Antes cada vuelta volvía a bajar los mismos 2,5 min.
+      if (r.resyncAtS) since = Math.max(since, r.resyncAtS - 10);
+      r.resyncAtS = Math.floor(Date.now() / 1000);
+    }
     this._send(r, ['REQ', r.sub, { kinds: [KIND], '#p': Array.from(this.inTags.keys()).concat(Array.from(this.reqTags.keys())), since: since }]);
   },
 

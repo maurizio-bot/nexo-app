@@ -21,15 +21,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Arreglado: un mensaje que el otro pedía de nuevo ya no se queda sin volver a salir.
+- Menos datos: Nexbeat ya no baja varias veces lo mismo de internet cuando espera una confirmación.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3230 (06-12-2026)
 - Arreglado: con alguien a tu lado, al reconectar por Bluetooth los mensajes ya no se van por internet.
 - Arreglado: avisos de grupo que llegaban vacíos.
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió sin saberlo, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 - Arreglado: una solicitud a alguien a tu lado ya no se pierde por una respuesta de internet.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3224 (05-12-2026)
 - Nuevo chat «Nexbeat» arriba: te enseña en un minuto a escribir, reaccionar y mandar una nota de voz, probándolo tú mismo.
