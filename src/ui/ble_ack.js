@@ -143,8 +143,16 @@ export class BleAckSystem {
   upgradeLinks(nexoId, why) {
     var self = this, nx = _normId(nexoId), ble = self.ble, now = Date.now(), moved = 0;
     if (!nx || !ble) return 0;
-    var lanOk = !!(ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx));
-    var net = ble.net, netOk = !lanOk && !!(net && typeof net.canReach === 'function' && net.canReach(nx));
+    // M11c (06-12): A DÓNDE sube lo decide elegir() (tipo archivo, con el Bluetooth en los hechos): el 1.º de su orden si no es el
+    // Bluetooth. Igual que antes (Wi-Fi > internet) salvo que no sube a un camino en MALO si hay otro bueno (tests/sim/mando.js P3).
+    var net = ble.net, lanOk, netOk;
+    if (typeof ble._rutaElegir === 'function') {
+      var dest = ble._rutaElegir(nx, 'file').e.orden[0];
+      lanOk = dest === 'lan'; netOk = dest === 'net';
+    } else {
+      lanOk = !!(ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx));
+      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && net.canReach(nx));
+    }
     if (!lanOk && !netOk) return 0;
     self._upgradedAt = self._upgradedAt || new Map();
     self.outgoingStreams.forEach(function(st, id) {
