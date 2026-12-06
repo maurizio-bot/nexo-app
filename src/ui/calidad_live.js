@@ -481,6 +481,9 @@ CalidadLive.prototype.tick = function(now) {
 // diagnóstico automático «cambio_camino» con la secuencia de ese rato (p. ej. «lan→ninguno→ble»). Los límites van en su propio carril
 // (autodiag.js CAM_*). Lo primero que se ve de un contacto (al arrancar) no cuenta como cambio.
 var CAMINO_ESPERA_MS = 45000, ALTA_GRACIA_MS = 60000;
+// Rango de cada camino en el orden de un texto (elegir(): Wi-Fi > Bluetooth > internet/puente > ninguno)
+var RANGO_CAM = { ninguno: 0, puente: 1, net: 1, ble: 2, lan: 3 };
+function soloSube(seq) { for (var i = 1; i < seq.length; i++) if ((RANGO_CAM[seq[i]] || 0) <= (RANGO_CAM[seq[i - 1]] || 0)) return false; return seq.length > 1; }
 // Cuándo se agregó (el aviso de esta sesión o, si no, `addedAt` del contacto guardado)
 CalidadLive.prototype._altaDe = function(nx) {
   var t = (this._altaAt && this._altaAt.get(nx)) || 0;
@@ -569,9 +572,11 @@ CalidadLive.prototype._vigilarCamino = function(now) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': se rehízo al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
           return;
         }
-        // 06-12 (diagnóstico v2): empezó en el primer minuto tras AGREGAR al contacto → sus caminos estaban subiendo, no cambiando
+        // 06-12 (diagnóstico v2): empezó en el primer minuto tras AGREGAR al contacto y solo SUBE (ninguno → internet → Bluetooth →
+        // Wi-Fi: cada camino que se suma) → sus caminos estaban subiendo, no cambiando. Una BAJADA (p. ej. Wi-Fi → Bluetooth: algo se cayó
+        // o se puso malo) sí se informa aunque sea en ese minuto (es un cambio de camino de verdad; tests/sim/wifioff.js W6).
         var alta = self._altaDe(nx);
-        if (alta && at - alta < ALTA_GRACIA_MS) {
+        if (alta && at - alta < ALTA_GRACIA_MS && soloSube(seq)) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': contacto recién agregado (sus caminos van subiendo, no es un cambio de camino)'); // i18n-ok: registro
           return;
         }

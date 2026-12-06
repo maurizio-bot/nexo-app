@@ -5,7 +5,7 @@
 //     · P6 error tipificado (M9b): RADIO_APAGADA cambia ya, APP_CALLA/MTU_MINIMA esperan, de un enlace anterior o viejo no cuenta
 //  I  integración: cada sitio pide la decisión a elegir() (resolvedor, _lanDegraded, upgradeLinks, canReach, envío) y ya no ordena él
 //  D  diagnóstico v2: línea CAMB del mando (de→a, causa) una vez por cambio; y «cambio_camino» no salta el primer minuto tras agregar
-//     un contacto (el resto de los cambios, sí)
+//     un contacto mientras sus caminos solo SUBEN (ninguno→net→ble); una bajada (lan→ble) en ese minuto sí, y los demás contactos, sí
 // Uso: node mando.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -162,21 +162,22 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     global.window.__nexoAutoDiag = { report: (k, i) => { reps.push(k + ' ' + i); return 'ok'; } };
     global.window.addEventListener = (t, fn) => { hs[t] = fn; };
     global.window.NEXO_CAMINO_ESPERA_MS = 5;
-    let cam = { nxnuevo001: 'ninguno', nxviejo001: 'ninguno' };
-    const bl = { net: null, lan: null, _linkView: new Map([['nxnuevo001', {}], ['nxviejo001', {}]]), _macToNexoId: new Map() };
+    let cam = { nxnuevo001: 'ninguno', nxnuevo002: 'lan', nxviejo001: 'ninguno' };
+    const bl = { net: null, lan: null, _linkView: new Map([['nxnuevo001', {}], ['nxnuevo002', {}], ['nxviejo001', {}]]), _macToNexoId: new Map() };
     const q = new CalidadLive(bl); q._timer && clearInterval(q._timer);
     q.caminoAhora = (nx) => cam[nx];
     const o2 = console.log; console.log = noop;
     try {
       const t0 = Date.now();
       q._vigilarCamino(t0);
-      if (hs['nexo:ble:contactAdded']) hs['nexo:ble:contactAdded']({ detail: { nexoId: 'nxnuevo001' } });
-      cam = { nxnuevo001: 'ble', nxviejo001: 'ble' }; q._vigilarCamino(t0 + 5000);
-      cam = { nxnuevo001: 'net', nxviejo001: 'net' }; q._vigilarCamino(t0 + 10000);
+      if (hs['nexo:ble:contactAdded']) { hs['nexo:ble:contactAdded']({ detail: { nexoId: 'nxnuevo001' } }); hs['nexo:ble:contactAdded']({ detail: { nexoId: 'nxnuevo002' } }); }
+      cam = { nxnuevo001: 'net', nxnuevo002: 'ble', nxviejo001: 'ble' }; q._vigilarCamino(t0 + 5000);
+      cam = { nxnuevo001: 'ble', nxnuevo002: 'ble', nxviejo001: 'net' }; q._vigilarCamino(t0 + 10000);
       await new Promise((res) => setTimeout(res, 60));
     } finally { console.log = o2; }
     r.D2_reportes = reps;
     ok('D2_alta_reciente_sin_diag', !reps.some((x) => /nxnuevo001/.test(x)), JSON.stringify(reps));
+    ok('D2_bajada_en_alta_si', reps.some((x) => /cambio_camino nxnuevo002 lan→ble/.test(x)), JSON.stringify(reps));
     ok('D2_contraprueba_otro_si', reps.some((x) => /cambio_camino nxviejo001 ninguno→ble→net/.test(x)), JSON.stringify(reps));
   }
 
