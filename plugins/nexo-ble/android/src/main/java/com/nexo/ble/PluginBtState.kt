@@ -24,9 +24,6 @@ import com.getcapacitor.PluginCall
 // de NexoBlePlugin (el mismo objeto y los mismos campos, que siguen en la clase); los @PluginMethod siguen declarados
 // en la clase (Capacitor los busca allí) y solo llaman a su «…Impl» de aquí.
 
-private fun NexoBlePlugin.isScanning(): Boolean {
-    return bluetoothScanner != null
-}
 // 05-12 (dueño, bt_aviso.js): «Activar Bluetooth» del aviso al buscar con el Bluetooth apagado. El diálogo del sistema
 // (ACTION_REQUEST_ENABLE) enciende el Bluetooth con un toque; necesita BLUETOOTH_CONNECT en Android 12+ (ya pedido con los permisos
 // de Bluetooth). Al encenderse, el receptor de arriba avisa onBluetoothStateChanged y la app busca sola.
@@ -59,7 +56,7 @@ internal fun NexoBlePlugin.registerBluetoothStateReceiver() {
                 BluetoothAdapter.STATE_OFF -> {
                     remLog("WARN", "BT_STATE", "Bluetooth apagado")
                     isAdvertisingActive = false
-                    stopScanInternal()
+                    ScanRunner.btOff() // M1c paso B: el único escáner se para; lo de una vez se olvida, al encender sigue lo que dure
                     cleanupAllConnections()
                     LinkHost.btOff(linkNow())
                     // 3072 (diagnóstico del Motorola 13-11 17:54): al apagarse el Bluetooth (o reiniciarse solo) el servidor GATT
@@ -75,7 +72,7 @@ internal fun NexoBlePlugin.registerBluetoothStateReceiver() {
                     remLog("INFO", "BT_STATE", "Bluetooth encendido" + if (bluetoothGattServer != null) ": rehago el servidor GATT (el de antes ya no sirve)" else "")
                     if (bluetoothGattServer != null) try { stopGattServer() } catch (e: Exception) { }
                     LinkHost.btOn(linkNow())
-                    ScanHub.shared.btOn(System.currentTimeMillis()) // M1c: tras «sin soporte» (4) se vuelve a intentar
+                    ScanRunner.btOn() // M1c: tras «sin soporte» (4) se vuelve a intentar
                     notifyListeners("onBluetoothStateChanged", JSObject()
                         .put("state", "on")
                         .put("enabled", true)

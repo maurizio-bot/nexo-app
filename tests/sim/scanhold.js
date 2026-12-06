@@ -2,8 +2,9 @@
 // el S23 en la 3048 le mandaba algo por Bluetooth a un trozo por segundo y, mientras, el S24 no buscaba a nadie: 14 contactos con
 // pendientes esperando a ser vistos; además 46 de esos 48 min la app estaba en segundo plano y el aviso los contaba).
 // Un teléfono con una transferencia que nunca acaba (llega un trozo cada segundo) y un contacto perdido:
-//  H1  la re-búsqueda se aplaza por la transferencia, pero no para siempre: pasado el tope (aquí 20 s; en el teléfono 3 min) se
-//      busca igual una vuelta, y otra tras otro tope (≥ 2 búsquedas en 70 s; antes 0);
+//  H1  la re-búsqueda se aplaza por la transferencia, pero no para siempre (≥ 2 búsquedas en 70 s; antes 0). M1c paso B (06-12): ya no
+//      la aplaza la app (5 s cada vez hasta un tope de 3 min): se pide igual y el único escáner nativo la atiende como mucho a los 60 s
+//      del último arranque (registro «Búsqueda aplazada: transferencia en curso; el nativo la arranca en N s»);
 //  H2  un hueco de 46 min entre vueltas (la app suspendida en segundo plano) no cuenta como «sin buscar»: ningún aviso de 40 min o
 //      más (antes, «48 min sin buscar»).
 // Uso: node scanhold.js <dir_build>

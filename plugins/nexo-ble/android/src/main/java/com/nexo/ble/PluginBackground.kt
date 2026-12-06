@@ -247,6 +247,7 @@ internal fun NexoBlePlugin.takeOverFromClosed() {
         orphan = null
         // paso 5: sus enlaces de cliente listos pasan a esta instancia SIN cerrarse (antes se cerraban todos al abrir la app)
         old.retired = true
+        try { ScanRunner.unlisten(old.scanSinkKey()) } catch (e: Throwable) { } // M1c paso B: los resultados del escáner, a esta instancia
         try { old.mainHandler.removeCallbacks(old.linkSyncRun); old.mainHandler.removeCallbacks(old.linkTickRun) } catch (e: Throwable) { }
         val kept = try { adoptClientLinksFrom(old) } catch (e: Throwable) { 0 }
         if (kept > 0) remLog("INFO", "LIFECYCLE", "la app se abre: $kept enlace(s) Bluetooth que abrió este teléfono siguen abiertos (no se rehacen)")
@@ -491,21 +492,15 @@ internal fun NexoBlePlugin.outboxDialStep() {
     val scanNow = now >= outScanUntil && outDial.scanDue(want, urgent)
     OutboxWake.set(ctx, outDial.wakeInMs(want, urgent)) // con el teléfono dormido del todo este repaso no corre solo: que lo despierte la alarma
     if (!scanNow) return
-    val granted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) isGranted(ctx, android.Manifest.permission.BLUETOOTH_SCAN)
-        else isGranted(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION)
-    if (!granted || bluetoothScanner != null) return // sin permiso, o ya hay un escaneo en marcha (el de la app): sus resultados valen igual
+    // M1c paso B (06-12): la bandeja ya no arranca su escaneo: lo PIDE al único escáner del proceso (si la app o la búsqueda rápida ya
+    // escanean, entra en ese; si no cabe en el cupo de Android, lo arranca el plan solo a su hora). Lo visto llega por el mismo callback
+    // de siempre (PluginScan → LinkHost.seen) y el repaso de cuando acaba lo pone a conectar.
     try {
-        val scanner = adapter.bluetoothLeScanner ?: return
-        val filters = listOf(android.bluetooth.le.ScanFilter.Builder()
-            .setManufacturerData(NexoBlePlugin.MANUFACTURER_ID, byteArrayOf(NexoBlePlugin.NEXO_MAGIC_HIGH, NexoBlePlugin.NEXO_MAGIC_LOW), byteArrayOf(0xFF.toByte(), 0xFF.toByte())).build())
-        if (!ScanHub.shared.tryStart("oculto", false, now)) return // M1c: el cupo de Android es de todo el proceso
-        scanner.startScan(filters, scanSettings(), scanCallback)
+        ScanRunner.listen(scanSinkKey(), scanSink())
+        ScanRunner.request(ctx, ScanPlan.Who.BANDEJA, OutboxDial.SCAN_MS)
         outScanUntil = now + OutboxDial.SCAN_MS
         OutboxWake.busy(ctx) // 3280: despierto lo que dura el escaneo
-        mainHandler.postDelayed({
-            try { scanner.stopScan(scanCallback) } catch (e: Throwable) { }
-            try { outboxDialStep() } catch (e: Throwable) { } // lo que se vio en este escaneo: a conectar
-        }, OutboxDial.SCAN_MS)
+        mainHandler.postDelayed({ try { outboxDialStep() } catch (e: Throwable) { } }, OutboxDial.SCAN_MS + 200) // lo que se vio en este escaneo: a conectar
     } catch (e: Throwable) { nlog()?.add("WARN", "BANDEJA", "no se pudo buscar por Bluetooth (${e.javaClass.simpleName})") }
 }
 // El enlace de cliente quedó listo (MTU y notificaciones): si lo abrió la bandeja, es de ese contacto y lo suyo sale ya

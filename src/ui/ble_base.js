@@ -161,7 +161,9 @@ export function linkStatsLines(st, nameOf) {
     if (sc) { // M1c (§5.7): escaneos de TODO el proceso; el máximo en 30 s debe ser ≤ 4 (5 si lo pidió el usuario)
       var pq = sc.porQuien && typeof sc.porQuien === 'object' ? Object.keys(sc.porQuien).map(function(k) { return k + ' ' + sc.porQuien[k]; }).join(', ') : '';
       out.push('  escaneos (todo el proceso): ' + (sc.en30 || 0) + ' en 30 s, máx ' + (sc.max30 || 0) + ' · ' + (sc.porHora || 0) + ' en la última hora' + (pq ? ' (' + pq + ')' : '') + // i18n-ok
-        (sc.negados ? ' · no arrancados por el cupo de Android ' + sc.negados + (sc.ultimoNo ? ' (último: ' + sc.ultimoNo + ')' : '') : '') + (sc.bloqueo ? ' · bloqueado: ' + sc.bloqueo : '')); // i18n-ok: texto para el desarrollador
+        // M1c paso B: «negados» = peticiones que esperaron su turno (cupo, transferencia, fallo de Android); el plan las arranca solo después
+        (sc.negados ? ' · esperaron su turno ' + sc.negados + (sc.ultimoNo ? ' (último: ' + sc.ultimoNo + ')' : '') : '') + (sc.bloqueo ? ' · bloqueado: ' + sc.bloqueo : '') + // i18n-ok
+        (sc.piden ? ' · piden ahora: ' + String(sc.piden).toLowerCase() : '') + (sc.xfer ? ' · con transferencia' : '')); // i18n-ok: texto para el desarrollador
     }
     var fk = Object.keys(fr);
     if (fk.length) out.push('  congelados ahora: ' + fk.slice(0, 8).map(function(x) { return nm(x) + ' ×' + fr[x]; }).join(', ')); // i18n-ok

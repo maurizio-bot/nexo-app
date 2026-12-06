@@ -186,7 +186,6 @@ class NexoBlePlugin : Plugin() {
     internal val mainHandler = Handler(Looper.getMainLooper())
     // Ronda 2766 (revisión): al pararse sola a los 15 s, se avisa a la app (antes seguía creyendo que buscaba y ya no
     // volvía a buscar: "Agregar" sin nadie y el botón en PARAR)
-    internal val scanTimeoutRunnable = Runnable { stopScanInternal(); notifyListeners("onScanStopped", JSObject().put("reason", "timeout")) }
     internal val keepAliveTimers = ConcurrentHashMap<String, Runnable>()
     internal val pendingMessageQueue = ConcurrentHashMap<String, MutableList<String>>()
     internal var messageReceiver: BroadcastReceiver? = null
@@ -404,6 +403,7 @@ class NexoBlePlugin : Plugin() {
         CrashLog.install(appCtx) // 3120: guardar las primeras líneas de un fallo al caer (diagnóstico)
         try { ConciertoNative.init(appCtx!!); ConciertoNative.visible(true) } catch (e: Throwable) {}
         live = this
+        ScanRunner.attach(appCtx!!); ScanRunner.listen(scanSinkKey(), scanSink()) // M1c paso B: los resultados del único escáner, también con la app oculta
         // 3335 (diag. S23 24-11 22:10 y 23:04, 3 veces: llamada sin sonido 5–10 s al arrancar, «audio suspended»): el WebView pide un toque
         // del usuario DENTRO de la página para dejar sonar el audio; contestando desde el aviso (o con la app recién reiniciada) no lo hay
         // y el audio de la llamada quedaba en pausa hasta tocar la pantalla. NEXO no reproduce nada solo salvo llamadas y lo que el usuario abre.
@@ -562,7 +562,7 @@ class NexoBlePlugin : Plugin() {
         cleanupAllConnections()
         try { unregisterServerReceivers() } catch (e: Exception) { }
         try { unregisterBluetoothStateReceiver() } catch (e: Exception) { }
-        try { stopScanInternal() } catch (e: Exception) { }
+        try { stopScanInternal(); ScanRunner.unlisten(scanSinkKey()) } catch (e: Exception) { }
         try { stopGattServer() } catch (e: Exception) { }
         isAdvertisingActive = false
         try { stopAdvertisingInternal() } catch (e: Exception) { }

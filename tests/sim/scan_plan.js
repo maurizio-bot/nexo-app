@@ -10,7 +10,7 @@ const CONF = {
   SCAN_FAIL_QUOTA_MS: 31000, SCAN_FAIL_BASE_MS: 1500, SCAN_FAIL_CAP_MS: 12000, SCAN_FAIL_OTHER_MS: 2000,
 };
 const C = CONF;
-const WHO = ['USUARIO', 'PRESENCIA', 'DESEO', 'OCULTO', 'PUENTE'];
+const WHO = ['USUARIO', 'PRESENCIA', 'DESEO', 'OCULTO', 'PUENTE', 'CALENDARIO', 'BANDEJA', 'RAPIDA']; // M1c paso B: las 3 últimas, de una vez (ScanPlan.kt)
 const VENTANA = C.SCAN_WINDOW_MS + C.SCAN_WINDOW_SLACK_MS;
 const HORA = 3600000;
 const fijo = (q) => q === 'DESEO' || q === 'OCULTO'; // peticiones que duran (mientras dure el deseo); las demás son de una vez
@@ -130,9 +130,12 @@ class ScanPlan {
     };
   }
 
+  dentro(quien) { return this.enMarcha && this.sirve.has(quien); } // M1c paso B (ScanPlan.kt)
+
   // ── por dentro ──
   _dur(quien, durMs) {
-    const def = quien === 'USUARIO' ? C.SCAN_USER_MS : quien === 'PRESENCIA' ? C.SCAN_PRESENCE_MS : quien === 'DESEO' ? C.SCAN_WANT_MS : quien === 'OCULTO' ? C.SCAN_HIDDEN_MS : C.SCAN_JUMP_MS;
+    const def = quien === 'USUARIO' ? C.SCAN_USER_MS : quien === 'PRESENCIA' || quien === 'CALENDARIO' ? C.SCAN_PRESENCE_MS : quien === 'DESEO' || quien === 'RAPIDA' ? C.SCAN_WANT_MS
+      : quien === 'OCULTO' || quien === 'BANDEJA' ? C.SCAN_HIDDEN_MS : C.SCAN_JUMP_MS;
     return !(durMs > 0) ? def : Math.min(durMs, C.SCAN_MAX_MS);
   }
   _hasta() { let h = 0; for (const v of this.sirve.values()) if (v > h) h = v; return h; }

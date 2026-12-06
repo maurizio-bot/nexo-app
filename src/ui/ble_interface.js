@@ -148,28 +148,11 @@ export class BLEInterface {
     // existe: la prueba de vida de cada enlace la hace el nativo (LinkFsm + LinkLp) y la app la lee en ble_link_view.js.
     // Lo que queda es «la última vez que la app oyó algo por cada enlace» (para el tope de enlaces y el desempate de repetidos).
     this._heardAt = new MacMap(); // última vez que la app recibió algo por cada camino (la usa ble_ack.hasActiveTransfer; la vida del enlace es del nativo)
-    // Ronda 2814 (#87): throttle del auto-escaneo (NO el del usuario). Android deja de dar resultados con >5 escaneos
-    // en 30 s; con un enlace flojo que se corta y reconecta en bucle se lanzaban escaneos en ráfaga y lo saturaban
-    // (scan lento). Mínimo 8 s entre auto-escaneos → como mucho ~4 en 30 s.
-    this._autoScanMinMs = 8000;
-    this._lastAutoScanAt = 0;
-    // Build 2838 (pedido del dueño: «escaneo rápido y robusto en todas las situaciones… y un concierto con miles de
-    // NEXO»). Compuerta GLOBAL de arranques de escaneo (no solo el auto): Android deja de dar resultados con >5
-    // startScan/30 s (AOSP NUM_SCAN_DURATIONS_KEPT=5, EXCESSIVE_SCANNING_PERIOD_MS=30000) y a veces NI avisa (Nordic
-    // Scanner-Compat #18). La defensa primaria es NO llegar al límite: se cuentan TODOS los arranques (usuario + auto +
-    // reconexión) en una ventana deslizante y se difiere el que pasaría de _scanWindowMax (uno por debajo de 5, de margen).
-    this._scanStartTimes = [];
-    this._scanWindowMs = 30000;
-    this._scanWindowMax = 4;
-    // Build 2959: CUPO RESERVADO. El bucle de FONDO (reconexión/presencia) se detiene un hueco antes del límite del
-    // usuario, para que SIEMPRE quede al menos un arranque libre en la ventana de Android. Así, al abrir «Agregar», el
-    // escaneo del usuario nunca se difiere («Buscando en un momento…») por culpa del fondo. El usuario usa _scanWindowMax.
-    this._bgScanWindowMax = 3;
-    this._scanBlockedUntil = 0;   // tras un onScanFailed de throttle, no reintentar hasta aquí
-    this._scanFailBackoff = 0;    // backoff exponencial acotado para errores recuperables (3/5)
-    this._scanDeferTimer = null;
+    // M1c paso B (06-12): aquí estaban el freno de 8 s del auto-escaneo, la ventana de 5/30 s de la app con su cupo reservado y el
+    // reintento tras onScanFailed (Build 2814/2838/2959). Ahora lo decide todo el único escáner del proceso (nativo: ScanRunner + ScanPlan,
+    // que cuenta TODOS los arranques, también los del nativo). Queda solo lo que pinta la pantalla.
     this._userDeferTimer = null;
-    this._userScanWanted = 0;     // el usuario pidió buscar hace poco → la recuperación reintenta
+    this._userScanWanted = 0;     // el usuario pidió buscar hace poco (la barra «no se ve a nadie» al acabar)
     this._scanUnsupported = false; // error 4: este equipo no puede escanear como se pidió
     this._supervisorTimer = null;
     this._supervisorIntervalMs = 6000;

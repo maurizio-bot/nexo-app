@@ -477,8 +477,8 @@ function _pullOnReady(nx) {
 // (4) vuelve a dibujar la lista. Ligero: nada se manda dos veces y los mensajes ya entregados no se repiten.
 export function refreshAll() {
   var bi = window.bleInterface, o = {}, n = requestStatuses(o), net = bi && bi.net, r = null;
-  // los que no tienen camino: UNA vuelta de escaneo (filtrada; la ventana 5/30 s de Android la sigue protegiendo)
-  if (o.later) try { if (bi && typeof bi._autoScanForKnownContacts === 'function' && !bi.isScanning) { bi._lastAutoScanAt = 0; bi._autoScanForKnownContacts({ filtered: true }); } } catch (e) {}
+  // los que no tienen camino: UNA vuelta de escaneo (filtrada; el cupo de Android lo cuenta el único escáner nativo)
+  if (o.later) try { if (bi && typeof bi._autoScanForKnownContacts === 'function' && !bi.isScanning) { bi._autoScanForKnownContacts({ filtered: true, who: 'calendario' }); } } catch (e) {}
   try { if (bi && typeof bi._flushAllPendingMessages === 'function') bi._flushAllPendingMessages(); } catch (e) {}
   try { if (net && typeof net.refresh === 'function') r = net.refresh('deslizar para actualizar'); } catch (e) {}
   try { if (bi && typeof bi.renderContactsList === 'function') bi.renderContactsList(); } catch (e) {}

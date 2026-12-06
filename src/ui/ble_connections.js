@@ -22,7 +22,6 @@ if (typeof window !== 'undefined') window.addEventListener('nexo:ble:locationOff
 });
 
 // 3099: con una transferencia en curso la re-búsqueda de contactos perdidos se aplaza, pero como mucho esto seguido: luego una vuelta
-var SCAN_HOLD_MAX_MS = 180000;
 // Escalón 3: margen normal del ✓✓ del otro teléfono antes de dar un envío por fallido y buscarlo por Bluetooth
 var SCAN_ACK_WAIT_MS = 20000;
 var LOOK_GAP_MS = 180000;     // dueño 01-12: la mirada al abrir, como mucho una cada 3 min
@@ -356,27 +355,13 @@ const _BLE_CONNECTION_METHODS_BASE = {
   // Una vuelta de escaneo (sirve a todos los contactos a los que les tocaba).
   _calScanOnce(list) {
     var self = this;
-    // v6.1.13 / 3099: escanear comparte la radio; con una transferencia en curso se aplaza 5 s, como mucho SCAN_HOLD_MAX_MS seguidos
-    if (self._transferActive(true)) {
-      var nowP = Date.now();
-      var holdMax = (typeof window !== 'undefined' && window.NEXO_SCAN_HOLD_MAX_MS) || SCAN_HOLD_MAX_MS;
-      if (!self._scanHeldSince || nowP - (self._scanHeldLastAt || 0) > 120000) { self._scanHeldSince = nowP; self._scanHeldSaid = false; }
-      self._scanHeldLastAt = nowP;
-      var held = nowP - self._scanHeldSince;
-      if (held < holdMax) {
-        console.log('[BLEInterface] Búsqueda aplazada: transferencia en curso'); // i18n-ok: registro para el diagnóstico
-        if (self._calHoldTimer) clearTimeout(self._calHoldTimer);
-        self._calHoldTimer = setTimeout(function() { self._calHoldTimer = null; self._calScanOnce(list); }, 5000);
-        return;
-      }
-      if (!self._scanHeldSaid) { self._scanHeldSaid = true; _safeDispatchEvent('nexo:diag:symptom', { kind: 'busqueda_frenada', info: Math.round(held / 60000) + ' min sin buscar a ' + list.length + ' contacto(s): transferencia en curso; se busca igual' }); }
-      self._scanHeldSince = nowP;
-    } else { self._scanHeldSince = 0; self._scanHeldSaid = false; self._scanHeldLastAt = 0; }
-    if (self._cameraBlePaused || self.isScanning) return;
+    // v6.1.13 / 3099 → M1c paso B (06-12): con una transferencia en curso ya no se aplaza aquí (5 s cada vez, hasta 3 min seguidos sin
+    // buscar): se pide igual diciendo que hay transferencia y el único escáner (ScanPlan) la atiende como mucho a los 60 s del último
+    // arranque. Que el mensaje llegue manda: lo pendiente de los demás no espera 3 min.
+    if (self._cameraBlePaused) return;
     self._reconnectScanAttempts = (self._reconnectScanAttempts || 0) + 1;
     console.log('[BLEInterface] Búsqueda por calendario de', list, '·', self._scanCal ? self._scanCal.describe() : ''); // i18n-ok: registro para el diagnóstico
-    self._lastAutoScanAt = 0; // el calendario ya espacia las vueltas; la ventana 5/30 s sigue protegiendo
-    self._autoScanForKnownContacts({ filtered: true });
+    self._autoScanForKnownContacts({ filtered: true, who: 'calendario' });
   },
 
   // Reinicio por los motivos del dueño: abrir su chat, cambio de red (tope 1/5 min), Bluetooth encendido otra vez.
@@ -437,16 +422,19 @@ const _BLE_CONNECTION_METHODS_BASE = {
     if (now - (self._lookAt || 0) < gap) return;
     self._lookAt = now;
     console.log('[BLEInterface] Mirada (' + why + '): quién está cerca, sin conectar'); // i18n-ok: registro para el diagnóstico
-    self._lastAutoScanAt = 0;
-    self._autoScanForKnownContacts({ filtered: true });
+    self._autoScanForKnownContacts({ filtered: true, who: 'presencia' });
   },
 
+  // Empieza una transferencia por Bluetooth: lo automático de la app deja de escanear y el único escáner sabe que hay transferencia
+  // (M1c paso B: lo que se pida mientras dure, como mucho un escaneo cada 60 s; «Buscar» del usuario no espera).
   _stopAutoScan() {
     var self = this;
-    if (!self.isScanning || !self._autoScanActive || !self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'stopScan')) return;
-    self._autoScanActive = false;
-    console.log('[BLEInterface] Escaneo automático detenido: transferencia en curso');
-    _safeNativeCall(self.nativePlugin, 'stopScan', {}).then(function() { self.isScanning = false; self.updateScanButton(); }).catch(function() { self.isScanning = false; });
+    if (!self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'stopScan')) return;
+    var now = Date.now();
+    if (now - (self._xferToldAt || 0) < 10000) return; // ya lo sabe (caduca a los 30 s en el nativo)
+    self._xferToldAt = now;
+    console.log('[BLEInterface] Transferencia en curso: el escaneo automático se para y el siguiente espera su turno'); // i18n-ok: registro
+    _safeNativeCall(self.nativePlugin, 'stopScan', { who: 'calendario,presencia', xfer: true }).catch(function() {});
   },
 
   // 3016 (diagnóstico del dueño 12-11): con radioOnly, una transferencia que va POR INTERNET (net:) no cuenta: no usa la
@@ -539,7 +527,6 @@ const _BLE_CONNECTION_METHODS_BASE = {
     self._btOffUntil = 0; self._btOffLogged = false;
     if (!wasOff && !self._btScanWanted) return; // con una búsqueda esperando (bt_aviso.js) se sigue aunque no constara «apagado»
     console.log('[BLEInterface] Bluetooth encendido otra vez: busco y reintento lo pendiente'); // i18n-ok: registro para el diagnóstico
-    self._lastAutoScanAt = 0;
     // el nativo rehace el servidor GATT y el anuncio al encenderse (Kotlin 3072): un momento antes de buscar
     setTimeout(function() {
       // escalón 3: con el Bluetooth apagado lo pendiente ya FALLÓ por Bluetooth: su calendario arranca ya (sin esperar el margen del ✓✓)

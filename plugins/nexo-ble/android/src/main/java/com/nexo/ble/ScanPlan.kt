@@ -41,7 +41,16 @@ package com.nexo.ble
  * La hora (`now`) es la del reloj de pared en ms; si salta hacia atrás, el plan corre sus horas guardadas lo mismo.
  */
 class ScanPlan(private val azar: () -> Double = { Math.random() }) {
-    enum class Who { USUARIO, PRESENCIA, DESEO, OCULTO, PUENTE }
+    /**
+     * M1c paso B (06-12): CALENDARIO, BANDEJA y RAPIDA son peticiones de UNA vez (como PRESENCIA): el CUÁNDO lo decide el calendario
+     * del dueño (DECISIONES_30-11 §3: `scan_cal.js` con la app a la vista, `OutboxDial.scanDue` con la app oculta o cerrada), que
+     * sustituyó al Full Jitter de DESEO y al hueco de OCULTO del plan de 28-11; aquí se decide todo lo demás (cupo de todo el proceso,
+     * compartir el escaneo en marcha, ritmo con transferencia, recuperación de fallos). DESEO y OCULTO siguen (vectores) sin uso.
+     *  - CALENDARIO: una vuelta del calendario de un contacto en falla (app a la vista), 6 s.
+     *  - BANDEJA: un escaneo de la bandeja de salida con la app oculta o cerrada (PluginBackground / BleSinApp), 4 s.
+     *  - RAPIDA: la búsqueda rápida de la dirección de un NEXO ID para conectar (PluginRx), 5 s.
+     */
+    enum class Who { USUARIO, PRESENCIA, DESEO, OCULTO, PUENTE, CALENDARIO, BANDEJA, RAPIDA }
 
     sealed class Action {
         /** Arrancar un escaneo: con el filtro de fabricante NEXO o abierto, y cuánto debe durar si nadie más lo alarga. */
@@ -215,12 +224,16 @@ class ScanPlan(private val azar: () -> Double = { Math.random() }) {
         )
     }
 
+    /** M1c paso B: ¿está quien pide dentro del escaneo en marcha? (para contestarle a la app si ya busca o espera su turno). */
+    @Synchronized fun dentro(quien: Who): Boolean = enMarcha && quien in sirve
+
     // ── por dentro ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
     private fun dur(quien: Who, durMs: Long): Long {
         val def = when (quien) {
             Who.USUARIO -> LinkConf.SCAN_USER_MS; Who.PRESENCIA -> LinkConf.SCAN_PRESENCE_MS; Who.DESEO -> LinkConf.SCAN_WANT_MS
             Who.OCULTO -> LinkConf.SCAN_HIDDEN_MS; Who.PUENTE -> LinkConf.SCAN_JUMP_MS
+            Who.CALENDARIO -> LinkConf.SCAN_PRESENCE_MS; Who.BANDEJA -> LinkConf.SCAN_HIDDEN_MS; Who.RAPIDA -> LinkConf.SCAN_WANT_MS
         }
         return if (durMs <= 0) def else minOf(durMs, LinkConf.SCAN_MAX_MS)
     }

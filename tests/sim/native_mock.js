@@ -1155,9 +1155,19 @@ class NativePhone {
     const gap = urgent ? Math.min(300000, 20000 * Math.pow(2, Math.min(Math.max(n - 1, 0), 4)))
       : n < 10 ? 30000 : n < 19 ? (n - 9) * 60000 : (this.opts.kotlinCalmStops ? -1 : 300000);
     d.nextAt = gap < 0 ? Infinity : now + Math.round((4000 + gap) * k);
+    // M1c paso B (Kotlin PluginBackground.outboxDialStep → ScanRunner): la bandeja PIDE su escaneo al único escáner del proceso; lo que se
+    // vea se mira cuando de verdad escanee (si entra en uno en marcha, ya; si espera el cupo, cuando el plan lo arranque)
+    this._outboxPendD = d;
+    this._scanApply(this._hub().request('BANDEJA', 4000, now));
+    if (this._hub().dentro('BANDEJA') && !this._outboxSweepT) this._outboxScanStarted();
+  }
+  _outboxScanStarted() {
+    const d = this._outboxPendD; if (!d) return;
+    this._outboxPendD = null;
     this.stats.outboxScans = (this.stats.outboxScans || 0) + 1;
     // escaneo filtrado de 4 s (solo anuncios de NEXO: lo que Android entrega con la pantalla apagada) y a conectar con quien se vio
-    setTimeout(() => {
+    this._outboxSweepT = setTimeout(() => {
+      this._outboxSweepT = null;
       if (this.btOff || this.offline || !(this.appActive === false || this.jsFrozen || this.closedMode)) return;
       const w = this._outboxWanting();
       this.radio.phones.forEach((p) => {
@@ -1221,11 +1231,125 @@ class NativePhone {
     else if (info.kind === 'NOTIFY_ONLY') notify(NativePhone.whatText(info.what));
   }
 
+  // ---- M1c paso B: el único escáner del proceso (Kotlin ScanRunner + ScanHub + ScanPlan; gemelo tests/sim/scan_hub.js) ----
+  _hub() { if (!this.scanHub) { const { ScanHub } = require('./scan_hub.js'); this.scanHub = new ScanHub(); } return this.scanHub; }
+  _scanApply(acts) {
+    for (const x of acts || []) {
+      if (x.t === 'start') { this._scanAndroidStart(x.filtrado, x.durMs); return; }
+      if (x.t === 'stop') this._scanAndroidStop();
+      if (x.t === 'extend') this.scanningUntil = x.hasta;
+      if (x.t === 'wake') { clearTimeout(this._scanWakeT); this._scanWakeT = setTimeout(() => { this._scanWakeT = null; this._scanApply(this._hub().tick(Date.now())); }, Math.max(0, x.at - Date.now())); if (this._scanWakeT.unref) this._scanWakeT.unref(); }
+    }
+    if (!(acts || []).some((x) => x.t === 'wake')) { clearTimeout(this._scanWakeT); this._scanWakeT = null; }
+    this._scanEntered();
+    this._scanAppTicks();
+  }
+  // Cada vez que un pedido de la app ENTRA en un escaneo (al arrancar uno o sumándose al que ya hay) queda en calls como 'startScan': es
+  // «la búsqueda que pidió la app empieza», lo que las pruebas cuentan (antes cada llamada de la app era un arranque). Los arranques
+  // reales de Android, en stats.scans / scanStarts.
+  _scanEntered() {
+    const h = this._hub(), now = new Set(['USUARIO', 'PRESENCIA', 'CALENDARIO', 'PUENTE'].filter((q) => h.dentro(q)));
+    const was = this._scanIn || new Set();
+    now.forEach((q) => { if (!was.has(q)) this.calls.push({ name: 'startScan', args: { who: q.toLowerCase(), filtered: true, joined: this._scanJoin !== true } }); });
+    this._scanIn = now; this._scanJoin = false;
+  }
+  // ¿Está dentro del escaneo alguien de la app? (con la app solo de la bandeja, el simulador no le pasa los avisos a la app, como antes)
+  _scanForApp() { const h = this._hub(); return ['USUARIO', 'PRESENCIA', 'CALENDARIO', 'PUENTE'].some((q) => h.dentro(q)); }
+  _scanAndroidStop() {
+    const was = this.scanningUntil > 0;
+    this.scanningUntil = 0; this.scanned.clear(); clearInterval(this._scanTick); this._scanTick = null; this._scanTickFn = null;
+    if (was && !this.destroyed) { this.emit('onScanState', { on: false, piden: [] }); this.emit('onScanStopped', { reason: 'plan' }); }
+  }
+  _scanAndroidStart(filtered, durMs) {
+    const self = this, hub = this._hub(), quien = hub.foto(Date.now()).ultimoQuien.toLowerCase(), forApp = this._scanForApp();
+    const a = { filtered: !!filtered, durationMs: durMs, who: quien };
+    this._scanIn = new Set(); this._scanJoin = true; // un arranque nuevo: quien esté dentro, entra ahora (_scanEntered)
+    if (hub.dentro('BANDEJA')) this._outboxScanStarted();
+    if (self.btOff) { this._scanApply(hub.btOff(Date.now())); return; }
+    (function () {
+        self.scanned.clear(); // Kotlin startScan: scannedDevices.clear()
+        // Android 8.1+: con la pantalla apagada un escaneo sin filtro no entrega resultados
+        // Android: más de 5 startScan en 30 s => el sistema no entrega resultados (sin error). Cuenta TODOS los arranques del proceso.
+        const now = Date.now();
+        self.scanStarts = (self.scanStarts || []).filter((t) => now - t < 30000);
+        self.scanStarts.push(now);
+        self.stats.scans = (self.stats.scans || 0) + 1;
+        self.stats.scanMax30 = Math.max(self.stats.scanMax30 || 0, self.scanStarts.length);
+        self._scanTickFn = null;
+        if (self.appActive === false && !(a && a.filtered)) { self.stats.screenOffScans = (self.stats.screenOffScans || 0) + 1; return; }
+        // Build 2838 (prueba de concierto/VOPR): inyección de fallo — un código de onScanFailed en cola (3/5/6…). No
+        // entrega resultados; la app debe recuperarse con backoff. Opt-in (solo si el test llena scanFailQueue).
+        if (self.scanFailQueue && self.scanFailQueue.length) {
+          const code = self.scanFailQueue.shift();
+          self.stats.scanFails = (self.stats.scanFails || 0) + 1;
+          setTimeout(() => { self.scanningUntil = 0; self._scanTickFn = null; self.emit('onScanFailed', { errorCode: code }); self._scanApply(self._hub().failed(code, Date.now())); }, 20); // Kotlin ScanRunner.cb.onScanFailed
+          return;
+        }
+        if (self.opts.scanThrottle && self.scanStarts.length > 5) {
+          self.stats.throttledScans = (self.stats.throttledScans || 0) + 1;
+          // Algunos Android SÍ avisan del throttle con onScanFailed(6); otros NO (silencioso, Nordic #18). Opt-in.
+          if (self.opts.scanFailOnThrottle) setTimeout(() => { self.scanningUntil = 0; self.emit('onScanFailed', { errorCode: 6 }); self._scanApply(self._hub().failed(6, Date.now())); }, 20);
+          return;
+        }
+        // Como Android (NexoBlePlugin.onScanResult, SCAN_DEBOUNCE_MS = 1 s): mientras dura el escaneo, el mismo
+        // teléfono se vuelve a avisar cada segundo con lo que anuncie entonces (p.ej. pasa de código rotativo a NEXO ID)
+        // 23-11 (multitud, ScanBook.kt): con opts.scanBatch los avisos del escaneo llegan como en una multitud real, juntos en una
+        // tanda (onDevicesFound { list }), los de mejor señal primero; sin ella, sueltos como siempre (onDeviceFound)
+        const scanEmit = (ev) => {
+          if (!self.opts.scanBatch) return self.emit('onDeviceFound', ev);
+          (self._scanQ = self._scanQ || []).push(ev);
+          if (self._scanQT) return;
+          self._scanQT = setTimeout(() => { self._scanQT = null; const l = self._scanQ.sort((x, y) => (y.rssi || 0) - (x.rssi || 0)); self._scanQ = []; self.stats.scanBatches = (self.stats.scanBatches || 0) + 1; self.stats.scanBatchMax = Math.max(self.stats.scanBatchMax || 0, l.length); self.emit('onDevicesFound', { list: l }); }, 60);
+        };
+        const tick = () => {
+          self.radio.phones.forEach((p) => {
+            if (p === self || p.offline || !p.serviceRunning || !p.advertisingId || !self.radio.inRange(self, p)) return;
+            if (self.opts.scanMiss && Math.random() < self.opts.scanMiss) { self.stats.scanMisses = (self.stats.scanMisses || 0) + 1; return; }
+            // El nombre del teléfono va en la respuesta al escaneo solo si es visible (Kotlin 2755)
+            const adv = p.advertised();
+            (self.radio.airAds = self.radio.airAds || []).push({ by: p.name, adv, visible: p.advertisedVisible(), t: Date.now() });
+            // (noAdvName: como en los teléfonos reales, el anuncio no trae el nombre y el nativo pone "Unknown")
+            // 3012 (registro del teléfono de Marcos, 11-11): cada teléfono anuncia además por una dirección de LARGO ALCANCE (LE Coded)
+            // con el mismo código; opts.codedCopy la modela y aquí llega ANTES que la normal (el orden real es arbitrario; este es el malo)
+            const ev = { deviceId: p.address, name: p.opts.noAdvName ? 'Unknown' : (p.advertisedVisible() ? p.name : ''), rssi: typeof p.opts.rssi === 'number' ? p.opts.rssi : -50, nexoId: adv };
+            self.scanned.add(norm(p.address)); // Kotlin onScanResult: scannedDevices[macNorm] = device
+            if (!self.kViejo && !self._noMach() && self.outbox && self.outbox.items && self.outbox.items.length) { const who = self._outboxRidResolve(adv); if (who) { const t = Date.now(); self._linkOut(self.linkFsm.seen(who, norm(p.address), ev.rssi, false, t), t); } }
+            if (p.opts.codedCopy && !self.opts.noCodedScan) {
+              scanEmit({ deviceId: codedAddr(p.address), name: 'Unknown', rssi: ev.rssi, nexoId: adv, coded: true });
+              if (!p.opts.codedOnly) setTimeout(() => scanEmit(ev), 350); // codedOnly: el anuncio normal no llega (lejos: solo alcanza el de largo alcance)
+            } else scanEmit(ev);
+          });
+          // Build 2838: RUIDO de multitud (anunciantes NO-NEXO: pulseras, beacons, otros teléfonos). El filtro del
+          // controlador (ScanFilter manufacturer-data NEXO) los descarta → solo se entregan si el escaneo va SIN filtro.
+          // Modela la palanca nº1 del concierto: con filtro, el ruido NUNCA llega a la app (sin tormenta de callbacks).
+          if (!(a && a.filtered) && self.radio && self.radio.noiseAds && self.radio.noiseAds.length) {
+            self.radio.noiseAds.forEach((n) => {
+              self.stats.noiseDelivered = (self.stats.noiseDelivered || 0) + 1;
+              scanEmit({ deviceId: n.address, name: n.name || 'Unknown', rssi: n.rssi || -70 });
+            });
+          }
+        };
+        self._scanTickFn = tick; // los avisos a la app: _scanAppTicks (mientras haya alguien de la app dentro del escaneo)
+    })();
+    clearInterval(this._scanTick); this._scanTick = null;
+    this.scanningUntil = Date.now() + durMs;
+    this._scanApply(hub.started(Date.now()));
+    if (!this.destroyed) this.emit('onScanState', { on: true, piden: hub.foto(Date.now()).piden.split(',').filter(Boolean).map((q) => q.toLowerCase()) });
+  }
+  _scanAppTicks() {
+    if (!(this.scanningUntil > Date.now()) || !this._scanForApp() || this._scanTick || !this._scanTickFn) return;
+    const fn = this._scanTickFn;
+    setTimeout(() => { if (this._scanTickFn === fn) fn(); }, 80);
+    this._scanTick = this.opts.scanRepeat === false ? true : setInterval(() => { if (!(this.scanningUntil > Date.now()) || !this._scanForApp() || this._scanTickFn !== fn) { clearInterval(this._scanTick); this._scanTick = null; return; } fn(); }, 1000);
+  }
+
   // 3082 (realme 13-11 18:55): Bluetooth APAGADO en este teléfono (no solo lejos): isBluetoothEnabled → enabled:false, escanear
   // falla («Bluetooth desactivado», como el Kotlin), ningún enlace, y el aviso onBluetoothStateChanged (registerBluetoothStateReceiver).
   // silent (3250): como el Kotlin real, al apagarse cierra sus enlaces SIN un onDeviceDisconnected por cada uno (el otro sí lo ve)
   setBt(on, silent) {
     this.btOff = !on;
+    this._scanApply(on ? this._hub().btOn(Date.now()) : this._hub().btOff(Date.now())); // M1c paso B: Kotlin ScanRunner.btOn/btOff
+    if (!on) this._scanAndroidStop();
     this.setOffline(!on, !!silent);
     { const now = Date.now(); this._linkOut(on ? this.linkFsm.btOn(now) : this.linkFsm.btOff(now), now); } // Kotlin PluginBtState: LinkHost.btOff / btOn
     if (!this.destroyed) this.emit('onBluetoothStateChanged', { state: on ? 'on' : 'off', enabled: !!on });
@@ -1462,78 +1586,26 @@ class NativePhone {
         c.resolve({ set: true, nexoId: id });
       }),
       getLocalDeviceInfo: wrap('getLocalDeviceInfo', (c) => c.resolve({ deviceName: self.name, deviceAddress: '' })),
-      startScan: wrap('startScan', (c, a) => {
+      // M1c paso B (Kotlin PluginScan.startScanImpl → ScanRunner): la app PIDE al único escáner del proceso (gemelo scan_hub.js); quien
+      // arranca de verdad es _scanAndroidStart (cada arranque real queda en calls como 'startScan', como antes cada llamada de la app)
+      startScan: wrap('scanRequest', (c, a) => {
         if (self.btOff) return c.reject('Bluetooth desactivado');
-        c.resolve({ started: true });
-        self.scanned.clear(); // Kotlin startScan: scannedDevices.clear()
-        // Android 8.1+: con la pantalla apagada un escaneo sin filtro no entrega resultados
-        if (self.appActive === false && !(a && a.filtered)) { self.stats.screenOffScans = (self.stats.screenOffScans || 0) + 1; return; }
-        // Android: más de 5 startScan en 30 s => el sistema no entrega resultados (sin error)
-        const now = Date.now();
-        self.scanStarts = (self.scanStarts || []).filter((t) => now - t < 30000);
-        self.scanStarts.push(now);
-        self.stats.scans = (self.stats.scans || 0) + 1;
-        self.scanningUntil = now + (a && a.durationMs >= 5000 ? Math.min(a.durationMs, 600000) : 6000); // 3345: escaneo largo de «Buscar a…»
-        // Build 2838 (prueba de concierto/VOPR): inyección de fallo — un código de onScanFailed en cola (3/5/6…). No
-        // entrega resultados; la app debe recuperarse con backoff. Opt-in (solo si el test llena scanFailQueue).
-        if (self.scanFailQueue && self.scanFailQueue.length) {
-          const code = self.scanFailQueue.shift();
-          self.stats.scanFails = (self.stats.scanFails || 0) + 1;
-          self.scanningUntil = 0;
-          setTimeout(() => self.emit('onScanFailed', { errorCode: code }), 20);
-          return;
-        }
-        if (self.opts.scanThrottle && self.scanStarts.length > 5) {
-          self.stats.throttledScans = (self.stats.throttledScans || 0) + 1;
-          // Algunos Android SÍ avisan del throttle con onScanFailed(6); otros NO (silencioso, Nordic #18). Opt-in.
-          if (self.opts.scanFailOnThrottle) setTimeout(() => self.emit('onScanFailed', { errorCode: 6 }), 20);
-          return;
-        }
-        // Como Android (NexoBlePlugin.onScanResult, SCAN_DEBOUNCE_MS = 1 s): mientras dura el escaneo, el mismo
-        // teléfono se vuelve a avisar cada segundo con lo que anuncie entonces (p.ej. pasa de código rotativo a NEXO ID)
-        // 23-11 (multitud, ScanBook.kt): con opts.scanBatch los avisos del escaneo llegan como en una multitud real, juntos en una
-        // tanda (onDevicesFound { list }), los de mejor señal primero; sin ella, sueltos como siempre (onDeviceFound)
-        const scanEmit = (ev) => {
-          if (!self.opts.scanBatch) return self.emit('onDeviceFound', ev);
-          (self._scanQ = self._scanQ || []).push(ev);
-          if (self._scanQT) return;
-          self._scanQT = setTimeout(() => { self._scanQT = null; const l = self._scanQ.sort((x, y) => (y.rssi || 0) - (x.rssi || 0)); self._scanQ = []; self.stats.scanBatches = (self.stats.scanBatches || 0) + 1; self.stats.scanBatchMax = Math.max(self.stats.scanBatchMax || 0, l.length); self.emit('onDevicesFound', { list: l }); }, 60);
-        };
-        const tick = () => {
-          self.radio.phones.forEach((p) => {
-            if (p === self || p.offline || !p.serviceRunning || !p.advertisingId || !self.radio.inRange(self, p)) return;
-            if (self.opts.scanMiss && Math.random() < self.opts.scanMiss) { self.stats.scanMisses = (self.stats.scanMisses || 0) + 1; return; }
-            // El nombre del teléfono va en la respuesta al escaneo solo si es visible (Kotlin 2755)
-            const adv = p.advertised();
-            (self.radio.airAds = self.radio.airAds || []).push({ by: p.name, adv, visible: p.advertisedVisible(), t: Date.now() });
-            // (noAdvName: como en los teléfonos reales, el anuncio no trae el nombre y el nativo pone "Unknown")
-            // 3012 (registro del teléfono de Marcos, 11-11): cada teléfono anuncia además por una dirección de LARGO ALCANCE (LE Coded)
-            // con el mismo código; opts.codedCopy la modela y aquí llega ANTES que la normal (el orden real es arbitrario; este es el malo)
-            const ev = { deviceId: p.address, name: p.opts.noAdvName ? 'Unknown' : (p.advertisedVisible() ? p.name : ''), rssi: typeof p.opts.rssi === 'number' ? p.opts.rssi : -50, nexoId: adv };
-            self.scanned.add(norm(p.address)); // Kotlin onScanResult: scannedDevices[macNorm] = device
-            if (!self.kViejo && !self._noMach() && self.outbox && self.outbox.items && self.outbox.items.length) { const who = self._outboxRidResolve(adv); if (who) { const t = Date.now(); self._linkOut(self.linkFsm.seen(who, norm(p.address), ev.rssi, false, t), t); } }
-            if (p.opts.codedCopy && !self.opts.noCodedScan) {
-              scanEmit({ deviceId: codedAddr(p.address), name: 'Unknown', rssi: ev.rssi, nexoId: adv, coded: true });
-              if (!p.opts.codedOnly) setTimeout(() => scanEmit(ev), 350); // codedOnly: el anuncio normal no llega (lejos: solo alcanza el de largo alcance)
-            } else scanEmit(ev);
-          });
-          // Build 2838: RUIDO de multitud (anunciantes NO-NEXO: pulseras, beacons, otros teléfonos). El filtro del
-          // controlador (ScanFilter manufacturer-data NEXO) los descarta → solo se entregan si el escaneo va SIN filtro.
-          // Modela la palanca nº1 del concierto: con filtro, el ruido NUNCA llega a la app (sin tormenta de callbacks).
-          if (!(a && a.filtered) && self.radio && self.radio.noiseAds && self.radio.noiseAds.length) {
-            self.radio.noiseAds.forEach((n) => {
-              self.stats.noiseDelivered = (self.stats.noiseDelivered || 0) + 1;
-              scanEmit({ deviceId: n.address, name: n.name || 'Unknown', rssi: n.rssi || -70 });
-            });
-          }
-        };
-        setTimeout(tick, 80);
-        if (self.opts.scanRepeat !== false) { clearInterval(self._scanTick); self._scanTick = setInterval(() => { if (Date.now() >= self.scanningUntil || self.appActive === false && !(a && a.filtered)) { clearInterval(self._scanTick); return; } tick(); }, 1000); }
-        // Kotlin 2766: al pararse sola, avisa (onScanStopped)
-        clearTimeout(self._scanStopT); const until = self.scanningUntil;
-        self._scanStopT = setTimeout(() => { if (self.scanningUntil === until) { self.scanningUntil = 0; self.scanned.clear(); self.emit('onScanStopped', { reason: 'timeout' }); } }, until - Date.now());
+        const hub = self._hub(), now = Date.now(), who = hub.who(a && a.who);
+        const dur = a && a.durationMs >= 5000 && a.durationMs <= 600000 ? a.durationMs : 0;
+        const sinFiltro = who === 'USUARIO' && a && a.filtered === false;
+        const xfer = a && typeof a.xfer === 'boolean' ? a.xfer : null;
+        self._scanApply(hub.request(who, dur, now, sinFiltro, xfer));
+        const w = hub.waitMs(who, Date.now());
+        if (w === 0) return c.resolve({ started: true });
+        c.resolve({ started: false, pending: w > 0, retryInMs: w, motivo: hub.motivo(who === 'USUARIO', Date.now()) });
       }),
-      stopScan: wrap('stopScan', (c) => { self.scanningUntil = 0; self.scanned.clear(); c.resolve({ stopped: true }); }), // Kotlin stopScanInternal
+      stopScan: wrap('stopScan', (c, a) => {
+        const hub = self._hub(), w = a && a.who;
+        const list = w ? String(w).split(',').map((x) => hub.who(x.trim())) : ['USUARIO', 'PRESENCIA', 'CALENDARIO', 'PUENTE'];
+        if (a && a.xfer === true) self._scanApply(hub.transferencia(true, Date.now()));
+        list.forEach((q) => self._scanApply(hub.cancel(q, Date.now())));
+        c.resolve({ stopped: true });
+      }),
       connectToDevice: wrap('connectToDevice', (c) => {
         const raw = c.getString('deviceId') || c.getString('address') || '';
         if (!raw) return c.reject('deviceId requerido', 'INVALID_DEVICE_ID');

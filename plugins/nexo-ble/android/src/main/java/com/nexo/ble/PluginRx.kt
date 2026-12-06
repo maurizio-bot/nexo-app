@@ -312,40 +312,31 @@ private fun NexoBlePlugin.quickScanForNexoId(targetNexoId: String, timeoutMs: Lo
     val bluetoothManager = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     val adapter = bluetoothManager.adapter ?: return null
     if (!adapter.isEnabled) return null
-    val scanner = adapter.bluetoothLeScanner ?: return null
     quickScanResultMac = null
     quickScanLatch = java.util.concurrent.CountDownLatch(1)
-    val callback = object : ScanCallback() {
-        override fun onScanResult(callbackType: Int, result: ScanResult?) {
-            result?.device?.let { device ->
-                val nexoId = extractNexoIdFromScanRecord(result.scanRecord)
-                if (nexoId != null && nexoId.equals(targetNexoId, ignoreCase = true)) {
-                    val macNorm = normalizeMac(device.address)
-                    quickScanResultMac = macNorm
-                    quickScanLatch?.countDown()
-                    remLog("INFO", "QUICK_SCAN", "Encontrado $targetNexoId en ${device.address}")
-                }
+    // M1c paso B (06-12): ya no arranca su propio escaneo (sin filtro y fuera del cupo): lo PIDE al único escáner del proceso (si hay uno
+    // en marcha entra en él al momento; si el cupo de Android está lleno, espera su hueco dentro del mismo plazo) y mira sus resultados
+    val key = "rapida@" + System.nanoTime()
+    ScanRunner.listen(key, object : ScanRunner.Sink {
+        override fun result(callbackType: Int, r: ScanResult) {
+            val device = r.device ?: return
+            val nexoId = extractNexoIdFromScanRecord(r.scanRecord)
+            if (nexoId != null && nexoId.equals(targetNexoId, ignoreCase = true)) {
+                quickScanResultMac = normalizeMac(device.address)
+                quickScanLatch?.countDown()
+                remLog("INFO", "QUICK_SCAN", "Encontrado $targetNexoId en ${device.address}")
             }
         }
-        override fun onScanFailed(errorCode: Int) {
-            ScanHub.shared.failed(errorCode, System.currentTimeMillis())
-            quickScanLatch?.countDown()
-        }
-    }
-    if (!ScanHub.shared.tryStart("rapida", false, System.currentTimeMillis())) { quickScanLatch?.countDown(); return null } // M1c: cupo de todo el proceso
-    try {
-        val settings = scanSettings()
-        scanner.startScan(emptyList(), settings, callback)
-    } catch (e: SecurityException) {
-        quickScanLatch?.countDown()
-        return null
-    }
+    })
     val found = try {
-        quickScanLatch?.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) ?: false
+        if (ScanRunner.request(ctx, ScanPlan.Who.RAPIDA, timeoutMs) < 0) false
+        else quickScanLatch?.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS) ?: false
     } catch (e: InterruptedException) {
         false
+    } finally {
+        ScanRunner.unlisten(key)
+        try { ScanRunner.cancel(ScanPlan.Who.RAPIDA) } catch (e: Throwable) { }
     }
-    try { scanner.stopScan(callback) } catch (e: Exception) { }
     quickScanLatch = null
 
     return if (found) quickScanResultMac else null

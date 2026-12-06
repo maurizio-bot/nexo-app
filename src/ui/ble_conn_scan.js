@@ -1,146 +1,66 @@
 import { baseCut } from './ble_base.js';
-import { _hasNativeMethod, _safeNativeCall, _scanWindowFullAt, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, _showToast, _niceName } from './ble_helpers.js';
+import { _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, _showToast, _niceName } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { nearNote } from './find_near.js';
 // Métodos de BLE_CONNECTION_METHODS: búsqueda de contactos conocidos, ventanas de escaneo, teléfonos encontrados y conexión GATT automática.
 // Reestructuración 23-11: movidos TAL CUAL desde ble_connections.js, que los une en BLE_CONNECTION_METHODS.
 export const BLE_CONN_SCAN = {
 
+  // M1c paso B (06-12; CALIDAD_CAMINOS M1c, plan 28-11 paso 4): la app ya NO decide los escaneos. Aquí solo se PIDE al único escáner del
+  // proceso (nativo: ScanRunner + ScanPlan), diciendo quién pide: 'calendario' (una vuelta del calendario de un contacto en falla),
+  // 'presencia' (la mirada al volver a la app) o 'puente' (Jump busca camino), y si hay una transferencia. El nativo decide si entra en
+  // el escaneo en marcha (no se reinicia: se alarga), si espera el cupo de Android de TODO el proceso (4 por 30 s; el 5.º es del
+  // usuario) o el ritmo con transferencia (uno cada 60 s como mucho, sin parar del todo) y, si toca esperar, lo arranca él solo a su hora.
+  // Fuera de aquí: la compuerta de 5/30 s de la app (solo contaba los suyos), el freno de 8 s, el reintento tras onScanFailed y el aplazado
+  // por transferencia (que podía dejar 3 min sin buscar). PORQUÉ: dos que deciden por separado chocaban con el límite de Android sin verlo.
   _autoScanForKnownContacts(opts) {
     var self = this;
     if (self._cameraBlePaused) return;
     if (self._btIsOff()) return;
-    if (self.isScanning) return;
     if (!self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'startScan')) return;
-    // Build 2838: compuerta GLOBAL antes del throttle propio — equipo que no puede escanear (error 4), enfriamiento
-    // tras un throttle de Android, o ventana de 5/30 s ya llena (contando también los escaneos del usuario y de la
-    // reconexión). Si está bloqueado, se salta; el bucle de reconexión/presencia vuelve a intentar.
-    if (self._scanUnsupported) return;
-    if (Date.now() < (self._scanBlockedUntil || 0)) return;
-    // Build 2959: cupo reservado — el FONDO se detiene en _bgScanWindowMax (uno por debajo del tope del usuario), para
-    // dejar siempre un hueco de la ventana de Android libre al escaneo del usuario. El usuario sigue usando _scanWindowFull.
-    if (self._scanWindowFullBg && self._scanWindowFullBg()) return;
-    // Ronda 2814 (#87): throttle. Al menos _autoScanMinMs entre auto-escaneos, para NO pasar el límite de Android
-    // (~5/30 s, deja de dar resultados) cuando un enlace flojo se corta y reconecta en bucle. El escaneo del usuario
-    // (toggleScan en ble_ui.js) no pasa por aquí, así que buscar a mano sigue inmediato. La reconexión directa por
-    // GATT (con la MAC conocida) tampoco depende de esto; solo se aplaza el escaneo redundante, que de todos modos
-    // reintenta el bucle de reconexión.
-    var nowScan = Date.now();
-    if (nowScan - (self._lastAutoScanAt || 0) < (self._autoScanMinMs || 8000)) return;
-    self._lastAutoScanAt = nowScan;
-    console.log('[BLEInterface] Auto-scan iniciado');
-    // v6.12.0: lo que se ve en "dispositivos nuevos" sigue sirviendo hasta que el escaneo lo vuelva a encontrar
-    // (antes el "+" de esas filas no hacía nada: el dispositivo ya no estaba en foundDevices)
-    self._recentFound = new Map(self.foundDevices);
-    self.foundDevices.clear();
-    if (self._noteScanStart) self._noteScanStart();
-    // Build 2838: SIEMPRE con el filtro NEXO (manufacturer-data). En un concierto el controlador descarta el ruido del
-    // estadio (miles de pulseras/beacons/otros teléfonos) ANTES de llegar a la app — palanca nº1 de robustez a escala;
-    // antes el auto-escaneo en primer plano iba sin filtro. Solo nos interesan anuncios NEXO de todos modos.
-    _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: 'auto' })
+    var who = (opts && opts.who) || 'calendario';
+    var xfer = !!(self._transferActive && self._transferActive(true));
+    // lo de «dispositivos nuevos» se vacía solo si no hay ya un escaneo en marcha (el del usuario, p. ej.: no borrarle lo que encontró)
+    if (!self.isScanning) {
+      // v6.12.0: lo que se ve en "dispositivos nuevos" sigue sirviendo hasta que el escaneo lo vuelva a encontrar
+      self._recentFound = new Map(self.foundDevices);
+      self.foundDevices.clear();
+    }
+    console.log('[BLEInterface] Auto-scan pedido (' + who + ')'); // i18n-ok: registro para el diagnóstico
+    // Build 2838: SIEMPRE con el filtro NEXO (manufacturer-data): en un concierto el controlador descarta el ruido antes de llegar a la app
+    return _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: who, xfer: xfer })
       .then(function(r) {
-        if (r && r.started === false) { self._scanBlockedUntil = Date.now() + Math.max(500, Math.min(31000, Number(r.retryInMs) || 31000)); return; } // M1c: cupo de todo el proceso (nativo)
-        self._scanFailBackoff = 0;
         if (self._btOffLogged) { console.log('[BLEInterface] Bluetooth encendido otra vez'); }
         self._btOffUntil = 0; self._btOffLogged = false;
-        self.isScanning = true;
-        self._autoScanActive = true;
-        var token = self._autoScanToken = (self._autoScanToken || 0) + 1;
-        self.updateScanButton();
-        setTimeout(function() {
-          // Solo si sigue siendo este escaneo automático (no cortar uno posterior del usuario)
-          if (self._autoScanToken !== token || !self._autoScanActive) return;
-          self._autoScanActive = false;
-          if (self.isScanning && _hasNativeMethod(self.nativePlugin, 'stopScan')) {
-            _safeNativeCall(self.nativePlugin, 'stopScan', {}).then(function() {
-              self.isScanning = false;
-              self.updateScanButton();
-            }).catch(function() {
-              self.isScanning = false;
-              self.updateScanButton();
-            });
-          }
-        }, 6000);
+        if (r && r.started === false) {
+          if (r.motivo === 'transferencia') console.log('[BLEInterface] Búsqueda aplazada: transferencia en curso; el nativo la arranca en ' + Math.round((Number(r.retryInMs) || 0) / 1000) + ' s'); // i18n-ok: registro
+          else console.log('[BLEInterface] Búsqueda en espera (' + (r.motivo || 'turno') + '): el nativo la arranca en ' + Math.round((Number(r.retryInMs) || 0) / 1000) + ' s'); // i18n-ok: registro
+          return r;
+        }
+        self._scanOn(true);
+        return r;
       }).catch(function(e) {
         if (/desactivad|disabled|turned off|not enabled|bluetooth.*off/i.test(String((e && e.message) || ''))) { self._noteBtOff(); return; }
-        console.warn('[BLEInterface] Auto-scan fallo:', e.message);
+        console.warn('[BLEInterface] Auto-scan fallo:', e && e.message);
       });
   },
 
-  // Build 2838: compuerta global de arranques de escaneo. ¿Está llena la ventana de Android (5/30 s)? Poda y mira.
-  // Este es el tope del USUARIO (_scanWindowMax); el fondo usa _scanWindowFullBg (uno por debajo, cupo reservado).
-  _scanWindowFull() {
-    var now = Date.now();
-    var win = this._scanWindowMs || 30000;
-    this._scanStartTimes = (this._scanStartTimes || []).filter(function(t) { return now - t < win; });
-    return _scanWindowFullAt(this._scanStartTimes.length, this._scanWindowMax || 4);
+  // El escaneo del proceso arrancó o paró (nativo: onScanState / onScanStopped; o la respuesta de startScan): el botón y «buscando».
+  _scanOn(on) {
+    var self = this;
+    if (!!self.isScanning === !!on) return;
+    self.isScanning = !!on;
+    if (!on) self._autoScanActive = false;
+    try { self.updateScanButton(); } catch (e) {}
   },
 
-  // Build 2959: compuerta del FONDO. Usa _bgScanWindowMax (< _scanWindowMax), así el bucle de reconexión deja siempre
-  // al menos un arranque libre en la ventana para el escaneo del usuario. Cuenta la MISMA ventana deslizante.
-  _scanWindowFullBg() {
-    var now = Date.now();
-    var win = this._scanWindowMs || 30000;
-    this._scanStartTimes = (this._scanStartTimes || []).filter(function(t) { return now - t < win; });
-    return _scanWindowFullAt(this._scanStartTimes.length, this._bgScanWindowMax || 3);
-  },
-
-  _noteScanStart() {
-    this._scanStartTimes = this._scanStartTimes || [];
-    this._scanStartTimes.push(Date.now());
-  },
-
-  // Cuánto falta (ms) para que se libere un hueco en la ventana de 30 s.
-  _scanWindowWaitMs() {
-    var now = Date.now();
-    var win = this._scanWindowMs || 30000;
-    var max = this._scanWindowMax || 4;
-    var arr = (this._scanStartTimes || []).filter(function(t) { return now - t < win; }).sort(function(a, b) { return a - b; });
-    if (arr.length < max) return 0;
-    return Math.max(0, win - (now - arr[arr.length - max]) + 60);
-  },
-
-  // Build 2838: máquina de recuperación ante onScanFailed. Android a veces NO avisa del throttle (Nordic Scanner-Compat
-  // #18), así que la compuerta es la defensa primaria; esto cubre el camino del error explícito (stack ocupado, sin
-  // recursos de hardware en multitud, etc.). Receta por código (guía Punchthrough + AOSP ScanCallback).
+  // Build 2838 / M1c paso B: onScanFailed. La recuperación (cuándo reintentar según el código) la lleva el nativo (ScanPlan: 31 s tras
+  // 6/2, 1,5→12 s tras 3/5, nunca tras 4 hasta encender el Bluetooth); aquí solo se refleja en la pantalla.
   _onScanFailed(data) {
-    var self = this;
     var code = (data && typeof data.errorCode === 'number') ? data.errorCode : 0;
-    try { self.isScanning = false; self._autoScanActive = false; self.updateScanButton(); } catch (e) {}
-    // 1 = ALREADY_STARTED: ya hay un escaneo; no es un fallo. Se trata como «sigue buscando».
-    if (code === 1) { self.isScanning = true; try { self.updateScanButton(); } catch (e) {} return; }
-    // 4 = FEATURE_UNSUPPORTED: este equipo no puede escanear como se pidió → no reintentar en bucle.
-    if (code === 4) { self._scanUnsupported = true; return; }
-    var now = Date.now();
-    var wantScan = !!(self._scanCal && self._scanCal.active().length) || (self._userScanWanted || 0) > now; // escalón 3: calendario en curso
-    // 6 = SCANNING_TOO_FREQUENTLY (a veces aflora como 2 = APPLICATION_REGISTRATION_FAILED): esperar a vaciar la
-    // ventana de 30 s y un solo reintento.
-    if (code === 6 || code === 2) {
-      self._scanBlockedUntil = now + 31000;
-      self._scanStartTimes = []; // para Android la ventana está «llena»; dejar que se enfríe
-      if (wantScan) self._scheduleScanRetry((self._scanBlockedUntil - now) + 100);
-      return;
-    }
-    // 3 = INTERNAL_ERROR, 5 = OUT_OF_HARDWARE_RESOURCES: backoff exponencial corto y acotado.
-    if (code === 3 || code === 5) {
-      self._scanFailBackoff = Math.min(self._scanFailBackoff ? self._scanFailBackoff * 2 : 1500, 12000);
-      if (wantScan) self._scheduleScanRetry(self._scanFailBackoff);
-      return;
-    }
-    // Otros códigos: un reintento suave.
-    if (wantScan) self._scheduleScanRetry(2000);
-  },
-
-  _scheduleScanRetry(ms) {
-    var self = this;
-    if (self._scanDeferTimer) clearTimeout(self._scanDeferTimer);
-    self._scanDeferTimer = setTimeout(function() {
-      self._scanDeferTimer = null;
-      if (self.isScanning) return;
-      if (Date.now() < (self._scanBlockedUntil || 0)) { self._scheduleScanRetry((self._scanBlockedUntil - Date.now()) + 100); return; }
-      self._lastAutoScanAt = 0; // reintento deliberado de recuperación: no lo frena el throttle de 8 s (la ventana 5/30 s sí lo protege)
-      self._autoScanForKnownContacts();
-    }, Math.max(200, ms || 2000));
+    if (code === 1) return; // ALREADY_STARTED: ya hay un escaneo; sigue buscando
+    this._scanOn(false);
+    if (code === 4) this._scanUnsupported = true; // FEATURE_UNSUPPORTED: para el aviso del botón «Buscar»
   },
 
   onDeviceFound(device) {

@@ -773,6 +773,12 @@ Kotlin: `ScanPlan` (peticiones, cupo de todo el proceso, ritmo con transferencia
 `requestScan('puente')`), el escaneo propio de `outboxDialStep` y de `BleSinApp.dialStep`, la regla Coded JS.
 Pruebas: S6, S10, S14, S18, vectores de `ScanPlan`, `scancupo`/`scanhold` reescritas. Para el dueño: «Agregar», «Buscar a…», volver a
 la app con un contacto que llega.
+> **HECHO (06-12, M1c paso B; paso A 03-12).** `ScanRunner.kt` (Android: un solo `startScan` y un solo callback que reparte a la app,
+> `BleSinApp` y la búsqueda rápida) aplica lo que decide `ScanHub.kt`/`ScanPlan.kt`. Desvío del plan: el CUÁNDO de cada contacto lo
+> sigue dando el calendario del dueño (DECISIONES_30-11 §3: `scan_cal.js` / `OutboxDial.scanDue`), que sustituyó al Full Jitter de DESEO
+> y al hueco de OCULTO; por eso piden con tres nuevos de una vez (CALENDARIO, BANDEJA, RAPIDA) y DESEO/OCULTO quedan sin uso. Quitados:
+> la compuerta y el freno de la app, su reintento tras `onScanFailed`, el aplazado JS por transferencia, el escaneo propio de
+> `outboxDialStep`, de `BleSinApp.dialStep` y de `quickScanForNexoId`; `relay._scan` pide «puente». Pendiente: la regla Coded en el nativo.
 
 **Paso 5 — La app oculta es la misma máquina.**
 Kotlin: `BleSinApp` y la app cerrada se enganchan a `LinkHost`; `SinAppLinks` se funde en el cliente único; fuera `closeAll` al abrir.

@@ -80,15 +80,14 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     try { if (d && d.nexoId) sawNexo++; else sawNoise++; } catch (e) {}
     return origOSF(d, retried);
   };
+  // M1c paso B: el cupo, la recuperación de fallos y el escaneo en marcha los lleva el único escáner nativo (gemelo scan_hub.js en el mock)
   function quiet() {
-    nA.scanningUntil = 0;
-    if (nA._scanTick) { clearInterval(nA._scanTick); nA._scanTick = null; }
-    if (nA._scanStopT) { clearTimeout(nA._scanStopT); nA._scanStopT = null; }
+    nA._scanAndroidStop();
     bi.isScanning = false;
-    if (bi._scanDeferTimer) { clearTimeout(bi._scanDeferTimer); bi._scanDeferTimer = null; }
     if (bi._userDeferTimer) { clearTimeout(bi._userDeferTimer); bi._userDeferTimer = null; }
   }
-  function resetGate() { bi._scanStartTimes = []; bi._lastAutoScanAt = 0; bi._scanBlockedUntil = 0; bi._scanFailBackoff = 0; bi._scanUnsupported = false; if (bi._scanDeferTimer) { clearTimeout(bi._scanDeferTimer); bi._scanDeferTimer = null; } }
+  function resetGate() { nA._scanAndroidStop(); clearTimeout(nA._scanWakeT); nA.scanHub = null; nA._scanIn = null; bi._scanUnsupported = false; }
+  const hub = () => nA._hub();
 
   // ---- BARRIDO DE CONCIERTO: N anunciantes de RUIDO (no-NEXO). Con el filtro NO deben llegar a la app; B sí, rápido.
   const sweep = [0, 500, 2000, 5000];
@@ -113,40 +112,50 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // bloquea (no que el ruido simplemente no exista).
   for (let i = 0; i < 300; i++) radio.noiseAds.push({ address: 'DD:00:00:00:00:' + (i & 0xff).toString(16).padStart(2, '0'), name: 'ctrl-' + i });
   nA.stats.noiseDelivered = 0;
-  nA.plugin().startScan({ filtered: false });
+  resetGate();
+  nA.plugin().startScan({ filtered: false, who: 'usuario' }); // sin filtro: solo «Agregar» del usuario
   await sleep(250);
   r.control_sin_filtro_entrega_ruido = (nA.stats.noiseDelivered || 0) > 0;
   radio.noiseAds = []; quiet(); await sleep(80);
 
-  // ---- COMPUERTA: nunca más de 5 arranques en 30 s. Con la ventana llena, el arranque del USUARIO se DIFIERE.
+  // ---- COMPUERTA (M1c paso B: de TODO el proceso): con 4 arranques en 30 s (de quien sea, también los que no pasaron por el plan), lo
+  // automático ESPERA; el usuario tiene el 5.º hueco; nunca un 6.º.
   resetGate();
-  for (let i = 0; i < 4; i++) bi._noteScanStart();
-  r.ventana_llena_tras_4 = bi._scanWindowFull() === true;
-  r.espera_ms_positiva = (bi._scanWindowWaitMs() || 0) > 0;
+  for (let i = 0; i < 4; i++) hub().started(Date.now());
+  r.ventana_llena_tras_4 = hub().foto(Date.now()).en30 === 4;
   const scansAntes = nA.stats.scans || 0;
-  bi.isScanning = false;
-  await bi._executeToggleScan(); // ventana llena → debe DIFERIR (no arrancar nativo)
+  bi._autoScanForKnownContacts();
   await sleep(200);
-  r.usuario_diferido_con_ventana_llena = (nA.stats.scans || 0) === scansAntes;
+  r.espera_ms_positiva = hub().waitMs('CALENDARIO', Date.now()) > 20000;
+  r.fondo_diferido_con_ventana_llena = (nA.stats.scans || 0) === scansAntes;
+  bi.isScanning = false;
+  await bi._executeToggleScan(); // el usuario: el 5.º hueco es suyo
+  await sleep(200);
+  r.usuario_entra_con_el_quinto = (nA.stats.scans || 0) === scansAntes + 1;
+  await bi._executeToggleScan(); quiet(); hub().stopped(Date.now()); // para
+  bi.isScanning = false;
+  await bi._executeToggleScan(); // otra vez: ya hay 5 en la ventana → espera (nunca un 6.º)
+  await sleep(200);
+  r.usuario_diferido_con_ventana_llena = (nA.stats.scans || 0) === scansAntes + 1;
   quiet();
 
-  // ---- RECUPERACIÓN ante onScanFailed
-  // 3 = INTERNAL_ERROR → backoff corto y un reintento que SÍ arranca.
-  resetGate(); bi._presenceUntil = Date.now() + 60000;
+  // ---- RECUPERACIÓN ante onScanFailed (la lleva el plan nativo: la app ya no reintenta)
+  // 3 = INTERNAL_ERROR → espera corta y un reintento que SÍ arranca.
+  resetGate();
   nA.scanFailQueue = [3];
   const scans3 = nA.stats.scans || 0;
   bi._autoScanForKnownContacts();
   await sleep(120);
-  r.fail3_backoff = (bi._scanFailBackoff || 0) > 0;
+  r.fail3_backoff = hub().plan.backoff > 0;
   r.fail3_reintenta = (await waitFor(() => (nA.stats.scans || 0) > scans3 + 1, 6000)) !== null;
   quiet();
 
   // 6 = SCANNING_TOO_FREQUENTLY → bloquea ~31 s, sin reintento inmediato.
-  resetGate(); bi._presenceUntil = Date.now() + 60000;
+  resetGate();
   nA.scanFailQueue = [6];
   bi._autoScanForKnownContacts();
   await sleep(120);
-  r.fail6_bloquea_30s = (bi._scanBlockedUntil || 0) > Date.now() + 29000;
+  r.fail6_bloquea_30s = hub().foto(Date.now()).bloqueadoHasta > Date.now() + 29000;
   const scans6 = nA.stats.scans || 0;
   bi._autoScanForKnownContacts(); // debe estar bloqueado
   await sleep(120);
@@ -154,7 +163,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   quiet();
 
   // 4 = FEATURE_UNSUPPORTED → no reintentar en bucle.
-  resetGate(); bi._presenceUntil = Date.now() + 60000;
+  resetGate();
   nA.scanFailQueue = [4];
   bi._autoScanForKnownContacts();
   await sleep(120);
@@ -163,7 +172,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   bi._autoScanForKnownContacts();
   await sleep(120);
   r.fail4_no_mas_escaneos = (nA.stats.scans || 0) === scans4;
-  quiet();
+  quiet(); resetGate();
 
   // ---- INVARIANTES
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
@@ -173,7 +182,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const ttdPlano = ttds.length === sweep.length && (Math.max.apply(null, ttds) - Math.min.apply(null, ttds) < 2500); // el TTD NO se dispara con N
   const ok = r.empareja === true && todosDescubren && sinRuidoALaApp && ttdPlano &&
     r.control_sin_filtro_entrega_ruido === true &&
-    r.ventana_llena_tras_4 === true && r.espera_ms_positiva === true && r.usuario_diferido_con_ventana_llena === true &&
+    r.ventana_llena_tras_4 === true && r.espera_ms_positiva === true && r.fondo_diferido_con_ventana_llena === true && r.usuario_entra_con_el_quinto === true && r.usuario_diferido_con_ventana_llena === true &&
     r.fail3_backoff === true && r.fail3_reintenta === true &&
     r.fail6_bloquea_30s === true && r.fail6_no_reintenta_inmediato === true &&
     r.fail4_marca_unsupported === true && r.fail4_no_mas_escaneos === true &&

@@ -25,6 +25,10 @@ export const bleNativeEvents = {
     this._nativeBtStateListener = this.nativePlugin.addListener('onBluetoothStateChanged', function(data) {
       try { self._onBtState(data); } catch (e) {}
     });
+    // M1c paso B: el único escáner del proceso arrancó o paró (lo pidiera la app, la bandeja o la búsqueda rápida): «buscando» en pantalla
+    this._nativeScanStateListener = this.nativePlugin.addListener('onScanState', function(d) {
+      try { if (d && d.on) { self._scanOn(true); } } catch (e) {}
+    });
     this._nativeScanStoppedListener = this.nativePlugin.addListener('onScanStopped', function() {
       try { if (self.isScanning) { self.isScanning = false; self._autoScanActive = false; self.updateScanButton(); } } catch (e) {}
       try { if (typeof window.NEXO_findScanStopped === 'function') window.NEXO_findScanStopped(); } catch (e) {} // 3345: «Buscar a…» lo relanza
