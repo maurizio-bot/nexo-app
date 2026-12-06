@@ -1,0 +1,86 @@
+// Dueño 06-12: «deslizar para actualizar» en la lista de chats con el pulpo de Nexbeat. Al estirar se abre el hueco entre el
+// encabezado y la lista y el pulpito estira los tentáculos derechitos hacia abajo (siguiendo el dedo); al soltar los recoge en
+// rizos y giran mientras carga; al terminar, la lista vuelve a su sitio y todo desaparece.
+// Dibujo propio en SVG (colores del logo: azul claro arriba → violeta abajo, ojos huecos del color del fondo), animado con JS.
+var N = 8, VW = 80, VH = 92, HX = 40, HY = 30, HR = 11, MAX_H = 96, LOAD_H = 78;
+var _gid = 0;
+var _raf = function(f) { return (typeof requestAnimationFrame === 'function') ? requestAnimationFrame(f) : setTimeout(function() { f(Date.now()); }, 16); };
+var _caf = function(id) { try { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); clearTimeout(id); } catch (e) {} };
+var _now = function() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); };
+var _lerp = function(a, b, k) { return a + (b - a) * k; };
+var _ease = function(k) { return k < 0 ? 0 : k > 1 ? 1 : k * k * (3 - 2 * k); };
+
+// Un tentáculo: nace en el borde de la cabeza con ángulo a, mide L y se enrosca hacia dir según c (0 = recto, 1 = rizo completo).
+function _tentacle(a, L, c, dir) {
+  var x = HX + Math.cos(a) * HR * 0.75, y = HY + Math.sin(a) * HR * 0.75, d = 'M' + x.toFixed(1) + ' ' + y.toFixed(1);
+  var steps = 16, ds = L / steps;
+  for (var s = 1; s <= steps; s++) {
+    var u = s / steps, th = a + dir * c * 5.2 * u * u * u; // la punta se enrosca más (como el logo)
+    x += Math.cos(th) * ds * (1 - 0.45 * c * u); y += Math.sin(th) * ds * (1 - 0.45 * c * u);
+    d += ' L' + x.toFixed(1) + ' ' + y.toFixed(1);
+  }
+  return d;
+}
+
+export function createPullPulpo(id) {
+  var g = 'nxpp' + (++_gid), NS = 'http://www.w3.org/2000/svg';
+  var box = document.createElement('div');
+  if (id) box.id = id;
+  box.className = 'nx-pulpo-pull';
+  box.style.cssText = 'height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;opacity:0;pointer-events:none;';
+  var svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + VW + ' ' + VH); svg.setAttribute('width', '46'); svg.setAttribute('height', String(Math.round(46 * VH / VW)));
+  svg.setAttribute('aria-hidden', 'true'); svg.style.flex = '0 0 auto';
+  svg.innerHTML = '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#4cc6ff"/><stop offset="1" stop-color="#6a4cff"/></linearGradient></defs>' +
+    '<g class="nx-pp-t" fill="none" stroke="url(#' + g + ')" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></g>' +
+    '<path fill="url(#' + g + ')" d="M' + (HX - 9) + ' ' + (HY - 15) + ' Q' + (HX - 3) + ' ' + (HY - 13) + ' ' + HX + ' ' + (HY - HR) +
+      ' A' + HR + ' ' + HR + ' 0 1 1 ' + (HX - HR) + ' ' + HY + ' Q' + (HX - HR) + ' ' + (HY - 8) + ' ' + (HX - 9) + ' ' + (HY - 15) + 'Z"/>' +
+    '<circle cx="' + (HX + 2) + '" cy="' + (HY + 1) + '" r="2" fill="var(--nx-bg,#000)"/><circle cx="' + (HX + 7) + '" cy="' + (HY + 1) + '" r="2" fill="var(--nx-bg,#000)"/>';
+  var tg = svg.querySelector('.nx-pp-t'), paths = [];
+  for (var i = 0; i < N; i++) { var p = document.createElementNS(NS, 'path'); tg.appendChild(p); paths.push(p); }
+  var cap = document.createElement('div');
+  cap.style.cssText = 'font-size:11px;color:var(--nx-muted);padding:2px 0 6px;white-space:nowrap;';
+  box.appendChild(svg); box.appendChild(cap);
+
+  var mode = 'pull', pull = 0, t0 = _now(), rel = 0, raf = null, gone = false;
+  // pull (0–1): de rizos recogidos (0) a derechitos hacia abajo (1). Al soltar, «rel» lleva en 350 ms a la rueda que gira.
+  var draw = function() {
+    var t = (_now() - t0) / 1000, rot = mode === 'load' ? t * 3.2 : 0, k = mode === 'load' ? _ease(rel) : 0;
+    for (var i = 0; i < N; i++) {
+      var off = i - (N - 1) / 2, dir = off < 0 ? -1 : 1;
+      var aPull = Math.PI / 2 + off * _lerp(0.24, 0.07, pull);           // abanico abajo; al estirar se juntan
+      var aLoad = Math.PI / 2 + (i / N) * Math.PI * 2 + rot;              // rueda alrededor de la cabeza, girando
+      var cPull = _lerp(0.9, 0.04, pull), cLoad = 0.8 + 0.15 * Math.sin(t * 6 + i);
+      var LPull = _lerp(15, 44, pull), LLoad = 15;
+      paths[i].setAttribute('d', _tentacle(_lerp(aPull, aLoad, k), _lerp(LPull, LLoad, k), _lerp(cPull, cLoad, k), mode === 'load' ? 1 : dir));
+    }
+  };
+  var loop = function() {
+    raf = null; if (gone) return;
+    if (mode === 'load') { rel = Math.min(1, rel + 1 / 21); draw(); raf = _raf(loop); }
+  };
+  draw();
+  return {
+    el: box,
+    setPull: function(dy, txt) {
+      if (gone || mode !== 'pull') return;
+      var h = Math.min(MAX_H, dy * 0.55);
+      pull = Math.max(0, Math.min(1, (dy - 20) / 110));
+      box.style.transition = ''; box.style.height = h + 'px'; box.style.opacity = String(Math.min(1, h / 30));
+      cap.textContent = txt || ''; draw();
+    },
+    startLoading: function(txt) {
+      if (gone) return;
+      mode = 'load'; rel = 0; t0 = _now(); cap.textContent = txt || '';
+      box.style.transition = 'height 0.25s ease'; box.style.height = LOAD_H + 'px'; box.style.opacity = '1';
+      if (!raf) raf = _raf(loop);
+    },
+    // Termina: la lista vuelve a su sitio (el hueco se cierra) y el pulpo se va. cb al quitarlo del todo.
+    finish: function(cb) {
+      if (gone) { if (cb) cb(); return; }
+      box.style.transition = 'height 0.25s ease, opacity 0.25s ease'; box.style.height = '0px'; box.style.opacity = '0';
+      setTimeout(function() { gone = true; if (raf) _caf(raf); raf = null; try { box.remove(); } catch (e) {} if (cb) cb(); }, 260);
+    },
+    destroy: function() { gone = true; if (raf) _caf(raf); raf = null; try { box.remove(); } catch (e) {} }
+  };
+}

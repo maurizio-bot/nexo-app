@@ -20,6 +20,7 @@ import { _b64ToBlob } from './video_tools.js';
 import { t } from './i18n.js';
 import { stageBlob, fetchBlob, validatePointer } from '../net/blob_mailbox.js';
 import { _compose } from './estados_compose.js'; // reestructuración 17-11
+import { createPullPulpo } from './pull_pulpo.js'; // dueño 06-12: el pulpo al deslizar para actualizar
 
 var MY_FILE = 'nexo_my_status.json', SENT_FILE = 'nexo_status_sent.json';
 // 3059 (dueño 13-11: «cuando ves un estado se quita el marcador azul, pero al cerrar y volver a abrir la app vuelven a aparecer
@@ -849,15 +850,34 @@ function _attachPull() {
 export function attachPullRefresh(el, indId, host) {
   if (!el || el._nxPull) return;
   el._nxPull = true;
-  var y0 = null, x0 = 0, dy = 0, ind = null;
+  var y0 = null, x0 = 0, dy = 0, ind = null, pp = null;
+  // Dueño 06-12: en la lista de chats (sin host) el aviso es el pulpo de Nexbeat (pull_pulpo.js), con el texto chico debajo
   var showInd = function(txt) {
+    if (!host) {
+      if (!pp) { pp = createPullPulpo(indId); el.insertBefore(pp.el, el.firstChild); }
+      pp.setPull(dy, txt); return;
+    }
     if (!ind) {
       ind = document.createElement('div'); ind.id = indId; ind.style.cssText = 'text-align:center;font-size:12px;color:var(--nx-muted);padding:6px 0;';
       if (host) { ind.className = 'nx-est-pullind'; host.appendChild(ind); } else el.insertBefore(ind, el.firstChild);
     }
     ind.textContent = txt;
   };
-  var hideInd = function(ms) { setTimeout(function() { if (ind) { try { ind.remove(); } catch (e) {} ind = null; } }, ms || 0); };
+  var hideInd = function(ms) {
+    if (pp) { var q = pp; pp = null; setTimeout(function() { q.finish(); }, ms || 0); return; }
+    setTimeout(function() { if (ind) { try { ind.remove(); } catch (e) {} ind = null; } }, ms || 0);
+  };
+  // Al soltar: el pulpo gira mientras carga; se cierra al callar los relés (nada recibido en 0,5 s) desde 0,9 s, o a 1,2 s como mucho
+  var loadInd = function(txt) {
+    if (!pp) { showInd(txt); return hideInd(1500); }
+    var q = pp, t0 = Date.now(); pp = null; q.startLoading(txt);
+    var tick = function() {
+      var e = Date.now() - t0, quiet = true;
+      try { var rs = window.bleInterface && window.bleInterface.net && window.bleInterface.net.relays; (rs || []).forEach(function(r) { if (r && Date.now() - (r.rxAt || 0) < 500) quiet = false; }); } catch (x) {}
+      if (e >= 1200 || (e >= 900 && quiet)) q.finish(); else setTimeout(tick, 100);
+    };
+    setTimeout(tick, 900);
+  };
   var xOf = function(e) { var p = e.touches && e.touches[0]; return p && typeof p.clientX === 'number' ? p.clientX : 0; };
   // 34 (dueño 21-11 14:38; su diagnóstico: 10 «Deslizar para actualizar» en 26 s al desplazar contactos, cada uno reenviaba TODOS los
   // pendientes): lo que se desplaza en Contactos es la lista de DENTRO (#main-contacts-list), no `el`, cuyo scrollTop es siempre 0 →
@@ -878,7 +898,7 @@ export function attachPullRefresh(el, indId, host) {
   el.addEventListener('touchend', function() {
     var nowT = Date.now();
     if (y0 !== null && dy > PULL_PX && !scrolled()) {
-      if (nowT - (el._nxPullAt || 0) >= PULL_COOLDOWN_MS) { el._nxPullAt = nowT; showInd('↻ ' + t('est_refreshing', 'Actualizando estados, fotos y chats…')); refreshAll(); hideInd(1500); }
+      if (nowT - (el._nxPullAt || 0) >= PULL_COOLDOWN_MS) { el._nxPullAt = nowT; loadInd('↻ ' + t('est_refreshing', 'Actualizando estados, fotos y chats…')); refreshAll(); }
       else hideInd(600); // recién actualizado: el aviso se va sin repetir el trabajo
     }
     else hideInd(0);
