@@ -24,6 +24,17 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **06-12 diag. automáticos 3232 (Vivo Y03 nuevo nx1ddc1dea ↔ S24, 05-12 23:50), CAUSA HALLADA, SIN ARREGLAR:** agregar de cerca tardó 29,5 s
+  con un enlace BT LISTO (517) desde las 23:50:13. (1) Al tocar «+», `_addNewDevice` (`ble_conn_scan.js`) hace `_linkSeenTell` con la
+  dirección del anuncio «Agregar» (otra MAC del mismo teléfono: 40:7C…/53:36…) y `_wantLink` manual: el nativo apunta ahí al contacto y,
+  como el enlace de antes aún no tiene dueño probado, LLAMA otra vez → 2.º enlace MTU 23 → MTU_MINIMA + SIN_AVANCE → ble→ninguno
+  (S24 cliente / Vivo servidor). Arreglo: con enlace listo a ese NEXO ID, no apuntar otra dirección (en `_linkSeenTell`, también desde
+  el escaneo) y mandar solicitud y kx por el enlace listo. (2) Hermano: solicitudes cruzadas; el Vivo agrega al S24 (23:50:42) antes que
+  el S24 al Vivo (23:51:00); su prueba de vida `lp` sale como «no probó ser él» (INVALIDO, idFail en `LinkFsm.kt`) en vez de «sin clave»
+  → el enlace bueno queda sin dueño y `LinkDial` vuelve a llamar (23:50:52). Falta prueba roja: el simulador tiene UNA dirección por
+  teléfono → añadir a `native_mock.js` una 2.ª dirección de anuncio con «Agregar» abierto. (3) La «mediana 53,2 s de conectado a listo»
+  del Vivo = ese mismo enlace sin dueño (23:50:13 → 23:51:06), no otro fallo. (4) 00:08:51 ble MALO por −94 dBm: cambio con causa medida
+  (bien). (5) Saludos ×233/h: la 3232 (5b724a6) NO lleva la presencia (a)(c); ya está en NEXOCHAT. Falta apuntarlos en el privado.
 - **06-12 (sesión «pulpo, Enter y conteo de relés»), pedidos del dueño HECHOS:** (1) deslizar abajo en la lista de chats = pulpo
   (`src/ui/pull_pulpo.js`, SVG propio con los colores del logo; `estados.js` attachPullRefresh sin host): se abre el hueco, los
   tentáculos se estiran hacia abajo con el dedo, al soltar giran en rueda y se cierra al callar los relés (0,9–1,2 s); colores originales siempre (fuera de `sol_pintor`), ojos del color del fondo (claros en modo sol); la pantalla de
