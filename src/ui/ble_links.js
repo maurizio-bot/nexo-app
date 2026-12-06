@@ -106,6 +106,20 @@ export const BLE_LINK_METHODS = {
       if (typeof this._resendPendingMessages === 'function') this._resendPendingMessages(nx);
     }
   },
+  // M9b paso 3 / M11c (06-12): un fallo TIPIFICADO del Bluetooth (bt_fallos → `nexo:ruta:error`) se le pasa al que decide. Si elegir()
+  // dice CAMBIAR (RADIO_APAGADA, SIN_PERMISO: el Bluetooth ya no puede), lo que iba por el Bluetooth pasa ya a su elección y se reenvía lo
+  // pendiente; si dice ESPERAR (APP_CALLA, MTU_MINIMA, OCUPADO) no se mueve nada (otro camino no lo arregla). Lo demás (SIN_AVANCE,
+  // ENLACE_CAIDO) lo lleva el estado del enlace (_markBleDead, enlace caído).
+  _rutaError(d) {
+    var nx = _normId(d && d.nx);
+    if (!nx || !d || d.camino !== 'ble') return;
+    var ru = this._rutaElegir(nx, null), bt = ru.h && ru.h._bt;
+    if (/: espera$/.test(ru.e.motivo)) { console.log('[RUTA] ' + nx + ': ' + ru.e.motivo + ' (sigue por ' + (ru.e.orden[0] || 'ninguno') + ')'); return; } // i18n-ok: registro
+    if (!/: cambia$/.test(ru.e.motivo) || !bt || !ru.id || ru.id === bt) return;
+    console.log('[RUTA] ' + nx + ': ' + ru.e.motivo + ' → lo que iba por el Bluetooth sale por ' + ru.e.orden[0]); // i18n-ok: registro
+    if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(bt, ru.id);
+    if (typeof this._resendPendingMessages === 'function') this._resendPendingMessages(nx);
+  },
   // Enlace nuevo listo (o prueba explícita): borra la marca y la racha.
   _clearBleDead(mac) { var nd = _normMac(mac); if (nd && this._bleDeadUntil) this._bleDeadUntil.delete(nd); if (nd && this._bleDeadStrikes) this._bleDeadStrikes.delete(nd); },
   // Me llegó algo por ese enlace: prueba de vida solo si soltó UNA vez; con racha (2.ª soltada en < 3 min) lo que falla es mi escritura.
@@ -123,7 +137,8 @@ export const BLE_LINK_METHODS = {
     var nx = _normId(nexoId);
     if (on) {
       // Ronda 2760 (regla del dueño): Wi-Fi muy malo → internet; si no, Bluetooth (3079: también con datos móviles, Bluetooth de emergencia)
-      var to = (this.net && this.net.canReach(nx)) ? _netId(nx) : this._bleReadyFor(nx);
+      // M11c (06-12): ese orden lo da elegir() (lo general sin el Wi-Fi); además no manda a un internet en MALO si el Bluetooth está bien.
+      var to = this._rutaElegir(nx, null, { sin: 'lan' }).id;
       if (to && this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(_lanId(nx), to, { keepTooBig: true }); // 2975: lo grande sigue por el Wi-Fi (degradado ≠ caído)
     }
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
