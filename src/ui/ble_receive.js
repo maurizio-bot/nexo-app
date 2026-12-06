@@ -430,7 +430,7 @@ export const BLE_RECEIVE_METHODS = {
         // guarda, ni se muestra, ni cambia la dirección del contacto (antes la pasaba a la del intruso)
         // (06-12: o lo de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda: group_sobre.js)
         if (!isControl && senderUUID && self._isKnownSender(senderUUID) && !(ctrl && ctrl.type === 'chat' && ctrl.payload && ctrl.payload.e2e === true) && !(data.grpSobre && data.source === 'net')) {
-          console.warn('[E2E] Mensaje sin cifrar atribuido a ' + _normId(senderUUID) + ': descartado');
+          console.warn('[E2E] Mensaje sin cifrar atribuido a ' + _normId(senderUUID) + ': descartado (tipo ' + String((ctrl && (ctrl.type || ctrl.t)) || '?').substring(0, 20) + ', ' + String(content || '').length + ' car., por ' + (/^(lan|net)/i.test(String(deviceId)) ? String(deviceId).substring(0, 3) : 'BT …' + _normMac(deviceId).slice(-4)) + ')'); // 06-12: el diag. no decía qué era
           return;
         }
         if (!senderName || senderName === '') {

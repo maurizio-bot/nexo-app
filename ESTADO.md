@@ -57,6 +57,12 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   Siguiente: con (1)–(4) verdes → prepush limpio → NOVEDADES → push a NEXOCHAT → UNA APK. Luego: medir caminos (CALIDAD §2), paquete
   multimedia (definir en TABLERO del privado), prueba cerrada AAB, idiomas. Dueño: revisar propuesta de cobro §4. Pendiente nativo:
   2 copias/prioridades/etiqueta de grupo en RelayPolicy.kt/NetBg; ✓✓ de grupo juntas (sin diseño).
+- **06-12 diag. automático S24 3232 11:27 (Vivo), ARREGLADO en NEXOCHAT SIN APK:** un enlace MTU 23 soltó un mensaje, 5 s después quedó
+  listo uno nuevo (517) y la soltada TARDÍA de otra escritura del viejo (0,9 s después) contaba como 2.ª de la racha → todas las
+  direcciones del Vivo «muertas» 60 s con Bluetooth listo. Ahora una soltada < 5 s tras un listo no cuenta ni se reparte al enlace
+  recién listo (`ble_links.js` _markBleDead, `ble_startup.js` _bleReadyAt). `deadbt.js` (7): roja antes, verde; contraprueba (soltada a
+  los 5,2 s sí marca). El aviso «Mensaje sin cifrar atribuido» ahora dice tipo, tamaño y enlace (sale tras cada enlace con el Vivo).
+  El MTU 23 al abrir la app (11:25:47) pasó otra vez sin pulsar «Agregar»: la causa de abajo (1) no es la única → mirar enlaces cruzados.
 - **06-12 diag. automáticos 3232 (Vivo Y03 nuevo nx1ddc1dea ↔ S24, 05-12 23:50), CAUSA HALLADA, SIN ARREGLAR:** agregar de cerca tardó 29,5 s
   con un enlace BT LISTO (517) desde las 23:50:13. (1) Al tocar «+», `_addNewDevice` (`ble_conn_scan.js`) hace `_linkSeenTell` con la
   dirección del anuncio «Agregar» (otra MAC del mismo teléfono: 40:7C…/53:36…) y `_wantLink` manual: el nativo apunta ahí al contacto y,
