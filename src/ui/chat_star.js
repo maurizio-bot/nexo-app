@@ -9,7 +9,7 @@ import { t, getLang } from './i18n.js';
 import { _contactName, _findMessage, _getCurrentContactId, _msgSummary, _myNexoId, _normId } from './chat_format.js';
 import { vaultLoadMessages, vaultPatchMessage } from '../vault/vault_manager.js';
 import { _showInfoToast } from './ui_bits.js';
-import { _loadOlderMessages, _olderMessages } from './render.js';
+import { _loadOlderUntil, _olderMessages } from './render.js';
 import { SHEET_CLOSE_SVG } from './share_contacts.js';
 
 var STAR_PATH = '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>';
@@ -63,10 +63,9 @@ export function starredOf(cid) {
 export async function jumpToMessage(id) {
   var sel = '.message[data-msg-id="' + id + '"]';
   var cid = _getCurrentContactId();
-  for (var i = 0; i < 60 && !document.querySelector(sel); i++) {
-    if (!_olderMessages || !_olderMessages.length || _getCurrentContactId() !== cid) break;
-    await _loadOlderMessages();
-  }
+  // PLAN_CAPACIDAD §1 (06-12, chats sin tope de 2000): antes se cargaban como mucho 60 tandas (3600 mensajes): un destacado o un
+  // fijado más atrás daba «ya no está». Ahora se pinta de una vez lo anterior hasta él (render._loadOlderUntil).
+  if (!document.querySelector(sel) && _olderMessages && _olderMessages.length && _getCurrentContactId() === cid) await _loadOlderUntil(id);
   var el = document.querySelector(sel);
   if (!el) { _showInfoToast(t('msg_gone', 'Ese mensaje ya no está en el chat'), 2500); return false; }
   try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
