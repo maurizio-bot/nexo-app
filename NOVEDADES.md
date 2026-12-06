@@ -21,15 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Nuevo: desliza hacia abajo la lista de chats y aparece el pulpo de Nexbeat mientras actualiza.
-- Enter ahora hace salto de línea; se envía con el botón azul.
-- Fotos más ligeras y GIF del teclado como vídeo corto: llegan más rápido.
-- Recuperar tu cuenta al reinstalar es más rápido: copia protegida en tu teléfono.
-- Chats muy largos abren sin trabarse.
-- Menos esperas por Bluetooth y al agregar a alguien a tu lado.
+- Desliza hacia abajo la lista de chats: el pulpo de Nexbeat la actualiza.
+- Enter hace salto de línea; se envía con el botón azul.
+- Fotos más ligeras y GIF como vídeo corto.
+- Recuperar la cuenta al reinstalar es más rápido.
+- Chats largos abren sin trabarse; menos esperas por Bluetooth.
 - Arreglado: por un puente dejaban de llegar mensajes.
-- Idioma automático: si no tenemos el de tu teléfono, sale en inglés.
-- Un archivo que pasa del Bluetooth al Wi-Fi sigue donde iba, sin empezar de cero.
+- 13 idiomas nuevos (alemán, chino, japonés, árabe…); si no está el tuyo, inglés.
+- Un archivo que pasa del Bluetooth al Wi-Fi sigue donde iba.
 </es-419>
 <!-- /APK -->
 

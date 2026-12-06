@@ -41,7 +41,7 @@ for (const f of ['index.html']) {
   while ((m = r2.exec(txt))) { if (!used.has(m[1])) used.set(m[1], new Set()); used.get(m[1]).add(f); }
 }
 
-const VACIAS_OK = new Set(['grp_ago_prefix:it', 'grp_ago_prefix:en']); // vacías a propósito: en it/en la unidad va sin prefijo
+const VACIAS_OK = new Set(['it', 'en', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ja', 'ko', 'zh'].map((l) => 'grp_ago_prefix:' + l)); // vacías a propósito: en estos idiomas «hace» va detrás del número (en grp_ago_min/_h)
 const faltan = [], vacias = [], iguales = [], sinTabla = [], sinUso = [];
 for (const k of keys) {
   const v = STR[k];

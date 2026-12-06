@@ -18,8 +18,8 @@ import ES from './i18n/es.js';
 // 22-11: segunda parte de cada idioma (la primera llegó al tope de 1000 líneas por archivo); los textos nuevos van en <idioma>_b.js
 import ES_B from './i18n/es_b.js';
 
-export var LANGS = ['es', 'it', 'en', 'pt', 'fr'];
-export var LANG_NAMES = { es: 'Español', it: 'Italiano', en: 'English', pt: 'Português (Brasil)', fr: 'Français' };
+export var LANGS = ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh'];
+export var LANG_NAMES = { es: 'Español', it: 'Italiano', en: 'English', pt: 'Português (Brasil)', fr: 'Français', de: 'Deutsch', id: 'Bahasa Indonesia', hi: 'हिन्दी', uk: 'Українська', ru: 'Русский', tr: 'Türkçe', vi: 'Tiếng Việt', th: 'ไทย', tl: 'Filipino', ar: 'العربية', ja: '日本語', ko: '한국어', zh: '中文（简体）' };
 // Idiomas que se escriben de derecha a izquierda (el documento lleva dir="rtl")
 export var RTL_LANGS = ['ar'];
 
@@ -36,6 +36,19 @@ var LOADERS = {
   en: function() { return Promise.all([import(/* webpackChunkName: "i18n-en" */ './i18n/en.js'), import(/* webpackChunkName: "i18n-en" */ './i18n/en_b.js')]); },
   pt: function() { return Promise.all([import(/* webpackChunkName: "i18n-pt" */ './i18n/pt.js'), import(/* webpackChunkName: "i18n-pt" */ './i18n/pt_b.js')]); }, // 3123 (dueño 15-11): portugués de Brasil
   fr: function() { return Promise.all([import(/* webpackChunkName: "i18n-fr" */ './i18n/fr.js'), import(/* webpackChunkName: "i18n-fr" */ './i18n/fr_b.js')]); }, // 3123: francés
+  de: function() { return Promise.all([import(/* webpackChunkName: "i18n-de" */ './i18n/de.js'), import(/* webpackChunkName: "i18n-de" */ './i18n/de_b.js')]); },
+  id: function() { return Promise.all([import(/* webpackChunkName: "i18n-id" */ './i18n/id.js'), import(/* webpackChunkName: "i18n-id" */ './i18n/id_b.js')]); },
+  hi: function() { return Promise.all([import(/* webpackChunkName: "i18n-hi" */ './i18n/hi.js'), import(/* webpackChunkName: "i18n-hi" */ './i18n/hi_b.js')]); },
+  uk: function() { return Promise.all([import(/* webpackChunkName: "i18n-uk" */ './i18n/uk.js'), import(/* webpackChunkName: "i18n-uk" */ './i18n/uk_b.js')]); },
+  ru: function() { return Promise.all([import(/* webpackChunkName: "i18n-ru" */ './i18n/ru.js'), import(/* webpackChunkName: "i18n-ru" */ './i18n/ru_b.js')]); },
+  tr: function() { return Promise.all([import(/* webpackChunkName: "i18n-tr" */ './i18n/tr.js'), import(/* webpackChunkName: "i18n-tr" */ './i18n/tr_b.js')]); },
+  vi: function() { return Promise.all([import(/* webpackChunkName: "i18n-vi" */ './i18n/vi.js'), import(/* webpackChunkName: "i18n-vi" */ './i18n/vi_b.js')]); },
+  th: function() { return Promise.all([import(/* webpackChunkName: "i18n-th" */ './i18n/th.js'), import(/* webpackChunkName: "i18n-th" */ './i18n/th_b.js')]); },
+  tl: function() { return Promise.all([import(/* webpackChunkName: "i18n-tl" */ './i18n/tl.js'), import(/* webpackChunkName: "i18n-tl" */ './i18n/tl_b.js')]); },
+  ar: function() { return Promise.all([import(/* webpackChunkName: "i18n-ar" */ './i18n/ar.js'), import(/* webpackChunkName: "i18n-ar" */ './i18n/ar_b.js')]); },
+  ja: function() { return Promise.all([import(/* webpackChunkName: "i18n-ja" */ './i18n/ja.js'), import(/* webpackChunkName: "i18n-ja" */ './i18n/ja_b.js')]); },
+  ko: function() { return Promise.all([import(/* webpackChunkName: "i18n-ko" */ './i18n/ko.js'), import(/* webpackChunkName: "i18n-ko" */ './i18n/ko_b.js')]); },
+  zh: function() { return Promise.all([import(/* webpackChunkName: "i18n-zh" */ './i18n/zh.js'), import(/* webpackChunkName: "i18n-zh" */ './i18n/zh_b.js')]); },
 };
 var _loading = {};
 // Carga los textos de un idioma (una vez). Si no se puede (archivo que falta), el idioma queda con el respaldo en español. Nunca rechaza.

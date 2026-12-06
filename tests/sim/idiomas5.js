@@ -20,6 +20,7 @@ global.window = { dispatchEvent: () => true, Capacitor: { Plugins: { NexoBLE: { 
 (async () => {
   const r = { prueba: 'idiomas5', build: path.basename(buildDir) };
   const m = await importSrc('ui/i18n.js');
+  await m._loadAllForTest(); // 06-12: solo el español va en el paquete; los demás idiomas se cargan aparte
   r.idiomas = m.LANGS.join(',');
   r.I1_cinco = ['es', 'it', 'en', 'pt', 'fr'].every((l) => m.LANGS.indexOf(l) >= 0) && m.langName('pt') === 'Português (Brasil)' && m.langName('fr') === 'Français';
   const T = {};
@@ -29,7 +30,7 @@ global.window = { dispatchEvent: () => true, Capacitor: { Plugins: { NexoBLE: { 
   const pt = m.getLang(), ptTxt = m.t('settings_title');
   store = {}; navLang = 'fr-CA'; m._resetForTest();
   const fr = m.getLang(), frTxt = m.t('settings_title');
-  store = {}; navLang = 'de-DE'; m._resetForTest();
+  store = {}; navLang = 'nl-NL'; m._resetForTest();
   const de = m.getLang();
   r.I2_telefono = { pt, ptTxt, fr, frTxt, de };
   r.I2_ok = pt === 'pt' && fr === 'fr' && de === 'en' && !!T.pt && ptTxt === T.pt.settings_title && !!T.fr && frTxt === T.fr.settings_title && ptTxt !== 'Ajustes' && frTxt !== 'Ajustes';

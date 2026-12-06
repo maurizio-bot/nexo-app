@@ -34,18 +34,18 @@ global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:lang') lastLan
   store = {}; navLang = 'en-US'; m._resetForTest();
   r.default_en = m.getLang() === 'en' && m.t('settings_title') === 'Settings';
 
-  // 3) Idioma del teléfono desconocido (p. ej. alemán) y sin otro nuestro en la lista → inglés (dueño 06-12)
-  store = {}; navLang = 'de-DE'; m._resetForTest();
+  // 3) Idioma del teléfono desconocido (p. ej. neerlandés) y sin otro nuestro en la lista → inglés (dueño 06-12)
+  store = {}; navLang = 'nl-NL'; m._resetForTest();
   r.desconocido_cae_a_en = m.getLang() === 'en' && m.t('settings_title') === 'Settings';
 
-  // 3b) Primero alemán, luego italiano → italiano (se mira la lista entera, no solo el primero)
-  store = {}; navLang = 'de-DE'; navList = ['de-DE', 'it-IT', 'es-MX']; m._resetForTest();
+  // 3b) Primero neerlandés, luego italiano → italiano (se mira la lista entera, no solo el primero)
+  store = {}; navLang = 'nl-NL'; navList = ['nl-NL', 'it-IT', 'es-MX']; m._resetForTest();
   r.segundo_de_la_lista = m.getLang() === 'it';
   navList = null;
-  r.pickLang = m.pickLang(['ja-JP', 'pt-BR']) === 'pt' && m.pickLang([]) === 'en' && m.pickLang(['ES-mx']) === 'es';
+  r.pickLang = m.pickLang(['nl-NL', 'pt-BR']) === 'pt' && m.pickLang(['fil-PH']) === 'tl' && m.pickLang(['in-ID']) === 'id' && m.pickLang(['ja-JP']) === 'ja' && m.pickLang([]) === 'en' && m.pickLang(['ES-mx']) === 'es';
 
-  // 4) La elección guardada manda sobre el del teléfono (teléfono en alemán, guardado italiano)
-  store = { nexo_lang: 'it' }; navLang = 'de-DE'; m._resetForTest();
+  // 4) La elección guardada manda sobre el del teléfono (teléfono en neerlandés, guardado italiano)
+  store = { nexo_lang: 'it' }; navLang = 'nl-NL'; m._resetForTest();
   r.guardado_manda = m.getLang() === 'it' && m.t('language') === 'Lingua';
 
   // 5) setLang cambia t(), guarda y avisa
