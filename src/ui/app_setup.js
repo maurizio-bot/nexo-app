@@ -339,12 +339,7 @@ export function _setupMessageInput() {
       _isComposing = false;
       _updateBtnState();
     });
-    input.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter' && !_isComposing) {
-        e.preventDefault();
-        _doSend();
-      }
-    });
+    // Dueño 06-12: el Enter del teclado NO envía: salta de línea (comportamiento normal del cuadro de texto). Solo envía el botón azul.
     btn.addEventListener('click', function(e) {
       if (_isLongPress) {
         _isLongPress = false;

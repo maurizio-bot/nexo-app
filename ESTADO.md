@@ -24,6 +24,13 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **06-12 (sesión «pulpo, Enter y conteo de relés»), pedidos del dueño HECHOS:** (1) deslizar abajo en la lista de chats = pulpo
+  (`src/ui/pull_pulpo.js`, SVG propio con los colores del logo; `estados.js` attachPullRefresh sin host): se abre el hueco, los
+  tentáculos se estiran hacia abajo con el dedo, al soltar giran en rueda y se cierra al callar los relés (0,9–1,2 s); colores originales siempre (fuera de `sol_pintor`), ojos del color del fondo (claros en modo sol); la pantalla de
+  Estados (con host) sigue con texto. (2) Diagnóstico: «Respuesta de los relés (última hora)» por relé (guardó / limitó / rechazó /
+  sin respuesta) y «Desde que abrió la app» por clase (guardados en algún relé / enviados) (`net_publish.js` _relayResult/_resLine,
+  llamado desde el OK en `net_relays.js`). (3) Enter del teclado = salto de línea, no envía (`app_setup.js`, `enterkeyhint="enter"`).
+  Pruebas `conteorele.js` y `enterpulpo.js` (rojas con 821e67f, verdes; en `ci.js`).
 - **06-12 diag. manual S24 3229 (05-12 19:34), sesión «NEXO diagnostic log»:** 2 fallos reales arreglados, **APK 3231 VERDE** (05-12 21:26 México, e1194c5):
   (1) un NACK (el otro pide trozos) ya olvida la marca «guardado en un relé» de esos trozos: el grupo a Marcos se abortaba en bucle sin
   republicarse (`chat_stream.js` handleNack; `reenvionet.js` nack_*); (2) «vuelvo a pedir a los relés» pide a cada relé solo desde su vuelta

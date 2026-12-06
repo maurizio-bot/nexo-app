@@ -55,8 +55,24 @@ export const netPublish = {
     var ps = this._pubStats || (this._pubStats = { t: [], porRele: {} }), cl = (this._evClase && this._evClase.get(ev)) || (ev && ev.kind === BLOB_KIND ? 'archivo (trozo)' : 'otro');
     ps.t.push([now, cl, _relayHost(r.url || ''), (ev && ev.id) || '']);
     if (ps.t.length > 6000) ps.t.splice(0, ps.t.length - 6000);
+    // Dueño 06-12 («contar los mensajes que se mandan al relé, un conteo real»): desde que abrió la app, por clase, cada sobre UNA vez
+    // (aunque vaya a varios relés) y luego cuántos quedaron guardados en al menos un relé (_relayResult)
+    var id = (ev && ev.id) || '';
+    if (id) {
+      var ids = ps.ids || (ps.ids = new Map()), tot = ps.tot || (ps.tot = {});
+      if (!ids.has(id)) { ids.set(id, { cl: cl, ok: false }); (tot[cl] || (tot[cl] = { n: 0, ok: 0 })).n++; if (ids.size > 6000) ids.delete(ids.keys().next().value); }
+    }
     var h = _relayHost(r.url || ''), n = this._relaySent(r, now), pr = ps.porRele[h] || (ps.porRele[h] = { pico: 0, picoAt: 0 });
     if (n > pr.pico || now - pr.picoAt > PUB_STATS_MS) { pr.pico = n; pr.picoAt = now; }
+  },
+  // Dueño 06-12: la respuesta de un relé a un sobre mío (OK sí/no): guardado, limitado (ritmo/castigo/política) u otro «no»
+  _relayResult(url, id, ok, msg) {
+    var ps = this._pubStats, info = ps && ps.ids && ps.ids.get(id);
+    if (!info) return; // no es un sobre contado (identificación, buzón de otro…)
+    var k = ok ? 'ok' : (tipoLimite(msg) ? 'lim' : 'no');
+    (ps.res || (ps.res = [])).push([Date.now(), _relayHost(url || ''), k]);
+    if (ps.res.length > 6000) ps.res.splice(0, ps.res.length - 6000);
+    if (ok && !info.ok) { info.ok = true; ps.tot[info.cl].ok++; }
   },
   // De qué clase es un sobre (para la cuenta del diagnóstico) y si es de prioridad baja (saludo: solo la mitad del tope de cada relé)
   _marcar(ev, clase, baja) {
@@ -82,7 +98,19 @@ export const netPublish = {
       var cap = u ? self._relayCap(u, now) : 0, pr = ps.porRele[h];
       return h + ' ' + rel[h] + ' (pico ' + ((pr && now - pr.picoAt < PUB_STATS_MS) ? pr.pico : '?') + '/min' + (cap ? ', tope ' + cap + '/min' : '') + ')';
     }).join(' · ');
-    return 'Sobres a los relés (última hora): ' + (cs || 'ninguno') + ' · por relé: ' + rs + (this._fullSkips ? ' · sobres que no fueron a un relé lleno: ' + this._fullSkips : ''); // i18n-ok: diagnóstico
+    return 'Sobres a los relés (última hora): ' + (cs || 'ninguno') + ' · por relé: ' + rs + (this._fullSkips ? ' · sobres que no fueron a un relé lleno: ' + this._fullSkips : '') + this._resLine(rel, now); // i18n-ok: diagnóstico
+  },
+  // Dueño 06-12: qué contestó cada relé (última hora; «sin respuesta» = enviados que no contestó o aún no) y el total desde que abrió
+  // la app por clase: sobres y cuántos quedaron guardados en al menos un relé
+  _resLine(rel, now) {
+    var ps = this._pubStats, by = {};
+    (ps.res || []).forEach(function(a) { if (now - a[0] > PUB_STATS_MS) return; var o = by[a[1]] || (by[a[1]] = { ok: 0, lim: 0, no: 0 }); o[a[2]]++; });
+    var rr = Object.keys(rel).map(function(h) {
+      var o = by[h] || { ok: 0, lim: 0, no: 0 }, sin = Math.max(0, rel[h] - o.ok - o.lim - o.no);
+      return h + ' guardó ' + o.ok + (o.lim ? ', limitó ' + o.lim : '') + (o.no ? ', rechazó ' + o.no : '') + (sin ? ', sin respuesta ' + sin : '');
+    }).join(' · ');
+    var tot = ps.tot || {}, ts = Object.keys(tot).sort(function(a, b) { return tot[b].n - tot[a].n; }).map(function(k) { return k + ' ' + tot[k].ok + '/' + tot[k].n; }).join(', ');
+    return (rr ? '\n  Respuesta de los relés (última hora): ' + rr : '') + (ts ? '\n  Desde que abrió la app (guardados en algún relé / enviados): ' + ts : ''); // i18n-ok: diagnóstico
   },
   // Un relé limitó por ritmo: aprende su tope con lo que le mandé en el último minuto (sobrevive al reinicio)
   _relayLearnCap(u, r, now) {

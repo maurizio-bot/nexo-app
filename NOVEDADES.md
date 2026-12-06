@@ -21,12 +21,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: un mensaje que el otro pedía de nuevo ya no se queda sin volver a salir.
-- Menos datos: Nexbeat ya no baja varias veces lo mismo de internet cuando espera una confirmación.
+- Nuevo: al deslizar hacia abajo la lista de chats aparece el pulpo de Nexbeat; estira sus tentáculos contigo y gira mientras actualiza.
+- La tecla Enter del teclado ahora hace un salto de línea; el mensaje solo se envía con el botón azul.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3231 (06-12-2026)
+- Arreglado: un mensaje que el otro pedía de nuevo ya no se queda sin volver a salir.
+- Menos datos: Nexbeat ya no baja varias veces lo mismo de internet cuando espera una confirmación.
 
 ### APK 3230 (06-12-2026)
 - Arreglado: con alguien a tu lado, al reconectar por Bluetooth los mensajes ya no se van por internet.
