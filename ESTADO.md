@@ -26,7 +26,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
 - **06-12 (sesión «pulpo, Enter y conteo de relés»), pedidos del dueño HECHOS:** (1) deslizar abajo en la lista de chats = pulpo
   (`src/ui/pull_pulpo.js`, SVG propio con los colores del logo; `estados.js` attachPullRefresh sin host): se abre el hueco, los
-  tentáculos se estiran hacia abajo con el dedo, al soltar giran en rueda y se cierra al callar los relés (0,9–1,2 s); la pantalla de
+  tentáculos se estiran hacia abajo con el dedo, al soltar giran en rueda y se cierra al callar los relés (0,9–1,2 s); colores originales siempre (fuera de `sol_pintor`), ojos del color del fondo (claros en modo sol); la pantalla de
   Estados (con host) sigue con texto. (2) Diagnóstico: «Respuesta de los relés (última hora)» por relé (guardó / limitó / rechazó /
   sin respuesta) y «Desde que abrió la app» por clase (guardados en algún relé / enviados) (`net_publish.js` _relayResult/_resLine,
   llamado desde el OK en `net_relays.js`). (3) Enter del teclado = salto de línea, no envía (`app_setup.js`, `enterkeyhint="enter"`).

@@ -22,7 +22,19 @@ function _tentacle(a, L, c, dir) {
   return d;
 }
 
-export function createPullPulpo(id) {
+// Ojos huecos = del color de la pantalla de detrás (negro en oscuro; claro en modo sol, que aclara el fondo). El pulpo en sí no
+// cambia nunca: sol_pintor.js lo deja fuera (SOL_KEEP '.nx-pulpo-svg'), con sus colores originales.
+function _fondo(n) {
+  try {
+    for (; n && n.nodeType === 1; n = n.parentNode) {
+      var c = getComputedStyle(n).backgroundColor || '', m = /rgba?\(([^)]+)\)/.exec(c);
+      if (m) { var p = m[1].split(',').map(function(x) { return parseFloat(x); }); if (p.length < 4 || p[3] > 0.5) return c; }
+    }
+  } catch (e) {}
+  return (typeof document !== 'undefined' && document.documentElement.classList.contains('nx-sol')) ? '#e8e8e8' : '#000';
+}
+
+export function createPullPulpo(id, bgEl) {
   var g = 'nxpp' + (++_gid), NS = 'http://www.w3.org/2000/svg';
   var box = document.createElement('div');
   if (id) box.id = id;
@@ -30,12 +42,14 @@ export function createPullPulpo(id) {
   box.style.cssText = 'height:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;opacity:0;pointer-events:none;';
   var svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 ' + VW + ' ' + VH); svg.setAttribute('width', '46'); svg.setAttribute('height', String(Math.round(46 * VH / VW)));
-  svg.setAttribute('aria-hidden', 'true'); svg.style.flex = '0 0 auto';
+  svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'nx-pulpo-svg'); svg.style.flex = '0 0 auto';
   svg.innerHTML = '<defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#4cc6ff"/><stop offset="1" stop-color="#6a4cff"/></linearGradient></defs>' +
     '<g class="nx-pp-t" fill="none" stroke="url(#' + g + ')" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></g>' +
     '<path fill="url(#' + g + ')" d="M' + (HX - 9) + ' ' + (HY - 15) + ' Q' + (HX - 3) + ' ' + (HY - 13) + ' ' + HX + ' ' + (HY - HR) +
       ' A' + HR + ' ' + HR + ' 0 1 1 ' + (HX - HR) + ' ' + HY + ' Q' + (HX - HR) + ' ' + (HY - 8) + ' ' + (HX - 9) + ' ' + (HY - 15) + 'Z"/>' +
-    '<circle cx="' + (HX + 2) + '" cy="' + (HY + 1) + '" r="2" fill="var(--nx-bg,#000)"/><circle cx="' + (HX + 7) + '" cy="' + (HY + 1) + '" r="2" fill="var(--nx-bg,#000)"/>';
+    '<circle class="nx-pp-ojo" cx="' + (HX + 2) + '" cy="' + (HY + 1) + '" r="2"/><circle class="nx-pp-ojo" cx="' + (HX + 7) + '" cy="' + (HY + 1) + '" r="2"/>';
+  var ojos = function() { var c = _fondo(bgEl); Array.prototype.forEach.call(svg.querySelectorAll('.nx-pp-ojo'), function(o) { o.setAttribute('fill', c); }); };
+  ojos();
   var tg = svg.querySelector('.nx-pp-t'), paths = [];
   for (var i = 0; i < N; i++) { var p = document.createElementNS(NS, 'path'); tg.appendChild(p); paths.push(p); }
   var cap = document.createElement('div');
@@ -71,7 +85,7 @@ export function createPullPulpo(id) {
     },
     startLoading: function(txt) {
       if (gone) return;
-      mode = 'load'; rel = 0; t0 = _now(); cap.textContent = txt || '';
+      mode = 'load'; rel = 0; t0 = _now(); cap.textContent = txt || ''; ojos();
       box.style.transition = 'height 0.25s ease'; box.style.height = LOAD_H + 'px'; box.style.opacity = '1';
       if (!raf) raf = _raf(loop);
     },

@@ -21,7 +21,9 @@ export var SOL_KEEP = ['.message.own', '.nx-btn-p', '.send-btn', '#ble-fab-btn',
   // 03-12 (dueño, foto del modo concierto al sol: «los colores se ven afectados y no es posible entender»): los colores que SON un
   // significado (🔵 juntos 🟢 cerca 🟡 intermedio 🔴 lejos, avisos amarillos) no se invierten: el amarillo salía café y el rojo rosa.
   // Se quedan como en oscuro; al sol llevan un aro oscuro para verse sobre el fondo claro (nexo_theme.css, html.nx-sol .nx-sem).
-  '.nx-sem', '.nx-cc-note', '#nexo-cc-bar.cc-inv', '#nexo-cc-top', '.nx-cc-tag'];
+  '.nx-sem', '.nx-cc-note', '#nexo-cc-bar.cc-inv', '#nexo-cc-top', '.nx-cc-tag',
+  // 06-12 (dueño): el pulpo de «deslizar para actualizar» siempre con sus colores originales (sus ojos los pinta pull_pulpo.js)
+  '.nx-pulpo-svg'];
 var KEEP_SEL = SOL_KEEP.join(',');
 // 02-12 (dueño, foto del chat con fondo al sol: «los mensajes recibidos ni se leen»): el fondo elegido estaba en SOL_KEEP y eso dejaba
 // con los colores OSCUROS todo lo que hay DENTRO de esa pantalla (letra clara sobre el fondo aclarado). Lo único que no cambia del

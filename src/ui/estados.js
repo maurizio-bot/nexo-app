@@ -854,7 +854,7 @@ export function attachPullRefresh(el, indId, host) {
   // Dueño 06-12: en la lista de chats (sin host) el aviso es el pulpo de Nexbeat (pull_pulpo.js), con el texto chico debajo
   var showInd = function(txt) {
     if (!host) {
-      if (!pp) { pp = createPullPulpo(indId); el.insertBefore(pp.el, el.firstChild); }
+      if (!pp) { pp = createPullPulpo(indId, el); el.insertBefore(pp.el, el.firstChild); }
       pp.setPull(dy, txt); return;
     }
     if (!ind) {

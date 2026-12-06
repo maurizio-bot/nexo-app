@@ -4,6 +4,8 @@
 //  P1  deslizar hacia abajo en la lista de chats: se abre el hueco con el pulpo (8 tentáculos dibujados) y al estirar más los tentáculos
 //      se alargan (derechitos hacia abajo)
 //  P2  al soltar: queda girando con «Actualizando…»; al terminar (≤ 1,5 s) el hueco se cierra y el pulpo desaparece
+//  P3  (dueño 06-12) ojos huecos del color de la pantalla: oscuros en modo oscuro, claros en modo sol; el pulpo (degradado) con sus
+//      colores originales en los dos (el modo sol no lo toca)
 // Uso: node enterpulpo.js builds/wip
 'use strict';
 const fs = require('fs');
@@ -56,7 +58,21 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
   await sleep(1600);
   r.P2_desaparece = !box.isConnected && !cv.querySelector('.nx-pulpo-pull');
 
-  const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
+  // P3
+  const pullBox = () => { touch('touchstart', 100); touch('touchmove', 200); return cv.querySelector('.nx-pulpo-pull'); };
+  const lum = (c) => { const m = String(c).match(/\d+(\.\d+)?/g) || []; if (/^#/.test(c)) { let h = c.slice(1); if (h.length === 3) h = h.split('').map((x) => x + x).join(''); return parseInt(h.slice(0, 2), 16) + parseInt(h.slice(2, 4), 16) + parseInt(h.slice(4, 6), 16); } return (+m[0]) + (+m[1]) + (+m[2]); };
+  const stops = (b) => [...b.querySelectorAll('stop')].map((x) => x.getAttribute('stop-color')).join(',');
+  const b1 = pullBox(); const ojoOsc = b1.querySelector('.nx-pp-ojo').getAttribute('fill'), st1 = stops(b1); touch('touchend', null); await sleep(400);
+  win.__nexoSol.setModoSol('claro'); await sleep(400);
+  cv._nxPullAt = 0;
+  const b2 = pullBox(); await sleep(200); const ojoSol = b2.querySelector('.nx-pp-ojo').getAttribute('fill'), st2 = stops(b2); touch('touchend', null);
+  r.P3_ojos_oscuros_en_oscuro = lum(ojoOsc) < 150;
+  r.P3_ojos_claros_al_sol = lum(ojoSol) > 500;
+  r.P3_pulpo_colores_originales = st1 === '#4cc6ff,#6a4cff' && st2 === st1;
+  if (!(r.P3_ojos_oscuros_en_oscuro && r.P3_ojos_claros_al_sol)) r.ojos = ojoOsc + ' / ' + ojoSol + ' / ' + st2;
+  win.__nexoSol.setModoSol('oscuro');
+
+  const ok = Object.keys(r).filter((k) => k !== 'prueba' && k !== 'ojos').every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ENTERPULPO ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
