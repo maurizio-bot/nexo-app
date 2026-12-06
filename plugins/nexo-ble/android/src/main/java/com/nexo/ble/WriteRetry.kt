@@ -56,6 +56,14 @@ object WriteRetry {
     fun waitForClientSetup(viaClient: Boolean, setupDone: Boolean, waitedMs: Long): Boolean =
         viaClient && !setupDone && waitedMs < SETUP_WAIT_MAX_MS
 
+    // 06-12 (auditoría, hallazgo 4): al soltar un mensaje, ¿el enlace está VIVO (el otro nos sigue escribiendo: lo suyo llega) y lo que
+    // pasa es que la radio no da abasto (contrapresión), o está muerto (no llega nada)? Se le dice a la app en onWriteDropped («alive») para
+    // que no dé por muerto un enlace vivo por una ráfaga (antes la app eximía al vecino-PUENTE por identidad; ahora vale para cualquiera).
+    // Un enlace a medias (me llega lo suyo pero lo mío nunca sale) lo resuelve la app con la 2.ª soltada seguida (racha) y aquí el cierre
+    // por racha (shouldCloseStuckLink), que no cambia.
+    const val ALIVE_RX_MS = 8000L
+    fun aliveOnDrop(rxAgoMs: Long): Boolean = rxAgoMs in 0..ALIVE_RX_MS
+
     data class Decision(val drop: Boolean, val delayMs: Long)
 
     /** streak = cuántos mensajes SEGUIDOS se descartaron a este enlace (se reinicia en cuanto una escritura sale bien). */

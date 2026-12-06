@@ -68,6 +68,15 @@ class WriteRetryTest {
 
     // 3262 (COLA 15; Motorola→S24 20-11 14:09): con «ocupado» (201) no se prueba la escritura con respuesta (daría el mismo 201 y, si
     // entra, deja el enlace hasta 30 s esperando a una app que puede estar congelada); con otros fallos se mantiene como estaba
+    // 06-12 (auditoría, hallazgo 4): al soltar un mensaje se distingue enlace vivo (contrapresión) de muerto por lo que llega del otro
+    @Test fun alSoltarDistingueVivoDeMuerto() {
+        assertTrue(WriteRetry.aliveOnDrop(500), "lo suyo llegó hace medio segundo: vivo, la radio no da abasto")
+        assertTrue(WriteRetry.aliveOnDrop(WriteRetry.ALIVE_RX_MS), "en el límite: vivo")
+        assertFalse(WriteRetry.aliveOnDrop(WriteRetry.ALIVE_RX_MS + 1), "callado más que la ventana de reintentos: muerto")
+        assertFalse(WriteRetry.aliveOnDrop(-1), "nunca llegó nada: muerto")
+        assertTrue(WriteRetry.ALIVE_RX_MS >= WriteRetry.maxWaitMs(), "la ventana cubre los reintentos de la escritura (~6 s)")
+    }
+
     @Test fun conOcupadoNoSePruebaDefault() {
         assertFalse(WriteRetry.fallbackToDefault(WriteRetry.GATT_BUSY), "201 = ocupado: se espera, no se prueba DEFAULT")
         assertEquals(201, WriteRetry.GATT_BUSY, "ERROR_GATT_WRITE_REQUEST_BUSY de Android")

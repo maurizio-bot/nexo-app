@@ -213,7 +213,9 @@ internal fun NexoBlePlugin.processWriteQueue(macNorm: String) {
             btErr("drop", "Write fallo para $macNorm durante ~${WriteRetry.maxWaitMs() / 1000} s (enlace congestionado/atascado): mensaje descartado entero ($dropped trozos" + (if (item.bytes != null) ", binario ${item.bytes.size} B" else "") + ")")
             // #dueño 04-11: avisar a la capa de arriba que este enlace BT soltó un mensaje (muerto/atascado) → re-rutea
             // por internet/Wi-Fi al toque en vez de seguir martillando el Bluetooth («internet antes que un BT muerto»).
-            notifyListeners("onWriteDropped", JSObject().put("mac", macNorm))
+            // 06-12 (hallazgo 4): con «alive» = el otro nos sigue escribiendo (contrapresión de la radio, no enlace muerto)
+            val rxAgo = lastRxAt[macNorm]?.let { System.currentTimeMillis() - it } ?: -1L
+            notifyListeners("onWriteDropped", JSObject().put("mac", macNorm).put("alive", WriteRetry.aliveOnDrop(rxAgo)).put("rxAgoMs", rxAgo))
             // #129 (dueño 08-11): tras N mensajes SEGUIDOS descartados al mismo enlace, está atascado de verdad → soltar
             // TODA la cola de ese MAC de una, en vez de moler cada mensaje ~6 s (el martilleo de ~2 min del diagnóstico).
             // La capa de arriba ya re-rutea/reintenta por otro camino (onWriteDropped + resume). El streak se reinicia

@@ -98,7 +98,11 @@ export const BLE_LINK_METHODS = {
   // el BT, lo marco muerto un rato y MUEVO lo que iba por ahí al mejor camino de AHORA (internet/Wi-Fi) con relink, si lo
   // hay. Cumple «internet antes que un Bluetooth muerto» y baja la espera. Si no hay otro camino, no cambia nada (sigue el
   // flujo normal del BT: reintento/pendiente). El cooldown evita volver a elegir el mismo enlace muerto al toque.
-  _markBleDead(mac) {
+  // 06-12 (auditoría, hallazgo 4): info.alive = el nativo vio llegar lo del otro por ese enlace mientras lo mío no salía: es CONTRAPRESIÓN
+  // (la radio no da abasto, p. ej. la ráfaga de saludos y suscripciones del puente al arrancar), no un enlace muerto. La 1.ª soltada así no
+  // lo marca ni mueve nada (el mensaje se reintenta); una 2.ª seguida (< 3 min) sí: un enlace a medias (me llega lo suyo, lo mío nunca sale)
+  // no se queda colgado. Reemplaza la excepción por identidad del vecino-puente (24-11), que tapaba también un puente muerto de verdad.
+  _markBleDead(mac, info) {
     var self = this, nd = _normMac(mac);
     if (!nd || !this._bleDeadUntil) return;
     var now = Date.now();
@@ -109,12 +113,13 @@ export const BLE_LINK_METHODS = {
     this._bleDeadUntil.set(nd, until);
     var nx = _normId(this._macToNexoId.get(nd));
     this._bleDeadStrikes.set(nd, { n: n, at: now });
+    if (info && info.alive === true && n === 1) {
+      this._bleDeadUntil.delete(nd); // la racha (n) queda anotada: una 2.ª soltada seguida sí lo marca
+      console.log('[BLEInterface] BT de ' + (nx || nd) + ' soltó un mensaje pero sigue vivo (lo suyo llegó hace ' + Math.round((info.rxAgoMs || 0) / 100) / 10 + ' s): contrapresión, no lo doy por muerto'); // i18n-ok: registro
+      return;
+    }
     if (!nx) return;
     try { btFalla(this, nx, 'escritura_soltada'); } catch (e) {} // M9b: SIN_AVANCE
-    // 24-11 (diagnóstico S24 07:38, puente con Roberto): el enlace por el que un vecino me PRESTA su internet no se da por muerto por una
-    // escritura soltada en la ráfaga del arranque (saludos y suscripciones): era mi único camino a internet; al marcarlo muerto el desempate
-    // cerraba sus dos enlaces y se reconectaba 3 veces en 10 min. El puente reintenta lo suyo en orden (gw_link _txPump).
-    try { if (this.net && this.net.gw && this.net.gw.isBridge(nx)) { this._bleDeadUntil.delete(nd); this._bleDeadStrikes.delete(nd); console.log('[BLEInterface] BT de ' + nx + ' soltó un mensaje, pero es mi puente a internet: no lo doy por muerto'); return; } } catch (e) {}
     // Android usa VARIAS direcciones BT para el mismo NEXO (anunciar vs conectar); con MTU 23 suelen estar todas igual de
     // mal. Marco muertas TODAS las de este contacto → el resolvedor cae a internet de una, sin ir dirección por dirección.
     this._deviceStates.forEach(function (st, key) {
