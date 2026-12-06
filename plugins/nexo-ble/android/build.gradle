@@ -69,4 +69,7 @@ dependencies {
     // M2 (paquete multimedia, decisión del dueño 04-12): fotos en AVIF (libavif + libaom, BSD-3). La 3.0.0 y no la 3.0.2: esta se compiló
     // con Kotlin 2.4 y nuestro compilador (2.2.20) solo lee hasta la 2.3. Pesa en la APK (arm64 ~11 MB, armv7 ~5,5 MB sin comprimir).
     implementation 'io.github.awxkee:avif-coder:3.0.0'
+    // Fénix fase 3 (06-12): copia de la cuenta en Google Block Store (unos KB, cifrados de extremo a extremo con el bloqueo de pantalla;
+    // solo si el teléfono tiene servicios de Google). Ver PluginCopia.kt y docs/FENIX.md §Fase 3
+    implementation 'com.google.android.gms:play-services-auth-blockstore:16.4.0'
 }

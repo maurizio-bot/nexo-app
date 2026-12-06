@@ -2,6 +2,15 @@ import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCount
 import { e2eAckKey } from '../vault/e2e_crypto.js';
 import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
+// 06-12 (auditoría, hallazgo 15): un fallo en una decisión de enrutado ya no se traga en silencio: al registro con [RUTA-ERR] y contado
+// para el diagnóstico (window.NEXO_rutaErr = { total, por: { etiqueta: n } }).
+export function _rutaErr(owner, tag, e) {
+  try {
+    var c = (typeof window !== 'undefined') ? (window.NEXO_rutaErr = window.NEXO_rutaErr || { total: 0, por: {} }) : { total: 0, por: {} };
+    c.total++; c.por[tag] = (c.por[tag] || 0) + 1;
+    if (c.por[tag] <= 5 || c.por[tag] % 50 === 0) console.warn('[RUTA-ERR] ' + tag + ': ' + ((e && e.message) || e) + (c.por[tag] > 1 ? ' (×' + c.por[tag] + ')' : '')); // i18n-ok: registro
+  } catch (x) {}
+}
 // Métodos de BLEInterface: ARRANQUE y vuelta de la app: contactos, NEXO ID, estados viejos, a qué enlace va cada contacto, MTU, primer plano / segundo plano.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_interface.js, que los une a la clase (como métodos normales).
 export const bleStartup = {
@@ -121,14 +130,14 @@ export const bleStartup = {
   // M11c (06-12): los HECHOS de ahora con un contacto para `elegir()` (adaptadores de lo de hoy: cada camino lleva su estado; aquí solo
   // se leen). opts.sin: un camino que no cuenta en esta pregunta.
   _rutaHechos(nx, opts) {
-    var h = { lan: false, ble: false, net: false, malo: {}, now: Date.now(), sin: opts && opts.sin };
-    try { h.lan = !!(this.lan && this.lan.canReach(nx)); } catch (e) {}
-    try { h.net = !!(this.net && this.net.canReach(nx)); } catch (e) {}
-    var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) {}
+    var self = this, h = { lan: false, ble: false, net: false, malo: {}, now: Date.now(), sin: opts && opts.sin };
+    try { h.lan = !!(this.lan && this.lan.canReach(nx)); } catch (e) { _rutaErr(this, 'lan.canReach', e); }
+    try { h.net = !!(this.net && this.net.canReach(nx)); } catch (e) { _rutaErr(this, 'net.canReach', e); }
+    var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
     h.ble = !!bt; h._bt = bt;
     if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }
     var cal = this.calidad;
-    if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c); } catch (e) {} } });
+    if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
     var fl = this._btFallos && this._btFallos.get(nx); if (fl && fl.length) h.btErr = fl[fl.length - 1];
     try { h.gw = !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly()); } catch (e) {}
     if (opts) { h.jump = !!opts.jump; h.buzon = !!opts.buzon; }

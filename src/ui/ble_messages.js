@@ -54,6 +54,17 @@ const _BLE_MESSAGE_METHODS_BASE = {
     }, 3000);
   },
 
+  // 06-12 (diag. dueño 05-12 19:05: avisos de grupo sin mensaje): un sobre que, ya descifrado, resulta de control/oculto (p. ej. el
+  // «mándame el estado» del grupo de builds ≤ 3224, que iba con la marca de mensaje nuevo) no es un mensaje: si el nativo ya avisó
+  // «mensaje nuevo» por él (app cerrada o dormida), se quita ese aviso y no cuenta como no leído; si aún no avisó (los 4 s de
+  // respaldo con la app en segundo plano), ya no avisará. Al momento, no por tandas como _noteSeen: el aviso de respaldo sale a los 4 s.
+  _dropNotif(id) {
+    if (!id || !_hasNativeMethod(this.nativePlugin, 'dropMsgNotification')) return;
+    _safeNativeCall(this.nativePlugin, 'dropMsgNotification', { msgId: String(id) }).then(function(r) {
+      if (r && r.dropped) console.log('[NOTIF] Aviso quitado: el sobre ' + id + ' era de control, no un mensaje'); // i18n-ok: registro
+    }).catch(function() {});
+  },
+
   _isMsgInFlight(msgId) {
     if (!msgId) return false;
     var found = false;

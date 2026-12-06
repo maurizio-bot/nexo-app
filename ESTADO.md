@@ -28,7 +28,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   (`docs/CALIDAD_CAMINOS.md` §7–§12): Wi-Fi local 47 %, WD 45 %, puente 50 %, `net.gw` 52 %, cambio entre caminos 59 % (BT 49 %, internet 58 %).
   Lo común (§12): errores tipificados solo en BT (`deLan`/`deWd`/`SALTO_FALLA`, un paquete chico), gemelo Kotlin en 1 en todos, pruebas
   fuera del CI (`lan`, `wifidirect`, `jump --stranger`, `gwblip`). **Fallo hallado:** `calidad_live.js:208` mira `typeof wdx.busy === 'function'`
-  y es booleano → «WD ocupado» nunca se avisa (§8 M12b). `elegir()` aún tiene ~11 sitios fuera (§11 C1). Al integrar `ccr-242968a6` (WDP_*),
+  y es booleano → «WD ocupado» nunca se avisa (§8 M12b; ya arreglado en `ccr-242968a6`, fusionado). `elegir()` aún tiene ~11 sitios fuera (§11 C1). Al integrar `ccr-242968a6` (WDP_*),
   re-medir WD M1b/M9b. (2) **Paquete multimedia DEFINIDO** en el privado `TABLERO.md` §3b: M1 tiempos por etapa de envíos largos →
   M2 fotos AVIF en Kotlin (solo a quien anuncia que entiende; si no, JPEG) → M3 GIF → vídeo en bucle; cada uno con prueba roja antes.
 - **06-12 tarde, sesión «paquete multimedia» (cerrada al 20 %): M1, M2 y M3 HECHOS en la rama `ccr-014422ec-n8xryj` (encima de

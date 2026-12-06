@@ -5,6 +5,7 @@
 // cambio de rango avisa al otro teléfono, y en E3 prepara y cambia de camino.
 //
 // Umbrales de PARTIDA (plan §2): se afinan con lo que digan los diagnósticos de E1 antes de que manden en nada.
+import { ORDEN_TEXTO } from './elegir.js';
 export const UMBRAL = Object.freeze({
   ble: { rssiBueno: -80, rssiMalo: -92, pendInter: -3, rttInter: 1500, rttMalo: 4000, perdInter: 0.10, perdMalo: 0.40, calladoMalo: 8000 },
   lan: { rttInter: 300, rttMalo: 1500, idleInter: 5000, idleMalo: 12000 },   // latido nativo cada 4 s (lan.js)
@@ -84,7 +85,8 @@ Calidad.prototype.foto = function() {
 // E2 (plan §3): la alternativa que preparan LOS DOS cuando un camino baja de rango. Misma respuesta en los dos teléfonos (el mismo
 // orden fijo sobre la intersección de lo que cada uno tiene), sin desempate: el primero de ORDEN_ALT que tienen ambos y que no es el
 // camino que bajó. `suyas` null = aún no sé las suyas (se usa lo mío). null = no hay alternativa → aviso a los dos.
-export var ORDEN_ALT = ['lan', 'ble', 'p2p', 'net', 'wd', 'gw'];
+// 06-12 (auditoría, hallazgo 5): el orden es el ÚNICO de elegir.js (el de los textos y avisos), no uno propio
+export var ORDEN_ALT = ORDEN_TEXTO;
 export function alternativa(mias, suyas, sin) {
   mias = mias || [];
   for (var i = 0; i < ORDEN_ALT.length; i++) {

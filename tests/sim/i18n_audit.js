@@ -67,12 +67,14 @@ show('Traducción igual al español (posible sin traducir)', iguales);
 // (5) Textos FIJOS en español dentro de src/ui (A1b, 10-11): cadenas con ≥2 palabras vacías del español que no pasan por t().
 // Heurística: ignora comentarios, console/log y throw; no son todos avisos al usuario (muchos son razones internas). Es un TOPE
 // que solo baja: si alguien agrega un texto fijo nuevo, la prueba falla; al pasar uno a t(), se baja el tope.
-const FIJOS_TOPE = 25;
+// 06-12: «throw _err('…', 'WD_…')» (Error con código, wifi_direct.js) es lo mismo que «throw new Error»: motivo interno que se
+// clasifica por código; el usuario ve el aviso con t() según el código. Antes contaba como texto fijo (26 > 25 al pasar a códigos).
+const FIJOS_TOPE = 24;
 const STOP = /\b(el|la|los|las|de|del|que|para|con|por|una?|no|se|tu|tus|mi|su|esta|este|más|ya|al|sin|hay|puede|pudo|toca|elige|tocá|podés|tenés)\b/gi;
 const fijos = [];
 for (const f of files.filter((x) => /[\\/]src[\\/]ui[\\/]/.test(x))) {
   fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
-    if (/^\s*(\/\/|\*|\/\*)/.test(l) || /console\.|\bt\(\s*['"]|throw new Error|\.log\(|_log\(|dbg|diag|i18n-ok/i.test(l)) return;   // «i18n-ok» al final de la línea: texto para el desarrollador, no para el usuario
+    if (/^\s*(\/\/|\*|\/\*)/.test(l) || /console\.|\bt\(\s*['"]|throw (new Error|_err)\(|\.log\(|_log\(|dbg|diag|i18n-ok/i.test(l)) return;   // «i18n-ok» al final de la línea: texto para el desarrollador, no para el usuario
     for (const x of l.matchAll(/(['"`])((?:(?!\1).){14,})\1/g)) {
       const s2 = x[2]; const w = (s2.match(STOP) || []).length;
       if (w >= 2 && /\s/.test(s2) && !/[{}();=<>]{2}/.test(s2.slice(0, 6))) { fijos.push(path.relative(root, f) + ':' + (i + 1) + '  ' + s2.slice(0, 70)); break; }

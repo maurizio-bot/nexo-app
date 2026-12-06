@@ -51,6 +51,14 @@ export function CalidadLive(ble) {
 
 CalidadLive.prototype._anotar = function(nx, carril, s, now) {
   var r = this.c.anotar(nx, carril, s, now);
+  // 06-12: tras un «caído» (aviso «m» al otro) el camino se olvida y su primera lectura nueva NO es un «cambio» (calidad.js): el otro se
+  // quedaba con mi «malo» hasta 2 min (CQ_VIGENTE_MS) y evitaba ese camino conmigo aunque ya estuviera bien. Se le dice cómo está ahora.
+  var km = nx + '|' + carril;
+  if (s && s.caido) { if (AVISA[carril]) (this._dijeMalo = this._dijeMalo || {})[km] = now; }
+  else if (!r.cambio && r.rango && r.rango !== 'm' && this._dijeMalo && this._dijeMalo[km]) {
+    var dm = this._dijeMalo[km]; delete this._dijeMalo[km];
+    if (now - dm < CQ_VIGENTE_MS) this._avisar(nx, carril, r.rango, now, false, true);
+  }
   if (r.cambio) {
     this._nCambios = this._nCambios || {}; this._nCambios[nx] = (this._nCambios[nx] || 0) + 1; // 01-12: para el diagnóstico de transporte
     console.log('[CALIDAD] ' + nx + ' ' + carril + ' ' + (r.de || '?') + '→' + r.rango + ' (' + _fmt(carril, s) + ')');
@@ -115,7 +123,11 @@ CalidadLive.prototype.cambiar = function(nx, carril) {
   else { try { from = ble._bleReadyFor(nx) || null; } catch (e) {} }
   this._nSwitch = this._nSwitch || {}; this._nSwitch[nx] = (this._nSwitch[nx] || 0) + 1;
   console.log('[CALIDAD] ' + nx + ' ' + carril + ' MALO: cambio a ' + a + ' (lo que iba por ' + carril + ' sigue por ' + a + ')'); // i18n-ok: registro
-  try { if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true }); } catch (e) {}
+  // 06-12 (auditoría, hallazgo 5): textos y archivos en vuelo, cada uno con el orden de su tipo (elegir.js), como lo nuevo
+  try {
+    if (from && typeof ble._relinkPorTipo === 'function') ble._relinkPorTipo(from, nx, { keepTooBig: true, nadaSinCamino: true }, function(d) { var c = _carrilDe(d); return !!c && c !== carril && c !== 'wd'; });
+    else if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true });
+  } catch (e) { console.warn('[RUTA-ERR] calidad.cambiar relink: ' + (e && e.message)); } // i18n-ok: registro
   try { if (typeof ble._resendPendingMessages === 'function') ble._resendPendingMessages(nx); } catch (e) {}
   return a;
 };
@@ -140,12 +152,15 @@ CalidadLive.prototype.misCaminos = function(nx) {
   try { var wd = ble.wifiDirect; if (wd && typeof wd.supported === 'function' && wd.supported() && !(typeof wd._peerOff === 'function' && wd._peerOff(nx))) out.push('wd'); } catch (e) {}
   return out;
 };
-CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta) {
+CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta, siempre) {
   var ble = this.ble, self = this;
-  this._cqAt = this._cqAt || {};
+  this._cqAt = this._cqAt || {}; this._cqDicho = this._cqDicho || {};
   var k = nx + '|' + carril;
-  if (rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS) return;
-  this._cqAt[k] = now;
+  // 06-12 (auditoría, hallazgo 2): la pausa de 10 s no frena un rango DISTINTO del último que le dije (antes: si le había contestado «m»
+  // hacía < 10 s y yo pasaba a «b», no se lo decía y él seguía con mi «m» 2 min: el Wi-Fi no volvía aunque los dos lo midieran bueno).
+  // siempre: el «ya no está malo» (06-12) sale aunque sea el mismo rango
+  if (!siempre && rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS && this._cqDicho[k] === rango) return;
+  this._cqAt[k] = now; this._cqDicho[k] = rango;
   var me = _nid(ble.localNexoId);
   if (!me || typeof ble._sendMessageNative !== 'function') return;
   var obj = JSON.stringify({ type: 'cq', v: 1, ts: Date.now(), from: me, c: carril, r: rango, alt: this.misCaminos(nx), re: respuesta ? 1 : 0, e: this.miEst() }); // P1: + mi estado
@@ -175,7 +190,9 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   this.peer.set(nx, e);
   console.log('[CALIDAD] ' + nx + ' me dice: ' + p.c + '=' + p.r + ' (tiene ' + (alt.join(',') || 'nada') + ')');
   // Contesto UNA vez con lo mío del mismo camino (así los dos saben las alternativas del otro)
-  if (!p.re) this._avisar(nx, p.c, peor(this.c.rango(nx, p.c), p.r) || 'b', now, true);
+  // 06-12 (auditoría, hallazgo 2): contesto con MI rango, no con el peor de los dos: devolverle su propio «m» lo dejaba en malo aunque su
+  // medida mejorara (cada uno se quedaba con el eco del otro). El efectivo (peor de los dos) lo calcula cada uno con lo suyo y lo del otro.
+  if (!p.re) this._avisar(nx, p.c, this.c.rango(nx, p.c) || 'b', now, true);
   this._recalc(nx);
   this._actuar(nx, p.c, null, now); // E3: él lo ve flojo/malo → yo también preparo y, en malo, cambio
   return true;
@@ -205,7 +222,8 @@ CalidadLive.prototype.miEst = function() {
     });
     e.l = n; if (cap) e.L = cap;
   } catch (er) {}
-  try { var wdx = ble.wifiDirect; if (!e.wd && wdx && typeof wdx.busy === 'function' && wdx.busy()) e.wd = 1; } catch (er) {}
+  // 06-12: «busy» de wifi_direct.js es un booleano (getter del turno), no una función: con typeof === 'function' nunca se marcaba
+  try { var wdx = ble.wifiDirect, wb = wdx && wdx.busy; if (!e.wd && (typeof wb === 'function' ? wb.call(wdx) : wb === true)) e.wd = 1; } catch (er) {}
   var bat = this._bat;
   if (bat && bat.level >= 0 && bat.level <= 1) { e.b = bat.level < 0.15 && !bat.charging ? 1 : 0; e.z = bat.charging ? 1 : 0; if (e.b) e.g = 0; } // P1b
   return e;
@@ -443,7 +461,9 @@ CalidadLive.prototype.tick = function(now) {
     var lan = ble.lan, conLan = {};
     if (lan && lan.links && typeof lan.quality === 'function') lan.links.forEach(function(l, nx) {
       nx = _nid(nx); var q = lan.quality(nx);
-      if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', { rtt: q.rtt, idle: q.idle }, now); }
+      // 06-12 (hallazgo 2): la señal FILTRADA de lan.js (sin la ida y vuelta inflada por un archivo en vuelo, 2975): una sola medida
+      var sg = typeof lan.senal === 'function' ? lan.senal(nx) : null;
+      if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', sg ? { rtt: sg.rtt, idle: sg.idle } : { rtt: q.rtt, idle: q.idle }, now); }
     });
     this.c.foto().forEach(function(f) {
       if (f.carril === 'lan' && !conLan[f.nx]) { self._anotar(f.nx, 'lan', { caido: true }, now); self.c.olvidar(f.nx, 'lan'); self._recalc(f.nx); }
@@ -461,7 +481,10 @@ CalidadLive.prototype.tick = function(now) {
       (urls || []).forEach(function(u) { var st = pts[u]; if (st && st.ok > 0 && st.tOk > 0 && (best === null || st.tOk < best)) best = st.tOk; });
       if (best !== null) self._anotar(nx, 'net', { okMs: best }, now);
     });
-    this.c.foto().forEach(function(f) {
+    // 06-12 (diag. S24 3218 14:02 y manual 3226 18:44): sin relés por un momento (cambio de red, vuelven en ~1 s) no es que el camino con
+    // NADIE haya caído: mientras net_relays espera a que vuelvan (reconnecting) no se marca «caído» ni se avisa «net=m» a cada contacto
+    var netEspera = !!(net && typeof net.reconnecting === 'function' && net.reconnecting());
+    if (!netEspera) this.c.foto().forEach(function(f) {
       if (f.carril === 'net' && !conNet[f.nx]) { self._anotar(f.nx, 'net', { caido: true }, now); self.c.olvidar(f.nx, 'net'); self._recalc(f.nx); }
     });
   } catch (e) {}

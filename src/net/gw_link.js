@@ -94,6 +94,9 @@ var SRV_BULK_GAP_MS = 40;           // el puente mete los trozos del paquete en 
 var SRV_BULK_EOSE_MS = 6000;        // bajada en paquete: como mucho se junta esto y se manda lo que haya
 var TX_GAP_MS = 35;
 var TX_BUSY_MS = 400, TX_BUSY_MAX_MS = 60000; // Bluetooth con la cola llena: se espera y se reintenta EN ORDEN (no se pierde)
+var TX_QUEUE_MAX = 400;             // tope de la fila por vecino
+// 06-12 (auditoría, hallazgo 3): los mismos tiempos en el nativo sin la app (GwServe.kt); vector común tests/vectores/gw_puente.json
+export var GW_SRV_CONF = Object.freeze({ SRV_BLIP_MS: SRV_BLIP_MS, TX_BUSY_MS: TX_BUSY_MS, TX_BUSY_MAX_MS: TX_BUSY_MAX_MS, TX_QUEUE_MAX: TX_QUEUE_MAX, SRV_MAX_SESSIONS: SRV_MAX_SESSIONS, SRV_IDLE_MS: SRV_IDLE_MS });
 var SRV_WIFI_PER_HOUR = 20 * 1024 * 1024, SRV_WIFI_PER_DAY = 100 * 1024 * 1024; // el que presta está en Wi-Fi (no gasta datos)
 // Auditoría 23-11 (T-G1): los topes de arriba van por el `from` que DICE el paquete; alguien cerca podía decir ser 50 teléfonos
 // distintos y multiplicarlos. Ahora cuentan también por ENLACE (el mismo tope que un teléfono: un enlace = un teléfono) y hay un
@@ -256,9 +259,37 @@ export class GwLink {
     try { if (ble.relay && typeof ble.relay._touch === 'function') ble.relay._touch(dev); } catch (e) {} // una conexión de paso en uso no se cierra
     var q = this.txq.get(dev);
     if (!q) { q = { items: [], busy: false }; this.txq.set(dev, q); }
-    if (q.items.length >= 400) { if (!q.said) { q.said = true; console.warn('[GW] Cola de envío al vecino llena: se descarta'); } return; }
-    q.items.push({ str: JSON.stringify(pkt), t0: Date.now(), tries: 0 });
+    // 06-12 (auditoría, hallazgo 9): con la fila llena, un trozo de una sesión ya no se tira en silencio (el relé recibía el flujo con un
+    // hueco y la sesión seguía rota sin que nadie lo supiera): esa sesión se cierra y se reabre (_txLost), como hace el nativo (GwServe).
+    // Lo de control (abrir, cerrar, ofertas) es pequeño y se pone igual.
+    if (q.items.length >= TX_QUEUE_MAX && (pkt.op === 'e' || pkt.op === 'f')) { this._txLost(dev, q, pkt.op, pkt.s, 'fila llena'); return; }
+    q.items.push({ str: JSON.stringify(pkt), t0: Date.now(), tries: 0, op: pkt.op, s: pkt.s });
     if (!q.busy) this._txPump(dev, q);
+  }
+  // 06-12 (auditoría, hallazgo 9): un trozo de la sesión `sid` no pudo salir (fila llena o error que no es de fila llena tras los reintentos).
+  // Antes se descartaba y se seguía con el siguiente: el relé recibía el flujo con un hueco (una suscripción o un evento a medias) y la sesión
+  // quedaba rota en silencio. Ahora: fuera de la fila lo que quedaba de esa sesión (ya no sirve) y la sesión se cierra y se REABRE:
+  //  - quien presta (trozos «e» hacia el que pide): cierra su conexión al relé y le dice «reabre ya» (x con r:1);
+  //  - quien pide (trozos «f» hacia el puente): avisa al puente que la cierre y la vuelve a pedir en ~1 s (_cliReopen).
+  _txLost(dev, q, op, sid, why) {
+    var self = this, n = 0;
+    if (q) q.items = q.items.filter(function(it, i) { var drop = it.op === op && it.s === sid && !(i === 0 && q.busy && it.inFlight); if (drop) n++; return !drop; });
+    var push = function(o) { var p = Object.assign({ v: 1, type: 'ig', from: self.me() }, o); var qq = self.txq.get(dev); if (!qq) { qq = { items: [], busy: false }; self.txq.set(dev, qq); } qq.items.push({ str: JSON.stringify(p), t0: Date.now(), tries: 0, op: o.op, s: o.s }); if (!qq.busy) self._txPump(dev, qq); };
+    if (op === 'e') {
+      var key = null;
+      this.sess.forEach(function(x, k) { if (x.sid === sid && self._sameLink(x.dev, dev)) key = k; });
+      var ss = key && this.sess.get(key);
+      if (!ss) return;
+      console.warn('[GW] Un trozo para ' + ss.from + ' no pudo salir (' + why + '): cierro su sesión y le pido que la reabra' + (n ? ' (' + n + ' trozo(s) suyos fuera de la fila)' : ''));
+      this._srvClose(key, why, true);
+      push({ op: 'x', s: sid, ok: 0, r: 1 });
+    } else if (op === 'f') {
+      var vs = this.socks.get(String(sid));
+      if (!vs || vs._closed) return;
+      console.warn('[GW] Un trozo hacia el puente ' + vs.br.nx + ' no pudo salir (' + why + '): cierro la sesión y la vuelvo a pedir' + (n ? ' (' + n + ' trozo(s) fuera de la fila)' : ''));
+      push({ op: 'c', s: sid });
+      vs._end(); this._cliReopen(vs);
+    }
   }
   _txPump(dev, q) {
     var self = this, ble = this.ble(), it = q.items[0];
@@ -268,11 +299,15 @@ export class GwLink {
     // 24-11: con fila larga (la ráfaga del arranque del puente: saludos y suscripciones de todos los contactos), un respiro entre frames para
     // no llenar la radio (el nativo soltaba un mensaje y el enlace se daba por muerto)
     var gap = q.items.length > 4 ? TX_GAP_MS : 0;
-    ble._sendMessageNative(dev, it.str, null).then(function() { q.items.shift(); if (gap) setTimeout(function() { self._txPump(dev, q); }, gap); else self._txPump(dev, q); }, function(e) {
-      var busy = /BLE_BUSY|llena|busy/i.test(String((e && e.code) || '') + ' ' + String((e && e.message) || ''));
-      it.tries++;
+    it.inFlight = true;
+    ble._sendMessageNative(dev, it.str, null).then(function() { it.inFlight = false; if (q.items[0] === it) q.items.shift(); if (gap) setTimeout(function() { self._txPump(dev, q); }, gap); else self._txPump(dev, q); }, function(e) {
+      // 06-12 (auditoría, hallazgo 7): por el código del nativo (BLE_BUSY = cola llena); el texto solo si no trae código
+      var busy = e && e.code ? e.code === 'BLE_BUSY' : /llena|busy/i.test(String((e && e.message) || ''));
+      it.inFlight = false; it.tries++;
       if (busy ? Date.now() - it.t1 < TX_BUSY_MAX_MS : it.tries < TX_TRIES) { setTimeout(function() { self._txPump(dev, q); }, busy ? TX_BUSY_MS : 300 * it.tries); return; }
-      q.items.shift(); self._txPump(dev, q);
+      if (q.items[0] === it) q.items.shift();
+      if (it.op === 'e' || it.op === 'f') self._txLost(dev, q, it.op, it.s, busy ? 'Bluetooth sin avanzar' : 'error al enviar');
+      self._txPump(dev, q);
     });
   }
 
@@ -303,6 +338,7 @@ export class GwLink {
     if (_disabled()) return;
     var now = Date.now(), net = this.net, self = this;
     this._srvTick(now);
+    if (this._held && this._held.size && this._canShare() === 'ok') this._srvReleaseHeld('ya hay internet'); // 06-12 (hallazgo 13): respaldo del aviso
     var real = this._realOpen();
     if (real > 0) {
       this._realOffSince = 0; this._seekAt = 0; this._bridgeAt = 0; this._chainSince = 0; this.askAt.clear();
@@ -456,6 +492,7 @@ export class GwLink {
   // 3052: volvió un relé propio → soltar los puentes a los GW_REAL_BACK_MS justos (antes al latido siguiente: ~24 s ocupando al que presta)
   realBack() {
     var self = this;
+    if (this._held && this._held.size) setTimeout(function() { if (self._canShare() === 'ok') self._srvReleaseHeld('volvió el internet'); }, 0); // 06-12 (hallazgo 13)
     if (!this.bridges.size) return;
     if (!this._realOnSince) this._realOnSince = Date.now();
     clearTimeout(this._backTimer);
@@ -661,7 +698,9 @@ export class GwLink {
           return true;
         }, function(e) {
           // el otro está con otra transferencia (p. ej. la bajada mientras subo): un reintento en un momento, si no, Bluetooth
-          if (/ocupado/i.test(String(e && e.message))) {
+          // 06-12 (hallazgo 7): por el código (WDP_BUSY lo dijo el otro, WD_BUSY ya había una aquí); el texto solo sin código
+          var ocupado = e && typeof e.code === 'string' && /^WDP?_/.test(e.code) ? (e.code === 'WDP_BUSY' || e.code === 'WD_BUSY') : /ocupado/i.test(String(e && e.message));
+          if (ocupado) {
             if (again) { again = false; return new Promise(function(res) { setTimeout(res, 2500); }).then(job); }
             console.log('[GW] El otro tiene Wi-Fi Direct ocupado: ' + n + ' trozo(s) por Bluetooth'); return false;
           }
@@ -677,6 +716,7 @@ export class GwLink {
     return p.catch(function() { return false; });
   }
   _wdIdle(wd, ms) {
+    if (typeof wd._onLibre === 'function') return wd._onLibre(ms); // 06-12 (auditoría, hallazgos 10 y 14): por aviso, sin sondear cada 150 ms
     if (!wd.busy && !(wd.incoming && wd.incoming.size)) return Promise.resolve(true);
     return new Promise(function(res) {
       var t0 = Date.now(), iv = setInterval(function() {
@@ -786,11 +826,10 @@ export class GwLink {
     var no = function(why) { self.stats.rejected++; self._tx(dev, { op: 'k', s: sid, ok: 0, why: why }); };
     if (!/^[0-9a-f]{12}$/.test(sid)) return;
     var why = this._canShare();
-    if (why !== 'ok' && this._srvBlip(why, Date.now()) && (p._w || 0) < 12) {
-      var q = Object.assign({}, p, { _w: (p._w || 0) + 1 });
-      setTimeout(function() { self._srvOpen(from, dev, q); }, 700);
-      return;
-    }
+    // 06-12 (auditoría, hallazgo 13): durante un corte corto de mi internet la petición se GUARDA y se atiende al volver los relés (realBack)
+    // o al vencer el margen (SRV_BLIP_MS). Antes se reintentaba 12 × 700 ms = 8,4 s, MENOS que el margen de 15 s: con un corte de 9–15 s
+    // el que pedía recibía «no» aunque el internet volviera dentro del margen.
+    if (why !== 'ok' && this._srvBlip(why, Date.now())) { this._srvHold(from, dev, p); return; }
     if (why !== 'ok') return no(why);
     // 29-11: si de verdad no lo conozco, el «no» lleva mi lista de ahora para que siga con ella sin volver a preguntar
     if (!this._srvKnows(from, url)) { self.stats.rejected++; self._tx(dev, { op: 'k', s: sid, ok: 0, why: 'relé desconocido', u: this._realUrls() }); return; }
@@ -900,6 +939,24 @@ export class GwLink {
   }
 
   // ¿un «sin internet» de hace menos de SRV_BLIP_MS? (cambio de red del que presta: sus relés suelen volver en segundos)
+  _srvHold(from, dev, p) {
+    var self = this;
+    if (!this._held) this._held = new Map();
+    this._held.set(from + '|' + String(p.s || ''), { from: from, dev: dev, p: p });
+    if (!this._holdT) {
+      var left = Math.max(50, (this._noShareAt || Date.now()) + SRV_BLIP_MS - Date.now() + 50);
+      this._holdT = setTimeout(function() { self._holdT = null; self._srvReleaseHeld('vence el margen'); }, left);
+    }
+  }
+  // Atiende lo guardado: con internet se abre; si el margen venció sin él, «no» (lo decide _srvOpen otra vez)
+  _srvReleaseHeld(why) {
+    var self = this, h = this._held;
+    if (!h || !h.size) return;
+    this._held = new Map();
+    if (this._holdT) { clearTimeout(this._holdT); this._holdT = null; }
+    console.log('[GW] ' + h.size + ' sesión(es) pedida(s) durante el corte: se atienden (' + why + ')');
+    h.forEach(function(x) { self._srvOpen(x.from, x.dev, x.p); });
+  }
   _srvBlip(share, now) {
     if (share !== 'sin internet') { this._noShareAt = 0; return false; }
     if (!this._noShareAt) this._noShareAt = now;

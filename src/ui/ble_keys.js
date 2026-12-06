@@ -4,6 +4,7 @@
  * para Jump, poscuántico, Fénix y verificación.
  */
 import { avifMd } from './avif.js'; // M2 (paquete multimedia): md en el kx
+import { copiaResetMark } from '../fenix/copia_cuenta.js';
 import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../vault/e2e_crypto.js';
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
@@ -81,8 +82,10 @@ export const BLE_KEY_METHODS = {
       else {
         if (b2) pkt.b2 = b2; // paquete de claves del protocolo 2
         if (peerNx) pkt.ph = ratchetPeerPqId(peerNx); // v6.12.0: qué clave poscuántica suya tengo (no hace falta repetirla)
-        var rs = self.fenix ? self.fenix.resetMark() : 0;
+        var rs = Math.max(self.fenix ? self.fenix.resetMark() : 0, copiaResetMark()); // Fénix fase 3 (06-12): también tras recuperar con una copia
         if (rs) pkt.rs = rs;
+        var rd = self.fenix && self.fenix.aviso ? self.fenix.aviso.myRd() : ''; // Fénix fase 3: id de este teléfono tras recuperar (para el «No fue él»)
+        if (rd) pkt.rd = rd;
       }
       if (request) pkt.rq = 1;
       else if (reply) pkt.rp = 1;

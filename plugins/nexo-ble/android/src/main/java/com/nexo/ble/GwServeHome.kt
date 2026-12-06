@@ -22,4 +22,4 @@ internal fun gwServeFor(me: () -> String, link: OutboxBle.Link, relayOk: () -> B
         }
     },
     known = { NetBgHome.peek()?.allRelays() ?: emptyList() }, // 29-11 (contrato G.3): mi lista de relés (abiertos o no)
-)
+).also { NetBgHome.gwListen(it) } // 06-12 (hallazgo 3): al volver internet, lo que esperaba sale ya

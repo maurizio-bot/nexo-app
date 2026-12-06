@@ -87,6 +87,11 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
     others.forEach((o) => radio.unblock(nat.A, nat[o]));
     if (!ok) { console.log('FENIX ' + JSON.stringify({ error: 'no empareja A' + x, scanning: P.A.win.bleInterface.isScanning, relayScan: P.A.win.bleInterface._relayScan, found: Array.from(P.A.win.bleInterface.foundDevices.values()).map((d) => d.name), nuevos: Array.from(P.A.win.document.querySelectorAll('#ble-new-device > div')).map((d) => d.textContent.substring(0, 30)) })); fs.writeFileSync(path.join(__dirname, 'last_logs_fenix.txt'), logs.join('\n')); process.exit(0); }
   }
+  // 06-12: desde el 30-11/01-12 (dueño: «abrir no es buscar a nadie») la app NO se conecta sola a sus contactos: el enlace se abre al
+  // escribir. Al agregar a cada uno, los demás estaban bloqueados y sus enlaces se cerraron; sin esto B y C no vuelven a tener enlace con
+  // A y Fénix (entrega y pingeo solo con el contacto conectado, FENIX.md) nunca les da su fragmento (reparto_s null). Como en la vida
+  // real: ya con todos cerca, A les escribe y el enlace queda abierto.
+  for (const x of contacts) { await openChatWith(P.A, x); await sendText(P.A, 'ya estamos todos ' + x); await sleep(1500); await closeChat(P.A); }
   const holders = () => contacts.filter((x) => { const s = json(nat[x], 'nexo_fenix_store.json'); return s && s.owners && s.owners[idA]; });
   r.reparto_s = await waitFor(() => holders().length >= FX.n * (mirror ? 2 : 1), Number(process.env.REPARTO_MS || 120000));
   const stA = json(nat.A, 'nexo_fenix.json');

@@ -738,8 +738,14 @@
      "fallo": "02-12 (diag. automáticos S23→S24 05:22–05:31, 3205): la compuerta del calendario de internet frenaba el reenvío de la sincronía («ya tiene ✓✓: no se sube otro sobre»): un mensaje que el otro perdió después de dar ✓✓ en esta sesión no volvía por internet. Ahora la sincronía la abre una vez por mensaje cada 10 min (causa SINCRO, net_cal.calSincro). calnet.js C13.",
      "prueba": "EL CALENDARIO MANDA EN LO QUE SALE POR INTERNET"
     },
-    {"fallo": "02-12 16:27 (dueño, capturas: «Nada mas me levantas falsos» en la lista de chats, no en el chat): con el chat abierto, _renderMessage marcaba el id como dibujado y solo guardaba al final; un error al pintar dejaba el mensaje sin guardar y los reenvíos se descartaban. Ahora se guarda antes de pintar (render.js).", "prueba": "MENSAJE CON EL CHAT ABIERTO Y FALLA AL PINTAR"},
-    {"fallo": "02-12 16:24–16:30 (dueño, diag.: su sincronía decía «me faltan 1 suyo» siete veces y el S23 nunca reenviaba): lo reenviado por la sincronía no se repetía en 6 h, y un texto «ya guardado en un relé» se saltaba por «en camino» mientras la entrega normal no lo republicaba. Ahora reintento a 1, 2, 4… 30 min, la marca del relé se olvida cuando el otro demuestra no tenerlo, y con el chat abierto se compara cada 15 s y al volver a primer plano con todos (ble_sync.js, chat_nav.js).", "prueba": "SINCRONÍA QUE SÍ REPARA"}
+    {
+     "fallo": "02-12 16:27 (dueño, capturas: «Nada mas me levantas falsos» en la lista de chats, no en el chat): con el chat abierto, _renderMessage marcaba el id como dibujado y solo guardaba al final; un error al pintar dejaba el mensaje sin guardar y los reenvíos se descartaban. Ahora se guarda antes de pintar (render.js).",
+     "prueba": "MENSAJE CON EL CHAT ABIERTO Y FALLA AL PINTAR"
+    },
+    {
+     "fallo": "02-12 16:24–16:30 (dueño, diag.: su sincronía decía «me faltan 1 suyo» siete veces y el S23 nunca reenviaba): lo reenviado por la sincronía no se repetía en 6 h, y un texto «ya guardado en un relé» se saltaba por «en camino» mientras la entrega normal no lo republicaba. Ahora reintento a 1, 2, 4… 30 min, la marca del relé se olvida cuando el otro demuestra no tenerlo, y con el chat abierto se compara cada 15 s y al volver a primer plano con todos (ble_sync.js, chat_nav.js).",
+     "prueba": "SINCRONÍA QUE SÍ REPARA"
+    }
    ],
    "debiles": [
     {
@@ -1368,6 +1374,10 @@
     {
      "fallo": "Diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido». El puente acepta cualquier relé que ofreció o de su lista; si no lo conoce, manda su lista de ahora. puenteoferta.js y GwServeTest",
      "prueba": "el puente abre la sesión con cualquier relé que ofreció"
+    },
+    {
+     "fallo": "06-12: relés que se cierran un momento (cambio de red, vuelven en ~1 s) daban a TODOS los contactos por fuera de internet, la calidad marcaba «net caído» y avisaba «net=m» (el otro evitaba internet conmigo 2 min, sin aviso de vuelta)",
+     "prueba": "RELÉS QUE VUELVEN EN UN MOMENTO"
     }
    ],
    "debiles": [
@@ -1817,6 +1827,14 @@
     {
      "fallo": "16b (S24↔VICK 20-11 11:09): ✓✓ del nativo «sin firma válida» con un contacto recién agregado (las claves de firma solo se daban al nativo al arrancar y al pasar a segundo plano); ahora en cada repaso si cambió el conjunto contacto+clave. background.js --scenario=frozen-new (contraprueba: 0 claves, el mensaje no se confirma)",
      "prueba": "16b (S24↔VICK 20-11)"
+    },
+    {
+     "fallo": "06-12: el canal de diagnósticos a Claude recibía los de PRUEBAS (build dev) mezclados con los de personas (188 de 230)",
+     "prueba": "canal directo de diagnósticos a Claude"
+    },
+    {
+     "fallo": "06-12 (diag. dueño 05-12 19:05): avisos de grupo sin mensaje: el «mándame el estado» del grupo de builds ≤ 3224 llevaba la marca de mensaje nuevo; el nativo avisaba con la app dormida y la app lo descartaba como control sin quitar el aviso. Ahora groups.receive quita el aviso nativo de todo sobre que no da mensaje (dropMsgNotification). avisoctl.js (contraprueba: la build de antes deja el aviso)",
+     "prueba": "AVISO DE GRUPO SIN MENSAJE"
     }
    ],
    "debiles": [

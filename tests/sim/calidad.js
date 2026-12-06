@@ -162,6 +162,20 @@ const { importSrc } = require('./srcmod');
   EA.avisarEst('nxbbbbbbbb', false);
   const eb = EB.estDe('nxaaaaaaaa'); EA._bat = { level: 0.1, charging: true };
   r.Q12_bateria = !!eb && eb.b === 1 && eb.z === 0 && EA.miEst().b === 0 && EA.miEst().z === 1 && new CalidadLive(pA).miEst().b === undefined;
+  // Q12_wd_ocupado (06-12): con el WifiDirect REAL, un turno en curso (envío o recepción) sale en mi estado como «Wi-Fi Direct ocupado»
+  // y al soltarlo se quita. Antes miEst preguntaba typeof busy === 'function', pero busy es un booleano (getter): nunca se marcaba.
+  {
+    global.CustomEvent = global.CustomEvent || function CustomEvent(n, o) { this.type = n; this.detail = o && o.detail; };
+    const W = await importSrc('ui/wifi_direct.js');
+    const wd = new W.WifiDirect({ localNexoId: 'nxwwwwwwww', _macToNexoId: new Map() });
+    const pW = mk('nxwwwwwwww', 'nxbbbbbbbb', () => true); pW.wifiDirect = wd;
+    const EW = new CalidadLive(pW);
+    const libre = EW.miEst().wd;
+    const tomo = wd._tomar('in', 'f1'); const ocupado = EW.miEst().wd;
+    wd._soltar('in', 'f1'); const despues = EW.miEst().wd;
+    r.Q12_wd_ocupado = tomo === true && !libre && ocupado === 1 && !despues;
+    if (!r.Q12_wd_ocupado) r.q12_wd = { tomo, libre, ocupado, despues };
+  }
   // P2: A recupera internet (Wi-Fi) → antes de 10 s espera el tope; pasado, en el siguiente paso del reloj B lo sabe; sin cambio no sale nada; A se
   // queda sin internet → urgente, sale aunque acabe de mandar.
   EA._bat = null; pA.net._realOpenCount = () => 1; pA.net.wifi = true; const s0 = pA.sent.length;

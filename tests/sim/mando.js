@@ -124,11 +124,13 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     b2._lanDegraded(NX, true);
     ok('I2_lan_degradado_por_elegir', b2.relinks.join() === 'lan:' + NX + '>' + MAC + ' keep', b2.relinks.join());
     const b2b = mk({ lan: true, ble: true, net: true, malo: {} }); b2b.linkOf = () => 'wifi'; b2b._lanDegraded(NX, true);
-    ok('I2_lan_degradado_igual', b2b.relinks.join() === 'lan:' + NX + '>net:' + NX + ' keep', b2b.relinks.join());
+    // fusión con la auditoría (hallazgo 5): CADA COSA con el orden de su tipo: los textos en vuelo al Bluetooth (como un texto nuevo) y lo
+    // demás a internet (como un archivo nuevo)
+    ok('I2_lan_degradado_igual', b2b.relinks.join() === 'lan:' + NX + '>' + MAC + ' keep,lan:' + NX + '>net:' + NX + ' keep', b2b.relinks.join());
     // I3: el código ya no ordena por su cuenta (fuente)
     const src = (f) => fs.readFileSync(path.join(buildDir, 'src', f), 'utf8');
     const st = src('ui/ble_startup.js'), lk = src('ui/ble_links.js'), ack = src('ui/ble_ack.js'), nl = src('net/net_link.js'), sd = src('ui/ble_send.js');
-    ok('I3_sin_ordenes_viejos', !/orden\.push\(\['lan'/.test(st) && /_rutaElegir\(/.test(st) && /_rutaElegir\(nx, null, \{ sin: 'lan' \}\)/.test(lk) &&
+    ok('I3_sin_ordenes_viejos', !/orden\.push\(\['lan'/.test(st) && /_rutaElegir\(/.test(st) && /_relinkPorTipo\(_lanId\(nx\), nx, \{[^}]*sin: 'lan' \}\)/.test(lk) && /this\._rutaElegir\(nx, 'text', q\)/.test(lk) &&
       /_rutaElegir\(nx, 'file'/.test(ack) && /internetCuenta\(/.test(nl) && !/this\.gwOnly\(\) && this\.ble && typeof this\.ble\._bleReadyFor === 'function' && this\.ble\._bleReadyFor\(nx\)\) return false/.test(nl) &&
       /_rutaElegir\(uuid, 'text'/.test(sd), 'fuente');
     // I4: un error tipificado que manda cambiar mueve lo que iba por el Bluetooth al camino que elige elegir (nexo:ruta:error)

@@ -224,6 +224,7 @@ class NexoBlePlugin : Plugin() {
     internal val writeQueueTimeouts = ConcurrentHashMap<String, Runnable>()
     internal val writeRetryCount = ConcurrentHashMap<String, Int>()
     internal val writeDropStreak = ConcurrentHashMap<String, Int>() // #129: mensajes SEGUIDOS descartados por enlace (atasco real)
+    internal val lastRxAt = ConcurrentHashMap<String, Long>() // 06-12 (hallazgo 4): último trozo recibido por enlace (¿vivo al soltar un mensaje?)
     internal val clientSetupDone = ConcurrentHashMap<String, Boolean>() // 3059: enlace cliente con MTU y notificaciones ya hechos
     // 3269 (fase 3): la bandeja de salida por Bluetooth (OutboxBle) y su repaso periódico
     @Volatile internal var outBleRef: OutboxBle? = null
@@ -622,29 +623,28 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun linkSeen(call: PluginCall) = linkSeenImpl(call)
 
     @PluginMethod fun sendBinary(call: PluginCall) = sendBinaryImpl(call)
-
     @PluginMethod fun sendMessage(call: PluginCall) = sendMessageImpl(call)
-
     internal data class SendResult(val sent: Boolean, val mode: String, val left: Int = 0) // 02-12: left = trozos que le quedan a la copia anterior (already-queued)
-
     @PluginMethod fun setAdvertisingData(call: PluginCall) = setAdvertisingDataImpl(call)
-
     @PluginMethod fun startAdvertising(call: PluginCall) = startAdvertisingImpl(call)
-
     @PluginMethod fun startScan(call: PluginCall) = startScanImpl(call)
-
     @PluginMethod fun stopScan(call: PluginCall) = stopScanImpl(call)
-
     internal val scanCallback = newScanCallback()
-
     @PluginMethod fun isBluetoothEnabled(call: PluginCall) = isBluetoothEnabledImpl(call)
     @PluginMethod fun requestEnableBluetooth(call: PluginCall) = requestEnableBluetoothImpl(call) // 05-12: «Activar Bluetooth» (PluginBtState.kt)
     @ActivityCallback private fun btEnableResult(call: PluginCall?, result: ActivityResult) = btEnableResultImpl(call, result)
-
+    // Fénix fase 3 (06-12): copia de la cuenta en el teléfono (SAF con permiso persistente) y en Google Block Store (PluginCopia.kt)
+    @PluginMethod fun copiaCrear(call: PluginCall) = copiaCrearImpl(call)
+    @ActivityCallback private fun copiaCreada(call: PluginCall?, result: ActivityResult) = copiaCreadaImpl(call, result)
+    @PluginMethod fun copiaAbrir(call: PluginCall) = copiaAbrirImpl(call)
+    @ActivityCallback private fun copiaAbierta(call: PluginCall?, result: ActivityResult) = copiaAbiertaImpl(call, result)
+    @PluginMethod fun copiaEscribir(call: PluginCall) = copiaEscribirImpl(call)
+    @PluginMethod fun copiaLeer(call: PluginCall) = copiaLeerImpl(call)
+    @PluginMethod fun bsLeer(call: PluginCall) = bsLeerImpl(call)
+    @PluginMethod fun bsGuardar(call: PluginCall) = bsGuardarImpl(call)
+    @PluginMethod fun bsBorrar(call: PluginCall) = bsBorrarImpl(call)
     @PluginMethod fun getLocalDeviceInfo(call: PluginCall) = getLocalDeviceInfoImpl(call)
-
     @PluginMethod fun getConnectedDevices(call: PluginCall) = getConnectedDevicesImpl(call)
-
     @PluginMethod fun getLinkSnapshot(call: PluginCall) = getLinkSnapshotImpl(call)
     @PluginMethod fun getLinkStats(call: PluginCall) = getLinkStatsImpl(call)
 
@@ -785,6 +785,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun setActiveChat(call: PluginCall) = setActiveChatImpl(call)
 
     @PluginMethod fun clearChatNotification(call: PluginCall) = clearChatNotificationImpl(call)
+    @PluginMethod fun dropMsgNotification(call: PluginCall) = dropMsgNotificationImpl(call)
 
     @PluginMethod fun syncUnread(call: PluginCall) = syncUnreadImpl(call)
 
@@ -967,6 +968,8 @@ class NexoBlePlugin : Plugin() {
     internal var p2pChannel: WifiP2pManager.Channel? = null
     internal var wdServer: java.net.ServerSocket? = null
     @Volatile internal var wdServerFor: String? = null   // 3287: para qué transferencia espera (wifiDirectCancel)
+    internal val wdTearPending = java.util.concurrent.atomic.AtomicBoolean(false)   // 06-12 (hallazgo 19): desmontar el grupo al acabar el grande
+    internal val wdTurno = WdTurno()   // 06-12 (auditoría, hallazgo 10): un solo turno de Wi-Fi Direct con dueño e id (WdDecide.kt)
     @Volatile internal var wdCancelledId: String? = null
     internal val WD_MAX_BYTES = 40_000_000L
 

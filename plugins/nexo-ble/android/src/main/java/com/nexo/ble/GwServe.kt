@@ -29,6 +29,8 @@ class GwServe(
     private val async: (() -> Unit) -> Unit = { Thread(it, "nexo-gw").start() },
     /** 29-11 (contrato G.3): los relés de mi lista (abiertos o no): se acepta abrir sesión con cualquiera de ellos. */
     private val known: () -> List<String> = { emptyList() },
+    /** 06-12: esperar (hilo aparte). Inyectado para la prueba en JVM (reloj falso). */
+    private val sleep: (Long) -> Unit = { Thread.sleep(it) },
 ) {
     interface Sock { fun send(text: String): Boolean; fun close() }
 
@@ -51,6 +53,13 @@ class GwServe(
         const val SRV_WAKE_PER_HOUR = 60
         const val IDS_MAX = 48
         const val TEXT_MAX = 16384 // 3323: lo que pasa para quien no me ha ayudado (un evento de texto, no un trozo de archivo)
+        // 06-12 (auditoría, hallazgo 3): los MISMOS tiempos que el puente de la app (gw_link.js GW_SRV_CONF; vector tests/vectores/gw_puente.json).
+        // Antes el nativo cerraba las sesiones al primer «sin internet» (un cambio de Wi-Fi a datos: sus relés vuelven en < 1 s) y su cola
+        // soltaba un frame a los 10 s de cola llena; la app espera 15 s y 60 s.
+        const val SRV_BLIP_MS = 15_000L     // un «sin internet» del que presta se espera esto antes de cortar (y una sesión pedida en ese rato espera)
+        const val TX_BUSY_MS = 400L         // cola del Bluetooth llena: se reintenta el MISMO frame cada esto, en orden
+        const val TX_BUSY_MAX_MS = 60_000L  // y hasta esto; luego el enlace no avanza: se cierran sus sesiones (el que pide reabre y vuelve a pedir)
+        const val TX_QUEUE_MAX = 400        // tope de la fila por enlace: lleno = contrapresión (la sesión se cierra con «reabre ya», nada se tira en silencio)
         private val NX = Regex("^nx[0-9a-z]{8}$")
         private val HEX64 = Regex("^[0-9a-f]{64}$")
         private val HEX128 = Regex("^[0-9a-f]{128}$")
@@ -125,31 +134,37 @@ class GwServe(
     private val txq = HashMap<String, ArrayDeque<String>>()
     private val txBusy = HashSet<String>()
     private val txLock = Any()
-    private fun tx(mac: String, o: JSONObject) {
+    /** Encola un frame para el enlace. false = la fila de ese enlace está llena (contrapresión: quien llama decide, nada se tira en silencio). */
+    private fun tx(mac: String, o: JSONObject): Boolean {
         o.put("v", 1); o.put("type", "ig"); o.put("from", me())
         val str = o.toString()
         synchronized(txLock) {
             val q = txq.getOrPut(mac) { ArrayDeque() }
-            if (q.size >= 400) return
+            if (q.size >= TX_QUEUE_MAX) return false
             q.addLast(str)
-            if (!txBusy.add(mac)) return
+            if (!txBusy.add(mac)) return true
         }
         pumpTx(mac)
+        return true
     }
     private fun pumpTx(mac: String) {
         while (true) {
             val head = synchronized(txLock) { txq[mac]?.firstOrNull() ?: run { txBusy.remove(mac); txq.remove(mac); null } } ?: return
             if (try { link.send(mac, head) } catch (e: Throwable) { false }) { synchronized(txLock) { txq[mac]?.removeFirstOrNull() }; continue }
-            // cola llena: se reintenta en un hilo aparte (hasta 10 s el mismo frame; luego se suelta y sigue el siguiente)
+            // cola del Bluetooth llena: el MISMO frame se reintenta en orden (hilo aparte) cada TX_BUSY_MS hasta TX_BUSY_MAX_MS, como la app.
+            // Si en ese rato no sale, el enlace no avanza: se vacía su fila y se cierran sus sesiones (nunca se salta un frame del medio).
             async {
                 val t0 = now()
                 var ok = false
-                while (!ok && now() - t0 < 10_000L) { try { Thread.sleep(120) } catch (e: InterruptedException) { break }; ok = try { link.send(mac, head) } catch (e: Throwable) { false } }
-                synchronized(txLock) { txq[mac]?.removeFirstOrNull() }
-                pumpTx(mac)
+                while (!ok && now() - t0 < TX_BUSY_MAX_MS) { try { sleep(TX_BUSY_MS) } catch (e: InterruptedException) { break }; ok = try { link.send(mac, head) } catch (e: Throwable) { false } }
+                if (ok) { synchronized(txLock) { txq[mac]?.removeFirstOrNull() }; pumpTx(mac) }
+                else { synchronized(txLock) { txq.remove(mac); txBusy.remove(mac) }; stuck(mac) }
             }
             return
         }
+    }
+    @Synchronized private fun stuck(mac: String) {
+        sess.entries.filter { it.value.mac == mac }.map { it.key }.forEach { close(it, "el Bluetooth no avanza", true) }
     }
     private fun canShare(): String = when {
         urls().isEmpty() -> "sin internet"
@@ -204,8 +219,10 @@ class GwServe(
     private fun open(mac: String, from: String, p: JSONObject) {
         val sid = p.optString("s"); val url = p.optString("u")
         if (!SID.matches(sid)) return
-        val no = { why: String -> tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 0).put("why", why)) }
+        val no = { why: String -> tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 0).put("why", why)); Unit }
         val why = canShare()
+        // 06-12 (hallazgo 3, como la app): pedida durante un «sin internet» reciente (cambio de red), no se dice «no»: espera a que vuelva
+        if (why != "ok" && blip(why, now())) { holdOpen(mac, from, p); return }
         if (why != "ok") return no(why)
         // 29-11: si de verdad no lo conozco, el «no» lleva mi lista de ahora para que siga con ella
         if (!knows(mac, url)) { tx(mac, JSONObject().put("op", "k").put("s", sid).put("ok", 0).put("why", "relé desconocido").put("u", JSONArray(urls()))); return }
@@ -218,7 +235,8 @@ class GwServe(
             val sock = try {
                 sockOf(url, { d -> down(key, s, d) }, {
                     synchronized(this) {
-                        if (sess[key] === s) { sess.remove(key); tx(s.mac, JSONObject().put("op", if (s.open) "x" else "k").put("s", sid).put("ok", 0)) }
+                        // 06-12: como la app: si estaba abierta, «reabre ya» (r:1): el que pide la reabre en ~1 s
+                        if (sess[key] === s) { sess.remove(key); tx(s.mac, JSONObject().put("op", if (s.open) "x" else "k").put("s", sid).put("ok", 0).also { if (s.open) it.put("r", 1) }) }
                         s.closed = true
                     }
                 })
@@ -239,7 +257,9 @@ class GwServe(
             if (d.length > TEXT_MAX && !helped(s.from)) return // 3323: lo grande que baja, solo a quien me ayudó
             if (d.length > SRV_BYTES_MIN && !spend(s.from, s.mac, d.length.toLong())) return
             s.rxAt = now()
-            tx(s.mac, JSONObject().put("op", "e").put("s", s.sid).put("d", d))
+            // 06-12 (hallazgo 3): fila llena = contrapresión: la sesión se cierra con «reabre ya» y el que pide vuelve a suscribirse (el relé
+            // le manda otra vez lo guardado). Antes el frame se tiraba en silencio y el mensaje no llegaba hasta otra suscripción.
+            if (!tx(s.mac, JSONObject().put("op", "e").put("s", s.sid).put("d", d))) closeReopen(key, "fila del Bluetooth llena")
         }
     }
 
@@ -249,7 +269,7 @@ class GwServe(
         val kind = allowUp(d)
         if (kind.isEmpty()) return
         val id = { try { JSONArray(d).optJSONObject(1)?.optString("id") ?: "" } catch (e: Exception) { "" } }
-        val refuse = { why: String -> tx(s.mac, JSONObject().put("op", "e").put("s", s.sid).put("d", JSONArray().put("OK").put(id()).put(false).put(why).toString())) }
+        val refuse = { why: String -> tx(s.mac, JSONObject().put("op", "e").put("s", s.sid).put("d", JSONArray().put("OK").put(id()).put(false).put(why).toString())); Unit }
         if (!helped(s.from) && (kind == "BLOB" || (kind == "EVENT" && d.length > TEXT_MAX))) return refuse("restricted: solo textos (reciprocidad del puente)")
         if ((kind == "BLOB" || (kind == "EVENT" && d.length > SRV_BYTES_MIN)) && !spend(s.from, mac, d.length.toLong())) return refuse("rate-limited: tope de archivos del puente")
         if (kind == "EVENT") {
@@ -295,12 +315,49 @@ class GwServe(
         link.log("Puente a internet sin la app: dejo de prestar internet a ${s.from} ($why)")
     }
 
-    /** Repaso: sin internet o sin batería se cierran las sesiones; las calladas 10 min, también. */
+    private fun closeReopen(key: String, why: String) {
+        val s = sess.remove(key) ?: return
+        s.closed = true
+        try { s.sock?.close() } catch (e: Throwable) { }
+        val mark = "\"s\":\"${s.sid}\""
+        synchronized(txLock) { txq[s.mac]?.removeAll { it.contains(mark) && it.contains("\"op\":\"e\"") } } // lo suyo ya no sirve: hueco para el aviso
+        tx(s.mac, JSONObject().put("op", "x").put("s", s.sid).put("ok", 0).put("r", 1))
+        link.log("Puente a internet sin la app: cierro la sesión de ${s.from} ($why): que la reabra")
+    }
+
+    // 06-12 (hallazgo 3): ¿un «sin internet» de hace menos de SRV_BLIP_MS? (cambio de red del que presta: sus relés suelen volver en segundos)
+    private var noShareAt = 0L
+    private fun blip(share: String, t: Long): Boolean {
+        if (share != "sin internet") { noShareAt = 0L; return false }
+        if (noShareAt == 0L) noShareAt = t
+        return t - noShareAt < SRV_BLIP_MS
+    }
+    // Sesiones pedidas durante el corte: se abren al volver su internet (netChanged / tick) o, pasado SRV_BLIP_MS, «no»
+    private val held = LinkedHashMap<String, Triple<String, String, JSONObject>>()
+    private fun holdOpen(mac: String, from: String, p: JSONObject) {
+        if (held.size >= SRV_MAX_SESSIONS * 2) held.remove(held.keys.first())
+        held["$mac|${p.optString("s")}"] = Triple(mac, from, p)
+        link.log("Puente a internet sin la app: $from pide sesión y acabo de perder internet: espero hasta ${SRV_BLIP_MS / 1000} s a que vuelva")
+        val left = SRV_BLIP_MS - (now() - noShareAt)
+        async { try { sleep(maxOf(0L, left) + 50L) } catch (e: InterruptedException) { }; tick() } // respaldo: sin aviso de la red, se resuelve al vencer
+    }
+    private fun releaseHeld(share: String, blipping: Boolean) {
+        if (held.isEmpty() || (share != "ok" && blipping)) return
+        val l = held.values.toList(); held.clear()
+        l.forEach { (mac, from, p) -> open(mac, from, p) }  // con internet: se abre; sin él y vencido: open() dice «no»
+    }
+
+    /** La escucha nativa abrió un relé (vuelve el internet tras un cambio de red): lo que esperaba sale ya. */
+    @Synchronized fun netChanged() = tick(now())
+
+    /** Repaso: sin internet (pasado el margen de un cambio de red) o sin batería se cierran las sesiones; las calladas 10 min, también. */
     @Synchronized fun tick(t: Long = now()) {
-        if (sess.isEmpty()) return
         val share = canShare()
+        val blipping = blip(share, t)
+        releaseHeld(share, blipping)
+        if (sess.isEmpty()) return
         sess.entries.toList().forEach { (k, s) ->
-            if (share != "ok") close(k, share, false)
+            if (share != "ok" && !blipping) close(k, share, false)
             else if (t - s.rxAt > SRV_IDLE_MS) close(k, "sin actividad", false)
         }
     }

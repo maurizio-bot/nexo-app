@@ -113,8 +113,13 @@ function analizar(d) {
   return { out, alerts };
 }
 
+// 06-12: lo que llega por el canal con build sin número (o de un Chromium sin pantalla) es de PRUEBAS (antes de la APK que corta esa
+// salida en diag_channel.js, 188 de 230 del 03–05-12): se cuenta aparte y no se analiza como si fuera de una persona.
+function esDePrueba(d) { return !/^\d+$/.test(String(d.build || '')) && (d.build === 'dev' || /\nUA: [^\n]*HeadlessChrome/.test(d.text || '')); }
 function main() {
-  const lista = leerEntrada(process.argv[2]);
+  const todos = leerEntrada(process.argv[2]);
+  const lista = todos.filter((d) => !(todos.length > 1 && esDePrueba(d)) || process.env.DIAG_CON_PRUEBAS);
+  if (lista.length < todos.length) console.log('(de pruebas, build «dev»: ' + (todos.length - lista.length) + ' — no se analizan; DIAG_CON_PRUEBAS=1 para verlos)');
   if (!lista.length) { console.log('Sin diagnósticos.'); console.log('AVISAR: no'); return; }
   const porSym = {};
   lista.forEach((d) => { porSym[d.sym] = (porSym[d.sym] || 0) + 1; });
@@ -124,5 +129,5 @@ function main() {
   console.log(alerts.length ? 'AVISAR: sí (' + alerts.join('; ') + ')' : 'AVISAR: no');
 }
 
-module.exports = { analizar, leerEntrada, FIRMAS, mask };
+module.exports = { analizar, leerEntrada, FIRMAS, mask, esDePrueba };
 if (require.main === module) main();

@@ -5,6 +5,9 @@
 //  (1) _otherProgressing cuenta solo ACKs de verdad (_ackAt) y en el MISMO camino (Bluetooth / Wi-Fi local / internet).
 //  (2) en la vuelta de pendientes, antes de cada mensaje por un puente: si ya hay camino directo se rehace la vuelta por él.
 //  (3) un texto troceado no vuelve a salir por un puente que no confirmó hace poco: espera ⏳ (lo corto sigue con su custodia).
+//  (4) (auditoría 06-12, hallazgo 4) un Bluetooth que soltó un mensaje: el nativo dice si sigue VIVO (lo del otro llega: contrapresión) o
+//      no. Vivo → la 1.ª soltada no lo marca muerto ni mueve nada (sea o no el puente); muerto → se marca y lo que iba sigue por internet,
+//      AUNQUE sea el vecino-puente (antes una excepción por identidad lo eximía siempre); vivo pero 2.ª soltada seguida → muerto (a medias).
 // Uso: node puentecola.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -112,8 +115,34 @@ const { importSrc } = require('./srcmod');
     r.c4_ok = r.c4_largos_por_bt === 1 && envios.some((e) => e.mid === 'msg_dcorto') && ['msg_d1', 'msg_d2', 'msg_d3', 'msg_d4'].every((id) => estados[id] === 'pending');
   }
 
+  // (4)
+  {
+    const { BLE_LINK_METHODS } = await importSrc('ui/ble_links.js');
+    const { bleStartup } = await importSrc('ui/ble_startup.js');
+    const MAC = 'aabbccddee01', NX = 'nxffffffff';
+    const mk = (bridge) => {
+      const rel = [];
+      const bi = Object.assign({}, bleStartup, BLE_LINK_METHODS, {
+        _deviceStates: new Map([[MAC, { state: 'ready_to_chat' }]]), _macToNexoId: new Map([[MAC, NX]]), _nexoIdToMac: new Map(), _mtuByDevice: new Map(),
+        _bleDeadUntil: new Map(), connectedDevices: new Map(), foundDevices: new Map(), _macOfOther: () => false, calidad: null, lan: null,
+        net: { canReach: () => true, gw: { isBridge: () => bridge } }, _resendPendingMessages: () => {},
+        ackSystem: { relink: (from, next) => rel.push({ from, next }) },
+      });
+      return { bi, rel };
+    };
+    const a = mk(false); a.bi._markBleDead(MAC, { alive: true, rxAgoMs: 300 });
+    r.d1_vivo_no_muerto = !a.bi._bleCongested(MAC) && a.rel.length === 0 && a.bi._bleReadyFor(NX) === MAC;
+    a.bi._markBleDead(MAC, { alive: true, rxAgoMs: 300 });
+    r.d2_vivo_2a_seguida_muerto = a.bi._bleCongested(MAC) && a.rel.some((x) => x.next === 'net:' + NX);
+    const b = mk(true); b.bi._markBleDead(MAC);
+    r.d3_puente_muerto_si_se_marca = b.bi._bleCongested(MAC) && b.rel.some((x) => x.next === 'net:' + NX);
+    const c = mk(true); c.bi._markBleDead(MAC, { alive: true, rxAgoMs: 100 });
+    r.d4_puente_vivo_no_muerto = !c.bi._bleCongested(MAC) && c.rel.length === 0;
+    r.d_ok = r.d1_vivo_no_muerto && r.d2_vivo_2a_seguida_muerto && r.d3_puente_muerto_si_se_marca && r.d4_puente_vivo_no_muerto;
+  }
+
   console.log = oLog; console.warn = oWarn;
-  const ok = r.arrancado_no_cuenta && r.otro_camino_no_cuenta && r.mismo_camino_cuenta && r.c2_ok && r.c3_ok && r.c4_ok;
+  const ok = r.arrancado_no_cuenta && r.otro_camino_no_cuenta && r.mismo_camino_cuenta && r.c2_ok && r.c3_ok && r.c4_ok && r.d_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   if (!ok) console.log(logs.filter((l) => /JUMP|BLEInterface/.test(l)).slice(-30).join('\n'));
   console.log('PUENTECOLA ' + JSON.stringify(r));

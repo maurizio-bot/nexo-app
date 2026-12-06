@@ -119,6 +119,12 @@ otro camino» / «Señal débil · sin otro camino») y, en llamada, la misma fr
   Diagnóstico v2: línea `CAMB` desde el mando. Pendiente: el «internet admite archivos» (`filesOk`) como hecho de `elegir()` (hoy lo
   aplican aparte `ble_relay.nextHop` y `ble_blobs`); la alternativa del aviso (`calidad.alternativa`, solo la etiqueta) con el orden de
   `elegir()`; la llamada (E4); el gemelo Kotlin dormido no ordena (manda por todos a la vez), nada que portar.
+  - **Fusión con la auditoría (06-12, hallazgo 5):** la lista de orden vive en `ORDEN_TEXTO`/`ORDEN_ARCHIVO`/`ordenCaminos` (elegir.js) y
+    `elegir()` saca su orden de ahí; `elegirCamino` (el segundo decisor de la auditoría) se quitó. El relevo de lo que va en vuelo
+    (`ble_links._relinkPorTipo`: `_lanDegraded` con `sin:'lan'`, `_lanDown`, `calidad_live.cambiar`; `_lanSoftDown`) pregunta a
+    `_rutaElegir` por tipo: un texto en vuelo va al mismo camino que un texto nuevo y nunca a la dirección vieja sin comprobar. Tabla de la
+    sombra S3 = `ble.gatt`; `ORDEN_ALT = ORDEN_TEXTO`. Pruebas `mando.js` y `rutasombra.js` bloque O. Falta, de la auditoría: situación
+    con puente/Jump y tipo/tamaño de archivo (L2CAP, Wi-Fi Direct: `big_file.route`, `wifi_direct.planFor`, `_sendFileBest`).
 - **E3 dormida, paso 1 HECHO (02-12 madrugada, en la rama, sin subir): el Wi-Fi local en la bandeja nativa.** Dormida, lo pendiente
   salía por Bluetooth (`OutboxBle`) e internet (`NetOutbox`) a la vez, pero NO por la conexión Wi-Fi local, que `LanHub` sigue
   sosteniendo en el nativo. Caso: misma Wi-Fi sin internet (red de evento saturada, router sin salida) y fuera del alcance Bluetooth
