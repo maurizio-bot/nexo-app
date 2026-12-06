@@ -24,7 +24,8 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
-- **06-12 ~14:05 México: el dueño dejó AL MANDO a la sesión «Tester list addition»** (rama `ccr-7495a0eb-8gdp06`): es la ÚNICA que sube a
+- **06-12 ~14:45 México: el dueño pasó EL MANDO a la sesión «Selección de idioma en instalación»** (antes, 14:05, «Tester list
+  addition», rama `ccr-7495a0eb-8gdp06`, donde quedó la integración): la que manda es la ÚNICA que sube a
   NEXOCHAT; las demás dejan su trabajo en su rama y le avisan con send_message (rama, commit, pruebas). Antes de archivar una sesión:
   mirar su registro (list_events), no solo su resumen: puede tener un agente con commits sin subir (pasó el 06-12 con «Estatus sesiones anteriores»).
 - **INTEGRACIÓN DEL 06-12 (91 commits sobre NEXOCHAT 67fa5ab; última APK: 3232).** Lleva, todo junto:
