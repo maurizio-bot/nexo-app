@@ -32,7 +32,7 @@ class GwServeTest {
         var wifi = true
         val urls = ArrayList(urls)
         val gw = GwServe({ "nxtttttttt" }, { this.urls }, { wifi }, f, { power }, { true }, { it in helpers },
-            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) })
+            { _, onText, _ -> Sock().also { socks.add(it); down.add(onText) } }, { clock }, { later.add(it) }, sleep = { clock += it })
         fun runLater() { while (later.isNotEmpty()) later.removeAt(0)() }
     }
     private fun ig(op: String, from: String = A, extra: (JSONObject) -> Unit = {}) = JSONObject().put("v", 1).put("type", "ig").put("op", op).put("from", from).also(extra).toString()
@@ -193,8 +193,76 @@ class GwServeTest {
         opened(r)
         r.urls.clear()
         r.gw.tick()
+        assertFalse(r.socks.single().closed, "06-12: un «sin internet» recién empezado es un cambio de red: no se corta al momento")
+        r.clock += GwServe.SRV_BLIP_MS + 1
+        r.gw.tick()
         assertTrue(r.socks.single().closed)
         assertEquals("x", r.f.sent.last().second.optString("op"))
+    }
+
+    // ---- 06-12 (auditoría, hallazgo 3): el blip y la cola como la app (gw_link.js), con el vector común ----
+    @Test fun losTiemposSonLosDelVectorComunConLaApp() {
+        val v = JSONObject(java.io.File("../vectores/gw_puente.json").readText())
+        assertEquals(v.getLong("SRV_BLIP_MS"), GwServe.SRV_BLIP_MS)
+        assertEquals(v.getLong("TX_BUSY_MS"), GwServe.TX_BUSY_MS)
+        assertEquals(v.getLong("TX_BUSY_MAX_MS"), GwServe.TX_BUSY_MAX_MS)
+        assertEquals(v.getInt("TX_QUEUE_MAX"), GwServe.TX_QUEUE_MAX)
+        assertEquals(v.getInt("SRV_MAX_SESSIONS"), GwServe.SRV_MAX_SESSIONS)
+        assertEquals(v.getLong("SRV_IDLE_MS"), GwServe.SRV_IDLE_MS)
+    }
+    @Test fun cambioDeRedNoCortaLaSesion() {
+        val r = Rig()
+        opened(r)
+        r.urls.clear()                       // pasa de Wi-Fi a datos: sus relés se cierran un momento
+        r.gw.tick(); r.clock += 10_000; r.gw.tick()
+        assertFalse(r.socks.single().closed, "a los 10 s sigue (rojo antes: se cortaba al primer «sin internet»)")
+        r.urls.add(R); r.gw.netChanged()     // vuelven sus relés
+        r.clock += 20_000; r.gw.tick()
+        assertFalse(r.socks.single().closed, "volvió el internet: la sesión sigue")
+    }
+    @Test fun contrapruebaCorteDe20sSiCierra() {
+        val r = Rig()
+        opened(r)
+        r.urls.clear()
+        r.gw.tick(); r.clock += 20_000; r.gw.tick()
+        assertTrue(r.socks.single().closed, "20 s sin internet: ya no es un cambio de red, se cierra")
+    }
+    @Test fun sesionPedidaEnElCorteSeAbreAlVolver() {
+        val r = Rig()
+        r.urls.clear(); r.gw.tick()
+        r.gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R) })
+        assertFalse(r.f.sent.any { it.second.optString("op") == "k" && it.second.optInt("ok") == 0 }, "no se dice «no» en el corte")
+        r.urls.add(R); r.gw.netChanged(); r.runLater()
+        val k = r.f.sent.last { it.second.optString("op") == "k" }.second
+        assertEquals(1, k.optInt("ok"), "al volver su internet se abre")
+    }
+    @Test fun sesionPedidaEnElCorteDiceNoAlVencer() {
+        val r = Rig()
+        r.urls.clear(); r.gw.tick()
+        r.gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R) })
+        r.runLater() // el respaldo duerme hasta vencer el margen y repasa
+        val k = r.f.sent.last { it.second.optString("op") == "k" }.second
+        assertEquals(0, k.optInt("ok")); assertEquals("sin internet", k.optString("why"))
+    }
+    @Test fun colaLlenaEsperaComoLaAppYNoSaltaFrames() {
+        val r = Rig()
+        opened(r)
+        r.f.full = 100                       // 100 intentos × 400 ms = 40 s (< 60 s): antes se soltaba el frame a los 10 s
+        r.down.single()("[\"EVENT\",\"s\",{}]")
+        r.down.single()("[\"EOSE\",\"s\"]")
+        r.runLater()
+        val ds = r.f.sent.filter { it.second.optString("op") == "e" }.map { it.second.optString("d") }
+        assertEquals(listOf("[\"EVENT\",\"s\",{}]", "[\"EOSE\",\"s\"]"), ds, "los dos, en orden: ninguno se tira")
+    }
+    @Test fun bluetoothQueNoAvanzaCierraLaSesionEnVezDeSaltar() {
+        val r = Rig()
+        opened(r)
+        r.f.full = 1_000_000
+        r.down.single()("[\"EVENT\",\"s\",{}]")
+        r.down.single()("[\"EOSE\",\"s\"]")
+        r.runLater()
+        assertTrue(r.socks.single().closed, "a los 60 s sin avanzar: se cierra (el que pide reabre y vuelve a pedir)")
+        assertEquals(0, r.gw.sessions())
     }
 
     @Test fun laBandejaNativaLoPasaAlPuenteYNoALaApp() {

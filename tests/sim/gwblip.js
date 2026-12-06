@@ -7,13 +7,15 @@
 //  B4  el que pide, con «reabre ya», reintenta en ~1 s (antes: la espera creciente del relé).
 //  B5  (AREAS 🔴3) el que PRESTA: con Bluetooth listo con quien le presta, «internet» con él no es otro camino (pasa por ese mismo
 //      Bluetooth): canReach falso; sí lo es si él dice que tiene internet propio o si el Bluetooth se cae.
+//  B6  (auditoría 06-12, hallazgo 3) los tiempos del puente son los del vector común con el nativo (tests/vectores/gw_puente.json;
+//      GwServeTest.kt comprueba los de GwServe.kt contra el mismo archivo).
 // Uso: node gwblip.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   global.window = global; global.CustomEvent = class { constructor(n, o) { this.type = n; this.detail = o && o.detail; } }; global.dispatchEvent = () => true; global.addEventListener = () => {};
-  const { GwLink } = await importSrc('net/gw_link.js');
+  const { GwLink, GW_SRV_CONF } = await importSrc('net/gw_link.js');
   const R = 'wss://relay.snort.social', r = { prueba: 'gwblip' };
   const relays = new Map([[R, { open: true }]]), socks = [];
   const net = { me: () => 'nxcccccccc', relays, relayUrls: () => [R], _newSocket: () => { const w = { close() {}, send() {} }; socks.push(w); return w; } };
@@ -63,7 +65,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   est = null; nl.ble._bleReadyFor = () => null; b5.bt_caido = nl.canReach(X);
   r.B5_dat = b5;
   r.B5_no_es_otro_camino = b5.sin_prestar === true && b5.prestando === false && b5.prestado_dicho === false && b5.con_datos_propios === true && b5.bt_caido === true;
-  r.resultado = ['B1_espera', 'B1_corta_despues', 'B2_reabre_ya', 'B3_abre_al_volver', 'B4_reintenta_pronto', 'B5_no_es_otro_camino'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  const V = require('../vectores/gw_puente.json');
+  r.B6_vector_comun = !!GW_SRV_CONF && Object.keys(V).filter((k) => k !== '_').every((k) => GW_SRV_CONF[k] === V[k]);
+  r.resultado = ['B6_vector_comun', 'B1_espera', 'B1_corta_despues', 'B2_reabre_ya', 'B3_abre_al_volver', 'B4_reintenta_pronto', 'B5_no_es_otro_camino'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GWBLIP ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('GWBLIP ' + JSON.stringify({ prueba: 'gwblip', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });

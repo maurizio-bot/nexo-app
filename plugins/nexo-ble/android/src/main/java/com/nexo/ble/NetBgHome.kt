@@ -49,6 +49,10 @@ object NetBgHome {
     }
 
     fun peek(): NetBg? = shared
+    // 06-12 (hallazgo 3): los puentes sin la app (GwServe) que esperan a que vuelva internet tras un cambio de red (débiles: uno por servicio)
+    private val gwSinks = java.util.concurrent.CopyOnWriteArrayList<java.lang.ref.WeakReference<GwServe>>()
+    fun gwListen(g: GwServe) { gwSinks.removeAll { it.get() == null }; gwSinks.add(java.lang.ref.WeakReference(g)) }
+    private fun relayOpened() { gwSinks.forEach { w -> try { w.get()?.netChanged() } catch (e: Throwable) { } } }
     fun get(ctx: Context): NetBg = shared ?: synchronized(this) { shared ?: create(ctx.applicationContext ?: ctx).also { shared = it } }
 
     // El plugin que vive en este proceso (la app abierta o en segundo plano; o cerrada con el proceso vivo, ronda 2758)
@@ -66,7 +70,7 @@ object NetBgHome {
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
         { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app) },
-        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)) } } // 3336; 03-12 keep
+        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.onRelayOpen = { relayOpened() }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)) } } // 3336; 03-12 keep
     private fun loadTor(app: Context) = TorRoute.load(app.filesDir) // 13A: «Usar Tor siempre» guardado (la escucha sale por Tor o espera)
 
     // 3270 (COLA 27 sin la app; como PluginLan.reportNoInternetImpl con la app): el Wi-Fi no da internet → se le dice a Android para que

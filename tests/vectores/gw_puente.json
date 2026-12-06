@@ -1,0 +1,9 @@
+{
+ "_": "Auditoría 06-12, hallazgo 3: los tiempos del PUENTE A INTERNET iguales en la app (src/net/gw_link.js, GW_SRV_CONF) y en el nativo sin la app (GwServe.kt, companion). Los comprueban tests/sim/gwblip.js (JS) y GwServeTest.kt (Kotlin): si se cambia uno sin el otro, fallan.",
+ "SRV_BLIP_MS": 15000,
+ "TX_BUSY_MS": 400,
+ "TX_BUSY_MAX_MS": 60000,
+ "TX_QUEUE_MAX": 400,
+ "SRV_MAX_SESSIONS": 4,
+ "SRV_IDLE_MS": 600000
+}

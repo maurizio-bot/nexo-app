@@ -94,6 +94,9 @@ var SRV_BULK_GAP_MS = 40;           // el puente mete los trozos del paquete en 
 var SRV_BULK_EOSE_MS = 6000;        // bajada en paquete: como mucho se junta esto y se manda lo que haya
 var TX_GAP_MS = 35;
 var TX_BUSY_MS = 400, TX_BUSY_MAX_MS = 60000; // Bluetooth con la cola llena: se espera y se reintenta EN ORDEN (no se pierde)
+var TX_QUEUE_MAX = 400;             // tope de la fila por vecino
+// 06-12 (auditoría, hallazgo 3): los mismos tiempos en el nativo sin la app (GwServe.kt); vector común tests/vectores/gw_puente.json
+export var GW_SRV_CONF = Object.freeze({ SRV_BLIP_MS: SRV_BLIP_MS, TX_BUSY_MS: TX_BUSY_MS, TX_BUSY_MAX_MS: TX_BUSY_MAX_MS, TX_QUEUE_MAX: TX_QUEUE_MAX, SRV_MAX_SESSIONS: SRV_MAX_SESSIONS, SRV_IDLE_MS: SRV_IDLE_MS });
 var SRV_WIFI_PER_HOUR = 20 * 1024 * 1024, SRV_WIFI_PER_DAY = 100 * 1024 * 1024; // el que presta está en Wi-Fi (no gasta datos)
 // Auditoría 23-11 (T-G1): los topes de arriba van por el `from` que DICE el paquete; alguien cerca podía decir ser 50 teléfonos
 // distintos y multiplicarlos. Ahora cuentan también por ENLACE (el mismo tope que un teléfono: un enlace = un teléfono) y hay un
@@ -256,7 +259,7 @@ export class GwLink {
     try { if (ble.relay && typeof ble.relay._touch === 'function') ble.relay._touch(dev); } catch (e) {} // una conexión de paso en uso no se cierra
     var q = this.txq.get(dev);
     if (!q) { q = { items: [], busy: false }; this.txq.set(dev, q); }
-    if (q.items.length >= 400) { if (!q.said) { q.said = true; console.warn('[GW] Cola de envío al vecino llena: se descarta'); } return; }
+    if (q.items.length >= TX_QUEUE_MAX) { if (!q.said) { q.said = true; console.warn('[GW] Cola de envío al vecino llena: se descarta'); } return; }
     q.items.push({ str: JSON.stringify(pkt), t0: Date.now(), tries: 0 });
     if (!q.busy) this._txPump(dev, q);
   }

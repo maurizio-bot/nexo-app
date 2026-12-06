@@ -438,6 +438,8 @@ class NetBg(
     fun onWifi() = netType == "wifi"
     /** 3323: los que me ayudaron en los últimos 30 días (la app los manda con la configuración): a ellos, también fotos y audios. */
     @Volatile var gwHelp: Set<String> = emptySet()
+    /** 06-12 (auditoría, hallazgo 3): se abrió un relé (vuelve internet tras un cambio de red): el puente sin la app suelta lo que esperaba. */
+    @Volatile var onRelayOpen: (() -> Unit)? = null
     /** 3321: «toque» que despierta a un contacto de quien no tiene internet (lo pidió por el puente). false = sin enviador. */
     fun wakeToken(token: String): Boolean { val u = outbox.wakeUrl; if (u.isEmpty()) return false; try { wake(u, token) } catch (e: Throwable) { return false }; return true }
     // 3190: también sin contactos por internet (alguien nuevo que espera solicitudes): con mi ID ya se escucha mi buzón de solicitudes
@@ -702,6 +704,7 @@ class NetBg(
             val note = reopenNote(r.closedAt, r.openedAt)
             r.closedAt = 0L
             if (note != null && running) log("Relé ${r.url}: $note")
+            try { onRelayOpen?.invoke() } catch (e: Throwable) { }
             subscribe(r)
         } catch (e: Exception) {
             r.ws = null
