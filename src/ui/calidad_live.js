@@ -32,6 +32,10 @@ export function CalidadLive(ble) {
   this._resumenAt = 0;
   this._timer = null;
   var self = this;
+  // Diagnóstico v2 (06-12): cuándo se agregó cada contacto. El primer minuto tras agregarlo sus caminos van subiendo uno tras otro
+  // (Bluetooth, saludo de internet, Wi-Fi): no es un cambio de camino y no debe mandar el diagnóstico automático «cambio_camino».
+  this._altaAt = new Map();
+  try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:ble:contactAdded', function(e) { var nx = _nid(e && e.detail && e.detail.nexoId); if (nx) { self._altaAt.set(nx, Date.now()); if (self._altaAt.size > 50) self._altaAt.delete(self._altaAt.keys().next().value); } }); } catch (eA) {}
   // P1b: batería del teléfono por la API del navegador (la WebView de Android la tiene): solo «baja» (< 15 %) y «cargando». Sin ella,
   // los campos van ausentes («no sé»); no se pide nada al nativo.
   try {
@@ -476,7 +480,14 @@ CalidadLive.prototype.tick = function(now) {
 // y, CAMINO_ESPERA_MS después (para que el diagnóstico traiga también cómo terminó: si se reenvió lo pendiente, si volvió…), un
 // diagnóstico automático «cambio_camino» con la secuencia de ese rato (p. ej. «lan→ninguno→ble»). Los límites van en su propio carril
 // (autodiag.js CAM_*). Lo primero que se ve de un contacto (al arrancar) no cuenta como cambio.
-var CAMINO_ESPERA_MS = 45000;
+var CAMINO_ESPERA_MS = 45000, ALTA_GRACIA_MS = 60000;
+// Cuándo se agregó (el aviso de esta sesión o, si no, `addedAt` del contacto guardado)
+CalidadLive.prototype._altaDe = function(nx) {
+  var t = (this._altaAt && this._altaAt.get(nx)) || 0;
+  if (t) return t;
+  try { var cs = this.ble && typeof this.ble.getBLEContacts === 'function' ? this.ble.getBLEContacts() : []; for (var i = 0; i < cs.length; i++) if (_nid(cs[i].nexoId || cs[i].deviceUUID) === nx) return cs[i].addedAt || 0; } catch (e) {}
+  return 0;
+};
 CalidadLive.prototype.caminoAhora = function(nx) {
   var ble = this.ble, listo = false;
   try { listo = !!((ble.lan && ble.lan.canReach(nx)) || (ble.net && ble.net.canReach(nx)) || (typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx))); } catch (e) {}
@@ -556,6 +567,12 @@ CalidadLive.prototype._vigilarCamino = function(now) {
         var bk2 = (ble.net && ble.net._backAt) || 0;
         if (seq[0] === seq[seq.length - 1] && bk2 && at >= bk2 && at - bk2 < 15000 && ult - at < 15000) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': se rehízo al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
+          return;
+        }
+        // 06-12 (diagnóstico v2): empezó en el primer minuto tras AGREGAR al contacto → sus caminos estaban subiendo, no cambiando
+        var alta = self._altaDe(nx);
+        if (alta && at - alta < ALTA_GRACIA_MS) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': contacto recién agregado (sus caminos van subiendo, no es un cambio de camino)'); // i18n-ok: registro
           return;
         }
         var r = 'sin_autodiag', ad = (typeof window !== 'undefined') && window.__nexoAutoDiag; // autodiag.js (sin importarlo: lo pesado de diag.js no entra en las pruebas de calidad)
