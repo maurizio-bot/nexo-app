@@ -243,6 +243,8 @@ export class NetLink {
       // oye a nadie y su último saludo queda viejo; al volver se les saluda y contestan en segundos. Durante BACK_GRACE_MS no se da por
       // caído a quien estaba en línea si hay relés (sin relés sí: eso es real)
       if (!up && p.up && self.online() && now - (self._backAt || 0) < BACK_GRACE_MS) up = true;
+      // 06-12: se perdieron TODOS los relés hace menos del margen (cambio de red: vuelven en ~1 s): nadie se da por caído aún (_peersDownSoon)
+      if (!up && p.up && !p.torUp && typeof self.reconnecting === 'function' && self.reconnecting()) up = true;
       // Pasó a Wi-Fi estando en línea: lo que esperaba (archivos) puede salir ya
       if (up && p.up && p.wifi && !p.wifiWas && self.wifi && self.ble && typeof self.ble._netUp === 'function') self.ble._netUp(nx);
       p.wifiWas = !!p.wifi;

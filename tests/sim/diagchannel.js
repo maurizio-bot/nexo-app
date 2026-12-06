@@ -78,12 +78,25 @@ const reader = require('../../tools/diag_reader.cjs');
   const rd2 = await reader.readDiagnostics({ privHex, relays: [U1, U2], sinceSec: Math.floor(Date.now() / 1000) - 3600, WebSocket, timeoutMs: 8000 });
   r.lector_ve_los_dos = rd2.list.length === 2 && rd2.list.some((x) => x.sym === 'resumen_diario' && /mensajes enviados: 3/.test(x.text));
 
+  // (5) 06-12: a la llave REAL solo publica una compilación del CI (NEXO_BUILD numérico). 188 de 230 diagnósticos del 03–05-12 eran de
+  // pruebas (build «dev», HeadlessChrome) que abrían los relés públicos y se mezclaban con los de personas reales.
+  delete global.window.NEXO_DIAG_CHANNEL_PUB; delete global.window.NEXO_BUILD;
+  const n5 = r1.events.length;
+  const okDev = await DC.diagChannelSend('cambio_camino', 'nxa ble→lan', 'texto de prueba', 'dev');
+  await sleep(200);
+  r.dev_no_publica_a_la_real = okDev === false && r1.events.length === n5 && JSON.parse(store.get('nexo_diagch_out') || '[]').length === 0;
+  global.window.NEXO_BUILD = '3230';   // contraprueba: la APK de un usuario sí publica (aquí, en el relé del simulador)
+  const okReal = await DC.diagChannelSend('cambio_camino', 'nxa ble→lan', 'texto de prueba', '3230');
+  await sleep(200);
+  r.apk_si_publica_a_la_real = okReal === true && r1.events.length === n5 + 1;
+  delete global.window.NEXO_BUILD;
+
   // (4) sin pública: canal apagado
   global.window.NEXO_DIAG_CHANNEL_PUB = 'nada';
   const n0 = r1.events.length;
   r.apagado_no_sale = DC.diagChannelAvailable() === false && (await DC.diagChannelSend('x', 'y', 'z', '1')) === false && r1.events.length === n0;
 
-  const keys = ['dos_reles', 'disponible', 'publica', 'en_los_dos_reles', 'etiqueta_y_caducidad', 'contenido_cifrado', 'cabe_en_el_rele', 'lector_recibe_uno', 'lector_descifra', 'otra_llave_no_ve_nada', 'otra_llave_no_descifra', 'evento_alterado_se_descarta', 'sin_rele_en_cola', 'flush_publica', 'lector_ve_los_dos', 'apagado_no_sale'];
+  const keys = ['dos_reles', 'disponible', 'publica', 'en_los_dos_reles', 'etiqueta_y_caducidad', 'contenido_cifrado', 'cabe_en_el_rele', 'lector_recibe_uno', 'lector_descifra', 'otra_llave_no_ve_nada', 'otra_llave_no_descifra', 'evento_alterado_se_descarta', 'sin_rele_en_cola', 'flush_publica', 'lector_ve_los_dos', 'apagado_no_sale', 'dev_no_publica_a_la_real', 'apk_si_publica_a_la_real'];
   const ok = keys.every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGCHANNEL ' + JSON.stringify(r));

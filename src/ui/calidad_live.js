@@ -47,6 +47,14 @@ export function CalidadLive(ble) {
 
 CalidadLive.prototype._anotar = function(nx, carril, s, now) {
   var r = this.c.anotar(nx, carril, s, now);
+  // 06-12: tras un «caído» (aviso «m» al otro) el camino se olvida y su primera lectura nueva NO es un «cambio» (calidad.js): el otro se
+  // quedaba con mi «malo» hasta 2 min (CQ_VIGENTE_MS) y evitaba ese camino conmigo aunque ya estuviera bien. Se le dice cómo está ahora.
+  var km = nx + '|' + carril;
+  if (s && s.caido) { if (AVISA[carril]) (this._dijeMalo = this._dijeMalo || {})[km] = now; }
+  else if (!r.cambio && r.rango && r.rango !== 'm' && this._dijeMalo && this._dijeMalo[km]) {
+    var dm = this._dijeMalo[km]; delete this._dijeMalo[km];
+    if (now - dm < CQ_VIGENTE_MS) this._avisar(nx, carril, r.rango, now, false, true);
+  }
   if (r.cambio) {
     this._nCambios = this._nCambios || {}; this._nCambios[nx] = (this._nCambios[nx] || 0) + 1; // 01-12: para el diagnóstico de transporte
     console.log('[CALIDAD] ' + nx + ' ' + carril + ' ' + (r.de || '?') + '→' + r.rango + ' (' + _fmt(carril, s) + ')');
@@ -136,11 +144,11 @@ CalidadLive.prototype.misCaminos = function(nx) {
   try { var wd = ble.wifiDirect; if (wd && typeof wd.supported === 'function' && wd.supported() && !(typeof wd._peerOff === 'function' && wd._peerOff(nx))) out.push('wd'); } catch (e) {}
   return out;
 };
-CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta) {
+CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta, siempre) {
   var ble = this.ble, self = this;
   this._cqAt = this._cqAt || {};
   var k = nx + '|' + carril;
-  if (rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS) return;
+  if (!siempre && rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS) return; // siempre: el «ya no está malo» (06-12)
   this._cqAt[k] = now;
   var me = _nid(ble.localNexoId);
   if (!me || typeof ble._sendMessageNative !== 'function') return;
@@ -457,7 +465,10 @@ CalidadLive.prototype.tick = function(now) {
       (urls || []).forEach(function(u) { var st = pts[u]; if (st && st.ok > 0 && st.tOk > 0 && (best === null || st.tOk < best)) best = st.tOk; });
       if (best !== null) self._anotar(nx, 'net', { okMs: best }, now);
     });
-    this.c.foto().forEach(function(f) {
+    // 06-12 (diag. S24 3218 14:02 y manual 3226 18:44): sin relés por un momento (cambio de red, vuelven en ~1 s) no es que el camino con
+    // NADIE haya caído: mientras net_relays espera a que vuelvan (reconnecting) no se marca «caído» ni se avisa «net=m» a cada contacto
+    var netEspera = !!(net && typeof net.reconnecting === 'function' && net.reconnecting());
+    if (!netEspera) this.c.foto().forEach(function(f) {
       if (f.carril === 'net' && !conNet[f.nx]) { self._anotar(f.nx, 'net', { caido: true }, now); self.c.olvidar(f.nx, 'net'); self._recalc(f.nx); }
     });
   } catch (e) {}

@@ -6,6 +6,10 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 var SINCE_MARGIN_MIN_S = 120, SINCE_MARGIN_MAX_S = 600, LAG_KEEP_MS = 12 * 3600000;
 // 17: freno de resync (volver a pedir a los relés lo reciente cuando un envío no recibe confirmación)
 var RESYNC_MIN_GAP_MS = 15000, RESYNC_MAX_BACK_MS = 120000;
+// 06-12: margen ante la caída de TODOS los relés (ver _peersDownSoon). Relés listos tras un cambio de red en los diagnósticos reales del
+// 03–05-12: 0,2–1,0 s y una vez 4,7 s. Perilla de prueba: window.NEXO_PEERS_DOWN_GRACE_MS.
+var PEERS_DOWN_GRACE_DEF_MS = 5000;
+function _peersGrace() { var v = typeof window !== 'undefined' && window && window.NEXO_PEERS_DOWN_GRACE_MS; return typeof v === 'number' && v >= 0 ? v : PEERS_DOWN_GRACE_DEF_MS; }
 // 3249 (diagnósticos 19-11: Vivo 05:12 «Un sobre llegó 17565 s después de su hora: margen al reconectar 600 s», S24 05:23 «429 s»): lo que se
 // quedó parado en la conexión mientras ESTA app estaba congelada (pantalla apagada, el sistema la detuvo) se procesaba al volver como si
 // llegara «en vivo» y tarde: el margen subía al máximo (10 min) y se recordaba 12 h, así que cada vuelta a la app y cada «deslizar»
@@ -44,6 +48,7 @@ export const netRelays = {
     r.ws = ws; r.open = false;
     ws.onopen = function() {
       r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.eoseOnce = false;
+      self._peersDownCancel(); // 06-12: volvió uno dentro del margen de la caída
       self._spareCheck(); // 3114: volvió uno de los de siempre → quizá sobra el de reserva
       self._subscribe(r);
       self._ownSync(); // 3151: con relé propio, cada suscripción donde toca (sin él no hace nada)
@@ -95,7 +100,7 @@ export const netRelays = {
       self._ownSync(); // 3151: se cayó el propio → a leer de todos los públicos ya; se cayó el lector → el siguiente
       // 3151: el propio caído se reintenta a su hora (≤ OWN_RETRY_MAX_MS) aunque haya otros abiertos: se vuelve a él en segundos
       if (self._isOwn(url) && !r._sidelined) setTimeout(function() { if (!r.ws && self.relays.get(url) === r) self._connect(url); }, delay + 50);
-      if (was && !self.online()) { console.log('[NET] Sin relés: internet no disponible'); self._ownNetAt = Date.now(); self._peersDown(); }
+      if (was && !self.online()) { console.log('[NET] Sin relés: internet no disponible'); self._ownNetAt = Date.now(); self._peersDownSoon(); }
       if (was && !r.gw && !self._realOpenCount() && self.gw && typeof self.gw.realLost === 'function') self.gw.realLost();
       if (!was && r.fails >= RELAY_DEAD_FAILS) self._spareCheck(); // 3114: no conecta → reserva al momento (sin esperar al latido)
       // 3114: un relé que se cae (o cuyo primer reintento falla) vuelve a probarse a su hora (unos segundos) aunque haya otros abiertos:
@@ -114,6 +119,33 @@ export const netRelays = {
   // Medición de caminos (3050): sin NINGÚN relé (ni propio ni por puente) los contactos dejan de estar «en línea por internet» YA
   // (antes seguían así hasta que caducaba su último saludo, ~2 min): sus envíos y el puente de Jump por internet pasan al
   // Bluetooth al momento (se vio un texto reintentado 5 veces por «internet» y en cola casi 2 min). Tor directo no depende de esto.
+  // 06-12 (diag. automático S24 3218 14:02, y el manual S24 3226 18:44: cambio Wi-Fi → sin red → datos con «Relés listos tras el
+  // cambio de red en 0,6–0,7 s»): las conexiones de la red vieja se cierran ANTES de que llegue el aviso del cambio (y este las tira
+  // a propósito para reabrirlas por la nueva) → «Sin relés» → todos fuera de internet al instante (_netDown: lo que iba por internet
+  // se movía, calidad «net b→m (caído)» de TODOS con aviso «net=m» a cada uno, que por eso evitaba internet conmigo 2 min) y volvían
+  // solo al oírles de nuevo (hasta ~50 s). Ahora una caída de TODOS los relés espera PEERS_DOWN_GRACE_MS: si alguno reabre antes
+  // (lo normal en un cambio de red) nadie se da por caído; si no, se hace lo de 3050. Mientras tanto ningún envío nuevo elige
+  // internet (canReach exige relés abiertos): solo se aplaza mover lo que ya iba por ahí. _peersDown() sigue siendo inmediato.
+  _peersDownSoon() {
+    var self = this;
+    if (self._downT) return;
+    self._downAt = Date.now();
+    self._downT = setTimeout(function() {
+      self._downT = null;
+      if (self.online()) return;
+      console.log('[NET] Sin relés hace ' + Math.round(_peersGrace() / 1000) + ' s: los contactos quedan fuera de internet'); // i18n-ok: registro
+      self._peersDown();
+    }, _peersGrace());
+    if (self._downT && self._downT.unref) self._downT.unref();
+  },
+  // Volvió algún relé dentro del margen: la caída no llegó a contar (ver _peersDownSoon)
+  _peersDownCancel() {
+    if (!this._downT) return;
+    clearTimeout(this._downT); this._downT = null;
+    console.log('[NET] Relés de vuelta en ' + ((Date.now() - (this._downAt || Date.now())) / 1000).toFixed(1).replace('.', ',') + ' s: nadie se dio por caído'); // i18n-ok: registro
+  },
+  /** ¿Se está esperando a que vuelvan los relés tras perderlos todos? (calidad_live no da a nadie por caído mientras tanto) */
+  reconnecting() { return !!this._downT; },
   _peersDown() {
     var self = this;
     self.peers.forEach(function(p, nx) {
@@ -283,7 +315,7 @@ export const netRelays = {
     if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} }
     r.open = false; r.ws = null; r.sub = null; r.openedAt = 0; r.probing = false; r.eoseOnce = false;
     r.waits.forEach(function(fn) { try { fn(false, 'conexión muerta'); } catch (e) {} }); r.waits.clear();
-    if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._peersDown(); }
+    if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._peersDownSoon(); }
     r.retryAt = 0; r.backoff = 2000;
     this._connect(url);
     // 3151: el propio muerto → leer de todos los públicos mientras se reconecta. 3193: después de volver a conectar (no antes): con datos
