@@ -2,7 +2,7 @@
 // encabezado y la lista y el pulpito estira los tentáculos derechitos hacia abajo (siguiendo el dedo); al soltar los recoge en
 // rizos y giran mientras carga; al terminar, la lista vuelve a su sitio y todo desaparece.
 // Dibujo propio en SVG (colores del logo: azul claro arriba → violeta abajo, ojos huecos del color del fondo), animado con JS.
-var N = 6, VW = 80, VH = 92, HX = 40, HY = 30, HR = 11, MAX_H = 124, LOAD_H = 92, SIZE = 72; // 06-12 (dueño): 72 px, 6 tentáculos
+var N = 6, VW = 80, VH = 92, HX = 40, HY = 30, HR = 11, MAX_H = 64, LOAD_H = 56, SIZE = 29; // 06-12 (dueño): estirado mide la mitad de una foto de contacto (46 px → ~23 px de alto); 6 tentáculos
 var _gid = 0;
 var _raf = function(f) { return (typeof requestAnimationFrame === 'function') ? requestAnimationFrame(f) : setTimeout(function() { f(Date.now()); }, 16); };
 var _caf = function(id) { try { if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id); clearTimeout(id); } catch (e) {} };
@@ -80,10 +80,10 @@ export function createPullPulpo(id, bgEl) {
     el: box,
     setPull: function(dy, txt) {
       if (gone || mode !== 'pull') return;
-      var h = Math.min(MAX_H, dy * 0.65);
+      var h = Math.min(MAX_H, dy * 0.4);
       pull = Math.max(0, Math.min(1, (dy - 20) / 110));
       box.style.transition = ''; box.style.height = h + 'px'; box.style.opacity = String(Math.min(1, h / 30));
-      cap.textContent = txt || ''; cap.style.opacity = h >= 100 ? '1' : '0'; draw(); // el texto, solo con sitio debajo del pulpo (no encima de los tentáculos)
+      cap.textContent = txt || ''; cap.style.opacity = h >= SIZE * VH / VW + 16 ? '1' : '0'; draw(); // el texto, solo con sitio debajo del pulpo (no encima de los tentáculos)
     },
     startLoading: function(txt) {
       if (gone) return;
