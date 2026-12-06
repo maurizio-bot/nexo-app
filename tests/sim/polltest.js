@@ -20,6 +20,9 @@ async function boot(name, native) {
   });
   const win = dom.window;
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  // 06-12: el NEXO ID llega aparte (promesa de ble_startup._initNexoId); con la máquina cargada tardaba más de 0,8 s tras
+  // «initialized» y la prueba caía con «localNexoId» null (TypeError ... 'toLowerCase'). Se espera a él (hasta 30 s)
+  for (let i = 0; i < 300 && !(win.bleInterface && win.bleInterface.localNexoId); i++) await sleep(100);
   await sleep(800);
   return { name, native, win };
 }

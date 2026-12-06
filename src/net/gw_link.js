@@ -34,6 +34,7 @@ import { BLOB_KIND, FETCH_BATCH } from './blob_mailbox.js';
 import { helped, noteHelp, GW_TEXT_MAX } from './gw_helpers.js';
 
 var GW_KIND = 1059;                 // mensajes privados (el KIND de net_link)
+var GW_PRES_KIND = 30078;           // 06-12: avisos de presencia de mis contactos (PRES_KIND de net_pres.js; aquí sin importarlo)
 var GW_AFTER_MS = 8000;             // sin relés propios al menos esto → buscar puente
 var GW_MAX = 3;                     // puentes a la vez (dueño: «al menos dos opciones más»)
 var GW_ASK_MS = 30000;              // a un mismo vecino se le pregunta como mucho cada 30 s (si no contesta: 1, 2, 4… hasta 5 min)
@@ -134,14 +135,17 @@ export function gwAllowUp(str) {
     var ks = Object.keys(f);
     for (var i = 0; i < ks.length; i++) {
       var k = ks[i], v = f[k];
-      if (k === 'kinds') { if (!Array.isArray(v) || v.length !== 1 || v[0] !== GW_KIND) return ''; }
+      if (k === 'kinds') { if (!Array.isArray(v) || v.length !== 1 || (v[0] !== GW_KIND && v[0] !== GW_PRES_KIND)) return ''; }
+      else if (k === 'authors') { if (!Array.isArray(v) || !v.length || v.length > 400 || v.some(function(x) { return typeof x !== 'string' || !/^[0-9a-f]{64}$/.test(x); })) return ''; }
       else if (k === '#p') { if (!Array.isArray(v) || v.length > 400 || v.some(function(x) { return typeof x !== 'string' || !/^[0-9a-f]{64}$/.test(x); })) return ''; }
       else if (k === 'ids') { if (!Array.isArray(v) || !v.length || v.length > Math.max(FETCH_BATCH, GW_BULK_FETCH) || v.some(function(x) { return typeof x !== 'string' || !/^[0-9a-f]{64}$/.test(x); })) return ''; } // la comprobación (3011) y los trozos de una foto (parte 3)
       else if (k === 'since' || k === 'limit') { if (typeof v !== 'number' || !isFinite(v) || v < 0) return ''; }
       else return '';
     }
-    // una suscripción de mensajes (kinds + #p) o la comprobación (ids): nada de «tráeme todo»
-    if (!(f.kinds && f['#p']) && !f.ids) return '';
+    // una suscripción de mensajes (kinds + #p) o la comprobación (ids): nada de «tráeme todo». 06-12: o la de los avisos de presencia
+    // (kinds 30078 + authors, en su propia suscripción: net_relays._subscribe la manda aparte por un puente)
+    var pres = f.kinds && f.kinds[0] === GW_PRES_KIND;
+    if (pres ? (!f.authors || f['#p'] || f.ids) : (f.authors || (!(f.kinds && f['#p']) && !f.ids))) return '';
     return 'REQ';
   }
   return '';

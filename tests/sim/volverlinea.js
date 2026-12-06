@@ -48,6 +48,7 @@ async function boot(p) {
   });
   const win = dom.window;
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  for (let i = 0; i < 300 && !(win.bleInterface && win.bleInterface.localNexoId); i++) await sleep(100); // 06-12: el NEXO ID llega aparte
   await sleep(800);
   p.win = win;
   return p;
@@ -96,10 +97,15 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   r.en_linea_antes = await waitFor(() => { const p = netA.peers.get(idB); return p && p.up; }, 60000) !== null;
   // A oculta 3 min: su JS no oye a nadie (el último «oí a B» queda más viejo que UP_MS)
   A.setVis('hidden'); await sleep(1500);
-  const pB = netA.peers.get(idB); if (pB) pB.lastRx = Date.now() - 180000;
+  // 06-12: lo viejo se fija ANTES DE CADA repaso: en jsdom el JS oculto sí oye, y con la máquina cargada el aviso de presencia o el
+  // saludo de B caían entre el «viejo» y el repaso y lo refrescaban (P3 en rojo 4 de 10 con 5 a la vez). Así se mide lo que dice P3:
+  // oculta y sin oír a B (si un aviso fresco llega de verdad con la app oculta, darlo en línea es lo correcto)
+  const old = () => { const pB = netA.peers.get(idB); if (pB) { pB.lastRx = Date.now() - 180000; if (pB.presT) pB.presT = Date.now() - 400000; } };
   const k3 = logs.length;
-  for (let i = 0; i < 3; i++) { await netA.tick(); await sleep(300); }
-    r.P3_oculta_cae = !(netA.peers.get(idB) || {}).up;
+  // y hasta 10 repasos: tick() toma la hora al empezar y espera al nativo; lo que B mande en ese rato (su presencia, su saludo de cada
+  // minuto) cuenta como oído y con la máquina cargada caía justo ahí. Uno solo sin oírlo basta para medir P3
+  for (let i = 0; i < 10 && (i < 3 || (netA.peers.get(idB) || {}).up); i++) { old(); await netA.tick(); await sleep(300); }
+  r.P3_oculta_cae = !(netA.peers.get(idB) || {}).up;
   const k = logs.length;
   A.setVis('visible');
   await sleep(10000);

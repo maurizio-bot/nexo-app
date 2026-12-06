@@ -1,7 +1,7 @@
 // COLA 4b «Grupos: administración», G2 — COPIA CIFRADA del estado del grupo en el buzón de archivos de los relés (decisión 20-11:
 // reusa blob_mailbox.js, cifrado, 7 días; cada cambio sube una copia nueva). A y B con Bluetooth y un relé local.
 //  1. A crea el grupo (Colegas) y B hace un cambio: sube la copia del estado (registro «Copia del estado vN … en el buzón»).
-//  2. A se pierde 7 cambios de B (más de los 6 que viajan con cada cambio) y no puede pedirle el estado (se le quita esa vía):
+//  2. A se pierde 7 cambios de B (tira sus sobres) (más de los 6 que viajan con cada cambio) y no puede pedirle el estado (se le quita esa vía):
 //     con el siguiente cambio de B ve el hueco, baja la copia del buzón (firmada: se valida igual) y queda al día.
 // Uso: node gruposbuzon.js <dir_build>
 'use strict';
@@ -75,11 +75,18 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   await gsB().renameSigned(g.id, 'Buzón 2');
   r.copia_subida = await wait(() => copyOf(2) && !!gsB().get(g.id).sp, 60);
   r.A_v2 = await wait(() => gsA.get(g.id).s.v === 2, 60);
+  // 06-12: la vía se devuelve cuando A YA tiró el sobre con el v9, no cuando B subió su copia: por internet los sobres llegan 1–3 s
+  // después y, devuelta antes, A recibía v8 y v9 por la vía normal (con sus 6 estados se enganchaba sin hueco y sin bajar la copia)
   const realRecv = gsA._adminReceive;
-  gsA._adminReceive = function (env) { return env && env.s ? { ret: null } : realRecv.apply(this, arguments); };
+  let tirado = 0;
+  gsA._adminReceive = function (env) {
+    if (env && Array.isArray(env.s)) { env.s.forEach((x) => { if (x && x.v > tirado) tirado = x.v; }); return { ret: null }; }
+    return realRecv.apply(this, arguments);
+  };
   gsA._askState = function () {};
   for (let i = 3; i <= 9; i++) { await gsB().renameSigned(g.id, 'Buzón ' + i); await sleep(200); }
   r.copia_v9 = await wait(() => copyOf(9), 60);
+  r.A_tiro_hasta_v9 = await wait(() => tirado >= 9, 60);
   r.A_atrasado = gsA.get(g.id).s.v === 2;
   gsA._adminReceive = realRecv;
   await gsB().renameSigned(g.id, 'Buzón final');
