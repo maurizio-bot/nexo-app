@@ -142,10 +142,12 @@ CalidadLive.prototype.misCaminos = function(nx) {
 };
 CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta) {
   var ble = this.ble, self = this;
-  this._cqAt = this._cqAt || {};
+  this._cqAt = this._cqAt || {}; this._cqDicho = this._cqDicho || {};
   var k = nx + '|' + carril;
-  if (rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS) return;
-  this._cqAt[k] = now;
+  // 06-12 (auditoría, hallazgo 2): la pausa de 10 s no frena un rango DISTINTO del último que le dije (antes: si le había contestado «m»
+  // hacía < 10 s y yo pasaba a «b», no se lo decía y él seguía con mi «m» 2 min: el Wi-Fi no volvía aunque los dos lo midieran bueno)
+  if (rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS && this._cqDicho[k] === rango) return;
+  this._cqAt[k] = now; this._cqDicho[k] = rango;
   var me = _nid(ble.localNexoId);
   if (!me || typeof ble._sendMessageNative !== 'function') return;
   var obj = JSON.stringify({ type: 'cq', v: 1, ts: Date.now(), from: me, c: carril, r: rango, alt: this.misCaminos(nx), re: respuesta ? 1 : 0, e: this.miEst() }); // P1: + mi estado
@@ -175,7 +177,9 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   this.peer.set(nx, e);
   console.log('[CALIDAD] ' + nx + ' me dice: ' + p.c + '=' + p.r + ' (tiene ' + (alt.join(',') || 'nada') + ')');
   // Contesto UNA vez con lo mío del mismo camino (así los dos saben las alternativas del otro)
-  if (!p.re) this._avisar(nx, p.c, peor(this.c.rango(nx, p.c), p.r) || 'b', now, true);
+  // 06-12 (auditoría, hallazgo 2): contesto con MI rango, no con el peor de los dos: devolverle su propio «m» lo dejaba en malo aunque su
+  // medida mejorara (cada uno se quedaba con el eco del otro). El efectivo (peor de los dos) lo calcula cada uno con lo suyo y lo del otro.
+  if (!p.re) this._avisar(nx, p.c, this.c.rango(nx, p.c) || 'b', now, true);
   this._recalc(nx);
   this._actuar(nx, p.c, null, now); // E3: él lo ve flojo/malo → yo también preparo y, en malo, cambio
   return true;
