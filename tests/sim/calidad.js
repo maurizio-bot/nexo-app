@@ -211,6 +211,21 @@ const { importSrc } = require('./srcmod');
     await new Promise((ok) => setTimeout(ok, 60));
     r.Q14_mi_red_no_es_cambio = diags === 0 && !lg.some((l) => /\[CAMINO\] nxjjjjjjjj (net|ninguno)→(net|ninguno)$/.test(l));
     if (!r.Q14_mi_red_no_es_cambio) r.q14_logs = lg.filter((l) => /CAMINO/.test(l));
+    // Q14b (06-12, diag. automático 3226 05-12 16:33: 5 contactos «net→ninguno→net» con la app DETRÁS): con la app oculta, que se le
+    // deje de oír no es cambio de camino (sin diagnóstico); la misma caída con la app a la vista, sí
+    {
+      const oldDoc = global.document; global.document = { visibilityState: 'hidden' };
+      nt._ownNetAt = 0; nt._backAt = 0; up = true; LJ._vigilarCamino(t0 + 600000); await new Promise((ok) => setTimeout(ok, 60));
+      diags = 0; lg.length = 0;
+      up = false; LJ._vigilarCamino(t0 + 601000); global.document = { visibilityState: 'visible' }; up = true; LJ._vigilarCamino(t0 + 602000);
+      await new Promise((ok) => setTimeout(ok, 60));
+      r.Q14b_oculta_no_es_cambio = diags === 0 && lg.some((l) => /nxjjjjjjjj net→ninguno: con la app detrás/.test(l));
+      up = false; LJ._vigilarCamino(t0 + 800000); up = true; LJ._vigilarCamino(t0 + 806000);
+      await new Promise((ok) => setTimeout(ok, 60));
+      r.Q14b_a_la_vista_si = diags === 1;
+      if (oldDoc === undefined) delete global.document; else global.document = oldDoc;
+      if (!(r.Q14b_oculta_no_es_cambio && r.Q14b_a_la_vista_si)) r.q14b_logs = lg.filter((l) => /CAMINO/.test(l));
+    }
     // Q13c (03-12, diag. Motorola 11:07, Zhelowsky «ble→net→ble»): 2 s tras volver el enlace BT medio muerto se corta y 6 s después
     // vuelve → sin diagnóstico; la misma ida y vuelta lejos de volver, sí
     {

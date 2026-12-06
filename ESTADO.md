@@ -41,8 +41,11 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **PENDIENTE (aprobado por el dueño 05-12 ~10:15 México), en sesión nueva tras el reinicio semanal (dom 6-12 2:00 México):**
   1. ~~Aviso Bluetooth + recomendación~~ **HECHO 05-12 tarde** (APK 3227 ROJA por `gruposadmin` B_al_dia: quien contesta un pedido del
      estado de grupo usaba 60 s para «Q» y «q» juntos → el 2.º pedido sin respuesta; `_pushState` force ahora 1 s, `grupopide.js` roja/verde; va en la 3228). **3228 ROJA** por `pongclave` (prueba que cruzaba la medianoche UTC: reloj fijo a las 08:00, arreglada) y
-     `solicitudcerca` (N5 en el CI; aquí verde, bajo carga falla a veces N6: VIGILAR en la 3229). La 3229 trae además el arreglo de
-     presencia con la app oculta (diag. automático 3226 16:33; `net_link.js`, `volverlinea.js` P3).: `src/ui/bt_aviso.js` (aviso con
+     `solicitudcerca` N5: FALLO REAL de antes (también en la 3226): una solicitud de cerca la borraba cualquier «aceptada» por internet
+     con llave sin comprobar; ahora solo la cierra la aceptación con la llave dicha de cerca o el usuario (`ble_links.js`, N5 determinista
+     roja/verde). **Auditoría 06-12 (dueño: «¿robusto o parche?»):** el arreglo de presencia oculta de la 3229 (`net_link.js`) era PARCHE
+     (podía retrasar el paso a Bluetooth con la app detrás): REVERTIDO; el arreglo va solo en el diagnóstico (`calidad_live.js`, `calidad.js`
+     Q14b; `volverlinea.js` P3 ahora exige que la red SÍ lo dé por caído). **APK 3229 VERDE** (05-12 19:03 México; aún con el parche, lo quita la siguiente). Hecho: `src/ui/bt_aviso.js` (aviso con
      «Activar Bluetooth» → Kotlin `requestEnableBluetooth`, `ACTION_REQUEST_ENABLE`; al encenderse busca sola, 2 min máx.; «Ahora no» no
      busca), recomendación `guia_p4b` en el paso «cerca». Prueba `tests/sim/btaviso.js` (roja con la 3226, verde) + `guia.js` G7.
   2. **Idiomas nuevos, TODOS de una vez** (dueño): alemán, indonesio, hindi, ucraniano, ruso, turco, vietnamita, tailandés, filipino, árabe

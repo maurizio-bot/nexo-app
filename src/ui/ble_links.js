@@ -284,7 +284,11 @@ export const BLE_LINK_METHODS = {
     // saliente (antes la borraba y, cuando llegaba la aceptación buena, ya no se reconocía: se quedaba sin agregar)
     var kxE = self._kxPeers && self._kxPeers.get(nx), wantPk = (outE && outE.pk) || (kxE && kxE.pk) || '';
     var wrongKey = !!(outE && outE.near && wantPk && wantPk !== pk);
-    if (isMyAcc && !wrongKey && !info.keepOut) self._reqSave('nexo_req_out', out.filter(function(x) { return x.id !== nx; })); // ya respondió: fuera de salientes
+    // 06-12 (CI 3228, solicitudcerca N5; también con la 3226): si mi solicitud fue DE CERCA y aún no sé su llave (su kx no llegó), una
+    // 'acc' cualquiera la consumía: la aceptación buena llegaba después, ya no se reconocía, y quedábamos a medias (él con mi llave, yo
+    // sin la suya; su enlace «no probó ser él» y lo suyo no salía). La regla: una solicitud de cerca solo la cierra una aceptación con
+    // la llave dicha de cerca (arriba: agregado) o el propio usuario (aceptar/rechazar en la bandeja); lo demás va a la bandeja y ella sigue.
+    if (isMyAcc && !wrongKey && !info.keepOut && !(outE && outE.near)) self._reqSave('nexo_req_out', out.filter(function(x) { return x.id !== nx; })); // ya respondió: fuera de salientes
     // DOC2 #3 (dueño 29-11: «picar el link y entrar a través de un amigo cuenta como su sí»): (a) una 'acc' a MI solicitud que
     // llevaba el código de SU invitación y lo devuelve igual → agregado sin confirmar (el código solo lo tenemos él y yo: un impostor
     // que forje la 'acc' no lo sabe, así que SEC-2 sigue cubierto); (b) una 'req' con el código de una invitación MÍA vigente y sin
@@ -367,6 +371,7 @@ export const BLE_LINK_METHODS = {
     }
     self.addSharedContacts([{ nexoId: nx, name: req.name || '', publicKey: req.pk, nt: 1 }], null, { quiet: true });
     self._reqSave('nexo_req_in', inbox.filter(function(x) { return x.id !== nx; }));
+    self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; })); // ya agregado: su solicitud saliente, cerrada
     if (self.net) self.net.greet();
     _safeDispatchEvent('nexo:ble:reqIncoming', { count: self._reqStore('nexo_req_in').length });
     // SEC-2: si esto CONFIRMA la aceptación de MI solicitud (req.acc), el otro ya me agregó al aceptar: no hace falta

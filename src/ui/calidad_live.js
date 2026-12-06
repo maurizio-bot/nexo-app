@@ -512,6 +512,13 @@ CalidadLive.prototype._vigilarCamino = function(now) {
         console.log('[CAMINO] ' + nx + ' net→ninguno: se cayó MI internet (cambio de red), no el suyo'); // i18n-ok: registro
         v.c = c; v.vuelta = now; return;
       }
+      // 06-12 (diag. automático 3226 05-12 16:33: 5 contactos «net→ninguno» a la vez con la app DETRÁS y de vuelta 1 s después de abrirla):
+      // con la app oculta no se le oye (el JS casi no recibe) y su saludo se hace viejo. La red lo sigue dando por caído (así se busca por
+      // Bluetooth u otro camino: no se cambia nada del envío); solo el diagnóstico no lo cuenta como un cambio de camino del otro
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        console.log('[CAMINO] ' + nx + ' net→ninguno: con la app detrás no se le oye (no es un cambio de camino suyo)'); // i18n-ok: registro
+        v.c = c; v.vuelta = now; v.desde = now; return;
+      }
       if (back && now - back < 60000 && pr && (pr.lastRx || 0) < back) {
         console.log('[CAMINO] ' + nx + ' net→ninguno: ya no se le oía antes de volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
         v.c = c; v.vuelta = now; v.desde = now; return;

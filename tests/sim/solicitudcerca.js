@@ -137,9 +137,14 @@ async function reqButton(p, fromName, which) {
   if (A.win.bleInterface._onNearReq) A.win.bleInterface._onNearReq(devD, { v: 1, type: 'nq', k: 'acc', from: nxOf(D), pk: fakePk, nm: 'D' });
   await sleep(300);
   r.N5_bt_otra_llave_descartada = !isContact(A, D) && !inbox(A).some((x) => x.id === nxOf(D));
-  A.win.bleInterface._onNetRequest({ id: nxOf(D), pk: fakePk, name: 'D', kind: 'acc' });
+  // (como en el CI lento: su kx aún no llegó, no hay llave «dicha de cerca» con la que comparar)
+  { const kxD = (A.win.bleInterface._kxPeers || new Map()).get(nxOf(D)), pkD = kxD && kxD.pk; if (kxD) kxD.pk = '';
+    A.win.bleInterface._onNetRequest({ id: nxOf(D), pk: fakePk, name: 'D', kind: 'acc' });
+    if (kxD) kxD.pk = pkD; }
   await sleep(300);
   r.N5_internet_otra_llave_a_confirmar = !isContact(A, D) && !!inbox(A).find((x) => x.id === nxOf(D) && x.acc === true);
+  // 06-12 (CI 3228): una 'acc' con otra llave (o sin poder compararla: su kx aún no llegó) NO cierra mi solicitud de cerca
+  r.N5_mi_solicitud_sigue = JSON.parse(A.win.localStorage.getItem('nexo_req_out') || '[]').some((x) => x.id === nxOf(D));
   // la buena: D acepta de verdad
   A.win.bleInterface.rejectRequest(nxOf(D)); // (la falsa fuera)
   click(D.win, await reqButton(D, 'A', 'ok'));
@@ -161,7 +166,7 @@ async function reqButton(p, fromName, which) {
   const ok = r.N1_mas && r.N1_aviso_enviada && r.N1_A_aun_no_tiene_a_B && r.N1_B_recibe_s !== null && r.N1_B_bandeja_cerca && r.N1_B_no_tiene_a_A && r.N1_B_aviso && r.N1_B_cartel && r.N1_una_sola_en_bandeja &&
     r.N2_B_tiene_a_A_s !== null && r.N2_A_tiene_a_B_s !== null && r.N2_A_sin_confirmar && r.N2_A_aviso && r.N2_B_bandeja_vacia && r.N2_A_a_B_s !== null && r.N2_B_a_A_s !== null &&
     r.N3_B_recibe_s !== null && r.N3_ninguno && r.N4_mutuo_s !== null && r.N4_sin_bandeja &&
-    r.N5_bt_otra_llave_descartada && r.N5_internet_otra_llave_a_confirmar && r.N5_buena_agrega_s !== null &&
+    r.N5_bt_otra_llave_descartada && r.N5_internet_otra_llave_a_confirmar && r.N5_mi_solicitud_sigue && r.N5_buena_agrega_s !== null &&
     r.N6_B_borro && r.N6_vuelve_s !== null && r.N6_A_sin_bandeja && r.N7_idiomas && !r.errores.length;
   fin(ok);
 })().catch((e) => { console.log('SOLICITUDCERCA ' + JSON.stringify({ prueba: 'solicitudcerca', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_solicitudcerca.txt'), logs.join('\n')); process.exit(1); });
