@@ -18,6 +18,7 @@
 import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js';
 import { _failStatus } from './ble_helpers.js';
 import { t } from './i18n.js';
+import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
@@ -195,17 +196,22 @@ export class Groups {
     // Auditoría 23-11 (G-L1): la pregunta «mándame tu estado» (q) no lleva el nombre ni la lista de miembros (no le hacen falta a
     // quien contesta y no se filtran si la pregunta va a quien no debía)
     if (envO.q) { delete envO.n; envO.m = []; delete envO.k; }
+    var kid = ''; try { kid = self._sobreFields(g, envO); } catch (eK) {} // 06-12: mi llave de remitente del grupo (gk) y gv
     var env = JSON.stringify(envO);
     // Diag. dueño 05-12 («me llegan avisos del grupo y no aparece nada»): lo interno del grupo (pedir/mandar el estado: gs:1, sin
     // texto) no es un mensaje: va oculto (sin aviso ni toque en el otro teléfono), como las reacciones o las ediciones
     var quiet = false;
     try { var wi = JSON.parse(wire); quiet = !!(wi && wi.gs === 1 && !wi.t); } catch (eQ) {}
     self.st[msgId] = { g: g.id, m: {}, t: Date.now(), k: env.length <= KEEP_MAX_CHARS ? 1 : 0 };
+    if (kid) self.st[msgId].kid = kid;
     to.forEach(function(nx) { self.st[msgId].m[nx] = 'sending'; });
     self._save();
+    // 06-12 (condición 7): a los miembros que puede cubrir, UN sobre de grupo por internet; su copia por miembro no sube otro (net.send)
+    var seq0 = typeof seq === 'number' ? seq : (typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0), cub = [];
+    try { cub = self._sobreCubiertos(g, to); if (cub.length >= 2) self._sobreSend(g, env, msgId, seq0, cub, quiet); else cub = []; } catch (eS) { cub = []; }
     to.forEach(function(nx) {
       var wid = msgId + '_' + nx.substring(2);
-      var s = typeof seq === 'number' ? seq : (typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0);
+      var s = typeof seq === 'number' ? seq : (cub.indexOf(nx) >= 0 ? seq0 : (typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0));
       // Copia oculta en el chat del miembro: la cola de reenvío de ese contacto la reintenta si no está a alcance
       var vm = { msgId: wid, messageId: wid, contactNexoId: nx, content: env, _own: true, status: 'sending', timestamp: Date.now(), seq: s, hidden: true };
       if (window.vaultAppendMessage) window.vaultAppendMessage(nx, vm).catch(function() {});
@@ -219,7 +225,7 @@ export class Groups {
         self._onMemberStatus(wid, _failStatus(err));
       });
     });
-    console.log('[GROUP] ' + msgId + ' a ' + to.length + ' persona(s) del grupo ' + g.id);
+    console.log('[GROUP] ' + msgId + ' a ' + to.length + ' persona(s) del grupo ' + g.id + (cub.length ? ' (' + cub.length + ' por un solo sobre de grupo por internet)' : ''));
     return msgId;
   }
 
@@ -229,6 +235,7 @@ export class Groups {
     if (!mm || !this.st[mm[1]] || !(status in STATUS_RANK)) return;
     var per = this.st[mm[1]].m, gid = this.st[mm[1]].g, nx = 'nx' + mm[2];
     if (!(nx in per)) return;
+    if (STATUS_RANK[status] >= STATUS_RANK.delivered && this.st[mm[1]].kid) { try { this._sobreKeyOk(this.list[gid], nx, this.st[mm[1]].kid); } catch (eK) {} } // 06-12: ya tiene mi llave del grupo
     // #131 (informe del dueño 30-10): un miembro en 'sending' puede pasar a CUALQUIER resultado (sent/pending/failed).
     // Antes, como 'sending'(2) rankeaba por encima de 'pending'(1) y 'failed'(0), la compuerta anti-retroceso bloqueaba
     // sending→failed/pending y el miembro con el Bluetooth roto/offline se quedaba «enviando» para siempre → la burbuja
@@ -267,7 +274,11 @@ export class Groups {
     if (!me || !NX_RE.test(nx)) return null;
     // 22-11 (COLA 4b): estado firmado, permisos y ponerse al día (group_admin.js); undefined = sigue lo de siempre
     var adm = typeof this._adminReceive === 'function' ? this._adminReceive(env, nx, wireId) : undefined;
-    if (adm) { this.lastCtl = adm.ret === null; return adm.ret; }
+    if (adm) {
+      // 06-12: la llave de remitente también viaja en los sobres de control (el de crear el grupo, cambios del estado)
+      try { var ga = this.list[gid]; if (ga && this._isMember(ga, nx) && this._sobreRx(ga, nx, env)) this._save(); } catch (eR) {}
+      this.lastCtl = adm.ret === null; return adm.ret;
+    }
     if (members.indexOf(nx) < 0) return null;
     var g = this.list[gid];
     var leaving = false;
@@ -297,6 +308,7 @@ export class Groups {
       var cards = env.k.filter(function(c) { var id = _nid(c && c.nexoId); return id !== me && id !== nx && g.members.indexOf(id) >= 0; });
       if (cards.length) this.ble.addSharedContacts(cards, nx, { quiet: true });
     }
+    try { this._sobreRx(g, nx, env); } catch (eR) {} // 06-12: su llave de remitente del grupo y si su build sabe de sobres de grupo
     if (wireId) { this.senders.set(wireId, nx); if (this.senders.size > 500) this.senders.delete(this.senders.keys().next().value); }
     this._save();
     _emit('nexo:groups', { id: gid });
@@ -347,5 +359,6 @@ export class Groups {
 
 // 22-11 (COLA 4b): la administración (estado firmado) se mezcla aquí; sin ella (pruebas de groups.js suelto) todo sigue como antes
 if (typeof groupAdminMethods !== 'undefined') Object.assign(Groups.prototype, groupAdminMethods);
+if (typeof groupSobreMethods !== 'undefined') Object.assign(Groups.prototype, groupSobreMethods);
 
 export function createGroups(ble) { return new Groups(ble); }

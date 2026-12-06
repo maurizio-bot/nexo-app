@@ -168,7 +168,8 @@ export const BLE_RECEIVE_METHODS = {
       var pc = null;
       try { pc = JSON.parse(raw); } catch (e) {}
       var claimed = pc && pc.type === 'chat' && pc.payload ? _normId(pc.from || pc.payload.senderNexoId || '') : '';
-      if (claimed && self._isKnownSender(claimed)) {
+      // 06-12 (group_sobre.js): salvo el de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda
+      if (claimed && self._isKnownSender(claimed) && !(data.grpSobre && data.source === 'net')) {
         console.warn('[E2E] Mensaje sin cifrar que dice ser de ' + claimed + ': descartado');
         return Promise.resolve(null);
       }
@@ -422,7 +423,8 @@ export const BLE_RECEIVE_METHODS = {
         }
         // Ronda 2768 (seguridad): un mensaje de un contacto que no llegó cifrado lo escribió otro (ver _prePayload): ni se
         // guarda, ni se muestra, ni cambia la dirección del contacto (antes la pasaba a la del intruso)
-        if (!isControl && senderUUID && self._isKnownSender(senderUUID) && !(ctrl && ctrl.type === 'chat' && ctrl.payload && ctrl.payload.e2e === true)) {
+        // (06-12: o lo de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda: group_sobre.js)
+        if (!isControl && senderUUID && self._isKnownSender(senderUUID) && !(ctrl && ctrl.type === 'chat' && ctrl.payload && ctrl.payload.e2e === true) && !(data.grpSobre && data.source === 'net')) {
           console.warn('[E2E] Mensaje sin cifrar atribuido a ' + _normId(senderUUID) + ': descartado');
           return;
         }

@@ -177,9 +177,11 @@ export const BLE_LINK_METHODS = {
     });
   },
 
-  _onNetPayload(nexoId, content) {
+  // grp (06-12, group_sobre.js): llegó dentro del sobre de un grupo, con la firma de quien lo manda ya comprobada (va sin cifrar por pareja)
+  _onNetPayload(nexoId, content, grp) {
     var self = this;
     var data = { deviceId: _netId(nexoId), content: content, data: content, source: 'net', timestamp: Date.now(), reassembled: true };
+    if (grp === true) data.grpSobre = true;
     self._payloadChain = (self._payloadChain || Promise.resolve())
       .then(function() { return self._prePayload(data); })
       .then(function(d) { if (d) self._handlePayload(d); })
