@@ -17,11 +17,14 @@ const CAMINOS = { 'Wi-Fi local': 'lan', 'internet': 'net', 'Bluetooth': 'ble', '
 function parse(txt) {
   const out = [];
   // cada diagnóstico empieza con «NEXO diagnóstico» y trae «NEXO ID:» y «Build:»
-  const parts = txt.split(/(?=^=====\s*DIAGNÓSTICO|^NEXO diagnóstico 20)/m).filter((p) => /NEXO ID:/.test(p));
+  // 06-12: también el resumen diario automático, que solo trae la cabecera «===== DIAGNÓSTICO AUTOMÁTICO de nx… · ISO · … · build N»
+  const AUTO = /^=====\s*DIAGNÓSTICO AUTOMÁTICO de (nx[0-9a-z]{8}) · (\d{4}-\d\d-\d\dT[\d:.]+Z) ·[^\n]*?build (\S+)/m;
+  const parts = txt.split(/(?=^=====\s*DIAGNÓSTICO|^NEXO diagnóstico 20)/m).filter((p) => /NEXO ID:/.test(p) || AUTO.test(p));
   for (const p of parts) {
-    const nx = (p.match(/NEXO ID:\s*(NX[0-9A-Z]{8})/) || [])[1];
-    const build = (p.match(/^Build:\s*(\S+)/m) || [])[1];
-    const at = (p.match(/NEXO diagnóstico (\d{4}-\d\d-\d\dT[\d:.]+Z)/) || [])[1];
+    const au = p.match(AUTO) || [];
+    const nx = (p.match(/NEXO ID:\s*(NX[0-9A-Z]{8})/) || [])[1] || au[1];
+    const build = (p.match(/^Build:\s*(\S+)/m) || [])[1] || (au[3] || '').replace(/\s*=+$/, '') || undefined;
+    const at = (p.match(/NEXO diagnóstico (\d{4}-\d\d-\d\dT[\d:.]+Z)/) || [])[1] || au[2];
     const local = (p.match(/===== ESTADO \(([\d:]+) hora local\)/) || [])[1];
     const sint = (p.match(/síntoma: ([^·\n]+)/) || [])[1];
     if (!nx || !at) continue;

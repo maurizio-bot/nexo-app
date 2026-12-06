@@ -5,6 +5,7 @@
 //  R3  de punta a punta: diag_state anota «salió» al ver el primer estado y «llegó» con la primera ✓✓ (la repetida no suma otra vez)
 //  R4  los síntomas del día se cuentan por tipo (nexo:diag:symptom)
 //  R5  basura: vía desconocida o tiempo raro no rompe ni suma
+//  R7–R9 (resumen S23 05-12): la ✓✓ que llega tras reabrir la app o tras 40 mensajes cuenta en su camino (una vez); la ajena no
 // Uso: node redesmedidas.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -56,6 +57,26 @@ const { importSrc } = require('./srcmod');
     window.bleInterface.linkOf = () => 'none'; window.bleInterface.ackSystem.pendingAcks.set('msg6sincamino0001', { deviceId: 'AA:BB:CC:DD:EE:01' });
     st.forEach((fn) => fn({ detail: { msgId: 'msg6sincamino0001', status: 'pending' } })); st.forEach((fn) => fn({ detail: { msgId: 'msg6sincamino0001', status: 'read' } }));
     r.R6_leido_sin_entregado_cuenta = /sin camino al salir: salieron 1, con ✓✓ 1/.test(lines());
+    // R7 (resumen S23 05-12: «sin camino al salir: salieron 7, con ✓✓ 0» con 25 de 27 llegados en total): la ✓✓ llegó cuando la línea
+    // de tiempo ya no estaba en memoria (la app se reabrió o pasaron más de 40 mensajes): igual cuenta en su camino y como «app dormida»
+    window.bleInterface.linkOf = () => 'none'; window.bleInterface.ackSystem.pendingAcks.set('msg7perdidatraz01', { deviceId: 'AA:BB:CC:DD:EE:01' });
+    st.forEach((fn) => fn({ detail: { msgId: 'msg7perdidatraz01', status: 'pending' } }));
+    window.bleInterface.linkOf = () => 'internet';
+    for (let i = 0; i < 45; i++) st.forEach((fn) => fn({ detail: { msgId: 'msg7relleno' + String(i).padStart(6, '0'), status: 'sending' } }));
+    window.bleInterface.ackSystem.pendingAcks.delete('msg7perdidatraz01');
+    st.forEach((fn) => fn({ detail: { msgId: 'msg7perdidatraz01', status: 'delivered' } }));
+    r.R7_desalojada_cuenta = /sin camino al salir: salieron \d+, con ✓✓ 2 .*con la app dormida 1/.test(lines());
+    st.forEach((fn) => fn({ detail: { msgId: 'msg7perdidatraz01', status: 'read' } }));
+    r.R7_no_cuenta_dos_veces = /sin camino al salir: salieron \d+, con ✓✓ 2 /.test(lines());
+    // R8: reapertura (la memoria se pierde, lo guardado no)
+    window.bleInterface.linkOf = () => 'none'; window.bleInterface.ackSystem.pendingAcks.set('msg8reabierta0001', { deviceId: 'AA:BB:CC:DD:EE:01' });
+    st.forEach((fn) => fn({ detail: { msgId: 'msg8reabierta0001', status: 'pending' } }));
+    ds._diagTraceResetForTest();
+    st.forEach((fn) => fn({ detail: { msgId: 'msg8reabierta0001', status: 'read' } }));
+    r.R8_tras_reabrir_cuenta = /sin camino al salir: salieron \d+, con ✓✓ 3 .*con la app dormida 2/.test(lines());
+    // R9: una ✓✓ de un mensaje que no vimos salir (de otra sesión, sin guardar) sigue sin sumar
+    st.forEach((fn) => fn({ detail: { msgId: 'msg9nuncavisto001', status: 'delivered' } }));
+    r.R9_ajeno_no_suma = /sin camino al salir: salieron \d+, con ✓✓ 3 /.test(lines()) && /internet: salieron \d+, con ✓✓ 1 /.test(lines());
     window.bleInterface.linkOf = () => 'bluetooth';
     // R5
     const b5 = lines();

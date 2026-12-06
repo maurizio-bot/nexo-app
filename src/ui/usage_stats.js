@@ -187,10 +187,12 @@ function _dl(day, via) { day.dl = day.dl || {}; return day.dl[via] || (day.dl[vi
 export function usageNoteSent(via) {
   try { if (!DEL_VIAS[via]) return; var all = _load(), day = _day(all, usageDayKey()); _dl(day, via).n++; _save(all); } catch (e) {}
 }
-export function usageNoteDelivered(via, ms, msgId) {
+// 06-12 (resumen S23 05-12: «sin camino al salir: salieron 7, con ✓✓ 0» con 25 de 27 llegados): t0 = cuándo salió; la ✓✓ cuenta en el
+// día en que salió (como «salieron»), no en el día en que llegó, para que ese día cuadre.
+export function usageNoteDelivered(via, ms, msgId, t0) {
   try {
     if (!DEL_VIAS[via]) return;
-    var all = _load(), day = _day(all, usageDayKey()), e = _dl(day, via);
+    var all = _load(), day = _day(all, usageDayKey(t0 > 0 ? t0 : undefined)), e = _dl(day, via);
     e.ok++;
     var ac = msgId && _act[msgId]; if (ac) { delete _act[msgId]; if (ms >= 0) acNote(day, ac.k, via, Date.now() - ac.t0); } // COLA 7: cronómetro de actividades
     if (!(ms >= 0)) e.dorm++; // app dormida mientras esperaba: llegó, pero el tiempo no es de la red
