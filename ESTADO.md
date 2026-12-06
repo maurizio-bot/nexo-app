@@ -54,7 +54,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
      con llave sin comprobar; ahora solo la cierra la aceptación con la llave dicha de cerca o el usuario (`ble_links.js`, N5 determinista
      roja/verde). **Auditoría 06-12 (dueño: «¿robusto o parche?»):** el arreglo de presencia oculta de la 3229 (`net_link.js`) era PARCHE
      (podía retrasar el paso a Bluetooth con la app detrás): REVERTIDO; el arreglo va solo en el diagnóstico (`calidad_live.js`, `calidad.js`
-     Q14b; `volverlinea.js` P3 ahora exige que la red SÍ lo dé por caído). **APK 3229 VERDE** (05-12 19:03 México; aún con el parche, lo quita la siguiente). Hecho: `src/ui/bt_aviso.js` (aviso con
+     Q14b; `volverlinea.js` P3 ahora exige que la red SÍ lo dé por caído). **APK 3229 VERDE** (05-12 19:03 México; aún con el parche, lo quita la siguiente). **APK 3230 VERDE** (05-12 20:12 México): solicitud de cerca de raíz + parche revertido. Hecho: `src/ui/bt_aviso.js` (aviso con
      «Activar Bluetooth» → Kotlin `requestEnableBluetooth`, `ACTION_REQUEST_ENABLE`; al encenderse busca sola, 2 min máx.; «Ahora no» no
      busca), recomendación `guia_p4b` en el paso «cerca». Prueba `tests/sim/btaviso.js` (roja con la 3226, verde) + `guia.js` G7.
   2. **Idiomas nuevos, TODOS de una vez** (dueño): alemán, indonesio, hindi, ucraniano, ruso, turco, vietnamita, tailandés, filipino, árabe
