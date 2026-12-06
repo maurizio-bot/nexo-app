@@ -504,6 +504,13 @@ export var BLE_LINK_VIEW_METHODS = {
 
   // ── lectura (§5.6): lo que el enrutado y el diagnóstico pueden preguntar por contacto ──
   linkSnap(nx) { return this._linkView.get(_normId(nx)) || null; },
+  /** De qué contacto es esa dirección según la foto del nativo ('' si para él no es de nadie). */
+  _linkMacOwner(deviceId) {
+    var mac = _normMac(deviceId), out = '';
+    if (!/^[0-9a-f]{12}$/.test(mac)) return '';
+    this._linkView.forEach(function(s, nx) { if (!out && /^nx[0-9a-z]{8}$/.test(nx) && parseLinks(s.all).some(function(e) { return e.mac === mac; })) out = nx; });
+    return out;
+  },
   /** ¿Está cerca por Bluetooth? Con enlace (o intento) en marcha, o visto al escanear hace < 2 min (3084). */
   btNear(nx) {
     var s = this.linkSnap(nx);

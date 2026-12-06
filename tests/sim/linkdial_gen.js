@@ -156,6 +156,15 @@ caso('D7b (S15) una conexión de paso que resulta ser de un contacto ya enlazado
   [['setWants', 'app', [want(B, 1)], 2020, 0], {}],
   [['sync', [], [up(MB, B)], 2100], { [B]: ['state', 'link', 'fails', 'pausedUntil'] }],
 ]);
+caso('D7d (diag. S24 04-12 19:13, esperas eternas) una conexión de paso que resultó ser el ÚNICO enlace de un contacto: si la app la suelta «de paso» (su repaso de transitorias, al volver) NO se corta: ya es SU enlace y lo llevan las reglas de siempre', MAYOR, [0.5], [
+  [['setWants', 'app', [want('a:' + MB2, 0)], 1000, 0], {}],
+  [['sync', [up(MB2, '')], [], 1500], {}],
+  [['identified', MB2, B, 2000], { [B]: ['state', 'link'] }],
+  [['lpAck', MB2, '00000001', 'ok', true, 2100], { [B]: ['state', 'link'] }],
+  [['drop', 'a:' + MB2, 'transitoria sin uso', 62000], { [B]: ['state', 'link'] }],
+  [['setWants', 'app', [want(B, 1)], 62010, 0], {}],
+  [['sync', [up(MB2, B)], [], 62100], { [B]: ['state', 'link', 'fails'] }],
+]);
 (function () {
   const macs = ['bb0000000001', 'bb0000000002', 'bb0000000003', 'bb0000000004', 'bb0000000005', 'bb0000000006'];
   const nxs = ['nxc0000001', 'nxc0000002', 'nxc0000003', 'nxc0000004', 'nxc0000005', 'nxc0000006'];
