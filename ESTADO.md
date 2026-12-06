@@ -24,6 +24,22 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **06-12 DÍA, sesión «Estatus sesiones anteriores» (cerrada al 20 %): TODO en la rama `ccr-22158a93-fd9kk9` (pusheada), AÚN NO en NEXOCHAT
+  ni APK.** Hecho y fusionado ahí: presencia (b) 2 copias, (d) grupo con un sobre (`net_grp.js`, `group_sobre.js`), (e) cupo con prioridades
+  (`doscopias`, `gruposobre`, `cupoprio`); chats > 2000 (`vault_messages.js` vivo + bloques; `chat2000`, `chat2000ui`); esperas eternas BT
+  (5 puntos, `esperas.js`; lista `seek` en NetOutbox, `_calAfterPause`, LinkDial no corta enlaces con dueño, paquete «acks», duplicado
+  sin identidad se corta); MANDO ÚNICO `elegir()` (`src/core/ruta/`, `mando.js`, diag. v2 `diag_v2.js`); pulpo rediseñado (b8291af, a6a18f5).
+  **Recuperado** lo de la sesión «Diagnósticos y análisis de fallos» (cortada por el límite semanal 05-12 23:40, NO se perdió): rama
+  `ccr-242968a6-zd8dal` (Fénix fase 3 completo, diag. 03–05-12, 19 parches de caminos; 2cf04d6 = WIP de su fusión).
+  **Agentes que seguían en ESTA sesión al cerrar (no archivarla hasta que terminen; al terminar, esta sesión los junta y sube a su rama):**
+  (1) integrar `ccr-242968a6-zd8dal` en la rama (UN solo decisor: `elegir()`, quitar `elegirCamino` duplicado; terminar WIP 2cf04d6);
+  (2) arreglar pruebas que YA fallaban en la base 066fc21: `gruposbuzon` (A_baja_la_copia), `puente2`/`caminos` (vuelta por el puente,
+  null), `blobajeno` (sin_publicar); intermitentes `encuestas 3361`, `volverlinea`, `releprop`; (3) M1c paso B (ScanPlan decide) +
+  **decisión del dueño 06-12: la búsqueda BT calmada PARA a los 30 min**; (4) seguridad aprobada por el dueño: `e2e:true` falso en
+  `ble_receive` con «E2:» y etiqueta del sobre de grupo SECRETA (de un secreto de los miembros, cambia al cambiar la lista).
+  Siguiente: con (1)–(4) verdes → prepush limpio → NOVEDADES → push a NEXOCHAT → UNA APK. Luego: medir caminos (CALIDAD §2), paquete
+  multimedia (definir en TABLERO del privado), prueba cerrada AAB, idiomas. Dueño: revisar propuesta de cobro §4. Pendiente nativo:
+  2 copias/prioridades/etiqueta de grupo en RelayPolicy.kt/NetBg; ✓✓ de grupo juntas (sin diseño).
 - **06-12 diag. automáticos 3232 (Vivo Y03 nuevo nx1ddc1dea ↔ S24, 05-12 23:50), CAUSA HALLADA, SIN ARREGLAR:** agregar de cerca tardó 29,5 s
   con un enlace BT LISTO (517) desde las 23:50:13. (1) Al tocar «+», `_addNewDevice` (`ble_conn_scan.js`) hace `_linkSeenTell` con la
   dirección del anuncio «Agregar» (otra MAC del mismo teléfono: 40:7C…/53:36…) y `_wantLink` manual: el nativo apunta ahí al contacto y,
