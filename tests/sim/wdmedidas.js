@@ -75,9 +75,10 @@ const { importSrc } = require('./srcmod');
     wd.incoming.set('t1', { meta: {}, deviceId: dev, from: 'nx1aaaaaaa', ts: Date.now() - 5000, apStart: 5180 });
     wd._onReceived({ transferId: 't1', error: 'Accept timed out' });
     wd.incoming.set('t2', { meta: {}, deviceId: dev, from: 'nx1aaaaaaa', ts: Date.now() - 7000, big: true });
-    wd.busy = true; wd.bigFinished('t2', false, 'Envío fallido: sin confirmación');
+    // 06-12 (auditoría, hallazgo 10): el turno es de ESA recepción (bigFinished solo suelta el suyo)
+    if (wd._tomar) wd._tomar('in', 't2'); else wd.busy = true; wd.bigFinished('t2', false, 'Envío fallido: sin confirmación');
     wd.incoming.set('t3', { meta: {}, deviceId: dev, from: 'nx1aaaaaaa', ts: Date.now() - 4000, big: true });
-    wd.busy = true; wd.bigFinished('t3', true, undefined);
+    if (wd._tomar) wd._tomar('in', 't3'); else wd.busy = true; wd.bigFinished('t3', true, undefined);
     wd.incoming.set('t4', { meta: {}, deviceId: dev, from: 'nx1aaaaaaa', ts: Date.now() - 3000, apStart: 5180 });
     wd._onReceived({ transferId: 't4', data: 'x'.repeat(2000), bytes: 2000, readMs: 500, apMhz: 5180 });
     const L2 = lines();
