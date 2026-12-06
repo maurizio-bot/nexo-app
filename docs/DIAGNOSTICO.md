@@ -64,6 +64,10 @@ los menos tokens posibles; nada «para el dueño». Su contenido se decide por �
 etapa. Hoy: conexiones, envíos, escáner, cambio de red/camino, cambio de servidor, sincronización y diálogo entre los dos teléfonos.
 **Por qué con el mando único y no antes:** el mando único (`elegir()`) será el ÚNICO sitio que decide y mueve el cambio de camino y de
 servidor; los eventos deben salir de ahí. Hecho antes sobre el código repartido, se rehace el domingo.
+**Construido 06-12 (rama):** formato en `src/core/ruta/diag_v2.js` (`linea`, hora de México, `ctc=…xxxx`); primer evento `CAMB`
+(`… CAMB ctc=…bbbb cam=NET de=BT tipo=text causa=calidad|error:X|caida|mejor|listo sit=S3`), desde el mando (`ble_startup._rutaCamb`),
+una línea por cambio de decisión, no por consulta. El síntoma «cambio_camino» ya no salta el primer minuto tras agregar un contacto
+(sus caminos van subiendo). Falta: el resto de eventos (ENL, SRV, MSG, DLG, SYNC, ANOM), el contexto inicial y el analizador.
 
 ### 2.1 Formato
 - Una línea por evento, campos fijos y cortos: `HH:MM:SS.mmm TIPO ctc=…xxxx cam=BT|WL|WD|NET|JUMP|GW srv=… <campos> causa=…`
