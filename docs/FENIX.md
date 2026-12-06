@@ -64,19 +64,37 @@ Definición del dueño: `docs/historial/NEXO_CONTEXTO.md`, sección 7. Decisione
 - Pruebas: `tests/sim/fenix.js` (y `--mirror`): segmentos en 2 contactos, nadie los lee, pingeo de segmentos,
   historial recuperado 6 de 6 tras recuperar la cuenta en un teléfono nuevo.
 
-## Fase 3: recuperación rápida (APROBADA por el dueño 06-12; puntos 4 y 5 HECHOS, ver «Fase 3: lo hecho»)
+## Fase 3: recuperación rápida (APROBADA por el dueño 05-12; puntos 1, 2, 3 y 6 y puntos 4 y 5 HECHOS 06-12, ver «Fase 3: lo hecho»)
 Caso que faltaba (dueño 05-12): reseteo o reinstalación en el MISMO teléfono, y recuperar con pocos contactos.
 Hoy reinstalar = teléfono nuevo (`allowBackup=false`) y Fénix pide 6 de 10 (o 3 de 4) EN PERSONA. Requisito del
 dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (puede ser una urgencia grave).
 
-1. **Primera pantalla: «Crear cuenta» / «Ya tengo cuenta».** «Ya tengo cuenta» busca solo, en este orden, y usa
-   lo primero que encuentre: (a) copia del teléfono, (b) copia de Google, (c) Fénix. Sin menús.
-2. **Copia en el teléfono (para todos, con o sin Google):** la llave de la cuenta cifrada con contraseña en
-   Documentos/Nexbeat (MediaStore). Sobrevive a desinstalar; a un reseteo no (Android lo borra todo a propósito):
-   para eso, el usuario puede copiarla fuera (SD, PC) y está Fénix. Al reinstalar: contraseña → cuenta, en segundos.
-3. **Copia en Google Block Store** (solo si el teléfono tiene servicios de Google): unos KB con la llave, cifrados
-   de extremo a extremo con el bloqueo de pantalla; Google no la lee. Vuelve al restaurar la cuenta de Google en un
-   teléfono reseteado o nuevo → la cuenta vuelve sin preguntar nada. Confirmar en pruebas que sobrevive a desinstalar.
+1. **Primera pantalla: «Crear cuenta» / «Ya tengo cuenta».** «Ya tengo cuenta» busca solo y usa lo primero que encuentre, sin
+   menús. HECHO (06-12, `src/ui/cuenta_inicio.js` + portada de `primeros.js`): lo de Google se mira EN SILENCIO al abrir la portada;
+   si trae la cuenta se usa ya (sin preguntar nada); si no, el selector de Android (un toque) para la copia del teléfono → contraseña;
+   sin copia, Fénix (al arrancar se pide ayuda a los contactos cerca, la misma recuperación de Ajustes). DECIDIDO (Claude, socio): Google
+   antes que el archivo porque mirarlo no cuesta ningún toque y el archivo sí (el orden a→b del diseño obligaba a abrir el selector
+   aunque Google ya tuviera la cuenta). La cuenta se escribe ANTES de arrancar y la app se reinicia (como Fénix: la identidad y el
+   protocolo 2 se cargan al abrirse); arranca como el usuario, sin la guía de la primera vez. Con un Kotlin anterior: solo «Empezar».
+2. **Copia en el teléfono (para todos, con o sin Google):** la cuenta (lo mismo que fase 1: NEXO ID, identidad, claves del protocolo
+   2, contactos con sus claves; y el nombre fijado) cifrada con contraseña. HECHO (06-12): archivo `Nexbeat-cuenta.nexbeat` guardado
+   con el selector de Android (SAF `ACTION_CREATE_DOCUMENT`, sugerido en Documentos/Nexbeat) con permiso PERSISTENTE
+   (`takePersistableUriPermission`). PORQUÉ el selector y no MediaStore: tras reinstalar, Android 13+ no deja leer un archivo de la
+   instalación anterior sin él; se abre con `ACTION_OPEN_DOCUMENT` (un toque). Cifrado (`src/fenix/copia_cripto.js`): la cuenta con una
+   llave aleatoria D (AES-256-GCM); D envuelta con la contraseña (PBKDF2-SHA256, 600 000 iteraciones, sal de 16 bytes) y, con Google,
+   también con L (abajo). Datos adicionales: formato, versión, parte, NEXO ID, iteraciones y sal. D se guarda en la app (cifrado en
+   reposo) → la copia se REFRESCA sola (contacto nuevo o quitado al momento; claves, cada minuto) sin pedir la contraseña; si se pierde
+   el permiso o se borra el archivo, aviso «La copia de tu cuenta ya no se actualiza» con «Crearla de nuevo». Se OFRECE con el primer
+   contacto, fuera de un chat y pasada la bienvenida (una vez; otra a los 7 días), y siempre en Ajustes → Copia de seguridad.
+   Contraseña de 8 o más. Sobrevive a desinstalar; a un reseteo no (el usuario puede copiarla fuera; y está Fénix). `allowBackup=false` sigue.
+3. **Copia en Google Block Store** (solo con servicios de Google; sin ellos el nativo contesta «no disponible» y no pasa nada).
+   HECHO (06-12, `PluginCopia.kt`, `play-services-auth-blockstore:16.4.0`): límite real de Google, 16 entradas de 4 KB. DECIDIDO:
+   `nexbeat_l` = llave aleatoria L (+ NEXO ID) y, si cabe (≤ 14 × 3 900 bytes: medido, la cuenta con 1 contacto ocupa ~6,7 KB y cada contacto ~0,22 KB → unos 200 contactos), la cuenta cifrada con L en
+   `nexbeat_c0…`; si no cabe, solo L, y la copia del teléfono se abre con L sin contraseña (por eso L también envuelve D en el
+   archivo). Nube SOLO si va cifrada de extremo a extremo con el bloqueo de pantalla (`isEndToEndEncryptionAvailable` →
+   `setShouldBackupToCloud(true)`); si no, solo en el teléfono. Se refresca al cambiar la cuenta; mientras se recupera con Fénix no se
+   pisa. PENDIENTE DE TELÉFONO REAL: que sobrevive a desinstalar/reinstalar (Google: con «Copia de seguridad» activada en Ajustes →
+   Google) y que vuelve en un teléfono reseteado al restaurar la cuenta de Google.
 4. **Fénix con guardianes que se ajustan a los contactos que hay:**
 
    | Contactos | Confirman | Además |
@@ -94,7 +112,13 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
    llave nueva se revoca y los contactos dejan de confiar en ese teléfono.
 6. **Teléfono usado con restos de otra cuenta:** sin su contraseña o su bloqueo de pantalla nadie la abre. «Crear
    cuenta» la ignora y la reemplaza, preguntando antes: «Había una cuenta en este teléfono; ya no se podrá recuperar
-   desde aquí. ¿Seguir?» (por si es el mismo dueño que se equivocó de botón).
+   desde aquí. ¿Seguir?» (por si es el mismo dueño que se equivocó de botón). HECHO (06-12): «restos» = la llave de otra cuenta en
+   Google Block Store de este teléfono (lo único que una instalación nueva puede ver sin preguntar). La pregunta sale al frente con
+   «Seguir y crear una cuenta nueva» (borra lo de Block Store), «Es mía: recuperarla» (= «Ya tengo cuenta») y «Volver».
+- Pruebas (fase 3, puntos 1–3 y 6): `tests/sim/copiacuenta.js` (simulador de los métodos nativos en `tests/sim/mock_copia.js`: solo con
+  `opts.telefono`, el almacenamiento del teléfono que sobrevive a desinstalar). Roja con la base, verde; contrapruebas sin GCM (T1, R2),
+  sin refresco (C3), sin la pregunta (G3) y sin Block Store (G2). H1/H2: cuenta de 300 contactos → en Google solo la llave y el archivo
+  se abre con ella sin contraseña.
 
 ### Fase 3: lo hecho de los puntos 4 y 5 (06-12)
 - **Regla** (`fenix_regla.js`, `fxRule`): n = contactos válidos → trozos `n` (1, 2, 3, 4 con 4–5, 6 con 6–9, 10 con 10+) y
@@ -149,4 +173,10 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   (¿enlace del teléfono no confiable?), `src/ui/fenix_aviso_ui.js`; PIN en `nexo_fenix_pin.json`. Paquetes nuevos `fa` y `fn`; por el
   buzón de internet `t:'fx'` (`net_link.sendFenix`). Ganchos: `ble_receive` (descarta y apunta el `rd` del kx), `ble_send`
   (`FENIX_REVOKED`), `ble_keys` (`rd` en el kx), `net_link` (pausa con el contacto).
-- Pruebas: `tests/sim/fenix.js`, `tests/sim/fenix3.js`.
+- Fase 3 (06-12), copia de la cuenta: `src/fenix/cuenta_datos.js` (la cuenta como datos: misma forma que `Fenix._account()`, y la
+  escritura de la cuenta recuperada como `Fenix._restore()`; módulo aparte porque fenix.js lo cambiaba a la vez la sesión de los puntos
+  4–5: cuando se junten, `_account`/`_restore` pueden llamar a estas funciones), `src/fenix/copia_cripto.js` (cifrado, sin estado),
+  `src/fenix/copia_cuenta.js` (estado `nexo_copia.json`, refresco, Block Store, `copiaResetMark` para el «rs» del kx en `ble_keys.js`),
+  `src/ui/cuenta_inicio.js` (portada, «Ya tengo cuenta», oferta, avisos, Ajustes) y Kotlin `PluginCopia.kt` (métodos `copiaCrear`,
+  `copiaAbrir`, `copiaEscribir`, `copiaLeer`, `bsLeer`, `bsGuardar`, `bsBorrar`).
+- Pruebas: `tests/sim/fenix.js`, `tests/sim/fenix3.js`; fase 3 (copia): `tests/sim/copiacuenta.js`.

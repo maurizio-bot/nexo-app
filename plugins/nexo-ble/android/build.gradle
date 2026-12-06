@@ -66,4 +66,7 @@ dependencies {
     implementation 'com.google.firebase:firebase-messaging'
     // DOC2 #2 (29-11): Google Play le pasa a la app el código de la invitación con la que se instaló (solo eso; ver PluginShare.kt)
     implementation 'com.android.installreferrer:installreferrer:2.2'
+    // Fénix fase 3 (06-12): copia de la cuenta en Google Block Store (unos KB, cifrados de extremo a extremo con el bloqueo de pantalla;
+    // solo si el teléfono tiene servicios de Google). Ver PluginCopia.kt y docs/FENIX.md §Fase 3
+    implementation 'com.google.android.gms:play-services-auth-blockstore:16.4.0'
 }

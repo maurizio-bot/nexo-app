@@ -1,0 +1,110 @@
+/**
+ * Nexbeat — cifrado de la COPIA DE LA CUENTA (Fénix fase 3, 06-12; docs/FENIX.md §Fase 3 puntos 2 y 3). Sin estado; WebCrypto.
+ *
+ * Archivo del teléfono (JSON, «Nexbeat-cuenta.nexbeat»): la cuenta va cifrada con una llave aleatoria D (AES-256-GCM). D va
+ * envuelta dos veces:
+ *   wp = D cifrada con la CONTRASEÑA: clave AES-256-GCM de PBKDF2-SHA256 (ITER iteraciones, sal aleatoria de 16 bytes).
+ *   wl = D cifrada con L (llave aleatoria guardada en Google Block Store), si el teléfono tiene Google: así, tras reinstalar, el
+ *        archivo se abre sin contraseña si la cuenta no cabía entera en Block Store.
+ * Datos adicionales (AAD) de cada pieza: formato, versión, para qué es, NEXO ID y (las de la contraseña) iteraciones y sal: cambiar
+ * cualquiera de ellos hace fallar GCM. Con D guardada en el teléfono (almacenamiento de la app, cifrado en reposo) la copia se refresca
+ * sola sin volver a pedir la contraseña.
+ *
+ * Block Store (límite real de Google: 16 entradas de 4 KB como mucho cada una): nexbeat_l = { v, nx, l } y, si cabe, la cuenta cifrada
+ * con L (AES-256-GCM, AAD con el NEXO ID) troceada en nexbeat_c0…c13 (≤ BS_TROZO bytes cada uno, ≤ BS_MAX en total). Si no cabe, solo
+ * va L (la cuenta se abre entonces con el archivo del teléfono, sin contraseña).
+ */
+export var FORMATO = 'nexbeat-copia';
+export var ITER = 600000;                 // PBKDF2-SHA256: lo recomendado hoy (OWASP 2023) para SHA-256
+export var BS_TROZO = 3900, BS_TROZOS = 14, BS_MAX = BS_TROZO * BS_TROZOS;
+
+function _s() { return window.crypto.subtle; }
+function _rand(n) { return window.crypto.getRandomValues(new Uint8Array(n)); }
+function _utf8(s) { return new TextEncoder().encode(s); }
+export function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+export function unb64(b) { var s = atob(b), o = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) o[i] = s.charCodeAt(i); return o; }
+function _nid(x) { return String(x || '').trim().toLowerCase(); }
+function _aad(parte, nx, kdf) { return _utf8(FORMATO + '|v1|' + parte + '|' + _nid(nx) + (kdf ? '|' + kdf.it + '|' + kdf.sal : '')); }
+function _key(raw, uso) { return _s().importKey('raw', raw, 'AES-GCM', false, uso); }
+async function _enc(raw, data, aad) {
+  var iv = _rand(12), ct = new Uint8Array(await _s().encrypt({ name: 'AES-GCM', iv: iv, additionalData: aad }, await _key(raw, ['encrypt']), data));
+  return { iv: b64(iv), ct: b64(ct) };
+}
+async function _dec(raw, box, aad) {
+  return new Uint8Array(await _s().decrypt({ name: 'AES-GCM', iv: unb64(box.iv), additionalData: aad }, await _key(raw, ['decrypt']), unb64(box.ct)));
+}
+async function _claveDe(pass, kdf) {
+  var base = await _s().importKey('raw', _utf8(String(pass).normalize('NFC')), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await _s().deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(kdf.sal), iterations: kdf.it }, base, 256));
+}
+
+/** Llave nueva para la copia (D) o para Block Store (L): 32 bytes aleatorios en base64. */
+export function llaveNueva() { return b64(_rand(32)); }
+
+/** Prepara las envolturas con la contraseña (lo que tarda: PBKDF2). Devuelve { D, kdf, wp } para guardar en el teléfono. */
+export async function envolverConClave(pass, nx, D) {
+  var kdf = { n: 'PBKDF2-SHA256', it: ITER, sal: b64(_rand(16)) };
+  var P = await _claveDe(pass, kdf);
+  return { D: D, kdf: kdf, wp: await _enc(P, unb64(D), _aad('wp', nx, kdf)) };
+}
+
+/** El archivo de la copia (texto JSON) con la cuenta de ahora. est = { D, kdf, wp } (+ L para wl). */
+export async function archivoCopia(acc, est, L) {
+  var nx = _nid(acc.nexoId);
+  var o = { f: FORMATO, v: 1, nx: nx, ts: Date.now(), kdf: est.kdf, wp: est.wp };
+  if (L) o.wl = await _enc(unb64(L), unb64(est.D), _aad('wl', nx));
+  var body = await _enc(unb64(est.D), _utf8(JSON.stringify(acc)), _aad('cuenta', nx, est.kdf));
+  o.iv = body.iv; o.ct = body.ct;
+  return JSON.stringify(o);
+}
+
+/** Lee el texto de un archivo: el objeto si tiene el formato, si no null (no es una copia de Nexbeat). */
+export function leerArchivo(txt) {
+  try { var o = JSON.parse(String(txt || '')); return (o && o.f === FORMATO && o.v === 1 && o.kdf && o.wp && o.ct && /^nx[0-9a-z]{8}$/.test(o.nx || '')) ? o : null; } catch (e) { return null; }
+}
+
+/** Abre la copia. Con { pass } o con { L }. Devuelve { acc, D } o lanza Error('clave') (contraseña mala / L de otra cuenta) o
+ *  Error('danada') (la llave abre pero la cuenta no pasa la comprobación de GCM: archivo alterado o dañado). */
+export async function abrirArchivo(o, cred) {
+  var D = null;
+  try {
+    if (cred && cred.pass != null) D = await _dec(await _claveDe(cred.pass, o.kdf), o.wp, _aad('wp', o.nx, o.kdf));
+    else if (cred && cred.L && o.wl) D = await _dec(unb64(cred.L), o.wl, _aad('wl', o.nx));
+  } catch (e) { D = null; }
+  if (!D) throw new Error('clave');
+  var acc;
+  try { acc = JSON.parse(new TextDecoder().decode(await _dec(D, { iv: o.iv, ct: o.ct }, _aad('cuenta', o.nx, o.kdf)))); } catch (e) { throw new Error('danada'); }
+  if (!acc || _nid(acc.nexoId) !== o.nx) throw new Error('danada');
+  return { acc: acc, D: b64(D) };
+}
+
+/** Entradas de Block Store (nombre → base64). Sin la cuenta si no cabe (grande: true). */
+export async function entradasBS(acc, L) {
+  var nx = _nid(acc.nexoId);
+  var box = await _enc(unb64(L), _utf8(JSON.stringify(acc)), _aad('bs', nx));
+  var raw = new Uint8Array(12 + unb64(box.ct).length); raw.set(unb64(box.iv)); raw.set(unb64(box.ct), 12);
+  var out = {}, n = 0, grande = raw.length > BS_MAX;
+  if (!grande) for (var i = 0; i < raw.length; i += BS_TROZO) out['nexbeat_c' + (n++)] = b64(raw.subarray(i, i + BS_TROZO));
+  out.nexbeat_l = b64(_utf8(JSON.stringify({ v: 1, nx: nx, l: L, n: n, grande: grande ? 1 : 0 })));
+  return { entradas: out, trozos: n, grande: grande };
+}
+
+/** Lo que hay en Block Store: { nx, L, acc|null } o null si no hay nada nuestro. La cuenta solo si GCM la da por buena. */
+export async function leerBS(entradas) {
+  if (!entradas || !entradas.nexbeat_l) return null;
+  var h;
+  try { h = JSON.parse(new TextDecoder().decode(unb64(entradas.nexbeat_l))); } catch (e) { return null; }
+  if (!h || h.v !== 1 || !/^nx[0-9a-z]{8}$/.test(h.nx || '') || !h.l) return null;
+  var acc = null;
+  if (h.n > 0) {
+    try {
+      var parts = []; for (var i = 0; i < h.n; i++) { if (!entradas['nexbeat_c' + i]) throw new Error('falta'); parts.push(unb64(entradas['nexbeat_c' + i])); }
+      var len = parts.reduce(function(a, p) { return a + p.length; }, 0), raw = new Uint8Array(len), off = 0;
+      parts.forEach(function(p) { raw.set(p, off); off += p.length; });
+      var pt = await _s().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: _aad('bs', h.nx) }, await _key(unb64(h.l), ['decrypt']), raw.subarray(12));
+      acc = JSON.parse(new TextDecoder().decode(new Uint8Array(pt)));
+      if (_nid(acc.nexoId) !== h.nx) acc = null;
+    } catch (e) { acc = null; }
+  }
+  return { nx: h.nx, L: h.l, acc: acc };
+}
