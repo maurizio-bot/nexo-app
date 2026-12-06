@@ -24,6 +24,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
+- **EN CURSO 05-12 19:15 México (sesión «Diagnósticos y análisis de fallos»): 4 agentes en worktrees (`.claude/worktrees/agent-*`, una
+  rama por agente, SIN push):** (1) Fénix fase 3 puntos 4–5 (guardianes 1 BT + resto internet, K = K_bt ⊕ K_shamir, PIN con 1
+  contacto, aviso 24/48 h con «No fue él»); (2) Fénix fase 3 puntos 1–3 y 6 (primera pantalla, copia SAF con contraseña, Block
+  Store, cuenta con restos); (3) diagnósticos 03–05-12 a fondo (151 cambio_camino, miniatura, botones) + diag. manual S24 3226
+  19:05 (archivos de grupo 95 %, Katy sin ✓✓, calidad «caído» a todos tras corte de 0,6 s, firma de sincronía inválida, ráfaga de
+  saludos y límites de relés); (4) arreglo de los 19 parches de la auditoría de caminos (WD con contacto solo por internet,
+  dos medidores de calidad LAN, blip del puente en GwServe.kt, orden único de caminos, reintentos WD a ciegas…). Al terminar:
+  fusionar en NEXOCHAT, prepush, una APK. Diag. 19:05 «avisos sin mensaje»: pedidos ocultos de estado de grupo de builds
+  3212/3218 (arreglado al enviar en la 3225); falta quitar el aviso al ver que era interno (lado receptor).
 - **FÉNIX FASE 3 — APROBADO por el dueño 05-12 ~13:50 México («Sí, hazlo»), PRIMERO de lo pesado a las 2:00** (diseño completo:
   `docs/FENIX.md` §Fase 3). Caso: reseteo/reinstalación en el MISMO teléfono y recuperar con pocos contactos; requisito: rápido como la
   primera instalación. Partes: (1) primera pantalla «Crear cuenta / Ya tengo cuenta» (busca copia del teléfono → Google → Fénix);
