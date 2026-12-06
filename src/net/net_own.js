@@ -60,7 +60,7 @@ export const netOwn = {
       if (!r.open || !r.ws) return;
       var want = self._subWanted(r);
       if (want && !r.sub && !r.needSub) self._subscribe(r);
-      else if (!want && r.sub) { self._send(r, ['CLOSE', r.sub]); r.sub = null; }
+      else if (!want && r.sub) { self._send(r, ['CLOSE', r.sub]); r.sub = null; if (r.subP) { self._send(r, ['CLOSE', r.subP]); r.subP = null; } }
       if (!want) self._cellUnread(r);
     });
     this._cellNote(cell);

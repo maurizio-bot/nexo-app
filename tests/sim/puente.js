@@ -72,6 +72,9 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
     const ev = nl.netMakeEvent(sk, 1059, [['p', P]], 'x'), blob = nl.netMakeEvent(sk, 1064, [], 'x'), bad = Object.assign({}, ev, { content: 'y' });
     const cases = [[['EVENT', ev], 'EVENT'], [['EVENT', blob], 'BLOB'], [['EVENT', bad], ''], [['REQ', 's1', { kinds: [1059], '#p': [P], since: 1 }], 'REQ'],
       [['REQ', 's2', { kinds: [1064] }], ''], [['REQ', 's3', {}], ''], [['REQ', 's4', { kinds: [1059], authors: [P] }], ''], [['REQ', 'pb', { ids: ['0'.repeat(64)], limit: 1 }], 'REQ'],
+      // 06-12: la de presencia (kind 30078 + authors) sube sola; mezclada con #p, sin authors o en una REQ de dos filtros, no
+      [['REQ', 'sp', { kinds: [30078], authors: [P], since: 1 }], 'REQ'], [['REQ', 'sq', { kinds: [30078], authors: [P], '#p': [P] }], ''],
+      [['REQ', 'sr', { kinds: [30078] }], ''], [['REQ', 'ss', { kinds: [1059], '#p': [P] }, { kinds: [30078], authors: [P] }], ''],
       [['CLOSE', 's1'], 'CLOSE'], [['COUNT', 's1', {}], ''], [['AUTH', nl.netMakeEvent(sk, 22242, [['relay', 'x']], '')], 'AUTH']];
     r.filtro_ok = cases.every(([f, want]) => gw.gwAllowUp(JSON.stringify(f)) === want);
   } catch (e) { r.filtro_ok = false; r.filtro_error = String(e && e.message).slice(0, 120); }
