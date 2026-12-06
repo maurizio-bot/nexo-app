@@ -31,7 +31,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   sin respuesta) y «Desde que abrió la app» por clase (guardados en algún relé / enviados) (`net_publish.js` _relayResult/_resLine,
   llamado desde el OK en `net_relays.js`). (3) Enter del teclado = salto de línea, no envía (`app_setup.js`, `enterkeyhint="enter"`).
   Pruebas `conteorele.js` y `enterpulpo.js` (rojas con 821e67f, verdes; en `ci.js`).
-  APK con lo anterior: 5b724a6. Después, pulpo REDISEÑADO con visto bueno del dueño (6 tentáculos que se adelgazan, abanico al estirar,
+  **APK 3232 VERDE (06-12 23:04 México, 5b724a6)** con lo anterior (su bloque de NOVEDADES sigue en `<!-- APK -->` en NEXOCHAT: pasarlo al historial como 3232 al juntar). Después, pulpo REDISEÑADO con visto bueno del dueño (6 tentáculos que se adelgazan, abanico al estirar,
   estirado ~22 px = mitad de una foto de contacto): en la rama `ccr-71bb8860-8gzmyc` (b8291af, a6a18f5), falta pasarlo a NEXOCHAT;
   **el dueño: NO subir APK hasta revisar las demás sesiones.** ORDEN acordado con el dueño (06-12 ~23:10): 1.º «Diagnósticos y análisis
   de fallos» (fusión + Fénix), 2.º «Optimización ExoChat» (presencia), cada una trayendo origin/NEXOCHAT antes del prepush; al final
