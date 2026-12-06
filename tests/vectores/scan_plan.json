@@ -382,6 +382,23 @@
     {"ev":["request","DESEO",0,10500],"act":["wake:11500"],"foto":{"bloqueado":true,"motivo":"fallo","bloqueadoHasta":11500}},
     {"ev":["tick",11500],"act":["start:filtrado:5000","wake:16500"]}
    ]
+  },
+  {
+   "nombre": "M1c paso B: el calendario (6 s), la bandeja (4 s) y la búsqueda rápida (5 s) piden de una vez y comparten el escaneo en marcha; con transferencia, el calendario espera a los 60 s",
+   "pasos": [
+    {"ev":["request","CALENDARIO",0,1000],"act":["start:filtrado:6000","wake:7000"]},
+    {"ev":["started",1000],"act":["wake:7000"]},
+    {"ev":["request","BANDEJA",0,2000],"act":["wake:6000"],"nota":"la bandeja cabe dentro del escaneo del calendario: ni se alarga ni arranca otro"},
+    {"ev":["tick",6000],"act":["wake:7000"]},
+    {"ev":["request","RAPIDA",0,6500],"act":["extend:11500","wake:7000"]},
+    {"ev":["tick",7000],"act":["wake:11500"]},
+    {"ev":["tick",11500],"act":["stop"],"foto":{"porHora":1,"piden":"","escaneando":false}},
+    {"ev":["transferencia",true,12000],"act":[]},
+    {"ev":["request","CALENDARIO",0,12000],"act":["wake:61000"],"nota":"transferencia: la siguiente vuelta a los 60 s del último arranque, no a los 3 min"},
+    {"ev":["request","USUARIO",0,13000],"act":["start:filtrado:15000","wake:19000"],"nota":"el usuario no espera y el calendario que esperaba entra en su escaneo (no lo alarga)"},
+    {"ev":["tick",19000],"act":["wake:28000"]},
+    {"ev":["tick",28000],"act":["stop"],"foto":{"piden":"","porHora":2}}
+   ]
   }
  ],
  "al_azar": {"semilla":20261129,"pasos":20000,"hash":459183654,"marcas":[3402365896,4262268265,4037444864,3191912066,4069472891,1680366506,3418999967,4183395948,4110157644,459183654]}

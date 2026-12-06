@@ -16,7 +16,6 @@ import android.util.Log
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.PluginCall
-import com.nexo.ble.NexoBlePlugin.Companion.SCAN_TIMEOUT_MS
 import com.nexo.ble.NexoBlePlugin.Companion.MANUFACTURER_ID
 import com.nexo.ble.NexoBlePlugin.Companion.NEXO_MAGIC_HIGH
 import com.nexo.ble.NexoBlePlugin.Companion.NEXO_MAGIC_LOW
@@ -92,49 +91,51 @@ internal fun NexoBlePlugin.startScanImpl(call: PluginCall) {
         return
     }
     autoStartGattServerAndAdvertising()
-    bluetoothScanner = adapter.bluetoothLeScanner
     // 3264 (S23 21-11 05:58:21: «No hay device cacheado para 40f6b02aa058, no se puede reconectar», 5 s después de verlo): los
     // teléfonos vistos ya NO se olvidan al empezar o parar un escaneo (la reconexión nativa los necesita justo entonces). 23-11: el
     // tope lo lleva scanBook (olvida los que hace más que no se oyen, nunca todos de golpe: en una multitud el tope de 400 se pasaba
     // enseguida y se olvidaba también al contacto que se iba a reconectar)
     scanBook.resetNotify()
-    val settings = scanSettings()
-    // filtered=true (re-búsqueda con la app oculta): solo anuncios NEXO. Sin filtro Android no
-    // entrega resultados con la pantalla apagada.
-    val filters = if (call.getBoolean("filtered", false) == true) listOf(
-        ScanFilter.Builder()
-            .setManufacturerData(MANUFACTURER_ID, byteArrayOf(NEXO_MAGIC_HIGH, NEXO_MAGIC_LOW), byteArrayOf(0xFF.toByte(), 0xFF.toByte()))
-            .build()
-    ) else emptyList()
-    // M1c paso A: el cupo de escaneos es de TODO el proceso (ScanHub); «usuario» = «Agregar» / «Buscar a…» (el 5.º hueco es suyo)
-    val who = call.getString("who") ?: "app"; val usuario = who == "usuario"; val tNow = System.currentTimeMillis()
-    if (!ScanHub.shared.tryStart("app:$who", usuario, tNow)) {
-        val w = ScanHub.shared.waitMs(usuario, tNow)
-        remLog("WARN", "SCAN", "startScan ($who) no arranca: cupo de Android de todo el proceso; cabe otro en ${w / 1000} s")
-        call.resolve(JSObject().put("started", false).put("cupo", true).put("retryInMs", w)); return
-    }
-    try {
-        bluetoothScanner?.startScan(filters, settings, scanCallback)
-        mainHandler.removeCallbacks(scanTimeoutRunnable)
-        // 3345 (modo multitud, «Buscar a…»): la pantalla de buscar a un contacto pide un escaneo largo (durationMs, 5 s–10 min) para
-        // seguir su señal sin parar; lo demás, los 15 s de siempre
-        val durMs = (call.getInt("durationMs") ?: 0).toLong().let { if (it in 5000L..600000L) it else SCAN_TIMEOUT_MS }
-        mainHandler.postDelayed(scanTimeoutRunnable, durMs)
-        call.resolve(JSObject().put("started", true))
-    } catch (e: SecurityException) {
-        call.reject("Permiso BLUETOOTH_SCAN no concedido")
+    // M1c paso B (06-12): la app ya no arranca escaneos: PIDE al único escáner del proceso (ScanRunner/ScanHub/ScanPlan), que decide si
+    // entra en el escaneo en marcha (no se reinicia: se alarga), si espera el cupo de Android de TODO el proceso (4 por 30 s; el 5.º del
+    // usuario) o el ritmo de una transferencia (uno cada 60 s como mucho) y que, si toca esperar, lo arranca SOLO a su hora (la app no
+    // reintenta). «usuario» = «Agregar» / «Buscar a…»; «presencia» = vuelta a la app; «calendario» = una vuelta del calendario de un
+    // contacto en falla; «puente» = Jump busca camino. 3345: «Buscar a…» pide durationMs (5 s–10 min); lo demás, lo suyo (ScanPlan).
+    // Siempre filtrado por fabricante NEXO (Android no entrega sin filtro con la pantalla apagada), salvo «Agregar» con filtered=false.
+    ScanRunner.listen(scanSinkKey(), scanSink())
+    val who = ScanHub.shared.who(call.getString("who"))
+    val durMs = (call.getInt("durationMs") ?: 0).toLong().let { if (it in 5000L..600000L) it else 0L }
+    val sinFiltro = who == ScanPlan.Who.USUARIO && call.getBoolean("filtered", true) == false
+    val xfer = if (call.data.has("xfer")) call.getBoolean("xfer", false) == true else null
+    val w = ScanRunner.request(ctx, who, durMs, sinFiltro, xfer)
+    if (w == 0L) { call.resolve(JSObject().put("started", true)); return }
+    val motivo = ScanRunner.motivo(who)
+    remLog("INFO", "SCAN", "startScan (${who.name.lowercase()}) espera su turno: $motivo" + if (w > 0) "; arranca solo en ${w / 1000} s" else "")
+    call.resolve(JSObject().put("started", false).put("pending", w > 0).put("retryInMs", w).put("motivo", motivo))
+}
+
+/** M1c paso B: el escaneo es de todo el proceso; la app lo escucha (a la vista u oculta) con esta llave (una por instancia). */
+internal fun NexoBlePlugin.scanSinkKey() = "app@" + System.identityHashCode(this)
+internal fun NexoBlePlugin.scanSink(): ScanRunner.Sink = object : ScanRunner.Sink {
+    override fun result(callbackType: Int, r: ScanResult) { scanCallback.onScanResult(callbackType, r) }
+    override fun failed(code: Int) { notifyListeners("onScanFailed", JSObject().put("errorCode", code)) }
+    override fun state(on: Boolean, piden: List<String>) {
+        val arr = JSArray(); piden.forEach { arr.put(it.lowercase()) }
+        notifyListeners("onScanState", JSObject().put("on", on).put("piden", arr))
+        if (!on) notifyListeners("onScanStopped", JSObject().put("reason", "plan")) // Ronda 2766: la app deja de mostrar «buscando»
     }
 }
 
 internal fun NexoBlePlugin.stopScanImpl(call: PluginCall) {
-    stopScanInternal()
+    // M1c paso B: «parar» = quien lo dice deja de pedir; el escaneo sigue si otro lo quiere (p. ej. la bandeja) y acaba con el último
+    val w = call.getString("who")
+    if (w.isNullOrEmpty()) stopScanInternal() else ScanRunner.cancel(ScanHub.shared.who(w))
     call.resolve(JSObject().put("stopped", true))
 }
 
+/** La app deja de pedir escaneos (todo lo suyo); lo del nativo (bandeja, búsqueda rápida) sigue si lo hay. */
 internal fun NexoBlePlugin.stopScanInternal() {
-    mainHandler.removeCallbacks(scanTimeoutRunnable)
-    try { bluetoothScanner?.stopScan(scanCallback) } catch (e: Exception) { }
-    bluetoothScanner = null
+    for (q in arrayOf(ScanPlan.Who.USUARIO, ScanPlan.Who.PRESENCIA, ScanPlan.Who.CALENDARIO, ScanPlan.Who.PUENTE)) try { ScanRunner.cancel(q) } catch (e: Throwable) { }
 }
 
 internal fun NexoBlePlugin.extractNexoIdFromScanRecord(scanRecord: android.bluetooth.le.ScanRecord?): String? {
@@ -248,8 +249,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
     }
 
     override fun onScanFailed(errorCode: Int) {
-        ScanHub.shared.failed(errorCode, System.currentTimeMillis()) // M1c: 6/2 → nadie del proceso arranca en 31 s
-        notifyListeners("onScanFailed", JSObject().put("errorCode", errorCode))
+        notifyListeners("onScanFailed", JSObject().put("errorCode", errorCode)) // M1c paso B: la recuperación la lleva el plan (ScanRunner)
     }
 }
 

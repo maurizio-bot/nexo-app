@@ -636,9 +636,8 @@ export class BleRelay {
     if (Date.now() - self._lastScanAt < SCAN_FRESH_MS) return Promise.resolve(false);
     self._lastScanAt = Date.now();
     if (!ble || typeof ble._autoScanForKnownContacts !== 'function') return Promise.resolve(false);
-    var hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
     ble._relayScan = true;
-    ble._autoScanForKnownContacts({ filtered: hidden });
+    ble._autoScanForKnownContacts({ filtered: true, who: 'puente' }); // M1c paso B: lo pide como «puente» (ScanPlan: 4 s, como mucho 1 cada 30 s)
     return new Promise(function(r) { setTimeout(function() { ble._relayScan = false; r(true); }, SCAN_MS); });
   }
 

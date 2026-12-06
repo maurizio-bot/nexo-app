@@ -1,41 +1,82 @@
-// Scan rápido, cupo reservado (#dueño 08-11: «cuidado con no sobrepasarse del límite de escaneos repetidos para que
-// Android no nos tache»). Android deja de dar resultados con >5 startScan/30 s. La defensa es una ventana deslizante con
-// un tope. _scanWindowFullAt(count, max) dice si una fuente ya llenó su cupo. El FONDO (reconexión) usa un tope más bajo
-// (_bgScanWindowMax=3) que el USUARIO (_scanWindowMax=4): así SIEMPRE queda un hueco libre para el escaneo del usuario y
-// «Agregar» nunca se difiere por culpa del fondo. Prueba de la función pura. Uso: node scancupo.js [dir_build]
+// Cupo de escaneos (#dueño 08-11: «cuidado con no sobrepasarse del límite de escaneos repetidos para que Android no nos tache»). Android
+// deja de dar resultados con > 5 startScan en 30 s POR APP (a veces sin avisar). M1c paso B (06-12): ya no hay una compuerta en la app y
+// otra en cada parte del nativo; TODOS piden al único escáner del proceso (ScanHub.kt + ScanPlan.kt; gemelo scan_hub.js) y él decide.
+// Prueba pura, con un Android de mentira que cuenta los arranques: 1 h de peticiones al azar de todos (calendario, vuelta a la app,
+// puente, bandeja con la app oculta, servicio sin la app, búsqueda rápida y el usuario) y fallos de Android de vez en cuando.
+//  U1  nunca más de 5 arranques en 30 s (ni uno ignorado por Android); sin el usuario, nunca más de 4 (el 5.º hueco es suyo);
+//  U2  el usuario entra al momento siempre que quepa (si hay un escaneo en marcha, dentro de él; si no, con el 5.º hueco);
+//  U3  quien pide acaba buscando: ninguna petición se queda sin atender más de lo que manda el cupo (≤ 31 s sin fallos de por medio);
+//  U4  compartir ahorra: muchos menos arranques que peticiones.
+// CONTRAPRUEBA: como antes del paso B (cada parte con su propio escaneo y la app con su ventana de 5/30 s que solo contaba los suyos)
+// Android ignora arranques.
+// Uso: node scancupo.js [dir_build]
 'use strict';
-const { importSrc } = require('./srcmod');
+const { ScanHub } = require('./scan_hub.js');
 
-(async () => {
-  const r = { prueba: 'scancupo' };
-  const { _scanWindowFullAt } = await importSrc('ui/ble_helpers.js');
+function rnd(seed) { let x = seed >>> 0; return () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }
+const VENTANA = 30000;
+const WHO = ['calendario', 'presencia', 'puente', 'bandeja', 'sinapp', 'rapida', 'usuario'];
 
-  const BG = 3;   // _bgScanWindowMax (fondo)
-  const USER = 4; // _scanWindowMax (usuario)
-
-  // El tope manda: lleno cuando count >= max.
-  r.fondo_lleno_en_3 = _scanWindowFullAt(3, BG) === true && _scanWindowFullAt(2, BG) === false;
-  r.usuario_lleno_en_4 = _scanWindowFullAt(4, USER) === true && _scanWindowFullAt(3, USER) === false;
-
-  // CUPO RESERVADO: en el punto donde el fondo ya cedió (count=3), el usuario todavía puede arrancar.
-  r.hueco_reservado = _scanWindowFullAt(3, BG) === true && _scanWindowFullAt(3, USER) === false;
-
-  // Nunca se pasa del límite real de Android (5): ni el usuario arranca con la ventana llena de verdad.
-  r.usuario_no_pasa_limite = _scanWindowFullAt(4, USER) === true && _scanWindowFullAt(5, USER) === true;
-
-  // bg < user ⇒ el fondo cede antes; para todo count, si el usuario está lleno el fondo también (nunca al revés).
-  let invariante = true;
-  for (let c = 0; c <= 8; c++) {
-    if (_scanWindowFullAt(c, USER) && !_scanWindowFullAt(c, BG)) invariante = false; // usuario lleno pero fondo no: imposible
+function correr(modo, seed) {
+  const r = rnd(seed), hub = new ScanHub(r);
+  const and = { starts: [], ignorados: 0, max30: 0, max30SinUsuario: 0, escaneando: false };
+  let wake = 0, peticiones = 0, usuarioTarde = 0, esperaMax = 0;
+  const esperan = new Map(); // quién → desde cuándo espera
+  const en30 = (now) => and.starts.filter((t) => now - t.t < VENTANA);
+  const arranca = (now, usuario) => {
+    const w = en30(now);
+    if (w.length >= 5) and.ignorados++; // Android: al 6.º no da resultados (sin avisar)
+    and.starts.push({ t: now, u: usuario });
+    const w2 = en30(now); and.max30 = Math.max(and.max30, w2.length);
+    if (!w2.some((x) => x.u)) and.max30SinUsuario = Math.max(and.max30SinUsuario, w2.length);
+  };
+  const aplica = (acts, now) => {
+    let w = 0;
+    for (const a of acts) {
+      if (a.t === 'start') { and.escaneando = true; arranca(now, hub.plan.req.USUARIO.pide || hub.dentro('USUARIO') || hub.foto(now).ultimoQuien === 'USUARIO'); aplica(hub.started(now), now); return; }
+      if (a.t === 'stop') and.escaneando = false;
+      if (a.t === 'wake') w = a.at;
+    }
+    wake = w;
+  };
+  // «antes»: cada parte por su cuenta (la app con su ventana de 4/30 s que solo cuenta los suyos; el nativo, sin mirar)
+  const viejo = { app: [], hasta: {} };
+  for (let now = 1000; now < 3600000; now += 250) {
+    if (modo === 'nuevo') { while (wake > 0 && wake <= now) { const t = wake; aplica(hub.tick(t), t); } }
+    if (r() < 0.02) { // una petición cada ~12 s de media, de quien sea
+      const quien = WHO[Math.floor(r() * WHO.length)];
+      peticiones++;
+      if (modo === 'nuevo') {
+        const q = hub.who(quien);
+        aplica(hub.request(q, 0, now, false, r() < 0.1), now);
+        if (q === 'USUARIO' && !hub.dentro('USUARIO') && hub.foto(now).en30 < 5 && !hub.foto(now).bloqueado) usuarioTarde++;
+        if (!hub.dentro(q) && !esperan.has(q)) esperan.set(q, now);
+      } else {
+        const app = quien === 'calendario' || quien === 'presencia' || quien === 'puente' || quien === 'usuario';
+        if (app) { viejo.app = viejo.app.filter((t) => now - t < VENTANA); if (viejo.app.length >= (quien === 'usuario' ? 4 : 3)) continue; viejo.app.push(now); }
+        if ((viejo.hasta[quien] || 0) > now) continue; // la misma parte no arranca otro con el suyo en marcha
+        viejo.hasta[quien] = now + 5000;
+        arranca(now, quien === 'usuario');
+      }
+    }
+    if (modo === 'nuevo') {
+      for (const [q, t0] of Array.from(esperan)) if (hub.dentro(q) || !(hub.plan.req[q].pide)) { esperaMax = Math.max(esperaMax, now - t0); esperan.delete(q); }
+      if (r() < 0.001) aplica(hub.failed([2, 3, 5, 6][Math.floor(r() * 4)], now), now); // un fallo de Android de vez en cuando
+    }
   }
-  r.fondo_cede_antes = invariante === true;
+  return { peticiones, arranques: and.starts.length, ignorados: and.ignorados, max30: and.max30, max30SinUsuario: and.max30SinUsuario, usuarioTarde, esperaMaxS: Math.round(esperaMax / 1000) };
+}
 
-  // Monótona y robusta ante basura (cuenta/tope ausentes ⇒ 0, no llena salvo max=0).
-  r.monotona = _scanWindowFullAt(2, 3) === false && _scanWindowFullAt(3, 3) === true;
-  r.sin_dato = _scanWindowFullAt(undefined, 3) === false && _scanWindowFullAt(null, 4) === false;
-
-  const ok = Object.keys(r).filter((k) => k !== 'prueba' && k !== 'resultado').every((k) => r[k] === true);
-  r.resultado = ok ? 'OK' : 'FALLO';
-  console.log('SCANCUPO ' + JSON.stringify(r));
-  process.exit(ok ? 0 : 1);
-})().catch((e) => { console.log('SCANCUPO {"resultado":"FALLO","error":"' + String(e && e.message) + '"}'); process.exit(1); });
+const R = { prueba: 'scancupo' };
+const n = correr('nuevo', 20261206), v = correr('viejo', 20261206);
+R.nuevo = n; R.antes = v;
+R.U1_nunca_un_sexto = n.ignorados === 0 && n.max30 <= 5;
+R.U1_fondo_max_4 = n.max30SinUsuario <= 4;
+R.U2_usuario_al_momento = n.usuarioTarde === 0;
+R.U3_espera_max_s = n.esperaMaxS;
+R.U3_nadie_olvidado = n.esperaMaxS <= 31 + 12 + 6; // cupo (31 s) + el mayor reintento tras un fallo (12 s) + lo que dura uno en marcha
+R.U4_comparte = n.arranques < n.peticiones * 0.8;
+R.contraprueba_antes_ignora = v.ignorados > 0;
+R.resultado = R.U1_nunca_un_sexto && R.U1_fondo_max_4 && R.U2_usuario_al_momento && R.U3_nadie_olvidado && R.U4_comparte && R.contraprueba_antes_ignora ? 'OK' : 'FALLO';
+console.log('SCANCUPO ' + JSON.stringify(R));
+process.exit(R.resultado === 'OK' ? 0 : 1);

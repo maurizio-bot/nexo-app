@@ -19,9 +19,10 @@ const { importSrc } = require('./srcmod');
   r.cortes = /cortes nuestros de enlaces listos: 3 \(medio muerto 2, tope 1\)/.test(t);
   r.repetido = /enlace repetido: 12 s \(bob 12 s\)/.test(t);
   r.congelados = /congelados ahora: eva ×2/.test(t);
-  // M1c: los escaneos de todo el proceso (ScanHub) salen en una línea; sin escaneos ni negados, no
-  const t2 = linkStatsLines({ scan: { en30: 2, max30: 4, porHora: 37, negados: 3, ultimoNo: 'oculto: cupo 4/30 s', porQuien: { 'app:auto': 30, oculto: 7 }, bloqueo: '' } }).join('\n');
-  r.escaneos = /escaneos \(todo el proceso\): 2 en 30 s, máx 4 · 37 en la última hora \(app:auto 30, oculto 7\) · no arrancados por el cupo de Android 3 \(último: oculto: cupo 4\/30 s\)/.test(t2);
+  // M1c: los escaneos de todo el proceso (ScanHub) salen en una línea; sin escaneos ni esperas, no. Paso B: las peticiones que esperaron su
+  // turno (las arranca el plan después), quién pide ahora y si hay transferencia
+  const t2 = linkStatsLines({ scan: { en30: 2, max30: 4, porHora: 37, negados: 3, ultimoNo: 'bandeja: cupo 4/30 s', porQuien: { calendario: 30, bandeja: 7 }, bloqueo: '', piden: 'CALENDARIO,BANDEJA', xfer: true } }).join('\n');
+  r.escaneos = /escaneos \(todo el proceso\): 2 en 30 s, máx 4 · 37 en la última hora \(calendario 30, bandeja 7\) · esperaron su turno 3 \(último: bandeja: cupo 4\/30 s\) · piden ahora: calendario,bandeja · con transferencia/.test(t2);
   r.escaneos_vacio = linkStatsLines({ scan: { en30: 0, max30: 0, porHora: 0, negados: 0 } }).length === 0;
   if (!r.escaneos) r.texto2 = t2;
   r.resultado = r.escaneos && r.escaneos_vacio && r.vacio_sin_lineas && r.desde && r.hasta_listo && r.reconexiones && r.cortes && r.repetido && r.congelados ? 'OK' : 'FALLO';

@@ -228,8 +228,10 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                 seen[nx] = mac to System.currentTimeMillis(); scanned[mac] = dev
             }
         }
-        override fun onScanFailed(errorCode: Int) { ScanHub.shared.failed(errorCode, System.currentTimeMillis()) } // M1c
+        override fun onScanFailed(errorCode: Int) { } // M1c paso B: la recuperación la lleva el plan (ScanRunner)
     }
+    /** M1c paso B: lo que ve el único escáner del proceso (lo pida quien lo pida) llega aquí también. */
+    private val scanSink = object : ScanRunner.Sink { override fun result(callbackType: Int, r: ScanResult) { scanCb.onScanResult(callbackType, r) } }
 
     private fun canScan(): Boolean = try {
         val p = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) android.Manifest.permission.BLUETOOTH_SCAN else android.Manifest.permission.ACCESS_FINE_LOCATION
@@ -237,9 +239,10 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
     } catch (e: Throwable) { false }
 
     private fun stopScan() {
-        val sc = scanner ?: return
+        val had = scanner != null
         scanner = null; scanUntil = 0L
-        try { sc.stopScan(scanCb) } catch (e: Throwable) { }
+        ScanRunner.unlisten("sinapp")
+        if (had) try { ScanRunner.cancel(ScanPlan.Who.BANDEJA) } catch (e: Throwable) { }
     }
 
     // Para quien tiene algo pendiente y ningún enlace listo: conectar con quien ya se vio y, cuando toca, otro escaneo corto y filtrado
@@ -270,18 +273,18 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         OutboxWake.set(ctx, outDial.wakeInMs(if (pedir.isEmpty()) want else pedir, urgent)) // con el teléfono dormido del todo el repaso no corre solo: que lo despierte la alarma
         if (!scanNow || !canScan()) return
         try {
+            // M1c paso B (06-12): ya no arranca su propio escaneo: lo PIDE al único escáner del proceso (entra en el que haya en marcha o lo
+            // arranca el plan a su hora, dentro del cupo de Android de todo el proceso) y escucha sus resultados
             val sc = adapter.bluetoothLeScanner ?: return
-            val filters = listOf(ScanFilter.Builder().setManufacturerData(NexoBlePlugin.MANUFACTURER_ID,
-                byteArrayOf(NexoBlePlugin.NEXO_MAGIC_HIGH, NexoBlePlugin.NEXO_MAGIC_LOW), byteArrayOf(0xFF.toByte(), 0xFF.toByte())).build())
-            if (!ScanHub.shared.tryStart("sinapp", false, now)) return // M1c: el cupo de Android es de todo el proceso
-            sc.startScan(filters, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scanCb)
+            ScanRunner.listen("sinapp", scanSink)
+            ScanRunner.request(ctx, ScanPlan.Who.BANDEJA, OutboxDial.SCAN_MS)
             scanner = sc
             scanUntil = now + OutboxDial.SCAN_MS
             OutboxWake.busy(ctx)
             handler.postDelayed({
-                stopScan()
+                scanner = null; scanUntil = 0L
                 if (!stopped) try { dialStep() } catch (e: Throwable) { } // lo que se vio en este escaneo: a conectar
-            }, OutboxDial.SCAN_MS)
+            }, OutboxDial.SCAN_MS + 200)
         } catch (e: Throwable) { nlog(ctx, "WARN", "Bandeja de salida: no se pudo buscar por Bluetooth (${e.javaClass.simpleName})") }
     }
 
@@ -387,8 +390,8 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
             override fun onReceive(c: Context, intent: Intent) {
                 if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED || stopped) return
                 when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
-                    BluetoothAdapter.STATE_OFF -> { closeServer(); stopScan(); try { links.closeAll("el Bluetooth se apagó") } catch (e: Throwable) { } }
-                    BluetoothAdapter.STATE_ON -> { ScanHub.shared.btOn(System.currentTimeMillis()); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
+                    BluetoothAdapter.STATE_OFF -> { closeServer(); stopScan(); ScanRunner.btOff(); try { links.closeAll("el Bluetooth se apagó") } catch (e: Throwable) { } }
+                    BluetoothAdapter.STATE_ON -> { ScanRunner.btOn(); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
                 }
             }
         }

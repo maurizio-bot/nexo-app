@@ -61,21 +61,20 @@ function _scanTick() {
   var now = Date.now();
   if (_sc.mine && now - _sc.at < FIND_RESCAN_MS) { if (!bi.isScanning) bi.isScanning = true; return; } // el mío sigue (aunque otro temporizador lo diera por parado)
   if (now - _sc.tryAt < 5000) return;
-  if (now < (bi._scanBlockedUntil || 0) || (bi._scanWindowFull && bi._scanWindowFull())) return; // límite de Android: espera su hueco
   _sc.tryAt = now;
-  var start = function() {
-    if (!_sc.want) return;
-    if (bi._noteScanStart) bi._noteScanStart();
-    _safeNativeCall(bi.nativePlugin, 'startScan', { filtered: true, durationMs: FIND_SCAN_MS, who: 'usuario' }).then(function(r) {
-      if (r && r.started === false) { bi._scanBlockedUntil = Date.now() + Math.max(500, Math.min(31000, Number(r.retryInMs) || 31000)); _sc.tryAt = 0; return; } // M1c: cupo de todo el proceso
-      if (!_sc.want) { _safeNativeCall(bi.nativePlugin, 'stopScan', {}).catch(function() {}); return; }
-      _sc.mine = true; _sc.at = Date.now();
-      bi.isScanning = true; bi._autoScanActive = false;
-      if (typeof bi.updateScanButton === 'function') bi.updateScanButton();
-    }).catch(function(e) { console.warn('[FIND] No se pudo buscar por Bluetooth: ' + (e && e.message)); });
-  };
-  if (bi.isScanning && _hasNativeMethod(bi.nativePlugin, 'stopScan')) _safeNativeCall(bi.nativePlugin, 'stopScan', {}).then(start, start);
-  else start();
+  // M1c paso B (06-12): se PIDE al único escáner del proceso (who 'usuario', con su duración larga). Si hay uno en marcha entra en él y
+  // lo alarga (no se para y se rearranca: antes cada relanzamiento gastaba un arranque del cupo de Android); si no cabe aún, el nativo lo
+  // arranca solo en cuanto quepa. Ya no se mira aquí la ventana de 5/30 s: la cuenta el nativo, de todo el proceso.
+  var start = function() { return _safeNativeCall(bi.nativePlugin, 'startScan', { filtered: true, durationMs: FIND_SCAN_MS, who: 'usuario' }); };
+  // el mío lleva ya un minuto: se relanza (Android degrada un escaneo largo), como antes; el plan lo cuenta en el cupo como cualquiera
+  var go = _sc.mine && _hasNativeMethod(bi.nativePlugin, 'stopScan') ? _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }).then(start, start) : start();
+  go.then(function(r) {
+    if (!_sc.want) { _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }).catch(function() {}); return; }
+    if (r && r.started === false) { _sc.tryAt = now + Math.max(0, Math.min(25000, Number(r.retryInMs) || 0)); return; } // ya está pedido: el nativo lo arranca
+    _sc.mine = true; _sc.at = Date.now();
+    bi.isScanning = true; bi._autoScanActive = false;
+    if (typeof bi.updateScanButton === 'function') bi.updateScanButton();
+  }).catch(function(e) { console.warn('[FIND] No se pudo buscar por Bluetooth: ' + (e && e.message)); });
 }
 // el nativo paró el escaneo por su cuenta (se acabó su tiempo): el siguiente repaso lo relanza
 if (typeof window !== 'undefined') window.NEXO_findScanStopped = function() { if (_sc.mine) { _sc.mine = false; _sc.tryAt = 0; } };
@@ -91,7 +90,7 @@ export function scanRelease() {
   var bi = _bi(), was = _sc.mine;
   _sc.mine = false; _sc.at = 0;
   if (!was || !bi || !bi.nativePlugin) return;
-  if (_hasNativeMethod(bi.nativePlugin, 'stopScan')) _safeNativeCall(bi.nativePlugin, 'stopScan', {}).catch(function() {});
+  if (_hasNativeMethod(bi.nativePlugin, 'stopScan')) _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }).catch(function() {});
   bi.isScanning = false;
   if (typeof bi.updateScanButton === 'function') bi.updateScanButton();
 }

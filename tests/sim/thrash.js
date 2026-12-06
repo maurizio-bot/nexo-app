@@ -2,7 +2,8 @@
 // enlace al fallar SOLO 2 pings aunque el otro seguía ahí («sin respuesta a 2 pings: desconectado para reconectar»),
 // y cada corte, con varios contactos y teléfonos sueltos alrededor, disparaba escaneos que saturaban la radio = «scan
 // lento». Esta prueba comprueba los DOS arreglos de forma determinista (sin azar):
-//   1) Throttle del auto-escaneo: un auto-escaneo recién hecho NO se repite antes de _autoScanMinMs; pasado el tiempo, sí.
+//   1) Tormenta de escaneos (M1c paso B: el único escáner): una ráfaga de pedidos automáticos = un solo arranque; acabado, otro sí; el
+//      del usuario entra al momento.
 //   2) Vigilante tolerante: hacen falta 4 pings fallidos seguidos (no 2) para cortar un enlace que sigue «arriba».
 // (La tormenta de escaneos real necesita varios teléfonos y una radio de verdad; aquí se validan los mecanismos.)
 // Uso: node thrash.js <dir_build>
@@ -61,23 +62,24 @@ async function openChatWith(p, name) {
 
   // ---- 1) Throttle del auto-escaneo (determinista) ----
   if (biA.isScanning && typeof biA.toggleScan === 'function') { await biA.toggleScan(); await sleep(300); }
-  // (a) auto-escaneo RECIÉN hecho → el siguiente se bloquea (no repite antes de _autoScanMinMs)
-  biA.isScanning = false; biA._lastAutoScanAt = Date.now();
-  const sBlock0 = scans(nA);
-  biA._autoScanForKnownContacts();
+  // M1c paso B (06-12): ya no hay freno de 8 s en la app; la tormenta la para el único escáner del proceso (ScanHub/ScanPlan, gemelo en el
+  // mock): un escaneo en marcha sirve a todos (no se rearranca) y nunca más de 4 automáticos en 30 s.
+  // (a) ráfaga de 10 pedidos automáticos en 1 s (un enlace flojo que se corta y reconecta en bucle) → UN solo arranque de Android
+  const and0 = nA.stats.scans || 0;
+  for (let i = 0; i < 10; i++) { biA._autoScanForKnownContacts(); await sleep(100); }
   await sleep(150);
-  r.throttle_bloquea = scans(nA) === sBlock0; // no hubo escaneo nuevo
-  // (b) pasado el tiempo (simulado) → sí escanea
-  biA.isScanning = false; biA._lastAutoScanAt = Date.now() - 9000;
+  r.rafaga_arranques = (nA.stats.scans || 0) - and0;
+  r.throttle_bloquea = r.rafaga_arranques === 1;
+  // (b) acabado ese escaneo, otro pedido → sí escanea
+  await wait(() => !(nA.scanningUntil > Date.now()), 15);
   const sAllow0 = scans(nA);
   biA._autoScanForKnownContacts();
   await sleep(150);
   r.throttle_permite = scans(nA) === sAllow0 + 1; // un escaneo
-  // (c) el escaneo del USUARIO (toggleScan) NO pasa por el throttle (buscar a mano sigue inmediato)
-  if (biA.isScanning && typeof biA.toggleScan === 'function') { await biA.toggleScan(); await sleep(300); }
-  biA._lastAutoScanAt = Date.now(); // throttle activo
+  // (c) el escaneo del USUARIO entra al momento (si hay uno en marcha, dentro de él; si no, el suyo)
   const sUser0 = scans(nA);
-  if (!biA.isScanning && typeof biA.toggleScan === 'function') await biA.toggleScan();
+  biA.isScanning = false;
+  if (typeof biA._executeToggleScan === 'function') await biA._executeToggleScan();
   await sleep(300);
   r.usuario_no_throttle = scans(nA) === sUser0 + 1;
   if (biA.isScanning && typeof biA.toggleScan === 'function') { await biA.toggleScan(); await sleep(300); }

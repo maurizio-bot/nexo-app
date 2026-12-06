@@ -194,12 +194,8 @@ export function _vNx(deviceId) { return _lanNx(deviceId) || _netNx(deviceId); }
 // #dueño 08-11 (scan rápido): fuerza de señal (rssi) → nº de barritas (como el wifi), para ver de un vistazo quién está más
 // cerca SIN re-ordenar la lista. 4 = muy cerca, 1 = lejos; 0 si no hay dato. El nativo ya descarta por debajo de -95
 // (MIN_RSSI), así que el rango real es ~-95…-40. Pura y exportada: prueba rssibars.js.
-// Build 2959: cupo reservado del escaneo. El fondo (reconexión) se detiene en bgMax; el usuario puede hasta userMax.
-// Con bgMax < userMax siempre queda al menos un hueco de la ventana de Android (5/30 s) para el escaneo del usuario,
-// así «Agregar» nunca se difiere por culpa del bucle de fondo. true = esa fuente ya llenó su cupo y debe esperar.
-export function _scanWindowFullAt(count, max) {
-  return (count || 0) >= (max || 0);
-}
+// M1c paso B (06-12): aquí estaba `_scanWindowFullAt` (el cupo de 5/30 s que contaba solo la app, Build 2959). Ahora el cupo de TODO el
+// proceso lo lleva el único escáner nativo (ScanHub/ScanPlan; prueba scancupo.js contra el gemelo del simulador).
 
 // Fase 2 de Bluetooth, paso 3: aquí estaba el desempate de enlaces repetidos de la app (`_dupBleLinksToClose`, 2960/3027/3327). Los
 // repetidos los resuelve el nativo con UNA regla que los dos teléfonos calculan igual (LinkDial: se queda el que abrió el NEXO ID menor).

@@ -76,7 +76,7 @@ Negociar de verdad (pregunta y respuesta) solo cuando NO hay alternativa común 
 ## 7. Durante el escaneo y la conexión
 Secuencia objetivo: escanear → leer banderas del anuncio → decidir si conectar (si está lleno y no hay prisa, no) → conectar →
 época nueva: `kx` + `cq` ampliado → listo → luego solo diferencias (N1).
-Depende del hueco **M1c** (un solo escáner, `ScanPlan`, aún sin conectar) de `CALIDAD_CAMINOS.md`.
+Depende del hueco **M1c** (un solo escáner, `ScanPlan`) de `CALIDAD_CAMINOS.md`: **conectado 06-12** (`ScanRunner.kt`; todos piden, el plan decide).
 
 ## 8. Cómo se mide
 En `CALIDAD_CAMINOS.md`: casilla **M12 «se coordina con el otro»** en cada camino (comparte su `est`, respeta la regla común) y

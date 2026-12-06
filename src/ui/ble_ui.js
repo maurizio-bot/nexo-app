@@ -471,20 +471,42 @@ export const BLE_UI_METHODS = {
   _startUserScan() {
     var self = this;
     if (self.isDummyMode || !self.nativePlugin) return Promise.resolve();
-    if (self.isScanning) {
-      self._autoScanActive = false; // deja de ser un auto-escaneo cortable: ahora lo mira el usuario
-      self._userScanWanted = Date.now() + 20000;
-      try { self.updateScanButton(); } catch (e) {}
-      return Promise.resolve();
-    }
+    // M1c paso B: si ya hay un escaneo (p. ej. de fondo), el pedido del usuario entra en él y lo ALARGA a sus 15 s (el nativo no lo reinicia)
+    if (self.isScanning) return self._userScanRequest();
     return self._doToggleScan();
+  },
+
+  // M1c paso B (06-12): «Buscar» / «Agregar» PIDE al único escáner del proceso (who 'usuario': salta las esperas de los demás y tiene el
+  // 5.º hueco del cupo de Android; nunca un 6.º). Si no cabe aún, el nativo lo arranca SOLO en cuanto quepa (la app ya no reintenta).
+  _userScanRequest() {
+    var self = this;
+    if (!_hasNativeMethod(self.nativePlugin, 'startScan')) { self.isScanning = true; self.updateScanButton(); return Promise.resolve(); }
+    self._autoScanActive = false; // escaneo del usuario
+    self._userScanWanted = Date.now() + 20000;
+    // Build 2838: con filtro NEXO siempre (el controlador descarta el ruido de una multitud antes de llegar a la app)
+    return _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: 'usuario' }).then(function(r) {
+      if (r && r.started === false) {
+        if (!(Number(r.retryInMs) > 0)) { try { _showToast(t('scan_unsupported', 'Este teléfono no puede buscar por Bluetooth ahora mismo.'), 'warn'); } catch (e) {} return; }
+        var w = Number(r.retryInMs) || 0;
+        console.log('[BLEInterface] «Buscar» espera ' + Math.round(w / 1000) + ' s (' + (r.motivo || 'turno') + '): el nativo la arranca sola'); // i18n-ok: registro
+        try { _showToast('Buscando en un momento…', 'info'); } catch (e) {}
+        self._userScanWanted = Date.now() + w + 20000;
+        return;
+      }
+      self.isScanning = true;
+      self._autoScanActive = false;
+      self.updateScanButton();
+      // Ronda 2766: el nativo avisa al parar (onScanStopped); si no avisa (versión anterior), se da por parada igual
+      clearTimeout(self._userScanTimer);
+      self._userScanTimer = setTimeout(function() { if (self.isScanning && !self._autoScanActive) { self.isScanning = false; self.updateScanButton(); } }, 16000);
+    });
   },
 
   _executeToggleScan() {
     var self = this;
     if (self.isScanning) {
       if (_hasNativeMethod(self.nativePlugin, 'stopScan')) {
-        return _safeNativeCall(self.nativePlugin, 'stopScan', {}).then(function() {
+        return _safeNativeCall(self.nativePlugin, 'stopScan', { who: 'usuario' }).then(function() {
           self.isScanning = false;
           self.updateScanButton();
           self.updateStatus();
@@ -495,50 +517,11 @@ export const BLE_UI_METHODS = {
       self.updateStatus();
       return Promise.resolve();
     } else {
-      // Build 2838: compuerta global ANTES de arrancar — no pasar el límite de Android (5 startScan/30 s), que si no
-      // deja de dar resultados SIN avisar (Nordic #18). Si la ventana está llena o venimos de un throttle, se difiere
-      // (el usuario pidió buscar, así que no se descarta: arranca solo en cuanto se libere un hueco).
-      if (self._scanUnsupported) { try { _showToast(t('scan_unsupported', 'Este teléfono no puede buscar por Bluetooth ahora mismo.'), 'warn'); } catch (e) {} return Promise.resolve(); }
-      var waitMs = 0;
-      if (Date.now() < (self._scanBlockedUntil || 0)) waitMs = self._scanBlockedUntil - Date.now();
-      else if (self._scanWindowFull && self._scanWindowFull()) waitMs = self._scanWindowWaitMs ? self._scanWindowWaitMs() : 2000;
-      if (waitMs > 0) {
-        try { _showToast('Buscando en un momento…', 'info'); } catch (e) {}
-        self._userScanWanted = Date.now() + waitMs + 20000;
-        clearTimeout(self._userDeferTimer);
-        self._userDeferTimer = setTimeout(function() { if (!self.isScanning) self._executeToggleScan(); }, waitMs + 120);
-        return Promise.resolve();
-      }
       self.foundDevices.clear();
       self.renderContactsList();
       self.renderNewDeviceBar();
       self.renderOnlineStrip();
-      if (_hasNativeMethod(self.nativePlugin, 'startScan')) {
-        self._autoScanActive = false; // escaneo del usuario: no lo corta el temporizador automático
-        self._userScanWanted = Date.now() + 20000;
-        if (self._noteScanStart) self._noteScanStart();
-        // Build 2838: con filtro NEXO siempre (el controlador descarta el ruido de una multitud antes de llegar a la app)
-        return _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: 'usuario' }).then(function(r) {
-          // M1c: el nativo cuenta el cupo de Android de TODO el proceso; si no cabe, dice cuándo sí y se reintenta una vez entonces
-          if (r && r.started === false) {
-            var w = Math.max(500, Math.min(31000, Number(r.retryInMs) || 31000)); self._scanBlockedUntil = Date.now() + w;
-            console.log('[BLEInterface] «Buscar» espera ' + Math.round(w / 1000) + ' s: el cupo de escaneos de Android está lleno'); // i18n-ok: registro
-            self._userScanWanted = Date.now() + w + 20000;
-            clearTimeout(self._userDeferTimer); self._userDeferTimer = setTimeout(function() { if (!self.isScanning) self._executeToggleScan(); }, w + 120);
-            return;
-          }
-          self._scanFailBackoff = 0;
-          self.isScanning = true;
-          self._autoScanActive = false;
-          self.updateScanButton();
-          // Ronda 2766: el nativo para solo a los 15 s; si no avisa (versión anterior), se da por parada igual
-          clearTimeout(self._userScanTimer);
-          self._userScanTimer = setTimeout(function() { if (self.isScanning && !self._autoScanActive) { self.isScanning = false; self.updateScanButton(); } }, 16000);
-        });
-      }
-      self.isScanning = true;
-      self.updateScanButton();
-      return Promise.resolve();
+      return self._userScanRequest();
     }
   },
 
