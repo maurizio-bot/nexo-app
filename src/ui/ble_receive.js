@@ -164,9 +164,12 @@ export const BLE_RECEIVE_METHODS = {
       if (pl && pl.type === 'ccl' && _normId(pl.to) === _normId(self.localNexoId) && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(pl.from, pl.ccl); } catch (e) {} }
       if (pl && pl.type === 'ccl') return Promise.resolve(null);
     }
-    if (raw.indexOf('"type":"chat"') >= 0 && raw.indexOf('E1:') < 0 && raw.indexOf('E2:') < 0) {
+    // 06-12 (seguridad): «cifrado» = el TEXTO tiene la forma del cifrado (lo comprueba e2eAnyEncrypted y luego se descifra), no que el
+    // paquete lleve «E1:»/«E2:» en cualquier parte: un texto en claro con «E2:» dentro se saltaba esta comprobación (prueba e2efalso.js)
+    if (raw.indexOf('"type":"chat"') >= 0) {
       var pc = null;
       try { pc = JSON.parse(raw); } catch (e) {}
+      if (pc && pc.payload && typeof pc.payload.text === 'string' && e2eAnyEncrypted(pc.payload.text)) pc = null;
       var claimed = pc && pc.type === 'chat' && pc.payload ? _normId(pc.from || pc.payload.senderNexoId || '') : '';
       // 06-12 (group_sobre.js): salvo el de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda
       if (claimed && self._isKnownSender(claimed) && !(data.grpSobre && data.source === 'net')) {
@@ -251,7 +254,7 @@ export const BLE_RECEIVE_METHODS = {
         if (p.ss && v === 'ok') self._noteSealPeer(sender); // v6.11.1: lo dice dentro de un mensaje que descifra bien
         if (p.nt && v === 'ok') self._noteNetPeer(sender);  // v6.13.0: idem, internet por relés
         p.payload.text = r.text;
-        p.payload.e2e = true;
+        p.payload.e2e = true; // (para quien lo lea después; la marca que vale es out.e2eOk, que no viaja por el aire)
         // Auditoría 23-11 (G-F1): el mensaje es de quien lo cifró (la clave comprobada arriba es la de `sender`), no de quien diga
         // `payload.senderNexoId`: un contacto con su propia sesión ponía ahí el NEXO ID de OTRO y el mensaje se guardaba en el chat
         // de ese otro, a su nombre (y en grupos saltaba «solo admins escriben» y editaba/eliminaba lo ajeno). Se descarta.
@@ -263,6 +266,7 @@ export const BLE_RECEIVE_METHODS = {
         var out = Object.assign({}, data);
         out.e2eSenderKey = r.senderKey; // si el remitente aún no es contacto, se guarda al crearlo
         out.e2eProto = r.proto;
+        out.e2eOk = true; // 06-12 (seguridad): descifrado de verdad aquí. `payload.e2e` lo puede poner quien manda: no se mira
         out.content = out.data = JSON.stringify(p);
         // Clave distinta de la conocida: retenido (sin mostrar ni confirmar) hasta que el usuario decida
         if (v === 'hold') { self._quarantine(sender, function() { self._handlePayload(out); }, p.msgId); return null; }
@@ -425,7 +429,7 @@ export const BLE_RECEIVE_METHODS = {
         // Ronda 2768 (seguridad): un mensaje de un contacto que no llegó cifrado lo escribió otro (ver _prePayload): ni se
         // guarda, ni se muestra, ni cambia la dirección del contacto (antes la pasaba a la del intruso)
         // (06-12: o lo de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda: group_sobre.js)
-        if (!isControl && senderUUID && self._isKnownSender(senderUUID) && !(ctrl && ctrl.type === 'chat' && ctrl.payload && ctrl.payload.e2e === true) && !(data.grpSobre && data.source === 'net')) {
+        if (!isControl && senderUUID && self._isKnownSender(senderUUID) && data.e2eOk !== true && !(data.grpSobre && data.source === 'net')) {
           console.warn('[E2E] Mensaje sin cifrar atribuido a ' + _normId(senderUUID) + ': descartado');
           return;
         }
@@ -524,14 +528,14 @@ export const BLE_RECEIVE_METHODS = {
         var csig = !grp && !attachmentData ? parseCallSignal(msgContent) : null;
         // Ronda 2768: solo señales que llegaron cifradas de extremo a extremo (una sin cifrar la puede escribir cualquiera)
         if (csig) {
-          if (self.calls && senderUUID && ctrl && ctrl.payload && ctrl.payload.e2e === true) self._callSignal(senderUUID, csig, messageId);
+          if (self.calls && senderUUID && data.e2eOk === true) self._callSignal(senderUUID, csig, messageId);
           else console.warn('[CALL] Señal sin cifrar descartada (de ' + senderUUID + ')');
           return;
         }
         // #128: señal de llamada de GRUPO (como la 1-a-1: solo si llegó cifrada E2E; ni se guarda ni se muestra)
         var gsig = !grp && !attachmentData ? parseGroupCallSignal(msgContent) : null;
         if (gsig) {
-          if (self.gcall && senderUUID && ctrl && ctrl.payload && ctrl.payload.e2e === true) self.gcall.onSignal(senderUUID, gsig);
+          if (self.gcall && senderUUID && data.e2eOk === true) self.gcall.onSignal(senderUUID, gsig);
           else console.warn('[GCALL] Señal sin cifrar descartada (de ' + senderUUID + ')');
           return;
         }
