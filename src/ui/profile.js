@@ -27,6 +27,7 @@ import { aparienciaCardHtml, aparienciaWire } from './apariencia.js'; // cola 33
 import { blockMenuLabel, openBlockSheet, blockedListHtml, paintBlockedList } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { blockedIds } from './bloqueo.js';
 import { welcomeGuide } from './welcome_guide.js';
+import { copiaAjustes } from './cuenta_inicio.js'; // Fénix fase 3 (06-12)
 import { nameGate, displayNameLocked } from './display_name.js'; // 05-12: sin nombre elegido, se pone aquí (una vez)
 import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
@@ -372,6 +373,8 @@ function _openSettings(fromProfile) {
     // Cuenta (Fénix + cambiar de teléfono)
     card('🔥', t('prof_fenix_title', 'Fénix (respaldo de tu cuenta)'), '<div id="nexo-fenix-status" class="nx-sub"></div>' +
       '<button id="nexo-fenix-recover" class="nx-btn">' + t('prof_fenix_recover', 'Recuperar mi cuenta (teléfono nuevo)') + '</button>') +
+    // Fénix fase 3 (06-12): copia de la cuenta con contraseña en el teléfono (cuenta_inicio.js)
+    card('💾', t('ci_aj_t', 'Copia de tu cuenta en el teléfono'), '<div id="nexo-copia-status" class="nx-sub"></div><button id="nexo-copia-btn" class="nx-btn">' + t('ci_oferta_si', 'Crear la copia') + '</button>') +
     // Ronda 2759: pasar la cuenta de un teléfono a otro (move_account.js)
     card('📲', t('prof_change_phone', 'Cambiar de teléfono'), '<div class="nx-sub">' + t('prof_change_phone_sub', 'Con los dos teléfonos en el mismo Wi-Fi: en el nuevo, «Traer mi cuenta»; en este, «Pasar mi cuenta» y lee su código. Pasa todo (contactos, chats, fotos, grupos) y este queda vacío.') + '</div>' +
       '<button id="nexo-move-send" class="nx-btn">' + t('prof_move_send', 'Pasar mi cuenta a un teléfono nuevo') + '</button>' +
@@ -492,6 +495,7 @@ function _openSettings(fromProfile) {
     _renderFenixStatus();
   };
   try { aboutBind(sheet); } catch (eAb) {}
+  try { copiaAjustes(sheet); } catch (eCo) {}
   { var wB = sheet.querySelector('#nexo-show-welcome'); if (wB) wB.onclick = function() { sheet.remove(); welcomeGuide({ force: true }); }; }
   var dcB = sheet.querySelector('#nexo-diag-copy');
   if (dcB) dcB.onclick = function() {

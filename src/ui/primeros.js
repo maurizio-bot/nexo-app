@@ -22,6 +22,8 @@ import { displayNameLocked, conNombre } from './display_name.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { pistasChat } from './pistas.js';
 import { guiaEmpieza, guiaAbrir, guiaAviso } from './guia_chat.js'; // dueño 05-12: la guía interactiva (chat «Nexbeat» fijo arriba)
+import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
+import { copiaNativa } from '../fenix/copia_cuenta.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los avisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
@@ -111,14 +113,23 @@ export function portada() {
      ['🙅', t('pri_p3', 'Sin número de teléfono.')]].forEach(function(p) { var li = _el('li'); li.append(_el('span', '', p[0]), _el('span', '', p[1])); ul.appendChild(li); });
     box.appendChild(ul);
     box.appendChild(_el('div', 'pp', t('pri_perm', 'Para hablar aunque no haya internet, Nexbeat usa el Bluetooth. Android te va a preguntar por «Dispositivos cercanos»: toca «Permitir».')));
-    var go = _el('button', 'nx-pri-btn', t('pri_empezar', 'Empezar')); go.id = 'nx-portada-ok';
+    // Fénix fase 3 (06-12): «Crear cuenta» (el botón de siempre) y «Ya tengo cuenta» (cuenta_inicio.js). Con un Kotlin sin la copia
+    // de la cuenta solo sale «Empezar», como antes.
+    var nat = copiaNativa();
+    var go = _el('button', 'nx-pri-btn', (nat.saf || nat.bs) ? t('ci_crear', 'Crear cuenta') : t('pri_empezar', 'Empezar')); go.id = 'nx-portada-ok';
     box.appendChild(go);
-    go.onclick = function() {
-      _set(K_PORTADA, '1'); _set(K_FIRST, '1'); _set(WELCOME_DONE, '1'); _set(K_BIEN, String(Date.now())); guiaEmpieza();
-      console.log('[PRIMEROS] Portada vista: ahora el permiso del Bluetooth');
+    var fin = function(modo) {
+      _set(K_PORTADA, '1'); _set(WELCOME_DONE, '1');
+      // una cuenta recuperada (o que se está recuperando con Fénix) no es «la primera vez»: ni guía ni bienvenida
+      if (modo === 'nueva') { _set(K_FIRST, '1'); _set(K_BIEN, String(Date.now())); guiaEmpieza(); }
+      console.log('[PRIMEROS] Portada vista (' + modo + '): ahora el permiso del Bluetooth');
+      // La cuenta recuperada ya está escrita, pero la identidad y el protocolo 2 se cargan al abrir la app (main.js, antes de la
+      // portada) con una llave nueva: se reinicia para arrancar con las suyas (como Fénix)
+      if (modo === 'recuperada') { try { window.location.reload(); } catch (e) {} return; }
       if (ov.parentNode) ov.parentNode.removeChild(ov);
       resolve();
     };
+    cuentaPortada(box, go, fin);
     document.body.appendChild(ov);
   });
 }

@@ -2203,6 +2203,7 @@ class NativePhone {
       setSecureScreen: wrap('setSecureScreen', (c, a) => { self.secureScreen = a.on === true; c.resolve({ on: self.secureScreen }); }),
       startListeningMessages: wrap('startListeningMessages', (c) => c.resolve({ listening: true })),
     };
+    Object.assign(api, require('./mock_copia').copiaApi(self, wrap)); // Fénix fase 3 (06-12): copia de la cuenta (PluginCopia.kt), solo con opts.telefono
     delete api._kViejoHasta;
     // Paso 3: en el Kotlin nuevo la app no conecta ni corta (esos métodos no existen); en el de antes no hay entrada de deseos
     if (!self.kViejo) { delete api.connectToDevice; delete api.disconnectDevice; delete api.forceReconnect; delete api.reconnectDevice; }
