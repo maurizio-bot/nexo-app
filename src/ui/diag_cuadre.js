@@ -109,7 +109,7 @@ export function cuadreMarkFile(id) {
 export function cuadreRx(nx, via, dup, isFile) {
   if (!_isNx(nx)) return;
   var r = _row(nx);
-  if (dup) r.dup++;
+  if (dup) { r.dup++; var dvk = via || '?'; r.dv = r.dv || {}; r.dv[dvk] = (r.dv[dvk] || 0) + 1; } // 06-12: por qué camino llegó el repetido
   else { if (isFile) r.rf++; else r.rt++; var v = via || '?'; r.vi[v] = (r.vi[v] || 0) + 1; }
   _save();
 }
@@ -151,7 +151,9 @@ export function cuadreLines(name) {
     if (p.n) { var om = Math.round((now - p.old) / 60000), w = om * 60000 >= OLD_MS; if (w) bad = true; x.push('pendientes ' + p.n + ' (el más viejo ' + (om >= 120 ? Math.round(om / 60) + ' h' : om + ' min') + ')' + (w ? ' ⚠' : '')); } // i18n-ok: texto del diagnóstico
     if (p.f) { bad = true; x.push('FALLIDOS ' + p.f + ' ⚠'); }
     x.push('llegaron ' + rx + (r.rf ? ' (' + r.rf + ' archivo' + (r.rf > 1 ? 's' : '') + ')' : ''));
-    if (r.dup) x.push('repetidos descartados ' + r.dup);
+    // 06-12 (diag. manual S24 3226 19:05: «repetidos descartados 16» de un contacto sin decir más): por qué camino llegaron. Todos por el
+    // mismo camino = el otro los REENVÍA (no le llegan mis ✓✓); por caminos distintos = el mismo mensaje por dos caminos (normal)
+    if (r.dup) x.push('repetidos descartados ' + r.dup + (r.dv ? ' (' + Object.keys(r.dv).map(function(k) { return (_VIA[k] || k) + ' ' + r.dv[k]; }).join(', ') + ')' : '')); // i18n-ok: texto del diagnóstico
     var v = _vias(r); if (v) x.push('por camino (salida/llegada): ' + v);
     var tvs = r.tv && Object.keys(r.tv).map(function(k) { var e = r.tv[k]; return (_VIA[k] || k) + ' ' + _s1(e[1] / e[0]) + ' s (máx ' + _s1(e[2]) + (e[3] ? ', >30 s ×' + e[3] : '') + ')'; }); // i18n-ok
     if (tvs && tvs.length) x.push('texto hasta ✓✓ (media): ' + tvs.join(', ')); // i18n-ok: texto del diagnóstico

@@ -29,13 +29,31 @@ const logs = [];
   const ack = win.bleInterface.ackSystem, NX = 'nx1e50c95d', DEV = 'net:' + NX;
   const asked = [];
   ack.sendSessionSync = (d, nx) => asked.push(d + '|' + nx);
+  const realSigned = ack._srSigned;
   ack._srSigned = () => Promise.resolve(false); // la respuesta llegó vencida (su número ya no vale) o sin firma
   const sr = () => ack._handleSessionSyncResponse(DEV, { v: 2, t: 'sr', fr: NX, l: 0, n: '0123456789abcdef', a: 'x' });
   sr(); sr(); sr(); await sleep(400);
   r.repedidas = asked.length;
   r.a_quien = asked[0] || null;
+  // 06-12 (diag. manual S24 3226 19:05: «sin firma válida o vencida» para 3 contactos al volver, con la sincronía hecha 40 ms después):
+  // el registro dice POR QUÉ, y una respuesta REPETIDA (número ya usado con una buena) no vuelve a pedir: la sincronía ya se hizo
+  ack._srSigned = realSigned;
+  const realContactOf = ack._contactOf;
+  ack._contactOf = (d, nx) => ({ nexoId: nx, proto: 2, publicKey: '02' + 'ab'.repeat(32) });
+  const NX2 = 'nx1e50aaaa', NX3 = 'nx1e50bbbb', NX4 = 'nx1e50cccc';
+  ack._ssUsedNote(NX2, 'aaaaaaaaaaaaaaaa');
+  const n0 = asked.length;
+  ack._handleSessionSyncResponse('net:' + NX2, { v: 2, t: 'sr', fr: NX2, l: 0, n: 'aaaaaaaaaaaaaaaa', a: 'x' }); await sleep(300);
+  r.repetida_no_repide = asked.length === n0 && logs.some((l) => /sincronía de nx1e50aaaa repetida/.test(l));
+  ack._handleSessionSyncResponse('net:' + NX3, { v: 2, t: 'sr', fr: NX3, l: 0, n: 'bbbbbbbbbbbbbbbb', a: 'x' }); await sleep(300);
+  r.vencida_repide_con_motivo = asked.length === n0 + 1 && logs.some((l) => /sincronía de nx1e50bbbb sin firma válida o vencida \(vencida o desconocida\)/.test(l));
+  // seguridad: una respuesta MAL firmada a un pedido pendiente no marca ese número como usado (si no, la buena quedaría «repetida»)
+  ack._ssNonces = ack._ssNonces || new Map(); ack._ssNonces.set(NX4, [{ n: 'cccccccccccccccc', at: Date.now() }]);
+  const okBad = await ack._srSigned('net:' + NX4, NX4, { n: 'cccccccccccccccc', l: 0, a: 'falsa' });
+  r.mal_firmada_no_marca = okBad === false && !((ack._ssUsed && ack._ssUsed.get(NX4)) || []).includes('cccccccccccccccc');
+  ack._contactOf = realContactOf;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.repedidas === 1 && r.a_quien === DEV + '|' + NX && !r.errores.length;
+  const ok = r.repedidas === 1 && r.a_quien === DEV + '|' + NX && r.repetida_no_repide && r.vencida_repide_con_motivo && r.mal_firmada_no_marca && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SRVENCIDA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

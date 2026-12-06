@@ -246,6 +246,8 @@ export class NetLink {
       // 05-12 (diag. automático 3226 16:33: 5 contactos «ya no está en línea» a la vez con la app DETRÁS, «en línea» 1 s después de
       // volver, y un «net→ninguno→net» falso): con la app oculta tampoco se da a nadie por caído; al volver, el margen de arriba decide
       if (!up && p.up && self.online() && typeof document !== 'undefined' && document.visibilityState === 'hidden') up = true;
+      // 06-12: se perdieron TODOS los relés hace menos del margen (cambio de red: vuelven en ~1 s): nadie se da por caído aún (_peersDownSoon)
+      if (!up && p.up && !p.torUp && typeof self.reconnecting === 'function' && self.reconnecting()) up = true;
       // Pasó a Wi-Fi estando en línea: lo que esperaba (archivos) puede salir ya
       if (up && p.up && p.wifi && !p.wifiWas && self.wifi && self.ble && typeof self.ble._netUp === 'function') self.ble._netUp(nx);
       p.wifiWas = !!p.wifi;

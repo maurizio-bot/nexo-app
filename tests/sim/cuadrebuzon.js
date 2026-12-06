@@ -61,6 +61,11 @@ const { importSrc } = require('./srcmod');
   t += 20 * 60000;
   L = C.cuadreFileLines().join('\n');
   r.grupo_atasco_real_sigue = /aaaaaaaa → .*A MEDIAS ⚠ 95 %/.test(L) && !/texto001/.test(L);
+  // 06-12 (diag. manual S24 3226: «repetidos descartados 16» sin más): el cuadre dice por qué camino llegaron los repetidos
+  C.cuadreRx('nxdddddddd', 'internet', false, false);
+  C.cuadreRx('nxdddddddd', 'internet', true, false); C.cuadreRx('nxdddddddd', 'internet', true, false); C.cuadreRx('nxdddddddd', 'bluetooth', true, false);
+  const LC = C.cuadreLines().lines.join('\n');
+  r.repetidos_por_camino = /nxdddddddd: .*repetidos descartados 3 \(internet 2, BT 1\)/.test(LC);
   Date.now = realNow;
   r.resultado = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CUADREBUZON ' + JSON.stringify(r));
