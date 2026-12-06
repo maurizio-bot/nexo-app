@@ -352,6 +352,18 @@ export function _renderMessage(msg, skipSave) {
     if (attachment) {
       if (attachment.meta && attachment.meta.once) {
         _renderOnceBubble(contentDiv, msg, attachment, isOwn);
+      } else if (attachment.type === 'video' && attachment.meta && (attachment.meta.gifv || /;\s*gifv/i.test(String(attachment.meta.mime || ''))) && typeof attachment.payload === 'string' && attachment.payload.length > 100) {
+        // M3 (paquete multimedia): el GIF del teclado hecho vídeo se ve como un GIF: en bucle, mudo, sin controles ni miniatura. La marca va
+        // en el tipo («video/webm;gifv»): los trozos por Bluetooth solo llevan algunos campos de meta y el tipo es uno de ellos
+        var gv = document.createElement('video');
+        gv.className = 'gifv';
+        gv.muted = true; gv.defaultMuted = true; gv.loop = true; gv.autoplay = true; gv.playsInline = true;
+        gv.setAttribute('muted', ''); gv.setAttribute('playsinline', ''); gv.setAttribute('loop', ''); gv.setAttribute('autoplay', '');
+        gv.style.cssText = 'max-width:220px;max-height:280px;display:block;border-radius:8px;';
+        var gvMime = (attachment.meta.mime && String(attachment.meta.mime).indexOf('video/') === 0) ? String(attachment.meta.mime).split(';')[0] : 'video/' + (attachment.meta.format || 'webm');
+        try { var gvUrl = URL.createObjectURL(_b64ToBlob(attachment.payload, gvMime)); _objectURLRegistry.push(gvUrl); gv.src = gvUrl; } catch (gvErr) { console.warn('[VIDEO] GIF hecho vídeo: ' + (gvErr && gvErr.message)); }
+        try { var gvP = gv.play(); if (gvP && gvP.catch) gvP.catch(function() {}); } catch (e) {}
+        contentDiv.appendChild(gv);
       } else if (attachment.type === 'image') {
         var img = document.createElement('img');
         var _thumbOnly = !!(attachment.meta && attachment.meta.thumbOnly && attachment.meta.fullRef);

@@ -8,6 +8,7 @@ import { _sendAttachment } from './send.js';
 import { _getCurrentContactId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
+import { gifvCanSend, gifToVideo } from './gif_video.js'; // M3 (paquete multimedia): GIF → vídeo en bucle
 
 var KB_MAX_B64 = Math.ceil(10 * 1024 * 1024 * 4 / 3) + 4; // 10 MB reales como mucho
 var KB_RE = /^data:image\/(gif|png|jpeg|jpg|webp);base64,([A-Za-z0-9+/]+=*)$/;
@@ -22,6 +23,17 @@ export function keyboardImageReceived(mime, dataUrl) {
   var fmt = m[1] === 'jpg' ? 'jpeg' : m[1];
   var size = Math.floor(b64.length * 3 / 4);
   console.log('[ATTACH] ' + (fmt === 'gif' ? 'GIF' : 'Imagen') + ' del teclado (' + Math.round(size / 1024) + ' KB) → ' + cid); // i18n-ok
+  // M3 (paquete multimedia): un GIF animado a quien lo pinta como vídeo en bucle sale como vídeo (~10 veces menos); si no, o si falla, el GIF
+  if (fmt === 'gif' && gifvCanSend(cid)) {
+    return gifToVideo(b64).then(function(v) {
+      if (v.b64.length >= b64.length * 0.9) throw new Error('no ahorra (' + Math.round(v.b64.length * 3 / 4096) + ' KB)');
+      console.log('[ATTACH] GIF del teclado ' + Math.round(size / 1024) + ' KB → vídeo en bucle ' + Math.round(v.b64.length * 3 / 4096) + ' KB (' + v.w + 'x' + v.h + ', ' + v.frames + ' cuadros, ' + v.dur + ' s, hecho en ' + v.ms + ' ms)'); // i18n-ok
+      return _sendAttachment('video', v.b64, { format: v.format, mime: v.mime + ';gifv', size: v.b64.length, duration: v.dur, width: v.w, height: v.h, gifv: 1, kb: 1 }, { contactId: cid });
+    }).catch(function(e) {
+      console.log('[ATTACH] GIF del teclado va tal cual (' + (e && e.message) + ')'); // i18n-ok
+      return _sendAttachment('image', b64, { format: fmt, mime: 'image/' + fmt, size: size, kb: 1 }, { contactId: cid });
+    });
+  }
   return _sendAttachment('image', b64, { format: fmt, mime: 'image/' + fmt, size: size, kb: 1 });
 }
 

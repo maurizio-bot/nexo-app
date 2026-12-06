@@ -30,8 +30,9 @@ export function avifViewTest() {
 /** md para el saludo: 1 = esta app muestra AVIF (ya probado). */
 export function avifMd() {
   if (typeof window !== 'undefined' && window.NEXO_SIN_MD) return 0; // contraprueba: una build que no lo anuncia
-  if (typeof window !== 'undefined' && typeof window.NEXO_AVIF_VIEW === 'boolean') return window.NEXO_AVIF_VIEW ? 1 : 0;
-  return _view === true ? 1 : 0;
+  // bit 1 = muestra AVIF (probado); bit 2 = muestra el GIF hecho vídeo en bucle (M3, gif_video.js: lo pinta esta build)
+  var v = (typeof window !== 'undefined' && typeof window.NEXO_AVIF_VIEW === 'boolean') ? window.NEXO_AVIF_VIEW : _view === true;
+  return (v ? 1 : 0) | 2;
 }
 
 function _contact(nx) {
@@ -42,14 +43,16 @@ function _contact(nx) {
   return null;
 }
 /** ¿Todos los que recibirían en este chat (contacto o miembros del grupo) muestran AVIF? */
-export function avifPeersOk(cid) {
+export function avifPeersOk(cid) { return mdPeersOk(cid, 1); }
+/** ¿Todos los que recibirían en este chat anuncian ese bit de md? (1 = AVIF, 2 = GIF hecho vídeo) */
+export function mdPeersOk(cid, bit) {
   var bi = typeof window !== 'undefined' && window.bleInterface, gs = bi && bi.groups, ids = [cid];
   if (gs && typeof gs.isGroup === 'function' && gs.isGroup(cid)) {
     var g = gs.get(cid), me = typeof gs._me === 'function' ? gs._me() : _normId(bi.localNexoId);
     ids = ((g && g.members) || []).filter(function(m) { return m && _normId(m) !== _normId(me); });
   }
   if (!ids.length) return false;
-  return ids.every(function(m) { var c = _contact(m); return !!(c && (Number(c.md) & 1)); });
+  return ids.every(function(m) { var c = _contact(m); return !!(c && (Number(c.md) & bit)); });
 }
 function _plugin() { var bi = typeof window !== 'undefined' && window.bleInterface; var p = bi && bi.nativePlugin; return p && typeof p.encodeAvif === 'function' ? p : null; }
 /** ¿Se puede mandar AVIF a este chat ahora? */
