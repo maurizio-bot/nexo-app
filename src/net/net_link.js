@@ -49,10 +49,12 @@ import { netWake } from './net_wake.js';
 import { Republicar, huella } from '../core/ruta/republicar.js'; // fase 1 (contrato B.4.2): reintentar = el MISMO evento
 import { netPublish } from './net_publish.js';
 import { netOwn } from './net_own.js';
-import { netCal } from './net_cal.js'; // fase 1b: el calendario manda en lo que sale por internet
+import { netCal } from './net_cal.js';
+import { netPres, PRES_KIND, PRES_FRESH_MS, PRES_UP_MS } from './net_pres.js'; // 06-12: un aviso de presencia por persona (docs/PRESENCIA_RELES.md) // fase 1b: el calendario manda en lo que sale por internet
 
 var REFRESH_QUIET_MS = 30000, REFRESH_GAP_MS = 60000; // 3130: deslizar no vuelve a pedir a un relé que entrega en vivo, y 1 vez/min
-var HELLO_SAME_MS = 5000, HELLO_DORMANT_MS = 1800000, HELLO_SPREAD_MS = 1500; // 01-12: saludo repetido / contacto dormido / reparto
+var HELLO_SAME_MS = 5000, HELLO_DORMANT_MS = 1800000; // 01-12: saludo repetido / contacto dormido
+var ENTRY_MS = 600000;        // 06-12: volver tras ≥ 10 min fuera = entrada nueva (un saludo al abrir el chat por contacto y entrada)
 var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, como mucho uno cada 20 s por contacto
 // Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
@@ -121,12 +123,13 @@ export class NetLink {
       // A segundo plano: la parte nativa sigue desde lo último que vio la app
       // 3099 (S24 3054 14-11 17:48: «Relés listos tras el cambio de red en 3173,6 s»): lo que tarde con la app en segundo plano no es
       // lo que tarda en conectar: la medida del cambio de red se abandona al irse (no entra en la velocidad del diagnóstico)
-      if (document.visibilityState === 'hidden') { self._bgSinceDirty = true; self._hiddenAt = Date.now(); self._netChangeAt = 0; self._bgConfig(); }
+      if (document.visibilityState === 'hidden') { self._bgSinceDirty = true; self._hiddenAt = Date.now(); self._netChangeAt = 0; self._bgConfig(); try { self._presPublish(0, 'me voy').catch(function() {}); } catch (e) {} }
       if (document.visibilityState === 'visible') {
         // Tras un rato en segundo plano las conexiones pueden haberse caído: reconectar ya (sin esperar la pausa)
         self.relays.forEach(function(r) { r.retryAt = 0; r.backoff = 2000; });
         // 3011: y las que siguen «abiertas» pueden estar muertas sin saberlo (S24 3010: 12 min fuera → todo ✗): comprobarlas
         if (self._hiddenAt && Date.now() - self._hiddenAt >= RELAY_BG_PROBE_MS) self._probeRelays('al volver a la app');
+        if (!self._hiddenAt || Date.now() - self._hiddenAt >= ENTRY_MS) self._entry = (self._entry || 0) + 1; // 06-12: entrada nueva (≥ 10 min fuera)
         self._hiddenAt = 0;
         self._drainPending = true; // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés
         self._backAt = Date.now(); // 30-11: margen al volver (ver «En línea / desconectado»)
@@ -149,6 +152,7 @@ export class NetLink {
       }
     }
     self._timer = setInterval(function() { self.tick(); }, TICK_MS);
+    try { self._presInit(); } catch (e) {} // 06-12: llave de presencia nueva al borrar un contacto
     // Fase 1b (calendario): la ✓✓ o el «leído» de un mensaje cierra su calendario (llegue por el camino que llegue)
     try { if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !self._calEv) { self._calEv = true; window.addEventListener('nexo:ble:ackStatus', function(e) { var d = e && e.detail; if (d && d.msgId && (d.status === 'delivered' || d.status === 'read')) { try { self.calAcuse(d.msgId, d.status === 'read'); } catch (e2) {} } }); } } catch (e) {}
     await self.tick();
@@ -195,7 +199,8 @@ export class NetLink {
       [0, -1].forEach(function(o) { var sk = _reqScalar(me, _day(o)); reqTags.set(_reqTagPub(me, _day(o)), sk); keys.push(sk); });
     }
     this.inTags = inTags; this.reqTags = reqTags; this.tagKeys = keys;
-    var sig = Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).sort().join(',');
+    var pa = this._presAuthors(cs); // 06-12: los avisos de presencia de mis contactos (por firmante)
+    var sig = Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).concat(Array.from(pa.keys())).sort().join(',');
     var changed = sig !== this._tagSig;
     this._tagSig = sig;
     return changed;
@@ -237,8 +242,13 @@ export class NetLink {
       else { r.lo = true; if (changed && r.open) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r); } }
     });
     // En línea / desconectado
+    var visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
     self.peers.forEach(function(p, nx) {
-      var up = now - (p.lastRx || 0) < UP_MS && (self.online() || !!p.torUp); // 3050: sin relés no está «en línea por internet»
+      // 3050: sin relés no está «en línea por internet». 06-12 (net_pres.js): su aviso «a la vista» (sale cada 2 min) lo da en línea 170 s;
+      // su aviso «me voy», posterior a lo último que oí, lo da por ido ya (como P3 de volverlinea: oculta = la red no lo da en línea; si
+      // después contesta su nativo, vuelve)
+      var ido = p.presT && !p.presV && p.presT >= (p.lastRx || 0);
+      var up = ((now - (p.lastRx || 0) < UP_MS && !ido) || (p.presV && now - (p.presT || 0) < PRES_UP_MS && visible)) && (self.online() || !!p.torUp); // con MI app oculta no oigo su «me voy»: su aviso no cuenta
       // 30-11 (diag. S24 29-11 noche: al volver a la app todos «fuera de internet» y 1 s después «en línea»): con la app oculta el JS no
       // oye a nadie y su último saludo queda viejo; al volver se les saluda y contestan en segundos. Durante BACK_GRACE_MS no se da por
       // caído a quien estaba en línea si hay relés (sin relés sí: eso es real)
@@ -262,6 +272,7 @@ export class NetLink {
       var idle = false; self.relays.forEach(function(r) { if (r.open && !r.probing && now - (r.rxAt || r.openedAt || now) > RELAY_IDLE_PROBE_MS) idle = true; });
       if (idle) self._probeRelays('callado más de 2 min', RELAY_IDLE_PROBE_MS);
       if (!self._readsChanged()) self._helloAll(false); // 29-11: si cambió dónde leo, a todos (ya saluda dentro)
+      try { self._presTick(); } catch (e) {} // 06-12: mi aviso de presencia, uno cada 2 min a la vista
       try { self.calCheck(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h)
     }
     self._torTick();
@@ -336,6 +347,7 @@ export class NetLink {
     if (!ev || typeof ev.id !== 'string' || this.seen.has(ev.id)) return;
     if (!netEventValid(ev)) { this._badSig = (this._badSig || 0) + 1; if (this._badSig <= 3 || this._badSig % 50 === 0) console.warn('[NET] Evento con id o firma inválidos: descartado (' + this._badSig + ')'); return; }
     this.seen.set(ev.id, Date.now());
+    if (ev.kind === PRES_KIND) { try { await this._onPres(ev); } catch (e) {} return; } // 06-12: aviso de presencia de un contacto
     if (this.seen.size > 3000) { var cut = Date.now() - 3600000; this.seen.forEach(function(t, k) { if (t < cut) this.seen.delete(k); }, this); }
     var self = this;
     var p = (ev.tags || []).filter(function(t) { return t && t[0] === 'p'; }).map(function(t) { return t[1]; });
@@ -432,6 +444,7 @@ export class NetLink {
     // Concierto: la ubicación que manda el NATIVO del buscado (app dormida): solo la abre la app del que busca (concierto.ccNativeLoc)
     if (typeof o.ccl === 'string' && o.ccl.length < 400 && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(nx, o.ccl); } catch (e) {} }
     var t = Number(o.t) || 0, now = Date.now();
+    var faltaLlave = false; try { faltaLlave = this._presRx(nx, o); } catch (e) {} // 06-12: su llave de presencia / ¿sabe de presencia? / ¿tiene la mía?
     // Su dirección de Tor (va en el saludo cifrado): si los dos tenemos Tor, conectar directamente
     if (typeof o.o === 'string' && /^[a-z2-7]{56}\.onion$/.test(o.o)) { peer.onion = o.o; peer.torPort = Number(o.op) || 0; this._torDial(nx); }
     // FCM «despertador» (#87, Fase 2): su token (va en el saludo cifrado de la pareja). Se guarda para poder pedir el
@@ -442,7 +455,7 @@ export class NetLink {
       this.state.peerFcm[nx] = o.f; this._saveState();
     }
     // Solo lo reciente cuenta para "en línea" (lo guardado de hace rato es del buzón)
-    if (now - t < UP_MS && t > (peer.lastRx || 0)) { peer.lastRx = t; peer.wifi = !!o.w; peer.gw = !!o.g; }
+    if (now - t < UP_MS && t > (peer.lastRx || 0) && !(o.ps && o.v !== 1)) { peer.lastRx = t; peer.wifi = !!o.w; peer.gw = !!o.g; }
     // 02-12: lo último que oí de él (cualquier sobre suyo), guardado: el calendario no resube a quien no da señales hace > 24 h (net_cal)
     if (t > 0 && t <= now + 600000) { var pr = this.state.peerRx || (this.state.peerRx = {}); if (t - (pr[nx] || 0) > 600000) { pr[nx] = Math.min(t, now); this._saveState(); } }
     if (o.h && !o.r && now - t < UP_MS && t >= (peer.roT || 0)) { peer.ro = o.ro === 1; peer.roT = t; } // 3151: ¿lee del relé propio?
@@ -469,8 +482,12 @@ export class NetLink {
       }
     }
     if (o.h) {
-      // Saludo: contestar si hace rato que no le saludamos (así los dos se ven en línea enseguida)
-      if (!o.r && now - t < UP_MS && now - (peer.helloAt || 0) > 20000) this._hello(nx); // 3234: r = respuesta del nativo (no se contesta)
+      // Saludo: contestar si hace rato que no le saludamos (así los dos se ven en línea enseguida). 3234: r = respuesta del nativo.
+      // 06-12 (PRESENCIA_RELES.md condición 4): un saludo no se contesta con otro; solo la PREGUNTA de abrir el chat (q, ∝ acciones) y,
+      // con builds viejas (sin pv), como siempre. El aviso de presencia (ps) y la respuesta de la app (rp) nunca.
+      var pvH = this._isPv(nx);
+      if (!o.r && !o.ps && !o.rp && (o.q || !pvH) && now - t < UP_MS && now - (peer.helloAt || 0) > 20000) this._hello(nx, false, pvH);
+      else if (faltaLlave && !o.ps && now - (peer.helloAt || 0) > 20000) this._hello(nx, false, true); // le falta mi llave de presencia
       if (!peer.up && now - t < UP_MS) this.tick();
       return;
     }
@@ -614,12 +631,13 @@ export class NetLink {
     var viaJoin = false;
     var body = { t: Date.now(), w: this.wifi ? 1 : 0 };
     if (this.gwOnly()) body.g = 1; // puente parte 4: «estoy por un puente»: mándame fotos/archivos al buzón de archivos
-    if (opts && opts.hello) { body.h = 1; if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; } if (this.fcmToken) body.f = this.fcmToken; if (this._ownHealthy()) body.ro = 1; body.lr = this.myReads(); body.lv = this._readsVersion(body.lr); body.jv = 1; body.fx = 3; var bdH = (typeof window !== 'undefined' && window.NEXO_BUILD) || ''; if (/^\d{1,6}$/.test(String(bdH))) body.bd = String(bdH); if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0; if (this.fcmDeg) body.td = 1; } // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
+    if (opts && opts.hello) { body.h = 1; this._helloFields(body); if (opts.q) body.q = 1; if (opts.rp) body.rp = 1; }
     // #130b (dueño 31-10): una oferta de llamada/videollamada (1-a-1 o invitación de grupo) marca el sobre con cl:1, para
     // que la escucha nativa de internet en segundo plano (NetBg) la saque como LLAMADA a pantalla completa (enciende el
     // teléfono, Contestar/Rechazar), no como un aviso de mensaje. El síntoma del dueño era justo ese: con la pantalla
     // apagada sonaba y llegaba «un mensaje nuevo» en vez de la pantalla de llamada.
     else { body.p = String(content); var nid = this._newMsgId(body.p); if (nid) body.n = nid; var callOffer = nid ? this._isCallOffer(body.p) : false; if (callOffer) body.cl = 1; }
+    this._presFields(nx, body, !!(opts && opts.hello)); // 06-12: mi llave de presencia (en el saludo; en lo demás, hasta que la tenga)
     // 3087: «colgar» del que llama (env.ce = id de su oferta) también por fuera del sobre: la escucha nativa de internet (NetBg) deja
     // de sonar al momento con la app cerrada
     if (body.p) { var ceM = /"ce":"(cs[0-9a-f]{12})"/.exec(body.p); if (ceM) body.ce = ceM[1]; }
@@ -748,14 +766,30 @@ export class NetLink {
     return this._publish(ev);
   }
 
-  _hello(nx) {
+  // Lo que dice un saludo de mi app (y el aviso de presencia, net_pres.js) // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
+  _helloFields(body) {
+    if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; }
+    if (this.fcmToken) body.f = this.fcmToken;
+    if (this._ownHealthy()) body.ro = 1;
+    body.lr = this.myReads();
+    body.lv = this._readsVersion(body.lr);
+    body.jv = 1;
+    body.fx = 3;
+    var bdH = (typeof window !== 'undefined' && window.NEXO_BUILD) || '';
+    if (/^\d{1,6}$/.test(String(bdH))) body.bd = String(bdH);
+    if (typeof window !== 'undefined' && typeof window.NEXO_BG_LIMITED === 'boolean') body.lm = window.NEXO_BG_LIMITED ? 1 : 0;
+    if (this.fcmDeg) body.td = 1;
+    return body;
+  }
+  // q = pregunta (al abrir el chat / escribir: se contesta); rp = respuesta de la app a una pregunta (no se contesta)
+  _hello(nx, q, rp) {
     if (isBlocked(nx)) return; // bloqueo (dueño 24-11): no le digo que estoy en línea
     var p = this.peers.get(nx) || {};
     this.peers.set(nx, p);
     p.helloAt = Date.now();
     try { p.helloLee = this.myReads().join(','); } catch (e) {} // 01-12: con qué «dónde leo» se saludó (para no repetir el mismo)
     p.helloOwn = this._ownHealthy(); // 3151: este saludo dice «leo del propio» (ro)
-    this.send(nx, '', { hello: true }).catch(function() {});
+    this.send(nx, '', { hello: true, q: !!q, rp: !!rp }).catch(function() {});
   }
   // 3147 (dueño 16-11: «preparar el mejor camino al ABRIR el chat, para que enviar sea instantáneo»): un saludo cifrado ya (el
   // otro contesta y se ve en línea por internet en ~1 s) si hace > 20 s que no le saludamos ni sabemos de él. Lo llaman abrir el
@@ -765,9 +799,16 @@ export class NetLink {
     if (!/^nx[0-9a-z]{8}$/.test(nx) || !this.pairs.has(nx) || !this.online()) return false;
     var p = this._peer(nx);
     if (now - (p.helloAt || 0) < PROBE_MS || now - (p.lastRx || 0) < PROBE_MS) return false;
+    // 06-12 (PRESENCIA_RELES.md condición 3): con quien sabe de presencia, primero su aviso (gratis): si es de hace < 2 min no hace falta
+    // saludar; si no, como mucho UNA pregunta por contacto y entrada a la app (tiempo Y acciones)
+    if (this._isPv(nx)) {
+      if (p.presT && now - p.presT < PRES_FRESH_MS) return false;
+      if (p.probeEntry === (this._entry || 0)) return false;
+      p.probeEntry = this._entry || 0;
+    }
     p.probeT0 = p.up ? 0 : now;
     console.log('[RUTA] ' + (why || 'Al abrir el chat') + ': saludo por internet a ' + nx + (p.up ? ' (ya en línea, se refresca)' : ' (sin noticias suyas hace ' + (p.lastRx ? Math.round((now - p.lastRx) / 1000) + ' s)' : 'esta sesión)'))); // i18n-ok
-    this._hello(nx);
+    this._hello(nx, true);
     return true;
   }
   // Alta por ID (ronda 2779): tras agregar un contacto nuevo (al aceptar una solicitud o al llegar la aceptación de la
@@ -803,8 +844,11 @@ export class NetLink {
     self._greeted = true;
     var k = ''; try { k = self.myReads().join(','); } catch (e) {}
     if (force || first) { self._leeSaid = k; self._leeCand = null; } // 29-11: este saludo a todos ya lleva dónde leo ahora
+    // 06-12 (PRESENCIA_RELES.md condiciones 1, 2 y 6): a quien sabe de presencia, UN aviso para todos en vez de un saludo a cada uno
+    if (force || first) { try { self._presPublish(1, first ? 'al conectar' : 'al volver o actualizar', k !== self.state.presLr).catch(function() {}); } catch (e) {} }
     self._netContacts().forEach(function(c) {
       var nx = _nid(c.nexoId || c.deviceUUID), p = self.peers.get(nx) || {};
+      if (self._isPv(nx)) return;
       // 3133 (saludonuevo.js; destapado por blobfan.js en la 3129): un contacto que pasa a tener internet con los relés YA abiertos
       // (se conocieron en persona después de abrir la app) no recibía saludo: solo se saludaba al abrir los relés y luego a los que
       // ya estaban en línea; si los dos tenían internet de antes, ninguno saludaba y no se veían en línea por internet hasta reabrir
@@ -817,34 +861,18 @@ export class NetLink {
       // ni oírlo hace > 30 min) el saludo solo va a su buzón: se reparte, uno cada 1,5 s, en vez de salir todos en el mismo instante.
       if (p.helloAt && now - p.helloAt < HELLO_SAME_MS && p.helloLee === k) return;
       var seen = Math.max(c.lastSeen || 0, p.lastRx || 0);
-      if (!p.up && seen && now - seen > HELLO_DORMANT_MS) { self._helloLater(nx); return; }
+      // 06-12: al dormido (build vieja o que aún no dijo nada) ya no se le saluda: su app, al volver, me saluda a mí y le contesto
+      // (con lo mismo: dónde leo, token…); la fila de saludos a dormidos crecía con la lista (465 saludos/h, diag. S24 3229)
+      if (!p.up && seen && now - seen > HELLO_DORMANT_MS) return;
       self._hello(nx);
     });
   }
-  // 01-12: saludos a contactos dormidos, en fila (uno cada HELLO_SPREAD_MS); el que ya se saludó mientras esperaba se salta
-  _helloLater(nx) {
-    var self = this, q = self._helloQ || (self._helloQ = new Map());
-    if (!q.has(nx)) q.set(nx, Date.now());
-    if (self._helloQT) return;
-    var step = function() {
-      self._helloQT = null;
-      var it = q.entries().next();
-      if (it.done) return;
-      var nx1 = it.value[0], at = it.value[1], p = self.peers.get(nx1) || {};
-      q.delete(nx1);
-      if (!self.online()) { q.clear(); return; } // sin internet: el siguiente saludo a todos (al volver la red) lo vuelve a poner
-      var sent = !(p.helloAt >= at);
-      if (sent) self._hello(nx1);
-      if (q.size) { self._helloQT = setTimeout(step, sent ? HELLO_SPREAD_MS : 0); if (self._helloQT && self._helloQT.unref) self._helloQT.unref(); }
-    };
-    self._helloQT = setTimeout(step, HELLO_SPREAD_MS);
-    if (self._helloQT && self._helloQT.unref) self._helloQT.unref();
-  }
+
 }
 
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal);
+_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)

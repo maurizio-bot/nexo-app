@@ -1,5 +1,6 @@
 import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
+import { PRES_KIND } from './net_pres.js';
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
 // 3212: margen del `since` al (re)suscribir un relé: entre 2 y 10 min según el desfase visto en lo que llega en vivo (se recuerda 12 h)
@@ -323,7 +324,10 @@ export const netRelays = {
       if (r.resyncAtS) since = Math.max(since, r.resyncAtS - 10);
       r.resyncAtS = Math.floor(Date.now() / 1000);
     }
-    this._send(r, ['REQ', r.sub, { kinds: [KIND], '#p': Array.from(this.inTags.keys()).concat(Array.from(this.reqTags.keys())), since: since }]);
+    var req = ['REQ', r.sub, { kinds: [KIND], '#p': Array.from(this.inTags.keys()).concat(Array.from(this.reqTags.keys())), since: since }];
+    // 06-12 (docs/PRESENCIA_RELES.md): y los avisos de presencia de mis contactos (por firmante; reemplazables: el relé da el último)
+    if (this.presAuth && this.presAuth.size) req.push({ kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 });
+    this._send(r, req);
   },
 
   // ---------- 3193: DATOS MÓVILES (dueño 17-11: «Ok» a 2 conexiones y 2 copias) ----------

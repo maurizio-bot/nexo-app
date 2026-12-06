@@ -1,0 +1,118 @@
+// 06-12 (docs/PRESENCIA_RELES.md, pasos a y c): el AVISO DE PRESENCIA de punta a punta, con dos teléfonos de la build nueva solo por
+// internet (relés de prueba reales): cada uno recibe la llave del otro en el primer sobre/saludo y después se ven por el aviso.
+//  E1  los dos tienen la llave del otro y se ven en línea;
+//  E2  B se va (app oculta): A lo da por ido en < 15 s por su aviso «me voy» (antes: hasta 150 s con el saludo viejo);
+//  E3  B vuelve: A lo ve en línea en < 10 s y B no mandó NINGÚN saludo (solo su aviso: un sobre para todos);
+//  E4  A abre el chat de B con su aviso reciente: no le saluda (gratis).
+// Contraprueba: 3231 (sin presencia): E1 y E2 fallan.
+// Uso: node presenciae2e.js <dir_build>
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const { NostrRelay } = require('./nostr_relay');
+
+const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
+const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
+let RELAYS = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
+class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout(() => { this.readyState = 3; if (this.onerror) this.onerror({}); if (this.onclose) this.onclose({ code: 1006 }); }, 30); } send() { throw new Error('sin red'); } close() {} addEventListener() {} removeEventListener() {} }
+const logs = [];
+const T0 = Date.now();
+const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
+const TAG = (p) => 'p=' + p.name + '_';
+async function boot(p) {
+  p.native.listeners = new Map();
+  p.native.calls = { push() {}, length: 0, filter() { return []; }, slice() { return []; }, forEach() {}, map() { return []; }, some() { return false; }, find() { return undefined; } };
+  const vc = new VirtualConsole();
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${ts()} [${p.name}] ${l}: ` + a.map(String).join(' ').substring(0, 260))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
+    url: 'https://' + p.name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) {
+      win.NEXO_NET_RELAYS = RELAYS.slice(); win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
+      let vis = 'visible'; p.setVis = (v) => { vis = v; try { win.document.dispatchEvent(new win.Event('visibilitychange')); } catch (e) {} };
+      Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => vis });
+      win.Capacitor = { Plugins: { NexoBLE: p.native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
+      // Cada conexión a un relé lleva la etiqueta del teléfono (el relé de prueba corta, calla o rechaza las de uno solo);
+      // sin internet (p.noNet) ninguna conexión nueva abre
+      const Real = win.WebSocket;
+      const tagged = (u) => { try { const x = new URL(String(u)); if (x.hostname === '127.0.0.1') { x.searchParams.set('p', p.name + '_'); return x.toString(); } } catch (e) {} return u; };
+      const WS = function (u, pr) { if (p.noNet) return new NoNetWS(u); return pr ? new Real(tagged(u), pr) : new Real(tagged(u)); };
+      WS.CONNECTING = 0; WS.OPEN = 1; WS.CLOSING = 2; WS.CLOSED = 3; WS.prototype = Real.prototype;
+      win.WebSocket = WS;
+    },
+  });
+  const win = dom.window;
+  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  await sleep(800);
+  p.win = win;
+  return p;
+}
+const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+async function openChatWith(p, name) {
+  let row; for (let i = 0; i < 200 && !row; i++) { row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((r) => [].concat(name).indexOf((r.querySelector('.ble-contact-name') || {}).textContent) >= 0); if (!row) await sleep(100); }
+  click(p.win, row); await sleep(600); return !!row;
+}
+async function closeChat(p) { p.win.dispatchEvent(new p.win.CustomEvent('nexo:ble:closeChat', { detail: {} })); await sleep(300); }
+function sendText(p, t) { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); }
+async function addFound(p, name) {
+  let add = null;
+  const find = () => { const row = Array.from(p.win.document.querySelectorAll('#ble-new-device > div')).find((d) => (d.querySelector('span') || {}).textContent === name); return row && row.querySelector('button'); };
+  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = find(); if (!add && !p.win.bleInterface.isScanning) click(p.win, p.win.document.getElementById('ble-scan-btn')); }
+  click(p.win, add); await sleep(2000);
+  return !!add;
+}
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; } catch (e) {} await sleep(250); } return null; }
+const vis = (c) => { const s = String(c == null ? '' : c); if (s.charAt(0) === '{') { try { const o = JSON.parse(s); if (o && typeof o.t === 'string') return o.t; } catch (e) {} } return s; };
+const own = async (p, chat, text) => (await p.win.vaultLoadMessages(chat)).find((m) => m._own && vis(m.content).trim() === text);
+const has = async (p, chat, text) => (await p.win.vaultLoadMessages(chat)).some((m) => !m._own && vis(m.content).trim() === text);
+const stOf = async (p, chat, text) => { const m = await own(p, chat, text); return m ? m.status : null; };
+let relays = [];
+function offline(p) { p.noNet = true; p.native.setNetwork('none'); relays.forEach((r) => r.muteTag(TAG(p))); }
+function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); p.native.setNetwork('cell'); }
+
+
+(async () => {
+  const r = { prueba: 'presenciae2e', build: path.basename(buildDir) };
+  const r1 = new NostrRelay(), r2 = new NostrRelay();
+  relays = [r1, r2];
+  RELAYS = [await r1.start(), await r2.start()];
+  const radio = new Radio();
+  const A = { name: 'A', native: new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, { wifi: 'casa' })) };
+  const B = { name: 'B', native: new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'oficina' })) };
+  [A, B].forEach((p) => { radio.add(p.native); p.native.load(); });
+  await boot(A); await boot(B);
+  const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
+  A.win.bleInterface.togglePanel(); const paired = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
+  if (!paired) { console.log('PRESENCIAE2E ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }))); process.exit(1); }
+  radio.block(A.native, B.native);
+  await openChatWith(A, ['B', 'A']); sendText(A, 'hola B'); await sleep(2000); await closeChat(A);
+  await openChatWith(B, ['A', 'B']); sendText(B, 'hola A'); await sleep(2000); await closeChat(B);
+  const netA = A.win.bleInterface.net, netB = B.win.bleInterface.net;
+  const upAB = () => { netA.tick(); const p = netA.peers.get(idB); return !!(p && p.up); };
+  r.E1_llaves_s = await waitFor(() => !!(netA.state.peerPres && netA.state.peerPres[idB] && netB.state.peerPres && netB.state.peerPres[idA]), 30000);
+  r.E1_en_linea = await waitFor(upAB, 30000) !== null;
+  // E2: B se va
+  B.setVis('hidden');
+  r.E2_ido_s = await waitFor(() => !upAB(), 15000);
+  // E3: B vuelve; ningún saludo suyo (clase «saludo» en su cuenta de sobres) desde aquí
+  const nB0 = ((netB._pubStats && netB._pubStats.t) || []).length;
+  B.setVis('visible');
+  r.E3_vuelve_s = await waitFor(upAB, 10000);
+  await sleep(1500);
+  const deB = ((netB._pubStats && netB._pubStats.t) || []).slice(nB0).map((x) => x[1]);
+  r.E3_sobres_de_B = Array.from(new Set(deB));
+  r.E3_sin_saludos = !deB.some((c) => c === 'saludo') && deB.some((c) => c === 'presencia');
+  // E4: A abre el chat de B (aviso reciente): ningún saludo
+  const pA = netA.peers.get(idB) || {}; pA.helloAt = 0; pA.lastRx = Date.now() - 60000;
+  r.E4_no_saluda = netA.probe(idB, 'Al abrir el chat') === false;
+  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
+  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && !r.errores.length;
+  r.resultado = ok ? 'OK' : 'FALLO';
+  console.log('PRESENCIAE2E ' + JSON.stringify(r));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_presenciae2e.txt'), logs.join('\n'));
+  await Promise.all(relays.map((x) => x.stop()));
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.log('PRESENCIAE2E ' + JSON.stringify({ prueba: 'presenciae2e', resultado: 'FALLO', error: String(e && e.message) })); process.exit(1); });

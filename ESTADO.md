@@ -30,7 +30,12 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   anterior −10 s (9090 de 9616 eventos bajados eran repetidos; `net_relays.js`; `resyncrepetido.js`). Relés llenos por saludos ×465/h
   (Stefany 173 s «en espera»): diseño nuevo de presencia (un aviso por persona, saludo por acción, sin contestar, prioridades del
   dueño: mensaje y saludo intocables, sincronía lo primero que se recorta) y grupos con un sobre para todos, medidos con
-  `tools/modelo_trafico.cjs` (validado: 494 vs 580 medidos); **APROBADO por el dueño 06-12 ~21:45 México: implementar YA, PRIMERO tras el reinicio semanal (dom 2:00), en sesión nueva: `docs/PRESENCIA_RELES.md` (condiciones, números, plan a–e, prueba roja antes). Al terminar: juntar con lo pendiente en NEXOCHAT y UNA APK.**
+  `tools/modelo_trafico.cjs` (validado: 494 vs 580 medidos); **APROBADO por el dueño 06-12 ~21:45 México (`docs/PRESENCIA_RELES.md`, plan a–e).**
+- **06-12 noche, sesión «Optimización ExoChat»: pasos (a) y (c) HECHOS, en NEXOCHAT SIN APK** (`src/net/net_pres.js`: un aviso de presencia
+  por persona, reemplazable, llave en el primer sobre/saludo; saludos solo por acción; sin contestar salvo la pregunta de abrir el chat;
+  ni saludos a dormidos). Pruebas `traficoreles.js` (3231: 1110 saludos/h con 30 contactos, pico 31/min → ahora 24, pico 4) y
+  `presenciae2e.js` (ido en 0,3 s, vuelve en 0,3 s sin saludos), rojas con la 3231, contrapruebas rojas. **Sigue: (b) 2 copias, (d) grupo
+  con un sobre, (e) cupo con prioridades** (detalle y notas: final de PRESENCIA_RELES.md). Al terminar todo: juntar y UNA APK.
 - **EN CURSO 05-12 19:15 México (sesión «Diagnósticos y análisis de fallos»): 4 agentes en worktrees (`.claude/worktrees/agent-*`, una
   rama por agente, SIN push):** (1) Fénix fase 3 puntos 4–5 (guardianes 1 BT + resto internet, K = K_bt ⊕ K_shamir, PIN con 1
   contacto, aviso 24/48 h con «No fue él»); (2) Fénix fase 3 puntos 1–3 y 6 (primera pantalla, copia SAF con contraseña, Block

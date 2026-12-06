@@ -1,0 +1,145 @@
+import { _nid, _utf8, _b64, _unb64, _cat, _rnd, _scalar, _event } from './net_link_shared.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { hmac } from '@noble/hashes/hmac.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+import { schnorr } from '@noble/curves/secp256k1.js';
+// Métodos de NetLink: AVISO DE PRESENCIA (docs/PRESENCIA_RELES.md, aprobado por el dueño 06-12; diag. S24 3229: 465 saludos/h de un
+// teléfono, relés «too many gift wraps», textos 173 s «en espera»). Antes «estoy en línea» era UN saludo por contacto (a todos al
+// volver, cada minuto a los en línea y contestando cada saludo): los sobres crecían con la lista. Ahora es UN aviso por persona:
+//  - sobre REEMPLAZABLE (NIP-33, kind 30078, d = «nx»): el relé guarda solo el último;
+//  - firmado con una clave que sale de mi LLAVE DE PRESENCIA y de la ventana de 6 h (rota: el relé no sabe quién es ni puede unir
+//    ventanas); cifrado (AES-GCM) con la misma llave. Solo mis contactos la tienen: va en mis saludos y, una vez, en el primer mensaje
+//    a cada contacto (pk; hp = «la tuya que tengo», para pedirla de nuevo si cambió);
+//  - lleva lo mismo que el saludo (dónde leo, token, onion, build…) y v = 1 a la vista / 0 al irme;
+//  - sale al volver a la app (si el último tiene > 2 min o decía «fuera»), cada 2 min a la vista y al irme: ∝ entradas, nunca ∝ contactos.
+// Con builds viejas (sin pv) sigue el saludo de siempre, solo con ellas (condición 9).
+export var PRES_KIND = 30078;
+var PRES_WIN_MS = 6 * 3600000;    // la clave de firma rota cada 6 h
+var PRES_TTL_S = 20 * 60;         // caduca en el relé
+export var PRES_FRESH_MS = 120000; // «reciente»: no se republica al volver ni se saluda al abrir el chat
+var PRES_EVERY_MS = 120000;       // a la vista, uno cada 2 min (que «en línea» siga casi tan al día como con el saludo de cada minuto)
+export var PRES_UP_MS = 170000;   // un aviso «a la vista» de hace menos: en línea (sale cada 2 min; antes, oído < 150 s)
+var PRES_AAD = 'NEXO-PRES|';
+
+function _kid(raw) { return bytesToHex(sha256(_cat(_utf8('kid|'), raw))).slice(0, 8); }
+function _win(now, o) { return Math.floor(now / PRES_WIN_MS) + (o || 0); }
+function _signer(raw, w) { var sk = _scalar(hmac(sha256, raw, _utf8('pres|' + w))); return { sk: sk, pub: bytesToHex(schnorr.getPublicKey(sk)) }; }
+
+export const netPres = {
+  // Mi llave (32 bytes, una vez; se guarda en el estado de internet)
+  _presKey() {
+    var st = this.state || (this.state = {});
+    if (!st.presK || !/^[A-Za-z0-9+/]{43}=$/.test(st.presK)) { st.presK = _b64(_rnd(32)); st.presSent = {}; this._saveState(); }
+    var raw = _unb64(st.presK);
+    return { b64: st.presK, raw: raw, kid: _kid(raw) };
+  },
+  _presAes(raw, b64) {
+    var c = this._presAesC || (this._presAesC = new Map());
+    if (!c.has(b64)) c.set(b64, crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']));
+    return c.get(b64);
+  },
+  // ¿Su build sabe de presencia? (lo dijo en cualquier sobre: pv = 1)
+  _isPv(nx) { return !!(this.state && this.state.peerPv && this.state.peerPv[nx]); },
+  // Lo de presencia que viaja en mis sobres de a uno: siempre en el saludo; en lo demás, solo hasta que el contacto tenga mi llave
+  _presFields(nx, body, hello) {
+    try {
+      var k = this._presKey(), st = this.state, sent = st.presSent || (st.presSent = {});
+      body.pv = 1;
+      var theirs = st.peerPres && st.peerPres[nx];
+      if (theirs) body.hp = _kid(_unb64(theirs));
+      if (hello || sent[nx] !== k.kid) { body.pk = k.b64; if (sent[nx] !== k.kid) { sent[nx] = k.kid; this._saveState(); } }
+    } catch (e) {}
+  },
+  // Lo de presencia que llega en un sobre de a uno (de _deliver)
+  _presRx(nx, o) {
+    var st = this.state, ch = false;
+    if (o.pv === 1) { var pv = st.peerPv || (st.peerPv = {}); if (!pv[nx]) { pv[nx] = 1; ch = true; } }
+    if (typeof o.pk === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(o.pk)) {
+      var pp = st.peerPres || (st.peerPres = {});
+      if (pp[nx] !== o.pk) { pp[nx] = o.pk; ch = true; this._tagSig = ''; console.log('[NET] ' + nx + ': tengo su llave de presencia'); } // i18n-ok: registro
+    }
+    // su copia de MI llave falta o no es la de ahora (saludonuevo.js: si mi saludo le llegaba antes que el suyo a mí, me tenía por «pv»,
+    // no me saludaba ni contestaba y yo nunca tenía su llave): se la doy YA en un saludo-respuesta (rp: no se contesta), uno por cambio
+    var falta = o.pv === 1 && o.hp !== this._presKey().kid;
+    if (falta && st.presSent && st.presSent[nx]) { delete st.presSent[nx]; ch = true; }
+    if (ch) this._saveState();
+    return falta;
+  },
+  // Firmantes de los avisos de mis contactos (ventana actual, anterior y siguiente: relojes algo distintos) → nx
+  _presAuthors(cs) {
+    var m = new Map(), pp = (this.state && this.state.peerPres) || {}, now = Date.now();
+    (cs || []).forEach(function(c) {
+      var nx = _nid(c.nexoId || c.deviceUUID), b = pp[nx];
+      if (!b) return;
+      try { var raw = _unb64(b); [-1, 0, 1].forEach(function(o) { m.set(_signer(raw, _win(now, o)).pub, nx); }); } catch (e) {}
+    });
+    this.presAuth = m;
+    return m;
+  },
+  // Publica mi aviso. vis: 1 a la vista / 0 me voy. force: publicar aunque el último sea reciente (cambió dónde leo, actualizar)
+  async _presPublish(vis, why, force) {
+    var st = this.state || {}, now = Date.now(), v = vis ? 1 : 0;
+    if (!this.online()) return false;
+    var lr = ''; try { lr = this.myReads().join(','); } catch (e) {}
+    if (!force && st.presV === v && st.presLr === lr && now - (st.presAt || 0) < (v ? PRES_FRESH_MS : PRES_EVERY_MS)) return false;
+    if (!v && st.presV === 0) return false; // ya dije que me fui
+    st.presAt = now; st.presV = v; st.presLr = lr; this._saveState(); // antes de cifrar: dos llamadas a la vez no salen dos veces
+    var k = this._presKey(), w = _win(now, 0), sg = _signer(k.raw, w);
+    var body = { t: now, v: v, pv: 1, w: this.wifi ? 1 : 0 };
+    if (this.gwOnly()) body.g = 1;
+    this._helloFields(body);
+    var iv = _rnd(12), aes = await this._presAes(k.raw, k.b64);
+    var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: _utf8(PRES_AAD + w) }, aes, _utf8(JSON.stringify(body))));
+    var ev = _event(sg.sk, PRES_KIND, [['d', 'nx'], ['expiration', String(Math.floor(now / 1000) + PRES_TTL_S)]], _b64(_cat(iv, ct)));
+    this._marcar(ev, 'presencia');
+    console.log('[NET] Aviso de presencia (' + (v ? 'a la vista' : 'me voy') + (why ? ', ' + why : '') + '): un sobre para todos mis contactos'); // i18n-ok: registro
+    return this._publishOwn(ev, null, null);
+  },
+  // Al BORRAR un contacto: llave nueva (el borrado no debe seguir viendo cuándo estoy). Los demás la reciben en mi próximo saludo o
+  // sobre (presSent se vacía); hasta entonces me ven por los saludos de abrir el chat, como antes.
+  _presInit() {
+    var self = this;
+    if (self._presEv || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    self._presEv = true;
+    window.addEventListener('nexo:ble:contactRemoved', function(e) {
+      var nx = _nid(e && e.detail && e.detail.nexoId), st = self.state || {};
+      if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+      if (st.peerPres) delete st.peerPres[nx];
+      if (st.peerPv) delete st.peerPv[nx];
+      st.presK = ''; self._presKey(); // presSent queda vacío
+      console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
+      if (st.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
+    });
+  },
+  // Del latido: a la vista, uno cada 2 min
+  _presTick() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    var st = this.state || {};
+    if (st.presV !== 1 || Date.now() - (st.presAt || 0) >= PRES_EVERY_MS) this._presPublish(1, 'latido').catch(function() {});
+  },
+  // Un aviso que llega de un relé (de _onEvent): quién es lo dice el firmante; se abre con su llave
+  async _onPres(ev) {
+    var nx = this.presAuth && this.presAuth.get(ev.pubkey);
+    if (!nx) return;
+    var b = this.state.peerPres && this.state.peerPres[nx];
+    if (!b) return;
+    var raw = _unb64(b), o = null, now = Date.now();
+    var d = _unb64(String(ev.content || ''));
+    if (d.length < 29) return;
+    for (var oo = 0; oo >= -1 && !o; oo--) { // la ventana en que lo firmó (la actual o la anterior)
+      try {
+        var w = _win(Math.min((Number(ev.created_at) || 0) * 1000, now), oo);
+        if (_signer(raw, w).pub !== ev.pubkey) continue;
+        var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12), additionalData: _utf8(PRES_AAD + w) }, await this._presAes(raw, b), d.slice(12));
+        o = JSON.parse(new TextDecoder().decode(pt));
+      } catch (e) { o = null; }
+    }
+    if (!o || typeof o !== 'object') return;
+    var t = Math.min(Number(o.t) || 0, now), p = this._peer(nx);
+    if (!(t > (p.presT || 0))) return; // uno viejo (el relé puede mandar el anterior)
+    p.presT = t; p.presV = o.v === 1;
+    o.h = 1; o.ps = 1; // se lee como un saludo de su app (lo mismo que llevaba), sin contestarlo
+    this._deliver(nx, o);
+    if (!p.presV && p.up) this.tick(); // «me voy»: que se note ya (el repaso lo da por ido)
+  },
+};

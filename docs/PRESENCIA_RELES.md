@@ -1,4 +1,4 @@
-> **Estado del documento (06-12):** APROBADO por el dueño 06-12 ~21:45 México («ya puedes empezar a implementar») · tipo: diseño + plan · índice: `docs/INDICE.md`
+> **Estado del documento (06-12 noche):** APROBADO por el dueño 06-12 ~21:45 México · **pasos (a) y (c) HECHOS** (sin APK; ver «Hecho» al final); faltan (b), (d), (e) · tipo: diseño + plan · índice: `docs/INDICE.md`
 
 # Presencia y carga en los relés (que el tráfico dependa de lo que hace el usuario, no del tamaño de su lista)
 
@@ -50,3 +50,22 @@ todavía con 1–8.
   roja → verde → contraprueba; prepush; UNA APK con todo.
 - Riesgos a vigilar: «en línea» que tarda más en verse (medir con la prueba: < 5 s al abrir chat), contactos con build vieja, el ✓ solo
   con OK de un relé que el destino lee (ya existe).
+
+## Hecho (06-12 noche, sesión «Optimización ExoChat»; sin APK todavía)
+- **Prueba** `tests/sim/traficoreles.js` (en `ci.js`, tag TRAFICORELES): NetLink real, reloj falso, 1 h, 30 y 60 contactos (mitad en línea con
+  saludo cada minuto, una pregunta cada 5 min). **3231: 1110 saludos/h con 30 y 2220 con 60, pico 31 y 61/min → ROJA. Ahora: 24 y 24,
+  pico 4, 26 avisos de presencia, en línea al abrir el chat en 1 s → VERDE.** Contrapruebas: contestar todo saludo, saludar a los pv al
+  volver o repreguntar al reabrir el chat → roja.
+- **(c) aviso de presencia** `src/net/net_pres.js`: kind 30078 reemplazable (d = «nx»), firmante = HMAC(llave, ventana de 6 h) (rota),
+  AES-GCM con la llave (AAD con la ventana), TTL 20 min. Sale al conectar, al volver (si el último tiene > 2 min o decía «fuera»), cada 2 min
+  a la vista y al irme (v = 0). Lleva lo del saludo (`_helloFields`). En línea = oído < 150 s **o** su aviso «a la vista» < 170 s (y uno «me voy» más nuevo que lo último oído lo da por ido; con MI app oculta el aviso no cuenta). Cada 2 min y no 5 (modelo): «en línea» casi tan al día como con el saludo de cada minuto, por ~1 sobre cada 2 min a la vista. Suscripción:
+  segundo filtro `{kinds:[30078], authors}` (net_relays `_subscribe`). Llave (`pk`) en cada saludo y en el PRIMER sobre a cada contacto
+  (`presSent`); `hp` = la suya que tengo (si no cuadra, se la doy otra vez); `pv` = mi build sabe de presencia (`state.peerPv`).
+- **(a)** Con quien tiene `pv`: al volver/actualizar/cambiar dónde leo, UN aviso y ningún saludo; al abrir el chat, saludo-PREGUNTA (`q`)
+  solo si su aviso tiene > 2 min y una por contacto y entrada (entrada = volver tras ≥ 10 min); solo se contesta la pregunta (`rp`, que
+  no se contesta). **Decisión de Claude:** la condición 4 se cumple para todo salvo la pregunta de abrir el chat: contestarla es ∝ acciones
+  (regla 6) y es lo que deja «en línea en < 5 s» (riesgo vigilado). A los dormidos (> 30 min sin señales) ya no se les saluda, ni en fila
+  (su app, al volver, me saluda y le contesto). Builds viejas (sin `pv`): saludo de siempre, solo con ellas (condición 9).
+- **Pendiente / notas:** el nativo (NetBg) contesta la pregunta sin `pk` (la llave llega en el primer mensaje o en un saludo de la app);
+  rotar la llave al BORRAR un contacto (hoy no rota: un borrado podría seguir viendo «en línea»); (b) 2 copias, (d) grupo con un sobre,
+  (e) cupo con prioridades; e2e con teléfonos simulados de dos builds nuevas viéndose por el aviso.

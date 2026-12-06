@@ -107,7 +107,7 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   r.P1_sigue_en_linea = !!(netA.peers.get(idB) || {}).up;
   // P2: B se va de verdad (sin internet): A lo nota
   offline(B);
-  const p2 = netA.peers.get(idB); if (p2) p2.lastRx = Date.now() - 180000;
+  const p2 = netA.peers.get(idB); if (p2) { p2.lastRx = Date.now() - 180000; if (p2.presT) p2.presT = Date.now() - 400000; } // 06-12: y su aviso de presencia
   r.P2_lo_nota_s = await waitFor(() => { netA.tick(); return !(netA.peers.get(idB) || {}).up; }, 40000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.en_linea_antes && r.P3_oculta_cae && r.P1_avisos_fuera === 0 && r.P1_sigue_en_linea && r.P2_lo_nota_s !== null && !r.errores.length;

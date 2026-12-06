@@ -26,6 +26,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const S = await importSrc('net/net_link_shared.js');
   const H = await importSrc('ui/ble_helpers.js');
   const net = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => [] });
+  net._presTick = () => {}; net._presPublish = async () => false; // 06-12: el aviso de presencia (uno por persona) lo prueban traficoreles/presenciae2e; aquí se cuentan los sobres a B
   U.forEach((u) => net._connect(u));
   for (let i = 0; i < 100 && net.openRelayUrls().length + 0 < 4 && [...net.relays.values()].filter((x) => x.open).length < 4; i++) await sleep(50);
   // A: s0 solo de escucha, s1 en uso para publicar

@@ -40,7 +40,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const nuevo = async (state) => {
     const net = new NetLink({ localNexoId: A, getBLEContacts: () => contacts, _onNetPayload: () => {} });
     if (state) net.state = state;
-    net._saveState = () => {}; net._wk = 0; net._wake = () => { net._wk++; }; net._hello = () => {}; net._helloAll = () => {};
+    net._saveState = () => {}; net._wk = 0; net._wake = () => { net._wk++; }; net._hello = () => {}; net._helloAll = () => {}; net._presTick = () => {}; net._presPublish = async () => false; /* 06-12: el aviso de presencia no es del calendario (traficoreles/presenciae2e) */
     [B, C].forEach((id) => net.pairs.set(id, { pub: 'PK-' + id, kraw, aes }));
     net._connect(R0); net._connect(R1);
     for (let i = 0; i < 100 && [...net.relays.values()].filter((x) => x.open).length < 2; i++) await sleep(50);

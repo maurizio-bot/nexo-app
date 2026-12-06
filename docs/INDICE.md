@@ -31,7 +31,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/CAMINOS.md` | estado + decisiones | ✅ | — | 🔴 | Documento vivo del área: empezar aquí. |
-| `docs/PRESENCIA_RELES.md` | diseño + plan | ✅ | aprobado 06-12, sin empezar | 🔴 | Saludos/presencia, grupos y copias en relés: tráfico ∝ acciones. |
+| `docs/PRESENCIA_RELES.md` | diseño + plan | ✅ | aprobado 06-12; (a)+(c) hechos 06-12 noche, faltan b/d/e | 🔴 | Saludos/presencia, grupos y copias en relés: tráfico ∝ acciones. |
 | `docs/DECISIONES_30-11.md` | decisiones del dueño | ✅ | — | 🔴 | §3 escaneo BT, §4 camino según dónde está el otro, §6 diagnósticos 29-11, §7 rangos bueno/intermedio/malo; manda sobre el plan BT y el contrato. |
 | `docs/CALIDAD_CAMINOS.md` | estándar + registro | ✅ | Bluetooth 49 % · internet 58 % | 🔴 | Casillas M1–M12 por camino, nivel 0–5; huecos de Bluetooth. |
 | `docs/COORDINACION_CAMINOS.md` | diseño + plan | ✅ | P1–P3 en app | 🔴 | Dos Nexbeat se dicen su estado y eligen juntos; escalones P1–P5. |

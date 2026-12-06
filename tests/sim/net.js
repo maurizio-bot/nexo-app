@@ -94,7 +94,9 @@ const tokenOf = (nx, day) => crypto.createHash('sha256').update('nexo-lan|' + nx
     A.win.bleInterface.net.tick(); B.win.bleInterface.net.tick();
     r.por_tor_s = await waitFor(() => logs.some((l) => /\[A\].*conectado por Tor/.test(l)) && logs.some((l) => /\[B\].*conectado por Tor/.test(l)), 60000);
   }
-  const ev0 = r1.events.length + r2.events.length;
+  // 06-12: el aviso de presencia (kind 30078, uno por persona, sale cada 2 min a la vista) no es del envío: se cuentan los sobres de mensajes
+  const evMsg = () => r1.events.concat(r2.events).filter((e) => e.kind !== 30078).length;
+  const ev0 = evMsg();
   // 1) Textos (corto y largo) y foto por internet
   const ble0 = nA.sent.length;
   sendText(A, 'SECRETO-corto por internet');
@@ -106,7 +108,7 @@ const tokenOf = (nx, day) => crypto.createHash('sha256').update('nexo-lan|' + nx
   const foto = await sendFile(A, 'foto.jpg', 300000);
   r.foto_300KB_llega_s = await waitFor(() => has(B, idA, (m) => m.attachmentType && !m._own && (m.attachmentPayload || nB.files.get(m.attachmentRef)) === foto.toString('base64')), 90000);
   r.escrituras_bluetooth = nA.sent.length - ble0;
-  r.eventos_a_los_relés_durante_el_envío = r1.events.length + r2.events.length - ev0;
+  r.eventos_a_los_relés_durante_el_envío = evMsg() - ev0;
   if (withTor) r.paquetes_por_tor = nA.stats.torOut || 0;
   sendText(B, 'respuesta de B');
   r.respuesta_llega_s = await waitFor(() => has(A, idB, (m) => m.content === 'respuesta de B'), 30000);

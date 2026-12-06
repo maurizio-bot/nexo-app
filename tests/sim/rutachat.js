@@ -6,7 +6,7 @@
 //      B: en pocos segundos A ve a B por internet (3145: nunca, en 10 s);
 //  R2  el primer texto tras abrir sale sin esperar: ✓✓ medido desde que se pulsa enviar;
 //  R3  tope: abrir y cerrar el chat 5 veces en 10 s → ≤ 2 saludos; al escribir (otra vez caducado) un saludo como mucho por 20 s,
-//      y B vuelve a verse en línea.
+//      y B vuelve a verse en línea. 06-12: con presencia, además uno por contacto y entrada a la app: R3a y R3b son entradas nuevas.
 // Uso: node rutachat.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -77,11 +77,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // La presencia caduca en los dos (B estuvo sin internet y volvió sin que A se enterase): nadie saluda solo
   const stale = async () => {
     const now = Date.now();
-    [[A, idB], [B, idA]].forEach(([p, nx]) => { const pe = net(p).peers.get(nx) || {}; pe.lastRx = now - 200000; pe.helloAt = now - 25000; net(p).peers.set(nx, pe); });
+    [[A, idB], [B, idA]].forEach(([p, nx]) => { const pe = net(p).peers.get(nx) || {}; pe.lastRx = now - 200000; pe.helloAt = now - 25000; if (pe.presT) pe.presT = now - 400000; /* 06-12: y su aviso de presencia */ net(p).peers.set(nx, pe); });
     await net(A).tick(); await net(B).tick();
   };
   await stale();
   r.caducado = !sees(A, idB) && !sees(B, idA);
+  const newEntry = () => { net(A)._entry = (net(A)._entry || 0) + 1; };
   const probes = () => logs.filter((l) => l.indexOf('[A]') >= 0 && l.indexOf('[RUTA]') >= 0 && l.indexOf('saludo por internet') >= 0).length;
   // R1: abrir el chat → B por internet
   const p0 = probes(), tOpen = Date.now();
@@ -99,6 +100,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // R3a: abrir y cerrar 5 veces en 10 s
   await sleep(21000);
   await stale(); // caducado: la 1.ª apertura saluda, las demás no
+  newEntry(); // 06-12 (PRESENCIA_RELES.md condición 3): un saludo al abrir por contacto y ENTRADA a la app: esto es otra entrada
   const p1 = probes();
   for (let i = 0; i < 5; i++) { await openChatWith(A, 'B'); await sleep(1200); await closeChat(A); }
   r.R3_saludos_5_aperturas = probes() - p1;
@@ -108,6 +110,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const p2 = probes();
   await openChatWith(A, 'B');
   await sleep(25000); await stale(); // pasan 20 s del saludo de abrir; vuelve a caducar
+  newEntry(); // (otra entrada: volvió a la app con el chat abierto)
   const p3 = probes();
   const inp = A.win.document.getElementById('message-input');
   for (const v of ['h', 'ho', 'hol', 'hola']) { inp.value = v; inp.dispatchEvent(new A.win.Event('input', { bubbles: true })); await sleep(300); }
