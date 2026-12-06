@@ -49,3 +49,28 @@ export function ordenar(urls, mapa, now) {
   return (urls || []).map(function(u, i) { return { u: u, i: i, p: puntuar(mapa && mapa[u], now) }; })
     .sort(function(a, b) { return b.p - a.p || a.i - b.i; }).map(function(x) { return x.u; });
 }
+
+// 06-12 (docs/PRESENCIA_RELES.md condición 8; diag. S24 3229: cada sobre iba a los 4–6 relés que lee el contacto y los relés nos frenaron,
+// «too many gift wraps»): HASTA 2 COPIAS aceptadas por sobre, no a todos sus relés. Orden: los que NO están cerca de su tope aprendido
+// primero (se desvía ANTES del castigo), luego la puntuación (aceptación, rapidez del OK, sin castigos) y, a igual, más hueco libre mío este
+// minuto; entre los igual de buenos (a ROT_MARGEN del mejor: un relé sin datos vale 0,5 y uno sano ~0,7; uno con un castigo o que acepta la
+// mitad queda fuera) se ROTA, para repartir la cuenta entre todos sus relés. Las 2 primeras son las copias; las demás, la reserva (si uno
+// no da OK a tiempo o dice que no, el siguiente). Si solo lee 2, esos 2.
+export const COPIAS = Object.freeze({ N: 2, OK_MS: 4000, ROT_MARGEN: 0.2, CERCA_PARTE: 0.2 });
+// ¿Está cerca de su tope este minuto? enviados, cap (0 = sin tope), baja (saludo: la mitad). Cerca = le queda ≤ 20 % (mín. 1) de sitio.
+export function cercaDelTope(enviados, cap, baja) {
+  if (!cap) return false;
+  var lim = baja ? Math.max(1, Math.floor(cap / 2)) : cap;
+  return lim - enviados <= Math.max(1, Math.ceil(lim * COPIAS.CERCA_PARTE));
+}
+// cand: [{ u, p (puntuar), cerca (bool), libre (sitio este minuto; Infinity sin tope) }] en el orden de la lista; rot: contador de rotación.
+// Devuelve las URLs en el orden en que se usan (las COPIAS.N primeras son las copias; las demás, la reserva).
+export function elegirCopias(cand, rot) {
+  var l = (cand || []).map(function(c, i) { return { u: c.u, p: typeof c.p === 'number' ? c.p : 0.5, cerca: c.cerca ? 1 : 0, libre: c.libre == null ? Infinity : c.libre, i: i }; });
+  if (!l.length) return [];
+  l.sort(function(a, b) { return (a.cerca - b.cerca) || (b.p - a.p) || (b.libre === a.libre ? 0 : (b.libre > a.libre ? 1 : -1)) || (a.i - b.i); });
+  var best = l[0], k = 0;
+  while (k < l.length && l[k].cerca === best.cerca && best.p - l[k].p <= COPIAS.ROT_MARGEN + 1e-9) k++;
+  var n = Math.max(0, Math.floor(rot || 0)) % k, grupo = l.slice(0, k);
+  return grupo.slice(n).concat(grupo.slice(0, n)).concat(l.slice(k)).map(function(x) { return x.u; });
+}
