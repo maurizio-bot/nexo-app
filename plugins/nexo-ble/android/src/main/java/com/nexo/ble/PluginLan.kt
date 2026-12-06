@@ -235,14 +235,20 @@ private fun NexoBlePlugin.lanWatchWifi() {
     try {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val req = android.net.NetworkRequest.Builder().addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI).build()
+        // 06-12 (auditoría, hallazgo 16): se escanea cuando la red Wi-Fi YA TIENE dirección IPv4 (aviso onLinkPropertiesChanged), una vez por
+        // red. Antes: 1,5 s fijos tras onAvailable (con DHCP lento el escaneo salía sin dirección y no encontraba a nadie; con DHCP rápido
+        // se perdía 1,5 s).
+        val hechas = java.util.Collections.synchronizedSet(HashSet<android.net.Network>())
         val cb = object : android.net.ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: android.net.Network) {
-                mainHandler.postDelayed({
+            override fun onLinkPropertiesChanged(network: android.net.Network, lp: android.net.LinkProperties) {
+                if (lp.linkAddresses.none { it.address is java.net.Inet4Address } || !hechas.add(network)) return
+                mainHandler.post {
                     lanLastSweep = System.currentTimeMillis()
                     lanBeacon?.scan(true)
                     notifyListeners("onLanNet", JSObject().put("wifi", true))
-                }, 1500)
+                }
             }
+            override fun onLost(network: android.net.Network) { hechas.remove(network) }
         }
         cm.registerNetworkCallback(req, cb)
         lanNetCb = cb

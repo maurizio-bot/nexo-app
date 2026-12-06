@@ -9,6 +9,7 @@ import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 
 import { takeInviteCode, inviteCodeOk } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js';
+import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 
 // #dueño 04-11 (regla de caminos): cuando el Bluetooth SUELTA un mensaje (enlace muerto/atascado, p. ej. MTU 23), ese
 // enlace se considera muerto este rato y NO se elige para enviar → el resolvedor cae a internet/Wi-Fi («internet antes
@@ -28,15 +29,38 @@ export const BLE_LINK_METHODS = {
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
     this._resendPendingMessages(nx);
-    try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'Wi-Fi comprobado'); } catch (e) {} // 3080
+    try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'Wi-Fi comprobado'); } catch (e) { _rutaErr(this, 'upgradeLinks.lan', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: 'wifi' });
   },
 
   // 3022: corte de Wi-Fi en su margen con otro camino listo: los TEXTOS en vuelo pasan a ese camino; los archivos se quedan
   // esperando el margen (regla del dueño 23-10: «una foto a medias no cambia de camino por un pico»). lan.canReach ya no da el
   // Wi-Fi para lo nuevo mientras esté caído.
+  // 06-12 (auditoría, hallazgo 5): lo que iba por `from` sigue, CADA COSA con el orden de su tipo (elegir.js): los textos por donde
+  // saldría un texto nuevo y los archivos por donde saldría un archivo nuevo. Antes todo iba con el orden de los archivos (internet antes
+  // que Bluetooth) y un texto en vuelo acababa por internet mientras el siguiente salía por Bluetooth. `vale(id)` filtra destinos.
+  _relinkPorTipo(from, nx, opts, vale) {
+    var ack = this.ackSystem, o = opts || {};
+    if (!ack || typeof ack.relink !== 'function') return { text: null, file: null };
+    var ok = typeof vale === 'function' ? vale : function(d) { return !!d; };
+    // Fusión 06-12: el destino lo decide elegir() (vía _rutaElegir: solo caminos LISTOS, nunca la dirección vieja de _resolveFallback);
+    // o.sin = un camino que no cuenta (el que se está dejando).
+    var q = o.sin ? { sin: o.sin } : undefined;
+    var tN = this._rutaElegir(nx, 'text', q).id, fN = o.textsOnly ? null : this._rutaElegir(nx, null, q).id;
+    if (!ok(tN)) tN = null;
+    if (!ok(fN)) fN = null;
+    if (o.sin || o.nadaSinCamino) { o = Object.assign({}, o); delete o.sin; }
+    var nada = !!o.nadaSinCamino; delete o.nadaSinCamino;
+    var go = function(d, oo) { if (d || !nada) ack.relink(from, d, oo); }; // nadaSinCamino: sin destino, lo suyo se queda donde va
+    if (o.textsOnly) { go(tN, o); return { text: tN, file: null }; }
+    if (_normMac(tN || '') === _normMac(fN || '')) { go(fN, o); return { text: tN, file: fN }; }
+    go(tN, Object.assign({}, o, { textsOnly: true }));
+    go(fN, o);
+    return { text: tN, file: fN };
+  },
+
   _lanSoftDown(nexoId) {
-    var nx = _normId(nexoId), next = this._resolveDeviceIdForNexoId(nx);
+    var nx = _normId(nexoId), next = this._rutaElegir(nx, 'text', { sin: 'lan' }).id; // 06-12 (hallazgo 5): los textos, con el orden de los textos (elegir())
     if (!next || /^lan/i.test(String(next))) return;
     console.log('[WIFI] Corte con ' + nx + ': los textos en vuelo siguen por ' + (_netNx(next) ? 'internet' : 'Bluetooth') + ' mientras se espera al Wi-Fi');
     if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(_lanId(nx), next, { textsOnly: true });
@@ -45,12 +69,16 @@ export const BLE_LINK_METHODS = {
   _lanDown(nexoId) {
     var self = this, nx = _normId(nexoId), nd = _normMac(_lanId(nx));
     self._deviceStates.delete(nd);
-    var next = self._resolveDeviceIdForNexoId(nx);
-    var st = next ? self._getDeviceState(next) : {};
-    var direct = !!next && !_vNx(next) && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY);
-    if (!direct && next && _netNx(next) && this.net && this.net.canReach(nx)) direct = true; // sigue por internet
-    // Textos esperando confirmación y envíos por trozos siguen por Bluetooth donde iban (ble_ack.relink)
-    if (self.ackSystem && typeof self.ackSystem.relink === 'function') self.ackSystem.relink(_lanId(nx), direct ? next : null);
+    // Un destino vale si es un Bluetooth listo o internet con él (no un enlace de la lista vieja sin comprobar)
+    var vale = function(d) {
+      if (!d) return false;
+      var st = self._getDeviceState(d);
+      if (!_vNx(d) && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY)) return true;
+      return !!(_netNx(d) && self.net && self.net.canReach(nx)); // sigue por internet
+    };
+    // Textos esperando confirmación y envíos por trozos siguen, cada uno con el orden de su tipo (06-12, hallazgo 5)
+    var dst = self._relinkPorTipo(_lanId(nx), nx, {}, vale);
+    var direct = !!(dst.text || dst.file);
     if (!direct) self._markPeerLost(nx);
     if (self.relay) self.relay.onLinkChange();
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: direct ? 'bluetooth' : 'none' });
@@ -76,7 +104,11 @@ export const BLE_LINK_METHODS = {
   // el BT, lo marco muerto un rato y MUEVO lo que iba por ahí al mejor camino de AHORA (internet/Wi-Fi) con relink, si lo
   // hay. Cumple «internet antes que un Bluetooth muerto» y baja la espera. Si no hay otro camino, no cambia nada (sigue el
   // flujo normal del BT: reintento/pendiente). El cooldown evita volver a elegir el mismo enlace muerto al toque.
-  _markBleDead(mac) {
+  // 06-12 (auditoría, hallazgo 4): info.alive = el nativo vio llegar lo del otro por ese enlace mientras lo mío no salía: es CONTRAPRESIÓN
+  // (la radio no da abasto, p. ej. la ráfaga de saludos y suscripciones del puente al arrancar), no un enlace muerto. La 1.ª soltada así no
+  // lo marca ni mueve nada (el mensaje se reintenta); una 2.ª seguida (< 3 min) sí: un enlace a medias (me llega lo suyo, lo mío nunca sale)
+  // no se queda colgado. Reemplaza la excepción por identidad del vecino-puente (24-11), que tapaba también un puente muerto de verdad.
+  _markBleDead(mac, info) {
     var self = this, nd = _normMac(mac);
     if (!nd || !this._bleDeadUntil) return;
     var now = Date.now();
@@ -87,12 +119,13 @@ export const BLE_LINK_METHODS = {
     this._bleDeadUntil.set(nd, until);
     var nx = _normId(this._macToNexoId.get(nd));
     this._bleDeadStrikes.set(nd, { n: n, at: now });
+    if (info && info.alive === true && n === 1) {
+      this._bleDeadUntil.delete(nd); // la racha (n) queda anotada: una 2.ª soltada seguida sí lo marca
+      console.log('[BLEInterface] BT de ' + (nx || nd) + ' soltó un mensaje pero sigue vivo (lo suyo llegó hace ' + Math.round((info.rxAgoMs || 0) / 100) / 10 + ' s): contrapresión, no lo doy por muerto'); // i18n-ok: registro
+      return;
+    }
     if (!nx) return;
     try { btFalla(this, nx, 'escritura_soltada'); } catch (e) {} // M9b: SIN_AVANCE
-    // 24-11 (diagnóstico S24 07:38, puente con Roberto): el enlace por el que un vecino me PRESTA su internet no se da por muerto por una
-    // escritura soltada en la ráfaga del arranque (saludos y suscripciones): era mi único camino a internet; al marcarlo muerto el desempate
-    // cerraba sus dos enlaces y se reconectaba 3 veces en 10 min. El puente reintenta lo suyo en orden (gw_link _txPump).
-    try { if (this.net && this.net.gw && this.net.gw.isBridge(nx)) { this._bleDeadUntil.delete(nd); this._bleDeadStrikes.delete(nd); console.log('[BLEInterface] BT de ' + nx + ' soltó un mensaje, pero es mi puente a internet: no lo doy por muerto'); return; } } catch (e) {}
     // Android usa VARIAS direcciones BT para el mismo NEXO (anunciar vs conectar); con MTU 23 suelen estar todas igual de
     // mal. Marco muertas TODAS las de este contacto → el resolvedor cae a internet de una, sin ir dirección por dirección.
     this._deviceStates.forEach(function (st, key) {
@@ -136,10 +169,10 @@ export const BLE_LINK_METHODS = {
   _lanDegraded(nexoId, on) {
     var nx = _normId(nexoId);
     if (on) {
-      // Ronda 2760 (regla del dueño): Wi-Fi muy malo → internet; si no, Bluetooth (3079: también con datos móviles, Bluetooth de emergencia)
-      // M11c (06-12): ese orden lo da elegir() (lo general sin el Wi-Fi); además no manda a un internet en MALO si el Bluetooth está bien.
-      var to = this._rutaElegir(nx, null, { sin: 'lan' }).id;
-      if (to && this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(_lanId(nx), to, { keepTooBig: true }); // 2975: lo grande sigue por el Wi-Fi (degradado ≠ caído)
+      // Ronda 2760 / 3079 / escalón 3: lo que iba por el Wi-Fi malo sale por donde lo mandaría elegir() sin el Wi-Fi, CADA COSA con el
+      // orden de su tipo (06-12, auditoría hallazgo 5: textos Bluetooth antes que internet; archivos internet antes que Bluetooth); elegir()
+      // tampoco manda a un camino en MALO si hay otro bien. 2975: lo grande sigue por el Wi-Fi (degradado ≠ caído). Sin otro camino, nada se mueve.
+      this._relinkPorTipo(_lanId(nx), nx, { keepTooBig: true, nadaSinCamino: true, sin: 'lan' });
     }
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
   },
@@ -161,7 +194,7 @@ export const BLE_LINK_METHODS = {
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
     this._resendPendingMessages(nx);
-    try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) {} // 3080
+    try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) { _rutaErr(this, 'upgradeLinks.net', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
   },
 
@@ -183,12 +216,12 @@ export const BLE_LINK_METHODS = {
   // contacto pasa a Wi-Fi) para el caso de que sea MI internet el que faltaba al mandar.
   _netOnline() {
     var self = this;
-    try { if (typeof self._blobRetryNow === 'function') self._blobRetryNow(); } catch (e) {} // Fase B (2969): bajadas del buzón de archivos que esperaban internet
-    try { if (self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') self.ackSystem.resumeOutgoingTransfers(); } catch (e) {}
+    try { if (typeof self._blobRetryNow === 'function') self._blobRetryNow(); } catch (e) { _rutaErr(self, 'netOnline.blob', e); } // Fase B (2969): bajadas del buzón de archivos que esperaban internet
+    try { if (self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') self.ackSystem.resumeOutgoingTransfers(); } catch (e) { _rutaErr(self, 'netOnline.resume', e); }
     var cs = (self.net && typeof self.net._netContacts === 'function') ? self.net._netContacts() : [];
     cs.forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
-      if (nx && typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(nx); } catch (e) {} }
+      if (nx && typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(nx); } catch (e) { _rutaErr(self, 'netOnline.resend', e); } }
     });
   },
 

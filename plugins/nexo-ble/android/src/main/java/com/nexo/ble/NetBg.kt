@@ -305,6 +305,11 @@ class NetBg(
     private var modeKey = "" // lo último anotado en el registro sobre el modo (solo el hilo del bucle)
     private val seen = LinkedHashSet<String>()
     private val helloAt = HashMap<String, Long>()   // 3234: cuándo contesté el último saludo de cada contacto
+    // 06-12 (auditoría, hallazgo 8): cuándo oí por última vez a cada contacto (cualquier sobre suyo que abrió bien, saludos incluidos).
+    // Con la app oculta los saludos los contesta este nativo y no pasan a la app: al volver, su «en línea» se calculaba con un dato
+    // viejo (todos «fuera de internet» un momento). La app lo recoge con netBgDrain (rx) y lo usa como su última recepción.
+    private val rxAt = HashMap<String, Long>()
+    fun rxForApp(): Map<String, Long> = synchronized(rxAt) { HashMap(rxAt) }
     // 3033 (dueño 12-11: «si me llega un mensaje ya debe quedarse en el chat, no cargarse cuando abro el chat»): lo que se
     // recibió y se avisó en segundo plano se GUARDA aquí (el evento del relé tal cual, cifrado) y la app lo recoge al volver
     // (drainForApp → netBgDrain) en vez de esperar a reconectar con los relés y pedirlo otra vez (tardaba 17 s o más).
@@ -438,6 +443,8 @@ class NetBg(
     fun onWifi() = netType == "wifi"
     /** 3323: los que me ayudaron en los últimos 30 días (la app los manda con la configuración): a ellos, también fotos y audios. */
     @Volatile var gwHelp: Set<String> = emptySet()
+    /** 06-12 (auditoría, hallazgo 3): se abrió un relé (vuelve internet tras un cambio de red): el puente sin la app suelta lo que esperaba. */
+    @Volatile var onRelayOpen: (() -> Unit)? = null
     /** 3321: «toque» que despierta a un contacto de quien no tiene internet (lo pidió por el puente). false = sin enviador. */
     fun wakeToken(token: String): Boolean { val u = outbox.wakeUrl; if (u.isEmpty()) return false; try { wake(u, token) } catch (e: Throwable) { return false }; return true }
     // 3190: también sin contactos por internet (alguien nuevo que espera solicitudes): con mi ID ya se escucha mi buzón de solicitudes
@@ -702,6 +709,7 @@ class NetBg(
             val note = reopenNote(r.closedAt, r.openedAt)
             r.closedAt = 0L
             if (note != null && running) log("Relé ${r.url}: $note")
+            try { onRelayOpen?.invoke() } catch (e: Throwable) { }
             subscribe(r)
         } catch (e: Exception) {
             r.ws = null
@@ -776,6 +784,8 @@ class NetBg(
         if (c == null) { if (toReq) onReqEvent(ev, ts); return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return
         since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
+        // 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea)
+        run { val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
             o.optJSONArray("lr")?.let { a -> val t = o.optLong("t"); val l = (0 until minOf(a.length(), RelayPolicy.LECTURAS_MAX)).map { a.optString(it) }.filter { it.isNotEmpty() && it.length < 200 }

@@ -1,0 +1,267 @@
+/**
+ * Nexbeat — «Crear cuenta» / «Ya tengo cuenta» y la COPIA DE LA CUENTA (Fénix fase 3 puntos 1, 2, 3 y 6; dueño 05-12: «seguro, pero tan
+ * rápido e intuitivo como la primera instalación»; docs/FENIX.md §Fase 3).
+ *  - En la portada (primeros.js): «Crear cuenta» (el botón de siempre) y «Ya tengo cuenta». «Ya tengo cuenta» busca sola y usa lo
+ *    primero que encuentra, sin menús: lo de Google Block Store si trae la cuenta (sin preguntar nada; se mira en silencio al abrir la
+ *    portada), si no la copia del teléfono (selector de Android de un toque → contraseña → cuenta en segundos) y, si no hay copia,
+ *    Fénix (se lo pide a los contactos cerca al arrancar). La cuenta se escribe ANTES de arrancar la app: arranca ya como el usuario.
+ *  - Punto 6: con restos de otra cuenta (Google Block Store de este teléfono), «Crear cuenta» pregunta antes.
+ *  - Tras crear la cuenta, en un momento natural (con el primer contacto, fuera de un chat y pasada la bienvenida) se ofrece la copia
+ *    con contraseña; también en Ajustes → Copia de seguridad. Si se pierde el permiso del archivo, se avisa.
+ * Prueba: tests/sim/copiacuenta.js.
+ */
+import { t } from './i18n.js';
+import { copiaNativa, copiaEstado, copiaCrear, copiaSync, bsMirar, olvidarRestos, restaurarDesdeBS, elegirCopia, restaurarDesdeArchivo } from '../fenix/copia_cuenta.js';
+
+var K_FENIX = 'nexbeat_fenix_al_abrir', K_OFERTA = 'nexbeat_copia_oferta', OFERTA_OTRA_MS = 7 * 86400000, PASS_MIN = 8;
+function _get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function _set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function _del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function _rm(el) { if (el && el.parentNode) el.parentNode.removeChild(el); }
+
+function _styles() {
+  if (document.getElementById('nx-ci-styles')) return;
+  var s = document.createElement('style'); s.id = 'nx-ci-styles';
+  s.textContent = [
+    '.nx-ci-ov{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px 18px calc(24px + env(safe-area-inset-bottom,0px));box-sizing:border-box;}',
+    '.nx-ci-ov.dim{background:rgba(0,0,0,.72);}',
+    '.nx-ci-box{width:100%;max-width:380px;text-align:center;}',
+    '.nx-ci-ov.dim .nx-ci-box{background:var(--nx-sheet,#141526);border:1px solid var(--nx-line,#2a2b40);border-radius:18px;padding:18px;}',
+    '.nx-ci-t{font-size:22px;font-weight:800;margin:0 0 8px;}',
+    '.nx-ci-s{font-size:14.5px;line-height:1.5;color:rgba(255,255,255,.75);margin:0 0 16px;}',
+    '.nx-ci-m{font-size:13.5px;line-height:1.45;color:#ff8a8a;min-height:18px;margin:0 0 10px;}',
+    '.nx-ci-in{display:block;width:100%;box-sizing:border-box;padding:13px 14px;margin:0 0 10px;border-radius:14px;border:1px solid #3a3b55;background:#0d0e1a;color:#fff;font-size:16px;font-family:inherit;}',
+    '.nx-ci-btn{display:block;width:100%;padding:15px;border:none;border-radius:16px;font-size:17px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(135deg,#00c8ff,#a855f7);font-family:inherit;}',
+    '.nx-ci-ghost{display:block;width:100%;margin-top:10px;padding:11px;border:none;background:transparent;color:rgba(255,255,255,.7);font-size:14px;cursor:pointer;font-family:inherit;}',
+    '.nx-ci-card{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483646;background:var(--nx-sheet,#141526);border:1px solid var(--nx-line,#2a2b40);border-radius:18px;padding:16px;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:440px;margin:0 auto;}',
+    '.nx-ci-card .nx-ci-t{font-size:16px;margin:0 0 4px;}.nx-ci-card .nx-ci-s{font-size:13.5px;margin:0 0 12px;}'
+  ].join('\n');
+  document.head.appendChild(s);
+}
+/** Pantalla completa (o atenuada) al frente: al final de <body>, z-index máximo. */
+function _pantalla(id, dim) {
+  _styles(); _rm(document.getElementById(id));
+  var ov = _el('div', 'nx-ci-ov' + (dim ? ' dim' : '')); ov.id = id; ov.setAttribute('role', 'dialog');
+  var box = _el('div', 'nx-ci-box'); ov.appendChild(box);
+  document.body.appendChild(ov);
+  return { ov: ov, box: box };
+}
+function _btn(id, cls, txt) { var b = _el('button', cls, txt); b.id = id; b.type = 'button'; return b; }
+
+// ── PORTADA: «Crear cuenta» / «Ya tengo cuenta» ───────────────────────────────────────────────────────────────────────────────
+/**
+ * Añade «Ya tengo cuenta» a la portada y pone la pregunta de los restos delante de «Crear cuenta».
+ * fin(modo): 'nueva' (sigue como siempre), 'recuperada' (la cuenta ya está escrita: arranca como el usuario) o 'fenix'.
+ */
+export function cuentaPortada(box, go, fin) {
+  var nat = copiaNativa();
+  if (!nat.saf && !nat.bs) { go.onclick = function() { fin('nueva'); }; return; } // Kotlin anterior: como antes
+  var mira = bsMirar().catch(function() { return { disponible: false, info: null }; }); // en silencio, al abrir la portada
+  go.onclick = function() {
+    mira.then(function(bs) {
+      if (!(bs && bs.info)) { fin('nueva'); return; }
+      // Punto 6: restos de otra cuenta en este teléfono
+      var p = _pantalla('nx-restos', true);
+      p.box.appendChild(_el('div', 'nx-ci-t', t('ci_restos_t', '¿Crear una cuenta nueva?')));
+      p.box.appendChild(_el('div', 'nx-ci-s', t('ci_restos_s', 'Había una cuenta en este teléfono; ya no se podrá recuperar desde aquí. ¿Seguir?')));
+      var si = _btn('nx-restos-ok', 'nx-ci-btn', t('ci_restos_si', 'Seguir y crear una cuenta nueva'));
+      var tengo = _btn('nx-restos-tengo', 'nx-ci-ghost', t('ci_restos_es_mia', 'Es mía: recuperarla'));
+      var no = _btn('nx-restos-no', 'nx-ci-ghost', t('ci_volver', 'Volver'));
+      p.box.append(si, tengo, no);
+      si.onclick = function() { _rm(p.ov); console.log('[COPIA] Crear cuenta: se reemplazan los restos de otra cuenta (' + bs.info.nx + ')'); olvidarRestos().then(function() { fin('nueva'); }); };
+      tengo.onclick = function() { _rm(p.ov); yaTengoCuenta(mira, fin); };
+      no.onclick = function() { _rm(p.ov); };
+    });
+  };
+  var b = _btn('nx-portada-tengo', 'nx-pri-ghost', t('ci_tengo', 'Ya tengo cuenta'));
+  b.onclick = function() { yaTengoCuenta(mira, fin); };
+  box.appendChild(b);
+}
+
+function _listo(p, n, fin) {
+  p.box.textContent = '';
+  p.box.appendChild(_el('div', 'nx-ci-t', t('ci_lista_t', '✅ Tu cuenta ya está aquí')));
+  p.box.appendChild(_el('div', 'nx-ci-s', t('ci_lista_s', 'Con {n} contacto(s). Tus contactos verán que volviste.').replace('{n}', n)));
+  console.log('[COPIA] Cuenta recuperada (' + n + ' contactos): reinicio como el usuario');
+  setTimeout(function() { fin('recuperada'); }, 800);
+}
+
+/** «Ya tengo cuenta»: Google → copia del teléfono → Fénix, sin menús. */
+export function yaTengoCuenta(mira, fin) {
+  var p = _pantalla('nx-tengo');
+  p.box.appendChild(_el('div', 'nx-ci-t', t('ci_buscando', 'Buscando tu cuenta…')));
+  Promise.resolve(mira).then(function(bs) {
+    var info = bs && bs.info;
+    if (info && info.acc) {
+      console.log('[COPIA] Ya tengo cuenta: la cuenta estaba en Google Block Store');
+      return restaurarDesdeBS(info).then(function(n) { _listo(p, n, fin); });
+    }
+    return _elegir(p, info, fin);
+  }).catch(function(e) { console.warn('[COPIA] Ya tengo cuenta: ' + (e && e.message)); _fenix(p, fin); });
+}
+
+function _elegir(p, info, fin) {
+  p.box.textContent = '';
+  p.box.appendChild(_el('div', 'nx-ci-t', t('ci_elige_t', 'Elige la copia de tu cuenta')));
+  p.box.appendChild(_el('div', 'nx-ci-s', t('ci_elige_s', 'Está en Documentos › Nexbeat: «Nexbeat-cuenta». Tócala.')));
+  return elegirCopia().then(function(sel) {
+    if (sel.cancelado) { console.log('[COPIA] Ya tengo cuenta: sin copia del teléfono → Fénix'); _fenix(p, fin); return; }
+    if (sel.error) { _fenix(p, fin, t('ci_no_es_copia', 'Ese archivo no es una copia de Nexbeat.')); return; }
+    // Google guardaba solo la llave (la cuenta no cabía): la copia se abre con ella, sin contraseña
+    if (info && info.L && info.nx === sel.o.nx && sel.o.wl) {
+      return restaurarDesdeArchivo(sel, { L: info.L }, info.L).then(function(n) { _listo(p, n, fin); }).catch(function() { _clave(p, sel, info, fin); });
+    }
+    _clave(p, sel, info, fin);
+  });
+}
+
+function _clave(p, sel, info, fin) {
+  p.box.textContent = '';
+  p.box.appendChild(_el('div', 'nx-ci-t', t('ci_clave_t', 'Escribe la contraseña de tu copia')));
+  var inp = _el('input', 'nx-ci-in'); inp.id = 'nx-tengo-pass'; inp.type = 'password'; inp.autocomplete = 'current-password';
+  var msg = _el('div', 'nx-ci-m'); msg.id = 'nx-tengo-msg';
+  var ok = _btn('nx-tengo-abrir', 'nx-ci-btn', t('ci_abrir', 'Abrir mi cuenta'));
+  var otra = _btn('nx-tengo-otra', 'nx-ci-ghost', t('ci_otra_copia', 'Elegir otro archivo'));
+  p.box.append(inp, msg, ok, otra);
+  var corriendo = false;
+  ok.onclick = function() {
+    if (corriendo || !inp.value) return;
+    corriendo = true; msg.textContent = ''; ok.textContent = t('ci_abriendo', 'Abriendo…');
+    restaurarDesdeArchivo(sel, { pass: inp.value }, info && info.nx === sel.o.nx ? info.L : null).then(function(n) { _listo(p, n, fin); }).catch(function(e) {
+      corriendo = false; ok.textContent = t('ci_abrir', 'Abrir mi cuenta');
+      var m = e && e.message;
+      msg.textContent = m === 'clave' ? t('ci_clave_mala', 'Contraseña incorrecta. Prueba otra vez.') : t('ci_danada', 'La copia está dañada o se modificó: no se puede abrir.');
+      console.warn('[COPIA] La copia no abrió: ' + (m === 'clave' ? 'contraseña incorrecta' : 'dañada o modificada (GCM)'));
+    });
+  };
+  otra.onclick = function() { _elegir(p, info, fin); };
+  try { inp.focus(); } catch (e) {}
+}
+
+function _fenix(p, fin, aviso) {
+  p.box.textContent = '';
+  p.box.appendChild(_el('div', 'nx-ci-t', t('ci_fenix_t', 'Tus contactos te la devuelven')));
+  if (aviso) { var m = _el('div', 'nx-ci-m', aviso); p.box.appendChild(m); }
+  p.box.appendChild(_el('div', 'nx-ci-s', t('ci_fenix_s', 'No hay una copia en este teléfono. Con Fénix, tus contactos que estén cerca con Nexbeat abierto confirman que eres tú y tu cuenta vuelve.')));
+  var go = _btn('nx-tengo-fenix', 'nx-ci-btn', t('ci_fenix_go', 'Pedir ayuda a mis contactos'));
+  var otra = _btn('nx-tengo-otra', 'nx-ci-ghost', t('ci_buscar_copia', 'Buscar la copia otra vez'));
+  p.box.append(go, otra);
+  go.onclick = function() { _set(K_FENIX, '1'); _rm(p.ov); fin('fenix'); };
+  otra.onclick = function() { _elegir(p, null, fin); };
+}
+
+// ── Después de arrancar ───────────────────────────────────────────────────────────────────────────────────────────────────────
+/** main_chats.js, tras arrancar: Fénix si se pidió en la portada; avisos de la copia; la oferta en un momento natural. */
+export function cuentaTrasArrancar(bi, opts) {
+  opts = opts || {};
+  var B = function() { return bi || window.bleInterface || null; };
+  if (_get(K_FENIX) === '1') { _del(K_FENIX); setTimeout(function() { _fenixArranca(B()); }, 1500); }
+  window.addEventListener('nexo:copia:perdida', function() { _perdida(); });
+  if (!copiaNativa().saf) return;
+  var mirar = function() {
+    var n = 0; try { n = (B().getBLEContacts() || []).length; } catch (e) {}
+    if (!n || copiaEstado().hay || document.getElementById('nx-copia-oferta')) return;
+    var at = Number(_get(K_OFERTA) || 0); if (at && Date.now() - at < OFERTA_OTRA_MS) return;
+    var ocupado = (opts.ocupado && opts.ocupado()) || document.getElementById('nx-pri-ask') || document.getElementById('nx-espera') || document.getElementById('nexo-name-overlay');
+    if (ocupado) { setTimeout(mirar, 5000); return; }
+    _oferta();
+  };
+  window.addEventListener('nexo:ble:contactAdded', function() { setTimeout(mirar, 3000); });
+  setTimeout(mirar, 8000);
+}
+
+function _fenixArranca(bi) {
+  var fx = bi && bi.fenix; if (!fx || fx.recovery) return;
+  console.log('[COPIA] Ya tengo cuenta → Fénix: pido ayuda a los contactos cerca');
+  fx.startRecovery(bi.localDeviceName || '');
+  _styles();
+  var c = _el('div', 'nx-ci-card'); c.id = 'nx-fenix-rec'; c.setAttribute('role', 'dialog');
+  var tt = _el('div', 'nx-ci-t', t('ci_fenix_buscando', '🔥 Recuperando tu cuenta con tus contactos'));
+  var st = _el('div', 'nx-ci-s', t('ci_fenix_cerca', 'Pide a tus contactos que estén cerca con Nexbeat abierto: les saldrá un aviso para confirmar que eres tú.'));
+  var x = _btn('nx-fenix-rec-no', 'nx-ci-ghost', t('ci_cancelar', 'Cancelar'));
+  c.append(tt, st, x);
+  x.onclick = function() { try { fx.cancelRecovery(); } catch (e) {} _rm(c); };
+  // API de los guardianes (fenix_rec.js): estados searching|asking|progress|need_bt|need_pin|pin_bad|cancelled y nexo:fenix:restored.
+  // El PIN lo pide fenix_aviso_ui.js y el reinicio tras recuperar lo hace profile.js: aquí solo se dice en qué va.
+  window.addEventListener('nexo:fenix:recovery', function(e) {
+    var d = (e && e.detail) || {};
+    if (d.state === 'cancelled') { _rm(c); return; }
+    if (d.state === 'need_bt') { st.textContent = t('fx3_need_bt', 'Ya tienes {got} confirmaciones, pero falta una EN PERSONA: acércate a uno de tus contactos con Nexbeat abierto (Bluetooth).').replace('{got}', d.got || 0); return; }
+    if (d.state === 'need_pin' || d.state === 'pin_bad') { st.textContent = t('fx3_pin_need', 'Esta cuenta tiene un solo contacto: escribe tu PIN de Fénix para terminar.'); return; }
+    if (d.got) st.textContent = t('ci_fenix_van', 'Confirmaron {got} de {need}.').replace('{got}', d.got).replace('{need}', d.need);
+  });
+  window.addEventListener('nexo:fenix:restored', function() { tt.textContent = t('prof_fenix_restored_toast', '✅ Cuenta recuperada. Reiniciando Nexbeat…'); st.textContent = ''; x.style.display = 'none'; });
+  document.body.appendChild(c);
+}
+
+function _oferta() {
+  _styles();
+  var c = _el('div', 'nx-ci-card'); c.id = 'nx-copia-oferta'; c.setAttribute('role', 'dialog');
+  c.appendChild(_el('div', 'nx-ci-t', t('ci_oferta_t', '🔐 Guarda una copia de tu cuenta')));
+  c.appendChild(_el('div', 'nx-ci-s', t('ci_oferta_s', 'Si reinstalas Nexbeat o cambias de teléfono, vuelves en segundos con tu contraseña. Se actualiza sola.')));
+  var si = _btn('nx-copia-oferta-ok', 'nx-ci-btn', t('ci_oferta_si', 'Crear la copia'));
+  var no = _btn('nx-copia-oferta-no', 'nx-ci-ghost', t('ci_ahora_no', 'Ahora no'));
+  c.append(si, no);
+  _set(K_OFERTA, String(Date.now()));
+  si.onclick = function() { _rm(c); copiaPantallaCrear(); };
+  no.onclick = function() { _rm(c); };
+  document.body.appendChild(c);
+}
+
+function _perdida() {
+  if (document.getElementById('nx-copia-perdida')) return;
+  _styles();
+  var c = _el('div', 'nx-ci-card'); c.id = 'nx-copia-perdida'; c.setAttribute('role', 'dialog');
+  c.appendChild(_el('div', 'nx-ci-t', t('ci_perdida_t', '⚠️ La copia de tu cuenta ya no se actualiza')));
+  c.appendChild(_el('div', 'nx-ci-s', t('ci_perdida_s', 'Se borró el archivo o se quitó el permiso. Vuelve a crearla para no perder tus contactos nuevos.')));
+  var si = _btn('nx-copia-perdida-ok', 'nx-ci-btn', t('ci_perdida_si', 'Crearla de nuevo'));
+  var no = _btn('nx-copia-perdida-no', 'nx-ci-ghost', t('ci_ahora_no', 'Ahora no'));
+  c.append(si, no);
+  si.onclick = function() { _rm(c); copiaPantallaCrear(); };
+  no.onclick = function() { _rm(c); };
+  document.body.appendChild(c);
+}
+
+/** Elegir la contraseña y crear la copia (selector de Android, sugerido en Documentos/Nexbeat). */
+export function copiaPantallaCrear() {
+  var p = _pantalla('nx-copia-crear', true);
+  p.box.appendChild(_el('div', 'nx-ci-t', t('ci_crear_t', 'Copia de tu cuenta')));
+  p.box.appendChild(_el('div', 'nx-ci-s', t('ci_crear_s', 'Elige una contraseña que recuerdes: sin ella nadie puede abrir la copia (tampoco nosotros). Luego guárdala en Documentos › Nexbeat.')));
+  var a = _el('input', 'nx-ci-in'); a.id = 'nx-copia-p1'; a.type = 'password'; a.autocomplete = 'new-password'; a.placeholder = t('ci_pass', 'Contraseña (8 o más)');
+  var b = _el('input', 'nx-ci-in'); b.id = 'nx-copia-p2'; b.type = 'password'; b.autocomplete = 'new-password'; b.placeholder = t('ci_pass2', 'Repítela');
+  var msg = _el('div', 'nx-ci-m'); msg.id = 'nx-copia-msg';
+  var ok = _btn('nx-copia-ok', 'nx-ci-btn', t('ci_guardar', 'Guardar la copia'));
+  var no = _btn('nx-copia-no', 'nx-ci-ghost', t('ci_ahora_no', 'Ahora no'));
+  p.box.append(a, b, msg, ok, no);
+  var corriendo = false;
+  ok.onclick = function() {
+    if (corriendo) return;
+    if (String(a.value).length < PASS_MIN) { msg.textContent = t('ci_pass_corta', 'La contraseña necesita 8 caracteres o más.'); return; }
+    if (a.value !== b.value) { msg.textContent = t('ci_pass_distinta', 'Las dos contraseñas no coinciden.'); return; }
+    corriendo = true; msg.textContent = ''; ok.textContent = t('ci_guardando', 'Guardando…');
+    copiaCrear(a.value).then(function(r) {
+      corriendo = false; ok.textContent = t('ci_guardar', 'Guardar la copia');
+      if (r && r.ok) {
+        p.box.textContent = '';
+        p.box.appendChild(_el('div', 'nx-ci-t', t('ci_guardada_t', '✅ Copia guardada')));
+        p.box.appendChild(_el('div', 'nx-ci-s', t('ci_guardada_s', 'Se actualizará sola cuando cambien tus contactos. Si reinstalas, toca «Ya tengo cuenta».')));
+        var c = _btn('nx-copia-fin', 'nx-ci-btn', t('ci_entendido', 'Entendido')); c.onclick = function() { _rm(p.ov); }; p.box.appendChild(c);
+        copiaSync().catch(function() {});
+      } else msg.textContent = r && r.cancelado ? t('ci_crear_cancelado', 'No se guardó: elige dónde guardarla y toca «Guardar».') : t('ci_crear_error', 'No se pudo guardar la copia.');
+    }).catch(function() { corriendo = false; ok.textContent = t('ci_guardar', 'Guardar la copia'); msg.textContent = t('ci_crear_error', 'No se pudo guardar la copia.'); });
+  };
+  no.onclick = function() { _rm(p.ov); };
+  try { a.focus(); } catch (e) {}
+}
+
+/** Ajustes → Copia de seguridad: estado y botón. */
+export function copiaAjustes(sheet) {
+  var st = sheet && sheet.querySelector('#nexo-copia-status'), btn = sheet && sheet.querySelector('#nexo-copia-btn');
+  if (!st || !btn) return;
+  if (!copiaNativa().saf) { st.textContent = t('ci_aj_sin', 'Esta versión de Nexbeat aún no permite la copia.'); btn.style.display = 'none'; return; }
+  var e = copiaEstado();
+  st.textContent = e.perdido ? t('ci_perdida_t', '⚠️ La copia de tu cuenta ya no se actualiza') : e.hay ? t('ci_aj_hay', '✅ Tienes una copia con contraseña en este teléfono; se actualiza sola.') : t('ci_aj_no', 'Aún no tienes una copia con contraseña. Con ella, si reinstalas Nexbeat vuelves en segundos.');
+  btn.textContent = e.hay && !e.perdido ? t('ci_aj_otra', 'Hacer una copia nueva') : t('ci_oferta_si', 'Crear la copia');
+  btn.onclick = function() { sheet.remove(); copiaPantallaCrear(); };
+}

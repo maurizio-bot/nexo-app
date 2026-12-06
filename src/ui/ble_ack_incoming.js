@@ -607,10 +607,11 @@ export const ackIncoming = {
         // 3339 (diag. S24 3154 25-11 10:57: tres «sr» de la S23 que llegaron con la app en segundo plano y entraron al volver, ya vencidos):
         // se ignora (seguridad C-N10), pero la sincronía no se pierde: se vuelve a pedir una vez (como mucho una por minuto y contacto)
         var rx = _normId(peerNexoId), t0 = Date.now();
+        if (msg._why === 'repetida') { console.log('[BleAckSystem] Respuesta de sincronía de ' + rx + ' repetida (ese pedido ya se contestó y se usó): se ignora'); return null; } // i18n-ok: registro
         self._ssRetryAt = self._ssRetryAt || new Map();
         if (t0 - (self._ssRetryAt.get(rx) || 0) > 60000) {
           self._ssRetryAt.set(rx, t0);
-          console.warn('[BleAckSystem] Respuesta de sincronía de ' + rx + ' sin firma válida o vencida: se ignora y se vuelve a pedir'); // i18n-ok: registro
+          console.warn('[BleAckSystem] Respuesta de sincronía de ' + rx + ' sin firma válida o vencida' + (msg._why ? ' (' + msg._why + ')' : '') + ': se ignora y se vuelve a pedir'); // i18n-ok: registro
           self.sendSessionSync(deviceId, peerNexoId);
         }
         return null;
@@ -665,12 +666,24 @@ export const ackIncoming = {
     // CONTACTO (varios, 2 min cada uno) y la respuesta vale si firma cualquiera de ellos; cada número sirve una sola vez.
     var list = (this._ssNonces && this._ssNonces.get(nx)) || [], now = Date.now(), n = String(msg.n || '');
     var want = list.filter(function(w) { return w.n === n && now - w.at <= 120000; })[0];
-    if (!want || !msg.a) return Promise.resolve(false);
+    // 06-12 (diag. manual S24 3226 19:05 y automático 3212 14:35: «sin firma válida o vencida» al volver a la app para 3 contactos, con
+    // la sincronía del mismo contacto hecha 40 ms después): el registro no decía POR QUÉ. Ahora lo dice (msg._why): «repetida» = ese
+    // número ya se usó con una respuesta buena (llegó dos veces: relé + lo recibido en segundo plano, o dos caminos): la sincronía ya
+    // se hizo y no se vuelve a pedir; «vencida o desconocida» = número de hace > 2 min o de antes de reiniciar la app; «sin firma».
+    if (!want) { var used = this._ssUsed && this._ssUsed.get(nx); msg._why = used && used.indexOf(n) >= 0 ? 'repetida' : 'vencida o desconocida'; return Promise.resolve(false); }
+    if (!msg.a) { msg._why = 'sin firma'; return Promise.resolve(false); }
     this._ssNonces.set(nx, list.filter(function(w) { return w !== want && now - w.at <= 120000; })); // una sola vez
+    var self = this;
     var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z : ''; // S1: el resumen entra en la firma
     return this._whenMyNx().then(function(me) {
       return e2eAckTag(c.publicKey, 'sr|' + want.n + '|' + l + '|' + nx + '|' + _normId(me) + extra);
-    }).then(function(exp) { var ok = !!exp && _ctEq(String(msg.a), exp); if (ok) msg._n = want.n; return ok; }, function() { return false; });
+    }).then(function(exp) { var ok = !!exp && _ctEq(String(msg.a), exp); if (ok) { msg._n = want.n; self._ssUsedNote(nx, want.n); } else msg._why = 'firma que no cuadra'; return ok; }, function() { msg._why = 'firma que no cuadra'; return false; }); // i18n-ok: motivo para el registro
+  },
+  // 06-12: números de sincronía ya usados con una respuesta BIEN firmada (solo esas: una mal firmada no puede marcar «repetida» la buena)
+  _ssUsedNote(nx, n) {
+    if (!this._ssUsed) this._ssUsed = new Map();
+    var u0 = (this._ssUsed.get(nx) || []).slice(-15); u0.push(n); this._ssUsed.set(nx, u0);
+    if (this._ssUsed.size > 200) this._ssUsed.delete(this._ssUsed.keys().next().value);
   },
   sendSessionSync(deviceId, peerNexoId) {
     var self = this;

@@ -27,7 +27,9 @@ import { aparienciaCardHtml, aparienciaWire } from './apariencia.js'; // cola 33
 import { blockMenuLabel, openBlockSheet, blockedListHtml, paintBlockedList } from './bloqueo_ui.js'; // bloquear contacto (24-11)
 import { blockedIds } from './bloqueo.js';
 import { welcomeGuide } from './welcome_guide.js';
+import { copiaAjustes } from './cuenta_inicio.js'; // Fénix fase 3 (06-12)
 import { nameGate, displayNameLocked } from './display_name.js'; // 05-12: sin nombre elegido, se pone aquí (una vez)
+import { fenixPinSetup, fenixAvisosRender as _renderFenixAvisos } from './fenix_aviso_ui.js'; // Fénix fase 3: PIN, aviso tras recuperar y «No fue él»
 import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
 // 3218: la ruedita de Ajustes, la de la muestra aprobada por el dueño (SVG de línea, sin colores propios: toma el trazo del botón
@@ -371,7 +373,10 @@ function _openSettings(fromProfile) {
     '<div class="nx-set-pane" data-sec="backup">' +
     // Cuenta (Fénix + cambiar de teléfono)
     card('🔥', t('prof_fenix_title', 'Fénix (respaldo de tu cuenta)'), '<div id="nexo-fenix-status" class="nx-sub"></div>' +
+      '<div id="nexo-fenix-avisos"></div><button id="nexo-fenix-pin" class="nx-btn" style="display:none"></button>' +
       '<button id="nexo-fenix-recover" class="nx-btn">' + t('prof_fenix_recover', 'Recuperar mi cuenta (teléfono nuevo)') + '</button>') +
+    // Fénix fase 3 (06-12): copia de la cuenta con contraseña en el teléfono (cuenta_inicio.js)
+    card('💾', t('ci_aj_t', 'Copia de tu cuenta en el teléfono'), '<div id="nexo-copia-status" class="nx-sub"></div><button id="nexo-copia-btn" class="nx-btn">' + t('ci_oferta_si', 'Crear la copia') + '</button>') +
     // Ronda 2759: pasar la cuenta de un teléfono a otro (move_account.js)
     card('📲', t('prof_change_phone', 'Cambiar de teléfono'), '<div class="nx-sub">' + t('prof_change_phone_sub', 'Con los dos teléfonos en el mismo Wi-Fi: en el nuevo, «Traer mi cuenta»; en este, «Pasar mi cuenta» y lee su código. Pasa todo (contactos, chats, fotos, grupos) y este queda vacío.') + '</div>' +
       '<button id="nexo-move-send" class="nx-btn">' + t('prof_move_send', 'Pasar mi cuenta a un teléfono nuevo') + '</button>' +
@@ -483,15 +488,17 @@ function _openSettings(fromProfile) {
     if (!window.confirm(t('prof_move_receive_confirm', 'Traer tu cuenta de otro teléfono: lo que haya en ESTE teléfono se sustituye por tu cuenta. ¿Seguir?'))) return;
     sheet.remove(); startReceiveAccount();
   };
+  sheet.querySelector('#nexo-fenix-pin').onclick = function() { fenixPinSetup(function() { _renderFenixStatus(); }); };
   sheet.querySelector('#nexo-fenix-recover').onclick = function() {
     var fx = bi.fenix;
     if (!fx) return;
     if (fx.recovery) { fx.cancelRecovery(); _renderFenixStatus(); return; }
-    if (!window.confirm(t('prof_recover_confirm', 'Recuperar tu cuenta: pide a tus contactos (al menos 6) que estén cerca con Nexbeat abierto. A cada uno le saldrá un aviso para confirmar que eres tú. ¿Empezar?'))) return;
+    if (!window.confirm(t('fx3_recover_confirm', 'Recuperar tu cuenta: ve a ver a UNO de tus contactos con Nexbeat abierto (en persona, por Bluetooth). Después, los demás (hasta 4 en total) confirman desde donde estén, también por internet. A cada uno le sale un aviso para confirmar que eres tú. ¿Empezar?'))) return;
     fx.startRecovery(bi.localDeviceName || '');
     _renderFenixStatus();
   };
   try { aboutBind(sheet); } catch (eAb) {}
+  try { copiaAjustes(sheet); } catch (eCo) {}
   { var wB = sheet.querySelector('#nexo-show-welcome'); if (wB) wB.onclick = function() { sheet.remove(); welcomeGuide({ force: true }); }; }
   var dcB = sheet.querySelector('#nexo-diag-copy');
   if (dcB) dcB.onclick = function() {
@@ -649,6 +656,7 @@ function _renderFenixStatus() {
   var st = fx.status();
   var txt;
   if (fx.recovery) txt = _fenixRecoveryText || t('prof_fenix_searching', 'Buscando contactos cerca…');
+  else if (!st.active && st.needPin) txt = t('fx3_need_pin', 'Tienes 1 contacto: pon un PIN de Fénix y tu cuenta quedará protegida (ese contacto en persona + tu PIN).');
   else if (!st.active) txt = t('prof_fenix_will_pre', 'Tu cuenta se protegerá sola cuando tengas ') + st.min + t('prof_fenix_will_mid', ' contactos con Nexbeat actualizado (tienes ') + st.eligible + ').';
   else txt = t('prof_fenix_protected', '🔥 Cuenta protegida: ') + st.delivered + t('prof_net_of', ' de ') + (st.n * st.copies) + t('prof_fenix_frags', ' fragmentos entregados (') + st.copies + (st.copies > 1 ? t('prof_fenix_copies', ' copias') : t('prof_fenix_copy', ' copia')) + t('prof_fenix_recover_with', '). Se recupera con ') + st.t + t('prof_fenix_contacts', ' contactos.') + (st.lost ? ' ' + st.lost + t('prof_fenix_lost', ' contacto(s) perdidos: sus fragmentos pasan a otros.') : '');
   // 3137: los guardianes los elige la app por cómo te conectas (nadie los elige a mano)
@@ -656,11 +664,18 @@ function _renderFenixStatus() {
   // v9.9.50: Fénix fase 2 (mensajes de texto en segmentos, 2 copias)
   if (st.active && st.segs) txt += t('prof_fenix_msgs', '\n💬 Mensajes protegidos: ') + st.msgs + ' (' + st.segsSafe + t('prof_net_of', ' de ') + st.segs + t('prof_fenix_segs', ' segmentos ya en 2 contactos).');
   if (st.guarding) txt += t('prof_fenix_guard_pre', '\nGuardas fragmentos de ') + st.guarding + t('prof_fenix_guard_post', ' contacto(s) (no puedes leerlos).');
+  if (st.active && !fx.recovery && st.rule >= 2) txt += '\n' + t('fx3_rule', 'Para recuperarla: {t} confirmaciones, 1 de ellas en persona (Bluetooth); las demás desde donde estén.').replace('{t}', st.t) + (st.pin ? ' ' + t('fx3_rule_pin', 'Y tu PIN de Fénix.') : '');
+  if (st.needPin && st.active) txt += '\n' + t('fx3_need_pin2', '⚠️ Queda 1 contacto: pon un PIN de Fénix para seguir protegido.');
   el.textContent = txt;
+  _renderFenixAvisos(st.avisos || []);
+  var pb = document.getElementById('nexo-fenix-pin');
+  if (pb) { pb.style.display = (st.needPin || st.pin || st.pinSet) && !fx.recovery ? '' : 'none'; pb.textContent = st.pinSet ? t('fx3_pin_change', 'Cambiar el PIN de Fénix') : t('fx3_pin_set', 'Poner PIN de Fénix'); }
   if (btn) btn.textContent = fx.recovery ? t('prof_cancel_recovery', 'Cancelar la recuperación') : t('prof_fenix_recover', 'Recuperar mi cuenta (teléfono nuevo)');
 }
 window.addEventListener('nexo:fenix:recovery', function(e) {
   var d = (e && e.detail) || {};
+  if (d.state === 'need_bt') { _fenixRecoveryText = t('fx3_need_bt', 'Ya tienes {got} confirmaciones, pero falta una EN PERSONA: acércate a uno de tus contactos con Nexbeat abierto (Bluetooth).').replace('{got}', d.got); _renderFenixStatus(); return; }
+  if (d.state === 'need_pin' || d.state === 'pin_bad') { _fenixRecoveryText = t('fx3_pin_need', 'Esta cuenta tiene un solo contacto: escribe tu PIN de Fénix para terminar.'); _renderFenixStatus(); return; }
   _fenixRecoveryText = d.state === 'cancelled' ? '' : t('prof_fenix_recovering', 'Recuperando: ') + d.got + t('prof_net_of', ' de ') + d.need + t('prof_fenix_frags_asked', ' fragmentos (preguntados ') + d.asked + t('prof_fenix_confirm_screen', ' teléfonos cerca). Tus contactos deben confirmar en su pantalla.');
   _renderFenixStatus();
 });
@@ -695,13 +710,14 @@ window.addEventListener('nexo:fenix:request', function(e) {
   h.textContent = t('prof_fenix_req_title', '🔥 Recuperar una cuenta');
   var p = document.createElement('div');
   p.className = 'nx-ask-text';
-  p.textContent = t('prof_fenix_req_pre', 'Un teléfono nuevo cerca') + (d.name ? ' ("' + d.name + '")' : '') + t('prof_fenix_req_body', ' pide recuperar su cuenta Nexbeat. Ayúdale solo si la persona está contigo y estás seguro de quién es. ¿Quién es?');
+  p.textContent = d.net ? t('fx3_req_net', 'Un teléfono nuevo{n} pide POR INTERNET recuperar la cuenta de {name}. Antes de confirmar, asegúrate de que es él/ella (llámale). ¿Es {name}?').replace('{n}', d.name ? ' ("' + d.name + '")' : '').replace(/\{name\}/g, (d.choices[0] || {}).name || '')
+    : t('prof_fenix_req_pre', 'Un teléfono nuevo cerca') + (d.name ? ' ("' + d.name + '")' : '') + t('prof_fenix_req_body', ' pide recuperar su cuenta Nexbeat. Ayúdale solo si la persona está contigo y estás seguro de quién es. ¿Quién es?');
   card.appendChild(h); card.appendChild(p);
   var close = function() { box.remove(); };
   d.choices.forEach(function(c) {
     var b = document.createElement('button');
     b.className = 'fenix-yes nx-btn nx-btn-primary';
-    b.textContent = t('prof_fenix_is', 'Es ') + c.name;
+    b.textContent = d.net ? t('fx3_yes_is', 'Sí, es {name}').replace('{name}', c.name) : t('prof_fenix_is', 'Es ') + c.name;
     b.onclick = function() { close(); fx.answerRecovery(d.rid, c.nx); };
     card.appendChild(b);
   });

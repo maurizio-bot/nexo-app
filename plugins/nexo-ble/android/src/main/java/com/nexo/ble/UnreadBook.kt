@@ -73,6 +73,20 @@ class UnreadBook(private val maxSeen: Int = 3000) {
 
     @Synchronized fun clear(chatId: String): Boolean = chats.remove(chatId.lowercase()) != null
 
+    // 06-12 (diag. dueño 05-12 19:05, avisos de grupo sin mensaje): la app descifró el sobre y resultó de control/oculto (p. ej. el
+    // «mándame el estado» del grupo de builds ≤ 3224, que iba con la marca de mensaje nuevo). Se quita ese msgId del chat donde se avisó:
+    // no cuenta como no leído. Devuelve el chat afectado (para quitar su aviso si quedó en 0 o actualizarlo sin sonar) o null.
+    // Lo ya absorbido por sync (base) no se puede separar: ahí mandan los contadores de la app.
+    @Synchronized fun drop(msgId: String): String? {
+        val id = msgChat.remove(msgId) ?: return null
+        val c = chats[id] ?: return null
+        if (!c.ids.remove(msgId)) return null
+        c.recent.remove(msgId)
+        c.last = if (c.recent.isNotEmpty()) c.recent.values.last().second else ""
+        if (c.count <= 0) chats.remove(id)
+        return id
+    }
+
     // Devuelve los chats cuya notificación hay que quitar (cuenta 0) y los que hay que actualizar
     @Synchronized fun sync(counts: Map<String, Int>): Pair<List<String>, List<String>> {
         val remove = ArrayList<String>(); val update = ArrayList<String>()

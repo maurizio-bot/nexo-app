@@ -275,9 +275,17 @@ export function usageNoteLinkStats(st) {
   try { var c = linkStatsCompact(st); if (!c) return false; var all = _load(); _day(all, usageDayKey()).ls = c; _save(all); return true; } catch (e) { return false; }
 }
 /** Líneas de velocidad y conexión de un día (para el resumen diario y el diagnóstico); [] si no hay datos. */
+// 06-12 (auditoría, hallazgo 15): fallos en decisiones de enrutado (antes se tragaban en silencio); solo en el de hoy (vive en memoria)
+function _rutaErrLines(key) {
+  try {
+    var re = (key == null || key === usageDayKey()) && typeof window !== 'undefined' && window.NEXO_rutaErr;
+    if (re && re.total) return ['  Errores en decisiones de ruta: ' + re.total + ' (' + Object.keys(re.por).map(function(k) { return k + ' ×' + re.por[k]; }).join(', ') + ')']; // i18n-ok
+  } catch (e) {}
+  return [];
+}
 export function usageSpeedLines(key) {
   var d = _load()[key || usageDayKey()], out = [];
-  if (!d) return out;
+  if (!d) return _rutaErrLines(key);
   VIA_ORDER.forEach(function(v) {
     var parts = [];
     ['out', 'in'].forEach(function(dir) {
@@ -291,6 +299,7 @@ export function usageSpeedLines(key) {
   });
   if (con.length) out.push('  conexión lista en (media): ' + con.join(' · ')); // i18n-ok
   out = out.concat(_wdLines(d)); // 3258
+  out = out.concat(_rutaErrLines(key)); // 06-12 (hallazgo 15)
   out = out.concat(_delLines(d)); // 3259
   out = out.concat(acLines(d), pfLines(d), pkLines(d), mtLines(d)); // COLA 7 (cronómetro), 10 (fallas por camino), 9 (picos)
   if (d.ls && !(key == null || key === usageDayKey())) out = out.concat(linkStatsLines(d.ls)); // M9c: solo en el resumen de un día pasado (hoy ya sale en el diagnóstico en vivo)

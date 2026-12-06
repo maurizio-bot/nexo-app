@@ -21,8 +21,21 @@ export function situacion(h) {
   return 'S9';
 }
 
-// Tabla TEXTO (B.2.3): el 1.º de cada situación
-var PRIMERO_TEXTO = { S1: 'lan', S2: 'net.relay', S3: 'net.relay', S4: 'ble.gatt', S5: 'net.relay', S6: 'net.relay', S7: 'net.gw', S8: 'jump', S9: 'PAUSADO' };
+// ---- 06-12 (auditoría, hallazgo 5): UNA sola lista de ORDEN de los caminos; la usan elegir() (el único decisor) y ORDEN_ALT (calidad) ----
+// Antes había cuatro órdenes distintos: el resolvedor (ble_startup), esta tabla (S3 = internet, contra el «texto por Bluetooth» del
+// escalón 3, DECISIONES_30-11 §4.2), la alternativa de calidad (ORDEN_ALT) y el Wi-Fi degradado (ble_links._lanDegraded movía lo que
+// iba en vuelo a internet antes que a Bluetooth, mientras lo nuevo salía por Bluetooth). Ahora:
+//  · TEXTO (y avisos): misma Wi-Fi → Bluetooth listo (cerca: escalón 3) → conexión directa por internet → relés → Wi-Fi Direct → puente.
+//  · ARCHIVO (y todo lo demás): misma Wi-Fi → internet (3079: «Bluetooth es la emergencia») → Bluetooth.
+// Lo que va en vuelo se mueve con el MISMO orden que lo nuevo de su tipo (textos con TEXTO, archivos con ARCHIVO).
+export var ORDEN_TEXTO = Object.freeze(['lan', 'ble', 'p2p', 'net', 'wd', 'gw']);
+export var ORDEN_ARCHIVO = Object.freeze(['lan', 'net', 'p2p', 'ble', 'wd', 'gw']);
+export function ordenCaminos(tipo) { return (tipo === 'text' ? ORDEN_TEXTO : ORDEN_ARCHIVO).slice(); }
+// (Fusión 06-12: la `elegirCamino` de la auditoría se quitó; el ÚNICO que decide es `elegir()`, más abajo, que toma su orden de aquí.)
+
+// Tabla TEXTO (B.2.3): el 1.º de cada situación. 06-12 (hallazgo 5): S3 (cerca y los dos con internet) = Bluetooth, como ORDEN_TEXTO
+// (DECISIONES_30-11 §4.2, escalón 3: «texto por Bluetooth desde ya», que reemplazó la regla 3079 para los textos)
+var PRIMERO_TEXTO = { S1: 'lan', S2: 'net.relay', S3: 'ble.gatt', S4: 'ble.gatt', S5: 'net.relay', S6: 'net.relay', S7: 'net.gw', S8: 'jump', S9: 'PAUSADO' };
 export function elegirTexto(h) { var s = situacion(h); return { sit: s, carril: PRIMERO_TEXTO[s] }; }
 
 // El camino que se usó de verdad, con lo que decidió el código de hoy
@@ -101,10 +114,8 @@ export function elegir(h, tipo) {
   h = h || {};
   var sin = h.sin, malo = h.malo || {}, orden = [], motivo = '';
   var hay = function(c) { return !!h[c] && sin !== c; };
-  if (hay('lan')) orden.push('lan');
-  if (tipo === 'text' && hay('ble')) orden.push('ble');
-  if (hay('net')) orden.push('net');
-  if (tipo !== 'text' && hay('ble')) orden.push('ble');
+  // el orden sale de ordenCaminos (texto: lan > ble > net; lo demás: lan > net > ble); hoy los hechos traen lan, ble y net
+  ordenCaminos(tipo).forEach(function(c) { if ((c === 'lan' || c === 'ble' || c === 'net') && hay(c)) orden.push(c); });
   var ed = orden.indexOf('ble') >= 0 ? errorDecide(h.btErr, h.bleDesde, h.now) : null;
   if (ed === 'cambiar' && orden.length > 1) { orden.splice(orden.indexOf('ble'), 1); orden.push('ble'); motivo = 'ble ' + h.btErr.causa + ': cambia'; }
   else if (ed === 'esperar') motivo = 'ble ' + h.btErr.causa + ': espera';

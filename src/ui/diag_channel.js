@@ -36,6 +36,16 @@ export function diagChannelPub() {
   return /^0[23][0-9a-f]{64}$/i.test(p || '') ? p.toLowerCase() : '';
 }
 export function diagChannelAvailable() { return !!diagChannelPub(); }
+// 06-12 (revisión de los 230 diagnósticos automáticos del 03–05-12): 188 eran de PRUEBAS (build «dev», HeadlessChrome, 158 NEXO ID
+// distintos: callharness y otras pruebas con su propio Chromium abren los relés públicos reales) y se mezclaban con los de personas
+// reales (cambio_camino, «miniatura: aviso perdido» y «botones: barra sin verse», que esas pruebas provocan a propósito). A la llave
+// REAL solo publica una compilación del CI (window.NEXO_BUILD numérico, como en el teléfono de cualquier usuario); una prueba que
+// quiera el canal pone su propia pública (window.NEXO_DIAG_CHANNEL_PUB), que nadie más puede leer.
+export function diagChannelRealBuildOk() {
+  if (typeof window !== 'undefined' && typeof window.NEXO_DIAG_CHANNEL_PUB === 'string') return true;
+  var b = (typeof window !== 'undefined' && window.NEXO_BUILD) || '';
+  return /^\d+$/.test(String(b));
+}
 export function diagChannelTag(pubHex) { return 'nexo-diag-' + bytesToHex(sha256(hexToBytes(pubHex))).slice(0, 16); }
 
 async function _gzip(bytes) {
@@ -85,6 +95,7 @@ export async function diagChannelFlush() {
 /** Manda (sym, info, text) al canal. Resuelve true si algún relé lo aceptó; si no, queda en la cola y se reintenta. */
 export async function diagChannelSend(sym, info, text, build) {
   var pub = diagChannelPub(); if (!pub) return false;
+  if (!diagChannelRealBuildOk()) { console.log('[DIAGCH] «' + String(sym || '') + '» no se publica: compilación sin número (prueba/local), no es de un usuario'); return false; }
   try {
     var payload = { v: 1, sym: String(sym || ''), info: String(info || ''), build: String(build || ''), at: Date.now(), text: String(text || '') };
     var content = await diagChannelSeal(payload, pub);
