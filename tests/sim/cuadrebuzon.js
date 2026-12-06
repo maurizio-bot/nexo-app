@@ -39,6 +39,28 @@ const { importSrc } = require('./srcmod');
   fp({ fileId: 'file_3', direction: 'out', status: 'delivered', percent: 100 });
   L = C.cuadreFileLines().join('\n');
   r.directo_dobleck = /file_3 → nxcccccccc: .*✓✓ \d\d:\d\d/.test(L) && !/file_3 → nxcccccccc: .*buzón/.test(L);
+  // 06-12 (diag. manual S24 3226 19:05: «459edbz5 → grupo «Email» (26) por sin camino · A MEDIAS ⚠ 95 % hace 264 min» con el
+  // registro «[BLOB] gm… confirmado por …; faltan 20»): un adjunto de GRUPO sube una vez al buzón (95 %) y su estado sale por
+  // nexo:groups:status (el mejor común de los miembros), que el cuadre no oía → quedaba «A MEDIAS» para siempre.
+  const gs = (d) => ls.filter((x) => x[0] === 'nexo:groups:status').forEach((x) => x[1]({ detail: d }));
+  fp({ fileId: 'gm1796503254459edbz5', direction: 'out', status: 'sending', percent: 0 });
+  fp({ fileId: 'gm1796503254459edbz5', direction: 'out', status: 'sending', percent: 95 });
+  const per = {}; for (let i = 0; i < 26; i++) per['nx' + String(i).padStart(8, '0')] = i < 6 ? 'delivered' : 'sent';
+  gs({ msgId: 'gm1796503254459edbz5', gid: 'grgggggggg', status: 'sent', per });
+  t += 4 * 3600000;
+  L = C.cuadreFileLines().join('\n');
+  r.grupo_sin_a_medias = /459edbz5 → .*✓ en el buzón\/puente/.test(L) && !/459edbz5 → .*A MEDIAS/.test(L) && /459edbz5 → .*✓✓ de 6\/26 miembros/.test(L);
+  Object.keys(per).forEach((k) => { per[k] = 'delivered'; });
+  gs({ msgId: 'gm1796503254459edbz5', gid: 'grgggggggg', status: 'delivered', per });
+  L = C.cuadreFileLines().join('\n');
+  r.grupo_dobleck_todos = /459edbz5 → .*✓✓ \d\d:\d\d/.test(L) && /459edbz5 → .*26\/26/.test(L) && !/459edbz5 → .*esperando/.test(L);
+  // contraprueba: un adjunto de grupo que NO salió para nadie (sin estado ✓) sigue A MEDIAS ⚠; y el estado de un TEXTO de grupo no crea filas
+  fp({ fileId: 'gm1796503999aaaaaaaa', direction: 'out', status: 'sending', percent: 95 });
+  gs({ msgId: 'gm1796503999aaaaaaaa', gid: 'grgggggggg', status: 'pending', per: { nx00000001: 'pending' } });
+  gs({ msgId: 'gm1796504000texto001', gid: 'grgggggggg', status: 'sent', per: { nx00000001: 'sent' } });
+  t += 20 * 60000;
+  L = C.cuadreFileLines().join('\n');
+  r.grupo_atasco_real_sigue = /aaaaaaaa → .*A MEDIAS ⚠ 95 %/.test(L) && !/texto001/.test(L);
   Date.now = realNow;
   r.resultado = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CUADREBUZON ' + JSON.stringify(r));

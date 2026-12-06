@@ -176,6 +176,7 @@ export function cuadreFileLines(name) {
       if (r.t2) x.push('✓✓ ' + _hhmm(r.t2) + ' (' + dur(r.t2 - r.t0) + ')'); else if (bz) x.push('esperando al contacto ' + dur(now - r.t1)); // i18n-ok: texto del diagnóstico
     }
     else x.push((stuck ? 'A MEDIAS ⚠ ' : 'en curso ') + (r.pct || 0) + ' % hace ' + dur(now - r.t0) + (r.st === 'failed' ? ' (fallado)' : ''));
+    if (r.gm) x.push('✓✓ de ' + r.gm[0] + '/' + r.gm[1] + ' miembros'); // i18n-ok: texto del diagnóstico (06-12: adjunto de grupo)
     if (r.res) x.push(r.res + ' reanudación' + (r.res > 1 ? 'es' : ''));
     if (r.fails) x.push(r.fails + ' fallo' + (r.fails > 1 ? 's' : ''));
     return { k: stuck ? 0 : r.t1 ? 2 : 1, t: '  ' + String(r.id).slice(-8) + ' → ' + (name ? name(r.nx) : r.nx || '?') + ': ' + x.join(' · ') }; // i18n-ok: texto del diagnóstico
@@ -199,6 +200,19 @@ export function cuadreInit() {
     cuadreMarkFile(String(d.fileId));
     _fxEvent(String(d.fileId), d.status, d.percent);
     if (d.status === 'delivered') cuadreStatus(String(d.fileId), 'delivered');
+  });
+  // 06-12 (diag. manual S24 3226 19:05: «… → grupo (26 miembros) · A MEDIAS ⚠ 95 % hace 264 min» con «[BLOB] gm… confirmado por …;
+  // faltan 20»): un adjunto de GRUPO sube UNA vez al buzón (su progreso se queda en 95 %) y su estado no pasa por cuadreStatus
+  // (diag_state descarta los «gm…»): sale por nexo:groups:status, el mejor progreso común de los miembros (groups.js). Sin oírlo, el
+  // cuadre lo daba por atascado para siempre. Ahora: ✓ (salió para alguien: en el buzón) y ✓✓ (todos) se apuntan, con «k/n miembros».
+  window.addEventListener('nexo:groups:status', function(e) {
+    var d = e && e.detail, id = d && String(d.msgId || ''); if (!id || !_fileIds.has(id)) return;
+    var r = _fx(id, false); if (!r) return;
+    if (d.per && typeof d.per === 'object') {
+      var ks = Object.keys(d.per), ok = ks.filter(function(k) { return d.per[k] === 'delivered' || d.per[k] === 'read'; }).length;
+      if (!r.gm || r.gm[0] !== ok || r.gm[1] !== ks.length) { r.gm = [ok, ks.length]; _save(); }
+    }
+    if (d.status === 'sent' || d.status === 'delivered' || d.status === 'read') _fxEvent(id, d.status);
   });
 }
 
