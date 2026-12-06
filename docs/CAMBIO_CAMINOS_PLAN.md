@@ -107,6 +107,15 @@ otro camino» / «Señal débil · sin otro camino») y, en llamada, la misma fr
 - **FALTA de E3:** (a) el gemelo en Kotlin para la app DORMIDA (hoy decide la app abierta o en segundo plano con la app viva);
   (b) darle el mando entero a `elegir()` (situaciones S1–S9, puente y Jump) quitando los órdenes viejos uno a uno — hoy manda el orden
   de siempre con la calidad encima; (c) afinar los umbrales con los `[CALIDAD]` reales. Luego E4 (llamada).
+  - **(b) paso 1 HECHO (06-12, auditoría hallazgo 5): UNA función de orden.** `elegirCamino` / `ordenCaminos` en `src/core/ruta/elegir.js`
+    (texto: lan → ble → p2p → net → wd → gw; archivo: lan → net → p2p → ble → wd → gw; salta lo MALO salvo que todo lo esté). La usan el
+    resolvedor (`ble_startup._resolveDeviceIdForNexoId`), la alternativa de calidad (`ORDEN_ALT = ORDEN_TEXTO`), la tabla de la sombra
+    (S3 = `ble.gatt`) y el relevo de lo que va en vuelo (`ble_links._relinkPorTipo`: `_lanDegraded`, `_lanDown`, `_lanSoftDown`,
+    `calidad_live.cambiar`): un texto en vuelo va al mismo camino que un texto nuevo. Prueba `rutasombra.js` bloque O.
+    **Falta de (b):** que `elegir()` decida también por SITUACIÓN (S1–S9 con puente `net.gw` y Jump) y por tipo/tamaño de archivo (L2CAP,
+    Wi-Fi Direct por velocidad medida: hoy siguen en `big_file.route`, `wifi_direct.planFor/eligible` y `_sendFileBest`); que
+    `_markBleDead` y `_netDown` usen `_relinkPorTipo` (hoy su orden coincide porque el camino que se cae queda fuera); el gemelo Kotlin
+    del orden para la bandeja dormida (`OutboxBle` manda por todos a la vez: no lo necesita hasta que espacie reintentos).
 - **E3 dormida, paso 1 HECHO (02-12 madrugada, en la rama, sin subir): el Wi-Fi local en la bandeja nativa.** Dormida, lo pendiente
   salía por Bluetooth (`OutboxBle`) e internet (`NetOutbox`) a la vez, pero NO por la conexión Wi-Fi local, que `LanHub` sigue
   sosteniendo en el nativo. Caso: misma Wi-Fi sin internet (red de evento saturada, router sin salida) y fuera del alcance Bluetooth

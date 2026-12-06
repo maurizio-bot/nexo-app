@@ -13,6 +13,7 @@ const { importSrc } = require('./srcmod');
     localNexoId: 'nxa0000001', mtu: 185,                                           // MTU del enlace BT por defecto: sano
     _macToNexoId: new Map([[BMAC, 'nxb0000002']]),
     _resolveDeviceIdForNexoId(nx) { return nx === 'nxb0000002' ? BMAC : null; },   // solo B tiene Bluetooth directo
+    _bleReadyFor(nx) { return nx === 'nxb0000002' ? BMAC : null; },               // 06-12 (hallazgo 1): Wi-Fi Direct mira el Bluetooth directo
     _getDeviceState(dev) { return String(dev).toLowerCase() === BMAC ? { state: 'ready_to_chat' } : null; }, // y está vivo
     getMtu(dev) { return String(dev).toLowerCase() === BMAC ? this.mtu : 185; },   // MTU del BT (configurable en la prueba)
   };

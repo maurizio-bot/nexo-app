@@ -119,7 +119,11 @@ CalidadLive.prototype.cambiar = function(nx, carril) {
   else { try { from = ble._bleReadyFor(nx) || null; } catch (e) {} }
   this._nSwitch = this._nSwitch || {}; this._nSwitch[nx] = (this._nSwitch[nx] || 0) + 1;
   console.log('[CALIDAD] ' + nx + ' ' + carril + ' MALO: cambio a ' + a + ' (lo que iba por ' + carril + ' sigue por ' + a + ')'); // i18n-ok: registro
-  try { if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true }); } catch (e) {}
+  // 06-12 (auditoría, hallazgo 5): textos y archivos en vuelo, cada uno con el orden de su tipo (elegir.js), como lo nuevo
+  try {
+    if (from && typeof ble._relinkPorTipo === 'function') ble._relinkPorTipo(from, nx, { keepTooBig: true, nadaSinCamino: true }, function(d) { var c = _carrilDe(d); return !!c && c !== carril && c !== 'wd'; });
+    else if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true });
+  } catch (e) { console.warn('[RUTA-ERR] calidad.cambiar relink: ' + (e && e.message)); } // i18n-ok: registro
   try { if (typeof ble._resendPendingMessages === 'function') ble._resendPendingMessages(nx); } catch (e) {}
   return a;
 };
@@ -146,10 +150,13 @@ CalidadLive.prototype.misCaminos = function(nx) {
 };
 CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta, siempre) {
   var ble = this.ble, self = this;
-  this._cqAt = this._cqAt || {};
+  this._cqAt = this._cqAt || {}; this._cqDicho = this._cqDicho || {};
   var k = nx + '|' + carril;
-  if (!siempre && rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS) return; // siempre: el «ya no está malo» (06-12)
-  this._cqAt[k] = now;
+  // 06-12 (auditoría, hallazgo 2): la pausa de 10 s no frena un rango DISTINTO del último que le dije (antes: si le había contestado «m»
+  // hacía < 10 s y yo pasaba a «b», no se lo decía y él seguía con mi «m» 2 min: el Wi-Fi no volvía aunque los dos lo midieran bueno).
+  // siempre: el «ya no está malo» (06-12) sale aunque sea el mismo rango
+  if (!siempre && rango !== 'm' && this._cqAt[k] && now - this._cqAt[k] < CQ_GAP_MS && this._cqDicho[k] === rango) return;
+  this._cqAt[k] = now; this._cqDicho[k] = rango;
   var me = _nid(ble.localNexoId);
   if (!me || typeof ble._sendMessageNative !== 'function') return;
   var obj = JSON.stringify({ type: 'cq', v: 1, ts: Date.now(), from: me, c: carril, r: rango, alt: this.misCaminos(nx), re: respuesta ? 1 : 0, e: this.miEst() }); // P1: + mi estado
@@ -179,7 +186,9 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   this.peer.set(nx, e);
   console.log('[CALIDAD] ' + nx + ' me dice: ' + p.c + '=' + p.r + ' (tiene ' + (alt.join(',') || 'nada') + ')');
   // Contesto UNA vez con lo mío del mismo camino (así los dos saben las alternativas del otro)
-  if (!p.re) this._avisar(nx, p.c, peor(this.c.rango(nx, p.c), p.r) || 'b', now, true);
+  // 06-12 (auditoría, hallazgo 2): contesto con MI rango, no con el peor de los dos: devolverle su propio «m» lo dejaba en malo aunque su
+  // medida mejorara (cada uno se quedaba con el eco del otro). El efectivo (peor de los dos) lo calcula cada uno con lo suyo y lo del otro.
+  if (!p.re) this._avisar(nx, p.c, this.c.rango(nx, p.c) || 'b', now, true);
   this._recalc(nx);
   this._actuar(nx, p.c, null, now); // E3: él lo ve flojo/malo → yo también preparo y, en malo, cambio
   return true;
@@ -447,7 +456,9 @@ CalidadLive.prototype.tick = function(now) {
     var lan = ble.lan, conLan = {};
     if (lan && lan.links && typeof lan.quality === 'function') lan.links.forEach(function(l, nx) {
       nx = _nid(nx); var q = lan.quality(nx);
-      if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', { rtt: q.rtt, idle: q.idle }, now); }
+      // 06-12 (hallazgo 2): la señal FILTRADA de lan.js (sin la ida y vuelta inflada por un archivo en vuelo, 2975): una sola medida
+      var sg = typeof lan.senal === 'function' ? lan.senal(nx) : null;
+      if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', sg ? { rtt: sg.rtt, idle: sg.idle } : { rtt: q.rtt, idle: q.idle }, now); }
     });
     this.c.foto().forEach(function(f) {
       if (f.carril === 'lan' && !conLan[f.nx]) { self._anotar(f.nx, 'lan', { caido: true }, now); self.c.olvidar(f.nx, 'lan'); self._recalc(f.nx); }

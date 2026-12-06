@@ -10,6 +10,9 @@
 // Prueba (2 teléfonos en la misma Wi-Fi): (1) archivo de 6 MB por Wi-Fi; en vuelo, ida y vuelta de 5000 ms con 0 s sin recibir
 // → NO se degrada y el archivo llega entero. (2) archivo de 12 MB; en vuelo, el latido dice 5000 ms y 15 s sin recibir → sí
 // degrada («Señal Wi-Fi mala») pero el archivo grande SIGUE por Wi-Fi (no se aborta) y llega entero.
+// 06-12 (auditoría, hallazgo 2): UNA sola medida. calidad_live recibía la ida y vuelta CRUDA y daba el Wi-Fi por «malo» con carga (el
+// resolvedor lo saltaba y calidad.cambiar movía lo que iba por él). Ahora: (1) con carga calidad.malo(nx,'lan') sigue false; (2) con 15 s
+// sin recibir, calidad «malo» y lan degradado a la vez; (3) contraprueba sin transferencia: ida y vuelta de 2 s → malo y degradado.
 // Uso: node lanload.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -73,14 +76,17 @@ const malaSenal = () => logs.filter((l) => /\[A\].*Señal Wi-Fi mala con/.test(l
   r.emparejados_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola B'), 30000);
   r.wifi_s = await waitFor(() => !!(biA.lan && biA.lan.canReach(idB)), 30000);
   const link = () => biA.lan && biA.lan.links && biA.lan.links.get(idB);
+  const calMalo = () => !!(biA.calidad && biA.calidad.malo(idB, 'lan'));
+  const ticks = async (n) => { for (let k = 0; k < n; k++) { try { await biA.lan._tick(); } catch (e) {} try { biA.calidad.tick(Date.now()); } catch (e) {} await sleep(50); } };
 
   // ===== (1) 6 MB por Wi-Fi; en vuelo, ida y vuelta 5000 ms con 0 s sin recibir → no se degrada, llega entero =====
   const f1 = await sendFile(A, 'grande1.bin', 6 * 1024 * 1024), b1 = f1.toString('base64');
   r.flujo1_por_wifi = await waitFor(() => lanStreams(biA).some((x) => x.s.windowStart > 0), 30000);
   const mala0 = malaSenal();
   nA.opts.lanRtt = 5000;
-  for (let k = 0; k < 5; k++) { try { await biA.lan._tick(); } catch (e) {} await sleep(50); }
+  await ticks(5);
   r.carga_no_degrada = malaSenal() === mala0 && !(link() && link().degraded);
+  r.calidad_carga_no_malo = !calMalo();
   r.ticks_malos_con_carga = (link() && link().bad) || 0; // informativo: debe quedarse en 0
   nA.opts.lanRtt = 5;
   r.archivo1_llega_s = await waitFor(() => hasFile(B, idA, b1), 180000);
@@ -92,18 +98,27 @@ const malaSenal = () => logs.filter((l) => /\[A\].*Señal Wi-Fi mala con/.test(l
   const plA = A.win.Capacitor.Plugins.NexoBLE, oStatus = plA.lanStatus;
   plA.lanStatus = () => Promise.resolve({ supported: true, wifi: true, running: true, port: 1, peers: [{ nx: idB, rtt: 5000, idle: 15000 }] });
   const mala1 = malaSenal();
-  for (let k = 0; k < 5; k++) { try { await biA.lan._tick(); } catch (e) {} await sleep(50); }
+  await ticks(5);
   r.sin_recibir_si_degrada = malaSenal() === mala1 + 1 && !!(link() && link().degraded);
+  r.calidad_sin_recibir_malo = calMalo();
   r.grande_sigue_en_wifi = !!(st2 && !st2.s.aborted && biA.ackSystem.outgoingStreams.has(st2.id) && /^lan/i.test(String(st2.s.deviceId)));
   r.grande_no_quedo_pendiente = !logs.some((l) => /\[A\].*sendFile FAIL fileId=/.test(l) && l.indexOf(st2 ? st2.id : '§') >= 0);
   plA.lanStatus = oStatus;
-  for (let k = 0; k < 10; k++) { try { await biA.lan._tick(); } catch (e) {} await sleep(50); }
-  r.buena_otra_vez = !(link() && link().degraded);
+  await sleep(10500); // el aviso «cq» de «bueno otra vez» tiene un tope de uno cada 10 s por camino (calidad_live CQ_GAP_MS)
+  await ticks(10);
+  r.buena_otra_vez = !(link() && link().degraded) && !calMalo();
   r.archivo2_llega_s = await waitFor(() => hasFile(B, idA, b2), 240000);
+  // ===== (3) contraprueba: SIN transferencia, ida y vuelta de 2 s → malo (calidad) y degradado (lan) a la vez =====
+  await waitFor(() => !lanStreams(biA).length, 30000);
+  nA.opts.lanRtt = 2000;
+  await ticks(5);
+  r.sin_carga_rtt_alto_malo = calMalo() && !!(link() && link().degraded);
+  nA.opts.lanRtt = 5;
+  await ticks(10);
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
   const nums = ['emparejados_s', 'wifi_s', 'flujo1_por_wifi', 'archivo1_llega_s', 'flujo2_por_wifi', 'archivo2_llega_s'];
-  const ok = nums.every((k) => typeof r[k] === 'number') && r.carga_no_degrada && r.sin_recibir_si_degrada && r.grande_sigue_en_wifi && r.grande_no_quedo_pendiente && r.buena_otra_vez && !r.errores.length;
+  const ok = nums.every((k) => typeof r[k] === 'number') && r.carga_no_degrada && r.sin_recibir_si_degrada && r.grande_sigue_en_wifi && r.grande_no_quedo_pendiente && r.buena_otra_vez && r.calidad_carga_no_malo && r.calidad_sin_recibir_malo && r.sin_carga_rtt_alto_malo && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LANLOAD ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_lanload.txt'), logs.join('\n'));

@@ -259,6 +259,7 @@ export class NetLink {
         if (self.ble) { if (up && typeof self.ble._netUp === 'function') self.ble._netUp(nx); else if (!up && typeof self.ble._netDown === 'function') self.ble._netDown(nx); }
       }
     });
+    self._theirsTick(); // 06-12 (auditoría, hallazgo 18): antes, efecto de canReach
     if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
       // 3011: un relé que lleva rato sin decir nada puede estar muerto sin saberlo (cambio de red): se comprueba
       var idle = false; self.relays.forEach(function(r) { if (r.open && !r.probing && now - (r.rxAt || r.openedAt || now) > RELAY_IDLE_PROBE_MS) idle = true; });
@@ -298,11 +299,24 @@ export class NetLink {
     if (this.online() && !this.gwOnly() && typeof this.peerReads === 'function') {
       var lee = this.peerReads(nx);
       if (lee && lee.length) {
-        var self = this, alguno = lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly); });
-        if (!alguno) { try { this._openTheirs(nx, lee); } catch (e) {} return false; }
+        // 06-12 (auditoría, hallazgo 18): canReach solo PREGUNTA; abrir uno de sus relés lo hace el tick (_theirsTick) y quien lo necesita
+        // ya (send) — antes lo abría esta consulta, que llaman el enrutador, el diagnóstico y la vista a cada rato
+        if (!this._readsOpen(lee)) return false;
       }
     }
     return true;
+  }
+  _readsOpen(lee) { var self = this; return lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly); }); }
+  // 06-12 (auditoría, hallazgo 18): a quien está en línea y anunció dónde lee, si no tengo abierto ninguno de SUS relés, abrir uno
+  // (_openTheirs: ≤ 2 y una vez por minuto cada uno). Lo hacía canReach como efecto de una consulta; ahora en el tick, para todos a la vez
+  _theirsTick() {
+    if (!this.online() || this.gwOnly() || typeof this.peerReads !== 'function') return;
+    var self = this;
+    this.peers.forEach(function(p, nx) {
+      if (!p.up || !self.pairs.has(nx)) return;
+      var lee = self.peerReads(nx);
+      if (lee && lee.length && !self._readsOpen(lee)) { try { self._openTheirs(nx, lee); } catch (e) { console.warn('[RUTA-ERR] abrir sus relés: ' + (e && e.message)); } }
+    });
   }
   via(nexoId) { var p = this.peers.get(_nid(nexoId)); return p && p.torOk ? 'tor' : 'relés'; }
   bothWifi(nexoId) { var p = this.peers.get(_nid(nexoId)); return !!(this.wifi && p && p.wifi); }
@@ -370,6 +384,7 @@ export class NetLink {
     try { res = await pl.netBgDrain(); } catch (e) { return 0; }
     try { this._bgGaps(res && res.gaps); } catch (e) {} // 3205: y a qué relés que soltó con datos hay que pedirles desde cuándo
     try { if (res && res.cool && typeof res.cool === 'object') this.mergeRelayPauses(res.cool); } catch (e) {} // fase 1: las pausas que puso el nativo
+    this._mergeBgRx(res && res.rx); // 06-12 (auditoría, hallazgo 8)
     var evs = (res && Array.isArray(res.events)) ? res.events : [];
     // 3044 (diagnóstico S24 APK 3033: «500 sobre(s) … entran ya» tras una llamada en segundo plano con la app viva: eran
     // repetidos que la app ya había procesado; _onEvent los descarta, pero el registro los contaba como nuevos)
@@ -395,6 +410,21 @@ export class NetLink {
       var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: _utf8('NEXO-NET|' + nx + '|' + me) }, pair.aes, raw.subarray(12));
       return JSON.parse(new TextDecoder().decode(new Uint8Array(pt)));
     } catch (e) { return null; }
+  }
+  // 06-12 (auditoría, hallazgo 8): con la app oculta los saludos los contesta la parte nativa y no llegan aquí; su «en línea» se calculaba
+  // con un dato viejo (al volver, todos «fuera de internet» y 1 s después «en línea»: ver BACK_GRACE_MS). La parte nativa dice cuándo oyó a
+  // cada contacto (nx → ms) y eso cuenta como su última recepción. Solo contactos con pareja, nada del futuro ni de antes de UP_MS.
+  _mergeBgRx(rx) {
+    if (!rx || typeof rx !== 'object') return 0;
+    var now = Date.now(), n = 0, self = this;
+    Object.keys(rx).forEach(function(k) {
+      var nx = _nid(k), t = Number(rx[k]);
+      if (!nx || !self.pairs.has(nx) || !(t > 0) || t > now + 5000 || now - t >= UP_MS) return;
+      var p = self._peer(nx);
+      if (t > (p.lastRx || 0)) { p.lastRx = Math.min(t, now); n++; }
+    });
+    if (n) { console.log('[NET] ' + n + ' contacto(s) oído(s) por la parte nativa con la app oculta: cuentan para «en línea»'); setTimeout(function() { self.tick(); }, 0); } // fuera de este tick (dentro de BACK_GRACE_MS)
+    return n;
   }
   _peer(nx) { var p = this.peers.get(nx); if (!p) { p = {}; this.peers.set(nx, p); } return p; }
 

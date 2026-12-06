@@ -103,6 +103,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.E7_r0_en_pausa = net.canReach(B);           // R0 abierto EN PAUSA, S0 cerrado: sí (CI 3217: la pausa es pasajera; el sobre espera)
   const r0open = r0.open; r0.open = false; net._theirsAt = new Map();
   r.E7_sin_ninguno = net.canReach(B);            // ninguno suyo abierto: no, y se abre uno de los suyos
+  if (typeof net._theirsTick === 'function') net._theirsTick(); // 06-12 (auditoría): abrir uno suyo lo hace el tick, no la consulta canReach
   r.E7_abre_suyo = abiertos.indexOf(S0) >= 0 || abiertos.indexOf(R0) >= 0;
   r0.open = r0open; r0.coolUntil = 0;
   r.E7_r0_libre = net.canReach(B);               // R0 sin pausa: sí

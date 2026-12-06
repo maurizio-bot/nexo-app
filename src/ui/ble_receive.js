@@ -38,7 +38,7 @@ export const BLE_RECEIVE_METHODS = {
     // En vez de seguir martillando el BT, se re-rutea al toque por internet/Wi-Fi (regla «internet antes que un BT muerto»).
     if (this._nativeWriteDroppedListener) { try { this._nativeWriteDroppedListener.remove(); } catch (e) {} }
     this._nativeWriteDroppedListener = this.nativePlugin.addListener('onWriteDropped', function(d) {
-      if (d && d.mac && typeof self._markBleDead === 'function') self._markBleDead(d.mac);
+      if (d && d.mac && typeof self._markBleDead === 'function') self._markBleDead(d.mac, { alive: d.alive === true, rxAgoMs: d.rxAgoMs }); // 06-12 (hallazgo 4)
     });
   },
 

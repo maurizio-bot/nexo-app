@@ -372,7 +372,10 @@ internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     // Fase 1 (28-11): y las pausas de los relés que limitaron con la app oculta (la app no les manda nada hasta que venzan)
     val cool = JSObject()
     try { netBgShared?.pausesForApp()?.forEach { (u, p) -> cool.put(u, JSObject().put("kind", p.kind).put("n", p.n).put("at", p.at).put("hasta", p.hasta)) } } catch (e: Exception) { }
-    call.resolve(JSObject().put("events", arr).put("gaps", gaps).put("cool", cool))
+    // 06-12 (auditoría, hallazgo 8): y cuándo oyó a cada contacto (nx → ms; saludos incluidos, que no pasan a la app)
+    val rx = JSObject()
+    try { netBgShared?.rxForApp()?.forEach { (nx, t) -> rx.put(nx, t) } } catch (e: Exception) { }
+    call.resolve(JSObject().put("events", arr).put("gaps", gaps).put("cool", cool).put("rx", rx))
 }
 
 // 3268 (PRIORIDAD 1, fase 3; COLA 29): la app da la lista ENTERA de sus textos pendientes ya cifrados de punta a punta

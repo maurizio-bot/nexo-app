@@ -1,5 +1,15 @@
 import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, BLE_STATES } from './ble_helpers.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
+import { elegirCamino } from '../core/ruta/elegir.js'; // 06-12 (auditoría, hallazgo 5): UNA sola función de orden de los caminos
+// 06-12 (auditoría, hallazgo 15): un fallo en una decisión de enrutado ya no se traga en silencio: al registro con [RUTA-ERR] y contado
+// para el diagnóstico (window.NEXO_rutaErr = { total, por: { etiqueta: n } }).
+export function _rutaErr(owner, tag, e) {
+  try {
+    var c = (typeof window !== 'undefined') ? (window.NEXO_rutaErr = window.NEXO_rutaErr || { total: 0, por: {} }) : { total: 0, por: {} };
+    c.total++; c.por[tag] = (c.por[tag] || 0) + 1;
+    if (c.por[tag] <= 5 || c.por[tag] % 50 === 0) console.warn('[RUTA-ERR] ' + tag + ': ' + ((e && e.message) || e) + (c.por[tag] > 1 ? ' (×' + c.por[tag] + ')' : '')); // i18n-ok: registro
+  } catch (x) {}
+}
 // Métodos de BLEInterface: ARRANQUE y vuelta de la app: contactos, NEXO ID, estados viejos, a qué enlace va cada contacto, MTU, primer plano / segundo plano.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_interface.js, que los une a la clase (como métodos normales).
 export const bleStartup = {
@@ -75,28 +85,26 @@ export const bleStartup = {
     //  - v6.1.6 / ronda 2760: un enlace Bluetooth YA LISTO con ese NEXO ID, el de MTU más alto (_bleReadyFor).
     // E3 del cambio de caminos (CAMBIO_CAMINOS_PLAN §4; calidad_live.js): un camino en rango MALO (medido por mí o dicho por él) se
     // salta mientras haya otro listo que no esté malo; si todos están malos, el de siempre.
-    var lanOk = !!(this.lan && this.lan.canReach(nx)), netOk = !!(this.net && this.net.canReach(nx));
-    var bt = this._bleReadyFor(nx), orden = [];
-    if (lanOk) orden.push(['lan', _lanId(nx)]);
-    if (kind === 'text' && bt) orden.push(['ble', bt]);
-    if (netOk) orden.push(['net', _netId(nx)]);
-    if (bt && kind !== 'text') orden.push(['ble', bt]);
-    if (orden.length) {
-      var cal = this.calidad;
-      if (orden.length > 1 && cal && typeof cal.malo === 'function') {
-        for (var i = 0; i < orden.length; i++) {
-          var esMalo = false;
-          try { esMalo = cal.malo(nx, orden[i][0]); } catch (e) {}
-          if (esMalo) continue;
-          if (i > 0) {
-            var k = orden[0][0] + '>' + orden[i][0];
-            this._calSkip = this._calSkip || {};
-            if (this._calSkip[nx] !== k) { this._calSkip[nx] = k; console.log('[CALIDAD] ' + nx + ': ' + orden[0][0] + ' en MALO, sale por ' + orden[i][0]); } // i18n-ok: registro
-          } else if (this._calSkip && this._calSkip[nx]) { delete this._calSkip[nx]; }
-          return orden[i][1];
-        }
-      }
-      return orden[0][1];
+    // 06-12 (auditoría, hallazgo 5): el orden y el salto de lo MALO salen de elegirCamino (src/core/ruta/elegir.js), el mismo que usan
+    // la alternativa de calidad y el relevo de lo que va en vuelo (_relinkPorTipo). Texto: lan → Bluetooth → internet; lo demás:
+    // lan → internet → Bluetooth.
+    var self = this, listos = {};
+    try { if (this.lan && this.lan.canReach(nx)) listos.lan = _lanId(nx); } catch (eL) { _rutaErr(this, 'lan.canReach', eL); }
+    try { if (this.net && this.net.canReach(nx)) listos.net = _netId(nx); } catch (eN) { _rutaErr(this, 'net.canReach', eN); }
+    var bt = this._bleReadyFor(nx);
+    if (bt) listos.ble = bt;
+    var cal = this.calidad;
+    var malo = cal && typeof cal.malo === 'function' ? function(c) {
+      try { return cal.malo(nx, c); } catch (eC) { _rutaErr(self, 'calidad.malo', eC); return false; }
+    } : null;
+    var el = elegirCamino(listos, kind === 'text' ? 'text' : 'file', malo);
+    if (el) {
+      this._calSkip = this._calSkip || {};
+      if (el.salta) {
+        var k = el.salta + '>' + el.carril;
+        if (this._calSkip[nx] !== k) { this._calSkip[nx] = k; console.log('[CALIDAD] ' + nx + ': ' + el.salta + ' en MALO, sale por ' + el.carril); } // i18n-ok: registro
+      } else if (this._calSkip[nx]) { delete this._calSkip[nx]; }
+      return el.id;
     }
 
     // 1. Mapeo vivo
