@@ -84,6 +84,15 @@ todavía con 1–8.
   siempre). Prueba `tests/sim/gruposobre.js` (4 teléfonos solo por internet, D build vieja): **base 12 sobres para 4 mensajes → ROJA; ahora
   4 de grupo + 4 a D, todo llega en ~2 s y ✓✓ → VERDE.** Contrapruebas: sin cubrir a nadie, o sin dejar entrar lo de dentro (llega tarde por
   el calendario) → roja.
+  **Etiqueta SECRETA (06-12, seguridad, aprobado por el dueño):** la etiqueta salía solo del id del grupo (quien lo conociera —un ex miembro,
+  quien vio una invitación— podía vigilar en los relés cuándo y cuánto habla el grupo). Ahora sale de la **llave de remitente** de quien manda:
+  `HMAC(llave, «nexo-gtag2|id|dia|fecha»)` → escalar → etiqueta (`net_grp._grpTag`). Una etiqueta por remitente: rota cada día, cambia con
+  la lista de miembros (la llave es nueva si la lista cambia) y quien recibe sabe de quién es sin probar todas las llaves. Cada miembro
+  escucha la de cada otro miembro de AHORA (`group_sobre.sobreListenKeys`: llave de ahora hoy y ayer, la anterior hoy); con una llave nueva
+  se re-suscribe (como mucho cada 3 s, sin perder ninguna). Además se cerró una fuga: el aviso de «expulsado» llevaba la llave NUEVA al
+  expulsado (la llave cambia justo en ese mensaje); ahora un sobre que va a alguien fuera de la lista no lleva la llave. Sin compatibilidad
+  con la etiqueta anterior: nunca salió en una APK (todo esto sigue sin APK). Prueba `gruposobre.js` G5/G6: **base → ROJA** (con el id se
+  calculaba la etiqueta; el expulsado calculaba la de lo siguiente); **ahora VERDE**, todo llega en ~2 s.
 - **(e) cupo con prioridades** (`politica_reles.js` `CUPO_PARTE`/`limitePrio`/`cabePrio`, `net_publish _prioPaquete`): mensaje, saludo/presencia
   y ✓✓ = todo el tope y esperan su sitio (≤ 20 s); estados (ids en `ble._estadoOut`, estados.js) hasta el 80 %; la sincronía («sd» y el
   reenvío de lo que vio que falta) la mitad, sin esperar (se rehace). Antes la mitad era del saludo. Prueba `tests/sim/cupoprio.js`: **base:

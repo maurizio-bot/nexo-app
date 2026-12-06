@@ -120,7 +120,9 @@ let relays = [];
     const clases = {};
     net._publishOwn = function (ev, only, nx) { if (midiendo && nx in cuenta && /^(chat|reenv|reintento)/.test(cls(ev))) { cuenta[nx]++; clases[cls(ev)] = (clases[cls(ev)] || 0) + 1; } return po(ev, only, nx); };
     const pe = net.publishEach.bind(net);
-    net.publishEach = function (ev, t, o) { if (midiendo && cls(ev) === 'grupo') cuenta.grupo++; return pe(ev, t, o); };
+    // 06-12 (etiqueta SECRETA): las etiquetas con que A publica los sobres del grupo
+    const etiquetas = [];
+    net.publishEach = function (ev, t, o) { if (cls(ev) === 'grupo') { if (midiendo) cuenta.grupo++; (ev.tags || []).forEach((tg) => { if (tg[0] === 'p') etiquetas.push(tg[1]); }); } return pe(ev, t, o); };
     const llegan = [], entregados = [];
     for (let k = 1; k <= 4; k++) {
       const t = 'm' + k;
@@ -135,9 +137,40 @@ let relays = [];
     r.G2_entregados = entregados.every((v) => v !== null);
     r.G3_un_sobre_por_mensaje = cuenta.grupo === 4 && cuenta[idB] + cuenta[idC] === 0 && cuenta.grupo + cuenta[idB] + cuenta[idC] + cuenta[idD] <= 9;
     r.G4_vieja_por_miembro = cuenta[idD] >= 4;
+    // G5 (06-12, seguridad): la etiqueta NO sale solo del id del grupo: quien lo conoce (sin la llave de remitente de A) no la calcula y no
+    // puede vigilar el tráfico del grupo en los relés; B y C (miembros) sí la escuchan
+    const dia = (o) => new Date(Date.now() + o * 86400000).toISOString().substring(0, 10);
+    const conSoloId = [0, -1].map((o) => { try { return net._grpTag(gid, dia(o)); } catch (e) { return null; } }).filter(Boolean).map((t) => t.pub);
+    const ajena = (() => { const b = new Uint8Array(32); A.win.crypto.getRandomValues(b); let x = ''; b.forEach((c) => { x += String.fromCharCode(c); }); return A.win.btoa(x); })();
+    const conOtraLlave = (net._grpTag(gid, dia(0), ajena) || {}).pub;
+    r.G5_etiquetas = etiquetas.length;
+    r.G5_no_miembro_con_el_id_no_la_calcula = etiquetas.length > 0 && !etiquetas.some((t) => conSoloId.indexOf(t) >= 0 || t === conOtraLlave);
+    r.G5_miembros_la_escuchan = etiquetas.length > 0 && [B, C].every((q) => etiquetas.every((t) => q.win.bleInterface.net.grpTags && q.win.bleInterface.net.grpTags.has(t)));
+    // G6: D sale del grupo (A lo expulsa; quedan B y C, a los que cubre el sobre): la llave de A cambia y las etiquetas de lo siguiente no
+    // las calcula D con nada de lo que tiene (ni el id, ni las llaves de A que guardaba)
+    const antes = etiquetas.length;
+    const kA = id(A).toLowerCase();
+    A.win.bleInterface.groups.kick(gid, idD);
+    r.G6_D_fuera_s = await waitFor(() => { const g = D.win.bleInterface.groups.get(gid); return !g || g.kicked || g.left || !(g.s && g.s.m || []).map((x) => x.toLowerCase()).includes(idD.toLowerCase()); }, 60000);
+    const llavesDeC = () => { const g = D.win.bleInterface.groups.get(gid); return ((g && g.rk && g.rk[kA]) || []).slice(); };
+    const kC = llavesDeC();
+    for (let k = 1; k <= 4; k++) {
+      const t = 'k' + k;
+      sendText(A, t);
+      await waitFor(async () => (await has(B, gid, t)) && (await has(C, gid, t)), 60000);
+      await waitFor(async () => /delivered|read/.test(String(await stOf(A, gid, t))), 30000);
+    }
+    await sleep(1500);
+    const nuevas = etiquetas.slice(antes), kC2 = kC.concat(llavesDeC());
+    const deC = [];
+    kC2.forEach((k) => [0, -1].forEach((o) => { const t = net._grpTag(gid, dia(o), k); if (t) deC.push(t.pub); }));
+    conSoloId.forEach((t) => deC.push(t));
+    const escuchaC = D.win.bleInterface.net.grpTags ? Array.from(D.win.bleInterface.net.grpTags.keys()) : [];
+    r.G6_etiquetas_tras_salir = nuevas.length;
+    r.G6_el_que_sale_no_la_calcula = nuevas.length > 0 && !nuevas.some((t) => deC.indexOf(t) >= 0 || escuchaC.indexOf(t) >= 0);
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.grupo && r.G1_llegan && r.G2_entregados && r.G3_un_sobre_por_mensaje && r.G4_vieja_por_miembro && !r.errores.length;
+  const ok = r.grupo && r.G1_llegan && r.G2_entregados && r.G3_un_sobre_por_mensaje && r.G4_vieja_por_miembro && r.G5_no_miembro_con_el_id_no_la_calcula && r.G5_miembros_la_escuchan && r.G6_el_que_sale_no_la_calcula && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GRUPOSOBRE ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_gruposobre.txt'), logs.join('\n'));

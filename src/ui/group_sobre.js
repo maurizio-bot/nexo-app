@@ -10,6 +10,9 @@
  *    la llevaba), sé dónde lee y su app está a la vista (con la app cerrada lo escucha su parte nativa, que solo conoce los sobres de a
  *    uno: a él, el de siempre). Con 2 o más cubiertos sale UN sobre (net_grp.js publishGroup) y la copia por miembro de cada cubierto no
  *    sube otro sobre por internet (net.send lo ve cubierto); por Bluetooth, Wi-Fi o cualquier otro camino sale igual que siempre.
+ *  - ETIQUETA SECRETA (06-12, seguridad, aprobado por el dueño): el sobre va en los relés con una etiqueta que sale de la llave de
+ *    remitente de quien lo manda + el id del grupo + el día (net_grp._grpTag): solo la calculan los miembros que tienen esa llave (no
+ *    quien solo conozca el id del grupo), rota cada día y cambia con la lista de miembros. Cada miembro escucha la de cada otro miembro.
  *  - Builds viejas (sin gv): el sobre por miembro de siempre, solo a ellas (condición 9).
  *  - Lo que va dentro: el sobre de chat que recibiría cada miembro (sin su id ni su destino, que pone quien lo abre: id del mensaje + «_» +
  *    8 letras suyas, como siempre), FIRMADO por quien lo manda (su clave de identidad: otro miembro, que también tiene la llave, no puede
@@ -55,8 +58,12 @@ export var groupSobreMethods = {
   // reinstaló o perdió sus datos la vuelve a tener; mientras, le llega por el calendario). Devuelve el id de la llave si va.
   _sobreFields(g, envO, to) {
     if (!this._sobreOn() || envO.q) return '';
-    var sk = this._skMine(g), ok = g.skOk || {}, now = Date.now();
+    var sk = this._skMine(g), ok = g.skOk || {}, now = Date.now(), mem = this._memList(g);
     envO.gv = 1;
+    // 06-12 (seguridad, prueba gruposobre G6): el aviso de «expulsado» (o lo que vaya a quien ya no está en la lista) NO lleva mi llave
+    // nueva: antes se la daba al que salía (la llave cambia con la lista justo en ese mensaje) y podía calcular la etiqueta y leer lo
+    // siguiente. A los que siguen les llega en el siguiente mensaje.
+    if (to && to.some(function(nx) { return mem.indexOf(_nid(nx)) < 0; })) return '';
     if (to && to.length && to.every(function(nx) { return ok[nx] === sk.i; }) && now - (sk.at || 0) < KEY_AGAIN_MS) return '';
     envO.gk = sk.k; sk.at = now;
     return sk.i;
@@ -70,11 +77,18 @@ export var groupSobreMethods = {
       g.rk = g.rk || {};
       var l = Array.isArray(g.rk[nx]) ? g.rk[nx] : [];
       if (!l.length || l[0] !== env.gk) { g.rk[nx] = [env.gk].concat(l.filter(function(k) { return k !== env.gk; })).slice(0, KEYS_PER_MEMBER); ch = true; }
-      // la primera llave de un grupo (acabo de entrar): que internet escuche ya su etiqueta (si no, hasta el siguiente latido)
-      var net = this.ble && this.ble.net, now = Date.now();
-      if (!l.length && net && typeof net.tick === 'function' && now - (this._sobreTickAt || 0) > 3000) { this._sobreTickAt = now; setTimeout(function() { try { net.tick(); } catch (e) {} }, 0); }
+      // 06-12: la etiqueta de sus sobres sale de su llave (net_grp._grpTag): con una llave nueva suya (o la primera: acabo de entrar),
+      // que internet escuche ya la etiqueta nueva (si no, hasta el siguiente latido). Como mucho una vez cada 3 s (la que llegue en
+      // medio sale al cumplirse los 3 s: no se pierde ninguna)
+      if (!l.length || l[0] !== env.gk) this._sobreTick();
     }
     return ch;
+  },
+  _sobreTick() {
+    var self = this, net = this.ble && this.ble.net, now = Date.now();
+    if (!net || typeof net.tick !== 'function' || this._sobreTickT) return;
+    var wait = Math.max(0, 3000 - (now - (this._sobreTickAt || 0)));
+    this._sobreTickT = setTimeout(function() { self._sobreTickT = null; self._sobreTickAt = Date.now(); try { net.tick(); } catch (e) {} }, wait);
   },
   // Le llegó (✓✓) a `nx` un sobre mío que llevaba la llave `kid`: ya la tiene
   _sobreKeyOk(g, nx, kid) {
@@ -107,7 +121,7 @@ export var groupSobreMethods = {
       var iv = _rnd(12), key = await crypto.subtle.importKey('raw', _unb64(sk.k), 'AES-GCM', false, ['encrypt']);
       var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: _utf8(AAD + g.id) }, key, _utf8(JSON.stringify(o))));
       var all = new Uint8Array(12 + ct.length); all.set(iv, 0); all.set(ct, 12);
-      return net.publishGroup(g.id, _b64(all), cub);
+      return net.publishGroup(g.id, _b64(all), cub, sk.k); // la etiqueta sale de mi llave (secreta): net_grp._grpTag
     })();
     pub.catch(function() {});
     cub.forEach(function(nx) { net.grpCover(nx, msgId + '_' + nx.substring(2), pub); });
@@ -119,14 +133,29 @@ export var groupSobreMethods = {
     var l = this.list || {};
     return Object.keys(l).filter(function(id) { var g = l[id]; return g && !g.left && !g.kicked && !g.inv; });
   },
-  // Llegó un sobre de grupo (de net_grp): se abre con las llaves de remitente que tengo de sus miembros
-  async onSobre(gid, b64) {
+  // Las llaves de remitente de las que salen las etiquetas que escucho (net_grp._grpTagsCalc): de cada grupo mío y cada miembro de AHORA
+  // (quien salió no cuenta), la llave de ahora (hoy y ayer) y la anterior (hoy). Nunca la mía (lo mío no vuelve a mí).
+  sobreListenKeys() {
+    var self = this, me = this._me(), out = [];
+    this.sobreGroups().forEach(function(gid) {
+      var g = self.get(gid), rk = (g && g.rk) || {};
+      Object.keys(rk).forEach(function(nx) {
+        if (nx === me || !self._isMember(g, nx)) return;
+        (Array.isArray(rk[nx]) ? rk[nx] : []).slice(0, KEYS_PER_MEMBER).forEach(function(k, i) { if (K_RE.test(k || '')) out.push({ gid: gid, from: nx, k: k, o: i === 0 ? [0, -1] : [0] }); });
+      });
+    });
+    return out;
+  },
+  // Llegó un sobre de grupo (de net_grp): se abre con las llaves de remitente que tengo de sus miembros. hint = de quién es la etiqueta
+  // por la que llegó (sale de su llave): solo se prueban las suyas y tiene que ser suyo
+  async onSobre(gid, b64, hint) {
     var g = this.get(gid), me = this._me(), bi = this.ble;
     if (!g || g.left || g.kicked || typeof b64 !== 'string' || !bi || typeof bi._onNetPayload !== 'function') return false;
     var raw; try { raw = _unb64(b64); } catch (e) { return false; }
     if (raw.length < 29) return false;
     var o = null, from = '', rk = g.rk || {}, iv = raw.subarray(0, 12), ct = raw.subarray(12);
     var who = Object.keys(rk);
+    if (hint) who = who.filter(function(x) { return x === _nid(hint); });
     for (var i = 0; i < who.length && !o; i++) {
       var ks = rk[who[i]] || [];
       for (var j = 0; j < ks.length && !o; j++) {

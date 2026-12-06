@@ -376,7 +376,7 @@ export class NetLink {
     var p = (ev.tags || []).filter(function(t) { return t && t[0] === 'p'; }).map(function(t) { return t[1]; });
     var nx = null;
     for (var i = 0; i < p.length && !nx; i++) nx = this.inTags.get(p[i]) || null;
-    if (!nx && this.grpTags) { var gid0 = null; for (var gi = 0; gi < p.length && !gid0; gi++) gid0 = this.grpTags.get(p[gi]) || null; if (gid0) { await this._onGrpEv(gid0, ev); return; } } // 06-12: sobre de un grupo mío
+    if (!nx && this.grpTags) { var gid0 = null; for (var gi = 0; gi < p.length && !gid0; gi++) gid0 = this.grpTags.get(p[gi]) || null; if (gid0) { await this._onGrpEv(gid0, ev, this.grpTagFrom ? this.grpTagFrom.get(p[gi - 1]) : ''); return; } } // 06-12: sobre de un grupo mío
     if (!nx) {
       // Alta por ID (ronda 2779): ¿va dirigido a mi buzón de solicitudes? (req = me quieren agregar; acc = aceptaron la mía)
       if (p.some(function(x) { return self._isReqTag(x); })) await this._onReq(ev.content);

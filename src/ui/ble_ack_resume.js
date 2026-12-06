@@ -245,6 +245,7 @@ export const ackResume = {
     if (bi && typeof bi._routeBlobPointer === 'function' && deviceId && typeof content === 'string' && content.indexOf('ptr') >= 0) {
       var dataP = { deviceId: deviceId, source: 'ble', timestamp: meta.rxTs || meta.ts || Date.now() };
       if (viaHop) { dataP.viaRelay = true; dataP.relayOrigin = _normId(fromP); }
+      if (wasE2e) dataP.e2eOk = true; // 06-12 (seguridad): descifrado aquí de verdad (ble_receive mira esta marca, no la del paquete)
       if (bi._routeBlobPointer(deviceId, fromP, midP, content, null, dataP, viaHop ? _normId(fromP) : null)) return;
     }
     try {
