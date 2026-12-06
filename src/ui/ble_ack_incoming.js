@@ -1,3 +1,4 @@
+import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
 import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 // Métodos de BleAckSystem: RECEPCIÓN: trozos que llegan, armado, NACK y ack de bloque, sincronía de sesión.
@@ -493,7 +494,7 @@ export const ackIncoming = {
       var pctOut = Math.floor(stream.windowStart * 100 / stream.total);
       if (stream.type === 'file' && !stream.meta.fwd && pctOut < 100 && (typeof stream._lastPct !== 'number' || pctOut - stream._lastPct >= 5)) {
         stream._lastPct = pctOut;
-        this._dispatchFileProgress(msgId, stream.windowStart, stream.total, 'sending', pctOut, stream.meta && stream.meta.type === 'fenix' ? { kind: 'fenix' } : null);
+        this._dispatchFileProgress(msgId, stream.windowStart, stream.total, 'sending', pctOut, stream.meta && stream.meta.type === 'fenix' ? { kind: 'fenix' } : { cam: camDe(stream.deviceId, stream.meta) }); // M1: el camino de este momento (etapas_archivo.js)
       }
     }
     if (stream.windowStart < stream.total) {

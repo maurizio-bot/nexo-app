@@ -9,6 +9,7 @@
  * Sin contenido ni nombres más allá de los del diagnóstico: solo ids cortos y cuentas. Se guarda en localStorage (sobrevive al
  * reinicio de la app); lo abierto de otros días se arrastra hasta OPEN_DAYS.
  */
+import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): tiempos y causas por etapa de cada archivo
 var KEY = 'nexo_cuadre', OPEN_MAX = 300, OPEN_DAYS = 3, OLD_MS = 30 * 60 * 1000, LOST_EV = 5;
 var _s = null, _fileIds = new Set(), _sentIds = new Set(), _dirty = false;
 var FX_MAX = 15, FX_STUCK_MS = 10 * 60 * 1000, _ctx = { nxOf: null, via: null };
@@ -176,6 +177,7 @@ export function cuadreFileLines(name) {
       if (r.t2) x.push('✓✓ ' + _hhmm(r.t2) + ' (' + dur(r.t2 - r.t0) + ')'); else if (bz) x.push('esperando al contacto ' + dur(now - r.t1)); // i18n-ok: texto del diagnóstico
     }
     else x.push((stuck ? 'A MEDIAS ⚠ ' : 'en curso ') + (r.pct || 0) + ' % hace ' + dur(now - r.t0) + (r.st === 'failed' ? ' (fallado)' : ''));
+    try { var et = etapas.resumen(r.id, now); if (et && et.texto) x.push(et.texto); } catch (eE) {} // M1: dónde y por qué se paró
     if (r.res) x.push(r.res + ' reanudación' + (r.res > 1 ? 'es' : ''));
     if (r.fails) x.push(r.fails + ' fallo' + (r.fails > 1 ? 's' : ''));
     return { k: stuck ? 0 : r.t1 ? 2 : 1, t: '  ' + String(r.id).slice(-8) + ' → ' + (name ? name(r.nx) : r.nx || '?') + ': ' + x.join(' · ') }; // i18n-ok: texto del diagnóstico
@@ -190,14 +192,16 @@ export function cuadreHasLoss() { var s = _today(); return Object.keys(s.c).some
 
 export function cuadreInit() {
   if (typeof window === 'undefined' || window.__nexoCuadre) return;
-  window.__nexoCuadre = { lines: cuadreLines, state: function() { return _today(); } };
+  window.__nexoCuadre = { lines: cuadreLines, files: cuadreFileLines, state: function() { return _today(); } };
   window.NEXO_cuadreRx = cuadreRx;
   window.NEXO_cuadreSync = cuadreSync;
+  try { setInterval(function() { try { etapas.revisar(); } catch (e) {} }, 30000); } catch (e) {} // M1: un archivo quieto sin causa conocida → «sin_avance»
   window.addEventListener('nexo:ble:fileProgress', function(e) {
     var d = e && e.detail; if (!d || d.direction !== 'out' || !d.fileId) return;
     if (d.kind === 'fenix') return; // 03-12 (diag. Roberto 09:16: «fea_56cd → ? por ?»): las copias de Fénix no son archivos del usuario ni van al cuadre
     cuadreMarkFile(String(d.fileId));
     _fxEvent(String(d.fileId), d.status, d.percent);
+    try { var frE = _fx(String(d.fileId), false); etapas.progreso(String(d.fileId), { status: d.status, pct: d.percent, cam: d.cam || '', nx: (frE && frE.nx) || _ctxNx(String(d.fileId)) }); } catch (eE) {} // M1: líneas ARCH del diagnóstico v2
     if (d.status === 'delivered') cuadreStatus(String(d.fileId), 'delivered');
   });
 }

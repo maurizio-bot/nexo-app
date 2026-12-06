@@ -86,6 +86,7 @@ una línea por cambio de decisión, no por consulta. El síntoma «cambio_camino
 | Cambio de camino | `CAMB` | de→a, causa medida, quién lo pidió (yo/él), hueco sin camino (ms), mensajes en vuelo |
 | Cambio de servidor | `SRV` | de→a, causa (caída, lento, rechazo), tiempo hasta reconectar |
 | Mensaje | `MSG` | id corto, camino, intento n, confirmación sí/no, ms hasta confirmar |
+| Archivo (HECHO 06-12, M1 multimedia) | `ARCH` | `ev=ini` (tam) · `pct` cada 10 % · `para` con `causa=caida\|calla\|dormido\|puente\|reintentos\|camino_no\|wd_fallo\|sin_avance` (60 s quieto sin causa) · `sigue` (desde %, parado s) · `camb` de→a a mitad · `fin` (dur, paradas, cambios) · `falla`; el cuadre añade «se quedó en X % por …» / «se paró en X % por …; terminó por …» (`src/core/ruta/etapas_archivo.js`, prueba `etapasarchivo.js`) |
 | Diálogo | `DLG>` / `DLG<` | tipo (estado, aviso de intermedio, propuesta, acepto/rechazo, listo, cambio hecho), camino/servidor anunciado, id de la ronda |
 | Sincronización | `SYNC` | al reconectar: qué dice tener cada uno (último enviado/recibido por id), diferencias, qué se reenvió, duplicados descartados, ms hasta cuadrar |
 | Anomalía | `ANOM` | marcada por la app sola (ver 2.3), con su ventana de crudo |
