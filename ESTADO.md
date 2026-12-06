@@ -28,6 +28,12 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   addition», rama `ccr-7495a0eb-8gdp06`, donde quedó la integración): la que manda es la ÚNICA que sube a
   NEXOCHAT; las demás dejan su trabajo en su rama y le avisan con send_message (rama, commit, pruebas). Antes de archivar una sesión:
   mirar su registro (list_events), no solo su resumen: puede tener un agente con commits sin subir (pasó el 06-12 con «Estatus sesiones anteriores»).
+- **06-12 ~16:10 México: SUBIDA a NEXOCHAT** la integración 18348a2 + 46aef22 (traducciones) + idioma por defecto (el primero de la
+  lista del teléfono que tengamos; si ninguno, inglés; app y avisos nativos). Batería completa sobre 18348a2: 475 ✓ / 1 ✗ (arreglada
+  en 46aef22). Número de APK y resultado del CI: ver el último run de build-apk. **Sesión siguiente (16:20, dueño):** empezar por los
+  PENDIENTES de abajo (1)→(2)→(3)…; los problemas grandes (🔴 de AREAS) se revisan DESPUÉS con el dueño, cuidando el límite.
+  Diag. 06-12 15:00/15:46 (S24↔Vivo): cambio de camino correcto; por revisar Fénix por net con la app a la vista (el «primer plano
+  nativo» llega hasta 66 s tarde) y un «sin cifrar atribuido» del Vivo al reconectar (privado diagnosticos.json).
 - **INTEGRACIÓN DEL 06-12 (91 commits sobre NEXOCHAT 67fa5ab; última APK: 3232).** Lleva, todo junto:
   1. Presencia (b) 2 copias, (d) grupo con un sobre (`net_grp.js`, `group_sobre.js`), (e) cupo con prioridades; chats > 2000
      (`vault_messages.js`); esperas eternas BT (`esperas.js`); MANDO ÚNICO `elegir()` (`src/core/ruta/`, `mando.js`) + diag. v2
