@@ -1,11 +1,11 @@
 # Calidad de los caminos: qué tan definido y autónomo está cada uno (estándar de medición, 03-12-2026)
 
-> **Estado del documento (04-12):** VIGENTE · tipo: estándar + registro · Bluetooth 49 % · prioridad 🔴 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
+> **Estado del documento (04-12):** VIGENTE · tipo: estándar + registro · Bluetooth 49 % · Wi-Fi local 47 % · WD 45 % · puente 50 % · `net.gw` 52 % · cambio 59 % · prioridad 🔴 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
 **Para qué (dueño 03-12):** que la app decida SOLA en cualquier situación. Si cada camino ya sabe qué hacer en cada momento
 (descubrir, conectar, medir, notar que empeora, recuperarse, entregar dormida…), el cambio entre caminos es rápido y fiable:
 solo elige entre caminos que ya se cuidan solos. Este documento mide eso casilla por casilla y se actualiza arreglo a arreglo.
-Hoy se mide SOLO Bluetooth; el resto queda «pendiente».
+Medidos todos los caminos (Bluetooth 03/04-12, internet 04-12, el resto y el cambio 06-12).
 
 ## 1. Método y escala
 
@@ -43,12 +43,12 @@ Orden acordado: Bluetooth primero; después, de lo más leve a lo más pesado.
 | # | Camino | % | Casillas < 2 | Estado |
 |---|---|---|---|---|
 | 1 | Bluetooth | **49 %** (142 / 290) | 9 de 31 | medido (§3), al día 04-12 |
-| 2 | Wi-Fi local | — | — | pendiente |
-| 3 | Wi-Fi Direct | — | — | pendiente |
+| 2 | Wi-Fi local | **47 %** (91 / 195) | 7 de 19 | medido 06-12 (§7) |
+| 3 | Wi-Fi Direct | **45 %** (97 / 215) | 9 de 21 | medido 06-12 (§8) |
 | 4 | Internet | **58 %** (87 / 150) | 0 de 12 | medido 04-12 (§6) |
-| 5 | Puente (Jump) | — | — | pendiente |
-| 6 | Internet prestado (`net.gw`) | — | — | pendiente |
-| 7 | Cambio entre caminos | — | — | pendiente |
+| 5 | Puente (Jump) | **50 %** (100 / 200) | 5 de 18 | medido 06-12 (§9) |
+| 6 | Internet prestado (`net.gw`) | **52 %** (98 / 190) | 4 de 17 | medido 06-12 (§10) |
+| 7 | Cambio entre caminos | **59 %** (77 / 130) | 1 de 12 | medido 06-12 (§11) |
 
 ## 3. BLUETOOTH
 
@@ -143,6 +143,170 @@ toque FCM degradado (`td`). El calendario (`net_cal.js`) manda en lo que se vuel
 **Huecos de internet, de chico a grande:** (1) ✅ 04-12 prueba de `td` (`tocadeg`); (2) ✅ 04-12 M3 «listo» según los relés que lee él (`leeen` E7);
 (3) ✅ 04-12 calidad por contacto en el diagnóstico (cuadre: «texto hasta ✓✓ (media)» por contacto y camino, sin el tiempo con la app atrás; `sincro`); (4) archivos grandes directos por WebRTC (grande, §2 del plan de capacidad);
 (5) relé propio / TURN (espera ingresos, decisión del dueño 16-11).
+
+## 7. WI-FI LOCAL (`lan`: LanHub, LanBeacon, NSD) — medido 06-12 (rama ccr-22158a93, 7d969e6)
+
+Fuentes: `docs/WIFI.md`, contrato A.1:104, :167, §A.8 «Wi-Fi local» :287-297, `CAMBIO_CAMINOS_PLAN.md` §2 y E3. Código: `src/ui/lan.js`,
+`ble_links.js`, `src/core/ruta/{elegir,calidad}.js`, `calidad_live.js`; `…/ble/LanHub.kt`, `LanBeacon.kt`, `PluginLan.kt`, `OutboxBle.kt`
+(`OutboxLan`). `tests/sim/lan.js` NO está en el CI.
+
+| Momento | Peso | Nivel | Evidencia | Hueco para subir de nivel |
+|---|---|---|---|---|
+| **M1a** Descubrir con la app viva (mDNS con marca del día, UDP cada minuto, barrido de 1022 direcciones cada 5 min y al entrar en una red) | frecuente ×3 | 3 | `lan.js:81-118,388`, `LanBeacon.kt:92-110`, `PluginLan.kt:93-129`; `lanscan`, `LanBeaconTest` | 4: misión escrita (el NSD solo se confirma en teléfonos) |
+| **M1b** Descubrir con MI app dormida/cerrada | de vez en cuando ×2 | 0 | piezas sin regla: el nativo contesta y escanea, pero `onPeer` solo avisa a la app (`PluginLan.kt:82`); marcas y `_connect` viven en la app | regla escrita; marcas de contactos en el nativo |
+| **M2a** Conectar con la app viva (TCP, saludo, una sola si llaman los dos, red Wi-Fi aunque la de defecto sean datos) | frecuente ×3 | 3 | `LanHub.kt:117,241`, `PluginLan.kt:75`; `LanHubTest`, `wifivuelve` (listo 0,5 s) | 4 |
+| **M2b** Conectar/adoptar con MI app dormida | raro ×1 | 0 | acepta entrantes (`knows`) pero sin regla para abrir ni comprobar sin la app | con M1b |
+| **M3** «Listo» de verdad (`lv`/`lw` cifrado en los dos sentidos; app del otro dormida: hasta 180 s con toque FCM) | frecuente ×3 | 3 | `lan.js:37-43,273-335`, `LanHub.markVerified`; `lanverify`, `lanvolver`, `LanHubUnverifiedTest` | 4. Ojo: A.1 pide ida y vuelta < 1,5 s y `canReach` no la mira |
+| **M4a** Calidad (EWMA del latido nativo, b/i/m, tiempo hasta listo, recuperaciones) | de vez en cuando ×2 | 3 | `LanHub.kt:160,221`, `calidad.js`, `calidad_live.js`; `calidad` Q5, `medidasegundoplano` | velocidad por contacto y fallos con causa en el diagnóstico |
+| **M4b** Usar la calidad con la app dormida | raro ×1 | 1 | E3 «FALTA (a)» | gemelo Kotlin |
+| **M5** Notar que empeora (latido 4 s, corte a 30 s también dormida, margen al despertar, malo tras 3, bueno tras 8) | frecuente ×3 | 3 | `LanHub.kt:137-147`, `lan.js:364-386`; `LanHubTest`, `lanload`, `idle --wifi` | separar `APP_CALLA` de la caída |
+| **M6a** Recuperarse con la app viva (margen 2–5 s por contacto; lo nuevo al otro camino; volver al quedar listo) | frecuente ×3 | 3 | `lan.js:166-270`, `ble_links.js:38-45`; `wificut`, `wifioff`, `wifivuelve`, `upgrade --caso=wifi` | 4 |
+| **M6b** Reconectar con MI app dormida/cerrada | de vez en cuando ×2 | 0 | sin regla: el redial es de la app (`lan.js:350`) | regla + redial nativo a la última dirección |
+| **M7** Entregar con MI app dormida/cerrada (bandeja nativa `lan:<nx>` tras reto 3A; ✓✓ nativo del que recibe) | frecuente ×3 | 3 | `OutboxBle.kt:525` (`OutboxLan`), `PluginLan.kt:67`; `OutboxBleTest.wifiLocalDormida…`, `lanack`, `notify --via=lan` | 4 pantalla apagada; 5 un decisor dormido |
+| **M8a** Topes contra abuso (64 sin saludar, 16 sin comprobar, UDP 256/10 s) | raro ×1 | 3 | `LanHub.kt:52-65`, `LanBeacon.kt:45`; `LanHubAttackTest`, `LanBeaconAttackTest` | 4: campo |
+| **M8b** Muchos en la misma red (tope de comprobadas, barridos simultáneos) | raro ×1 | 0 | sin regla ni prueba | regla + tope + prueba N teléfonos |
+| **M9a** Causas internas (no volvió, sin comprobar, app del otro no contestó, sin Wi-Fi propio) | de vez en cuando ×2 | 3 | `lan.js:243-355`; `wifioff`, `lanverify`, `wificut` | 4 |
+| **M9b** Error tipificado A.6 | de vez en cuando ×2 | 1 | contrato :295; `motivos.js` sin `deLan` | `motivos.deLan` en `_giveUp`/`_lanDown` + prueba |
+| **M10** Grandes (trozos 24 KB, 1 GB por `big_file`, corte y reintento, BT→Wi-Fi a mitad) | de vez en cuando ×2 | 3 | `LanHub.kt:52`; `big`, `lanload`, `upgrade --caso=wifi` | evento de avance |
+| **M11a** Lo que ve el enrutador (`canReach`, `quality`, hecho `lan` de `elegir()`) | de vez en cuando ×2 | 3 | `lan.js:139-194`, `elegir.js:10-104`; `mando` P2, `calidad` Q11, `rutasombra` | sacar la preferencia de `canReach` (`lan.js:144-152`) a `elegir()` |
+| **M11b** Gemelo Kotlin con la app dormida | raro ×1 | 1 | E3 «FALTA (a)» | decisor nativo (el de §3) |
+| **M12** Coordinarse (`cq` rango `lan`, alternativa común) | de vez en cuando ×2 | 3 | `calidad.js:87`, `calidad_live.js:74-113`; `calidad` | 4 |
+
+**Cuenta:** Σ peso = 39 → máximo 195; Σ nivel×peso = 91 → **47 %**. Casillas < 2: 7 de 19. Con la app viva todo está en 3; los huecos
+son app dormida/cerrada, multitud y errores tipificados.
+**Huecos, de chico a grande:** (1) `motivos.deLan` (chico); (2) preferencia de `canReach` como hecho de `elegir()` (chico–mediano);
+(3) misión Wi-Fi en TIENDA §2 (dueño); (4) regla y tope de multitud en la misma red (mediano); (5) descubrir/conectar/reconectar
+desde el nativo con la app dormida, primero la regla (grande); (6) gemelo Kotlin (grande, compartido).
+
+## 8. WI-FI DIRECT (`wd`) — medido 06-12 (rama ccr-22158a93)
+
+Fuentes: contrato §A.2 :111/:119, §A.5.1 :184, §A.6 :232, §A.8 «Wi-Fi Direct» :324-334, :466, B.2.9; `PLAN_CAPACIDAD_27-11.md` §4.
+Código: `src/ui/wifi_direct.js` (WD), `big_file.js`, `ble_ack_files.js`, `ble_blobs.js`, `calidad_live.js`, `elegir.js`; `…/ble/`
+`PluginWifiDirect.kt`, `WdWarm.kt`, `PayloadNet.kt`, `EstRegla.kt`. **Los parches de WD de la auditoría (`WdDecide`, `WDP_*`) están en
+`ccr-242968a6-zd8dal`, aún NO en esta rama** (se integran ahora: al entrar, re-medir M1b, M9b). `wifidirect.js` fuera del CI.
+
+| Momento | Peso | Nivel | Evidencia | Hueco para subir de nivel |
+|---|---|---|---|---|
+| **M1a** Saber que el otro tiene WD y Wi-Fi (`wd:1`/`wo`, aviso `ws`) | frecuente ×3 | 3 | WD:202-230, :285; `wdavisowifi`, `wdperm`, `wdoff` | 4 |
+| **M1b** Negociar por cualquier camino listo (lan/net), no solo BT directo | de vez en cuando ×2 | 1 | contrato :111, :328; exige BT directo (WD:326 `_directReady`) | aceptar `wq`/`wa` por lan/net |
+| **M2a** Conectar (`wq`→`wk`→`wa` cifrada, grupo nuevo con 3 reintentos, unirse ≤ 20 s) | frecuente ×3 | 3 | WD:462-512, :598-680; `PluginWifiDirect.kt:142-195`; `wdgrupo`, `wdplan`, `entregaleida` | 4 |
+| **M2b** Grupo preparado y reutilizado (sin pagar 4–5 s) | de vez en cuando ×2 | 1 | `WdWarm.kt:12` «nada se activa todavía»; `_setWdReady` sin llamar | activar `WdWarm` y avisar a JS |
+| **M3** «Listo» (token en credenciales cifradas, ✓✓ tras descifrar, sin grupo para desconocidos) | frecuente ×3 | 3 | WD:312-324, :606, :740; `entregaleida`, `wdgrupo` | 4 |
+| **M4a** Montaje y velocidad (del día y por contacto) | de vez en cuando ×2 | 3 | WD:416-422, `_noteWd`; `velcontacto`, `wdmedidas`, `redesmedidas2` | 4 |
+| **M4b** DEGRADADO en vivo (< 50 KB/s 20 s) | raro ×1 | 1 | contrato :119; sin evento de avance | evento de avance nativo + umbral |
+| **M5** Notar que el otro calla (acuse 8 s, oferta 25 s, socket 30 s, confirmación 60 s, `wx` libera) | frecuente ×3 | 3 | WD:64-68, :685-702; `wdoff` W6, `wdgrupo` | 5: plazos por avance |
+| **M6** Recuperarse (sigue por BT/internet sin perder; castigo 10/2 min; Wi-Fi apagado sin castigo; reintento al encender) | frecuente ×3 | 3 | WD:232-239, :525; `big_file.js:93`; `wdoff`, `wdesperawifi`, `grupoesperawifi`, `wdplan` | 4 |
+| **M7** Entregar con la app dormida/cerrada | de vez en cuando ×2 | 1 | contrato :173, :466, :509 (límite aceptado, B.2.9) | nativo WD sin app (grande) |
+| **M8a** «Ocupado» del otro sin castigo (pausa 30 s) | de vez en cuando ×2 | 2 | WD:83-87, :235; sin prueba | `wdocupado.js` en el CI |
+| **M8b** Varias transferencias / estado por contacto (hoy `busy` global) | raro ×1 | 1 | WD:175, :618 | estado por contacto |
+| **M8c** No montar grupo encima del Wi-Fi local que va por WD | raro ×1 | 3 | WD:352; `wdsobregrupo` | caso contrato :331 |
+| **M9a** Causas con código de Android y aviso al usuario | de vez en cuando ×2 | 3 | WD:110-165; `WD_GROUP/CONNECT/TIMEOUT/SEND/WIFI_OFF`; `wdgrupo`, `wdmedidas` | 4 |
+| **M9b** Error tipificado A.6 (`OCUPADO_REMOTO`, `RADIO_APAGADA`, `SIN_PERMISO`) | de vez en cuando ×2 | 1 | no hay `motivos.deWd` | `deWd` (= `WDP_*` de la auditoría) |
+| **M10a** Medianos y grandes (22 MB en memoria; `big_file` hasta 1,1 GB) | de vez en cuando ×2 | 3 | WD:533-584; `bigprep`, `bigpick`, `puente4` | 4 |
+| **M10b** Avance y reanudación (hoy un corte empieza de cero) | de vez en cuando ×2 | 1 | `PayloadNet.kt:100` «WD aún no lo pide»; `sendBig` sin `from` | `resume`/`have` como en L2 |
+| **M11a** Hechos que expone (`canReach`, `planFor`, `_whyNot`, `carrilReal`) | de vez en cuando ×2 | 3 | WD:334-395, `elegir.js:35`; `wdplan`, `velcontacto` | a `elegir()` |
+| **M11b** WD dentro de `elegir()` | de vez en cuando ×2 | 1 | `elegir.js:93-99` solo lan/ble/net; WD se decide en `ble_ack_files.js:94`, `ble_blobs.js:298`, `big_file.js:93` | `wd` como hecho de `elegir(h,'file')` |
+| **M12a** Coordinarse (`ws`/`wo`, regla P3 igual en app y nativo) | de vez en cuando ×2 | 3 | WD:203-217, `calidad_live.js:224`, `EstRegla.kt:27`; `reglap3vec`, `EstReglaTest` | 4 |
+| **M12b** «WD ocupado» en mi `est` | raro ×1 | 1 | **FALLO**: `calidad_live.js:208` mira `typeof wdx.busy === 'function'` y `busy` es booleano: nunca se marca por el WD propio; nadie lee el `est.wd` del otro | corregir :208 y consultarlo en `eligible`/`planFor` (el pendiente «calidad_live wdx.busy») |
+
+**Cuenta:** Σ peso = 43 → máximo 215; Σ nivel×peso = 97 → **45 %**. Casillas < 2: 9 de 21.
+**Huecos, de chico a grande:** (1) M12b `wdx.busy` (chico, es un fallo); (2) M8a prueba «ocupado» (chico); (3) M9b `motivos.deWd`
+(chico–mediano; llega con los `WDP_*`); (4) M10b reanudación + evento de avance, que sirve también a M4b (mediano); (5) M11b WD en
+`elegir()` (mediano–grande); (6) M2b + M1b grupo preparado y negociar por lan/net (grande). M7 queda como límite aceptado.
+
+## 9. PUENTE (JUMP) — medido 06-12 (rama ccr-22158a93)
+
+Fuentes: contrato §A.2, §A.4, §A.8 «Puente», §B.2.4, §B.6, §E4. Código: `src/ui/ble_relay.js`, `ble_relay_conf.js`, `ble_relay_pass.js`,
+`ble_jump_send.js`, `elegir.js`; `…/ble/OutboxBle.kt`. `caminos.js` (rojo conocido) no se usa como evidencia.
+
+| Momento | Peso | Nivel | Evidencia | Hueco para subir de nivel |
+|---|---|---|---|---|
+| **M1a** Rutas por anuncio `rt` (30 s, caducan 95 s, solo a `j:1`) | frecuente ×3 | 3 | `ble_relay.js:155,178`; `jump.js` (2 variantes en el CI) | 4 |
+| **M1b** Búsqueda bajo demanda `rq`/`rp` (desconocidos con `dk`) | de vez en cuando ×2 | 2 | `ble_relay.js:798-865`; `jumptopes` solo prueba topes | `jump.js --stranger` al CI |
+| **M1c** Búsqueda con la app del puente dormida | raro ×1 | 3 | `OutboxBle.kt:215`; `JumpNativeTest` | 4 |
+| **M2** Conectar «de paso» (≤ 3, ≥ −90 dBm, espera 1→15 min) | frecuente ×3 | 3 | `ble_relay_pass.js`, `ble_relay.js:646`; pruebas 3024, 3303/3332 | 4 |
+| **M3** «Listo» (vecino listo + ruta < 95 s + custodia `rk` del mismo enlace) | frecuente ×3 | 3 | `ble_relay.js:227,322-358`; `jump.js`, `jumptopes` | 4 |
+| **M4** Medir la calidad (B.6: primer salto, encuentro, carga) | de vez en cuando ×2 | 1 | solo saltos; `noteSpeed`/`hopBps` es código muerto | puntuación B.6 mínima |
+| **M5** Notar que empeora (ruta caduca, puente atascado → fuera 5 min, batería) | frecuente ×3 | 3 | `ble_relay.js:253,266`; `jumpdead`, `jumpfwd`, `jumpbat` | «cola llena» como DEGRADADO |
+| **M6a** Reintentar (3 s, 15 s→10 min, nueva búsqueda, directo al aparecer) | frecuente ×3 | 3 | `ble_relay.js:457`, `ble_jump_send.js:58`; `puentereint`, `puentecola`, `ackpuente` | 4 |
+| **M6b** Plan B por otro puente (`SALTO_FALLA` sin `rk` en 20 s, ≤ 2 copias) | de vez en cuando ×2 | 1 | regla B.6; una sola ruta por destino | 2.º candidato en `nextHop` |
+| **M7a** Puente con SU app dormida/cerrada (reenvío nativo, tubería, ✓✓ de vuelta) | frecuente ×3 | 3 | `OutboxBle.kt:89,256,433`; `JumpNativeTest`, `JumpPipeTest`, `jumpdormido` | custodia nativa 10 min vs 24 h en la app |
+| **M7b** El que MANDA con su app dormida, por Jump | de vez en cuando ×2 | 1 | B.2.4 lo pide; el nativo solo escribe directo | rutas/búsqueda en el nativo del origen |
+| **M8** Muchos (cola 200/30 MB, 50 por vecino, 30 `rq`/min) | de vez en cuando ×2 | 3 | `ble_relay_conf.js:12-20`; `jumptopes`, `puentetope`, `JumpNativeTest` | 4: multitud |
+| **M9a** Causas en el registro | de vez en cuando ×2 | 3 | `ble_relay.js:788`, `[JUMP]`; `jumpbat` | 4 |
+| **M9b** Error tipificado `SALTO_FALLA` | de vez en cuando ×2 | 1 | solo listado (`motivos.js:60`) | emitirlo hacia `elegir()` |
+| **M10** Largos y archivos (troceado, tubería, lo grande no va por Jump) | de vez en cuando ×2 | 3 | `ble_relay.js:365`; `jump.js`, `jumpgrande`, `JumpPipeTest` | 4 |
+| **M11a** `elegir()` con Jump (directo > Jump > buzón) | de vez en cuando ×2 | 3 | `elegir.js:20-118`; `mando.js` P5 | — |
+| **M11b** Gemelo Kotlin | raro ×1 | 1 | E3 «FALTA (a)» | decisor nativo |
+| **M12** Coordinarse (`rt` vacío con batería baja, `j:1`, `est.g`) | de vez en cuando ×2 | 3 | `ble_relay.js:163,779`, `calidad_live.js:191`; `jumpbat` | que `est.g` decida |
+
+**Cuenta:** Σ peso = 40 → máximo 200; Σ nivel×peso = 100 → **50 %**. Casillas < 2: 5 de 18.
+**Huecos:** (1) `jump.js --stranger` al CI; (2) emitir `SALTO_FALLA`; (3) puntuación B.6 mínima y `noteSpeed`; (4) plan B con 2.º
+puente (≤ 2 copias); (5) custodia nativa 24 h y Jump desde el nativo del que manda.
+
+## 10. INTERNET PRESTADO (`net.gw`) — medido 06-12 (rama ccr-22158a93)
+
+Fuentes: contrato §A.2, §A.4, §B.2.3 S7, F5/G.3; `docs/historial/PUENTE_INTERNET.md`; AREAS 🔴3. Código: `src/net/gw_link.js`,
+`gw_helpers.js`, `net_link.js:289-343`, `elegir.js`; `…/ble/GwServe.kt`, `GwServeHome.kt`. `puente2` en **rojo conocido**; `gwblip`
+fuera del CI.
+
+| Momento | Peso | Nivel | Evidencia | Hueco para subir de nivel |
+|---|---|---|---|---|
+| **M1** Buscar quién presta (`q` a 1,5 s / 8 s; cadena de 5 s; desconocidos de paso) | frecuente ×3 | 3 | `gw_link.js:37-54,302,382,424`; `puente5`, `puenterele`, `puente` | 4 (coche 16-11: un modelo, sin escribir) |
+| **M2** Conectar (oferta con relés, sesión 10 s, relé por puntos) | frecuente ×3 | 3 | `gw_link.js:467-538`; `puenterele`, `puenteoferta`, `gwrelebueno`, `GwServeTest` | 4 |
+| **M3** «Listo» (sesión con cupo confirmado; oferta 90 s) | frecuente ×3 | 3 | `gw_link.js:55,538-561`; `puente`, `GwServeTest` | 4 |
+| **M4a** Calidad del relé usado por el puente | de vez en cuando ×2 | 3 | `gw_link.js:487`; `gwrelebueno` | 4 |
+| **M4b** Calidad del puente mismo | raro ×1 | 1 | solo se ordena por señal (`:388`) | medida por puente |
+| **M5** Notar que empeora (lejos 8 s, sesión que muere 2×, corte del que presta 15 s) | frecuente ×3 | 3 | `gw_link.js:64,294,330-345,509`; `puente`, `puenterele` | `gwblip` al CI; 15 s también en `GwServe` nativo |
+| **M6a** Recuperarse (reabrir ~1 s, hasta 3 puentes, soltar al volver mi internet) | frecuente ×3 | 3 | `gw_link.js:450-531`; `blobpuente`, `puente` | 4 |
+| **M6b** Regreso cuando el puente de ida se fue | de vez en cuando ×2 | 2 | `gw_link.js:42-46,366`; **`puente2` en rojo** | `puente2` verde (causa raíz) |
+| **M7a** El que PRESTA dormido/cerrado (`GwServe` nativo) | frecuente ×3 | 3 | `GwServe.kt`, `OutboxBle.kt:203`; `GwServeTest` (15) | 5: regla de 15 s igual |
+| **M7b** El que PIDE dormido/cerrado | de vez en cuando ×2 | 0 | sin regla (§A.4 «parcial») ni cliente nativo | regla + cliente nativo |
+| **M8** Muchos (4 sesiones, 40 ev/min, topes por quien pide, ≤ 3 puentes) | de vez en cuando ×2 | 3 | `gw_link.js:58-103`, `GwServe.kt:39-55`; `GwServeTest`, `puente3` | 4 |
+| **M9a** Causas en el registro (`[GW]`, `summary().stats`) | de vez en cuando ×2 | 3 | `gw_link.js:432-587`; `puente5` | 4 |
+| **M9b** Error tipificado `SALTO_FALLA` | de vez en cuando ×2 | 1 | escrito en F5/G.3; no se emite | emitirlo |
+| **M10** Grandes (≤ 300 KB por BT, ≤ 5 MB con WD; reciprocidad) | de vez en cuando ×2 | 3 | `gw_link.js:75-92`; `puente3`, `puente4`, `gwreciproco` | 4 |
+| **M11a** Lo que ve el enrutador (S7, `gwOnly`, `internetCuenta`) | de vez en cuando ×2 | 3 | `elegir.js:19-38,130`; `mando.js` P4 | — |
+| **M11b** Gemelo Kotlin | raro ×1 | 1 | E3 «FALTA (a)» | decisor nativo |
+| **M12** Coordinarse (`w`/`f`/`wd`, `g:1`, `est.i='p'`) | de vez en cuando ×2 | 3 | `gw_link.js:477`, `net_link.js:647`; `gwreciproco`, `mando.js` P4 | AREAS 🔴3: preferir Jump BT → puente → Wi-Fi local si el otro solo tiene prestado |
+
+**Cuenta:** Σ peso = 38 → máximo 190; Σ nivel×peso = 98 → **52 %**. Casillas < 2: 4 de 17.
+**Huecos:** (1) `gwblip` al CI; (2) `puente2` verde (ya en curso en la otra sesión); (3) 15 s de corte en `GwServe` y `SALTO_FALLA`;
+(4) calidad por puente; (5) regla y cliente nativo del que pide dormido (grande).
+
+## 11. CAMBIO ENTRE CAMINOS — medido 06-12 (rama ccr-22158a93, con el mando único)
+
+Fuentes: `CAMBIO_CAMINOS_PLAN.md` (E0–E4), `COORDINACION_CAMINOS.md` §3–§5, §9, `CAMINOS.md` §3/§5, `DECISIONES_30-11.md` §4/§7,
+`DIAGNOSTICO.md` §2.2. Código: `src/core/ruta/` (`elegir.js`, `calidad.js`, `diag_v2.js`, `contacto_ruta.js`, `motivos.js`), `ble_startup.js`,
+`ble_links.js`, `calidad_live.js`, `ble_ack.js`, `calls.js`.
+
+| Casilla | Peso | Nivel | Evidencia | Hueco para subir de nivel |
+|---|---|---|---|---|
+| **C0** Conversación entre los dos (`cq`, `est`, misma alternativa, P3) | de vez en cuando ×2 | 3 | `calidad_live.js:160,222,268`, `calidad.js:88`, `EstRegla.kt`; `calidad` Q10/Q12/Q15, `EstReglaTest` | empate «manda el NEXO ID menor» (COORDINACION §5) sin código; `alternativa()` con orden propio (`ORDEN_ALT`) ≠ `elegir()`; faltan P4, P5 y rondas `DLG` |
+| **C1** Un solo decisor `elegir()` | frecuente ×3 | 2 | `elegir.js:100`; resolvedor, `_lanDegraded`, `_markBleDead`, `upgradeLinks`, `canReach`, envío; `mando.js` P1–P6, I1–I4 | **quedan ~11 sitios fuera (9 archivos)**: `calls.js:144`, `calidad.js:88`, `reglaP3` en `wifi_direct.js:379` y `ble_link_view.js:384`, `planFor`, `fasterThanWd`, `filesOk` en 5 archivos, velocidad propia de `upgradeLinks`; WD y puente no son caminos de `elegir()` |
+| **C2** Rangos b/i/m por camino | de vez en cuando ×2 | 3 | `calidad.js:9,17`; Q1–Q9 | sin rango para WD, Jump, `net.gw`; umbrales sin afinar con datos reales |
+| **C3** Notar que empeora y cambiar | frecuente ×3 | 3 | `calidad_live.js:108`, `_rutaError`, `_markBleDead`; Q11, `mando` I4, `caminos`, `wifioff` | sin tiempo meta escrito (calculado ~10 s, no medido) |
+| **C4** Preparar el siguiente antes (E3) | de vez en cuando ×2 | 3 | `calidad_live.js:86`; Q11 prepara | lo decide `calidad_live`, no `elegir()`; WD y puente nunca se preparan |
+| **C5** Volver al mejor sin brincar | de vez en cuando ×2 | 3 | subir pide 8 lecturas; `upgradeLinks`; Q4, Q11, `upgrade` | permanencia 60 s / freno / MEJOR_ESTABLE (`contacto_ruta.js:13-63`) sin conectar a `_rutaElegir` |
+| **C6** No perder ni duplicar al cambiar | frecuente ×3 | 3 | `ble_ack.js:413` relink + `_resendPendingMessages`; `caminos`, `lanack`, Q11 | el diagnóstico no cuenta en vuelo ni duplicados |
+| **C7** Con la app dormida/cerrada (regla: por TODOS hasta ✓✓) | frecuente ×3 | 3 | `OutboxBle`/`OutboxLan`, `NetOutbox`, `EstRegla.kt`; `OutboxBleTest`, `bandeja`, `bandejabt` | 5: mismo decisor dormido; WD y Jump no salen dormidos |
+| **C8** Llamada que cambia de camino (E4) | raro ×1 | 1 | regla escrita; solo respaldo (`calls.js:144`, `callrecon`, `cambiored`) | E4 por `elegir()` |
+| **C9** Archivos a mitad que cambian | de vez en cuando ×2 | 3 | `ble_ack.js:143` (destino por `elegir`), `keepTooBig`; `upgrade`, `mando` P3 | L2CAP/WD a mitad no cambian; `filesOk` fuera del mando |
+| **C10** Causa del cambio en el diagnóstico | raro ×1 | 3 | `diag_v2.js:24` `causaCambio`; `mando` D1, D2 | campos §2.2 (yo/él, hueco ms, en vuelo), CAL/DLG/SYNC/ANOM; CAMB en relink con `sin` |
+| **C11** Lo que ve el usuario («Señal débil · preparando otro camino») | de vez en cuando ×2 | 2 | `main.js:345`, `calls_ui.js:733`; lógica en Q10 | prueba de UI del texto |
+
+**Cuenta:** Σ peso = 26 → máximo 130; Σ nivel×peso = 77 → **59 %**. Casillas < 2: 1 de 12 (C8).
+**Huecos, de chico a grande:** (1) C11 prueba de UI del aviso; (2) C0 empate por NEXO ID menor y `alternativa()` con el orden de
+`elegir()`; (3) C5 conectar `puedeCambiar`/`anotarCambio` en `_rutaElegir`; (4) C10 campos de CAMB; (5) C1 meter `filesOk`, `planFor`,
+`fasterThanWd`, `reglaP3`, WD y puente en `elegir()` y quitar los ~11 sitios (grande); (6) C8 E4 (grande).
+
+## 12. Lo que se repite en todos los caminos (06-12)
+
+- **Error tipificado hacia el enrutador** solo existe en Bluetooth: falta `motivos.deLan`, `deWd`, y emitir `SALTO_FALLA` en Jump y `net.gw`
+  (todos chicos; juntos, un paquete).
+- **Gemelo Kotlin (decidir con la app dormida)**: nivel 1 en todos; es UN trabajo grande compartido.
+- **Nivel 4** en ningún camino: el registro de misiones de `docs/TIENDA.md` §2 sigue vacío.
+- **Pruebas fuera del CI** que bajan casillas: `lan.js`, `wifidirect.js`, `jump.js --stranger`, `gwblip.js`; y `puente2` en rojo.
 
 ## 5. Cómo se actualiza
 
