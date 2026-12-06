@@ -70,6 +70,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const pFx = AS.sendFile(macB, 'fxs_prueba_1', 'A'.repeat(60000), { type: 'fenix', fx: 'put' }).then(() => 'ok', (e) => (e && e.code) || String(e && e.message));
   r.en_vuelo_s = await waitFor(() => AS.outgoingStreams.has('fxs_prueba_1'), 15000);
   await sleep(500);
+  // 06-12: una soltada que llega < 5 s después de quedar listo el enlace es de un enlace ANTERIOR y no cuenta (ble_links.js, diag. S24 3232):
+  // aquí el enlace se da por muerto cuando ya pasó ese margen, como una soltada real (el nativo tarda ≥ 6 s en soltar una escritura)
+  await waitFor(() => { let t = 0; (biA._bleReadyAt || new Map()).forEach((v) => { if (v > t) t = v; }); return Date.now() - t > 5200; }, 10000);
   biA._markBleDead(macB);
   r.se_rinde_s = await waitFor(() => !AS.outgoingStreams.has('fxs_prueba_1'), 15000);
   r.resultado_envio = await Promise.race([pFx, sleep(500).then(() => 'en_vuelo')]);
