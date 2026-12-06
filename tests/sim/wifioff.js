@@ -64,10 +64,6 @@ function watchBubble(p, text) {
   const idA = biA.localNexoId.toLowerCase(), idB = biB.localNexoId.toLowerCase();
   const r = { prueba: 'wifioff', build: path.basename(buildDir) };
   A.win.NEXO_DIAG_DEV = idA; A.win.NEXO_CAMINO_ESPERA_MS = 4000;   // W6
-  // 06-12: con la ventana de 4 s (en la app, 45 s: todo cabría en un solo diagnóstico «ble→lan→ble»), si el repaso de cada 5 s pilla
-  // el rato en que el enlace Bluetooth ya está y el Wi-Fi aún no, sale antes un «ble→lan» y el «lan→ble» de W6 quedaba en «espera» (un
-  // diagnóstico de cambio de camino cada 3 min): W6 en rojo 2 de 3. Aquí se mide W6, no ese límite
-  A.win.NEXO_AUTODIAG_CAM_GAP_MS = 0;
   biA.togglePanel(); let add = null;
   for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !biA.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
   click(A.win, add); await sleep(1500);
