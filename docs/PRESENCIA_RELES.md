@@ -74,7 +74,8 @@ todavía con 1–8.
   ahora 2 copias, reparto 8/9/12/11 entre 4 relés, el mudo y el que rechaza pasan al siguiente, 4 al relé con tope 5 → VERDE.**
   Contrapruebas: sin tope de copias, sin reserva por tiempo, sin desvío o sin rotar → roja.
 - **(d) grupo con un sobre** (`src/ui/group_sobre.js`, `src/net/net_grp.js`): llave de REMITENTE por miembro y grupo (como las «sender keys»;
-  atada a la lista: si cambia, llave nueva y quien salió no lee lo siguiente), en mis sobres por miembro (gk, gv = 1). A los miembros con
+  atada a la lista: si cambia, llave nueva y quien salió no lee lo siguiente), en mis sobres por miembro (gv = 1 siempre; gk mientras alguno no la
+  tenga confirmada y una vez por hora: no carga de más lo que va por Bluetooth/Jump). A los miembros con
   build nueva que ya tienen mi llave (✓✓ de un sobre que la llevaba), con la app a la vista (aviso «a la vista» o saludo de su app < 150 s)
   y que sé dónde leen: UN sobre (kind 1059, etiqueta del grupo que rota cada día, cifrado AES-GCM con mi llave, firmado con mi clave de
   identidad) en los relés que los cubren (hasta 2 de cada uno). Su copia por miembro no sube por internet (net.send la deja GUARDADA en el

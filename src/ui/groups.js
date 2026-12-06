@@ -196,7 +196,7 @@ export class Groups {
     // Auditoría 23-11 (G-L1): la pregunta «mándame tu estado» (q) no lleva el nombre ni la lista de miembros (no le hacen falta a
     // quien contesta y no se filtran si la pregunta va a quien no debía)
     if (envO.q) { delete envO.n; envO.m = []; delete envO.k; }
-    var kid = ''; try { kid = self._sobreFields(g, envO); } catch (eK) {} // 06-12: mi llave de remitente del grupo (gk) y gv
+    var kid = ''; try { kid = self._sobreFields(g, envO, to); } catch (eK) {} // 06-12: mi llave de remitente del grupo (gk) y gv
     var env = JSON.stringify(envO);
     // Diag. dueño 05-12 («me llegan avisos del grupo y no aparece nada»): lo interno del grupo (pedir/mandar el estado: gs:1, sin
     // texto) no es un mensaje: va oculto (sin aviso ni toque en el otro teléfono), como las reacciones o las ediciones
