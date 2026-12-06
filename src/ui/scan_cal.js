@@ -8,20 +8,24 @@
 // el S23 estuvo sin internet todo el día: lo del relé no le llegaba y 3 archivos esperaron 3 h hasta que se abrió la app. Lo que
 // está en el relé solo le sirve a quien tiene internet: mientras no haya ✓✓ se sigue buscando, a paso lento (una vuelta filtrada de
 // ~6 s cada 5 min). Una llamada sin enlace (why 'llamada', sin pendientes que la paren) sí termina con las 20 vueltas.
+// DECISIÓN DEL DUEÑO 06-12: la búsqueda calmada PARA a los 30 min (en vez de seguir cada 5 min sin fin): cada 30 s los primeros 5 min,
+// luego +1, +2 … +6 min (la última vuelta a los 25,5 min) y se acaba, para todos los motivos. Vuelve a empezar con una ocasión nueva:
+// abrir la app o su chat, enviar, un cambio de red, el Bluetooth encendido otra vez (ble_connections: _calStart/_calRestartPending).
 
 export const SCAN_CAL_FAST_MS = 30000;          // cada 30 s…
 export const SCAN_CAL_FAST_FOR_MS = 300000;     // …los primeros 5 min
 export const SCAN_CAL_NET_RESTART_MS = 300000;  // un cambio de red reinicia como mucho una vez cada 5 min
-export const SCAN_CAL_TAIL_MS = 300000;         // pasadas las 20 vueltas, con algo aún sin ✓✓: una cada 5 min, sin tope
+export const SCAN_CAL_TAIL_MS = 300000;         // (esperas eternas, 04-12: pasadas las vueltas, una cada 5 min; ya no se usa)
+export const SCAN_CAL_MAX_MS = 1800000;         // dueño 06-12: el calendario termina a los 30 min
 // Perilla de prueba: window.NEXO_SCAN_CAL_SCALE (multiplica todas las esperas: 0,01 = la hora del calendario en 36 s)
 function _k() { try { var s = typeof window !== 'undefined' && Number(window.NEXO_SCAN_CAL_SCALE); return s > 0 ? s : 1; } catch (e) { return 1; } }
 
-// Momentos (ms desde el arranque) en que toca escanear: 0, 30 s … 4,5 min; luego +1, +2, … +10 min. El último es el final.
+// Momentos (ms desde el arranque) en que toca escanear: 0, 30 s … 4,5 min; luego +1, +2, … mientras no pase de 30 min. El último es el final.
 export function scanCalTimes() {
   var t = [], at = 0;
   for (; at < SCAN_CAL_FAST_FOR_MS; at += SCAN_CAL_FAST_MS) t.push(at);
   at = SCAN_CAL_FAST_FOR_MS - SCAN_CAL_FAST_MS;
-  for (var gap = 1; gap <= 10; gap++) { at += gap * 60000; t.push(at); }
+  for (var gap = 1; at + gap * 60000 < SCAN_CAL_MAX_MS; gap++) { at += gap * 60000; t.push(at); }
   return t;
 }
 var TIMES = scanCalTimes();
@@ -52,13 +56,12 @@ ScanCal.prototype.stop = function(nx) { return this.c.delete(nx); };
 ScanCal.prototype.has = function(nx) { return this.c.has(nx); };
 ScanCal.prototype.active = function() { return Array.from(this.c.keys()); };
 
-// Siguiente momento (absoluto) en que le toca a ese contacto, o Infinity si su calendario terminó (solo el de una llamada termina).
+// Siguiente momento (absoluto) en que le toca a ese contacto, o Infinity si su calendario terminó (dueño 06-12: a los 30 min, todos).
 ScanCal.prototype.nextAt = function(nx) {
   var e = this.c.get(nx), k = _k();
   if (!e) return Infinity;
   if (e.n < TIMES.length) return e.t0 + TIMES[e.n] * k;
-  if (e.why === 'llamada') return Infinity;
-  return e.t0 + (TIMES[TIMES.length - 1] + (e.n - TIMES.length + 1) * SCAN_CAL_TAIL_MS) * k;
+  return Infinity;
 };
 
 // Primer momento en que le toca a alguno (para el único temporizador).
@@ -83,6 +86,6 @@ ScanCal.prototype.take = function(now) {
 // Para el diagnóstico: «nx: vuelta 3/20 (falla)».
 ScanCal.prototype.describe = function() {
   var out = [];
-  this.c.forEach(function(e, nx) { out.push(nx + ': vuelta ' + e.n + (e.n > TIMES.length ? ' (cada 5 min mientras siga sin ✓✓)' : '/' + TIMES.length) + ' (' + e.why + ')'); });
+  this.c.forEach(function(e, nx) { out.push(nx + ': vuelta ' + e.n + '/' + TIMES.length + ' (' + e.why + ')'); });
   return out.join(', ');
 };

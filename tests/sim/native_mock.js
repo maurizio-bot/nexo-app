@@ -1140,20 +1140,24 @@ class NativePhone {
   }
   _outboxDialStep() {
     if (this.opts.noOutboxDial || this.opts.noOutboxBle || this.btOff || this.offline) return;
-    if (!(this.appActive === false || this.jsFrozen || this.closedMode)) { this._linkTrayWants(new Set()); return; }
+    // dueño 06-12 (Kotlin outDial.restart()): con la app a la vista busca ella; al volver a ocultarse, racha nueva (otros 30 min de calma)
+    if (!(this.appActive === false || this.jsFrozen || this.closedMode)) { this._linkTrayWants(new Set()); if (this._outDial) this._outDial.sig = ''; return; }
     const want = this._outboxWanting();
     this._linkTrayWants(want);
     if (!want.size) { this._outDial = null; return; }
     const now = Date.now(), sig = Array.from(want).sort().join(',');
-    const d = (this._outDial && this._outDial.sig === sig) ? this._outDial : (this._outDial = { sig, scans: 0, nextAt: now + 3000, tried: (this._outDial && this._outDial.tried) || new Map() });
+    const d = (this._outDial && this._outDial.sig === sig) ? this._outDial : (this._outDial = { sig, scans: 0, nextAt: now + 3000, t0: now, tried: (this._outDial && this._outDial.tried) || new Map() });
+    const urgent = ((this.outbox && this.outbox.items) || []).some((x) => want.has(x.nx) && !x.okAt);
+    const k = this.opts.outDialScale || 1;
+    // dueño 06-12 (OutboxDial.CALM_MAX_MS): la búsqueda calmada PARA a los 30 min de la racha; opts.kotlinCalmSigue = la de antes (cada 5 min sin fin)
+    if (!urgent && !this.opts.kotlinCalmSigue && now - d.t0 >= 1800000 * k) { this.stats.calmStopped = (this.stats.calmStopped || 0) + 1; return; }
     if (now < d.nextAt) return;
     // OutboxDial.scanDue: con prisa gapMs; 3280 + escalón 3: si todo lo de esos contactos ya lo aceptó un relé (o solo se le busca: seek),
-    // el calmado (calmGapMs: 30 s ×10, luego 1…9 min y, desde «esperas eternas», cada 5 min; opts.kotlinCalmStops = el de antes: PARA)
-    const urgent = ((this.outbox && this.outbox.items) || []).some((x) => want.has(x.nx) && !x.okAt);
+    // el calmado (calmGapMs: 30 s ×10, luego 1…9 min y cada 5 min, hasta el tope de 30 min de arriba)
     d.scans++;
-    const n = d.scans, k = this.opts.outDialScale || 1;
+    const n = d.scans;
     const gap = urgent ? Math.min(300000, 20000 * Math.pow(2, Math.min(Math.max(n - 1, 0), 4)))
-      : n < 10 ? 30000 : n < 19 ? (n - 9) * 60000 : (this.opts.kotlinCalmStops ? -1 : 300000);
+      : n < 10 ? 30000 : n < 19 ? (n - 9) * 60000 : 300000;
     d.nextAt = gap < 0 ? Infinity : now + Math.round((4000 + gap) * k);
     // M1c paso B (Kotlin PluginBackground.outboxDialStep → ScanRunner): la bandeja PIDE su escaneo al único escáner del proceso; lo que se
     // vea se mira cuando de verdad escanee (si entra en uno en marcha, ya; si espera el cupo, cuando el plan lo arranque)

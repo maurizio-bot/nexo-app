@@ -113,12 +113,16 @@ class SinAppDialTest {
         assertTrue(d.scanDue(want, false))
         t += OutboxDial.SCAN_MS + 30_000L - 1; assertFalse(d.scanDue(want, false))
         t += 1; assertTrue(d.scanDue(want, false), "escalón 3: el segundo a los 30 s (calendario del dueño)")
-        assertEquals(listOf(30_000L, 30_000L, 60_000L, 120_000L, 540_000L, 300_000L, 300_000L), listOf(1, 9, 10, 11, 18, 19, 40).map { OutboxDial.calmGapMs(it) }, "30 s ~5 min, luego 1…9 min y cada 5 min (esperas eternas: antes PARABA)")
-        // esperas eternas, punto 1 (diag. 04-12, 3 h): pasado el calendario sigue cada 5 min mientras siga pendiente
-        repeat(17) { t += 600_000L; assertTrue(d.scanDue(want, false)) }
-        t += OutboxDial.SCAN_MS + OutboxDial.CALM_TAIL_MS - 1; assertFalse(d.scanDue(want, false))
-        t += 1; assertTrue(d.scanDue(want, false), "pasada la hora: otro escaneo a los 5 min (antes: ninguno más)")
-        assertEquals(OutboxDial.WAKE_MAX_MS, d.wakeInMs(want, false), "con su despertador (tope 5 min)")
+        assertEquals(listOf(30_000L, 30_000L, 60_000L, 120_000L, 540_000L, 300_000L, 300_000L), listOf(1, 9, 10, 11, 18, 19, 40).map { OutboxDial.calmGapMs(it) }, "30 s ~5 min, luego 1…9 min y cada 5 min (el tope de 30 min lo pone scanDue)")
+        // dueño 06-12: la búsqueda calmada PARA a los 30 min de empezar la racha (esperas eternas la dejó cada 5 min sin fin)
+        val t0 = t - OutboxDial.SCAN_MS - 30_000L - OutboxDial.FIRST_MS // empezó la racha (el primer scanDue)
+        while (t < t0 + OutboxDial.CALM_MAX_MS - 600_000L) { t += 600_000L; assertTrue(d.scanDue(want, false), "dentro de los 30 min sigue (${(t - t0) / 60_000} min)") }
+        t = t0 + OutboxDial.CALM_MAX_MS
+        assertFalse(d.scanDue(want, false), "a los 30 min la calmada para"); t += 3_600_000L; assertFalse(d.scanDue(want, false), "y no vuelve sola")
+        assertEquals(-1L, d.wakeInMs(want, false), "sin despertador")
+        assertTrue(d.scanDue(want, true), "lo que corre prisa no tiene tope")
+        d.restart(); assertFalse(d.scanDue(want, false)); t += OutboxDial.FIRST_MS; assertTrue(d.scanDue(want, false), "ocasión nueva (la app se abrió): otra racha")
+        d.restart(); d.scanDue(emptySet(), false)
         assertTrue(d.scanDue(want + "nx0nuevo01", false) || run { t += OutboxDial.FIRST_MS; d.scanDue(want + "nx0nuevo01", false) }, "a alguien nuevo se le busca otra vez")
         // con prisa: el despertador apunta al próximo escaneo, entre 15 s y 5 min
         val d2 = OutboxDial { t }

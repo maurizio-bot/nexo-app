@@ -475,7 +475,8 @@ internal fun NexoBlePlugin.outboxKick() {
 // 3271 (fase 3: conexiones salientes): para quien tiene algo pendiente y ningún enlace listo, el nativo lo busca (escaneo corto y
 // filtrado, lo único que Android entrega con la pantalla apagada) y conecta él. El plan (cuándo, a quién, tope) es OutboxDial (JVM).
 internal fun NexoBlePlugin.outboxDialStep() {
-    if (!(appInBackground || closedMode)) { linkTrayWants(emptySet()); appCtx?.let { OutboxWake.cancel(it) }; return }
+    // dueño 06-12: con la app a la vista busca ella (su calendario); al volver a ocultarse, la bandeja empieza racha nueva (otros 30 min de calma)
+    if (!(appInBackground || closedMode)) { linkTrayWants(emptySet()); outDial.restart(); appCtx?.let { OutboxWake.cancel(it) }; return }
     val want = outBle().wanting()
     // paso 3: con la app oculta la bandeja es un deseo más de la máquina del enlace (ella llama, con su memoria y su tope)
     linkTrayWants(want)

@@ -25,7 +25,7 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         /**
          * 3280 + escalón 3 (DECISIONES_30-11 §3, dueño 30-11): cuando todo lo pendiente ya está a salvo en el buzón de internet (lo aceptó
          * un relé y solo falta que el otro lo baje), el calendario del dueño: cada 30 s los primeros ~5 min, luego +1, +2 … +9 min y PARABA
-         * (-1; desde «esperas eternas», cada 5 min: CALM_TAIL_MS). PORQUÉ de entonces: parar no pierde nada (el mensaje está en el relé) y recibir no necesita escanear; antes seguía cada 15 min y luego
+         * (-1; desde «esperas eternas», cada 5 min: CALM_TAIL_MS; desde el 06-12, decisión del dueño, para a los 30 min: CALM_MAX_MS). PORQUÉ de entonces: parar no pierde nada (el mensaje está en el relé) y recibir no necesita escanear; antes seguía cada 15 min y luego
          * cada hora para siempre. Vuelve a empezar si cambia a quién se busca. Con prisa (ningún relé lo aceptó) sigue gapMs: ahí el
          * Bluetooth es el único camino.
          */
@@ -38,6 +38,13 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         // hora ya NO se para: cada 5 min mientras siga pendiente (la app deja de pedirlo al día: NetOutbox.SEEK_TTL_MS; la bandeja, a los 7).
         // Que el mensaje llegue manda sobre el ahorro: el otro puede volver con su app cerrada (él no busca) y sin internet.
         const val CALM_TAIL_MS = 300_000L
+        /**
+         * Decisión del dueño 06-12: la búsqueda CALMADA (todo lo pendiente ya está a salvo en el buzón de internet) PARA a los 30 min de
+         * empezar la racha, en vez de seguir cada 5 min sin fin (esperas eternas). Vuelve a empezar con una ocasión nueva: alguien nuevo a
+         * quien buscar (otra racha), la app que se abre (`restart`) o algo que pasa a correr prisa. Con prisa (ningún relé lo aceptó) no
+         * hay tope: ahí el Bluetooth es el único camino.
+         */
+        const val CALM_MAX_MS = 1_800_000L
         const val CALM_FAST_SCANS = 10     // escaneos cada 30 s (~5 min)
         const val CALM_SLOW_SCANS = 9      // luego separaciones de 1 … 9 min (≈ 1 h en total) y se para
         const val WAKE_MIN_MS = 15_000L     // el despertador nunca antes de 15 s
@@ -47,6 +54,7 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
     private var sig = ""
     private var scans = 0
     private var nextAt = 0L
+    private var t0 = 0L                 // cuándo empezó la racha (para el tope de 30 min de la búsqueda calmada)
     private val tried = HashMap<String, Long>()
 
     // ---- M4c (03-12; CALIDAD_CAMINOS «calidad con la app dormida»): espaciar los reintentos a un Bluetooth MALO sin la app ----
@@ -84,13 +92,19 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         if (want.isEmpty()) { sig = ""; scans = 0; nextAt = 0L; return false }
         val t = now()
         val s = want.sorted().joinToString(",")
-        if (s != sig) { sig = s; scans = 0; nextAt = t + FIRST_MS } // a alguien nuevo se le busca enseguida
+        if (s != sig) { sig = s; scans = 0; nextAt = t + FIRST_MS; t0 = t } // a alguien nuevo se le busca enseguida
+        if (!urgent && calmDone(t)) return false                            // dueño 06-12: la calmada para a los 30 min
         if (t < nextAt) return false
         scans++
         val gap = if (urgent) gapMs(scans) else calmGapMs(scans)
         nextAt = t + SCAN_MS + gap
         return true
     }
+
+    /** ¿Pasaron los 30 min de la búsqueda calmada de esta racha? */
+    private fun calmDone(t: Long): Boolean = t0 > 0 && t - t0 >= CALM_MAX_MS
+    /** Ocasión nueva (la app se abrió): la próxima vez que se busque, racha nueva (y otros 30 min de calma). */
+    @Synchronized fun restart() { sig = ""; scans = 0; nextAt = 0L; t0 = 0L }
 
     /**
      * 3280: el DESPERTADOR. Con el teléfono dormido del todo los repasos no corren (el reloj del proceso se para): para que el próximo
@@ -99,6 +113,7 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
      */
     @Synchronized fun wakeInMs(want: Set<String>, urgent: Boolean): Long {
         if (want.isEmpty()) return -1L // esperas eternas: también sin prisa (lo calmado): dormido del todo, sin alarma no habría escaneo
+        if (!urgent && sig.isNotEmpty() && calmDone(now())) return -1L // dueño 06-12: la calmada ya paró (30 min): sin despertador
         if (sig.isEmpty()) return WAKE_MIN_MS
         return (nextAt - now()).coerceIn(WAKE_MIN_MS, WAKE_MAX_MS)
     }

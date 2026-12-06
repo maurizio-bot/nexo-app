@@ -1,10 +1,11 @@
 // ESPERAS ETERNAS (dueño, diagnósticos del 04-12: S24 ↔ S23). Lo que el dueño vio en pruebas reales, cada punto reproducido aquí con su
 // mecanismo («roja antes» con la build base o la perilla de contraprueba) y medido antes/después:
 //  E1  (puntos 1 y 2, 3 h) A manda al S23 sin internet; lo suyo queda en su buzón (✓ sin ✓✓) y A se oculta. Antes el nativo no lo
-//      buscaba (no estaba en la bandeja) y su calendario calmado PARABA a la hora: B vuelve con su app oculta (él no busca) y nadie
-//      conecta. Ahora la app le pide al nativo a QUIÉN buscar (seek) y el calmado sigue cada 5 min. Tiempo escalado (outDialScale
-//      0,01: la hora del calendario en ~36 s, cada 5 min = 3 s). Contrapruebas: NEXO_SIN_SEEK (sin la lista) y kotlinCalmStops (con la
-//      lista, pero el calendario para a la hora).
+//      buscaba (no estaba en la bandeja): B vuelve con su app oculta (él no busca) y nadie conecta. Ahora la app le pide al nativo a
+//      QUIÉN buscar (seek). DECISIÓN DEL DUEÑO 06-12: la búsqueda calmada PARA a los 30 min (antes, desde «esperas eternas», seguía cada
+//      5 min sin fin); se vuelve a buscar con una ocasión nueva (abrir la app, enviar). Se mide: busca dentro de los 30 min, 0 escaneos
+//      después y, al abrir A la app, encuentra a B. Tiempo escalado (outDialScale 0,01: los 30 min en ~18 s, cada 5 min = 3 s).
+//      Contrapruebas (--antes): NEXO_SIN_SEEK (sin la lista: no busca) y --var para (kotlinCalmSigue: la de antes, sigue sin tope).
 //  E2  (punto 2, 34 s) el enlace del contacto cae con una dirección que la libreta no tiene (Android la rota): salía «Enlace ?» y no se
 //      apuntaba la pérdida → con algo pendiente su búsqueda no arrancaba hasta escribirle. Ahora arranca sola al momento.
 //  E3  (punto 3, ×5/×2/×2) al volver, el repaso de conexiones «de paso» soltaba una dirección que la app ya no sabía de quién era
@@ -91,7 +92,7 @@ const CASOS = {
   // ── E1: puntos 1 y 2 (3 h) ──
   async E1() {
     const r = {};
-    const optsA = Object.assign({}, BASE, { outDialScale: 0.01, outboxTickMs: 1000, kotlinCalmStops: ANTES && VAR === 'para' });
+    const optsA = Object.assign({}, BASE, { outDialScale: 0.01, outboxTickMs: 1000, kotlinCalmSigue: ANTES && VAR === 'para' });
     const { nA, nB, A, B, idA, idB } = await pareja(optsA, Object.assign({}, BASE), { NEXO_SIN_SEEK: ANTES && VAR !== 'para' ? 1 : 0 });
     const biA = A.win.bleInterface;
     nB.setOffline(true); B.setActive(false);
@@ -108,19 +109,25 @@ const CASOS = {
     r.seek = (await waitFor(() => nA._outboxSeek && nA._outboxSeek().includes(idB), 10000)) !== null;
     r.en_bandeja = ((nA.outbox && nA.outbox.items) || []).some((x) => x.nx === idB);
     const sc0 = nA.stats.outboxScans || 0;
-    // pasa «más de una hora» (escala 0,01: 50 s ≈ 83 min): el calendario calmado ya habría terminado
-    await sleep(50000);
+    // los primeros «30 min» (escala 0,01: 18 s; 15 s de margen): busca
+    await sleep(15000);
     const sc1 = nA.stats.outboxScans || 0;
-    r.escaneos_primera_hora = sc1 - sc0;
-    await sleep(6000);
-    r.escaneos_tras_la_hora = (nA.stats.outboxScans || 0) - sc1;
-    // B vuelve con su app oculta (él no busca): ¿lo encuentra A sin abrir la app?
+    r.escaneos_30min = sc1 - sc0;
+    // pasada la media hora (hasta ~45 min): la calmada ya paró (dueño 06-12)
+    await sleep(9000);
+    r.escaneos_tras_30min = (nA.stats.outboxScans || 0) - sc1;
+    // B vuelve con su app oculta (él no busca) y A sin abrir la app: sin escanear no se le ve (lo que el dueño acepta con el tope)
     nB.setOffline(false);
-    const t0 = Date.now();
-    const enl = await waitFor(() => { const s = nA.linkFsm.snap(idB, Date.now()); return s && s.state === 'LISTO'; }, 60000);
-    r.enlace_tras_volver_s = s1(enl);
+    await sleep(5000);
+    const snapB = () => { const s = nA.linkFsm.snap(idB, Date.now()); return s && s.state === 'LISTO'; };
+    r.enlace_sin_ocasion = snapB();
+    // ocasión nueva: A abre la app (su calendario vuelve a empezar al reanudar) → ¿encuentra a B?
+    delete biA._calScanOnce; delete biA._autoScanForKnownContacts;
+    nA.setFrozen(false); A.setActive(true);
+    const enl = await waitFor(snapB, 60000);
+    r.enlace_al_abrir_s = s1(enl);
     r.escala = 0.01;
-    r.ok = r.seek && !r.en_bandeja && enl !== null && enl <= 20000 && r.escaneos_tras_la_hora >= 1;
+    r.ok = r.seek && !r.en_bandeja && r.escaneos_30min >= 1 && r.escaneos_tras_30min === 0 && enl !== null && enl <= 20000;
     return r;
   },
 

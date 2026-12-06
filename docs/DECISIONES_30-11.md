@@ -20,6 +20,13 @@
    Para antes si se entrega por cualquier camino. Se reinicia con: mensaje nuevo a ese contacto, abrir su chat, falla de un envío a
    ÉL, cambio de red (máx. 1 reinicio cada 5 min por este motivo). Sin escanear: si él se conecta a mí, por ese enlace salen mis
    pendientes; si aparece en cualquier escaneo, se le conecta y se entrega.
+   **Historia:** 04-12 («esperas eternas»): en vez de parar, una vuelta cada 5 min sin tope mientras hubiera algo sin ✓✓.
+   **DECISIÓN DEL DUEÑO 06-12: la búsqueda CALMADA PARA a los 30 min** (calendario de la app `scan_cal.js`: 30 s × 5 min, luego
+   +1…+6 min, la última a los 25,5 min; bandeja nativa `OutboxDial.CALM_MAX_MS`). Lo demás igual: se vuelve a buscar con una ocasión
+   nueva (abrir/volver a la app —también la bandeja nativa empieza racha nueva al volver a ocultarse—, abrir su chat, enviar, cambio
+   de red, Bluetooth encendido, alguien nuevo en la lista seek del nativo); con prisa (nada aceptado por un relé) la bandeja nativa
+   sigue sin tope. Costo aceptado: si el otro vuelve anunciándose sin que haya ocasión nueva, no se le ve hasta la siguiente
+   ocasión (o hasta que él conecte). Pruebas: `scancal` C1, `esperas` E1 (contraprueba `--antes --var para`), `SinAppDialTest`.
 6. Fuera de eso, nada (ni «re-búsqueda + presencia» cada 15 s: el diagnóstico del S23 30-11 la muestra con la lista VACÍA `[]`,
    también con la app oculta: 83 escaneos en ~1 h).
 PORQUÉ: el Bluetooth es el camino de respaldo y el de cercanía; recibir no necesita escanear (anuncio + servidor GATT). Parar a la
