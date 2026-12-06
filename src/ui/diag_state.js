@@ -22,6 +22,22 @@ var TRACE_MAX = 40;              // mensajes con línea de tiempo (los más reci
 var SLOW_MS = 2 * 60 * 1000;     // «entrega lenta»: más de 2 min con camino
 var _trace = new Map();          // msgId -> { nx, t0, via0, ev: [[t, estado, vía]] }
 var _peerBuild = Object.create(null); // nx -> build que dijo en su kx
+// 06-12 (resumen S23 05-12: «sin camino al salir: salieron 7, con ✓✓ 0» y en total 25 de 27 llegados): la línea de tiempo vive en
+// memoria y solo guarda 40; si la ✓✓ llega tras reabrir la app o tras 40 mensajes más, se perdía y el camino quedaba «sin ✓✓» para
+// siempre. Lo que salió y aún espera su ✓✓ se guarda aparte (id → [camino, hora de salida]) entre arranques, hasta 3 días.
+var DLP_KEY = 'nexo_diag_dlpend', DLP_MAX = 300, DLP_TTL = 3 * 24 * 3600 * 1000;
+function _dlpLoad() { try { var o = JSON.parse(localStorage.getItem(DLP_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
+function _dlpSave(o) {
+  try {
+    var now = Date.now(), ks = Object.keys(o).filter(function(k) { var v = o[k]; return v && now - v[1] < DLP_TTL; });
+    ks.sort(function(a, b) { return o[a][1] - o[b][1]; }); if (ks.length > DLP_MAX) ks = ks.slice(ks.length - DLP_MAX);
+    var n = {}; ks.forEach(function(k) { n[k] = o[k]; }); localStorage.setItem(DLP_KEY, JSON.stringify(n));
+  } catch (e) {}
+}
+function _dlpPut(id, via, t0) { var o = _dlpLoad(); o[id] = [via, t0]; _dlpSave(o); }
+function _dlpTake(id) { var o = _dlpLoad(), v = o[id]; if (v) { delete o[id]; _dlpSave(o); } return v || null; }
+/** Solo pruebas: simula reabrir la app (se pierde la memoria, no lo guardado). */
+export function _diagTraceResetForTest() { _trace.clear(); }
 // 02-12 (diag. Motorola: «build ?» en los 8 contactos al minuto de abrir, y un «congelado» que no se pudo atribuir a versión vieja):
 // lo último que dijo cada contacto se guarda entre arranques; el diagnóstico lo muestra y el autodiagnóstico lo usa desde el primer segundo.
 var PB_KEY = 'nexo_diag_peerbuild';
@@ -102,12 +118,17 @@ function _onStatus(e) {
   try { cuadreStatus(id, d.status, _backAt); } catch (eQ) {} // 01-12: cuadre (cierra con ✓✓, marca fallidos)
   var tr = _trace.get(id);
   if (!tr) {
-    if (d.status === 'delivered' || d.status === 'read') return; // solo los que vimos salir (no los de otra sesión)
+    if (d.status === 'delivered' || d.status === 'read') { // solo los que vimos salir (no los de otra sesión)
+      var sv = _dlpTake(id); // salió antes de reabrir o ya no cabía en memoria: cuenta en su camino; el tiempo no es medible (como «dormida»)
+      if (sv) { try { if (typeof window.NEXO_noteDelivered === 'function') window.NEXO_noteDelivered(sv[0], -1, id, sv[1]); } catch (eV) {} }
+      return;
+    }
     var nx = (dev ? _nxOfDev(bi, dev) : '') || _nxOfMsg(bi, id);
     var via0 = 'none'; try { if (nx && bi && typeof bi.linkOf === 'function') via0 = bi.linkOf(nx); } catch (e2) {}
     tr = { nx: nx, t0: now, via0: via0, ev: [] };
     _trace.set(id, tr);
     try { if (typeof window.NEXO_noteSent === 'function') window.NEXO_noteSent(via0); } catch (eS) {} // 3259: salió por este camino
+    _dlpPut(id, via0, now);
     try { cuadreSent(nx, id, via0); } catch (eQ) {} // 01-12: cuadre por contacto
     if (_trace.size > TRACE_MAX) _trace.delete(_trace.keys().next().value);
   }
@@ -128,7 +149,7 @@ function _onStatus(e) {
   // Dueño 26-11 (resumen del 25-11: «sin camino al salir» 13 sin ✓✓): lo que llega cuando el otro ya tiene el chat abierto pasa directo a
   // «leído», sin «entregado» antes, y no se contaba como llegado (quedaba «sin ✓✓» para siempre). La primera de las dos cuenta.
   var firstDone = (d.status === 'delivered' || d.status === 'read') && !doneBefore;
-  if (firstDone) { try { if (typeof window.NEXO_noteDelivered === 'function') window.NEXO_noteDelivered(tr.via0, asleep ? -1 : now - tr.t0, id); } catch (eD) {} } // 3259: primera ✓✓: tiempo por camino
+  if (firstDone) { try { if (typeof window.NEXO_noteDelivered === 'function') window.NEXO_noteDelivered(tr.via0, asleep ? -1 : now - tr.t0, id, tr.t0); } catch (eD) {} _dlpTake(id); } // 3259: primera ✓✓: tiempo por camino
   if (firstDone && !tr.slow && !asleep && tr.via0 !== 'none' && now - tr.t0 > slowMs) {
     tr.slow = true;
     try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'entrega_lenta', info: tr.nx + ' ' + id + ' ' + Math.round((now - tr.t0) / 1000) + ' s, camino al mandar ' + tr.via0 } })); } catch (e3) {}
