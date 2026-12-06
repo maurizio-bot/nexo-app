@@ -24,6 +24,14 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **06-12 noche (sesión «Pendientes y errores», rama `ccr-96c66c36-hvn3to`): 13 IDIOMAS NUEVOS** (de, id, hi, uk, ru, tr, vi, th,
+  tl, ar, ja, ko, zh; 18 en total) en la app (cada uno en su trozo aparte, `src/entry.js` carga el idioma antes de `main.js`) y en
+  los avisos nativos (`NativeText.kt`, fil→tl, in→id). Árabe en RTL revisado en Chromium. Traducciones hechas por agentes: dudas por
+  idioma (pagos adaptados al país, menús de fabricantes aproximados, frases por trozos) → revisar con hablantes. Commit 905e41f.
+  Antes en la misma rama: (1) diag. 3232, (2) nativo 2 copias + prioridades, (3) M1b (fd25925). **SUBIDA PENDIENTE:** prepush
+  (`prepush.js --base fd25925`, log en el scratchpad) → si verde, `git push origin 905e41f:NEXOCHAT` y revisar su CI. NOVEDADES
+  estaba en 642 caracteres (fallaba `novedades.js`): recortado a 489.
+  Queda: etiqueta de grupo en el nativo; ✓✓ de grupo juntas (sin diseño); S2/S3 de la sincronía; texto en avisos (decisión del dueño).
 - **06-12 ~14:45 México: el dueño pasó EL MANDO a la sesión «Selección de idioma en instalación»** (antes, 14:05, «Tester list
   addition», rama `ccr-7495a0eb-8gdp06`, donde quedó la integración): la que manda es la ÚNICA que sube a
   NEXOCHAT; las demás dejan su trabajo en su rama y le avisan con send_message (rama, commit, pruebas). Antes de archivar una sesión:
