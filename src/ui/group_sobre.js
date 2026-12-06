@@ -25,6 +25,7 @@ var NX_RE = /^nx[0-9a-z]{8}$/;
 var K_RE = /^[A-Za-z0-9+/]{43}=$/;
 var AAD = 'NEXO-GRP|';
 var SIG_TAG = 'nexo-gsobre-1|';
+var KEY_AGAIN_MS = 3600000; // mi llave vuelve a viajar al menos una vez por hora aunque todos la tengan
 var KEYS_PER_MEMBER = 2; // llaves de remitente que se guardan de cada miembro (la de ahora y la anterior: sobres en camino)
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 function _b64(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
@@ -49,11 +50,15 @@ export var groupSobreMethods = {
     }
     return g.sk;
   },
-  // Lo de sobres que va en mis sobres por miembro (no en la pregunta q)
-  _sobreFields(g, envO) {
+  // Lo de sobres que va en mis sobres por miembro (no en la pregunta q): gv siempre; la llave (gk) solo mientras alguno de `to` no la
+  // tenga confirmada (el sobre por Bluetooth o Jump no carga 60 letras de más en cada mensaje) y, aunque la tengan, una vez por hora (quien
+  // reinstaló o perdió sus datos la vuelve a tener; mientras, le llega por el calendario). Devuelve el id de la llave si va.
+  _sobreFields(g, envO, to) {
     if (!this._sobreOn() || envO.q) return '';
-    var sk = this._skMine(g);
-    envO.gv = 1; envO.gk = sk.k;
+    var sk = this._skMine(g), ok = g.skOk || {}, now = Date.now();
+    envO.gv = 1;
+    if (to && to.length && to.every(function(nx) { return ok[nx] === sk.i; }) && now - (sk.at || 0) < KEY_AGAIN_MS) return '';
+    envO.gk = sk.k; sk.at = now;
     return sk.i;
   },
   // Lo de sobres que llega en un sobre por miembro de `nx` (ya comprobado que es miembro)
