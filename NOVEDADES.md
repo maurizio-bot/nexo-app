@@ -28,6 +28,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Chats muy largos abren sin trabarse.
 - Menos esperas por Bluetooth y al agregar a alguien a tu lado.
 - Arreglado: por un puente dejaban de llegar mensajes.
+- Idioma automático: si no tenemos el de tu teléfono, sale en inglés.
 </es-419>
 <!-- /APK -->
 

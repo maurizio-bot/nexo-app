@@ -41,4 +41,11 @@ class NativeTextTest {
         assertEquals("Mensaje nuevo", NativeText.t(null, "msg_new"))
         assertEquals("clave_que_no_existe", NativeText.t("it", "clave_que_no_existe"))
     }
+
+    @Test fun idiomaPorDefectoDelTelefono() {
+        assertEquals("it", NativeText.fromDevice(listOf("de", "it", "es")))
+        assertEquals("en", NativeText.fromDevice(listOf("de", "ja")))
+        assertEquals("en", NativeText.fromDevice(emptyList()))
+        assertEquals("es", NativeText.fromDevice(listOf(null, "ES")))
+    }
 }
