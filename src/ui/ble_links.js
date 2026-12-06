@@ -9,6 +9,7 @@ import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 
 import { takeInviteCode, inviteCodeOk } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js';
+import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 
 // #dueño 04-11 (regla de caminos): cuando el Bluetooth SUELTA un mensaje (enlace muerto/atascado, p. ej. MTU 23), ese
 // enlace se considera muerto este rato y NO se elige para enviar → el resolvedor cae a internet/Wi-Fi («internet antes
@@ -28,7 +29,7 @@ export const BLE_LINK_METHODS = {
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
     this._resendPendingMessages(nx);
-    try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'Wi-Fi comprobado'); } catch (e) {} // 3080
+    try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'Wi-Fi comprobado'); } catch (e) { _rutaErr(this, 'upgradeLinks.lan', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: 'wifi' });
   },
 
@@ -174,7 +175,7 @@ export const BLE_LINK_METHODS = {
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
     this._resendPendingMessages(nx);
-    try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) {} // 3080
+    try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) { _rutaErr(this, 'upgradeLinks.net', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
   },
 
@@ -196,12 +197,12 @@ export const BLE_LINK_METHODS = {
   // contacto pasa a Wi-Fi) para el caso de que sea MI internet el que faltaba al mandar.
   _netOnline() {
     var self = this;
-    try { if (typeof self._blobRetryNow === 'function') self._blobRetryNow(); } catch (e) {} // Fase B (2969): bajadas del buzón de archivos que esperaban internet
-    try { if (self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') self.ackSystem.resumeOutgoingTransfers(); } catch (e) {}
+    try { if (typeof self._blobRetryNow === 'function') self._blobRetryNow(); } catch (e) { _rutaErr(self, 'netOnline.blob', e); } // Fase B (2969): bajadas del buzón de archivos que esperaban internet
+    try { if (self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') self.ackSystem.resumeOutgoingTransfers(); } catch (e) { _rutaErr(self, 'netOnline.resume', e); }
     var cs = (self.net && typeof self.net._netContacts === 'function') ? self.net._netContacts() : [];
     cs.forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
-      if (nx && typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(nx); } catch (e) {} }
+      if (nx && typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(nx); } catch (e) { _rutaErr(self, 'netOnline.resend', e); } }
     });
   },
 
