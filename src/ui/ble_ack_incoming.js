@@ -85,10 +85,29 @@ export const ackIncoming = {
     if (buf && buf._loading) return;   // 3007: se está trayendo del teléfono lo ya recibido para juntarlo
     // 3007: archivo grande por internet a medias guardado en el teléfono (p. ej. tras reiniciarse la app) → seguir donde iba
     if (!buf && type !== 'c' && _isNetDevice(deviceId)) buf = self._bigxRestore(deviceId, msgId, msg, total);
+    // M1b (06-12): el primer trozo de un intento que SIGUE (ro = desde qué carácter, ra = la marca del intento que tengo a medias): lo
+    // que ya tenía de corrido se guarda y el intento nuevo solo trae lo que falta. Si no cuadra (no tengo ese intento, otra marca, o pide
+    // más de lo que tengo de corrido), sin lo de antes no se podría juntar: se le pide que empiece DE CERO (z:1).
+    var carry = null;
+    if (idx === 0 && msg.ro !== undefined && !(buf && (msg.a || '') === (buf.a || ''))) {
+      var pre0 = (buf && Number.isInteger(msg.ro) && msg.ro > 0 && msg.ra === (buf.a || '')) ? self._contiguousText(buf) : null;
+      if (pre0 !== null && msg.ro <= pre0.length) carry = pre0.substring(0, msg.ro);
+      else {
+        console.warn('[BleAckSystem] ' + msgId + ': quiere seguir desde ' + Math.round((Number(msg.ro) || 0) / 1365) + ' KB pero no tengo eso de corrido: que empiece de cero');
+        if (buf) { if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer); if (buf.ackTimer) clearTimeout(buf.ackTimer); self.incomingBuffers.delete(msgId); self._bigxForget(msgId); }
+        self._sendNack(deviceId, msgId, [0], true);
+        return;
+      }
+    }
     // Ronda 2767: otro intento del mismo mensaje (marca 'a' distinta: cifrado otra vez, distinto). Sus trozos no se
     // mezclan con los del anterior (antes salía ilegible y se perdía): si el anterior está parado, se empieza de nuevo
     if (buf && (msg.a || '') !== (buf.a || '')) {
       if (Date.now() - (buf.lastActivity || 0) < 4000 && msg.rs !== 1) return;
+      // M1b: un trozo que NO es el primero del intento nuevo no tira lo que tengo (el primero puede decir «sigue desde»): se pide el primero
+      if (idx !== 0 && buf.received > 0) {
+        if (!buf._nack0At || Date.now() - buf._nack0At > NACK_INTERVAL_MS) { buf._nack0At = Date.now(); self._sendNack(deviceId, msgId, [0]); }
+        return;
+      }
       console.warn('[BleAckSystem] ' + msgId + ': llega otro intento: se empieza de nuevo');
       if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
       if (buf.ackTimer) clearTimeout(buf.ackTimer);
@@ -160,6 +179,7 @@ export const ackIncoming = {
         isChat: type === 'c', nackSent: false, a: msg.a || ''
       };
       self.incomingBuffers.set(msgId, buf);
+      if (carry !== null) { buf.pre = carry; buf.mem = carry.length; console.log('[BleAckSystem] ' + msgId + ': sigue por otro camino desde ' + Math.round(carry.length / 1365) + ' KB que ya tenía (no empieza de cero)'); } // M1b
       // #129 (dueño 31-10): recibir un respaldo FÉNIX de fondo tampoco debe parar el escaneo de contactos.
       if (!buf.isChat && buf.meta.type !== 'fenix' && !_isNetDevice(deviceId) && self.ble && typeof self.ble._stopAutoScan === 'function') self.ble._stopAutoScan();
       buf.assemblyTimer = setTimeout(function() {
@@ -261,7 +281,7 @@ export const ackIncoming = {
   },
   // Guarda en el teléfono el bloque de idx si ya está completo (y libera esa memoria: queda como «en el teléfono»)
   _bigxMaybeSave(deviceId, msgId, buf, idx) {
-    if (!buf || buf.isChat || buf.total < BIGX_MIN_CHUNKS || !_isNetDevice(deviceId) || !_bigxUserId(msgId)) return;
+    if (!buf || buf.isChat || buf.pre || buf.total < BIGX_MIN_CHUNKS || !_isNetDevice(deviceId) || !_bigxUserId(msgId)) return; // M1b: con lo de antes en memoria, no a disco (al volver no se sabría juntar)
     if (typeof window === 'undefined' || typeof window.vaultBigxInPutBlock !== 'function') return;
     var k = Math.floor(idx / BIGX_BLOCK);
     buf.diskBlocks = buf.diskBlocks || new Set(); buf._bigxSaving = buf._bigxSaving || new Set();
@@ -339,6 +359,13 @@ export const ackIncoming = {
     }
     return missing;
   },
+  // M1b: lo recibido DE CORRIDO desde el principio del contenido (lo de antes + los trozos seguidos desde el 0); null si nada
+  _contiguousText(buf) {
+    if (!buf || buf.isChat) return null;
+    var s = buf.pre || '';
+    for (var i = 0; i < buf.total; i++) { var c = buf.chunks.get(i); if (typeof c !== 'string') break; s += c; }
+    return s.length ? s : null;
+  },
   _assembleAndDispatch(buf, deviceId, senderId, msgId) {
     var self = this;
     // 3007: parte de lo recibido está en el teléfono (bloques guardados) → traerlo primero (de bloque en bloque) y juntar después
@@ -350,7 +377,7 @@ export const ackIncoming = {
     // #dueño 06-11 (paso 2b): archivo GRANDE por internet COMPLETO → suelto el «mantenerme despierto» (lo había tomado
     // _sendBlockAck). Si por algo no llegáramos acá (transferencia muerta), el nativo lo suelta igual por su tope duro.
     try { if (buf && !buf.isChat && _isNetDevice(deviceId) && buf.total > NET_TOR_PREFER_CHUNKS && self.ble && self.ble.net && typeof self.ble.net.xferKeepAwake === 'function') self.ble.net.xferKeepAwake(false); } catch (e) {}
-    var assembled = '';
+    var assembled = buf.pre || ''; // M1b: lo que ya tenía de un intento anterior
     for (var i = 0; i < buf.total; i++) {
       assembled += buf.chunks.has(i) ? buf.chunks.get(i) : '';
     }
@@ -399,9 +426,11 @@ export const ackIncoming = {
       self._dispatchFileProgress(msgId, buf.total, buf.total, 'received', 100);
     }
   },
-  _sendNack(deviceId, msgId, indices) {
+  // zero (M1b): «no puedo seguir desde donde dices: empieza de cero» (solo a un intento que sigue: ro)
+  _sendNack(deviceId, msgId, indices, zero) {
     var ranges = _compressRanges(indices);
-    var payload = JSON.stringify({ v: PROTOCOL_VERSION, t: 'n', m: msgId, r: ranges, bf: 1 });
+    var o = { v: PROTOCOL_VERSION, t: 'n', m: msgId, r: ranges, bf: 1 }; if (zero) o.z = 1;
+    var payload = JSON.stringify(o);
     if (this.ble && this.ble._sendMessageNative) {
       this.ble._sendMessageNative(deviceId, payload, null).catch(function(){});
     }
@@ -448,6 +477,8 @@ export const ackIncoming = {
     }
     var stream = this.outgoingStreams.get(msgId);
     if (stream && msg.bf) this.markBin(stream.deviceId);
+    // M1b: el otro no tiene lo de antes de corrido: el mismo envío, de cero y por el mismo camino
+    if (stream && msg.z === 1 && stream._roff) { console.log('[ChatStream] ' + msgId + ': el otro no tiene lo de antes: empieza de cero'); this._restartStream(stream, msgId, stream.deviceId, true); return; }
     if (stream) stream.handleNack(indices);
   },
   _handleBlockAck(msg) {
@@ -491,7 +522,7 @@ export const ackIncoming = {
     if (stream.windowStart !== oldWindowStart) {
       console.log('[BleAckSystem] windowStart avanzo: ' + oldWindowStart + ' -> ' + stream.windowStart);
       // v3.3.2: progreso de envío (cada 5 %) para la burbuja propia
-      var pctOut = Math.floor(stream.windowStart * 100 / stream.total);
+      var pctOut = typeof stream.pctDone === 'function' ? stream.pctDone() : Math.floor(stream.windowStart * 100 / stream.total); // M1b: con lo de antes
       if (stream.type === 'file' && !stream.meta.fwd && pctOut < 100 && (typeof stream._lastPct !== 'number' || pctOut - stream._lastPct >= 5)) {
         stream._lastPct = pctOut;
         this._dispatchFileProgress(msgId, stream.windowStart, stream.total, 'sending', pctOut, stream.meta && stream.meta.type === 'fenix' ? { kind: 'fenix' } : { cam: camDe(stream.deviceId, stream.meta) }); // M1: el camino de este momento (etapas_archivo.js)

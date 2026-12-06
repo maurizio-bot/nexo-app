@@ -331,8 +331,21 @@ ChatStream.prototype._runWindowLoop = function() {
   }
   next();
 };
+// M1b (06-12): caracteres del contenido que el otro ya confirmó de corrido (lo de un intento anterior + los trozos de éste hasta windowStart)
+ChatStream.prototype.ackedChars = function() {
+  var n = this._roff || 0;
+  for (var i = 0; i < (this.windowStart || 0) && i < this.chunks.length; i++) n += this.chunks[i].length;
+  return n;
+};
+// M1b: porcentaje de TODO el archivo ya confirmado (con un envío que sigue, cuenta lo de antes)
+ChatStream.prototype.pctDone = function() {
+  if (!this._roff) return this.total ? Math.floor(this.windowStart * 100 / this.total) : 0;
+  var all = String(this.content || '').length;
+  return all ? Math.min(99, Math.floor((this._roff + (this.windowStart || 0) * this.chunkSize) * 100 / all)) : 0;
+};
 ChatStream.prototype._splitChunks = function() {
-  var str = this.content;
+  // M1b (06-12): un envío que SIGUE por otro camino trocea solo lo que falta (desde _roff); el otro ya tiene lo de antes
+  var str = this._roff ? this.content.substring(this._roff) : this.content;
   var size = this.chunkSize;
   var arr = [];
   var i = 0;
@@ -615,6 +628,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     if (this.meta.dst) obj.dt = this.meta.dst;
     if (this.meta.hp) obj.hp = this.meta.hp;
     if (this._sl) obj.sl = this._sl; // 2A (23-11): sello de pareja (lo comprueba la parte nativa del otro antes de avisar)
+    if (this._roff) { obj.ro = this._roff; obj.ra = this._ra || ''; } // M1b: sigue desde ro caracteres; ra = la marca del intento anterior
     if (this._restart) obj.rs = 1; // 3080: intento nuevo del mismo envío (cambio de camino): el receptor empieza de cero al momento
     // Ronda 2764: a quién va (directo; se fija la primera vez: aunque la conexión resulte ser de otro, sigue siendo
     // para el mismo); el que lo recibe lo ignora si no es él

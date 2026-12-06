@@ -160,7 +160,7 @@ export class BleAckSystem {
       if (st.meta && (st.meta.dst || st.meta.fwd || _isFenixTx(st.meta))) return;
       if (_normId(st._dn || self._resolveNexoId(st.deviceId)) !== nx) return;
       if (now - (self._upgradedAt.get(id) || 0) < UPGRADE_COOLDOWN_MS) return;
-      var len = String(st.content || '').length, done = Math.min(len, (st.windowStart || 0) * (st.chunkSize || 0)), left = len - done;
+      var len = String(st.content || '').length, done = Math.min(len, (st._roff || 0) + (st.windowStart || 0) * (st.chunkSize || 0)), left = len - done; // M1b: con lo de antes
       if (left < UPGRADE_MIN_LEFT) return;
       var next, rateTxt = '';
       if (lanOk) next = 'lan:' + nx;
@@ -452,13 +452,26 @@ export class BleAckSystem {
   // un Bluetooth de MTU 23: cada uno tarda más de lo que el nativo del otro espera a completarlo y lo descarta; la foto
   // no terminaba nunca). Se vuelve a empezar por el enlace nuevo, el mismo contenido en trozos a su medida (el otro
   // ve otro intento y empieza de nuevo); quien lo mandó sigue esperando la misma promesa
-  _restartStream(st, id, next) {
+  // M1b: ¿el otro entiende un archivo que sigue desde donde iba? (md bit 3; no por puente ni reenvío: el que lo junta es otro)
+  _peerResumes(st) {
+    if (!st || !st.meta || st.meta.dst || st.meta.fwd || _isFenixTx(st.meta)) return false;
+    var c = this._contactOf(st.deviceId, st._dn);
+    return !!(c && ((c.md || 0) & 4));
+  }
+  // fromZero (M1b): de cero aunque el otro entienda seguir (dijo que no tiene lo de antes)
+  _restartStream(st, id, next, fromZero) {
     var self = this, res = st.resolve, rej = st.reject;
     st.resolve = null; st.reject = null;
     st.abort();
     if (self.outgoingStreams.get(id) === st) self.outgoingStreams.delete(id);
-    console.log('[ChatStream] ' + id + ': sus trozos no caben por el enlace nuevo: se vuelve a empezar con trozos a su medida');
+    // M1b (06-12, TABLERO §3b): antes el archivo EMPEZABA DE CERO por el camino nuevo (600 KB por Bluetooth al 50 % → otra vez los
+    // 600 KB por Wi-Fi). Ahora, con quien lo entiende (md bit 3), SIGUE desde lo que el otro ya confirmó de corrido: el intento nuevo
+    // trocea solo lo que falta y su primer trozo dice desde dónde (ro) y de qué intento (ra); el otro guarda lo que ya tenía.
+    var off = (!fromZero && st.type === 'file' && typeof st.ackedChars === 'function' && self._peerResumes(st)) ? st.ackedChars() : 0;
+    if (off >= String(st.content || '').length) off = 0;
+    console.log('[ChatStream] ' + id + ': sus trozos no caben por el enlace nuevo: ' + (off ? 'sigue desde el ' + Math.floor(off * 100 / String(st.content).length) + ' % (' + Math.round(off / 1365) + ' KB ya los tiene el otro) con trozos a su medida' : 'se vuelve a empezar con trozos a su medida'));
     var ns = new ChatStream(self, next, id, st.content, st.meta, st.type);
+    if (off) { ns._roff = off; ns._ra = st.att; }
     ns._restart = true; // 3080: su primer trozo lleva rs:1 → el receptor suelta YA lo del intento anterior (no espera 4 s)
     self.outgoingStreams.set(id, ns);
     ns._promise = ns.start();

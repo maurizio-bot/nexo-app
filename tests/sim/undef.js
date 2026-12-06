@@ -16,7 +16,7 @@ const OK = new Set(('ERROR_CODES window document navigator console setTimeout cl
   'MediaRecorder MediaStream AudioContext webkitAudioContext OfflineAudioContext localStorage sessionStorage indexedDB location history performance fetch WebSocket XMLHttpRequest ' +
   'getComputedStyle matchMedia alert confirm prompt structuredClone queueMicrotask encodeURIComponent decodeURIComponent encodeURI decodeURI escape unescape isNaN isFinite parseInt parseFloat ' +
   'undefined NaN Infinity globalThis self module require process __dirname arguments Intl Reflect Proxy AbortController DOMParser MutationObserver ResizeObserver IntersectionObserver ' +
-  'ImageData OffscreenCanvas createImageBitmap VideoFrame VideoEncoder VideoDecoder AudioEncoder EncodedVideoChunk ClipboardItem PointerEvent TouchEvent CompressionStream DecompressionStream Response Request Headers ReadableStream WritableStream TransformStream').split(/\s+/));
+  'ImageData OffscreenCanvas createImageBitmap VideoFrame VideoEncoder VideoDecoder ImageDecoder AudioEncoder EncodedVideoChunk ClipboardItem PointerEvent TouchEvent CompressionStream DecompressionStream Response Request Headers ReadableStream WritableStream TransformStream').split(/\s+/));
 function check(file) {
   const src = fs.readFileSync(file, 'utf8');
   let ast;

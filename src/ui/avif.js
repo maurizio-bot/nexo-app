@@ -32,7 +32,8 @@ export function avifMd() {
   if (typeof window !== 'undefined' && window.NEXO_SIN_MD) return 0; // contraprueba: una build que no lo anuncia
   // bit 1 = muestra AVIF (probado); bit 2 = muestra el GIF hecho vídeo en bucle (M3, gif_video.js: lo pinta esta build)
   var v = (typeof window !== 'undefined' && typeof window.NEXO_AVIF_VIEW === 'boolean') ? window.NEXO_AVIF_VIEW : _view === true;
-  return (v ? 1 : 0) | 2;
+  // bit 3 (M1b, 06-12) = entiende un archivo que SIGUE desde donde iba al cambiar de camino (trozos con ro/ra: ble_ack._restartStream)
+  return (v ? 1 : 0) | 2 | 4;
 }
 
 function _contact(nx) {

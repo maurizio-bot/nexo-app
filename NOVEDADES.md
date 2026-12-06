@@ -29,6 +29,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Menos esperas por Bluetooth y al agregar a alguien a tu lado.
 - Arreglado: por un puente dejaban de llegar mensajes.
 - Idioma automático: si no tenemos el de tu teléfono, sale en inglés.
+- Un archivo que pasa del Bluetooth al Wi-Fi sigue donde iba, sin empezar de cero.
 </es-419>
 <!-- /APK -->
 

@@ -223,6 +223,7 @@ function _newMsgId() { return 'msg_' + Date.now() + '_' + Math.random().toString
 // aceptaba y la foto entera acababa sin poder descifrarse (perdida en silencio). Builds anteriores no la mandan.
 function _chunkCheck(o) {
   var s = [o.m, o.i, o.n, o.d, o.th || '', o.fn || ''].join('|');
+  if (o.ro) s += '|' + o.ro + '|' + (o.ra || ''); // M1b: desde dónde sigue (solo con quien lo entiende: md bit 3)
   var h = 0x811c9dc5;
   for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
   return h.toString(36);

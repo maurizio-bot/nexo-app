@@ -28,6 +28,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   addition», rama `ccr-7495a0eb-8gdp06`, donde quedó la integración): la que manda es la ÚNICA que sube a
   NEXOCHAT; las demás dejan su trabajo en su rama y le avisan con send_message (rama, commit, pruebas). Antes de archivar una sesión:
   mirar su registro (list_events), no solo su resumen: puede tener un agente con commits sin subir (pasó el 06-12 con «Estatus sesiones anteriores»).
+- **06-12 noche: el CI de esa subida (run 3234) FALLÓ** («ImageDecoder sin definir», `undef.js`): NO hubo APK de la integración. Arreglado
+  (lista de `undef.js`) y `undef.js` ya va en el prepush. Se sube junto con lo nativo (2 copias) y el M1b.
 - **06-12 ~16:10 México: SUBIDA a NEXOCHAT** la integración 18348a2 + 46aef22 (traducciones) + idioma por defecto (el primero de la
   lista del teléfono que tengamos; si ninguno, inglés; app y avisos nativos). Batería completa sobre 18348a2: 475 ✓ / 1 ✗ (arreglada
   en 46aef22). Número de APK y resultado del CI: ver el último run de build-apk. **Sesión siguiente (16:20, dueño):** empezar por los
@@ -54,7 +56,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **PRUEBAS DEL DUEÑO con la APK de la integración:** agregar de cerca con el Vivo; la misma foto y un GIF lejos (internet) y cerca
   (solo Bluetooth); grupo grande con relés; chat con más de 2000 mensajes; archivo largo y ver «se paró en X % por …» en el diagnóstico.
 - **PENDIENTE, en orden:** (1) ~~apuntar el diag. 3232 en el privado~~ HECHO; (2) ~~nativo: 2 copias/prioridades~~ HECHO 06-12 noche (sin APK; `NetBgRelesTest`); falta etiqueta de grupo en
-  el nativo (no conoce las llaves de remitente) y ✓✓ de grupo juntas (sin diseño); (3) M1b; `elegir()` aún con ~11 sitios fuera (CALIDAD §11 C1); re-medir WD
+  el nativo (no conoce las llaves de remitente) y ✓✓ de grupo juntas (sin diseño); (3) ~~M1b~~ HECHO 06-12 noche (el archivo SIGUE desde lo
+  confirmado al cambiar de camino: `_restartStream` con ro/ra, md bit 3, z:1 = «empieza de cero»; `sigueotrocamino.js` normal/--viejo/--perdido); `elegir()` aún con ~11 sitios fuera (CALIDAD §11 C1); re-medir WD
   M1b/M9b; (4) **idiomas nuevos, todos de una vez** (alemán, indonesio, hindi, ucraniano, ruso, turco, vietnamita, tailandés, filipino,
   árabe RTL, japonés, coreano, chino): antes cargar cada idioma aparte (hoy van todos en el paquete inicial), en agentes por idioma, con
   el dueño dormido; (5) **prueba cerrada (AAB)**: parte del dueño en Play Console; probadores en el privado `negocio/PROBADORES.md`

@@ -102,6 +102,9 @@ if (argv.includes('--list') || !sel.length) process.exit(0);
 (async () => {
 const kt = changed.some((c) => /\.kt$|^android\/|^plugins\//.test(c));
 if (!(await require('./preflight').preflight({ kotlin: kt }))) process.exit(2);
+// 06-12 (la subida de las 16:10, run 3234, cayó en el CI por «ImageDecoder sin definir» y aquí no se veía): el mismo paso del CI, antes de todo
+const ud = spawnSync('node', [path.join(SIM, 'undef.js')], { cwd: ROOT, stdio: 'inherit' });
+if (ud.status !== 0) { console.log('✗ prepush: hay nombres sin definir en el código de la app (undef.js): NO se sube'); process.exit(1); }
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
 const r = spawnSync('node', ['ci.js', 'builds/wip'], { cwd: SIM, stdio: 'inherit', env: Object.assign({}, process.env, { CI_ONLY: sel.join('|') }) });
