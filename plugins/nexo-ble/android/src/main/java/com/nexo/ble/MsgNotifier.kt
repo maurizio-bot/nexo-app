@@ -359,6 +359,19 @@ class MsgNotifier(private val ctx: Context) {
         } catch (e: Exception) { Log.w(TAG, "No se pudo encender la pantalla: ${e.message}") }
     }
 
+    // 06-12: la app dice que este msgId no era un mensaje (control/oculto, ya descifrado): no vuelve a avisar (SeenMsgs: el aviso que
+    // el nativo da a los 4 s con el JS dormido tampoco sale) y se quita de su chat: sin mensajes que mostrar, el aviso se va; si
+    // quedan otros, se actualiza sin sonar. true si había aviso de ese msgId.
+    fun drop(msgId: String): Boolean {
+        if (msgId.isEmpty()) return false
+        try { SeenMsgs.add(ctx, listOf(msgId)) } catch (e: Exception) { }
+        val chat = book.drop(msgId) ?: return false
+        if (book.get(chat) == null) try { NotificationManagerCompat.from(ctx).cancel(notifId(chat)) } catch (e: Exception) { }
+        else post(chat, alert = false)
+        Log.i(TAG, "Aviso de un sobre de control quitado (no era un mensaje)")
+        return true
+    }
+
     fun clear(chatId: String) {
         book.clear(chatId)
         try { NotificationManagerCompat.from(ctx).cancel(notifId(chatId.lowercase())) } catch (e: Exception) { }

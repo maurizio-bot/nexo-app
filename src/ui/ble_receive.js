@@ -543,6 +543,7 @@ export const BLE_RECEIVE_METHODS = {
         // Acción del chat (eliminar para todos): no es un mensaje; la aplica main.js
         var chatAct = _chatKind(msgContent);
         if (chatAct && (chatAct.type === 'nexo_act' || chatAct.type === 'nexo_diag')) isControl = true; // 2974: el diagnóstico automático es de protocolo (lo guarda autodiag.js, no el chat)
+        if (isControl && chatAct && messageId) self._dropNotif(messageId); // 06-12: acción del chat sin la marca de callado (builds viejas): sin aviso
         if (!isControl && senderUUID) {
           var vaultMsg = {
             messageId: messageId || ('recv_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5)),

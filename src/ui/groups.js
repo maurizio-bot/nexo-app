@@ -259,7 +259,16 @@ export class Groups {
   }
 
   // Lo recibido: sobre de grupo de 'from' → { gid, content } (o null si no vale: remitente o yo fuera del grupo)
+  // 06-12 (diag. dueño 05-12 19:05, avisos de grupo sin mensaje): un sobre que no da mensaje (control: pedir/mandar el estado, llave…;
+  // o descartado) no deja el aviso nativo «mensaje nuevo» que pudo dar el teléfono con la app cerrada o dormida (builds ≤ 3224 mandan
+  // el «mándame el estado» con la marca de mensaje nuevo). Aquí y no en cada camino: llegan por el corto (ble_receive), el de textos
+  // largos (main_chats) y el del puntero, y los tres pasan por receive.
   receive(env, from, wireId) {
+    var r = this._receive(env, from, wireId);
+    if (!r && wireId && this.ble && typeof this.ble._dropNotif === 'function') { try { this.ble._dropNotif(wireId); } catch (eD) {} }
+    return r;
+  }
+  _receive(env, from, wireId) {
     var me = this._me(), nx = _nid(from);
     var members = env.m.map(_nid).filter(function(x, i, a) { return NX_RE.test(x) && a.indexOf(x) === i; }).slice(0, MAX_MEMBERS);
     var gid = _nid(env.g);

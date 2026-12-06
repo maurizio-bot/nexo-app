@@ -786,6 +786,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun setActiveChat(call: PluginCall) = setActiveChatImpl(call)
 
     @PluginMethod fun clearChatNotification(call: PluginCall) = clearChatNotificationImpl(call)
+    @PluginMethod fun dropMsgNotification(call: PluginCall) = dropMsgNotificationImpl(call)
 
     @PluginMethod fun syncUnread(call: PluginCall) = syncUnreadImpl(call)
 

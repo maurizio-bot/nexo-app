@@ -1831,6 +1831,10 @@
     {
      "fallo": "06-12: el canal de diagnósticos a Claude recibía los de PRUEBAS (build dev) mezclados con los de personas (188 de 230)",
      "prueba": "canal directo de diagnósticos a Claude"
+    },
+    {
+     "fallo": "06-12 (diag. dueño 05-12 19:05): avisos de grupo sin mensaje: el «mándame el estado» del grupo de builds ≤ 3224 llevaba la marca de mensaje nuevo; el nativo avisaba con la app dormida y la app lo descartaba como control sin quitar el aviso. Ahora groups.receive quita el aviso nativo de todo sobre que no da mensaje (dropMsgNotification). avisoctl.js (contraprueba: la build de antes deja el aviso)",
+     "prueba": "AVISO DE GRUPO SIN MENSAJE"
     }
    ],
    "debiles": [

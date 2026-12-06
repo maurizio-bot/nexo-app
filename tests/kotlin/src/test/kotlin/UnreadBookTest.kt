@@ -84,6 +84,24 @@ class UnreadBookTest {
         assertEquals("Beto: hola", b.get("grabcdefgh")!!.last, "el último sigue siendo el último")
     }
 
+    // 06-12 (diag. dueño 05-12 19:05): un sobre que la app descifra y resulta de control (el «mándame el estado» del grupo de builds
+    // ≤ 3224) se quita del aviso: no cuenta como no leído; si era el único, el chat sale del libro (se quita el aviso)
+    @Test fun dropQuitaElSobreDeControl() {
+        val b = UnreadBook()
+        b.add("grabcdefgh", "Familia", "ctl1", "Ana: Mensaje nuevo")
+        assertEquals("grabcdefgh", b.drop("ctl1"))
+        assertNull(b.get("grabcdefgh"), "solo era el de control: sin aviso")
+        assertNull(b.drop("ctl1"), "dos veces: nada")
+        assertFalse(b.hasMsg("ctl1"))
+        b.add("grabcdefgh", "Familia", "m1", "Ana: hola"); b.add("grabcdefgh", "Familia", "ctl2", "Ana: Mensaje nuevo")
+        assertEquals("grabcdefgh", b.drop("ctl2"))
+        assertEquals(1, b.get("grabcdefgh")!!.count, "contraprueba: el mensaje de verdad sigue contando")
+        assertEquals("Ana: hola", b.get("grabcdefgh")!!.last)
+        assertEquals(listOf("Ana: hola"), b.get("grabcdefgh")!!.lines().map { it.second })
+        assertNull(b.drop("nunca"), "msgId desconocido: nada")
+        assertFalse(b.add("grabcdefgh", "Familia", "ctl2", "x"), "lo quitado no vuelve a avisar en el mismo chat")
+    }
+
     @Test fun losRecordadosTienenLimite() {
         val b = UnreadBook(maxSeen = 10)
         for (i in 0 until 20) b.add("nxaaaaaaaa", "Ana", "m$i", "")

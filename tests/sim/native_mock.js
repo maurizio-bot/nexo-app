@@ -2194,6 +2194,14 @@ class NativePhone {
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       setAckKeys: wrap('setAckKeys', (c, a) => { self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
       ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); c.resolve({ granted: !self.opts.noNotifPerm }); }),
+      // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
+      // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita
+      dropMsgNotification: wrap('dropMsgNotification', (c, a) => {
+        const mid = String((a && a.msgId) || ''); if (!self.seenMsgs) self.seenMsgs = new Set(); if (mid) self.seenMsgs.add(mid);
+        const prev = self.msgChat && self.msgChat.get(mid); let dropped = false;
+        if (prev) { self.msgChat.delete(mid); const o = self.notifications.get(prev); if (o && o.ids.delete(mid)) { dropped = true; if (o.base + o.ids.size <= 0) self.notifications.delete(prev); self.notifLog.push({ t: Date.now(), chatId: prev, drop: true, msgId: mid }); } }
+        c.resolve({ dropped });
+      }),
       clearChatNotification: wrap('clearChatNotification', (c, a) => { self.notifications.delete(String(a.chatId || '').toLowerCase()); c.resolve({}); }),
       syncUnread: wrap('syncUnread', (c, a) => {
         const want = new Map((a.chats || []).map((x) => [String(x.chatId).toLowerCase(), x.count || 0]));

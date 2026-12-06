@@ -197,7 +197,12 @@ function _handleIncomingMessage(msg) {
     }
     // v9.9.45: acción del chat (eliminar para todos): se aplica, no se muestra
     var chatAct = _chatKind(msg.content);
-    if (chatAct && chatAct.type === 'nexo_act') { _applyChatAction(msg.senderNexoId || msg.deviceUUID, chatAct); return; }
+    if (chatAct && chatAct.type === 'nexo_act') {
+      _applyChatAction(msg.senderNexoId || msg.deviceUUID, chatAct);
+      // 06-12: una acción (builds viejas, sin la marca de callado) no es un mensaje: fuera el aviso nativo que pudo dar
+      try { var bdn = window.bleInterface; if (bdn && typeof bdn._dropNotif === 'function') bdn._dropNotif(msg.messageId || msg.msgId); } catch (eDn) {}
+      return;
+    }
     // 2974: diagnóstico automático de un probador: a la bandeja de Perfil, nunca al chat
     if (chatAct && chatAct.type === 'nexo_diag') { try { autoDiagReceived(msg.senderNexoId || msg.deviceUUID, chatAct); } catch (e) {} return; }
     var bi = window.NEXO.app && window.NEXO.app.bleInterface;
