@@ -50,7 +50,7 @@ import { Republicar, huella } from '../core/ruta/republicar.js'; // fase 1 (cont
 import { netPublish } from './net_publish.js';
 import { netOwn } from './net_own.js';
 import { netCal } from './net_cal.js';
-import { netPres, PRES_KIND, PRES_FRESH_MS, PRES_UP_MS } from './net_pres.js'; // 06-12: un aviso de presencia por persona (docs/PRESENCIA_RELES.md) // fase 1b: el calendario manda en lo que sale por internet
+import { netPres, PRES_KIND, PRES_FRESH_MS } from './net_pres.js'; // 06-12: un aviso de presencia por persona (docs/PRESENCIA_RELES.md) // fase 1b: el calendario manda en lo que sale por internet
 
 var REFRESH_QUIET_MS = 30000, REFRESH_GAP_MS = 60000; // 3130: deslizar no vuelve a pedir a un relé que entrega en vivo, y 1 vez/min
 var HELLO_SAME_MS = 5000, HELLO_DORMANT_MS = 1800000; // 01-12: saludo repetido / contacto dormido
@@ -242,13 +242,12 @@ export class NetLink {
       else { r.lo = true; if (changed && r.open) { if (r.challenge) self._auth(u, r, r.challenge); self._subscribe(r); } }
     });
     // En línea / desconectado
-    var visible = typeof document === 'undefined' || document.visibilityState !== 'hidden';
     self.peers.forEach(function(p, nx) {
-      // 3050: sin relés no está «en línea por internet». 06-12 (net_pres.js): su aviso «a la vista» (sale cada 2 min) lo da en línea 170 s;
-      // su aviso «me voy», posterior a lo último que oí, lo da por ido ya (como P3 de volverlinea: oculta = la red no lo da en línea; si
-      // después contesta su nativo, vuelve)
+      // 3050: sin relés no está «en línea por internet». 06-12 (net_pres.js): su aviso «a la vista» cuenta como oírlo (sale cada 100 s: la
+      // misma regla de 150 s de siempre); su aviso «me voy», posterior a lo último que oí, lo da por ido ya (como P3 de volverlinea: oculta
+      // = la red no lo da en línea; si después contesta su nativo, vuelve)
       var ido = p.presT && !p.presV && p.presT >= (p.lastRx || 0);
-      var up = ((now - (p.lastRx || 0) < UP_MS && !ido) || (p.presV && now - (p.presT || 0) < PRES_UP_MS && visible)) && (self.online() || !!p.torUp); // con MI app oculta no oigo su «me voy»: su aviso no cuenta
+      var up = now - (p.lastRx || 0) < UP_MS && !ido && (self.online() || !!p.torUp);
       // 30-11 (diag. S24 29-11 noche: al volver a la app todos «fuera de internet» y 1 s después «en línea»): con la app oculta el JS no
       // oye a nadie y su último saludo queda viejo; al volver se les saluda y contestan en segundos. Durante BACK_GRACE_MS no se da por
       // caído a quien estaba en línea si hay relés (sin relés sí: eso es real)
@@ -272,7 +271,7 @@ export class NetLink {
       var idle = false; self.relays.forEach(function(r) { if (r.open && !r.probing && now - (r.rxAt || r.openedAt || now) > RELAY_IDLE_PROBE_MS) idle = true; });
       if (idle) self._probeRelays('callado más de 2 min', RELAY_IDLE_PROBE_MS);
       if (!self._readsChanged()) self._helloAll(false); // 29-11: si cambió dónde leo, a todos (ya saluda dentro)
-      try { self._presTick(); } catch (e) {} // 06-12: mi aviso de presencia, uno cada 2 min a la vista
+      try { self._presTick(); } catch (e) {} // 06-12: mi aviso de presencia, uno cada 100 s a la vista
       try { self.calCheck(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h)
     }
     self._torTick();

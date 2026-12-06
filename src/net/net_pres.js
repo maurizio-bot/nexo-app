@@ -11,14 +11,13 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 //    ventanas); cifrado (AES-GCM) con la misma llave. Solo mis contactos la tienen: va en mis saludos y, una vez, en el primer mensaje
 //    a cada contacto (pk; hp = «la tuya que tengo», para pedirla de nuevo si cambió);
 //  - lleva lo mismo que el saludo (dónde leo, token, onion, build…) y v = 1 a la vista / 0 al irme;
-//  - sale al volver a la app (si el último tiene > 2 min o decía «fuera»), cada 2 min a la vista y al irme: ∝ entradas, nunca ∝ contactos.
+//  - sale al volver a la app (si el último tiene > 2 min o decía «fuera»), cada 100 s a la vista y al irme: ∝ entradas, nunca ∝ contactos.
 // Con builds viejas (sin pv) sigue el saludo de siempre, solo con ellas (condición 9).
 export var PRES_KIND = 30078;
 var PRES_WIN_MS = 6 * 3600000;    // la clave de firma rota cada 6 h
 var PRES_TTL_S = 20 * 60;         // caduca en el relé
 export var PRES_FRESH_MS = 120000; // «reciente»: no se republica al volver ni se saluda al abrir el chat
-var PRES_EVERY_MS = 120000;       // a la vista, uno cada 2 min (que «en línea» siga casi tan al día como con el saludo de cada minuto)
-export var PRES_UP_MS = 170000;   // un aviso «a la vista» de hace menos: en línea (sale cada 2 min; antes, oído < 150 s)
+var PRES_EVERY_MS = 100000;       // a la vista, uno cada 100 s: cuenta como «oído» y «en línea» = oído < 150 s (la regla de siempre)
 var PRES_AAD = 'NEXO-PRES|';
 
 function _kid(raw) { return bytesToHex(sha256(_cat(_utf8('kid|'), raw))).slice(0, 8); }
@@ -111,7 +110,7 @@ export const netPres = {
       if (st.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
     });
   },
-  // Del latido: a la vista, uno cada 2 min
+  // Del latido: a la vista, uno cada 100 s
   // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y
   // Tor no conectaba): dirección de Tor, token, dónde leo, relé propio, ahorro de batería…
   _presTick() {

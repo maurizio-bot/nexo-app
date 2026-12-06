@@ -57,8 +57,8 @@ todavía con 1–8.
   pico 4, 26 avisos de presencia, en línea al abrir el chat en 1 s → VERDE.** Contrapruebas: contestar todo saludo, saludar a los pv al
   volver o repreguntar al reabrir el chat → roja.
 - **(c) aviso de presencia** `src/net/net_pres.js`: kind 30078 reemplazable (d = «nx»), firmante = HMAC(llave, ventana de 6 h) (rota),
-  AES-GCM con la llave (AAD con la ventana), TTL 20 min. Sale al conectar, al volver (si el último tiene > 2 min o decía «fuera»), cada 2 min
-  a la vista y al irme (v = 0). Lleva lo del saludo (`_helloFields`). En línea = oído < 150 s **o** su aviso «a la vista» < 170 s (y uno «me voy» más nuevo que lo último oído lo da por ido; con MI app oculta el aviso no cuenta). Cada 2 min y no 5 (modelo): «en línea» casi tan al día como con el saludo de cada minuto, por ~1 sobre cada 2 min a la vista. Suscripción:
+  AES-GCM con la llave (AAD con la ventana), TTL 20 min. Sale al conectar, al volver (si el último tiene > 2 min o decía «fuera»), cada 100 s
+  a la vista y al irme (v = 0). Lleva lo del saludo (`_helloFields`). En línea = oído < 150 s, como siempre: el aviso «a la vista» cuenta como oírlo (cada 100 s, no 5 min como el modelo: «en línea» igual de al día que con el saludo de cada minuto, por ~1 sobre cada 100 s a la vista); un «me voy» más nuevo que lo último oído lo da por ido. Suscripción:
   segundo filtro `{kinds:[30078], authors}` (net_relays `_subscribe`). Llave (`pk`) en cada saludo y en el PRIMER sobre a cada contacto
   (`presSent`); `hp` = la suya que tengo (si no cuadra, se la doy otra vez); `pv` = mi build sabe de presencia (`state.peerPv`).
 - **(a)** Con quien tiene `pv`: al volver/actualizar/cambiar dónde leo, UN aviso y ningún saludo; al abrir el chat, saludo-PREGUNTA (`q`)

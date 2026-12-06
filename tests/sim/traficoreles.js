@@ -135,7 +135,7 @@ async function correr(N, NetLink) {
   r.T1_saludos_por_acciones = a.cuenta.saludo <= entradas + a.recibidasQ + 2; // una pregunta por chat abierto y entrada + una respuesta por pregunta
   r.T2_no_crece_con_la_lista = b.cuenta.saludo - a.cuenta.saludo <= 3;
   r.T3_pico_por_relé_bajo = a.pico < 10 && b.pico < 10;
-  r.T4_presencia_una_por_persona = a.cuenta.presencia >= entradas && a.cuenta.presencia <= entradas * 2 + Math.ceil(entradas * 100 / 120) && b.cuenta.presencia === a.cuenta.presencia;
+  r.T4_presencia_una_por_persona = a.cuenta.presencia >= entradas && a.cuenta.presencia <= entradas * 2 + Math.ceil(entradas * 100 / 100) && b.cuenta.presencia === a.cuenta.presencia;
   r.en_linea_al_abrir_ms = a.enLineaAlAbrir;
   r.T5_en_linea_al_abrir = a.enLineaAlAbrir.every((v) => v != null && v < 5000);
   r.T6_textos_salen = a.cuenta.mensaje === entradas && b.cuenta.mensaje === entradas;
