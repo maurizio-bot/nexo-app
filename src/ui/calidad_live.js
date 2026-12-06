@@ -477,7 +477,7 @@ CalidadLive.prototype.tick = function(now) {
           if (!pb.dicho) { pb.dicho = 1; console.log('[CALIDAD] ' + nx + ' ble volvió tras caerse: espero su primera señal antes de usarlo (si hay otro camino)'); } // i18n-ok: registro
           return; // sin lectura: la 1.ª con RSSI fija el rango al momento (el camino se olvidó al caer)
         }
-        self._finPrueba(nx, sen.rssi != null ? 'primera señal ' + sen.rssi + ' dBm' : 'sin RSSI en 30 s (servidor GATT): uso lo que hay');
+        self._finPrueba(nx, sen.rssi != null ? 'primera señal ' + sen.rssi + ' dBm' : 'sin RSSI en 30 s (servidor GATT): uso lo que hay'); // i18n-ok: registro
       }
       self._anotar(nx, 'ble', sen, now);
     });
