@@ -70,6 +70,10 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const pFx = AS.sendFile(macB, 'fxs_prueba_1', 'A'.repeat(60000), { type: 'fenix', fx: 'put' }).then(() => 'ok', (e) => (e && e.code) || String(e && e.message));
   r.en_vuelo_s = await waitFor(() => AS.outgoingStreams.has('fxs_prueba_1'), 15000);
   await sleep(500);
+  // 06-12 (ccr-c9a70cdb, BLE_DROP_OLD_MS): una soltada < 5 s después de quedar listo el enlace es de una escritura ANTERIOR a él y no
+  // cuenta (el nativo suelta a los ≥ 6 s de empezar a escribir). Aquí la soltada es de ESTE enlace: se simula cuando ya pudo pasar.
+  const listoAt = (biA._bleReadyAt && biA._bleReadyAt.get(String(macB).toLowerCase().replace(/[:-]/g, '').trim())) || 0;
+  { const falta = listoAt + 6000 - Date.now(); if (falta > 0) await sleep(falta); }
   biA._markBleDead(macB);
   r.se_rinde_s = await waitFor(() => !AS.outgoingStreams.has('fxs_prueba_1'), 15000);
   r.resultado_envio = await Promise.race([pFx, sleep(500).then(() => 'en_vuelo')]);
