@@ -301,11 +301,15 @@ export const BLE_SEND_METHODS = {
         // Ronda 2766: a quién va, desde el principio (dn del paquete y para quién se cifra)
         if (/^nx[0-9a-z]{8}$/.test(uuid)) { self._msgDest = self._msgDest || new Map(); self._msgDest.set(msgId, uuid); }
 
-        var deviceId = self._resolveDeviceIdForNexoId(uuid, false, 'text'); // escalón 3: cerca, el texto por Bluetooth
-        // v6.3.0 Jump: sin enlace directo pero con ruta por otro teléfono → sale por él
+        // M11c (06-12): por dónde sale lo decide elegir() (src/core/ruta/elegir.js): directo listo (escalón 3: cerca, el texto por
+        // Bluetooth) > Jump (v6.3.0: ruta por otro teléfono) > buzón de internet > en cola pidiendo el enlace. Aquí solo se ejecuta.
         var relayHop = self.relay && self.relay.relayHop(uuid);
-        self._rutaSombra(uuid, msgId, deviceId, relayHop && !self._cameraBlePaused); // fase 1: solo anota qué elegiría la tabla (no cambia nada)
-        if (relayHop && !self._cameraBlePaused) {
+        var ruta = typeof self._rutaElegir === 'function' && /^nx[0-9a-z]{8}$/.test(uuid)
+          ? self._rutaElegir(uuid, 'text', { jump: !!(relayHop && !self._cameraBlePaused), buzon: !!(self.net && self.net.mailboxOk(uuid)) }) : null;
+        var deviceId = ruta ? (ruta.id || self._resolveFallback(uuid)) : self._resolveDeviceIdForNexoId(uuid, false, 'text');
+        var porJump = ruta ? ruta.e.carril === 'jump' : !!(relayHop && !self._cameraBlePaused);
+        self._rutaSombra(uuid, msgId, deviceId, porJump); // fase 1: anota lo que elegiría la tabla del contrato frente a lo que se hizo
+        if (porJump) {
           self._sendViaRelay(uuid, content, msgId, msgSeq)
             .then(function() { _vaultUpdateMessageStatus(uuid, msgId, 'sent'); resolve(); })
             .catch(function(err) {
