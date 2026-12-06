@@ -24,11 +24,13 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-04.md` (grep, no leer entero).
-- **06-12 diag. manual S24 3229 (05-12 19:34), sesión «NEXO diagnostic log»:** 2 fallos reales arreglados (APK siguiente a la 3230):
+- **06-12 diag. manual S24 3229 (05-12 19:34), sesión «NEXO diagnostic log»:** 2 fallos reales arreglados, **APK 3231 VERDE** (05-12 21:26 México, e1194c5):
   (1) un NACK (el otro pide trozos) ya olvida la marca «guardado en un relé» de esos trozos: el grupo a Marcos se abortaba en bucle sin
   republicarse (`chat_stream.js` handleNack; `reenvionet.js` nack_*); (2) «vuelvo a pedir a los relés» pide a cada relé solo desde su vuelta
   anterior −10 s (9090 de 9616 eventos bajados eran repetidos; `net_relays.js`; `resyncrepetido.js`). Relés llenos por saludos ×465/h
-  (Stefany 173 s «en espera»): de la sesión «Diagnósticos y análisis de fallos» (agente 3).
+  (Stefany 173 s «en espera»): diseño nuevo de presencia (un aviso por persona, saludo por acción, sin contestar, prioridades del
+  dueño: mensaje y saludo intocables, sincronía lo primero que se recorta) y grupos con un sobre para todos, medidos con
+  `tools/modelo_trafico.cjs` (validado: 494 vs 580 medidos); ESPERA la decisión del dueño (llave de presencia = cifrado).
 - **EN CURSO 05-12 19:15 México (sesión «Diagnósticos y análisis de fallos»): 4 agentes en worktrees (`.claude/worktrees/agent-*`, una
   rama por agente, SIN push):** (1) Fénix fase 3 puntos 4–5 (guardianes 1 BT + resto internet, K = K_bt ⊕ K_shamir, PIN con 1
   contacto, aviso 24/48 h con «No fue él»); (2) Fénix fase 3 puntos 1–3 y 6 (primera pantalla, copia SAF con contraseña, Block
