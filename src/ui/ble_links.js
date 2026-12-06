@@ -18,6 +18,7 @@ var BLE_DEAD_TTL_MS = 20000;
 // borraba la marca de «muerto» y volvía a elegir ese Bluetooth sin comprobarlo (vaivén ble→net→ble cada ~20 s). Con la 2.ª soltada en
 // < 3 min, recibir ya no basta (lo que falla es MI escritura) y la espera crece 20 → 60 → 180 s; solo un enlace NUEVO la borra.
 var BLE_DEAD_STRIKE_MS = 180000, BLE_DEAD_TTL_MAX_MS = 180000;
+var BLE_DROP_OLD_MS = 5000; // una soltada que llega antes de esto tras quedar listo un enlace es de una escritura anterior a él (el nativo suelta a los ~6 s)
 
 export const BLE_LINK_METHODS = {
   _lanUp(nexoId) {
@@ -80,6 +81,12 @@ export const BLE_LINK_METHODS = {
     var self = this, nd = _normMac(mac);
     if (!nd || !this._bleDeadUntil) return;
     var now = Date.now();
+    // 06-12 (diag. automático S24 3232 11:25, Vivo): el enlace de MTU 23 soltó un mensaje; 5 s después quedó listo uno NUEVO (517) y,
+    // 0,9 s más tarde, llegó la soltada de OTRA escritura del enlace viejo (el nativo suelta a los ~6 s de empezarla): contaba como
+    // 2.ª de la racha y marcaba muertas TODAS las direcciones del contacto 60 s → el Bluetooth listo sin usarse hasta las 11:26:58.
+    // Una escritura soltada tarda ≥ 6 s desde que empieza: la que llega < 5 s después de quedar listo un enlace empezó ANTES que él.
+    var fresh = this._bleReadyAt || new Map();
+    if (now - (fresh.get(nd) || 0) < BLE_DROP_OLD_MS) { console.log('[BLEInterface] Soltada de un enlace anterior por ' + nd.slice(-4) + ' (el de ahora quedó listo hace ' + (now - fresh.get(nd)) + ' ms): no cuenta'); return; }
     if (!this._bleDeadStrikes) this._bleDeadStrikes = new Map();
     var st0 = this._bleDeadStrikes.get(nd), n = st0 && now - st0.at < BLE_DEAD_STRIKE_MS ? st0.n + 1 : 1;
     var ttl = Math.min(BLE_DEAD_TTL_MAX_MS, BLE_DEAD_TTL_MS * Math.pow(3, n - 1));
@@ -97,6 +104,7 @@ export const BLE_LINK_METHODS = {
     // mal. Marco muertas TODAS las de este contacto → el resolvedor cae a internet de una, sin ir dirección por dirección.
     this._deviceStates.forEach(function (st, key) {
       if (/^(lan|net)nx/.test(key)) return;
+      if (key !== nd && now - (fresh.get(key) || 0) < BLE_DROP_OLD_MS) return; // un enlace recién listo no carga con la soltada de otro
       if (_normId(self._macToNexoId.get(key)) === nx) { self._bleDeadUntil.set(key, until); self._bleDeadStrikes.set(key, { n: n, at: now }); }
     });
     var next = this._resolveDeviceIdForNexoId(nx); // ya saltea el BT muerto (cooldown) → internet/Wi-Fi si hay

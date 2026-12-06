@@ -423,7 +423,7 @@ export const BLE_RECEIVE_METHODS = {
         // Ronda 2768 (seguridad): un mensaje de un contacto que no llegó cifrado lo escribió otro (ver _prePayload): ni se
         // guarda, ni se muestra, ni cambia la dirección del contacto (antes la pasaba a la del intruso)
         if (!isControl && senderUUID && self._isKnownSender(senderUUID) && !(ctrl && ctrl.type === 'chat' && ctrl.payload && ctrl.payload.e2e === true)) {
-          console.warn('[E2E] Mensaje sin cifrar atribuido a ' + _normId(senderUUID) + ': descartado');
+          console.warn('[E2E] Mensaje sin cifrar atribuido a ' + _normId(senderUUID) + ': descartado (tipo ' + String((ctrl && (ctrl.type || ctrl.t)) || '?').substring(0, 20) + ', ' + String(content || '').length + ' car., por ' + (/^(lan|net)/i.test(String(deviceId)) ? String(deviceId).substring(0, 3) : 'BT …' + _normMac(deviceId).slice(-4)) + ')'); // 06-12: el diag. no decía qué era
           return;
         }
         if (!senderName || senderName === '') {

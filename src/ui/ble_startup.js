@@ -187,7 +187,11 @@ export const bleStartup = {
     // «muerto» 20 s; 9 s después se rehízo un enlace NUEVO por la misma dirección (MTU 517, listo) pero seguía saltándose por esa marca y
     // Roberto estuvo ~10 s sin camino con un Bluetooth listo. Un enlace recién listo (no el aviso repetido del mismo) borra la marca.
     var keyNew = ndPeer + ':' + _normId(nexoId);
-    if (!this._notifiedPeers.has(keyNew) && typeof this._clearBleDead === 'function') this._clearBleDead(deviceId);
+    if (!this._notifiedPeers.has(keyNew) && typeof this._clearBleDead === 'function') {
+      this._clearBleDead(deviceId);
+      this._bleReadyAt = this._bleReadyAt || new Map(); this._bleReadyAt.set(ndPeer, Date.now()); // 06-12: las soltadas del enlace anterior no cuentan
+      if (this._bleReadyAt.size > 200) this._bleReadyAt.delete(this._bleReadyAt.keys().next().value);
+    }
     this._sendKx(deviceId, false);
     // 24-11 (diagnóstico S24 22:52): el Vivo dormido se identificó por el nativo (sin kx por la app): su conexión «de paso» seguía
     // apuntada como anónima y a los 60 s se cerraba «sin uso» con mensajes para él. Al estar listo, ya se sabe quién es.

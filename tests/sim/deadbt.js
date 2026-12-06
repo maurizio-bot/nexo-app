@@ -77,8 +77,10 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
   r.sin_internet_bt_emergencia = isBtMac(btMac);
   bi.net.canReach = netOn;
 
+  // (2)–(6): soltadas de un enlace que lleva rato listo (la ventana de 5 s tras el listo es de (7))
+  const markOld = (m) => { if (bi._bleReadyAt) bi._bleReadyAt.clear(); bi._markBleDead(m); };
   // (2) el nativo soltó un mensaje por ese BT → se marca muerto → con internet, internet (no se queda pegado al Bluetooth muerto)
-  bi._markBleDead(btMac);
+  markOld(btMac);
   var dev2 = bi._resolveDeviceIdForNexoId(idB);
   r.dev2 = String(dev2); // para el log: debe ser net:...
   r.bt_muerto_salta_internet = isNet(dev2);
@@ -90,12 +92,12 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
   r.prueba_de_vida_vuelve_bt = isBtMac(dev3);
 
   // (4) si NO hay otro camino (sin internet), marcar muerto NO rompe: sigue dando el BT (no deja al contacto sin camino)
-  bi._markBleDead(btMac);
+  markOld(btMac);
   var dev4 = bi._resolveDeviceIdForNexoId(idB);
   r.sin_internet_no_rompe = !!dev4; // da algo (el BT u otra dirección), no null
 
   // (5) 03-12 (diag. Marcos 10:46): un enlace NUEVO listo por esa dirección borra la marca de muerto; el aviso repetido del mismo, no
-  bi._markBleDead(btMac);
+  markOld(btMac);
   bi._notifyPeerReady(btMac, idB.toUpperCase()); // repetido (el enlace ya estaba avisado)
   r.repetido_sigue_muerto = bi._bleCongested(btMac) === true;
   bi._notifiedPeers.clear(); // como tras desconectar: el siguiente listo es un enlace nuevo
@@ -105,22 +107,36 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
   // (6) 03-12 (diag. S24 14:36, enlace a medias): 2.ª soltada en < 3 min → recibir algo por ese enlace ya NO borra la marca (lo que
   //     falla es MI escritura) y la espera crece (20 → 60 s); un enlace nuevo sí la borra y reinicia la racha.
   bi._clearBleDead(btMac); // racha limpia
-  bi._markBleDead(btMac);
+  markOld(btMac);
   var u1 = bi._bleDeadUntil.get(btMac.toLowerCase()) || bi._bleDeadUntil.get(btMac) || 0;
   await bi._prePayload({ deviceId: btMac, content: 'x' });
   r.primera_soltada_recibir_borra = bi._bleCongested(btMac) === false;
-  bi._markBleDead(btMac);
+  markOld(btMac);
   var u2 = Math.max(...Array.from(bi._bleDeadUntil.values()));
   await bi._prePayload({ deviceId: btMac, content: 'x' });
   r.racha_recibir_no_borra = bi._bleCongested(btMac) === true;
   r.racha_espera_crece = u2 - Date.now() > 40000 && u1 - Date.now() < 25000;
   bi._notifiedPeers.clear();
   bi._notifyPeerReady(btMac, idB.toUpperCase());
-  bi._markBleDead(btMac);
+  markOld(btMac);
   r.enlace_nuevo_reinicia_racha = (Math.max(...Array.from(bi._bleDeadUntil.values())) - Date.now()) < 25000;
 
+  // (7) 06-12 (diag. S24 3232 11:25, Vivo): enlace viejo suelta (racha 1) → enlace NUEVO listo → 0,9 s después llega la soltada de otra
+  //     escritura del VIEJO: no cuenta (antes: 2.ª de la racha, 60 s muerto, el Bluetooth listo sin usarse). Contraprueba: una soltada
+  //     ≥ 5 s después del listo (ya es del enlace nuevo) sí lo marca.
+  await sleep(5200); // fuera de la ventana del listo de (6)
+  bi._clearBleDead(btMac);
+  bi._markBleDead(btMac); // soltada del enlace viejo
+  bi._notifiedPeers.clear(); bi._notifyPeerReady(btMac, idB.toUpperCase()); // enlace nuevo listo
+  await sleep(900);
+  bi._markBleDead(btMac); // soltada tardía del viejo
+  r.soltada_vieja_no_marca_nuevo = bi._bleCongested(btMac) === false;
+  await sleep(4300);
+  bi._markBleDead(btMac); // ya es del enlace nuevo
+  r.soltada_del_nuevo_si_marca = bi._bleCongested(btMac) === true;
+
   r.errores = logs.filter((l) => /TypeError|undefined is not|is not a function/.test(l) && /error/.test(l)).slice(0, 4);
-  const ok = r.emparejados && r.con_internet_elige_internet && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.primera_soltada_recibir_borra && r.racha_recibir_no_borra && r.racha_espera_crece && r.enlace_nuevo_reinicia_racha && r.errores.length === 0;
+  const ok = r.emparejados && r.con_internet_elige_internet && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.primera_soltada_recibir_borra && r.racha_recibir_no_borra && r.racha_espera_crece && r.enlace_nuevo_reinicia_racha && r.soltada_vieja_no_marca_nuevo && r.soltada_del_nuevo_si_marca && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DEADBT ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_deadbt.txt'), logs.join('\n'));
