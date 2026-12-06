@@ -83,7 +83,7 @@ export const netPres = {
     var lr = ''; try { lr = this.myReads().join(','); } catch (e) {}
     if (!force && st.presV === v && st.presLr === lr && now - (st.presAt || 0) < (v ? PRES_FRESH_MS : PRES_EVERY_MS)) return false;
     if (!v && st.presV === 0) return false; // ya dije que me fui
-    st.presAt = now; st.presV = v; st.presLr = lr; this._saveState(); // antes de cifrar: dos llamadas a la vez no salen dos veces
+    st.presAt = now; st.presV = v; st.presLr = lr; st.presSig = this._presSig(); this._saveState(); // antes de cifrar: dos llamadas a la vez no salen dos veces
     var k = this._presKey(), w = _win(now, 0), sg = _signer(k.raw, w);
     var body = { t: now, v: v, pv: 1, w: this.wifi ? 1 : 0 };
     if (this.gwOnly()) body.g = 1;
@@ -112,11 +112,15 @@ export const netPres = {
     });
   },
   // Del latido: a la vista, uno cada 2 min
+  // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y
+  // Tor no conectaba): dirección de Tor, token, dónde leo, relé propio, ahorro de batería…
   _presTick() {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     var st = this.state || {};
     if (st.presV !== 1 || Date.now() - (st.presAt || 0) >= PRES_EVERY_MS) this._presPublish(1, 'latido').catch(function() {});
+    else if (st.presSig !== this._presSig()) this._presPublish(1, 'cambió lo que digo', true).catch(function() {});
   },
+  _presSig() { var b = this._helloFields({}); b.w = this.wifi ? 1 : 0; if (this.gwOnly()) b.g = 1; return JSON.stringify(b); },
   // Un aviso que llega de un relé (de _onEvent): quién es lo dice el firmante; se abre con su llave
   async _onPres(ev) {
     var nx = this.presAuth && this.presAuth.get(ev.pubkey);

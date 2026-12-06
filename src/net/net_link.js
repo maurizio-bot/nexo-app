@@ -462,7 +462,7 @@ export class NetLink {
     if (o.h && !o.r && now - t < UP_MS) { var td = o.td === 1; if (td !== !!peer.fcmDeg) { peer.fcmDeg = td; console.log('[WAKE] ' + nx + (td ? ': sus toques llegan DEGRADADOS (Android): solo se le toca para llamadas y el primer pendiente' : ': sus toques vuelven a llegar bien')); } } // i18n-ok: registro
     if (o.h && Array.isArray(o.lr) && t > 0 && now - t < 86400000) this._notePeerReads(nx, o.lr, t, o.lv);
     // Fase 1b (29-11, calendario): apareció con su APP abierta: lo guardado sin ✓✓ hace ≥ 8 s sale una vez más
-    if (o.h && !o.r && now - t < UP_MS) { try { this.calContactoApp(nx, now); } catch (e) {} }
+    if (o.h && !o.r && !(o.ps && o.v !== 1) && now - t < UP_MS) { try { this.calContactoApp(nx, now); } catch (e) {} } // 06-12: su aviso «me voy» no es «apareció»
     // Fase 1b (29-11): ¿su app sabe leer sobres juntados? (jv en el saludo de su APP; el de su parte nativa —r— no lo dice: no cambia nada)
     if (o.h && !o.r && now - t < 86400000) { var jv = o.jv === 1; if (!this.state.peerJv) this.state.peerJv = {}; if (!!this.state.peerJv[nx] !== jv) { if (jv) this.state.peerJv[nx] = 1; else delete this.state.peerJv[nx]; this._saveState(); } } // fase 1 (28-11): dónde lee (saludo de su app o de su nativo)
     // 02-12 (dueño: responder no salía a Patricio, contacto agregado y hablado SOLO por internet): qué entiende su app (fx: respuestas,

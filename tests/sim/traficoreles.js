@@ -67,17 +67,21 @@ async function correr(N, NetLink) {
   const porMin = new Map();
   const marca = () => { const m = Math.floor((NOW - t0) / 60000); porMin.set(m, (porMin.get(m) || 0) + 1); };
   const preguntas = new Set();
+  // quién tiene ya mi llave de presencia (va en todo saludo y en el primer sobre): sus sobres lo dicen (hp), como la app real
+  const tienen = new Set(ids.slice(0, Math.floor(N / 2)));
+  const kid = () => (typeof net._presKey === 'function' ? net._presKey().kid : undefined);
+  const de = (nx, o) => Object.assign(o, tienen.has(nx) ? { hp: kid() } : {});
   net.send = (nx, content, opts) => {
-    marca();
+    marca(); tienen.add(nx);
     if (opts && opts.hello) { cuenta.saludo++; if (opts.q || (opts && opts.probe)) preguntas.add(nx); }
     else if (content) cuenta.mensaje++; else cuenta.otros++;
     // el contacto (su nativo) contesta la pregunta de abrir el chat en 1 s (r: no se contesta)
-    if (opts && opts.hello && net._probeNx === nx) { const t = NOW + 1000; setTimeout(() => net._deliver(nx, { h: 1, r: 1, t, pv: 1 }), 1000); }
+    if (opts && opts.hello && net._probeNx === nx) { const t = NOW + 1000; setTimeout(() => net._deliver(nx, de(nx, { h: 1, r: 1, t, pv: 1 })), 1000); }
     return Promise.resolve();
   };
   // el aviso de presencia (diseño nuevo) sube por _publishOwn: cada llamada que no venga de send es un aviso
   net._publishOwn = () => { marca(); cuenta.presencia++; if (process.env.TR_DEBUG) console.log("PRES", Math.round((NOW - t0) / 1000), doc.visibilityState); return Promise.resolve(true); };
-  // estado de régimen: los que están en línea ya dijeron que su build sabe de presencia (se guarda: state.peerPv)
+  // estado de régimen: los que están en línea ya dijeron que su build sabe de presencia (se guarda: state.peerPv) y tienen mi llave
   net.state.peerPv = {}; ids.slice(0, Math.floor(N / 2)).forEach((nx) => { net.state.peerPv[nx] = 1; });
   await net.init(); // el manejador real de entrar/salir de la app (visibilitychange) se pone aquí
   const vis = (v) => { doc.visibilityState = v; doc._l.forEach((fn) => { try { fn(); } catch (e) {} }); };
@@ -88,7 +92,7 @@ async function correr(N, NetLink) {
   await advance(1000);
   for (let e = 0; e < 12; e++) {
     // fuera de la app 3 min 45 s; llegan saludos (los oye el nativo; la app los procesa al volver: aquí, igual)
-    for (let s = 0; s < 225; s += 60) { enLinea.forEach((nx) => net._deliver(nx, { h: 1, t: NOW, pv: 1 })); await advance(60000); }
+    for (let s = 0; s < 225; s += 60) { enLinea.forEach((nx) => net._deliver(nx, de(nx, { h: 1, t: NOW, pv: 1 }))); await advance(60000); }
     vis('visible'); await advance(5000);
     // abre el chat con un contacto que está en línea y le escribe
     const nx = enLinea[e % enLinea.length];
@@ -108,8 +112,8 @@ async function correr(N, NetLink) {
     await advance(25000); net.probe(nx, 'Al abrir el chat');
     // a la vista: saludos de los en línea cada minuto y una pregunta de un contacto
     const q = enLinea[(e * 7 + 3) % enLinea.length];
-    net._deliver(q, { h: 1, q: 1, t: NOW, pv: 1 }); recibidasQ++;
-    for (let s = 0; s < 60; s += 15) { if (s % 60 === 0) enLinea.forEach((n2) => net._deliver(n2, { h: 1, t: NOW, pv: 1 })); await advance(15000); await net.tick(); }
+    net._deliver(q, de(q, { h: 1, q: 1, t: NOW, pv: 1 })); recibidasQ++;
+    for (let s = 0; s < 60; s += 15) { if (s % 60 === 0) enLinea.forEach((n2) => net._deliver(n2, de(n2, { h: 1, t: NOW, pv: 1 }))); await advance(15000); await net.tick(); }
     net._probeNx = null;
     vis('hidden'); await advance(1000);
   }
