@@ -78,7 +78,7 @@ export function photoForSend(cid, b64, meta, jpegQ) {
         var m2 = Object.assign({}, meta, { format: 'avif', mime: 'image/avif', size: a.length });
         if (m2.type && String(m2.type).indexOf('/') > 0) m2.type = 'image/avif';
         end({ b64: a, meta: m2 });
-      }, function(e) { _encFailAt = Date.now(); keep('el teléfono no pudo: ' + String((e && (e.code || e.message)) || e).substring(0, 60)); });
+      }, function(e) { _encFailAt = Date.now(); keep('el teléfono no pudo: ' + String((e && (e.code || e.message)) || e).substring(0, 60)); }); // i18n-ok: solo va al registro (console.log en keep)
     } catch (e) { _encFailAt = Date.now(); keep('error: ' + (e && e.message)); }
   });
 }
