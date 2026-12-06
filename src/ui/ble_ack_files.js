@@ -5,6 +5,7 @@ import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _b
 import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
+function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
 export const ackFiles = {
   // v3.13.0: el otro teléfono entiende trozos binarios (lo dice con 'bf' en sus acks y pings)
   markBin(deviceId, off) {
@@ -314,7 +315,7 @@ export const ackFiles = {
       if (q) {
         // 3180 (ciudad 17-11: fotos ⏳ toda la fase final con «Reenviando ADJUNTO» y ningún «sendFile START»): un reenvío por OTRO
         // camino (Wi-Fi, internet) o con hueco en el Bluetooth sale YA; antes solo se sumaba a la espera de la cola del Bluetooth
-        if (isBle && self._bleFileSlots(deviceId, _isBulkFileData(base64Data)) >= self._maxBleFilesPerLink) {
+        if (isBle && self._bleFileSlots(deviceId, _isBulkFileData(base64Data), !_isFenixMeta(meta)) >= self._maxBleFilesPerLink) {
           q.waiters.push({ resolve: resolve, reject: reject });
           q.deviceId = deviceId; q.data = base64Data; q.meta = meta; // espera con lo del último intento (su enlace y su sobre)
           return;
@@ -331,7 +332,7 @@ export const ackFiles = {
       // #dueño 05-11: cupo POR CLASE. Un archivo GRANDE hace cola detrás de otro grande; uno CHICO (foto/sticker) hace
       // cola detrás de otro chico — PERO un chico arranca YA aunque haya un grande en curso (son clases distintas) → la
       // foto no espera a que termine el archivo grande, y a la vez NO se inunda el enlace con muchos (máx. 1 por clase, #129).
-      if (isBle && self._bleFileSlots(deviceId, _isBulkFileData(base64Data)) >= self._maxBleFilesPerLink) {
+      if (isBle && self._bleFileSlots(deviceId, _isBulkFileData(base64Data), !_isFenixMeta(meta)) >= self._maxBleFilesPerLink) {
         self._fileStartQueue.set(fileId, { deviceId: deviceId, data: base64Data, meta: meta, at: Date.now(), waiters: [{ resolve: resolve, reject: reject }] });
         console.log('[BleAckSystem] sendFile EN COLA (enlace Bluetooth ocupado) fileId=' + fileId + ' to=' + deviceId + ' cola=' + self._fileStartQueue.size);
         return;
@@ -340,10 +341,13 @@ export const ackFiles = {
     });
   },
   // #129 parte 2: nº de transferencias de ARCHIVO activas hacia ese enlace Bluetooth (mismo teléfono; net:/lan: no cuentan)
-  _bleFileSlots(deviceId, bulk) {
+  // user = lo que pide sitio es del usuario: un respaldo Fénix de fondo no le ocupa el hueco (regla del dueño «el usuario primero»;
+  // 06-12, jumpdead: con la fase 3 Fénix ya reparte con 2 contactos y su pedazo al puente dormido retenía 15 s la foto en cola).
+  _bleFileSlots(deviceId, bulk, user) {
     var self = this, n = 0, mac = _normMac(deviceId), nx = self._resolveNexoId(deviceId);
     self.outgoingStreams.forEach(function(s) {
-      if (!s || s.aborted || s.type !== 'file' || (!!s._bulk !== !!bulk)) return;   // #dueño 05-11: cupo POR CLASE (grandes con grandes, chicos con chicos) → 1 grande + 1 chico a la vez; muchos de la misma clase hacen cola (sigue sin inundar, #129)
+      if (!s || s.aborted || s.type !== 'file' || (!!s._bulk !== !!bulk)) return;
+      if (user && s.meta && s.meta.type === 'fenix') return;   // #dueño 05-11: cupo POR CLASE (grandes con grandes, chicos con chicos) → 1 grande + 1 chico a la vez; muchos de la misma clase hacen cola (sigue sin inundar, #129)
       if (_isNetDevice(s.deviceId) || _isLanDevice(s.deviceId)) return;
       if (_normMac(s.deviceId) === mac || self._resolveNexoId(s.deviceId) === nx) n++;
     });
@@ -387,7 +391,7 @@ export const ackFiles = {
     Array.from(self._fileStartQueue.entries()).forEach(function(kv) {
       var id = kv[0], it = kv[1];
       if (self._fileStartQueue.get(id) !== it || _isNetDevice(it.deviceId) || _isLanDevice(it.deviceId)) return;
-      if (self._bleFileSlots(it.deviceId, _isBulkFileData(it.data)) >= self._maxBleFilesPerLink) return;
+      if (self._bleFileSlots(it.deviceId, _isBulkFileData(it.data), !_isFenixMeta(it.meta)) >= self._maxBleFilesPerLink) return;
       self._fileStartQueue.delete(id);
       self._startQueued(it.deviceId, id, it.data, it.meta, it.waiters);
     });
