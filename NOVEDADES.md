@@ -11,7 +11,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Arreglado: avisos de grupo que llegaban vacíos.
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Arreglado: una solicitud a alguien a tu lado ya no se pierde por una respuesta de internet.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -24,8 +23,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Arreglado: con alguien a tu lado, al reconectar por Bluetooth los mensajes ya no se van por internet.
 - Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir, y si alguien escribió sin saber del cambio, su mensaje dice «No se entregó».
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió sin saberlo, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Arreglado: una solicitud a alguien a tu lado ya no se pierde por una respuesta de internet.
 </es-419>
 <!-- /APK -->
 
