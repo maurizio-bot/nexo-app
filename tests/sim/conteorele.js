@@ -21,6 +21,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const { NetLink } = await importSrc('net/net_link.js');
   const S = await importSrc('net/net_link_shared.js');
   const net = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => [] });
+  net._presPublish = () => Promise.resolve(false); // el aviso de presencia (al conectar) lo cuenta traficoreles.js: aquí solo los sobres de la prueba
   [U1, U2].forEach((u) => net._connect(u));
   for (let i = 0; i < 100 && net.openRelayUrls().length < 2; i++) await sleep(50);
   const ev = (txt) => S._event(net.randomKey(), S.KIND, [['p', 'a'.repeat(64)]], txt);
