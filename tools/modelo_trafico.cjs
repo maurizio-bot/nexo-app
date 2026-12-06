@@ -33,7 +33,7 @@ const PERFILES = {
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 // Simula `nSim` usuarios con `C` contactos cada uno (grafo aleatorio), `mins` minutos. Devuelve sobres por tipo y picos por minuto.
-function simular({ nSim, C, perfil, diseno, grupo, mins, grupoTam, seed, forzarPerfil }) {
+function simular({ nSim, C, perfil, diseno, grupo, mins, grupoTam, seed, forzarPerfil, copias }) {
   const R = rng(seed || 1);
   const P = PERFILES[perfil];
   const T = Math.round(mins * 60 / STEP);
@@ -58,14 +58,26 @@ function simular({ nSim, C, perfil, diseno, grupo, mins, grupoTam, seed, forzarP
   const out = { saludo: 0, contesta: 0, presencia: 0, directo: 0, mensaje: 0, ack: 0 };
   const perMin = new Array(Math.ceil(mins)).fill(0);
   const perUserMin = Array.from({ length: nSim }, () => new Array(Math.ceil(mins)).fill(0));
-  const pub = (u, tipo, n, t) => { out[tipo] += n; const m = Math.floor(t / 60); perMin[m] += n * K_RELES; perUserMin[u][m] += n * K_RELES; };
+  // 6 relés públicos; cada usuario lee en 5 (medido 4–6). copias: 'todos' (hoy: a todos los que lee el destino) o 2 (los 2 con menos
+  // carga mía este minuto, entre los que lee el destino: reparto). v = destinatario (o el propio u para presencia/grupo B)
+  const NR = 6;
+  const lee = Array.from({ length: nSim }, () => { const x = Math.floor(R() * NR); return [0, 1, 2, 3, 4, 5].filter((i) => i !== x); });
+  const relMin = Array.from({ length: nSim }, () => Array.from({ length: NR }, () => new Array(Math.ceil(mins)).fill(0)));
+  const pub = (u, tipo, n, t, v) => {
+    out[tipo] += n; const m = Math.floor(t / 60);
+    for (let e = 0; e < n; e++) {
+      const dest = lee[v === undefined ? u : v];
+      const sel = copias === 2 ? dest.slice().sort((a, b) => relMin[u][a][m] - relMin[u][b][m]).slice(0, 2) : dest;
+      sel.forEach((r) => { relMin[u][r][m]++; }); perMin[m] += sel.length; perUserMin[u][m] += sel.length;
+    }
+  };
   const up = (u, t) => fg[u] > 0 || fondo[u];
   const hello = (u, v, t, tipo) => {
-    pub(u, tipo, 1, t); helloAt[u].set(v, t);
+    pub(u, tipo, 1, t, v); helloAt[u].set(v, t);
     if (!up(v, t)) return;
     heardAt[v].set(u, t);
     // contesta (regla de hoy): si no le saludó hace > 20 s
-    if (diseno === 'hoy' && tipo !== 'contesta' && t - (helloAt[v].get(u) || -1e9) > 20) { pub(v, 'contesta', 1, t); helloAt[v].set(u, t); heardAt[u].set(v, t); }
+    if (diseno === 'hoy' && tipo !== 'contesta' && t - (helloAt[v].get(u) || -1e9) > 20) { pub(v, 'contesta', 1, t, u); helloAt[v].set(u, t); heardAt[u].set(v, t); }
   };
   for (let k = 0; k < T; k++) {
     const t = k * STEP;
@@ -85,7 +97,7 @@ function simular({ nSim, C, perfil, diseno, grupo, mins, grupoTam, seed, forzarP
         for (let c = 0; c < nch && nbA[u].length; c++) {
           const v = nbA[u][Math.floor(R() * nbA[u].length)];
           if (diseno === 'hoy') { if (t - (helloAt[u].get(v) || -1e9) > 20 && t - (heardAt[u].get(v) || -1e9) > 20) hello(u, v, t, 'saludo'); }
-          else if (t - presAt[v] > 120 && fg[v] === 0 && dirAt[u].get(v) !== entradaId[u]) { pub(u, 'directo', 1, t); dirAt[u].set(v, entradaId[u]); }
+          else if (t - presAt[v] > 120 && fg[v] === 0 && dirAt[u].get(v) !== entradaId[u]) { pub(u, 'directo', 1, t, v); dirAt[u].set(v, entradaId[u]); }
         }
       }
       if (fg[u] > 0) {
@@ -99,19 +111,23 @@ function simular({ nSim, C, perfil, diseno, grupo, mins, grupoTam, seed, forzarP
           if (R() < P.grupoFrac) {
             const g = Math.min(grupoTam, nbA[u].length + 1);
             const n = grupo === 'B' ? 1 : g - 1;
-            pub(u, 'mensaje', n, t);
-            out.ack += g - 1; perMin[Math.floor(t / 60)] += (g - 1) * K_RELES; // cada miembro confirma
+            if (grupo === 'B') pub(u, 'mensaje', 1, t); else { for (let q = 0; q < n; q++) pub(u, 'mensaje', 1, t, nbA[u][q % nbA[u].length]); }
+            for (let q = 0; q < g - 1; q++) { const w = nbA[u][q % nbA[u].length]; pub(w, 'ack', 1, t, u); } // cada miembro confirma
           } else {
             const v = nbA[u][Math.floor(R() * nbA[u].length)];
-            if (diseno === 'nuevo' && t - presAt[v] > 120 && fg[v] === 0 && dirAt[u].get(v) !== entradaId[u]) { pub(u, 'directo', 1, t); dirAt[u].set(v, entradaId[u]); }
-            pub(u, 'mensaje', 1, t); out.ack += 1; perMin[Math.floor(t / 60)] += K_RELES;
+            if (diseno === 'nuevo' && t - presAt[v] > 120 && fg[v] === 0 && dirAt[u].get(v) !== entradaId[u]) { pub(u, 'directo', 1, t, v); dirAt[u].set(v, entradaId[u]); }
+            pub(u, 'mensaje', 1, t, v); pub(v, 'ack', 1, t, u);
           }
         }
       }
     }
   }
   const picoUsuario = Math.max(...perUserMin.map((a) => Math.max(...a)));
-  return { out, perMin, picoUsuario, perUser0: perUserMin[0] };
+  let picoRel = 0; relMin.forEach((ru) => ru.forEach((a) => { const mx = Math.max(...a); if (mx > picoRel) picoRel = mx; }));
+  // p99 del pico por relé de cada usuario (el pico de UNO solo puede ser un caso raro)
+  const picos = relMin.map((ru) => Math.max(...ru.map((a) => Math.max(...a)))).sort((a, b) => a - b);
+  const p99 = picos[Math.floor(picos.length * 0.99)] || 0, med = picos[Math.floor(picos.length / 2)] || 0;
+  return { out, perMin, picoUsuario, picoRel, p99, med, perUser0: perUserMin[0] };
 }
 
 function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e4 ? Math.round(n / 1e3) + ' k' : String(Math.round(n)); }
@@ -128,20 +144,23 @@ salDueno.sort((a, b) => a - b);
 console.log('VALIDACIÓN (diag. S24 3229, medido: 465 saludos/h; ~580 sobres/h en total):');
 console.log('  modelo, sobres del dueño en 1 h (20 corridas): mediana ' + Math.round(salDueno[10]) + ', de ' + Math.round(salDueno[0]) + ' a ' + Math.round(salDueno[19]));
 
-// ---- 2) Tabla por tamaño ----
-const TAM = [50, 200, 500, 1000, 10000, 50000, 100000];
-const VENT = [10, 20, 30, 60];
+// ---- 2) Tabla por tamaño: los 3 formatos ----
+const TAM = [50, 500, 1000, 10000, 100000];
 const NSIM_MAX = 1500;
-console.log('\nTRÁFICO A LOS RELÉS (perfil «normal»: app secundaria; 50 contactos c/u, o N−1 si son menos; grupos de 26; ×' + K_RELES + ' relés por sobre)');
-for (const caso of [{ d: 'hoy', g: 'A' }, { d: 'nuevo', g: 'A' }, { d: 'nuevo', g: 'B' }]) {
-  console.log('\n== diseño ' + caso.d + (caso.d === 'nuevo' ? ' · grupos ' + (caso.g === 'A' ? 'un sobre por miembro' : 'un sobre para todos') : '') + ' ==');
-  console.log('usuarios | publicaciones en 10 / 20 / 30 / 60 min (todas, en los relés) | por usuario/h | pico de 1 usuario/min');
+const CASOS = [
+  { n: '1) ANTES (código de hoy)', d: 'hoy', g: 'A', c: 'todos' },
+  { n: '2) presencia nueva + grupo con un sobre', d: 'nuevo', g: 'B', c: 'todos' },
+  { n: '3) lo anterior + 2 copias repartidas', d: 'nuevo', g: 'B', c: 2 },
+];
+console.log('\nPor hora (perfil «normal», app secundaria; 50 contactos c/u o N−1; grupos de 26; 6 relés, cada uno lee en 5)');
+for (const caso of CASOS) {
+  console.log('\n== ' + caso.n + ' ==');
+  console.log('usuarios | publicaciones/h en total | por usuario/h | por relé/s (carga total) | pico de 1 usuario en 1 relé/min: mediana · p99 · máx');
   for (const N of TAM) {
     const nSim = Math.min(N, NSIM_MAX), C = Math.min(N - 1, 50);
-    const r = simular({ nSim, C, perfil: 'normal', diseno: caso.d, grupo: caso.g, mins: 60, grupoTam: 26, seed: 7 });
-    const esc = N / nSim;
-    const acc = (m) => r.perMin.slice(0, m).reduce((a, b) => a + b, 0) * esc;
-    const porU = acc(60) / N;
-    console.log(String(N).padStart(8) + ' | ' + VENT.map((m) => fmt(acc(m))).join(' / ') + ' | ' + porU.toFixed(1) + ' | ' + r.picoUsuario);
+    const rs = [7, 8, 9].map((sd) => simular({ nSim, C, perfil: 'normal', diseno: caso.d, grupo: caso.g, mins: 60, grupoTam: 26, seed: sd, copias: caso.c }));
+    const tot = rs.reduce((a, r) => a + r.perMin.reduce((x, y) => x + y, 0), 0) / rs.length * (N / nSim);
+    const avg = (k) => Math.round(rs.reduce((a, r) => a + r[k], 0) / rs.length);
+    console.log(String(N).padStart(8) + ' | ' + fmt(tot) + ' | ' + (tot / N).toFixed(0) + ' | ' + (tot / 6 / 3600).toFixed(1) + ' | ' + avg('med') + ' · ' + avg('p99') + ' · ' + avg('picoRel'));
   }
 }
