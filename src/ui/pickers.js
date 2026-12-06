@@ -2,6 +2,7 @@
  * NEXO — Elegir foto de la galería o un archivo (sacado de main.js en la ronda 2752, sin cambios en su código): selector
  * del sistema, lectura, compresión de fotos, miniatura de PDF y límites de tamaño. _sendAttachment lo da main.js.
  */
+import { photoForSend } from './avif.js'; // M2 (paquete multimedia): fotos en AVIF
 import { _closeAttachMenu, _hideInfoToast, _showInfoToast, _showPermissionError } from './ui_bits.js';
 import { _capAttachments, _photoTooBig, GALLERY_MAX } from './attach_cap.js';
 import { _compressImageBase64, _compressImageFile, _extOf, _isPdf, _mimeOf, _pdfThumb, _readFileBase64 } from './file_tools.js';
@@ -235,7 +236,7 @@ function _sendGalleryItems(files, i, once, cap) {
       };
       if (capHere) meta.caption = capHere;
       if (once && once[i]) meta.once = true; // #94 «ver una vez», marcado con el ojo en la revisión (3160)
-      _sendAttachment('image', res.base64, meta);
+      photoForSend(_getCurrentContactId(), res.base64, meta, pt.q).then(function(f) { _sendAttachment('image', f.b64, f.meta); }); // M2: AVIF si el chat lo entiende
   }).catch(function(err) {
     if (err && err.code === 'UNSUPPORTED') {
       // ¿se puede leer? (si no, es el caso de siempre: «no se pudo abrir esa foto»)

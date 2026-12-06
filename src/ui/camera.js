@@ -3,6 +3,7 @@
  * temporizador de grabación, revisión antes de enviar y pausa del Bluetooth mientras la cámara está abierta.
  * Lo que usa del resto de la app (enviar, galería…) se lo da main.js al arrancar con cameraUse().
  */
+import { photoForSend } from './avif.js'; // M2 (paquete multimedia): fotos en AVIF
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { PREVIEW_MAX_SECONDS, _videoFormat } from './video_tools.js';
 import { _getCurrentContactId } from './chat_format.js';
@@ -395,7 +396,7 @@ export function _sendReview() {
   _waitForBLEReady(4500).then(function() {
     var pm = { format: 'jpeg', width: r.w, height: r.h, once: once }, vm = once ? { format: _videoFormat(r.mime), duration: r.duration, once: true } : { format: _videoFormat(r.mime), duration: r.duration };
     if (cap) { pm.caption = cap; vm.caption = cap; } // 3242: comentario con la foto o el vídeo
-    if (r.type === 'photo') _sendAttachment('image', r.b64, pm);
+    if (r.type === 'photo') { var cidP = _getCurrentContactId(); photoForSend(cidP, r.b64, pm, _photoTarget(cidP).q).then(function(f) { _sendAttachment('image', f.b64, f.meta); }); } // M2: AVIF si el chat lo entiende
     else _sendVideo(r.blob, vm);
   });
 }

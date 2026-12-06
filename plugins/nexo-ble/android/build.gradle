@@ -66,4 +66,7 @@ dependencies {
     implementation 'com.google.firebase:firebase-messaging'
     // DOC2 #2 (29-11): Google Play le pasa a la app el código de la invitación con la que se instaló (solo eso; ver PluginShare.kt)
     implementation 'com.android.installreferrer:installreferrer:2.2'
+    // M2 (paquete multimedia, decisión del dueño 04-12): fotos en AVIF (libavif + libaom, BSD-3). La 3.0.0 y no la 3.0.2: esta se compiló
+    // con Kotlin 2.4 y nuestro compilador (2.2.20) solo lee hasta la 2.3. Pesa en la APK (arm64 ~11 MB, armv7 ~5,5 MB sin comprimir).
+    implementation 'io.github.awxkee:avif-coder:3.0.0'
 }

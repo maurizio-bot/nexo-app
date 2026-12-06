@@ -989,6 +989,9 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun haptic(call: PluginCall) = hapticImpl(call)
 
     @PluginMethod fun hapticCaps(call: PluginCall) = hapticCapsImpl(call)
+
+    // M2 (paquete multimedia): foto JPEG → AVIF (PluginAvif.kt)
+    @PluginMethod fun encodeAvif(call: PluginCall) = encodeAvifImpl(call)
 }
 
 // 3118: desde las extensiones (PluginXxx.kt) el notifyListeners protected de Capacitor no se ve; Kotlin elige entonces

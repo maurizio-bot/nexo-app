@@ -2037,6 +2037,9 @@ class NativePhone {
       // lo da FirebaseMessaging; aquí basta uno estable y único para probar el intercambio y el disparo del toque.
       getFcmToken: wrap('getFcmToken', (c) => c.resolve({ token: 'FCMTOK-' + self.name + '-0000000000000000000000000000', sealed: self.fcmSealed || '' })), // 14A: el sello (lo pone la prueba)
       // NEXO Touch (2968): háptica del sistema — en el simulador solo se registra (kind, mode); así los tests no la confunden con navigator.vibrate (llamadas)
+      // M2 (paquete multimedia): Kotlin PluginAvif.encodeAvifImpl. Solo en el teléfono con opts.avif (las demás pruebas de fotos miden JPEG);
+      // devuelve una foto AVIF real de muestra (1280x960, avif_muestra.b64): aquí se prueba a quién va AVIF y que se pinta, no el códec.
+      ...(self.opts.avif ? { encodeAvif: wrap('encodeAvif', (c, a) => { self.stats.avifEnc = (self.stats.avifEnc || 0) + 1; self.avifQ = a.quality; if (self.opts.avif === 'falla') return c.reject('AVIF: simulado', 'AVIF_FAIL'); c.resolve({ data: require('fs').readFileSync(require('path').join(__dirname, 'avif_muestra.b64'), 'utf8'), w: 1280, h: 960, ms: 420 }); }) } : {}),
       haptic: wrap('haptic', (c, a) => { self.haptics = (self.haptics || []).concat([{ kind: a.kind, mode: a.mode }]); c.resolve({}); }),
       hapticCaps: wrap('hapticCaps', (c) => c.resolve({ sdk: 34, hasVibrator: true, amplitude: true, primitives: true })),
       torStart: wrap('torStart', (c, a) => {
