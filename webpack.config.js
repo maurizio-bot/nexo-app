@@ -8,7 +8,7 @@ const __dirname = path.dirname(__filename);
 
 export default {
   mode: 'production',
-  entry: './src/main.js',
+  entry: './src/entry.js', // 06-12: idioma primero, luego main.js (src/entry.js)
   output: {
     path: path.resolve(__dirname, 'dist'),
     filename: 'js/[name].[contenthash:8].js',

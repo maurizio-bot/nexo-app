@@ -24,6 +24,7 @@ global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:lang') lastLan
 (async () => {
   const r = { prueba: 'i18n' };
   const m = await import('../../src/ui/i18n.js');
+  await m._loadAllForTest(); // 06-12: cada idioma salvo el español se carga aparte (loadLang)
 
   // 1) Por defecto sigue el teléfono: it → italiano
   store = {}; navLang = 'it-IT'; m._resetForTest();

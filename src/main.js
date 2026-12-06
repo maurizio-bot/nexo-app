@@ -629,7 +629,10 @@ var _autoScan = null;
 
 
 
-document.addEventListener('DOMContentLoaded', async function() {
+// 06-12 (idiomas aparte, src/entry.js): main.js ya no es lo primero que corre: llega DESPUÉS de cargar el idioma, cuando el documento
+// puede estar listo (DOMContentLoaded ya pasó y nunca más saldría). Se arranca igual si ya está listo.
+function _nexoOnReady(fn) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn); else setTimeout(fn, 0); }
+_nexoOnReady(async function() {
   _bindAttachmentHandlers();
   try {
     console.log('[MAIN] NEXO v9.9.26-NEXO iniciando...');

@@ -1,7 +1,7 @@
 /**
  * i18n.js (#132, pedido del dueño 30-10) — selección de idioma de NEXO.
  * Idiomas: español (es), italiano (it), inglés (en), portugués de Brasil (pt) y francés (fr) (3123). Para añadir uno: su archivo en src/ui/i18n/ (mismas claves), importarlo
- * aquí en TABLES y sumarlo a LANGS/LANG_NAMES.
+ * aquí en LOADERS (y NativeText.kt para los avisos) y sumarlo a LANGS/LANG_NAMES.
  *   - Por DEFECTO se ajusta al idioma del TELÉFONO (el primero de su lista que tengamos; si ninguno, inglés — dueño 06-12) (navigator.languages, el mismo criterio que cobro.js usa para la moneda
  *     «del país/idioma del teléfono»). NO usa GPS ni pide permisos (encaja con la privacidad de NEXO). El dueño confirmó
  *     este criterio el 30-10.
@@ -11,35 +11,67 @@
  *   - Al cambiar el idioma se emite `nexo:lang` y la app recarga para aplicarlo en todas las pantallas.
  *   - `applyStaticI18n(root)` traduce el HTML estático marcado con data-i18n / data-i18n-ph / data-i18n-title.
  * Los textos van en un archivo por idioma (src/ui/i18n/es.js, it.js, en.js; reestructuración 15-11): t() busca en el del idioma
- * activo y, si falta, en el español. Sin dependencias: se prueba en Node (tests/sim/i18n.js) sin construir.
+ * activo y, si falta, en el español. Desde el 06-12 cada idioma salvo el español se carga aparte al arrancar (loadLang/ensureLang). Sin dependencias: se prueba en Node (tests/sim/i18n.js) sin construir.
  */
 'use strict';
 import ES from './i18n/es.js';
-import IT from './i18n/it.js';
-import EN from './i18n/en.js';
-import PT from './i18n/pt.js'; // 3123 (dueño 15-11): portugués de Brasil
-import FR from './i18n/fr.js'; // 3123: francés
 // 22-11: segunda parte de cada idioma (la primera llegó al tope de 1000 líneas por archivo); los textos nuevos van en <idioma>_b.js
 import ES_B from './i18n/es_b.js';
-import IT_B from './i18n/it_b.js';
-import EN_B from './i18n/en_b.js';
-import PT_B from './i18n/pt_b.js';
-import FR_B from './i18n/fr_b.js';
 
 export var LANGS = ['es', 'it', 'en', 'pt', 'fr'];
 export var LANG_NAMES = { es: 'Español', it: 'Italiano', en: 'English', pt: 'Português (Brasil)', fr: 'Français' };
+// Idiomas que se escriben de derecha a izquierda (el documento lleva dir="rtl")
+export var RTL_LANGS = ['ar'];
 
 // Textos: un archivo por idioma en src/ui/i18n/ (reestructuración 15-11, tools/partir_i18n.cjs). El español es el texto original
 // (el simulador se fija a español, así que las pruebas que comprueban textos en español siguen pasando) y el respaldo de todos.
+// 06-12 (idiomas nuevos): SOLO el español va en el paquete inicial; cada otro idioma es un trozo aparte que se carga al arrancar
+// (loadLang, antes de main.js: src/entry.js). PORQUÉ: con 19 idiomas el paquete inicial pasaría de ~0,5 a ~1,7 MB que todos abren y
+// casi nadie usa (cada teléfono usa uno). Webpack hace un archivo por idioma (js/i18n-<idioma>.*.chunk.js) que va dentro de la APK.
 function _join(a, b) { var o = {}, k; for (k in a) o[k] = a[k]; for (k in b) o[k] = b[k]; return o; }
-var TABLES = { es: _join(ES, ES_B), it: _join(IT, IT_B), en: _join(EN, EN_B), pt: _join(PT, PT_B), fr: _join(FR, FR_B) };
+var TABLES = { es: _join(ES, ES_B) };
+// Para que webpack vea cada import por separado (un trozo por idioma), la ruta va escrita entera en cada uno.
+var LOADERS = {
+  it: function() { return Promise.all([import(/* webpackChunkName: "i18n-it" */ './i18n/it.js'), import(/* webpackChunkName: "i18n-it" */ './i18n/it_b.js')]); },
+  en: function() { return Promise.all([import(/* webpackChunkName: "i18n-en" */ './i18n/en.js'), import(/* webpackChunkName: "i18n-en" */ './i18n/en_b.js')]); },
+  pt: function() { return Promise.all([import(/* webpackChunkName: "i18n-pt" */ './i18n/pt.js'), import(/* webpackChunkName: "i18n-pt" */ './i18n/pt_b.js')]); }, // 3123 (dueño 15-11): portugués de Brasil
+  fr: function() { return Promise.all([import(/* webpackChunkName: "i18n-fr" */ './i18n/fr.js'), import(/* webpackChunkName: "i18n-fr" */ './i18n/fr_b.js')]); }, // 3123: francés
+};
+var _loading = {};
+// Carga los textos de un idioma (una vez). Si no se puede (archivo que falta), el idioma queda con el respaldo en español. Nunca rechaza.
+export function loadLang(l) {
+  if (TABLES[l] || !LOADERS[l]) return Promise.resolve(!!TABLES[l]);
+  if (!_loading[l]) {
+    _loading[l] = LOADERS[l]().then(function(m) { TABLES[l] = _join(m[0].default, m[1].default); return true; }, function(e) {
+      try { console.warn('[i18n] no se pudo cargar el idioma ' + l + ': ' + (e && e.message)); } catch (e2) {}
+      delete _loading[l]; return false;
+    });
+  }
+  return _loading[l];
+}
+// El idioma activo, cargado (y la dirección del documento puesta). Se espera ANTES de arrancar la app (src/entry.js).
+export function ensureLang() {
+  var l = getLang();
+  applyDir(l);
+  // Pruebas (el simulador fija NEXO_FORCE_LANG y algunas cambian de idioma sin recargar): todos cargados. Un teléfono no lo tiene.
+  try { if (typeof window !== 'undefined' && window.NEXO_FORCE_LANG) return Promise.all(LANGS.map(loadLang)).then(function() { return true; }); } catch (e) {}
+  return loadLang(l);
+}
+// dir="rtl" en el documento para los idiomas de derecha a izquierda
+export function applyDir(l) {
+  try { if (typeof document !== 'undefined' && document.documentElement) { var rtl = RTL_LANGS.indexOf(l || getLang()) >= 0; document.documentElement.setAttribute('dir', rtl ? 'rtl' : 'ltr'); document.documentElement.setAttribute('lang', l || getLang()); } } catch (e) {}
+}
+// Solo para pruebas (Node, sin build): todos los idiomas cargados
+export function _loadAllForTest() { return Promise.all(LANGS.map(loadLang)); }
 
 // El idioma del teléfono: se recorre la lista de idiomas preferidos (navigator.languages, en orden) y gana el primero que
 // tengamos; si ninguno es nuestro → inglés (dueño 06-12: un teléfono en alemán o japonés entiende antes inglés que español).
 export function pickLang(list) {
   var arr = list || [];
   for (var i = 0; i < arr.length; i++) {
-    var two = String(arr[i] || '').toLowerCase().slice(0, 2);
+    var low = String(arr[i] || '').toLowerCase(), two = low.slice(0, 2);
+    // 06-12: códigos que no son las 2 primeras letras: filipino «fil» (no es finés «fi») → tl; indonesio antiguo «in» → id
+    if (/^fil\b/.test(low)) two = 'tl'; else if (/^in\b/.test(low)) two = 'id';
     if (LANGS.indexOf(two) >= 0) return two;
   }
   return 'en';
