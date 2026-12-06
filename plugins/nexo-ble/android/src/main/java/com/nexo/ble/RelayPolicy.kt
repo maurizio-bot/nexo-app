@@ -121,4 +121,70 @@ object RelayPolicy {
         if (cap <= 0) return true
         return enviados < (if (baja) maxOf(1, cap / 2) else cap)
     }
+
+    // 06-12 (docs/PRESENCIA_RELES.md (e)): CUPO CON PRIORIDADES, copia de politica_reles.CUPO_PARTE / limitePrio / cabePrio (mismos vectores).
+    // Mensaje, saludo y ✓✓ = «alta» (todo el tope); estados hasta el 80 %; la sincronía, la mitad. Antes la mitad era del saludo
+    // (cabeEnRele baja): el nativo recortaba el saludo y la app ya no.
+    val CUPO_PARTE: Map<String, Double> = mapOf("alta" to 1.0, "estado" to 0.8, "sincro" to 0.5)
+    fun limitePrio(cap: Int, prio: String): Int {
+        if (cap <= 0) return 0
+        val parte = CUPO_PARTE[prio] ?: 1.0
+        return if (parte >= 1.0) cap else maxOf(1, Math.floor(cap * parte).toInt())
+    }
+    fun cabePrio(enviados: Int, cap: Int, prio: String): Boolean = cap <= 0 || enviados < limitePrio(cap, prio)
+
+    // 06-12 (condición 8; diag. S24 3229 «too many gift wraps»): HASTA 2 COPIAS aceptadas por sobre, no a todos los relés del contacto.
+    // Copia línea a línea de reles_puntos.COPIAS / cercaDelTope / elegirCopias (mismos vectores). Las N primeras son las copias; el resto,
+    // la reserva (si una no da OK en OK_MS o dice que no, la siguiente).
+    const val COPIAS_N = 2; const val COPIAS_OK_MS = 4_000L; const val COPIAS_ROT_MARGEN = 0.2; const val COPIAS_CERCA_PARTE = 0.2
+    // ¿Está cerca de su tope este minuto? lim = lo que puede usar esta clase (0 = sin tope). Cerca = le queda ≤ 20 % (mín. 1)
+    fun cercaDelTope(enviados: Int, lim: Int): Boolean {
+        if (lim <= 0) return false
+        return lim - enviados <= maxOf(1, Math.ceil(lim * COPIAS_CERCA_PARTE).toInt())
+    }
+    // libre = sitio este minuto (Int.MAX_VALUE = sin tope); p = puntuación (0,5 = sin datos)
+    data class Cand(val u: String, val p: Double = 0.5, val cerca: Boolean = false, val libre: Int = Int.MAX_VALUE)
+    fun elegirCopias(cand: List<Cand>, rot: Int): List<String> {
+        if (cand.isEmpty()) return emptyList()
+        val l = cand.withIndex().sortedWith(Comparator { a, b ->
+            val ca = if (a.value.cerca) 1 else 0; val cb = if (b.value.cerca) 1 else 0
+            if (ca != cb) return@Comparator ca - cb
+            if (a.value.p != b.value.p) return@Comparator if (b.value.p > a.value.p) 1 else -1
+            if (a.value.libre != b.value.libre) return@Comparator if (b.value.libre > a.value.libre) 1 else -1
+            a.index - b.index
+        }).map { it.value }
+        val best = l[0]; var k = 0
+        while (k < l.size && l[k].cerca == best.cerca && best.p - l[k].p <= COPIAS_ROT_MARGEN + 1e-9) k++
+        val n = maxOf(0, rot) % k
+        val grupo = l.subList(0, k)
+        return (grupo.subList(n, k) + grupo.subList(0, n) + l.subList(k, l.size)).map { it.u }
+    }
+
+    // El reparto de las copias de UN sobre (puro; NetBg pone la red y el reloj). orden = elegirCopias; need = copias aceptadas que hacen
+    // falta (2, o las que haya). Como _publishNow de la app: las `need` primeras salen ya; una que dice que no o no da OK en OK_MS deja
+    // sitio a la siguiente de la reserva (una tardía que luego dice OK también cuenta). Se acaba con `need` OK o sin nada en camino ni reserva.
+    class Copias(orden: List<String>, n: Int = COPIAS_N) {
+        val need = minOf(n, orden.size)
+        private val reserva = ArrayDeque(orden.drop(need)); private val primeras = orden.take(need)
+        private val vivos = HashSet<String>(); private val esperan = HashSet<String>()
+        var oks = 0; private set
+        var fin = false; private set
+        fun hayReserva() = reserva.isNotEmpty()
+        /** Las primeras copias (salen ya). */
+        fun primeras(): List<String> = primeras
+        /** Salió (o no se pudo mandar: enviado = false) una copia a u. */
+        fun enviado(u: String, ok: Boolean) { if (ok) { vivos.add(u); esperan.add(u) } }
+        /** Contestó u (ok o no); luego, siguiente() dice si sale otra de la reserva. */
+        fun respuesta(u: String, ok: Boolean) { if (fin || u !in esperan) return; esperan.remove(u); vivos.remove(u); if (ok) oks++ }
+        /** u no dio OK a tiempo: deja de contar como «en camino» (si luego dice OK, igual cuenta). */
+        fun tarde(u: String) { if (!fin) vivos.remove(u) }
+        /** La siguiente de la reserva si hace falta otra copia (null = no hace falta o no queda). Quien llama la manda y avisa con enviado(). */
+        fun siguiente(): String? {
+            if (fin) return null
+            if (oks + vivos.size < need && reserva.isNotEmpty()) return reserva.removeFirst()
+            if (oks >= need || (esperan.isEmpty() && reserva.isEmpty())) fin = true
+            return null
+        }
+        fun cerrar() { fin = true }
+    }
 }

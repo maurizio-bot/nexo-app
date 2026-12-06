@@ -143,4 +143,58 @@ class NetBgRelesTest {
             println("Registro de la NetBg:\n  " + logs.joinToString("\n  "))
         } finally { try { bg?.stop() } catch (e: Exception) { }; relay.close(); peer.close() }
     }
+
+    // 06-12 (docs/PRESENCIA_RELES.md condición 8): A lee en los 4 relés. Antes el ✓✓ de B (app oculta) salía a los 4; ahora HASTA 2 copias
+    // (rotando), y si una dice que no, sale la siguiente de la reserva.
+    @Test fun dosCopiasConReserva() {
+        val relay = node("multi", "4"); val peer = node("peer")
+        var bg: NetBg? = null
+        try {
+            val urls = JSONArray(relay.await("URLS ")).let { a -> (0 until a.length()).map { a.getString(it) } }
+            val pkA = relay.ask("PK", "PK ")
+            val pkB = peer.await("PK ")
+            val A = "nxaaaaaaaa"; val B = "nxbbbbbbbb"
+            val n0 = peer.lines.size
+            peer.send(JSONObject().put("cfg", JSONObject().put("me", B).put("relays", JSONArray(urls)).put("lastSeen", System.currentTimeMillis() - 3_600_000)
+                .put("contacts", JSONArray().put(JSONObject().put("nx", A).put("name", "Ana").put("pk", pkA)))).toString())
+            val cfg0 = NetBgSaved.fromApp(JSONObject(peer.await("CFG ", n0)))
+            val ackApp = JSONObject(peer.await("ACK ", n0))
+            val ack = HashMap<String, ByteArray>()
+            val ka = ackApp.getJSONArray("keys"); for (i in 0 until ka.length()) ka.getJSONObject(i).let { ack[it.getString("nx")] = Base64.getDecoder().decode(it.getString("key")) }
+            val cfg = NetBgSaved.Config(cfg0.me, cfg0.relays, cfg0.since, cfg0.contacts.map { NetBg.Contact(it.nx, it.name, it.kraw, urls) }, cfg0.known, cfg0.reqOut, cfg0.reqSince, cfg0.gwHelp)
+            val got = CopyOnWriteArrayList<String>(); val logs = CopyOnWriteArrayList<String>()
+            val b = NetBg({ _, _, msgId, _, _, _ -> got.add(msgId) }, { logs.add(it) })
+            bg = b
+            NetBgSaved.apply(b, NetBgSaved.Saved(cfg, ack))
+            b.start()
+            waitStats(relay, 10000) { st -> st.all { it.subs == 1 } }
+            val send = { id: String ->
+                val o = JSONObject().put("from", A).put("to", B).put("toPk", pkB).put("ago", 0)
+                    .put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id").toString())
+                JSONArray(relay.ask(JSONObject().put("send", o).toString(), "PUBLISHED "))
+            }
+            val onOf = { id: String ->
+                val acks = JSONArray(relay.ask(JSONObject().put("acks", JSONObject().put("me", A).put("peer", B).put("peerPk", pkB)).toString(), "ACKS "))
+                (0 until acks.length()).map { acks.getJSONObject(it) }.filter { it.getString("msgId") == id }
+                    .flatMap { x -> x.getJSONArray("on").let { a -> (0 until a.length()).map { a.getInt(it) } } }.sorted()
+            }
+            // 1. El ✓✓ en 2 relés, no en los 4; y rota (dos ✓✓ seguidos no van a los mismos 2)
+            send("c1"); assertTrue(waitFor(10000) { "c1" in got }, "llegó: $got")
+            assertTrue(waitFor(8000) { onOf("c1").isNotEmpty() }, "✓✓ de c1"); Thread.sleep(1500)
+            val on1 = onOf("c1"); assertEquals(2, on1.size, "c1: 2 copias, no 4: $on1")
+            send("c2"); assertTrue(waitFor(10000) { "c2" in got }, "llegó: $got")
+            assertTrue(waitFor(8000) { onOf("c2").isNotEmpty() }, "✓✓ de c2"); Thread.sleep(1500)
+            val on2 = onOf("c2"); assertEquals(2, on2.size, "c2: 2 copias: $on2"); assertNotEquals(on1, on2, "rota entre sus relés")
+            // 2. Dos relés dicen que no (sin ser límite: sin pausa): la reserva da las 2 copias en los otros
+            val no = listOf(0, 1)
+            for (i in no) relay.ask(JSONObject().put("refuse", i).put("msg", "error: no").toString(), "REFUSE ")
+            for (k in 3..6) {
+                send("c$k"); assertTrue(waitFor(10000) { "c$k" in got }, "llegó: $got")
+                assertTrue(waitFor(10000) { onOf("c$k").size == 2 }, "c$k: 2 copias pese a los «no»: ${onOf("c$k")}")
+                assertEquals(listOf(2, 3), onOf("c$k"), "c$k: en los que no dicen que no")
+            }
+            assertTrue(logs.any { it.contains("Otra copia de un sobre") }, "registro de la reserva: $logs")
+            println("Registro de la NetBg (copias):\n  " + logs.joinToString("\n  "))
+        } finally { try { bg?.stop() } catch (e: Exception) { }; relay.close(); peer.close() }
+    }
 }

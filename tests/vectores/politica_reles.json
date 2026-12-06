@@ -989,5 +989,311 @@
    "",
    false
   ]
+ ],
+ "cercaDelTope": [
+  [
+   0,
+   0,
+   false
+  ],
+  [
+   3,
+   6,
+   false
+  ],
+  [
+   4,
+   6,
+   true
+  ],
+  [
+   5,
+   6,
+   true
+  ],
+  [
+   0,
+   10,
+   false
+  ],
+  [
+   7,
+   10,
+   false
+  ],
+  [
+   8,
+   10,
+   true
+  ],
+  [
+   9,
+   10,
+   true
+  ],
+  [
+   0,
+   1,
+   true
+  ],
+  [
+   0,
+   2,
+   false
+  ],
+  [
+   1,
+   2,
+   true
+  ]
+ ],
+ "limitePrio": [
+  [
+   0,
+   "alta",
+   0
+  ],
+  [
+   6,
+   "alta",
+   6
+  ],
+  [
+   6,
+   "estado",
+   4
+  ],
+  [
+   6,
+   "sincro",
+   3
+  ],
+  [
+   1,
+   "sincro",
+   1
+  ],
+  [
+   1,
+   "estado",
+   1
+  ],
+  [
+   10,
+   "estado",
+   8
+  ],
+  [
+   10,
+   "sincro",
+   5
+  ],
+  [
+   5,
+   "otra",
+   5
+  ]
+ ],
+ "cabePrio": [
+  [
+   100,
+   0,
+   "sincro",
+   true
+  ],
+  [
+   5,
+   6,
+   "alta",
+   true
+  ],
+  [
+   6,
+   6,
+   "alta",
+   false
+  ],
+  [
+   4,
+   6,
+   "estado",
+   false
+  ],
+  [
+   5,
+   6,
+   "estado",
+   false
+  ],
+  [
+   2,
+   6,
+   "sincro",
+   true
+  ],
+  [
+   3,
+   6,
+   "sincro",
+   false
+  ]
+ ],
+ "elegirCopias": [
+  {
+   "_": "todos sin datos: rota entre los 4",
+   "cand": [
+    {
+     "u": "a"
+    },
+    {
+     "u": "b"
+    },
+    {
+     "u": "c"
+    },
+    {
+     "u": "d"
+    }
+   ],
+   "rot": 0,
+   "out": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ]
+  },
+  {
+   "_": "rota 1",
+   "cand": [
+    {
+     "u": "a"
+    },
+    {
+     "u": "b"
+    },
+    {
+     "u": "c"
+    },
+    {
+     "u": "d"
+    }
+   ],
+   "rot": 1,
+   "out": [
+    "b",
+    "c",
+    "d",
+    "a"
+   ]
+  },
+  {
+   "_": "rota 5 (módulo)",
+   "cand": [
+    {
+     "u": "a"
+    },
+    {
+     "u": "b"
+    },
+    {
+     "u": "c"
+    },
+    {
+     "u": "d"
+    }
+   ],
+   "rot": 5,
+   "out": [
+    "b",
+    "c",
+    "d",
+    "a"
+   ]
+  },
+  {
+   "_": "el cerca de su tope va al final",
+   "cand": [
+    {
+     "u": "a",
+     "cerca": true
+    },
+    {
+     "u": "b"
+    },
+    {
+     "u": "c"
+    }
+   ],
+   "rot": 0,
+   "out": [
+    "b",
+    "c",
+    "a"
+   ]
+  },
+  {
+   "_": "uno castigado (p baja) fuera de la rotación",
+   "cand": [
+    {
+     "u": "a",
+     "p": 0.7
+    },
+    {
+     "u": "b",
+     "p": 0.3
+    },
+    {
+     "u": "c",
+     "p": 0.6
+    }
+   ],
+   "rot": 1,
+   "out": [
+    "c",
+    "a",
+    "b"
+   ]
+  },
+  {
+   "_": "a igual puntuación, más hueco libre primero",
+   "cand": [
+    {
+     "u": "a",
+     "libre": 2
+    },
+    {
+     "u": "b",
+     "libre": 5
+    },
+    {
+     "u": "c"
+    }
+   ],
+   "rot": 0,
+   "out": [
+    "c",
+    "b",
+    "a"
+   ]
+  },
+  {
+   "_": "uno solo",
+   "cand": [
+    {
+     "u": "a"
+    }
+   ],
+   "rot": 3,
+   "out": [
+    "a"
+   ]
+  },
+  {
+   "_": "vacío",
+   "cand": [],
+   "rot": 0,
+   "out": []
+  }
  ]
 }

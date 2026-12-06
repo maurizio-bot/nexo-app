@@ -53,8 +53,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **Rojas conocidas solo por carga (pasan solas):** `esperas.js`, «todo NEXO cercano sale al instante en Agregar», `gruposbuzon` COLA 4b.
 - **PRUEBAS DEL DUEÑO con la APK de la integración:** agregar de cerca con el Vivo; la misma foto y un GIF lejos (internet) y cerca
   (solo Bluetooth); grupo grande con relés; chat con más de 2000 mensajes; archivo largo y ver «se paró en X % por …» en el diagnóstico.
-- **PENDIENTE, en orden:** (1) apuntar el diag. 3232 en el privado; (2) nativo: 2 copias/prioridades/etiqueta de grupo en
-  `RelayPolicy.kt`/NetBg, ✓✓ de grupo juntas (sin diseño); (3) M1b; `elegir()` aún con ~11 sitios fuera (CALIDAD §11 C1); re-medir WD
+- **PENDIENTE, en orden:** (1) ~~apuntar el diag. 3232 en el privado~~ HECHO; (2) ~~nativo: 2 copias/prioridades~~ HECHO 06-12 noche (sin APK; `NetBgRelesTest`); falta etiqueta de grupo en
+  el nativo (no conoce las llaves de remitente) y ✓✓ de grupo juntas (sin diseño); (3) M1b; `elegir()` aún con ~11 sitios fuera (CALIDAD §11 C1); re-medir WD
   M1b/M9b; (4) **idiomas nuevos, todos de una vez** (alemán, indonesio, hindi, ucraniano, ruso, turco, vietnamita, tailandés, filipino,
   árabe RTL, japonés, coreano, chino): antes cargar cada idioma aparte (hoy van todos en el paquete inicial), en agentes por idioma, con
   el dueño dormido; (5) **prueba cerrada (AAB)**: parte del dueño en Play Console; probadores en el privado `negocio/PROBADORES.md`

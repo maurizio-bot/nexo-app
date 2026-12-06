@@ -21,6 +21,12 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   V.aprenderCupo.forEach(([e, h, a, n, w]) => chk('aprenderCupo', [e, h, a, n], w, P.aprenderCupo(e, h, a, n)));
   V.topeDeRitmo.forEach(([m, w]) => chk('topeDeRitmo', [m], w, P.topeDeRitmo(m)));
   V.cabeEnRele.forEach(([s, c, b, w]) => chk('cabeEnRele', [s, c, b], w, P.cabeEnRele(s, c, b)));
+  // 06-12: cupo con prioridades y 2 copias por sobre (el nativo tiene la misma cuenta: RelayPolicy.limitePrio/cabePrio/elegirCopias)
+  V.limitePrio.forEach(([c, pr, w]) => chk('limitePrio', [c, pr], w, P.limitePrio(c, pr)));
+  V.cabePrio.forEach(([e, c, pr, w]) => chk('cabePrio', [e, c, pr], w, P.cabePrio(e, c, pr)));
+  const RP = await importSrc('core/ruta/reles_puntos.js');
+  V.cercaDelTope.forEach(([e, l, w]) => chk('cercaDelTope', [e, l], w, RP.cercaDelTope(e, l)));
+  V.elegirCopias.forEach((c) => chk('elegirCopias', [c._], c.out, RP.elegirCopias(c.cand.map((x) => Object.assign({}, x, { libre: x.libre == null ? Infinity : x.libre })), c.rot)));
   // la app usa ESTA política (no una copia): net_publish re-exporta las mismas funciones
   const NP = await importSrc('net/net_publish.js');
   const misma = NP.relayLimitKind === P.tipoLimite && NP.relayCoolMs === P.pausaMs;

@@ -104,7 +104,9 @@ todavía con 1–8.
   conoce el sobre del grupo (con la app cerrada, el de siempre: el aviso nativo no se pierde).
 - **Pendiente / notas:** el nativo (NetBg) contesta la pregunta sin `pk` (la llave llega en el primer mensaje o en un saludo de la app);
   rotar la llave al BORRAR un contacto (hoy no rota: un borrado podría seguir viendo «en línea»); la parte nativa (RelayPolicy.kt / NetBg)
-  sigue mandando a todos los relés del contacto con la app oculta (2 copias y prioridades solo en la app: copiarlo al nativo con vectores) y
+  **ya hace 2 copias y prioridades (06-12 noche: `RelayPolicy.elegirCopias`/`Copias`/`limitePrio`/`cabePrio`, mismos vectores
+  `politica_reles.json`; `NetBgRelesTest.dosCopiasConReserva`: base 4 copias → ROJA, ahora 2, rota y la reserva entra tras un «no» → VERDE;
+  puntuación fija 0,5 en el nativo: sin estadística propia de relés)** y
   no escucha la etiqueta de los grupos (por eso el sobre de grupo es solo para quien tiene la app a la vista); **✓✓ de grupo sin cambiar:
   una por miembro de vuelta (juntarlas: diseño fino pendiente, concierto de 500)**; las claves de identificación (AUTH) se cortan a 40: con
   muchos contactos las de los grupos pueden quedar fuera (relés con NIP-42 no darían el sobre del grupo: llega la copia del calendario);

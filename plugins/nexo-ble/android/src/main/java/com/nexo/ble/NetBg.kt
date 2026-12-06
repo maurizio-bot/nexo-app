@@ -366,7 +366,8 @@ class NetBg(
         if (t.publicar.isEmpty() && t.motivo != "sin_reles") routeNote(nx ?: "", t.motivo, now)
         val byUrl = list.associateBy { it.url }
         val open = t.publicar.mapNotNull { byUrl[it] }.filter { it.ws?.open == true }
-        val libres = open.filter { RelayPolicy.cabeEnRele(lastMin(it.sentT, now), RelayPolicy.cupoRele(it.cupo, host(it.url), now), baja) }
+        // 06-12 (cupo con prioridades, como la app): todo lo de este nativo (mensaje, ✓✓, saludo, acuse de bloque) es «alta»: todo el tope
+        val libres = open.filter { RelayPolicy.cabePrio(lastMin(it.sentT, now), RelayPolicy.cupoRele(it.cupo, host(it.url), now), "alta") }
         if (open.isNotEmpty() && libres.isEmpty()) routeNote(nx ?: "", "llenos", now)
         return libres
     }
@@ -746,6 +747,7 @@ class NetBg(
                     if (RelayPolicy.topeDeRitmo(m.optString(3)) && lastMin(r.okT, p.at) > 0) { val n = lastMin(r.okT, p.at); r.cupo = RelayPolicy.aprenderCupo(r.cupo, host(r.url), n, p.at); log("Relé ${host(r.url)} limitó tras aceptarme $n sobre(s) en el último minuto: tope ${r.cupo?.cap} por minuto") }
                     log("Relé ${host(r.url)} limita («${m.optString(3).take(90)}»): en pausa ${(p.hasta - p.at) / 1000} s para publicar (${p.n}.ª vez), también para la app")
                 }
+                copiaRespuesta(r, m.optString(1), m.optBoolean(2)) // 06-12: 2 copias (un «no» deja sitio a la reserva)
                 if (m.optBoolean(2)) { outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1)) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
                 if (!r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
             }
@@ -895,12 +897,73 @@ class NetBg(
         return event(randomSk(), KIND, listOf(listOf("p", tagPub), listOf("expiration", (System.currentTimeMillis() / 1000 + ttlSecs).toString())), b64)
     }
     // Fase 1: a los relés de la política común (para nx: donde lee; nunca a uno en pausa)
+    // 06-12 (docs/PRESENCIA_RELES.md condición 8, como _publishNow de la app): si sé dónde lee, HASTA 2 COPIAS aceptadas (los 2 mejores,
+    // rotando; el resto de reserva por si uno no da OK en 4 s o dice que no), no a todos sus relés. PORQUÉ: con la app oculta este nativo
+    // seguía mandando cada ✓✓ y saludo a los 4–6 relés del contacto y los relés nos frenaban («too many gift wraps», diag. S24 3229).
     private fun publishEvent(ev: JSONObject, nx: String?, baja: Boolean = false): Boolean {
         val open = targetRelays(nx, baja)
         if (open.isEmpty()) return false
         val frame = JSONArray(listOf("EVENT", ev)).toString()
+        if (nx != null && readsOf(nx) != null) return publishCopias(ev.optString("id"), frame, open, nx)
         var sent = false
-        for (r in open) try { if (r.ws?.send(frame) == true) { sent = true; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
+        for (r in open) try { if (sendTo(r, frame)) sent = true } catch (e: Exception) {}
         return sent
+    }
+    private fun sendTo(r: Relay, frame: String): Boolean {
+        if (r.ws?.send(frame) != true) return false
+        synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) }; return true
+    }
+
+    // ===== 06-12: 2 copias por sobre (RelayPolicy.Copias) =====
+    private class CopiasEnvio(val c: RelayPolicy.Copias, val frame: String, val nx: String, val t0: Long, val byUrl: Map<String, Relay>)
+    private val copias = HashMap<String, CopiasEnvio>()
+    @Volatile private var copiaRot = 0
+    private val copiasTimer: java.util.Timer by lazy { java.util.Timer("NetBgCopias", true) }
+    private fun publishCopias(evId: String, frame: String, open: List<Relay>, nx: String): Boolean {
+        val now = System.currentTimeMillis()
+        val cand = open.map { r ->
+            val sent = lastMin(r.sentT, now); val lim = RelayPolicy.limitePrio(RelayPolicy.cupoRele(r.cupo, host(r.url), now), "alta")
+            RelayPolicy.Cand(r.url, 0.5, RelayPolicy.cercaDelTope(sent, lim), if (lim > 0) lim - sent else Int.MAX_VALUE)
+        }
+        val orden = RelayPolicy.elegirCopias(cand, ++copiaRot)
+        val c = RelayPolicy.Copias(orden)
+        val byUrl = open.associateBy { it.url }
+        val e = CopiasEnvio(c, frame, nx, now, byUrl)
+        if (evId.isNotEmpty()) synchronized(copias) {
+            copias[evId] = e
+            if (copias.size > 300) copias.entries.removeAll { now - it.value.t0 > 60_000L }
+        }
+        var sent = false
+        for (u in c.primeras()) { val r = byUrl[u] ?: continue; if (lanzarCopia(evId, e, r, false)) sent = true }
+        synchronized(copias) { siguienteCopia(evId, e) }
+        if (evId.isNotEmpty()) copiasTimer.schedule(object : java.util.TimerTask() { override fun run() { synchronized(copias) { copias.remove(evId)?.c?.cerrar() } } }, 12_000L)
+        return sent
+    }
+    private fun lanzarCopia(evId: String, e: CopiasEnvio, r: Relay, deReserva: Boolean): Boolean {
+        val ok = try { sendTo(r, e.frame) } catch (x: Exception) { false }
+        synchronized(copias) { e.c.enviado(r.url, ok) }
+        if (!ok) return false
+        if (deReserva) log("[RUTA] Otra copia de un sobre a ${e.nx} por ${host(r.url)} (la de otro relé no dio OK a tiempo o dijo que no)")
+        if (evId.isNotEmpty() && e.c.hayReserva()) copiasTimer.schedule(object : java.util.TimerTask() {
+            override fun run() { synchronized(copias) { if (copias[evId] === e) { e.c.tarde(r.url); siguienteCopia(evId, e) } } }
+        }, RelayPolicy.COPIAS_OK_MS)
+        return true
+    }
+    // (con copias tomado) la siguiente de la reserva que siga abierta, sin pausa y con sitio este minuto
+    private fun siguienteCopia(evId: String, e: CopiasEnvio) {
+        while (true) {
+            val u = e.c.siguiente() ?: break
+            val now = System.currentTimeMillis()
+            val r = e.byUrl[u] ?: continue // (sin tomar `lock`: este hilo ya tiene `copias`)
+            if (r.ws?.open != true || (r.pause?.hasta ?: 0L) > now) continue
+            if (!RelayPolicy.cabePrio(lastMin(r.sentT, now), RelayPolicy.cupoRele(r.cupo, host(r.url), now), "alta")) continue
+            lanzarCopia(evId, e, r, true)
+        }
+        if (e.c.fin && copias[evId] === e) copias.remove(evId)
+    }
+    // Un relé contestó (OK true/false) a un sobre: si era una copia, cuenta y quizá sale la siguiente de la reserva
+    private fun copiaRespuesta(r: Relay, evId: String, ok: Boolean) = synchronized(copias) {
+        val e = copias[evId] ?: return@synchronized
+        e.c.respuesta(r.url, ok); siguienteCopia(evId, e)
     }
 }
