@@ -21,13 +21,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Lo que no sale se reintenta solo: un círculo gira mientras se envía y una ✕ si no se pudo.
-- Si un archivo del teléfono no se puede leer, ya no se pierden chats, grupos ni tu cuenta.
-- Recuperar la cuenta con un contacto pide un PIN de 8 cifras, más difícil de adivinar.
-- Los archivos del buzón bajan más rápido.
-- Copia de la cuenta: interruptor en Ajustes; se guarda en Documentos › Nexbeat.
-- Deslizar hacia abajo pone al día tus chats.
-- Avisos de grupo con la app cerrada.
+- Si se va el internet o el Wi-Fi, lo pendiente sigue al momento por otro camino listo.
+- La llamada cambia de camino sin cortarse cuando el Wi-Fi va mal y vuelve cuando mejora.
+- Fotos y archivos medianos también por Wi-Fi Aware, punto de acceso local y Bluetooth clásico.
+- Con mucha gente cerca, la app trabaja menos y gasta menos batería.
+- Al volver a la app ya no relee los chats de todos tus contactos.
 </es-419>
 <!-- /APK -->
 

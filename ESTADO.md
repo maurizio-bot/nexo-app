@@ -24,6 +24,16 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~04:45 México — PAQUETE C SUBIDO a NEXOCHAT (sesión «Ponte al día»).** Encima de A (APK 3238 = A + arreglo del CI 3237:
+  calidad.js —el arranque arrastraba la pantalla, aviso a `toast.js`— y esperas.js —medía con reloj fijo—). C lleva: auditoría de
+  caminos A1–A3 + F5 (`wd.eligible` y `big_file.route` ya en `elegir()`; prueba `auditcaminos.js`); multitud EDC cambios 3 y 9
+  (`pendidx.js`, `multitudjs.js`); E4 llamada que cambia de camino (`llamadacamino.js`); caminos nuevos Wi-Fi Aware, punto de acceso
+  local y Bluetooth clásico para archivos medianos (`caminosnuevos.js`, Kotlin `PluginAware/Hotspot/Rfcomm.kt`, permiso normal
+  `CHANGE_NETWORK_STATE`). **Revisión previa a prueba de reinicios** (registro en `tests/sim/builds/`, gancho SessionStart
+  `reanudar.js`; probado cortándola: retomó sin repetir). **Seguridad la hace la sesión «Plan de ataque NEXO»** (aprobado por el dueño):
+  no duplicarla. **Pendiente del dueño:** aviso de Android al unirse al punto de acceso (diseño visible; hoy activo, si no se acepta
+  sigue por Bluetooth y no se repite en 30 min); enlace de invitación; paso GitHub→tienda; ✓✓ de grupo. **Queda:** EDC cambios 6
+  (Kotlin, campo) y 7 (lista por partes); apuntados de CAMINOS §6; F1–F4; gemelo Kotlin M11b; Aware para textos/llamadas.
 - **07-12 México — PAQUETE A SUBIDO a NEXOCHAT (sesión «Ponte al día», rama `ccr-89306846-8b288q`).** Orden del dueño: A → APK
   (revisión `prepush.js` corriendo A LA PAR de la APK; si algo sale rojo, se arregla y se sube otra) → C → APK → auditoría.
   Lleva: integración de `ccr-02e4cf5d-cfdsea` (S2/S3, puntito, estado de envío SIN pulpo: módulo `envio_estado.js`); pérdida de datos
