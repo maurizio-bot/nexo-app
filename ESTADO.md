@@ -24,6 +24,26 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~21:30 México — TRASPASO de la sesión «Pendientes y errores» (rama `ccr-96c66c36-hvn3to`).** APK 3236 publicada (verde; 13
+  idiomas, 2 copias nativas, M1b, 3 arreglos). Revisión completa sobre ella: 497/497 verde. **El dueño dijo «no subas nada» hasta
+  que revise la 3236:** lo siguiente espera en la RAMA (no en NEXOCHAT), sin subir:
+  1. `1b9a781` copia de la cuenta con INTERRUPTOR en Ajustes (apagada por defecto, sin ofrecerla sola) y lugar automático
+     Documentos/Nexbeat (MediaStore; docs/FENIX.md 07-12). 2. `87ee2aa` deslizar para actualizar también compara los chats (S1).
+  3. `adc9f0c` nativo escucha los sobres de grupo (etiquetas públicas) y avisa en el grupo con la app cerrada (`NetBgGrp.kt`).
+  4. `55fe12c` NOVEDADES de la próxima APK. Revisión `prepush.js` de 1–2 a medias al cerrar: correrla entera antes de subir.
+  Para subir: prepush (sin `--base`) en verde → `git push origin <rama>:NEXOCHAT` cuando el dueño dé el visto bueno.
+- **Agentes que quedaron trabajando (sus commits están en worktrees locales `.claude/worktrees/agent-*`, se pierden si se cierra el
+  contenedor; si no están, REHACER):** (a) PULPITO de envío: quitar «↻ Reintentar»; reintento automático 30 s→15 min hasta 24 h
+  (respeta solo el freno de bucle de arranque 3004); pulpito del tamaño de las ✓✓ con SOLO 2 estados: girando (intentando) o quieto en
+  posición normal con ojos ✕ blancos (falló); tocar → explicación + «Intentar ya»; solo anima los visibles; reduce-motion quieto.
+  El dueño quiere ver CAPTURAS antes de subir («feo no sirve»). (b) PUNTITO ROJO también dentro de Ajustes (fila «Actualizaciones» /
+  diagnóstico nuevo y menús intermedios), coherente con el de la ruedita. (c) SINCRONÍA S2/S3 (archivos y grupos con el comparador
+  de S1).
+- Decisiones abiertas del dueño: ✓✓ de grupo con la app cerrada (exigiría guardar llaves de remitente en el nativo: recomendé NO);
+  texto del mensaje en los avisos; diseño de ✓✓ de grupo juntas. Web publicada en gh-pages (07-12): invitación con «~Nombre»,
+  descarga de la APK mientras no haya tienda (`EN_TIENDA=false` en web/i.html), blanco suave y `color-scheme: dark`.
+- Diag. 06-12 18:17 (3232) apuntado en el privado: revisar en 3236 «sin cifrar atribuido» al reconectar y archivos de grupo al 95 %.
+- Regla nueva (ESTANDAR §5.2b): prepush SIEMPRE sin `--base`; tamano/novedades/undef siempre.
 - **06-12 19:08 México: SUBIDO a NEXOCHAT 89b4028** (13 idiomas nuevos —de, id, hi, uk, ru, tr, vi, th, tl, ar, ja, ko, zh— en app y
   avisos nativos; nativo 2 copias + prioridades; M1b; arreglo de undef). **CI run 3235 FALLÓ (sin APK)**, 3 pruebas, las 3 YA rojas en
   17c9747 (base de la integración; el 3234 no llegó a correrlas): (a) `tamano.js`: `ble_ack.js` 1085, `chat_stream.js` 1004 y
