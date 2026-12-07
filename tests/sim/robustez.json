@@ -753,6 +753,10 @@
     {
      "fallo": "07-12 (mismo patrón): el contador de secuencia volvía a 0 si no se podía leer (números repetidos, orden mal); transferencias que llegan/salen y lápidas de «eliminar para todos» sin leer = vacías y el primer cambio las pisaba. Ahora: el contador sigue desde la hora y no se escribe encima; lo demás espera, reintenta y une. ajustespisados.js S7, S10–S12 (roja antes: base 386929a)",
      "prueba": "PÉRDIDA DE DATOS (AJUSTES)"
+    },
+    {
+     "fallo": "EDC (multitud): con cientos de contactos cada vuelta del reenvío global y del calendario de búsqueda leía el historial de TODOS (lag de segundos al volver a la app)",
+     "prueba": "EDC cambio 3 índice de pendientes"
     }
    ],
    "debiles": [

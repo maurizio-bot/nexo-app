@@ -105,7 +105,7 @@ import {
   vaultSetOutgoingStatus, vaultHydrateAttachments, vaultBigSendBegin, vaultBigSendEnd, vaultBigSendBlockedIds,
   vaultBigxInit, vaultBigxOutHas, vaultBigxOutPut, vaultBigxOutGet, vaultBigxOutDrop, vaultBigxInIndex, vaultBigxInPutBlock, vaultBigxInGetBlock, vaultBigxInDrop,
   vaultSetMessageFields, vaultReplaceAttachment, vaultSaveFile, vaultLoadFile, vaultHdFileName,
-  vaultDeleteMessage, vaultBlankMessage, vaultFlushAll
+  vaultDeleteMessage, vaultBlankMessage, vaultFlushAll, vaultPendMaybe, vaultPendIdxInfo
 } from './vault/vault_manager.js';
 import { initBLEInterface } from './ui/ble_interface.js';
 import { initAppLock, securitySectionHtml, renderSecuritySection, lockEnabled } from './ui/app_lock.js';
@@ -516,6 +516,7 @@ window.vaultSaveFile = vaultSaveFile; window.vaultLoadFile = vaultLoadFile; wind
 window.vaultSaveContacts = vaultSaveContacts;
 window.vaultNoteRemoveWhy = vaultNoteRemoveWhy; window.vaultRemovedLog = vaultRemovedLog; // 01-12: contactos quitados, al diagnóstico
 window.vaultLoadMessages = vaultLoadMessages;
+window.vaultPendMaybe = vaultPendMaybe; window.vaultPendIdxInfo = vaultPendIdxInfo; // EDC_LIMITES cambio 3: a quién leer en el reenvío global
 window.vaultLoadRecent = vaultLoadRecent;
 // ronda 2889: fondo de pantalla (lo usa Ajustes y el simulador tests/sim/fondo.js)
 window.setListWallpaper = setListWallpaper; window.clearListWallpaper = clearListWallpaper;

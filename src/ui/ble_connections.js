@@ -4,7 +4,7 @@
  * esperar a que un enlace esté listo.
  */
 import { t } from './i18n.js';
-import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByDeviceId, _getContactByUUID, _hasNativeMethod, _isBLEContact, _isResendable, _normId, _normMac, _safeDispatchEvent, _safeNativeCall, _vNx, _vaultLoadMessages, _wakeShouldFire, _wakeAdvance, _wakeNewEntry, WAKE_GIVEUP_MS, _isQuietHidden, _isPathDev } from './ble_helpers.js';
+import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByDeviceId, _getContactByUUID, _hasNativeMethod, _isBLEContact, _isResendable, _normId, _normMac, _safeDispatchEvent, _safeNativeCall, _vNx, _vaultLoadMessages, _wakeShouldFire, _wakeAdvance, _wakeNewEntry, WAKE_GIVEUP_MS, _isQuietHidden, _isPathDev, _pendMaybe } from './ble_helpers.js';
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { baseTick } from './ble_base.js';
@@ -271,8 +271,11 @@ const _BLE_CONNECTION_METHODS_BASE = {
   _calAckWaitMs() { return (typeof window !== 'undefined' && window.NEXO_SCAN_ACK_WAIT_MS) || SCAN_ACK_WAIT_MS; },
 
   // Edad (ms) del pendiente más viejo con ese contacto, o -1 si no hay ninguno.
+  // EDC_LIMITES cambio 3: sin leer el historial de quien el índice de pendientes sabe que no tiene nada (_calRestartPending recorre TODOS
+  // los contactos al volver, al cambiar de red y al encender el Bluetooth)
   _pendingAgeOf(nx) {
-    return _vaultLoadMessages(nx).then(function(msgs) {
+    return _pendMaybe(nx, true).then(function(tiene) { return tiene ? _vaultLoadMessages(nx) : null; }).then(function(msgs) {
+      if (msgs === null) return -1;
       var now = Date.now(), age = -1;
       (msgs || []).forEach(function(m) {
         // sin ✓✓ DEL OTRO: lo reenviable y lo que solo tiene el ✓ del relé ('sent'); lo de más de un día no reabre búsquedas
@@ -476,7 +479,11 @@ const _BLE_CONNECTION_METHODS_BASE = {
   _lostPeersWithPending() {
     var peers = Array.from(this._lostPeers);
     return Promise.all(peers.map(function(nx) {
-      return _vaultLoadMessages(nx).then(function(msgs) { return (msgs || []).some(function(m) { return _isResendable(m, nx); }) ? nx : null; }).catch(function() { return null; });
+      // EDC_LIMITES cambio 3: cada 30 s; solo se lee el historial de quien puede tener algo pendiente (índice de pendientes)
+      return _pendMaybe(nx).then(function(tiene) {
+        if (!tiene) return null;
+        return _vaultLoadMessages(nx).then(function(msgs) { return (msgs || []).some(function(m) { return _isResendable(m, nx); }) ? nx : null; });
+      }).catch(function() { return null; });
     })).then(function(r) { return r.filter(Boolean); });
   },
 

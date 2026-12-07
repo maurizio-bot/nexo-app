@@ -776,6 +776,13 @@ export function _hydrateAttachments(msgs) {
   return Promise.resolve(msgs);
 }
 
+// EDC_LIMITES cambio 3 (07-12): ¿puede tener algo mío pendiente? (índice de pendientes; sin él o ante cualquier duda: sí, y se lee su historial como siempre)
+// conEnviados: también lo que solo tiene el ✓ de hace menos de un día (lo que espera el calendario de búsqueda, _pendingAgeOf)
+export function _pendMaybe(nx, conEnviados) {
+  try { if (typeof window !== 'undefined' && typeof window.vaultPendMaybe === 'function') return Promise.resolve(window.vaultPendMaybe(nx, !!conEnviados)).then(function(v) { return v !== false; }, function() { return true; }); } catch (e) {}
+  return Promise.resolve(true);
+}
+
 export function _vaultLoadMessages(nexoId) {
   try {
     if (window.vaultLoadMessages && typeof window.vaultLoadMessages === 'function') {

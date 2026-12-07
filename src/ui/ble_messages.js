@@ -3,7 +3,7 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
-import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx } from './ble_helpers.js';
+import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
 import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
 import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
@@ -21,10 +21,15 @@ const _BLE_MESSAGE_METHODS_BASE = {
     contacts.forEach(function(contact) {
       var nx = _normId(contact.nexoId || contact.deviceUUID);
       if (!nx) return;
+      // EDC_LIMITES cambio 3 (07-12): solo se lee el historial de quien PUEDE tener algo mío pendiente (índice de pendientes,
+      // vault_pend_idx.js); antes, el de todos en cada vuelta (cientos de contactos tras un EDC = leerlo todo cada vez)
+      _pendMaybe(nx).then(function(tiene) {
+      if (!tiene) return null;
       var getPending = (window.vaultGetPendingMessages && typeof window.vaultGetPendingMessages === 'function')
         ? window.vaultGetPendingMessages(nx)
         : _vaultLoadMessages(nx).then(function(msgs) { return msgs.filter(function(m) { return _isResendable(m, nx); }); });
-      getPending.then(function(pending) {
+      return getPending;
+      }).then(function(pending) {
         if (!pending || pending.length === 0) return;
         console.log('[BLEInterface]', nx, 'tiene', pending.length, 'pending');
         self._noteWakePending(nx); // Build 2967 (Fase A): tocar (wake FCM) al contacto con pendientes; el tick lo quita si ya es alcanzable

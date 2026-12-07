@@ -2,6 +2,7 @@ import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCac
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
 import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
+import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
 import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop } from './vault_msgs_pend.js';
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
@@ -117,6 +118,8 @@ function _blockFileName(cid, n) { return VAULT_MESSAGES_PREFIX + cid + '.b' + n 
 // ws = WeakSet de los objetos tal como se escribieron (las funciones de este archivo REEMPLAZAN el objeto al cambiar un mensaje: uno
 // distinto = bloque por reescribir). opaque = bloque que no se pudo leer: se conserva tal cual en el índice y nunca se reescribe.
 var _segs = new Map();
+// Toda lista ENTERA de un chat pasa por aquí (leída o guardada): la caché y el índice de pendientes (vault_pend_idx.js)
+function _cacheSet(cid, list) { _msgCache.set(cid, list); pendIdxNote(cid, list); }
 function _parseList(content) {
   var data = JSON.parse(content);
   return Array.isArray(data.messages) ? data.messages : (Array.isArray(data) ? data : []);
@@ -233,7 +236,7 @@ export async function vaultLoadMessages(contactNexoId) {
   if (cached !== undefined) return cached.slice();
   // 3173: la caché soltó este chat con un cambio aún sin escribir: ese es el bueno (el disco está atrasado)
   var un = _unsaved.get(cid);
-  if (un) { _msgCache.set(cid, un); return un.slice(); }
+  if (un) { _cacheSet(cid, un); return un.slice(); }
   // A2: chat «no leído» (vault_msgs_pend.js): lo pendiente, marcado; el disco se relee como mucho una vez por segundo (y solo)
   if (pendIsBad(cid) && !pendDue(cid)) return pendFlag(pendList(cid).slice());
   var l = await _loadOnce(cid), out = l.slice();
@@ -271,7 +274,7 @@ async function _loadMessagesFromDisk(cid) {
   // Si mientras se leía alguien guardó (caché ya puesta), lo guardado es más nuevo que lo leído
   var early = _msgCache.get(cid) !== undefined ? _msgCache.get(cid) : _unsaved.get(cid); // 3173: ídem, sin escribir aún
   if (early !== undefined) {
-    if (pl.length) { early = _sortMsgs(pendUnion(early, pl, false)); _persistMessages(cid, early, true); } else _msgCache.set(cid, early);
+    if (pl.length) { early = _sortMsgs(pendUnion(early, pl, false)); _persistMessages(cid, early, true); } else _cacheSet(cid, early);
     return early.slice();
   }
   var md = _mergeDisk(cid, d), msgs = md.msgs;
@@ -279,13 +282,13 @@ async function _loadMessagesFromDisk(cid) {
   _segs.set(cid, md.S);
   // En un id repetido gana el disco: lo pendiente solo puede ser una copia que volvió a llegar mientras no se leía
   if (pl.length) msgs = pendUnion(msgs, pl, false);
-  if (d.live === null && !d.blocks.length && !pl.length) { _msgCache.set(cid, []); return []; }
+  if (d.live === null && !d.blocks.length && !pl.length) { _cacheSet(cid, []); return []; }
   // Migración: historiales antiguos con fotos dentro del JSON
   var migrated = false;
   msgs.forEach(function(m) { if (_externalizeAttachment(m, null)) migrated = true; });
   if (migrated) md.S.forceAll = true;
   _sortMsgs(msgs);
-  _msgCache.set(cid, msgs.slice());
+  _cacheSet(cid, msgs.slice());
   // historial del formato viejo (todo en un archivo) o recién migrado: se pasa a vivo + bloques ya (una vez); también lo pendiente
   if (migrated || md.S.legacy || d.rawKept || pl.length) _persistMessages(cid, msgs, pl.length > 0);
   return msgs;
@@ -316,7 +319,7 @@ function _persistMessages(contactNexoId, messages, immediate) {
     messages = _sortMsgs(pendUnion(cur, messages, true));
   }
   var list = messages.slice(); // PLAN_CAPACIDAD §1: sin recorte (antes slice(-2000) borraba lo viejo)
-  _msgCache.set(cid, list);
+  _cacheSet(cid, list);
   _unsaved.set(cid, list); // 3173
   // Un mensaje nuevo se escribe ya (durabilidad); los cambios de estado y duplicados, agrupados
   if (immediate) { _writeMessagesFile(cid); return; }
@@ -352,7 +355,7 @@ async function _doWriteMessages(cid) {
       if (d0.liveRaw !== null) await _keepRawLive(plugin, cid, d0);
       var md0 = _mergeDisk(cid, d0), had = new Set(msgs.map(function(m) { return m.msgId; }));
       var extra = md0.msgs.filter(function(m) { return !had.has(m.msgId); });
-      if (extra.length) { var wasUn = _unsaved.get(cid) === msgs; msgs = _sortMsgs(msgs.concat(extra)); _msgCache.set(cid, msgs); if (wasUn) _unsaved.set(cid, msgs); }
+      if (extra.length) { var wasUn = _unsaved.get(cid) === msgs; msgs = _sortMsgs(msgs.concat(extra)); _cacheSet(cid, msgs); if (wasUn) _unsaved.set(cid, msgs); }
       S = md0.S; S.forceAll = true; S.idxDirty = true; _segs.set(cid, S);
     }
     // 1) repartir lo que hay en memoria: cada mensaje a su bloque (o al vivo si es nuevo)
@@ -438,7 +441,7 @@ async function _saveMessagesNow(cid, messages) {
     messages = _sortMsgs(pendUnion(cur, messages, true));
   }
   var list = messages.slice();
-  _msgCache.set(cid, list);
+  _cacheSet(cid, list);
   _unsaved.set(cid, list); // 3173: un guardado agrupado pendiente no escribe una lista anterior encima de esta
   var S = _segs.get(cid); if (S) S.forceAll = true; // quien llama pudo cambiar los objetos en el sitio: se reescribe todo
   var ok = await _writeMessagesFile(cid);
