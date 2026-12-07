@@ -480,7 +480,7 @@ async function initializeNexoApp() {
     primerosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
     // Fénix fase 3 (06-12): copia de la cuenta (teléfono con contraseña y Google Block Store), al día sola; la oferta, fuera de un chat
     // y pasada la bienvenida; Fénix si se pidió en la portada («Ya tengo cuenta» sin copia)
-    copiaInstalar(window.bleInterface); cuentaTrasArrancar(window.bleInterface, { ocupado: function() { return bienvenidaEnCurso() || !!_getCurrentContactId(); } });
+    copiaInstalar(window.bleInterface); cuentaTrasArrancar(window.bleInterface);
     var _askNotif = function() { return Promise.resolve(_notifier.ensurePermission()).then(function(pr) { try { notifBannerInit(!!(pr && pr.granted === false)); } catch (e) {} return pr; }); };
     // 05-12 (dueño, bienvenida ≤ 40 s, ESTANDAR §1.9 l): identidad AUTOMÁTICA, sin «¿Cómo te llamas?» al arrancar (el nombre fijo, si ya lo
     // eligió, se aplica; si no, sus contactos ven el del teléfono hasta que se ponga el suyo en Perfil); avisos con el PRIMER contacto; la

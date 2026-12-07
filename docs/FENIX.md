@@ -77,16 +77,29 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
    aunque Google ya tuviera la cuenta). La cuenta se escribe ANTES de arrancar y la app se reinicia (como Fénix: la identidad y el
    protocolo 2 se cargan al abrirse); arranca como el usuario, sin la guía de la primera vez. Con un Kotlin anterior: solo «Empezar».
 2. **Copia en el teléfono (para todos, con o sin Google):** la cuenta (lo mismo que fase 1: NEXO ID, identidad, claves del protocolo
-   2, contactos con sus claves; y el nombre fijado) cifrada con contraseña. HECHO (06-12): archivo `Nexbeat-cuenta.nexbeat` guardado
-   con el selector de Android (SAF `ACTION_CREATE_DOCUMENT`, sugerido en Documentos/Nexbeat) con permiso PERSISTENTE
-   (`takePersistableUriPermission`). PORQUÉ el selector y no MediaStore: tras reinstalar, Android 13+ no deja leer un archivo de la
-   instalación anterior sin él; se abre con `ACTION_OPEN_DOCUMENT` (un toque). Cifrado (`src/fenix/copia_cripto.js`): la cuenta con una
+   2, contactos con sus claves; y el nombre fijado) cifrada con contraseña. HECHO (06-12) y CAMBIADO por el dueño (07-12, abajo):
+   archivo `Nexbeat-cuenta.nexbeat` en Documentos/Nexbeat. Para RECUPERAR, el selector de Android (`ACTION_OPEN_DOCUMENT`, sugerido en
+   Documentos/Nexbeat, un toque): tras reinstalar, Android 13+ no deja leer un archivo de la instalación anterior sin él. Cifrado (`src/fenix/copia_cripto.js`): la cuenta con una
    llave aleatoria D (AES-256-GCM); D envuelta con la contraseña (PBKDF2-SHA256, 600 000 iteraciones, sal de 16 bytes) y, con Google,
    también con L (abajo). Datos adicionales: formato, versión, parte, NEXO ID, iteraciones y sal. D se guarda en la app (cifrado en
-   reposo) → la copia se REFRESCA sola (contacto nuevo o quitado al momento; claves, cada minuto) sin pedir la contraseña; si se pierde
-   el permiso o se borra el archivo, aviso «La copia de tu cuenta ya no se actualiza» con «Crearla de nuevo». Se OFRECE con el primer
-   contacto, fuera de un chat y pasada la bienvenida (una vez; otra a los 7 días), y siempre en Ajustes → Copia de seguridad.
+   reposo) → la copia se REFRESCA sola (contacto nuevo o quitado al momento; claves, cada minuto) sin pedir la contraseña.
    Contraseña de 8 o más. Sobrevive a desinstalar; a un reseteo no (el usuario puede copiarla fuera; y está Fénix). `allowBackup=false` sigue.
+   **DECISIÓN DEL DUEÑO (07-12): interruptor y lugar automático.** (a) Ya NO se ofrece sola (antes, con el primer contacto y otra vez a
+   los 7 días). (b) Ajustes → Copia de seguridad: interruptor «Copia en este teléfono», APAGADO por defecto; al encenderlo se pide la
+   contraseña y la copia se crea SOLA; al apagarlo deja de actualizarse (se olvida D) y se borra el archivo (si no se puede, se dice:
+   «bórralo tú en Documentos › Nexbeat»). El aviso «La copia de tu cuenta ya no se actualiza» solo con el interruptor encendido. (c) Lugar
+   AUTOMÁTICO, sin elegir carpeta (se quitó `ACTION_CREATE_DOCUMENT`): Android 10+ con MediaStore en `Documents/Nexbeat/Nexbeat-cuenta.nexbeat`
+   (sin permisos; el archivo es de esta instalación y se reescribe con el refresco). Si el archivo de antes ya no se puede reescribir
+   (el usuario lo borró, o tras reinstalar es de la instalación anterior), se crea otro (Android lo llama «Nexbeat-cuenta (1).nexbeat») y
+   se sigue, sin aviso; el aviso queda para cuando no se puede escribir en ningún sitio. Android 8–9: archivo directo en Documentos/Nexbeat
+   con el permiso de almacenamiento (un «Permitir», sin elegir carpeta); si lo niega, el selector como ÚLTIMO RECURSO (solo ahí, comentado
+   en `PluginCopia.kt`). Recuperar igual (un toque); tras recuperar con el archivo, el interruptor queda encendido y se sigue
+   refrescando ese archivo (o uno nuevo si no se puede reescribir). Cifrado y Google Block Store, sin cambios.
+   PORQUÉ (dueño 07-12): la copia es decisión del usuario, no algo que la app le pregunta en medio de su uso (el primer momento decide si
+   se queda); y elegir carpeta en el selector era un paso que confundía y en el que se podía guardar donde no sobrevive o no se encuentra.
+   Con un lugar fijo, «Ya tengo cuenta» siempre sabe dónde está. Límites: tras reinstalar en Android 10+ el archivo viejo no se puede
+   reescribir ni borrar desde la app (queda junto al nuevo, ambos se abren con la misma contraseña); en Android 11+ un archivo de otra
+   instalación tampoco se ve sin el selector.
 3. **Copia en Google Block Store** (solo con servicios de Google; sin ellos el nativo contesta «no disponible» y no pasa nada).
    HECHO (06-12, `PluginCopia.kt`, `play-services-auth-blockstore:16.4.0`): límite real de Google, 16 entradas de 4 KB. DECIDIDO:
    `nexbeat_l` = llave aleatoria L (+ NEXO ID) y, si cabe (≤ 14 × 3 900 bytes: medido, la cuenta con 1 contacto ocupa ~6,7 KB y cada contacto ~0,22 KB → unos 200 contactos), la cuenta cifrada con L en
@@ -116,7 +129,10 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
    Google Block Store de este teléfono (lo único que una instalación nueva puede ver sin preguntar). La pregunta sale al frente con
    «Seguir y crear una cuenta nueva» (borra lo de Block Store), «Es mía: recuperarla» (= «Ya tengo cuenta») y «Volver».
 - Pruebas (fase 3, puntos 1–3 y 6): `tests/sim/copiacuenta.js` (simulador de los métodos nativos en `tests/sim/mock_copia.js`: solo con
-  `opts.telefono`, el almacenamiento del teléfono que sobrevive a desinstalar). Roja con la base, verde; contrapruebas sin GCM (T1, R2),
+  `opts.telefono`, el almacenamiento del teléfono que sobrevive a desinstalar; desde 07-12 replica MediaStore: lo creado es de esa
+  instalación). 07-12: C1 sin ofrecimiento e interruptor apagado, C2 sin selector en Documents/Nexbeat, C4 borrada → otra sola y sin
+  dónde escribir → aviso, C5 apagar borra y no actualiza, R3 interruptor encendido tras recuperar, R5 archivo anterior no reescribible →
+  uno nuevo (roja con la base: no hay interruptor). Roja con la base, verde; contrapruebas sin GCM (T1, R2),
   sin refresco (C3), sin la pregunta (G3) y sin Block Store (G2). H1/H2: cuenta de 300 contactos → en Google solo la llave y el archivo
   se abre con ella sin contraseña.
 
@@ -177,6 +193,7 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   escritura de la cuenta recuperada como `Fenix._restore()`; módulo aparte porque fenix.js lo cambiaba a la vez la sesión de los puntos
   4–5: cuando se junten, `_account`/`_restore` pueden llamar a estas funciones), `src/fenix/copia_cripto.js` (cifrado, sin estado),
   `src/fenix/copia_cuenta.js` (estado `nexo_copia.json`, refresco, Block Store, `copiaResetMark` para el «rs» del kx en `ble_keys.js`),
-  `src/ui/cuenta_inicio.js` (portada, «Ya tengo cuenta», oferta, avisos, Ajustes) y Kotlin `PluginCopia.kt` (métodos `copiaCrear`,
-  `copiaAbrir`, `copiaEscribir`, `copiaLeer`, `bsLeer`, `bsGuardar`, `bsBorrar`).
+  `src/ui/cuenta_inicio.js` (portada, «Ya tengo cuenta», avisos, interruptor de Ajustes) y Kotlin `PluginCopia.kt` (métodos
+  `copiaGuardar` (07-12, sustituye a `copiaCrear`/`copiaEscribir`), `copiaBorrar`, `copiaAbrir`, `copiaLeer`, `bsLeer`, `bsGuardar`,
+  `bsBorrar`; permiso `almacen` solo para Android 8–9).
 - Pruebas: `tests/sim/fenix.js`, `tests/sim/fenix3.js`; fase 3 (copia): `tests/sim/copiacuenta.js`.
