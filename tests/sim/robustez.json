@@ -2009,6 +2009,14 @@
      "prueba": "PIN de 1 contacto de 8 cifras con Argon2id"
     },
     {
+     "fallo": "07-12 (seguridad, aprobado por el dueño): con 1 guardián, el guardián tenía K_bt, K_sh, la sal y la copia: podía probar PINs fuera de línea en una GPU (las esperas solo vivían en el teléfono que recupera). Ahora el PIN pasa por un OPRF con una llave del Keystore del guardián que no sale de él, que cuenta los intentos (bloqueo a los 10 hasta ver al dueño en persona). Y al rotar de época, todos los guardianes viejos reciben fd con hasta. fenixoprf.js X1 y R1–R8, C1–C3 (roja antes: base 10089da)",
+     "prueba": "con 1 guardián el PIN pasa por un OPRF"
+    },
+    {
+     "fallo": "07-12 (seguridad, aprobado por el dueño): lo de Google Block Store abría la cuenta sin preguntar nada aunque la cuenta tuviera PIN de Fénix o guardianes. Ahora con candado (PIN de Fénix o un guardián en persona); sin PIN ni guardianes, como antes y Ajustes lo dice. copiacandado.js U1, G2, H1 (roja antes: base 10089da)",
+     "prueba": "lo de Google con candado"
+    },
+    {
      "fallo": "07-12 (mismo patrón que A1): si el NEXO ID no se podía leer al arrancar, se creaba otro y se guardaba encima (la cuenta cambiaba de identidad). Ahora: en pausa + reintento + copia .bak; nunca se pisa. nexoidpisado.js (roja antes: base f4b4640)",
      "prueba": "PÉRDIDA DE DATOS (NEXO ID)"
     },
