@@ -74,7 +74,7 @@ const SHOTS = process.env.PULPITO_SHOTS || '';
   r.P2_pulpito_s = await waitFor(async () => (await info(id1) || {}).pulp, 8000);
   let s1 = await info(id1);
   r.pulpito = s1 && { h: +s1.h.toFixed(1), estado_oculto: !s1.stVis, anima_en_pantalla: s1.on && s1.anim === 'nxPulpGira' };
-  r.P2_ok = !!(r.P2_pulpito_s !== null && s1 && !s1.stVis && Math.abs(s1.h - tick.tinta) <= 0.25 * tick.tinta && s1.on && s1.anim === 'nxPulpGira');
+  r.P2_ok = !!(r.P2_pulpito_s !== null && s1 && !s1.stVis && s1.h >= 1.3 * tick.tinta && s1.h <= 1.1 * tick.caja && s1.on && s1.anim === 'nxPulpGira');
   await A.emulateMedia({ reducedMotion: 'reduce' }); await sleep(100);
   r.P2_quieto_reducir_movimiento = ((await info(id1)) || {}).anim === 'none';
   await A.emulateMedia({ reducedMotion: 'no-preference' });
@@ -123,7 +123,7 @@ const SHOTS = process.env.PULPITO_SHOTS || '';
   r.P7_quieto_s = await waitFor(async () => !!(await info(id7) || {}).dead, 15000);
   const s7 = await info(id7);
   r.P7_fallido = s7 && { visible: s7.pulp, h: +s7.h.toFixed(1), animacion: s7.anim, ojosX: s7.ojosX, color: s7.ojoXColor, estado_oculto: !s7.stVis };
-  const s7okSize = !!s7 && Math.abs(s7.h - tick.tinta) <= 0.25 * tick.tinta;
+  const s7okSize = !!s7 && s7.h >= 1.3 * tick.tinta && s7.h <= 1.1 * tick.caja;   // dueño 07-12: círculo de carga / ✕ del alto de la hora
   await A.evaluate((id) => { const p = document.querySelector('.message[data-msg-id="' + id + '"] .nx-pulpito'); if (p) p.click(); }, id7);
   await sleep(200);
   const s7i = await info(id7);
@@ -132,7 +132,7 @@ const SHOTS = process.env.PULPITO_SHOTS || '';
   await A.evaluate((id) => { const b = document.querySelector('.message[data-msg-id="' + id + '"] .nx-pulp-fail .nx-pulp-now'); if (b) b.click(); }, id7);
   await sleep(300);
   const s7b = await info(id7);
-  r.P7_ok = r.P7_quieto_s !== null && !!s7 && s7.pulp && s7.dead && s7.anim === 'none' && s7.ojosX === 1 && s7.ojoXColor === '#0b0f24' && !s7.stVis && s7okSize &&
+  r.P7_ok = r.P7_quieto_s !== null && !!s7 && s7.pulp && s7.dead && s7.anim === 'none' && s7.ojosX === 1 && s7.ojoXColor === '#fff' && !s7.stVis && s7okSize &&
     !!s7i && /No se pudo/.test(s7i.fail) && /Intentar ya/.test(s7i.fail) && !!s7b && s7b.pulp && !s7b.dead && s7b.anim === 'nxPulpGira' && !s7b.infoTx;
   r.P1_sin_reintentar = !(await A.evaluate(() => window.__retryEver));
   r.errores = logs.filter((l) => /PAGEERROR|pulpito_envio/.test(l)).slice(0, 3);

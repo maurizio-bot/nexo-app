@@ -35,29 +35,19 @@ function _domStatus(div) {
   return m ? m[1] : null;
 }
 
-// ---------- el dibujo: el pulpo del logo / pull_pulpo.js simplificado para ~8 px, en su POSICIÓN NORMAL (cabeza grande con su copete y
-// cinco tentáculos en reposo, rizados abajo; nunca estirados). Solo dos estados (dueño 07-12): da vueltas entero (enviando, aún no puede)
-// o queda quieto con los ojos como dos ✕ negros (no se pudo). Dueño 07-12 (capturas): pulpo BLANCO y ✕ NEGRAS (antes degradado y ✕ blancas). Los ✕ ocupan casi toda la cara para que se lean a ese tamaño.
-var HR = 8.6, HY = -2.8, EX = 4, EY = -2.2, XK = 2.9;
-function _tents() {
-  var d = '';
-  [-5.6, -2.8, 0, 2.8, 5.6].forEach(function(x) {
-    var dx = 2.2 * (x < 0 ? -1 : 1);
-    d += 'M' + x + ' 2 Q' + (x + dx * 0.2).toFixed(2) + ' 7.5 ' + (x + dx).toFixed(2) + ' 9.2 Q' + (x + dx * 1.9).toFixed(2) + ' 10.4 ' + (x + dx * 1.6).toFixed(2) + ' 7.6 ';
-  });
-  return d;
-}
-function _x(cx) { return 'M' + (cx - XK) + ' ' + (EY - XK) + ' L' + (cx + XK) + ' ' + (EY + XK) + ' M' + (cx + XK) + ' ' + (EY - XK) + ' L' + (cx - XK) + ' ' + (EY + XK); }
+// ---------- el dibujo (dueño 07-12, al ver las capturas del pulpo: «muy chico, ni se distingue qué es ni para qué»): un CÍRCULO DE CARGA
+// mientras se intenta (aro tenue con un arco blanco que gira, como cualquier «cargando») y una ✕ blanca cuando no se pudo. Del alto de la
+// hora (no de la tinta de ✓✓) para que se vea. Los nombres nx-pulp-* se quedan por compatibilidad con el resto (pulpito = este indicador).
 export function pulpitoSvg(dead) {
-  var d = _tents(), xx = _x(-EX) + ' ' + _x(EX);
-  var eyes = dead ? '<path class="nx-pulp-xx" d="' + xx + '" stroke="#0b0f24" stroke-width="2.2" stroke-linecap="round" fill="none"/>'
-    : '<circle cx="' + (-EX + 0.6) + '" cy="' + EY + '" r="2.1" fill="#0b0f24"/><circle cx="' + (EX - 0.6) + '" cy="' + EY + '" r="2.1" fill="#0b0f24"/>';
-  return '<svg class="nx-pulp-svg' + (dead ? ' nx-pulp-svg-dead' : '') + '" viewBox="-12 -12 24 24" aria-hidden="true">' +
-    '<g fill="none" stroke-linecap="round"><path d="' + d + '" stroke="#fff" stroke-width="2.8"/></g>' +
-    '<path d="M0 ' + (HY - HR) + ' A' + HR + ' ' + HR + ' 0 1 1 ' + (-HR) + ' ' + HY + ' Q' + (-HR) + ' ' + (HY - HR * 0.7).toFixed(2) + ' ' + (-HR * 0.62).toFixed(2) + ' ' + (HY - HR * 1.2).toFixed(2) +
-      ' Q' + (-HR * 0.3).toFixed(2) + ' ' + (HY - HR * 1.08).toFixed(2) + ' 0 ' + (HY - HR) + 'Z" fill="#fff"/>' +
-    eyes + '</svg>';
+  if (dead) {
+    return '<svg class="nx-pulp-svg nx-pulp-svg-dead" viewBox="-12 -12 24 24" aria-hidden="true">' +
+      '<path class="nx-pulp-xx" d="M-7 -7 L7 7 M7 -7 L-7 7" stroke="#fff" stroke-width="3.6" stroke-linecap="round" fill="none"/></svg>';
+  }
+  return '<svg class="nx-pulp-svg" viewBox="-12 -12 24 24" aria-hidden="true">' +
+    '<circle cx="0" cy="0" r="9" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="3.4"/>' +
+    '<path d="M0 -9 A9 9 0 0 1 9 0" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg>';
 }
+
 
 function _observe(el) {
   if (typeof IntersectionObserver === 'undefined') { el.classList.add('nx-pulp-on'); return; }
