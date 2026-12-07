@@ -130,8 +130,9 @@ class AccountMoveTest {
         assertTrue(open.walk().none { it.isFile }, "cache/nexo_open sin copias descifradas")
         assertTrue(File(cache, "de_otra_cosa.tmp").exists(), "el resto de la caché no se toca")
         assertTrue(n >= 12, "cuenta lo borrado ($n)")
-        assertEquals(listOf("nexo_seen_msgs", "nexo_prefs", "nexo_ble_prefs", "nexo_fcm"), AccountMove.WIPE_PREFS)
-        assertFalse(AccountMove.WIPE_PREFS.contains("nexo_at_rest"), "la clave del cifrado en reposo del teléfono se queda")
+        assertEquals(listOf("nexo_seen_msgs", "nexo_prefs", "nexo_ble_prefs", "nexo_fcm", "nexo_at_rest"), AccountMove.WIPE_PREFS)
+        // Seguridad 07-12: la clave del cifrado en reposo también se va con la cuenta (y su alias del Keystore: PluginMove)
+        assertTrue(AccountMove.WIPE_PREFS.contains("nexo_at_rest"), "la clave del cifrado en reposo se borra con la cuenta")
     }
 
     @Test fun nombresRaros() {
