@@ -3,6 +3,8 @@
 //      más tarde de lo previsto, no se manda (el diagnóstico de ahora ya no cubre ese rato). Contraprueba: a tiempo, sí se manda.
 //  C2  «ble→net→lan · ventana 45 s»: el contacto dijo 3232 al empezar y 3239 al final (se ACTUALIZÓ: su app se cerró y volvió). No se
 //      manda («contacto_actualizado»). Contrapruebas: otro contacto con la misma build sin cambio, sí; un cambio de build de hace mucho, sí.
+//  C3  (Motorola 3239 13:03, «net→ninguno · ventana 45 s»): el contacto dejó de estar en línea por su aviso «me voy» (puso su app
+//      detrás; su nativo sigue escuchando): ni eso ni su vuelta al abrirla mandan diagnóstico. Contraprueba: dejar de oírlo sin «me voy», sí.
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -56,7 +58,29 @@ const { importSrc } = require('./srcmod');
     r.C1_congelado = caso(5362000).length;
     r.C1_a_tiempo = caso(45000).length;
     const c1 = r.C1_congelado === 0 && r.C1_a_tiempo === 1 && logs.some((l) => /pasó con la app detrás/.test(l));
-    r.resultado = c1 && c2 ? 'OK' : 'FALLA';
+    // C3
+    const caso3 = (meVoy) => {
+      const informes = [];
+      global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
+      const pr = { lastRx: realNow() - 5000 };
+      const ble = { net: { peers: new Map([['nx1n36c283', pr]]), canReach: () => true, _backAt: 0, _ownNetAt: 0 } };
+      const q = Object.create(CalidadLive.prototype);
+      q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map();
+      let camino = 'net'; const cbs = [];
+      q.caminoAhora = () => camino;
+      const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
+      q._vigilarCamino(realNow());
+      if (meVoy) { pr.presT = realNow(); pr.presV = false; }
+      camino = 'ninguno'; q._vigilarCamino(realNow());
+      camino = 'net'; pr.presV = true; pr.lastRx = realNow(); q._vigilarCamino(realNow());
+      global.setTimeout = st;
+      cbs.forEach((f) => f());
+      return informes.length;
+    };
+    r.C3_me_voy = caso3(true);
+    r.C3_sin_me_voy = caso3(false);
+    const c3 = r.C3_me_voy === 0 && r.C3_sin_me_voy === 1;
+    r.resultado = c1 && c2 && c3 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));

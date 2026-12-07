@@ -586,6 +586,13 @@ CalidadLive.prototype._vigilarCamino = function(now) {
         console.log('[CAMINO] ' + nx + ' net→ninguno: con la app detrás no se le oye (no es un cambio de camino suyo)'); // i18n-ok: registro
         v.c = c; v.vuelta = now; v.desde = now; return;
       }
+      // 07-12 (diag. automático Motorola 3239 13:03, Maurizio «net→ninguno»): dejó de estar en línea 5 s después de oírlo, por su aviso
+      // «me voy» (puso su app detrás). No es un cambio de camino: su parte nativa sigue escuchando en los relés y lo que se le manda le
+      // llega igual. La red lo sigue dando por ido (no se cambia nada del envío); solo el diagnóstico no lo cuenta, ni su vuelta al abrirla
+      if (pr && pr.presT && !pr.presV && pr.presT >= (pr.lastRx || 0)) {
+        console.log('[CAMINO] ' + nx + ' net→ninguno: puso su app detrás (aviso «me voy»; su parte nativa sigue escuchando): no es un cambio de camino'); // i18n-ok: registro
+        v.c = c; v.ido = now; v.desde = now; return;
+      }
       if (back && now - back < 60000 && pr && (pr.lastRx || 0) < back) {
         console.log('[CAMINO] ' + nx + ' net→ninguno: ya no se le oía antes de volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
         v.c = c; v.vuelta = now; v.desde = now; return;
@@ -598,6 +605,12 @@ CalidadLive.prototype._vigilarCamino = function(now) {
       console.log('[CAMINO] ' + nx + ' ninguno→' + c + ': volvió al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
       v.c = c; v.vuelta = 0; v.desde = now; return;
     }
+    // 07-12: volvió tras su «me voy» (abrió su app otra vez): tampoco es un cambio de camino
+    if (v.ido && !v.seq && v.c === 'ninguno' && c !== 'ninguno') {
+      console.log('[CAMINO] ' + nx + ' ninguno→' + c + ': volvió a abrir su app tras su aviso «me voy» (no es un cambio de camino)'); // i18n-ok: registro
+      v.c = c; v.ido = 0; v.desde = now; return;
+    }
+    if (c !== 'ninguno') v.ido = 0;
     // 03-12 (diag. automático S24 3211 10:52, Zhelowsky «ninguno→net»): ya estaba en «ninguno» ANTES de volver a la app (con la app
     // detrás no se le oía) y aparece al reabrirse los relés tras volver: tampoco es un cambio de ahora, es la app poniéndose al día.
     var bk = (ble.net && ble.net._backAt) || 0;
