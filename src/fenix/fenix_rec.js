@@ -378,7 +378,7 @@ export var fenixRecMixin = {
     // 06-12: NEXO ID y llaves con el mismo código que la copia del teléfono (cuenta_datos.js; el NEXO ID en MAYÚSCULAS, como lo lee
     // ble_helpers). Antes el NEXO ID iba al archivo antes de onRestore; el orden no importa: nada lo lee hasta reiniciar.
     await cuentaEscribirLlaves(acc, _save, { sinLlaves: keepNew || acc.feOnly });
-    var contacts = cuentaContactosRecuperados(acc, now);
+    var contacts = cuentaContactosRecuperados(acc, now, { sinLlaves: keepNew || acc.feOnly });
     if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy('cuenta recuperada con Fénix (lista de la copia)');
     if (typeof window.vaultSaveContacts === 'function') window.vaultSaveContacts(contacts);
     var nodes = {};

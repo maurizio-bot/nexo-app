@@ -47,15 +47,17 @@ export async function ridToken(keyHex, epoch) {
 // (cuadrado de Diffie-Hellman: sin mi privada no se puede), y se le da cifrada (E1, ble_keys `_sendKx`) solo a mis contactos aceptados.
 // Al borrar un contacto, g sube: llave nueva que el borrado no tiene (los demás la reciben en su siguiente kx).
 // Lo que se guarda (sal, g, desde cuándo) no es secreto: sin mi privada no sirve.
-var R2_STORE = 'nexo_rid2';
+var R2_STORE = 'nexo_rid2', RID2_SALT = '6e65786f72696432'; // «nexorid2»
 export var RID2_TRANSITION_MS = 14 * 86400000; // ventana: un contacto que aún no dijo qué build tiene cuenta como build vieja
 export var RID2_OLD_MS = 30 * 86400000;        // un contacto visto con build vieja hace menos de esto obliga a seguir con v1
 export function ridMyState(now) {
   var st = null;
   try { st = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(R2_STORE)) || 'null'); } catch (e) { st = null; }
   if (!st || typeof st.s !== 'string' || !/^[0-9a-f]{16,64}$/.test(st.s) || !(st.g >= 0)) {
-    var a = new Uint8Array(16); crypto.getRandomValues(a);
-    st = { s: _hex(a), g: 0, t0: now || Date.now() };
+    // Sal FIJA (revisión previa 07-12, fenix3 F4): el secreto ya es el DH propio (sin mi privada no se calcula); una sal al azar no añadía
+    // nada y, al recuperar la cuenta o pasarla a otro teléfono (que no copia este almacenamiento), daba OTRA llave v2 que mis contactos
+    // no conocían: nadie me reconocía por Bluetooth. Con la misma identidad, la misma llave (solo g la cambia al borrar un contacto)
+    st = { s: RID2_SALT, g: 0, t0: now || Date.now() };
     try { localStorage.setItem(R2_STORE, JSON.stringify(st)); } catch (e) {}
   }
   return st;
