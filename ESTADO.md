@@ -34,6 +34,10 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   **Pendiente del dueño:** enlace de invitación (punto 6 del privado), paso GitHub→tienda, ✓✓ de grupo. **Queda en C1:** `wd.eligible`
   y `big_file.route` fuera de `elegir()`; E4 (llamada). **Riesgo anotado:** aviso falso de grupo con la app cerrada (el nativo no
   tiene la llave): a la auditoría. **Siguiente: C** (auditoría de caminos F0–F5, multitud EDC, caminos nuevos) y luego seguridad.
+  **03:35 México:** la 1.ª revisión previa NO falló por una prueba: la cortó un reinicio del contenedor (72 ✓, ninguna ✗); se corre de
+  nuevo (`scratchpad/prepush2.log`). CI 3237 (706dec7) en curso. **C en marcha con 3 ayudantes en ramas locales de ESTE contenedor**
+  (`worktree-agent-a8a9e31011e8896e3` caminos F0–F5 + `wd.eligible`/`big_file.route` a `elegir()`; `…a20f98ff696021ca5` multitud EDC
+  + E4; `…abf703955106fba81` Wi-Fi Aware/LocalOnlyHotspot/BT clásico): si esta sesión se cierra antes de integrarlos, se pierden.
 - **07-12 ~01:30 México — CIERRE de la sesión «Nueva sesión» (rama `ccr-02e4cf5d-cfdsea`, en GitHub, NO en NEXOCHAT).** Encima del
   paso (1): **estado de envío decidido por el dueño** (b95237e): palomitas ✓/✓✓, círculo girando mientras se manda, ✕ si no se pudo (el
   pulpito se descartó; reintento automático y «Intentar ya» al tocar siguen). **Prepush entero AÚN NO corrido sobre b95237e** (se paró
