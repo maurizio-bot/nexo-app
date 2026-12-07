@@ -32,40 +32,91 @@ function _b64ToBytes(b64) {
 
 export function e2eAvailable() { return !!_subtle(); }
 
-// Carga o crea la identidad. Idempotente.
+// A1 (análisis 07-12, pérdida de datos): ANTES cualquier error al leer la identidad (el plugin rechaza porque la clave del Keystore aún
+// no está lista o hay un error de E/S, JSON roto, importKey) creaba un par NUEVO y lo guardaba ENCIMA, sin copia: todos los contactos
+// tienen la pública vieja → todos los chats rotos (y el protocolo 2 se rehacía detrás). AHORA el par nuevo SOLO si el archivo NO existe;
+// si existe y no se puede leer, se usa su copia (IDENTITY_BAK, la última que se leyó bien); si tampoco, el cifrado queda EN PAUSA (sin
+// identidad: lo que se mande espera, nada sale en claro), se avisa al diagnóstico y se reintenta. Nunca se escribe encima.
+var IDENTITY_BAK = 'nexo_e2e_identity.bak.json';
+var RETRY_MS = [2000, 5000, 10000, 30000, 60000];
+var _pause = null;    // { since, at, tries, err } mientras la identidad existe pero no se puede leer
+var _retryT = null;
+
+// { st: 'ok', id, content } | { st: 'none' } (no existe) | { st: 'fail', err } (existe y no se pudo leer o no sirve)
+async function _readIdentity(pl, subtle, file) {
+  var r;
+  try { r = await pl.loadFromFile({ filename: file }); } catch (e) { return { st: 'fail', err: (e && e.message) || String(e) }; }
+  if (!r || !r.exists) return { st: 'none' };
+  try {
+    var data = JSON.parse(r.content);
+    if (!(data && data.priv && data.pub)) throw new Error('sin clave privada o pública');
+    var priv = await subtle.importKey('jwk', data.priv, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
+    return { st: 'ok', content: r.content, id: { priv: priv, pubB64: data.pub, sig: await _sigKey(data.priv) } };
+  } catch (e) { return { st: 'fail', err: (e && e.message) || String(e) }; }
+}
+function _paused(err) {
+  var first = !_pause, now = Date.now();
+  _pause = _pause || { since: now, tries: 0 };
+  _pause.at = now; _pause.tries++; _pause.err = err;
+  console.warn('[E2E] Identidad en pausa (existe y no se pudo leer: ' + err + '); intento ' + _pause.tries + ', no se crea otra'); // i18n-ok: registro
+  if (first) { try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'e2e_pausa', info: 'identidad: ' + err } })); } catch (e) {} }
+  if (_retryT) clearTimeout(_retryT);
+  _retryT = setTimeout(function() { _retryT = null; if (!_identity && !_initPromise) _attempt(); }, RETRY_MS[Math.min(_pause.tries - 1, RETRY_MS.length - 1)]);
+  return null;
+}
+// ¿Cifrado en pausa? (la identidad existe pero aún no se pudo leer) → { since, tries, err } o null
+export function e2eIdentityPaused() { return _pause && !_identity ? Object.assign({}, _pause) : null; }
+
+// Carga o crea la identidad. Idempotente; en pausa, cada llamada (como mucho una cada 2 s) vuelve a intentar leerla.
 export function initE2E() {
   if (_initPromise) return _initPromise;
-  _initPromise = (async function() {
+  if (_pause && !_identity && Date.now() - _pause.at < RETRY_MS[0]) return Promise.resolve(null);
+  return _attempt();
+}
+function _attempt() {
+  var p = _initPromise = (async function() {
     var subtle = _subtle();
     if (!subtle) { console.warn('[E2E] WebCrypto no disponible: sin cifrado'); return null; }
     var pl = _plugin();
-    try {
-      if (pl && typeof pl.loadFromFile === 'function') {
-        var r = await pl.loadFromFile({ filename: IDENTITY_FILE });
-        if (r && r.exists && r.content) {
-          var data = JSON.parse(r.content);
-          if (data && data.priv && data.pub) {
-            var priv = await subtle.importKey('jwk', data.priv, { name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
-            _identity = { priv: priv, pubB64: data.pub, sig: await _sigKey(data.priv) };
-            console.log('[E2E] Identidad cargada, huella ' + (await e2eFingerprint(data.pub)));
-            return _identity;
-          }
-        }
+    var canRead = pl && typeof pl.loadFromFile === 'function', canSave = pl && typeof pl.saveToFile === 'function';
+    var a = canRead ? await _readIdentity(pl, subtle, IDENTITY_FILE) : { st: 'none' };
+    var use = a.st === 'ok' ? a : null;
+    if (!use && canRead) {
+      var b = await _readIdentity(pl, subtle, IDENTITY_BAK);
+      if (b.st === 'ok') {
+        use = b;
+        console.warn('[E2E] Identidad leída de su copia (' + (a.st === 'none' ? 'faltaba el archivo' : a.err) + ')'); // i18n-ok: registro
+        // Solo se repone el archivo si NO existe; uno que existe y no se lee se deja como está
+        if (a.st === 'none' && canSave) { try { await pl.saveToFile({ filename: IDENTITY_FILE, content: b.content }); } catch (e) {} }
+      } else if (a.st === 'fail' || b.st === 'fail') return _paused(a.st === 'fail' ? a.err : 'falta el archivo y su copia no se pudo leer: ' + b.err); // i18n-ok: registro
+    }
+    if (use) {
+      _identity = use.id; _pause = null;
+      if (_retryT) { clearTimeout(_retryT); _retryT = null; }
+      // La copia sigue a la última identidad que se leyó bien (también tras una recuperación con Fénix)
+      if (use === a && canSave) {
+        try { var bk = await pl.loadFromFile({ filename: IDENTITY_BAK }); if (!(bk && bk.exists && bk.content === a.content)) await pl.saveToFile({ filename: IDENTITY_BAK, content: a.content }); } catch (e) {}
       }
-    } catch (e) { console.warn('[E2E] No se pudo cargar la identidad:', e && e.message); }
+      console.log('[E2E] Identidad cargada, huella ' + (await e2eFingerprint(_identity.pubB64)));
+      return _identity;
+    }
+    // No existe (ni su copia): primera vez en este teléfono
     var kp = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
     var pubRaw = new Uint8Array(await subtle.exportKey('raw', kp.publicKey));
     var privJwk = await subtle.exportKey('jwk', kp.privateKey);
     var pubB64 = _bytesToB64(pubRaw);
     _identity = { priv: kp.privateKey, pubB64: pubB64, sig: await _sigKey(privJwk) };
-    if (pl && typeof pl.saveToFile === 'function') {
-      try { await pl.saveToFile({ filename: IDENTITY_FILE, content: JSON.stringify({ v: 1, priv: privJwk, pub: pubB64, createdAt: Date.now() }) }); }
+    if (canSave) {
+      var content = JSON.stringify({ v: 1, priv: privJwk, pub: pubB64, createdAt: Date.now() });
+      try { await pl.saveToFile({ filename: IDENTITY_FILE, content: content }); await pl.saveToFile({ filename: IDENTITY_BAK, content: content }); }
       catch (e) { console.warn('[E2E] No se pudo guardar la identidad:', e && e.message); }
     }
     console.log('[E2E] Identidad nueva, huella ' + (await e2eFingerprint(pubB64)));
     return _identity;
   })();
-  return _initPromise;
+  // En pausa: la próxima llamada vuelve a intentar (no se queda con el «sin identidad» para siempre)
+  p.then(function(id) { if (!id && _pause && _initPromise === p) _initPromise = null; }, function() { if (_initPromise === p) _initPromise = null; });
+  return p;
 }
 
 // 22-11 (grupos, G2): la MISMA clave de identidad, importada para FIRMAR (ECDSA P-256 + SHA-256) los cambios del estado de un grupo:

@@ -225,28 +225,57 @@ async function _signSpk(id, spkPub) {
 }
 
 
+// A1 (análisis 07-12, pérdida de datos): ANTES, si fallaba la lectura de este estado (el plugin rechaza: Keystore aún no listo, error de
+// E/S) o la identidad no era la de siempre (la que e2e_crypto pisaba), se rehacía TODO (clave de firma, claves previas, sesiones) y se
+// guardaba encima. AHORA: lectura que falla o sin identidad = protocolo 2 EN PAUSA (nada se escribe; lo que se mande espera) y se
+// reintenta en la próxima llamada; solo un estado que ya no sirve (no es JSON, de otra identidad) se rehace, y antes se copia a STORE_BAK.
+var STORE_BAK = 'nexo_ratchet.bak.json';
+var _rPause = null; // { since, at, tries, err }
+function _rPaused(err, quiet) {
+  var first = !_rPause, now = Date.now();
+  _rPause = _rPause || { since: now, tries: 0 };
+  _rPause.at = now; _rPause.tries++; _rPause.err = err;
+  _store = null;
+  console.warn('[E2E] Protocolo 2 en pausa (' + err + '): su estado no se toca; se reintenta'); // i18n-ok: registro
+  if (first && !quiet) { try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'e2e_pausa', info: 'protocolo 2: ' + err } })); } catch (e) {} }
+  return null;
+}
 export function ratchetInit() {
   if (_initP) return _initP;
-  _initP = (async function() {
+  if (_rPause && Date.now() - _rPause.at < 2000) return Promise.resolve(null);
+  var initP = _initP = (async function() {
     if (!_subtle()) return null;
     await initE2E();
-    var pl = _plugin();
-    try {
-      if (pl && typeof pl.loadFromFile === 'function') {
-        var r = await pl.loadFromFile({ filename: STORE_FILE });
-        if (r && r.exists && r.content) _store = JSON.parse(r.content);
-        try { var rh = await pl.loadFromFile({ filename: HW_FILE }); _hwLoaded = rh && rh.exists && rh.content ? JSON.parse(rh.content) : null; } catch (eh) { _hwLoaded = null; } // 3069
-        var rq = _store ? await pl.loadFromFile({ filename: PQ_FILE }) : null;
-        var pqs = (rq && rq.exists && rq.content) ? JSON.parse(rq.content) : {};
-        Object.keys(pqs).forEach(function(nx) {
-          var p = _store.peers && _store.peers[nx];
-          if (p && p.spkId === pqs[nx].spkId) { p.pq = pqs[nx].pq; p.pqSig = pqs[nx].pqSig; }
-        });
+    var ik = e2eMyPublicKey();
+    if (!ik) return _rPaused('sin identidad', true); // e2e_crypto ya avisó
+    var pl = _plugin(), raw = null;
+    if (pl && typeof pl.loadFromFile === 'function') {
+      var r;
+      try { r = await pl.loadFromFile({ filename: STORE_FILE }); } catch (e) { return _rPaused((e && e.message) || String(e)); }
+      if (r && r.exists) {
+        raw = String(r.content || '');
+        try { _store = JSON.parse(raw); } catch (e) { _store = null; console.warn('[E2E] El estado del protocolo 2 no es JSON: se rehace (copia en ' + STORE_BAK + ')'); } // i18n-ok: registro
       }
-    } catch (e) { console.warn('[E2E] No se pudo cargar el estado del protocolo 2:', e && e.message); }
-    if (_store && _store.v === 1 && _store.ik === e2eMyPublicKey()) await _selfRollback(); // 3069
-    if (!_store || _store.v !== 1 || _store.ik !== e2eMyPublicKey()) {
-      // Primera vez (o identidad nueva tras reinstalar): todo nuevo
+      if (_store) {
+        try { var rh = await pl.loadFromFile({ filename: HW_FILE }); _hwLoaded = rh && rh.exists && rh.content ? JSON.parse(rh.content) : null; } catch (eh) { _hwLoaded = null; } // 3069
+        var rq;
+        // Las claves ML-KEM de los contactos: si no se pueden LEER, tampoco se sigue (el próximo guardado las pisaría con las de memoria)
+        try { rq = await pl.loadFromFile({ filename: PQ_FILE }); } catch (e) { return _rPaused('claves ML-KEM: ' + ((e && e.message) || e)); }
+        try {
+          var pqs = (rq && rq.exists && rq.content) ? JSON.parse(rq.content) : {};
+          Object.keys(pqs).forEach(function(nx) {
+            var p = _store.peers && _store.peers[nx];
+            if (p && p.spkId === pqs[nx].spkId) { p.pq = pqs[nx].pq; p.pqSig = pqs[nx].pqSig; }
+          });
+        } catch (e) { console.warn('[E2E] Claves ML-KEM de los contactos ilegibles (llegan otra vez con su paquete):', e && e.message); } // i18n-ok: registro
+      }
+    }
+    if (_store && _store.v === 1 && _store.ik === ik) await _selfRollback(); // 3069
+    if (!_store || _store.v !== 1 || _store.ik !== ik) {
+      // Primera vez, o un estado que ya no sirve (dañado, o de otra identidad tras recuperar la cuenta): todo nuevo, con copia del de antes
+      if (raw !== null) {
+        try { await pl.saveToFile({ filename: STORE_BAK, content: raw }); } catch (e) { return _rPaused('no se pudo copiar el estado anterior: ' + ((e && e.message) || e)); }
+      }
       var skp = await _subtle().generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
       _store = {
         v: 1, ik: e2eMyPublicKey(),
@@ -279,9 +308,12 @@ export function ratchetInit() {
     // Paquetes de contactos guardados SIN certificado (de antes de este cambio): no se usan para empezar sesiones nuevas (las vivas
     // siguen). Su paquete bueno, ya certificado, llega en el próximo intercambio de claves.
     if (_store && _store.peers) Object.keys(_store.peers).forEach(function(nx) { if (!_store.peers[nx].c) delete _store.peers[nx]; });
+    _rPause = null;
     return _store;
   })();
-  return _initP;
+  // En pausa: la próxima llamada lo vuelve a intentar
+  initP.then(function(st) { if (!st && _rPause && _initP === initP) _initP = null; }, function() { if (_initP === initP) _initP = null; });
+  return initP;
 }
 
 var IKSK_TAG = 'NEXO-IKSK-v1|';
@@ -548,7 +580,7 @@ export function ratchetDecrypt(nexoId, packed, outerAd) {
   return _serial(async function() {
     await ratchetInit();
     var nx = _nid(nexoId);
-    if (!_store) throw _err('Protocolo 2 no disponible', 'BAD');
+    if (!_store) throw _err('Protocolo 2 no disponible', _rPause ? 'PAUSA' : 'BAD'); // A1: en pausa no es un «ilegible» (no pide desatasco)
     var p = _parse(packed);
     var list = _sessionsFor(nx).slice();
     if (p.h.ik) {
