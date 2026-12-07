@@ -23,13 +23,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Más seguridad: nadie cerca puede trabar la app ni hacer perder un mensaje.
 - Agregar por enlace pregunta «¿Lo conoces?» y se puede deshacer.
-- Recuperar la cuenta desde Google pide tu PIN o que un contacto confirme.
+- Recuperar la cuenta pide tu PIN o que un contacto confirme.
 - Más difícil seguirte por Bluetooth o Wi-Fi: tu código cambia.
 - Si alguien usa una versión vieja, su chat le avisa.
 - Juegos: puntaje y ranking por ganadas o por puntaje.
 - Con muchos contactos, la lista de chats va fluida.
-- Un archivo grande que esperaba Wi-Fi sale en cuanto hay camino.
-- Un mensaje perdido vuelve al abrir el chat, sin esperar.
+- Archivos grandes y mensajes perdidos llegan sin esperar.
 </es-419>
 <!-- /APK -->
 
