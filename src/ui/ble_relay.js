@@ -34,7 +34,7 @@
  * él de paso y al conectar (kx) se sabe quién es (identify). Quien busca camino hacia un contacto manda en el 'rq' sus
  * códigos de ahora ('dk', válidos 15 min): un puente que no lo conoce lo reconoce al escanear.
  */
-import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, RQ_PER_LINK_MIN, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
+import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, RQ_PER_LINK_MIN, RQ_TOTAL_MIN, RQ_SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
@@ -312,12 +312,26 @@ export class BleRelay {
     return !!na && na === _nid(m.get(_mac(b)));
   }
   // T-J1: ¿cuántos 'rq' de este enlace en el último minuto? false si ya pasó del tope
+  // Seguridad 07-12 (rqvisto.js): las búsquedas van en SU registro de «ya visto» (antes en `seen`: miles de `rq` sacaban de ahí los
+  // mensajes y flujos de paso ya vistos y una copia repetida volvía a pasar por el puente)
+  _rqSeenHas(id) { return !!(this._rqSeen && this._rqSeen.has(id)); }
+  _rqSeenAdd(id) {
+    var m = this._rqSeen || (this._rqSeen = new Map());
+    m.delete(id); m.set(id, Date.now());
+    while (m.size > RQ_SEEN_MAX) m.delete(m.keys().next().value);
+  }
   _rqRateOk(deviceId) {
     var now = Date.now(), k = _mac(deviceId) || String(deviceId || ''), m = this._rqRate || (this._rqRate = new Map());
+    // Seguridad 07-12 (rqvisto.js): además del freno por enlace, uno de TODOS juntos: el Bluetooth de un atacante cambia de dirección y
+    // pasadas 200 se olvidaba el freno de las primeras (antes: 6000 búsquedas en un minuto desde 300 direcciones, todas atendidas)
+    var g = this._rqTot || (this._rqTot = { t: now, n: 0 });
+    if (now - g.t >= 60000) { g.t = now; g.n = 0; }
+    if (g.n >= RQ_TOTAL_MIN) return false;
     var l = (m.get(k) || []).filter(function(t) { return now - t < 60000; });
     if (l.length >= RQ_PER_LINK_MIN) { m.set(k, l); return false; }
     l.push(now); m.set(k, l);
     if (m.size > 200) m.delete(m.keys().next().value);
+    g.n++; this._rqAtendidas = (this._rqAtendidas || 0) + 1;
     return true;
   }
 
@@ -843,7 +857,7 @@ export class BleRelay {
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);
     var disc = { dst: d, ts: now, sent: new Set(), ttl: MAX_HOPS - 1, path: [_pathTag(id, self.me())] };
     self.discoveries.set(id, disc);
-    self._seenAdd('rq:' + id);
+    self._rqSeenAdd(id);
     console.log('[JUMP] Buscando camino hacia ' + d);
     // Ronda 2755: con sus códigos de ahora ('dk') un puente que no lo conoce lo reconoce al escanear
     self._dstTokens(d).then(function(dk) {
@@ -891,9 +905,9 @@ export class BleRelay {
   _handleRq(p, deviceId) {
     var self = this, me = self.me(), now = Date.now();
     var id = String(p.id || ''), d = _nid(p.dst), from = _nid(p.from);
-    if (!id || !_isNx(d) || self.seen.has('rq:' + id)) return;
+    if (!id || !_isNx(d) || self._rqSeenHas(id)) return;
     if (!self._rqRateOk(deviceId)) { if (!self._rqRateSaid || now - self._rqRateSaid > 60000) { self._rqRateSaid = now; console.warn('[JUMP] Demasiadas búsquedas desde un mismo enlace: se ignoran este minuto'); } return; } // T-J1
-    self._seenAdd('rq:' + id);
+    self._rqSeenAdd(id);
     self._touch(deviceId);
     if (from) self.capable.add(from);
     if (d !== me && !self.canRelay()) return; // batería baja: no hago de puente

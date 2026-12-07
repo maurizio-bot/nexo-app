@@ -17,6 +17,8 @@ export var SEEN_TTL_MS = 3600000;
 // y hacer crecer `seen` sin límite. Con estos topes un vecino o un origen solo se estorba a sí mismo.
 export var SEEN_MAX = 5000;                       // ids recordados (el más viejo sale)
 export var RQ_PER_LINK_MIN = 30;                  // búsquedas ('rq') por minuto que se atienden de un mismo enlace (una normal: 1–3)
+export var RQ_TOTAL_MIN = 300;                     // 07-12 (rqvisto.js): búsquedas por minuto de TODOS los enlaces juntos (un atacante cambia de dirección)
+export var RQ_SEEN_MAX = 3000;                     // 07-12: búsquedas recordadas, en su propio registro (no sacan a los mensajes de `seen`)
 export var QUEUE_PER_SOURCE = 50;                 // paquetes de paso en la cola por vecino que los trajo y por origen (de 200)
 export var QUEUE_BYTES_PER_SOURCE = 10000000;     // … y bytes (de 30 MB)
 export var NEARBY_TTL_MS = 120000;       // un NEXO visto al escanear cuenta como cercano 2 min
