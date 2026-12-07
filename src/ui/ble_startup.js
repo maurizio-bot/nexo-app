@@ -233,6 +233,7 @@ export const bleStartup = {
   _notifyPeerReady(deviceId, nexoId) {
     if (!deviceId || !nexoId) return;
     this._lostPeers.delete(_normId(nexoId));
+    try { if (typeof this._p2Upgrade === 'function') this._p2Upgrade(nexoId, deviceId); } catch (eP) {} // SEG-4: ¿sigue en el protocolo 1?
     // (paso 3: la racha de «sin servicio» y la pausa de Bluetooth las lleva el nativo: LinkMemory)
     var ndPeer = _normMac(deviceId);
     if (!this._macToNexoId.get(ndPeer)) this._macToNexoId.set(ndPeer, _normId(nexoId));

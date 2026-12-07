@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "{name}님이 내 링크로 들어왔어요. 아는 사람인가요?",
   pri_deshacer: "실행 취소",
   pri_deshecho: "완료: {name}님이 연락처에서 삭제되었어요.",
+  chat_e2e_proto1: "⚠️ {name}님이 이전 암호화를 쓰는 오래된 Nexbeat를 사용 중입니다. Nexbeat를 업데이트해 달라고 하세요. {fecha}부터는 업데이트할 때까지 서로 메시지를 보낼 수 없습니다.",
+  chat_e2e_proto1_off: "⚠️ {name}님이 오래된 Nexbeat를 사용 중입니다. {fecha}부터 이전 암호화는 더 이상 허용되지 않습니다. 보낸 메시지는 Nexbeat가 업데이트될 때까지 대기합니다.",
 };

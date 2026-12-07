@@ -24,7 +24,7 @@
  * - Comprobada, la conexión es un enlace más para la app (dispositivo "lan:<NEXO ID>"): textos, fotos, vídeos y
  *   archivos van por ella con el mismo protocolo (cifrado, confirmaciones, reenvíos) que por Bluetooth.
  */
-import { e2eSealText, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
+import { e2eSealText, e2eOpenText, e2eOuterAd, e1Retired } from '../vault/e2e_proto.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 
 var TICK_MS = 4000;
@@ -304,6 +304,7 @@ export class LanLink {
     if (o && o.type === 'lv') {
       try {
         var r = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
+        if (r.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
         var t = ack && ack._target(null, nx);
         if (!t) return;
         var id2 = 'lw' + _rand();
@@ -321,6 +322,7 @@ export class LanLink {
     if (o && o.type === 'lw') {
       try {
         var r2 = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
+        if (r2.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
         if (l.nonce && r2.text === l.nonce && l.verified && l.rechecking) { l.rechecking = 0; console.log('[WIFI] Wi-Fi con ' + nx + ' comprobado otra vez tras el desfase de cifrado'); }
         else if (l.nonce && r2.text === l.nonce && !l.verified) {
           l.rechecking = 0;

@@ -374,6 +374,21 @@ export const BLE_KEY_METHODS = {
     }).catch(function() {});
   },
 
+  // SEG-4: un contacto que sigue en el protocolo 1 (p. ej. agregado y hablado solo por internet, sin kx completo) apareció: se le pide su
+  // paquete del 2 (kx completo con rq, por el camino que haya: internet o Bluetooth). Su app nueva contesta con el suyo → protocolo 2.
+  // Como mucho una vez cada 6 h por contacto. Si su app es vieja no contesta con paquete: su chat avisa «actualiza Nexbeat».
+  _p2Upgrade(nexoId, deviceId) {
+    var nx = _normId(nexoId);
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || !c.publicKey || c.pendingKey || c.proto === 2 || !deviceId) return false;
+    var m = this._p2At || (this._p2At = new Map()), now = Date.now();
+    if (now - (m.get(nx) || 0) < 6 * 3600000) return false;
+    m.set(nx, now);
+    console.log('[E2E] ' + nx + ' sigue en el protocolo 1: le pido su paquete del 2'); // i18n-ok: registro
+    this._sendKx(deviceId, true, true);
+    return true;
+  },
+
   _markProto2(nexoId, key) {
     var nx = _normId(nexoId);
     var contacts = _getBLEContacts();

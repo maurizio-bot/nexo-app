@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "Sumali si {name} gamit ang link mo. Kilala mo ba siya?",
   pri_deshacer: "I-undo",
   pri_deshecho: "Tapos na: wala na si {name} sa mga contact mo.",
+  chat_e2e_proto1: "⚠️ Gumagamit si {name} ng lumang bersyon ng Nexbeat na may lumang encryption. Hilingin na i-update ang Nexbeat: simula {fecha}, hindi kayo makakapag-message hangga't hindi niya ito ginagawa.",
+  chat_e2e_proto1_off: "⚠️ Gumagamit si {name} ng lumang bersyon ng Nexbeat. Mula {fecha}, hindi na tinatanggap ang lumang encryption niya: maghihintay ang isinulat mo hanggang i-update niya ang Nexbeat.",
 };

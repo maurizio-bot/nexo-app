@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "{name} さんがあなたのリンクから参加しました。知っている人ですか？",
   pri_deshacer: "元に戻す",
   pri_deshecho: "完了：{name} さんは連絡先から外れました。",
+  chat_e2e_proto1: "⚠️ {name} さんは古い暗号方式の古い Nexbeat を使っています。Nexbeat を更新するよう伝えてください。{fecha} 以降は更新するまでメッセージをやり取りできません。",
+  chat_e2e_proto1_off: "⚠️ {name} さんは古い Nexbeat を使っています。{fecha} 以降、古い暗号方式は受け付けません。送ったメッセージは Nexbeat が更新されるまで待機します。",
 };

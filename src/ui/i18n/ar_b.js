@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "انضم {name} عبر رابطك. هل تعرفه؟",
   pri_deshacer: "تراجع",
   pri_deshecho: "تم: لم يعد {name} في جهات اتصالك.",
+  chat_e2e_proto1: "⚠️ يستخدم {name} إصدارًا قديمًا من Nexbeat بتشفير سابق. اطلب منه تحديث Nexbeat: اعتبارًا من {fecha} لن تتمكنا من المراسلة حتى يحدّثه.",
+  chat_e2e_proto1_off: "⚠️ يستخدم {name} إصدارًا قديمًا من Nexbeat. منذ {fecha} لم يعد تشفيره السابق مقبولًا: ما تكتبه ينتظر حتى يحدّث Nexbeat.",
 };

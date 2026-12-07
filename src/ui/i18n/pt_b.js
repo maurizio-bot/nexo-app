@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "{name} entrou com o seu link. Você conhece?",
   pri_deshacer: "Desfazer",
   pri_deshecho: "Pronto: {name} não está mais nos seus contatos.",
+  chat_e2e_proto1: "⚠️ {name} usa uma versão antiga do Nexbeat com uma criptografia anterior. Peça para atualizar o Nexbeat: a partir de {fecha} vocês não poderão se escrever até que atualize.",
+  chat_e2e_proto1_off: "⚠️ {name} usa uma versão antiga do Nexbeat. Desde {fecha} a criptografia anterior não é mais aceita: o que você escrever espera até que atualize o Nexbeat.",
 };

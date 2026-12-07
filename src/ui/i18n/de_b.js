@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "{name} hat sich über deinen Link hinzugefügt. Kennst du die Person?",
   pri_deshacer: "Rückgängig",
   pri_deshecho: "Erledigt: {name} ist nicht mehr in deinen Kontakten.",
+  chat_e2e_proto1: "⚠️ {name} nutzt eine alte Nexbeat-Version mit älterer Verschlüsselung. Bitte sie, Nexbeat zu aktualisieren: Ab dem {fecha} könnt ihr euch erst wieder schreiben, wenn sie es getan hat.",
+  chat_e2e_proto1_off: "⚠️ {name} nutzt eine alte Nexbeat-Version. Seit dem {fecha} wird die ältere Verschlüsselung nicht mehr akzeptiert: Was du schreibst, wartet, bis Nexbeat aktualisiert ist.",
 };

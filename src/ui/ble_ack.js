@@ -2,7 +2,7 @@ import { _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SI
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
 import { e2eAvailable, e2eAckTag } from '../vault/e2e_crypto.js';
-import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e2eOuterAd } from '../vault/e2e_proto.js';
+import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e2eOuterAd, e1Retired } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js';
 import { ratchetCanEncrypt } from '../vault/e2e_ratchet.js';
 import { ackFiles } from './ble_ack_files.js';
@@ -494,6 +494,7 @@ export class BleAckSystem {
     if (!c || !c.publicKey) return null; // 5A: con una clave pendiente, se cifra con la aceptada
     var nx = _normId(c.nexoId || c.deviceUUID);
     if (c.proto === 2) return ratchetCanEncrypt(nx, c.publicKey) ? { nx: nx, key: c.publicKey, proto: 2 } : null;
+    if (e1Retired()) return null; // SEG-4: protocolo 1 retirado: se pide su paquete del 2 (kx) y, sin él, queda ⏳
     return { nx: nx, key: c.publicKey, proto: 1 };
   }
   _outAd(t, id) { return e2eOuterAd(this.ble && this.ble.localNexoId, t.nx, id); }
@@ -759,6 +760,8 @@ export class BleAckSystem {
       }).catch(function() {});
       return true;
     }
+    // SEG-4: protocolo 1 retirado: la confirmación sin firma de un contacto que sigue en el 1 ya no vale (lo suyo queda ⏳ hasta que actualice)
+    if (c && c.publicKey && e1Retired()) { console.warn('[BleAckSystem] Confirmación sin firma de ' + acker + ' (' + ackMsgId + '): protocolo 1 retirado, ignorada'); return true; } // i18n-ok: registro
     // Auditoría 23-11 (C-N1): una confirmación SIN remitente o de quien no es contacto se aplicaba sin firma: quien viera el id del
     // mensaje en el aire paraba los reintentos y el mensaje se perdía marcado ✓✓. Solo vale para un paquete de control en espera
     // (los que se mandan a quien aún no es contacto); para un mensaje, la confirmación tiene que ser de un contacto.

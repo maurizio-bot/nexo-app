@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "{name} bağlantınla eklendi. Tanıyor musun?",
   pri_deshacer: "Geri al",
   pri_deshecho: "Tamam: {name} artık kişilerinde değil.",
+  chat_e2e_proto1: "⚠️ {name} eski şifrelemeli eski bir Nexbeat sürümü kullanıyor. Nexbeat'i güncellemesini iste: {fecha} tarihinden itibaren güncelleyene kadar yazışamayacaksınız.",
+  chat_e2e_proto1_off: "⚠️ {name} eski bir Nexbeat sürümü kullanıyor. {fecha} tarihinden beri eski şifreleme kabul edilmiyor: yazdıkların Nexbeat güncellenene kadar bekler.",
 };

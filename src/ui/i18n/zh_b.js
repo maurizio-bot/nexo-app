@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "{name} 通过你的链接加入了。你认识吗？",
   pri_deshacer: "撤销",
   pri_deshecho: "完成：{name} 已不在你的联系人中。",
+  chat_e2e_proto1: "⚠️ {name} 使用的是采用旧加密方式的旧版 Nexbeat。请让对方更新 Nexbeat：从 {fecha} 起，在其更新之前你们将无法互发消息。",
+  chat_e2e_proto1_off: "⚠️ {name} 使用的是旧版 Nexbeat。自 {fecha} 起不再接受其旧加密方式：你写的内容会等到对方更新 Nexbeat 后再发送。",
 };

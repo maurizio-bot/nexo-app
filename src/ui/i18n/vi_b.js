@@ -665,4 +665,6 @@ export default {
   pri_unio_enlace: "{name} đã tham gia qua liên kết của bạn. Bạn có quen không?",
   pri_deshacer: "Hoàn tác",
   pri_deshecho: "Xong: {name} không còn trong danh bạ của bạn.",
+  chat_e2e_proto1: "⚠️ {name} đang dùng phiên bản Nexbeat cũ với mã hóa cũ. Hãy nhờ họ cập nhật Nexbeat: từ {fecha} hai bạn sẽ không nhắn tin được cho đến khi họ cập nhật.",
+  chat_e2e_proto1_off: "⚠️ {name} đang dùng phiên bản Nexbeat cũ. Từ {fecha} mã hóa cũ không còn được chấp nhận: tin bạn viết sẽ chờ đến khi họ cập nhật Nexbeat.",
 };
