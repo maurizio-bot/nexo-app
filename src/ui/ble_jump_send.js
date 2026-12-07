@@ -162,7 +162,8 @@ export const BLE_JUMP_METHODS = {
       if (b2) pkt.b2 = b2;
       if (request) pkt.rq = 1;
       var bd = (typeof window !== 'undefined' && window.NEXO_BUILD) || ''; pkt.bd = /^\d{1,6}$/.test(String(bd)) ? String(bd) : 'dev'; // 3020
-      return self._sealObj(nx, pkt).then(function(o) { self.relay.sendRouted(o); });
+      // Seguridad 07-12: firmado como el kx directo (ble_keys._kxSign)
+      return (typeof self._kxSign === 'function' ? self._kxSign(pkt) : Promise.resolve(pkt)).then(function() { return self._sealObj(nx, pkt); }).then(function(o) { self.relay.sendRouted(o); });
     }).catch(function() {});
   }
 };

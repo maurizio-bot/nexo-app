@@ -101,10 +101,16 @@ export const BLE_PRIVACY_METHODS = {
     var pkt = self._kxPacketBase();
     if (!pkt) return;
     pkt.nk = 1;
-    var card = JSON.stringify(pkt);
-    if (card === self._kxCardSent) return;
-    self._kxCardSent = card;
-    _safeNativeCall(pl, 'setKxCard', { card: card }).catch(function() { self._kxCardSent = null; });
+    // Seguridad 07-12: la tarjeta lleva la firma (ble_keys._kxSign) ya hecha aquí; se rehace si cambia o cada 5 min (su marca de tiempo)
+    var base = JSON.stringify(pkt), now = Date.now();
+    if (base === self._kxCardBase && now - (self._kxCardAt || 0) < 300000) return;
+    self._kxCardBase = base; self._kxCardAt = now;
+    var signP = typeof self._kxSign === 'function' ? self._kxSign(pkt) : Promise.resolve(pkt);
+    signP.then(function() {
+      var card = JSON.stringify(pkt);
+      self._kxCardSent = card;
+      return _safeNativeCall(pl, 'setKxCard', { card: card });
+    }).catch(function() { self._kxCardSent = null; self._kxCardBase = null; });
   },
 
   // 3012: códigos rotativos de los NEXO cercanos NO-contacto que ya dijeron quiénes son (su kx trae la clave pública, y de ella

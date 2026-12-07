@@ -15,6 +15,11 @@ import { isBlocked, msgWhileBlocked } from './bloqueo.js';
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 
 
+var KX_SKEW_MS = 10 * 60 * 1000; // seguridad 07-12: un kx firmado vale como «reciente» ±10 min
+function _kxSigText(p) { return 'nexo-kx-2|' + _normId(p.from) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn; }
+function _u8b64(u) { var bs = ''; for (var i = 0; i < u.length; i++) bs += String.fromCharCode(u[i]); return btoa(bs); }
+function _b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+
 export const BLE_KEY_METHODS = {
   // 3012: lo común de todo kx (quién soy y qué entiendo), sin el paquete de claves del protocolo 2. Lo usan el kx completo,
   // el «ligero» (preguntar/decir quién es al escanear) y la tarjeta que contesta el nativo con la app dormida (_syncKxCard).
@@ -93,12 +98,81 @@ export const BLE_KEY_METHODS = {
       else if (reply) pkt.rp = 1;
       // Auditoría 23-11 (N-A): «recuperé mi cuenta: sesiones nuevas» (rs) va FIRMADO con mi identidad; sin firma, cualquiera cerca que
       // supiera mi clave pública hacía que mis contactos tiraran sus sesiones conmigo
-      if (pkt.rs) return e2eSign(new TextEncoder().encode('NEXO-RS-v1|' + _normId(pkt.from) + '|' + pkt.rs)).then(function(sg) {
-        if (sg) { var bs = ''; for (var i = 0; i < sg.length; i++) bs += String.fromCharCode(sg[i]); pkt.rsg = btoa(bs); } else delete pkt.rs;
+      // Seguridad 07-12 (punto 1): todo kx va FIRMADO con la identidad (marca de tiempo + nonce): _kxSign
+      var rsP = !pkt.rs ? Promise.resolve() : e2eSign(new TextEncoder().encode('NEXO-RS-v1|' + _normId(pkt.from) + '|' + pkt.rs)).then(function(sg) {
+        if (sg) pkt.rsg = _u8b64(sg); else delete pkt.rs;
+      });
+      return rsP.then(function() { return self._kxSign(pkt); }).then(function() {
         return self._sendMessageNative(deviceId, JSON.stringify(pkt), null);
       });
-      return self._sendMessageNative(deviceId, JSON.stringify(pkt), null);
     }).catch(function() {});
+  },
+
+  // Seguridad 07-12 (punto 1, aprobado por el dueño): el kx va firmado con la clave de identidad (ECDSA P-256, la misma de las firmas de
+  // los grupos) sobre «nexo-kx-2|from|pk|ts|nonce». ts = ahora (se acepta ±10 min), nn = nonce de 12 bytes, ks = la firma. Sin firma, un
+  // teléfono cercano mandaba un kx con el NEXO ID de otro y SU clave: se proponía un «cambio de clave». Ahora proponer un cambio exige un
+  // kx firmado, reciente y no repetido; uno sin firma (build anterior) solo vale como primera clave (TOFU) y deja el contacto «sin firma»
+  // (pkNoSig) hasta que llegue uno firmado. Modifica pkt; resuelve pkt (sin firma si aún no hay identidad).
+  _kxSign(pkt) {
+    if (!pkt || !pkt.from || !pkt.pk) return Promise.resolve(pkt);
+    var nn = new Uint8Array(12);
+    try { crypto.getRandomValues(nn); } catch (e) { return Promise.resolve(pkt); }
+    pkt.ts = Date.now();
+    pkt.nn = _u8b64(nn);
+    return e2eSign(new TextEncoder().encode(_kxSigText(pkt))).then(function(sg) {
+      if (sg) pkt.ks = _u8b64(sg); else { delete pkt.ts; delete pkt.nn; }
+      return pkt;
+    }, function() { delete pkt.ts; delete pkt.nn; return pkt; });
+  },
+
+  // ¿Cómo viene firmado este kx? 'fresh' = firma válida, reciente (±10 min) y su nonce no se había visto (puede proponer un cambio de clave);
+  // 'valid' = firma válida pero vieja o repetida (confirma la clave, no cambia nada); 'none' = sin firma (build anterior); 'bad' = firma falsa.
+  _kxCheck(p) {
+    var self = this;
+    if (!p || p.ks == null) return Promise.resolve('none');
+    if (typeof p.ks !== 'string' || p.ks.length > 200 || typeof p.nn !== 'string' || p.nn.length > 40 || !(Number(p.ts) > 0) || typeof p.pk !== 'string' || typeof crypto === 'undefined' || !crypto.subtle) return Promise.resolve('bad');
+    var sg, pkb;
+    try { sg = _b64u8(p.ks); pkb = _b64u8(p.pk); } catch (e) { return Promise.resolve('bad'); }
+    return crypto.subtle.importKey('raw', pkb, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']).then(function(k) {
+      return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sg, new TextEncoder().encode(_kxSigText(p)));
+    }).then(function(ok) {
+      if (!ok) return 'bad';
+      var now = Date.now(), ts = Number(p.ts);
+      if (Math.abs(now - ts) > KX_SKEW_MS) return 'valid';
+      self._kxNonces = self._kxNonces || new Map();
+      var nk = _normId(p.from) + '|' + p.nn;
+      if (self._kxNonces.has(nk)) return 'valid';
+      self._kxNonces.set(nk, now);
+      if (self._kxNonces.size > 500) { var cut = now - 2 * KX_SKEW_MS; self._kxNonces.forEach(function(t, k2) { if (t < cut) self._kxNonces.delete(k2); }); }
+      return 'fresh';
+    }).catch(function() { return 'bad'; });
+  },
+
+  // La clave que trae un kx (directo o, con viaRelay, pedido por otro teléfono): comprueba su firma y decide. Resuelve el estado de la firma.
+  _kxKeyStep(p, viaRelay) {
+    var self = this;
+    if (!p || !p.from || !p.pk) return Promise.resolve('none');
+    var nx = _normId(p.from);
+    return self._kxCheck(p).then(function(st) {
+      if (st === 'bad') { console.warn('[E2E] kx de ' + nx + ' con firma NO válida: ignorado'); return st; }
+      var known = self._contactKey(nx);
+      if (!known) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none'); return st; }
+      if (viaRelay) { if (known === p.pk && st !== 'none') self._kxSigMark(nx, p.pk, true); return st; } // un puente no cambia una clave ya conocida
+      if (known === p.pk) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none'); return st; }
+      if (st === 'fresh') { self._noteSenderKey(nx, p.pk); return st; }
+      console.warn('[E2E] kx de ' + nx + ' con OTRA clave y sin firma reciente: no se propone el cambio (' + st + ')');
+      return st;
+    });
+  },
+
+  // El contacto quedó con la clave de un kx firmado (kxSig = esa clave) o sin firmar (pkNoSig: «sin firma» hasta que llegue uno firmado)
+  _kxSigMark(nexoId, pk, signed) {
+    var nx = _normId(nexoId);
+    var contacts = _getBLEContacts();
+    var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || c.publicKey !== pk) return;
+    if (signed) { if (c.kxSig !== pk || c.pkNoSig) { c.kxSig = pk; delete c.pkNoSig; _saveBLEContacts(contacts); } }
+    else if (c.kxSig !== pk && !c.pkNoSig) { c.pkNoSig = 1; _saveBLEContacts(contacts); }
   },
 
   _contactKey(nexoId) {
