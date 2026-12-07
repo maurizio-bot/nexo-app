@@ -43,13 +43,17 @@ object Secp256k1 {
         val nz = h.multiply(p.z).multiply(q.z).mod(P)
         return J(nx, ny, nz)
     }
-    private fun mul(k: BigInteger): Pair<BigInteger, BigInteger> {
-        var r = INF; var a = G
+    private fun mulJ(k: BigInteger, base: J): J {
+        var r = INF; var a = base
         for (i in 0 until k.bitLength()) { if (k.testBit(i)) r = add(r, a); a = dbl(a) }
+        return r
+    }
+    private fun affine(r: J): Pair<BigInteger, BigInteger> {
         require(r.z.signum() != 0) { "punto en el infinito" }
         val zi = r.z.modInverse(P); val zi2 = zi.multiply(zi).mod(P)
         return Pair(r.x.multiply(zi2).mod(P), r.y.multiply(zi2).multiply(zi).mod(P))
     }
+    private fun mul(k: BigInteger): Pair<BigInteger, BigInteger> = affine(mulJ(k, G))
 
     fun b32(x: BigInteger): ByteArray {
         val b = x.toByteArray()
@@ -80,6 +84,25 @@ object Secp256k1 {
         val e = int(tagged("BIP0340/challenge", b32(rx), b32(px), msg)).mod(N)
         return b32(rx) + b32(k.add(e.multiply(d)).mod(N))
     }
+
+    // SEG-5 (07-12): comprobar una firma BIP-340 (64 bytes) del mensaje de 32 bytes con la clave pública x-only (32 bytes). Para que la
+    // escucha sin la app sepa si un sobre de grupo lo firmó quien tiene la llave de la etiqueta (NetBg.grpSigned).
+    fun verify(sig: ByteArray, msg: ByteArray, pub: ByteArray): Boolean = try {
+        if (sig.size != 64 || msg.size != 32 || pub.size != 32) false else {
+            val px = int(pub)
+            val c = px.modPow(THREE, P).add(BigInteger.valueOf(7)).mod(P)
+            val y0 = c.modPow(P.add(BigInteger.ONE).shiftRight(2), P)
+            if (px >= P || y0.multiply(y0).mod(P) != c) false else {
+                val py = if (y0.testBit(0)) P.subtract(y0) else y0
+                val r = int(sig.copyOfRange(0, 32)); val s = int(sig.copyOfRange(32, 64))
+                if (r >= P || s >= N) false else {
+                    val e = int(tagged("BIP0340/challenge", sig.copyOfRange(0, 32), pub, msg)).mod(N)
+                    val rr = add(mulJ(s, G), mulJ(N.subtract(e).mod(N), J(px, py, BigInteger.ONE)))
+                    if (rr.z.signum() == 0) false else { val (rx, ry) = affine(rr); !ry.testBit(0) && rx == r }
+                }
+            }
+        }
+    } catch (e: Exception) { false }
 
     fun hex(b: ByteArray): String { val sb = StringBuilder(b.size * 2); for (x in b) sb.append(String.format("%02x", x.toInt() and 0xff)); return sb.toString() }
     fun unhex(s: String): ByteArray = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }

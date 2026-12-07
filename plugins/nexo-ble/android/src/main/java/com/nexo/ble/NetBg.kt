@@ -174,6 +174,8 @@ class NetBg(
         // Nombre corto del relé para el registro (como _relayHost de la app)
         fun host(url: String): String = url.replace(Regex("^wss?://"), "").replace(Regex("/.*$"), "")
         private val GID = Regex("^gr[0-9a-z]{8}$")
+        const val GRP_GEN_MS = 120_000L   // SEG-5: aviso genérico de un sobre de grupo sin firma de su etiqueta, como mucho cada 2 min
+        const val GRP_GEN_NAME = "Nexbeat"
         // 3076: id del grupo del mensaje que va dentro del sobre (p = sobre type:'chat' con g), o "" (1-a-1, o no se entiende)
         fun groupOf(p: String): String {
             if (p.isEmpty() || p[0] != '{' || SafeJson.reject(p)) return ""
@@ -264,6 +266,21 @@ class NetBg(
             o.getInt("kind") == NetOutbox.CHUNK_KIND && Regex("^[0-9a-f]{64}$").matches(id) && Regex("^[0-9a-f]{64}$").matches(pub) &&
                 id == expectId && Secp256k1.hex(Secp256k1.sha256(ser.toByteArray(Charsets.UTF_8))) == id
         } catch (e: Exception) { false }
+        // SEG-5 (07-12): ¿el sobre de grupo lo firmó quien tiene la llave de la etiqueta? Desde esta build quien manda firma el evento con
+        // la clave de la etiqueta del día (net_grp.publishGroup: pubkey = p). La etiqueta va en claro en los relés y cualquiera que la vea
+        // puede publicar otro evento con ella; firmarlo con esa clave solo puede quien tiene la llave de remitente (los miembros). Se
+        // comprueba el id (sha256 del evento serializado), que pubkey sea la etiqueta y la firma Schnorr (BIP-340).
+        fun grpSigned(ev: JSONObject, p: String): Boolean = try {
+            val id = ev.getString("id"); val pub = ev.getString("pubkey"); val sig = ev.getString("sig")
+            val tags = ev.getJSONArray("tags")
+            val tl = (0 until tags.length()).map { i -> val t = tags.getJSONArray(i); (0 until t.length()).map { t.getString(it) } }
+            val tagsJson = tl.joinToString(",", "[", "]") { t -> t.joinToString(",", "[", "]") { q(it) } }
+            val ser = "[0," + q(pub) + "," + ev.getLong("created_at") + "," + ev.getInt("kind") + "," + tagsJson + "," + q(ev.getString("content")) + "]"
+            HEX64.matches(id) && pub == p && HEX64.matches(pub) && Regex("^[0-9a-f]{128}$").matches(sig) &&
+                Secp256k1.hex(Secp256k1.sha256(ser.toByteArray(Charsets.UTF_8))) == id &&
+                Secp256k1.verify(Secp256k1.unhex(sig), Secp256k1.unhex(id), Secp256k1.unhex(pub))
+        } catch (e: Exception) { false }
+        private val HEX64 = Regex("^[0-9a-f]{64}$")
         // Evento Nostr firmado (NIP-01); el id es el sha256 de [0,pubkey,created_at,kind,tags,content] como lo escribe JSON.stringify
         fun event(sk: ByteArray, kind: Int, tags: List<List<String>>, content: String, createdAt: Long = System.currentTimeMillis() / 1000): JSONObject {
             val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
@@ -782,6 +799,7 @@ class NetBg(
         var c: Contact? = null
         var toReq = false
         var grp: NetBgGrp.Tag? = null
+        var gp = ""
         for (i in 0 until tgs.length()) {
             val t = tgs.optJSONArray(i) ?: continue
             if (t.optString(0) == "p") {
@@ -789,10 +807,10 @@ class NetBg(
                 c = synchronized(lock) { tags[p] }
                 if (c != null) break
                 if (synchronized(lock) { reqTags.contains(p) }) toReq = true
-                if (grp == null) grp = synchronized(lock) { gtags[p] }
+                if (grp == null) { grp = synchronized(lock) { gtags[p] }; if (grp != null) gp = p }
             }
         }
-        if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it) }; return }
+        if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it, gp) }; return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return
         since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
         // 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea)
@@ -839,12 +857,30 @@ class NetBg(
     }
 
     // 07-12: un sobre de un grupo mío (NetBgGrp): no se abre (el nativo no tiene la llave); queda para la app y avisa en el grupo
-    private fun onGrpEvent(ev: JSONObject, g: NetBgGrp.Tag) {
+    // SEG-5 (07-12, sesión de seguridad): la etiqueta va en claro en los relés y antes bastaba verla para publicar otro evento con ella y
+    // que este teléfono avisara «Ana: mensaje nuevo» en el grupo (aviso falso, con nombre de grupo y de persona, sin ser nada). Ahora el
+    // aviso con grupo y remitente solo sale si el evento lo firmó la clave de la etiqueta (grpSigned: solo la calcula quien tiene la llave
+    // de remitente). Si no (sobre de una build anterior, que firmaba con una clave al azar, o uno falso): aviso GENÉRICO, sin grupo ni
+    // nombre («Nexbeat: mensaje nuevo»; como mucho uno cada GRP_GEN_MS), y el evento queda para la app igual, que lo abre y comprueba la
+    // firma de identidad de dentro (group_sobre.onSobre): un mensaje de verdad nunca se pierde ni se queda sin aviso.
+    // PORQUÉ no se abre aquí: abrirlo pide pasarle al nativo las llaves de remitente de todos mis grupos (hoy solo van las etiquetas
+    // públicas, NetBgGrp) y las claves de identidad de los miembros; la firma de la etiqueta ya dice que viene de quien tiene la llave.
+    private fun onGrpEvent(ev: JSONObject, g: NetBgGrp.Tag, p: String) {
         keepForApp(ev.toString())
-        val name = contacts.firstOrNull { it.nx == g.from }?.name?.takeIf { it.isNotEmpty() } ?: known[g.from]?.takeIf { it.isNotEmpty() } ?: g.from
-        log("Internet en segundo plano: sobre del grupo ${g.gid} de ${g.from} (queda para la app)")
-        onMessage(g.from, name, NetBgGrp.noticeId(ev.optString("id")), false, g.gid, false)
+        val nid = NetBgGrp.noticeId(ev.optString("id"))
+        if (grpSigned(ev, p)) {
+            val name = contacts.firstOrNull { it.nx == g.from }?.name?.takeIf { it.isNotEmpty() } ?: known[g.from]?.takeIf { it.isNotEmpty() } ?: g.from
+            log("Internet en segundo plano: sobre del grupo ${g.gid} de ${g.from} (queda para la app)")
+            onMessage(g.from, name, nid, false, g.gid, false)
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (now - grpGenAt < GRP_GEN_MS) { log("Internet en segundo plano: sobre de grupo sin firma de su etiqueta (queda para la app; aviso genérico ya dado)"); return }
+        grpGenAt = now
+        log("Internet en segundo plano: sobre de grupo sin firma de su etiqueta (build anterior o falso): aviso genérico, queda para la app")
+        onMessage("", GRP_GEN_NAME, nid, false, "", false)
     }
+    @Volatile private var grpGenAt = 0L
 
     // 3190: llegó algo a MI buzón de solicitudes. Se abre como en la app (_onReq) y queda guardado para la app: la solicitud NO se
     // consume aquí, entra en su bandeja al volver (drainForApp). Lo que la app recibió ella misma (a la vista y escuchando su buzón:

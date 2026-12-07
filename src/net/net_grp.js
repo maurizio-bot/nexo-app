@@ -75,7 +75,9 @@ export const netGrp = {
     var self = this, now = Date.now();
     var tag = this._grpTag(gid, _day(0), k);
     if (!tag || typeof b64 !== 'string' || b64.length > MAX_CONTENT) return Promise.resolve({ ev: '', oks: [] });
-    var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', tag.pub], ['expiration', String(Math.floor(now / 1000) + TTL_MSG)]], b64);
+    // SEG-5 (07-12): firmado con la clave de la etiqueta (pubkey = p), no con una al azar: la etiqueta va en claro en los relés y la parte
+    // nativa con la app cerrada (NetBg.grpSigned) solo avisa con grupo y nombre si la firma es de quien tiene la llave de remitente
+    var ev = _event(tag.sk, KIND, [['p', tag.pub], ['expiration', String(Math.floor(now / 1000) + TTL_MSG)]], b64);
     this._marcar(ev, 'grupo');
     if (this.seen) this.seen.set(ev.id, now); // el mío no vuelve a mí (escucho la misma etiqueta)
     var usable = function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.lo && !r.fetchOnly && !self.relayCooling(r, now) && !self._relayFull(r, u, now, false)); };

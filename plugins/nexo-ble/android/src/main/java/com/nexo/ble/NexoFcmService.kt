@@ -123,26 +123,7 @@ class NexoFcmService : FirebaseMessagingService() {
 
     private fun wakeNotice() {
         // MsgNotifier.get crea los canales si no existen (init): reutilizamos el canal de mensajes, no uno nuevo.
-        val mn = MsgNotifier.get(this)
-        val nm = NotificationManagerCompat.from(this)
-        if (!nm.areNotificationsEnabled()) { nlog("Avisos desactivados: despertó sin aviso", "WARN"); return }
         // 2995: acción propia (llega siempre al plugin) + marca «despertar»: la app abre el chat si solo hay uno con mensajes sin leer
-        val launch = MsgNotifier.notifLaunchIntent(this)?.putExtra(MsgNotifier.EXTRA_WAKE_TAP, "1")
-        val pi = if (launch != null) PendingIntent.getActivity(
-            this, WAKE_NOTIF_ID,
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        ) else null
-        val b = NotificationCompat.Builder(this, MsgNotifier.CHANNEL_ID)
-            .setSmallIcon(MsgNotifier.msgIcon(this))
-            .setContentTitle("Nexbeat")
-            .setContentText(NativeLang.t(this, "fcm_maybe"))
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-        if (pi != null) b.setContentIntent(pi)
-        try { nm.notify(WAKE_NOTIF_ID, b.build()) } catch (e: SecurityException) { nlog("Sin permiso de avisos", "WARN") }
-        // Encender la pantalla unos segundos solo si el dueño lo pidió (Perfil → Avisos con la pantalla apagada).
-        try { if (mn.wakeOnMsg()) mn.wakeScreen(5000) } catch (e: Throwable) { }
+        MsgNotifier.get(this).maybeNew()?.let { nlog("$it: despertó sin aviso", "WARN") }
     }
 }

@@ -376,7 +376,15 @@ if (mode === 'grp') {
         const { NetLink } = await realNet();
         const nl = new NetLink({ localNexoId: 'nxaaaaaaaa' });
         const t = nl._grpTag(o.grp.gid, day(0), o.grp.k);
-        const ev = event(schnorr.utils.randomSecretKey(), 1059, [['p', t.pub]], Buffer.from(crypto.getRandomValues(new Uint8Array(60))).toString('base64'), Math.floor(Date.now() / 1000));
+        const b64 = Buffer.from(crypto.getRandomValues(new Uint8Array(60))).toString('base64');
+        let ev;
+        if (o.grp.old) ev = event(schnorr.utils.randomSecretKey(), 1059, [['p', t.pub]], b64, Math.floor(Date.now() / 1000)); // build anterior / falso: clave al azar
+        else { // SEG-5: el evento lo arma la publishGroup REAL (se captura en publishEach)
+          nl.relays = new Map([[url, { open: true, ws: {} }]]); nl.peerReads = () => [url]; nl._repTo = () => false;
+          nl.publishEach = (e) => { ev = e; return Promise.resolve([url]); };
+          await nl.publishGroup(o.grp.gid, b64, ['nxbbbbbbbb'], o.grp.k);
+          if (!ev) throw new Error('publishGroup no armó el evento');
+        }
         await new Promise((resolve) => {
           const ws = new WS(url);
           ws.on('open', () => ws.send(JSON.stringify(['EVENT', ev])));

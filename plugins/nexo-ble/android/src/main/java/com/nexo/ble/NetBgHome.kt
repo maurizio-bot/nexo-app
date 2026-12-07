@@ -178,6 +178,12 @@ object NetBgHome {
     // 3254: how = por dónde llegó (para el registro): «por internet» o «por Bluetooth sin la app» (BleSinApp)
     fun notifyMessage(ctx: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, silent: Boolean,
                       how: String = "por internet", groupName: (String) -> String?) {
+        // SEG-5 (07-12): sin quién ni grupo (sobre de grupo sin firma de su etiqueta, NetBg.onGrpEvent): el aviso que no promete nada
+        if (nx.isEmpty() && group.isEmpty() && !isCall) {
+            if (silent) return
+            log(ctx, "sobre de grupo sin firma de su etiqueta (msgId $msgId): aviso genérico " + (MsgNotifier.get(ctx).maybeNew() ?: "puesto"))
+            return
+        }
         // Bloqueo (dueño 24-11): de un contacto bloqueado, fuera de un grupo, ni aviso ni llamada (la app tampoco lo guarda)
         MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
         if (group.isEmpty() && MutedChats.isBlocked(nx)) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado: sin aviso"); return }
