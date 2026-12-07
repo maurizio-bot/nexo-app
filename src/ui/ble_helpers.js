@@ -1,4 +1,5 @@
 import { baseScan } from './ble_base.js';
+import { storeGuard } from '../vault/carga_segura.js';
 /**
  * NEXO — Funciones auxiliares de la interfaz Bluetooth (sacadas de ble_interface.js en la ronda 2752, sin cambios):
  * NEXO ID, UUID, contactos y fijados en el vault, ids de enlace (lan:/net:), vista previa, estados, llamadas seguras al
@@ -132,46 +133,97 @@ export function _generateNexoId() {
   return 'NX' + secBase36 + uuidPart;
 }
 
+// NEXO ID (07-12, pérdida de datos, mismo patrón que la identidad E2E): ANTES cualquier fallo al LEER su archivo (Keystore aún no listo,
+// E/S) creaba un NEXO ID nuevo y lo GUARDABA encima = la cuenta cambiaba de identidad. AHORA solo se crea si no existen ni el archivo ni
+// su copia (.bak); si no se puede leer queda en pausa (la promesa espera) y se reintenta solo; nunca se escribe encima. Prueba nexoidpisado.js.
+export var BLE_NEXO_ID_BAK = 'nexo_advertising_id.bak.json';
+var NXID_RETRY = [1000, 2000, 5000, 10000, 30000, 60000];
+var _nxP = null, _nxPause = null;
+function _nxPlugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
+function _nxOk(id) { return typeof id === 'string' && id.length === 10 && id.indexOf('NX') === 0; }
+function _nxJson(id) { return JSON.stringify({ nexoId: id, createdAt: Date.now() }); }
+function _nxSave(file, content) { return _safeNativeCall(_nxPlugin(), 'saveToFile', { filename: file, content: content }); }
+// → { st: 'ok', id, content, fixed } | { st: 'none' } | { st: 'fail', err } (no se pudo leer) | { st: 'bad', content } (se leyó y no sirve)
+function _nxRead(file) {
+  return _safeNativeCall(_nxPlugin(), 'loadFromFile', { filename: file }).then(function(r) {
+    if (!r || !r.exists) return { st: 'none' };
+    var txt = String(r.content || ''), id = null;
+    try { var d = JSON.parse(txt); id = d && d.nexoId; } catch (e) {}
+    if (_nxOk(id)) return { st: 'ok', id: id, content: txt };
+    var m = /"nexoId"\s*:\s*"(NX[0-9A-Z]{8})"/.exec(txt); // cortado: el ID aún se lee dentro
+    return m ? { st: 'ok', id: m[1], content: txt, fixed: true } : { st: 'bad', content: txt };
+  }, function(e) { return { st: 'fail', err: (e && e.message) || String(e) }; });
+}
+function _nxPaused(err, retry) {
+  var first = !_nxPause;
+  _nxPause = _nxPause || { since: Date.now(), tries: 0 };
+  _nxPause.tries++; _nxPause.err = err;
+  console.warn('[BLEInterface] NEXO ID en pausa (existe y no se pudo leer: ' + err + '); intento ' + _nxPause.tries + ', no se crea otro'); // i18n-ok: registro
+  if (first) { try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'nexoid_pausa', info: err } })); } catch (e) {} }
+  setTimeout(retry, NXID_RETRY[Math.min(_nxPause.tries - 1, NXID_RETRY.length - 1)]);
+}
+// Lo dañado se guarda aparte antes de rehacer el archivo (si no se puede guardar, lanza y no se rehace)
+function _nxKeepBad(file, content) { return _nxSave(file.replace(/\.json$/, '') + '.roto.' + Date.now() + '.json', content); }
+async function _nxAttempt() {
+  var main = await _nxRead(BLE_NEXO_ID_VAULT_FILE);
+  if (main.st === 'ok') {
+    if (main.fixed) { await _nxKeepBad(BLE_NEXO_ID_VAULT_FILE, main.content); await _nxSave(BLE_NEXO_ID_VAULT_FILE, _nxJson(main.id)); }
+    _nxSave(BLE_NEXO_ID_BAK, _nxJson(main.id)).catch(function() {});
+    return main.id;
+  }
+  var bak = await _nxRead(BLE_NEXO_ID_BAK);
+  if (bak.st === 'ok') {
+    if (main.st === 'bad') await _nxKeepBad(BLE_NEXO_ID_VAULT_FILE, main.content);
+    if (main.st !== 'fail') await _nxSave(BLE_NEXO_ID_VAULT_FILE, _nxJson(bak.id)); // se repone (nunca sobre uno que no se pudo leer)
+    return bak.id;
+  }
+  if (main.st === 'fail' || bak.st === 'fail') throw new Error(main.err || bak.err);
+  // Ni el archivo ni la copia sirven: primera instalación o (los dos dañados, ya guardados aparte) un NEXO ID nuevo
+  if (main.st === 'bad') await _nxKeepBad(BLE_NEXO_ID_VAULT_FILE, main.content);
+  if (bak.st === 'bad') await _nxKeepBad(BLE_NEXO_ID_BAK, bak.content);
+  if (main.st === 'bad' || bak.st === 'bad') { try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'nexoid_nuevo', info: 'archivo y copia dañados' } })); } catch (e) {} }
+  var id = _generateNexoId(), save = function(n) {
+    // si no se puede guardar se usa igual (como antes) y se reintenta guardar ESE mismo (no otro en cada intento)
+    _nxSave(BLE_NEXO_ID_VAULT_FILE, _nxJson(id)).then(function() { _nxSave(BLE_NEXO_ID_BAK, _nxJson(id)).catch(function() {}); },
+      function() { if (n < 6) setTimeout(function() { save(n + 1); }, 5000 * (n + 1)); });
+  };
+  save(0);
+  return id;
+}
+// ¿NEXO ID en pausa (existe y aún no se pudo leer)? → { since, tries, err } o null
+export function nexoIdPaused() { return _nxPause ? Object.assign({}, _nxPause) : null; }
+
 export function _saveNexoIdToVault(nexoId) {
   return new Promise(function(resolve) {
-    var plugin = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null;
+    var plugin = _nxPlugin();
     if (plugin && typeof plugin.saveToFile === 'function') {
-      _safeNativeCall(plugin, 'saveToFile', {
-        filename: BLE_NEXO_ID_VAULT_FILE,
-        content: JSON.stringify({ nexoId: nexoId, createdAt: Date.now() })
-      }).then(function() { resolve(nexoId); }).catch(function() { resolve(nexoId); });
+      _nxSave(BLE_NEXO_ID_VAULT_FILE, _nxJson(nexoId)).then(function() { _nxSave(BLE_NEXO_ID_BAK, _nxJson(nexoId)).catch(function() {}); resolve(nexoId); }).catch(function() { resolve(nexoId); });
     } else { resolve(nexoId); }
   });
 }
 
+// El NEXO ID guardado, o null si no hay (o aún no se pudo leer)
 export function _loadNexoIdFromVault() {
-  return new Promise(function(resolve) {
-    var plugin = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null;
-    if (plugin && typeof plugin.loadFromFile === 'function') {
-      _safeNativeCall(plugin, 'loadFromFile', { filename: BLE_NEXO_ID_VAULT_FILE })
-        .then(function(result) {
-          if (result && result.exists && result.content) {
-            try {
-              var data = JSON.parse(result.content);
-              if (data.nexoId && data.nexoId.length === 10 && data.nexoId.indexOf('NX') === 0) {
-                resolve(data.nexoId); return;
-              }
-            } catch (e) {}
-          }
-          resolve(null);
-        }).catch(function() { resolve(null); });
-    } else { resolve(null); }
-  });
+  var plugin = _nxPlugin();
+  if (!plugin || typeof plugin.loadFromFile !== 'function') return Promise.resolve(null);
+  return _nxRead(BLE_NEXO_ID_VAULT_FILE).then(function(r) { return r.st === 'ok' ? r.id : null; });
 }
 
+// El NEXO ID propio: el guardado; uno nuevo solo si no hay ninguno. En pausa, la promesa espera a poder leerlo.
 export function _getOrCreateNexoId() {
-  return new Promise(function(resolve) {
-    _loadNexoIdFromVault().then(function(existingId) {
-      if (existingId) { resolve(existingId); return; }
-      var newId = _generateNexoId();
-      _saveNexoIdToVault(newId).then(function(id) { resolve(id); });
-    });
+  if (_nxP) return _nxP;
+  var plugin = _nxPlugin();
+  if (!plugin || typeof plugin.loadFromFile !== 'function' || typeof plugin.saveToFile !== 'function') { _nxP = Promise.resolve(_generateNexoId()); return _nxP; }
+  _nxP = new Promise(function(resolve) {
+    var go = function() {
+      _nxAttempt().then(function(id) {
+        if (_nxPause) console.log('[BLEInterface] NEXO ID leído tras ' + _nxPause.tries + ' intento(s)');
+        _nxPause = null; resolve(id);
+      }, function(e) { _nxPaused((e && e.message) || String(e), go); });
+    };
+    go();
   });
+  return _nxP;
 }
 
 // Texto corto del último mensaje para la lista de contactos
@@ -494,30 +546,31 @@ export function _togglePinnedContact(deviceUUID) {
   var idx = pinned.indexOf(uuid);
   if (idx >= 0) pinned.splice(idx, 1); else pinned.push(uuid);
   _blePinnedCache = pinned;
+  _savePinned();
+  return idx < 0;
+}
+// 07-12 (pérdida de datos): sin poder leer los fijados guardados no se escribe encima (se guarda al leerlos; carga_segura.js)
+var _pinGuard = null;
+function _pinG() { return _pinGuard || (_pinGuard = storeGuard(BLE_PINNED_VAULT_FILE, _savePinned)); }
+function _savePinned() {
+  var pinned = _blePinnedCache || [];
   var plugin = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null;
-  if (plugin && typeof plugin.saveToFile === 'function') {
+  if (plugin && typeof plugin.saveToFile === 'function' && !_pinG().hold()) {
     _safeNativeCall(plugin, 'saveToFile', {
       filename: BLE_PINNED_VAULT_FILE,
       content: JSON.stringify({ pinned: pinned, savedAt: Date.now() })
     }).catch(function() {});
   }
-  return idx < 0;
 }
 
 export function _loadPinnedFromVault() {
   return new Promise(function(resolve) {
     var plugin = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null;
     if (plugin && typeof plugin.loadFromFile === 'function') {
-      _safeNativeCall(plugin, 'loadFromFile', { filename: BLE_PINNED_VAULT_FILE })
-        .then(function(result) {
-          if (result && result.exists && result.content) {
-            try {
-              var data = JSON.parse(result.content);
-              if (data.pinned && Array.isArray(data.pinned)) { _blePinnedCache = data.pinned; }
-            } catch (e) {}
-          }
-          resolve();
-        }).catch(function() { resolve(); });
+      _pinG().load(plugin, function(data) {
+        // lo fijado en memoria antes de poder leerlos se une a lo guardado
+        if (data && Array.isArray(data.pinned)) { var mem = _blePinnedCache || []; _blePinnedCache = data.pinned.concat(mem.filter(function(x) { return data.pinned.indexOf(x) < 0; })); }
+      }).then(function() { resolve(); });
     } else { resolve(); }
   });
 }

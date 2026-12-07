@@ -22,6 +22,8 @@ import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por men
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
+var STORE_BAK = 'nexo_groups.bak.json';      // 07-12: copia de la última lista que se leyó bien
+var LOAD_RETRY_MS = [1000, 2000, 5000, 10000, 30000, 60000];
 var GID_RE = /^gr[0-9a-z]{8}$/;
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var MAX_MEMBERS = 32;
@@ -33,6 +35,20 @@ var SWEEP_EVERY_MS = 10 * 60000;
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
+// 07-12 (pérdida de datos): la lista guardada → { groups, st } | null (no hay). LANZA si no se pudo leer (y entonces no se escribe
+// encima). Un archivo que no es JSON se guarda tal cual aparte (.roto) y se usa la copia (.bak).
+async function _readStore(pl) {
+  var r = await pl.loadFromFile({ filename: STORE_FILE });
+  if (r && r.exists && r.content) {
+    var o = null; try { o = JSON.parse(r.content); } catch (e) {}
+    if (o && typeof o === 'object') { Promise.resolve(pl.saveToFile({ filename: STORE_BAK, content: r.content })).catch(function() {}); return o; }
+    await pl.saveToFile({ filename: 'nexo_groups.roto.' + Date.now() + '.json', content: String(r.content) });
+    console.warn('[GROUP] La lista de grupos no es JSON: guardada aparte; se usa su copia'); // i18n-ok: registro
+  }
+  var b = await pl.loadFromFile({ filename: STORE_BAK });
+  if (b && b.exists && b.content) { try { var ob = JSON.parse(b.content); if (ob && typeof ob === 'object') return ob; } catch (e) {} }
+  return null;
+}
 function _rnd(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a).map(function(b) { return (b % 36).toString(36); }).join(''); }
 function _emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {} }
 
@@ -60,23 +76,50 @@ export class Groups {
     this.list = {};          // id → { id, name, members, createdBy, createdAt, lastMessage, lastMessageAt, unreadCount, left }
     this.st = {};            // id del mensaje del grupo → { g: grupo, m: { miembro: estado } } (propios recientes)
     this.senders = new Map(); // id recibido → NEXO ID del remitente (para mandarle el "leído")
+    this.loaded = false;     // 07-12: la lista guardada ya se leyó (hasta entonces nada se escribe encima: _save espera)
+    this._later = [];        // 07-12: sobres de grupo que llegaron antes de poder leerla (ble_receive): se atienden al leerla
     var self = this;
     this.ready = this._load().then(function() { if (typeof self._photosLoad === 'function') self._photosLoad(); });
     window.addEventListener('nexo:ble:ackStatus', function(e) { var d = e && e.detail; if (d && d.msgId) self._onMemberStatus(d.msgId, d.status); });
   }
 
+  // 07-12 (pérdida de datos): ANTES, si la lista no se podía LEER (Keystore aún no listo, E/S) o no era JSON, se seguía con la lista vacía
+  // y el siguiente _save la escribía encima = todos los grupos borrados. AHORA se reintenta sola y, hasta leerla, no se guarda nada.
+  // La promesa se cumple al leerla (ready). Prueba grupospisados.js.
   _load() {
     var self = this, pl = _plugin();
-    if (!pl || typeof pl.loadFromFile !== 'function') return Promise.resolve();
-    return pl.loadFromFile({ filename: STORE_FILE }).then(function(r) {
-      if (r && r.exists && r.content) {
-        var o = JSON.parse(r.content) || {};
-        self.list = Object.assign(o.groups || {}, self.list);
-        self.st = Object.assign(o.st || {}, self.st);
-      }
-    }).catch(function() {}).then(function() { _emit('nexo:groups', {}); });
+    if (!this._loadP) this._loadP = new Promise(function(res) { self._loadRes = res; });
+    if (!pl || typeof pl.loadFromFile !== 'function') { this._loadedOk(null); return this._loadP; }
+    _readStore(pl).then(function(o) { self._loadedOk(o); }, function(e) { self._loadFail(e); });
+    return this._loadP;
+  }
+  _loadedOk(o) {
+    if (this.loaded) return;
+    if (o) { this.list = Object.assign(o.groups || {}, this.list); this.st = Object.assign(o.st || {}, this.st); }
+    if (this._bad) console.log('[GROUP] Lista de grupos leída tras ' + this._bad.tries + ' intento(s)');
+    this._bad = null; this.loaded = true;
+    if (this._dirty) { this._dirty = false; this._save(); }
+    _emit('nexo:groups', {});
+    var later = this._later; this._later = [];
+    later.forEach(function(x) { try { x.fn(); } catch (e) {} });
+    if (this._loadRes) { this._loadRes(); this._loadRes = null; }
+  }
+  _loadFail(e) {
+    var self = this, b = this._bad || (this._bad = { since: Date.now(), tries: 0 }), err = (e && e.message) || String(e);
+    b.tries++;
+    console.warn('[GROUP] Lista de grupos NO LEÍDA (' + err + '): no se escribe encima; intento ' + b.tries); // i18n-ok: registro
+    if (b.tries === 1) _emit('nexo:diag:symptom', { kind: 'grupos_ilegible', info: err });
+    setTimeout(function() { self._load(); }, LOAD_RETRY_MS[Math.min(b.tries - 1, LOAD_RETRY_MS.length - 1)]);
+  }
+  // Atiende fn al poder leer la lista (ya leída: ahora). key: no repetir lo mismo (un reenvío del mismo mensaje)
+  whenLoaded(key, fn) {
+    if (this.loaded) { fn(); return; }
+    if (key && this._later.some(function(x) { return x.key === key; })) return;
+    if (this._later.length >= 300) this._later.shift();
+    this._later.push({ key: key, fn: fn });
   }
   _save() {
+    if (!this.loaded) { this._dirty = true; return; } // 07-12: sin haber leído la lista, no se escribe encima (se guarda al leerla)
     var pl = _plugin();
     // Solo los estados de los 200 últimos mensajes propios
     var ids = Object.keys(this.st);

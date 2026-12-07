@@ -1971,6 +1971,10 @@
     {
      "fallo": "07-12 (aprobado por el dueño): Fénix con 1 solo contacto dependía de un PIN de 6 cifras con PBKDF2. Ahora PIN de 8 a 12 cifras con Argon2id (64 MiB) y esperas crecientes por PIN equivocado (15 min, 30, 1 h…, sobreviven a reiniciar); las copias hechas con PBKDF2 se siguen abriendo y un guardián con la app de antes también sirve. fenixpin.js U1–U5, F0–F4 (contraprueba fd2fafa)",
      "prueba": "PIN de 1 contacto de 8 cifras con Argon2id"
+    },
+    {
+     "fallo": "07-12 (mismo patrón que A1): si el NEXO ID no se podía leer al arrancar, se creaba otro y se guardaba encima (la cuenta cambiaba de identidad). Ahora: en pausa + reintento + copia .bak; nunca se pisa. nexoidpisado.js (roja antes: base f4b4640)",
+     "prueba": "PÉRDIDA DE DATOS (NEXO ID)"
     }
    ],
    "debiles": [
@@ -2050,6 +2054,10 @@
     {
      "fallo": "07-12 (verificación de un análisis externo): un sobre de grupo que no se abría adelantaba el cursor de internet (lastSeen) y lo pendiente en otros relés ya no se pedía; ahora solo avanza con lo que se abrió y verificó, como el 1 a 1. grupocursor.js (base: rojo)",
      "prueba": "CURSOR DE INTERNET Y SOBRES DE GRUPO"
+    },
+    {
+     "fallo": "07-12 (mismo patrón que A2): si la lista de grupos no se podía leer, se seguía vacía y el primer cambio la escribía encima (todos los grupos borrados); un sobre que llegaba entretanto rehacía su grupo. Ahora no se guarda hasta leerla, copia .bak y los sobres esperan. grupospisados.js (roja antes: base f4b4640)",
+     "prueba": "PÉRDIDA DE DATOS (GRUPOS)"
     }
    ],
    "debiles": [
@@ -2245,6 +2253,10 @@
     {
      "fallo": "COLA 35 (21-11): «→ ?» en la línea de tiempo del diagnóstico para mensajes que salen sin camino. diag_sinruta.js",
      "prueba": "COLA 35"
+    },
+    {
+     "fallo": "07-12 (mismo patrón que A2): silenciados, fijados, bloqueados, stickers propios y chats fijados: archivo que no se podía leer = vacío y el primer cambio lo pisaba. Ahora el guardado espera a leerlo (carga_segura.js). ajustespisados.js (roja antes: base f4b4640)",
+     "prueba": "PÉRDIDA DE DATOS (AJUSTES)"
     }
    ],
    "debiles": [

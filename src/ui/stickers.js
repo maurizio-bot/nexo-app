@@ -13,6 +13,7 @@
  */
 
 import { t } from './i18n.js';
+import { storeGuard } from '../vault/carga_segura.js';
 
 // Pack INCORPORADO (2879, pedido del dueño 01-11: los SVG planos «se ven baratos y feos» → emojis 3D con brillo y
 // volumen, como su imagen de referencia). Cada sticker del pack es ahora una IMAGEN 3D empaquetada en la app
@@ -109,19 +110,24 @@ var _userStickers = null;              // [{ id:'u<ts>', img, ts }] (cacheado)
 export function isValidStickerImg(img) { return typeof img === 'string' && img.length <= STICKER_MAX_LEN && STICKER_IMG_RE.test(img); }
 function _plug() { try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; } catch (e) { return null; } }
 
+// 07-12 (pérdida de datos): ANTES, si la lista guardada no se podía LEER se seguía con [] y el siguiente sticker la escribía encima. AHORA
+// sin leerla no se guarda (espera), se reintenta sola y lo agregado entretanto se une a lo leído (carga_segura.js)
+var _sg = null, _sgP = null;
+function _guardU() { return _sg || (_sg = storeGuard(USER_FILE, _saveUser)); }
 export function loadUserStickers() {
-  if (_userStickers) return Promise.resolve(_userStickers);
-  var pl = _plug();
-  if (!pl || typeof pl.loadFromFile !== 'function') { _userStickers = []; return Promise.resolve(_userStickers); }
-  return pl.loadFromFile({ filename: USER_FILE }).then(function(r) {
-    var arr = [];
-    try { if (r && r.exists && r.content) { var p = JSON.parse(r.content); if (Array.isArray(p)) arr = p.filter(function(x) { return x && (isValidStickerImg(x.img) || isValidStickerVid(x.vid)); }); } } catch (e) {}
-    _userStickers = arr;
-    return _userStickers;
-  }).catch(function() { _userStickers = []; return _userStickers; });
+  var g = _guardU();
+  if (g.ok && _userStickers) return Promise.resolve(_userStickers);
+  if (!_userStickers) _userStickers = [];
+  if (g.started) return _sgP || Promise.resolve(_userStickers); // leyendo, o reintentando sola
+  _sgP = g.load(_plug(), function(p) {
+    var arr = Array.isArray(p) ? p.filter(function(x) { return x && (isValidStickerImg(x.img) || isValidStickerVid(x.vid)); }) : [];
+    var mine = {}; _userStickers.forEach(function(x) { mine[x.id] = 1; });
+    _userStickers = _userStickers.concat(arr.filter(function(x) { return !mine[x.id]; })).slice(0, MAX_USER); // lo agregado entretanto, primero
+  }).then(function() { _sgP = null; return _userStickers; });
+  return _sgP;
 }
 export function getUserStickers() { return _userStickers || []; }
-function _saveUser() { var pl = _plug(); if (pl && typeof pl.saveToFile === 'function') { try { pl.saveToFile({ filename: USER_FILE, content: JSON.stringify(_userStickers || []) }).catch(function() {}); } catch (e) {} } }
+function _saveUser() { var g = _guardU(); if (!g.ok) { g.dirty = true; if (!g.started) loadUserStickers(); return; } var pl = _plug(); if (pl && typeof pl.saveToFile === 'function') { try { pl.saveToFile({ filename: USER_FILE, content: JSON.stringify(_userStickers || []) }).catch(function() {}); } catch (e) {} } }
 // Añade un sticker propio (imagen ya validada por el editor). Devuelve el id, o null si la imagen no es válida.
 export function addUserSticker(img) {
   if (!isValidStickerImg(img)) return null;

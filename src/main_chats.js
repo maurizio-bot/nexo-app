@@ -188,6 +188,8 @@ function _handleIncomingMessage(msg) {
     if (!msg.groupId) {
       var genv = parseGroupEnvelope(msg.content);
       if (genv) {
+        // 07-12 (pérdida de datos): con la lista de grupos aún sin leer, se atiende al leerla (antes rehacía el grupo de cero o se perdía)
+        if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function') { bgs.whenLoaded(msg.messageId || msg.msgId, function() { _handleIncomingMessage(msg); }); return; }
         var gr = bgs ? bgs.receive(genv, msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId) : null;
         if (!gr) return;
         msg.groupId = gr.gid; msg.content = gr.content;

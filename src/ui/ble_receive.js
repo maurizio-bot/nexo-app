@@ -312,6 +312,8 @@ export const BLE_RECEIVE_METHODS = {
     if (content.indexOf('"nexo_grp"') >= 0 && content.indexOf('ptr') >= 0) {
       var genvP = parseGroupEnvelope(content), gatt = genvP ? blobPointerIn(genvP.c) : null;
       if (gatt) {
+        // 07-12: con la lista de grupos aún sin leer, se atiende al leerla (como en _handlePayload)
+        if (self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function') { self.groups.whenLoaded(messageId, function() { self._routeBlobPointer(deviceId, senderUUID, messageId, content, ctrl, data, ackTo); }); return true; }
         var grpP = self.groups ? self.groups.receive(genvP, senderUUID, messageId) : null;
         if (!grpP) { console.warn('[GROUP] Sobre de grupo con puntero descartado (de ' + senderUUID + ')'); return true; }
         self._blobPointerReceived(deviceId, senderUUID, messageId, gatt, data, ackTo, genvP);
@@ -486,6 +488,12 @@ export const BLE_RECEIVE_METHODS = {
             if (idx2 >= 0 && !data.viaRelay) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); self.renderContactsList(); self.renderOnlineStrip(); }
           }
           _vaultGetOrCreateContact(senderUUID, senderName, self.connectedDevices.get(deviceId) && self.connectedDevices.get(deviceId).name);
+        }
+        // 07-12 (pérdida de datos): con la lista de grupos aún sin leer (groups.js), un sobre de grupo no se puede validar ni guardar en su
+        // grupo (antes se descartaba o rehacía el grupo de cero): se atiende al leerla, sin ✓✓ todavía (si tarda, quien lo manda reintenta)
+        if (!isControl && messageId && self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function' && String(content).indexOf('"nexo_grp"') >= 0) {
+          self.groups.whenLoaded(messageId, function() { self._handlePayload(data); });
+          return;
         }
         var ackTo = data.viaRelay ? data.relayOrigin : null;
         // Fase B (build 2969): PUNTERO a un archivo del buzón de relés (adjunto con payload 'ptr'): se baja, verifica y descifra

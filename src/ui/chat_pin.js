@@ -16,8 +16,10 @@ import { _getCurrentContactId, _msgSummary, _myNexoId, _normId, _peerUnderstands
 import { vaultLoadMessages } from '../vault/vault_manager.js';
 import { _showInfoToast } from './ui_bits.js';
 import { jumpToMessage } from './chat_star.js';
+import { storeGuard } from '../vault/carga_segura.js';
 
 export var PIN_FILE = 'nexo_pins.json';
+var _guard = storeGuard(PIN_FILE, function() { _save(); }); // 07-12: sin poder leerlo no se escribe encima (carga_segura.js)
 export var PIN_MAX = 3;
 var KEEP_PER_CHAT = 30;   // lo desfijado se recuerda (con su hora) para que una acción vieja no lo vuelva a fijar
 var ID_OK = /^[0-9a-zA-Z_]{4,80}$/;
@@ -37,7 +39,7 @@ function _groups() { return window.bleInterface && window.bleInterface.groups; }
 
 function _save() {
   var p = _plugin();
-  if (!p || typeof p.saveToFile !== 'function') return;
+  if (!p || typeof p.saveToFile !== 'function' || _guard.hold()) return;
   try { Promise.resolve(p.saveToFile({ filename: PIN_FILE, content: JSON.stringify({ pins: _all(), savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
 }
 
@@ -45,17 +47,17 @@ export function loadPins() {
   var p = _plugin();
   if (!p || typeof p.loadFromFile !== 'function') return Promise.resolve();
   try {
-    return Promise.resolve(p.loadFromFile({ filename: PIN_FILE })).then(function(r) {
-      if (!(r && r.exists && r.content)) return;
+    return _guard.load(p, function(d) {
+      var src = d && d.pins;
+      if (!src) return;
       try {
-        var d = JSON.parse(r.content), src = d && d.pins;
-        if (src && typeof src === 'object') Object.keys(src).forEach(function(cid) {
+        if (typeof src === 'object') Object.keys(src).forEach(function(cid) {
           var e = src[cid]; if (!e || typeof e !== 'object') return;
           Object.keys(e).forEach(function(id) { var x = e[id]; if (x && ID_OK.test(id) && typeof x.ts === 'number') _set(_normId(cid), id, !!x.on, x.ts, x.by || ''); });
         });
       } catch (e) {}
       renderPinBar();
-    }).catch(function() {});
+    });
   } catch (e) { return Promise.resolve(); }
 }
 

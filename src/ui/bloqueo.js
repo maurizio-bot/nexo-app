@@ -13,8 +13,10 @@
  * Se guarda en este teléfono (localStorage, lectura al instante desde el primer paquete) y la parte nativa lo guarda cifrado.
  */
 // Sin dependencias de la interfaz (lo importan también net_link y ble_send); lo de pantalla está en bloqueo_ui.js
+import { storeGuard } from '../vault/carga_segura.js';
 
 export var BLOCK_KEY = 'nexo_blocked';
+var _guard = null; // 07-12: sin poder leer la copia guardada no se escribe encima (carga_segura.js); se crea al usarse
 export var BLOCK_FILE = 'nexo_blocked.json'; // copia cifrada en el teléfono (vault vía plugin), por si se borra la memoria de la vista web
 var _fromStore = false; // ¿la lista salió de localStorage? (si no, al arrancar manda la copia guardada)
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -96,27 +98,25 @@ export function setBlocked(nx, on) {
   return isBlocked(id);
 }
 
+function _bg() { return _guard || (_guard = storeGuard(BLOCK_FILE, _persist)); }
 function _persist() {
   var s = JSON.stringify(_all());
   try { if (typeof localStorage !== 'undefined') localStorage.setItem(BLOCK_KEY, s); } catch (e) {}
   var p = _plugin();
-  if (p && typeof p.saveToFile === 'function') { try { Promise.resolve(p.saveToFile({ filename: BLOCK_FILE, content: s })).catch(function() {}); } catch (e) {} }
+  if (p && typeof p.saveToFile === 'function' && !_bg().hold()) { try { Promise.resolve(p.saveToFile({ filename: BLOCK_FILE, content: s })).catch(function() {}); } catch (e) {} }
 }
 
 // Al arrancar: si la memoria de la vista web no la tiene, se toma la copia guardada; la parte nativa recibe la lista
 export function loadBlocked() {
   _all();
   var p = _plugin();
-  if (_fromStore || !p || typeof p.loadFromFile !== 'function') { pushBlockedNative(); return Promise.resolve(); }
+  if (_fromStore || !p || typeof p.loadFromFile !== 'function') { _bg().done(); pushBlockedNative(); return Promise.resolve(); }
   try {
-    return Promise.resolve(p.loadFromFile({ filename: BLOCK_FILE })).then(function(r) {
+    return _bg().load(p, function(o) {
       var n = 0;
-      if (r && r.exists && r.content) {
-        try { var o = JSON.parse(r.content); if (o && typeof o === 'object') Object.keys(o).forEach(function(k) { var nx = _n(k); if (NX_RE.test(nx) && !_all()[nx]) { _all()[nx] = Number(o[k]) || 1; n++; } }); } catch (e) {}
-      }
-      if (n) { try { localStorage.setItem(BLOCK_KEY, JSON.stringify(_all())); } catch (e) {} console.log('[BLOQUEO] ' + n + ' bloqueado(s) desde la copia guardada'); _changed(''); }
-      pushBlockedNative();
-    }).catch(function() { pushBlockedNative(); });
+      if (o && typeof o === 'object') Object.keys(o).forEach(function(k) { var nx = _n(k); if (NX_RE.test(nx) && !_all()[nx]) { _all()[nx] = Number(o[k]) || 1; n++; } });
+      if (n) { try { localStorage.setItem(BLOCK_KEY, JSON.stringify(_all())); } catch (e) {} console.log('[BLOQUEO] ' + n + ' bloqueado(s) desde la copia guardada'); _changed(''); pushBlockedNative(); }
+    }).then(function() { pushBlockedNative(); });
   } catch (e) { pushBlockedNative(); return Promise.resolve(); }
 }
 

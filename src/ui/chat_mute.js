@@ -11,8 +11,10 @@
 import { t, getLang } from './i18n.js';
 import { openSheet } from './chat_sheet.js';
 import { _showInfoToast } from './ui_bits.js';
+import { storeGuard } from '../vault/carga_segura.js';
 
 export var MUTE_FILE = 'nexo_muted.json';
+var _guard = storeGuard(MUTE_FILE, function() { _save(); }); // 07-12: sin poder leerlo no se escribe encima (carga_segura.js)
 export var MUTE_8H_MS = 8 * 3600000;
 export var MUTE_WEEK_MS = 7 * 24 * 3600000;
 var ID_RE = /^(nx|gr)[0-9a-z]{8}$/;
@@ -69,7 +71,7 @@ try {
 function _save() {
   _clean();
   var p = _plugin();
-  if (p && typeof p.saveToFile === 'function') {
+  if (p && typeof p.saveToFile === 'function' && !_guard.hold()) {
     try { Promise.resolve(p.saveToFile({ filename: MUTE_FILE, content: JSON.stringify({ muted: _all(), savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
   }
   _pushNative();
@@ -107,15 +109,11 @@ export function loadMuted() {
   var p = _plugin();
   if (!p || typeof p.loadFromFile !== 'function') { _pushNative(); return Promise.resolve(); }
   try {
-    return Promise.resolve(p.loadFromFile({ filename: MUTE_FILE })).then(function(r) {
-      if (r && r.exists && r.content) {
-        try {
-          var d = JSON.parse(r.content), src = d && d.muted;
-          if (src && typeof src === 'object') Object.keys(src).forEach(function(k) { var u = Number(src[k]); if (isFinite(u) && u >= 0 && !(_n(k) in _all())) _all()[_n(k)] = u; });
-        } catch (e) {}
-      }
+    return _guard.load(p, function(d) {
+      var src = d && d.muted;
+      if (src && typeof src === 'object') Object.keys(src).forEach(function(k) { var u = Number(src[k]); if (isFinite(u) && u >= 0 && !(_n(k) in _all())) _all()[_n(k)] = u; });
       _clean(); _pushNative(); _schedule(); _changed('');
-    }).catch(function() { _pushNative(); });
+    }).then(function() { if (!_guard.ok) _pushNative(); });
   } catch (e) { _pushNative(); return Promise.resolve(); }
 }
 
