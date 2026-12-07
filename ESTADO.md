@@ -24,6 +24,17 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~01:30 México — CIERRE de la sesión «Nueva sesión» (rama `ccr-02e4cf5d-cfdsea`, en GitHub, NO en NEXOCHAT).** Encima del
+  paso (1): **estado de envío decidido por el dueño** (b95237e): palomitas ✓/✓✓, círculo girando mientras se manda, ✕ si no se pudo (el
+  pulpito se descartó; reintento automático y «Intentar ya» al tocar siguen). **Prepush entero AÚN NO corrido sobre b95237e** (se paró
+  dos veces por cambios): correrlo primero (`node tests/sim/prepush.js`, ~3 h, 1 sola cosa a la vez para no frenarlo).
+  **Análisis externo verificado** → privado `seguridad/VERIFICACION_ANALISIS_07-12.md` (detalle, archivos y líneas). SIGUIENTE, en orden,
+  cada uno con prueba roja antes/verde después: (A1) identidad E2E y ratchet no se rehacen si falla la LECTURA; (A2) chat ilegible no se
+  pinta vacío ni se escribe sobre `[]` (puede borrar el historial); (A3) estado de Fénix corrupto no empieza de cero; (A4) Jump: custodia
+  solo tras guardar y registro en disco; (B5) `lastSeen` de grupo solo tras abrir el sobre. Luego **Fénix (APROBADO por el dueño 07-12):**
+  PIN + tiempos crecientes por fallo (15 min, 30, 1 h, 2 h…) + KDF pesado (Argon2id) + 8 cifras mínimo con 1 contacto (migración de
+  copias viejas). **Pendiente del dueño:** enlace de invitación (punto 6 del informe; recomendación dada). Después: (2) MANDO ÚNICO de
+  caminos con esfuerzo xhigh.
 - **07-12 00:45 México (madrugada, tras el plan de la noche) — paso (1) del plan HECHO en la rama `ccr-02e4cf5d-cfdsea` (en GitHub; NO en NEXOCHAT hasta el visto bueno
   del dueño a la 3236).** Fusionada `ccr-96c66c36-hvn3to` sobre NEXOCHAT + los 3 parches de agentes (S2/S3, puntito en Ajustes,
   pulpito); `wip_agentes/` borrado. Arreglos encima (7fc03aa): SEGURIDAD de S3 (cada pareja se pasa solo lo que escribió cada uno;
