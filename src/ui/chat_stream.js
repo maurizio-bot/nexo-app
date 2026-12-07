@@ -1,5 +1,6 @@
 import { FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
 import { streamPath, _bleMax } from './chat_stream_path.js';
+import { streamYield, NET_STORED_WAIT_FIRST_MS, NET_STORED_WAIT_CAP_MS, NET_STORED_WAIT_MAX_MS } from './chat_stream_yield.js';
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): etapas y causas de cada archivo (diag. v2 ARCH)
 
 // 17: hasta cuántos trozos de internet (8000 letras c/u) sale un texto en una sola ventana (~200 KB; más largo, por ventanas como siempre)
@@ -501,68 +502,6 @@ ChatStream.prototype._giveUpPending = function() {
   self.ackSystem.outgoingStreams.delete(self.msgId);
   if (rej) rej(e);
 };
-// #dueño 08-11: ¿este stream es un respaldo Fénix de FONDO sobre un Bluetooth atascado y debe rendir la radio YA? (ver
-// _fenixYieldBle). Se consulta en el bucle de trozos para que un respaldo en vuelo no siga martillando un enlace que el
-// nativo ya marcó muerto (_bleCongested). El usuario (no-Fénix) nunca entra acá.
-// 3350: ¿un respaldo Fénix por INTERNET debe ceder? Sí si hace poco algún relé dijo que limita o castiga (net_publish.relayLimitedRecently)
-ChatStream.prototype._bgShouldYieldNet = function() {
-  if (!_isFenixTx(this.meta)) return false;
-  // 3352 (dueño 27-11, diag. S24 21:53: Fénix subía ~3 MB de audios justo al volver a la app y gastaba el cupo de los relés): un respaldo
-  // YA EN VUELO también se para en cuanto la app vuelve al frente (por cualquier camino); queda pendiente y arranca al salir de la app.
-  if (this.ble && this.ble._foreground === true) return true;
-  if (!_isNetDevice(this.deviceId)) return false;
-  var net = this.ble && this.ble.net;
-  try { return !!(net && typeof net.relayLimitedRecently === 'function' && net.relayLimitedRecently()); } catch (e) { return false; }
-};
-// 3353 (dueño 27-11, diag. S24 23:33 y docs/ENRUTADO_27-11.md §4): por INTERNET, un trozo de texto que un relé YA GUARDÓ no se vuelve a
-// publicar (antes: 2 textos pendientes de 4 trozos ×8 ventanas en 85 s → ~70 sobres y damus «banned»). Se recuerda por mensaje y trozo
-// (también entre vueltas de pendientes) durante NET_STORED_KEEP_MS; mientras, se espera el ✓✓ con un solo calendario y un toque.
-var NET_STORED_KEEP_MS = 30 * 60 * 1000, NET_STORED_WAIT_FIRST_MS = 15000, NET_STORED_WAIT_CAP_MS = 120000, NET_STORED_WAIT_MAX_MS = 10 * 60 * 1000;
-function _netStoredMap(ack) {
-  if (!ack) return null;
-  if (!ack._netStored) ack._netStored = new Map();
-  return ack._netStored;
-}
-// También lo que este teléfono guarda para otro (puente, meta.dst) si sale por internet: el diag. 23:33 eran justo 2 textos de la cola del
-// puente (msg…g2n0x4v7, msg…r8yh2amzl) republicados ×8 por net:. Un puente por Bluetooth no entra (no es un relé que guarde).
-ChatStream.prototype._netStoreTracked = function() { return this.type === 'chat' && _isNetDevice(this.deviceId); };
-ChatStream.prototype._noteNetStored = function(idx) {
-  if (!this._netStoreTracked()) return;
-  var m = _netStoredMap(this.ackSystem); if (!m) return;
-  var now = Date.now();
-  if (m.size > 200) m.forEach(function(v, k) { if (now - v.at > NET_STORED_KEEP_MS) m.delete(k); });
-  var r = m.get(this.msgId);
-  if (!r || now - r.at > NET_STORED_KEEP_MS) { r = { at: now, idx: {} }; m.set(this.msgId, r); }
-  r.idx[idx] = now;
-};
-ChatStream.prototype._netStoredRecently = function(idx) {
-  if (!this._netStoreTracked()) return false;
-  var m = this.ackSystem && this.ackSystem._netStored, r = m && m.get(this.msgId);
-  return !!(r && r.idx[idx] && Date.now() - r.idx[idx] < NET_STORED_KEEP_MS);
-};
-// ¿Todos los trozos sin confirmar de la ventana ya los guardó un relé?
-ChatStream.prototype._netWindowStored = function() {
-  if (!this._netStoreTracked()) return false;
-  var a = this._windowStartAtSend, b = this._windowEndAtSend, any = false;
-  for (var i = a; i < b; i++) { if (this.ackedMask[i]) continue; any = true; if (!this._netStoredRecently(i)) return false; }
-  return any;
-};
-ChatStream.prototype._bgShouldYieldBle = function() {
-  var dev = this.deviceId;
-  var isBle = !_isNetDevice(dev) && !_isLanDevice(dev);
-  var cong = false;
-  try { cong = !!(this.ble && typeof this.ble._bleCongested === 'function' && this.ble._bleCongested(dev)); } catch (e) {}
-  return _fenixYieldBle(this.meta && this.meta.type, isBle, cong);
-};
-// #dueño 08-11: ¿este archivo por INTERNET debe seguir reintentando SOLO (sin pedir «reintentar» al usuario)? Sí mientras el
-// contacto siga alcanzable (_linkUp = canReach) y no se pase el presupuesto. Consultado en los dos puntos donde antes
-// abortaba / marcaba ✗ (ver _netFileAutoRetry).
-ChatStream.prototype._netFileAutoRetryNow = function() {
-  try {
-    return _netFileAutoRetry(this.type, _isNetDevice(this.deviceId), this._linkUp(),
-      Date.now() - Math.max(this.startTime || Date.now(), this.lastAckAt || 0), NET_FILE_AUTORETRY_BUDGET_MS); // 3356: 2 h SIN AVANCE (no desde el inicio)
-  } catch (e) { return false; }
-};
 // v3.13.0: binario si se puede (no el trozo 0, que lleva los datos del archivo y la miniatura); si no, JSON
 ChatStream.prototype._sendChunk = function(idx) {
   var d = this.chunks[idx];
@@ -868,6 +807,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     self._retransmitWindow();
   }
 };
+Object.assign(ChatStream.prototype, streamYield); // ceder y no repetir: _bgShouldYieldNet/Ble, _noteNetStored, _netWindowStored, _netFileAutoRetryNow…
 Object.assign(ChatStream.prototype, streamPath); // camino del envío: _textOnDeadBle, _probe, _betterPathNow, _peerNexoId (chat_stream_path.js)
 // M1 (paquete multimedia): solo los archivos del usuario (no Fénix ni reenvíos de paso) dejan etapas
 ChatStream.prototype._etapaSigue = function() { return this.type === 'file' && !(this.meta && (this.meta.type === 'fenix' || this.meta.fwd)); };

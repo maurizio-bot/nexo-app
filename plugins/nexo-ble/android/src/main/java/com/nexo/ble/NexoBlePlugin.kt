@@ -65,6 +65,7 @@ class NexoBlePlugin : Plugin() {
     //   PluginMove.kt — Pasar la cuenta a un teléfono nuevo (AccountMove)
     //   PluginWifiDirect.kt — Wi-Fi Direct: fotos, vídeos y archivos con el contacto a alcance
     //   PluginHaptic.kt — NEXO Touch: háptica del sistema
+    //   PluginAwake.kt — Mantener despierto: al recibir, la Wi-Fi para internet y en transferencias grandes
     // Aquí se quedan los campos (en su orden de inicialización), el companion, los override del ciclo de vida, los
     // @Synchronized y las puertas de una línea de cada @PluginMethod (Capacitor los busca en la clase).
     companion object {
@@ -120,7 +121,7 @@ class NexoBlePlugin : Plugin() {
         // que no da 512 cae a 247 (~90–100 kB/s) en vez de a 23 (~2 kB/s). La investigación (Nordic/Memfault) lo respalda.
         internal const val MTU_REQUEST_FALLBACK = 247
         internal const val BG_NOTIFY_DELAY_MS = 4000L
-        private const val RX_WAKE_MS = 15000L // ronda 2772: despierto tras recibir con la app en segundo plano (rxWake)
+        internal const val RX_WAKE_MS = 15000L // ronda 2772: despierto tras recibir con la app en segundo plano (rxWake)
         private val RX_EVENTS = setOf("onPayloadReceived", "onLanMessage", "onTorMessage", "onWifiDirectReceived", "onBigProgress", "onBigDone")
         internal const val MAX_QUEUE_SIZE = 500
         // === FIX F0: Pacing conservador para evitar saturación del stack BLE nativo ===
@@ -292,77 +293,13 @@ class NexoBlePlugin : Plugin() {
     internal fun notifyListenersExt(eventName: String?, data: JSObject?) = notifyListeners(eventName, data)
     internal fun notifyListenersExt(eventName: String?, data: JSObject?, retainUntilConsumed: Boolean) = notifyListeners(eventName, data, retainUntilConsumed)
 
-    // ===== Ronda 2772: recibir con la pantalla apagada (informe del dueño: "aunque ambos teléfonos tienen Wi-Fi, si mando
-    // un mensaje y el otro tiene la pantalla apagada no llegan los mensajes, y lo mismo con las notificaciones") =====
-    // Con la pantalla apagada el teléfono duerme en cuanto nada lo mantiene despierto: el paquete que llega lo despierta
-    // un instante (lo justo para leerlo) y la app no llegaba a descifrarlo, confirmarlo (✓✓) ni avisar; el aviso de
-    // respaldo (BG_NOTIFY_DELAY_MS, Handler.postDelayed) usa un reloj que no avanza dormido: salía al encender la
-    // pantalla. Ahora, al llegar un mensaje con la app en segundo plano, el teléfono se queda despierto 15 s (se renueva
-    // con cada mensaje). Android lo permite en reposo (Doze) a las apps con servicio en primer plano (BleService); Google
-    // Play vigila que no pase de 2 h al día: aquí son 15 s por mensaje. Reproducido en tests/sim/notify.js (fase 1c).
-    private var rxWakeLock: android.os.PowerManager.WakeLock? = null
+    // Mantener despierto al recibir (2772), la Wi-Fi para internet (2785) y en transferencias grandes (06-11): rxWake, wifiLockHold y
+    // xferAwakeHold están en PluginAwake.kt (extensiones; synchronized(this) como antes @Synchronized). Sus campos, aquí:
+    internal var rxWakeLock: android.os.PowerManager.WakeLock? = null
     @Volatile internal var rxWakes = 0
-    @Synchronized internal fun rxWake() {
-        val ctx = appCtx ?: return
-        try {
-            val wl = rxWakeLock ?: (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
-                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nexo:recibir").also { it.setReferenceCounted(false); rxWakeLock = it }
-            wl.acquire(RX_WAKE_MS)
-            rxWakes++
-        } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
-    }
-
-    // ===== Ronda 2785 (#87, informe del dueño: con la app CERRADA y la pantalla apagada no llegan los mensajes por
-    // internet, pero WhatsApp sí): mantener la Wi-Fi despierta mientras la escucha nativa (NetBg) está en marcha.
-    // Con la pantalla apagada Android pone la radio Wi-Fi en ahorro de energía y la conexión al relé (un socket que vive
-    // en el proceso, no un push de Google como WhatsApp) deja de recibir paquetes al momento: el aviso salía al encender
-    // la pantalla. El WifiLock (FULL_HIGH_PERF) apaga ese ahorro para que el paquete del relé llegue y despierte la CPU
-    // (y entonces rxWake da 15 s para avisar). Solo mientras NetBg escucha (en segundo plano/cerrada); se suelta al
-    // volver a la app. No aplica a datos móviles (ahí no hay WifiLock); el dueño prueba por Wi-Fi.
-    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
-    @Synchronized internal fun wifiLockHold(on: Boolean) {
-        try {
-            val ctx = appCtx ?: return
-            if (on) {
-                val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager ?: return
-                @Suppress("DEPRECATION")
-                val wl = wifiLock ?: wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "nexo:net")
-                    .also { it.setReferenceCounted(false); wifiLock = it }
-                if (!wl.isHeld) { wl.acquire(); nlog()?.add("INFO", "WIFI", "WifiLock tomado (Wi-Fi despierta para recibir por internet en segundo plano)") }
-            } else {
-                wifiLock?.let { if (it.isHeld) { it.release(); nlog()?.add("INFO", "WIFI", "WifiLock soltado (la app vuelve al primer plano)") } }
-            }
-        } catch (e: Exception) { Log.w(TAG, "WifiLock: ${e.message}") }
-    }
-
-    // ===== #dueño 06-11 (paso 2b del envío de 25 MB a alguien lejos): mientras RECIBO un archivo GRANDE por internet,
-    // mantener la CPU y la Wi-Fi despiertas de CORRIDO (no solo los 15 s por evento de rxWake) para no dormirse a mitad
-    // del envío largo con la pantalla apagada / la app en segundo plano. La LÓGICA (umbral, TTL, tope) vive en la clase
-    // pura XferAwake.kt (probada en JVM). Acá va el I/O real, espejando rxWake/wifiLockHold:
-    //   - al TOMAR: un wakelock parcial dedicado "nexo:xfer" con un TOPE DURO de seguridad (XferAwake.MAX_HOLD_MS, 20 min)
-    //     para que una transferencia atascada NO deje la radio tomada para siempre; el JS lo re-toma en cada bloque, así
-    //     que se renueva mientras el archivo avanza. Más la Wi-Fi despierta (idempotente; datos móviles no usan WifiLock).
-    //   - al SOLTAR (archivo completo): se libera el wakelock. La Wi-Fi la maneja el ciclo de vida (onPause la toma,
-    //     onResume la suelta), así que no la toco acá (NetBg puede seguir necesitándola en segundo plano).
-    private var xferWakeLock: android.os.PowerManager.WakeLock? = null
-    private var xferLogAt = 0L
-    @Synchronized internal fun xferAwakeHold(on: Boolean) {
-        val ctx = appCtx ?: return
-        try {
-            if (on) {
-                val wl = xferWakeLock ?: (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
-                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nexo:xfer").also { it.setReferenceCounted(false); xferWakeLock = it }
-                wl.acquire(XferAwake.MAX_HOLD_MS)
-                wifiLockHold(true)
-                // 2995: el JS lo re-toma en cada bloque (~2 veces por segundo): una línea cada 30 s, no una por bloque (taparon el diagnóstico del dueño)
-                val nowMs = System.currentTimeMillis()
-                if (nowMs - xferLogAt > 30_000) { xferLogAt = nowMs; nlog()?.add("INFO", "XFER", "Despierto para una transferencia grande por internet (tope ${XferAwake.MAX_HOLD_MS / 60000} min)") }
-            } else {
-                xferWakeLock?.let { if (it.isHeld) it.release() }
-                nlog()?.add("INFO", "XFER", "Transferencia grande terminada: liberado el wakelock")
-            }
-        } catch (e: Exception) { Log.w(TAG, "xferAwakeHold: ${e.message}") }
-    }
+    internal var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+    internal var xferWakeLock: android.os.PowerManager.WakeLock? = null
+    internal var xferLogAt = 0L
 
     @PluginMethod fun xferKeepAwake(call: PluginCall) = xferKeepAwakeImpl(call)
 
