@@ -4,7 +4,7 @@
  * internet y por dónde va cada contacto (linkOf).
  */
 import { t } from './i18n.js';
-import { BLE_STATES, _getBLEContacts, _lanId, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
+import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
@@ -41,8 +41,7 @@ export const BLE_LINK_METHODS = {
   // saldría un texto nuevo y los archivos por donde saldría un archivo nuevo. Antes todo iba con el orden de los archivos (internet antes
   // que Bluetooth) y un texto en vuelo acababa por internet mientras el siguiente salía por Bluetooth. `vale(id)` filtra destinos.
   _relinkPorTipo(from, nx, opts, vale) {
-    var ack = this.ackSystem, o = opts || {};
-    if (!ack || typeof ack.relink !== 'function') return { text: null, file: null };
+    var ack = this.ackSystem, o = opts || {}, conAck = !!(ack && typeof ack.relink === 'function');
     var ok = typeof vale === 'function' ? vale : function(d) { return !!d; };
     // Fusión 06-12: el destino lo decide elegir() (vía _rutaElegir: solo caminos LISTOS, nunca la dirección vieja de _resolveFallback);
     // o.sin = un camino que no cuenta (el que se está dejando).
@@ -52,7 +51,9 @@ export const BLE_LINK_METHODS = {
     if (!ok(fN)) fN = null;
     if (o.sin || o.nadaSinCamino) { o = Object.assign({}, o); delete o.sin; }
     var nada = !!o.nadaSinCamino; delete o.nadaSinCamino;
-    var go = function(d, oo) { if (d || !nada) ack.relink(from, d, oo); }; // nadaSinCamino: sin destino, lo suyo se queda donde va
+    // nadaSinCamino: sin destino, lo suyo se queda donde va. Sin el sistema de acuses (al arrancar) no hay nada en vuelo que mover, pero los
+    // destinos se devuelven igual: quien llama sabe si hay camino directo (07-12, A1: antes daba «ninguno» y se le buscaba como perdido)
+    var go = function(d, oo) { if (conAck && (d || !nada)) ack.relink(from, d, oo); };
     if (o.textsOnly) { go(tN, o); return { text: tN, file: null }; }
     if (_normMac(tN || '') === _normMac(fN || '')) { go(fN, o); return { text: tN, file: fN }; }
     go(tN, Object.assign({}, o, { textsOnly: true }));
@@ -209,10 +210,18 @@ export const BLE_LINK_METHODS = {
   _netDown(nexoId) {
     var self = this, nx = _normId(nexoId), nd = _normMac(_netId(nx));
     self._deviceStates.delete(nd);
-    var next = self._resolveDeviceIdForNexoId(nx);
-    var st = next ? self._getDeviceState(next) : {};
-    var direct = !!next && !_vNx(next) && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY);
-    if (self.ackSystem && typeof self.ackSystem.relink === 'function') self.ackSystem.relink(_netId(nx), direct ? next : null);
+    // Auditoría de caminos (07-12, hallazgo A1; tests/sim/auditcaminos.js): lo que iba por internet sigue por el camino LISTO que elige
+    // elegir(), cada cosa con el orden de su tipo (como _lanDown). Antes solo valía un Bluetooth listo: con el Wi-Fi local comprobado (p. ej.
+    // degradado, por eso iba por internet) lo que iba por internet quedaba pendiente y se le buscaba por Bluetooth como «perdido».
+    var vale = function(d) {
+      if (!d) return false;
+      if (_lanNx(d)) return !!(self.lan && self.lan.canReach(nx));
+      if (_vNx(d)) return false; // internet: es el que se acaba de ir
+      var st = self._getDeviceState(d);
+      return st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY;
+    };
+    var dst = self._relinkPorTipo(_netId(nx), nx, {}, vale);
+    var direct = !!(dst.text || dst.file);
     if (!direct) self._markPeerLost(nx);
     if (self.relay) self.relay.onLinkChange();
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: self.linkOf(nx) });
