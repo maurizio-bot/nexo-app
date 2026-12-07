@@ -87,6 +87,9 @@ function watchBubble(p, text) {
   // Los dos apagan el Wi-Fi (el Bluetooth sigue)
   nA.setWifi(null); nB.setWifi(null);
   const tCut = Date.now();
+  // W2 se mide desde el corte con su propia espera (antes empezaba tras W1: si los textos tardaban, el cambio parecía tardío)
+  let tSwitch = 0;
+  const swPoll = setInterval(() => { const s2 = biA.ackSystem.outgoingStreams.get(fileId); if (!tSwitch && s2 && !/^lan/i.test(String(s2.deviceId))) tSwitch = Date.now(); }, 50);
   await sleep(1200);
   await openChatWith(A, 'B'); sendText(A, 'durante corte A');
   await openChatWith(B, 'A'); sendText(B, 'durante corte B');
@@ -94,8 +97,8 @@ function watchBubble(p, text) {
   r.W1_B_a_A_s = await wait(() => hasA('durante corte B'), 30);
   r.fallos_nativos_contra_wifi = logs.filter((l) => /Envio nativo fallo|Sin Wi-Fi con/.test(l) && new Date() - tCut < 60000).length;
   // W2: el archivo sigue por Bluetooth (tras el margen) con trozos a su medida
-  let tSwitch = 0;
   r.W2_archivo_sigue_por_bt_s = await wait(() => { const s2 = biA.ackSystem.outgoingStreams.get(fileId); const ok2 = !!s2 && !/^lan/i.test(String(s2.deviceId)); if (ok2 && !tSwitch) tSwitch = Date.now(); return ok2 && s2.windowStart > 0; }, 60);
+  clearInterval(swPoll);
   r.cambio_a_bt_tras_corte_s = tSwitch ? Math.round((tSwitch - tCut) / 100) / 10 : null;
   const s3 = biA.ackSystem.outgoingStreams.get(fileId);
   r.trozos_bt = s3 && s3.chunkSize;
