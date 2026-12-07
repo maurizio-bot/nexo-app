@@ -27,7 +27,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
 - **07-12 ~16:00 México — diag. automático S24 3239 14:58 (Vivo «ble→ninguno»): sin fallo de caminos.** El corte BT era de con la app
   detrás (Vivo con la app dormida) y entró al volver. Arreglo [skip ci] (próxima APK): `calidad_live` no lo cuenta si el corte real
   (evAt) es de antes de volver; el registro dice «cortado hace N s» (caminotarde C4). Apuntado en el privado. Nada pendiente.
-- **07-12 ~16:30 México — CI 3245 (f168fa9) EN CURSO, sesión «APK security testing»: arreglo de la roja del 3244 + caminos + SEG-3
+- **07-12 ~17:10 México — CI 3246 (9dd89a3) EN CURSO (la 3245 solo falló en `novedades.js`: bloque de 568 > 500, ya recortado; `sincro` verde), sesión «APK security testing»: arreglo de la roja del 3244 + caminos + SEG-3
   nativo.** La 3244 (add891e) falló en `sincro.js --io-delay=800`: con la radio lenta, una comparación de sincronía que ya terminó
   IGUAL seguía «en marcha» 20 s y tiraba la siguiente (texto perdido sin volver ≈ 70 s). Arreglo en `ble_sync._syncStart`: terminada
   igual (`sess.done`) no estorba; la que choca con una en marcha se repite UNA vez al acabar (`_syncLater`); prueba `syncocupado.mjs`
@@ -35,7 +35,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   otro BT listo, `lan.canReach` con todo MALO, `_sendFailed` por `elegir`; pruebas lanespera/btotroenlace/lanmalo/auditcaminos A4);
   SEG-3 «seen de rq» (`ble_relay_rq.js`, rqvisto.js); SEG-3 en el NATIVO (NetBg escucha cada etiqueta `rf` solo en su par de relés:
   `RelayPolicy.escuchaEn` + vector común, `NetBgBackoff.kt` aparte por tamaño). Prepush: sus rojas verdes solas tras reconstruir;
-  Kotlin compile + test OK. Aviso programado 23:09 UTC (17:09 México) para revisar el CI. **SIGUIENTE:** si verde, avisar al dueño
+  Kotlin compile + test OK. Aviso programado 23:50 UTC (17:50 México) para revisar el CI. **SIGUIENTE:** si verde, avisar al dueño
   (APK para su prueba de seguridad con otra IA); si rojo, reproducir y arreglar.
   **Cola (orden del dueño, sin ayudantes):** (b) F1–F4 de la auditoría de caminos (`docs/CAMINOS.md` §6); (c) gemelo Kotlin M11b;
   (d) Aware para textos/llamadas; (e) seguridad: etiquetas de GRUPO en NetBg aún sin repartir, «búferes por msgId» (precisar qué
