@@ -24,6 +24,16 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~16:30 México — FÉNIX ENTORNO FASE 2, PUNTOS 1–4 HECHOS (sesión «Fenix project completion», OCULTO: `feEnabled()` sigue
+  apagado).** (1) llave del veto en el Keystore (`FenixVeto.kt`, Android 11+, firma por uso tras huella/cara/PIN del sistema), anunciada
+  `fw` y fijada por el contacto (otra solo tras 48 h); con ella fijada, veto/«sí» sin su firma → `no_hw`; (2) el guardián, al dar fe,
+  pregunta al teléfono de siempre por Bluetooth e internet (`fc`); «¿Eres tú?» Aceptar → «sí» (`fy`, los contactos aceptan con 1
+  atestación, rango 1), Cancelar → veto; (3) la pregunta solo aparece con atestación válida de un guardián propio; (4) en conflicto
+  llave vieja/nueva no salen adjuntos/cobros/archivos grandes (`send.js`). Prueba `fenixentorno` E15–E19 (rojas antes). Detalle:
+  privado `seguridad/FENIX_ENTORNO.md` §11. **Falta:** (5) retrato + firma vivos (enseñar pantallas al dueño ANTES), fotos/archivos
+  en el respaldo (por Wi-Fi), (6) encenderlo (revisar con el dueño los 4 textos nuevos `fe_claim_me`, `fe_yes_auth`, `fe_yes_nolock`,
+  `fe_hold_send`) y medir el diálogo del sistema en teléfonos. Kotlin de tipos: si Maven Central da 429, `gradle -I` con el espejo
+  `maven-central.storage-download.googleapis.com/maven2/` (funcionó).
 - **07-12 ~15:10 México — FÉNIX: orden del dueño «terminar Fénix» (sesión «NEXO strategy review 2027», sin código).** Lo que
   falta según los documentos: **Fénix Entorno fase 2** (`nexo-private/seguridad/FENIX_ENTORNO.md` §8–§10; hoy OCULTO, `feEnabled()`
   apagado): (1) llave del veto en el Keystore con autenticación obligatoria (Kotlin; cierra el límite 2 de §9–§10); (2) pregunta
