@@ -7,7 +7,7 @@
 import { haptic, hapticMode, setHapticMode } from './haptics.js'; // NEXO Touch (2968): ajuste «Vibración al tocar»
 import { securitySectionHtml, renderSecuritySection } from './app_lock.js';
 import { _diagnosticText } from './diag.js';
-import { updaterInnerHtml, renderUpdaterSection } from './updater.js'; // 2986: actualizador automático
+import { updaterInnerHtml, renderUpdaterSection, updaterAvailable, updaterEnabled } from './updater.js'; // 2986: actualizador automático
 import { isStoreBuild } from './store_flag.js'; // COLA 26: la versión de Google Play oculta «Actualizaciones»
 import { autoDiagInnerHtml, renderAutoDiagSection, autoDiagNewCount } from './autodiag.js'; // 2974: diagnóstico automático al desarrollador
 import { startReceiveAccount, startSendAccount } from './move_account.js';
@@ -511,6 +511,7 @@ function _openSettings(fromProfile) {
   };
   renderAutoDiagSection(sheet); // 2974
   renderUpdaterSection(sheet); // 2986
+  _refreshProfileBadge(); // dueño 07-12: el puntito también en la fila y la tarjeta de lo nuevo
 }
 window.addEventListener('nexo:ui:settings', function(e) { _openSettings(!!(e && e.detail && e.detail.from === 'profile')); });
 try { if (typeof window !== 'undefined') window.__nexoOpenSettings = _openSettingsSheet; } catch (e) {}
@@ -553,6 +554,7 @@ export function installProfileButton() {
   // 2982 (A3): puntito cuando hay diagnósticos recibidos sin leer (solo le pasa al desarrollador). 3218: va en la ruedita, porque
   // el diagnóstico vive en Ajustes (antes en el botón de Perfil, que era el camino a Ajustes).
   window.addEventListener('nexo:autodiag:changed', _refreshProfileBadge);
+  window.addEventListener('nexo:updater:changed', _refreshProfileBadge); // dueño 07-12: la versión nueva también lleva puntito
   _refreshProfileBadge();
 }
 
@@ -573,18 +575,49 @@ export function refreshMyHeader() {
 }
 try { if (typeof window !== 'undefined') window.NEXO_refreshMyHeader = refreshMyHeader; } catch (e) {}
 
+// Dueño 07-12: «aparece el puntito en la ruedita y al entrar a Ajustes ya no hay ninguno: no sé dónde tocar». El MISMO puntito va
+// también en la fila de Ajustes que lleva a lo nuevo y en su tarjeta: «Aplicación» → «Actualizaciones» (versión nueva) y «Diagnóstico
+// y ayuda» → «Diagnóstico automático» (diagnósticos sin leer). Todo sale de aquí, así ruedita, fila y tarjeta van siempre a la par.
+var _DOT_CSS = 'min-width:10px;height:10px;border-radius:5px;background:#ff4d6d;box-shadow:0 0 0 2px rgba(10,12,24,0.95);pointer-events:none;';
+function _settingsNews() {
+  var n = 0, upd = false;
+  try { n = autoDiagNewCount(); } catch (e) {}
+  try { upd = !!(updaterAvailable() && updaterEnabled() && localStorage.getItem('nexbeat_primera_vez') !== '1'); } catch (e) {} // DOC2 #11: nada en el primer arranque
+  return { diag: n, upd: upd };
+}
+function _paintDot(host, on, inline) {
+  if (!host) return;
+  var dot = host.querySelector(':scope > .nx-news-dot');
+  if (!on) { if (dot) dot.remove(); return; }
+  if (dot) return;
+  dot = document.createElement('span'); dot.className = 'nx-news-dot';
+  if (inline) dot.style.cssText = 'display:inline-block;width:10px;margin-left:2px;' + _DOT_CSS;
+  else { dot.style.cssText = 'position:absolute;top:0;right:0;' + _DOT_CSS; if (!host.style.position) host.style.position = 'relative'; }
+  host.appendChild(dot);
+}
+function _cardHead(sheet, sel) { var el = sheet.querySelector(sel), c = el && el.closest('.nx-card'); return c ? c.querySelector('.nx-h') : null; }
+function _refreshSettingsDots(news) {
+  var sheet = document.getElementById('nexo-settings-sheet'); if (!sheet) return;
+  var row = function(k) { return sheet.querySelector('.nx-set-row[data-sec="' + k + '"] .nx-set-ico'); };
+  _paintDot(row('app'), news.upd);
+  _paintDot(row('diag'), news.diag > 0);
+  _paintDot(_cardHead(sheet, '#nexo-updater-now'), news.upd, true);
+  _paintDot(_cardHead(sheet, '#nexo-autodiag-on'), news.diag > 0, true);
+}
 export function _refreshProfileBadge() {
+  var news = _settingsNews();
+  _refreshSettingsDots(news);
   var b = document.getElementById('nexo-settings-btn'); if (!b) return;
-  var n = 0; try { n = autoDiagNewCount(); } catch (e) {}
+  var n = news.diag + (news.upd ? 1 : 0);
   var dot = document.getElementById('nexo-settings-badge');
   if (!n) { if (dot) dot.remove(); b.removeAttribute('data-badge'); b.title = t('settings_title', 'Ajustes'); return; }
   if (!dot) {
     dot = document.createElement('span'); dot.id = 'nexo-settings-badge';
-    dot.style.cssText = 'position:absolute;top:4px;right:4px;min-width:10px;height:10px;border-radius:5px;background:#ff4d6d;box-shadow:0 0 0 2px rgba(10,12,24,0.95);pointer-events:none;';
+    dot.style.cssText = 'position:absolute;top:4px;right:4px;' + _DOT_CSS;
     b.appendChild(dot);
   }
   b.setAttribute('data-badge', String(n));
-  b.title = t('settings_title', 'Ajustes') + ' · ' + n + ' ' + t('autodiag_new', 'nuevos');
+  b.title = t('settings_title', 'Ajustes') + (news.diag ? ' · ' + news.diag + ' ' + t('autodiag_new', 'nuevos') : '');
 }
 
 // Ronda 2765: qué falta para que los avisos lleguen con la pantalla apagada (cada cosa con su botón para arreglarla)
