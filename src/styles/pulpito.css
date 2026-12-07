@@ -1,6 +1,5 @@
-/* dueño 07-12 (pulpito_envio.js): un mensaje propio atascado lleva un pulpito girando en el sitio de las palomitas, del alto de la tinta
-   de ✓✓ (7 px a 10 px de letra; el pulpito, 8,5 px: +21 %, lo justo para que se entienda); tocarlo explica y deja «Intentar ya».
-   Solo dos estados: da vueltas (enviando) o quieto en su posición normal con los ojos ✕ (no se pudo). Sustituye a «↻ Reintentar». */
+/* dueño 07-12 (pulpito_envio.js; SIN pulpo, dicho 3 veces): un mensaje propio atascado lleva un CÍRCULO girando en el sitio de las
+   palomitas, del alto de ✓✓, del mismo color; tocarlo explica y deja «Intentar ya». Si no se pudo: una ✕ quieta. Sustituye a «↻ Reintentar». */
 #messages-container .message.nx-stuck .msg-meta > .msg-status,
 #messages-container .message.nx-blk-stuck .msg-meta > .nx-blk-status { display: none !important; }
 /* En un bloque de burbujas juntas, uno solo al final (chat_layout.js); el de cada línea, oculto */
@@ -8,9 +7,10 @@
 .nx-pulpito, .nx-blk-pulp { display: inline-flex; align-items: center; justify-content: center; padding: 10px; margin: -10px;
   cursor: pointer; -webkit-tap-highlight-color: transparent; flex-shrink: 0; }
 .nx-pulp-svg { height: 8.5px; width: 8.5px; display: block; overflow: visible; }
+.message.own .nx-pulpito, .message.own .nx-blk-pulp { color: rgba(255, 255, 255, 0.75); }
 .nx-pulp-svg { transform-origin: 50% 50%; }
 .nx-pulp-on:not(.nx-pulpito-dead) .nx-pulp-svg { animation: nxPulpGira 1.6s linear infinite; }
-@keyframes nxPulpGira { to { transform: rotate(360deg); } }
+@keyframes nxPulpGira { to { transform: rotate(360deg); } }  /* el círculo gira */
 @media (prefers-reduced-motion: reduce) { .nx-pulp-on:not(.nx-pulpito-dead) .nx-pulp-svg { animation: none; } }
 .nx-pulp-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 4px; padding: 0 4px; font-size: 12px; line-height: 1.35; }
 .message.own .nx-pulp-info { color: rgba(255, 255, 255, 0.92); }

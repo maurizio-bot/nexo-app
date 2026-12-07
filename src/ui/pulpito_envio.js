@@ -3,11 +3,12 @@
 //     de lo que ya hace al volver un camino (net_link → _netOnline, reconexión del contacto). Cada intento hace lo que hacía el botón
 //     (quita los frenos attMiss/_resumeFail, calForzar, reenvío de pendientes y reanudación de transferencias) SALVO el freno de bucle de
 //     arranque de archivos grandes (3004, vaultBigSendEnd): ese protege a la app y solo lo quita «Intentar ya» (lo decide el usuario).
-//  2) PULPITO: mientras está atascado (pendiente/en cola/enviando pasados ~30 s, o fallido recuperable) en el sitio de las palomitas se ve
-//     un pulpito girando del mismo alto que ✓✓ (solo se anima en pantalla y queda quieto con «reducir movimiento»). Sale → ✓, llega → ✓✓.
+//  2) CÍRCULO (dueño 07-12: SIN pulpo; el nombre «pulpito» del archivo es solo interno): mientras está atascado (pendiente/en cola/
+//     enviando pasados ~30 s, o fallido recuperable) en el sitio de las palomitas se ve un círculo girando del mismo alto que ✓✓ (solo se
+//     anima en pantalla y queda quieto con «reducir movimiento»). Sale → ✓, llega → ✓✓.
 //  3) Tocarlo: una línea que explica y «Intentar ya» (lo mismo que el botón de antes, con el freno 3004 incluido).
-//  4) IMPOSIBLE (el archivo ya no se puede leer tras los reintentos, o 24 h sin salir): el mismo pulpito, QUIETO y con los ojos como dos
-//     ✕ blancos (dueño 07-12); tocarlo explica («No se pudo: el archivo ya no está…») y deja «Intentar ya».
+//  4) IMPOSIBLE (el archivo ya no se puede leer tras los reintentos, o 24 h sin salir): una ✕ quieta en lugar del círculo; tocarla
+//     explica («No se pudo: el archivo ya no está…») y deja «Intentar ya».
 // En grupos solo se ve (no cambia cómo se envía a un grupo): ni reintento automático ni «Intentar ya».
 // El tiempo se puede acortar en pruebas con window.NEXO_RETRY_MS (lo que serían 30 s; todo lo demás, a escala) y NEXO_RETRY_MAX_MS.
 'use strict';
@@ -21,7 +22,7 @@ var DAY = 86400000, MISS_DEAD = 3;
 var OK = { sent: 1, delivered: 1, read: 1 };
 var _jobs = new Map();          // msgId → { cid, t0, step, timer, miss, dead }
 var _layout = function() {};
-var _io = null, _gid = 0;
+var _io = null;
 
 export function setPulpitoLayout(fn) { if (typeof fn === 'function') _layout = fn; }
 
@@ -35,29 +36,15 @@ function _domStatus(div) {
   return m ? m[1] : null;
 }
 
-// ---------- el dibujo: el pulpo del logo / pull_pulpo.js simplificado para ~8 px, en su POSICIÓN NORMAL (cabeza grande con su copete y
-// cinco tentáculos en reposo, rizados abajo; nunca estirados). Solo dos estados (dueño 07-12): da vueltas entero (enviando, aún no puede)
-// o queda quieto con los ojos como dos ✕ blancos (no se pudo). Los ✕ ocupan casi toda la cara para que se lean a ese tamaño.
-var HR = 8.6, HY = -2.8, EX = 4, EY = -2.2, XK = 2.9;
-function _tents() {
-  var d = '';
-  [-5.6, -2.8, 0, 2.8, 5.6].forEach(function(x) {
-    var dx = 2.2 * (x < 0 ? -1 : 1);
-    d += 'M' + x + ' 2 Q' + (x + dx * 0.2).toFixed(2) + ' 7.5 ' + (x + dx).toFixed(2) + ' 9.2 Q' + (x + dx * 1.9).toFixed(2) + ' 10.4 ' + (x + dx * 1.6).toFixed(2) + ' 7.6 ';
-  });
-  return d;
-}
-function _x(cx) { return 'M' + (cx - XK) + ' ' + (EY - XK) + ' L' + (cx + XK) + ' ' + (EY + XK) + ' M' + (cx + XK) + ' ' + (EY - XK) + ' L' + (cx - XK) + ' ' + (EY + XK); }
+// ---------- el dibujo (dueño 07-12, ya 3 veces: SIN pulpo). Solo dos estados en el sitio de las palomitas, del alto de ✓✓:
+//   · enviando y aún no sale: un CÍRCULO abierto que gira (como el de cargar), del color de las palomitas;
+//   · no se pudo: una ✕ quieta. Sale → ✓, llega → ✓✓ (las palomitas normales).
 export function pulpitoSvg(dead) {
-  var g = 'nxpu' + (++_gid), d = _tents(), xx = _x(-EX) + ' ' + _x(EX);
-  var eyes = dead ? '<path d="' + xx + '" stroke="#0b0f24" stroke-width="2.9" stroke-linecap="round" fill="none"/><path class="nx-pulp-xx" d="' + xx + '" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>'
-    : '<circle cx="' + (-EX + 0.6) + '" cy="' + EY + '" r="2.1" fill="#0b0f24"/><circle cx="' + (EX - 0.6) + '" cy="' + EY + '" r="2.1" fill="#0b0f24"/>';
-  return '<svg class="nx-pulp-svg' + (dead ? ' nx-pulp-svg-dead' : '') + '" viewBox="-12 -12 24 24" aria-hidden="true">' +
-    '<defs><linearGradient id="' + g + '" gradientUnits="userSpaceOnUse" x1="-4" y1="-11" x2="4" y2="11"><stop offset="0" stop-color="#4cc6ff"/><stop offset="1" stop-color="#6a4cff"/></linearGradient></defs>' +
-    '<g fill="none" stroke-linecap="round"><path d="' + d + '" stroke="#fff" stroke-opacity="0.9" stroke-width="4.2"/><path d="' + d + '" stroke="url(#' + g + ')" stroke-width="2.8"/></g>' +
-    '<path d="M0 ' + (HY - HR) + ' A' + HR + ' ' + HR + ' 0 1 1 ' + (-HR) + ' ' + HY + ' Q' + (-HR) + ' ' + (HY - HR * 0.7).toFixed(2) + ' ' + (-HR * 0.62).toFixed(2) + ' ' + (HY - HR * 1.2).toFixed(2) +
-      ' Q' + (-HR * 0.3).toFixed(2) + ' ' + (HY - HR * 1.08).toFixed(2) + ' 0 ' + (HY - HR) + 'Z" fill="url(#' + g + ')" stroke="#fff" stroke-opacity="0.9" stroke-width="1"/>' +
-    eyes + '</svg>';
+  var body = dead
+    ? '<path class="nx-pulp-xx" d="M-6.5 -6.5 L6.5 6.5 M6.5 -6.5 L-6.5 6.5" stroke="#ff8a8a" stroke-width="3.2" stroke-linecap="round" fill="none"/>'
+    : '<circle cx="0" cy="0" r="8" stroke="currentColor" stroke-opacity="0.25" stroke-width="3" fill="none"/>' +
+      '<path d="M0 -8 A8 8 0 0 1 8 0" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/>';
+  return '<svg class="nx-pulp-svg' + (dead ? ' nx-pulp-svg-dead' : '') + '" viewBox="-12 -12 24 24" aria-hidden="true">' + body + '</svg>';
 }
 
 function _observe(el) {
@@ -123,7 +110,7 @@ function _clearVisual(div) {
   if (had) _layout();
 }
 
-// why = '' (atascado: pulpito girando) | 'file' | '24h' (no se pudo: el mismo pulpito, quieto, con los ojos ✕)
+// why = '' (atascado: círculo girando) | 'file' | '24h' (no se pudo: una ✕ quieta)
 function _paintStuck(div, cid, msgId, why) {
   var dead = !!why;
   div._nxWhy = why || '';
@@ -228,7 +215,7 @@ function _check(msgId, job, last) {
 function _die(msgId, job, why) {
   job.dead = why;
   if (job.timer) { clearTimeout(job.timer); job.timer = null; }
-  console.log('[PULPITO] ' + msgId + ': no salió (' + why + '); pulpito quieto con ojos ✕ («Intentar ya» al tocarlo)'); // i18n-ok: registro
+  console.log('[PULPITO] ' + msgId + ': no salió (' + why + '); ✕ quieta («Intentar ya» al tocarlo)'); // i18n-ok: registro
   var div = _divOf(msgId);
   if (div) _paintDead(div, job.cid, msgId, why);
 }
@@ -278,7 +265,7 @@ export function blockPulpito(el, rows) {
     return;
   }
   el._nxBlkRows = rows;
-  // Quieto con ojos ✕ solo si TODAS las líneas atascadas ya no se pudieron; si alguna sigue intentándose, gira
+  // ✕ quieta solo si TODAS las líneas atascadas ya no se pudieron; si alguna sigue intentándose, gira
   var dead = rows.every(function(r) { return r.classList.contains('nx-pulp-dead'); });
   if (b && b.classList.contains('nx-pulpito-dead') !== dead) { _unobserve(b); b.remove(); b = null; var oi = el.querySelector(':scope > .nx-pulp-info'); if (oi) oi.remove(); }
   if (!b) {
