@@ -655,4 +655,7 @@ export default {
   once_note: "仅看一次：打开后即删除并禁止截图，但无法阻止别人用另一部手机拍下来。",
   chat_unreadable: "暂时无法读取此聊天的记录。没有删除任何内容：将自动重试。",
   nexoid_new_damaged: "无法读取你的 NEXO ID(已损坏),已创建新的 ID:你的联系人会把你看作新的人。如果你有账号备份,可以恢复。",
+  game_rank_all: "全部",
+  game_rank_by_wins: "按胜场",
+  game_rank_by_score: "按分数",
 };

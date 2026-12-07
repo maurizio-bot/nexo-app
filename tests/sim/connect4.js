@@ -129,8 +129,28 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.ranking_B_0v1 = !!(h2hB && h2hB.w === 0 && h2hB.l === 1);
   const lbA = A.win.__nexoGameLeaderboard();
   r.leaderboard_A = Array.isArray(lbA) && lbA.length >= 1 && lbA[0].w === 1 && lbA[0].l === 0;
+  // Dueño 07-12: PUNTAJE por partida (ganar 100 + 3 por hueco, perder 2 por ficha propia; los dos teléfonos igual) y
+  // CLASIFICACIÓN con selector (yo como fila; por ganadas / por puntaje).
+  const fin = stA(gid).board, huecos = fin.filter((c) => !c).length, fichasY = fin.filter((c) => c === 'Y').length;
+  r.puntos_A = h2hA.b; r.puntos_B = h2hB.b;
+  r.puntaje_A_gana = h2hA.b === 100 + 3 * huecos && h2hA.ob === 2 * fichasY;
+  r.puntaje_B_igual = h2hB.b === h2hA.ob && h2hB.ob === h2hA.b;
+  const lbB = B.win.__nexoGameLeaderboard('c4', 'wins'), lbBs = B.win.__nexoGameLeaderboard('c4', 'score');
+  r.clasif_B_por_ganadas = lbB.length === 2 && !lbB[0].me && lbB[0].w === 1 && lbB[1].me && lbB[1].l === 1;
+  r.clasif_B_por_puntaje = lbBs.length === 2 && !lbBs[0].me && lbBs[0].best === h2hA.b && lbBs[1].best === h2hB.b;
+  r.todos_sin_puntaje = A.win.__nexoGameLeaderboard().every((x) => x.best === 0);
+  A.win.__nexoOpenLeaderboard();
+  const doc = A.win.document, rowsTxt = () => Array.from(doc.querySelectorAll('#game-rank-overlay .game-rank-score')).map((e) => e.textContent);
+  const btn = (v) => doc.querySelector('#game-rank-overlay .game-rank-segbtn[data-v="' + v + '"]');
+  r.ui_todos_sin_estrella = rowsTxt().length === 2 && rowsTxt().every((t) => t.indexOf('★') < 0);
+  btn('score').dispatchEvent(new A.win.MouseEvent('click', { bubbles: true }));
+  r.ui_por_puntaje = btn('c4').classList.contains('on') && (rowsTxt()[0] || '').indexOf('★ ' + h2hA.b) === 0;
+  btn('').dispatchEvent(new A.win.MouseEvent('click', { bubbles: true }));
+  r.ui_todos_vuelve_a_ganadas = btn('wins').classList.contains('on') && rowsTxt().every((t) => t.indexOf('★') < 0);
+  A.win.__nexoCloseGamePicker();
+  r.puntaje = !!(r.puntaje_A_gana && r.puntaje_B_igual && r.clasif_B_por_ganadas && r.clasif_B_por_puntaje && r.todos_sin_puntaje && r.ui_todos_sin_estrella && r.ui_por_puntaje && r.ui_todos_vuelve_a_ganadas);
 
-  r.resultado = (r.gid && r.b_recibe_invite && r.mismo_gid && r.b_autoopen_pendiente && r.b_abre_al_entrar && r.a_recibe && r.ilegal_turno && r.a_gana && r.b_ve_gana && r.ranking_A_1v0 && r.ranking_B_0v1 && r.leaderboard_A && r.b_tetris_abierto && r.b_tetris_se_pausa && r.b_tetris_reanuda) ? 'OK' : 'FALLO';
+  r.resultado = (r.gid && r.b_recibe_invite && r.mismo_gid && r.b_autoopen_pendiente && r.b_abre_al_entrar && r.a_recibe && r.ilegal_turno && r.a_gana && r.b_ve_gana && r.ranking_A_1v0 && r.ranking_B_0v1 && r.leaderboard_A && r.puntaje && r.b_tetris_abierto && r.b_tetris_se_pausa && r.b_tetris_reanuda) ? 'OK' : 'FALLO';
   console.log('C4 ' + JSON.stringify(r));
   try { fs.writeFileSync(path.join(buildDir, 'last_logs_connect4.txt'), logs.slice(-250).join('\n')); } catch (e) {}
   process.exit(0);

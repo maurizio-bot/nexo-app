@@ -655,4 +655,7 @@ export default {
   once_note: "Isang beses lang makikita: nabubura pagkabukas at hinaharangan ang screenshot, pero hindi nito mapipigilan ang pagkuha ng litrato gamit ang ibang telepono.",
   chat_unreadable: "Hindi pa mabasa ang history ng chat na ito. Walang nabura: kusa itong susubukang muli.",
   nexoid_new_damaged: "Hindi mabasa ang iyong NEXO ID (sira ito) kaya gumawa ng bago: makikita ka ng iyong mga contact bilang bagong tao. Kung may kopya ka ng iyong account, maaari mo itong ibalik.",
+  game_rank_all: "Lahat",
+  game_rank_by_wins: "Ayon sa panalo",
+  game_rank_by_score: "Ayon sa puntos",
 };

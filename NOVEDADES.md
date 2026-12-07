@@ -26,6 +26,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Fotos y archivos medianos también por Wi-Fi Aware, punto de acceso local y Bluetooth clásico.
 - Con mucha gente cerca, la app trabaja menos y gasta menos batería.
 - Al volver a la app ya no relee los chats de todos tus contactos.
+- Juegos: puntaje en cada partida y ranking por ganadas o por puntaje, con tu mejor marca.
 </es-419>
 <!-- /APK -->
 

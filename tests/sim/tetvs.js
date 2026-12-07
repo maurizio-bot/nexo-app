@@ -116,6 +116,8 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.desordenada_entra = stB(gidB).recv === 10;
 
   // A se topa (pierde). Manda 'over' (con su seq real, MENOR que los de arriba: también entra). A pierde; B, que seguía vivo, gana.
+  A.win.__nexoTvsAddScore(gid, 1234); B.win.__nexoTvsAddScore(gidB, 4321);   // dueño 07-12: puntaje del rival en la clasificación
+  const scA = stA(gid).score, scB = stB(gidB).score;
   A.win.__nexoTvsTopOut(gid);
   r.a_pierde = !!(stA(gid) && stA(gid).over && stA(gid).winner === 'opp');
   r.b_gana = (await waitFor(async () => { const s = stB(gidB); return s && s.over && s.winner === 'me'; }, 30000)) !== null;
@@ -125,10 +127,17 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const h2hA = A.win.__nexoGameH2H(id('B'), 'tetvs'), h2hB = B.win.__nexoGameH2H(id('A'), 'tetvs');
   r.ranking_A_0v1 = !!(h2hA && h2hA.w === 0 && h2hA.l === 1);
   r.ranking_B_1v0 = !!(h2hB && h2hB.w === 1 && h2hB.l === 0);
+  // Dueño 07-12: cada uno guarda su mejor puntaje y el del rival (el que pierde lo manda en «over»; el que gana responde «fin»)
+  await waitFor(async () => { const h = A.win.__nexoGameH2H(id('B'), 'tetvs'); return h.ob === scB ? h : null; }, 20000);
+  const hA = A.win.__nexoGameH2H(id('B'), 'tetvs');
+  r.puntos = { A: scA, B: scB, A_ve: hA, B_ve: h2hB };
+  r.puntaje_rivales = !!(hA.b === scA && hA.ob === scB && h2hB.b === scB && h2hB.ob === scA);
+  const lbA = A.win.__nexoGameLeaderboard('tetvs', 'score');
+  r.clasif_por_puntaje = lbA.length === 2 && !lbA[0].me && lbA[0].best === scB && lbA[1].me && lbA[1].best === scA;
 
   r.errores = logs.filter((l) => /PAGEERROR|TypeError|is not a function/.test(l)).slice(0, 5);
   r.resultado = (r.gid && r.b_recibe && r.mismo_gid && r.semilla_compartida && r.b_recibe_basura_1linea && r.b_recibe_basura_3 && r.basura_crece_tablero &&
-    r.basura_invalida_ignorada && r.valido_tras_invalido && r.desordenada_entra && r.a_pierde && r.b_gana && r.ranking_A_0v1 && r.ranking_B_1v0 && r.errores.length === 0) ? 'OK' : 'FALLO';
+    r.basura_invalida_ignorada && r.valido_tras_invalido && r.desordenada_entra && r.a_pierde && r.b_gana && r.ranking_A_0v1 && r.ranking_B_1v0 && r.puntaje_rivales && r.clasif_por_puntaje && r.errores.length === 0) ? 'OK' : 'FALLO';
   console.log('TVS ' + JSON.stringify(r));
   try { fs.writeFileSync(path.join(buildDir, 'last_logs_tetvs.txt'), logs.slice(-250).join('\n')); } catch (e) {}
   process.exit(0);

@@ -655,4 +655,7 @@ export default {
   once_note: "Ver uma vez: é apagada ao abrir e bloqueia capturas de tela, mas não impede que alguém a fotografe com outro celular.",
   chat_unreadable: "Ainda não foi possível ler o histórico desta conversa. Nada foi apagado: tentará de novo sozinho.",
   nexoid_new_damaged: "Não foi possível ler o seu NEXO ID (estava danificado) e foi criado um novo: os seus contatos verão você como alguém novo. Se tinha uma cópia da sua conta, pode recuperá-la.",
+  game_rank_all: "Todos",
+  game_rank_by_wins: "Por vitórias",
+  game_rank_by_score: "Por pontuação",
 };

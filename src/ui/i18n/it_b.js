@@ -655,4 +655,7 @@ export default {
   once_note: "Visualizza una volta: si cancella dopo l'apertura e blocca gli screenshot, ma non impedisce che venga fotografata con un altro telefono.",
   chat_unreadable: "Non è ancora stato possibile leggere la cronologia di questa chat. Non è stato cancellato nulla: si riprova da solo.",
   nexoid_new_damaged: "Non è stato possibile leggere il tuo NEXO ID (era danneggiato) e ne è stato creato uno nuovo: i tuoi contatti ti vedranno come una persona nuova. Se avevi una copia del tuo account, puoi recuperarla.",
+  game_rank_all: "Tutti",
+  game_rank_by_wins: "Per vittorie",
+  game_rank_by_score: "Per punteggio",
 };
