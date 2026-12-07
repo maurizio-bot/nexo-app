@@ -60,8 +60,7 @@ class NetBg(
     private val onBlob: (id: String, json: String?) -> Unit = { _, _ -> },
 ) {
     @Volatile private var grpGenAt = 0L // SEG-5: último aviso genérico de grupo
-    // lee (fase 1, 28-11): los relés donde lee ese contacto (su último anuncio, ya filtrado por la app con lecturasDe); vacío = no se sabe
-    // rep (SEG-3, 07-12): ese contacto escucha repartido con mi misma lista común: lo suyo va al par de relés de la etiqueta
+    // lee (fase 1, 28-11): relés donde lee ese contacto (ya filtrado con lecturasDe; vacío = no se sabe); rep (SEG-3): escucha repartido
     class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false)
     // 3190: solicitud de contacto de mi buzón. kind = "req" (me quieren agregar) o "acc" (aceptó una solicitud MÍA); twin = nombre del
     // contacto que ya tengo con ese mismo nombre y otro NEXO ID (posible impostor), o ""
