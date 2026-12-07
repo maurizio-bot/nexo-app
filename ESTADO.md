@@ -24,6 +24,10 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~14:20 México — sesión de diagnósticos 3239 CERRADA (orden del dueño: sigue solo «Revisión de sesiones anteriores»).** En
+  NEXOCHAT [skip ci], entran en la próxima APK: ff3c8a0 (diag. Motorola 13:03: `net→ninguno` por el aviso «me voy» del contacto y su
+  vuelta no mandan `cambio_camino`; caminotarde C3) y b66ce0a/7e1cfae (lpvida S8 → S8V A menor ≤ 30 s y S8R A mayor ≤ 5 s, siempre
+  los dos en el CI). Antes: copiacandado H1, copiacuenta G1/G2, lpvida S8 (9fd8682, b473638). Nada pendiente de esta sesión.
 - **07-12 ~10:20 México — diagnósticos 3239 del S24 (Vivo) revisados:** sin fallo de caminos. Arreglo 1a5516e [skip ci] (va en la
   próxima APK): `cambio_camino` no se manda si el aviso llega >60 s tarde (app detrás) ni si el contacto se actualizó en ese rato (`caminotarde`).
 - **07-12 ~09:30 México — SEGURIDAD EN NEXOCHAT (b91e3ee), APK AÚN SIN SALIR: CI EN ROJO solo en el CI.** Subido por orden del dueño
