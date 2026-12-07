@@ -58,4 +58,16 @@ class LinkLpTest {
         // un JSON descomunal o roto con la forma de la prueba no rompe nada
         assertNull(LinkLp.read("""{"type":"lp","id":"0000a001","x":""" + "[".repeat(200)))
     }
+
+    /** Seguridad 07-12: un error al calcular la firma (clave rota) no es «sin clave»: comprobar da MALA/MALO; preguntar sale sin firma. */
+    @Test fun firmaQueFalla_noCuentaComoSinClave() {
+        val ok: (String, String) -> String? = { _, _ -> "AAAAAAAAAAAAAAAA" }
+        val roto: (String, String) -> String? = { _, _ -> throw IllegalArgumentException("clave vacía") }
+        val q = LinkLp.read(LinkLp.build("0000a001", "nxaaaaaaaa", "nxbbbbbbbb", true, ok))!!
+        assertEquals(LinkLp.Proof.MALO, LinkLp.proofOf(q, "nxbbbbbbbb", roto))
+        val r = LinkLp.read(LinkLp.answer(q, "nxbbbbbbbb", true, true, ok))!!
+        assertEquals(LinkLp.Check.MALA, LinkLp.check(r, "nxaaaaaaaa", "nxbbbbbbbb", sign = roto))
+        assertFalse(LinkLp.build("0000a002", "nxaaaaaaaa", "nxbbbbbbbb", true, roto).contains("\"t\":"))
+        assertTrue(LinkLp.answer(q, "nxbbbbbbbb", true, true, roto).let { !it.contains("\"fr\"") })
+    }
 }

@@ -209,7 +209,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         val my = me.lowercase()
         if (my.isEmpty() || info.from.isEmpty()) return
         val o = JSONObject().put("v", 1).put("type", "ack").put("msgId", info.msgId).put("from", my).put("ts", now())
-        val a = sink.ackSign(info.from, "ack|${info.msgId}|$my|${info.from}")
+        val a = try { sink.ackSign(info.from, "ack|${info.msgId}|$my|${info.from}") } catch (e: Throwable) { null } // sin firma: el emisor la ignora
         if (a != null) o.put("a", a)
         sink.send(link, o.toString())
     }

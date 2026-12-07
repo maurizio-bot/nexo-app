@@ -206,8 +206,10 @@ private fun NexoBlePlugin.linkConnect(a: LinkCore.Out.Connect) {
 // Solo para CONTESTAR (y reconocer una pregunta firmada): mis PREGUNTAS van con la clave de contacto (linkSignAsk). PORQUÉ (reconecta.js
 // S17): si quien pide agregar preguntaba firmado con la del agregado antes de que el otro tuviera la suya, el otro contestaba sin firma
 // → «no probó ser él» al revés. Contestar firmado solo a quien ya firma no crea ese hueco.
-private fun linkSign(nx: String, fields: String): String? = try { (ackKeys[nx] ?: NexoBlePlugin.addKeys[nx])?.let { ackTag(it, fields) } } catch (e: Throwable) { null }
-private fun linkSignAsk(nx: String, fields: String): String? = try { ackKeys[nx]?.let { ackTag(it, fields) } } catch (e: Throwable) { null }
+// Seguridad 07-12: null SOLO = sin clave; con clave y firma imposible LANZA (LinkLp lo cuenta como firma mala al comprobar y como
+// «sin firma» al preguntar). Antes un error salía como «sin clave» y la respuesta valía sin comprobarse.
+private fun linkSign(nx: String, fields: String): String? = (ackKeys[nx] ?: NexoBlePlugin.addKeys[nx])?.let { ackTag(it, fields) }
+private fun linkSignAsk(nx: String, fields: String): String? = ackKeys[nx]?.let { ackTag(it, fields) }
 
 /** La pregunta `lp` sale por la cola de siempre, delante de todo lo encolado (WritePacing.urgentIndex). Si ya no hay enlace con esa
  *  dirección no se encola nada (la máquina lo sabrá con las tablas). */
