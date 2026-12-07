@@ -21,13 +21,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Copia de la cuenta: interruptor en Ajustes → Copia de seguridad; se guarda sola en Documentos › Nexbeat.
-- El enlace de invitación vuelve a abrir Nexbeat.
-- Deslizar hacia abajo la lista de chats pone al día tus chats.
-- Fotos, archivos y mensajes de grupo perdidos vuelven solos.
-- Sin botón «Reintentar»: lo que no sale se reintenta solo; un círculo gira mientras se envía y una ✕ si no se pudo.
-- Los archivos que te dejan en el buzón bajan más rápido.
-- Avisos de grupo con la app cerrada; puntito rojo también dentro de Ajustes.
+- Lo que no sale se reintenta solo: un círculo gira mientras se envía y una ✕ si no se pudo.
+- Si un archivo del teléfono no se puede leer, ya no se pierden chats, grupos ni tu cuenta.
+- Recuperar la cuenta con un contacto pide un PIN de 8 cifras, más difícil de adivinar.
+- Los archivos del buzón bajan más rápido.
+- Copia de la cuenta: interruptor en Ajustes; se guarda en Documentos › Nexbeat.
+- Deslizar hacia abajo pone al día tus chats.
+- Avisos de grupo con la app cerrada.
 </es-419>
 <!-- /APK -->
 

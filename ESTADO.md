@@ -24,6 +24,16 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 México — PAQUETE A SUBIDO a NEXOCHAT (sesión «Ponte al día», rama `ccr-89306846-8b288q`).** Orden del dueño: A → APK
+  (revisión `prepush.js` corriendo A LA PAR de la APK; si algo sale rojo, se arregla y se sube otra) → C → APK → auditoría.
+  Lleva: integración de `ccr-02e4cf5d-cfdsea` (S2/S3, puntito, estado de envío SIN pulpo: módulo `envio_estado.js`); pérdida de datos
+  A1/A2 + mismo patrón (identidad, ratchet, chats, NEXO ID, grupos, ajustes, secuencia, transferencias, no leídos, nombre); A3 + Fénix
+  aprobado (PIN 8 cifras con 1 contacto, Argon2id `hash-wasm` y CSP `wasm-unsafe-eval`, esperas crecientes, migración PBKDF2); A4
+  (custodia de Jump solo tras guardar) y B5 (`lastSeen` de grupo solo con sobre abierto); MANDO ÚNICO C1 (WD y puente en `elegir()`,
+  🔴3 internet prestado al final, gemelo `EstRegla.kt`); buzón: relés del puntero abiertos a la vez (2,7 KB/s); textos honestos (§1.9 b).
+  **Pendiente del dueño:** enlace de invitación (punto 6 del privado), paso GitHub→tienda, ✓✓ de grupo. **Queda en C1:** `wd.eligible`
+  y `big_file.route` fuera de `elegir()`; E4 (llamada). **Riesgo anotado:** aviso falso de grupo con la app cerrada (el nativo no
+  tiene la llave): a la auditoría. **Siguiente: C** (auditoría de caminos F0–F5, multitud EDC, caminos nuevos) y luego seguridad.
 - **07-12 ~01:30 México — CIERRE de la sesión «Nueva sesión» (rama `ccr-02e4cf5d-cfdsea`, en GitHub, NO en NEXOCHAT).** Encima del
   paso (1): **estado de envío decidido por el dueño** (b95237e): palomitas ✓/✓✓, círculo girando mientras se manda, ✕ si no se pudo (el
   pulpito se descartó; reintento automático y «Intentar ya» al tocar siguen). **Prepush entero AÚN NO corrido sobre b95237e** (se paró
