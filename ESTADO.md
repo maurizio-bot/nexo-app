@@ -24,6 +24,8 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~05:40 México — APK 3239 (A + C) VERDE en el CI** (batería entera; la 3238 se canceló al subir C). Revisión previa local
+  179 ✓ / 0 ✗ al pararla (el CI ya la cubría). Sesión al tope de contexto: la siguiente arranca de aquí.
 - **07-12 ~04:45 México — PAQUETE C SUBIDO a NEXOCHAT (sesión «Ponte al día»).** Encima de A (APK 3238 = A + arreglo del CI 3237:
   calidad.js —el arranque arrastraba la pantalla, aviso a `toast.js`— y esperas.js —medía con reloj fijo—). C lleva: auditoría de
   caminos A1–A3 + F5 (`wd.eligible` y `big_file.route` ya en `elegir()`; prueba `auditcaminos.js`); multitud EDC cambios 3 y 9
