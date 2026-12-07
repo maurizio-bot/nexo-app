@@ -919,7 +919,7 @@ export default {
   invite_title: "Mag-imbita sa Nexbeat",
   invite_sub: "Magpadala ng link: kung sino ang mag-tap nito ay idadagdag ka. Valid nang 7 araw at para sa isang tao.",
   invite_more: "Iba pa",
-  invite_text: "Sumali ka sa akin sa Nexbeat: mga mensahe at tawag kahit walang signal, walang phone number, end-to-end encrypted. I-tap dito para i-add ako: {link}",
+  invite_text: "Sumali ka sa akin sa Nexbeat: mga mensahe at tawag sa internet at, kahit walang signal, sa mga malapit sa iyo; walang phone number, end-to-end encrypted. I-tap dito para i-add ako: {link}",
   invite_copied: "Nakopya ang imbitasyon: i-paste kahit saan.",
   invite_opened: "Inimbitahan ka ni {id}: i-tap ang «Idagdag» para padalhan siya ng request.",
   req_from_invite: "tinanggap ang imbitasyon mo",

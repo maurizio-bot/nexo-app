@@ -108,12 +108,26 @@ export function _openGalleryReview(files, opts, onSend) {
         eye.classList.toggle('active', once[i]);
         cell.classList.toggle('is-once', once[i]);
         eye.setAttribute('aria-pressed', once[i] ? 'true' : 'false');
+        _onceNote(ov, once.some(Boolean));
       });
       cell.appendChild(eye);
     }
     grid.appendChild(cell);
   });
   var sendBtn = ov.querySelector('#nexo-grev-send');
+  // 07-12 (AREAS «prometer solo lo garantizado», ESTANDAR §1.9 b): «ver una vez» se borra al abrirla y bloquea las capturas, pero no
+  // impide que le tomen una foto con otro teléfono: se dice, en la misma pantalla, mientras haya alguna marcada.
+  function _onceNote(root, on) {
+    var n = root.querySelector('.nx-grev-once-note');
+    if (!on) { if (n) n.remove(); return; }
+    if (n) return;
+    n = document.createElement('div');
+    n.className = 'nx-grev-once-note';
+    n.setAttribute('role', 'note');
+    n.textContent = t('once_note', 'Ver una vez: se borra al abrirla y bloquea las capturas, pero no evita que le tomen una foto con otro teléfono.');
+    var bar = root.querySelector('.nx-grev-bar');
+    if (bar && bar.parentNode) bar.parentNode.insertBefore(n, bar); else root.appendChild(n);
+  }
   sendBtn.textContent = t('media_send_count', 'Enviar (') + files.length + ')';
   function close() {
     if (closed) return;

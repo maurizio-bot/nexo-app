@@ -116,7 +116,7 @@ export function nameGate(bi, opts) {
   var pre = _clean(opts.prefill || ''); // DOC2 #5 (29-11): vacío al empezar (antes el nombre del teléfono, p. ej. «Galaxy A54», que muchos aceptaban sin leer)
   if (pre) input.value = pre;
   var warn = document.createElement('div'); warn.className = 'nm-warn';
-  warn.innerHTML = t('name_gate_warn2', '✍️ <b>Tu nombre real, como te conocen.</b> Queda fijo para que nadie pueda hacerse pasar por otro.'); // DOC2 #5: sin el «NO» en rojo
+  warn.innerHTML = t('name_gate_warn2', '✍️ <b>Tu nombre real, como te conocen.</b> Queda fijo: así tus contactos siempre te reconocen.'); // DOC2 #5: sin el «NO» en rojo
   var primary = document.createElement('button'); primary.className = 'nm-primary'; primary.id = 'nexo-name-ok';
   primary.textContent = t('name_gate_ok', 'Confirmar mi nombre');
   box.append(icon, title, body, input, warn, primary);

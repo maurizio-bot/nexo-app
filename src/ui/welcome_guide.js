@@ -252,7 +252,7 @@ function _slides() {
     { cover: true, c: ['#2f7bff', '#8a3dff'], k: '' },
     { c: ['#2f7bff', '#8a3dff'], sc: 'hero', k: t('welcome_k1', 'Hola 👋'),
       title: t('welcome_s1_title', 'Bienvenido a Nexbeat'),
-      tag: t('welcome_s1_tag', 'La mensajería que <b>nunca se queda sin camino</b>.'),
+      tag: t('welcome_s1_tag', 'La mensajería que <b>busca todos los caminos</b>.'),
       tips: [['🛤️', t('welcome_s1_t1', 'Bluetooth, Wi-Fi, internet o el puente de otro Nexbeat: <b>si uno falla, usa otro</b>.')],
         ['🔒', t('welcome_s1_t2', 'Todo va <b>cifrado de extremo a extremo</b>: solo tú y quien recibe lo pueden leer.')],
         ['🚇', t('welcome_s1_t3', 'En el metro, en un festival lleno o sin señal: <b>Nexbeat busca por dónde</b>.')]] },

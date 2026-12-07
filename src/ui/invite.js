@@ -45,7 +45,7 @@ export function inviteLink(myId, code, name) {
 // digan «Ana te invita» antes de conectar. Va después de «#»: tampoco llega a ningún servidor.
 function _cleanName(n) { return String(n || '').replace(/[^\p{L}\s'\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30); }
 /** Texto de la invitación (el del idioma de la app) con el enlace. */
-export function inviteText(link) { return t('invite_text', 'Te invito a Nexbeat: mensajes y llamadas aunque no haya señal, sin número de teléfono y cifrado de punta a punta. Toca aquí para agregarme: {link}').replace('{link}', link); }
+export function inviteText(link) { return t('invite_text', 'Te invito a Nexbeat: mensajes y llamadas por internet y, sin señal, con quien esté cerca; sin número de teléfono y cifrado de punta a punta. Toca aquí para agregarme: {link}').replace('{link}', link); }
 
 /** Invitación nueva: guarda el código (7 días, un uso) y devuelve { code, link, text }; null sin NEXO ID. */
 export function createInvite(myId, myName) {

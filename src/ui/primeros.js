@@ -365,7 +365,7 @@ export function primerosInstall() {
     if (d.groupId || _get(K_MAGIA_LLEGO) === '1') return;
     if (typeof navigator === 'undefined' || navigator.onLine !== false) return;
     _set(K_MAGIA_LLEGO, '1');
-    _toast(t('pri_magia_llego', 'Llegó sin internet ✨ Esto solo lo hace Nexbeat.'), 7000);
+    _toast(t('pri_magia_llego', 'Llegó sin internet ✨'), 7000);
   });
   window.addEventListener('nexo:ble:openChat', function(e) {
     var d = (e && e.detail) || {};

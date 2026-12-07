@@ -919,7 +919,7 @@ export default {
   invite_title: "Mời dùng Nexbeat",
   invite_sub: "Gửi một liên kết: ai chạm vào sẽ thêm bạn. Có hiệu lực 7 ngày và cho một người.",
   invite_more: "Thêm",
-  invite_text: "Dùng Nexbeat với mình nhé: nhắn tin và gọi ngay cả khi không có sóng, không cần số điện thoại, mã hóa đầu cuối. Chạm vào đây để thêm mình: {link}",
+  invite_text: "Tham gia Nexbeat cùng mình: nhắn tin và gọi qua internet và, khi không có sóng, với người ở gần; không cần số điện thoại, mã hóa đầu cuối. Chạm vào đây để thêm mình: {link}",
   invite_copied: "Đã sao chép lời mời: dán vào bất cứ đâu.",
   invite_opened: "{id} đã mời bạn: chạm «Thêm» để gửi lời mời cho họ.",
   req_from_invite: "đã chấp nhận lời mời của bạn",

@@ -919,7 +919,7 @@ export default {
   invite_title: "Invitar a Nexbeat",
   invite_sub: "Manda un enlace: quien lo toque te agrega. Vale 7 días y para una persona.",
   invite_more: "Más",
-  invite_text: "Te invito a Nexbeat: mensajes y llamadas aunque no haya señal, sin número de teléfono y cifrado de punta a punta. Toca aquí para agregarme: {link}",
+  invite_text: "Te invito a Nexbeat: mensajes y llamadas por internet y, sin señal, con quien esté cerca; sin número de teléfono y cifrado de punta a punta. Toca aquí para agregarme: {link}",
   invite_copied: "Invitación copiada: pégala donde quieras.",
   invite_opened: "Te invitó {id}: toca «Agregar» para mandarle la solicitud.",
   req_from_invite: "aceptó tu invitación",

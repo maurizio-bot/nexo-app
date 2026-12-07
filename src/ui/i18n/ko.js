@@ -919,7 +919,7 @@ export default {
   invite_title: "Nexbeat에 초대",
   invite_sub: "링크를 보내세요: 링크를 탭한 사람이 나를 추가해요. 7일 동안 1명만 사용할 수 있어요.",
   invite_more: "더보기",
-  invite_text: "Nexbeat에서 만나요: 신호가 없어도 메시지와 전화가 되고, 전화번호도 필요 없고, 종단간 암호화돼요. 여기를 탭해서 나를 추가해 줘: {link}",
+  invite_text: "Nexbeat에서 함께해요: 인터넷으로 메시지와 통화, 신호가 없을 때는 가까이 있는 사람과도 연결돼요. 전화번호 필요 없음, 종단간 암호화. 여기를 눌러 나를 추가하세요: {link}",
   invite_copied: "초대장을 복사했어요: 어디든 붙여 넣으세요.",
   invite_opened: "{id}님이 초대했어요: «추가»를 탭해서 요청을 보내세요.",
   req_from_invite: "님이 초대를 수락했어요",

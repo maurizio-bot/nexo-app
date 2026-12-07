@@ -919,7 +919,7 @@ export default {
   invite_title: "Undang ke Nexbeat",
   invite_sub: "Kirim link: siapa pun yang mengetuknya akan menambahkan Anda. Berlaku 7 hari dan untuk satu orang.",
   invite_more: "Lainnya",
-  invite_text: "Ayo pakai Nexbeat: pesan dan panggilan bahkan tanpa sinyal, tanpa nomor telepon, terenkripsi end-to-end. Ketuk di sini untuk menambahkan saya: {link}",
+  invite_text: "Ayo gabung di Nexbeat: pesan dan panggilan lewat internet dan, tanpa sinyal, dengan orang di dekatmu; tanpa nomor telepon, terenkripsi end-to-end. Ketuk di sini untuk menambahkanku: {link}",
   invite_copied: "Undangan disalin: tempel di mana saja.",
   invite_opened: "{id} mengundang Anda: ketuk «Tambah» untuk mengirim permintaan.",
   req_from_invite: "menerima undangan Anda",

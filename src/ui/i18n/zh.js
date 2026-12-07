@@ -919,7 +919,7 @@ export default {
   invite_title: "邀请加入 Nexbeat",
   invite_sub: "发送一个链接：点按链接的人就会添加你。7 天内有效，限一人使用。",
   invite_more: "更多",
-  invite_text: "来 Nexbeat 找我吧：即使没有信号也能发消息、打电话，无需手机号，端到端加密。点这里加我：{link}",
+  invite_text: "来 Nexbeat 找我：通过互联网发消息和通话，没有信号时也能和附近的人联系；无需手机号，端到端加密。点这里添加我：{link}",
   invite_copied: "邀请已复制：可粘贴到任何地方。",
   invite_opened: "{id} 邀请了你：点按“添加”向对方发送请求。",
   req_from_invite: "接受了你的邀请",
