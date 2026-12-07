@@ -219,7 +219,7 @@ export class NetLink {
     Array.from(gt.map.keys()).forEach(function(pb, i) { if (gt.keys[i]) tagSk.set(pb, gt.keys[i]); });
     this.tagSk = tagSk;
     // SEG-3: el reparto depende de dónde leo, de lo que anuncié y de quién publica repartido: si cambia, se vuelve a suscribir
-    var rsig = ''; try { var self1 = this; rsig = this.myReads().join(',') + '|' + this._repHist().map(function(l) { return l.join(','); }).join(';') + '|' + cs.map(function(c) { var n = _nid(c.nexoId || c.deviceUUID); return self1._repFrom(n) ? n : ''; }).join(','); } catch (eR) {}
+    var rsig = ''; try { var self1 = this; rsig = this._leoAbiertos().join(',') + '|' + this._repHist().map(function(l) { return l.join(','); }).join(';') + '|' + cs.map(function(c) { var n = _nid(c.nexoId || c.deviceUUID); return self1._repFrom(n) ? n : ''; }).join(','); } catch (eR) {}
     var sig = rsig + '#' + Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).concat(Array.from(pa.keys())).concat(Array.from(gt.map.keys())).sort().join(',');
     var changed = sig !== this._tagSig;
     this._tagSig = sig;
@@ -677,6 +677,7 @@ export class NetLink {
     if (calId) {
       var per = this.calPermiso(nx, calId, Date.now());
       if (!per.ok) { this._calFreno(nx, calId, per); return true; }
+      if (per.causa === 'REPARTO') { opts = Object.assign({}, opts, { solo: true }); var sinRepAll = true; } // net_cal.js: este sobre, a todos los suyos
       // 06-12 (condición 7): la copia de un mensaje de grupo para un miembro que el sobre del grupo ya dejó en un relé que él lee: no sube
       // otro sobre; queda GUARDADA en el calendario (si su app no confirma, el calendario la manda como siempre)
       var gEv = this._grpCov ? await this._grpCovered(nx, calId) : '';
@@ -693,6 +694,10 @@ export class NetLink {
       console.log('[NET] reintento a ' + nx + ': republico el mismo evento (' + String(rep.ev.id || '').slice(0, 8) + ', vez ' + (rep.veces + 1) + ')');
       calPre();
       this._marcar(rep.ev, (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : 'reintento ' + this._claseDe(content)), prio);
+      // 07-12 (CI datosmoviles F6): el reintento (no llegó su ✓✓) va a TODOS los relés donde lee, sin el par del reparto (SEG-3). Con
+      // datos en segundo plano su teléfono escucha solo 2 relés y su último anuncio aún dice 4: si el par de la etiqueta eran los otros
+      // dos, el primer envío y cada reintento se quedaban ahí y el mensaje esperaba a que abriera la app. Lo primero sale repartido.
+      (this._sinRep || (this._sinRep = new WeakSet())).add(rep.ev);
       var pubR = this._publishOwn(rep.ev, rep.ttl === TTL_MSG ? null : this._ownOnlyFor(nx), nx);
       calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;
@@ -753,6 +758,7 @@ export class NetLink {
     // fase 1: lo demás, a los relés que él lee. El saludo iba a TODOS (aún no sé dónde lee); 02-12 (damus «noting too much»): si ya sé dónde
     // lee (su anuncio vigente), el saludo va solo ahí: es donde lo va a leer, y a 27 contactos × todos los relés se pasaba el tope de damus
     var helloNx = hello0 && this.peerReads(nx) ? nx : null;
+    if (sinRepAll) (this._sinRep || (this._sinRep = new WeakSet())).add(ev);
     var pub = this._publishOwn(ev, hello0 || ttl === TTL_MSG ? null : this._ownOnlyFor(nx), hello0 ? helloNx : nx);
     if (repOk) { var selfG = this; pub.then(function() { selfG._repub.guardado(nx, content, rdia); }, function() {}); } // 3172: guardado → el reintento va nuevo
     if (!viaJoin) calOut(pub, ev.id);

@@ -61,7 +61,7 @@ export const CAMBIOS = Object.freeze(['CAIDA', 'SIN_ACK', 'SIN_AVANCE', 'RECHAZO
 // Las que rompen la permanencia y el freno de oscilación (B.3.3/B.3.4)
 export const CAMBIOS_FORZOSOS = Object.freeze(['CAIDA', 'SIN_AVANCE', 'USUARIO']);
 // Las que solo valen para lo GUARDADO (republicar el MISMO evento en otro relé de su lista)
-export const REPUBLICAR_POR = Object.freeze(['RELE_PERDIO', 'LISTA_NUEVA', 'CADUCA', 'USUARIO']); // fase 1b: «Reintentar» a mano también
+export const REPUBLICAR_POR = Object.freeze(['RELE_PERDIO', 'LISTA_NUEVA', 'CADUCA', 'USUARIO', 'REPARTO']); // 07-12: REPARTO (net_cal.js calPermiso) // fase 1b: «Reintentar» a mano también
 
 // B.4.1 Estados de un mensaje y motivos de pausa
 export const ESTADOS = Object.freeze(['CREADO', 'EN_CAMINO', 'PAUSADO', 'GUARDADO', 'ENTREGADO', 'LEIDO']);

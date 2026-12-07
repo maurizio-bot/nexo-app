@@ -207,8 +207,11 @@ export const netPublish = {
     if (ch) this._saveState();
   },
   // Receptor: las etiquetas (#p) y claves NIP-42 que van en el relé r. Las de quien publica repartido, solo en su par; el resto, en todos
+  // 07-12 (CI datosmoviles F6): para repartir cuenta dónde leo DE VERDAD (abiertos). Antes, la lista que anuncio: con los dos relés del
+  // par de una etiqueta caídos (o soltados) esa etiqueta no se escuchaba en ningún lado hasta que volvieran; ahora va a los abiertos.
+  _leoAbiertos() { var self = this; return this.myReads().filter(function(u) { var r = self.relays.get(u); return !!(r && r.open); }); },
   _tagsOn(r) {
-    var self = this, u = this._repU(), leo = this.myReads(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
+    var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
     (this.inTags || new Map()).forEach(function(nx, tag) { add(tag, self._repFrom(nx)); });
     (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo
@@ -589,7 +592,10 @@ export const netPublish = {
     return new Promise(function(resolve, reject) {
       var open = [], cooling = [], reserva = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev);
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
-      if (lee && self._repTo(nx)) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); } // SEG-3: el par de relés de la etiqueta
+      if (lee && self._repTo(nx) && !(self._sinRep && self._sinRep.has(ev))) {
+        var pt = soloP(ev), lee0 = lee; if (pt) lee = destinosReparto(pt, self._repU(), lee); // SEG-3: el par de relés de la etiqueta (un reintento: todos los suyos, net_link.js)
+        if (lee && lee0 && lee.length < lee0.length && ev.id) { var re = self._repEvs || (self._repEvs = new Set()); re.add(ev.id); if (re.size > 500) re.delete(re.values().next().value); } // net_cal.js calPermiso (REPARTO)
+      }
       if (lee) {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).

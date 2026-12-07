@@ -36,6 +36,14 @@ export const netCal = {
     if (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') return { ok: false, entregado: true, hace: now - (r.entregadoAt || now) };
     if (r.estado !== 'GUARDADO') return { ok: true };
     if (now - r.guardadoAt > CAL_CADUCA_MS) { this._calCausa(k, 'CADUCA', now); return { ok: true, causa: 'CADUCA' }; }
+    // 07-12 (CI datosmoviles F6): guardado solo en el PAR de relés de su etiqueta (reparto, SEG-3) y sin ✓✓ a los 8 s: sale UNA vez a
+    // todos los relés donde lee (net_link.js: el reintento va sin reparto). Si los dos del par se le cayeron (o los soltó) y su último
+    // anuncio aún los nombra, el calendario lo daba por «guardado donde él lee» y nadie lo volvía a subir: esperaba a que volviera.
+    var x = this._calX.get(k);
+    if (x && !x.amp && x.ev && this._repEvs && this._repEvs.has(x.ev) && now - r.guardadoAt >= CAL.SIN_ACK_MIN_MS) {
+      x.amp = true;
+      if (this._calCausa(k, 'REPARTO', now)) { console.log('[RUTA] ' + id + ' para ' + nx + ': guardado solo en el par de relés de su etiqueta y sin ✓✓: sale a todos los suyos'); return { ok: true, causa: 'REPARTO' }; } // i18n-ok: registro
+    }
     return { ok: false, hace: now - r.guardadoAt };
   },
   _calCausa(k, causa, now) {

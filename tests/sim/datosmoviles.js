@@ -245,7 +245,18 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
   setNet(A, 'wifi');
   await waitFor(() => settled(A, RELAYS.length)() && settled(B, RELAYS.length)(), 20000);
   await sleep(1500);
-  const solt = [RELAYS[2], RELAYS[3]];
+  // 07-12 (CI ✗✗ F6): se sueltan JUSTO los dos relés del par de la etiqueta con la que A le escribe a B (reparto, SEG-3): el caso
+  // difícil. Antes, con el par ahí, A lo dejaba solo en ellos, B no escuchaba esa etiqueta en los otros y el calendario no lo volvía
+  // a subir: «nuevo» no llegaba (en el CI, siempre que el azar de los NEXO ID ponía el par ahí). Sin reparto: los dos últimos.
+  const nSonda = rel.map((x) => x.events.length);
+  await sendWait(A, B, idB, idA, 'sonda del par'); await sleep(800);
+  // los relés donde quedó la sonda de A (sin los ✓✓ de B): con reparto, el par de la etiqueta (2 de 4); sin reparto, todos
+  const deA = (e) => !(e.tags || []).some((t) => t[0] === 'p' && net(A).inTags && net(A).inTags.has(t[1])); // no es un ✓✓ de B para A
+  const conSonda = RELAYS.filter((u, i) => rel[i].events.slice(nSonda[i]).some(deA));
+  r.F6_sonda = conSonda.map(RN).join(',');
+  const parAB = conSonda.length === 2 ? conSonda : null; // repartido: el texto de A a B quedó solo en su par
+  const solt = parAB && parAB.every((x) => RELAYS.indexOf(x) >= 0) ? parAB : [RELAYS[2], RELAYS[3]];
+  r.F6_par_soltado = solt.map(RN).join(',') + (parAB ? ' (el par de la etiqueta A→B)' : ' (sin reparto)');
   const cerrar = (u) => { const rl = net(B).relays.get(u); if (!rl) return; rl.retryAt = Date.now() + 9e6; const ws = rl.ws; rl.ws = null; rl.open = false; rl.sub = null; if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} } };
   solt.forEach(cerrar);
   r.F6_B_escucha_en_segundo_plano = subs(B).escucha;
