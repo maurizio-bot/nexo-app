@@ -355,8 +355,8 @@ export const ackSync = {
     // después lo perdió, sí se reenvía.
     try {
       var rec = typeof self._blobRecord === 'function' ? self._blobRecord(id) : null, k = String(nx || '').toLowerCase();
-      var why = (self._blobOutRunning && self._blobOutRunning.has(id)) ? 'subiendo al buzón de archivos'
-        : (rec && rec.to && rec.to[k] && rec.to[k] !== 'delivered') ? 'ya está en su buzón de archivos'
+      var why = (self._blobOutRunning && self._blobOutRunning.has(id)) ? 'subiendo al buzón de archivos' // i18n-ok: registro
+        : (rec && rec.to && rec.to[k] && rec.to[k] !== 'delivered') ? 'ya está en su buzón de archivos' // i18n-ok: registro
         : (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) ? 'se está enviando' : '';
       if (why) { console.log('[SYNC] ' + nx + ': ' + id + ' le falta pero ' + why + ': no se manda por otro camino'); return Promise.resolve(false); }
     } catch (eB) {}
