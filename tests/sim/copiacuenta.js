@@ -319,6 +319,10 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   r.R5_ok = !!(r.R5_nueva_s && r.R5_abre_con_la_misma_clave && r.R5_sin_aviso);
 
   // G1: G (con Google) agrega a B → Block Store al día sin preguntar
+  // 07-12 (CI 3240: ✗✗ en GitHub, verde aquí): B ya tiene contactos → anuncia solo su código rotativo (Ronda 2755) y solo se le
+  // encuentra con «Agregar» abierto, como en la vida real. Antes la prueba dependía de que G lo hubiera visto ANTES de ese cambio (carrera).
+  if (process.env.SIN_VISIBLE !== '1') B.bi.setVisible(true);
+  if (process.env.CARRERA === '1') { G.bi.foundDevices.clear(); G.bi.renderNewDeviceBar(); await sleep(300); } // contraprueba: la carrera del CI
   r.G1_agrega_B = await addFound(G, 'B'); await closeChat(G);
   r.G1_bs_s = await waitFor(() => telG.blockStore.has('nexbeat_l') && telG.blockStore.has('nexbeat_c0'), 30000);
   r.G1_entradas = telG.blockStore.size;

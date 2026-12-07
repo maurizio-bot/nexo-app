@@ -128,6 +128,10 @@ const PIN = '24681357';
   r.G2_mismo_id = nx(G) === idG && contactos(G).includes(idB);
 
   // ---------- H: sin PIN ni guardianes → como antes, y Ajustes lo dice ----------
+  // 07-12 (CI 3240: ✗✗ en GitHub, verde aquí): B ya tiene contactos → anuncia solo su código rotativo (Ronda 2755) y solo se le
+  // encuentra con «Agregar» abierto, como en la vida real. Antes la prueba dependía de que H lo hubiera visto ANTES de ese cambio (carrera).
+  if (process.env.SIN_VISIBLE !== '1') B.bi.setVisible(true);
+  if (process.env.CARRERA === '1') { H.bi.foundDevices.clear(); H.bi.renderNewDeviceBar(); await sleep(300); } // contraprueba: la carrera del CI
   r.H1_agrega_B = await addFound(H, 'B'); await closeChat(H);
   r.H1_v1_s = await waitFor(() => { const h = bsCabecera(telH); return !!(h && h.v === 1); }, 60000);
   H.win.__nexoOpenSettings(); await waitFor(() => !!$(H, 'nexo-copia-status'), 10000); await sleep(500);
