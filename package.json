@@ -24,6 +24,7 @@
     "@noble/curves": "2.0.1",
     "@noble/hashes": "2.0.1",
     "@noble/post-quantum": "0.5.4",
+    "hash-wasm": "4.13.0",
     "jsqr": "1.4.0",
     "nexo-ble": "file:./plugins/nexo-ble",
     "qrcode-generator": "1.4.4"

@@ -29,7 +29,7 @@ import { blockedIds } from './bloqueo.js';
 import { welcomeGuide } from './welcome_guide.js';
 import { copiaAjustes } from './cuenta_inicio.js'; // Fénix fase 3 (06-12)
 import { nameGate, displayNameLocked } from './display_name.js'; // 05-12: sin nombre elegido, se pone aquí (una vez)
-import { fenixPinSetup, fenixAvisosRender as _renderFenixAvisos } from './fenix_aviso_ui.js'; // Fénix fase 3: PIN, aviso tras recuperar y «No fue él»
+import { fenixPinSetup, fenixAvisosRender as _renderFenixAvisos, fenixPinEsperaTexto } from './fenix_aviso_ui.js'; // Fénix fase 3: PIN, aviso tras recuperar y «No fue él»
 import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
 // 3218: la ruedita de Ajustes, la de la muestra aprobada por el dueño (SVG de línea, sin colores propios: toma el trazo del botón
@@ -374,6 +374,7 @@ function _openSettings(fromProfile) {
     // Cuenta (Fénix + cambiar de teléfono)
     card('🔥', t('prof_fenix_title', 'Fénix (respaldo de tu cuenta)'), '<div id="nexo-fenix-status" class="nx-sub"></div>' +
       '<div id="nexo-fenix-avisos"></div><button id="nexo-fenix-pin" class="nx-btn" style="display:none"></button>' +
+      '<button id="nexo-fenix-rehacer" class="nx-btn" style="display:none">' + t('fx3_rehacer', 'Volver a proteger mi cuenta') + '</button>' +
       '<button id="nexo-fenix-recover" class="nx-btn">' + t('prof_fenix_recover', 'Recuperar mi cuenta (teléfono nuevo)') + '</button>') +
     // Fénix fase 3 (06-12): copia de la cuenta con contraseña en el teléfono (cuenta_inicio.js). Dueño 07-12: interruptor, apagado por defecto
     card('💾', t('ci_aj_t', 'Copia de tu cuenta en el teléfono'), '<label style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-copia-on"> ' + t('ci_aj_toggle', 'Copia en este teléfono') + '</label>' +
@@ -490,6 +491,7 @@ function _openSettings(fromProfile) {
     sheet.remove(); startReceiveAccount();
   };
   sheet.querySelector('#nexo-fenix-pin').onclick = function() { fenixPinSetup(function() { _renderFenixStatus(); }); };
+  sheet.querySelector('#nexo-fenix-rehacer').onclick = function() { if (bi.fenix && bi.fenix.fenixRehacer()) _renderFenixStatus(); }; // 07-12 (A3)
   sheet.querySelector('#nexo-fenix-recover').onclick = function() {
     var fx = bi.fenix;
     if (!fx) return;
@@ -700,7 +702,13 @@ function _renderFenixStatus() {
   if (st.guarding) txt += t('prof_fenix_guard_pre', '\nGuardas fragmentos de ') + st.guarding + t('prof_fenix_guard_post', ' contacto(s) (no puedes leerlos).');
   if (st.active && !fx.recovery && st.rule >= 2) txt += '\n' + t('fx3_rule', 'Para recuperarla: {t} confirmaciones, 1 de ellas en persona (Bluetooth); las demás desde donde estén.').replace('{t}', st.t) + (st.pin ? ' ' + t('fx3_rule_pin', 'Y tu PIN de Fénix.') : '');
   if (st.needPin && st.active) txt += '\n' + t('fx3_need_pin2', '⚠️ Queda 1 contacto: pon un PIN de Fénix para seguir protegido.');
+  // 07-12: PIN de antes (más fácil de adivinar) y Fénix en pausa porque su archivo no se lee (no se empieza de cero)
+  if (st.pin && st.pinOld && !fx.recovery) txt += '\n' + t('fx3_pin_old', '⚠️ Tu PIN de Fénix es del formato anterior, más fácil de adivinar: cámbialo por uno nuevo de 8 a 12 cifras.');
+  if (st.roto && !fx.recovery) txt = (st.roto === 'roto' ? t('fx3_roto', '⚠️ Fénix en pausa: su archivo está dañado y su copia también. Tus guardianes conservan tu protección anterior; para rehacerla, toca «Volver a proteger mi cuenta».')
+    : t('fx3_fallo', '⚠️ Fénix en pausa: no se pudo leer su archivo. No se rehace nada para no perder tu protección; se vuelve a intentar solo.')) + '\n' + txt;
   el.textContent = txt;
+  var rh = document.getElementById('nexo-fenix-rehacer');
+  if (rh) rh.style.display = st.roto === 'roto' && !fx.recovery ? '' : 'none';
   _renderFenixAvisos(st.avisos || []);
   var pb = document.getElementById('nexo-fenix-pin');
   if (pb) { pb.style.display = (st.needPin || st.pin || st.pinSet) && !fx.recovery ? '' : 'none'; pb.textContent = st.pinSet ? t('fx3_pin_change', 'Cambiar el PIN de Fénix') : t('fx3_pin_set', 'Poner PIN de Fénix'); }
@@ -709,6 +717,8 @@ function _renderFenixStatus() {
 window.addEventListener('nexo:fenix:recovery', function(e) {
   var d = (e && e.detail) || {};
   if (d.state === 'need_bt') { _fenixRecoveryText = t('fx3_need_bt', 'Ya tienes {got} confirmaciones, pero falta una EN PERSONA: acércate a uno de tus contactos con Nexbeat abierto (Bluetooth).').replace('{got}', d.got); _renderFenixStatus(); return; }
+  var espera = fenixPinEsperaTexto(d); // 07-12: tras un PIN equivocado, a qué hora se puede volver a probar
+  if (espera) { _fenixRecoveryText = espera; _renderFenixStatus(); return; }
   if (d.state === 'need_pin' || d.state === 'pin_bad') { _fenixRecoveryText = t('fx3_pin_need', 'Esta cuenta tiene un solo contacto: escribe tu PIN de Fénix para terminar.'); _renderFenixStatus(); return; }
   _fenixRecoveryText = d.state === 'cancelled' ? '' : t('prof_fenix_recovering', 'Recuperando: ') + d.got + t('prof_net_of', ' de ') + d.need + t('prof_fenix_frags_asked', ' fragmentos (preguntados ') + d.asked + t('prof_fenix_confirm_screen', ' teléfonos cerca). Tus contactos deben confirmar en su pantalla.');
   _renderFenixStatus();

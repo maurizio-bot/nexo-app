@@ -10,17 +10,21 @@
  *    a los demás por internet, a la vez que se sigue buscando de cerca. Con t trozos + K_bt (+ PIN si la regla lo pide) → la cuenta.
  *  - Trozos de la regla vieja (sin K_bt) siguen sirviendo (fxKeyCandidates).
  * API para «Ya tengo cuenta» (primera pantalla): startRecovery(nombre), recoveryState(), recoveryPin(pin), cancelRecovery() y el
- * evento 'nexo:fenix:recovery' { state: searching|asking|progress|need_bt|need_pin|pin_bad|cancelled, got, need, bt, asked, net }.
+ * evento 'nexo:fenix:recovery' { state: searching|asking|progress|need_bt|need_pin|pin_bad|pin_locked|cancelled, got, need, bt, asked, net,
+ * until }. Dueño 07-12: tras cada PIN equivocado se espera 15 min, 30, 1 h, 2 h… (pin_bad/pin_locked traen `until`; el contador va en
+ * PINLOCK_FILE y sobrevive a reiniciar la app); el PIN de una copia nueva va con Argon2id (las de PBKDF2 se siguen abriendo).
  */
 import { ShardCrypto } from './shard_crypto.js';
 import { _nextCombo, _recWindowOk } from './fenix_pure.js';
 import { e2eEncryptB64, e2eMyPublicKey, e2eDecryptToB64 } from '../vault/e2e_crypto.js';
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
-import { fxDirect, fxKeyCandidates, fxPinKey, fxAvisoMs } from './fenix_regla.js';
+import { fxDirect, fxKeyCandidates, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta } from './fenix_regla.js';
+import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
 import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
 var NET_BLOB_MAX = 20000;   // por el buzón de internet (eventos de ~60 KB) la copia solo va si es pequeña; la trae el de en persona
 var NET_RETRY_MS = 30000;   // una petición por internet que no salió (sin red) se reintenta
+var PINLOCK_FILE = 'nexo_fenix_pinlock.json'; // 07-12: PIN equivocados seguidos y hasta cuándo esperar { n, until, seen }
 
 export var fenixRecMixin = {
   // ---------- recuperación: lado del contacto (guardián) ----------
@@ -147,6 +151,7 @@ export var fenixRecMixin = {
   cancelRecovery() {
     if (!this.recovery) return;
     clearTimeout(this.recovery.timer);
+    clearTimeout(this._plT);
     this.recovery = null;
     this._recoveryEvent('cancelled');
   },
@@ -162,10 +167,11 @@ export var fenixRecMixin = {
       needPin: !!(o && r.pz[o] && !r.pin), asked: Object.keys(r.asked).length, net: Object.keys(r.askedNet).filter(function(k) { return r.askedNet[k] > 0; }).length };
   },
 
-  // El PIN de Fénix (regla de 1 contacto): se prueba al momento
+  // El PIN de Fénix (regla de 1 contacto): se prueba al momento, salvo que toque esperar por los equivocados de antes
   async recoveryPin(pin) {
     var r = this.recovery;
     if (!r || r.done) return false;
+    if (await this._pinEsperando()) return false;
     r.pin = String(pin == null ? '' : pin);
     var o = this._recBest();
     if (o) await this._tryRestore(o);
@@ -239,7 +245,14 @@ export var fenixRecMixin = {
 
   // 03-12: se prueban combinaciones de t trozos (de la copia más nueva primero) hasta que una descifra (AES-GCM comprueba trozos y
   // copia), con un tope. Fase 3: cada combinación con cada llave posible (⊕ K_bt recibida, ⊕ K_pin; y la regla vieja sin K_bt).
-  async _tryRestore(o) {
+  // 07-12: de UNO en uno (un trozo que llega mientras se prueba un PIN, o dos toques en «Aceptar», no prueban dos a la vez: la espera
+  // por PIN equivocado cuenta cada intento) y nada si ya se recuperó
+  _tryRestore(o) {
+    var self = this, run = function() { var r = self.recovery; return (r && !r.done) ? self._tryRestore1(o) : null; };
+    self._trq = (self._trq || Promise.resolve()).then(run, run);
+    return self._trq;
+  },
+  async _tryRestore1(o) {
     var r = this.recovery, pieces = r.pieces[o], list = Object.keys(pieces).map(function(k) { return pieces[k]; });
     list.sort(function(a, b) { return (b.ep - a.ep) || (a.idx - b.idx); });
     var t = list[0].t, sc = new ShardCrypto();
@@ -248,8 +261,9 @@ export var fenixRecMixin = {
     var v2 = list.some(function(p) { return p.r >= 2; });
     if (v2 && !kbs.length) { console.log('[FENIX] Hay ' + list.length + ' fragmentos pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre'); this._recoveryEvent('need_bt'); return; }
     if (pz) {
+      if (await this._pinEsperando()) return;
       if (!r.pin) { console.log('[FENIX] Esta cuenta pide además su PIN de Fénix'); this._recoveryEvent('need_pin'); return; }
-      kp = await fxPinKey(r.pin, pz.s, pz.i);
+      kp = await fxPinKey(r.pin, pz.s, pz.i); // Argon2id si pz.i es su perfil; PBKDF2 (copias de antes del 07-12) si no
       if (!kp) { r.pin = null; this._recoveryEvent('pin_bad'); return; }
     }
     var seen = {}, blobs = list.filter(function(p) { if (!p.blob || seen[p.blob]) return false; seen[p.blob] = 1; return true; });
@@ -277,17 +291,66 @@ export var fenixRecMixin = {
       pick = _nextCombo(pick, list.length); // siguiente combinación (orden lexicográfico)
     }
     if (!got) {
-      if (pz) { r.pin = null; console.warn('[FENIX] La cuenta no se abre: PIN equivocado (o faltan fragmentos)'); this._recoveryEvent('pin_bad'); return; }
+      if (pz) {
+        r.pin = null;
+        var until = await this._pinFallo();
+        console.warn('[FENIX] La cuenta no se abre: PIN equivocado (o faltan fragmentos); el siguiente intento, en ' + Math.round((until - Date.now()) / 60000) + ' min');
+        this._recoveryEvent('pin_bad', { until: until });
+        return;
+      }
       console.warn('[FENIX] Con estos ' + list.length + ' fragmentos la cuenta no se descifra (' + tries + ' combinaciones); espero más');
       return;
     }
     if (tries > 1) console.warn('[FENIX] Recuperada con otra combinación de fragmentos (' + tries + ' intentos): alguno venía dañado o era de una copia anterior');
+    if (pz) await this._pinBien();
     r.done = true;
     clearTimeout(r.timer);
     // Todos los trozos del mismo polinomio (para seguir cuidando la cuenta)
     var shares = [];
     for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(sc.interpAt(pts, x)));
-    await this._restore(got.acc, K, shares, got.ep, list, { kb: cand.kb ? _hex(cand.kb) : null, pz: pz ? { s: pz.s, i: pz.i, kp: _hex(kp) } : null });
+    var pzN = pz ? { s: pz.s, i: pz.i, kp: _hex(kp) } : null;
+    if (pzN && fxPinA2(pz.i)) { pzN.kdf = 'argon2id'; pzN.v = 2; }
+    await this._restore(got.acc, K, shares, got.ep, list, { kb: cand.kb ? _hex(cand.kb) : null, pz: pzN });
+  },
+
+  // ---------- 07-12: espera tras PIN equivocados (sobrevive a reiniciar la app) ----------
+  async _pinCandado() {
+    if (!this._pl) {
+      var x = await fxLeerJson(PINLOCK_FILE), v = x.v && typeof x.v === 'object' ? x.v : { n: 0, until: 0 };
+      if (x.st === 'fallo') return v; // (no se pudo leer: se vuelve a leer la próxima vez)
+      this._pl = v;
+    }
+    return this._pl;
+  },
+  // true (y avisa con la hora) si todavía toca esperar
+  async _pinEsperando() {
+    var lk = await this._pinCandado(), falta = fxPinFalta(lk, Date.now());
+    if (!(falta > 0)) return false;
+    if (this.recovery) this.recovery.pin = null;
+    console.log('[FENIX] PIN de Fénix: espera ' + Math.ceil(falta / 60000) + ' min antes de probar otro');
+    this._recoveryEvent('pin_locked', { until: Date.now() + falta });
+    this._pinLuego(Date.now() + falta);
+    return true;
+  },
+  async _pinFallo() {
+    var lk = await this._pinCandado(), now = Math.max(Date.now(), Number(lk.seen) || 0);
+    lk.n = (Number(lk.n) || 0) + 1; lk.seen = now; lk.until = now + fxPinEspera(lk.n);
+    this._pl = lk;
+    await fxGuardarJson(PINLOCK_FILE, lk, String(lk.n));
+    this._pinLuego(lk.until);
+    return lk.until - now + Date.now();
+  },
+  async _pinBien() {
+    var lk = await this._pinCandado();
+    if (!lk.n && !lk.until) return;
+    this._pl = { n: 0, until: 0, seen: Math.max(Date.now(), Number(lk.seen) || 0) };
+    await fxGuardarJson(PINLOCK_FILE, this._pl, '0');
+  },
+  // Al terminar la espera se vuelve a pedir el PIN (si la recuperación sigue)
+  _pinLuego(until) {
+    var self = this, ms = until - Date.now();
+    clearTimeout(this._plT);
+    if (ms > 0 && ms < 0x7fffffff) this._plT = setTimeout(function() { if (self.recovery && !self.recovery.done && self._recBest()) self._recoveryEvent('need_pin'); }, ms + 1000);
   },
 
   async _restore(acc, K, shares, ep, pieces, keys) {
@@ -310,6 +373,7 @@ export var fenixRecMixin = {
     this.state = { v: 1, k: _hex(K), n: acc.n, t: acc.t, shares: shares, ep: ep, nodes: nodes, startedAt: now, restoredAt: now };
     if (keys.kb) { this.state.r = 2; this.state.kb = keys.kb; this.state.pin = !!keys.pz; }
     if (Array.isArray(acc.ks)) this.state.oldKs = acc.ks.filter(function(k) { return /^[0-9a-f]{64}$/.test(k || ''); }).slice(0, 8);
+    if (this.roto) { delete this.roto.state; delete this.roto.pz; } // 07-12: la cuenta recuperada sustituye a lo que no se podía leer
     if (keys.pz) { this.pz = keys.pz; await this._savePin(); }
     await this._saveState();
     // Fase 3 punto 5: la cuenta se usa YA; durante 24 h (3+ trozos) o 48 h (1–2) los contactos ven el aviso con «No fue él»

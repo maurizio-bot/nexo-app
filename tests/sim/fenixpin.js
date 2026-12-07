@@ -1,0 +1,229 @@
+// Fénix: estado que no se lee ≠ empezar de cero (A3), y PIN de 1 contacto más fuerte (dueño 07-12, APROBADO). Verificación del análisis
+// externo del 07-12 (privado: seguridad/VERIFICACION_ANALISIS_07-12.md, A3 y punto 7).
+//  U  (sin radio, fenix_regla.js): U1 Argon2id en WebAssembly = el mismo cálculo sin WebAssembly (respaldo); U2 las copias de antes
+//     (PBKDF2, i = vueltas) dan la misma llave que antes; U3 PIN nuevo de 8 a 12 cifras; U4 esperas 15/30/60/120 min y el reloj
+//     atrasado no las acorta; U5 un perfil que esta versión no conoce no se adivina.
+//  A con 1 contacto (B). F0: un PIN de 6 cifras ya no se acepta. Copia hecha con un PIN de la app de antes (PBKDF2) → B la guarda.
+//  R1 (A3): estado, PIN y segmentos del dueño con el JSON roto → se usa su copia: MISMA llave (antes: llave nueva desde cero).
+//  R2 (A3): el estado no se puede LEER → Fénix en pausa, no lo pisa ni empieza de cero; al poder leer sigue con la misma llave.
+//  R3 (A3): lo que guarda el guardián (B) roto → su copia; ilegible → no lo pisa (antes: lo vaciaba al guardar) y al leer lo junta.
+//  F2 migración: el teléfono nuevo N abre la copia de PBKDF2 con la app nueva. PIN equivocado → espera 15 min (sobrevive a reiniciar
+//     N), el 2.º → 30 min; durante la espera ni se prueba; el bueno abre (misma llave que A) y deja el contador en 0.
+//  F3 PIN nuevo de 8 cifras → Argon2id (pz.kdf, perfil en i): los pedazos se rehacen y B guarda el perfil.
+//  F4 guardián con una versión VIEJA de la app (solo guarda y devuelve s e i): N abre igual con Argon2id; PIN malo → espera (dos
+//     toques seguidos cuentan UN intento: no se prueban dos a la vez).
+//  R5 (A3): estado y su copia dañados → en pausa con aviso (no empieza de cero); «Volver a proteger» rehace con llave nueva sin perder
+//     las anteriores, y como B tiene una versión más nueva, A salta por encima (antes: B la rechazaba y se reenviaba sin fin).
+// Uso: node fenixpin.js <dir_build>
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const nodeCrypto = require('crypto');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const { importSrc } = require('./srcmod');
+
+const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
+const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 0, asymmetric: true, noTor: true };
+const FX = { pingMs: 6000, lostMs: 3600000, tickMs: 2000, rebuildMs: 3000, segMin: 1, segMaxMs: 3000 };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); } }
+const logs = [];
+const T0 = Date.now();
+const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
+async function boot(name, native) {
+  native.listeners = new Map();
+  const vc = new VirtualConsole();
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${ts()} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 260))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
+    url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) {
+      win.NEXO_NET_RELAYS = []; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } };
+      win.HTMLElement.prototype.scrollTo = function () {}; win.HTMLElement.prototype.scrollIntoView = function () {}; win.NEXO_FENIX_TEST = FX; win.confirm = () => true;
+    },
+  });
+  const win = dom.window;
+  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  await sleep(800);
+  return { name, native, win, bi: win.bleInterface };
+}
+const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+async function addFound(p, name) {
+  let add = null;
+  if (p.win.bleInterface.isScanning) { click(p.win, p.win.document.getElementById('ble-scan-btn')); await sleep(400); }
+  const find = () => { const row = Array.from(p.win.document.querySelectorAll('#ble-new-device > div')).find((d) => (d.querySelector('span') || {}).textContent === name); return row && row.querySelector('button'); };
+  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = find(); if (!add && !p.win.bleInterface.isScanning) click(p.win, p.win.document.getElementById('ble-scan-btn')); }
+  click(p.win, add); await sleep(2000);
+  return !!add;
+}
+async function openChatWith(p, name) {
+  const row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((r) => (r.querySelector('.ble-contact-name') || {}).textContent === name);
+  click(p.win, row); await sleep(600); return !!row;
+}
+async function sendText(p, t) { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); }
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; await sleep(400); } return null; }
+const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); } catch (e) { return null; } };
+const MIN = 60000;
+
+(async () => {
+  const r = { prueba: 'fenixpin', build: path.basename(buildDir) };
+  // ---------- U: funciones del PIN ----------
+  const R = await importSrc('fenix/fenix_regla.js');
+  const A2 = R.FX_PIN_A2;
+  const salt = nodeCrypto.randomBytes(16).toString('hex');
+  if (A2) {
+    let t0 = Date.now(); const kw = await R.fxPinKey('48291637', salt, A2); r.U1_argon2id_ms = Date.now() - t0;
+    t0 = Date.now(); const kj = await R.fxPinKey('48291637', salt, A2, { sinWasm: true }); r.U1_sin_wasm_ms = Date.now() - t0;
+    const kOtro = await R.fxPinKey('48291638', salt, A2);
+    const a2 = R.FX_A2_PERFILES[A2];
+    r.U1_argon2id = !!(kw && kj && kw.length === 32 && Buffer.from(kw).equals(Buffer.from(kj)) && !Buffer.from(kw).equals(Buffer.from(kOtro)) && a2.m >= 65536);
+  } else r.U1_argon2id = false;
+  const kp = await R.fxPinKey('482916', salt, 600000);
+  r.U2_pbkdf2_igual = !!kp && Buffer.from(kp).equals(nodeCrypto.pbkdf2Sync(Buffer.from('NEXO-FENIX-PIN|v1|482916'), Buffer.from(salt, 'hex'), 600000, 32, 'sha256'));
+  r.U3_pin_8 = R.fxPinOk('12345678') && R.fxPinOk('123456789012') && !R.fxPinOk('1234567') && !R.fxPinOk('123456') && !R.fxPinOk('1234567890123');
+  r.U4_esperas = typeof R.fxPinEspera === 'function' && [1, 2, 3, 4].map((n) => R.fxPinEspera(n) / MIN).join() === '15,30,60,120' && R.fxPinEspera(0) === 0 &&
+    R.fxPinFalta({ n: 1, until: 1000 + 15 * MIN, seen: 1000 }, 500) === 15 * MIN && R.fxPinFalta({ n: 1, until: 1000, seen: 0 }, 2000) === 0;
+  r.U5_perfil_desconocido = A2 ? (await R.fxPinKey('12345678', salt, 1000000099)) === null : false;
+
+  // ---------- A con 1 contacto (B) ----------
+  const radio = new Radio();
+  const nat = {}, P = {};
+  ['A', 'B', 'N'].forEach((n, i) => { nat[n] = new NativePhone(n, n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':0' + (i + 1), opts); radio.add(nat[n]); nat[n].load(); });
+  ['A', 'B'].forEach((n) => radio.block(nat.N, nat[n]));
+  (await Promise.all(['A', 'B'].map((n) => boot(n, nat[n])))).forEach((p) => { P[p.name] = p; });
+  const id = (n) => P[n].bi.localNexoId.toLowerCase();
+  const idA = id('A'), idB = id('B');
+  P.A.bi.togglePanel(); const okPair = await addFound(P.A, 'B'); P.A.bi.togglePanel();
+  await sleep(800);
+  await openChatWith(P.A, 'B'); await sendText(P.A, 'hola B'); await sleep(2500);
+  if (!okPair) r.error = 'no empareja AB';
+  const fxA = () => P.A.bi.fenix, fxB = () => P.B.bi.fenix;
+  r.F0_pin6_no = (await fxA().setPin('123456')) === false && !fxA().pz;
+  // Una copia hecha con un PIN de la app de ANTES (PBKDF2 600 000, 6 cifras), como la tendría quien actualiza
+  const saltOld = nodeCrypto.randomBytes(16).toString('hex');
+  const kpOld = nodeCrypto.pbkdf2Sync(Buffer.from('NEXO-FENIX-PIN|v1|' + '135790'), Buffer.from(saltOld, 'hex'), 600000, 32, 'sha256').toString('hex');
+  fxA().pz = { s: saltOld, i: 600000, kp: kpOld }; await fxA()._savePin(); fxA().tick();
+  const recB = () => (fxB().store.owners || {})[idA] || null;
+  r.F1_reparto_s = await waitFor(() => { const x = recB(); return !!(x && x.r === 2 && x.kb && x.pz && x.pz.i === 600000 && x.pz.s === saltOld); }, 150000);
+  r.F1_segmento_s = await waitFor(() => { const m = fxA().msgs; return !!(m && m.segs && m.segs.some((g) => g.holders && g.holders[idB] && g.holders[idB].ok)); }, 60000);
+  await sleep(3500); // (que se guarde también la copia de cada archivo)
+  const stA0 = JSON.parse(JSON.stringify(fxA().state || {})), segIds0 = ((fxA().msgs || {}).segs || []).map((g) => g.id).join();
+  const restartA = async (prep) => { P.A.win.close(); nat.A.destroyActivity(); await sleep(800); if (prep) prep(); nat.A.load(); P.A = await boot('A', nat.A); await fxA().init(); await sleep(500); };
+  const nuevaLlave = (from) => logs.slice(from).some((l) => /\[A\].*Activado: clave maestra creada/.test(l));
+
+  // ---------- R1: estado, PIN y segmentos con el JSON roto ----------
+  let L = logs.length;
+  await restartA(() => { ['nexo_fenix.json', 'nexo_fenix_pin.json', 'nexo_fenix_msgs.json'].forEach((f) => nat.A.files.set(f, '{"roto": tru')); });
+  await sleep(5000);
+  const stR1 = fxA().state || {};
+  r.R1_misma_llave = !!stA0.k && stR1.k === stA0.k && stR1.ep >= stA0.ep && !nuevaLlave(L);
+  r.R1_pin = !!(fxA().pz && fxA().pz.kp === kpOld);
+  r.R1_segmentos = !!segIds0 && ((fxA().msgs || {}).segs || []).map((g) => g.id).join().indexOf(segIds0) === 0;
+  r.R1_archivo_reparado = (json(nat.A, 'nexo_fenix.json') || {}).k === stA0.k;
+
+  // ---------- R2: el estado no se puede LEER (Keystore aún no listo) ----------
+  L = logs.length;
+  const fileA = nat.A.files.get('nexo_fenix.json');
+  await restartA(() => { nat.A.failLoads = /^nexo_fenix(_copia)?\.json$/; });
+  await sleep(9000);
+  const stFx = (fxA().status && fxA().status()) || {};
+  r.R2_en_pausa = stFx.roto === 'fallo' && !fxA().state;
+  r.R2_no_pisa = nat.A.files.get('nexo_fenix.json') === fileA && !nuevaLlave(L);
+  nat.A.failLoads = null;
+  r.R2_sigue_s = await waitFor(() => !!(fxA().state && fxA().state.k === stA0.k && !(fxA().roto || {}).state), 30000);
+  r.R2_sin_llave_nueva = !nuevaLlave(L);
+
+  // ---------- R3: lo que guarda el guardián ----------
+  const epB0 = (recB() || {}).ep;
+  const restartB = async (prep) => { P.B.win.close(); nat.B.destroyActivity(); await sleep(800); if (prep) prep(); nat.B.load(); P.B = await boot('B', nat.B); await fxB().init(); await sleep(500); };
+  await restartB(() => nat.B.files.set('nexo_fenix_store.json', '{"owners": {'));
+  r.R3_copia = !!(recB() && recB().ep === epB0 && recB().share);
+  const storeB = nat.B.files.get('nexo_fenix_store.json');
+  await restartB(() => { nat.B.failLoads = /^nexo_fenix_store(_copia)?\.json$/; });
+  await sleep(15000); // A le hace el pingeo (cada 6 s) y B, sin poder leer, no debe guardar encima
+  const fileB = json(nat.B, 'nexo_fenix_store.json');
+  r.R3_no_pisa = !!(fileB && fileB.owners && fileB.owners[idA] && fileB.owners[idA].ep === epB0);
+  nat.B.failLoads = null;
+  r.R3_junta_s = await waitFor(() => { const f = json(nat.B, 'nexo_fenix_store.json'); return !!(f && f.owners && f.owners[idA] && f.owners[idA].ep >= epB0 && !(fxB().roto || {}).store); }, 30000);
+  void storeB;
+
+  // ---------- F2: migración (copia de PBKDF2) y esperas por PIN equivocado, en el teléfono nuevo N ----------
+  let N = await boot('N', nat.N);
+  const fxN = () => N.bi.fenix;
+  const ev = [];
+  const listen = () => N.win.addEventListener('nexo:fenix:recovery', (e) => ev.push(e.detail));
+  listen();
+  // Lo que B entrega al confirmar en persona (answerRecovery); viejo: como lo guarda y devuelve una app de antes del 07-12 (solo s e i)
+  const piece = (viejo) => { const x = recB(); if (!x || !x.pz) return null; const pz = viejo ? { s: x.pz.s, i: x.pz.i } : x.pz; return { v: 1, k: 'rec', o: idA, ep: x.ep, n: x.n, t: x.t, idx: x.idx, share: x.share, bh: x.bh, by: idB, r: x.r, gs: x.gs, pz: pz, kb: x.kb, blob: x.blob }; };
+  let gotK = null;
+  const startN = async (viejo) => {
+    fxN().cancelRecovery(); fxN().startRecovery('Nuevo');
+    gotK = null; fxN()._restore = async (acc, K) => { gotK = Buffer.from(K).toString('hex'); };
+    const pc = piece(viejo); // (la contraprueba puede llegar aquí sin el pedazo de A en B: entonces lo que sigue sale en rojo)
+    if (pc) await fxN()._onRecoveryPiece(pc, idB);
+  };
+  const last = () => ev[ev.length - 1] || {};
+  const lock = () => json(nat.N, 'nexo_fenix_pinlock.json') || {};
+  const unlock = () => { if (fxN()._pl) { fxN()._pl.until = Date.now() - 1000; fxN()._pl.seen = 0; } };
+  await startN(true);
+  r.F2_pide_pin = last().state === 'need_pin';
+  await fxN().recoveryPin('135791');
+  const e1 = last();
+  r.F2_malo_espera_15 = e1.state === 'pin_bad' && Math.abs((e1.until || 0) - Date.now() - 15 * MIN) < MIN && lock().n === 1;
+  let t0 = Date.now();
+  const okDurante = await fxN().recoveryPin('135790');
+  r.F2_durante_la_espera_no_prueba = okDurante === false && last().state === 'pin_locked' && gotK === null && Date.now() - t0 < 80;
+  // reiniciar N: la espera sigue
+  N.win.close(); nat.N.destroyActivity(); await sleep(800); nat.N.load(); N = await boot('N', nat.N); ev.length = 0; listen();
+  await startN(true);
+  await fxN().recoveryPin('135790');
+  r.F2_espera_sobrevive_reinicio = last().state === 'pin_locked' && gotK === null;
+  unlock();
+  await fxN().recoveryPin('135792');
+  r.F2_segundo_malo_30 = last().state === 'pin_bad' && Math.abs((last().until || 0) - Date.now() - 30 * MIN) < MIN && lock().n === 2;
+  unlock();
+  await fxN().recoveryPin('135790');
+  r.F2_migracion_abre = gotK === (fxA().state || {}).k && !!gotK;
+  r.F2_contador_a_cero = lock().n === 0;
+
+  // ---------- F3: PIN nuevo de 8 cifras → Argon2id ----------
+  const epA1 = (fxA().state || {}).ep, kA1 = (fxA().state || {}).k;
+  t0 = Date.now();
+  r.F3_pin8 = (await fxA().setPin('24681357')) === true;
+  r.F3_setpin_ms = Date.now() - t0;
+  const pzA = fxA().pz || {};
+  r.F3_argon2id = pzA.kdf === 'argon2id' && pzA.i === A2 && pzA.v === 2 && !('pin' in pzA);
+  r.F3_reparto_s = await waitFor(() => { const x = recB(); return !!(x && x.ep > epA1 && x.pz && x.pz.i === A2 && x.pz.kdf === 'argon2id' && fxA().state.k !== kA1); }, 90000);
+  r.F3_wasm = !logs.some((l) => /Argon2id sin WebAssembly/.test(l));
+
+  // ---------- F4: guardián con la app de antes (solo s e i) ----------
+  await startN(true);
+  r.F4_pide_pin = last().state === 'need_pin';
+  await Promise.all([fxN().recoveryPin('24681358'), fxN().recoveryPin('24681359')]); // dos toques seguidos: UN intento (no dos a la vez)
+  r.F4_malo_espera = ev.some((e) => e.state === 'pin_bad') && last().state === 'pin_locked' && lock().n === 1 && gotK === null;
+  unlock();
+  await fxN().recoveryPin('24681357');
+  r.F4_guardian_viejo_abre = !!gotK && gotK === fxA().state.k;
+
+  // ---------- R5: estado y su copia dañados ----------
+  L = logs.length;
+  const kR5 = fxA().state.k, epR5 = (recB() || {}).ep;
+  await restartA(() => { nat.A.files.set('nexo_fenix.json', 'xx'); nat.A.files.set('nexo_fenix_copia.json', 'yy'); });
+  await sleep(6000);
+  const st5 = (fxA().status && fxA().status()) || {};
+  r.R5_en_pausa_sin_empezar = st5.roto === 'roto' && !fxA().state && !nuevaLlave(L) && nat.A.files.get('nexo_fenix_roto.json') === 'xx';
+  r.R5_rehacer = typeof fxA().fenixRehacer === 'function' && fxA().fenixRehacer() === true;
+  r.R5_llave_nueva_s = await waitFor(() => !!(fxA().state && fxA().state.k && fxA().state.k !== kR5), 30000);
+  r.R5_llaves_viejas = !!(fxA().state && (fxA().state.oldKs || []).indexOf(kR5) >= 0 && (fxA().state.oldKs || []).indexOf(stA0.k) >= 0);
+  // B tiene una versión más nueva que la de A recién rehecho: A salta por encima y B acepta lo nuevo (antes: lo rechazaba para siempre)
+  r.R5_salto_version_s = await waitFor(() => { const x = recB(); return !!(x && x.ep > epR5 && fxA().state && x.ep === fxA().state.ep); }, 90000);
+
+  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
+  const keys = Object.keys(r).filter((k) => /^(U\d|F\d|R\d)/.test(k) && !/_s$|_ms$/.test(k));
+  const timed = Object.keys(r).filter((k) => /_s$/.test(k));
+  r.fallan = keys.filter((k) => r[k] !== true).concat(timed.filter((k) => r[k] === null));
+  r.resultado = r.fallan.length || r.errores.length || r.error ? 'FALLO' : 'OK';
+  console.log('FENIXPIN ' + JSON.stringify(r));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_fenixpin.txt'), logs.join('\n'));
+  process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { console.error('FALLO:', e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_fenixpin.txt'), logs.join('\n')); process.exit(1); });

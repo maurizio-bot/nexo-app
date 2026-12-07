@@ -83,7 +83,8 @@ const PAYLOADS = [
   //    los necesite: ningún <script> en línea ni atributo on*= en el HTML, ningún «on…=» en las plantillas del bundle y
   //    sin eval/new Function fuera del respaldo de webpack (detrás de globalThis). El número de build llega por <meta>.
   const scriptSrc = (csp.match(/script-src([^;]*)/) || [, ''])[1];
-  r.csp_sin_inline_eval = !!scriptSrc && !/unsafe-inline|unsafe-eval/.test(scriptSrc);
+  // 07-12: 'wasm-unsafe-eval' (solo compilar WebAssembly: el Argon2id del PIN de Fénix) sí vale; 'unsafe-eval' (evaluar JavaScript) no
+  r.csp_sin_inline_eval = !!scriptSrc && !/'unsafe-inline'|'unsafe-eval'/.test(scriptSrc);
   const html = fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8');
   const tags = html.match(/<script\b[^>]*>/gi) || [];
   r.html_sin_script_en_linea = tags.length > 0 && tags.every((t) => /\ssrc=/.test(t)) && !/<[a-z][^>]*\son[a-z]+\s*=/i.test(html);

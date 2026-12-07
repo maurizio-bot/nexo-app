@@ -8,11 +8,23 @@
  *   · K_sh se parte con Shamir t de n (un trozo por guardián, como antes);
  *   · K_bt la tienen TODOS los guardianes, pero solo la entregan cuando la petición llega por un enlace Bluetooth directo (ni Jump,
  *     ni puente, ni Wi-Fi, ni internet): sin una confirmación en persona falta K_bt y la copia no se abre (AES-GCM lo comprueba);
- *   · K_pin solo con 1 contacto: PBKDF2-SHA256 del PIN (sal aleatoria de 16 bytes, FX_PIN_ITERS vueltas); si no, ceros.
+ *   · K_pin solo con 1 contacto: del PIN (sal aleatoria de 16 bytes) con Argon2id (dueño 07-12; antes PBKDF2-SHA256 FX_PIN_ITERS
+ *     vueltas, que se sigue abriendo); si no, ceros.
  * Trozos de la regla vieja (v1, sin K_bt): K = interpolación tal cual; el teléfono nuevo prueba las dos (fxKeyCandidates).
  */
+import * as _A2W from 'hash-wasm/dist/argon2.umd.min.js';   // Argon2id en WebAssembly (MIT, ~30 KB)
+import { argon2idAsync as _a2js } from '@noble/hashes/argon2.js'; // el mismo cálculo sin WebAssembly (respaldo: igual resultado, más lento)
+
 export var FX_RULE = 2;                 // versión de la regla (va en el estado del dueño y en cada entrega)
-export var FX_PIN_ITERS = 600000;       // PBKDF2-SHA256 (recomendación OWASP 2023 para SHA-256)
+export var FX_PIN_ITERS = 600000;       // PBKDF2-SHA256 de las copias hechas antes del 07-12 (siguen abriéndose)
+// PIN de Fénix con Argon2id (dueño 07-12, APROBADO): ~1 s por intento en un teléfono medio y 64 MiB de memoria: lo que frena probar PINs
+// fuera de línea. El PERFIL va en pz.i, un número fuera del rango de PBKDF2: un guardián con una versión vieja de la app solo guarda y
+// devuelve s e i (fenix.js _onPut), y con eso el teléfono nuevo sabe que es Argon2id y con qué medidas. pz.kdf/pz.v van además.
+export var FX_A2_PERFILES = { 1000000001: { m: 65536, t: 3, p: 1 } }; // m en KiB (64 MiB); t pasadas; p hilos
+export var FX_PIN_A2 = 1000000001;      // el perfil con el que se pone un PIN nuevo
+export var FX_PIN_MIN = 8;              // dueño 07-12: con 1 solo contacto (la única regla con PIN), 8 cifras como mínimo
+// Tiempos crecientes tras un PIN equivocado al recuperar (dueño 07-12): 15 min, 30, 1 h, 2 h… (se dobla; tope 2^12 × 15 min)
+export var FX_PIN_ESPERA = 15 * 60000;
 export var FX_AVISO_LONG = 48 * 3600000, FX_AVISO_SHORT = 24 * 3600000;
 
 // Cuántos trozos (n), cuántas confirmaciones (t), si hace falta PIN y cuánto dura el aviso, según los contactos válidos
@@ -34,15 +46,37 @@ export function fxXor() {
 function _subtle() { return (typeof window !== 'undefined' && window.crypto && window.crypto.subtle) || (globalThis.crypto && globalThis.crypto.subtle); }
 function _hexU8(h) { var o = new Uint8Array(h.length / 2); for (var i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; }
 
-// K_pin = PBKDF2-SHA256(PIN, sal, vueltas) → 32 bytes. El PIN se normaliza (sin espacios)
-export async function fxPinKey(pin, saltHex, iters) {
+// ¿pz.i es un perfil de Argon2id? (si no, son las vueltas de PBKDF2 de una copia anterior)
+export function fxPinA2(i) { return FX_A2_PERFILES[Number(i)] || null; }
+
+// K_pin → 32 bytes. Con i = perfil de Argon2id: Argon2id(PIN, sal); si no, PBKDF2-SHA256(PIN, sal, i vueltas) (copias anteriores).
+// El PIN se normaliza (sin espacios). o.sinWasm (pruebas): el respaldo sin WebAssembly
+export async function fxPinKey(pin, saltHex, iters, o) {
   var p = String(pin == null ? '' : pin).replace(/\s+/g, '');
   if (!p || !/^[0-9a-f]{32}$/.test(saltHex || '')) return null;
+  var a2 = fxPinA2(iters);
+  if (a2) return _argon2(p, _hexU8(saltHex), a2, o);
+  if (Number(iters) >= 1000000000) { console.warn('[FENIX] PIN con un formato que esta versión no conoce: actualiza Nexbeat'); return null; }
   var it = Math.max(100000, Math.min(5000000, Number(iters) || FX_PIN_ITERS));
   var base = await _subtle().importKey('raw', new TextEncoder().encode('NEXO-FENIX-PIN|v1|' + p), 'PBKDF2', false, ['deriveBits']);
   return new Uint8Array(await _subtle().deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: _hexU8(saltHex), iterations: it }, base, 256));
 }
-export function fxPinOk(pin) { return /^[0-9]{6,12}$/.test(String(pin == null ? '' : pin).replace(/\s+/g, '')); }
+async function _argon2(p, salt, a2, o) {
+  var pw = new TextEncoder().encode('NEXO-FENIX-PIN|v2|' + p);
+  if (!(o && o.sinWasm)) {
+    try {
+      var hw = _A2W.argon2id ? _A2W : _A2W.default; // (en el paquete es un módulo CommonJS)
+      var out = await hw.argon2id({ password: pw, salt: salt, parallelism: a2.p, iterations: a2.t, memorySize: a2.m, hashLength: 32, outputType: 'binary' });
+      if (out && out.length === 32) return new Uint8Array(out);
+    } catch (e) { console.warn('[FENIX] Argon2id sin WebAssembly (' + ((e && e.message) || e) + '): lo calculo en JavaScript (mismo resultado, más lento)'); }
+  }
+  return new Uint8Array(await _a2js(pw, salt, { t: a2.t, m: a2.m, p: a2.p, dkLen: 32, asyncTick: 25 }));
+}
+// PIN NUEVO: de FX_PIN_MIN a 12 cifras (al recuperar se acepta el de antes, aunque tenga 6)
+export function fxPinOk(pin) { return new RegExp('^[0-9]{' + FX_PIN_MIN + ',12}$').test(String(pin == null ? '' : pin).replace(/\s+/g, '')); }
+// Espera tras n PIN equivocados seguidos, y cuánto falta con el candado { n, until, seen } (el reloj atrasado a mano no la acorta)
+export function fxPinEspera(n) { n = Math.floor(Number(n) || 0); return n <= 0 ? 0 : FX_PIN_ESPERA * Math.pow(2, Math.min(n - 1, 12)); }
+export function fxPinFalta(lk, now) { return (lk && lk.until > 0) ? Math.max(0, lk.until - Math.max(now, Number(lk.seen) || 0)) : 0; }
 
 // ¿La petición llegó por un enlace Bluetooth DIRECTO? (no internet «net:», no Wi-Fi «lan:», no sobre de Jump —sealed—, no saltos —hp—)
 export function fxDirect(deviceId, info) {

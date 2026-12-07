@@ -2,13 +2,15 @@
  * fenix_aviso_ui.js — Fénix fase 3 (06-12, docs/FENIX.md puntos 4 y 5), lo que se ve:
  *  - «X recuperó su cuenta en otro teléfono» con «No fue él» (guardianes) y «No fui yo» (el teléfono anterior);
  *  - «Ya no se confía en el teléfono nuevo de X» tras un «No fue él»;
- *  - el PIN de Fénix (ponerlo con 1 contacto, y pedirlo al recuperar si la cuenta lo usa).
+ *  - el PIN de Fénix (ponerlo con 1 contacto, de 8 a 12 cifras; pedirlo al recuperar si la cuenta lo usa y, tras uno equivocado, decir
+ *    a qué hora se puede volver a probar: 15 min, 30, 1 h, 2 h…, dueño 07-12).
  * Lo usa la primera pantalla «Ya tengo cuenta» igual que Ajustes: escucha los eventos de fenix.js (no hace falta llamarlo).
  */
 import { t } from './i18n.js';
 import { _showInfoToast } from './ui_bits.js';
 
 function _fx() { return (typeof window !== 'undefined' && window.bleInterface && window.bleInterface.fenix) || null; }
+export function fenixHora(ms) { return _hora(ms); }
 function _hora(ms) { try { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' (' + d.getDate() + '/' + (d.getMonth() + 1) + ')'; } catch (e) { return ''; } }
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
@@ -31,15 +33,15 @@ function _ask(id, title, text, buttons) {
   return box;
 }
 
-// Pedir un PIN (6 a 12 cifras); cb(pin) o cb(null)
-export function fenixPinAsk(title, text, cb) {
+// Pedir un PIN; cb(pin) o cb(null). ph: el texto de ayuda del campo (por defecto, el de un PIN nuevo: 8 a 12 cifras)
+export function fenixPinAsk(title, text, cb, ph) {
   var box = _ask('nexo-fenix-pin-ask', title, text, [
     { label: t('fx3_cancel', 'Cancelar'), go: function() { cb(null); } },
     { label: t('fx3_ok', 'Aceptar'), primary: true, cls: 'fenix-pin-ok', keep: true, go: function(b) { var v = b.querySelector('input').value; b.remove(); cb(v); } },
   ]);
   var inp = _el('input', 'nx-input');
   inp.type = 'password'; inp.setAttribute('inputmode', 'numeric'); inp.setAttribute('autocomplete', 'off'); inp.maxLength = 12;
-  inp.placeholder = t('fx3_pin_ph', '6 a 12 cifras');
+  inp.placeholder = ph || t('fx3_pin_ph', '8 a 12 cifras');
   inp.style.cssText = 'width:100%;box-sizing:border-box;margin:10px 0;padding:10px;font-size:18px;letter-spacing:4px;text-align:center;';
   box.querySelector('.nx-ask-text').after(inp);
   try { inp.focus(); } catch (e) {}
@@ -49,10 +51,10 @@ export function fenixPinAsk(title, text, cb) {
 export function fenixPinSetup(done) {
   var fx = _fx();
   if (!fx) return;
-  fenixPinAsk(t('fx3_pin_title', '🔑 PIN de Fénix'), t('fx3_pin_body', 'Con un solo contacto, para recuperar tu cuenta hará falta ese contacto en persona Y este PIN. Elige uno que recuerdes (6 a 12 cifras); Nexbeat no lo guarda.'), function(pin) {
+  fenixPinAsk(t('fx3_pin_title', '🔑 PIN de Fénix'), t('fx3_pin_body', 'Con un solo contacto, para recuperar tu cuenta hará falta ese contacto en persona Y este PIN. Elige uno que recuerdes (8 a 12 cifras); Nexbeat no lo guarda.'), function(pin) {
     if (pin == null) return;
     fx.setPin(pin).then(function(ok) {
-      _showInfoToast(ok ? t('fx3_pin_ok', '🔑 PIN de Fénix puesto') : t('fx3_pin_bad', 'El PIN debe tener de 6 a 12 cifras'), 3000);
+      _showInfoToast(ok ? t('fx3_pin_ok', '🔑 PIN de Fénix puesto') : t('fx3_pin_bad', 'El PIN debe tener de 8 a 12 cifras'), 3000);
       if (done) done(ok);
     });
   });
@@ -118,13 +120,30 @@ function _onVetoed(d) {
       .replace('{by}', d.byName || t('fx3_you', 'Tú')).replace(/\{name\}/g, name), [{ label: t('fx3_ok_seen', 'Entendido') }]);
 }
 
+// Texto de la espera tras un PIN equivocado (07-12); null si no toca esperar
+export function fenixPinEsperaTexto(d) {
+  if (!d || (d.state !== 'pin_bad' && d.state !== 'pin_locked') || !(d.until > Date.now())) return null;
+  return (d.state === 'pin_bad' ? t('fx3_pin_wrong_wait', 'Ese PIN no abre la cuenta. Por seguridad, podrás probar otra vez a las {h}.')
+    : t('fx3_pin_locked', 'Por seguridad, espera: podrás volver a probar tu PIN a las {h}.')).replace('{h}', _hora(d.until));
+}
+
 function _onRecovery(d) {
   var fx = _fx();
-  if (!fx || !d || (d.state !== 'need_pin' && d.state !== 'pin_bad')) return;
+  if (!fx || !d) return;
+  var espera = fenixPinEsperaTexto(d);
+  if (espera) {
+    var ask = document.getElementById('nexo-fenix-pin-ask');
+    if (ask) ask.remove();
+    _ask('nexo-fenix-pin-wait', t('fx3_pin_need_title', '🔑 PIN de Fénix'), espera, [{ label: t('fx3_ok_seen', 'Entendido') }]);
+    return;
+  }
+  if (d.state !== 'need_pin' && d.state !== 'pin_bad') return;
+  var w = document.getElementById('nexo-fenix-pin-wait');
+  if (w) w.remove();
   if (document.getElementById('nexo-fenix-pin-ask')) return;
   fenixPinAsk(t('fx3_pin_need_title', '🔑 PIN de Fénix'), d.state === 'pin_bad' ? t('fx3_pin_wrong', 'Ese PIN no abre la cuenta. Prueba otra vez.') : t('fx3_pin_need', 'Esta cuenta tiene un solo contacto: escribe tu PIN de Fénix para terminar.'), function(pin) {
     if (pin != null) fx.recoveryPin(pin);
-  });
+  }, t('fx3_pin_ph_rec', 'Tu PIN de Fénix'));
 }
 
 if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {

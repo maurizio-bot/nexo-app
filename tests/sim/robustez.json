@@ -1963,6 +1963,14 @@
     {
      "fallo": "07-12 (análisis A1): si la identidad E2E (o el estado del protocolo 2) no se podía leer al arrancar, se creaba otra y se guardaba encima. Ahora: en pausa + reintento + copia .bak; nunca se pisa. identidadpisada.js (roja antes: base fd2fafa)",
      "prueba": "PÉRDIDA DE DATOS A1"
+    },
+    {
+     "fallo": "07-12 (verificación del análisis externo): un archivo de Fénix que no se podía leer o con el JSON roto contaba como «no existe»: el dueño empezaba de cero (llave nueva con versión 0, los guardianes la rechazaban y se reenviaba sin fin; se perdían las llaves de los segmentos viejos); el guardián vaciaba lo que guardaba de otros. Ahora: copia de cada archivo, en pausa sin pisar nada mientras no se lee (se reintenta), estado dañado sin copia → aviso y «Volver a proteger mi cuenta» conservando las llaves, y salto por encima de la versión del guardián. fenixpin.js R1–R5 (contraprueba fd2fafa)",
+     "prueba": "un estado ilegible o roto ya NO es empezar de cero"
+    },
+    {
+     "fallo": "07-12 (aprobado por el dueño): Fénix con 1 solo contacto dependía de un PIN de 6 cifras con PBKDF2. Ahora PIN de 8 a 12 cifras con Argon2id (64 MiB) y esperas crecientes por PIN equivocado (15 min, 30, 1 h…, sobreviven a reiniciar); las copias hechas con PBKDF2 se siguen abriendo y un guardián con la app de antes también sirve. fenixpin.js U1–U5, F0–F4 (contraprueba fd2fafa)",
+     "prueba": "PIN de 1 contacto de 8 cifras con Argon2id"
     }
    ],
    "debiles": [

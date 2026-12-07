@@ -142,7 +142,21 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   guardián y al pasar de la regla vieja a la nueva (`s.redo`). Con 1 contacto sin PIN, Fénix espera al PIN (Ajustes → Fénix).
 - **En persona, criptográfico:** K = K_bt ⊕ K_sh ⊕ K_pin. K_sh con Shamir t de n; K_bt entera en cada guardián, que la entrega SOLO si
   la petición llegó por un enlace Bluetooth directo (`fxDirect`: ni `net:`/`lan:`, ni sobre de Jump, ni saltos). K_pin =
-  PBKDF2-SHA256 (600 000 vueltas, sal aleatoria de 16 bytes; se guarda la llave derivada, nunca el PIN).
+  Argon2id del PIN (07-12: 64 MiB, 3 pasadas, sal aleatoria de 16 bytes; antes PBKDF2-SHA256 600 000 vueltas); se guarda la llave
+  derivada, nunca el PIN.
+- **PIN de Fénix (dueño 07-12, aprobado):** de 8 a 12 cifras (solo se usa con 1 contacto). Argon2id en WebAssembly (`hash-wasm`, MIT;
+  la CSP permite `'wasm-unsafe-eval'`, que no deja evaluar JavaScript); sin WebAssembly, el mismo cálculo en JavaScript
+  (`@noble/hashes`, más lento, mismo resultado). El perfil va en `pz.i` (1000000001 = Argon2id 64 MiB/3/1) además de `pz.kdf` y `pz.v`:
+  un guardián con la app de antes solo guarda y devuelve `s` e `i`, y con eso basta. Las copias hechas con PBKDF2 (`i` = vueltas) se
+  siguen abriendo; un PIN de antes sale en Ajustes → Fénix como «del formato anterior» (cambiarlo). Al recuperar, tras cada PIN
+  equivocado se espera 15 min, 30, 1 h, 2 h… (`nexo_fenix_pinlock.json`, sobrevive a reiniciar; durante la espera ni se prueba).
+  `setPin` apunta en el diagnóstico cuánto tarda Argon2id en ese teléfono.
+- **Archivos que no se leen (07-12):** «no existe» ≠ «no se pudo leer» ≠ «dañado» (`fenix_archivo.js`). Cada archivo (estado,
+  lo guardado de otros, segmentos, PIN) tiene su copia `<nombre>_copia.json` (al cambiar lo importante o cada 10 min) y se usa si el
+  principal no sirve. Si no se puede leer, esa parte queda en pausa sin escribir encima y se reintenta en cada vuelta; el estado dañado
+  sin copia se aparta (`_roto.json`), Fénix queda en pausa con aviso y «Volver a proteger mi cuenta» lo rehace. Las llaves (la de ahora y
+  las anteriores) van además en `nexo_fenix_llaves.json`: rehecho desde cero, los segmentos viejos se siguen abriendo. Si un guardián
+  contesta el pingeo con una versión más nueva que la del dueño, el dueño salta por encima (antes la rechazaba para siempre).
 - **Por internet:** el teléfono nuevo no es contacto de nadie, así que petición (`fq`) y respuesta (`rec`, cifrada de extremo a
   extremo para su clave) van por el buzón por NEXO ID de `net_link` (`sendFenix`, `t:'fx'`; el del alta por ID: llega aunque el otro
   no esté en línea, los relés lo guardan 7 días). Orden: primero uno en persona (su respuesta trae K_bt y la lista de guardianes `gs`),
@@ -162,10 +176,11 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   nativa) y muestra «Ya no se confía en el teléfono nuevo de X». El teléfono nuevo también se entera.
 - **API para «Ya tengo cuenta»:** `bleInterface.fenix.startRecovery(nombre)`, `recoveryState()` → `{ active, done, owner, got, need,
   bt, needPin, asked, net }`, `recoveryPin(pin)`, `cancelRecovery()`; evento `nexo:fenix:recovery` (`searching`, `asking`,
-  `progress`, `need_bt`, `need_pin`, `pin_bad`, `cancelled`) y `nexo:fenix:restored`. El PIN lo pide `fenix_aviso_ui.js` solo.
+  `progress`, `need_bt`, `need_pin`, `pin_bad`, `pin_locked` —estos dos con `until`—, `cancelled`) y `nexo:fenix:restored`. El PIN lo
+  pide `fenix_aviso_ui.js` solo (y, en la espera, dice a qué hora se puede volver a probar).
 - **Límites (honestos):** (1) quien junta t guardianes de acuerdo (uno de ellos da K_bt) recupera sin el dueño, como antes; (2) con 1
-  contacto, ese guardián tiene K_bt, K_sh, la sal y la copia: puede probar PINs fuera de línea (600 000 vueltas por intento lo frenan,
-  no lo impiden; un PIN de 6 cifras cae en horas con hardware dedicado); (3) «en persona» = la petición llegó por un enlace Bluetooth
+  contacto, ese guardián tiene K_bt, K_sh, la sal y la copia: puede probar PINs fuera de línea; desde el 07-12 lo frenan el PIN de 8
+  cifras y Argon2id (memoria por intento), no lo impiden; las esperas solo frenan los intentos dentro de la app; (3) «en persona» = la petición llegó por un enlace Bluetooth
   directo: un cómplice cerca del guardián que retransmita por radio (ataque de relé) lo burla, por eso el guardián ve la pantalla y
   confirma a la persona; (4) quien recuperó tiene la clave de identidad: puede leer lo que se mande a esa cuenta por internet (por eso
   internet queda en pausa tras «No fue él») y con una app modificada puede no mandar su `rd` y pasar por el teléfono anterior en un
@@ -177,7 +192,8 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   (ahora `_identifyNearby`, como «Agregar»); (b) un guardián con enlace heredado al arrancar cuyo kx no llegaba en esa sesión nunca
   entraba en `peers` y su pedazo nuevo no salía: se le pide el kx (`_askKx`, cada 20 s).
 - Pruebas: `tests/sim/fenix3.js` (regla, K_bt, PIN, migración, contraprueba «todo por internet», recuperación 1 en persona + 3 por
-  internet, aviso, «No fue él» y uno falso).
+  internet, aviso, «No fue él» y uno falso); `tests/sim/fenixpin.js` (07-12: archivos que no se leen, PIN de 8 cifras con Argon2id,
+  esperas, copia de PBKDF2 y guardián con la app de antes).
 
 ## Archivos
 - `src/fenix/fenix.js` (en la APK): todo lo anterior. Estado del dueño en `nexo_fenix.json` y sus segmentos de
@@ -186,7 +202,8 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   archivo con `meta.type = 'fenix'` (flujo fiable de siempre; no se muestran en el chat).
 - Fase 3 (06-12): `src/fenix/fenix_regla.js` (regla, llave en tres partes, PIN), `src/fenix/fenix_rec.js` (la recuperación, sacada
   de fenix.js por tamaño), `src/fenix/fenix_aviso.js` (aviso y «No fue él»; estado en `nexo_fenix_aviso.json`), `src/fenix/fenix_rev.js`
-  (¿enlace del teléfono no confiable?), `src/ui/fenix_aviso_ui.js`; PIN en `nexo_fenix_pin.json`. Paquetes nuevos `fa` y `fn`; por el
+  (¿enlace del teléfono no confiable?), `src/ui/fenix_aviso_ui.js`; PIN en `nexo_fenix_pin.json`. 07-12: `src/fenix/fenix_archivo.js`
+  (leer/guardar con copia, pausa y llaves aparte en `nexo_fenix_llaves.json`). Paquetes nuevos `fa` y `fn`; por el
   buzón de internet `t:'fx'` (`net_link.sendFenix`). Ganchos: `ble_receive` (descarta y apunta el `rd` del kx), `ble_send`
   (`FENIX_REVOKED`), `ble_keys` (`rd` en el kx), `net_link` (pausa con el contacto).
 - Fase 3 (06-12), copia de la cuenta: `src/fenix/cuenta_datos.js` (la cuenta como datos: misma forma que `Fenix._account()`, y la
