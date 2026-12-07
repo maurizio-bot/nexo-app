@@ -208,7 +208,9 @@ export class Groups {
     self._save();
     // 06-12 (condición 7): a los miembros que puede cubrir, UN sobre de grupo por internet; su copia por miembro no sube otro (net.send)
     var seq0 = typeof seq === 'number' ? seq : (typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0), cub = [];
-    try { cub = self._sobreCubiertos(g, to); if (cub.length >= 2) self._sobreSend(g, env, msgId, seq0, cub, quiet); else cub = []; } catch (eS) { cub = []; }
+    // 07-12: lo oculto (quiet) nunca va por el sobre del grupo: la parte nativa que lo oiga con la app recién oculta solo ve la etiqueta y
+    // avisaría «mensaje nuevo» de algo que no lo es (casi siempre va a uno solo, así que no sube el número de sobres)
+    try { cub = quiet ? [] : self._sobreCubiertos(g, to); if (cub.length >= 2) self._sobreSend(g, env, msgId, seq0, cub, quiet); else cub = []; } catch (eS) { cub = []; }
     to.forEach(function(nx) {
       var wid = msgId + '_' + nx.substring(2);
       var s = typeof seq === 'number' ? seq : (cub.indexOf(nx) >= 0 ? seq0 : (typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0));

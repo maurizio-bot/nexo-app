@@ -290,6 +290,7 @@ class NetBg(
     private val relays = LinkedHashMap<String, Relay>()
     private var tags = HashMap<String, Contact>()   // pub de la etiqueta → contacto
     private var reqTags = HashSet<String>()         // 3190: pub de las etiquetas de MI buzón de solicitudes (hoy y ayer)
+    private var gtags: Map<String, NetBgGrp.Tag> = emptyMap() // 07-12: pub de las etiquetas de los sobres de mis grupos → grupo y quién (NetBgGrp)
     private var tagKeys = ArrayList<ByteArray>()
     private var tagDay = ""
     @Volatile var running = false; private set
@@ -400,12 +401,12 @@ class NetBg(
     // Fase 1 (28-11): dónde lee cada contacto (nx → (relés, desde cuándo lo sé)): lo da la app al configurar y se pone al día con sus saludos
     private val peerReads = HashMap<String, Pair<List<String>, Long>>()
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
-                  lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap()) {
+                  lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap()) {
         synchronized(lock) {
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
             if (me.lowercase() != this.me) { relays.values.forEach { it.gapSince = -1L; it.gapAsked = false }; gapsForApp.clear() }
             this.me = me.lowercase(); this.contacts = list
-            this.known = known; this.reqOut = reqOut; this.reqSince = reqSince
+            this.known = known; this.reqOut = reqOut; this.reqSince = reqSince; this.gtags = gtags
             if (since > this.since) this.since = since
             // 3204: en el ORDEN que manda la app (con datos se escuchan los primeros sanos de la lista): se rehace el mapa en ese orden,
             // con los mismos relés (conexión, esperas y lo pendiente); los que ya no están se cierran
@@ -721,7 +722,7 @@ class NetBg(
     }
 
     private fun subscribe(r: Relay) {
-        val pubs = synchronized(lock) { tags.keys.toList() + reqTags }
+        val pubs = synchronized(lock) { tags.keys.toList() + reqTags + gtags.keys }
         if (pubs.isEmpty()) return
         // 3204: con Wi-Fi, a un relé que se soltó con datos móviles, desde que se soltó (lo pendiente se da por recibido con su EOSE)
         val c = cell
@@ -774,6 +775,7 @@ class NetBg(
         val tgs = ev.optJSONArray("tags") ?: return
         var c: Contact? = null
         var toReq = false
+        var grp: NetBgGrp.Tag? = null
         for (i in 0 until tgs.length()) {
             val t = tgs.optJSONArray(i) ?: continue
             if (t.optString(0) == "p") {
@@ -781,9 +783,10 @@ class NetBg(
                 c = synchronized(lock) { tags[p] }
                 if (c != null) break
                 if (synchronized(lock) { reqTags.contains(p) }) toReq = true
+                if (grp == null) grp = synchronized(lock) { gtags[p] }
             }
         }
-        if (c == null) { if (toReq) onReqEvent(ev, ts); return }
+        if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it) }; return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return
         since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
         // 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea)
@@ -827,6 +830,14 @@ class NetBg(
                 publishDeliveryAck(c, n)
             }
         }
+    }
+
+    // 07-12: un sobre de un grupo mío (NetBgGrp): no se abre (el nativo no tiene la llave); queda para la app y avisa en el grupo
+    private fun onGrpEvent(ev: JSONObject, g: NetBgGrp.Tag) {
+        keepForApp(ev.toString())
+        val name = contacts.firstOrNull { it.nx == g.from }?.name?.takeIf { it.isNotEmpty() } ?: known[g.from]?.takeIf { it.isNotEmpty() } ?: g.from
+        log("Internet en segundo plano: sobre del grupo ${g.gid} de ${g.from} (queda para la app)")
+        onMessage(g.from, name, NetBgGrp.noticeId(ev.optString("id")), false, g.gid, false)
     }
 
     // 3190: llegó algo a MI buzón de solicitudes. Se abre como en la app (_onReq) y queda guardado para la app: la solicitud NO se
