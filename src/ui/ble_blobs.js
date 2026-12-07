@@ -300,6 +300,8 @@ export const BLE_BLOB_METHODS = {
               planTried = true;
               var plan = null;
               try { plan = self.wifiDirect.planFor(uuid, base64Data.length); } catch (eP) { plan = null; }
+              // B.2.10 (07-12): Wi-Fi Aware, con la misma regla (llega claro antes que internet); el embudo prueba Aware antes que Wi-Fi Direct
+              if (!(plan && plan.use) && self.caminos) { try { var pAw = self.caminos.planInternet(uuid, base64Data.length); if (pAw && pAw.use) plan = pAw; } catch (eA) {} }
               if (plan && plan.use && plan.dev) {
                 (self.ackSystem._wdPlan || (self.ackSystem._wdPlan = new Set())).add(fileId);
                 self.ackSystem.sendFile(plan.dev, fileId, base64Data, Object.assign({}, meta || {}, { to: uuid })).then(function() { resolve(); }, function(errP) {

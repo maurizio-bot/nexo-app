@@ -4,6 +4,7 @@ import { createLan } from './lan.js';
 import { createCalidad } from './calidad_live.js'; // E1 cambio de caminos por calidad
 import { createBigFiles } from './big_file.js';
 import { createL2Fast } from './l2_fast.js';
+import { createCaminosNuevos } from './caminos_nuevos.js'; // B.2.10: Wi-Fi Aware, punto de acceso local y Bluetooth clásico
 import { createGroups } from './groups.js';
 import { createCallMedia, callCodecs } from './call_media.js';
 import { createVoiceFx } from './call_voice_fx.js';
@@ -126,6 +127,7 @@ export class BLEInterface {
     this.calidad = createCalidad(this); // E1: mide la calidad de cada camino con cada contacto (solo diagnóstico)
     this.bigFiles = createBigFiles(this);
     this.l2Fast = createL2Fast(this);   // 3288: archivos medianos por el canal rápido del Bluetooth (L2CAP)
+    this.caminos = createCaminosNuevos(this); // B.2.10 (07-12): Wi-Fi Aware, punto de acceso local y Bluetooth clásico (caminos_nuevos.js)
     this.groups = createGroups(this); // ronda 2758: chats de grupo
     // Ronda 2758: llamadas de voz (window.NEXO_callMediaFactory: audio de prueba en el simulador)
     // (ronda 2772: con los filtros de voz)

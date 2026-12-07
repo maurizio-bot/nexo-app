@@ -1812,6 +1812,64 @@ class NativePhone {
           g.host.emit('onWifiDirectReceived', { transferId: a.transferId, data: g.host.opts.rxCorrupt ? NativePhone._corrupt(data) : data, bytes: data.length, readMs: ms - 2000, ts: Date.now(), apMhz: 5180 });
         }, ms);
       }),
+      // ===== B.2.10 (07-12): caminos nuevos (Kotlin PluginCaminos / PluginAware / PluginHotspot / PluginRfcomm) =====
+      // opts.aware / opts.hotspot / opts.rfcomm = el teléfono lo tiene; opts.awOff = Aware apagado ahora (punto de acceso del sistema,
+      // ubicación); opts.awFail / hsFail / rfFail = montar o unirse falla (en cualquiera de los dos teléfonos); opts.hsDecline = quien envía
+      // no acepta el aviso de Android; opts.rfPrivada = el enlace BLE va con dirección privada (RFCOMM no la encuentra: RF_CONNECT).
+      // Velocidades: Aware ~10 MB/s (montar 0,8 s + enlace 1,5 s), punto de acceso ~5 MB/s (levantar 2,5 s + entrar 3 s), RFCOMM ~150 KB/s (1 s).
+      caminosStatus: wrap('caminosStatus', (c) => c.resolve({
+        aware: { has: !!self.opts.aware, available: !!self.opts.aware && !self.opts.awOff && !self.opts.wifiOff, granted: !self.opts.wdNoPerm, maxNdp: 2 },
+        hotspot: { has: !!self.opts.hotspot, granted: !self.opts.wdNoPerm, wifiOn: !self.opts.wifiOff },
+        rfcomm: { has: !!self.opts.rfcomm, sdk: 33 } })),
+      caminoHost: wrap('caminoHost', (c, a) => {
+        const k = a.k, has = { aw: self.opts.aware, hs: self.opts.hotspot, rf: self.opts.rfcomm }[k], K = String(k || '').toUpperCase();
+        if (!has) return c.reject('no disponible', K + '_UNAVAILABLE');
+        if (k === 'aw' && (self.opts.awOff || self.opts.wifiOff)) return c.reject('Wi-Fi Aware apagado ahora', 'AW_OFF');
+        if (String(a.token || '').length < 16 || !(a.size > 0)) return c.reject('token y tamaño requeridos', K + '_UNAVAILABLE');
+        self.radio.cnServers = self.radio.cnServers || new Map();
+        const rnd = (n) => Array.from({ length: n }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+        const cr = k === 'aw' ? { svc: 'nxb-' + rnd(10), pass: rnd(24) } : k === 'hs' ? { ssid: 'AndroidShare_' + rnd(4), pass: rnd(16), sec: 1, port: 40000 + Math.floor(Math.random() * 20000) } : { uuid: '0000' + rnd(4) + '-0000-4000-8000-' + rnd(12) };
+        const key = k + ':' + (cr.svc || cr.ssid || cr.uuid);
+        self.radio.cnServers.set(key, { host: self, k, id: a.transferId, size: a.size, token: a.token });
+        self.stats.cnHosts = (self.stats.cnHosts || 0) + 1; self.stats['cnHosts_' + k] = (self.stats['cnHosts_' + k] || 0) + 1;
+        setTimeout(() => c.resolve(Object.assign({ setupMs: k === 'hs' ? 2500 : k === 'aw' ? 800 : 0 }, cr)), k === 'hs' ? 2500 : k === 'aw' ? 800 : 100);
+        setTimeout(() => { const s = self.radio.cnServers.get(key); if (s && s.id === a.transferId) { self.radio.cnServers.delete(key); self.emit('onCaminoReceived', { k, transferId: a.transferId, error: 'Accept timed out' }); } }, k === 'rf' ? 20000 : 60000);
+      }),
+      caminoSend: wrap('caminoSend', (c, a) => {
+        const k = a.k, has = { aw: self.opts.aware, hs: self.opts.hotspot, rf: self.opts.rfcomm }[k], K = String(k || '').toUpperCase();
+        if (!has) return c.reject('no disponible', K + '_UNAVAILABLE');
+        const key = k + ':' + (a.svc || a.ssid || a.uuid), srv = self.radio.cnServers && self.radio.cnServers.get(key), data = String(a.data || '');
+        const failCode = k === 'aw' ? 'AW_DISCOVER' : k === 'hs' ? 'HS_JOIN' : 'RF_CONNECT';
+        const mac = norm(a.deviceId || ''), peerOk = !srv || k !== 'rf' || norm(srv.host.address) === mac || norm(srv.host.initAddress) === mac;
+        if (!srv || srv.id !== a.transferId || !self.radio.inRange(self, srv.host) || srv.host.offline || self.offline || !peerOk ||
+            self.opts[k + 'Fail'] || srv.host.opts[k + 'Fail'] || (k === 'hs' && self.opts.hsDecline) || (k === 'rf' && (self.opts.rfPrivada || srv.host.opts.rfPrivada))) {
+          self.stats['cnFails_' + k] = (self.stats['cnFails_' + k] || 0) + 1;
+          return setTimeout(() => c.reject('Envío fallido: no se pudo abrir el camino', failCode), k === 'hs' ? 4000 : 1500);
+        }
+        if (srv.token !== a.token || (srv.size > 0 && srv.size !== data.length)) { self.stats.cnBadTok = (self.stats.cnBadTok || 0) + 1; return setTimeout(() => c.reject('Envío fallido: sin confirmación', K + '_SEND'), 1500); }
+        const setup = k === 'aw' ? 1500 : k === 'hs' ? 3000 : 1000, bps = k === 'aw' ? 10e6 : k === 'hs' ? 5e6 : 150e3;
+        const ms = setup + Math.round(data.length / (bps / 1000));
+        setTimeout(() => {
+          self.radio.cnServers.delete(key);
+          const host = srv.host;
+          if (!self.radio.inRange(self, host) || host.offline || self.offline) return c.reject('Envío fallido: se cortó', K + '_SEND');
+          self.stats['cnSends_' + k] = (self.stats['cnSends_' + k] || 0) + 1; self.stats['cnBytes_' + k] = (self.stats['cnBytes_' + k] || 0) + data.length;
+          host.cnAckWait = host.cnAckWait || new Map();
+          const tw = setTimeout(() => { if (host.cnAckWait.get(a.transferId)) { host.cnAckWait.delete(a.transferId); c.reject('Envío fallido: sin confirmación', K + '_SEND'); } }, 20000);
+          host.cnAckWait.set(a.transferId, (ok) => { clearTimeout(tw); if (ok) c.resolve({ ok: true, bytes: data.length, ms, setupMs: setup, xferMs: ms - setup }); else { self.stats.cnNoAck = (self.stats.cnNoAck || 0) + 1; c.reject('Envío fallido: sin confirmación', K + '_SEND'); } });
+          host.emit('onCaminoReceived', { k, transferId: a.transferId, data: host.opts.rxCorrupt ? NativePhone._corrupt(data) : data, bytes: data.length, readMs: ms - setup, ts: Date.now() });
+        }, ms);
+      }),
+      caminoCancel: wrap('caminoCancel', (c, a) => {
+        if (a.ack === 0 || a.ack === 1) { const w = self.cnAckWait && self.cnAckWait.get(a.transferId); if (!w) return c.resolve({ acked: false }); self.cnAckWait.delete(a.transferId); w(a.ack === 1); return c.resolve({ acked: true }); }
+        let hit = null;
+        (self.radio.cnServers || new Map()).forEach((s, key) => { if (s.host === self && s.k === a.k && s.id === a.transferId) hit = key; });
+        if (hit === null) return c.resolve({ cancelled: false });
+        self.radio.cnServers.delete(hit);
+        self.stats.cnCancels = (self.stats.cnCancels || 0) + 1;
+        self.emit('onCaminoReceived', { k: a.k, transferId: a.transferId, error: 'cancelado por quien envía' });
+        c.resolve({ cancelled: true });
+      }),
       // ===== Archivos grandes (Kotlin BigFile.kt, ronda 2756): "cifrado" a disco por trozos y paso de disco a disco.
       // Aquí se guardan los trozos en claro junto con la clave (bigOpen comprueba que la clave es la del emisor).
       // Mismo Wi-Fi ~20 MB/s, Wi-Fi Direct ~2 MB/s; se corta si el otro sale de la red / de alcance.

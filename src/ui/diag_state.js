@@ -239,6 +239,8 @@ function _phoneLine(bi) {
   // 03-12: caminos nuevos (Wi-Fi Aware, UWB): si el teléfono los trae (lo dice el nativo; versiones sin el dato no ponen nada)
   try { var st = bi && bi.wifiDirect && bi.wifiDirect.status; if (st && typeof st.aware === 'boolean') parts.push('Wi-Fi Aware ' + (st.aware ? 'sí' : 'no') + ' · UWB ' + (st.uwb ? 'sí' : 'no')); } catch (e) {}
   try { if (bi && bi.bigFiles) parts.push('Bluetooth L2CAP ' + (bi.bigFiles.l2Ok ? 'sí' : 'no')); } catch (e) {}
+  // B.2.10 (07-12): los caminos nuevos que USA este teléfono (Aware disponible y con permiso; punto de acceso; Bluetooth clásico)
+  try { var cn = bi && bi.caminos; if (cn && cn.status) parts.push('usa Aware ' + (cn.aw.ok ? 'sí' : 'no') + ' · punto de acceso ' + (cn.hs.ok ? 'sí' : 'no') + ' · BT clásico ' + (cn.rf.ok ? 'sí' : 'no')); } catch (e) {}
   if (bi && bi.lan && bi.lan.links) { try { var nl = 0; bi.lan.links.forEach(function(l) { if (l && l.up) nl++; }); parts.push('enlaces Wi-Fi local ' + nl); } catch (e) {} }
   return parts.join(' · ');
 }
@@ -254,7 +256,7 @@ function _contactRows(bi) {
     try { if (bi.lan && bi.lan.canReach(nx)) p.push('Wi-Fi local'); } catch (e) {}
     if (!c.nt) p.push('sin internet anunciado');
     // 3023: qué caminos rápidos tiene ese contacto (los anuncia en su kx): Wi-Fi Direct, archivos grandes, L2CAP
-    try { var fast = []; if (bi.wifiDirect && bi.wifiDirect.peers && bi.wifiDirect.peers.has(nx)) fast.push('WD'); if (bi.bigFiles && bi.bigFiles.peers && bi.bigFiles.peers.has(nx)) fast.push('grandes'); if (bi.bigFiles && bi.bigFiles.l2Peers && bi.bigFiles.l2Peers.has(nx)) fast.push('L2CAP'); p.push('rápidos: ' + (fast.length ? fast.join('+') : 'ninguno')); } catch (e) {}
+    try { var fast = []; if (bi.wifiDirect && bi.wifiDirect.peers && bi.wifiDirect.peers.has(nx)) fast.push('WD'); if (bi.bigFiles && bi.bigFiles.peers && bi.bigFiles.peers.has(nx)) fast.push('grandes'); if (bi.bigFiles && bi.bigFiles.l2Peers && bi.bigFiles.l2Peers.has(nx)) fast.push('L2CAP'); if (bi.caminos) { if (bi.caminos.aw.peers.has(nx)) fast.push('Aware'); if (bi.caminos.hs.peers.has(nx)) fast.push('punto de acceso'); if (bi.caminos.rf.peers.has(nx)) fast.push('BT clásico'); } p.push('rápidos: ' + (fast.length ? fast.join('+') : 'ninguno')); } catch (e) {}
     try { if (bi._lostPeers && bi._lostPeers.has(nx)) p.push('se le busca'); } catch (e) {}
     try { var bf = btFallosTxt(bi, nx, now); if (bf) p.push('fallos BT 24 h: ' + bf); } catch (e) {} // M9b
     try { var bo = bi._resendBackoff && bi._resendBackoff.get(nx); if (bo && bo.n) p.push('reenvío en espera ×' + bo.n); } catch (e) {}

@@ -63,15 +63,15 @@ function _hook(kind, cid, m, prevStatus) {
 // enviado/recibido por un camino (bytes, tiempo hasta la ✓✓ o hasta tenerlo entero) y cuánto tardó cada camino en quedar listo.
 // Solo números (ni nombres ni contenido). Lo anotan ble_ack (Bluetooth/Wi-Fi/internet), wifi_direct, el buzón de archivos, lan,
 // net_link y ble_interface (conexión Bluetooth) por window.NEXO_noteSpeed / NEXO_noteConnect (sin importar este módulo: sin ciclos).
-var VIAS = { wifi: 'Wi-Fi local', 'wifi-direct': 'Wi-Fi Direct', internet: 'internet', buzon: 'buzón de archivos', bluetooth: 'Bluetooth', l2: 'Bluetooth (canal rápido)', ruta: 'internet al abrir el chat' }; // i18n-ok: texto para el desarrollador
-var VIA_ORDER = ['wifi', 'wifi-direct', 'internet', 'buzon', 'bluetooth', 'l2', 'ruta']; // ruta: 3147
+var VIAS = { wifi: 'Wi-Fi local', 'wifi-direct': 'Wi-Fi Direct', internet: 'internet', buzon: 'buzón de archivos', bluetooth: 'Bluetooth', l2: 'Bluetooth (canal rápido)', ruta: 'internet al abrir el chat', aware: 'Wi-Fi Aware', hotspot: 'punto de acceso', rfcomm: 'Bluetooth clásico' }; // i18n-ok: texto para el desarrollador (B.2.10: los tres últimos)
+var VIA_ORDER = ['wifi', 'aware', 'wifi-direct', 'hotspot', 'internet', 'buzon', 'bluetooth', 'l2', 'rfcomm', 'ruta']; // ruta: 3147; B.2.10: aware, hotspot, rfcomm
 function _kbs(bytes, ms) { return (bytes / 1024) / Math.max(0.001, ms / 1000); }
 function _n1(x) { return (Math.round(x * 10) / 10).toString().replace('.', ','); }
 // M4b (CALIDAD_CAMINOS.md, hueco 2 de Bluetooth; 03-12): además de la del día, la velocidad POR CONTACTO (lo último medido con ese
 // teléfono, media móvil; vale 7 días). PORQUÉ: el canal rápido, Wi-Fi Direct o Bluetooth no van igual con un teléfono viejo que con
 // uno nuevo; decidir con la media del día (otro teléfono) elegía mal el camino para ESE contacto. `who`: NEXO ID o el id del camino
 // (dirección Bluetooth, «lan:»/«net:»/«wd:» + NEXO ID). Solo números y un NEXO ID que ya está en la libreta; máx. 300 entradas.
-var PEER_VIAS = { l2: 1, 'wifi-direct': 1, bluetooth: 1, wifi: 1 };
+var PEER_VIAS = { l2: 1, 'wifi-direct': 1, bluetooth: 1, wifi: 1, aware: 1, hotspot: 1, rfcomm: 1 };
 var PEER_KEY = 'nexo_peer_speed', PEER_SPEED_MS = 7 * 86400000, PEER_MAX = 300;
 function _peerOf(who) {
   var s = String(who || '').toLowerCase().trim();

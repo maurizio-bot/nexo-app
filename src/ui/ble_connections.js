@@ -67,6 +67,12 @@ const _BLE_CONNECTION_METHODS_BASE = {
       };
       window.addEventListener('nexo:wd:wifiOff', self._wdOffListener);
     }
+    // B.2.10 (07-12): los caminos nuevos; si este teléfono tiene alguno, los ya conectados se enteran con un kx nuevo
+    if (self.caminos) self.caminos.init().then(function(cambio) {
+      if (cambio) self._deviceStates.forEach(function(v, k) {
+        if (v.state === BLE_STATES.READY_TO_CHAT || v.state === BLE_STATES.NOTIFICATIONS_READY) self._sendKx(k, false, true);
+      });
+    });
     if (self.wifiDirect) self.wifiDirect.init().then(function(st) {
       // Los ya conectados aún no sabían que tenemos Wi-Fi Direct: repetir el kx con wd:1
       if (st && st.supported) self._deviceStates.forEach(function(v, k) {

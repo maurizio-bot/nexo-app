@@ -93,6 +93,12 @@ export const ackFiles = {
     var planned = !!(self._wdPlan && self._wdPlan.has(fileId));
     if (planned) self._wdPlan.delete(fileId);
     var planFail = function(why) { var ep = new Error('Wi-Fi Direct no salió (' + why + ')'); ep.code = 'WD_PLAN_FAILED'; return ep; };
+    // B.2.10 (caminos nuevos, 07-12): Wi-Fi Aware, si los dos lo tienen y elegir() lo pone primero, antes que Wi-Fi Direct y el Bluetooth.
+    // Si no sale, el archivo vuelve a este mismo embudo (con el plan de internet tal cual) y sigue por Wi-Fi Direct, el canal rápido o trozos.
+    if (data && !(meta && meta.dst)) {
+      var pAw = self._sendFileNuevo(deviceId, fileId, data, meta, ['aware'], function() { if (planned) (self._wdPlan || (self._wdPlan = new Set())).add(fileId); return self._sendFileBest(deviceId, fileId, data, meta); });
+      if (pAw) return pAw;
+    }
     if (planned && (!data || !wd || !wd.eligible(deviceId, data.length))) return Promise.reject(planFail('no disponible'));
     if (!data || !wd || (meta && meta.dst) || !wd.eligible(deviceId, data.length)) {
       // Vídeo original pensado para Wi-Fi Direct que ya no puede ir por ahí: la app lo manda como previa + HD
@@ -134,6 +140,12 @@ export const ackFiles = {
     var self = this, l2 = self.ble && self.ble.l2Fast;
     // (un reintento del mismo archivo mientras el canal rápido lo está mandando espera a ese mismo envío: no sale dos veces)
     if (self._l2Pending && self._l2Pending.has(fileId)) return self._l2Pending.get(fileId);
+    // B.2.10 (caminos nuevos, 07-12): el punto de acceso local y el Bluetooth clásico, donde elegir() los ponga frente al Bluetooth (no
+    // cuando el canal rápido va antes que Wi-Fi Direct: thenBest; esos llegan al fallar Wi-Fi Direct). Si no salen, se vuelve aquí.
+    if (!thenBest && data && !(meta && (meta.dst || meta.wdOnly))) {
+      var pN = self._sendFileNuevo(deviceId, fileId, data, meta, ['hs', 'rf'], function() { return self._sendFileL2OrJS(deviceId, fileId, data, meta); });
+      if (pN) return pN;
+    }
     if (!data || !l2 || (meta && (meta.dst || meta.wdOnly)) || (self._l2Tried && self._l2Tried.has(fileId)) || !l2.eligible(deviceId, data.length)) return self._sendFileJS(deviceId, fileId, data, meta);
     var running = self.outgoingStreams.get(fileId);
     if (running && !running.aborted && running._promise) return running._promise;
@@ -144,9 +156,32 @@ export const ackFiles = {
       self._l2Pending.delete(fileId);
       self._dispatchStatus(fileId, 'delivered');
       self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100);
-    }, function() { self._l2Pending.delete(fileId); return thenBest ? self._sendFileBest(deviceId, fileId, data, meta) : self._sendFileJS(deviceId, fileId, data, meta); });
+    }, function() { self._l2Pending.delete(fileId); return thenBest ? self._sendFileBest(deviceId, fileId, data, meta) : self._sendFileL2OrJS(deviceId, fileId, data, meta); }); // B.2.10: de vuelta aquí (ya probado el canal rápido: el Bluetooth clásico o trozos)
     (self._l2Pending || (self._l2Pending = new Map())).set(fileId, p);
     return p;
+  },
+  // B.2.10 (caminos nuevos, 07-12): si elegir() pone primero uno de `kinds` ('aware', 'hs', 'rf') para este archivo a este enlace, se
+  // manda por él (una vez por archivo y camino); si no sale, `luego()` lo devuelve al embudo. null = no toca ninguno de esos ahora.
+  _sendFileNuevo(deviceId, fileId, data, meta, kinds, luego) {
+    var self = this, cn = self.ble && self.ble.caminos, l2 = self.ble && self.ble.l2Fast;
+    if (!cn || !data || _isNetDevice(deviceId) || _isLanDevice(deviceId)) return null;
+    var tried = self._cnTried || (self._cnTried = new Map()), sin = tried.get(fileId) || new Set();
+    var l2ok = false; try { l2ok = !!l2 && !(self._l2Tried && self._l2Tried.has(fileId)) && l2.eligible(deviceId, data.length); } catch (e) {}
+    var wd = self.ble && self.ble.wifiDirect, wdok = false; try { wdok = kinds.indexOf('aware') >= 0 && !!wd && wd.eligible(deviceId, data.length); } catch (e) {}
+    var c = cn.primero(deviceId, data.length, { l2: l2ok, wd: wdok, sin: sin }, kinds);
+    if (!c) return null;
+    sin.add(c); tried.set(fileId, sin);
+    if (tried.size > 200) tried.delete(tried.keys().next().value);
+    var cam = cn.porCamino(c);
+    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, { cam: cam.cfg.cam });
+    return cam.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
+      tried.delete(fileId);
+      self._dispatchStatus(fileId, 'delivered');
+      self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100);
+    }, function() {
+      var fin = function() { tried.delete(fileId); };   // el siguiente intento (otro reenvío) vuelve a mirar todos los caminos
+      return luego().then(function(r) { fin(); return r; }, function(e) { fin(); throw e; });
+    });
   },
   // ===== Fase B/C (2969/2971): BUZÓN DE ARCHIVOS en relés — ver src/net/blob_mailbox.js =====
   // Registro de blobs salientes: fileId → { expires, rec (sk, ids, relays), ptr, to: { cid: 'sent'|'delivered' }, byRef, group }.

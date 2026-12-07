@@ -80,6 +80,12 @@ export const BLE_RECEIVE_METHODS = {
       try { pl2 = JSON.parse(raw); } catch (e) {}
       if (pl2 && self.l2Fast.handle(pl2, data.deviceId)) return Promise.resolve(null);
     }
+    // B.2.10 (07-12): caminos nuevos (Wi-Fi Aware, punto de acceso local, Bluetooth clásico; caminos_nuevos.js): control de una transferencia
+    if (/"type":"y[qankx]"/.test(raw) && self.caminos) {
+      var pyc = null;
+      try { pyc = JSON.parse(raw); } catch (e) {}
+      if (pyc && self.caminos.handle(pyc, data.deviceId)) return Promise.resolve(null);
+    }
     // E2 cambio de caminos (calidad_live.js): el otro me dice cómo ve un camino conmigo y qué caminos tiene
     if (raw.indexOf('"type":"cq"') >= 0 && self.calidad) {
       var pcq = null;
@@ -236,6 +242,7 @@ export const BLE_RECEIVE_METHODS = {
       if (p.wd && self.wifiDirect) { self.wifiDirect.markPeer(p.from); if (!p.nk) self.wifiDirect.notePeerWifi(p.from, !p.wo); } // 01-12: wo = su Wi-Fi apagado
       else if (self.wifiDirect) self.wifiDirect.unmarkPeer(p.from); // ya no lo anuncia (p.ej. sin permiso)
       if (self.bigFiles) { if (p.bg) self.bigFiles.markPeer(p.from); else self.bigFiles.unmarkPeer(p.from); self.bigFiles.markL2(p.from, !!p.l2); } if (self.l2Fast) self.l2Fast.markPeer(p.from, !!p.l2p); // archivos grandes (2756; L2CAP 2758)
+      if (self.caminos && !p.nk) self.caminos.onKx(p); // B.2.10: qué caminos nuevos tiene (aw / hs / rf); el del nativo con la app dormida (nk) no dice nada nuevo
       // Responder con el nuestro (cada lado sabe así que el otro entiende Jump; máx. 1 cada 15 s)
       // (3012: a «solo dime quién eres» —id— se contesta ligero; el completo va al agregar o al escribirse)
       // y a una RESPUESTA ligera (lt) o del nativo con la app dormida (nk) no se le contesta nada: ya se sabe lo que hacía falta
