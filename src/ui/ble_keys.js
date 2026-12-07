@@ -39,6 +39,7 @@ export const BLE_KEY_METHODS = {
     pkt.bf = 1; // ronda 2753: entiende trozos binarios de archivos por Bluetooth
     pkt.md = avifMd(); // M2 (paquete multimedia): 1 = esta app muestra fotos AVIF (probado en su WebView); sin md o 0 → JPEG
     pkt.ab = 1; // esperas eternas, punto 4: entiende varios acuses en un paquete «acks» (ble_ack _ackBatchFlush)
+    if (!(typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY)) pkt.r2 = 1; // seguridad 07-12: código rotativo v2 (ble_rid.js) y metadatos sellados por Jump
     if (self.localDeviceName) pkt.nm = String(self.localDeviceName).substring(0, 40); // ronda 2764: nombre del teléfono (el anuncio no lo trae)
     pkt.bg = 1; // ronda 2756: archivos grandes por Wi-Fi / Wi-Fi Direct (big_file.js)
     if (self.bigFiles && self.bigFiles.l2Ok) pkt.l2 = 1; // ronda 2758: y por Bluetooth L2CAP (Android 10+)
@@ -82,9 +83,11 @@ export const BLE_KEY_METHODS = {
     self._kxSentAt = self._kxSentAt || {};
     self._kxSentAt[key] = now;
     var peerNx = _normId(self._macToNexoId.get(_normMac(deviceId)) || _vNx(deviceId) || '');
-    initE2E().then(function() { return lite ? null : ratchetMyBundle(self._pqNeeded(peerNx)).catch(function() { return null; }); }).then(function(b2) {
+    var rid = {};
+    initE2E().then(function() { return typeof self._ridKxFields === 'function' ? self._ridKxFields(peerNx).then(function(o) { rid = o || {}; }) : null; }).then(function() { return lite ? null : ratchetMyBundle(self._pqNeeded(peerNx)).catch(function() { return null; }); }).then(function(b2) {
       var pkt = self._kxPacketBase();
       if (!pkt) return;
+      Object.assign(pkt, rid); // seguridad 07-12: mi llave del código rotativo, cifrada, solo a un contacto aceptado (ble_privacy `_ridKxFields`)
       if (typeof self._syncKxCard === 'function') self._syncKxCard(); // 3012: la tarjeta del nativo, al día
       if (lite) { pkt.lt = 1; if (request) pkt.id = 1; }
       else {
@@ -340,6 +343,7 @@ export const BLE_KEY_METHODS = {
   // se le pone ahora. Quien de verdad no lo anuncia (una build que no lo entiende) sigue sin fx.
   _applyFxKnown(nexoId) {
     var nx = _normId(nexoId);
+    if (typeof this._ridContactAdded === 'function') { try { this._ridContactAdded(nx); } catch (eR) {} } // seguridad 07-12: llave del código rotativo
     if (nx && this._mdKnown && this._mdKnown.has(nx)) { var mdK = this._mdKnown.get(nx); this._mdKnown.delete(nx); this._noteMediaCaps(nx, mdK); } // M2
     if (!nx || !this._fxKnown || !this._fxKnown.has(nx)) return;
     var contacts = _getBLEContacts();

@@ -7,6 +7,7 @@
  * La parte nativa (BleService, RidToken.kt) calcula el mismo código y lo cambia sola aunque la app esté cerrada.
  * Las builds anteriores esperan "NX…" y lo ignoran sin más (siguen viéndonos al conectar nosotros con ellas).
  * El NEXO ID se anuncia (visible) solo mientras está abierto "Agregar" (5 min) o si aún no hay contactos.
+ * v2.0 (seguridad 07-12): la llave sale de un secreto que solo tienen mis contactos aceptados (ver «RID v2» abajo).
  */
 var B32 = 'abcdefghijklmnopqrstuvwxyz234567';
 export var RID_VISIBLE_MS = 5 * 60000;
@@ -40,6 +41,58 @@ export async function ridToken(keyHex, epoch) {
   return out;
 }
 
+// ===== RID v2 (seguridad 07-12, hueco 1: rastreo pasivo por el aire) =====
+// PORQUÉ: la llave v1 sale de la clave PÚBLICA, que circula sin ser contacto (kx al escanear, tarjetas, presencia): cualquiera que la
+// tuviera calculaba mis códigos y me seguía. La v2 sale de un secreto que SOLO yo calculo, HMAC(DH(mi privada, mi pública), sal|g)
+// (cuadrado de Diffie-Hellman: sin mi privada no se puede), y se le da cifrada (E1, ble_keys `_sendKx`) solo a mis contactos aceptados.
+// Al borrar un contacto, g sube: llave nueva que el borrado no tiene (los demás la reciben en su siguiente kx).
+// Lo que se guarda (sal, g, desde cuándo) no es secreto: sin mi privada no sirve.
+var R2_STORE = 'nexo_rid2';
+export var RID2_TRANSITION_MS = 14 * 86400000; // ventana: un contacto que aún no dijo qué build tiene cuenta como build vieja
+export var RID2_OLD_MS = 30 * 86400000;        // un contacto visto con build vieja hace menos de esto obliga a seguir con v1
+export function ridMyState(now) {
+  var st = null;
+  try { st = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(R2_STORE)) || 'null'); } catch (e) { st = null; }
+  if (!st || typeof st.s !== 'string' || !/^[0-9a-f]{16,64}$/.test(st.s) || !(st.g >= 0)) {
+    var a = new Uint8Array(16); crypto.getRandomValues(a);
+    st = { s: _hex(a), g: 0, t0: now || Date.now() };
+    try { localStorage.setItem(R2_STORE, JSON.stringify(st)); } catch (e) {}
+  }
+  return st;
+}
+// Borré un contacto: llave nueva (la vieja la conoce él)
+export function ridRotate() {
+  var st = ridMyState();
+  st.g = (Number(st.g) || 0) + 1;
+  try { localStorage.setItem(R2_STORE, JSON.stringify(st)); } catch (e) {}
+  return st.g;
+}
+// Llave v2 (hex 64, misma forma que la v1: el nativo la usa igual) desde el secreto DH propio (bytes)
+export async function ridKey2(dhBytes, salt, g) {
+  if (!dhBytes || !_subtle()) return null;
+  var k = await _subtle().importKey('raw', dhBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return _hex(new Uint8Array(await _subtle().sign('HMAC', k, _utf8('nexo-rid2|' + salt + '|' + g))));
+}
+export function ridIsKey(h) { return typeof h === 'string' && /^[0-9a-f]{64}$/.test(h); }
+// ¿Hay que seguir anunciando el código v1 (de la clave pública)? Solo mientras algún contacto aceptado pueda tener una build que no
+// entiende la v2: uno visto con build vieja hace < 30 días, o uno que aún no lo dijo dentro de la ventana de 14 días desde que este
+// teléfono tiene la v2. «Entiende la v2» (c.r2) solo lo marca una llave v2 suya que se pudo abrir (no se puede falsear).
+export function ridNeedsV1(contacts, st, now) {
+  now = now || Date.now();
+  return (contacts || []).some(function(c) {
+    if (!c || !c.publicKey || c.pendingKey || c.r2 === 1) return false;
+    return (c.r1 && now - c.r1 < RID2_OLD_MS) || now - (Number(st && st.t0) || 0) < RID2_TRANSITION_MS;
+  });
+}
+// Llaves con las que puede anunciarse un contacto (v2 si me la dio; v1 siempre: puede seguir en transición)
+export async function ridKeysOf(c) {
+  var out = [];
+  if (c && ridIsKey(c.rk2)) out.push(c.rk2);
+  var k1 = c && c.publicKey ? await ridKey(c.publicKey) : null;
+  if (k1) out.push(k1);
+  return out;
+}
+
 // Códigos de los contactos de la época anterior, la actual y la siguiente (relojes algo desfasados)
 export class RidBook {
   constructor() { this.map = new Map(); this.epoch = -1; this.sig = ''; this._busy = null; }
@@ -52,16 +105,15 @@ export class RidBook {
     if (this._busy) return this._busy;
     if (!force && e === this.epoch && contacts === this._list && now - (this._listAt || 0) < RidBook.SIG_MS) return;
     var list = (contacts || []).filter(function(c) { return c && c.publicKey && (c.nexoId || c.deviceUUID); });
-    var sig = list.map(function(c) { return (c.nexoId || c.deviceUUID) + ':' + c.publicKey; }).join(',');
+    var sig = list.map(function(c) { return (c.nexoId || c.deviceUUID) + ':' + c.publicKey + (c.rk2 ? ':' + c.rk2 : ''); }).join(',');
     this._list = contacts; this._listAt = now;
     if (!force && e === this.epoch && sig === this.sig) return;
     var self = this;
     this._busy = (async function() {
       var m = new Map();
       for (var i = 0; i < list.length; i++) {
-        var key = await ridKey(list[i].publicKey);
-        if (!key) continue;
-        for (var d = -1; d <= 1; d++) m.set(await ridToken(key, e + d), list[i].nexoId || list[i].deviceUUID);
+        var keys = await ridKeysOf(list[i]);
+        for (var j = 0; j < keys.length; j++) for (var d = -1; d <= 1; d++) m.set(await ridToken(keys[j], e + d), list[i].nexoId || list[i].deviceUUID);
       }
       self.map = m; self.epoch = e; self.sig = sig;
     })().finally(function() { self._busy = null; });
@@ -69,10 +121,11 @@ export class RidBook {
   }
   lookup(token) { return this.map.get(token) || null; }
   static get SIG_MS() { return 30000; }
-  // Para Jump: los códigos de ahora de un contacto (el puente los busca al escanear)
-  async tokensFor(pubB64) {
-    var key = await ridKey(pubB64), e = ridEpoch();
-    if (!key) return [];
-    return [await ridToken(key, e - 1), await ridToken(key, e), await ridToken(key, e + 1)];
+  // Para Jump: los códigos de ahora de un contacto (el puente los busca al escanear). pubOrContact: su clave pública (v1, un no-contacto
+  // que dijo quién es) o el contacto entero (también su llave v2 si me la dio)
+  async tokensFor(pubOrContact) {
+    var keys = typeof pubOrContact === 'string' ? [await ridKey(pubOrContact)] : await ridKeysOf(pubOrContact), e = ridEpoch(), out = [];
+    for (var j = 0; j < keys.length; j++) if (keys[j]) for (var d = -1; d <= 1; d++) out.push(await ridToken(keys[j], e + d));
+    return out;
   }
 }

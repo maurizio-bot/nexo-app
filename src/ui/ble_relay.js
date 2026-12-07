@@ -635,7 +635,7 @@ export class BleRelay {
     var ble = this.ble, book = ble && ble._ridBook;
     var c = (ble && typeof ble.getBLEContacts === 'function' ? ble.getBLEContacts() : []).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === d; });
     if (!book || !c || !c.publicKey) return Promise.resolve([]);
-    return book.tokensFor(c.publicKey).catch(function() { return []; });
+    return book.tokensFor(c).catch(function() { return []; });
   }
 
   _seenRecently(nx, maxAge) {

@@ -220,6 +220,8 @@ const SCENARIOS = [
     tocar_abre_chat: isTrue, tocar_cuenta: (v) => v === 0, tocar_notificacion_quitada: isTrue, repetido_cuenta_una_vez: isTrue,
     nativa_antes_de_abrir: isTrue, nativa_quitada_al_abrir: isTrue, permiso_notificaciones_pedido: isTrue, errores: isEmpty } },
   { name: 'ID Bluetooth rotativo (no se ve el NEXO ID en el aire)', args: ['rid.js'], tag: 'RID', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'SEGURIDAD 07-12 (rastreo pasivo): el código rotativo v2 sale de un secreto de los contactos — quien solo tiene la clave pública no sigue a A, B lo reconoce y el mensaje llega igual de rápido, y al borrar a D su llave deja de valer', args: ['ridsecreto.js'], tag: 'RIDSECRETO', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'SEGURIDAD 07-12: con un contacto de build vieja (solo v1) A sigue anunciando la v1 y se siguen encontrando (transición)', args: ['ridsecreto.js', '--viejo'], tag: 'RIDSECRETO', checks: { resultado: (v) => v === 'OK' } },
   { name: 'archivos grandes por Wi-Fi (24 MB, corte y reintento)', args: ['big.js'], tag: 'BIG', checks: { resultado: (v) => v === 'OK' } },
   { name: 'prioridad: la foto no espera detrás de un archivo grande (#dueño 05-11) — lo chico/interactivo arranca ya (no hace cola detrás del grande) y el grande le cede la radio; la foto llega en segundos (antes esperaba a que terminara el grande), más rápido con prioridad que sin, y nada se pierde (grande y foto llegan)', args: ['prio.js'], tag: 'PRIO', logs: 'last_logs_prio.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'archivos grandes por Bluetooth L2CAP (4 MB, corte y reintento)', args: ['big.js', '--l2', '--mb=4'], tag: 'BIG', checks: { resultado: (v) => v === 'OK' } },

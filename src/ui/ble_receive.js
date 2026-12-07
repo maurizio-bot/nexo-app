@@ -251,7 +251,13 @@ export const BLE_RECEIVE_METHODS = {
       // y a una RESPUESTA ligera (lt) o del nativo con la app dormida (nk) no se le contesta nada: ya se sabe lo que hacía falta
       // (03-12: ni a una respuesta completa, rp: con MTU 23 los dos se contestaban en bucle sin fin; ble_keys.js `_sendKx`)
       if (p.rq || (p.j && !p.lt && !p.nk && !p.rp)) self._sendKx(data.deviceId, false, !!p.rq, !!(p.rq && p.id), true);
-      return kxKey.then(function() { return null; });
+      // Seguridad 07-12 (código rotativo v2): tras comprobar la clave (kx firmado), su llave si es contacto aceptado y, si no tiene
+      // la mía de ahora, se le manda en un kx ligero (solo si no se le acaba de contestar arriba)
+      var answered = !!(p.rq || (p.j && !p.lt && !p.nk && !p.rp)), devR = data.deviceId;
+      return kxKey.then(function() {
+        if (typeof self._ridNoteKx !== 'function') return null;
+        return self._ridNoteKx(p).then(function(need) { if (need && p.r2 && !answered) self._sendKx(devR, false, false, true, true); return null; }, function() { return null; });
+      });
     }
     // 3207: solicitud de contacto de cerca (o su respuesta): solo por un enlace directo, nunca de paso por otro teléfono
     if (p && p.type === 'nq') { if (!viaRelay && typeof self._onNearReq === 'function') self._onNearReq(data.deviceId, p); return Promise.resolve(null); }

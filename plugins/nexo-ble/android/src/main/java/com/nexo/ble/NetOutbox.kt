@@ -103,7 +103,7 @@ class NetOutbox {
         const val MAX_AGE_MS = 7 * 86400_000L   // como el buzón de los relés (TTL_MSG): más viejo ya no se guarda allí
         private val NX = Regex("^nx[0-9a-z]{8}$")
         private val ID = Regex("^[A-Za-z0-9_.:-]{4,96}$")
-        private val RID_KEY = Regex("^[0-9a-f]{64}$")
+        private val RID_KEY = Regex("^[0-9a-f]{64}(,[0-9a-f]{64})?$") // seguridad 07-12: «v2,v1» (OutboxRid prueba las dos)
 
         /**
          * Cuánto esperar para volver a subirlo. Sin aceptar por ningún relé: 20 s, 40 s… hasta 5 min. Aceptado (a salvo en el buzón) pero

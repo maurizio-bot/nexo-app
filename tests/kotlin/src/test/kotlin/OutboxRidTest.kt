@@ -63,4 +63,22 @@ class OutboxRidTest {
         assertEquals(mapOf(C to kA), o2.ridKeys())
         o2.clear(); assertTrue(o2.ridKeys().isEmpty())
     }
+
+    // Seguridad 07-12 (código rotativo v2): un contacto se anuncia con su llave v2 (secreta, solo para sus contactos) o, en transición,
+    // con la v1. La app da «v2,v1» y el nativo prueba las dos; la bandeja guarda las dos bien formadas.
+    @Test fun dosLlavesPorContactoV2YV1() {
+        val t = 1_700_000_000_000L
+        val r = OutboxRid { t }
+        val k2 = "44".repeat(32)
+        val keys = mapOf(A to "$k2,$kA")
+        val e = RidToken.epoch(t, 900)
+        assertEquals(A, r.resolve(RidToken.token(k2, e), keys, 900), "la v2")
+        assertEquals(A, r.resolve(RidToken.token(kA, e), keys, 900), "y la v1 (transición)")
+        assertNull(r.resolve(RidToken.token("33".repeat(32), e), keys, 900))
+        val o = NetOutbox()
+        o.set(listOf(NetOutbox.Item("msg-1", A, "{\"x\":1}", t)), ridKeys = mapOf(A to "$k2,$kA", C to "$k2,zz"), epochS = 900)
+        assertEquals(mapOf(A to "$k2,$kA"), o.ridKeys(), "las dos llaves se guardan; una lista con basura no")
+        val o2 = NetOutbox(); o2.load(o.toJson(), t)
+        assertEquals(mapOf(A to "$k2,$kA"), o2.ridKeys())
+    }
 }

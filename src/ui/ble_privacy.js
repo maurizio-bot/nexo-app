@@ -1,8 +1,8 @@
 // ID Bluetooth rotativo (ronda 2755, plan del dueño punto 4; cálculo en ble_rid.js). Métodos de BLEInterface.
 import { t } from './i18n.js';
-import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js';
-import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS } from './ble_rid.js';
-import { _getBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId } from './ble_helpers.js';
+import { initE2E, e2eMyPublicKey, e2eIdentityDH, e2eEncryptText, e2eDecryptText } from '../vault/e2e_crypto.js';
+import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS, ridMyState, ridRotate, ridKey2, ridIsKey, ridNeedsV1 } from './ble_rid.js';
+import { _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId } from './ble_helpers.js';
 
 var CHECK_MS = 30000;
 // 3012: un NEXO cercano no-contacto que ya dijo quién es se lista al abrir «Agregar» si sigue conectado, si el escaneo lo vio
@@ -212,11 +212,111 @@ export const BLE_PRIVACY_METHODS = {
     el.textContent = Date.now() < (this._visibleUntil || 0) ? t('ble_visible_note', 'Visible para agregar mientras esta pantalla esté abierta') : '';
   },
 
+  // ===== RID v2 (seguridad 07-12; ble_rid.js «RID v2») =====
+  // Mi llave v2 de ahora (hex 64) o null (sin identidad aún). Se cachea por (clave, sal, g).
+  _ridMyKey2() {
+    var self = this, pk = e2eMyPublicKey(), st = ridMyState(), sig = pk + '|' + st.s + '|' + st.g;
+    if (!pk) return Promise.resolve(null);
+    if (self._rk2 && self._rk2.sig === sig) return self._rk2.p;
+    var p = e2eIdentityDH(pk).then(function(dh) { return ridKey2(dh, st.s, st.g); }).catch(function() { return null; });
+    self._rk2 = { sig: sig, p: p, g: st.g };
+    return p;
+  },
+  // La llave que se anuncia ahora: v2, salvo que algún contacto aún pueda tener una build sin ella (ridNeedsV1: entonces v1, como antes)
+  _ridAdvKey() {
+    var self = this;
+    return initE2E().then(function() {
+      var v1 = (typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY) || ridNeedsV1(_getBLEContacts(), ridMyState());
+      return v1 ? ridKey(e2eMyPublicKey()) : self._ridMyKey2();
+    }).catch(function() { return null; });
+  },
+  // Para el kx a un contacto ACEPTADO: mi llave v2 cifrada para él (E1: solo él la abre y sabe que es mía) y qué generación de la suya
+  // tengo. {} si no es contacto aceptado (a un desconocido no se le da nada).
+  _ridKxFields(peerNx) {
+    var self = this, nx = _normId(peerNx);
+    if ((typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY) || !nx) return Promise.resolve({});
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || !c.publicKey || c.pendingKey) return Promise.resolve({});
+    var g = ridMyState().g;
+    return self._ridMyKey2().then(function(k) {
+      if (!k) return {};
+      return e2eEncryptText(c.publicKey, JSON.stringify({ k: k, g: g })).then(function(enc) {
+        var o = { k2: enc };
+        if (typeof c.rk2g === 'number') o.rg = c.rk2g;
+        return o;
+      });
+    }).catch(function() { return {}; });
+  },
+  // kx directo de un contacto: su llave v2 (si la trae y se abre con SU clave aceptada), si entiende la v2 y qué llave mía tiene.
+  // Devuelve una promesa con true si hay que mandarle mi kx (no tiene mi llave de ahora).
+  _ridNoteKx(p) {
+    var self = this, nx = _normId(p && p.from);
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || !p.pk) return Promise.resolve(false);
+    var contacts = _getBLEContacts();
+    var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c && p.r2) { // aún no es contacto (al agregarse, el kx llega antes): se recuerda y se aplica al crearlo (_ridContactAdded)
+      self._rk2Known = self._rk2Known || new Map();
+      self._rk2Known.delete(nx); self._rk2Known.set(nx, p);
+      if (self._rk2Known.size > 100) self._rk2Known.delete(self._rk2Known.keys().next().value);
+    }
+    if (!c || !c.publicKey || c.pendingKey || c.publicKey !== p.pk) return Promise.resolve(false);
+    var open = (typeof p.k2 === 'string' && p.k2.length < 600 && !(typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY))
+      ? e2eDecryptText(p.k2).then(function(r) { return r && r.senderKey === c.publicKey ? JSON.parse(r.text) : null; }).catch(function() { return null; })
+      : Promise.resolve(null);
+    return open.then(function(o) {
+      var cs = _getBLEContacts(), cc = cs.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      if (!cc || cc.publicKey !== p.pk) return false;
+      var changed = false;
+      if (o && ridIsKey(o.k) && o.g >= 0) {
+        if (cc.rk2 !== o.k || cc.rk2g !== Number(o.g)) { cc.rk2 = o.k; cc.rk2g = Number(o.g); changed = true; }
+        if (cc.r2 !== 1) { cc.r2 = 1; changed = true; }
+      } else if (!p.r2 && !p.nk && cc.r2 !== 1 && (!cc.r1 || Date.now() - cc.r1 > 3600000)) { cc.r1 = Date.now(); changed = true; } // build vieja (sin r2)
+      if (typeof p.rg === 'number' && cc.myg !== p.rg) { cc.myg = p.rg; changed = true; }
+      if (changed) {
+        _saveBLEContacts(cs);
+        if (self._ridBook) self._ridBook.refresh(_getBLEContacts(), true).catch(function() {});
+        self._advertise();
+        if (self.lan && typeof self.lan.refreshTokens === 'function') self.lan.refreshTokens(true).catch(function() {});
+      }
+      // Entiende la v2 (p.r2) y no tiene mi llave de ahora: se le manda (la respuesta normal al kx ya la lleva si sale)
+      return !!(p.r2 && !(typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY) && cc.myg !== ridMyState().g);
+    });
+  },
+  // Contacto recién creado (agregarlo, su primer mensaje, una tarjeta; lo llama ble_keys `_applyFxKnown`): su kx de antes, si lo hubo, y
+  // mi llave por su enlace listo (al agregarse los dos kx salen ANTES de ser contactos: sin esto nadie la mandaba hasta otra conexión)
+  _ridContactAdded(nexoId) {
+    var self = this, nx = _normId(nexoId);
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+    var p = self._rk2Known && self._rk2Known.get(nx);
+    if (p) { self._rk2Known.delete(nx); self._ridNoteKx(p).catch(function() {}); }
+    setTimeout(function() { self._ridKxLinked(function(n) { return n === nx; }); }, 300);
+  },
+  // kx ligero (con mi llave) a los enlaces listos de los contactos que cumplan `want`
+  _ridKxLinked(want) {
+    var self = this, sent = {};
+    if (!self._macToNexoId || typeof self._macToNexoId.forEach !== 'function' || typeof self._sendKx !== 'function') return;
+    self._macToNexoId.forEach(function(nx, mac) {
+      var n = _normId(nx), st = self._getDeviceState ? self._getDeviceState(mac) : null;
+      if (sent[n] || !want(n) || !(st && (st.state === 'ready_to_chat' || st.state === 'notifications_ready'))) return;
+      if (!_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === n && c.publicKey && !c.pendingKey; })) return;
+      sent[n] = 1; self._sendKx(mac, false, true, true);
+    });
+  },
+  // Borré un contacto: llave v2 nueva (él tenía la vieja); a los demás les llega en su siguiente kx
+  _ridRotate(why) {
+    if (/^unido/.test(String(why || ''))) return; // el mismo contacto con NEXO ID nuevo (reinstalado): no es borrar a nadie
+    var g = ridRotate();
+    console.log('[BLEInterface] Código rotativo: llave nueva (contacto borrado, generación ' + g + ')');
+    this._advertise();
+    // a los contactos enlazados ahora, la llave nueva ya (kx ligero): no tienen que esperar a otra conexión para reconocerme
+    this._ridKxLinked(function() { return true; });
+  },
+
   _advertise() {
     var self = this;
     if (!self.localNexoId) return Promise.resolve();
     if (self._ridBook) self._ridBook.refresh(_getBLEContacts()).catch(function() {});
-    return initE2E().then(function() { return ridKey(e2eMyPublicKey()); }).catch(function() { return null; }).then(function(key) {
+    return self._ridAdvKey().then(function(key) {
       try { self._syncKxCard(); } catch (eC) {} // 3012: «quién soy» para que el nativo conteste con la app dormida
       var visible = self._isVisible();
       // Sin contactos: visible "para siempre" hasta que haya alguno (se revisa cada 30 s)

@@ -1120,7 +1120,7 @@ class NativePhone {
     if (/^nx[0-9a-z]{8}$/i.test(a)) return a.toLowerCase();
     if (!/^R[a-z2-7]{9}$/.test(a)) return null;
     const rk = (this.outbox && this.outbox.rk) || {}, epS = Math.max(1, Number(this.outbox && this.outbox.ep) || 900), e = Math.floor(Date.now() / 1000 / epS);
-    for (const nx of Object.keys(rk)) { if (!/^[0-9a-f]{64}$/.test(rk[nx])) continue; for (let d = -1; d <= 1; d++) if (ridToken(rk[nx], e + d) === a) return nx; }
+    for (const nx of Object.keys(rk)) { if (!/^[0-9a-f]{64}(,[0-9a-f]{64})?$/.test(rk[nx])) continue; for (const k of rk[nx].split(',')) for (let d = -1; d <= 1; d++) if (ridToken(k, e + d) === a) return nx; } // seguridad 07-12: «v2,v1» (OutboxRid.kt)
     return null;
   }
   // ---- 3271: la bandeja abre ella el enlace (Kotlin OutboxDial + outboxDialStep; JVM: OutboxDialTest) ----
@@ -2328,7 +2328,7 @@ class NativePhone {
         const seekPrev = (self.outbox && self.outbox.seek) || new Map(), seek = new Map();
         if (Array.isArray(a.seek)) a.seek.slice(0, 50).forEach((x) => { const nx = String(x || '').trim().toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(nx)) seek.set(nx, seekPrev.get(nx) || (Date.now() + 86400000)); });
         else seekPrev.forEach((v, k) => seek.set(k, v));
-        const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx)) && /^[0-9a-f]{64}$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
+        const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx)) && /^[0-9a-f]{64}(,[0-9a-f]{64})?$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
         self.outbox = { items, f: a.f || '', url: a.url || '', rk, ep: Math.max(1, Number(a.ep) || 900), seek };
         self._outboxTickStart();
         (a.links || []).slice(0, 64).forEach((l) => { if (l) self._outboxLearn(norm(String(l.mac || '')), String(l.nx || '').toLowerCase()); }); // 3269
