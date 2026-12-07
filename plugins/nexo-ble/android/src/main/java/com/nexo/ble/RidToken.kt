@@ -37,4 +37,10 @@ object RidToken {
         if (nowMs < visibleUntil) return visibleUntil - nowMs
         return (epoch(nowMs, epochS) + 1) * epochS * 1000 - nowMs
     }
+
+    // Al cambiar de código se para el anuncio y se vuelve a poner tras esta pausa: el anuncio nuevo es un conjunto nuevo y Android le da
+    // una DIRECCIÓN aleatoria nueva (y el temporizador de la dirección empieza con él). Así código y dirección cambian JUNTOS: un
+    // observador no puede encadenar código viejo → dirección vieja → código nuevo. La pausa da tiempo a soltar el conjunto anterior
+    // (re-registrarlo en el mismo instante puede reusarlo en algunas pilas).
+    const val RESTART_GAP_MS = 250L
 }

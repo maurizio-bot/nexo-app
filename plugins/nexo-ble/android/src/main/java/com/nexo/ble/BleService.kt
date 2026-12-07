@@ -79,8 +79,11 @@ class BleService : Service() {
     private var visibleUntil = 0L
     private var ridEpochS = 900L
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    // Seguridad 07-12: al cambiar de código, parar y volver a anunciar tras RidToken.RESTART_GAP_MS (conjunto nuevo = dirección nueva,
+    // a la vez que el código nuevo; también el de largo alcance)
+    private val restartAfterGap = Runnable { if (!currentNexoId.isNullOrEmpty()) startAdvertisingInternal(currentNexoId!!) }
     private val rotate = Runnable {
-        if (!currentNexoId.isNullOrEmpty()) { stopAdvertisingInternal(); startAdvertisingInternal(currentNexoId!!) }
+        if (!currentNexoId.isNullOrEmpty()) { stopAdvertisingInternal(); handler.removeCallbacks(restartAfterGap); handler.postDelayed(restartAfterGap, RidToken.RESTART_GAP_MS) }
     }
     // 3189 (#87): la alarma de vigilancia ya está programada por este servicio (NexoRestartReceiver.arm) y por qué falló el último
     // startForeground (null = quedó en primer plano), para anotar en el registro si NEXO pudo volver sola
@@ -238,6 +241,7 @@ class BleService : Service() {
         Log.i(TAG, "onDestroy")
         if (live === this) live = null
         handler.removeCallbacks(rotate)
+        handler.removeCallbacks(restartAfterGap)
         try { sinApp?.stop("el servicio se detuvo") } catch (e: Throwable) { }
         sinApp = null
         stopAdvertisingInternal()
@@ -347,6 +351,7 @@ class BleService : Service() {
         val visible = ridKey.isNullOrEmpty() || now < visibleUntil
         val advertised = RidToken.advertised(nexoId, ridKey, visibleUntil, now, ridEpochS)
         handler.removeCallbacks(rotate)
+        handler.removeCallbacks(restartAfterGap)
         val next = RidToken.nextChangeMs(ridKey, visibleUntil, now, ridEpochS)
         if (next > 0) handler.postDelayed(rotate, next + 50)
         val nexoIdBytes = advertised.toByteArray(Charset.forName("UTF-8"))
@@ -368,7 +373,9 @@ class BleService : Service() {
             .build()
 
         // Scan Response: nombre completo del dispositivo (31 bytes extra). Solo visible: el nombre del teléfono
-        // ("Teléfono de …") también sirve para seguir a alguien
+        // ("Teléfono de …") también sirve para seguir a alguien. (Seguridad 07-12: «visible» = «Agregar» abierto o SIN contactos; en ese
+        // segundo caso el NEXO ID ya va en claro en el mismo anuncio, así que el nombre no añade rastro; con contactos y «Agregar» cerrado
+        // no va: ridsecreto.js S4. Quitarlo también sin contactos dejaba la fila de «Agregar» del otro sin nombre.)
         val scanResponse = AdvertiseData.Builder()
             .setIncludeDeviceName(visible)
             .build()

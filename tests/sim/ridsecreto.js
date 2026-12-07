@@ -6,6 +6,7 @@
 //  S2  B sigue reconociendo a A (su libreta traduce el código de A a su NEXO ID) y un mensaje de A a B tras alejarse
 //      varias épocas llega igual de rápido (segundos_hasta_llegar; rid.js da la referencia)
 //  S3  A borra a D: el código nuevo de A ya NO lo reconoce D, y B sí (le llegó la llave nueva por su enlace)  (roja en la base)
+//  S4  (hueco 2, guarda) con contactos y «Agregar» cerrado, ni NEXO ID ni nombre del teléfono en el aire
 // --viejo: B simula una build anterior (NEXO_RID_V1_ONLY): A sigue con la v1 para no perder a B (B lo reconoce y el mensaje llega);
 //          S1/S3 no aplican (es la transición, documentada).
 // Uso: node ridsecreto.js <build> [--viejo]
@@ -98,6 +99,8 @@ const contactOf = (p, name) => p.win.vaultLoadContacts().find((c) => c.name === 
   r.anuncios_A = adsA.length;
   r.codigos_A = new Set(adsA.map((a) => a.adv)).size;
   r.C_sigue_a_A = adsA.filter(deC).length;
+  // S4 (hueco 2): con contactos y «Agregar» cerrado, ni el NEXO ID ni el nombre del teléfono van en el aire (todo lo de A en ese rato)
+  r.A_con_nombre_o_id_en_el_aire = (radio.airAds || []).filter((a) => a.by === 'A' && a.t >= t0 && (a.visible || !/^R/.test(a.adv))).length;
   // S2: B lo reconoce (su libreta) y el mensaje tras alejarse llega
   const tokA = () => nat.A.advertised();
   await P.B.win.bleInterface._ridBook.refresh(P.B.win.bleInterface.getBLEContacts(), true);
@@ -126,9 +129,10 @@ const contactOf = (p, name) => p.win.vaultLoadContacts().find((c) => c.name === 
     r.B_reconoce_tras_borrar_D = bOk;
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
-  const ok = VIEJO
+  const okNombre = VIEJO || r.A_con_nombre_o_id_en_el_aire === 0;
+  const ok = okNombre && (VIEJO
     ? r.A_listo && r.B_reconoce_a_A && r.llega_tras_cambiar_codigo
-    : r.A_listo && r.anuncios_A > 0 && r.codigos_A >= 2 && r.C_sigue_a_A === 0 && r.B_reconoce_a_A && r.llega_tras_cambiar_codigo && !r.D_borrado_reconoce_a_A && r.B_reconoce_tras_borrar_D;
+    : r.A_listo && r.anuncios_A > 0 && r.codigos_A >= 2 && r.C_sigue_a_A === 0 && r.B_reconoce_a_A && r.llega_tras_cambiar_codigo && !r.D_borrado_reconoce_a_A && r.B_reconoce_tras_borrar_D);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('RIDSECRETO ' + JSON.stringify(r));
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_ridsecreto.txt'), logs.join('\n'));
