@@ -24,6 +24,12 @@ import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado
 var STORE_FILE = 'nexo_groups.json';
 var STORE_BAK = 'nexo_groups.bak.json';      // 07-12: copia de la última lista que se leyó bien
 var LOAD_RETRY_MS = [1000, 2000, 5000, 10000, 30000, 60000];
+// 07-12: sobres de grupo por textos largos que llegan con la lista sin leer: se guardan en disco (uno por archivo, cifrado en reposo)
+// ANTES de confirmarlos (✓✓) y se atienden al leerla, también tras reiniciar. En localStorage solo van sus ids (sin contenido).
+var LATE_KEY = 'nexo_groups_late';
+function _lateIds() { try { var a = JSON.parse(localStorage.getItem(LATE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function _lateSet(a) { try { if (a.length) localStorage.setItem(LATE_KEY, JSON.stringify(a.slice(-300))); else localStorage.removeItem(LATE_KEY); } catch (e) {} }
+function _lateFile(id) { return 'nexo_grpw_' + String(id).replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 80) + '.json'; }
 var GID_RE = /^gr[0-9a-z]{8}$/;
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var MAX_MEMBERS = 32;
@@ -102,7 +108,33 @@ export class Groups {
     _emit('nexo:groups', {});
     var later = this._later; this._later = [];
     later.forEach(function(x) { try { x.fn(); } catch (e) {} });
+    this._lateReplay(later.map(function(x) { return x.key; }));
     if (this._loadRes) { this._loadRes(); this._loadRes = null; }
+  }
+  // Guarda en disco un sobre (texto largo ya descifrado) ANTES de confirmarlo → promesa de true si quedó guardado
+  keepLate(id, entry) {
+    var pl = _plugin();
+    if (!id || !pl || typeof pl.saveToFile !== 'function') return Promise.resolve(false);
+    return Promise.resolve(pl.saveToFile({ filename: _lateFile(id), content: JSON.stringify(entry) })).then(function() {
+      var a = _lateIds(); if (a.indexOf(id) < 0) { a.push(id); _lateSet(a); }
+      return true;
+    }, function(e) { console.warn('[GROUP] Sobre ' + id + ' sin guardar a la espera (' + ((e && e.message) || e) + ')'); return false; }); // i18n-ok: registro
+  }
+  // Al leer la lista: los guardados a la espera (de esta sesión ya están en _later: solo se borran; de antes de reiniciar: se atienden)
+  _lateReplay(done) {
+    var pl = _plugin(), ack = this.ble && this.ble.ackSystem;
+    if (!pl || typeof pl.loadFromFile !== 'function') return;
+    _lateIds().forEach(function(id) {
+      Promise.resolve(pl.loadFromFile({ filename: _lateFile(id) })).then(function(r) {
+        if (done.indexOf(id) < 0 && r && r.exists && r.content && ack && typeof ack._dispatchChunkedMessageComplete === 'function') {
+          try { var e = JSON.parse(r.content); console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, id, null, true); } catch (x) {}
+        }
+        setTimeout(function() {
+          _lateSet(_lateIds().filter(function(x) { return x !== id; }));
+          if (typeof pl.deleteFile === 'function') Promise.resolve(pl.deleteFile({ filename: _lateFile(id) })).catch(function() {});
+        }, 3000);
+      }, function() {}); // no se pudo leer: queda para el próximo arranque
+    });
   }
   _loadFail(e) {
     var self = this, b = this._bad || (this._bad = { since: Date.now(), tries: 0 }), err = (e && e.message) || String(e);

@@ -5,7 +5,12 @@
 // AHORA (vault/carga_segura.js): sin poder leerlo, el guardado espera; se reintenta solo y lo cambiado entretanto se une a lo leído.
 //  S1 silenciados · S2 mensajes fijados · S3 bloqueados · S4 stickers propios · S5 chats fijados: la lectura falla al arrancar, se hace un
 //     cambio, y al reintentar el archivo tiene lo de antes + lo nuevo;
-//  S6 contraprueba: un archivo que no es JSON se guarda aparte (.roto) y los cambios se guardan (no se queda esperando).
+//  S6 contraprueba: un archivo que no es JSON se guarda aparte (.roto) y los cambios se guardan (no se queda esperando);
+//  S7 contador de secuencia: sin poder leerlo NO vuelve a 0 (sigue desde la hora, más alto que lo guardado), no se escribe encima y al
+//     leerlo tarde se avisa con lo guardado (gana el mayor);
+//  S8 no leídos de los avisos · S10 transferencias que llegan · S11 transferencias que salen · S12 acciones que llegan antes que su
+//     mensaje (lápidas de «eliminar para todos»): la lectura falla, hay un cambio, y al reintentar el archivo tiene lo de antes + lo nuevo;
+//  S9 nombre: sin poder leer el archivo no se pisa el nombre FIJADO; al leerlo, manda el fijado.
 // Uso: node ajustespisados.js [dir_build]
 'use strict';
 const path = require('path');
@@ -98,6 +103,67 @@ const out = (s) => process.stdout.write(s + '\n');
   const roto = Array.from(disk.keys()).filter((k) => disk.get(k) === '{"muted":{"nxaaa');
   r.s6 = { archivo: Object.keys((js('nexo_muted.json') || {}).muted || {}), copia_de_lo_danado: roto };
   ok.S6 = ((js('nexo_muted.json') || {}).muted || {}).nxaaaaaaa3 === 0 && roto.length === 1 && roto[0] !== 'nexo_muted.json';
+
+  // S7 contador de secuencia
+  const BH7 = await import(pathToFileURL(path.join(buildDir, 'src', 'ui/ble_helpers.js')).href + '?r=7');
+  const SQ = BH7.BLE_SEQ_COUNTER_FILE || 'nexo_seq_counter.json';
+  disk.set(SQ, JSON.stringify({ seq: 500 })); failOnce.add(SQ);
+  let late7 = null;
+  const s7 = await BH7._loadSeqCounter((v) => { late7 = v; });
+  await BH7._saveSeqCounter(3);
+  const intacto7 = (js(SQ) || {}).seq === 500;
+  await sleep(1600);
+  r.s7 = { al_arrancar: s7, archivo_intacto: intacto7, leido_tarde: late7 };
+  ok.S7 = s7 > 500 && intacto7 && late7 === 500;
+
+  // S8 no leídos de los avisos
+  const NT = await imp('ui/notify.js');
+  disk.set('nexo_notify_unread.json', JSON.stringify({ nxaaaaaaa1: ['msg_0001'] })); failOnce.add('nexo_notify_unread.json');
+  const nt = new NT.Notifier({});
+  await sleep(50);
+  nt._keepUnread('nxaaaaaaa1', 'msg_0002');
+  await sleep(2600);
+  const u8 = ((js('nexo_notify_unread.json') || {}).nxaaaaaaa1 || []).slice().sort();
+  r.s8 = { archivo: u8 };
+  ok.S8 = JSON.stringify(u8) === JSON.stringify(['msg_0001', 'msg_0002']);
+
+  // S9 nombre fijado
+  const DN = await imp('ui/display_name.js');
+  try { w.localStorage.removeItem('nexo_display_name'); } catch (e) {}
+  disk.set('nexo_display_name.json', JSON.stringify({ name: 'Ana', locked: true })); failOnce.add('nexo_display_name.json');
+  await DN.loadDisplayName();
+  DN.setDisplayNameOnce(null, 'Otro');
+  const intacto9 = (js('nexo_display_name.json') || {}).name === 'Ana';
+  await sleep(1600);
+  r.s9 = { archivo_intacto: intacto9, nombre: DN.myDisplayName(), archivo: (js('nexo_display_name.json') || {}).name };
+  ok.S9 = intacto9 && DN.myDisplayName() === 'Ana' && (js('nexo_display_name.json') || {}).name === 'Ana';
+
+  // S10 / S11 transferencias
+  const SH = await imp('vault/vault_shared.js');
+  const TR = await imp('vault/vault_transfers.js');
+  const CT = 'nxttttttt1', fIn = SH.VAULT_TRANSFERS_PREFIX + CT + '.json', fOut = SH.VAULT_OUTGOING_PREFIX + CT + '.json';
+  disk.set(fIn, JSON.stringify({ transfers: [{ transferId: 't1', type: 'file', totalChunks: 2, chunks: {}, createdAt: Date.now() }] })); failOnce.add(fIn);
+  await TR.vaultCreateTransfer(CT, 't2', 'file', 3, {});
+  await sleep(1600);
+  const t10 = ((js(fIn) || {}).transfers || []).map((x) => x.transferId).sort();
+  r.s10 = { archivo: t10 };
+  ok.S10 = JSON.stringify(t10) === JSON.stringify(['t1', 't2']);
+  disk.set(fOut, JSON.stringify({ outgoing: [{ transferId: 'o1', type: 'text', totalChunks: 1, chunks: ['a'], createdAt: Date.now() }] })); failOnce.add(fOut);
+  await TR.vaultCreateOutgoingTransfer(CT, 'o2', 'text', 2, ['a', 'b'], {}, null);
+  await sleep(1600);
+  const o11 = ((js(fOut) || {}).outgoing || []).map((x) => x.transferId).sort();
+  r.s11 = { archivo: o11 };
+  ok.S11 = JSON.stringify(o11) === JSON.stringify(['o1', 'o2']);
+
+  // S12 acciones que llegan antes que su mensaje
+  const EA = await imp('vault/vault_early_acts.js');
+  disk.set('nexo_early_acts.json', JSON.stringify({ v: 1, w: { 'nxaaaaaaa1|msg_0001': { t: Date.now(), d: 1 } } })); failOnce.add('nexo_early_acts.json');
+  await EA.vaultEarlyReady();
+  EA.vaultEarlyQueue('nxaaaaaaa1', 'msg_0002', 'del');
+  await sleep(1800);
+  const e12 = Object.keys(((js('nexo_early_acts.json') || {}).w) || {}).sort();
+  r.s12 = { archivo: e12 };
+  ok.S12 = JSON.stringify(e12) === JSON.stringify(['nxaaaaaaa1|msg_0001', 'nxaaaaaaa1|msg_0002']);
 
   r.ok = ok;
   r.resultado = Object.values(ok).every(Boolean) ? 'OK' : 'FALLO';

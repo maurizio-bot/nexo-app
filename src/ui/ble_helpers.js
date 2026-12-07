@@ -181,8 +181,12 @@ async function _nxAttempt() {
   // Ni el archivo ni la copia sirven: primera instalación o (los dos dañados, ya guardados aparte) un NEXO ID nuevo
   if (main.st === 'bad') await _nxKeepBad(BLE_NEXO_ID_VAULT_FILE, main.content);
   if (bak.st === 'bad') await _nxKeepBad(BLE_NEXO_ID_BAK, bak.content);
-  if (main.st === 'bad' || bak.st === 'bad') { try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'nexoid_nuevo', info: 'archivo y copia dañados' } })); } catch (e) {} }
-  var id = _generateNexoId(), save = function(n) {
+  var id = _generateNexoId();
+  if (main.st === 'bad' || bak.st === 'bad') { // aviso al usuario y al diagnóstico (ble_startup, al tener el NEXO ID); queda hasta darlo
+    console.warn('[BLEInterface] NEXO ID guardado y su copia DAÑADOS (guardados aparte): se crea otro, ' + id); // i18n-ok: registro
+    try { localStorage.setItem(NXID_NOTICE_KEY, JSON.stringify({ at: Date.now(), nx: id, why: 'archivo ' + main.st + ', copia ' + bak.st })); } catch (e) {}
+  }
+  var save = function(n) {
     // si no se puede guardar se usa igual (como antes) y se reintenta guardar ESE mismo (no otro en cada intento)
     _nxSave(BLE_NEXO_ID_VAULT_FILE, _nxJson(id)).then(function() { _nxSave(BLE_NEXO_ID_BAK, _nxJson(id)).catch(function() {}); },
       function() { if (n < 6) setTimeout(function() { save(n + 1); }, 5000 * (n + 1)); });
@@ -190,6 +194,10 @@ async function _nxAttempt() {
   save(0);
   return id;
 }
+// NEXO ID nuevo porque el guardado y su copia estaban dañados: { at, nx, why } hasta que se avisa (nexoIdNoticeDone)
+var NXID_NOTICE_KEY = 'nexo_nexoid_nuevo';
+export function nexoIdNotice() { try { var o = JSON.parse(localStorage.getItem(NXID_NOTICE_KEY) || 'null'); return o && o.nx ? o : null; } catch (e) { return null; } }
+export function nexoIdNoticeDone() { try { localStorage.removeItem(NXID_NOTICE_KEY); } catch (e) {} }
 // ¿NEXO ID en pausa (existe y aún no se pudo leer)? → { since, tries, err } o null
 export function nexoIdPaused() { return _nxPause ? Object.assign({}, _nxPause) : null; }
 
@@ -575,23 +583,43 @@ export function _loadPinnedFromVault() {
   });
 }
 
-export function _loadSeqCounter() {
+// 07-12 (pérdida de datos, mismo patrón): ANTES el contador de secuencia volvía a 0 si su archivo no se podía LEER (y el siguiente
+// mensaje lo guardaba encima): números de secuencia repetidos. AHORA, sin poder leerlo se sigue desde un mínimo por la hora (más alto
+// que cualquiera guardado contando de 1 en 1) y no se escribe encima; se reintenta y, al leerlo, onLate(guardado) (gana el mayor).
+// Dañado (no es JSON): también desde el mínimo por la hora. Prueba ajustespisados.js (S7).
+var _seqStarted = false, _seqOk = false;
+var SEQ_RETRY_MS = [1000, 2000, 5000, 10000, 30000, 60000];
+export function _seqFloor() { return Math.floor(Date.now() / 1000) >>> 0; }
+export function _loadSeqCounter(onLate) {
+  _seqStarted = true;
   return new Promise(function(resolve) {
     var plugin = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null;
-    if (plugin && typeof plugin.loadFromFile === 'function') {
-      _safeNativeCall(plugin, 'loadFromFile', { filename: BLE_SEQ_COUNTER_FILE })
-        .then(function(result) {
-          if (result && result.exists && result.content) {
-            try { var data = JSON.parse(result.content); if (typeof data.seq === 'number') { resolve(data.seq); return; } } catch (e) {}
-          }
-          resolve(0);
-        }).catch(function() { resolve(0); });
-    } else { resolve(0); }
+    if (!plugin || typeof plugin.loadFromFile !== 'function') { _seqOk = true; resolve(0); return; }
+    var tries = 0;
+    var go = function(first) {
+      _safeNativeCall(plugin, 'loadFromFile', { filename: BLE_SEQ_COUNTER_FILE }).then(function(result) {
+        var seq = 0;
+        if (result && result.exists) {
+          var data = null; try { data = JSON.parse(result.content); } catch (e) {}
+          seq = (data && typeof data.seq === 'number') ? (data.seq >>> 0) : _seqFloor();
+        }
+        _seqOk = true;
+        if (tries) console.log('[BLEInterface] Contador de secuencia leído tras ' + tries + ' intento(s): ' + seq);
+        if (first) resolve(seq); else if (typeof onLate === 'function') onLate(seq);
+      }, function(e) {
+        tries++;
+        console.warn('[BLEInterface] Contador de secuencia NO LEÍDO (' + ((e && e.message) || e) + '): sigo desde la hora, sin escribir encima'); // i18n-ok: registro
+        if (first) resolve(_seqFloor());
+        setTimeout(function() { go(false); }, SEQ_RETRY_MS[Math.min(tries - 1, SEQ_RETRY_MS.length - 1)]);
+      });
+    };
+    go(true);
   });
 }
 
 export function _saveSeqCounter(seq) {
   return new Promise(function(resolve) {
+    if (_seqStarted && !_seqOk) { resolve(); return; } // 07-12: sin haberlo leído no se escribe encima
     var plugin = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null;
     if (plugin && typeof plugin.saveToFile === 'function') {
       _safeNativeCall(plugin, 'saveToFile', {

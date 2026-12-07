@@ -655,4 +655,5 @@ export default {
   envio_dead_aria: "No se pudo enviar; toca para ver",
   once_note: "Ver una vez: se borra al abrirla y bloquea las capturas, pero no evita que le tomen una foto con otro teléfono.",
   chat_unreadable: "Aún no se pudo leer el historial de este chat. No se borró nada: se vuelve a intentar solo.",
+  nexoid_new_damaged: "No se pudo leer tu NEXO ID (estaba dañado) y se creó uno nuevo: tus contactos te verán como alguien nuevo. Si tenías copia de tu cuenta, puedes recuperarla.",
 };

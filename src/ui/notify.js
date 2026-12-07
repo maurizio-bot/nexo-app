@@ -10,6 +10,7 @@
  * - Al abrir un chat o volver a la app con él abierto: contador a 0 y se quita su notificación.
  * Con el bloqueo de la app activado la notificación no lleva el texto del mensaje.
  */
+import { storeGuard } from '../vault/carga_segura.js';
 var MAX_SEEN = 2000;
 // 3069 (desatasco, resync.js): lo ya contado se guarda en el teléfono (los últimos SEEN_KEEP). Tras reiniciar, un mensaje que el otro
 // REENVÍA (desatasco del cifrado, o cualquier reenvío por id) y que ya estaba aquí no vuelve a avisar ni a sumar «no leídos»
@@ -69,19 +70,19 @@ export class Notifier {
     self._seenWait = [];
     var done = function() { var q = self._seenWait || []; self._seenWait = null; q.forEach(function(m) { self.incoming(m); }); };
     var t = setTimeout(done, 3000); // sin respuesta del disco: no se retiene nada más
-    var pSeen = Promise.resolve(pl.loadFromFile({ filename: SEEN_FILE })).then(function(r) {
-      if (r && r.exists && r.content) {
-        var arr = JSON.parse(r.content);
-        if (Array.isArray(arr)) arr.forEach(function(k) { if (typeof k === 'string' && !self.seen.has(k)) self.seen.set(k, 0); });
-      }
-    }).catch(function() {});
-    var pUnread = Promise.resolve(pl.loadFromFile({ filename: UNREAD_FILE })).then(function(r) { // 3158: lo guardado va antes de lo nuevo
-      var o = r && r.exists && r.content ? JSON.parse(r.content) : null;
+    // 07-12 (pérdida de datos): sin poder LEER estos archivos ya no se escriben encima (antes los no leídos guardados se perdían al
+    // primer aviso nuevo): el guardado espera, se reintenta y lo de memoria se une a lo leído (carga_segura.js)
+    self._gSeen = storeGuard(SEEN_FILE, function() { self._saveSeenSoon(); });
+    self._gUnread = storeGuard(UNREAD_FILE, function() { self._saveUnreadSoon(); });
+    var pSeen = self._gSeen.load(pl, function(arr) {
+      if (Array.isArray(arr)) arr.forEach(function(k) { if (typeof k === 'string' && !self.seen.has(k)) self.seen.set(k, 0); });
+    });
+    var pUnread = self._gUnread.load(pl, function(o) { // 3158: lo guardado va antes de lo nuevo
       if (o && typeof o === 'object') Object.keys(o).forEach(function(cid) {
         var cur = self.unreadIds.get(cid) || [];
         if (Array.isArray(o[cid])) self.unreadIds.set(cid, o[cid].filter(function(id) { return typeof id === 'string' && cur.indexOf(id) < 0; }).concat(cur).slice(-50));
       });
-    }).catch(function() {});
+    });
     Promise.all([pSeen, pUnread]).then(function() { clearTimeout(t); if (self._seenWait) done(); });
   }
   // 3158: guarda/añade un msgId sin leer del chat (el «leído» sale al abrirlo) y lo deja en el teléfono enseguida
@@ -97,6 +98,7 @@ export class Notifier {
     if (self._unreadT) return;
     self._unreadT = setTimeout(function() {
       self._unreadT = null;
+      if (self._gUnread && self._gUnread.hold()) return; // 07-12: sin haberlo leído no se escribe encima
       var o = {}, keys = Array.from(self.unreadIds.keys());
       keys.slice(Math.max(0, keys.length - UNREAD_CHATS)).forEach(function(k) { o[k] = self.unreadIds.get(k); });
       _call('saveToFile', { filename: UNREAD_FILE, content: JSON.stringify(o) });
@@ -107,6 +109,7 @@ export class Notifier {
     if (self._seenT) return;
     self._seenT = setTimeout(function() {
       self._seenT = null;
+      if (self._gSeen && self._gSeen.hold()) return; // 07-12: sin haberlo leído no se escribe encima
       var keys = Array.from(self.seen.keys());
       _call('saveToFile', { filename: SEEN_FILE, content: JSON.stringify(keys.slice(Math.max(0, keys.length - SEEN_KEEP))) });
     }, 3000);

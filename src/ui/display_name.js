@@ -15,6 +15,7 @@
  */
 
 import { t } from './i18n.js';
+import { storeGuard } from '../vault/carga_segura.js';
 
 var FILE = 'nexo_display_name.json';
 var NAME_MAX = 40;
@@ -38,18 +39,23 @@ export function loadDisplayName() {
   var ls = _lsGet('nexo_display_name'); if (ls && !_state.name) _state = { name: _clean(ls), locked: true };
   var pl = _pl();
   if (!pl || typeof pl.loadFromFile !== 'function') { _loaded = true; return Promise.resolve(_state.name); }
-  return pl.loadFromFile({ filename: FILE }).then(function (r) {
+  // 07-12 (pérdida de datos): sin poder LEER el archivo ya no se escribe encima (el espejo local sí); se reintenta y, si al leerlo trae un
+  // nombre FIJADO y el de ahora se eligió sin haberlo leído, manda el del archivo (el nombre fijado no cambia). carga_segura.js
+  return _g.load(pl, function (o) {
     // 05-12: el archivo manda salvo que ya haya un nombre FIJADO por el espejo local (es el mismo; el espejo se escribe a la vez)
-    if (r && r.exists && r.content && !(ls && _state.locked && _state.name)) { try { var o = JSON.parse(r.content); if (o && o.name) _state = { name: _clean(o.name), locked: !!o.locked }; } catch (e) {} }
-    _loaded = true;
-    return _state.name;
-  }).catch(function () { _loaded = true; return _state.name; });
+    if (o && o.name && (!(ls && _state.locked && _state.name) || (_pickedUnread && o.locked))) {
+      _state = { name: _clean(o.name), locked: !!o.locked }; _lsSet('nexo_display_name', _state.name);
+      if (_pickedUnread) { _pickedUnread = false; applyDisplayName(typeof window !== 'undefined' ? window.bleInterface : null); }
+    }
+    _pickedUnread = false;
+  }).then(function () { _loaded = true; return _state.name; });
 }
 export function myDisplayName() { return _state.name || ''; }
 /** ¿Ya está fijado (y por tanto no se puede cambiar)? */
 export function displayNameLocked() { return !!(_state.locked && _state.name); }
 
-function _save() { var pl = _pl(); if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: FILE, content: JSON.stringify(_state) }).catch(function () {}); _lsSet('nexo_display_name', _state.name || ''); }
+var _g = storeGuard(FILE, function () { _save(); }), _pickedUnread = false;
+function _save() { var pl = _pl(); if (pl && typeof pl.saveToFile === 'function' && !_g.hold()) pl.saveToFile({ filename: FILE, content: JSON.stringify(_state) }).catch(function () {}); _lsSet('nexo_display_name', _state.name || ''); }
 
 /** Al arrancar: si hay nombre elegido, que sea el que ven los contactos (pisa el nombre del teléfono). 3218: avisa (nexo:me) para que
  * la cabecera de Contactos (mi foto y mi nombre) lo muestre al momento, también al elegirlo la primera vez. */
@@ -62,6 +68,7 @@ export function setDisplayNameOnce(bi, name) {
   var n = _clean(name);
   if (!n || displayNameLocked()) return false;   // vacío o ya fijado → no se cambia
   _state = { name: n, locked: true };
+  if (_g.started && !_g.ok) _pickedUnread = true; // elegido sin haber podido leer el archivo
   _save();
   applyDisplayName(bi);
   return true;

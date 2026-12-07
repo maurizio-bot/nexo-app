@@ -37,21 +37,36 @@ export function vaultEarlyReady() {
   if (_loaded) return Promise.resolve();
   if (_loading) return _loading;
   var plugin = _nativePlugin();
-  var read = plugin ? _safeNativeCall(plugin, 'loadFromFile', { filename: EARLY_FILE }).catch(function() { return null; }) : Promise.resolve(null);
+  var read = plugin ? _readDisk(plugin) : Promise.resolve((_diskOk = true));
   var timeout = new Promise(function(res) { setTimeout(function() { res(null); }, 2500); });
-  _loading = Promise.race([read, timeout]).then(function(r) {
-    try {
-      var o = (r && r.exists && r.content) ? JSON.parse(r.content) : null;
-      var disk = (o && o.w && typeof o.w === 'object') ? o.w : {};
-      Object.keys(disk).forEach(function(k) { if (!_w[k] && disk[k] && typeof disk[k] === 'object') _w[k] = disk[k]; });
-    } catch (e) {}
+  _loading = Promise.race([read, timeout]).then(function() {
     _loaded = true;
     _prune(Date.now());
   });
   return _loading;
 }
+// 07-12 (pérdida de datos, mismo patrón que A2): ANTES, si el archivo no se podía LEER (Keystore aún no listo, E/S) o tardaba más de
+// 2,5 s, se seguía con lo de memoria y el siguiente guardado lo escribía encima (lápidas de «eliminar para todos» perdidas: lo eliminado
+// volvía a verse). AHORA, hasta leerlo no se guarda (_dirty); se reintenta solo y lo leído (aunque llegue tarde) se une con lo de memoria.
+var _diskOk = false, _dirty = false, _tries = 0;
+function _readDisk(plugin) {
+  return _safeNativeCall(plugin, 'loadFromFile', { filename: EARLY_FILE }).then(function(r) {
+    try {
+      var o = (r && r.exists && r.content) ? JSON.parse(r.content) : null;
+      var disk = (o && o.w && typeof o.w === 'object') ? o.w : {};
+      Object.keys(disk).forEach(function(k) { if (!_w[k] && disk[k] && typeof disk[k] === 'object') _w[k] = disk[k]; });
+    } catch (e) {}
+    _diskOk = true;
+    if (_dirty) { _dirty = false; _saveSoon(); }
+  }, function(e) {
+    _tries++;
+    console.warn('[VaultManager] ' + EARLY_FILE + ' NO LEÍDO (' + ((e && e.message) || e) + '): no se escribe encima; reintento'); // i18n-ok: registro
+    setTimeout(function() { _readDisk(plugin); }, [1000, 3000, 10000, 30000, 60000][Math.min(_tries - 1, 4)]);
+  });
+}
 
 function _saveSoon() {
+  if (!_diskOk && _nativePlugin()) { _dirty = true; if (!_loading && !_loaded) vaultEarlyReady(); return; } // 07-12: sin haberlo leído no se escribe encima
   if (_saveT) return;
   _saveT = setTimeout(function() {
     _saveT = null;

@@ -749,6 +749,10 @@
     {
      "fallo": "07-12 (análisis A2): un chat que no se podía leer del teléfono se tomaba como vacío; lo nuevo se apuntaba encima y al escribir se borraba el historial. Ahora queda «no leído», lo nuevo va a pendientes y se mezcla al poder leer. chatilegible.js (roja antes: base fd2fafa)",
      "prueba": "PÉRDIDA DE DATOS A2"
+    },
+    {
+     "fallo": "07-12 (mismo patrón): el contador de secuencia volvía a 0 si no se podía leer (números repetidos, orden mal); transferencias que llegan/salen y lápidas de «eliminar para todos» sin leer = vacías y el primer cambio las pisaba. Ahora: el contador sigue desde la hora y no se escribe encima; lo demás espera, reintenta y une. ajustespisados.js S7, S10–S12 (roja antes: base 386929a)",
+     "prueba": "PÉRDIDA DE DATOS (AJUSTES)"
     }
    ],
    "debiles": [
@@ -1843,6 +1847,10 @@
     {
      "fallo": "06-12 (diag. dueño 05-12 19:05): avisos de grupo sin mensaje: el «mándame el estado» del grupo de builds ≤ 3224 llevaba la marca de mensaje nuevo; el nativo avisaba con la app dormida y la app lo descartaba como control sin quitar el aviso. Ahora groups.receive quita el aviso nativo de todo sobre que no da mensaje (dropMsgNotification). avisoctl.js (contraprueba: la build de antes deja el aviso)",
      "prueba": "AVISO DE GRUPO SIN MENSAJE"
+    },
+    {
+     "fallo": "07-12 (mismo patrón): los no leídos de los avisos sin poder leer su archivo = vacíos y el primer aviso nuevo los pisaba. Ahora el guardado espera a leerlo y une. ajustespisados.js S8 (roja antes: base 386929a)",
+     "prueba": "PÉRDIDA DE DATOS (AJUSTES)"
     }
    ],
    "debiles": [
@@ -1975,6 +1983,10 @@
     {
      "fallo": "07-12 (mismo patrón que A1): si el NEXO ID no se podía leer al arrancar, se creaba otro y se guardaba encima (la cuenta cambiaba de identidad). Ahora: en pausa + reintento + copia .bak; nunca se pisa. nexoidpisado.js (roja antes: base f4b4640)",
      "prueba": "PÉRDIDA DE DATOS (NEXO ID)"
+    },
+    {
+     "fallo": "07-12: con el NEXO ID y su copia dañados a la vez se crea uno nuevo (lo dañado aparte) y ahora se le AVISA claro al usuario y queda en el diagnóstico (antes, en silencio). nexoidpisado.js N9 (roja antes: base 386929a)",
+     "prueba": "PÉRDIDA DE DATOS (NEXO ID)"
     }
    ],
    "debiles": [
@@ -2057,6 +2069,10 @@
     },
     {
      "fallo": "07-12 (mismo patrón que A2): si la lista de grupos no se podía leer, se seguía vacía y el primer cambio la escribía encima (todos los grupos borrados); un sobre que llegaba entretanto rehacía su grupo. Ahora no se guarda hasta leerla, copia .bak y los sobres esperan. grupospisados.js (roja antes: base f4b4640)",
+     "prueba": "PÉRDIDA DE DATOS (GRUPOS)"
+    },
+    {
+     "fallo": "07-12 (mismo patrón): un texto LARGO de grupo que llegaba con la lista de grupos sin leer se confirmaba (✓✓) y esperaba solo en memoria: un reinicio lo perdía y el reenvío ya no servía. Ahora se deja en disco antes de confirmarlo y se atiende al leer la lista. grupospisados.js G6 (roja antes: base 386929a)",
      "prueba": "PÉRDIDA DE DATOS (GRUPOS)"
     }
    ],
@@ -2256,6 +2272,10 @@
     },
     {
      "fallo": "07-12 (mismo patrón que A2): silenciados, fijados, bloqueados, stickers propios y chats fijados: archivo que no se podía leer = vacío y el primer cambio lo pisaba. Ahora el guardado espera a leerlo (carga_segura.js). ajustespisados.js (roja antes: base f4b4640)",
+     "prueba": "PÉRDIDA DE DATOS (AJUSTES)"
+    },
+    {
+     "fallo": "07-12 (mismo patrón): el nombre FIJADO se podía pisar si su archivo no se podía leer y se elegía otro entretanto. Ahora no se escribe encima y al leerlo manda el fijado. ajustespisados.js S9 (roja antes: base 386929a)",
      "prueba": "PÉRDIDA DE DATOS (AJUSTES)"
     }
    ],

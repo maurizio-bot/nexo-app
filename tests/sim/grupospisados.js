@@ -9,7 +9,9 @@
 //  G3 el archivo no es JSON → se usan los grupos de la copia .bak y lo dañado queda aparte (.roto);
 //  G4 con la lista ya leída, queda su copia .bak;
 //  G5 (de punta a punta, simulador) B reinicia sin poder leer su lista y A escribe en uno de sus 2 grupos: el mensaje llega al leerla,
-//     el grupo es el mismo (no se rehízo: misma hora de entrada) y el otro grupo sigue en su archivo.
+//     el grupo es el mismo (no se rehízo: misma hora de entrada) y el otro grupo sigue en su archivo;
+//  G6 igual con un sobre LARGO (se confirma ✓✓ al descifrarlo) y B reinicia otra vez antes de poder leer la lista: el mensaje NO se
+//     pierde (se guardó en disco antes de confirmarlo y se atiende al leerla). Roja antes: confirmado y solo en memoria.
 // Uso: node grupospisados.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -92,13 +94,13 @@ async function puntaApunta(r, ok) {
     fetch(url) { const f = path.join(this.dir, decodeURIComponent(new URL(url).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); }
   }
   const logs = [];
-  async function boot(name, native) {
+  async function boot(name, native, ls) {
     const vc = new VirtualConsole();
     ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${new Date().toISOString().substring(14, 23)} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
     const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
       url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
       resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
-      beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; NM.installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
+      beforeParse(win) { (ls || []).forEach(([k, v]) => win.localStorage.setItem(k, v)); /* la vista web conserva su localStorage al reiniciar */ win.CapacitorCustomPlatform = { name: 'android' }; NM.installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
     });
     const win = dom.window;
     win.addEventListener('nexo:groups:invite', (e) => setTimeout(() => { try { win.bleInterface.groups.acceptInvite(e.detail.id); } catch (x) {} }, 50));
@@ -106,7 +108,7 @@ async function puntaApunta(r, ok) {
     await sleep(800);
     return { name, native, win };
   }
-  async function restart(p) { p.win.close(); p.native.moveFrozen = false; p.native.restartWanted = false; p.native.destroyActivity(); await sleep(1500); p.native.load(); return boot(p.name, p.native); }
+  async function restart(p) { const ls = Object.keys(p.win.localStorage).map((k) => [k, p.win.localStorage.getItem(k)]); p.win.close(); p.native.moveFrozen = false; p.native.restartWanted = false; p.native.destroyActivity(); await sleep(1500); p.native.load(); return boot(p.name, p.native, ls); }
   const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
   async function addFound(p) {
     let add = null;
@@ -148,7 +150,23 @@ async function puntaApunta(r, ok) {
   const gB = B.win.bleInterface.groups.list[g1];
   r.g5 = { grupos_en_B: enB, archivo_intacto_mientras: intacto, llego, mismo_grupo: !!gB && gB.joinedAt === join1, archivo: ids(nB.files.get(F)), lecturas_fallidas: nB.stats.failedLoads || 0 };
   ok.G5 = enB && intacto && llego && !!gB && gB.joinedAt === join1 && JSON.stringify(ids(nB.files.get(F))) === JSON.stringify([g1, g2].sort());
-  if (!ok.G5) fs.writeFileSync(path.join(__dirname, 'last_logs_grupospisados.txt'), logs.join('\n'));
+  // G6: un sobre LARGO (por trozos: se confirma al descifrarlo) con la lista sin leer, y B reinicia antes de poder leerla
+  nB.failLoads = /^nexo_groups/;
+  B = await restart(B);
+  const largo = 'largo mientras B no lee su lista ' + 'x'.repeat(3000);
+  const wid = A.win.bleInterface.groups.sendText(g2, largo);
+  const conf = await wait(() => { const e = A.win.bleInterface.groups.st[wid]; return !!(e && e.m && Object.keys(e.m).some((k) => /delivered|read/.test(e.m[k]))); }, 40);
+  await sleep(1000);
+  B = await restart(B); // aún sin poder leerla
+  await sleep(3000);
+  nB.failLoads = null;
+  const has6 = async () => (await B.win.vaultLoadMessages(g2)).some((m) => /largo mientras B no lee/.test(m.content || ''));
+  let llego6 = false; for (let i = 0; i < 90 && !llego6; i++) { await sleep(500); llego6 = await has6(); }
+  await sleep(4000);
+  const espera6 = Array.from(nB.files.keys()).filter((k) => /^nexo_grpw_/.test(k)).length;
+  r.g6 = { confirmado_antes_de_reiniciar: conf, llego: llego6, a_la_espera_en_disco_al_final: espera6 };
+  ok.G6 = conf && llego6 && espera6 === 0;
+  if (!ok.G5 || !ok.G6) fs.writeFileSync(path.join(__dirname, 'last_logs_grupospisados.txt'), logs.join('\n'));
   [A, B].forEach((p) => { try { p.win.close(); } catch (e) {} });
 }
 

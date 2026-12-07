@@ -5,28 +5,60 @@ import { vaultLoadMessages, vaultAppendMessage } from './vault_messages.js';
 function _transferFileName(contactNexoId) {
   return VAULT_TRANSFERS_PREFIX + _normId(contactNexoId) + '.json';
 }
+// 07-12 (pérdida de datos, mismo patrón que A2): ANTES un registro de transferencias que no se podía LEER (Keystore aún no listo, E/S)
+// se tomaba como vacío y el siguiente cambio lo escribía encima (las transferencias en curso, perdidas). AHORA queda «sin leer»: lo
+// cambiado espera en memoria (_unread) y, al poder leerlo (reintento solo), se une con lo del disco (lo de memoria manda) y se guarda.
+// Una lista sacada mientras estaba sin leer lleva la marca _nxUnread: si se guarda después, se une con lo ya leído. Prueba ajustespisados.js.
+var _unread = new Map(), _unreadT = new Map(); // archivo → lista en memoria; archivo → { timer, n }
+var TR_RETRY_MS = [1000, 3000, 10000, 30000, 60000];
+function _union(disk, mem) {
+  var out = (disk || []).slice(), pos = {};
+  out.forEach(function(t, i) { if (t && t.transferId) pos[t.transferId] = i; });
+  (mem || []).forEach(function(t) { var i = t && t.transferId ? pos[t.transferId] : undefined; if (i === undefined) { if (t && t.transferId) pos[t.transferId] = out.length; out.push(t); } else out[i] = t; });
+  return out;
+}
+function _flag(list) { try { Object.defineProperty(list, '_nxUnread', { value: true }); } catch (e) {} return list; }
+// → lista | null (no hay). LANZA si no se pudo leer. Lo que no es JSON cuenta como vacío (no se arregla reintentando).
+async function _readList(file, field) {
+  var r = await _safeNativeCall(_nativePlugin(), 'loadFromFile', { filename: file });
+  if (!(r && r.exists && r.content)) return null;
+  try { var d = JSON.parse(r.content); return Array.isArray(d && d[field]) ? d[field] : []; } catch (e) { return []; }
+}
+function _unreadFail(file, e, retry) {
+  if (!_unread.has(file)) { _unread.set(file, []); console.warn('[VaultManager] ' + file + ' NO LEÍDO (' + ((e && e.message) || e) + '): no se escribe encima; reintento'); } // i18n-ok: registro
+  var st = _unreadT.get(file) || { n: 0 };
+  if (st.timer) return;
+  st.timer = setTimeout(function() { st.timer = null; retry(); }, TR_RETRY_MS[Math.min(st.n++, TR_RETRY_MS.length - 1)]);
+  _unreadT.set(file, st);
+}
 async function _loadTransfers(contactNexoId) {
   if (!contactNexoId) return [];
-  var cid = _normId(contactNexoId);
+  var cid = _normId(contactNexoId), file = _transferFileName(cid);
   var cached = _transferCache.get(cid);
   if (cached !== undefined) return cached.slice();
   var plugin = _nativePlugin();
   if (!plugin) return [];
-  try {
-    var result = await _safeNativeCall(plugin, 'loadFromFile', { filename: _transferFileName(cid) });
-    if (result && result.exists && result.content) {
-      var data = JSON.parse(result.content);
-      var transfers = Array.isArray(data.transfers) ? data.transfers : [];
-      _transferCache.set(cid, transfers.slice());
-      return transfers;
-    }
-  } catch (e) {}
-  return [];
+  var transfers;
+  try { transfers = await _readList(file, 'transfers'); } catch (e) {
+    _unreadFail(file, e, function() { _loadTransfers(cid); });
+    return _flag(_unread.get(file).slice());
+  }
+  if (_unread.has(file)) { // se pudo leer: se une con lo cambiado entretanto
+    var mem = _unread.get(file); _unread.delete(file); _unreadT.delete(file);
+    transfers = _union(transfers || [], mem);
+    if (mem.length) _persistTransfers(cid, transfers); else _transferCache.set(cid, transfers.slice());
+    return transfers.slice();
+  }
+  if (!transfers) return [];
+  _transferCache.set(cid, transfers.slice());
+  return transfers;
 }
 function _persistTransfers(contactNexoId, transfers) {
   var plugin = _nativePlugin();
   if (!plugin) return;
-  var cid = _normId(contactNexoId);
+  var cid = _normId(contactNexoId), file = _transferFileName(cid);
+  if (_unread.has(file)) { _unread.set(file, transfers.slice(-100)); _unreadFail(file, null, function() { _loadTransfers(cid); }); return; } // 07-12
+  if (transfers._nxUnread) transfers = _union(_transferCache.get(cid) || [], transfers);
   var toSave = transfers.slice(-100);
   _transferCache.set(cid, toSave.slice());
   _safeNativeCall(plugin, 'saveToFile', {
@@ -208,25 +240,25 @@ async function _loadOutgoingTransfers(contactNexoId) {
   if (cached !== undefined) return cached.slice();
   var plugin = _nativePlugin();
   if (!plugin) return [];
-  try {
-    var result = await _safeNativeCall(plugin, 'loadFromFile', { filename: _outgoingFileName(cid) });
-    if (result && result.exists && result.content) {
-      var data = JSON.parse(result.content);
-      var out = Array.isArray(data.outgoing) ? data.outgoing : [];
-      var pg = _purgeOutgoing(cid, out);
-      if (pg.purged) { _persistOutgoingTransfers(cid, pg.keep); return pg.keep.slice(); }
-      _outgoingCache.set(cid, out.slice());
-      return out;
-    }
-  } catch (e) {
-    console.warn('[VaultManager] No se pudo leer el registro de salientes de ' + cid + ' (' + ((e && e.message) || e) + '): se trata como vacío');
+  var file = _outgoingFileName(cid), out;
+  try { out = await _readList(file, 'outgoing'); } catch (e) { // 07-12: sin leer (ver _loadTransfers)
+    _unreadFail(file, e, function() { _withOutLock(cid, function() { return _loadOutgoingTransfers(cid); }); });
+    return _flag(_unread.get(file).slice());
   }
-  return [];
+  var mem = _unread.get(file), joined = !!mem;
+  if (joined) { _unread.delete(file); _unreadT.delete(file); out = _union(out || [], mem); }
+  if (!out) return [];
+  var pg = _purgeOutgoing(cid, out);
+  if (pg.purged || (joined && mem.length)) { _persistOutgoingTransfers(cid, pg.keep); return pg.keep.slice(); }
+  _outgoingCache.set(cid, out.slice());
+  return out;
 }
 function _persistOutgoingTransfers(contactNexoId, outgoing) {
   var plugin = _nativePlugin();
   if (!plugin) return;
-  var cid = _normId(contactNexoId);
+  var cid = _normId(contactNexoId), file = _outgoingFileName(cid);
+  if (_unread.has(file)) { _unread.set(file, outgoing.slice(-50)); _unreadFail(file, null, function() { _withOutLock(cid, function() { return _loadOutgoingTransfers(cid); }); }); return; } // 07-12
+  if (outgoing._nxUnread) outgoing = _union(_outgoingCache.get(cid) || [], outgoing);
   var toSave = outgoing.slice(-50);
   _outgoingCache.set(cid, toSave.slice());
   _safeNativeCall(plugin, 'saveToFile', {

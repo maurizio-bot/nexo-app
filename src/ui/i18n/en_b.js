@@ -654,4 +654,5 @@ export default {
   envio_dead_aria: "Couldn't send; tap to see",
   once_note: "View once: it's deleted after opening and blocks screenshots, but it can't stop someone photographing it with another phone.",
   chat_unreadable: "This chat's history couldn't be read yet. Nothing was deleted: it will retry on its own.",
+  nexoid_new_damaged: "Your NEXO ID couldn't be read (it was damaged) and a new one was created: your contacts will see you as someone new. If you had a backup of your account, you can restore it.",
 };

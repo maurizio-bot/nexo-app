@@ -3,7 +3,7 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
-import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx } from './ble_helpers.js';
+import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx } from './ble_helpers.js';
 import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
 import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
@@ -105,6 +105,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
   },
 
   getNextSeq() {
+    // 07-12: antes de leer el contador guardado, se cuenta desde la hora (no desde 0: números repetidos)
+    if (this._seqCounterLoaded === false) { var f = _seqFloor(); if (this._localSeqCounter < f) this._localSeqCounter = f; }
     this._localSeqCounter = (this._localSeqCounter + 1) >>> 0;
     _saveSeqCounter(this._localSeqCounter);
     return this._localSeqCounter;

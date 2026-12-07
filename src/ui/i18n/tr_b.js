@@ -654,4 +654,5 @@ export default {
   envio_dead_aria: "Gönderilemedi; görmek için dokun",
   once_note: "Bir kez görüntüle: açıldıktan sonra silinir ve ekran görüntüsünü engeller, ama başka bir telefonla fotoğrafının çekilmesini engelleyemez.",
   chat_unreadable: "Bu sohbetin geçmişi henüz okunamadı. Hiçbir şey silinmedi: otomatik olarak yeniden denenecek.",
+  nexoid_new_damaged: "NEXO ID'niz okunamadı (bozuktu) ve yenisi oluşturuldu: kişileriniz sizi yeni biri olarak görecek. Hesabınızın bir yedeği varsa geri yükleyebilirsiniz.",
 };

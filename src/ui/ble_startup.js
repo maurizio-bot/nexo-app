@@ -1,5 +1,8 @@
-import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, _isBLEContact, BLE_STATES } from './ble_helpers.js';
+import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _saveSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, _isBLEContact, BLE_STATES } from './ble_helpers.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
+import { nexoIdNotice, nexoIdNoticeDone } from './ble_helpers.js';
+import { _showInfoToast } from './ui_bits.js';
+import { t } from './i18n.js';
 import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
 // 06-12 (auditoría, hallazgo 15): un fallo en una decisión de enrutado ya no se traga en silencio: al registro con [RUTA-ERR] y contado
@@ -37,7 +40,10 @@ export const bleStartup = {
   _continueInit() {
     var self = this;
     var selfSeq = this;
-    _loadSeqCounter().then(function(seq) { selfSeq._localSeqCounter = seq; selfSeq._seqCounterLoaded = true; }).catch(function() { selfSeq._localSeqCounter = 0; selfSeq._seqCounterLoaded = true; });
+    // 07-12: gana el mayor (lo usado antes de leerlo, o lo leído tarde si la lectura falló: ble_helpers._loadSeqCounter)
+    selfSeq._seqCounterLoaded = false;
+    var seqMax = function(seq) { var cur = selfSeq._localSeqCounter || 0; selfSeq._localSeqCounter = Math.max(seq >>> 0, cur) >>> 0; if (selfSeq._localSeqCounter !== seq) _saveSeqCounter(selfSeq._localSeqCounter); };
+    _loadSeqCounter(seqMax).then(function(seq) { seqMax(seq); selfSeq._seqCounterLoaded = true; }).catch(function() { selfSeq._seqCounterLoaded = true; });
     if (this.isDummyMode) { this.updateStatus('OFFLINE (Dummy)'); }
     else {
       this.updateStatus();
@@ -257,6 +263,14 @@ export const bleStartup = {
       try { window.dispatchEvent(new CustomEvent('nexo:me')); } catch (e) {} // 3218: la cabecera (mi círculo va con el color de mi ID)
       // Ronda 2755: el anuncio (NEXO ID visible o código rotativo) lo decide ble_privacy.js
       self._startPrivacy();
+      // 07-12: el NEXO ID guardado y su copia estaban dañados y se creó otro: se le dice CLARO al usuario y queda en el diagnóstico
+      var nn = nexoIdNotice();
+      if (nn) setTimeout(function() {
+        console.warn('[BLEInterface] AVISO: NEXO ID nuevo ' + nn.nx + ' (' + nn.why + ')'); // i18n-ok: registro
+        try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'nexoid_nuevo', info: nn.nx + ' ' + nn.why } })); } catch (e) {}
+        try { _showInfoToast(t('nexoid_new_damaged', 'No se pudo leer tu NEXO ID (estaba dañado) y se creó uno nuevo: tus contactos te verán como alguien nuevo. Si tenías copia de tu cuenta, puedes recuperarla.'), 12000); } catch (e) {}
+        nexoIdNoticeDone();
+      }, 4000);
       return nexoId;
     });
   },

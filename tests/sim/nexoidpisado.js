@@ -12,7 +12,9 @@
 //  N5 el archivo está cortado pero el ID se lee dentro → el MISMO (sin copia);
 //  N6 el archivo no existe y su copia sí → el MISMO (y se repone el archivo);
 //  N7 Fénix/copia recupera una cuenta (cuenta_datos): su copia .bak queda con el ID recuperado (no con el viejo);
-//  N8 contraprueba: primera instalación (sin archivo ni copia) → NEXO ID nuevo, guardado con su copia.
+//  N8 contraprueba: primera instalación (sin archivo ni copia) → NEXO ID nuevo, guardado con su copia;
+//  N9 archivo dañado y sin copia (no se puede recuperar): NEXO ID nuevo, lo dañado aparte y queda el AVISO para el usuario y el
+//     diagnóstico (nexoIdNotice; ble_startup lo muestra). En la contraprueba N8 no hay aviso.
 // Uso: node nexoidpisado.js [dir_build]
 'use strict';
 const path = require('path');
@@ -37,6 +39,7 @@ const F = 'nexo_advertising_id.json', BAK = 'nexo_advertising_id.bak.json';
   global.CustomEvent = global.CustomEvent || class { constructor(t, o) { this.type = t; this.detail = o && o.detail; } };
   global.document = global.document || { addEventListener() {}, getElementById() { return null; }, hidden: false };
   console.log = () => {}; console.warn = () => {}; console.error = () => {};
+  const lsm = new Map(); global.localStorage = { getItem: (k) => (lsm.has(k) ? lsm.get(k) : null), setItem: (k, v) => lsm.set(k, String(v)), removeItem: (k) => lsm.delete(k) };
   const out = (s) => process.stdout.write(s + '\n');
   let fresh = 0;
   // Cada «arranque» = una copia nueva del módulo (su estado en memoria vacío)
@@ -115,6 +118,18 @@ const F = 'nexo_advertising_id.json', BAK = 'nexo_advertising_id.bak.json';
   await sleep(200);
   r.n8 = { id: n8, archivo: idOf(disk.get(F)), bak: idOf(disk.get(BAK)) };
   ok.N8 = /^NX[0-9A-Z]{8}$/.test(n8 || '') && idOf(disk.get(F)) === n8 && idOf(disk.get(BAK)) === n8;
+
+  const aviso8 = typeof H.nexoIdNotice === 'function' ? H.nexoIdNotice() : 'sin función';
+
+  // N9: dañado y sin copia
+  disk.clear(); disk.set(F, 'basura sin id');
+  H = await start();
+  const n9 = await within(H._getOrCreateNexoId(), 3000);
+  await sleep(200);
+  const aviso9 = typeof H.nexoIdNotice === 'function' ? H.nexoIdNotice() : null;
+  const roto9 = Array.from(disk.keys()).filter((k) => disk.get(k) === 'basura sin id' && k !== F);
+  r.n9 = { id: n9, aviso: aviso9, aviso_en_N8: aviso8, copia_de_lo_danado: roto9 };
+  ok.N9 = /^NX[0-9A-Z]{8}$/.test(n9 || '') && !!aviso9 && aviso9.nx === n9 && roto9.length === 1 && aviso8 === null;
 
   r.ok = ok;
   r.resultado = Object.values(ok).every(Boolean) ? 'OK' : 'FALLO';

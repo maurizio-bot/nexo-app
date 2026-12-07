@@ -220,6 +220,13 @@ export const ackResume = {
       e2eOpenText(from, content, self._inAd(from, msgId)).then(function(r) {
         var bk = _blockedIn(from, msgId || meta.msgId, r.dup ? null : r.text, false);
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Texto largo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
+        // 07-12 (pérdida de datos): un sobre de grupo con la lista de grupos aún sin leer se guarda en disco ANTES del ✓✓ y se atiende al
+        // leerla, también tras reiniciar (groups.keepLate). Antes se confirmaba y solo esperaba en memoria: al cerrar la app, perdido.
+        var gw = self.ble && self.ble.groups, gmid = msgId || meta.msgId;
+        if (!r.dup && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && String(r.text || '').indexOf('"nexo_grp"') >= 0) {
+          var d0 = done; done = null;
+          gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId }).then(function() { d0(true); });
+        }
         if (done) done(true);
         if (r.dup) return;
         var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, null, true); };
