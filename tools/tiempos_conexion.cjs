@@ -40,6 +40,14 @@ function parse(txt) {
     let m2; while ((m2 = re2.exec(p))) e.entrega[CAMINOS[m2[1]] || 'sin_camino'] = { salieron: +m2[2], ok: +m2[3], lt1: +m2[4], lt5: +m2[5], lt30: +m2[6], mas: +m2[7], media: num(m2[8]), max: num(m2[9]) };
     const nb = p.match(/de conectado a listo: mediana ([\d.]+) s, máx ([\d.]+) s \((\d+) vec/);
     if (nb) e.nativo_ble = { mediana: +nb[1], max: +nb[2], veces: +nb[3] };
+    // 07-12 (dueño: «tomando nota de los diagnósticos sobre los tiempos y cambios de conexión»): por contacto, la calidad de cada
+    // camino y cuántas veces cambió de rango y de camino hoy («Calidad de los caminos»)
+    const re3 = /^\s*≈ …([0-9a-z]{4}) \(([^)]*)\): ([^·\n]+?) · cambios de rango (\d+) · cambios de camino (\d+)/gm;
+    let m3; e.cambios = [];
+    while ((m3 = re3.exec(p))) {
+      const cal = {}; m3[3].split(/,\s*/).forEach((x) => { const kv = x.split('='); if (kv.length === 2) cal[kv[0].trim()] = kv[1].trim(); });
+      e.cambios.push({ ctc: m3[1], nombre: m3[2], calidad: cal, rango: +m3[4], camino: +m3[5] });
+    }
     out.push(e);
   }
   return out;
@@ -56,12 +64,17 @@ if (args.includes('--resumen')) {
   for (const r of Object.values(last)) for (const [k, v] of Object.entries(r.lista || {})) (by[k] = by[k] || []).push(v);
   console.log('Registros: ' + d.registros.length);
   for (const [k, vs] of Object.entries(by)) console.log(`  ${k}: mediana de medianas ${median(vs.map((v) => v.mediana ?? v.media))} s · peor p90 ${Math.max(...vs.map((v) => v.p90 || v.max || v.media || 0))} s · peor media ${Math.max(...vs.map((v) => v.media || 0))} s · mediciones ${vs.reduce((a, v) => a + (v.veces || 1), 0)} en ${vs.length} diagnóstico(s)`);
+  // cambios de camino: por contacto, el último del día de cada teléfono (las cifras son acumuladas del día)
+  const cc = {};
+  for (const r of Object.values(last)) for (const c of r.cambios || []) { const k = c.ctc + ' (' + c.nombre + ')'; const o = cc[k] || (cc[k] = { camino: 0, rango: 0, dias: 0, malo: 0 }); o.camino += c.camino; o.rango += c.rango; o.dias++; if (Object.values(c.calidad).includes('MALO')) o.malo++; }
+  const top = Object.entries(cc).filter(([, o]) => o.camino || o.rango).sort((x, y) => y[1].camino - x[1].camino).slice(0, 10);
+  if (top.length) { console.log('Cambios de camino (por contacto, suma de días):'); top.forEach(([k, o]) => console.log(`  …${k}: camino ${o.camino} · rango ${o.rango} · en ${o.dias} día(s)${o.malo ? ' · algún camino MALO en ' + o.malo : ''}`)); }
   process.exit(0);
 }
 if (args.includes('--parse')) { console.log(JSON.stringify(parse(fs.readFileSync(args[args.indexOf('--parse') + 1] || 0, 'utf8')), null, 1)); process.exit(0); }
 const files = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--archivo');
 const txt = files.length ? files.map((f) => fs.readFileSync(f, 'utf8')).join('\n') : fs.readFileSync(0, 'utf8');
 const d = load(); let n = 0;
-for (const e of parse(txt)) { if (d.registros.some((r) => r.nx === e.nx && r.at === e.at)) continue; d.registros.push(e); n++; }
+for (const e of parse(txt)) { const ya = d.registros.find((r) => r.nx === e.nx && r.at === e.at); if (ya) { if (!(ya.cambios && ya.cambios.length) && e.cambios.length) { ya.cambios = e.cambios; n++; } continue; } d.registros.push(e); n++; }
 fs.writeFileSync(FILE, JSON.stringify(d, null, 1) + '\n');
 console.log(`${n} registro(s) nuevo(s); total ${d.registros.length} → ${FILE}`);
