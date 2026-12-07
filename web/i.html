@@ -53,7 +53,7 @@
       <div class="who" id="who">Te invita el Nexbeat ID</div>
       <div class="id" id="inviter"></div>
       <a class="btn primary" id="open" href="#">Hablar en Nexbeat</a>
-      <p class="note" id="how">Si ya tienes Nexbeat se abre sola; si no, te lleva a Google Play para instalarla y, al abrirla, ya estarán conectados.</p>
+      <p class="note" id="how">Si ya tienes Nexbeat se abre sola; si no, te lleva a descargarla; al instalarla, vuelve a tocar este enlace y ya estarán conectados.</p>
       <button class="btn secondary" id="copy" type="button">Copiar el código</button>
     </div>
     <p class="steps">Si Nexbeat no se abre: abre Nexbeat, ve a <b>Agregar contactos</b> → <b>Con su Nexbeat ID</b> y pega este código:
@@ -88,11 +88,16 @@
     return { id: m[1], code: m[2] || '', name: nm, tail: m[0] + (nm ? '~' + encodeURIComponent(nm) : '') };
   }
   // Play con el código como «referrer»: al instalar y abrir, la app ya sabe quién invitó (InviteLink.fromReferrer)
+  // 07-12 (dueño): mientras Nexbeat no esté en Google Play, quien no la tiene va a descargar la APK (lista de versiones; la más nueva
+  // arriba). Al publicarla en la tienda: EN_TIENDA = true (vuelve a Play con el código en el referrer).
+  var EN_TIENDA = false;
+  var APK_URL = 'https://github.com/maurizio-bot/nexo-app/releases';
+  function fallbackUrl(tail) { return EN_TIENDA ? playUrl(tail) : APK_URL; }
   function playUrl(tail) { return 'https://play.google.com/store/apps/details?id=' + PKG + '&referrer=' + encodeURIComponent('inv=' + tail); }
   function openHref(tail, ua) {
     if (/Android/i.test(ua || '')) {
       return 'intent://i/' + tail + '#Intent;scheme=nexo;package=' + PKG +
-        ';S.browser_fallback_url=' + encodeURIComponent(playUrl(tail)) + ';end';
+        ';S.browser_fallback_url=' + encodeURIComponent(fallbackUrl(tail)) + ';end';
     }
     return 'nexo://i/' + tail;
   }
@@ -123,7 +128,7 @@
     r.selectNodeContents(el);
     var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
   }
-  window.NEXO_INVITE_PAGE = { parse: parse, openHref: openHref, playUrl: playUrl };
+  window.NEXO_INVITE_PAGE = { parse: parse, openHref: openHref, playUrl: playUrl, fallbackUrl: fallbackUrl, enTienda: EN_TIENDA };
   window.addEventListener('hashchange', show);
   show();
 })();
