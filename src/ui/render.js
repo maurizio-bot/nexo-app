@@ -785,7 +785,7 @@ export function _renderMessage(msg, skipSave) {
       else if (msg.status === 'sent') { statusClass = 'status-sent'; statusIcon = '✓'; }
       else if (msg.status === 'delivered') { statusClass = 'status-delivered'; statusIcon = '✓✓'; }
       else if (msg.status === 'read') { statusClass = 'status-read'; statusIcon = '✓✓'; }
-      else if (msg.status === 'failed') { statusClass = 'status-failed'; statusIcon = '!'; }
+      else if (msg.status === 'failed') { statusClass = 'status-failed'; statusIcon = '✕'; }
       var statusSpan = document.createElement('span');
       statusSpan.className = 'msg-status ' + statusClass;
       statusSpan.dataset.msgId = msgId;
@@ -890,6 +890,7 @@ export function _onFileProgress(d) {
   var m = (statusEl.className || '').match(/status-(pending|queued|sending|sent)\b/);
   if (!m) return;
   statusEl.textContent = (m[1] === 'sent' ? '✓' : '○') + ' ' + pct + '%';
+  statusEl.classList.add('nx-pct'); // con porcentaje se ve el número, no el círculo (styles/pulpito.css)
   if (m[1] !== 'sent') pulpitoProgress(d.fileId); // avanza: se ve el porcentaje, no el pulpito
 }
 
@@ -912,7 +913,7 @@ export function _updateMessageStatus(messageId, status) {
     if (!allowPending && !_canUpgradeStatus(current, status)) {
       return;
     }
-    statusEl.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read', 'status-failed');
+    statusEl.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read', 'status-failed', 'nx-pct');
     statusEl.classList.add('status-' + status);
     if (status === 'queued') statusEl.textContent = '°';
     else if (status === 'pending') statusEl.textContent = '⏳'; // #dueño 07-11: reloj de espera (se enviará solo al reconectar)
@@ -920,7 +921,7 @@ export function _updateMessageStatus(messageId, status) {
     else if (status === 'sent') statusEl.textContent = '✓';
     else if (status === 'delivered') statusEl.textContent = '✓✓';
     else if (status === 'read') statusEl.textContent = '✓✓';
-    else if (status === 'failed') statusEl.textContent = '!';
+    else if (status === 'failed') statusEl.textContent = '✕'; // dueño 07-12: si no se pudo, una ✕
     var msgDiv = statusEl.closest('.message');
     if (msgDiv) {
       msgDiv.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read', 'status-failed');

@@ -17,7 +17,7 @@ export function paintRejected(div) {
   var st = div.querySelector('.msg-status');
   if (st) {
     st.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read');
-    st.classList.add('status-failed'); st.textContent = '!';
+    st.classList.add('status-failed'); st.textContent = '✕';
   }
   Array.prototype.forEach.call(div.querySelectorAll('.nx-pulpito, .nx-pulp-x, .nx-pulp-info, .nx-pulp-fail'), function(r) { r.remove(); }); // 07-12: sin pulpito
   div.classList.remove('nx-stuck', 'nx-pulp-dead'); div._nxStuck = false;

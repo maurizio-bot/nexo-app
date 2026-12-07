@@ -1,16 +1,26 @@
-/* dueño 07-12 (pulpito_envio.js): un mensaje propio atascado lleva un pulpito girando en el sitio de las palomitas, del alto de la tinta
-   de ✓✓ (7 px a 10 px de letra; el pulpito, 8,5 px: +21 %, lo justo para que se entienda); tocarlo explica y deja «Intentar ya».
-   Solo dos estados: da vueltas (enviando) o quieto en su posición normal con los ojos ✕ (no se pudo). Sustituye a «↻ Reintentar». */
+/* dueño 07-12 (decisión final, pulpito_envio.js): las palomitas ✓ / ✓✓ como siempre; mientras se manda, un CÍRCULO que da vueltas en
+   su sitio (del alto de la tinta de ✓✓); si no se pudo, una ✕ quieta. Tocar el de un mensaje atascado (~30 s) o la ✕ explica y deja
+   «Intentar ya». Sustituye a «↻ Reintentar», al ⏳ y al ○. */
+@keyframes nxPulpGira { to { transform: rotate(360deg); } }
+/* Lo que se está mandando (desde el principio): el texto (°, ⏳, ○) se oculta y en su lugar gira un círculo del color de su estado */
+.message.own .msg-status.status-pending:not(.nx-pct), .message.own .msg-status.status-queued:not(.nx-pct), .message.own .msg-status.status-sending:not(.nx-pct),
+.message.own .nx-blk-status.status-pending, .message.own .nx-blk-status.status-queued, .message.own .nx-blk-status.status-sending {
+  display: inline-block; font-size: 0 !important; width: 8px; height: 8px; box-sizing: border-box; vertical-align: middle;
+  border: 1.6px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: nxPulpGira 1s linear infinite; }
+.message.own .msg-status.status-pending:not(.nx-pct), .message.own .nx-blk-status.status-pending { color: rgba(255, 255, 255, 0.6); }
+@media (prefers-reduced-motion: reduce) {
+  .message.own .msg-status.status-pending:not(.nx-pct), .message.own .msg-status.status-queued:not(.nx-pct), .message.own .msg-status.status-sending:not(.nx-pct),
+  .message.own .nx-blk-status.status-pending, .message.own .nx-blk-status.status-queued, .message.own .nx-blk-status.status-sending { animation: none; }
+}
+/* Atascado (~30 s) o no se pudo: el círculo / la ✕ tocables van en lugar de las palomitas */
 #messages-container .message.nx-stuck .msg-meta > .msg-status,
 #messages-container .message.nx-blk-stuck .msg-meta > .nx-blk-status { display: none !important; }
 /* En un bloque de burbujas juntas, uno solo al final (chat_layout.js); el de cada línea, oculto */
 #messages-container .message.nx-blk .msg-meta > .nx-pulpito { display: none !important; }
 .nx-pulpito, .nx-blk-pulp { display: inline-flex; align-items: center; justify-content: center; padding: 10px; margin: -10px;
-  cursor: pointer; -webkit-tap-highlight-color: transparent; flex-shrink: 0; }
-.nx-pulp-svg { height: 8.5px; width: 8.5px; display: block; overflow: visible; }
-.nx-pulp-svg { transform-origin: 50% 50%; }
-.nx-pulp-on:not(.nx-pulpito-dead) .nx-pulp-svg { animation: nxPulpGira 1.6s linear infinite; }
-@keyframes nxPulpGira { to { transform: rotate(360deg); } }
+  cursor: pointer; -webkit-tap-highlight-color: transparent; flex-shrink: 0; color: rgba(255, 255, 255, 0.75); }
+.nx-pulp-svg { height: 8px; width: 8px; display: block; overflow: visible; transform-origin: 50% 50%; }
+.nx-pulp-on:not(.nx-pulpito-dead) .nx-pulp-svg { animation: nxPulpGira 1s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .nx-pulp-on:not(.nx-pulpito-dead) .nx-pulp-svg { animation: none; } }
 .nx-pulp-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin-top: 4px; padding: 0 4px; font-size: 12px; line-height: 1.35; }
 .message.own .nx-pulp-info { color: rgba(255, 255, 255, 0.92); }

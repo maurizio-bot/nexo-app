@@ -105,7 +105,7 @@ const check = (p, sel) => { const cb = q(p, sel); if (cb) { cb.checked = true; c
   r.C_no_se_entrego = await wait(() => { const s = mid && q(C, '.msg-status[data-msg-id="' + mid + '"]'); const m = s && s.closest('.message'); return !!m && m.classList.contains('nx-rej') && /No se entregó/.test((m.querySelector('.nx-rej-note') || {}).textContent || ''); }, 20);
   r.C_guardado_rej = await wait(async () => (await C.win.vaultLoadMessages(gid)).some((m) => (m.msgId || m.messageId) === mid && m.rej === 1), 10);
   await sleep(1500);
-  r.ni_tick_tardio = (() => { const s = q(C, '.msg-status[data-msg-id="' + mid + '"]'); return !!s && s.textContent === '!'; })();
+  r.ni_tick_tardio = (() => { const s = q(C, '.msg-status[data-msg-id="' + mid + '"]'); return !!s && s.textContent === '✕'; })();
   r.B_no_lo_guarda = !(await vaultHas(B, gid, /mi correo 2/));
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
