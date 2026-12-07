@@ -7,7 +7,7 @@
 //     un pulpito girando del mismo alto que ✓✓ (solo se anima en pantalla y queda quieto con «reducir movimiento»). Sale → ✓, llega → ✓✓.
 //  3) Tocarlo: una línea que explica y «Intentar ya» (lo mismo que el botón de antes, con el freno 3004 incluido).
 //  4) IMPOSIBLE (el archivo ya no se puede leer tras los reintentos, o 24 h sin salir): el mismo pulpito, QUIETO y con los ojos como dos
-//     ✕ blancos (dueño 07-12); tocarlo explica («No se pudo: el archivo ya no está…») y deja «Intentar ya».
+//     ✕ negros sobre el pulpo blanco (dueño 07-12); tocarlo explica («No se pudo: el archivo ya no está…») y deja «Intentar ya».
 // En grupos solo se ve (no cambia cómo se envía a un grupo): ni reintento automático ni «Intentar ya».
 // El tiempo se puede acortar en pruebas con window.NEXO_RETRY_MS (lo que serían 30 s; todo lo demás, a escala) y NEXO_RETRY_MAX_MS.
 'use strict';
@@ -21,7 +21,7 @@ var DAY = 86400000, MISS_DEAD = 3;
 var OK = { sent: 1, delivered: 1, read: 1 };
 var _jobs = new Map();          // msgId → { cid, t0, step, timer, miss, dead }
 var _layout = function() {};
-var _io = null, _gid = 0;
+var _io = null;
 
 export function setPulpitoLayout(fn) { if (typeof fn === 'function') _layout = fn; }
 
@@ -37,7 +37,7 @@ function _domStatus(div) {
 
 // ---------- el dibujo: el pulpo del logo / pull_pulpo.js simplificado para ~8 px, en su POSICIÓN NORMAL (cabeza grande con su copete y
 // cinco tentáculos en reposo, rizados abajo; nunca estirados). Solo dos estados (dueño 07-12): da vueltas entero (enviando, aún no puede)
-// o queda quieto con los ojos como dos ✕ blancos (no se pudo). Los ✕ ocupan casi toda la cara para que se lean a ese tamaño.
+// o queda quieto con los ojos como dos ✕ negros (no se pudo). Dueño 07-12 (capturas): pulpo BLANCO y ✕ NEGRAS (antes degradado y ✕ blancas). Los ✕ ocupan casi toda la cara para que se lean a ese tamaño.
 var HR = 8.6, HY = -2.8, EX = 4, EY = -2.2, XK = 2.9;
 function _tents() {
   var d = '';
@@ -49,14 +49,13 @@ function _tents() {
 }
 function _x(cx) { return 'M' + (cx - XK) + ' ' + (EY - XK) + ' L' + (cx + XK) + ' ' + (EY + XK) + ' M' + (cx + XK) + ' ' + (EY - XK) + ' L' + (cx - XK) + ' ' + (EY + XK); }
 export function pulpitoSvg(dead) {
-  var g = 'nxpu' + (++_gid), d = _tents(), xx = _x(-EX) + ' ' + _x(EX);
-  var eyes = dead ? '<path d="' + xx + '" stroke="#0b0f24" stroke-width="2.9" stroke-linecap="round" fill="none"/><path class="nx-pulp-xx" d="' + xx + '" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>'
+  var d = _tents(), xx = _x(-EX) + ' ' + _x(EX);
+  var eyes = dead ? '<path class="nx-pulp-xx" d="' + xx + '" stroke="#0b0f24" stroke-width="2.2" stroke-linecap="round" fill="none"/>'
     : '<circle cx="' + (-EX + 0.6) + '" cy="' + EY + '" r="2.1" fill="#0b0f24"/><circle cx="' + (EX - 0.6) + '" cy="' + EY + '" r="2.1" fill="#0b0f24"/>';
   return '<svg class="nx-pulp-svg' + (dead ? ' nx-pulp-svg-dead' : '') + '" viewBox="-12 -12 24 24" aria-hidden="true">' +
-    '<defs><linearGradient id="' + g + '" gradientUnits="userSpaceOnUse" x1="-4" y1="-11" x2="4" y2="11"><stop offset="0" stop-color="#4cc6ff"/><stop offset="1" stop-color="#6a4cff"/></linearGradient></defs>' +
-    '<g fill="none" stroke-linecap="round"><path d="' + d + '" stroke="#fff" stroke-opacity="0.9" stroke-width="4.2"/><path d="' + d + '" stroke="url(#' + g + ')" stroke-width="2.8"/></g>' +
+    '<g fill="none" stroke-linecap="round"><path d="' + d + '" stroke="#fff" stroke-width="2.8"/></g>' +
     '<path d="M0 ' + (HY - HR) + ' A' + HR + ' ' + HR + ' 0 1 1 ' + (-HR) + ' ' + HY + ' Q' + (-HR) + ' ' + (HY - HR * 0.7).toFixed(2) + ' ' + (-HR * 0.62).toFixed(2) + ' ' + (HY - HR * 1.2).toFixed(2) +
-      ' Q' + (-HR * 0.3).toFixed(2) + ' ' + (HY - HR * 1.08).toFixed(2) + ' 0 ' + (HY - HR) + 'Z" fill="url(#' + g + ')" stroke="#fff" stroke-opacity="0.9" stroke-width="1"/>' +
+      ' Q' + (-HR * 0.3).toFixed(2) + ' ' + (HY - HR * 1.08).toFixed(2) + ' 0 ' + (HY - HR) + 'Z" fill="#fff"/>' +
     eyes + '</svg>';
 }
 

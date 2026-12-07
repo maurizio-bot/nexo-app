@@ -132,7 +132,7 @@ const SHOTS = process.env.PULPITO_SHOTS || '';
   await A.evaluate((id) => { const b = document.querySelector('.message[data-msg-id="' + id + '"] .nx-pulp-fail .nx-pulp-now'); if (b) b.click(); }, id7);
   await sleep(300);
   const s7b = await info(id7);
-  r.P7_ok = r.P7_quieto_s !== null && !!s7 && s7.pulp && s7.dead && s7.anim === 'none' && s7.ojosX === 1 && s7.ojoXColor === '#fff' && !s7.stVis && s7okSize &&
+  r.P7_ok = r.P7_quieto_s !== null && !!s7 && s7.pulp && s7.dead && s7.anim === 'none' && s7.ojosX === 1 && s7.ojoXColor === '#0b0f24' && !s7.stVis && s7okSize &&
     !!s7i && /No se pudo/.test(s7i.fail) && /Intentar ya/.test(s7i.fail) && !!s7b && s7b.pulp && !s7b.dead && s7b.anim === 'nxPulpGira' && !s7b.infoTx;
   r.P1_sin_reintentar = !(await A.evaluate(() => window.__retryEver));
   r.errores = logs.filter((l) => /PAGEERROR|pulpito_envio/.test(l)).slice(0, 3);
