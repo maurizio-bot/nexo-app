@@ -69,15 +69,20 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
   rel.transient.set('anon:' + nm(ANON3), { deviceId: ANON3, since: Date.now() - 300000, lastUse: Date.now() - 300000 });
   const d0 = disc.length; rel._closeIdleTransient(false);
   chk('vivo_no_cierra', disc.slice(d0).indexOf(ANON3) < 0 && !rel.transient.has('anon:' + nm(ANON3)));
-  // 6. (24-11, S24 07:38) el enlace de mi PUENTE a internet no se da por muerto por una escritura soltada; uno normal, sí
+  // 6. (24-11, S24 07:38) el enlace de mi PUENTE a internet no se da por muerto por una soltada en la ráfaga del arranque; uno muerto, sí
+  //    07-12: desde fe1e993 (auditoría 06-12, hallazgo 4, decisión deliberada) _markBleDead ya no exime al puente POR IDENTIDAD (tapaba
+  //    también un puente muerto de verdad): decide con lo que dice el nativo (onWriteDropped.alive = lo del otro llegó hace ≤ 8 s →
+  //    contrapresión). Aquí se comprueba el caso del 24-11 con ese criterio: puente vivo → la 1.ª soltada no lo marca; sin «vivo» se marca
+  //    (también si es el puente). El detalle (2.ª seguida, sigue por internet) lo cubre puentecola.js.
   const ROB = 'nx0g6ef54e', RMAC = '5F:09:E7:5E:00:91';
   ble.addSharedContacts([{ nexoId: ROB, name: 'Roberto' }], null, { quiet: true });
   setReady(RMAC, ROB);
   if (ble.net && ble.net.gw) {
     ble.net.gw.bridges.set(ROB, { nx: ROB, dev: nm(RMAC) });
-    ble._markBleDead(nm(RMAC));
+    ble._markBleDead(nm(RMAC), { alive: true, rxAgoMs: 1200 });
     chk('puente_no_muerto', !((ble._bleDeadUntil.get(nm(RMAC)) || 0) > Date.now()));
     ble.net.gw.bridges.delete(ROB);
+    if (ble._bleDeadStrikes) ble._bleDeadStrikes.delete(nm(RMAC));
     ble._markBleDead(nm(RMAC));
     chk('normal_si_muerto', (ble._bleDeadUntil.get(nm(RMAC)) || 0) > Date.now());
   } else chk('puente_no_muerto', false);
