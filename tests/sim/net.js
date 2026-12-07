@@ -174,7 +174,7 @@ const tokenOf = (nx, day) => crypto.createHash('sha256').update('nexo-lan|' + nx
   const foto2 = await sendFile(A, 'foto2.jpg', 200000);
   const llegó2 = () => has(B, idA, (m) => m.attachmentType && !m._own && (m.attachmentPayload || nB.files.get(m.attachmentRef)) === foto2.toString('base64'));
   r.datos_moviles_foto_llega_s = await waitFor(llegó2, 90000);
-  // 5) A se queda sin internet al mandar una foto: debe salir el pulpito (dueño 07-12; antes el botón «Reintentar», ronda 2780) y,
+  // 5) A se queda sin internet al mandar una foto: debe salir el envio (dueño 07-12; antes el botón «Reintentar», ronda 2780) y,
   //    cuando el internet vuelve, reenviarse sola (net_link → _netOnline → resumeOutgoingTransfers / _resendPendingMessages).
   A.win.NEXO_RETRY_MS = 1500; // en la app son 30 s; en la prueba, 1,5 s
   const netA = A.win.bleInterface.net;
@@ -183,7 +183,7 @@ const tokenOf = (nx, day) => crypto.createHash('sha256').update('nexo-lan|' + nx
   netA.relays.forEach((rl) => { rl.open = false; rl.ws = null; rl.retryAt = Date.now() + 9e6; });
   r.sin_internet_al_mandar = await waitFor(() => !netA.online(), 10000) !== null;
   const fotoSinNet = await sendFile(A, 'foto_sin_net.jpg', 130000);
-  r.pulpito = await waitFor(() => !!A.win.document.querySelector('#messages-container .message.own.nx-stuck .nx-pulpito, #messages-container .message.own.nx-blk-stuck .nx-blk-pulp'), 15000) !== null;
+  r.envio = await waitFor(() => !!A.win.document.querySelector('#messages-container .message.own.nx-stuck .nx-envio, #messages-container .message.own.nx-blk-stuck .nx-blk-env'), 15000) !== null;
   netA.relays.forEach((rl) => { rl.retryAt = 0; rl.backoff = 2000; }); // vuelve el internet
   await netA.tick();
   await waitFor(() => netA.online(), 20000);

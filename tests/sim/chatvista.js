@@ -10,7 +10,7 @@
 //      varios y sin reacciones; desmarcar vuelve a 1; una reacción reacciona a ESE mensaje y cierra; destacar y eliminar varios;
 //      un eliminado solo ofrece «Eliminar para mí»; el gesto atrás y ✕ la cierran;
 //  V5  los textos nuevos en los 5 idiomas (es, it, en, pt, fr);
-//  V6  (01-12, captura del dueño; 07-12 pulpito) varias líneas atascadas en un bloque: UN solo pulpito al final que reintenta todas.
+//  V6  (01-12, captura del dueño; 07-12 envio) varias líneas atascadas en un bloque: UN solo envio al final que reintenta todas.
 // Imprime CHATVISTA {json}. Uso: node chatvista.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -157,22 +157,22 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
   r.V2_ok = r.V2_bloque === 'first,mid,last' && r.V2_respuesta_en_medio === 'solo,solo,solo' && r.V2_respuesta_reloj_atrasado === 'solo,solo,solo' && r.V2_ayer === 'first,last' && r.V2_medianoche === 'solo,solo' && r.V2_gap === 'solo' &&
     r.V2_foto === 'solo,solo,solo' && r.V2_recibidos === 'first,last' && r.V2_cita_reenvio === 'solo,solo' && r.V2_antes_de_eliminar === 'first,last' && r.V2_eliminado_dibujado && r.V2_eliminado === 'solo,solo' &&
     r.V2_palomitas_bloque === 'sent ✓' && r.V2_una_sola_marca && r.V2_css && r.V2_cada_linea_su_mensaje;
-  // ---- V6 (01-12, captura del dueño → 07-12 pulpito): varias líneas atascadas en un bloque = UN solo pulpito al final; tocarlo y su
-  //      «Intentar ya» reintenta todas (pulpito_envio.js; el de cada línea, oculto por CSS) ----
+  // ---- V6 (01-12, captura del dueño → 07-12 envio): varias líneas atascadas en un bloque = UN solo envio al final; tocarlo y su
+  //      «Intentar ya» reintenta todas (envio_estado.js; el de cada línea, oculto por CSS) ----
   {
     const pulsados = [];
     ['cv_b1', 'cv_b2'].forEach((id) => { const m = bubble(A, id); m.classList.add('nx-stuck'); m._nxCid = 'x'; m._nxRetryNow = () => pulsados.push(id); });
     A.win.__nexoChatLayout();
-    const blk = $$(A, '#messages-container .nx-blk-pulp');
+    const blk = $$(A, '#messages-container .nx-blk-env');
     r.V6_uno_al_final = blk.length === 1 && blk[0].closest('.message').dataset.msgId === 'cv_b3' && !!blk[0].querySelector('svg');
     if (blk[0]) blk[0].click();
-    const now = bubble(A, 'cv_b3').querySelector('.nx-pulp-info .nx-pulp-now');
+    const now = bubble(A, 'cv_b3').querySelector('.nx-env-info .nx-env-now');
     if (now) now.click();
     r.V6_reintenta_todas = pulsados.sort().join(',') === 'cv_b1,cv_b2';
     ['cv_b1', 'cv_b2'].forEach((id) => { bubble(A, id).classList.remove('nx-stuck'); });
     A.win.__nexoChatLayout();
-    r.V6_se_quita = $$(A, '#messages-container .nx-blk-pulp').length === 0 && !$$(A, '#messages-container .nx-blk-retry, #messages-container .msg-retry').length;
-    r.V6_css = /\.message\.nx-blk \.msg-meta > \.nx-pulpito \{ display: none/.test(css) && /\.message\.nx-blk-stuck \.msg-meta > \.nx-blk-status \{ display: none/.test(css);
+    r.V6_se_quita = $$(A, '#messages-container .nx-blk-env').length === 0 && !$$(A, '#messages-container .nx-blk-retry, #messages-container .msg-retry').length;
+    r.V6_css = /\.message\.nx-blk \.msg-meta > \.nx-envio \{ display: none/.test(css) && /\.message\.nx-blk-stuck \.msg-meta > \.nx-blk-status \{ display: none/.test(css);
     r.V6_ok = r.V6_uno_al_final && r.V6_reintenta_todas && r.V6_se_quita && r.V6_css;
   }
   // En vivo: A manda 3 textos seguidos → un bloque; al final todos llegan y las palomitas del bloque suben con el más atrasado

@@ -27,7 +27,7 @@ import { vaultAppendMessage, vaultHydrateAttachments, vaultLoadFile, vaultLoadMe
 import { t } from './i18n.js';
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
-import { armPulpito, pulpitoProgress, setPulpitoLayout } from './pulpito_envio.js'; // dueño 07-12: el pulpito en vez de «Reintentar»
+import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
 import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
 import { _locMapOk } from '../vault/vault_shared.js'; // 3201: la miniatura del mapa de una ubicación (solo imagen en base64)
 
@@ -890,8 +890,8 @@ export function _onFileProgress(d) {
   var m = (statusEl.className || '').match(/status-(pending|queued|sending|sent)\b/);
   if (!m) return;
   statusEl.textContent = (m[1] === 'sent' ? '✓' : '○') + ' ' + pct + '%';
-  statusEl.classList.add('nx-pct'); // con porcentaje se ve el número, no el círculo (styles/pulpito.css)
-  if (m[1] !== 'sent') pulpitoProgress(d.fileId); // avanza: se ve el porcentaje, no el pulpito
+  statusEl.classList.add('nx-pct'); // con porcentaje se ve el número, no el círculo (styles/envio_estado.css)
+  if (m[1] !== 'sent') envioProgress(d.fileId); // avanza: se ve el porcentaje, no el envio
 }
 
 export function _updateMessageStatus(messageId, status) {
@@ -935,8 +935,8 @@ export function _updateMessageStatus(messageId, status) {
 }
 
 // Ronda 2780 → dueño 07-12: un mensaje propio que no sale ya no lleva «↻ Reintentar»: la app lo reintenta sola y en lugar de las
-// palomitas se ve un pulpito girando (tocarlo explica y deja «Intentar ya»). Todo eso vive en pulpito_envio.js.
-var _armRetry = armPulpito;
-setPulpitoLayout(chatLayoutSchedule);
+// palomitas se ve un envio girando (tocarlo explica y deja «Intentar ya»). Todo eso vive en envio_estado.js.
+var _armRetry = armEnvio;
+setEnvioLayout(chatLayoutSchedule);
 
 bigTicksSetApply(function(id, st) { _updateMessageStatus(id, st); }); // al llegar el archivo grande, la ✓✓ que se retuvo

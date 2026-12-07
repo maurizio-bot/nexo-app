@@ -152,7 +152,7 @@ body:has(#nx-grp-hist) #e2e-banner { margin-top: 48px !important; }
 }
 #messages-container .message.other.nx-blk-first[data-nx-w][style*="transition"]::before { transition: transform 0.15s; }
 #messages-container .message.nx-blk:not(.nx-blk-first) .msg-group-from { display: none; }   /* en un grupo, el nombre solo arriba */
-/* La hora y las palomitas solo al final del bloque (la estrellita y «Editado» de cada línea se quedan; el pulpito del bloque, en pulpito.css) */
+/* La hora y las palomitas solo al final del bloque (la estrellita y «Editado» de cada línea se quedan; el envio del bloque, en envio_estado.css) */
 #messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta > .msg-time,
 #messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta > .msg-status { display: none !important; }
 #messages-container .message.nx-blk:not(.nx-blk-last) .msg-meta:not(:has(.msg-star, .msg-edited)) { display: none !important; }

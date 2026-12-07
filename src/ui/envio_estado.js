@@ -1,4 +1,4 @@
-// pulpito_envio.js — dueño 07-12: sin botón «↻ Reintentar». Un mensaje/archivo propio que no sale:
+// envio_estado.js — dueño 07-12: sin botón «↻ Reintentar». Un mensaje/archivo propio que no sale:
 //  1) ENVÍO AUTOMÁTICO: la app lo reintenta sola con esperas crecientes (30 s, 1 min, 2, 5, 15 y luego cada 15 min hasta 24 h), además
 //     de lo que ya hace al volver un camino (net_link → _netOnline, reconexión del contacto). Cada intento hace lo que hacía el botón
 //     (quita los frenos attMiss/_resumeFail, calForzar, reenvío de pendientes y reanudación de transferencias) SALVO el freno de bucle de
@@ -23,7 +23,7 @@ var _jobs = new Map();          // msgId → { cid, t0, step, timer, miss, dead 
 var _layout = function() {};
 var _io = null, _gid = 0;
 
-export function setPulpitoLayout(fn) { if (typeof fn === 'function') _layout = fn; }
+export function setEnvioLayout(fn) { if (typeof fn === 'function') _layout = fn; }
 
 function _scale() { var v = (typeof window !== 'undefined' && window.NEXO_RETRY_MS) | 0; return v > 0 ? v / 30000 : 1; }
 export function stuckMs() { return Math.round(30000 * _scale()); }
@@ -36,30 +36,30 @@ function _domStatus(div) {
 }
 
 // ---------- el dibujo (dueño 07-12, decisión final: «deja las palomitas y el círculo dando vueltas en cargar y si no carga una ✕»): las
-// ✓ / ✓✓ no cambian; mientras se está mandando, un CÍRCULO que da vueltas (el mismo que pone styles/pulpito.css en las palomitas de lo
-// pendiente); si no se pudo, una ✕ quieta. (Los nombres «pulpito» quedan solo por dentro: el dibujo del pulpo se descartó.)
-export function pulpitoSvg(dead) {
-  if (dead) return '<svg class="nx-pulp-svg nx-pulp-svg-dead" viewBox="-12 -12 24 24" aria-hidden="true">' +
-    '<path class="nx-pulp-xx" d="M-7 -7 L7 7 M7 -7 L-7 7" stroke="#ff6b6b" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
-  return '<svg class="nx-pulp-svg" viewBox="-12 -12 24 24" aria-hidden="true">' +
+// ✓ / ✓✓ no cambian; mientras se está mandando, un CÍRCULO que da vueltas (el mismo que pone styles/envio_estado.css en las palomitas de lo
+// pendiente); si no se pudo, una ✕ quieta. (Nada de pulpo: descartado por el dueño.)
+export function envioSvg(dead) {
+  if (dead) return '<svg class="nx-env-svg nx-env-svg-dead" viewBox="-12 -12 24 24" aria-hidden="true">' +
+    '<path class="nx-env-xx" d="M-7 -7 L7 7 M7 -7 L-7 7" stroke="#ff6b6b" stroke-width="4" stroke-linecap="round" fill="none"/></svg>';
+  return '<svg class="nx-env-svg" viewBox="-12 -12 24 24" aria-hidden="true">' +
     '<circle r="8.5" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="40 14"/></svg>';
 }
 
 function _observe(el) {
-  if (typeof IntersectionObserver === 'undefined') { el.classList.add('nx-pulp-on'); return; }
-  if (!_io) _io = new IntersectionObserver(function(es) { es.forEach(function(e) { e.target.classList.toggle('nx-pulp-on', e.isIntersecting); }); });
+  if (typeof IntersectionObserver === 'undefined') { el.classList.add('nx-env-on'); return; }
+  if (!_io) _io = new IntersectionObserver(function(es) { es.forEach(function(e) { e.target.classList.toggle('nx-env-on', e.isIntersecting); }); });
   _io.observe(el);
 }
 function _unobserve(el) { try { if (_io && el) _io.unobserve(el); } catch (e) {} }
 
-// El pulpito (span tocable) que va donde las palomitas
-export function makePulpito(cls, onTap, dead) {
+// El envio (span tocable) que va donde las palomitas
+export function makeEnvio(cls, onTap, dead) {
   var b = document.createElement('span');
   b.className = cls;
   b.setAttribute('role', 'button');
   b.setAttribute('tabindex', '0');
-  b.setAttribute('aria-label', dead ? t('pulp_dead_aria', 'No se pudo enviar; toca para ver') : t('pulp_aria', 'Enviando; toca para ver'));
-  b.innerHTML = pulpitoSvg(dead);
+  b.setAttribute('aria-label', dead ? t('envio_dead_aria', 'No se pudo enviar; toca para ver') : t('envio_aria', 'Enviando; toca para ver'));
+  b.innerHTML = envioSvg(dead);
   b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
   b.addEventListener('click', function(e) { e.stopPropagation(); e.preventDefault(); onTap(); });
   _observe(b);
@@ -72,16 +72,16 @@ function _name(cid) {
   return t('the_contact', 'el contacto');
 }
 export function waitText(cid) {
-  return isGroupId(cid) ? t('pulp_wait_grp', 'Esperando a que los del grupo estén cerca o tengan internet; se intenta solo')
-    : t('pulp_wait', 'Esperando a que {name} esté cerca o tenga internet; se intenta solo').replace('{name}', _name(cid));
+  return isGroupId(cid) ? t('envio_wait_grp', 'Esperando a que los del grupo estén cerca o tengan internet; se intenta solo')
+    : t('envio_wait', 'Esperando a que {name} esté cerca o tenga internet; se intenta solo').replace('{name}', _name(cid));
 }
 
 // La línea que explica, bajo la burbuja (tocar otra vez la quita). retry = null: sin «Intentar ya» (grupos)
 export function toggleInfo(div, text, retry, cls) {
-  var old = div.querySelector(':scope > .nx-pulp-info');
+  var old = div.querySelector(':scope > .nx-env-info');
   if (old) { old.remove(); return; }
   var box = document.createElement('div');
-  box.className = 'nx-pulp-info' + (cls ? ' ' + cls : '');
+  box.className = 'nx-env-info' + (cls ? ' ' + cls : '');
   var sp = document.createElement('span'); sp.textContent = text; box.appendChild(sp);
   if (retry) box.appendChild(_nowBtn(function() { box.remove(); retry(); }));
   box.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
@@ -90,8 +90,8 @@ export function toggleInfo(div, text, retry, cls) {
 }
 function _nowBtn(fn) {
   var b = document.createElement('button');
-  b.className = 'nx-pulp-now';
-  b.textContent = t('pulp_now', 'Intentar ya');
+  b.className = 'nx-env-now';
+  b.textContent = t('envio_now', 'Intentar ya');
   b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
   b.onclick = function(e) { e.stopPropagation(); e.preventDefault(); fn(); };
   return b;
@@ -103,8 +103,8 @@ function _clearVisual(div) {
   if (div._nxVisT) { clearTimeout(div._nxVisT); div._nxVisT = null; }
   var had = div.classList.contains('nx-stuck');
   div._nxStuck = false;
-  div.classList.remove('nx-stuck', 'nx-pulp-dead');
-  Array.prototype.forEach.call(div.querySelectorAll('.nx-pulpito, :scope > .nx-pulp-info'), function(n) { _unobserve(n); n.remove(); });
+  div.classList.remove('nx-stuck', 'nx-env-dead');
+  Array.prototype.forEach.call(div.querySelectorAll('.nx-envio, :scope > .nx-env-info'), function(n) { _unobserve(n); n.remove(); });
   if (had) _layout();
 }
 
@@ -115,17 +115,17 @@ function _paintStuck(div, cid, msgId, why) {
   div._nxStuck = true;
   div._nxCid = cid;
   div.classList.add('nx-stuck');
-  div.classList.toggle('nx-pulp-dead', dead);
+  div.classList.toggle('nx-env-dead', dead);
   var meta = div.querySelector('.msg-meta');
-  var b = meta && meta.querySelector('.nx-pulpito');
-  if (b && b.classList.contains('nx-pulpito-dead') !== dead) {   // de girando a quieto con ✕ (o al revés): se rehace
+  var b = meta && meta.querySelector('.nx-envio');
+  if (b && b.classList.contains('nx-envio-dead') !== dead) {   // de girando a quieto con ✕ (o al revés): se rehace
     _unobserve(b); b.remove(); b = null;
-    var oi = div.querySelector(':scope > .nx-pulp-info'); if (oi) oi.remove();
+    var oi = div.querySelector(':scope > .nx-env-info'); if (oi) oi.remove();
   }
   if (meta && !b) {
     var retry = isGroupId(cid) ? null : function() { retryNow(cid, msgId); };
-    b = makePulpito('nx-pulpito' + (dead ? ' nx-pulpito-dead' : ''), function() {
-      if (dead) toggleInfo(div, why === 'file' ? t('pulp_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('pulp_fail_24h', 'No se pudo enviar en 24 horas'), retry, 'nx-pulp-fail');
+    b = makeEnvio('nx-envio' + (dead ? ' nx-envio-dead' : ''), function() {
+      if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas'), retry, 'nx-env-fail');
       else toggleInfo(div, waitText(cid), retry);
     }, dead);
     var st = meta.querySelector('.msg-status');
@@ -138,7 +138,7 @@ function _paintStuck(div, cid, msgId, why) {
 function _paintDead(div, cid, msgId, why) { _paintStuck(div, cid, msgId, why); }
 
 // Lo llama render.js al dibujar un mensaje propio y en cada cambio de su estado (lo que antes armaba «Reintentar»)
-export function armPulpito(div, cid, msgId, status) {
+export function armEnvio(div, cid, msgId, status) {
   if (!div || !cid || !msgId) return;
   if (div.classList.contains('nx-rej')) { _clearVisual(div); _stop(msgId); return; }   // «No se entregó» (grupo de administradores): no saldría
   if (OK[status]) { _clearVisual(div); _stop(msgId); return; }
@@ -152,7 +152,7 @@ export function armPulpito(div, cid, msgId, status) {
       div._nxVisT = null;
       var now = _domStatus(div);
       if (now && !OK[now] && !div.classList.contains('nx-rej')) {
-        if (div._nxProgAt && Date.now() - div._nxProgAt < stuckMs()) armPulpito(div, cid, msgId, now);
+        if (div._nxProgAt && Date.now() - div._nxProgAt < stuckMs()) armEnvio(div, cid, msgId, now);
         else _stick(div, cid, msgId);
       }
     }, stuckMs());
@@ -160,14 +160,14 @@ export function armPulpito(div, cid, msgId, status) {
 }
 
 // Un archivo que avanza (porcentaje) no está atascado: se ve su porcentaje; si deja de avanzar ~30 s, vuelve el círculo
-export function pulpitoProgress(msgId) {
+export function envioProgress(msgId) {
   var div = _divOf(msgId);
   if (!div || !div.classList.contains('own')) return;
   div._nxProgAt = Date.now();
-  if (div._nxStuck && !div.classList.contains('nx-pulp-dead')) {
+  if (div._nxStuck && !div.classList.contains('nx-env-dead')) {
     _clearVisual(div);
     var cid = (_jobs.get(msgId) || {}).cid;
-    if (cid) armPulpito(div, cid, msgId, _domStatus(div) || 'sending');
+    if (cid) armEnvio(div, cid, msgId, _domStatus(div) || 'sending');
   }
 }
 
@@ -204,7 +204,7 @@ function _check(msgId, job, last) {
     if (m) job.gone = 0;
     if (m && m.attMissing === true && ++job.miss >= MISS_DEAD) { _die(msgId, job, 'file'); return; }
     if (last) { _die(msgId, job, '24h'); return; }
-    console.log('[PULPITO] ' + msgId + ': reintento automático ' + (job.step + 1)); // i18n-ok: registro
+    console.log('[ENVIO] ' + msgId + ': reintento automático ' + (job.step + 1)); // i18n-ok: registro
     _send(job.cid, msgId, false);
     job.step++;
     _next(msgId, job);
@@ -213,7 +213,7 @@ function _check(msgId, job, last) {
 function _die(msgId, job, why) {
   job.dead = why;
   if (job.timer) { clearTimeout(job.timer); job.timer = null; }
-  console.log('[PULPITO] ' + msgId + ': no salió (' + why + '); ✕ quieta («Intentar ya» al tocarlo)'); // i18n-ok: registro
+  console.log('[ENVIO] ' + msgId + ': no salió (' + why + '); ✕ quieta («Intentar ya» al tocarlo)'); // i18n-ok: registro
   var div = _divOf(msgId);
   if (div) _paintDead(div, job.cid, msgId, why);
 }
@@ -247,36 +247,36 @@ export function retryNow(cid, msgId) {
   if (div) { _clearVisual(div); div._nxProgAt = 0; }
   try { if (typeof window.NEXO_updateMessageStatus === 'function') window.NEXO_updateMessageStatus(msgId, 'sending'); } catch (e) {}
   _send(cid, msgId, true);
-  if (div) _stick(div, cid, msgId);   // sigue el pulpito (y la cuenta automática desde cero) hasta que salga
+  if (div) _stick(div, cid, msgId);   // sigue el envio (y la cuenta automática desde cero) hasta que salga
   else _start(cid, msgId);
 }
 
-// ---------- bloque de burbujas juntas (chat_layout.js): un solo pulpito al final ----------
-export function blockPulpito(el, rows) {
+// ---------- bloque de burbujas juntas (chat_layout.js): un solo envio al final ----------
+export function blockEnvio(el, rows) {
   var meta = el.querySelector('.msg-meta');
-  var b = meta ? meta.querySelector('.nx-blk-pulp') : null;
+  var b = meta ? meta.querySelector('.nx-blk-env') : null;
   var on = !!(meta && rows && rows.length);
   if (el.classList.contains('nx-blk-stuck') !== on) el.classList.toggle('nx-blk-stuck', on);
   if (!on) {
     if (b) { _unobserve(b); b.remove(); }
-    var inf = el.querySelector(':scope > .nx-pulp-info.nx-blk-info'); if (inf) inf.remove();
+    var inf = el.querySelector(':scope > .nx-env-info.nx-blk-info'); if (inf) inf.remove();
     return;
   }
   el._nxBlkRows = rows;
   // ✕ solo si TODAS las líneas atascadas ya no se pudieron; si alguna sigue intentándose, gira
-  var dead = rows.every(function(r) { return r.classList.contains('nx-pulp-dead'); });
-  if (b && b.classList.contains('nx-pulpito-dead') !== dead) { _unobserve(b); b.remove(); b = null; var oi = el.querySelector(':scope > .nx-pulp-info'); if (oi) oi.remove(); }
+  var dead = rows.every(function(r) { return r.classList.contains('nx-env-dead'); });
+  if (b && b.classList.contains('nx-envio-dead') !== dead) { _unobserve(b); b.remove(); b = null; var oi = el.querySelector(':scope > .nx-env-info'); if (oi) oi.remove(); }
   if (!b) {
-    b = makePulpito('nx-blk-pulp' + (dead ? ' nx-pulpito-dead' : ''), function() {
+    b = makeEnvio('nx-blk-env' + (dead ? ' nx-envio-dead' : ''), function() {
       var all = el._nxBlkRows || [];
       var rs = all.filter(function(r) { return typeof r._nxRetryNow === 'function'; });
       var r0 = all[0] || {}, cid = r0._nxCid || '';
-      var tx = !dead ? waitText(cid) : r0._nxWhy === 'file' ? t('pulp_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('pulp_fail_24h', 'No se pudo enviar en 24 horas');
-      toggleInfo(el, tx, rs.length ? function() { rs.forEach(function(r) { r._nxRetryNow(); }); } : null, dead ? 'nx-pulp-fail nx-blk-info' : 'nx-blk-info');
+      var tx = !dead ? waitText(cid) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas');
+      toggleInfo(el, tx, rs.length ? function() { rs.forEach(function(r) { r._nxRetryNow(); }); } : null, dead ? 'nx-env-fail nx-blk-info' : 'nx-blk-info');
     }, dead);
     var st = meta.querySelector('.nx-blk-status');
     if (st && st.nextSibling) meta.insertBefore(b, st.nextSibling); else meta.appendChild(b);
   }
 }
 
-if (typeof window !== 'undefined') window.__nexoPulpito = { jobs: _jobs, retryNow: retryNow }; // gancho de pruebas
+if (typeof window !== 'undefined') window.__nexoEnvio = { jobs: _jobs, retryNow: retryNow }; // gancho de pruebas

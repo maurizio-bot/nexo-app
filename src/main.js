@@ -88,7 +88,7 @@ import './styles/nexo_theme.css'; // ronda 2763: estilo NEXO en toda la app
 import './styles/estados.css'; // 3169: pantalla Estados (estados_screen.js)
 import './styles/links.css'; // 3161: enlaces y «Enviar a…» (aquí y no en links.js/share_in.js: las pruebas cargan esos módulos con Node, que no lee .css)
 import './styles/chat_tools.css'; // 3219: silenciar, destacados y fijados (chat_mute/chat_star/chat_pin/chat_menu)
-import './styles/pulpito.css'; // dueño 07-12: el pulpito de un mensaje que no sale (pulpito_envio.js)
+import './styles/envio_estado.css'; // dueño 07-12: el envio de un mensaje que no sale (envio_estado.js)
 import { NEXO_DIAG } from './core/nap.js';
 import { NexoApp, DEBUG } from './app/nexo_app.js';
 import { rem } from './ui/rem.js';
