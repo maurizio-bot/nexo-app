@@ -112,6 +112,16 @@ const _BLE_MESSAGE_METHODS_BASE = {
     return this._localSeqCounter;
   },
 
+  // A3 (auditoría de caminos, 07-12): el camino DIRECTO listo de ahora con ese contacto ('lan', 'net', 'ble:<dirección>') o 'sin'
+  // (sin camino directo: Jump, buzón o cola). d = el enlace ya resuelto (si no, se pregunta al resolvedor, que pregunta a elegir()).
+  _resendCamino(nexoId, d) {
+    if (d === undefined) { try { d = this._resolveDeviceIdForNexoId(nexoId); } catch (e) { d = null; } }
+    var st = d ? this._getDeviceState(d) : null;
+    if (!st || !(st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY)) return 'sin';
+    var k = String(d).toLowerCase();
+    return /^lan/.test(k) ? 'lan' : /^net/.test(k) ? 'net' : 'ble:' + k.replace(/[:-]/g, '');
+  },
+
   _resendPendingMessages(nexoId) {
     var self = this;
     if (!nexoId) return;
@@ -128,13 +138,18 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // 30, 60 y como mucho 2 min; cualquier confirmación de ese contacto (o un envío que sale bien) quita la espera.
     self._resendBackoff = self._resendBackoff || new Map();
     var bo = self._resendBackoff.get(nxKey);
-    if (bo && Date.now() < bo.until) {
+    // Auditoría de caminos (07-12, hallazgo A3; tests/sim/auditcaminos.js): la espera es del CAMINO que no confirmó (bo.cam). Si ahora hay
+    // otro camino directo LISTO (Wi-Fi local comprobado, otro enlace Bluetooth, internet), no se espera hasta 2 min: la vuelta sale ya y
+    // empieza por UNA prueba (bo.n ≥ 1, 3058), así que no hay ráfaga. Sin camino nuevo, la espera de siempre.
+    var camNuevo = bo && Date.now() < bo.until && bo.cam ? self._resendCamino(nexoId) : 'sin';
+    if (bo && Date.now() < bo.until && !(camNuevo !== 'sin' && camNuevo !== bo.cam)) {
       if (!bo.timer) {
         console.log('[BLEInterface] ' + nxKey + ': no confirma lo reenviado; próxima vuelta en ' + Math.round((bo.until - Date.now()) / 1000) + ' s');
         bo.timer = setTimeout(function() { bo.timer = null; self._resendPendingMessages(nexoId); }, bo.until - Date.now() + 50);
       }
       return;
     }
+    if (bo && Date.now() < bo.until) console.log('[BLEInterface] ' + nxKey + ': camino nuevo (' + camNuevo + ', antes ' + bo.cam + '): lo pendiente sale ya, sin esperar la pausa de ' + bo.cam); // i18n-ok: registro
     var cur = self._resendRun.get(nxKey);
     if (cur && Date.now() - cur.at < 30000) { cur.again = true; return; }
     if (self._callRadioHold(nxKey)) return; // 3058: en llamada, lo pendiente por Bluetooth espera a colgar
@@ -150,7 +165,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       if (run.ok > 0 || run.noAck === 0 || run.other > 0) self._resendBackoff.delete(nxKey);
       else {
         var b = self._resendBackoff.get(nxKey) || { n: 0, until: 0, timer: null };
-        b.n++; b.until = Date.now() + Math.min(120000, 15000 * Math.pow(2, b.n - 1));
+        b.n++; b.until = Date.now() + Math.min(120000, 15000 * Math.pow(2, b.n - 1)); b.cam = run.cam || 'sin';
         self._resendBackoff.set(nxKey, b);
         // 3020: síntoma para el diagnóstico automático (una vez por racha: al llegar a la 3.ª vuelta sin confirmar)
         if (b.n === 3) _safeDispatchEvent('nexo:diag:symptom', { kind: 'reenvio_sin_fin', info: nxKey + ' ' + run.noAck + ' sin confirmar, 3 vueltas' });
@@ -190,6 +205,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var deviceId = self._resolveDeviceIdForNexoId(nexoId);
     var st = deviceId ? self._getDeviceState(deviceId) : {};
     var direct = st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY;
+    run.cam = self._resendCamino(nexoId, deviceId); // A3: por qué camino sale esta vuelta (su espera, si no confirma, es de ese camino)
     var rh = direct ? null : (self.relay && self.relay.relayHop(nexoId));
     var blobOnly = false, bridgedNet = false;
     // #dueño 09-11 (diagnóstico S24 12:15, APK de 35 MB a la tablet conectada por Bluetooth): con enlace Bluetooth DIRECTO y
