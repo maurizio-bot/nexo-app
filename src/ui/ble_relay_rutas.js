@@ -1,0 +1,49 @@
+// Seguridad 07-12 (hueco 5, plan de ataque): rutas anunciadas que NO entregan (agujero negro). Se parte de ble_relay.js (tope de
+// líneas). Métodos de BleRelay (Object.assign al prototipo): se recuerdan unos pocos vecinos que ofrecieron camino a cada destino y,
+// si el de ahora no da custodia, se castiga un rato (15 s, 30 s…) y se usa otro o se busca camino. Nunca se cierra un camino.
+import { ROUTE_TTL_MS, _hopFailWaitMs } from './ble_relay_conf.js';
+
+var RT_ALT_PER_DEST = 6, RT_ALT_DESTS = 512;
+function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
+function _isNx(id) { return /^nx[0-9a-z]{8}$/.test(_nid(id)); }
+
+export var RUTAS_CASTIGO = {
+  // Cada vecino que ofreció camino hacia d (anuncio 'rt' o respuesta 'rp'): se guardan unos pocos por destino para tener alternativa
+  _rtOffer: function(d, via, hops, now) {
+    this._rtAlts = this._rtAlts || new Map();
+    var m = this._rtAlts.get(d);
+    if (!m) { m = new Map(); this._rtAlts.set(d, m); if (this._rtAlts.size > RT_ALT_DESTS) this._rtAlts.delete(this._rtAlts.keys().next().value); }
+    m.delete(via); m.set(via, { hops: hops, ts: now || Date.now() });
+    if (m.size > RT_ALT_PER_DEST) m.delete(m.keys().next().value);
+  },
+  _rtPenal: function(d, via) { var b = this._rtBad && this._rtBad.get(d + '|' + _nid(via)); return !!(b && Date.now() < b.until); },
+  // La mejor otra ruta ofrecida (menos saltos, fresca, sin castigo y con su vecino listo)
+  _rtAlt: function(d, badVia, usable, files) {
+    var self = this, m = self._rtAlts && self._rtAlts.get(d), best = null, now = Date.now();
+    if (!m) return null;
+    m.forEach(function(o, via) {
+      if (via === _nid(badVia) || now - o.ts > ROUTE_TTL_MS || self._rtPenal(d, via)) return;
+      if (files && self._stalledVia && (self._stalledVia.get(via) || 0) > now) return;
+      var dev = usable(self.neighbors.get(via), via);
+      if (dev && (!best || o.hops < best.hops)) best = { deviceId: dev, direct: false, via: via, hops: o.hops };
+    });
+    return best;
+  },
+  // Lo que salió por `via` hacia d no tuvo custodia: castigo creciente (como _hopFail: 15 s, 30 s… hasta el tope) y otra ruta / difusión
+  routeFailed: function(dst, via) {
+    var d = _nid(dst), v = _nid(via);
+    if (!_isNx(d) || !_isNx(v)) return;
+    this._rtBad = this._rtBad || new Map();
+    var k = d + '|' + v, b = this._rtBad.get(k) || { n: 0, until: 0, timer: null };
+    b.n++; b.until = Date.now() + _hopFailWaitMs(b.n);
+    this._rtBad.delete(k); this._rtBad.set(k, b);
+    if (this._rtBad.size > 300) { var o = this._rtBad.get(this._rtBad.keys().next().value); if (o) clearTimeout(o.timer); this._rtBad.delete(this._rtBad.keys().next().value); }
+    console.warn('[JUMP] La ruta hacia ' + d + ' por ' + v + ' no entregó (' + b.n + '): se prueba otra o se busca camino durante ' + Math.round((b.until - Date.now()) / 1000) + ' s');
+    var self = this;
+    // con otra ruta, lo pendiente sale ya por ella; sin ninguna, se busca camino (difusión). Al acabar el castigo, se vuelve a probar todo
+    if (self._rtAlt(d, v, function(dev) { return dev && self._isReady(dev) ? dev : null; }, false)) setTimeout(function() { self._onReachChanged([d]); }, 300);
+    else self.discover(d, true);
+    clearTimeout(b.timer); b.timer = setTimeout(function() { b.timer = null; self._onReachChanged([d]); }, b.until - Date.now() + 100);
+  },
+  routeOk: function(dst, via) { var k = _nid(dst) + '|' + _nid(via), b = this._rtBad && this._rtBad.get(k); if (b) { clearTimeout(b.timer); this._rtBad.delete(k); } }
+};

@@ -21,7 +21,7 @@ import kotlin.test.*
  *  - G5 (SEG-5, 07-12): un evento con la etiqueta de un grupo mío pero SIN la firma de la clave de la etiqueta (cualquiera que la vea en
  *    los relés lo publica; o una build anterior, que firmaba con una clave al azar) NO avisa con grupo ni nombre: aviso genérico (sin
  *    quién ni grupo), uno cada 2 min como mucho, y el evento queda para la app igual. Base: «Ana: mensaje nuevo» en el grupo → ROJA.
- *  - G6: grpSigned y Secp256k1.verify rechazan firma tocada, id tocado y pubkey distinta de la etiqueta.
+ *  - G6: NetBgGrp.signed y Secp256k1.verify rechazan firma tocada, id tocado y pubkey distinta de la etiqueta.
  * Base (sin gt): G1 sin aviso ni evento para la app → ROJA.
  */
 class NetBgGrpTest {
@@ -110,18 +110,18 @@ class NetBgGrpTest {
     @Test fun firmaDeLaEtiquetaSeComprueba() {
         val sk = NetBg.randomSk(); val p = Secp256k1.hex(Secp256k1.xOnly(sk))
         val ev = NetBg.event(sk, 1059, listOf(listOf("p", p)), "abc/+=")
-        assertTrue(NetBg.grpSigned(ev, p), "bien firmada")
-        assertFalse(NetBg.grpSigned(ev, "cd".repeat(32)), "pubkey distinta de la etiqueta")
+        assertTrue(NetBgGrp.signed(ev, p), "bien firmada")
+        assertFalse(NetBgGrp.signed(ev, "cd".repeat(32)), "pubkey distinta de la etiqueta")
         val other = NetBg.event(NetBg.randomSk(), 1059, listOf(listOf("p", p)), "abc")
-        assertFalse(NetBg.grpSigned(other, p), "firmada por otra clave (al azar)")
+        assertFalse(NetBgGrp.signed(other, p), "firmada por otra clave (al azar)")
         val badSig = JSONObject(ev.toString()); val sg = badSig.getString("sig")
         badSig.put("sig", sg.substring(0, 126) + (if (sg.endsWith("0")) "1" else "0"))
-        assertFalse(NetBg.grpSigned(badSig, p), "firma tocada")
+        assertFalse(NetBgGrp.signed(badSig, p), "firma tocada")
         val badId = JSONObject(ev.toString()).put("content", "abd")
-        assertFalse(NetBg.grpSigned(badId, p), "contenido tocado (id no cuadra)")
+        assertFalse(NetBgGrp.signed(badId, p), "contenido tocado (id no cuadra)")
         // pubkey = etiqueta con firma copiada de otro evento: no cuadra
         val forged = JSONObject(other.toString()).put("pubkey", p)
-        assertFalse(NetBg.grpSigned(forged, p), "pubkey puesta a mano")
+        assertFalse(NetBgGrp.signed(forged, p), "pubkey puesta a mano")
         val m = Secp256k1.sha256("x".toByteArray())
         assertTrue(Secp256k1.verify(Secp256k1.sign(m, sk), m, Secp256k1.xOnly(sk)))
         assertFalse(Secp256k1.verify(Secp256k1.sign(m, sk), Secp256k1.sha256("y".toByteArray()), Secp256k1.xOnly(sk)))

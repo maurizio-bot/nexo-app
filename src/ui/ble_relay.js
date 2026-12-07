@@ -40,9 +40,9 @@ import { passOk, passTry } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
+import { RUTAS_CASTIGO } from './ble_relay_rutas.js'; // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
-// Seguridad 07-12 (hueco 5): destinos que se aceptan de un anuncio de rutas, y alternativas que se recuerdan
-var RT_MAX_IDS = 128, RT_ALT_PER_DEST = 6, RT_ALT_DESTS = 512;
+var RT_MAX_IDS = 128; // seguridad 07-12 (hueco 5): destinos que se aceptan de un anuncio de rutas
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
@@ -188,9 +188,7 @@ export class BleRelay {
     if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== x) return;
     if (!self.neighbors.has(x)) self.neighbors = self._computeNeighbors();
     if (!self.neighbors.has(x)) return;
-    var r0 = (p.r && typeof p.r === 'object') ? p.r : {};
-    // Seguridad 07-12 (hueco 5): tope de destinos por anuncio (los más cercanos primero): un vecino no llena mis rutas con miles de IDs
-    var r = {};
+    var r0 = (p.r && typeof p.r === 'object') ? p.r : {}, r = {}; // seguridad 07-12: tope de destinos por anuncio (los más cercanos primero)
     Object.keys(r0).filter(function(k) { return _isNx(_nid(k)) && Number(r0[k]) >= 1; }).sort(function(a, b) { return Number(r0[a]) - Number(r0[b]); }).slice(0, RT_MAX_IDS).forEach(function(k) { r[k] = r0[k]; });
     // 3217: con quién tiene él enlace DIRECTO y clave (para «Unir»: si dos de mis llamadas se alcanzan entre ellas, malla; si no, puente)
     self.direct.set(x, { s: new Set((Array.isArray(p.d) ? p.d : []).slice(0, 64).map(_nid).filter(_isNx)), ts: now });
@@ -249,55 +247,13 @@ export class BleRelay {
     var rt = this.routes.get(d);
     if (!rt || Date.now() - rt.ts > ROUTE_TTL_MS) return null;
     if (rt.nearby) return null; // a la vista pero sin conectar: _connectNearby
-    // Seguridad 07-12 (hueco 5): una ruta que no entregó (sin custodia) queda castigada un rato: se prueba otra que se haya ofrecido y,
-    // si no hay, ninguna (quien envía busca camino con difusión). Pasado el castigo vuelve a valer: no se cierra ningún camino.
-    if (this._rtPenal(d, rt.via)) { var alt = this._rtAlt(d, rt.via, usable, files); return alt; }
+    if (this._rtPenal(d, rt.via)) return this._rtAlt(d, rt.via, usable, files); // seguridad 07-12: ruta castigada → otra ofrecida o difusión (ble_relay_rutas.js)
     // 3021: un puente que no confirmó ni un trozo de un archivo queda fuera para ARCHIVOS un rato (bridgeStalled)
     if (files && this._stalledVia && (this._stalledVia.get(_nid(rt.via)) || 0) > Date.now()) return null;
     var dev = usable(this.neighbors.get(rt.via), rt.via);
     if (!dev) return null;
     return { deviceId: dev, direct: false, via: rt.via, hops: rt.hops };
   }
-
-  // ---------- seguridad 07-12 (hueco 5): rutas anunciadas que no entregan (agujero negro) ----------
-  // Cada vecino que ofreció camino hacia d (anuncio 'rt' o respuesta 'rp'): se guardan unos pocos por destino para tener alternativa
-  _rtOffer(d, via, hops, now) {
-    this._rtAlts = this._rtAlts || new Map();
-    var m = this._rtAlts.get(d);
-    if (!m) { m = new Map(); this._rtAlts.set(d, m); if (this._rtAlts.size > RT_ALT_DESTS) this._rtAlts.delete(this._rtAlts.keys().next().value); }
-    m.delete(via); m.set(via, { hops: hops, ts: now || Date.now() });
-    if (m.size > RT_ALT_PER_DEST) m.delete(m.keys().next().value);
-  }
-  _rtPenal(d, via) { var b = this._rtBad && this._rtBad.get(d + '|' + _nid(via)); return !!(b && Date.now() < b.until); }
-  // La mejor otra ruta ofrecida (menos saltos, fresca, sin castigo y con su vecino listo)
-  _rtAlt(d, badVia, usable, files) {
-    var self = this, m = self._rtAlts && self._rtAlts.get(d), best = null, now = Date.now();
-    if (!m) return null;
-    m.forEach(function(o, via) {
-      if (via === _nid(badVia) || now - o.ts > ROUTE_TTL_MS || self._rtPenal(d, via)) return;
-      if (files && self._stalledVia && (self._stalledVia.get(via) || 0) > now) return;
-      var dev = usable(self.neighbors.get(via), via);
-      if (dev && (!best || o.hops < best.hops)) best = { deviceId: dev, direct: false, via: via, hops: o.hops };
-    });
-    return best;
-  }
-  // Lo que salió por `via` hacia d no tuvo custodia: castigo creciente (como _hopFail: 15 s, 30 s… hasta el tope) y otra ruta / difusión
-  routeFailed(dst, via) {
-    var d = _nid(dst), v = _nid(via);
-    if (!_isNx(d) || !_isNx(v)) return;
-    this._rtBad = this._rtBad || new Map();
-    var k = d + '|' + v, b = this._rtBad.get(k) || { n: 0, until: 0, timer: null };
-    b.n++; b.until = Date.now() + _hopFailWaitMs(b.n);
-    this._rtBad.delete(k); this._rtBad.set(k, b);
-    if (this._rtBad.size > 300) { var o = this._rtBad.get(this._rtBad.keys().next().value); if (o) clearTimeout(o.timer); this._rtBad.delete(this._rtBad.keys().next().value); }
-    console.warn('[JUMP] La ruta hacia ' + d + ' por ' + v + ' no entregó (' + b.n + '): se prueba otra o se busca camino durante ' + Math.round((b.until - Date.now()) / 1000) + ' s');
-    var self = this;
-    // con otra ruta, lo pendiente sale ya por ella; sin ninguna, se busca camino (difusión). Al acabar el castigo, se vuelve a probar todo
-    if (self._rtAlt(d, v, function(dev) { return dev && self._isReady(dev) ? dev : null; }, false)) setTimeout(function() { self._onReachChanged([d]); }, 300);
-    else self.discover(d, true);
-    clearTimeout(b.timer); b.timer = setTimeout(function() { b.timer = null; self._onReachChanged([d]); }, b.until - Date.now() + 100);
-  }
-  routeOk(dst, via) { var k = _nid(dst) + '|' + _nid(via), b = this._rtBad && this._rtBad.get(k); if (b) { clearTimeout(b.timer); this._rtBad.delete(k); } }
 
   // 3021: un ARCHIVO por este puente no avanzó ni un trozo (app del puente dormida, enlace rehecho a medias): no se le vuelven a
   // mandar archivos durante `ms` (los textos siguen con su custodia de siempre). Se olvida al expirar.
@@ -991,7 +947,7 @@ export class BleRelay {
     var self = this, now = Date.now();
     var id = String(p.id || ''), d = _nid(p.dst), via = _nid(p.from), hops = (Number(p.hops) || 0) + 1;
     if (!id || !_isNx(d) || !_isNx(via) || hops > MAX_HOPS) return;
-    if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== via) return; // seguridad 07-12: 'from' en claro: del enlace de ese vecino (como 'rt')
+    if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== via) return; // seguridad 07-12: «from» en claro: del enlace de ese vecino (como «rt»)
     self._touch(deviceId);
     self.capable.add(via);
     self.neighbors = self._computeNeighbors();
@@ -1039,4 +995,5 @@ export class BleRelay {
   _loadQueue() { loadQueue(this); }
 }
 
+Object.assign(BleRelay.prototype, RUTAS_CASTIGO);
 export function createRelay(ble) { return new BleRelay(ble); }

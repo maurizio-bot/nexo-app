@@ -39,4 +39,27 @@ object NetBgGrp {
 
     /** El id del aviso de un sobre de grupo (no hay id de mensaje: va cifrado dentro): el del evento, que no se repite. */
     fun noticeId(evId: String): String = "gs" + evId.take(24)
+
+    // SEG-5 (07-12, sesión de seguridad): la etiqueta va en claro en los relés y antes bastaba verla para publicar otro evento con ella y
+    // que este teléfono avisara «Ana: mensaje nuevo» en el grupo (aviso falso, con nombre de grupo y de persona, sin ser nada). Ahora el
+    // aviso con grupo y remitente solo sale si el evento lo firmó la clave de la etiqueta (signed: solo la calcula quien tiene la llave
+    // de remitente). Si no (sobre de una build anterior, que firmaba con una clave al azar, o uno falso): aviso GENÉRICO, sin grupo ni
+    // nombre («Nexbeat: mensaje nuevo»; como mucho uno cada GRP_GEN_MS), y el evento queda para la app igual, que lo abre y comprueba la
+    // firma de identidad de dentro (group_sobre.onSobre): un mensaje de verdad nunca se pierde ni se queda sin aviso.
+    // PORQUÉ no se abre aquí: abrirlo pide pasarle al nativo las llaves de remitente de todos mis grupos (hoy solo van las etiquetas
+    // públicas, NetBgGrp) y las claves de identidad de los miembros; la firma de la etiqueta ya dice que viene de quien tiene la llave.
+    // SEG-5 (07-12): ¿el sobre de grupo lo firmó quien tiene la llave de la etiqueta? Desde esta build quien manda firma el evento con
+    // la clave de la etiqueta del día (net_grp.publishGroup: pubkey = p). La etiqueta va en claro en los relés y cualquiera que la vea
+    // puede publicar otro evento con ella; firmarlo con esa clave solo puede quien tiene la llave de remitente (los miembros). Se
+    // comprueba el id (sha256 del evento serializado), que pubkey sea la etiqueta y la firma Schnorr (BIP-340).
+    fun signed(ev: JSONObject, p: String): Boolean = try {
+        val id = ev.getString("id"); val pub = ev.getString("pubkey"); val sig = ev.getString("sig")
+        val tags = ev.getJSONArray("tags")
+        val tl = (0 until tags.length()).map { i -> val t = tags.getJSONArray(i); (0 until t.length()).map { t.getString(it) } }
+        val tagsJson = tl.joinToString(",", "[", "]") { t -> t.joinToString(",", "[", "]") { NetBg.q(it) } }
+        val ser = "[0," + NetBg.q(pub) + "," + ev.getLong("created_at") + "," + ev.getInt("kind") + "," + tagsJson + "," + NetBg.q(ev.getString("content")) + "]"
+        HEX64.matches(id) && pub == p && HEX64.matches(pub) && Regex("^[0-9a-f]{128}$").matches(sig) &&
+            Secp256k1.hex(Secp256k1.sha256(ser.toByteArray(Charsets.UTF_8))) == id &&
+            Secp256k1.verify(Secp256k1.unhex(sig), Secp256k1.unhex(id), Secp256k1.unhex(pub))
+    } catch (e: Exception) { false }
 }

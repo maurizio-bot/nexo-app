@@ -86,7 +86,7 @@ object Secp256k1 {
     }
 
     // SEG-5 (07-12): comprobar una firma BIP-340 (64 bytes) del mensaje de 32 bytes con la clave pública x-only (32 bytes). Para que la
-    // escucha sin la app sepa si un sobre de grupo lo firmó quien tiene la llave de la etiqueta (NetBg.grpSigned).
+    // escucha sin la app sepa si un sobre de grupo lo firmó quien tiene la llave de la etiqueta (NetBgGrp.signed).
     fun verify(sig: ByteArray, msg: ByteArray, pub: ByteArray): Boolean = try {
         if (sig.size != 64 || msg.size != 32 || pub.size != 32) false else {
             val px = int(pub)
