@@ -647,4 +647,5 @@ export default {
   envio_fail_24h: "No se pudo enviar en 24 horas",
   envio_dead_aria: "No se pudo enviar; toca para ver",
   once_note: "Ver una vez: se borra al abrirla y bloquea las capturas, pero no evita que le tomen una foto con otro teléfono.",
+  chat_unreadable: "Aún no se pudo leer el historial de este chat. No se borró nada: se vuelve a intentar solo.",
 };

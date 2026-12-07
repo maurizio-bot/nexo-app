@@ -745,6 +745,10 @@
     {
      "fallo": "02-12 16:24–16:30 (dueño, diag.: su sincronía decía «me faltan 1 suyo» siete veces y el S23 nunca reenviaba): lo reenviado por la sincronía no se repetía en 6 h, y un texto «ya guardado en un relé» se saltaba por «en camino» mientras la entrega normal no lo republicaba. Ahora reintento a 1, 2, 4… 30 min, la marca del relé se olvida cuando el otro demuestra no tenerlo, y con el chat abierto se compara cada 15 s y al volver a primer plano con todos (ble_sync.js, chat_nav.js).",
      "prueba": "SINCRONÍA QUE SÍ REPARA"
+    },
+    {
+     "fallo": "07-12 (análisis A2): un chat que no se podía leer del teléfono se tomaba como vacío; lo nuevo se apuntaba encima y al escribir se borraba el historial. Ahora queda «no leído», lo nuevo va a pendientes y se mezcla al poder leer. chatilegible.js (roja antes: base fd2fafa)",
+     "prueba": "PÉRDIDA DE DATOS A2"
     }
    ],
    "debiles": [
@@ -1955,6 +1959,10 @@
     {
      "fallo": "3164: un «ver una vez» se podía REENVIAR desde el menú de la burbuja (propio o recibido, visto o no). once.js no_se_reenvia (contraprueba 3161)",
      "prueba": "foto de una vez"
+    },
+    {
+     "fallo": "07-12 (análisis A1): si la identidad E2E (o el estado del protocolo 2) no se podía leer al arrancar, se creaba otra y se guardaba encima. Ahora: en pausa + reintento + copia .bak; nunca se pisa. identidadpisada.js (roja antes: base fd2fafa)",
+     "prueba": "PÉRDIDA DE DATOS A1"
     }
    ],
    "debiles": [

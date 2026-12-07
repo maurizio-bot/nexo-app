@@ -646,4 +646,5 @@ export default {
   envio_fail_24h: "Không gửi được trong 24 giờ",
   envio_dead_aria: "Không gửi được; chạm để xem",
   once_note: "Xem một lần: bị xóa sau khi mở và chặn chụp màn hình, nhưng không ngăn được người khác chụp lại bằng điện thoại khác.",
+  chat_unreadable: "Chưa đọc được lịch sử của cuộc trò chuyện này. Không có gì bị xóa: sẽ tự động thử lại.",
 };

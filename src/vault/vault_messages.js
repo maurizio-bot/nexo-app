@@ -2,6 +2,7 @@ import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCac
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
 import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
+import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop } from './vault_msgs_pend.js';
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 // v2.3.0: los adjuntos grandes van en su propio archivo (nexo_att_<msgId>.b64) y el historial guarda
@@ -140,24 +141,40 @@ async function _loadIdx(plugin, cid) {
   var o = JSON.parse(r.content);
   return (o && Array.isArray(o.blocks)) ? o : null;
 }
-// Lee del disco índice, bloques y vivo. Devuelve { idx, blocks: [{ f, lv, n, msgs|null }], live: [] | null (no existe) }.
+// Lee del disco índice, bloques y vivo. Devuelve { idx, blocks: [{ f, lv, n, msgs|null }], live: [] | null (no existe), liveRaw }.
+// Lanza si el índice o el vivo no se pudieron LEER, o si el índice no es JSON (chat «no leído», vault_msgs_pend.js). A2 (07-12): un
+// bloque que no se lee o no es JSON queda «opaco» (se conserva tal cual); un vivo que no es JSON vuelve en liveRaw (ver _keepRawLive).
 async function _readDisk(plugin, cid) {
   var idx = await _loadIdx(plugin, cid);
   var list = idx ? idx.blocks.filter(function(b) { return b && typeof b.f === 'string'; }) : [];
   var reads = list.map(function(b) {
-    return _safeNativeCall(plugin, 'loadFromFile', { filename: b.f }).then(function(r) {
-      if (r && r.exists && r.content) return { f: b.f, lv: b.lv || 0, n: 0, msgs: _fixIds(_parseList(r.content)) };
-      console.warn('[VaultManager] falta el bloque ' + b.f + ' del historial de ' + cid);
-      return null;
-    }, function(e) {
-      console.warn('[VaultManager] no se pudo leer el bloque ' + b.f + ' de ' + cid + ': ' + ((e && e.message) || e) + ' (se conserva)');
+    var opaque = function(why) {
+      console.warn('[VaultManager] bloque ' + b.f + ' de ' + cid + ' ilegible: ' + why + ' (se conserva)');
       return { f: b.f, lv: b.lv || 0, n: b.n || 0, msgs: null };
-    });
+    };
+    return _safeNativeCall(plugin, 'loadFromFile', { filename: b.f }).then(function(r) {
+      if (!(r && r.exists && r.content)) { console.warn('[VaultManager] falta el bloque ' + b.f + ' del historial de ' + cid); return null; }
+      try { return { f: b.f, lv: b.lv || 0, n: 0, msgs: _fixIds(_parseList(r.content)) }; } catch (e) { return opaque('no es JSON'); }
+    }, function(e) { return opaque((e && e.message) || e); });
   });
   var main = await _safeNativeCall(plugin, 'loadFromFile', { filename: _msgFileName(cid) });
   var blocks = (await Promise.all(reads)).filter(Boolean);
-  var live = (main && main.exists && main.content) ? _fixIds(_parseList(main.content)) : (main && !main.exists ? null : []);
-  return { idx: idx, blocks: blocks, live: live };
+  var live = (main && !main.exists) ? null : [], liveRaw = null;
+  if (main && main.exists && main.content) { try { live = _fixIds(_parseList(main.content)); } catch (e) { liveRaw = String(main.content); } }
+  return { idx: idx, blocks: blocks, live: live, liveRaw: liveRaw };
+}
+// A2: el vivo no es JSON → su contenido se guarda TAL CUAL en un bloque nuevo «opaco» (en el índice, nunca se reescribe) ANTES de que
+// se vuelva a escribir el vivo; el chat sigue con sus bloques. Si no se puede guardar la copia, lanza (chat «no leído»).
+async function _keepRawLive(plugin, cid, d) {
+  var ctr = (d.idx && d.idx.ctr) || 0;
+  d.blocks.forEach(function(b) { var m = /\.b(\d+)\.json$/.exec(b.f); if (m && Number(m[1]) > ctr) ctr = Number(m[1]); });
+  var f = _blockFileName(cid, ++ctr);
+  // sin pisar un bloque que exista fuera del índice (escrito justo antes de un cierre a medias)
+  for (var k = 0; k < 20; k++) { var ex = await _safeNativeCall(plugin, 'loadFromFile', { filename: f }); if (!(ex && ex.exists) || ex.content === d.liveRaw) break; f = _blockFileName(cid, ++ctr); }
+  await _save(plugin, f, d.liveRaw);
+  console.warn('[VaultManager] el vivo de ' + cid + ' no es JSON: su contenido se conserva en ' + f);
+  d.blocks.push({ f: f, lv: 0, n: 0, msgs: null });
+  d.live = []; d.liveRaw = null; d.rawKept = f;
 }
 // Une lo leído (sin repetidos; gana el vivo, luego el bloque más nuevo) y arma el estado de segmentos
 function _mergeDisk(cid, d) {
@@ -183,6 +200,7 @@ export async function vaultLoadRecent(contactNexoId, limit) {
   var n = (typeof limit === 'number' && limit > 0) ? limit : TAIL_N;
   var cached = _msgCache.get(cid) || _unsaved.get(cid); // 3173: lo aún sin escribir es más nuevo que el disco
   if (cached !== undefined) return cached.slice(-n); // caché caliente: el completo ya está, usa su cola
+  if (pendIsBad(cid)) return pendList(cid).slice(-n); // A2: chat «no leído»: solo lo pendiente
   var plugin = _nativePlugin();
   if (!plugin) return null;
   try {
@@ -216,35 +234,63 @@ export async function vaultLoadMessages(contactNexoId) {
   // 3173: la caché soltó este chat con un cambio aún sin escribir: ese es el bueno (el disco está atrasado)
   var un = _unsaved.get(cid);
   if (un) { _msgCache.set(cid, un); return un.slice(); }
-  if (_msgLoading.has(cid)) return (await _msgLoading.get(cid)).slice();
+  // A2: chat «no leído» (vault_msgs_pend.js): lo pendiente, marcado; el disco se relee como mucho una vez por segundo (y solo)
+  if (pendIsBad(cid) && !pendDue(cid)) return pendFlag(pendList(cid).slice());
+  var l = await _loadOnce(cid), out = l.slice();
+  return l._nxPend ? pendFlag(out) : out;
+}
+function _loadOnce(cid) {
+  if (_msgLoading.has(cid)) return _msgLoading.get(cid);
   var loading = _loadMessagesFromDisk(cid);
   _msgLoading.set(cid, loading);
-  try { return (await loading).slice(); } finally { _msgLoading.delete(cid); }
+  var done = function() { if (_msgLoading.get(cid) === loading) _msgLoading.delete(cid); };
+  loading.then(done, done);
+  return loading;
 }
+// Reintento de un chat «no leído», en la fila del chat (nada lo cambia mientras se mezcla lo pendiente)
+function _retryLoad(cid) { _withMsgLock(cid, function() { return pendIsBad(cid) ? _loadOnce(cid) : null; }).catch(function() {}); }
+// cid → número de guardado de pendientes ya mezclado: al escribir bien el chat, se borra su archivo de pendientes
+var _pendMerged = new Map();
 
 async function _loadMessagesFromDisk(cid) {
   var plugin = _nativePlugin();
   if (!plugin) return [];
-  try {
-    var d = await _readDisk(plugin, cid);
-    // Si mientras se leía alguien guardó (caché ya puesta), lo guardado es más nuevo que lo leído
-    if (_msgCache.get(cid) !== undefined) return _msgCache.get(cid).slice();
-    if (_unsaved.has(cid)) { _msgCache.set(cid, _unsaved.get(cid)); return _unsaved.get(cid).slice(); } // 3173: ídem, sin escribir aún
-    var md = _mergeDisk(cid, d), msgs = md.msgs;
-    _segs.set(cid, md.S);
-    if (d.live === null && !d.blocks.length) { _msgCache.set(cid, []); return []; }
-    // Migración: historiales antiguos con fotos dentro del JSON
-    var migrated = false;
-    msgs.forEach(function(m) { if (_externalizeAttachment(m, null)) migrated = true; });
-    if (migrated) md.S.forceAll = true;
-    _sortMsgs(msgs);
-    _msgCache.set(cid, msgs.slice());
-    // historial del formato viejo (todo en un archivo) o recién migrado: se pasa a vivo + bloques ya (una vez)
-    if (migrated || md.S.legacy) _persistMessages(cid, msgs);
-    return msgs;
-  } catch (e) { console.warn('[VaultManager] no se pudo leer el historial de ' + cid + ': ' + ((e && e.message) || e)); }
-  return [];
+  var d = null, pf = null, err = null;
+  try { d = await _readDisk(plugin, cid); if (d.liveRaw !== null) await _keepRawLive(plugin, cid, d); } catch (e) { err = e; }
+  try { pf = await pendRead(plugin, cid); } catch (e) { err = err || e; }
+  if (err) {
+    // A2: ANTES devolvía [] (chat vacío) y lo nuevo se apuntaba encima → al escribir se borraban sus bloques. Ahora «no leído».
+    pendMarkBad(cid, String((err && err.message) || err), pf, _retryLoad);
+    return pendFlag(pendList(cid).slice());
+  }
+  var wasBad = pendIsBad(cid), seq = pendSeq(cid);
+  var pl = pendUnion(pf, pendList(cid), true); // lo pendiente (archivo + memoria; gana lo de memoria, más nuevo)
+  pendRecovered(cid);
+  if (pl.length) _pendMerged.set(cid, seq);
+  if (wasBad) setTimeout(function() { try { window.dispatchEvent(new CustomEvent('nexo:vault:messagesLoaded', { detail: { contactId: cid } })); } catch (e) {} }, 0);
+  // Si mientras se leía alguien guardó (caché ya puesta), lo guardado es más nuevo que lo leído
+  var early = _msgCache.get(cid) !== undefined ? _msgCache.get(cid) : _unsaved.get(cid); // 3173: ídem, sin escribir aún
+  if (early !== undefined) {
+    if (pl.length) { early = _sortMsgs(pendUnion(early, pl, false)); _persistMessages(cid, early, true); } else _msgCache.set(cid, early);
+    return early.slice();
+  }
+  var md = _mergeDisk(cid, d), msgs = md.msgs;
+  if (d.rawKept) md.S.idxDirty = true; // el bloque con la copia del vivo entra en el índice
+  _segs.set(cid, md.S);
+  // En un id repetido gana el disco: lo pendiente solo puede ser una copia que volvió a llegar mientras no se leía
+  if (pl.length) msgs = pendUnion(msgs, pl, false);
+  if (d.live === null && !d.blocks.length && !pl.length) { _msgCache.set(cid, []); return []; }
+  // Migración: historiales antiguos con fotos dentro del JSON
+  var migrated = false;
+  msgs.forEach(function(m) { if (_externalizeAttachment(m, null)) migrated = true; });
+  if (migrated) md.S.forceAll = true;
+  _sortMsgs(msgs);
+  _msgCache.set(cid, msgs.slice());
+  // historial del formato viejo (todo en un archivo) o recién migrado: se pasa a vivo + bloques ya (una vez); también lo pendiente
+  if (migrated || md.S.legacy || d.rawKept || pl.length) _persistMessages(cid, msgs, pl.length > 0);
+  return msgs;
 }
+export function vaultChatUnreadable(contactNexoId) { return pendIsBad(_normId(contactNexoId)); }
 
 // v2.3.4: la caché se actualiza al momento y el archivo se escribe agrupado (300 ms tras el último
 // cambio de ese contacto). Antes cada mensaje y cada cambio de estado (enviado/entregado/leído)
@@ -261,6 +307,14 @@ var _msgRetry = new Map();
  // R2 (auditoría 03-11): cid -> {timer,tries} para reintentar una escritura de mensajes que FALLÓ (sin tragarse el error)
 function _persistMessages(contactNexoId, messages, immediate) {
   var cid = _normId(contactNexoId);
+  // A2: una lista sacada de un chat «no leído» va a sus pendientes, nunca sobre sus archivos; si entretanto ya se leyó, se UNE a lo
+  // leído (no lo sustituye: le faltaría todo el historial)
+  if (messages._nxPend) {
+    var cur = pendIsBad(cid) ? null : (_msgCache.get(cid) || _unsaved.get(cid));
+    var plugin = _nativePlugin();
+    if (!cur) { if (plugin) pendSave(plugin, cid, messages.slice()); return; }
+    messages = _sortMsgs(pendUnion(cur, messages, true));
+  }
   var list = messages.slice(); // PLAN_CAPACIDAD §1: sin recorte (antes slice(-2000) borraba lo viejo)
   _msgCache.set(cid, list);
   _unsaved.set(cid, list); // 3173
@@ -291,7 +345,16 @@ async function _doWriteMessages(cid) {
   if (!plugin || !msgs) return true;
   try {
     var S = _segs.get(cid);
-    if (!S) { S = _mergeDisk(cid, await _readDisk(plugin, cid)).S; S.forceAll = true; _segs.set(cid, S); }
+    if (!S) {
+      // A2: la lista en memoria NO salió de leer el disco: se UNE con lo que hay en él (antes se repartía solo lo de memoria y los
+      // bloques que no tenían nada de ella se BORRABAN)
+      var d0 = await _readDisk(plugin, cid);
+      if (d0.liveRaw !== null) await _keepRawLive(plugin, cid, d0);
+      var md0 = _mergeDisk(cid, d0), had = new Set(msgs.map(function(m) { return m.msgId; }));
+      var extra = md0.msgs.filter(function(m) { return !had.has(m.msgId); });
+      if (extra.length) { var wasUn = _unsaved.get(cid) === msgs; msgs = _sortMsgs(msgs.concat(extra)); _msgCache.set(cid, msgs); if (wasUn) _unsaved.set(cid, msgs); }
+      S = md0.S; S.forceAll = true; S.idxDirty = true; _segs.set(cid, S);
+    }
     // 1) repartir lo que hay en memoria: cada mensaje a su bloque (o al vivo si es nuevo)
     var groups = new Map(), live = [];
     S.blocks.forEach(function(b) { groups.set(b, []); });
@@ -332,6 +395,7 @@ async function _doWriteMessages(cid) {
     drop.forEach(function(x) { _safeNativeCall(plugin, 'deleteFile', { filename: x.f }).catch(function() {}); });
     if (S.legacy) { S.legacy = false; _safeNativeCall(plugin, 'deleteFile', { filename: _tailFileName(cid) }).catch(function() {}); }
     if (_unsaved.get(cid) === msgs) _unsaved.delete(cid); // 3173: ya está en el disco (si cambió entretanto, queda lo nuevo)
+    if (_pendMerged.has(cid)) { pendDrop(plugin, cid, _pendMerged.get(cid)); _pendMerged.delete(cid); } // A2: lo pendiente ya está aquí
     var rt = _msgRetry.get(cid); if (rt) { clearTimeout(rt.timer); _msgRetry.delete(cid); } // guardó bien: olvida el reintento
     return true;
   } catch (e) {
@@ -365,6 +429,14 @@ async function _saveMessagesNow(cid, messages) {
   var plugin = _nativePlugin();
   if (!plugin) return false;
   if (!_segs.has(cid)) await vaultLoadMessages(cid); // para saber qué bloques tiene ya en el disco
+  // A2: un chat que no se pudo leer en esta sesión: la lista de quien llama (Fénix, unir contactos) pudo salir de esa carga fallida →
+  // se UNE a lo que hay (no se quita nada; vaciarlo no borra). Si sigue sin leerse, va a sus pendientes.
+  if (pendWasBad(cid)) {
+    var cur = pendIsBad(cid) ? null : (_msgCache.get(cid) || _unsaved.get(cid));
+    if (!cur && !pendIsBad(cid)) { cur = await vaultLoadMessages(cid); if (cur._nxPend) cur = null; }
+    if (!cur) { await pendSave(plugin, cid, pendUnion(pendList(cid), messages, true)); return true; }
+    messages = _sortMsgs(pendUnion(cur, messages, true));
+  }
   var list = messages.slice();
   _msgCache.set(cid, list);
   _unsaved.set(cid, list); // 3173: un guardado agrupado pendiente no escribe una lista anterior encima de esta
@@ -825,14 +897,28 @@ export async function vaultGetPendingMessages(contactNexoId) {
 //     los dos lados; si no, el otro lo vería faltar y lo volvería a mandar. Solo ids de mensajes de chat (msg…<13 cifras>), 1000 por chat.
 // (2) lo que la sincronía pidió entra con la hora de quien lo escribió (ble_sync.syncPlaceIncoming): en su lugar, no al final.
 var TOMB_FILE = 'nexo_sync_tombs.json', TOMB_MAX = 1000, SYNC_ID_RE = /^(?:msg_?|gm)(\d{13})/; // S3 (07-12): también los de grupo (gm…)
-var _tombs = null, _tombsP = null;
+// A2 (07-12, mismo patrón): ANTES, si el archivo de marcas no se podía LEER se empezaba de cero ({}) y la siguiente marca lo guardaba
+// encima (las anteriores se perdían y la sincronía devolvía lo borrado). Ahora: lectura que falla = null; lo marcado entretanto queda
+// aparte (_tombsTmp) y se une al poder leerlo. Un archivo que no es JSON sí se rehace (está perdido).
+var _tombs = null, _tombsP = null, _tombsTmp = {};
+function _tombPut(t, cid, id) {
+  var l = t[cid] || (t[cid] = []);
+  if (l.indexOf(id) >= 0) return false;
+  l.push(id); if (l.length > TOMB_MAX) l.splice(0, l.length - TOMB_MAX);
+  return true;
+}
 function _tombsLoad() {
   if (_tombs) return Promise.resolve(_tombs);
   if (!_tombsP) {
-    _tombsP = vaultLoadFile(TOMB_FILE).then(function(txt) {
-      var o = {}; try { o = txt ? JSON.parse(txt) : {}; } catch (e) { o = {}; }
-      _tombs = (o && typeof o === 'object') ? o : {}; return _tombs;
-    }, function() { _tombs = {}; return _tombs; });
+    var plugin = _nativePlugin();
+    _tombsP = (plugin ? _safeNativeCall(plugin, 'loadFromFile', { filename: TOMB_FILE }) : Promise.resolve(null)).then(function(r) {
+      var o = {}; try { o = (r && r.exists && r.content) ? JSON.parse(r.content) : {}; } catch (e) { o = {}; }
+      _tombs = (o && typeof o === 'object') ? o : {};
+      var tmp = _tombsTmp, n = 0; _tombsTmp = {};
+      Object.keys(tmp).forEach(function(cid) { tmp[cid].forEach(function(id) { if (_tombPut(_tombs, cid, id)) n++; }); });
+      if (n) vaultSaveFile(TOMB_FILE, JSON.stringify(_tombs));
+      return _tombs;
+    }, function(e) { _tombsP = null; console.warn('[VaultManager] marcas de sincronía sin leer (' + ((e && e.message) || e) + '): no se pisan'); return null; });
   }
   return _tombsP;
 }
@@ -842,12 +928,13 @@ function _tombAdd(cid, id, m) {
   // los dos que sincronizan (group_sync.groupItems); sin autor no se sabría en qué comparación cuenta.
   if (/^gr/.test(cid)) id = id + '|' + ((m && m._own) ? '~' : String((m && m.senderNexoId) || '').toLowerCase().trim());
   _tombsLoad().then(function(t) {
-    var l = t[cid] || (t[cid] = []);
-    if (l.indexOf(id) >= 0) return;
-    l.push(id); if (l.length > TOMB_MAX) l.splice(0, l.length - TOMB_MAX);
-    vaultSaveFile(TOMB_FILE, JSON.stringify(t));
+    if (!t) { _tombPut(_tombsTmp, cid, id); setTimeout(function() { _tombsLoad(); }, 1000); return; } // (solo en memoria hasta poder leerlo)
+    if (_tombPut(t, cid, id)) vaultSaveFile(TOMB_FILE, JSON.stringify(t));
   });
 }
-export function vaultSyncTombs(contactNexoId) { var cid = _normId(contactNexoId); return _tombsLoad().then(function(t) { return (t[cid] || []).slice(); }); }
+export function vaultSyncTombs(contactNexoId) {
+  var cid = _normId(contactNexoId);
+  return _tombsLoad().then(function(t) { return ((t && t[cid]) || []).concat(_tombsTmp[cid] || []); });
+}
 // Para las otras piezas de vault_manager.js
 export { _flushPendingWrites, _pendingAttachments };

@@ -646,4 +646,5 @@ export default {
   envio_fail_24h: "Couldn't send in 24 hours",
   envio_dead_aria: "Couldn't send; tap to see",
   once_note: "View once: it's deleted after opening and blocks screenshots, but it can't stop someone photographing it with another phone.",
+  chat_unreadable: "This chat's history couldn't be read yet. Nothing was deleted: it will retry on its own.",
 };

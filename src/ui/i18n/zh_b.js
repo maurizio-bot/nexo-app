@@ -646,4 +646,5 @@ export default {
   envio_fail_24h: "24 小时内未能发送",
   envio_dead_aria: "发送失败；点按查看",
   once_note: "仅看一次：打开后即删除并禁止截图，但无法阻止别人用另一部手机拍下来。",
+  chat_unreadable: "暂时无法读取此聊天的记录。没有删除任何内容：将自动重试。",
 };

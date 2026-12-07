@@ -646,4 +646,5 @@ export default {
   envio_fail_24h: "Hindi naipadala sa loob ng 24 oras",
   envio_dead_aria: "Hindi naipadala; i-tap para makita",
   once_note: "Isang beses lang makikita: nabubura pagkabukas at hinaharangan ang screenshot, pero hindi nito mapipigilan ang pagkuha ng litrato gamit ang ibang telepono.",
+  chat_unreadable: "Hindi pa mabasa ang history ng chat na ito. Walang nabura: kusa itong susubukang muli.",
 };

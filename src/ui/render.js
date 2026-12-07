@@ -23,7 +23,8 @@ import { _setHdBadge } from './video_send.js';
 import { isGroupId } from './groups.js';
 import { personAvatar } from './person_avatar.js';
 import { _renderOnceBubble } from './once_bubble.js';   // #94 «ver una vez» (foto y, desde la 3163, vídeo)
-import { vaultAppendMessage, vaultHydrateAttachments, vaultLoadFile, vaultLoadMessages, vaultLoadRecent, vaultUpdateMessageStatus } from '../vault/vault_manager.js';
+import { vaultAppendMessage, vaultChatUnreadable, vaultHydrateAttachments, vaultLoadFile, vaultLoadMessages, vaultLoadRecent, vaultUpdateMessageStatus } from '../vault/vault_manager.js';
+import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
@@ -220,6 +221,8 @@ async function _loadFullHistory(contactId, alreadyPainted) {
   try {
     var all = await vaultLoadMessages(contactId);
     if (_normId(_getCurrentContactId()) !== _normId(contactId)) return;
+    // A2 (07-12): historial que aún no se pudo leer del teléfono: se dice (no es un chat vacío); al poder leerlo se repinta solo
+    if (vaultChatUnreadable(contactId)) _showInfoToast(t('chat_unreadable', 'Aún no se pudo leer el historial de este chat. No se borró nada: se vuelve a intentar solo.'), 5000);
     _olderMessages = all.slice(0, Math.max(0, all.length - HISTORY_PAGE));
     _olderContactId = contactId;
     var ok = await _paintHydrated(contactId, all.slice(-HISTORY_PAGE)); // deduplicado si ya se pintó la cola

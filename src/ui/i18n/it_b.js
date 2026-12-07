@@ -646,4 +646,5 @@ export default {
   envio_fail_24h: "Impossibile inviare in 24 ore",
   envio_dead_aria: "Invio non riuscito; tocca per vedere",
   once_note: "Visualizza una volta: si cancella dopo l'apertura e blocca gli screenshot, ma non impedisce che venga fotografata con un altro telefono.",
+  chat_unreadable: "Non è ancora stato possibile leggere la cronologia di questa chat. Non è stato cancellato nulla: si riprova da solo.",
 };

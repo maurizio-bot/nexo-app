@@ -646,4 +646,5 @@ export default {
   envio_fail_24h: "Senden in 24 Stunden nicht möglich",
   envio_dead_aria: "Senden fehlgeschlagen; tippen zum Ansehen",
   once_note: "Einmal ansehen: wird nach dem Öffnen gelöscht und blockiert Screenshots, kann aber nicht verhindern, dass jemand es mit einem anderen Handy abfotografiert.",
+  chat_unreadable: "Der Verlauf dieses Chats konnte noch nicht gelesen werden. Nichts wurde gelöscht: Es wird automatisch erneut versucht.",
 };
