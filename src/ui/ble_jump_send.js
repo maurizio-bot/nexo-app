@@ -104,10 +104,13 @@ export const BLE_JUMP_METHODS = {
     self._relayedOutMap();
     if (!self._roLoaded) { self._roLoadP.then(function() { self._resendRelayedDirect(nexoId, deviceId); }); return; }
     if (!self._relayedOut.size) return;
-    var ids = [], gone = false;
+    // 07-12 (btcerca K4, CI a306796): los 3 s son para no REPETIR un reenvío directo (varios «listo» seguidos), no para el envío por el
+    // puente: antes se medían desde ese envío y lo que acababa de salir por el puente cuando el enlace directo quedaba listo (0,2 s
+    // después) se saltaba y nadie lo volvía a mirar: si el puente no lo entregaba, el contacto no lo recibía
+    var ids = [], gone = false, now = Date.now();
     self._relayedOut.forEach(function(v, id) {
-      if (Date.now() - v.ts > RO_TTL_MS) { self._relayedOut.delete(id); gone = true; }
-      else if (v.nx === nx && Date.now() - v.ts > 3000) ids.push(id);
+      if (now - v.ts > RO_TTL_MS) { self._relayedOut.delete(id); gone = true; }
+      else if (v.nx === nx && !(v.d && now - v.d < 3000)) ids.push(id);
     });
     if (gone) self._relayedOutSave();
     if (!ids.length) return;
@@ -118,22 +121,27 @@ export const BLE_JUMP_METHODS = {
     // camino directo es Bluetooth y no hay Wi-Fi/internet con el contacto, un archivo que no cabe por Bluetooth no se lee del disco
     var btDev = !!(deviceId && !/^(lan|net)/i.test(String(deviceId)));
     var better = !!((self.net && typeof self.net.canReach === 'function' && self.net.canReach(nx)) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)));
+    var wait = false;
     _vaultLoadMessages(nx).then(function(msgs) {
       return _hydrateAttachments((msgs || []).filter(function(m) {
         var id = m.msgId || m.messageId || m.id;
         if (ids.indexOf(id) < 0) return false;
         if (m.status === 'delivered' || m.status === 'read') { self._relayedOutDone(id); return false; }
         if (btDev && !better && _tooBigForBt(m)) { console.log('[JUMP] ' + id + ' no cabe por Bluetooth: espera Wi-Fi/internet (sin leer del disco)'); return false; }
-        return !self._isMsgInFlight(id);
+        if (self._isMsgInFlight(id)) { wait = true; return false; }
+        return true;
       }));
     }).then(function(list) {
+      // 07-12: lo que aún iba por el puente cuando volvió el enlace directo se mira otra vez en 4 s (como mucho 8 veces seguidas)
+      var rk = self._roRetry || (self._roRetry = {});
+      if (wait && (rk[nx] || 0) < 8) { rk[nx] = (rk[nx] || 0) + 1; setTimeout(function() { self._resendRelayedDirect(nexoId, deviceId); }, 4000); } else if (!wait) delete rk[nx];
       (list || []).forEach(function(m) {
         var id = m.msgId || m.messageId || m.id;
         // Ronda 2767: un adjunto sin sus datos (no se pudo leer) no sale como el texto "[adjunto]"
         if (m.attachmentType && !m.attachmentPayload) return;
-        // 07-12: sigue apuntado hasta el ✓✓ (si la app se cierra a medio reenvío, al volver se rescata otra vez); la marca de hora
-        // nueva evita repetirlo en los próximos 3 s (varios «listo» seguidos del mismo enlace)
-        var ro = self._relayedOut.get(id); if (ro) { ro.ts = Date.now(); self._relayedOutSave(); }
+        // 07-12: sigue apuntado hasta el ✓✓ (si la app se cierra a medio reenvío, al volver se rescata otra vez); la marca del reenvío
+        // (d, solo en memoria) evita repetirlo en los próximos 3 s (varios «listo» seguidos del mismo enlace)
+        var ro = self._relayedOut.get(id); if (ro) { ro.d = Date.now(); }
         console.log('[JUMP] ' + id + ' salió por un puente sin ✓✓: se reenvía directo a ' + nx);
         // Como al enviarlo: fotos, vídeos y archivos como archivo; nota de voz, ubicación… como texto con el adjunto
         // dentro (antes la nota de voz salía como archivo); y a quién va (ronda 2766)
