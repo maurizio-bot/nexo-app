@@ -87,12 +87,17 @@ export function diagNotePeerBuild(nx, bd) {
   nx = _normId(nx); bd = String(bd == null ? '' : bd);
   if (!/^nx[0-9a-z]{8}$/.test(nx) || !/^(\d{1,6}|dev)$/.test(bd)) return;
   if (_peerBuild[nx] === bd) return;
+  // 07-12 (diag. automático 3239 08:03, Vivo «ble→net→lan»): el otro cambió de build = se actualizó (su app se cerró y volvió)
+  if (_peerBuild[nx]) _peerBuildAt[nx] = Date.now();
   _peerBuild[nx] = bd;
   try { localStorage.setItem(PB_KEY, JSON.stringify(_peerBuild)); } catch (e) {}
 }
 
 // 01-12: la build que dijo un contacto (autodiag: un contacto con build más vieja no dispara diagnóstico)
 export function diagPeerBuild(nx) { return _peerBuild[_normId(nx)] || ''; }
+// 07-12: cuándo se le vio cambiar de build en esta sesión (0 = no se vio)
+var _peerBuildAt = {};
+export function diagPeerBuildChangedAt(nx) { return _peerBuildAt[_normId(nx)] || 0; }
 
 // Por dónde sale un mensaje ahora: el enlace de su envío en curso (Bluetooth/Wi-Fi/internet) o «?»
 function _viaKind(dev) {

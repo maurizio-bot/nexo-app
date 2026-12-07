@@ -264,10 +264,16 @@ function fin(r, ok) {
     // 30-11 (verificación del paso 3): el corte que se mide es el de la prueba de vida. Antes de él, si el NEXO ID menor es A, B llama y A
     // corta esos enlaces nuevos por «repetido» (su enlace viejo aún consta listo): contaban como «el corte» y el reenlace salía a 21 s
     // medido desde ahí. PENDIENTE de la máquina (anotado en el TRASPASO): al llegar un repetido, preguntar YA por el enlace viejo.
-    const vida = () => cuts(nA, t0).filter((c) => c.why === 'medio_muerto' || c.why === 'sin_respuesta');
+    // 07-12 (CI 3240 ✗✗, aquí 1 de cada 2): desde «NEXO ID derivado de la clave pública» los ID salen al azar (antes, por orden de
+    // creación: A siempre menor). Con A > B, el desempate de repetidos («se queda el que abrió el de NEXO ID menor», LinkDial.kt) se
+    // queda con la llamada NUEVA de B, ya probada con la firma de pareja, y A suelta YA el enlace viejo a medias (corte «repetido» de
+    // esa dirección, ~0,6 s): es justo lo PENDIENTE de arriba y mejor que esperar la prueba de vida. Las dos salidas valen; lo que se
+    // exige es que el enlace a medias se vaya (≤ 30 s), A vuelva a estar listo y el texto llegue.
+    const vida = () => cuts(nA, t0).filter((c) => c.why === 'medio_muerto' || c.why === 'sin_respuesta' || (c.why === 'repetido' && norm(c.mac) === macB));
     r.a_corte_s = await waitFor(() => vida().length > 0, 45000, 100);
-    r.a_repetidos_antes = cuts(nA, t0).filter((c) => c.why === 'repetido').length;
-    r.a_quien_corta = vida().length ? 'A, por su prueba de vida (' + vida()[0].why + ')' : '?';
+    r.a_repetidos_antes = cuts(nA, t0).filter((c) => c.why === 'repetido' && norm(c.mac) !== macB).length;
+    r.a_ids = (idA < idB ? 'A<B' : 'A>B');
+    r.a_quien_corta = vida().length ? (vida()[0].why === 'repetido' ? 'A, suelta el viejo a medias: se queda la llamada nueva de B (repetido)' : 'A, por su prueba de vida (' + vida()[0].why + ')') : '?';
     let tC = Date.now();
     r.a_listo_de_nuevo_s = await waitFor(() => listo(A, idB) && listo(B, idA) && A.ev.con > con0, 40000, 100);
     await openChatWith(A, 'B'); sendText(A, 'tras el enlace a medias');
@@ -294,7 +300,7 @@ function fin(r, ok) {
     r.b_listo_de_nuevo_s = await waitFor(() => listo(A, idB) && listo(B, idA) && w.P.ev.con > con0, 40000, 100);
     r.b_texto_llega_s = await waitFor(() => hasMsg(w.Q, w.idP, 'por el enlace a medias'), 60000);
     r.escrituras_al_vacio = w.n.stats.staleWrites || 0;
-    return fin(r, r.a_corte_s !== null && r.a_corte_s <= 30 && /prueba de vida/.test(r.a_quien_corta) && r.a_listo_de_nuevo_s !== null && r.a_listo_de_nuevo_s <= 10 && r.a_texto_llega_s !== null &&
+    return fin(r, r.a_corte_s !== null && r.a_corte_s <= 30 && /prueba de vida|suelta el viejo/.test(r.a_quien_corta) && r.a_listo_de_nuevo_s !== null && r.a_listo_de_nuevo_s <= 10 && r.a_texto_llega_s !== null &&
       r.b_corte_s !== null && r.b_corte_s <= 10 && r.b_listo_de_nuevo_s !== null && r.b_listo_de_nuevo_s <= 10 && r.b_texto_llega_s !== null);
   }
 

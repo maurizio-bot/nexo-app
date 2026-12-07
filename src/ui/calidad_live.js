@@ -620,6 +620,14 @@ CalidadLive.prototype._vigilarCamino = function(now) {
         // 03-12 (diag. automático Motorola 3211 11:07, Zhelowsky «ble→net→ble»): al volver a la app, el enlace Bluetooth que murió con la
         // app detrás se descubre medio muerto, se corta y se rehace en ~6 s (internet cubre mientras). Ida y vuelta al MISMO camino,
         // empezada < 15 s tras volver (lo que tarda la prueba de vida en descubrirlo) y resuelta en < 15 s: es la app poniéndose al día, no un cambio de camino (sin diagnóstico).
+        // 07-12 (diag. automático 3239 09:33, Vivo «lan→ble · ventana 5362 s»): el cambio pasó con la app DETRÁS y este temporizador
+        // quedó congelado 90 min; al volver, el diagnóstico (últimos 30 min) ya no trae nada de ese momento. Si el aviso llega mucho
+        // más tarde de lo previsto (JS dormido), se apunta y no se manda (sin el material de ese rato no sirve).
+        var espera = (typeof window !== 'undefined' && typeof window.NEXO_CAMINO_ESPERA_MS === 'number') ? window.NEXO_CAMINO_ESPERA_MS : CAMINO_ESPERA_MS;
+        if (Date.now() - at > espera + 60000) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': pasó con la app detrás y se ve ' + dur + ' s después (el diagnóstico de ahora ya no lo cubre): no se manda'); // i18n-ok: registro
+          return;
+        }
         var bk2 = (ble.net && ble.net._backAt) || 0;
         if (seq[0] === seq[seq.length - 1] && bk2 && at >= bk2 && at - bk2 < 15000 && ult - at < 15000) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': se rehízo al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro

@@ -24,6 +24,8 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~10:20 México — diagnósticos 3239 del S24 (Vivo) revisados:** sin fallo de caminos. Arreglo 1a5516e [skip ci] (va en la
+  próxima APK): `cambio_camino` no se manda si el aviso llega >60 s tarde (app detrás) ni si el contacto se actualizó en ese rato (`caminotarde`).
 - **07-12 ~09:30 México — SEGURIDAD EN NEXOCHAT (b91e3ee), APK AÚN SIN SALIR: CI EN ROJO solo en el CI.** Subido por orden del dueño
   en paralelo a la revisión previa. CI 47845523979: ✗✗ `lpvida.js S8` (a_corte_s null: A no corta por prueba de vida; antes del paquete
   pasaba), `datosmoviles.js` (F6), `copiacandado.js` (H1_agrega_B), `copiacuenta.js` (G1/G2 agrega_B). **Aquí las 4 pasan** (S8 6/6, también
