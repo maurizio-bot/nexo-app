@@ -24,7 +24,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
-- **07-12 ~16:40 México — RAMA `ccr-aa010a79-2lsrva` (Jump directo btcerca K4 + SEG-3 reparto) + NEXOCHAT SUBIDA (add891e, sesión «APK
+- **07-12 ~15:25 México — RAMA `ccr-aa010a79-2lsrva` (Jump directo btcerca K4 + SEG-3 reparto) + NEXOCHAT SUBIDA (add891e, sesión «APK
   security testing»).** Las 3 rojas de su revisión (gruposobre, big 24 MB, reconecta S6) pasan solas en la rama y en la base a306796
   (eran carga); btcerca y radiollamada (rojas del CI 3243) verdes. CI en curso con aviso programado. Siguiente: la cola de «Después»
   de la entrada de abajo, en orden (a)→(e).
