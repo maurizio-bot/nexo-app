@@ -158,9 +158,13 @@ export class LanLink {
     // 23-10: se espera a que vuelva) lo NUEVO no va al Wi-Fi caído si hay otro camino listo; antes el nativo fallaba 5 veces por
     // texto y llegaban a los ~40 s. Un archivo a medias sigue esperando el margen (no se re-resuelve: va con su enlace).
     if (!l.up && l.graceUntil && this._otherPath(nx)) return false;
+    // CAMINOS §6 (apuntado 1, 07-12; lanmalo.js): el Wi-Fi degradado (rango MALO) cede SOLO a otro camino listo que no esté también MALO,
+    // como elegir() (regla E3: «todos malos → el de siempre»). Antes cedía a cualquiera: con todo MALO, el Wi-Fi quedaba escondido para
+    // lo nuevo y para big_file.route aunque elegir() lo habría dejado primero.
     if (l.degraded && this.ble) {
-      if (this.ble.net && this.ble.net.canReach(nx)) return false;
-      if (typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(nx)) return false;
+      var cal = this.ble.calidad, malo = function(c) { try { return !!(cal && typeof cal.malo === 'function' && cal.malo(nx, c)); } catch (e) { return false; } };
+      if (this.ble.net && this.ble.net.canReach(nx) && !malo('net')) return false;
+      if (typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(nx) && !malo('ble')) return false;
     }
     return true;
   }

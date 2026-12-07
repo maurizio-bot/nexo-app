@@ -458,7 +458,16 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   if (self.type === 'file' && !wrong && _isLanDevice(self.deviceId) && bi && bi.lan && typeof bi.lan.inGrace === 'function' && bi.lan.inGrace(nx)) return true;
   // 3209: lo que los relés RECHAZAN (todos dijeron que no: tope o castigo) no se vuelve a probar al momento por el mismo camino
   var rejected = !!(err && err.code === 'NET_REJECTED');
-  var best = ((fails >= 3 || wrong || rejected) && bi && typeof bi._resolveDeviceIdForNexoId === 'function') ? bi._resolveDeviceIdForNexoId(nx, bigFile) : null;
+  var best = null;
+  if ((fails >= 3 || wrong || rejected) && bi) {
+    // CAMINOS §6 (apuntado 2, 07-12; auditcaminos A4): un TEXTO sigue con el orden de los textos (elegir(): Bluetooth antes que internet),
+    // como _lanSoftDown y un texto nuevo; antes repreguntaba con el de los archivos e iba a internet. Si ese orden da el MISMO enlace que
+    // falla, se pregunta sin ese camino (no se repite el que falla). Los archivos, como siempre.
+    if (self.type !== 'file' && typeof bi._rutaElegir === 'function') {
+      best = bi._rutaElegir(nx, 'text').id;
+      if (!best || _normMac(best) === _normMac(self.deviceId)) best = bi._rutaElegir(nx, 'text', { sin: _isLanDevice(self.deviceId) ? 'lan' : _isNetDevice(self.deviceId) ? 'net' : 'ble' }).id;
+    } else if (typeof bi._resolveDeviceIdForNexoId === 'function') best = bi._resolveDeviceIdForNexoId(nx, bigFile);
+  }
   var moved = !!(best && _normMac(best) !== _normMac(self.deviceId));
   if (moved) {
     if (self.tooBigFor(best)) { self.ackSystem._restartStream(self, self.msgId, best); return false; }

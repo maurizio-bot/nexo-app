@@ -10,6 +10,9 @@
 //       internet, como _lanSoftDown y como un texto nuevo; antes, con el de los archivos: internet).
 //  A3   La pausa entre vueltas de reenvío sin confirmar (15 s → 2 min, 3016) es del CAMINO que no confirmó: si queda listo OTRO camino
 //       directo (Wi-Fi local comprobado, enlace Bluetooth), lo pendiente sale ya (empezando por una prueba); antes esperaba hasta 2 min.
+//  A4   (CAMINOS §6 apuntado 2) Un TEXTO largo (por trozos, ChatStream) que falla a medias por el Wi-Fi sigue con el orden de los TEXTOS
+//       (Bluetooth antes que internet); antes _sendFailed repreguntaba con el orden de los archivos e iba a internet. Si el orden de
+//       los textos da el MISMO enlace que falla, se pregunta sin ese camino (no se repite el que falla). Archivos: como siempre.
 // Uso: node auditcaminos.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -159,6 +162,27 @@ const { importSrc, buildDir } = require('./srcmod');
     ok('A3_contraprueba', corre({ lan: true }, 'lan') === false && corre({}, 'net') === false && corre({ net: true }, 'net') === false);
     const ms = src('ui/ble_messages.js');
     ok('A3_la_vuelta_anota_su_camino', /run\.cam = self\._resendCamino\(nexoId, deviceId\)/.test(ms) && /b\.cam = run\.cam/.test(ms));
+  });
+
+  // ---- A4: texto por trozos que falla a medias (chat_stream._sendFailed) ----
+  await bloque('A4', async () => {
+    const { ChatStream } = await importSrc('ui/chat_stream.js');
+    const corre = (f, type, dev) => {
+      const b = mk(f); b.getMtu = () => 517;
+      const s = Object.create(ChatStream.prototype);
+      Object.assign(s, { ble: b, type: type, deviceId: dev, _dn: NX, content: 'x'.repeat(4000), meta: {}, msgId: 'msg_a4', chunkSize: 400, windowSize: 6, windowTimeoutMs: 8000,
+        ackSystem: { _resolveNexoId: () => NX, _restartStream: noop }, _etapa: noop, _giveUpPending: noop });
+      for (let i = 0; i < 3; i++) s._sendFailed(1, Object.assign(new Error('Write fallo'), { code: 'X' }));
+      return String(s.deviceId);
+    };
+    const t1 = corre({ ble: true, net: true }, 'chat', 'lan:' + NX);
+    ok('A4_texto_falla_por_wifi_sigue_por_bluetooth', t1 === MAC, t1);
+    // el orden de los textos da el mismo Bluetooth que falla → sin él (internet), no se queda en el que falla
+    const t2 = corre({ ble: true, net: true }, 'chat', MAC);
+    ok('A4_texto_falla_por_bluetooth_va_a_internet', t2 === 'net:' + NX, t2);
+    // contraprueba: un archivo sigue con el orden de los archivos (como siempre)
+    const t3 = corre({ ble: true, net: true }, 'file', 'lan:' + NX);
+    ok('A4_contraprueba_archivo', t3 === 'net:' + NX, t3);
   });
 
   r.fallos = fallos;
