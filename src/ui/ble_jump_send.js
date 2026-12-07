@@ -51,8 +51,17 @@ export const BLE_JUMP_METHODS = {
     var pr = content.length > 180 ? self.ackSystem.sendChunkedMessage(hop.deviceId, content, { dst: nx }, msgId, seq) : self.ackSystem.sendWithRetry(hop.deviceId, content, msgId, seq, { dst: nx });
     // Seguridad 07-12 (hueco 5): sin custodia de ese puente, la ruta queda castigada (otra ruta o difusión); con ella, limpia
     var rel = self.relay;
-    return Promise.resolve(pr).then(function(v) { if (rel && typeof rel.routeOk === 'function') rel.routeOk(nx, hop.via); return v; }, function(e) {
+    // 07-12 (btcerca K4): si mientras iba por el puente quedó listo el enlace directo, el reenvío directo de «listo» lo saltó (seguía en
+    // vuelo): al terminar o fallar el envío por el puente se mira otra vez (después de que el envío deje de contar como en vuelo)
+    var after = function() {
+      setTimeout(function() {
+        var dev = typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nx) : null;
+        if (dev && _normMac(dev) !== _normMac(hop.deviceId)) self._resendRelayedDirect(nx, dev);
+      }, 0);
+    };
+    return Promise.resolve(pr).then(function(v) { if (rel && typeof rel.routeOk === 'function') rel.routeOk(nx, hop.via); after(); return v; }, function(e) {
       if (rel && typeof rel.routeFailed === 'function' && !(e && /bloquead|BLOCKED|FENIX/i.test(String(e.code || e.message)))) rel.routeFailed(nx, hop.via);
+      after();
       throw e;
     });
   },
@@ -121,20 +130,16 @@ export const BLE_JUMP_METHODS = {
     // camino directo es Bluetooth y no hay Wi-Fi/internet con el contacto, un archivo que no cabe por Bluetooth no se lee del disco
     var btDev = !!(deviceId && !/^(lan|net)/i.test(String(deviceId)));
     var better = !!((self.net && typeof self.net.canReach === 'function' && self.net.canReach(nx)) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)));
-    var wait = false;
     _vaultLoadMessages(nx).then(function(msgs) {
       return _hydrateAttachments((msgs || []).filter(function(m) {
         var id = m.msgId || m.messageId || m.id;
         if (ids.indexOf(id) < 0) return false;
         if (m.status === 'delivered' || m.status === 'read') { self._relayedOutDone(id); return false; }
         if (btDev && !better && _tooBigForBt(m)) { console.log('[JUMP] ' + id + ' no cabe por Bluetooth: espera Wi-Fi/internet (sin leer del disco)'); return false; }
-        if (self._isMsgInFlight(id)) { wait = true; return false; }
-        return true;
+        // (lo que aún va por el puente lo vuelve a mirar _sendViaRelay al terminar o fallar ese envío)
+        return !self._isMsgInFlight(id);
       }));
     }).then(function(list) {
-      // 07-12: lo que aún iba por el puente cuando volvió el enlace directo se mira otra vez en 4 s (como mucho 8 veces seguidas)
-      var rk = self._roRetry || (self._roRetry = {});
-      if (wait && (rk[nx] || 0) < 8) { rk[nx] = (rk[nx] || 0) + 1; setTimeout(function() { self._resendRelayedDirect(nexoId, deviceId); }, 4000); } else if (!wait) delete rk[nx];
       (list || []).forEach(function(m) {
         var id = m.msgId || m.messageId || m.id;
         // Ronda 2767: un adjunto sin sus datos (no se pudo leer) no sale como el texto "[adjunto]"
