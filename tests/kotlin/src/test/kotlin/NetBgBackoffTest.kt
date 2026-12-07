@@ -1,3 +1,4 @@
+import com.nexo.ble.NetBgBackoff
 import com.nexo.ble.NetBg
 import kotlin.test.Test
 import kotlin.test.assertEquals

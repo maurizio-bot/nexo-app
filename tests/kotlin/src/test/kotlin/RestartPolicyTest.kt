@@ -1,3 +1,4 @@
+import com.nexo.ble.NetBgBackoff
 import com.nexo.ble.NetBg
 import com.nexo.ble.RestartPolicy
 import com.nexo.ble.RestartPolicy.Reason
