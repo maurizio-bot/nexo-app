@@ -24,6 +24,17 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~22:45 México — PLAN APROBADO por el dueño (sesión «Sesiones abiertas pendientes»; todas las demás sesiones ARCHIVADAS).**
+  Meta: UNA APK con todos los pendientes grandes y luego auditoría extrema. Orden: (1) integrar la rama `ccr-96c66c36-hvn3to`
+  (1b9a781, 87ee2aa, adc9f0c, 55fe12c) + los 3 parches de `wip_agentes/` (pulpito A MEDIAS, puntito en Ajustes A MEDIAS, sincronía
+  S2/S3 sin contraprueba; ver su LEEME.md; borrar `wip_agentes/` antes de NEXOCHAT) + fusionar NEXOCHAT; prepush entero. El dueño AÚN
+  NO prueba la 3236: no subir a NEXOCHAT hasta su visto bueno (dejar en la rama y en GitHub). Pulpito: capturas al dueño antes.
+  (2) MANDO ÚNICO de caminos: hoy ~11 sitios en 9 archivos deciden fuera de `elegir()` (CALIDAD_CAMINOS §11 C1: calls.js, calidad.js,
+  `reglaP3` wifi_direct/ble_link_view, `planFor`, `fasterThanWd`, `filesOk` ×5, velocidad de `upgradeLinks`); meter WD y puente como
+  caminos de `elegir()`; gemelo Kotlin; preferir Jump BT→puente antes del internet prestado (🔴 3). Guardar en GitHub a cada paso.
+  (3) Con el límite semanal renovado (sáb 12-12 ~22:00 México): auditoría de caminos (🔴 1b) y de seguridad extrema (🔴 9) sobre la
+  APK completa. Decisiones del dueño 07-12: ✓✓ de grupo con app cerrada NO; aviso de grupo con app cerrada sin texto (el nativo no
+  tiene la llave del grupo; las llaves no salen de la parte protegida). Regla nueva ESTANDAR §4.14 (recorrido + preguntas explicadas).
 - **07-12 ~21:30 México — TRASPASO de la sesión «Pendientes y errores» (rama `ccr-96c66c36-hvn3to`).** APK 3236 publicada (verde; 13
   idiomas, 2 copias nativas, M1b, 3 arreglos). Revisión completa sobre ella: 497/497 verde. **El dueño dijo «no subas nada» hasta
   que revise la 3236:** lo siguiente espera en la RAMA (no en NEXOCHAT), sin subir:
