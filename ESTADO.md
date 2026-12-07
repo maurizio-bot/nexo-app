@@ -24,6 +24,19 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 México — PAQUETE SEGURIDAD (sesión «Plan de ataque NEXO», rama `ccr-fbbd4a5a-np4q8e`).** Plan de ataque (Bridgefy/ToB/bitchat)
+  contrastado con el código y TODO aceptado por el dueño: privado `seguridad/PLAN_ATAQUE_07-12.md`. Hecho, cada uno con prueba roja
+  antes: bomba de rangos y `ba`/`n` ligados al enlace (`rangobomba`); caché del puente con huella + ack de paso solo por su enlace
+  (`puenteveneno`, nativo `OutboxBle`); sello/firma nativos fallan cerrado; cifrado en reposo sin caída a claro + mapa cifrado + borrar
+  `nexo_at_rest` con la cuenta; CI falla sin llave; rotación de firma v3 PREPARADA y apagada (`tools/rotar_llave_apk.sh`, la activa el
+  dueño); kx firmado (`kxfirma`); NEXO ID nuevo derivado de la pk (`nexoidclave`); invitación con huella + secreto 128 bits + «¿Lo
+  conoces? Deshacer» (punto 6 del privado; `invitacion`) — **republicar `web/i.html`**; Fénix 1 guardián por OPRF en su Keystore
+  (`fenixoprf`), candado de Google (`copiacandado`), `fd` a todos al rotar; toque FCM con boletos por contacto (`fcmwake`; **desplegar el
+  worker con el Durable Object `WakeGuard`**; `ONLY_TICKETS` cuando no queden APK viejas); presencia firmada; reparto de etiquetas entre
+  relés (`reparto`); retiro del protocolo 1 el 15-01-2027 (`protoretiro`); aviso de grupo nativo solo con firma; RID v2 solo para
+  contactos + anuncio rehecho al cambiar (`ridsecreto`), marca LAN 15 min (`lanmarca`), Jump sin hora en ids y metadatos sellados,
+  rutas falsas castigadas (`rutafalsa`). **Quedan (DoS, sin pérdida):** búferes/tuberías por msgId, `seen` de `rq`; NetBg aún suscribe
+  todas las etiquetas; Fénix: un guardián con root solo se frena (días TEE / meses StrongBox). **Falta la 2.ª ronda en teléfonos reales.**
 - **07-12 ~05:40 México — APK 3239 (A + C) VERDE en el CI** (batería entera; la 3238 se canceló al subir C). Revisión previa local
   179 ✓ / 0 ✗ al pararla (el CI ya la cubría). Sesión al tope de contexto: la siguiente arranca de aquí.
 - **07-12 ~04:45 México — PAQUETE C SUBIDO a NEXOCHAT (sesión «Ponte al día»).** Encima de A (APK 3238 = A + arreglo del CI 3237:
