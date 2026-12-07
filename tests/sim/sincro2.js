@@ -7,6 +7,9 @@
 //       texto de grupo con su autor y en su lugar (hora del autor);
 //       los avisos del grupo que cada teléfono pone a su manera («✅ Se unió al grupo») no viajan;
 //   (4) otra sincronía enseguida con todo igual: ni un paquete «sd».
+//   (5) SEGURIDAD (07-12): B, haciéndose el listo, le manda a A por el chat 1 a 1 un «gsy» con un mensaje con el nombre de A (A lo
+//       guardaría como suyo y lo reenviaría a todos) y uno suyo legítimo con datos de adjunto con puntero local; y un historial («ghr»)
+//       que A no pidió. Solo entra el suyo, sin el puntero; lo de «A» y el historial no pedido se descartan.
 // Contraprueba con la build anterior (S1 solo): nada de eso vuelve.
 // Uso: node sincro2.js <dir_build>
 'use strict';
@@ -136,10 +139,25 @@ const base = (id) => String(id || '').replace(/_[0-9a-z]{8}$/, '');
   await sleep(20000); // la comparación anterior cuenta como «en marcha» 20 s (ble_sync._syncStart)
   const sd1 = sd(); sync(); await sleep(6000);
   r.igual_sin_sd = sd() - sd1 === 0;
+  // (5) suplantación
+  const now5 = Date.now(), idFalso = 'gm' + now5 + 'f4ls0a', idLegit = 'gm' + (now5 + 1) + 'l3g1tb', idHist = 'gm' + (now5 + 2) + 'h1st0b';
+  const gsy = { type: 'nexo_act', act: 'gsy', g: gid, it: [{ i: idFalso, f: idA, ts: now5, c: 'FALSO con el nombre de A' }, { i: idLegit, f: idB, ts: now5 + 1, c: 'G4 legítimo de B', am: { blobPtr: 'secreto', caption: 'x' } }] };
+  const ghr = { type: 'nexo_act', act: 'ghr', g: gid, p: 1, n: 1, it: [{ i: idHist, f: idB, ts: now5 + 2, c: 'HISTORIAL no pedido' }] };
+  await P.B.win.bleInterface.sendChatMessage(idA, JSON.stringify(gsy), 'msg_' + now5 + '_gsy').catch(() => {});
+  await sleep(300);
+  await P.B.win.bleInterface.sendChatMessage(idA, JSON.stringify(ghr), 'msg_' + (now5 + 3) + '_ghr').catch(() => {});
+  r.S5_legitimo_entra_s = await waitFor(async () => (await grpWith(P.A, gid, /G4 legítimo de B/)).length > 0, 30000);
+  await sleep(3000);
+  const g4 = (await grpWith(P.A, gid, /G4 legítimo de B/))[0] || {};
+  r.S5_legitimo_de_B = g4._own !== true && String(g4.senderNexoId || '').toLowerCase() === idB;
+  r.S5_sin_puntero_local = !!g4.content && !(g4.attachmentMeta && g4.attachmentMeta.blobPtr);
+  r.S5_falso_como_A_fuera = !(await grpWith(P.A, gid, /FALSO con el nombre/)).length;
+  r.S5_historial_no_pedido_fuera = !(await grpWith(P.A, gid, /HISTORIAL no pedido/)).length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.empareja && r.perdidas_hechas && r.S2_B_recupera_foto_s != null && r.S2_A_recupera_foto_s != null && r.foto_una_vez && r.foto_contenido_entero && r.foto_mismo_id &&
     r.S3_B_recupera_G1_s != null && r.S3_A_recupera_G2_s != null && r.grupo_una_vez && r.G1_autor && r.G1_hora_del_autor && r.G1_mismo_id && r.G3_borrado_no_vuelve &&
-    r.grupo_sin_no_leidos && r.avisos_grupo_no_viajan && r.igual_sin_sd && !r.errores.length;
+    r.grupo_sin_no_leidos && r.avisos_grupo_no_viajan && r.igual_sin_sd && r.S5_legitimo_entra_s != null && r.S5_legitimo_de_B &&
+    r.S5_sin_puntero_local && r.S5_falso_como_A_fuera && r.S5_historial_no_pedido_fuera && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SINCRO2 ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_sincro2.txt'), logs.join('\n'));

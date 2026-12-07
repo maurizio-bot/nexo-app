@@ -9,8 +9,12 @@
  *   { type:'nexo_act', act:'gsy', g, it:[{ i, f, ts, c, at, ap, am }] } en partes de ~250 KB (como el historial para los nuevos,
  *   group_history.js). Un adjunto de más de GSY_ATT_MAX no viaja así (sigue en el plan).
  * - Quien lo recibe (solo de un miembro, para un grupo en el que estamos los dos) lo guarda con el id que tendría, su autor y la hora
- *   de su id (la del autor), sin avisos ni «no leídos». Lo que ya tengo (por su id base) no se toca: sin duplicados. Lo de un tercero
- *   queda marcado syncBy (de quién vino), como el historial: no hay firma por mensaje (aviso de seguridad, igual que group_history.js).
+ *   de su id (la del autor), sin avisos ni «no leídos». Lo que ya tengo (por su id base) no se toca: sin duplicados.
+ * - SEGURIDAD (07-12): los mensajes de grupo guardados no llevan firma por mensaje, así que un miembro podría «devolver» mensajes con el
+ *   nombre de otro (o con el MÍO, y yo los reenviaría como míos a todo el grupo). Por eso cada pareja compara y se pasa SOLO lo que
+ *   escribió cada uno de los dos: lo mío se lo mando yo, lo suyo me lo manda él (el chat 1 a 1 ya prueba quién es), y lo que llega con
+ *   otro autor se descarta. Lo de un tercero me lo pasa ese tercero cuando sincronizamos. Nunca se reenvía lo que llegó del historial
+ *   para los nuevos ni de otra sincronía (eso no lo escribí yo). Los datos del adjunto que llegan se limpian de punteros locales.
  */
 // [pegamento] el envío oculto 1 a 1 llega desde chat_actions.js (sin importar send.js: ble_sync.js lo usa y las pruebas sueltas lo cargan)
 var _sendTextTo = null;
@@ -23,6 +27,14 @@ function _n(x) { return (x || '').toString().toLowerCase().trim(); }
 function _base(id) { return String(id || '').replace(/_[0-9a-z]{8}$/, ''); }
 function _ts(id) { var m = GM_RE.exec(_base(id)); return m ? Number(m[1]) : 0; }
 function _me() { var b = typeof window !== 'undefined' ? window.bleInterface : null; return _n(b && b.localNexoId); }
+var _LOCAL_META = ['thumbOnly', 'fullRef', 'lazyRef', 'blobPtr', 'ptr', 'cita', 'to', 'once'];
+// Los datos de un adjunto que viajan / llegan: sin punteros a archivos de este teléfono (cada lado los pone al guardar)
+export function groupSyncMeta(am) {
+  if (!am || typeof am !== 'object' || Array.isArray(am)) return null;
+  var o = Object.assign({}, am); _LOCAL_META.forEach(function(k) { delete o[k]; }); return o;
+}
+// Quién escribió un mensaje guardado de un grupo (me = yo)
+function _author(m, me) { return m && m._own ? me : _n(m && m.senderNexoId); }
 function _emit(n, d) { try { window.dispatchEvent(new CustomEvent(n, { detail: d })); } catch (e) {} }
 
 // Grupos en los que estamos los dos (sin invitaciones por aceptar, ni grupos que dejé o de los que me sacaron)
@@ -41,36 +53,42 @@ function _notice(m) {
   if (typeof c !== 'string' || c.charAt(0) !== '{' || !/"g[sjl]"\s*:/.test(c)) return false;
   try { var o = JSON.parse(c); return !!(o && o.type === 'nexo_txt' && (o.gs || o.gj || o.gl)); } catch (e) { return false; }
 }
-// Lo que entra en la comparación de un grupo (las mismas reglas en los dos teléfonos)
-export function groupItems(msgs, tombs, since) {
-  var out = [], seen = {};
+// Lo que entra en la comparación de un grupo con `nx` (las mismas reglas en los dos teléfonos): solo lo que escribimos él o yo
+export function groupItems(msgs, tombs, since, nx) {
+  var out = [], seen = {}, me = _me(), pair = {};
+  nx = _n(nx); pair[me] = 1; pair[nx] = 1;
+  var ours = function(a) { return !nx || (!!a && pair[a] === 1); };
   (msgs || []).forEach(function(m) {
     var id = _base(m && (m.msgId || m.messageId)), ts = _ts(id);
-    if (!ts || ts < (since || 0) || seen[id] || m.hidden || _notice(m)) return;
+    if (!ts || ts < (since || 0) || seen[id] || m.hidden || _notice(m) || !ours(_author(m, me))) return;
     seen[id] = 1; out.push({ id: id, ts: ts, m: m });
   });
-  (tombs || []).forEach(function(t) { var id = _base(t), ts = _ts(id); if (ts && ts >= (since || 0) && !seen[id]) { seen[id] = 1; out.push({ id: id, ts: ts, m: null }); } });
+  (tombs || []).forEach(function(t) {
+    var s = String(t || ''), k = s.indexOf('|'), a = k >= 0 ? s.substring(k + 1) : '', id = _base(k >= 0 ? s.substring(0, k) : s), ts = _ts(id);
+    if (a === '~') a = me;
+    if (ts && ts >= (since || 0) && !seen[id] && ours(a)) { seen[id] = 1; out.push({ id: id, ts: ts, m: null }); }
+  });
   return out;
 }
 
 // Manda a `nx` los mensajes del grupo que le faltan (items: { id, m } de groupItems). Devuelve cuántos salieron.
 export function groupSyncSend(nx, gid, items) {
-  var me = _me(), list = (items || []).filter(function(x) { return x && x.m && !x.m.deleted && !(x.m.attachmentMeta && x.m.attachmentMeta.once); }).slice(0, GSY_MAX);
+  var me = _me(), list = (items || []).filter(function(x) { // solo lo que escribí yo (y no me llegó del historial ni de otra sincronía)
+    return x && x.m && x.m._own && !x.m.hist && !x.m.syncBy && !x.m.deleted && !(x.m.attachmentMeta && x.m.attachmentMeta.once);
+  }).slice(0, GSY_MAX);
   if (!list.length || !me || typeof _sendTextTo !== 'function') return Promise.resolve(0);
   var msgs = list.map(function(x) { return x.m; });
   var hyd = typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments(msgs) : Promise.resolve(msgs);
   return Promise.resolve(hyd).catch(function() { return msgs; }).then(function(full) {
     var big = 0, it = [];
     (full || []).forEach(function(m) {
-      var id = _base(m.msgId || m.messageId), o = { i: id, f: m._own ? me : _n(m.senderNexoId), ts: _ts(id), c: String(m.content || m.text || '') };
-      if (!NX_RE.test(o.f)) return;
+      var id = _base(m.msgId || m.messageId), o = { i: id, f: me, ts: _ts(id), c: String(m.content || m.text || '') };
+      if (!m._own || !NX_RE.test(o.f)) return;
       if (m.attachmentType) {
         var pl = typeof m.attachmentPayload === 'string' ? m.attachmentPayload : '';
         if (!pl || pl === 'big' || pl.length > GSY_ATT_MAX * 4 / 3) { big++; return; } // (sigue en el plan: adjuntos de grupo grandes)
         o.at = m.attachmentType; o.ap = pl;
-        var am = Object.assign({}, m.attachmentMeta || {});
-        ['thumbOnly', 'fullRef', 'lazyRef', 'blobPtr', 'ptr', 'cita', 'to'].forEach(function(k) { delete am[k]; });
-        o.am = am;
+        o.am = groupSyncMeta(m.attachmentMeta) || {};
       } else if (!o.c) return;
       if (o.c.length > GSY_PART) return;
       it.push(o);
@@ -95,15 +113,15 @@ export function onGroupSyncItems(from, act) {
     (list || []).forEach(function(m) { have[_base(m.msgId || m.messageId)] = 1; });
     var add = act.it.filter(function(o) {
       var ts = o && _ts(o.i);
-      return ts && ts >= since && ts <= now + 60000 && NX_RE.test(_n(o.f)) && typeof o.c === 'string' && o.c.length <= GSY_PART && !have[_base(o.i)] && !_notice({ content: o.c });
+      return ts && ts >= since && ts <= now + 60000 && _n(o.f) === nx && typeof o.c === 'string' && o.c.length <= GSY_PART && !have[_base(o.i)] && !_notice({ content: o.c });
     }).slice(0, GSY_MAX);
+    if (act.it.some(function(o) { return o && _n(o.f) !== nx; })) console.warn('[SYNC] grupo ' + gid + ': de ' + nx + ' llegaron mensajes con otro autor: descartados (cada quien manda solo lo suyo)'); // i18n-ok: registro
     var chain = Promise.resolve();
     add.forEach(function(o) {
-      var f = _n(o.f), own = f === me, id = _base(o.i);
-      var vm = { messageId: own ? id : id + mine8, msgId: own ? id : id + mine8, content: o.c, _own: own, status: own ? 'delivered' : 'read', timestamp: _ts(id),
-        senderName: own ? '' : gs.memberName(f), senderNexoId: own ? me : f, seq: 0, groupId: gid,
-        attachmentType: typeof o.at === 'string' ? o.at : null, attachmentPayload: typeof o.ap === 'string' ? o.ap : null, attachmentMeta: (o.am && typeof o.am === 'object') ? o.am : null };
-      if (f !== nx) vm.syncBy = nx;
+      var f = nx, id = _base(o.i);
+      var vm = { messageId: id + mine8, msgId: id + mine8, content: o.c, _own: false, status: 'read', timestamp: _ts(id),
+        senderName: gs.memberName(f), senderNexoId: f, seq: 0, groupId: gid,
+        attachmentType: typeof o.at === 'string' ? o.at : null, attachmentPayload: typeof o.ap === 'string' ? o.ap : null, attachmentMeta: groupSyncMeta(o.am) };
       have[id] = 1;
       chain = chain.then(function() { return window.vaultAppendMessage ? window.vaultAppendMessage(gid, vm) : null; }).catch(function() {});
     });

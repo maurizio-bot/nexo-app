@@ -137,8 +137,8 @@ function _isImageFile(m) {
   return /^image\//i.test(String(am.mime || am.type || '')) || IMG_EXT_RE.test(String(am.name || ''));
 }
 // 3349: lo de la burbuja que es de ESTE teléfono (o del envío por el buzón) no viaja en el historial
-function _wireMeta(am) {
-  if (!am || typeof am !== 'object') return null;
+function _wireMeta(am) { // también al recibir: sin punteros a archivos de este teléfono
+  if (!am || typeof am !== 'object' || Array.isArray(am)) return null;
   var o = Object.assign({}, am);
   ['thumbOnly', 'fullRef', 'lazyRef', 'blobPtr', 'ptr', 'cita', 'to'].forEach(function(k) { delete o[k]; });
   return o;
@@ -191,6 +191,9 @@ export function onHistoryReply(from, act) {
   var g = gs && GID_RE.test(gid) ? gs.get(gid) : null;
   if (!g || g.left || g.kicked || g.inv || !me || (g.members || []).indexOf(nx) < 0 || !Array.isArray(act.it)) { console.warn('[GROUP] Historial de ' + nx + ' para ' + gid + ' descartado'); return; }
   var a = _asking[gid];
+  // Seguridad (07-12): solo se acepta el historial que YO pedí y de alguien a quien se lo pedí (si no, cualquier miembro podría meter
+  // mensajes viejos con el nombre de otro cuando quisiera)
+  if (!a || a.order.slice(0, a.idx).indexOf(nx) < 0) { console.warn('[GROUP] Historial de ' + nx + ' para ' + gid + ' que no pedí: descartado'); return; } // i18n-ok: registro
   if (a) { a.got = 1; if (a.timer) { clearTimeout(a.timer); a.timer = null; } }
   var now = Date.now(), min = now - (HIST_DAYS + 1) * DAY, mine8 = '_' + me.substring(2);
   var load = window.vaultLoadMessages ? window.vaultLoadMessages(gid) : Promise.resolve([]);
@@ -198,23 +201,27 @@ export function onHistoryReply(from, act) {
     var have = {};
     (list || []).forEach(function(m) { have[_base(m.msgId || m.messageId)] = 1; });
     var add = act.it.filter(function(o) {
-      return o && ID_RE.test(String(o.i || '')) && NX_RE.test(_n(o.f)) && typeof o.c === 'string' && o.c.length <= HIST_PART &&
+      return o && ID_RE.test(String(o.i || '')) && NX_RE.test(_n(o.f)) && _n(o.f) !== me && typeof o.c === 'string' && o.c.length <= HIST_PART && // nunca «míos»: no los escribí yo
         Number(o.ts) > min && Number(o.ts) <= now + 60000 && !have[_base(o.i)];
     }).slice(0, HIST_MAX);
     var chain = Promise.resolve();
     add.forEach(function(o) {
-      var f = _n(o.f), own = f === me;
-      var vm = { messageId: own ? _base(o.i) : _base(o.i) + mine8, content: o.c, _own: own, status: own ? 'delivered' : 'read', timestamp: Number(o.ts),
-        senderName: own ? '' : gs.memberName(f), senderNexoId: own ? me : f, seq: 0, hist: 1, histBy: nx, groupId: gid,
-        attachmentType: typeof o.at === 'string' ? o.at : null, attachmentPayload: typeof o.ap === 'string' ? o.ap : null, attachmentMeta: (o.am && typeof o.am === 'object') ? o.am : null };
+      var f = _n(o.f);
+      var vm = { messageId: _base(o.i) + mine8, content: o.c, _own: false, status: 'read', timestamp: Number(o.ts),
+        senderName: gs.memberName(f), senderNexoId: f, seq: 0, hist: 1, histBy: nx, groupId: gid,
+        attachmentType: typeof o.at === 'string' ? o.at : null, attachmentPayload: typeof o.ap === 'string' ? o.ap : null, attachmentMeta: _wireMeta(o.am) };
       have[_base(o.i)] = 1;
       chain = chain.then(function() { return window.vaultAppendMessage ? window.vaultAppendMessage(gid, vm) : null; }).catch(function() {});
     });
     return chain.then(function() { return add.length; });
   }).then(function(n) {
-    if (Number(act.p) >= Number(act.n)) { g.histGot = now; if (typeof gs._save === 'function') gs._save(); delete _asking[gid]; }
+    // Terminado cuando llegaron TODAS las partes de quien contesta (pueden llegar desordenadas: la última no siempre llega al final)
+    var pp = a.parts || (a.parts = {}), got = pp[nx] || (pp[nx] = {}), total = Math.min(Math.max(Number(act.n) || 1, 1), 200);
+    got[Number(act.p) || 1] = 1;
+    var done = Object.keys(got).length >= total;
+    if (done) { g.histGot = now; if (typeof gs._save === 'function') gs._save(); if (_asking[gid] === a) delete _asking[gid]; }
     console.log('[GROUP] Historial de ' + gid + ' de ' + nx + ': ' + n + ' mensaje(s) nuevos (parte ' + act.p + '/' + act.n + ')');
-    if (Number(act.p) >= Number(act.n)) _toast(t('grp_hist_done', '📜 Ya tienes los mensajes anteriores del grupo'));
+    if (done) _toast(t('grp_hist_done', '📜 Ya tienes los mensajes anteriores del grupo'));
     _emit('nexo:vault:messagesLoaded', { contactId: gid, history: 1 });
     _emit('nexo:groups', { id: gid });
   });

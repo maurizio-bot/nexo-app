@@ -609,7 +609,7 @@ export async function vaultDeleteMessage(contactNexoId, msgId) {
     messages.splice(idx, 1);
     _persistMessages(cid, messages);
     _noteGone(msgId); // 3173
-    if (!m.hidden) _tombAdd(cid, msgId); // S1: lo borrado por mí cuenta como «lo tengo» y la sincronía no lo trae de vuelta
+    if (!m.hidden) _tombAdd(cid, msgId, m); // S1: lo borrado por mí cuenta como «lo tengo» y la sincronía no lo trae de vuelta
     _deleteMessageFiles(m, msgId);
     vaultBigxOutDrop(msgId).catch(function() {}); vaultBigxInDrop(msgId).catch(function() {}); // 3007
     return true;
@@ -836,8 +836,11 @@ function _tombsLoad() {
   }
   return _tombsP;
 }
-function _tombAdd(cid, id) {
+function _tombAdd(cid, id, m) {
   if (!SYNC_ID_RE.test(String(id || ''))) return;
+  // S3 (seguridad, 07-12): en un grupo la marca lleva también el autor («~» = yo), porque solo se compara lo que escribió cada uno de
+  // los dos que sincronizan (group_sync.groupItems); sin autor no se sabría en qué comparación cuenta.
+  if (/^gr/.test(cid)) id = id + '|' + ((m && m._own) ? '~' : String((m && m.senderNexoId) || '').toLowerCase().trim());
   _tombsLoad().then(function(t) {
     var l = t[cid] || (t[cid] = []);
     if (l.indexOf(id) >= 0) return;

@@ -18,8 +18,9 @@
 //   · S3: con x:2, quien pidió manda en un «sd» de etapa g la lista de grupos que tienen en común (desde cuándo está él); el otro
 //     contesta con su resumen de cada uno desde el MAYOR de los dos «desde» (lo de antes de que entrara el último no se compara: el
 //     grupo puede tener cerrado el historial para los nuevos). Los grupos distintos siguen meses → días → huellas como el 1 a 1, con
-//     c = el grupo en cada «sd» (firmado). Cada lado manda lo que el otro no tiene (de cualquier autor: cualquiera que lo tenga sirve)
-//     en una acción oculta «gsy» por el chat 1 a 1 (group_sync.js); se guarda con el id que tendría, su autor y la hora del id.
+//     c = el grupo en cada «sd» (firmado). Solo se compara lo que escribió cada uno de los dos y cada lado manda lo SUYO que el otro
+//     no tiene (seguridad: sin firma por mensaje, nadie puede pasar mensajes con el nombre de otro) en una acción oculta «gsy» por el
+//     chat 1 a 1 (group_sync.js); se guarda con el id que tendría, su autor y la hora del id. Lo de un tercero, al sincronizar con él.
 //     Grupos iguales → no se vuelven a comparar con él en GRP_EQ_MS; distintos o no, no más de una vez por GRP_GAP_MS.
 // Fuera (siguen en el plan): lo mío que perdí yo en 1 a 1 (el otro lo tiene como recibido), adjuntos de grupo de más de GSY_ATT_MAX.
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
@@ -247,7 +248,7 @@ export const ackSync = {
   _syncGroupSummary(nx, gid, since) {
     return Promise.all([window.vaultLoadMessages ? window.vaultLoadMessages(gid) : Promise.resolve([]), vaultSyncTombs(gid).catch(function() { return []; })])
       .then(function(r) {
-        var items = groupItems(r[0], r[1], since).map(function(x) { x.fp = syncFp(x.id); return x; });
+        var items = groupItems(r[0], r[1], since, nx).map(function(x) { x.fp = syncFp(x.id); return x; });
         return { items: items, z: _sum(items) };
       });
   },
@@ -349,6 +350,16 @@ export const ackSync = {
   _syncSendAtt(deviceId, nx, m) {
     var self = this, bi = self.ble, id = m.msgId || m.messageId;
     if ((m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || m.onceSeen) return Promise.resolve(false);
+    // Ya va en camino por otro lado (prueba blobdup, 3030: la misma foto NO sale por dos caminos): subiendo al buzón de archivos, con
+    // su puntero en el buzón del otro sin ✓✓ todavía (al volver lo baja de ahí), o un envío en curso. Si el otro lo confirmó (✓✓) y
+    // después lo perdió, sí se reenvía.
+    try {
+      var rec = typeof self._blobRecord === 'function' ? self._blobRecord(id) : null, k = String(nx || '').toLowerCase();
+      var why = (self._blobOutRunning && self._blobOutRunning.has(id)) ? 'subiendo al buzón de archivos'
+        : (rec && rec.to && rec.to[k] && rec.to[k] !== 'delivered') ? 'ya está en su buzón de archivos'
+        : (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) ? 'se está enviando' : '';
+      if (why) { console.log('[SYNC] ' + nx + ': ' + id + ' le falta pero ' + why + ': no se manda por otro camino'); return Promise.resolve(false); }
+    } catch (eB) {}
     var hyd = typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments([m]) : Promise.resolve([m]);
     return Promise.resolve(hyd).then(function(l) {
       var h = (l && l[0]) || m, type = h.attachmentType, payload = h.attachmentPayload, meta = h.attachmentMeta || {};
@@ -363,7 +374,7 @@ export const ackSync = {
       return (txt.length <= 150 ? self.sendWithRetry(deviceId, txt, id, m.seq, { to: nx }) : self.sendChunkedMessage(deviceId, txt, { to: nx }, id, m.seq)).then(function() { return true; }, function() { return false; });
     }).catch(function() { return false; });
   },
-  // S3 — con las huellas del otro en un grupo: le mando lo que tengo y le falta (de cualquier autor); lo que me falta me lo manda él
+  // S3 — con las huellas del otro en un grupo (solo lo que escribimos él o yo): le mando lo MÍO que le falta; lo suyo me lo manda él
   _syncApplyGroup(nx, gid, S, dayList, theirs) {
     var self = this, mineByDay = _groupBy(S.items, _day), send = [], want = 0, now = Date.now();
     var recent = self._syncResent || (self._syncResent = new Map());
