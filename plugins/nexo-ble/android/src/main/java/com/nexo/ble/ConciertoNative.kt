@@ -60,6 +60,7 @@ object ConciertoNative {
 
     private fun log(msg: String, level: String = "INFO") { ctx?.let { NetBgHome.log(it, "[CC] $msg", level) } }
     private fun store(c: Context) = AtRestStore(c.filesDir) { try { AtRestKey.get(c, create = false) } catch (e: Throwable) { null } }
+        .also { it.mustEncrypt = { AtRestKey.everEnabled(c) } } // 07-12: sin clave, nada en claro
 
     /** Una vez por proceso (el plugin al cargar, BleService al arrancar sin la app): carga lo guardado y engancha los caminos. */
     @Synchronized fun init(c: Context) {

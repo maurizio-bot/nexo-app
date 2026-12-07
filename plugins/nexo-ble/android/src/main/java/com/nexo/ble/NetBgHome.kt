@@ -258,7 +258,7 @@ object NetBgHome {
     // Lo de NEXO de este proceso, cifrado en reposo con la clave que ya creó la app (AtRestKey, sin crear otra). Solo se lee.
     @Synchronized private fun store(ctx: Context): AtRestStore = atRest ?: AtRestStore(ctx.filesDir) {
         try { AtRestKey.get(ctx, create = false) } catch (e: Throwable) { null }
-    }.also { it.skip = setOf(NexoBlePlugin.NXID_MAC_MAP_FILE, NexoBlePlugin.NATIVE_LOG_FILE); atRest = it }
+    }.also { it.skip = setOf(NexoBlePlugin.NATIVE_LOG_FILE); it.mustEncrypt = { AtRestKey.everEnabled(ctx) }; atRest = it } // 07-12: sin clave, nada en claro
 
     // ===== Sin la app =====
     /** ¿Hace falta intentarlo? (barato, para no abrir un hilo en cada arranque del servicio con la app viva) */

@@ -163,4 +163,23 @@ class AtRestStoreTest {
         t = System.nanoTime(); String(dd, Charsets.UTF_8); val ts = (System.nanoTime() - t) / 1_000_000
         println("20 MB: a bytes ${tb} ms, cifrar ${te} ms, descifrar ${td} ms, a texto ${ts} ms")
     }
+
+    // Seguridad 07-12: con el cifrado ya activado alguna vez (mustEncrypt), un fallo de la clave NO escribe en claro: lanza (la capa JS
+    // lo trata como fallo de escritura y reintenta) y avisa (onRefused). Antes guardaba en claro todo archivo que aún no estuviera cifrado.
+    @Test fun sinClave_conCifradoActivado_noEscribeEnClaro() {
+        val d = tmp(); var refused = ""
+        val s = AtRestStore(d) { null }.also { it.mustEncrypt = { true }; it.onRefused = { n -> refused = n } }
+        assertFailsWith<IOException> { s.write("nexo_msgs_nx1.json", "SECRETO") }
+        assertFalse(File(d, "nexo_msgs_nx1.json").exists(), "nada en claro en disco")
+        assertEquals("nexo_msgs_nx1.json", refused)
+        // los de la lista skip (los lee el propio Kotlin en claro) siguen igual
+        s.skip = setOf("nexo_native_log.txt"); s.write("nexo_native_log.txt", "x")
+        assertEquals("x", File(d, "nexo_native_log.txt").readText())
+    }
+    // Contraprueba: primera instalación (aún no hay clave creada: mustEncrypt falso) escribe en claro como antes; la migración lo cifra luego
+    @Test fun sinClave_primeraInstalacion_comoAntes() {
+        val d = tmp(); val s = AtRestStore(d) { null }.also { it.mustEncrypt = { false } }
+        s.write("nexo_x.json", "hola")
+        assertEquals("hola", File(d, "nexo_x.json").readText())
+    }
 }

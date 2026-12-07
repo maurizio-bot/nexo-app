@@ -57,6 +57,13 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
     var skip: Set<String> = emptySet()
     /** Qué archivos en claro migra migrateAll() (solo los de la carpeta, no subcarpetas). Por defecto, todos. */
     var migrateOnly: (String) -> Boolean = { true }
+    /** Seguridad 07-12: true = el cifrado en reposo ya se activó en este teléfono (existe la clave de datos). Entonces, sin clave (Keystore
+     *  que falla), lo que no está en `skip` NO se escribe en claro: lanza IOException (la app lo trata como fallo de escritura y
+     *  reintenta; los mensajes siguen en memoria). Falso solo en la primera instalación antes de crear la clave (o un teléfono cuyo
+     *  Keystore nunca funcionó): ahí se escribe en claro como antes y migrateAll() lo cifra en cuanto haya clave. */
+    var mustEncrypt: () -> Boolean = { false }
+    /** Se llama (con el nombre del archivo) cada vez que se niega una escritura por falta de clave: para avisar a la app. */
+    var onRefused: (String) -> Unit = {}
     /** Para medir (pruebas): bytes leídos del disco. */
     var onRead: (Long) -> Unit = {}
 
@@ -105,13 +112,16 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         val key = keyProvider()
         synchronized(lockFor(f)) {
             if (key == null || name in skip) {
-                if (key == null && headIsEncrypted(f)) throw IOException("cifrado no disponible: no se sobrescribe $name")
+                if (key == null && headIsEncrypted(f)) { refused(name); throw IOException("cifrado no disponible: no se sobrescribe $name") }
+                if (key == null && name !in skip && mustEncrypt()) { refused(name); throw IOException("cifrado no disponible: no se guarda $name en claro") }
                 writeAtomic(f, text.toByteArray(Charsets.UTF_8))
             } else {
                 writeAtomic(f, encrypt(key, text.toByteArray(Charsets.UTF_8)))
             }
         }
     }
+
+    private fun refused(name: String) { try { onRefused(name) } catch (e: Throwable) { } }
 
     /** Lee texto (null si no existe). Un archivo cifrado sin clave, o manipulado, lanza IOException. */
     fun read(name: String): String? {

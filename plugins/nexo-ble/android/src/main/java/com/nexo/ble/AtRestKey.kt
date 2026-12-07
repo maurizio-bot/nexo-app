@@ -23,6 +23,20 @@ object AtRestKey {
     private const val PREFS = "nexo_at_rest"
     @Volatile private var cached: SecretKey? = null
 
+    /** Seguridad 07-12: ¿se activó ya el cifrado en reposo en este teléfono (existe la clave de datos guardada)? Entonces un fallo de la
+     *  clave NO puede acabar en archivos en claro (AtRestStore.mustEncrypt). Solo lee preferencias: barato. */
+    fun everEnabled(ctx: Context): Boolean = try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains("dek") } catch (e: Throwable) { true }
+
+    /** Seguridad 07-12 (borrado de cuenta): fuera la clave de datos (preferencias nexo_at_rest), la del Keystore que la envuelve y la copia
+     *  en memoria. Lo siguiente que se guarde crea una clave nueva (los archivos de la cuenta ya se borraron: nada queda sin poder leerse). */
+    @Synchronized
+    fun forget(ctx: Context) {
+        cached = null
+        try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit() } catch (e: Throwable) { }
+        try { ctx.deleteSharedPreferences(PREFS) } catch (e: Throwable) { }
+        try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) } catch (e: Throwable) { }
+    }
+
     /**
      * La clave de datos. create = true (la app): la crea si aún no existe. create = false (sin la app): solo usa una que ya existe;
      * si no hay, null (en ese teléfono el cifrado en reposo no está activo: los archivos se leen en claro, como en la app).
