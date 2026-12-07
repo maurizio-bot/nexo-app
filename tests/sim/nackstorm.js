@@ -44,7 +44,7 @@ const logs = [];
   st._sendFailed = function () { return false; };
   const t0 = Date.now();
   const idx = []; for (let i = 0; i < Math.min(st.total, 30); i++) idx.push(i);
-  for (let k = 0; k < 60; k++) { AS._handleNack({ m: 'mtestnack1', k: idx }); await sleep(100); }
+  for (let k = 0; k < 60; k++) { AS._handleNack({ m: 'mtestnack1', k: idx }, 'net:' + dst); await sleep(100); } // 07-12: el NACK llega por el enlace del envío
   await sleep(2500);
   const retx = logs.filter((l) => l.t >= t0 && /_retransmitWindow: \[/.test(l.s) && /mtestnack1/.test(l.s)).length;
   const nackLogs = logs.filter((l) => l.t >= t0 && /handleNack:/.test(l.s) && /mtestnack1/.test(l.s)).length;
