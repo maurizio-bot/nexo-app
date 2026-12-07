@@ -23,6 +23,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Copia de tu cuenta en el teléfono: ahora se activa con un interruptor en Ajustes → Copia de seguridad y se guarda sola en Documentos › Nexbeat.
 - El enlace de invitación vuelve a abrir Nexbeat.
+- Deslizar hacia abajo la lista de chats también pone al día tus chats con cada contacto.
 </es-419>
 <!-- /APK -->
 
