@@ -95,12 +95,19 @@ class OutboxBle(
                 if (type !in RELAY_TYPES || my.isEmpty() || to == my || !Regex("^nx[0-9a-z]{8}$").matches(to) || !RELAY_ID.matches(id)) return null
                 val hp = maxOf(0, o.optInt("hp", 0)) + 1
                 if (hp > RELAY_MAX_HOPS) return null
+                // Seguridad 07-12: la clave lleva la huella del contenido (sin 'hp'): un paquete FALSO con el msgId real (va en claro) ya no
+                // hace que el real se tome por «ya reenviado» (relayed/nativeSent) ni ocupa su sitio en lo guardado (held)
+                o.remove("hp")
+                val fp = fingerprint(o.toString())
                 o.put("hp", hp)
                 // primer salto de un mensaje no sellado: el enlace es de quien lo escribió (para devolverle su ✓✓ por aquí)
                 val origin = if (hp == 1 && type != "sx") (o.optString("from").ifEmpty { o.optString("fromNexoId") }).trim().lowercase() else ""
-                Relay(to, "$type:$id:$to", o.toString(), type == "chat" || type == "sx", hp, if (origin != my && Regex("^nx[0-9a-z]{8}$").matches(origin)) origin else "")
+                Relay(to, "$type:$id:$to#$fp", o.toString(), type == "chat" || type == "sx", hp, if (origin != my && Regex("^nx[0-9a-z]{8}$").matches(origin)) origin else "")
             } catch (e: Exception) { null }
         }
+        /** Seguridad 07-12: huella (SHA-256, 128 bits en hex) de un paquete de paso. */
+        fun fingerprint(s: String): String = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8))
+            .take(16).joinToString("") { "%02x".format(it) }
         const val CHALLENGE_RETRY_MS = 4000L
         private val rnd = java.security.SecureRandom()
         fun randomHex(bytes: Int): String { val b = ByteArray(bytes); rnd.nextBytes(b); return b.joinToString("") { "%02x".format(it) } }
@@ -155,6 +162,8 @@ class OutboxBle(
 
     /** 3315: un paquete Jump que el nativo reenvía (o guarda hasta que el enlace del destino hable). */
     class Relay(val to: String, val key: String, val json: String, val msg: Boolean, val hp: Int, val origin: String = "") {
+        /** «tipo:msgId» para el registro (la clave lleva además destino y huella) */
+        val name: String get() = key.substringBefore('#').substringBeforeLast(':')
         var from = ""      // enlace por el que llegó (no se le devuelve)
         var at = 0L        // cuándo llegó
     }
@@ -361,7 +370,7 @@ class OutboxBle(
         val t = now()
         expireRelay(t)
         if (!relayBudget(mac, t)) return false // demasiados de un mismo enlace: lo ve la app (si está viva decide ella)
-        if (r.msg && !relayOk()) { link.log("Puente sin la app: batería baja: no hago de puente para ${r.key.substringBeforeLast(':')}"); return false }
+        if (r.msg && !relayOk()) { link.log("Puente sin la app: batería baja: no hago de puente para ${r.name}"); return false }
         val last = relayed[r.key]
         if (last != null && t - last < RELAY_AGAIN_MS) return true // ya salió hace poco: el reintento del que lo mandó no se reenvía otra vez
         r.from = mac; r.at = t
@@ -373,7 +382,7 @@ class OutboxBle(
         if (mine.size >= RELAY_HOLD_PER_LINK) held.remove(mine.first().key)
         while (held.size >= RELAY_HOLD_MAX) held.remove(held.keys.first())
         held[r.key] = r
-        link.log("Puente sin la app: ${r.key.substringBeforeLast(':')} para ${r.to}: sin enlace con él ahora, espera a que aparezca (salto ${r.hp})")
+        link.log("Puente sin la app: ${r.name} para ${r.to}: sin enlace con él ahora, espera a que aparezca (salto ${r.hp})")
         return false
     }
 
@@ -420,7 +429,7 @@ class OutboxBle(
         nativeSent.remove(r.key); nativeSent[r.key] = t
         while (nativeSent.size > 256) nativeSent.remove(nativeSent.keys.first())
         relayedCount++
-        link.log("Puente sin la app: ${r.key.substringBeforeLast(':')} para ${r.to} sale por $mac (salto ${r.hp})")
+        link.log("Puente sin la app: ${r.name} para ${r.to} sale por $mac (salto ${r.hp})")
         return true
     }
 
@@ -435,8 +444,8 @@ class OutboxBle(
         if (r.hp < 2) return false
         val t = now()
         val n = nativeSent[r.key]
-        if (n != null && t - n < APP_SKIP_MS) { link.log("Puente: ${r.key.substringBeforeLast(':')} para ${r.to} ya lo reenvió el nativo: la app no lo repite"); return true }
-        if (held.remove(r.key) != null) link.log("Puente: ${r.key.substringBeforeLast(':')} para ${r.to} lo reenvió la app: el nativo ya no lo guarda")
+        if (n != null && t - n < APP_SKIP_MS) { link.log("Puente: ${r.name} para ${r.to} ya lo reenvió el nativo: la app no lo repite"); return true }
+        if (held.remove(r.key) != null) link.log("Puente: ${r.name} para ${r.to} lo reenvió la app: el nativo ya no lo guarda")
         relayed.remove(r.key); relayed[r.key] = t
         while (relayed.size > 256) relayed.remove(relayed.keys.first())
         return false

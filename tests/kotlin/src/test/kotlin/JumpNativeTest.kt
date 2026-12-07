@@ -217,4 +217,39 @@ class JumpNativeTest {
         o.heard("c01", ping(C)); o.heard("s24", chat("msg_1"))
         assertFalse(o.appSent(chat("msg_1")), "sin 'hp' es un mensaje propio: sale siempre")
     }
+    // Seguridad 07-12: la clave de «ya reenviado / guardado» era tipo:msgId:destino (el msgId va en claro). Un vecino adelantaba un
+    // paquete FALSO con el msgId real: el real se tomaba por «ya salió hace poco» y no se reenviaba (y la app, con nativeSent, tampoco).
+    private fun falso(id: String) = chat(id).replace("e2:cifrado", "e2:falso")
+    private fun texto(p: JSONObject) = p.getJSONObject("payload").getString("text")
+
+    @Test fun unFalsoConElMismoMsgIdNoTapaAlReal() {
+        val (f, o) = rig()
+        f.ready.addAll(listOf("s24", "c01", "evil"))
+        o.heard("c01", ping(C))
+        o.heard("evil", falso("msg_1"))
+        o.heard("s24", chat("msg_1"))
+        assertEquals(listOf("e2:falso", "e2:cifrado"), f.sent.map { texto(it.second) }, "el real sale aunque antes pasó un falso con su msgId")
+        f.clock += 5_000L; o.heard("s24", chat("msg_1"))
+        assertEquals(2, f.sent.size, "el real repetido (mismo contenido) sí cuenta como ya reenviado")
+    }
+
+    @Test fun laAppNoSeSaltaElRealPorqueElNativoSacoUnFalso() {
+        val (f, o) = rig()
+        f.ready.addAll(listOf("c01", "evil"))
+        o.heard("c01", ping(C))
+        o.heard("evil", falso("msg_1"))
+        assertEquals(1, f.sent.size)
+        assertFalse(o.appSent(chat("msg_1", hp = 1)), "la app reenvía el real: no es lo que sacó el nativo")
+        assertTrue(o.appSent(falso("msg_1").let { JSONObject(it).put("hp", 1).toString() }), "el mismo falso sí cuenta como ya salido")
+    }
+
+    @Test fun unFalsoGuardadoNoOcupaElSitioDelReal() {
+        val (f, o) = rig()
+        f.ready.addAll(listOf("s24", "evil"))
+        o.heard("evil", falso("msg_1"))
+        o.heard("s24", chat("msg_1"))
+        assertEquals(2, o.heldCount(), "los dos esperan al destino: el falso no quita el sitio al real")
+        f.ready.add("c01"); o.heard("c01", ping(C))
+        assertTrue(f.sent.any { it.first == "c01" && texto(it.second) == "e2:cifrado" })
+    }
 }
