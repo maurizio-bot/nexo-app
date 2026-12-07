@@ -45,6 +45,8 @@ var CLOSE_FILE = 'nexo_fenix_close.json';  // 3137: días con Bluetooth con cada
 var DAY = 86400000;
 // Fase 3 (dueño 06-12, APROBADO; fenix_regla.js): la regla se ajusta a los contactos válidos (4+ → 4 confirmaciones, 3 → 3, 2 → 2,
 // 1 → 1 + PIN), siempre con UNA en persona por Bluetooth (K_bt). Antes (02-12): «3 de 4», «4 de 6», «6 de 10», todo en persona.
+// Seguridad 07-12 (B): cambió el candado de lo de Google (PIN o K_bt): que la copia de la cuenta se refresque (copia_cuenta.js)
+function _copiaCambio() { try { window.dispatchEvent(new CustomEvent('nexo:copia:cambio', { detail: { fenix: 1 } })); } catch (e) {} }
 function _tier(el) { return fxRule(Math.max(1, el)); }
 var CFG = { n: 10, t: 6, min: 1, mirror: 20, pingMs: DAY, lostMs: 7 * DAY, tickMs: 60000, rebuildMs: 600000,
   maxOwners: 50, maxBlob: 400000, resetMs: 7 * DAY,
@@ -157,6 +159,7 @@ export class Fenix {
     delete this.roto.pz; // un PIN nuevo sustituye al que no se pudo leer
     await this._savePin();
     if (this.state && this.state.pin) { this.state.redo = 'PIN nuevo'; await this._saveState(); }
+    _copiaCambio();
     console.log('[FENIX] PIN de Fénix puesto (Argon2id: ' + (Date.now() - t0) + ' ms en este teléfono)'); // (lo que tarda cada intento: va al diagnóstico)
     setTimeout(this.tick.bind(this), 500);
     return true;
@@ -362,6 +365,7 @@ export class Fenix {
     if (this._ks && this._ks.length) this.state.oldKs = this._ks.slice(0, 8); // 07-12: las llaves de antes (su archivo) siguen abriendo sus segmentos
     console.log('[FENIX] Activado: clave maestra creada y partida en ' + tr.n + ' fragmentos (' + tr.t + ' para recuperar)');
     await this._saveState();
+    _copiaCambio();
   }
   // El escalón según los guardianes posibles; con cfg.n/cfg.t cambiados a mano (pruebas) mandan ésos
   _tierFor(el) { return (this.cfg.n !== CFG.n || this.cfg.t !== CFG.t) ? { n: this.cfg.n, t: this.cfg.t, pin: false, r: FX_RULE } : el > 0 ? _tier(el) : null; }
@@ -379,6 +383,7 @@ export class Fenix {
     s.op = (tr.pin && this.pz && this.pz.op && this.pz.op.kid) || null; // seguridad 07-12: con qué alta del guardián va K_pin
     s.k = sp.k; s.kb = sp.kb; s.r = FX_RULE; s.pin = !!tr.pin; s.shares = sp.shares; s.n = tr.n; s.t = tr.t; s.blob = null; s.accHash = null; s.backupAt = 0; s.ros = null;
     console.log('[FENIX] Pedazos rehechos con llave nueva (' + why + '): ' + tr.t + ' de ' + tr.n + '; los anteriores ya no sirven');
+    _copiaCambio();
     this._assign(el);
     await this._maybeBackup();
   }
