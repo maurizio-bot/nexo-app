@@ -24,6 +24,16 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~15:10 México — FÉNIX: orden del dueño «terminar Fénix» (sesión «NEXO strategy review 2027», sin código).** Lo que
+  falta según los documentos: **Fénix Entorno fase 2** (`nexo-private/seguridad/FENIX_ENTORNO.md` §8–§10; hoy OCULTO, `feEnabled()`
+  apagado): (1) llave del veto en el Keystore con autenticación obligatoria (Kotlin; cierra el límite 2 de §9–§10); (2) pregunta
+  activa al teléfono viejo al pedir la recuperación (sí/no con desbloqueo, por Bluetooth e internet); (3) un «reclamo» al teléfono
+  viejo exige ≥ 1 atestación válida de un guardián propio; (4) frenar envíos sensibles en conflicto llave vieja/nueva; (5) retrato vivo
+  + firma viva (aprobados 16-11, §7) como evidencia `ev` rango 2 — diseño visible: enseñar pantallas al dueño antes; (6) encenderlo.
+  Además (`docs/FENIX.md` fase 2): **fotos/vídeos/archivos** en el respaldo (hoy solo cuenta + textos), por Wi-Fi. Empezar por 1–4
+  (sin pantallas nuevas), cada uno con su prueba roja antes en `tests/sim/fenixentorno.js`. La APK la lleva «Revisión de sesiones
+  anteriores» (prepush en verde a las ~14:35, sube al terminar): no duplicarla. Texto público acordado: «tu copia de seguridad no
+  está en ningún servidor ni depende de ninguna empresa» (solo «tu cuenta» mientras no se respalden fotos).
 - **07-12 ~14:20 México — sesión de diagnósticos 3239 CERRADA (orden del dueño: sigue solo «Revisión de sesiones anteriores»).** En
   NEXOCHAT [skip ci], entran en la próxima APK: ff3c8a0 (diag. Motorola 13:03: `net→ninguno` por el aviso «me voy» del contacto y su
   vuelta no mandan `cambio_camino`; caminotarde C3) y b66ce0a/7e1cfae (lpvida S8 → S8V A menor ≤ 30 s y S8R A mayor ≤ 5 s, siempre
