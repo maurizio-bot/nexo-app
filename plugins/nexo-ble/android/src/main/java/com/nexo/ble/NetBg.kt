@@ -60,7 +60,8 @@ class NetBg(
     private val onBlob: (id: String, json: String?) -> Unit = { _, _ -> },
 ) {
     // lee (fase 1, 28-11): los relés donde lee ese contacto (su último anuncio, ya filtrado por la app con lecturasDe); vacío = no se sabe
-    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList())
+    // rep (SEG-3, 07-12): ese contacto escucha repartido con mi misma lista común: lo suyo va al par de relés de la etiqueta
+    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false)
     // 3190: solicitud de contacto de mi buzón. kind = "req" (me quieren agregar) o "acc" (aceptó una solicitud MÍA); twin = nombre del
     // contacto que ya tengo con ese mismo nombre y otro NEXO ID (posible impostor), o ""
     class Req(val from: String, val name: String, val kind: String, val twin: String = "")
@@ -357,12 +358,14 @@ class NetBg(
     }
     // Fase 1: las conexiones a las que va un sobre (para nx, solo las suyas si sé dónde lee; sin nx, las mías que publican), con la
     // MISMA política que la app (RelayPolicy.targets): nunca a un relé en pausa
-    private fun targetsFor(nx: String?, baja: Boolean = false): List<WsClient> = targetRelays(nx, baja).mapNotNull { it.ws }
+    private fun targetsFor(nx: String?, baja: Boolean = false, tag: String? = null): List<WsClient> = targetRelays(nx, baja, tag).mapNotNull { it.ws }
     // 02-12 (damus «you are noting too much»): además, solo los relés con sitio este minuto (tope por relé; el saludo, la mitad)
-    private fun targetRelays(nx: String?, baja: Boolean): List<Relay> {
+    private fun targetRelays(nx: String?, baja: Boolean, tag: String? = null): List<Relay> {
         val now = System.currentTimeMillis()
         val list = synchronized(lock) { relays.values.toList() }
-        val lee = if (nx != null) readsOf(nx) else null
+        var lee = if (nx != null) readsOf(nx) else null
+        // SEG-3: como la app (_publishNow): si escucha repartido, solo los de su lista que son del par de la etiqueta
+        if (nx != null && tag != null && lee != null && contacts.firstOrNull { it.nx == nx }?.rep == true) lee = RelayPolicy.destinosReparto(tag, repU, lee)
         val t = RelayPolicy.targets(list.map { RelayPolicy.View(it.url, it.ws?.open == true, it.pause?.hasta ?: 0L, it.lo) }, lee, now)
         if (t.publicar.isEmpty() && t.motivo != "sin_reles") routeNote(nx ?: "", t.motivo, now)
         val byUrl = list.associateBy { it.url }
@@ -400,9 +403,12 @@ class NetBg(
 
     // Fase 1 (28-11): dónde lee cada contacto (nx → (relés, desde cuándo lo sé)): lo da la app al configurar y se pone al día con sus saludos
     private val peerReads = HashMap<String, Pair<List<String>, Long>>()
+    // SEG-3: la lista común de relés públicos con la que se reparten las etiquetas (la da la app)
+    @Volatile var repU: List<String> = emptyList(); private set
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
-                  lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap()) {
+                  lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList()) {
         synchronized(lock) {
+            this.repU = ru
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
             if (me.lowercase() != this.me) { relays.values.forEach { it.gapSince = -1L; it.gapAsked = false }; gapsForApp.clear() }
             this.me = me.lowercase(); this.contacts = list
@@ -901,7 +907,7 @@ class NetBg(
     // Sella `body` para la pareja y lo sube a los relés abiertos (misma etiqueta y sobre que NetLink.send). false si no hay relé abierto.
     private fun publishSealed(c: Contact, body: JSONObject, ttlSecs: Long, baja: Boolean = false): Boolean {
         if (synchronized(lock) { relays.values.none { it.ws?.open == true } }) return false
-        if (targetsFor(c.nx, baja).isEmpty()) return false // fase 1: sus relés en pausa o cerrados (02-12: o llenos este minuto): no se sella para nada
+        if (targetsFor(c.nx, baja, Secp256k1.hex(Secp256k1.xOnly(tagKey(c.kraw, c.nx, day(0))))).isEmpty()) return false // fase 1: sus relés en pausa o cerrados (02-12: o llenos este minuto): no se sella para nada
         return publishEvent(sealedEvent(c, body, ttlSecs), c.nx, baja)
     }
     private fun sealedEvent(c: Contact, body: JSONObject, ttlSecs: Long): JSONObject {
@@ -914,7 +920,7 @@ class NetBg(
     // rotando; el resto de reserva por si uno no da OK en 4 s o dice que no), no a todos sus relés. PORQUÉ: con la app oculta este nativo
     // seguía mandando cada ✓✓ y saludo a los 4–6 relés del contacto y los relés nos frenaban («too many gift wraps», diag. S24 3229).
     private fun publishEvent(ev: JSONObject, nx: String?, baja: Boolean = false): Boolean {
-        val open = targetRelays(nx, baja)
+        val open = targetRelays(nx, baja, pTagOf(ev)) // SEG-3: la etiqueta decide el par de relés
         if (open.isEmpty()) return false
         val frame = JSONArray(listOf("EVENT", ev)).toString()
         if (nx != null && readsOf(nx) != null) return publishCopias(ev.optString("id"), frame, open, nx)
@@ -922,6 +928,7 @@ class NetBg(
         for (r in open) try { if (sendTo(r, frame)) sent = true } catch (e: Exception) {}
         return sent
     }
+    private fun pTagOf(ev: JSONObject): String? = try { val t = ev.optJSONArray("tags"); (0 until (t?.length() ?: 0)).map { t!!.optJSONArray(it) }.firstOrNull { it != null && it.optString(0) == "p" }?.optString(1) } catch (e: Exception) { null }
     private fun sendTo(r: Relay, frame: String): Boolean {
         if (r.ws?.send(frame) != true) return false
         synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) }; return true

@@ -197,12 +197,12 @@ export class NetLink {
   }
 
   async _refreshTags() {
-    var me = this.me(), cs = this._netContacts(), inTags = new Map(), keys = [];
+    var me = this.me(), cs = this._netContacts(), inTags = new Map(), keys = [], tagSk = new Map(); // SEG-3: etiqueta → su clave (NIP-42 por relé)
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       try {
         var pair = await this._pair(nx, cs[i].publicKey);
-        [0, -1].forEach(function(o) { var t = this._tag(pair, me, _day(o)); inTags.set(t.pub, nx); keys.push(t.sk); }, this);
+        [0, -1].forEach(function(o) { var t = this._tag(pair, me, _day(o)); inTags.set(t.pub, nx); keys.push(t.sk); tagSk.set(t.pub, t.sk); }, this);
       } catch (e) {}
     }
     // Alta por ID (ronda 2779): mi propio buzón de solicitudes (hoy y ayer), para recibir solicitudes de contacto de
@@ -210,13 +210,17 @@ export class NetLink {
     // abierta: en segundo plano no se escuchan solicitudes (quedan en el buzón del relé hasta que se abre la app).
     var reqTags = new Map();
     if (me && (typeof document === 'undefined' || document.visibilityState !== 'hidden') && this._wantReq !== false) {
-      [0, -1].forEach(function(o) { var sk = _reqScalar(me, _day(o)); reqTags.set(_reqTagPub(me, _day(o)), sk); keys.push(sk); });
+      [0, -1].forEach(function(o) { var sk = _reqScalar(me, _day(o)), pb = _reqTagPub(me, _day(o)); reqTags.set(pb, sk); keys.push(sk); tagSk.set(pb, sk); });
     }
     this.inTags = inTags; this.reqTags = reqTags; this.tagKeys = keys;
     var pa = this._presAuthors(cs); // 06-12: los avisos de presencia de mis contactos (por firmante)
     var gt = { map: new Map(), keys: [] }; try { gt = this._grpTagsCalc(); } catch (e) {} // 06-12: las etiquetas de mis grupos (un sobre por mensaje)
     if (gt.keys.length) this.tagKeys = keys.concat(gt.keys);
-    var sig = Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).concat(Array.from(pa.keys())).concat(Array.from(gt.map.keys())).sort().join(',');
+    Array.from(gt.map.keys()).forEach(function(pb, i) { if (gt.keys[i]) tagSk.set(pb, gt.keys[i]); });
+    this.tagSk = tagSk;
+    // SEG-3: el reparto depende de dónde leo, de lo que anuncié y de quién publica repartido: si cambia, se vuelve a suscribir
+    var rsig = ''; try { var self1 = this; rsig = this.myReads().join(',') + '|' + this._repHist().map(function(l) { return l.join(','); }).join(';') + '|' + cs.map(function(c) { var n = _nid(c.nexoId || c.deviceUUID); return self1._repFrom(n) ? n : ''; }).join(','); } catch (eR) {}
+    var sig = rsig + '#' + Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).concat(Array.from(pa.keys())).concat(Array.from(gt.map.keys())).sort().join(',');
     var changed = sig !== this._tagSig;
     this._tagSig = sig;
     return changed;
@@ -504,6 +508,7 @@ export class NetLink {
     // Concierto: la ubicación que manda el NATIVO del buscado (app dormida): solo la abre la app del que busca (concierto.ccNativeLoc)
     if (typeof o.ccl === 'string' && o.ccl.length < 400 && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(nx, o.ccl); } catch (e) {} }
     var t = Number(o.t) || 0, now = Date.now();
+    try { this._repRx(nx, o); } catch (eR) {} // SEG-3: reparto de etiquetas (ts / tk)
     var faltaLlave = false; try { faltaLlave = this._presRx(nx, o); } catch (e) {} // 06-12: su llave de presencia / ¿sabe de presencia? / ¿tiene la mía?
     // Su dirección de Tor (va en el saludo cifrado): si los dos tenemos Tor, conectar directamente
     if (typeof o.o === 'string' && /^[a-z2-7]{56}\.onion$/.test(o.o)) { peer.onion = o.o; peer.torPort = Number(o.op) || 0; this._torDial(nx); }
@@ -599,7 +604,7 @@ export class NetLink {
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       if (isBlocked(nx) || fxRevHas(nx)) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
-      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [] }); } catch (e) {}
+      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repTo(nx) ? 1 : 0 }); } catch (e) {} // SEG-3: rep
     }
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): la parte nativa también escucha mi
     // buzón de solicitudes en segundo plano y avisa. Para eso: todos mis contactos (NEXO ID y nombre: «ya es contacto» y el aviso de
@@ -616,12 +621,13 @@ export class NetLink {
     var lo = [], self0 = this; this.relays.forEach(function(r, u) { if (r.lo && !r.gw && self0.relayUrls().indexOf(u) < 0) lo.push(u); });
     var cool = this.relayPauses(), nowS = Date.now();
     var gt = []; try { gt = this._bgGrpTags(); } catch (e) {} // 07-12: etiquetas PÚBLICAS de los sobres de mis grupos → grupo y quién (aviso sin la app)
-    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';'); }).join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(','); // 3323; 07-12 gt
+    this._repNote(this.relayUrls()); // SEG-3: lo que leerá mi parte nativa también es una lista que alguien puede tener
+    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : ''); }).join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(','); // 3323; 07-12 gt
     // Desde justo después de lo último que recogió la app (lo ya visto no vuelve a avisar)
     var since = this.state.lastSeen ? this.state.lastSeen + 1000 : Date.now() - 600000;
     if (sig === this._bgSig && !this._bgSinceDirty) return;
     this._bgSig = sig; this._bgSinceDirty = false;
-    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt }); } catch (e) {}
+    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt }); } catch (e) {}
   }
 
   _saveState() {
@@ -706,6 +712,7 @@ export class NetLink {
     // teléfono, Contestar/Rechazar), no como un aviso de mensaje. El síntoma del dueño era justo ese: con la pantalla
     // apagada sonaba y llegaba «un mensaje nuevo» en vez de la pantalla de llamada.
     else { body.p = String(content); var nid = this._newMsgId(body.p); if (nid) body.n = nid; var callOffer = nid ? this._isCallOffer(body.p) : false; if (callOffer) body.cl = 1; }
+    this._repFields(nx, body); // SEG-3: «te publico repartido»
     this._wakeFields(nx, body); // SEG-1: su boleto del toque, una vez por periodo aunque no haya mensaje nuevo
     this._presFields(nx, body, !!(opts && opts.hello)); // 06-12: mi llave de presencia (en el saludo; en lo demás, hasta que la tenga)
     // 3087: «colgar» del que llama (env.ce = id de su oferta) también por fuera del sobre: la escucha nativa de internet (NetBg) deja
@@ -854,6 +861,7 @@ export class NetLink {
     if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; }
     if (this.fcmToken) { if (nx) body.f = this._myWakeFor(nx); else if (!this._wakeK) body.f = this.fcmToken; }
     if (this._ownHealthy()) body.ro = 1;
+    var tsH = this._repH(); if (tsH) body.ts = tsH; // SEG-3: escucho repartido con esta lista común (publícame en el par de relés de cada etiqueta)
     body.lr = this.myReads();
     body.lv = this._readsVersion(body.lr);
     body.jv = 1;

@@ -1,0 +1,10 @@
+{
+  "nota": "SEG-3 (07-12): reparto de etiquetas entre relés. Lo comprueban src/core/ruta/reparto.js (tests/sim/reparto.js) y RelayPolicy.kt (RelayPolicyRepartoTest.kt).",
+  "u": ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom"],
+  "huella": "94a51311",
+  "reparto": [
+    ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ["wss://nostr.mom", "wss://nos.lol"]],
+    ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ["wss://nostr.mom", "wss://relay.damus.io"]],
+    ["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", ["wss://nos.lol", "wss://relay.primal.net"]]
+  ]
+}

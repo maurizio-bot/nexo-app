@@ -16,6 +16,26 @@ object RelayPolicy {
     const val LECTURAS_VIGENCIA_MS = 24 * 3_600_000L
     const val LECTURAS_MAX = 12
 
+    // ===== SEG-3 (07-12): reparto de etiquetas entre relés (= src/core/ruta/reparto.js, mismo hash y orden; vector común) =====
+    const val REPARTO_K = 2
+    private fun sha256Hex(s: String): String = java.security.MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    /** Los REPARTO_K relés de la lista común `u` en los que se escucha (y se publica) la etiqueta `tag`. Con ≤ K relés, todos. */
+    fun reparto(tag: String, u: List<String>): List<String> {
+        val l = u.take(LECTURAS_MAX)
+        if (l.size <= REPARTO_K) return l
+        return l.map { it to sha256Hex("nexo-rep1|$tag|$it") }
+            .sortedWith(Comparator { a, b -> if (a.second != b.second) b.second.compareTo(a.second) else a.first.compareTo(b.first) })
+            .take(REPARTO_K).map { it.first }
+    }
+    /** Huella de la lista común (8 hex), la misma que anuncia la app (ts / tk). */
+    fun huellaUniverso(u: List<String>): String = sha256Hex("nexo-rep1|" + u.joinToString(",")).take(8)
+    /** Quien manda: de su lista (lee), los que son de la etiqueta; si ninguno, toda su lista (como antes). */
+    fun destinosReparto(tag: String, u: List<String>, lee: List<String>?): List<String>? {
+        if (lee.isNullOrEmpty()) return lee
+        val r = reparto(tag, u); val x = lee.filter { it in r }
+        return x.ifEmpty { lee }
+    }
+
     // La pausa de un relé para publicar: tipo de «no», cuántos seguidos, cuándo fue el último y hasta cuándo dura (ms)
     data class Pause(val kind: String, val n: Int, val at: Long, val hasta: Long, val pesado: Boolean = false)
     // Lo que la política necesita de cada relé (en el orden de mi lista)

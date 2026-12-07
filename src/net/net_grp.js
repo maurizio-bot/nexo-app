@@ -3,6 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
+import { destinosReparto } from '../core/ruta/reparto.js';
 // Métodos de NetLink: UN SOBRE POR MENSAJE DE GRUPO (docs/PRESENCIA_RELES.md condición 7, aprobado por el dueño 06-12; diag. S24 3229:
 // los relés nos frenaron, «too many gift wraps»). Antes un mensaje de grupo era un sobre por miembro (groups.js sendText): 25 sobres por
 // mensaje en un grupo de 26. Ahora, a los miembros que pueden leerlo (su build sabe, ya tienen mi llave del grupo y su app está a la
@@ -80,7 +81,9 @@ export const netGrp = {
     var usable = function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.lo && !r.fetchOnly && !self.relayCooling(r, now) && !self._relayFull(r, u, now, false)); };
     var chosen = [];
     (cub || []).forEach(function(nx) {
-      var ok = (self.peerReads(nx) || []).filter(usable);
+      var lee = self.peerReads(nx) || [];
+      if (self._repTo(nx)) lee = destinosReparto(tag.pub, self._repU(), lee); // SEG-3: el par de relés de la etiqueta del grupo
+      var ok = lee.filter(usable);
       var want = Math.min(2, ok.length), have = ok.filter(function(u) { return chosen.indexOf(u) >= 0; }).length;
       self._ordenReles(ok).forEach(function(u) { if (have < want && chosen.indexOf(u) < 0) { chosen.push(u); have++; } });
     });
