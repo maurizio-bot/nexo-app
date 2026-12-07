@@ -14,19 +14,19 @@
 <link rel="icon" href="logo.png">
 <title>Nexbeat — Todos para uno</title>
 <style>
-  :root { --bg: #0d1120; --text: #f4f5fb; --muted: rgba(235,240,255,.80); --line: rgba(255,255,255,.14); --card: rgba(255,255,255,.07); --a: #00c8ff; --b: #a855f7; }
+  :root { --bg: #000000; --text: #f4f5fb; --muted: rgba(235,240,255,.80); --line: rgba(255,255,255,.14); --card: rgba(255,255,255,.07); --a: #00c8ff; --b: #a855f7; }
   * { box-sizing: border-box; }
   html { background: var(--bg); scroll-behavior: smooth; }
   body { margin: 0; color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; background: var(--bg); }
   .aur { position: fixed; inset: 0; pointer-events: none; z-index: 0;
     background: radial-gradient(55vmax 55vmax at -10% -15%, rgba(0,200,255,.26), transparent 60%), radial-gradient(55vmax 55vmax at 110% 115%, rgba(168,85,247,.28), transparent 60%); }
   .herobg { position: absolute; left: 0; right: 0; top: 0; height: 920px; z-index: 0; pointer-events: none;
-    background: linear-gradient(90deg, #0d1120 0%, rgba(13,17,32,.85) 30%, rgba(13,17,32,0) 62%), linear-gradient(0deg, #0d1120 0%, rgba(13,17,32,0) 30%), url(fondo.jpg) right -80px center/auto 100% no-repeat; }
-  @media (max-width: 760px) { .herobg { height: 640px; background: linear-gradient(0deg, #0d1120 8%, rgba(13,17,32,.55) 55%, rgba(13,17,32,.15) 100%), url(fondo.jpg) 62% 0/auto 100% no-repeat; } }
+    background: linear-gradient(90deg, #000000 0%, rgba(0,0,0,.85) 30%, rgba(0,0,0,0) 62%), linear-gradient(0deg, #000000 0%, rgba(0,0,0,0) 30%), url(fondo.jpg) right -80px center/auto 100% no-repeat; }
+  @media (max-width: 760px) { .herobg { height: 640px; background: linear-gradient(0deg, #000000 8%, rgba(0,0,0,.55) 55%, rgba(0,0,0,.15) 100%), url(fondo.jpg) 62% 0/auto 100% no-repeat; } }
   .wrap { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 0 16px; }
   nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: #fff; text-decoration: none; }
-  .brand img { width: 38px; height: 38px; border-radius: 11px; box-shadow: 0 0 22px rgba(0,200,255,.45); }
+  .brand img { width: 38px; height: 38px; border-radius: 11px; }
   nav a.l { color: var(--muted); text-decoration: none; font-size: 14px; margin-left: 16px; }
   .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding: 48px 0 56px; }
   .kick { color: #ff6a4d !important; border-color: rgba(255,35,1,.45) !important; display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; margin-bottom: 18px; }
@@ -41,9 +41,9 @@
   .orbit { position: absolute; left: 50%; top: 50%; width: 270px; height: 270px; margin: -135px; border-radius: 50%; border: 1px dashed rgba(255,255,255,.18); animation: spin 22s linear infinite; }
   .orbit b { position: absolute; width: 52px; height: 52px; margin: -26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); animation: spin 22s linear infinite reverse; }
   .orbit b:nth-child(1) { left: 50%; top: 0; } .orbit b:nth-child(2) { left: 100%; top: 50%; } .orbit b:nth-child(3) { left: 50%; top: 100%; } .orbit b:nth-child(4) { left: 0; top: 50%; }
-  .core { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; border-radius: 34px; background: #000 url(logo.png) center/cover no-repeat; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 0 70px rgba(0,200,255,.45); animation: breath 3.2s ease-in-out infinite; }
+  .core { position: absolute; left: 50%; top: 50%; width: 120px; height: 120px; margin: -60px; border-radius: 34px; background: #000 url(logo.png) center/cover no-repeat; box-shadow: 0 0 0 1px rgba(255,255,255,.14); animation: breath 3.2s ease-in-out infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  @keyframes breath { 50% { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 0 90px rgba(168,85,247,.55); } }
+  @keyframes breath { 50% { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255,255,255,.2); } }
   section { padding: 44px 0; }
   h2 { font-size: clamp(26px, 4.5vw, 38px); letter-spacing: -.6px; line-height: 1.1; margin: 0 0 12px; }
   .sec-lead { color: var(--muted); font-size: 17px; margin: 0 0 28px; max-width: 640px; }
