@@ -34,7 +34,7 @@ const { importSrc } = require('./srcmod');
   r.render_quita_al_terminar = /d\.status === 'failed' \|\| d\.status === 'done'\) \{ _removeIncomingPlaceholder/.test(src);
   // el progreso real de la bajada: fetchBlob avisa por trozo (blob_mailbox)
   const bm = require('fs').readFileSync(require('path').join(require('./srcmod').buildDir, 'src/net/blob_mailbox.js'), 'utf8');
-  r.bajada_avisa_por_trozo = /o\.progress\(fetched - bad, ptr\.chunks\.length\)/.test(bm);
+  r.bajada_avisa_por_trozo = /o\.progress\(st\.fetched - st\.bad, ptr\.chunks\.length\)/.test(bm);
   r.resultado = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('BLOBAVISO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

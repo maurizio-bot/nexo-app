@@ -260,30 +260,49 @@ export async function fetchBlob(net, ptr, opts) {
   // relés: primero los del puntero (se abren a demanda si hace falta), después cualquier otro abierto
   // Auditoría 23-11 (T-R1): un relé del puntero que NO es de los míos se abre «solo para bajar por id» (sin mi suscripción, sin AUTH,
   // sin publicar) y se cierra al terminar; uno de los míos, como siempre (3073: aunque esté apartado)
-  var urls = [], temp = [];
-  for (var k = 0; k < ptr.relays.length; k++) {
-    var u = ptr.relays[k];
-    try {
-      if (typeof net.isMyRelay === 'function' && typeof net.fetchOnlyOpen === 'function' && !net.isMyRelay(u)) { if (await net.fetchOnlyOpen(u, o.connectMs || 6000)) { urls.push(u); temp.push(u); } }
-      else if (await net.ensureRelay(u, o.connectMs || 6000, true)) urls.push(u);
-    } catch (e) {}
-  }
-  try { return await _fetchFrom(net, ptr, o, log, urls); }
-  finally { temp.forEach(function(x) { try { net.fetchOnlyClose(x); } catch (e) {} }); }
+  // 07-12 (diag. 3236: recibidos del buzón a 2,7 KB/s contra 54 KB/s al enviar): los relés del puntero se abrían DE UNO EN UNO (hasta
+  // 6 s cada uno) antes del primer trozo. Ahora se abren A LA VEZ y se baja de cada uno en cuanto abre, en el orden del puntero entre
+  // los abiertos; los otros relés abiertos (no del puntero) solo cuando ya se resolvieron todos los del puntero (blobabrir.js).
+  var temp = [], done = false, opened = [], pend = ptr.relays.length, wake = null;
+  var poke = function() { var w = wake; wake = null; if (w) w(); };
+  ptr.relays.forEach(function(u) {
+    var foreign = typeof net.isMyRelay === 'function' && typeof net.fetchOnlyOpen === 'function' && !net.isMyRelay(u);
+    var p;
+    try { p = foreign ? net.fetchOnlyOpen(u, o.connectMs || 6000) : net.ensureRelay(u, o.connectMs || 6000, true); } catch (e) { p = false; }
+    Promise.resolve(p).then(function(ok) {
+      if (!ok) return;
+      if (foreign) { if (done) { try { net.fetchOnlyClose(u); } catch (e) {} return; } temp.push(u); }
+      opened.push(u);
+    }, function() {}).then(function() { pend--; poke(); });
+  });
+  var st = { parts: new Array(ptr.chunks.length), byId: new Map(), bad: 0, fetched: 0 }, tried = new Set();
+  ptr.chunks.forEach(function(c) { st.byId.set(c.id, c); });
+  var missing = function() { var m = []; for (var i = 0; i < ptr.chunks.length; i++) if (!st.parts[i]) m.push(i); return m; };
+  try {
+    for (;;) {
+      var next = ptr.relays.filter(function(u) { return opened.indexOf(u) >= 0 && !tried.has(u); }); // orden del puntero
+      if (!next.length && pend === 0) next = (net.openRelayUrls ? net.openRelayUrls() : []).filter(function(u) { return !tried.has(u); });
+      if (!next.length) {
+        if (pend === 0) break;
+        await new Promise(function(res) { wake = res; });
+        continue;
+      }
+      for (var k = 0; k < next.length && missing().length; k++) { tried.add(next[k]); await _fetchRelay(net, ptr, o, log, st, next[k], missing); }
+      if (!missing().length) break;
+    }
+  } finally { done = true; temp.forEach(function(x) { try { net.fetchOnlyClose(x); } catch (e) {} }); }
+  if (!tried.size) throw Object.assign(new Error('Sin relés para bajar el archivo'), { code: 'NET_DOWN' });
+  return _assemble(ptr, st, missing, tried.size);
 }
 
-async function _fetchFrom(net, ptr, o, log, urls) {
-  (net.openRelayUrls ? net.openRelayUrls() : []).forEach(function(u) { if (urls.indexOf(u) < 0) urls.push(u); });
-  if (!urls.length) throw Object.assign(new Error('Sin relés para bajar el archivo'), { code: 'NET_DOWN' });
-  var parts = new Array(ptr.chunks.length), byId = new Map(), bad = 0, fetched = 0;
-  ptr.chunks.forEach(function(c) { byId.set(c.id, c); });
-  var missing = function() { var m = []; for (var i = 0; i < ptr.chunks.length; i++) if (!parts[i]) m.push(i); return m; };
-  for (var u2 = 0; u2 < urls.length; u2++) {
-    var url = urls[u2], ri = ptr.relays.indexOf(url), left = missing();
-    if (!left.length) break;
+async function _fetchRelay(net, ptr, o, log, st, url, missing) {
+  var parts = st.parts, byId = st.byId;
+  {
+    var ri = ptr.relays.indexOf(url), left = missing();
+    if (!left.length) return;
     // lo que este relé debería tener según el puntero; si no sabemos (otro relé), se le pide todo lo que falta
     var want = left.filter(function(i) { var c = ptr.chunks[i]; return ri < 0 || !c.r || !c.r.length || c.r.indexOf(ri) >= 0; });
-    if (!want.length) continue;
+    if (!want.length) return;
     for (var b = 0; b < want.length;) {
       // parte 4 del puente: por Wi-Fi Direct al puente se piden más de una vez (un paquete) y se espera más
       var fb = (net.blobFetchBatch && net.blobFetchBatch(url)) || FETCH_BATCH, fms = o.timeoutMs || 15000;
@@ -296,25 +315,28 @@ async function _fetchFrom(net, ptr, o, log, urls) {
       for (var e2 = 0; e2 < evs.length; e2++) {
         var ev = evs[e2], c = ev && byId.get(ev.id);
         if (!c || parts[c.i]) continue;
-        fetched++;
+        st.fetched++;
         var bytes = null;
         try { if (typeof ev.content === 'string' && ev.content.length <= MAX_CHUNK_BYTES * 2) bytes = _b64ToBytes(ev.content); } catch (e3) { bytes = null; }
         // el id del evento ES la huella del trozo: si el relé tocó un byte, el id recalculado no coincide
-        if (!bytes || bytes.length !== c.n || ev.kind !== BLOB_KIND || _eventId(ev) !== c.id) { bad++; log('[BLOB] trozo ' + c.i + ' de ' + url + ' NO coincide con su huella: se pide a otro relé'); continue; }
+        if (!bytes || bytes.length !== c.n || ev.kind !== BLOB_KIND || _eventId(ev) !== c.id) { st.bad++; log('[BLOB] trozo ' + c.i + ' de ' + url + ' NO coincide con su huella: se pide a otro relé'); continue; }
         parts[c.i] = bytes;
-        if (typeof o.progress === 'function') { try { o.progress(fetched - bad, ptr.chunks.length); } catch (e5) {} }
+        if (typeof o.progress === 'function') { try { o.progress(st.fetched - st.bad, ptr.chunks.length); } catch (e5) {} }
       }
     }
   }
-  var still = missing();
+}
+
+async function _assemble(ptr, st, missing, nRelays) {
+  var still = missing(), bad = st.bad;
   if (still.length) throw Object.assign(new Error('Faltan ' + still.length + ' de ' + ptr.chunks.length + ' trozos'), { code: 'BLOB_INCOMPLETE', missing: still.length, bad: bad });
-  var ct = assembleChunks(parts, ptr);
+  var ct = assembleChunks(st.parts, ptr);
   var hash = await _sha256Hex(ct);
   if (hash !== ptr.hash) throw Object.assign(new Error('La huella del archivo no coincide'), { code: 'BLOB_HASH' });
   var plain;
   try { plain = await decryptBlob(ct, _b64ToBytes(ptr.k), _b64ToBytes(ptr.nonce)); } catch (e4) { throw Object.assign(new Error('No se pudo descifrar (GCM)'), { code: 'BLOB_GCM' }); }
   if (plain.length !== ptr.raw) throw Object.assign(new Error('Tamaño descifrado inesperado'), { code: 'BLOB_HASH' });
-  return { bytes: plain, b64: _bytesToB64(plain), bad: bad, fetched: fetched, relays: urls.length };
+  return { bytes: plain, b64: _bytesToB64(plain), bad: bad, fetched: st.fetched, relays: nRelays };
 }
 
 // ---------- registro del emisor (para borrar del relé al confirmar; la caducidad es la garantía) ----------
