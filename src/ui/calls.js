@@ -38,6 +38,14 @@ var P2P_QUICK_MS = 3000, P2P_QUICK_MAX = 6;
 var DIAG_EVERY_MS = 5000;
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
+// E4: los caminos en rango MALO con ese contacto ({ lan, ble, p2p, net }); sin medida, ninguno (función suelta: _link se usa también sin
+// la clase completa, mandounico.js)
+function _malosDe(ble, nx) {
+  var cal = ble && ble.calidad, m = {};
+  if (!cal || typeof cal.malo !== 'function') return m;
+  ['lan', 'ble', 'p2p', 'net'].forEach(function(k) { try { if (cal.malo(nx, k)) m[k] = true; } catch (e) {} });
+  return m;
+}
 function _emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {} }
 // #dueño 01-11: avisar al nativo que hay (o dejó de haber) una VIDEOLLAMADA activa, para que al irse de la app con el
 // gesto de inicio entre en Picture-in-Picture (miniatura flotante) sin cortar audio/vídeo.
@@ -110,7 +118,7 @@ export class Calls {
     if (Date.now() < (c.p2pRetryAt || 0)) return;
     var lan = ble && ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(c.nx);
     var net = ble && ble.net && typeof ble.net.canReach === 'function' && ble.net.canReach(c.nx);
-    if (lan || !net) return; // misma Wi-Fi: ya va directo; sin internet con él: nada que hacer
+    if ((lan && !this._flojo(c)) || !net) return; // misma Wi-Fi BUENA: ya va directo (E4: floja, se prepara); sin internet con él: nada
     p2p.start(c.nx);
   }
   // 3156: la red del teléfono cambió (Wi-Fi ↔ datos) en plena llamada: la conexión directa vieja ya no sirve. El que llama la rehace
@@ -153,8 +161,33 @@ export class Calls {
     // y vídeo con calidad de Wi-Fi. #dueño: sin enlace directo, por INTERNET (relés): la llamada funciona aunque no estén cerca ni en el mismo
     // Wi-Fi y se mantiene si se cae el Bluetooth/Wi-Fi (failover: _sendFrame reelige cada vez). preferBle: con Bluetooth, el Wi-Fi no cuenta.
     var net = !!(ble.net && typeof ble.net.canReach === 'function' && ble.net.canReach(nx));
-    var c = elegir({ lan: !!wifi, p2p: !!(this.p2p && this.p2p.ready(nx)), ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined }, 'call').orden[0];
+    // E4 (07-12, CAMBIO_CAMINOS_PLAN; M11d/C8): la CALIDAD medida de cada camino entra como hecho `malo` (calidad_live: el peor entre lo mío
+    // y lo que me dijo él con «cq», así los DOS teléfonos cambian a la vez): elegir() salta el camino en MALO mientras haya otro listo que no
+    // lo esté (todos malos → el de siempre). La llamada no se corta: cada trama vuelve a preguntar (_sendPacket) y el otro acepta la voz por
+    // cualquier camino. Lo de antes (preferBle: «la voz del otro dejó de llegar por Wi-Fi») sigue como red de seguridad.
+    var e = elegir({ lan: !!wifi, p2p: !!(this.p2p && this.p2p.ready(nx)), ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined, malo: _malosDe(ble, nx) }, 'call'), c = e.orden[0];
+    this._ultElegir = e;
     return c === 'lan' ? 'lan:' + nx : c === 'p2p' ? 'p2p:' + nx : c === 'ble' ? bt : c === 'net' ? 'net:' + nx : null;
+  }
+  // E4: por qué camino salen de verdad las tramas de la llamada; cada cambio queda en el diagnóstico (y cuántos hubo)
+  _notaCamino(c, link) {
+    var k = /^lan:/.test(link) ? 'lan' : /^p2p:/.test(link) ? 'p2p' : /^net:/.test(link) ? 'net' : 'ble';
+    if (c.camino === k) return;
+    var antes = c.camino, e = this._ultElegir;
+    c.camino = k;
+    if (antes === 'lan') c.lanFueraAt = Date.now();
+    if (!antes) return;
+    c.cambiosCamino = (c.cambiosCamino || 0) + 1;
+    console.log('[CALL] La llamada cambia de camino sin cortarse: ' + antes + ' → ' + k + (e && e.motivo ? ' (' + e.motivo + ')' : '') + ' · cambios ' + c.cambiosCamino); // i18n-ok: registro
+  }
+  // E4: «prepara en intermedio»: el camino de la llamada flojo (o el hueco sin voz) → se prepara otro ya (internet, Bluetooth, ruta Jump;
+  // calidad.preparar, como mucho cada 30 s) y, por internet, la conexión directa aunque haya Wi-Fi (_p2pTick)
+  _flojo(c) {
+    var cal = this.ble && this.ble.calidad;
+    if (!c || !c.camino || !cal || typeof cal.rangoDe !== 'function') return false;
+    var r = null, h = null;
+    try { r = cal.rangoDe(c.nx, c.camino); h = cal.rangoDe(c.nx, 'llamada'); } catch (e) {}
+    return r === 'i' || r === 'm' || h === 'i' || h === 'm';
   }
   canCall(nexoId) { return !!this._link(_nid(nexoId)); }
   // Vídeo por Wi-Fi o por internet (por Bluetooth no cabe: solo voz). Permisivo para PODER iniciar la videollamada por
@@ -516,6 +549,7 @@ export class Calls {
       if (cc.held || cc.peerHeld) { cc.lastRx = Date.now(); if (cc.reconnecting) self._set({ reconnecting: false }); return; }
       var gap = Date.now() - (cc.lastRx || cc.startedAt || Date.now());
       try { if (self.ble && self.ble.calidad) { self.ble.calidad.llamada(cc.nx, gap); if (self.p2p && self.p2p.ready(cc.nx)) self.ble.calidad.p2p(cc.nx, self.p2p, Date.now()); } } catch (eQ) {} // E1 cambio de caminos: hueco y WebRTC = señales de rango
+      try { if (self._flojo(cc) && typeof self.ble.calidad.preparar === 'function') self.ble.calidad.preparar(cc.nx, cc.camino, Date.now()); } catch (eP) {} // E4: prepara en intermedio
       if (gap > rmax) { self._signal(cc.nx, 'end'); self._finish('lost', false); return; }
       var recon = gap > wmin;
       if (recon !== !!cc.reconnecting) self._set({ reconnecting: recon });
@@ -552,7 +586,7 @@ export class Calls {
         (m.fx ? ', filtros: bajado ' + pct(m.fx.duck) + ', los dos ' + pct(m.fx.dt) + ', silencio ' + pct(m.fx.gate) + ', eco ' + Math.round(20 * Math.log10(m.fx.echo || 1e-3)) + ' dB' + (m.fx.delayMs >= 0 ? ' a ' + m.fx.delayMs + ' ms' : '') + (m.fx.headset ? ', con cascos' : '') : '') +
         (m.aec ? ', cancelador de eco ' + m.aec : '') + (m.opus ? ', Opus ' + m.opus : '') +
         (m.bridge ? ', puente: voz del otro mezclada ' + m.bridge.mixedS + ' s' + (m.bridge.droppedS ? ' (tirada ' + m.bridge.droppedS + ' s)' : '') : '') : ', sin audio') +
-      ', por ' + this._linkLabel(link, c.nx));
+      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : ''));
     // Ronda 2769: pistas y vídeo de los dos sentidos (para ver en el diagnóstico por qué no se ve o no se oye)
     if (m && (m.micTrack || m.video)) {
       var v = m.video;
@@ -583,13 +617,19 @@ export class Calls {
   _sendPacket(bytes, kind) {
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || !c.cryptoKey) return;
-    var link = self._link(c.nx, (c.lastRx && Date.now() - c.lastRx > 3000) || (c.rxBleAt && Date.now() - c.rxBleAt < 2000));
+    // Ronda 2768: la voz del otro llega por Bluetooth → la mía también (su Wi-Fi pudo caerse sin cierre limpio). E4: salvo que el Wi-Fi
+    // VOLVIÓ: bueno en mi medida Y él me dijo «bueno» DESPUÉS de que la llamada lo dejara (si no, los dos se seguían por Bluetooth para
+    // siempre); si aun así su voz no llega, a los 3 s vuelve a Bluetooth (lastRx)
+    var now = Date.now(), rxBle = !!(c.rxBleAt && now - c.rxBleAt < 2000), cal = self.ble && self.ble.calidad;
+    try { if (rxBle && c.lanFueraAt && cal && typeof cal.buenoTras === 'function' && cal.buenoTras(c.nx, 'lan', c.lanFueraAt)) rxBle = false; } catch (eB) {}
+    var link = self._link(c.nx, (c.lastRx && now - c.lastRx > 3000) || rxBle);
     if (!link) {
       // Se fue el Wi-Fi y aún no hay Bluetooth: buscarlo ya (sin esperar al margen de espera del Wi-Fi de lan.js)
       if (!c.seeking && self.ble && typeof self.ble._markPeerLost === 'function') { c.seeking = true; console.log('[CALL] Sin enlace: buscando por Bluetooth'); self.ble._markPeerLost(c.nx, { force: true, why: 'llamada' }); }
       return;
     }
     c.seeking = false;
+    if (kind !== 'v') self._notaCamino(c, String(link)); // E4 (la imagen sigue a la voz; sola no cuenta)
     if (!c.netTrouble && /^(net|p2p):/.test(String(link))) c.netTrouble = true; // 3156: por internet: aguanta más un corte
     // #dueño 01-11 (P1): el VÍDEO va por Wi-Fi (lan:) y por INTERNET cuando es Tor DIRECTO (net.via==='tor'). Por relés NO
     // (15 fps los inundaría y llegaría con segundos de retraso = inservible) ni por Bluetooth (no cabe). El audio sigue por

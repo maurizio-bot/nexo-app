@@ -89,6 +89,12 @@ CalidadLive.prototype._anotar = function(nx, carril, s, now) {
 var PREP_GAP_MS = 30000, PREP_BT_MS = 60000, CAMBIA = { ble: 1, lan: 1, net: 1 };
 function _carrilDe(dev) { var d = String(dev || '').toLowerCase(); return /^lan:?nx/.test(d) ? 'lan' : /^net:?nx/.test(d) ? 'net' : /^wd:?nx/.test(d) ? 'wd' : d ? 'ble' : null; }
 CalidadLive.prototype.malo = function(nx, carril) { return this.rangoDe(_nid(nx), carril) === 'm'; };
+// E4 (llamada): ¿ese camino volvió? Bueno en mi medida Y él me dijo «bueno» (cq) después de `t` (cuando la llamada lo dejó)
+CalidadLive.prototype.buenoTras = function(nx, carril, t) {
+  nx = _nid(nx);
+  var e = this.peer && this.peer.get(nx), s = e && e.r[carril];
+  return this.rangoDe(nx, carril) === 'b' && !!s && s.r === 'b' && s.at > (t || 0) && Date.now() - s.at < CQ_VIGENTE_MS;
+};
 CalidadLive.prototype._actuar = function(nx, carril, de, now) {
   if (!CAMBIA[carril]) return;
   var r = this.rangoDe(nx, carril);
