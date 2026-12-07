@@ -939,6 +939,7 @@ export class BleRelay {
     var self = this, now = Date.now();
     var id = String(p.id || ''), d = _nid(p.dst), via = _nid(p.from), hops = (Number(p.hops) || 0) + 1;
     if (!id || !_isNx(d) || !_isNx(via) || hops > MAX_HOPS) return;
+    if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== via) return; // seguridad 07-12: 'from' en claro: del enlace de ese vecino (como 'rt')
     self._touch(deviceId);
     self.capable.add(via);
     self.neighbors = self._computeNeighbors();
