@@ -163,4 +163,17 @@ class OutboxBleTest {
         assertNull(bg.outbox.get("msg_1"), "la ✓✓ firmada que llega por Wi-Fi lo retira")
         o.closed(lan); assertNull(o.nxOf(lan))
     }
+
+    // Seguridad 07-12: si leer la clave de pareja FALLA, no cuenta como «no es mi contacto» (sin reto): se pide el reto y sin respuesta
+    // válida no sale nada
+    @Test fun claveQueFalla_noSeSaltaElReto() {
+        val bg = NetBg({ _, _, _, _, _, _ -> }, { })
+        bg.outboxSet(listOf(NetOutbox.Item("msg_1", A, p("msg_1"), 1_000L)), "", "")
+        val f = Fake()
+        val o = OutboxBle({ B }, { bg }, { throw IllegalStateException("almacén de claves roto") }, f) { f.clock }
+        f.ready.add("bb03")
+        o.heard("bb03", ping(A))
+        assertTrue(f.sent.isEmpty(), "con la clave ilegible no sale nada sin reto")
+        if (f.challenges.isNotEmpty()) { o.heard("bb03", answer(f, "bb03", A, keyA)); assertTrue(f.sent.isEmpty(), "ni con una respuesta: no hay clave para comprobarla") }
+    }
 }

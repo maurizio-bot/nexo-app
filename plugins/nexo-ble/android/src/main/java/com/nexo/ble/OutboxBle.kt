@@ -106,7 +106,7 @@ class OutboxBle(
         fun randomHex(bytes: Int): String { val b = ByteArray(bytes); rnd.nextBytes(b); return b.joinToString("") { "%02x".format(it) } }
         /** 3A: ¿la respuesta al reto es del contacto? (firma de la pareja de «or|reto|él|yo») */
         fun answerValid(json: String, n: String, nx: String, me: String, key: ByteArray?): Boolean {
-            if (key == null) return false
+            if (key == null || key.isEmpty()) return false
             return try {
                 val o = JSONObject(json)
                 if (o.optString("type") != "or" || o.optString("n") != n || o.optString("from").trim().lowercase() != nx) return false
@@ -493,7 +493,10 @@ class OutboxBle(
             link.log("Bandeja de salida: reto a $mac (dice ser $nx) antes de mandarle lo suyo")
         return false
     }
-    private fun b2Key(nx: String): ByteArray? = try { keyOf(nx) } catch (e: Exception) { null }
+    // Seguridad 07-12: null SOLO = no es mi contacto (sin clave). Si leer la clave FALLA no se trata como «sin clave» (eso se saltaba el
+    // reto y le entregaba lo suyo a cualquiera que dijera ser él): una clave vacía = contacto cuya firma no se puede comprobar → reto
+    // obligatorio y ninguna respuesta vale (answerValid rechaza la clave vacía).
+    private fun b2Key(nx: String): ByteArray? = try { keyOf(nx) } catch (e: Throwable) { ByteArray(0) }
     private fun onAnswer(mac: String, json: String) {
         val nx = linkNx[mac] ?: return
         val a = asked[mac] ?: return
