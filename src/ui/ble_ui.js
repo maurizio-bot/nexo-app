@@ -3,6 +3,7 @@
  * sin cambios): panel, botones de visibilidad y búsqueda, lista de chats, franja de en línea, menú de cada contacto,
  * barra de teléfonos nuevos, insignia y estado.
  */
+import { paintInParts } from './contacts_chunks.js';
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
@@ -707,7 +708,7 @@ export const BLE_UI_METHODS = {
       if (d !== 0) return d;
       return String(a.name || '').localeCompare(String(b.name || ''));
     });
-    contacts.forEach(function(contact, index) {
+    paintInParts(list, contacts, function(list, contact, index) { // EDC cambio 7: por partes (contacts_chunks.js)
       var uuid = _normId(contact.nexoId || contact.deviceUUID);
       var isOnline = contact.online && (Date.now() - (contact.lastSeen || 0)) < 60000;
       var initials = _getInitials(contact.name);
@@ -771,7 +772,7 @@ export const BLE_UI_METHODS = {
         divider.className = 'ble-divider';
         list.appendChild(divider);
       }
-    });
+    }, self);
     this.renderOnlineStrip();
     if (this.elements.panel && this.elements.panel.classList.contains('active')) this.renderPanelLists();
   },

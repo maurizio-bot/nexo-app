@@ -139,6 +139,8 @@ export async function initVault() {
       var cleanedContacts =
         _dedupeContacts(loadedContacts);
       _vaultContacts = cleanedContacts;
+      // EDC cambio 7: lo que hay en el archivo (si se limpió algo, no coincide y se guarda)
+      _savedKey = cleanedContacts.length === loadedContacts.length ? _contactsKey() : null;
       /*
        * Si encontramos duplicados, guardamos inmediatamente
        * la versión limpia.
@@ -160,7 +162,7 @@ export async function initVault() {
           var bl = bk && bk.exists && bk.content ? JSON.parse(bk.content) : null;
           var bc = bl && Array.isArray(bl.contacts) ? _dedupeContacts(bl.contacts) : [];
           if (bc.length) {
-            _vaultContacts = bc;
+            _vaultContacts = bc; _savedKey = null;
             _loadInfo += '; VACÍA: recuperados ' + bc.length + ' de la copia del ' + (function(d) { function z(x) { return ('0' + x).slice(-2); } return z(d.getDate()) + '-' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); })(new Date(bl.savedAt || 0)) + ' (hora local)';
             console.warn('[VaultManager] La lista de contactos salió vacía al arrancar: recuperados ' + bc.length + ' de la copia');
             _persistContacts();
@@ -186,12 +188,18 @@ function _persistContacts() {
   _persistContactsTimer = setTimeout(function() { _persistContactsTimer = null; _persistContactsNow(); }, 300);
 }
 var VAULT_CONTACTS_COPY = 'nexo_vault_contacts_copia.json', _copyAt = 0, _copyN = -1;
+// EDC cambio 7 (07-12): guardar solo si algo cambió. Cada aviso de un contacto pedía guardar la libreta ENTERA aunque fuera igual (con
+// 5000 contactos, varios MB por el puente nativo). Se compara con lo último escrito con éxito (sin la hora). Prueba: listapartes.js.
+var _savedKey = null;
+function _contactsKey() { return JSON.stringify({ contacts: _vaultContacts || [], removed: _removedLog }); }
 function _persistContactsNow() {
   var plugin = _nativePlugin();
   if (!plugin) return Promise.resolve();
   // Auditoría #7: si initVault no pudo LEER los contactos (error del plugin o JSON dañado), la lista en memoria no es
   // de fiar: no se sobrescribe el archivo (así no se pisan los contactos reales con una lista vacía/parcial).
   if (_vaultLoadFailed) { console.warn('[VaultManager] contactos no se guardan: la carga inicial había fallado (archivo conservado)'); return Promise.resolve(); }
+  var key = _contactsKey();
+  if (key === _savedKey) return Promise.resolve();
   // 01-12: copia aparte de la última lista NO vacía (como mucho 1 por minuto, o ya si cambió cuántos hay); ver initVault
   var n = (_vaultContacts || []).length, now = Date.now();
   if (n && (n !== _copyN || now - _copyAt > 60000)) {
@@ -201,7 +209,7 @@ function _persistContactsNow() {
   return _safeNativeCall(plugin, 'saveToFile', {
     filename: VAULT_CONTACTS_FILE,
     content: JSON.stringify({ contacts: _vaultContacts, savedAt: Date.now(), removed: _removedLog })
-  }).catch(function(e) { console.warn('[VaultManager] fallo al guardar contactos (R2): ' + ((e && e.message) || e)); }); // R2: no tragar el error en silencio
+  }).then(function(r) { _savedKey = key; return r; }).catch(function(e) { console.warn('[VaultManager] fallo al guardar contactos (R2): ' + ((e && e.message) || e)); }); // R2: no tragar el error en silencio
 }
 export function vaultLoadContacts() { return _vaultContacts || []; }
 export function vaultSaveContacts(contacts) {

@@ -1,6 +1,6 @@
 # Estudio de límites para EDC (17-11-2026, idea del dueño) — multitud y capacidad
 
-> **Estado del documento (03-12):** VIGENTE · tipo: estudio (multitud) · n.º 1–5, 8, 9 y 10 hechos (faltan 6 radio, en campo, y 7 lista por partes) · prioridad 🟠 · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** VIGENTE · tipo: estudio (multitud) · n.º 1–5, 7, 8, 9 y 10 hechos (falta 6 radio, en campo) · prioridad 🟠 · índice: `docs/INDICE.md`
 
 Herramientas: `tests/sim/multitud.js` y `tests/sim/capacidad.js` (Chromium, CPU ×4 más lenta; no van en ci.js). Build b3181.
 Supuestos de Android ajustables: 7 enlaces máximo, conexiones de una en una, 15 s para que falle una conexión.
@@ -59,6 +59,9 @@ abierto > reciente; soltar a un contacto inactivo a los ~2 min en multitud.
    cercanos primero; un contacto con algo esperando sale siempre al momento. Pruebas: `ScanBookTest` (JVM) y `escaneotanda.js`.
 6. «Modo multitud» de radio: menos frecuencia, sin largo alcance y menos potencia con > ~100 NEXO (probar en campo).
 7. Lista de contactos por partes; guardar solo lo que cambia.
+   **HECHO 07-12** (`contacts_chunks.js`: 60 filas de una vez —o las que ya había bajado el usuario— y el resto al acercarse al final;
+   la libreta no se escribe si es igual a lo último guardado). Prueba `listapartes.js` (2000 contactos: 1002 → 43 ms; 3 escrituras sin
+   cambio → 0) y `buscarcontactos.js` (Chromium, 1000: 600–750 → ~35 ms por redibujo; al bajar llegan las 1000, sin repetidas).
 8. Más de 2000 mensajes: archivar y buscar en todo el historial. **HECHO 06-12** (`PLAN_CAPACIDAD_27-11.md` §1, `chat2000.js`).
 9. Pequeños: `relay.noteAnon` y `RidBook.refresh` sin trabajo por aviso. **HECHO 07-12** con el tope de ~100 desconocidos (mejor
    señal; `ANON_MAX` en `ble_relay_conf.js`); prueba `multitudjs.js`: 600 claves unidas por aviso → 0,5; anónimos 1430 → 106.

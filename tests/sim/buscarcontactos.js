@@ -88,6 +88,10 @@ function pageHelpers() {
       }));
     },
     names() { return this.rows().map((x) => x.name); },
+    // EDC cambio 7 (07-12): la lista va por partes; con parte por bajar, el total lo dice la lista (data-lp-total)
+    total() { const l = document.getElementById('main-contacts-list'); return l && l.querySelector('.nx-lp-more') ? Number(l.getAttribute('data-lp-total')) : this.names().length; },
+    lazy() { const l = document.getElementById('main-contacts-list'); return !!(l && l.querySelector('.nx-lp-more')); },
+    scrollBox() { let e = document.getElementById('main-contacts-list'); for (; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (/(auto|scroll)/.test(cs.overflowY) && e.scrollHeight > e.clientHeight) return e; } return document.scrollingElement; },
     vis(el) { if (!el) return false; for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') return false; } const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; },
     hit(el) { if (!el) return false; const b = el.getBoundingClientRect(); const h = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return !!h && (h === el || el.contains(h)); },
     // área de toque: la caja más lo que le suma press.js (--hs-*)
@@ -420,7 +424,7 @@ function pageHelpers() {
   const phP = await bootPhone(browser, 'P', nP, dist, { phone: true, logs, seedName: 'Pepe', lang: 'es', cpuThrottle: 4 });
   const P = phP.page, cdpP = phP.cdp;
   await P.evaluate(pageHelpers);
-  const nP0 = await (async () => { for (let i = 0; i < 150; i++) { const n = await P.evaluate(() => window.__bc.names().length); if (n === N) return n; await sleep(200); } return P.evaluate(() => window.__bc.names().length); })();
+  const nP0 = await (async () => { for (let i = 0; i < 150; i++) { const n = await P.evaluate(() => window.__bc.total()); if (n === N) return n; await sleep(200); } return P.evaluate(() => window.__bc.total()); })();
   r.P_filas = nP0;
   await sleep(1500);
   const perfOf = async (fn) => {
@@ -436,7 +440,19 @@ function pageHelpers() {
     await cdpP.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y }] }); await sleep(60); await cdpP.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     return true;
   };
-  const countP = () => P.evaluate(() => window.__bc.names().length);
+  const countP = () => P.evaluate(() => window.__bc.total());
+  // EDC cambio 7: de una vez solo las primeras filas; al bajar (scroll de verdad, IntersectionObserver) llegan todas, en orden y sin repetir
+  {
+    const pp = { de_una_vez: await P.evaluate(() => { window.bleInterface._renderContactsListNow(); return window.__bc.names().length; }) };
+    for (let i = 0; i < 80 && await P.evaluate(() => window.__bc.lazy()); i++) { await P.evaluate(() => { const b = window.__bc.scrollBox(); b.scrollTop = b.scrollHeight; }); await sleep(120); }
+    const nn = await P.evaluate(() => window.__bc.names());
+    pp.al_bajar = nn.length; pp.repetidas = nn.length - new Set(nn).size;
+    const exp = await P.evaluate(() => { const l = window.vaultLoadContacts().slice(); return l.length; });
+    pp.ok = pp.de_una_vez > 0 && pp.de_una_vez <= 100 && pp.al_bajar === N && exp === N && pp.repetidas === 0;
+    r.P_por_partes = pp;
+    await P.evaluate(() => { const b = window.__bc.scrollBox(); b.scrollTop = 0; });
+    check('P_por_partes', pp.ok, JSON.stringify(pp));
+  }
   // referencia: la app quieta el mismo rato, y lo que cuesta un dibujo de la lista completa (lo de siempre, sin buscar)
   r.P_quieta = await perfOf(async () => { await sleep(1500); return {}; });
   r.P_dibujo_completo = await perfOf(async () => { const ms = await P.evaluate(() => { const t0 = performance.now(); window.bleInterface._renderContactsListNow(); void document.body.offsetHeight; return Math.round(performance.now() - t0); }); await sleep(600); return { ms }; });

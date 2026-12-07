@@ -44,7 +44,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 6. **Entrega con la app CERRADA y la pantalla APAGADA** y **enlaces repetidos**: EN VIGILANCIA (23-11 llegó en 1 s; reconector único
    en el nativo, 29-11).
 7. **Modo multitud para EDC** (cientos de Nexbeat cerca): `EDC_LIMITES.md` cambios 1–5, 8, 9 y 10 HECHOS (3 y 9 el 07-12, sin APK:
-   `pendidx.js`, `multitudjs.js`); faltan 6 (radio en multitud, Kotlin + campo) y 7 (lista de contactos por partes).
+   `pendidx.js`, `multitudjs.js`); 7 (lista por partes) HECHO 07-12 (`listapartes.js`); falta 6 (radio en multitud, Kotlin + campo).
 8. **Google Play**: targetSdk 36, borde a borde, versión de tienda y AAB en código; cuenta, paquete, privacidad y Firebase hechos (03-12);
    falta probar el AAB instalado y en Android 15/16, formularios, capturas, 12 probadores y la prueba cerrada (estado al día: TABLERO del privado §1).
    **Antes de que los contactos actuales bajen la de la tienda:** APK de GitHub con el paso de todo a la de la tienda (mismo NEXO ID;
