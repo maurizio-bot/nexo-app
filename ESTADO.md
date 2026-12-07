@@ -26,9 +26,9 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
 - **07-12 ~22:45 México — PLAN APROBADO por el dueño (sesión «Sesiones abiertas pendientes»; todas las demás sesiones ARCHIVADAS).**
   Meta: UNA APK con todos los pendientes grandes y luego auditoría extrema. Orden: (1) integrar la rama `ccr-96c66c36-hvn3to`
-  (1b9a781, 87ee2aa, adc9f0c, 55fe12c) + los 3 parches de `wip_agentes/` (pulpito A MEDIAS, puntito en Ajustes A MEDIAS, sincronía
+  (1b9a781, 87ee2aa, adc9f0c, 55fe12c) + los 3 parches de `wip_agentes/` (estado de envío A MEDIAS —SIN PULPO, ver (a) abajo—, puntito en Ajustes A MEDIAS, sincronía
   S2/S3 sin contraprueba; ver su LEEME.md; borrar `wip_agentes/` antes de NEXOCHAT) + fusionar NEXOCHAT; prepush entero. El dueño AÚN
-  NO prueba la 3236: no subir a NEXOCHAT hasta su visto bueno (dejar en la rama y en GitHub). Pulpito: capturas al dueño antes.
+  NO prueba la 3236: no subir a NEXOCHAT hasta su visto bueno (dejar en la rama y en GitHub). Estado de envío: capturas al dueño antes.
   (2) MANDO ÚNICO de caminos: hoy ~11 sitios en 9 archivos deciden fuera de `elegir()` (CALIDAD_CAMINOS §11 C1: calls.js, calidad.js,
   `reglaP3` wifi_direct/ble_link_view, `planFor`, `fasterThanWd`, `filesOk` ×5, velocidad de `upgradeLinks`); meter WD y puente como
   caminos de `elegir()`; gemelo Kotlin; preferir Jump BT→puente antes del internet prestado (🔴 3). Guardar en GitHub a cada paso.
@@ -44,10 +44,10 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   4. `55fe12c` NOVEDADES de la próxima APK. Revisión `prepush.js` de 1–2 a medias al cerrar: correrla entera antes de subir.
   Para subir: prepush (sin `--base`) en verde → `git push origin <rama>:NEXOCHAT` cuando el dueño dé el visto bueno.
 - **Agentes que quedaron trabajando (sus commits están en worktrees locales `.claude/worktrees/agent-*`, se pierden si se cierra el
-  contenedor; si no están, REHACER):** (a) PULPITO de envío: quitar «↻ Reintentar»; reintento automático 30 s→15 min hasta 24 h
-  (respeta solo el freno de bucle de arranque 3004); pulpito del tamaño de las ✓✓ con SOLO 2 estados: girando (intentando) o quieto en
-  posición normal con ojos ✕ blancos (falló); tocar → explicación + «Intentar ya»; solo anima los visibles; reduce-motion quieto.
-  El dueño quiere ver CAPTURAS antes de subir («feo no sirve»). (b) PUNTITO ROJO también dentro de Ajustes (fila «Actualizaciones» /
+  contenedor; si no están, REHACER):** (a) ESTADO DE ENVÍO — **SIN PULPO (dueño 07-12, ya 3 veces): palomitas normales ✓/✓✓; mientras se
+  envía, un CÍRCULO girando; si no se pudo, una ✕.** El parche de `wip_agentes/` dibuja un pulpo: rehacer ese dibujo. Lo demás sigue:
+  quitar «↻ Reintentar»; reintento automático 30 s→15 min hasta 24 h (respeta el freno de arranque 3004); tocar la ✕ → explicación +
+  «Intentar ya»; solo anima los visibles; reduce-motion quieto. El dueño quiere ver CAPTURAS antes de subir («feo no sirve»). (b) PUNTITO ROJO también dentro de Ajustes (fila «Actualizaciones» /
   diagnóstico nuevo y menús intermedios), coherente con el de la ruedita. (c) SINCRONÍA S2/S3 (archivos y grupos con el comparador
   de S1).
 - Decisiones abiertas del dueño: ✓✓ de grupo con la app cerrada (exigiría guardar llaves de remitente en el nativo: recomendé NO);
