@@ -22,7 +22,7 @@ import { t } from './i18n.js';
 import { diagChannelAvailable, diagChannelInit, diagChannelSend } from './diag_channel.js'; // 2992: canal directo a Claude
 import { updaterAvailable } from './updater.js';
 import { isStoreBuild } from './store_flag.js';
-import { diagPeerBuild } from './diag_state.js'; // 01-12: build del contacto implicado
+import { diagPeerBuild, diagPeerBuildChangedAt } from './diag_state.js'; // 01-12: build del contacto implicado
 import { cuadreLines } from './diag_cuadre.js'; // 01-12: ¿cuadra el transporte?
 import { anonimizarDiag } from './diag_anon.js'; // DECISIÓN 1 (01-12): en la tienda, sin nombres ni IDs de contactos y grupos
 
@@ -132,6 +132,10 @@ export function autoDiagReport(kind, info) {
   // «congelado» (02-12), un CAMBIO DE CAMINO de un contacto sin versión conocida casi siempre es una versión vieja que se fue: se
   // apunta aquí y no se manda (con versión conocida y no más vieja, sí)
   if (mp && /^(cambio_camino|perdido_recuperado)/.test(kind) && !diagPeerBuild(mp[1])) { console.log('[AUTODIAG] síntoma «' + kind + '» (' + info + '): sin versión conocida de ese contacto → no se manda'); return 'contacto_sin_version'; } // 03-12: también «perdido_recuperado» (diag. S24 09:26: Alex, sin versión desde el saludo de internet del 02-12 = build vieja; el reenvío ya lo arregla)
+  // 07-12 (diag. automático 3239 08:03, Vivo «ble→net→lan · ventana 45 s»: dijo 3232 al empezar y 3239 al final): el contacto se
+  // ACTUALIZÓ en ese rato (su app se cerró y volvió: cae su Bluetooth y su Wi-Fi y vuelven). No es un fallo de camino: no se manda
+  var vw = /ventana (\d+) s/.exec(info), ch = mp ? diagPeerBuildChangedAt(mp[1]) : 0;
+  if (mp && /^cambio_camino/.test(kind) && ch && Date.now() - ch <= ((vw ? +vw[1] : 45) + 60) * 1000) { console.log('[AUTODIAG] síntoma «' + kind + '» (' + info + '): ese contacto se actualizó en ese rato (build ' + diagPeerBuild(mp[1]) + ') → no se manda'); return 'contacto_actualizado'; } // i18n-ok: registro
   var now = Date.now(), all = _state(), dev = autoDiagDevNx(), me = _me(), id = null;
   // 02-12 (dueño): los de CAMBIO DE CAMINO llevan su propio carril de límites (CAM_*): no gastan el cupo de los fallos ni al revés
   var cam = /^(par:)?cambio_camino/.test(kind), s = cam ? (all.cam = all.cam || {}) : all;
