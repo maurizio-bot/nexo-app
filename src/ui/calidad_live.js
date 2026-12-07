@@ -236,23 +236,9 @@ CalidadLive.prototype.miEst = function() {
   if (bat && bat.level >= 0 && bat.level <= 1) { e.b = bat.level < 0.15 && !bat.charging ? 1 : 0; e.z = bat.charging ? 1 : 0; if (e.b) e.g = 0; } // P1b
   return e;
 };
-// P3 (COORDINACION_CAMINOS §5, 03-12): la regla común con los «est» de los dos. Pura (prueba calidad.js Q13). mio/suyo = est o null
-// (null = «no sé»: no cambia nada). o = { netOk: hay internet con él, enlace: ya hay Bluetooth listo con él, grande: transferencia }.
-//  · él LLENO (enlaces usados = tope; el tope es 6 en todos, LinkConf.CAP_LINKS, aunque su foto no lo diga) y SIN enlace conmigo → no se le
-//    pide uno nuevo si hay internet (él tendría que soltar a otro); sin internet SÍ (Bluetooth es la emergencia: puente o turno).
-//  · batería baja (< 15 % sin cargar) de cualquiera de los dos → no se monta Wi-Fi Direct si internet lo lleva (el grupo enciende otra
-//    radio); con solo Bluetooth, sí (llega antes y la radio trabaja menos tiempo: el mensaje manda sobre el ahorro).
-// PORQUÉ: el dueño 20-11 «NEXO = todos los caminos»: ninguna regla cierra un camino; solo elige entre los que hay.
-export var EST_CAP = 6;
-export function estLleno(e) { return !!e && e.l >= (e.L || EST_CAP); }
-export function reglaP3(mio, suyo, o) {
-  o = o || {};
-  var r = { pedirBt: true, wd: true, por: [] };
-  if (estLleno(suyo) && !o.enlace && o.netOk) { r.pedirBt = false; r.por.push('él lleno'); }
-  var baja = (mio && mio.b === 1) || (suyo && suyo.b === 1);
-  if (baja && o.netOk) { r.wd = false; r.por.push('batería baja ' + (mio && mio.b === 1 ? 'aquí' : 'en él')); }
-  return r;
-}
+// P3 (COORDINACION_CAMINOS §5, 03-12): la regla común con los «est» de los dos. 07-12 (C1): vive en el módulo del mando único
+// (src/core/ruta/elegir.js, con «él prestado» de AREAS 🔴 3); aquí solo se re-exporta para quien la importaba de aquí.
+export { EST_CAP, estLleno, reglaP3 } from '../core/ruta/elegir.js';
 // Pura (prueba calidad.js): ¿es un «est» bien formado? → el est limpio o null. Fuera de rango o raro se tira entero.
 export function estValido(e, now) {
   if (!e || typeof e !== 'object' || e.v !== 1 || ['w', 'd', 'p', '-'].indexOf(e.i) < 0) return null;
@@ -274,15 +260,15 @@ CalidadLive.prototype._guardaEst = function(nx, e, via) {
   this._estAlNativo(nx, ok);
   return true;
 };
-// P3 gemelo (EstRegla.kt): lo que decide la regla (lleno, batería baja) pasa al nativo para la bandeja que llama por Bluetooth SIN la app.
+// P3 gemelo (EstRegla.kt): lo que decide la regla (lleno, batería baja, internet prestado) pasa al nativo para la bandeja que llama por Bluetooth SIN la app.
 // Solo si cambió o cada 2 min (el nativo lo olvida a los 5, como estDe).
 CalidadLive.prototype._estAlNativo = function(nx, e) {
   try {
     var pl = this.ble && this.ble.nativePlugin; if (!pl || typeof pl.setPeerEst !== 'function') return;
-    var k = (e.l || 0) + '/' + (e.L || 0) + '/' + (e.b || 0), m = this._estNat || (this._estNat = new Map()), p = m.get(nx);
+    var k = (e.l || 0) + '/' + (e.L || 0) + '/' + (e.b || 0) + '/' + (e.i || ''), m = this._estNat || (this._estNat = new Map()), p = m.get(nx);
     if (p && p.k === k && Date.now() - p.at < 120000) return;
     m.set(nx, { k: k, at: Date.now() }); if (m.size > 300) m.delete(m.keys().next().value);
-    var r = pl.setPeerEst({ nx: nx, l: e.l || 0, L: e.L || 0, b: e.b || 0 }); if (r && typeof r.catch === 'function') r.catch(function() {});
+    var r = pl.setPeerEst({ nx: nx, l: e.l || 0, L: e.L || 0, b: e.b || 0, i: e.i || '' }); if (r && typeof r.catch === 'function') r.catch(function() {}); // i: 🔴 3 prestado
   } catch (eN) {}
 };
 // El «est» vigente del otro (≤ 5 min) o null

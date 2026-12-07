@@ -1,6 +1,7 @@
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
 import { pointerReusable, blobMailboxEligible, validatePointer, loadBlobSeen, _b64Bytes as _blobB64Bytes, saveBlobSeen, MAX_CONCURRENT as BLOB_MAX_CONCURRENT, fetchBlob, _fetchRetryDelay, loadCitaOut, loadCitaIn, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES, saveCitaOut, validateCita, saveCitaIn } from '../net/blob_mailbox.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
+import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
 // Métodos de BLE_MESSAGE_METHODS: ARCHIVOS: buzón de archivos en relés, citas para bajarlos y el envío de archivos.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_messages.js, que los une en BLE_MESSAGE_METHODS.
 export const BLE_BLOB_METHODS = {
@@ -320,7 +321,7 @@ export const BLE_BLOB_METHODS = {
             // está en línea van por Tor directo/Wi-Fi (filesOk); si no, al buzón de los relés (mailboxOk) y llegan cuando
             // abre, igual que los textos. Bajo un tope (~6 MB de archivo): los más grandes son la fase 2 (Tor). Antes solo
             // salían con los dos en Wi-Fi; por eso una foto a un contacto lejano/desconectado no llegaba.
-            var netMediaOk = self.net && (self.net.filesOk(uuid) || (self.net.mailboxFilesOk(uuid, base64Data.length) && base64Data.length <= NET_MAX_B64_BYTES)); // por un puente: solo lo pequeño (parte 3)
+            var netMediaOk = _netArchivo(self.net, uuid, { len: base64Data.length, tope: NET_MAX_B64_BYTES }); // por un puente: solo lo pequeño (parte 3); 07-12: lo decide elegir.js
             var netNo = !!_netNx(dev) && !netMediaOk;
             if (netNo) dev = self._bleReadyFor(uuid) || dev;
             var st = self._getDeviceState(dev);

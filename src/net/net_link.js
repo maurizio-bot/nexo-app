@@ -353,6 +353,8 @@ export class NetLink {
   // internet propio, o él está por un puente): sus trozos el puente los acota por bytes y los lleva en un paquete por Wi-Fi
   // Direct; como mensajes sueltos irían de uno en uno por Bluetooth
   viaBridge(nexoId) { var p = this.peers.get(_nid(nexoId)); return this.gwOnly() || !!(p && p.gw && p.up); }
+  // AREAS 🔴 3 (07-12): ¿él está en línea SOLO por internet prestado (su g:1)? Internet con él es doble salto: un hecho para elegir()
+  elPrestado(nexoId) { var p = this.peers.get(_nid(nexoId)); return !!(p && p.gw && p.up); }
   // Parte 4 del puente (blob_mailbox.js): sin internet propio, trozos a la vez y esperas según el camino al puente (Wi-Fi
   // Direct: tandas grandes en un paquete; Bluetooth: un trozo son ~3 s de radio). 0 = lo de siempre.
   // 3151: hacia el relé propio sano, OWN_BLOB_PAR trozos a la vez (no tiene los límites de ritmo de los públicos)

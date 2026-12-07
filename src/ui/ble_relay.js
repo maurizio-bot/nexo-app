@@ -38,6 +38,7 @@ import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HO
 import { anonIdentified, anonAlreadyKnown, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
+import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 export { _hopFailWaitMs, HOP_MAX_PAR };
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -232,11 +233,11 @@ export class BleRelay {
     var self = this;
     var usable = function(dev, nx) {
       if (!dev || !self._isReady(dev)) return null;
-      if (!files || !_isNetDev(dev) || (ble && ble.net && ble.net.filesOk(nx))) return dev;
+      if (!files || !_isNetDev(dev) || (ble && _netArchivo(ble.net, nx, { soloEnLinea: true }))) return dev; // 07-12 (C1): lo decide elegir.js
       var b = ble && typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null;
       return b && self._isReady(b) ? b : null;
     };
-    var direct = usable(ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(d) : null, d);
+    var direct = usable(ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(d, false, undefined, files ? { netArchivo: _netArchivo(ble.net, d, { soloEnLinea: true }) } : undefined) : null, d); // C1: el archivo, hecho de elegir()
     if (direct) return { deviceId: direct, direct: true, hops: 1 };
     var rt = this.routes.get(d);
     if (!rt || Date.now() - rt.ts > ROUTE_TTL_MS) return null;

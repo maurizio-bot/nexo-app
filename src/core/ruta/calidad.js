@@ -5,7 +5,7 @@
 // cambio de rango avisa al otro teléfono, y en E3 prepara y cambia de camino.
 //
 // Umbrales de PARTIDA (plan §2): se afinan con lo que digan los diagnósticos de E1 antes de que manden en nada.
-import { ORDEN_TEXTO } from './elegir.js';
+import { ORDEN_TEXTO, elegir } from './elegir.js';
 export const UMBRAL = Object.freeze({
   ble: { rssiBueno: -80, rssiMalo: -92, pendInter: -3, rttInter: 1500, rttMalo: 4000, perdInter: 0.10, perdMalo: 0.40, calladoMalo: 8000 },
   lan: { rttInter: 300, rttMalo: 1500, idleInter: 5000, idleMalo: 12000 },   // latido nativo cada 4 s (lan.js)
@@ -85,17 +85,13 @@ Calidad.prototype.foto = function() {
 // E2 (plan §3): la alternativa que preparan LOS DOS cuando un camino baja de rango. Misma respuesta en los dos teléfonos (el mismo
 // orden fijo sobre la intersección de lo que cada uno tiene), sin desempate: el primero de ORDEN_ALT que tienen ambos y que no es el
 // camino que bajó. `suyas` null = aún no sé las suyas (se usa lo mío). null = no hay alternativa → aviso a los dos.
-// 06-12 (auditoría, hallazgo 5): el orden es el ÚNICO de elegir.js (el de los textos y avisos), no uno propio
+// 06-12 (auditoría, hallazgo 5): el orden es el ÚNICO de elegir.js (el de los textos y avisos), no uno propio. 07-12 (C1): y la decisión
+// también: se le pregunta a elegir() con los caminos que tenemos LOS DOS como hechos (sin el que bajó); aquí ya no se recorre ningún orden.
 export var ORDEN_ALT = ORDEN_TEXTO;
 export function alternativa(mias, suyas, sin) {
-  mias = mias || [];
-  for (var i = 0; i < ORDEN_ALT.length; i++) {
-    var c = ORDEN_ALT[i];
-    if (c === sin || mias.indexOf(c) < 0) continue;
-    if (suyas && suyas.indexOf(c) < 0) continue;
-    return c;
-  }
-  return null;
+  var h = { sin: sin };
+  (mias || []).forEach(function(c) { if (ORDEN_ALT.indexOf(c) >= 0 && (!suyas || suyas.indexOf(c) >= 0)) h[c] = true; });
+  return elegir(h, 'text').orden[0] || null;
 }
 // El peor de dos rangos (el mío y el que me dijo él del mismo camino): el que no mide (servidor GATT sin RSSI) se entera por el otro.
 export function peor(a, b) { if (!a) return b || null; if (!b) return a; return ORDEN[a] >= ORDEN[b] ? a : b; }

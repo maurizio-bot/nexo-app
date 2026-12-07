@@ -19,6 +19,7 @@
  * El contenido ya va cifrado de punta a punta; el canal no añade ni quita seguridad (como el de los archivos grandes).
  */
 import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
+import { elegir, l2BeatsWd, L2_WD_MARGIN } from '../core/ruta/elegir.js'; // 07-12 (C1): canal rápido o Wi-Fi Direct lo decide el mando único
 
 export var L2P_MIN_CHARS = 60000;        // ~45 KB de archivo: por debajo, los trozos de siempre tardan menos que abrir el canal
 // COLA 13 (Vivo Y03, Katy: enlaces a MTU 23): a MTU mínimo cada escritura lleva ~20 bytes (≈ 25 veces menos que a 517) y una nota
@@ -39,13 +40,9 @@ function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, ''
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _note(kind, d) { try { if (typeof window.NEXO_noteL2 === 'function') window.NEXO_noteL2(kind, d || {}); } catch (e) {} }
 
-// 3289 (dueño 23-11: «ok solo si me aseguras que es más rápido»): ¿el canal rápido va ANTES que Wi-Fi Direct? Solo con MEDIDAS
-// reales de hoy en este teléfono de los dos caminos (KB/s de principio a fin: ya llevan dentro abrir el canal o montar el grupo y
-// unirse), y solo si el canal rápido gana con margen. Sin medida de alguno de los dos: no (Wi-Fi Direct primero, decisión 12-11).
-export var L2_WD_MARGIN = 1.2;
-export function l2BeatsWd(l2Kbps, wdKbps) {
-  return l2Kbps > 0 && wdKbps > 0 && l2Kbps >= wdKbps * L2_WD_MARGIN;
-}
+// 3289 (dueño 23-11: «ok solo si me aseguras que es más rápido»): ¿el canal rápido va ANTES que Wi-Fi Direct? 07-12 (C1): la regla
+// (l2BeatsWd, con margen y solo con medidas de hoy) vive en el módulo del mando único (src/core/ruta/elegir.js); aquí se re-exporta.
+export { l2BeatsWd, L2_WD_MARGIN };
 
 export class L2Fast {
   constructor(ble) {
@@ -98,7 +95,9 @@ export class L2Fast {
       if (typeof f !== 'function') return false;
       var nx = deviceId ? this._nexoOf(deviceId) : '';
       var l2 = f('l2', 'out', nx), wd = f('wifi-direct', 'out', nx);
-      var yes = l2BeatsWd(l2, wd);
+      // 07-12 (C1): se pregunta a elegir() con los dos caminos posibles para este archivo (quien llama ya vio que el canal rápido y Wi-Fi
+      // Direct se pueden) y lo medido hoy con ese contacto: el canal rápido va primero solo si mide más rápido con margen
+      var yes = elegir({ ble: true, l2: true, wd: true, vel: { l2: l2, wd: wd } }, 'file').orden[0] === 'ble';
       if (yes) console.log('[L2] Canal rápido antes que Wi-Fi Direct' + (nx ? ' con ' + nx : '') + ': mide ' + l2 + ' KB/s contra ' + wd + ' KB/s');
       return yes;
     } catch (e) { return false; }

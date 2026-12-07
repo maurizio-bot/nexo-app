@@ -26,11 +26,18 @@ export function situacion(h) {
 // escalón 3, DECISIONES_30-11 §4.2), la alternativa de calidad (ORDEN_ALT) y el Wi-Fi degradado (ble_links._lanDegraded movía lo que
 // iba en vuelo a internet antes que a Bluetooth, mientras lo nuevo salía por Bluetooth). Ahora:
 //  · TEXTO (y avisos): misma Wi-Fi → Bluetooth listo (cerca: escalón 3) → conexión directa por internet → relés → Wi-Fi Direct → puente.
-//  · ARCHIVO (y todo lo demás): misma Wi-Fi → internet (3079: «Bluetooth es la emergencia») → Bluetooth.
+//  · ARCHIVO (y todo lo demás): misma Wi-Fi → internet (3079: «Bluetooth es la emergencia») → Wi-Fi Direct → Bluetooth → puente.
+//    07-12 (C1): Wi-Fi Direct ANTES que Bluetooth (PENDIENTES «Reglas para elegir el camino» 3: «para fotos, vídeos y archivos grandes
+//    cuando no hay Wi-Fi común ni internet, antes que Bluetooth»; es lo que ya hacía _sendFileBest). Wi-Fi Direct solo entra en las
+//    preguntas de ARCHIVO (lo da quien pregunta: planFor, fasterThanWd): un texto no viaja por él.
+//  · LLAMADA (07-12, C1: antes en calls._link): misma Wi-Fi → conexión directa por internet (WebRTC: voz y vídeo con calidad de Wi-Fi,
+//    dueño 13-11) → Bluetooth → internet por relés → puente.
+// El puente ('gw') = internet PRESTADO por otro teléfono (yo sin internet propio): va al final (dos saltos y un teléfono ajeno).
 // Lo que va en vuelo se mueve con el MISMO orden que lo nuevo de su tipo (textos con TEXTO, archivos con ARCHIVO).
 export var ORDEN_TEXTO = Object.freeze(['lan', 'ble', 'p2p', 'net', 'wd', 'gw']);
-export var ORDEN_ARCHIVO = Object.freeze(['lan', 'net', 'p2p', 'ble', 'wd', 'gw']);
-export function ordenCaminos(tipo) { return (tipo === 'text' ? ORDEN_TEXTO : ORDEN_ARCHIVO).slice(); }
+export var ORDEN_ARCHIVO = Object.freeze(['lan', 'net', 'p2p', 'wd', 'ble', 'gw']);
+export var ORDEN_LLAMADA = Object.freeze(['lan', 'p2p', 'ble', 'net', 'gw']);
+export function ordenCaminos(tipo) { return (tipo === 'text' ? ORDEN_TEXTO : tipo === 'call' ? ORDEN_LLAMADA : ORDEN_ARCHIVO).slice(); }
 // (Fusión 06-12: la `elegirCamino` de la auditoría se quitó; el ÚNICO que decide es `elegir()`, más abajo, que toma su orden de aquí.)
 
 // Tabla TEXTO (B.2.3): el 1.º de cada situación. 06-12 (hallazgo 5): S3 (cerca y los dos con internet) = Bluetooth, como ORDEN_TEXTO
@@ -78,20 +85,36 @@ Sombra.prototype.resumen = function() {
 // son casos sin dueño. Aquí se decide; los demás solo dan HECHOS y ejecutan. PURO (sin red, sin reloj propio, sin estado global).
 //
 // hechos h (lo de AHORA con ese contacto):
-//   lan, ble, net : camino LISTO (Wi-Fi local comprobado · enlace Bluetooth identificado y no muerto · internet que llega a él)
-//   malo          : { lan, ble, net } rango MALO de calidad (el peor entre lo mío y lo que me dijo él con `cq`)
+//   lan, ble, net : camino LISTO (Wi-Fi local comprobado · enlace Bluetooth identificado y no muerto · internet PROPIO que llega a él)
+//   p2p           : conexión directa por internet abierta (WebRTC; la dan las llamadas y la alternativa de calidad)
+//   wd            : Wi-Fi Direct posible con él para ESTE archivo (solo en preguntas de archivo: planFor, fasterThanWd)
+//   gw            : PUENTE: le llego por internet PRESTADO por otro teléfono (yo sin internet propio; 07-12, antes «net» + bandera gw)
+//   malo          : { lan, ble, net, … } rango MALO de calidad (el peor entre lo mío y lo que me dijo él con `cq`)
 //   btErr         : el último fallo TIPIFICADO del Bluetooth con él (bt_fallos: {at, causa, tipo}); bleDesde = cuándo quedó listo
 //                   el enlace Bluetooth de ahora; now = la hora (la pone quien llama)
 //   sin           : un camino que NO se cuenta en esta pregunta (p. ej. 'lan' al degradarse el Wi-Fi: «¿a dónde lo saco?»)
 //   jump, buzon   : hay ruta por otro teléfono · puedo dejarle el mensaje en los relés (para cuando no hay camino directo)
-//   (cerca, yoNet, gw, elNet: solo para nombrar la situación S1–S9 en el diagnóstico)
-// tipo: 'text' (texto), 'file' (archivo) o nada (lo general: lo que ya iba, mezcla de textos y archivos).
+//   jumpBt        : esa ruta Jump empieza por un salto LOCAL (Bluetooth/Wi-Fi), no por internet (🔴 3)
+//   elPrestado    : él solo tiene internet PRESTADO (su bandera g:1 o su est.i 'p'): internet con él = doble salto (🔴 3)
+//   netArchivo    : false = ESTE archivo no va por internet (internetLlevaArchivo): internet y puente no cuentan en esta pregunta
+//   tiempo        : { bytes, netKbps, wdSetupS } para comparar Wi-Fi Direct con internet (3261, wdPlan)
+//   est           : { mio, suyo } los «est» de los dos (P3: batería baja → sin Wi-Fi Direct si internet lo lleva)
+//   l2, vel       : canal rápido del Bluetooth posible para ESTE archivo · { l2, wd } KB/s medidos hoy (3289, l2BeatsWd)
+//   (cerca, yoNet, yoPrestado, elNet: solo para nombrar la situación S1–S9 en el diagnóstico)
+// tipo: 'text' (texto), 'file' (archivo), 'call' (llamada) o nada (lo general: lo que ya iba, mezcla de textos y archivos).
 //
-// Devuelve { sit, orden, carril, motivo }: `orden` = los caminos directos listos, el 1.º es el elegido; `carril` = el 1.º o, sin
-// directo, 'jump' > 'buzon' > 'PAUSADO' (en cola: se pide el enlace con prisa); `motivo` = por qué no es el orden de siempre.
+// Devuelve { sit, orden, carril, motivo[, plan] }: `orden` = los caminos directos listos, el 1.º es el elegido; `carril` = el 1.º o, sin
+// directo, 'jump' > 'buzon' > 'PAUSADO' (en cola: se pide el enlace con prisa); `motivo` = por qué no es el orden de siempre; `plan` =
+// los tiempos de Wi-Fi Direct contra internet cuando se compararon ({ use, tNet, tWd }).
 //
-// Reglas (las que vienen de antes, tal cual las decidía el código viejo: tests/sim/mando.js compara viejo y nuevo caso por caso):
-//  1. Orden de siempre: Wi-Fi local > [texto: Bluetooth] > internet > Bluetooth (el porqué de cada uno, en ble_startup).
+// Reglas (las que vienen de antes, tal cual las decidía el código viejo: tests/sim/mando.js y mandounico.js comparan caso por caso):
+//  1. Orden de siempre: ordenCaminos(tipo) (el porqué de cada uno, arriba y en ble_startup).
+//  1b. Archivos (07-12, C1; antes en wifi_direct.planFor y l2_fast.fasterThanWd): Wi-Fi Direct pasa delante de internet solo si llega
+//     CLARO antes (wdPlan, 3261: «no tiene preferencia sobre internet; entra si llega antes») y la regla P3 lo deja (batería baja de
+//     cualquiera con internet = sin Wi-Fi Direct); el canal rápido del Bluetooth pasa delante de Wi-Fi Direct solo si hoy mide más
+//     rápido con margen (l2BeatsWd, 3289).
+//  1c. 🔴 3 (07-12): él solo con internet PRESTADO → internet (doble salto: relé → su puente → Bluetooth → él) al FINAL, y sin otro
+//     directo, Jump por un salto local antes que ese internet. El Wi-Fi local sigue primero (PENDIENTES regla 1: «prioridad sobre todo»).
 //  2. Error tipificado (M9b, contrato A.6.2): RADIO_APAGADA / SIN_PERMISO del Bluetooth posteriores al enlace de ahora = CAMBIAR YA
 //     (el Bluetooth pasa al final mientras haya otro; nunca se quita). APP_CALLA (el otro duerme), MTU_MINIMA (lento pero vivo) y
 //     OCUPADO = ESPERAR (no se cambia por ellos: otro camino no lo arregla y el cambio cuesta). El resto (SIN_AVANCE, ENLACE_CAIDO…)
@@ -110,12 +133,39 @@ export function errorDecide(err, desde, now) {
   if (err.tipo === 'DORMIDO' || err.tipo === 'OCUPADO' || err.causa === 'MTU_MINIMA') return 'esperar';
   return null;
 }
+var INTERNET = { net: 1, gw: 1 };
+function _mover(orden, c, antesDe) { orden.splice(orden.indexOf(c), 1); orden.splice(orden.indexOf(antesDe), 0, c); }
+function _primerInternet(orden) { for (var i = 0; i < orden.length; i++) if (INTERNET[orden[i]]) return i; return -1; }
 export function elegir(h, tipo) {
   h = h || {};
-  var sin = h.sin, malo = h.malo || {}, orden = [], motivo = '';
-  var hay = function(c) { return !!h[c] && sin !== c; };
-  // el orden sale de ordenCaminos (texto: lan > ble > net; lo demás: lan > net > ble); hoy los hechos traen lan, ble y net
-  ordenCaminos(tipo).forEach(function(c) { if ((c === 'lan' || c === 'ble' || c === 'net') && hay(c)) orden.push(c); });
+  var sin = h.sin, malo = h.malo || {}, orden = [], motivo = '', plan = null, est = h.est || {};
+  var archivo = tipo !== 'text' && tipo !== 'call';
+  var prestado = !!h.elPrestado || !!(est.suyo && est.suyo.i === 'p');
+  var hay = function(c) { return !!h[c] && sin !== c && !(h.netArchivo === false && INTERNET[c]); };
+  ordenCaminos(tipo).forEach(function(c) { if (hay(c)) orden.push(c); });
+  if (archivo) {
+    // 1b: Wi-Fi Direct contra internet (3261) y la regla P3 (batería baja)
+    var iWd = orden.indexOf('wd'), iNet = _primerInternet(orden);
+    if (iWd > iNet && iNet >= 0 && h.tiempo) {
+      var p3 = reglaP3(est.mio, est.suyo, { netOk: true, enlace: true, grande: true, elPrestado: prestado });
+      if (!p3.wd) motivo = 'wd: ' + p3.por.join(', ') + ': por internet';
+      else {
+        plan = wdPlan(h.tiempo.bytes, h.tiempo.netKbps, h.tiempo.wdSetupS);
+        if (plan.use) { _mover(orden, 'wd', orden[iNet]); motivo = 'wd llega antes que internet'; }
+      }
+    }
+    // 1b: el canal rápido del Bluetooth contra Wi-Fi Direct (3289)
+    var iW = orden.indexOf('wd');
+    if (h.l2 && iW >= 0 && orden.indexOf('ble') > iW && l2BeatsWd(h.vel && h.vel.l2, h.vel && h.vel.wd)) { _mover(orden, 'ble', 'wd'); motivo = 'ble (canal rápido) más rápido que wd'; }
+  }
+  // 1c: 🔴 3, con él PRESTADO internet al final (no en la llamada: su orden ya lo deja detrás del Bluetooth)
+  if (prestado && tipo !== 'call') {
+    var antes0 = orden[0], inet = orden.filter(function(c) { return INTERNET[c]; });
+    if (inet.length && inet.length < orden.length) {
+      orden = orden.filter(function(c) { return !INTERNET[c]; }).concat(inet);
+      if (orden[0] !== antes0) motivo = 'él con internet prestado: internet al final';
+    }
+  }
   var ed = orden.indexOf('ble') >= 0 ? errorDecide(h.btErr, h.bleDesde, h.now) : null;
   if (ed === 'cambiar' && orden.length > 1) { orden.splice(orden.indexOf('ble'), 1); orden.push('ble'); motivo = 'ble ' + h.btErr.causa + ': cambia'; }
   else if (ed === 'esperar') motivo = 'ble ' + h.btErr.causa + ': espera';
@@ -127,10 +177,94 @@ export function elegir(h, tipo) {
     }
   }
   var carril = orden[0] || (h.jump ? 'jump' : h.buzon ? 'buzon' : 'PAUSADO');
+  // 1c: sin otro directo que ese internet de doble salto, Jump por un salto local antes
+  if (prestado && h.jumpBt && INTERNET[orden[0]]) { carril = 'jump'; motivo = 'él con internet prestado: Jump local antes que internet'; }
   // la situación S1–S9 con los nombres de la tabla del contrato (cerca = Bluetooth listo, elNet = internet a él, yoNet = el mío propio)
-  var sh = { lan: h.lan, cerca: h.cerca !== undefined ? h.cerca : h.ble, elNet: h.elNet !== undefined ? h.elNet : h.net,
-    yoNet: h.yoNet !== undefined ? h.yoNet : (!!h.net && !h.gw), gw: h.gw, buzon: h.buzon !== undefined ? h.buzon : !!h.net, jump: h.jump };
-  return { sit: situacion(sh), orden: orden, carril: carril, motivo: motivo };
+  var gwF = h.yoPrestado !== undefined ? !!h.yoPrestado : !!h.gw, inetYa = !!(h.net || h.gw);
+  var sh = { lan: h.lan, cerca: h.cerca !== undefined ? h.cerca : h.ble, elNet: h.elNet !== undefined ? h.elNet : inetYa,
+    yoNet: h.yoNet !== undefined ? h.yoNet : (!!h.net && !gwF), gw: gwF, buzon: h.buzon !== undefined ? h.buzon : inetYa, jump: h.jump };
+  var out = { sit: situacion(sh), orden: orden, carril: carril, motivo: motivo };
+  if (plan) out.plan = plan;
+  return out;
+}
+
+// ---- 07-12 (C1): las reglas de los sitios que decidían por fuera, ahora en este módulo (los sitios solo dan hechos y ejecutan) ----
+
+// P3 (COORDINACION_CAMINOS §5, 03-12; antes en calidad_live.js, que la re-exporta): la regla común con los «est» de los dos. Pura (prueba
+// calidad.js Q15, vectores tests/vectores/regla_p3.json con el gemelo Kotlin EstRegla.kt). mio/suyo = est o null (null = «no sé»: no
+// cambia nada). o = { netOk: hay internet con él, enlace: ya hay Bluetooth listo con él, grande: transferencia, elPrestado }.
+//  · él LLENO (enlaces usados = tope; el tope es 6 en todos, LinkConf.CAP_LINKS, aunque su foto no lo diga) y SIN enlace conmigo → no se le
+//    pide uno nuevo si hay internet (él tendría que soltar a otro); sin internet SÍ (Bluetooth es la emergencia: puente o turno).
+//  · batería baja (< 15 % sin cargar) de cualquiera de los dos → no se monta Wi-Fi Direct si internet lo lleva (el grupo enciende otra
+//    radio); con solo Bluetooth, sí (llega antes y la radio trabaja menos tiempo: el mensaje manda sobre el ahorro).
+//  · 🔴 3 (07-12): si él solo tiene internet PRESTADO (est.i 'p' o la bandera del internet), ese internet es doble salto (relé → su puente →
+//    Bluetooth → él) y NO cuenta como «internet lo lleva»: Bluetooth y Wi-Fi Direct antes que él (COORDINACION §5).
+// PORQUÉ: el dueño 20-11 «NEXO = todos los caminos»: ninguna regla cierra un camino; solo elige entre los que hay.
+export var EST_CAP = 6;
+export function estLleno(e) { return !!e && e.l >= (e.L || EST_CAP); }
+export function reglaP3(mio, suyo, o) {
+  o = o || {};
+  var r = { pedirBt: true, wd: true, por: [] };
+  var netOk = !!o.netOk && !(o.elPrestado || (suyo && suyo.i === 'p'));
+  if (estLleno(suyo) && !o.enlace && netOk) { r.pedirBt = false; r.por.push('él lleno'); }
+  var baja = (mio && mio.b === 1) || (suyo && suyo.b === 1);
+  if (baja && netOk) { r.wd = false; r.por.push('batería baja ' + (mio && mio.b === 1 ? 'aquí' : 'en él')); }
+  return r;
+}
+
+// 3261 (diseño del dueño 20-11; antes en wifi_direct.js, que lo re-exporta): Wi-Fi Direct NO tiene preferencia sobre internet; entra si
+// llega ANTES. Tiempos estimados: internet = tamaño / velocidad medida de este momento (sin medida: 30 KB/s, lo que dan los relés); Wi-Fi
+// Direct ≈ 4 s de montar el grupo + tamaño a 5 MB/s. Se cambia solo si gana claro (1,5 veces más rápido y al menos 3 s menos).
+// 01-12 (diag. 22-11: 2,9 KB/s de punta a punta en archivos chicos, el montaje pesaba más que el archivo): setupS = lo que tarda
+// DE VERDAD montar Wi-Fi Direct hoy en este teléfono (promedio del día); sin medida, los 4 s supuestos.
+export var WD_SETUP_S = 4, WD_KBPS = 5000, NET_KBPS_PRIOR = 30;
+export function wdPlan(bytes, netKbps, setupS) {
+  var kb = bytes / 1024;
+  var tNet = kb / Math.max(0.1, netKbps > 0 ? netKbps : NET_KBPS_PRIOR), tWd = (setupS > 0 ? setupS : WD_SETUP_S) + kb / WD_KBPS;
+  return { use: tWd * 1.5 < tNet && tNet - tWd >= 3, tNet: Math.round(tNet * 10) / 10, tWd: Math.round(tWd * 10) / 10 };
+}
+// 01-12: velocidad supuesta del Bluetooth en trozos (~17 KB/s medido con MTU 517) para comparar con Wi-Fi Direct cuando el montaje se mide lento
+export var BT_KBPS_PRIOR = 17;
+// ¿Con el montaje MEDIDO hoy, este archivo (que pasa el mínimo) llega antes por Bluetooth? Devuelve el plan si no compensa, null si sí o sin
+// medida. Sin medida se queda el mínimo fijo (decisión del 12-11); el Bluetooth medido solo cuenta si va más lento que lo supuesto (MTU chico).
+export function wdSlowSetup(bytes, setupS, btKbps) {
+  if (!(setupS > 0)) return null;
+  var bt = btKbps > 0 ? Math.min(btKbps, BT_KBPS_PRIOR) : BT_KBPS_PRIOR, p = wdPlan(bytes, bt, setupS);
+  return p.use ? null : p;
+}
+// 3289 (dueño 23-11: «ok solo si me aseguras que es más rápido»; antes en l2_fast.js, que lo re-exporta): ¿el canal rápido va ANTES que
+// Wi-Fi Direct? Solo con MEDIDAS reales de hoy de los dos caminos (KB/s de principio a fin: ya llevan dentro abrir el canal o montar el
+// grupo y unirse), y solo si el canal rápido gana con margen. Sin medida de alguno de los dos: no (Wi-Fi Direct primero, decisión 12-11).
+export var L2_WD_MARGIN = 1.2;
+export function l2BeatsWd(l2Kbps, wdKbps) {
+  return l2Kbps > 0 && wdKbps > 0 && l2Kbps >= wdKbps * L2_WD_MARGIN;
+}
+
+// ¿Lleva internet ESTE archivo a él? (antes, `filesOk || mailboxFilesOk… && len <= tope` repetido en 6 sitios de 5 archivos; ronda 2780,
+// dueño: «las fotos/archivos siempre se pueden mandar»). f = { filesOk, buzonArchivos, len, tope }:
+//  filesOk: él en línea, los dos en Wi-Fi y sin puente (net.filesOk) → por Tor directo/relés en vivo;
+//  buzonArchivos: el buzón de archivos de los relés lo admite (net.mailboxFilesOk; por un puente solo lo pequeño) → y bajo el tope de
+//  internet (NET_MAX_B64_BYTES) cuando se sabe el tamaño. Sin tamaño (reanudar, cambiar a mitad), sin tope, como antes.
+export function internetLlevaArchivo(f) {
+  f = f || {};
+  if (f.filesOk) return true;
+  if (!f.buzonArchivos) return false;
+  return !(typeof f.len === 'number' && typeof f.tope === 'number' && f.len > f.tope);
+}
+
+// 3080 (antes, la velocidad propia de ble_ack.upgradeLinks): ¿un archivo que va por Bluetooth sube al camino que eligió elegir(file)?
+// dest = ese 1.º. Al Wi-Fi local, siempre (es el más rápido de todos). A internet (o puente) solo si lleva ESTE archivo (netArchivo) y el
+// Bluetooth medido en ESE envío (s.ms ≥ SUBIR_MEDIR_MS; s.hecho = letras ya confirmadas) va por debajo de SUBIR_NET_RATE letras/s (~9 KB/s,
+// lo que dan los relés): si el Bluetooth va bien, cambiar lo haría más lento. → 'lan' | 'net' | null (se queda).
+export var SUBIR_MEDIR_MS = 8000, SUBIR_NET_RATE = 12000;
+export function subirArchivo(dest, s) {
+  if (dest === 'lan') return 'lan';
+  if (!INTERNET[dest]) return null;
+  s = s || {};
+  if (!s.netArchivo) return null;
+  var rate = s.ms > 0 ? s.hecho / (s.ms / 1000) : 0;
+  if (!(s.ms >= SUBIR_MEDIR_MS) || rate >= SUBIR_NET_RATE) return null;
+  return 'net';
 }
 
 // ¿Cuenta el internet como camino a él? (antes, escrito dentro de net_link.canReach). Dos casos en que NO, porque ese «internet» es en

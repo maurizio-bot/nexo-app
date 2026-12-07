@@ -1,5 +1,6 @@
-import { SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, UPGRADE_MEASURE_MS, UPGRADE_NET_RATE, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
+import { _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
+import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
 import { e2eAvailable, e2eAckTag } from '../vault/e2e_crypto.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e2eOuterAd } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js';
@@ -138,13 +139,13 @@ export class BleAckSystem {
     if (!nx || !ble) return 0;
     // M11c (06-12): A DÓNDE sube lo decide elegir() (tipo archivo, con el Bluetooth en los hechos): el 1.º de su orden si no es el
     // Bluetooth. Igual que antes (Wi-Fi > internet) salvo que no sube a un camino en MALO si hay otro bueno (tests/sim/mando.js P3).
-    var net = ble.net, lanOk, netOk;
+    var net = ble.net, lanOk, netOk, dest;
     if (typeof ble._rutaElegir === 'function') {
-      var dest = ble._rutaElegir(nx, 'file').e.orden[0];
-      lanOk = dest === 'lan'; netOk = dest === 'net';
+      dest = ble._rutaElegir(nx, 'file').e.orden[0];
+      lanOk = dest === 'lan'; netOk = dest === 'net' || dest === 'gw';
     } else {
       lanOk = !!(ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx));
-      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && net.canReach(nx));
+      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && net.canReach(nx)); dest = lanOk ? 'lan' : netOk ? 'net' : null;
     }
     if (!lanOk && !netOk) return 0;
     self._upgradedAt = self._upgradedAt || new Map();
@@ -155,17 +156,12 @@ export class BleAckSystem {
       if (now - (self._upgradedAt.get(id) || 0) < UPGRADE_COOLDOWN_MS) return;
       var len = String(st.content || '').length, done = Math.min(len, (st._roff || 0) + (st.windowStart || 0) * (st.chunkSize || 0)), left = len - done; // M1b: con lo de antes
       if (left < UPGRADE_MIN_LEFT) return;
-      var next, rateTxt = '';
-      if (lanOk) next = 'lan:' + nx;
-      else {
-        var fits = (typeof net.filesOk === 'function' && net.filesOk(nx)) ||
-          (typeof net.mailboxFilesOk === 'function' && net.mailboxFilesOk(nx, len) && len <= NET_MAX_B64_BYTES);
-        if (!fits) return;
-        var el = now - (st.startTime || now), rate = el > 0 ? done / (el / 1000) : 0;
-        if (el < UPGRADE_MEASURE_MS || rate >= UPGRADE_NET_RATE) return;
-        rateTxt = ', Bluetooth a ' + Math.round(rate / 1365 * 10) / 10 + ' KB/s';
-        next = 'net:' + nx;
-      }
+      // 07-12 (C1): si sube y a dónde lo decide elegir.js (subirArchivo: Wi-Fi siempre; internet solo si lleva ESTE archivo y el Bluetooth
+      // medido en ESTE envío va más lento que internet); aquí solo se dan los hechos
+      var el = now - (st.startTime || now), rate = el > 0 ? done / (el / 1000) : 0;
+      var a = subirArchivo(lanOk ? 'lan' : dest, { netArchivo: !lanOk && _netArchivo(net, nx, { len: len, tope: NET_MAX_B64_BYTES }), ms: el, hecho: done });
+      if (!a) return;
+      var next = a === 'lan' ? 'lan:' + nx : 'net:' + nx, rateTxt = a === 'lan' ? '' : ', Bluetooth a ' + Math.round(rate / 1365 * 10) / 10 + ' KB/s';
       self._upgradedAt.set(id, now);
       if (self._upgradedAt.size > 200) self._upgradedAt.delete(self._upgradedAt.keys().next().value);
       console.log('[ChatStream] ' + id + ': ' + (lanOk ? 'Wi-Fi' : 'internet') + ' listo con ' + nx + ' (' + (why || 'repaso') + rateTxt +

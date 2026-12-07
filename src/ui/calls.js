@@ -14,6 +14,7 @@
  * videollamada, el vídeo se para y la voz sigue por Bluetooth.
  */
 import { t } from './i18n.js';
+import { elegir } from '../core/ruta/elegir.js'; // 07-12 (C1): por qué camino va la llamada lo decide el mando único
 import { createCallP2P } from './call_p2p.js';
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 
@@ -147,14 +148,13 @@ export class Calls {
     var bt = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; // conexión Bluetooth lista (no lan:/net:)
     var q = ble.lan && typeof ble.lan.quality === 'function' ? ble.lan.quality(nx) : null;
     var wifi = ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx) && q && q.up;
-    if (wifi && !(preferBle && bt)) return 'lan:' + nx;
-    // Dueño 13-11: conexión DIRECTA por internet (WebRTC) abierta → por ahí (voz y vídeo con calidad de Wi-Fi)
-    if (this.p2p && this.p2p.ready(nx)) return 'p2p:' + nx;
-    if (bt) return bt;
-    // #dueño: sin enlace directo, por INTERNET (relés). Así la llamada/videollamada funciona aunque no estén cerca ni en
-    // el mismo Wi-Fi, y una llamada en curso se mantiene si se cae el Bluetooth/Wi-Fi (failover: _sendFrame reelige cada vez).
-    if (ble.net && typeof ble.net.canReach === 'function' && ble.net.canReach(nx)) return 'net:' + nx;
-    return null;
+    // 07-12 (C1): el ORDEN lo decide elegir() (src/core/ruta/elegir.js, tipo 'call': Wi-Fi > conexión directa por internet > Bluetooth >
+    // relés); aquí solo se dan los hechos y se traduce su carril al enlace. Dueño 13-11: la conexión DIRECTA por internet (WebRTC) lleva voz
+    // y vídeo con calidad de Wi-Fi. #dueño: sin enlace directo, por INTERNET (relés): la llamada funciona aunque no estén cerca ni en el mismo
+    // Wi-Fi y se mantiene si se cae el Bluetooth/Wi-Fi (failover: _sendFrame reelige cada vez). preferBle: con Bluetooth, el Wi-Fi no cuenta.
+    var net = !!(ble.net && typeof ble.net.canReach === 'function' && ble.net.canReach(nx));
+    var c = elegir({ lan: !!wifi, p2p: !!(this.p2p && this.p2p.ready(nx)), ble: !!bt, net: net, sin: preferBle && bt ? 'lan' : undefined }, 'call').orden[0];
+    return c === 'lan' ? 'lan:' + nx : c === 'p2p' ? 'p2p:' + nx : c === 'ble' ? bt : c === 'net' ? 'net:' + nx : null;
   }
   canCall(nexoId) { return !!this._link(_nid(nexoId)); }
   // Vídeo por Wi-Fi o por internet (por Bluetooth no cabe: solo voz). Permisivo para PODER iniciar la videollamada por

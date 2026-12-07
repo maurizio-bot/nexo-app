@@ -33,7 +33,8 @@ import { baseCut } from './ble_base.js';
 import { t } from './i18n.js';
 import { diagPeerBuild } from './diag_state.js'; // 02-12: versión del otro en los cortes
 import { btFalla } from './bt_fallos.js';
-import { estTxt, reglaP3 } from './calidad_live.js'; // P1: estado del otro en los cortes; P3: la regla común
+import { estTxt } from './calidad_live.js'; // P1: estado del otro en los cortes
+import { reglaP3 } from '../core/ruta/elegir.js'; // P3: la regla común (07-12, C1: en el módulo del mando único)
 
 var RECONCILE_MS = 150;   // margen para juntar los avisos de un mismo cambio (el anónimo que pasa a contacto son dos avisos seguidos)
 var OWN_CUT_MS = 5000;    // un enlace que la app acaba de mandar cortar no se vuelve a dar por listo mientras el corte llega
@@ -381,7 +382,8 @@ export var BLE_LINK_VIEW_METHODS = {
       if (!busy && !dev && !self._linkManualAt.get(nx)) {
         try {
           var cal = self.calidad, su = cal && typeof cal.estDe === 'function' ? cal.estDe(nx) : null;
-          if (su && !reglaP3(null, su, { netOk: !!(self.net && self.net.canReach(nx)), enlace: false }).pedirBt) {
+          var pres = !!(self.net && typeof self.net.elPrestado === 'function' && self.net.elPrestado(nx)); // 🔴 3: su internet es doble salto
+          if (su && !reglaP3(null, su, { netOk: !!(self.net && self.net.canReach(nx)), enlace: false, elPrestado: pres }).pedirBt) {
             if (!self._p3Lleno || !self._p3Lleno[nx]) { (self._p3Lleno = self._p3Lleno || {})[nx] = 1; console.log('[CALIDAD] ' + nx + ' está lleno (' + su.l + ' enlaces BT) y hay internet: no le pido enlace Bluetooth nuevo'); }
             return;
           }

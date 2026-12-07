@@ -1,5 +1,5 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+import { _netArchivo, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { ChatStream } from './chat_stream.js';
@@ -79,7 +79,7 @@ export const ackFiles = {
       // Y un flujo por relés a un contacto AUSENTE no sirve de nada (la ventana espera confirmaciones EN VIVO: se quedaba
       // «Ventana sin ACK con el enlace caído» con el archivo entero en memoria): por internet solo si el contacto está EN
       // LÍNEA (canReach); si no, queda ⏳ pendiente y lo reanuda _netUp/_netOnline (los ≤ 5 MB ya fueron al buzón de archivos).
-      var netOk = net && typeof net.canReach === 'function' && net.canReach(cid) && (net.filesOk(cid) || (net.mailboxFilesOk(cid, data && data.length) && data && data.length <= NET_MAX_B64_BYTES));
+      var netOk = net && typeof net.canReach === 'function' && net.canReach(cid) && _netArchivo(net, cid, { len: data ? data.length : undefined, tope: NET_MAX_B64_BYTES, soloEnLinea: !data }); // 07-12 (C1): lo decide elegir.js
       if (!netOk) {
         var en = new Error('Contacto no disponible: queda pendiente'); en.code = 'PEER_ABSENT';
         return Promise.reject(en);
@@ -413,7 +413,7 @@ export const ackFiles = {
       if (_isNetDevice(it.deviceId) || _isLanDevice(it.deviceId)) return;
       if (it.meta && (it.meta.dst || it.meta.fwd || it.meta.type === 'fenix')) return;
       if (_normId(self._resolveNexoId(it.deviceId)) !== nx) return;
-      if (!lanOk && !((typeof net.filesOk === 'function' && net.filesOk(nx)) || (typeof net.mailboxFilesOk === 'function' && net.mailboxFilesOk(nx, len) && len <= NET_MAX_B64_BYTES))) return;
+      if (!lanOk && !_netArchivo(net, nx, { len: len, tope: NET_MAX_B64_BYTES })) return; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
       self._fileStartQueue.delete(id);
       console.log('[BleAckSystem] sendFile ' + id + ' esperaba en la cola del Bluetooth ocupado: ' + (lanOk ? 'Wi-Fi' : 'internet') + ' listo con ' + nx + ' (' + (why || 'repaso') + '): sale ya por ahí');
       self._startQueued((lanOk ? 'lan:' : 'net:') + nx, id, it.data, it.meta, it.waiters);

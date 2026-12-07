@@ -11,11 +11,11 @@ import kotlin.test.assertTrue
  * tests/vectores/regla_p3.json. Y lo que la app le pasa del otro se olvida a los 5 min («no sé»: no cambia nada).
  */
 class EstReglaTest {
-    private fun est(o: JSONObject?): EstRegla.Est? = o?.let { EstRegla.Est(it.optInt("l", 0), it.optInt("L", 0), it.optInt("b", 0)) }
+    private fun est(o: JSONObject?): EstRegla.Est? = o?.let { EstRegla.Est(it.optInt("l", 0), it.optInt("L", 0), it.optInt("b", 0), it.optString("i", "") == "p") }
 
     @Test fun vectores() {
         val v = JSONObject(File("../vectores/regla_p3.json").readText()).getJSONArray("casos")
-        assertTrue(v.length() >= 10)
+        assertTrue(v.length() >= 13)
         for (i in 0 until v.length()) {
             val c = v.getJSONObject(i)
             val r = EstRegla.regla(est(c.optJSONObject("mio")), est(c.optJSONObject("suyo")), c.getBoolean("netOk"), c.getBoolean("enlace"))

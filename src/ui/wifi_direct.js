@@ -23,7 +23,7 @@ import { e2eEncryptText, e2eDecryptText, e2eMyPublicKey } from '../vault/e2e_cry
 import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { t } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
-import { reglaP3 } from './calidad_live.js'; // P3: batería baja → internet antes que montar Wi-Fi Direct
+import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
 // 3023 (dueño 12-11: «quiero que entre en automático si hay Bluetooth y el Wi-Fi de los dos activo»): desde ~100 KB en base64
@@ -35,31 +35,14 @@ export var WD_MAX_BYTES = 30000000;  // contenido cifrado en base64 (~22 MB de a
 // Paso 2/3 de la política de caminos (dueño 04-11): si el grupo WD ya está PREPARADO (caliente), el montaje ya se pagó →
 // umbral más bajo (WD vale la pena para archivos medianos). TTL del «preparado» sin uso (se suelta por ociosidad).
 export var WD_MIN_BYTES_READY = 20000;
-// 3261 (diseño del dueño 20-11): Wi-Fi Direct NO tiene preferencia sobre internet; entra si llega ANTES. Tiempos estimados:
-// internet = tamaño / velocidad medida de este momento (sin medida: 30 KB/s, lo que dan los relés); Wi-Fi Direct ≈ 4 s de montar el
-// grupo + tamaño a 5 MB/s. Se cambia solo si gana claro (1,5 veces más rápido y al menos 3 s menos): un cambio de camino por nada no.
-// 01-12 (diag. 22-11: 2,9 KB/s de punta a punta en archivos chicos, el montaje pesaba más que el archivo): setupS = lo que tarda
-// DE VERDAD montar Wi-Fi Direct hoy en este teléfono (promedio del día); sin medida, los 4 s supuestos.
-export var WD_SETUP_S = 4, WD_KBPS = 5000, NET_KBPS_PRIOR = 30;
-export function wdPlan(bytes, netKbps, setupS) {
-  var kb = bytes / 1024;
-  var tNet = kb / Math.max(0.1, netKbps > 0 ? netKbps : NET_KBPS_PRIOR), tWd = (setupS > 0 ? setupS : WD_SETUP_S) + kb / WD_KBPS;
-  return { use: tWd * 1.5 < tNet && tNet - tWd >= 3, tNet: Math.round(tNet * 10) / 10, tWd: Math.round(tWd * 10) / 10 };
-}
+// 3261 (diseño del dueño 20-11): Wi-Fi Direct NO tiene preferencia sobre internet; entra si llega ANTES (wdPlan). 07-12 (C1): esa regla, la
+// del montaje lento (wdSlowSetup) y sus constantes viven en el módulo del mando único (src/core/ruta/elegir.js); aquí se re-exportan.
+export { wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR };
 // 3356 (dueño 27-11: «no cortar un envío mientras avance»; diag. 23-11: Wi-Fi Direct a 2,9 KB/s de principio a fin): el plazo del envío ya
 // no supone 100 KB/s (un envío lento que avanzaba se cortaba a mitad). Es solo un respaldo a 2 KB/s: lo que corta de verdad un envío
 // parado es el nativo, por inactividad (el que recibe lee con plazo por lectura y cierra; el que manda espera la confirmación 60 s).
 var WD_BACKSTOP_BPMS = 2;
-// 01-12: velocidad supuesta del Bluetooth en trozos (~17 KB/s medido con MTU 517) para comparar con Wi-Fi Direct cuando el montaje se mide lento
-export var BT_KBPS_PRIOR = 17;
 function _wdSetupS() { try { var ms = typeof window !== 'undefined' && typeof window.NEXO_recentConnect === 'function' ? window.NEXO_recentConnect('wifi-direct') : null; return ms > 0 ? ms / 1000 : null; } catch (e) { return null; } }
-// ¿Con el montaje MEDIDO hoy, este archivo (que pasa el mínimo) llega antes por Bluetooth? Devuelve el plan si no compensa, null si sí o sin medida.
-// Sin medida se queda el mínimo fijo (decisión del 12-11); el Bluetooth medido solo cuenta si va más lento que lo supuesto (MTU chico).
-export function wdSlowSetup(bytes, setupS, btKbps) {
-  if (!(setupS > 0)) return null;
-  var bt = btKbps > 0 ? Math.min(btKbps, BT_KBPS_PRIOR) : BT_KBPS_PRIOR, p = wdPlan(bytes, bt, setupS);
-  return p.use ? null : p;
-} // bytes por ms = 2 KB/s
 var WD_READY_TTL_MS = 45000;
 var OFFER_TIMEOUT_MS = 25000;
 // 01-12 (diag. 27-11: oferta sin respuesta, 25 s perdidos antes de seguir por otro camino): quien recibe la oferta contesta al instante 'wk'
@@ -457,14 +440,16 @@ export class WifiDirect {
     if (!this.peers.has(nx) || this._cooling(nx) || this._peerOff(nx) || (this.status && this.status.wifiOn === false)) return null;
     var dev = (this.ble && typeof this.ble._bleReadyFor === 'function') ? this.ble._bleReadyFor(nx) : null;
     if (!dev || !this._directReady(dev)) return null;
-    try { // P3 (03-12): batería baja aquí o en él, e internet lo lleva → no se monta el grupo
-      var cal = this.ble && this.ble.calidad, rg = cal ? reglaP3(cal.miEst(), cal.estDe(nx), { netOk: true, enlace: true, grande: true }) : null;
-      if (rg && !rg.wd) { console.log('[WIFI-DIRECT] ' + nx + ': ' + rg.por.join(', ') + ' → por internet'); _noteWd('no', { why: rg.por.join(', ') }); return null; } // i18n-ok: registro
-    } catch (eP3) {}
-    var kbps = null;
+    // 07-12 (C1): aquí solo se ve si Wi-Fi Direct SE PUEDE (arriba); si va antes que internet lo decide elegir() (src/core/ruta/elegir.js):
+    // P3 (batería baja aquí o en él con internet → no se monta el grupo) y los tiempos de 3261 (wdPlan), con los hechos de ahora
+    var kbps = null, est = null;
     try { kbps = (typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function') ? window.NEXO_recentSpeed('internet', 'out') : null; } catch (e) {}
-    var p = wdPlan(bytes, kbps, _wdSetupS());
-    p.dev = dev; p.netKbps = kbps;
+    try { var cal = this.ble && this.ble.calidad; if (cal) est = { mio: cal.miEst(), suyo: cal.estDe(nx) }; } catch (eP3) {}
+    var pres = false; try { var nt = this.ble && this.ble.net; pres = !!(nt && typeof nt.elPrestado === 'function' && nt.elPrestado(nx)); } catch (eP) {}
+    var ru = elegir({ net: true, wd: true, tiempo: { bytes: bytes, netKbps: kbps, wdSetupS: _wdSetupS() }, est: est, elPrestado: pres }, 'file');
+    if (!ru.plan) { var why = ru.motivo.replace(/^wd: /, '').replace(/: por internet$/, ''); console.log('[WIFI-DIRECT] ' + nx + ': ' + why + ' → por internet'); _noteWd('no', { why: why }); return null; } // i18n-ok: registro
+    var p = ru.plan;
+    p.use = ru.orden[0] === 'wd'; p.dev = dev; p.netKbps = kbps;
     console.log('[WIFI-DIRECT] ' + nx + ' está en línea por internet y cerca por Bluetooth: ' + Math.round(bytes / 1024) + ' KB ≈ ' + p.tNet + ' s por internet (' +
       (kbps ? kbps + ' KB/s medidos' : 'sin medida: se suponen ' + NET_KBPS_PRIOR + ' KB/s') + ') y ≈ ' + p.tWd + ' s por Wi-Fi Direct → ' + (p.use ? 'Wi-Fi Direct' : 'internet')); // i18n-ok: registro
     _noteWd(p.use ? 'use' : 'no', { why: p.use ? 'más rápido que internet' : 'internet llega antes' }); // i18n-ok: texto para el desarrollador

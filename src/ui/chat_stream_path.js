@@ -1,4 +1,4 @@
-import { _isLanDevice, _isNetDevice, _normMac, _normId, _isFenixTx, NET_SILENT_PROBE_MS, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS } from './ble_ack_shared.js';
+import { _netArchivo, _isLanDevice, _isNetDevice, _normMac, _normId, _isFenixTx, NET_SILENT_PROBE_MS, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS } from './ble_ack_shared.js';
 
 // Métodos de ChatStream sobre el CAMINO del envío: enlace muerto, sondeo, camino mejor ya listo, quién es el otro extremo.
 // 30-11: movidos TAL CUAL desde chat_stream.js (pasaba de 1.000 líneas); chat_stream.js los une a la clase (como métodos normales).
@@ -52,7 +52,7 @@ P._betterPathNow = function() {
   try { best = bi._resolveDeviceIdForNexoId(nx, self.type === 'file' && self.content && self.content.length > _bleMax(self.meta)); } catch (e) { return false; }
   if (!best || !(_isNetDevice(best) || _isLanDevice(best))) return false;
   // un archivo por internet solo si ese contacto admite archivos por ahí (como al reanudar: ble_ack_resume._resumeRunOne)
-  if (self.type === 'file' && _isNetDevice(best) && !(bi.net && ((typeof bi.net.filesOk === 'function' && bi.net.filesOk(nx)) || (typeof bi.net.mailboxFilesOk === 'function' && bi.net.mailboxFilesOk(nx))))) return false;
+  if (self.type === 'file' && _isNetDevice(best) && !_netArchivo(bi.net, nx)) return false; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
   console.log('[ChatStream] ' + self.msgId + ': el Bluetooth no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas y ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet') + ' está listo con ' + nx + ': sigue por ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro para el diagnóstico
   self.ackSystem._restartStream(self, self.msgId, best);
   return true;

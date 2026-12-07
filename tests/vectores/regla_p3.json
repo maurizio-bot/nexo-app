@@ -1,5 +1,5 @@
 {
-  "_": "P3 (COORDINACION_CAMINOS §5): la regla común con los «est». La corren la app (tests/sim/reglap3vec.js → calidad_live.reglaP3) y el nativo (EstReglaTest → EstRegla.regla). est = { l: enlaces usados, L: tope (0/ausente = 6), b: 1 batería baja }; null = no sé.",
+  "_": "P3 (COORDINACION_CAMINOS §5): la regla común con los «est». La corren la app (tests/sim/reglap3vec.js → calidad_live.reglaP3) y el nativo (EstReglaTest → EstRegla.regla). est = { l: enlaces usados, L: tope (0/ausente = 6), b: 1 batería baja, i: 'p' internet solo prestado (AREAS 🔴 3, 07-12: su internet es doble salto y no cuenta como «internet lo lleva») }; null = no sé.",
   "casos": [
     { "n": "lleno con internet: no se le pide BT", "mio": null, "suyo": { "l": 6 }, "netOk": true, "enlace": false, "pedirBt": false, "wd": true },
     { "n": "lleno sin internet: sí (emergencia)", "mio": null, "suyo": { "l": 6 }, "netOk": false, "enlace": false, "pedirBt": true, "wd": true },
@@ -10,6 +10,9 @@
     { "n": "batería baja aquí con internet: sin WD", "mio": { "l": 1, "b": 1 }, "suyo": null, "netOk": true, "enlace": true, "pedirBt": true, "wd": false },
     { "n": "batería baja en él con internet: sin WD", "mio": null, "suyo": { "l": 1, "b": 1 }, "netOk": true, "enlace": true, "pedirBt": true, "wd": false },
     { "n": "batería baja sin internet: WD sí", "mio": { "l": 1, "b": 1 }, "suyo": { "l": 1, "b": 1 }, "netOk": false, "enlace": true, "pedirBt": true, "wd": true },
-    { "n": "lleno y batería baja con internet", "mio": null, "suyo": { "l": 6, "b": 1 }, "netOk": true, "enlace": false, "pedirBt": false, "wd": false }
+    { "n": "lleno y batería baja con internet", "mio": null, "suyo": { "l": 6, "b": 1 }, "netOk": true, "enlace": false, "pedirBt": false, "wd": false },
+    { "n": "🔴3 lleno pero con internet PRESTADO: sí se le pide BT (su internet es doble salto)", "mio": null, "suyo": { "l": 6, "i": "p" }, "netOk": true, "enlace": false, "pedirBt": true, "wd": true },
+    { "n": "🔴3 batería baja aquí y él PRESTADO: WD sí", "mio": { "l": 1, "b": 1 }, "suyo": { "l": 2, "i": "p" }, "netOk": true, "enlace": true, "pedirBt": true, "wd": true },
+    { "n": "🔴3 yo prestado (mi est no cuenta): lleno con internet, no se le pide", "mio": { "l": 1, "i": "p" }, "suyo": { "l": 6 }, "netOk": true, "enlace": false, "pedirBt": false, "wd": true }
   ]
 }

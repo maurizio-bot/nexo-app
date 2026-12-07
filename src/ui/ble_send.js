@@ -312,7 +312,8 @@ export const BLE_SEND_METHODS = {
         // Bluetooth) > Jump (v6.3.0: ruta por otro teléfono) > buzón de internet > en cola pidiendo el enlace. Aquí solo se ejecuta.
         var relayHop = self.relay && self.relay.relayHop(uuid);
         var ruta = typeof self._rutaElegir === 'function' && /^nx[0-9a-z]{8}$/.test(uuid)
-          ? self._rutaElegir(uuid, 'text', { jump: !!(relayHop && !self._cameraBlePaused), buzon: !!(self.net && self.net.mailboxOk(uuid)) }) : null;
+          ? self._rutaElegir(uuid, 'text', { jump: !!(relayHop && !self._cameraBlePaused), buzon: !!(self.net && self.net.mailboxOk(uuid)),
+            jumpBt: !!(relayHop && !self._cameraBlePaused && !/^net:?nx/i.test(String(relayHop.deviceId || '')) && !(self._jumpFallo && self._jumpFallo.has(msgId))) }) : null; // 🔴 3: Jump por un salto local
         var deviceId = ruta ? (ruta.id || self._resolveFallback(uuid)) : self._resolveDeviceIdForNexoId(uuid, false, 'text');
         var porJump = ruta ? ruta.e.carril === 'jump' : !!(relayHop && !self._cameraBlePaused);
         self._rutaSombra(uuid, msgId, deviceId, porJump); // fase 1: anota lo que elegiría la tabla del contrato frente a lo que se hizo
@@ -320,6 +321,12 @@ export const BLE_SEND_METHODS = {
           self._sendViaRelay(uuid, content, msgId, msgSeq)
             .then(function() { _vaultUpdateMessageStatus(uuid, msgId, 'sent'); resolve(); })
             .catch(function(err) {
+              // 🔴 3 (07-12): había un camino directo (internet de doble salto, que elegir() dejó detrás del Jump local): sale por él ya
+              if (ruta && ruta.e.orden.length && !(self._jumpFallo && self._jumpFallo.has(msgId))) {
+                (self._jumpFallo = self._jumpFallo || new Set()).add(msgId); if (self._jumpFallo.size > 200) self._jumpFallo.delete(self._jumpFallo.values().next().value);
+                console.warn('[JUMP] Sin confirmación del puente: sale por ' + ruta.e.orden[0], err && err.message); // i18n-ok: registro
+                self.sendChatMessage(deviceUUID, content, msgId, msgSeq).then(resolve, reject); return;
+              }
               // Sin custodia: queda en cola para el contacto (directo o por otra ruta)
               var qr = self._pendingMessageQueue.get('nx:' + uuid) || [];
               qr.push({ content: content, messageId: msgId, seq: msgSeq, resolve: resolve, reject: reject });

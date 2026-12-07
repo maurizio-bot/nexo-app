@@ -284,10 +284,10 @@ internal fun NexoBlePlugin.setLinkIdentityImpl(call: PluginCall) {
     call.resolve()
 }
 
-/** P3 gemelo: la app recibió el «est» de un contacto (enlaces usados, tope, batería baja) y lo deja aquí para la bandeja sin la app. */
+/** P3 gemelo: la app recibió el «est» de un contacto (enlaces usados, tope, batería baja, internet prestado) y lo deja aquí para la bandeja sin la app. */
 internal fun NexoBlePlugin.setPeerEstImpl(call: PluginCall) {
     val nx = call.getString("nx") ?: ""
-    if (nx.isNotEmpty()) EstRegla.peers.put(nx, EstRegla.Est(call.getInt("l") ?: 0, call.getInt("L") ?: 0, call.getInt("b") ?: 0), System.currentTimeMillis())
+    if (nx.isNotEmpty()) EstRegla.peers.put(nx, EstRegla.Est(call.getInt("l") ?: 0, call.getInt("L") ?: 0, call.getInt("b") ?: 0, call.getString("i") == "p"), System.currentTimeMillis())
     call.resolve()
 }
 
