@@ -230,6 +230,12 @@ export const BLE_PRIVACY_METHODS = {
       return v1 ? ridKey(e2eMyPublicKey()) : self._ridMyKey2();
     }).catch(function() { return null; });
   },
+  // Seguridad 07-12 (hueco 4): ¿el destino abre los metadatos de un archivo sellados en xs (tipo, medidas, páginas…)? Lo dice su llave
+  // v2 (r2: misma build que lo entiende); a una build anterior le van en claro como antes
+  _metaSealOk(nexoId) {
+    var nx = _normId(nexoId);
+    return _getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx && c.r2 === 1; });
+  },
   // Llave para la marca del Wi-Fi local (lan.js): la v2, o null si aún hay que seguir con la marca v1 (algún contacto con build vieja)
   _ridLanKey() {
     var self = this;

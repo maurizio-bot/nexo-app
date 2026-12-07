@@ -277,10 +277,26 @@ export const BLE_KEY_METHODS = {
     return (c && c.ss && c.publicKey) ? c.publicKey : null; // 5A
   },
 
+  // Seguridad 07-12 (hueco 4): el id que ven los puentes en un sobre es un alias AL AZAR (sin la hora que lleva el msgId de dentro:
+  // un puente sabía cuándo se escribió cada mensaje). Mismo alias para los reintentos del mismo mensaje (el puente los reconoce como
+  // repetidos); la custodia ('rk') que vuelve con el alias se traduce al de dentro (sxInnerId, ble_relay `intercept`).
+  _sxAlias(msgId) {
+    var a = new Uint8Array(9); crypto.getRandomValues(a);
+    var rnd = 'sx' + Array.from(a).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    if (!msgId) return rnd;
+    this._sxA = this._sxA || new Map(); this._sxI = this._sxI || new Map();
+    var al = this._sxA.get(msgId);
+    if (al) return al;
+    this._sxA.set(msgId, rnd); this._sxI.set(rnd, msgId);
+    if (this._sxA.size > 2000) { var k0 = this._sxA.keys().next().value; this._sxI.delete(this._sxA.get(k0)); this._sxA.delete(k0); }
+    return rnd;
+  },
+  sxInnerId(alias) { return (this._sxI && this._sxI.get(alias)) || null; },
+
   _sealString(nexoId, json, msgId) {
     var nx = _normId(nexoId), key = this._sealKeyFor(nx);
     if (!key) return Promise.resolve(json);
-    var id = msgId || ('sx' + Date.now().toString(36) + Math.random().toString(36).substr(2, 6));
+    var id = this._sxAlias(msgId);
     // 3012 (dueño 11-11: avisos sin mensaje): q:1 = lo de dentro NO es un mensaje visible (confirmación, clave, acción oculta):
     // el teléfono que lo recibe con la app en segundo plano o cerrada no avisa (BgInbox.kt)
     var quiet = !msgId || !!(this._quietOut && this._quietOut.has(msgId));

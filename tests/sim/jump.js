@@ -174,6 +174,8 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.rutas_A = P.A.win.bleInterface.relay.describe();
   r.llega_largo_s = await waitFor(() => has(dest, (m) => m.content === largo), 60000);
   r.llega_foto_s = await waitFor(() => has(dest, (m) => (m.attachmentType === 'file' || m.attachmentType === 'image') && (m.attachmentPayload === foto.toString('base64') || (m.attachmentRef && nat[dest].files.get(m.attachmentRef) === foto.toString('base64')))), 90000);
+  // seguridad 07-12: el tipo de la foto (que por Jump ya va sellado) llega bien al destino
+  r.foto_mime_en_destino = (((await P[dest].win.vaultLoadMessages(idA)).filter((m) => m.attachmentType).pop() || {}).attachmentMeta || {}).mime || null;
   r.doble_check_corto_s = await waitFor(() => ['delivered', 'read'].includes(status(P.A, 'SECRETO-corto')), 30000);
   const statusById = (p, mid) => { const s = p.win.document.querySelector('.message[data-msg-id="' + mid + '"] .msg-status'); return s ? s.className.replace('msg-status status-', '') : null; };
   const fotoMsg = async () => (await P.A.win.vaultLoadMessages(id(dest))).filter((m) => m.attachmentType).pop();
@@ -189,6 +191,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // Los puentes no lo ven ni lo guardan
   const bridges = names.filter((n) => n !== 'A' && n !== dest);
   r.puentes_leen_algo = bridges.filter((b) => air[b].slice(airBefore[b] || 0).join('\n').match(/SECRETO|abcdefghijabcdefghij|respuesta de/));
+  // Seguridad 07-12 (hueco 4): en los sobres el puente no ve la hora (id al azar) ni, en la foto, su tipo ni medidas (van sellados)
+  r.puentes_ven_hora_en_id = bridges.filter((b) => (seenByBridge[b] || []).some((t) => { try { const o = JSON.parse(t); return o && o.type === 'sx' && /\d{13}|^sx[0-9a-z]{6,8}[0-9a-z]{6}$/.test(String(o.msgId || '')) && !/^sx[0-9a-f]{18}$/.test(String(o.msgId || '')); } catch (e) { return false; } }));
+  r.puentes_ven_tipo_foto = bridges.filter((b) => /"mt":"image\/png"/.test(air[b].slice(airBefore[b] || 0).join('')));
   // ¿Ven los puentes quién manda lo que va para el destino? (NEXO ID o nombre de A en paquetes para el destino)
   {
     const idAl = id('A').toLowerCase(), dl = id(dest).toLowerCase();

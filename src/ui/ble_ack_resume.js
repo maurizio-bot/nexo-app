@@ -12,6 +12,23 @@ function _blockedIn(from, msgId, text, group) {
 }
 // Métodos de BleAckSystem: REANUDAR y limpiar: transferencias pendientes y entregadas, avisos de progreso, limpieza periódica.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
+
+// Seguridad 07-12 (hueco 4): los metadatos que llegaron sellados en xs (por Jump), con los mismos tipos que la cabecera en claro
+function _xmApply(dm, xm) {
+  if (!xm || typeof xm !== 'object') return;
+  var str = function(v, n) { return typeof v === 'string' && v.length <= n ? v : undefined; };
+  var num = function(v) { return typeof v === 'number' && isFinite(v) && v >= 0 && v < 1e9 ? v : undefined; };
+  if (str(xm.mime, 120)) dm.mime = xm.mime;
+  if (num(xm.width)) dm.width = xm.width;
+  if (num(xm.height)) dm.height = xm.height;
+  if (str(xm.format, 40)) dm.format = xm.format;
+  if (num(xm.pages)) dm.pages = xm.pages;
+  if (str(xm.hdFor, 120)) dm.hdFor = xm.hdFor;
+  if (xm.preview === true) dm.preview = true;
+  if (num(xm.duration) && xm.duration < 86400) dm.duration = xm.duration;
+  if (str(xm.mimeType, 80) && /^audio\/[a-z0-9.+-]+(;[ a-z0-9=.,"-]*)?$/i.test(xm.mimeType)) dm.mimeType = xm.mimeType;
+}
+
 export const ackResume = {
   cancelFileSend(fileId) {
     var tx = this.outgoingStreams.get(fileId) || this.pendingOutgoingTransfers.get(fileId);
@@ -331,7 +348,7 @@ export const ackResume = {
         dm.thumb = r[1] || null;
         dm.name = r[2] || undefined;
         // 4A (23-11): comentario y «ver una vez» sellados (lo de la cabecera en claro, si lo hubiera, se ignora)
-        if (r[3]) { try { var xo = JSON.parse(r[3]); dm.caption = (typeof xo.cp === 'string' && xo.cp) ? xo.cp.substring(0, 1000) : undefined; dm.once = xo.o1 === 1; if (xo.rp && typeof xo.rp === 'object' && typeof xo.rp.id === 'string' && xo.rp.id && xo.rp.id.length <= 120) dm.rp = { id: xo.rp.id, a: String(xo.rp.a || '').substring(0, 40), s: String(xo.rp.s || '').substring(0, 200), k: String(xo.rp.k || '').substring(0, 20) }; } catch (e) {} }
+        if (r[3]) { try { var xo = JSON.parse(r[3]); _xmApply(dm, xo.xm); dm.caption = (typeof xo.cp === 'string' && xo.cp) ? xo.cp.substring(0, 1000) : undefined; dm.once = xo.o1 === 1; if (xo.rp && typeof xo.rp === 'object' && typeof xo.rp.id === 'string' && xo.rp.id && xo.rp.id.length <= 120) dm.rp = { id: xo.rp.id, a: String(xo.rp.a || '').substring(0, 40), s: String(xo.rp.s || '').substring(0, 200), k: String(xo.rp.k || '').substring(0, 20) }; } catch (e) {} }
         else if (dm.xs) dm.once = true; // no se pudo abrir: por si era «ver una vez», se trata como tal (nunca al revés)
         delete dm.xs;
         var go = function() { self._dispatchFileComplete(fileId, r[0].b64, dm, null, true); };

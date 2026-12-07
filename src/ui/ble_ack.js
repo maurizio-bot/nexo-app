@@ -350,13 +350,21 @@ export class BleAckSystem {
     if (base64Data === null) return Promise.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' }));
     if (e2eAvailable() && base64Data && !e2eAnyEncrypted(base64Data)) {
       // También el nombre y la miniatura del vídeo, que van en la cabecera
-      var m = meta || {};
+      var m = meta || {}, xm = null; // xm: seguridad 07-12, metadatos que van sellados (abajo)
       return self._preparingFor(fileId, self._ensurePeerKey(deviceId, m.dst, m.to).then(function(t) {
         // Decisión del dueño 23-11 (4A, auditoría T-T1): el COMENTARIO y «ver una vez» también van sellados (antes viajaban en claro en
         // la cabecera: un puente los leía, o quitaba «ver una vez» para que la foto se quedara)
         // 27-11 (dueño): la cita de un adjunto que responde a un mensaje (rp) también va sellada: lleva el resumen del mensaje citado
         var rpX = (m.rp && typeof m.rp.id === 'string') ? { id: m.rp.id.substring(0, 120), a: String(m.rp.a || '').substring(0, 40), s: String(m.rp.s || '').substring(0, 200), k: String(m.rp.k || '').substring(0, 20) } : null;
-        var xtra = (m.caption || m.once || rpX) ? JSON.stringify(Object.assign({ cp: (typeof m.caption === 'string' ? m.caption.substring(0, 1000) : ''), o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {})) : null;
+        // Seguridad 07-12 (hueco 4): por Jump (m.dst) a quien lo entiende, el tipo, las medidas, las páginas… también van sellados
+        // (el puente solo necesita a quién va y el tamaño); a una build anterior, en claro como antes
+        xm = null;
+        if (m.dst && self.ble && typeof self.ble._metaSealOk === 'function' && self.ble._metaSealOk(_nxOf(m.dst))) {
+          xm = {};
+          ['mime', 'width', 'height', 'format', 'pages', 'hdFor', 'preview', 'duration', 'mimeType'].forEach(function(k) { if (m[k] !== undefined && m[k] !== null && m[k] !== '') xm[k] = m[k]; });
+          if (!Object.keys(xm).length) xm = null;
+        }
+        var xtra = (m.caption || m.once || rpX || xm) ? JSON.stringify(Object.assign({ cp: (typeof m.caption === 'string' ? m.caption.substring(0, 1000) : ''), o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {}, xm ? { xm: xm } : {})) : null;
         return Promise.all([
           e2eSealB64(t, base64Data, self._outAd(t, fileId)),
           (m.thumb && !e2eAnyEncrypted(m.thumb)) ? e2eSealB64(t, m.thumb, self._outAd(t, fileId + '#t')) : m.thumb,
@@ -368,6 +376,7 @@ export class BleAckSystem {
         if (r[1]) em.thumb = r[1];
         if (r[2]) em.name = r[2];
         if (r[3]) em.xs = r[3]; // 4A: la cabecera lleva xs y no el comentario ni «ver una vez» en claro
+        if (r[3] && xm) Object.keys(xm).forEach(function(k) { delete em[k]; }); // seguridad 07-12: ni el tipo ni las medidas
         delete em.rp; // la cita solo viaja sellada (en xs)
         return self._withSealedFrom(em).then(function(em2) { return self._sendFileBest(deviceId, fileId, r[0], em2); });
       });

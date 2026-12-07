@@ -325,8 +325,9 @@ export class BleRelay {
     if (p.type === 'rk') {
       // T-J1: la custodia ('rk', «lo guardo yo») solo vale del teléfono al que se le dio ese salto; antes cualquiera cerca podía
       // decir «lo tengo» por un msgId visto en el aire y el emisor dejaba de reintentarlo por el puente bueno
-      var ackS = self.ble.ackSystem, pe = ackS && ackS.pendingAcks && ackS.pendingAcks.get(p.msgId);
-      if (pe && self._sameLink(pe.deviceId, deviceId)) ackS.handleCustody(p.msgId);
+      var rkId = (self.ble && typeof self.ble.sxInnerId === 'function' && self.ble.sxInnerId(p.msgId)) || p.msgId; // seguridad 07-12: alias del sobre → id de dentro
+      var ackS = self.ble.ackSystem, pe = ackS && ackS.pendingAcks && ackS.pendingAcks.get(rkId);
+      if (pe && self._sameLink(pe.deviceId, deviceId)) ackS.handleCustody(rkId);
       else if (pe) console.warn('[JUMP] Custodia de ' + p.msgId + ' por otro enlace: ignorada');
       return true;
     }

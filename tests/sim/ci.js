@@ -23,7 +23,7 @@ const SCENARIOS = [
   { name: 'impostor', args: ['impostor.js', '--io-delay=25'], tag: 'IMPOSTOR', checks: {
     A_muestra_mensaje_del_impostor: (v) => v === false, impostor_recibe_algo: (v) => v === false, clave_de_B_intacta: isTrue, errores: isEmpty,
     A_con_clave_pendiente_de_B: isTrue, B_real_ve_entregado_con_pendiente_s: (v) => typeof v === 'number', B_real_sin_firma_mala: isTrue } }, // 01-12: ✓✓ firmadas con clave pendiente
-  { name: 'Jump', args: ['jump.js', '--io-delay=25'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty } },
+  { name: 'Jump', args: ['jump.js', '--io-delay=25'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty, puentes_ven_hora_en_id: isEmpty, puentes_ven_tipo_foto: isEmpty, foto_mime_en_destino: (v) => v === 'image/png' } },
   { name: 'Jump con internet por datos móviles', args: ['jump.js', '--io-delay=25', '--net'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty } },
   { name: 'Wi-Fi (escaneo de la red)', args: ['lanscan.js'], tag: 'LANSCAN', checks: {
     encontrado_por: (v) => typeof v === 'string' && v.length > 0, escrituras_bluetooth: (v) => v === 0 } },
