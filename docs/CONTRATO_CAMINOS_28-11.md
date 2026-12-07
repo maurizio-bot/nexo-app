@@ -524,6 +524,7 @@ le funciona y diagnosticar, NO como condición para empezar. Cada uno entra en `
 2. **Punto de acceso local de la app** (LocalOnlyHotspot): uno crea una red Wi-Fi solo para Nexbeat y el otro entra; reserva de
    Wi-Fi Direct en los teléfonos donde WD falla (Quick Share lo usa igual).
 3. **Bluetooth clásico (RFCOMM)**: 2–3× BLE y lo tienen hasta los teléfonos viejos/baratos sin WD ni Aware; respaldo rápido para ellos.
+   **Estado 07-12 (1–3, sin probar en teléfono):** archivos medianos por `elegir()` (reglas 1f: Aware > WD; RFCOMM > trozos tras el canal rápido; punto de acceso si llega claro antes), `caminos_nuevos.js` + `Plugin{Aware,Hotspot,Rfcomm,Caminos}.kt`, prueba `caminosnuevos.js`; falta textos/llamadas por Aware (enlace sostenido), archivos grandes, RFCOMM con dirección BLE privada (se mide) y el aviso de Android al unirse al punto de acceso (dueño).
 4. **Datos por satélite** (Pixel 9+, Galaxy S25+; WhatsApp ya lo usa con algunas compañías): declarar la app apta para redes
    satelitales y mensajes ligeros sobre ellas. PENDIENTE averiguar si alguna compañía en México ya lo da.
 5. **Aparato externo (LoRa/Meshtastic)**: solo el HUECO en el diseño, sin programar (dueño 03-12: comunidad aún chica; se revisa si crece).

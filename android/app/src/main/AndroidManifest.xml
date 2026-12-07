@@ -33,6 +33,9 @@
     <!-- Wi-Fi Direct en Android 13+ (sin él, Android lo deniega sin preguntar y nunca funcionaba) -->
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation" />
+    <!-- B.2.10 (07-12, caminos nuevos): Wi-Fi Aware y el punto de acceso local abren su red con ConnectivityManager.requestNetwork
+         (PluginAware.kt / PluginHotspot.kt), que pide este permiso (normal: no se pregunta al usuario) -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Notificaciones de mensajes (Android 13+ hay que declararlo y pedirlo) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -67,6 +70,8 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="true" />
+    <!-- B.2.10: Wi-Fi Aware solo si el teléfono lo tiene (la app lo mira con FEATURE_WIFI_AWARE); no deja fuera a nadie en la tienda -->
+    <uses-feature android:name="android.hardware.wifi.aware" android:required="false" />
 
     <application
         android:allowBackup="false"
