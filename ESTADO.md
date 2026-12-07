@@ -37,7 +37,9 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   `RelayPolicy.escuchaEn` + vector común, `NetBgBackoff.kt` aparte por tamaño). Prepush: sus rojas verdes solas tras reconstruir;
   Kotlin compile + test OK. Aviso programado 23:50 UTC (17:50 México) para revisar el CI. **SIGUIENTE:** si verde, avisar al dueño
   (APK para su prueba de seguridad con otra IA); si rojo, reproducir y arreglar.
-  **Cola (orden del dueño, sin ayudantes):** (b) F1–F4 de la auditoría de caminos (`docs/CAMINOS.md` §6); (c) gemelo Kotlin M11b;
+  **Cola (orden del dueño, sin ayudantes):** (a0) diag. 3239 16:49 (privado): tras perder TODOS los relés ~50 s, al volver se dio por
+  caída a una contacta por un silencio que fue NUESTRO y se reiniciaron 3 envíos troceados: en `net_link.js` «En línea / desconectado»
+  margen tras volver los relés (como `_backAt`/BACK_GRACE_MS; `reconnecting()` solo cubre el rato sin relés); prueba roja antes. (b) F1–F4 de la auditoría de caminos (`docs/CAMINOS.md` §6); (c) gemelo Kotlin M11b;
   (d) Aware para textos/llamadas; (e) seguridad: etiquetas de GRUPO en NetBg aún sin repartir, «búferes por msgId» (precisar qué
   es: grep en el privado `seguridad/`); §12 errores tipados LAN/WD/Jump (necesita tocar `elegir`); EDC cambio 6 al final (campo).
   Fénix: solo la sesión «Fenix project completion» (`src/fenix/*`, su Kotlin del Keystore, `tests/sim/fenix*`).
