@@ -159,6 +159,15 @@
 12. **Correos de los probadores (01-12):** no pedírselos; en los resúmenes, solo una línea «recuerda los correos».
 13. **Lo aburrido lo carga Claude (P2/P3, 10-11):** limpiezas, textos y documentación son de Claude; al dueño solo probar 2–3 cosas cortas.
     Al cerrar el tema de la sesión, si cabe, una tarea chica de la cola. PORQUÉ: lo aplazado nunca se veía.
+14. **Recorrido antes de cada cambio o pregunta (dueño 07-12).** Antes de modificar la app o de pedirle una decisión al dueño, Claude
+    se contesta: ¿qué implica (para el usuario, la seguridad, los caminos, la batería)? ¿vale la pena o no, y por qué? ¿ya está decidido
+    o documentado (grep en `docs/` y el privado)? Si toca **seguridad o cifrado**, revisar además `nexo-private/negocio/
+    LECCIONES_COMPETENCIA.md` (Bridgefy, bitchat, FireChat cayeron por seguridad) y decir qué lección aplica. Con eso decide Claude lo
+    técnico; al dueño solo le llega lo suyo, y **siempre explicado:** por qué se le pregunta (qué problema concreto hay que él quizá no
+    ve), qué ya está resuelto, las opciones en palabras de usuario y qué recomienda Claude y por qué. Nada de preguntas en jerga.
+    PORQUÉ: el 07-12 se le preguntó «✓✓ de grupo con la app cerrada» y «texto en avisos» sin contexto; él no entendió qué se decidía
+    (la regla por chat ya existía; el caso real era que el nativo no tiene la llave del grupo). «Explícame tu punto de vista y por qué me
+    lo preguntas: así tengo el panorama».
 
 ## 5. Pruebas
 1. **Método obligatorio:** reproducir el fallo en `tests/sim` (la prueba «roja antes»), corregir, confirmar con esa prueba y la revisión
