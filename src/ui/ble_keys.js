@@ -9,6 +9,7 @@ import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../v
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { feNoteOldKey } from '../fenix/fenix_entorno.js';
+import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
 import { isBlocked, msgWhileBlocked } from './bloqueo.js';
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
@@ -126,10 +127,14 @@ export const BLE_KEY_METHODS = {
       // Decisión del dueño 23-11 (8A, auditoría C-N3): eso ya NO quita «sin verificar»: un kx «directo» no prueba nada (cualquiera cerca
       // lo manda con ese NEXO ID) y quien plantó la clave en la tarjeta tiene su privada. Solo se quita al comparar el número de
       // seguridad (setContactVerified) o al agregarse de cerca (alta con la solicitud cercana).
+      // Seguridad 07-12: una vez por sesión y clave, ¿su NEXO ID sale de esta clave? (contactos agregados por tarjeta, grupo o solicitud)
+      this._idkChecked = this._idkChecked || new Set();
+      if (!this._idkChecked.has(nx + '|' + pk)) { this._idkChecked.add(nx + '|' + pk); this._noteIdKey(nx, pk); }
       return true;
     }
     if (!c.publicKey) {
       c.publicKey = pk;
+      this._noteIdKey(nx, pk);
       console.log('[E2E] Clave de ' + nx + ' guardada');
       _saveBLEContacts(contacts);
       _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false });
@@ -145,6 +150,21 @@ export const BLE_KEY_METHODS = {
       _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: true });
     }
     return false;
+  },
+
+  // Seguridad 07-12 (punto 3): las cuentas nuevas tienen el NEXO ID sacado de su clave pública. Si el de este contacto sale de su clave,
+  // queda idk = esa clave (señal de verificación: un impostor con otra clave no puede tener ese ID). Un ID viejo (al azar) NO se rechaza.
+  _noteIdKey(nexoId, pk) {
+    var nx = _normId(nexoId);
+    if (!nx || !pk) return Promise.resolve(false);
+    return nexoIdMatchesPk(nx, pk).then(function(m) {
+      var contacts = _getBLEContacts();
+      var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      if (!c || c.publicKey !== pk) return m;
+      if (m && c.idk !== pk) { c.idk = pk; _saveBLEContacts(contacts); }
+      else if (!m && c.idk) { delete c.idk; _saveBLEContacts(contacts); }
+      return m;
+    }).catch(function() { return false; });
   },
 
   _checkSender(nexoId, key, proto) {
@@ -356,7 +376,9 @@ export const BLE_KEY_METHODS = {
     delete c.pendingBundle; delete c.proto; delete c.proto2At; delete c.verified; delete c.pkHearsay; delete c.pkConflict; // H3: la clave nueva aceptada llegó directa del contacto (ya no es «de oídas»)
     // Ya anunció el protocolo 2 con esta clave: desde ya (lo pendiente no debe salir con el 1)
     if (pb && pb.ik === c.publicKey) { c.proto = 2; c.proto2At = Date.now(); }
+    delete c.idk;
     _saveBLEContacts(contacts);
+    self._noteIdKey(nx, c.publicKey);
     var noted = pb ? self._notePeerBundle(nx, pb) : Promise.resolve(false);
     console.log('[E2E] Clave nueva de ' + nx + ' aceptada por el usuario');
     var held = (self._held || []).filter(function(h) { return h.nx === nx; });
