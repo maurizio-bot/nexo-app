@@ -824,7 +824,7 @@ export async function vaultGetPendingMessages(contactNexoId) {
 // (1) marcas de «eliminar para mí» (y de los temporales que caducan): un id borrado a propósito cuenta como «lo tengo» al comparar
 //     los dos lados; si no, el otro lo vería faltar y lo volvería a mandar. Solo ids de mensajes de chat (msg…<13 cifras>), 1000 por chat.
 // (2) lo que la sincronía pidió entra con la hora de quien lo escribió (ble_sync.syncPlaceIncoming): en su lugar, no al final.
-var TOMB_FILE = 'nexo_sync_tombs.json', TOMB_MAX = 1000, SYNC_ID_RE = /^msg_?(\d{13})/;
+var TOMB_FILE = 'nexo_sync_tombs.json', TOMB_MAX = 1000, SYNC_ID_RE = /^(?:msg_?|gm)(\d{13})/; // S3 (07-12): también los de grupo (gm…)
 var _tombs = null, _tombsP = null;
 function _tombsLoad() {
   if (_tombs) return Promise.resolve(_tombs);

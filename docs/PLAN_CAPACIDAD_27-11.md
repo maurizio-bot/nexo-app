@@ -3,7 +3,7 @@
 > **Estado del documento (04-12):** VIGENTE · tipo: plan · prioridad 🟢 · índice: `docs/INDICE.md`
 >
 > **Avance (revisado en el código 04-12):** §0 S1 HECHO (`ble_sync.js`: 1 a 1, texto, dos sentidos; deslizar abajo = actualizar,
-> `chat_nav._chatPullRefresh`); faltan S2 archivos, S3 grupos y «lo mío que perdí yo». §1 HECHO 06-12 en almacenamiento y búsqueda (ver §1; faltan el tope por tamaño en Ajustes y la memoria por tramos).
+> `chat_nav._chatPullRefresh`); S2 archivos y S3 grupos HECHOS 07-12 (`ble_sync.js` cabecera, `group_sync.js`, prueba `sincro2.js`); faltan «lo mío que perdí yo» (1 a 1) y los adjuntos de grupo de más de 200 KB. §1 HECHO 06-12 en almacenamiento y búsqueda (ver §1; faltan el tope por tamaño en Ajustes y la memoria por tramos).
 > §2–§5 y §7 sin empezar (`GMAX_AUDIO` 5, `GS_MAX_MEMBERS` 32). §6: ver marcas en la lista.
 
 Todo lo de abajo está APROBADO por el dueño («donde tú me propones la solución, se hace esa»). Orden de trabajo:
