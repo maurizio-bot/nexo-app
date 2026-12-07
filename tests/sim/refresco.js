@@ -109,13 +109,18 @@ const hasPhotoOf = (n, nx) => { const f = n.files && n.files.get('nexo_av_' + nx
   const idA = A.win.bleInterface.localNexoId.toLowerCase();
   r.R3_pendiente_antes = await has(B, idA, (m) => m.content === 'escrito sin enlace');
   // A desliza hacia abajo en Contactos
+  // R5 (07-12, dueño: «deslizar también cuenta para la sincronización de los chats»): el gesto pide la comparación de chats (S1) con B
+  const ack = A.win.bleInterface.ackSystem, ssTo = [];
+  if (ack && typeof ack.sendSessionSync === 'function') { const o = ack.sendSessionSync.bind(ack); ack.sendSessionSync = (dev, nx) => { ssTo.push(String(nx || '').toLowerCase()); return o(dev, nx); }; }
+  if (ack) { ack._syncEqAt = ack._syncEqAt || {}; ack._syncEqAt[idB] = Date.now(); } // la última comparación salió igual: sin el gesto, 2 min de calma
   const t0 = Date.now();
   r.gesto = await pull(A);
   r.R2_foto_vuelve_s = (await wait(() => hasPhotoOf(nA, idB), 20)) ? Math.round((Date.now() - t0) / 100) / 10 : null;
   r.R3_pendiente_llega = await wait(() => has(B, idA, (m) => m.content === 'escrito sin enlace'), 20);
+  r.R5_compara_chats = await wait(() => ssTo.includes(idB), 8);
   r.R4_registro = logs.some((l) => /\[A\].*\[ACTUALIZAR\] Deslizar: estados y fotos pedidos a [1-9]/.test(l));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.R1_sin_gesto_sin_foto && r.gesto && r.R2_foto_vuelve_s !== null && r.R3_pendiente_llega && r.R4_registro && !r.errores.length;
+  const ok = r.R1_sin_gesto_sin_foto && r.gesto && r.R2_foto_vuelve_s !== null && r.R3_pendiente_llega && r.R4_registro && r.R5_compara_chats && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('REFRESCO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_refresco.txt'), logs.join('\n'));

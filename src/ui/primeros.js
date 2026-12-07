@@ -116,7 +116,7 @@ export function portada() {
     // Fénix fase 3 (06-12): «Crear cuenta» (el botón de siempre) y «Ya tengo cuenta» (cuenta_inicio.js). Con un Kotlin sin la copia
     // de la cuenta solo sale «Empezar», como antes.
     var nat = copiaNativa();
-    var go = _el('button', 'nx-pri-btn', (nat.saf || nat.bs) ? t('ci_crear', 'Crear cuenta') : t('pri_empezar', 'Empezar')); go.id = 'nx-portada-ok';
+    var go = _el('button', 'nx-pri-btn', (nat.abrir || nat.bs) ? t('ci_crear', 'Crear cuenta') : t('pri_empezar', 'Empezar')); go.id = 'nx-portada-ok';
     box.appendChild(go);
     var fin = function(modo) {
       _set(K_PORTADA, '1'); _set(WELCOME_DONE, '1');

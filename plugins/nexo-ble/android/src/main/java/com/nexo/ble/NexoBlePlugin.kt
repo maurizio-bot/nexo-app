@@ -42,7 +42,9 @@ import java.util.concurrent.ConcurrentHashMap
         Permission(strings = [android.Manifest.permission.POST_NOTIFICATIONS], alias = "postNotifications"),
         Permission(strings = [android.Manifest.permission.FOREGROUND_SERVICE], alias = "foregroundService"),
         Permission(strings = [android.Manifest.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE], alias = "foregroundServiceConnectedDevice"),
-        Permission(strings = ["android.permission.NEARBY_WIFI_DEVICES"], alias = "nearbyWifi")
+        Permission(strings = ["android.permission.NEARBY_WIFI_DEVICES"], alias = "nearbyWifi"),
+        // dueño 07-12: copia de la cuenta en Documentos/Nexbeat en Android 8–9 (en 10+ no hace falta: MediaStore); PluginCopia.kt
+        Permission(strings = [android.Manifest.permission.WRITE_EXTERNAL_STORAGE], alias = "almacen")
     ]
 )
 class NexoBlePlugin : Plugin() {
@@ -574,12 +576,15 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun isBluetoothEnabled(call: PluginCall) = isBluetoothEnabledImpl(call)
     @PluginMethod fun requestEnableBluetooth(call: PluginCall) = requestEnableBluetoothImpl(call) // 05-12: «Activar Bluetooth» (PluginBtState.kt)
     @ActivityCallback private fun btEnableResult(call: PluginCall?, result: ActivityResult) = btEnableResultImpl(call, result)
-    // Fénix fase 3 (06-12): copia de la cuenta en el teléfono (SAF con permiso persistente) y en Google Block Store (PluginCopia.kt)
-    @PluginMethod fun copiaCrear(call: PluginCall) = copiaCrearImpl(call)
+    // Fénix fase 3 (06-12): copia de la cuenta en el teléfono y en Google Block Store (PluginCopia.kt). Dueño 07-12: lugar automático
+    // (Android 10+ MediaStore en Documentos/Nexbeat; 8–9 con el permiso de almacenamiento y, si lo niega, el selector como último recurso)
+    @PluginMethod fun copiaGuardar(call: PluginCall) = copiaGuardarImpl(call)
+    @PermissionCallback private fun copiaPermiso(call: PluginCall) = copiaPermisoImpl(call)
+    internal fun copiaPedirAlmacen(call: PluginCall) = requestPermissionForAlias("almacen", call, "copiaPermiso") // (protegido en Plugin)
     @ActivityCallback private fun copiaCreada(call: PluginCall?, result: ActivityResult) = copiaCreadaImpl(call, result)
+    @PluginMethod fun copiaBorrar(call: PluginCall) = copiaBorrarImpl(call)
     @PluginMethod fun copiaAbrir(call: PluginCall) = copiaAbrirImpl(call)
     @ActivityCallback private fun copiaAbierta(call: PluginCall?, result: ActivityResult) = copiaAbiertaImpl(call, result)
-    @PluginMethod fun copiaEscribir(call: PluginCall) = copiaEscribirImpl(call)
     @PluginMethod fun copiaLeer(call: PluginCall) = copiaLeerImpl(call)
     @PluginMethod fun bsLeer(call: PluginCall) = bsLeerImpl(call)
     @PluginMethod fun bsGuardar(call: PluginCall) = bsGuardarImpl(call)

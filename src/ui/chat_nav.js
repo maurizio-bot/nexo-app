@@ -291,7 +291,9 @@ function _openChatNx() {
   return String(c.nexoId || c.deviceUUID || '').toLowerCase();
 }
 // Pide la comparación con un contacto si tiene camino ahora; como mucho una vez cada 15 s por contacto (entrar y salir seguido no repite)
-function _syncWith(nx, force) {
+// pull (07-12, dueño: «deslizar para actualizar también debe sincronizar los chats»): se salta la calma de 2 min con el chat igual,
+// pero no la de los relés que limitan ni el tope de una vez cada 15 s por contacto
+function _syncWith(nx, force, pull) {
   var bi = window.bleInterface;
   if (!bi || !/^nx[0-9a-z]{8}$/.test(nx) || !bi.ackSystem || typeof bi.ackSystem.sendSessionSync !== 'function') return false;
   var last = (window.__nxOpenSync = window.__nxOpenSync || {});
@@ -304,7 +306,7 @@ function _syncWith(nx, force) {
   // lpvida.js S2). Por internet, además, nada mientras un relé limite o castigue (la calma de net_publish).
   if (!force) {
     var eq = bi.ackSystem._syncEqAt && bi.ackSystem._syncEqAt[nx];
-    if (eq && Date.now() - eq < SYNC_EQUAL_MS) return false;
+    if (eq && !pull && Date.now() - eq < SYNC_EQUAL_MS) return false;
     if (/^net:/i.test(String(dev))) { try { var net = bi.net; if (net && typeof net.relayLimitedRecently === 'function' && net.relayLimitedRecently()) return false; } catch (x) {} }
   }
   last[nx] = Date.now();
@@ -313,10 +315,11 @@ function _syncWith(nx, force) {
 }
 // Al volver a primer plano: el chat abierto primero y luego cada contacto con camino. Bluetooth/Wi-Fi de a uno cada 300 ms; por internet
 // (sobres a los relés) solo los 10 con mensajes más recientes (últimos 7 días), uno cada 2 s: sin ráfaga que haga limitar a un relé
-function _syncAllOnResume() {
+function _syncAllOnResume(pull) {
   var bi = window.bleInterface;
   if (!bi || typeof bi.getContacts !== 'function') return;
-  _syncWith(_openChatNx());
+  pull = pull === true;
+  _syncWith(_openChatNx(), false, pull);
   Promise.resolve(bi.getContacts()).then(function(list) {
     var now = Date.now(), loc = [], net = [];
     (list || []).forEach(function(c) {
@@ -327,8 +330,8 @@ function _syncAllOnResume() {
       else if (now - (Number(c.lastMessageAt) || 0) < 7 * 86400000) net.push({ nx: nx, at: Number(c.lastMessageAt) || 0 });
     });
     net.sort(function(a, b) { return b.at - a.at; });
-    loc.forEach(function(nx, k) { setTimeout(function() { try { _syncWith(nx); } catch (x) {} }, 300 * (k + 1)); });
-    net.slice(0, 10).forEach(function(o, k) { setTimeout(function() { try { _syncWith(o.nx); } catch (x) {} }, 2000 * (k + 1)); });
+    loc.forEach(function(nx, k) { setTimeout(function() { try { _syncWith(nx, false, pull); } catch (x) {} }, 300 * (k + 1)); });
+    net.slice(0, 10).forEach(function(o, k) { setTimeout(function() { try { _syncWith(o.nx, false, pull); } catch (x) {} }, 2000 * (k + 1)); });
   }).catch(function() {});
 }
 export function _syncDev(bi, nx) {

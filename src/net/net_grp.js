@@ -11,6 +11,7 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 // esas etiquetas, publicar en los relés que cubren a todos (hasta 2 de los de cada uno) y la COMPUERTA de net.send: la copia por
 // miembro de quien quedó cubierto no sube otro sobre (queda «guardado» en el calendario con el sobre del grupo: si su app no confirma, el
 // calendario la manda como siempre). Bluetooth, Wi-Fi y demás caminos no pasan por aquí: no se cierra ninguno.
+var GRP_BG_MAX = 300; // etiquetas de grupo para la parte nativa (las mismas que caben en una suscripción sin pasarse)
 var GRP_COV_MS = 120000; // la cobertura de un mensaje vale para su primer envío por internet en 2 min; después, el sobre por miembro de siempre
 
 export const netGrp = {
@@ -36,6 +37,29 @@ export const netGrp = {
     });
     this.grpTags = map; this.grpTagFrom = from;
     return { map: map, keys: keys };
+  },
+  // 07-12 (pendiente «etiqueta de grupo en el nativo»): las etiquetas de los sobres de grupo que debe escuchar la parte nativa con la app
+  // oculta (NetBg.kt). Solo lo PÚBLICO: la etiqueta (la clave pública que va en claro en el sobre, p) → grupo y quién lo manda; nunca la
+  // llave de remitente (el nativo no abre el sobre: avisa «mensaje nuevo» en el grupo y lo guarda para la app). PORQUÉ: el sobre del grupo
+  // sale a quien tiene la app a la vista; si la oculta justo entonces (o se la cierran sin «me voy»), su copia por miembro queda guardada
+  // con el sobre del grupo y el calendario no la vuelve a mandar hasta que abra la app: sin esto, ni aviso. La de su llave de ahora, de
+  // ayer, hoy y mañana (la medianoche con la app oculta); la anterior, de hoy. Como mucho GRP_BG_MAX.
+  _bgGrpTags() {
+    var out = [], self = this, gs = this.ble && this.ble.groups, seen = {};
+    var ls = (gs && typeof gs.sobreListenKeys === 'function') ? gs.sobreListenKeys() : [];
+    var memo = this._bgGtMemo || (this._bgGtMemo = new Map());
+    if (memo.size > 3000) memo.clear();
+    ls.forEach(function(x) {
+      var os = (x.o || [0]).indexOf(-1) >= 0 ? [0, -1, 1] : [0];
+      os.forEach(function(o) {
+        if (out.length >= GRP_BG_MAX) return;
+        var d = _day(o), mk = x.gid + '|' + d + '|' + x.k, pub = memo.get(mk);
+        if (pub === undefined) { var t = self._grpTag(x.gid, d, x.k); pub = t ? t.pub : ''; memo.set(mk, pub); }
+        if (!pub || seen[pub]) return;
+        seen[pub] = 1; out.push({ p: pub, g: _nid(x.gid), f: _nid(x.from) });
+      });
+    });
+    return out;
   },
   // ¿Su app está a la vista ahora? (su aviso de presencia «a la vista» o un saludo de su APP hace < 150 s, sin un «me voy» después).
   // Solo a esos los cubre el sobre del grupo: con la app cerrada lo escucha su parte nativa, que conoce sus sobres de a uno, no el del grupo.

@@ -1,14 +1,22 @@
 // FÉNIX FASE 3 (dueño 05-12, APROBADO: «seguro, pero tan rápido e intuitivo como la primera instalación»; docs/FENIX.md §Fase 3 puntos
 // 1, 2, 3 y 6): reinstalar en el MISMO teléfono (sin datos de la app; lo que sobrevive es el almacenamiento del teléfono: Documentos y
 // Google Block Store) y volver con la cuenta.
-//  C1  A (sin servicios de Google) agrega a B: en un momento natural (fuera del chat) se le OFRECE la copia; la hoja queda AL FRENTE.
-//  C2  contraseña corta / distinta no se acepta; con una buena, el selector de Android (SAF) guarda el archivo con permiso persistente; el
-//      archivo no lleva nada en claro (ni nombres ni claves) y se abre con la contraseña (AES-256-GCM + PBKDF2-SHA256, 600 000 iter.).
+//  Dueño 07-12: la copia ya NO se ofrece sola; interruptor «Copia en este teléfono» en Ajustes → Copia de seguridad (apagado por
+//  defecto) y lugar AUTOMÁTICO (Documentos/Nexbeat, sin selector).
+//  C1  A (sin servicios de Google) agrega a B: NO se le ofrece nada. En Ajustes, el interruptor está APAGADO; al encenderlo se pide la
+//      contraseña (hoja AL FRENTE).
+//  C2  contraseña corta / distinta no se acepta; con una buena, la copia se crea SOLA en Documents/Nexbeat/Nexbeat-cuenta.nexbeat (sin
+//      abrir ningún selector) y el interruptor queda encendido; el archivo no lleva nada en claro (ni nombres ni claves) y se abre con la
+//      contraseña (AES-256-GCM + PBKDF2-SHA256, 600 000 iter.).
 //  C3  A agrega a C → la copia se REFRESCA sola (sin volver a pedir la contraseña) y ya trae a C.
-//  C4  se pierde el permiso del archivo → al cambiar la cuenta sale el aviso «ya no se actualiza» (al frente).
+//  C4  el usuario borra el archivo → al cambiar la cuenta se crea otro solo, sin aviso; sin dónde escribir (memoria llena) → aviso «ya no
+//      se actualiza» (al frente) y «Crearla de nuevo» la vuelve a crear.
+//  C5  apagar el interruptor → se borra el archivo y deja de actualizarse (un cambio de la cuenta no escribe nada) y el aviso no sale
+//      aunque llegue el evento; encenderlo otra vez la crea de nuevo.
 //  R1  A se reinstala (mismo almacenamiento, sin datos de la app): la portada trae «Crear cuenta» y «Ya tengo cuenta».
 //  R2  «Ya tengo cuenta» sin Google → selector (un toque) → contraseña MALA: no abre y no escribe nada (ni NEXO ID, ni identidad, ni contactos).
-//  R3  contraseña buena → la app arranca YA como A (mismo NEXO ID, misma identidad, B y C en contactos), sin la guía de la primera vez.
+//  R3  contraseña buena → la app arranca YA como A (mismo NEXO ID, misma identidad, B y C en contactos), sin la guía de la primera vez;
+//      el interruptor sigue encendido. Si el archivo de la instalación anterior ya no se puede reescribir, se crea uno nuevo y se sigue.
 //  R4  tras recuperar, A2 y B siguen hablando cifrado (kx con «rs»: sesiones nuevas del protocolo 2) en los dos sentidos.
 //  T1  copia ALTERADA (un byte de la cuenta cifrada) con la contraseña buena: GCM la rechaza, «dañada», nada escrito.
 //  G1  G (con Google) agrega a B: Block Store guarda la llave y la cuenta (entradas ≤ 4 KB) sin preguntar nada.
@@ -16,7 +24,8 @@
 //  G3  (punto 6) G se reinstala otra vez y toca «Crear cuenta»: «Había una cuenta en este teléfono; ya no se podrá recuperar desde
 //      aquí. ¿Seguir?» (al frente); «Volver» no toca nada; «Seguir» borra los restos y crea una cuenta NUEVA.
 //  G4  teléfono sin restos: «Crear cuenta» no pregunta nada.
-//  H1  cuenta grande (300 contactos) con Google: no cabe en Block Store (16 × 4 KB) → allí solo la llave; el archivo la lleva (wl).
+//  H1  cuenta grande (300 contactos) con Google, con el interruptor encendido: no cabe en Block Store (16 × 4 KB) → allí solo la llave;
+//      el archivo la lleva (wl).
 //  H2  reinstalar → «Ya tengo cuenta» → selector → abre con la llave de Google, SIN contraseña, con los 300 contactos.
 // Uso: node copiacuenta.js <dir_build>
 'use strict';
@@ -92,6 +101,20 @@ async function abrirDoc(texto, pass) {
   return { o, acc: JSON.parse(Buffer.from(pt).toString()) };
 }
 const PASS = 'mi-clave-larga-1';
+// Ajustes → Copia de seguridad: el interruptor
+async function abrirAjustes(p) { p.win.__nexoOpenSettings(); await waitFor(() => !!$(p, 'nexo-copia-on'), 10000); return $(p, 'nexo-copia-on'); }
+function cerrarAjustes(p) { const s = $(p, 'nexo-settings-sheet'); if (s) s.remove(); }
+function tocarInterruptor(p, on) { const b = $(p, 'nexo-copia-on'); if (!b) return false; b.checked = on; b.dispatchEvent(new p.win.Event('change', { bubbles: true })); return true; }
+async function encender(p, pass) {
+  await abrirAjustes(p); tocarInterruptor(p, true);
+  await waitFor(() => !!$(p, 'nx-copia-p1'), 10000);
+  type(p, 'nx-copia-p1', pass); type(p, 'nx-copia-p2', pass); click(p, $(p, 'nx-copia-ok'));
+  const ok = await waitFor(() => !!$(p, 'nx-copia-fin'), 20000);
+  click(p, $(p, 'nx-copia-fin')); await sleep(200);
+  const on = !!($(p, 'nexo-copia-on') || {}).checked; cerrarAjustes(p);
+  return !!ok && on;
+}
+const rutaDe = (tel, uri) => tel.rutas.get(uri) || '';
 // Lo que la app crea sola al abrirse (identidad y protocolo 2 nuevos) se fotografía antes; «nada escrito» = sin NEXO ID ni contactos y
 // la identidad y el protocolo 2 sin tocar
 const foto = (nat) => ESCRITOS.map((f) => nat.files.get(f) || '').join('\n');
@@ -129,25 +152,27 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   const idA = nx(A), idB = nx(B), idC = nx(C), idG = nx(G);
   const pubA = (json(nA, 'nexo_e2e_identity.json') || {}).pub;
 
-  // C1: A agrega a B → oferta de la copia, fuera del chat
+  // C1: A agrega a B → NO se ofrece nada; en Ajustes el interruptor está apagado; al encenderlo, la contraseña al frente
   r.C1_agrega_B = await addFound(A, 'B'); await closeChat(A);
-  r.C1_oferta_s = await waitFor(() => !!$(A, 'nx-copia-oferta'), 30000);
-  r.C1_oferta_al_frente = alFrente(A, 'nx-copia-oferta');
-  if (!r.C1_oferta_al_frente) r.C1_capas = [...A.win.document.body.children].filter((e) => A.win.getComputedStyle(e).position === 'fixed' && A.win.getComputedStyle(e).display !== 'none').map((e) => (e.id || e.className) + ':' + A.win.getComputedStyle(e).zIndex);
-  click(A, $(A, 'nx-copia-oferta-ok')); await waitFor(() => !!$(A, 'nx-copia-p1'), 20000);
+  await sleep(14000);
+  r.C1_sin_oferta = !$(A, 'nx-copia-oferta') && !$(A, 'nx-copia-crear') && telA.docs.size === 0;
+  const boxA = await abrirAjustes(A);
+  r.C1_interruptor_apagado = !!boxA && boxA.checked === false;
+  tocarInterruptor(A, true); await waitFor(() => !!$(A, 'nx-copia-p1'), 20000);
+  r.C1_no_se_enciende_sin_clave = $(A, 'nexo-copia-on').checked === false;
   r.C1_hoja_al_frente = alFrente(A, 'nx-copia-crear');
-  r.C1_ok = !!(r.C1_agrega_B && r.C1_oferta_s && r.C1_oferta_al_frente && r.C1_hoja_al_frente);
+  r.C1_ok = !!(r.C1_agrega_B && r.C1_sin_oferta && r.C1_interruptor_apagado && r.C1_no_se_enciende_sin_clave && r.C1_hoja_al_frente);
 
-  // C2: contraseñas que no valen; luego la buena → selector, permiso persistente, archivo cifrado
+  // C2: contraseñas que no valen; luego la buena → archivo en Documentos/Nexbeat SIN selector, cifrado; interruptor encendido
   type(A, 'nx-copia-p1', 'corta'); type(A, 'nx-copia-p2', 'corta'); click(A, $(A, 'nx-copia-ok'));
   r.C2_corta = !!(await waitFor(() => /8 caracteres/.test(txt(A, 'nx-copia-msg')), 5000));
   type(A, 'nx-copia-p1', PASS); type(A, 'nx-copia-p2', PASS + 'x'); click(A, $(A, 'nx-copia-ok'));
   r.C2_distinta = !!(await waitFor(() => /no coinciden/.test(txt(A, 'nx-copia-msg')), 5000)) && telA.docs.size === 0;
   type(A, 'nx-copia-p2', PASS); click(A, $(A, 'nx-copia-ok'));
   r.C2_guardada_s = await waitFor(() => telA.docs.size === 1 && /Copia guardada/.test(txt(A, 'nx-copia-crear')), 20000);
-  const uriA = [...telA.docs.keys()][0] || '';
-  r.C2_en_documentos_nexbeat = /Documents%2FNexbeat%2FNexbeat-cuenta\.nexbeat$/.test(uriA);
-  r.C2_permiso_persistente = nA.persisted && nA.persisted.has(uriA);
+  let uriA = [...telA.docs.keys()][0] || '';
+  r.C2_en_documentos_nexbeat = rutaDe(telA, uriA) === 'Documents/Nexbeat/Nexbeat-cuenta.nexbeat';
+  r.C2_sin_selector = nA.copia.selectores === 0;
   const doc1 = telA.docs.get(uriA) || '';
   let d1 = null; try { d1 = await abrirDoc(doc1, PASS); } catch (e) { d1 = null; }
   r.C2_abre_con_clave = !!d1 && d1.acc.nexoId === idA && d1.acc.contacts.some((c) => c.nexoId === idB);
@@ -157,8 +182,10 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   r.C2_nada_en_claro = !!doc1 && !doc1.includes(idB) && !doc1.includes('"B"') && !doc1.includes(String(privA).slice(0, 20)) && !doc1.includes(pubA ? pubA.slice(0, 20) : 'NADA');
   let mala = false; try { await abrirDoc(doc1, 'otra-clave-123'); } catch (e) { mala = true; }
   r.C2_otra_clave_no_abre = mala;
-  click(A, $(A, 'nx-copia-fin'));
-  r.C2_ok = !!(r.C2_corta && r.C2_distinta && r.C2_guardada_s && r.C2_en_documentos_nexbeat && r.C2_permiso_persistente && r.C2_abre_con_clave && r.C2_iteraciones >= 600000 && r.C2_nada_en_claro && mala);
+  click(A, $(A, 'nx-copia-fin')); await sleep(200);
+  r.C2_interruptor_encendido = !!($(A, 'nexo-copia-on') || {}).checked && /se actualiza sola/.test(txt(A, 'nexo-copia-status'));
+  cerrarAjustes(A);
+  r.C2_ok = !!(r.C2_corta && r.C2_distinta && r.C2_guardada_s && r.C2_en_documentos_nexbeat && r.C2_sin_selector && r.C2_abre_con_clave && r.C2_iteraciones >= 600000 && r.C2_nada_en_claro && mala && r.C2_interruptor_encendido);
 
   // C3: A agrega a C → la copia se refresca sola
   r.C3_agrega_C = await addFound(A, 'C'); await closeChat(A);
@@ -166,21 +193,50 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   try { r.C3_cuenta_bytes = JSON.stringify((await abrirDoc(telA.docs.get(uriA), PASS)).acc).length; } catch (e) {}
   r.C3_ok = !!(r.C3_agrega_C && r.C3_refresco_s);
 
-  // C4: se pierde el permiso (p. ej. el usuario lo quitó en Ajustes) → al cambiar la cuenta, aviso al frente
-  nA.persisted.delete(uriA);
-  const cs = A.win.vaultLoadContacts().map((c) => Object.assign({}, c)); const cb = cs.find((c) => String(c.nexoId).toLowerCase() === idB); if (cb) cb.name = 'B2';
-  A.win.vaultSaveContacts(cs); A.win.dispatchEvent(new A.win.CustomEvent('nexo:copia:cambio'));
+  // C4: el usuario borra el archivo → se crea otro solo (sin aviso); sin dónde escribir → aviso al frente; «Crearla de nuevo»
+  const cambiaCuenta = (p, nombre) => { const cs = p.win.vaultLoadContacts().map((c) => Object.assign({}, c)); const cb = cs.find((c) => String(c.nexoId).toLowerCase() === idB); if (cb) cb.name = nombre; p.win.vaultSaveContacts(cs); p.win.dispatchEvent(new p.win.CustomEvent('nexo:copia:cambio')); };
+  telA.docs.delete(uriA); telA.rutas.delete(uriA);
+  cambiaCuenta(A, 'B2');
+  r.C4_recreada_s = await waitFor(() => telA.docs.size === 1 && [...telA.rutas.values()][0] === 'Documents/Nexbeat/Nexbeat-cuenta.nexbeat', 20000);
+  uriA = [...telA.docs.keys()][0] || '';
+  await sleep(1000);
+  r.C4_recreada_sin_aviso = !$(A, 'nx-copia-perdida');
+  telA.sinAlmacen = true; telA.docs.delete(uriA); telA.rutas.delete(uriA);
+  cambiaCuenta(A, 'B3');
   r.C4_aviso_s = await waitFor(() => !!$(A, 'nx-copia-perdida'), 20000);
   r.C4_al_frente = alFrente(A, 'nx-copia-perdida');
-  r.C4_ok = !!(r.C4_aviso_s && r.C4_al_frente);
-  if (cb) { cb.name = 'B'; A.win.vaultSaveContacts(cs); }
+  telA.sinAlmacen = false;
+  cambiaCuenta(A, 'B');
+  click(A, $(A, 'nx-copia-perdida-ok')); await waitFor(() => !!$(A, 'nx-copia-p1'), 10000);
+  type(A, 'nx-copia-p1', PASS); type(A, 'nx-copia-p2', PASS); click(A, $(A, 'nx-copia-ok'));
+  r.C4_creada_de_nuevo_s = await waitFor(() => !!$(A, 'nx-copia-fin') && telA.docs.size === 1, 20000);
+  click(A, $(A, 'nx-copia-fin'));
+  uriA = [...telA.docs.keys()][0] || '';
+  r.C4_ok = !!(r.C4_recreada_s && r.C4_recreada_sin_aviso && r.C4_aviso_s && r.C4_al_frente && r.C4_creada_de_nuevo_s);
   await sleep(500);
+
+  // C5: apagar → se borra el archivo y deja de actualizarse; el aviso no sale; encender otra vez la crea
+  await abrirAjustes(A);
+  tocarInterruptor(A, false);
+  r.C5_borrada_s = await waitFor(() => telA.docs.size === 0 && /apagada y borrada/.test(txt(A, 'nexo-copia-status')), 10000);
+  r.C5_interruptor_apagado = $(A, 'nexo-copia-on').checked === false;
+  cerrarAjustes(A);
+  const escritasAntes = nA.copia.escritas + nA.copia.creadas;
+  cambiaCuenta(A, 'B4'); await sleep(4000);
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:copia:perdida', { detail: {} })); await sleep(300);
+  r.C5_no_actualiza = telA.docs.size === 0 && nA.copia.escritas + nA.copia.creadas === escritasAntes;
+  r.C5_sin_aviso = !$(A, 'nx-copia-perdida');
+  cambiaCuenta(A, 'B'); await sleep(500);
+  r.C5_encender_otra_vez = await encender(A, PASS) && telA.docs.size === 1;
+  uriA = [...telA.docs.keys()][0] || '';
+  r.C5_ok = !!(r.C5_borrada_s && r.C5_interruptor_apagado && r.C5_no_actualiza && r.C5_sin_aviso && r.C5_encender_otra_vez);
+  await sleep(3000);
 
   // T1: copia ALTERADA (otro teléfono con el archivo de A cambiado en un byte de la cuenta cifrada) con la contraseña buena
   const docBueno = telA.docs.get(uriA) || '';
   if (!docBueno) r.T1_ok = false; else {
   const oT = JSON.parse(docBueno), ct = Buffer.from(oT.ct, 'base64'); ct[Math.floor(ct.length / 2)] ^= 0x01; oT.ct = ct.toString('base64');
-  const telT = { docs: new Map([[uriA, JSON.stringify(oT)]]), blockStore: null };
+  const telT = { docs: new Map([[uriA, JSON.stringify(oT)]]), rutas: new Map([[uriA, 'Documents/Nexbeat/Nexbeat-cuenta.nexbeat']]), blockStore: null };
   const nT = new NativePhone('T', 'EE:EE:EE:EE:EE:05', Object.assign({}, base, { telefono: telT, bleUngranted: true })); radio.add(nT); nT.load();
   const T = boot('T', nT);
   r.T1_portada = await waitFor(() => !!$(T, 'nx-portada-tengo'), 20000);
@@ -229,7 +285,8 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   r.R3_contactos = contactos(A).filter((x) => x === idB || x === idC).length;
   await sleep(5000);
   r.R3_sin_guia_primera_vez = A.win.localStorage.getItem('nexbeat_primera_vez') !== '1' && !$(A, 'nx-portada');
-  r.R3_ok = !!(r.R3_reinicia && r.R3_arranca_s && r.R3_mismo_id && r.R3_misma_identidad && r.R3_contactos === 2 && r.R3_sin_guia_primera_vez);
+  if (r.R3_arranca_s) { await abrirAjustes(A); r.R3_interruptor_encendido = !!($(A, 'nexo-copia-on') || {}).checked; cerrarAjustes(A); }
+  r.R3_ok = !!(r.R3_reinicia && r.R3_arranca_s && r.R3_mismo_id && r.R3_misma_identidad && r.R3_contactos === 2 && r.R3_sin_guia_primera_vez && r.R3_interruptor_encendido);
 
   if (r.R3_arranca_s) {
   // R4: sigue hablando cifrado con B (sesiones nuevas tras el «rs» firmado)
@@ -248,6 +305,18 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   await closeChat(B);
   }
   r.R4_ok = !!(r.R4_B_recibe_s && r.R4_A_recibe_s);
+
+  // R5: el archivo de la instalación anterior ya no se puede reescribir (p. ej. se quitó el permiso) → se crea uno nuevo y se sigue
+  nA2.persisted.clear();
+  const docsAntes = telA.docs.size;
+  const csA = A.win.vaultLoadContacts().map((c) => Object.assign({}, c)); const cbA = csA.find((c) => String(c.nexoId).toLowerCase() === idB); if (cbA) cbA.name = 'B5';
+  A.win.vaultSaveContacts(csA); A.win.dispatchEvent(new A.win.CustomEvent('nexo:copia:cambio'));
+  r.R5_nueva_s = await waitFor(() => telA.docs.size === docsAntes + 1 && [...telA.rutas.values()].includes('Documents/Nexbeat/Nexbeat-cuenta (1).nexbeat'), 20000);
+  const uriNueva = [...telA.rutas.entries()].find((e) => e[1] === 'Documents/Nexbeat/Nexbeat-cuenta (1).nexbeat');
+  let dN = null; try { dN = uriNueva && await abrirDoc(telA.docs.get(uriNueva[0]), PASS); } catch (e) {}
+  r.R5_abre_con_la_misma_clave = !!dN && dN.acc.nexoId === idA;
+  r.R5_sin_aviso = !$(A, 'nx-copia-perdida');
+  r.R5_ok = !!(r.R5_nueva_s && r.R5_abre_con_la_misma_clave && r.R5_sin_aviso);
 
   // G1: G (con Google) agrega a B → Block Store al día sin preguntar
   r.G1_agrega_B = await addFound(G, 'B'); await closeChat(G);
@@ -306,10 +375,9 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   for (let i = 0; i < 300; i++) muchos.push({ nexoId: 'nx' + (10000000 + i).toString(36).padStart(8, '0').slice(-8), deviceUUID: '', name: 'Contacto ' + i, publicKey: Buffer.from(webcrypto.getRandomValues(new Uint8Array(65))).toString('base64'), addedAt: Date.now() });
   muchos.forEach((c) => { c.deviceUUID = c.nexoId; });
   H.win.vaultSaveContacts(muchos); H.win.dispatchEvent(new H.win.CustomEvent('nexo:ble:contactAdded', { detail: { nexoId: muchos[0].nexoId } }));
-  await waitFor(() => !!$(H, 'nx-copia-oferta'), 30000); click(H, $(H, 'nx-copia-oferta-ok')); await waitFor(() => !!$(H, 'nx-copia-p1'), 20000);
-  type(H, 'nx-copia-p1', PASS); type(H, 'nx-copia-p2', PASS); click(H, $(H, 'nx-copia-ok'));
+  await sleep(3000); r.H1_encendida = await encender(H, PASS);
   r.H1_solo_llave_s = await waitFor(() => telH.docs.size === 1 && telH.blockStore.has('nexbeat_l') && !telH.blockStore.has('nexbeat_c0') && /"wl"/.test([...telH.docs.values()][0]), 30000);
-  r.H1_ok = !!r.H1_solo_llave_s;
+  r.H1_ok = !!(r.H1_encendida && r.H1_solo_llave_s);
   await sleep(1500);
   H.win.close(); desinstalar(radio, nH);
   const nH2 = new NativePhone('H2', '99:99:99:99:99:17', Object.assign({}, base, { telefono: telH, bleUngranted: true })); radio.add(nH2); nH2.load();
