@@ -31,6 +31,7 @@ export const BLE_KEY_METHODS = {
     // mostraría como mensajes de texto)
     var pkt = { v: 1, type: 'kx', from: self.localNexoId, pk: pk, j: 1 };
     pkt.fx = 3; // Fénix: 1 = la cuenta; 2 = también los mensajes (segmentos); 3 = también fotos y archivos (2757)
+    pkt.fo = (self.fenix && typeof self.fenix.oprfNivel === 'function') ? self.fenix.oprfNivel() : 1; // seguridad 07-12: 1 = entiende 'fe'/'fr'/'fk' y 'fd' con hasta; 2 = PIN con su Keystore (OPRF)
     pkt.ss = 1; // entiende el remitente sellado (sobres 'sx' por Jump)
     pkt.nt = 1; // v6.13.0: internet por relés públicos
     // 3020: la build instalada (solo para el diagnóstico del otro: ver qué versión tiene cada contacto)

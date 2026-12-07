@@ -718,7 +718,7 @@ export function _isControlPacket(content) {
         obj.type === 'lq' || obj.type === 'la' || obj.type === 'ln' || obj.type === 'lx' ||
         /^y[qankx]$/.test(obj.type || '') ||   // B.2.10 (07-12): caminos nuevos (caminos_nuevos.js)
         obj.type === 'gq' || obj.type === 'ga' || obj.type === 'gn' || obj.type === 'gf' || obj.type === 'gr' || obj.type === 'vf' ||
-        obj.type === 'fp' || obj.type === 'fo' || obj.type === 'fq' || obj.type === 'fd' || obj.type === 'fa' || obj.type === 'fn' || obj.type === 'ig' || obj.type === 'oc' || obj.type === 'or' ||
+        obj.type === 'fp' || obj.type === 'fo' || obj.type === 'fq' || obj.type === 'fd' || obj.type === 'fa' || obj.type === 'fn' || obj.type === 'fe' || obj.type === 'fr' || obj.type === 'fk' || obj.type === 'ig' || obj.type === 'oc' || obj.type === 'or' ||
         obj.type === 'chat_meta' || obj.type === 'chat_chunk' || obj.type === 'block_ack' ||
         obj.type === 'file_meta' || obj.type === 'file_chunk' || obj.type === 'file_resume') return true;
     if (obj.t === 'c' || obj.t === 'f' || obj.t === 'n' || obj.t === 'a' || obj.t === 'ba' || obj.t === 'ss' || obj.t === 'sr' || obj.t === 'sd') return true;
