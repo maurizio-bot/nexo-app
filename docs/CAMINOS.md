@@ -61,7 +61,7 @@ Referencia (fotos de un día; no se mantienen, el código las nombra): `docs/RED
   el «modo switcheo»: UN solo sitio decide y mueve el cambio de camino (`elegir()`, «no quiero cosas repartidas»), y al final la llamada
   que cambia de camino. Cada parte: chico y mediano primero, probado. PORQUÉ: cada paso se apoya en el anterior.
 
-## 6. Auditoría de caminos F0–F5 (encargo del dueño 01-12; pendiente GRANDE, sin empezar)
+## 6. Auditoría de caminos F0–F5 (encargo del dueño 01-12; EN CURSO desde 07-12: F0 hecho, F5 casi, 4 hallazgos arreglados)
 Revisar parte por parte toda condición de conexión, reconexión y cambio de camino para que sea **instantánea, eficiente, elástica y sin
 errores** («nuestro caballo de batalla»), por partes y con calma, tras el reinicio semanal y avisando el costo de cada fase.
 PORQUÉ: los caminos y el cambio se hicieron por etapas y cada análisis destapó detalles; falta una revisión de conjunto. Hoy la decisión
@@ -76,6 +76,24 @@ de seguridad, Jump, Wi-Fi Direct, puente, `_sendFrame` de la llamada, `calidad_l
 | F4 | Arreglos por bloques, cada uno con su prueba y su APK (incluye lo pendiente de E3 y E4) | casillas en verde | ≈ 15–30 % |
 | F5 | Un solo decisor: el mando a `elegir()` (contrato §D.3 fase 5), quitando los órdenes viejos uno a uno, también en Kotlin | una sola tabla manda | ≈ 10–15 % |
 Texto original del encargo: `docs/historial/AUDITORIA_CAMINOS.md`.
+
+**Avance 07-12 (prueba única `tests/sim/auditcaminos.js`, en el CI; roja antes en la base 706dec7, verde después):**
+- **F0 (mapa de quién decide), HECHO.** Decide SOLO `elegir()` (`src/core/ruta/elegir.js`: orden por tipo, P3, `wdPlan`, Wi-Fi Direct
+  contra Bluetooth, `l2BeatsWd`, prestado, error tipificado, MALO). Le preguntan: el resolvedor (`_rutaElegir`), los avisos de cada camino
+  (`_lanUp/_lanSoftDown/_lanDown/_lanDegraded`, `_netUp/_netDown`, `_markBleDead`, `_rutaError` → `_relinkPorTipo`), lo que va en vuelo
+  (`relink`, `upgradeLinks`, `_betterPathNow`, `_doSend`), archivos (`_sendFileBest`, `planFor`, `eligible`, `fasterThanWd`, `big_file.route`),
+  calidad (`preparar/cambiar`, `alternativa`), llamada (`calls._link`), Jump (`nextHop`, envío) y el reenvío (`_resendPendingMessages`).
+  Con la app dormida decide Kotlin «por todos a la vez» (`OutboxBle/OutboxLan/NetOutbox`, `EstRegla.kt`; gemelo = M11b, grande).
+- **F5, casi:** `wd.eligible`/`_slowSetup` (y su `_whyNot`, que contaba distinto) → `elegir()` (`wdContraBt`); `big_file.route` → `elegir()`.
+- **Hallazgos arreglados:** A1 el contacto sale de internet con el Wi-Fi local listo: lo de internet quedaba pendiente y se le buscaba por
+  Bluetooth (ahora sigue por el Wi-Fi); A2 un texto que encuentra el Wi-Fi caído al salir iba con el orden de los archivos (internet) en vez
+  del de los textos (Bluetooth); A3 la pausa de reenvío sin confirmar (hasta 2 min) frenaba también a un camino NUEVO (ahora es por camino);
+  F5 el diagnóstico de Wi-Fi Direct decía «no» con el envío yendo por él (MTU mínima + montaje lento).
+- **Apuntados (sin prueba aún, para F2–F4):** `lan.canReach` guarda su propia preferencia (degradado/margen → «otro camino»): con todo lo
+  demás MALO esconde el Wi-Fi aunque `elegir()` lo dejaría (toca `big_file.route`: va con su prueba); `chat_stream._sendFailed` repregunta
+  con el orden de los archivos también para textos (pasarlo al de textos repetiría el mismo Bluetooth que falla: necesita `sin`); un archivo
+  grande «esperando el Wi-Fi» se reintenta cada 15 s y no al quedar listo el Wi-Fi local (sí al encender el otro su Wi-Fi); `_markBleDead`
+  no pasa lo de un enlace soltado a OTRO enlace Bluetooth recién listo del mismo contacto; F1–F2 (matriz y tiempos) sin empezar; E4 y M11b.
 
 ## 7. Cómo se actualiza
 Al cerrar un escalón: su documento de detalle (§2), la fila de §4 si cambia el estado y AREAS §2 con su %. Lo cumplido de un plan largo

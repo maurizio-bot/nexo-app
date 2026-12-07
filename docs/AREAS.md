@@ -25,13 +25,12 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 ## 🔴 Problemas grandes (al día 04-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
    y **llamada que cambia de camino**: E1 (medir), E2 (aviso entre los dos) y lo principal de E3 (preparar en intermedio, cambiar en
-   malo; 01-12) HECHOS; mando a `elegir()` HECHO 07-12 (C1: WD y puente son caminos; quedan `wd.eligible` y `big_file.route`);
+   malo; 01-12) HECHOS; mando a `elegir()` HECHO 07-12 (C1: WD y puente son caminos; `wd.eligible` y `big_file.route` también, F5);
    falta el gemelo Kotlin (app dormida) y E4 (llamada). `CAMBIO_CAMINOS_PLAN.md`.
 1a. **Coordinación entre dos Nexbeat** (se dicen su estado y eligen juntos el camino; base del modo multitud): diseño y P1 a detalle
    hechos (`COORDINACION_CAMINOS.md`), P1 de la app hecho 03-12; escalones P1–P5. **Caminos nuevos** (Wi-Fi Aware, punto de acceso local,
    Bluetooth clásico): diseño 03-12 (`CONTRATO_CAMINOS_28-11.md` §B.2.10).
-1b. **AUDITORÍA DE CAMINOS (dueño 01-12, pendiente grande, sin empezar):** revisar parte por parte toda conexión, reconexión y cambio
-   de camino para que sea instantáneo y sin errores; por fases F0–F5 cuando haya menos carga: `docs/CAMINOS.md` §6.
+1b. **AUDITORÍA DE CAMINOS (dueño 01-12) EN CURSO 07-12:** F0 hecho, F5 casi, 4 fallos arreglados con `auditcaminos.js`; faltan F1–F4 y lo apuntado (`docs/CAMINOS.md` §6).
 2. **App dormida o muerta por el sistema** (#87): Bluetooth entero en el nativo (fase 2, pasos 1–5, APK 3190) y «vuelve sola»
    (3189/3192): EN VIGILANCIA. 01-12: el vivo Y quedaba fuera de la red con «reconectar automáticamente» apagado (ajuste del teléfono).
 3. **Internet prestado y Jump**: el puente elige relé por puntos (01-12); HECHO EN PARTE 03-12: si YO le presto internet por Bluetooth

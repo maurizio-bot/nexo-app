@@ -283,7 +283,7 @@ Fuentes: `CAMBIO_CAMINOS_PLAN.md` (E0–E4), `COORDINACION_CAMINOS.md` §3–§5
 | Casilla | Peso | Nivel | Evidencia | Hueco para subir de nivel |
 |---|---|---|---|---|
 | **C0** Conversación entre los dos (`cq`, `est`, misma alternativa, P3) | de vez en cuando ×2 | 3 | `calidad_live.js:160,222,268`, `calidad.js:88`, `EstRegla.kt`; `calidad` Q10/Q12/Q15, `EstReglaTest` | empate «manda el NEXO ID menor» (COORDINACION §5) sin código; `alternativa()` con orden propio (`ORDEN_ALT`) ≠ `elegir()`; faltan P4, P5 y rondas `DLG` |
-| **C1** Un solo decisor `elegir()` | frecuente ×3 | 3 | `elegir.js` (caminos lan/ble/p2p/net/wd/gw, orden de llamada, `reglaP3`, `wdPlan`, `l2BeatsWd`, `internetLlevaArchivo`, `subirArchivo`); 07-12 los ~11 sitios (`calls._link`, `calidad.alternativa`, `_linkWants`, `planFor`, `fasterThanWd`, «¿lleva internet el archivo?» ×6, velocidad de `upgradeLinks`) preguntan a `elegir()`; `mando.js`, `mandounico.js` | quedan fuera `wd.eligible` (`_slowSetup`) y `big_file.route`; la llamada sin el hecho `malo` (E4) |
+| **C1** Un solo decisor `elegir()` | frecuente ×3 | 3 | `elegir.js` (caminos lan/ble/p2p/net/wd/gw, orden de llamada, `reglaP3`, `wdPlan`, `l2BeatsWd`, `internetLlevaArchivo`, `subirArchivo`); 07-12 los ~11 sitios (`calls._link`, `calidad.alternativa`, `_linkWants`, `planFor`, `fasterThanWd`, «¿lleva internet el archivo?» ×6, velocidad de `upgradeLinks`) preguntan a `elegir()`; `mando.js`, `mandounico.js` | 07-12 (auditoría F5): `wd.eligible` (`wdContraBt`) y `big_file.route` también preguntan (`auditcaminos.js`); queda la preferencia de `lan.canReach` y la llamada sin el hecho `malo` (E4) |
 | **C2** Rangos b/i/m por camino | de vez en cuando ×2 | 3 | `calidad.js:9,17`; Q1–Q9 | sin rango para WD, Jump, `net.gw`; umbrales sin afinar con datos reales |
 | **C3** Notar que empeora y cambiar | frecuente ×3 | 3 | `calidad_live.js:108`, `_rutaError`, `_markBleDead`; Q11, `mando` I4, `caminos`, `wifioff` | sin tiempo meta escrito (calculado ~10 s, no medido) |
 | **C4** Preparar el siguiente antes (E3) | de vez en cuando ×2 | 3 | `calidad_live.js:86`; Q11 prepara | lo decide `calidad_live`, no `elegir()`; WD y puente nunca se preparan |
@@ -297,7 +297,7 @@ Fuentes: `CAMBIO_CAMINOS_PLAN.md` (E0–E4), `COORDINACION_CAMINOS.md` §3–§5
 
 **Cuenta:** Σ peso = 26 → máximo 130; Σ nivel×peso = 80 → **62 %**. Casillas < 2: 1 de 12 (C8).
 **Huecos, de chico a grande:** (1) C11 prueba de UI del aviso; (2) C0 empate por NEXO ID menor y `alternativa()` con el orden de
-`elegir()`; (3) C5 conectar `puedeCambiar`/`anotarCambio` en `_rutaElegir`; (4) C10 campos de CAMB; (5) C1 meter `wd.eligible` y
+`elegir()`; (3) C5 conectar `puedeCambiar`/`anotarCambio` en `_rutaElegir`; (4) C10 campos de CAMB; (5) ✅ 07-12 C1 `wd.eligible` y
 `big_file.route` en `elegir()`; (6) C8 E4 (grande).
 
 ## 12. Lo que se repite en todos los caminos (06-12)
