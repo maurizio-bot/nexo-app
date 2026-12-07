@@ -62,7 +62,7 @@ async function boot(n) {
   rel.intercept(pkt('k1'), '', X);
   await sleep(300);
   chk('K1_sin_custodia_si_no_se_guarda', !rk.some((x) => x.id === 'k1'));
-  chk('K1_olvida_que_lo_vio', !rel.seen.has('chat:k1'));
+  chk('K1_olvida_que_lo_vio', ![...rel.seen.keys()].some((k) => k.indexOf('chat:k1') === 0) /* 07-12: la clave lleva destino y huella */);
   nA.failSaves = null;
   rel.intercept(pkt('k1'), '', X); // su reintento
   await sleep(300);
@@ -72,13 +72,13 @@ async function boot(n) {
 
   // K2: flujo de paso (archivo para otro teléfono)
   const ack = ble.ackSystem, fin = [];
-  ack._sendFinalAck = (dev, id) => fin.push({ id, dat: nA.files.has('nexo_relay_k2.dat'), cola: enCola('k2') });
+  ack._sendFinalAck = (dev, id) => fin.push({ id, dat: [...nA.files.keys()].some((k) => /^nexo_relay_k2(_[0-9a-f]+)?\.dat$/.test(k)) /* 07-12: el .dat lleva la huella */, cola: enCola('k2') });
   const buf = () => ({ total: 1, received: 1, chunks: new Map([[0, 'QUJD'.repeat(50)]]), pre: '', isChat: false, meta: { dst: DST, fr: ORIG, hp: 0, type: 'file', name: 'f.bin' } });
   nA.failSaves = /^nexo_relay_/;
   ack._assembleAndDispatch(buf(), X, ORIG, 'k2');
   await sleep(300);
   chk('K2_sin_confirmar_si_no_se_guarda', !fin.some((x) => x.id === 'k2'));
-  chk('K2_olvida_que_lo_vio', !rel.seen.has('file:k2') && !ack.completedMessages.has('k2'));
+  chk('K2_olvida_que_lo_vio', ![...rel.seen.keys()].some((k) => k.indexOf('file:k2') === 0) && !ack.completedMessages.has('k2'));
   nA.failSaves = null;
   ack._assembleAndDispatch(buf(), X, ORIG, 'k2'); // su reintento
   await sleep(300);
