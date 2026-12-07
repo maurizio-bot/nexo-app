@@ -344,3 +344,46 @@ if (mode === 'multi') {
     }
   });
 }
+// 07-12 (NetBgGrpTest): node netbg_helper.mjs grp → relé local SIN identificación (URL); por la entrada estándar
+//  {"cfg":{"me":nx,"relays":[url],"contacts":[{nx,name,pk}],"groups":[{gid,from,k}]}} → CFG <lo que manda la app REAL a netBgConfig>
+//  (NetLink._bgConfig con un `groups` que da esas llaves de remitente, como group_sobre.sobreListenKeys; gt = etiquetas públicas);
+//  {"grp":{"gid":…,"k":b64}} → un sobre de grupo con la etiqueta REAL de hoy (NetLink._grpTag) publicado → PUBLISHED <id>.
+if (mode === 'grp') {
+  const require = createRequire(import.meta.url);
+  const { NostrRelay } = require(path.join(here, '../sim/nostr_relay.js'));
+  const relay = new NostrRelay({ authRequired: false, latencyMs: 5 });
+  const url = await relay.start();
+  say('URL ' + url);
+  const WS = createRequire(path.join(here, '../sim/nostr_relay.js'))('ws');
+  const rl = readline.createInterface({ input: process.stdin });
+  let chain = Promise.resolve();
+  rl.on('line', (line) => {
+    if (!line.trim()) return;
+    chain = chain.then(async () => {
+      const o = JSON.parse(line);
+      if (o.cfg) {
+        const c = o.cfg;
+        let got = null;
+        const { pk } = await realNet();
+        (c.contacts || []).forEach((x) => { if (x.pk === 'SELF') x.pk = pk; }); // una clave P-256 válida para la pareja
+        globalThis.window.NEXO_NET_RELAYS = c.relays;
+        globalThis.window.Capacitor = { Plugins: { NexoBLE: { netBgConfig: async (x) => { got = x; return {}; }, saveToFile: async () => ({}) } } };
+        const nl = await realApp(c.me, c.contacts);
+        nl.ble.groups = { sobreListenKeys: () => (c.groups || []).map((g) => ({ gid: g.gid, from: g.from, k: g.k, o: [0, -1] })) };
+        await nl._bgConfig();
+        say('CFG ' + JSON.stringify(got));
+      } else if (o.grp) {
+        const { NetLink } = await realNet();
+        const nl = new NetLink({ localNexoId: 'nxaaaaaaaa' });
+        const t = nl._grpTag(o.grp.gid, day(0), o.grp.k);
+        const ev = event(schnorr.utils.randomSecretKey(), 1059, [['p', t.pub]], Buffer.from(crypto.getRandomValues(new Uint8Array(60))).toString('base64'), Math.floor(Date.now() / 1000));
+        await new Promise((resolve) => {
+          const ws = new WS(url);
+          ws.on('open', () => ws.send(JSON.stringify(['EVENT', ev])));
+          ws.on('message', (d) => { const m = JSON.parse(String(d)); if (m[0] === 'OK') { say('PUBLISHED ' + ev.id); try { ws.close(); } catch (e) {} resolve(); } });
+          ws.on('error', () => resolve());
+        });
+      }
+    }).catch((e) => say('ERROR ' + (e && e.message)));
+  });
+}

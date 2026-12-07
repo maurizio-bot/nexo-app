@@ -481,8 +481,10 @@ export function refreshAll() {
   if (o.later) try { if (bi && typeof bi._autoScanForKnownContacts === 'function' && !bi.isScanning) { bi._autoScanForKnownContacts({ filtered: true, who: 'calendario' }); } } catch (e) {}
   try { if (bi && typeof bi._flushAllPendingMessages === 'function') bi._flushAllPendingMessages(); } catch (e) {}
   try { if (net && typeof net.refresh === 'function') r = net.refresh('deslizar para actualizar'); } catch (e) {}
+  // 07-12 (dueño): deslizar también compara los chats con cada contacto que tiene camino (la sincronía S1 de ble_sync.js)
+  try { if (typeof window.__nexoSyncAllOnResume === 'function') window.__nexoSyncAllOnResume(true); } catch (e) {}
   try { if (bi && typeof bi.renderContactsList === 'function') bi.renderContactsList(); } catch (e) {}
-  console.log('[ACTUALIZAR] Deslizar: estados y fotos pedidos a ' + (n + (o.later || 0)) + ' contacto(s)' + (o.later ? ' (' + o.later + ' sin camino: búsqueda por Bluetooth y se piden al conectar)' : '') + '; pendientes reenviados; internet: ' +
+  console.log('[ACTUALIZAR] Deslizar: estados y fotos pedidos a ' + (n + (o.later || 0)) + ' contacto(s)' + (o.later ? ' (' + o.later + ' sin camino: búsqueda por Bluetooth y se piden al conectar)' : '') + '; pendientes reenviados; chats comparados con quien tiene camino; internet: ' +
     (r ? r.relays + ' relé(s) comprobados, lo reciente pedido otra vez' : 'sin conexión'));
   return n;
 }

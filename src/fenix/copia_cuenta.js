@@ -1,13 +1,15 @@
 /**
  * Nexbeat — COPIA DE LA CUENTA en el teléfono y en Google (Fénix fase 3 puntos 2 y 3, 06-12; docs/FENIX.md §Fase 3).
- *  - Copia del teléfono: archivo cifrado con contraseña (copia_cripto.js) que el usuario guarda con el selector de Android (SAF
- *    ACTION_CREATE_DOCUMENT, sugerido en Documentos/Nexbeat). PORQUÉ el selector: tras reinstalar, Android 13+ no deja leer un archivo de
- *    la instalación anterior sin él; al crearla se toma permiso PERSISTENTE (takePersistableUriPermission) y la copia se refresca sola
- *    cuando cambian los contactos o las claves. Si el permiso se pierde, se avisa (evento nexo:copia:perdida).
+ *  - Copia del teléfono: archivo cifrado con contraseña (copia_cripto.js). Dueño 07-12: SOLO si el usuario enciende el interruptor de
+ *    Ajustes → Copia de seguridad (apagado por defecto; ya no se ofrece sola) y en un lugar AUTOMÁTICO, sin elegir carpeta (nativo
+ *    copiaGuardar: Android 10+ MediaStore en Documentos/Nexbeat/Nexbeat-cuenta.nexbeat). Se refresca sola cuando cambian los contactos o
+ *    las claves; si el archivo de antes ya no se puede reescribir (borrado, de otra instalación), el nativo crea otro y se sigue. Si no se
+ *    puede escribir en ningún sitio, se avisa (evento nexo:copia:perdida). Al apagarla se deja de actualizar y se borra el archivo.
+ *    Para recuperar, el selector de Android (ACTION_OPEN_DOCUMENT, un toque): tras reinstalar es lo que deja leer el archivo anterior.
  *  - Google Block Store: solo con servicios de Google; sin preguntar nada. Guarda L y, si cabe, la cuenta cifrada con L. Sin Google, el
  *    nativo contesta { disponible: false } y aquí no se hace nada más.
  *  - Tras recuperar con una copia, el kx lleva «rs» (copiaResetMark, como Fénix): los contactos empiezan sesiones nuevas del protocolo 2.
- * Estado en nexo_copia.json (almacenamiento de la app, cifrado en reposo): { nx, L, uri, D, kdf, wp, hash, wlL, bsHash, perdido, restoredAt }.
+ * Estado en nexo_copia.json (almacenamiento de la app, cifrado en reposo): { nx, on, L, uri, D, kdf, wp, hash, wlL, bsHash, perdido, restoredAt }.
  */
 import { _plugin, _nid, _load, _save, _sha } from './fenix_util.js';
 import { cuentaSerializar, cuentaEscribir, cuentaValida } from './cuenta_datos.js';
@@ -20,12 +22,13 @@ function _pl() { return _plugin(); }
 function _saveSt() { return _save(FILE, JSON.stringify(_st || {})); }
 async function _loadSt() { if (_st) return _st; try { _st = JSON.parse(await _load(FILE) || 'null') || {}; } catch (e) { _st = {}; } return _st; }
 
-/** ¿Qué sabe hacer la parte nativa? (un Kotlin anterior no tiene estos métodos: entonces no se ofrece nada) */
-export function copiaNativa() { var p = _pl(); return { saf: !!(p && typeof p.copiaCrear === 'function' && typeof p.copiaAbrir === 'function'), bs: !!(p && typeof p.bsLeer === 'function') }; }
+/** ¿Qué sabe hacer la parte nativa? abrir = recuperar con el selector; guardar = la copia en Documentos/Nexbeat (un Kotlin anterior no
+ *  tiene estos métodos: entonces no se ofrece nada) */
+export function copiaNativa() { var p = _pl(); return { abrir: !!(p && typeof p.copiaAbrir === 'function'), guardar: !!(p && typeof p.copiaGuardar === 'function'), bs: !!(p && typeof p.bsLeer === 'function') }; }
 /** Para el kx (ble_keys.js): fecha de la recuperación con una copia (7 días), como Fenix.resetMark() */
 export function copiaResetMark() { if (!_st) { _loadSt().catch(function() {}); return 0; } return (_st && _st.restoredAt && Date.now() - _st.restoredAt < RESET_MS) ? _st.restoredAt : 0; }
-/** Estado para la pantalla: { hay, perdido, uri } */
-export function copiaEstado() { return { hay: !!(_st && _st.uri), perdido: !!(_st && _st.perdido), uri: (_st && _st.uri) || '' }; }
+/** Estado para la pantalla: { on (interruptor), hay, perdido, uri } */
+export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay: on && !!_st.uri, perdido: on && !!_st.perdido, uri: (on && _st.uri) || '' }; }
 
 // ── Al arrancar la app ────────────────────────────────────────────────────────────────────────────────────────────────────
 export async function copiaInstalar(bi) {
@@ -62,13 +65,17 @@ export async function copiaSync() {
         else console.warn('[COPIA] Block Store no guardó: ' + ((g && g.error) || '?'));
       } else if (r && r.disponible === false) { _sinGoogle = true; console.log('[COPIA] Sin servicios de Google: sin copia en Google (' + (r.error || 'no disponible') + ')'); }
     }
-    // Copia del teléfono (archivo elegido por el usuario, permiso persistente)
-    if (st.uri && !st.perdido && st.D && (h !== st.hash || (st.L || '') !== (st.wlL || ''))) {
+    // Copia del teléfono (solo con el interruptor encendido): Documentos/Nexbeat; si el archivo de antes ya no se puede reescribir, el
+    // nativo crea otro y se sigue con ese
+    if (st.on && st.D && !st.perdido && copiaNativa().guardar && (!st.uri || h !== st.hash || (st.L || '') !== (st.wlL || ''))) {
       var txt = await archivoCopia(acc, st, st.L);
-      var w = await pl.copiaEscribir({ uri: st.uri, contenido: txt }).catch(function(err) { return { ok: false, error: String(err && err.message || err) }; });
-      if (w && w.ok) { st.hash = h; st.wlL = st.L || ''; hecho.telefono = true; console.log('[COPIA] Copia del teléfono al día (' + acc.contacts.length + ' contactos)'); }
-      else if (w && w.perdido) {
-        st.perdido = true; console.warn('[COPIA] Se perdió el permiso para escribir la copia del teléfono: ' + (w.error || ''));
+      var w = await pl.copiaGuardar({ nombre: NOMBRE, uri: st.uri || '', contenido: txt }).catch(function(err) { return { ok: false, error: String(err && err.message || err) }; });
+      if (w && w.ok && !st.on) { if (w.uri) pl.copiaBorrar({ uri: w.uri }).catch(function() {}); } // se apagó mientras se escribía
+      else if (w && w.ok) {
+        if (w.uri && w.uri !== st.uri) { if (st.uri) console.log('[COPIA] La copia de antes ya no se podía reescribir: sigo con una nueva en Documentos/Nexbeat'); st.uri = w.uri; }
+        st.hash = h; st.wlL = st.L || ''; hecho.telefono = true; console.log('[COPIA] Copia del teléfono al día (' + acc.contacts.length + ' contactos)');
+      } else if (w && w.perdido) {
+        st.perdido = true; console.warn('[COPIA] No se puede escribir la copia del teléfono: ' + (w.error || ''));
         try { window.dispatchEvent(new CustomEvent('nexo:copia:perdida', { detail: {} })); } catch (e2) {}
       } else console.warn('[COPIA] No se pudo escribir la copia del teléfono: ' + ((w && w.error) || '?'));
     }
@@ -77,10 +84,10 @@ export async function copiaSync() {
   } finally { _busy = false; }
 }
 
-/** Crear la copia del teléfono con esta contraseña: selector de Android (un toque) y queda con permiso persistente. */
+/** Encender la copia del teléfono con esta contraseña: se crea SOLA en Documentos/Nexbeat (sin elegir carpeta) y queda encendida. */
 export async function copiaCrear(pass) {
   _bi = _bi || window.bleInterface || null;
-  var pl = _pl(); if (!copiaNativa().saf || !_bi) return { error: 'sin soporte' };
+  var pl = _pl(); if (!copiaNativa().guardar || !_bi) return { error: 'sin soporte' };
   var acc = await cuentaSerializar(_bi); if (!acc) return { error: 'sin cuenta' };
   var st = await _loadSt();
   if (st.nx && st.nx !== acc.nexoId) _st = st = {};
@@ -88,13 +95,28 @@ export async function copiaCrear(pass) {
   var env = await envolverConClave(pass, acc.nexoId, llaveNueva());
   var tmp = { D: env.D, kdf: env.kdf, wp: env.wp };
   var txt = await archivoCopia(acc, tmp, st.L);
-  var r = await pl.copiaCrear({ nombre: NOMBRE, contenido: txt }).catch(function(e) { return { error: String(e && e.message || e) }; });
-  if (!r || r.cancelado || !r.uri) return { cancelado: !!(r && r.cancelado), error: r && r.error };
-  st.uri = r.uri; st.D = tmp.D; st.kdf = tmp.kdf; st.wp = tmp.wp; st.perdido = false; st.wlL = st.L || '';
-  st.hash = r.ok === false ? null : await _sha(JSON.stringify(acc));
+  // pedir: lo encendió el usuario (en Android 8–9 se puede pedir el permiso de almacenamiento); con un archivo de antes, se reescribe
+  var r = await pl.copiaGuardar({ nombre: NOMBRE, uri: (st.on && st.uri) || '', contenido: txt, pedir: true }).catch(function(e) { return { error: String(e && e.message || e) }; });
+  if (!r || !r.ok || !r.uri) return { cancelado: !!(r && r.cancelado), error: (r && r.error) || 'no guardada' };
+  st.on = true; st.uri = r.uri; st.D = tmp.D; st.kdf = tmp.kdf; st.wp = tmp.wp; st.perdido = false; st.wlL = st.L || '';
+  st.hash = await _sha(JSON.stringify(acc));
   await _saveSt();
-  console.log('[COPIA] Copia de la cuenta creada en el teléfono (' + acc.contacts.length + ' contactos)');
+  console.log('[COPIA] Copia de la cuenta encendida y creada en Documentos/Nexbeat (' + acc.contacts.length + ' contactos)');
   return { ok: true };
+}
+
+/** Apagar la copia del teléfono: deja de actualizarse (se olvida la llave D) y se borra el archivo. → { borrada } */
+export async function copiaApagar() {
+  var st = await _loadSt(), uri = st.uri, pl = _pl(), borrada = true;
+  st.on = false; delete st.D; delete st.kdf; delete st.wp; delete st.hash; delete st.wlL; delete st.perdido; delete st.uri;
+  await _saveSt();
+  if (uri) {
+    var r = (pl && typeof pl.copiaBorrar === 'function') ? await pl.copiaBorrar({ uri: uri }).catch(function(e) { return { ok: false, error: String(e && e.message || e) }; }) : { ok: false, error: 'sin soporte' };
+    borrada = !!(r && r.ok);
+    if (!borrada) console.warn('[COPIA] Copia apagada, pero el archivo no se pudo borrar: ' + ((r && r.error) || '?'));
+  }
+  console.log('[COPIA] Copia del teléfono apagada' + (borrada ? ' y borrada' : ''));
+  return { borrada: borrada };
 }
 
 // ── Antes de arrancar (portada: «Ya tengo cuenta» / «Crear cuenta») ─────────────────────────────────────────────────────────
@@ -121,7 +143,7 @@ export function restaurarDesdeBS(info) { return _trasRecuperar(info.acc, { L: in
 
 /** Selector de Android para elegir la copia: { cancelado } | { o, uri } | { error: 'formato' } */
 export async function elegirCopia() {
-  var pl = _pl(); if (!copiaNativa().saf) return { cancelado: true };
+  var pl = _pl(); if (!copiaNativa().abrir) return { cancelado: true };
   var r = await pl.copiaAbrir({}).catch(function(e) { return { cancelado: true, error: String(e && e.message || e) }; });
   if (!r || r.cancelado || !r.uri) return { cancelado: true };
   var o = leerArchivo(r.contenido);
@@ -131,8 +153,9 @@ export async function elegirCopia() {
 export async function restaurarDesdeArchivo(sel, cred, L) {
   var r = await abrirArchivo(sel.o, cred);
   if (!cuentaValida(r.acc)) throw new Error('danada');
-  // la misma copia sigue siendo la del teléfono (mismo archivo, misma contraseña) y se refresca sola desde ya
-  var extra = { D: r.D, kdf: sel.o.kdf, wp: sel.o.wp, L: L || undefined, wlL: '' };
+  // la misma copia sigue siendo la del teléfono (interruptor encendido, misma contraseña) y se refresca sola desde ya; si ese archivo no
+  // se puede reescribir, el refresco crea uno nuevo en Documentos/Nexbeat
+  var extra = { on: true, D: r.D, kdf: sel.o.kdf, wp: sel.o.wp, L: L || undefined, wlL: '' };
   if (sel.escribible && sel.uri) extra.uri = sel.uri;
   return _trasRecuperar(r.acc, extra);
 }

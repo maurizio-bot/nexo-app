@@ -375,8 +375,9 @@ function _openSettings(fromProfile) {
     card('🔥', t('prof_fenix_title', 'Fénix (respaldo de tu cuenta)'), '<div id="nexo-fenix-status" class="nx-sub"></div>' +
       '<div id="nexo-fenix-avisos"></div><button id="nexo-fenix-pin" class="nx-btn" style="display:none"></button>' +
       '<button id="nexo-fenix-recover" class="nx-btn">' + t('prof_fenix_recover', 'Recuperar mi cuenta (teléfono nuevo)') + '</button>') +
-    // Fénix fase 3 (06-12): copia de la cuenta con contraseña en el teléfono (cuenta_inicio.js)
-    card('💾', t('ci_aj_t', 'Copia de tu cuenta en el teléfono'), '<div id="nexo-copia-status" class="nx-sub"></div><button id="nexo-copia-btn" class="nx-btn">' + t('ci_oferta_si', 'Crear la copia') + '</button>') +
+    // Fénix fase 3 (06-12): copia de la cuenta con contraseña en el teléfono (cuenta_inicio.js). Dueño 07-12: interruptor, apagado por defecto
+    card('💾', t('ci_aj_t', 'Copia de tu cuenta en el teléfono'), '<label style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-copia-on"> ' + t('ci_aj_toggle', 'Copia en este teléfono') + '</label>' +
+      '<div id="nexo-copia-status" class="nx-sub" style="margin-top:6px;"></div>') +
     // Ronda 2759: pasar la cuenta de un teléfono a otro (move_account.js)
     card('📲', t('prof_change_phone', 'Cambiar de teléfono'), '<div class="nx-sub">' + t('prof_change_phone_sub', 'Con los dos teléfonos en el mismo Wi-Fi: en el nuevo, «Traer mi cuenta»; en este, «Pasar mi cuenta» y lee su código. Pasa todo (contactos, chats, fotos, grupos) y este queda vacío.') + '</div>' +
       '<button id="nexo-move-send" class="nx-btn">' + t('prof_move_send', 'Pasar mi cuenta a un teléfono nuevo') + '</button>' +
