@@ -24,6 +24,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~23:50 México — paso (1) del plan HECHO en la rama `ccr-95e40629-2q4ett` (sesión «Nueva sesión iniciada»; NO en NEXOCHAT:
+  el dueño aún no prueba la 3236).** Rama = `ccr-96c66c36-hvn3to` + NEXOCHAT + los 3 parches aplicados (`wip_agentes/` ya borrada):
+  sincronía S2/S3 (sincro2 verde; roja en la base eaa4b73), puntito en Ajustes (ajustes_punto verde; roja en la base), pulpito
+  (pulpito.js + net/bandeja*/cola3038/chatvista/calnet/agregarvacio/pressall verdes). Capturas del pulpito enviadas al dueño: el de
+  «no se pudo» casi no se ve sobre la burbuja azul a 8,5 px (esperar su opinión antes de NEXOCHAT). NUEVO (dueño 07-12): juegos con
+  PUNTAJE por partida y CLASIFICACIÓN (yo como fila; selector de juego y de orden por ganadas/por puntaje; Conecta 4: ganar 100 + 3 por
+  hueco, empate 50, perder 2 por ficha; Tetris versus: puntos del rival en over/fin) — connect4/tetvs verdes, rojas en la base.
+  Los commits «WIP agente …» conservan ese título (ya revisados y probados). FALTA antes de subir: prepush entero (sin `--base`).
+  SIGUIENTE: paso (2) MANDO ÚNICO de caminos en sesión nueva con Opus alto (el dueño ya lo subió).
 - **07-12 ~22:45 México — PLAN APROBADO por el dueño (sesión «Sesiones abiertas pendientes»; todas las demás sesiones ARCHIVADAS).**
   Meta: UNA APK con todos los pendientes grandes y luego auditoría extrema. Orden: (1) integrar la rama `ccr-96c66c36-hvn3to`
   (1b9a781, 87ee2aa, adc9f0c, 55fe12c) + los 3 parches de `wip_agentes/` (pulpito A MEDIAS, puntito en Ajustes A MEDIAS, sincronía
