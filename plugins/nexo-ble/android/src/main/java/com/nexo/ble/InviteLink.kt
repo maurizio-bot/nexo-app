@@ -40,10 +40,20 @@ object InviteLink {
     /** DOC2 #1 (29-11): el nombre de quien invita, que va tras «~» (solo letras, espacios, ' y -; 30 como mucho); «» si no trae. */
     fun name(url: String?): String {
         if (url == null || url.length > 300 || parse(url) == null) return ""
-        val raw = url.substringAfter('#', url.substringAfter("nexo://i/", "")).substringAfter('~', "")
+        val raw = url.substringAfter('#', url.substringAfter("nexo://i/", "")).substringAfter('~', "").substringBefore('&')
         if (raw.isEmpty()) return ""
         val dec = try { java.net.URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { return "" }
         return dec.filter { it.isLetter() || it == ' ' || it == '\'' || it == '-' }.replace(Regex("\\s+"), " ").trim().take(30)
+    }
+
+    /** Seguridad 07-12: lo que va tras «&2.» en un enlace nuevo: la clave pública de quien invita (80 cifras) y un secreto de 128 bits
+     * (39 cifras), como «cifras.cifras» para la app (invite.js inviteExtra); «» si no trae. En cifras para que las builds anteriores lo
+     * quiten del nombre (solo dejan letras) y les siga abriendo la app. */
+    private val EXTRA = Regex("&2\\.(\\d{80})\\.(\\d{39})(?!\\d)")
+    fun extra(url: String?): String {
+        if (url == null || url.length > 300 || parse(url) == null) return ""
+        val m = EXTRA.find(url) ?: return ""
+        return m.groupValues[1] + "." + m.groupValues[2]
     }
 
     /** DOC2 #2 (29-11): el «referrer» que Google Play le pasa a la app al instalarla desde el enlace («inv=NX…-CÓDIGO~Nombre»):
@@ -51,7 +61,12 @@ object InviteLink {
     fun fromReferrer(ref: String?): String? {
         if (ref == null || ref.length > 300) return null
         val dec = try { java.net.URLDecoder.decode(ref.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { return null }
-        val v = dec.split('&').firstOrNull { it.startsWith("inv=") }?.substring(4) ?: return null
+        val parts = dec.split('&')
+        val i = parts.indexOfFirst { it.startsWith("inv=") }
+        if (i < 0) return null
+        // seguridad 07-12: «&2.cifras.cifras» (clave y secreto del enlace) es parte de la invitación, no otro parámetro
+        val x = parts.getOrNull(i + 1)?.takeIf { Regex("^2\\.\\d{80}\\.\\d{39}$").matches(it) }
+        val v = parts[i].substring(4) + (if (x != null) "&" + x else "")
         val url = "nexo://i/" + v
         return if (parse(url) != null) url else null
     }

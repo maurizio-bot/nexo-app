@@ -122,6 +122,8 @@ function _onVetoed(d) {
 
 // Texto de la espera tras un PIN equivocado (07-12); null si no toca esperar
 export function fenixPinEsperaTexto(d) {
+  // Seguridad 07-12: el guardián bloqueó el PIN de esa cuenta tras muchos intentos (fenix_oprf.js); lo desbloquea el dueño en persona
+  if (d && d.state === 'pin_blocked') return t('fx3_pin_blocked', 'Tu contacto bloqueó el PIN de esta cuenta tras muchos intentos fallidos. Se desbloquea cuando el teléfono de la cuenta vuelva a estar con él en persona.');
   if (!d || (d.state !== 'pin_bad' && d.state !== 'pin_locked') || !(d.until > Date.now())) return null;
   return (d.state === 'pin_bad' ? t('fx3_pin_wrong_wait', 'Ese PIN no abre la cuenta. Por seguridad, podrás probar otra vez a las {h}.')
     : t('fx3_pin_locked', 'Por seguridad, espera: podrás volver a probar tu PIN a las {h}.')).replace('{h}', _hora(d.until));

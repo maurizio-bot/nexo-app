@@ -61,6 +61,7 @@ export var fenixRecMixin = {
     if (!req || req.answered) return false;
     req.answered = true;
     var o = _nid(ownerNx), rec = o && this.store.owners[o];
+    req.o = o; // seguridad 07-12: solo para esta cuenta se evalúa luego el PIN con mi Keystore ('fe', fenix_oprf.js)
     if (!rec) { console.log('[FENIX] Petición de recuperación rechazada por el usuario'); return false; }
     var payload = { v: 1, k: 'rec', o: o, ep: rec.ep, n: rec.n, t: rec.t, idx: rec.idx, share: rec.share, bh: rec.bh, by: this.me() };
     if (rec.r) payload.r = rec.r;
@@ -197,6 +198,7 @@ export var fenixRecMixin = {
     var pk = e2eMyPublicKey();
     if (!pk) return;
     r.asked[nx] = Date.now();
+    (r.askedDev = r.askedDev || {})[nx] = deviceId; // seguridad 07-12: a ese enlace se le pide luego evaluar el PIN ('fe')
     this._ctl(deviceId, Object.assign({ type: 'fq', rid: r.rid, pk: pk, nm: r.name }, this.ent ? this.ent.askExtra(r) : null)); // 3148
     console.log('[FENIX] Pido ayuda para recuperar a ' + nx);
     this._recoveryEvent('asking');
@@ -232,10 +234,10 @@ export var fenixRecMixin = {
     if (!r || r.done || !p || !_isNx(_nid(p.o)) || !/^[0-9a-f]{64}$/.test(p.share || '') || !(p.idx >= 1 && p.idx <= 255)) return;
     var o = _nid(p.o);
     r.pieces[o] = r.pieces[o] || {};
-    r.pieces[o][p.idx] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net) };
+    r.pieces[o][p.idx] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net), kb: /^[0-9a-f]{64}$/.test(p.kb || '') };
     if (/^[0-9a-f]{64}$/.test(p.kb || '')) (r.kbs[o] = r.kbs[o] || {})[p.kb] = 1;
     if (Array.isArray(p.gs)) p.gs.slice(0, 20).forEach(function(g) { g = _nid(g); if (_isNx(g)) (r.gs[o] = r.gs[o] || {})[g] = 1; });
-    if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i) };
+    if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i), op: /^[0-9a-f]{16}$/.test(p.pz.op || '') ? p.pz.op : undefined };
     var got = Object.keys(r.pieces[o]).length;
     console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (info && info.net ? ', por internet' : '') + (p.kb ? ', con la parte en persona' : '') + ')');
     this._recoveryEvent('progress');
@@ -257,14 +259,26 @@ export var fenixRecMixin = {
     list.sort(function(a, b) { return (b.ep - a.ep) || (a.idx - b.idx); });
     var t = list[0].t, sc = new ShardCrypto();
     if (!(t >= 1) || list.length < t) return;
-    var kbs = Object.keys(r.kbs[o] || {}).map(_unhex), pz = r.pz[o], kp = null;
+    var kbs = Object.keys(r.kbs[o] || {}).map(_unhex), pz = r.pz[o], kp = null, a2 = null, opEv = null;
     var v2 = list.some(function(p) { return p.r >= 2; });
     if (v2 && !kbs.length) { console.log('[FENIX] Hay ' + list.length + ' fragmentos pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre'); this._recoveryEvent('need_bt'); return; }
     if (pz) {
       if (await this._pinEsperando()) return;
       if (!r.pin) { console.log('[FENIX] Esta cuenta pide además su PIN de Fénix'); this._recoveryEvent('need_pin'); return; }
-      kp = await fxPinKey(r.pin, pz.s, pz.i); // Argon2id si pz.i es su perfil; PBKDF2 (copias de antes del 07-12) si no
+      kp = await fxPinKey(r.pin, pz.s, pz.i, { oprf: !!pz.op }); // Argon2id si pz.i es su perfil; PBKDF2 (copias de antes del 07-12) si no
       if (!kp) { r.pin = null; this._recoveryEvent('pin_bad'); return; }
+      a2 = kp;
+      if (pz.op) {
+        // Seguridad 07-12: el PIN pasa por el Keystore del guardián, que cuenta el intento (fenix_oprf.js)
+        opEv = await this._opRecuperar(o, a2);
+        if (!opEv.kp) {
+          r.pin = null;
+          console.warn('[FENIX] PIN con el guardián: no evaluó (' + opEv.err + ')');
+          this._recoveryEvent(opEv.err === 'bloq' ? 'pin_blocked' : opEv.err === 'espera' ? 'pin_locked' : 'need_bt', opEv.until ? { until: opEv.until } : null);
+          return;
+        }
+        kp = opEv.kp;
+      }
     }
     var seen = {}, blobs = list.filter(function(p) { if (!p.blob || seen[p.blob]) return false; seen[p.blob] = 1; return true; });
     if (!blobs.length) { console.log('[FENIX] Aún no tengo la copia cifrada (la trae un contacto en persona)'); return; }
@@ -293,7 +307,7 @@ export var fenixRecMixin = {
     if (!got) {
       if (pz) {
         r.pin = null;
-        var until = await this._pinFallo();
+        var until = Math.max(await this._pinFallo(), (opEv && opEv.until) || 0); // (con el guardián manda la espera más larga)
         console.warn('[FENIX] La cuenta no se abre: PIN equivocado (o faltan fragmentos); el siguiente intento, en ' + Math.round((until - Date.now()) / 60000) + ' min');
         this._recoveryEvent('pin_bad', { until: until });
         return;
@@ -303,12 +317,13 @@ export var fenixRecMixin = {
     }
     if (tries > 1) console.warn('[FENIX] Recuperada con otra combinación de fragmentos (' + tries + ' intentos): alguno venía dañado o era de una copia anterior');
     if (pz) await this._pinBien();
+    if (opEv) this._opExito(o, K, opEv); // el guardián pone sus intentos a cero
     r.done = true;
     clearTimeout(r.timer);
     // Todos los trozos del mismo polinomio (para seguir cuidando la cuenta)
     var shares = [];
     for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(sc.interpAt(pts, x)));
-    var pzN = pz ? { s: pz.s, i: pz.i, kp: _hex(kp) } : null;
+    var pzN = pz ? { s: pz.s, i: pz.i, kp: _hex(a2 || kp) } : null; // (kp = Argon2id del PIN; lo del guardián se vuelve a dar de alta)
     if (pzN && fxPinA2(pz.i)) { pzN.kdf = 'argon2id'; pzN.v = 2; }
     await this._restore(got.acc, K, shares, got.ep, list, { kb: cand.kb ? _hex(cand.kb) : null, pz: pzN });
   },
@@ -363,7 +378,7 @@ export var fenixRecMixin = {
     // 06-12: NEXO ID y llaves con el mismo código que la copia del teléfono (cuenta_datos.js; el NEXO ID en MAYÚSCULAS, como lo lee
     // ble_helpers). Antes el NEXO ID iba al archivo antes de onRestore; el orden no importa: nada lo lee hasta reiniciar.
     await cuentaEscribirLlaves(acc, _save, { sinLlaves: keepNew || acc.feOnly });
-    var contacts = cuentaContactosRecuperados(acc, now);
+    var contacts = cuentaContactosRecuperados(acc, now, { sinLlaves: keepNew || acc.feOnly });
     if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy('cuenta recuperada con Fénix (lista de la copia)');
     if (typeof window.vaultSaveContacts === 'function') window.vaultSaveContacts(contacts);
     var nodes = {};

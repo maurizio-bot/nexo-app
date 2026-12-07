@@ -39,7 +39,10 @@ import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } 
 import { passOk, passTry } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
+import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
+import { RUTAS_CASTIGO } from './ble_relay_rutas.js'; // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
+var RT_MAX_IDS = 128; // seguridad 07-12 (hueco 5): destinos que se aceptan de un anuncio de rutas
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
@@ -185,7 +188,8 @@ export class BleRelay {
     if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== x) return;
     if (!self.neighbors.has(x)) self.neighbors = self._computeNeighbors();
     if (!self.neighbors.has(x)) return;
-    var r = (p.r && typeof p.r === 'object') ? p.r : {};
+    var r0 = (p.r && typeof p.r === 'object') ? p.r : {}, r = {}; // seguridad 07-12: tope de destinos por anuncio (los más cercanos primero)
+    Object.keys(r0).filter(function(k) { return _isNx(_nid(k)) && Number(r0[k]) >= 1; }).sort(function(a, b) { return Number(r0[a]) - Number(r0[b]); }).slice(0, RT_MAX_IDS).forEach(function(k) { r[k] = r0[k]; });
     // 3217: con quién tiene él enlace DIRECTO y clave (para «Unir»: si dos de mis llamadas se alcanzan entre ellas, malla; si no, puente)
     self.direct.set(x, { s: new Set((Array.isArray(p.d) ? p.d : []).slice(0, 64).map(_nid).filter(_isNx)), ts: now });
     var changed = false, added = [];
@@ -194,6 +198,7 @@ export class BleRelay {
       var d = _nid(d0), h = Number(r[d0]) + 1;
       if (!_isNx(d) || d === me || d === x || !(h >= 2) || h > MAX_HOPS) return;
       var cur = self.routes.get(d);
+      self._rtOffer(d, x, h, now);
       if (!cur || h < cur.hops || cur.via === x || now - cur.ts > ROUTE_TTL_MS) {
         if (!cur || cur.via !== x || cur.hops !== h) { changed = true; added.push(d); }
         self.routes.set(d, { via: x, hops: h, ts: now });
@@ -242,6 +247,7 @@ export class BleRelay {
     var rt = this.routes.get(d);
     if (!rt || Date.now() - rt.ts > ROUTE_TTL_MS) return null;
     if (rt.nearby) return null; // a la vista pero sin conectar: _connectNearby
+    if (this._rtPenal(d, rt.via)) return this._rtAlt(d, rt.via, usable, files); // seguridad 07-12: ruta castigada → otra ofrecida o difusión (ble_relay_rutas.js)
     // 3021: un puente que no confirmó ni un trozo de un archivo queda fuera para ARCHIVOS un rato (bridgeStalled)
     if (files && this._stalledVia && (this._stalledVia.get(_nid(rt.via)) || 0) > Date.now()) return null;
     var dev = usable(this.neighbors.get(rt.via), rt.via);
@@ -324,8 +330,9 @@ export class BleRelay {
     if (p.type === 'rk') {
       // T-J1: la custodia ('rk', «lo guardo yo») solo vale del teléfono al que se le dio ese salto; antes cualquiera cerca podía
       // decir «lo tengo» por un msgId visto en el aire y el emisor dejaba de reintentarlo por el puente bueno
-      var ackS = self.ble.ackSystem, pe = ackS && ackS.pendingAcks && ackS.pendingAcks.get(p.msgId);
-      if (pe && self._sameLink(pe.deviceId, deviceId)) ackS.handleCustody(p.msgId);
+      var rkId = (self.ble && typeof self.ble.sxInnerId === 'function' && self.ble.sxInnerId(p.msgId)) || p.msgId; // seguridad 07-12: alias del sobre → id de dentro
+      var ackS = self.ble.ackSystem, pe = ackS && ackS.pendingAcks && ackS.pendingAcks.get(rkId);
+      if (pe && self._sameLink(pe.deviceId, deviceId)) ackS.handleCustody(rkId);
       else if (pe) console.warn('[JUMP] Custodia de ' + p.msgId + ' por otro enlace: ignorada');
       return true;
     }
@@ -340,19 +347,17 @@ export class BleRelay {
     // Paquete para otro teléfono: hacer de puente (T-J1: hp ≥ 0; uno negativo daba saltos sin fin)
     var hp = Math.max(0, Number(p.hp) || 0) + 1;
     var id = p.msgId || (p.type + ':' + (p.from || '') + ':' + (p.ts || ''));
-    if (p.type === 'ack' || p.type === 'read_receipt') {
-      // Un ack que pasa por aquí también confirma el salto que este teléfono hizo (custodia entregada)
-      if (p.type === 'ack' && self.ble.ackSystem) self.ble.ackSystem.resolveHopQuiet(p.msgId);
-    }
+    // Un ack que pasa por aquí también confirma el salto que este teléfono hizo, pero solo si llega por el enlace al que se le dio (seguridad 07-12)
+    if (p.type === 'ack' && hopAckOk(self, p.msgId, deviceId)) self.ble.ackSystem.resolveHopQuiet(p.msgId);
     if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + id); return true; }
     var isChat = isMsg;
-    var key = p.type + ':' + id;
+    var h = pktFp(p), key = p.type + ':' + id + ':' + to + ':' + h; // seguridad 07-12: destino + huella del contenido (ble_relay_seen.js)
     // 07-12 (verificación): la custodia ('rk') sale cuando la cola con el mensaje ya está en disco; antes salía antes de guardar y,
     // si el puente se apagaba o la escritura fallaba, el origen quedaba en ✓ sin reintentar. Un repetido espera a esa misma escritura
-    if (self.seen.has(key)) { if (isChat) self._custodyWhenSaved(deviceId, p.msgId, self._queued('pkt', id, to)); return true; }
+    if (self.seen.has(key)) { if (isChat) self._custodyWhenSaved(deviceId, p.msgId, self._queued('pkt', id, to, h)); return true; }
     self._seenAdd(key);
     p.hp = hp;
-    var item = { id: id, kind: 'pkt', reliable: isChat, dst: to, origin: _nid(p.from), data: JSON.stringify(p), prev: _mac(deviceId), ts: Date.now(), tries: 0 };
+    var item = { id: id, kind: 'pkt', reliable: isChat, dst: to, origin: _nid(p.from), data: JSON.stringify(p), h: h, prev: _mac(deviceId), ts: Date.now(), tries: 0 };
     console.log('[JUMP] Puente: ' + p.type + ' ' + id + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     self._enqueue(item);
     if (isChat) self._custodyWhenSaved(deviceId, p.msgId, item, key);
@@ -369,7 +374,7 @@ export class BleRelay {
       console.warn('[JUMP] ' + msgId + ' no quedó guardado en este puente: sin custodia (quien lo manda lo reintenta)');
     });
   }
-  _queued(kind, id, dst) { return this.queue.find(function(q) { return q.kind === kind && q.id === id && q.dst === dst; }) || null; }
+  _queued(kind, id, dst, h) { return this.queue.find(function(q) { return q.kind === kind && q.id === id && q.dst === dst && (q.h || '') === (h || ''); }) || null; }
 
   _sendCustody(deviceId, msgId) {
     if (!msgId || !this.ble) return;
@@ -385,9 +390,6 @@ export class BleRelay {
     if (!to || to === me) return false;
     var hp = Math.max(0, Number(meta.hp) || 0) + 1; // T-J1: hp ≥ 0
     if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + msgId); fin(true); return true; }
-    var key = kind + ':' + msgId;
-    if (self.seen.has(key)) { var prevIt = self._queued(kind, msgId, to); Promise.resolve(prevIt ? prevIt._saved : true).then(fin); return true; }
-    self._seenAdd(key);
     var m = {};
     // 3163: también 'once' («ver una vez», foto o vídeo): sin ella el puente lo entregaba como un medio NORMAL (fallo de privacidad)
     // CI 3298: y 'xs' (4A, 23-11: comentario y «ver una vez» SELLADOS); sin él, por el puente el vídeo llegaba sin la marca «una vez»
@@ -395,9 +397,12 @@ export class BleRelay {
       if (meta[k] !== undefined && meta[k] !== null) m[k] = meta[k];
     });
     m.dst = to;
+    var h = streamFp(m, data), key = kind + ':' + msgId + ':' + to + ':' + h; // seguridad 07-12: un falso con el mismo msgId no tapa al real
+    if (self.seen.has(key)) { var prevIt = self._queued(kind, msgId, to, h); Promise.resolve(prevIt ? prevIt._saved : true).then(fin); return true; }
+    self._seenAdd(key);
     m.hp = hp;
     var sealed = String(meta.fr || '').indexOf('sx:') === 0;
-    var item = { id: msgId, kind: kind, dst: to, origin: sealed ? '' : _nid(meta.fr), meta: m, ref: 'nexo_relay_' + String(msgId).replace(/[^A-Za-z0-9_]/g, '') + '.dat', prev: _mac(deviceId), ts: Date.now(), tries: 0 };
+    var item = { id: msgId, kind: kind, dst: to, origin: sealed ? '' : _nid(meta.fr), meta: m, h: h, ref: 'nexo_relay_' + String(msgId).replace(/[^A-Za-z0-9_]/g, '') + '_' + h.slice(0, 12) + '.dat', prev: _mac(deviceId), ts: Date.now(), tries: 0 };
     console.log('[JUMP] Puente: ' + kind + ' ' + msgId + ' (' + Math.round(data.length / 1024) + ' KB)' + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     item._data = data;
     item.size = data.length;
@@ -423,7 +428,7 @@ export class BleRelay {
   // ---------- cola persistente ----------
   _enqueue(item) {
     var self = this;
-    self.queue = self.queue.filter(function(q) { return !(q.id === item.id && q.kind === item.kind && q.dst === item.dst); });
+    self.queue = self.queue.filter(function(q) { if (!sameSlot(q, item)) return true; if (q.ref && q.ref !== item.ref) self._drop(q); return false; }); // seguridad 07-12: un falso no sustituye al real
     // T-J1: cuota por vecino que lo trajo y por origen (solo lo de paso: lo propio no cuenta). Si se pasa, sale lo MÁS VIEJO de
     // ese mismo vecino/origen: quien llena la cola se estorba a sí mismo, no a los demás
     if (item.prev) {
@@ -536,12 +541,14 @@ export class BleRelay {
       release();
       self._sending.delete(sk);
       if (self._hopFail) { var ok = self._hopFail.get(fk); if (ok) { clearTimeout(ok.timer); self._hopFail.delete(fk); } }
+      if (!hop.direct && hop.via) self.routeOk(item.dst, hop.via); // seguridad 07-12
       console.log('[JUMP] Reenviado ' + item.kind + ' ' + item.id + ' hacia ' + item.dst + (hop.direct ? ' (directo)' : ' por ' + hop.via));
       self._remove(item);
     }).catch(function(e) {
       release();
       self._sending.delete(sk);
       if (e && e.message === 'datos perdidos') { self._remove(item); return; }
+      yieldVariant(self.queue, item); // seguridad 07-12: otra variante del mismo msgId (p. ej. la real tras una falsa) va primero
       var f = null;
       if (item.kind !== 'pkt' || item.reliable) {
         self._hopFail = self._hopFail || new Map();
@@ -549,6 +556,7 @@ export class BleRelay {
         f.n++; f.until = Date.now() + _hopFailWaitMs(f.n);
         self._hopFail.set(fk, f);
         if (self._hopFail.size > 200) self._hopFail.delete(self._hopFail.keys().next().value);
+        if (!hop.direct && hop.via) self.routeFailed(item.dst, hop.via); // seguridad 07-12: ruta que no entrega → otra / difusión
       }
       console.warn('[JUMP] No se pudo reenviar ' + item.id + ': ' + (e && e.message) + ' (queda en espera' + (f ? '; por este camino otra vez en ' + Math.round((f.until - Date.now()) / 1000) + ' s' : '') + ')');
     });
@@ -635,7 +643,7 @@ export class BleRelay {
     var ble = this.ble, book = ble && ble._ridBook;
     var c = (ble && typeof ble.getBLEContacts === 'function' ? ble.getBLEContacts() : []).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === d; });
     if (!book || !c || !c.publicKey) return Promise.resolve([]);
-    return book.tokensFor(c.publicKey).catch(function() { return []; });
+    return book.tokensFor(c).catch(function() { return []; });
   }
 
   _seenRecently(nx, maxAge) {
@@ -939,12 +947,14 @@ export class BleRelay {
     var self = this, now = Date.now();
     var id = String(p.id || ''), d = _nid(p.dst), via = _nid(p.from), hops = (Number(p.hops) || 0) + 1;
     if (!id || !_isNx(d) || !_isNx(via) || hops > MAX_HOPS) return;
+    if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== via) return; // seguridad 07-12: «from» en claro: del enlace de ese vecino (como «rt»)
     self._touch(deviceId);
     self.capable.add(via);
     self.neighbors = self._computeNeighbors();
     if (!self.neighbors.has(via)) return;
     var cur = self.routes.get(d);
-    if (!cur || cur.nearby || hops < cur.hops || now - cur.ts > ROUTE_TTL_MS) self.routes.set(d, { via: via, hops: hops, ts: now });
+    self._rtOffer(d, via, hops, now); // seguridad 07-12: alternativa si la ruta de ahora no entrega
+    if (!cur || cur.nearby || hops < cur.hops || now - cur.ts > ROUTE_TTL_MS || self._rtPenal(d, cur.via)) self.routes.set(d, { via: via, hops: hops, ts: now });
     var back = self.rqFrom.get(id);
     if (self.discoveries.has(id) && !back) {
       console.log('[JUMP] Camino hacia ' + d + ': por ' + via + ' (' + hops + ' saltos)');
@@ -985,4 +995,5 @@ export class BleRelay {
   _loadQueue() { loadQueue(this); }
 }
 
+Object.assign(BleRelay.prototype, RUTAS_CASTIGO);
 export function createRelay(ble) { return new BleRelay(ble); }

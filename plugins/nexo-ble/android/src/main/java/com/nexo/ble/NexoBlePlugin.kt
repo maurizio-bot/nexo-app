@@ -142,6 +142,7 @@ class NexoBlePlugin : Plugin() {
         // con la app cerrada o bloqueada, cuando el cifrado en reposo puede no tener la clave); por eso se excluye del
         // cifrado en reposo (skip). Solo metadatos (nunca el contenido de un mensaje).
         internal const val NATIVE_LOG_FILE = "nexo_native_log.txt"
+        internal const val AT_REST_RETRY_MS = 5_000L // 07-12: tras un fallo de la clave del cifrado en reposo, se reintenta pasado esto
     }
     // 3263 (PRIORIDAD 1, fase 2): el servidor GATT y lo que se hereda de cada enlace entrante (conectados, suscritos, los que
     // «tenemos») viven en GattServerHost, UNO por proceso: abrir o cerrar la app ya no cierra el servidor ni corta sus enlaces. Los
@@ -361,6 +362,7 @@ class NexoBlePlugin : Plugin() {
         Thread {
             try {
                 val t0 = System.currentTimeMillis()
+                loadNexoMappings() // 07-12: va cifrado (necesita la clave del Keystore): aquí, fuera del hilo principal
                 val n = atRest().migrateAll()
                 atRestMigration = if (atRestDataKey() != null) "$n archivo(s) cifrados ahora (${System.currentTimeMillis() - t0} ms)" else "sin clave"
                 remLog("INFO", "AT_REST", if (atRestDataKey() != null) "Cifrado en reposo activo; $atRestMigration" else "Cifrado en reposo NO disponible")
@@ -370,8 +372,7 @@ class NexoBlePlugin : Plugin() {
         checkInviteIntent() // 3129: la app se abrió con un enlace de invitación
         checkInstallReferrer() // DOC2 #2: instalada desde Play con una invitación (una vez)
         checkSharedTextIntent() // 3161: la app se abrió desde «Compartir» con un texto
-        loadNexoMappings()
-        remLog("INFO", "LIFECYCLE", "load - auto-starting GATT server, ${nxidToMacMap.size} mapeos cargados")
+        remLog("INFO", "LIFECYCLE", "load - auto-starting GATT server (mapeos NEXO ID→dirección: se cargan en segundo plano)")
         registerBluetoothStateReceiver()
         registerWifiStateReceiver()
         autoStartGattServerAndAdvertising()
@@ -589,6 +590,11 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun bsLeer(call: PluginCall) = bsLeerImpl(call)
     @PluginMethod fun bsGuardar(call: PluginCall) = bsGuardarImpl(call)
     @PluginMethod fun bsBorrar(call: PluginCall) = bsBorrarImpl(call)
+    // Seguridad 07-12: PIN de Fénix con 1 guardián evaluado con una llave de su Keystore que no sale de él (FenixOprf.kt)
+    @PluginMethod fun fxOprfInfo(call: PluginCall) = fxOprfInfoImpl(call)
+    @PluginMethod fun fxOprfLlave(call: PluginCall) = fxOprfLlaveImpl(call)
+    @PluginMethod fun fxOprfEvaluar(call: PluginCall) = fxOprfEvaluarImpl(call)
+    @PluginMethod fun fxOprfBorrar(call: PluginCall) = fxOprfBorrarImpl(call)
     @PluginMethod fun getLocalDeviceInfo(call: PluginCall) = getLocalDeviceInfoImpl(call)
     @PluginMethod fun getConnectedDevices(call: PluginCall) = getConnectedDevicesImpl(call)
     @PluginMethod fun getLinkSnapshot(call: PluginCall) = getLinkSnapshotImpl(call)
@@ -636,7 +642,10 @@ class NexoBlePlugin : Plugin() {
     // sale del chip; en memoria solo mientras la app corre. Sin requisito de huella: los mensajes deben poder
     // guardarse con la app bloqueada o en segundo plano.
     @Volatile private var atRestKey: SecretKey? = null
-    @Volatile private var atRestFailed = false
+    // Seguridad 07-12: antes un fallo dejaba la clave «no disponible» para TODO el proceso (y se guardaba en claro). Ahora se reintenta
+    // pasado AT_REST_RETRY_MS (un Keystore que tarda tras reiniciar el teléfono vuelve solo) y, mientras, no se escribe en claro.
+    @Volatile private var atRestFailedAt = 0L
+    @Volatile private var atRestWarnAt = 0L
     @Volatile internal var atRestMigration = "en curso"
     private var atRestStore: AtRestStore? = null
 
@@ -644,8 +653,10 @@ class NexoBlePlugin : Plugin() {
     internal fun atRest(): AtRestStore {
         atRestStore?.let { return it }
         val st = AtRestStore(context.filesDir) { atRestDataKey() }
-        st.skip = setOf(NXID_MAC_MAP_FILE, NATIVE_LOG_FILE) // los lee y escribe el propio Kotlin, en claro
+        st.skip = setOf(NATIVE_LOG_FILE) // lo lee y escribe el propio Kotlin, en claro (07-12: el mapa NEXO ID→dirección ya va cifrado)
         st.migrateOnly = { it.startsWith("nexo_") } // solo lo de NEXO (no los archivos de librerías de Android)
+        st.mustEncrypt = { AtRestKey.everEnabled(context) } // 07-12: con el cifrado ya activado, sin clave no se escribe en claro
+        st.onRefused = { name -> atRestRefused(name) }
         atRestStore = st
         return st
     }
@@ -653,17 +664,36 @@ class NexoBlePlugin : Plugin() {
     @Synchronized
     internal fun atRestDataKey(): SecretKey? {
         atRestKey?.let { return it }
-        if (atRestFailed) return null
+        if (atRestFailedAt != 0L && System.currentTimeMillis() - atRestFailedAt < AT_REST_RETRY_MS) return null
         // 3192: la clave en sí la da AtRestKey (movida tal cual desde aquí; también la usa la escucha de internet sin la app)
         return try {
             val key = AtRestKey.get(context, create = true) ?: throw Exception("sin clave")
             atRestKey = key
+            if (atRestFailedAt != 0L) remLog("INFO", "AT_REST", "Clave de cifrado en reposo disponible otra vez")
+            atRestFailedAt = 0L
             key
         } catch (e: Exception) {
-            atRestFailed = true
+            atRestFailedAt = System.currentTimeMillis()
             remLog("WARN", "AT_REST", "Clave de cifrado en reposo no disponible: ${e.message}")
             null
         }
+    }
+
+    // 07-12: se negó guardar un archivo por falta de clave (no se escribe en claro). Aviso a la app (como mucho uno cada 30 s): pinta
+    // «cifrado no disponible» en Seguridad y lo apunta; los mensajes siguen en memoria y su guardado se reintenta (vault_messages).
+    private fun atRestRefused(name: String) {
+        val now = System.currentTimeMillis()
+        if (now - atRestWarnAt < 30_000) return
+        atRestWarnAt = now
+        remLog("WARN", "AT_REST", "Sin clave de cifrado: no se guarda en claro ($name); se reintentará")
+        try { notifyListeners("onAtRestError", JSObject().put("file", name).put("ts", now)) } catch (e: Throwable) { }
+    }
+
+    // 07-12 (borrado de cuenta): fuera la clave del cifrado en reposo; lo siguiente que se guarde crea una nueva
+    @Synchronized
+    internal fun atRestForget() {
+        atRestKey = null; atRestFailedAt = 0L
+        AtRestKey.forget(context)
     }
 
     @PluginMethod fun atRestStatus(call: PluginCall) = atRestStatusImpl(call)

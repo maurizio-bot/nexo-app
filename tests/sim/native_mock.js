@@ -106,6 +106,12 @@ function ridToken(keyHex, epoch) {
   return out;
 }
 
+// Seguridad 07-12 (hueco 3): la marca del Wi-Fi local de ahora (LanBeacon.currentToken: con llave, la de la época; si no, la de la app)
+function lanTokenNow(lan) {
+  if (!lan || !lan.key) return lan && lan.token;
+  return nodeCrypto.createHmac('sha256', Buffer.from(lan.key, 'hex')).update('nexo-lan3|' + Math.floor(Date.now() / 1000 / lan.epochS)).digest('hex').substring(0, 16);
+}
+
 // 3012: dirección de LARGO ALCANCE (LE Coded) de un teléfono (otra dirección del mismo teléfono, mismo código anunciado)
 function codedAddr(addr) { return 'C0:DE:' + String(addr).split(':').slice(2).join(':'); }
 
@@ -579,8 +585,8 @@ class NativePhone {
       // Escaneo: hace falta que los dos lo tengan (uno pregunta, el otro escucha y contesta)
       const src = (!this.opts.lanNoMdns && !p.opts.lanNoMdns) ? 'mdns' : (!this.opts.lanNoScan && !p.opts.lanNoScan ? 'scan' : null);
       if (!src) return;
-      this.emit('onLanPeer', { token: p.lan.token, host: p.name, port: p.lan.port, src });
-      p.emit('onLanPeer', { token: this.lan.token, host: this.name, port: this.lan.port, src });
+      this.emit('onLanPeer', { token: lanTokenNow(p.lan), host: p.name, port: p.lan.port, src });
+      p.emit('onLanPeer', { token: lanTokenNow(this.lan), host: this.name, port: this.lan.port, src });
     });
   }
   _lanLink(t) {
@@ -1120,7 +1126,7 @@ class NativePhone {
     if (/^nx[0-9a-z]{8}$/i.test(a)) return a.toLowerCase();
     if (!/^R[a-z2-7]{9}$/.test(a)) return null;
     const rk = (this.outbox && this.outbox.rk) || {}, epS = Math.max(1, Number(this.outbox && this.outbox.ep) || 900), e = Math.floor(Date.now() / 1000 / epS);
-    for (const nx of Object.keys(rk)) { if (!/^[0-9a-f]{64}$/.test(rk[nx])) continue; for (let d = -1; d <= 1; d++) if (ridToken(rk[nx], e + d) === a) return nx; }
+    for (const nx of Object.keys(rk)) { if (!/^[0-9a-f]{64}(,[0-9a-f]{64})?$/.test(rk[nx])) continue; for (const k of rk[nx].split(',')) for (let d = -1; d <= 1; d++) if (ridToken(k, e + d) === a) return nx; } // seguridad 07-12: «v2,v1» (OutboxRid.kt)
     return null;
   }
   // ---- 3271: la bandeja abre ella el enlace (Kotlin OutboxDial + outboxDialStep; JVM: OutboxDialTest) ----
@@ -2139,7 +2145,7 @@ class NativePhone {
       lanStart: wrap('lanStart', (c, a) => {
         const nx = String(a.nexoId || '').toLowerCase(), token = a.token;
         if (!nx || !token) return c.reject('nexoId y token requeridos');
-        self.lan = Object.assign(self.lan || { port: 40000 + Math.floor(Math.random() * 20000) }, { nx, token });
+        self.lan = Object.assign(self.lan || { port: 40000 + Math.floor(Math.random() * 20000) }, { nx, token, key: /^[0-9a-f]{64}$/.test(String(a.key || '')) ? a.key : '', epochS: Math.max(1, Number(a.epochS) || 900) }); // seguridad 07-12: con llave la marca rota sola (LanBeacon.currentToken)
         self.stats.lanStarts = (self.stats.lanStarts || 0) + 1;
         c.resolve({ port: self.lan.port, wifi: !!self.wifiNet });
         setTimeout(() => self._lanAnnounce(), 30);
@@ -2175,7 +2181,7 @@ class NativePhone {
       torStatus: wrap('torStatus', (c) => c.resolve({ supported: true, running: !!self.tor, onion: self.tor ? self.tor.onion : '', port: 9878, peers: [] })),
       // FCM «despertador» (#87, Fase 2): token FCM de ESTE teléfono (fijo por teléfono en el modelo). En teléfono real
       // lo da FirebaseMessaging; aquí basta uno estable y único para probar el intercambio y el disparo del toque.
-      getFcmToken: wrap('getFcmToken', (c) => c.resolve({ token: 'FCMTOK-' + self.name + '-0000000000000000000000000000', sealed: self.fcmSealed || '' })), // 14A: el sello (lo pone la prueba)
+      getFcmToken: wrap('getFcmToken', (c) => c.resolve({ token: 'FCMTOK-' + self.name + '-0000000000000000000000000000', sealed: self.fcmSealed || '', sk: self.fcmSealK || '' })), // 14A: el sello (lo pone la prueba); SEG-1: la llave de boletos
       // NEXO Touch (2968): háptica del sistema — en el simulador solo se registra (kind, mode); así los tests no la confunden con navigator.vibrate (llamadas)
       // M2 (paquete multimedia): Kotlin PluginAvif.encodeAvifImpl. Solo en el teléfono con opts.avif (las demás pruebas de fotos miden JPEG);
       // devuelve una foto AVIF real de muestra (1280x960, avif_muestra.b64): aquí se prueba a quién va AVIF y que se pinta, no el códec.
@@ -2328,7 +2334,7 @@ class NativePhone {
         const seekPrev = (self.outbox && self.outbox.seek) || new Map(), seek = new Map();
         if (Array.isArray(a.seek)) a.seek.slice(0, 50).forEach((x) => { const nx = String(x || '').trim().toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(nx)) seek.set(nx, seekPrev.get(nx) || (Date.now() + 86400000)); });
         else seekPrev.forEach((v, k) => seek.set(k, v));
-        const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx)) && /^[0-9a-f]{64}$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
+        const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx)) && /^[0-9a-f]{64}(,[0-9a-f]{64})?$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
         self.outbox = { items, f: a.f || '', url: a.url || '', rk, ep: Math.max(1, Number(a.ep) || 900), seek };
         self._outboxTickStart();
         (a.links || []).slice(0, 64).forEach((l) => { if (l) self._outboxLearn(norm(String(l.mac || '')), String(l.nx || '').toLowerCase()); }); // 3269
@@ -2374,6 +2380,7 @@ class NativePhone {
       setSecureScreen: wrap('setSecureScreen', (c, a) => { self.secureScreen = a.on === true; c.resolve({ on: self.secureScreen }); }),
       startListeningMessages: wrap('startListeningMessages', (c) => c.resolve({ listening: true })),
     };
+    if (!self.opts.kViejoOprf) Object.assign(api, require('./mock_oprf').oprfApi(self, wrap)); // seguridad 07-12: PIN con el Keystore del guardián (FenixOprf.kt)
     Object.assign(api, require('./mock_copia').copiaApi(self, wrap)); // Fénix fase 3 (06-12): copia de la cuenta (PluginCopia.kt), solo con opts.telefono
     delete api._kViejoHasta;
     // Paso 3: en el Kotlin nuevo la app no conecta ni corta (esos métodos no existen); en el de antes no hay entrada de deseos

@@ -143,7 +143,8 @@ export const BLE_OUTBOX_METHODS = {
       var p = JSON.stringify(env);
       if (p.length > OUT_P_MAX) return { skip: true }; // no cabe: lo manda la app
       var peer = self.net && self.net.peers && self.net.peers.get(nx);
-      var it = { id: id, nx: nx, p: p, at: Number(ts) || Date.now(), wk: (peer && peer.fcmToken) || '' };
+      var mf = ''; try { mf = (self.net && typeof self.net._myWakeFor === 'function' && self.net._myWakeFor(nx)) || ''; } catch (eM) {}
+      var it = { id: id, nx: nx, p: p, at: Number(ts) || Date.now(), wk: (peer && peer.fcmToken) || '', mf: mf.indexOf('s2.') === 0 ? mf : '' }; // SEG-1: mi boleto para él
       cache.set(id, it);
       return it;
     }).catch(function() { return null; });
@@ -225,7 +226,8 @@ export const BLE_OUTBOX_METHODS = {
     var netNx = {}, cand = {}, pubs = {}, seek = {}, tNow = Date.now();
     // 3269: cualquier contacto con clave (no solo los de internet): por Bluetooth el nativo no necesita nada más; por internet solo
     // sube lo de quienes tienen secreto de pareja (los demás esperan en la bandeja)
-    try { (self.getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (c && c.publicKey && !c.pendingKey && /^nx[0-9a-z]{8}$/.test(nx)) { netNx[nx] = 1; pubs[nx] = c.publicKey; } }); } catch (e) {}
+    var rk2s = {}; // seguridad 07-12: su llave v2 del código rotativo (si me la dio)
+    try { (self.getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (c && c.publicKey && !c.pendingKey && /^nx[0-9a-z]{8}$/.test(nx)) { netNx[nx] = 1; pubs[nx] = c.publicKey; if (/^[0-9a-f]{64}$/.test(c.rk2 || '')) rk2s[nx] = c.rk2; } }); } catch (e) {}
     // De qué chats mirar: a quién se le mandó algo en esta sesión (_msgDest) y los que tienen pendientes sin camino (_outboxNote). No
     // se lee el historial de todos los contactos cada vez que la app se oculta.
     try { if (self._msgDest) self._msgDest.forEach(function(nx) { if (netNx[nx]) cand[nx] = 1; }); } catch (e) {}
@@ -287,10 +289,11 @@ export const BLE_OUTBOX_METHODS = {
       // PÚBLICA) lo reconoce él también (OutboxRid.kt). Sin ella el nativo no abría nunca el enlace en teléfonos reales (3271).
       var rk = {}, rkWork = Promise.resolve(), rkc = self._outboxRk || (self._outboxRk = new Map());
       Object.keys(want).forEach(function(nx) {
-        var pub = pubs[nx], k = nx + ':' + pub;
+        // seguridad 07-12: «v2,v1» (se anuncia con una o la otra según sus contactos: el nativo prueba las dos, OutboxRid.kt)
+        var pub = pubs[nx], k2 = rk2s[nx] || '', k = nx + ':' + pub + ':' + k2;
         if (!pub) return;
         if (rkc.has(k)) { rk[nx] = rkc.get(k); return; }
-        rkWork = rkWork.then(function() { return ridKey(pub); }).then(function(h) { if (h) { rkc.set(k, h); rk[nx] = h; } }).catch(function() {});
+        rkWork = rkWork.then(function() { return ridKey(pub); }).then(function(h) { if (h) { var v = k2 ? k2 + ',' + h : h; rkc.set(k, v); rk[nx] = v; } }).catch(function() {});
       });
       // 3281: los trozos de un archivo cruzan a lo nativo UNA vez; después va solo «ya tienes sus N trozos» (ck). Si el nativo no los
       // tenía (miss: su proceso murió), se le vuelven a dar enteros en otra vuelta

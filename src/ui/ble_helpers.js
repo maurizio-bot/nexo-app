@@ -1,5 +1,6 @@
 import { baseScan } from './ble_base.js';
 import { storeGuard } from '../vault/carga_segura.js';
+import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: el NEXO ID de una cuenta nueva sale de la clave
 /**
  * NEXO — Funciones auxiliares de la interfaz Bluetooth (sacadas de ble_interface.js en la ronda 2752, sin cambios):
  * NEXO ID, UUID, contactos y fijados en el vault, ids de enlace (lan:/net:), vista previa, estados, llamadas seguras al
@@ -125,12 +126,43 @@ export function _getInitials(name) {
   return (parts[0] + parts[parts.length - 1]).toUpperCase();
 }
 
-export function _generateNexoId() {
-  var now = new Date();
-  var seconds = now.getSeconds();
-  var secBase36 = seconds.toString(36).toUpperCase().padStart(2, '0');
-  var uuidPart = _generateUUID().replace(/-/g, '').substring(0, 6).toUpperCase();
-  return 'NX' + secBase36 + uuidPart;
+// Seguridad 07-12 (punto 3): ANTES el NEXO ID salía de Math.random y de la hora (no dependía de la clave). AHORA, en una cuenta NUEVA, sale
+// de la clave pública de identidad (nexoIdFromPk): mismo formato visible 'NX' + 8 (base36, mayúsculas). Sin identidad (no hay WebCrypto o
+// en pausa), al azar con crypto.getRandomValues. Las cuentas que ya existen conservan su ID (nexoIdMatchesPk solo suma como señal).
+var B36 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+function _rndBytes(n) {
+  var u = new Uint8Array(n);
+  var c = (typeof globalThis !== 'undefined' && globalThis.crypto) || (typeof window !== 'undefined' && window.crypto);
+  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(u);
+  else for (var i = 0; i < n; i++) u[i] = Math.floor(Math.random() * 256); // i18n-ok: sin WebCrypto (no pasa en Android)
+  return u;
+}
+function _b36x8(bytes) {
+  var v = 0n;
+  for (var i = 0; i < 6; i++) v = (v << 8n) | BigInt(bytes[i]);
+  var s = '';
+  for (var k = 0; k < 8; k++) { s = B36.charAt(Number(v % 36n)) + s; v = v / 36n; }
+  return s;
+}
+export function _generateNexoId() { return 'NX' + _b36x8(_rndBytes(6)); }
+// El NEXO ID que corresponde a una clave pública (base64): 'NX' + 8 base36 de SHA-256('NEXO-ID-v1|' + clave). null sin WebCrypto.
+export function nexoIdFromPk(pkB64) {
+  var c = (typeof window !== 'undefined' && window.crypto) || (typeof globalThis !== 'undefined' && globalThis.crypto);
+  if (!pkB64 || !c || !c.subtle) return Promise.resolve(null);
+  return c.subtle.digest('SHA-256', new TextEncoder().encode('NEXO-ID-v1|' + pkB64)).then(function(h) { return 'NX' + _b36x8(new Uint8Array(h)); }, function() { return null; });
+}
+// ¿Este NEXO ID sale de esta clave? (señal de verificación; un ID viejo, al azar, da false y NO se rechaza por eso)
+export function nexoIdMatchesPk(nexoId, pkB64) {
+  return nexoIdFromPk(pkB64).then(function(d) { return !!d && d.toLowerCase() === String(nexoId || '').toLowerCase(); });
+}
+// Cuenta nueva: el ID de la clave de identidad (la crea si no existe; espera como mucho 8 s), o al azar si no la hay
+function _newNexoId() {
+  var done = false;
+  return new Promise(function(resolve) {
+    var fin = function(id) { if (done) return; done = true; resolve(id && /^NX[0-9A-Z]{8}$/.test(id) ? id : _generateNexoId()); };
+    setTimeout(function() { fin(null); }, 8000);
+    initE2E().then(function() { var pk = e2eMyPublicKey(); return pk ? nexoIdFromPk(pk) : null; }).then(fin, function() { fin(null); });
+  });
 }
 
 // NEXO ID (07-12, pérdida de datos, mismo patrón que la identidad E2E): ANTES cualquier fallo al LEER su archivo (Keystore aún no listo,
@@ -181,7 +213,7 @@ async function _nxAttempt() {
   // Ni el archivo ni la copia sirven: primera instalación o (los dos dañados, ya guardados aparte) un NEXO ID nuevo
   if (main.st === 'bad') await _nxKeepBad(BLE_NEXO_ID_VAULT_FILE, main.content);
   if (bak.st === 'bad') await _nxKeepBad(BLE_NEXO_ID_BAK, bak.content);
-  var id = _generateNexoId();
+  var id = await _newNexoId();
   if (main.st === 'bad' || bak.st === 'bad') { // aviso al usuario y al diagnóstico (ble_startup, al tener el NEXO ID); queda hasta darlo
     console.warn('[BLEInterface] NEXO ID guardado y su copia DAÑADOS (guardados aparte): se crea otro, ' + id); // i18n-ok: registro
     try { localStorage.setItem(NXID_NOTICE_KEY, JSON.stringify({ at: Date.now(), nx: id, why: 'archivo ' + main.st + ', copia ' + bak.st })); } catch (e) {}
@@ -221,7 +253,7 @@ export function _loadNexoIdFromVault() {
 export function _getOrCreateNexoId() {
   if (_nxP) return _nxP;
   var plugin = _nxPlugin();
-  if (!plugin || typeof plugin.loadFromFile !== 'function' || typeof plugin.saveToFile !== 'function') { _nxP = Promise.resolve(_generateNexoId()); return _nxP; }
+  if (!plugin || typeof plugin.loadFromFile !== 'function' || typeof plugin.saveToFile !== 'function') { _nxP = _newNexoId(); return _nxP; }
   _nxP = new Promise(function(resolve) {
     var go = function() {
       _nxAttempt().then(function(id) {
@@ -398,8 +430,10 @@ export function _formatTime(ts) {
 }
 
 export function _generateUUID() {
+  // Seguridad 07-12: con crypto.getRandomValues (antes Math.random)
+  var b = _rndBytes(16), i = 0;
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function(c) {
-    var r = Math.random() * 16 | 0;
+    var r = b[i++] & 15;
     var v = c === 'x' ? r : (r & 0x3 | 0x8);
     return v.toString(16);
   });
@@ -684,7 +718,7 @@ export function _isControlPacket(content) {
         obj.type === 'lq' || obj.type === 'la' || obj.type === 'ln' || obj.type === 'lx' ||
         /^y[qankx]$/.test(obj.type || '') ||   // B.2.10 (07-12): caminos nuevos (caminos_nuevos.js)
         obj.type === 'gq' || obj.type === 'ga' || obj.type === 'gn' || obj.type === 'gf' || obj.type === 'gr' || obj.type === 'vf' ||
-        obj.type === 'fp' || obj.type === 'fo' || obj.type === 'fq' || obj.type === 'fd' || obj.type === 'fa' || obj.type === 'fn' || obj.type === 'ig' || obj.type === 'oc' || obj.type === 'or' ||
+        obj.type === 'fp' || obj.type === 'fo' || obj.type === 'fq' || obj.type === 'fd' || obj.type === 'fa' || obj.type === 'fn' || obj.type === 'fe' || obj.type === 'fr' || obj.type === 'fk' || obj.type === 'ig' || obj.type === 'oc' || obj.type === 'or' ||
         obj.type === 'chat_meta' || obj.type === 'chat_chunk' || obj.type === 'block_ack' ||
         obj.type === 'file_meta' || obj.type === 'file_chunk' || obj.type === 'file_resume') return true;
     if (obj.t === 'c' || obj.t === 'f' || obj.t === 'n' || obj.t === 'a' || obj.t === 'ba' || obj.t === 'ss' || obj.t === 'sr' || obj.t === 'sd') return true;

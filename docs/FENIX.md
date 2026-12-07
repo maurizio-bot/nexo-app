@@ -195,6 +195,32 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   internet, aviso, «No fue él» y uno falso); `tests/sim/fenixpin.js` (07-12: archivos que no se leen, PIN de 8 cifras con Argon2id,
   esperas, copia de PBKDF2 y guardián con la app de antes).
 
+## Seguridad 07-12 (APROBADO por el dueño): PIN con el guardián, candado de Google y borrar lo viejo al rotar
+- **A. PIN con el guardián (OPRF, `src/fenix/fenix_oprf.js`, Kotlin `FenixOprf.kt`).** Con 1 guardián, K_pin = HKDF(a2 ‖ x(k·P)), a2 =
+  Argon2id del PIN, P = hash_to_curve(etiqueta | dueño | a2) cegado con r; k = llave EC P-256 del guardián en su Keystore
+  (PURPOSE_AGREE_KEY, Android 12+; StrongBox si lo acepta, si no TEE), una por cuenta custodiada, que NO sale (ECDH: solo la x; la x
+  de r⁻¹·(k·B) es la misma con los dos puntos posibles, así que no hay que elegir). El guardián CUENTA cada evaluación antes de
+  contestar (almacén cifrado en reposo `nexo_fenix_oprf.json`): 15 min, 30, 1 h… y bloqueo a los 10 hasta que el dueño esté con él en
+  persona (pingeo firmado por Bluetooth directo); la prueba de éxito HMAC(vk, reto) (vk = HKDF(K,'vk'), lo da el dueño) pone a cero.
+  Solo evalúa para una petición confirmada en pantalla, de esa cuenta y por Bluetooth directo. P sale de a2 (no del PIN) para que la
+  **migración** sea sola: cuando el dueño está con su guardián (kx `fo:2`) se da de alta y se rehacen los pedazos sin pedir el PIN;
+  mientras, las copias viejas siguen valiendo. **Corte** `FX_PIN_CORTE` = 01-03-2027: desde entonces, sin OPRF, ni PBKDF2 ni PIN de
+  menos de 8 cifras. Paquetes `fe` (evaluar; el del dueño firmado con B dentro de lo firmado), `fr`, `fk`.
+  **Límites (honestos):** un guardián con root o la app instrumentada puede pedir evaluaciones a su Keystore sin contar: cada PIN le
+  cuesta una operación del chip (ms en TEE, ~0,1 s en StrongBox) además de Argon2id: con 8 cifras, días en TEE; frena, no impide. Sin
+  Android 12 en el guardián no hay OPRF (sigue Argon2id solo). Un dueño con PIN de PBKDF2 y guardián sin OPRF tendrá que cambiar el
+  PIN antes del corte (Ajustes ya lo pide).
+- **B. Candado de Google (`copia_cripto.js` v2, `copia_cuenta.js`, `cuenta_inicio.js`).** Con PIN de Fénix o guardianes, la cuenta en
+  Block Store (y el `wm` del archivo del teléfono) va con una llave M envuelta con HKDF(L ‖ a2) y con HKDF(L ‖ K_bt): «Ya tengo
+  cuenta» pide el PIN de Fénix o «Pedir a un contacto que confirme» (Fénix tras arrancar; basta la K_bt de UN guardián en persona). Sin
+  PIN ni guardianes, como antes y Ajustes → Copia de seguridad lo dice. Límite: quien tenga lo de Google (cuenta de Google + bloqueo de
+  pantalla) puede probar el PIN fuera de línea (Argon2id frena); un guardián + Google abre.
+- **C. Al rotar de época** todos los guardianes de la vieja reciben `fd` firmado con `n = 'hasta:<ep>'` (los que siguen, cuando ya
+  tienen la nueva; los demás, cuando la nueva está en t); el guardián conserva lo más nuevo y, si borra todo, también la llave del
+  Keystore de esa cuenta. Límite: un guardián malicioso puede no borrar.
+- Pruebas: `tests/sim/fenixoprf.js` (OPRF, contador, bloqueo, migración, contraprueba del ataque X1, rotación C),
+  `tests/sim/copiacandado.js` (candado de Google); simulador del Keystore `tests/sim/mock_oprf.js`.
+
 ## Archivos
 - `src/fenix/fenix.js` (en la APK): todo lo anterior. Estado del dueño en `nexo_fenix.json` y sus segmentos de
   mensajes en `nexo_fenix_msgs.json`; lo que se guarda de otros en `nexo_fenix_store.json` (`owners` y `segs`).

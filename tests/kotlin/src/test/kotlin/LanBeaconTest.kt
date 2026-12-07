@@ -74,4 +74,32 @@ class LanBeaconTest {
         assertTrue(waitFor { hubA.isUp("nxbbbbbbbb") && hubB.isUp("nxaaaaaaaa") })
         a.stop(); b.stop(); hubA.stop(); hubB.stop()
     }
+
+    // Seguridad 07-12 (hueco 3): con la llave v2 la marca sale de HMAC(llave, "nexo-lan3|"+época) y el nativo la cambia solo cada época
+    // (aunque la app duerma): un observador de la red ya no ve la misma marca todo el día. Misma fórmula que lan.js (ble_rid lanToken3).
+    @Test fun marcaRotativaConLlave() {
+        val key = "5a".repeat(32)
+        var now = 1_700_000_000_000L
+        fun ref(e: Long): String {
+            val m = javax.crypto.Mac.getInstance("HmacSHA256"); m.init(javax.crypto.spec.SecretKeySpec(ByteArray(32) { 0x5a }, "HmacSHA256"))
+            return m.doFinal("nexo-lan3|$e".toByteArray()).take(8).joinToString("") { "%02x".format(it) }
+        }
+        val rb = Rec()
+        val a = LanBeacon(Rec(), 47911, clock = { now }); val b = LanBeacon(rb, 47912)
+        a.start(tA, 5001, key, 900); b.start(tB, 5002)
+        val e0 = now / 1000 / 900
+        assertEquals(ref(e0), a.currentToken(), "la marca de la época, no la que dio la app")
+        a.probe(listOf(InetSocketAddress(lo, 47912)))
+        assertTrue(waitFor { rb.peers.isNotEmpty() })
+        assertEquals(ref(e0), rb.peers[0].first, "lo que se pregunta lleva la marca de ahora")
+        now += 900_000L
+        assertEquals(ref(e0 + 1), a.currentToken(), "pasada la época, otra marca sin que la app haga nada")
+        assertNotEquals(ref(e0), a.currentToken())
+        // la propia marca (difusión que vuelve) se sigue ignorando
+        a.handle("NXQ1|${a.currentToken()}|5001", lo, 47911)
+        a.stop(); b.stop()
+        // sin llave (contacto con build vieja): la marca que da la app, como antes
+        val c = LanBeacon(Rec(), 47913); c.start(tA, 5003)
+        assertEquals(tA, c.currentToken()); c.stop()
+    }
 }

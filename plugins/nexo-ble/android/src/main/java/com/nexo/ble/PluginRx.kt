@@ -210,19 +210,19 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
     }
 }
 // === FIN FIX vFIX-3 ===
+// Seguridad 07-12: el mapa NEXO ID→dirección Bluetooth (quién está cerca de quién: grafo social) va cifrado en reposo (AtRestStore; antes
+// en claro en la lista `skip`). Un archivo antiguo en claro se lee igual y la migración lo cifra. Si no se puede leer (Keystore aún no
+// listo) se empieza vacío: es una caché que se rehace sola al oír a cada uno. Se carga fuera del hilo principal (hilo de la migración)
+// y sin pisar lo que ya se haya apuntado mientras tanto.
 internal fun NexoBlePlugin.loadNexoMappings() {
     try {
-        val file = File(activity.filesDir, NXID_MAC_MAP_FILE)
-        if (!file.exists()) return
-        val content = FileInputStream(file).use { fis ->
-            InputStreamReader(fis, Charsets.UTF_8).use { it.readText() }
-        }
+        val content = atRest().read(NXID_MAC_MAP_FILE) ?: return
         val json = JSONObject(content)
         val mapObj = json.optJSONObject("map") ?: return
         mapObj.keys().forEach { key ->
             val value = mapObj.optString(key, "")
             if (value.isNotEmpty()) {
-                nxidToMacMap[key.lowercase()] = value.lowercase().replace(":", "").replace("-", "")
+                nxidToMacMap.putIfAbsent(key.lowercase(), value.lowercase().replace(":", "").replace("-", ""))
             }
         }
         remLog("INFO", "NXID_MAP", "Cargados ${nxidToMacMap.size} mapeos")
@@ -237,10 +237,7 @@ internal fun NexoBlePlugin.saveNexoMappings() {
         nxidToMacMap.forEach { (k, v) -> mapObj.put(k, v) }
         json.put("map", mapObj)
         json.put("savedAt", System.currentTimeMillis())
-        val file = File(activity.filesDir, NXID_MAC_MAP_FILE)
-        FileOutputStream(file).use { fos ->
-            OutputStreamWriter(fos, Charsets.UTF_8).use { it.write(json.toString()) }
-        }
+        atRest().write(NXID_MAC_MAP_FILE, json.toString())
     } catch (e: Exception) {
         remLog("WARN", "NXID_MAP", "Error guardando mapeos: ${e.message}")
     }

@@ -6,14 +6,17 @@
  *    las claves; si el archivo de antes ya no se puede reescribir (borrado, de otra instalación), el nativo crea otro y se sigue. Si no se
  *    puede escribir en ningún sitio, se avisa (evento nexo:copia:perdida). Al apagarla se deja de actualizar y se borra el archivo.
  *    Para recuperar, el selector de Android (ACTION_OPEN_DOCUMENT, un toque): tras reinstalar es lo que deja leer el archivo anterior.
- *  - Google Block Store: solo con servicios de Google; sin preguntar nada. Guarda L y, si cabe, la cuenta cifrada con L. Sin Google, el
- *    nativo contesta { disponible: false } y aquí no se hace nada más.
+ *  - Google Block Store: solo con servicios de Google. Guarda L y, si cabe, la cuenta cifrada con L. Sin Google, el nativo contesta
+ *    { disponible: false } y aquí no se hace nada más. Seguridad 07-12 (B): si la cuenta tiene PIN de Fénix o guardianes, lo de Google
+ *    va con CANDADO (copia_cripto.js, v2): para abrirla hace falta ese PIN o que un guardián confirme en persona; sin PIN ni guardianes,
+ *    como antes (se abre sin preguntar) y Ajustes lo dice (copiaEstado().googleAbierta).
  *  - Tras recuperar con una copia, el kx lleva «rs» (copiaResetMark, como Fénix): los contactos empiezan sesiones nuevas del protocolo 2.
  * Estado en nexo_copia.json (almacenamiento de la app, cifrado en reposo): { nx, on, L, uri, D, kdf, wp, hash, wlL, bsHash, perdido, restoredAt }.
  */
 import { _plugin, _nid, _load, _save, _sha } from './fenix_util.js';
 import { cuentaSerializar, cuentaEscribir, cuentaValida } from './cuenta_datos.js';
-import { llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS } from './copia_cripto.js';
+import { llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
+import { fxPinKey } from './fenix_regla.js';
 
 var FILE = 'nexo_copia.json', NOMBRE = 'Nexbeat-cuenta.nexbeat', RESET_MS = 7 * 86400000, TICK_MS = 60000;
 var _st = null, _busy = false, _timer = null, _deb = null, _bi = null, _sinGoogle = false; // _sinGoogle: solo en esta sesión de la app
@@ -28,7 +31,16 @@ export function copiaNativa() { var p = _pl(); return { abrir: !!(p && typeof p.
 /** Para el kx (ble_keys.js): fecha de la recuperación con una copia (7 días), como Fenix.resetMark() */
 export function copiaResetMark() { if (!_st) { _loadSt().catch(function() {}); return 0; } return (_st && _st.restoredAt && Date.now() - _st.restoredAt < RESET_MS) ? _st.restoredAt : 0; }
 /** Estado para la pantalla: { on (interruptor), hay, perdido, uri } */
-export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay: on && !!_st.uri, perdido: on && !!_st.perdido, uri: (on && _st.uri) || '' }; }
+export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay: on && !!_st.uri, perdido: on && !!_st.perdido, uri: (on && _st.uri) || '', googleAbierta: !!(_st && _st.bsAbierta) }; }
+
+// Seguridad 07-12 (B): con qué se cierra lo de Google: el PIN de Fénix (su a2, sal y perfil) y/o K_bt (la parte en persona de los
+// guardianes). null si la cuenta no tiene ni lo uno ni lo otro (entonces Google la abre sin preguntar, como antes)
+function _candado(bi) {
+  var fx = bi && bi.fenix, s = fx && fx.state, pz = fx && fx.pz, c = {};
+  if (pz && /^[0-9a-f]{64}$/.test(pz.kp || '') && /^[0-9a-f]{32}$/.test(pz.s || '') && pz.i > 0) c.pin = { s: pz.s, i: pz.i, a2: pz.kp };
+  if (s && /^[0-9a-f]{64}$/.test(s.kb || '') && Object.keys(s.nodes || {}).some(function(g) { return !s.nodes[g].lost; })) c.kb = s.kb;
+  return (c.pin || c.kb) ? c : null;
+}
 
 // ── Al arrancar la app ────────────────────────────────────────────────────────────────────────────────────────────────────
 export async function copiaInstalar(bi) {
@@ -51,29 +63,32 @@ export async function copiaSync() {
     var st = await _loadSt(), pl = _pl(), hecho = {};
     if (st.nx && st.nx !== acc.nexoId) { console.warn('[COPIA] La copia era de otra cuenta (' + st.nx + '): empiezo de cero'); _st = st = {}; }
     st.nx = acc.nexoId;
-    var h = await _sha(JSON.stringify(acc));
+    var cd = _candado(_bi), cdH = cd ? await _sha(JSON.stringify(cd)) : '';
+    if (cd && !st.M) st.M = llaveNueva();
+    var h = await _sha(JSON.stringify(acc)), hBS = await _sha(h + '|' + cdH);
     var fx = _bi.fenix, buscando = !!(fx && fx.recovery); // recuperando con Fénix: no pisar lo que haya en Google
     // Google Block Store
-    if (copiaNativa().bs && !buscando && !_sinGoogle && (h !== st.bsHash || !st.L)) {
+    if (copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || !st.L)) {
       var r = await pl.bsLeer().catch(function() { return null; });
       if (r && r.disponible) {
         if (!st.L) st.L = llaveNueva();
-        var e = await entradasBS(acc, st.L);
+        var e = await entradasBS(acc, st.L, cd, st.M);
         var viejas = Object.keys(r.entradas || {}).filter(function(k) { return /^nexbeat_/.test(k) && !(k in e.entradas); });
         var g = await pl.bsGuardar({ entradas: e.entradas, borrar: viejas }).catch(function(err) { return { ok: false, error: String(err && err.message || err) }; });
-        if (g && g.ok) { st.bsHash = h; hecho.google = e.grande ? 'llave' : 'cuenta'; console.log('[COPIA] Google Block Store al día (' + (e.grande ? 'solo la llave: la cuenta no cabe' : e.trozos + ' trozos') + (g.nube ? ', con copia en la nube cifrada de extremo a extremo' : ', solo en este teléfono') + ')'); }
+        if (g && g.ok) { st.bsHash = hBS; st.bsAbierta = !e.candado; hecho.google = e.grande ? 'llave' : 'cuenta'; console.log('[COPIA] Google Block Store al día (' + (e.grande ? 'solo la llave: la cuenta no cabe' : e.trozos + ' trozos') + (g.nube ? ', con copia en la nube cifrada de extremo a extremo' : ', solo en este teléfono') + ')'); }
         else console.warn('[COPIA] Block Store no guardó: ' + ((g && g.error) || '?'));
       } else if (r && r.disponible === false) { _sinGoogle = true; console.log('[COPIA] Sin servicios de Google: sin copia en Google (' + (r.error || 'no disponible') + ')'); }
     }
     // Copia del teléfono (solo con el interruptor encendido): Documentos/Nexbeat; si el archivo de antes ya no se puede reescribir, el
     // nativo crea otro y se sigue con ese
-    if (st.on && st.D && !st.perdido && copiaNativa().guardar && (!st.uri || h !== st.hash || (st.L || '') !== (st.wlL || ''))) {
-      var txt = await archivoCopia(acc, st, st.L);
+    var wk = cd ? 'M:' + st.M : (st.L || ''); // con candado, el archivo se abre con M (wm), no con L
+    if (st.on && st.D && !st.perdido && copiaNativa().guardar && (!st.uri || h !== st.hash || wk !== (st.wlL || ''))) {
+      var txt = await archivoCopia(acc, st, st.L, cd ? st.M : null);
       var w = await pl.copiaGuardar({ nombre: NOMBRE, uri: st.uri || '', contenido: txt }).catch(function(err) { return { ok: false, error: String(err && err.message || err) }; });
       if (w && w.ok && !st.on) { if (w.uri) pl.copiaBorrar({ uri: w.uri }).catch(function() {}); } // se apagó mientras se escribía
       else if (w && w.ok) {
         if (w.uri && w.uri !== st.uri) { if (st.uri) console.log('[COPIA] La copia de antes ya no se podía reescribir: sigo con una nueva en Documentos/Nexbeat'); st.uri = w.uri; }
-        st.hash = h; st.wlL = st.L || ''; hecho.telefono = true; console.log('[COPIA] Copia del teléfono al día (' + acc.contacts.length + ' contactos)');
+        st.hash = h; st.wlL = wk; hecho.telefono = true; console.log('[COPIA] Copia del teléfono al día (' + acc.contacts.length + ' contactos)');
       } else if (w && w.perdido) {
         st.perdido = true; console.warn('[COPIA] No se puede escribir la copia del teléfono: ' + (w.error || ''));
         try { window.dispatchEvent(new CustomEvent('nexo:copia:perdida', { detail: {} })); } catch (e2) {}
@@ -138,8 +153,22 @@ async function _trasRecuperar(acc, extra) {
   await _saveSt();
   return n;
 }
-/** Recupera con lo de Google (sin preguntar nada). Devuelve el número de contactos. */
-export function restaurarDesdeBS(info) { return _trasRecuperar(info.acc, { L: info.L }); }
+/** Recupera con lo de Google. Sin candado (v1), sin preguntar nada; con candado (v2) hace falta cred = { pin } o { kbs } (lanza
+ *  Error('candado') sin ella, Error('clave') si no abre). Devuelve el número de contactos. */
+export async function restaurarDesdeBS(info, cred) {
+  if (!info.candado) return _trasRecuperar(info.acc, { L: info.L });
+  var r = await bsAbrirConCandado(info, cred);
+  if (!r.acc || !cuentaValida(r.acc)) throw new Error('danada');
+  return _trasRecuperar(r.acc, { L: info.L, M: r.M });
+}
+/** Candado (v2): { acc|null, M } con el PIN de Fénix ({ pin }) o la K_bt de un guardián en persona ({ kbs }). Lanza Error('candado'|'clave') */
+export async function bsAbrirConCandado(info, cred) {
+  var c = {};
+  if (cred && cred.pin != null && info.candado.pin) { c.a2 = await fxPinKey(cred.pin, info.candado.pin.s, info.candado.pin.i); if (c.a2) c.a2 = Array.prototype.map.call(c.a2, function(x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  if (cred && Array.isArray(cred.kbs)) c.kbs = cred.kbs;
+  if (!c.a2 && !(c.kbs && c.kbs.length)) throw new Error(cred ? 'clave' : 'candado');
+  return bsAbrirCandado(info, c);
+}
 
 /** Selector de Android para elegir la copia: { cancelado } | { o, uri } | { error: 'formato' } */
 export async function elegirCopia() {
@@ -151,7 +180,7 @@ export async function elegirCopia() {
 }
 /** Abre la copia elegida (contraseña o L de Google) y escribe la cuenta. Lanza Error('clave') / Error('danada') sin escribir nada. */
 export async function restaurarDesdeArchivo(sel, cred, L) {
-  var r = await abrirArchivo(sel.o, cred);
+  var r = await abrirArchivo(sel.o, cred); // (cred.M: la llave del candado de Google, para un archivo con wm)
   if (!cuentaValida(r.acc)) throw new Error('danada');
   // la misma copia sigue siendo la del teléfono (interruptor encendido, misma contraseña) y se refresca sola desde ya; si ese archivo no
   // se puede reescribir, el refresco crea uno nuevo en Documentos/Nexbeat

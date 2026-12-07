@@ -3,6 +3,17 @@ import { DEFAULT_SENDER, _nid, CALL_WAKE_MIN_MS, WAKE_MIN_MS, XFER_WAKE_MIN_MS, 
 // Métodos de NetLink: DESPERTAR: el toque (FCM) a un teléfono dormido y mantenerlo despierto en una transferencia.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
 var SEAL_ASK_MS = 6 * 3600000, SEAL_LOOK_MS = [20000, 120000], WAKE_DEG_MS = 30 * 60000;
+// SEG-1 (07-12): boleto del toque por contacto (push-sender/cloudflare/worker.js). Periodo de 30 días; el boleto caduca 4–5 periodos
+// después (120–150 días; el enviador no acepta más de 160): uno nuevo viaja en cada saludo y mensaje nuevo, así que un contacto activo
+// nunca se queda con uno caducado, y uno filtrado deja de valer solo.
+var TK_PERIOD_S = 30 * 86400, TK_AHEAD = 5, TK_RE = /^[A-Za-z0-9_-]{40,64}$/;
+function _b64u(bytes) { var b = ''; for (var i = 0; i < bytes.length; i++) b += String.fromCharCode(bytes[i]); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function _unb64u(s) { var raw = atob(String(s).replace(/-/g, '+').replace(/_/g, '/')); var b = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i); return b; }
+async function _hmac16(kB64u, msg) {
+  var key = await crypto.subtle.importKey('raw', _unb64u(kB64u), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return _b64u(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg))).subarray(0, 16));
+}
+async function _cid(me, nx) { var h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('nexo-wake-cid1|' + me + '|' + nx))); var o = ''; for (var i = 0; i < 8; i++) o += (h[i] < 16 ? '0' : '') + h[i].toString(16); return o; }
 export const netWake = {
 
   // 14A (decisión del dueño 23-11, auditoría T-P1): el «toque» sellado. Lo que se comparte con los contactos para despertar este
@@ -13,7 +24,14 @@ export const netWake = {
     var self = this;
     if (ft && typeof ft.deg === 'boolean') self._setFcmDeg(ft.deg);
     if (!ft || !ft.token) return;
-    if (ft.sealed) { if (self.fcmToken !== ft.sealed) { self.fcmToken = ft.sealed; console.log('[NET] Toque sellado: a los contactos va el sello, no el token'); } return; } // i18n-ok: registro
+    if (ft.sealed) {
+      if (self.fcmToken !== ft.sealed) { self.fcmToken = ft.sealed; self._wkTk = null; console.log('[NET] Toque sellado: a los contactos va el sello, no el token'); } // i18n-ok: registro
+      // SEG-1: con la llave de boletos, cada contacto recibe SU boleto (el sello general queda solo de respaldo para los que aún no lo tienen)
+      var sk = TK_RE.test(String(ft.sk || '')) ? ft.sk : '';
+      if (sk !== (self._wakeK || '')) { self._wakeK = sk; self._wkTk = null; if (sk) console.log('[NET] Toque por contacto: cada contacto recibe su boleto'); } // i18n-ok: registro
+      if (sk) self._wakeRevokeFlush();
+      return;
+    }
     self.fcmToken = ft.token;
     var url = self.senderUrl(), now = Date.now(), st = self.state || {};
     if (!url || now - (Number(st.sealAskAt) || 0) < SEAL_ASK_MS) return;
@@ -29,6 +47,71 @@ export const netWake = {
         Promise.resolve(pl.getFcmToken()).then(function(x) { if (x && x.token === ft.token && x.sealed) self._wakeSeal(x); }, function() {});
       }, ms);
     });
+  },
+
+  // SEG-1: MI boleto del toque para el contacto nx (síncrono: lo que hay calculado). Si aún no está calculado (o no hay llave de boletos:
+  // enviador viejo), el sello general como antes: nunca se deja de poder despertar. Lo calcula _wakeTicketWarm (los envíos lo esperan).
+  _myWakeFor(nx) {
+    nx = _nid(nx);
+    var c = this._wkTk && this._wkTk.get(nx), p = Math.floor(Date.now() / 1000 / TK_PERIOD_S), ep = this._wakeEp(nx);
+    if (c && c.p === p && c.ep === ep) return c.t;
+    if (this._wakeK) this._wakeTicketWarm(nx).catch(function() {});
+    return this.fcmToken;
+  },
+  // En cualquier sobre a nx: su boleto si aún no le di el de este periodo (los avisos de presencia ya no llevan el sello general)
+  _wakeFields(nx, body) {
+    try {
+      if (!this._wakeK || body.f) return;
+      var t = this._myWakeFor(nx), st = this.state, s = st.wkSent || (st.wkSent = {});
+      if (typeof t !== 'string' || t.indexOf('s2.') !== 0 || s[_nid(nx)] === t) return;
+      body.f = t; s[_nid(nx)] = t; this._saveState();
+    } catch (e) {}
+  },
+  _wakeEp(nx) { var e = this.state && this.state.wakeEp; return (e && Number(e[_nid(nx)])) || 0; },
+  async _wakeTicketWarm(nx) {
+    nx = _nid(nx);
+    var k = this._wakeK, sealed = this.fcmToken, me = this.me && this.me();
+    if (!k || !me || !nx || typeof sealed !== 'string' || sealed.indexOf('s1.') !== 0 || !(crypto && crypto.subtle)) return '';
+    var p = Math.floor(Date.now() / 1000 / TK_PERIOD_S), ep = this._wakeEp(nx);
+    var c = this._wkTk && this._wkTk.get(nx);
+    if (c && c.p === p && c.ep === ep) return c.t;
+    var cid = await _cid(_nid(me), nx), exp = (p + TK_AHEAD) * TK_PERIOD_S;
+    var t = 's2.' + sealed.slice(3) + '.' + cid + '.' + ep + '.' + exp + '.' + await _hmac16(k, 'nexo-wake-t2|' + cid + '|' + ep + '|' + exp);
+    if (this._wakeK !== k || this.fcmToken !== sealed) return '';
+    (this._wkTk || (this._wkTk = new Map())).set(nx, { p: p, ep: ep, t: t });
+    return t;
+  },
+  // SEG-1: al BORRAR un contacto su boleto deja de valer: época nueva para él (si vuelve, recibe uno nuevo) y se pide al enviador que
+  // retire los de antes. Sin red o sin llave aún, queda apuntado y se manda en cuanto se pueda (_wakeRevokeFlush).
+  wakeRevoke(nx) {
+    nx = _nid(nx); if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+    var st = this.state || (this.state = {}), e = st.wakeEp || (st.wakeEp = {});
+    e[nx] = (Number(e[nx]) || 0) + 1;
+    var q = st.wakeRvQ || (st.wakeRvQ = {}); q[nx] = e[nx];
+    if (this._wkTk) this._wkTk.delete(nx);
+    if (typeof this._saveState === 'function') this._saveState();
+    console.log('[NET] Contacto borrado: su boleto del toque se retira'); // i18n-ok: registro
+    this._wakeRevokeFlush();
+  },
+  _wakeRevokeFlush() {
+    var self = this, st = this.state || {}, q = st.wakeRvQ, k = this._wakeK, sealed = this.fcmToken, url = this.senderUrl(), me = this.me && this.me();
+    if (!q || !k || !url || !me || typeof sealed !== 'string' || sealed.indexOf('s1.') !== 0 || self._rvBusy) return;
+    var f = (typeof self.wakeFetch === 'function' && self.wakeFetch()) || (typeof fetch === 'function' ? fetch : null);
+    if (!f) return;
+    var nxs = Object.keys(q); if (!nxs.length) return;
+    self._rvBusy = true;
+    Promise.all(nxs.map(function(nx) {
+      var ep = q[nx];
+      return _cid(_nid(me), nx).then(function(cid) {
+        return _hmac16(k, 'nexo-wake-r2|' + cid + '|' + ep).then(function(m) {
+          return f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ revoke: sealed, cid: cid, ep: ep, m: m }) });
+        });
+      }).then(function(res) {
+        // 200 = retirado; 400/403 = el enviador no lo acepta (otro sello): no se reintenta para siempre. Opaco/red: se reintenta
+        var stc = res && res.status;
+        if ((stc >= 200 && stc < 300) || stc === 400 || stc === 403) { if (q[nx] === ep) delete q[nx]; }
+      }, function() {});
+    })).then(function() { self._rvBusy = false; if (typeof self._saveState === 'function') self._saveState(); }, function() { self._rvBusy = false; });
   },
 
   // FCM «despertador» (#87, Fase 2): URL del enviador (Cloud Function del dueño). Por defecto la estándar del proyecto;

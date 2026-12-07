@@ -2,7 +2,7 @@ import { _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SI
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
 import { e2eAvailable, e2eAckTag } from '../vault/e2e_crypto.js';
-import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e2eOuterAd } from '../vault/e2e_proto.js';
+import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e2eOuterAd, e1Retired } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js';
 import { ratchetCanEncrypt } from '../vault/e2e_ratchet.js';
 import { ackFiles } from './ble_ack_files.js';
@@ -350,13 +350,21 @@ export class BleAckSystem {
     if (base64Data === null) return Promise.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' }));
     if (e2eAvailable() && base64Data && !e2eAnyEncrypted(base64Data)) {
       // También el nombre y la miniatura del vídeo, que van en la cabecera
-      var m = meta || {};
+      var m = meta || {}, xm = null; // xm: seguridad 07-12, metadatos que van sellados (abajo)
       return self._preparingFor(fileId, self._ensurePeerKey(deviceId, m.dst, m.to).then(function(t) {
         // Decisión del dueño 23-11 (4A, auditoría T-T1): el COMENTARIO y «ver una vez» también van sellados (antes viajaban en claro en
         // la cabecera: un puente los leía, o quitaba «ver una vez» para que la foto se quedara)
         // 27-11 (dueño): la cita de un adjunto que responde a un mensaje (rp) también va sellada: lleva el resumen del mensaje citado
         var rpX = (m.rp && typeof m.rp.id === 'string') ? { id: m.rp.id.substring(0, 120), a: String(m.rp.a || '').substring(0, 40), s: String(m.rp.s || '').substring(0, 200), k: String(m.rp.k || '').substring(0, 20) } : null;
-        var xtra = (m.caption || m.once || rpX) ? JSON.stringify(Object.assign({ cp: (typeof m.caption === 'string' ? m.caption.substring(0, 1000) : ''), o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {})) : null;
+        // Seguridad 07-12 (hueco 4): por Jump (m.dst) a quien lo entiende, el tipo, las medidas, las páginas… también van sellados
+        // (el puente solo necesita a quién va y el tamaño); a una build anterior, en claro como antes
+        xm = null;
+        if (m.dst && self.ble && typeof self.ble._metaSealOk === 'function' && self.ble._metaSealOk(_nxOf(m.dst))) {
+          xm = {};
+          ['mime', 'width', 'height', 'format', 'pages', 'hdFor', 'preview', 'duration', 'mimeType'].forEach(function(k) { if (m[k] !== undefined && m[k] !== null && m[k] !== '') xm[k] = m[k]; });
+          if (!Object.keys(xm).length) xm = null;
+        }
+        var xtra = (m.caption || m.once || rpX || xm) ? JSON.stringify(Object.assign({ cp: (typeof m.caption === 'string' ? m.caption.substring(0, 1000) : ''), o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {}, xm ? { xm: xm } : {})) : null;
         return Promise.all([
           e2eSealB64(t, base64Data, self._outAd(t, fileId)),
           (m.thumb && !e2eAnyEncrypted(m.thumb)) ? e2eSealB64(t, m.thumb, self._outAd(t, fileId + '#t')) : m.thumb,
@@ -368,6 +376,7 @@ export class BleAckSystem {
         if (r[1]) em.thumb = r[1];
         if (r[2]) em.name = r[2];
         if (r[3]) em.xs = r[3]; // 4A: la cabecera lleva xs y no el comentario ni «ver una vez» en claro
+        if (r[3] && xm) Object.keys(xm).forEach(function(k) { delete em[k]; }); // seguridad 07-12: ni el tipo ni las medidas
         delete em.rp; // la cita solo viaja sellada (en xs)
         return self._withSealedFrom(em).then(function(em2) { return self._sendFileBest(deviceId, fileId, r[0], em2); });
       });
@@ -494,6 +503,7 @@ export class BleAckSystem {
     if (!c || !c.publicKey) return null; // 5A: con una clave pendiente, se cifra con la aceptada
     var nx = _normId(c.nexoId || c.deviceUUID);
     if (c.proto === 2) return ratchetCanEncrypt(nx, c.publicKey) ? { nx: nx, key: c.publicKey, proto: 2 } : null;
+    if (e1Retired()) return null; // SEG-4: protocolo 1 retirado: se pide su paquete del 2 (kx) y, sin él, queda ⏳
     return { nx: nx, key: c.publicKey, proto: 1 };
   }
   _outAd(t, id) { return e2eOuterAd(this.ble && this.ble.localNexoId, t.nx, id); }
@@ -733,7 +743,7 @@ export class BleAckSystem {
       if (!entry.quiet) this._dispatchStatus(msgId, inBox ? 'sent' : (entry.dst ? 'pending' : 'failed'));
     }
   }
-  processIncomingAck(content) {
+  processIncomingAck(content, deviceId) {
     var self = this;
     var ack;
     try { ack = JSON.parse(content); } catch (e) { return false; }
@@ -759,6 +769,8 @@ export class BleAckSystem {
       }).catch(function() {});
       return true;
     }
+    // SEG-4: protocolo 1 retirado: la confirmación sin firma de un contacto que sigue en el 1 ya no vale (lo suyo queda ⏳ hasta que actualice)
+    if (c && c.publicKey && e1Retired()) { console.warn('[BleAckSystem] Confirmación sin firma de ' + acker + ' (' + ackMsgId + '): protocolo 1 retirado, ignorada'); return true; } // i18n-ok: registro
     // Auditoría 23-11 (C-N1): una confirmación SIN remitente o de quien no es contacto se aplicaba sin firma: quien viera el id del
     // mensaje en el aire paraba los reintentos y el mensaje se perdía marcado ✓✓. Solo vale para un paquete de control en espera
     // (los que se mandan a quien aún no es contacto); para un mensaje, la confirmación tiene que ser de un contacto.
@@ -766,6 +778,9 @@ export class BleAckSystem {
       var pendRaw = this.pendingAcks.get(ackMsgId);
       if (!pendRaw || !pendRaw.raw) { console.warn('[BleAckSystem] Confirmación de ' + (acker || 'nadie') + ' (no es contacto) para ' + ackMsgId + ': ignorada'); return true; }
     }
+    // Seguridad 07-12: el salto de un puente (raw) solo lo libera una confirmación sin firma que llegue por el enlace al que se le dio
+    var pRaw = this.pendingAcks.get(ackMsgId);
+    if (pRaw && pRaw.raw && !this._sameLinkPeer(pRaw.deviceId, deviceId)) { console.warn('[BleAckSystem] Confirmación sin firma de ' + ackMsgId + ' por otro enlace: ignorada'); return true; }
     return this._applyAck(ack, ackMsgId);
   }
   // 3215: el NEXO ID propio; al arrancar se espera a que se cargue del almacén (unos ms) en vez de usar «» o «unknown»

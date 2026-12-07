@@ -310,7 +310,9 @@ internal fun NexoBlePlugin.getFcmTokenImpl(call: PluginCall) {
                 try { prefs?.edit()?.putString(NexoFcmService.PREF_TOKEN, tok)?.apply() } catch (e: Exception) {}
                 // 14A: el sello, solo si es de ESTE token (si el token cambió, la app pide otro)
                 val sealed = try { if (prefs?.getString(NexoFcmService.PREF_SEALED_FOR, "") == tok) prefs?.getString(NexoFcmService.PREF_SEALED, "") ?: "" else "" } catch (e: Exception) { "" }
-                call.resolve(JSObject().put("token", tok).put("sealed", if (NexoFcmService.sealOk(sealed)) sealed else "").put("deg", NexoFcmService.degradado(context)))
+                // SEG-1: con el sello, la llave de boletos (la app hace con ella un boleto por contacto)
+                val sk = try { if (sealed.isNotEmpty()) prefs?.getString(NexoFcmService.PREF_SEAL_K, "") ?: "" else "" } catch (e: Exception) { "" }
+                call.resolve(JSObject().put("token", tok).put("sealed", if (NexoFcmService.sealOk(sealed)) sealed else "").put("sk", if (NexoFcmService.sealKeyOk(sk)) sk else "").put("deg", NexoFcmService.degradado(context)))
             } else {
                 val saved = try { prefs?.getString(NexoFcmService.PREF_TOKEN, "") ?: "" } catch (e: Exception) { "" }
                 call.resolve(JSObject().put("token", saved).put("error", task.exception?.message ?: "sin token"))
@@ -349,7 +351,7 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
     // solicitud de contacto (NetBg.onReqEvent): todos mis contactos (NEXO ID → nombre: «ya es contacto» y el aviso de posible impostor),
     // a quién mandé yo una solicitud y desde cuándo la app ya no escucha su buzón
     val cfg = try { NetBgSaved.fromApp(call.data) } catch (e: NetBgSaved.BadConfig) { call.reject(e.message); return }
-    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags)
+    netBg().configure(cfg.me, cfg.relays, cfg.since, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags, cfg.ru)
     netBg().gwHelp = cfg.gwHelp // 3323
     netBg().setAckKeys(HashMap(ackKeys))   // #87: para confirmar la ENTREGA (✓✓) con la app cerrada
     // 3192 (#87, dueño 17-11 «Ok»): y se guarda CIFRADA en el teléfono (solo si cambió) para que la escucha arranque aunque Android haya
@@ -392,7 +394,7 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
                 val id = o.optString("id"); val nx = o.optString("nx").lowercase(); val p = o.optString("p")
                 if (!NetOutbox.valid(id, nx, p)) continue
                 val at = o.optLong("at", now).let { if (it in 1..now) it else now }
-                val item = NetOutbox.Item(id, nx, p, at, o.optString("wk"))
+                val item = NetOutbox.Item(id, nx, p, at, o.optString("wk"), o.optString("mf").let { if (it.startsWith("s2.") && it.length in 40..6200) it else "" }) // SEG-1
                 item.graceMs = o.optLong("h", 0L).coerceIn(0L, NetOutbox.TEXT_GRACE_MAX_MS) // fase 1b (testigo): la app lo está subiendo ahora
                 // 3281: un archivo pequeño: ev = sus trozos (eventos ya cifrados y firmados por la app; se suben antes que su aviso p);
                 // ck sin ev = «ya tienes sus trozos de antes» (si no se tienen, sale en miss y la app los vuelve a dar)

@@ -21,7 +21,8 @@ import org.json.JSONObject
  * proceso vive. Y por un enlace sin identificar se pregunta sin `fr`.
  *
  * PURA (sin Android): LinkLpTest con los vectores tests/vectores/link_lp.json, los mismos que corre el gemelo del simulador
- * (tests/sim/link_lp.js). `sign(nx, campos)` = la firma con la clave de pareja de ese contacto, o null si no hay clave.
+ * (tests/sim/link_lp.js). `sign(nx, campos)` = la firma con la clave de pareja de ese contacto, o null si no hay clave; si la hay y
+ * la firma falla, LANZA (seguridad 07-12): al comprobar, eso cuenta como firma mala, nunca como «sin clave».
  */
 object LinkLp {
     const val MAX_LEN = 240
@@ -63,14 +64,15 @@ object LinkLp {
         val my = me.trim().lowercase(); val peer = to.trim().lowercase()
         if (!NX.matches(my) || !NX.matches(peer)) return "{\"v\":1,\"type\":\"lp\",\"id\":\"$id\"}"
         val aw = if (awake) 1 else 0
-        val t = sign(peer, "lp|$id|$my|$peer|$aw") ?: return "{\"v\":1,\"type\":\"lp\",\"id\":\"$id\",\"fr\":\"$my\"}"
+        val t = (try { sign(peer, "lp|$id|$my|$peer|$aw") } catch (e: Throwable) { null }) ?: return "{\"v\":1,\"type\":\"lp\",\"id\":\"$id\",\"fr\":\"$my\"}"
         return "{\"v\":1,\"type\":\"lp\",\"id\":\"$id\",\"fr\":\"$my\",\"aw\":$aw,\"t\":\"$t\"}"
     }
 
     /** Lo que prueba una pregunta que me llega. */
     fun proofOf(p: Packet, me: String, sign: (String, String) -> String?): Proof {
         if (p.ack || p.fr.isEmpty()) return Proof.ANONIMO
-        val want = sign(p.fr, "lp|${p.id}|${p.fr}|${me.trim().lowercase()}|${p.aw}") ?: return Proof.SIN_CLAVE
+        // Seguridad 07-12: null = sin clave; un ERROR al firmar (clave rota) no es «sin clave»: no prueba nada → MALO
+        val want = (try { sign(p.fr, "lp|${p.id}|${p.fr}|${me.trim().lowercase()}|${p.aw}") } catch (e: Throwable) { return Proof.MALO }) ?: return Proof.SIN_CLAVE
         return if (p.aw >= 0 && p.t.isNotEmpty() && same(want, p.t)) Proof.FIRMADO else Proof.MALO
     }
 
@@ -85,7 +87,7 @@ object LinkLp {
         val named = NX.matches(my) && (proof == Proof.FIRMADO || (proof == Proof.SIN_CLAVE && !keysLoaded))
         if (!named) return "{\"v\":1,\"type\":\"lpa\",\"id\":\"${p.id}\"}"
         val aw = if (awake) 1 else 0
-        val t = if (proof == Proof.FIRMADO) sign(p.fr, "lpa|${p.id}|$my|${p.fr}|$aw") else null
+        val t = if (proof == Proof.FIRMADO) (try { sign(p.fr, "lpa|${p.id}|$my|${p.fr}|$aw") } catch (e: Throwable) { null }) else null
         return "{\"v\":1,\"type\":\"lpa\",\"id\":\"${p.id}\",\"fr\":\"$my\",\"aw\":$aw" + (if (t != null) ",\"t\":\"$t\"" else "") + "}"
     }
 
@@ -101,7 +103,8 @@ object LinkLp {
         // no pudo ir firmada (el otro solo firma a quien le firma): se juzga como entonces, sin clave. Antes salía «no probó ser él» →
         // enlace sin dueño → el otro llamaba sin fin por otra dirección y se le cortaba por «repetido». Ya con clave se pregunta firmado.
         if (!askedSigned) return if (p.fr.isEmpty() || p.fr == peer) Check.SIN_CLAVE else Check.MALA
-        val want = sign(peer, "lpa|${p.id}|$peer|${me.trim().lowercase()}|${p.aw}")
+        // Seguridad 07-12: un ERROR al firmar (clave rota) no es «sin clave»: la respuesta no se pudo comprobar → MALA
+        val want = (try { sign(peer, "lpa|${p.id}|$peer|${me.trim().lowercase()}|${p.aw}") } catch (e: Throwable) { return Check.MALA })
             ?: return if (p.fr.isEmpty() || p.fr == peer) Check.SIN_CLAVE else Check.MALA
         return if (p.fr == peer && p.aw >= 0 && p.t.isNotEmpty() && same(want, p.t)) Check.OK else Check.MALA
     }

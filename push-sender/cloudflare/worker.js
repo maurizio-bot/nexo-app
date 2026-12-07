@@ -48,16 +48,102 @@ export async function unsealToken(env, sealed) {
   } catch (e) { return null; }
 }
 
-// Antiabuso v1 (igual que la versión Firebase): tope por token, best-effort en memoria del isolate.
+// SEG-1 (sesión de seguridad 07-12): el sello s1 vale para TODOS los contactos, no caduca y no se puede retirar a uno solo. Ahora,
+// además del sello, el enviador le da al teléfono (por el mismo FCM, solo a él) su LLAVE DE BOLETOS k = HMAC(WAKE_KEY, token). Con ella
+// el teléfono hace un BOLETO por contacto y por periodo, sin volver a preguntar aquí:
+//   s2.<sello>.<cid>.<ep>.<exp>.<mac>    mac = HMAC(k, 'nexo-wake-t2|cid|ep|exp') (16 bytes, base64url)
+//   cid = id opaco de la pareja (16 hex, no dice quién es), ep = época de ese contacto, exp = caducidad (segundos unix).
+// El boleto viaja DENTRO del sobre cifrado de la pareja, como el sello. Aquí se abre el sello (el token real), se recalcula k y se
+// comprueba la firma y la caducidad (como mucho TICKET_MAX_S por delante: nada de boletos eternos). Al BORRAR un contacto, su teléfono
+// manda { revoke: <sello>, cid, ep, m } (m = HMAC(k, 'nexo-wake-r2|cid|ep')): desde ahí los boletos de ese cid con época < ep no valen.
+// La lista de retirados y el tope antiabuso viven en un Durable Object (WakeGuard, uno por token), compartido por todas las copias del
+// servicio; si el binding WAKE_GUARD no existe aún, se cae al tope en memoria (como antes) y la retirada solo dura lo que la copia viva.
+// Transición: el s1 y el token crudo se siguen aceptando; ONLY_TICKETS = "1" rechaza todo lo que no sea boleto (ver wrangler.toml).
+const TICKET_PREFIX = 's2.', TICKET_MAX_S = 160 * 86400;
+const enc = (s) => new TextEncoder().encode(s);
+async function hmacRaw(keyBytes, msg) {
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', key, enc(msg)));
+}
+/** La llave de boletos del teléfono dueño de `token` (base64url, 32 bytes). Solo se le manda a él por FCM. */
+export async function phoneKey(env, token) {
+  const k = env && env.WAKE_KEY; if (!k) return null;
+  return b64urlFromBytes(await hmacRaw(bytesFromB64(k), 'nexo-wake-k1|' + token));
+}
+async function macOf(kB64, msg) { return b64urlFromBytes((await hmacRaw(bytesFromB64(kB64), msg)).subarray(0, 16)); }
+function sameStr(a, b) { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+const CID_RE = /^[0-9a-f]{16}$/;
+const epOk = (n) => Number.isInteger(n) && n >= 0 && n <= 1e9;
+/** Boleto por contacto (lo hace la app; aquí, para las pruebas). */
+export async function makeTicket(sealed, kB64, cid, ep, exp) {
+  return TICKET_PREFIX + String(sealed).slice(SEAL_PREFIX.length) + '.' + cid + '.' + ep + '.' + exp + '.' + await macOf(kB64, 'nexo-wake-t2|' + cid + '|' + ep + '|' + exp);
+}
+/** Abre un boleto: { tok, cid, ep } si es auténtico y vigente; si no, null. */
+export async function openTicket(env, t, nowS) {
+  if (typeof t !== 'string' || !t.startsWith(TICKET_PREFIX) || t.length > 6200) return null;
+  const parts = t.slice(TICKET_PREFIX.length).split('.');
+  if (parts.length !== 5) return null;
+  const [sb, cid, epS, expS, mac] = parts;
+  const ep = Number(epS), exp = Number(expS);
+  if (!CID_RE.test(cid) || !/^\d{1,10}$/.test(epS) || !/^\d{1,12}$/.test(expS) || !epOk(ep)) return null;
+  nowS = nowS || Math.floor(Date.now() / 1000);
+  if (exp <= nowS || exp - nowS > TICKET_MAX_S) return null;
+  const tok = await unsealToken(env, SEAL_PREFIX + sb); if (!tok) return null;
+  const k = await phoneKey(env, tok); if (!k) return null;
+  if (!sameStr(mac, await macOf(k, 'nexo-wake-t2|' + cid + '|' + ep + '|' + exp))) return null;
+  return { tok, cid, ep };
+}
+export async function revokeMac(kB64, cid, ep) { return macOf(kB64, 'nexo-wake-r2|' + cid + '|' + ep); }
+
+// Antiabuso: tope por token (8 toques cada 5 min; los sellos aparte). Con WAKE_GUARD (Durable Object) es compartido por todas las copias
+// del servicio y sobrevive a un arranque en frío; sin él, best-effort en memoria del isolate (lo de antes).
 const WINDOW_MS = 5 * 60 * 1000, MAX_PER_WINDOW = 8, MAX_TRACKED = 5000;
-const hits = new Map();
-function rateLimited(token) {
+const hits = new Map(), memRevoked = new Map();
+function rateLimitedMem(key) {
   const now = Date.now();
-  const arr = (hits.get(token) || []).filter((t) => now - t < WINDOW_MS);
-  if (arr.length >= MAX_PER_WINDOW) { hits.set(token, arr); return true; }
-  arr.push(now); hits.set(token, arr);
+  const arr = (hits.get(key) || []).filter((t) => now - t < WINDOW_MS);
+  if (arr.length >= MAX_PER_WINDOW) { hits.set(key, arr); return true; }
+  arr.push(now); hits.set(key, arr);
   if (hits.size > MAX_TRACKED) { for (const k of hits.keys()) { if (hits.size <= MAX_TRACKED) break; hits.delete(k); } }
   return false;
+}
+async function tokHash(tok) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc('nexo-wake-g1|' + tok))); return b64urlFromBytes(h.subarray(0, 18)); }
+/** Lógica del guardián (la misma con Durable Object o en memoria). store: get/put asíncronos. */
+export async function guardOp(store, op, now) {
+  now = now || Date.now();
+  if (op.op === 'revoke') {
+    const cur = (await store.get('rv:' + op.cid)) || null;
+    if (!cur || op.ep > cur.ep) await store.put('rv:' + op.cid, { ep: op.ep, until: now + TICKET_MAX_S * 1000 });
+    return { ok: true };
+  }
+  if (op.cid) {
+    const rv = await store.get('rv:' + op.cid);
+    if (rv && rv.until > now && op.ep < rv.ep) return { ok: false, why: 'retirado' };
+  }
+  const key = 'h:' + (op.kind === 'seal' ? 'seal' : 'wake');
+  const arr = ((await store.get(key)) || []).filter((t) => now - t < WINDOW_MS);
+  if (arr.length >= MAX_PER_WINDOW) return { ok: false, why: 'tope' };
+  arr.push(now); await store.put(key, arr);
+  return { ok: true };
+}
+async function guard(env, tok, op) {
+  if (env && env.WAKE_GUARD) {
+    const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(await tokHash(tok)));
+    const r = await stub.fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) });
+    return r.json();
+  }
+  if (op.op === 'revoke') { const k = tok + '|' + op.cid; if (!(memRevoked.get(k) >= op.ep)) memRevoked.set(k, op.ep); return { ok: true }; }
+  if (op.cid && op.ep < (memRevoked.get(tok + '|' + op.cid) || 0)) return { ok: false, why: 'retirado' };
+  return rateLimitedMem((op.kind === 'seal' ? 'seal:' : '') + tok) ? { ok: false, why: 'tope' } : { ok: true };
+}
+// El Durable Object: uno por token (por su huella), con su almacenamiento propio. Declarado en wrangler.toml (se crea al publicar).
+export class WakeGuard {
+  constructor(state) { this.state = state; }
+  async fetch(request) {
+    let op = {}; try { op = await request.json(); } catch (e) {}
+    const st = this.state.storage;
+    return Response.json(await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
+  }
 }
 
 function b64urlFromBytes(bytes) {
@@ -117,7 +203,7 @@ async function fcmSend(env, message) {
   const gone = r.status === 404 || /UNREGISTERED|registration-token-not-registered|NOT_FOUND|invalid-argument/i.test(errTxt);
   return reply({ error: 'fcm', status: r.status, gone: gone }, { status: gone ? 404 : 502 });
 }
-const validToken = (t) => typeof t === 'string' && t.length >= 20 && t.length <= 4096 && !t.startsWith(SEAL_PREFIX);
+const validToken = (t) => typeof t === 'string' && t.length >= 20 && t.length <= 4096 && !t.startsWith(SEAL_PREFIX) && !t.startsWith(TICKET_PREFIX);
 
 export default {
   async fetch(request, env) {
@@ -126,17 +212,34 @@ export default {
     let body = {};
     try { body = (await request.json()) || {}; } catch (e) {}
     try {
-      // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta)
+      // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta). SEG-1: con su llave de boletos (k).
       if (body.seal !== undefined) {
         const tok = String(body.seal || '').trim();
         if (!validToken(tok)) return reply({ error: 'falta "seal" (token FCM)' }, { status: 400 });
-        if (rateLimited('seal:' + tok)) return reply({ error: 'demasiadas peticiones de sello; espera' }, { status: 429 });
+        if (!(await guard(env, tok, { kind: 'seal' })).ok) return reply({ error: 'demasiadas peticiones de sello; espera' }, { status: 429 });
         const s = await sealToken(env, tok);
         if (!s) return reply({ error: 'sello no disponible' }, { status: 503 });
-        return await fcmSend(env, { token: tok, data: { t: 'seal', s }, android: { priority: 'normal', ttl: '86400s', collapse_key: 'nexo_seal' } });
+        const k = await phoneKey(env, tok);
+        return await fcmSend(env, { token: tok, data: { t: 'seal', s, k }, android: { priority: 'normal', ttl: '86400s', collapse_key: 'nexo_seal' } });
       }
-      let to = String(body.to || '').trim();
-      if (to.startsWith(SEAL_PREFIX)) {
+      // SEG-1: retirar los boletos de un contacto borrado (lo pide el dueño del teléfono: solo él tiene k)
+      if (body.revoke !== undefined) {
+        const tok = await unsealToken(env, String(body.revoke || ''));
+        const cid = String(body.cid || ''), ep = Number(body.ep);
+        if (!tok || !validToken(tok) || !CID_RE.test(cid) || !epOk(ep) || ep < 1) return reply({ error: 'retiro no válido' }, { status: 400 });
+        const k = await phoneKey(env, tok);
+        if (!k || !sameStr(String(body.m || ''), await revokeMac(k, cid, ep))) return reply({ error: 'retiro no válido' }, { status: 403 });
+        await guard(env, tok, { op: 'revoke', cid, ep });
+        return reply({ ok: true });
+      }
+      let to = String(body.to || '').trim(), tk = null;
+      if (to.startsWith(TICKET_PREFIX)) {
+        tk = await openTicket(env, to);
+        if (!tk || !validToken(tk.tok)) return reply({ error: 'boleto no válido' }, { status: 403 });
+        to = tk.tok;
+      } else if (env && env.ONLY_TICKETS === '1') {
+        return reply({ error: 'toque sin boleto' }, { status: 403 });
+      } else if (to.startsWith(SEAL_PREFIX)) {
         const opened = await unsealToken(env, to);
         if (!opened || !validToken(opened)) return reply({ error: 'sello no válido' }, { status: 403 });
         to = opened;
@@ -144,7 +247,9 @@ export default {
         return reply({ error: 'toque sin sello' }, { status: 403 });
       }
       if (!validToken(to)) return reply({ error: 'falta "to" (token FCM)' }, { status: 400 });
-      if (rateLimited(to)) return reply({ error: 'demasiados toques para ese token; espera' }, { status: 429 });
+      const g = await guard(env, to, tk ? { kind: 'wake', cid: tk.cid, ep: tk.ep } : { kind: 'wake' });
+      if (!g.ok && g.why === 'retirado') return reply({ error: 'boleto retirado' }, { status: 403 });
+      if (!g.ok) return reply({ error: 'demasiados toques para ese token; espera' }, { status: 429 });
       // Solo datos { t: 'wake' }, alta prioridad. 3246 (dueño 18-11, diagnósticos de Katy y Yael: el teléfono estuvo apagado o
       // sin red más de 60 s y el toque caducó; al volver nadie lo despertó hasta abrir la app a mano): ahora el toque espera
       // hasta 24 h en Google y, con collapse_key, solo queda UNO guardado por teléfono (no una ráfaga al reconectar).

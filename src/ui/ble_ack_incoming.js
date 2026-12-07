@@ -1,5 +1,5 @@
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
-import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq } from './ble_ack_shared.js';
+import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
 // Métodos de BleAckSystem: RECEPCIÓN: trozos que llegan, armado, NACK y ack de bloque, sincronía de sesión.
@@ -21,11 +21,11 @@ export const ackIncoming = {
       var content = dataObj.content;
       var msg = JSON.parse(content);
       var type = msg.t || msg.type;
-      if (type === 'ba' || type === 'block_ack') { this._handleBlockAck(msg); return true; }
-      if (type === 'ack' || type === 'read_receipt') { this.processIncomingAck(content); return true; }
-      if (type === 'acks') { this.processAckBatch(msg); return true; } // esperas eternas, punto 4: varios acuses en un paquete
-      if (type === 'n') { this._handleNack(msg); return true; }
-      if (type === 'a') { this._handleLegacyChunkAck(msg); return true; }
+      if (type === 'ba' || type === 'block_ack') { this._handleBlockAck(msg, deviceId); return true; }
+      if (type === 'ack' || type === 'read_receipt') { this.processIncomingAck(content, deviceId); return true; }
+      if (type === 'acks') { this.processAckBatch(msg, deviceId); return true; } // esperas eternas, punto 4: varios acuses en un paquete
+      if (type === 'n') { this._handleNack(msg, deviceId); return true; }
+      if (type === 'a') { this._handleLegacyChunkAck(msg, deviceId); return true; }
       if (type === 'ss') { this._handleSessionSync(deviceId, msg); return true; }
       if (type === 'sr') { this._handleSessionSyncResponse(deviceId, msg); return true; }
       if (type === 'sd') { this._handleSyncDiff(deviceId, msg); return true; } // S1: sincronía por tramos (ble_sync.js)
@@ -70,6 +70,10 @@ export const ackIncoming = {
     }
     if (!self.incomingBuffers.has(msgId) && self.completedMessages.get(msgId) && typeof self.syncBypassDedup === 'function') self.syncBypassDedup(msgId); // S1
     var completed = self.completedMessages.get(msgId);
+    // Seguridad 07-12: un flujo de paso (Jump) ya completo solo se da por repetido si vuelve por el mismo enlace; otro teléfono con el
+    // mismo msgId (en claro) se recibe entero y el puente compara su huella (ble_relay_seen.js): antes un falso adelantado hacía que al
+    // real se le diera la custodia sin guardarlo
+    if (completed && completed.relayDev && !self._sameLinkPeer(completed.relayDev, deviceId)) completed = null;
     if (completed) {
       // Ronda 2767: mientras se descifra no se confirma (si no se puede descifrar, el emisor no lo da por entregado)
       if (!completed.pending) self._sendFinalAck(deviceId, msgId, total);
@@ -386,7 +390,7 @@ export const ackIncoming = {
     // Ronda 2767 (revisión): la confirmación final sale cuando ya se ha podido descifrar. Antes salía al juntar los
     // trozos: si no se podía descifrar, se perdía y el emisor lo daba por entregado. Mientras se descifra, los trozos
     // repetidos no se confirman; si no se puede, se olvida y el emisor lo reintenta (o lo marca como no enviado)
-    var entry = { total: buf.total, expireAt: Date.now() + COMPLETED_TTL_MS, pending: true };
+    var entry = { total: buf.total, expireAt: Date.now() + COMPLETED_TTL_MS, pending: true, relayDev: (buf.meta && buf.meta.dst) ? deviceId : null };
     self.completedMessages.set(msgId, entry);
     var finalAck = function(ok) {
       if (self.completedMessages.get(msgId) !== entry) return;
@@ -469,29 +473,47 @@ export const ackIncoming = {
       this.ble._sendMessageNative(deviceId, payload, null).catch(function(){});
     }
   },
-  _handleNack(msg) {
+  // Seguridad (07-12): ¿esta confirmación ('ba') o petición de trozos ('n') llegó por el enlace del envío? El msgId viaja en claro: antes
+  // cualquier vecino que lo viera podía mandar un 'ba' final (f:1) y el envío se daba por entregado sin que el otro tuviera nada, o un
+  // 'n' para hacer reenviar la ventana. Vale el mismo enlace o OTRO enlace del MISMO teléfono (al pasar un archivo del Bluetooth al Wi-Fi
+  // —upgrade.js— la confirmación final del intento por Bluetooth sigue valiendo, 3080). Sin enlace conocido, no vale.
+  _ackFromStreamLink(stream, deviceId) { return !!stream && this._sameLinkPeer(stream.deviceId, deviceId); },
+  // El mismo enlace u otro enlace del mismo teléfono (false si falta alguno)
+  _sameLinkPeer(dev1, deviceId) {
+    if (!dev1 || !deviceId) return false;
+    if (_normMac(deviceId) === _normMac(dev1)) return true;
+    var self = this;
+    // enlaces con el NEXO ID en el nombre (lan:, net:, wd:, p2p:…) o una dirección Bluetooth que ya sabemos de quién es
+    var peer = function(d) { var v = String(d || '').toLowerCase().match(/^[a-z0-9]{2,4}:?(nx[0-9a-z]{8})$/); return v ? v[1] : _normId(self._resolveNexoId(d)); };
+    var a = peer(deviceId), b = peer(dev1);
+    return /^nx[0-9a-z]{8}$/.test(a) && a === b;
+  },
+  _handleNack(msg, deviceId) {
     var msgId = msg.m;
+    // Seguridad (bomba de rangos, 07-12): primero el envío y su enlace; los rangos se expanden SOLO hasta sus trozos (antes se expandían
+    // antes de buscarlo y sin tope: un 'n' con r:'0-2000000000' de cualquiera congelaba la app)
+    var stream = this.outgoingStreams.get(msgId);
+    if (!stream) return;
+    if (!this._ackFromStreamLink(stream, deviceId)) { console.warn('[BleAckSystem] NACK de ' + msgId + ' por otro enlace: ignorado'); return; }
+    var total = stream.total || 0;
     var indices = [];
     if (msg.r) {
-      indices = _decompressRanges(msg.r);
-    } else {
-      indices = msg.k || [];
+      indices = _decompressRanges(msg.r, total);
+    } else if (Array.isArray(msg.k)) {
+      for (var q = 0; q < msg.k.length && indices.length < total; q++) { var kq = msg.k[q]; if (Number.isInteger(kq) && kq >= 0 && kq < total) indices.push(kq); }
     }
-    var stream = this.outgoingStreams.get(msgId);
-    if (stream && msg.bf) this.markBin(stream.deviceId);
+    if (msg.bf) this.markBin(stream.deviceId);
     // M1b: el otro no tiene lo de antes de corrido: el mismo envío, de cero y por el mismo camino
-    if (stream && msg.z === 1 && stream._roff) { console.log('[ChatStream] ' + msgId + ': el otro no tiene lo de antes: empieza de cero'); this._restartStream(stream, msgId, stream.deviceId, true); return; }
-    if (stream) stream.handleNack(indices);
+    if (msg.z === 1 && stream._roff) { console.log('[ChatStream] ' + msgId + ': el otro no tiene lo de antes: empieza de cero'); this._restartStream(stream, msgId, stream.deviceId, true); return; }
+    stream.handleNack(indices);
   },
-  _handleBlockAck(msg) {
+  _handleBlockAck(msg, deviceId) {
     var msgId = msg.m || msg.msgId;
     var total = msg.n || 0;
     var isFinal = msg.f === 1;
     var stream = this.outgoingStreams.get(msgId);
     if (!stream) return;
-    // 3080 (upgrade.js: al pasar un archivo del Bluetooth al Wi-Fi, las confirmaciones que seguían llegando del intento por
-    // Bluetooth —otro troceado: 1400 trozos frente a 35— daban por recibidos los 35 nuevos y el envío «terminaba» sin que el otro
-    // tuviera nada). Una confirmación parcial de OTRO troceado (n distinto) no es de este intento; la final sí vale (lo tiene entero).
+    if (!this._ackFromStreamLink(stream, deviceId)) { console.warn('[BleAckSystem] Confirmación de ' + msgId + ' por otro enlace: ignorada'); return; }
     if (!isFinal && total && stream.total && total !== stream.total) return;
     if (msg.bf) this.markBin(stream.deviceId);
     stream.lastAckAt = stream._ackAt = Date.now(); stream._downWaitMs = 0; stream._storedSince = 0; stream._storedWaitMs = 0; // 3353: el otro confirma: el calendario de «ya guardado» empieza de nuevo
@@ -502,7 +524,7 @@ export const ackIncoming = {
     }
     var ackedIndices = [];
     if (msg.r) {
-      ackedIndices = _decompressRanges(msg.r);
+      ackedIndices = _decompressRanges(msg.r, stream.total);
     } else if (typeof msg.b === 'string' && msg.b.length > 0) {
       for (var i = 0; i < Math.min(msg.b.length, stream.total); i++) {
         if (msg.b.charAt(i) === '1') ackedIndices.push(i);
@@ -566,11 +588,12 @@ export const ackIncoming = {
       stream._finish();
     }
   },
-  _handleLegacyChunkAck(msg) {
+  _handleLegacyChunkAck(msg, deviceId) {
     var msgId = msg.m;
     var isFinal = msg.f === 1;
     var stream = this.outgoingStreams.get(msgId);
     if (!stream) return;
+    if (!this._ackFromStreamLink(stream, deviceId)) return; // seguridad (07-12): como 'ba', solo por el enlace del envío
     if (isFinal) {
       stream.handleFinalAck();
       return;

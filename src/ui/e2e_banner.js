@@ -9,6 +9,7 @@ import { safetyQrPayload, checkSafetyQr, showSafetyQr, openQrScanner } from './q
 import { ratchetSafetyNumber, ratchetSessionPq } from '../vault/e2e_ratchet.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
+import { e1Retired, e1CutoffMs } from '../vault/e2e_proto.js';
 
 
 // v9.9.36: aviso de cifrado al principio del chat (pulsar: huellas para comparar en persona)
@@ -55,6 +56,8 @@ export function _renderE2EBanner() {
   else if (c.feWarn) txt = t('chat_fe_vetoed', '⚠️ Alguien intentó recuperar la cuenta de {name} en otro teléfono y su teléfono de siempre dijo «no soy yo». Se mantiene la clave de siempre.').replace('{name}', name);
   else if (c.recoveredAt && c.verified !== c.publicKey) txt = t('chat_fe_recovered', '⚠️ {name} recuperó su cuenta en un teléfono nuevo (lo confirmaron sus guardianes) y NO está verificado. Toca y comparen el número de seguridad en persona.').replace('{name}', name);
   else if (c.mergeUnverified && c.verified !== c.publicKey) txt = t('chat_e2e_merged', '⚠️ Este chat se unió con el de {name} anterior (otro Nexbeat ID) y NO está verificado: un impostor puede usar el mismo nombre. Toca y comparen el número de seguridad en persona.').replace('{name}', name); // 3135
+  // SEG-4: sigue en el protocolo 1 (su app es vieja o aún no me dio su paquete del 2): que actualice Nexbeat antes del corte
+  else if (c.publicKey && c.proto !== 2) txt = (e1Retired() ? t('chat_e2e_proto1_off', '⚠️ {name} usa una versión vieja de Nexbeat. Desde el {fecha} su cifrado anterior ya no se acepta: lo que le escribas espera hasta que actualice Nexbeat.') : t('chat_e2e_proto1', '⚠️ {name} usa una versión vieja de Nexbeat con un cifrado anterior. Pídele que actualice Nexbeat: desde el {fecha} no podrán escribirse hasta que lo haga.')).replace('{name}', name).replace('{fecha}', new Date(e1CutoffMs()).toLocaleDateString());
   else if (c.publicKey && c.verified === c.publicKey) txt = t('chat_e2e_verified', '🔒✔ Cifrado de extremo a extremo. Verificaste el número de seguridad de ') + name + '.';
   else if (c.publicKey && c.pkHearsay) txt = t('chat_e2e_hearsay_1', '⚠️ La clave de ') + name + t('chat_e2e_hearsay_2', ' llegó en una tarjeta compartida o por un grupo, SIN verificar. Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser (se confirma sola cuando conecten directo).');
   else if (c.publicKey && c.keyAcceptedAt) txt = t('chat_e2e_accepted', '🔒 Cifrado de extremo a extremo. Aceptaste una clave nueva de ') + name + ' (' + new Date(c.keyAcceptedAt).toLocaleString() + t('chat_e2e_accepted_tail', '). Toca para verificar.');

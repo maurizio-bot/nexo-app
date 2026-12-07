@@ -84,7 +84,7 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
             }
             override fun onLog(level: String, message: String) { remLog(level, "LAN", message) }
         }).also { lanBeacon = it }
-        beacon.start(token, port)
+        beacon.start(token, port, call.getString("key") ?: "", (call.getInt("epochS") ?: 900).toLong()) // seguridad 07-12: marca que rota sola
         val now = System.currentTimeMillis()
         val sweep = call.getBoolean("sweep", false) == true || now - lanLastSweep > 300000L
         if (sweep) lanLastSweep = now

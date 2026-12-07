@@ -1,0 +1,47 @@
+// SEG-3 (07-12, sesión de seguridad): REPARTO DE ETIQUETAS entre relés. Antes cada relé recibía en UNA suscripción TODAS mis etiquetas
+// (contactos, grupos) y, si pedía identificarse (NIP-42), una firma con cada una de sus claves: el relé ligaba todo a mi IP. Ahora cada
+// etiqueta se escucha solo en SU par de relés (REPARTO_K = 2 de la lista común de relés públicos, elegidos por un hash de la etiqueta: los
+// dos teléfonos lo calculan igual, sin hablar) y quien manda lo publica justo ahí. Así ningún relé ve todas mis etiquetas (con 4 relés,
+// cada uno ~la mitad) y la entrega sigue cubierta por 2 relés.
+// Sin perder entrega (que el mensaje llegue manda):
+//  - solo con contactos cuya app ya publica repartido (lo dice con tk = la huella de la lista común, igual a la mía);
+//  - si uno de los dos relés de la etiqueta no está entre los que leo ahora, o no estaba en alguna lista que anuncié en las últimas 24 h
+//    (alguien puede tener esa vieja), esa etiqueta se escucha en TODOS (como antes);
+//  - un relé fuera de la lista común (el propio, uno de reserva) escucha todo (como antes);
+//  - quien manda: los de su lista que son de la etiqueta; si ninguno, toda su lista (como antes).
+// Lo mismo en Kotlin (RelayPolicy.reparto): mismo hash, mismo orden (vector de prueba común en tests/sim/reparto.js y RelayPolicyRepartoTest).
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex } from '@noble/hashes/utils.js';
+
+export var REPARTO_K = 2;
+export var REPARTO_HIST_MS = 24 * 3600000; // lo que dura un anuncio de «dónde leo» en el otro teléfono (LECTURAS_VIGENCIA_MS)
+var enc = function(s) { return new TextEncoder().encode(s); };
+
+// Huella de la lista común (8 hex): dos teléfonos reparten igual solo si es la misma
+export function huellaUniverso(u) { return bytesToHex(sha256(enc('nexo-rep1|' + (u || []).join(',')))).slice(0, 8); }
+
+// Los REPARTO_K relés de la etiqueta (por orden del hash, de mayor a menor). Con ≤ K relés en la lista, todos.
+export function repartoDe(tag, u) {
+  u = (u || []).slice(0, 12);
+  if (u.length <= REPARTO_K) return u.slice();
+  return u.map(function(url) { return { url: url, h: bytesToHex(sha256(enc('nexo-rep1|' + tag + '|' + url))) }; })
+    .sort(function(a, b) { return a.h < b.h ? 1 : a.h > b.h ? -1 : (a.url < b.url ? -1 : 1); })
+    .slice(0, REPARTO_K).map(function(x) { return x.url; });
+}
+
+// Receptor: ¿escucho la etiqueta en el relé `url`? leo = dónde leo ahora; hist = listas que anuncié en las últimas 24 h
+export function escuchaEn(tag, u, leo, hist, url) {
+  if ((u || []).indexOf(url) < 0) return true;           // fuera de la lista común: todo
+  var r = repartoDe(tag, u);
+  if (r.length < REPARTO_K || r.length >= (u || []).length) return true;
+  if (r.some(function(x) { return (leo || []).indexOf(x) < 0; })) return true; // falta uno de los suyos: en todos
+  if ((hist || []).some(function(l) { return !r.some(function(x) { return l.indexOf(x) >= 0; }); })) return true; // alguien puede tener una lista vieja sin ninguno
+  return r.indexOf(url) >= 0;
+}
+
+// Emisor: de su lista (lee), a cuáles publicar lo de esta etiqueta
+export function destinosReparto(tag, u, lee) {
+  if (!lee || !lee.length) return lee;
+  var r = repartoDe(tag, u), x = lee.filter(function(url) { return r.indexOf(url) >= 0; });
+  return x.length ? x : lee;
+}

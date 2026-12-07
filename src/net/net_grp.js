@@ -3,6 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
+import { destinosReparto } from '../core/ruta/reparto.js';
 // Métodos de NetLink: UN SOBRE POR MENSAJE DE GRUPO (docs/PRESENCIA_RELES.md condición 7, aprobado por el dueño 06-12; diag. S24 3229:
 // los relés nos frenaron, «too many gift wraps»). Antes un mensaje de grupo era un sobre por miembro (groups.js sendText): 25 sobres por
 // mensaje en un grupo de 26. Ahora, a los miembros que pueden leerlo (su build sabe, ya tienen mi llave del grupo y su app está a la
@@ -74,13 +75,17 @@ export const netGrp = {
     var self = this, now = Date.now();
     var tag = this._grpTag(gid, _day(0), k);
     if (!tag || typeof b64 !== 'string' || b64.length > MAX_CONTENT) return Promise.resolve({ ev: '', oks: [] });
-    var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', tag.pub], ['expiration', String(Math.floor(now / 1000) + TTL_MSG)]], b64);
+    // SEG-5 (07-12): firmado con la clave de la etiqueta (pubkey = p), no con una al azar: la etiqueta va en claro en los relés y la parte
+    // nativa con la app cerrada (NetBg.grpSigned) solo avisa con grupo y nombre si la firma es de quien tiene la llave de remitente
+    var ev = _event(tag.sk, KIND, [['p', tag.pub], ['expiration', String(Math.floor(now / 1000) + TTL_MSG)]], b64);
     this._marcar(ev, 'grupo');
     if (this.seen) this.seen.set(ev.id, now); // el mío no vuelve a mí (escucho la misma etiqueta)
     var usable = function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.lo && !r.fetchOnly && !self.relayCooling(r, now) && !self._relayFull(r, u, now, false)); };
     var chosen = [];
     (cub || []).forEach(function(nx) {
-      var ok = (self.peerReads(nx) || []).filter(usable);
+      var lee = self.peerReads(nx) || [];
+      if (self._repTo(nx)) lee = destinosReparto(tag.pub, self._repU(), lee); // SEG-3: el par de relés de la etiqueta del grupo
+      var ok = lee.filter(usable);
       var want = Math.min(2, ok.length), have = ok.filter(function(u) { return chosen.indexOf(u) >= 0; }).length;
       self._ordenReles(ok).forEach(function(u) { if (have < want && chosen.indexOf(u) < 0) { chosen.push(u); have++; } });
     });

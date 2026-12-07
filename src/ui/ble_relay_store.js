@@ -45,7 +45,7 @@ export function loadQueue(rel) {
     list.forEach(function(q) {
       if (!q || !q.id || !q.dst) return;
       // lo que entró mientras se cargaba ya está (y es más nuevo)
-      if (rel.queue.some(function(x) { return x.id === q.id && x.kind === q.kind && x.dst === q.dst; })) return;
+      if (rel.queue.some(function(x) { return x.id === q.id && x.kind === q.kind && x.dst === q.dst && (x.h || '') === (q.h || ''); })) return; // 07-12: variantes con otra huella, aparte
       q.tries = 0; rel.queue.push(q); n++;
     });
     if (n) console.log('[JUMP] Cola de puente cargada: ' + n);

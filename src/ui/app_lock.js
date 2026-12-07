@@ -192,6 +192,20 @@ export function initAppLock(opts) {
   };
   // El plugin nativo puede tardar un instante en estar disponible
   if (_pl()) load(); else setTimeout(load, 300);
+  // Seguridad 07-12: el nativo NO guarda en claro si la clave del cifrado falla (antes sí); avisa con onAtRestError. Se pinta en
+  // Seguridad y se avisa una vez por sesión (lo que no se guardó sigue en memoria y se reintenta: vault_messages).
+  var listen = function() {
+    var pl = _pl();
+    if (!pl || typeof pl.addListener !== 'function') return;
+    try {
+      pl.addListener('onAtRestError', function(ev) {
+        console.warn('[LOCK] Cifrado en reposo no disponible: no se guardó ' + ((ev && ev.file) || '?') + ' en claro; se reintenta');
+        var first = _atRest !== false; _atRest = false; renderSecuritySection();
+        if (first && _toast) _toast(t('prof_lock_atrest_off', '⚠️ El cifrado de los datos en este teléfono no está disponible.'));
+      });
+    } catch (e) {}
+  };
+  if (_pl()) listen(); else setTimeout(listen, 300);
 }
 
 

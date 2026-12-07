@@ -21,12 +21,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Más seguridad: nadie cerca puede trabar la app ni hacer que se pierda un mensaje.
+- Agregar por enlace es más seguro: si alguien se agrega con tu enlace, te pregunta «¿Lo conoces?» y puedes deshacerlo.
+- Recuperar tu cuenta desde Google pide tu PIN o que un contacto confirme.
+- Es más difícil seguirte por Bluetooth o Wi-Fi: tu código cambia y solo tus contactos lo reconocen.
+- Si alguien usa una versión vieja, su chat te avisa que actualice.
 - Juegos: puntaje en cada partida y ranking por ganadas o por puntaje, con tu mejor marca.
 - Con muchos contactos, la lista de chats se mueve fluida: se van cargando al bajar.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3239 (07-12-2026)
+- Si se va el internet o el Wi-Fi, lo pendiente sigue al momento por otro camino listo.
+- La llamada cambia de camino sin cortarse cuando el Wi-Fi va mal y vuelve cuando mejora.
+- Fotos y archivos medianos también por Wi-Fi Aware, punto de acceso local y Bluetooth clásico.
+- Con mucha gente cerca, la app trabaja menos y gasta menos batería.
+- Al volver a la app ya no relee los chats de todos tus contactos.
 
 ### APK 3236 (06-12-2026)
 - Desliza hacia abajo la lista de chats: el pulpo de Nexbeat la actualiza.

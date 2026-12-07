@@ -277,23 +277,33 @@ function _compressRanges(indices) {
   }
   return result.join(',');
 }
-function _decompressRanges(str) {
+// Seguridad (bomba de rangos, 07-12): un vecino cualquiera mandaba {t:'n', r:'0-2000000000'} y aquí se expandía sin tope (miles de
+// millones de índices: la app congelada y sin memoria). Ahora solo cuentan los índices en [0, max) (max = trozos del envío, y nunca más
+// que MAX_CHUNKS) y los tramos se juntan antes de expandir: la salida no pasa de max elementos, sin repetidos, por muchos tramos que vengan.
+function _decompressRanges(str, max) {
   var result = [];
-  if (!str) return result;
+  if (!str || typeof str !== 'string') return result;
+  var lim = (typeof max === 'number' && max > 0) ? Math.min(Math.floor(max), MAX_CHUNKS) : MAX_CHUNKS;
+  var spans = [];
   var parts = str.split(',');
   for (var i = 0; i < parts.length; i++) {
     var part = parts[i].trim();
     if (!part) continue;
     var dash = part.indexOf('-');
-    if (dash >= 0) {
-      var s = parseInt(part.substring(0, dash), 10);
-      var e = parseInt(part.substring(dash + 1), 10);
-      if (isNaN(s) || isNaN(e)) continue;
-      for (var j = s; j <= e; j++) result.push(j);
-    } else {
-      var n = parseInt(part, 10);
-      if (!isNaN(n)) result.push(n);
-    }
+    var s, e;
+    if (dash >= 0) { s = parseInt(part.substring(0, dash), 10); e = parseInt(part.substring(dash + 1), 10); }
+    else { s = e = parseInt(part, 10); }
+    if (isNaN(s) || isNaN(e)) continue;
+    if (s < 0) s = 0;
+    if (e > lim - 1) e = lim - 1;
+    if (s > e) continue;
+    spans.push([s, e]);
+  }
+  spans.sort(function(a, b) { return a[0] - b[0]; });
+  var next = 0; // primer índice aún no añadido
+  for (var k = 0; k < spans.length; k++) {
+    for (var j = Math.max(spans[k][0], next); j <= spans[k][1]; j++) result.push(j);
+    if (spans[k][1] + 1 > next) next = spans[k][1] + 1;
   }
   return result;
 }

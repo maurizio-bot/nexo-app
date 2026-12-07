@@ -57,7 +57,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
 
         private fun store(ctx: Context): AtRestStore = AtRestStore(ctx.filesDir) {
             try { AtRestKey.get(ctx, create = false) } catch (e: Throwable) { null }
-        }.also { it.skip = setOf(NexoBlePlugin.NXID_MAC_MAP_FILE, NexoBlePlugin.NATIVE_LOG_FILE) }
+        }.also { it.skip = setOf(NexoBlePlugin.NATIVE_LOG_FILE); it.mustEncrypt = { AtRestKey.everEnabled(ctx) } } // 07-12: sin clave, nada en claro
 
         fun json(id: String, ridKey: String, epochS: Long): String = JSONObject().put("v", 1).put("id", id).put("rk", ridKey).put("ep", epochS).toString()
         fun parse(text: String?): Saved? = try {
@@ -159,7 +159,9 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         }
         override fun callEnded(from: String, offer: String) { try { MsgNotifier.get(ctx).cancelCallFor(from, offer) } catch (e: Throwable) { } }
         override fun kxCard(): String? = try { ctx.getSharedPreferences("nexo_ble_prefs", Context.MODE_PRIVATE).getString("kx_card", null) } catch (e: Throwable) { null }
-        override fun ackSign(from: String, fields: String): String? = try { NexoBlePlugin.ackKeys[from]?.let { NexoBlePlugin.ackTag(it, fields) } } catch (e: Throwable) { null }
+        // Seguridad 07-12: null SOLO = sin clave de ese contacto; con clave y firma imposible, lanza (sealCheck/LinkLp.check lo cuentan como
+        // sello malo; antes un error salía como «sin clave» y el mensaje entraba sin comprobar)
+        override fun ackSign(from: String, fields: String): String? = NexoBlePlugin.ackKeys[from]?.let { NexoBlePlugin.ackTag(it, fields) }
         override fun hasKeys(): Boolean = NexoBlePlugin.ackKeys.isNotEmpty()
         override fun log(level: String, msg: String) = nlog(ctx, level, msg)
         // 3269 (fase 3): lo pendiente de la bandeja de salida sale también por el enlace de su contacto (OutboxBle)

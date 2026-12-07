@@ -39,7 +39,7 @@ internal fun NexoBlePlugin.checkInviteIntent(given: Intent? = null) {
         if (intent.action != Intent.ACTION_VIEW) return
         val parsed = InviteLink.parse(intent.dataString) ?: return
         intent.data = null // que un giro o un «volver» no lo repita
-        notifyListenersExt("onInviteLink", JSObject().put("id", parsed.first).put("code", parsed.second).put("name", InviteLink.name(intent.dataString)), true)
+        notifyListenersExt("onInviteLink", JSObject().put("id", parsed.first).put("code", parsed.second).put("name", InviteLink.name(intent.dataString)).put("x", InviteLink.extra(intent.dataString)), true)
     } catch (e: Exception) { Log.w(TAG, "Enlace de invitación: ${e.message}") }
 }
 
@@ -60,7 +60,7 @@ internal fun NexoBlePlugin.checkInstallReferrer() {
                         val parsed = InviteLink.parse(url)
                         if (url != null && parsed != null) {
                             Log.i(TAG, "Instalada desde una invitación de ${parsed.first.uppercase()}")
-                            notifyListenersExt("onInviteLink", JSObject().put("id", parsed.first).put("code", parsed.second).put("name", InviteLink.name(url)).put("play", true), true)
+                            notifyListenersExt("onInviteLink", JSObject().put("id", parsed.first).put("code", parsed.second).put("name", InviteLink.name(url)).put("x", InviteLink.extra(url)).put("play", true), true)
                         }
                     } else if (code == com.android.installreferrer.api.InstallReferrerClient.InstallReferrerResponse.FEATURE_NOT_SUPPORTED) {
                         prefs.edit().putBoolean("install_referrer_done", true).apply() // sin Play: no habrá nunca

@@ -3,6 +3,8 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
+import { p256 } from '@noble/curves/nist.js';
+import { e2eSign } from '../vault/e2e_crypto.js';
 // Métodos de NetLink: AVISO DE PRESENCIA (docs/PRESENCIA_RELES.md, aprobado por el dueño 06-12; diag. S24 3229: 465 saludos/h de un
 // teléfono, relés «too many gift wraps», textos 173 s «en espera»). Antes «estoy en línea» era UN saludo por contacto (a todos al
 // volver, cada minuto a los en línea y contestando cada saludo): los sobres crecían con la lista. Ahora es UN aviso por persona:
@@ -19,6 +21,15 @@ var PRES_TTL_S = 20 * 60;         // caduca en el relé
 export var PRES_FRESH_MS = 120000; // «reciente»: no se republica al volver ni se saluda al abrir el chat
 var PRES_EVERY_MS = 100000;       // a la vista, uno cada 100 s: cuenta como «oído» y «en línea» = oído < 150 s (la regla de siempre)
 var PRES_AAD = 'NEXO-PRES|';
+// SEG-2 (07-12): la llave de presencia es UNA para todos mis contactos (así sale un solo sobre para todos): cualquiera de ellos podía
+// firmar y cifrar un aviso «como si fuera yo» ante los demás (y colarles otro token del toque, otra dirección de Tor, otro «dónde leo»).
+// Ahora el aviso lleva DENTRO (cifrado: el relé no ve nada nuevo ni puede unir ventanas) la firma de mi clave de IDENTIDAD (ECDSA P-256,
+// la que mis contactos ya tienen de la tarjeta) sobre la ventana, el firmante del evento y el cuerpo exacto. Un contacto puede leer mi
+// aviso, pero no hacerlo. Coste: una firma por aviso (cada 100 s) y una comprobación por aviso recibido; ningún sobre más por relé.
+// (Una llave por contacto obligaría a un sobre por contacto: lo que el aviso de presencia vino a quitar.) Bajada: quien ya me firmó (o
+// me dijo pi:1 en un sobre de pareja, que nadie más puede hacer) ya no acepta avisos míos sin firma; una build vieja, sin pi, sigue igual.
+var PRES_SIG_TAG = 'NEXO-PRES-ID-v1|';
+var PRES_SIG_RE = /,"is":"([A-Za-z0-9+/]{80,90}={0,2})"\}$/;
 
 function _kid(raw) { return bytesToHex(sha256(_cat(_utf8('kid|'), raw))).slice(0, 8); }
 function _win(now, o) { return Math.floor(now / PRES_WIN_MS) + (o || 0); }
@@ -43,7 +54,7 @@ export const netPres = {
   _presFields(nx, body, hello) {
     try {
       var k = this._presKey(), st = this.state, sent = st.presSent || (st.presSent = {});
-      body.pv = 1;
+      body.pv = 1; body.pi = 1; // SEG-2: «mis avisos de presencia van firmados» (solo en sobres de pareja: no se puede falsificar)
       var theirs = st.peerPres && st.peerPres[nx];
       if (theirs) body.hp = _kid(_unb64(theirs));
       if (hello || sent[nx] !== k.kid) { body.pk = k.b64; if (sent[nx] !== k.kid) { sent[nx] = k.kid; this._saveState(); } }
@@ -53,7 +64,9 @@ export const netPres = {
   _presRx(nx, o) {
     var st = this.state, ch = false;
     if (o.pv === 1) { var pv = st.peerPv || (st.peerPv = {}); if (!pv[nx]) { pv[nx] = 1; ch = true; } }
-    if (typeof o.pk === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(o.pk)) {
+    if (o.pi === 1 && !o.ps) { var pi = st.peerPi || (st.peerPi = {}); if (!pi[nx]) { pi[nx] = 1; ch = true; } } // SEG-2
+    // SEG-2: su llave de presencia solo por sobres de pareja (o.ps = llegó en un aviso de presencia: nunca la cambia)
+    if (!o.ps && typeof o.pk === 'string' && /^[A-Za-z0-9+/]{43}=$/.test(o.pk)) {
       var pp = st.peerPres || (st.peerPres = {});
       if (pp[nx] !== o.pk) { pp[nx] = o.pk; ch = true; this._tagSig = ''; console.log('[NET] ' + nx + ': tengo su llave de presencia'); } // i18n-ok: registro
     }
@@ -88,7 +101,9 @@ export const netPres = {
     if (this.gwOnly()) body.g = 1;
     this._helloFields(body);
     var iv = _rnd(12), aes = await this._presAes(k.raw, k.b64);
-    var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: _utf8(PRES_AAD + w) }, aes, _utf8(JSON.stringify(body))));
+    var txt = JSON.stringify(body);
+    try { var sig = await e2eSign(_utf8(PRES_SIG_TAG + w + '|' + sg.pub + '|' + txt)); if (sig && sig.length === 64) txt = txt.slice(0, -1) + ',"is":"' + _b64(sig) + '"}'; } catch (eS) {} // SEG-2
+    var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: _utf8(PRES_AAD + w) }, aes, _utf8(txt)));
     var ev = _event(sg.sk, PRES_KIND, [['d', 'nx'], ['expiration', String(Math.floor(now / 1000) + PRES_TTL_S)]], _b64(_cat(iv, ct)));
     this._marcar(ev, 'presencia');
     console.log('[NET] Aviso de presencia (' + (v ? 'a la vista' : 'me voy') + (why ? ', ' + why : '') + '): un sobre para todos mis contactos'); // i18n-ok: registro
@@ -105,7 +120,9 @@ export const netPres = {
       if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
       if (st.peerPres) delete st.peerPres[nx];
       if (st.peerPv) delete st.peerPv[nx];
+      if (st.peerPi) delete st.peerPi[nx];
       st.presK = ''; self._presKey(); // presSent queda vacío
+      try { if (typeof self.wakeRevoke === 'function') self.wakeRevoke(nx); } catch (eR) {} // SEG-1: su boleto del toque deja de valer
       console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
       if (st.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
     });
@@ -120,6 +137,18 @@ export const netPres = {
     else if (st.presSig !== this._presSig()) this._presPublish(1, 'cambió lo que digo', true).catch(function() {});
   },
   _presSig() { var b = this._helloFields({}); b.w = this.wifi ? 1 : 0; if (this.gwOnly()) b.g = 1; return JSON.stringify(b); },
+  // SEG-2: ¿el aviso lo firmó de verdad su identidad? Sin firma: solo si nunca me dijo que firma (build vieja).
+  _presSigOk(nx, w, signerPub, txt) {
+    var st = this.state || {}, m = PRES_SIG_RE.exec(txt);
+    var c = (this._netContacts() || []).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
+    var pub = c && c.publicKey;
+    if (!m) return !(st.peerPi && st.peerPi[nx]);
+    if (!pub) return !(st.peerPi && st.peerPi[nx]);
+    var ok = false;
+    try { ok = p256.verify(_unb64(m[1]), _utf8(PRES_SIG_TAG + w + '|' + signerPub + '|' + txt.slice(0, m.index) + '}'), _unb64(pub), { lowS: false }) === true; } catch (e) { ok = false; }
+    if (ok && !(st.peerPi && st.peerPi[nx])) { (st.peerPi || (st.peerPi = {}))[nx] = 1; this._saveState(); }
+    return ok;
+  },
   // Un aviso que llega de un relé (de _onEvent): quién es lo dice el firmante; se abre con su llave
   async _onPres(ev) {
     var nx = this.presAuth && this.presAuth.get(ev.pubkey);
@@ -134,7 +163,9 @@ export const netPres = {
         var w = _win(Math.min((Number(ev.created_at) || 0) * 1000, now), oo);
         if (_signer(raw, w).pub !== ev.pubkey) continue;
         var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: d.slice(0, 12), additionalData: _utf8(PRES_AAD + w) }, await this._presAes(raw, b), d.slice(12));
-        o = JSON.parse(new TextDecoder().decode(pt));
+        var txt = new TextDecoder().decode(pt);
+        if (!this._presSigOk(nx, w, ev.pubkey, txt)) { console.warn('[NET] Aviso de presencia de ' + nx + ' sin su firma: descartado (otro contacto con su llave)'); return; } // i18n-ok: registro
+        o = JSON.parse(txt);
       } catch (e) { o = null; }
     }
     if (!o || typeof o !== 'object') return;

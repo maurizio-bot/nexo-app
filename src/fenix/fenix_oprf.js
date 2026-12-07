@@ -1,0 +1,243 @@
+/**
+ * fenix_oprf.js — PIN de Fénix con 1 guardián a través de un OPRF (seguridad 07-12, APROBADO por el dueño; docs/FENIX.md «PIN con el
+ * guardián»). Se mezcla en Fenix.prototype (como fenix_rec.js).
+ *
+ * El problema: con 1 contacto, el guardián tiene K_bt, K_sh, la sal y la copia cifrada; las esperas por PIN equivocado viven solo en
+ * el teléfono que recupera, así que el guardián (o quien le saque una confirmación) prueba PINs fuera de línea en una GPU.
+ * Ahora el factor PIN necesita una llave k que NO sale del Keystore del guardián (EC P-256, PURPOSE_AGREE_KEY, StrongBox si hay):
+ *   a2 = Argon2id(PIN, sal)                         (lo de siempre: fenix_regla.fxPinKey; el dueño lo tiene guardado como pz.kp)
+ *   P  = hash_to_curve(etiqueta | dueño | a2)        (RFC 9380, P256_XMD:SHA-256_SSWU_RO_)
+ *   B  = r·P (r al azar)  →  guardián: ECDH(k, B) = x(k·B)  (Android solo da la x)
+ *   x(k·P) = x(r⁻¹·(k·B)): con cualquiera de los dos puntos de esa x sale la MISMA x (x(−Q) = x(Q)), así que no hay ambigüedad.
+ *   K_pin = HKDF-SHA256(a2 ‖ x(k·P))
+ * El guardián no ve el PIN (B está cegado) ni puede probar PINs sin pasar por su Keystore, y CUENTA los intentos por cuenta
+ * (persistente, en su almacén cifrado en reposo): espera 15 min, 30, 1 h… y bloqueo tras FX_OPRF_MAX hasta que el dueño de la cuenta
+ * vuelva a estar con él EN PERSONA (pingeo firmado por Bluetooth directo). Un intento cuenta como fallido salvo que el teléfono nuevo
+ * devuelva la prueba de éxito: HMAC(vk, reto), vk = HKDF(K, 'vk') (el guardián recibe vk del dueño; vk no da K).
+ * Por qué P sale de a2 y no del PIN: así la migración (re-cifrar con el esquema nuevo) se hace sola la próxima vez que el dueño esté
+ * con su guardián, sin volver a pedirle el PIN (solo tiene a2); a2 es función del PIN, la sal y nada más.
+ *
+ * Paquetes (directos, sin 'to'): 'fe' = evalúa B (dueño: firmado y sin contar; teléfono nuevo: solo tras confirmar en pantalla, por
+ * Bluetooth directo, y cuenta); 'fr' = respuesta { x, kid, ch } o { err: 'espera'|'bloq'|'no' }; 'fk' = prueba de éxito.
+ * kx: fo = 1 entiende estos paquetes y el 'fd' con `hasta`; fo = 2 además tiene la llave en el Keystore (Android 12+).
+ * Límites (dichos): un guardián con root o la app instrumentada puede pedir a su Keystore evaluaciones sin contar (cada una le cuesta
+ * una operación del chip: ms en TEE, ~100 ms en StrongBox): frena, no impide; sin Android 12 (PURPOSE_AGREE_KEY) no hay OPRF y se sigue
+ * con Argon2id solo.
+ */
+import { p256, p256_hasher } from '@noble/curves/nist.js';
+import { hkdf } from '@noble/hashes/hkdf.js';
+import { hmac } from '@noble/hashes/hmac.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { fxPinEspera, fxPinFalta, fxDirect } from './fenix_regla.js';
+import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
+import { _nid, _isNx, _rand, _hex, _unhex, _plugin } from './fenix_util.js';
+
+export var FX_OPRF_MAX = 10;             // intentos contados seguidos (sin prueba de éxito) antes de bloquear
+var DST = 'NEXO-FX-OPRF-V01-P256_XMD:SHA-256_SSWU_RO_';
+var FILE = 'nexo_fenix_oprf.json';       // guardián: dueño → { n, until, seen, kid } (cifrado en reposo por saveToFile)
+var WAIT_MS = 30000, ENROLL_RETRY = 60000;
+var Fn = p256.Point.Fn;
+
+function _te(s) { return new TextEncoder().encode(s); }
+function _cat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
+function _rnd(n) { return globalThis.crypto.getRandomValues(new Uint8Array(n)); } // (también fuera de la app: pruebas)
+function _big(u8) { return BigInt('0x' + (_hex(u8) || '0')); }
+
+// ---------- funciones puras (las prueba tests/sim/fenixoprf.js sin radio) ----------
+export function fxOprfPunto(a2, owner) { return p256_hasher.hashToCurve(_cat(_te('NEXO-FX-OPRF|v1|' + _nid(owner) + '|'), a2), { DST: DST }); }
+// → { r (escalar), B (hex sin comprimir, 65 bytes) }
+export function fxOprfCegar(a2, owner, rnd) {
+  var r = 0n;
+  while (r === 0n) r = _big(rnd || _rnd(48)) % Fn.ORDER; // 48 bytes: sesgo despreciable
+  return { r: r, B: fxOprfPunto(a2, owner).multiply(r).toHex(false) };
+}
+// x(k·B) (hex de 32 bytes) → x(k·P) en hex, o null si no es una x de la curva
+export function fxOprfDescegar(xHex, r) {
+  try {
+    if (!/^[0-9a-f]{64}$/.test(xHex || '')) return null;
+    var Q = p256.Point.fromHex('02' + xHex); // cualquiera de los dos puntos: la x del resultado es la misma
+    return Q.multiply(Fn.inv(r)).toHex(true).slice(2);
+  } catch (e) { return null; }
+}
+// ¿B es un punto válido (y no el neutro)? (lo comprueba el guardián antes de dárselo al Keystore)
+export function fxOprfPuntoOk(hex) { try { return /^04[0-9a-f]{128}$/.test(hex || '') && !p256.Point.fromHex(hex).is0(); } catch (e) { return false; } }
+export function fxOprfKpin(a2, xHex) { return hkdf(sha256, _cat(a2, _unhex(xHex)), _te('NEXO-FX-OPRF|v1'), _te('kpin'), 32); }
+export function fxOprfVk(K) { return hkdf(sha256, K, _te('NEXO-FX-OPRF|v1'), _te('vk'), 32); }
+export function fxOprfPrueba(vkHex, ch) { return _hex(hmac(sha256, _unhex(vkHex), _te('NEXO-FX-OPRF-OK|' + ch))); }
+export function fxOprfHuella(Bhex) { return _hex(sha256(_unhex(Bhex))).slice(0, 32); }
+export function fxOprfKid(pubHex) { return _hex(sha256(_unhex(pubHex))).slice(0, 16); }
+// La evaluación que hace el Keystore (para pruebas y para el simulador): x(k·B)
+export function fxOprfEvalRef(kHex, Bhex) { return p256.Point.fromHex(Bhex).multiply(_big(_unhex(kHex)) % Fn.ORDER).toHex(true).slice(2); }
+// ¿Se puede intentar? c = { n, until, seen }: { ok } | { bloq } | { espera: ms }
+export function fxOprfPuede(c, now) {
+  if (c && (Number(c.n) || 0) >= FX_OPRF_MAX) return { bloq: true };
+  var f = fxPinFalta(c, now);
+  return f > 0 ? { espera: f } : { ok: true };
+}
+// Cuenta un intento ANTES de contestar (sin prueba de éxito = fallido)
+export function fxOprfCuenta(c, now) {
+  c = c || { n: 0 };
+  var t = Math.max(now, Number(c.seen) || 0);
+  c.n = (Number(c.n) || 0) + 1; c.seen = t; c.until = t + fxPinEspera(c.n);
+  return c;
+}
+
+export var fenixOprfMixin = {
+  // ---------- nativo ----------
+  _opPl() { var pl = _plugin(); return (pl && typeof pl.fxOprfEvaluar === 'function') ? pl : null; },
+  // ¿Este teléfono puede ser guardián con OPRF? (Kotlin con FenixOprf.kt y Android 12+). Se mira una vez al arrancar
+  async _opProbar() {
+    var pl = this._opPl();
+    if (!pl || typeof pl.fxOprfInfo !== 'function') { this.opNivel = 1; return; }
+    try { var r = await pl.fxOprfInfo({}); this.opNivel = r && r.disponible ? 2 : 1; } catch (e) { this.opNivel = 1; }
+  },
+  _opAlias(o) { return 'nexo_fx_oprf_' + _nid(o); },
+  // Para el kx (ble_keys.js)
+  oprfNivel() { return this.opNivel || 1; },
+  notaOprf(nx, lvl) { nx = _nid(nx); if (_isNx(nx)) this.opPeers.set(nx, Number(lvl) || 1); },
+
+  // ---------- guardián: contador de intentos (por dueño) ----------
+  async _opCont() {
+    if (this._opc) return this._opc;
+    var x = await fxLeerJson(FILE);
+    if (x.st === 'fallo') return null; // sin poder leerlo NO se evalúa (no se pierde la cuenta de intentos); se reintenta la próxima vez
+    if (x.st === 'roto') console.warn('[FENIX] PIN con el guardián: el contador estaba dañado y sin copia; empieza de cero');
+    this._opc = (x.v && typeof x.v === 'object') ? x.v : {};
+    return this._opc;
+  },
+  _opGuardar() { var c = this._opc || {}; return fxGuardarJson(FILE, c, JSON.stringify(c)); },
+  async _opReset(o, why) {
+    var c = await this._opCont(); if (!c || !c[o] || !(c[o].n > 0 || c[o].until > 0)) return;
+    c[o].n = 0; c[o].until = 0;
+    await this._opGuardar();
+    console.log('[FENIX] PIN con el guardián: intentos de ' + o + ' a cero (' + why + ')');
+  },
+  async _opBorrar(o) {
+    var pl = this._opPl(), c = await this._opCont();
+    if (pl && typeof pl.fxOprfBorrar === 'function') { try { await pl.fxOprfBorrar({ alias: this._opAlias(o) }); } catch (e) {} }
+    if (c && c[o]) { delete c[o]; await this._opGuardar(); }
+  },
+
+  // 'fe': evaluar B con la llave de esa cuenta
+  async _onOprfEval(p, from, deviceId, info) {
+    var self = this, pl = self._opPl(), B = String(p.B || '');
+    var no = function(err, extra) { self._ctl(deviceId, Object.assign({ type: 'fr', rid: p.rid, n: p.n, err: err }, extra || {})); };
+    if (!pl || self.oprfNivel() < 2 || !fxOprfPuntoOk(B)) return no('no');
+    var c = await self._opCont();
+    if (!c) return no('no');
+    if (p.en) {
+      // El DUEÑO (firmado con su identidad): crea la llave de su cuenta si no existe y evalúa sin contar
+      // (B va dentro de lo firmado: n = azar.huella(B))
+      if (!(await self._ctlOk(p, from)) || _nid(p.o) !== from || String(p.n || '').split('.')[1] !== fxOprfHuella(B)) return no('no');
+      try {
+        var k = await pl.fxOprfLlave({ alias: self._opAlias(from) });
+        var e = await pl.fxOprfEvaluar({ alias: self._opAlias(from), punto: B });
+        var kid = fxOprfKid(k.pub);
+        c[from] = Object.assign(c[from] || { n: 0, until: 0 }, { kid: kid });
+        await self._opGuardar();
+        console.log('[FENIX] PIN con el guardián: llave de ' + from + ' en el Keystore (' + (k.sb ? 'StrongBox' : 'TEE') + ')');
+        return self._ctl(deviceId, { type: 'fr', n: p.n, x: e.x, kid: kid });
+      } catch (err) { console.warn('[FENIX] PIN con el guardián: el Keystore no evaluó (' + (err && err.message) + ')'); return no('no'); }
+    }
+    // El TELÉFONO NUEVO: solo tras confirmar en pantalla esa cuenta, por Bluetooth directo, y contando el intento
+    var rid = String(p.rid || ''), req = self.requests.get(rid), o = _nid(p.o), rec = self.store.owners[o];
+    if (!req || !req.answered || req.o !== o || req.net || !req.direct || !fxDirect(deviceId, info) || !rec || !rec.op) return no('no');
+    var now = Date.now(), puede = fxOprfPuede(c[o], now);
+    if (puede.bloq) { console.warn('[FENIX] PIN con el guardián: ' + o + ' bloqueado (' + FX_OPRF_MAX + ' intentos fallidos); hace falta que el dueño venga en persona'); return no('bloq'); }
+    if (puede.espera) return no('espera', { until: now + puede.espera });
+    c[o] = fxOprfCuenta(c[o], now); // cuenta YA (y se guarda antes de contestar): sin prueba de éxito, queda como fallido
+    await self._opGuardar();
+    try {
+      var r = await pl.fxOprfEvaluar({ alias: self._opAlias(o), punto: B });
+      req.ch = _hex(_rand(16));
+      console.log('[FENIX] PIN con el guardián: intento ' + c[o].n + ' para ' + o + ' (sin prueba de éxito, el siguiente espera ' + Math.round(fxPinEspera(c[o].n) / 60000) + ' min)');
+      return self._ctl(deviceId, { type: 'fr', rid: rid, x: r.x, ch: req.ch, until: c[o].until, left: FX_OPRF_MAX - c[o].n });
+    } catch (err) { console.warn('[FENIX] PIN con el guardián: el Keystore no evaluó (' + (err && err.message) + ')'); return no('no'); }
+  },
+
+  // 'fk': prueba de éxito del teléfono nuevo → el intento no cuenta
+  async _onOprfProof(p) {
+    var req = this.requests.get(String(p.rid || '')), o = _nid(p.o), rec = this.store.owners[o];
+    if (!req || !req.ch || req.o !== o || !rec || !/^[0-9a-f]{64}$/.test(rec.vk || '')) return;
+    var ch = req.ch; req.ch = null; // un reto, una prueba
+    if (String(p.pr || '') !== fxOprfPrueba(rec.vk, ch)) { console.warn('[FENIX] PIN con el guardián: prueba de éxito falsa para ' + o); return; }
+    await this._opReset(o, 'el teléfono nuevo abrió la cuenta');
+  },
+
+  // ---------- respuestas ('fr') para quien preguntó ----------
+  _onOprfResp(p) {
+    var key = p.n ? 'n:' + p.n : 'r:' + p.rid, w = this._opWait && this._opWait.get(key);
+    if (!w) return;
+    this._opWait.delete(key); clearTimeout(w.t); w.res(p);
+  },
+  _opPedir(dev, pkt, key, signed, nx) {
+    var self = this;
+    self._opWait = self._opWait || new Map();
+    return new Promise(function(res) {
+      var t = setTimeout(function() { self._opWait.delete(key); res({ err: 'tiempo' }); }, WAIT_MS);
+      self._opWait.set(key, { res: res, t: t });
+      if (signed) self._ctlSigned(dev, nx, pkt); else self._ctl(dev, pkt);
+    });
+  },
+
+  // ---------- dueño: dar de alta el PIN en el guardián y re-cifrar (migración) ----------
+  // K_pin efectiva: con el guardián (OPRF) si ya se dio de alta; si no, Argon2id/PBKDF2 solo (lo de antes, sigue valiendo)
+  _kpinEf() {
+    var pz = this.pz;
+    if (!pz || !/^[0-9a-f]{64}$/.test(pz.kp || '')) return null;
+    return (pz.op && /^[0-9a-f]{64}$/.test(pz.op.x || '')) ? fxOprfKpin(_unhex(pz.kp), pz.op.x) : _unhex(pz.kp);
+  },
+  // Cada vuelta del dueño (regla de 1 contacto): alta con el guardián si puede, y pedir rehacer los pedazos si cambió el esquema
+  async _opTick(s, tr, el) {
+    var pz = this.pz;
+    if (!s || !tr || !tr.pin || !pz) return;
+    var gs = Object.keys(s.nodes).filter(function(g) { return !s.nodes[g].lost; }), g = gs.length === 1 ? gs[0] : '';
+    var elOk = el.some(function(c) { return _nid(c.nexoId || c.deviceUUID) === g; });
+    if (pz.op && (pz.op.g !== g || !elOk)) { console.log('[FENIX] PIN con el guardián: cambió el guardián; vuelvo a darlo de alta'); delete pz.op; await this._savePin(); }
+    var dev = g && this._readyDevice(g);
+    if (!pz.op && g && dev && this.peers.has(g) && (this.opPeers.get(g) || 0) >= 2 && !this._opBusy && Date.now() - (this._opLast || 0) > ENROLL_RETRY) {
+      this._opLast = Date.now(); this._opBusy = true;
+      try { await this._opAlta(g, dev); } finally { this._opBusy = false; }
+    }
+    var want = (this.pz && this.pz.op && this.pz.op.kid) || '';
+    if ((s.op || '') !== want && !s.redo) s.redo = want ? 'PIN con el guardián (su Keystore)' : 'PIN sin el guardián';
+  },
+  async _opAlta(g, dev) {
+    var pz = this.pz, a2 = _unhex(pz.kp), cg = fxOprfCegar(a2, this.me()), n = _hex(_rand(8)) + '.' + fxOprfHuella(cg.B);
+    var r = await this._opPedir(dev, { type: 'fe', en: 1, o: this.me(), B: cg.B, n: n }, 'n:' + n, true, g);
+    var x = r && !r.err && /^[0-9a-f]{16}$/.test(r.kid || '') ? fxOprfDescegar(r.x, cg.r) : null;
+    if (!x) { console.warn('[FENIX] PIN con el guardián: ' + g + ' no lo dio de alta (' + ((r && r.err) || 'respuesta no válida') + '); sigo con Argon2id'); return false; }
+    this.pz.op = { g: g, x: x, kid: r.kid, at: Date.now() };
+    await this._savePin();
+    console.log('[FENIX] PIN con el guardián: alta hecha con ' + g + ' (los pedazos se rehacen con el esquema nuevo)');
+    return true;
+  },
+  // pingeo: el guardián dice qué llave tiene para mí; si ya no es la del alta (borró datos, reinstaló), hay que volver a darla de alta
+  async _opPong(p, from) {
+    var pz = this.pz;
+    if (!pz || !pz.op || pz.op.g !== from || typeof p.oq !== 'string' || p.oq === pz.op.kid) return;
+    console.warn('[FENIX] PIN con el guardián: ' + from + ' ya no tiene la llave del alta; la doy de alta otra vez');
+    delete pz.op; this._opLast = 0;
+    await this._savePin();
+  },
+
+  // ---------- teléfono nuevo ----------
+  // → { kp } (K_pin) | { err, until }
+  async _opRecuperar(o, a2) {
+    var r = this.recovery, pcs = r.pieces[o] || {}, by = '';
+    Object.keys(pcs).forEach(function(i) { if (!by && pcs[i].kb && !pcs[i].net) by = pcs[i].by; });
+    var dev = by && r.askedDev && r.askedDev[by];
+    if (!dev) return { err: 'sin_guardian' };
+    var cg = fxOprfCegar(a2, o);
+    var x = await this._opPedir(dev, { type: 'fe', rid: r.rid, o: o, B: cg.B }, 'r:' + r.rid, false);
+    if (!x || x.err) return { err: (x && x.err) || 'no', until: x && x.until };
+    var xp = fxOprfDescegar(x.x, cg.r);
+    if (!xp) return { err: 'no' };
+    return { kp: fxOprfKpin(a2, xp), ch: x.ch, dev: dev, until: x.until };
+  },
+  // Abrió: prueba de éxito al guardián (su contador vuelve a cero)
+  _opExito(o, K, ev) {
+    if (!ev || !ev.ch || !ev.dev) return;
+    this._ctl(ev.dev, { type: 'fk', rid: this.recovery && this.recovery.rid, o: o, pr: fxOprfPrueba(_hex(fxOprfVk(K)), ev.ch) });
+  },
+};

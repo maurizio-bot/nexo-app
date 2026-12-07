@@ -345,6 +345,28 @@ class MsgNotifier(private val ctx: Context) {
     // notificación"). Por defecto AHORA es NO encender la pantalla con un mensaje: solo se postea la notificación y la
     // muestra el sistema (pantalla ambiente/bloqueo) sin forzar el brillo. Quien quiera que se encienda, lo activa en
     // Perfil (setWakeOnMessage). Las LLAMADAS siguen encendiendo la pantalla siempre (es otro camino, incomingCall).
+    // Aviso que no promete un mensaje («Puede haber mensajes nuevos: abre Nexbeat»): al tocarlo la app abre el chat del último sin leer.
+    // Lo pone el despertar de FCM sin escucha (NexoFcmService) y, SEG-5 (07-12), un sobre de grupo sin firma de su etiqueta (NetBg:
+    // build anterior o falso: sin nombre de grupo ni de persona). Devuelve el motivo si no salió, o null.
+    fun maybeNew(): String? {
+        val nm = NotificationManagerCompat.from(ctx)
+        if (!nm.areNotificationsEnabled()) return "Avisos desactivados"
+        val launch = notifLaunchIntent(ctx)?.putExtra(EXTRA_WAKE_TAP, "1")
+        val pi = if (launch != null) PendingIntent.getActivity(ctx, NexoFcmService.WAKE_NOTIF_ID,
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) else null
+        val b = NotificationCompat.Builder(ctx, CHANNEL_ID)
+            .setSmallIcon(msgIcon(ctx))
+            .setContentTitle("Nexbeat")
+            .setContentText(NativeLang.t(ctx, "fcm_maybe"))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+        if (pi != null) b.setContentIntent(pi)
+        try { nm.notify(NexoFcmService.WAKE_NOTIF_ID, b.build()) } catch (e: SecurityException) { return "Sin permiso de avisos" }
+        try { if (wakeOnMsg()) wakeScreen(5000) } catch (e: Throwable) { }
+        return null
+    }
     fun wakeOnMsg(): Boolean = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_WAKE, false)
     fun setWakeOnMsg(on: Boolean) { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(PREF_WAKE, on).apply() }
     fun wakeScreen(ms: Long) {

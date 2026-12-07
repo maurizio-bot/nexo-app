@@ -43,6 +43,9 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
          * «msg|msgId|de|para» (como e2eAckTag en la app). sign(campos) = esa firma con la clave de quien dice mandarlo, o null si no la
          * tenemos. Devuelve true = el sello cuadra; false = tenemos su clave y el sello falta o no cuadra (un tercero que dice ser él:
          * ni buzón, ni aviso, ni ✓✓); null = sin clave para comprobarlo (como antes).
+         * Seguridad 07-12: `sign` devuelve null SOLO si no hay clave de ese contacto; si la hay y la firma no se puede calcular, LANZA.
+         * Cualquier error (firma que falla, JSON roto) = false: un sello que no se pudo comprobar no se da por bueno (antes un error
+         * caía en null = «sin clave» y el mensaje entraba).
          */
         fun sealCheck(json: String, me: String, sign: (String) -> String?): Boolean? {
             if (me.isEmpty()) return null
@@ -54,7 +57,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
                 val exp = sign("msg|$mid|$from|${me.lowercase()}") ?: return null
                 val sl = o.optString("sl")
                 sl.isNotEmpty() && java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), sl.toByteArray(Charsets.UTF_8))
-            } catch (e: Exception) { null }
+            } catch (e: Throwable) { false }
         }
 
         /**

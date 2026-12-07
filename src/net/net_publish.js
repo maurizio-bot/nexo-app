@@ -2,7 +2,10 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
+import { huellaUniverso, escuchaEn, destinosReparto, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
 import { cupoPorMin, anotar as anotarPuntos, puntuar, ordenar as ordenarReles, COPIAS, cercaDelTope, elegirCopias } from '../core/ruta/reles_puntos.js';
+function _nidLc(x) { return String(x || '').toLowerCase(); }
+function soloP(ev) { var t = (ev && ev.tags || []).find(function(x) { return x && x[0] === 'p'; }); return t ? String(t[1] || '') : ''; }
 // Métodos de NetLink: PUBLICAR y BAJAR: eventos en los relés, buzón de archivos, publicar en varios y bajar por id.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
 
@@ -151,6 +154,7 @@ export const netPublish = {
   _readsVersion(list) {
     var k = (list || []).join(','), st = this.state;
     if (!st) return 0;
+    this._repNote(list);
     if (!st.myLee || st.myLee.k !== k) { st.myLee = { k: k, v: ((st.myLee && st.myLee.v) || 0) + 1 }; try { this._saveState(); } catch (e) {} }
     return st.myLee.v;
   },
@@ -173,6 +177,44 @@ export const netPublish = {
     var out = [];
     [this._pubRelayUrls(), this._ownList(), this._sparePool(), this.relayUrls()].forEach(function(l) { (l || []).forEach(function(u) { if (out.indexOf(u) < 0) out.push(u); }); });
     return out;
+  },
+  // ===== SEG-3 (07-12): reparto de etiquetas entre relés (src/core/ruta/reparto.js) =====
+  _repU() { try { return this._pubRelayUrls() || []; } catch (e) { return []; } },
+  _repH() { // NEXO_SIN_REPARTO: contraprueba (sin reparto)
+    if (typeof window !== 'undefined' && window.NEXO_SIN_REPARTO) return '';
+    var u = this._repU(); if (this._repHk !== u.join(',')) { this._repHk = u.join(','); this._repHv = huellaUniverso(u); } return this._repHv; },
+  // Una lista de «dónde leo» que anuncié (o que leerá mi parte nativa): se recuerda 24 h (alguien puede tener esa)
+  _repNote(list) {
+    var st = this.state; if (!st || !Array.isArray(list) || !list.length) return;
+    var now = Date.now(), k = list.join(','), h = (st.myLeeHist || []).filter(function(x) { return x && now - x.at < REPARTO_HIST_MS && x.k !== k; });
+    h.push({ k: k, at: now }); st.myLeeHist = h.slice(-8);
+  },
+  _repHist() { var now = Date.now(); return ((this.state && this.state.myLeeHist) || []).filter(function(x) { return x && now - x.at < REPARTO_HIST_MS; }).map(function(x) { return x.k.split(','); }); },
+  // ¿Este contacto publica lo mío repartido (me lo confirmó con mi misma huella)? → puedo escuchar sus etiquetas solo en su par
+  _repFrom(nx) { var t = this.state && this.state.peerTk; return !!(t && nx && t[nx] && t[nx] === this._repH()); },
+  // ¿Este contacto escucha repartido con mi misma lista común? → le publico solo en el par de la etiqueta
+  _repTo(nx) { var t = this.state && this.state.peerTs; return !!(t && nx && t[nx] && t[nx] === this._repH()); },
+  // Lo que viaja en un sobre de pareja: «te publico repartido» (tk)
+  _repFields(nx, body) { if (this._repTo(nx)) body.tk = this._repH(); },
+  // Lo que llega (de _deliver): ts (en saludo/aviso) = él escucha repartido; tk (solo en sobre de pareja de su app) = me publica repartido
+  _repRx(nx, o) {
+    var st = this.state, ch = false;
+    if (typeof o.ts === 'string' && /^[0-9a-f]{8}$/.test(o.ts)) { var ts = st.peerTs || (st.peerTs = {}); if (ts[nx] !== o.ts) { ts[nx] = o.ts; ch = true; } }
+    if (o.pv === 1 && !o.ps && !o.r) {
+      var tk = st.peerTk || (st.peerTk = {}), v = (typeof o.tk === 'string' && /^[0-9a-f]{8}$/.test(o.tk)) ? o.tk : '';
+      if ((tk[nx] || '') !== v) { if (v) tk[nx] = v; else delete tk[nx]; ch = true; this._tagSig = ''; console.log('[NET] ' + nx + (v ? ': publica lo mío en el par de relés de cada etiqueta (reparto)' : ': publica lo mío como siempre (sin reparto)')); } // i18n-ok: registro
+    }
+    if (ch) this._saveState();
+  },
+  // Receptor: las etiquetas (#p) y claves NIP-42 que van en el relé r. Las de quien publica repartido, solo en su par; el resto, en todos
+  _tagsOn(r) {
+    var self = this, u = this._repU(), leo = this.myReads(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
+    var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
+    (this.inTags || new Map()).forEach(function(nx, tag) { add(tag, self._repFrom(nx)); });
+    (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo
+    var gf = this.grpTagFrom || new Map();
+    (this.grpTags || new Map()).forEach(function(gid, tag) { add(tag, self._repFrom(_nidLc(gf.get(tag)))); });
+    return { p: p, keys: keys };
   },
   // Dónde lee este contacto (su último anuncio, si sigue vigente y cruza con lo mío) o null (= no lo sé: a todos los míos, como hasta la 3167)
   peerReads(nx) {
@@ -547,6 +589,7 @@ export const netPublish = {
     return new Promise(function(resolve, reject) {
       var open = [], cooling = [], reserva = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev);
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
+      if (lee && self._repTo(nx)) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); } // SEG-3: el par de relés de la etiqueta
       if (lee) {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).

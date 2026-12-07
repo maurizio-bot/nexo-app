@@ -124,7 +124,8 @@ export const BLE_RECEIVE_METHODS = {
     }
     // Fénix: pingeo, borrado y petición de recuperación (directos, sin 'to'); 3148: registro de sucesión y veto ('fs'/'fv', ocultos);
     // fase 3 (06-12): aviso «recuperé mi cuenta» ('fa') y «No fue él» ('fn'). sealed = llegó en un sobre de Jump (no es «en persona»)
-    if (/"type":"f[poqdsvan]"/.test(raw) && self.fenix) {
+    // Seguridad 07-12: 'fe'/'fr'/'fk' = PIN de 1 guardián evaluado con su Keystore (fenix_oprf.js)
+    if (/"type":"f[poqdsvanerk]"/.test(raw) && self.fenix) {
       var pf = null;
       try { pf = JSON.parse(raw); } catch (e) {}
       if (pf && !pf.to && self.fenix.handle(pf, data.deviceId, { sealed: !!data.sealed, hp: Number(pf.hp) || 0 })) return Promise.resolve(null);
@@ -199,19 +200,20 @@ export const BLE_RECEIVE_METHODS = {
       if (viaRelay) {
         // Clave pedida por otro teléfono: solo se acepta si aún no hay ninguna (un puente no puede
         // cambiar una clave ya conocida)
-        if (p.from && p.pk && !self._contactKey(p.from)) self._noteSenderKey(p.from, p.pk);
-        if (p.from && p.b2) self._notePeerBundle(p.from, p.b2);
+        // Seguridad 07-12: con la firma del kx comprobada (una firma falsa no fija nada)
+        var kxR = self._kxKeyStep(p, true).then(function() { if (p.from && p.b2) self._notePeerBundle(p.from, p.b2); });
         if (p.ss && p.from) self._noteSealPeer(p.from);
         if (p.nt && p.from) self._noteNetPeer(p.from);
         if (p.from && p.bd) diagNotePeerBuild(p.from, p.bd); // 3020: su build, para el diagnóstico
         if (p.from) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
         if (p.rq) self._sendKxRouted(p.from, false);
-        return Promise.resolve(null);
+        return kxR.then(function() { return null; }, function() { return null; });
       }
-      if (p.from && p.pk) self._noteSenderKey(p.from, p.pk);
+      // Seguridad 07-12 (punto 1): la clave del kx, con su firma comprobada (proponer un cambio de clave exige un kx firmado y reciente)
+      var kxKey = self._kxKeyStep(p, false).catch(function() {});
       if (p.from && p.pk && self.fenix && self.fenix.ent) self.fenix.ent.onKx(p.from, p.pk, data.deviceId); // 3148: llave vieja tras una sucesión
       if (p.from && !data.sealed && self.fenix && self.fenix.aviso) self.fenix.aviso.noteKx(p.from, data.deviceId, p.rd); // Fénix fase 3: qué teléfono es
-      if (p.from && p.b2) self._notePeerBundle(p.from, p.b2);
+      if (p.from && p.b2) kxKey = kxKey.then(function() { return self._notePeerBundle(p.from, p.b2); }).catch(function() {});
       // Ronda 2764: el kx dice quién está al otro lado de esta conexión: si la tenía apuntada como de otro, se corrige
       // (solo si su clave es la que conozco de él: un impostor no se lleva lo de otro)
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && p.pk && (!self._contactKey(p.from) || self._contactKey(p.from) === p.pk)) self._remapDevice(data.deviceId, p.from, 'kx');
@@ -229,6 +231,7 @@ export const BLE_RECEIVE_METHODS = {
         self.onDeviceFound({ id: data.deviceId, name: typeof p.nm === 'string' ? p.nm.substring(0, 40) : '', rssi: -60, nexoId: String(p.from).toUpperCase(), kx: true }); // 3184: kx = dijo quién es (se dibuja al momento)
       if (p.from && p.rs) self._noteRestored(p.from, p.pk, p.rs, p.rsg);
       if (p.fx && p.from) self._noteFenixPeer(p.from, data.deviceId, Number(p.fx) || 1);
+      if (p.fo && p.from && self.fenix && typeof self.fenix.notaOprf === 'function') self.fenix.notaOprf(p.from, p.fo); // seguridad 07-12
       if (p.from && typeof self._noteMediaCaps === 'function') self._noteMediaCaps(p.from, Number(p.md) || 0); // M2: ¿muestra AVIF?
       if (p.ss && p.from) self._noteSealPeer(p.from);
       if (p.nt && p.from) self._noteNetPeer(p.from);
@@ -248,7 +251,13 @@ export const BLE_RECEIVE_METHODS = {
       // y a una RESPUESTA ligera (lt) o del nativo con la app dormida (nk) no se le contesta nada: ya se sabe lo que hacía falta
       // (03-12: ni a una respuesta completa, rp: con MTU 23 los dos se contestaban en bucle sin fin; ble_keys.js `_sendKx`)
       if (p.rq || (p.j && !p.lt && !p.nk && !p.rp)) self._sendKx(data.deviceId, false, !!p.rq, !!(p.rq && p.id), true);
-      return Promise.resolve(null);
+      // Seguridad 07-12 (código rotativo v2): tras comprobar la clave (kx firmado), su llave si es contacto aceptado y, si no tiene
+      // la mía de ahora, se le manda en un kx ligero (solo si no se le acaba de contestar arriba)
+      var answered = !!(p.rq || (p.j && !p.lt && !p.nk && !p.rp)), devR = data.deviceId;
+      return kxKey.then(function() {
+        if (typeof self._ridNoteKx !== 'function') return null;
+        return self._ridNoteKx(p).then(function(need) { if (need && p.r2 && !answered) self._sendKx(devR, false, false, true, true); return null; }, function() { return null; });
+      });
     }
     // 3207: solicitud de contacto de cerca (o su respuesta): solo por un enlace directo, nunca de paso por otro teléfono
     if (p && p.type === 'nq') { if (!viaRelay && typeof self._onNearReq === 'function') self._onNearReq(data.deviceId, p); return Promise.resolve(null); }
@@ -398,7 +407,7 @@ export const BLE_RECEIVE_METHODS = {
           ctrl.t === 'ba'
         ));
         if (ctrl && (ctrl.type === 'ack' || ctrl.type === 'read_receipt')) {
-          if (self.ackSystem) self.ackSystem.processIncomingAck(content);
+          if (self.ackSystem) self.ackSystem.processIncomingAck(content, deviceId);
           return;
         }
         var msgSeq = 0;

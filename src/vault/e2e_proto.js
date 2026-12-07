@@ -12,6 +12,14 @@ import { e2eIsEncrypted, e2eEncryptText, e2eEncryptB64, e2eDecryptText, e2eDecry
 import { ratchetIsE2, ratchetEncryptText, ratchetEncryptB64, ratchetDecryptText, ratchetDecryptToB64 } from './e2e_ratchet.js';
 
 export var E1_GRACE_MS = 26 * 3600000;
+// SEG-4 (07-12, sesión de seguridad): RETIRO DEL PROTOCOLO 1 (sin anti-repetición, sin datos del sobre atados, ✓✓ sin firma). Desde esta
+// fecha (15-01-2027, hora de México) no se acepta el 1 ni para mensajes ni para confirmaciones, ni se cifra con él: lo que se escriba a
+// un contacto que siga en el 1 queda ⏳ (no se pierde) y sale en cuanto actualice (protocolo 2). Antes de la fecha, cada vez que un
+// contacto en el 1 aparece se le pide su paquete del 2 (kx con rq: ble_keys._p2Upgrade) y su chat avisa «actualiza Nexbeat».
+// Pruebas: window.NEXO_E1_CUTOFF (ms) adelanta la fecha.
+export var E1_CUTOFF_MS = Date.UTC(2027, 0, 15, 6, 0, 0);
+export function e1CutoffMs() { var w = (typeof window !== 'undefined') ? Number(window.NEXO_E1_CUTOFF) : 0; return w > 0 ? w : E1_CUTOFF_MS; }
+export function e1Retired(now) { return (now || Date.now()) >= e1CutoffMs(); }
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 
@@ -20,6 +28,7 @@ export function e2eOuterAd(from, to, id) { return _nid(from) + '|' + _nid(to) + 
 
 // ¿Se acepta un mensaje de protocolo 1 de este contacto?
 export function e2eAllowsE1(contact) {
+  if (e1Retired()) return false; // SEG-4
   return !(contact && contact.proto === 2 && Date.now() - (contact.proto2At || 0) > E1_GRACE_MS);
 }
 

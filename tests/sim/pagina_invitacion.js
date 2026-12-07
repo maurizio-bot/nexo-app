@@ -68,6 +68,15 @@ const r8b = load('#NX1N36C283-K7F3Q9WZ~' + encodeURIComponent('<b>Ana</b>9'));
 check('P8_nombre', r.ok && r.d.getElementById('title').textContent === 'Ana López te invita a Nexbeat' && r.d.getElementById('open').textContent === 'Hablar con Ana López' &&
   r.code === 'NX1N36C283-K7F3Q9WZ' && r.href.startsWith('intent://i/NX1N36C283-K7F3Q9WZ~Ana%20L%C3%B3pez#Intent;') &&
   r8b.ok && !r8b.d.querySelector('#title b') && r8b.d.getElementById('title').textContent === 'bAnab te invita a Nexbeat', { t: r.d.getElementById('title').textContent, h: r.href, t2: r8b.d.getElementById('title').textContent });
+// P9 (seguridad 07-12): «&2.» con la clave (80 cifras) y el secreto (39) viaja entero a la app y al «copiar»; el nombre no se lo come;
+// sin nombre también. Uno con cifras de más no se toma (y el enlace sigue valiendo como antes).
+const K9 = '2' + '1'.repeat(79), S9 = '3'.repeat(39);
+r = load('#NX1N36C283-K7F3Q9WZ~Ana&2.' + K9 + '.' + S9);
+const r9b = load('#NX1N36C283-K7F3Q9WZ~&2.' + K9 + '.' + S9);
+const r9c = load('#NX1N36C283-K7F3Q9WZ~Ana&2.' + K9 + '.' + S9 + '9');
+check('P9_clave_y_secreto', r.ok && r.d.getElementById('title').textContent === 'Ana te invita a Nexbeat' && r.href.startsWith('intent://i/NX1N36C283-K7F3Q9WZ~Ana&2.' + K9 + '.' + S9 + '#Intent;') &&
+  r9b.ok && r9b.href.startsWith('intent://i/NX1N36C283-K7F3Q9WZ~&2.' + K9 + '.' + S9 + '#Intent;') &&
+  r9c.ok && r9c.href.startsWith('intent://i/NX1N36C283-K7F3Q9WZ~Ana#Intent;'), { h: r.href, h2: r9b.href, h3: r9c.href, t: r.d.getElementById('title').textContent });
 // P7
 const reKt = (kt.match(/Regex\("(\^\(NX[^"]+)"\)/) || [])[1];
 const reHtml = (html.match(/var RE = \/(\^\(NX[^/]+)\//) || [])[1];

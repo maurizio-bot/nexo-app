@@ -1,5 +1,10 @@
 // NEXO — Enviador de «toques» FCM (despertador tipo WhatsApp, #87, Fase 2).
 //
+// OBSOLETO (SEG-1, 07-12): NO se usa ni está publicado. La app llama SOLO al de Cloudflare (push-sender/cloudflare/worker.js,
+// DEFAULT_SENDER en src/net/net_link_shared.js), que tiene el sello, los boletos por contacto, su retirada y el tope compartido.
+// Esta versión aceptaba el token crudo de cualquiera: si alguien la publicara por error sería un despertador sin protección, así que
+// ahora contesta 410 a todo. Se deja solo como referencia histórica.
+//
 // Lo ÚNICO que guarda la llave de Google (service account). Recibe «despierta al token X» y llama a FCM.
 // NUNCA ve el contenido del mensaje: solo el token (la «dirección» del teléfono). El mensaje real sigue
 // yendo por el camino normal de NEXO (Bluetooth/Wi-Fi o el buzón del relé), cifrado de punta a punta.
@@ -16,6 +21,7 @@ const { initializeApp } = require('firebase-admin/app');
 const { getMessaging } = require('firebase-admin/messaging');
 
 initializeApp();
+const OBSOLETO = true; // SEG-1: ver la cabecera
 
 // Antiabuso v1 (el token solo lo conocen los contactos, se comparte cifrado): límite de frecuencia por
 // token, best-effort EN MEMORIA (se reinicia en un arranque en frío; para algo duradero, Firestore — ver
@@ -41,6 +47,7 @@ function rateLimited(token) {
 exports.wake = onRequest({ cors: false, region: 'us-central1' }, async (req, res) => {
   try {
     if (req.method !== 'POST') { res.status(405).json({ error: 'usa POST' }); return; }
+    if (OBSOLETO) { res.status(410).json({ error: 'obsoleto: usa el enviador de Cloudflare' }); return; }
     const body = req.body || {};
     const token = (body.to == null ? '' : String(body.to)).trim();
     if (token.length < 20 || token.length > 4096) { res.status(400).json({ error: 'falta "to" (token FCM)' }); return; }

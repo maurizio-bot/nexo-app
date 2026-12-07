@@ -39,8 +39,12 @@ class OutboxRid(private val now: () -> Long = { System.currentTimeMillis() }) {
         if (e != epoch || s != sig) {
             val m = HashMap<String, String>()
             for ((nx, key) in keys) {
-                if (!NX.matches(nx) || !KEY.matches(key)) continue
-                for (d in -1L..1L) try { m[RidToken.token(key, e + d).lowercase()] = nx } catch (ex: Exception) { }
+                if (!NX.matches(nx)) continue
+                // seguridad 07-12: «v2,v1» = su llave secreta (solo para sus contactos) y la de su clave pública (transición): las dos valen
+                for (k in key.split(',').take(2)) {
+                    if (!KEY.matches(k)) continue
+                    for (d in -1L..1L) try { m[RidToken.token(k, e + d).lowercase()] = nx } catch (ex: Exception) { }
+                }
             }
             byToken = m; epoch = e; sig = s
         }

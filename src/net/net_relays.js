@@ -83,7 +83,7 @@ export const netRelays = {
       var was = r.open;
       if (!was) r.fails = (r.fails || 0) + 1; // 3114: intentos seguidos que no llegaron a abrir
       var stableFor = r.openedAt ? (Date.now() - r.openedAt) : 0; r.openedAt = 0;
-      r.open = false; r.ws = null; r.sub = null; r.subP = null; r.eoseOnce = false;
+      r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.eoseOnce = false;
       // P5: decide el retraso (reintento normal con backoff, o apartar el relé si flapea y quedan otros)
       var delay = self._noteRelayClose(r, url, stableFor);
       if (r._sidelined) { if (!r._sidelinedLog) { console.log('[NET] Relé inestable ' + _relayHost(url) + ': lo aparto ~' + Math.round(delay / 60000) + ' min (se cae sin parar)'); r._sidelinedLog = true; } }
@@ -312,9 +312,10 @@ export const netRelays = {
   // 3011: cierra una conexión muerta SIN esperar su cierre (en una conexión muerta puede tardar minutos) y reconecta ya
   _dropDead(url, r, why) {
     var ws = r.ws, was = r.open;
-    console.warn('[NET] Relé ' + _relayHost(url) + (why === 'cambio de red' ? ': la red cambió, reconecto por la nueva' : ' no contesta (' + why + '): conexión muerta, reconecto')); // i18n-ok: registro
+    if (why === 'reparto') console.log('[NET] Relé ' + _relayHost(url) + ': conexión nueva para identificarme solo con las etiquetas que le tocan (reparto)'); // i18n-ok: registro
+    else console.warn('[NET] Relé ' + _relayHost(url) + (why === 'cambio de red' ? ': la red cambió, reconecto por la nueva' : ' no contesta (' + why + '): conexión muerta, reconecto')); // i18n-ok: registro
     if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} }
-    r.open = false; r.ws = null; r.sub = null; r.subP = null; r.openedAt = 0; r.probing = false; r.eoseOnce = false;
+    r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.openedAt = 0; r.probing = false; r.eoseOnce = false;
     r.waits.forEach(function(fn) { try { fn(false, 'conexión muerta'); } catch (e) {} }); r.waits.clear();
     if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._peersDownSoon(); }
     r.retryAt = 0; r.backoff = 2000;
@@ -337,7 +338,9 @@ export const netRelays = {
     if (n) console.log('[NET] Sin confirmación de ' + (why || '?') + ': vuelvo a pedir a ' + n + ' relé(s) lo reciente (desde la vuelta anterior, 2 min como mucho; el envío salió hace ' + Math.round((now - fromMs) / 1000) + ' s)'); // i18n-ok: registro
     return n;
   },
-  _subscribe(r, fromMs) {
+  _subscribe(r, fromMs, tagsOnly) {
+    // Seguridad 07-12 (revisión previa, releprop M4): al cambiar mis etiquetas (llave de presencia nueva, reparto…), solo lo que cambió
+    if (tagsOnly && this._subDelta(r)) return;
     if (r.sub) this._send(r, ['CLOSE', r.sub]);
     if (r.subP) { this._send(r, ['CLOSE', r.subP]); r.subP = null; }
     // 3151: con el relé propio sano, este público solo publica (net_own.js). 3193: con datos móviles, tampoco escucha si no es de los 2
@@ -357,15 +360,42 @@ export const netRelays = {
       if (r.resyncAtS) since = Math.max(since, r.resyncAtS - 10);
       r.resyncAtS = Math.floor(Date.now() / 1000);
     }
-    var req = ['REQ', r.sub, { kinds: [KIND], '#p': Array.from(this.inTags.keys()).concat(Array.from(this.reqTags.keys())).concat(this.grpTags ? Array.from(this.grpTags.keys()) : []), since: since }]; // 06-12: y las de mis grupos
+    // SEG-3 (07-12): en este relé, solo las etiquetas que le tocan (src/core/ruta/reparto.js); antes, TODAS en cada relé
+    var on = this._tagsOn(r);
     // 06-12 (docs/PRESENCIA_RELES.md): y los avisos de presencia de mis contactos (por firmante; reemplazables: el relé da el último)
     var pf = this.presAuth && this.presAuth.size ? { kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 } : null;
+    if (!on.p.length && !pf) { r.sub = null; return; }
+    var req = on.p.length ? ['REQ', r.sub, { kinds: [KIND], '#p': on.p, since: since }] : ['REQ', r.sub]; // 06-12: y las de mis grupos
     // 06-12 (puente2 en rojo: «vuelta sin S» no llegaba nunca): un PUENTE solo deja subir REQ de UN filtro (gw_link.gwAllowUp) y tiraba
     // entera la de dos: en cuanto sabía la presencia de un contacto, quien sale por un puente no recibía NADA. Por un puente, la presencia
     // va en su propia suscripción (un puente anterior la rechaza sola y los mensajes siguen llegando)
-    if (pf && r.gw) { this._send(r, req); r.subP = r.sub + 'p'; this._send(r, ['REQ', r.subP, pf]); return; }
+    if (pf && r.gw && on.p.length) { this._send(r, req); r.subP = r.sub + 'p'; this._send(r, ['REQ', r.subP, pf]); return; }
     if (pf) req.push(pf);
     this._send(r, req);
+    r.subPs = on.p.slice(); r.subAs = pf ? pf.authors.join(',') : ''; r.subAtS = Math.floor(Date.now() / 1000);
+  },
+  // Cambiaron mis etiquetas (tick → _refreshTags): antes se volvía a pedir TODO a cada relé desde lastSeen − margen y bajaba otra vez
+  // lo ya visto (con la llave de presencia y el reparto de SEG-2/3, eso pasaba tras cada saludo). Ahora: si en ESTE relé nada cambió, no
+  // se toca; si cambió, lo que ya escuchaba se pide solo desde la suscripción anterior (10 s de margen) y lo NUEVO, con su historial
+  // de siempre. true = hecho; false = suscripción completa (sin una anterior, o por un puente, que solo deja un filtro).
+  _subDelta(r) {
+    if (!r.sub || !r.subPs || r.gw || r.subP || !r.open || !r.ws || !this._subWanted(r)) return false;
+    var on = this._tagsOn(r), old = new Set(r.subPs);
+    var pf = this.presAuth && this.presAuth.size ? { kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 } : null;
+    var as = pf ? pf.authors.join(',') : '', added = on.p.filter(function(t) { return !old.has(t); }), kept = on.p.filter(function(t) { return old.has(t); });
+    if (!added.length && kept.length === old.size && as === r.subAs) return true; // nada cambió en este relé
+    if (!on.p.length) return false;
+    var full = Math.max(0, Math.floor((this.state.lastSeen || (Date.now() - 2 * 86400000)) / 1000) - this._sinceMarginS());
+    var recent = Math.max(full, (r.subAtS || 0) - 10);
+    this._send(r, ['CLOSE', r.sub]);
+    r.sub = 'nx' + bytesToHex(_rnd(6));
+    var req = ['REQ', r.sub];
+    if (kept.length) req.push({ kinds: [KIND], '#p': kept, since: recent });
+    if (added.length) req.push({ kinds: [KIND], '#p': added, since: full });
+    if (pf) req.push(as === r.subAs ? Object.assign({}, pf, { since: Math.max(pf.since, (r.subAtS || 0) - 10) }) : pf);
+    this._send(r, req);
+    r.subPs = on.p.slice(); r.subAs = as; r.subAtS = Math.floor(Date.now() / 1000);
+    return true;
   },
 
   // ---------- 3193: DATOS MÓVILES (dueño 17-11: «Ok» a 2 conexiones y 2 copias) ----------
@@ -520,7 +550,13 @@ export const netRelays = {
   // NIP-42: el relé pide demostrar quién lee: se firma su reto con las claves de mis etiquetas
   _auth(url, r, challenge) {
     var self = this;
-    var keys = self.tagKeys.slice(0, 40), pending = keys.length;
+    var on = self._tagsOn(r), keys = on.keys.slice(0, 40), pending = keys.length; // SEG-3: solo las claves de las etiquetas que escucho en ESTE relé
+    // SEG-3: si en ESTA conexión ya firmé con claves que ahora no le tocan (antes del reparto), conexión nueva: el relé no suma las de antes
+    if (r.authWs && r.authWs === r.ws && r.authP && Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0; })) {
+      r.authWs = null; r.authP = null; self._dropDead(url, r, 'reparto'); return;
+    }
+    if (r.authWs !== r.ws) { r.authWs = r.ws; r.authP = new Set(); }
+    on.p.forEach(function(p) { if (self.tagSk && self.tagSk.get(p) && keys.indexOf(self.tagSk.get(p)) >= 0) r.authP.add(p); });
     r.authed = false;
     keys.forEach(function(sk) {
       var ev = _event(sk, 22242, [['relay', r.realUrl || url], ['challenge', challenge]], ''); // por un puente: el relé de verdad

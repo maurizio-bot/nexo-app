@@ -9,10 +9,16 @@ import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../v
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { feNoteOldKey } from '../fenix/fenix_entorno.js';
+import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
 import { isBlocked, msgWhileBlocked } from './bloqueo.js';
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 
+
+var KX_SKEW_MS = 10 * 60 * 1000; // seguridad 07-12: un kx firmado vale como «reciente» ±10 min
+function _kxSigText(p) { return 'nexo-kx-2|' + _normId(p.from) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn; }
+function _u8b64(u) { var bs = ''; for (var i = 0; i < u.length; i++) bs += String.fromCharCode(u[i]); return btoa(bs); }
+function _b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 
 export const BLE_KEY_METHODS = {
   // 3012: lo común de todo kx (quién soy y qué entiendo), sin el paquete de claves del protocolo 2. Lo usan el kx completo,
@@ -25,6 +31,7 @@ export const BLE_KEY_METHODS = {
     // mostraría como mensajes de texto)
     var pkt = { v: 1, type: 'kx', from: self.localNexoId, pk: pk, j: 1 };
     pkt.fx = 3; // Fénix: 1 = la cuenta; 2 = también los mensajes (segmentos); 3 = también fotos y archivos (2757)
+    pkt.fo = (self.fenix && typeof self.fenix.oprfNivel === 'function') ? self.fenix.oprfNivel() : 1; // seguridad 07-12: 1 = entiende 'fe'/'fr'/'fk' y 'fd' con hasta; 2 = PIN con su Keystore (OPRF)
     pkt.ss = 1; // entiende el remitente sellado (sobres 'sx' por Jump)
     pkt.nt = 1; // v6.13.0: internet por relés públicos
     // 3020: la build instalada (solo para el diagnóstico del otro: ver qué versión tiene cada contacto)
@@ -32,6 +39,7 @@ export const BLE_KEY_METHODS = {
     pkt.bf = 1; // ronda 2753: entiende trozos binarios de archivos por Bluetooth
     pkt.md = avifMd(); // M2 (paquete multimedia): 1 = esta app muestra fotos AVIF (probado en su WebView); sin md o 0 → JPEG
     pkt.ab = 1; // esperas eternas, punto 4: entiende varios acuses en un paquete «acks» (ble_ack _ackBatchFlush)
+    if (!(typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY)) pkt.r2 = 1; // seguridad 07-12: código rotativo v2 (ble_rid.js) y metadatos sellados por Jump
     if (self.localDeviceName) pkt.nm = String(self.localDeviceName).substring(0, 40); // ronda 2764: nombre del teléfono (el anuncio no lo trae)
     pkt.bg = 1; // ronda 2756: archivos grandes por Wi-Fi / Wi-Fi Direct (big_file.js)
     if (self.bigFiles && self.bigFiles.l2Ok) pkt.l2 = 1; // ronda 2758: y por Bluetooth L2CAP (Android 10+)
@@ -75,9 +83,11 @@ export const BLE_KEY_METHODS = {
     self._kxSentAt = self._kxSentAt || {};
     self._kxSentAt[key] = now;
     var peerNx = _normId(self._macToNexoId.get(_normMac(deviceId)) || _vNx(deviceId) || '');
-    initE2E().then(function() { return lite ? null : ratchetMyBundle(self._pqNeeded(peerNx)).catch(function() { return null; }); }).then(function(b2) {
+    var rid = {};
+    initE2E().then(function() { return typeof self._ridKxFields === 'function' ? self._ridKxFields(peerNx).then(function(o) { rid = o || {}; }) : null; }).then(function() { return lite ? null : ratchetMyBundle(self._pqNeeded(peerNx)).catch(function() { return null; }); }).then(function(b2) {
       var pkt = self._kxPacketBase();
       if (!pkt) return;
+      Object.assign(pkt, rid); // seguridad 07-12: mi llave del código rotativo, cifrada, solo a un contacto aceptado (ble_privacy `_ridKxFields`)
       if (typeof self._syncKxCard === 'function') self._syncKxCard(); // 3012: la tarjeta del nativo, al día
       if (lite) { pkt.lt = 1; if (request) pkt.id = 1; }
       else {
@@ -92,12 +102,81 @@ export const BLE_KEY_METHODS = {
       else if (reply) pkt.rp = 1;
       // Auditoría 23-11 (N-A): «recuperé mi cuenta: sesiones nuevas» (rs) va FIRMADO con mi identidad; sin firma, cualquiera cerca que
       // supiera mi clave pública hacía que mis contactos tiraran sus sesiones conmigo
-      if (pkt.rs) return e2eSign(new TextEncoder().encode('NEXO-RS-v1|' + _normId(pkt.from) + '|' + pkt.rs)).then(function(sg) {
-        if (sg) { var bs = ''; for (var i = 0; i < sg.length; i++) bs += String.fromCharCode(sg[i]); pkt.rsg = btoa(bs); } else delete pkt.rs;
+      // Seguridad 07-12 (punto 1): todo kx va FIRMADO con la identidad (marca de tiempo + nonce): _kxSign
+      var rsP = !pkt.rs ? Promise.resolve() : e2eSign(new TextEncoder().encode('NEXO-RS-v1|' + _normId(pkt.from) + '|' + pkt.rs)).then(function(sg) {
+        if (sg) pkt.rsg = _u8b64(sg); else delete pkt.rs;
+      });
+      return rsP.then(function() { return self._kxSign(pkt); }).then(function() {
         return self._sendMessageNative(deviceId, JSON.stringify(pkt), null);
       });
-      return self._sendMessageNative(deviceId, JSON.stringify(pkt), null);
     }).catch(function() {});
+  },
+
+  // Seguridad 07-12 (punto 1, aprobado por el dueño): el kx va firmado con la clave de identidad (ECDSA P-256, la misma de las firmas de
+  // los grupos) sobre «nexo-kx-2|from|pk|ts|nonce». ts = ahora (se acepta ±10 min), nn = nonce de 12 bytes, ks = la firma. Sin firma, un
+  // teléfono cercano mandaba un kx con el NEXO ID de otro y SU clave: se proponía un «cambio de clave». Ahora proponer un cambio exige un
+  // kx firmado, reciente y no repetido; uno sin firma (build anterior) solo vale como primera clave (TOFU) y deja el contacto «sin firma»
+  // (pkNoSig) hasta que llegue uno firmado. Modifica pkt; resuelve pkt (sin firma si aún no hay identidad).
+  _kxSign(pkt) {
+    if (!pkt || !pkt.from || !pkt.pk) return Promise.resolve(pkt);
+    var nn = new Uint8Array(12);
+    try { crypto.getRandomValues(nn); } catch (e) { return Promise.resolve(pkt); }
+    pkt.ts = Date.now();
+    pkt.nn = _u8b64(nn);
+    return e2eSign(new TextEncoder().encode(_kxSigText(pkt))).then(function(sg) {
+      if (sg) pkt.ks = _u8b64(sg); else { delete pkt.ts; delete pkt.nn; }
+      return pkt;
+    }, function() { delete pkt.ts; delete pkt.nn; return pkt; });
+  },
+
+  // ¿Cómo viene firmado este kx? 'fresh' = firma válida, reciente (±10 min) y su nonce no se había visto (puede proponer un cambio de clave);
+  // 'valid' = firma válida pero vieja o repetida (confirma la clave, no cambia nada); 'none' = sin firma (build anterior); 'bad' = firma falsa.
+  _kxCheck(p) {
+    var self = this;
+    if (!p || p.ks == null) return Promise.resolve('none');
+    if (typeof p.ks !== 'string' || p.ks.length > 200 || typeof p.nn !== 'string' || p.nn.length > 40 || !(Number(p.ts) > 0) || typeof p.pk !== 'string' || typeof crypto === 'undefined' || !crypto.subtle) return Promise.resolve('bad');
+    var sg, pkb;
+    try { sg = _b64u8(p.ks); pkb = _b64u8(p.pk); } catch (e) { return Promise.resolve('bad'); }
+    return crypto.subtle.importKey('raw', pkb, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']).then(function(k) {
+      return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sg, new TextEncoder().encode(_kxSigText(p)));
+    }).then(function(ok) {
+      if (!ok) return 'bad';
+      var now = Date.now(), ts = Number(p.ts);
+      if (Math.abs(now - ts) > KX_SKEW_MS) return 'valid';
+      self._kxNonces = self._kxNonces || new Map();
+      var nk = _normId(p.from) + '|' + p.nn;
+      if (self._kxNonces.has(nk)) return 'valid';
+      self._kxNonces.set(nk, now);
+      if (self._kxNonces.size > 500) { var cut = now - 2 * KX_SKEW_MS; self._kxNonces.forEach(function(t, k2) { if (t < cut) self._kxNonces.delete(k2); }); }
+      return 'fresh';
+    }).catch(function() { return 'bad'; });
+  },
+
+  // La clave que trae un kx (directo o, con viaRelay, pedido por otro teléfono): comprueba su firma y decide. Resuelve el estado de la firma.
+  _kxKeyStep(p, viaRelay) {
+    var self = this;
+    if (!p || !p.from || !p.pk) return Promise.resolve('none');
+    var nx = _normId(p.from);
+    return self._kxCheck(p).then(function(st) {
+      if (st === 'bad') { console.warn('[E2E] kx de ' + nx + ' con firma NO válida: ignorado'); return st; }
+      var known = self._contactKey(nx);
+      if (!known) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none'); return st; }
+      if (viaRelay) { if (known === p.pk && st !== 'none') self._kxSigMark(nx, p.pk, true); return st; } // un puente no cambia una clave ya conocida
+      if (known === p.pk) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none'); return st; }
+      if (st === 'fresh') { self._noteSenderKey(nx, p.pk); return st; }
+      console.warn('[E2E] kx de ' + nx + ' con OTRA clave y sin firma reciente: no se propone el cambio (' + st + ')');
+      return st;
+    });
+  },
+
+  // El contacto quedó con la clave de un kx firmado (kxSig = esa clave) o sin firmar (pkNoSig: «sin firma» hasta que llegue uno firmado)
+  _kxSigMark(nexoId, pk, signed) {
+    var nx = _normId(nexoId);
+    var contacts = _getBLEContacts();
+    var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || c.publicKey !== pk) return;
+    if (signed) { if (c.kxSig !== pk || c.pkNoSig) { c.kxSig = pk; delete c.pkNoSig; _saveBLEContacts(contacts); } }
+    else if (c.kxSig !== pk && !c.pkNoSig) { c.pkNoSig = 1; _saveBLEContacts(contacts); }
   },
 
   _contactKey(nexoId) {
@@ -126,10 +205,14 @@ export const BLE_KEY_METHODS = {
       // Decisión del dueño 23-11 (8A, auditoría C-N3): eso ya NO quita «sin verificar»: un kx «directo» no prueba nada (cualquiera cerca
       // lo manda con ese NEXO ID) y quien plantó la clave en la tarjeta tiene su privada. Solo se quita al comparar el número de
       // seguridad (setContactVerified) o al agregarse de cerca (alta con la solicitud cercana).
+      // Seguridad 07-12: una vez por sesión y clave, ¿su NEXO ID sale de esta clave? (contactos agregados por tarjeta, grupo o solicitud)
+      this._idkChecked = this._idkChecked || new Set();
+      if (!this._idkChecked.has(nx + '|' + pk)) { this._idkChecked.add(nx + '|' + pk); this._noteIdKey(nx, pk); }
       return true;
     }
     if (!c.publicKey) {
       c.publicKey = pk;
+      this._noteIdKey(nx, pk);
       console.log('[E2E] Clave de ' + nx + ' guardada');
       _saveBLEContacts(contacts);
       _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false });
@@ -145,6 +228,21 @@ export const BLE_KEY_METHODS = {
       _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: true });
     }
     return false;
+  },
+
+  // Seguridad 07-12 (punto 3): las cuentas nuevas tienen el NEXO ID sacado de su clave pública. Si el de este contacto sale de su clave,
+  // queda idk = esa clave (señal de verificación: un impostor con otra clave no puede tener ese ID). Un ID viejo (al azar) NO se rechaza.
+  _noteIdKey(nexoId, pk) {
+    var nx = _normId(nexoId);
+    if (!nx || !pk) return Promise.resolve(false);
+    return nexoIdMatchesPk(nx, pk).then(function(m) {
+      var contacts = _getBLEContacts();
+      var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      if (!c || c.publicKey !== pk) return m;
+      if (m && c.idk !== pk) { c.idk = pk; _saveBLEContacts(contacts); }
+      else if (!m && c.idk) { delete c.idk; _saveBLEContacts(contacts); }
+      return m;
+    }).catch(function() { return false; });
   },
 
   _checkSender(nexoId, key, proto) {
@@ -179,10 +277,26 @@ export const BLE_KEY_METHODS = {
     return (c && c.ss && c.publicKey) ? c.publicKey : null; // 5A
   },
 
+  // Seguridad 07-12 (hueco 4): el id que ven los puentes en un sobre es un alias AL AZAR (sin la hora que lleva el msgId de dentro:
+  // un puente sabía cuándo se escribió cada mensaje). Mismo alias para los reintentos del mismo mensaje (el puente los reconoce como
+  // repetidos); la custodia ('rk') que vuelve con el alias se traduce al de dentro (sxInnerId, ble_relay `intercept`).
+  _sxAlias(msgId) {
+    var a = new Uint8Array(9); crypto.getRandomValues(a);
+    var rnd = 'sx' + Array.from(a).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    if (!msgId) return rnd;
+    this._sxA = this._sxA || new Map(); this._sxI = this._sxI || new Map();
+    var al = this._sxA.get(msgId);
+    if (al) return al;
+    this._sxA.set(msgId, rnd); this._sxI.set(rnd, msgId);
+    if (this._sxA.size > 2000) { var k0 = this._sxA.keys().next().value; this._sxI.delete(this._sxA.get(k0)); this._sxA.delete(k0); }
+    return rnd;
+  },
+  sxInnerId(alias) { return (this._sxI && this._sxI.get(alias)) || null; },
+
   _sealString(nexoId, json, msgId) {
     var nx = _normId(nexoId), key = this._sealKeyFor(nx);
     if (!key) return Promise.resolve(json);
-    var id = msgId || ('sx' + Date.now().toString(36) + Math.random().toString(36).substr(2, 6));
+    var id = this._sxAlias(msgId);
     // 3012 (dueño 11-11: avisos sin mensaje): q:1 = lo de dentro NO es un mensaje visible (confirmación, clave, acción oculta):
     // el teléfono que lo recibe con la app en segundo plano o cerrada no avisa (BgInbox.kt)
     var quiet = !msgId || !!(this._quietOut && this._quietOut.has(msgId));
@@ -245,6 +359,7 @@ export const BLE_KEY_METHODS = {
   // se le pone ahora. Quien de verdad no lo anuncia (una build que no lo entiende) sigue sin fx.
   _applyFxKnown(nexoId) {
     var nx = _normId(nexoId);
+    if (typeof this._ridContactAdded === 'function') { try { this._ridContactAdded(nx); } catch (eR) {} } // seguridad 07-12: llave del código rotativo
     if (nx && this._mdKnown && this._mdKnown.has(nx)) { var mdK = this._mdKnown.get(nx); this._mdKnown.delete(nx); this._noteMediaCaps(nx, mdK); } // M2
     if (!nx || !this._fxKnown || !this._fxKnown.has(nx)) return;
     var contacts = _getBLEContacts();
@@ -277,6 +392,21 @@ export const BLE_KEY_METHODS = {
       console.log('[FENIX] ' + nx + ' recuperó su cuenta: sesiones de cifrado nuevas');
       ratchetResetPeer(nx, pk).catch(function() {});
     }).catch(function() {});
+  },
+
+  // SEG-4: un contacto que sigue en el protocolo 1 (p. ej. agregado y hablado solo por internet, sin kx completo) apareció: se le pide su
+  // paquete del 2 (kx completo con rq, por el camino que haya: internet o Bluetooth). Su app nueva contesta con el suyo → protocolo 2.
+  // Como mucho una vez cada 6 h por contacto. Si su app es vieja no contesta con paquete: su chat avisa «actualiza Nexbeat».
+  _p2Upgrade(nexoId, deviceId) {
+    var nx = _normId(nexoId);
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || !c.publicKey || c.pendingKey || c.proto === 2 || !deviceId) return false;
+    var m = this._p2At || (this._p2At = new Map()), now = Date.now();
+    if (now - (m.get(nx) || 0) < 6 * 3600000) return false;
+    m.set(nx, now);
+    console.log('[E2E] ' + nx + ' sigue en el protocolo 1: le pido su paquete del 2'); // i18n-ok: registro
+    this._sendKx(deviceId, true, true);
+    return true;
   },
 
   _markProto2(nexoId, key) {
@@ -356,7 +486,9 @@ export const BLE_KEY_METHODS = {
     delete c.pendingBundle; delete c.proto; delete c.proto2At; delete c.verified; delete c.pkHearsay; delete c.pkConflict; // H3: la clave nueva aceptada llegó directa del contacto (ya no es «de oídas»)
     // Ya anunció el protocolo 2 con esta clave: desde ya (lo pendiente no debe salir con el 1)
     if (pb && pb.ik === c.publicKey) { c.proto = 2; c.proto2At = Date.now(); }
+    delete c.idk;
     _saveBLEContacts(contacts);
+    self._noteIdKey(nx, c.publicKey);
     var noted = pb ? self._notePeerBundle(nx, pb) : Promise.resolve(false);
     console.log('[E2E] Clave nueva de ' + nx + ' aceptada por el usuario');
     var held = (self._held || []).filter(function(h) { return h.nx === nx; });

@@ -1,0 +1,29 @@
+// Réplica de plugins/nexo-ble/.../FenixOprf.kt (seguridad 07-12): la llave EC P-256 del guardián en el Keystore, por cuenta custodiada.
+// Igual que en Android: la privada NO sale (ningún método la devuelve; vive en self.keystore, fuera de los archivos de la app), la de
+// fxOprfEvaluar es un ECDH que devuelve SOLO la x de k·B (lo que da KeyAgreement «ECDH» del AndroidKeyStore), la llave sobrevive a
+// reiniciar la app y se pierde con «borrar datos» (opts.sinOprf = Android < 12, sin PURPOSE_AGREE_KEY → { disponible: false }).
+'use strict';
+const nodeCrypto = require('crypto');
+function oprfApi(self, wrap) {
+  self.keystore = self.keystore || new Map(); // alias → privada (hex); el JS no la ve
+  self.oprfStats = self.oprfStats || { evaluadas: 0, creadas: 0, borradas: 0 };
+  const lat = (fn) => setTimeout(fn, 5);
+  const ok = () => !self.opts.sinOprf;
+  const ecdh = (alias) => { const e = nodeCrypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(self.keystore.get(alias), 'hex')); return e; };
+  return {
+    fxOprfInfo: wrap('fxOprfInfo', (c) => lat(() => c.resolve({ disponible: ok(), sb: false }))),
+    fxOprfLlave: wrap('fxOprfLlave', (c, a) => {
+      if (!ok()) return lat(() => c.reject('Android < 12: sin PURPOSE_AGREE_KEY'));
+      const alias = String(a.alias || ''); if (!alias) return c.reject('alias requerido');
+      if (!self.keystore.has(alias)) { const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); self.keystore.set(alias, e.getPrivateKey('hex').padStart(64, '0')); self.oprfStats.creadas++; }
+      lat(() => c.resolve({ pub: ecdh(alias).getPublicKey('hex', 'uncompressed'), sb: false }));
+    }),
+    fxOprfEvaluar: wrap('fxOprfEvaluar', (c, a) => {
+      const alias = String(a.alias || '');
+      if (!ok() || !self.keystore.has(alias)) return lat(() => c.reject('sin llave'));
+      try { const x = ecdh(alias).computeSecret(Buffer.from(String(a.punto || ''), 'hex')); self.oprfStats.evaluadas++; lat(() => c.resolve({ x: x.toString('hex') })); } catch (e) { lat(() => c.reject('punto no válido')); }
+    }),
+    fxOprfBorrar: wrap('fxOprfBorrar', (c, a) => { if (self.keystore.delete(String(a.alias || ''))) self.oprfStats.borradas++; lat(() => c.resolve({ ok: true })); }),
+  };
+}
+module.exports = { oprfApi };

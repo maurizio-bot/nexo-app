@@ -16,6 +16,7 @@ const { importSrc } = require('./srcmod');
     relays: new Map([['wss://a', mkRelay('wss://a')], ['wss://b', mkRelay('wss://b')]]),
     state: { lastSeen: Date.now() - 3600000 }, inTags: new Map([['t', 1]]), reqTags: new Map(),
     _subWanted: () => true, _cellUnread() {}, _cellMode: () => false, _sinceMarginS: () => 120,
+    _tagsOn() { return { p: Array.from(this.inTags.keys()), keys: [] }; }, // SEG-3: en la app viene de net_publish (reparto por relé)
     _send(rel, msg) { if (msg[0] === 'REQ') reqs.push({ url: rel.url, since: msg[2].since }); },
   });
   const realNow = Date.now; let now = realNow();

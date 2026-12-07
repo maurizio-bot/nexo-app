@@ -166,6 +166,8 @@ export const BLE_CONTACT_METHODS = {
       _removeBLEContact(deviceUUID);
       // Ronda 2764: sus códigos rotativos dejan de reconocerse ya (antes, hasta la siguiente revisión, ~30 s)
       if (this._ridBook) this._ridBook.refresh(_getBLEContacts(), true).catch(function() {});
+      // Seguridad 07-12: mi código rotativo con llave nueva (el borrado tenía la vieja y me seguiría reconociendo en el aire)
+      if (typeof this._ridRotate === 'function') this._ridRotate(why);
       console.log('[ADD] Contacto eliminado: ' + deviceUUID);
       this.renderContactsList();
       this.renderNewDeviceBar();

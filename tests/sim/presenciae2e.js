@@ -4,6 +4,7 @@
 //  E2  B se va (app oculta): A lo da por ido en < 15 s por su aviso «me voy» (antes: hasta 150 s con el saludo viejo);
 //  E3  B vuelve: A lo ve en línea en < 10 s y B no mandó NINGÚN saludo (solo su aviso: un sobre para todos);
 //  E4  A abre el chat de B con su aviso reciente: no le saluda (gratis).
+//  E5  (SEG-2) otro contacto de B, con la llave de presencia de B, falsifica un aviso «de B» ante A: A lo descarta (firma de identidad).
 // Contraprueba: 3231 (sin presencia): E1 y E2 fallan.
 // Uso: node presenciae2e.js <dir_build>
 'use strict';
@@ -108,8 +109,33 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   // E4: A abre el chat de B (aviso reciente): ningún saludo
   const pA = netA.peers.get(idB) || {}; pA.helloAt = 0; pA.lastRx = Date.now() - 60000;
   r.E4_no_saluda = netA.probe(idB, 'Al abrir el chat') === false;
+  // E5 (SEG-2, 07-12): otro contacto de B (tiene su llave de presencia, que es una para todos) FALSIFICA un aviso «de B» ante A con otro
+  // token del toque y otra dirección de Tor. A no debe creerlo: el aviso de verdad lleva la firma de la identidad de B (base: lo cree).
+  const D = path.join(__dirname, '.deps/node_modules/@noble');
+  const { schnorr } = await import(path.join(D, 'curves/secp256k1.js'));
+  const { hmac } = await import(path.join(D, 'hashes/hmac.js'));
+  const { sha256 } = await import(path.join(D, 'hashes/sha2.js'));
+  const hx = (b) => Buffer.from(b).toString('hex');
+  const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+  const rawB = Buffer.from(netA.state.peerPres[idB], 'base64');
+  const now5 = Date.now(), w5 = Math.floor(now5 / (6 * 3600000));
+  const sk5 = Buffer.from((BigInt('0x' + hx(hmac(sha256, rawB, Buffer.from('pres|' + w5)))) % (N - 1n) + 1n).toString(16).padStart(64, '0'), 'hex');
+  const pub5 = hx(schnorr.getPublicKey(sk5));
+  const FORJADO = 'FORJADO-por-otro-contacto-' + 'z'.repeat(20);
+  const body5 = { t: now5 + 5000, v: 1, pv: 1, w: 0, f: FORJADO, o: 'a'.repeat(56) + '.onion', op: 80 };
+  const key5 = await crypto.subtle.importKey('raw', rawB, 'AES-GCM', false, ['encrypt']);
+  const iv5 = crypto.getRandomValues(new Uint8Array(12));
+  const ct5 = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv5, additionalData: Buffer.from('NEXO-PRES|' + w5) }, key5, Buffer.from(JSON.stringify(body5))));
+  const ev5 = { id: 'e5', pubkey: pub5, kind: 30078, created_at: Math.floor(now5 / 1000), tags: [['d', 'nx']], content: Buffer.concat([Buffer.from(iv5), Buffer.from(ct5)]).toString('base64') };
+  netA._presAuthors(netA._netContacts());
+  r.E5_firmante_reconocido = (netA.presAuth && netA.presAuth.get(pub5)) === idB;
+  const pB5 = netA.peers.get(idB) || {};
+  const tokAntes = pB5.fcmToken;
+  await netA._onPres(ev5);
+  await sleep(300);
+  r.E5_falso_rechazado = r.E5_firmante_reconocido && (netA.peers.get(idB) || {}).fcmToken === tokAntes && (netA.peers.get(idB) || {}).onion !== body5.o;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && !r.errores.length;
+  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRESENCIAE2E ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_presenciae2e.txt'), logs.join('\n'));

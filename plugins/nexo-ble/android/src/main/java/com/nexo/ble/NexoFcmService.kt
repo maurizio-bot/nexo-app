@@ -34,6 +34,9 @@ class NexoFcmService : FirebaseMessagingService() {
         // los contactos es el sello: sin él nadie puede mandar toques a este teléfono cuando el enviador los exija sellados.
         const val PREF_SEALED = "sealed"
         const val PREF_SEALED_FOR = "sealed_for"
+        // SEG-1 (07-12): la llave de boletos (llega con el sello, solo a este teléfono): con ella la app da a cada contacto su boleto
+        const val PREF_SEAL_K = "seal_k"
+        fun sealKeyOk(k: String?): Boolean = k != null && k.length in 40..64 && k.all { it.isLetterOrDigit() || it == '-' || it == '_' }
         const val PREF_DEG_AT = "deg_at"; const val PREF_OK_AT = "ok_at"
         // ¿Los toques de este teléfono llegan degradados? (el último toque de alta prioridad llegó normal, hace < 7 días)
         fun degradado(ctx: Context): Boolean = try {
@@ -56,7 +59,7 @@ class NexoFcmService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         // 14A: el sello del token viejo ya no sirve (la app pide uno nuevo al ver que falta)
-        try { getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PREF_TOKEN, token).remove(PREF_SEALED).remove(PREF_SEALED_FOR).apply() } catch (e: Exception) { }
+        try { getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(PREF_TOKEN, token).remove(PREF_SEALED).remove(PREF_SEALED_FOR).remove(PREF_SEAL_K).apply() } catch (e: Exception) { }
         // SEC-3 (03-11): el token es la "dirección" para despertar ESTE teléfono. La Fase 1 ya se probó, así que al
         // diagnóstico va SOLO un prefijo + largo (no el token entero), para que un diagnóstico compartido no deje a nadie
         // despertar este teléfono. El token completo sí se comparte con los contactos, cifrado, por el camino normal.
@@ -71,7 +74,9 @@ class NexoFcmService : FirebaseMessagingService() {
             val sealed = message.data["s"]
             if (sealOk(sealed)) try {
                 val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                prefs.edit().putString(PREF_SEALED, sealed).putString(PREF_SEALED_FOR, prefs.getString(PREF_TOKEN, "") ?: "").apply()
+                val k = message.data["k"]
+                prefs.edit().putString(PREF_SEALED, sealed).putString(PREF_SEALED_FOR, prefs.getString(PREF_TOKEN, "") ?: "")
+                    .putString(PREF_SEAL_K, if (sealKeyOk(k)) k else "").apply()
                 nlog("Sello del toque recibido (${sealed!!.length} car.): los contactos lo usarán para despertarme")
             } catch (e: Exception) { }
             else nlog("Sello del toque no válido: ignorado", "WARN")
@@ -118,26 +123,7 @@ class NexoFcmService : FirebaseMessagingService() {
 
     private fun wakeNotice() {
         // MsgNotifier.get crea los canales si no existen (init): reutilizamos el canal de mensajes, no uno nuevo.
-        val mn = MsgNotifier.get(this)
-        val nm = NotificationManagerCompat.from(this)
-        if (!nm.areNotificationsEnabled()) { nlog("Avisos desactivados: despertó sin aviso", "WARN"); return }
         // 2995: acción propia (llega siempre al plugin) + marca «despertar»: la app abre el chat si solo hay uno con mensajes sin leer
-        val launch = MsgNotifier.notifLaunchIntent(this)?.putExtra(MsgNotifier.EXTRA_WAKE_TAP, "1")
-        val pi = if (launch != null) PendingIntent.getActivity(
-            this, WAKE_NOTIF_ID,
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        ) else null
-        val b = NotificationCompat.Builder(this, MsgNotifier.CHANNEL_ID)
-            .setSmallIcon(MsgNotifier.msgIcon(this))
-            .setContentTitle("Nexbeat")
-            .setContentText(NativeLang.t(this, "fcm_maybe"))
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-        if (pi != null) b.setContentIntent(pi)
-        try { nm.notify(WAKE_NOTIF_ID, b.build()) } catch (e: SecurityException) { nlog("Sin permiso de avisos", "WARN") }
-        // Encender la pantalla unos segundos solo si el dueño lo pidió (Perfil → Avisos con la pantalla apagada).
-        try { if (mn.wakeOnMsg()) mn.wakeScreen(5000) } catch (e: Throwable) { }
+        MsgNotifier.get(this).maybeNew()?.let { nlog("$it: despertó sin aviso", "WARN") }
     }
 }

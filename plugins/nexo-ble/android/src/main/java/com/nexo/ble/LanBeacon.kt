@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap
  * Los dos avisan a la app (onPeer) con la marca, la dirección y el puerto: la app solo conecta si la marca es de un
  * contacto (la misma marca del día que en NSD) y comprueba la conexión con el cifrado. Nadie más sabe quién es.
  */
-class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT) {
+class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT, private val clock: () -> Long = { System.currentTimeMillis() }) {
     interface Listener {
         fun onPeer(token: String, host: String, port: Int)
         fun onLog(level: String, message: String) {}
@@ -38,6 +38,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT)
         const val PORT = 47824
         const val MAX_SWEEP_PREFIX = 22
         private val TOKEN_RE = Regex("^[0-9a-f]{16}$")
+        private val KEY_RE = Regex("^[0-9a-f]{64}$")
         // Auditoría (ronda 2774): topes contra una inundación de preguntas desde la misma red (marcas distintas para
         // saltarse el "no repetir"). Sin esto el mapa crecía sin fin (memoria) y cada paquete disparaba un aviso a la
         // app y una respuesta UDP (tormenta de eventos y reflejo). Una red normal tiene unos pocos NEXO: estos topes
@@ -48,6 +49,9 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT)
     }
 
     @Volatile private var token = ""
+    // Seguridad 07-12 (hueco 3): con llave (v2, hex 64) la marca se calcula aquí por época (cambia cada epochS aunque la app duerma)
+    @Volatile private var key = ""
+    @Volatile private var epochS = 900L
     @Volatile private var tcpPort = 0
     private var socket: DatagramSocket? = null
     @Volatile private var running = false
@@ -60,9 +64,18 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT)
 
     val localPort: Int get() = socket?.localPort ?: 0
 
+    /** La marca de ahora: con llave, la de la época (RidToken.lanToken); sin ella, la que dio la app (del día). */
+    fun currentToken(): String {
+        val k = key
+        if (!KEY_RE.matches(k)) return token
+        return try { RidToken.lanToken(k, clock() / 1000 / epochS) } catch (e: Exception) { token }
+    }
+
     @Synchronized
-    fun start(token: String, tcpPort: Int) {
+    fun start(token: String, tcpPort: Int, key: String = "", epochS: Long = 900L) {
         this.token = token
+        this.key = if (KEY_RE.matches(key)) key else ""
+        this.epochS = epochS.coerceAtLeast(1L)
         this.tcpPort = tcpPort
         if (socket != null) return
         val s = try { DatagramSocket(null).apply { reuseAddress = true; broadcast = true; bind(InetSocketAddress(udpPort)) } }
@@ -91,8 +104,9 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT)
     /** Pregunta a la red. sweep: también una a una a cada dirección (al unirse a una red o al volver a la app). */
     fun scan(sweep: Boolean) {
         val s = socket ?: return
-        if (token.isEmpty()) return
-        val msg = "NXQ1|$token|$tcpPort".toByteArray(Charsets.UTF_8)
+        val tk = currentToken()
+        if (tk.isEmpty()) return
+        val msg = "NXQ1|$tk|$tcpPort".toByteArray(Charsets.UTF_8)
         Thread({
             val targets = LinkedHashSet<InetAddress>()
             targets.add(InetAddress.getByName("255.255.255.255"))
@@ -113,7 +127,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT)
     /** Pregunta a direcciones concretas (pruebas; o una dirección conocida). */
     fun probe(targets: List<InetSocketAddress>) {
         val s = socket ?: return
-        val msg = "NXQ1|$token|$tcpPort".toByteArray(Charsets.UTF_8)
+        val msg = "NXQ1|${currentToken()}|$tcpPort".toByteArray(Charsets.UTF_8)
         targets.forEach { t -> try { s.send(DatagramPacket(msg, msg.size, t)) } catch (e: Exception) {} }
     }
 
@@ -122,7 +136,8 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT)
         if (f.size != 3 || (f[0] != "NXQ1" && f[0] != "NXA1")) return
         val t = f[1]
         val port = f[2].toIntOrNull() ?: return
-        if (!TOKEN_RE.matches(t) || t == token || port !in 1..65535) return
+        val mine = currentToken()
+        if (!TOKEN_RE.matches(t) || t == mine || t == token || port !in 1..65535) return
         val host = from.hostAddress ?: return
         // Auditoría (ronda 2774): presupuesto por ventana. Una inundación de preguntas (marcas distintas) se corta aquí
         // para no responder ni avisar a la app miles de veces (tormenta de eventos y reflejo UDP).
@@ -131,8 +146,8 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT)
             if (++winCount > MAX_PER_WINDOW) return
         }
         // Contestar a una pregunta (aunque ya lo conozcamos: el otro puede haberse reiniciado)
-        if (f[0] == "NXQ1" && token.isNotEmpty()) {
-            val reply = "NXA1|$token|$tcpPort".toByteArray(Charsets.UTF_8)
+        if (f[0] == "NXQ1" && mine.isNotEmpty()) {
+            val reply = "NXA1|$mine|$tcpPort".toByteArray(Charsets.UTF_8)
             try { socket?.send(DatagramPacket(reply, reply.size, from, fromPort)) } catch (e: Exception) {}
         }
         val key = "$t|$host|$port"

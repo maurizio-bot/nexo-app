@@ -10,13 +10,16 @@
  *    Dueño 07-12: ya no se ofrece sola (antes, con el primer contacto y otra vez a los 7 días). Al encenderlo se pide la contraseña y la
  *    copia se crea sola en Documentos/Nexbeat; al apagarlo deja de actualizarse y se borra el archivo (si no se puede, se dice). El aviso
  *    «ya no se actualiza» solo con el interruptor encendido.
- * Prueba: tests/sim/copiacuenta.js.
+ *  - Seguridad 07-12 (B): si lo de Google va con candado (la cuenta tiene PIN de Fénix o guardianes), «Ya tengo cuenta» pide el PIN de
+ *    Fénix o que un contacto confirme en persona (Fénix, tras arrancar) antes de abrir nada. Sin PIN ni guardianes, como antes, y en
+ *    Ajustes se dice que lo de Google se abre sin preguntar.
+ * Prueba: tests/sim/copiacuenta.js; candado: tests/sim/copiacandado.js.
  */
 import { t } from './i18n.js';
 import { fenixPinEsperaTexto } from './fenix_aviso_ui.js'; // 07-12: a qué hora se puede volver a probar el PIN
-import { copiaNativa, copiaEstado, copiaCrear, copiaApagar, copiaSync, bsMirar, olvidarRestos, restaurarDesdeBS, elegirCopia, restaurarDesdeArchivo } from '../fenix/copia_cuenta.js';
+import { copiaNativa, copiaEstado, copiaCrear, copiaApagar, copiaSync, bsMirar, olvidarRestos, restaurarDesdeBS, elegirCopia, restaurarDesdeArchivo, bsAbrirConCandado } from '../fenix/copia_cuenta.js';
 
-var K_FENIX = 'nexbeat_fenix_al_abrir', PASS_MIN = 8;
+var K_FENIX = 'nexbeat_fenix_al_abrir', K_BS = 'nexbeat_bs_candado', PASS_MIN = 8;
 function _get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function _set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function _del(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -96,6 +99,7 @@ export function yaTengoCuenta(mira, fin) {
   p.box.appendChild(_el('div', 'nx-ci-t', t('ci_buscando', 'Buscando tu cuenta…')));
   Promise.resolve(mira).then(function(bs) {
     var info = bs && bs.info;
+    if (info && info.candado) { console.log('[COPIA] Ya tengo cuenta: la cuenta está en Google con candado (PIN de Fénix o un guardián)'); return _candadoPant(p, info, fin, null); }
     if (info && info.acc) {
       console.log('[COPIA] Ya tengo cuenta: la cuenta estaba en Google Block Store');
       return restaurarDesdeBS(info).then(function(n) { _listo(p, n, fin); });
@@ -112,11 +116,46 @@ function _elegir(p, info, fin) {
     if (sel.cancelado) { console.log('[COPIA] Ya tengo cuenta: sin copia del teléfono → Fénix'); _fenix(p, fin); return; }
     if (sel.error) { _fenix(p, fin, t('ci_no_es_copia', 'Ese archivo no es una copia de Nexbeat.')); return; }
     // Google guardaba solo la llave (la cuenta no cabía): la copia se abre con ella, sin contraseña
+    if (info && info.candado && info.nx === sel.o.nx && sel.o.wm) return _candadoPant(p, info, fin, sel); // (o su contraseña: «Elegir otro»)
     if (info && info.L && info.nx === sel.o.nx && sel.o.wl) {
       return restaurarDesdeArchivo(sel, { L: info.L }, info.L).then(function(n) { _listo(p, n, fin); }).catch(function() { _clave(p, sel, info, fin); });
     }
     _clave(p, sel, info, fin);
   });
+}
+
+// Seguridad 07-12 (B): lo de Google con candado → el PIN de Fénix o la confirmación de un contacto (guardián) en persona
+function _candadoPant(p, info, fin, sel) {
+  var c = info.candado || {};
+  p.box.textContent = '';
+  p.box.appendChild(_el('div', 'nx-ci-t', t('ci_cand_t', 'Tu cuenta está en Google, protegida')));
+  p.box.appendChild(_el('div', 'nx-ci-s', c.pin ? t('ci_cand_s_pin', 'Para abrirla, escribe tu PIN de Fénix o pide a un contacto tuyo que confirme que eres tú.') : t('ci_cand_s_kb', 'Para abrirla, pide a un contacto tuyo que esté cerca con Nexbeat abierto que confirme que eres tú.')));
+  var msg = _el('div', 'nx-ci-m'); msg.id = 'nx-cand-msg';
+  if (c.pin) {
+    var inp = _el('input', 'nx-ci-in'); inp.id = 'nx-cand-pin'; inp.type = 'password'; inp.inputMode = 'numeric'; inp.autocomplete = 'off'; inp.placeholder = t('fx3_pin_ph_rec', 'Tu PIN de Fénix');
+    var ok = _btn('nx-cand-abrir', 'nx-ci-btn', t('ci_abrir', 'Abrir mi cuenta'));
+    p.box.append(inp, msg, ok);
+    var corriendo = false;
+    ok.onclick = function() {
+      if (corriendo || !inp.value) return;
+      corriendo = true; msg.textContent = ''; ok.textContent = t('ci_abriendo', 'Abriendo…');
+      var va = sel ? bsAbrirConCandado(info, { pin: inp.value }).then(function(r) { return restaurarDesdeArchivo(sel, { M: r.M }, info.L); }) : restaurarDesdeBS(info, { pin: inp.value });
+      va.then(function(n) { _listo(p, n, fin); }).catch(function(e) {
+        corriendo = false; ok.textContent = t('ci_abrir', 'Abrir mi cuenta');
+        msg.textContent = (e && e.message) === 'danada' ? t('ci_danada', 'La copia está dañada o se modificó: no se puede abrir.') : t('ci_cand_malo', 'Ese PIN no abre tu cuenta. Prueba otra vez.');
+        console.warn('[COPIA] Candado de Google: no abrió (' + (e && e.message) + ')');
+      });
+    };
+  } else p.box.appendChild(msg);
+  if (c.kb) {
+    var g = _btn('nx-cand-guardian', c.pin ? 'nx-ci-ghost' : 'nx-ci-btn', t('ci_cand_guardian', 'Pedir a un contacto que confirme'));
+    g.onclick = function() { _set(K_FENIX, '1'); _set(K_BS, '1'); _rm(p.ov); fin('fenix'); };
+    p.box.appendChild(g);
+  }
+  var otra = _btn('nx-cand-otra', 'nx-ci-ghost', t('ci_buscar_copia', 'Buscar la copia otra vez'));
+  otra.onclick = function() { _elegir(p, null, fin); };
+  p.box.appendChild(otra);
+  try { if (inp) inp.focus(); } catch (e) {}
 }
 
 function _clave(p, sel, info, fin) {
@@ -159,6 +198,7 @@ function _fenix(p, fin, aviso) {
 export function cuentaTrasArrancar(bi) {
   var B = function() { return bi || window.bleInterface || null; };
   if (_get(K_FENIX) === '1') { _del(K_FENIX); setTimeout(function() { _fenixArranca(B()); }, 1500); }
+  if (_get(K_BS) === '1') { _del(K_BS); _bsConGuardian(B); }
   window.addEventListener('nexo:copia:perdida', function() { _perdida(); });
 }
 
@@ -186,6 +226,29 @@ function _fenixArranca(bi) {
   });
   window.addEventListener('nexo:fenix:restored', function() { tt.textContent = t('prof_fenix_restored_toast', '✅ Cuenta recuperada. Reiniciando Nexbeat…'); st.textContent = ''; x.style.display = 'none'; });
   document.body.appendChild(c);
+}
+
+// Seguridad 07-12 (B): «Pedir a un contacto que confirme» con lo de Google con candado: en cuanto un guardián confirma en persona (su
+// respuesta trae K_bt), se abre lo de Google con ella (basta UNO: Google ya pide la cuenta de Google y el bloqueo de pantalla)
+function _bsConGuardian(B) {
+  var hecho = false;
+  var prueba = function() {
+    var fx = B() && B().fenix, r = fx && fx.recovery;
+    if (hecho || !r || !r.kbs) return;
+    var kbs = []; Object.keys(r.kbs).forEach(function(o) { kbs = kbs.concat(Object.keys(r.kbs[o] || {})); });
+    if (!kbs.length) return;
+    hecho = true;
+    bsMirar().then(function(bs) {
+      var info = bs && bs.info;
+      if (!info || !info.candado || !info.candado.kb) { hecho = false; return; }
+      return restaurarDesdeBS(info, { kbs: kbs }).then(function(n) {
+        console.log('[COPIA] Candado de Google abierto con la confirmación de un contacto en persona (' + n + ' contactos)');
+        try { fx.cancelRecovery(); } catch (e) {}
+        try { window.dispatchEvent(new CustomEvent('nexo:fenix:restored', { detail: { nexoId: info.nx.toUpperCase(), contacts: n } })); } catch (e) {}
+      });
+    }).catch(function(e) { hecho = false; console.warn('[COPIA] Candado de Google con un guardián: ' + (e && e.message)); });
+  };
+  window.addEventListener('nexo:fenix:recovery', prueba);
 }
 
 function _perdida() {
@@ -240,10 +303,12 @@ export function copiaPantallaCrear(listo) {
 export function copiaAjustes(sheet) {
   var st = sheet && sheet.querySelector('#nexo-copia-status'), box = sheet && sheet.querySelector('#nexo-copia-on');
   if (!st || !box) return;
-  if (!copiaNativa().guardar) { st.textContent = t('ci_aj_sin', 'Esta versión de Nexbeat aún no permite la copia.'); box.disabled = true; return; }
+  if (!copiaNativa().guardar) { st.textContent = t('ci_aj_sin', 'Esta versión de Nexbeat aún no permite la copia.') + (copiaEstado().googleAbierta ? ' ' + t('ci_aj_google_abierta', 'Ojo: tu cuenta también está en Google y se abre sin preguntar nada en un teléfono con tu cuenta de Google y tu bloqueo de pantalla. Para protegerla, pon un PIN de Fénix o ten contactos que la cuiden (Fénix).') : ''); box.disabled = true; return; }
   var pinta = function(msg) {
     var e = copiaEstado(); box.checked = e.on;
-    st.textContent = msg || (e.perdido ? t('ci_perdida_t', '⚠️ La copia de tu cuenta ya no se actualiza') : e.hay ? t('ci_aj_hay', '✅ Tienes una copia con contraseña en este teléfono; se actualiza sola.') : t('ci_aj_no', 'Aún no tienes una copia con contraseña. Con ella, si reinstalas Nexbeat vuelves en segundos.'));
+    // Seguridad 07-12 (B): sin PIN de Fénix ni guardianes, lo de Google se abre sin preguntar: se dice
+    var gA = e.googleAbierta ? ' ' + t('ci_aj_google_abierta', 'Ojo: tu cuenta también está en Google y se abre sin preguntar nada en un teléfono con tu cuenta de Google y tu bloqueo de pantalla. Para protegerla, pon un PIN de Fénix o ten contactos que la cuiden (Fénix).') : '';
+    st.textContent = (msg || (e.perdido ? t('ci_perdida_t', '⚠️ La copia de tu cuenta ya no se actualiza') : e.hay ? t('ci_aj_hay', '✅ Tienes una copia con contraseña en este teléfono; se actualiza sola.') : t('ci_aj_no', 'Aún no tienes una copia con contraseña. Con ella, si reinstalas Nexbeat vuelves en segundos.'))) + gA;
   };
   pinta();
   box.onchange = function() {

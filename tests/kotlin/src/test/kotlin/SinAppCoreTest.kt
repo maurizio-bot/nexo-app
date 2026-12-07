@@ -13,13 +13,13 @@ class SinAppCoreTest {
 
     private class Sink : SinAppCore.Sink {
         val sent = mutableListOf<Pair<String, String>>(); val stored = mutableListOf<String>(); val notes = mutableListOf<Pair<String, Boolean>>()
-        val ended = mutableListOf<String>(); var full = false; var card: String? = null; var key = true
+        val ended = mutableListOf<String>(); var full = false; var card: String? = null; var key = true; var broken = false
         override fun send(link: String, json: String) { sent.add(link to json) }
         override fun store(link: String, json: String): Boolean { if (full) return false; stored.add(json); return true }
         override fun notify(info: BgInbox.Info, only: Boolean) { notes.add(info.msgId to only) }
         override fun callEnded(from: String, offer: String) { ended.add("$from|$offer") }
         override fun kxCard(): String? = card
-        override fun ackSign(from: String, fields: String): String? = if (key) "firma($fields)" else null
+        override fun ackSign(from: String, fields: String): String? = if (broken) throw IllegalArgumentException("clave vacía") else if (key) "firma($fields)" else null
         override fun log(level: String, msg: String) {}
     }
     private var t = 1_000_000L
@@ -179,5 +179,15 @@ class SinAppCoreTest {
         // primer trozo de un texto largo (m / fr)
         val chunk = """{"t":"c","m":"msg_5","i":0,"n":3,"fr":"NX12345678","d":"x","sl":"firma(msg|msg_5|nx12345678|nx00000001)"}"""
         assertEquals(true, BgInbox.sealCheck(chunk, "NX00000001", sign))
+    }
+
+    // Seguridad 07-12: un error al calcular la firma (clave rota) NO es «sin clave»: el sello no se pudo comprobar → se descarta
+    @Test fun sealCheck_errorDeFirma_esFalse() {
+        assertEquals(false, BgInbox.sealCheck(chat, "NX00000001") { throw IllegalArgumentException("clave vacía") })
+    }
+    @Test fun claveRota_mensajeDescartado_sinBuzonNiAviso() {
+        val s = Sink(); s.broken = true; val c = core(s)
+        c.onBytes("aa", bytes(chat))
+        assertEquals(0, s.stored.size); assertEquals(0, s.notes.size); assertEquals(0, s.sent.size)
     }
 }

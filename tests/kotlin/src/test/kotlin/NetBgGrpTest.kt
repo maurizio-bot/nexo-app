@@ -1,6 +1,7 @@
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgGrp
 import com.nexo.ble.NetBgSaved
+import com.nexo.ble.Secp256k1
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -17,6 +18,10 @@ import kotlin.test.*
  *  - G2: lo de la app se guarda y se vuelve a leer igual (nexo_netbg_cfg.json), y lo que no cuadra se descarta;
  *  - G3: nunca viaja la llave de remitente (solo p/g/f).
  *  - G4 (07-12): el sobre de grupo (que el nativo no abre) no adelanta su `since`.
+ *  - G5 (SEG-5, 07-12): un evento con la etiqueta de un grupo mío pero SIN la firma de la clave de la etiqueta (cualquiera que la vea en
+ *    los relés lo publica; o una build anterior, que firmaba con una clave al azar) NO avisa con grupo ni nombre: aviso genérico (sin
+ *    quién ni grupo), uno cada 2 min como mucho, y el evento queda para la app igual. Base: «Ana: mensaje nuevo» en el grupo → ROJA.
+ *  - G6: NetBgGrp.signed y Secp256k1.verify rechazan firma tocada, id tocado y pubkey distinta de la etiqueta.
  * Base (sin gt): G1 sin aviso ni evento para la app → ROJA.
  */
 class NetBgGrpTest {
@@ -76,6 +81,50 @@ class NetBgGrpTest {
             // Solo lo mueve un sobre que abrió (el 1 a 1); en la app, lastSeen solo avanza si el sobre del grupo se abrió (net_grp._onGrpEv)
             assertEquals(since0, bg.lastSeen(), "un sobre de grupo sin abrir no adelanta el since del nativo")
         } finally { h.close() }
+    }
+
+    @Test fun sinFirmaDeLaEtiquetaAvisoGenerico() {
+        val h = Proc(ProcessBuilder(listOf("node", helper.path, "grp")).redirectError(ProcessBuilder.Redirect.INHERIT).start())
+        try {
+            val url = h.await("URL ").trim()
+            val cfg = NetBgSaved.fromApp(cfgFromApp(h, url))
+            val got = CopyOnWriteArrayList<List<Any>>()
+            val logs = CopyOnWriteArrayList<String>()
+            val bg = NetBg({ nx, name, msgId, isCall, group, _ -> got.add(listOf(nx, name, msgId, isCall, group)) }, { logs.add(it) })
+            bg.configure(cfg.me, cfg.relays, System.currentTimeMillis() - 60_000, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags)
+            bg.start()
+            Thread.sleep(1500)
+            val ev1 = h.ask(JSONObject().put("grp", JSONObject().put("gid", gid).put("k", k).put("old", true)).toString(), "PUBLISHED ").trim()
+            val t0 = System.currentTimeMillis()
+            while (got.isEmpty() && System.currentTimeMillis() - t0 < 8000) Thread.sleep(100)
+            val ev2 = h.ask(JSONObject().put("grp", JSONObject().put("gid", gid).put("k", k).put("old", true)).toString(), "PUBLISHED ").trim()
+            Thread.sleep(1500)
+            val kept = bg.drainForApp().map { JSONObject(it).optString("id") }
+            bg.stop()
+            assertEquals(1, got.size, "un solo aviso genérico (el segundo, frenado): $got / $logs")
+            assertEquals(listOf<Any>("", NetBg.GRP_GEN_NAME, NetBgGrp.noticeId(ev1), false, ""), got[0], "sin grupo ni nombre")
+            assertEquals(setOf(ev1, ev2), kept.toSet(), "los dos quedan para la app (ella los abre y comprueba)")
+        } finally { h.close() }
+    }
+
+    @Test fun firmaDeLaEtiquetaSeComprueba() {
+        val sk = NetBg.randomSk(); val p = Secp256k1.hex(Secp256k1.xOnly(sk))
+        val ev = NetBg.event(sk, 1059, listOf(listOf("p", p)), "abc/+=")
+        assertTrue(NetBgGrp.signed(ev, p), "bien firmada")
+        assertFalse(NetBgGrp.signed(ev, "cd".repeat(32)), "pubkey distinta de la etiqueta")
+        val other = NetBg.event(NetBg.randomSk(), 1059, listOf(listOf("p", p)), "abc")
+        assertFalse(NetBgGrp.signed(other, p), "firmada por otra clave (al azar)")
+        val badSig = JSONObject(ev.toString()); val sg = badSig.getString("sig")
+        badSig.put("sig", sg.substring(0, 126) + (if (sg.endsWith("0")) "1" else "0"))
+        assertFalse(NetBgGrp.signed(badSig, p), "firma tocada")
+        val badId = JSONObject(ev.toString()).put("content", "abd")
+        assertFalse(NetBgGrp.signed(badId, p), "contenido tocado (id no cuadra)")
+        // pubkey = etiqueta con firma copiada de otro evento: no cuadra
+        val forged = JSONObject(other.toString()).put("pubkey", p)
+        assertFalse(NetBgGrp.signed(forged, p), "pubkey puesta a mano")
+        val m = Secp256k1.sha256("x".toByteArray())
+        assertTrue(Secp256k1.verify(Secp256k1.sign(m, sk), m, Secp256k1.xOnly(sk)))
+        assertFalse(Secp256k1.verify(Secp256k1.sign(m, sk), Secp256k1.sha256("y".toByteArray()), Secp256k1.xOnly(sk)))
     }
 
     @Test fun seGuardaYSeLeeIgualYDescartaLoQueNoCuadra() {

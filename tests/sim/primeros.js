@@ -7,7 +7,7 @@
 //      se ponga el suyo en Perfil) y sin la guía larga de 10 pantallas.
 //  P3  llegó la invitación de Ana (Play/enlace, con su nombre): «Ana te está esperando» → [Hablar con Ana] → conectados SIN que nadie
 //      acepte (el enlace es el «sí» de Ana), se abre el chat con Ana y el saludo listo en la caja. Toques hasta el chat: 2, sin escribir nada.
-//  P4  a Ana le sale «Luis ya está en Nexbeat».
+//  P4  a Ana le sale «Luis se agregó con tu enlace. ¿Lo conoces?» con [Deshacer] (seguridad 07-12; antes «Luis ya está en Nexbeat»).
 //  P5  los avisos NO se piden al abrir; con el PRIMER CONTACTO (05-12): «¿Te aviso cuando Ana te escriba?» → el diálogo de Android.
 //  P6  nada encima del primer chat: ni el aviso de batería ni el de versión nueva.
 //  P7  M (sin enlace): tras la portada, la lista vacía trae (05-12) invitar con enlace, «Tengo su ID o su enlace», «Cerca de ti» en positivo
@@ -72,7 +72,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   await ready(A); await sleep(800);
   const idA = A.bi.localNexoId.toLowerCase();
   const inv = A.win.__nexoInvite.create(idA, 'Ana');
-  const m = /#(NX[0-9A-Z]{8})-([2-9A-HJ-NP-Z]{8})~([^\s]+)/.exec(inv.link) || [];
+  const m = /#(NX[0-9A-Z]{8})-([2-9A-HJ-NP-Z]{8})~([^\s&]+)(?:&2\.(\d{80}\.\d{39}))?/.exec(inv.link) || []; // seguridad 07-12: &2. = clave y secreto
   r.enlace_con_nombre = !!m[3] && decodeURIComponent(m[3]) === 'Ana';
 
   // P1: portada antes de cualquier diálogo
@@ -86,7 +86,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P1_ok = r.P1_portada && r.P1_frase && r.P1_sin_dialogos && r.P1_pide_bluetooth;
   await ready(L);
   // llega la invitación de Ana (Google Play la pasa al abrir por primera vez; también al tocar el enlace)
-  nL.emit('onInviteLink', { id: m[1].toLowerCase(), code: m[2], name: 'Ana', play: true });
+  nL.emit('onInviteLink', { id: m[1].toLowerCase(), code: m[2], name: 'Ana', x: m[4] || '', play: true });
 
   // P2: identidad automática, sin pantalla del nombre ni guía larga
   await sleep(4800); // la cadena de la bienvenida corre a los 4 s del arranque
@@ -116,7 +116,8 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
 
   // P4: a Ana le sale «Luis ya está en Nexbeat»
-  r.P4_aviso = await waitFor(() => /🎉 (L|Luis) ya está en Nexbeat/.test(txt(A, 'nx-pri-toast')), 5000);
+  // seguridad 07-12 (punto 2d): ya no en silencio: «Luis se agregó con tu enlace. ¿Lo conoces?» con [Deshacer]
+  r.P4_aviso = await waitFor(() => /(L|Luis) se agregó con tu enlace/.test(txt(A, 'nx-pri-toast')) && !!$(A, 'nx-pri-undo'), 5000);
 
   // P5: avisos con el primer contacto (antes de mandar nada)
   r.P5_tarjeta = await waitFor(() => /¿Te aviso cuando Ana te escriba\?/.test(txt(L, 'nx-pri-ask')), 6000);

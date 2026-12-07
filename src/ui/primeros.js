@@ -82,6 +82,7 @@ function _styles() {
     '#nx-pri-ask{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483646;background:var(--nx-sheet,#141526);border:1px solid var(--nx-line,#2a2b40);border-radius:18px;padding:16px;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:440px;margin:0 auto;}',
     '#nx-pri-ask .at{font-size:16px;font-weight:700;margin:0 0 4px;}',
     '#nx-pri-ask .as{font-size:13.5px;line-height:1.45;color:var(--nx-muted,#aab);margin:0 0 12px;}',
+    '#nx-pri-toast .nx-pri-undo{margin-left:8px;padding:4px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.7);background:rgba(0,0,0,.25);color:#fff;font:inherit;font-weight:600;cursor:pointer;}',
     '#nx-pri-toast{position:fixed;left:14px;right:14px;top:calc(12px + env(safe-area-inset-top,0px));z-index:2147483646;max-width:440px;margin:0 auto;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(0,200,255,.95),rgba(168,85,247,.95));color:#fff;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.4);}',
     '.nx-pri-empty{padding:18px 16px;display:flex;flex-direction:column;gap:10px;text-align:left;}',
     '.nx-pri-empty .eh{font-size:18px;font-weight:800;color:var(--nx-text,#fff);margin:0 0 2px;}',
@@ -180,7 +181,7 @@ var _pending = null, _nameReady = false;
 export function invitacionLlego(d) {
   var id = _nid(d && d.id);
   if (!/^nx[0-9a-z]{8}$/.test(id)) return false;
-  _pending = { id: id, code: String((d && d.code) || ''), name: String((d && d.name) || '').replace(/[<>]/g, '').slice(0, 30) };
+  _pending = { id: id, code: String((d && d.code) || ''), name: String((d && d.name) || '').replace(/[<>]/g, '').slice(0, 30), x: /^\d{80}\.\d{39}$/.test(String((d && d.x) || '')) ? d.x : '' }; // x: seguridad 07-12 (su clave y el secreto del enlace)
   if (_nameReady || displayNameLocked()) _showEspera();
   return true;
 }
@@ -241,7 +242,7 @@ function _showEspera() {
     // Recién instalada, el internet de Nexbeat tarda unos segundos en conectar: si aún no hay, se reintenta solo (hasta ~1 min)
     var tries = 0;
     var attempt = function() {
-      return Promise.resolve(bi.addByNexoId(inv.id, inv.code)).catch(function(err) {
+      return Promise.resolve(bi.addByNexoId(inv.id, inv.code, inv.x)).catch(function(err) {
         if (done || !(err && err.code === 'NET_DOWN') || ++tries > 20) throw err;
         return new Promise(function(res) { setTimeout(res, 3000); }).then(attempt);
       });
@@ -349,7 +350,21 @@ export function primerosInstall() {
   window.__nexbeatPrimeros = true;
   window.addEventListener('nexo:invite:joined', function(e) {
     var d = (e && e.detail) || {}, nm = d.name || String(d.id || '').toUpperCase(), put = function() { return nm; };
-    _toast(t('pri_unio', '🎉 {name} ya está en Nexbeat: escríbele.').replace(/\{name\}/g, put), 7000);
+    if (!d.undo) { _toast(t('pri_unio', '🎉 {name} ya está en Nexbeat: escríbele.').replace(/\{name\}/g, put), 7000); return; }
+    // Seguridad 07-12 (punto 2d): ya no se agrega en silencio: «X se agregó con tu enlace. ¿Lo conoces?» con [Deshacer] (quita el contacto)
+    _toast(t('pri_unio_enlace', '{name} se agregó con tu enlace. ¿Lo conoces?').replace(/\{name\}/g, put), 12000);
+    try {
+      var box = document.getElementById('nx-pri-toast'); if (!box) return;
+      var un = _el('button', 'nx-pri-undo', t('pri_deshacer', 'Deshacer')); un.id = 'nx-pri-undo';
+      un.onclick = function(ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        var bi = _bi(); var ok = !!(bi && typeof bi.undoInviteJoin === 'function' && bi.undoInviteJoin(d.id));
+        box.textContent = ok ? t('pri_deshecho', 'Listo: {name} ya no está en tus contactos.').replace(/\{name\}/g, put) : '';
+        setTimeout(function() { if (box.parentNode) box.parentNode.removeChild(box); }, 3000);
+      };
+      box.appendChild(document.createTextNode(' '));
+      box.appendChild(un);
+    } catch (e2) {}
   });
   window.addEventListener('nexo:ble:linkChange', function(e) {
     var d = (e && e.detail) || {};

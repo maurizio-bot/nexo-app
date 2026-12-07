@@ -25,6 +25,10 @@ export var FX_PIN_A2 = 1000000001;      // el perfil con el que se pone un PIN n
 export var FX_PIN_MIN = 8;              // dueño 07-12: con 1 solo contacto (la única regla con PIN), 8 cifras como mínimo
 // Tiempos crecientes tras un PIN equivocado al recuperar (dueño 07-12): 15 min, 30, 1 h, 2 h… (se dobla; tope 2^12 × 15 min)
 export var FX_PIN_ESPERA = 15 * 60000;
+// Seguridad 07-12 (aprobado): desde esta fecha, al recuperar ya NO se aceptan el PIN de PBKDF2 ni el de menos de FX_PIN_MIN cifras,
+// salvo que pase por el Keystore del guardián (OPRF, fenix_oprf.js: ahí ya no se puede probar fuera de línea). Hasta entonces, las
+// copias de 1 guardián se re-cifran solas con el esquema nuevo cuando el dueño está con su guardián (y Ajustes pide cambiar un PIN viejo).
+export var FX_PIN_CORTE = Date.UTC(2027, 2, 1); // 1 de marzo de 2027
 export var FX_AVISO_LONG = 48 * 3600000, FX_AVISO_SHORT = 24 * 3600000;
 
 // Cuántos trozos (n), cuántas confirmaciones (t), si hace falta PIN y cuánto dura el aviso, según los contactos válidos
@@ -54,6 +58,7 @@ export function fxPinA2(i) { return FX_A2_PERFILES[Number(i)] || null; }
 export async function fxPinKey(pin, saltHex, iters, o) {
   var p = String(pin == null ? '' : pin).replace(/\s+/g, '');
   if (!p || !/^[0-9a-f]{32}$/.test(saltHex || '')) return null;
+  if (fxPinViejoFuera(p, iters, o)) { console.warn('[FENIX] PIN del formato anterior (PBKDF2 o de menos de ' + FX_PIN_MIN + ' cifras): ya no se acepta sin el guardián'); return null; }
   var a2 = fxPinA2(iters);
   if (a2) return _argon2(p, _hexU8(saltHex), a2, o);
   if (Number(iters) >= 1000000000) { console.warn('[FENIX] PIN con un formato que esta versión no conoce: actualiza Nexbeat'); return null; }
@@ -71,6 +76,11 @@ async function _argon2(p, salt, a2, o) {
     } catch (e) { console.warn('[FENIX] Argon2id sin WebAssembly (' + ((e && e.message) || e) + '): lo calculo en JavaScript (mismo resultado, más lento)'); }
   }
   return new Uint8Array(await _a2js(pw, salt, { t: a2.t, m: a2.m, p: a2.p, dkLen: 32, asyncTick: 25 }));
+}
+// ¿Ese PIN ya no vale? (pasada la fecha de corte, sin OPRF: PBKDF2 o menos de FX_PIN_MIN cifras). o = { oprf, now }
+export function fxPinViejoFuera(p, iters, o) {
+  if ((o && o.oprf) || ((o && o.now) || Date.now()) < FX_PIN_CORTE) return false;
+  return !fxPinA2(iters) || String(p).length < FX_PIN_MIN;
 }
 // PIN NUEVO: de FX_PIN_MIN a 12 cifras (al recuperar se acepta el de antes, aunque tenga 6)
 export function fxPinOk(pin) { return new RegExp('^[0-9]{' + FX_PIN_MIN + ',12}$').test(String(pin == null ? '' : pin).replace(/\s+/g, '')); }

@@ -1,0 +1,143 @@
+// SEG-3 (07-12, sesión de seguridad): REPARTO DE ETIQUETAS entre relés (src/core/ruta/reparto.js). Antes, cada relé recibía en una sola
+// suscripción TODAS mis etiquetas y, si pedía identificarse (NIP-42), una firma con cada clave: el relé ligaba todo a mi IP. Dos teléfonos
+// de la build nueva, solo por internet, con 4 relés de prueba (uno pide identificarse):
+//  R0  el vector común con el nativo (tests/vectores/reparto.json) da lo mismo aquí;
+//  R1  cada uno confirma al otro que publica repartido (tk) y, desde ahí, cada etiqueta de A en B se escucha en EXACTAMENTE 2 relés (su par),
+//      ningún relé tiene todas las de A, y el relé que pide identificarse solo recibe firmas de las claves que escucha en él;
+//  R2  entrega: 10 textos de A a B y 10 de B a A llegan todos (se mide el tiempo; con --sin, la build sin reparto para comparar);
+//  R3  cae uno de los dos relés del par de la etiqueta de hoy: lo que A manda a B sigue llegando (B vuelve a escucharla en todos).
+// Contraprueba: la build anterior (o --sin) escucha cada etiqueta en los 4 relés (R1 en rojo).
+// Uso: node reparto.js <dir_build> [--sin]
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const { NostrRelay } = require('./nostr_relay');
+
+const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
+const SIN = process.argv.includes('--sin');
+const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
+let RELAYS = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
+const logs = [];
+const T0 = Date.now();
+const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
+async function boot(p) {
+  p.native.listeners = new Map();
+  p.native.calls = { push() {}, length: 0, filter() { return []; }, slice() { return []; }, forEach() {}, map() { return []; }, some() { return false; }, find() { return undefined; } };
+  const vc = new VirtualConsole();
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${ts()} [${p.name}] ${l}: ` + a.map(String).join(' ').substring(0, 260))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
+    url: 'https://' + p.name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) {
+      win.NEXO_NET_RELAYS = RELAYS.slice(); win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
+      if (SIN) win.NEXO_SIN_REPARTO = true;
+      Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      win.Capacitor = { Plugins: { NexoBLE: p.native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
+      const Real = win.WebSocket;
+      const tagged = (u) => { try { const x = new URL(String(u)); if (x.hostname === '127.0.0.1') { x.searchParams.set('p', p.name + '_'); return x.toString(); } } catch (e) {} return u; };
+      const WS = function (u, pr) { return pr ? new Real(tagged(u), pr) : new Real(tagged(u)); };
+      WS.CONNECTING = 0; WS.OPEN = 1; WS.CLOSING = 2; WS.CLOSED = 3; WS.prototype = Real.prototype;
+      win.WebSocket = WS;
+    },
+  });
+  const win = dom.window;
+  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  await sleep(800);
+  p.win = win;
+  return p;
+}
+const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+async function openChatWith(p, name) {
+  let row; for (let i = 0; i < 200 && !row; i++) { row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((r) => [].concat(name).indexOf((r.querySelector('.ble-contact-name') || {}).textContent) >= 0); if (!row) await sleep(100); }
+  click(p.win, row); await sleep(600); return !!row;
+}
+async function closeChat(p) { p.win.dispatchEvent(new p.win.CustomEvent('nexo:ble:closeChat', { detail: {} })); await sleep(300); }
+function sendText(p, t) { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); }
+async function addFound(p, name) {
+  let add = null;
+  const find = () => { const row = Array.from(p.win.document.querySelectorAll('#ble-new-device > div')).find((d) => (d.querySelector('span') || {}).textContent === name); return row && row.querySelector('button'); };
+  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = find(); if (!add && !p.win.bleInterface.isScanning) click(p.win, p.win.document.getElementById('ble-scan-btn')); }
+  click(p.win, add); await sleep(2000);
+  return !!add;
+}
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; } catch (e) {} await sleep(250); } return null; }
+const vis = (c) => { const s = String(c == null ? '' : c); if (s.charAt(0) === '{') { try { const o = JSON.parse(s); if (o && typeof o.t === 'string') return o.t; } catch (e) {} } return s; };
+const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat)).filter((m) => !m._own && vis(m.content).indexOf(pref) === 0).length;
+
+// Lo que el relé tiene suscrito / identificado de las conexiones de un teléfono
+function subsOf(relay, who) {
+  const p = new Set(), authed = new Set();
+  relay.wss.clients.forEach((c) => {
+    if ((c.tag || '').indexOf('p=' + who + '_') < 0) return;
+    (c.subs || new Map()).forEach((filters) => filters.forEach((f) => (f['#p'] || []).forEach((t) => p.add(t))));
+    (c.authed || new Set()).forEach((k) => authed.add(k));
+  });
+  return { p, authed };
+}
+
+(async () => {
+  const r = { prueba: 'reparto', build: path.basename(buildDir), sin: SIN };
+  const D = path.join(__dirname, '.deps/node_modules/@noble');
+  const { sha256 } = await import(path.join(D, 'hashes/sha2.js'));
+  const { bytesToHex } = await import(path.join(D, 'hashes/utils.js'));
+  const enc = (s) => new TextEncoder().encode(s);
+  const rep = (tag, u) => u.map((url) => ({ url, h: bytesToHex(sha256(enc('nexo-rep1|' + tag + '|' + url))) })).sort((a, b) => a.h < b.h ? 1 : a.h > b.h ? -1 : (a.url < b.url ? -1 : 1)).slice(0, 2).map((x) => x.url);
+  // R0: el vector común
+  const vec = JSON.parse(fs.readFileSync(path.join(__dirname, '../vectores/reparto.json'), 'utf8'));
+  r.R0_vector = bytesToHex(sha256(enc('nexo-rep1|' + vec.u.join(',')))).slice(0, 8) === vec.huella && vec.reparto.every((x) => JSON.stringify(rep(x[0], vec.u)) === JSON.stringify(x[1]));
+
+  const relays = [new NostrRelay(), new NostrRelay(), new NostrRelay(), new NostrRelay({ authRequired: true })];
+  RELAYS = [];
+  for (const x of relays) RELAYS.push(await x.start());
+  const radio = new Radio();
+  const A = { name: 'A', native: new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, { wifi: 'casa' })) };
+  const B = { name: 'B', native: new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'oficina' })) };
+  [A, B].forEach((p) => { radio.add(p.native); p.native.load(); });
+  await boot(A); await boot(B);
+  const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
+  A.win.bleInterface.togglePanel(); const paired = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
+  if (!paired) { console.log('REPARTO ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }))); process.exit(1); }
+  radio.block(A.native, B.native);
+  await openChatWith(A, ['B', 'A']); sendText(A, 'hola B'); await sleep(2500); await closeChat(A);
+  await openChatWith(B, ['A', 'B']); sendText(B, 'hola A'); await sleep(2500); await closeChat(B);
+  const netA = A.win.bleInterface.net, netB = B.win.bleInterface.net;
+  // R1: se confirman el reparto (tk) y B escucha cada etiqueta de A solo en su par
+  r.R1_tk_s = await waitFor(() => !!(netB.state.peerTk && netB.state.peerTk[idA] && netA.state.peerTk && netA.state.peerTk[idB]), 30000);
+  netA.tick(); netB.tick(); await sleep(2500);
+  const tagsA = Array.from((netB.inTags || new Map()).entries()).filter((e) => e[1] === idA).map((e) => e[0]);
+  const vistas = relays.map((x) => subsOf(x, 'B'));
+  r.R1_etiquetas_de_A = tagsA.length;
+  r.R1_relés_por_etiqueta = tagsA.map((t) => vistas.filter((v) => v.p.has(t)).length);
+  r.R1_par_correcto = tagsA.every((t) => { const par = rep(t, RELAYS); return RELAYS.every((u, i) => vistas[i].p.has(t) === (par.indexOf(u) >= 0)); });
+  r.R1_ninguno_con_todas = tagsA.length > 0 && vistas.every((v) => !tagsA.every((t) => v.p.has(t)));
+  const v4 = vistas[3];
+  r.R1_auth_solo_las_suyas = v4.authed.size > 0 && Array.from(v4.authed).every((k) => v4.p.has(k)) && tagsA.every((t) => v4.p.has(t) || !v4.authed.has(t));
+  r.R1 = r.R1_tk_s !== null && r.R1_relés_por_etiqueta.length > 0 && r.R1_relés_por_etiqueta.every((n) => n === 2) && r.R1_par_correcto && r.R1_auth_solo_las_suyas;
+  // R2: entrega en los dos sentidos
+  const t2 = Date.now();
+  await openChatWith(A, ['B', 'A']); for (let i = 0; i < 10; i++) { sendText(A, 'AB-' + i); await sleep(150); } await closeChat(A);
+  await openChatWith(B, ['A', 'B']); for (let i = 0; i < 10; i++) { sendText(B, 'BA-' + i); await sleep(150); } await closeChat(B);
+  r.R2_AB_s = await waitFor(async () => (await recibidos(B, idA, 'AB-')) >= 10, 60000);
+  r.R2_BA_s = await waitFor(async () => (await recibidos(A, idB, 'BA-')) >= 10, 60000);
+  r.R2_total_s = Math.round((Date.now() - t2) / 100) / 10;
+  r.R2 = r.R2_AB_s !== null && r.R2_BA_s !== null;
+  // R3: cae uno de los relés del par de la etiqueta de hoy de A→B
+  const hoy = tagsA[0] && Array.from(netB.inTags.keys()).find((t) => netB.inTags.get(t) === idA); // la primera es la de hoy (día 0)
+  const caido = hoy ? RELAYS.indexOf(rep(hoy, RELAYS)[0]) : -1;
+  if (caido >= 0) await relays[caido].stop();
+  await sleep(1500);
+  await openChatWith(A, ['B', 'A']); for (let i = 0; i < 3; i++) { sendText(A, 'R3-' + i); await sleep(200); } await closeChat(A);
+  r.R3_caido = caido >= 0 ? RELAYS[caido] : null;
+  r.R3_llega_s = await waitFor(async () => (await recibidos(B, idA, 'R3-')) >= 3, 90000);
+  r.R3 = r.R3_llega_s !== null;
+  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
+  const ok = r.R0_vector && (SIN ? true : r.R1) && r.R2 && r.R3 && !r.errores.length;
+  r.resultado = ok ? 'OK' : 'FALLO';
+  console.log('REPARTO ' + JSON.stringify(r));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_reparto.txt'), logs.join('\n'));
+  await Promise.all(relays.map((x, i) => (i === caido ? null : x.stop())));
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.log('REPARTO ' + JSON.stringify({ prueba: 'reparto', resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(path.join(__dirname, 'last_logs_reparto.txt'), logs.join('\n')); process.exit(1); });
