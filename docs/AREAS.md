@@ -72,6 +72,15 @@ No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 
 - **Largo (3+ meses):** (1) iPhone con fecha (BBM; bitchat salió en iPhone primero). (2) Una función viral con sentido en México
   (WeChat y sus sobres rojos). (3) Buzón y relés sin punto único de falla (KakaoTalk 2022).
 
+- **Del plan de lanzamiento revisado 07-12 (lo aprovechable; dueño: «sí» a 2, 3, 4, 6 y 7; nada de QR):** criterios de «se lanza / no se
+  lanza» con prueba y contraprueba. (2) **Campo del Concierto 2 → 20 → 100 teléfonos** en evento real: % entregados, tiempo para
+  encontrar al grupo, batería/hora; umbral propuesto (hipótesis, se ajusta con la de 20): < 90 % entregados o > 30 s para encontrar al
+  grupo = no se lanza en EDC (🔴 7). (3) **Suplantación**: prueba de hacerse pasar por otro contacto; si pasa, no se publica (dentro de
+  🔴 9). (4) **Archivo de la cuenta o del historial corrupto a propósito** (prueba en `tests/sim`): la identidad sobrevive y el chat no
+  se vacía (cuarentena del archivo dañado); si se pierde algo, no se publica. (6) **Batería en reposo 24 h** con la app instalada y sin
+  uso: < 2 %/día; si Android la marca o gasta más que WhatsApp, no se lanza (en el diagnóstico). (7) **Prueba cerrada**: los 12
+  probadores instalan desde Play y conservan contactos y chats (paso de GitHub a la tienda, `TIENDA.md` §1); si pierden algo, no se abre.
+
 Pesos de cada área (hecho / total, 04-12 noche, APK 3219; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/76 · 3 → 31,8/43 · 4 → 21,2/34 · 5 → 16,8/21 · 6 → 5/22 · 7 → 16,8/31.
 
 ## 1. Seguridad — 54 %
