@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 Menerima audio",
   chat_receiving_file: "📄 Menerima ",
   chat_file_generic: "file",
-  chat_retry: "↻ Coba lagi",
   chat_perm_title: "Izin diperlukan",
   chat_perm_body: "Nexbeat memerlukan Bluetooth dan \"Perangkat di sekitar\" untuk berkomunikasi dengan ponsel lain tanpa internet.",
   chat_perm_sub: "Jika Anda sudah memberikannya di Setelan, aplikasi akan lanjut sendiri.",

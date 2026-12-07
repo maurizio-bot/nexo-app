@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 正在接收语音",
   chat_receiving_file: "📄 正在接收 ",
   chat_file_generic: "文件",
-  chat_retry: "↻ 重试",
   chat_perm_title: "需要权限",
   chat_perm_body: "Nexbeat 需要蓝牙和“附近的设备”权限，才能在没有网络时与其他手机通信。",
   chat_perm_sub: "如果你已在设置中授予权限，应用会自动继续。",

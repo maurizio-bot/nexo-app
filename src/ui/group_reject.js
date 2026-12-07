@@ -9,7 +9,7 @@ import { t } from './i18n.js';
 
 export function rejectText() { return t('grp_rej_msg', 'No se entregó: solo los administradores pueden escribir en este grupo'); }
 
-// La burbuja (div .message) marcada: estado «!» rojo y la línea que explica por qué. Sin «Reintentar» (no saldría).
+// La burbuja (div .message) marcada: estado «!» rojo y la línea que explica por qué. Sin pulpito ni «Intentar ya» (no saldría).
 export function paintRejected(div) {
   if (!div || typeof document === 'undefined') return;
   div.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read');
@@ -19,7 +19,8 @@ export function paintRejected(div) {
     st.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read');
     st.classList.add('status-failed'); st.textContent = '!';
   }
-  var r = div.querySelector('.msg-retry'); if (r) r.remove();
+  Array.prototype.forEach.call(div.querySelectorAll('.nx-pulpito, .nx-pulp-x, .nx-pulp-info, .nx-pulp-fail'), function(r) { r.remove(); }); // 07-12: sin pulpito
+  div.classList.remove('nx-stuck', 'nx-pulp-dead'); div._nxStuck = false;
   if (!div.querySelector('.nx-rej-note')) {
     var n = document.createElement('div');
     n.className = 'nx-rej-note';

@@ -638,4 +638,11 @@ export default {
   ci_restos_t: "Buat akun baru?",
   ci_tengo: "Saya sudah punya akun",
   ci_volver: "Kembali",
+  pulp_aria: "Mengirim; ketuk untuk melihat",
+  pulp_wait: "Menunggu {name} berada di dekat atau punya internet; dicoba otomatis",
+  pulp_wait_grp: "Menunggu anggota grup berada di dekat atau punya internet; dicoba otomatis",
+  pulp_now: "Coba sekarang",
+  pulp_fail_file: "Gagal: file sudah tidak ada di ponsel",
+  pulp_fail_24h: "Gagal terkirim dalam 24 jam",
+  pulp_dead_aria: "Gagal mengirim; ketuk untuk melihat",
 };

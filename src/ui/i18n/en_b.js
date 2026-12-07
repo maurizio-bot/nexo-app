@@ -638,4 +638,11 @@ export default {
   ci_restos_t: "Create a new account?",
   ci_tengo: "I already have an account",
   ci_volver: "Back",
+  pulp_aria: "Sending; tap to see",
+  pulp_wait: "Waiting for {name} to be nearby or online; it keeps trying on its own",
+  pulp_wait_grp: "Waiting for group members to be nearby or online; it keeps trying on its own",
+  pulp_now: "Try now",
+  pulp_fail_file: "Couldn't send: the file is no longer on the phone",
+  pulp_fail_24h: "Couldn't send in 24 hours",
+  pulp_dead_aria: "Couldn't send; tap to see",
 };

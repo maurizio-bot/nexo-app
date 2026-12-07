@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 음성 받는 중",
   chat_receiving_file: "📄 받는 중: ",
   chat_file_generic: "파일",
-  chat_retry: "↻ 다시 시도",
   chat_perm_title: "권한이 필요해요",
   chat_perm_body: "Nexbeat가 인터넷 없이 다른 휴대전화와 대화하려면 Bluetooth와 \"근처 기기\" 권한이 필요해요.",
   chat_perm_sub: "설정에서 이미 허용했다면 앱이 알아서 계속 진행해요.",

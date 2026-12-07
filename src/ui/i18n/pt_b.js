@@ -638,4 +638,11 @@ export default {
   ci_restos_t: "Criar uma conta nova?",
   ci_tengo: "Já tenho conta",
   ci_volver: "Voltar",
+  pulp_aria: "Enviando; toque para ver",
+  pulp_wait: "Esperando que {name} esteja perto ou tenha internet; tenta sozinho",
+  pulp_wait_grp: "Esperando que os do grupo estejam perto ou tenham internet; tenta sozinho",
+  pulp_now: "Tentar agora",
+  pulp_fail_file: "Não foi possível: o arquivo não está mais no telefone",
+  pulp_fail_24h: "Não foi possível enviar em 24 horas",
+  pulp_dead_aria: "Não foi possível enviar; toque para ver",
 };

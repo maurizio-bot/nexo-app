@@ -11,6 +11,7 @@
 'use strict';
 
 import { t, getLang } from './i18n.js';
+import { blockPulpito } from './pulpito_envio.js';
 
 export var BLOCK_GAP_MS = 5000;      // hasta cuánto entre un mensaje y el siguiente para juntarlos
 var _mo = null, _moEl = null, _queued = false, _busy = false, _wQueued = false;
@@ -97,28 +98,9 @@ function _blockStatus(el, src) {
   if (b.textContent !== tx) b.textContent = tx;
 }
 
-// 01-12 (dueño, captura): con «Reintentar» en varias líneas del bloque, cada una sacaba su botón y el bloque se deformaba. Ahora el
-// bloque lleva UNO solo, al final (como la hora y las palomitas), que reintenta TODAS las líneas atascadas; el de cada línea se oculta
-// por CSS pero sigue ahí (es el que sabe reintentar su mensaje: render.js `_showRetry`).
-function _blockRetry(el, rows) {
-  var meta = el.querySelector('.msg-meta');
-  var b = meta ? meta.querySelector('.nx-blk-retry') : null;
-  if (!meta || !rows || !rows.length) { if (b) b.remove(); return; }
-  if (!b) {
-    b = document.createElement('button');
-    b.className = 'msg-retry-blk nx-blk-retry';
-    b.style.cssText = 'margin-left:8px;padding:1px 8px;font-size:12px;line-height:1.5;border-radius:10px;cursor:pointer;';
-    b.textContent = t('chat_retry', '↻ Reintentar');
-    b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
-    b.onclick = function(e) {
-      e.stopPropagation(); e.preventDefault();
-      var blk = [], n = el;
-      while (n && n.classList.contains('nx-blk')) { blk.unshift(n); if (n.classList.contains('nx-blk-first')) break; n = n.previousElementSibling; }
-      blk.forEach(function(r) { var rb = r.querySelector('.msg-meta .msg-retry'); if (rb) rb.click(); });
-    };
-    meta.appendChild(b);
-  }
-}
+// 01-12 (dueño, captura) → 07-12: en un bloque, UN solo pulpito al final (como la hora y las palomitas) en vez del de cada línea
+// atascada; tocarlo explica y su «Intentar ya» reintenta TODAS las líneas atascadas (pulpito_envio.js).
+function _blockPulp(el, rows) { blockPulpito(el, rows); }
 
 function _unsize(el) {
   el.style.minWidth = '';
@@ -136,7 +118,7 @@ function _paintBlock(list) {
     var pos = n < 2 ? '' : (i === 0 ? 'nx-blk-first' : (i === n - 1 ? 'nx-blk-last' : 'nx-blk-mid'));
     BLK.forEach(function(c) { var on = n > 1 && (c === 'nx-blk' || c === pos); if (el.classList.contains(c) !== on) el.classList.toggle(c, on); });
     _blockStatus(el, (n > 1 && i === n - 1) ? worst : null);
-    _blockRetry(el, (n > 1 && i === n - 1) ? list.filter(function(r) { return !!r.querySelector('.msg-meta .msg-retry'); }) : null);
+    _blockPulp(el, (n > 1 && i === n - 1) ? list.filter(function(r) { return r.classList.contains('nx-stuck'); }) : null);
     if (n < 2 && el.dataset.nxW) _unsize(el);
   });
 }
