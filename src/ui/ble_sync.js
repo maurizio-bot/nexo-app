@@ -349,6 +349,12 @@ export const ackSync = {
   _syncSendAtt(deviceId, nx, m) {
     var self = this, bi = self.ble, id = m.msgId || m.messageId;
     if ((m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || m.onceSeen) return Promise.resolve(false);
+    // 07-12 (blobdup.js, roja con la sincronía S2): ya va a él por otro lado → no se manda otra vez. Con el puntero en su buzón de
+    // archivos (o subiendo) lo baja él al conectarse; un envío en curso con ese id ya lo lleva. Antes salía a la vez por el buzón y por
+    // el Bluetooth recién aparecido (lo mismo que 3030 evitó en la reanudación).
+    var busy = typeof self._blobBusyFor === 'function' ? self._blobBusyFor(id, nx) : '';
+    var st = self.outgoingStreams && self.outgoingStreams.get(id);
+    if (busy || (st && !st.aborted)) { console.log('[SYNC] ' + nx + ': el adjunto ' + id + ' ya va por ' + (busy ? 'su buzón de archivos (' + busy + ')' : 'un envío en curso') + ': no se reenvía'); return Promise.resolve(false); }
     var hyd = typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments([m]) : Promise.resolve([m]);
     return Promise.resolve(hyd).then(function(l) {
       var h = (l && l[0]) || m, type = h.attachmentType, payload = h.attachmentPayload, meta = h.attachmentMeta || {};

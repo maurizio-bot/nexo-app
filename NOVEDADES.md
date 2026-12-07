@@ -21,12 +21,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Copia de tu cuenta en el teléfono: ahora se activa con un interruptor en Ajustes → Copia de seguridad y se guarda sola en Documentos › Nexbeat.
+- Copia de tu cuenta: interruptor en Ajustes → Copia de seguridad; se guarda sola en Documentos › Nexbeat.
 - El enlace de invitación vuelve a abrir Nexbeat.
-- Deslizar hacia abajo la lista de chats también pone al día tus chats con cada contacto.
-- Ya no hay botón «Reintentar»: Nexbeat reintenta sola. Mientras se envía, un círculo girando; si no se pudo, una ✕ (tócala para intentar ya).
-- Fotos, archivos y chats de grupo también se ponen al día entre teléfonos.
-- El puntito rojo de Ajustes ahora te lleva a lo nuevo.
+- Deslizar hacia abajo los chats también los pone al día.
+- Sin botón «Reintentar»: Nexbeat reintenta sola. Enviando: un círculo; si no se pudo: una ✕ (tócala para intentar ya).
+- Fotos, archivos y grupos también se ponen al día entre teléfonos.
+- El puntito rojo de Ajustes te lleva a lo nuevo.
 </es-419>
 <!-- /APK -->
 
