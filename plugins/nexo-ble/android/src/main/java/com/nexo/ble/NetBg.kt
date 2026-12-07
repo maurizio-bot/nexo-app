@@ -114,29 +114,6 @@ class NetBg(
         fun helloReplyDue(now: Long, t: Long, lastReplyAt: Long, isReply: Boolean): Boolean =
             !isReply && t > 0 && now - t < HELLO_FRESH_MS && now - lastReplyAt >= HELLO_GAP_MS
         private val SUB = "nexobg"
-        // 3069 (diagnóstico automático del Motorola 13-11 14:42, app en segundo plano): relay.damus.io se cerraba cada 25–100 s
-        // durante casi una hora y se volvía a abrir a los ~10 s. Abrir la conexión ponía los fallos a cero, aunque el relé la
-        // cortara enseguida: la espera nunca crecía (batería). Como en la app (net_link P5): solo una conexión que DURÓ al menos
-        // RELAY_STABLE_MS cuenta como buena; una que se cae antes suma un fallo y la espera crece (10 s, 20 s, 40 s… hasta 5 min).
-        const val RELAY_STABLE_MS = 60_000L
-        // Fallos tras cerrarse una conexión que duró `livedMs` (0 = no llegó a abrir)
-        fun failsAfterClose(fails: Int, livedMs: Long): Int = (if (livedMs >= RELAY_STABLE_MS) 0 else fails) + 1
-        // 30-11 (diag. S24 29-11 noche: nostr.oxtr.dev abría y cerraba cada 5 min durante horas, intento nº 72): un relé que lleva ~40 min
-        // fallando (12 seguidos) pasa a 15 min y, tras 24, a 30 min. Si vuelve la red del teléfono los fallos se olvidan (setNet).
-        fun retryDelayMs(fails: Int): Long = when {
-            fails >= 24 -> 1_800_000L
-            fails >= 12 -> 900_000L
-            else -> minOf(300000L, 5000L * (1L shl minOf(fails, 6)))
-        }
-        // 3188 (diagnóstico automático S24 3082 17-11 04:04): de noche se cerraron 3 de los 4 relés (00:14, 00:14, 01:43) y el registro
-        // no decía si volvían: solo se anotaba el cierre (abrir de nuevo y los intentos fallidos eran mudos). Ahora se anota la vuelta
-        // («abierta otra vez tras N min») y los intentos fallidos 1, 2, 4, 8, 16… (una noche con la red caída: ~7 líneas por relé).
-        fun logFailedTry(fails: Int): Boolean = fails > 0 && (fails <= 2 || (fails and (fails - 1)) == 0)
-        fun reopenNote(closedAt: Long, now: Long): String? {
-            if (closedAt <= 0L || now < closedAt) return null
-            val s = (now - closedAt) / 1000
-            return if (s < 120) "abierta otra vez tras $s s" else "abierta otra vez tras ${s / 60} min"
-        }
         // 3204 (dueño 17-11 «Ok» a 2 conexiones y 2 copias con datos móviles; parte nativa de la 3193): con la app en segundo plano o
         // cerrada escucha esta NetBg, que se suscribía a TODOS los relés: con datos móviles cada evento bajaba una vez por relé (S24 17-11:
         // en 116 min, 1723 de 1896 eventos eran «ya vistos»). Ahora, como la app (net_relays.js _cellReaders): con datos móviles se
@@ -709,9 +686,9 @@ class NetBg(
                 r.ws = null
                 r.gapAsked = false // si se pedía lo de cuando estuvo soltado y no llegó al final (EOSE), se vuelve a pedir
                 if (r.openedAt > 0 && running) r.closedAt = now // al pararse NetBg (vuelve la app) no cuenta como caída
-                r.fails = failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
-                r.retryAt = now + retryDelayMs(r.fails)
-                if (running) log("Relé ${r.url}: $why" + (if (r.fails > 1) " (intento nº ${r.fails}: el siguiente en ${retryDelayMs(r.fails) / 1000} s)" else ""))
+                r.fails = NetBgBackoff.failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
+                r.retryAt = now + NetBgBackoff.retryDelayMs(r.fails)
+                if (running) log("Relé ${r.url}: $why" + (if (r.fails > 1) " (intento nº ${r.fails}: el siguiente en ${NetBgBackoff.retryDelayMs(r.fails) / 1000} s)" else ""))
                 // 3204: con datos móviles, el siguiente de la lista entra ya (sin esperar a la vuelta del bucle)
                 if (running && cell) synchronized(lock) { lock.notifyAll() }
             }, proxy = via)
@@ -721,16 +698,16 @@ class NetBg(
             // 3204: mientras conectaba se paró NetBg o se quitó/soltó este relé: no se deja una conexión abierta sin dueño
             if (!running || r.ws !== ws) { try { ws.close() } catch (e: Exception) { }; return }
             r.openedAt = System.currentTimeMillis() // 3069: abrir no basta para dar el relé por bueno (ver RELAY_STABLE_MS)
-            val note = reopenNote(r.closedAt, r.openedAt)
+            val note = NetBgBackoff.reopenNote(r.closedAt, r.openedAt)
             r.closedAt = 0L
             if (note != null && running) log("Relé ${r.url}: $note")
             try { onRelayOpen?.invoke() } catch (e: Throwable) { }
             subscribe(r)
         } catch (e: Exception) {
             r.ws = null
-            r.fails = failsAfterClose(r.fails, 0L)
-            r.retryAt = System.currentTimeMillis() + retryDelayMs(r.fails)
-            if (running && r.closedAt > 0 && logFailedTry(r.fails)) log("Relé ${r.url}: no se pudo abrir otra vez (intento nº ${r.fails}: el siguiente en ${retryDelayMs(r.fails) / 1000} s; ${failWhy(e)})")
+            r.fails = NetBgBackoff.failsAfterClose(r.fails, 0L)
+            r.retryAt = System.currentTimeMillis() + NetBgBackoff.retryDelayMs(r.fails)
+            if (running && r.closedAt > 0 && NetBgBackoff.logFailedTry(r.fails)) log("Relé ${r.url}: no se pudo abrir otra vez (intento nº ${r.fails}: el siguiente en ${NetBgBackoff.retryDelayMs(r.fails) / 1000} s; ${failWhy(e)})")
         }
     }
 
