@@ -638,4 +638,11 @@ export default {
   ci_restos_t: "Yeni hesap oluşturulsun mu?",
   ci_tengo: "Zaten hesabım var",
   ci_volver: "Geri",
+  pulp_aria: "Gönderiliyor; görmek için dokun",
+  pulp_wait: "{name} yakına gelene veya internete bağlanana kadar bekleniyor; kendiliğinden tekrar denenir",
+  pulp_wait_grp: "Grup üyeleri yakına gelene veya internete bağlanana kadar bekleniyor; kendiliğinden tekrar denenir",
+  pulp_now: "Şimdi dene",
+  pulp_fail_file: "Gönderilemedi: dosya artık telefonda değil",
+  pulp_fail_24h: "24 saatte gönderilemedi",
+  pulp_dead_aria: "Gönderilemedi; görmek için dokun",
 };

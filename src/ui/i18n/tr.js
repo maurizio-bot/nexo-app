@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 Ses alınıyor",
   chat_receiving_file: "📄 Alınıyor: ",
   chat_file_generic: "dosya",
-  chat_retry: "↻ Tekrar dene",
   chat_perm_title: "İzin gerekli",
   chat_perm_body: "Nexbeat'in internet olmadan diğer telefonlarla konuşabilmesi için Bluetooth ve \"Yakındaki cihazlar\" izni gerekir.",
   chat_perm_sub: "İzinleri Ayarlar'dan zaten verdiyseniz uygulama kendiliğinden devam eder.",

@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 Đang nhận âm thanh",
   chat_receiving_file: "📄 Đang nhận ",
   chat_file_generic: "tệp",
-  chat_retry: "↻ Thử lại",
   chat_perm_title: "Cần cấp quyền",
   chat_perm_body: "Nexbeat cần Bluetooth và \"Thiết bị lân cận\" để liên lạc với điện thoại khác mà không cần Internet.",
   chat_perm_sub: "Nếu bạn đã cấp trong Cài đặt, ứng dụng sẽ tự tiếp tục.",
