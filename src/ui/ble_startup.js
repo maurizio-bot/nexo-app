@@ -153,7 +153,7 @@ export const bleStartup = {
     var fl = this._btFallos && this._btFallos.get(nx); if (fl && fl.length) h.btErr = fl[fl.length - 1];
     // AREAS 🔴 3 (07-12): él solo con internet PRESTADO (su g:1 por internet o lo que dijo en su «est»): internet con él es doble salto
     try { h.elPrestado = !!(this.net && typeof this.net.elPrestado === 'function' && this.net.elPrestado(nx)); } catch (e) {}
-    if (!h.elPrestado && cal && typeof cal.estDe === 'function') { try { var su = cal.estDe(nx); h.elPrestado = !!(su && su.i === 'p'); } catch (e) {} }
+    if (!h.elPrestado && cal && typeof cal.estDe === 'function') { try { var e1 = cal.estDe(nx); h.elPrestado = !!(e1 && e1.i === 'p'); } catch (e) {} }
     if (opts) { h.jump = !!opts.jump; h.buzon = !!opts.buzon; h.jumpBt = !!opts.jumpBt; if (opts.netArchivo === false) h.netArchivo = false; }
     return h;
   },

@@ -25,7 +25,8 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 ## 🔴 Problemas grandes (al día 04-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
    y **llamada que cambia de camino**: E1 (medir), E2 (aviso entre los dos) y lo principal de E3 (preparar en intermedio, cambiar en
-   malo; 01-12) HECHOS; falta el gemelo Kotlin (app dormida), el mando entero a `elegir()` y E4 (llamada). `CAMBIO_CAMINOS_PLAN.md`.
+   malo; 01-12) HECHOS; mando a `elegir()` HECHO 07-12 (C1: WD y puente son caminos; quedan `wd.eligible` y `big_file.route`);
+   falta el gemelo Kotlin (app dormida) y E4 (llamada). `CAMBIO_CAMINOS_PLAN.md`.
 1a. **Coordinación entre dos Nexbeat** (se dicen su estado y eligen juntos el camino; base del modo multitud): diseño y P1 a detalle
    hechos (`COORDINACION_CAMINOS.md`), P1 de la app hecho 03-12; escalones P1–P5. **Caminos nuevos** (Wi-Fi Aware, punto de acceso local,
    Bluetooth clásico): diseño 03-12 (`CONTRATO_CAMINOS_28-11.md` §B.2.10).
@@ -35,7 +36,8 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    (3189/3192): EN VIGILANCIA. 01-12: el vivo Y quedaba fuera de la red con «reconectar automáticamente» apagado (ajuste del teléfono).
 3. **Internet prestado y Jump**: el puente elige relé por puntos (01-12); HECHO EN PARTE 03-12: si YO le presto internet por Bluetooth
    y ese Bluetooth está listo, su «internet» no cuenta como otro camino y va directo por Bluetooth (`net_link.js` `canReach` +
-   `gw.servingBt`). FALTA el resto de preferir Jump BT→puente→Wi-Fi local cuando el otro solo tiene internet prestado (junto con el 1).
+   `gw.servingBt`). 07-12: con él PRESTADO, `elegir()` deja internet al final (Jump por Bluetooth y los directos antes) y P3/`EstRegla.kt`
+   no lo cuentan como internet que lo lleva; falta la prueba real.
 4. **Wi-Fi Direct** (vagón, multitud): cuando se intenta funciona (≈22 MB/s); arreglados el Wi-Fi del otro apagado (3196), el montaje
    medido y el acuse en 8 s (3197). Falta la prueba del dueño en el caso real sin Wi-Fi ni datos.
 5. **Llamadas**: eco al hablar desde el vivo en grupo de 3 (esperando pruebas del dueño de a dos y diagnósticos).
@@ -109,7 +111,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 **Falta**
 - Cambio de camino: gemelo Kotlin (app dormida) y el mando entero a `elegir()` (`CAMBIO_CAMINOS_PLAN.md`). ×2
 - Coordinación entre dos Nexbeat, escalones P1–P4 (se dicen su estado y eligen juntos; diseño hecho en `COORDINACION_CAMINOS.md`; 03-12: P1 y P2 de la app hechos —estado en el saludo, en el «cq» y al cambiar, con batería; visto en el diagnóstico—; falta el tope de enlaces del nativo y P3–P4). ×3
-- Internet prestado: preferir Jump BT → puente → Wi-Fi local cuando el otro solo tiene internet prestado (🔴 3; hecho en parte 03-12: con quien le presto internet por Bluetooth, va por ese Bluetooth, `net_link.canReach`/`gw.servingBt`; falta el resto). ×2
+- Internet prestado: preferir Jump BT → puente → Wi-Fi local cuando el otro solo tiene internet prestado (🔴 3; hecho en parte 03-12: con quien le presto internet por Bluetooth, va por ese Bluetooth, `net_link.canReach`/`gw.servingBt`; 07-12 el resto en `elegir()`, falta la prueba real). ×2
 - Caminos nuevos: Wi-Fi Aware (prioridad sobre WD y BT para lo que se manda), punto de acceso local, Bluetooth clásico (diseño en `CONTRATO_CAMINOS_28-11.md` §B.2.10, 03-12). ×3
 - Auditoría de caminos F0–F5: cada conexión, reconexión y cambio, instantáneo y sin errores (`docs/CAMINOS.md` §6; estándar en `CALIDAD_CAMINOS.md`). ×3
 - Modo multitud (P5): cientos de NEXO cerca, primero los contactos (meta EDC; ESTADO 15-11). Estudio en `docs/EDC_LIMITES.md`; hecho el n.º 1 (3184, «Agregar» con freno: 500 NEXO CPU 95 % → 18 %); faltan el gestor de enlaces con prioridad de contactos y los demás (esperan al dueño). ×3
