@@ -10,6 +10,21 @@ P._textOnDeadBle = function() {
   if (_isNetDevice(dev) || _isLanDevice(dev)) return false;
   try { return !!(this.ble && typeof this.ble._bleCongested === 'function' && this.ble._bleCongested(dev)); } catch (e) { return false; }
 };
+// 07-12 (resumeciego.js, regla 3083 también para lo que YA va en vuelo): ¿un TEXTO directo por Bluetooth a un contacto que ya no tiene
+// NINGÚN enlace Bluetooth listo (se fue lejos: el nativo avisó la desconexión)? Seguir reenviando la ventana son escrituras a ciegas a su
+// dirección (hasta 8 × 8 trozos en ~30 s; con otro envío avanzando por la radio la espera las alargaba hasta cuando la app volvía al
+// frente). La reanudación ya no arranca nada así (_resumeRunOne, 3083): lo que va en vuelo tampoco debe seguir. Un puente (dst/fwd)
+// va por el enlace de otro: sus propias reglas. No se cierra ningún camino: queda ⏳ y sale al quedar listo su enlace (el reenvío de sus
+// pendientes lo reanuda con él) o por internet/Wi-Fi si aparece (el flujo de pendientes ya lo elige).
+P._btPeerGone = function() {
+  var dev = this.deviceId, bi = this.ble;
+  if (!dev || _isNetDevice(dev) || _isLanDevice(dev)) return false;
+  if (this.meta && (this.meta.dst || this.meta.fwd || this.meta.hp)) return false;
+  if (!bi || typeof bi._bleReadyFor !== 'function') return false;
+  var nx = _normId(this._dn || this._peerNexoId());
+  if (!/^nx[0-9a-z]{8}$/.test(nx)) return false;
+  try { return !bi._bleReadyFor(nx); } catch (e) { return false; }
+};
 // 3005: «sondeo» de un archivo grande por internet cuyo receptor no confirma: reenvía SOLO el primer trozo sin confirmar y
 // revisa en NET_SILENT_PROBE_MS. Si el otro lo tiene a medias, lo confirma (→ ritmo normal); si lo perdió, pide lo que falta (NACK).
 P._probe = function(everyMs) {

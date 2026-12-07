@@ -653,6 +653,14 @@ ChatStream.prototype._onWindowTimeout = function() {
       self._giveUpPending();
       return;
     }
+    // 07-12 (resumeciego.js): un texto directo por Bluetooth a un contacto que se fue (sin ningún enlace Bluetooth listo) no sigue
+    // escribiendo a ciegas: queda ⏳ y lo reanuda su enlace al volver (va ANTES de la espera por «otro envío avanza», que lo alargaba)
+    if (self.type !== 'file' && self._btPeerGone()) {
+      console.log('[ChatStream] Texto por Bluetooth y el contacto ya no tiene enlace listo: no escribo a ciegas, queda pendiente msgId=' + self.msgId); // i18n-ok: registro
+      try { self.ackSystem._dispatchStatus(self.msgId, 'pending'); } catch (e) {}
+      self._giveUpPending();
+      return;
+    }
     // 2993: un TEXTO cuya ventana vence mientras otro envío avanza por la radio no gasta reintento ni reenvía (sería más carga): espera con
     // backoff (3,8 → 7,6 → 15 s) hasta TEXT_BUSY_GRACE_MS desde que arrancó; pasado eso, o sin otro envío avanzando, el presupuesto de siempre.
     if (self.type !== 'file' && Date.now() - self.startTime < TEXT_BUSY_GRACE_MS && self.ackSystem._otherProgressing(self.msgId, self.deviceId)) {
