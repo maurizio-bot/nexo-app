@@ -9,6 +9,7 @@
 //      relés, puente, Jump, Wi-Fi, enlaces y caminos.
 // No sustituye a la batería completa (la corre el CI): evita subir lo que el CI va a tirar. Tarda ~10–25 min (3 a la vez).
 // Uso: node tests/sim/prepush.js [--base <commit>] [--list]   (sin --base: el último commit que pasó el CI en NEXOCHAT)
+//      --base: SOLO para --list (07-12: con --base acotada no vio 3 rojas de la base y el CI 3235 falló); para subir, sin --base.
 //      --list solo muestra qué correría y por qué, sin compilar ni correr.
 'use strict';
 const fs = require('fs');
@@ -55,7 +56,7 @@ const why = new Map(); // archivo de prueba → motivos
 const add = (f, r) => { if (!why.has(f)) why.set(f, new Set()); why.get(f).add(r); };
 
 // A. siempre
-for (const f of files) if (/audit/i.test(f)) add(f, 'revisión barata (siempre)');
+for (const f of files) if (/audit/i.test(f) || f === 'tamano.js' || f === 'novedades.js' || f === 'undef.js') add(f, 'revisión barata (siempre)'); // 07-12: tamaño y NOVEDADES tiraron el CI 3235
 const testsChanged = changed.filter((c) => c.startsWith('tests/sim/') && files.includes(path.basename(c)));
 for (const c of testsChanged) add(path.basename(c), 'la prueba misma cambió');
 

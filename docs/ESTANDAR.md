@@ -170,6 +170,9 @@
    seria solo donde el diagnóstico después no alcanza: mensajes perdidos/duplicados, cifrado/seguridad, que la app abra. Tiempos y
    reconexiones: con las pruebas reales del dueño y el diagnóstico. PORQUÉ: el 28–30-11 se gastó más en verificar que en cambiar.
    ⚖ Reemplaza «revisión cruzada de un segundo ayudante antes de cada build» (21-11).
+2b. **Revisión previa SIN atajos (07-12):** `prepush.js` siempre contra la última versión verde del CI (sin `--base`), y si la base
+   nunca pasó el CI completo, además las pruebas que el CI no llegó a correr. PORQUÉ: el 06-12 se acotó con `--base` para ganar
+   tiempo, la base (17c9747) traía 3 rojas que el CI 3234 no llegó a correr, y el CI 3235 falló sin APK.
 3. **Equipo antes de probar (03-12): `node tests/sim/preflight.js [--kotlin]`** antes de CUALQUIER prueba (`ci.js` y `prepush.js` ya la
    llaman). Arregla sola lo que puede (`npm ci` de tests/sim, Chromium del Playwright con lanzador sin bloqueo de red local, dependencias
    de webpack) y, si algo falta, PARA antes de empezar. Una roja nueva que huele a equipo (0 s, «Executable doesn't exist», ERR_BLOCKED…)
