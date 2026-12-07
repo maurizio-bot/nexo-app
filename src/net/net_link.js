@@ -604,7 +604,7 @@ export class NetLink {
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       if (isBlocked(nx) || fxRevHas(nx)) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
-      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repTo(nx) ? 1 : 0 }); } catch (e) {} // SEG-3: rep
+      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repTo(nx) ? 1 : 0, rf: this._repFrom(nx) ? 1 : 0 }); } catch (e) {} // SEG-3: rep (le publico repartido) y rf (me publica repartido)
     }
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): la parte nativa también escucha mi
     // buzón de solicitudes en segundo plano y avisa. Para eso: todos mis contactos (NEXO ID y nombre: «ya es contacto» y el aviso de
@@ -622,12 +622,13 @@ export class NetLink {
     var cool = this.relayPauses(), nowS = Date.now();
     var gt = []; try { gt = this._bgGrpTags(); } catch (e) {} // 07-12: etiquetas PÚBLICAS de los sobres de mis grupos → grupo y quién (aviso sin la app)
     this._repNote(this.relayUrls()); // SEG-3: lo que leerá mi parte nativa también es una lista que alguien puede tener
-    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : ''); }).join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(','); // 3323; 07-12 gt
+    var rh = []; try { rh = this._repHist(); } catch (e) {} // SEG-3 (07-12): la parte nativa escucha repartido como la app (escuchaEn)
+    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : '') + (c.rf ? 'f' : ''); }).join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(',') + '|' + rh.map(function(l) { return l.join(','); }).join(';'); // 3323; 07-12 gt y rh
     // Desde justo después de lo último que recogió la app (lo ya visto no vuelve a avisar)
     var since = this.state.lastSeen ? this.state.lastSeen + 1000 : Date.now() - 600000;
     if (sig === this._bgSig && !this._bgSinceDirty) return;
     this._bgSig = sig; this._bgSinceDirty = false;
-    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt }); } catch (e) {}
+    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), rh: rh, lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt }); } catch (e) {}
   }
 
   _saveState() {

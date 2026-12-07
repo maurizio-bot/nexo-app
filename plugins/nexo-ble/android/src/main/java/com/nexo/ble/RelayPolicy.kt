@@ -48,6 +48,17 @@ object RelayPolicy {
     }
     /** Huella de la lista común (8 hex), la misma que anuncia la app (ts / tk). */
     fun huellaUniverso(u: List<String>): String = sha256Hex("nexo-rep1|" + u.joinToString(",")).take(8)
+    /** Quien recibe (como escuchaEn de src/core/ruta/reparto.js): ¿escucho la etiqueta en el relé `url`? leo = dónde leo ahora; hist = las
+     *  listas que anuncié en las últimas 24 h. Fuera de la lista común, o si falta uno de los suyos en lo que leo, o alguien puede tener una
+     *  lista vieja sin ninguno de los suyos: en todos (como antes). */
+    fun escuchaEn(tag: String, u: List<String>, leo: List<String>, hist: List<List<String>>, url: String): Boolean {
+        if (url !in u) return true
+        val r = reparto(tag, u)
+        if (r.size < REPARTO_K || r.size >= u.size) return true
+        if (r.any { it !in leo }) return true
+        if (hist.any { l -> r.none { it in l } }) return true
+        return url in r
+    }
     /** Quien manda: de su lista (lee), los que son de la etiqueta; si ninguno, toda su lista (como antes). */
     fun destinosReparto(tag: String, u: List<String>, lee: List<String>?): List<String>? {
         if (lee.isNullOrEmpty()) return lee

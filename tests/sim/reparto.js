@@ -88,6 +88,10 @@ function subsOf(relay, who) {
   // R0: el vector común
   const vec = JSON.parse(fs.readFileSync(path.join(__dirname, '../vectores/reparto.json'), 'utf8'));
   r.R0_vector = bytesToHex(sha256(enc('nexo-rep1|' + vec.u.join(',')))).slice(0, 8) === vec.huella && vec.reparto.every((x) => JSON.stringify(rep(x[0], vec.u)) === JSON.stringify(x[1]));
+  // 07-12: y escuchaEn (la usa también el nativo con la app cerrada: RelayPolicy.escuchaEn, NetBg.pubsFor)
+  const { escuchaEn } = await import(require('url').pathToFileURL(path.join(buildDir, 'src/core/ruta/reparto.js')).href);
+  r.R0_escucha = (vec.escuchaEn || []).length >= 6 && vec.escuchaEn.every((x) => escuchaEn(x[0], vec.u, x[1], x[2], x[3]) === x[4]);
+  if (!r.R0_escucha) r.R0_vector = false;
 
   const relays = [new NostrRelay(), new NostrRelay(), new NostrRelay(), new NostrRelay({ authRequired: true })];
   RELAYS = [];

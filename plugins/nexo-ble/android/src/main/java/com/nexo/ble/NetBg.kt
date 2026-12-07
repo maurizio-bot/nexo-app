@@ -61,7 +61,8 @@ class NetBg(
 ) {
     @Volatile private var grpGenAt = 0L // SEG-5: último aviso genérico de grupo
     // lee (fase 1, 28-11): relés donde lee ese contacto (ya filtrado con lecturasDe; vacío = no se sabe); rep (SEG-3): escucha repartido
-    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false)
+    // rep = le publico repartido (él escucha en el par de la etiqueta); rf = él me publica repartido (escucho sus etiquetas solo en su par)
+    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false, val rf: Boolean = false)
     // 3190: solicitud de contacto de mi buzón. kind = "req" (me quieren agregar) o "acc" (aceptó una solicitud MÍA); twin = nombre del
     // contacto que ya tengo con ese mismo nombre y otro NEXO ID (posible impostor), o ""
     class Req(val from: String, val name: String, val kind: String, val twin: String = "")
@@ -295,6 +296,7 @@ class NetBg(
     private var reqTags = HashSet<String>()         // 3190: pub de las etiquetas de MI buzón de solicitudes (hoy y ayer)
     private var gtags: Map<String, NetBgGrp.Tag> = emptyMap() // 07-12: pub de las etiquetas de los sobres de mis grupos → grupo y quién (NetBgGrp)
     private var tagKeys = ArrayList<ByteArray>()
+    private var tagSkByPub: Map<String, ByteArray> = emptyMap() // SEG-3 (07-12): la clave de cada etiqueta (AUTH solo con las de ese relé)
     private var tagDay = ""
     @Volatile var running = false; private set
     private var thread: Thread? = null
@@ -405,10 +407,12 @@ class NetBg(
     // Fase 1 (28-11): dónde lee cada contacto (nx → (relés, desde cuándo lo sé)): lo da la app al configurar y se pone al día con sus saludos
     private val peerReads = HashMap<String, Pair<List<String>, Long>>()
     @Volatile var repU: List<String> = emptyList(); private set // SEG-3: la lista común de relés públicos con la que se reparten las etiquetas
+    @Volatile var repHist: List<List<String>> = emptyList(); private set // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (la app)
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
-                  lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList()) {
+                  lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList(),
+                  rh: List<List<String>> = emptyList()) {
         synchronized(lock) {
-            this.repU = ru
+            this.repU = ru; this.repHist = rh
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
             if (me.lowercase() != this.me) { relays.values.forEach { it.gapSince = -1L; it.gapAsked = false }; gapsForApp.clear() }
             this.me = me.lowercase(); this.contacts = list
@@ -595,15 +599,15 @@ class NetBg(
     private fun refreshTags(): Boolean {
         val d0 = day(0)
         if (d0 == tagDay) return false
-        val t = HashMap<String, Contact>(); val keys = ArrayList<ByteArray>()
+        val t = HashMap<String, Contact>(); val keys = ArrayList<ByteArray>(); val byPub = HashMap<String, ByteArray>()
         for (c in contacts) for (o in intArrayOf(0, -1)) {
-            val sk = tagKey(c.kraw, me, day(o))
-            t[Secp256k1.hex(Secp256k1.xOnly(sk))] = c; keys.add(sk)
+            val sk = tagKey(c.kraw, me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
+            t[pub] = c; keys.add(sk); byPub[pub] = sk
         }
         // 3190: y mi buzón de solicitudes (hoy y ayer), en la misma suscripción y en las claves de identificación (NIP-42), como la app
         val rt = HashSet<String>()
-        if (me.isNotEmpty()) for (o in intArrayOf(0, -1)) { val sk = reqKey(me, day(o)); rt.add(Secp256k1.hex(Secp256k1.xOnly(sk))); keys.add(sk) }
-        tags = t; reqTags = rt; tagKeys = keys; tagDay = d0
+        if (me.isNotEmpty()) for (o in intArrayOf(0, -1)) { val sk = reqKey(me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk)); rt.add(pub); keys.add(sk); byPub[pub] = sk }
+        tags = t; reqTags = rt; tagKeys = keys; tagSkByPub = byPub; tagDay = d0
         return true
     }
 
@@ -611,7 +615,10 @@ class NetBg(
         var lastPing = System.currentTimeMillis()
         modeKey = ""
         while (running && g == gen) {
-            val changed = synchronized(lock) { refreshTags() }
+            var changed = synchronized(lock) { refreshTags() }
+            // SEG-3 (07-12): cambió dónde leo (un relé abrió o cayó): lo repartido se vuelve a pedir con la lista nueva (escuchaEn)
+            val lk = myReads().joinToString(",") + "|" + synchronized(lock) { relays.values.filter { it.ws?.open == true }.joinToString(",") { it.url } }
+            if (lk != leoKey) { val had = leoKey.isNotEmpty(); leoKey = lk; if (had && contacts.any { it.rf }) changed = true }
             val now = System.currentTimeMillis()
             val list = synchronized(lock) { relays.values.toList() }
             // 3204: con datos móviles solo los 2 primeros sanos de la lista (listenPlan); con Wi-Fi, todos (como siempre)
@@ -727,8 +734,17 @@ class NetBg(
         }
     }
 
+    // SEG-3 (07-12, como _tagsOn de la app; plan de ataque punto 12): en este relé, solo las etiquetas que le tocan. Las de un contacto que
+    // me publica repartido (rf), solo en su par de relés (RelayPolicy.escuchaEn); las demás, mi buzón de solicitudes y las de grupos, en
+    // todos (como antes). Antes cada relé recibía TODAS en una suscripción y una firma AUTH con cada clave: podía ligarlas a mi IP.
+    private fun pubsFor(url: String): List<String> = synchronized(lock) {
+        val u = repU; val open = relays.values.filter { it.ws?.open == true }.map { it.url }.toSet()
+        val leo = myReads().filter { it in open }
+        tags.entries.filter { (pub, c) -> !c.rf || RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }.map { it.key } + reqTags + gtags.keys
+    }
+    @Volatile private var leoKey = ""
     private fun subscribe(r: Relay) {
-        val pubs = synchronized(lock) { tags.keys.toList() + reqTags + gtags.keys }
+        val pubs = pubsFor(r.url)
         if (pubs.isEmpty()) return
         // 3204: con Wi-Fi, a un relé que se soltó con datos móviles, desde que se soltó (lo pendiente se da por recibido con su EOSE)
         val c = cell
@@ -767,7 +783,8 @@ class NetBg(
     // NIP-42: se firma el reto del relé con las claves de mis etiquetas (no con el NEXO ID)
     private fun auth(r: Relay, challenge: String) {
         if (challenge.isEmpty()) return
-        val keys = synchronized(lock) { tagKeys.take(40) }
+        val mine = pubsFor(r.url).toSet()
+        val keys = synchronized(lock) { tagSkByPub.filterKeys { it in mine }.values.take(40) }
         for (sk in keys) {
             val ev = event(sk, 22242, listOf(listOf("relay", r.url), listOf("challenge", challenge)), "")
             r.ws?.send(JSONArray(listOf("AUTH", ev)).toString())

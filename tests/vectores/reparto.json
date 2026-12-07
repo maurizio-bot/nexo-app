@@ -1,10 +1,122 @@
 {
   "nota": "SEG-3 (07-12): reparto de etiquetas entre relés. Lo comprueban src/core/ruta/reparto.js (tests/sim/reparto.js) y RelayPolicy.kt (RelayPolicyRepartoTest.kt).",
-  "u": ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.primal.net", "wss://nostr.mom"],
+  "u": [
+    "wss://relay.damus.io",
+    "wss://nos.lol",
+    "wss://relay.primal.net",
+    "wss://nostr.mom"
+  ],
   "huella": "94a51311",
   "reparto": [
-    ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ["wss://nostr.mom", "wss://nos.lol"]],
-    ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ["wss://nostr.mom", "wss://relay.damus.io"]],
-    ["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", ["wss://nos.lol", "wss://relay.primal.net"]]
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://nostr.mom",
+        "wss://nos.lol"
+      ]
+    ],
+    [
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      [
+        "wss://nostr.mom",
+        "wss://relay.damus.io"
+      ]
+    ],
+    [
+      "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      [
+        "wss://nos.lol",
+        "wss://relay.primal.net"
+      ]
+    ]
+  ],
+  "escuchaEn": [
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.primal.net",
+        "wss://nostr.mom"
+      ],
+      [],
+      "wss://otro.relay",
+      true,
+      "fuera de la lista común: todo"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.primal.net",
+        "wss://nostr.mom"
+      ],
+      [],
+      "wss://nostr.mom",
+      true,
+      "de su par"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.primal.net",
+        "wss://nostr.mom"
+      ],
+      [],
+      "wss://relay.damus.io",
+      false,
+      "no es de su par"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://relay.primal.net",
+        "wss://nostr.mom"
+      ],
+      [],
+      "wss://relay.damus.io",
+      true,
+      "falta uno de su par en lo que leo: en todos"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.primal.net",
+        "wss://nostr.mom"
+      ],
+      [
+        [
+          "wss://relay.damus.io",
+          "wss://relay.primal.net"
+        ]
+      ],
+      "wss://relay.damus.io",
+      true,
+      "una lista anunciada sin ninguno de su par: en todos"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.primal.net",
+        "wss://nostr.mom"
+      ],
+      [
+        [
+          "wss://nostr.mom",
+          "wss://relay.damus.io"
+        ]
+      ],
+      "wss://relay.damus.io",
+      false,
+      "listas anunciadas con alguno de su par: solo su par"
+    ]
   ]
 }

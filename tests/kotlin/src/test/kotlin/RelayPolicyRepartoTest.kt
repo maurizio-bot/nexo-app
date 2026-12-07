@@ -16,6 +16,15 @@ class RelayPolicyRepartoTest {
             assertEquals(exp, RelayPolicy.reparto(c.getString(0), u), c.getString(0))
         }
     }
+    // 07-12: quien recibe con la app cerrada (NetBg.pubsFor) escucha igual que la app (escuchaEn de reparto.js): vector común
+    @Test fun escuchaEn() {
+        val a = v.getJSONArray("escuchaEn")
+        fun l(x: org.json.JSONArray) = (0 until x.length()).map { x.getString(it) }
+        for (i in 0 until a.length()) {
+            val c = a.getJSONArray(i); val hist = c.getJSONArray(2).let { h -> (0 until h.length()).map { l(h.getJSONArray(it)) } }
+            assertEquals(c.getBoolean(4), RelayPolicy.escuchaEn(c.getString(0), u, l(c.getJSONArray(1)), hist, c.getString(3)), c.getString(5))
+        }
+    }
     @Test fun destinos() {
         val tag = "a".repeat(64) // su par: nostr.mom y nos.lol
         assertEquals(listOf("wss://nos.lol", "wss://nostr.mom"), RelayPolicy.destinosReparto(tag, u, u))
