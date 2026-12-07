@@ -935,6 +935,11 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun wifiDirectSend(call: PluginCall) = wifiDirectSendImpl(call)
     // 3287: quien iba a mandar se rindió: se baja ya el grupo que lo esperaba (hasta 90 s)
     @PluginMethod fun wifiDirectCancel(call: PluginCall) = wifiDirectCancelImpl(call)
+    // B.2.10 (caminos nuevos, 07-12): Wi-Fi Aware, punto de acceso local y Bluetooth clásico (PluginCaminos.kt y uno por camino)
+    @PluginMethod fun caminosStatus(call: PluginCall) = caminosStatusImpl(call)
+    @PluginMethod fun caminoHost(call: PluginCall) = caminoHostImpl(call)
+    @PluginMethod fun caminoSend(call: PluginCall) = caminoSendImpl(call)
+    @PluginMethod fun caminoCancel(call: PluginCall) = caminoCancelImpl(call)
 
     @PluginMethod fun haptic(call: PluginCall) = hapticImpl(call)
 

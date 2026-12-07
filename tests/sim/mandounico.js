@@ -154,7 +154,8 @@ const { importSrc, buildDir } = require('./srcmod');
 
   // ---- W: Wi-Fi Direct y puente, caminos de elegir() ----
   await bloque('W', async () => {
-    ok('W_orden_archivo_wd_antes_que_ble', E.ordenCaminos('file').join() === 'lan,net,p2p,wd,ble,gw' && E.ordenCaminos('text').join() === 'lan,ble,p2p,net,wd,gw', E.ordenCaminos('file').join());
+    // B.2.10 (07-12): con los caminos nuevos (Wi-Fi Aware delante de Wi-Fi Direct, RFCOMM delante de los trozos, punto de acceso de reserva)
+    ok('W_orden_archivo_wd_antes_que_ble', E.ordenCaminos('file').join() === 'lan,net,p2p,aware,wd,rf,ble,hs,gw' && E.ordenCaminos('text').join() === 'lan,ble,p2p,net,wd,gw', E.ordenCaminos('file').join());
     const g = E.elegir({ gw: true, ble: false }, 'text'), g2 = E.elegir({ gw: true, wd: true }, 'file'), g3 = E.elegir({ gw: true, ble: true }, 'file');
     ok('W_puente_es_camino', g.carril === 'gw' && g.orden.join() === 'gw' && g2.orden.join() === 'wd,gw' && g3.orden.join() === 'ble,gw' && g.sit === 'S7', JSON.stringify([g, g2, g3]));
     ok('W_archivo_que_no_va_por_internet', E.elegir({ net: true, ble: true, netArchivo: false }, 'file').orden.join() === 'ble' && E.elegir({ gw: true, netArchivo: false }, 'file').carril !== 'gw');

@@ -34,8 +34,13 @@ export function situacion(h) {
 //    dueño 13-11) → Bluetooth → internet por relés → puente.
 // El puente ('gw') = internet PRESTADO por otro teléfono (yo sin internet propio): va al final (dos saltos y un teléfono ajeno).
 // Lo que va en vuelo se mueve con el MISMO orden que lo nuevo de su tipo (textos con TEXTO, archivos con ARCHIVO).
+//  · B.2.10 (caminos nuevos, dueño 03-12 «todos los caminos, no algunos»; 07-12): en ARCHIVO, Wi-Fi Aware ('aware') delante de Wi-Fi Direct
+//    (más rápido; «prioridad sobre Wi-Fi Direct y Bluetooth» si los dos lo tienen), Bluetooth clásico ('rf', RFCOMM) delante de los trozos
+//    del Bluetooth y el punto de acceso local ('hs', LocalOnlyHotspot) de reserva al final de lo local (reglas 1f, abajo). Como Wi-Fi
+//    Direct, solo entran en las preguntas de ARCHIVO (los da quien pregunta: caminos_nuevos.js); un texto no viaja por ellos (haría falta
+//    un enlace Aware mantenido, como el Wi-Fi local: pendiente en CONTRATO_CAMINOS §B.2.10).
 export var ORDEN_TEXTO = Object.freeze(['lan', 'ble', 'p2p', 'net', 'wd', 'gw']);
-export var ORDEN_ARCHIVO = Object.freeze(['lan', 'net', 'p2p', 'wd', 'ble', 'gw']);
+export var ORDEN_ARCHIVO = Object.freeze(['lan', 'net', 'p2p', 'aware', 'wd', 'rf', 'ble', 'hs', 'gw']);
 export var ORDEN_LLAMADA = Object.freeze(['lan', 'p2p', 'ble', 'net', 'gw']);
 export function ordenCaminos(tipo) { return (tipo === 'text' ? ORDEN_TEXTO : tipo === 'call' ? ORDEN_LLAMADA : ORDEN_ARCHIVO).slice(); }
 // (Fusión 06-12: la `elegirCamino` de la auditoría se quitó; el ÚNICO que decide es `elegir()`, más abajo, que toma su orden de aquí.)
@@ -99,8 +104,10 @@ Sombra.prototype.resumen = function() {
 //   netArchivo    : false = ESTE archivo no va por internet (internetLlevaArchivo): internet y puente no cuentan en esta pregunta
 //   tiempo        : { bytes, netKbps, wdSetupS } para comparar Wi-Fi Direct con internet (3261, wdPlan)
 //   est           : { mio, suyo } los «est» de los dos (P3: batería baja → sin Wi-Fi Direct si internet lo lleva)
-//   l2, vel       : canal rápido del Bluetooth posible para ESTE archivo · { l2, wd } KB/s medidos hoy (3289, l2BeatsWd)
+//   l2, vel       : canal rápido del Bluetooth posible para ESTE archivo · { l2, wd, aware, hs, rf, ble } KB/s medidos hoy (3289, l2BeatsWd)
 //   wdBt          : { bytes, setupS, btKbps, listo, btLento } para comparar Wi-Fi Direct con el Bluetooth en ESTE archivo (wdContraBt)
+//   aware, hs, rf : B.2.10, Wi-Fi Aware / punto de acceso local / Bluetooth clásico posibles con él para ESTE archivo (solo en preguntas
+//                   de archivo: caminos_nuevos.js); tiempo.awSetupS / hsSetupS = lo que tarda hoy montarlos (sin medida, lo supuesto)
 //   (cerca, yoNet, yoPrestado, elNet: solo para nombrar la situación S1–S9 en el diagnóstico)
 // tipo: 'text' (texto), 'file' (archivo), 'call' (llamada) o nada (lo general: lo que ya iba, mezcla de textos y archivos).
 //
@@ -116,8 +123,13 @@ Sombra.prototype.resumen = function() {
 //     rápido con margen (l2BeatsWd, 3289).
 //  1c. 🔴 3 (07-12): él solo con internet PRESTADO → internet (doble salto: relé → su puente → Bluetooth → él) al FINAL, y sin otro
 //     directo, Jump por un salto local antes que ese internet. El Wi-Fi local sigue primero (PENDIENTES regla 1: «prioridad sobre todo»).
+//  1f. B.2.10 (caminos nuevos, 07-12): Wi-Fi Aware y el punto de acceso pasan delante de internet como Wi-Fi Direct (llegan CLARO antes y
+//     P3 lo deja); Aware siempre delante de Wi-Fi Direct y el canal rápido del Bluetooth delante de Aware solo si hoy mide más rápido con
+//     margen (como con Wi-Fi Direct); RFCOMM delante de los trozos, pero con el canal rápido posible para este archivo, él primero salvo que
+//     RFCOMM mida más rápido con margen; el punto de acceso (reserva: montarlo y que el otro acepte el aviso de Android cuesta ~8 s) pasa
+//     delante del Bluetooth solo si llega CLARO antes que el mejor de ellos (tiempos: tiempoCamino()).
 //  2. Error tipificado (M9b, contrato A.6.2): RADIO_APAGADA / SIN_PERMISO del Bluetooth posteriores al enlace de ahora = CAMBIAR YA
-//     (el Bluetooth pasa al final mientras haya otro; nunca se quita). APP_CALLA (el otro duerme), MTU_MINIMA (lento pero vivo) y
+//     (el Bluetooth pasa al final mientras haya otro; nunca se quita; el Bluetooth clásico, que usa la misma radio, con él). APP_CALLA (el otro duerme), MTU_MINIMA (lento pero vivo) y
 //     OCUPADO = ESPERAR (no se cambia por ellos: otro camino no lo arregla y el cambio cuesta). El resto (SIN_AVANCE, ENLACE_CAIDO…)
 //     ya lo refleja el estado del enlace (marca de muerto, enlace caído): un solo dueño, no se cuenta dos veces.
 //  3. Calidad (E3): un camino en MALO se salta mientras haya otro listo que no lo esté; todos malos → el de siempre.
@@ -164,6 +176,8 @@ export function elegir(h, tipo) {
     // 1b: el canal rápido del Bluetooth contra Wi-Fi Direct (3289)
     var iW = orden.indexOf('wd');
     if (h.l2 && iW >= 0 && orden.indexOf('ble') > iW && l2BeatsWd(h.vel && h.vel.l2, h.vel && h.vel.wd)) { _mover(orden, 'ble', 'wd'); motivo = 'ble (canal rápido) más rápido que wd'; }
+    var m1f = _caminosNuevos(orden, h, est, prestado);
+    if (m1f) motivo = m1f;
   }
   // 1c: 🔴 3, con él PRESTADO internet al final (no en la llamada: su orden ya lo deja detrás del Bluetooth)
   if (prestado && tipo !== 'call') {
@@ -174,7 +188,10 @@ export function elegir(h, tipo) {
     }
   }
   var ed = orden.indexOf('ble') >= 0 ? errorDecide(h.btErr, h.bleDesde, h.now) : null;
-  if (ed === 'cambiar' && orden.length > 1) { orden.splice(orden.indexOf('ble'), 1); orden.push('ble'); motivo = 'ble ' + h.btErr.causa + ': cambia'; }
+  if (ed === 'cambiar' && orden.length > 1) {
+    orden.splice(orden.indexOf('ble'), 1); orden.push('ble'); motivo = 'ble ' + h.btErr.causa + ': cambia';
+    var iRf = orden.indexOf('rf'); if (iRf >= 0 && orden.length > 2) { orden.splice(iRf, 1); orden.push('rf'); } // B.2.10: la misma radio
+  }
   else if (ed === 'esperar') motivo = 'ble ' + h.btErr.causa + ': espera';
   if (orden.length > 1) {
     for (var i = 0; i < orden.length; i++) {
@@ -264,6 +281,54 @@ export function wdContraBt(t) {
 export var L2_WD_MARGIN = 1.2;
 export function l2BeatsWd(l2Kbps, wdKbps) {
   return l2Kbps > 0 && wdKbps > 0 && l2Kbps >= wdKbps * L2_WD_MARGIN;
+}
+
+// ---- B.2.10 (caminos nuevos, 07-12): tiempos de cada camino local para un archivo y las reglas 1f de elegir() ----
+// Sin medida de hoy, lo supuesto (montar + velocidad): Wi-Fi Aware ~3 s (descubrirse y abrir el enlace) y 10 MB/s (las hojas dicen
+// 100–250 Mbps; se supone lo bajo); punto de acceso ~8 s (levantarlo, que el otro acepte el aviso de Android y entre) y 5 MB/s;
+// Bluetooth clásico (RFCOMM) ~2 s y 150 KB/s (2–3× BLE); canal rápido L2CAP ~1,5 s y 1 MB/s (S23/S24, 3288); trozos BT_KBPS_PRIOR.
+// Con medida de hoy (vel, KB/s de principio a fin: ya lleva dentro el montaje), solo la medida. Gana uno si llega CLARO antes (la misma
+// vara que wdPlan: 1,5 veces más rápido y al menos 3 s menos).
+export var AW_SETUP_S = 3, AW_KBPS = 10000, HS_SETUP_S = 8, HS_KBPS = 5000, RF_SETUP_S = 2, RF_KBPS = 150, L2_SETUP_S = 1.5, L2_KBPS = 1000;
+function _tt(kb, medido, setupS, prior) { return medido > 0 ? kb / medido : setupS + kb / prior; }
+export function tiempoCamino(c, bytes, h) {
+  h = h || {};
+  var kb = (bytes || 0) / 1024, v = h.vel || {}, ti = h.tiempo || {};
+  if (c === 'aware') return _tt(kb, v.aware, ti.awSetupS > 0 ? ti.awSetupS : AW_SETUP_S, AW_KBPS);
+  if (c === 'hs') return _tt(kb, v.hs, ti.hsSetupS > 0 ? ti.hsSetupS : HS_SETUP_S, HS_KBPS);
+  if (c === 'wd') return _tt(kb, v.wd, ti.wdSetupS > 0 ? ti.wdSetupS : WD_SETUP_S, WD_KBPS);
+  if (c === 'rf') return _tt(kb, v.rf, RF_SETUP_S, RF_KBPS);
+  if (c === 'ble') return h.l2 ? _tt(kb, v.l2, L2_SETUP_S, L2_KBPS) : kb / (v.ble > 0 ? Math.min(v.ble, BT_KBPS_PRIOR) : BT_KBPS_PRIOR);
+  if (INTERNET[c]) return kb / Math.max(0.1, ti.netKbps > 0 ? ti.netKbps : NET_KBPS_PRIOR);
+  return Infinity;
+}
+function _ganaClaro(tNuevo, tOtro) { return tNuevo * 1.5 < tOtro && tOtro - tNuevo >= 3; }
+// Reglas 1f sobre el orden de un archivo (lo cambia en su sitio); devuelve el motivo del último cambio o ''
+function _caminosNuevos(orden, h, est, prestado) {
+  var motivo = '', bytes = h.tiempo && h.tiempo.bytes > 0 ? h.tiempo.bytes : 0, vel = h.vel || {};
+  // Aware y el punto de acceso contra internet: como Wi-Fi Direct (3261 + P3)
+  ['aware', 'hs'].forEach(function(c) {
+    var iC = orden.indexOf(c), iI = _primerInternet(orden);
+    if (!(iC > iI && iI >= 0 && bytes)) return;
+    var p3 = reglaP3(est.mio, est.suyo, { netOk: true, enlace: true, grande: true, elPrestado: prestado });
+    if (!p3.wd) { motivo = c + ': ' + p3.por.join(', ') + ': por internet'; return; }
+    if (_ganaClaro(tiempoCamino(c, bytes, h), tiempoCamino(orden[iI], bytes, h))) { _mover(orden, c, orden[iI]); motivo = c + ' llega antes que internet'; }
+  });
+  // Aware delante de Wi-Fi Direct; el canal rápido delante de Aware solo si hoy mide más rápido con margen (como con Wi-Fi Direct, 3289)
+  var iWd = orden.indexOf('wd');
+  if (iWd >= 0 && orden.indexOf('aware') > iWd) _mover(orden, 'aware', 'wd');
+  var iA = orden.indexOf('aware');
+  if (h.l2 && iA >= 0 && orden.indexOf('ble') > iA && l2BeatsWd(vel.l2, vel.aware)) { _mover(orden, 'ble', 'aware'); motivo = 'ble (canal rápido) más rápido que aware'; }
+  // RFCOMM delante de los trozos; con el canal rápido posible, él primero salvo que RFCOMM mida más rápido con margen
+  var iR = orden.indexOf('rf');
+  if (h.l2 && iR >= 0 && orden.indexOf('ble') > iR && !l2BeatsWd(vel.rf, vel.l2)) { _mover(orden, 'ble', 'rf'); motivo = 'ble (canal rápido) antes que rf'; }
+  // El punto de acceso (reserva) delante del Bluetooth solo si llega CLARO antes que el mejor de ellos
+  var iH = orden.indexOf('hs'), bt = orden.filter(function(c) { return c === 'rf' || c === 'ble'; });
+  if (iH >= 0 && bytes && bt.length && orden.indexOf(bt[0]) < iH) {
+    var tBt = Math.min.apply(null, bt.map(function(c) { return tiempoCamino(c, bytes, h); }));
+    if (_ganaClaro(tiempoCamino('hs', bytes, h), tBt)) { _mover(orden, 'hs', bt[0]); motivo = 'hs llega antes que el Bluetooth'; }
+  }
+  return motivo;
 }
 
 // ¿Lleva internet ESTE archivo a él? (antes, `filesOk || mailboxFilesOk… && len <= tope` repetido en 6 sitios de 5 archivos; ronda 2780,
