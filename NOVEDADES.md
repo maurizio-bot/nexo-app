@@ -21,6 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Copia de tu cuenta en el teléfono: ahora se activa con un interruptor en Ajustes → Copia de seguridad y se guarda sola en Documentos › Nexbeat.
+- El enlace de invitación vuelve a abrir Nexbeat.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3236 (06-12-2026)
 - Desliza hacia abajo la lista de chats: el pulpo de Nexbeat la actualiza.
 - Enter hace salto de línea; se envía con el botón azul.
 - Fotos más ligeras y GIF como vídeo corto.
@@ -29,10 +37,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Arreglado: por un puente dejaban de llegar mensajes.
 - 13 idiomas nuevos (alemán, chino, japonés, árabe…); si no está el tuyo, inglés.
 - Un archivo que pasa del Bluetooth al Wi-Fi sigue donde iba.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3231 (06-12-2026)
 - Arreglado: un mensaje que el otro pedía de nuevo ya no se queda sin volver a salir.
