@@ -697,14 +697,16 @@ export class NetLink {
     // Fase 1b (29-11, contrato B.4.3 «juntar»): textos y confirmaciones al mismo contacto que salen a la vez van en UN sobre
     if (!(opts && opts.solo) && this._joinable(nx, content, opts)) return this._joinSend(nx, content);
     var viaJoin = false;
+    try { if (this._wakeK) await this._wakeTicketWarm(nx); } catch (eW) {} // SEG-1: mi boleto para él, ya calculado (en caché: no cuesta)
     var body = { t: Date.now(), w: this.wifi ? 1 : 0 };
     if (this.gwOnly()) body.g = 1; // puente parte 4: «estoy por un puente»: mándame fotos/archivos al buzón de archivos
-    if (opts && opts.hello) { body.h = 1; this._helloFields(body); if (opts.q) body.q = 1; if (opts.rp) body.rp = 1; }
+    if (opts && opts.hello) { body.h = 1; this._helloFields(body, nx); if (opts.q) body.q = 1; if (opts.rp) body.rp = 1; }
     // #130b (dueño 31-10): una oferta de llamada/videollamada (1-a-1 o invitación de grupo) marca el sobre con cl:1, para
     // que la escucha nativa de internet en segundo plano (NetBg) la saque como LLAMADA a pantalla completa (enciende el
     // teléfono, Contestar/Rechazar), no como un aviso de mensaje. El síntoma del dueño era justo ese: con la pantalla
     // apagada sonaba y llegaba «un mensaje nuevo» en vez de la pantalla de llamada.
     else { body.p = String(content); var nid = this._newMsgId(body.p); if (nid) body.n = nid; var callOffer = nid ? this._isCallOffer(body.p) : false; if (callOffer) body.cl = 1; }
+    this._wakeFields(nx, body); // SEG-1: su boleto del toque, una vez por periodo aunque no haya mensaje nuevo
     this._presFields(nx, body, !!(opts && opts.hello)); // 06-12: mi llave de presencia (en el saludo; en lo demás, hasta que la tenga)
     // 3087: «colgar» del que llama (env.ce = id de su oferta) también por fuera del sobre: la escucha nativa de internet (NetBg) deja
     // de sonar al momento con la app cerrada
@@ -718,7 +720,7 @@ export class NetLink {
     // un contacto dormido horas leía mi mensaje (TTL 7 días) pero no mi token → no podía tocarme a mí (mutuo) ni despertarme
     // después si mi token había rotado. Una vez por mensaje (nid), nunca por trozo/ack/control (peso ~160 B). El que recibe
     // ya guarda el token de cualquier sobre (_deliver).
-    if (!(opts && opts.hello) && nid && this.fcmToken) body.f = this.fcmToken;
+    if (!(opts && opts.hello) && nid && this.fcmToken) body.f = this._myWakeFor(nx); // SEG-1: mi boleto para ESTE contacto
     var seal = async function() { var iv = _rnd(12); var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: _utf8('NEXO-NET|' + me + '|' + nx) }, pair.aes, _utf8(JSON.stringify(body)))); return _b64(_cat(iv, ct)); };
     var b64 = await seal();
     var peer = this._peer(nx), pl = _plugin();
@@ -732,7 +734,7 @@ export class NetLink {
     }
     // Lección 2964 (el tope del relé es sobre el evento YA codificado): si el token hace que el sobre se pase, va SIN token
     // antes que no ir (p. ej. el primer trozo de un archivo, que ya viene al límite).
-    if (b64.length > MAX_CONTENT && body.f && !(opts && opts.hello)) { delete body.f; b64 = await seal(); }
+    if (b64.length > MAX_CONTENT && body.f && !(opts && opts.hello)) { delete body.f; if (this.state.wkSent) delete this.state.wkSent[nx]; b64 = await seal(); }
     if (b64.length > MAX_CONTENT) throw Object.assign(new Error('Demasiado grande para internet'), { code: 'NET_TOO_BIG' });
     var ttl = (opts && opts.hello) ? TTL_HELLO : this._ttlFor(String(content || ''));
     var tag = this._tag(pair, nx, _day(0));
@@ -786,13 +788,14 @@ export class NetLink {
     var c = this._netContacts().find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !this.online()) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
     var pair = await this._pair(nx, c.publicKey), rdia = _day(0) + '|' + huella(c.publicKey || '');
+    try { if (this._wakeK) await this._wakeTicketWarm(nx); } catch (eW) {} // SEG-1
     var body = { t: Date.now(), w: this.wifi ? 1 : 0 }, wake = false;
     if (this.gwOnly()) body.g = 1;
     body.pp = contents.map(function(p) { var x = { p: p }, nid = self._newMsgId(p); if (nid) { x.n = nid; wake = true; } return x; });
-    if (wake && this.fcmToken) body.f = this.fcmToken;
+    if (wake && this.fcmToken) body.f = this._myWakeFor(nx); // SEG-1
     var seal = async function() { var iv = _rnd(12); var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: _utf8('NEXO-NET|' + me + '|' + nx) }, pair.aes, _utf8(JSON.stringify(body)))); return _b64(_cat(iv, ct)); };
     var b64 = await seal();
-    if (b64.length > MAX_CONTENT && body.f) { delete body.f; b64 = await seal(); }
+    if (b64.length > MAX_CONTENT && body.f) { delete body.f; if (this.state.wkSent) delete this.state.wkSent[nx]; b64 = await seal(); }
     // no cabe junto (no debería: JOIN_MAX_CHARS): cada uno por su cuenta, como siempre
     if (b64.length > MAX_CONTENT) return Promise.all(contents.map(function(p) { return self.send(nx, p, { solo: true }); })).then(function() { return true; });
     var tag = this._tag(pair, nx, _day(0)), now = Date.now();
@@ -844,9 +847,12 @@ export class NetLink {
   }
 
   // Lo que dice un saludo de mi app (y el aviso de presencia, net_pres.js) // fase 1 B.5.6: td = «mis toques llegan degradados» // 3247: lm = «NEXO limitado por el ahorro de batería» // 3151: ro = «leo del relé propio»
-  _helloFields(body) {
+  // SEG-1: con nx (saludo a UN contacto) va su boleto del toque; sin nx (aviso de presencia, uno para todos) va el sello general solo si
+  // aún no hay boletos (enviador viejo): con boletos, cada contacto recibe el suyo en el saludo, en cada mensaje nuevo y en el primer
+  // sobre de cada periodo (_presFields), nunca el general (no se podría retirar a uno solo).
+  _helloFields(body, nx) {
     if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; }
-    if (this.fcmToken) body.f = this.fcmToken;
+    if (this.fcmToken) { if (nx) body.f = this._myWakeFor(nx); else if (!this._wakeK) body.f = this.fcmToken; }
     if (this._ownHealthy()) body.ro = 1;
     body.lr = this.myReads();
     body.lv = this._readsVersion(body.lr);

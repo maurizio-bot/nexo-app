@@ -237,6 +237,33 @@ function installFetchSpy(win) {
   sendText(A, 'otro mensaje: despierta a B con el sello');
   await waitFor(() => calls.slice(nW).some((c) => c.body && c.body.to === SEALED), 15000);
   r.toque_con_sello = calls.slice(nW).some((c) => c.body && c.body.to === SEALED) && !calls.slice(nW).some((c) => c.body && c.body.to === TOKB);
+  // SEG-1 (07-12): BOLETO por contacto. Con la llave de boletos (llega con el sello), B ya no da a A el sello general sino SU boleto
+  // (s2.…: ligado a la pareja, con época y caducidad); el enviador real (worker.js) lo abre al token de B; el aviso de presencia (uno para
+  // todos) ya no lleva el sello general; al borrar B a A, B pide retirar su boleto y el enviador deja de aceptarlo.
+  const W = await import(path.resolve(__dirname, '../../push-sender/cloudflare/worker.js'));
+  const wenv = { WAKE_KEY: Buffer.from(Array.from({ length: 32 }, (_, i) => (i * 37 + 11) & 255)).toString('base64') };
+  const S2 = await W.sealToken(wenv, TOKB), K2 = await W.phoneKey(wenv, TOKB);
+  nB.fcmSealed = S2; nB.fcmSealK = K2;
+  netB._wakeSeal({ token: TOKB, sealed: S2, sk: K2 });
+  netB._hello(idA);
+  r.A_recibe_boleto_s = await waitFor(() => /^s2\./.test((netA.peers.get(idB) || {}).fcmToken || ''), 20000);
+  const tkB = (netA.peers.get(idB) || {}).fcmToken || '';
+  const abierto = await W.openTicket(wenv, tkB);
+  r.boleto_abre_al_token_de_B = !!abierto && abierto.tok === TOKB && abierto.ep === 0;
+  r.presencia_sin_sello_general = netB._helloFields({}).f === undefined && netB._helloFields({}, idA).f === tkB;
+  const nW2 = calls.length;
+  netA.peers.get(idB)._wakeAt = 0;
+  sendText(A, 'tercero: despierta a B con su boleto');
+  await waitFor(() => calls.slice(nW2).some((c) => c.body && c.body.to === tkB), 15000);
+  r.toque_con_boleto = calls.slice(nW2).some((c) => c.body && c.body.to === tkB) && !calls.slice(nW2).some((c) => c.body && (c.body.to === S2 || c.body.to === TOKB));
+  const nR = callsB.length;
+  B.win.bleInterface.removeContact(idA, 'prueba SEG-1');
+  await waitFor(() => callsB.slice(nR).some((c) => c.body && c.body.revoke), 10000);
+  const rv = (callsB.slice(nR).find((c) => c.body && c.body.revoke) || {}).body || {};
+  const store = new Map(), st = { get: async (k) => store.get(k), put: async (k, v) => { store.set(k, v); } };
+  const macOk = rv.revoke === S2 && rv.cid === abierto.cid && rv.ep === 1 && rv.m === await W.revokeMac(K2, rv.cid, 1);
+  if (macOk) await W.guardOp(st, { op: 'revoke', cid: rv.cid, ep: rv.ep });
+  r.borrar_retira_boleto = macOk && (await W.guardOp(st, { kind: 'wake', cid: abierto.cid, ep: 0 })).ok === false && netB._wakeEp(idA) === 1;
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar|TypeError|undefined is not/.test(l)).slice(0, 4);
   const ok = r.A_tiene_su_token && r.B_tiene_su_token && r.intercambio_token_s !== null &&
     r.A_conoce_token_de_B && r.B_conoce_token_de_A && r.token_de_B_guardado &&
@@ -247,6 +274,7 @@ function installFetchSpy(win) {
     r.detecta_invite_grupo_cruda && r.detecta_oferta_cruda && r.gcall_offer_no_es_llamada &&
     r.lastSeen_acotado_a_ahora && r.frame_enorme_no_procesado &&
     r.sello_pedido_una_vez && r.sello_adoptado_s !== null && r.A_recibe_sello_s !== null && r.toque_con_sello &&
+    r.A_recibe_boleto_s !== null && r.boleto_abre_al_token_de_B && r.presencia_sin_sello_general && r.toque_con_boleto && r.borrar_retira_boleto &&
     !r.errores.length;
   r.resultado = ok ? 'OK' : 'FAIL';
   console.log('FCMWAKE ' + JSON.stringify(r));

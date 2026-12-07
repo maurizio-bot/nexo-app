@@ -26,8 +26,9 @@ import org.json.JSONObject
  * nunca el contenido.
  */
 class NetOutbox {
-    /** p = el paquete ya cifrado para el contacto (va tal cual en el sobre); wake = su token del «toque» (o vacío). */
-    class Item(val id: String, val nx: String, val p: String, val addedAt: Long, val wake: String = "") {
+    /** p = el paquete ya cifrado para el contacto (va tal cual en el sobre); wake = su token del «toque» (o vacío);
+     *  mine = SEG-1: MI boleto del toque para ESE contacto (s2.…), el que va en el sobre en vez del sello general (vacío = el general). */
+    class Item(val id: String, val nx: String, val p: String, val addedAt: Long, val wake: String = "", val mine: String = "") {
         /** 3281: los trozos del archivo que hay que subir ANTES de que salga p (vacío = un texto). */
         var chunks: List<Chunk> = emptyList()
         /** La app dice «ya tienes sus N trozos» sin volver a mandarlos (solo vale si de verdad se tienen). */
@@ -320,7 +321,7 @@ class NetOutbox {
     // ---------- en disco (el texto que se cifra en reposo) ----------
     @Synchronized fun toJson(): String = JSONObject().put("v", 1).put("f", myToken).put("url", wakeUrl).put("rk", JSONObject(ridKeys())).put("ep", ridEpochS)
         .put("items", JSONArray(items.values.map { x ->
-            JSONObject().put("id", x.id).put("nx", x.nx).put("p", x.p).put("at", x.addedAt).put("wk", x.wake).put("ok", x.okAt).also { o ->
+            JSONObject().put("id", x.id).put("nx", x.nx).put("p", x.p).put("at", x.addedAt).put("wk", x.wake).put("mf", x.mine).put("ok", x.okAt).also { o ->
                 // 3281: de un archivo, aquí solo qué trozos tiene y cuáles están ya subidos (los trozos en sí se guardan aparte: chunkFiles)
                 if (x.chunks.isNotEmpty()) o.put("ck", JSONArray(x.chunks.map { c -> JSONArray().put(c.id).put(if (c.ok) 1 else 0) }))
             }
@@ -336,7 +337,7 @@ class NetOutbox {
             o.optJSONArray("items")?.let { a ->
                 for (i in 0 until a.length()) {
                     val x = a.optJSONObject(i) ?: continue
-                    val it = Item(x.optString("id"), x.optString("nx").lowercase(), x.optString("p"), x.optLong("at", t), x.optString("wk"))
+                    val it = Item(x.optString("id"), x.optString("nx").lowercase(), x.optString("p"), x.optLong("at", t), x.optString("wk"), x.optString("mf"))
                     val ok = x.optLong("ok", 0L)
                     if (ok > 0) { it.okAt = ok; it.tries = 1; it.woke = true; it.nextAt = maxOf(t, ok + retryMs(1, true)) }
                     // 3281: un archivo: sus trozos se leen de donde se guardaron; si faltan o no cuadran con lo apuntado, no se carga

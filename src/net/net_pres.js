@@ -106,6 +106,7 @@ export const netPres = {
       if (st.peerPres) delete st.peerPres[nx];
       if (st.peerPv) delete st.peerPv[nx];
       st.presK = ''; self._presKey(); // presSent queda vacío
+      try { if (typeof self.wakeRevoke === 'function') self.wakeRevoke(nx); } catch (eR) {} // SEG-1: su boleto del toque deja de valer
       console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
       if (st.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
     });

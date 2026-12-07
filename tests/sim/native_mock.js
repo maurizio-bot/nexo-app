@@ -2175,7 +2175,7 @@ class NativePhone {
       torStatus: wrap('torStatus', (c) => c.resolve({ supported: true, running: !!self.tor, onion: self.tor ? self.tor.onion : '', port: 9878, peers: [] })),
       // FCM «despertador» (#87, Fase 2): token FCM de ESTE teléfono (fijo por teléfono en el modelo). En teléfono real
       // lo da FirebaseMessaging; aquí basta uno estable y único para probar el intercambio y el disparo del toque.
-      getFcmToken: wrap('getFcmToken', (c) => c.resolve({ token: 'FCMTOK-' + self.name + '-0000000000000000000000000000', sealed: self.fcmSealed || '' })), // 14A: el sello (lo pone la prueba)
+      getFcmToken: wrap('getFcmToken', (c) => c.resolve({ token: 'FCMTOK-' + self.name + '-0000000000000000000000000000', sealed: self.fcmSealed || '', sk: self.fcmSealK || '' })), // 14A: el sello (lo pone la prueba); SEG-1: la llave de boletos
       // NEXO Touch (2968): háptica del sistema — en el simulador solo se registra (kind, mode); así los tests no la confunden con navigator.vibrate (llamadas)
       // M2 (paquete multimedia): Kotlin PluginAvif.encodeAvifImpl. Solo en el teléfono con opts.avif (las demás pruebas de fotos miden JPEG);
       // devuelve una foto AVIF real de muestra (1280x960, avif_muestra.b64): aquí se prueba a quién va AVIF y que se pinta, no el códec.

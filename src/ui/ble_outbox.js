@@ -143,7 +143,8 @@ export const BLE_OUTBOX_METHODS = {
       var p = JSON.stringify(env);
       if (p.length > OUT_P_MAX) return { skip: true }; // no cabe: lo manda la app
       var peer = self.net && self.net.peers && self.net.peers.get(nx);
-      var it = { id: id, nx: nx, p: p, at: Number(ts) || Date.now(), wk: (peer && peer.fcmToken) || '' };
+      var mf = ''; try { mf = (self.net && typeof self.net._myWakeFor === 'function' && self.net._myWakeFor(nx)) || ''; } catch (eM) {}
+      var it = { id: id, nx: nx, p: p, at: Number(ts) || Date.now(), wk: (peer && peer.fcmToken) || '', mf: mf.indexOf('s2.') === 0 ? mf : '' }; // SEG-1: mi boleto para él
       cache.set(id, it);
       return it;
     }).catch(function() { return null; });
