@@ -189,6 +189,9 @@
 4. **Revisión previa obligatoria antes de cada push que genere APK (01-12): `node tests/sim/prepush.js`** (`--list` dice qué correría y
    por qué). Elige por REGLA FIJA según los archivos cambiados (revisiones baratas siempre; las que usan el archivo o sus funciones;
    todas las de pantalla si algo pinta; Bluetooth/internet si se tocó esa zona del envío). **En rojo NO se sube.** Tarda ~10–40 min.
+   **A prueba de reinicios (07-12):** cada resultado se guarda al momento en `tests/sim/builds/` con la llave del código; si el contenedor
+   se reinicia, el gancho SessionStart (`tests/sim/reanudar.js`) la relanza sola y retoma donde iba; correrla de nuevo con el mismo
+   código también retoma. PORQUÉ: varios reinicios del contenedor mataban la revisión a medias y se repetía entera (dueño 07-12).
    PORQUÉ: del 29-11 al 01-12 fallaron 9 de 13 CI porque lo «cercano» lo decidía el criterio del momento (3203: la burbuja de pistas
    tapaba toques; 3202: el tope de textos fijos). ⚖ Reemplaza «la batería completa aquí antes de subir» (28-11) y «las pruebas cercanas
    a criterio» (30-11). **La batería completa la corre el CI**, una vez por APK (en 4 partes paralelas, `build-apk.yml`, `CI_SHARD n/4`).

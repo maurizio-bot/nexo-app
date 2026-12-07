@@ -326,7 +326,8 @@ function _delete() {
   ids.forEach(function(id) { _deleteForMe(cid, id); });
 }
 
-if (typeof window !== 'undefined') {
+// 07-12 (CI 3237): se importa también fuera de la app (pruebas de caminos con window sin eventos): sin addEventListener no se engancha
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
   window.__nexoEndSelect = endSelect; // el gesto atrás (chat_nav.js)
   window.addEventListener('nexo:ble:closeChat', endSelect);
   window.addEventListener('nexo:ble:openChat', endSelect);

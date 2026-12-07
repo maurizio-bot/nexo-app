@@ -109,10 +109,13 @@ const CASOS = {
     r.seek = (await waitFor(() => nA._outboxSeek && nA._outboxSeek().includes(idB), 10000)) !== null;
     r.en_bandeja = ((nA.outbox && nA.outbox.items) || []).some((x) => x.nx === idB);
     const sc0 = nA.stats.outboxScans || 0;
-    // los primeros «30 min» (escala 0,01: 18 s; 15 s de margen): busca
-    await sleep(15000);
+    // los primeros «30 min» (escala 0,01: 18 s): busca. 07-12 (CI 3237): antes se medía «después» desde un reloj fijo (15 s tras ver la
+    // búsqueda), que podía caer ANTES de los 30 min de la racha y contar como «después» un escaneo legítimo del minuto 28; ahora se
+    // espera a que la calmada PARE (como el Kotlin, OutboxDial.CALM_MAX_MS) y se comprueba que paró a los ~30 min de la racha
+    const paro = await waitFor(() => (nA.stats.calmStopped || 0) > 0, 30000);
     const sc1 = nA.stats.outboxScans || 0;
     r.escaneos_30min = sc1 - sc0;
+    r.para_a_los_min = paro !== null && nA._outDial ? Math.round((Date.now() - nA._outDial.t0) / 600) : null;
     // pasada la media hora (hasta ~45 min): la calmada ya paró (dueño 06-12)
     await sleep(9000);
     r.escaneos_tras_30min = (nA.stats.outboxScans || 0) - sc1;
@@ -127,7 +130,7 @@ const CASOS = {
     const enl = await waitFor(snapB, 60000);
     r.enlace_al_abrir_s = s1(enl);
     r.escala = 0.01;
-    r.ok = r.seek && !r.en_bandeja && r.escaneos_30min >= 1 && r.escaneos_tras_30min === 0 && enl !== null && enl <= 20000;
+    r.ok = r.seek && !r.en_bandeja && r.escaneos_30min >= 1 && r.para_a_los_min !== null && r.para_a_los_min >= 29 && r.para_a_los_min <= 33 && r.escaneos_tras_30min === 0 && enl !== null && enl <= 20000;
     return r;
   },
 

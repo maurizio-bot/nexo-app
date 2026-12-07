@@ -89,7 +89,8 @@ for (const s of scen) {
   if (zoneNet && T_NET.test(head)) add(s.file, 'internet y cambió esa parte del envío');
 }
 
-const sel = files.filter((f) => why.has(f));
+// PREPUSH_SOLO=a.js|b.js: solo para probar el propio prepush (que retome tras un reinicio) sin correr cientos de pruebas
+const sel = process.env.PREPUSH_SOLO ? process.env.PREPUSH_SOLO.split('|') : files.filter((f) => why.has(f));
 console.log('Base: ' + base.slice(0, 10) + ' · archivos cambiados: ' + changed.length + ' (src: ' + srcChanged.length + ')' +
   (visible ? ' · visible' : '') + (transport ? ' · transporte' : ''));
 console.log('Pruebas elegidas: ' + sel.length + ' de ' + files.length);
@@ -99,8 +100,20 @@ if (argv.includes('--list') || argv.includes('--why')) {
 if (changed.some((c) => /\.kt$|^android\/|^plugins\//.test(c))) console.log('OJO: cambió Kotlin/Android → además: tipos (tests/kotlin-android, gradle compileKotlin) y gradle test en tests/kotlin.');
 if (argv.includes('--list') || !sel.length) process.exit(0);
 
-// Compilar y correr (la misma máquina del CI: ci.js con CI_ONLY por archivo). Antes, el equipo (dueño 03-12): si falta algo, no se empieza
+// A PRUEBA DE REINICIOS (dueño 07-12: «ya son varias que se interrumpen por el contenedor… que no se vuelva a repetir»): el contenedor
+// se reinicia sin aviso y mataba la revisión a medias (la de las 03:11 iba en 72 ✓ y se repetía entera). Ahora cada línea de ci.js se
+// guarda al momento en tests/sim/builds/ (sobrevive al reinicio) junto con la «llave» del código revisado (HEAD + cambios sin subir):
+//  · si se vuelve a correr con el MISMO código, retoma (CI_RESUME): solo corre lo que faltaba o falló;
+//  · al arrancar la sesión tras un reinicio, el gancho SessionStart (tests/sim/reanudar.js) la relanza sola en segundo plano.
+const ST = require('./prepush_estado');
 (async () => {
+const key = ST.llave();
+const prev = ST.leer();
+const retoma = prev && !prev.fin && prev.llave === key && fs.existsSync(prev.log) ? prev.log : null;
+const logPath = retoma || ST.logDe(key);
+if (!retoma) fs.writeFileSync(logPath, '');
+else console.log('(se retoma la revisión cortada: ' + ST.pasadas(logPath) + ' ya pasaron con este mismo código)');
+ST.escribir({ llave: key, log: logPath, pid: process.pid, boot: ST.boot(), inicio: (retoma && prev.inicio) || new Date().toISOString(), fin: null });
 const kt = changed.some((c) => /\.kt$|^android\/|^plugins\//.test(c));
 if (!(await require('./preflight').preflight({ kotlin: kt }))) process.exit(2);
 // 06-12 (la subida de las 16:10, run 3234, cayó en el CI por «ImageDecoder sin definir» y aquí no se veía): el mismo paso del CI, antes de todo
@@ -108,7 +121,17 @@ const ud = spawnSync('node', [path.join(SIM, 'undef.js')], { cwd: ROOT, stdio: '
 if (ud.status !== 0) { console.log('✗ prepush: hay nombres sin definir en el código de la app (undef.js): NO se sube'); process.exit(1); }
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
-const r = spawnSync('node', ['ci.js', 'builds/wip'], { cwd: SIM, stdio: 'inherit', env: Object.assign({}, process.env, { CI_ONLY: sel.join('|') }) });
-console.log(r.status === 0 ? '\n✓ REVISIÓN PREVIA EN VERDE: se puede subir (la batería completa la corre el CI).' : '\n✗ REVISIÓN PREVIA EN ROJO: NO subir hasta arreglarlo.');
-process.exit(r.status === 0 ? 0 : 1);
+// ci.js con su salida al momento en la pantalla Y en el registro que sobrevive al reinicio (de ahí se retoma)
+const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|') }, retoma ? { CI_RESUME: logPath } : {});
+const status = await new Promise((res) => {
+  const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const out = (d) => { process.stdout.write(d); try { fs.appendFileSync(logPath, d); } catch (e) { /* disco: la pantalla sigue */ } };
+  ch.stdout.on('data', out); ch.stderr.on('data', out);
+  ch.on('close', (code) => res(code));
+});
+const verdict = status === 0 ? '\n✓ REVISIÓN PREVIA EN VERDE: se puede subir (la batería completa la corre el CI).' : '\n✗ REVISIÓN PREVIA EN ROJO: NO subir hasta arreglarlo.';
+console.log(verdict);
+try { fs.appendFileSync(logPath, verdict + '\n'); } catch (e) { /* idem */ }
+ST.escribir(Object.assign(ST.leer() || {}, { fin: new Date().toISOString(), verde: status === 0 }));
+process.exit(status === 0 ? 0 : 1);
 })();

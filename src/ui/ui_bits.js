@@ -161,19 +161,5 @@ export function _showPermissionError(permName, ms) {
 }
 
 // v9.9.43: aviso informativo (no de error) arriba de la pantalla; ms = cuánto se ve
-export function _showInfoToast(text, ms) {
-  var existing = document.getElementById('perm-error-toast');
-  if (existing) existing.remove();
-  var toast = document.createElement('div');
-  toast.id = 'perm-error-toast';
-  toast.className = 'info-toast';
-  toast.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:rgba(0,130,252,0.95);color:#fff;padding:12px 20px;border-radius:12px;font-size:13px;font-weight:600;z-index:2147483647;box-shadow:0 4px 20px rgba(0,0,0,0.4);max-width:90vw;text-align:center;';
-  toast.textContent = text;
-  document.body.appendChild(toast);
-  setTimeout(function() { if (toast.parentNode) toast.remove(); }, ms || 4000);
-}
-
-export function _hideInfoToast() {
-  var el = document.getElementById('perm-error-toast');
-  if (el && el.className === 'info-toast') el.remove();
-}
+// 07-12 (CI 3237): el aviso pasó a toast.js (sin dependencias) para que el arranque del Bluetooth lo use sin cargar toda la pantalla
+export { _showInfoToast, _hideInfoToast } from './toast.js';
