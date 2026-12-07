@@ -110,11 +110,16 @@ export const netGrp = {
     try { return (await v.p) || ''; } catch (e) { return ''; }
   },
   // Llegó un sobre con la etiqueta de un grupo mío: lo abre group_sobre.js (llaves de remitente de los miembros)
+  // 07-12 (verificación): lastSeen (desde cuándo se pide a los relés, también la escucha sin la app) avanza SOLO si el sobre se abrió y su
+  // firma cuadra (onSobre → true), como el 1 a 1 (net_link._onEvent). Antes avanzaba antes de abrirlo: un sobre que no se abre lo movía
+  // y lo que esperaba en otros relés ya no se pedía.
   async _onGrpEv(gid, ev, from) {
     var gs = this.ble && this.ble.groups;
     if (!gs || typeof gs.onSobre !== 'function') return;
+    var ok = false;
+    try { ok = (await gs.onSobre(gid, ev.content, from)) === true; } catch (e) { console.warn('[GROUP] Sobre de grupo ilegible: ' + ((e && e.message) || e)); } // i18n-ok: registro
+    if (!ok) return;
     var at = Math.min((Number(ev.created_at) || 0) * 1000, Date.now());
     if (at > (this.state.lastSeen || 0)) { this.state.lastSeen = at; this._saveState(); }
-    try { await gs.onSobre(gid, ev.content, from); } catch (e) { console.warn('[GROUP] Sobre de grupo ilegible: ' + ((e && e.message) || e)); } // i18n-ok: registro
   },
 };

@@ -1378,6 +1378,10 @@
     {
      "fallo": "06-12: relés que se cierran un momento (cambio de red, vuelven en ~1 s) daban a TODOS los contactos por fuera de internet, la calidad marcaba «net caído» y avisaba «net=m» (el otro evitaba internet conmigo 2 min, sin aviso de vuelta)",
      "prueba": "RELÉS QUE VUELVEN EN UN MOMENTO"
+    },
+    {
+     "fallo": "07-12 (verificación de un análisis externo): en Jump el puente confirmaba («lo guardo yo») antes de guardar en disco y el que lo mandó quedaba en ✓ sin reintentar; si el puente se apagaba o la escritura fallaba, se perdía. Y el rescate (reenvío directo de lo que salió por un puente sin ✓✓) vivía solo en memoria. jumpcustodia.js (base: rojo)",
+     "prueba": "CUSTODIA JUMP SOLO TRAS GUARDAR"
     }
    ],
    "debiles": [
@@ -2026,6 +2030,10 @@
     {
      "fallo": "3348 (diag. 26-11): un adjunto de grupo de ~260 KB iba ENTERO dentro del sobre a cada miembro, por internet en 45 trozos con reintentos → los relés castigaron la dirección. La nota de voz también va al buzón (una subida, puntero a cada uno). blobfan.js --audio (contraprueba: 0 trozos en el buzón)",
      "prueba": "una NOTA DE VOZ de 200 KB al grupo"
+    },
+    {
+     "fallo": "07-12 (verificación de un análisis externo): un sobre de grupo que no se abría adelantaba el cursor de internet (lastSeen) y lo pendiente en otros relés ya no se pedía; ahora solo avanza con lo que se abrió y verificó, como el 1 a 1. grupocursor.js (base: rojo)",
+     "prueba": "CURSOR DE INTERNET Y SOBRES DE GRUPO"
     }
    ],
    "debiles": [

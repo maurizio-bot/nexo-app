@@ -16,6 +16,7 @@ import kotlin.test.*
  *  - G1: NetBg avisa (quién = el remitente, grupo = su id, id del aviso «gs…» del evento) y deja el evento para la app;
  *  - G2: lo de la app se guarda y se vuelve a leer igual (nexo_netbg_cfg.json), y lo que no cuadra se descarta;
  *  - G3: nunca viaja la llave de remitente (solo p/g/f).
+ *  - G4 (07-12): el sobre de grupo (que el nativo no abre) no adelanta su `since`.
  * Base (sin gt): G1 sin aviso ni evento para la app → ROJA.
  */
 class NetBgGrpTest {
@@ -58,7 +59,8 @@ class NetBgGrpTest {
             val got = CopyOnWriteArrayList<List<Any>>()
             val logs = CopyOnWriteArrayList<String>()
             val bg = NetBg({ nx, name, msgId, isCall, group, _ -> got.add(listOf(nx, name, msgId, isCall, group)) }, { logs.add(it) })
-            bg.configure(cfg.me, cfg.relays, System.currentTimeMillis() - 60_000, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags)
+            val since0 = System.currentTimeMillis() - 60_000
+            bg.configure(cfg.me, cfg.relays, since0, cfg.contacts, cfg.known, cfg.reqOut, cfg.reqSince, cfg.lo, cfg.cool, cfg.gtags)
             bg.start()
             Thread.sleep(1500)
             val evId = h.ask(JSONObject().put("grp", JSONObject().put("gid", gid).put("k", k)).toString(), "PUBLISHED ").trim()
@@ -70,6 +72,9 @@ class NetBgGrpTest {
             assertEquals(1, got.size, "un aviso del sobre de grupo: $got / $logs")
             assertEquals(listOf<Any>("nxaaaaaaaa", "Ana", NetBgGrp.noticeId(evId), false, gid), got[0])
             assertEquals(listOf(evId), kept.map { it.optString("id") }, "el evento queda para la app (lo abre ella)")
+            // 07-12 (verificación): el nativo no abre el sobre (no tiene la llave): no mueve su `since` (desde cuándo pide a los relés).
+            // Solo lo mueve un sobre que abrió (el 1 a 1); en la app, lastSeen solo avanza si el sobre del grupo se abrió (net_grp._onGrpEv)
+            assertEquals(since0, bg.lastSeen(), "un sobre de grupo sin abrir no adelanta el since del nativo")
         } finally { h.close() }
     }
 

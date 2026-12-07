@@ -6,6 +6,9 @@ import { e2eMyPublicKey, initE2E } from '../vault/e2e_crypto.js';
 import { ratchetMyBundle, ratchetPeerPqId } from '../vault/e2e_ratchet.js';
 import { _failStatus, _hydrateAttachments, _tooBigForBt, _normId, _normMac, _vaultLoadMessages, _vaultUpdateMessageStatus } from './ble_helpers.js';
 
+// 07-12: lo que salió por un puente sin ✓✓ todavía, en disco (como mucho RO_MAX y RO_TTL_MS: el puente lo guarda 24 h; el rescate dura más)
+var RO_FILE = 'nexo_relayed_out.json', RO_MAX = 500, RO_TTL_MS = 7 * 86400000;
+function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
 export const BLE_JUMP_METHODS = {
   _flushPendingViaRelay(nexoId) {
@@ -49,20 +52,59 @@ export const BLE_JUMP_METHODS = {
     return self.ackSystem.sendWithRetry(hop.deviceId, content, msgId, seq, { dst: nx });
   },
 
+  // 07-12 (verificación): lo que salió por un puente se recuerda EN DISCO hasta su ✓✓ (antes solo en memoria). Con la custodia del
+  // puente queda en ✓ y la vuelta de pendientes ya no lo manda: si la app se reiniciaba, este rescate (reenvío directo al volver a
+  // ver al contacto) se perdía y el mensaje se quedaba en ✓ para siempre si el puente no llegaba a entregarlo.
   _noteRelayedOut(msgId, nexoId) {
     if (!msgId) return;
-    this._relayedOut = this._relayedOut || new Map();
-    this._relayedOut.set(msgId, { nx: _normId(nexoId), ts: Date.now() });
+    var m = this._relayedOutMap();
+    m.delete(msgId);
+    m.set(msgId, { nx: _normId(nexoId), ts: Date.now() });
+    while (m.size > RO_MAX) m.delete(m.keys().next().value);
+    this._relayedOutSave();
+  },
+  _relayedOutMap() {
+    var self = this;
+    if (!self._relayedOut) self._relayedOut = new Map();
+    if (!self._roLoadP) {
+      var pl = _pl();
+      self._roLoadP = Promise.resolve(pl && typeof pl.loadFromFile === 'function' ? pl.loadFromFile({ filename: RO_FILE }) : null).then(function(r) {
+        var l = r && r.exists && r.content ? JSON.parse(r.content) : null, now = Date.now();
+        (l && Array.isArray(l.l) ? l.l : []).forEach(function(e) {
+          if (e && typeof e.id === 'string' && typeof e.nx === 'string' && now - (Number(e.ts) || 0) < RO_TTL_MS && !self._relayedOut.has(e.id)) self._relayedOut.set(e.id, { nx: _normId(e.nx), ts: Number(e.ts) });
+        });
+      }).catch(function() {}).then(function() { self._roLoaded = true; });
+    }
+    return self._relayedOut;
+  },
+  // Una escritura por vuelta, siempre después de cargar lo de disco (si no, lo pisaría)
+  _relayedOutSave() {
+    var self = this, pl = _pl();
+    if (!pl || typeof pl.saveToFile !== 'function' || self._roSaveP) return;
+    self._relayedOutMap();
+    self._roSaveP = self._roLoadP.then(function() {
+      self._roSaveP = null;
+      var l = []; self._relayedOut.forEach(function(v, id) { l.push({ id: id, nx: v.nx, ts: v.ts }); });
+      return pl.saveToFile({ filename: RO_FILE, content: JSON.stringify({ v: 1, l: l }) }).catch(function() {});
+    });
+  },
+  // ✓✓ o leído (ble_ack_resume._dispatchStatus): ya no hace falta rescatarlo
+  _relayedOutDone(msgId) {
+    if (this._relayedOut && this._relayedOut.delete(msgId)) this._relayedOutSave();
   },
 
   _resendRelayedDirect(nexoId, deviceId) {
     var self = this, nx = _normId(nexoId);
-    if (!self._relayedOut || !self._relayedOut.size || !self.ackSystem) return;
-    var ids = [];
+    if (!self.ackSystem) return;
+    self._relayedOutMap();
+    if (!self._roLoaded) { self._roLoadP.then(function() { self._resendRelayedDirect(nexoId, deviceId); }); return; }
+    if (!self._relayedOut.size) return;
+    var ids = [], gone = false;
     self._relayedOut.forEach(function(v, id) {
-      if (Date.now() - v.ts > 86400000) self._relayedOut.delete(id);
+      if (Date.now() - v.ts > RO_TTL_MS) { self._relayedOut.delete(id); gone = true; }
       else if (v.nx === nx && Date.now() - v.ts > 3000) ids.push(id);
     });
+    if (gone) self._relayedOutSave();
     if (!ids.length) return;
     // 01-12 (radiollamada.js L): en llamada por Bluetooth, el reenvío directo de lo que salió por un puente espera a colgar (al colgar lo
     // saca la vuelta de pendientes de _afterCallRadio: siguen sin ✓✓ en el almacén)
@@ -75,7 +117,7 @@ export const BLE_JUMP_METHODS = {
       return _hydrateAttachments((msgs || []).filter(function(m) {
         var id = m.msgId || m.messageId || m.id;
         if (ids.indexOf(id) < 0) return false;
-        if (m.status === 'delivered' || m.status === 'read') { self._relayedOut.delete(id); return false; }
+        if (m.status === 'delivered' || m.status === 'read') { self._relayedOutDone(id); return false; }
         if (btDev && !better && _tooBigForBt(m)) { console.log('[JUMP] ' + id + ' no cabe por Bluetooth: espera Wi-Fi/internet (sin leer del disco)'); return false; }
         return !self._isMsgInFlight(id);
       }));
@@ -84,7 +126,9 @@ export const BLE_JUMP_METHODS = {
         var id = m.msgId || m.messageId || m.id;
         // Ronda 2767: un adjunto sin sus datos (no se pudo leer) no sale como el texto "[adjunto]"
         if (m.attachmentType && !m.attachmentPayload) return;
-        self._relayedOut.delete(id);
+        // 07-12: sigue apuntado hasta el ✓✓ (si la app se cierra a medio reenvío, al volver se rescata otra vez); la marca de hora
+        // nueva evita repetirlo en los próximos 3 s (varios «listo» seguidos del mismo enlace)
+        var ro = self._relayedOut.get(id); if (ro) { ro.ts = Date.now(); self._relayedOutSave(); }
         console.log('[JUMP] ' + id + ' salió por un puente sin ✓✓: se reenvía directo a ' + nx);
         // Como al enviarlo: fotos, vídeos y archivos como archivo; nota de voz, ubicación… como texto con el adjunto
         // dentro (antes la nota de voz salía como archivo); y a quién va (ronda 2766)

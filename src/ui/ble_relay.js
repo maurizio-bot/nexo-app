@@ -34,9 +34,10 @@
  * él de paso y al conectar (kx) se sabe quién es (identify). Quien busca camino hacia un contacto manda en el 'rq' sus
  * códigos de ahora ('dk', válidos 15 min): un puente que no lo conoce lo reconoce al escanear.
  */
-import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_FILE, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, RQ_PER_LINK_MIN, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
+import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, RQ_PER_LINK_MIN, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry } from './ble_relay_pass.js';
+import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 export { _hopFailWaitMs, HOP_MAX_PAR };
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -344,16 +345,30 @@ export class BleRelay {
     }
     if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + id); return true; }
     var isChat = isMsg;
-    if (isChat) self._sendCustody(deviceId, p.msgId);
     var key = p.type + ':' + id;
-    if (self.seen.has(key)) return true;
+    // 07-12 (verificación): la custodia ('rk') sale cuando la cola con el mensaje ya está en disco; antes salía antes de guardar y,
+    // si el puente se apagaba o la escritura fallaba, el origen quedaba en ✓ sin reintentar. Un repetido espera a esa misma escritura
+    if (self.seen.has(key)) { if (isChat) self._custodyWhenSaved(deviceId, p.msgId, self._queued('pkt', id, to)); return true; }
     self._seenAdd(key);
     p.hp = hp;
     var item = { id: id, kind: 'pkt', reliable: isChat, dst: to, origin: _nid(p.from), data: JSON.stringify(p), prev: _mac(deviceId), ts: Date.now(), tries: 0 };
     console.log('[JUMP] Puente: ' + p.type + ' ' + id + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     self._enqueue(item);
+    if (isChat) self._custodyWhenSaved(deviceId, p.msgId, item, key);
     return true;
   }
+
+  // La custodia de un mensaje sale cuando su escritura en disco terminó bien. Si falla: sin custodia (el origen sigue reintentando) y se
+  // olvida que se vio (su reintento entra de nuevo y se vuelve a guardar). Sin entrada en la cola (ya reenviado): como siempre
+  _custodyWhenSaved(deviceId, msgId, item, key) {
+    var self = this;
+    Promise.resolve(item ? item._saved : true).then(function(ok) {
+      if (ok) { self._sendCustody(deviceId, msgId); return; }
+      if (key) self.seen.delete(key);
+      console.warn('[JUMP] ' + msgId + ' no quedó guardado en este puente: sin custodia (quien lo manda lo reintenta)');
+    });
+  }
+  _queued(kind, id, dst) { return this.queue.find(function(q) { return q.kind === kind && q.id === id && q.dst === dst; }) || null; }
 
   _sendCustody(deviceId, msgId) {
     if (!msgId || !this.ble) return;
@@ -361,15 +376,16 @@ export class BleRelay {
     this.ble._sendMessageNative(deviceId, pkt, null).catch(function() {});
   }
 
-  // Flujo (texto largo o archivo) completo que va para otro teléfono. true si se atendió aquí.
-  onStreamComplete(kind, msgId, data, meta, deviceId) {
-    var self = this, me = self.me();
+  // Flujo (texto largo o archivo) completo que va para otro teléfono. true si se atendió aquí; entonces done(ok) dice si confirmarlo
+  // (ack final = custodia). 07-12 (verificación): ok solo cuando el archivo y la cola ya están en disco (antes se confirmaba al recibirlo)
+  onStreamComplete(kind, msgId, data, meta, deviceId, done) {
+    var self = this, me = self.me(), fin = typeof done === 'function' ? done : function() {};
     var to = _nid(meta && meta.dst);
     if (!to || to === me) return false;
     var hp = Math.max(0, Number(meta.hp) || 0) + 1; // T-J1: hp ≥ 0
-    if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + msgId); return true; }
+    if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + msgId); fin(true); return true; }
     var key = kind + ':' + msgId;
-    if (self.seen.has(key)) return true;
+    if (self.seen.has(key)) { var prevIt = self._queued(kind, msgId, to); Promise.resolve(prevIt ? prevIt._saved : true).then(fin); return true; }
     self._seenAdd(key);
     var m = {};
     // 3163: también 'once' («ver una vez», foto o vídeo): sin ella el puente lo entregaba como un medio NORMAL (fallo de privacidad)
@@ -384,9 +400,13 @@ export class BleRelay {
     console.log('[JUMP] Puente: ' + kind + ' ' + msgId + ' (' + Math.round(data.length / 1024) + ' KB)' + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     item._data = data;
     item.size = data.length;
-    var pl = _plugin();
-    if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: item.ref, content: data }).catch(function() {});
+    var datP = saveData(item, data);
     self._enqueue(item);
+    item._saved = Promise.all([datP, item._saved]).then(function(r) { return !!(r[0] && r[1]); });
+    item._saved.then(function(ok) {
+      if (!ok) { self.seen.delete(key); console.warn('[JUMP] ' + msgId + ' no quedó guardado en este puente: sin confirmar (quien lo manda lo reintenta)'); }
+      fin(ok);
+    });
     return true;
   }
 
@@ -431,7 +451,7 @@ export class BleRelay {
       self.queue.splice(self.queue.indexOf(old), 1);
       self._drop(old);
     }
-    self._saveQueue();
+    item._saved = self._saveQueue(); // 07-12: true cuando la cola con él ya está en disco (de eso depende la custodia)
     self._trySend(item);
   }
 
@@ -961,36 +981,9 @@ export class BleRelay {
     this.hopBps = Math.round(this.hopBps * 0.7 + bps * 0.3);
   }
 
-  _loadData(item) {
-    if (item._data) return Promise.resolve(item._data);
-    var pl = _plugin();
-    if (!pl || typeof pl.loadFromFile !== 'function') return Promise.resolve(null);
-    return pl.loadFromFile({ filename: item.ref }).then(function(r) { return (r && r.exists && r.content) || null; }).catch(function() { return null; });
-  }
-
-  _saveQueue() {
-    var pl = _plugin();
-    if (!pl || typeof pl.saveToFile !== 'function') return;
-    var list = this.queue.map(function(q) {
-      var c = Object.assign({}, q);
-      delete c._data;
-      return c;
-    });
-    pl.saveToFile({ filename: QUEUE_FILE, content: JSON.stringify({ v: 1, queue: list }) }).catch(function() {});
-  }
-
-  _loadQueue() {
-    var self = this, pl = _plugin();
-    if (self._loaded || !pl || typeof pl.loadFromFile !== 'function') return;
-    self._loaded = true;
-    pl.loadFromFile({ filename: QUEUE_FILE }).then(function(r) {
-      if (!r || !r.exists || !r.content) return;
-      var data = JSON.parse(r.content);
-      var list = (data && Array.isArray(data.queue)) ? data.queue : [];
-      list.forEach(function(q) { if (q && q.id && q.dst) { q.tries = 0; self.queue.push(q); } });
-      if (list.length) console.log('[JUMP] Cola de puente cargada: ' + list.length);
-    }).catch(function() {});
-  }
+  _loadData(item) { return loadData(item); }
+  _saveQueue() { return saveQueue(this); } // → Promise<boolean> (ble_relay_store.js)
+  _loadQueue() { loadQueue(this); }
 }
 
 export function createRelay(ble) { return new BleRelay(ble); }

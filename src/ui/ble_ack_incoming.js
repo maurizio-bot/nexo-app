@@ -394,9 +394,10 @@ export const ackIncoming = {
       entry.pending = false;
       self._sendFinalAck(deviceId, msgId, buf.total);
     };
-    // Jump: va para otro teléfono → hacer de puente (no se muestra ni se descifra aquí)
+    // Jump: va para otro teléfono → hacer de puente (no se muestra ni se descifra aquí). 07-12 (verificación): la confirmación final
+    // (= custodia) sale cuando el puente ya lo guardó en disco (onStreamComplete llama a finalAck); si no pudo, sin confirmar
     var relay = self.ble && self.ble.relay;
-    if (relay && buf.meta.dst && relay.onStreamComplete(buf.isChat ? 'chat' : 'file', msgId, assembled, buf.meta, deviceId)) { finalAck(true); return; }
+    if (relay && buf.meta.dst && relay.onStreamComplete(buf.isChat ? 'chat' : 'file', msgId, assembled, buf.meta, deviceId, finalAck)) return;
     // v3.11.0: remitente sellado: abrir antes de seguir
     if (String(buf.meta.fr || '').indexOf('sx:') === 0) {
       self._unsealFrom(buf).then(function() {

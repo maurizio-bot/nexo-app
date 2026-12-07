@@ -264,6 +264,7 @@ export const ackResume = {
     if (msgId && (status === 'delivered' || status === 'read')) {
       this._done.set(msgId, Date.now());
       if (this._done.size > 3000) this._done.delete(this._done.keys().next().value);
+      if (this.ble && typeof this.ble._relayedOutDone === 'function') this.ble._relayedOutDone(msgId); // 07-12: ya no hay que rescatarlo
     }
     try { window.dispatchEvent(new CustomEvent('nexo:ble:ackStatus', { detail: { msgId: msgId, status: status } })); } catch (e) {}
   },
