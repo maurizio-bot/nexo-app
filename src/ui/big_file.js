@@ -18,6 +18,7 @@
  */
 import { t } from './i18n.js';
 import { isStoreBuild } from './store_flag.js';
+import { elegir } from '../core/ruta/elegir.js'; // F5 (auditoría de caminos, 07-12): el camino de un archivo grande lo decide el mando único
 
 export var BIG_SLICE = 512 * 1024;
 export var BIG_MAX_BYTES = 1024 * 1024 * 1024;
@@ -85,14 +86,19 @@ export class BigFiles {
     } catch (e) {}
   }
 
-  // Camino para un archivo grande con este contacto ahora: 'lan' (prioridad, reglas del dueño), 'wd', 'l2' o null
+  // Camino para un archivo grande con este contacto ahora: 'lan' (prioridad, reglas del dueño), 'wd', 'l2' o null.
+  // F5 (auditoría de caminos, 07-12): el ORDEN lo decide elegir() (src/core/ruta/elegir.js, el único decisor; antes vivía aquí): es su
+  // orden de ARCHIVO sin internet (un archivo de más de ~22 MB aún no va por internet: netArchivo false) = Wi-Fi local → Wi-Fi Direct →
+  // Bluetooth (aquí, su canal rápido L2CAP: un archivo grande nunca va en trozos). Aquí solo se dan los hechos.
   route(nexoId) {
     var nx = _nid(nexoId), ble = this.ble;
     if (!this.peers.has(nx) || !ble) return null;
-    if (ble.lan && ble.lan.canReach(nx)) return 'lan';
-    if (ble.wifiDirect && ble.wifiDirect.canReach(nx, true)) return 'wd'; // 3260: aunque haya fallado hace poco (no hay otro camino para esto)
-    if (this.l2Ok && this.l2Peers.has(nx) && this._bleReady(nx)) return 'l2';
-    return null;
+    var h = { netArchivo: false, l2: true };
+    h.lan = !!(ble.lan && ble.lan.canReach(nx));
+    h.wd = !!(ble.wifiDirect && ble.wifiDirect.canReach(nx, true)); // 3260: aunque haya fallado hace poco (no hay otro camino para esto)
+    h.ble = !!(this.l2Ok && this.l2Peers.has(nx) && this._bleReady(nx));
+    var c = elegir(h, 'file').orden[0];
+    return c === 'ble' ? 'l2' : (c === 'lan' || c === 'wd') ? c : null;
   }
 
   // 24-11 (dueño, 3b): el contacto entiende archivos grandes y está cerca por Bluetooth, pero ahora no hay camino rápido (su Wi-Fi

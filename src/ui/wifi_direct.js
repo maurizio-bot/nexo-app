@@ -23,18 +23,18 @@ import { e2eEncryptText, e2eDecryptText, e2eMyPublicKey } from '../vault/e2e_cry
 import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { t } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
-import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
+import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR, WD_MIN_BYTES, WD_MIN_BYTES_READY } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
 // 3023 (dueño 12-11: «quiero que entre en automático si hay Bluetooth y el Wi-Fi de los dos activo»): desde ~100 KB en base64
 // (~75 KB de archivo). Medido en sus teléfonos el 12-11: por Bluetooth binario (MTU 517) una foto de 143 K letras tardó 8 s;
 // montar el grupo cuesta ~5 s: por encima de esto Wi-Fi Direct ya gana. Sin tope arriba: lo de más de ~22 MB va como «archivo
 // grande» (big_file.js, de disco a disco) también por Wi-Fi Direct, hasta 1 GB.
-export var WD_MIN_BYTES = 100000;
-export var WD_MAX_BYTES = 30000000;  // contenido cifrado en base64 (~22 MB de archivo)
 // Paso 2/3 de la política de caminos (dueño 04-11): si el grupo WD ya está PREPARADO (caliente), el montaje ya se pagó →
-// umbral más bajo (WD vale la pena para archivos medianos). TTL del «preparado» sin uso (se suelta por ociosidad).
-export var WD_MIN_BYTES_READY = 20000;
+// umbral más bajo (WD_MIN_BYTES_READY: WD vale la pena para archivos medianos). F5 (auditoría de caminos, 07-12): los dos mínimos y
+// la regla «¿Wi-Fi Direct antes que el Bluetooth para ESTE archivo?» viven en el mando único (elegir.js, wdContraBt); aquí se re-exportan.
+export { WD_MIN_BYTES, WD_MIN_BYTES_READY };
+export var WD_MAX_BYTES = 30000000;  // contenido cifrado en base64 (~22 MB de archivo)
 // 3261 (diseño del dueño 20-11): Wi-Fi Direct NO tiene preferencia sobre internet; entra si llega ANTES (wdPlan). 07-12 (C1): esa regla, la
 // del montaje lento (wdSlowSetup) y sus constantes viven en el módulo del mando único (src/core/ruta/elegir.js); aquí se re-exportan.
 export { wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR };
@@ -423,13 +423,8 @@ export class WifiDirect {
     if (!big && this._peerOff(nx)) return { no: 'Wi-Fi apagado en el otro' }; // i18n-ok: texto para el desarrollador
     if (!this._directReady(deviceId)) return { no: 'sin enlace Bluetooth directo' };
     if (big) return { use: 'archivo grande' }; // un archivo grande no depende del tamaño mínimo
-    var mtu = (this.ble && typeof this.ble.getMtu === 'function') ? this.ble.getMtu(deviceId) : 0;
-    var tiny = (typeof window !== 'undefined' && Number(window.NEXO_TINY_MTU)) || 50;
-    var btLento = ((typeof window === 'undefined') || window.NEXO_WD_TINY !== false) && mtu > 0 && mtu <= tiny;
-    if (bytes >= WD_MIN_BYTES) { var sl = this._slowSetup(bytes, nx); return sl ? { no: 'montarlo hoy tarda ' + sl.tWd + ' s (Bluetooth ≈ ' + sl.tNet + ' s)' } : { use: 'tamaño' }; } // i18n-ok: texto para el desarrollador
-    if (this._isWdReady(nx)) return bytes >= WD_MIN_BYTES_READY ? { use: 'grupo ya preparado' } : { no: 'archivo chico' };
-    if (btLento) return bytes >= WD_MIN_BYTES_READY ? { use: 'Bluetooth lento (MTU 23)' } : { no: 'archivo chico' };
-    return { no: 'archivo chico (<100 KB) con Bluetooth normal' };
+    var w = this._contraBt(deviceId, bytes, nx); // F5 (07-12): la MISMA decisión que eligible (elegir.js, wdContraBt)
+    return w.use ? { use: w.por } : { no: w.por };
   }
   // 3261: el contacto está en línea por internet (el camino elegido) Y cerca por Bluetooth (enlace directo listo): ¿este archivo llega
   // antes por Wi-Fi Direct? Devuelve { use, dev (el enlace Bluetooth por el que se arma), tNet, tWd } o null si Wi-Fi Direct no se puede.
@@ -461,31 +456,36 @@ export class WifiDirect {
     _noteWd(w.no ? 'no' : 'use', { why: w.no || w.use });
   }
 
+  // ¿Wi-Fi Direct para este archivo, antes que el Bluetooth de este enlace? Aquí solo se ve si SE PUEDE (soportado, libre, él lo tiene, sin
+  // castigo, Bluetooth directo vivo, su Wi-Fi no apagado); si va ANTES que el Bluetooth lo decide elegir() (F5, 07-12: wdContraBt):
+  // umbral dinámico (política de caminos, dueño 04-11): WD vale la pena para archivos MEDIANOS cuando el grupo ya está PREPARADO
+  // (warm — paso NATIVO siguiente; hoy _isWdReady es false) o el Bluetooth con este contacto quedó en MTU MÍNIMO (23, lentísimo: un
+  // mediano son MINUTOS; diagnóstico del dueño 05-11); con el mínimo normal, no si el montaje medido hoy pesa más que el archivo (01-12).
+  // Si WD falla, `_sendFileBest` cae a Bluetooth igual (nunca se pierde). Interruptor NEXO_WD_TINY para apagar el atajo del MTU mínimo.
   eligible(deviceId, bytes) {
     if (this.busy || !this.supported() || bytes > WD_MAX_BYTES) return false;
     var nx = this._nexoOf(deviceId);
     if (!(this.peers.has(nx) && !this._cooling(nx) && this._directReady(deviceId))) return false;
-    // Umbral dinámico (política de caminos, dueño 04-11): WD vale la pena para archivos MEDIANOS (no solo ≥150 KB) cuando:
-    //  - el grupo ya está PREPARADO/caliente (warm — paso NATIVO siguiente; hoy _isWdReady es false), O
-    //  - el Bluetooth con este contacto quedó en MTU MÍNIMO (23, lentísimo): aunque montar el grupo cueste ~5 s, por BT 23
-    //    un archivo mediano son MINUTOS; WD lo esquiva (diagnóstico del dueño 05-11). Si WD falla, `_sendFileBest` cae a
-    //    Bluetooth igual (nunca se pierde). Interruptor NEXO_WD_TINY para apagarlo si en los teléfonos molesta.
+    var w = this._contraBt(deviceId, bytes, nx);
+    if (w.chico) return false;
+    // 01-12: su Wi-Fi está apagado (lo dijo él): ni se ofrece (antes: oferta, espera y «no» en cada archivo); aviso al usuario
+    if (this._peerOff(nx)) { this._wifiOffNote(true); return false; }
+    if (w.lento) console.log('[WIFI-DIRECT] ' + Math.round(bytes / 1024) + ' KB: montarlo hoy tarda ≈ ' + w.lento.tWd + ' s y por Bluetooth ≈ ' + w.lento.tNet + ' s → Bluetooth'); // i18n-ok: registro
+    return !!w.use;
+  }
+  // ¿El Bluetooth de ESE enlace en MTU mínima? (hecho para elegir(); interruptor NEXO_WD_TINY)
+  _btLento(deviceId) {
     var mtu = (this.ble && typeof this.ble.getMtu === 'function') ? this.ble.getMtu(deviceId) : 0;
     var tiny = (typeof window !== 'undefined' && Number(window.NEXO_TINY_MTU)) || 50;
-    var btLento = ((typeof window === 'undefined') || window.NEXO_WD_TINY !== false) && mtu > 0 && mtu <= tiny;
-    var min = (this._isWdReady(nx) || btLento) ? WD_MIN_BYTES_READY : WD_MIN_BYTES;
-    // 01-12: su Wi-Fi está apagado (lo dijo él): ni se ofrece (antes: oferta, espera y «no» en cada archivo); aviso al usuario
-    if (bytes >= min && this._peerOff(nx)) { this._wifiOffNote(true); return false; }
-    if (!(bytes >= min)) return false;
-    if (min === WD_MIN_BYTES && this._slowSetup(bytes, nx)) return false; // 01-12: el montaje medido hoy pesa más que el archivo → Bluetooth
-    return true;
+    return ((typeof window === 'undefined') || window.NEXO_WD_TINY !== false) && mtu > 0 && mtu <= tiny;
   }
-  _slowSetup(bytes, nx) {
+  // F5 (07-12): la decisión «Wi-Fi Direct antes que el Bluetooth para ESTE archivo» la toma elegir(); aquí solo los hechos de ahora
+  // (tamaño, montaje medido hoy, el Bluetooth con ESE contacto —M4b—, grupo preparado, MTU mínima). Devuelve su wdContraBt.
+  _contraBt(deviceId, bytes, nx) {
     var bt = null;
-    try { bt = (typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function') ? window.NEXO_recentSpeed('bluetooth', 'out', nx) : null; } catch (e) {} // M4b: el Bluetooth con ESE contacto
-    var p = wdSlowSetup(bytes, _wdSetupS(), bt);
-    if (p) console.log('[WIFI-DIRECT] ' + Math.round(bytes / 1024) + ' KB: montarlo hoy tarda ≈ ' + p.tWd + ' s y por Bluetooth ≈ ' + p.tNet + ' s → Bluetooth'); // i18n-ok: registro
-    return p;
+    try { bt = (typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function') ? window.NEXO_recentSpeed('bluetooth', 'out', nx) : null; } catch (e) {}
+    var ru = elegir({ ble: true, wd: true, wdBt: { bytes: bytes, setupS: _wdSetupS(), btKbps: bt, listo: this._isWdReady(nx), btLento: this._btLento(deviceId) } }, 'file');
+    return ru.wdBt || { use: false, chico: true, por: 'sin dato' };
   }
 
   // ----- Paso 2 (política de caminos): preparar WD por adelantado cuando hay Bluetooth, para que el 1er envío no pague el

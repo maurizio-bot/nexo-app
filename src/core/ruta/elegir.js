@@ -100,6 +100,7 @@ Sombra.prototype.resumen = function() {
 //   tiempo        : { bytes, netKbps, wdSetupS } para comparar Wi-Fi Direct con internet (3261, wdPlan)
 //   est           : { mio, suyo } los «est» de los dos (P3: batería baja → sin Wi-Fi Direct si internet lo lleva)
 //   l2, vel       : canal rápido del Bluetooth posible para ESTE archivo · { l2, wd } KB/s medidos hoy (3289, l2BeatsWd)
+//   wdBt          : { bytes, setupS, btKbps, listo, btLento } para comparar Wi-Fi Direct con el Bluetooth en ESTE archivo (wdContraBt)
 //   (cerca, yoNet, yoPrestado, elNet: solo para nombrar la situación S1–S9 en el diagnóstico)
 // tipo: 'text' (texto), 'file' (archivo), 'call' (llamada) o nada (lo general: lo que ya iba, mezcla de textos y archivos).
 //
@@ -138,7 +139,7 @@ function _mover(orden, c, antesDe) { orden.splice(orden.indexOf(c), 1); orden.sp
 function _primerInternet(orden) { for (var i = 0; i < orden.length; i++) if (INTERNET[orden[i]]) return i; return -1; }
 export function elegir(h, tipo) {
   h = h || {};
-  var sin = h.sin, malo = h.malo || {}, orden = [], motivo = '', plan = null, est = h.est || {};
+  var sin = h.sin, malo = h.malo || {}, orden = [], motivo = '', plan = null, wdBt = null, est = h.est || {};
   var archivo = tipo !== 'text' && tipo !== 'call';
   var prestado = !!h.elPrestado || !!(est.suyo && est.suyo.i === 'p');
   var hay = function(c) { return !!h[c] && sin !== c && !(h.netArchivo === false && INTERNET[c]); };
@@ -153,6 +154,12 @@ export function elegir(h, tipo) {
         plan = wdPlan(h.tiempo.bytes, h.tiempo.netKbps, h.tiempo.wdSetupS);
         if (plan.use) { _mover(orden, 'wd', orden[iNet]); motivo = 'wd llega antes que internet'; }
       }
+    }
+    // 1b: Wi-Fi Direct contra el Bluetooth para ESTE archivo (tamaño y montaje medido; F5, 07-12: antes wifi_direct.eligible)
+    var iWb = orden.indexOf('wd');
+    if (h.wdBt && iWb >= 0 && orden.indexOf('ble') > iWb) {
+      wdBt = wdContraBt(h.wdBt);
+      if (!wdBt.use) { _mover(orden, 'ble', 'wd'); motivo = 'wd: ' + wdBt.por + ': por Bluetooth'; }
     }
     // 1b: el canal rápido del Bluetooth contra Wi-Fi Direct (3289)
     var iW = orden.indexOf('wd');
@@ -185,6 +192,7 @@ export function elegir(h, tipo) {
     yoNet: h.yoNet !== undefined ? h.yoNet : (!!h.net && !gwF), gw: gwF, buzon: h.buzon !== undefined ? h.buzon : inetYa, jump: h.jump };
   var out = { sit: situacion(sh), orden: orden, carril: carril, motivo: motivo };
   if (plan) out.plan = plan;
+  if (wdBt) out.wdBt = wdBt;
   return out;
 }
 
@@ -231,6 +239,24 @@ export function wdSlowSetup(bytes, setupS, btKbps) {
   if (!(setupS > 0)) return null;
   var bt = btKbps > 0 ? Math.min(btKbps, BT_KBPS_PRIOR) : BT_KBPS_PRIOR, p = wdPlan(bytes, bt, setupS);
   return p.use ? null : p;
+}
+// F5 (auditoría de caminos, 07-12; antes wifi_direct.eligible/_slowSetup y, con OTRA cuenta, su _whyNot del diagnóstico: con el
+// Bluetooth en MTU mínima y el montaje medido lento, el envío iba por Wi-Fi Direct y el contador del día decía «no, montarlo tarda»):
+// ¿Wi-Fi Direct ANTES que el Bluetooth para ESTE archivo? Montar el grupo cuesta segundos: para poco no compensa (mínimo WD_MIN_BYTES,
+// dueño 12-11). Con el grupo ya PREPARADO o el Bluetooth de ESE enlace en MTU mínima (un mediano son minutos; 04/05-11) basta
+// WD_MIN_BYTES_READY y no se mira el montaje. Con el mínimo normal, si el montaje MEDIDO hoy pesa más que el archivo por Bluetooth
+// (wdSlowSetup, 01-12) → Bluetooth. t = { bytes, setupS, btKbps, listo, btLento } → { use, chico?, lento?, por } (por = texto del diagnóstico).
+export var WD_MIN_BYTES = 100000, WD_MIN_BYTES_READY = 20000;
+export function wdContraBt(t) {
+  t = t || {};
+  var b = t.bytes, atajo = !!(t.listo || t.btLento);
+  if (!(b >= (atajo ? WD_MIN_BYTES_READY : WD_MIN_BYTES))) return { use: false, chico: true, por: atajo ? 'archivo chico' : 'archivo chico (<100 KB) con Bluetooth normal' };
+  if (b >= WD_MIN_BYTES) {
+    var sl = wdSlowSetup(b, t.setupS, t.btKbps);
+    if (!sl) return { use: true, por: 'tamaño' };
+    if (!atajo) return { use: false, lento: sl, por: 'montarlo hoy tarda ' + sl.tWd + ' s (Bluetooth ≈ ' + sl.tNet + ' s)' };
+  }
+  return { use: true, por: t.listo ? 'grupo ya preparado' : 'Bluetooth lento (MTU 23)' };
 }
 // 3289 (dueño 23-11: «ok solo si me aseguras que es más rápido»; antes en l2_fast.js, que lo re-exporta): ¿el canal rápido va ANTES que
 // Wi-Fi Direct? Solo con MEDIDAS reales de hoy de los dos caminos (KB/s de principio a fin: ya llevan dentro abrir el canal o montar el

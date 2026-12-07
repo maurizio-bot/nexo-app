@@ -1390,6 +1390,22 @@
     {
      "fallo": "07-12 (verificación de un análisis externo): en Jump el puente confirmaba («lo guardo yo») antes de guardar en disco y el que lo mandó quedaba en ✓ sin reintentar; si el puente se apagaba o la escritura fallaba, se perdía. Y el rescate (reenvío directo de lo que salió por un puente sin ✓✓) vivía solo en memoria. jumpcustodia.js (base: rojo)",
      "prueba": "CUSTODIA JUMP SOLO TRAS GUARDAR"
+    },
+    {
+     "fallo": "07-12 (auditoría de caminos, A1): el contacto salía de internet (_netDown) con el Wi-Fi local comprobado (p. ej. degradado, por eso iba por internet) y lo que iba por internet quedaba pendiente (relink a ninguno) y se le buscaba por Bluetooth como «perdido» con el Wi-Fi funcionando. Ahora sigue por el camino listo que elige elegir(), cada cosa con el orden de su tipo, como _lanDown. auditcaminos.js A1 (roja antes: base 706dec7)",
+     "prueba": "AUDITORÍA DE CAMINOS F0–F5"
+    },
+    {
+     "fallo": "07-12 (auditoría de caminos, A2): un TEXTO que al salir encontraba el Wi-Fi caído (LAN_DOWN) se pasaba con el orden de los ARCHIVOS (internet antes que Bluetooth), distinto de _lanSoftDown y de un texto nuevo. Ahora con el orden de los textos sin el Wi-Fi (elegir()). auditcaminos.js A2 (roja antes: base 706dec7)",
+     "prueba": "AUDITORÍA DE CAMINOS F0–F5"
+    },
+    {
+     "fallo": "07-12 (auditoría de caminos, A3): tras vueltas de reenvío sin confirmar por un camino (pausa 15 s → 2 min, 3016), un camino directo NUEVO (Wi-Fi local comprobado, enlace Bluetooth) esperaba igual hasta 2 min. Ahora la pausa es del camino que no confirmó: con otro listo sale ya, empezando por una prueba. auditcaminos.js A3 (roja antes: base 706dec7)",
+     "prueba": "AUDITORÍA DE CAMINOS F0–F5"
+    },
+    {
+     "fallo": "07-12 (auditoría de caminos, F5): con el Bluetooth en MTU mínima y el montaje de Wi-Fi Direct medido lento, el archivo iba por Wi-Fi Direct y el diagnóstico del día contaba «no, montarlo tarda» (eligible y _whyNot con dos cuentas distintas). Ahora la decisión Wi-Fi Direct contra Bluetooth (y el camino de un archivo grande, big_file.route) la toma elegir(): una sola cuenta. auditcaminos.js F5a/F5b (roja antes: base 706dec7)",
+     "prueba": "AUDITORÍA DE CAMINOS F0–F5"
     }
    ],
    "debiles": [
