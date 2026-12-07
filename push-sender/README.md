@@ -1,5 +1,8 @@
 # NEXO — Enviador de «toques» (push-sender) · FCM Fase 2
 
+> **OBSOLETO (SEG-1, 07-12):** la versión de Firebase (`index.js`) ya no se usa ni se publica (contesta 410). El enviador real es
+> el de Cloudflare: `push-sender/cloudflare/` (sello, boletos por contacto, retirada y tope compartido).
+
 El **enviador diminuto** del despertador tipo WhatsApp (#87). Es lo ÚNICO que guarda la **llave de Google**
 (cuenta de servicio) y puede pedirle a FCM que **despierte** un teléfono. **Nunca ve el contenido** de los
 mensajes: solo recibe un **token** (la «dirección» de un teléfono) y manda un «toque» de «despierta». El

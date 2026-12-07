@@ -62,6 +62,17 @@ no con el token. Un desconocido con un token no podrá gastarle batería a nadie
    Hasta entonces se aceptan los dos (así nadie se queda sin despertar durante la transición).
 Orden: da igual publicar el servicio antes o después de la APK: la app solo usa el sello si el servicio ya se lo mandó.
 
+## SEG-1 — Boletos por contacto (07-12): publicar la versión nueva
+Qué cambia: junto al sello, el servicio manda al teléfono (solo a él) su **llave de boletos**. Con ella cada teléfono da a CADA contacto
+un boleto propio (caduca en 4–5 meses y se renueva solo con cada mensaje). Al **borrar un contacto**, su boleto se retira aquí y deja de
+servir. El tope antiabuso y la lista de retirados viven en un **Durable Object** (`WakeGuard`), compartido por todas las copias.
+Prueba: `node test_ticket.mjs`.
+1. **Publicar por terminal:** `cd push-sender/cloudflare && npx wrangler deploy`. El Durable Object se crea solo con lo que ya dice
+   `wrangler.toml` (tipo SQLite, plan gratis). *(Si se pega el código en el panel en vez de usar wrangler, el Durable Object no se crea
+   y el servicio sigue con el tope en memoria: funciona, pero la retirada de boletos solo dura lo que viva la copia.)*
+2. **Más adelante** (cuando ya no quede ninguna APK anterior a los boletos): secreto **`ONLY_TICKETS`** = `1`. Desde ahí solo valen
+   boletos; el sello general y el token crudo se rechazan. Antes NO: los teléfonos con la APK vieja solo reparten el sello general.
+
 ## Seguridad / antiabuso
-- Igual que la versión Firebase: tope de 8 toques / 5 min por token (best-effort en memoria).
+- Tope de 8 toques / 5 min por token, compartido (Durable Object `WAKE_GUARD`); sin él, best-effort en memoria.
 - 14A: con el sello, lo que conocen los contactos es el sello (no el token); con `ONLY_SEALED=1` solo vale el sello.

@@ -4,3 +4,20 @@ compatibility_date = "2024-11-01"
 # El secreto SA_B64 se pone con: wrangler secret put SA_B64  (o en el panel de Cloudflare).
 # 14A (23-11): el sello del toque. WAKE_KEY = 32 bytes al azar en base64:  openssl rand -base64 32 | npx wrangler secret put WAKE_KEY
 # Cuando TODOS los teléfonos tengan la versión con sello:  echo 1 | npx wrangler secret put ONLY_SEALED  (toques sin sello → rechazados)
+
+# SEG-1 (07-12): boletos del toque por contacto (s2.…) y su retirada al borrar un contacto.
+# El tope antiabuso y la lista de boletos retirados viven en un Durable Object (uno por teléfono), compartido por todas las copias del
+# servicio. Se CREA SOLO al publicar (npx wrangler deploy) con estas líneas: el dueño no tiene que crear nada en el panel. Es del tipo
+# SQLite, que entra en el plan gratis. Si la publicación lo rechazara, el servicio sigue funcionando sin él (tope en memoria, como antes).
+[[durable_objects.bindings]]
+name = "WAKE_GUARD"
+class_name = "WakeGuard"
+
+[[migrations]]
+tag = "v1-wake-guard"
+new_sqlite_classes = ["WakeGuard"]
+
+# ONLY_TICKETS = "1" (echo 1 | npx wrangler secret put ONLY_TICKETS): solo valen boletos por contacto (s2.…); el sello general (s1.…) y
+# el token crudo se rechazan. CUÁNDO: cuando ya no quede en uso ninguna APK anterior a los boletos (los teléfonos con APK vieja reparten
+# su s1 a sus contactos y, con esto activo, nadie podría despertarlos). Antes de activarlo, mirar en los diagnósticos que todos los
+# contactos anuncian boletos (en el registro: «Toque por contacto»). Hasta entonces, NO activarlo: cortaría el despertar de los viejos.
