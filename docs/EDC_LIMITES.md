@@ -1,6 +1,6 @@
 # Estudio de límites para EDC (17-11-2026, idea del dueño) — multitud y capacidad
 
-> **Estado del documento (03-12):** VIGENTE · tipo: estudio (multitud) · n.º 1 hecho · prioridad 🟠 · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** VIGENTE · tipo: estudio (multitud) · n.º 1–5, 8, 9 y 10 hechos (faltan 6 radio, en campo, y 7 lista por partes) · prioridad 🟠 · índice: `docs/INDICE.md`
 
 Herramientas: `tests/sim/multitud.js` y `tests/sim/capacidad.js` (Chromium, CPU ×4 más lenta; no van en ci.js). Build b3181.
 Supuestos de Android ajustables: 7 enlaces máximo, conexiones de una en una, 15 s para que falle una conexión.
@@ -48,7 +48,9 @@ abierto > reciente; soltar a un contacto inactivo a los ~2 min en multitud.
 ## Cambios recomendados (por importancia para EDC)
 1. «Agregar» con freno: solo con el panel visible, ≤ 2 veces/s, ≤ 30 filas, conjunto de IDs de contactos (horas, solo JS).
 2. Gestor de enlaces con prioridad de contactos y hueco reservado; nada de conexiones de paso con un contacto esperando (1–2 días).
+   **HECHO 29-11** en el nativo (`LinkDial.kt`/`LinkCap.kt`: tope 6 enlaces, 4 cercanos, hueco reservado, OCUPADO > PENDIENTE > CHAT > CERCA > PASO).
 3. Índice de pendientes por contacto en vez de leer historiales completos (medio, vault).
+   **HECHO 07-12** (`vault_pend_idx.js`; prueba `pendidx.js`: 300 contactos, al volver 1758 → 0 lecturas; roto o > 24 h, lee todo).
 4. Escaneo en Kotlin: mapa en vez de búsqueda lineal, sin logcat por anuncio, podar `seen*`, escritura agrupada de `nxidToMacMap`.
    **HECHO 23-11** (`ScanBook.kt`: un mapa con tope 1200 que olvida lo menos reciente; `scanResults` fuera; mapa NEXO ID ↔ dirección
    con tope 1500 y guardado cada 5 s; también el escaneo del servicio sin la app). Falta medirlo en teléfono entre mucha gente.
@@ -57,8 +59,9 @@ abierto > reciente; soltar a un contacto inactivo a los ~2 min en multitud.
    cercanos primero; un contacto con algo esperando sale siempre al momento. Pruebas: `ScanBookTest` (JVM) y `escaneotanda.js`.
 6. «Modo multitud» de radio: menos frecuencia, sin largo alcance y menos potencia con > ~100 NEXO (probar en campo).
 7. Lista de contactos por partes; guardar solo lo que cambia.
-8. Más de 2000 mensajes: archivar y buscar en todo el historial.
-9. Pequeños: `relay.noteAnon` y `RidBook.refresh` sin trabajo por aviso.
+8. Más de 2000 mensajes: archivar y buscar en todo el historial. **HECHO 06-12** (`PLAN_CAPACIDAD_27-11.md` §1, `chat2000.js`).
+9. Pequeños: `relay.noteAnon` y `RidBook.refresh` sin trabajo por aviso. **HECHO 07-12** con el tope de ~100 desconocidos (mejor
+   señal; `ANON_MAX` en `ble_relay_conf.js`); prueba `multitudjs.js`: 600 claves unidas por aviso → 0,5; anónimos 1430 → 106.
 
 10. **«Encontrar a los tuyos» (dueño 25-11, lo primero del modo multitud). HECHO 25-11 (3345)**: «Buscar a X entre la gente» (señal,
     hacer sonar, pantalla de luz, ubicación compartida con brújula) y «¿Quién del grupo está cerca?» (`find_ui.js`, `buscarcerca.js`);

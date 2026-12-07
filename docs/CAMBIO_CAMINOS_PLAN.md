@@ -1,6 +1,6 @@
 # Cambio de caminos por calidad — plan por escalones (01-12-2026, para el dueño)
 
-> **Estado del documento (03-12):** VIGENTE · tipo: plan · E1–E3 hechos, falta el gemelo Kotlin y E4 · prioridad 🔴 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
+> **Estado del documento (03-12):** VIGENTE · tipo: plan · E1–E4 hechos (E4 07-12, sin APK aún), falta el gemelo Kotlin · prioridad 🔴 · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
 Base: `DECISIONES_30-11.md` §7 (rangos del dueño) y `CONTRATO_CAMINOS_28-11.md` (§A.4 medidas, §B.2 tabla, §B.3 anti-oscilación,
 §D.3 fase 5). Lo que YA existe: la tabla `elegir()` en modo sombra (solo anota `[RUTA-SOMBRA]`), el calendario y las causas
@@ -17,6 +17,8 @@ Cada escalón = su prueba en `tests/sim`, su APK y una prueba corta del dueño. 
 | E2 | Rangos bueno / intermedio / malo con histéresis; en intermedio, aviso al otro teléfono por el camino que aún va; sin alternativa, aviso a los dos de la mala conexión | aviso de mala conexión | 5–7 % | medio |
 | E3 | Preparar la alternativa en intermedio («preparar antes de soltar») y cambiar a ella en malo; `elegir()` sale de la sombra para textos y archivos (fase 5 del contrato, quitando los órdenes viejos uno a uno) | ya no se corta: cambia solo | 12–15 % | ALTO (toca todo lo que reenvía) |
 | E4 | Llamada que cambia de camino sin cortarse: prepara en intermedio, cambia en malo (Bluetooth ↔ Wi-Fi ↔ internet; por internet, reconexión WebRTC) | la llamada sigue al alejarse | 8–10 % | alto |
+
+**E4 HECHO 07-12 (sin APK aún):** `calls._link` pasa a `elegir()` los caminos en MALO (el peor de los dos teléfonos), en intermedio prepara otro (y la directa por internet aunque haya Wi-Fi), vuelve al Wi-Fi cuando los dos lo miden bueno y deja «La llamada cambia de camino sin cortarse» en el diagnóstico; prueba `llamadacamino.js` (Wi-Fi malo → Bluetooth en 8 s sin hueco > 0,7 s y regreso en 45 s; roja antes: no regresaba). Falta medirlo en teléfono al alejarse.
 
 Total ≈ 33–43 % de una semana, unos 5–7 días de trabajo de Claude más las pruebas del dueño entre escalones (cada APK ~85 min de CI).
 

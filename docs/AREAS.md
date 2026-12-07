@@ -26,7 +26,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
    y **llamada que cambia de camino**: E1 (medir), E2 (aviso entre los dos) y lo principal de E3 (preparar en intermedio, cambiar en
    malo; 01-12) HECHOS; mando a `elegir()` HECHO 07-12 (C1: WD y puente son caminos; `wd.eligible` y `big_file.route` también, F5);
-   falta el gemelo Kotlin (app dormida) y E4 (llamada). `CAMBIO_CAMINOS_PLAN.md`.
+   E4 (llamada) HECHO 07-12 (`llamadacamino.js`); falta el gemelo Kotlin (app dormida). `CAMBIO_CAMINOS_PLAN.md`.
 1a. **Coordinación entre dos Nexbeat** (se dicen su estado y eligen juntos el camino; base del modo multitud): diseño y P1 a detalle
    hechos (`COORDINACION_CAMINOS.md`), P1 de la app hecho 03-12; escalones P1–P5. **Caminos nuevos** (Wi-Fi Aware, punto de acceso local,
    Bluetooth clásico): diseño 03-12 (`CONTRATO_CAMINOS_28-11.md` §B.2.10).
@@ -39,10 +39,12 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
    no lo cuentan como internet que lo lleva; falta la prueba real.
 4. **Wi-Fi Direct** (vagón, multitud): cuando se intenta funciona (≈22 MB/s); arreglados el Wi-Fi del otro apagado (3196), el montaje
    medido y el acuse en 8 s (3197). Falta la prueba del dueño en el caso real sin Wi-Fi ni datos.
-5. **Llamadas**: eco al hablar desde el vivo en grupo de 3 (esperando pruebas del dueño de a dos y diagnósticos).
+5. **Llamadas**: eco al hablar desde el vivo en grupo de 3 (esperando pruebas del dueño de a dos y diagnósticos). La llamada ya cambia de
+   camino sin cortarse por la calidad medida y regresa al Wi-Fi bueno (E4, 07-12, sin APK; falta probarlo al alejarse).
 6. **Entrega con la app CERRADA y la pantalla APAGADA** y **enlaces repetidos**: EN VIGILANCIA (23-11 llegó en 1 s; reconector único
    en el nativo, 29-11).
-7. **Modo multitud para EDC** (cientos de Nexbeat cerca): estudio en `EDC_LIMITES.md`; sin empezar.
+7. **Modo multitud para EDC** (cientos de Nexbeat cerca): `EDC_LIMITES.md` cambios 1–5, 8, 9 y 10 HECHOS (3 y 9 el 07-12, sin APK:
+   `pendidx.js`, `multitudjs.js`); faltan 6 (radio en multitud, Kotlin + campo) y 7 (lista de contactos por partes).
 8. **Google Play**: targetSdk 36, borde a borde, versión de tienda y AAB en código; cuenta, paquete, privacidad y Firebase hechos (03-12);
    falta probar el AAB instalado y en Android 15/16, formularios, capturas, 12 probadores y la prueba cerrada (estado al día: TABLERO del privado §1).
    **Antes de que los contactos actuales bajen la de la tienda:** APK de GitHub con el paso de todo a la de la tienda (mismo NEXO ID;
