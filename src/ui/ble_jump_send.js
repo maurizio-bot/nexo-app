@@ -48,8 +48,13 @@ export const BLE_JUMP_METHODS = {
     if (!hop || !self.ackSystem) return Promise.reject(Object.assign(new Error('Sin ruta'), { code: 'PEER_ABSENT' }));
     console.log('[JUMP] Enviando ' + msgId + ' a ' + nx + ' por ' + hop.via + ' (' + hop.hops + ' saltos)');
     self._noteRelayedOut(msgId, nx);
-    if (content.length > 180) return self.ackSystem.sendChunkedMessage(hop.deviceId, content, { dst: nx }, msgId, seq);
-    return self.ackSystem.sendWithRetry(hop.deviceId, content, msgId, seq, { dst: nx });
+    var pr = content.length > 180 ? self.ackSystem.sendChunkedMessage(hop.deviceId, content, { dst: nx }, msgId, seq) : self.ackSystem.sendWithRetry(hop.deviceId, content, msgId, seq, { dst: nx });
+    // Seguridad 07-12 (hueco 5): sin custodia de ese puente, la ruta queda castigada (otra ruta o difusión); con ella, limpia
+    var rel = self.relay;
+    return Promise.resolve(pr).then(function(v) { if (rel && typeof rel.routeOk === 'function') rel.routeOk(nx, hop.via); return v; }, function(e) {
+      if (rel && typeof rel.routeFailed === 'function' && !(e && /bloquead|BLOCKED|FENIX/i.test(String(e.code || e.message)))) rel.routeFailed(nx, hop.via);
+      throw e;
+    });
   },
 
   // 07-12 (verificación): lo que salió por un puente se recuerda EN DISCO hasta su ✓✓ (antes solo en memoria). Con la custodia del
