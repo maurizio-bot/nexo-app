@@ -27,6 +27,14 @@ object RidToken {
         return out.toString()
     }
 
+    // Seguridad 07-12 (hueco 3): marca del Wi-Fi local con la llave v2 (16 hex; la misma que lan.js lanToken3)
+    fun lanToken(keyHex: String, epoch: Long): String {
+        val key = ByteArray(keyHex.length / 2) { keyHex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(key, "HmacSHA256"))
+        return mac.doFinal("nexo-lan3|$epoch".toByteArray(Charsets.UTF_8)).take(8).joinToString("") { "%02x".format(it) }
+    }
+
     // Lo que se anuncia ahora: el NEXO ID mientras se es visible (o sin clave); si no, el código de la época
     fun advertised(nexoId: String, keyHex: String?, visibleUntil: Long, nowMs: Long, epochS: Long): String =
         if (keyHex.isNullOrEmpty() || keyHex.length != 64 || nowMs < visibleUntil) nexoId else token(keyHex, epoch(nowMs, epochS))

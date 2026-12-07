@@ -15,6 +15,9 @@
  * v1.4 (3022/3023, dueño 12-11): durante el margen lo nuevo va por otro camino listo; el margen es el promedio medido de
  *   reconexión con ese contacto + 2 s, entre 2 y 5 s (sin Wi-Fi propio: se cambia al momento).
  *
+ * - (Seguridad 07-12) Con la llave v2 del código rotativo (ble_rid.js, solo la tienen mis contactos) la marca es
+ *   HMAC(llave, "nexo-lan3|"+época) y cambia cada 15 min (el nativo la recalcula solo); la del día sigue mientras algún contacto
+ *   pueda tener build vieja.
  * - Cada teléfono se anuncia en la red (NSD/mDNS, lo mismo que Bonjour en iPhone) con una marca del día:
  *   SHA-256("nexo-lan2|<CLAVE PÚBLICA>|<fecha UTC>") recortado (23-11, 12A; antes con el NEXO ID). Solo quien tiene su clave (un contacto) la
  *   reconoce; un desconocido en la misma red no ve quién eres. Cambia cada día.
@@ -26,6 +29,7 @@
  */
 import { e2eSealText, e2eOpenText, e2eOuterAd, e1Retired } from '../vault/e2e_proto.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
+import { lanToken3, ridEpoch, ridEpochSeconds } from './ble_rid.js';
 
 var TICK_MS = 4000;
 var REDISCOVER_MS = 60000;
@@ -112,9 +116,15 @@ export class LanLink {
       var day = _day(0);
       var myPk = e2eMyPublicKey();
       if (!myPk) return;
-      if (this._myDay !== day || !this._myToken) { this._myToken = await lanToken(myPk, day); this._myDay = day; }
+      // Seguridad 07-12 (hueco 3): con la llave v2 (ble_privacy `_ridLanKey`) la marca cambia cada época y solo la reconocen mis contactos;
+      // el nativo la recalcula solo (key + epochS) aunque la app duerma. Sin ella (algún contacto con build vieja), la del día como antes.
+      var k3 = (this.ble && typeof this.ble._ridLanKey === 'function') ? await this.ble._ridLanKey() : null, ep = ridEpoch();
+      if (k3) { if (this._myKey3 !== k3 || this._myEp !== ep || !this._myToken) { this._myToken = await lanToken3(k3, ep); this._myEp = ep; this._myKey3 = k3; this._myDay = day; } }
+      else if (this._myDay !== day || !this._myToken || this._myKey3) { this._myToken = await lanToken(myPk, day); this._myDay = day; this._myKey3 = null; this._myEp = null; }
       await this.refreshTokens();
-      var r = await pl.lanStart({ nexoId: me, token: this._myToken, sweep: !!sweep });
+      var args = { nexoId: me, token: this._myToken, sweep: !!sweep };
+      if (k3) { args.key = k3; args.epochS = ridEpochSeconds(); }
+      var r = await pl.lanStart(args);
       if (r && r.wifi && !this._announced) { this._announced = true; console.log('[WIFI] Buscando contactos en la misma red Wi-Fi'); }
       if (r && !r.wifi) this._announced = false;
     } catch (e) { console.warn('[WIFI] No disponible: ' + (e && e.message)); }
@@ -129,6 +139,8 @@ export class LanLink {
       if (!/^nx[0-9a-z]{8}$/.test(nx) || nx === me || !cs[i].publicKey) continue;
       map.set(await lanToken(cs[i].publicKey, _day(0)), nx);
       map.set(await lanToken(cs[i].publicKey, _day(-1)), nx);
+      // seguridad 07-12: su marca v2 (cambia cada época; la anterior, la de ahora y la siguiente)
+      if (/^[0-9a-f]{64}$/.test(cs[i].rk2 || '')) for (var d = -1; d <= 1; d++) map.set(await lanToken3(cs[i].rk2, ridEpoch() + d), nx);
     }
     this.tokens = map;
   }
@@ -408,7 +420,7 @@ export class LanLink {
         if (self.ble && typeof self.ble._lanDegraded === 'function') self.ble._lanDegraded(nx, false);
       }
     });
-    if (now - self._lastStart > REDISCOVER_MS || self._myDay !== _day(0)) self.start();
+    if (now - self._lastStart > REDISCOVER_MS || self._myDay !== _day(0) || (self._myEp != null && self._myEp !== ridEpoch())) self.start();
   }
 }
 

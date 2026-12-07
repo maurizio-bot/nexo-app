@@ -230,6 +230,14 @@ export const BLE_PRIVACY_METHODS = {
       return v1 ? ridKey(e2eMyPublicKey()) : self._ridMyKey2();
     }).catch(function() { return null; });
   },
+  // Llave para la marca del Wi-Fi local (lan.js): la v2, o null si aún hay que seguir con la marca v1 (algún contacto con build vieja)
+  _ridLanKey() {
+    var self = this;
+    return initE2E().then(function() {
+      if ((typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY) || ridNeedsV1(_getBLEContacts(), ridMyState())) return null;
+      return self._ridMyKey2();
+    }).catch(function() { return null; });
+  },
   // Para el kx a un contacto ACEPTADO: mi llave v2 cifrada para él (E1: solo él la abre y sabe que es mía) y qué generación de la suya
   // tengo. {} si no es contacto aceptado (a un desconocido no se le da nada).
   _ridKxFields(peerNx) {

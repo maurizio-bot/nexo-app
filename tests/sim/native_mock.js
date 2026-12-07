@@ -106,6 +106,12 @@ function ridToken(keyHex, epoch) {
   return out;
 }
 
+// Seguridad 07-12 (hueco 3): la marca del Wi-Fi local de ahora (LanBeacon.currentToken: con llave, la de la época; si no, la de la app)
+function lanTokenNow(lan) {
+  if (!lan || !lan.key) return lan && lan.token;
+  return nodeCrypto.createHmac('sha256', Buffer.from(lan.key, 'hex')).update('nexo-lan3|' + Math.floor(Date.now() / 1000 / lan.epochS)).digest('hex').substring(0, 16);
+}
+
 // 3012: dirección de LARGO ALCANCE (LE Coded) de un teléfono (otra dirección del mismo teléfono, mismo código anunciado)
 function codedAddr(addr) { return 'C0:DE:' + String(addr).split(':').slice(2).join(':'); }
 
@@ -579,8 +585,8 @@ class NativePhone {
       // Escaneo: hace falta que los dos lo tengan (uno pregunta, el otro escucha y contesta)
       const src = (!this.opts.lanNoMdns && !p.opts.lanNoMdns) ? 'mdns' : (!this.opts.lanNoScan && !p.opts.lanNoScan ? 'scan' : null);
       if (!src) return;
-      this.emit('onLanPeer', { token: p.lan.token, host: p.name, port: p.lan.port, src });
-      p.emit('onLanPeer', { token: this.lan.token, host: this.name, port: this.lan.port, src });
+      this.emit('onLanPeer', { token: lanTokenNow(p.lan), host: p.name, port: p.lan.port, src });
+      p.emit('onLanPeer', { token: lanTokenNow(this.lan), host: this.name, port: this.lan.port, src });
     });
   }
   _lanLink(t) {
@@ -2139,7 +2145,7 @@ class NativePhone {
       lanStart: wrap('lanStart', (c, a) => {
         const nx = String(a.nexoId || '').toLowerCase(), token = a.token;
         if (!nx || !token) return c.reject('nexoId y token requeridos');
-        self.lan = Object.assign(self.lan || { port: 40000 + Math.floor(Math.random() * 20000) }, { nx, token });
+        self.lan = Object.assign(self.lan || { port: 40000 + Math.floor(Math.random() * 20000) }, { nx, token, key: /^[0-9a-f]{64}$/.test(String(a.key || '')) ? a.key : '', epochS: Math.max(1, Number(a.epochS) || 900) }); // seguridad 07-12: con llave la marca rota sola (LanBeacon.currentToken)
         self.stats.lanStarts = (self.stats.lanStarts || 0) + 1;
         c.resolve({ port: self.lan.port, wifi: !!self.wifiNet });
         setTimeout(() => self._lanAnnounce(), 30);

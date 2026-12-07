@@ -93,6 +93,13 @@ export async function ridKeysOf(c) {
   return out;
 }
 
+// Seguridad 07-12 (hueco 3): marca del Wi-Fi local (lan.js / LanBeacon.kt) con la MISMA llave v2 y otra etiqueta: cambia cada época
+// (15 min) en vez de cada día, y solo la reconocen mis contactos. 16 hex (lo que espera LanBeacon). RidToken.lanToken hace lo mismo.
+export async function lanToken3(keyHex, epoch) {
+  var k = await _subtle().importKey('raw', _unhex(keyHex), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return _hex(new Uint8Array(await _subtle().sign('HMAC', k, _utf8('nexo-lan3|' + epoch)))).substring(0, 16);
+}
+
 // Códigos de los contactos de la época anterior, la actual y la siguiente (relojes algo desfasados)
 export class RidBook {
   constructor() { this.map = new Map(); this.epoch = -1; this.sig = ''; this._busy = null; }
