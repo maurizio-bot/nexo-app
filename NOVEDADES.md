@@ -21,13 +21,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad: nadie cerca puede trabar la app ni hacer que se pierda un mensaje.
-- Agregar por enlace es más seguro: si alguien se agrega con tu enlace, te pregunta «¿Lo conoces?» y puedes deshacerlo.
-- Recuperar tu cuenta desde Google pide tu PIN o que un contacto confirme.
-- Es más difícil seguirte por Bluetooth o Wi-Fi: tu código cambia y solo tus contactos lo reconocen.
-- Si alguien usa una versión vieja, su chat te avisa que actualice.
-- Juegos: puntaje en cada partida y ranking por ganadas o por puntaje, con tu mejor marca.
-- Con muchos contactos, la lista de chats se mueve fluida: se van cargando al bajar.
+- Más seguridad: nadie cerca puede trabar la app ni hacer perder un mensaje.
+- Agregar por enlace pregunta «¿Lo conoces?» y se puede deshacer.
+- Recuperar la cuenta desde Google pide tu PIN o que un contacto confirme.
+- Más difícil seguirte por Bluetooth o Wi-Fi: tu código cambia.
+- Si alguien usa una versión vieja, su chat le avisa.
+- Juegos: puntaje y ranking por ganadas o por puntaje.
+- Con muchos contactos, la lista de chats va fluida.
 </es-419>
 <!-- /APK -->
 
