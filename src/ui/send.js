@@ -14,6 +14,20 @@ import { _failStatus } from './ble_helpers.js';
 import { blobMailboxEligible, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js'; // Fase C (2971): adjuntos de grupo por referencia
 import { t } from './i18n.js';
 import { _takeReplyFor } from './chat_actions.js'; // 27-11: responder con un adjunto (nota de voz, foto…)
+import { feHoldSends } from '../fenix/fenix_entorno.js';
+
+// Fénix Entorno fase 2 (07-12, punto 4): la llave anterior de este contacto sigue hablando tras recuperar su cuenta en otro teléfono
+// (uno de los dos puede ser un impostor) → lo sensible (fotos, vídeos, audios, archivos, ubicación, contacto, cobro) no sale hasta
+// comparar el número de seguridad en persona o hasta que su teléfono de siempre lo resuelva; el texto sí sale (con el aviso rojo)
+function _feHeld(contactId) {
+  var bi = window.bleInterface, nx = _normId(contactId);
+  if (!bi || typeof bi.getBLEContacts !== 'function' || (bi.groups && bi.groups.isGroup(contactId))) return false;
+  var c = (bi.getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+  if (!feHoldSends(c)) return false;
+  console.warn('[FENIX-E] Envío sensible a ' + nx + ' retenido: conflicto de llaves sin resolver');
+  _showPermissionError(t('fe_hold_send', 'No se envió: el teléfono anterior de {name} sigue hablando después de recuperar su cuenta. Comparen el número de seguridad en persona antes de mandar fotos, archivos, ubicación o cobros.').replace('{name}', (c && c.name) || nx.toUpperCase()));
+  return true;
+}
 
 
 /**
@@ -102,6 +116,7 @@ export function _sendAttachment(type, payload, meta, opts) {
     console.log('[ATTACH] No hay contacto seleccionado');
     return;
   }
+  if (_feHeld(contactId)) return;
   var showHere = _normId(contactId) === _normId(_getCurrentContactId());
   if (!payload || (typeof payload === 'string' && payload.length === 0)) {
     console.warn('[ATTACH] Payload vacío, no se envía');
@@ -232,6 +247,7 @@ export function _sendAttachment(type, payload, meta, opts) {
 export function _sendBigFile(contactId, file, mime) {
   var bi = window.bleInterface, bigs = bi && bi.bigFiles;
   if (!bigs || !contactId) return null;
+  if (_feHeld(contactId)) return null;
   var gs = bi.groups, inGroup = !!(gs && gs.isGroup(contactId));
   var msgId = (inGroup ? 'gm' : 'msg') + Date.now() + Math.random().toString(36).substr(2, 5);
   _msgContactMap[msgId] = contactId;

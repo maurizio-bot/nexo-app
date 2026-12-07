@@ -595,6 +595,8 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun fxOprfLlave(call: PluginCall) = fxOprfLlaveImpl(call)
     @PluginMethod fun fxOprfEvaluar(call: PluginCall) = fxOprfEvaluarImpl(call)
     @PluginMethod fun fxOprfBorrar(call: PluginCall) = fxOprfBorrarImpl(call)
+    @PluginMethod fun feVetoLlave(call: PluginCall) = feVetoLlaveImpl(call)    // Fénix Entorno fase 2: llave del veto (FenixVeto.kt)
+    @PluginMethod fun feVetoFirmar(call: PluginCall) = feVetoFirmarImpl(call)
     @PluginMethod fun getLocalDeviceInfo(call: PluginCall) = getLocalDeviceInfoImpl(call)
     @PluginMethod fun getConnectedDevices(call: PluginCall) = getConnectedDevicesImpl(call)
     @PluginMethod fun getLinkSnapshot(call: PluginCall) = getLinkSnapshotImpl(call)

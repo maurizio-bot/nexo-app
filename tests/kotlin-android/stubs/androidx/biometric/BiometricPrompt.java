@@ -2,8 +2,13 @@ package androidx.biometric;
 public class BiometricPrompt {
     public BiometricPrompt(androidx.fragment.app.FragmentActivity a, java.util.concurrent.Executor e, AuthenticationCallback cb) {}
     public void authenticate(PromptInfo info) {}
+    public void authenticate(PromptInfo info, CryptoObject crypto) {}
+    public static class CryptoObject {
+        public CryptoObject(java.security.Signature s) {}
+        public java.security.Signature getSignature() { return null; }
+    }
     public void cancelAuthentication() {}
-    public static class AuthenticationResult {}
+    public static class AuthenticationResult { public CryptoObject getCryptoObject() { return null; } }
     public static abstract class AuthenticationCallback {
         public void onAuthenticationError(int code, CharSequence err) {}
         public void onAuthenticationSucceeded(AuthenticationResult r) {}

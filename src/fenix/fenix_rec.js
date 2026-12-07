@@ -70,7 +70,10 @@ export var fenixRecMixin = {
     // Fase 3: la parte «en persona» de la llave, SOLO por un enlace Bluetooth directo (la decisión es de este teléfono, no del que pide)
     if (rec.kb && req.direct && !req.net) payload.kb = rec.kb;
     if (!req.net || (rec.blob && rec.blob.length <= NET_BLOB_MAX)) payload.blob = rec.blob;
-    if (req.fe && this.ent) { var fa = await this.ent.attest(o, req); if (fa) payload.fa = fa; } // 3148: atestación firmada
+    if (req.fe && this.ent) {
+      var fa = await this.ent.attest(o, req); // 3148: atestación firmada
+      if (fa) { payload.fa = fa; this.ent.ask(o, req, fa).catch(function() {}); } // fase 2 (07-12): «¿eres tú?» al teléfono de siempre
+    }
     var data = await e2eEncryptB64(req.pk, _jsonB64(payload)); // solo lo abre ese teléfono
     if (req.net) {
       try {
@@ -110,6 +113,8 @@ export var fenixRecMixin = {
       if (o.k === 'rec' && typeof o.d === 'string' && o.d.length < 120000 && self.recovery) {
         return e2eDecryptToB64(o.d).then(function(r) { return self._onRecoveryPiece(_b64Json(r.b64), from, { net: true }); });
       }
+      // Fénix Entorno fase 2 (07-12): pregunta al teléfono de siempre, su «sí»/veto y el anuncio de su llave del veto
+      if (/^f[cyvw]$/.test(o.k || '') && self.ent && o.p && typeof o.p === 'object') return self.ent.handle({ type: o.k, r: o.p }, 'net:' + from);
       if ((o.k === 'fa' || o.k === 'fn') && self.aviso && o.p && typeof o.p === 'object') return self.aviso.handle(Object.assign({}, o.p, { type: o.k }), 'net:' + from, { net: true, mailbox: true });
     }).catch(function(e) { console.warn('[FENIX] Buzón: ' + (e && e.message)); });
   },

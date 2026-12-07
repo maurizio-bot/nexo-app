@@ -14,10 +14,18 @@
 //  E9  la llave vieja sigue hablando tras la sucesión → conflicto marcado y se le reenvía el registro (para que pueda vetar);
 //  E10 interruptor apagado (o APK con número de build) → lo que llega se ignora y se apunta; nada cambia;
 //  E11 fenix.js: el guardián añade su atestación al fragmento y el teléfono nuevo NO escribe la identidad vieja (solo encendido).
+//  E15 (fase 2, 07-12, punto 1) la llave del veto vive en el Keystore con autenticación obligatoria: se anuncia firmada ('fw'), el
+//      contacto la fija (otra distinta solo tras 48 h) y un veto firmado solo con la llave de la app ya no vale;
+//  E16 (puntos 2–3) el guardián pregunta al teléfono de siempre por Bluetooth e internet ('fc'); solo con la atestación válida de
+//      un guardián suyo aparece la pregunta (también para un registro 'fs' reenviado);
+//  E17 (punto 2) «sí, soy yo» con desbloqueo ('fy') → los contactos aceptan con 1 atestación (rango 1); falsos o para otras llaves no;
+//  E18 la pregunta: Aceptar = «sí»; Cancelar y Aceptar = veto; Cancelar los dos = nada;
+//  E19 (punto 4) con conflicto llave vieja/nueva sin resolver, lo sensible (adjuntos, cobros, archivos grandes) no sale.
 //  E12 (3149, revisión) tras un veto, el mismo registro rehecho con una hora posterior NO entra; con atestaciones nuevas, sí;
 //  E13 (3149) un guardián que ya recibió el veto no da fe;  E14 (3149) copia sin llaves privadas + interruptor apagado → no se escriben.
 // Contraprueba: en la 3147 no existe fenix_entorno.js; en la 3148 E12 (el registro rehecho entra), E13 y E14 fallan; en la 3149,
-// E6 y E8 (vetaba sin bloqueo de pantalla y el contacto lo tomaba como aviso).
+// E6 y E8 (vetaba sin bloqueo de pantalla y el contacto lo tomaba como aviso); hasta el 07-12, E15–E19 (sin llave del Keystore,
+// sin pregunta activa, cualquiera hacía aparecer la pregunta, sin «sí» y sin freno en conflicto).
 // Uso: node fenixentorno.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -42,7 +50,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
     saveToFile: async ({ filename, content }) => { fs[filename] = content; writes.push(filename); return {}; },
     deleteFile: async () => ({}) } } };
   window.NEXO_FENIX_ENTORNO = true;
-  const logs = []; const oLog = console.log, oWarn = console.warn;
+  const logs = []; const oLog = console.log, oWarn = console.warn; console._o = oLog;
   console.log = (...a) => logs.push(a.join(' ')); console.warn = (...a) => logs.push(a.join(' '));
   let FE, FX;
   try { FE = await importSrc('fenix/fenix_entorno.js'); FX = await importSrc('fenix/fenix.js'); }
@@ -248,11 +256,123 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   r.E14 = { copia_sin_privadas: !!acc.feOnly, identidad_escrita: writes.includes('nexo_e2e_identity.json'), cifrado_escrito: writes.includes('nexo_ratchet.json') };
   r.E14_ok = r.E14.copia_sin_privadas && !r.E14.identidad_escrita && !r.E14.cifrado_escrito;
 
+  // ---------- FASE 2 (07-12, «terminar Fénix»): puntos 1–4 del TRASPASO ----------
+  const VK = await phone(), VK2 = await phone(); // la llave del veto «del Keystore» (simulada: firma solo si el sistema desbloquea)
+  const hwApi = (k, st) => ({ key: async () => ({ pub: k.sk }), sign: async (text) => (st.mode === 'ok' ? { ok: true, sig: await k.sign(text) } : st.mode === 'none' ? { ok: false, none: true } : { ok: false, reason: 'cancel' }) });
+  const FEV = FE;
+  // E15 (punto 1): la llave del veto vive en el Keystore con autenticación obligatoria. El teléfono viejo la anuncia firmada ('fw');
+  // el contacto la fija; un veto con ella vale; un veto SOLO con la llave de la app (quien tenga las privadas viejas) ya no
+  sends.length = 0;
+  const st15 = { mode: 'ok' };
+  const O15 = mkEnt(A, A0, oldC, { [G[0]]: bundles[G[0]], [G[1]]: bundles[G[1]], [G[2]]: { ik: GK[2].ik, sk: GK[2].sk } });
+  O15.vkApi = hwApi(VK, st15);
+  O15.gate = async () => { throw new Error('con la llave del Keystore no se usa el desbloqueo de la app'); };
+  await O15.ensureVk();
+  O15.onPeer(C, 'devC');
+  await tick(); await tick();
+  const W = (sends.find((s) => s.p.type === 'fw') || {}).p;
+  const { cc: c15, e: e15 } = fresh();
+  const pin15 = W ? await e15.onVkAnn(W.r) : 'sin_anuncio';
+  O15.claims[R.n] = R;
+  st15.mode = 'cancel'; const v15cancel = await O15.veto(R.n);
+  st15.mode = 'none'; const v15none = await O15.veto(R.n);
+  st15.mode = 'ok'; sends.length = 0; const v15 = await O15.veto(R.n);
+  const V15 = (sends.find((s) => s.p.type === 'fv') || {}).p;
+  const appOnly = await feBuildVeto(A0.sign, { nx: A, ep: 1, old: A0.ik, ts: Date.now(), au: 'lock' });
+  const otherVk = await FEV.feBuildVeto(A0.sign, { nx: A, ep: 1, old: A0.ik, ts: Date.now(), au: 'lock', vk: VK2.sk }, VK2.sign);
+  const fakeAppOnly = await e15.onVeto(appOnly, 'devX'), fakeOtherVk = await e15.onVeto(otherVk, 'devX');
+  const good15 = await e15.onVeto(V15 && V15.r, 'devA0');
+  const { e: e15b } = fresh(); const legacy15 = await e15b.onVeto(appOnly, 'devA0'); // contacto sin llave fijada: como en la fase 1
+  // Otra llave anunciada para la misma cuenta: queda pendiente 48 h (no sustituye al momento)
+  const W2 = await FEV.feBuildVkAnn(A0.sign, { nx: A, ik: A0.ik, vk: VK2.sk, ts: Date.now() });
+  const swapNow = await e15.onVkAnn(W2);
+  c15.list[0].feVk[A0.ik].nx.since -= 49 * 3600000;
+  const swapLater = await e15.onVkAnn(W2);
+  r.E15 = { anuncio: pin15, cancelado: v15cancel, sin_bloqueo: v15none, veto: v15, lleva_llave: !!(V15 && V15.r.vk && V15.r.vks), veto_solo_app: fakeAppOnly, veto_otra_llave: fakeOtherVk, veto_bueno: good15, sin_llave_fijada: legacy15, otra_llave_ya: swapNow, otra_llave_48h: swapLater };
+  r.E15_ok = pin15 === 'pinned' && v15cancel === 'auth_failed' && v15none === 'no_lock' && v15 === 'sent:lock' && r.E15.lleva_llave && fakeAppOnly === 'no_hw' && fakeOtherVk === 'no_hw' && good15 === 'store' && legacy15 === 'store' && swapNow === 'pending' && swapLater === 'swapped';
+
+  // E16 (puntos 2 y 3): el guardián, al dar fe, le pregunta al teléfono de siempre por Bluetooth E internet ('fc'); el teléfono viejo
+  // solo pregunta si trae la atestación válida de un guardián suyo (antes: cualquiera hacía aparecer la pregunta)
+  sends.length = 0;
+  const netSent = [];
+  const g16 = mkEnt(G[0], GK[0], { list: [{ nexoId: A, publicKey: A0.ik }] }, {});
+  g16.ble.net = { sendFenix: async (to, body) => { netSent.push({ to, body }); } };
+  const req16 = { pk: A1.ik, fe: { n: 'a'.repeat(32), nk: A1.sk } };
+  const fa16 = await g16.attest(A, req16);
+  const asked16 = await g16.ask(A, req16, fa16);
+  const bt16 = (sends.find((s) => s.dev === 'dev-' + A && s.p.type === 'fc') || {}).p;
+  const net16 = netSent.find((x) => x.to === A && x.body.k === 'fc');
+  const O16 = mkEnt(A, A0, oldC, { [G[0]]: bundles[G[0]], [G[1]]: bundles[G[1]] });
+  const claimOk = await O16.onClaim(bt16 && bt16.r);
+  const forgedA = await feAttest(XK.sign, { nx: A, ep: 1, n: 'b'.repeat(32), oldIk: A0.ik, nwIk: XK.ik, nwSk: XK.sk, g: G[0], ts: Date.now(), ev: ['sh'] });
+  const claimForged = await O16.onClaim({ nx: A, ep: 1, n: 'b'.repeat(32), pk: XK.ik, nk: XK.sk, a: forgedA });
+  const unknownA = await feAttest(XK.sign, { nx: A, ep: 1, n: 'c'.repeat(32), oldIk: A0.ik, nwIk: XK.ik, nwSk: XK.sk, g: X, ts: Date.now(), ev: ['sh'] });
+  const claimUnknown = await O16.onClaim({ nx: A, ep: 1, n: 'c'.repeat(32), pk: XK.ik, nk: XK.sk, a: unknownA });
+  const claimSwapped = await O16.onClaim({ nx: A, ep: 1, n: 'd'.repeat(32), pk: XK.ik, nk: XK.sk, a: fa16 }); // atestación de otra petición
+  const recNoG = await feBuildRecord(XK.sign, { nx: A, ep: 1, ts: Date.now(), n: '9'.repeat(32), old: { ik: A0.ik, sk: A0.sk }, nw: { ik: XK.ik, sk: XK.sk }, t: 1, att: [unknownA] });
+  const fsNoG = await O16.onRecord(recNoG, 'devX');
+  // por internet llega al mismo sitio (fenix_rec.onNet → ent.handle)
+  const nf16 = new FX.Fenix({ localNexoId: A, getBLEContacts: () => oldC.list }); nf16.ent.signer = A0; nf16.ent.keys = (nx) => ({ [G[0]]: bundles[G[0]] })[nx] || null; nf16.ent.ready = Promise.resolve(); nf16.ready = Promise.resolve();
+  nf16.init = () => Promise.resolve();
+  nf16.onNet({ k: 'fc', from: G[0], pk: GK[0].ik, p: net16 && net16.body.p });
+  await tick(); await tick();
+  r.E16 = { preguntas_enviadas: asked16, por_bluetooth: !!bt16, por_internet: !!net16, reclamo: claimOk, atestacion_falsa: claimForged, guardian_desconocido: claimUnknown, atestacion_de_otra: claimSwapped, registro_sin_guardian: fsNoG, por_buzon: !!nf16.ent.claims['a'.repeat(32)] };
+  r.E16_ok = asked16 === 2 && r.E16.por_bluetooth && r.E16.por_internet && claimOk === 'claim' && claimForged === 'no_guardian' && claimUnknown === 'no_guardian' && claimSwapped === 'no_guardian' && fsNoG === 'no_guardian' && r.E16.por_buzon;
+
+  // E17 (punto 2, «sí»): el teléfono de siempre dice «soy yo» con su desbloqueo → los contactos aceptan la llave nueva con 1 atestación
+  // (prueba de rango 1); sin el «sí», con 1 atestación no; un «sí» falso o para otras llaves no vale; un veto posterior lo anula
+  sends.length = 0;
+  const O17 = mkEnt(A, A0, oldC, { [G[0]]: bundles[G[0]], [G[1]]: bundles[G[1]] });
+  O17.vkApi = hwApi(VK, { mode: 'ok' }); await O17.ensureVk();
+  O17.claims[R.n] = R;
+  const y17 = await O17.approve(R.n);
+  const Y = (sends.find((s) => s.p.type === 'fy') || {}).p;
+  const rec1 = await feBuildRecord(A1.sign, Object.assign({}, R, { att: R.att.slice(0, 1) }));
+  const { cc: c17, e: e17 } = fresh();
+  const fwd17 = await e17.onVkAnn(W.r);
+  const yes17 = await e17.onYes(Y && Y.r);
+  const acc17 = await e17.onRecord(rec1, 'devA1');
+  const rank17 = c17.list[0].fe && c17.list[0].fe.rk;
+  const { e: e17b } = fresh(); const noYes17 = await e17b.onRecord(rec1, 'devA1');
+  const fakeYes = await FEV.feBuildYes(XK.sign, { nx: A, ep: 1, n: R.n, old: A0.ik, nik: A1.ik, nsk: A1.sk, ts: Date.now() });
+  const { e: e17c } = fresh(); const fake17 = await e17c.onYes(fakeYes);
+  const otherYes = await FEV.feBuildYes(A0.sign, { nx: A, ep: 1, n: R.n, old: A0.ik, nik: XK.ik, nsk: XK.sk, ts: Date.now(), vk: VK.sk }, VK.sign);
+  const { e: e17d } = fresh(); await e17d.onVkAnn(W.r); const oy17 = await e17d.onYes(otherYes); const oyRec = await e17d.onRecord(rec1, 'devA1');
+  const yesAppOnly = await FEV.feBuildYes(A0.sign, { nx: A, ep: 1, n: R.n, old: A0.ik, nik: A1.ik, nsk: A1.sk, ts: Date.now() });
+  const { e: e17e } = fresh(); await e17e.onVkAnn(W.r); const yao17 = await e17e.onYes(yesAppOnly);
+  const { e: e17f } = fresh(); await e17f.onYes(Y && Y.r);
+  const lateV = await FEV.feBuildVeto(A0.sign, { nx: A, ep: 1, old: A0.ik, ts: Date.now() + 5, au: 'lock', vk: VK.sk }, VK.sign);
+  await e17f.onVeto(lateV, 'devA0'); const yesThenVeto = await e17f.onRecord(rec1, 'devA1');
+  r.E17 = { si: y17, anuncio: fwd17, si_en_contacto: yes17, registro_con_si: acc17, rango: rank17, registro_sin_si: noYes17, si_falso: fake17, si_para_otras_llaves: oy17 + '/' + oyRec, si_sin_llave_keystore: yao17, veto_despues_del_si: yesThenVeto };
+  r.E17_ok = y17 === 'sent' && yes17 === 'stored' && acc17 === 'accepted' && rank17 === 1 && noYes17 === 'too_few' && fake17 === 'bad_sig' && oy17 === 'stored' && oyRec === 'too_few' && yao17 === 'no_hw' && yesThenVeto === 'vetoed';
+
+  // E18 (pregunta «¿eres tú?»): Aceptar → «sí» (con desbloqueo); Cancelar y luego Aceptar en «si NO eres tú» → veto; Cancelar los dos → nada
+  const ask18 = async (answers) => {
+    const O18 = mkEnt(A, A0, oldC, {}); O18.gate = async () => ({ need: true, ok: true }); O18.claims[R.n] = R;
+    const calls = []; O18.approve = async (n) => { calls.push('si:' + (n === R.n)); return 'sent'; }; O18.veto = async (n) => { calls.push('veto:' + (n === R.n)); return 'sent:lock'; };
+    let i = 0; window.confirm = () => answers[i++]; window.alert = () => {};
+    O18._askClaim(R.n); await tick();
+    return calls.join(',') || 'nada';
+  };
+  r.E18 = { eres_tu_si: await ask18([true]), no_soy_yo: await ask18([false, true]), cancela_todo: await ask18([false, false]) };
+  delete window.confirm; delete window.alert;
+  r.E18_ok = r.E18.eres_tu_si === 'si:true' && r.E18.no_soy_yo === 'veto:true' && r.E18.cancela_todo === 'nada';
+
+  // E19 (punto 4): con la llave vieja hablando tras la sucesión (conflicto sin resolver) lo sensible no sale hacia ese contacto
+  // (fotos, vídeos, audios, archivos, ubicación, contacto, cobro: send.js _sendAttachment y _sendBigFile); el texto sí
+  const conf = { nexoId: A, publicKey: A1.ik, feConflict: Date.now() };
+  const hold = FEV.feHoldSends;
+  const sendSrc = require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/send.js'), 'utf8');
+  const guarded = (fn) => { const i = sendSrc.indexOf('export function ' + fn); const j = sendSrc.indexOf('\nexport function', i + 10); return i >= 0 && /_feHeld\(contactId\)/.test(sendSrc.slice(i, j < 0 ? undefined : j)); };
+  window.NEXO_FENIX_ENTORNO = false; const holdOff = hold && hold(conf); window.NEXO_FENIX_ENTORNO = true;
+  r.E19 = { conflicto: hold ? hold(conf) : 'sin_funcion', verificado: hold ? hold(Object.assign({}, conf, { feConflict: 0, verified: A1.ik })) : null, sin_conflicto: hold ? hold({ nexoId: A, publicKey: A1.ik }) : null, apagado: holdOff, adjuntos: guarded('_sendAttachment'), archivos_grandes: guarded('_sendBigFile') };
+  r.E19_ok = r.E19.conflicto === true && r.E19.verificado === false && r.E19.sin_conflicto === false && holdOff === false && r.E19.adjuntos && r.E19.archivos_grandes;
+
   // Higiene: ninguna llave privada en el registro
   r.privadas_en_registro = logs.filter((l) => /"d":"|privJwk|secreto/.test(l)).length;
   console.log = oLog; console.warn = oWarn;
-  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.privadas_en_registro === 0;
+  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.privadas_en_registro === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('FENIXENTORNO ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
-})().catch((e) => { console.log('FENIXENTORNO ' + JSON.stringify({ prueba: 'fenixentorno', resultado: 'FALLO', error: String(e && e.stack).slice(0, 600) })); process.exit(1); });
+})().catch((e) => { (console._o || console.log)('FENIXENTORNO ' + JSON.stringify({ prueba: 'fenixentorno', resultado: 'FALLO', error: String(e && e.stack).slice(0, 600) })); process.exit(1); });
