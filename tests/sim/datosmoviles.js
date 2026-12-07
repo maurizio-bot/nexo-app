@@ -288,7 +288,9 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
     F3: [r.F3a_A_wifi_a_B_datos_s, r.F3a_B_datos_a_A_wifi_s, r.F3b_A_datos_a_B_wifi_s, r.F3b_B_wifi_a_A_datos_s].every((x) => x !== null && x <= 15),
     F4: r.F4_B_pasa_al_siguiente_s !== null && r.F4_B_pasa_al_siguiente_s <= 8 && r.F4_A_a_B_s !== null && r.F4_B_a_A_s !== null && r.F4_vuelve_s !== null && r.F4_tras_volver_A_a_B_s !== null,
     F5: r.F5_al_wifi_llega_s !== null && r.F5_al_wifi_llega_s <= 15,
-    F6: !r.F6_en_segundo_plano_llega && r.F6_nuevo_llega_s !== null && r.F6_al_volver_llega_s !== null && r.F6_al_volver_llega_s <= 15 && r.F6_dos_pedidos_desde_que_se_soltaron,
+    // 07-12: desde la 3355 se escuchan TODOS los relés con datos, así que el texto puede llegar ya en segundo plano (mejor: llega antes);
+    // si no llegó, al volver tiene que llegar pidiendo desde que se soltaron (lo de siempre)
+    F6: r.F6_nuevo_llega_s !== null && (r.F6_en_segundo_plano_llega || (r.F6_al_volver_llega_s !== null && r.F6_al_volver_llega_s <= 15 && r.F6_dos_pedidos_desde_que_se_soltaron)),
   };
   const ok = r.en_linea_por_internet_s !== null && r.F1_asentado_s !== null && Object.values(r.ahorro).every(Boolean) && Object.values(r.llegan).every(Boolean) && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
