@@ -88,7 +88,9 @@ const MIN = 60000;
   // ---------- A con 1 contacto (B) ----------
   const radio = new Radio();
   const nat = {}, P = {};
-  ['A', 'B', 'N'].forEach((n, i) => { nat[n] = new NativePhone(n, n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':0' + (i + 1), opts); radio.add(nat[n]); nat[n].load(); });
+  ['A', 'B', 'N'].forEach((n, i) => { nat[n] = new NativePhone(n, n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':' + n.repeat(2) + ':0' + (i + 1), Object.assign({}, opts, { sinOprf: true })); radio.add(nat[n]); nat[n].load(); });
+  // (seguridad 07-12: aquí el guardián es un Android sin PURPOSE_AGREE_KEY → Argon2id/PBKDF2 solos, lo que prueba esta batería; el PIN
+  // con el Keystore del guardián (OPRF) lo prueba fenixoprf.js)
   ['A', 'B'].forEach((n) => radio.block(nat.N, nat[n]));
   (await Promise.all(['A', 'B'].map((n) => boot(n, nat[n])))).forEach((p) => { P[p.name] = p; });
   const id = (n) => P[n].bi.localNexoId.toLowerCase();
