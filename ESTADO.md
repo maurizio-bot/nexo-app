@@ -24,6 +24,9 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~16:00 México — diag. automático S24 3239 14:58 (Vivo «ble→ninguno»): sin fallo de caminos.** El corte BT era de con la app
+  detrás (Vivo con la app dormida) y entró al volver. Arreglo [skip ci] (próxima APK): `calidad_live` no lo cuenta si el corte real
+  (evAt) es de antes de volver; el registro dice «cortado hace N s» (caminotarde C4). Apuntado en el privado. Nada pendiente.
 - **07-12 ~15:25 México — RAMA `ccr-aa010a79-2lsrva` (Jump directo btcerca K4 + SEG-3 reparto) + NEXOCHAT SUBIDA (add891e, sesión «APK
   security testing»).** Las 3 rojas de su revisión (gruposobre, big 24 MB, reconecta S6) pasan solas en la rama y en la base a306796
   (eran carga); btcerca y radiollamada (rojas del CI 3243) verdes. CI en curso con aviso programado. Siguiente: la cola de «Después»
