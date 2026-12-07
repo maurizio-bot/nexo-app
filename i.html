@@ -76,8 +76,12 @@
   var PKG = 'com.nexo.app';
   // DOC2 #1 (29-11): tras «~» viene el nombre de quien invita (solo letras, espacios, ' y -; 30 como mucho)
   function cleanName(n) { return String(n || '').replace(/[^\p{L}\s'\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 30); }
+  // Seguridad 07-12: tras «&2.» van la clave de quien invita (80 cifras) y un secreto (39): se pasan tal cual a la app
+  var XRE = /&2\.(\d{80})\.(\d{39})(?!\d)/;
   function parse(hash) {
-    var t = String(hash || '').replace(/^#/, ''), nm = '';
+    var t = String(hash || '').replace(/^#/, ''), nm = '', x = '';
+    var xm = XRE.exec(t);
+    if (xm) { x = xm[1] + '.' + xm[2]; t = t.slice(0, xm.index) + t.slice(xm.index + xm[0].length); }
     var k = t.indexOf('~');
     if (k >= 0) { try { nm = cleanName(decodeURIComponent(t.slice(k + 1))); } catch (e) { nm = ''; } t = t.slice(0, k); }
     try { t = decodeURIComponent(t); } catch (e) { return null; }
@@ -85,8 +89,8 @@
     if (t.length > 40) return null;
     var m = RE.exec(t);
     if (!m) return null;
-    if (!m[2]) nm = '';
-    return { id: m[1], code: m[2] || '', name: nm, tail: m[0] + (nm ? '~' + encodeURIComponent(nm) : '') };
+    if (!m[2]) { nm = ''; x = ''; }
+    return { id: m[1], code: m[2] || '', name: nm, x: x, tail: m[0] + (nm || x ? '~' + (nm ? encodeURIComponent(nm) : '') : '') + (x ? '&2.' + x : '') };
   }
   // Play con el código como «referrer»: al instalar y abrir, la app ya sabe quién invitó (InviteLink.fromReferrer)
   // 07-12 (dueño): mientras Nexbeat no esté en Google Play, quien no la tiene va a descargar la APK (lista de versiones; la más nueva
@@ -120,7 +124,7 @@
     btn.onclick = function () {
       var done = function () { btn.textContent = 'Copiado ✓'; };
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(p.id + (p.code ? '-' + p.code : '')).then(done, function () { selectCode(); });
+        navigator.clipboard.writeText(p.id + (p.code ? '-' + p.code : '') + (p.x ? '&2.' + p.x : '')).then(done, function () { selectCode(); });
       } else { selectCode(); }
     };
   }
