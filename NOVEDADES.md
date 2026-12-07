@@ -25,7 +25,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - El enlace de invitación vuelve a abrir Nexbeat.
 - Deslizar hacia abajo la lista de chats pone al día tus chats.
 - Fotos, archivos y mensajes de grupo perdidos vuelven solos.
-- Sin botón «Reintentar»: lo que no sale se reintenta solo (pulpito girando).
+- Sin botón «Reintentar»: lo que no sale se reintenta solo; un círculo gira mientras se envía y una ✕ si no se pudo.
+- Los archivos que te dejan en el buzón bajan más rápido.
 - Avisos de grupo con la app cerrada; puntito rojo también dentro de Ajustes.
 </es-419>
 <!-- /APK -->
