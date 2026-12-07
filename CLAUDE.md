@@ -34,7 +34,8 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 
 ## Probar y subir
 - **Antes de cualquier prueba: `node tests/sim/preflight.js [--kotlin]`.** Antes de cada push que genere APK: compilar + tipos +
-  **`node tests/sim/prepush.js`**; en rojo NO se sube. La batería completa la corre el CI. Método: reproducir el fallo en `tests/sim`
+  **`node tests/sim/prepush.js`** (completo, sin `--base`); en rojo NO se sube. **Subir a NEXOCHAT solo con `node tests/sim/subir.js`**: se niega si
+  el árbol no es el que la revisión selló en verde (cualquier cambio después, aunque sea NOVEDADES = repetirla; dueño 07-12). La batería completa la corre el CI. Método: reproducir el fallo en `tests/sim`
   («roja antes»), corregir, confirmar; arreglos en paquetes por zona (ESTANDAR §5). No afirmar nada no comprobado.
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
 - **Rama principal `NEXOCHAT`; cada push genera una APK** (`.github/workflows/build-apk.yml`). **El dueño autorizó subir directo a
