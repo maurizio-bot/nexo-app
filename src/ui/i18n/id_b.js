@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "Gagal: file sudah tidak ada di ponsel",
   pulp_fail_24h: "Gagal terkirim dalam 24 jam",
   pulp_dead_aria: "Gagal mengirim; ketuk untuk melihat",
+  game_rank_all: "Semua",
+  game_rank_by_wins: "Menurut kemenangan",
+  game_rank_by_score: "Menurut skor",
 };

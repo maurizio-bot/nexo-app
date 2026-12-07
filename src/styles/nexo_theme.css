@@ -296,6 +296,14 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 .game-rank-pos { min-width: 28px; text-align: center; font-size: 16px; font-weight: 700; color: var(--nx-muted); flex-shrink: 0; }
 .game-rank-name { flex: 1 1 auto; min-width: 0; font-size: 15.5px; font-weight: 600; color: var(--nx-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .game-rank-score { font-size: 13px; font-weight: 700; color: var(--nx-cyan); white-space: nowrap; flex-shrink: 0; }
+.game-rank-me { background: var(--nx-surface); }
+/* Dueño 07-12: selectores de la clasificación (juego y orden) */
+.game-rank-segs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.game-rank-seg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.game-rank-seg::-webkit-scrollbar { display: none; }
+.game-rank-segbtn { flex: 1 0 auto; padding: 8px 12px; border: none; border-radius: 999px; background: var(--nx-surface); color: var(--nx-muted);
+  font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.game-rank-segbtn.on { background: var(--nx-cyan); color: #04121a; }
 .game-rank-empty { text-align: center; color: var(--nx-muted); padding: 24px 12px; font-size: 14px; line-height: 1.4; }
 
 /* Tetris (tetris.js) — overlay propio: tablero (canvas) arriba, controles abajo. */

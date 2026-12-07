@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "送信できません：ファイルが端末にありません",
   pulp_fail_24h: "24時間以内に送信できませんでした",
   pulp_dead_aria: "送信できませんでした。タップで詳細",
+  game_rank_all: "すべて",
+  game_rank_by_wins: "勝利数順",
+  game_rank_by_score: "スコア順",
 };

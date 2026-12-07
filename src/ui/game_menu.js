@@ -6,7 +6,7 @@
 import { openConnect4ForContact } from './connect4.js';
 import { openTetris } from './tetris.js';
 import { openTetrisVersusForContact } from './tetris_versus.js';
-import { _getCurrentContactId, _contactName } from './chat_format.js';
+import { _getCurrentContactId, _contactName, _myNexoId } from './chat_format.js';
 import { _normId } from './ble_helpers.js';
 import { _showInfoToast } from './ui_bits.js';
 import { headToHead, leaderboard } from './game_stats.js';
@@ -51,6 +51,7 @@ export function openGamePicker(cid) {
       var h = headToHead(cid, game.id);
       var sc = document.createElement('span'); sc.className = 'game-pick-score';
       sc.textContent = (h.w + h.l + h.d) ? (t('game_you', 'Tú') + ' ' + h.w + '–' + h.l + ' ' + oppName + (h.d ? (' (' + h.d + ' ' + t('game_draws', 'empates') + ')') : '')) : t('game_no_games', 'sin partidas aún');
+      if (h.b || h.ob) sc.textContent += ' · ★ ' + h.b + '–' + h.ob;   // dueño 07-12: mejor puntaje tuyo–suyo
       btn.appendChild(sc);
     }
     btn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _close(); try { game.open(cid); } catch (err) {} });
@@ -68,41 +69,73 @@ export function openGamePicker(cid) {
   document.body.appendChild(ov);
 }
 
-// #dueño 05-11: ranking «lista de contactos con las puntuaciones para fomentar la competencia». Hoja con todos los
-// contactos ordenados por victorias−derrotas (G=ganadas, P=perdidas, E=empates), sumando todos los juegos.
+// #dueño 05-11: ranking «lista de contactos con las puntuaciones para fomentar la competencia».
+// Dueño 07-12: CLASIFICACIÓN con dos selectores: el juego (Todos / Conecta 4 / Tetris versus) y el orden (por ganadas / por
+// puntaje). Yo salgo como una fila más. «Por puntaje» necesita un juego (los puntos de juegos distintos no se comparan): si estaba
+// en «Todos», pasa al primero. Cada fila: G ganadas · P perdidas (· E empates) y ★ mejor puntaje cuando hay un juego elegido.
+var _rankSel = { game: '', mode: 'wins' };
 function _closeRank() { try { var ov = document.getElementById('game-rank-overlay'); if (ov && ov.parentNode) ov.parentNode.removeChild(ov); } catch (e) {} }
+function _seg(cls, items, cur, onPick) {
+  var bar = document.createElement('div'); bar.className = 'game-rank-seg ' + cls;
+  items.forEach(function(it) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'game-rank-segbtn' + (it.v === cur ? ' on' : '');
+    b.setAttribute('data-v', it.v); b.textContent = it.label;
+    b.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); onPick(it.v); });
+    bar.appendChild(b);
+  });
+  return bar;
+}
+function _fillRank(listEl) {
+  while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+  var rows = leaderboard(_rankSel.game || undefined, _rankSel.mode);
+  if (!rows.length) {
+    var empty = document.createElement('div'); empty.className = 'game-rank-empty'; empty.textContent = t('game_rank_empty', 'Aún no jugaste ninguna partida. ¡Retá a un contacto!');
+    listEl.appendChild(empty);
+    return;
+  }
+  rows.forEach(function(r, i) {
+    var name = r.me ? t('game_you', 'Tú') : r.name;
+    var row = document.createElement('div'); row.className = 'game-rank-row' + (r.me ? ' game-rank-me' : '');
+    var pos = document.createElement('span'); pos.className = 'game-rank-pos'; pos.textContent = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+    var nm = document.createElement('span'); nm.className = 'game-rank-name'; nm.textContent = name;
+    var sc = document.createElement('span'); sc.className = 'game-rank-score';
+    var txt = r.w + 'G · ' + r.l + 'P' + (r.d ? (' · ' + r.d + 'E') : '');
+    if (_rankSel.game) txt = (_rankSel.mode === 'score' ? ('★ ' + r.best + '  ·  ' + txt) : (txt + '  ·  ★ ' + r.best));
+    sc.textContent = txt;
+    row.appendChild(pos); row.appendChild(personAvatar(r.me ? (function() { try { return _myNexoId(); } catch (e) { return ''; } })() : r.nx, name, 36)); row.appendChild(nm); row.appendChild(sc);   // 3140: su círculo de color, como en Contactos
+    listEl.appendChild(row);
+  });
+}
 function _openLeaderboard() {
   _closeRank();
-  var rows = leaderboard();
   var ov = document.createElement('div'); ov.id = 'game-rank-overlay'; ov.className = 'ttt-overlay game-rank-overlay';
   var panel = document.createElement('div'); panel.className = 'ttt-panel game-rank-panel';
   var head = document.createElement('div'); head.className = 'ttt-head';
   var title = document.createElement('div'); title.className = 'ttt-title'; title.textContent = t('game_ranking_title', '🏆 Ranking');
   head.appendChild(title);
   var listEl = document.createElement('div'); listEl.className = 'game-rank-list';
-  if (!rows.length) {
-    var empty = document.createElement('div'); empty.className = 'game-rank-empty'; empty.textContent = t('game_rank_empty', 'Aún no jugaste ninguna partida. ¡Retá a un contacto!');
-    listEl.appendChild(empty);
-  } else {
-    rows.forEach(function(r, i) {
-      var row = document.createElement('div'); row.className = 'game-rank-row';
-      var pos = document.createElement('span'); pos.className = 'game-rank-pos'; pos.textContent = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
-      var nm = document.createElement('span'); nm.className = 'game-rank-name'; nm.textContent = r.name;
-      var sc = document.createElement('span'); sc.className = 'game-rank-score'; sc.textContent = r.w + 'G · ' + r.l + 'P' + (r.d ? (' · ' + r.d + 'E') : '');
-      row.appendChild(pos); row.appendChild(personAvatar(r.nx, r.name, 36)); row.appendChild(nm); row.appendChild(sc);   // 3140: su círculo de color, como en Contactos
-      listEl.appendChild(row);
-    });
+  var games = [{ v: '', label: t('game_rank_all', 'Todos') }].concat(_catalog().filter(function(g) { return !g.solo; }).map(function(g) { return { v: g.id, label: g.emoji + ' ' + g.name }; }));
+  var segs = document.createElement('div'); segs.className = 'game-rank-segs';
+  function redraw() {
+    while (segs.firstChild) segs.removeChild(segs.firstChild);
+    segs.appendChild(_seg('game-rank-games', games, _rankSel.game, function(v) {
+      _rankSel.game = v; if (!v && _rankSel.mode === 'score') _rankSel.mode = 'wins'; redraw();
+    }));
+    segs.appendChild(_seg('game-rank-modes', [{ v: 'wins', label: t('game_rank_by_wins', 'Por ganadas') }, { v: 'score', label: t('game_rank_by_score', 'Por puntaje') }], _rankSel.mode, function(v) {
+      _rankSel.mode = v; if (v === 'score' && !_rankSel.game) _rankSel.game = games[1] ? games[1].v : ''; redraw();
+    }));
+    _fillRank(listEl);
   }
+  redraw();
   var foot = document.createElement('div'); foot.className = 'ttt-foot';
   var close = document.createElement('button'); close.type = 'button'; close.className = 'ttt-close'; close.textContent = t('chat_close', 'Cerrar');
   close.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _closeRank(); });
   foot.appendChild(close);
-  panel.appendChild(head); panel.appendChild(listEl); panel.appendChild(foot);
+  panel.appendChild(head); panel.appendChild(segs); panel.appendChild(listEl); panel.appendChild(foot);
   ov.appendChild(panel);
   ov.addEventListener('click', function(e) { if (e.target === ov) _closeRank(); });
   document.body.appendChild(ov);
 }
-
 
 try { if (typeof window !== 'undefined') {
   window.__nexoCloseGamePicker = function() { _close(); _closeRank(); };

@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "नहीं भेजा जा सका: फ़ाइल अब फ़ोन में नहीं है",
   pulp_fail_24h: "24 घंटे में नहीं भेजा जा सका",
   pulp_dead_aria: "नहीं भेजा जा सका; देखने के लिए टैप करें",
+  game_rank_all: "सभी",
+  game_rank_by_wins: "जीत के अनुसार",
+  game_rank_by_score: "स्कोर के अनुसार",
 };

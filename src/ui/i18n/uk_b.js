@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "Не вдалося: файлу більше немає в телефоні",
   pulp_fail_24h: "Не вдалося надіслати за 24 години",
   pulp_dead_aria: "Не вдалося надіслати; торкніться, щоб побачити",
+  game_rank_all: "Усі",
+  game_rank_by_wins: "За перемогами",
+  game_rank_by_score: "За очками",
 };

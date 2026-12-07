@@ -25,7 +25,7 @@ import { _normId } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { _contactName, _getCurrentContactId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
-import { recordGameResult } from './game_stats.js';
+import { recordGameResult, recordOppScore } from './game_stats.js';
 import { t } from './i18n.js';
 // Núcleo PURO reutilizado del modo solo (exportado desde tetris.js sin tocar el solo):
 import { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop, addGarbage } from './tetris.js';
@@ -79,12 +79,14 @@ function _afterPlay(g, fn) {
 function _lose(g) {
   if (g.over) return;
   g.over = true; g.winner = g.oppOver ? 'me' : 'opp';   // si el rival ya había perdido, gano yo; si no, pierdo
-  _send(g, { e: 'over' });
+  _send(g, { e: 'over', s: _myScore(g) });   // dueño 07-12: con mis puntos, para su clasificación
   _finishRecord(g);
 }
-function _finishRecord(g) {
+function _myScore(g) { return (g.G && g.G.score) | 0; }
+function _oppScoreOf(act) { var v = act && act.s; return (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 10000000) ? Math.floor(v) : null; }
+function _finishRecord(g, oppScore) {
   if (g.recorded) return; g.recorded = true;
-  try { recordGameResult(g.opp, 'tetvs', g.winner === 'me' ? 'win' : (g.winner === 'draw' ? 'draw' : 'loss')); } catch (e) {}
+  try { recordGameResult(g.opp, 'tetvs', g.winner === 'me' ? 'win' : (g.winner === 'draw' ? 'draw' : 'loss'), _myScore(g), oppScore); } catch (e) {}
 }
 
 // ---- Recepción + validación ----
@@ -108,7 +110,7 @@ export function tetrisVersusOnAction(senderNx, act) {
   if (_normId(g.opp) !== S) return;                  // solo el rival de ESA partida
   if (!(seq >= 1) || Math.floor(seq) !== seq) return;
   if ((g.seenIn && g.seenIn[seq]) || g.seenCount >= MAX_EVENTS_IN) return; // repetido (reenvío de relé) o antispam; desordenado SÍ entra (3223)
-  if (g.over && act.e !== 'over') return;            // ya terminó para mí
+  if (g.over && act.e !== 'over' && act.e !== 'fin') return;   // ya terminó para mí (el «fin» con sus puntos llega después)
   // Importante: el seq se marca como visto SOLO con un evento VÁLIDO; así un evento mal formado no «quema» ese número.
 
   if (act.e === 'garbage') {
@@ -129,9 +131,19 @@ export function tetrisVersusOnAction(senderNx, act) {
   if (act.e === 'over') {
     _seen(g, seq);
     g.oppOver = true;
-    if (!g.over) { g.over = true; g.winner = 'me'; _finishRecord(g); }  // el rival perdió y yo seguía vivo → gano
+    var os = _oppScoreOf(act);
+    if (!g.over) {                                   // el rival perdió y yo seguía vivo → gano; le mando mis puntos (dueño 07-12)
+      g.over = true; g.winner = 'me'; _finishRecord(g, os);
+      _send(g, { e: 'fin', s: _myScore(g) });
+    } else if (os !== null) { try { recordOppScore(g.opp, 'tetvs', os); } catch (e) {} }
     if (openGid === g.gid) _render(g);
     _notify(g, false);
+    return;
+  }
+  if (act.e === 'fin') {                             // los puntos del que ganó, al terminar (dueño 07-12)
+    var fs = _oppScoreOf(act); if (fs === null) return;
+    _seen(g, seq);
+    try { recordOppScore(g.opp, 'tetvs', fs); } catch (e) {}
     return;
   }
 }
@@ -299,7 +311,8 @@ try {
   if (typeof window !== 'undefined') {
     window.__nexoTvsStart = function (cid) { _startFresh(cid); return Object.keys(games).filter(function (k) { return _normId(games[k].opp) === _normId(cid); }).pop(); };
     window.__nexoTvsGidFor = function (cid) { var r = null; Object.keys(games).forEach(function (k) { if (_normId(games[k].opp) === _normId(cid)) r = k; }); return r; };
-    window.__nexoTvsState = function (gid) { var g = games[gid]; return g ? { seed: g.seed, lines: g.G.lines, over: g.over, winner: g.winner, oppOver: g.oppOver, sent: g.sent, recv: g.recv, next: g.G.nextType, filled: g.G.grid.reduce(function (a, row) { return a + row.filter(function (c) { return !!c; }).length; }, 0) } : null; };
+    window.__nexoTvsAddScore = function (gid, n) { var g = games[gid]; if (g && g.G && !g.over) g.G.score += n | 0; };
+    window.__nexoTvsState = function (gid) { var g = games[gid]; return g ? { seed: g.seed, score: g.G.score | 0, lines: g.G.lines, over: g.over, winner: g.winner, oppOver: g.oppOver, sent: g.sent, recv: g.recv, next: g.G.nextType, filled: g.G.grid.reduce(function (a, row) { return a + row.filter(function (c) { return !!c; }).length; }, 0) } : null; };
     // Simula que hice k líneas (sin depender del canvas): sube G.lines → _afterPlay manda la basura correspondiente.
     window.__nexoTvsClearLines = function (gid, k) { var g = games[gid]; if (!g) return; _afterPlay(g, function () { g.G.lines += k; }); };
     window.__nexoTvsTopOut = function (gid) { var g = games[gid]; if (!g) return; _afterPlay(g, function () { g.G.over = true; }); };

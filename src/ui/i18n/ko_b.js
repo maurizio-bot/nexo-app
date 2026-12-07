@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "보낼 수 없음: 파일이 더 이상 휴대폰에 없습니다",
   pulp_fail_24h: "24시간 동안 보내지 못했습니다",
   pulp_dead_aria: "보내지 못함; 탭하여 보기",
+  game_rank_all: "전체",
+  game_rank_by_wins: "승리순",
+  game_rank_by_score: "점수순",
 };

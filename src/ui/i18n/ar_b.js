@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "تعذّر الإرسال: الملف لم يعد على الهاتف",
   pulp_fail_24h: "تعذّر الإرسال خلال 24 ساعة",
   pulp_dead_aria: "تعذّر الإرسال؛ المس للعرض",
+  game_rank_all: "الكل",
+  game_rank_by_wins: "حسب الانتصارات",
+  game_rank_by_score: "حسب النقاط",
 };

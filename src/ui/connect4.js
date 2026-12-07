@@ -16,7 +16,7 @@ import { _normId } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { _contactName, _getCurrentContactId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
-import { recordGameResult } from './game_stats.js';
+import { recordGameResult, c4Score } from './game_stats.js';
 import { t } from './i18n.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -63,7 +63,8 @@ function _finish(g) {
   var w = _winner(g.board); if (w) { g.over = true; g.winner = w; } else if (_count(g.board) === N) { g.over = true; g.winner = ''; }
   // #dueño 05-11: al terminar, anotar el cabeza a cabeza (una sola vez por partida; el tablero es determinista, así que
   // el que gana cuenta victoria y el que pierde, derrota, sin sincronizar nada).
-  if (g.over && !g.recorded) { g.recorded = true; try { recordGameResult(g.opp, 'c4', g.winner === '' ? 'draw' : (g.winner === g.me ? 'win' : 'loss')); } catch (e) {} }
+  // Dueño 07-12: con los puntos de cada uno (c4Score, determinista: los dos teléfonos calculan lo mismo).
+  if (g.over && !g.recorded) { g.recorded = true; try { var oc = g.me === 'R' ? 'Y' : 'R'; recordGameResult(g.opp, 'c4', g.winner === '' ? 'draw' : (g.winner === g.me ? 'win' : 'loss'), c4Score(g.board, g.me, g.winner), c4Score(g.board, oc, g.winner)); } catch (e) {} }
 }
 function _newGid() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 

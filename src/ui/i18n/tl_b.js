@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "Hindi naipadala: wala na ang file sa telepono",
   pulp_fail_24h: "Hindi naipadala sa loob ng 24 oras",
   pulp_dead_aria: "Hindi naipadala; i-tap para makita",
+  game_rank_all: "Lahat",
+  game_rank_by_wins: "Ayon sa panalo",
+  game_rank_by_score: "Ayon sa puntos",
 };

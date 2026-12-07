@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "Não foi possível: o arquivo não está mais no telefone",
   pulp_fail_24h: "Não foi possível enviar em 24 horas",
   pulp_dead_aria: "Não foi possível enviar; toque para ver",
+  game_rank_all: "Todos",
+  game_rank_by_wins: "Por vitórias",
+  game_rank_by_score: "Por pontuação",
 };

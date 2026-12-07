@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "无法发送：文件已不在手机上",
   pulp_fail_24h: "24 小时内未能发送",
   pulp_dead_aria: "发送失败；点按查看",
+  game_rank_all: "全部",
+  game_rank_by_wins: "按胜场",
+  game_rank_by_score: "按分数",
 };

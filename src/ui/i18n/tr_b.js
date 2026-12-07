@@ -645,4 +645,7 @@ export default {
   pulp_fail_file: "Gönderilemedi: dosya artık telefonda değil",
   pulp_fail_24h: "24 saatte gönderilemedi",
   pulp_dead_aria: "Gönderilemedi; görmek için dokun",
+  game_rank_all: "Tümü",
+  game_rank_by_wins: "Galibiyete göre",
+  game_rank_by_score: "Puana göre",
 };
