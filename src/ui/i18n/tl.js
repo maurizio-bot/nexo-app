@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 Tinatanggap ang audio",
   chat_receiving_file: "📄 Tinatanggap ang ",
   chat_file_generic: "file",
-  chat_retry: "↻ Subukan ulit",
   chat_perm_title: "Kailangan ng permission",
   chat_perm_body: "Kailangan ng Nexbeat ang Bluetooth at \"Nearby devices\" para makausap ang ibang telepono kahit walang internet.",
   chat_perm_sub: "Kung naibigay mo na ang mga ito sa Settings, kusang magpapatuloy ang app.",

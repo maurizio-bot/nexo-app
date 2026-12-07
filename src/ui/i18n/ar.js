@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 جارٍ استلام صوت",
   chat_receiving_file: "📄 جارٍ استلام ",
   chat_file_generic: "ملف",
-  chat_retry: "↻ إعادة المحاولة",
   chat_perm_title: "أذونات مطلوبة",
   chat_perm_body: "يحتاج Nexbeat إلى Bluetooth و«الأجهزة المجاورة» للتواصل مع هواتف أخرى دون Internet.",
   chat_perm_sub: "إذا كنت قد منحتها في الإعدادات، فسيتابع التطبيق تلقائيًا.",

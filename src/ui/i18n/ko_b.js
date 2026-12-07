@@ -638,4 +638,11 @@ export default {
   ci_restos_t: "새 계정을 만들까요?",
   ci_tengo: "이미 계정이 있어요",
   ci_volver: "뒤로",
+  pulp_aria: "보내는 중; 탭하여 보기",
+  pulp_wait: "{name}님이 가까이 오거나 인터넷에 연결되기를 기다리는 중; 자동으로 다시 시도합니다",
+  pulp_wait_grp: "그룹 멤버가 가까이 오거나 인터넷에 연결되기를 기다리는 중; 자동으로 다시 시도합니다",
+  pulp_now: "지금 시도",
+  pulp_fail_file: "보낼 수 없음: 파일이 더 이상 휴대폰에 없습니다",
+  pulp_fail_24h: "24시간 동안 보내지 못했습니다",
+  pulp_dead_aria: "보내지 못함; 탭하여 보기",
 };

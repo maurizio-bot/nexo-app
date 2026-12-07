@@ -7,7 +7,7 @@ import { bigTickCap, bigTicksSetApply } from './big_ticks.js';
 import { _b64ToBlob } from './video_tools.js';
 import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_card.js';
 import { registerViewerSource } from './media_swipe.js';   // 3159: deslizar entre las fotos y vídeos del chat en el visor
-import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
+import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _normId } from './chat_format.js';
 import { _clearMessageContainer } from './chat_nav.js';
 import { _editedMark, _fillTextBubble, _renderReactions, _renderedMessageIds, _replyQuoteEl, _validRp } from './chat_actions.js';
 import { starMark } from './chat_star.js'; // 3219: la estrellita de un mensaje destacado
@@ -27,6 +27,7 @@ import { vaultAppendMessage, vaultHydrateAttachments, vaultLoadFile, vaultLoadMe
 import { t } from './i18n.js';
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
+import { armPulpito, pulpitoProgress, setPulpitoLayout } from './pulpito_envio.js'; // dueño 07-12: el pulpito en vez de «Reintentar»
 import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
 import { _locMapOk } from '../vault/vault_shared.js'; // 3201: la miniatura del mapa de una ubicación (solo imagen en base64)
 
@@ -889,6 +890,7 @@ export function _onFileProgress(d) {
   var m = (statusEl.className || '').match(/status-(pending|queued|sending|sent)\b/);
   if (!m) return;
   statusEl.textContent = (m[1] === 'sent' ? '✓' : '○') + ' ' + pct + '%';
+  if (m[1] !== 'sent') pulpitoProgress(d.fileId); // avanza: se ve el porcentaje, no el pulpito
 }
 
 export function _updateMessageStatus(messageId, status) {
@@ -931,68 +933,9 @@ export function _updateMessageStatus(messageId, status) {
   }
 }
 
-// Ronda 2780 (pedido del dueño): una foto/archivo/texto propio SIEMPRE se puede mandar. Si en ~30 s no salió (o falló),
-// aparece "Reintentar" bajo la burbuja para volver a intentarlo cuando se quiera; y al volver el internet/Wi-Fi se
-// reactiva solo (net_link avisa a _netOnline → ble_ack.resumeOutgoingTransfers + _resendPendingMessages). El margen se
-// puede acortar en pruebas con window.NEXO_RETRY_MS.
-function _retryMs() { var v = (typeof window !== 'undefined' && window.NEXO_RETRY_MS) | 0; return v > 0 ? v : 30000; }
-function _retryStuck(status) { return status === 'pending' || status === 'queued' || status === 'sending'; }
-
-function _hideRetry(div) {
-  if (!div) return;
-  if (div._retryTimer) { clearTimeout(div._retryTimer); div._retryTimer = null; }
-  var b = div.querySelector('.msg-retry');
-  if (b && b.parentNode) { b.parentNode.removeChild(b); chatLayoutSchedule(); } // 01-12: el bloque de burbujas juntas se rehace (su «Reintentar» y anchos)
-}
-
-function _showRetry(div, cid, msgId) {
-  if (!div || !cid || !msgId) return;
-  var meta = div.querySelector('.msg-meta');
-  if (!meta || meta.querySelector('.msg-retry')) return;
-  var b = document.createElement('button');
-  b.className = 'msg-retry';
-  b.textContent = t('chat_retry', '↻ Reintentar');
-  b.style.cssText = 'margin-left:8px;padding:1px 8px;font-size:12px;line-height:1.5;border-radius:10px;cursor:pointer;';
-  b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
-  b.onclick = function(e) { e.stopPropagation(); e.preventDefault(); _retrySend(cid, msgId, div); };
-  meta.appendChild(b);
-  chatLayoutSchedule(); // 01-12 (dueño, captura): sin esto el bloque de burbujas juntas guardaba los anchos de antes y se deformaba
-}
-
-export function _armRetry(div, cid, msgId, status) {
-  if (!div || !cid || !msgId) return;
-  if (isGroupId(cid)) return; // "siempre mandable" es para los chats 1 a 1
-  if (div._retryTimer) { clearTimeout(div._retryTimer); div._retryTimer = null; }
-  if (status === 'failed') { _showRetry(div, cid, msgId); return; }
-  if (status === 'sent' || status === 'delivered' || status === 'read') { _hideRetry(div); return; }
-  if (_retryStuck(status)) {
-    div._retryTimer = setTimeout(function() {
-      div._retryTimer = null;
-      var now = _getDomMessageStatus(msgId);
-      if (now === 'failed' || _retryStuck(now)) _showRetry(div, cid, msgId);
-    }, _retryMs());
-  }
-}
-
-function _retrySend(cid, msgId, div) {
-  _hideRetry(div);
-  _updateMessageStatus(msgId, 'sending');
-  var bi = window.bleInterface;
-  // 3004: «reintentar» a mano borra la cuenta del freno de bucle de arranque de este mensaje (el usuario decide volver a probar)
-  var cleared = (typeof window.vaultBigSendEnd === 'function') ? window.vaultBigSendEnd(msgId).catch(function() {}) : Promise.resolve();
-  if (bi && bi._bigBlockedNoted) bi._bigBlockedNoted.delete(msgId);
-  try { if (bi && bi.net && typeof bi.net.calForzar === 'function') bi.net.calForzar(cid, msgId); } catch (e) {} // fase 1b: el usuario manda sobre el calendario de internet
-  // 3038: un adjunto marcado «no se pudo leer» vuelve a probarse (el usuario decide)
-  if (bi && bi._attMiss) delete bi._attMiss[msgId];
-  if (bi && bi.ackSystem && bi.ackSystem._resumeFail) bi.ackSystem._resumeFail.delete(msgId); // 3038: sin esperar
-  if (typeof window.vaultPatchMessage === 'function') cleared = cleared.then(function() { return window.vaultPatchMessage(cid, msgId, { attMissing: false, attMissN: 0, attMissT0: 0 }); }).catch(function() {});
-  cleared.then(function() {
-    try { if (bi && typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(cid); } catch (e) {}
-    try { if (bi && bi.ackSystem && typeof bi.ackSystem.resumeOutgoingTransfers === 'function') bi.ackSystem.resumeOutgoingTransfers(); } catch (e) {}
-  });
-  // Si en otros ~30 s sigue sin salir, vuelve a ofrecer el botón
-  var d = document.querySelector('.message[data-msg-id="' + msgId + '"]') || div;
-  _armRetry(d, cid, msgId, 'sending');
-}
+// Ronda 2780 → dueño 07-12: un mensaje propio que no sale ya no lleva «↻ Reintentar»: la app lo reintenta sola y en lugar de las
+// palomitas se ve un pulpito girando (tocarlo explica y deja «Intentar ya»). Todo eso vive en pulpito_envio.js.
+var _armRetry = armPulpito;
+setPulpitoLayout(chatLayoutSchedule);
 
 bigTicksSetApply(function(id, st) { _updateMessageStatus(id, st); }); // al llegar el archivo grande, la ✓✓ que se retuvo

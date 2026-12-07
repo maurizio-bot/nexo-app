@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 ऑडियो आ रहा है",
   chat_receiving_file: "📄 आ रहा है: ",
   chat_file_generic: "फ़ाइल",
-  chat_retry: "↻ फिर कोशिश करें",
   chat_perm_title: "अनुमतियाँ चाहिए",
   chat_perm_body: "बिना इंटरनेट दूसरे फ़ोन से बात करने के लिए Nexbeat को Bluetooth और \"आस-पास के डिवाइस\" की ज़रूरत है।",
   chat_perm_sub: "अगर आपने सेटिंग्स में पहले ही दे दी हैं, तो ऐप अपने-आप आगे बढ़ेगा।",

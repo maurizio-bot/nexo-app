@@ -638,4 +638,11 @@ export default {
   ci_restos_t: "创建新账号？",
   ci_tengo: "我已有账号",
   ci_volver: "返回",
+  pulp_aria: "正在发送；点按查看",
+  pulp_wait: "正在等待{name}靠近或联网；会自动重试",
+  pulp_wait_grp: "正在等待群成员靠近或联网；会自动重试",
+  pulp_now: "立即重试",
+  pulp_fail_file: "无法发送：文件已不在手机上",
+  pulp_fail_24h: "24 小时内未能发送",
+  pulp_dead_aria: "发送失败；点按查看",
 };

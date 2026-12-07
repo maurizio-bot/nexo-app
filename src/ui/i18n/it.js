@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 Ricezione audio",
   chat_receiving_file: "📄 Ricezione ",
   chat_file_generic: "file",
-  chat_retry: "↻ Riprova",
   chat_perm_title: "Autorizzazioni necessarie",
   chat_perm_body: "Nexbeat ha bisogno del Bluetooth e dei «Dispositivi nelle vicinanze» per parlare con altri telefoni senza internet.",
   chat_perm_sub: "Se le hai già concesse in Impostazioni, l'app proseguirà da sola.",

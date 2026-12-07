@@ -126,7 +126,6 @@ export default {
   chat_receiving_audio: "🎤 音声を受信中",
   chat_receiving_file: "📄 受信中：",
   chat_file_generic: "ファイル",
-  chat_retry: "↻ 再試行",
   chat_perm_title: "権限が必要です",
   chat_perm_body: "インターネットなしで他のスマホと通信するには、Bluetooth と「付近のデバイス」の権限が必要です。",
   chat_perm_sub: "設定ですでに許可している場合は、アプリが自動で続行します。",

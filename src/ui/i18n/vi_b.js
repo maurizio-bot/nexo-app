@@ -638,4 +638,11 @@ export default {
   ci_restos_t: "Tạo tài khoản mới?",
   ci_tengo: "Tôi đã có tài khoản",
   ci_volver: "Quay lại",
+  pulp_aria: "Đang gửi; chạm để xem",
+  pulp_wait: "Đang chờ {name} ở gần hoặc có internet; tự động thử lại",
+  pulp_wait_grp: "Đang chờ thành viên nhóm ở gần hoặc có internet; tự động thử lại",
+  pulp_now: "Thử ngay",
+  pulp_fail_file: "Không gửi được: tệp không còn trong điện thoại",
+  pulp_fail_24h: "Không gửi được trong 24 giờ",
+  pulp_dead_aria: "Không gửi được; chạm để xem",
 };
