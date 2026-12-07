@@ -35,7 +35,7 @@
  * códigos de ahora ('dk', válidos 15 min): un puente que no lo conoce lo reconoce al escanear.
  */
 import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, RQ_PER_LINK_MIN, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
-import { anonIdentified, anonAlreadyKnown, noteProbe, otherReadyLink } from './ble_relay_anon.js';
+import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
@@ -569,9 +569,7 @@ export class BleRelay {
     if (!deviceId || !tok) return;
     var now = Date.now(), m = _mac(deviceId);
     if (anonAlreadyKnown(this, m, deviceId, rssi)) return; // 3303: ya dijo quién es: sin volver a sondearlo
-    this.anon.set(m, { deviceId: deviceId, tok: tok, ts: now, rssi: typeof rssi === 'number' ? rssi : -100 });
-    var self = this;
-    this.anon.forEach(function(a, k) { if (now - a.ts > NEARBY_TTL_MS) self.anon.delete(k); });
+    anonPut(this, m, { deviceId: deviceId, tok: tok, ts: now, rssi: typeof rssi === 'number' ? rssi : -100 }, now); // EDC: con tope
     var w = this.wantTok.get(tok);
     if (w && now - w.ts < DISCOVER_WAIT_MS * 2) this.noteSeen(w.nx, deviceId, rssi);
   }

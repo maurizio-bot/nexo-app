@@ -5,7 +5,7 @@
  * Ahora: (1) al identificarse, la dirección → NEXO ID se recuerda 15 min y no se vuelve a sondear (cuenta como «visto» con su
  * NEXO ID); (2) si era un contacto ya enlazado por otra dirección, esa conexión de paso se cierra en el acto.
  */
-import { ANON_KNOWN_MS, PROBE_MARK_MS } from './ble_relay_conf.js';
+import { ANON_KNOWN_MS, PROBE_MARK_MS, NEARBY_TTL_MS, ANON_MAX, ANON_KEEP, ANON_SWEEP_MS } from './ble_relay_conf.js';
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
@@ -57,4 +57,17 @@ export function noteProbe(rel, m) {
 export function wasProbed(rel, m) {
   var t = rel.probeMacs && rel.probeMacs.get(m);
   return !!t && Date.now() - t < PROBE_MARK_MS;
+}
+
+// EDC (cambio 9 y límites, 07-12): apunta un anónimo visto (al final: el orden del mapa = el más reciente atrás). Los viejos (> NEARBY_TTL)
+// se quitan cada ANON_SWEEP_MS (antes: un recorrido entero con CADA aviso); por encima de ANON_MAX quedan los ANON_KEEP de mejor señal.
+export function anonPut(rel, m, rec, now) {
+  rel.anon.delete(m); rel.anon.set(m, rec);
+  if (now - (rel._anonSweepAt || 0) < ANON_SWEEP_MS && rel.anon.size <= ANON_MAX) return;
+  rel._anonSweepAt = now;
+  rel.anon.forEach(function(a, k) { if (now - a.ts > NEARBY_TTL_MS) rel.anon.delete(k); });
+  if (rel.anon.size <= ANON_MAX) return;
+  var l = []; rel.anon.forEach(function(a, k) { l.push([k, a.rssi]); });
+  l.sort(function(x, y) { return x[1] - y[1]; }); // los más débiles primero
+  for (var i = 0; i < l.length - ANON_KEEP; i++) rel.anon.delete(l[i][0]);
 }

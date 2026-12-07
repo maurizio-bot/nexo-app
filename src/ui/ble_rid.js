@@ -44,11 +44,17 @@ export async function ridToken(keyHex, epoch) {
 export class RidBook {
   constructor() { this.map = new Map(); this.epoch = -1; this.sig = ''; this._busy = null; }
   // contacts: [{ nexoId, publicKey }]
+  // EDC cambio 9 (07-12): la app lo llama con CADA aviso de un NEXO que no reconoce (_ridFound); en una multitud, cientos por segundo, y
+  // cada vez armaba la firma de TODA la libreta (filtrar + unir cada clave: ~60 KB con 600 contactos). Ahora, con la MISMA lista (el vault
+  // da una lista nueva al guardar un contacto) y la misma época, como mucho una firma cada SIG_MS. Prueba tests/sim/multitudjs.js U1.
   async refresh(contacts, force) {
-    var e = ridEpoch(), list = (contacts || []).filter(function(c) { return c && c.publicKey && (c.nexoId || c.deviceUUID); });
-    var sig = list.map(function(c) { return (c.nexoId || c.deviceUUID) + ':' + c.publicKey; }).join(',');
-    if (!force && e === this.epoch && sig === this.sig) return;
+    var e = ridEpoch(), now = Date.now();
     if (this._busy) return this._busy;
+    if (!force && e === this.epoch && contacts === this._list && now - (this._listAt || 0) < RidBook.SIG_MS) return;
+    var list = (contacts || []).filter(function(c) { return c && c.publicKey && (c.nexoId || c.deviceUUID); });
+    var sig = list.map(function(c) { return (c.nexoId || c.deviceUUID) + ':' + c.publicKey; }).join(',');
+    this._list = contacts; this._listAt = now;
+    if (!force && e === this.epoch && sig === this.sig) return;
     var self = this;
     this._busy = (async function() {
       var m = new Map();
@@ -62,6 +68,7 @@ export class RidBook {
     return this._busy;
   }
   lookup(token) { return this.map.get(token) || null; }
+  static get SIG_MS() { return 30000; }
   // Para Jump: los códigos de ahora de un contacto (el puente los busca al escanear)
   async tokensFor(pubB64) {
     var key = await ridKey(pubB64), e = ridEpoch();

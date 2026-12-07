@@ -145,6 +145,10 @@
     {
      "fallo": "3184 (estudio EDC 17-11): en una multitud «Agregar» se rehacía entero con cada aviso del escaneo, aunque estuviera cerrado: con 500 NEXO CPU 95 % y lag de 8 s. 3184: dibujo agrupado (≤ 2/s abierto, 1 cada 3 s cerrado), ≤ 30 filas: CPU 18 %, lag 0,14 s. agregarfreno.js (contraprueba 344586ad)",
      "prueba": "3184 (estudio EDC 17-11: en una multitud «Agregar»"
+    },
+    {
+     "fallo": "EDC (multitud): cada aviso de un Nexbeat desconocido rehacía la firma de toda la libreta y recorría todos los anónimos, que crecían sin tope",
+     "prueba": "EDC cambio 9 trabajo por aviso"
     }
    ],
    "debiles": [

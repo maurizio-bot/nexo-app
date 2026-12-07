@@ -47,3 +47,7 @@ export var LOW_BATTERY_PCT = 15;
 // rompiendo una ruta a mitad de la videollamada). Antes: cualquier modo-ahorro paraba el puente a cualquier nivel.
 export var LOW_BATTERY_PCT_SAVER = 30;
 export var DEFAULT_HOP_BPS = 4400;       // velocidad útil medida en los teléfonos del dueño (2695), por salto
+// MULTITUD / EDC (EDC_LIMITES «Límites propuestos» y cambio 9, 07-12): de los NEXO desconocidos (código rotativo que no es de un
+// contacto) se siguen como mucho ANON_MAX, los de mejor señal (al pasarlo se deja en ANON_KEEP); los viejos se limpian cada ANON_SWEEP_MS,
+// no con cada aviso. Los contactos van aparte y sin tope. PORQUÉ: en un evento pasan miles de direcciones y cada aviso recorría todas.
+export var ANON_MAX = 120, ANON_KEEP = 100, ANON_SWEEP_MS = 5000;
