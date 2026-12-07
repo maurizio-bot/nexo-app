@@ -295,7 +295,7 @@ export class NetLink {
       if (idle) self._probeRelays('callado más de 2 min', RELAY_IDLE_PROBE_MS);
       if (!self._readsChanged()) self._helloAll(false); // 29-11: si cambió dónde leo, a todos (ya saluda dentro)
       try { self._presTick(); } catch (e) {} // 06-12: mi aviso de presencia, uno cada 100 s a la vista
-      try { self.calCheck(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h)
+      try { self.calCheck(now); self.calReparto(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h); SEG-3: último recurso
     }
     self._torTick();
   }
@@ -677,7 +677,7 @@ export class NetLink {
     if (calId) {
       var per = this.calPermiso(nx, calId, Date.now());
       if (!per.ok) { this._calFreno(nx, calId, per); return true; }
-      if (per.causa === 'REPARTO') { opts = Object.assign({}, opts, { solo: true }); var sinRepAll = true; } // net_cal.js: este sobre, a todos los suyos
+      var sinRepAll = !!(opts && opts.calCausa === 'REPARTO'); // net_cal.calReparto (último recurso): este sobre, a todos los suyos
       // 06-12 (condición 7): la copia de un mensaje de grupo para un miembro que el sobre del grupo ya dejó en un relé que él lee: no sube
       // otro sobre; queda GUARDADA en el calendario (si su app no confirma, el calendario la manda como siempre)
       var gEv = this._grpCov ? await this._grpCovered(nx, calId) : '';
@@ -694,10 +694,7 @@ export class NetLink {
       console.log('[NET] reintento a ' + nx + ': republico el mismo evento (' + String(rep.ev.id || '').slice(0, 8) + ', vez ' + (rep.veces + 1) + ')');
       calPre();
       this._marcar(rep.ev, (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : 'reintento ' + this._claseDe(content)), prio);
-      // 07-12 (CI datosmoviles F6): el reintento (no llegó su ✓✓) va a TODOS los relés donde lee, sin el par del reparto (SEG-3). Con
-      // datos en segundo plano su teléfono escucha solo 2 relés y su último anuncio aún dice 4: si el par de la etiqueta eran los otros
-      // dos, el primer envío y cada reintento se quedaban ahí y el mensaje esperaba a que abriera la app. Lo primero sale repartido.
-      (this._sinRep || (this._sinRep = new WeakSet())).add(rep.ev);
+      if (sinRepAll) (this._sinRep || (this._sinRep = new WeakSet())).add(rep.ev); // un reintento normal sigue repartido (SEG-3)
       var pubR = this._publishOwn(rep.ev, rep.ttl === TTL_MSG ? null : this._ownOnlyFor(nx), nx);
       calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;

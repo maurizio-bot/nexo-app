@@ -272,6 +272,10 @@ class NetOutbox {
         x.nextAt = t + retryMs(x.tries, x.okAt > 0)
     }
 
+    /** SEG-3 (07-12, = net_cal.calListaNueva): el contacto anunció OTRA lista de dónde lee: lo ya aceptado por un relé y aún sin ✓✓ sale
+     *  ya otra vez (irá a su lista nueva); lo que espera su primer envío no cambia. Devuelve cuántos. */
+    @Synchronized fun leeNueva(nx: String, t: Long): Int { var n = 0; items.values.forEach { if (it.nx == nx && it.okAt > 0 && it.chunksLeft() == 0 && it.nextAt > t) { it.nextAt = t; n++ } }; return n }
+
     /** Un relé aceptó el evento evId. Devuelve el elemento si es la PRIMERA vez que un relé lo acepta (para el toque y el registro). */
     @Synchronized fun accepted(evId: String, t: Long): Item? {
         if (evId.isEmpty()) return null

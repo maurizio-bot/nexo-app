@@ -349,10 +349,10 @@ class NetBg(
     // Fase 1b (29-11, contrato G.2 / A.7 «una sola lista»): con datos móviles este nativo escucha solo 2 relés (listenPlan) pero anunciaba
     // TODOS los de la lista; la app anuncia solo donde escucha. Dos listas distintas = el otro publicaba donde nadie leía. Ahora anuncia
     // lo que de verdad escucha (como la app).
-    fun myReads(): List<String> = myReadsOf(cell, allRelays(), listening)
+    fun myReads(): List<String> = leeVigia.reads(myReadsOf(cell, allRelays(), listening), synchronized(lock) { relays.values.filter { it.ws?.open == true }.map { it.url }.toSet() }, System.currentTimeMillis()) // SEG-3: sin los caídos > 30 s
     /** Todos los relés de mi lista, se escuchen ahora o no (el puente acepta abrir sesión con cualquiera de ellos). */
     fun allRelays(): List<String> = synchronized(lock) { relays.keys.toList().take(RelayPolicy.LECTURAS_MAX) }
-    @Volatile private var listening: List<String> = emptyList()
+    @Volatile private var listening: List<String> = emptyList(); private val leeVigia = RelayPolicy.LeeVigia()
     // Fase 1: dónde lee un contacto (null = no lo sé), solo con relés que conozco
     private fun readsOf(nx: String): List<String>? {
         val p = synchronized(peerReads) { peerReads[nx] } ?: return null
@@ -628,7 +628,7 @@ class NetBg(
                 if (changed || (!c && r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
-            listening = plan.listen.map { list[it].url }
+            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
@@ -800,7 +800,7 @@ class NetBg(
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
             o.optJSONArray("lr")?.let { a -> val t = o.optLong("t"); val l = (0 until minOf(a.length(), RelayPolicy.LECTURAS_MAX)).map { a.optString(it) }.filter { it.isNotEmpty() && it.length < 200 }
-                if (t > 0) synchronized(peerReads) { val prev = peerReads[c.nx]; if (prev == null || prev.second < t) peerReads[c.nx] = Pair(l, t) } }
+                if (t > 0) synchronized(peerReads) { val prev = peerReads[c.nx]; if (prev == null || prev.second < t) { peerReads[c.nx] = Pair(l, t); if (prev != null && prev.first != l && outbox.leeNueva(c.nx, System.currentTimeMillis()) > 0) log("Internet en segundo plano: ${c.nx} lee en otros relés: lo suyo sin ✓✓ sale otra vez allí") } } }
             // 3234: el saludo de «abrir el chat» lo contesta ya este nativo (la app dormida tardaba 5–33 s en despertar para contestar)
             val now = System.currentTimeMillis()
             if (helloReplyDue(now, o.optLong("t"), synchronized(helloAt) { helloAt[c.nx] ?: 0L }, o.optInt("r") == 1)) {
@@ -901,10 +901,10 @@ class NetBg(
 
     // 3234: contesta el saludo con otro saludo (h:1) marcado como respuesta (r:1: nadie lo vuelve a contestar). Es lo mismo que haría la
     // app abierta (net_link._hello), sin token ni datos de relé propio (esos los manda la app al despertar). TTL_HELLO = 600 s.
-    private fun publishHelloReply(c: Contact) {
+    private fun publishHelloReply(c: Contact, aviso: Boolean = false) { // SEG-3: aviso = no contesta nada: digo que cambió dónde leo
         try {
             val body = JSONObject().put("t", System.currentTimeMillis()).put("w", 0).put("h", 1).put("r", 1).put("lr", JSONArray(myReads())) // fase 1: dónde leo
-            if (publishSealed(c, body, 600L, baja = true)) log("Internet en segundo plano: saludo de ${c.nx} contestado (su app no hace falta despierta)")
+            if (publishSealed(c, body, 600L, baja = true) && !aviso) log("Internet en segundo plano: saludo de ${c.nx} contestado (su app no hace falta despierta)")
         } catch (e: Exception) { log("Internet en segundo plano: no se pudo contestar el saludo ($e)") }
     }
 

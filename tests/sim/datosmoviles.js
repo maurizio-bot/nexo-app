@@ -254,6 +254,8 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
   const deA = (e) => !(e.tags || []).some((t) => t[0] === 'p' && net(A).inTags && net(A).inTags.has(t[1])); // no es un ✓✓ de B para A
   const conSonda = RELAYS.filter((u, i) => rel[i].events.slice(nSonda[i]).some(deA));
   r.F6_sonda = conSonda.map(RN).join(',');
+  const tagAB = new Set(); RELAYS.forEach((u, i) => rel[i].events.slice(nSonda[i]).filter(deA).forEach((e) => (e.tags || []).forEach((t) => { if (t[0] === 'p') tagAB.add(t[1]); })));
+  const deAaB = (e) => (e.tags || []).some((t) => t[0] === 'p' && tagAB.has(t[1])); // lo de A para B (su etiqueta de hoy)
   const parAB = conSonda.length === 2 ? conSonda : null; // repartido: el texto de A a B quedó solo en su par
   const solt = parAB && parAB.every((x) => RELAYS.indexOf(x) >= 0) ? parAB : [RELAYS[2], RELAYS[3]];
   r.F6_par_soltado = solt.map(RN).join(',') + (parAB ? ' (el par de la etiqueta A→B)' : ' (sin reparto)');
@@ -269,7 +271,14 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
   const e0 = enRele();
   await waitFor(() => enRele() > e0, 8000); await sleep(1500);
   A.win.Date.now = realNow; net(A)._publish = pubOrig;
-  r.F6_nuevo_llega_s = await sendWait(A, B, idB, idA, 'nuevo, por todos');
+  // 07-12 (revisión «APK release delay»): «nuevo» sale repartido (el par, caído en B); B deja de anunciar los dos caídos (> 30 s,
+  // myReads) y A sube lo guardado donde B lee (LISTA_NUEVA). Mientras, no sale a todos (privacidad, SEG-3): solo tras el anuncio.
+  const nNuevo = rel.map((x) => x.events.length);
+  let fuera = null; const foto = setTimeout(() => { fuera = RELAYS.filter((u, i) => solt.indexOf(u) < 0 && rel[i].events.slice(nNuevo[i]).some(deAaB)); }, 15000);
+  r.F6_nuevo_llega_s = await sendWait(A, B, idB, idA, 'nuevo, por todos', 120000);
+  clearTimeout(foto);
+  r.F6_B_anuncia_sin_el_par = !solt.some((u) => net(B).myReads().indexOf(u) >= 0);
+  r.F6_a_otros_relés_en_los_primeros_15_s = fuera ? (fuera.map(RN).join(',') || 'ninguno') : 'llegó antes';
   // A se queda sin internet: no reenvía (si no, su reintento por todos los relés lo traería igual)
   shutdown(A); net(A)._publish = function () { return Promise.reject(Object.assign(new Error('Sin relés'), { code: 'NET_DOWN' })); };
   r.F6_en_segundo_plano_llega = !!(await got(B, idA, t6)());
@@ -301,7 +310,7 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
     F5: r.F5_al_wifi_llega_s !== null && r.F5_al_wifi_llega_s <= 15,
     // 07-12: desde la 3355 se escuchan TODOS los relés con datos, así que el texto puede llegar ya en segundo plano (mejor: llega antes);
     // si no llegó, al volver tiene que llegar pidiendo desde que se soltaron (lo de siempre)
-    F6: r.F6_nuevo_llega_s !== null && (r.F6_en_segundo_plano_llega || (r.F6_al_volver_llega_s !== null && r.F6_al_volver_llega_s <= 15 && r.F6_dos_pedidos_desde_que_se_soltaron)),
+    F6: r.F6_nuevo_llega_s !== null && r.F6_B_anuncia_sin_el_par && (!parAB || r.F6_a_otros_relés_en_los_primeros_15_s === 'ninguno') && (r.F6_en_segundo_plano_llega || (r.F6_al_volver_llega_s !== null && r.F6_al_volver_llega_s <= 15 && r.F6_dos_pedidos_desde_que_se_soltaron)),
   };
   const ok = r.en_linea_por_internet_s !== null && r.F1_asentado_s !== null && Object.values(r.ahorro).every(Boolean) && Object.values(r.llegan).every(Boolean) && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';

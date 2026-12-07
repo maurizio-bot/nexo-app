@@ -28,6 +28,7 @@ var LIMIT_CALM_MS = 300000, BULK_EV_CHARS = 4000, BULK_GAP_MS = 1200; // tras un
 // CI 3164: con 90/min un archivo de 12 MB por internet (~300 trozos) tardaba minutos y se iba por Bluetooth: sin límites recientes el cupo
 // solo frena una ráfaga desbocada (600/min = 10 por segundo); tras un límite, 30/min (lo que de verdad cuida a los relés).
 var QUOTA_PER_MIN = 600, QUOTA_CALM_PER_MIN = 30, QUOTA_WIN_MS = 60000;
+var LEE_CAIDO_MS = 30000; // myReads: un relé caído más que esto no se anuncia (si hay otros abiertos)
 export { tipoLimite as relayLimitKind, pausaMs as relayCoolMs };
 var SLOT_WAIT_MAX_MS = 20000, PUB_STATS_MS = 3600000; // 02-12: espera máx. a que un relé lleno tenga sitio; ventana de la cuenta del diagnóstico
 export const netPublish = {
@@ -145,9 +146,20 @@ export const netPublish = {
   relayLimitedRecently(ms) { return !!this._limitAt && Date.now() - this._limitAt < (ms || LIMIT_CALM_MS); },
   // ---------- Fase 1 (28-11, contrato B.5): «dónde leo» ----------
   // Los relés donde escucho de verdad (la app y, desde la fase 1, también la parte nativa: la misma lista). Va en mi saludo cifrado.
+  // 07-12 (revisión «APK release delay», SEG-3): sin un relé que lleva > LEE_CAIDO_MS caído (con otros abiertos). Antes seguía en el
+  // anuncio: si eran los dos del par de una etiqueta, quien me escribe publicaba solo ahí y no me llegaba. Ahora el anuncio nuevo (el
+  // latido lo manda: _readsChanged) le hace publicar donde leo de verdad y subir allí lo que dejó en el par (LISTA_NUEVA). Sin ninguno
+  // abierto (sin internet) la lista no cambia. El freno: 30 s caído y el mismo conjunto dos latidos seguidos.
   myReads() {
-    var self = this, out = [];
-    this.relays.forEach(function(r, u) { if (!r.gw && !r.fetchOnly && (typeof self._subWanted !== 'function' || self._subWanted(r))) out.push(u); });
+    var self = this, out = [], now = Date.now(), dn = this._leeDown || (this._leeDown = new Map()), alguno = false;
+    this.relays.forEach(function(r) { if (r.open) alguno = true; });
+    if (!alguno) dn.clear();
+    this.relays.forEach(function(r, u) {
+      if (r.gw || r.fetchOnly || !(typeof self._subWanted !== 'function' || self._subWanted(r))) return;
+      if (r.open) dn.delete(u); else if (!dn.has(u)) dn.set(u, now);
+      if (alguno && !r.open && now - dn.get(u) > LEE_CAIDO_MS) return;
+      out.push(u);
+    });
     return out.slice(0, 12);
   },
   // 29-11 (contrato G.2): la versión de mi anuncio; sube cuando cambia el conjunto de relés donde leo (se guarda: sobrevive al reinicio)
@@ -592,10 +604,9 @@ export const netPublish = {
     return new Promise(function(resolve, reject) {
       var open = [], cooling = [], reserva = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev);
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
-      if (lee && self._repTo(nx) && !(self._sinRep && self._sinRep.has(ev))) {
-        var pt = soloP(ev), lee0 = lee; if (pt) lee = destinosReparto(pt, self._repU(), lee); // SEG-3: el par de relés de la etiqueta (un reintento: todos los suyos, net_link.js)
-        if (lee && lee0 && lee.length < lee0.length && ev.id) { var re = self._repEvs || (self._repEvs = new Set()); re.add(ev.id); if (re.size > 500) re.delete(re.values().next().value); } // net_cal.js calPermiso (REPARTO)
-      }
+      var lee0 = lee;
+      if (lee && self._repTo(nx) && !(self._sinRep && self._sinRep.has(ev))) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); } // SEG-3: el par de relés de la etiqueta (el último recurso, net_cal.calReparto: todos los suyos)
+      if (lee0 && ev.id) { var re = self._repEvs || (self._repEvs = new Set()); re.delete(ev.id); if (lee && lee.length < lee0.length) { re.add(ev.id); if (re.size > 500) re.delete(re.values().next().value); } } // ¿quedó solo en el par? (net_cal.calGuardado)
       if (lee) {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).
