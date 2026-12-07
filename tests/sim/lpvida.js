@@ -304,9 +304,9 @@ function fin(r, ok) {
     r.b_listo_de_nuevo_s = await waitFor(() => listo(A, idB) && listo(B, idA) && w.P.ev.con > con0, 40000, 100);
     r.b_texto_llega_s = await waitFor(() => hasMsg(w.Q, w.idP, 'por el enlace a medias'), 60000);
     r.escrituras_al_vacio = w.n.stats.staleWrites || 0;
-    // S8V: por la prueba de vida (≤ 30 s); S8R: A suelta el viejo por la llamada repetida de B (≤ 3 s; medido ~0,6 s); S8: cualquiera
+    // S8V: por la prueba de vida (≤ 30 s); S8R: A suelta el viejo por la llamada repetida de B (≤ 5 s; medido 1,6–2,3 s aquí, margen para el CI cargado); S8: cualquiera
     const aOk = CASO === 'S8V' ? /prueba de vida/.test(r.a_quien_corta) && r.a_corte_s <= 30
-      : CASO === 'S8R' ? /suelta el viejo/.test(r.a_quien_corta) && r.a_corte_s <= 3
+      : CASO === 'S8R' ? /suelta el viejo/.test(r.a_quien_corta) && r.a_corte_s <= 5
         : /prueba de vida|suelta el viejo/.test(r.a_quien_corta) && r.a_corte_s <= 30;
     return fin(r, r.a_corte_s !== null && aOk && r.a_listo_de_nuevo_s !== null && r.a_listo_de_nuevo_s <= 10 && r.a_texto_llega_s !== null &&
       r.b_corte_s !== null && r.b_corte_s <= 10 && r.b_listo_de_nuevo_s !== null && r.b_listo_de_nuevo_s <= 10 && r.b_texto_llega_s !== null);
