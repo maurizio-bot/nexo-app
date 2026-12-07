@@ -1,6 +1,7 @@
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
 import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
+import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
 // Métodos de BleAckSystem: RECEPCIÓN: trozos que llegan, armado, NACK y ack de bloque, sincronía de sesión.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 // E1b del cambio de caminos (CAMBIO_CAMINOS_PLAN §1): parte de los trozos que faltaron al recibir por Bluetooth (huecos del NACK / mayor
@@ -619,10 +620,12 @@ export const ackIncoming = {
         resp.n = n;
         // S1 (ble_sync.js): con la clave de pareja va también el resumen del chat (total + huella) y lo más viejo que guardo si estoy
         // cerca del tope; entran en la firma. El que pidió compara y, si difiere, sigue con «sd» firmados atados a este número.
-        var sumP = (c.proto === 2 && 'o' in msg) ? self._syncSummary(peerNexoId, 0, msg.o).catch(function() { return null; }) : Promise.resolve(null);
+        // S2/S3 (07-12): si el que pide sabe comparar archivos y grupos (x:2) y yo también, el resumen los cuenta y x va en la firma
+        var sx = Number(msg.x) >= SYNC_X ? SYNC_X : 0;
+        var sumP = (c.proto === 2 && 'o' in msg) ? self._syncSummary(peerNexoId, 0, msg.o, sx).catch(function() { return null; }) : Promise.resolve(null);
         sumP.then(function(S) {
           var extra = '';
-          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; self._syncAnswered(deviceId, peerNexoId, n, S.floor); }
+          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; if (sx) { resp.x = sx; extra += '|x' + sx; } self._syncAnswered(deviceId, peerNexoId, n, S.floor, sx); }
           e2eAckTag(c.publicKey, 'sr|' + n + '|' + myLastSeq + '|' + _normId(me) + '|' + _normId(peerNexoId) + extra).then(function(a) { if (a) resp.a = a; send(); }, send);
         });
       }).catch(function(){});
@@ -706,7 +709,7 @@ export const ackIncoming = {
     if (!msg.a) { msg._why = 'sin firma'; return Promise.resolve(false); }
     this._ssNonces.set(nx, list.filter(function(w) { return w !== want && now - w.at <= 120000; })); // una sola vez
     var self = this;
-    var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z : ''; // S1: el resumen entra en la firma
+    var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z + (msg.x ? '|x' + msg.x : '') : ''; // S1: el resumen entra en la firma (S2/S3: y la versión)
     return this._whenMyNx().then(function(me) {
       return e2eAckTag(c.publicKey, 'sr|' + want.n + '|' + l + '|' + nx + '|' + _normId(me) + extra);
     }).then(function(exp) { var ok = !!exp && _ctEq(String(msg.a), exp); if (ok) { msg._n = want.n; self._ssUsedNote(nx, want.n); } else msg._why = 'firma que no cuadra'; return ok; }, function() { msg._why = 'firma que no cuadra'; return false; }); // i18n-ok: motivo para el registro
@@ -733,7 +736,7 @@ export const ackIncoming = {
         self._ssNonces.set(snx, pend);
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
         var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n };
-        if (S1) ssObj.o = S1.own; // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo)
+        if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
         var payload = JSON.stringify(ssObj);
         if (self.ble && self.ble._sendMessageNative) {
           self.ble._sendMessageNative(deviceId, payload, null).catch(function(){});

@@ -15,7 +15,7 @@ historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o �
 |---|---|---|---|
 | 1 | Seguridad | **54 %** | Cifrado sólido y auditado; Fénix desde 4 guardianes y con trozos dañados (03-12); falta Fénix Entorno y la auditoría final. Detalle en el privado. |
 | 2 | Conexión y robustez | **61 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y entrega con la app cerrada en prueba; falta la coordinación entre dos (P1–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Medición de internet: `CALIDAD_CAMINOS.md` §6. |
-| 3 | Mensajes y chat | **74 %** | Todo lo básico hecho, editor de fotos, lista de quién ve mis estados, voz en Opus y adjuntos por su contenido real; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada, la sincronía S2/S3, las notas de vídeo y el punto de encuentro. |
+| 3 | Mensajes y chat | **74 %** | Todo lo básico hecho, editor de fotos, lista de quién ve mis estados, voz en Opus y adjuntos por su contenido real; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada, las notas de vídeo y el punto de encuentro. |
 | 4 | Llamadas | **62 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; falta el eco, el gasto de datos por relés, sin DTX y la llamada que cambia de camino (E4). |
 | 5 | Interfaz | **80 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); bienvenida ≤ 40 s hecha (05-12, §1.9 l; falta probarla en teléfonos). |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
@@ -146,6 +146,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Abrir el chat tocando el aviso manda el «leído» de lo que ya estaba (3158, prueba en ci.js; visto 03-12). ×1
 - Editor de fotos antes de mandar: dibujar, texto, girar, recortar, deshacer (`photo_edit.js`, prueba `fotoeditar.js`; 03-12, APK 04-12). ×1
 - Lista de quién ve mis estados («todos excepto» / «solo», `estados.js` statusAllowed/setStatusPrivacy, 3358). ×1
+- Sincronía igual para todo: S2 archivos 1 a 1 y S3 chats de grupo con el mismo comparador que los textos (07-12, `ble_sync.js`/`group_sync.js`, prueba `sincro2.js`; sin APK). ×2
 - Adjuntos que se abren por su contenido real: una APK falsa no se instala, un HTML o ejecutable disfrazado no se abre como lo que dice ser (`OpenType.forContent`; APK 3219). ×1
 
 **En prueba del dueño (rama, APK 3072)**
@@ -164,7 +165,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Texto del mensaje en el aviso con la app cerrada (llave en el Keystore; aprobado; PENDIENTES 15-11 noche «anti-suplantación»). ×2
 - Punto de encuentro sin señal («¿dónde están?»), para EDC (plan, etapa 4). ×2
 - Adjuntos de grupo por Bluetooth de más de ~1 MB (robustez.json «grupos»). ×1
-- Sincronía igual para todo: S2 archivos y S3 grupos con el mismo comparador que los textos (ESTADO 02-12). ×2
+- Sincronía: adjuntos de grupo de más de 200 KB y «lo mío que perdí yo» en 1 a 1 (S2/S3 hechos 07-12, sin APK). ×1
 - Notas de vídeo (función nueva; mediana). ×2
 
 **Espera decisión del dueño**

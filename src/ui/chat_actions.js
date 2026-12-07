@@ -33,10 +33,11 @@ import { canPin, chatPinUse, isPinned, pinOnAction, togglePin, unpinId } from '.
 import { disappearOnAction } from './chat_disappear.js'; // 3360: mensajes temporales
 import { pollOnAction } from './poll.js'; // 3361: encuestas
 import { onHistoryQuery, onHistoryReply } from './group_history.js'; // historial para los nuevos del grupo (24-11)
+import { onGroupSyncItems, groupSyncUse } from './group_sync.js'; // S3: sincronía de los chats de grupo (07-12)
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _renderMessage, _sendAttachment, _sendTextTo;
-export function chatActionsUse(d) { _renderMessage = d._renderMessage; _sendAttachment = d._sendAttachment; _sendTextTo = d._sendTextTo; chatPinUse(d); } // [/pegamento]
+export function chatActionsUse(d) { _renderMessage = d._renderMessage; _sendAttachment = d._sendAttachment; _sendTextTo = d._sendTextTo; chatPinUse(d); groupSyncUse(d._sendTextTo); } // [/pegamento]
 
 
 export var _renderedMessageIds = new Set();
@@ -876,6 +877,7 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'cc') { ccOnAction(senderId, act); return; } // 02-12: modo concierto (concierto.js)
   if (act && act.act === 'ghq') { onHistoryQuery(senderId, act); return; } // 24-11: un nuevo del grupo me pide los mensajes anteriores
   if (act && act.act === 'ghr') { onHistoryReply(senderId, act); return; } // 24-11: llegan los mensajes anteriores del grupo
+  if (act && act.act === 'gsy') { onGroupSyncItems(senderId, act); return; } // S3 (07-12): llegan mensajes de un grupo que me faltaban
   if (act && act.act === 'game') { // ronda 2830+: juegos por turnos; se enruta por act.g
     if (act.g === 'c4') connect4OnAction(senderId, act);   // Conecta 4 (connect4.js)
     else if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)
