@@ -19,7 +19,7 @@
 //   VUELTA y DEDUP: lo que antes cubrían zombivuelta.js, pingcongelado.js y pingdedup.js (ver cada bloque).
 // CONTRAPRUEBA (todas): con la build anterior y el nativo de antes del paso 2 → FALLO
 //   tests/sim/build.sh 75b78928 && NEXO_SIM_KPASO1=1 node lpvida.js builds/75b78928 S3
-// Uso: node lpvida.js <dir_build> <S2|S3|S11|S20|S23|S8|S14|VUELTA|DEDUP> [--sin-reloj]
+// Uso: node lpvida.js <dir_build> <S2|S3|S11|S20|S23|S8|S8V|S8R|S14|VUELTA|DEDUP> [--sin-reloj]   (S8V/S8R: S8 con A = NEXO ID menor / mayor)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -111,12 +111,16 @@ function fin(r, ok) {
   const oA = Object.assign({}, base, SIN_RELOJ ? { sinRelojQueSalta: true } : {});
   // S11: nadie puede conectar CON B (se le ve pero no abre): el único enlace es el que abre B hacia A → A es solo servidor
   const oB = Object.assign({}, base, CASO === 'S11' ? { connectFails: true } : {});
-  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', oA), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', oB);
+  let nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', oA), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', oB);
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
-  const A = await boot('A', nA); const B = await boot('B', nB);
-  const idA = A.bi.localNexoId.toLowerCase(), idB = B.bi.localNexoId.toLowerCase();
+  let A = await boot('A', nA); let B = await boot('B', nB);
+  let idA = A.bi.localNexoId.toLowerCase(), idB = B.bi.localNexoId.toLowerCase();
+  // 07-12 (dueño, vía «APK release delay»): el NEXO ID sale de la clave (al azar) y en S8 decide qué desempate se prueba. S8V fija
+  // «A = NEXO ID menor» (lo encuentra la prueba de vida) y S8R «A = mayor» (A suelta el viejo a medias por la llamada repetida de B):
+  // se cambian los papeles antes de emparejar, y el CI corre SIEMPRE los dos, cada uno con su umbral (un fallo ya no parece «inestable»)
+  if ((CASO === 'S8V' && idA > idB) || (CASO === 'S8R' && idA < idB)) { [A, B] = [B, A]; [nA, nB] = [nB, nA]; [idA, idB] = [idB, idA]; }
   // emparejar (en S11 agrega B, para que el enlace lo abra él)
-  const quien = CASO === 'S11' ? B : A, otro = CASO === 'S11' ? 'A' : 'B';
+  const quien = CASO === 'S11' ? B : A, otro = CASO === 'S11' ? A.name : B.name;
   quien.bi.togglePanel(); const paired = await addFound(quien, otro); if (quien.win.document.getElementById('ble-panel').classList.contains('active')) quien.bi.togglePanel();
   if (!paired) return fin(Object.assign(r, { error: 'no empareja' }), false);
   await openChatWith(quien, otro); sendText(quien, 'hola'); await sleep(2000);
@@ -249,7 +253,7 @@ function fin(r, ok) {
   }
 
   // ───────────────────────────── S8 ─────────────────────────────
-  if (CASO === 'S8') {
+  if (CASO === 'S8' || CASO === 'S8V' || CASO === 'S8R') {
     // El servidor de B se rehace con el enlace de A abierto: B ya no lo tiene (ni suscripción); A lo ve «conectado» y escribe al vacío
     const macB = norm(nB.address);
     const aMedias = () => {
@@ -276,13 +280,13 @@ function fin(r, ok) {
     r.a_quien_corta = vida().length ? (vida()[0].why === 'repetido' ? 'A, suelta el viejo a medias: se queda la llamada nueva de B (repetido)' : 'A, por su prueba de vida (' + vida()[0].why + ')') : '?';
     let tC = Date.now();
     r.a_listo_de_nuevo_s = await waitFor(() => listo(A, idB) && listo(B, idA) && A.ev.con > con0, 40000, 100);
-    await openChatWith(A, 'B'); sendText(A, 'tras el enlace a medias');
+    await openChatWith(A, B.name); sendText(A, 'tras el enlace a medias');
     r.a_texto_llega_s = await waitFor(() => hasMsg(B, idA, 'tras el enlace a medias'), 40000);
     await sleep(3000);
     // (b) el SERVIDOR con la regla (HalfOpenPolicy: corta a los 6 s de la primera escritura sin suscripción) y el CLIENTE escribiendo:
     // no se pierde nada. 03-12 (CI 3211 y 3215: ✗ dos veces «b_omitido»): tras (a) el enlace lo rehace quien llame primero (reconector
     // único: a veces B). Antes ese tramo se saltaba y el CI pedía sus números igual; ahora se prueba con quien sea el cliente.
-    const w = nA.clients.get(macB) ? { P: A, n: nA, Q: B, nq: nB, idQ: idB, idP: idA, nameQ: 'B', nameP: 'A' } : { P: B, n: nB, Q: A, nq: nA, idQ: idA, idP: idB, nameQ: 'A', nameP: 'B' };
+    const w = nA.clients.get(macB) ? { P: A, n: nA, Q: B, nq: nB, idQ: idB, idP: idA, nameQ: B.name, nameP: A.name } : { P: B, n: nB, Q: A, nq: nA, idQ: idA, idP: idB, nameQ: A.name, nameP: B.name };
     const aMediasDe = () => {
       const cl = w.n.clients.get(norm(w.nq.address)); if (!cl) return false;
       cl.stale = true; w.nq.serverConnected.delete(norm(w.n.initAddress)); w.nq.serverNotif.delete(norm(w.n.initAddress)); w.nq.srvMtu.delete(norm(w.n.initAddress));
@@ -300,7 +304,11 @@ function fin(r, ok) {
     r.b_listo_de_nuevo_s = await waitFor(() => listo(A, idB) && listo(B, idA) && w.P.ev.con > con0, 40000, 100);
     r.b_texto_llega_s = await waitFor(() => hasMsg(w.Q, w.idP, 'por el enlace a medias'), 60000);
     r.escrituras_al_vacio = w.n.stats.staleWrites || 0;
-    return fin(r, r.a_corte_s !== null && r.a_corte_s <= 30 && /prueba de vida|suelta el viejo/.test(r.a_quien_corta) && r.a_listo_de_nuevo_s !== null && r.a_listo_de_nuevo_s <= 10 && r.a_texto_llega_s !== null &&
+    // S8V: por la prueba de vida (≤ 30 s); S8R: A suelta el viejo por la llamada repetida de B (≤ 5 s; medido 1,6–2,3 s aquí, margen para el CI cargado); S8: cualquiera
+    const aOk = CASO === 'S8V' ? /prueba de vida/.test(r.a_quien_corta) && r.a_corte_s <= 30
+      : CASO === 'S8R' ? /suelta el viejo/.test(r.a_quien_corta) && r.a_corte_s <= 5
+        : /prueba de vida|suelta el viejo/.test(r.a_quien_corta) && r.a_corte_s <= 30;
+    return fin(r, r.a_corte_s !== null && aOk && r.a_listo_de_nuevo_s !== null && r.a_listo_de_nuevo_s <= 10 && r.a_texto_llega_s !== null &&
       r.b_corte_s !== null && r.b_corte_s <= 10 && r.b_listo_de_nuevo_s !== null && r.b_listo_de_nuevo_s <= 10 && r.b_texto_llega_s !== null);
   }
 

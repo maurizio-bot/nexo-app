@@ -24,6 +24,39 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **07-12 ~15:25 México — APK DEL REPARTO + JUMP: LISTA EN LA RAMA `ccr-aa010a79-2lsrva` (en GitHub), AÚN NO EN NEXOCHAT.** Parada
+  por el dueño para sesión nueva. 3 commits encima de a306796: **0ce2ff7 + 5bf9b35** (Jump: lo que iba por un puente se reenvía directo
+  cuando el puente confirma o falla, sin sondeo; `jumpdirecto.js`, btcerca K4) y **3443c6b** (SEG-3, los 4 huecos de «APK release
+  delay»: quien lee deja de anunciar relés caídos > 30 s y lo re-anuncia a todos con freno; quien escribe republica en la lista nueva;
+  el «a todos a los 8 s» quitado, REPARTO solo como último recurso —1 vez, ≥ 3 min guardado, contacto oyéndose— y guardado en el
+  calendario `a[7]`; gemelo Kotlin `RelayPolicy.LeeVigia` + `NetOutbox.leeNueva`. Pruebas: `repartoultimo.js` (nueva), `datosmoviles`
+  F6, `RepartoLeeTest.kt`; rojas en a306796, verdes ahora; Kotlin 20/20 con `gradle --max-workers=1`: Maven da 429 con varios hilos).
+  **Revisión previa `prepush.js --base a306796` PARADA en 254 ✓ / 3 ✗:** `gruposobre.js` (ya falló antes solo por carga; sola 3/3),
+  archivos grandes por Wi-Fi 24 MB (corte y reintento), `reconecta.js` S6. **SIGUIENTE:** (1) correr esas 3 solas y con `taskset -c 0`,
+  en la rama y en la base (a306796): si fallan igual en la base, no son de este cambio; si no, arreglarlas. (2) `git merge origin/NEXOCHAT`
+  (trae ff3c8a0, b66ce0a/7e1cfae, da3976e, 2828eb5: solo tests y docs [skip ci]; posible choque en `tests/sim/ci.js`) y subir a
+  NEXOCHAT. (3) Vigilar ese CI con un aviso programado (sin sondear); si sale rojo, arreglarlo. (4) Al salir la APK: avisar al dueño y
+  pasarle el zip del artefacto (lo pidió). NOVEDADES sin cambios (bloque ya a 463 de 500).
+  **Después (orden del dueño vía «APK release delay», UNA sola sesión, sin ayudantes):** (a) los 4 apuntados de `docs/CAMINOS.md` §6
+  (`lan.canReach` con todo MALO; `chat_stream._sendFailed` y el orden de archivos; archivo grande que espera el Wi-Fi cada 15 s en vez
+  de al quedar listo; `_markBleDead` que no pasa a otro enlace BT listo); (b) F1–F4 de la auditoría de caminos; (c) gemelo Kotlin M11b;
+  (d) Aware para textos/llamadas; (e) seguridad pendiente (NetBg con todas las etiquetas, búferes por msgId, `seen` de `rq`); EDC
+  cambio 6 al final (necesita campo). Antes de subir: prepush solo `--base` de lo cambiado y reproducir con carga (`taskset`).
+  Hecho aquí también: correos de 2 probadores en el privado (b1c4b3d). Fénix lo lleva otra sesión (solo `src/fenix/*`).
+- **07-12 ~15:10 México — FÉNIX: orden del dueño «terminar Fénix» (sesión «NEXO strategy review 2027», sin código).** Lo que
+  falta según los documentos: **Fénix Entorno fase 2** (`nexo-private/seguridad/FENIX_ENTORNO.md` §8–§10; hoy OCULTO, `feEnabled()`
+  apagado): (1) llave del veto en el Keystore con autenticación obligatoria (Kotlin; cierra el límite 2 de §9–§10); (2) pregunta
+  activa al teléfono viejo al pedir la recuperación (sí/no con desbloqueo, por Bluetooth e internet); (3) un «reclamo» al teléfono
+  viejo exige ≥ 1 atestación válida de un guardián propio; (4) frenar envíos sensibles en conflicto llave vieja/nueva; (5) retrato vivo
+  + firma viva (aprobados 16-11, §7) como evidencia `ev` rango 2 — diseño visible: enseñar pantallas al dueño antes; (6) encenderlo.
+  Además (`docs/FENIX.md` fase 2): **fotos/vídeos/archivos** en el respaldo (hoy solo cuenta + textos), por Wi-Fi. Empezar por 1–4
+  (sin pantallas nuevas), cada uno con su prueba roja antes en `tests/sim/fenixentorno.js`. La APK la lleva «Revisión de sesiones
+  anteriores» (prepush en verde a las ~14:35, sube al terminar): no duplicarla. Texto público acordado: «tu copia de seguridad no
+  está en ningún servidor ni depende de ninguna empresa» (solo «tu cuenta» mientras no se respalden fotos).
+- **07-12 ~14:20 México — sesión de diagnósticos 3239 CERRADA (orden del dueño: sigue solo «Revisión de sesiones anteriores»).** En
+  NEXOCHAT [skip ci], entran en la próxima APK: ff3c8a0 (diag. Motorola 13:03: `net→ninguno` por el aviso «me voy» del contacto y su
+  vuelta no mandan `cambio_camino`; caminotarde C3) y b66ce0a/7e1cfae (lpvida S8 → S8V A menor ≤ 30 s y S8R A mayor ≤ 5 s, siempre
+  los dos en el CI). Antes: copiacandado H1, copiacuenta G1/G2, lpvida S8 (9fd8682, b473638). Nada pendiente de esta sesión.
 - **07-12 ~10:20 México — diagnósticos 3239 del S24 (Vivo) revisados:** sin fallo de caminos. Arreglo 1a5516e [skip ci] (va en la
   próxima APK): `cambio_camino` no se manda si el aviso llega >60 s tarde (app detrás) ni si el contacto se actualizó en ese rato (`caminotarde`).
 - **07-12 ~09:30 México — SEGURIDAD EN NEXOCHAT (b91e3ee), APK AÚN SIN SALIR: CI EN ROJO solo en el CI.** Subido por orden del dueño
