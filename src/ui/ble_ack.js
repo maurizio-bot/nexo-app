@@ -675,8 +675,10 @@ export class BleAckSystem {
         // Medición de caminos (dueño 13-11, 3050): el Wi-Fi se cayó justo al mandar (el texto se resolvió por el Wi-Fi un
         // instante antes de que se supiera del corte, y el traspaso de lo «en vuelo» ya había pasado): se reintentaba 5 veces
         // por el Wi-Fi caído (~8 s) y después quedaba ⏳ otros ~12 s (20 s en total). Ahora va ya por el camino listo.
-        if (err && err.code === 'LAN_DOWN' && _isLanDevice(entry.deviceId) && self.ble && typeof self.ble._resolveDeviceIdForNexoId === 'function') {
-          var lnx = String(entry.deviceId).toLowerCase().replace(/^lan:?/, ''), nextDev = self.ble._resolveDeviceIdForNexoId(lnx);
+        // Auditoría de caminos (07-12, hallazgo A2): un TEXTO, con el orden de los textos y sin el Wi-Fi (elegir(), como _lanSoftDown y como
+        // saldría uno nuevo: Bluetooth listo antes que internet). Antes se preguntaba con el orden de los archivos (internet primero).
+        if (err && err.code === 'LAN_DOWN' && _isLanDevice(entry.deviceId) && self.ble && typeof self.ble._rutaElegir === 'function') {
+          var lnx = String(entry.deviceId).toLowerCase().replace(/^lan:?/, ''), nextDev = self.ble._rutaElegir(lnx, 'text', { sin: 'lan' }).id;
           if (nextDev && !_isLanDevice(nextDev)) {
             console.log('[BleAckSystem] ' + entry.msgId + ': el Wi-Fi con ' + lnx + ' se cayó al mandar → sigue por ' + (_isNetDevice(nextDev) ? 'internet' : 'Bluetooth'));
             entry.deviceId = nextDev;
