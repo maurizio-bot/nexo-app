@@ -39,6 +39,7 @@ import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } 
 import { passOk, passTry } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
+import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
 export { _hopFailWaitMs, HOP_MAX_PAR };
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -340,19 +341,17 @@ export class BleRelay {
     // Paquete para otro teléfono: hacer de puente (T-J1: hp ≥ 0; uno negativo daba saltos sin fin)
     var hp = Math.max(0, Number(p.hp) || 0) + 1;
     var id = p.msgId || (p.type + ':' + (p.from || '') + ':' + (p.ts || ''));
-    if (p.type === 'ack' || p.type === 'read_receipt') {
-      // Un ack que pasa por aquí también confirma el salto que este teléfono hizo (custodia entregada)
-      if (p.type === 'ack' && self.ble.ackSystem) self.ble.ackSystem.resolveHopQuiet(p.msgId);
-    }
+    // Un ack que pasa por aquí también confirma el salto que este teléfono hizo, pero solo si llega por el enlace al que se le dio (seguridad 07-12)
+    if (p.type === 'ack' && hopAckOk(self, p.msgId, deviceId)) self.ble.ackSystem.resolveHopQuiet(p.msgId);
     if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + id); return true; }
     var isChat = isMsg;
-    var key = p.type + ':' + id;
+    var h = pktFp(p), key = p.type + ':' + id + ':' + to + ':' + h; // seguridad 07-12: destino + huella del contenido (ble_relay_seen.js)
     // 07-12 (verificación): la custodia ('rk') sale cuando la cola con el mensaje ya está en disco; antes salía antes de guardar y,
     // si el puente se apagaba o la escritura fallaba, el origen quedaba en ✓ sin reintentar. Un repetido espera a esa misma escritura
-    if (self.seen.has(key)) { if (isChat) self._custodyWhenSaved(deviceId, p.msgId, self._queued('pkt', id, to)); return true; }
+    if (self.seen.has(key)) { if (isChat) self._custodyWhenSaved(deviceId, p.msgId, self._queued('pkt', id, to, h)); return true; }
     self._seenAdd(key);
     p.hp = hp;
-    var item = { id: id, kind: 'pkt', reliable: isChat, dst: to, origin: _nid(p.from), data: JSON.stringify(p), prev: _mac(deviceId), ts: Date.now(), tries: 0 };
+    var item = { id: id, kind: 'pkt', reliable: isChat, dst: to, origin: _nid(p.from), data: JSON.stringify(p), h: h, prev: _mac(deviceId), ts: Date.now(), tries: 0 };
     console.log('[JUMP] Puente: ' + p.type + ' ' + id + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     self._enqueue(item);
     if (isChat) self._custodyWhenSaved(deviceId, p.msgId, item, key);
@@ -369,7 +368,7 @@ export class BleRelay {
       console.warn('[JUMP] ' + msgId + ' no quedó guardado en este puente: sin custodia (quien lo manda lo reintenta)');
     });
   }
-  _queued(kind, id, dst) { return this.queue.find(function(q) { return q.kind === kind && q.id === id && q.dst === dst; }) || null; }
+  _queued(kind, id, dst, h) { return this.queue.find(function(q) { return q.kind === kind && q.id === id && q.dst === dst && (q.h || '') === (h || ''); }) || null; }
 
   _sendCustody(deviceId, msgId) {
     if (!msgId || !this.ble) return;
@@ -385,9 +384,6 @@ export class BleRelay {
     if (!to || to === me) return false;
     var hp = Math.max(0, Number(meta.hp) || 0) + 1; // T-J1: hp ≥ 0
     if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + msgId); fin(true); return true; }
-    var key = kind + ':' + msgId;
-    if (self.seen.has(key)) { var prevIt = self._queued(kind, msgId, to); Promise.resolve(prevIt ? prevIt._saved : true).then(fin); return true; }
-    self._seenAdd(key);
     var m = {};
     // 3163: también 'once' («ver una vez», foto o vídeo): sin ella el puente lo entregaba como un medio NORMAL (fallo de privacidad)
     // CI 3298: y 'xs' (4A, 23-11: comentario y «ver una vez» SELLADOS); sin él, por el puente el vídeo llegaba sin la marca «una vez»
@@ -395,9 +391,12 @@ export class BleRelay {
       if (meta[k] !== undefined && meta[k] !== null) m[k] = meta[k];
     });
     m.dst = to;
+    var h = streamFp(m, data), key = kind + ':' + msgId + ':' + to + ':' + h; // seguridad 07-12: un falso con el mismo msgId no tapa al real
+    if (self.seen.has(key)) { var prevIt = self._queued(kind, msgId, to, h); Promise.resolve(prevIt ? prevIt._saved : true).then(fin); return true; }
+    self._seenAdd(key);
     m.hp = hp;
     var sealed = String(meta.fr || '').indexOf('sx:') === 0;
-    var item = { id: msgId, kind: kind, dst: to, origin: sealed ? '' : _nid(meta.fr), meta: m, ref: 'nexo_relay_' + String(msgId).replace(/[^A-Za-z0-9_]/g, '') + '.dat', prev: _mac(deviceId), ts: Date.now(), tries: 0 };
+    var item = { id: msgId, kind: kind, dst: to, origin: sealed ? '' : _nid(meta.fr), meta: m, h: h, ref: 'nexo_relay_' + String(msgId).replace(/[^A-Za-z0-9_]/g, '') + '_' + h.slice(0, 12) + '.dat', prev: _mac(deviceId), ts: Date.now(), tries: 0 };
     console.log('[JUMP] Puente: ' + kind + ' ' + msgId + ' (' + Math.round(data.length / 1024) + ' KB)' + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     item._data = data;
     item.size = data.length;
@@ -423,7 +422,7 @@ export class BleRelay {
   // ---------- cola persistente ----------
   _enqueue(item) {
     var self = this;
-    self.queue = self.queue.filter(function(q) { return !(q.id === item.id && q.kind === item.kind && q.dst === item.dst); });
+    self.queue = self.queue.filter(function(q) { if (!sameSlot(q, item)) return true; if (q.ref && q.ref !== item.ref) self._drop(q); return false; }); // seguridad 07-12: un falso no sustituye al real
     // T-J1: cuota por vecino que lo trajo y por origen (solo lo de paso: lo propio no cuenta). Si se pasa, sale lo MÁS VIEJO de
     // ese mismo vecino/origen: quien llena la cola se estorba a sí mismo, no a los demás
     if (item.prev) {
@@ -542,6 +541,7 @@ export class BleRelay {
       release();
       self._sending.delete(sk);
       if (e && e.message === 'datos perdidos') { self._remove(item); return; }
+      yieldVariant(self.queue, item); // seguridad 07-12: otra variante del mismo msgId (p. ej. la real tras una falsa) va primero
       var f = null;
       if (item.kind !== 'pkt' || item.reliable) {
         self._hopFail = self._hopFail || new Map();

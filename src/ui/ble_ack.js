@@ -733,7 +733,7 @@ export class BleAckSystem {
       if (!entry.quiet) this._dispatchStatus(msgId, inBox ? 'sent' : (entry.dst ? 'pending' : 'failed'));
     }
   }
-  processIncomingAck(content) {
+  processIncomingAck(content, deviceId) {
     var self = this;
     var ack;
     try { ack = JSON.parse(content); } catch (e) { return false; }
@@ -766,6 +766,9 @@ export class BleAckSystem {
       var pendRaw = this.pendingAcks.get(ackMsgId);
       if (!pendRaw || !pendRaw.raw) { console.warn('[BleAckSystem] Confirmación de ' + (acker || 'nadie') + ' (no es contacto) para ' + ackMsgId + ': ignorada'); return true; }
     }
+    // Seguridad 07-12: el salto de un puente (raw) solo lo libera una confirmación sin firma que llegue por el enlace al que se le dio
+    var pRaw = this.pendingAcks.get(ackMsgId);
+    if (pRaw && pRaw.raw && !this._sameLinkPeer(pRaw.deviceId, deviceId)) { console.warn('[BleAckSystem] Confirmación sin firma de ' + ackMsgId + ' por otro enlace: ignorada'); return true; }
     return this._applyAck(ack, ackMsgId);
   }
   // 3215: el NEXO ID propio; al arrancar se espera a que se cargue del almacén (unos ms) en vez de usar «» o «unknown»

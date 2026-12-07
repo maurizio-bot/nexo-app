@@ -57,7 +57,7 @@ export const ackRcpt = {
     });
   },
   // Llegó un paquete «acks»: cada confirmación se comprueba y se aplica como si hubiera llegado sola (misma firma, mismas reglas)
-  processAckBatch(msg) {
+  processAckBatch(msg, deviceId) {
     if (!msg || !Array.isArray(msg.l) || typeof msg.from !== 'string') return false;
     var self = this;
     msg.l.slice(0, 60).forEach(function(it) {
@@ -65,7 +65,7 @@ export const ackRcpt = {
       var o = { v: 1, type: it.t === 'r' ? 'read_receipt' : 'ack', msgId: it.m, from: msg.from, ts: msg.ts };
       if (typeof it.a === 'string') o.a = it.a;
       if (it.g === 1) o.got = 1;
-      self.processIncomingAck(JSON.stringify(o));
+      self.processIncomingAck(JSON.stringify(o), deviceId);
     });
     return true;
   },

@@ -22,8 +22,8 @@ export const ackIncoming = {
       var msg = JSON.parse(content);
       var type = msg.t || msg.type;
       if (type === 'ba' || type === 'block_ack') { this._handleBlockAck(msg, deviceId); return true; }
-      if (type === 'ack' || type === 'read_receipt') { this.processIncomingAck(content); return true; }
-      if (type === 'acks') { this.processAckBatch(msg); return true; } // esperas eternas, punto 4: varios acuses en un paquete
+      if (type === 'ack' || type === 'read_receipt') { this.processIncomingAck(content, deviceId); return true; }
+      if (type === 'acks') { this.processAckBatch(msg, deviceId); return true; } // esperas eternas, punto 4: varios acuses en un paquete
       if (type === 'n') { this._handleNack(msg, deviceId); return true; }
       if (type === 'a') { this._handleLegacyChunkAck(msg, deviceId); return true; }
       if (type === 'ss') { this._handleSessionSync(deviceId, msg); return true; }
@@ -70,6 +70,10 @@ export const ackIncoming = {
     }
     if (!self.incomingBuffers.has(msgId) && self.completedMessages.get(msgId) && typeof self.syncBypassDedup === 'function') self.syncBypassDedup(msgId); // S1
     var completed = self.completedMessages.get(msgId);
+    // Seguridad 07-12: un flujo de paso (Jump) ya completo solo se da por repetido si vuelve por el mismo enlace; otro teléfono con el
+    // mismo msgId (en claro) se recibe entero y el puente compara su huella (ble_relay_seen.js): antes un falso adelantado hacía que al
+    // real se le diera la custodia sin guardarlo
+    if (completed && completed.relayDev && !self._sameLinkPeer(completed.relayDev, deviceId)) completed = null;
     if (completed) {
       // Ronda 2767: mientras se descifra no se confirma (si no se puede descifrar, el emisor no lo da por entregado)
       if (!completed.pending) self._sendFinalAck(deviceId, msgId, total);
@@ -386,7 +390,7 @@ export const ackIncoming = {
     // Ronda 2767 (revisión): la confirmación final sale cuando ya se ha podido descifrar. Antes salía al juntar los
     // trozos: si no se podía descifrar, se perdía y el emisor lo daba por entregado. Mientras se descifra, los trozos
     // repetidos no se confirman; si no se puede, se olvida y el emisor lo reintenta (o lo marca como no enviado)
-    var entry = { total: buf.total, expireAt: Date.now() + COMPLETED_TTL_MS, pending: true };
+    var entry = { total: buf.total, expireAt: Date.now() + COMPLETED_TTL_MS, pending: true, relayDev: (buf.meta && buf.meta.dst) ? deviceId : null };
     self.completedMessages.set(msgId, entry);
     var finalAck = function(ok) {
       if (self.completedMessages.get(msgId) !== entry) return;
@@ -473,13 +477,15 @@ export const ackIncoming = {
   // cualquier vecino que lo viera podía mandar un 'ba' final (f:1) y el envío se daba por entregado sin que el otro tuviera nada, o un
   // 'n' para hacer reenviar la ventana. Vale el mismo enlace o OTRO enlace del MISMO teléfono (al pasar un archivo del Bluetooth al Wi-Fi
   // —upgrade.js— la confirmación final del intento por Bluetooth sigue valiendo, 3080). Sin enlace conocido, no vale.
-  _ackFromStreamLink(stream, deviceId) {
-    if (!stream || !deviceId) return false;
-    if (_normMac(deviceId) === _normMac(stream.deviceId)) return true;
+  _ackFromStreamLink(stream, deviceId) { return !!stream && this._sameLinkPeer(stream.deviceId, deviceId); },
+  // El mismo enlace u otro enlace del mismo teléfono (false si falta alguno)
+  _sameLinkPeer(dev1, deviceId) {
+    if (!dev1 || !deviceId) return false;
+    if (_normMac(deviceId) === _normMac(dev1)) return true;
     var self = this;
     // enlaces con el NEXO ID en el nombre (lan:, net:, wd:, p2p:…) o una dirección Bluetooth que ya sabemos de quién es
     var peer = function(d) { var v = String(d || '').toLowerCase().match(/^[a-z0-9]{2,4}:?(nx[0-9a-z]{8})$/); return v ? v[1] : _normId(self._resolveNexoId(d)); };
-    var a = peer(deviceId), b = peer(stream.deviceId);
+    var a = peer(deviceId), b = peer(dev1);
     return /^nx[0-9a-z]{8}$/.test(a) && a === b;
   },
   _handleNack(msg, deviceId) {

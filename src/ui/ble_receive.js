@@ -399,7 +399,7 @@ export const BLE_RECEIVE_METHODS = {
           ctrl.t === 'ba'
         ));
         if (ctrl && (ctrl.type === 'ack' || ctrl.type === 'read_receipt')) {
-          if (self.ackSystem) self.ackSystem.processIncomingAck(content);
+          if (self.ackSystem) self.ackSystem.processIncomingAck(content, deviceId);
           return;
         }
         var msgSeq = 0;
