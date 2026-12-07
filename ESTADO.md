@@ -24,6 +24,9 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **08-12 ~00:40 México — el dueño APROBÓ el indicador de envío** (sustituye al pulpito: círculo de carga blanco girando mientras se
+  intenta y ✕ blanca si no se pudo, del alto de la hora; dd81777). Diag. 3236 (resumen 06-12) apuntado en el privado: A REVISAR la bajada
+  de archivos del buzón (2,7 KB/s contra 54 al subir: ¿medida o real?) y el relé que rechaza todo (se aparta 30 min y vuelve).
 - **07-12 ~23:50 México — paso (1) del plan HECHO en la rama `ccr-95e40629-2q4ett` (sesión «Nueva sesión iniciada»; NO en NEXOCHAT:
   el dueño aún no prueba la 3236).** Rama = `ccr-96c66c36-hvn3to` + NEXOCHAT + los 3 parches aplicados (`wip_agentes/` ya borrada):
   sincronía S2/S3 (sincro2 verde; roja en la base eaa4b73), puntito en Ajustes (ajustes_punto verde; roja en la base), pulpito
