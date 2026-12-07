@@ -655,4 +655,7 @@ export default {
   once_note: "Xem một lần: bị xóa sau khi mở và chặn chụp màn hình, nhưng không ngăn được người khác chụp lại bằng điện thoại khác.",
   chat_unreadable: "Chưa đọc được lịch sử của cuộc trò chuyện này. Không có gì bị xóa: sẽ tự động thử lại.",
   nexoid_new_damaged: "Không đọc được NEXO ID của bạn (đã bị hỏng) nên một ID mới đã được tạo: danh bạ của bạn sẽ thấy bạn như một người mới. Nếu bạn có bản sao tài khoản, bạn có thể khôi phục nó.",
+  pri_unio_enlace: "{name} đã tham gia qua liên kết của bạn. Bạn có quen không?",
+  pri_deshacer: "Hoàn tác",
+  pri_deshecho: "Xong: {name} không còn trong danh bạ của bạn.",
 };

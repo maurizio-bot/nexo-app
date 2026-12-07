@@ -286,11 +286,13 @@ export const BLE_UI_METHODS = {
       var v = String(addIdInput.value || '').trim().toUpperCase();
       if (!v) return;
       // si pegó un mensaje entero ("Agrégame… ID: NX…") o un enlace de invitación (3129), saca el ID y el código
-      var inv = parseInvite(v), code = '';
-      if (inv) { v = inv.id.toUpperCase(); code = inv.code; }
+      var inv = parseInvite(v), code = '', x = '';
+      if (inv) { v = inv.id.toUpperCase(); code = inv.code; x = inv.x || ''; }
+      // seguridad 07-12: lo del enlace que abrió la app (su clave y el secreto) si es el mismo ID y código
+      if (!x && code && self._invX && self._invX.id === v && self._invX.code === code) x = self._invX.x;
       if (addNote) { addNote.style.color = ''; addNote.textContent = t('add_sending', 'Enviando solicitud…'); }
       if (typeof self.addByNexoId !== 'function') { if (addNote) addNote.textContent = t('add_unsupported', 'Esta versión no lo permite.'); return; }
-      conNombre(self).then(function(ok) { if (!ok) { if (addNote) addNote.textContent = ''; return Promise.reject(null); } return self.addByNexoId(v, code); }).then(function() {
+      conNombre(self).then(function(ok) { if (!ok) { if (addNote) addNote.textContent = ''; return Promise.reject(null); } return self.addByNexoId(v, code, x); }).then(function() {
         addIdInput.value = '';
         if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('ble_req_sent', 'Solicitud enviada a {id}. Aparecerás cuando la acepte.').replace(/\{id\}/g, v); }
       }).catch(function(e) { if (e === null) return; if (addNote) { addNote.style.color = '#ff8a80'; addNote.textContent = (e && e.message) || t('ble_req_fail', 'No se pudo enviar la solicitud.'); } });
@@ -311,6 +313,7 @@ export const BLE_UI_METHODS = {
         var d = (e && e.detail) || {}, id = String(d.id || '').toUpperCase();
         self._pendingInvite = null;
         if (!/^NX[0-9A-Z]{8}$/.test(id) || !addIdInput) return;
+        self._invX = d.x && d.code ? { id: id, code: String(d.code).toUpperCase(), x: d.x } : null; // seguridad 07-12
         if (d.code && invitacionLlego(d)) return; // DOC2 #3: con código, «X te está esperando» y un toque (primeros.js)
         if (!self.elements.panel.classList.contains('active')) self.togglePanel();
         addIdInput.value = id + (d.code ? '-' + d.code : '');

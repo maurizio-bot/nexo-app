@@ -37,7 +37,7 @@ import { helperList } from './gw_helpers.js';
 import { isBlocked, blockedIds } from '../ui/bloqueo.js';
 import { fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { noNetStep, DEFAULT_RELAYS, SPARE_RELAYS, OWN_PUBLIC_BACKUP, OWN_BLOB_PAR, _relaySafe, _nid, _plugin, STATE_FILE, RELAY_BG_PROBE_MS, TICK_MS, _cat, _utf8, _scalar, _day, _reqScalar, _reqTagPub, UP_MS, RELAY_IDLE_PROBE_MS, netEventValid, _unb64, _reqAesKey, TTL_CHUNK, TTL_MSG, TTL_RT, _rnd, _b64, MAX_CONTENT, TTL_HELLO, _event, KIND, HELLO_MS } from './net_link_shared.js';
-import { e2eIdentityDH, e2eMyPublicKey } from '../vault/e2e_crypto.js';
+import { e2eIdentityDH, e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
@@ -61,6 +61,17 @@ var ENTRY_MS = 600000;        // 06-12: volver tras ≥ 10 min fuera = entrada n
 var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, como mucho uno cada 20 s por contacto
 // Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
+// Seguridad 07-12: firma de una solicitud/aceptación con la identidad (ECDSA P-256, la misma del kx y de los grupos): prueba que quien la
+// manda tiene la privada de esa clave (lo pide «clave cambiada» por internet: ble_links._onNetRequest).
+function _reqSigText(o, to) { return 'nexo-req-2|' + o.t + '|' + _nid(o.from) + '|' + _nid(to) + '|' + o.pk + '|' + Number(o.ts) + '|' + (o.ic || '') + '|' + (o.is || ''); }
+async function _reqSigOk(o, me) {
+  try {
+    if (typeof o.sg !== 'string' || o.sg.length > 200 || !crypto.subtle) return false;
+    var k = await crypto.subtle.importKey('raw', _unb64(o.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(o.sg), _utf8(_reqSigText(o, me)));
+  } catch (e) { return false; }
+}
+
 export class NetLink {
   constructor(ble) {
     this.ble = ble;
@@ -465,8 +476,11 @@ export class NetLink {
   // llega NO está verificada en persona: la app deja el contacto "sin verificar" hasta comparar el número de seguridad.
   async _onReq(b64) {
     if (typeof b64 !== 'string') return;
-    var o;
-    try {
+    var o, sealed = false;
+    // Seguridad 07-12 (punto 2b): una solicitud SELLADA con mi clave pública (la del enlace de invitación): solo yo la abro, no el relé
+    if (b64.indexOf('S1:') === 0) {
+      try { o = JSON.parse(await e2eOpenAnon(b64)); sealed = true; } catch (e) { return; }
+    } else try {
       var raw = _unb64(b64);
       var key = await crypto.subtle.importKey('raw', _reqAesKey(this.me()), 'AES-GCM', false, ['decrypt']);
       var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12));
@@ -477,8 +491,11 @@ export class NetLink {
     var from = _nid(o.from);
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return;
     if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return;
+    // Seguridad 07-12: ¿la firma de su identidad sobre la solicitud es buena? (las builds anteriores no firman: sgOk = false, sigue igual)
+    var sgOk = await _reqSigOk(o, this.me());
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
-      this.ble._onNetRequest({ id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '' });
+      this.ble._onNetRequest({ id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
+        is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, ts: Number(o.ts) || 0 });
     }
   }
 
@@ -809,10 +826,19 @@ export class NetLink {
     if (extra && typeof extra.ph === 'string' && extra.ph) payload.ph = extra.ph.slice(0, 16);
     if (extra && typeof extra.em === 'string' && extra.em) payload.em = extra.em.slice(0, 24);
     if (extra && typeof extra.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(extra.ic)) payload.ic = extra.ic; // 3129: código de su enlace de invitación
-    var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
-    var iv = _rnd(12);
-    var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(payload))));
-    var b64 = _b64(_cat(iv, ct));
+    // Seguridad 07-12 (punto 2): el secreto de 128 bits de su enlace (is), «sé abrir lo sellado» (sl) y la FIRMA de mi identidad (sg)
+    if (extra && typeof extra.is === 'string' && /^\d{39}$/.test(extra.is)) payload.is = extra.is;
+    payload.sl = 1;
+    try { var sg = await e2eSign(_utf8(_reqSigText(payload, to))); if (sg) payload.sg = _b64(sg); } catch (e) {}
+    var b64;
+    // (b) con la clave pública del otro (la de su enlace, o la de su solicitud si dijo sl): SELLADA, el relé no la lee
+    if (extra && typeof extra.sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(extra.sealTo)) b64 = await e2eSealAnon(extra.sealTo, JSON.stringify(payload));
+    else {
+      var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
+      var iv = _rnd(12);
+      var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(payload))));
+      b64 = _b64(_cat(iv, ct));
+    }
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
     return this._publish(ev);
   }

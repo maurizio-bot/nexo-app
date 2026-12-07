@@ -655,4 +655,7 @@ export default {
   once_note: "Vue unique : elle s'efface après ouverture et bloque les captures, mais n'empêche pas qu'on la photographie avec un autre téléphone.",
   chat_unreadable: "L'historique de cette discussion n'a pas encore pu être lu. Rien n'a été supprimé : nouvel essai automatique.",
   nexoid_new_damaged: "Votre NEXO ID n'a pas pu être lu (il était endommagé) et un nouveau a été créé : vos contacts vous verront comme une nouvelle personne. Si vous aviez une copie de votre compte, vous pouvez la récupérer.",
+  pri_unio_enlace: "{name} s’est ajouté avec ton lien. Tu le connais ?",
+  pri_deshacer: "Annuler",
+  pri_deshecho: "C’est fait : {name} n’est plus dans tes contacts.",
 };

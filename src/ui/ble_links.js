@@ -6,7 +6,7 @@
 import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
-import { takeInviteCode, inviteCodeOk } from './invite.js'; // 3129: enlace de invitación
+import { takeInviteCode, inviteCodeOk, inviteEntry, inviteExtra } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js';
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
@@ -307,7 +307,9 @@ export const BLE_LINK_METHODS = {
   },
 
   // Mandar una solicitud de contacto a un NEXO ID. Devuelve una promesa (error legible si falla).
-  addByNexoId(id, inviteCode) {
+  // Seguridad 07-12 (punto 2): x = «cifras de su clave.cifras del secreto» de un enlace nuevo (parseInvite): la solicitud va SELLADA con su
+  // clave, lleva el secreto y queda apuntado que solo vale su «sí» con ESA clave (_onNetRequest)
+  addByNexoId(id, inviteCode, x) {
     var self = this, nx = _normId(id);
     if (!/^nx[0-9a-z]{8}$/.test(nx)) return Promise.reject(new Error(t('add_err_badid', 'Ese no parece un Nexbeat ID (empieza por NX y 8 más)')));
     if (nx === _normId(self.localNexoId)) return Promise.reject(new Error(t('add_err_self', 'Ese es tu propio ID')));
@@ -316,9 +318,13 @@ export const BLE_LINK_METHODS = {
     var _mp = myProfile(); // perfil 2b: mando mis datos ENMASCARADOS (los completos van al aceptar, por E2E)
     var extra = { ph: maskPhone(_mp.phone), em: maskEmail(_mp.email) };
     if (inviteCodeOk(inviteCode)) extra.ic = inviteCode; // 3129: viene de su enlace de invitación (en su bandeja: «aceptó tu invitación»)
+    var xs = extra.ic ? inviteExtra(x) : null;
+    if (xs) { extra.is = xs.s; extra.sealTo = xs.pk; }
     return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).then(function() {
-      var out = self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; });
-      out.unshift(extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }); // DOC2 #3: con su código (su «sí» viene con él)
+      var out = self._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; });
+      var ent = extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }; // DOC2 #3: con su código (su «sí» viene con él)
+      if (xs) ent.k = xs.pk; // seguridad 07-12: la clave de su enlace (solo vale su «sí» con esta)
+      out.unshift(ent);
       self._reqSave('nexo_req_out', out);
       _safeDispatchEvent('nexo:ble:reqSent', { id: nx });
       return true;
@@ -329,7 +335,16 @@ export const BLE_LINK_METHODS = {
   _onNetRequest(info) {
     var self = this, nx = _normId(info && info.id), pk = info && info.pk, name = (info && info.name) || '';
     if (!/^nx[0-9a-z]{8}$/.test(nx) || typeof pk !== 'string') return;
-    if (_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; })) return; // ya es contacto
+    var cur = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
+    if (cur) { // ya es contacto
+      // Seguridad 07-12 (punto 2e): con OTRA clave nunca se sustituye: va al flujo de «clave cambiada» de siempre, y solo si la solicitud
+      // viene FIRMADA con esa clave (prueba de que la tiene) y es posterior a la última clave aceptada; si no, se ignora
+      if (cur.publicKey && pk !== cur.publicKey && pk !== cur.rejectedKey) {
+        if (info.sgOk && Number(info.ts) > (cur.keyAcceptedAt || cur.addedAt || 0) && Number(info.ts) < Date.now() + 600000 && typeof self._noteSenderKey === 'function') { if (self._reqFlood(nx, false)) self._noteSenderKey(nx, pk); }
+        else console.warn('[REQ] ' + nx + ' (ya es contacto) con otra clave y sin firma válida: ignorada');
+      }
+      return;
+    }
     if (isBlocked(nx)) { console.log('[BLOQUEO] Solicitud de ' + nx + ' (bloqueado): descartada'); return; } // bloqueo (24-11)
     var out = self._reqStore('nexo_req_out');
     var isMyAcc = info.kind === 'acc' && out.some(function(x) { return x.id === nx; });
@@ -349,6 +364,9 @@ export const BLE_LINK_METHODS = {
     // seguridad. La 'acc' a una solicitud mía se marca (acc:true) para mostrarla como «aceptó tu solicitud».
     // CI 3298 (solicitudcerca N5): una 'acc' con OTRA llave que la que ese teléfono me dijo de cerca NO consume mi solicitud
     // saliente (antes la borraba y, cuando llegaba la aceptación buena, ya no se reconocía: se quedaba sin agregar)
+    // Seguridad 07-12 (punto 2a): mi solicitud salió de un enlace nuevo (con su clave): solo vale un «sí» con ESA clave; otro se descarta
+    // (no consume mi solicitud: la buena sigue esperándose)
+    if (isMyAcc && outE && outE.k && outE.k !== pk) { console.warn('[INVITE] Aceptación de ' + nx + ' con una clave que NO es la de su enlace: descartada'); return; }
     var kxE = self._kxPeers && self._kxPeers.get(nx), wantPk = (outE && outE.pk) || (kxE && kxE.pk) || '';
     var wrongKey = !!(outE && outE.near && wantPk && wantPk !== pk);
     // 06-12 (CI 3228, solicitudcerca N5; también con la 3226): si mi solicitud fue DE CERCA y aún no sé su llave (su kx no llegó), una
@@ -368,14 +386,22 @@ export const BLE_LINK_METHODS = {
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || '', invite: true });
       return;
     }
-    if (!isMyAcc && info.kind === 'req' && info.ic && takeInviteCode(info.ic, true)) {
+    // Seguridad 07-12 (punto 2c): un enlace NUEVO (con secreto de 128 bits) solo agrega solo con su secreto y la solicitud sellada con mi
+    // clave; con el código de 8 a secas (una build anterior que no lee el secreto) va a la bandeja como «aceptó tu invitación» (a mano).
+    // Un enlace de antes (sin secreto) sigue como hasta ahora hasta que caduque (7 días).
+    var invE = !isMyAcc && info.kind === 'req' && info.ic ? inviteEntry(info.ic) : null;
+    var invAuto = !!invE && !invE.used && (!invE.s || (info.is === invE.s && info.sealed));
+    if (invAuto && takeInviteCode(info.ic, true)) {
       self.addSharedContacts([{ nexoId: nx, name: name || '', publicKey: pk, nt: 1 }], null, { quiet: true });
       self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
       if (self.net) self.net.greet();
       var _mpi = myProfile();
-      console.log('[INVITE] ' + nx + ' entró con mi invitación: agregado solo');
-      _safeDispatchEvent('nexo:invite:joined', { id: nx, name: name || '' });
-      if (self.net) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpi.phone), em: maskEmail(_mpi.email), ic: info.ic }).catch(function() {});
+      console.log('[INVITE] ' + nx + ' entró con mi invitación: agregado (con aviso para deshacer)');
+      // (punto 2d) ya no en silencio: «X se agregó con tu enlace. ¿Lo conoces? [Deshacer]» (primeros.js)
+      _safeDispatchEvent('nexo:invite:joined', { id: nx, name: name || '', undo: true });
+      var accX = { ph: maskPhone(_mpi.phone), em: maskEmail(_mpi.email), ic: info.ic };
+      if (info.sl) accX.sealTo = pk; // sabe abrir lo sellado: mi «sí» va sellado con su clave
+      if (self.net) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX).catch(function() {});
       return;
     }
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
@@ -386,6 +412,17 @@ export const BLE_LINK_METHODS = {
     self._reqSave('nexo_req_in', inbox);
     _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc });
     if (info && info.near && typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232
+  },
+
+  // Seguridad 07-12 (punto 2d): «Deshacer» del aviso «X se agregó con tu enlace»: se quita el contacto (su enlace ya está usado: si vuelve
+  // a pedirlo, llega a la bandeja como una solicitud normal)
+  undoInviteJoin(nexoId) {
+    var nx = _normId(nexoId);
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || typeof this.removeContact !== 'function') return false;
+    if (!_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; })) return false;
+    this.removeContact(nx, 'deshecho: entró con mi enlace y no lo conozco'); // i18n-ok: registro
+    console.log('[INVITE] ' + nx + ': agregado con mi enlace, deshecho por el usuario');
+    return true;
   },
 
   // 7A (23-11): alguien que no es contacto me escribe: a Solicitudes («te escribió»), con el mismo freno anti-inundación, y su mensaje

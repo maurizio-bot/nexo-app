@@ -845,6 +845,8 @@ class NetBg(
     // antes de reqSince) no vuelve a avisar; de un contacto, tampoco. El resto se avisa (el que escucha pone el aviso con su freno).
     // Al registro: el NEXO ID, nunca el contenido.
     private fun onReqEvent(ev: JSONObject, ts: Long) {
+        // Seguridad 07-12: una solicitud SELLADA con mi clave (enlace de invitación nuevo) solo la abre la app: se le guarda para cuando abra
+        if (ev.optString("content").startsWith("S1:")) { keepForApp(ev.toString()); log("Solicitud sellada: para la app"); return }
         val r = openReq(me, ev.optString("content")) ?: return
         keepForApp(ev.toString())
         if (ts < reqSince) return

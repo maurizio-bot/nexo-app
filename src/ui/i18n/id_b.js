@@ -655,4 +655,7 @@ export default {
   once_note: "Lihat sekali: terhapus setelah dibuka dan memblokir tangkapan layar, tapi tidak bisa mencegah orang memotretnya dengan ponsel lain.",
   chat_unreadable: "Riwayat obrolan ini belum bisa dibaca. Tidak ada yang dihapus: akan dicoba lagi secara otomatis.",
   nexoid_new_damaged: "NEXO ID kamu tidak bisa dibaca (rusak) dan yang baru telah dibuat: kontakmu akan melihatmu sebagai orang baru. Jika kamu punya cadangan akunmu, kamu bisa memulihkannya.",
+  pri_unio_enlace: "{name} bergabung lewat tautanmu. Kamu kenal?",
+  pri_deshacer: "Batalkan",
+  pri_deshecho: "Selesai: {name} tidak lagi ada di kontakmu.",
 };

@@ -11,11 +11,20 @@
 //      → manda la solicitud con el código y dice «Conectando con Carla…»; sin código, como antes: «Agregar» con el ID puesto.
 //  I6  3135 (anti-suplantación): C se pone el MISMO nombre que B (ya contacto de A): su solicitud sale en la bandeja de A con el aviso
 //      rojo «Ya tienes a… con otro NEXO ID… puede ser un impostor» (contraprueba 3134: sin aviso).
+//  Seguridad 07-12 (punto 2, aprobado por el dueño; «roja antes» en la build anterior):
+//  I2  el enlace lleva la clave de A y un secreto de 128 bits (&2.cifras.cifras); A ya no agrega EN SILENCIO: «B se agregó con tu
+//      enlace. ¿Lo conoces?» con [Deshacer];
+//  I7  la solicitud de B y el «sí» de A van SELLADOS (S1:): con solo el NEXO ID (lo que tiene un relé) no se leen;
+//  I8  B (con la clave de A del enlace) descarta un «sí» con OTRA clave y acepta el de la clave del enlace;
+//  I9  un enlace NUEVO usado solo con el código de 8 (build anterior) va a la bandeja (a mano); uno de ANTES (sin secreto) sigue
+//      agregando solo (con el aviso) hasta caducar; [Deshacer] lo quita;
+//  I10 una solicitud de un contacto que ya existe con OTRA clave nunca la sustituye: sin firma se ignora; firmada → «clave cambiada».
 // Contraprueba: en la 3128 no hay «Invitar a NEXO» (I1 falla) y el campo corta lo pegado a 10 letras.
 // Uso: node invitacion.js <dir_build>
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const nodeCrypto = require('crypto');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
@@ -93,9 +102,24 @@ async function addByText(p, text) {
   r.I2_A_sin_bandeja = !A.bi.pendingRequests().some((x) => x.id === idB);
   r.I2_B_sin_bandeja = !B.bi.pendingRequests().some((x) => x.id === idA);
   r.I2_aviso_A = ((A.win.document.getElementById('nx-pri-toast') || {}).textContent || '');
-  r.I2_aviso_ok = /ya está en Nexbeat/.test(r.I2_aviso_A);
+  r.I2_aviso_ok = /se agregó con tu enlace/.test(r.I2_aviso_A) && !!A.win.document.getElementById('nx-pri-undo');
+  r.I2_enlace_seguro = /~[^\s&]*&2\.\d{80}\.\d{39}/.test(String(sh.text || ''));
+  // I7: con solo el NEXO ID (lo que sabe un relé) no se lee ninguna solicitud entre A y B
+  const readable = (id) => [].concat(r1.events, r2.events).filter((ev) => {
+    try {
+      const raw = Buffer.from(String(ev.content || ''), 'base64');
+      const key = nodeCrypto.createHash('sha256').update('NEXO-REQ-ENC-v1|' + id).digest();
+      const d = nodeCrypto.createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
+      d.setAuthTag(raw.subarray(raw.length - 16));
+      const o = JSON.parse(Buffer.concat([d.update(raw.subarray(12, raw.length - 16)), d.final()]).toString());
+      return o && (o.t === 'req' || o.t === 'acc') && (o.from === idA || o.from === idB);
+    } catch (e) { return false; }
+  }).length;
+  r.I7_sellados = [].concat(r1.events, r2.events).filter((ev) => /^S1:/.test(String(ev.content || ''))).length;
+  r.I7_legibles = readable(idA) + readable(idB);
+  r.I7_ok = r.I7_sellados >= 2 && r.I7_legibles === 0;
   // contraprueba SEC-2: una 'acc' con OTRO código no agrega sola (va a la bandeja)
-  r.I2_ok = r.I2_conectados && r.I2_A_sin_bandeja && r.I2_B_sin_bandeja && r.I2_aviso_ok;
+  r.I2_ok = r.I2_conectados && r.I2_A_sin_bandeja && r.I2_B_sin_bandeja && r.I2_aviso_ok && r.I2_enlace_seguro;
 
   // I3: C usa el mismo enlace después → solicitud normal (código de un uso)
   C.win.bleInterface.localDeviceName = B.win.bleInterface.localDeviceName; // I6: C se pone el nombre de B
@@ -142,7 +166,47 @@ async function addByText(p, text) {
   r.I5_campo = inpB ? inpB.value : '';
   r.I5_ok = /Carla te está esperando/.test(r.I5_pantalla) && r.I5_boton === 'Hablar con Carla' && r.I5_conectando && r.I5_solicitud && r.I5_campo === idC.toUpperCase();
 
-  const ok = r.en_internet && r.I1_ok && r.I2_ok && r.I3_sin_marca && r.I4_ok && r.I5_ok && r.I6_ok;
+  // I8: B con la clave de A del enlace: un «sí» con OTRA clave se descarta; con la del enlace, agregado
+  const idX = 'nx8p2k4m6q', pkA = (hasContact(B, idA) || {}).publicKey || '';
+  const pkOtra = (hasContact(A, idB) || {}).publicKey;
+  B.win.localStorage.setItem('nexo_req_out', JSON.stringify([{ id: idX, at: Date.now(), ic: 'K7F3Q9WZ', k: pkA }]));
+  B.win.NEXO_REQ_FLOOD = { min: 0, max: 100 };
+  B.bi._onNetRequest({ id: idX, pk: pkOtra, name: 'Falso', kind: 'acc', ic: 'K7F3Q9WZ' });
+  await sleep(300);
+  const I8_falso_fuera = !hasContact(B, idX) && !B.bi.pendingRequests().some((x) => x.id === idX);
+  B.bi._onNetRequest({ id: idX, pk: pkA, name: 'Bueno', kind: 'acc', ic: 'K7F3Q9WZ' });
+  await sleep(300);
+  r.I8_ok = !!pkA && I8_falso_fuera && !!hasContact(B, idX);
+  // I9: enlace NUEVO solo con el código (build anterior) → bandeja; enlace de ANTES (sin secreto) → agregado solo con aviso; [Deshacer]
+  A.win.NEXO_REQ_FLOOD = { min: 0, max: 100 };
+  const n9 = inv ? inv.create(idA, 'Ana') : null, v9 = inv ? inv.create(idA, 'Ana', '') : null;
+  const idY = 'nx9y3y5y7y', idZ = 'nx2z4z6z8z';
+  let I9_nuevo_a_bandeja = false, I9_viejo_solo = false, I9_deshacer = false;
+  if (n9 && v9) {
+    A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req', ic: n9.code });
+    await sleep(300);
+    I9_nuevo_a_bandeja = !hasContact(A, idY) && A.bi.pendingRequests().some((x) => x.id === idY && x.inv === true);
+    A.bi._onNetRequest({ id: idZ, pk: pkOtra, name: 'Zeta', kind: 'req', ic: v9.code });
+    await sleep(400);
+    I9_viejo_solo = !!hasContact(A, idZ) && /Zeta se agregó con tu enlace/.test(((A.win.document.getElementById('nx-pri-toast') || {}).textContent || ''));
+    click(A.win, A.win.document.getElementById('nx-pri-undo'));
+    await sleep(300);
+    I9_deshacer = !hasContact(A, idZ);
+  }
+  r.I9 = { I9_nuevo_a_bandeja, I9_viejo_solo, I9_deshacer, n9: !!n9 && /&2\.\d{80}\.\d{39}$/.test(n9.link), v9: !!v9 && !/&2\./.test(v9.link) };
+  r.I9_ok = I9_nuevo_a_bandeja && I9_viejo_solo && I9_deshacer && r.I9.n9 && r.I9.v9;
+  // I10: contacto existente (B) con otra clave por internet: sin firma se ignora; firmada y posterior → «clave cambiada», nunca sustituida
+  const pkBreal = (hasContact(A, idB) || {}).publicKey;
+  A.bi._onNetRequest({ id: idB, pk: pkA, name: 'B', kind: 'req', sgOk: false, ts: Date.now() });
+  await sleep(200);
+  const I10_sin_firma = !(hasContact(A, idB) || {}).pendingKey && (hasContact(A, idB) || {}).publicKey === pkBreal;
+  A.bi._onNetRequest({ id: idB, pk: pkA, name: 'B', kind: 'req', sgOk: true, ts: Date.now() + 1000 });
+  await sleep(200);
+  const cB10 = hasContact(A, idB) || {};
+  r.I10_ok = I10_sin_firma && cB10.pendingKey === pkA && cB10.publicKey === pkBreal;
+  try { A.bi.rejectContactKey(idB); } catch (e) {}
+
+  const ok = r.en_internet && r.I1_ok && r.I2_ok && r.I3_sin_marca && r.I4_ok && r.I5_ok && r.I6_ok && r.I7_ok && r.I8_ok && r.I9_ok && r.I10_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('INVITACION ' + JSON.stringify(r));
   if (!ok) console.log(logs.filter((l) => /INVITE|solicitud|error/i.test(l)).slice(-30).join('\n'));

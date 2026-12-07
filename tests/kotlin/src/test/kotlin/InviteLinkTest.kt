@@ -38,4 +38,18 @@ class InviteLinkTest {
         assertNull(InviteLink.fromReferrer("inv=NX1N36C283-K7F3Q9W0"))
         assertNull(InviteLink.fromReferrer(null))
     }
+    // Seguridad 07-12: tras «&2.» la clave de quien invita (80 cifras) y un secreto (39); el nombre no se lo come y el «referrer» lo conserva
+    @Test fun claveYSecreto() {
+        val k = "2" + "1".repeat(79); val sec = "3".repeat(39)
+        val u = "https://maurizio-bot.github.io/nexo-app/i#NX1N36C283-K7F3Q9WZ~Ana&2.$k.$sec"
+        assertEquals(Pair("nx1n36c283", "K7F3Q9WZ"), InviteLink.parse(u))
+        assertEquals("Ana", InviteLink.name(u))
+        assertEquals("$k.$sec", InviteLink.extra(u))
+        assertEquals("$k.$sec", InviteLink.extra("nexo://i/NX1N36C283-K7F3Q9WZ~&2.$k.$sec"))
+        assertEquals("", InviteLink.name("nexo://i/NX1N36C283-K7F3Q9WZ~&2.$k.$sec"))
+        assertEquals("", InviteLink.extra("https://maurizio-bot.github.io/nexo-app/i#NX1N36C283-K7F3Q9WZ~Ana"))
+        assertEquals("", InviteLink.extra("nexo://i/NX1N36C283-K7F3Q9WZ~Ana&2.$k.${sec}9"))
+        val ref = "inv%3DNX1N36C283-K7F3Q9WZ~Ana%262.$k.$sec"
+        assertEquals("nexo://i/NX1N36C283-K7F3Q9WZ~Ana&2.$k.$sec", InviteLink.fromReferrer(ref))
+    }
 }

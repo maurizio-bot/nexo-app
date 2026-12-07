@@ -655,4 +655,7 @@ export default {
   once_note: "Einmal ansehen: wird nach dem Öffnen gelöscht und blockiert Screenshots, kann aber nicht verhindern, dass jemand es mit einem anderen Handy abfotografiert.",
   chat_unreadable: "Der Verlauf dieses Chats konnte noch nicht gelesen werden. Nichts wurde gelöscht: Es wird automatisch erneut versucht.",
   nexoid_new_damaged: "Deine NEXO ID konnte nicht gelesen werden (sie war beschädigt) und es wurde eine neue erstellt: Deine Kontakte sehen dich als neue Person. Wenn du eine Kopie deines Kontos hattest, kannst du sie wiederherstellen.",
+  pri_unio_enlace: "{name} hat sich über deinen Link hinzugefügt. Kennst du die Person?",
+  pri_deshacer: "Rückgängig",
+  pri_deshecho: "Erledigt: {name} ist nicht mehr in deinen Kontakten.",
 };
