@@ -5,6 +5,9 @@
 //      manda («contacto_actualizado»). Contrapruebas: otro contacto con la misma build sin cambio, sí; un cambio de build de hace mucho, sí.
 //  C3  (Motorola 3239 13:03, «net→ninguno · ventana 45 s»): el contacto dejó de estar en línea por su aviso «me voy» (puso su app
 //      detrás; su nativo sigue escuchando): ni eso ni su vuelta al abrirla mandan diagnóstico. Contraprueba: dejar de oírlo sin «me voy», sí.
+//  C4  (S24 3239 14:58, Vivo «ble→ninguno · ventana 45 s»): el enlace se cortó con la app DETRÁS (el WebView no corre; el nativo marca la
+//      hora real del corte, evAt) y el aviso entró junto con los demás al volver a la app. No es un cambio de ahora: no se manda.
+//      Contraprueba: un corte DESPUÉS de volver (evAt ≥ vuelta), sí.
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -80,7 +83,28 @@ const { importSrc } = require('./srcmod');
     r.C3_me_voy = caso3(true);
     r.C3_sin_me_voy = caso3(false);
     const c3 = r.C3_me_voy === 0 && r.C3_sin_me_voy === 1;
-    r.resultado = c1 && c2 && c3 ? 'OK' : 'FALLA';
+    // C4
+    const caso4 = (cutAntes) => {
+      const informes = [];
+      global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
+      const back = realNow() - 200;
+      const ble = { _linkView: new Map([['nx1ddc1dea', {}]]), net: { peers: new Map(), canReach: () => false, _backAt: back, _ownNetAt: 0 },
+        _bleCutAt: new Map([['nx1ddc1dea', cutAntes ? back - 300000 : back + 100]]) };
+      const q = Object.create(CalidadLive.prototype);
+      q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map();
+      let camino = 'ble'; const cbs = [];
+      q.caminoAhora = () => camino;
+      const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
+      q._vigilarCamino(realNow());
+      camino = 'ninguno'; q._vigilarCamino(realNow());
+      global.setTimeout = st;
+      cbs.forEach((f) => f());
+      return informes.length;
+    };
+    r.C4_cortado_detras = caso4(true);
+    r.C4_cortado_despues = caso4(false);
+    const c4 = r.C4_cortado_detras === 0 && r.C4_cortado_despues === 1 && logs.some((l) => /se cortó con la app detrás/.test(l));
+    r.resultado = c1 && c2 && c3 && c4 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));

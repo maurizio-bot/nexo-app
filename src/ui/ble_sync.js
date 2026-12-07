@@ -29,7 +29,7 @@ import { vaultSyncTombs } from '../vault/vault_manager.js';
 import { groupSyncSend, groupSyncSince, groupSyncShared, groupItems } from './group_sync.js';
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
-var DAY = 86400000, SESSION_MS = 120000, IDS_PER_PKT = 150, MAX_FPS = 1500, MAX_RESEND = 100, CAP_NEAR = 1900;
+var DAY = 86400000, SESSION_MS = 120000, SYNC_BUSY_MS = 20000, IDS_PER_PKT = 150, MAX_FPS = 1500, MAX_RESEND = 100, CAP_NEAR = 1900;
 // 02-12 (dueño: «¿6 h? Está mal»; la sincronía corre al volver la app y cada 15 s con el chat abierto): si el otro SIGUE sin un mensaje,
 // se le vuelve a mandar en 1 min, luego 2, 4, 8… hasta 30 min (antes: una vez y nada en 6 h; diag. dueño 16:24–16:30, «me faltan 1
 // suyo» siete veces y nadie se lo mandaba). La espera que crece evita la ráfaga del diag. S23↔S24 3204 (21:36: los mismos 12 textos en
@@ -133,8 +133,12 @@ export const ackSync = {
     var self = this, nx = _normId(peer);
     if (!srMsg || typeof srMsg.z !== 'string' || !self._syncCanSign(nx)) return;
     var floor = 0, map = self._syncSess(), busy = false;
-    map.forEach(function(v, k) { if (k.indexOf(nx + '|') === 0 && v.role === 'A' && Date.now() - v.at < 20000) busy = true; });
-    if (busy) return; // ya hay una comparación en marcha con él (se pide la sincronía varias veces al conectar)
+    // 07-12 (CI 3244, sincro S1 con la radio lenta): una comparación que ya terminó IGUAL (sin días distintos, sin nada que reenviar)
+    // seguía «en marcha» 20 s y tiraba la siguiente; si en ese rato el chat cambió (se perdió un texto), nadie volvía a comparar hasta
+    // la vuelta del calendario. Terminada sin reenvíos no estorba; y la pedida que choca con una de verdad en marcha se repite al acabar.
+    var left = 0;
+    map.forEach(function(v, k) { if (k.indexOf(nx + '|') === 0 && v.role === 'A' && !v.done && Date.now() - v.at < SYNC_BUSY_MS) { busy = true; left = Math.max(left, SYNC_BUSY_MS - (Date.now() - v.at)); } });
+    if (busy) { self._syncLater(deviceId, nx, left); return; } // ya hay una comparación en marcha con él (se pide la sincronía varias veces al conectar)
     var x = Number(srMsg.x) >= SYNC_X ? SYNC_X : 0; // S2/S3: los dos saben (va firmado en el «sr»)
     self._syncSummary(nx, 0, srMsg.o, x).then(function(S) {
       floor = S.floor;
@@ -152,6 +156,12 @@ export const ackSync = {
       // ya no comparo («me faltan 9» que ya tenía, «le reenvío 6» que ya tenía, en cada vuelta): B usa el mayor de los dos
       self._syncSend(deviceId, nx, sess, 'm', 0, { m: _sums(S.items, _month), f: floor || 0 });
     }).catch(function() {});
+  },
+  // Una sola repetición por contacto, cuando acaba la comparación en marcha (si para entonces está igual, el «sr» lo dice y no hay más)
+  _syncLater(deviceId, nx, left) {
+    var self = this, t = self._syncLaterT || (self._syncLaterT = {});
+    if (t[nx] || typeof self.sendSessionSync !== 'function') return;
+    t[nx] = setTimeout(function() { delete t[nx]; try { self.sendSessionSync(deviceId, nx); } catch (e) {} }, Math.max(0, left) + 500);
   },
   // Lado que contestó (B): guarda la sesión de ese «ss» para aceptar sus «sd»
   _syncAnswered(deviceId, peer, n, floor, x) {
@@ -186,7 +196,7 @@ export const ackSync = {
       if (s === 'm' && msg.r) {
         var months = _diffKeys(_sums(S.items, _month), b.m).slice(0, 6);
         // 03-12: desde el suelo común los meses coinciden = el chat es igual (el total del «sr» se contó con el suelo de B)
-        if (!months.length) { if (!c) { self._syncEqAt = self._syncEqAt || {}; self._syncEqAt[nx] = Date.now(); } console.log('[SYNC] ' + nx + ': ' + (c ? 'grupo ' + c : 'chat') + ' igual desde el suelo común (' + S.items.length + ')'); return; }
+        if (!months.length) { if (!c) { sess.done = true; self._syncEqAt = self._syncEqAt || {}; self._syncEqAt[nx] = Date.now(); } console.log('[SYNC] ' + nx + ': ' + (c ? 'grupo ' + c : 'chat') + ' igual desde el suelo común (' + S.items.length + ')'); return; }
         return self._syncSend(deviceId, nx, sess, 'd', 0, wrap({ q: months, d: _sums(S.items, _day).filter(function(x) { return months.indexOf(_month(x[0] * DAY)) >= 0; }) }));
       }
       if (s === 'd') {
@@ -194,7 +204,7 @@ export const ackSync = {
         var mine = _sums(S.items, _day).filter(function(x) { return q.indexOf(_month(x[0] * DAY)) >= 0; });
         if (!msg.r) return self._syncSend(deviceId, nx, sess, 'd', 1, wrap({ q: q, d: mine }));
         var days = _diffKeys(mine, b.d);
-        if (!days.length) return;
+        if (!days.length) { if (!c) sess.done = true; return; }
         st.days = days;
         return self._syncSendIds(deviceId, nx, sess, S, 0, st, c);
       }

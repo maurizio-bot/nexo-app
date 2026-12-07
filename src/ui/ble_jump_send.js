@@ -51,8 +51,17 @@ export const BLE_JUMP_METHODS = {
     var pr = content.length > 180 ? self.ackSystem.sendChunkedMessage(hop.deviceId, content, { dst: nx }, msgId, seq) : self.ackSystem.sendWithRetry(hop.deviceId, content, msgId, seq, { dst: nx });
     // Seguridad 07-12 (hueco 5): sin custodia de ese puente, la ruta queda castigada (otra ruta o difusión); con ella, limpia
     var rel = self.relay;
-    return Promise.resolve(pr).then(function(v) { if (rel && typeof rel.routeOk === 'function') rel.routeOk(nx, hop.via); return v; }, function(e) {
+    // 07-12 (btcerca K4): si mientras iba por el puente quedó listo el enlace directo, el reenvío directo de «listo» lo saltó (seguía en
+    // vuelo): al terminar o fallar el envío por el puente se mira otra vez (después de que el envío deje de contar como en vuelo)
+    var after = function() {
+      setTimeout(function() {
+        var dev = typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nx) : null;
+        if (dev && _normMac(dev) !== _normMac(hop.deviceId)) self._resendRelayedDirect(nx, dev);
+      }, 0);
+    };
+    return Promise.resolve(pr).then(function(v) { if (rel && typeof rel.routeOk === 'function') rel.routeOk(nx, hop.via); after(); return v; }, function(e) {
       if (rel && typeof rel.routeFailed === 'function' && !(e && /bloquead|BLOCKED|FENIX/i.test(String(e.code || e.message)))) rel.routeFailed(nx, hop.via);
+      after();
       throw e;
     });
   },
@@ -104,10 +113,13 @@ export const BLE_JUMP_METHODS = {
     self._relayedOutMap();
     if (!self._roLoaded) { self._roLoadP.then(function() { self._resendRelayedDirect(nexoId, deviceId); }); return; }
     if (!self._relayedOut.size) return;
-    var ids = [], gone = false;
+    // 07-12 (btcerca K4, CI a306796): los 3 s son para no REPETIR un reenvío directo (varios «listo» seguidos), no para el envío por el
+    // puente: antes se medían desde ese envío y lo que acababa de salir por el puente cuando el enlace directo quedaba listo (0,2 s
+    // después) se saltaba y nadie lo volvía a mirar: si el puente no lo entregaba, el contacto no lo recibía
+    var ids = [], gone = false, now = Date.now();
     self._relayedOut.forEach(function(v, id) {
-      if (Date.now() - v.ts > RO_TTL_MS) { self._relayedOut.delete(id); gone = true; }
-      else if (v.nx === nx && Date.now() - v.ts > 3000) ids.push(id);
+      if (now - v.ts > RO_TTL_MS) { self._relayedOut.delete(id); gone = true; }
+      else if (v.nx === nx && !(v.d && now - v.d < 3000)) ids.push(id);
     });
     if (gone) self._relayedOutSave();
     if (!ids.length) return;
@@ -124,6 +136,7 @@ export const BLE_JUMP_METHODS = {
         if (ids.indexOf(id) < 0) return false;
         if (m.status === 'delivered' || m.status === 'read') { self._relayedOutDone(id); return false; }
         if (btDev && !better && _tooBigForBt(m)) { console.log('[JUMP] ' + id + ' no cabe por Bluetooth: espera Wi-Fi/internet (sin leer del disco)'); return false; }
+        // (lo que aún va por el puente lo vuelve a mirar _sendViaRelay al terminar o fallar ese envío)
         return !self._isMsgInFlight(id);
       }));
     }).then(function(list) {
@@ -131,9 +144,9 @@ export const BLE_JUMP_METHODS = {
         var id = m.msgId || m.messageId || m.id;
         // Ronda 2767: un adjunto sin sus datos (no se pudo leer) no sale como el texto "[adjunto]"
         if (m.attachmentType && !m.attachmentPayload) return;
-        // 07-12: sigue apuntado hasta el ✓✓ (si la app se cierra a medio reenvío, al volver se rescata otra vez); la marca de hora
-        // nueva evita repetirlo en los próximos 3 s (varios «listo» seguidos del mismo enlace)
-        var ro = self._relayedOut.get(id); if (ro) { ro.ts = Date.now(); self._relayedOutSave(); }
+        // 07-12: sigue apuntado hasta el ✓✓ (si la app se cierra a medio reenvío, al volver se rescata otra vez); la marca del reenvío
+        // (d, solo en memoria) evita repetirlo en los próximos 3 s (varios «listo» seguidos del mismo enlace)
+        var ro = self._relayedOut.get(id); if (ro) { ro.d = Date.now(); }
         console.log('[JUMP] ' + id + ' salió por un puente sin ✓✓: se reenvía directo a ' + nx);
         // Como al enviarlo: fotos, vídeos y archivos como archivo; nota de voz, ubicación… como texto con el adjunto
         // dentro (antes la nota de voz salía como archivo); y a quién va (ronda 2766)

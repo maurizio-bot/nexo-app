@@ -30,6 +30,7 @@ function lastGreen() {
   return 'origin/NEXOCHAT';
 }
 
+const HU = require('./huella'), huella0 = HU.huella(); // 07-12: lo que se revisa (subir.js exige que sea lo que se sube)
 const base = opt('--base') || lastGreen();
 const head = opt('--head'); // para revisar a posteriori un rango ya subido (sin --head: el árbol de trabajo)
 let changed = [];
@@ -133,5 +134,7 @@ const verdict = status === 0 ? '\n✓ REVISIÓN PREVIA EN VERDE: se puede subir 
 console.log(verdict);
 try { fs.appendFileSync(logPath, verdict + '\n'); } catch (e) { /* idem */ }
 ST.escribir(Object.assign(ST.leer() || {}, { fin: new Date().toISOString(), verde: status === 0 }));
+// sello solo con la revisión completa (sin --base/--head) y si nada cambió mientras corría
+if (status === 0 && !opt('--base') && !head) { if (HU.huella() === huella0) fs.writeFileSync(HU.SELLO, JSON.stringify({ huella: huella0, at: new Date().toISOString() })); else console.log('OJO: el árbol cambió mientras corría la revisión: sin sello, hay que repetirla'); }
 process.exit(status === 0 ? 0 : 1);
 })();

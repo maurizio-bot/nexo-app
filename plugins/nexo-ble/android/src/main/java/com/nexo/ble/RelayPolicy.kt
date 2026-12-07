@@ -15,6 +15,25 @@ object RelayPolicy {
     const val LIMIT_BURST_MS = 5_000L // los «no» de una misma ráfaga cuentan como UNO (diag. 28-11: «37.ª vez» por ×35 sobres en camino)
     const val LECTURAS_VIGENCIA_MS = 24 * 3_600_000L
     const val LECTURAS_MAX = 12
+    const val LEE_CAIDO_MS = 30_000L; const val LEE_FIRME_MS = 15_000L
+    /** SEG-3 (07-12, = net_publish.myReads/_readsChanged): dónde digo que leo SIN los relés que llevan > 30 s caídos (con otro abierto; sin
+     *  ninguno abierto no cambia nada: es falta de internet), y cuándo decírselo a todos: el mismo conjunto ≥ 15 s (que no baile al abrir). */
+    class LeeVigia {
+        private val down = HashMap<String, Long>(); private var said: String? = null; private var cand: String? = null; private var candAt = 0L
+        @Synchronized fun reads(base: List<String>, open: Set<String>, now: Long): List<String> {
+            if (open.isEmpty()) { down.clear(); return base }
+            return base.filter { u -> if (u in open) { down.remove(u); true } else now - down.getOrPut(u) { now } <= LEE_CAIDO_MS }.ifEmpty { base }
+        }
+        /** true = cambió dónde leo y siguió igual ≥ 15 s: hay que anunciarlo a todos los contactos. La primera vez solo se apunta. */
+        @Synchronized fun changed(k: String, online: Boolean, now: Long): Boolean {
+            if (!online) return false
+            if (said == null) { said = k; return false }
+            if (k.isEmpty() || k == said) { cand = null; return false }
+            if (cand != k) { cand = k; candAt = now; return false }
+            if (now - candAt < LEE_FIRME_MS) return false
+            said = k; cand = null; return true
+        }
+    }
 
     // ===== SEG-3 (07-12): reparto de etiquetas entre relés (= src/core/ruta/reparto.js, mismo hash y orden; vector común) =====
     const val REPARTO_K = 2
@@ -29,6 +48,17 @@ object RelayPolicy {
     }
     /** Huella de la lista común (8 hex), la misma que anuncia la app (ts / tk). */
     fun huellaUniverso(u: List<String>): String = sha256Hex("nexo-rep1|" + u.joinToString(",")).take(8)
+    /** Quien recibe (como escuchaEn de src/core/ruta/reparto.js): ¿escucho la etiqueta en el relé `url`? leo = dónde leo ahora; hist = las
+     *  listas que anuncié en las últimas 24 h. Fuera de la lista común, o si falta uno de los suyos en lo que leo, o alguien puede tener una
+     *  lista vieja sin ninguno de los suyos: en todos (como antes). */
+    fun escuchaEn(tag: String, u: List<String>, leo: List<String>, hist: List<List<String>>, url: String): Boolean {
+        if (url !in u) return true
+        val r = reparto(tag, u)
+        if (r.size < REPARTO_K || r.size >= u.size) return true
+        if (r.any { it !in leo }) return true
+        if (hist.any { l -> r.none { it in l } }) return true
+        return url in r
+    }
     /** Quien manda: de su lista (lee), los que son de la etiqueta; si ninguno, toda su lista (como antes). */
     fun destinosReparto(tag: String, u: List<String>, lee: List<String>?): List<String>? {
         if (lee.isNullOrEmpty()) return lee

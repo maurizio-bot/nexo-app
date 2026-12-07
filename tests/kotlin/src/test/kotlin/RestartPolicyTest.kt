@@ -1,3 +1,4 @@
+import com.nexo.ble.NetBgBackoff
 import com.nexo.ble.NetBg
 import com.nexo.ble.RestartPolicy
 import com.nexo.ble.RestartPolicy.Reason
@@ -53,7 +54,7 @@ class RestartPolicyTest {
         // un día entero sin poder volver (p. ej. sin la exención de batería): 96 alarmas, solo 7 líneas en el registro (1, 2, 4… 64)
         val alarmas = (24 * 60 * 60_000L / RestartPolicy.INTERVAL_MS).toInt()
         assertEquals(96, alarmas)
-        assertEquals(listOf(1, 2, 4, 8, 16, 32, 64), (1..alarmas).filter { NetBg.logFailedTry(it) })
+        assertEquals(listOf(1, 2, 4, 8, 16, 32, 64), (1..alarmas).filter { NetBgBackoff.logFailedTry(it) })
     }
 
     @Test fun alVolverSoloDispositivoConectado() {

@@ -198,7 +198,12 @@ export const bleNativeEvents = {
         var mapNx = _normId(self._macToNexoId.get(_normMac(deviceId)) || '');
         var lostNx = peerUUID ? null : (/^nx[0-9a-z]{8}$/.test(mapNx) && _getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === mapNx; }) ? mapNx : null);
         // Ronda 2760: al diagnóstico (con la dirección: puede haber varios enlaces con el mismo contacto)
-        console.log('[BLEInterface] Enlace ' + (peerUUID || lostNx || '?') + ' (' + _normMac(deviceId).slice(-4) + ') desconectado' + (data.reason ? ': ' + data.reason : ''));
+        // 07-12 (diag. S24 3239 14:58): la hora REAL del corte (evAt del nativo) por contacto, para el vigilante de caminos (calidad_live:
+        // un corte de cuando la app estaba detrás no es un cambio de ahora) y en el registro si llegó tarde (sin ella no se sabía cuándo fue)
+        var evAt = Number(data.evAt) || 0, tardeS = evAt > 0 ? Math.round((Date.now() - evAt) / 1000) : 0;
+        var cutNx = _normId(peerUUID || lostNx || mapNx || '');
+        if (evAt > 0 && /^nx[0-9a-z]{8}$/.test(cutNx)) { self._bleCutAt = self._bleCutAt || new Map(); self._bleCutAt.set(cutNx, evAt); if (self._bleCutAt.size > 300) self._bleCutAt.delete(self._bleCutAt.keys().next().value); }
+        console.log('[BLEInterface] Enlace ' + (peerUUID || lostNx || '?') + ' (' + _normMac(deviceId).slice(-4) + ') desconectado' + (data.reason ? ': ' + data.reason : '') + (tardeS >= 2 ? ' (cortado hace ' + tardeS + ' s: llegó tarde, app detrás)' : '')); // i18n-ok: registro
         // 3068 (diagnóstico automático S24 13-11 15:04, recién actualizado: «enlace_abre_cierra» con el Motorola, su app cerrada): solo
         // cuenta como «abre y cierra» un enlace que llegó a estar LISTO (peerReady). Los intentos «sin servicio» (no_service y su eco
         // sin motivo ~1 s después) nunca abrieron nada: los frena la pausa por no_service y ya salen en el diagnóstico; contarlos

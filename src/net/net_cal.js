@@ -17,7 +17,7 @@ import { _relayHost, _nid } from './net_link_shared.js';
 // por aquí: no se cierra ningún camino. Lo que el nativo subió con la app oculta se une al volver (su bandeja dice cuándo lo guardó).
 // Lo decide el calendario puro (src/core/ruta/calendario.js); aquí solo se le cuentan los hechos y se guarda para sobrevivir al reinicio.
 var CAL_MAX = 300, CAL_P_MAX = 6000, CAL_CADUCA_MS = 7 * 86400000 - 3600000, CAL_CHECK_MS = [600000, 3600000, 21600000], CAL_CHECK_RELAYS = 3;
-var CARRIL = 'net.relay', CAL_AUSENTE_MS = 24 * 3600000;
+var CARRIL = 'net.relay', CAL_AUSENTE_MS = 24 * 3600000, REP_ULTIMO_MS = 180000, REP_OIDO_MS = 120000; // calReparto
 export const netCal = {
   _cal() {
     if (!this._calI) { this._calI = new Calendario({ quien: 'app' }); this._calX = new Map(); this._calStats = { frenados: 0, causas: {} }; this._calLoad(); }
@@ -36,14 +36,6 @@ export const netCal = {
     if (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') return { ok: false, entregado: true, hace: now - (r.entregadoAt || now) };
     if (r.estado !== 'GUARDADO') return { ok: true };
     if (now - r.guardadoAt > CAL_CADUCA_MS) { this._calCausa(k, 'CADUCA', now); return { ok: true, causa: 'CADUCA' }; }
-    // 07-12 (CI datosmoviles F6): guardado solo en el PAR de relés de su etiqueta (reparto, SEG-3) y sin ✓✓ a los 8 s: sale UNA vez a
-    // todos los relés donde lee (net_link.js: el reintento va sin reparto). Si los dos del par se le cayeron (o los soltó) y su último
-    // anuncio aún los nombra, el calendario lo daba por «guardado donde él lee» y nadie lo volvía a subir: esperaba a que volviera.
-    var x = this._calX.get(k);
-    if (x && !x.amp && x.ev && this._repEvs && this._repEvs.has(x.ev) && now - r.guardadoAt >= CAL.SIN_ACK_MIN_MS) {
-      x.amp = true;
-      if (this._calCausa(k, 'REPARTO', now)) { console.log('[RUTA] ' + id + ' para ' + nx + ': guardado solo en el par de relés de su etiqueta y sin ✓✓: sale a todos los suyos'); return { ok: true, causa: 'REPARTO' }; } // i18n-ok: registro
-    }
     return { ok: false, hace: now - r.guardadoAt };
   },
   _calCausa(k, causa, now) {
@@ -67,7 +59,7 @@ export const netCal = {
     var url = (ev && this._okBy && this._okBy.get(ev)) || '';
     cal.resultado(k, CARRIL, { aceptado: true, donde: { tipo: 'rele', url: url } }, now);
     var x = this._calX.get(k) || { chk: 0, urls: [] };
-    if (ev) x.ev = ev;
+    if (ev) { x.ev = ev; x.rep = !!(this._repEvs && this._repEvs.has(ev)); } // SEG-3: quedó solo en el par de su etiqueta (calReparto)
     if (url && x.urls.indexOf(url) < 0) x.urls.push(url);
     if (typeof p === 'string' && p.length <= CAL_P_MAX) x.p = p;
     this._calX.set(k, x);
@@ -118,6 +110,26 @@ export const netCal = {
       if (self._calCausa(k, 'LISTA_NUEVA', now)) { n++; self._calResend(k, false, 'LISTA_NUEVA'); }
     });
     if (n) console.log('[RUTA] ' + nx + ' ya no lee donde quedaron ' + n + ' mensaje(s) guardado(s): se suben donde lee ahora'); // i18n-ok: registro
+    return n;
+  },
+  // SEG-3 (07-12, revisión «APK release delay»): ÚLTIMO RECURSO del reparto. Lo normal: si a su teléfono se le caen los dos relés del par
+  // de una etiqueta, su anuncio de «dónde leo» deja de nombrarlos (net_publish.myReads) y lo guardado en el par sube donde lee
+  // (LISTA_NUEVA). Si aun así, guardado solo en el par hace ≥ REP_ULTIMO_MS, sigue sin ✓✓ con el contacto oyéndose AHORA (en línea y sin
+  // recibirlo), sale UNA vez a todos los relés donde lee. Con el contacto callado (dormido, apagado) no: el reparto se mantiene y el
+  // mensaje espera en su par (7 días). Lo llama el latido; rep y amp se guardan (sobreviven al reinicio).
+  calReparto(now) {
+    var cal = this._cal(), self = this, n = 0;
+    cal.m.forEach(function(r, k) {
+      if (r.estado !== 'GUARDADO' || now - r.guardadoAt < REP_ULTIMO_MS) return;
+      var x = self._calX.get(k), p = (self.peers && self.peers.get(r.nx)) || {}, oido = Math.max(p.lastRx || 0, p.presT || 0);
+      if (!x || !x.rep || x.amp || typeof x.p !== 'string' || oido < r.guardadoAt + CAL.SIN_ACK_MIN_MS || now - oido > REP_OIDO_MS) return;
+      x.amp = true;
+      if (!self._calCausa(k, 'REPARTO', now)) return;
+      n++;
+      console.log('[RUTA] ' + k.slice(11) + ' para ' + r.nx + ': guardado solo en el par de relés de su etiqueta, sin ✓✓ hace ' + Math.round((now - r.guardadoAt) / 60000) + ' min y ' + r.nx + ' en línea: sale una vez a todos los suyos'); // i18n-ok: registro
+      self._calResend(k, true, 'REPARTO');
+    });
+    if (n) this._calSave();
     return n;
   },
   _calResend(k, sinToque, causa) {
@@ -231,7 +243,7 @@ export const netCal = {
     this._calI.m.forEach(function(r, k) {
       if (r.estado !== 'GUARDADO') return;
       var x = self._calX.get(k) || {};
-      out.push([k, r.guardadoAt, x.ev || '', (x.urls || []).slice(0, 4), x.chk || 0, r.reenvioApp ? 1 : 0, typeof x.p === 'string' && x.p.length <= 3000 ? x.p : '']);
+      out.push([k, r.guardadoAt, x.ev || '', (x.urls || []).slice(0, 4), x.chk || 0, r.reenvioApp ? 1 : 0, typeof x.p === 'string' && x.p.length <= 3000 ? x.p : '', (x.rep ? 1 : 0) | (x.amp ? 2 : 0)]);
     });
     this.state.cal = out.slice(-CAL_MAX);
     try { this._saveState(); } catch (e) {}
@@ -243,7 +255,7 @@ export const netCal = {
       var k = a[0], nx = k.slice(0, 10);
       cal.unir([{ msgId: k, ev: 'crear', at: a[1], nx: nx, tipo: 'TEXTO', chars: 0 }, { msgId: k, ev: 'salir', at: a[1], carril: CARRIL }, { msgId: k, ev: 'guardado', at: a[1], carril: CARRIL, donde: { tipo: 'rele', url: (a[3] && a[3][0]) || '' } }]);
       var r = cal.get(k); if (r) r.reenvioApp = a[5] === 1;
-      self._calX.set(k, { ev: typeof a[2] === 'string' ? a[2] : '', urls: Array.isArray(a[3]) ? a[3].filter(function(u) { return typeof u === 'string'; }) : [], chk: Number(a[4]) || 0, p: typeof a[6] === 'string' && a[6] ? a[6] : undefined });
+      self._calX.set(k, { ev: typeof a[2] === 'string' ? a[2] : '', urls: Array.isArray(a[3]) ? a[3].filter(function(u) { return typeof u === 'string'; }) : [], chk: Number(a[4]) || 0, p: typeof a[6] === 'string' && a[6] ? a[6] : undefined, rep: (a[7] & 1) === 1, amp: (a[7] & 2) === 2 });
     });
   },
 };

@@ -89,11 +89,12 @@ Texto original del encargo: `docs/historial/AUDITORIA_CAMINOS.md`.
   Bluetooth (ahora sigue por el Wi-Fi); A2 un texto que encuentra el Wi-Fi caído al salir iba con el orden de los archivos (internet) en vez
   del de los textos (Bluetooth); A3 la pausa de reenvío sin confirmar (hasta 2 min) frenaba también a un camino NUEVO (ahora es por camino);
   F5 el diagnóstico de Wi-Fi Direct decía «no» con el envío yendo por él (MTU mínima + montaje lento).
-- **Apuntados (sin prueba aún, para F2–F4):** `lan.canReach` guarda su propia preferencia (degradado/margen → «otro camino»): con todo lo
-  demás MALO esconde el Wi-Fi aunque `elegir()` lo dejaría (toca `big_file.route`: va con su prueba); `chat_stream._sendFailed` repregunta
-  con el orden de los archivos también para textos (pasarlo al de textos repetiría el mismo Bluetooth que falla: necesita `sin`); un archivo
-  grande «esperando el Wi-Fi» se reintenta cada 15 s y no al quedar listo el Wi-Fi local (sí al encender el otro su Wi-Fi); `_markBleDead`
-  no pasa lo de un enlace soltado a OTRO enlace Bluetooth recién listo del mismo contacto; F1–F2 (matriz y tiempos) sin empezar; E4 y M11b.
+- **Apuntados, HECHOS 07-12 (cada uno roja antes / verde después):** (1) `lan.canReach` cede con el Wi-Fi MALO solo a un camino que no
+  esté también MALO, como `elegir()` (`lanmalo.js`); (2) `chat_stream._sendFailed`: un texto sigue con el orden de los textos y, si da el
+  mismo enlace que falla, sin ese camino (`auditcaminos.js` A4); (3) el archivo grande que espera el Wi-Fi sale al quedar listo un camino
+  (`nexo:ble:linkChange` → `bigFiles.kick`; 12,8 s → 0 s, `lanespera.js`); (4) `_markBleDead` pasa lo del enlace soltado al mejor camino
+  listo por tipo, también OTRO enlace Bluetooth del contacto (`_relinkPorTipo`, `btotroenlace.js`). **Queda:** F1–F2 (matriz y tiempos),
+  F3–F4 y M11b (E4 ya hecho: `llamadacamino.js`).
 
 ## 7. Cómo se actualiza
 Al cerrar un escalón: su documento de detalle (§2), la fila de §4 si cambia el estado y AREAS §2 con su %. Lo cumplido de un plan largo

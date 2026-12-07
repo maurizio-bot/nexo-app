@@ -141,10 +141,15 @@ export const BLE_LINK_METHODS = {
       if (key !== nd && now - (fresh.get(key) || 0) < BLE_DROP_OLD_MS) return; // un enlace recién listo no carga con la soltada de otro
       if (_normId(self._macToNexoId.get(key)) === nx) { self._bleDeadUntil.set(key, until); self._bleDeadStrikes.set(key, { n: n, at: now }); }
     });
-    var next = this._resolveDeviceIdForNexoId(nx); // ya saltea el BT muerto (cooldown) → internet/Wi-Fi si hay
-    if (next && _vNx(next)) {
+    // CAMINOS §6 (apuntado 4, 07-12; btotroenlace.js): el destino lo decide elegir() con el orden de cada tipo (_relinkPorTipo), entre
+    // los caminos LISTOS que no estén marcados: internet, Wi-Fi u OTRO enlace Bluetooth del contacto recién listo (antes solo
+    // internet/Wi-Fi: lo del enlace muerto quedaba colgado de él con un Bluetooth bueno al lado). Sin otro camino, no se mueve nada.
+    var dead = this._bleDeadUntil;
+    var vale = function(d) { var k = _normMac(d); return !!d && k !== nd && !((dead.get(k) || 0) > now); };
+    var dst = this._relinkPorTipo(nd, nx, { nadaSinCamino: true }, vale);
+    var next = dst.text || dst.file;
+    if (next) {
       console.warn('[BLEInterface] BT de ' + nx + ' soltó un mensaje (muerto): re-ruteo a ' + next + ' (lo salto ' + Math.round(ttl / 1000) + ' s' + (n > 1 ? ', soltada n.º ' + n : '') + ')');
-      if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(nd, next);
       if (typeof this._resendPendingMessages === 'function') this._resendPendingMessages(nx);
     }
   },

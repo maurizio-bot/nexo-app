@@ -295,7 +295,7 @@ export class NetLink {
       if (idle) self._probeRelays('callado más de 2 min', RELAY_IDLE_PROBE_MS);
       if (!self._readsChanged()) self._helloAll(false); // 29-11: si cambió dónde leo, a todos (ya saluda dentro)
       try { self._presTick(); } catch (e) {} // 06-12: mi aviso de presencia, uno cada 100 s a la vista
-      try { self.calCheck(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h)
+      try { self.calCheck(now); self.calReparto(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h); SEG-3: último recurso
     }
     self._torTick();
   }
@@ -604,7 +604,7 @@ export class NetLink {
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       if (isBlocked(nx) || fxRevHas(nx)) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
-      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repTo(nx) ? 1 : 0 }); } catch (e) {} // SEG-3: rep
+      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repTo(nx) ? 1 : 0, rf: this._repFrom(nx) ? 1 : 0 }); } catch (e) {} // SEG-3: rep (le publico repartido) y rf (me publica repartido)
     }
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): la parte nativa también escucha mi
     // buzón de solicitudes en segundo plano y avisa. Para eso: todos mis contactos (NEXO ID y nombre: «ya es contacto» y el aviso de
@@ -622,12 +622,13 @@ export class NetLink {
     var cool = this.relayPauses(), nowS = Date.now();
     var gt = []; try { gt = this._bgGrpTags(); } catch (e) {} // 07-12: etiquetas PÚBLICAS de los sobres de mis grupos → grupo y quién (aviso sin la app)
     this._repNote(this.relayUrls()); // SEG-3: lo que leerá mi parte nativa también es una lista que alguien puede tener
-    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : ''); }).join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(','); // 3323; 07-12 gt
+    var rh = []; try { rh = this._repHist(); } catch (e) {} // SEG-3 (07-12): la parte nativa escucha repartido como la app (escuchaEn)
+    var sig = list.map(function(c) { return c.nx + c.kraw + (c.lee || []).join(';') + (c.rep ? 'r' : '') + (c.rf ? 'f' : ''); }).join(',') + '|' + this._repU().join(',') + '|' + this.relayUrls().join(',') + '|' + lo.join(',') + '|' + Object.keys(cool).filter(function(u) { return cool[u].hasta > nowS; }).map(function(u) { return u + cool[u].hasta; }).join(',') + '|' + known.map(function(k) { return k.nx + ':' + k.name; }).join(',') + '|' + reqOut.join(',') + '|' + helperList().join(',') + '|' + gt.map(function(x) { return x.p; }).join(',') + '|' + rh.map(function(l) { return l.join(','); }).join(';'); // 3323; 07-12 gt y rh
     // Desde justo después de lo último que recogió la app (lo ya visto no vuelve a avisar)
     var since = this.state.lastSeen ? this.state.lastSeen + 1000 : Date.now() - 600000;
     if (sig === this._bgSig && !this._bgSinceDirty) return;
     this._bgSig = sig; this._bgSinceDirty = false;
-    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt }); } catch (e) {}
+    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), rh: rh, lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt }); } catch (e) {}
   }
 
   _saveState() {
@@ -677,7 +678,7 @@ export class NetLink {
     if (calId) {
       var per = this.calPermiso(nx, calId, Date.now());
       if (!per.ok) { this._calFreno(nx, calId, per); return true; }
-      if (per.causa === 'REPARTO') { opts = Object.assign({}, opts, { solo: true }); var sinRepAll = true; } // net_cal.js: este sobre, a todos los suyos
+      var sinRepAll = !!(opts && opts.calCausa === 'REPARTO'); // net_cal.calReparto (último recurso): este sobre, a todos los suyos
       // 06-12 (condición 7): la copia de un mensaje de grupo para un miembro que el sobre del grupo ya dejó en un relé que él lee: no sube
       // otro sobre; queda GUARDADA en el calendario (si su app no confirma, el calendario la manda como siempre)
       var gEv = this._grpCov ? await this._grpCovered(nx, calId) : '';
@@ -694,10 +695,7 @@ export class NetLink {
       console.log('[NET] reintento a ' + nx + ': republico el mismo evento (' + String(rep.ev.id || '').slice(0, 8) + ', vez ' + (rep.veces + 1) + ')');
       calPre();
       this._marcar(rep.ev, (opts && opts.calCausa ? 'reenvío ' + opts.calCausa : 'reintento ' + this._claseDe(content)), prio);
-      // 07-12 (CI datosmoviles F6): el reintento (no llegó su ✓✓) va a TODOS los relés donde lee, sin el par del reparto (SEG-3). Con
-      // datos en segundo plano su teléfono escucha solo 2 relés y su último anuncio aún dice 4: si el par de la etiqueta eran los otros
-      // dos, el primer envío y cada reintento se quedaban ahí y el mensaje esperaba a que abriera la app. Lo primero sale repartido.
-      (this._sinRep || (this._sinRep = new WeakSet())).add(rep.ev);
+      if (sinRepAll) (this._sinRep || (this._sinRep = new WeakSet())).add(rep.ev); // un reintento normal sigue repartido (SEG-3)
       var pubR = this._publishOwn(rep.ev, rep.ttl === TTL_MSG ? null : this._ownOnlyFor(nx), nx);
       calOut(pubR, rep.ev.id);
       var nidR = this._newMsgId(content), selfR = this;

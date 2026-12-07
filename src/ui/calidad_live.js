@@ -569,6 +569,17 @@ CalidadLive.prototype._vigilarCamino = function(now) {
     // 02-12 (diag. automático S24 18:09, Roberto «net→ninguno»): con la app 45 min detrás, al volver se descubre que alguien ya no está
     // por internet (no se le oía desde ANTES de volver). No es un cambio de ahora ni un fallo de camino: se apunta como punto de
     // partida, sin diagnóstico automático (antes llegaba uno al desarrollador por cada contacto que se había ido mientras tanto).
+    // 07-12 (diag. automático S24 3239 14:58, Vivo «ble→ninguno · ventana 45 s»): el enlace Bluetooth se cortó con la app DETRÁS (el
+    // WebView no corre; el nativo marca la hora real del corte, evAt) y el aviso entró junto con los demás al volver (cambio de red, relés,
+    // temporizadores: todo en 200 ms). No es un cambio de ahora: se apunta como punto de partida, sin diagnóstico. Un corte después de volver sí cuenta.
+    if (c === 'ninguno' && v.c === 'ble' && !v.seq) {
+      var bkB = (ble.net && ble.net._backAt) || 0, cutB = 0;
+      try { cutB = (ble._bleCutAt && ble._bleCutAt.get(nx)) || 0; } catch (e) {}
+      if (bkB && now - bkB < 60000 && cutB && cutB < bkB) {
+        console.log('[CAMINO] ' + nx + ' ble→ninguno: el enlace se cortó con la app detrás (hace ' + Math.round((now - cutB) / 1000) + ' s), se ve al volver (no es un cambio de ahora)'); // i18n-ok: registro
+        v.c = c; v.vuelta = now; v.desde = now; return;
+      }
+    }
     if (c === 'ninguno' && v.c === 'net' && !v.seq) {
       var nt = ble.net, back = (nt && nt._backAt) || 0, pr = null;
       try { pr = nt && nt.peers && nt.peers.get(nx); } catch (e) {}

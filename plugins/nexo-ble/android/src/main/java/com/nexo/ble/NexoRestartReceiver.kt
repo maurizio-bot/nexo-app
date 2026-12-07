@@ -68,7 +68,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
 
         // Resultado de una vuelta: al registro nativo (el MISMO archivo que lee el diagnóstico, compartido con el plugin como en
         // NexoConnection). Una vuelta buena se anota siempre (es una vuelta de verdad) y pone a cero la racha de fallos; un fallo
-        // seguido (p. ej. sin la exención de batería, cada 15 min) solo el 1.º, 2.º, 4.º, 8.º… (NetBg.logFailedTry).
+        // seguido (p. ej. sin la exención de batería, cada 15 min) solo el 1.º, 2.º, 4.º, 8.º… (NetBgBackoff.logFailedTry).
         fun noteOutcome(ctx: Context, reason: RestartPolicy.Reason, error: String?) {
             try {
                 val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -78,7 +78,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
                 } else {
                     val n = prefs.getInt(KEY_FAILS, 0) + 1
                     prefs.edit().putInt(KEY_FAILS, n).apply()
-                    if (NetBg.logFailedTry(n)) nlog(ctx, "WARN", "No se pudo volver sola tras ${reason.why}: $error" + if (n > 1) " ($n fallos seguidos)" else "")
+                    if (NetBgBackoff.logFailedTry(n)) nlog(ctx, "WARN", "No se pudo volver sola tras ${reason.why}: $error" + if (n > 1) " ($n fallos seguidos)" else "")
                 }
             } catch (e: Throwable) { }
         }

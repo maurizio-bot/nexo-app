@@ -44,7 +44,8 @@ object NetBgSaved {
                  val lo: List<String> = emptyList(), // fase 1 (28-11): los de reserva que solo se escuchan (la misma escucha que la app)
                  val cool: Map<String, RelayPolicy.Pause> = emptyMap(), // fase 1: las pausas de la app (no se guardan en disco)
                  val gtags: Map<String, NetBgGrp.Tag> = emptyMap(), // 07-12: etiquetas públicas de los sobres de mis grupos (NetBgGrp)
-                 val ru: List<String> = emptyList()) // SEG-3 (07-12): la lista común de relés con la que se reparten las etiquetas
+                 val ru: List<String> = emptyList(), // SEG-3 (07-12): la lista común de relés con la que se reparten las etiquetas
+                 val rh: List<List<String>> = emptyList()) // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (escuchaEn)
     class Saved(val cfg: Config, val ack: Map<String, ByteArray>, val out: String? = null)
     class BadConfig(msg: String) : Exception(msg)
 
@@ -61,7 +62,7 @@ object NetBgSaved {
                     val c = it.getJSONObject(i)
                     val nx = c.optString("nx", ""); val kraw = c.optString("kraw", "")
                     if (nx.isEmpty() || kraw.isEmpty()) throw BadConfig("configuración ilegible")
-                    list.add(NetBg.Contact(nx.lowercase(), c.optString("name"), Secp256k1.unhex(kraw), urls(c.optJSONArray("lee")), c.optInt("rep", 0) == 1))
+                    list.add(NetBg.Contact(nx.lowercase(), c.optString("name"), Secp256k1.unhex(kraw), urls(c.optJSONArray("lee")), c.optInt("rep", 0) == 1, c.optInt("rf", 0) == 1))
                 }
             }
         } catch (e: Exception) { throw BadConfig("configuración ilegible") }
@@ -73,7 +74,13 @@ object NetBgSaved {
             o.optJSONArray("reqOut")?.let { for (i in 0 until it.length()) { val nx = it.optString(i).lowercase(); if (nx.isNotEmpty()) reqOut.add(nx) } }
         } catch (e: Exception) { }
         val gt = try { NetBgGrp.parse(o.optJSONArray("gt")) } catch (e: Exception) { emptyMap() }
-        return Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), cool, gt, urls(o.optJSONArray("ru")))
+        return Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), cool, gt, urls(o.optJSONArray("ru")), hists(o.optJSONArray("rh")))
+    }
+    // SEG-3 (07-12): las listas anunciadas en 24 h (como mucho 20)
+    private fun hists(a: JSONArray?): List<List<String>> {
+        val out = ArrayList<List<String>>()
+        try { a?.let { for (i in 0 until minOf(it.length(), 20)) out.add(urls(it.optJSONArray(i))) } } catch (e: Exception) { }
+        return out
     }
     // Fase 1: una lista de relés (wss:// o, en pruebas, ws://), como mucho RelayPolicy.LECTURAS_MAX
     private fun urls(a: JSONArray?): List<String> {
@@ -85,7 +92,8 @@ object NetBgSaved {
     // ---------- en disco (el texto que se cifra) ----------
     fun configJson(c: Config): String = JSONObject()
         .put("v", 1).put("me", c.me.lowercase()).put("relays", JSONArray(c.relays)).put("since", c.since).put("reqSince", c.reqSince)
-        .put("contacts", JSONArray(c.contacts.map { JSONObject().put("nx", it.nx).put("name", it.name).put("kraw", Secp256k1.hex(it.kraw)).put("lee", JSONArray(it.lee)).put("rep", if (it.rep) 1 else 0) }))
+        .put("contacts", JSONArray(c.contacts.map { JSONObject().put("nx", it.nx).put("name", it.name).put("kraw", Secp256k1.hex(it.kraw)).put("lee", JSONArray(it.lee)).put("rep", if (it.rep) 1 else 0).put("rf", if (it.rf) 1 else 0) }))
+        .put("rh", JSONArray(c.rh.map { JSONArray(it) }))
         .put("ru", JSONArray(c.ru))
         .put("lo", JSONArray(c.lo))
         .put("known", JSONArray(c.known.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("name", it.value) }))
@@ -111,7 +119,7 @@ object NetBgSaved {
                 for (i in 0 until it.length()) {
                     val c = it.optJSONObject(i) ?: continue
                     val nx = c.optString("nx").lowercase(); val k = c.optString("kraw").lowercase()
-                    if (NX.matches(nx) && HEX.matches(k)) list.add(NetBg.Contact(nx, c.optString("name"), Secp256k1.unhex(k), urls(c.optJSONArray("lee")), c.optInt("rep", 0) == 1))
+                    if (NX.matches(nx) && HEX.matches(k)) list.add(NetBg.Contact(nx, c.optString("name"), Secp256k1.unhex(k), urls(c.optJSONArray("lee")), c.optInt("rep", 0) == 1, c.optInt("rf", 0) == 1))
                 }
             }
             val known = HashMap<String, String>()
@@ -119,7 +127,7 @@ object NetBgSaved {
             val reqOut = HashSet<String>()
             o.optJSONArray("reqOut")?.let { for (i in 0 until it.length()) { val nx = it.optString(i).lowercase(); if (NX.matches(nx)) reqOut.add(nx) } }
             if (!NX.matches(me) || relays.isEmpty()) null
-            else Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), gtags = NetBgGrp.parse(o.optJSONArray("gt")), ru = urls(o.optJSONArray("ru")))
+            else Config(me, relays, o.optLong("since", 0L), list, known, reqOut, o.optLong("reqSince", 0L), helpOf(o), urls(o.optJSONArray("lo")), gtags = NetBgGrp.parse(o.optJSONArray("gt")), ru = urls(o.optJSONArray("ru")), rh = hists(o.optJSONArray("rh")))
         }
     } catch (e: Exception) { null }
 
@@ -165,7 +173,7 @@ object NetBgSaved {
     /** La escucha con lo guardado, igual que netBgConfigImpl + setAckKeysImpl con la app (sin arrancarla). */
     fun apply(bg: NetBg, s: Saved, chunkLoader: ((String) -> List<String>?)? = null) {
         val c = s.cfg
-        bg.configure(c.me, c.relays, c.since, c.contacts, c.known, c.reqOut, c.reqSince, c.lo, gtags = c.gtags, ru = c.ru)
+        bg.configure(c.me, c.relays, c.since, c.contacts, c.known, c.reqOut, c.reqSince, c.lo, gtags = c.gtags, ru = c.ru, rh = c.rh)
         bg.gwHelp = c.gwHelp
         bg.setAckKeys(s.ack)
         bg.outboxLoad(s.out, chunkLoader) // 3268: lo que quedó pendiente de salir (se sube en cuanto haya un relé abierto); 3281: con los trozos de sus archivos

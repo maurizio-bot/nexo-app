@@ -34,13 +34,14 @@
  * él de paso y al conectar (kx) se sabe quién es (identify). Quien busca camino hacia un contacto manda en el 'rq' sus
  * códigos de ahora ('dk', válidos 15 min): un puente que no lo conoce lo reconoce al escanear.
  */
-import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, RQ_PER_LINK_MIN, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
+import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
-import { RUTAS_CASTIGO } from './ble_relay_rutas.js'; // seguridad 07-12 (hueco 5): rutas que no entregan
+import { RUTAS_CASTIGO } from './ble_relay_rutas.js';
+import { RQ_FRENO } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
 var RT_MAX_IDS = 128; // seguridad 07-12 (hueco 5): destinos que se aceptan de un anuncio de rutas
 
@@ -312,15 +313,6 @@ export class BleRelay {
     return !!na && na === _nid(m.get(_mac(b)));
   }
   // T-J1: ¿cuántos 'rq' de este enlace en el último minuto? false si ya pasó del tope
-  _rqRateOk(deviceId) {
-    var now = Date.now(), k = _mac(deviceId) || String(deviceId || ''), m = this._rqRate || (this._rqRate = new Map());
-    var l = (m.get(k) || []).filter(function(t) { return now - t < 60000; });
-    if (l.length >= RQ_PER_LINK_MIN) { m.set(k, l); return false; }
-    l.push(now); m.set(k, l);
-    if (m.size > 200) m.delete(m.keys().next().value);
-    return true;
-  }
-
   // ---------- recepción ----------
   // Devuelve true si el paquete era de jump y ya se atendió aquí (no sigue al resto de la app)
   intercept(p, raw, deviceId) {
@@ -843,7 +835,7 @@ export class BleRelay {
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);
     var disc = { dst: d, ts: now, sent: new Set(), ttl: MAX_HOPS - 1, path: [_pathTag(id, self.me())] };
     self.discoveries.set(id, disc);
-    self._seenAdd('rq:' + id);
+    self._rqSeenAdd(id);
     console.log('[JUMP] Buscando camino hacia ' + d);
     // Ronda 2755: con sus códigos de ahora ('dk') un puente que no lo conoce lo reconoce al escanear
     self._dstTokens(d).then(function(dk) {
@@ -891,9 +883,9 @@ export class BleRelay {
   _handleRq(p, deviceId) {
     var self = this, me = self.me(), now = Date.now();
     var id = String(p.id || ''), d = _nid(p.dst), from = _nid(p.from);
-    if (!id || !_isNx(d) || self.seen.has('rq:' + id)) return;
+    if (!id || !_isNx(d) || self._rqSeenHas(id)) return;
     if (!self._rqRateOk(deviceId)) { if (!self._rqRateSaid || now - self._rqRateSaid > 60000) { self._rqRateSaid = now; console.warn('[JUMP] Demasiadas búsquedas desde un mismo enlace: se ignoran este minuto'); } return; } // T-J1
-    self._seenAdd('rq:' + id);
+    self._rqSeenAdd(id);
     self._touch(deviceId);
     if (from) self.capable.add(from);
     if (d !== me && !self.canRelay()) return; // batería baja: no hago de puente
@@ -995,5 +987,5 @@ export class BleRelay {
   _loadQueue() { loadQueue(this); }
 }
 
-Object.assign(BleRelay.prototype, RUTAS_CASTIGO);
+Object.assign(BleRelay.prototype, RUTAS_CASTIGO, RQ_FRENO);
 export function createRelay(ble) { return new BleRelay(ble); }

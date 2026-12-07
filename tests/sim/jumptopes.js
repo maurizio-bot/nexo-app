@@ -39,9 +39,11 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
   r.ttl_repartido = d ? d.ttl : null; chk('ttl_acotado', d && d.ttl <= 6);
   // rq por enlace
   for (let i = 0; i < 40; i++) rel._handleRq({ type: 'rq', id: 'q' + i, from: nx(), dst: nx(), ttl: 3, path: [] }, X);
-  r.rq_atendidas_X = Array.from(rel.seen.keys()).filter((k) => /^rq:q\d+$/.test(k)).length;
+  // 07-12 (rqvisto.js): las búsquedas van en su propio registro de «ya visto» (_rqSeen), no en `seen`
+  const vistas = () => Array.from((rel._rqSeen || new Map()).keys()).concat(Array.from(rel.seen.keys()).map((k) => k.replace(/^rq:/, '')));
+  r.rq_atendidas_X = vistas().filter((k) => /^q\d+$/.test(k)).length;
   rel._handleRq({ type: 'rq', id: 'qY', from: nx(), dst: nx(), ttl: 3, path: [] }, Y);
-  r.rq_Y_atendida = rel.seen.has('rq:qY');
+  r.rq_Y_atendida = vistas().includes('qY');
   chk('rq_tope_por_enlace', r.rq_atendidas_X <= 30 && r.rq_atendidas_X >= 29 && r.rq_Y_atendida);
   // hp negativo
   const dst = nx();

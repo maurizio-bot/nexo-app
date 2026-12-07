@@ -61,7 +61,8 @@ class NetBg(
 ) {
     @Volatile private var grpGenAt = 0L // SEG-5: último aviso genérico de grupo
     // lee (fase 1, 28-11): relés donde lee ese contacto (ya filtrado con lecturasDe; vacío = no se sabe); rep (SEG-3): escucha repartido
-    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false)
+    // rep = le publico repartido (él escucha en el par de la etiqueta); rf = él me publica repartido (escucho sus etiquetas solo en su par)
+    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false, val rf: Boolean = false)
     // 3190: solicitud de contacto de mi buzón. kind = "req" (me quieren agregar) o "acc" (aceptó una solicitud MÍA); twin = nombre del
     // contacto que ya tengo con ese mismo nombre y otro NEXO ID (posible impostor), o ""
     class Req(val from: String, val name: String, val kind: String, val twin: String = "")
@@ -113,29 +114,6 @@ class NetBg(
         fun helloReplyDue(now: Long, t: Long, lastReplyAt: Long, isReply: Boolean): Boolean =
             !isReply && t > 0 && now - t < HELLO_FRESH_MS && now - lastReplyAt >= HELLO_GAP_MS
         private val SUB = "nexobg"
-        // 3069 (diagnóstico automático del Motorola 13-11 14:42, app en segundo plano): relay.damus.io se cerraba cada 25–100 s
-        // durante casi una hora y se volvía a abrir a los ~10 s. Abrir la conexión ponía los fallos a cero, aunque el relé la
-        // cortara enseguida: la espera nunca crecía (batería). Como en la app (net_link P5): solo una conexión que DURÓ al menos
-        // RELAY_STABLE_MS cuenta como buena; una que se cae antes suma un fallo y la espera crece (10 s, 20 s, 40 s… hasta 5 min).
-        const val RELAY_STABLE_MS = 60_000L
-        // Fallos tras cerrarse una conexión que duró `livedMs` (0 = no llegó a abrir)
-        fun failsAfterClose(fails: Int, livedMs: Long): Int = (if (livedMs >= RELAY_STABLE_MS) 0 else fails) + 1
-        // 30-11 (diag. S24 29-11 noche: nostr.oxtr.dev abría y cerraba cada 5 min durante horas, intento nº 72): un relé que lleva ~40 min
-        // fallando (12 seguidos) pasa a 15 min y, tras 24, a 30 min. Si vuelve la red del teléfono los fallos se olvidan (setNet).
-        fun retryDelayMs(fails: Int): Long = when {
-            fails >= 24 -> 1_800_000L
-            fails >= 12 -> 900_000L
-            else -> minOf(300000L, 5000L * (1L shl minOf(fails, 6)))
-        }
-        // 3188 (diagnóstico automático S24 3082 17-11 04:04): de noche se cerraron 3 de los 4 relés (00:14, 00:14, 01:43) y el registro
-        // no decía si volvían: solo se anotaba el cierre (abrir de nuevo y los intentos fallidos eran mudos). Ahora se anota la vuelta
-        // («abierta otra vez tras N min») y los intentos fallidos 1, 2, 4, 8, 16… (una noche con la red caída: ~7 líneas por relé).
-        fun logFailedTry(fails: Int): Boolean = fails > 0 && (fails <= 2 || (fails and (fails - 1)) == 0)
-        fun reopenNote(closedAt: Long, now: Long): String? {
-            if (closedAt <= 0L || now < closedAt) return null
-            val s = (now - closedAt) / 1000
-            return if (s < 120) "abierta otra vez tras $s s" else "abierta otra vez tras ${s / 60} min"
-        }
         // 3204 (dueño 17-11 «Ok» a 2 conexiones y 2 copias con datos móviles; parte nativa de la 3193): con la app en segundo plano o
         // cerrada escucha esta NetBg, que se suscribía a TODOS los relés: con datos móviles cada evento bajaba una vez por relé (S24 17-11:
         // en 116 min, 1723 de 1896 eventos eran «ya vistos»). Ahora, como la app (net_relays.js _cellReaders): con datos móviles se
@@ -295,6 +273,7 @@ class NetBg(
     private var reqTags = HashSet<String>()         // 3190: pub de las etiquetas de MI buzón de solicitudes (hoy y ayer)
     private var gtags: Map<String, NetBgGrp.Tag> = emptyMap() // 07-12: pub de las etiquetas de los sobres de mis grupos → grupo y quién (NetBgGrp)
     private var tagKeys = ArrayList<ByteArray>()
+    private var tagSkByPub: Map<String, ByteArray> = emptyMap() // SEG-3 (07-12): la clave de cada etiqueta (AUTH solo con las de ese relé)
     private var tagDay = ""
     @Volatile var running = false; private set
     private var thread: Thread? = null
@@ -349,10 +328,10 @@ class NetBg(
     // Fase 1b (29-11, contrato G.2 / A.7 «una sola lista»): con datos móviles este nativo escucha solo 2 relés (listenPlan) pero anunciaba
     // TODOS los de la lista; la app anuncia solo donde escucha. Dos listas distintas = el otro publicaba donde nadie leía. Ahora anuncia
     // lo que de verdad escucha (como la app).
-    fun myReads(): List<String> = myReadsOf(cell, allRelays(), listening)
+    fun myReads(): List<String> = leeVigia.reads(myReadsOf(cell, allRelays(), listening), synchronized(lock) { relays.values.filter { it.ws?.open == true }.map { it.url }.toSet() }, System.currentTimeMillis()) // SEG-3: sin los caídos > 30 s
     /** Todos los relés de mi lista, se escuchen ahora o no (el puente acepta abrir sesión con cualquiera de ellos). */
     fun allRelays(): List<String> = synchronized(lock) { relays.keys.toList().take(RelayPolicy.LECTURAS_MAX) }
-    @Volatile private var listening: List<String> = emptyList()
+    @Volatile private var listening: List<String> = emptyList(); private val leeVigia = RelayPolicy.LeeVigia()
     // Fase 1: dónde lee un contacto (null = no lo sé), solo con relés que conozco
     private fun readsOf(nx: String): List<String>? {
         val p = synchronized(peerReads) { peerReads[nx] } ?: return null
@@ -405,10 +384,12 @@ class NetBg(
     // Fase 1 (28-11): dónde lee cada contacto (nx → (relés, desde cuándo lo sé)): lo da la app al configurar y se pone al día con sus saludos
     private val peerReads = HashMap<String, Pair<List<String>, Long>>()
     @Volatile var repU: List<String> = emptyList(); private set // SEG-3: la lista común de relés públicos con la que se reparten las etiquetas
+    @Volatile var repHist: List<List<String>> = emptyList(); private set // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (la app)
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
-                  lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList()) {
+                  lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList(),
+                  rh: List<List<String>> = emptyList()) {
         synchronized(lock) {
-            this.repU = ru
+            this.repU = ru; this.repHist = rh
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
             if (me.lowercase() != this.me) { relays.values.forEach { it.gapSince = -1L; it.gapAsked = false }; gapsForApp.clear() }
             this.me = me.lowercase(); this.contacts = list
@@ -595,15 +576,15 @@ class NetBg(
     private fun refreshTags(): Boolean {
         val d0 = day(0)
         if (d0 == tagDay) return false
-        val t = HashMap<String, Contact>(); val keys = ArrayList<ByteArray>()
+        val t = HashMap<String, Contact>(); val keys = ArrayList<ByteArray>(); val byPub = HashMap<String, ByteArray>()
         for (c in contacts) for (o in intArrayOf(0, -1)) {
-            val sk = tagKey(c.kraw, me, day(o))
-            t[Secp256k1.hex(Secp256k1.xOnly(sk))] = c; keys.add(sk)
+            val sk = tagKey(c.kraw, me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
+            t[pub] = c; keys.add(sk); byPub[pub] = sk
         }
         // 3190: y mi buzón de solicitudes (hoy y ayer), en la misma suscripción y en las claves de identificación (NIP-42), como la app
         val rt = HashSet<String>()
-        if (me.isNotEmpty()) for (o in intArrayOf(0, -1)) { val sk = reqKey(me, day(o)); rt.add(Secp256k1.hex(Secp256k1.xOnly(sk))); keys.add(sk) }
-        tags = t; reqTags = rt; tagKeys = keys; tagDay = d0
+        if (me.isNotEmpty()) for (o in intArrayOf(0, -1)) { val sk = reqKey(me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk)); rt.add(pub); keys.add(sk); byPub[pub] = sk }
+        tags = t; reqTags = rt; tagKeys = keys; tagSkByPub = byPub; tagDay = d0
         return true
     }
 
@@ -611,7 +592,10 @@ class NetBg(
         var lastPing = System.currentTimeMillis()
         modeKey = ""
         while (running && g == gen) {
-            val changed = synchronized(lock) { refreshTags() }
+            var changed = synchronized(lock) { refreshTags() }
+            // SEG-3 (07-12): cambió dónde leo (un relé abrió o cayó): lo repartido se vuelve a pedir con la lista nueva (escuchaEn)
+            val lk = myReads().joinToString(",") + "|" + synchronized(lock) { relays.values.filter { it.ws?.open == true }.joinToString(",") { it.url } }
+            if (lk != leoKey) { val had = leoKey.isNotEmpty(); leoKey = lk; if (had && contacts.any { it.rf }) changed = true }
             val now = System.currentTimeMillis()
             val list = synchronized(lock) { relays.values.toList() }
             // 3204: con datos móviles solo los 2 primeros sanos de la lista (listenPlan); con Wi-Fi, todos (como siempre)
@@ -628,7 +612,7 @@ class NetBg(
                 if (changed || (!c && r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
-            listening = plan.listen.map { list[it].url }
+            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
@@ -702,9 +686,9 @@ class NetBg(
                 r.ws = null
                 r.gapAsked = false // si se pedía lo de cuando estuvo soltado y no llegó al final (EOSE), se vuelve a pedir
                 if (r.openedAt > 0 && running) r.closedAt = now // al pararse NetBg (vuelve la app) no cuenta como caída
-                r.fails = failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
-                r.retryAt = now + retryDelayMs(r.fails)
-                if (running) log("Relé ${r.url}: $why" + (if (r.fails > 1) " (intento nº ${r.fails}: el siguiente en ${retryDelayMs(r.fails) / 1000} s)" else ""))
+                r.fails = NetBgBackoff.failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
+                r.retryAt = now + NetBgBackoff.retryDelayMs(r.fails)
+                if (running) log("Relé ${r.url}: $why" + (if (r.fails > 1) " (intento nº ${r.fails}: el siguiente en ${NetBgBackoff.retryDelayMs(r.fails) / 1000} s)" else ""))
                 // 3204: con datos móviles, el siguiente de la lista entra ya (sin esperar a la vuelta del bucle)
                 if (running && cell) synchronized(lock) { lock.notifyAll() }
             }, proxy = via)
@@ -714,21 +698,30 @@ class NetBg(
             // 3204: mientras conectaba se paró NetBg o se quitó/soltó este relé: no se deja una conexión abierta sin dueño
             if (!running || r.ws !== ws) { try { ws.close() } catch (e: Exception) { }; return }
             r.openedAt = System.currentTimeMillis() // 3069: abrir no basta para dar el relé por bueno (ver RELAY_STABLE_MS)
-            val note = reopenNote(r.closedAt, r.openedAt)
+            val note = NetBgBackoff.reopenNote(r.closedAt, r.openedAt)
             r.closedAt = 0L
             if (note != null && running) log("Relé ${r.url}: $note")
             try { onRelayOpen?.invoke() } catch (e: Throwable) { }
             subscribe(r)
         } catch (e: Exception) {
             r.ws = null
-            r.fails = failsAfterClose(r.fails, 0L)
-            r.retryAt = System.currentTimeMillis() + retryDelayMs(r.fails)
-            if (running && r.closedAt > 0 && logFailedTry(r.fails)) log("Relé ${r.url}: no se pudo abrir otra vez (intento nº ${r.fails}: el siguiente en ${retryDelayMs(r.fails) / 1000} s; ${failWhy(e)})")
+            r.fails = NetBgBackoff.failsAfterClose(r.fails, 0L)
+            r.retryAt = System.currentTimeMillis() + NetBgBackoff.retryDelayMs(r.fails)
+            if (running && r.closedAt > 0 && NetBgBackoff.logFailedTry(r.fails)) log("Relé ${r.url}: no se pudo abrir otra vez (intento nº ${r.fails}: el siguiente en ${NetBgBackoff.retryDelayMs(r.fails) / 1000} s; ${failWhy(e)})")
         }
     }
 
+    // SEG-3 (07-12, como _tagsOn de la app; plan de ataque punto 12): en este relé, solo las etiquetas que le tocan. Las de un contacto que
+    // me publica repartido (rf), solo en su par de relés (RelayPolicy.escuchaEn); las demás, mi buzón de solicitudes y las de grupos, en
+    // todos (como antes). Antes cada relé recibía TODAS en una suscripción y una firma AUTH con cada clave: podía ligarlas a mi IP.
+    private fun pubsFor(url: String): List<String> = synchronized(lock) {
+        val u = repU; val open = relays.values.filter { it.ws?.open == true }.map { it.url }.toSet()
+        val leo = myReads().filter { it in open }
+        tags.entries.filter { (pub, c) -> !c.rf || RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }.map { it.key } + reqTags + gtags.keys
+    }
+    @Volatile private var leoKey = ""
     private fun subscribe(r: Relay) {
-        val pubs = synchronized(lock) { tags.keys.toList() + reqTags + gtags.keys }
+        val pubs = pubsFor(r.url)
         if (pubs.isEmpty()) return
         // 3204: con Wi-Fi, a un relé que se soltó con datos móviles, desde que se soltó (lo pendiente se da por recibido con su EOSE)
         val c = cell
@@ -767,7 +760,8 @@ class NetBg(
     // NIP-42: se firma el reto del relé con las claves de mis etiquetas (no con el NEXO ID)
     private fun auth(r: Relay, challenge: String) {
         if (challenge.isEmpty()) return
-        val keys = synchronized(lock) { tagKeys.take(40) }
+        val mine = pubsFor(r.url).toSet()
+        val keys = synchronized(lock) { tagSkByPub.filterKeys { it in mine }.values.take(40) }
         for (sk in keys) {
             val ev = event(sk, 22242, listOf(listOf("relay", r.url), listOf("challenge", challenge)), "")
             r.ws?.send(JSONArray(listOf("AUTH", ev)).toString())
@@ -800,7 +794,7 @@ class NetBg(
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
             o.optJSONArray("lr")?.let { a -> val t = o.optLong("t"); val l = (0 until minOf(a.length(), RelayPolicy.LECTURAS_MAX)).map { a.optString(it) }.filter { it.isNotEmpty() && it.length < 200 }
-                if (t > 0) synchronized(peerReads) { val prev = peerReads[c.nx]; if (prev == null || prev.second < t) peerReads[c.nx] = Pair(l, t) } }
+                if (t > 0) synchronized(peerReads) { val prev = peerReads[c.nx]; if (prev == null || prev.second < t) { peerReads[c.nx] = Pair(l, t); if (prev != null && prev.first != l && outbox.leeNueva(c.nx, System.currentTimeMillis()) > 0) log("Internet en segundo plano: ${c.nx} lee en otros relés: lo suyo sin ✓✓ sale otra vez allí") } } }
             // 3234: el saludo de «abrir el chat» lo contesta ya este nativo (la app dormida tardaba 5–33 s en despertar para contestar)
             val now = System.currentTimeMillis()
             if (helloReplyDue(now, o.optLong("t"), synchronized(helloAt) { helloAt[c.nx] ?: 0L }, o.optInt("r") == 1)) {
@@ -901,10 +895,10 @@ class NetBg(
 
     // 3234: contesta el saludo con otro saludo (h:1) marcado como respuesta (r:1: nadie lo vuelve a contestar). Es lo mismo que haría la
     // app abierta (net_link._hello), sin token ni datos de relé propio (esos los manda la app al despertar). TTL_HELLO = 600 s.
-    private fun publishHelloReply(c: Contact) {
+    private fun publishHelloReply(c: Contact, aviso: Boolean = false) { // SEG-3: aviso = no contesta nada: digo que cambió dónde leo
         try {
             val body = JSONObject().put("t", System.currentTimeMillis()).put("w", 0).put("h", 1).put("r", 1).put("lr", JSONArray(myReads())) // fase 1: dónde leo
-            if (publishSealed(c, body, 600L, baja = true)) log("Internet en segundo plano: saludo de ${c.nx} contestado (su app no hace falta despierta)")
+            if (publishSealed(c, body, 600L, baja = true) && !aviso) log("Internet en segundo plano: saludo de ${c.nx} contestado (su app no hace falta despierta)")
         } catch (e: Exception) { log("Internet en segundo plano: no se pudo contestar el saludo ($e)") }
     }
 

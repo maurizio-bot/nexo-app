@@ -59,6 +59,9 @@ export class BigFiles {
     if (!pl || typeof pl.addListener !== 'function') return;
     pl.addListener('onBigProgress', function(ev) { self._progress(ev); });
     pl.addListener('onBigDone', function(ev) { self._done(ev); });
+    // CAMINOS §6 (apuntado 3, 07-12; lanespera.js): lo que espera el Wi-Fi sale AL MOMENTO en que aparece un camino con ese contacto
+    // (mismo Wi-Fi, Bluetooth listo para L2CAP…), no al siguiente reloj de 15 s (medido 12,8 s de espera con el Wi-Fi ya listo)
+    try { if (typeof window !== 'undefined') window.addEventListener('nexo:ble:linkChange', function(e) { self.kick(e && e.detail && e.detail.nexoId); }); } catch (e) {}
     if (typeof pl.l2Info === 'function') pl.l2Info().then(function(r) { self.l2Ok = !!(r && r.ok); }).catch(function() {});
     if (typeof pl.loadFromFile === 'function') pl.loadFromFile({ filename: STATE_FILE }).then(function(r) {
       if (r && r.exists && r.content) try { self.saved = Object.assign(JSON.parse(r.content) || {}, self.saved); } catch (e) {}
@@ -263,6 +266,18 @@ export class BigFiles {
       if (!cur || cur.state !== 'waitwifi') { delete self._wait[id]; return; }
       self.transfer(nx, id).then(function() { delete self._wait[id]; }, function() {});
     }, ms);
+  }
+  // Un camino nuevo con nx: reintenta ya lo que le espera, si ahora hay por dónde (si no, sigue el reloj). Lo que ya va, no se toca.
+  kick(nexoId) {
+    var self = this, nx = _nid(nexoId);
+    if (!nx || !self._wait) return;
+    Object.keys(self._wait).forEach(function(id) {
+      var c = self.st[id];
+      if (!c || c.state !== 'waitwifi' || _nid(c.nx) !== nx || (self._q && self._q[id])) return;
+      if (!self.route(nx)) return;
+      console.log('[BIG] ' + id + ': ya hay camino con ' + nx + ', sale sin esperar al reloj'); // i18n-ok: registro
+      self.retryNow(nx, id);
+    });
   }
   // Un toque en la tarjeta: reintentar ya (sin esperar al reloj)
   retryNow(nx, id) {
