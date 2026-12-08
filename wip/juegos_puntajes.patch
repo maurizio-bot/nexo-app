@@ -1,0 +1,357 @@
+diff --git a/src/ui/game_stats.js b/src/ui/game_stats.js
+index 0e14248..506e198 100644
+--- a/src/ui/game_stats.js
++++ b/src/ui/game_stats.js
+@@ -17,21 +17,41 @@ import { _contactName } from './chat_format.js';
+ 
+ var FILE = 'nexo_game_stats.json';
+ var NX_RE = /^nx[0-9a-z]{8}$/;
+-var _stats = {};         // { <nx>: { <gameId>: { w, l, d } } }
+-var _loaded = false;
++var _stats = {};         // { <nx>: { <gameId>: { w, l, d, b, ob } } }
++var _loaded = false;     // gameStatsInit ya se llamó
++// Dueño 08-12 («que no se pierdan los puntajes»): antes, si la lectura del archivo FALLABA (llave del cifrado en reposo aún no
++// lista, error de E/S), se tomaba como «sin datos» y la siguiente partida GUARDABA ENCIMA solo esa partida: se borraba toda la
++// clasificación. Ahora solo se escribe después de una lectura buena (o de saber que el archivo no existe); lo que se juega
++// mientras tanto se apunta en _ops y se vuelve a aplicar sobre lo leído.
++var _ok = false;         // el archivo se leyó bien (o no existe): ya se puede escribir
++var _ops = [];           // cambios hechos antes de una lectura buena
++var _loading = null;
+ 
+ function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
+-function _load() {
++function _tryLoad() {
++  if (_ok) return Promise.resolve();
++  if (_loading) return _loading;
+   var pl = _pl();
+-  if (!pl || typeof pl.loadFromFile !== 'function') return Promise.resolve(null);
+-  return pl.loadFromFile({ filename: FILE }).then(function (r) { return r && r.exists && r.content ? JSON.parse(r.content) : null; }).catch(function () { return null; });
++  if (!pl || typeof pl.loadFromFile !== 'function') { _ok = true; return Promise.resolve(); }
++  _loading = pl.loadFromFile({ filename: FILE }).then(function (r) {
++    var o = null;
++    if (r && r.exists && r.content) { try { o = JSON.parse(r.content); } catch (e) { o = null; } }   // ilegible = sin datos (no hay nada que salvar)
++    _stats = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
++    var ops = _ops; _ops = []; _ok = true;
++    ops.forEach(function (op) { _apply(op); });
++  }, function () { /* la lectura falló: no se escribe encima; se reintenta en el próximo guardado */ }).then(function () { _loading = null; });
++  return _loading;
++}
++function _write() { var pl = _pl(); if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: FILE, content: JSON.stringify(_stats) }).catch(function () {}); }
++function _save() {
++  if (_ok) { _write(); return; }
++  _tryLoad().then(function () { if (_ok) _write(); });
+ }
+-function _save() { var pl = _pl(); if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: FILE, content: JSON.stringify(_stats) }).catch(function () {}); }
+ 
+ export function gameStatsInit() {
+   if (_loaded) return;
+   _loaded = true;
+-  _load().then(function (o) { if (o && typeof o === 'object' && !Array.isArray(o)) _stats = o; });
++  _tryLoad();
+ }
+ 
+ // Registrar el resultado de UNA partida terminada. La idempotencia (no contar dos veces la misma partida) la hace el
+@@ -46,21 +66,29 @@ function _entry(nx, gameId) {
+   var c = _stats[nx] || (_stats[nx] = {});
+   return c[gameId] || (c[gameId] = { w: 0, l: 0, d: 0 });
+ }
+-export function recordGameResult(nx, gameId, result, myScore, oppScore) {
+-  var g = _entry(nx, gameId); if (!g) return;
+-  if (result === 'win') g.w++;
+-  else if (result === 'loss') g.l++;
+-  else g.d++;
+-  var m = _sc(myScore), o = _sc(oppScore);
+-  if (m >= 0 && m > (g.b | 0)) g.b = m;
+-  if (o >= 0 && o > (g.ob | 0)) g.ob = o;
++function _apply(op) {
++  var g = _entry(op.nx, op.gameId); if (!g) return false;
++  if (op.r === 'win') g.w++;
++  else if (op.r === 'loss') g.l++;
++  else if (op.r === 'draw') g.d++;
++  var ch = !!op.r;
++  if (op.m >= 0 && op.m > (g.b | 0)) { g.b = op.m; ch = true; }
++  if (op.o >= 0 && op.o > (g.ob | 0)) { g.ob = op.o; ch = true; }
++  return ch;
++}
++function _do(op) {
++  if (!_apply(op)) return;
++  if (!_ok) _ops.push(op);
+   _save();
+ }
+-// El puntaje del rival que llega después del resultado (Tetris versus: su evento de fin).
+-export function recordOppScore(nx, gameId, oppScore) {
+-  var g = _entry(nx, gameId), o = _sc(oppScore); if (!g || o < 0) return;
+-  if (o > (g.ob | 0)) { g.ob = o; _save(); }
++export function recordGameResult(nx, gameId, result, myScore, oppScore) {
++  _do({ nx: nx, gameId: gameId, r: result === 'win' ? 'win' : (result === 'loss' ? 'loss' : 'draw'), m: _sc(myScore), o: _sc(oppScore) });
+ }
++// El puntaje del rival que llega después del resultado (Tetris versus: su evento de fin).
++export function recordOppScore(nx, gameId, oppScore) { _do({ nx: nx, gameId: gameId, r: '', m: -1, o: _sc(oppScore) }); }
++// Dueño 08-12: MIS puntos de una partida que aún no termina (la cerré o la app se fue a segundo plano): cuentan para mi mejor
++// puntaje aunque la partida no acabe; el resultado (ganada/perdida) se apunta solo al terminar.
++export function recordMyScore(nx, gameId, myScore) { _do({ nx: nx, gameId: gameId, r: '', m: _sc(myScore), o: -1 }); }
+ // Conecta 4 (dueño 07-12): puntos de un color al terminar. board: 42 casillas '' | 'R' | 'Y'; winner: 'R' | 'Y' | '' (empate).
+ export function c4Score(board, color, winner) {
+   var empty = 0, mine = 0;
+diff --git a/src/ui/nexo_game.js b/src/ui/nexo_game.js
+index ad97abe..2bacc3b 100644
+--- a/src/ui/nexo_game.js
++++ b/src/ui/nexo_game.js
+@@ -22,9 +22,13 @@ export function loadScores() {
+     return Array.isArray(arr) ? arr.filter(function(e) { return e && typeof e.score === 'number'; }) : [];
+   } catch (e) { return []; }
+ }
+-export function addScore(score, saved) {
++export function addScore(score, saved, id) {
++  // id (dueño 08-12): la misma partida se ACTUALIZA, sin duplicar (se guarda también al cerrarla a medias / app en segundo plano).
+   var list = loadScores();
+-  list.push({ score: Math.max(0, Math.floor(score) || 0), saved: Math.max(0, Math.floor(saved) || 0), ts: Date.now() });
++  if (id) list = list.filter(function(e) { return e.id !== id; });
++  var ent = { score: Math.max(0, Math.floor(score) || 0), saved: Math.max(0, Math.floor(saved) || 0), ts: Date.now() };
++  if (id) ent.id = id;
++  list.push(ent);
+   list.sort(function(a, b) { return b.score - a.score; });
+   list = list.slice(0, 10);
+   try { if (window.localStorage) window.localStorage.setItem(LB_KEY, JSON.stringify(list)); } catch (e) {}
+@@ -203,8 +207,13 @@ export function openNexoGame() {
+ 
+   function boom(x, y, color) { for (var i = 0; i < 7; i++) { var a = Math.random() * 6.28, s = 40 + Math.random() * 90; G.parts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.45, t: 0, color: color }); } }
+   function hit(ax, ay, ar, bx, by, br) { var dx = ax - bx, dy = ay - by; return (dx * dx + dy * dy) <= (ar + br) * (ar + br); }
+-  function gameOver() { G.over = true; G.running = false; G.scores = addScore(G.score, G.saved); }
+-  function restart() { G.bullets = []; G.meteors = []; G.contacts = []; G.parts = []; G.power = null; G.score = 0; G.lives = 3; G.saved = 0; G.triple = 0; G.over = false; G.started = true; G.running = true; G.tMeteor = G.tContact = G.tPower = G.t = 0; G.player.x = G.W / 2; G.player.y = G.H - 90; G.target = null; drag = null; }
++  // Dueño 08-12: cada partida con su id; se guarda al terminar Y al cerrarla a medias / app en segundo plano (sin duplicar).
++  function saveRun() { if (!G.runId) G.runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return addScore(G.score, G.saved, G.runId); }
++  function gameOver() { G.over = true; G.running = false; G.scores = saveRun(); }
++  function saveIfPlaying() { if (G.started && !G.over && G.score > 0) { try { saveRun(); } catch (e) {} } }
++  var onVis = function() { if (document.visibilityState === 'hidden') saveIfPlaying(); };
++  document.addEventListener('visibilitychange', onVis);
++  function restart() { G.runId = null; G.bullets = []; G.meteors = []; G.contacts = []; G.parts = []; G.power = null; G.score = 0; G.lives = 3; G.saved = 0; G.triple = 0; G.over = false; G.started = true; G.running = true; G.tMeteor = G.tContact = G.tPower = G.t = 0; G.player.x = G.W / 2; G.player.y = G.H - 90; G.target = null; drag = null; }
+ 
+   function update(dt, now) {
+     if (!G.running) return;
+@@ -271,8 +280,8 @@ export function openNexoGame() {
+     update(dt, now); draw();
+     G.raf = window.requestAnimationFrame ? window.requestAnimationFrame(frame) : 0;
+   }
+-  function close() { G.running = false; if (G.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(G.raf); window.removeEventListener('resize', resize); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp); if (ov.parentNode) ov.parentNode.removeChild(ov); }
+-  closeBtn.onclick = close; ov.__nexoClose = close;
++  function close() { saveIfPlaying(); document.removeEventListener('visibilitychange', onVis); G.running = false; if (G.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(G.raf); window.removeEventListener('resize', resize); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp); if (ov.parentNode) ov.parentNode.removeChild(ov); }
++  closeBtn.onclick = close; ov.__nexoClose = close; ov.__nexoG = G; // __nexoG: pruebas (puntajes.js)
+   ov.__nexoState = function() { return { x: G.player.x, y: G.player.y, started: !!G.started, W: G.W, H: G.H }; }; // gancho de pruebas (3182)
+   if (ctx && window.requestAnimationFrame) G.raf = window.requestAnimationFrame(frame);
+   return ov;
+diff --git a/src/ui/tetris.js b/src/ui/tetris.js
+index 2b52ce2..d727bac 100644
+--- a/src/ui/tetris.js
++++ b/src/ui/tetris.js
+@@ -32,9 +32,15 @@ var LINE_SCORE = [0, 100, 300, 500, 800];
+ export function loadScores() {
+   try { var a = JSON.parse(localStorage.getItem(LB_KEY) || '[]'); return Array.isArray(a) ? a.filter(function(e) { return e && typeof e.score === 'number'; }) : []; } catch (e) { return []; }
+ }
+-function addScore(score, lines) {
+-  var list = loadScores();
+-  list.push({ score: Math.max(0, Math.floor(score) || 0), lines: Math.max(0, Math.floor(lines) || 0), ts: Date.now() });
++// Dueño 08-12 («cerré la partida sin terminarla y no se guardó el puntaje»): antes solo se guardaba al GAME OVER. Ahora cada
++// partida tiene su id y se guarda (se ACTUALIZA, sin duplicar) también al cerrarla a medias y al irse la app a segundo plano
++// (de ahí la puede matar Android sin otro aviso). force: guardar aunque sean 0 puntos (fin de partida, como antes).
++function saveRun(G, force) {
++  if (!G || (!force && !(G.score > 0))) return loadScores();
++  if (!G.runId) G.runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
++  var id = G.runId;
++  var list = loadScores().filter(function(e) { return e.id !== id; });
++  list.push({ id: id, score: Math.max(0, Math.floor(G.score) || 0), lines: Math.max(0, Math.floor(G.lines) || 0), ts: Date.now() });
+   list.sort(function(a, b) { return b.score - a.score; });
+   list = list.slice(0, 10);
+   try { localStorage.setItem(LB_KEY, JSON.stringify(list)); } catch (e) {}
+@@ -191,7 +197,7 @@ function _startLoop(canvas, stat, again) {
+   dropTimer = setInterval(tick, dropInterval(openG.level));
+ }
+ function _onOver(G, canvas, stat, again) {
+-  var list = addScore(G.score, G.lines);
++  var list = saveRun(G, true);
+   again.style.display = '';
+   _render(G, canvas, stat, list);
+   try { _showInfoToast(t('game_tetris_over', 'Fin — ') + G.score + t('game_tetris_pts', ' pts'), 2600); } catch (e) {}
+@@ -238,6 +244,7 @@ function _cell(ctx, c, r, cell, color) {
+   ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, Math.max(2, (cell - 2) * 0.28)); // brillo arriba
+ }
+ function _close() {
++  if (openG && !openG.over) { try { saveRun(openG); } catch (e) {} }   // dueño 08-12: cerrada a medias, sus puntos cuentan
+   if (dropTimer) { clearInterval(dropTimer); dropTimer = null; }
+   if (raf && window.cancelAnimationFrame) { window.cancelAnimationFrame(raf); raf = null; }
+   _paused = false;
+@@ -313,5 +320,8 @@ try {
+     window.__nexoPauseTetris = function() { return _pauseTetris(); };
+     window.__nexoResumeTetris = function() { _resumeTetris(); };
+     window.addEventListener('nexo:game:invite', function() { try { _pauseTetris(); } catch (e) {} });
++    // Dueño 08-12: al irse la app a segundo plano se guardan los puntos de la partida en curso (Android puede cerrarla ahí).
++    document.addEventListener('visibilitychange', function() { try { if (document.visibilityState === 'hidden' && openG && !openG.over) saveRun(openG); } catch (e) {} });
++    window.__nexoTetrisOpenAdd = function(n) { if (openG && !openG.over) openG.score += n | 0; };   // pruebas (puntajes.js)
+   }
+ } catch (e) {}
+diff --git a/src/ui/tetris_versus.js b/src/ui/tetris_versus.js
+index a4f21bf..0d013c9 100644
+--- a/src/ui/tetris_versus.js
++++ b/src/ui/tetris_versus.js
+@@ -25,7 +25,7 @@ import { _normId } from './ble_helpers.js';
+ import { _sendTextTo } from './send.js';
+ import { _contactName, _getCurrentContactId } from './chat_format.js';
+ import { _showInfoToast } from './ui_bits.js';
+-import { recordGameResult, recordOppScore } from './game_stats.js';
++import { recordGameResult, recordOppScore, recordMyScore } from './game_stats.js';
+ import { t } from './i18n.js';
+ // Núcleo PURO reutilizado del modo solo (exportado desde tetris.js sin tocar el solo):
+ import { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop, addGarbage } from './tetris.js';
+@@ -269,7 +269,11 @@ function _cell(ctx, c, r, cell, color) {
+   ctx.fillStyle = color; ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
+   ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, Math.max(2, (cell - 2) * 0.28));
+ }
++// Dueño 08-12: los puntos de una partida a medias (la cierro o la app se va a segundo plano, donde Android puede matarla)
++// cuentan para MI mejor puntaje contra ese rival; ganada/perdida se apunta solo al terminar.
++function _keepMyScore(g) { if (g && !g.over && _myScore(g) > 0) { try { recordMyScore(g.opp, 'tetvs', _myScore(g)); } catch (e) {} } }
+ function _closeOverlay() {
++  if (openGid) _keepMyScore(games[openGid]);
+   if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+   var ov = document.getElementById('tvs-overlay');
+   if (ov) { try { window.removeEventListener('keydown', ov._key); window.removeEventListener('resize', ov._resize); } catch (e) {} if (ov.parentNode) ov.parentNode.removeChild(ov); }
+@@ -302,6 +306,7 @@ function _autoOpenForContact(cid) {
+ }
+ try {
+   if (typeof window !== 'undefined') {
++    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') Object.keys(games).forEach(function (k) { _keepMyScore(games[k]); }); });
+     window.addEventListener('nexo:ble:openChat', function (e) { var d = (e && e.detail) || {}; _autoOpenForContact(d.contactId || (d.contact && (d.contact.nexoId || d.contact.deviceUUID || d.contact.id)) || ''); });
+   }
+ } catch (e) {}
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index 99fc50b..2dfa150 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -436,6 +436,7 @@ const SCENARIOS = [
+   { name: 'stickers (#dueño): A manda un sticker a B; se ve el SVG incorporado (no el JSON), propio y recibido; id desconocido cae a 🎟️; nada de JSON a la vista', args: ['stickers.js'], tag: 'STICKER', logs: 'last_logs_stickers.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'tres en raya (#dueño): A y B juegan por el chat (acción oculta); las jugadas se propagan, el estado se mantiene en ambos, A gana la fila de arriba y una jugada fuera de turno se ignora', args: ['ttt.js'], tag: 'TTT', logs: 'last_logs_ttt.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Conecta 4 (Fase A entretenimiento; dueño 07-12: PUNTAJE por partida —ganar 100 + 3 por hueco, empate 50, perder 2 por ficha, igual en los dos teléfonos— y CLASIFICACIÓN conmigo como fila y selector de juego y de orden por ganadas/por puntaje; roja antes en eaa4b73): A y B juegan por el chat (acción oculta cifrada); las jugadas se propagan con el tablero entero, A gana 4 en vertical, una jugada fuera de turno se ignora y el gid coincide', args: ['connect4.js'], tag: 'C4', logs: 'last_logs_connect4.txt', checks: { resultado: (v) => v === 'OK' } },
++  { name: 'puntajes que no se pierden (dueño 08-12: «cerré la partida sin terminarla y no se guardó el puntaje»; roja antes): Tetris solo y Defensor guardan al cerrar a medias y en segundo plano sin duplicar; Tetris versus deja mis puntos como mejor puntaje sin contar ganada/perdida; si leer la clasificación falla al arrancar, una partida nueva no la borra y se junta al poder leer', args: ['puntajes.js'], tag: 'PUNTAJES', logs: 'last_logs_puntajes.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Tetris (Fase A, solo): lógica determinista (semilla) — arranque limpio, mover/rotar, una fila completa se borra y suma puntos, y el game over se detecta cuando una pieza nueva no entra', args: ['tetris.js'], tag: 'TETRIS', logs: 'last_logs_tetris.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Tetris VERSUS (Fase A; dueño 07-12: cada uno guarda su mejor puntaje y el del rival —el que pierde lo manda en «over», el que gana responde «fin»— y sale en la clasificación por puntaje; roja antes en eaa4b73): A reta a B con semilla compartida (misma cola de piezas), al hacer líneas le manda basura (el tablero del rival crece), basura inválida/duplicada se ignora, y cuando uno topa el otro gana (ranking 1–0 / 0–1)', args: ['tetvs.js'], tag: 'TVS', logs: 'last_logs_tetvs.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'buscar dentro del chat (lupa en la cabecera, barra debajo: filtra burbujas propias y recibidas y cuenta coincidencias)', args: ['search.js'], tag: 'SEARCH', checks: { resultado: (v) => v === 'OK' } },
+diff --git a/tests/sim/puntajes.js b/tests/sim/puntajes.js
+new file mode 100644
+index 0000000..924b62c
+--- /dev/null
++++ b/tests/sim/puntajes.js
+@@ -0,0 +1,115 @@
++// Dueño 08-12: «jugué un partido, lo tuve que cerrar sin terminarlo y no se guardó el puntaje… déjala bien para que no se
++// pierdan los puntajes». Antes los puntos solo se guardaban al GAME OVER (cerrar a medias o que Android matara la app en segundo
++// plano los perdía), y si la lectura de la clasificación fallaba al arrancar, la siguiente partida la GUARDABA ENCIMA (se borraba).
++//  P1 Tetris solo: cerrar a medias guarda los puntos.
++//  P2 Tetris solo: al irse a segundo plano se guardan; seguir jugando y cerrar ACTUALIZA la misma partida (sin duplicar).
++//  P3 Defensor: cerrar a medias guarda los puntos (y una sola vez).
++//  P4 Tetris versus: cerrar a medias deja mis puntos como mi mejor puntaje contra ese rival (y en segundo plano también).
++//  P5 Clasificación: si leerla falla al arrancar, una partida nueva NO borra lo guardado; se suma cuando la lectura funciona.
++// Uso: node puntajes.js <dir_build>
++'use strict';
++const fs = require('fs');
++const path = require('path');
++const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
++const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
++
++const buildDir = path.resolve(process.argv[2]);
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('404 ' + f)); } }
++const logs = [];
++async function boot(name, native) {
++  const vc = new VirtualConsole();
++  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 200))));
++  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
++    url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
++    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
++  });
++  const win = dom.window;
++  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
++  await sleep(600);
++  return { name, native, win };
++}
++function setVis(w, state) {
++  Object.defineProperty(w.document, 'visibilityState', { configurable: true, get: () => state });
++  w.document.dispatchEvent(new w.Event('visibilitychange'));
++}
++const lb = (w, key) => { try { return JSON.parse(w.localStorage.getItem(key) || '[]'); } catch (e) { return []; } };
++const RIVAL = 'nx7a7a7a7a';
++const OTRO = 'nx5b5b5b5b';
++
++(async () => {
++  const radio = new Radio();
++  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', { wifi: 'casa', ioDelay: 5 }); radio.add(nA); nA.load();
++  // P5: clasificación ya guardada de antes + la lectura FALLA al arrancar (llave del cifrado en reposo aún no lista)
++  nA.files.set('nexo_game_stats.json', JSON.stringify({ [OTRO]: { c4: { w: 5, l: 2, d: 1, b: 300, ob: 120 } } }));
++  nA.failLoads = /nexo_game_stats/;
++  const A = await boot('A', nA);
++  const w = A.win;
++  const r = { build: path.basename(buildDir) };
++
++  // P1 Tetris solo: cerrar a medias
++  const TK = 'nexo_tetris_scores_v1';
++  w.localStorage.removeItem(TK);
++  w.__nexoOpenTetris();
++  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ' }));   // caída rápida: suma puntos
++  const pts1 = (function () { const t = w.document.querySelector('.tetris-stat'); const m = t && /(\d+)/.exec(t.textContent); return m ? +m[1] : 0; })();
++  w.__nexoCloseTetris();
++  const l1 = lb(w, TK);
++  r.P1_tetris_cerrar_guarda = pts1 > 0 && l1.length === 1 && l1[0].score === pts1;
++
++  // P2 Tetris solo: segundo plano guarda; seguir y cerrar actualiza la misma (sin duplicar)
++  w.localStorage.removeItem(TK);
++  w.__nexoOpenTetris();
++  if (w.__nexoTetrisOpenAdd) w.__nexoTetrisOpenAdd(40); else w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ' }));
++  setVis(w, 'hidden');
++  const l2a = lb(w, TK);
++  setVis(w, 'visible');
++  if (w.__nexoTetrisOpenAdd) w.__nexoTetrisOpenAdd(60); else w.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ' }));
++  w.__nexoCloseTetris();
++  const l2b = lb(w, TK);
++  r.P2_tetris_segundo_plano = l2a.length === 1 && l2a[0].score >= 40;
++  r.P2_tetris_sin_duplicar = l2b.length === 1 && l2b[0].score >= 100;
++
++  // P3 Defensor: cerrar a medias (una sola vez)
++  const DK = 'nexo_game_scores_v1';
++  w.localStorage.removeItem(DK);
++  w.__nexoOpenGame();
++  const ov = w.document.getElementById('nexo-game-overlay');
++  const G = ov && ov.__nexoG;
++  if (G) { G.started = true; G.running = true; G.score = 250; }
++  setVis(w, 'hidden'); setVis(w, 'visible');
++  if (G) G.score = 270;
++  if (ov && ov.__nexoClose) ov.__nexoClose();
++  const l3 = lb(w, DK);
++  r.P3_defensor_cerrar_guarda = l3.length === 1 && l3[0].score === 270;
++
++  // P4 Tetris versus: cerrar a medias → mi mejor puntaje contra ese rival; segundo plano también
++  const gid = w.__nexoTvsStart(RIVAL);
++  w.__nexoTvsAddScore(gid, 500);
++  w.__nexoCloseTvs();
++  r.P4_versus_cerrar_guarda = w.__nexoGameH2H(RIVAL, 'tetvs').b === 500;
++  w.__nexoTvsAddScore(gid, 200);
++  setVis(w, 'hidden'); setVis(w, 'visible');
++  r.P4_versus_segundo_plano = w.__nexoGameH2H(RIVAL, 'tetvs').b === 700;
++  const h4 = w.__nexoGameH2H(RIVAL, 'tetvs');
++  r.P4_versus_sin_resultado = h4.w === 0 && h4.l === 0 && h4.d === 0;   // a medias no cuenta como ganada/perdida
++
++  // P5: la lectura falló al arrancar; una partida nueva no debe pisar el archivo
++  w.__nexoGameRecord(RIVAL, 'c4', 'win', 150, 20);
++  await sleep(300);
++  let f5 = {}; try { f5 = JSON.parse(nA.files.get('nexo_game_stats.json') || '{}'); } catch (e) { f5 = {}; }
++  r.P5_no_pisa_si_falla_lectura = !!(f5[OTRO] && f5[OTRO].c4 && f5[OTRO].c4.w === 5);
++  nA.failLoads = null;   // la llave ya está lista: el siguiente guardado lee, junta y escribe
++  w.__nexoGameRecord(RIVAL, 'c4', 'loss', 40, 160);
++  await sleep(300);
++  try { f5 = JSON.parse(nA.files.get('nexo_game_stats.json') || '{}'); } catch (e) { f5 = {}; }
++  const o5 = f5[OTRO] && f5[OTRO].c4, n5 = f5[RIVAL] && f5[RIVAL].c4, t5 = f5[RIVAL] && f5[RIVAL].tetvs;
++  r.P5_junta_lo_viejo_y_lo_nuevo = !!(o5 && o5.w === 5 && o5.l === 2 && n5 && n5.w === 1 && n5.l === 1 && n5.b === 150 && t5 && t5.b === 700);
++
++  const keys = Object.keys(r).filter((k) => k !== 'build');
++  const ok = keys.every((k) => r[k] === true);
++  r.resultado = ok ? 'OK' : 'FALLO';
++  try { fs.writeFileSync(path.join(__dirname, 'last_logs_puntajes.txt'), logs.join('\n')); } catch (e) { /* sin registro */ }
++  console.log('PUNTAJES ' + JSON.stringify(r));
++  process.exit(ok ? 0 : 1);
++})().catch((e) => { console.error(e); process.exit(1); });
