@@ -41,6 +41,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   **CI APK 3247 (e1a647a) VERDE 07-12 21:35 México**, dueño avisado. Fénix Entorno fase 2 puntos 1–4 en NEXOCHAT (0e78151 [skip ci],
   462 verdes; entra en la PRÓXIMA APK); sesión «Fenix project completion» archivada. Falta de Fénix: (5) retrato/firma vivos (pantallas
   al dueño antes), fotos/archivos en el respaldo, (6) encenderlo (4 textos al dueño) y medir en teléfonos reales.
+  **Dueño 08-12 ~23:00 México: «sí a todo»:** retrato vivo (cara + voz) Y firma viva, ambos (firma primero; pantallas al dueño
+  antes de cada uno); los 4 textos `fe_claim_me`, `fe_yes_auth`, `fe_yes_nolock`, `fe_hold_send` APROBADOS tal cual.
   **EN CURSO (dueño 07-12 ~22:45): PRUEBA DESTRUCTIVA de seguridad con la APK 3247** (otra IA). Al llegar su informe: contrastarlo
   con el código, separar lo real de lo ya cerrado y arreglar por zonas (grave primero, prueba roja antes). Abierto que puede salir:
   etiquetas de GRUPO en NetBg sin repartir, «búferes por msgId», cifrado sin id de no-contacto sin pasar por Solicitudes (decisión del
