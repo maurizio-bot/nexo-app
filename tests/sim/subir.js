@@ -30,7 +30,9 @@ if (trae.length) no('NEXOCHAT trae cambios de código desde la base común (' + 
 try { sh('git merge -q --no-edit origin/NEXOCHAT'); } catch (e) { no('el merge con NEXOCHAT choca: ' + e.message); }
 if (HU.huella() !== h) { sh('git reset -q --hard ' + antes); no('tras juntar NEXOCHAT el árbol ya no es el revisado'); }
 // B8: la huella revisada viaja en el commit; el CI (sello_ci.js) la recalcula al empezar y para en 1 min si no coincide
-sh('git commit -q --allow-empty -m ' + JSON.stringify('Subida sellada: revisión completa en verde (' + sello.at + ')\n\nSello-revision: ' + h));
+// 08-12 (CI 3249 parado en «sello»): con un solo -m, JSON.stringify dejaba «\\n» LITERAL dentro de las comillas de bash: el «Sello-revision»
+// quedaba pegado a la primera línea y sello_ci.js (que lo busca al principio de una línea) no lo encontraba. Dos -m = dos párrafos.
+sh('git commit -q --allow-empty -m ' + JSON.stringify('Subida sellada: revisión completa en verde (' + sello.at + ')') + ' -m ' + JSON.stringify('Sello-revision: ' + h));
 for (let i = 0; i < 4; i++) {
   try { sh('git push -q origin HEAD:NEXOCHAT'); } catch (e) { execSync('sleep ' + (2 << i)); continue; }
   require('./candado').refrescar(ROOT);
