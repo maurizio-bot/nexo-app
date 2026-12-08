@@ -24,6 +24,12 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **08-12 ~05:20 México — «Revisión de sesiones y documento» (session_011rdCWXCr2gTJ4XMaGLa3yb) = COORDINADORA y ÚNICA que toca código
+  (tiene el candado B7). EMPEZAR AQUÍ.** Dueño aprobó B7 y B8 («si realmente limitan los errores, las aplicas»): hechos en la rama
+  `ccr-2432ef57-qhs7tm` (9bd5f5c) = 7f02 + bloqueos 6c46b34 + segunda APK bd30 + B7 (`tests/sim/candado.js`, rama `candado-codigo`)
+  + B8 (trabajo `sello` del CI, `sello_ci.js`) + FENIX3 arreglada (carrera: su arranque no esperaba al NEXO ID). Revisión completa
+  corriendo desde ~05:20. La sesión «Arreglos 3247 textos y APK» sube SOLA la 7f02 si su vuelta sale verde (se le pidió); luego
+  esta sube la integración con `subir.js`. Al abrir sesión nueva con código: `node tests/sim/candado.js` (quién lo tiene).
 - **08-12 ~05:10 México — «Sesiones abiertas management» (cerrada por límite). EMPEZAR AQUÍ. UNA sola sesión toca código.**
   **1) Revisión estándar con bloqueos (dueño: «reglas inquebrantables… bloqueos reales»):** hecha en la rama `ccr-c09e7b4b-326us2`
   (6c46b34, zona verde): `docs/REVISION.md` (pasos 0–9) + B1 commit de código solo con `node tests/sim/zona.js` en verde, B2 push a
