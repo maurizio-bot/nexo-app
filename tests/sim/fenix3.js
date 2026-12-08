@@ -135,7 +135,11 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   r.F1_lista_firmada = contacts.every((x) => { const s = store(x); return s && s.ros && s.ros.nx === idA && contacts.every((y) => s.ros.cs.indexOf(id(y)) >= 0) && s.ros.g.length === 4; });
   r.F1_sin_llave_legible = contacts.every((x) => !(nat[x].files.get('nexo_fenix_store.json') || '').includes(stA.k || 'x'));
   // Los saludos de A ya en un segmento de mensajes (cifrado con la llave de ANTES de migrar: debe volver igual tras recuperar)
-  const segsOk = () => { const m = json(nat.A, 'nexo_fenix_msgs.json'); return !!(m && m.segs && m.segs.filter((g) => !g.med).reduce((a, g) => a + g.n, 0) >= 4 && m.segs.every((g) => Object.values(g.holders || {}).filter((h) => h.ok).length >= 2)); };
+  // 08-12 (revisión de la integración, fallaba con carga: F4_historial = null): «≥ 4 mensajes en segmentos» no bastaba: el segmento
+  // lleva también las acciones ocultas (nexo_act) y, con la máquina lenta, salía antes del último «hola» (3 saludos + 1 acción); el
+  // saludo que faltaba se quedaba sin segmento (por debajo de segMin) y no volvía nunca. Ahora: los segmentos cubren TODO lo de A.
+  const msgsA = async () => { let n = 0; for (const x of contacts) n += (await P.A.win.vaultLoadMessages(id(x))).filter((m) => m.msgId && (m.content || m.text || m.attachmentType)).length; return n; };
+  const segsOk = async () => { const m = json(nat.A, 'nexo_fenix_msgs.json'); return !!(m && m.segs && m.segs.filter((g) => !g.med).reduce((a, g) => a + g.n, 0) >= Math.max(4, await msgsA()) && m.segs.every((g) => Object.values(g.holders || {}).filter((h) => h.ok).length >= 2)); };
   r.F1_segmentos_s = await waitFor(segsOk, 120000);
   // F1b: migración desde la regla vieja (sin K_bt): se rehace sola con versión nueva
   if (r.F1_reparto_s !== null) {
