@@ -83,7 +83,25 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // reabrir el chat: debe verse
   await closeChat(B); await sleep(500); await openChatWith(B, 'A'); await sleep(1200);
   r.se_ve_al_reabrir = !!doc.querySelector('[data-msg-id="' + mid + '"]');
-  const pasa = r.fallo_armado_usado && r.guardado && r.se_ve_al_reabrir;
+  // 3247 (zona 2): C2 un AUDIO y un VÍDEO-archivo con base64 roto (atob lanzaba DENTRO del pintado, el id ya marcado como dibujado):
+  // la burbuja se ve al momento con el aviso; C3 tras un fallo de pintado, el MISMO id que vuelve a llegar (reenvío) se pinta sin
+  // reabrir el chat (antes: «ya dibujado» y descartado hasta reabrir).
+  const rx = (mid, extra) => B.win.dispatchEvent(new B.win.CustomEvent('nexo:ble:messageReceived', { detail: Object.assign({ msgId: mid, messageId: mid, senderNexoId: idA.toUpperCase(), deviceUUID: idA.toUpperCase(), timestamp: Date.now(), _own: false }, extra) }));
+  const midAu = 'msg' + Date.now() + 'audioroto', midVi = 'msg' + Date.now() + 'videoroto';
+  rx(midAu, { content: JSON.stringify({ type: 'attachment', attachmentType: 'audio', payload: '%%%no-es-base64%%%', meta: { duration: 3, format: 'webm' } }) });
+  rx(midVi, { content: JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: '%%%no-es-base64%%%', meta: { name: 'v.mp4', type: 'video/mp4', size: 10 } }) });
+  await sleep(800);
+  r.c2 = { audio: !!doc.querySelector('[data-msg-id="' + midAu + '"]'), video: !!doc.querySelector('[data-msg-id="' + midVi + '"]') };
+  const midRe = 'msg' + Date.now() + 'reenvio';
+  armed = true;
+  doc.createElement = function (tag) { if (armed && String(tag).toLowerCase() === 'div') { armed = false; throw new Error('fallo de pintado simulado'); } return orig.apply(doc, arguments); };
+  rx(midRe, { content: 'otra vez' });
+  doc.createElement = orig;
+  await sleep(500);
+  rx(midRe, { content: 'otra vez' });
+  await sleep(800);
+  r.c3 = { se_ve_al_reenviar: !!doc.querySelector('[data-msg-id="' + midRe + '"]') };
+  const pasa = r.fallo_armado_usado && r.guardado && r.se_ve_al_reabrir && r.c2.audio && r.c2.video && r.c3.se_ve_al_reenviar;
   r.resultado = pasa ? 'OK' : 'FALLO';
   console.log('CHATPINTA ' + JSON.stringify(r));
   if (!pasa) fs.writeFileSync(path.join(__dirname, 'last_logs_chatpinta.txt'), logs.join('\n'));

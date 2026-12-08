@@ -28,8 +28,13 @@ export async function pendRead(plugin, cid) {
   var r = await _safeNativeCall(plugin, 'loadFromFile', { filename: pendFile(cid) });
   var list = [];
   if (r && r.exists && r.content) {
-    try { var o = JSON.parse(r.content); list = (o && Array.isArray(o.messages)) ? o.messages : []; } catch (e) {
-      // no es JSON (no se arregla reintentando): copia tal cual aparte y se sigue sin él (si la copia no se puede guardar, lanza)
+    try {
+      var o = JSON.parse(r.content);
+      // 3247 (zona 1, hermano): JSON válido de otra forma = como no JSON (antes [] y el archivo se borraba al mezclar)
+      if (!(o && Array.isArray(o.messages) && o.messages.every(function(m) { return m && typeof m === 'object' && !Array.isArray(m); }))) throw new Error('otra forma');
+      list = o.messages;
+    } catch (e) {
+      // no es JSON (u otra forma) (no se arregla reintentando): copia tal cual aparte y se sigue sin él (si la copia no se puede guardar, lanza)
       await _safeNativeCall(plugin, 'saveToFile', { filename: pendFile(cid) + '.roto', content: String(r.content) });
       console.warn('[VaultManager] pendientes de ' + cid + ' no son JSON: copia en ' + pendFile(cid) + '.roto'); // i18n-ok: registro
     }

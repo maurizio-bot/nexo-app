@@ -7,7 +7,7 @@ import { bigTickCap, bigTicksSetApply } from './big_ticks.js';
 import { _b64ToBlob } from './video_tools.js';
 import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_card.js';
 import { registerViewerSource } from './media_swipe.js';   // 3159: deslizar entre las fotos y vídeos del chat en el visor
-import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _normId } from './chat_format.js';
+import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
 import { _clearMessageContainer } from './chat_nav.js';
 import { _editedMark, _fillTextBubble, _renderReactions, _renderedMessageIds, _replyQuoteEl, _validRp } from './chat_actions.js';
 import { starMark } from './chat_star.js'; // 3219: la estrellita de un mensaje destacado
@@ -253,6 +253,25 @@ export function _scheduleScrollToBottom(force) {
   });
 }
 
+// Prueba destructiva 3247 (zona 2): un vídeo-archivo o un audio con base64 roto lanzaba en atob DENTRO del pintado; el id ya estaba
+// marcado como dibujado → la burbuja no salía nunca (ni al reintentar). Ahora: blob URL o null, y en su lugar un aviso en la burbuja.
+function _b64BlobUrl(payload, mime) {
+  try {
+    var chars = atob(String(payload || ''));
+    var bytes = new Uint8Array(chars.length);
+    for (var i = 0; i < chars.length; i++) bytes[i] = chars.charCodeAt(i);
+    var u = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    _objectURLRegistry.push(u);
+    return u;
+  } catch (e) { console.warn('[MAIN] adjunto con datos dañados:', (e && e.message) || e); return null; }
+}
+function _brokenMediaNote(el) {
+  var d = document.createElement('div');
+  d.className = 'nx-media-broken';
+  d.style.cssText = 'padding:8px 12px;opacity:0.8;font-size:13px;';
+  d.textContent = '⚠️ ' + t('media_file_open_fail_a', 'Archivo: no se pudo abrir (') + 'base64)';
+  el.appendChild(d);
+}
 export function _renderMessage(msg, skipSave) {
   try {
     if (!msg) return;
@@ -497,15 +516,8 @@ export function _renderMessage(msg, skipSave) {
             mediaWrapper.appendChild(fimg);
           } else {
             var fvideo = document.createElement('video');
-            var fvByteChars = atob(attachment.payload);
-            var fvByteNums = new Array(fvByteChars.length);
-            for (var fvi = 0; fvi < fvByteChars.length; fvi++) {
-              fvByteNums[fvi] = fvByteChars.charCodeAt(fvi);
-            }
-            var fvByteArray = new Uint8Array(fvByteNums);
-            var fvBlob = new Blob([fvByteArray], { type: fileMime });
-            var fvSrc = URL.createObjectURL(fvBlob);
-            _objectURLRegistry.push(fvSrc);
+            var fvSrc = _b64BlobUrl(attachment.payload, fileMime);
+            if (!fvSrc) { _brokenMediaNote(mediaWrapper); fvSrc = ''; }
             fvideo.src = fvSrc;
             fvideo.style.cssText = 'width:100%;height:auto;max-height:280px;display:block;';
             fvideo.playsInline = true;
@@ -588,15 +600,8 @@ export function _renderMessage(msg, skipSave) {
         // completo («audio/webm;codecs=opus» → "no supported sources") aunque pueda reproducir el contenedor. Se usa solo
         // el CONTENEDOR (audio/webm, audio/mp4…) para el Blob, que es lo que el elemento sabe interpretar.
         var playMime = String(mime).split(';')[0].trim() || ('audio/' + fmt);
-        var byteChars = atob(attachment.payload);
-        var byteNums = new Array(byteChars.length);
-        for (var i = 0; i < byteChars.length; i++) {
-          byteNums[i] = byteChars.charCodeAt(i);
-        }
-        var byteArray = new Uint8Array(byteNums);
-        var audioBlob = new Blob([byteArray], { type: playMime });
-        var audioSrc = URL.createObjectURL(audioBlob);
-        _objectURLRegistry.push(audioSrc);
+        var audioSrc = _b64BlobUrl(attachment.payload, playMime);
+        var audioBroken = !audioSrc; if (audioBroken) audioSrc = '';
         // Dueño 23-11: (1) una BARRA con bolita para adelantar o regresar el audio arrastrando o tocando donde se quiera; la onda se pinta
         // hasta donde va (las barras ya no saltan al azar: su alto sale del id, igual siempre). (2) Las RECIBIDAS sin escuchar llevan el
         // botón y la bolita en cian y un punto junto al tiempo; al darle a reproducir pasan a escuchadas (voice_heard.js, solo aquí).
@@ -619,6 +624,7 @@ export function _renderMessage(msg, skipSave) {
         audioHtml += '<button id="' + audioId + '_rate" class="vn-rate" style="position:relative;overflow:hidden;flex-shrink:0;min-width:42px;height:26px;padding:0 8px;border-radius:13px;background:rgba(255,255,255,0.18);border:none;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">' + _rateLabel(_voiceRate()) + '</button>';
         audioHtml += '</div>';
         contentDiv.innerHTML = audioHtml;
+        if (audioBroken) _brokenMediaNote(contentDiv);
         var rxTs = msg.rxTs || msg.timestamp || msg.ts || Date.now();
         setTimeout(function() {
           var btn = document.getElementById(audioId + '_play');
@@ -833,6 +839,8 @@ export function _renderMessage(msg, skipSave) {
     // funcionar); se liberan al salir del chat
   } catch (e) {
     console.warn('[MAIN] _renderMessage error:', e);
+    // 3247 (zona 2): no queda marcado como dibujado si no se pintó (un reenvío o reabrir el chat lo vuelve a intentar)
+    try { var fid = msg && (msg.msgId || msg.messageId || msg.id); if (fid && !document.querySelector('.message[data-msg-id="' + fid + '"]')) _renderedMessageIds.delete(fid); } catch (e2) {}
   }
 }
 
@@ -897,9 +905,33 @@ export function _onFileProgress(d) {
   if (m[1] !== 'sent') envioProgress(d.fileId); // avanza: se ve el porcentaje, no el envio
 }
 
+// Prueba destructiva 3247 (zona 2): ANTES cada envío armaba en app_setup un temporizador de 12 s que ponía «enviado» SIN mirar el estado:
+// un «fallido» puesto por otro camino (ble_messages: NEXO_updateMessageStatus, sin nexo:ble:ackStatus que lo cancelara) pasaba a ✓ en
+// pantalla y en el vault (tras reiniciar seguía ✓). Ahora el temporizador vive aquí: se cancela en cuanto el mensaje pasa a fallido /
+// entregado / leído, y al vencer solo sube a «enviado» lo que sigue en curso (enviando/en cola/esperando), en pantalla y en el vault.
+var SENT_FALLBACK_MS = 12000, _SF_INFLIGHT = ['sending', 'queued', 'pending'];
+function _sfTimers() { window._sentFallbackTimers = window._sentFallbackTimers || {}; return window._sentFallbackTimers; }
+export function clearSentFallback(msgId) {
+  var tm = _sfTimers();
+  if (tm[msgId]) { clearTimeout(tm[msgId]); delete tm[msgId]; }
+}
+export function armSentFallback(msgId, contactId) {
+  clearSentFallback(msgId);
+  var tm = _sfTimers();
+  tm[msgId] = setTimeout(function() {
+    delete tm[msgId];
+    var cur = _getDomMessageStatus(msgId);
+    if (cur && _SF_INFLIGHT.indexOf(cur) < 0) return;
+    if (cur) _updateMessageStatus(msgId, 'sent');
+    var cid = contactId || _msgContactMap[msgId] || _getCurrentContactId();
+    vaultUpdateMessageStatus(cid || null, msgId, 'sent', { onlyFrom: _SF_INFLIGHT }).catch(function() {});
+  }, (typeof window.NEXO_SENT_FALLBACK_MS === 'number') ? window.NEXO_SENT_FALLBACK_MS : SENT_FALLBACK_MS);
+}
+
 export function _updateMessageStatus(messageId, status) {
   try {
     if (!messageId || !status) return;
+    if (status === 'failed' || status === 'delivered' || status === 'read') clearSentFallback(messageId);
     if (typeof document === 'undefined' || !document) return;   // 3231: la app ya se cerró (un aviso tardío; CI 3095, Estados v3)
     var statusEl = document.querySelector('.msg-status[data-msg-id="' + messageId + '"]');
     if (!statusEl || statusEl.closest('.nx-rej')) return;   // dueño 05-12: «No se entregó» no lo pisa un ✓/✓✓ tardío

@@ -15,7 +15,7 @@ import { _handleShareContacts } from './share_contacts.js';
 import { _handleVoiceToggle, _prewarmMic, voiceSlideStart, voiceSlideMove, voiceSlideEnd, voiceHoldRelease } from './voice.js';
 import { _msgContactMap } from './chat_state.js';
 import { _noteContactMessage } from './send.js';
-import { _renderMessage, _updateMessageStatus, _updateMessageStorageStatus } from './render.js';
+import { _renderMessage, _updateMessageStatus, _updateMessageStorageStatus, armSentFallback, clearSentFallback } from './render.js';
 import { _failStatus } from './ble_helpers.js';
 import { haptic } from './haptics.js'; // NEXO Touch (2968): confirm al enviar, reject si falla de verdad
 import { openStickerPicker, isValidStickerImg, isValidStickerVid } from './stickers.js';
@@ -62,17 +62,9 @@ export async function _sendStickerTo(cid, sticker) {
   try {
     await window.NEXO.app.sendMessage({ content: wire, msgId: msgId, messageId: msgId, seq: seq });
         haptic('confirm'); // NEXO Touch: momento de verdad (mensaje enviado)
-    window._sentFallbackTimers = window._sentFallbackTimers || {};
-    window._sentFallbackTimers[msgId] = setTimeout(function() {
-      _updateMessageStatus(msgId, 'sent');
-      _updateMessageStorageStatus(msgId, 'sent');
-      delete window._sentFallbackTimers[msgId];
-    }, 12000);
+    armSentFallback(msgId, chatContactId); // 3247: solo sube a ✓ lo que sigue en curso (render.js)
   } catch (e) {
-    if (window._sentFallbackTimers && window._sentFallbackTimers[msgId]) {
-      clearTimeout(window._sentFallbackTimers[msgId]);
-      delete window._sentFallbackTimers[msgId];
-    }
+    clearSentFallback(msgId);
     var st = _failStatus(e);
         if (st === 'failed') haptic('reject'); // NEXO Touch: error de verdad (no un «esperando»)
     _updateMessageStatus(msgId, st);
@@ -300,18 +292,10 @@ export function _setupMessageInput() {
       _updateMessageStorageStatus(msgId, 'sending');
       try {
         await window.NEXO.app.sendMessage({ content: wire, msgId: msgId, messageId: msgId, seq: seq });
-        window._sentFallbackTimers = window._sentFallbackTimers || {};
-        window._sentFallbackTimers[msgId] = setTimeout(function() {
-          _updateMessageStatus(msgId, 'sent');
-          _updateMessageStorageStatus(msgId, 'sent');
-          delete window._sentFallbackTimers[msgId];
-        }, 12000);
+        armSentFallback(msgId, chatContactId); // 3247: solo sube a ✓ lo que sigue en curso (render.js)
       } catch (e) {
         console.warn('[MAIN] sendMessage failed:', e.message);
-        if (window._sentFallbackTimers && window._sentFallbackTimers[msgId]) {
-          clearTimeout(window._sentFallbackTimers[msgId]);
-          delete window._sentFallbackTimers[msgId];
-        }
+        clearSentFallback(msgId);
         // Ronda 2767: si se espera a un camino (sin clave aún, contacto ausente, Wi-Fi cortado) queda pendiente, sin "!"
         var st = _failStatus(e);
         _updateMessageStatus(msgId, st);

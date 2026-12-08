@@ -120,9 +120,15 @@ function _blockFileName(cid, n) { return VAULT_MESSAGES_PREFIX + cid + '.b' + n 
 var _segs = new Map();
 // Toda lista ENTERA de un chat pasa por aquí (leída o guardada): la caché y el índice de pendientes (vault_pend_idx.js)
 function _cacheSet(cid, list) { _msgCache.set(cid, list); pendIdxNote(cid, list); }
+// Prueba destructiva 3247 (zona 1): ANTES un JSON válido de otra forma ({"messages":123}, {"foo":1}…) devolvía [] → chat vacío y, al
+// escribir, ese bloque «vacío» se BORRABA. Ahora solo vale una lista de objetos (o { messages: lista }); lo demás LANZA, igual que
+// lo que no es JSON (bloque opaco / copia del vivo, A2).
 function _parseList(content) {
   var data = JSON.parse(content);
-  return Array.isArray(data.messages) ? data.messages : (Array.isArray(data) ? data : []);
+  var list = Array.isArray(data) ? data : ((data && Array.isArray(data.messages)) ? data.messages : null);
+  if (!list) throw new Error('historial con otra forma');
+  for (var i = 0; i < list.length; i++) { var m = list[i]; if (!m || typeof m !== 'object' || Array.isArray(m)) throw new Error('historial con otra forma'); }
+  return list;
 }
 function _fixIds(msgs) {
   msgs.forEach(function(m) { var mid = m.msgId || m.messageId || m.id || ('msg_' + (m.timestamp || Date.now())); m.msgId = mid; m.messageId = mid; });
@@ -156,7 +162,8 @@ async function _readDisk(plugin, cid) {
       return { f: b.f, lv: b.lv || 0, n: b.n || 0, msgs: null };
     };
     return _safeNativeCall(plugin, 'loadFromFile', { filename: b.f }).then(function(r) {
-      if (!(r && r.exists && r.content)) { console.warn('[VaultManager] falta el bloque ' + b.f + ' del historial de ' + cid); return null; }
+      // 3247 (zona 1): ANTES se quitaba del índice (al reescribirlo, perdido aunque el archivo volviera): se conserva como opaco
+      if (!(r && r.exists && r.content)) return opaque('falta del disco');
       try { return { f: b.f, lv: b.lv || 0, n: 0, msgs: _fixIds(_parseList(r.content)) }; } catch (e) { return opaque('no es JSON'); }
     }, function(e) { return opaque((e && e.message) || e); });
   });
@@ -830,8 +837,10 @@ var _gone = new Set();
 function _noteGone(id) { _gone.add(id); if (_gone.size > 500) _gone.delete(_gone.values().next().value); }
 var _STATUS_RANK = { failed: 0, pending: 1, queued: 2, sending: 3, sent: 4, delivered: 5, read: 6 };
 function _statusRank(s) { return _STATUS_RANK[s] || 0; }
-export async function vaultUpdateMessageStatus(contactNexoId, msgId, status) {
+// opts.onlyFrom: lista de estados desde los que se permite el cambio (3247: el «enviado» de respaldo no pisa un fallido)
+export async function vaultUpdateMessageStatus(contactNexoId, msgId, status, opts) {
   if (!msgId || !status) return false;
+  var onlyFrom = opts && Array.isArray(opts.onlyFrom) ? opts.onlyFrom : null;
   var tried = Object.create(null);
   async function updateInContact(cid) {
     if (!cid) return false;
@@ -844,6 +853,7 @@ export async function vaultUpdateMessageStatus(contactNexoId, msgId, status) {
         return (m.msgId || m.messageId || m.id) === msgId;
       });
       if (idx < 0) return false;
+      if (onlyFrom && onlyFrom.indexOf(messages[idx].status) < 0) return true;
       // FIX v2.2.3: no degradar (p.ej. 'sent' tardío pisando 'delivered'/'read')
       if (_statusRank(status) < _statusRank(messages[idx].status) && !(status === 'failed' && _statusRank(messages[idx].status) < 5)) return true;
       var _prevSt = messages[idx].status;

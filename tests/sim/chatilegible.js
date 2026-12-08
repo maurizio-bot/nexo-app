@@ -144,6 +144,55 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.c6 = { marcas: tb };
   ok.C6 = tb.indexOf('msg_' + (t0 + 1)) >= 0 && tb.indexOf('msg_' + (t0 + 2)) >= 0;
 
+  // C7 (prueba destructiva 3247, zona 1): un bloque JSON VÁLIDO con otra forma ({"messages":123}, {"foo":1}, {"messages":"hola"},
+  // [1,2]) se tomaba como LISTA VACÍA → al escribir, el bloque «vacío» se BORRABA. Ahora se conserva opaco (como el que no es JSON).
+  const raros = ['{"messages":123}', '{"foo":1}', '{"messages":"hola"}', '[1,2]'];
+  r.c7 = [];
+  ok.C7 = true;
+  for (let q = 0; q < raros.length; q++) {
+    const N7 = 'nxilegib7' + q;
+    await chat(N7, 250);
+    const b7 = blocks(N7)[0];
+    disk.set(b7, raros[q]);
+    await restart();
+    const l7a = await V.vaultLoadMessages(N7);
+    await V.vaultAppendMessage(N7, mk(251));
+    await settle(N7);
+    await restart();
+    const l7b = await V.vaultLoadMessages(N7);
+    let idx7 = []; try { idx7 = JSON.parse(disk.get(pre + N7 + '.idx.json')).blocks.map((b) => b.f); } catch (e) {}
+    const c = { forma: raros[q], al_abrir: l7a.length, tras: l7b.length, bloque_conservado: disk.get(b7) === raros[q], en_indice: idx7.indexOf(b7) >= 0 };
+    r.c7.push(c);
+    if (!(c.bloque_conservado && c.en_indice && l7b.length === 151)) ok.C7 = false;
+  }
+  // C8 (ídem): el VIVO con JSON válido de otra forma se tomaba como vacío y se reescribía (se perdían sus mensajes): se conserva su copia
+  const N8 = 'nxilegib08', raro8 = '{"messages":{"m201":1}}';
+  await chat(N8, 250);
+  disk.set(pre + N8 + '.json', raro8);
+  await restart();
+  await V.vaultLoadMessages(N8);
+  await V.vaultAppendMessage(N8, mk(251));
+  await settle(N8);
+  const copia8 = files(N8).filter((f) => disk.get(f) === raro8);
+  r.c8 = { copia_del_vivo: copia8 };
+  ok.C8 = copia8.length === 1;
+  // C9 (ídem): un bloque que FALTA del disco se quitaba del índice al reescribirlo (si vuelve, p. ej. de una copia, ya no se leía):
+  // se conserva en el índice como incompleto (y al volver el archivo se lee)
+  const N9 = 'nxilegib09';
+  await chat(N9, 250);
+  const b9 = blocks(N9)[0], cont9 = disk.get(b9);
+  disk.delete(b9);
+  await restart();
+  await V.vaultLoadMessages(N9);
+  for (let i = 251; i <= 370; i++) await V.vaultAppendMessage(N9, mk(i)); // sella un bloque nuevo → se reescribe el índice
+  await settle(N9);
+  let idx9 = []; try { idx9 = JSON.parse(disk.get(pre + N9 + '.idx.json')).blocks.map((b) => b.f); } catch (e) {}
+  disk.set(b9, cont9); // vuelve el archivo
+  await restart();
+  const l9 = await V.vaultLoadMessages(N9);
+  r.c9 = { en_indice: idx9.indexOf(b9) >= 0, al_volver: l9.length };
+  ok.C9 = idx9.indexOf(b9) >= 0 && l9.length === 370;
+
   r.ok = ok;
   r.resultado = Object.values(ok).every(Boolean) ? 'OK' : 'FALLO';
   out('CHATILEGIBLE ' + JSON.stringify(r));
