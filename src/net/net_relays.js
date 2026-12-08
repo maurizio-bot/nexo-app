@@ -1,4 +1,4 @@
-import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event } from './net_link_shared.js';
+import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
@@ -64,6 +64,7 @@ export const netRelays = {
         self._netChangeAt = 0;
       }
       if (self._openCount() === 1) {
+        self._deafEnd(Date.now()); // a0 (diag. S24 3239 16:49): fin del rato sin relés (no cuenta como silencio de nadie)
         console.log('[NET] Conectado a internet por ' + (self._isOwn(url) ? 'el relé propio ' + _relayHost(url) : 'relés públicos')); // i18n-ok: registro
         try { if (self._netTryAt && !noted && typeof window.NEXO_noteConnect === 'function') window.NEXO_noteConnect('internet', Date.now() - self._netTryAt); } catch (e) {} // 3081
         self._netTryAt = 0;
@@ -101,7 +102,7 @@ export const netRelays = {
       self._ownSync(); // 3151: se cayó el propio → a leer de todos los públicos ya; se cayó el lector → el siguiente
       // 3151: el propio caído se reintenta a su hora (≤ OWN_RETRY_MAX_MS) aunque haya otros abiertos: se vuelve a él en segundos
       if (self._isOwn(url) && !r._sidelined) setTimeout(function() { if (!r.ws && self.relays.get(url) === r) self._connect(url); }, delay + 50);
-      if (was && !self.online()) { console.log('[NET] Sin relés: internet no disponible'); self._ownNetAt = Date.now(); self._peersDownSoon(); }
+      if (was && !self.online()) { console.log('[NET] Sin relés: internet no disponible'); self._ownNetAt = Date.now(); self._deafStart(self._ownNetAt); self._peersDownSoon(); }
       if (was && !r.gw && !self._realOpenCount() && self.gw && typeof self.gw.realLost === 'function') self.gw.realLost();
       if (!was && r.fails >= RELAY_DEAD_FAILS) self._spareCheck(); // 3114: no conecta → reserva al momento (sin esperar al latido)
       // 3114: un relé que se cae (o cuyo primer reintento falla) vuelve a probarse a su hora (unos segundos) aunque haya otros abiertos:
@@ -144,6 +145,26 @@ export const netRelays = {
     if (!this._downT) return;
     clearTimeout(this._downT); this._downT = null;
     console.log('[NET] Relés de vuelta en ' + ((Date.now() - (this._downAt || Date.now())) / 1000).toFixed(1).replace('.', ',') + ' s: nadie se dio por caído'); // i18n-ok: registro
+  },
+  // a0 (diag. S24 3239 07-12 16:49: sin relés 16:48:03–16:48:53; 10 s después de volver dio por caída a una contacta «por silencio» y la oyó
+  // 1 s después: abortó y reinició 3 envíos troceados): el «silencio» de un contacto (UP_MS sin oírle) no puede contar el rato en que YO no
+  // tenía relés: no oír nada entonces es mío. Se apuntan esos ratos (los últimos, de hasta 2×UP_MS atrás) y `_deafMs` los descuenta.
+  _deafStart(now) { if (!this._deafAt) this._deafAt = now || Date.now(); },
+  _deafEnd(now) {
+    if (!this._deafAt) return;
+    now = now || Date.now();
+    var keep = now - 2 * UP_MS;
+    this._deaf = (this._deaf || []).filter(function(x) { return x.b > keep; });
+    if (now > this._deafAt) this._deaf.push({ a: this._deafAt, b: now });
+    if (this._deaf.length > 16) this._deaf.splice(0, this._deaf.length - 16);
+    this._deafAt = 0;
+  },
+  /** Cuánto del rato (since, now] estuve SIN relés (sordo a internet): no cuenta como silencio del otro */
+  _deafMs(since, now) {
+    var tot = 0, cut = function(a, b) { var x = Math.max(a, since), y = Math.min(b, now); if (y > x) tot += y - x; };
+    (this._deaf || []).forEach(function(d) { cut(d.a, d.b); });
+    if (this._deafAt) cut(this._deafAt, now);
+    return tot;
   },
   /** ¿Se está esperando a que vuelvan los relés tras perderlos todos? (calidad_live no da a nadie por caído mientras tanto) */
   reconnecting() { return !!this._downT; },
@@ -317,7 +338,7 @@ export const netRelays = {
     if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} }
     r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.openedAt = 0; r.probing = false; r.eoseOnce = false;
     r.waits.forEach(function(fn) { try { fn(false, 'conexión muerta'); } catch (e) {} }); r.waits.clear();
-    if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._peersDownSoon(); }
+    if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._deafStart(this._ownNetAt); this._peersDownSoon(); }
     r.retryAt = 0; r.backoff = 2000;
     this._connect(url);
     // 3151: el propio muerto → leer de todos los públicos mientras se reconecta. 3193: después de volver a conectar (no antes): con datos
