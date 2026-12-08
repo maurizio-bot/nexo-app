@@ -230,6 +230,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 **Falta**
 - Bienvenida ≤ 40 s (introducción, foto, retrato vivo, firma viva, huella), oculta tras una bandera (dueño 16-11). ×2
 - NEXO Touch parte 2: áreas de toque en hojas, cámara y juegos; diagnóstico del motor de vibración. ×1
+- Dueño 08-12: donde va el símbolo de la conexión, en lugar del texto «Conectando…» poner el mismo círculo girando que se ve al esperar el envío de un mensaje (`envio_estado.js`). ×1
 
 **Espera decisión del dueño**
 - Sonidos propios (COLA_DE_PULIDO C).
