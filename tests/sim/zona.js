@@ -27,4 +27,5 @@ if (!ok) { console.log('✗ ZONA EN ROJO: no hay sello; arreglar y volver a corr
 if (HU.huella(ROOT) !== h0) { console.log('✗ El código cambió mientras corrían las pruebas: sin sello; volver a correr node tests/sim/zona.js.'); process.exit(1); }
 fs.mkdirSync(path.dirname(HU.ZONA(ROOT)), { recursive: true });
 fs.writeFileSync(HU.ZONA(ROOT), JSON.stringify({ huella: h0, at: new Date().toISOString(), archivos: cambios.length }));
+require('./candado').refrescar(ROOT); // B7: el candado sigue vivo mientras la sesión trabaja
 console.log('✓ ZONA EN VERDE: sellada (' + h0.slice(0, 10) + '). Ya se puede hacer el commit (sin tocar nada más).');

@@ -39,6 +39,8 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
   `node tests/sim/prepush.js` completo en verde → subir SOLO con `node tests/sim/subir.js` → `send_later` ~35 min +
   `node tests/sim/ci_aviso.js <trigger_id>`; rojo = arreglar ya. El turno no se cierra con código sin subir ni CI sin vigilar.
   Una sola sesión toca código. Método: «roja antes», corregir, confirmar; paquetes chicos por zona. No afirmar nada no comprobado.
+- **Una sola sesión toca código (B7):** `node tests/sim/candado.js tomar <tema>` antes de tocarlo y `soltar` al cerrar; el CI comprueba
+  el sello de la revisión al empezar (B8). Pasos y bloqueos: `docs/REVISION.md`.
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
 - **Rama principal `NEXOCHAT`; cada push genera una APK** (`.github/workflows/build-apk.yml`). **El dueño autorizó subir directo a
   `NEXOCHAT`.** Cuándo subir: sentido común (ESTANDAR §6). Solo docs: `[skip ci]` en el commit. Antes de una APK, `NOVEDADES.md`

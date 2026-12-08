@@ -1,4 +1,4 @@
-// Prueba de los bloqueos de docs/REVISION.md (B1, B4, B5, B6) en un repo de juguete. Uso: node tests/sim/ganchos.test.js
+// Prueba de los bloqueos de docs/REVISION.md (B1, B4–B8) en un repo de juguete. Uso: node tests/sim/ganchos.test.js
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -8,6 +8,8 @@ const B = require('./gancho_bash');
 const E = require('./gancho_edit');
 const S = require('./gancho_stop');
 const HU = require('./huella');
+const C = require('./candado');
+const SC = require('./sello_ci');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ganchos-'));
 const repo = path.join(tmp, 'r'), bare = path.join(tmp, 'b.git');
 const sh = (c, cwd) => execSync(c, { cwd: cwd || repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -20,6 +22,21 @@ try {
   fs.writeFileSync(path.join(repo, '.gitignore'), 'tests/sim/builds/\n');
   fs.writeFileSync(path.join(repo, 'src/a.js'), '1\n'); fs.writeFileSync(path.join(repo, 'docs/x.md'), 'x\n');
   sh('git add -A && git commit -qm base'); sh('git init -q --bare ' + bare, tmp); sh('git remote add origin ' + bare); sh('git push -q origin main');
+  // B7: candado de sesión única (en el «GitHub» de juguete)
+  process.env.CLAUDE_CODE_SESSION_ID = 'sesion-uno';
+  fs.writeFileSync(path.join(repo, 'src/a.js'), '2\n'); fs.writeFileSync(HU.ZONA(repo), JSON.stringify({ huella: HU.huella(repo), at: 'ahora' }));
+  ok(tipo(B.decidir('git commit -am x', repo)) === 'no' && /candado/.test(B.decidir('git commit -am x', repo).no), 'B7: sin candado (suelto) el commit de código se niega');
+  C.tomar(repo, { sesion: 'sesion-dos', nota: 'otra' });
+  ok(/otra sesión/.test(C.motivoNo(repo, 'sesion-uno')), 'B7: con el candado de otra sesión vivo, esta no toca código');
+  let quitado = true; try { C.tomar(repo, { sesion: 'sesion-uno' }); } catch (e) { quitado = false; }
+  ok(!quitado, 'B7: tomar el candado vivo de otra sesión se niega sin --forzar');
+  ok(tipo(B.decidir('node tests/sim/candado.js tomar --forzar', repo)) === 'pedir', 'B7: --forzar pide permiso al dueño');
+  ok(tipo(B.decidir('git push origin x:candado-codigo', repo)) === 'pedir', 'B7: push a mano a la rama del candado pide permiso');
+  const viejo = C.leer(repo);
+  ok(!C.caducado(viejo.datos) && C.caducado(Object.assign({}, viejo.datos, { vivo: new Date(Date.now() - (C.CADUCA_H + 0.1) * 3600000).toISOString() })), 'B7: caduca a las ' + C.CADUCA_H + ' h sin refrescar');
+  C.tomar(repo, { sesion: 'sesion-uno', forzar: true });
+  ok(C.motivoNo(repo, 'sesion-uno') === null && tipo(B.decidir('git commit -am x', repo)) === 'pasa', 'B7: con el candado propio y la zona sellada el commit pasa');
+  sh('git checkout -q src/a.js'); fs.unlinkSync(HU.ZONA(repo));
   // B1
   fs.writeFileSync(path.join(repo, 'src/a.js'), '2\n');
   ok(tipo(B.decidir('git commit -am x', repo)) === 'no', 'B1: commit de código sin zona debe negarse');
@@ -55,6 +72,14 @@ try {
   ok(tipo(E.decidir('/home/user/apk2/.claude/settings.json')) === 'pedir', 'B5: editar settings.json de un worktree pide permiso');
   ok(tipo(E.decidir('/home/user/nexo-app/tests/sim/builds/zona_sello.json')) === 'no', 'B5: escribir un sello con Write se niega');
   ok(tipo(E.decidir('/home/user/nexo-app/src/net/net_link.js')) === 'pasa', 'B5: código normal pasa');
+  // B8: el CI acepta solo un árbol cuya huella está en un «Sello-revision» (los commits de solo documentos encima no la cambian)
+  ok(!SC.revisar(repo, 40).ok, 'B8: sin sello el CI para');
+  sh('git commit -q --allow-empty -m "Subida sellada" -m "Sello-revision: ' + HU.huella(repo) + '"');
+  fs.writeFileSync(path.join(repo, 'docs/x.md'), 'z\n'); sh('git commit -qam docs');
+  ok(SC.revisar(repo, 40).ok, 'B8: árbol sellado (con docs encima) pasa');
+  fs.writeFileSync(path.join(repo, 'src/a.js'), '9\n'); sh('git commit -qam codigo-sin-revisar');
+  ok(!SC.revisar(repo, 40).ok, 'B8: código cambiado después del sello para el CI');
+  sh('git push -q origin main');
   // B4
   ok(S.problemas(repo, () => ({ estado: 'verde' })).length === 0, 'B4: limpio y empujado no debe frenar');
   fs.writeFileSync(path.join(repo, 'src/a.js'), '3\n');

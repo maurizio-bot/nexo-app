@@ -17,8 +17,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # B8 (dueño 08-12, docs/REVISION.md): lo subido debe ser el árbol que pasó la revisión completa en verde (subir.js deja su huella en un
+  # commit «Sello-revision»). Si no, para aquí en ~1 min («subido sin revisión») en vez de compilar y probar ~30 min. Solo en push: una
+  # ejecución a mano (workflow_dispatch) la decide el dueño.
+  sello:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 40
+      - name: Sello de la revisión completa
+        if: github.event_name == 'push'
+        run: node tests/sim/sello_ci.js 40
+
   # Pruebas antes de publicar: si alguna falla, no se compila ni se publica la APK
   tests:
+    needs: sello
     # 2945: fijado a 24.04 — GitHub pasó `ubuntu-latest` a Ubuntu 26.04 el 07-11 y Playwright 1.56.1 no
     # instala Chromium ahí («Playwright does not support chromium on ubuntu26.04-x64»), lo que tumbaba el paso
     # «Chromium para las pruebas de videollamada» en TODOS los builds (no es del código). 24.04 es el entorno

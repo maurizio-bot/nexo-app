@@ -19,6 +19,8 @@
 | B4 | Cierre de turno | Cerrar el turno con código sin commit, commits sin empujar, o el CI de lo subido en rojo / en curso sin revisión programada | `tests/sim/gancho_stop.js` |
 | B5 | Bloqueos intocables | Cambiar los archivos de los bloqueos (lista en `tests/sim/guardas.js`) sin que el **dueño lo apruebe en pantalla**; escribir un sello a mano | `gancho_edit.js` + `gancho_bash.js` |
 | B6 | Nada escondido | `git commit/push` dentro de `bash -c`, `sh -c`, `eval` o `xargs` (el gancho no vería qué hace) | `tests/sim/gancho_bash.js` |
+| B7 | Candado de sesión única | Commit con código o subida de una sesión que no tiene el candado de código (rama `candado-codigo` en GitHub, caduca a las 2 h sin refrescar; quitárselo a otra antes pide permiso al dueño) | `tests/sim/candado.js` + `gancho_bash.js` + `subir.js` |
+| B8 | Sello en el CI | Que el CI compile un árbol que no pasó la revisión completa: `subir.js` deja `Sello-revision: <huella>` en un commit y el CI la recalcula al empezar; si no está, para en ~1 min («subido sin revisión») | `tests/sim/sello_ci.js` + `build-apk.yml` (trabajo `sello`) |
 
 Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).
 
@@ -29,6 +31,9 @@ Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GA
    toca código** (solo una a la vez; la coordinadora decide cuál). PORQUÉ: el 08-12 tres sesiones a la vez se rompían pruebas entre sí.
 2. Ramas de otras sesiones con trabajo sin subir: se juntan antes de empezar nada nuevo.
 3. `node tests/sim/preflight.js [--kotlin]` antes de la primera prueba.
+4. **Si la sesión va a tocar código: `node tests/sim/candado.js tomar <tema>`** (B7). Si lo tiene otra sesión viva, esta no toca código;
+   si esa sesión ya cerró sin soltarlo, `tomar --forzar` (el dueño lo aprueba) o esperar a que caduque (2 h). `zona.js` y `subir.js`
+   lo refrescan. `node tests/sim/candado.js` dice quién lo tiene.
 
 ### Paso 1 — Antes de cambiar código
 1. **Arreglo de un fallo:** primero la prueba que lo reproduce y sale **roja** (ESTANDAR §5.1). Sin roja antes, no hay arreglo.
@@ -66,15 +71,14 @@ Cada commit se empuja a la rama de la sesión en ese momento. El turno no se cie
 Commit con `[skip ci]` en el último commit; push directo a NEXOCHAT permitido solo así (B2).
 
 ### Paso 8 — Cerrar turno o sesión — **B4**
-Nada de código sin commit, nada sin empujar, CI de lo subido verde o con revisión programada, TRASPASO al día.
+Nada de código sin commit, nada sin empujar, CI de lo subido verde o con revisión programada, TRASPASO al día. Al cerrar la sesión:
+`node tests/sim/candado.js soltar` (B7).
 
 ### Paso 9 — Cambiar estas reglas o los bloqueos — **B5**
 Solo con aprobación del dueño en pantalla (el gancho la pide). Al cerrar una revisión que encontró un paso saltado: se añade su
 bloqueo aquí (dueño 08-12: «forzada, no confiada a que la sesión se acuerde»).
 
-## Pendiente de aprobar por el dueño
-- **Candado de sesión única (B7):** hoy «una sola sesión toca código» es regla escrita (paso 0). Para hacerlo bloqueo: una rama
-  `candado-codigo` en GitHub con el id de la sesión que toca código; B1 negaría el commit de código a cualquier otra. Pide crear esa
-  rama (fuera de NEXOCHAT y de la rama de la sesión).
-- **Sello comprobado en el CI (B8):** `subir.js` deja la huella revisada en el commit y el CI la recalcula al empezar: si no coincide,
-  para en 1 minuto («subido sin revisión») en vez de compilar 30.
+## Aprobados por el dueño (08-12)
+- **B7 y B8:** «si realmente limitan los errores, las aplicas». Limitan: B7 cierra la causa de los choques del 07-12 y 08-12 (dos o tres
+  sesiones tocando código a la vez); B8 hace que el sello valga también fuera de los ganchos (cualquier push a NEXOCHAT) y, de paso,
+  `subir.js` niega archivos sin seguimiento que entran en las pruebas (pasaban aquí y no llegaban al CI).

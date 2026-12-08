@@ -4,6 +4,7 @@
 //   B1 `git commit` con código si la carpeta no pasó las pruebas de su ZONA (node tests/sim/zona.js) o cambió después;
 //   B2 todo `git push` a NEXOCHAT salvo solo documentos con [skip ci] en el último commit (lo que genera APK sube SOLO con
 //      `node tests/sim/subir.js`, que exige la revisión completa sellada en verde: B3);
+//   B7 `git commit` con código si esta sesión no tiene el candado de código (tests/sim/candado.js: una sola sesión toca código);
 //   B6 envolver git en `bash -c`/`sh -c`/`eval` (el gancho no podría ver qué hace);
 //   y `npm run build:web` en el repo (borra dist/, que tiene archivos versionados).
 // PIDE PERMISO AL DUEÑO (B5): un comando que escribe en los archivos de los bloqueos (tests/sim/guardas.js) o en un sello.
@@ -14,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const HU = require('./huella');
 const G = require('./guardas');
+const C = require('./candado');
 const ROOT = path.resolve(__dirname, '../..');
 
 function sh(c, cwd) { return execSync(c, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
@@ -74,6 +76,8 @@ function revisarCommit(x) {
       ') sin las pruebas de su zona. Corre `node tests/sim/zona.js` en ' + raiz + ' hasta que salga ✓ ZONA EN VERDE y luego el commit sin tocar nada más.' +
       (sello ? ' (La zona sellada es de ' + sello.at + '; desde entonces cambió algo.)' : '') };
   }
+  const sinCandado = C.motivoNo(raiz);
+  if (sinCandado) return { no: 'commit con código negado: ' + sinCandado + '.' };
   if (guard.length) return { pedir: 'El commit incluye cambios en los archivos de los bloqueos (' + guard.join(', ') + '): solo con permiso del dueño (B5).' };
   return null;
 }
@@ -106,6 +110,9 @@ function decidir(cmd, cwd) {
     const aparte = dirs.some((d) => path.isAbsolute(d) && path.resolve(d) !== ROOT && !path.resolve(d).startsWith(ROOT + path.sep));
     if (!aparte) return { no: 'npm run build:web en el repo borra dist/ (archivos versionados): compilar en una copia aparte (cd /ruta/copia && npm run build:web).' };
   }
+  // B7: quitarle el candado a otra sesión antes de que caduque, o escribir la rama del candado a mano, lo decide el dueño
+  if (/candado(\.js)?\b[^;&|]*\btomar\b[^;&|]*--forzar/.test(cmd)) return { pedir: 'Quitarle el candado de código a otra sesión (B7): ¿esa sesión ya cerró? Solo con permiso del dueño.' };
+  if (/\bgit\b[^;&|]*\bpush\b[^;&|]*candado-codigo/.test(cmd)) return { pedir: 'Push a mano a la rama del candado (B7): se usa `node tests/sim/candado.js`; a mano, solo con permiso del dueño.' };
   const gs = gits(cmd, cwd);
   for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x); if (r) return r; }
   const pu = pushANexochat(cmd, ramaDe(cwd), cwd);
@@ -139,7 +146,7 @@ if (require.main === module) {
   process.stdin.on('data', (d) => { raw += d; });
   process.stdin.on('end', () => {
     let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT;
-    try { const j = JSON.parse(raw || '{}'); cmd = (j.tool_input && j.tool_input.command) || ''; if (j.cwd) cwd = j.cwd; } catch (e) { process.exit(0); }
+    try { const j = JSON.parse(raw || '{}'); cmd = (j.tool_input && j.tool_input.command) || ''; if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
     let r = null;
     try { r = decidir(cmd, cwd); } catch (e) { r = null; }
     if (r && r.no) { process.stderr.write('✗ ' + r.no + '\n'); process.exit(2); }
