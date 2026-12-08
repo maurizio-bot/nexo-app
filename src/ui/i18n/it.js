@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). Tocca per verificare.",
   chat_e2e_hearsay_1: "⚠️ La chiave di ",
   chat_e2e_hearsay_2: " è arrivata in una scheda condivisa o da un gruppo, SENZA verifica. Tocca e confrontate il numero di sicurezza di persona per confermare che sia davvero chi dice di essere (si conferma da sola quando vi connettete direttamente).",
+  chat_e2e_nosig: "⚠️ Non è stato possibile verificare la chiave di questo contatto. Tocca questo avviso e verificatela di persona prima di raccontargli qualcosa di delicato.",
   chat_e2e_pq: " Protezione post-quantistica attiva.",
   chat_calculating: "Calcolo in corso…",
   chat_safety_prev: "Numero di sicurezza con la chiave precedente:\n",

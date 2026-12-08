@@ -8,8 +8,8 @@
  *    Para recuperar, el selector de Android (ACTION_OPEN_DOCUMENT, un toque): tras reinstalar es lo que deja leer el archivo anterior.
  *  - Google Block Store: solo con servicios de Google. Guarda L y, si cabe, la cuenta cifrada con L. Sin Google, el nativo contesta
  *    { disponible: false } y aquí no se hace nada más. Seguridad 07-12 (B): si la cuenta tiene PIN de Fénix o guardianes, lo de Google
- *    va con CANDADO (copia_cripto.js, v2): para abrirla hace falta ese PIN o que un guardián confirme en persona; sin PIN ni guardianes,
- *    como antes (se abre sin preguntar) y Ajustes lo dice (copiaEstado().googleAbierta).
+ *    va con CANDADO (copia_cripto.js, v2): para abrirla hace falta ese PIN o que un guardián confirme en persona; sin PIN ni guardianes, desde la 3247 (E)
+ *    no va a Google (y se borra lo de antes); Ajustes dice que primero la proteja (copiaEstado().sinCandado).
  *  - Tras recuperar con una copia, el kx lleva «rs» (copiaResetMark, como Fénix): los contactos empiezan sesiones nuevas del protocolo 2.
  * Estado en nexo_copia.json (almacenamiento de la app, cifrado en reposo): { nx, on, L, uri, D, kdf, wp, hash, wlL, bsHash, perdido, restoredAt }.
  */
@@ -31,7 +31,9 @@ export function copiaNativa() { var p = _pl(); return { abrir: !!(p && typeof p.
 /** Para el kx (ble_keys.js): fecha de la recuperación con una copia (7 días), como Fenix.resetMark() */
 export function copiaResetMark() { if (!_st) { _loadSt().catch(function() {}); return 0; } return (_st && _st.restoredAt && Date.now() - _st.restoredAt < RESET_MS) ? _st.restoredAt : 0; }
 /** Estado para la pantalla: { on (interruptor), hay, perdido, uri } */
-export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay: on && !!_st.uri, perdido: on && !!_st.perdido, uri: (on && _st.uri) || '', googleAbierta: !!(_st && _st.bsAbierta) }; }
+export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay: on && !!_st.uri, perdido: on && !!_st.perdido, uri: (on && _st.uri) || '', googleAbierta: !!(_st && _st.bsAbierta),
+  // 3247 (E): hay Google pero la cuenta no va porque no tiene PIN de Fénix ni guardianes (Ajustes dice que primero la proteja)
+  sinCandado: !!(_st && _st.bsHash === 'sin-candado' && !_candado(_bi || window.bleInterface || null)) }; }
 
 // Seguridad 07-12 (B): con qué se cierra lo de Google: el PIN de Fénix (su a2, sal y perfil) y/o K_bt (la parte en persona de los
 // guardianes). null si la cuenta no tiene ni lo uno ni lo otro (entonces Google la abre sin preguntar, como antes)

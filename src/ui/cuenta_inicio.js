@@ -303,11 +303,11 @@ export function copiaPantallaCrear(listo) {
 export function copiaAjustes(sheet) {
   var st = sheet && sheet.querySelector('#nexo-copia-status'), box = sheet && sheet.querySelector('#nexo-copia-on');
   if (!st || !box) return;
-  if (!copiaNativa().guardar) { st.textContent = t('ci_aj_sin', 'Esta versión de Nexbeat aún no permite la copia.') + (copiaEstado().googleAbierta ? ' ' + t('ci_aj_google_abierta', 'Ojo: tu cuenta también está en Google y se abre sin preguntar nada en un teléfono con tu cuenta de Google y tu bloqueo de pantalla. Para protegerla, pon un PIN de Fénix o ten contactos que la cuiden (Fénix).') : ''); box.disabled = true; return; }
+  if (!copiaNativa().guardar) { st.textContent = t('ci_aj_sin', 'Esta versión de Nexbeat aún no permite la copia.') + (copiaEstado().sinCandado ? ' ' + t('ci_aj_google_proteger', 'Para guardar tu cuenta en Google, primero protégela: pon un PIN de Fénix o elige contactos que la cuiden. Así nadie más puede abrirla.') : ''); box.disabled = true; return; }
   var pinta = function(msg) {
     var e = copiaEstado(); box.checked = e.on;
-    // Seguridad 07-12 (B): sin PIN de Fénix ni guardianes, lo de Google se abre sin preguntar: se dice
-    var gA = e.googleAbierta ? ' ' + t('ci_aj_google_abierta', 'Ojo: tu cuenta también está en Google y se abre sin preguntar nada en un teléfono con tu cuenta de Google y tu bloqueo de pantalla. Para protegerla, pon un PIN de Fénix o ten contactos que la cuiden (Fénix).') : '';
+    // 3247 (E): sin PIN de Fénix ni guardianes la cuenta ya no va a Google: se dice cómo hacer que vaya (protegerla primero)
+    var gA = e.sinCandado ? ' ' + t('ci_aj_google_proteger', 'Para guardar tu cuenta en Google, primero protégela: pon un PIN de Fénix o elige contactos que la cuiden. Así nadie más puede abrirla.') : '';
     st.textContent = (msg || (e.perdido ? t('ci_perdida_t', '⚠️ La copia de tu cuenta ya no se actualiza') : e.hay ? t('ci_aj_hay', '✅ Tienes una copia con contraseña en este teléfono; se actualiza sola.') : t('ci_aj_no', 'Aún no tienes una copia con contraseña. Con ella, si reinstalas Nexbeat vuelves en segundos.'))) + gA;
   };
   pinta();

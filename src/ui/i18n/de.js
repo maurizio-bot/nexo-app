@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). Tippe zum Verifizieren.",
   chat_e2e_hearsay_1: "⚠️ Der Schlüssel von ",
   chat_e2e_hearsay_2: " kam über eine geteilte Karte oder eine Gruppe, NICHT VERIFIZIERT. Tippe und vergleicht die Sicherheitsnummer persönlich, um sicherzugehen, dass es wirklich die Person ist (bei direkter Verbindung bestätigt er sich von selbst).",
+  chat_e2e_nosig: "⚠️ Der Schlüssel dieses Kontakts konnte nicht geprüft werden. Tippe auf diesen Hinweis und überprüft ihn persönlich, bevor du ihm etwas Vertrauliches erzählst.",
   chat_e2e_pq: " Post-Quanten-Schutz aktiv.",
   chat_calculating: "Wird berechnet…",
   chat_safety_prev: "Sicherheitsnummer mit dem vorherigen Schlüssel:\n",

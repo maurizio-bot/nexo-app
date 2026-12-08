@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "）。点按验证。",
   chat_e2e_hearsay_1: "⚠️ ",
   chat_e2e_hearsay_2: " 的密钥来自分享的名片或群组，尚未验证。点按并当面核对安全码，确认对方确实是其本人（你们直接连接后会自动确认）。",
+  chat_e2e_nosig: "⚠️ 无法核实此联系人的密钥。请点按此提示，并在告诉对方敏感内容之前当面核实。",
   chat_e2e_pq: " 抗量子保护已启用。",
   chat_calculating: "正在计算…",
   chat_safety_prev: "旧密钥的安全码：\n",

@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). 탭해서 확인하세요.",
   chat_e2e_hearsay_1: "⚠️ ",
   chat_e2e_hearsay_2: "님의 키는 공유된 카드나 그룹을 통해 받았고, 확인되지 않았어요. 탭해서 직접 만나 보안 번호를 비교하고 본인이 맞는지 확인하세요 (직접 연결되면 자동으로 확인돼요).",
+  chat_e2e_nosig: "⚠️ 이 연락처의 키를 확인할 수 없습니다. 이 알림을 탭하고 민감한 이야기를 하기 전에 직접 만나 확인하세요.",
   chat_e2e_pq: " 양자 내성 보호 사용 중.",
   chat_calculating: "계산 중…",
   chat_safety_prev: "이전 키의 보안 번호:\n",

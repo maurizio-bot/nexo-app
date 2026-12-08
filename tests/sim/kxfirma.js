@@ -127,10 +127,15 @@ const b64 = (u) => Buffer.from(u).toString('base64');
   const cX = () => bi.getBLEContacts().find((c) => (c.nexoId || '').toLowerCase() === idX) || {};
   await feed({ from: idX, pk: pkM });
   r.F5_tofu = cX().publicKey === pkM && cX().pkNoSig === 1;
+  // 3247: el chat de un contacto con la clave sin firma lo avisa (y deja de avisarlo al llegar un kx firmado)
+  const aviso = () => Array.from(P.A.win.document.querySelectorAll('.e2e-text')).map((e) => e.textContent).join(' | ');
+  cX().proto = 2; // (una build con el protocolo 2 y el kx aún sin firma: el aviso de «versión vieja» no lo tapa)
+  await openChatWith(P.A, 'Equis'); r.F5_aviso_sin_firma = /No se pudo comprobar la llave de este contacto/.test(aviso());
   const t5 = Date.now();
   await feed({ from: idX, pk: pkM, ts: t5, nn: 'DDDDDDDDDDDDDDDD', ks: await sign(idX, pkM, t5, 'DDDDDDDDDDDDDDDD') });
   r.F5_firmado_quita = cX().kxSig === pkM && !cX().pkNoSig;
-  r.F5_ok = r.F5_tofu && r.F5_firmado_quita;
+  await openChatWith(P.A, 'Equis'); r.F5_aviso_se_quita = !/No se pudo comprobar la llave/.test(aviso());
+  r.F5_ok = r.F5_tofu && r.F5_firmado_quita && r.F5_aviso_sin_firma && r.F5_aviso_se_quita;
   // F6: lo de verdad sigue
   await openChatWith(P.B, 'A'); await sendText(P.B, 'respuesta de B'); await sleep(4000);
   r.F6_ok = await waitFor(async () => (await P.A.win.vaultLoadMessages(idB.toUpperCase())).concat(await P.A.win.vaultLoadMessages(idB)).some((m) => /respuesta de B/.test(m.content || '')), 8000);

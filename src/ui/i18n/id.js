@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). Ketuk untuk verifikasi.",
   chat_e2e_hearsay_1: "⚠️ Kunci ",
   chat_e2e_hearsay_2: " tiba lewat kartu yang dibagikan atau lewat grup, BELUM DIVERIFIKASI. Ketuk dan bandingkan nomor keamanan secara langsung untuk memastikan dia benar orangnya (terverifikasi sendiri begitu terhubung langsung).",
+  chat_e2e_nosig: "⚠️ Kunci kontak ini tidak dapat diperiksa. Ketuk pemberitahuan ini dan verifikasi bersama secara langsung sebelum menceritakan hal yang sensitif.",
   chat_e2e_pq: " Perlindungan pasca-kuantum aktif.",
   chat_calculating: "Menghitung…",
   chat_safety_prev: "Nomor keamanan dengan kunci sebelumnya:\n",

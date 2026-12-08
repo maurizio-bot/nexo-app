@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). Chạm để xác minh.",
   chat_e2e_hearsay_1: "⚠️ Khóa của ",
   chat_e2e_hearsay_2: " đến qua danh thiếp chia sẻ hoặc qua nhóm, CHƯA XÁC MINH. Chạm và so sánh mã số bảo mật trực tiếp để chắc đúng là người đó (sẽ tự xác nhận khi hai bạn kết nối trực tiếp).",
+  chat_e2e_nosig: "⚠️ Không thể kiểm tra khóa của liên hệ này. Hãy chạm vào thông báo này và xác minh trực tiếp với nhau trước khi kể điều gì nhạy cảm.",
   chat_e2e_pq: " Đang bật bảo vệ hậu lượng tử.",
   chat_calculating: "Đang tính…",
   chat_safety_prev: "Mã số bảo mật với khóa cũ:\n",

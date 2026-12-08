@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). Tap to verify.",
   chat_e2e_hearsay_1: "⚠️ The key for ",
   chat_e2e_hearsay_2: " arrived in a shared card or via a group, UNVERIFIED. Tap and compare the security number in person to confirm it's really who they claim to be (it confirms itself once you connect directly).",
+  chat_e2e_nosig: "⚠️ This contact's key couldn't be checked. Tap this notice and verify it together in person before telling them anything sensitive.",
   chat_e2e_pq: " Post-quantum protection active.",
   chat_calculating: "Calculating…",
   chat_safety_prev: "Security number with the previous key:\n",

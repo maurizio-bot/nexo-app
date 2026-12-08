@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). Appuyez pour vérifier.",
   chat_e2e_hearsay_1: "⚠️ La clé de ",
   chat_e2e_hearsay_2: " est arrivée par une carte partagée ou par un groupe, SANS vérification. Appuyez et comparez le numéro de sécurité en personne pour confirmer qu'il s'agit bien de la bonne personne (la confirmation se fera toute seule dès que vous serez connectés en direct).",
+  chat_e2e_nosig: "⚠️ Impossible de vérifier la clé de ce contact. Touche cet avis et vérifiez-la ensemble en personne avant de lui confier quelque chose de sensible.",
   chat_e2e_pq: " Protection post-quantique active.",
   chat_calculating: "Calcul en cours…",
   chat_safety_prev: "Numéro de sécurité avec l'ancienne clé :\n",

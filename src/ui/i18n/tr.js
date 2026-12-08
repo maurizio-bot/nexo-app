@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). Doğrulamak için dokunun.",
   chat_e2e_hearsay_1: "⚠️ Şu kişinin anahtarı: ",
   chat_e2e_hearsay_2: " — paylaşılan bir kartla veya grup üzerinden geldi, DOĞRULANMADI. Gerçekten iddia ettiği kişi olduğundan emin olmak için dokunun ve güvenlik numarasını yüz yüze karşılaştırın (doğrudan bağlandığınızda kendiliğinden onaylanır).",
+  chat_e2e_nosig: "⚠️ Bu kişinin anahtarı doğrulanamadı. Bu bildirime dokun ve hassas bir şey anlatmadan önce yüz yüze doğrulayın.",
   chat_e2e_pq: " Kuantum sonrası koruma etkin.",
   chat_calculating: "Hesaplanıyor…",
   chat_safety_prev: "Önceki anahtarla güvenlik numarası:\n",

@@ -703,7 +703,7 @@ function _renderFenixStatus() {
   if (st.active && !fx.recovery && st.rule >= 2) txt += '\n' + t('fx3_rule', 'Para recuperarla: {t} confirmaciones, 1 de ellas en persona (Bluetooth); las demás desde donde estén.').replace('{t}', st.t) + (st.pin ? ' ' + t('fx3_rule_pin', 'Y tu PIN de Fénix.') : '');
   if (st.needPin && st.active) txt += '\n' + t('fx3_need_pin2', '⚠️ Queda 1 contacto: pon un PIN de Fénix para seguir protegido.');
   // 07-12: PIN de antes (más fácil de adivinar) y Fénix en pausa porque su archivo no se lee (no se empieza de cero)
-  if (st.pin && st.pinOld && !fx.recovery) txt += '\n' + t('fx3_pin_old', '⚠️ Tu PIN de Fénix es del formato anterior, más fácil de adivinar: cámbialo por uno nuevo de 8 a 12 cifras.');
+  if (st.pin && st.pinOld && !fx.recovery) txt += '\n' + t('fx3_pin_old', '⚠️ Tu PIN de Fénix es de la versión anterior y ya no basta por sí solo: cámbialo por uno de 8 cifras o más.');
   if (st.roto && !fx.recovery) txt = (st.roto === 'roto' ? t('fx3_roto', '⚠️ Fénix en pausa: su archivo está dañado y su copia también. Tus guardianes conservan tu protección anterior; para rehacerla, toca «Volver a proteger mi cuenta».')
     : t('fx3_fallo', '⚠️ Fénix en pausa: no se pudo leer su archivo. No se rehace nada para no perder tu protección; se vuelve a intentar solo.')) + '\n' + txt;
   el.textContent = txt;

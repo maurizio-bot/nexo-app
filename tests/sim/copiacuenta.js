@@ -19,7 +19,7 @@
 //      el interruptor sigue encendido. Si el archivo de la instalación anterior ya no se puede reescribir, se crea uno nuevo y se sigue.
 //  R4  tras recuperar, A2 y B siguen hablando cifrado (kx con «rs»: sesiones nuevas del protocolo 2) en los dos sentidos.
 //  T1  copia ALTERADA (un byte de la cuenta cifrada) con la contraseña buena: GCM la rechaza, «dañada», nada escrito.
-//  G1  G (con Google) agrega a B: sin PIN de Fénix ni guardianes NADA va a Google (3247, decisión E); con su PIN, Block Store guarda
+//  G1  G (con Google) agrega a B: sin PIN de Fénix ni guardianes NADA va a Google (3247, decisión E) y Ajustes pide protegerla; con su PIN, Block Store guarda
 //      la cuenta con candado (entradas ≤ 4 KB).
 //  G2  G se reinstala → «Ya tengo cuenta» → su PIN de Fénix → vuelve con su cuenta SIN selector.
 //  G3  (punto 6) G se reinstala otra vez y toca «Crear cuenta»: «Había una cuenta en este teléfono; ya no se podrá recuperar desde
@@ -329,11 +329,14 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   // 3247 (decisión E): sin PIN de Fénix ni guardianes nada va a Google; con el PIN, sí (con candado)
   await sleep(8000);
   r.G1_sin_pin_nada = !telG.blockStore.has('nexbeat_l');
+  // 3247: Ajustes → Copia dice que primero la proteja (PIN o guardianes); con el PIN puesto ya no lo dice
+  await abrirAjustes(G); r.G1_dice_proteger = /primero protégela/.test(txt(G, 'nexo-copia-status')); cerrarAjustes(G);
   r.G1_pin = (await G.bi.fenix.setPin('24681357')) === true;
   r.G1_bs_s = await waitFor(() => telG.blockStore.has('nexbeat_l') && telG.blockStore.has('nexbeat_c0'), 60000);
   r.G1_entradas = telG.blockStore.size;
   r.G1_max_bytes = Math.max(...[...telG.blockStore.values()].map((v) => Buffer.from(v, 'base64').length));
-  r.G1_ok = !!(r.G1_agrega_B && r.G1_sin_pin_nada && r.G1_pin && r.G1_bs_s && r.G1_max_bytes <= 4096 && r.G1_entradas <= 16);
+  await abrirAjustes(G); r.G1_ya_no_lo_dice = !/primero protégela/.test(txt(G, 'nexo-copia-status')); cerrarAjustes(G);
+  r.G1_ok = !!(r.G1_agrega_B && r.G1_sin_pin_nada && r.G1_dice_proteger && r.G1_ya_no_lo_dice && r.G1_pin && r.G1_bs_s && r.G1_max_bytes <= 4096 && r.G1_entradas <= 16);
   await sleep(4000);
 
   // G2: G se reinstala → «Ya tengo cuenta» → vuelve sin selector ni contraseña

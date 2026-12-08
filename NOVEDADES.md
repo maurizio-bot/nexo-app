@@ -21,6 +21,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Más seguridad: sin cifrado no sale ningún mensaje y las solicitudes van selladas.
+- Tu cuenta solo se guarda en Google si la proteges con un PIN de Fénix o con contactos que la cuiden.
+- Un PIN de Fénix de la versión anterior ya no basta: la app te pide cambiarlo.
+- El chat avisa si no se pudo comprobar la llave de un contacto.
+- Arreglado: un mensaje que falló ya no sale como enviado.
+- Arreglado: el historial ya no se pierde si llega incompleto.
+- Bluetooth y Wi-Fi más estables.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3247 (07-12-2026)
 - Más seguridad: nadie cerca puede trabar la app.
 - Agregar por enlace pregunta «¿Lo conoces?» y se puede deshacer.
 - Recuperar la cuenta pide tu PIN o que un contacto confirme.
@@ -30,10 +43,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Lista de chats fluida con muchos contactos.
 - Archivos grandes y mensajes perdidos llegan sin esperar.
 - Arreglado: al agregar de cerca, a veces no podían escribirse.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3239 (07-12-2026)
 - Si se va el internet o el Wi-Fi, lo pendiente sigue al momento por otro camino listo.

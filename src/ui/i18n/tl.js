@@ -158,6 +158,7 @@ export default {
   chat_e2e_accepted_tail: "). I-tap para i-verify.",
   chat_e2e_hearsay_1: "⚠️ Ang key ni ",
   chat_e2e_hearsay_2: " ay dumating sa isang ibinahaging card o sa grupo, HINDI VERIFIED. I-tap at ikumpara nang personal ang security number para matiyak na siya talaga iyon (kusa itong makukumpirma kapag direkta kayong nakakonekta).",
+  chat_e2e_nosig: "⚠️ Hindi ma-check ang susi ng contact na ito. I-tap ang abisong ito at i-verify ninyo nang personal bago magkuwento ng anumang maselan.",
   chat_e2e_pq: " Aktibo ang post-quantum protection.",
   chat_calculating: "Kinakalkula…",
   chat_safety_prev: "Security number gamit ang dating key:\n",
