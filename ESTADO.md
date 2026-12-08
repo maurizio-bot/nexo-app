@@ -24,6 +24,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **08-12 madrugada México — sesión de la página web (cerrada):** gh-pages al día con `web/`: palabras de color en color liso (el modo
+  oscuro forzado del navegador las oscurecía), pulpo de fondo en vector (`pulpo.svg`) más claro, Wi-Fi Aware en la tarjeta de Wi-Fi, sin
+  «Todos para uno», dos tentáculos (`tentaculo_*.svg`). Pendiente nuevo en AREAS §5 (círculo girando en lugar de «Conectando…»).
+  Resumen diario 07-12 (3247) apuntado: sin fallo. Estadística de diagnósticos hecha (solo al dueño, NO publicar: datos privados).
+  **SIGUIENTE (pedido del dueño): explicarle por qué el Bluetooth empeoró** — mediana de «conexión lista» BT 0,82 s el 03-12 → 1,1 s
+  el 07-12 (+34 %) mientras internet y Wi-Fi mejoraron; cuentas en `nexo-private/diagnosticos/tiempos_conexion.json` (último registro
+  por teléfono y día, mediana ponderada por veces). Ojo: pocos datos (8–14 conexiones al día desde el 06-12 frente a 115 el 03-12) y
+  mezcla de teléfonos distinta cada día: ver por teléfono y por build antes de concluir. También: los <1 s de entrega bajaron de 74,6 %
+  a 56,7 % (03→07-12), separar los envíos con la app del otro dormida.
 - **07-12 ~16:00 México — diag. automático S24 3239 14:58 (Vivo «ble→ninguno»): sin fallo de caminos.** El corte BT era de con la app
   detrás (Vivo con la app dormida) y entró al volver. Arreglo [skip ci] (próxima APK): `calidad_live` no lo cuenta si el corte real
   (evAt) es de antes de volver; el registro dice «cortado hace N s» (caminotarde C4). Apuntado en el privado. Nada pendiente.
