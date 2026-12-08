@@ -42,4 +42,23 @@ class SafeJsonTest {
         assertFalse(SafeJson.startsMessage(" {\"v\":1}"), "no empieza al principio del trozo")
         assertFalse(SafeJson.startsMessage(""), "vacío")
     }
+
+    // 08-12 (APK 3246 en rojo, ridsecreto.js): el saludo lleva DENTRO un objeto que empieza como un mensaje ("b2":{"v":2,…}); si lo
+    // pendiente acaba donde toca un valor, el trozo que llega puede ser ese objeto: no es un mensaje nuevo, no se tira lo pendiente
+    @Test fun loPendientePuedeSeguirConUnObjetoInterno() {
+        assertTrue(SafeJson.expectsValue("{\"v\":1,\"type\":\"kx\",\"nm\":\"A\",\"l2p\":1,\"b2\":"), "tras los dos puntos (la cabeza del saludo)")
+        assertTrue(SafeJson.expectsValue("{\"v\":1,\"lista\":["), "al abrir una lista")
+        assertTrue(SafeJson.expectsValue("{\"v\":1,\"lista\":[{\"t\":\"a\"},"), "tras la coma de una lista")
+        assertTrue(SafeJson.expectsValue("{\"v\":1,\"b2\": \n"), "con espacios detrás")
+    }
+
+    @Test fun loPendienteCortadoNoPuedeSeguirConUnObjeto() {
+        assertFalse(SafeJson.expectsValue("{\"v\":1,\"type\":\"chat\",\"text\":\"hola a to"), "dentro de un texto")
+        assertFalse(SafeJson.expectsValue("{\"v\":1,\"text\":\"dice \\\"b2\\\":"), "dentro de un texto con comillas escapadas")
+        assertFalse(SafeJson.expectsValue("{\"v\":1,\"a\":1,"), "tras la coma de un objeto toca una clave, no un objeto")
+        assertFalse(SafeJson.expectsValue("{\"v\":1,\"a\":[1,2],"), "coma de objeto tras cerrar una lista")
+        assertFalse(SafeJson.expectsValue("{\"v\":1,\"a\":{\"b\":2}"), "tras un valor")
+        assertFalse(SafeJson.expectsValue("{\"v\":1,\"type\":\"ping\"}"), "un mensaje entero")
+        assertFalse(SafeJson.expectsValue(""), "vacío")
+    }
 }

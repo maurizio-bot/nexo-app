@@ -52,7 +52,19 @@ object Utf8Split {
             val next = if (i + 1 < str.length) str[i + 1] else null
             val len = bytesOf(str[i], next)
             val chars = if (len == 4) 2 else 1
-            if (bytes + len > max && i > start) { out.add(str.substring(start, i)); start = i; bytes = 0 }
+            if (bytes + len > max && i > start) {
+                // 08-12: un trozo que no es el primero nunca EMPIEZA como un mensaje (SafeJson.startsMessage): si el corte cae justo
+                // delante de un objeto interno que empieza igual ("b2":{"v":2,…} del saludo), se corta un carácter antes. Quien
+                // recibe —también una build anterior— da por hecho que un trozo así es un mensaje nuevo y tira lo pendiente.
+                var cut = i
+                if (SafeJson.startsMessageAt(str, i)) {
+                    val back = if (i - start >= 2 && Character.isLowSurrogate(str[i - 1]) && Character.isHighSurrogate(str[i - 2])) 2 else 1
+                    if (i - back > start) cut = i - back
+                }
+                out.add(str.substring(start, cut)); start = cut; bytes = 0
+                var k = cut
+                while (k < i) { val l = bytesOf(str[k], if (k + 1 < str.length) str[k + 1] else null); bytes += l; k += if (l == 4) 2 else 1 }
+            }
             bytes += len; i += chars
         }
         if (start < str.length) out.add(str.substring(start))

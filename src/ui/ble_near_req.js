@@ -159,9 +159,17 @@ export const BLE_NEARREQ_METHODS = {
     if (mapped && _normId(mapped) !== nx) { console.warn('[ADD] Solicitud de cerca que dice ser de ' + nx + ' por la conexión de ' + _normId(mapped) + ': descartada'); return; } // i18n-ok: registro
     var name = typeof p.nm === 'string' ? p.nm.trim().substring(0, 40) : '';
     var known = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
+    // 08-12 (APK 3246 en rojo, ridsecreto.js): un contacto que quedó SIN clave (ver ble_receive.js, «sin id») no la recibía nunca por aquí
+    // —«ya es mi contacto»— y los dos se quedaban sin poder escribirse. Con la MISMA regla que para uno nuevo (la llave que ese teléfono
+    // dijo de cerca en su kx, o la de mi solicitud), su solicitud o su aceptación le ponen la clave. Una clave ya guardada no se toca.
+    var keyless = !!(known && !known.publicKey), saidNear = !!(kxp && kxp.pk === pk);
     if (p.k === 'req') {
       // ya es mi contacto (me borró, o se repite): le contesto solo
-      if (known) { if (!known.publicKey || known.publicKey === pk) self._sendNear(nx, 'acc', deviceId); return; }
+      if (known) {
+        if (keyless && saidNear) self._nearAddContact(nx, known.name || name, pk, deviceId);
+        if (!known.publicKey || known.publicKey === pk) self._sendNear(nx, 'acc', deviceId);
+        return;
+      }
       var mine = self._nearOut(nx);
       self._nearAuto().then(function(auto) {
         if (_isBLEContact(nx)) return;
@@ -177,8 +185,11 @@ export const BLE_NEARREQ_METHODS = {
       return;
     }
     // 'acc': aceptó MI solicitud. Con la misma llave que me dijo de cerca al pedirla → agregado; si no, a la bandeja (confirmar)
-    if (known) return;
     var out = self._nearOut(nx);
+    if (known) {
+      if (keyless && (saidNear || (out && out.near && out.pk === pk))) self._nearAddContact(nx, known.name || name || (out && out.name) || '', pk, deviceId);
+      return;
+    }
     // 30-11 (resumeciego.js): la aceptación llegó ANTES que su kx (mi solicitud esperó en la cola del nativo y salió al conectar, antes
     // de que él dijera su llave): aún no hay llave «dicha de cerca» con la que comparar. Se le pide su kx y se espera un momento; la
     // regla NO cambia (misma llave → agregado; otra, o no llega → a la bandeja). PORQUÉ: iba directa a la bandeja y se quedaba a medias

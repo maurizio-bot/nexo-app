@@ -129,7 +129,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         if (pend != null && pend.isNotEmpty()) {
             val stale = t - (lastChunk[link] ?: t) > REASSEMBLY_TIMEOUT_MS || t - (since[link] ?: t) > MAX_PENDING_MS
             // 3059: si empieza un mensaje nuevo y con lo pendiente no se forma ninguno, lo pendiente era un resto cortado
-            val cut = !stale && SafeJson.startsMessage(chunk) && extract(pend.toString() + chunk) == null
+            // (08-12: salvo que lo pendiente acabe donde toca un valor: el trozo puede ser un objeto interno, SafeJson.expectsValue)
+            val cut = !stale && SafeJson.startsMessage(chunk) && !SafeJson.expectsValue(pend) && extract(pend.toString() + chunk) == null
             if (stale || cut) { buffers.remove(link); since.remove(link) }
         }
         lastChunk[link] = t

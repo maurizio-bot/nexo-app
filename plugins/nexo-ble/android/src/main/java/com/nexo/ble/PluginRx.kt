@@ -128,8 +128,10 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
     // enlace. Si llega un trozo que EMPIEZA un mensaje (SafeJson.startsMessage) y con lo pendiente no se forma
     // ningún mensaje, lo pendiente era un resto cortado: fuera ya, y se sigue con lo nuevo. (Los mensajes de un enlace llegan
     // uno detrás de otro, nunca mezclados: si empieza uno nuevo, el anterior ya no se va a completar.)
+    // 08-12: salvo que lo pendiente acabe donde toca un valor (SafeJson.expectsValue): entonces el trozo puede ser un objeto
+    // interno que empieza igual que un mensaje (el "b2":{"v":2,…} del saludo) y se espera: antes se tiraba la cabeza del saludo.
     val pend = messageBuffers[macNorm]
-    if (pend != null && pend.isNotEmpty() && SafeJson.startsMessage(chunk) && tryExtractCompleteJson(pend.toString() + chunk) == null) {
+    if (pend != null && pend.isNotEmpty() && SafeJson.startsMessage(chunk) && !SafeJson.expectsValue(pend) && tryExtractCompleteJson(pend.toString() + chunk) == null) {
         remLog("WARN", "REASSEMBLY", "Mensaje cortado de $macNorm descartado al llegar otro entero (${pend.length} car.): resincronizado al momento")
         messageBuffers.remove(macNorm)
         messageBufferSince.remove(macNorm)

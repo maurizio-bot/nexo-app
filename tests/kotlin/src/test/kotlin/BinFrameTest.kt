@@ -125,4 +125,35 @@ class BinFrameTest {
         val got = BinFrame.split(BinFrame.encode(h, ByteArray(10)), 20).flatMap { a.feed("m", it, 0).frames }
         assertEquals(h, got.single().header)
     }
+
+    // 08-12 (APK 3246 en rojo): quien recibe da por hecho que un trozo que empieza como un mensaje ES un mensaje nuevo y tira lo
+    // pendiente; el saludo lleva dentro "b2":{"v":2,…} y con MTU 247 el corte caía justo delante. Ningún trozo del medio empieza así.
+    @Test fun ningunTrozoDelMedioEmpiezaComoUnMensaje() {
+        var casos = 0
+        for (max in listOf(20, 23, 182, 244, 509)) for (inner in listOf("{\"v\":2,\"ik\":\"", "{\"t\":\"b\",\"x\":\"", "{\"type\":\"x\",\"y\":\"")) for (pre in listOf("p", "é", "📷")) {
+            val head = "{\"a\":\""
+            val mid = "$pre\",\"b\":"
+            val pad = max - head.length - mid.toByteArray(Charsets.UTF_8).size
+            val txt = head + "p".repeat(pad) + mid + inner + "q".repeat(3 * max) + "\"},\"fin\":1}"
+            assertEquals(max, txt.substring(0, txt.indexOf(inner)).toByteArray(Charsets.UTF_8).size, "preparación: el objeto interno cae al principio del 2.º trozo")
+            val parts = com.nexo.ble.Utf8Split.split(txt, max)
+            assertEquals(txt, parts.joinToString(""), "max $max")
+            parts.forEach { p ->
+                val b = p.toByteArray(Charsets.UTF_8)
+                assertTrue(b.size <= max, "max $max: ${b.size}")
+                assertEquals(p, String(b, Charsets.UTF_8), "cada trozo es UTF-8 válido")
+            }
+            parts.drop(1).forEach { assertFalse(com.nexo.ble.SafeJson.startsMessage(it), "max $max: un trozo del medio empieza como un mensaje (${it.take(12)})") }
+            casos++
+        }
+        assertEquals(45, casos)
+        // el corte cae detrás de un emoji: el emoji se va ENTERO al trozo siguiente (nunca medio carácter)
+        val raro = "a".repeat(16) + "📷" + "{\"v\":1}" + "z".repeat(30)
+        val pr = com.nexo.ble.Utf8Split.split(raro, 20)
+        assertEquals(raro, pr.joinToString(""))
+        assertEquals("a".repeat(16), pr[0]); assertTrue(pr[1].startsWith("📷{\"v\":1}"))
+        // un mensaje normal se parte como siempre (nada cambia si ningún corte cae delante de algo así)
+        val normal = "{\"v\":1,\"type\":\"chat\",\"text\":\"" + "h".repeat(800) + "\"}"
+        assertEquals(listOf(244, 244, 244), com.nexo.ble.Utf8Split.split(normal, 244).take(3).map { it.length })
+    }
 }
