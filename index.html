@@ -22,17 +22,18 @@
   .aur { position: fixed; inset: 0; pointer-events: none; z-index: 0;
     background: radial-gradient(55vmax 55vmax at -10% -15%, rgba(0,200,255,.26), transparent 60%), radial-gradient(55vmax 55vmax at 110% 115%, rgba(168,85,247,.28), transparent 60%); }
   .herobg { position: absolute; left: 0; right: 0; top: 0; height: 920px; z-index: 0; pointer-events: none;
-    background: linear-gradient(90deg, #000000 0%, rgba(0,0,0,.85) 30%, rgba(0,0,0,0) 62%), linear-gradient(0deg, #000000 0%, rgba(0,0,0,0) 30%), url(fondo.jpg) right -80px center/auto 100% no-repeat; }
-  @media (max-width: 760px) { .herobg { height: 640px; background: linear-gradient(0deg, #000000 8%, rgba(0,0,0,.55) 55%, rgba(0,0,0,.15) 100%), url(fondo.jpg) 62% 0/auto 100% no-repeat; } }
+    background: linear-gradient(90deg, #000000 0%, rgba(0,0,0,.85) 30%, rgba(0,0,0,0) 55%), linear-gradient(0deg, #000000 0%, rgba(0,0,0,0) 22%), url(pulpo.svg) right max(24px, calc(50% - 520px)) center/500px auto no-repeat; }
+  @media (max-width: 760px) { .herobg { height: 640px; background: linear-gradient(0deg, #000000 26%, rgba(0,0,0,.4) 40%, rgba(0,0,0,0) 55%), url(pulpo.svg) 50% 150px/min(86vw, 360px) auto no-repeat; } }
   .wrap { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 0 16px; }
   nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: #e8eaf0; text-decoration: none; }
-  .brand img { width: 38px; height: 38px; border-radius: 11px; }
+  .brand img { width: 38px; height: 38px; object-fit: contain; }
   nav a.l { color: var(--muted); text-decoration: none; font-size: 14px; margin-left: 16px; }
   .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding: 48px 0 56px; }
   .kick { color: #ff6a4d !important; border-color: rgba(255,35,1,.45) !important; display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; margin-bottom: 18px; }
   h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1.02; letter-spacing: -1.5px; margin: 0 0 18px; }
-  .g { background: linear-gradient(90deg, #8ee6ff, #d9b8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  /* color liso, no degradado recortado: el modo oscuro forzado del navegador (Chrome, Samsung) oscurece los degradados y las palabras quedaban azul/morado oscuro */
+  .g { color: #8ee6ff; }
   .lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 520px; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
   .btn { display: inline-block; padding: 15px 22px; border-radius: 16px; font-weight: 800; text-decoration: none; color: #e8eaf0; background: linear-gradient(135deg, var(--a), var(--b)); box-shadow: 0 10px 30px rgba(0,200,255,.25), 0 4px 14px rgba(168,85,247,.3); }
@@ -73,7 +74,7 @@
 <div class="herobg" aria-hidden="true"></div>
 <div class="wrap">
   <nav>
-    <a class="brand" href="./"><img src="logo.png" alt="">Nexbeat</a>
+    <a class="brand" href="./"><img src="pulpo.svg" alt="">Nexbeat</a>
     <div><a class="l" href="#caminos">Caminos</a><a class="l" href="#privacidad">Privacidad</a><a class="l" href="privacidad.html">Política de privacidad</a></div>
   </nav>
 
