@@ -81,7 +81,10 @@ async function realRequest(from, to, type, name, agoS) {
   nl._publish = (e) => { ev = e; return Promise.resolve(); };
   const realNow = Date.now;
   if (agoS) Date.now = () => realNow() - agoS * 1000; // hecha hace `ago` segundos (created_at y ts de entonces)
-  try { await nl.sendRequest(to, type, name, {}); } finally { Date.now = realNow; }
+  // 3247 (decisión B): una 'acc' va SIEMPRE sellada con la clave de quien la recibe (vino en su solicitud). Aquí todas las apps del
+  // ayudante comparten una identidad, así que su clave es la mía: `to` la abre con la misma privada, como el teléfono de verdad.
+  const extra = type === 'acc' ? { sealTo: (await realNet()).pk } : {};
+  try { await nl.sendRequest(to, type, name, extra); } finally { Date.now = realNow; }
   return ev;
 }
 

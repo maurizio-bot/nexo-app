@@ -46,6 +46,12 @@ class NetBgReqTest {
             val to = v.getString("to")
             // la etiqueta del evento (p) es la de hoy del buzón del destino
             assertEquals(Secp256k1.hex(Secp256k1.xOnly(NetBg.reqKey(to, NetBg.day(0)))), ev.getJSONArray("tags").getJSONArray(0).getString(1))
+            // 3247 (decisión B): la aceptación va SELLADA con la clave de quien la recibe: NetBg no la abre, la guarda para la app
+            if (v.getString("t") == "acc") {
+                assertTrue(ev.getString("content").startsWith("S1:"), "la aceptación $i va sellada")
+                assertNull(NetBg.openReq(to, ev.getString("content")), "NetBg no abre lo sellado")
+                continue
+            }
             val r = NetBg.openReq(to, ev.getString("content"))
             assertNotNull(r, "NetBg no abre la solicitud $i de la app")
             assertEquals(app.getString("id"), r.from, "mismo remitente que la app")
@@ -93,22 +99,21 @@ class NetBgReqTest {
             req("nxeeeeeeee", "req", "ana  lópez")               // aviso con advertencia: se llama como mi contacto Ana López
             req("nxcccccccc", "req", "Ana López")                // ya es contacto: sin aviso
             req("nxhhhhhhhh", "req", "Vieja", ago = 300)         // de antes de que la app dejara de escuchar: la tiene ella, sin aviso
-            req("nxdddddddd", "acc", "Dora")                     // aceptó MI solicitud
+            req("nxdddddddd", "acc", "Dora")                     // aceptó MI solicitud: va SELLADA (3247, decisión B): sin aviso, para la app
             req("nxaaaaaaaa", "req", "Luis", to = "nxzzzzzzzz")  // buzón de otro: no se ve
             w.write(JSONObject().put("raw", JSONObject().put("to", "nxbbbbbbbb").put("content", "basura")).toString() + "\n"); w.flush()
-            req("nxffffffff", "acc", "Fito")                     // «acc» sin solicitud mía: como una solicitud normal (y ya van 3: agrupada)
+            req("nxffffffff", "acc", "Fito")                     // «acc» sin solicitud mía: también sellada, para la app
             req("nxaaaaaaaa", "req", "Luis")                     // Luis insiste: ya hubo aviso suyo
             val t0 = System.currentTimeMillis()
-            while (got.size < 5 && System.currentTimeMillis() - t0 < 15000) Thread.sleep(100)
+            while (got.size < 3 && System.currentTimeMillis() - t0 < 15000) Thread.sleep(100)
             Thread.sleep(1000)
             assertEquals(listOf(
                 "nxaaaaaaaa|req|Luis||NOTIFY|Luis (NXAAAAAAAA) quiere agregarte en Nexbeat",
                 "nxeeeeeeee|req|ana  lópez|Ana López|NOTIFY|⚠ NXEEEEEEEE usa el nombre de tu contacto Ana López y quiere agregarte: puede ser un impostor",
-                "nxdddddddd|acc|Dora||NOTIFY|Dora (NXDDDDDDDD) aceptó tu solicitud: confírmala en Nexbeat",
-                "nxffffffff|req|Fito||GROUP|Fito (NXFFFFFFFF) quiere agregarte en Nexbeat",
                 "nxaaaaaaaa|req|Luis||SAME_SENDER|Luis (NXAAAAAAAA) quiere agregarte en Nexbeat",
             ), got.toList())
             assertTrue(logs.any { it == "Solicitud de nxcccccccc: ya es contacto: sin aviso" }, "registro: $logs")
+            assertEquals(2, logs.count { it == "Solicitud sellada: para la app" }, "las 2 aceptaciones selladas: $logs")
             assertFalse(logs.any { it.contains("Luis") || it.contains("Dora") }, "el registro no lleva el contenido (nombres)")
             // NO se consume: todo lo que llegó a mi buzón (y se abre) queda para la app, que lo pone en su bandeja al volver
             val kept = bg.drainForApp().map { JSONObject(it) }
