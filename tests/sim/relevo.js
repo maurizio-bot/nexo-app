@@ -121,7 +121,10 @@ function pickFile(p, name, b) {
   r.R2_abiertos_A = [0, 1, 2, 3, 4].map((i) => openOn(A, i));
   // R3: vuelven los de siempre (mismos puertos)
   for (let i = 0; i < 3; i++) { rel[i] = new NostrRelay(); await rel[i].start(ports[i]); }
-  r.R3_suelta_s = await waitFor(() => [0, 1, 2].every((i) => pubOn(A, i)) && !pubOn(A, 3) && !pubOn(A, 4), 90000);
+  // 08-12 (revisión de la integración, R4 = null 3 de 4 veces también con NEXOCHAT): se esperaba solo a que A soltara las reservas; B las
+  // suelta 0–3 s después y, si eso caía tras poner r5 a publicar en B (abajo), volvía a dejarlo en solo escucha y el texto de R4 no salía
+  // («Sin relés»). Ahora se espera a los DOS.
+  r.R3_suelta_s = await waitFor(() => [A, B].every((p) => [0, 1, 2].every((i) => pubOn(p, i)) && !pubOn(p, 3) && !pubOn(p, 4)), 90000);
   r.R3_sigue_escuchando_reservas = [3, 4].every((i) => listenOn(A, i));
   // R4 (3355, diag. S24 21:53): B con sus relés limitando publica SOLO en un relé de reserva (r5); A tiene los suyos bien y la app a la vista:
   // antes no escuchaba ahí y el audio quedaba en ✓ sin ✓✓. Ahora llega.

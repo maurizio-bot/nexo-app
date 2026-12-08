@@ -49,7 +49,7 @@ const SHOTS = process.env.ENVIO_SHOTS || '';
     const m = document.querySelector('.message[data-msg-id="' + id + '"]'); if (!m) return null;
     const st = m.querySelector('.msg-status'), p = m.querySelector('.msg-meta .nx-envio'), svg = p && p.querySelector('svg');
     const vis = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0;
-    return { st: st && (st.className.match(/status-(\w+)/) || [])[1], stVis: vis(st), pulp: vis(svg), h: svg ? svg.getBoundingClientRect().height : 0, on: !!(p && p.classList.contains('nx-env-on')),
+    return { st: st && (st.className.match(/status-(\w+)/) || [])[1], stVis: vis(st), pulp: vis(svg), h: svg ? parseFloat(getComputedStyle(svg).height) || 0 : 0, /* 08-12: el alto PROPIO, no la caja en pantalla: girando, la caja del cuadrado rotado mide 8–11,3 px según el ángulo del momento (fallaba al azar: 8,8 y 9,5 > 7 + 25 %) */ on: !!(p && p.classList.contains('nx-env-on')),
       anim: svg ? getComputedStyle(svg).animationName : '', stuck: m.classList.contains('nx-stuck'),
       dead: !!(svg && svg.classList.contains('nx-env-svg-dead')), ojosX: svg ? svg.querySelectorAll('.nx-env-xx').length : 0,
       ojoXColor: svg && svg.querySelector('.nx-env-xx') ? svg.querySelector('.nx-env-xx').getAttribute('stroke') : '',

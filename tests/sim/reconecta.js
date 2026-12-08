@@ -262,10 +262,15 @@ else (async () => {
     r.visto_otra_vez_s = await waitFor(() => seen0() > s0 && seen0() >= tU, 90000, 50);
     const tS = Date.now();
     r.listo_desde_que_se_le_ve_s = await waitFor(() => listo(A, idB), 30000, 50);
+    // 08-12 (revisión de la integración: 4,0–4,7 s en la mitad de las vueltas, también con NEXOCHAT): si A es el de NEXO ID MAYOR, al verlo
+    // espera primero la llamada del menor (T_YIELD 3 s + hasta 1 s sorteado, LinkDial: que no llamen los dos a la vez al volver juntos, S7)
+    // y B no tiene nada que mandarle. Lo que mide S6 es que NO espere lo sorteado de los fallos (decenas de segundos): < 4 s si A es el
+    // menor; si es el mayor, < 4 s + la cesión (5,5 s).
+    r.limite_s = r.A_es_el_menor ? 4 : 5.5;
     r.texto_llega_s = await waitFor(() => hasMsg(B, idA, 'cuando vuelvas'), 30000);
     void tS;
     return fin(r, r.sin_enlace_s !== null && r.intentos_en_la_ausencia >= 1 && r.intentos_en_la_ausencia <= 5 && r.intentos_cuando_ya_no_esta_cerca === 0 &&
-      r.visto_otra_vez_s !== null && r.listo_desde_que_se_le_ve_s !== null && r.listo_desde_que_se_le_ve_s < 4 && r.texto_llega_s !== null);
+      r.visto_otra_vez_s !== null && r.listo_desde_que_se_le_ve_s !== null && r.listo_desde_que_se_le_ve_s < r.limite_s && r.texto_llega_s !== null);
   }
 
   // ───────────────────────────── S7 ─────────────────────────────
