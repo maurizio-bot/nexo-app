@@ -37,20 +37,9 @@ internal fun NexoBlePlugin.rxWake() {
 // (y entonces rxWake da 15 s para avisar). Solo mientras NetBg escucha (en segundo plano/cerrada); se suelta al
 // volver a la app. No aplica a datos móviles (ahí no hay WifiLock); el dueño prueba por Wi-Fi.
 internal fun NexoBlePlugin.wifiLockHold(on: Boolean) {
-    synchronized(this) {
-        try {
-            val ctx = appCtx ?: return
-            if (on) {
-                val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager ?: return
-                @Suppress("DEPRECATION")
-                val wl = wifiLock ?: wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "nexo:net")
-                    .also { it.setReferenceCounted(false); wifiLock = it }
-                if (!wl.isHeld) { wl.acquire(); nlog()?.add("INFO", "WIFI", "WifiLock tomado (Wi-Fi despierta para recibir por internet en segundo plano)") }
-            } else {
-                wifiLock?.let { if (it.isHeld) { it.release(); nlog()?.add("INFO", "WIFI", "WifiLock soltado (la app vuelve al primer plano)") } }
-            }
-        } catch (e: Exception) { Log.w(TAG, "WifiLock: ${e.message}") }
-    }
+    // Arreglos 3247 (zona 6): el lock es uno para todo el proceso (WifiShared), con la app como uno de sus dueños
+    val ctx = appCtx ?: return
+    if (WifiShared.hold(ctx, "app", on)) nlog()?.add("INFO", "WIFI", if (on) "WifiLock tomado (Wi-Fi despierta para recibir por internet en segundo plano)" else "WifiLock soltado (la app vuelve al primer plano)")
 }
 
 // ===== #dueño 06-11 (paso 2b del envío de 25 MB a alguien lejos): mientras RECIBO un archivo GRANDE por internet,

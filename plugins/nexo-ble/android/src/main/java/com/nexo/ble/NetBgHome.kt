@@ -36,7 +36,6 @@ object NetBgHome {
     private val writer = NetBgSaved.Writer()
     @Volatile private var saveFailLogged = false
     private var atRest: AtRestStore? = null
-    private var wifiLock: WifiManager.WifiLock? = null
     private var rxLock: PowerManager.WakeLock? = null
     @Volatile private var groups: Pair<Long, Map<String, String>>? = null
     // El mismo «no se puede» seguido (el toque FCM y el servicio que arranca lo intentan los dos) va una sola vez al registro
@@ -341,6 +340,7 @@ object NetBgHome {
         writer.forget()
         shared?.let { bg -> try { bg.stop(); bg.configure("", emptyList(), 0L, emptyList()); bg.setAckKeys(emptyMap()); bg.outbox.clear() } catch (e: Throwable) { } }
         NexoBlePlugin.ackKeys.clear()
+        NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
         if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }
     }
@@ -365,16 +365,8 @@ object NetBgHome {
         } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
     }
 
-    @Synchronized private fun wifiHold(ctx: Context, on: Boolean) {
-        try {
-            if (on) {
-                val wm = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return
-                @Suppress("DEPRECATION")
-                val wl = wifiLock ?: wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "nexo:net").also { it.setReferenceCounted(false); wifiLock = it }
-                if (!wl.isHeld) { wl.acquire(); log(ctx, "WifiLock tomado (Wi-Fi despierta para recibir por internet sin la app)") }
-            } else {
-                wifiLock?.let { if (it.isHeld) { it.release(); log(ctx, "WifiLock soltado (la escucha sin la app deja de encargarse)") } }
-            }
-        } catch (e: Exception) { Log.w(TAG, "WifiLock: ${e.message}") }
+    // Arreglos 3247 (zona 6): el lock es uno para todo el proceso (WifiShared), con la escucha sin la app como uno de sus dueños
+    private fun wifiHold(ctx: Context, on: Boolean) {
+        if (WifiShared.hold(ctx, "netbg", on)) log(ctx, if (on) "WifiLock tomado (Wi-Fi despierta para recibir por internet sin la app)" else "WifiLock soltado (la escucha sin la app deja de encargarse)")
     }
 }

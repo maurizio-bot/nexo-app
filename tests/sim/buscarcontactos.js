@@ -179,6 +179,19 @@ function pageHelpers() {
   const full = await names();
   r.lista_completa = full.length;
   check('preparado', full.length === NAMES.length + 1, full.length + ' filas');
+  // Arreglos 3247 (zona 6): redibujar la lista (mensaje nuevo, alguien se conecta) no la devuelve arriba a media lectura
+  r.S_scroll = await ev(async () => {
+    const list = window.bleInterface.elements.mainContactsList;
+    let box = list; while (box && box.scrollHeight <= box.clientHeight + 2) box = box.parentElement;
+    if (!box) return { sin_scroll: true };
+    box.scrollTop = Math.min(400, box.scrollHeight - box.clientHeight);
+    const antes = box.scrollTop;
+    window.bleInterface._renderContactsListNow();
+    await new Promise((res) => setTimeout(res, 50));
+    return { antes, despues: box.scrollTop };
+  });
+  check('S_scroll_se_conserva', !r.S_scroll.sin_scroll && r.S_scroll.antes > 50 && Math.abs(r.S_scroll.despues - r.S_scroll.antes) < 5, JSON.stringify(r.S_scroll));
+  await ev(() => { const list = window.bleInterface.elements.mainContactsList; let box = list; while (box) { box.scrollTop = 0; box = box.parentElement; } });
   const info = (n) => { const c = byName[n]; return c ? { id: c.nexoId, group: false } : { id: gid, group: true }; };
   const expect = (qs, base) => {
     const fq = fold(qs).replace(/\s+/g, ' ').trim(), iq = fq.replace(/[^0-9a-z]/g, '');

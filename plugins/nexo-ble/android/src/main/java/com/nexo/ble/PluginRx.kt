@@ -84,6 +84,10 @@ private fun NexoBlePlugin.tryExtractCompleteJson(buffer: String): JsonExtraction
 // Ronda 2753: lo que llega por Bluetooth son bytes. Un trozo binario (BinFrame) se junta aparte y se entrega a la
 // app como cabecera + datos en base64; lo demás es el texto de siempre (antes se convertía cada escritura a texto).
 internal fun NexoBlePlugin.processReceivedBytes(deviceId: String, value: ByteArray, source: String) {
+    // Arreglos 3247 (zona 6): un trozo a la vez por enlace (el GATT servidor y el cliente entregan desde hilos de Binder distintos)
+    synchronized(rxLocks.computeIfAbsent(normalizeMac(deviceId)) { Any() }) { processReceivedBytesLocked(deviceId, value, source) }
+}
+private fun NexoBlePlugin.processReceivedBytesLocked(deviceId: String, value: ByteArray, source: String) {
     // 03-12: CADA trozo que llega es «oír» al otro por ese enlace, no solo el mensaje entero. PORQUÉ (btcopias.js, MTU 23): un kx de
     // ~2 KB son ~100 escrituras (4–8 s); el enlace hablaba sin parar y la prueba de vida lo cortaba («sin respuesta» / «medio muerto») a
     // mitad de «Agregar», y con el corte se perdía lo encolado. Un proceso congelado no escribe: un trozo prueba que vive.
@@ -149,11 +153,13 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
         messageBufferTimers.remove(macNorm)
         return
     }
-    var remaining = buffer.toString()
+    // Arreglos 3247 (zona 6): escaneo incremental (RxScan) sobre el mismo StringBuilder: antes cada trozo copiaba y recorría todo lo pendiente
+    val scan = rxScans[macNorm]?.takeIf { it.first === buffer }?.second ?: RxScan().also { rxScans[macNorm] = buffer to it }
     var extractedCount = 0
     while (true) {
-        val extraction = tryExtractCompleteJson(remaining)
-        if (extraction != null) {
+        val json = scan.take(buffer)
+        if (json != null) {
+            val extraction = JsonExtraction(json, "")
             remLog("INFO", "REASSEMBLY", "JSON extraído de $macNorm len=${extraction.json.length}")
             // 3203 (diagnóstico de Roberto, Motorola edge 40 neo 3087, 17-11): un mensaje completo (saludo, kx, ping…) = se identificó:
             // su dirección no se frena en el servidor GATT aunque luego entre y salga (ServerFlapPolicy)
@@ -189,23 +195,26 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
                 .put("reassembled", true),
                 true
             )
-            remaining = extraction.remainder
             extractedCount++
             messageBufferSince[macNorm] = System.currentTimeMillis()
         } else {
             break
         }
     }
-    if (remaining.isEmpty()) {
-        messageBuffers.remove(macNorm)
+    if (buffer.isEmpty()) {
+        messageBuffers.remove(macNorm, buffer)
+        rxScans.remove(macNorm)
         messageBufferTimers.remove(macNorm)
         messageBufferSince.remove(macNorm)
     } else {
-        messageBuffers[macNorm] = StringBuilder(remaining)
+        messageBuffers[macNorm] = buffer
         val timeoutRunnable = Runnable {
-            remLog("WARN", "REASSEMBLY", "Timeout reensamblaje para $macNorm, descartando buffer")
-            messageBuffers.remove(macNorm)
-            messageBufferTimers.remove(macNorm)
+            synchronized(rxLocks.computeIfAbsent(macNorm) { Any() }) {
+                remLog("WARN", "REASSEMBLY", "Timeout reensamblaje para $macNorm, descartando buffer")
+                messageBuffers.remove(macNorm)
+                rxScans.remove(macNorm)
+                messageBufferTimers.remove(macNorm)
+            }
         }
         messageBufferTimers[macNorm] = timeoutRunnable
         mainHandler.postDelayed(timeoutRunnable, MESSAGE_REASSEMBLY_TIMEOUT_MS)

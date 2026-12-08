@@ -2444,6 +2444,35 @@
     {
      "fallo": "Grupos con administración (revisión 22-11 de la rama antes de juntarla): dos cambios del grupo hechos a la vez (el creador sale mientras un admin sin cobertura hace dos cambios) dejaban los teléfonos con estados distintos para siempre; en un grupo viejo el primer cambio firmado lo partía; quien salía quedaba como expulsado y un estado atrasado lo volvía a meter; una firma retocada contaba como otro cambio. Arreglo: cada estado firmado lleva la huella del anterior y en una bifurcación gana en todos la misma rama (group_state.js gsBranchWins); un expulsado o un creador que salió no vuelven abriendo una rama desde antes.",
      "prueba": "carreras y bifurcaciones del estado firmado"
+    },
+    {
+     "fallo": "Prueba destructiva de la APK 3247 (08-12): un historial con otra forma (JSON válido pero no lista de mensajes) se leía como vacío y el siguiente guardado lo pisaba; un bloque que faltaba del disco se quitaba del índice. Arreglo: _parseList estricto → bloque opaco o copia del archivo vivo; bloque ausente = opaco (se conserva en el índice).",
+     "prueba": "PÉRDIDA DE DATOS A2"
+    },
+    {
+     "fallo": "Prueba destructiva de la APK 3247 (08-12): un mensaje que fallaba al pintarse con el chat abierto quedaba marcado como pintado y no volvía a salir; una foto/audio con base64 roto rompía el pintado. Arreglo: se quita de los pintados si no se dibujó; base64 roto → aviso en la burbuja.",
+     "prueba": "MENSAJE CON EL CHAT ABIERTO Y FALLA AL PINTAR"
+    },
+    {
+     "fallo": "Prueba destructiva de la APK 3247 (08-12): el temporizador de 12 s que sube a ✓ un envío sin acuse pasaba a ✓ un mensaje ya marcado como fallido. Arreglo: armSentFallback solo sube desde enviando/en cola/pendiente, y el estado guardado usa onlyFrom.",
+     "prueba": "FALLIDO NO PASA A ✓"
+    },
+    {
+     "fallo": "Prueba destructiva de la APK 3247 (08-12): identidad: un cifrado de alguien que no es contacto se aceptaba como mensaje (A); un kx por relé sin firma fijaba la clave; una acc con código de invitación se agregaba sola sin probar la clave; las firmas de solicitud no se ataban al NEXO ID; un nonce de kx se podía repetir tras reiniciar. Arreglo: va a solicitudes; firma + nexoIdMatchesPk; nonces guardados; solicitudes y Fénix sellados a quien van (B, parcial: una solicitud por NEXO ID pelado aún no se puede sellar).",
+     "prueba": "IDENTIDAD (prueba destructiva 3247"
+    },
+    {
+     "fallo": "Prueba destructiva de la APK 3247 (08-12): sin WebCrypto un texto salía EN CLARO (C); los ids de mensaje salían de Math.random. Arreglo: queda pendiente hasta que haya cifrado (NO_CRYPTO); rndId con crypto.getRandomValues.",
+     "prueba": "SIN CIFRADO NO SALE"
+    },
+    {
+     "fallo": "Prueba destructiva de la APK 3247 (08-12): Fénix: un PIN corto o PBKDF2 se probaba sin la ayuda del guardián (fuerza bruta fuera del teléfono) y se aceptaba la regla v1 (D); restaurar sin la parte en persona (K_bt) abría con la regla vieja; la copia en Google sin candado subía la cuenta abierta (E). Arreglo: desde el corte, PIN corto/PBKDF2 solo vía OPRF; sin K_bt no se abre; sin PIN ni guardianes nada va a Google y la copia abierta de antes se borra.",
+     "prueba": "Copia de la cuenta (seguridad 07-12"
+    },
+    {
+     "fallo": "Prueba destructiva de la APK 3247 (08-12): nativo: el reensamblado Bluetooth recorría todo lo pendiente con cada trozo (O(n²) con tope de 8 MB) y su StringBuilder se tocaba desde dos hilos de Binder; el WifiLock de la app quedaba tomado para siempre al destruirse la actividad (y el «a los 3 s» se disparaba igual); las claves de agregados quedaban en memoria al borrar la cuenta. Arreglo: RxScan incremental + candado por dirección; WifiLock único del proceso con dueños contados (WifiShared); addKeys.clear() al olvidar la cuenta.",
+     "prueba": null,
+     "fuera": "tests/kotlin RxScanTest y WifiOwnersTest (JVM)"
     }
    ],
    "debiles": [

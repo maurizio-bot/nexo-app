@@ -208,6 +208,11 @@ class NexoBlePlugin : Plugin() {
     internal val messageBuffers = ConcurrentHashMap<String, StringBuilder>()
     internal val messageBufferTimers = ConcurrentHashMap<String, Runnable>()
     internal val messageBufferSince = ConcurrentHashMap<String, Long>() // desde cuándo hay algo pendiente
+    // Arreglos 3247 (zona 6): escáner incremental por enlace (atado a SU StringBuilder: si el buffer se cambia o se borra, se empieza de cero)
+    // y un candado por dirección: los trozos de un mismo enlace llegan por hilos de Binder distintos y el StringBuilder no es seguro entre hilos.
+    internal val rxScans = ConcurrentHashMap<String, Pair<StringBuilder, RxScan>>()
+    internal val rxLocks = ConcurrentHashMap<String, Any>()
+    internal var bgTakeover: Runnable? = null
     // #87/diagnóstico: el scan encuentra anuncios muchas veces por segundo; escribir cada uno en el registro nativo
     // (NativeLog, anillo de 48 KB) lo inundaba y echaba fuera lo útil (p. ej. el Token FCM) en un minuto, y hacía el
     // diagnóstico enorme (queja del dueño, 2812). Al registro nativo va como mucho una línea por dispositivo cada 20 s
@@ -300,7 +305,6 @@ class NexoBlePlugin : Plugin() {
     // xferAwakeHold están en PluginAwake.kt (extensiones; synchronized(this) como antes @Synchronized). Sus campos, aquí:
     internal var rxWakeLock: android.os.PowerManager.WakeLock? = null
     @Volatile internal var rxWakes = 0
-    internal var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
     internal var xferWakeLock: android.os.PowerManager.WakeLock? = null
     internal var xferLogAt = 0L
 
@@ -461,13 +465,20 @@ class NexoBlePlugin : Plugin() {
         // ocultarse con lo último que vio)
         // 3318: con una llamada en curso, no: la app sigue viva y recibe ella (antes cada parte de la llamada se bajaba dos veces); al colgar
         // en segundo plano arranca (callAudioImpl → netBgAfterCall)
-        mainHandler.postDelayed({ if (appInBackground && !BleService.inCall) try { wifiLockHold(true); netBg().start() } catch (e: Exception) { } }, 3000)
+        // Arreglos 3247 (zona 6): el «a los 3 s» queda guardado para cancelarlo si la actividad se destruye antes
+        bgTakeover?.let { mainHandler.removeCallbacks(it) }
+        bgTakeover = Runnable { bgTakeover = null; if (appInBackground && !BleService.inCall) try { wifiLockHold(true); netBg().start() } catch (e: Exception) { } }.also { mainHandler.postDelayed(it, 3000) }
         if (BleService.inCall) remLog("INFO", "NETBG", "en llamada: la escucha nativa de internet espera a que se cuelgue (la app recibe)")
         outboxBleTick() // 3269: lo pendiente de la bandeja también por Bluetooth mientras la app no está a la vista
         notifyListeners("onAppStateChange", JSObject().put("isActive", false))
     }
     override fun handleOnDestroy() {
         super.handleOnDestroy()
+        // Arreglos 3247 (zona 6): el «a los 3 s» de goBackground no se dispara ya sin actividad. El WifiLock es ahora uno del proceso:
+        // si la escucha de internet sigue (app cerrada en segundo plano) se queda tomado, como antes; si no, se suelta (antes se
+        // perdía la referencia y quedaba tomado para siempre: la siguiente actividad soltaba OTRO lock, el suyo, vacío)
+        bgTakeover?.let { mainHandler.removeCallbacks(it) }; bgTakeover = null
+        try { if (netBgShared?.running != true) wifiLockHold(false) } catch (e: Exception) { }
         lightStop()
         if (live === this) live = null
         BleService.pipVideo = false // 3277: sin ventana no hay videollamada que pasar a la miniatura

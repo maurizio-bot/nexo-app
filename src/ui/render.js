@@ -712,7 +712,12 @@ export function _renderMessage(msg, skipSave) {
             _setVoiceRate(next);
             try { haptic('tick'); } catch (eh) {}
           };
-          var onRate = function() { try { audioEl.playbackRate = _voiceRate(); } catch (er) {} };
+          // Arreglos 3247 (zona 6): la escucha se quita sola cuando la nota de voz ya no está en pantalla (antes se acumulaba una por cada
+          // nota pintada en toda la sesión)
+          var onRate = function() {
+            if (!audioEl.isConnected && !(btn && btn.isConnected)) { window.removeEventListener('nexo:voiceRate', onRate); return; }
+            try { audioEl.playbackRate = _voiceRate(); } catch (er) {}
+          };
           window.addEventListener('nexo:voiceRate', onRate);
           btn.onclick = function(e) {
             e.stopPropagation();
