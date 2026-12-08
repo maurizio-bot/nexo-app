@@ -23,7 +23,36 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 ## Dónde estamos (actualizado: 2026-12-07, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
-Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+Lo anterior, con el detalle de cada arreglo: `…_hasta_2026-12-07.md`, `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **08-12 tarde México — «NEXO nightly 3248 security test» (session_011rdCWXnEir75DPLhAvwuLz): 2.ª prueba destructiva (informe 3248).**
+  Dueño 08-12: «sí 1 a 3; sí a A, B y C» (D NO: no bloquear el primer mensaje a contactos viejos sin verificar). En la rama
+  `ccr-119e2f4c-yactwx`: **5c97162f** B (una copia v1 de Google sin candado ya no abre la cuenta; sin «wl»; L nueva solo con
+  candado; corte del PIN viejo sin fecha: todo PIN no OPRF fuera) · **96e87c82** V1 (puente que da custodia y tira el mensaje:
+  `_bridgeWatch` en `ble_jump_send.js`, a los 90 s sin ✓✓ castiga la ruta y reenvía por otro camino; espera creciente hasta 30 min;
+  `puentenegro.js` N1–N3) · **f1d82b37** A (ya no se CIFRA con E1 desde 08-12; recibir sigue hasta 15-01-2027: `e1SendRetired`;
+  protoretiro P4) · 4.º paquete: C1 (tarjeta «⚠️ Sin firma» en Solicitudes, `req_nosig` 18 idiomas, invitacion I11), presT
+  guardado (no se repite un «en línea» viejo; presenciae2e E6), `rndId` sin sesgo (sincifrar C3), la malla ignora enlaces que no
+  probaron identidad (`_linkIdFail`; puenteveneno 6). Cada uno con «roja antes».
+  **SIGUIENTE (EMPEZAR AQUÍ, mismo contenedor):** el 4.º paquete NO está en commit: `git stash list` → «paquete4 seguridad (zona
+  aebc2f3e34)» (copia: `/tmp/claude-0/s/951653882641/scratchpad/paquete4.patch`, S = scratchpad de esta sesión). El candado lo tenía «arreglo puente CI 3250» (gw_link.js,
+  sesión «Revisión salida APK»); al soltarlo: `candado.js tomar`, `git stash pop`, commit (la zona ya selló ese árbol) y push.
+  **Luego C2 — DECIDIDO por el dueño 08-12 (memoria `enlace-invitacion-es-solicitud`):** «pulsar el enlace de invitación MANDA UNA
+  SOLICITUD; no es pase directo; que quede claro; sin huecos». Código hecho y probado en `/tmp/claude-0/s/951653882641/scratchpad/z4/ble_links.js` + `/tmp/claude-0/s/951653882641/scratchpad/z4/invitacion.js`
+  (sin invAuto; la bandeja guarda sl/ic; al aceptar a mano se devuelve `ic` y `sealTo`). Falta: (1) 3 textos APROBADOS 08-12, 18
+  idiomas: `invite_sub` «Manda un enlace: quien lo toque te manda una solicitud y tú decides si la aceptas. Vale 7 días y para una
+  persona.»; `invite_text` «…Toca aquí para mandarme tu solicitud: {link}»; `req_from_invite` «te mandó su solicitud con tu enlace».
+  (2) Quitar el aviso «se agregó con tu enlace · Deshacer» (`nexo:invite:joined`). (3) La pantalla «Ana te está esperando» →
+  [Hablar con Ana] (`nx-espera`) ya no puede dar «conectados»: tras el toque, decir con un texto EXISTENTE que la solicitud se mandó
+  (si hace falta texto nuevo, pedirlo al dueño). (4) primeros.js P3/P4 a lo nuevo (contraprueba: lo viejo agrega solo). (5) Revisar
+  que NINGÚN otro camino (código, cerca, internet, grupos) agregue sin aceptar. (6) DOC2 #3 corregido. Zona → commit → juntar
+  NEXOCHAT → NOVEDADES (`/tmp/claude-0/s/951653882641/scratchpad/novedades_bloque.txt` + una línea de C2; el bloque actual pasa al historial como APK 3248) →
+  prepush completo → `subir.js` → send_later + `ci_aviso.js`.
+  **Descartado (con causa):** firmar rt/rp (un nodo real igual miente; V1 cubre el agujero negro); failed→sent en
+  `_canUpgradeStatus` (sin carrera vista); forget() al borrar cuenta simple (no hay ese camino nativo; mover cuenta ya llama
+  NetBgHome.forget); quitar PBKDF2 (lo usa la vía OPRF de guardianes: regla de dos vías). V3/V4 ya los cubre LinkFsm (lp firmado).
+  **CI 3250 rojo** (caminos.js, texto por puente 20,2 s > 20): bimodal también en 3248; causa: en el corte A no tiene BT con B y
+  el puente espera a que JUMP se rinda. Lo arregla «Revisión salida APK» (gw_link.js tick) con el candado; luego juntar NEXOCHAT,
+  revisión completa y subir lo de seguridad 
 - **08-12 11:10 México — «Revisión de sesiones y documento» (session_011rdCWXCr2gTJ4XMaGLa3yb). EMPEZAR AQUÍ.** Todo junto en
   NEXOCHAT: APK **3248** (arreglos 3247, CI verde 07:28) y **b4d091e** = bloqueos B1–B8 (`docs/REVISION.md`, `zona.js`, `subir.js`,
   `candado.js`, `sello_ci.js`) + segunda APK bd30 (a0 + topes (e) + G7) + 4 pruebas inestables arregladas (eran de la PRUEBA, fallaban
@@ -46,25 +75,6 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   03-12 lo bajaban teléfonos de probadores (0,4–0,5 s) que ya no mandan resumen. La baja de <1 s (74,6→56,7 %) es de INTERNET y de la
   misma mezcla (ese teléfono: 71 %→60 % por internet). Real y apuntado: la ENTREGA por BT de ese teléfono nunca baja de 1 s (7 msj
   5,1 s el 03-12; 2 msj 4,3 s el 07-12; otro teléfono 0,4 s): pocos datos, revisar cuando haya más envíos por BT.
-- **07-12 ~16:00 México — diag. automático S24 3239 14:58 (Vivo «ble→ninguno»): sin fallo de caminos.** El corte BT era de con la app
-  detrás (Vivo con la app dormida) y entró al volver. Arreglo [skip ci] (próxima APK): `calidad_live` no lo cuenta si el corte real
-  (evAt) es de antes de volver; el registro dice «cortado hace N s» (caminotarde C4). Apuntado en el privado. Nada pendiente.
-- **07-12 ~19:15 México — CI 3246 ROJA (`ridsecreto.js`: al agregar un contacto con carga no se intercambiaban las claves) →
-  ARREGLADA DE RAÍZ; sesión «Sesiones pendientes y responsabilidades» = ÚNICA responsable** («APK security testing» y «Diagnóstico
-  cambio de camino» archivadas sin pendientes; sigue abierta solo «Fenix project completion»). Dos causas: **(1) nativo:** la regla 3059
-  del reensamblado tomaba por «mensaje nuevo» el objeto interno `"b2":{"v":2,…}` del saludo (kx) cuando el corte del trozo caía justo
-  delante (MTU 247 + nombre de 1 letra: SIEMPRE; en campo según MTU y largo del nombre): tiraba la cabeza del saludo y subía el b2
-  suelto (los «Mensaje sin cifrar atribuido… tipo ?, ~2185 car.» de los diagnósticos). Arreglo a los dos lados: `Utf8Split.split` no
-  deja que un trozo del medio empiece como un mensaje; `SafeJson.expectsValue` en `PluginRx`/`SinAppCore` (no resincroniza si lo
-  pendiente acaba donde toca un valor); igual en `native_mock.js` (`opts.kotlin3246` = como antes). **(2) app:** un JSON sin cifrar y
-  SIN id de un no-contacto lo agregaba como contacto SIN clave (`ble_receive.js`: el descarte exigía id; se saltaba la bandeja 7A) y
-  `_onNearReq` ya no le ponía la clave («ya es contacto»). Prueba `kxcortado.js` K1–K4 (roja antes: nativo viejo K1/K2, app vieja
-  K3/K4); Kotlin `SafeJsonTest`/`BinFrameTest`/`SinAppCoreTest`; `ridsecreto` 4/4 con carga; `trozocortado` verde.
-  **CI APK 3247 (e1a647a) VERDE 07-12 21:35 México**, dueño avisado. Fénix Entorno fase 2 puntos 1–4 en NEXOCHAT (0e78151 [skip ci],
-  462 verdes; entra en la PRÓXIMA APK); sesión «Fenix project completion» archivada. Falta de Fénix: (5) retrato/firma vivos (pantallas
-  al dueño antes), fotos/archivos en el respaldo, (6) encenderlo (4 textos al dueño) y medir en teléfonos reales.
-  **Dueño 08-12 ~23:00 México: «sí a todo»:** retrato vivo (cara + voz) Y firma viva, ambos (firma primero; pantallas al dueño
-  antes de cada uno); los 4 textos `fe_claim_me`, `fe_yes_auth`, `fe_yes_nolock`, `fe_hold_send` APROBADOS tal cual.
   **08-12 México — ARREGLOS DE LA PRUEBA DESTRUCTIVA 3247: YA EN NEXOCHAT (APK 3248).** Gancho traído (merge de `ccr-79da8006-mm5wq0`). Zonas 1–6 con «roja antes» (detalle por zona en los commits y
   en `robustez.json` área auditoria): historial estricto (opaco, nunca pisa); fallido no pasa a ✓; pintado que falla se reintenta;
   A (cifrado de no contacto → solicitudes), firmas atadas al NEXO ID (`nexoIdMatchesPk`), nonces kx persistentes, B PARCIAL (solicitud
