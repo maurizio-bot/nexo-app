@@ -115,11 +115,9 @@ function _elegir(p, info, fin) {
   return elegirCopia().then(function(sel) {
     if (sel.cancelado) { console.log('[COPIA] Ya tengo cuenta: sin copia del teléfono → Fénix'); _fenix(p, fin); return; }
     if (sel.error) { _fenix(p, fin, t('ci_no_es_copia', 'Ese archivo no es una copia de Nexbeat.')); return; }
-    // Google guardaba solo la llave (la cuenta no cabía): la copia se abre con ella, sin contraseña
+    // Google guardaba solo la llave (la cuenta no cabía): la copia se abre con ella y el PIN de Fénix o un guardián (o su contraseña).
+    // 3248 (decisión B del dueño): el «wl» de un archivo de antes ya no se abre con la llave de Google sola: con su contraseña.
     if (info && info.candado && info.nx === sel.o.nx && sel.o.wm) return _candadoPant(p, info, fin, sel); // (o su contraseña: «Elegir otro»)
-    if (info && info.L && info.nx === sel.o.nx && sel.o.wl) {
-      return restaurarDesdeArchivo(sel, { L: info.L }, info.L).then(function(n) { _listo(p, n, fin); }).catch(function() { _clave(p, sel, info, fin); });
-    }
     _clave(p, sel, info, fin);
   });
 }

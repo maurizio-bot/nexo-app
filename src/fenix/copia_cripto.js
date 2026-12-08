@@ -67,8 +67,9 @@ export async function envolverConClave(pass, nx, D) {
 export async function archivoCopia(acc, est, L, M) {
   var nx = _nid(acc.nexoId);
   var o = { f: FORMATO, v: 1, nx: nx, ts: Date.now(), kdf: est.kdf, wp: est.wp };
-  if (M) o.wm = await _enc(unb64(M), unb64(est.D), _aad('wm', nx)); // con candado: lo de Google (L) ya no abre el archivo
-  else if (L) o.wl = await _enc(unb64(L), unb64(est.D), _aad('wl', nx));
+  // con candado: lo de Google (L) ya no abre el archivo. Prueba destructiva 3248 (decisión B del dueño): ya no se escribe «wl» (D con L
+  // sola): sin candado el archivo se abre solo con su contraseña (L iba en claro en Google: quien tuviera la cuenta de Google lo abría)
+  if (M) o.wm = await _enc(unb64(M), unb64(est.D), _aad('wm', nx));
   var body = await _enc(unb64(est.D), _utf8(JSON.stringify(acc)), _aad('cuenta', nx, est.kdf));
   o.iv = body.iv; o.ct = body.ct;
   return JSON.stringify(o);
@@ -86,7 +87,7 @@ export async function abrirArchivo(o, cred) {
   try {
     if (cred && cred.pass != null) D = await _dec(await _claveDe(cred.pass, o.kdf), o.wp, _aad('wp', o.nx, o.kdf));
     else if (cred && cred.M && o.wm) D = await _dec(unb64(cred.M), o.wm, _aad('wm', o.nx));
-    else if (cred && cred.L && o.wl) D = await _dec(unb64(cred.L), o.wl, _aad('wl', o.nx));
+    // (3248, decisión B: el «wl» de un archivo de antes ya no se abre con L sola; con su contraseña, sí)
   } catch (e) { D = null; }
   if (!D) throw new Error('clave');
   var acc;
@@ -121,6 +122,10 @@ export async function leerBS(entradas) {
   try { h = JSON.parse(new TextDecoder().decode(unb64(entradas.nexbeat_l))); } catch (e) { return null; }
   if (!h || (h.v !== 1 && h.v !== 2) || !/^nx[0-9a-z]{8}$/.test(h.nx || '') || !h.l) return null;
   var acc = null;
+  // Prueba destructiva 3248 (decisión B del dueño): la copia ABIERTA de una versión anterior (v1: la cuenta con L y L en claro al lado) ya
+  // NO se abre: quien tuviera la cuenta de Google se llevaba la cuenta de Nexbeat sin preguntar nada. Se recupera con la contraseña de la
+  // copia del teléfono o con Fénix (guardianes). Al sincronizar, la app la borra (copia_cuenta.copiaSync).
+  if (h.v === 1) return { nx: h.nx, L: null, acc: null, viejo: true };
   if (h.v === 2) {
     // Con candado: nada se abre aquí; hace falta el PIN de Fénix o la confirmación de un guardián (bsAbrirCandado)
     var g = h.g || {};

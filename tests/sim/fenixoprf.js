@@ -87,7 +87,7 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
     r.U3_contador = w.join() === '15,30,60,120' && !!O.fxOprfPuede(c, now).espera && !!O.fxOprfPuede(c10, now + 1e13).bloq && !!O.fxOprfPuede({ n: 3, until: now - 1 }, now).ok;
     const tarde = R.FX_PIN_CORTE + 1000, antes = R.FX_PIN_CORTE - 1000;
     r.U4_corte = R.fxPinViejoFuera('135790', 600000, { now: tarde }) && R.fxPinViejoFuera('135790', R.FX_PIN_A2, { now: tarde }) && !R.fxPinViejoFuera('13579024', R.FX_PIN_A2, { now: tarde }) &&
-      !R.fxPinViejoFuera('135790', 600000, { now: tarde, oprf: true }) && !R.fxPinViejoFuera('135790', 600000, { now: antes });
+      !R.fxPinViejoFuera('135790', 600000, { now: tarde, oprf: true }) && R.fxPinViejoFuera('135790', 600000, { now: antes }); // 3248: sin fecha (un reloj atrasado no lo reabre)
     r.U5_punto = O.fxOprfPuntoOk(c1.B) && !O.fxOprfPuntoOk('04' + '00'.repeat(64)) && !O.fxOprfPuntoOk(c1.B.slice(0, 120) + 'ffffffffff');
   } else ['U1_descegar', 'U2_cegado', 'U3_contador', 'U4_corte', 'U5_punto'].forEach((k) => { r[k] = false; });
 

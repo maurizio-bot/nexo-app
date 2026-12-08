@@ -9,8 +9,9 @@
  *   · K_bt la tienen TODOS los guardianes, pero solo la entregan cuando la petición llega por un enlace Bluetooth directo (ni Jump,
  *     ni puente, ni Wi-Fi, ni internet): sin una confirmación en persona falta K_bt y la copia no se abre (AES-GCM lo comprueba);
  *   · K_pin solo con 1 contacto: del PIN (sal aleatoria de 16 bytes) con Argon2id (dueño 07-12; antes PBKDF2-SHA256 FX_PIN_ITERS
- *     vueltas, que se sigue abriendo); si no, ceros.
- * Trozos de la regla vieja (v1, sin K_bt): K = interpolación tal cual; el teléfono nuevo prueba las dos (fxKeyCandidates).
+ *     vueltas: desde el 08-12-2026 solo pasando por el Keystore del guardián, OPRF); si no, ceros.
+ * Trozos de la regla vieja (v1, sin K_bt): desde la prueba destructiva 3247 (decisión D) YA NO abren nada: fxKeyCandidates exige K_bt
+ * (la parte en persona); las copias de la regla vieja se rehacen solas con la nueva (fenix.js _ownerTick → _resplit).
  */
 import * as _A2W from 'hash-wasm/dist/argon2.umd.min.js';   // Argon2id en WebAssembly (MIT, ~30 KB)
 import { argon2idAsync as _a2js } from '@noble/hashes/argon2.js'; // el mismo cálculo sin WebAssembly (respaldo: igual resultado, más lento)
@@ -81,7 +82,9 @@ async function _argon2(p, salt, a2, o) {
 }
 // ¿Ese PIN ya no vale? (pasada la fecha de corte, sin OPRF: PBKDF2 o menos de FX_PIN_MIN cifras). o = { oprf, now }
 export function fxPinViejoFuera(p, iters, o) {
-  if ((o && o.oprf) || ((o && o.now) || Date.now()) < FX_PIN_CORTE) return false;
+  // Prueba destructiva 3248: el corte ya pasó y ya NO depende de la fecha (ningún cambio futuro de FX_PIN_CORTE ni un reloj atrasado lo
+  // reabren). PBKDF2 sigue solo para el camino del guardián (OPRF): sin él, el que olvidó su PIN viejo perdería esa vía.
+  if (o && o.oprf) return false;
   return !fxPinA2(iters) || String(p).length < FX_PIN_MIN;
 }
 // PIN NUEVO: de FX_PIN_MIN a 12 cifras (al recuperar se acepta el de antes, aunque tenga 6)
