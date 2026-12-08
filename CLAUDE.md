@@ -33,10 +33,12 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
 
 ## Probar y subir
-- **Antes de cualquier prueba: `node tests/sim/preflight.js [--kotlin]`.** Antes de cada push que genere APK: compilar + tipos +
-  **`node tests/sim/prepush.js`** (completo, sin `--base`); en rojo NO se sube. **Subir a NEXOCHAT solo con `node tests/sim/subir.js`**: se niega si
-  el árbol no es el que la revisión selló en verde (cualquier cambio después, aunque sea NOVEDADES = repetirla; dueño 07-12). La batería completa la corre el CI. Método: reproducir el fallo en `tests/sim`
-  («roja antes»), corregir, confirmar; arreglos en paquetes por zona (ESTANDAR §5). No afirmar nada no comprobado.
+- **REVISIÓN ESTÁNDAR OBLIGATORIA: `docs/REVISION.md`** (dueño 08-12: «reglas inquebrantables»). Pasos y bloqueos que los hacen
+  cumplir (ganchos en `.claude/settings.json`; no se saltan ni se aflojan sin el dueño): preflight → **tras cada cambio `node tests/sim/zona.js`
+  en verde ANTES del commit** (si no, el commit se niega) → commit + push a la rama al momento → antes de APK: NOVEDADES y
+  `node tests/sim/prepush.js` completo en verde → subir SOLO con `node tests/sim/subir.js` → `send_later` ~35 min +
+  `node tests/sim/ci_aviso.js <trigger_id>`; rojo = arreglar ya. El turno no se cierra con código sin subir ni CI sin vigilar.
+  Una sola sesión toca código. Método: «roja antes», corregir, confirmar; paquetes chicos por zona. No afirmar nada no comprobado.
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
 - **Rama principal `NEXOCHAT`; cada push genera una APK** (`.github/workflows/build-apk.yml`). **El dueño autorizó subir directo a
   `NEXOCHAT`.** Cuándo subir: sentido común (ESTANDAR §6). Solo docs: `[skip ci]` en el commit. Antes de una APK, `NOVEDADES.md`

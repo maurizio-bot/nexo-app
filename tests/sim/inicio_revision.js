@@ -1,0 +1,3 @@
+// Gancho SessionStart (dueño 08-12): al arrancar, la sesión lee los pasos de docs/REVISION.md que los bloqueos hacen cumplir.
+'use strict';
+console.log('REVISIÓN ESTÁNDAR (docs/REVISION.md; los ganchos la hacen cumplir): 1 preflight · 2 tras cada cambio `node tests/sim/zona.js` en verde ANTES del commit (si no, el commit se niega) · 3 commit + push a tu rama al momento · 4 antes de APK: NOVEDADES y `node tests/sim/prepush.js` completo en verde · 5 subir SOLO con `node tests/sim/subir.js` · 6 send_later ~35 min + `node tests/sim/ci_aviso.js <trigger_id>`; rojo = arreglar ya · 7 no se cierra el turno con código sin subir ni CI sin vigilar. Una sola sesión toca código.');
