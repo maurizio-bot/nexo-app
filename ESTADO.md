@@ -43,17 +43,19 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   al dueño antes), fotos/archivos en el respaldo, (6) encenderlo (4 textos al dueño) y medir en teléfonos reales.
   **Dueño 08-12 ~23:00 México: «sí a todo»:** retrato vivo (cara + voz) Y firma viva, ambos (firma primero; pantallas al dueño
   antes de cada uno); los 4 textos `fe_claim_me`, `fe_yes_auth`, `fe_yes_nolock`, `fe_hold_send` APROBADOS tal cual.
-  **08-12 ~23:40 México — SIGUIENTE SESIÓN (la «Security audit results» cerró por contexto, 46 % de 400 000): ARREGLOS DE LA
-  PRUEBA DESTRUCTIVA 3247.** Todo lo útil del informe, contrastado con el código (sigue abierto) y con las decisiones del dueño A–F
-  (TODO aprobado, también E con su matiz: dos vías de recuperar, PIN+Google y guardianes) en el privado `seguridad/ARREGLOS_3247.md`
-  (zonas en orden, archivo:línea y arreglo de cada uno; el PDF no hace falta releerlo). (0) **PRIMERO traer la rama
-  `ccr-79da8006-mm5wq0` (c3793d5):** gancho PreToolUse `.claude/settings.json` + `tests/sim/gancho_bash.js` (prueba
-  `gancho_bash.test.js` 4/4) que NIEGA todo `git push` a NEXOCHAT salvo solo docs con [skip ci] en el último commit (lo demás, solo
-  `node tests/sim/subir.js`) y `npm run build:web` en el repo; comprobado (push de prueba negado). Hasta juntarlo en NEXOCHAT, solo
-  protege a la sesión que lo tenga. Entra en la APK de estos arreglos. (1) Zonas: historial → estados/adjuntos → identidad (A, firmas, B)
-  → cripto (msgId, C) → Fénix (D, E, F) → nativo y chico; «roja antes», cada fallo a `robustez.json`, UNA APK al final (prepush completo
-  + subir.js). Textos nuevos (E: invitar a elegir guardianes; banner de clave sin verificar) se enseñan al dueño ANTES. Después: frente 2
-  (BLE/malla/relés/grupos) en revisión estática nuestra; la otra IA no lo completó. Dueño: Opus alto basta.
+  **08-12 México — ARREGLOS DE LA PRUEBA DESTRUCTIVA 3247: HECHOS en la rama `claude/arreglos-3247-t568hp` (sesión «Arreglos 3247»),
+  AÚN NO en NEXOCHAT.** Gancho traído (merge de `ccr-79da8006-mm5wq0`). Zonas 1–6 con «roja antes» (detalle por zona en los commits y
+  en `robustez.json` área auditoria): historial estricto (opaco, nunca pisa); fallido no pasa a ✓; pintado que falla se reintenta;
+  A (cifrado de no contacto → solicitudes), firmas atadas al NEXO ID (`nexoIdMatchesPk`), nonces kx persistentes, B PARCIAL (solicitud
+  y Fénix sellados a quien van; una `req` por NEXO ID pelado no se puede sellar sin directorio ID→clave); C (sin cifrado no sale:
+  `NO_CRYPTO` → pendiente); `rndId`; D (desde 08-12 PIN corto/PBKDF2 solo vía OPRF; sin regla v1; sin K_bt no abre); E (sin PIN ni
+  guardianes nada va a Google y se borra la copia abierta); nativo: `RxScan` incremental + candado por MAC, `WifiShared` (un WifiLock
+  con dueños), `addKeys.clear()`; voiceRate. Pruebas: chatilegible C7–C9, chatpinta C2–C3, fallidoenviado, identidad3247,
+  sincifrar, buscarcontactos S, Kotlin RxScanTest/WifiOwnersTest. **Falta para la APK:** textos nuevos APROBADOS por el dueño
+  (E en Ajustes → Copia sin protección; D aviso de PIN viejo; banner de clave sin verificar) → ponerlos, NOVEDADES, prepush completo,
+  juntar en NEXOCHAT y `subir.js`. Quedan fuera (dicho al dueño): F (veto 7 días, con el paso 6 de Fénix), salto a mensaje viejo en
+  tandas (probado: rompía la búsqueda de chat2000ui; se dejó como estaba), scroll de Contactos (no se reproduce: prueba S verde antes y
+  después), respaldo de la DEK de `AtRestKey` (sin revisar). Después: frente 2 (BLE/malla/relés/grupos) en revisión estática nuestra.
   Sigue en la cola tras esto: (a0) de abajo, Fénix (5) retrato/firma vivos y (6) encenderlo (4 textos ya aprobados).
   Apuntado: al agregarse sale un instante «Enlace … no probó ser de ese contacto» (se recupera en ~1 s; ya pasaba); falta la 2.ª ronda
   de ataques en teléfonos reales (`nexo-private/seguridad/PLAN_ATAQUE_07-12.md`).
