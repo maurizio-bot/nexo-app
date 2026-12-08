@@ -41,6 +41,11 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   **CI APK 3247 (e1a647a) VERDE 07-12 21:35 México**, dueño avisado. Fénix Entorno fase 2 puntos 1–4 en NEXOCHAT (0e78151 [skip ci],
   462 verdes; entra en la PRÓXIMA APK); sesión «Fenix project completion» archivada. Falta de Fénix: (5) retrato/firma vivos (pantallas
   al dueño antes), fotos/archivos en el respaldo, (6) encenderlo (4 textos al dueño) y medir en teléfonos reales.
+  **EN CURSO (dueño 07-12 ~22:45): PRUEBA DESTRUCTIVA de seguridad con la APK 3247** (otra IA). Al llegar su informe: contrastarlo
+  con el código, separar lo real de lo ya cerrado y arreglar por zonas (grave primero, prueba roja antes). Abierto que puede salir:
+  etiquetas de GRUPO en NetBg sin repartir, «búferes por msgId», cifrado sin id de no-contacto sin pasar por Solicitudes (decisión del
+  dueño), APK con llave de depuración (rotación D), protocolo 1 vivo hasta 15-01-2027; falta la 2.ª ronda en teléfonos reales
+  (`nexo-private/seguridad/PLAN_ATAQUE_07-12.md`). Mientras, NEXOCHAT sin cambios de código (que la build probada = el código).
   **Apuntado para la auditoría por zonas (idea del dueño 07-12: Fable, tras esta APK y Fénix; él da la orden):** (i) en
   `ble_receive.js` un mensaje CIFRADO sin id de un no-contacto aún lo agrega sin pasar por Solicitudes (¿cerrarlo?: decisión del dueño);
   (ii) al agregarse sale un instante «Enlace … no probó ser de ese contacto» (INVALIDO por identidad, se recupera en ~1 s; ya pasaba).
