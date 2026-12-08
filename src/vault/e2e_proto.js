@@ -20,6 +20,12 @@ export var E1_GRACE_MS = 26 * 3600000;
 export var E1_CUTOFF_MS = Date.UTC(2027, 0, 15, 6, 0, 0);
 export function e1CutoffMs() { var w = (typeof window !== 'undefined') ? Number(window.NEXO_E1_CUTOFF) : 0; return w > 0 ? w : E1_CUTOFF_MS; }
 export function e1Retired(now) { return (now || Date.now()) >= e1CutoffMs(); }
+// Prueba destructiva 3248 (decisión A del dueño, 08-12): se deja de CIFRAR con el 1 ya (no el 15-01): un paquete E1 se podía repetir y
+// devolver al que lo mandó como si fuera del otro (la llave del par es la misma en los dos sentidos y el sobre no ata quién lo manda).
+// Recibir del 1 sigue hasta e1CutoffMs (lo que ya iba en camino). Pruebas: window.NEXO_E1_SEND_CUTOFF (ms).
+export var E1_SEND_CUTOFF_MS = Date.UTC(2026, 11, 8, 6, 0, 0); // 8 de diciembre de 2026, 00:00 hora de México
+export function e1SendCutoffMs() { var w = (typeof window !== 'undefined') ? Number(window.NEXO_E1_SEND_CUTOFF) : 0; return Math.min(w > 0 ? w : E1_SEND_CUTOFF_MS, e1CutoffMs()); }
+export function e1SendRetired(now) { return (now || Date.now()) >= e1SendCutoffMs(); }
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 

@@ -3,7 +3,7 @@ import { _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SI
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
 import { e2eAvailable, e2eAckTag } from '../vault/e2e_crypto.js';
-import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e2eOuterAd, e1Retired } from '../vault/e2e_proto.js';
+import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e2eOuterAd, e1Retired, e1SendRetired } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js';
 import { ratchetCanEncrypt } from '../vault/e2e_ratchet.js';
 import { ackFiles } from './ble_ack_files.js';
@@ -514,7 +514,7 @@ export class BleAckSystem {
     if (!c || !c.publicKey) return null; // 5A: con una clave pendiente, se cifra con la aceptada
     var nx = _normId(c.nexoId || c.deviceUUID);
     if (c.proto === 2) return ratchetCanEncrypt(nx, c.publicKey) ? { nx: nx, key: c.publicKey, proto: 2 } : null;
-    if (e1Retired()) return null; // SEG-4: protocolo 1 retirado: se pide su paquete del 2 (kx) y, sin él, queda ⏳
+    if (e1SendRetired()) return null; // SEG-4 / 3248 (A): ya no se cifra con el 1: se pide su paquete del 2 (kx) y, sin él, queda ⏳
     return { nx: nx, key: c.publicKey, proto: 1 };
   }
   _outAd(t, id) { return e2eOuterAd(this.ble && this.ble.localNexoId, t.nx, id); }
