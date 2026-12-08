@@ -1,6 +1,7 @@
 
 // Constantes y ayudantes de BleAckSystem (reestructuración 15-11: antes, la cabecera de ble_ack.js). Lo usan ble_ack.js, sus piezas
 // (ble_ack_files/incoming/resume.js) y chat_stream.js.
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { internetLlevaArchivo, SUBIR_MEDIR_MS, SUBIR_NET_RATE } from '../core/ruta/elegir.js'; // 07-12 (C1): el mando único
 const PROTOCOL_VERSION = 2;
 // v3.3.0: trozos de 360 caracteres (con la cabecera JSON caben en una escritura con MTU 512;
@@ -229,7 +230,7 @@ function _b64BodyStart(str) {
   }
   return 0;
 }
-function _newMsgId() { return 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6); }
+function _newMsgId() { return 'msg_' + Date.now() + '_' + rndId(6); }
 // v3.9.0: comprobación de cada trozo (FNV-1a de 32 bits de lo que importa). Si por Bluetooth se pierde un
 // pedazo de un paquete, lo que queda puede seguir siendo un JSON válido con los datos más cortos: el receptor lo
 // aceptaba y la foto entera acababa sin poder descifrarse (perdida en silencio). Builds anteriores no la mandan.

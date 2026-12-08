@@ -9,6 +9,7 @@
  *   _showPaymentModal). Los cobros reales son el adjunto 'cobro' (src/ui/cobro.js, sin custodia ni licencia).
  */
 
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { NEXO_CONFIG } from '../core/nexo_config.js';
 import { NEXO_DIAG } from '../core/nap.js';
 // Texto que viene de otro teléfono: nunca como HTML
@@ -135,7 +136,7 @@ export class NexoApp {
         if (!msg || !msg.content) { reject(new Error('Mensaje vacio')); return; }
         var contactId = self._getCurrentContactId();
         if (!contactId) { reject(new Error('No hay contacto activo')); return; }
-        var messageId = msg.msgId || msg.messageId || ('msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5));
+        var messageId = msg.msgId || msg.messageId || ('msg_' + Date.now() + '_' + rndId(5));
         msg.msgId = messageId;
         msg.messageId = messageId;
         msg.timestamp = msg.timestamp || Date.now();

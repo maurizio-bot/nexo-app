@@ -3,6 +3,7 @@
  * adjuntos (foto, vídeo, audio, ubicación, contacto, archivo) por el mejor camino, esperar al Bluetooth tras la
  * cámara y anotar el último mensaje de cada chat.
  */
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { MAX_BLE_FILE_BYTES, _maxB64For, _tooBigMessage } from './media_limits.js';
 import { _PREVIEW_BY_TYPE, _canUpgradeStatus, _cut, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
 import { _msgContactMap } from './chat_state.js';
@@ -128,7 +129,7 @@ export function _sendAttachment(type, payload, meta, opts) {
 
   // Ronda 2758: en un grupo va dentro del sobre a cada miembro (groups.js); id 'gm…' para juntar las confirmaciones
   var gsA = window.bleInterface && window.bleInterface.groups, inGroup = !!(gsA && gsA.isGroup(contactId));
-  var msgId = (inGroup ? 'gm' : 'msg') + Date.now() + Math.random().toString(36).substr(2, 5);
+  var msgId = (inGroup ? 'gm' : 'msg') + Date.now() + rndId(5);
   _msgContactMap[msgId] = contactId;
   _noteContactMessage(contactId, type, Date.now());
 
@@ -249,7 +250,7 @@ export function _sendBigFile(contactId, file, mime) {
   if (!bigs || !contactId) return null;
   if (_feHeld(contactId)) return null;
   var gs = bi.groups, inGroup = !!(gs && gs.isGroup(contactId));
-  var msgId = (inGroup ? 'gm' : 'msg') + Date.now() + Math.random().toString(36).substr(2, 5);
+  var msgId = (inGroup ? 'gm' : 'msg') + Date.now() + rndId(5);
   _msgContactMap[msgId] = contactId;
   _noteContactMessage(contactId, 'file', Date.now());
   var meta = { name: file.name, size: file.size, type: 'file', mime: mime, big: { id: msgId, size: file.size } };
@@ -349,7 +350,7 @@ export function _sendFileFor(contactId, msgId, type, payload, meta, opts) {
 export function _sendTextTo(cid, wire, plain, hidden) {
   var bi = window.bleInterface;
   if (!cid || !bi || typeof bi.sendChatMessage !== 'function') return null;
-  var msgId = 'msg' + Date.now() + '' + Math.random().toString(36).substr(2, 9);
+  var msgId = 'msg' + Date.now() + '' + rndId(9);
   var seq = typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0;
   _msgContactMap[msgId] = cid;
   var vm = { msgId: msgId, messageId: msgId, contactNexoId: cid, content: wire, _own: true, status: 'sending', timestamp: Date.now(), seq: seq };

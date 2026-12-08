@@ -1,3 +1,4 @@
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _addBLEContact, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
 import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
@@ -492,7 +493,10 @@ export const BLE_RECEIVE_METHODS = {
         if (!isControl && senderUUID && !_isBLEContact(senderUUID) && _normId(senderUUID) !== _normId(self.localNexoId)) {
           var snx = _normId(senderUUID);
           if (!data.e2eSenderKey) { console.warn('[BLE_RECV] Mensaje sin cifrar de ' + snx + ' (no es contacto): descartado' + (messageId ? '' : ' (sin id, ' + String(content || '').length + ' car.)')); return; }
-          if (messageId && typeof self._msgRequest === 'function') { self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); return; }
+          // Prueba destructiva 3247 (decisión A del dueño): CIFRADO y SIN id también va a Solicitudes. Antes exigía id y lo que no lo traía
+          // seguía al auto-agregado de abajo (contacto nuevo con el nombre que él quisiera, saltándose la bandeja). Nunca se agrega solo.
+          if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null);
+          return;
         }
         if (senderUUID && senderName && senderName !== '') {
           if (!_isBLEContact(senderUUID)) {
@@ -582,7 +586,7 @@ export const BLE_RECEIVE_METHODS = {
         if (isControl && chatAct && messageId) self._dropNotif(messageId); // 06-12: acción del chat sin la marca de callado (builds viejas): sin aviso
         if (!isControl && senderUUID) {
           var vaultMsg = {
-            messageId: messageId || ('recv_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5)),
+            messageId: messageId || ('recv_' + Date.now() + '_' + rndId(5)),
             content: msgContent, _own: false, status: 'delivered', timestamp: data.timestamp || Date.now(),
             senderName: senderName, senderNexoId: senderUUID, seq: msgSeq || 0,
             attachmentType: attachmentData ? attachmentData.attachmentType : null,

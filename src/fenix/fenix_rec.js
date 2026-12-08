@@ -77,7 +77,7 @@ export var fenixRecMixin = {
     var data = await e2eEncryptB64(req.pk, _jsonB64(payload)); // solo lo abre ese teléfono
     if (req.net) {
       try {
-        await this.ble.net.sendFenix(req.from, { k: 'rec', d: data });
+        await this.ble.net.sendFenix(req.from, { k: 'rec', d: data }, req.pk); // 3247: sellado con la clave del teléfono nuevo
         console.log('[FENIX] Fragmento ' + rec.idx + ' de ' + o + ' enviado al teléfono nuevo por internet (sin la parte en persona)');
         return true;
       } catch (e) { req.answered = false; console.warn('[FENIX] Envío por internet al teléfono nuevo fallido: ' + (e && e.message)); return false; }

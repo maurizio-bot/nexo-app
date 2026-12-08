@@ -16,6 +16,17 @@ import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también
 
 
 var KX_SKEW_MS = 10 * 60 * 1000; // seguridad 07-12: un kx firmado vale como «reciente» ±10 min
+// Prueba destructiva 3247 (zona 3): los nonces de kx ya vistos vivían solo en memoria: tras reiniciar la app, un kx firmado grabado hace
+// < 10 min se podía repetir como «reciente» (y proponer de nuevo su clave). Ahora se guardan (con caducidad 2 × KX_SKEW_MS).
+var KX_NONCE_KEY = 'nexo_kx_nonces';
+function _kxNonceLoad() {
+  var m = new Map();
+  try { var o = JSON.parse(localStorage.getItem(KX_NONCE_KEY) || '{}'), cut = Date.now() - 2 * KX_SKEW_MS; Object.keys(o).forEach(function(k) { if (Number(o[k]) > cut) m.set(k, Number(o[k])); }); } catch (e) {}
+  return m;
+}
+function _kxNonceSave(m) {
+  try { var o = {}, cut = Date.now() - 2 * KX_SKEW_MS; m.forEach(function(t, k) { if (t > cut) o[k] = t; else m.delete(k); }); localStorage.setItem(KX_NONCE_KEY, JSON.stringify(o)); } catch (e) {}
+}
 function _kxSigText(p) { return 'nexo-kx-2|' + _normId(p.from) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn; }
 function _u8b64(u) { var bs = ''; for (var i = 0; i < u.length; i++) bs += String.fromCharCode(u[i]); return btoa(bs); }
 function _b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
@@ -143,11 +154,11 @@ export const BLE_KEY_METHODS = {
       if (!ok) return 'bad';
       var now = Date.now(), ts = Number(p.ts);
       if (Math.abs(now - ts) > KX_SKEW_MS) return 'valid';
-      self._kxNonces = self._kxNonces || new Map();
+      self._kxNonces = self._kxNonces || _kxNonceLoad();
       var nk = _normId(p.from) + '|' + p.nn;
       if (self._kxNonces.has(nk)) return 'valid';
       self._kxNonces.set(nk, now);
-      if (self._kxNonces.size > 500) { var cut = now - 2 * KX_SKEW_MS; self._kxNonces.forEach(function(t, k2) { if (t < cut) self._kxNonces.delete(k2); }); }
+      _kxNonceSave(self._kxNonces); // 3247: sobrevive a un reinicio (poda lo caducado al guardar)
       return 'fresh';
     }).catch(function() { return 'bad'; });
   },
@@ -160,6 +171,17 @@ export const BLE_KEY_METHODS = {
     return self._kxCheck(p).then(function(st) {
       if (st === 'bad') { console.warn('[E2E] kx de ' + nx + ' con firma NO válida: ignorado'); return st; }
       var known = self._contactKey(nx);
+      // Prueba destructiva 3247 (zona 3): por un PUENTE (otro teléfono lo trae) la primera clave ya no se fija a ciegas: cualquiera en la
+      // malla podía plantarle su clave a un contacto que aún no tenía ninguna. Solo si viene firmada y el NEXO ID sale de esa clave
+      // (cuenta nueva: un impostor no puede tener ese ID con otra clave); si no, se espera a un kx directo o a la solicitud.
+      if (!known && viaRelay) {
+        if (st === 'none') { console.warn('[E2E] kx de ' + nx + ' por un puente y sin firma: no fija la primera clave'); return st; }
+        return nexoIdMatchesPk(nx, p.pk).then(function(m) {
+          if (!m) { console.warn('[E2E] kx de ' + nx + ' por un puente con una clave de la que no sale su ID: no fija la primera clave'); return st; }
+          if (!self._contactKey(nx)) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, true); }
+          return st;
+        }, function() { return st; });
+      }
       if (!known) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none'); return st; }
       if (viaRelay) { if (known === p.pk && st !== 'none') self._kxSigMark(nx, p.pk, true); return st; } // un puente no cambia una clave ya conocida
       if (known === p.pk) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none'); return st; }

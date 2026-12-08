@@ -1,3 +1,4 @@
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { isBlocked, isGroupWire } from './bloqueo.js';
@@ -149,7 +150,7 @@ export const BLE_SEND_METHODS = {
       if (content && content.indexOf('"type":"sx"') >= 0) { try { sxIn = JSON.parse(content); } catch (e) {} if (!sxIn || sxIn.type !== 'sx') sxIn = null; }
       var sxRaw = !!(sxIn && !dst && self.hopSeals(deviceId));
       if (!sxRaw && !_isControlPacket(content)) {
-        var msgId = messageId || ('msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9));
+        var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(9));
         var msgSeq = (typeof seq === 'number') ? seq : self.getNextSeq();
         var env = self._chatEnv(content, msgId, msgSeq, dst);
         // Sobre de paso hacia una build anterior (lo desenvuelve como texto del puente): sin aviso si no es para ella
@@ -303,7 +304,7 @@ export const BLE_SEND_METHODS = {
         if (isBlocked(uuid) && !isGroupWire(content)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }
         // Fénix fase 3: con un «No fue él», nada mío sale hacia un enlace que no sea el teléfono de siempre (fenix_rev.js)
         if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en ese teléfono de este contacto («No fue él»): el mensaje no sale. Habla con él en persona.')); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
-        var msgId = messageId || ('msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5));
+        var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(5));
         var msgSeq = (typeof seq === 'number') ? seq : self.getNextSeq();
         // Ronda 2766: a quién va, desde el principio (dn del paquete y para quién se cifra)
         if (/^nx[0-9a-z]{8}$/.test(uuid)) { self._msgDest = self._msgDest || new Map(); self._msgDest.set(msgId, uuid); }

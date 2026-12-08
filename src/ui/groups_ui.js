@@ -3,6 +3,7 @@
  * botón 👥 en la cabecera para crear un grupo (nombre + elegir contactos), abrir el chat de un grupo y su menú
  * (miembros y salir del grupo).
  */
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _contactsStyles, _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
 import { ratchetPeerBundle } from '../vault/e2e_ratchet.js';
 import { _normId } from './chat_format.js';
@@ -136,7 +137,7 @@ export function sendGroupText(gid, wire, plain, msgId, cards, opt) {
   if (!gs || !gs.isGroup(gid)) return null;
   opt = opt || {};
   if (!opt.extra && typeof gs.canWrite === 'function' && gs.get(gid).s && !gs.canWrite(gid)) { _toast(groupWriteBlockReason(gid)); return null; }
-  msgId = msgId || ('gm' + Date.now() + Math.random().toString(36).substr(2, 6));
+  msgId = msgId || ('gm' + Date.now() + rndId(6));
   var seq = bi && typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0;
   var vm = { msgId: msgId, messageId: msgId, contactNexoId: gid, content: wire, _own: true, status: 'sending', timestamp: Date.now(), seq: seq };
   // Se dibuja si el chat del grupo está abierto y se guarda en su historial

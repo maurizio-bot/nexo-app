@@ -1,3 +1,4 @@
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
@@ -68,6 +69,14 @@ import { noteUnsignedAck } from './ack_lostme.js';
  * Base: v3.2.11-NEXO
  */
 function _relayLimited(e) { var m = String((e && e.message) || ''); return /Rechazado por los relés/.test(m) && /rate.?limit|slow down|too many|banned|en espera/i.test(m); } // 3347; fase 1: «en espera» = ninguno de sus relés abierto
+
+// Prueba destructiva 3247 (decisión C del dueño): sin WebCrypto un mensaje salía EN CLARO (fail-open). Ahora NO sale: queda pendiente (⏳,
+// código NO_CRYPTO → _failStatus 'pending') y la cola lo reintenta sola cuando vuelva el cifrado. Los paquetes de control no pasan por aquí.
+function _noCryptoReject(content) {
+  if (e2eAvailable() || !content || e2eAnyEncrypted(content)) return null;
+  console.warn('[E2E] Sin cifrado disponible: no enviado (queda pendiente)'); // i18n-ok: registro
+  return Promise.reject(Object.assign(new Error('Sin cifrar: no enviado'), { code: 'NO_CRYPTO' })); // i18n-ok: registro (se ve ⏳)
+}
 
 export class BleAckSystem {
   constructor(bleInterface) {
@@ -275,6 +284,7 @@ export class BleAckSystem {
       if (running && !running.aborted && running._promise) return running._promise;
       if (!_fromPrep && self._chatPrep.has(messageId)) return self._chatPrep.get(messageId);
     }
+    var ncC = _noCryptoReject(content); if (ncC) return ncC; // 3247 (C)
     if (e2eAvailable() && content && !e2eAnyEncrypted(content)) {
       if (content.length <= 150) return self.sendWithRetry(deviceId, content, messageId, seq, { dst: dst, to: to });
       var cid = messageId || _newMsgId();
@@ -295,7 +305,7 @@ export class BleAckSystem {
       return self._withSealedFrom(Object.assign({}, meta)).then(function(m2) { return self.sendChunkedMessage(deviceId, content, m2, messageId, seq, _fromPrep); });
     }
     return new Promise(function(resolve, reject) {
-      var msgId = messageId || ('msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6));
+      var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(6));
       var senderId = (self.ble && self.ble.localNexoId) || ((self.ble && self.ble.localDeviceUUID) ? self.ble.localDeviceUUID : 'unknown');
       var fromName = (self.ble && self.ble.localDeviceName) || 'NEXO';
       var ts = Date.now();
@@ -348,6 +358,7 @@ export class BleAckSystem {
     }
     // 3007: null = «seguir con lo guardado» y ya no hay nada guardado → queda ⏳ y la siguiente vuelta carga el adjunto
     if (base64Data === null) return Promise.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' }));
+    var ncF = _noCryptoReject(base64Data); if (ncF) return ncF; // 3247 (C)
     if (e2eAvailable() && base64Data && !e2eAnyEncrypted(base64Data)) {
       // También el nombre y la miniatura del vídeo, que van en la cabecera
       var m = meta || {}, xm = null; // xm: seguridad 07-12, metadatos que van sellados (abajo)
@@ -576,6 +587,7 @@ export class BleAckSystem {
     if (content && content.length > 150 && !e2eAnyEncrypted(content)) {
       return self.sendChunkedMessage(deviceId, content, dst ? { dst: dst } : (to ? { to: to } : {}), messageId, seq);
     }
+    var ncW = _noCryptoReject(content); if (ncW) return ncW; // 3247 (C)
     var mid = messageId || _newMsgId();
     // Ronda 2766: a quién va (el 'dn' del paquete), fijado desde ya para este id
     if (_nxOf(to) && !dst && self.ble) { self.ble._msgDest = self.ble._msgDest || new Map(); self.ble._msgDest.set(mid, _nxOf(to)); }
@@ -630,7 +642,7 @@ export class BleAckSystem {
   _sendWithRetryRaw(deviceId, content, messageId, seq, dst, timing) {
     var self = this;
     return new Promise(function(resolve, reject) {
-      var msgId = messageId || ('msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6));
+      var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(6));
       // Ronda 2767 (revisión): si ese mismo mensaje ya está esperando su confirmación, se espera con él. Antes se
       // pisaba su entrada sin parar su temporizador: los reintentos se gastaban el doble de rápido y quien lo mandó
       // primero se quedaba esperando para siempre (y con él el resto de su lista de pendientes)

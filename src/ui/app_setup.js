@@ -3,6 +3,7 @@
  * enviar (con respuesta y micrófono), cabecera del chat, menú de adjuntar, atajos, botones, pantalla de permisos,
  * pantalla de carga y modo de emergencia. initializeNexoApp lo da main.js con appSetupUse().
  */
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _bindCameraPreviewHandlers, _handleCamera } from './camera.js';
 import { _cancelReply, _editing, _replyTo, _submitEdit } from './chat_actions.js';
 import { _closeAttachMenu, _toggleAttachMenu } from './ui_bits.js';
@@ -46,7 +47,7 @@ export async function _sendStickerTo(cid, sticker) {
   else if (sticker && typeof sticker === 'object' && isValidStickerImg(sticker.img)) wire = JSON.stringify({ type: 'nexo_sticker', img: sticker.img });
   else if (sticker && typeof sticker === 'object' && isValidStickerVid(sticker.vid)) wire = JSON.stringify({ type: 'nexo_sticker', vid: sticker.vid }); // 3213: sticker de video
   else return;
-  var msgId = 'msg' + Date.now() + '' + Math.random().toString(36).substr(2, 9);
+  var msgId = 'msg' + Date.now() + '' + rndId(9);
   var seq = (window.bleInterface && typeof window.bleInterface.getNextSeq === 'function') ? window.bleInterface.getNextSeq() : 0;
   _msgContactMap[msgId] = chatContactId;
   var gsx = window.bleInterface && window.bleInterface.groups;
@@ -256,7 +257,7 @@ export function _setupMessageInput() {
       _routeTyped = ''; // 3147: el próximo mensaje vuelve a preparar el camino
       _updateBtnState();
       input.focus();
-      var msgId = 'msg' + Date.now() + '' + Math.random().toString(36).substr(2, 9);
+      var msgId = 'msg' + Date.now() + '' + rndId(9);
       var seq = (window.bleInterface && typeof window.bleInterface.getNextSeq === 'function') ? window.bleInterface.getNextSeq() : 0;
       // FIX v9.9.26: sin contactNexoId el mensaje propio no se guardaba en el vault (desaparecía al
       // reabrir el chat y la cola de reenvío no lo veía).

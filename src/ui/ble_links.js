@@ -384,7 +384,10 @@ export const BLE_LINK_METHODS = {
     // llevaba el código de SU invitación y lo devuelve igual → agregado sin confirmar (el código solo lo tenemos él y yo: un impostor
     // que forje la 'acc' no lo sabe, así que SEC-2 sigue cubierto); (b) una 'req' con el código de una invitación MÍA vigente y sin
     // usar → la acepto sola (el enlace lo hice yo: es mi «sí») y le devuelvo el código en la 'acc'.
-    if (isMyAcc && !wrongKey && outE && outE.ic && info.ic === outE.ic) {
+    // Prueba destructiva 3247 (zona 3): además, la clave tiene que estar probada: o es la de SU enlace (outE.k, la trajo el enlace mismo:
+    // quien forje la 'acc' con ella no puede leer nada) o la 'acc' viene FIRMADA por esa clave con un ID que sale de ella (info.sgOk,
+    // net_link). El código de la invitación viajó por un canal que no es nuestro (WhatsApp…): sin eso va a la bandeja (a mano).
+    if (isMyAcc && !wrongKey && outE && outE.ic && info.ic === outE.ic && ((outE.k && outE.k === pk) || info.sgOk)) {
       self.addSharedContacts([{ nexoId: nx, name: name || '', publicKey: pk, nt: 1 }], null, { quiet: true });
       self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
       if (self.net) self.net.greet();

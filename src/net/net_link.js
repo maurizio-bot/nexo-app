@@ -35,6 +35,7 @@
 import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
 import { isBlocked, blockedIds } from '../ui/bloqueo.js';
+import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 import { fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { noNetStep, DEFAULT_RELAYS, SPARE_RELAYS, OWN_PUBLIC_BACKUP, OWN_BLOB_PAR, _relaySafe, _nid, _plugin, STATE_FILE, RELAY_BG_PROBE_MS, TICK_MS, _cat, _utf8, _scalar, _day, _reqScalar, _reqTagPub, UP_MS, RELAY_IDLE_PROBE_MS, netEventValid, _unb64, _reqAesKey, TTL_CHUNK, TTL_MSG, TTL_RT, _rnd, _b64, MAX_CONTENT, TTL_HELLO, _event, KIND, HELLO_MS } from './net_link_shared.js';
 import { e2eIdentityDH, e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
@@ -63,6 +64,7 @@ var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, co
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
 // Seguridad 07-12: firma de una solicitud/aceptación con la identidad (ECDSA P-256, la misma del kx y de los grupos): prueba que quien la
 // manda tiene la privada de esa clave (lo pide «clave cambiada» por internet: ble_links._onNetRequest).
+var _FX_OPEN = { fq: 1, fa: 1, fn: 1 }; // 3247: lo de Fénix que puede ir sin sellar (sin clave del destino; 'fa'/'fn' van firmados)
 function _reqSigText(o, to) { return 'nexo-req-2|' + o.t + '|' + _nid(o.from) + '|' + _nid(to) + '|' + o.pk + '|' + Number(o.ts) + '|' + (o.ic || '') + '|' + (o.is || ''); }
 async function _reqSigOk(o, me) {
   try {
@@ -490,13 +492,21 @@ export class NetLink {
       var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12));
       o = JSON.parse(new TextDecoder().decode(new Uint8Array(pt)));
     } catch (e) { return; }
+    // 3247 (decisión B): lo sellado tiene que ser para mí (va dentro); sin sellar solo vale lo que no pudo sellarse: una 'req' por ID a
+    // secas y lo de Fénix que puede no tener clave (_FX_OPEN). Lo demás sin sellar (una 'acc', los trozos 'rec'…) se descarta.
+    if (sealed && o && o.to && _nid(o.to) !== this.me()) return;
+    if (!sealed && o && !(o.t === 'req' || (o.t === 'fx' && _FX_OPEN[o.k]))) { console.warn('[REQ] ' + String(o.t) + ' sin sellar: descartado'); return; }
     if (o && o.t === 'fx') { this._onFenix(o); return; } // Fénix fase 3: recuperar por internet, aviso y «No fue él» (sendFenix)
     if (!o || (o.t !== 'req' && o.t !== 'acc')) return;
     var from = _nid(o.from);
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return;
     if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return;
     // Seguridad 07-12: ¿la firma de su identidad sobre la solicitud es buena? (las builds anteriores no firman: sgOk = false, sigue igual)
+    // Prueba destructiva 3247 (zona 3): la firma se comprueba contra o.pk, que viene en el MISMO paquete (auto-certificada): un impostor
+    // que conozca el ID firma con SU clave y pasaba. Ahora además el ID tiene que salir de esa clave (cuentas nuevas, nexoIdMatchesPk);
+    // si no (cuenta vieja con ID al azar), la firma no prueba nada: sgOk = false (a la bandeja a mano, nunca «clave cambiada» sola).
     var sgOk = await _reqSigOk(o, this.me());
+    if (sgOk) { try { sgOk = await nexoIdMatchesPk(from, o.pk); } catch (e) { sgOk = false; } }
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
       this.ble._onNetRequest({ id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
         is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, ts: Number(o.ts) || 0 });
@@ -846,7 +856,12 @@ export class NetLink {
     try { var sg = await e2eSign(_utf8(_reqSigText(payload, to))); if (sg) payload.sg = _b64(sg); } catch (e) {}
     var b64;
     // (b) con la clave pública del otro (la de su enlace, o la de su solicitud si dijo sl): SELLADA, el relé no la lee
-    if (extra && typeof extra.sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(extra.sealTo)) b64 = await e2eSealAnon(extra.sealTo, JSON.stringify(payload));
+    // Prueba destructiva 3247 (decisión B): SIEMPRE que se conozca su clave (contacto, saludo de cerca, su solicitud): una 'acc' siempre
+    // (su clave vino en su solicitud). Solo una 'req' por ID a secas (sin enlace) no puede, porque aún no hay clave suya que usar.
+    payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
+    var sealTo = (extra && typeof extra.sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(extra.sealTo)) ? extra.sealTo : this._sealKeyFor(to);
+    if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));
+    else if (payload.t === 'acc') throw new Error('Sin la clave de ' + to + ' para sellar la aceptación');
     else {
       var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
       var iv = _rnd(12);
@@ -880,17 +895,37 @@ export class NetLink {
   // Fénix fase 3 (06-12): el teléfono nuevo aún no es contacto de nadie (no hay canal de pareja). Peticiones de recuperación, trozos
   // (cifrados de extremo a extremo para su clave: e2eEncryptB64), avisos y «No fue él» (firmados) van por el buzón por NEXO ID, el
   // mismo camino del alta por ID: llega aunque el otro no esté en línea (los relés lo guardan 7 días). Resuelve cuando un relé lo guardó.
-  async sendFenix(toId, body) {
+  // 3247 (decisión B): SELLADO con la clave del destino si se conoce (sealTo, o la de ese contacto / su solicitud); sin ella va como antes,
+  // con la clave del ID, solo lo que puede no tenerla (_FX_OPEN: el teléfono nuevo que aún no tiene a nadie pide 'fq' a un guardián; los
+  // avisos firmados 'fa' / 'fn', que también van a mi propio buzón o a guardianes ajenos) y quien recibe solo acepta así esos.
+  async sendFenix(toId, body, sealTo) {
     var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey();
     if (!/^nx[0-9a-z]{8}$/.test(to) || !me || !pk) throw new Error('Fénix: destino o identidad no válidos');
     if (!this.online()) { await this.tick(); }
     if (!this.online()) throw Object.assign(new Error('Sin internet'), { code: 'NET_DOWN' });
-    var payload = Object.assign({}, body || {}, { v: 1, t: 'fx', from: me, pk: pk, ts: Date.now() });
-    var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
-    var iv = _rnd(12);
-    var b64 = _b64(_cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(payload))))));
+    var payload = Object.assign({}, body || {}, { v: 1, t: 'fx', from: me, pk: pk, ts: Date.now(), to: to });
+    var sk = (typeof sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(sealTo)) ? sealTo : this._sealKeyFor(to);
+    var b64;
+    if (sk) b64 = await e2eSealAnon(sk, JSON.stringify(payload));
+    else if (!_FX_OPEN[payload.k]) throw new Error('Fénix: sin la clave de ' + to + ' para sellarlo');
+    else {
+      var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
+      var iv = _rnd(12);
+      b64 = _b64(_cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(payload))))));
+    }
     if (b64.length > MAX_CONTENT - 2000) throw new Error('Fénix: demasiado grande para el buzón');
     return this._publish(_event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64));
+  }
+  // 3247 (decisión B): la clave pública que conozco de ese NEXO ID, para sellarle lo que va por su buzón: la de contacto, la de su saludo de
+  // cerca (kx) o la de su solicitud en mi bandeja. null si no hay ninguna.
+  _sealKeyFor(to) {
+    var b = this.ble, ok = function(k) { return typeof k === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(k) ? k : null; };
+    try {
+      var k = b && typeof b._contactKey === 'function' ? ok(b._contactKey(to)) : null;
+      if (!k && b && b._kxPeers && b._kxPeers.get) { var e = b._kxPeers.get(to); k = ok(e && e.pk); }
+      if (!k && b && typeof b._reqStore === 'function') { var r = (b._reqStore('nexo_req_in') || []).find(function(x) { return x && x.id === to; }); k = ok(r && r.pk); }
+      return k;
+    } catch (e2) { return null; }
   }
   _onFenix(o) {
     var from = _nid(o.from), fx = this.ble && this.ble.fenix;

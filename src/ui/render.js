@@ -3,6 +3,7 @@
  * mensaje (texto, foto, vídeo, audio, ubicación, archivo, contacto), estados ✓/✓✓, historial por páginas, progreso
  * de archivos que llegan y guardar el estado de cada mensaje. Lo que usa del resto de la app se lo da main.js.
  */
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { bigTickCap, bigTicksSetApply } from './big_ticks.js';
 import { _b64ToBlob } from './video_tools.js';
 import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_card.js';
@@ -94,7 +95,7 @@ export function _getContactStorageKey() {
 export function _saveMessageToStorage(msg, contactId) {
   try {
     if (!msg) return;
-    var msgId = msg.msgId || msg.messageId || msg.id || ('msg' + Date.now() + '' + Math.random().toString(36).substr(2, 5));
+    var msgId = msg.msgId || msg.messageId || msg.id || ('msg' + Date.now() + '' + rndId(5));
     msg.msgId = msgId;
     msg.messageId = msgId;
     if (!contactId) {
@@ -313,7 +314,7 @@ export function _renderMessage(msg, skipSave) {
     if (!container) { if (!skipSave) _saveMessageToStorage(msg); return; } // 02-12: sin contenedor tampoco se pierde
     var msgId = msg.msgId || msg.messageId || msg.id || '';
     if (!msgId) {
-      msgId = 'msg' + (msg.timestamp || Date.now()) + '' + Math.random().toString(36).substr(2, 5);
+      msgId = 'msg' + (msg.timestamp || Date.now()) + '' + rndId(5);
       msg.msgId = msgId;
       msg.messageId = msgId;
     }

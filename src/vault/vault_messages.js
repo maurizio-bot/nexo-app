@@ -1,3 +1,4 @@
+import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
 import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js';
@@ -488,7 +489,7 @@ export async function vaultAppendMessage(contactNexoId, message) {
 }
 async function _appendMessageNow(cid, message) {
   var messages = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid));
-  var msgId = message.msgId || message.messageId || message.id || ('msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6));
+  var msgId = message.msgId || message.messageId || message.id || ('msg_' + Date.now() + '_' + rndId(6));
   message.msgId = msgId; message.messageId = msgId;
   _gone.delete(msgId); // 3173: vuelve a estar en un chat
   var normalized = {
