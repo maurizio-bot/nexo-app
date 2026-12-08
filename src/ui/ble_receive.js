@@ -485,10 +485,14 @@ export const BLE_RECEIVE_METHODS = {
         // Decisión del dueño 23-11 (7A, auditoría C-N5): el PRIMER mensaje de alguien que no es contacto ya no lo agrega solo (con el
         // nombre que él quisiera, saltándose la bandeja y el freno de solicitudes): va a Solicitudes («te escribió») y se retiene; al
         // aceptarlo se agrega y el mensaje aparece. Sin cifrar no hay clave que guardar: se descarta. Los paquetes de control no cuentan.
-        if (!isControl && senderUUID && !_isBLEContact(senderUUID) && _normId(senderUUID) !== _normId(self.localNexoId) && messageId) {
+        // 08-12 (APK 3246 en rojo, ridsecreto.js): el descarte de lo SIN CIFRAR ya no exige que traiga id de mensaje. Un JSON sin id de
+        // alguien conectado que no es contacto (el paquete «b2» suelto de un saludo que el reensamblado del nativo había mutilado) seguía
+        // de largo: lo agregaba como contacto SIN clave —saltándose la bandeja— y lo mostraba como mensaje. Y con el contacto ya creado
+        // sin clave, la solicitud de cerca no se la ponía: nada de lo que se escribían salía («Sin clave pública… queda pendiente»).
+        if (!isControl && senderUUID && !_isBLEContact(senderUUID) && _normId(senderUUID) !== _normId(self.localNexoId)) {
           var snx = _normId(senderUUID);
-          if (!data.e2eSenderKey) { console.warn('[BLE_RECV] Mensaje sin cifrar de ' + snx + ' (no es contacto): descartado'); return; }
-          if (typeof self._msgRequest === 'function') { self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); return; }
+          if (!data.e2eSenderKey) { console.warn('[BLE_RECV] Mensaje sin cifrar de ' + snx + ' (no es contacto): descartado' + (messageId ? '' : ' (sin id, ' + String(content || '').length + ' car.)')); return; }
+          if (messageId && typeof self._msgRequest === 'function') { self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); return; }
         }
         if (senderUUID && senderName && senderName !== '') {
           if (!_isBLEContact(senderUUID)) {

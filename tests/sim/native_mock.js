@@ -722,27 +722,16 @@ class NativePhone {
     const mid = (this._mid = (this._mid || 0) + 1);
     if (urgent) {
       // la prueba de vida: cabe en un trozo salvo con MTU 23 (va en varios, seguidos)
-      const max = Math.min(Math.max(mtu - 3, 20), 512), parts = [];
-      for (let i = 0; i < message.length; i += max) parts.push(message.substring(i, i + max));
+      const parts = utf8Split(message, Math.min(Math.max(mtu - 3, 20), 512), !!this.opts.kotlin3246);
       let ok = true;
       parts.forEach((c, k) => { if (ok) ok = this._sendSingleChunk(macNorm, c, { mid, last: k === parts.length - 1, urgent }).sent; });
       return { sent: ok, mode: '' };
     }
     // Kotlin 2757 (Utf8Split): por bytes reales, MTU - 3 (máx. 512), sin cortar caracteres; opts.kotlin2756: como
-    // antes (caracteres, MTU - 13)
-    const chunks = [];
+    // antes (caracteres, MTU - 13). 08-12: un trozo que no es el primero nunca empieza como un mensaje (opts.kotlin3246: como antes)
+    let chunks = [];
     if (this.opts.kotlin2756) { const size = Math.max(mtu - 3 - 10, 20); for (let i = 0; i < message.length; i += size) chunks.push(message.substring(i, i + size)); }
-    else {
-      const max = Math.min(Math.max(mtu - 3, 20), 512);
-      let start = 0, bytes = 0, i = 0;
-      while (i < message.length) {
-        const c = message.charCodeAt(i), n = message.charCodeAt(i + 1);
-        const len = (c >= 0xD800 && c <= 0xDBFF && n >= 0xDC00 && n <= 0xDFFF) ? 4 : c < 0x80 ? 1 : c < 0x800 ? 2 : 3;
-        if (bytes + len > max && i > start) { chunks.push(message.substring(start, i)); start = i; bytes = 0; }
-        bytes += len; i += len === 4 ? 2 : 1;
-      }
-      if (start < message.length) chunks.push(message.substring(start));
-    }
+    else chunks = utf8Split(message, Math.min(Math.max(mtu - 3, 20), 512), !!this.opts.kotlin3246);
     // Kotlin 02-12 (WritePacing.textKey): el mismo TEXTO aún en la cola → no se encola otra copia (already-queued + trozos que le quedan)
     // opts.copiasRepetidas: como antes (contraprueba)
     const tkey = (!this.opts.copiasRepetidas && /^\{"v":1,"type":"chat"/.test(message)) ? ((/"msgId":"([^"]{1,80})"/.exec(message.substring(0, 600)) || [])[1] || null) : null;
@@ -806,8 +795,10 @@ class NativePhone {
     }
     // Kotlin 3059 (SafeJson.startsMessage): llega un trozo que EMPIEZA un mensaje y con lo pendiente no se forma ninguno → lo
     // pendiente era un mensaje cortado (se perdió un trozo): fuera ya (antes se tragaba lo que venía detrás 5–10 s). opts.kotlin3058: como antes
+    // 08-12 (SafeJson.expectsValue): salvo que lo pendiente acabe donde toca un valor —el trozo puede ser un objeto interno que empieza
+    // igual que un mensaje: el "b2":{"v":2,…} del saludo—; antes se tiraba la cabeza del saludo y subía el b2 suelto. opts.kotlin3246: como antes
     const pend3059 = this.buffers.get(mac);
-    if (!this.opts.kotlin3058 && pend3059 && /^\{"(v":|t":"|type":")/.test(chunk) && !extractJson(pend3059 + chunk)) {
+    if (!this.opts.kotlin3058 && pend3059 && startsMessageAt(chunk, 0) && (this.opts.kotlin3246 || !expectsValue(pend3059)) && !extractJson(pend3059 + chunk)) {
       this.buffers.delete(mac); this.stats.resyncs3059 = (this.stats.resyncs3059 || 0) + 1;
       this._remLog('WARN', 'REASSEMBLY', 'Mensaje cortado de ' + mac + ' descartado al llegar otro entero (' + pend3059.length + ' car.): resincronizado al momento');
     }
@@ -2388,6 +2379,45 @@ class NativePhone {
     else { delete api.setLinkWants; delete api.dropLink; delete api.linkSeen; }
     return api;
   }
+}
+
+// Kotlin SafeJson.startsMessageAt / expectsValue y Utf8Split.split (08-12): ver SafeJson.kt
+const MSG_START = ['{"v":', '{"t":"', '{"type":"'];
+function startsMessageAt(s, i) { return MSG_START.some((m) => s.startsWith(m, i)); }
+function expectsValue(pend) {
+  let inStr = false, esc = false, last = ' ';
+  const open = [];
+  for (let k = 0; k < pend.length; k++) {
+    const c = pend[k];
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') { inStr = false; last = '"'; } continue; }
+    if (c === '"') inStr = true;
+    else if (c === '{' || c === '[') { open.push(c); last = c; }
+    else if (c === '}' || c === ']') { open.pop(); last = c; }
+    else if (c !== ' ' && c !== '\n' && c !== '\r' && c !== '\t') last = c;
+  }
+  if (inStr) return false;
+  return last === ':' || last === '[' || (last === ',' && open[open.length - 1] === '[');
+}
+function utf8Split(message, max, viejo) {
+  const chunks = [];
+  const blen = (i) => { const c = message.charCodeAt(i), n = message.charCodeAt(i + 1); return (c >= 0xD800 && c <= 0xDBFF && n >= 0xDC00 && n <= 0xDFFF) ? 4 : c < 0x80 ? 1 : c < 0x800 ? 2 : 3; };
+  let start = 0, bytes = 0, i = 0;
+  while (i < message.length) {
+    const len = blen(i);
+    if (bytes + len > max && i > start) {
+      let cut = i;
+      if (!viejo && startsMessageAt(message, i)) {
+        const lo = message.charCodeAt(i - 1), hi = message.charCodeAt(i - 2);
+        const back = (i - start >= 2 && lo >= 0xDC00 && lo <= 0xDFFF && hi >= 0xD800 && hi <= 0xDBFF) ? 2 : 1;
+        if (i - back > start) cut = i - back;
+      }
+      chunks.push(message.substring(start, cut)); start = cut; bytes = 0;
+      for (let k = cut; k < i;) { const l = blen(k); bytes += l; k += l === 4 ? 2 : 1; }
+    }
+    bytes += len; i += len === 4 ? 2 : 1;
+  }
+  if (start < message.length) chunks.push(message.substring(start));
+  return chunks;
 }
 
 function extractJson(buffer) {

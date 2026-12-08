@@ -57,6 +57,13 @@ class SinAppCoreTest {
         c.onBytes("aa", bytes(chat.replace("msg_1", "msg_3").substring(0, 50)))
         c.onBytes("aa", bytes(chat.replace("msg_1", "msg_4")))
         assertEquals(3, s.stored.size); assertTrue(s.stored[2].contains("msg_4"))
+        // 08-12: un objeto INTERNO que empieza como un mensaje, justo al principio de un trozo, no es un mensaje nuevo: llega entero
+        val dentro = chat.replace("msg_1", "msg_7").replace("\"nt\":1", "\"nt\":1,\"zz\":{\"v\":2,\"k\":\"x\"}")
+        val corte = dentro.indexOf("{\"v\":2")
+        c.onBytes("aa", bytes(dentro.substring(0, corte)))
+        c.onBytes("aa", bytes(dentro.substring(corte)))
+        assertEquals(4, s.stored.size); assertEquals(dentro, s.stored[3])
+        s.stored.removeAt(3)
         // lo pendiente sin trozos nuevos en 5 s se tira
         c.onBytes("aa", bytes(chat.replace("msg_1", "msg_5").substring(0, 50)))
         t += 6000

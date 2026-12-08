@@ -20,23 +20,31 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ---
 
-## Dónde estamos (actualizado: 2026-12-06, México)
+## Dónde estamos (actualizado: 2026-12-07, México)
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
 - **07-12 ~16:00 México — diag. automático S24 3239 14:58 (Vivo «ble→ninguno»): sin fallo de caminos.** El corte BT era de con la app
   detrás (Vivo con la app dormida) y entró al volver. Arreglo [skip ci] (próxima APK): `calidad_live` no lo cuenta si el corte real
   (evAt) es de antes de volver; el registro dice «cortado hace N s» (caminotarde C4). Apuntado en el privado. Nada pendiente.
-- **07-12 ~17:10 México — CI 3246 (9dd89a3) EN CURSO (la 3245 solo falló en `novedades.js`: bloque de 568 > 500, ya recortado; `sincro` verde), sesión «APK security testing»: arreglo de la roja del 3244 + caminos + SEG-3
-  nativo.** La 3244 (add891e) falló en `sincro.js --io-delay=800`: con la radio lenta, una comparación de sincronía que ya terminó
-  IGUAL seguía «en marcha» 20 s y tiraba la siguiente (texto perdido sin volver ≈ 70 s). Arreglo en `ble_sync._syncStart`: terminada
-  igual (`sess.done`) no estorba; la que choca con una en marcha se repite UNA vez al acabar (`_syncLater`); prueba `syncocupado.mjs`
-  (roja antes). En la misma APK: los 4 apuntados de `CAMINOS.md` §6 (big_file `kick` al quedar listo un enlace, `_markBleDead` pasa a
-  otro BT listo, `lan.canReach` con todo MALO, `_sendFailed` por `elegir`; pruebas lanespera/btotroenlace/lanmalo/auditcaminos A4);
-  SEG-3 «seen de rq» (`ble_relay_rq.js`, rqvisto.js); SEG-3 en el NATIVO (NetBg escucha cada etiqueta `rf` solo en su par de relés:
-  `RelayPolicy.escuchaEn` + vector común, `NetBgBackoff.kt` aparte por tamaño). Prepush: sus rojas verdes solas tras reconstruir;
-  Kotlin compile + test OK. Aviso programado 23:50 UTC (17:50 México) para revisar el CI. **SIGUIENTE:** si verde, avisar al dueño
-  (APK para su prueba de seguridad con otra IA); si rojo, reproducir y arreglar.
+- **07-12 ~19:15 México — CI 3246 ROJA (`ridsecreto.js`: al agregar un contacto con carga no se intercambiaban las claves) →
+  ARREGLADA DE RAÍZ; sesión «Sesiones pendientes y responsabilidades» = ÚNICA responsable** («APK security testing» y «Diagnóstico
+  cambio de camino» archivadas sin pendientes; sigue abierta solo «Fenix project completion»). Dos causas: **(1) nativo:** la regla 3059
+  del reensamblado tomaba por «mensaje nuevo» el objeto interno `"b2":{"v":2,…}` del saludo (kx) cuando el corte del trozo caía justo
+  delante (MTU 247 + nombre de 1 letra: SIEMPRE; en campo según MTU y largo del nombre): tiraba la cabeza del saludo y subía el b2
+  suelto (los «Mensaje sin cifrar atribuido… tipo ?, ~2185 car.» de los diagnósticos). Arreglo a los dos lados: `Utf8Split.split` no
+  deja que un trozo del medio empiece como un mensaje; `SafeJson.expectsValue` en `PluginRx`/`SinAppCore` (no resincroniza si lo
+  pendiente acaba donde toca un valor); igual en `native_mock.js` (`opts.kotlin3246` = como antes). **(2) app:** un JSON sin cifrar y
+  SIN id de un no-contacto lo agregaba como contacto SIN clave (`ble_receive.js`: el descarte exigía id; se saltaba la bandeja 7A) y
+  `_onNearReq` ya no le ponía la clave («ya es contacto»). Prueba `kxcortado.js` K1–K4 (roja antes: nativo viejo K1/K2, app vieja
+  K3/K4); Kotlin `SafeJsonTest`/`BinFrameTest`/`SinAppCoreTest`; `ridsecreto` 4/4 con carga; `trozocortado` verde.
+  **SIGUIENTE:** CI de esta subida; si verde, avisar al dueño (APK para su prueba de seguridad con otra IA); si rojo, reproducir.
+  **Apuntado para la auditoría por zonas (idea del dueño 07-12: Fable, tras esta APK y Fénix; él da la orden):** (i) en
+  `ble_receive.js` un mensaje CIFRADO sin id de un no-contacto aún lo agrega sin pasar por Solicitudes (¿cerrarlo?: decisión del dueño);
+  (ii) al agregarse sale un instante «Enlace … no probó ser de ese contacto» (INVALIDO por identidad, se recupera en ~1 s; ya pasaba).
+  Diag. 07-12 17:59 (cambio_camino, build 3239) apuntado en el privado: sin fallo nuevo (cubierto por e581641 y ff3c8a0).
+  En la misma APK va lo de la 3246 (9dd89a3, sesión «APK security testing»): `ble_sync` (`sess.done`, `_syncLater`, syncocupado.mjs),
+  los 4 de `CAMINOS.md` §6 (lanespera/btotroenlace/lanmalo/auditcaminos A4), SEG-3 «seen de rq» y SEG-3 nativo (`RelayPolicy.escuchaEn`).
   **Cola (orden del dueño, sin ayudantes):** (a0) diag. 3239 16:49 (privado): tras perder TODOS los relés ~50 s, al volver se dio por
   caída a una contacta por un silencio que fue NUESTRO y se reiniciaron 3 envíos troceados: en `net_link.js` «En línea / desconectado»
   margen tras volver los relés (como `_backAt`/BACK_GRACE_MS; `reconnecting()` solo cubre el rato sin relés); prueba roja antes. (b) F1–F4 de la auditoría de caminos (`docs/CAMINOS.md` §6); (c) gemelo Kotlin M11b;
