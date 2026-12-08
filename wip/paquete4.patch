@@ -1,0 +1,444 @@
+diff --git a/src/core/rnd_id.js b/src/core/rnd_id.js
+index 26621cd1..7d18eeca 100644
+--- a/src/core/rnd_id.js
++++ b/src/core/rnd_id.js
+@@ -3,10 +3,14 @@
+ var B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+ export function rndId(n) {
+   n = n || 6;
+-  var u = new Uint8Array(n), s = '';
++  var s = '';
+   var c = (typeof globalThis !== 'undefined' && globalThis.crypto) || (typeof window !== 'undefined' && window.crypto);
+-  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(u);
+-  else for (var i = 0; i < n; i++) u[i] = Math.floor(Math.random() * 256); // i18n-ok: sin WebCrypto (no pasa en Android)
+-  for (var k = 0; k < n; k++) s += B36.charAt(u[k] % 36);
++  // Prueba destructiva 3248 (F4-5): sin sesgo: solo bytes < 252 (7 × 36); con «% 36» de todo el byte, 0–3 salían un 14 % más
++  while (s.length < n) {
++    var u = new Uint8Array(n * 2);
++    if (c && typeof c.getRandomValues === 'function') c.getRandomValues(u);
++    else for (var i = 0; i < u.length; i++) u[i] = Math.floor(Math.random() * 256); // i18n-ok: sin WebCrypto (no pasa en Android)
++    for (var k = 0; k < u.length && s.length < n; k++) if (u[k] < 252) s += B36.charAt(u[k] % 36);
++  }
+   return s;
+ }
+diff --git a/src/net/net_pres.js b/src/net/net_pres.js
+index 247f3453..37fafd3d 100644
+--- a/src/net/net_pres.js
++++ b/src/net/net_pres.js
+@@ -121,6 +121,7 @@ export const netPres = {
+       if (st.peerPres) delete st.peerPres[nx];
+       if (st.peerPv) delete st.peerPv[nx];
+       if (st.peerPi) delete st.peerPi[nx];
++      if (st.peerPresT) delete st.peerPresT[nx]; // 3248 (F2-V7)
+       st.presK = ''; self._presKey(); // presSent queda vacío
+       try { if (typeof self.wakeRevoke === 'function') self.wakeRevoke(nx); } catch (eR) {} // SEG-1: su boleto del toque deja de valer
+       console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
+@@ -170,8 +171,12 @@ export const netPres = {
+     }
+     if (!o || typeof o !== 'object') return;
+     var t = Math.min(Number(o.t) || 0, now), p = this._peer(nx);
+-    if (!(t > (p.presT || 0))) return; // uno viejo (el relé puede mandar el anterior)
++    // Prueba destructiva 3248 (F2-V7): el último aviso aceptado se GUARDA por contacto (antes solo en memoria: tras reiniciar la app, uno
++    // viejo de su ventana —p. ej. su «me voy»— repetido por quien lo guardó se aceptaba como nuevo)
++    var st = this.state || {}, ptG = st.peerPresT || (st.peerPresT = {});
++    if (!(t > Math.max(p.presT || 0, Number(ptG[nx]) || 0))) return; // uno viejo (el relé puede mandar el anterior, o repetido)
+     p.presT = t; p.presV = o.v === 1;
++    ptG[nx] = t; this._saveState();
+     o.h = 1; o.ps = 1; // se lee como un saludo de su app (lo mismo que llevaba), sin contestarlo
+     this._deliver(nx, o);
+     if (!p.presV && p.up) this.tick(); // «me voy»: que se note ya (el repaso lo da por ido)
+diff --git a/src/ui/ble_links.js b/src/ui/ble_links.js
+index d2cef1a3..9d320a8a 100644
+--- a/src/ui/ble_links.js
++++ b/src/ui/ble_links.js
+@@ -417,7 +417,10 @@ export const BLE_LINK_METHODS = {
+     // 3129: trae el código de una invitación MÍA vigente → «aceptó tu invitación» (un uso). Se sigue aceptando a mano (SEC-2).
+     var inv = !!(prev && prev.inv) || (!isMyAcc && !!(info && info.ic) && takeInviteCode(info.ic, true));
+     var inbox = all.filter(function(x) { return x.id !== nx; });
+-    inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, dev: (info && info.near && info.dev) || '' }); // 3207: near = llegó de cerca
++    // Prueba destructiva 3248 (decisión C del dueño): con su firma comprobada (sg: firmada por la clave de la que sale su Nexbeat ID) o sin
++    // ella: una 'req' forjada se veía igual que una legítima; la tarjeta lo dice antes de aceptar (req_cards.js)
++    inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
++      sg: info && info.sgOk ? 1 : 0 });
+     self._reqSave('nexo_req_in', inbox);
+     _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc });
+     if (info && info.near && typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232
+diff --git a/src/ui/ble_relay.js b/src/ui/ble_relay.js
+index 5ca4c344..be25b667 100644
+--- a/src/ui/ble_relay.js
++++ b/src/ui/ble_relay.js
+@@ -113,6 +113,10 @@ export class BleRelay {
+     ble._deviceStates.forEach(function(st, key) {
+       if (st.state !== 'ready_to_chat' && st.state !== 'notifications_ready') return;
+       var nx = _nid(ble._macToNexoId && ble._macToNexoId.get(_mac(key)));
++      // Prueba destructiva 3248 (F2-V2/V3/V4): una dirección que NO probó ser de ese contacto (la pregunta de vida del nativo con la firma
++      // de pareja: un reto nuevo cada vez) no es su vecino para la malla: con un kx repetido o un anuncio copiado, un impostor quedaba
++      // apuntado como él y sus anuncios de ruta ('rt'/'rp') y lo que se le daba de paso valían como suyos
++      if (_isNx(nx) && ble._linkIdFail && _nid(ble._linkIdFail.get(_mac(key))) === nx) return;
+       // Por internet solo si no hay otro enlace listo con ese vecino
+       if (_isNx(nx) && nx !== me && (!out.has(nx) || (_isNetDev(out.get(nx)) && !_isNetDev(key)))) out.set(nx, key);
+     });
+diff --git a/src/ui/i18n/ar.js b/src/ui/i18n/ar.js
+index b8b5164b..567cb4fb 100644
+--- a/src/ui/i18n/ar.js
++++ b/src/ui/i18n/ar.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "دعاك {id}: انقر «إضافة» لإرسال الطلب إليه.",
+   req_from_invite: "قبل دعوتك",
+   req_same_name: "⚠️ لديك بالفعل «{name}» بـ Nexbeat ID آخر ({id}). إنه هاتف مختلف: قد يكون منتحلًا. تحقق بمكالمة قبل القبول.",
++  req_nosig: "⚠️ بلا توقيع: لا يمكن التحقق من أنه من Nexbeat ID هذا. إن لم تكن تتوقعه، تأكد بمكالمة قبل القبول.",
+   req_toast: "👋 {name} يريد إضافتك — راجع «طلبات لك»",
+   req_toast_acc: "✅ قبل {name} طلبك — أكّده في «طلبات لك»",
+   req_sub_in: "يريد إضافتك",
+diff --git a/src/ui/i18n/de.js b/src/ui/i18n/de.js
+index 306c708a..17c8036d 100644
+--- a/src/ui/i18n/de.js
++++ b/src/ui/i18n/de.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} hat dich eingeladen: Tippe auf «Hinzufügen», um die Anfrage zu senden.",
+   req_from_invite: "hat deine Einladung angenommen",
+   req_same_name: "⚠️ Du hast „{name}“ schon mit einer anderen Nexbeat-ID ({id}). Es ist ein anderes Handy: Es könnte ein Betrüger sein. Prüfe es per Anruf, bevor du annimmst.",
++  req_nosig: "⚠️ Ohne Signatur: Es lässt sich nicht prüfen, ob die Anfrage von dieser Nexbeat-ID kommt. Wenn du sie nicht erwartet hast, bestätige sie vor dem Annehmen mit einem Anruf.",
+   req_toast: "👋 {name} möchte dich hinzufügen — siehe „Anfragen an dich“",
+   req_toast_acc: "✅ {name} hat deine Anfrage angenommen — bestätige sie in „Anfragen an dich“",
+   req_sub_in: "möchte dich hinzufügen",
+diff --git a/src/ui/i18n/en.js b/src/ui/i18n/en.js
+index 682f8900..ae3e80c3 100644
+--- a/src/ui/i18n/en.js
++++ b/src/ui/i18n/en.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} invited you: tap «Add» to send them the request.",
+   req_from_invite: "accepted your invitation",
+   req_same_name: "⚠️ You already have “{name}” with another Nexbeat ID ({id}). It's a different phone: it may be an impostor. Check with a call before accepting.",
++  req_nosig: "⚠️ Not signed: we can't check that it comes from that Nexbeat ID. If you weren't expecting it, confirm with a call before accepting.",
+   req_toast: "👋 {name} wants to add you — see “Requests for you”",
+   req_toast_acc: "✅ {name} accepted your request — confirm it in “Requests for you”",
+   req_sub_in: "wants to add you",
+diff --git a/src/ui/i18n/es.js b/src/ui/i18n/es.js
+index f5c4db6b..8e16b4ad 100644
+--- a/src/ui/i18n/es.js
++++ b/src/ui/i18n/es.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "Te invitó {id}: toca «Agregar» para mandarle la solicitud.",
+   req_from_invite: "aceptó tu invitación",
+   req_same_name: "⚠️ Ya tienes a «{name}» con otro Nexbeat ID ({id}). Es otro teléfono: puede ser un impostor. Confírmalo con una llamada antes de aceptar.",
++  req_nosig: "⚠️ Sin firma: no se puede comprobar que venga de ese Nexbeat ID. Si no la esperabas, confírmalo con una llamada antes de aceptar.",
+   req_toast: "👋 {name} quiere agregarte — mira «Solicitudes para ti»",
+   req_toast_acc: "✅ {name} aceptó tu solicitud — confírmala en «Solicitudes para ti»",
+   req_sub_in: "quiere agregarte",
+diff --git a/src/ui/i18n/fr.js b/src/ui/i18n/fr.js
+index 3afa1257..d647f736 100644
+--- a/src/ui/i18n/fr.js
++++ b/src/ui/i18n/fr.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} vous a invité : touchez « Ajouter » pour lui envoyer la demande.",
+   req_from_invite: "a accepté votre invitation",
+   req_same_name: "⚠️ Vous avez déjà «{name}» avec un autre Nexbeat ID ({id}). C'est un autre téléphone : ce peut être un imposteur. Vérifiez par un appel avant d'accepter.",
++  req_nosig: "⚠️ Sans signature : impossible de vérifier qu'elle vient de ce Nexbeat ID. Si vous ne l'attendiez pas, confirmez par un appel avant d'accepter.",
+   req_toast: "👋 {name} veut vous ajouter — voir «Demandes pour vous»",
+   req_toast_acc: "✅ {name} a accepté votre demande — confirmez-la dans «Demandes pour vous»",
+   req_sub_in: "veut vous ajouter",
+diff --git a/src/ui/i18n/hi.js b/src/ui/i18n/hi.js
+index 999da9b3..daeda0bd 100644
+--- a/src/ui/i18n/hi.js
++++ b/src/ui/i18n/hi.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} ने आपको बुलाया: उन्हें रिक्वेस्ट भेजने के लिए «जोड़ें» पर टैप करें।",
+   req_from_invite: "ने आपका न्योता स्वीकार किया",
+   req_same_name: "⚠️ आपके पास पहले से “{name}” किसी दूसरी Nexbeat ID ({id}) के साथ है। यह कोई दूसरा फ़ोन है: धोखेबाज़ हो सकता है। स्वीकार करने से पहले कॉल करके पक्का करें।",
++  req_nosig: "⚠️ बिना हस्ताक्षर: यह पक्का नहीं किया जा सकता कि यह उसी Nexbeat ID से है। अगर आपको इसकी उम्मीद नहीं थी, तो स्वीकार करने से पहले कॉल करके पुष्टि करें।",
+   req_toast: "👋 {name} आपको जोड़ना चाहते हैं — “आपके लिए रिक्वेस्ट” देखें",
+   req_toast_acc: "✅ {name} ने आपकी रिक्वेस्ट स्वीकार की — “आपके लिए रिक्वेस्ट” में पक्का करें",
+   req_sub_in: "आपको जोड़ना चाहते हैं",
+diff --git a/src/ui/i18n/id.js b/src/ui/i18n/id.js
+index c79f6575..9007949a 100644
+--- a/src/ui/i18n/id.js
++++ b/src/ui/i18n/id.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} mengundang Anda: ketuk «Tambah» untuk mengirim permintaan.",
+   req_from_invite: "menerima undangan Anda",
+   req_same_name: "⚠️ Anda sudah punya “{name}” dengan Nexbeat ID lain ({id}). Ini ponsel berbeda: mungkin penipu. Pastikan lewat telepon sebelum menerima.",
++  req_nosig: "⚠️ Tanpa tanda tangan: tidak bisa dipastikan berasal dari Nexbeat ID itu. Jika tidak Anda tunggu, pastikan lewat telepon sebelum menerima.",
+   req_toast: "👋 {name} ingin menambahkan Anda — lihat “Permintaan untuk Anda”",
+   req_toast_acc: "✅ {name} menerima permintaan Anda — konfirmasi di “Permintaan untuk Anda”",
+   req_sub_in: "ingin menambahkan Anda",
+diff --git a/src/ui/i18n/it.js b/src/ui/i18n/it.js
+index fb7dc54a..21f86831 100644
+--- a/src/ui/i18n/it.js
++++ b/src/ui/i18n/it.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "Ti ha invitato {id}: tocca «Aggiungi» per mandargli la richiesta.",
+   req_from_invite: "ha accettato il tuo invito",
+   req_same_name: "⚠️ Hai già «{name}» con un altro Nexbeat ID ({id}). È un altro telefono: può essere un impostore. Verifica con una chiamata prima di accettare.",
++  req_nosig: "⚠️ Senza firma: non si può verificare che venga da quel Nexbeat ID. Se non te l'aspettavi, conferma con una chiamata prima di accettare.",
+   req_toast: "👋 {name} vuole aggiungerti — guarda «Richieste per te»",
+   req_toast_acc: "✅ {name} ha accettato la tua richiesta — confermala in «Richieste per te»",
+   req_sub_in: "vuole aggiungerti",
+diff --git a/src/ui/i18n/ja.js b/src/ui/i18n/ja.js
+index 7606fcd8..86751f46 100644
+--- a/src/ui/i18n/ja.js
++++ b/src/ui/i18n/ja.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} から招待されました：「追加」をタップしてリクエストを送ってください。",
+   req_from_invite: "が招待を承認しました",
+   req_same_name: "⚠️ 「{name}」は別の Nexbeat ID（{id}）で登録済みです。別のスマホなので、なりすましの可能性があります。承認する前に電話で確認してください。",
++  req_nosig: "⚠️ 署名なし：この Nexbeat ID から来たものか確認できません。心当たりがなければ、承認する前に電話で確認してください。",
+   req_toast: "👋 {name} さんがあなたを追加したいそうです —「あなたへのリクエスト」を確認",
+   req_toast_acc: "✅ {name} さんがリクエストを承認しました —「あなたへのリクエスト」で確定してください",
+   req_sub_in: "があなたを追加したいそうです",
+diff --git a/src/ui/i18n/ko.js b/src/ui/i18n/ko.js
+index 79dd2763..35df8195 100644
+--- a/src/ui/i18n/ko.js
++++ b/src/ui/i18n/ko.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id}님이 초대했어요: «추가»를 탭해서 요청을 보내세요.",
+   req_from_invite: "님이 초대를 수락했어요",
+   req_same_name: "⚠️ 다른 Nexbeat ID({id})로 “{name}”님이 이미 있어요. 다른 휴대전화예요: 사칭일 수 있어요. 수락하기 전에 전화로 확인하세요.",
++  req_nosig: "⚠️ 서명 없음: 이 Nexbeat ID에서 온 것인지 확인할 수 없어요. 예상하지 못한 요청이라면 수락하기 전에 전화로 확인하세요.",
+   req_toast: "👋 {name}님이 나를 추가하려고 해요 — “받은 요청”을 확인하세요",
+   req_toast_acc: "✅ {name}님이 요청을 수락했어요 — “받은 요청”에서 확인하세요",
+   req_sub_in: "님이 나를 추가하려고 해요",
+diff --git a/src/ui/i18n/pt.js b/src/ui/i18n/pt.js
+index 16a3ef77..d4610a1d 100644
+--- a/src/ui/i18n/pt.js
++++ b/src/ui/i18n/pt.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} convidou você: toque em «Adicionar» para enviar a solicitação.",
+   req_from_invite: "aceitou seu convite",
+   req_same_name: "⚠️ Você já tem «{name}» com outro Nexbeat ID ({id}). É outro celular: pode ser um impostor. Confirme com uma chamada antes de aceitar.",
++  req_nosig: "⚠️ Sem assinatura: não dá para confirmar que vem desse Nexbeat ID. Se você não esperava, confirme com uma ligação antes de aceitar.",
+   req_toast: "👋 {name} quer adicionar você — veja «Solicitações para você»",
+   req_toast_acc: "✅ {name} aceitou sua solicitação — confirme em «Solicitações para você»",
+   req_sub_in: "quer adicionar você",
+diff --git a/src/ui/i18n/ru.js b/src/ui/i18n/ru.js
+index 11069051..a46e1de1 100644
+--- a/src/ui/i18n/ru.js
++++ b/src/ui/i18n/ru.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} приглашает вас: нажмите «Добавить», чтобы отправить запрос.",
+   req_from_invite: "принял(а) ваше приглашение",
+   req_same_name: "⚠️ У вас уже есть «{name}» с другим Nexbeat ID ({id}). Это другой телефон: возможно, самозванец. Позвоните и проверьте, прежде чем принимать.",
++  req_nosig: "⚠️ Без подписи: нельзя проверить, что запрос от этого Nexbeat ID. Если вы его не ждали, подтвердите звонком, прежде чем принять.",
+   req_toast: "👋 {name} хочет добавить вас — см. «Запросы для вас»",
+   req_toast_acc: "✅ {name} принял(а) ваш запрос — подтвердите в «Запросах для вас»",
+   req_sub_in: "хочет добавить вас",
+diff --git a/src/ui/i18n/th.js b/src/ui/i18n/th.js
+index 9c8c48ea..2ddc63db 100644
+--- a/src/ui/i18n/th.js
++++ b/src/ui/i18n/th.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} เชิญคุณ: แตะ «เพิ่ม» เพื่อส่งคำขอ",
+   req_from_invite: "ยอมรับคำเชิญของคุณแล้ว",
+   req_same_name: "⚠️ คุณมี “{name}” อยู่แล้วด้วย Nexbeat ID อื่น ({id}) นี่เป็นโทรศัพท์คนละเครื่อง: อาจเป็นผู้แอบอ้าง โทรตรวจสอบก่อนยอมรับ",
++  req_nosig: "⚠️ ไม่มีลายเซ็น: ตรวจสอบไม่ได้ว่ามาจาก Nexbeat ID นี้จริง หากคุณไม่ได้คาดไว้ ให้โทรยืนยันก่อนยอมรับ",
+   req_toast: "👋 {name} ต้องการเพิ่มคุณ — ดูใน “คำขอถึงคุณ”",
+   req_toast_acc: "✅ {name} ยอมรับคำขอของคุณแล้ว — ยืนยันใน “คำขอถึงคุณ”",
+   req_sub_in: "ต้องการเพิ่มคุณ",
+diff --git a/src/ui/i18n/tl.js b/src/ui/i18n/tl.js
+index 71be7fd4..007c33f9 100644
+--- a/src/ui/i18n/tl.js
++++ b/src/ui/i18n/tl.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "Inimbitahan ka ni {id}: i-tap ang «Idagdag» para padalhan siya ng request.",
+   req_from_invite: "tinanggap ang imbitasyon mo",
+   req_same_name: "⚠️ Mayroon ka nang “{name}” na may ibang Nexbeat ID ({id}). Ibang telepono ito: baka impostor. Kumpirmahin sa tawag bago tanggapin.",
++  req_nosig: "⚠️ Walang pirma: hindi masuri kung galing ito sa Nexbeat ID na iyon. Kung hindi mo ito inaasahan, kumpirmahin sa tawag bago tanggapin.",
+   req_toast: "👋 Gusto kang i-add ni {name} — tingnan ang “Mga request para sa iyo”",
+   req_toast_acc: "✅ Tinanggap ni {name} ang request mo — kumpirmahin sa “Mga request para sa iyo”",
+   req_sub_in: "gusto kang i-add",
+diff --git a/src/ui/i18n/tr.js b/src/ui/i18n/tr.js
+index 6e2bbf74..c2144a49 100644
+--- a/src/ui/i18n/tr.js
++++ b/src/ui/i18n/tr.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} sizi davet etti: isteği göndermek için «Ekle»ye dokunun.",
+   req_from_invite: "davetinizi kabul etti",
+   req_same_name: "⚠️ “{name}” başka bir Nexbeat ID ile ({id}) zaten sizde var. Bu farklı bir telefon: sahtekâr olabilir. Kabul etmeden önce bir aramayla teyit edin.",
++  req_nosig: "⚠️ İmzasız: Bu Nexbeat ID'den geldiği doğrulanamıyor. Beklemiyorduysanız kabul etmeden önce bir aramayla teyit edin.",
+   req_toast: "👋 {name} sizi eklemek istiyor — “Size gelen istekler”e bakın",
+   req_toast_acc: "✅ {name} isteğinizi kabul etti — “Size gelen istekler”den onaylayın",
+   req_sub_in: "sizi eklemek istiyor",
+diff --git a/src/ui/i18n/uk.js b/src/ui/i18n/uk.js
+index f71047a7..660e5bdf 100644
+--- a/src/ui/i18n/uk.js
++++ b/src/ui/i18n/uk.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} запрошує вас: торкніться «Додати», щоб надіслати запит.",
+   req_from_invite: "прийняв(-ла) ваше запрошення",
+   req_same_name: "⚠️ У вас уже є «{name}» з іншим Nexbeat ID ({id}). Це інший телефон: можливо, самозванець. Перевірте дзвінком, перш ніж приймати.",
++  req_nosig: "⚠️ Без підпису: не можна перевірити, що запит від цього Nexbeat ID. Якщо ви його не чекали, підтвердьте дзвінком, перш ніж прийняти.",
+   req_toast: "👋 {name} хоче додати вас — див. «Запити до вас»",
+   req_toast_acc: "✅ {name} приймає ваш запит — підтвердьте в «Запитах до вас»",
+   req_sub_in: "хоче додати вас",
+diff --git a/src/ui/i18n/vi.js b/src/ui/i18n/vi.js
+index c9ed9a1f..7a1bc5a9 100644
+--- a/src/ui/i18n/vi.js
++++ b/src/ui/i18n/vi.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} đã mời bạn: chạm «Thêm» để gửi lời mời cho họ.",
+   req_from_invite: "đã chấp nhận lời mời của bạn",
+   req_same_name: "⚠️ Bạn đã có “{name}” với Nexbeat ID khác ({id}). Đây là điện thoại khác: có thể là kẻ mạo danh. Hãy gọi điện kiểm tra trước khi chấp nhận.",
++  req_nosig: "⚠️ Không có chữ ký: không thể kiểm tra yêu cầu có đến từ Nexbeat ID đó không. Nếu bạn không chờ nó, hãy gọi điện xác nhận trước khi chấp nhận.",
+   req_toast: "👋 {name} muốn thêm bạn — xem “Lời mời gửi bạn”",
+   req_toast_acc: "✅ {name} đã chấp nhận lời mời — xác nhận trong “Lời mời gửi bạn”",
+   req_sub_in: "muốn thêm bạn",
+diff --git a/src/ui/i18n/zh.js b/src/ui/i18n/zh.js
+index 167be7d2..e820df68 100644
+--- a/src/ui/i18n/zh.js
++++ b/src/ui/i18n/zh.js
+@@ -925,6 +925,7 @@ export default {
+   invite_opened: "{id} 邀请了你：点按“添加”向对方发送请求。",
+   req_from_invite: "接受了你的邀请",
+   req_same_name: "⚠️ 你已有一个“{name}”，但 Nexbeat ID 不同（{id}）。这是另一部手机：可能是冒充者。接受前请先打电话确认。",
++  req_nosig: "⚠️ 未签名：无法确认这来自该 Nexbeat ID。如果你没有预料到，请先打电话确认再接受。",
+   req_toast: "👋 {name} 想添加你 — 查看“好友请求”",
+   req_toast_acc: "✅ {name} 接受了你的请求 — 请在“好友请求”中确认",
+   req_sub_in: "想添加你",
+diff --git a/src/ui/req_cards.js b/src/ui/req_cards.js
+index 7ad6d552..caf16e74 100644
+--- a/src/ui/req_cards.js
++++ b/src/ui/req_cards.js
+@@ -80,6 +80,14 @@ export function requestRow(self, req) {
+     tw.textContent = t('req_same_name', '⚠️ Ya tienes a «{name}» con otro Nexbeat ID ({id}). Es otro teléfono: puede ser un impostor. Confírmalo con una llamada antes de aceptar.').replace('{name}', twin.name || '').replace('{id}', String(twin.nexoId || '').toUpperCase());
+     info.appendChild(tw);
+   }
++  // Prueba destructiva 3248 (decisión C del dueño): una solicitud por internet SIN firma comprobada (cuenta de antes, o un impostor que
++  // conoce el Nexbeat ID) se veía igual que una firmada: ahora la tarjeta lo dice antes de aceptar (de cerca o «te escribió», no: la
++  // clave llegó del propio teléfono)
++  if (!req.near && !req.msg && !req.sg) {
++    var ns = document.createElement('div'); ns.className = 'ble-req-nosig'; ns.style.cssText = 'font-size:12px;color:#ffb74d;margin-top:3px;white-space:normal;';
++    ns.textContent = t('req_nosig', '⚠️ Sin firma: no se puede comprobar que venga de ese Nexbeat ID. Si no la esperabas, confírmalo con una llamada antes de aceptar.');
++    info.appendChild(ns);
++  }
+   // #dueño 04-11 (perfil 2b): tel/correo ENMASCARADOS (reconocer sin regalar el dato); lo completo llega al aceptar (E2E)
+   if (req.ph || req.em) {
+     var det = document.createElement('div'); det.style.cssText = 'font-size:11px;color:var(--nx-muted);margin-top:3px;';
+diff --git a/tests/sim/invitacion.js b/tests/sim/invitacion.js
+index e8c45e77..666c79e4 100644
+--- a/tests/sim/invitacion.js
++++ b/tests/sim/invitacion.js
+@@ -19,6 +19,8 @@
+ //  I9  un enlace NUEVO usado solo con el código de 8 (build anterior) va a la bandeja (a mano); uno de ANTES (sin secreto) sigue
+ //      agregando solo (con el aviso) hasta caducar; [Deshacer] lo quita;
+ //  I10 una solicitud de un contacto que ya existe con OTRA clave nunca la sustituye: sin firma se ignora; firmada → «clave cambiada».
++//  I11 (prueba destructiva 3248, decisión C; roja antes) la tarjeta de una solicitud SIN la firma de ese Nexbeat ID dice «Sin firma…»;
++//      una firmada, no.
+ // Contraprueba: en la 3128 no hay «Invitar a NEXO» (I1 falla) y el campo corta lo pegado a 10 letras.
+ // Uso: node invitacion.js <dir_build>
+ 'use strict';
+@@ -193,6 +195,19 @@ async function addByText(p, text) {
+     await sleep(300);
+     I9_deshacer = !hasContact(A, idZ);
+   }
++  // I11 (prueba destructiva 3248, decisión C): la tarjeta dice «Sin firma…» si la solicitud no trae la firma de ese Nexbeat ID; firmada, no
++  let I11_sin_firma = false, I11_con_firma = false;
++  if (n9 && v9) {
++    A.bi._onNetRequest({ id: 'nx4f6f8f2f', pk: pkOtra, name: 'Firmado', kind: 'req', sgOk: true });
++    await sleep(200);
++    try { A.bi.renderRequests(); } catch (e) {}
++    await sleep(200);
++    const fila = (id) => Array.from(A.win.document.querySelectorAll('.ble-req-row')).find((row) => row.textContent.indexOf(id.toUpperCase()) >= 0);
++    const fY = fila(idY), fF = fila('nx4f6f8f2f');
++    I11_sin_firma = !!fY && !!fY.querySelector('.ble-req-nosig') && /Sin firma/.test(fY.textContent);
++    I11_con_firma = !!fF && !fF.querySelector('.ble-req-nosig');
++  }
++  r.I11_ok = I11_sin_firma && I11_con_firma;
+   r.I9 = { I9_nuevo_a_bandeja, I9_viejo_solo, I9_deshacer, n9: !!n9 && /&2\.\d{80}\.\d{39}$/.test(n9.link), v9: !!v9 && !/&2\./.test(v9.link) };
+   r.I9_ok = I9_nuevo_a_bandeja && I9_viejo_solo && I9_deshacer && r.I9.n9 && r.I9.v9;
+   // I10: contacto existente (B) con otra clave por internet: sin firma se ignora; firmada y posterior → «clave cambiada», nunca sustituida
+@@ -206,7 +221,7 @@ async function addByText(p, text) {
+   r.I10_ok = I10_sin_firma && cB10.pendingKey === pkA && cB10.publicKey === pkBreal;
+   try { A.bi.rejectContactKey(idB); } catch (e) {}
+ 
+-  const ok = r.en_internet && r.I1_ok && r.I2_ok && r.I3_sin_marca && r.I4_ok && r.I5_ok && r.I6_ok && r.I7_ok && r.I8_ok && r.I9_ok && r.I10_ok;
++  const ok = r.en_internet && r.I1_ok && r.I2_ok && r.I3_sin_marca && r.I4_ok && r.I5_ok && r.I6_ok && r.I7_ok && r.I8_ok && r.I9_ok && r.I10_ok && r.I11_ok;
+   r.resultado = ok ? 'OK' : 'FALLO';
+   console.log('INVITACION ' + JSON.stringify(r));
+   if (!ok) console.log(logs.filter((l) => /INVITE|solicitud|error/i.test(l)).slice(-30).join('\n'));
+diff --git a/tests/sim/presenciae2e.js b/tests/sim/presenciae2e.js
+index 1d902c1c..71610488 100644
+--- a/tests/sim/presenciae2e.js
++++ b/tests/sim/presenciae2e.js
+@@ -5,6 +5,7 @@
+ //  E3  B vuelve: A lo ve en línea en < 10 s y B no mandó NINGÚN saludo (solo su aviso: un sobre para todos);
+ //  E4  A abre el chat de B con su aviso reciente: no le saluda (gratis).
+ //  E5  (SEG-2) otro contacto de B, con la llave de presencia de B, falsifica un aviso «de B» ante A: A lo descarta (firma de identidad).
++//  E6  (3248, F2-V7) tras reiniciar, un aviso viejo de B repetido ya no se acepta (el último aceptado queda guardado).
+ // Contraprueba: 3231 (sin presencia): E1 y E2 fallan.
+ // Uso: node presenciae2e.js <dir_build>
+ 'use strict';
+@@ -134,8 +135,17 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p)));
+   await netA._onPres(ev5);
+   await sleep(300);
+   r.E5_falso_rechazado = r.E5_firmante_reconocido && (netA.peers.get(idB) || {}).fcmToken === tokAntes && (netA.peers.get(idB) || {}).onion !== body5.o;
++  // E6 (prueba destructiva 3248, F2-V7): tras reiniciar (la memoria del último aviso se pierde), un aviso VIEJO de B repetido ya no se
++  // acepta: el último aceptado queda guardado (base: se acepta)
++  const evB = [].concat(r1.events, r2.events).filter((ev) => ev.kind === 30078 && netA.presAuth && netA.presAuth.get(ev.pubkey) === idB).sort((a, b) => a.created_at - b.created_at);
++  const pB6 = netA.peers.get(idB) || {};
++  r.E6_hay_aviso = evB.length > 1 && !!(netA.state.peerPresT && netA.state.peerPresT[idB]);
++  pB6.presT = 0; // como tras reiniciar la app
++  if (evB.length) await netA._onPres(evB[0]);
++  await sleep(200);
++  r.E6_viejo_descartado = r.E6_hay_aviso && !((netA.peers.get(idB) || {}).presT > 0);
+   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
+-  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && !r.errores.length;
++  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && r.E6_viejo_descartado && !r.errores.length;
+   r.resultado = ok ? 'OK' : 'FALLO';
+   console.log('PRESENCIAE2E ' + JSON.stringify(r));
+   fs.writeFileSync(path.join(__dirname, 'last_logs_presenciae2e.txt'), logs.join('\n'));
+diff --git a/tests/sim/puenteveneno.js b/tests/sim/puenteveneno.js
+index ff3d88f5..c5df1ef5 100644
+--- a/tests/sim/puenteveneno.js
++++ b/tests/sim/puenteveneno.js
+@@ -6,6 +6,7 @@
+ // 4. Un 'ack' que pasa por el puente (sin firma que el puente pueda comprobar) liberaba el salto pendiente aunque viniera de cualquiera.
+ //    Ahora solo si llega por el enlace al que se entregó ese salto (en ble_relay y en processIncomingAck para los saltos 'raw').
+ // 5. Hermano: un 'rp' («llego a X por mí») se creía su 'from' en claro sin mirar el enlace; ahora como 'rt', solo del enlace de ese vecino.
++// 6. (prueba destructiva 3248) Una dirección que no probó ser de un contacto (firma de pareja) no cuenta como ese vecino para la malla.
+ // Uso: node puenteveneno.js [dir_build]
+ 'use strict';
+ const { importSrc } = require('./srcmod');
+@@ -118,6 +119,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+   r.rp_ajeno_sin_ruta = !rel.routes.has('nxlejano01');
+   rel._handleRp({ v: 1, type: 'rp', id: 'q2', dst: 'nxlejano01', from: 'nxsiguien3', hops: 0 }, NEXT);
+   r.rp_propio_pone_ruta = !!(rel.routes.get('nxlejano01') && rel.routes.get('nxlejano01').via === 'nxsiguien3');
++  // (6) prueba destructiva 3248 (F2-V2/V3/V4): una dirección que NO probó ser de ese contacto (firma de pareja del nativo) no es su vecino:
++  // su 'rp' no pone ruta aunque el mapa la apunte como él (kx repetido o anuncio copiado)
++  ble._macToNexoId.set('eeeeeeeeee09', 'nxsiguien3');
++  ble._linkIdFail = new Map([['eeeeeeeeee09', 'nxsiguien3']]);
++  ble._deviceStates = new Map([[EVIL, { state: 'ready_to_chat' }]]);
++  rel._handleRp({ v: 1, type: 'rp', id: 'q3', dst: 'nxlejano02', from: 'nxsiguien3', hops: 0 }, EVIL);
++  r.rp_sin_probar_sin_ruta = !rel.routes.has('nxlejano02');
+   if (rel._adTimer) clearTimeout(rel._adTimer);
+ 
+   const ok = Object.keys(r).filter((k) => typeof r[k] === 'boolean').every((k) => r[k] === true);
+diff --git a/tests/sim/sincifrar.js b/tests/sim/sincifrar.js
+index c6bb3c81..0b396dd2 100644
+--- a/tests/sim/sincifrar.js
++++ b/tests/sim/sincifrar.js
+@@ -2,6 +2,7 @@
+ //  C1 (decisión C del dueño) sin WebCrypto un texto salía EN CLARO por el enlace (fail-open). Ahora no sale: queda ⏳ (pendiente) y
+ //     nada con su texto pasa por la radio; al volver el cifrado, la cola lo manda (cifrado) y llega.
+ //  C2 los ids de mensaje salen de crypto.getRandomValues (rndId), no de Math.random (ningún generador de ids de mensaje lo usa).
++//  C3 (3248, F4-5) rndId sin sesgo de módulo: descarta los bytes 252–255 (con «% 36» daban 0–3 de más).
+ // Uso: node sincifrar.js <dir_build>
+ 'use strict';
+ const fs = require('fs');
+@@ -91,7 +92,16 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
+   const fs2 = require('fs');
+   const gens = ['ui/app_setup.js', 'ui/send.js', 'ui/ble_ack.js', 'ui/ble_ack_shared.js', 'ui/ble_send.js', 'ui/groups_ui.js', 'ui/render.js', 'app/nexo_app.js', 'vault/vault_messages.js'];
+   r.c2 = { con_math_random: gens.filter((f) => /Math\.random\(\)\.toString\(36\)/.test(fs2.readFileSync(path.join(buildDir, 'src', f), 'utf8'))) };
+-  const pasa = mid && r.c1.estado_sin_cifrado === 'pending' && !r.c1.en_claro_por_la_radio && !r.c1.llego_a_B_sin_cifrado && r.c1.llega_al_volver !== null && !r.c1.en_claro_al_final && r.c2.con_math_random.length === 0;
++  // C3 (prueba destructiva 3248, F4-5): sin sesgo: con bytes 252–255 (los que «% 36» volvía 0–3 de más) no sale ningún carácter de ellos
++  {
++    const { rndId } = await import(require('url').pathToFileURL(path.join(buildDir, 'src', 'core', 'rnd_id.js')).href);
++    const gc = globalThis.crypto;
++    let vuelta = 0;
++    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: { getRandomValues: (u) => { for (let i = 0; i < u.length; i++) u[i] = vuelta === 0 ? 252 + (i % 4) : 40 + i; vuelta++; return u; } } });
++    let id3 = ''; try { id3 = rndId(6); } finally { Object.defineProperty(globalThis, 'crypto', { configurable: true, value: gc }); }
++    r.c3 = { id: id3, sin_sesgo: id3.length === 6 && vuelta === 2 };
++  }
++  const pasa = r.c3.sin_sesgo && mid && r.c1.estado_sin_cifrado === 'pending' && !r.c1.en_claro_por_la_radio && !r.c1.llego_a_B_sin_cifrado && r.c1.llega_al_volver !== null && !r.c1.en_claro_al_final && r.c2.con_math_random.length === 0;
+   r.resultado = pasa ? 'OK' : 'FALLO';
+   console.log('SINCIFRAR ' + JSON.stringify(r));
+   if (!pasa) fs.writeFileSync(path.join(__dirname, 'last_logs_sincifrar.txt'), logs.join('\n'));

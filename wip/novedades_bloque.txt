@@ -1,0 +1,9 @@
+<!-- APK -->
+<es-419>
+- Más seguridad: si un puente no entrega tu mensaje, sale solo por otro camino.
+- Las solicitudes sin firma lo avisan antes de que las aceptes.
+- Ya no se cifra con el sistema anterior: quien tenga una versión vieja recibe tus mensajes al actualizar.
+- Una copia vieja de la cuenta en Google sin protección ya no la abre: usa la contraseña de la copia o Fénix.
+- Arreglado: un «en línea» viejo ya no vuelve a aparecer.
+</es-419>
+<!-- /APK -->
