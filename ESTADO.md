@@ -28,7 +28,9 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   NEXOCHAT: APK **3248** (arreglos 3247, CI verde 07:28) y **b4d091e** = bloqueos B1–B8 (`docs/REVISION.md`, `zona.js`, `subir.js`,
   `candado.js`, `sello_ci.js`) + segunda APK bd30 (a0 + topes (e) + G7) + 4 pruebas inestables arregladas (eran de la PRUEBA, fallaban
   también con NEXOCHAT): FENIX3, RELEVO R4, ENVIO P2, RECONECTA S6 (detalle en el commit 5f3f983). Revisión completa VERDE (315).
-  CI #3249 en curso (aviso programado 11:46). Ramas `ccr-7f02a30e-ikw6ns`, `ccr-bd30bd13-wn0s00`, `ccr-c09e7b4b-326us2`: ya dentro.
+  CI #3249 NO generó APK: se paró en «sello» porque `subir.js` escribía la marca con «\n» literal (un solo -m) y `sello_ci.js` no
+  hallaba `Sello-revision:` al inicio de línea. Arreglo **33cf97f** (dos -m; autorizado por el dueño, B5), revisión completa VERDE 12:16,
+  subido 13:49 como 41d22f1 → CI **#3250** en curso (lo vigila «Revisión salida APK», session_011rdCWTyHrt99mUdvMsYXMJ). Ramas `ccr-7f02a30e-ikw6ns`, `ccr-bd30bd13-wn0s00`, `ccr-c09e7b4b-326us2`: ya dentro.
   **Siguiente tema (dueño: «ya no quiero ver rojas»):** ~150 pruebas «cierran» el chat con `CustomEvent('nexo:ble:closeChat')`, que es
   el AVISO de cierre, no la orden (`grep -l "CustomEvent('nexo:ble:closeChat'" tests/sim/*.js`): el chat sigue abierto y lo siguiente
   puede ir al chat equivocado (así fallaba FENIX3). Cambiarlo por la flecha `chat-back-btn` como en `fenix3.js`, en un paquete, y
