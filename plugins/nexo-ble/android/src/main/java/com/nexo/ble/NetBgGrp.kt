@@ -35,6 +35,13 @@ object NetBgGrp {
         }
         return m
     }
+    /**
+     * (e) seguridad 08-12 (como `_tagsOn` de la app, SEG-3): las etiquetas de grupo que se escuchan en un relé. Las de un remitente que me
+     * publica repartido (rf), solo en el par de relés de la etiqueta (`enPar`); las demás, en todos. Antes iban TODAS a todos los relés (el
+     * pendiente «NetBg aún suscribe todas las etiquetas»): cada relé podía ligar todas mis etiquetas de grupo a mi IP.
+     */
+    fun escuchar(m: Map<String, Tag>, rf: Set<String>, enPar: (String) -> Boolean): List<String> =
+        m.entries.filter { (pub, t) -> t.from.lowercase() !in rf || enPar(pub) }.map { it.key }
     fun toJson(m: Map<String, Tag>): JSONArray = JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("p", it.key).put("g", it.value.gid).put("f", it.value.from) })
 
     /** El id del aviso de un sobre de grupo (no hay id de mensaje: va cifrado dentro): el del evento, que no se repite. */

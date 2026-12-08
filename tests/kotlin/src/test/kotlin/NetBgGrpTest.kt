@@ -22,6 +22,8 @@ import kotlin.test.*
  *    los relés lo publica; o una build anterior, que firmaba con una clave al azar) NO avisa con grupo ni nombre: aviso genérico (sin
  *    quién ni grupo), uno cada 2 min como mucho, y el evento queda para la app igual. Base: «Ana: mensaje nuevo» en el grupo → ROJA.
  *  - G6: NetBgGrp.signed y Secp256k1.verify rechazan firma tocada, id tocado y pubkey distinta de la etiqueta.
+ *  - G7 ((e) 08-12, como _tagsOn de la app): la etiqueta de grupo de un remitente que me publica repartido (rf) va solo a los relés de su
+ *    par; las de los demás, a todos. Base: todas a todos (no existía NetBgGrp.escuchar) → ROJA.
  * Base (sin gt): G1 sin aviso ni evento para la app → ROJA.
  */
 class NetBgGrpTest {
@@ -142,5 +144,18 @@ class NetBgGrpTest {
         // tope
         val many = JSONArray((0 until NetBgGrp.MAX + 50).map { JSONObject().put("p", "%064x".format(it)).put("g", gid).put("f", "nxaaaaaaaa") })
         assertEquals(NetBgGrp.MAX, NetBgGrp.parse(many).size)
+    }
+
+    @Test fun etiquetasDeGrupoRepartidasComoLaApp() {
+        val a = "a".repeat(64); val b = "b".repeat(64)
+        val m = linkedMapOf(a to NetBgGrp.Tag(gid, "nxaaaaaaaa"), b to NetBgGrp.Tag(gid, "nxbbbbbbbb"))
+        // rf = nxaaaaaaaa: su etiqueta, solo donde enPar dice que sí; la de nxbbbbbbbb (sin reparto) va siempre
+        assertEquals(listOf(b), NetBgGrp.escuchar(m, setOf("nxaaaaaaaa"), { false }))
+        assertEquals(listOf(a, b), NetBgGrp.escuchar(m, setOf("nxaaaaaaaa"), { it == a }))
+        assertEquals(listOf(a, b), NetBgGrp.escuchar(m, emptySet(), { false }))
+        // rf = nxbbbbbbbb: ahora la suya es la que va solo en su par (aquí no) y la de nxaaaaaaaa, a todos
+        assertEquals(listOf(a), NetBgGrp.escuchar(m, setOf("nxbbbbbbbb"), { it == a }))
+        // mayúsculas en el NEXO ID del remitente: cuenta igual
+        assertEquals(listOf(a), NetBgGrp.escuchar(linkedMapOf(a to NetBgGrp.Tag(gid, "NXAAAAAAAA")), setOf("nxaaaaaaaa"), { true }))
     }
 }

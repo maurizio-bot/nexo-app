@@ -1,9 +1,15 @@
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
-import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
+import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
 // Métodos de BleAckSystem: RECEPCIÓN: trozos que llegan, armado, NACK y ack de bloque, sincronía de sesión.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
+// (e) 08-12: memoria que tienen los mensajes a medias (los trozos guardados, `mem`) de un enlace y de todos
+function _bufMem(self, deviceId) {
+  var dev = 0, all = 0;
+  self.incomingBuffers.forEach(function(b) { if (!b) return; var m = b.mem || 0; all += m; if (deviceId !== null && b.deviceId === deviceId) dev += m; });
+  return { dev: dev, all: all };
+}
 // E1b del cambio de caminos (CAMBIO_CAMINOS_PLAN §1): parte de los trozos que faltaron al recibir por Bluetooth (huecos del NACK / mayor
 // índice), solo para el diagnóstico de calidad (calidad_live.js). Wi-Fi e internet tienen su propia medida.
 function _calidadPerdida(self, deviceId, senderId, frac) {
@@ -141,6 +147,8 @@ export const ackIncoming = {
     if (!buf) {
       // Revisión 24-11: de un mismo enlace, como mucho MAX_BUFS_PER_DEVICE mensajes a medias a la vez (el resto se vuelve a pedir después)
       var open = 0; self.incomingBuffers.forEach(function(b) { if (b && b.deviceId === deviceId) open++; });
+      // (e) 08-12: tampoco más de MAX_BUFS_TOTAL a medias en total, ni uno nuevo si la memoria de los a medias ya está al tope
+      if (open < MAX_BUFS_PER_DEVICE && (self.incomingBuffers.size >= MAX_BUFS_TOTAL || _bufMem(self, deviceId).dev >= MAX_DEV_CHARS || _bufMem(self, null).all >= MAX_ALL_CHARS)) open = MAX_BUFS_PER_DEVICE;
       if (open >= MAX_BUFS_PER_DEVICE) {
         if (!self._tooManySaid || Date.now() - self._tooManySaid > 60000) { self._tooManySaid = Date.now(); console.warn('[BleAckSystem] Demasiados mensajes a medias desde un mismo enlace: se ignoran los nuevos por ahora'); }
         return;
@@ -196,6 +204,15 @@ export const ackIncoming = {
       }, _assemblyTimeoutFor(_isNetDevice(deviceId), buf.isChat, buf.total));
     }
     if (!buf.chunks.has(idx)) {
+      // (e) 08-12: si no cabe en lo que pueden tener en memoria los a medias de ese enlace o de todos, el trozo no se guarda (hueco que se
+      // vuelve a pedir cuando haya sitio): nadie llena la memoria abriendo muchos mensajes desde muchos enlaces
+      if (data && data.length) {
+        var bm = _bufMem(self, deviceId);
+        if (bm.dev + data.length > MAX_DEV_CHARS || bm.all + data.length > MAX_ALL_CHARS) {
+          if (!self._memFullSaid || Date.now() - self._memFullSaid > 60000) { self._memFullSaid = Date.now(); console.warn('[BleAckSystem] Memoria de mensajes a medias al tope (' + (bm.dev > MAX_DEV_CHARS - data.length ? 'de este enlace' : 'de todos') + '): el trozo se pedirá otra vez'); }
+          return;
+        }
+      }
       // Revisión 24-11: tope de lo que un mismo mensaje guarda en memoria; pasarlo = ataque: se tira el mensaje entero
       buf.mem = (buf.mem || 0) + (data ? data.length : 0);
       if (buf.mem > MAX_BUF_CHARS) {

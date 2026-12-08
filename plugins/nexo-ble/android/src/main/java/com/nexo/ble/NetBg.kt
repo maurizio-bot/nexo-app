@@ -712,12 +712,15 @@ class NetBg(
     }
 
     // SEG-3 (07-12, como _tagsOn de la app; plan de ataque punto 12): en este relé, solo las etiquetas que le tocan. Las de un contacto que
-    // me publica repartido (rf), solo en su par de relés (RelayPolicy.escuchaEn); las demás, mi buzón de solicitudes y las de grupos, en
+    // me publica repartido (rf), solo en su par de relés (RelayPolicy.escuchaEn), y desde 08-12 también las de grupo de un remitente así
+    // (NetBgGrp.escuchar); las demás, mi buzón de solicitudes y las de grupo de los demás, en
     // todos (como antes). Antes cada relé recibía TODAS en una suscripción y una firma AUTH con cada clave: podía ligarlas a mi IP.
     private fun pubsFor(url: String): List<String> = synchronized(lock) {
         val u = repU; val open = relays.values.filter { it.ws?.open == true }.map { it.url }.toSet()
         val leo = myReads().filter { it in open }
-        tags.entries.filter { (pub, c) -> !c.rf || RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }.map { it.key } + reqTags + gtags.keys
+        val par = { pub: String -> RelayPolicy.escuchaEn(pub, u, leo, repHist, url) }
+        val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet()
+        tags.entries.filter { (pub, c) -> !c.rf || par(pub) }.map { it.key } + reqTags + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
     }
     @Volatile private var leoKey = ""
     private fun subscribe(r: Relay) {

@@ -5,6 +5,11 @@
 //  por_enlace  de un mismo enlace, como mucho 64 mensajes a medias; otro enlace sigue atendido
 //  memoria     un mensaje que pasa del tope de memoria se descarta entero
 //  normal      un mensaje legítimo de 3 trozos de 360 sigue abriéndose y guardando sus trozos
+//  (e) 08-12 («búferes por msgId»: 64 × 64 M de un enlace y sin tope general, MAC aleatorias o muchos NEXO ID):
+//  total       con muchos enlaces, como mucho 256 mensajes a medias en total
+//  mem_enlace  con la memoria de los a medias de un enlace al tope (128 M), su trozo nuevo no se guarda (queda hueco, el mensaje sigue) y no
+//              abre otro; otro enlace sigue atendido
+//  mem_todos   con la memoria de todos los a medias al tope (256 M), nadie guarda más; al liberarse, vuelve a guardar
 // Uso: node chunktopes.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -46,6 +51,25 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
   const b = ack.incomingBuffers.get('otroY'); b.mem = 64000000 - 10;
   ch(Y, 'otroY', 1, 3, 'd'.repeat(100));
   chk('memoria', !has('otroY'));
+  ack.incomingBuffers.clear();
+  const mac = (i) => 'EE:EE:EE:EE:' + ((i >> 8) & 255).toString(16).padStart(2, '0') + ':' + (i & 255).toString(16).padStart(2, '0');
+  for (let i = 0; i < 300; i++) ch(mac(i), 'q' + i, 0, 3, 'e');
+  r.a_medias_total = ack.incomingBuffers.size;
+  chk('total', ack.incomingBuffers.size <= 256 && ack.incomingBuffers.size >= 250);
+  ack.incomingBuffers.clear();
+  const Z = 'AB:AB:AB:AB:AB:01', W = 'BA:BA:BA:BA:BA:02';
+  ch(Z, 'z1', 0, 3, 'z'); ch(Z, 'z2', 0, 3, 'z');
+  ack.incomingBuffers.get('z1').mem = 64000000; ack.incomingBuffers.get('z2').mem = 64000000;
+  ch(Z, 'z1', 1, 3, 'y'.repeat(100)); ch(Z, 'z3', 0, 3, 'z');
+  ch(W, 'w1', 0, 3, 'w'.repeat(100));
+  chk('mem_enlace', has('z1') && !ack.incomingBuffers.get('z1').chunks.has(1) && !has('z3') && has('w1') && ack.incomingBuffers.get('w1').chunks.has(0));
+  ch(W, 'w2', 0, 3, 'w'); ack.incomingBuffers.get('w1').mem = 64000000; ack.incomingBuffers.get('w2').mem = 64000000;
+  const V = 'CD:CD:CD:CD:CD:03';
+  ch(V, 'v1', 0, 3, 'v'.repeat(100)); ch(W, 'w1', 1, 3, 'x'.repeat(100));
+  const sinV = !has('v1'), sinW1 = !ack.incomingBuffers.get('w1').chunks.has(1);
+  ack.incomingBuffers.delete('z1');
+  ch(V, 'v1', 0, 3, 'v'.repeat(100));
+  chk('mem_todos', sinV && sinW1 && has('v1') && ack.incomingBuffers.get('v1').chunks.has(0));
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('CHUNKTOPES ' + JSON.stringify(r));
   try { win.close(); } catch (e) {}
