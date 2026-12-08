@@ -246,7 +246,10 @@
 6. **Tiempos de conexión (03-12):** cada diagnóstico pasa también por `node tools/tiempos_conexion.cjs <texto>` (registro en
    `nexo-private/diagnosticos/tiempos_conexion.json`; `--resumen` da mediana y peor por camino). PORQUÉ: ver si cada camino tarda más o
    menos con las builds (03-12: Wi-Fi local 11,1 s en el S24 frente a 0,8 s en los demás).
-7. Canal automático de diagnósticos y qué trae cada uno: `docs/DIAGNOSTICO.md`.
+7. **Estadística (dueño 08-12):** después de apuntar cada diagnóstico, `python3 diagnosticos/estadistica/generar.py` en el privado regenera
+   `ESTADISTICA.md` (mejora primera/última semana, entrega y <1 s solo de la app) y `estadistica.html` (gráficas). Se commitea con el
+   diagnóstico. PORQUÉ: el dueño quiere ver si vamos mejorando contra la meta (100 % y ~1 s) sin pedirlo cada vez. Datos privados: no publicar.
+8. Canal automático de diagnósticos y qué trae cada uno: `docs/DIAGNOSTICO.md`.
 
 ## 8. Documentos
 1. **Al empezar:** leer SOLO el bloque TRASPASO de `ESTADO.md` (≤ 60 líneas) y la lista 🔴 de `docs/AREAS.md`; de este estándar, la

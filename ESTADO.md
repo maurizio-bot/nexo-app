@@ -24,6 +24,15 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **08-12 madrugada México — sesión de la página web (cerrada):** gh-pages al día con `web/`: palabras de color en color liso (el modo
+  oscuro forzado del navegador las oscurecía), pulpo de fondo en vector (`pulpo.svg`) más claro, Wi-Fi Aware en la tarjeta de Wi-Fi, sin
+  «Todos para uno», dos tentáculos (`tentaculo_*.svg`). Pendiente nuevo en AREAS §5 (círculo girando en lugar de «Conectando…»).
+  Resumen diario 07-12 (3247) apuntado: sin fallo. Estadística de diagnósticos hecha (solo al dueño, NO publicar: datos privados).
+  **Bluetooth «empeoró» (explicado al dueño 08-12, sesión «Bluetooth mensaje velocidad», cerrada): NO empeoró, era mezcla de
+  teléfonos.** Mismo teléfono (nx1n36c283) conexión lista BT: 1,2 s (03-12) · 1,2 · 0,8 · 1,2 · 1,1 s (07-12) = estable; el 0,82 del
+  03-12 lo bajaban teléfonos de probadores (0,4–0,5 s) que ya no mandan resumen. La baja de <1 s (74,6→56,7 %) es de INTERNET y de la
+  misma mezcla (ese teléfono: 71 %→60 % por internet). Real y apuntado: la ENTREGA por BT de ese teléfono nunca baja de 1 s (7 msj
+  5,1 s el 03-12; 2 msj 4,3 s el 07-12; otro teléfono 0,4 s): pocos datos, revisar cuando haya más envíos por BT.
 - **07-12 ~16:00 México — diag. automático S24 3239 14:58 (Vivo «ble→ninguno»): sin fallo de caminos.** El corte BT era de con la app
   detrás (Vivo con la app dormida) y entró al volver. Arreglo [skip ci] (próxima APK): `calidad_live` no lo cuenta si el corte real
   (evAt) es de antes de volver; el registro dice «cortado hace N s» (caminotarde C4). Apuntado en el privado. Nada pendiente.
