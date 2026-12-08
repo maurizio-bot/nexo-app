@@ -43,22 +43,20 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   al dueño antes), fotos/archivos en el respaldo, (6) encenderlo (4 textos al dueño) y medir en teléfonos reales.
   **Dueño 08-12 ~23:00 México: «sí a todo»:** retrato vivo (cara + voz) Y firma viva, ambos (firma primero; pantallas al dueño
   antes de cada uno); los 4 textos `fe_claim_me`, `fe_yes_auth`, `fe_yes_nolock`, `fe_hold_send` APROBADOS tal cual.
-  **SIGUIENTE SESIÓN (08-12 ~23:15 México, sesión «Planes de negocio y calendario 2027» cerrada por límite):** (1) orden acordado:
-  el INFORME de la prueba destructiva va PRIMERO en cuanto el dueño lo pegue; mientras, el arreglo chico (a0, `net_link.js`, abajo).
-  Dueño: Opus alto basta. (2) **Pedido nuevo del dueño, ANTES de (1):** que cada revisión aplique la seguridad de la última (sello de
-  `prepush.js` + `subir.js`) pero FORZADA, que no dependa de que la sesión se acuerde: hoy nada impide `git push origin HEAD:NEXOCHAT`
-  saltándose `subir.js` (y así salen rojas en el CI). Propuesta: gancho PreToolUse en `.claude/settings.json` (skill update-config)
-  que bloquee todo push a NEXOCHAT que no sea `node tests/sim/subir.js` salvo commits SOLO de docs con [skip ci], y que bloquee
-  `npm run build:web` en el repo; comprobarlo con un push de prueba que debe salir negado. (3) Negocio: calendario 2027 verificado
-  apuntado en `nexo-private/negocio/PLAN_NEXBEAT.md` (EDC 19–21 feb, Vive Latino 13–14 mar, Pa'l Norte 26–28 mar; iPhone ~21 % MX).
-  **EN CURSO (dueño 07-12 ~22:45): PRUEBA DESTRUCTIVA de seguridad con la APK 3247** (otra IA). Al llegar su informe: contrastarlo
-  con el código, separar lo real de lo ya cerrado y arreglar por zonas (grave primero, prueba roja antes). Abierto que puede salir:
-  etiquetas de GRUPO en NetBg sin repartir, «búferes por msgId», cifrado sin id de no-contacto sin pasar por Solicitudes (decisión del
-  dueño), APK con llave de depuración (rotación D), protocolo 1 vivo hasta 15-01-2027; falta la 2.ª ronda en teléfonos reales
-  (`nexo-private/seguridad/PLAN_ATAQUE_07-12.md`). Mientras, NEXOCHAT sin cambios de código (que la build probada = el código).
-  **Apuntado para la auditoría por zonas (idea del dueño 07-12: Fable, tras esta APK y Fénix; él da la orden):** (i) en
-  `ble_receive.js` un mensaje CIFRADO sin id de un no-contacto aún lo agrega sin pasar por Solicitudes (¿cerrarlo?: decisión del dueño);
-  (ii) al agregarse sale un instante «Enlace … no probó ser de ese contacto» (INVALIDO por identidad, se recupera en ~1 s; ya pasaba).
+  **08-12 ~23:40 México — SIGUIENTE SESIÓN (la «Security audit results» cerró por contexto, 46 % de 400 000): ARREGLOS DE LA
+  PRUEBA DESTRUCTIVA 3247.** Todo lo útil del informe, contrastado con el código (sigue abierto) y con las decisiones del dueño A–F
+  (TODO aprobado, también E con su matiz: dos vías de recuperar, PIN+Google y guardianes) en el privado `seguridad/ARREGLOS_3247.md`
+  (zonas en orden, archivo:línea y arreglo de cada uno; el PDF no hace falta releerlo). (0) **PRIMERO traer la rama
+  `ccr-79da8006-mm5wq0` (c3793d5):** gancho PreToolUse `.claude/settings.json` + `tests/sim/gancho_bash.js` (prueba
+  `gancho_bash.test.js` 4/4) que NIEGA todo `git push` a NEXOCHAT salvo solo docs con [skip ci] en el último commit (lo demás, solo
+  `node tests/sim/subir.js`) y `npm run build:web` en el repo; comprobado (push de prueba negado). Hasta juntarlo en NEXOCHAT, solo
+  protege a la sesión que lo tenga. Entra en la APK de estos arreglos. (1) Zonas: historial → estados/adjuntos → identidad (A, firmas, B)
+  → cripto (msgId, C) → Fénix (D, E, F) → nativo y chico; «roja antes», cada fallo a `robustez.json`, UNA APK al final (prepush completo
+  + subir.js). Textos nuevos (E: invitar a elegir guardianes; banner de clave sin verificar) se enseñan al dueño ANTES. Después: frente 2
+  (BLE/malla/relés/grupos) en revisión estática nuestra; la otra IA no lo completó. Dueño: Opus alto basta.
+  Sigue en la cola tras esto: (a0) de abajo, Fénix (5) retrato/firma vivos y (6) encenderlo (4 textos ya aprobados).
+  Apuntado: al agregarse sale un instante «Enlace … no probó ser de ese contacto» (se recupera en ~1 s; ya pasaba); falta la 2.ª ronda
+  de ataques en teléfonos reales (`nexo-private/seguridad/PLAN_ATAQUE_07-12.md`).
   Diag. 07-12 17:59 (cambio_camino, build 3239) apuntado en el privado: sin fallo nuevo (cubierto por e581641 y ff3c8a0).
   En la misma APK va lo de la 3246 (9dd89a3, sesión «APK security testing»): `ble_sync` (`sess.done`, `_syncLater`, syncocupado.mjs),
   los 4 de `CAMINOS.md` §6 (lanespera/btotroenlace/lanmalo/auditcaminos A4), SEG-3 «seen de rq» y SEG-3 nativo (`RelayPolicy.escuchaEn`).
