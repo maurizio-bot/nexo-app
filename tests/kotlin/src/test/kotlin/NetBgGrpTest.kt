@@ -153,8 +153,9 @@ class NetBgGrpTest {
         assertEquals(listOf(b), NetBgGrp.escuchar(m, setOf("nxaaaaaaaa"), { false }))
         assertEquals(listOf(a, b), NetBgGrp.escuchar(m, setOf("nxaaaaaaaa"), { it == a }))
         assertEquals(listOf(a, b), NetBgGrp.escuchar(m, emptySet(), { false }))
-        // mayúsculas en el NEXO ID del contacto: cuenta igual
-        assertEquals(listOf(a, b), NetBgGrp.escuchar(m, setOf("nxbbbbbbbb"), { it == a }))
+        // rf = nxbbbbbbbb: ahora la suya es la que va solo en su par (aquí no) y la de nxaaaaaaaa, a todos
+        assertEquals(listOf(a), NetBgGrp.escuchar(m, setOf("nxbbbbbbbb"), { it == a }))
+        // mayúsculas en el NEXO ID del remitente: cuenta igual
         assertEquals(listOf(a), NetBgGrp.escuchar(linkedMapOf(a to NetBgGrp.Tag(gid, "NXAAAAAAAA")), setOf("nxaaaaaaaa"), { true }))
     }
 }
