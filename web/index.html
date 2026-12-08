@@ -46,6 +46,11 @@
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes breath { 50% { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255,255,255,.2); } }
   section { padding: 44px 0; }
+  /* tentáculos del pulpo que entran desde los bordes, en su propia franja entre secciones para no tapar texto */
+  .olas { --w: min(50vw, 440px); position: relative; height: calc(var(--w) * .653); margin: -30px 0; pointer-events: none; }
+  .olas::before { content: ""; position: absolute; top: 0; width: var(--w); height: 100%; background: center/contain no-repeat; }
+  .olas.izq::before { left: calc(50% - 50vw); background-image: url(tentaculo_izq.svg); }
+  .olas.der::before { right: calc(50% - 50vw); background-image: url(tentaculo_der.svg); }
   h2 { font-size: clamp(26px, 4.5vw, 38px); letter-spacing: -.6px; line-height: 1.1; margin: 0 0 12px; }
   .sec-lead { color: var(--muted); font-size: 17px; margin: 0 0 28px; max-width: 640px; }
   .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
@@ -98,6 +103,8 @@
     </div>
   </section>
 
+  <div class="olas izq" aria-hidden="true"></div>
+
   <section>
     <h2>Todo lo que esperas de un chat</h2>
     <p class="sec-lead">Y un poco más.</p>
@@ -110,6 +117,8 @@
       <div class="card"><div class="ic">🎨</div><h3>Hazla tuya</h3><p>Fondos, color de burbujas, estilo y letra.</p></div>
     </div>
   </section>
+
+  <div class="olas der" aria-hidden="true"></div>
 
   <section id="privacidad">
     <div class="band">
