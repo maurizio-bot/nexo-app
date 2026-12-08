@@ -170,6 +170,8 @@
     lo preguntas: así tengo el panorama».
 
 ## 5. Pruebas
+> **08-12: la revisión paso por paso y sus bloqueos están en `docs/REVISION.md` y mandan sobre esta sección y la §6.**
+
 1. **Método obligatorio:** reproducir el fallo en `tests/sim` (la prueba «roja antes»), corregir, confirmar con esa prueba y la revisión
    previa, y solo entonces subir. Respetar la estructura existente (NEXO ID, vault). Cada fallo nuevo entra en `tests/sim/robustez.json`
    con su prueba; la medición de robustez sale del CI (`node tests/sim/robustez.js`).

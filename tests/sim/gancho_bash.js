@@ -1,0 +1,149 @@
+// Gancho PreToolUse de Bash (.claude/settings.json). docs/REVISION.md: los pasos obligatorios no dependen de que la sesión se acuerde.
+// 08-12 (dueño: «en cada revisión quiero que ya apliques la seguridad… con instrucciones que te impidan» saltarte los pasos; y luego:
+// «reglas inquebrantables… bloqueos reales… sin brincarse nada»). NIEGA (sale con 2 y el motivo por stderr):
+//   B1 `git commit` con código si la carpeta no pasó las pruebas de su ZONA (node tests/sim/zona.js) o cambió después;
+//   B2 todo `git push` a NEXOCHAT salvo solo documentos con [skip ci] en el último commit (lo que genera APK sube SOLO con
+//      `node tests/sim/subir.js`, que exige la revisión completa sellada en verde: B3);
+//   B6 envolver git en `bash -c`/`sh -c`/`eval` (el gancho no podría ver qué hace);
+//   y `npm run build:web` en el repo (borra dist/, que tiene archivos versionados).
+// PIDE PERMISO AL DUEÑO (B5): un comando que escribe en los archivos de los bloqueos (tests/sim/guardas.js) o en un sello.
+// Prueba: node tests/sim/ganchos.test.js
+'use strict';
+const { execSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const HU = require('./huella');
+const G = require('./guardas');
+const ROOT = path.resolve(__dirname, '../..');
+
+function sh(c, cwd) { return execSync(c, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
+const quita = (x) => String(x || '').replace(/^["']|["']$/g, '');
+const partesDe = (cmd) => String(cmd).split(/&&|\|\||;|\n|\|/);
+
+// Cada `git <sub>` del comando con su carpeta (siguiendo `cd` y `git -C`) y si antes, en el MISMO comando, hubo otro git que cambia
+// el árbol o la historia (el gancho corre antes de todo: no puede ver lo que ese otro dejará).
+function gits(cmd, cwd) {
+  const out = []; let dir = cwd || ROOT, antes = false;
+  for (const p of partesDe(cmd)) {
+    const t = p.trim().split(/\s+/);
+    if (t[0] === 'cd' && t[1]) { dir = path.resolve(dir, quita(t[1])); continue; }
+    const g = t[0] === 'git' ? 0 : (t[0] === 'command' && t[1] === 'git' ? 1 : -1);
+    if (g < 0) continue;
+    let i = g + 1, d = dir;
+    while (i < t.length && t[i].startsWith('-')) { if (t[i] === '-C') d = path.resolve(dir, quita(t[i + 1])); i += (t[i] === '-C' || t[i] === '-c') ? 2 : 1; }
+    const sub = t[i] || '';
+    out.push({ sub, dir: d, args: t.slice(i + 1), antes });
+    if (/^(commit|merge|cherry-pick|am|rebase|reset|pull|revert|checkout|switch|add|rm|mv|stash|restore)$/.test(sub)) antes = true;
+  }
+  return out;
+}
+function ramaDe(d) { try { return sh('git rev-parse --abbrev-ref HEAD', d); } catch (e) { return ''; } }
+function raizDe(d) { try { return sh('git rev-parse --show-toplevel', d); } catch (e) { return null; } }
+
+// B2: ¿push a NEXOCHAT? → { src, dir, antes } o null
+function pushANexochat(cmd, rama, cwd) {
+  for (const x of gits(cmd, cwd)) {
+    if (x.sub !== 'push') continue;
+    if (x.args.some((a) => a === '--all' || a === '--mirror')) return { src: 'HEAD', dir: x.dir, antes: x.antes };
+    const refs = x.args.filter((a) => !a.startsWith('-')).slice(1);
+    if (!refs.length) { if ((x.dir === (cwd || ROOT) ? rama : ramaDe(x.dir)) === 'NEXOCHAT') return { src: 'HEAD', dir: x.dir, antes: x.antes }; continue; }
+    for (const r of refs) {
+      const limpio = r.replace(/^\+/, '');
+      const [src, dst] = limpio.includes(':') ? limpio.split(':') : [limpio, limpio];
+      if (/(^|\/)NEXOCHAT$/.test(dst || '')) return { src: src || 'HEAD', dir: x.dir, antes: x.antes };
+    }
+  }
+  return null;
+}
+
+// Código cambiado y sin commit en la carpeta (incluye lo nuevo sin seguimiento)
+function codigoSinCommit(raiz) {
+  return sh('git status --porcelain --untracked-files=all', raiz).split('\n').map((l) => l.slice(3).replace(/^.* -> /, '').replace(/^"|"$/g, '').trim()).filter(HU.cuenta);
+}
+
+// B1: commit con código sin la zona sellada
+function revisarCommit(x) {
+  const raiz = raizDe(x.dir); if (!raiz) return null;
+  let cod; try { cod = codigoSinCommit(raiz); } catch (e) { return null; }
+  const guard = cod.filter(G.esGuardado);
+  if (!cod.length) return null;
+  let sello = null; try { sello = JSON.parse(fs.readFileSync(HU.ZONA(raiz), 'utf8')); } catch (e) { /* sin sello */ }
+  const h = HU.huella(raiz);
+  if (!sello || sello.huella !== h) {
+    return { no: 'commit con código negado (B1, docs/REVISION.md paso 2): ' + cod.length + ' archivo(s) (' + cod.slice(0, 4).join(', ') + (cod.length > 4 ? '…' : '') +
+      ') sin las pruebas de su zona. Corre `node tests/sim/zona.js` en ' + raiz + ' hasta que salga ✓ ZONA EN VERDE y luego el commit sin tocar nada más.' +
+      (sello ? ' (La zona sellada es de ' + sello.at + '; desde entonces cambió algo.)' : '') };
+  }
+  if (guard.length) return { pedir: 'El commit incluye cambios en los archivos de los bloqueos (' + guard.join(', ') + '): solo con permiso del dueño (B5).' };
+  return null;
+}
+
+// B5: ¿el comando escribe en un archivo guardado o en un sello?
+function escribeGuardado(cmd) {
+  for (const p of partesDe(cmd)) {
+    const seg = p.trim(); if (!seg) continue;
+    const menciona = G.nombres.filter((n) => seg.includes(n));
+    if (!menciona.length) continue;
+    const red = [...seg.matchAll(/(?:\d?>>?|\btee\s+(?:-a\s+)?)\s*("[^"]+"|'[^']+'|[^\s;&|]+)/g)].map((m) => quita(m[1]));
+    if (red.some((r) => G.esGuardado(r) || G.esSello(r) || G.nombres.some((n) => r.endsWith(n)))) return menciona;
+    const t = seg.split(/\s+/);
+    if (/^(rm|mv|cp|truncate|ln|install|dd|chmod|touch|unlink)$/.test(t[0])) return menciona;
+    if (/^(sed|perl)$/.test(t[0]) && t.some((a) => /^-[a-zA-Z]*i/.test(a))) return menciona;
+    if (t[0] === 'git' && /^(checkout|restore|rm|mv|stash|reset|apply)$/.test(t.find((a, i) => i > 0 && !a.startsWith('-')) || '')) return menciona;
+    if (/^(python3?|node|ruby|awk)$/.test(t[0]) && t.some((a) => /^-[a-zA-Z]*[ce]$/.test(a) || a === '-')) return menciona;
+  }
+  return null;
+}
+
+// Devuelve null (pasa), { no: motivo } (niega) o { pedir: motivo } (pregunta al dueño).
+function decidir(cmd, cwd) {
+  cmd = String(cmd || '');
+  if (/\b(bash|sh|zsh|dash)\s+-[a-z]*c\b|\beval\b|\bxargs\b[^|;&]*\bgit\b/.test(cmd) && /\bgit\b/.test(cmd) && /\b(commit|push)\b/.test(cmd)) {
+    return { no: 'git dentro de bash -c / sh -c / eval / xargs negado (B6): el gancho no puede ver qué hace. Escríbelo directo.' };
+  }
+  if (/\bnpm\s+run(-script)?\s+build:web\b/.test(cmd)) {
+    const dirs = (cmd.match(/\bcd\s+("[^"]+"|'[^']+'|\S+)/g) || []).map((x) => quita(x.replace(/^cd\s+/, '')));
+    const aparte = dirs.some((d) => path.isAbsolute(d) && path.resolve(d) !== ROOT && !path.resolve(d).startsWith(ROOT + path.sep));
+    if (!aparte) return { no: 'npm run build:web en el repo borra dist/ (archivos versionados): compilar en una copia aparte (cd /ruta/copia && npm run build:web).' };
+  }
+  const gs = gits(cmd, cwd);
+  for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x); if (r) return r; }
+  const pu = pushANexochat(cmd, ramaDe(cwd), cwd);
+  if (pu) {
+    const NO = 'push a NEXOCHAT negado (B2): lo que genera APK sube SOLO con `node tests/sim/subir.js` (revisión completa sellada en verde). ';
+    if (pu.antes) return { no: NO + 'El push va en el mismo comando que un commit/merge/…: el gancho no puede ver qué subirá. Haz el commit y luego el push en otro comando.' };
+    try { sh('git fetch -q origin NEXOCHAT', pu.dir); } catch (e) { return { no: NO + 'No pude traer origin/NEXOCHAT para comprobar.' }; }
+    let commits, archivos;
+    try {
+      commits = sh('git log --format=%H%x09%s%x09%b%x1e origin/NEXOCHAT..' + pu.src, pu.dir).split('\x1e').map((s) => s.trim()).filter(Boolean);
+      archivos = sh('git diff --name-only origin/NEXOCHAT...' + pu.src, pu.dir).split('\n').filter(Boolean);
+    } catch (e) { return { no: NO + 'No pude calcular qué sube (' + (e.message || '').split('\n')[0] + ').' }; }
+    if (commits.length) {
+      const codigo = archivos.filter(HU.cuenta);
+      if (codigo.length) return { no: NO + 'Trae código: ' + codigo.slice(0, 5).join(', ') + (codigo.length > 5 ? '…' : '') + '.' };
+      // GitHub decide por el ÚLTIMO commit del push: sin [skip ci] ahí, el CI genera APK aunque solo sean documentos
+      if (!/\[skip ci\]/i.test(commits[0])) return { no: NO + 'Solo documentos, pero el último commit no lleva [skip ci] (generaría APK).' };
+    }
+  }
+  const g = escribeGuardado(cmd);
+  if (g) return { pedir: 'El comando escribe en archivos de los bloqueos o en un sello (' + g.join(', ') + '): solo con permiso del dueño (B5, docs/REVISION.md). Los sellos no se escriben a mano nunca.' };
+  return null;
+}
+// Compatibilidad: motivo de negación o null
+const revisar = (cmd, cwd) => { const r = decidir(cmd, cwd); return r && r.no ? r.no : null; };
+
+module.exports = { decidir, revisar, pushANexochat, gits, escribeGuardado };
+
+if (require.main === module) {
+  let raw = '';
+  process.stdin.on('data', (d) => { raw += d; });
+  process.stdin.on('end', () => {
+    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT;
+    try { const j = JSON.parse(raw || '{}'); cmd = (j.tool_input && j.tool_input.command) || ''; if (j.cwd) cwd = j.cwd; } catch (e) { process.exit(0); }
+    let r = null;
+    try { r = decidir(cmd, cwd); } catch (e) { r = null; }
+    if (r && r.no) { process.stderr.write('✗ ' + r.no + '\n'); process.exit(2); }
+    if (r && r.pedir) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: r.pedir } }));
+    process.exit(0);
+  });
+}

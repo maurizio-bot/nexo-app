@@ -1,0 +1,80 @@
+# Revisión estándar — paso por paso, para cualquier momento
+
+> **Estado (08-12-2026):** VIGENTE y OBLIGATORIO · manda sobre cualquier otra regla de pruebas o subida (ESTANDAR §5–§6 y CLAUDE.md
+> remiten aquí) · cambiarlo pide permiso del dueño (bloqueo B5).
+>
+> **Por qué existe (dueño 08-12):** «llevas más de una semana… en lugar de una prueba, una APK, son 5 o 6 pruebas que fallan, 5 o 6 APK
+> que fallan». La noche del 07 al 08-12 no salió ninguna APK: la sesión de arreglos 3247 cambió ~100 archivos y los probó solo al final
+> (revisión de 2 h); los fallos salieron de uno en uno (1 → 5 → 2 → …), cada uno con otra vuelta de 2 h. Las reglas estaban escritas;
+> no había nada que **impidiera** saltarlas. Ahora cada paso que importa lo hace cumplir un bloqueo (gancho de Claude Code o script
+> que se niega), no la memoria de la sesión.
+
+## Los bloqueos (qué impide cada uno)
+
+| # | Bloqueo | Qué impide | Dónde |
+|---|---------|------------|-------|
+| B1 | Commit con zona | `git commit` con código si la carpeta no pasó **sus** pruebas al momento (`zona.js`) o cambió después | `tests/sim/gancho_bash.js` |
+| B2 | Push a NEXOCHAT | Todo push a `NEXOCHAT` que traiga código; solo docs con `[skip ci]` | `tests/sim/gancho_bash.js` |
+| B3 | Subida sellada | Subir un árbol distinto del que pasó la revisión completa en verde, o con NEXOCHAT movido con código | `tests/sim/subir.js` |
+| B4 | Cierre de turno | Cerrar el turno con código sin commit, commits sin empujar, o el CI de lo subido en rojo / en curso sin revisión programada | `tests/sim/gancho_stop.js` |
+| B5 | Bloqueos intocables | Cambiar los archivos de los bloqueos (lista en `tests/sim/guardas.js`) sin que el **dueño lo apruebe en pantalla**; escribir un sello a mano | `gancho_edit.js` + `gancho_bash.js` |
+| B6 | Nada escondido | `git commit/push` dentro de `bash -c`, `sh -c`, `eval` o `xargs` (el gancho no vería qué hace) | `tests/sim/gancho_bash.js` |
+
+Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).
+
+## Los pasos
+
+### Paso 0 — Al empezar la sesión
+1. Leer el TRASPASO de `ESTADO.md` de **origin/NEXOCHAT** (no el local) y `list_sessions`: si otra sesión está tocando código, **esta no
+   toca código** (solo una a la vez; la coordinadora decide cuál). PORQUÉ: el 08-12 tres sesiones a la vez se rompían pruebas entre sí.
+2. Ramas de otras sesiones con trabajo sin subir: se juntan antes de empezar nada nuevo.
+3. `node tests/sim/preflight.js [--kotlin]` antes de la primera prueba.
+
+### Paso 1 — Antes de cambiar código
+1. **Arreglo de un fallo:** primero la prueba que lo reproduce y sale **roja** (ESTANDAR §5.1). Sin roja antes, no hay arreglo.
+2. **Cambio de texto o clave:** grep de las pruebas que dependen de él (ESTANDAR §5.7).
+3. **Kotlin:** compilar sus tipos antes de pasar a otra zona.
+4. Cambios **chicos y por zona**: un paquete = una zona. Nada de 100 archivos de golpe.
+
+### Paso 2 — Después de CADA cambio (o paquete de una zona), antes del commit — **B1**
+1. `node tests/sim/zona.js` → corre, con la misma regla fija de `prepush.js`, las pruebas de lo que cambió desde el último commit.
+2. **Verde** → `✓ ZONA EN VERDE` y queda sellada; el commit se hace **sin tocar nada más** (cualquier cambio rompe el sello).
+3. **Rojo** → se arregla ahí mismo y se repite. El commit con código **se niega** mientras no esté en verde.
+4. Una prueba que falla también en NEXOCHAT (inestable o rota de antes) **se arregla** (esperas fijas → esperar el hecho), no se
+   «repite hasta que pase». PORQUÉ: el 08-12 dos rojas eran de esas y cada una costó una vuelta de 2 h.
+
+### Paso 3 — Commit y push a la rama de la sesión, al momento — **B4**
+Cada commit se empuja a la rama de la sesión en ese momento. El turno no se cierra con código sin commit ni commits sin empujar.
+
+### Paso 4 — Juntar ramas (de otra sesión o NEXOCHAT)
+1. `git merge`; si choca, se resuelve y vale el paso 2 (zona sobre todo lo que entra) antes del commit.
+2. Lo juntado entra entero en la revisión completa del paso 5.
+
+### Paso 5 — Antes de una APK: revisión completa — **B3**
+1. `NOVEDADES.md` (bloque `<!-- APK -->`, ≤ 500 caracteres, solo español) **antes** de la revisión: cuenta en el sello.
+2. `node tests/sim/prepush.js` **completo** (sin `--base`). Verde = sella el árbol. Rojo = paso 2 con la falla y se repite el 5.
+3. Mientras corre, **nada** cambia en esa carpeta (si cambia, no sella). El trabajo siguiente va en otro worktree.
+4. Con los pasos 2–3 cumplidos, la revisión completa debe salir **verde a la primera**; si sale roja, se anota la causa en el TRASPASO
+   (qué paso no la vio) para cerrar ese hueco.
+
+### Paso 6 — Subir y vigilar el CI — **B2, B3, B4**
+1. Subir **solo** con `node tests/sim/subir.js` (niega si el árbol no es el sellado o NEXOCHAT trae código nuevo).
+2. Al momento: `send_later` a ~35 min y `node tests/sim/ci_aviso.js <trigger_id>`. El turno no se cierra sin esto.
+3. CI **rojo** → se arregla ya (paso 2 → 5 → 6), sin esperar al dueño. CI **verde** → NOVEDADES al historial con su número y TRASPASO.
+
+### Paso 7 — Solo documentos
+Commit con `[skip ci]` en el último commit; push directo a NEXOCHAT permitido solo así (B2).
+
+### Paso 8 — Cerrar turno o sesión — **B4**
+Nada de código sin commit, nada sin empujar, CI de lo subido verde o con revisión programada, TRASPASO al día.
+
+### Paso 9 — Cambiar estas reglas o los bloqueos — **B5**
+Solo con aprobación del dueño en pantalla (el gancho la pide). Al cerrar una revisión que encontró un paso saltado: se añade su
+bloqueo aquí (dueño 08-12: «forzada, no confiada a que la sesión se acuerde»).
+
+## Pendiente de aprobar por el dueño
+- **Candado de sesión única (B7):** hoy «una sola sesión toca código» es regla escrita (paso 0). Para hacerlo bloqueo: una rama
+  `candado-codigo` en GitHub con el id de la sesión que toca código; B1 negaría el commit de código a cualquier otra. Pide crear esa
+  rama (fuera de NEXOCHAT y de la rama de la sesión).
+- **Sello comprobado en el CI (B8):** `subir.js` deja la huella revisada en el commit y el CI la recalcula al empezar: si no coincide,
+  para en 1 minuto («subido sin revisión») en vez de compilar 30.

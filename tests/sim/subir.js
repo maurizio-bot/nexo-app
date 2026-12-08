@@ -21,5 +21,13 @@ const trae = sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filte
 if (trae.length) no('NEXOCHAT trae cambios de código desde la base común (' + trae.slice(0, 5).join(', ') + '): juntarlos y repetir la revisión');
 try { sh('git merge -q --no-edit origin/NEXOCHAT'); } catch (e) { no('el merge con NEXOCHAT choca: ' + e.message); }
 if (HU.huella() !== h) { sh('git reset -q --hard ' + antes); no('tras juntar NEXOCHAT el árbol ya no es el revisado'); }
-for (let i = 0; i < 4; i++) { try { sh('git push -q origin HEAD:NEXOCHAT'); console.log('✓ subido a NEXOCHAT: ' + sh('git rev-parse --short HEAD')); process.exit(0); } catch (e) { execSync('sleep ' + (2 << i)); } }
+for (let i = 0; i < 4; i++) {
+  try { sh('git push -q origin HEAD:NEXOCHAT'); } catch (e) { execSync('sleep ' + (2 << i)); continue; }
+  // 08-12 (B4, docs/REVISION.md paso 6): lo subido queda anotado; el gancho Stop no deja cerrar el turno sin vigilar su CI
+  const sha = sh('git rev-parse HEAD');
+  fs.writeFileSync(HU.SUBIDA(ROOT), JSON.stringify({ sha, at: new Date().toISOString() }));
+  try { fs.unlinkSync(path.join(path.dirname(HU.SUBIDA(ROOT)), 'ci_aviso.json')); } catch (e) { /* no había */ }
+  console.log('✓ subido a NEXOCHAT: ' + sha.slice(0, 7) + '\nSIGUIENTE (obligatorio, B4): send_later a ~35 min para revisar el CI y `node tests/sim/ci_aviso.js <trigger_id>`.');
+  process.exit(0);
+}
 no('git push falló 4 veces');
