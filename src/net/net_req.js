@@ -1,0 +1,102 @@
+// Métodos de NetLink: el BUZÓN DE SOLICITUDES (alta por ID, ronda 2779; sellado y firmas, seguridad 07-12 y 3247). Salen de net_link.js
+// (dueño 15-11: archivos de tamaño manejable) y se unen a la clase como sus métodos normales (_mixNetLink).
+import { _nid, _cat, _utf8, _day, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
+import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
+import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
+import { schnorr } from '@noble/curves/secp256k1.js';
+// Seguridad 07-12: firma de una solicitud/aceptación con la identidad (ECDSA P-256, la misma del kx y de los grupos): prueba que quien la
+// manda tiene la privada de esa clave (lo pide «clave cambiada» por internet: ble_links._onNetRequest).
+export var _FX_OPEN = { fq: 1, fa: 1, fn: 1 }; // 3247: lo de Fénix que puede ir sin sellar (sin clave del destino; 'fa'/'fn' van firmados)
+function _reqSigText(o, to) { return 'nexo-req-2|' + o.t + '|' + _nid(o.from) + '|' + _nid(to) + '|' + o.pk + '|' + Number(o.ts) + '|' + (o.ic || '') + '|' + (o.is || ''); }
+async function _reqSigOk(o, me) {
+  try {
+    if (typeof o.sg !== 'string' || o.sg.length > 200 || !crypto.subtle) return false;
+    var k = await crypto.subtle.importKey('raw', _unb64(o.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(o.sg), _utf8(_reqSigText(o, me)));
+  } catch (e) { return false; }
+}
+
+export const netReq = {
+  _isReqTag(x) {
+    if (this.reqTags.has(x)) return true;
+    var me = this.me(), d = _day(0);
+    if (!me) return false;
+    if (!this._reqMine || this._reqMine.me !== me || this._reqMine.day !== d) this._reqMine = { me: me, day: d, pubs: [_reqTagPub(me, _day(0)), _reqTagPub(me, _day(-1))] };
+    return this._reqMine.pubs.indexOf(x) >= 0;
+  },
+
+  // Alta por ID (ronda 2779): llegó algo a mi buzón de solicitudes. Lo descifro con la clave de MI ID (solo quien conoce
+  // mi ID completo pudo cifrarlo). Aviso a la app: req = me quieren agregar; acc = aceptaron mi solicitud. La clave que
+  // llega NO está verificada en persona: la app deja el contacto "sin verificar" hasta comparar el número de seguridad.
+  async _onReq(b64) {
+    if (typeof b64 !== 'string') return;
+    var o, sealed = false;
+    // Seguridad 07-12 (punto 2b): una solicitud SELLADA con mi clave pública (la del enlace de invitación): solo yo la abro, no el relé
+    if (b64.indexOf('S1:') === 0) {
+      try { o = JSON.parse(await e2eOpenAnon(b64)); sealed = true; } catch (e) { return; }
+    } else try {
+      var raw = _unb64(b64);
+      var key = await crypto.subtle.importKey('raw', _reqAesKey(this.me()), 'AES-GCM', false, ['decrypt']);
+      var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12));
+      o = JSON.parse(new TextDecoder().decode(new Uint8Array(pt)));
+    } catch (e) { return; }
+    // 3247 (decisión B): lo sellado tiene que ser para mí (va dentro); sin sellar solo vale lo que no pudo sellarse: una 'req' por ID a
+    // secas y lo de Fénix que puede no tener clave (_FX_OPEN). Lo demás sin sellar (una 'acc', los trozos 'rec'…) se descarta.
+    if (sealed && o && o.to && _nid(o.to) !== this.me()) return;
+    if (!sealed && o && !(o.t === 'req' || (o.t === 'fx' && _FX_OPEN[o.k]))) { console.warn('[REQ] ' + String(o.t) + ' sin sellar: descartado'); return; }
+    if (o && o.t === 'fx') { this._onFenix(o); return; } // Fénix fase 3: recuperar por internet, aviso y «No fue él» (sendFenix)
+    if (!o || (o.t !== 'req' && o.t !== 'acc')) return;
+    var from = _nid(o.from);
+    if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return;
+    if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return;
+    // Seguridad 07-12: ¿la firma de su identidad sobre la solicitud es buena? (las builds anteriores no firman: sgOk = false, sigue igual)
+    // Prueba destructiva 3247 (zona 3): la firma se comprueba contra o.pk, que viene en el MISMO paquete (auto-certificada): un impostor
+    // que conozca el ID firma con SU clave y pasaba. Ahora además el ID tiene que salir de esa clave (cuentas nuevas, nexoIdMatchesPk);
+    // si no (cuenta vieja con ID al azar), la firma no prueba nada: sgOk = false (a la bandeja a mano, nunca «clave cambiada» sola).
+    var sgOk = await _reqSigOk(o, this.me());
+    if (sgOk) { try { sgOk = await nexoIdMatchesPk(from, o.pk); } catch (e) { sgOk = false; } }
+    if (this.ble && typeof this.ble._onNetRequest === 'function') {
+      this.ble._onNetRequest({ id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
+        is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, ts: Number(o.ts) || 0 });
+    }
+  },
+
+  // Alta por ID (ronda 2779): deja una solicitud ('req') o una aceptación ('acc') en el buzón del ID `to`, cifrada con la
+  // clave de ese ID. Lleva mi NEXO ID, mi clave pública (para que el otro pueda encender el canal seguro) y mi nombre.
+  // Se conecta a los relés si hace falta. Resuelve cuando un relé la guardó.
+  async sendRequest(toId, type, name, extra) {
+    var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey();
+    if (!/^nx[0-9a-z]{8}$/.test(to)) throw new Error('ID no válido (debe ser NX y 8 más)');
+    if (to === me) throw new Error('Ese es tu propio ID');
+    if (!pk) throw new Error('Este teléfono aún no tiene clave de identidad');
+    if (!this.online()) { await this.tick(); }
+    if (!this.online()) throw Object.assign(new Error('Sin internet para mandar la solicitud'), { code: 'NET_DOWN' });
+    var payload = { v: 1, t: type === 'acc' ? 'acc' : 'req', from: me, pk: pk, name: String(name || '').replace(/[<>]/g, '').slice(0, 40), ts: Date.now() };
+    // #dueño 04-11 (perfil 2b): la solicitud lleva SOLO los datos ENMASCARADOS (tel = últimos dígitos, correo = primeras
+    // letras). El buzón se cifra con una clave derivable del ID destino (no es E2E fuerte), así que los datos COMPLETOS
+    // NUNCA viajan acá: llegan por el canal seguro recién al aceptar. Enmascarado = reconocer sin regalar el dato.
+    if (extra && typeof extra.ph === 'string' && extra.ph) payload.ph = extra.ph.slice(0, 16);
+    if (extra && typeof extra.em === 'string' && extra.em) payload.em = extra.em.slice(0, 24);
+    if (extra && typeof extra.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(extra.ic)) payload.ic = extra.ic; // 3129: código de su enlace de invitación
+    // Seguridad 07-12 (punto 2): el secreto de 128 bits de su enlace (is), «sé abrir lo sellado» (sl) y la FIRMA de mi identidad (sg)
+    if (extra && typeof extra.is === 'string' && /^\d{39}$/.test(extra.is)) payload.is = extra.is;
+    payload.sl = 1;
+    try { var sg = await e2eSign(_utf8(_reqSigText(payload, to))); if (sg) payload.sg = _b64(sg); } catch (e) {}
+    var b64;
+    // (b) con la clave pública del otro (la de su enlace, o la de su solicitud si dijo sl): SELLADA, el relé no la lee
+    // Prueba destructiva 3247 (decisión B): SIEMPRE que se conozca su clave (contacto, saludo de cerca, su solicitud): una 'acc' siempre
+    // (su clave vino en su solicitud). Solo una 'req' por ID a secas (sin enlace) no puede, porque aún no hay clave suya que usar.
+    payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
+    var sealTo = (extra && typeof extra.sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(extra.sealTo)) ? extra.sealTo : this._sealKeyFor(to);
+    if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));
+    else if (payload.t === 'acc') throw new Error('Sin la clave de ' + to + ' para sellar la aceptación');
+    else {
+      var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
+      var iv = _rnd(12);
+      var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(payload))));
+      b64 = _b64(_cat(iv, ct));
+    }
+    var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64);
+    return this._publish(ev);
+  },
+};

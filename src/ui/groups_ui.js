@@ -170,7 +170,7 @@ export function memberCards(g) {
   }).filter(Boolean);
 }
 
-// Menú ⋮ de un grupo en la lista: miembros y salir
+// Menú de un grupo en la lista (al tocar su foto): ver foto, miembros y salir
 export function openGroupMenu(gid) {
   var gs = _groups(), g = gs && gs.get(gid);
   if (!g) return;
@@ -194,6 +194,9 @@ export function openGroupMenu(gid) {
     b.onclick = function(e) { e.stopPropagation(); box.remove(); fn(); };
     sheet.appendChild(b);
   };
+  // dueño 08-12: tocar la foto del grupo en la lista abre este menú; verla en grande es su primera opción (si tiene)
+  var foto = typeof window.NEXO_groupPhoto === 'function' ? window.NEXO_groupPhoto(g.id) : null;
+  if (foto && typeof window.__nexoOpenMedia === 'function') add(t('photo_see', 'Ver foto'), 'gm-photo', function() { window.__nexoOpenMedia(foto, 'image', true); }, false, 'nx-photo');
   add(t('prof_open', 'Abrir'), 'gm-open', function() { openGroupChat(g.id); }, false, 'nx-open');
   if (!g.kicked) add(t('grp_settings', 'Ajustes del grupo'), 'gm-settings', function() { openGroupSettings(g.id); }, false, 'nx-gear'); // 22-11 (COLA 4b)
   var meH = String((window.bleInterface && window.bleInterface.localNexoId) || '').toLowerCase();

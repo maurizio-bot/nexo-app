@@ -42,10 +42,15 @@ const logs = [];
   r.con_foto = !!(av && /url\(/.test(av.style.backgroundImage || ''));
   if (av) av.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
   await sleep(300);
+  // dueño 08-12: tocar la foto abre el menú del grupo; «Ver foto» la abre en grande
+  r.menu_con_ver_foto = !!win.document.querySelector('#nexo-group-menu .gm-photo') && opened.length === 0;
+  const vf = win.document.querySelector('#nexo-group-menu .gm-photo');
+  if (vf) vf.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+  await sleep(300);
   r.abre_foto = opened.length === 1 && opened[0].src === PH && opened[0].kind === 'image';
   r.sin_guardar = !!(opened[0] && opened[0].noSave);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.fila_grupo && r.con_foto && r.abre_foto && r.sin_guardar && !r.errores.length;
+  const ok = r.fila_grupo && r.con_foto && r.menu_con_ver_foto && r.abre_foto && r.sin_guardar && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GRUPOFOTO ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

@@ -78,8 +78,9 @@ const MIN = 60000;
     const a2 = R.FX_A2_PERFILES[A2];
     r.U1_argon2id = !!(kw && kj && kw.length === 32 && Buffer.from(kw).equals(Buffer.from(kj)) && !Buffer.from(kw).equals(Buffer.from(kOtro)) && a2.m >= 65536);
   } else r.U1_argon2id = false;
-  const kp = await R.fxPinKey('482916', salt, 600000);
-  r.U2_pbkdf2_igual = !!kp && Buffer.from(kp).equals(nodeCrypto.pbkdf2Sync(Buffer.from('NEXO-FENIX-PIN|v1|482916'), Buffer.from(salt, 'hex'), 600000, 32, 'sha256'));
+  // 3247 (decisión D): el PIN de PBKDF2 ya solo vale pasando por el guardián (OPRF); sin él, null
+  const kp = await R.fxPinKey('482916', salt, 600000, { oprf: true });
+  r.U2_pbkdf2_igual = (await R.fxPinKey('482916', salt, 600000)) === null && !!kp && Buffer.from(kp).equals(nodeCrypto.pbkdf2Sync(Buffer.from('NEXO-FENIX-PIN|v1|482916'), Buffer.from(salt, 'hex'), 600000, 32, 'sha256'));
   r.U3_pin_8 = R.fxPinOk('12345678') && R.fxPinOk('123456789012') && !R.fxPinOk('1234567') && !R.fxPinOk('123456') && !R.fxPinOk('1234567890123');
   r.U4_esperas = typeof R.fxPinEspera === 'function' && [1, 2, 3, 4].map((n) => R.fxPinEspera(n) / MIN).join() === '15,30,60,120' && R.fxPinEspera(0) === 0 &&
     R.fxPinFalta({ n: 1, until: 1000 + 15 * MIN, seen: 1000 }, 500) === 15 * MIN && R.fxPinFalta({ n: 1, until: 1000, seen: 0 }, 2000) === 0;
@@ -167,26 +168,13 @@ const MIN = 60000;
   const last = () => ev[ev.length - 1] || {};
   const lock = () => json(nat.N, 'nexo_fenix_pinlock.json') || {};
   const unlock = () => { if (fxN()._pl) { fxN()._pl.until = Date.now() - 1000; fxN()._pl.seen = 0; } };
+  // 3247 (decisión D): la copia de antes (PIN de 6 cifras con PBKDF2, guardián con la app de antes) ya NO se abre sin el guardián
+  // (OPRF), ni con el PIN bueno; la migración la rehace sola cuando el dueño está con su guardián (F3)
   await startN(true);
   r.F2_pide_pin = last().state === 'need_pin';
-  await fxN().recoveryPin('135791');
-  const e1 = last();
-  r.F2_malo_espera_15 = e1.state === 'pin_bad' && Math.abs((e1.until || 0) - Date.now() - 15 * MIN) < MIN && lock().n === 1;
-  let t0 = Date.now();
-  const okDurante = await fxN().recoveryPin('135790');
-  r.F2_durante_la_espera_no_prueba = okDurante === false && last().state === 'pin_locked' && gotK === null && Date.now() - t0 < 80;
-  // reiniciar N: la espera sigue
-  N.win.close(); nat.N.destroyActivity(); await sleep(800); nat.N.load(); N = await boot('N', nat.N); ev.length = 0; listen();
-  await startN(true);
   await fxN().recoveryPin('135790');
-  r.F2_espera_sobrevive_reinicio = last().state === 'pin_locked' && gotK === null;
-  unlock();
-  await fxN().recoveryPin('135792');
-  r.F2_segundo_malo_30 = last().state === 'pin_bad' && Math.abs((last().until || 0) - Date.now() - 30 * MIN) < MIN && lock().n === 2;
-  unlock();
-  await fxN().recoveryPin('135790');
-  r.F2_migracion_abre = gotK === (fxA().state || {}).k && !!gotK;
-  r.F2_contador_a_cero = lock().n === 0;
+  let t0;
+  r.F2_pin_viejo_no_abre = last().state === 'pin_bad' && gotK === null;
 
   // ---------- F3: PIN nuevo de 8 cifras → Argon2id ----------
   const epA1 = (fxA().state || {}).ep, kA1 = (fxA().state || {}).k;
@@ -197,6 +185,27 @@ const MIN = 60000;
   r.F3_argon2id = pzA.kdf === 'argon2id' && pzA.i === A2 && pzA.v === 2 && !('pin' in pzA);
   r.F3_reparto_s = await waitFor(() => { const x = recB(); return !!(x && x.ep > epA1 && x.pz && x.pz.i === A2 && x.pz.kdf === 'argon2id' && fxA().state.k !== kA1); }, 90000);
   r.F3_wasm = !logs.some((l) => /Argon2id sin WebAssembly/.test(l));
+
+  // ---------- F2b: esperas por PIN equivocado (con el PIN nuevo de 8 cifras), en el teléfono nuevo N ----------
+  await startN(true);
+  await fxN().recoveryPin('13579135');
+  const e1 = last();
+  r.F2_malo_espera_15 = e1.state === 'pin_bad' && Math.abs((e1.until || 0) - Date.now() - 15 * MIN) < MIN && lock().n === 1;
+  t0 = Date.now();
+  const okDurante = await fxN().recoveryPin('24681357');
+  r.F2_durante_la_espera_no_prueba = okDurante === false && last().state === 'pin_locked' && gotK === null && Date.now() - t0 < 80;
+  // reiniciar N: la espera sigue
+  N.win.close(); nat.N.destroyActivity(); await sleep(800); nat.N.load(); N = await boot('N', nat.N); ev.length = 0; listen();
+  await startN(true);
+  await fxN().recoveryPin('24681357');
+  r.F2_espera_sobrevive_reinicio = last().state === 'pin_locked' && gotK === null;
+  unlock();
+  await fxN().recoveryPin('13579246');
+  r.F2_segundo_malo_30 = last().state === 'pin_bad' && Math.abs((last().until || 0) - Date.now() - 30 * MIN) < MIN && lock().n === 2;
+  unlock();
+  await fxN().recoveryPin('24681357');
+  r.F2_pin_bueno_abre = gotK === (fxA().state || {}).k && !!gotK;
+  r.F2_contador_a_cero = lock().n === 0;
 
   // ---------- F4: guardián con la app de antes (solo s e i) ----------
   await startN(true);

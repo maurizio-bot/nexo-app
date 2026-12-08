@@ -33,7 +33,8 @@ const logs = [];
   // GF(2^8) con 0x11b (el mismo de shard_crypto.js)
   const mul = (a, b) => { let p = 0; for (let i = 0; i < 8; i++) { if (b & 1) p ^= a; const hi = a & 0x80; a = (a << 1) & 0xff; if (hi) a ^= 0x1b; b >>= 1; } return p; };
   const T = 3, N = 5, o = 'nxdueno001', EP = 7;
-  const K = crypto.randomBytes(32), coef = [K, crypto.randomBytes(32), crypto.randomBytes(32)];
+  // 3247 (decisión D): sin la parte en persona (K_bt) ya no se abre: la llave es lo interpolado ⊕ K_bt, y K_bt llega con un trozo dado en persona
+  const S = crypto.randomBytes(32), KBT = crypto.randomBytes(32), K = Buffer.from(S.map((x, i) => x ^ KBT[i])), coef = [S, crypto.randomBytes(32), crypto.randomBytes(32)];
   const share = (x) => { const out = Buffer.alloc(32); for (let b = 0; b < 32; b++) { let acc = 0, xp = 1; for (let j = 0; j < T; j++) { acc ^= mul(coef[j][b], xp); xp = mul(xp, x); } out[b] = acc; } return out.toString('hex'); };
   const acc = { nexoId: o, n: N, t: T, contacts: [], nodes: {}, identity: '{}' };
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', K, iv);
@@ -43,7 +44,7 @@ const logs = [];
   let restored = [];
   fx._restore = async (a, k, shares, ep) => { restored.push({ a, k: Buffer.from(k).toString('hex'), shares, ep }); };
   fx.recovery = { rid: 'r1', pieces: {}, asked: {}, done: false, timer: null };
-  const piece = (idx, bad) => ({ o, idx, share: bad ? crypto.randomBytes(32).toString('hex') : share(idx), blob, ep: EP, n: N, t: T });
+  const piece = (idx, bad) => ({ o, idx, share: bad ? crypto.randomBytes(32).toString('hex') : share(idx), blob, ep: EP, n: N, t: T, ...(idx === 2 ? { kb: KBT.toString('hex') } : {}) });
   await fx._onRecoveryPiece(piece(1, true), 'nxguard001');
   await fx._onRecoveryPiece(piece(2), 'nxguard002');
   await fx._onRecoveryPiece(piece(3), 'nxguard003');
