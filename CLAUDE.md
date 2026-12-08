@@ -47,7 +47,7 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 ## Diagnósticos
 - Solo los de la última build. Se investiga solo lo que es problema de la app o un ajuste del teléfono que la app debe explicar; lo
   demás se apunta en silencio. Cada uno se apunta en `nexo-private/diagnosticos/diagnosticos.json` y pasa por
-  `node tools/tiempos_conexion.cjs` (ESTANDAR §7).
+  `node tools/tiempos_conexion.cjs`; luego `python3 diagnosticos/estadistica/generar.py` en el privado (gráficas y porcentajes al día: `ESTADISTICA.md`, `estadistica.html`; datos privados, no publicar) (ESTANDAR §7).
 
 ## Repositorio privado
 Plan maestro, negocio, auditorías y diagnósticos van en el PRIVADO `maurizio-bot/nexo-private` y NO deben volver al público: conectarlo
