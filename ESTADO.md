@@ -38,7 +38,9 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   SIN id de un no-contacto lo agregaba como contacto SIN clave (`ble_receive.js`: el descarte exigía id; se saltaba la bandeja 7A) y
   `_onNearReq` ya no le ponía la clave («ya es contacto»). Prueba `kxcortado.js` K1–K4 (roja antes: nativo viejo K1/K2, app vieja
   K3/K4); Kotlin `SafeJsonTest`/`BinFrameTest`/`SinAppCoreTest`; `ridsecreto` 4/4 con carga; `trozocortado` verde.
-  **SIGUIENTE:** CI de esta subida; si verde, avisar al dueño (APK para su prueba de seguridad con otra IA); si rojo, reproducir.
+  **CI APK 3247 (e1a647a) VERDE 07-12 21:35 México**, dueño avisado. Fénix Entorno fase 2 puntos 1–4 en NEXOCHAT (0e78151 [skip ci],
+  462 verdes; entra en la PRÓXIMA APK); sesión «Fenix project completion» archivada. Falta de Fénix: (5) retrato/firma vivos (pantallas
+  al dueño antes), fotos/archivos en el respaldo, (6) encenderlo (4 textos al dueño) y medir en teléfonos reales.
   **Apuntado para la auditoría por zonas (idea del dueño 07-12: Fable, tras esta APK y Fénix; él da la orden):** (i) en
   `ble_receive.js` un mensaje CIFRADO sin id de un no-contacto aún lo agrega sin pasar por Solicitudes (¿cerrarlo?: decisión del dueño);
   (ii) al agregarse sale un instante «Enlace … no probó ser de ese contacto» (INVALIDO por identidad, se recupera en ~1 s; ya pasaba).
