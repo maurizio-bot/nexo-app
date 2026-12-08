@@ -51,9 +51,14 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   `NO_CRYPTO` → pendiente); `rndId`; D (desde 08-12 PIN corto/PBKDF2 solo vía OPRF; sin regla v1; sin K_bt no abre); E (sin PIN ni
   guardianes nada va a Google y se borra la copia abierta); nativo: `RxScan` incremental + candado por MAC, `WifiShared` (un WifiLock
   con dueños), `addKeys.clear()`; voiceRate. Pruebas: chatilegible C7–C9, chatpinta C2–C3, fallidoenviado, identidad3247,
-  sincifrar, buscarcontactos S, Kotlin RxScanTest/WifiOwnersTest. **Falta para la APK:** textos nuevos APROBADOS por el dueño
-  (E en Ajustes → Copia sin protección; D aviso de PIN viejo; banner de clave sin verificar) → ponerlos, NOVEDADES, prepush completo,
-  juntar en NEXOCHAT y `subir.js`. Quedan fuera (dicho al dueño): F (veto 7 días, con el paso 6 de Fénix), salto a mensaje viejo en
+  sincifrar, buscarcontactos S, Kotlin RxScanTest/WifiOwnersTest. **Falta para la APK (siguiente sesión, seguir aquí):** poner
+  los 3 textos APROBADOS por el dueño 08-12 (5 idiomas, sin voseo) → NOVEDADES → prepush completo → juntar la rama en NEXOCHAT →
+  `subir.js` → aviso programado para el CI. (1) Ajustes → Copia, solo sin PIN ni guardianes (sustituye a `ci_aj_google_abierta`,
+  que ya no sale): «Para guardar tu cuenta en Google, primero protégela: pon un PIN de Fénix o elige contactos que la cuiden. Así
+  nadie más puede abrirla.» (2) D, PIN de Fénix de antes del corte (PBKDF2 o < 8 cifras): «Tu PIN de Fénix es de la versión
+  anterior y ya no basta por sí solo: cámbialo por uno de 8 cifras o más.» (3) Banner en el chat si la clave del contacto llegó sin
+  firma (pkNoSig): «⚠️ No se pudo comprobar la llave de este contacto. Verifícala en persona (Info → Verificar) antes de contarle
+  algo delicado.» Quedan fuera (dicho al dueño): F (veto 7 días, con el paso 6 de Fénix), salto a mensaje viejo en
   tandas (probado: rompía la búsqueda de chat2000ui; se dejó como estaba), scroll de Contactos (no se reproduce: prueba S verde antes y
   después), respaldo de la DEK de `AtRestKey` (sin revisar). Después: frente 2 (BLE/malla/relés/grupos) en revisión estática nuestra.
   Sigue en la cola tras esto: (a0) de abajo, Fénix (5) retrato/firma vivos y (6) encenderlo (4 textos ya aprobados).
