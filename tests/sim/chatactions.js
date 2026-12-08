@@ -82,6 +82,8 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   await openChatWith(A, 'B'); await sleep(800);
   // 1) Dueño 28-11: mantener presionado = el mensaje queda seleccionado con la barra de opciones abajo (#nexo-msg-menu dentro de
   //    #nexo-select-bar), con «Responder» y «Copiar» (antes salieron del menú: 23-11 y 24-11); también se responde deslizando
+  // 08-12: se espera a que llegue (con la máquina cargada, 3,3 s fijos a veces no bastaban: el menú salía vacío sin burbuja que tocar)
+  { const t0 = Date.now(); while (!bubbleWith(A, 'pregunta de B') && Date.now() - t0 < 20000) await sleep(200); }
   ctx(A, bubbleWith(A, 'pregunta de B'));
   await menuItem(A, 'mm-forward');
   r.menu_opciones = Array.from(A.win.document.querySelectorAll('#nexo-msg-menu .mm-item')).map((b) => (b.className.split(/\s+/).find((c) => /^mm-/.test(c) && c !== 'mm-item') || ''));
