@@ -164,7 +164,7 @@ const msgNotifs = (n, chat, n0) => n.notifLog.slice(n0).filter((x) => x.chatId =
   // ---------- S5: «Activar sonido» desde el ⋮ de la lista; un GRUPO silenciado («Siempre») desde su ⋮ ----------
   await closeChat(B); B.win.bleInterface.renderContactsList(); await sleep(300);
   const rowA5 = Array.from(B.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((x) => (x.querySelector('.ble-contact-name') || {}).textContent === nameOfA);
-  click(B.win, rowA5 && rowA5.querySelector('.ble-btn-menu')); await sleep(300);
+  click(B.win, rowA5 && rowA5.querySelector('.ble-contact-avatar')); await sleep(300);
   const mi = $(B, '.ble-contact-menu [data-action="mute"]');
   r.S5_menu_lista = mi ? mi.textContent.trim() : null;
   click(B.win, mi); await sleep(400);

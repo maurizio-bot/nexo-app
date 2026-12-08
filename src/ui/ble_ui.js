@@ -722,7 +722,7 @@ export const BLE_UI_METHODS = {
       var row = document.createElement('div');
       row.className = 'ble-contact-row' + ((contact.isNewShared && !contact.lastMessageAt) ? ' ble-contact-new' : '');
       row.addEventListener('click', function(e) {
-        if (e.target.closest('.ble-contact-menu') || e.target.closest('.ble-btn-menu')) return;
+        if (e.target.closest('.ble-contact-menu') || e.target.closest('.ble-contact-avatar')) return;
         self.openChat(uuid);
       });
       var avatar = document.createElement('div');
@@ -730,17 +730,13 @@ export const BLE_UI_METHODS = {
       avatar.textContent = initials;
       if (!contact.isGroup) paintAvatar(avatar, uuid); // ronda 2765: foto de perfil
       else { var gph = window.NEXO_groupPhoto && window.NEXO_groupPhoto(uuid); if (gph) { avatar.style.backgroundImage = 'url("' + gph + '")'; avatar.style.backgroundSize = 'cover'; avatar.classList.add('nx-has-photo'); avatar.textContent = ''; } } // 22-11 (COLA 4b, G6): foto del grupo
-      // Ronda 2797 (pedido del dueño): tocar la FOTO del contacto la abre a tamaño grande (solo si tiene foto);
-      // tocar el resto de la fila (nombre) entra al chat. Sin foto, el toque en el círculo cae a la fila (abre el chat).
+      // Dueño 08-12: tocar la FOTO abre las opciones del chat (lo que antes hacía el botón ⋮, que ya no está); tocar el resto de la
+      // fila entra al chat. Ver la foto en grande (ronda 2797) pasa a ser la primera opción del menú («Ver foto»), si tiene foto.
+      avatar.setAttribute('role', 'button'); avatar.setAttribute('aria-label', t('chat_opts', 'Opciones del chat'));
       avatar.addEventListener('click', function(e) {
-        // dueño 25-11: la foto de un GRUPO también se abre en grande al tocarla, como la de un contacto
-        var ph = contact.isGroup ? (window.NEXO_groupPhoto && window.NEXO_groupPhoto(uuid)) : avatarOf(uuid);
-        // 3028 (dueño 12-11): sin «Guardar en galería» (así se copió la foto de un contacto como propia)
-        if (ph && typeof window.__nexoOpenMedia === 'function') {
-          e.stopPropagation(); window.__nexoOpenMedia(ph, 'image', true);
-          // 29-11 (dueño: «al pulsarla verla a pantalla completa… de buena calidad»): se ve la chica al momento y se cambia por la grande al llegar
-          if (!contact.isGroup) avatarBig(uuid).then(function(d) { var ov = document.getElementById('fullscreen-media-overlay'), im = ov && ov.querySelector('img'); if (d && im && im.getAttribute('src') === ph) { im.src = d; im.classList.add('nx-photo-hd'); } }).catch(function() {});
-        }
+        e.stopPropagation();
+        if (contact.isGroup && typeof window.NEXO_openGroupMenu === 'function') { window.NEXO_openGroupMenu(uuid); return; }
+        self._toggleContactMenu(uuid, avatar);
       });
       row.appendChild(avatar);
       var info = document.createElement('div');
@@ -759,16 +755,6 @@ export const BLE_UI_METHODS = {
       attachRowSwipe(row, uuid); // dueño 01-12: de izquierda a derecha = quitar de la lista hasta el próximo mensaje
       if (contact.isGroup && typeof window.__nexoMarkCcRow === 'function') { try { window.__nexoMarkCcRow(row, uuid); } catch (e) {} } // 03-12 (dueño): el grupo en modo concierto, en ámbar
       markMutedRow(row, uuid); // 3219: altavoz tachado junto al nombre y el número en gris si está silenciado
-      var menuBtn = document.createElement('button');
-      menuBtn.className = 'ble-btn-menu';
-      menuBtn.innerHTML = '&#x22EE;';
-      menuBtn.style.cssText = 'width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,0.1);color:#fff;border:none;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center;transition:all 0.2s;flex-shrink:0;margin-left:8px;';
-      menuBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
-        if (contact.isGroup && typeof window.NEXO_openGroupMenu === 'function') { window.NEXO_openGroupMenu(uuid); return; }
-        self._toggleContactMenu(uuid, menuBtn);
-      });
-      row.appendChild(menuBtn);
       list.appendChild(row);
       if (index < contacts.length - 1) {
         var divider = document.createElement('div');
@@ -794,13 +780,15 @@ export const BLE_UI_METHODS = {
       show: 'M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0', group: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 13.5a6.5 6.5 0 0 1 3.5 6.5',
       del: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3' };
     var hidden = isPreviewHidden(uuid), muted = isMuted(uuid);
-    menu.innerHTML = _mi('pin', _P.pin, isPinned ? 'Desfijar' : 'Fijar') + _mi('rename', _P.rename, 'Cambiar nombre') +
+    var foto = avatarOf(uuid); // dueño 08-12: la foto se toca para abrir este menú; verla en grande es su primera opción
+    menu.innerHTML = (foto ? _mi('photo', 'M4 7h3l2-3h6l2 3h3v13H4zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', t('photo_see', 'Ver foto')) : '') + _mi('pin', _P.pin, isPinned ? 'Desfijar' : 'Fijar') + _mi('rename', _P.rename, 'Cambiar nombre') +
       (typeof window.NEXO_newGroupWith === 'function' ? _mi('newgroup', _P.group, t('prof_group_create', 'Crear grupo')) : '') +
       _mi('hidetext', hidden ? _P.show : _P.hide, hidden ? t('chat_show_preview', 'Mostrar el texto en los avisos') : t('chat_hide_preview', 'Ocultar el texto en los avisos')) +
       _mi('mute', SHEET_ICONS[muted ? 'chat-unmute' : 'chat-mute'], muteMenuLabel(uuid)) + _mi('archive', SHEET_ICONS['nx-archive'], isArchived(uuid) ? t('lv_unarchive', 'Desarchivar') : t('lv_archive', 'Archivar')) + _mi('profile', _P.profile, 'Perfil') +
       _mi('block', SHEET_ICONS['chat-block'], blockMenuLabel(uuid)) + _mi('delete', _P.del, 'Eliminar', 'ble-menu-delete');
     var rect = btn.getBoundingClientRect();
-    menu.style.right = (window.innerWidth - rect.right) + 'px';
+    // dueño 08-12: se abre desde la foto (a la izquierda): el menú sale alineado a ella; desde la derecha, como antes
+    if (rect.left < (window.innerWidth || 360) / 2) menu.style.left = Math.max(4, rect.left) + 'px'; else menu.style.right = (window.innerWidth - rect.right) + 'px';
     // #dueño 05-11: el menú se abría SIEMPRE hacia abajo (top = rect.bottom), así que en los contactos del final de
     // la lista se salía por debajo de la pantalla y quedaba recortado (y el botón flotante estorbaba el ⋮). Ahora se
     // mide el alto real y, si no cabe abajo, se abre hacia ARRIBA del botón. Se mide con el menú invisible para que no
@@ -817,7 +805,10 @@ export const BLE_UI_METHODS = {
     menu.style.visibility = '';
     menu.addEventListener('click', function(e) {
       var it = e.target && e.target.closest ? e.target.closest('[data-action]') : null; var action = it ? it.dataset.action : e.target.dataset.action;
-      if (action === 'pin') { _togglePinnedContact(uuid); self.renderContactsList(); }
+      if (action === 'photo') { // 3028 (dueño 12-11): sin «Guardar en galería»; 29-11: la chica al momento y la grande al llegar
+        if (typeof window.__nexoOpenMedia === 'function') { window.__nexoOpenMedia(foto, 'image', true); avatarBig(uuid).then(function(d) { var ov = document.getElementById('fullscreen-media-overlay'), im = ov && ov.querySelector('img'); if (d && im && im.getAttribute('src') === foto) { im.src = d; im.classList.add('nx-photo-hd'); } }).catch(function() {}); }
+      }
+      else if (action === 'pin') { _togglePinnedContact(uuid); self.renderContactsList(); }
       else if (action === 'hidetext') { toggleHidePreview(uuid); }
       else if (action === 'newgroup') { window.NEXO_newGroupWith(uuid); }
       else if (action === 'mute') { openMuteSheet(uuid); } // 3219

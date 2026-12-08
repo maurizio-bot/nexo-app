@@ -148,7 +148,7 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 .ble-online-dot { display: none !important; }
 .ble-online-name { color: var(--nx-muted) !important; font-size: 11px !important; }
 #main-contacts-empty-msg, .ble-empty { color: var(--nx-muted) !important; }
-.ble-btn-menu { opacity: 0.6; }
+
 #ble-fab-btn { background: var(--nx-grad) !important; box-shadow: 0 10px 30px rgba(0, 200, 255, 0.35), 0 4px 12px rgba(168, 85, 247, 0.35) !important; border: none !important; }
 /* La barra de abajo (Chats · Gente · Mapa · Perfil) no cabía en la pantalla: Perfil y grupos están arriba */
 #ble-bottom-nav { display: none !important; }

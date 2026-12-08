@@ -140,7 +140,7 @@ const avFile = async (p, nx) => { try { const r0 = await p.win.Capacitor.Plugins
   r.C_rechazo_log = logs.some((l) => /\[C\].*Foto de Perfil rechazada/.test(l));
   // 4. visor de la foto de un contacto sin «Guardar en galería»
   { const row = Array.from(B.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((x) => (x.querySelector('.ble-contact-name') || {}).textContent === 'A');
-    click(B.win, row && row.querySelector('.ble-contact-avatar')); await sleep(400);
+    click(B.win, row && row.querySelector('.ble-contact-avatar')); await sleep(200); click(B.win, B.win.document.querySelector('.ble-contact-menu [data-action="photo"]')); await sleep(400); // dueño 08-12: la foto abre el menú → «Ver foto»
     const ov = B.win.document.getElementById('fullscreen-media-overlay');
     r.visor_abre = !!ov; r.visor_sin_guardar = !!ov && !ov.querySelector('.fs-save-btn'); }
   // 5. (3060, dueño 13-11: ese día cambió su foto y Roberto seguía con la de antes) A cambia su foto por otra (R_A): la copia de C

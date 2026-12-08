@@ -88,7 +88,7 @@ async function setPhoto(A, n) {
   r.G1 = r.B_ve_la_chica && mandadas() === 0 && grandeEnB() === 0;
 
   // G2
-  click(B.win, rowOf(B, 'A').querySelector('.ble-contact-avatar')); await sleep(300);
+  click(B.win, rowOf(B, 'A').querySelector('.ble-contact-avatar')); await sleep(200); click(B.win, B.win.document.querySelector('.ble-contact-menu [data-action="photo"]')); await sleep(300); // dueño 08-12: la foto abre el menú → «Ver foto»
   r.visor_abre_con_chica = !!fsImg(B) && fsImg(B).getAttribute('src') === SMALL(7);
   r.visor_cambia_a_grande = await wait(() => !!fsImg(B) && fsImg(B).getAttribute('src') === BIG(7), 60);
   r.G2 = r.visor_abre_con_chica && r.visor_cambia_a_grande && mandadas() === 1;
@@ -103,7 +103,7 @@ async function setPhoto(A, n) {
   r.G3 = r.sin_mensaje[0] === 0 && unread(B) === u0 && unread(A) === ua0 && r.burbujas_B === 1 && !nB.notifLog.some((n) => /data:image|nexo_act|av:/.test(n.text || ''));
 
   // G4
-  click(B.win, rowOf(B, 'A').querySelector('.ble-contact-avatar')); await sleep(600);
+  click(B.win, rowOf(B, 'A').querySelector('.ble-contact-avatar')); await sleep(200); click(B.win, B.win.document.querySelector('.ble-contact-menu [data-action="photo"]')); await sleep(600); // dueño 08-12: la foto abre el menú → «Ver foto»
   r.G4 = !!fsImg(B) && fsImg(B).getAttribute('src') === BIG(7) && mandadas() === 1;
   closeFs(B);
 
@@ -119,7 +119,7 @@ async function setPhoto(A, n) {
   await setPhoto(A, 9);
   r.B_ve_la_nueva = await wait(() => (B.win.NEXO_avatarOf(idA) || '') === SMALL(9), 60);
   await sleep(21000); // el freno de A entre dos envíos de la grande al mismo contacto (20 s)
-  click(B.win, rowOf(B, 'A').querySelector('.ble-contact-avatar')); await sleep(300);
+  click(B.win, rowOf(B, 'A').querySelector('.ble-contact-avatar')); await sleep(200); click(B.win, B.win.document.querySelector('.ble-contact-menu [data-action="photo"]')); await sleep(300); // dueño 08-12: la foto abre el menú → «Ver foto»
   r.abre_con_la_nueva_chica = !!fsImg(B) && fsImg(B).getAttribute('src') === SMALL(9);
   r.llega_la_nueva_grande = await wait(() => !!fsImg(B) && fsImg(B).getAttribute('src') === BIG(9), 60);
   r.G6 = r.B_ve_la_nueva && r.abre_con_la_nueva_chica && r.llega_la_nueva_grande && mandadas() === 2;

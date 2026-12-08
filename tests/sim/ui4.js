@@ -83,7 +83,7 @@ async function scanUntil(p, cond, s) { for (let i = 0; i < s * 10; i++) { await 
   // Cambiar el nombre de un contacto desde su menú ⋮
   if ($(A, '#ble-panel').classList.contains('active')) A.win.bleInterface.togglePanel();
   await sleep(500);
-  click(A.win, $(A, '#main-contacts-list .ble-contact-row .ble-btn-menu'));
+  click(A.win, $(A, '#main-contacts-list .ble-contact-row .ble-contact-avatar'));
   await sleep(300);
   const item = Array.from(A.win.document.querySelectorAll('.ble-contact-menu .ble-menu-item')).find((e) => /Cambiar nombre/.test(e.textContent));
   r.menu_cambiar_nombre = !!item;

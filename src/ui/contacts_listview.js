@@ -151,7 +151,7 @@ export function attachRowSwipe(row, id) {
     var p = e.touches && e.touches[0];
     g = null;
     if (!p || e.touches.length !== 1 || p.clientX < SWIPE_EDGE) return; // el borde izquierdo es el «atrás» de Android
-    if (e.target.closest && e.target.closest('.ble-btn-menu')) return;
+    if (e.target.closest && e.target.closest('.ble-contact-avatar')) return; // dueño 08-12: la foto abre las opciones
     g = { x0: p.clientX, y0: p.clientY, dx: 0, on: false, W: row.offsetWidth || window.innerWidth || 360 };
   }, { passive: true });
   row.addEventListener('touchmove', function(e) {

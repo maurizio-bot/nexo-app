@@ -86,7 +86,7 @@ const vaultHas = async (p, cid, re) => (await p.win.vaultLoadMessages(cid)).some
   click(A.win, A.win.document.getElementById('ble-fab-btn')); await sleep(400);
   r.fab_sin_menu_de_grupo = !A.win.document.getElementById('nexo-fab-menu') && !A.win.document.getElementById('nexo-fab-group') && A.win.document.getElementById('ble-panel').classList.contains('active');
   A.win.bleInterface.togglePanel(); await sleep(300);
-  click(A.win, A.win.document.querySelector('#main-contacts-list .ble-btn-menu')); await sleep(300);
+  click(A.win, A.win.document.querySelector('#main-contacts-list .ble-contact-avatar')); await sleep(300);
   click(A.win, A.win.document.querySelector('.ble-menu-item[data-action="newgroup"]')); await sleep(400);
   { const sh = A.win.document.getElementById('nexo-group-sheet');
     r.menu_crear_grupo = !!sh && sh.querySelectorAll('input[type=checkbox]:checked').length === 1 && !sh.querySelector('#nexo-group-create').disabled;

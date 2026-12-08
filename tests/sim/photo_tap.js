@@ -1,5 +1,5 @@
-// Ronda 2797 (pedido del dueño): en la lista de contactos, tocar la FOTO del contacto la abre a tamaño grande (visor);
-// tocar el NOMBRE entra al chat. Sin foto, tocar el círculo cae a la fila y abre el chat.
+// Ronda 2797 → dueño 08-12: en la lista de chats ya no está el botón ⋮: tocar la FOTO abre las opciones del chat (con «Ver foto»
+// primero si tiene foto, que la abre en grande); tocar el NOMBRE (el resto de la fila) entra al chat.
 // A y B por Bluetooth; en B comprobamos los toques sobre la fila de A. A elige foto (como avatar.js: NEXO_makeAvatar).
 // Uso: node photo_tap.js <dir_build>
 'use strict';
@@ -43,6 +43,8 @@ const rowOf = (p, name) => Array.from(p.win.document.querySelectorAll('#main-con
 const rowPhoto = (p, name) => { const row = rowOf(p, name); const av = row && row.querySelector('.ble-contact-avatar'); return !!(av && /url\(["']?data:image\/jpeg/.test(av.getAttribute('style') || '')); };
 const inChat = (p) => p.win.document.body.classList.contains('chat-view-active');
 const fsOpen = (p) => !!p.win.document.querySelector('#fullscreen-media-overlay img');
+const menu = (p) => p.win.document.querySelector('.ble-contact-menu');
+const closeMenu = (p) => { const m = menu(p); if (m) m.remove(); };
 const closeFs = (p) => { const ov = p.win.document.getElementById('fullscreen-media-overlay'); if (ov) ov.remove(); };
 
 (async () => {
@@ -57,11 +59,12 @@ const closeFs = (p) => { const ov = p.win.document.getElementById('fullscreen-me
   await openChatWith(A, 'B'); sendText(A, 'hola'); await sleep(2500); await closeChat(A);
   r.B_tiene_a_A = await wait(() => !!rowOf(B, 'A'), 30);
 
-  // 1. SIN foto todavía: tocar el avatar de A en B abre el CHAT (cae a la fila)
+  // 1. (dueño 08-12) SIN foto: tocar el avatar de A en B abre las OPCIONES (no el chat), sin «Ver foto»; ya no hay botón ⋮
   closeFs(B); await closeChat(B);
   click(B.win, rowOf(B, 'A').querySelector('.ble-contact-avatar')); await sleep(500);
-  r.sin_foto_avatar_abre_chat = inChat(B) && !fsOpen(B);
-  await closeChat(B);
+  r.sin_foto_avatar_abre_menu = !!menu(B) && !menu(B).querySelector('[data-action="photo"]') && !inChat(B) && !fsOpen(B);
+  r.sin_boton_menu = !rowOf(B, 'A').querySelector('.ble-btn-menu') && rowOf(B, 'A').querySelectorAll('button').length === 0;
+  closeMenu(B); await closeChat(B);
 
   // A elige su foto → B la recibe
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:ui:profile')); await sleep(400);
@@ -72,10 +75,13 @@ const closeFs = (p) => { const ov = p.win.document.getElementById('fullscreen-me
   { const c = A.win.document.getElementById('nexo-profile-close'); if (c) click(A.win, c); }
   r.B_ve_la_foto = await wait(() => rowPhoto(B, 'A'), 60);
 
-  // 2. CON foto: tocar el avatar de A en B abre el VISOR grande (no el chat)
+  // 2. CON foto: tocar el avatar abre las opciones con «Ver foto» primero, que abre el VISOR grande (no el chat)
   await closeChat(B); closeFs(B);
   click(B.win, rowOf(B, 'A').querySelector('.ble-contact-avatar')); await sleep(500);
-  r.con_foto_avatar_abre_visor = fsOpen(B) && !inChat(B);
+  const vf = menu(B) && menu(B).querySelector('.ble-menu-item');
+  r.con_foto_ver_foto_primero = !!vf && vf.dataset.action === 'photo';
+  click(B.win, vf); await sleep(500);
+  r.con_foto_avatar_abre_visor = fsOpen(B) && !inChat(B) && !menu(B);
   closeFs(B);
 
   // 3. Tocar el NOMBRE abre el chat
@@ -85,7 +91,7 @@ const closeFs = (p) => { const ov = p.win.document.getElementById('fullscreen-me
   await closeChat(B);
 
   r.errores = logs.filter((l) => /TypeError|undefined is not|No se pudo descifrar/.test(l)).slice(0, 4);
-  const ok = r.B_tiene_a_A && r.sin_foto_avatar_abre_chat && r.B_ve_la_foto && r.con_foto_avatar_abre_visor && r.nombre_abre_chat && r.errores.length === 0;
+  const ok = r.B_tiene_a_A && r.sin_foto_avatar_abre_menu && r.sin_boton_menu && r.B_ve_la_foto && r.con_foto_ver_foto_primero && r.con_foto_avatar_abre_visor && r.nombre_abre_chat && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FAIL';
   console.log('PHOTOTAP ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_phototap.txt'), logs.join('\n'));

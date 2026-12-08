@@ -95,7 +95,7 @@ const out = (r, code) => { console.log('BLOQUEO ' + JSON.stringify(r)); fs.write
   r.K1_barra_se_quita_al_cerrar = !$(B, '#nx-blocked-bar');
   B.win.bleInterface.renderContactsList(); await sleep(200);
   const rowA = Array.from(B.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((x) => (x.querySelector('.ble-contact-name') || {}).textContent === nameOfA);
-  click(B.win, rowA && rowA.querySelector('.ble-btn-menu')); await sleep(300);
+  click(B.win, rowA && rowA.querySelector('.ble-contact-avatar')); await sleep(300);
   r.K1_menu_lista = (($(B, '.ble-contact-menu [data-action="block"]') || {}).textContent || '').trim();
   { const m = $(B, '.ble-contact-menu'); if (m) m.remove(); }
   B.win.dispatchEvent(new B.win.CustomEvent('nexo:ble:goToProfile', { detail: { deviceUUID: idA } })); await sleep(300);

@@ -446,7 +446,7 @@ function pageHelpers(SEL) {
   await ev(() => window.dispatchEvent(new CustomEvent('nexo:ble:closeChat', { detail: {} }))); await sleep(600);
 
   // ---------- menú de un contacto (⋮), Perfil y Ajustes ----------
-  await ev(() => { const b = document.querySelector('#main-contacts-list .ble-btn-menu'); if (b) b.click(); }); await sleep(500);
+  await ev(() => { const b = document.querySelector('#main-contacts-list .ble-contact-avatar'); if (b) b.click(); }); await sleep(500);
   await scan('menu_contacto', await ev(() => { const s = document.querySelector('.ble-menu-item'); let e = s; while (e && e.parentElement && e.parentElement !== document.body) e = e.parentElement; return e && e.id ? '#' + e.id : ''; }));
   await ev(() => document.body.click()); await sleep(400);
   // agregar contactos (botón redondo de abajo)
