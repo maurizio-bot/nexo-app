@@ -30,7 +30,6 @@
   .brand img { width: 38px; height: 38px; object-fit: contain; }
   nav a.l { color: var(--muted); text-decoration: none; font-size: 14px; margin-left: 16px; }
   .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding: 48px 0 56px; }
-  .kick { color: #ff6a4d !important; border-color: rgba(255,35,1,.45) !important; display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; margin-bottom: 18px; }
   h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1.02; letter-spacing: -1.5px; margin: 0 0 18px; }
   /* color liso, no degradado recortado: el modo oscuro forzado del navegador (Chrome, Samsung) oscurece los degradados y las palabras quedaban azul/morado oscuro */
   .g { color: #8ee6ff; }
@@ -65,7 +64,7 @@
   .checks li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
   footer { padding: 36px 0 48px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); margin-top: 24px; }
   footer a { color: #9fe9ff; }
-  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; padding-top: 24px; } .scene { height: 290px; order: -1; } nav a.l { display: none; } }
+  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; padding-top: 76px; } .scene { height: 290px; order: -1; } nav a.l { display: none; } }
   @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
 </style>
 </head>
@@ -80,7 +79,6 @@
 
   <header class="hero">
     <div>
-      <span class="kick">Todos para uno</span>
       <h1>Nunca te quedas <span class="g">sin camino.</span></h1>
       <p class="lead">Mensajes, fotos y llamadas aunque no haya señal. Nexbeat usa Bluetooth, Wi-Fi, Wi-Fi Direct o internet, y si un camino falla, busca otro. Sin número de teléfono y cifrado de extremo a extremo.</p>
       <div class="cta"><a class="btn" href="#caminos">Cómo funciona</a><span class="soon">Próximamente en Google Play</span></div>
@@ -93,7 +91,7 @@
     <p class="sec-lead">WhatsApp necesita internet. Nexbeat no se rinde: elige solo el mejor camino en cada momento, también en el metro, en un festival lleno o donde no hay cobertura.</p>
     <div class="routes">
       <div class="route"><div class="e">📶</div><b>Bluetooth</b><span>Con quien está cerca, sin internet ni datos.</span></div>
-      <div class="route"><div class="e">🛜</div><b>Wi-Fi y Wi-Fi Direct</b><span>Rápido en la misma red, y archivos grandes de teléfono a teléfono.</span></div>
+      <div class="route"><div class="e">🛜</div><b>Wi-Fi, Wi-Fi Direct y Wi-Fi Aware</b><span>Rápido en la misma red, y fotos y archivos de teléfono a teléfono aunque no haya red.</span></div>
       <div class="route"><div class="e">🌐</div><b>Internet</b><span>Para quien está lejos, aunque tenga la app cerrada.</span></div>
       <div class="route"><div class="e">🦘</div><b>Salto por otro Nexbeat</b><span>Tu mensaje puede pasar por otro Nexbeat cercano hasta llegar.</span></div>
       <div class="route"><div class="e">🤝</div><b>Internet prestado</b><span>Si tú no tienes señal, un Nexbeat cercano que sí tenga la comparte.</span></div>
