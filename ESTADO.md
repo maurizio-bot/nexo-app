@@ -43,6 +43,14 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   al dueño antes), fotos/archivos en el respaldo, (6) encenderlo (4 textos al dueño) y medir en teléfonos reales.
   **Dueño 08-12 ~23:00 México: «sí a todo»:** retrato vivo (cara + voz) Y firma viva, ambos (firma primero; pantallas al dueño
   antes de cada uno); los 4 textos `fe_claim_me`, `fe_yes_auth`, `fe_yes_nolock`, `fe_hold_send` APROBADOS tal cual.
+  **SIGUIENTE SESIÓN (08-12 ~23:15 México, sesión «Planes de negocio y calendario 2027» cerrada por límite):** (1) orden acordado:
+  el INFORME de la prueba destructiva va PRIMERO en cuanto el dueño lo pegue; mientras, el arreglo chico (a0, `net_link.js`, abajo).
+  Dueño: Opus alto basta. (2) **Pedido nuevo del dueño, ANTES de (1):** que cada revisión aplique la seguridad de la última (sello de
+  `prepush.js` + `subir.js`) pero FORZADA, que no dependa de que la sesión se acuerde: hoy nada impide `git push origin HEAD:NEXOCHAT`
+  saltándose `subir.js` (y así salen rojas en el CI). Propuesta: gancho PreToolUse en `.claude/settings.json` (skill update-config)
+  que bloquee todo push a NEXOCHAT que no sea `node tests/sim/subir.js` salvo commits SOLO de docs con [skip ci], y que bloquee
+  `npm run build:web` en el repo; comprobarlo con un push de prueba que debe salir negado. (3) Negocio: calendario 2027 verificado
+  apuntado en `nexo-private/negocio/PLAN_NEXBEAT.md` (EDC 19–21 feb, Vive Latino 13–14 mar, Pa'l Norte 26–28 mar; iPhone ~21 % MX).
   **EN CURSO (dueño 07-12 ~22:45): PRUEBA DESTRUCTIVA de seguridad con la APK 3247** (otra IA). Al llegar su informe: contrastarlo
   con el código, separar lo real de lo ya cerrado y arreglar por zonas (grave primero, prueba roja antes). Abierto que puede salir:
   etiquetas de GRUPO en NetBg sin repartir, «búferes por msgId», cifrado sin id de no-contacto sin pasar por Solicitudes (decisión del
