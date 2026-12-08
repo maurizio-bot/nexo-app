@@ -7,20 +7,24 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const G = require('./gancho_bash');
+const P = (c, r) => { const x = G.pushANexochat(c, r, '/x'); return x ? x.src : null; };
 let ok = 0;
 const t = (n, f) => { f(); ok++; console.log('✓ ' + n); };
 
 t('detecta pushes a NEXOCHAT', () => {
-  assert.strictEqual(G.pushANexochat('git push origin HEAD:NEXOCHAT', 'x'), 'HEAD');
-  assert.strictEqual(G.pushANexochat('cd /a && git push -q -u origin mi:NEXOCHAT', 'x'), 'mi');
-  assert.strictEqual(G.pushANexochat('git -C /a push origin +HEAD:refs/heads/NEXOCHAT', 'x'), 'HEAD');
-  assert.strictEqual(G.pushANexochat('git push', 'NEXOCHAT'), 'HEAD');
-  assert.strictEqual(G.pushANexochat('git push origin NEXOCHAT', 'x'), 'NEXOCHAT');
-  assert.strictEqual(G.pushANexochat('git push --all origin', 'x'), 'HEAD');
-  assert.strictEqual(G.pushANexochat('git push -u origin ccr-79da8006-mm5wq0', 'x'), null);
-  assert.strictEqual(G.pushANexochat('git push', 'otra'), null);
-  assert.strictEqual(G.pushANexochat('node tests/sim/subir.js', 'NEXOCHAT'), null);
-  assert.strictEqual(G.pushANexochat('echo "git push origin HEAD:NEXOCHAT"', 'x'), null);
+  assert.strictEqual(P('git push origin HEAD:NEXOCHAT', 'x'), 'HEAD');
+  assert.strictEqual(P('cd /a && git push -q -u origin mi:NEXOCHAT', 'x'), 'mi');
+  assert.strictEqual(P('git -C /a push origin +HEAD:refs/heads/NEXOCHAT', 'x'), 'HEAD');
+  assert.strictEqual(P('git push', 'NEXOCHAT'), 'HEAD');
+  assert.strictEqual(P('git push origin NEXOCHAT', 'x'), 'NEXOCHAT');
+  assert.strictEqual(P('git push --all origin', 'x'), 'HEAD');
+  assert.strictEqual(P('git push -u origin ccr-79da8006-mm5wq0', 'x'), null);
+  assert.strictEqual(P('git push', 'otra'), null);
+  assert.strictEqual(P('node tests/sim/subir.js', 'NEXOCHAT'), null);
+  assert.strictEqual(P('echo "git push origin HEAD:NEXOCHAT"', 'x'), null);
+  assert.strictEqual(G.pushANexochat('cd /a/b && git push origin HEAD:NEXOCHAT', 'x', '/x').dir, '/a/b');
+  assert.strictEqual(G.pushANexochat('git -C /q push origin HEAD:NEXOCHAT', 'x', '/x').dir, '/q');
+  assert.strictEqual(G.pushANexochat('git commit -qm a && git push origin HEAD:NEXOCHAT', 'x', '/x').antes, true);
 });
 
 t('build:web solo en una copia aparte', () => {
@@ -47,6 +51,12 @@ t('caso real en un clon temporal', () => {
   fs.writeFileSync(path.join(w, 'a.js'), '2'); sh('git commit -qam "codigo [skip ci]"', w);
   assert.ok(/Trae código: a\.js/.test(G.revisar('git push origin HEAD:NEXOCHAT', w) || ''), 'código debe negarse aunque diga [skip ci]');
   assert.strictEqual(G.revisar('git push -u origin trabajo', w), null, 'su propia rama pasa');
+  assert.ok(/mismo comando/.test(G.revisar('git commit -qm "x [skip ci]" && git push origin HEAD:NEXOCHAT', w) || ''), 'commit+push juntos se niega');
+  // la carpeta del `cd` manda: desde otra carpeta con código, un push hecho en una copia solo de docs pasa
+  sh('git worktree add -q ../solo-docs origin/NEXOCHAT', w);
+  const sd = path.join(d, 'solo-docs');
+  fs.writeFileSync(path.join(sd, 'LEEME.md'), 'x'); sh('git add . && git commit -qm "nota [skip ci]"', sd);
+  assert.strictEqual(G.revisar('cd ' + sd + ' && git push origin HEAD:NEXOCHAT', w), null, 'cd a la copia de docs pasa');
   fs.rmSync(d, { recursive: true, force: true });
 });
 
