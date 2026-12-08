@@ -19,14 +19,16 @@
 //      el interruptor sigue encendido. Si el archivo de la instalación anterior ya no se puede reescribir, se crea uno nuevo y se sigue.
 //  R4  tras recuperar, A2 y B siguen hablando cifrado (kx con «rs»: sesiones nuevas del protocolo 2) en los dos sentidos.
 //  T1  copia ALTERADA (un byte de la cuenta cifrada) con la contraseña buena: GCM la rechaza, «dañada», nada escrito.
-//  G1  G (con Google) agrega a B: Block Store guarda la llave y la cuenta (entradas ≤ 4 KB) sin preguntar nada.
-//  G2  G se reinstala → «Ya tengo cuenta» → vuelve con su cuenta SIN selector ni contraseña.
+//  G1  G (con Google) agrega a B: sin PIN de Fénix ni guardianes NADA va a Google (3247, decisión E); con su PIN, Block Store guarda
+//      la cuenta con candado (entradas ≤ 4 KB).
+//  G2  G se reinstala → «Ya tengo cuenta» → su PIN de Fénix → vuelve con su cuenta SIN selector.
 //  G3  (punto 6) G se reinstala otra vez y toca «Crear cuenta»: «Había una cuenta en este teléfono; ya no se podrá recuperar desde
 //      aquí. ¿Seguir?» (al frente); «Volver» no toca nada; «Seguir» borra los restos y crea una cuenta NUEVA.
 //  G4  teléfono sin restos: «Crear cuenta» no pregunta nada.
-//  H1  cuenta grande (300 contactos) con Google, con el interruptor encendido: no cabe en Block Store (16 × 4 KB) → allí solo la llave;
-//      el archivo la lleva (wl).
-//  H2  reinstalar → «Ya tengo cuenta» → selector → abre con la llave de Google, SIN contraseña, con los 300 contactos.
+//  H1  cuenta grande (300 contactos) con Google, con el interruptor encendido, sin PIN ni guardianes: NADA va a Google (3247, E);
+//      la copia del teléfono, sí.
+//  H2  reinstalar → «Ya tengo cuenta» → selector → su contraseña (3247, decisión E: sin PIN ni guardianes la llave ya no va a Google)
+//      → abre con los 300 contactos.
 // Uso: node copiacuenta.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -324,10 +326,14 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   if (process.env.SIN_VISIBLE !== '1') B.bi.setVisible(true);
   if (process.env.CARRERA === '1') { G.bi.foundDevices.clear(); G.bi.renderNewDeviceBar(); await sleep(300); } // contraprueba: la carrera del CI
   r.G1_agrega_B = await addFound(G, 'B'); await closeChat(G);
-  r.G1_bs_s = await waitFor(() => telG.blockStore.has('nexbeat_l') && telG.blockStore.has('nexbeat_c0'), 30000);
+  // 3247 (decisión E): sin PIN de Fénix ni guardianes nada va a Google; con el PIN, sí (con candado)
+  await sleep(8000);
+  r.G1_sin_pin_nada = !telG.blockStore.has('nexbeat_l');
+  r.G1_pin = (await G.bi.fenix.setPin('24681357')) === true;
+  r.G1_bs_s = await waitFor(() => telG.blockStore.has('nexbeat_l') && telG.blockStore.has('nexbeat_c0'), 60000);
   r.G1_entradas = telG.blockStore.size;
   r.G1_max_bytes = Math.max(...[...telG.blockStore.values()].map((v) => Buffer.from(v, 'base64').length));
-  r.G1_ok = !!(r.G1_agrega_B && r.G1_bs_s && r.G1_max_bytes <= 4096 && r.G1_entradas <= 16);
+  r.G1_ok = !!(r.G1_agrega_B && r.G1_sin_pin_nada && r.G1_pin && r.G1_bs_s && r.G1_max_bytes <= 4096 && r.G1_entradas <= 16);
   await sleep(4000);
 
   // G2: G se reinstala → «Ya tengo cuenta» → vuelve sin selector ni contraseña
@@ -336,12 +342,14 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   G = boot('G2', nG2);
   await waitFor(() => !!$(G, 'nx-portada-tengo'), 20000);
   click(G, $(G, 'nx-portada-tengo'));
+  r.G2_pide_pin_s = await waitFor(() => !!$(G, 'nx-cand-pin'), 15000); // 3247 (E): lo de Google va con candado: su PIN de Fénix
+  type(G, 'nx-cand-pin', '24681357'); click(G, $(G, 'nx-cand-abrir'));
   const rG = await reinicio(G, nG2, 'G2'); G = rG.p;
   r.G2_arranca_s = rG.ok && await ready(G);
   r.G2_mismo_id = nx(G) === idG;
   r.G2_sin_selector = nG2.copia.abiertas === 0 && !$(G, 'nx-tengo-pass');
   r.G2_contacto_B = contactos(G).includes(idB);
-  r.G2_ok = !!(r.G2_arranca_s && r.G2_mismo_id && r.G2_sin_selector && r.G2_contacto_B);
+  r.G2_ok = !!(r.G2_pide_pin_s !== null && r.G2_arranca_s && r.G2_mismo_id && r.G2_sin_selector && r.G2_contacto_B);
   await sleep(3000);
 
   // G3 (punto 6): otra reinstalación; «Crear cuenta» con restos pregunta antes
@@ -380,17 +388,20 @@ const ESCRITOS = ['nexo_advertising_id.json', 'nexo_e2e_identity.json', 'nexo_va
   muchos.forEach((c) => { c.deviceUUID = c.nexoId; });
   H.win.vaultSaveContacts(muchos); H.win.dispatchEvent(new H.win.CustomEvent('nexo:ble:contactAdded', { detail: { nexoId: muchos[0].nexoId } }));
   await sleep(3000); r.H1_encendida = await encender(H, PASS);
-  r.H1_solo_llave_s = await waitFor(() => telH.docs.size === 1 && telH.blockStore.has('nexbeat_l') && !telH.blockStore.has('nexbeat_c0') && /"wl"/.test([...telH.docs.values()][0]), 30000);
-  r.H1_ok = !!(r.H1_encendida && r.H1_solo_llave_s);
+  // 3247 (decisión E): sin PIN de Fénix ni guardianes, ni la llave va a Google: la copia del teléfono se abre con su contraseña
+  r.H1_solo_llave_s = await waitFor(() => telH.docs.size === 1 && logs.some((l) => /\[H\].*la cuenta no va a Google/.test(l)), 30000);
+  r.H1_nada_en_google = !telH.blockStore.has('nexbeat_l') && !telH.blockStore.has('nexbeat_c0');
+  r.H1_ok = !!(r.H1_encendida && r.H1_solo_llave_s && r.H1_nada_en_google);
   await sleep(1500);
   H.win.close(); desinstalar(radio, nH);
   const nH2 = new NativePhone('H2', '99:99:99:99:99:17', Object.assign({}, base, { telefono: telH, bleUngranted: true })); radio.add(nH2); nH2.load();
   H = boot('H2', nH2);
   await waitFor(() => !!$(H, 'nx-portada-tengo'), 20000); click(H, $(H, 'nx-portada-tengo'));
-  let pidioClave = false; const Hv = H; const vigila = setInterval(() => { try { if (Hv.win.document && Hv.win.document.getElementById('nx-tengo-pass')) pidioClave = true; } catch (e) {} }, 100);
-  const rH = await reinicio(H, nH2, 'H2'); clearInterval(vigila); H = rH.p;
+  r.H2_pide_clave_s = await waitFor(() => !!$(H, 'nx-tengo-pass'), 20000); await sleep(500); // 3247 (E): sin la llave en Google, su contraseña
+  type(H, 'nx-tengo-pass', PASS); click(H, $(H, 'nx-tengo-abrir'));
+  const rH = await reinicio(H, nH2, 'H2'); H = rH.p;
   r.H2_arranca_s = rH.ok && await ready(H);
-  r.H2_sin_clave = !pidioClave && nH2.copia.abiertas === 1;
+  r.H2_sin_clave = r.H2_pide_clave_s !== null && nH2.copia.abiertas === 1; // (nombre de antes: ahora «con su contraseña»)
   r.H2_mismo_id = nx(H) === idH;
   r.H2_contactos = contactos(H).length;
   r.H2_ok = !!(r.H2_arranca_s && r.H2_sin_clave && r.H2_mismo_id && r.H2_contactos === 300);

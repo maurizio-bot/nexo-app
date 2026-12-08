@@ -67,8 +67,20 @@ export async function copiaSync() {
     if (cd && !st.M) st.M = llaveNueva();
     var h = await _sha(JSON.stringify(acc)), hBS = await _sha(h + '|' + cdH);
     var fx = _bi.fenix, buscando = !!(fx && fx.recovery); // recuperando con Fénix: no pisar lo que haya en Google
+    // Prueba destructiva 3247 (decisión E del dueño): SIN PIN de Fénix ni guardianes, la cuenta NO sube a Google (antes subía con L en claro
+    // al lado: un teléfono con su cuenta de Google y su bloqueo de pantalla la abría entera sin preguntar nada), y lo que ya hubiera de
+    // antes se BORRA de Block Store. Con PIN o guardianes, con candado (abajo). Las dos vías de recuperar siguen: PIN + Google, guardianes.
+    if (!cd && copiaNativa().bs && !buscando && !_sinGoogle && st.bsHash !== 'sin-candado') {
+      var r0 = await pl.bsLeer().catch(function() { return null; });
+      if (r0 && r0.disponible) {
+        var nuestras = Object.keys(r0.entradas || {}).filter(function(k) { return /^nexbeat_/.test(k); });
+        var b0 = nuestras.length ? await pl.bsGuardar({ entradas: {}, borrar: nuestras }).catch(function(err) { return { ok: false, error: String(err && err.message || err) }; }) : { ok: true };
+        if (b0 && b0.ok) { st.bsHash = 'sin-candado'; st.bsAbierta = false; hecho.google = 'sin candado'; console.log('[COPIA] Sin PIN de Fénix ni guardianes: la cuenta no va a Google' + (nuestras.length ? ' (borrada la copia abierta de antes)' : '')); }
+        else console.warn('[COPIA] No se pudo borrar la copia abierta de Google: ' + ((b0 && b0.error) || '?'));
+      } else if (r0 && r0.disponible === false) _sinGoogle = true;
+    }
     // Google Block Store
-    if (copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || !st.L)) {
+    if (cd && copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || !st.L)) {
       var r = await pl.bsLeer().catch(function() { return null; });
       if (r && r.disponible) {
         if (!st.L) st.L = llaveNueva();

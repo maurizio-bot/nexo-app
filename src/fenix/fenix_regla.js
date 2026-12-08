@@ -28,7 +28,9 @@ export var FX_PIN_ESPERA = 15 * 60000;
 // Seguridad 07-12 (aprobado): desde esta fecha, al recuperar ya NO se aceptan el PIN de PBKDF2 ni el de menos de FX_PIN_MIN cifras,
 // salvo que pase por el Keystore del guardián (OPRF, fenix_oprf.js: ahí ya no se puede probar fuera de línea). Hasta entonces, las
 // copias de 1 guardián se re-cifran solas con el esquema nuevo cuando el dueño está con su guardián (y Ajustes pide cambiar un PIN viejo).
-export var FX_PIN_CORTE = Date.UTC(2027, 2, 1); // 1 de marzo de 2027
+// Prueba destructiva 3247 (decisión D del dueño): el corte se adelanta a YA (08-12-2026): el PIN de PBKDF2 o de menos de 8 cifras solo
+// vale pasando por el Keystore del guardián (OPRF); fuera de línea ya no. La migración (re-cifrar con Argon2id + regla nueva) sigue sola.
+export var FX_PIN_CORTE = Date.UTC(2026, 11, 8); // 8 de diciembre de 2026 (antes: 1 de marzo de 2027)
 export var FX_AVISO_LONG = 48 * 3600000, FX_AVISO_SHORT = 24 * 3600000;
 
 // Cuántos trozos (n), cuántas confirmaciones (t), si hace falta PIN y cuánto dura el aviso, según los contactos válidos
@@ -96,11 +98,12 @@ export function fxDirect(deviceId, info) {
   return /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(d) || /^[0-9a-f-]{8,}$/.test(d); // MAC (Android) o id del enlace del nativo
 }
 
-// Las llaves posibles con lo que llegó: interpolación ⊕ K_bt (cada K_bt distinta recibida) ⊕ K_pin; y la regla vieja (sin K_bt)
+// Las llaves posibles con lo que llegó: interpolación ⊕ K_bt (cada K_bt distinta recibida) ⊕ K_pin.
+// Prueba destructiva 3247 (decisión D): ya NO la regla vieja (sin K_bt): con ella t guardianes juntos abrían la cuenta sin la parte en
+// persona. Las copias de la regla vieja se rehacen solas con la nueva (fenix.js _ownerTick: s.r !== FX_RULE → _resplit).
 export function fxKeyCandidates(interp, kbs, kp) {
   var out = [], seen = {};
   (kbs || []).forEach(function(kb) { var k = fxXor(interp, kb, kp); var h = Array.prototype.join.call(k, ','); if (!seen[h]) { seen[h] = 1; out.push({ k: k, kb: kb }); } });
-  if (!kp) out.push({ k: fxXor(interp), kb: null, v1: true });
   return out;
 }
 

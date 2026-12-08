@@ -3,12 +3,12 @@
 //  U1 (sin radio) con candado: Google guarda la cuenta cifrada con M y M envuelta con L + a2 (PIN) y con L + K_bt (guardián). Con L
 //     sola NO se abre (antes sí); con el PIN bueno o la K_bt de un guardián, sí; con otro PIN, no. El archivo del teléfono va con «wm»
 //     (L sola ya no lo abre; M sí).
-//  U2 sin PIN ni guardianes: como antes (v1: Google la abre).
+//  U2 sin PIN ni guardianes: ya NO se arma la copia abierta (3247, decisión E; antes v1: Google la abría).
 //  G1 G (con Google) agrega a B y pone su PIN de Fénix → lo de Google pasa a v2 (con candado: PIN y K_bt).
 //  G2 G se reinstala → «Ya tengo cuenta» → pide el PIN de Fénix (o un contacto) y NO escribe nada; PIN malo → no abre ni escribe;
 //     PIN bueno → la app arranca como G (mismo NEXO ID, B en contactos).
-//  H1 H con Google y 1 contacto SIN PIN (sin guardianes): lo de Google sigue abriéndose sin preguntar, y Ajustes → Copia de seguridad lo
-//     DICE (texto honesto).
+//  H1 H con Google y 1 contacto SIN PIN (sin guardianes): NADA va a Google y la copia abierta de una versión anterior se BORRA (3247,
+//     decisión E; antes seguía abriéndose sin preguntar y Ajustes lo decía).
 // Uso: node copiacandado.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -92,12 +92,14 @@ const PIN = '24681357';
   const o = CC.leerArchivo(await CC.archivoCopia(acc, est, L, M));
   const abreArch = async (cred) => { try { return !!(await CC.abrirArchivo(o, cred)).acc; } catch (e) { return false; } };
   r.U1_archivo_wm = !!o && !!o.wm && !o.wl && !(await abreArch({ L })) && (await abreArch({ M })) && (await abreArch({ pass: 'clave-larga-9' }));
-  const e1 = await CC.entradasBS(acc, L, null, null), info1 = await CC.leerBS(e1.entradas);
-  r.U2_sin_candado_como_antes = !!(info1 && info1.acc && info1.acc.nexoId === acc.nexoId && !info1.candado);
+  // 3247 (decisión E): sin candado ya NO se arma la copia abierta (antes v1: Google la abría sin preguntar)
+  let e1err = null; try { await CC.entradasBS(acc, L, null, null); } catch (e) { e1err = String(e && e.message); }
+  r.U2_sin_candado_no_sube = !!e1err;
 
   // ---------- G: con PIN de Fénix ----------
   const radio = new Radio();
   const telG = { docs: new Map(), blockStore: new Map() }, telH = { docs: new Map(), blockStore: new Map() };
+  telH.blockStore.set('nexbeat_l', Buffer.from(JSON.stringify({ v: 1, nx: 'nxviejo001', l: 'AAAA', n: 0, grande: 1 })).toString('base64')); // 3247: la copia abierta que dejó una versión anterior
   const nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base));
   const nG = new NativePhone('G', 'DD:DD:DD:DD:DD:04', Object.assign({}, base, { telefono: telG }));
   const nH = new NativePhone('H', 'EE:EE:EE:EE:EE:05', Object.assign({}, base, { telefono: telH }));
@@ -133,9 +135,12 @@ const PIN = '24681357';
   if (process.env.SIN_VISIBLE !== '1') B.bi.setVisible(true);
   if (process.env.CARRERA === '1') { H.bi.foundDevices.clear(); H.bi.renderNewDeviceBar(); await sleep(300); } // contraprueba: la carrera del CI
   r.H1_agrega_B = await addFound(H, 'B'); await closeChat(H);
-  r.H1_v1_s = await waitFor(() => { const h = bsCabecera(telH); return !!(h && h.v === 1); }, 60000);
+  // 3247 (decisión E): sin PIN ni guardianes NADA va a Google, y la copia abierta que hubiera de antes se borra
+  r.H1_nada_en_google_s = await waitFor(() => logs.some((l) => /\[H\].*Sin PIN de Fénix ni guardianes: la cuenta no va a Google \(borrada/.test(l)), 60000);
+  await sleep(1000);
+  r.H1_sin_copia_abierta = !telH.blockStore.has('nexbeat_l') && !telH.blockStore.has('nexbeat_c0');
   H.win.__nexoOpenSettings(); await waitFor(() => !!$(H, 'nexo-copia-status'), 10000); await sleep(500);
-  r.H1_ajustes_lo_dice = /sin preguntar/.test(txt(H, 'nexo-copia-status'));
+  r.H1_ajustes_no_dice_abierta = !/sin preguntar/.test(txt(H, 'nexo-copia-status'));
 
   const keys = Object.keys(r).filter((k) => /^(U\d|G\d|H\d)/.test(k) && !/_s$/.test(k));
   const timed = Object.keys(r).filter((k) => /_s$/.test(k));

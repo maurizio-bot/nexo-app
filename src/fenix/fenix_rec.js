@@ -266,7 +266,7 @@ export var fenixRecMixin = {
     if (!(t >= 1) || list.length < t) return;
     var kbs = Object.keys(r.kbs[o] || {}).map(_unhex), pz = r.pz[o], kp = null, a2 = null, opEv = null;
     var v2 = list.some(function(p) { return p.r >= 2; });
-    if (v2 && !kbs.length) { console.log('[FENIX] Hay ' + list.length + ' fragmentos pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre'); this._recoveryEvent('need_bt'); return; }
+    if (!kbs.length) { console.log('[FENIX] Hay ' + list.length + ' fragmentos pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
     if (pz) {
       if (await this._pinEsperando()) return;
       if (!r.pin) { console.log('[FENIX] Esta cuenta pide además su PIN de Fénix'); this._recoveryEvent('need_pin'); return; }

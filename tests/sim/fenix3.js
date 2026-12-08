@@ -93,7 +93,7 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
     r.U2_sin_kbt_no = c1.every((c) => !Buffer.from(c.k).equals(K));
     r.U2_con_kbt_si = c2.some((c) => Buffer.from(c.k).equals(K));
     const salt = nodeCrypto.randomBytes(16).toString('hex'), t0 = Date.now();
-    const kp = await R.fxPinKey('482916', salt, R.FX_PIN_ITERS), kpMal = await R.fxPinKey('482917', salt, R.FX_PIN_ITERS);
+    const kp = await R.fxPinKey('482916', salt, R.FX_PIN_ITERS, { oprf: true }), kpMal = await R.fxPinKey('482917', salt, R.FX_PIN_ITERS, { oprf: true }); // 3247 (D): PBKDF2 solo con el guardián (OPRF)
     r.U3_pbkdf2_ms = Date.now() - t0;
     const kp2 = nodeCrypto.pbkdf2Sync(Buffer.from('NEXO-FENIX-PIN|v1|482916'), Buffer.from(salt, 'hex'), 600000, 32, 'sha256');
     const sc1 = new ShardCrypto(); sc1.n = 1; sc1.k = 1;

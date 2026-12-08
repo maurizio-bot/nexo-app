@@ -98,6 +98,8 @@ export async function abrirArchivo(o, cred) {
 /** Entradas de Block Store (nombre → base64). Sin la cuenta si no cabe (grande: true). */
 export async function entradasBS(acc, L, candado, M) {
   var nx = _nid(acc.nexoId), g = null;
+  // Prueba destructiva 3247 (E): ya no se arma la copia ABIERTA (v1: la cuenta con L, y L en claro al lado). Sin candado, nada a Google.
+  if (!(candado && M && (candado.pin || candado.kb))) throw new Error('sin candado: la cuenta no va a Google');
   // Seguridad 07-12 (B): con PIN de Fénix o guardianes, la cuenta va con M y M envuelta con L + (a2 del PIN | K_bt)
   if (candado && M && (candado.pin || candado.kb)) {
     g = {};
