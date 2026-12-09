@@ -44,8 +44,10 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 4. Multitud n.º 6: radio en multitud (Kotlin) (🔴 7) — ~3 h [sin dueño]; prueba de campo [dueño: con muchos teléfonos]
 5. Llamadas: gasto de datos por relés, sin DTX, videollamada solo por Bluetooth (§4) — ~4 h [sin dueño]; eco [dueño: pruebas de a dos y diagnósticos]
 6. Notas de vídeo (§3) — ~4 h [dueño: cómo se ve]
-7. Auditoría de seguridad final (🔴 9) — ~4 h [dueño: seguridad]
-8. Google Play (🔴 8): AAB instalado, Android 13+/15/16 [dueño: probar en sus teléfonos]; formularios, capturas, probadores [dueño: tienda]
+7. Poscuántico completo (aprobado por el dueño 09-12, «no ahora»; detalle en el privado §1): renovación de claves del ratchet con
+   ML-KEM (~4 h, 2 paquetes) y capa poscuántica en llamadas/videollamadas sobre WebRTC (~3 h) [sin dueño]
+8. Auditoría de seguridad final (🔴 9) — ~4 h [dueño: seguridad]
+9. Google Play (🔴 8): AAB instalado, Android 13+/15/16 [dueño: probar en sus teléfonos]; formularios, capturas, probadores [dueño: tienda]
 
 ## Resumen
 
@@ -57,7 +59,7 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 | 4 | Llamadas | **67 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; la llamada que cambia de camino (E4, 07-12) en prueba; falta el eco, el gasto de datos por relés y sin DTX. |
 | 5 | Interfaz | **74 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); bienvenida ≤ 40 s hecha (05-12, §1.9 l; falta probarla en teléfonos). |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
-| 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
+| 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone: en paralelo, lista aparte en el privado `negocio/IOS_PROPUESTA.md` — dueño 09-12). |
 | | **Global** | **61 %** | Media ponderada por el peso de cada área (sin iPhone: 61 %). |
 
 ## 🔴 Problemas grandes (al día 09-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)

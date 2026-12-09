@@ -8,10 +8,11 @@
 
 ## Ahora
 - Última APK verde: **3248** (08-12 07:26). 3249 y 3250 rojas. Sesiones abiertas: solo «APK única» (las demás archivadas 09-12).
-- **En curso:** «APK única» (`session_011rdCWUyMcuy52JZSiRAhFU`, rama `apk-unica-0912` en `b963946`) con el **candado** (último refresco
-  01:30). **La sesión que lea esto es la que vigila la APK única:** esperar el HECHO (candado soltado o rama/NEXOCHAT movidos; espera en
-  segundo plano con `until … candado.js …; sleep 60`). Si esa sesión subió y su CI corre → vigilarlo (`send_later` + `ci_aviso.js`); si
-  soltó sin subir, o el candado caducó (2 h sin refresco) y la sesión está cerrada → Cola 1 (tomar el candado y publicarla).
+- **APK única LISTA PARA REVISIÓN** (09-12 ~02:15 México, `session_011rdCWUyMcuy52JZSiRAhFU`, candado SUELTO): rama `apk-unica-0912` en
+  `32027f3` (= `93bb713`, zona verde 365, + fusión de NEXOCHAT solo docs). Lleva: puente CI 3250 + juegos, seguridad 3248 + paquete 4,
+  puntajes, C2, diag. nx1e50c95d y nx126df3f4 (Kotlin), puerta de llegadas, fondo confirmado, B1 fuera del privado, NOVEDADES (495 car.).
+  Falta: `prepush.js` completo → `subir.js` → CI vigilado. Detalle y rojas: TRASPASO de ESTADO.md de esa rama. Parches: «calma» de
+  `llegadas.js` (de raíz: la cola espera el guardado) y `btcopias` C4 a 12 s (protocolo 2 por MTU 23; de raíz: acuses compactos).
 - Documentos HECHOS (b897154): «Orden de trabajo» en `docs/AREAS.md` con [sin dueño]/[dueño]; traspaso único en ESTANDAR e INDICE.
 
 ## Cola (en orden; una sesión de trabajo los lleva uno por uno)
