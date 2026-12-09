@@ -24,6 +24,17 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **08-12 ~18:00 México — «Seguridad paquete 4 y CI» (session_011rdCWTnXUTzNqQxCEE6XVt, cerrada sin candado). EMPEZAR AQUÍ en
+  cuanto «Revisión salida APK» (arreglo puente CI 3250) suelte el candado.** Todo está en la rama **`ccr-a2878c90-9ogvrm`** (= rama
+  `ccr-119e2f4c-yactwx` de «NEXO nightly 3248 security test», archivada): commits de seguridad 5c97162, 96e87c8, f1d82b3 + TRASPASO
+  c2ddfe4 (plan de C2 y los 3 textos aprobados, leerlo ahí: `git show c2ddfe4:ESTADO.md`) + carpeta `wip/` (borrarla al juntar):
+  (1) `wip/paquete4.patch` = 4.º paquete de seguridad, zona ya verde (aebc2f3e34), `git apply` sobre f1d82b3 → zona → commit;
+  (2) `wip/juegos_puntajes.patch` = **puntajes que no se pierden** (dueño 08-12: cerró una partida a medias y no se guardó):
+  Tetris solo/Defensor guardan al cerrar a medias y en segundo plano (sin duplicar, id por partida); Tetris versus guarda mi puntaje
+  (`recordMyScore`) sin contar ganada/perdida; `game_stats.js` ya no pisa la clasificación si la lectura falló al arrancar (antes la
+  borraba). Prueba nueva `puntajes.js` (en ci.js, tag PUNTAJES): roja antes, verde después; tetris/juego/tetvs/connect4/ttt verdes;
+  (3) `wip/z4/*.txt` + `wip/novedades_bloque.txt` = C2 (enlace de invitación = SOLICITUD, memoria `enlace-invitacion-es-solicitud`).
+  Orden: candado → paquete 4 → puntajes → C2 → juntar NEXOCHAT → NOVEDADES (añadir línea de puntajes) → prepush → `subir.js` → CI.
 - **08-12 11:10 México — «Revisión de sesiones y documento» (session_011rdCWXCr2gTJ4XMaGLa3yb). EMPEZAR AQUÍ.** Todo junto en
   NEXOCHAT: APK **3248** (arreglos 3247, CI verde 07:28) y **b4d091e** = bloqueos B1–B8 (`docs/REVISION.md`, `zona.js`, `subir.js`,
   `candado.js`, `sello_ci.js`) + segunda APK bd30 (a0 + topes (e) + G7) + 4 pruebas inestables arregladas (eran de la PRUEBA, fallaban
