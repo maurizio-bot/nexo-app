@@ -4,7 +4,7 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 09-12-2026 04:30 México · por `session_011rdCWUhHUqd3iPLihFUVgD` («Sigue»; **con el candado**).
+**Escrito:** 09-12-2026 04:40 México · por `session_011rdCWUhHUqd3iPLihFUVgD` («Sigue»; cerrada por tokens; **candado SUELTO**).
 
 ## Ahora
 - Última APK verde: **3251** (09-12 04:26) = la APK única (puente, juegos, seguridad, diagnósticos, fondo). ESTADO.md ya solo enlaza aquí.
@@ -15,7 +15,9 @@
 - H0: en modo automático tocar los bloqueos (B5) se NIEGA; para cambiarlos, el dueño pasa la sesión a «Default».
 
 ## Cola (en orden; una sesión de trabajo los lleva uno por uno)
-1. **Publicar H0/H1** (arriba) y vigilar ese CI.
+1. **Publicar H0/H1** (arriba): `candado.js tomar` → esperar el CI #3252 (`gh api …/runs?branch=rev/4cdf6bf`) → verde:
+   `git checkout ccr-f41ec63f-isp52m` y `subir.js publicar` → `send_later` + `ci_aviso.js`. Rojo: arreglo de raíz o revertir.
+   Docs al salir verde: en `docs/AREAS.md` pasar «Ya hecho, sale con la APK única» a «En prueba» (APK 3251).
 2. **Tras H0:** guardar en el privado el diagnóstico S24 c283 (3248, 08-12 20:48, lan→ble correcto) y el resumen_diario nx0g6ef54e
    (los datos vienen por el canal de `docs/DIAGNOSTICO.md`). El parche B1 del privado ya entró con la 3251.
 3. **H2** pruebas que esperan segundos (S1 radio LENTA, internet prestado ≤ 15 s, 3193 datos móviles, MODO CONCIERTO: falló 1 vez con
