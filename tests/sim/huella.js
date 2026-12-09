@@ -29,7 +29,9 @@ function huellaDe(root, rev) {
 }
 // 08-12 (docs/REVISION.md): sello de ZONA (zona.js) por carpeta de trabajo: el commit de código exige que lo que hay en la carpeta pasó
 // las pruebas de su zona; y lo que subió subir.js (para no cerrar el turno sin vigilar su CI).
-const ZONA = (root) => path.join(root || ROOT, 'tests', 'sim', 'builds', 'zona_sello.json');
-const SUBIDA = (root) => path.join(root || ROOT, 'tests', 'sim', 'builds', 'subida.json');
+// 09-12: `builds/` no se versiona; en un contenedor nuevo no existe y escribir ahí fallaba (subir.js ya había empujado). Se crea al pedir la ruta.
+const enBuilds = (root, nombre) => { const d = path.join(root || ROOT, 'tests', 'sim', 'builds'); try { require('fs').mkdirSync(d, { recursive: true }); } catch (e) { /* solo lectura */ } return path.join(d, nombre); };
+const ZONA = (root) => enBuilds(root, 'zona_sello.json');
+const SUBIDA = (root) => enBuilds(root, 'subida.json');
 module.exports = { huella, huellaDe, cuenta, ROOT, ZONA, SUBIDA, SELLO: path.join(__dirname, 'builds', 'prepush_sello.json') };
 if (require.main === module) console.log(huella());
