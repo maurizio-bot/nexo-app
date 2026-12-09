@@ -22,6 +22,7 @@
    (rama `ccr-400ad4c0-bnxadq`, f917854); viejos a historia; diagnóstico S24 c283 (3248) y resumen_diario nx0g6ef54e al privado.
 3. **H0 (~20 min):** B5 no funciona en modo automático (el «ask» se aprueba solo). `gancho_edit.js`/`gancho_bash.js`: en modo auto →
    **negar** archivos guardados; el dueño cambia la sesión al modo que pregunta para aprobar. Pedirle ese cambio de modo para aplicarlo.
+   Con H0: `git apply docs/parches/gancho_b1_privado.patch` (B1 fuera del privado; **autorizado 09-12**, 38/38) y borrar el parche.
 4. **H1** CI de revisión en `rev/*` · **H2** pruebas que esperan segundos (S1 radio LENTA, internet prestado ≤ 15 s, 3193…) ·
    **H3** B9 reloj + B10 contexto. Detalle: `docs/REVISION.md` «Implementación».
 5. **Huecos del estándar (dueño 09-12, tras H0–H3):** (a) una sola fuente de reglas: REVISION = cómo, ESTANDAR = porqués, sin
@@ -36,5 +37,4 @@
 - Para H0: cambiar la sesión al modo que pregunta cuando se le pida.
 
 ## Cuidado
-- El gancho niega cualquier comando cuyo texto diga `build:web`, aunque sea dentro de un script: usar Edit/Write.
-- Commit y push a NEXOCHAT en comandos separados (B2).
+- El gancho niega todo comando cuyo texto diga `build:web` (usar Edit/Write). Commit y push a NEXOCHAT en comandos separados (B2).

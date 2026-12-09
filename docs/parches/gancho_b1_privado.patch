@@ -1,0 +1,28 @@
+diff --git a/tests/sim/gancho_bash.js b/tests/sim/gancho_bash.js
+index d78cb37..e69dccf 100644
+--- a/tests/sim/gancho_bash.js
++++ b/tests/sim/gancho_bash.js
+@@ -66,6 +66,9 @@ function codigoSinCommit(raiz) {
+ // B1: commit con código sin la zona sellada
+ function revisarCommit(x) {
+   const raiz = raizDe(x.dir); if (!raiz) return null;
++  // Dueño 09-12: B1/B7 son para el código de la app (o un worktree suyo). Un repo sin tests/sim (p. ej. el privado nexo-private, con
++  // diagnósticos y estadística en .json/.html) no tiene zona que probar: el gancho negaba apuntar diagnósticos sin salida posible.
++  if (!fs.existsSync(path.join(raiz, 'tests', 'sim'))) return null;
+   let cod; try { cod = codigoSinCommit(raiz); } catch (e) { return null; }
+   const guard = cod.filter(G.esGuardado);
+   if (!cod.length) return null;
+diff --git a/tests/sim/ganchos.test.js b/tests/sim/ganchos.test.js
+index 34b5d8d..823fe89 100644
+--- a/tests/sim/ganchos.test.js
++++ b/tests/sim/ganchos.test.js
+@@ -49,6 +49,9 @@ try {
+   fs.writeFileSync(path.join(repo, 'docs/x.md'), 'y\n');
+   ok(tipo(B.decidir('git commit -am docs', repo)) === 'pasa', 'B1: solo documentos debe pasar');
+   sh('git checkout -q docs/x.md');
++  // B1 no aplica a un repo sin tests/sim (el privado: diagnósticos .json/.html, dueño 09-12)
++  const priv = path.join(tmp, 'p'); fs.mkdirSync(priv); sh('git init -q -b main', priv); fs.writeFileSync(path.join(priv, 'd.json'), '{}\n');
++  ok(tipo(B.decidir('git add -A && git commit -m d', priv)) === 'pasa', 'B1: repo sin tests/sim (privado de datos) debe pasar');
+   // B5 en commit
+   fs.mkdirSync(path.join(repo, 'tests/sim'), { recursive: true }); fs.writeFileSync(path.join(repo, 'tests/sim/subir.js'), 'x\n');
+   fs.writeFileSync(HU.ZONA(repo), JSON.stringify({ huella: HU.huella(repo), at: 'ahora' }));
