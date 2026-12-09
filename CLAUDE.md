@@ -32,6 +32,8 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 - La **lista 🔴 de `docs/AREAS.md`**, solo si la cola está vacía o la tarea es de un área. Mapa de documentos: `docs/INDICE.md`. `docs/PROGRESO.md`, `docs/PENDIENTES.md`,
   `docs/ROBUSTEZ.md`, `NOVEDADES.md`, el privado y `docs/historial/` no se leen enteros: grep.
 - Antes de proponer algo, grep en `docs/` por si ya está planeado.
+- **iPhone (dueño 09-12):** va en paralelo y aparte; no mueve la Cola. Antes de cualquier trabajo de iPhone, leer SOLO
+  `negocio/IOS_PLAN.md` del privado (etapas, estado y qué documento sigue); lo que toca Android ya está en AREAS «Orden de trabajo».
 
 ## Sesión
 - **Estándar v2 (dueño 09-12): `docs/REVISION.md`.** Una sola sesión de trabajo (la del candado) lleva cada paquete hasta la APK verde y

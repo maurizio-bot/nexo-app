@@ -47,7 +47,12 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 7. Poscuántico completo (aprobado por el dueño 09-12, «no ahora»; detalle en el privado §1): renovación de claves del ratchet con
    ML-KEM (~4 h, 2 paquetes) y capa poscuántica en llamadas/videollamadas sobre WebRTC (~3 h) [sin dueño]
 8. Auditoría de seguridad final (🔴 9) — ~4 h [dueño: seguridad]
-9. Google Play (🔴 8): AAB instalado, Android 13+/15/16 [dueño: probar en sus teléfonos]; formularios, capturas, probadores [dueño: tienda]
+9. **Preparar Android para el iPhone (dueño 09-12: el iPhone se retomó en paralelo; Android va primero)** — P1: segundo anuncio con
+   el UUID propio de 128 bits + servicio GATT nuevo junto al viejo (características ID y PSM), sin tocar lo de Android↔Android
+   (`nexo-private/negocio/IOS_DECISIONES.md` A1–A4) — ~1,5 h [sin dueño]. Va ANTES de Google Play para que la versión de tienda ya
+   anuncie el UUID y los iPhone futuros vean a los Android instalados. Lo demás del iPhone (A5, A7 y todo Swift) NO entra aquí: lista
+   aparte en `IOS_PLAN.md` (privado)
+10. Google Play (🔴 8): AAB instalado, Android 13+/15/16 [dueño: probar en sus teléfonos]; formularios, capturas, probadores [dueño: tienda]
 
 ## Resumen
 
@@ -113,7 +118,7 @@ No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 
   `tests/sim/primeros.js`); queda: mensaje claro si dos teléfonos juntos no se ven y por qué; (9) verificar identidad del contacto visible y canal de reporte de fallos de seguridad (decisión del dueño: seguridad); (10) que
   una APK de prueba o filtrada no pueda saturar relés/buzón. Corto: prueba de carga ×100 (ya en «listos para la ola»); APK firmado
   como distribución alternativa. Lo de comunidad semilla, prensa y festival: negocio, en el privado.
-- **Largo (3+ meses):** (1) iPhone con fecha (BBM; bitchat salió en iPhone primero). (2) Una función viral con sentido en México
+- **Largo (3+ meses):** (1) iPhone: **retomado 09-12 en paralelo** (plan por etapas: `nexo-private/negocio/IOS_PLAN.md`; Etapas 1–2 técnicas hechas) (BBM; bitchat salió en iPhone primero). (2) Una función viral con sentido en México
   (WeChat y sus sobres rojos). (3) Buzón y relés sin punto único de falla (KakaoTalk 2022).
 
 Pesos de cada área (hecho / total, 09-12, APK 3248; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/78 · 3 → 33,8/44 · 4 → 22,8/34 · 5 → 18,4/25 · 6 → 5/22 · 7 → 16,8/31.
