@@ -2,6 +2,7 @@
 //  C1 (decisión C del dueño) sin WebCrypto un texto salía EN CLARO por el enlace (fail-open). Ahora no sale: queda ⏳ (pendiente) y
 //     nada con su texto pasa por la radio; al volver el cifrado, la cola lo manda (cifrado) y llega.
 //  C2 los ids de mensaje salen de crypto.getRandomValues (rndId), no de Math.random (ningún generador de ids de mensaje lo usa).
+//  C3 (3248, F4-5) rndId sin sesgo de módulo: descarta los bytes 252–255 (con «% 36» daban 0–3 de más).
 // Uso: node sincifrar.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -91,7 +92,16 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const fs2 = require('fs');
   const gens = ['ui/app_setup.js', 'ui/send.js', 'ui/ble_ack.js', 'ui/ble_ack_shared.js', 'ui/ble_send.js', 'ui/groups_ui.js', 'ui/render.js', 'app/nexo_app.js', 'vault/vault_messages.js'];
   r.c2 = { con_math_random: gens.filter((f) => /Math\.random\(\)\.toString\(36\)/.test(fs2.readFileSync(path.join(buildDir, 'src', f), 'utf8'))) };
-  const pasa = mid && r.c1.estado_sin_cifrado === 'pending' && !r.c1.en_claro_por_la_radio && !r.c1.llego_a_B_sin_cifrado && r.c1.llega_al_volver !== null && !r.c1.en_claro_al_final && r.c2.con_math_random.length === 0;
+  // C3 (prueba destructiva 3248, F4-5): sin sesgo: con bytes 252–255 (los que «% 36» volvía 0–3 de más) no sale ningún carácter de ellos
+  {
+    const { rndId } = await import(require('url').pathToFileURL(path.join(buildDir, 'src', 'core', 'rnd_id.js')).href);
+    const gc = globalThis.crypto;
+    let vuelta = 0;
+    Object.defineProperty(globalThis, 'crypto', { configurable: true, value: { getRandomValues: (u) => { for (let i = 0; i < u.length; i++) u[i] = vuelta === 0 ? 252 + (i % 4) : 40 + i; vuelta++; return u; } } });
+    let id3 = ''; try { id3 = rndId(6); } finally { Object.defineProperty(globalThis, 'crypto', { configurable: true, value: gc }); }
+    r.c3 = { id: id3, sin_sesgo: id3.length === 6 && vuelta === 2 };
+  }
+  const pasa = r.c3.sin_sesgo && mid && r.c1.estado_sin_cifrado === 'pending' && !r.c1.en_claro_por_la_radio && !r.c1.llego_a_B_sin_cifrado && r.c1.llega_al_volver !== null && !r.c1.en_claro_al_final && r.c2.con_math_random.length === 0;
   r.resultado = pasa ? 'OK' : 'FALLO';
   console.log('SINCIFRAR ' + JSON.stringify(r));
   if (!pasa) fs.writeFileSync(path.join(__dirname, 'last_logs_sincifrar.txt'), logs.join('\n'));

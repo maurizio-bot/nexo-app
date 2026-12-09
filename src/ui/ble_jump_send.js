@@ -8,6 +8,9 @@ import { _failStatus, _hydrateAttachments, _tooBigForBt, _normId, _normMac, _vau
 
 // 07-12: lo que salió por un puente sin ✓✓ todavía, en disco (como mucho RO_MAX y RO_TTL_MS: el puente lo guarda 24 h; el rescate dura más)
 var RO_FILE = 'nexo_relayed_out.json', RO_MAX = 500, RO_TTL_MS = 7 * 86400000;
+// Prueba destructiva 3248 (F2-V1, grave): plazo del ✓✓ del destino tras la custodia de un puente (90 s, 3 min, 6 min… hasta 30 min;
+// BR_MAX vueltas). Sin él, ese puente queda castigado y el mensaje sale otra vez por otra ruta (o en cuanto haya una).
+var BR_E2E_MS = 90000, BR_TOPE_MS = 30 * 60000, BR_MAX = 10;
 function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
 export const BLE_JUMP_METHODS = {
@@ -41,7 +44,7 @@ export const BLE_JUMP_METHODS = {
     self._resendPendingMessages(nx);
   },
 
-  _sendViaRelay(nexoId, content, msgId, seq) {
+  _sendViaRelay(nexoId, content, msgId, seq, vuelta) {
     var self = this;
     var nx = _normId(nexoId);
     var hop = self.relay && self.relay.relayHop(nx);
@@ -59,7 +62,7 @@ export const BLE_JUMP_METHODS = {
         if (dev && _normMac(dev) !== _normMac(hop.deviceId)) self._resendRelayedDirect(nx, dev);
       }, 0);
     };
-    return Promise.resolve(pr).then(function(v) { if (rel && typeof rel.routeOk === 'function') rel.routeOk(nx, hop.via); after(); return v; }, function(e) {
+    return Promise.resolve(pr).then(function(v) { if (rel && typeof rel.routeOk === 'function') rel.routeOk(nx, hop.via); self._bridgeWatch(msgId, nx, hop.via, vuelta || 1); after(); return v; }, function(e) {
       if (rel && typeof rel.routeFailed === 'function' && !(e && /bloquead|BLOCKED|FENIX/i.test(String(e.code || e.message)))) rel.routeFailed(nx, hop.via);
       after();
       throw e;
@@ -104,7 +107,50 @@ export const BLE_JUMP_METHODS = {
   },
   // ✓✓ o leído (ble_ack_resume._dispatchStatus): ya no hace falta rescatarlo
   _relayedOutDone(msgId) {
+    if (this._brTimers && this._brTimers.has(msgId)) { clearTimeout(this._brTimers.get(msgId)); this._brTimers.delete(msgId); }
     if (this._relayedOut && this._relayedOut.delete(msgId)) this._relayedOutSave();
+  },
+
+  // Prueba destructiva 3248 (F2-V1, grave: «un puente que confirma la custodia y tira el mensaje»): la custodia («lo guardo yo») dejaba el
+  // mensaje en ✓ y ya nadie lo volvía a mandar salvo DIRECTO al volver a ver al contacto; sin internet (concierto), con el contacto solo
+  // a varios saltos, se perdía en silencio. Ahora, tras la custodia se espera su ✓✓: si no llega en su plazo, ese puente queda castigado
+  // (routeFailed: otra ruta o se busca camino) y el mensaje sale otra vez, mismo id (el destino lo cuenta una vez), por la ruta que haya
+  // —o directo, o más tarde si ahora no hay ninguna—. El ✓ que ya se ve no cambia. Nunca se cierra un camino: el castigo es un rato.
+  _bridgeWatch(msgId, nx, via, n) {
+    var self = this;
+    if (!msgId || !(n <= BR_MAX)) return;
+    self._brTimers = self._brTimers || new Map();
+    if (self._brTimers.has(msgId)) clearTimeout(self._brTimers.get(msgId));
+    var base = (typeof window !== 'undefined' && Number(window.NEXO_BRIDGE_E2E_MS)) || BR_E2E_MS;
+    self._brTimers.set(msgId, setTimeout(function() { self._brTimers.delete(msgId); self._bridgeCheck(msgId, nx, via, n); }, Math.min(base * Math.pow(2, n - 1), BR_TOPE_MS)));
+    if (self._brTimers.size > RO_MAX) { var k = self._brTimers.keys().next().value; clearTimeout(self._brTimers.get(k)); self._brTimers.delete(k); }
+  },
+  _bridgeCheck(msgId, nx, via, n) {
+    var self = this, ack = self.ackSystem, rel = self.relay;
+    if (!ack || (typeof ack.isDone === 'function' && ack.isDone(msgId))) return;
+    if (!self._relayedOut || !self._relayedOut.has(msgId)) return; // ya con su ✓✓ (o caducó)
+    if (via && rel && typeof rel.routeFailed === 'function') rel.routeFailed(nx, via);
+    var otraVez = function() { self._bridgeWatch(msgId, nx, null, n + 1); };
+    if (typeof self._isMsgInFlight === 'function' && self._isMsgInFlight(msgId)) { otraVez(); return; }
+    var dev = typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nx) : null;
+    if (dev) { self._resendRelayedDirect(nx, dev); otraVez(); return; }
+    var hop = rel && rel.relayHop(nx);
+    if (!hop) { console.warn('[JUMP] ' + msgId + ' sin ✓✓ de ' + nx + (via ? ' tras la custodia de ' + via : '') + ': sin otra ruta ahora; se vuelve a mirar'); otraVez(); return; }
+    _vaultLoadMessages(nx).then(function(msgs) {
+      var m = (msgs || []).find(function(x) { return (x.msgId || x.messageId || x.id) === msgId; });
+      if (!m || m.status === 'delivered' || m.status === 'read') { self._relayedOutDone(msgId); return null; }
+      return _hydrateAttachments([m]).then(function(l) { return (l && l[0]) || m; });
+    }).then(function(m) {
+      if (!m) return;
+      if (m.attachmentType && !m.attachmentPayload) { otraVez(); return; }
+      var big = m.attachmentMeta && m.attachmentMeta.big;
+      if (m.attachmentPayload && !big && /^(image|video|file)$/.test(m.attachmentType || '')) { otraVez(); return; } // (archivo: su propio camino)
+      var txt = big ? JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'big', meta: m.attachmentMeta })
+        : (m.attachmentType ? JSON.stringify({ type: 'attachment', attachmentType: m.attachmentType, payload: m.attachmentPayload, meta: m.attachmentMeta || {} }) : (m.content || ''));
+      if (!txt) return;
+      console.warn('[JUMP] ' + msgId + ' sin ✓✓ de ' + nx + (via ? ' tras la custodia de ' + via : '') + ': sale otra vez por ' + hop.via);
+      return self._sendViaRelay(nx, txt, msgId, m.seq, n + 1).catch(function() { otraVez(); });
+    }).catch(function() { otraVez(); });
   },
 
   _resendRelayedDirect(nexoId, deviceId) {

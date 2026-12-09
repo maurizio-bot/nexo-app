@@ -6,6 +6,7 @@
 //      a) A no cifra con el 1 (sin destino): el texto queda ⏳ y B no lo recibe; b) un mensaje suyo con el 1 se descarta;
 //      c) una ✓✓ sin firma suya no se aplica; d) el aviso dice que ya no se acepta;
 //  P3  en cuanto da su paquete (actualizó), el texto ⏳ sale y llega: no se pierde nada.
+//  P4  (3248, decisión A) antes del corte de recibir ya no se CIFRA con el 1 (corte de envío: 08-12-2026); lo suyo con el 1 aún se acepta.
 // Contraprueba: la build anterior cifra con el 1 pasada la fecha (P2 en rojo).
 // Uso: node protoretiro.js <dir_build>
 'use strict';
@@ -68,10 +69,17 @@ const banner = (p) => ((p.win.document.querySelector('#e2e-banner .e2e-text') ||
   r.P1_sin_aviso = !/versi[oó]n vieja/.test(banner(A));
   await closeChat(A);
   r.P1 = r.P1_aviso && r.P1_pide && r.P1_sube_al_2_s !== null && r.P1_sin_aviso;
-  // P2: pasada la fecha, contacto en el 1 sin paquete (app vieja: A no se queda con su paquete)
-  A.win.NEXO_E1_CUTOFF = Date.now() - 1000;
+  // P4 (prueba destructiva 3248, decisión A del dueño): antes del corte de RECIBIR (15-01) ya no se CIFRA con el 1 (corte de envío: ya);
+  // lo que llega suyo con el 1 aún se acepta (lo que iba en camino)
   const realNote = biA._notePeerBundle;
   biA._notePeerBundle = function () { return Promise.resolve(false); };
+  forzar1();
+  A.win.NEXO_E1_CUTOFF = Date.now() + 30 * 86400000;
+  r.P4_no_cifra_con_1 = biA.ackSystem._target(null, idB) === null;
+  r.P4_recibe_aun = biA._checkSender(idB, cOf().publicKey, 1) !== 'drop';
+  r.P4 = r.P4_no_cifra_con_1 && r.P4_recibe_aun;
+  // P2: pasada la fecha, contacto en el 1 sin paquete (app vieja: A no se queda con su paquete)
+  A.win.NEXO_E1_CUTOFF = Date.now() - 1000;
   forzar1();
   r.P2a_sin_destino = biA.ackSystem._target(null, idB) === null;
   await openChat(A);
@@ -100,7 +108,7 @@ const banner = (p) => ((p.win.document.querySelector('#e2e-banner .e2e-text') ||
   r.P3_llega_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'RETIRO-espera'), 60000);
   r.P3 = r.P3_sube_al_2_s !== null && r.P3_llega_s !== null;
   r.errores = logs.filter((l) => /TypeError|undefined is not|Error procesando/.test(l)).slice(0, 4);
-  const ok = r.de_inicio_en_el_2 && r.P1 && r.P2 && r.P3 && !r.errores.length;
+  const ok = r.de_inicio_en_el_2 && r.P1 && r.P2 && r.P3 && r.P4 && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PROTORETIRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_protoretiro.txt'), logs.join('\n'));

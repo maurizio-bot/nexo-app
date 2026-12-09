@@ -342,7 +342,7 @@ export default {
   add_near_on: "Ricerca… tieni aperta questa schermata",
   invite_title2: "Invita con un link",
   invite_more2: "Altra app",
-  invite_sub2: "Chi tocca il link ti aggiunge. Vale per una persona, 7 giorni.",
+  invite_sub2: "Manda un link: chi lo tocca ti manda una richiesta e decidi tu se accettarla. Vale 7 giorni e per una persona.",
   add_by_id2: "Con il suo Nexbeat ID",
   ph_addid2: "Il suo ID o il suo link (NX…)",
   add_near_list_on: "I telefoni che trova appariranno qui.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ Continua",
   game_save_exit: "💾 Salva ed esci",
   misc_game_tap_resume: "TOCCA PER CONTINUARE",
+  wp_ok_applied: "{name} ha applicato lo sfondo che hai condiviso",
+  wp_ok_already: "{name} aveva già questo sfondo applicato",
+  wp_shared_ok: "Condiviso ✓ — {name} l'ha applicato",
 };

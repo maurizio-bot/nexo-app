@@ -6,6 +6,7 @@
 // 4. Un 'ack' que pasa por el puente (sin firma que el puente pueda comprobar) liberaba el salto pendiente aunque viniera de cualquiera.
 //    Ahora solo si llega por el enlace al que se entregó ese salto (en ble_relay y en processIncomingAck para los saltos 'raw').
 // 5. Hermano: un 'rp' («llego a X por mí») se creía su 'from' en claro sin mirar el enlace; ahora como 'rt', solo del enlace de ese vecino.
+// 6. (prueba destructiva 3248) Una dirección que no probó ser de un contacto (firma de pareja) no cuenta como ese vecino para la malla.
 // Uso: node puenteveneno.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -118,6 +119,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r.rp_ajeno_sin_ruta = !rel.routes.has('nxlejano01');
   rel._handleRp({ v: 1, type: 'rp', id: 'q2', dst: 'nxlejano01', from: 'nxsiguien3', hops: 0 }, NEXT);
   r.rp_propio_pone_ruta = !!(rel.routes.get('nxlejano01') && rel.routes.get('nxlejano01').via === 'nxsiguien3');
+  // (6) prueba destructiva 3248 (F2-V2/V3/V4): una dirección que NO probó ser de ese contacto (firma de pareja del nativo) no es su vecino:
+  // su 'rp' no pone ruta aunque el mapa la apunte como él (kx repetido o anuncio copiado)
+  ble._macToNexoId.set('eeeeeeeeee09', 'nxsiguien3');
+  ble._linkIdFail = new Map([['eeeeeeeeee09', 'nxsiguien3']]);
+  ble._deviceStates = new Map([[EVIL, { state: 'ready_to_chat' }]]);
+  rel._handleRp({ v: 1, type: 'rp', id: 'q3', dst: 'nxlejano02', from: 'nxsiguien3', hops: 0 }, EVIL);
+  r.rp_sin_probar_sin_ruta = !rel.routes.has('nxlejano02');
   if (rel._adTimer) clearTimeout(rel._adTimer);
 
   const ok = Object.keys(r).filter((k) => typeof r[k] === 'boolean').every((k) => r[k] === true);

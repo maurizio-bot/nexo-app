@@ -325,7 +325,6 @@ export function guiaInstall() {
   window.__nexbeatGuia = { abrir: guiaAbrir, cerrar: guiaCerrar, marcar: marcarPaso, activa: guiaActiva, pendiente: guiaPendiente, siguiente: siguientePaso };
   window.addEventListener('nexo:msg:sent', function() { marcarPaso('escribir'); });
   window.addEventListener('nexo:guia', function(e) { var p = e && e.detail && e.detail.paso; if (p) marcarPaso(p); });
-  window.addEventListener('nexo:invite:joined', function() { marcarPaso('invitar'); });
 }
 
 /** Para los demás módulos: avisar que el usuario hizo algo que la guía enseña. */

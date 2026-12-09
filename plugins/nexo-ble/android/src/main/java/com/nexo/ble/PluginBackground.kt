@@ -19,7 +19,7 @@ import com.nexo.ble.NexoBlePlugin.Companion.BG_NOTIFY_DELAY_MS
 // de NexoBlePlugin (el mismo objeto y los mismos campos, que siguen en la clase); los @PluginMethod siguen declarados
 // en la clase (Capacitor los busca allí) y solo llaman a su «…Impl» de aquí.
 
-private fun NexoBlePlugin.inbox(): BgInbox = BgInbox(File((appCtx ?: activity.applicationContext).filesDir, "nexo_bg_inbox.jsonl"))
+private fun NexoBlePlugin.inbox(): BgInbox = BgInbox(File((appCtx ?: activity.applicationContext).filesDir, BgInbox.FILE))
 
 // Lo llama el JS (ble_ack.js) al recibir bloques de un archivo GRANDE por internet (tomar) y al completarlo (soltar).
 internal fun NexoBlePlugin.xferKeepAwakeImpl(call: PluginCall) {

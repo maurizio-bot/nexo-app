@@ -110,6 +110,12 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Ahorro con datos móviles (dueño 17-11 «Ok»): la app y la escucha sin la app oyen 2 relés y suben 2 copias; al volver al Wi-Fi o a la app se pide lo que quedó en los otros (3193, 3204, 3205; APK 3087 y 3090). ×2
 
 **Falta**
+- Bluetooth MTU 23 con el protocolo 2 obligatorio (decisión A 08-12, f1d82b3): los 3 acuses de `btcopias.js` pasaron de 6,4 s a 10,2–10,4 s
+  (sobre más grande); tope de la prueba subido a 12 s con la causa medida (09-12). Arreglo de raíz: acuses más compactos con el 2. ×1
+- Wi-Fi local «Connection refused» (diag. c283 3248, 08-12 20:48; ya abierto el 09-11 «dirección vieja del vivo, ECONNREFUSED ×3»): hoy
+  `LanHub.connect` solo avisa y `lan.js` reintenta la MISMA dirección guardada (`addr[nx]` no se borra) esperando 5 s antes del Bluetooth.
+  Rechazada = nadie escucha (app cerrada o puerto/IP cambiados: ServerSocket(0)). Arreglo: evento nativo de fallo con causa; con rechazo,
+  borrar `addr[nx]`, barrido (start(true)) y ceder el corte al momento. Prueba sim roja antes. ×1
 - Cambio de camino: gemelo Kotlin (app dormida) y el mando entero a `elegir()` (`CAMBIO_CAMINOS_PLAN.md`). ×2
 - Coordinación entre dos Nexbeat, escalones P1–P4 (se dicen su estado y eligen juntos; diseño hecho en `COORDINACION_CAMINOS.md`; 03-12: P1 y P2 de la app hechos —estado en el saludo, en el «cq» y al cambiar, con batería; visto en el diagnóstico—; falta el tope de enlaces del nativo y P3–P4). ×3
 - Internet prestado: preferir Jump BT → puente → Wi-Fi local cuando el otro solo tiene internet prestado (🔴 3; hecho en parte 03-12: con quien le presto internet por Bluetooth, va por ese Bluetooth, `net_link.canReach`/`gw.servingBt`; 07-12 el resto en `elegir()`, falta la prueba real). ×2

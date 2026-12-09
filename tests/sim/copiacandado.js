@@ -4,6 +4,8 @@
 //     sola NO se abre (antes sí); con el PIN bueno o la K_bt de un guardián, sí; con otro PIN, no. El archivo del teléfono va con «wm»
 //     (L sola ya no lo abre; M sí).
 //  U2 sin PIN ni guardianes: ya NO se arma la copia abierta (3247, decisión E; antes v1: Google la abría).
+//  U3 la copia abierta (v1) que quede en Google ya NO abre la cuenta, ni el «wl» de un archivo viejo con L sola; ya no se escribe «wl»
+//     (3248, decisión B del dueño; la contraseña del archivo y Fénix siguen).
 //  G1 G (con Google) agrega a B y pone su PIN de Fénix → lo de Google pasa a v2 (con candado: PIN y K_bt).
 //  G2 G se reinstala → «Ya tengo cuenta» → pide el PIN de Fénix (o un contacto) y NO escribe nada; PIN malo → no abre ni escribe;
 //     PIN bueno → la app arranca como G (mismo NEXO ID, B en contactos).
@@ -95,6 +97,27 @@ const PIN = '24681357';
   // 3247 (decisión E): sin candado ya NO se arma la copia abierta (antes v1: Google la abría sin preguntar)
   let e1err = null; try { await CC.entradasBS(acc, L, null, null); } catch (e) { e1err = String(e && e.message); }
   r.U2_sin_candado_no_sube = !!e1err;
+  // 3248 (decisión B del dueño): la copia ABIERTA (v1) que siga en Google ya NO abre la cuenta (L va en claro al lado: quien tenga la cuenta
+  // de Google la abría sin preguntar), ni el archivo del teléfono con su «wl»; y ya no se escribe «wl» (L sola nunca abre nada).
+  {
+    const nxv = 'nxviejo001', accV = { nexoId: nxv, identity: { x: 1 }, contacts: [] };
+    const u8 = (s) => new TextEncoder().encode(s), aadV = (p, kdf) => u8('nexbeat-copia|v1|' + p + '|' + nxv + (kdf ? '|' + kdf.it + '|' + kdf.sal : ''));
+    const kL = await webcrypto.subtle.importKey('raw', Buffer.from(L, 'base64'), 'AES-GCM', false, ['encrypt']), iv = webcrypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aadV('bs') }, kL, u8(JSON.stringify(accV))));
+    const raw = new Uint8Array(12 + ct.length); raw.set(iv); raw.set(ct, 12);
+    const entV = { nexbeat_c0: Buffer.from(raw).toString('base64'), nexbeat_l: Buffer.from(JSON.stringify({ v: 1, nx: nxv, l: L, n: 1, grande: 0 })).toString('base64') };
+    const infoV = await CC.leerBS(entV);
+    r.U3_v1_no_abre = !!infoV && !infoV.acc && !infoV.L && infoV.viejo === true;
+    const estV = await CC.envolverConClave('clave-larga-9', nxv, CC.llaveNueva());
+    const oV = CC.leerArchivo(await CC.archivoCopia(accV, estV, L, null));
+    r.U3_archivo_sin_wl = !!oV && !oV.wl;
+    // archivo de una versión anterior con «wl»: L sola ya no lo abre (la contraseña sí)
+    const kL2 = await webcrypto.subtle.importKey('raw', Buffer.from(L, 'base64'), 'AES-GCM', false, ['encrypt']), iv2 = webcrypto.getRandomValues(new Uint8Array(12));
+    const wl = new Uint8Array(await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv: iv2, additionalData: aadV('wl') }, kL2, Buffer.from(estV.D, 'base64')));
+    const oViejo = Object.assign({}, oV, { wl: { iv: Buffer.from(iv2).toString('base64'), ct: Buffer.from(wl).toString('base64') } });
+    const abreV = async (cred) => { try { return !!(await CC.abrirArchivo(oViejo, cred)).acc; } catch (e) { return false; } };
+    r.U3_wl_viejo_no_abre = !(await abreV({ L })) && (await abreV({ pass: 'clave-larga-9' }));
+  }
 
   // ---------- G: con PIN de Fénix ----------
   const radio = new Radio();

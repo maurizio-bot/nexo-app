@@ -73,7 +73,8 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   // (2) COMPARTIR A -> B (acción oculta cifrada E2E): a B le llega y lo aplica a SU chat con A
   r.comparte = A.win.shareChatWallpaper(idB) === true;
   r.llega_a_B = await wait(() => B.win.chatWallpaperFor(idA) === PER, 30);
-  r.B_no_mensaje_visible = !(await B.win.vaultLoadMessages(idA)).some((m) => /nexo_act|data:image/.test(m.content || ''));
+  // (09-12: B le contesta a A con una acción OCULTA «wpok» —fondo3.js—; oculta = no visible, y se borra al entregarse)
+  r.B_no_mensaje_visible = !(await B.win.vaultLoadMessages(idA)).some((m) => !m.hidden && /nexo_act|data:image/.test(m.content || ''));
   // #dueño 04-11: al recibir un fondo compartido AHORA hay aviso visible (toast). B no tenía abierto el chat con A, así
   // que el aviso le dice que lo abra para verlo (el fondo ya quedó guardado y se pinta al abrir).
   var tB = B.win.document.getElementById('perm-error-toast');

@@ -32,9 +32,15 @@ var LINE_SCORE = [0, 100, 300, 500, 800];
 export function loadScores() {
   try { var a = JSON.parse(localStorage.getItem(LB_KEY) || '[]'); return Array.isArray(a) ? a.filter(function(e) { return e && typeof e.score === 'number'; }) : []; } catch (e) { return []; }
 }
-function addScore(score, lines) {
-  var list = loadScores();
-  list.push({ score: Math.max(0, Math.floor(score) || 0), lines: Math.max(0, Math.floor(lines) || 0), ts: Date.now() });
+// Dueño 08-12 («cerré la partida sin terminarla y no se guardó el puntaje»): antes solo se guardaba al GAME OVER. Ahora cada
+// partida tiene su id y se guarda (se ACTUALIZA, sin duplicar) también al cerrarla a medias y al irse la app a segundo plano
+// (de ahí la puede matar Android sin otro aviso). force: guardar aunque sean 0 puntos (fin de partida, como antes).
+function saveRun(G, force) {
+  if (!G || (!force && !(G.score > 0))) return loadScores();
+  if (!G.runId) G.runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  var id = G.runId;
+  var list = loadScores().filter(function(e) { return e.id !== id; });
+  list.push({ id: id, score: Math.max(0, Math.floor(G.score) || 0), lines: Math.max(0, Math.floor(G.lines) || 0), ts: Date.now() });
   list.sort(function(a, b) { return b.score - a.score; });
   list = list.slice(0, 10);
   try { localStorage.setItem(LB_KEY, JSON.stringify(list)); } catch (e) {}
@@ -93,7 +99,7 @@ function serializeGame(G) {
   if (!G) return null;
   return { v: 1, seed: G.seed >>> 0, n: (G.rng && G.rng.n) | 0, grid: G.grid.map(function(r) { return r.map(function(c) { return c || '.'; }).join(''); }),
     bag: (G.bag || []).slice(), next: G.nextType, piece: G.piece ? { type: G.piece.type, m: G.piece.m, x: G.piece.x, y: G.piece.y } : null,
-    score: G.score | 0, lines: G.lines | 0, level: G.level | 0, over: !!G.over };
+    score: G.score | 0, lines: G.lines | 0, level: G.level | 0, over: !!G.over, rid: G.runId || null };
 }
 function restoreGame(o) {
   if (!o || o.v !== 1 || typeof o.seed !== 'number' || !Array.isArray(o.grid) || o.grid.length !== ROWS) return null;
@@ -112,6 +118,7 @@ function restoreGame(o) {
     G.piece = { type: p.type, m: p.m.map(function(row) { return row.map(function(v) { return v ? 1 : 0; }); }), x: p.x | 0, y: p.y | 0 };
     if (collide(G, G.piece.m, G.piece.x, G.piece.y)) G.piece = null;
   }
+  if (typeof o.rid === 'string' && /^[a-z0-9]{4,24}$/.test(o.rid)) G.runId = o.rid;   // la clasificación sigue en la misma entrada al continuar
   if (!G.nextType) G.nextType = nextFromBag(G);
   if (!G.piece && !G.over) spawn(G);
   return G;
@@ -280,7 +287,7 @@ function _startLoop(canvas, stat, again) {
 }
 function _onOver(G, canvas, stat, again) {
   _writeSaved(null);   // terminada: ya no hay nada que continuar
-  var list = addScore(G.score, G.lines);
+  var list = saveRun(G, true);   // misma entrada (runId) que la de la partida guardada/cerrada a medias: no duplica
   again.style.display = '';
   _render(G, canvas, stat, list);
   try { _showInfoToast(t('game_tetris_over', 'Fin — ') + G.score + t('game_tetris_pts', ' pts'), 2600); } catch (e) {}
@@ -327,6 +334,7 @@ function _cell(ctx, c, r, cell, color) {
   ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, Math.max(2, (cell - 2) * 0.28)); // brillo arriba
 }
 function _close() {
+  if (openG && !openG.over) { try { saveRun(openG); } catch (e) {} }   // dueño 08-12: cerrada a medias, sus puntos cuentan
   if (dropTimer) { clearInterval(dropTimer); dropTimer = null; }
   if (raf && window.cancelAnimationFrame) { window.cancelAnimationFrame(raf); raf = null; }
   _paused = false;
@@ -414,10 +422,11 @@ try {
     window.__nexoPauseTetris = function() { return _pauseTetris(); };
     window.__nexoResumeTetris = function() { _resumeTetris(); };
     window.addEventListener('nexo:game:invite', function() { try { _pauseTetris('invite'); } catch (e) {} });
-    // Dueño 08-12: al salir de la app (otra app, pantalla apagada) la partida se pausa y se guarda
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { try { if (document.visibilityState === 'hidden' && openG && !openG.over) _pauseTetris('user'); } catch (e) {} });
+    // Dueño 08-12: al salir de la app (otra app, pantalla apagada) la partida se pausa y se guarda, y sus puntos van a la clasificación (Android puede cerrarla ahí)
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { try { if (document.visibilityState === 'hidden' && openG && !openG.over) { _pauseTetris('user'); saveRun(openG); } } catch (e) {} });
     window.__nexoTetrisOpenState = function() { var G = openG; return G ? { score: G.score, lines: G.lines, level: G.level, over: G.over, paused: _paused, grid: G.grid.map(function(row) { return row.map(function(c) { return c || '.'; }).join(''); }), piece: G.piece ? { type: G.piece.type, x: G.piece.x, y: G.piece.y } : null, next: G.nextType } : null; };
     window.__nexoTetrisSaved = function() { return _saved; };
     window.__nexoTetrisPlay = function(k) { var G = openG; if (!G || G.over || _paused) return false; if (k === 'L') tryMove(G, -1, 0); else if (k === 'R') tryMove(G, 1, 0); else if (k === 'U') tryRotate(G); else if (k === 'D') softDrop(G); else if (k === 'H') hardDrop(G); return true; };
+    window.__nexoTetrisOpenAdd = function(n) { if (openG && !openG.over) openG.score += n | 0; };   // pruebas (puntajes.js)
   }
 } catch (e) {}

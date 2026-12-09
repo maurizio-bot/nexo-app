@@ -342,7 +342,7 @@ export default {
   add_near_on: "Suche… lass diesen Bildschirm offen",
   invite_title2: "Per Link einladen",
   invite_more2: "Andere App",
-  invite_sub2: "Wer auf den Link tippt, fügt dich hinzu. Gilt für eine Person, 7 Tage.",
+  invite_sub2: "Sende einen Link: Wer darauf tippt, schickt dir eine Anfrage, und du entscheidest, ob du sie annimmst. Gültig für 7 Tage und eine Person.",
   add_by_id2: "Mit der Nexbeat-ID",
   ph_addid2: "ID oder Link (NX…)",
   add_near_list_on: "Gefundene Handys erscheinen hier.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ Weiterspielen",
   game_save_exit: "💾 Speichern und beenden",
   misc_game_tap_resume: "TIPPEN ZUM FORTFAHREN",
+  wp_ok_applied: "{name} hat den geteilten Hintergrund übernommen",
+  wp_ok_already: "{name} hatte diesen Hintergrund schon",
+  wp_shared_ok: "Geteilt ✓ — {name} hat ihn übernommen",
 };

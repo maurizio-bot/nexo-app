@@ -25,7 +25,7 @@ import { _normId } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { _contactName, _getCurrentContactId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
-import { recordGameResult, recordOppScore } from './game_stats.js';
+import { recordGameResult, recordOppScore, recordMyScore } from './game_stats.js';
 import { t } from './i18n.js';
 // Núcleo PURO reutilizado del modo solo (exportado desde tetris.js sin tocar el solo):
 import { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop, addGarbage, serializeGame, restoreGame } from './tetris.js';
@@ -277,7 +277,11 @@ function _cell(ctx, c, r, cell, color) {
   ctx.fillStyle = color; ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, cell - 2);
   ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(c * cell + 1, r * cell + 1, cell - 2, Math.max(2, (cell - 2) * 0.28));
 }
+// Dueño 08-12: los puntos de una partida a medias (la cierro o la app se va a segundo plano, donde Android puede matarla)
+// cuentan para MI mejor puntaje contra ese rival; ganada/perdida se apunta solo al terminar.
+function _keepMyScore(g) { if (g && !g.over && _myScore(g) > 0) { try { recordMyScore(g.opp, 'tetvs', _myScore(g)); } catch (e) {} } }
 function _closeOverlay() {
+  if (openGid) _keepMyScore(games[openGid]);
   if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
   if (openGid) _saver.now();
   var ov = document.getElementById('tvs-overlay');
@@ -325,6 +329,7 @@ function _autoOpenForContact(cid) {
 }
 try {
   if (typeof window !== 'undefined') {
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') Object.keys(games).forEach(function (k) { _keepMyScore(games[k]); }); });
     window.addEventListener('nexo:ble:openChat', function (e) { var d = (e && e.detail) || {}; _autoOpenForContact(d.contactId || (d.contact && (d.contact.nexoId || d.contact.deviceUUID || d.contact.id)) || ''); });
   }
 } catch (e) {}

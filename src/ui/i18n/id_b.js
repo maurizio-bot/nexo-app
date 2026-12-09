@@ -342,7 +342,7 @@ export default {
   add_near_on: "Mencari… biarkan layar ini terbuka",
   invite_title2: "Undang lewat link",
   invite_more2: "Aplikasi lain",
-  invite_sub2: "Siapa pun yang mengetuk link akan menambahkan Anda. Untuk satu orang, 7 hari.",
+  invite_sub2: "Kirim link: siapa pun yang mengetuknya akan mengirim permintaan kepada Anda dan Anda yang memutuskan apakah menerimanya. Berlaku 7 hari dan untuk satu orang.",
   add_by_id2: "Dengan Nexbeat ID-nya",
   ph_addid2: "ID atau link-nya (NX…)",
   add_near_list_on: "Ponsel yang ditemukan akan muncul di sini.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ Lanjutkan",
   game_save_exit: "💾 Simpan dan keluar",
   misc_game_tap_resume: "KETUK UNTUK LANJUT",
+  wp_ok_applied: "{name} memasang latar yang kamu bagikan",
+  wp_ok_already: "{name} sudah memasang latar ini",
+  wp_shared_ok: "Dibagikan ✓ — {name} sudah memasangnya",
 };

@@ -342,7 +342,7 @@ export default {
   add_near_on: "Đang tìm… hãy giữ màn hình này mở",
   invite_title2: "Mời bằng liên kết",
   invite_more2: "Ứng dụng khác",
-  invite_sub2: "Ai chạm vào liên kết sẽ thêm bạn. Dùng cho một người, trong 7 ngày.",
+  invite_sub2: "Gửi một liên kết: ai chạm vào sẽ gửi cho bạn một lời mời kết bạn và bạn quyết định có chấp nhận hay không. Có hiệu lực 7 ngày và cho một người.",
   add_by_id2: "Bằng Nexbeat ID của họ",
   ph_addid2: "ID hoặc liên kết của họ (NX…)",
   add_near_list_on: "Điện thoại tìm thấy sẽ hiện ở đây.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ Tiếp tục",
   game_save_exit: "💾 Lưu và thoát",
   misc_game_tap_resume: "CHẠM ĐỂ TIẾP TỤC",
+  wp_ok_applied: "{name} đã áp dụng hình nền bạn chia sẻ",
+  wp_ok_already: "{name} đã áp dụng hình nền này từ trước",
+  wp_shared_ok: "Đã chia sẻ ✓ — {name} đã áp dụng",
 };

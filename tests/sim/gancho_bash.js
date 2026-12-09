@@ -66,6 +66,8 @@ function codigoSinCommit(raiz) {
 // B1: commit con código sin la zona sellada
 function revisarCommit(x) {
   const raiz = raizDe(x.dir); if (!raiz) return null;
+  // Dueño 09-12 (B5, autorizado): B1 es del repo de la app; en otro repo (el privado: diagnósticos, plan) no hay zona que correr
+  if (!fs.existsSync(path.join(raiz, 'tests', 'sim', 'zona.js'))) return null;
   let cod; try { cod = codigoSinCommit(raiz); } catch (e) { return null; }
   const guard = cod.filter(G.esGuardado);
   if (!cod.length) return null;

@@ -37,6 +37,7 @@ var DAY = 86400000, SESSION_MS = 120000, SYNC_BUSY_MS = 20000, IDS_PER_PKT = 150
 var SYNC_RESEND_FIRST_MS = 60000, SYNC_RESEND_CAP_MS = 30 * 60000, SYNC_RESEND_FORGET_MS = 6 * 3600000;
 var LOST_RECENT_MS = 48 * 3600000; // pérdida «reciente» = alarma; más vieja = se recupera callada (diag_cuadre.js)
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
+export var SYNC_PTR_FRESH_MS = 10 * 60000; // diag. nx1e50c95d: un puntero en su buzón más viejo que esto no frena el reenvío directo
 export var SYNC_X = 2; // S2/S3 (07-12): versión de lo que se compara (ver cabecera)
 var ATT_RESEND_MAX = 10, GRP_MAX = 20, GRP_GAP_MS = 60000, GRP_EQ_MS = 5 * 60000, GID_RE = /^gr[0-9a-z]{8}$/;
 var FILE_TYPES = { image: 1, video: 1, file: 1, audio: 1 };
@@ -366,7 +367,9 @@ export const ackSync = {
     try {
       var rec = typeof self._blobRecord === 'function' ? self._blobRecord(id) : null, k = String(nx || '').toLowerCase();
       var why = (self._blobOutRunning && self._blobOutRunning.has(id)) ? 'subiendo al buzón de archivos' // i18n-ok: registro
-        : (rec && rec.to && rec.to[k] && rec.to[k] !== 'delivered') ? 'ya está en su buzón de archivos' // i18n-ok: registro
+        // diag. nx1e50c95d (08-12, S24→S23: 71 h esperando con Wi-Fi local entre los dos): solo si su puntero es RECIENTE (< 10 min); uno
+        // más viejo o sin hora (build anterior) ya no lo va a bajar de ahí → se le manda por el camino que haya
+        : (rec && rec.to && rec.to[k] && rec.to[k] !== 'delivered' && rec.at && Date.now() - (rec.at[k] || 0) < SYNC_PTR_FRESH_MS) ? 'ya está en su buzón de archivos' // i18n-ok: registro
         : (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) ? 'se está enviando' : '';
       if (why) { console.log('[SYNC] ' + nx + ': ' + id + ' le falta pero ' + why + ': no se manda por otro camino'); return Promise.resolve(false); }
     } catch (eB) {}

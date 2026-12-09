@@ -5,6 +5,7 @@
 //  E3  B vuelve: A lo ve en línea en < 10 s y B no mandó NINGÚN saludo (solo su aviso: un sobre para todos);
 //  E4  A abre el chat de B con su aviso reciente: no le saluda (gratis).
 //  E5  (SEG-2) otro contacto de B, con la llave de presencia de B, falsifica un aviso «de B» ante A: A lo descarta (firma de identidad).
+//  E6  (3248, F2-V7) tras reiniciar, un aviso viejo de B repetido ya no se acepta (el último aceptado queda guardado).
 // Contraprueba: 3231 (sin presencia): E1 y E2 fallan.
 // Uso: node presenciae2e.js <dir_build>
 'use strict';
@@ -134,8 +135,17 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   await netA._onPres(ev5);
   await sleep(300);
   r.E5_falso_rechazado = r.E5_firmante_reconocido && (netA.peers.get(idB) || {}).fcmToken === tokAntes && (netA.peers.get(idB) || {}).onion !== body5.o;
+  // E6 (prueba destructiva 3248, F2-V7): tras reiniciar (la memoria del último aviso se pierde), un aviso VIEJO de B repetido ya no se
+  // acepta: el último aceptado queda guardado (base: se acepta)
+  const evB = [].concat(r1.events, r2.events).filter((ev) => ev.kind === 30078 && netA.presAuth && netA.presAuth.get(ev.pubkey) === idB).sort((a, b) => a.created_at - b.created_at);
+  const pB6 = netA.peers.get(idB) || {};
+  r.E6_hay_aviso = evB.length > 1 && !!(netA.state.peerPresT && netA.state.peerPresT[idB]);
+  pB6.presT = 0; // como tras reiniciar la app
+  if (evB.length) await netA._onPres(evB[0]);
+  await sleep(200);
+  r.E6_viejo_descartado = r.E6_hay_aviso && !((netA.peers.get(idB) || {}).presT > 0);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && !r.errores.length;
+  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && r.E6_viejo_descartado && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRESENCIAE2E ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_presenciae2e.txt'), logs.join('\n'));

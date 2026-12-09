@@ -28,6 +28,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
     class Info(val kind: Kind, val from: String, val msgId: String, val quiet: Boolean, val what: String, val call: Boolean = false, val group: String = "", val callEnd: String = "", val video: Boolean = false)
 
     companion object {
+        const val FILE = "nexo_bg_inbox.jsonl"
         private val NX = Regex("^nx[0-9a-z]{8}$")
         private val MSG_ID = Regex("^[A-Za-z0-9_.:-]{1,80}$") // S-B6 (23-11)
         // 3087 (punto débil de llamadas: «con la app cerrada, si el que llama cuelga, sigue sonando hasta 45 s»): la señal de colgar va
@@ -133,6 +134,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
     }
 
     @Synchronized fun add(deviceId: String, json: String): Boolean {
+        AtRestStore.ensurePlain(file)   // diag. nx126df3f4 (como NetForApp)
         if (file.exists() && file.length() + json.length > maxBytes) return false
         file.appendText(JSONObject().put("d", deviceId).put("c", json).put("ts", System.currentTimeMillis()).toString() + "\n")
         return true
@@ -144,6 +146,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
     // Todo lo guardado, en orden, y el buzón queda vacío. Ronda 2767: con la hora a la que llegó (antes se perdía y en
     // el chat todo lo recibido con la app cerrada salía con la hora de abrirla)
     @Synchronized fun drain(): List<Item> {
+        AtRestStore.ensurePlain(file)   // diag. nx126df3f4: cifrado por una build anterior → se descifra (o se aparta), no se borra
         if (!file.exists()) return emptyList()
         val out = mutableListOf<Item>()
         file.readLines().forEach { line -> try { val o = JSONObject(line); out.add(Item(o.getString("d"), o.getString("c"), o.optLong("ts", 0L))) } catch (e: Exception) {} }
@@ -151,5 +154,5 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
         return out
     }
 
-    @Synchronized fun size(): Int = if (file.exists()) file.readLines().count { it.isNotBlank() } else 0
+    @Synchronized fun size(): Int { AtRestStore.ensurePlain(file); return if (file.exists()) file.readLines().count { it.isNotBlank() } else 0 }
 }

@@ -6,7 +6,7 @@
 import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
-import { takeInviteCode, inviteCodeOk, inviteEntry, inviteExtra } from './invite.js'; // 3129: enlace de invitación
+import { takeInviteCode, inviteCodeOk, inviteExtra } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js';
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
@@ -395,43 +395,20 @@ export const BLE_LINK_METHODS = {
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || '', invite: true });
       return;
     }
-    // Seguridad 07-12 (punto 2c): un enlace NUEVO (con secreto de 128 bits) solo agrega solo con su secreto y la solicitud sellada con mi
-    // clave; con el código de 8 a secas (una build anterior que no lee el secreto) va a la bandeja como «aceptó tu invitación» (a mano).
-    // Un enlace de antes (sin secreto) sigue como hasta ahora hasta que caduque (7 días).
-    var invE = !isMyAcc && info.kind === 'req' && info.ic ? inviteEntry(info.ic) : null;
-    var invAuto = !!invE && !invE.used && (!invE.s || (info.is === invE.s && info.sealed));
-    if (invAuto && takeInviteCode(info.ic, true)) {
-      self.addSharedContacts([{ nexoId: nx, name: name || '', publicKey: pk, nt: 1 }], null, { quiet: true });
-      self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
-      if (self.net) self.net.greet();
-      var _mpi = myProfile();
-      console.log('[INVITE] ' + nx + ' entró con mi invitación: agregado (con aviso para deshacer)');
-      // (punto 2d) ya no en silencio: «X se agregó con tu enlace. ¿Lo conoces? [Deshacer]» (primeros.js)
-      _safeDispatchEvent('nexo:invite:joined', { id: nx, name: name || '', undo: true });
-      var accX = { ph: maskPhone(_mpi.phone), em: maskEmail(_mpi.email), ic: info.ic };
-      if (info.sl) accX.sealTo = pk; // sabe abrir lo sellado: mi «sí» va sellado con su clave
-      if (self.net) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX).catch(function() {});
-      return;
-    }
+    // Prueba destructiva 3248 (decisión C del dueño, 08-12): quien entra con MI enlace ya NO se agrega solo: el enlace es un pase al
+    // portador (quien lo tenga, reenviado o robado, entraba con su propia clave y el nombre que quisiera). Va a la bandeja como «aceptó tu
+    // invitación» y se acepta a mano; al aceptar le devuelvo el código y él me agrega solo (lo pidió él al tocar mi enlace). Antes
+    // (seguridad 07-12, puntos 2c/2d): el enlace nuevo con su secreto agregaba solo con aviso para deshacer.
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
-    // 3129: trae el código de una invitación MÍA vigente → «aceptó tu invitación» (un uso). Se sigue aceptando a mano (SEC-2).
-    var inv = !!(prev && prev.inv) || (!isMyAcc && !!(info && info.ic) && takeInviteCode(info.ic, true));
+    // 3129: trae el código de una invitación MÍA vigente → «aceptó tu invitación» (un uso). Se acepta a mano (SEC-2).
+    var inv = !!(prev && prev.inv) || (!isMyAcc && info.kind === 'req' && !!(info && info.ic) && takeInviteCode(info.ic, true));
     var inbox = all.filter(function(x) { return x.id !== nx; });
-    inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, dev: (info && info.near && info.dev) || '' }); // 3207: near = llegó de cerca
+    // 3248 (decisión C): con su firma comprobada (sg) o sin ella (la tarjeta lo dice), y si sabe abrir lo sellado (sl)
+    inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
+      sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || '') });
     self._reqSave('nexo_req_in', inbox);
     _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc });
     if (info && info.near && typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232
-  },
-
-  // Seguridad 07-12 (punto 2d): «Deshacer» del aviso «X se agregó con tu enlace»: se quita el contacto (su enlace ya está usado: si vuelve
-  // a pedirlo, llega a la bandeja como una solicitud normal)
-  undoInviteJoin(nexoId) {
-    var nx = _normId(nexoId);
-    if (!/^nx[0-9a-z]{8}$/.test(nx) || typeof this.removeContact !== 'function') return false;
-    if (!_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; })) return false;
-    this.removeContact(nx, 'deshecho: entró con mi enlace y no lo conozco'); // i18n-ok: registro
-    console.log('[INVITE] ' + nx + ': agregado con mi enlace, deshecho por el usuario');
-    return true;
   },
 
   // 7A (23-11): alguien que no es contacto me escribe: a Solicitudes («te escribió»), con el mismo freno anti-inundación, y su mensaje
@@ -492,7 +469,12 @@ export const BLE_LINK_METHODS = {
     // devolverle otra 'acc' (evita un ida y vuelta infinito). El canal seguro se enciende con el saludo/greet de arriba.
     if (req.acc) { _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: req.name || '' }); return Promise.resolve(); }
     var _mp = myProfile(); // perfil 2b: al aceptar también mando mis datos enmascarados en la respuesta
-    return (self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mp.phone), em: maskEmail(_mp.email) }) : Promise.resolve()).catch(function() {});
+    var accX = { ph: maskPhone(_mp.phone), em: maskEmail(_mp.email) };
+    // 3248 (decisión C): entró con mi enlace y lo acepté a mano → le devuelvo el código (me agrega solo: lo pidió él) y, si sabe abrir lo
+    // sellado, mi «sí» va sellado con su clave
+    if (req.inv && req.ic) accX.ic = req.ic;
+    if (req.sl) accX.sealTo = req.pk;
+    return (self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : Promise.resolve()).catch(function() {});
   },
 
   // Eliminar una solicitud entrante (no se agrega nada)

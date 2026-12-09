@@ -342,7 +342,7 @@ export default {
   add_near_on: "Buscando… mantén esta pantalla abierta",
   invite_title2: "Invitar con un enlace",
   invite_more2: "Otra app",
-  invite_sub2: "Quien toque el enlace te agrega. Sirve para una persona, 7 días.",
+  invite_sub2: "Manda un enlace: quien lo toque te manda una solicitud y tú decides si la aceptas. Vale 7 días y para una persona.",
   add_by_id2: "Con su Nexbeat ID",
   ph_addid2: "Su ID o su enlace (NX…)",
   add_near_list_on: "Los teléfonos que encuentre aparecerán aquí.",
@@ -679,4 +679,7 @@ export default {
   game_continue: "▶ Continuar",
   game_save_exit: "💾 Guardar y salir",
   misc_game_tap_resume: "TOCA PARA SEGUIR",
+  wp_ok_applied: "{name} aplicó el fondo que compartiste",
+  wp_ok_already: "{name} ya tenía este fondo aplicado",
+  wp_shared_ok: "Compartido ✓ — {name} ya lo tiene aplicado",
 };

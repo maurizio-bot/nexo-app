@@ -5,9 +5,10 @@
 //      sin pedir); «Empezar» pide el Bluetooth (initializeBLE) y la app sigue.
 //  P2  05-12 (dueño, bienvenida ≤ 40 s, §1.9 l): identidad AUTOMÁTICA: sin «¿Cómo te llamas?» (lo ven con el nombre del teléfono hasta que
 //      se ponga el suyo en Perfil) y sin la guía larga de 10 pantallas.
-//  P3  llegó la invitación de Ana (Play/enlace, con su nombre): «Ana te está esperando» → [Hablar con Ana] → conectados SIN que nadie
-//      acepte (el enlace es el «sí» de Ana), se abre el chat con Ana y el saludo listo en la caja. Toques hasta el chat: 2, sin escribir nada.
-//  P4  a Ana le sale «Luis se agregó con tu enlace. ¿Lo conoces?» con [Deshacer] (seguridad 07-12; antes «Luis ya está en Nexbeat»).
+//  P3  llegó la invitación de Ana (Play/enlace, con su nombre): «Ana te está esperando» → [Hablar con Ana] → C2 (dueño 08-12: el enlace
+//      MANDA UNA SOLICITUD, no es pase directo): «Solicitud enviada a Ana», nadie se agrega solo; Ana la acepta a mano → conectados, se
+//      abre el chat con Ana y el saludo listo en la caja. Toques de Luis hasta el chat: ≤ 3, sin escribir nada.
+//  P4  Ana la ve en «Solicitudes para ti» como «te mandó su solicitud con tu enlace»; ya no sale «se agregó con tu enlace · Deshacer».
 //  P5  los avisos NO se piden al abrir; con el PRIMER CONTACTO (05-12): «¿Te aviso cuando Ana te escriba?» → el diálogo de Android.
 //  P6  nada encima del primer chat: ni el aviso de batería ni el de versión nueva.
 //  P7  M (sin enlace): tras la portada, la lista vacía trae (05-12) invitar con enlace, «Tengo su ID o su enlace», «Cerca de ti» en positivo
@@ -106,18 +107,26 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P12_sin_nombre_no_conecta = !A.bi.pendingRequests().length && !hasContact(A, L.bi.localNexoId.toLowerCase());
   const nin = $(L, 'nexo-name-input'); if (nin) { nin.value = 'Luis'; nin.dispatchEvent(new L.win.Event('input', { bubbles: true })); }
   toques.push('Confirmar mi nombre'); click(L, $(L, 'nexo-name-ok'));
-  r.P3_conectados = await waitFor(() => hasContact(A, L.bi.localNexoId.toLowerCase()) && hasContact(L, idA), 40000);
+  const idL = L.bi.localNexoId.toLowerCase();
+  // C2: sale la solicitud (con el código del enlace) y NADIE se agrega solo (contraprueba: lo de antes agregaba al momento)
+  r.P3_solicitud = await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idL && x.inv), 40000);
+  r.P3_dice_enviada = await waitFor(() => /Solicitud enviada a Ana/.test(txt(L, 'nx-espera')), 5000);
+  await sleep(1500);
+  r.P3_nadie_solo = !hasContact(A, idL) && !hasContact(L, idA);
+  // P4: Ana la ve en su bandeja como «te mandó su solicitud con tu enlace», sin el aviso viejo «se agregó con tu enlace · Deshacer»
+  r.P4_bandeja = A.bi.pendingRequests().map((x) => x.id + (x.inv ? '+inv' : ''));
+  r.P4_sin_aviso_viejo = !/se agregó con tu enlace/.test(txt(A, 'nx-pri-toast')) && !$(A, 'nx-pri-undo');
+  // Ana acepta a mano → conectados; a Luis se le abre el chat con Ana (la pantalla seguía abierta)
+  try { await A.bi.acceptRequest(idL); } catch (e) {}
+  r.P3_conectados = await waitFor(() => hasContact(A, idL) && hasContact(L, idA), 40000);
   r.P3_espera_txt = txt(L, 'nx-espera').slice(0, 160); r.P3_bandejaA = A.bi.pendingRequests().map((x) => x.id + (x.inv ? '+inv' : ''));
   r.P3_sin_bandeja = !A.bi.pendingRequests().length && !L.bi.pendingRequests().length;
   r.P3_chat_abierto = await waitFor(() => { const c = L.win.NEXO.app && L.win.NEXO.app.activeContact; return !!c && String(c.nexoId || c.id || '').toLowerCase() === idA && !$(L, 'nx-espera'); }, 10000);
   r.P10_chat_txt = (await waitFor(() => /responder/.test(txt(L, 'nx-pista')), 6000)) ? 'sale' : 'no';
   r.P3_saludo = await waitFor(() => /Ya estoy en Nexbeat/.test(($(L, 'message-input') || {}).value || ''), 5000);
   r.P3_toques = toques.length;
-  r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
-
-  // P4: a Ana le sale «Luis ya está en Nexbeat»
-  // seguridad 07-12 (punto 2d): ya no en silencio: «Luis se agregó con tu enlace. ¿Lo conoces?» con [Deshacer]
-  r.P4_aviso = await waitFor(() => /(L|Luis) se agregó con tu enlace/.test(txt(A, 'nx-pri-toast')) && !!$(A, 'nx-pri-undo'), 5000);
+  r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_solicitud && r.P3_dice_enviada && r.P3_nadie_solo && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
+  r.P4_aviso = r.P4_bandeja.indexOf(idL + '+inv') >= 0 && r.P4_sin_aviso_viejo;
 
   // P5: avisos con el primer contacto (antes de mandar nada)
   r.P5_tarjeta = await waitFor(() => /¿Te aviso cuando Ana te escriba\?/.test(txt(L, 'nx-pri-ask')), 6000);

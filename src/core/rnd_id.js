@@ -3,10 +3,14 @@
 var B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
 export function rndId(n) {
   n = n || 6;
-  var u = new Uint8Array(n), s = '';
+  var s = '';
   var c = (typeof globalThis !== 'undefined' && globalThis.crypto) || (typeof window !== 'undefined' && window.crypto);
-  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(u);
-  else for (var i = 0; i < n; i++) u[i] = Math.floor(Math.random() * 256); // i18n-ok: sin WebCrypto (no pasa en Android)
-  for (var k = 0; k < n; k++) s += B36.charAt(u[k] % 36);
+  // Prueba destructiva 3248 (F4-5): sin sesgo: solo bytes < 252 (7 × 36); con «% 36» de todo el byte, 0–3 salían un 14 % más
+  while (s.length < n) {
+    var u = new Uint8Array(n * 2);
+    if (c && typeof c.getRandomValues === 'function') c.getRandomValues(u);
+    else for (var i = 0; i < u.length; i++) u[i] = Math.floor(Math.random() * 256); // i18n-ok: sin WebCrypto (no pasa en Android)
+    for (var k = 0; k < u.length && s.length < n; k++) if (u[k] < 252) s += B36.charAt(u[k] % 36);
+  }
   return s;
 }

@@ -2,6 +2,7 @@ import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedi
 import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
+import { afterArrivals } from './llegadas.js'; // dueño 09-12: la sincronía arranca después de que entre lo recibido
 // Métodos de BleAckSystem: RECEPCIÓN: trozos que llegan, armado, NACK y ack de bloque, sincronía de sesión.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 // (e) 08-12: memoria que tienen los mensajes a medias (los trozos guardados, `mem`) de un enlace y de todos
@@ -647,7 +648,8 @@ export const ackIncoming = {
     if (!self._syncFromLinkOwner(deviceId, peerNexoId)) return;
     var myLastSeq = 0;
     if (window.vaultLoadMessages && peerNexoId) {
-      window.vaultLoadMessages(peerNexoId).then(function(msgs) {
+      // dueño 09-12: mi resumen va DESPUÉS de que entre lo recibido (si no, el otro ve «me falta» lo que ya me llegó y lo reenvía)
+      afterArrivals(self.ble, 'respuesta de sincronía a ' + peerNexoId).then(function() { return window.vaultLoadMessages(peerNexoId); }).then(function(msgs) {
         if (msgs && msgs.length > 0) {
           myLastSeq = _maxSeqFromPeer(msgs);
         }
@@ -765,7 +767,8 @@ export const ackIncoming = {
     var self = this;
     var myLastSeq = 0;
     if (window.vaultLoadMessages) {
-      Promise.all([window.vaultLoadMessages(peerNexoId), self._syncSummary(peerNexoId, 0).catch(function() { return null; })]).then(function(rr) {
+      // dueño 09-12 («la sincronía arranca DESPUÉS de que hayan llegado»): frío, vuelta a la app, abrir el chat desde el aviso, saludo del enlace
+      afterArrivals(self.ble, 'sincronía con ' + peerNexoId).then(function() { return Promise.all([window.vaultLoadMessages(peerNexoId), self._syncSummary(peerNexoId, 0).catch(function() { return null; })]); }).then(function(rr) {
         var msgs = rr[0], S1 = rr[1];
         myLastSeq = _maxSeqFromPeer(msgs);
         // C-N10: número al azar que la respuesta («sr») tiene que firmar (uno por enlace; vale 2 min)

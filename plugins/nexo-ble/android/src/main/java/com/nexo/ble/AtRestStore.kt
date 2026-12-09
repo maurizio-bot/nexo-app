@@ -25,6 +25,42 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         private const val TAG_BITS = 128
         private val rnd = SecureRandom()
 
+        /** Diag. nx126df3f4 (09-12, Honor 3248): archivos «nexo_» que el Kotlin lee y escribe DIRECTO (no por esta clase): van en claro.
+         *  migrateAll() cifraba nexo_netbg_forapp.jsonl y NetForApp.drain(), que lo lee como texto, no hallaba líneas y lo BORRABA: el
+         *  mensaje recibido con la app cerrada (✓✓ ya dada) se perdía. Es la lista que usa el plugin como `skip` (una sola, compartida). */
+        val NATIVE_PLAIN: Set<String> = setOf("nexo_native_log.txt", "nexo_netbg_forapp.jsonl", "nexo_bg_inbox.jsonl", "nexo_last_crash.txt")
+        /** Descifra el contenido de un archivo «NXE1» (lo pone el plugin con la clave del Keystore; null = sin clave ahora). */
+        @Volatile var plainReader: ((ByteArray) -> ByteArray?)? = null
+
+        /** Deja [f] en claro antes de leerlo o escribirle. Si quedó cifrado (una build anterior lo migró), se aparta a «f.nxe» (NUNCA se
+         *  borra) y, en cuanto haya clave, se descifra y se pone DELANTE de lo que haya llegado después. */
+        fun ensurePlain(f: File) {
+            try {
+                val aside = File(f.path + ".nxe")
+                if (f.exists() && fileHeadEncrypted(f)) {
+                    if (!aside.exists()) { if (!f.renameTo(aside)) return }
+                    else {   // ya había uno apartado: este solo se puede abrir con clave
+                        val plain = try { plainReader?.invoke(f.readBytes()) } catch (e: Throwable) { null } ?: return
+                        val tmp = File(f.path + ".nxtmp"); tmp.writeBytes(plain); if (!tmp.renameTo(f)) { tmp.delete(); return }
+                    }
+                }
+                if (!aside.exists()) return
+                val old = try { plainReader?.invoke(aside.readBytes()) } catch (e: Throwable) { null } ?: return
+                val rest = if (f.exists()) f.readBytes() else ByteArray(0)
+                val glue = if (old.isNotEmpty() && old[old.size - 1] != '\n'.code.toByte()) byteArrayOf('\n'.code.toByte()) else ByteArray(0)
+                val tmp = File(f.path + ".nxtmp")
+                tmp.writeBytes(old + glue + rest)
+                if (tmp.renameTo(f)) aside.delete() else tmp.delete()
+            } catch (e: Throwable) { }
+        }
+
+        private fun fileHeadEncrypted(f: File): Boolean {
+            if (f.length() < MAGIC.size + IV_LEN) return false
+            val head = ByteArray(MAGIC.size + IV_LEN)
+            f.inputStream().use { var n = 0; while (n < head.size) { val r = it.read(head, n, head.size - n); if (r < 0) break; n += r } }
+            return isEncrypted(head)
+        }
+
         fun isEncrypted(b: ByteArray): Boolean =
             b.size >= MAGIC.size + IV_LEN && b[0] == MAGIC[0] && b[1] == MAGIC[1] && b[2] == MAGIC[2] && b[3] == MAGIC[3]
 

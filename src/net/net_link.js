@@ -36,7 +36,7 @@ import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
 import { isBlocked, blockedIds } from '../ui/bloqueo.js';
 import { fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
-import { noNetStep, DEFAULT_RELAYS, SPARE_RELAYS, OWN_PUBLIC_BACKUP, OWN_BLOB_PAR, _relaySafe, _nid, _plugin, STATE_FILE, RELAY_BG_PROBE_MS, TICK_MS, _cat, _utf8, _scalar, _day, _reqScalar, _reqTagPub, UP_MS, RELAY_IDLE_PROBE_MS, netEventValid, _unb64, _reqAesKey, TTL_CHUNK, TTL_MSG, TTL_RT, _rnd, _b64, MAX_CONTENT, TTL_HELLO, _event, KIND, HELLO_MS } from './net_link_shared.js';
+import { noNetStep, DEFAULT_RELAYS, SPARE_RELAYS, OWN_PUBLIC_BACKUP, OWN_BLOB_PAR, _relaySafe, _nid, _plugin, STATE_FILE, RELAY_BG_PROBE_MS, TICK_MS, _cat, _utf8, _scalar, _day, _reqScalar, _reqTagPub, UP_MS, RELAY_IDLE_PROBE_MS, netEventValid, _unb64, _reqAesKey, TTL_CHUNK, TTL_MSG, TTL_RT, _rnd, _b64, MAX_CONTENT, TTL_HELLO, _event, KIND, HELLO_MS, RELAY_PROBE_ID } from './net_link_shared.js';
 import { e2eIdentityDH, e2eMyPublicKey, e2eSealAnon } from '../vault/e2e_crypto.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { hmac } from '@noble/hashes/hmac.js';
@@ -57,6 +57,7 @@ import { netPres, PRES_KIND, PRES_FRESH_MS } from './net_pres.js'; // 06-12: un 
 
 var REFRESH_QUIET_MS = 30000, REFRESH_GAP_MS = 60000; // 3130: deslizar no vuelve a pedir a un relé que entrega en vivo, y 1 vez/min
 var HELLO_SAME_MS = 5000, HELLO_DORMANT_MS = 1800000; // 01-12: saludo repetido / contacto dormido
+var ARRIVALS_MAX_MS = 6000, ARR_RELAY_RECENT_MS = 600000; // puerta de llegadas (dueño 09-12): la sincronía espera lo recibido como mucho esto (src/ui/llegadas.js)
 var ENTRY_MS = 600000;        // 06-12: volver tras ≥ 10 min fuera = entrada nueva (un saludo al abrir el chat por contacto y entrada)
 var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, como mucho uno cada 20 s por contacto
 // Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
@@ -124,6 +125,7 @@ export class NetLink {
     try { if (pl && typeof pl.getFcmToken === 'function') { var ft = await pl.getFcmToken(); if (ft && ft.token) self._wakeSeal(ft); } } catch (e) {} // 14A: el sello si lo hay
     try { if (self.state.peerFcm) Object.keys(self.state.peerFcm).forEach(function(nx) { self._peer(nx).fcmToken = self.state.peerFcm[nx]; }); } catch (e) {}
     self._drainPending = true; // 3033: al arrancar, lo que la parte nativa recibió con la app cerrada entra ya (ver _drainBg)
+    self._arrBegin(); // puerta de llegadas: la sincronía espera a que entre lo recibido
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() {
       // A segundo plano: la parte nativa sigue desde lo último que vio la app
       // 3099 (S24 3054 14-11 17:48: «Relés listos tras el cambio de red en 3173,6 s»): lo que tarde con la app en segundo plano no es
@@ -137,6 +139,7 @@ export class NetLink {
         if (!self._hiddenAt || Date.now() - self._hiddenAt >= ENTRY_MS) self._entry = (self._entry || 0) + 1; // 06-12: entrada nueva (≥ 10 min fuera)
         self._hiddenAt = 0;
         self._drainPending = true; // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés
+        self._arrBegin(); // puerta de llegadas (dueño 09-12)
         self._backAt = Date.now(); // 30-11: margen al volver (ver «En línea / desconectado»)
         self.tick().then(function() { self._helloAll(true); });
       }
@@ -407,6 +410,37 @@ export class NetLink {
   // o más si un relé no contestaba). Ahora la parte nativa guarda los eventos que recibió y aquí entran en el acto, por el
   // mismo camino que los del relé (firma, pareja, repetidos: _onEvent). Lo que luego mande el relé ya está visto.
   async _drainBg() {
+    try { return await this._drainBg0(); } finally { this._arrDrained = true; this._arrDrainAt = Date.now(); } // puerta de llegadas: lo de la parte nativa ya entró
+  }
+  // PUERTA DE LLEGADAS (dueño 09-12, src/ui/llegadas.js): desde el arranque o la vuelta a la app, ¿ya entró lo recibido? = drenado
+  // nativo hecho y un relé respondió (EOSE) desde entonces (lo que el relé mandó antes por esa conexión ya llegó: va en orden). Los
+  // relés abiertos sin EOSE nuevo reciben una pregunta mínima (REQ por un id que no existe: contestan EOSE). Sin red o sin relés, no
+  // se espera a ellos. Tope ARRIVALS_MAX_MS.
+  _arrBegin() { this._arrSince = Date.now(); this._arrDrained = false; this._arrProbed = false; this._arrTicked = false; }
+  arrivalsSettled() {
+    var since = this._arrSince || 0, self = this;
+    if (!since) return true;
+    var tope = Date.now() - since >= ARRIVALS_MAX_MS;
+    if (!self._arrDrained) {
+      if (tope) { self._arrSince = 0; console.log('[NET] Puerta de llegadas: tope de ' + ARRIVALS_MAX_MS / 1000 + ' s sin la lectura de la parte nativa, la sincronía sigue'); return true; } // i18n-ok: registro
+      // el drenado va dentro del tick (cada TICK_MS): si aún no corrió con identidad, que corra ya (no esperar 15 s)
+      if (!self._arrTicked && self.me()) { self._arrTicked = true; setTimeout(function() { try { self.tick(); } catch (e) {} }, 0); }
+      return false;
+    }
+    // sin red, sin relés o sin ningún relé abierto en los últimos ARR_RELAY_RECENT_MS (no hay de quién esperar nada: lo de la parte nativa ya
+    // entró), no se espera a los relés (09-12, btcopias: sin relés alcanzables cada sincronía esperaba el tope entero)
+    var offline = (typeof navigator !== 'undefined' && navigator.onLine === false) || !self.relayUrls().length || Date.now() - (self._relUpAt || 0) > ARR_RELAY_RECENT_MS;
+    var ok = offline, open = [];
+    self.relays.forEach(function(r) { if (r.open && r.ws) { open.push(r); if ((r.eoseAt || 0) >= since) ok = true; } });
+    if (!ok && open.length && !self._arrProbed) {
+      self._arrProbed = true;
+      open.forEach(function(r) { self._send(r, ['REQ', 'pa' + bytesToHex(_rnd(4)), { ids: [RELAY_PROBE_ID], limit: 1 }]); });
+    }
+    if (!ok && tope) { console.log('[NET] Puerta de llegadas: tope de ' + ARRIVALS_MAX_MS / 1000 + ' s sin respuesta de los relés, la sincronía sigue'); ok = true; } // i18n-ok: registro
+    if (ok) self._arrSince = 0;
+    return ok;
+  }
+  async _drainBg0() {
     var pl = _plugin();
     if (!pl || typeof pl.netBgDrain !== 'function') return 0;
     var res = null;

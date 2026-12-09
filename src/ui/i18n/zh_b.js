@@ -342,7 +342,7 @@ export default {
   add_near_on: "正在搜索… 请保持此页面打开",
   invite_title2: "用链接邀请",
   invite_more2: "其他应用",
-  invite_sub2: "点按链接的人就会添加你。限一人使用，7 天内有效。",
+  invite_sub2: "发送一个链接：点按链接的人会向你发送请求，由你决定是否接受。7 天内有效，限一人使用。",
   add_by_id2: "通过对方的 Nexbeat ID",
   ph_addid2: "对方的 ID 或链接（NX…）",
   add_near_list_on: "找到的手机会显示在这里。",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ 继续",
   game_save_exit: "💾 保存并退出",
   misc_game_tap_resume: "点击继续",
+  wp_ok_applied: "{name} 已应用你分享的背景",
+  wp_ok_already: "{name} 之前就已应用这个背景",
+  wp_shared_ok: "已分享 ✓ — {name} 已应用",
 };

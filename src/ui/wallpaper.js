@@ -47,6 +47,7 @@ var _list = '';           // data URL o '' (sin fondo)
 var _chat = '';           // fondo global de chats
 var _per = new Map();      // NEXO ID -> data URL (fondo por chat concreto; '' = sin fondo propio)
 var _perFrom = new Map();  // NEXO ID / grupo -> quién compartió ese fondo ('' = lo eligió el usuario)
+var _okH = new Map();      // NEXO ID -> huella del fondo que SU teléfono confirmó tener aplicado («wpok», dueño 08-12)
 var _curNx = '';           // contacto del chat abierto ahora (para pintar y para el botón)
 var _applied = '';         // lo que está pintado ahora mismo (para el simulador; el navegador real pinta #app)
 var _outIds = new Map();    // id de la copia oculta compartida -> NEXO ID (se borra al entregarse)
@@ -117,7 +118,7 @@ function _ensurePer(nx) {
   return _load(CHATP_FILE(nx)).then(function(o) {
     var img = (o && typeof o.img === 'string' && IMG_RE.test(o.img)) ? o.img : '';
     // No pisar un valor puesto mientras tanto (el usuario eligió/recibió un fondo antes de que terminara la lectura)
-    if (!_per.has(nx)) { _per.set(nx, img); _perFrom.set(nx, (img && o && NX_RE.test(_normId(o.from))) ? _normId(o.from) : ''); }
+    if (!_per.has(nx)) { _per.set(nx, img); _perFrom.set(nx, (img && o && NX_RE.test(_normId(o.from))) ? _normId(o.from) : ''); if (o && typeof o.ok === 'string' && !_okH.has(nx)) _okH.set(nx, o.ok); }
     return _per.get(nx) || '';
   });
 }
@@ -184,10 +185,18 @@ export function setChatWallpaperFor(nx, dataUrl, from) {
   nx = _normId(nx);
   if (!CHAT_RE.test(nx) || !IMG_RE.test(dataUrl || '') || dataUrl.length > MAX_LEN) return false;
   var fr = NX_RE.test(_normId(from)) ? _normId(from) : '';
-  _per.set(nx, dataUrl); _perFrom.set(nx, fr); _save(CHATP_FILE(nx), fr ? { img: dataUrl, from: fr } : { img: dataUrl });
+  _per.set(nx, dataUrl); _perFrom.set(nx, fr); _savePer(nx);
   if (_curNx === nx) _paint(dataUrl);
   return true;
 }
+function _savePer(nx) {
+  var img = _per.get(nx) || '', o = { img: img }, fr = _perFrom.get(nx) || '', ok = _okH.get(nx) || '';
+  if (img && fr) o.from = fr;
+  if (img && ok) o.ok = ok;   // la confirmación de su teléfono (vale mientras el fondo sea el mismo: se compara la huella)
+  _save(CHATP_FILE(nx), o);
+}
+// ¿Su teléfono confirmó tener aplicado ESTE fondo (el de ahora)? Solo por su «wpok», nunca por haberlo mandado (dueño 08-12)
+export function wallpaperConfirmedBy(nx) { nx = _normId(nx); var img = chatWallpaperFor(nx); return !!img && _okH.get(nx) === _hash(img); }
 // Carga (si hace falta) el fondo propio de ese chat o grupo: { img, from } (from = quién lo compartió; '' = elegido aquí)
 export function ensureChatWallpaperFor(nx) {
   nx = _normId(nx);
@@ -220,7 +229,7 @@ export function useGroupWpOffer(gid) {
 export function clearChatWallpaperFor(nx) {
   nx = _normId(nx);
   if (!CHAT_RE.test(nx)) return;
-  _per.set(nx, ''); _perFrom.set(nx, ''); _save(CHATP_FILE(nx), { img: '' });
+  _per.set(nx, ''); _perFrom.set(nx, ''); _okH.delete(nx); _save(CHATP_FILE(nx), { img: '' });
   if (_curNx === nx) _paint(_chat);   // vuelve al global de chats (o negro si no hay)
 }
 // Compartir el fondo de ESTE chat con el contacto (a propósito): acción oculta cifrada E2E, como la foto de perfil.
@@ -238,9 +247,14 @@ export function shareChatWallpaper(nx) {
 export function applyChatWallpaper(sender, act) {
   var nx = _normId(sender), img = (act && typeof act.img === 'string') ? act.img : '';
   if (!NX_RE.test(nx) || (img && (!IMG_RE.test(img) || img.length > MAX_LEN))) return;
-  _per.set(nx, img);
+  var ya = !!img && _per.get(nx) === img;   // ya lo tenía aplicado (el mismo fondo)
+  _per.set(nx, img); _perFrom.set(nx, '');
   _save(CHATP_FILE(nx), { img: img });
   var here = (_curNx === nx);
+  // Dueño 08-12: le confirmo DE VERDAD que lo tengo aplicado (acción oculta con su huella): solo con eso le sale «aplicado» a quien lo compartió
+  var wpok = { type: 'nexo_act', act: 'wpok', h: _hash(img || ''), ya: ya ? 1 : 0 };
+  if (img) { try { var okId = _sendTextTo(nx, JSON.stringify(wpok), '', true); if (okId) _outIds.set(okId, nx); } catch (e) {} } // su copia oculta se borra al entregarse
+  if (ya) { console.log('[WP] ' + nx + ' me compartió un fondo que ya tenía aplicado: se lo confirmo'); return; }
   if (here) _paint(img || _chat);   // si estoy en ese chat, se ve al instante (por _curNx, sin depender de la clase del body)
   // #dueño 04-11: antes se aplicaba EN SILENCIO (y solo repintaba si justo estabas en ese chat). El fondo llegaba
   // bien (el diagnóstico lo confirma) pero el dueño creía que «no funcionaba» porque no veía nada. Ahora: aviso
@@ -251,6 +265,18 @@ export function applyChatWallpaper(sender, act) {
       (here ? '' : t('wp_open_to_see', ' — abre el chat para verlo')), 4200);
   } catch (e) {}
   console.log('[WP] Fondo de chat ' + (img ? 'recibido' : 'quitado') + ' de ' + nx);
+}
+
+// Su teléfono confirma que tiene aplicado el fondo que le compartí («wpok» con la huella): solo cuenta si es el fondo de AHORA
+export function onWallpaperAck(sender, act) {
+  var nx = _normId(sender), h = act && typeof act.h === 'string' ? act.h.substring(0, 16) : '';
+  if (!NX_RE.test(nx) || !h) return;
+  return _ensurePer(nx).then(function(img) {
+    if (!img || _hash(img) !== h) { console.log('[WP] ' + nx + ' confirmó un fondo que ya no es el de este chat: no cuenta'); return; }
+    _okH.set(nx, h); _savePer(nx);
+    console.log('[WP] ' + nx + (act.ya ? ' ya tenía' : ' aplicó') + ' el fondo que le compartí (lo confirma su teléfono)');
+    try { _showInfoToast('✅ ' + (act.ya ? t('wp_ok_already', '{name} ya tenía este fondo aplicado') : t('wp_ok_applied', '{name} aplicó el fondo que compartiste')).replace(/\{name\}/g, function() { return _nameOf(nx); }), 4200); } catch (e) {}
+  });
 }
 
 // Reduce la foto elegida (lado mayor maxEdge, JPEG) para no cargar el fondo con una imagen enorme.
@@ -369,7 +395,7 @@ function _openSheet() {
       '<div class="nx-sheet-title">' + t('wp_sheet_title', 'Fondo de este chat') + '</div>' +
       '<div class="nx-sheet-note">' + t('wp_sheet_sub', 'Una foto de fondo solo para este chat (manda sobre el fondo general de chats).') + '</div>' +
       _wpRow('nexo-wp-pick', 'nx-image', has ? t('wp_change', 'Cambiar la foto…') : t('wp_set', 'Elegir una foto…')) +
-      (has ? _wpRow('nexo-wp-share', 'nx-share', t('wp_share', 'Compartir este fondo con ') + _escH(name)) +
+      (has ? _wpRow('nexo-wp-share', 'nx-share', wallpaperConfirmedBy(nx) ? _escH(t('wp_shared_ok', 'Compartido ✓ — {name} ya lo tiene aplicado').replace(/\{name\}/g, function() { return name; })) : t('wp_share', 'Compartir este fondo con ') + _escH(name)) +
              _wpRow('nexo-wp-remove', 'nx-trash', t('wp_remove', 'Quitar el fondo de este chat')) : '') +
       _wpRow('nexo-wp-close', 'mm-cancel', t('close', 'Cerrar')) +
       '</div>';

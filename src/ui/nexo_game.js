@@ -22,9 +22,13 @@ export function loadScores() {
     return Array.isArray(arr) ? arr.filter(function(e) { return e && typeof e.score === 'number'; }) : [];
   } catch (e) { return []; }
 }
-export function addScore(score, saved) {
+export function addScore(score, saved, id) {
+  // id (dueño 08-12): la misma partida se ACTUALIZA, sin duplicar (se guarda también al cerrarla a medias / app en segundo plano).
   var list = loadScores();
-  list.push({ score: Math.max(0, Math.floor(score) || 0), saved: Math.max(0, Math.floor(saved) || 0), ts: Date.now() });
+  if (id) list = list.filter(function(e) { return e.id !== id; });
+  var ent = { score: Math.max(0, Math.floor(score) || 0), saved: Math.max(0, Math.floor(saved) || 0), ts: Date.now() };
+  if (id) ent.id = id;
+  list.push(ent);
   list.sort(function(a, b) { return b.score - a.score; });
   list = list.slice(0, 10);
   try { if (window.localStorage) window.localStorage.setItem(LB_KEY, JSON.stringify(list)); } catch (e) {}
@@ -209,8 +213,11 @@ export function openNexoGame() {
 
   function boom(x, y, color) { for (var i = 0; i < 7; i++) { var a = Math.random() * 6.28, s = 40 + Math.random() * 90; G.parts.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.45, t: 0, color: color }); } }
   function hit(ax, ay, ar, bx, by, br) { var dx = ax - bx, dy = ay - by; return (dx * dx + dy * dy) <= (ar + br) * (ar + br); }
-  function gameOver() { G.over = true; G.running = false; G.scores = addScore(G.score, G.saved); }
-  function restart() { G.bullets = []; G.meteors = []; G.contacts = []; G.parts = []; G.power = null; G.score = 0; G.lives = 3; G.saved = 0; G.triple = 0; G.over = false; G.started = true; G.running = true; G.tMeteor = G.tContact = G.tPower = G.t = 0; G.player.x = G.W / 2; G.player.y = G.H - 90; G.target = null; drag = null; }
+  // Dueño 08-12: cada partida con su id; se guarda al terminar Y al cerrarla a medias / app en segundo plano (sin duplicar).
+  function saveRun() { if (!G.runId) G.runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return addScore(G.score, G.saved, G.runId); }
+  function gameOver() { G.over = true; G.running = false; G.scores = saveRun(); }
+  function saveIfPlaying() { if (G.started && !G.over && G.score > 0) { try { saveRun(); } catch (e) {} } }
+  function restart() { G.runId = null; G.bullets = []; G.meteors = []; G.contacts = []; G.parts = []; G.power = null; G.score = 0; G.lives = 3; G.saved = 0; G.triple = 0; G.over = false; G.started = true; G.running = true; G.tMeteor = G.tContact = G.tPower = G.t = 0; G.player.x = G.W / 2; G.player.y = G.H - 90; G.target = null; drag = null; }
 
   function setPaused(on) {
     if (on && (!G.started || G.over)) return;
@@ -218,7 +225,7 @@ export function openNexoGame() {
     if (!ctx) return; draw();
   }
   pauseBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); setPaused(!G.paused); };
-  var onVis = function() { if (document.visibilityState === 'hidden') setPaused(true); };
+  var onVis = function() { if (document.visibilityState === 'hidden') { setPaused(true); saveIfPlaying(); } };
   document.addEventListener('visibilitychange', onVis);
 
   function update(dt, now) {
@@ -287,8 +294,8 @@ export function openNexoGame() {
     update(dt, now); draw();
     G.raf = window.requestAnimationFrame ? window.requestAnimationFrame(frame) : 0;
   }
-  function close() { G.running = false; document.removeEventListener('visibilitychange', onVis); if (G.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(G.raf); window.removeEventListener('resize', resize); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp); if (ov.parentNode) ov.parentNode.removeChild(ov); }
-  closeBtn.onclick = close; ov.__nexoClose = close;
+  function close() { saveIfPlaying(); G.running = false; document.removeEventListener('visibilitychange', onVis); if (G.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(G.raf); window.removeEventListener('resize', resize); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp); if (ov.parentNode) ov.parentNode.removeChild(ov); }
+  closeBtn.onclick = close; ov.__nexoClose = close; ov.__nexoG = G; // __nexoG: pruebas (puntajes.js)
   ov.__nexoState = function() { return { x: G.player.x, y: G.player.y, started: !!G.started, paused: !!G.paused, W: G.W, H: G.H }; }; // gancho de pruebas (3182)
   if (ctx && window.requestAnimationFrame) G.raf = window.requestAnimationFrame(frame);
   return ov;

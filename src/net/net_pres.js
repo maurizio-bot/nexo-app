@@ -121,6 +121,7 @@ export const netPres = {
       if (st.peerPres) delete st.peerPres[nx];
       if (st.peerPv) delete st.peerPv[nx];
       if (st.peerPi) delete st.peerPi[nx];
+      if (st.peerPresT) delete st.peerPresT[nx]; // 3248 (F2-V7)
       st.presK = ''; self._presKey(); // presSent queda vacío
       try { if (typeof self.wakeRevoke === 'function') self.wakeRevoke(nx); } catch (eR) {} // SEG-1: su boleto del toque deja de valer
       console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
@@ -170,8 +171,12 @@ export const netPres = {
     }
     if (!o || typeof o !== 'object') return;
     var t = Math.min(Number(o.t) || 0, now), p = this._peer(nx);
-    if (!(t > (p.presT || 0))) return; // uno viejo (el relé puede mandar el anterior)
+    // Prueba destructiva 3248 (F2-V7): el último aviso aceptado se GUARDA por contacto (antes solo en memoria: tras reiniciar la app, uno
+    // viejo de su ventana —p. ej. su «me voy»— repetido por quien lo guardó se aceptaba como nuevo)
+    var st = this.state || {}, ptG = st.peerPresT || (st.peerPresT = {});
+    if (!(t > Math.max(p.presT || 0, Number(ptG[nx]) || 0))) return; // uno viejo (el relé puede mandar el anterior, o repetido)
     p.presT = t; p.presV = o.v === 1;
+    ptG[nx] = t; this._saveState();
     o.h = 1; o.ps = 1; // se lee como un saludo de su app (lo mismo que llevaba), sin contestarlo
     this._deliver(nx, o);
     if (!p.presV && p.up) this.tick(); // «me voy»: que se note ya (el repaso lo da por ido)

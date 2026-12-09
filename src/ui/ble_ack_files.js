@@ -246,7 +246,7 @@ export const ackFiles = {
       var x = ((r && r.items) || []).filter(function(y) { return y && y.id === fileId; })[0];
       if (!x || !(x.ck > 0) || x.up < x.ck) return drop(x ? (x.up + ' de ' + x.ck + ' trozos') : 'ya no lo tiene'); // i18n-ok: registro
       live.ptr = live.natPtr; delete live.natPtr;
-      if (x.ok && live.nat) { live.to = live.to || {}; if (!live.to[live.nat]) live.to[live.nat] = 'sent'; }
+      if (x.ok && live.nat) { live.to = live.to || {}; if (!live.to[live.nat]) { live.to[live.nat] = 'sent'; live.at = live.at || {}; live.at[live.nat] = Date.now(); } }
       saveBlobOut(self._blobOut);
       console.log('[BLOB] ' + fileId + ': el teléfono ya subió sus ' + x.ck + ' trozo(s) con la app dormida' + (x.ok ? ' y dejó el aviso en el buzón' : '') + ': no se vuelve a subir');
       try { if (ble && typeof ble._outboxDrop === 'function') ble._outboxDrop(fileId, true); } catch (e) {} // desde aquí sigue la app (el aviso, la ✓✓)
@@ -268,7 +268,8 @@ export const ackFiles = {
     console.log('[BLOB] ' + fileId + ': mando el puntero al buzón de ' + cid);
     return self.ble._sendViaNetMailbox(cid, JSON.stringify(att), fileId).then(function() {
       var cur = self._blobOut.get(fileId);
-      if (cur) { cur.to = cur.to || {}; if (cur.to[cid] !== 'delivered') cur.to[cid] = 'sent'; saveBlobOut(self._blobOut); }
+      // diag. nx1e50c95d (08-12): con su hora por contacto: la sincronía solo cede «ya está en su buzón» si el puntero es reciente
+      if (cur) { cur.to = cur.to || {}; if (cur.to[cid] !== 'delivered') { cur.to[cid] = 'sent'; cur.at = cur.at || {}; cur.at[cid] = Date.now(); } saveBlobOut(self._blobOut); }
       self._dispatchStatus(fileId, 'sent'); // ✓ «en el buzón» (el icono limpio, no «✓ 99 %» de progreso)
     });
   },
@@ -302,7 +303,7 @@ export const ackFiles = {
   stageBlobFor(msgId, data, meta, members) {
     var self = this;
     return self._stageBlobOnce(msgId, data, meta).then(function(rec) {
-      rec.to = rec.to || {}; (members || []).forEach(function(nx) { var k = _normId(nx); if (k && !rec.to[k]) rec.to[k] = 'sent'; });
+      rec.to = rec.to || {}; rec.at = rec.at || {}; (members || []).forEach(function(nx) { var k = _normId(nx); if (k && !rec.to[k]) { rec.to[k] = 'sent'; rec.at[k] = Date.now(); } });
       rec.group = true; saveBlobOut(self._blobOut);
       return rec.ptr;
     });

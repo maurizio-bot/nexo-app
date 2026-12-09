@@ -71,7 +71,7 @@ export function requestRow(self, req) {
   var nm = document.createElement('div'); nm.className = 'ble-contact-name'; nm.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;';
   nm.textContent = req.name || String(req.id || '').toUpperCase();
   var sub = document.createElement('div'); sub.style.cssText = 'font-size:12px;color:var(--nx-muted);margin-top:2px;';
-  sub.textContent = String(req.id || '').toUpperCase() + ' · ' + (req.acc ? t('req_sub_acc', 'aceptó tu solicitud — confírmala') : req.inv ? t('req_from_invite', 'aceptó tu invitación') : t('req_sub_in', 'quiere agregarte'));
+  sub.textContent = String(req.id || '').toUpperCase() + ' · ' + (req.acc ? t('req_sub_acc', 'aceptó tu solicitud — confírmala') : req.inv ? t('req_from_invite', 'te mandó su solicitud con tu enlace') : t('req_sub_in', 'quiere agregarte'));
   info.appendChild(nm); info.appendChild(sub);
   // 3135 (anti-suplantación, dueño 15-11): ya tengo a alguien con este nombre → es OTRO teléfono (o un impostor)
   var twin = (typeof self._twinByName === 'function' && !req.acc) ? self._twinByName(req.name, req.id) : null;
@@ -79,6 +79,14 @@ export function requestRow(self, req) {
     var tw = document.createElement('div'); tw.className = 'ble-req-twin'; tw.style.cssText = 'font-size:12px;color:#ff8a80;margin-top:3px;white-space:normal;';
     tw.textContent = t('req_same_name', '⚠️ Ya tienes a «{name}» con otro Nexbeat ID ({id}). Es otro teléfono: puede ser un impostor. Confírmalo con una llamada antes de aceptar.').replace('{name}', twin.name || '').replace('{id}', String(twin.nexoId || '').toUpperCase());
     info.appendChild(tw);
+  }
+  // Prueba destructiva 3248 (decisión C del dueño): una solicitud por internet SIN firma comprobada (cuenta de antes, o un impostor que
+  // conoce el Nexbeat ID) se veía igual que una firmada: ahora la tarjeta lo dice antes de aceptar (de cerca o «te escribió», no: la
+  // clave llegó del propio teléfono)
+  if (!req.near && !req.msg && !req.sg) {
+    var ns = document.createElement('div'); ns.className = 'ble-req-nosig'; ns.style.cssText = 'font-size:12px;color:#ffb74d;margin-top:3px;white-space:normal;';
+    ns.textContent = t('req_nosig', '⚠️ Sin firma: no se puede comprobar que venga de ese Nexbeat ID. Si no la esperabas, confírmalo con una llamada antes de aceptar.');
+    info.appendChild(ns);
   }
   // #dueño 04-11 (perfil 2b): tel/correo ENMASCARADOS (reconocer sin regalar el dato); lo completo llega al aceptar (E2E)
   if (req.ph || req.em) {

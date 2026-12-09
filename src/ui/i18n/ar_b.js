@@ -342,7 +342,7 @@ export default {
   add_near_on: "جارٍ البحث… أبقِ هذه الشاشة مفتوحة",
   invite_title2: "دعوة برابط",
   invite_more2: "تطبيق آخر",
-  invite_sub2: "من ينقر الرابط يضيفك. صالح لشخص واحد ولمدة 7 أيام.",
+  invite_sub2: "أرسل رابطًا: من ينقر عليه يرسل إليك طلبًا وأنت تقرر قبوله أو لا. صالح لمدة 7 أيام ولشخص واحد.",
   add_by_id2: "عبر Nexbeat ID الخاص به",
   ph_addid2: "معرّفه أو رابطه (NX…)",
   add_near_list_on: "ستظهر هنا الهواتف التي يعثر عليها.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ متابعة",
   game_save_exit: "💾 حفظ وخروج",
   misc_game_tap_resume: "المس للمتابعة",
+  wp_ok_applied: "طبّق {name} الخلفية التي شاركتها",
+  wp_ok_already: "كانت هذه الخلفية مطبّقة لدى {name} بالفعل",
+  wp_shared_ok: "تمت المشاركة ✓ — طبّقها {name}",
 };

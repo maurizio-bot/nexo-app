@@ -21,18 +21,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad: nada sale sin cifrar y las solicitudes van selladas.
-- Tu cuenta solo va a Google si la proteges con PIN de Fénix o contactos.
-- Un PIN de Fénix viejo ya no basta: la app pide cambiarlo.
-- El chat avisa si no se pudo comprobar la llave de un contacto.
-- Arreglado: mensajes fallidos que salían como enviados e historial que se perdía.
-- Bluetooth, Wi-Fi y puente más estables.
-- Lista de chats: la foto abre las opciones.
-- Juegos: pausa ⏸ y partida guardada para seguir después.
+- El enlace de invitación ahora manda una solicitud: tú decides si la aceptas.
+- Fondo compartido: te avisa cuando el otro ya lo tiene puesto.
+- Arreglado: mensajes recibidos con la app cerrada que se perdían al abrirla.
+- Arreglado: archivos que se quedaban esperando con el otro cerca.
+- Más seguridad: si un puente no entrega tu mensaje, sale por otro camino; una copia vieja en Google ya no abre la cuenta.
+- Juegos: pausa, partida guardada y puntajes que no se pierden.
+- Puente más rápido.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3248 (08-12-2026)
+- Más seguridad: sin cifrado no sale ningún mensaje y las solicitudes van selladas.
+- Tu cuenta solo va a Google si la proteges con PIN de Fénix o contactos.
+- Un PIN de Fénix viejo ya no basta: la app pide cambiarlo.
+- El chat avisa si no se pudo comprobar la llave de un contacto.
+- Arreglado: un mensaje que falló ya no sale como enviado.
+- Arreglado: el historial ya no se pierde si llega incompleto.
+- Bluetooth y Wi-Fi más estables.
+- Lista de chats: la foto abre las opciones.
 
 ### APK 3247 (07-12-2026)
 - Más seguridad: nadie cerca puede trabar la app.

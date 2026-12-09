@@ -113,6 +113,9 @@ export class BleRelay {
     ble._deviceStates.forEach(function(st, key) {
       if (st.state !== 'ready_to_chat' && st.state !== 'notifications_ready') return;
       var nx = _nid(ble._macToNexoId && ble._macToNexoId.get(_mac(key)));
+      // 3248 (F2-V2/V3/V4): una dirección que NO probó ser de ese contacto (pregunta de vida firmada, reto nuevo cada vez) no es su vecino
+      // para la malla: si no, un impostor con un kx repetido quedaba como él y sus 'rt'/'rp' y lo que se le daba de paso valían como suyos
+      if (_isNx(nx) && ble._linkIdFail && _nid(ble._linkIdFail.get(_mac(key))) === nx) return;
       // Por internet solo si no hay otro enlace listo con ese vecino
       if (_isNx(nx) && nx !== me && (!out.has(nx) || (_isNetDev(out.get(nx)) && !_isNetDev(key)))) out.set(nx, key);
     });
@@ -245,10 +248,7 @@ export class BleRelay {
     };
     // 08-12 (CI 3250): un vecino por internet solo es PUENTE si internet lo alcanza ya (canReach); tras caerse el mío sigue «listo» 5 s y Jump
     // reintentaba 5 veces por ese camino muerto (~9 s) antes de ir por Bluetooth. El directo lo decide _resolveDeviceIdForNexoId
-    var usableVia = function(dev, nx) {
-      var v = usable(dev, nx);
-      return v && _isNetDev(v) && ble && ble.net && typeof ble.net.canReach === 'function' && !ble.net.canReach(nx) ? null : v;
-    };
+    var usableVia = function(dev, nx) { var v = usable(dev, nx); return v && _isNetDev(v) && ble && ble.net && typeof ble.net.canReach === 'function' && !ble.net.canReach(nx) ? null : v; };
     var direct = usable(ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(d, false, undefined, files ? { netArchivo: _netArchivo(ble.net, d, { soloEnLinea: true }) } : undefined) : null, d); // C1: el archivo, hecho de elegir()
     if (direct) return { deviceId: direct, direct: true, hops: 1 };
     var rt = this.routes.get(d);

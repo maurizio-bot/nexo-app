@@ -342,7 +342,7 @@ export default {
   add_near_on: "찾는 중… 이 화면을 열어 두세요",
   invite_title2: "링크로 초대",
   invite_more2: "다른 앱",
-  invite_sub2: "링크를 탭한 사람이 나를 추가해요. 1명, 7일 동안 유효해요.",
+  invite_sub2: "링크를 보내세요: 링크를 탭한 사람이 나에게 요청을 보내고, 수락할지는 내가 정해요. 7일 동안 1명만 사용할 수 있어요.",
   add_by_id2: "Nexbeat ID로",
   ph_addid2: "상대의 ID 또는 링크 (NX…)",
   add_near_list_on: "찾은 휴대전화가 여기에 표시돼요.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ 이어하기",
   game_save_exit: "💾 저장하고 나가기",
   misc_game_tap_resume: "탭하여 계속",
+  wp_ok_applied: "{name}님이 공유한 배경을 적용했어요",
+  wp_ok_already: "{name}님은 이미 이 배경을 적용했어요",
+  wp_shared_ok: "공유됨 ✓ — {name}님이 적용했어요",
 };

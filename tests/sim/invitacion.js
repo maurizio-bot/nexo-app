@@ -19,6 +19,10 @@
 //  I9  un enlace NUEVO usado solo con el código de 8 (build anterior) va a la bandeja (a mano); uno de ANTES (sin secreto) sigue
 //      agregando solo (con el aviso) hasta caducar; [Deshacer] lo quita;
 //  I10 una solicitud de un contacto que ya existe con OTRA clave nunca la sustituye: sin firma se ignora; firmada → «clave cambiada».
+//  Prueba destructiva 3248 (decisión C del dueño; «roja antes» en NEXOCHAT 85d1eff):
+//  I2  quien entra con el enlace ya NO se agrega solo: a la bandeja de A como «aceptó tu invitación»; A acepta a mano y B entra solo
+//      (A le devuelve el código); I9 el enlace de antes tampoco agrega solo;
+//  I11 la tarjeta de una solicitud SIN firma de ese Nexbeat ID dice «Sin firma…»; una firmada, no.
 // Contraprueba: en la 3128 no hay «Invitar a NEXO» (I1 falla) y el campo corta lo pegado a 10 letras.
 // Uso: node invitacion.js <dir_build>
 'use strict';
@@ -98,11 +102,14 @@ async function addByText(p, text) {
 
   // I2: B pega el texto entero
   await addByText(B, String(sh.text || ''));
+  // 3248 (decisión C del dueño): A ya NO lo agrega solo: «aceptó tu invitación» en su bandeja; A acepta a mano y B entra solo (su código)
+  r.I2_A_bandeja = await waitFor(() => A.bi.pendingRequests().some((x) => x.id === idB && x.inv === true), 40000);
+  r.I2_A_no_agrega_solo = !hasContact(A, idB);
+  try { await A.bi.acceptRequest(idB); } catch (e) {}
   r.I2_conectados = await waitFor(() => !!hasContact(A, idB) && !!hasContact(B, idA) && A.bi.net.canReach(idB) && B.bi.net.canReach(idA), 40000);
   r.I2_A_sin_bandeja = !A.bi.pendingRequests().some((x) => x.id === idB);
   r.I2_B_sin_bandeja = !B.bi.pendingRequests().some((x) => x.id === idA);
-  r.I2_aviso_A = ((A.win.document.getElementById('nx-pri-toast') || {}).textContent || '');
-  r.I2_aviso_ok = /se agregó con tu enlace/.test(r.I2_aviso_A) && !!A.win.document.getElementById('nx-pri-undo');
+  r.I2_aviso_ok = r.I2_A_bandeja && r.I2_A_no_agrega_solo;
   r.I2_enlace_seguro = /~[^\s&]*&2\.\d{80}\.\d{39}/.test(String(sh.text || ''));
   // I7: con solo el NEXO ID (lo que sabe un relé) no se lee ninguna solicitud entre A y B
   const readable = (id) => [].concat(r1.events, r2.events).filter((ev) => {
@@ -156,7 +163,7 @@ async function addByText(p, text) {
   r.I5_boton = okBtn ? okBtn.textContent : '';
   if (okBtn) click(B.win, okBtn);
   await sleep(600);
-  r.I5_conectando = esp ? /Conectando con Carla/.test(esp.textContent) : false;
+  r.I5_conectando = esp ? /Conectando con Carla|Solicitud enviada a Carla/.test(esp.textContent) : false;
   r.I5_solicitud = await waitFor(() => C.bi.pendingRequests().some((x) => x.id === idB), 20000);
   // sin código: como antes, «Agregar» abierto con el ID puesto
   const inpB = B.win.document.getElementById('ble-addid-input');
@@ -181,18 +188,27 @@ async function addByText(p, text) {
   A.win.NEXO_REQ_FLOOD = { min: 0, max: 100 };
   const n9 = inv ? inv.create(idA, 'Ana') : null, v9 = inv ? inv.create(idA, 'Ana', '') : null;
   const idY = 'nx9y3y5y7y', idZ = 'nx2z4z6z8z';
-  let I9_nuevo_a_bandeja = false, I9_viejo_solo = false, I9_deshacer = false;
+  let I9_nuevo_a_bandeja = false, I9_viejo_solo = false, I9_deshacer = false, I11_sin_firma = false, I11_con_firma = false;
   if (n9 && v9) {
     A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req', ic: n9.code });
     await sleep(300);
     I9_nuevo_a_bandeja = !hasContact(A, idY) && A.bi.pendingRequests().some((x) => x.id === idY && x.inv === true);
     A.bi._onNetRequest({ id: idZ, pk: pkOtra, name: 'Zeta', kind: 'req', ic: v9.code });
     await sleep(400);
-    I9_viejo_solo = !!hasContact(A, idZ) && /Zeta se agregó con tu enlace/.test(((A.win.document.getElementById('nx-pri-toast') || {}).textContent || ''));
-    click(A.win, A.win.document.getElementById('nx-pri-undo'));
-    await sleep(300);
-    I9_deshacer = !hasContact(A, idZ);
+    // 3248 (decisión C): el enlace de antes tampoco agrega solo: a la bandeja (a mano)
+    I9_viejo_solo = !hasContact(A, idZ) && A.bi.pendingRequests().some((x) => x.id === idZ && x.inv === true);
+    I9_deshacer = true;
+    // I11 (3248, decisión C): la tarjeta dice «sin firma» si la solicitud no trae la firma de ese Nexbeat ID; con ella, no
+    A.bi._onNetRequest({ id: 'nx4f6f8f2f', pk: pkOtra, name: 'Firmado', kind: 'req', sgOk: true });
+    await sleep(200);
+    try { A.bi.renderRequests(); } catch (e) {}
+    await sleep(200);
+    const fila = (id) => Array.from(A.win.document.querySelectorAll('.ble-req-row')).find((row) => row.textContent.indexOf(id.toUpperCase()) >= 0);
+    const fY = fila(idY), fF = fila('nx4f6f8f2f');
+    I11_sin_firma = !!fY && !!fY.querySelector('.ble-req-nosig') && /Sin firma/.test(fY.textContent);
+    I11_con_firma = !!fF && !fF.querySelector('.ble-req-nosig');
   }
+  r.I11_ok = I11_sin_firma && I11_con_firma;
   r.I9 = { I9_nuevo_a_bandeja, I9_viejo_solo, I9_deshacer, n9: !!n9 && /&2\.\d{80}\.\d{39}$/.test(n9.link), v9: !!v9 && !/&2\./.test(v9.link) };
   r.I9_ok = I9_nuevo_a_bandeja && I9_viejo_solo && I9_deshacer && r.I9.n9 && r.I9.v9;
   // I10: contacto existente (B) con otra clave por internet: sin firma se ignora; firmada y posterior → «clave cambiada», nunca sustituida
@@ -206,7 +222,7 @@ async function addByText(p, text) {
   r.I10_ok = I10_sin_firma && cB10.pendingKey === pkA && cB10.publicKey === pkBreal;
   try { A.bi.rejectContactKey(idB); } catch (e) {}
 
-  const ok = r.en_internet && r.I1_ok && r.I2_ok && r.I3_sin_marca && r.I4_ok && r.I5_ok && r.I6_ok && r.I7_ok && r.I8_ok && r.I9_ok && r.I10_ok;
+  const ok = r.en_internet && r.I1_ok && r.I2_ok && r.I3_sin_marca && r.I4_ok && r.I5_ok && r.I6_ok && r.I7_ok && r.I8_ok && r.I9_ok && r.I10_ok && r.I11_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('INVITACION ' + JSON.stringify(r));
   if (!ok) console.log(logs.filter((l) => /INVITE|solicitud|error/i.test(l)).slice(-30).join('\n'));

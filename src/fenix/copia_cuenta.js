@@ -67,6 +67,9 @@ export async function copiaSync() {
     st.nx = acc.nexoId;
     var cd = _candado(_bi), cdH = cd ? await _sha(JSON.stringify(cd)) : '';
     if (cd && !st.M) st.M = llaveNueva();
+    // Prueba destructiva 3248 (N4/A4): L solo vive con candado y es NUEVA (la de antes del candado iba en claro en Google, v1): sin candado se
+    // borra; al ponerlo, se estrena una (st.Lc) y lo de Google se reescribe con ella
+    if (!cd) { delete st.L; delete st.Lc; } else if (st.Lc !== 1) { st.L = llaveNueva(); st.Lc = 1; st.bsHash = ''; }
     var h = await _sha(JSON.stringify(acc)), hBS = await _sha(h + '|' + cdH);
     var fx = _bi.fenix, buscando = !!(fx && fx.recovery); // recuperando con Fénix: no pisar lo que haya en Google
     // Prueba destructiva 3247 (decisión E del dueño): SIN PIN de Fénix ni guardianes, la cuenta NO sube a Google (antes subía con L en claro
@@ -95,9 +98,9 @@ export async function copiaSync() {
     }
     // Copia del teléfono (solo con el interruptor encendido): Documentos/Nexbeat; si el archivo de antes ya no se puede reescribir, el
     // nativo crea otro y se sigue con ese
-    var wk = cd ? 'M:' + st.M : (st.L || ''); // con candado, el archivo se abre con M (wm), no con L
+    var wk = cd ? 'M:' + st.M : ''; // con candado, el archivo se abre con M (wm); sin él, solo con su contraseña (3248: ya no «wl»)
     if (st.on && st.D && !st.perdido && copiaNativa().guardar && (!st.uri || h !== st.hash || wk !== (st.wlL || ''))) {
-      var txt = await archivoCopia(acc, st, st.L, cd ? st.M : null);
+      var txt = await archivoCopia(acc, st, null, cd ? st.M : null);
       var w = await pl.copiaGuardar({ nombre: NOMBRE, uri: st.uri || '', contenido: txt }).catch(function(err) { return { ok: false, error: String(err && err.message || err) }; });
       if (w && w.ok && !st.on) { if (w.uri) pl.copiaBorrar({ uri: w.uri }).catch(function() {}); } // se apagó mientras se escribía
       else if (w && w.ok) {
@@ -123,11 +126,11 @@ export async function copiaCrear(pass) {
   st.nx = acc.nexoId;
   var env = await envolverConClave(pass, acc.nexoId, llaveNueva());
   var tmp = { D: env.D, kdf: env.kdf, wp: env.wp };
-  var txt = await archivoCopia(acc, tmp, st.L);
+  var txt = await archivoCopia(acc, tmp, null); // (con candado, copiaSync le añade «wm» al momento)
   // pedir: lo encendió el usuario (en Android 8–9 se puede pedir el permiso de almacenamiento); con un archivo de antes, se reescribe
   var r = await pl.copiaGuardar({ nombre: NOMBRE, uri: (st.on && st.uri) || '', contenido: txt, pedir: true }).catch(function(e) { return { error: String(e && e.message || e) }; });
   if (!r || !r.ok || !r.uri) return { cancelado: !!(r && r.cancelado), error: (r && r.error) || 'no guardada' };
-  st.on = true; st.uri = r.uri; st.D = tmp.D; st.kdf = tmp.kdf; st.wp = tmp.wp; st.perdido = false; st.wlL = st.L || '';
+  st.on = true; st.uri = r.uri; st.D = tmp.D; st.kdf = tmp.kdf; st.wp = tmp.wp; st.perdido = false; st.wlL = '';
   st.hash = await _sha(JSON.stringify(acc));
   await _saveSt();
   console.log('[COPIA] Copia de la cuenta encendida y creada en Documentos/Nexbeat (' + acc.contacts.length + ' contactos)');
@@ -167,10 +170,10 @@ async function _trasRecuperar(acc, extra) {
   await _saveSt();
   return n;
 }
-/** Recupera con lo de Google. Sin candado (v1), sin preguntar nada; con candado (v2) hace falta cred = { pin } o { kbs } (lanza
+/** Recupera con lo de Google (solo con candado: la copia abierta v1 ya no, 3248 decisión B); (v2) hace falta cred = { pin } o { kbs } (lanza
  *  Error('candado') sin ella, Error('clave') si no abre). Devuelve el número de contactos. */
 export async function restaurarDesdeBS(info, cred) {
-  if (!info.candado) return _trasRecuperar(info.acc, { L: info.L });
+  if (!info.candado) throw new Error('vieja'); // 3248 (decisión B): la copia abierta (v1) de Google ya no abre la cuenta
   var r = await bsAbrirConCandado(info, cred);
   if (!r.acc || !cuentaValida(r.acc)) throw new Error('danada');
   return _trasRecuperar(r.acc, { L: info.L, M: r.M });

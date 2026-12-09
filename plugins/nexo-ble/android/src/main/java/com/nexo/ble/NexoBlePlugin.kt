@@ -367,7 +367,7 @@ class NexoBlePlugin : Plugin() {
             try {
                 val t0 = System.currentTimeMillis()
                 loadNexoMappings() // 07-12: va cifrado (necesita la clave del Keystore): aquí, fuera del hilo principal
-                val n = atRest().migrateAll()
+                val n = atRest().also { AtRestStore.NATIVE_PLAIN.forEach { f -> AtRestStore.ensurePlain(java.io.File(context.filesDir, f)) } }.migrateAll() // antes, lo que una build anterior cifró de vuelta a claro
                 atRestMigration = if (atRestDataKey() != null) "$n archivo(s) cifrados ahora (${System.currentTimeMillis() - t0} ms)" else "sin clave"
                 remLog("INFO", "AT_REST", if (atRestDataKey() != null) "Cifrado en reposo activo; $atRestMigration" else "Cifrado en reposo NO disponible")
             } catch (e: Throwable) { remLog("WARN", "AT_REST", "Migración: ${e.message}") }
@@ -666,7 +666,8 @@ class NexoBlePlugin : Plugin() {
     internal fun atRest(): AtRestStore {
         atRestStore?.let { return it }
         val st = AtRestStore(context.filesDir) { atRestDataKey() }
-        st.skip = setOf(NATIVE_LOG_FILE) // lo lee y escribe el propio Kotlin, en claro (07-12: el mapa NEXO ID→dirección ya va cifrado)
+        // en claro lo que lee y escribe el propio Kotlin (diag. nx126df3f4 09-12: lo recibido con la app cerrada y los fallos se perdían cifrados)
+        st.skip = AtRestStore.NATIVE_PLAIN + NATIVE_LOG_FILE; AtRestStore.plainReader = { b -> atRestDataKey()?.let { k -> AtRestStore.decrypt(k, b) } }
         st.migrateOnly = { it.startsWith("nexo_") } // solo lo de NEXO (no los archivos de librerías de Android)
         st.mustEncrypt = { AtRestKey.everEnabled(context) } // 07-12: con el cifrado ya activado, sin clave no se escribe en claro
         st.onRefused = { name -> atRestRefused(name) }

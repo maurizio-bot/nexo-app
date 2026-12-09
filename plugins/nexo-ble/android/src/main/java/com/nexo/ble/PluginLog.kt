@@ -191,7 +191,7 @@ internal fun NexoBlePlugin.getExitReasonsImpl(call: PluginCall) {
         out.put("error", ExitReasons.clip(e.message, 120))
     }
     out.put("exits", arr)
-    try { val f = File(context.filesDir, ExitReasons.FILE); if (f.exists()) out.put("crashes", f.readText().take(ExitReasons.MAX_FILE_CHARS)) } catch (e: Throwable) {}
+    try { val f = File(context.filesDir, ExitReasons.FILE); AtRestStore.ensurePlain(f); if (f.exists()) out.put("crashes", f.readText().take(ExitReasons.MAX_FILE_CHARS)) } catch (e: Throwable) {}
     try { out.put("maxMemMb", Runtime.getRuntime().maxMemory() / 1048576) } catch (e: Throwable) {}
     call.resolve(out)
 }

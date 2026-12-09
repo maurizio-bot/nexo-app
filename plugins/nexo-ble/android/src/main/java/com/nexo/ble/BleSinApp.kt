@@ -128,7 +128,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
     private var btReceiver: BroadcastReceiver? = null
     var stopped = false
         private set
-    private val inbox = BgInbox(File(ctx.filesDir, "nexo_bg_inbox.jsonl"))
+    private val inbox = BgInbox(File(ctx.filesDir, BgInbox.FILE))
     private val wakeWin = HashMap<String, LongArray>() // S-B1: enlace → (inicio del minuto, despertares)
 
     private fun norm(addr: String) = addr.replace(":", "").lowercase()

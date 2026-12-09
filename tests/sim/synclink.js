@@ -26,6 +26,9 @@ const logs = [];
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
   await sleep(800);
   const bi = win.bleInterface, AS = bi.ackSystem;
+  // 09-12 (puerta de llegadas, src/ui/llegadas.js): al arrancar, la sincronía espera a que entre lo recibido (como mucho 6 s); esta prueba
+  // mide QUIÉN puede pedirla, no cuándo: empieza con la puerta ya abierta
+  for (let i = 0; i < 80 && bi.net && typeof bi.net.arrivalsSettled === 'function' && !bi.net.arrivalsSettled(); i++) await sleep(100);
   const r = { prueba: 'synclink', build: path.basename(buildDir) };
   let sent = 0, resent = 0;
   win.vaultLoadMessages = function () { return Promise.resolve([]); };

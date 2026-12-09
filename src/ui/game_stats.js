@@ -17,21 +17,41 @@ import { _contactName } from './chat_format.js';
 
 var FILE = 'nexo_game_stats.json';
 var NX_RE = /^nx[0-9a-z]{8}$/;
-var _stats = {};         // { <nx>: { <gameId>: { w, l, d } } }
-var _loaded = false;
+var _stats = {};         // { <nx>: { <gameId>: { w, l, d, b, ob } } }
+var _loaded = false;     // gameStatsInit ya se llamó
+// Dueño 08-12 («que no se pierdan los puntajes»): antes, si la lectura del archivo FALLABA (llave del cifrado en reposo aún no
+// lista, error de E/S), se tomaba como «sin datos» y la siguiente partida GUARDABA ENCIMA solo esa partida: se borraba toda la
+// clasificación. Ahora solo se escribe después de una lectura buena (o de saber que el archivo no existe); lo que se juega
+// mientras tanto se apunta en _ops y se vuelve a aplicar sobre lo leído.
+var _ok = false;         // el archivo se leyó bien (o no existe): ya se puede escribir
+var _ops = [];           // cambios hechos antes de una lectura buena
+var _loading = null;
 
 function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
-function _load() {
+function _tryLoad() {
+  if (_ok) return Promise.resolve();
+  if (_loading) return _loading;
   var pl = _pl();
-  if (!pl || typeof pl.loadFromFile !== 'function') return Promise.resolve(null);
-  return pl.loadFromFile({ filename: FILE }).then(function (r) { return r && r.exists && r.content ? JSON.parse(r.content) : null; }).catch(function () { return null; });
+  if (!pl || typeof pl.loadFromFile !== 'function') { _ok = true; return Promise.resolve(); }
+  _loading = pl.loadFromFile({ filename: FILE }).then(function (r) {
+    var o = null;
+    if (r && r.exists && r.content) { try { o = JSON.parse(r.content); } catch (e) { o = null; } }   // ilegible = sin datos (no hay nada que salvar)
+    _stats = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+    var ops = _ops; _ops = []; _ok = true;
+    ops.forEach(function (op) { _apply(op); });
+  }, function () { /* la lectura falló: no se escribe encima; se reintenta en el próximo guardado */ }).then(function () { _loading = null; });
+  return _loading;
 }
-function _save() { var pl = _pl(); if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: FILE, content: JSON.stringify(_stats) }).catch(function () {}); }
+function _write() { var pl = _pl(); if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: FILE, content: JSON.stringify(_stats) }).catch(function () {}); }
+function _save() {
+  if (_ok) { _write(); return; }
+  _tryLoad().then(function () { if (_ok) _write(); });
+}
 
 export function gameStatsInit() {
   if (_loaded) return;
   _loaded = true;
-  _load().then(function (o) { if (o && typeof o === 'object' && !Array.isArray(o)) _stats = o; });
+  _tryLoad();
 }
 
 // Registrar el resultado de UNA partida terminada. La idempotencia (no contar dos veces la misma partida) la hace el
@@ -46,21 +66,29 @@ function _entry(nx, gameId) {
   var c = _stats[nx] || (_stats[nx] = {});
   return c[gameId] || (c[gameId] = { w: 0, l: 0, d: 0 });
 }
-export function recordGameResult(nx, gameId, result, myScore, oppScore) {
-  var g = _entry(nx, gameId); if (!g) return;
-  if (result === 'win') g.w++;
-  else if (result === 'loss') g.l++;
-  else g.d++;
-  var m = _sc(myScore), o = _sc(oppScore);
-  if (m >= 0 && m > (g.b | 0)) g.b = m;
-  if (o >= 0 && o > (g.ob | 0)) g.ob = o;
+function _apply(op) {
+  var g = _entry(op.nx, op.gameId); if (!g) return false;
+  if (op.r === 'win') g.w++;
+  else if (op.r === 'loss') g.l++;
+  else if (op.r === 'draw') g.d++;
+  var ch = !!op.r;
+  if (op.m >= 0 && op.m > (g.b | 0)) { g.b = op.m; ch = true; }
+  if (op.o >= 0 && op.o > (g.ob | 0)) { g.ob = op.o; ch = true; }
+  return ch;
+}
+function _do(op) {
+  if (!_apply(op)) return;
+  if (!_ok) _ops.push(op);
   _save();
 }
-// El puntaje del rival que llega después del resultado (Tetris versus: su evento de fin).
-export function recordOppScore(nx, gameId, oppScore) {
-  var g = _entry(nx, gameId), o = _sc(oppScore); if (!g || o < 0) return;
-  if (o > (g.ob | 0)) { g.ob = o; _save(); }
+export function recordGameResult(nx, gameId, result, myScore, oppScore) {
+  _do({ nx: nx, gameId: gameId, r: result === 'win' ? 'win' : (result === 'loss' ? 'loss' : 'draw'), m: _sc(myScore), o: _sc(oppScore) });
 }
+// El puntaje del rival que llega después del resultado (Tetris versus: su evento de fin).
+export function recordOppScore(nx, gameId, oppScore) { _do({ nx: nx, gameId: gameId, r: '', m: -1, o: _sc(oppScore) }); }
+// Dueño 08-12: MIS puntos de una partida que aún no termina (la cerré o la app se fue a segundo plano): cuentan para mi mejor
+// puntaje aunque la partida no acabe; el resultado (ganada/perdida) se apunta solo al terminar.
+export function recordMyScore(nx, gameId, myScore) { _do({ nx: nx, gameId: gameId, r: '', m: _sc(myScore), o: -1 }); }
 // Conecta 4 (dueño 07-12): puntos de un color al terminar. board: 42 casillas '' | 'R' | 'Y'; winner: 'R' | 'Y' | '' (empate).
 export function c4Score(board, color, winner) {
   var empty = 0, mine = 0;

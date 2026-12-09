@@ -19,6 +19,7 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
     /** Guarda el evento (una línea). Devuelve false si no se pudo escribir (entonces queda en memoria, como antes). */
     @Synchronized fun add(ev: String): Boolean {
         if (ev.isEmpty() || ev.contains('\n') || ev.length > maxChars) return false
+        AtRestStore.ensurePlain(file)   // diag. nx126df3f4: nunca se escribe en claro detrás de lo cifrado
         return try {
             file.parentFile?.mkdirs()
             file.appendText(ev + "\n")
@@ -29,13 +30,14 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
 
     /** Todo lo guardado, en orden, y el archivo queda vacío. */
     @Synchronized fun drain(): List<String> {
+        AtRestStore.ensurePlain(file)   // diag. nx126df3f4: cifrado por una build anterior → se descifra (o se aparta), no se borra
         if (!file.exists()) return emptyList()
         val out = try { lines() } catch (e: Throwable) { emptyList() }
         try { file.delete() } catch (e: Throwable) {}
         return out
     }
 
-    @Synchronized fun size(): Int = try { lines().size } catch (e: Throwable) { 0 }
+    @Synchronized fun size(): Int = try { AtRestStore.ensurePlain(file); lines().size } catch (e: Throwable) { 0 }
 
     private fun lines(): List<String> = if (!file.exists()) emptyList() else file.readLines().filter { it.startsWith("{") }
 

@@ -23,6 +23,7 @@ object CrashLog {
             Thread.setDefaultUncaughtExceptionHandler { th, ex ->
                 try {
                     val f = File(app.filesDir, ExitReasons.FILE)
+                    AtRestStore.ensurePlain(f) // diag. nx126df3f4: cifrado por una build anterior → no se pisa con basura
                     val old = try { if (f.exists()) f.readText() else null } catch (e: Throwable) { null }
                     val txt = ExitReasons.appendCrash(old, ExitReasons.crashText(ex, th.name, System.currentTimeMillis()))
                     val tmp = File(app.filesDir, ExitReasons.FILE + ".tmp")

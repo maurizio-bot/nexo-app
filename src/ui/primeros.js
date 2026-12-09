@@ -82,7 +82,6 @@ function _styles() {
     '#nx-pri-ask{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:2147483646;background:var(--nx-sheet,#141526);border:1px solid var(--nx-line,#2a2b40);border-radius:18px;padding:16px;color:#fff;box-shadow:0 10px 40px rgba(0,0,0,.5);max-width:440px;margin:0 auto;}',
     '#nx-pri-ask .at{font-size:16px;font-weight:700;margin:0 0 4px;}',
     '#nx-pri-ask .as{font-size:13.5px;line-height:1.45;color:var(--nx-muted,#aab);margin:0 0 12px;}',
-    '#nx-pri-toast .nx-pri-undo{margin-left:8px;padding:4px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.7);background:rgba(0,0,0,.25);color:#fff;font:inherit;font-weight:600;cursor:pointer;}',
     '#nx-pri-toast{position:fixed;left:14px;right:14px;top:calc(12px + env(safe-area-inset-top,0px));z-index:2147483646;max-width:440px;margin:0 auto;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(0,200,255,.95),rgba(168,85,247,.95));color:#fff;font-size:14px;line-height:1.45;box-shadow:0 8px 30px rgba(0,0,0,.4);}',
     '.nx-pri-empty{padding:18px 16px;display:flex;flex-direction:column;gap:10px;text-align:left;}',
     '.nx-pri-empty .eh{font-size:18px;font-weight:800;color:var(--nx-text,#fff);margin:0 0 2px;}',
@@ -218,7 +217,8 @@ function _showEspera() {
   var box = _el('div', 'ei'); ov.appendChild(box);
   box.appendChild(_el('div', 'ea', (inv.name || 'N').charAt(0).toUpperCase()));
   box.appendChild(_el('div', 'et', t('pri_espera_t', '{name} te está esperando').replace(/\{name\}/g, put)));
-  var sub = _el('div', 'es', t('pri_espera_s', 'Te invitó a Nexbeat. Toca y ya están conectados.')); box.appendChild(sub);
+  // C2 (dueño 08-12): tocar el enlace MANDA UNA SOLICITUD; ya no «Toca y ya están conectados» (era falso: {name} la acepta a mano)
+  var sub = _el('div', 'es', ''); box.appendChild(sub);
   var go = _el('button', 'nx-pri-btn', t('pri_hablar', 'Hablar con {name}').replace(/\{name\}/g, put)); go.id = 'nx-espera-ok';
   var later = _el('button', 'nx-pri-ghost', t('pri_luego', 'Luego')); later.id = 'nx-espera-no';
   box.append(go, later);
@@ -248,13 +248,11 @@ function _showEspera() {
       });
     };
     attempt().then(function() {
-      // Si en un rato no contesta (su teléfono dormido o sin internet), no se le deja mirando la pantalla: quedan conectados solos
-      timer = setTimeout(function() {
-        if (done) return;
-        sub.textContent = t('pri_espera_luego', 'Listo: en cuanto {name} abra Nexbeat quedan conectados y te avisamos.').replace(/\{name\}/g, put);
-        go.disabled = false; go.textContent = t('pri_ir_chats', 'Ir a mis chats');
-        go.onclick = function() { done = true; clearTimeout(timer); if (ov.parentNode) ov.parentNode.removeChild(ov); };
-      }, 15000);
+      // C2: la solicitud salió; {name} la acepta a mano. Si la acepta con la pantalla abierta, se abre su chat (onAcc); si no, a mis chats
+      if (done) return;
+      sub.textContent = t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put);
+      go.disabled = false; go.textContent = t('pri_ir_chats', 'Ir a mis chats');
+      go.onclick = function() { close(); };
     }).catch(function(err) {
       window.removeEventListener('nexo:ble:reqAccepted', onAcc);
       sub.textContent = (err && err.message) || t('pri_espera_err', 'No se pudo conectar ahora. Inténtalo desde «Agregar contactos».');
@@ -348,24 +346,7 @@ export function pistaLlamada() {
 export function primerosInstall() {
   if (typeof window === 'undefined' || window.__nexbeatPrimeros) return;
   window.__nexbeatPrimeros = true;
-  window.addEventListener('nexo:invite:joined', function(e) {
-    var d = (e && e.detail) || {}, nm = d.name || String(d.id || '').toUpperCase(), put = function() { return nm; };
-    if (!d.undo) { _toast(t('pri_unio', '🎉 {name} ya está en Nexbeat: escríbele.').replace(/\{name\}/g, put), 7000); return; }
-    // Seguridad 07-12 (punto 2d): ya no se agrega en silencio: «X se agregó con tu enlace. ¿Lo conoces?» con [Deshacer] (quita el contacto)
-    _toast(t('pri_unio_enlace', '{name} se agregó con tu enlace. ¿Lo conoces?').replace(/\{name\}/g, put), 12000);
-    try {
-      var box = document.getElementById('nx-pri-toast'); if (!box) return;
-      var un = _el('button', 'nx-pri-undo', t('pri_deshacer', 'Deshacer')); un.id = 'nx-pri-undo';
-      un.onclick = function(ev) {
-        if (ev && ev.stopPropagation) ev.stopPropagation();
-        var bi = _bi(); var ok = !!(bi && typeof bi.undoInviteJoin === 'function' && bi.undoInviteJoin(d.id));
-        box.textContent = ok ? t('pri_deshecho', 'Listo: {name} ya no está en tus contactos.').replace(/\{name\}/g, put) : '';
-        setTimeout(function() { if (box.parentNode) box.parentNode.removeChild(box); }, 3000);
-      };
-      box.appendChild(document.createTextNode(' '));
-      box.appendChild(un);
-    } catch (e2) {}
-  });
+  // C2 (dueño 08-12): ya nadie se agrega solo con mi enlace → sin aviso «X se agregó con tu enlace · Deshacer» (llega a Solicitudes)
   window.addEventListener('nexo:ble:linkChange', function(e) {
     var d = (e && e.detail) || {};
     if (d.via !== 'bluetooth' || _get(K_MAGIA_CERCA) === '1') return;

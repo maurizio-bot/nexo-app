@@ -342,7 +342,7 @@ export default {
   add_near_on: "Searching… keep this screen open",
   invite_title2: "Invite with a link",
   invite_more2: "Other app",
-  invite_sub2: "Whoever taps the link adds you. Works for one person, 7 days.",
+  invite_sub2: "Send a link: whoever taps it sends you a request and you decide whether to accept it. Valid for 7 days and one person.",
   add_by_id2: "With their Nexbeat ID",
   ph_addid2: "Their ID or link (NX…)",
   add_near_list_on: "Phones it finds will appear here.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ Continue",
   game_save_exit: "💾 Save and exit",
   misc_game_tap_resume: "TAP TO CONTINUE",
+  wp_ok_applied: "{name} applied the wallpaper you shared",
+  wp_ok_already: "{name} already had this wallpaper applied",
+  wp_shared_ok: "Shared ✓ — {name} has it applied",
 };

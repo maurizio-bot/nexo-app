@@ -342,7 +342,7 @@ export default {
   add_near_on: "Aranıyor… bu ekranı açık tutun",
   invite_title2: "Bağlantıyla davet et",
   invite_more2: "Başka uygulama",
-  invite_sub2: "Bağlantıya dokunan kişi sizi ekler. Bir kişi için, 7 gün geçerli.",
+  invite_sub2: "Bir bağlantı gönderin: dokunan kişi size bir istek gönderir, kabul edip etmeyeceğinize siz karar verirsiniz. 7 gün ve bir kişi için geçerli.",
   add_by_id2: "Nexbeat ID'siyle",
   ph_addid2: "ID'si veya bağlantısı (NX…)",
   add_near_list_on: "Bulunan telefonlar burada görünecek.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ Devam et",
   game_save_exit: "💾 Kaydet ve çık",
   misc_game_tap_resume: "DEVAM ETMEK İÇİN DOKUN",
+  wp_ok_applied: "{name} paylaştığın arka planı uyguladı",
+  wp_ok_already: "{name} bu arka planı zaten uygulamıştı",
+  wp_shared_ok: "Paylaşıldı ✓ — {name} uyguladı",
 };

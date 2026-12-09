@@ -21,6 +21,7 @@ try {
   fs.mkdirSync(path.join(repo, 'src')); fs.mkdirSync(path.join(repo, 'docs')); fs.mkdirSync(path.join(repo, 'tests/sim/builds'), { recursive: true });
   fs.writeFileSync(path.join(repo, '.gitignore'), 'tests/sim/builds/\n');
   fs.writeFileSync(path.join(repo, 'src/a.js'), '1\n'); fs.writeFileSync(path.join(repo, 'docs/x.md'), 'x\n');
+  fs.writeFileSync(path.join(repo, 'tests/sim/zona.js'), '// juguete: B1 solo rige en el repo de la app (el que tiene zona.js)\n');
   sh('git add -A && git commit -qm base'); sh('git init -q --bare ' + bare, tmp); sh('git remote add origin ' + bare); sh('git push -q origin main');
   // B7: candado de sesión única (en el «GitHub» de juguete)
   process.env.CLAUDE_CODE_SESSION_ID = 'sesion-uno';
@@ -49,6 +50,12 @@ try {
   fs.writeFileSync(path.join(repo, 'docs/x.md'), 'y\n');
   ok(tipo(B.decidir('git commit -am docs', repo)) === 'pasa', 'B1: solo documentos debe pasar');
   sh('git checkout -q docs/x.md');
+  // B1 (dueño 09-12, B5): en un repo sin tests/sim/zona.js (el privado) no rige: ahí no hay zona que correr
+  const priv = path.join(tmp, 'priv'); fs.mkdirSync(path.join(priv, 'tools'), { recursive: true });
+  sh('git init -q -b main && git config user.email t@t && git config user.name t', priv);
+  fs.writeFileSync(path.join(priv, 'tools/a.js'), '1\n'); sh('git add -A && git commit -qm base', priv);
+  fs.writeFileSync(path.join(priv, 'tools/a.js'), '2\n');
+  ok(tipo(B.decidir('git commit -am x', priv)) === 'pasa', 'B1: en el repo privado (sin zona.js) el commit de código pasa');
   // B5 en commit
   fs.mkdirSync(path.join(repo, 'tests/sim'), { recursive: true }); fs.writeFileSync(path.join(repo, 'tests/sim/subir.js'), 'x\n');
   fs.writeFileSync(HU.ZONA(repo), JSON.stringify({ huella: HU.huella(repo), at: 'ahora' }));

@@ -342,7 +342,7 @@ export default {
   add_near_on: "Naghahanap… panatilihing bukas ang screen na ito",
   invite_title2: "Mag-imbita gamit ang link",
   invite_more2: "Ibang app",
-  invite_sub2: "Kung sino ang mag-tap ng link ay idadagdag ka. Para sa isang tao, 7 araw.",
+  invite_sub2: "Magpadala ng link: kung sino ang mag-tap nito ay magpapadala sa iyo ng request at ikaw ang magpapasya kung tatanggapin mo. Valid nang 7 araw at para sa isang tao.",
   add_by_id2: "Gamit ang Nexbeat ID niya",
   ph_addid2: "ID o link niya (NX…)",
   add_near_list_on: "Dito lalabas ang mga teleponong mahahanap.",
@@ -678,4 +678,7 @@ export default {
   game_continue: "▶ Ituloy",
   game_save_exit: "💾 I-save at lumabas",
   misc_game_tap_resume: "I-TAP PARA MAGPATULOY",
+  wp_ok_applied: "Inilapat ni {name} ang background na ibinahagi mo",
+  wp_ok_already: "Nakalapat na kay {name} ang background na ito",
+  wp_shared_ok: "Naibahagi ✓ — nakalapat na kay {name}",
 };
