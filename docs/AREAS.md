@@ -15,7 +15,7 @@ Paquete = una zona, una idea, ≤ ~1 h, hasta la APK verde. **Costo** ≈ horas 
 solo; **[dueño: …]** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente. Al cerrar uno: borrarlo de aquí y mover su
 línea del área a «En prueba»/«Hecho».
 
-**Ya hecho, sale con la APK única (09-12, rama `apk-unica-0912`):** puente sin internet de raíz (CI 3250), juegos con pausa y partida
+**En prueba (APK 3251, 09-12):** puente sin internet de raíz (CI 3250), juegos con pausa y partida
 guardada, seguridad de la 3247 (nada sale sin cifrar, solicitudes selladas, topes de mensajes a medias, Fénix D/E, identidad), copia a
 Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reensamblado Bluetooth por enlace. Al salir verde → «En prueba».
 

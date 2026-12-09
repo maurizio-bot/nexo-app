@@ -154,7 +154,10 @@ la que aparece 2 veces en 7 días entra a la cola como paquete (regla 4).
   la revisión verde por la API de GitHub.
 - **H2 — Pruebas que esperan segundos** (~1–2 h, 2 paquetes): las que salieron rojas en el CI sin cambio de código (S1 sincronía con la
   radio LENTA, internet prestado ≤ 15 s, 3193 datos móviles, radio de la llamada, Bluetooth solo a quien está cerca…) pasan a esperar
-  el hecho; registro de inestables.
+  el hecho; registro de inestables. **09-12, paquete 1 hecho:** `tests/sim/inestables.js` (cuenta las «≈ INESTABLE» del CI en 7 días por
+  la API → `inestables.json`; ≥ 2 → cola) · caminos (vuelta por el puente: espera a que A escuche por él, EOSE) · addlento
+  (`solo: true` en ci.js: corre al final sin otras a la vez) · la inestable deja su resultado del 1.er intento en el registro. S1 no se
+  reprodujo (11/11 con carga): queda vigilada por el registro.
 - **H3 — B9 y B10** (~45 min): reloj y contexto en los ganchos.
 
 **Desde H1 (09-12):** pasos 3–4 de la v2 (`subir.js revisar` → verde → `subir.js publicar`). La v1 (`prepush.js` completo en verde →

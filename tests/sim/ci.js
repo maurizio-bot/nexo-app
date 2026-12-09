@@ -162,7 +162,7 @@ const SCENARIOS = [
   { name: 'Ping de antes de congelarse la app: al volver no cuenta como «sin respuesta» y no se rehace un enlace sano (3340) → FASE 2 DE BLUETOOTH, PASO 2 (S23, lpvida.js; sustituye a pingcongelado.js): reloj que salta en el NATIVO: el proceso se congela con una pregunta en vuelo (y otra ya sin contestar) y vuelve 18 s después: ese plazo no cuenta, se pregunta otra vez y el enlace sano no se corta; contraprueba «node lpvida.js builds/wip S23 --sin-reloj»: corta', args: ['lpvida.js', 'S23'], tag: 'LPVIDA', logs: 'last_logs_lpvida_s23.txt', checks: { resultado: (v) => v === 'OK', cortes_al_volver: (v) => v === '', pregunta_de_nuevo: isTrue, sigue_listo: isTrue, errores: isEmpty } },
   { name: 'Respuesta de sincronía vencida (llegó con la app en segundo plano): se ignora y se vuelve a pedir una vez (3339)', args: ['srvencida.js'], tag: 'SRVENCIDA', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Archivo grande a un GRUPO con un miembro con el Wi-Fi apagado (3337): la tarjeta espera (nunca «No se pudo enviar») y al encender el Wi-Fi le llega solo, idéntico', args: ['grupoesperawifi.js'], tag: 'GRUPOESPERAWIFI', logs: 'last_logs_grupoesperawifi.txt', checks: { resultado: (v) => v === 'OK', G2_nunca_no_se_pudo: (v) => v === true, G3_llega_a_C_sola: (v) => v === true, errores: isEmpty } },
-  { name: 'todo NEXO cercano sale AL INSTANTE en «Agregar» (3012, regla del dueño 11-11: «cualquiera que tiene NEXO debe aparecer al instante en un escaneo»; registro del teléfono de Marcos 13:45: Austin tardó ~75 s): con la app recién abierta y NUEVE NEXO desconocidos cerca (más de los que caben conectados a la vez), en ≤ 1,5 s hay una fila por cada uno («identificando…» o su nombre) y los 8 que pueden contestar salen con su nombre en ≤ 6 s (el que ya dijo quién es suelta su conexión para el siguiente); se le pregunta quién es EN CUANTO se conecta (antes ≥ 10 s después) con un kx ligero, hasta 6 conexiones de paso (antes 3); el de la app DORMIDA contesta por su nativo (tarjeta kx); el de versión anterior dormido queda «no responde todavía» y, si se toca «+», se agrega solo al despertar; lo ya identificado se reconoce por su código sin conectar (reabrir = al instante); la copia de largo alcance vista antes que la normal no se usa', args: ['addlento.js'], tag: 'ADDLENTO', logs: 'last_logs_addlento.txt', checks: { resultado: (v) => v === 'OK', L0_filas_s: (v) => typeof v === 'number' && v <= 1.5, L1_C_sale_s: (v) => typeof v === 'number' && v <= 3, L7_todos_con_nombre_s: (v) => typeof v === 'number' && v <= 6, L5_D_dormida_sale_s: (v) => typeof v === 'number', L6_sin_filas_sin_nombre: (v) => v === true, L6_G_sale_al_despertar_s: (v) => typeof v === 'number', L2_C_sale_s: (v) => typeof v === 'number' && v <= 1.5, L3_conexiones_largo_alcance: (v) => v === 0, errores: isEmpty } },
+  { name: 'todo NEXO cercano sale AL INSTANTE en «Agregar» (3012, regla del dueño 11-11: «cualquiera que tiene NEXO debe aparecer al instante en un escaneo»; registro del teléfono de Marcos 13:45: Austin tardó ~75 s): con la app recién abierta y NUEVE NEXO desconocidos cerca (más de los que caben conectados a la vez), en ≤ 1,5 s hay una fila por cada uno («identificando…» o su nombre) y los 8 que pueden contestar salen con su nombre en ≤ 6 s (el que ya dijo quién es suelta su conexión para el siguiente); se le pregunta quién es EN CUANTO se conecta (antes ≥ 10 s después) con un kx ligero, hasta 6 conexiones de paso (antes 3); el de la app DORMIDA contesta por su nativo (tarjeta kx); el de versión anterior dormido queda «no responde todavía» y, si se toca «+», se agrega solo al despertar; lo ya identificado se reconoce por su código sin conectar (reabrir = al instante); la copia de largo alcance vista antes que la normal no se usa', args: ['addlento.js'], tag: 'ADDLENTO', solo: true, logs: 'last_logs_addlento.txt', checks: { resultado: (v) => v === 'OK', L0_filas_s: (v) => typeof v === 'number' && v <= 1.5, L1_C_sale_s: (v) => typeof v === 'number' && v <= 3, L7_todos_con_nombre_s: (v) => typeof v === 'number' && v <= 6, L5_D_dormida_sale_s: (v) => typeof v === 'number', L6_sin_filas_sin_nombre: (v) => v === true, L6_G_sale_al_despertar_s: (v) => typeof v === 'number', L2_C_sale_s: (v) => typeof v === 'number' && v <= 1.5, L3_conexiones_largo_alcance: (v) => v === 0, errores: isEmpty } },
   { name: 'foto de perfil al agregar un contacto (dueño 11-11: Austin salió con la foto del dueño en el teléfono de Marcos; el registro de Marcos mostró que esa foto la mandó el teléfono de Austin como SU foto): A con foto, contacto de B y de C; B agrega a C (sin foto) → C sin foto en la lista de B y en su archivo, perfiles propios sin foto ajena; cuando C pone la suya, B ve la de C', args: ['avatarcruce.js'], tag: 'AVATARCRUCE', logs: 'last_logs_avatarcruce.txt', checks: { resultado: (v) => v === 'OK', errores: isEmpty } },
   { name: 'foto de perfil COPIADA (dueño 12-11: «hay otros contactos con mi misma foto de perfil»; el Motorola guardó la foto de un contacto desde el visor y la puso como propia) — 3028: tu teléfono no muestra la foto de un contacto que es la misma que la tuya (tampoco tras reiniciar), sí la muestra cuando cambia a otra; Perfil no deja poner la foto de un contacto como propia; el visor de la foto de un contacto no tiene «Guardar»; 3062 (dueño 13-11: «se mezcló mi foto con otro contacto»): Perfil justo al abrir la app (fotos aún cargándose) rechaza la copia igual, y un aviso de foto viejo (la foto adelantada por su «quitada») no gana al nuevo; 3063: tampoco acepta una foto que un contacto TUVO antes (Motorola 08:38:31), y el dueño sí puede volver a una foto suya; 3065: «Es mi foto» en el perfil de un contacto deja de mostrar esa copia (también tras reiniciar); 3066 (dueño: «tope a 5 MB»): Perfil no acepta una foto de más de 5 MB', args: ['avatardup.js'], tag: 'AVATARDUP', logs: 'last_logs_avatardup.txt', checks: { resultado: (v) => v === 'OK', errores: isEmpty } },
   { name: 'huella de la foto de perfil en Chrome DE VERDAD (3065, dueño 13-11: «cualquier cosa subida por un user se debe ligar a su ID»): retratos generados y copiados (re-guardado, captura del visor, captura recortada, recorte de la cara, borde, brillo): la huella v2 (alineando miniaturas + color) reconoce recortes y bordes que la v1 dejaba pasar y no confunde fotos distintas ni de la misma plantilla', args: ['huella_real.js', '--n=60'], tag: 'HUELLAREAL', checks: { resultado: (v) => v === 'OK' } },
@@ -706,14 +706,18 @@ function runOne(sc) {
   if (shard) console.log('(parte ' + shard[1] + ' de ' + shard[2] + ' de la batería)');
   const queue = SCENARIOS.filter((sc) => inShard(sc) && (!onlyList || onlyList.some((o) => /\.js$/.test(o) ? String((sc.args || [])[0] || '') === o : sc.name.includes(o))) && !passed.has(sc.name)), results = [];
   if (passed.size) console.log('(se retoma: ' + passed.size + ' ya pasaron en ' + process.env.CI_RESUME + ')');
+  // H2 (09-12): las de «solo: true» miden «al instante» en segundos de reloj con muchos teléfonos simulados en un proceso (addlento:
+  // 11); con otras 2 a la vez en la máquina del CI la carga se come el tope (6 de 8 rojas con 4 a la vez, ninguna sola). Su hecho es
+  // la máquina libre: corren al final, de una en una, sin repetir la que falle sola (ya corrió sola).
+  const solas = queue.filter((sc) => sc.solo);
+  for (const sc of solas) queue.splice(queue.indexOf(sc), 1);
+  const show = (r) => { console.log((r.fails.length ? '✗ ' : '✓ ') + r.sc.name + ' (' + r.secs + ' s)' + (r.fails.length ? ': ' + r.fails.join('; ') : '')); results.push(r); };
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
-    while (queue.length) {
-      const r = await runOne(queue.shift());
-      console.log((r.fails.length ? '✗ ' : '✓ ') + r.sc.name + ' (' + r.secs + ' s)' + (r.fails.length ? ': ' + r.fails.join('; ') : ''));
-      results.push(r);
-    }
+    while (queue.length) show(await runOne(queue.shift()));
   }));
+  for (const sc of solas) show(await runOne(sc));
   let bad = results.filter((r) => r.fails.length);
+  const badSolas = bad.filter((r) => r.sc.solo); bad = bad.filter((r) => !r.sc.solo);
   // 30-11 (3186–3189 fallaron cada vez en una prueba de TIEMPOS distinta, con 3 pruebas a la vez en la máquina chica del CI): la que
   // falla se repite SOLA al final. Si sola pasa, era la carga («inestable», se avisa y no frena la APK); si vuelve a fallar, es un fallo
   // de verdad. Con muchas caídas a la vez no se repite nada (algo se rompió de verdad y repetir solo alarga el CI).
@@ -723,10 +727,16 @@ function runOne(sc) {
     for (const r0 of bad) {
       const r1 = await runOne(r0.sc);
       if (r1.fails.length) { console.log('✗✗ ' + r0.sc.name + ': falla también sola'); still.push(r1); }
-      else console.log('≈ INESTABLE (pasa sola, falló con carga): ' + r0.sc.name + ' (' + r1.secs + ' s) · antes: ' + r0.fails.join('; '));
+      else {
+        console.log('≈ INESTABLE (pasa sola, falló con carga): ' + r0.sc.name + ' (' + r1.secs + ' s) · antes: ' + r0.fails.join('; '));
+        // H2: el resultado del primer intento, para ver QUÉ medida cayó (tests/sim/inestables.js las cuenta)
+        const linea = r0.sc.tag && r0.tail.split('\n').reverse().find((l) => l.startsWith(r0.sc.tag + ' {'));
+        if (linea) console.log('   primer intento: ' + linea.slice(0, 1500));
+      }
     }
     bad = still;
   }
+  bad = bad.concat(badSolas);
   for (const r of bad) console.log('\n--- ' + r.sc.name + ' (final de la salida) ---\n' + r.tail);
   // Registros de la app de las pruebas que fallaron (en GitHub no se pueden descargar desde todas partes)
   const fs = require('fs');
