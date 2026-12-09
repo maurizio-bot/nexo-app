@@ -44,8 +44,10 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 4. Multitud n.º 6: radio en multitud (Kotlin) (🔴 7) — ~3 h [sin dueño]; prueba de campo [dueño: con muchos teléfonos]
 5. Llamadas: gasto de datos por relés, sin DTX, videollamada solo por Bluetooth (§4) — ~4 h [sin dueño]; eco [dueño: pruebas de a dos y diagnósticos]
 6. Notas de vídeo (§3) — ~4 h [dueño: cómo se ve]
-7. Auditoría de seguridad final (🔴 9) — ~4 h [dueño: seguridad]
-8. Google Play (🔴 8): AAB instalado, Android 13+/15/16 [dueño: probar en sus teléfonos]; formularios, capturas, probadores [dueño: tienda]
+7. Poscuántico completo (aprobado por el dueño 09-12, «no ahora»; detalle en el privado §1): renovación de claves del ratchet con
+   ML-KEM (~4 h, 2 paquetes) y capa poscuántica en llamadas/videollamadas sobre WebRTC (~3 h) [sin dueño]
+8. Auditoría de seguridad final (🔴 9) — ~4 h [dueño: seguridad]
+9. Google Play (🔴 8): AAB instalado, Android 13+/15/16 [dueño: probar en sus teléfonos]; formularios, capturas, probadores [dueño: tienda]
 
 ## Resumen
 
