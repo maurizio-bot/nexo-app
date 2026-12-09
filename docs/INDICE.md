@@ -23,7 +23,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | `docs/REVISION.md` | reglas | ✅ | — | — | Revisión estándar OBLIGATORIA paso por paso (dueño 08-12) y los bloqueos B1–B6 que la hacen cumplir. Manda sobre ESTANDAR §5–§6. |
 | `docs/ESTANDAR.md` | reglas | ✅ | — | — | Estándar de trabajo único: todas las reglas con su porqué (gasto, decidir, pruebas, subir, diagnósticos, documentos). Se lee por secciones. |
 | `TRASPASO.md` | estado | ✅ | — | 🔴 | **Traspaso único** (09-12): Ahora · Cola · Esperando al dueño · Cuidado; ≤ 40 líneas, se reescribe entero al cerrar, solo en NEXOCHAT. Lo único que se lee al empezar. |
-| `ESTADO.md` | historia | 📎 | — | — | Su bloque TRASPASO fue el traspaso hasta el 08-12; al juntar la APK única queda solo un enlace a `TRASPASO.md`. |
+| `ESTADO.md` | historia | 📎 | — | — | Su bloque TRASPASO fue el traspaso hasta el 09-12; ya solo enlaza a `TRASPASO.md` (lo viejo: `docs/historial/ESTADO_traspaso_hasta_2026-12-09.md`). |
 | `docs/AREAS.md` | estado | ✅ | global 61 % | 🔴 | **«Orden de trabajo»** (a) siguiente APK · (b) esta semana · (c) tras el reinicio semanal, con costo y [sin dueño]/[dueño]; avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
 | `nexo-private/TABLERO.md` | estado | ✅ | — | 🔴 | Lo que no es código y lo URGENTE de la semana (§1). |
 | `docs/INDICE.md` | índice | ✅ | — | — | Este archivo. |
