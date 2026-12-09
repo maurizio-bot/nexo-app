@@ -32,6 +32,11 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   esos archivos de la migración (constante compartida), descifrar los que ya estén cifrados («NXE1») en vez de borrarlos, prueba Kotlin
   roja antes (add → migrateAll → drain devuelve el evento) + contraprueba. NOVEDADES: los mensajes que llegaban por internet con la app
   cerrada ya no se pierden al abrirla.
+  **+ Orden del dueño 09-12: «la prioridad son los mensajes de llegada; la sincronía arranca DESPUÉS de que hayan llegado».** Hoy
+  no se cumple (frío y al volver): `chat_nav._syncWith` (abrir chat desde el aviso, `_syncAllOnResume`), `_linkGreetSync` y el «sr» de
+  `_handleSessionSync` salen antes de que `_drainBg` (dentro de tick) y la cola `_payloadChain` metan lo recibido → «PÉRDIDA» falsa y
+  reenvíos. Arreglo: «puerta de llegadas» (drain de esa entrada hecho + `_payloadChain` asentada + primer EOSE de los relés, tope ~5–6 s)
+  antes de `sendSessionSync` y `_handleSessionSync`; prueba sim roja antes (frío y vuelta). También encargado a «Revisión salida APK».
 - **08-12 ~18:00 México — «Seguridad paquete 4 y CI» (session_011rdCWTnXUTzNqQxCEE6XVt, cerrada sin candado). EMPEZAR AQUÍ en
   cuanto «Revisión salida APK» (arreglo puente CI 3250) suelte el candado.** Todo está en la rama **`ccr-a2878c90-9ogvrm`** (= rama
   `ccr-119e2f4c-yactwx` de «NEXO nightly 3248 security test», archivada): commits de seguridad 5c97162, 96e87c8, f1d82b3 + TRASPASO
