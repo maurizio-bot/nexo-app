@@ -20,8 +20,10 @@
    — detalle en `docs/AREAS.md` «Orden de trabajo». **Justo después, (b)9 relé «mudo para escribir»** (dueño 09-12: «Conectando…» y
    mensajes lentos). Al cerrarlo, borrar (a)0 y (b)7 de AREAS (ya hechos) y moverlos a «En prueba».
 2. (a)1–4 de AREAS · (b)6 hora en la lista · (b)5 juegos · (b)1 esperas por hechos · (b)2 gemelo Kotlin · (b)4 F1.
-3. **H3:** lo hace la sesión «Sigue: H3 (Default) y cola» con el dueño aprobando. Parche: `parches/h3_b9_b10_v2.diff` del privado.
-4. **Inestables:** addlento (C 4,5–5 s; orden/paralelo de conexiones de paso o el sim; reintentar al soltarse un hueco: DESCARTADO) ·
+3. **H3: HECHO** (APK 3260). (b)7 en `rev/3ee4c39` (#3261, relanzado por addlento): en verde, `subir.js publicar` desde `rel-b7-nollego`.
+4. **Inestables:** addlento (×4; C 4,5–5 s). **Regla del dueño 09-12 = el arreglo:** FILA de conexiones de paso en el orden visto; con
+   alguien esperando, el que ya dijo su nombre se suelta AL INSTANTE y entra el siguiente de la fila (sin esperar a que el escaneo lo
+   vuelva a ver); la fila del soltado queda en pantalla y «+» reconecta. Hoy suelta solo al ver otro candidato (~2 s) y sin orden ·
    `reconecta.js S17` cayó 1× en la zona 09-12 y pasó al repetir (sin mirar aún).
 - Registro de inestables: `node tests/sim/inestables.js` 1×/día (cambia `tests/sim/inestables.json`: no dejarlo sin commit en una rama ajena).
 
