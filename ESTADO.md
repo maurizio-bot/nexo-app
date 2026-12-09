@@ -38,6 +38,10 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   **Juegos (dueño 08-12):** Tetris solo con ⏸ (pausa · «Guardar y salir»; guarda al cerrar/atrás/salir de la app; al reabrir «Continuar» con
   el mismo tablero/puntaje o «Nueva partida»); nave con ⏸; Conecta 4, Tres en raya y Tetris versus siguen tras reiniciar la app
   (`game_saves.js`); claves nuevas en `*_b.js`. Prueba nueva `juego_guardar.js` (roja antes). NOVEDADES al día (496 car.).
+  **+ Dueño 08-12 ~20:10, ANTES de mandar la APK:** (a) incluir y REVISAR el arreglo de los diagnósticos encargados (abajo: perdido_recuperado
+  nx126df3f4 + puerta de llegadas, y adjunto atascado nx1e50c95d), con «roja antes»; (b) FONDO DE PANTALLA compartido (`src/ui/wallpaper.js`):
+  cuando el otro YA lo tiene aplicado en su teléfono, a mí me tiene que avisar «ya está compartido/aplicado», y que sea REAL (lo confirma
+  el teléfono del otro al aplicarlo o al ver que ya lo tiene; nada de suponerlo por haberlo mandado). Prueba sim roja antes.
   **CANDADO SUELTO (08-12 ~20:00 México). SIGUIENTE SESIÓN, UNA SOLA APK con todo:** candado → juntar `ccr-d6377727-pco1dd` (e2001c1) → seguir el
   bloque «Seguridad paquete 4 y CI» de abajo (rama `ccr-a2878c90-9ogvrm`: paquete 4 → `wip/juegos_puntajes.patch` → C2). OJO: los puntajes
   tocan tetris.js / tetris_versus.js / nexo_game.js igual que e2001c1 (guardar partida): juntarlos a mano (la partida guardada NO es una
