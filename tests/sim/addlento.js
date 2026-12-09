@@ -131,7 +131,8 @@ function sendText(p, t) { const i = p.win.document.getElementById('message-input
   r.L3_conexiones_largo_alcance = nat.B.stats.codedConnects || 0;
   // ---- L4: agregar y escribirse ----
   r.L4_fila = await addRow(P.B, 'C'); closePanel(P.B);
-  r.L4_agregado = hasContact(P.B, idC);
+  // esperar el hecho (agregarlo pide un «quién eres» que con el CI cargado tarda más de los 1,5 s de addRow), no una pausa fija
+  r.L4_agregado = (await wait(() => hasContact(P.B, idC), 20)) !== null;
   await openChatWith(P.B, 'C'); sendText(P.B, 'hola Austin'); 
   r.L4_llega_s = await wait(async () => (await P.C.win.vaultLoadMessages(idB)).some((m) => m.content === 'hola Austin'), 60);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
