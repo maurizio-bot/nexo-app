@@ -78,21 +78,27 @@
 1. **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir, y pedir sesión nueva (`/clear`). Nada de sesiones de un día entero.
    PORQUÉ: cada mensaje relee toda la plática; una sesión larga encarece cada respuesta.
 2. **Cierre al 20 % (18-11; bajado a 20 % el 26-11):** al llegar a ~20 % de la ventana (~200 000 de 1 000 000), al terminar el tema en
-   curso —nunca a la mitad— escribir el TRASPASO de `ESTADO.md` (pendiente, decidido, pruebas en curso, avisos programados; diagnósticos
-   largos en `nexo-private/diagnosticos/diagnosticos.json`), avisar al dueño en una línea y pedirle sesión nueva, sin esperar a que lo pida.
+   curso —nunca a la mitad— reescribir `TRASPASO.md` (punto 4; diagnósticos largos en `nexo-private/diagnosticos/diagnosticos.json`),
+   soltar el candado y crear la sesión siguiente (`docs/REVISION.md` «Trabajo sin el dueño» 3); avisar al dueño en una línea.
    **Medirlo exacto:** `get_session` (sin session_id) → `context_usage.used_tokens / max_tokens` (respaldo: `docs/contexto_estimar.py`).
    Cada sesión arranca con ~100 000 fijos. PORQUÉ del 20 %: el 30 % se fijó con una ventana de ~170 000; con 1 000 000 eran ~300 000 y el
    plan semanal se acababa a media semana. ⚖ Reemplaza la medida por bytes del transcript de COMO_TRABAJAMOS §9 (10-11).
 3. **Higiene de contexto (10-11):** Claude no puede compactar ni reiniciar solo; lo hace el dueño con `/compact` o `/clear`. Claude
    mantiene el TRASPASO al día y, al cerrar un bloque con todo guardado y subido, lo dice en una línea («buen momento para /clear, todo
    está guardado»). Lo que importa (decisiones, reglas, estilo) se escribe en el repo antes de limpiar. PORQUÉ: al limpiar se pierde el tono.
-4. **TRASPASO de `ESTADO.md` (≤ 60 líneas):** resumen vivo y punto de encuentro entre el Claude de la compu y el del teléfono; se pone al
-   día al terminar cada bloque; lo viejo pasa a `docs/historial/ESTADO_traspaso_hasta_<fecha>.md`.
+4. ⚖ **(09-12) El traspaso vive en `TRASPASO.md` (raíz, ≤ 40 líneas, se reescribe entero al cerrar, solo en NEXOCHAT con `[skip ci]`);
+   reglas en CLAUDE.md «Al empezar».** PORQUÉ: el bloque de ESTADO.md creció a ~170 líneas, chocaba entre ramas y se repetía en memoria y
+   mensajes; cada sesión nueva gastaba decenas de miles de tokens en ponerse al día. **Es el traspaso único:** ni bloque en `ESTADO.md`,
+   ni memoria, ni mensajes entre sesiones (la memoria guarda reglas, no el estado del trabajo). Lo viejo queda en `git log -p TRASPASO.md`.
+   ⚖ Reemplaza al bloque TRASPASO de `ESTADO.md` (≤ 60 líneas, 10-11 → 08-12; historia en `docs/historial/ESTADO_traspaso_hasta_*`).
 5. **Registro en el momento:** cada acuerdo de una plática de análisis se escribe en un documento del repo en ese momento (21-11), y
    cuando el dueño explica el porqué de una decisión, Claude saca el patrón y lo guarda con su porqué (memoria y, si es del proyecto,
    aquí) sin que lo pida ni anunciarlo largo (04-12). PORQUÉ: que la sesión siguiente no lo vuelva a discutir y trabaje con criterio propio.
 6. **Mientras corre una revisión o un CI se avanza la «teoría»** (diseño en `docs/CALIDAD_CAMINOS.md`, `docs/COORDINACION_CAMINOS.md`…);
    al quedar libre la máquina se implementa un escalón. No se empieza código de un escalón nuevo con la revisión corriendo (02-12).
+   ⚖ Con la v2 de `docs/REVISION.md` (09-12) la revisión corre en el CI sobre `rev/<n>`, que no se mueve: el paquete siguiente SÍ
+   se trabaja mientras tanto («tren»). Hasta H1 (revisión local) sigue valiendo lo de arriba para la carpeta que se revisa.
+   **Sesiones (09-12, v2):** sin coordinadoras ni sesiones de «revisión de sesiones»; una sesión de trabajo por vez; reglas en `docs/REVISION.md`.
    PORQUÉ: que la espera no se pierda sin mezclar versiones.
 7. **Sin reloj de ausencia ni avisos programados**, salvo uno para revisar un CI (a la hora en que debe terminar) (23-11). ⚖ Reemplaza el
    «reloj de ausencia» de COMO_TRABAJAMOS §8 (10-11). PORQUÉ: cada aviso que despierta la sesión gasta tokens aunque no haga nada.
@@ -130,11 +136,12 @@
    comprueba con las pruebas, con las pruebas cortas del dueño y, para seguridad, con una auditoría humana externa.
    ⚖ Manda sobre la tabla de COMO_TRABAJAMOS §4 (10-11), donde funciones nuevas y cambios de protocolo eran «Claude propone y el dueño
    aprueba»: hoy lo técnico lo decide Claude; lo que el usuario nota mucho sigue siendo del dueño.
-2. **Nunca esperar permiso para seguir (18-11):** al terminar algo, pasar solo al siguiente pendiente de la cola (TRASPASO de `ESTADO.md`
-   y 🔴 de `docs/AREAS.md`) sin «¿sigo?». Con el dueño ocupado o dormido (modo adelanto, 10-11): avanzar con lo que no lo necesita y
+2. **Nunca esperar permiso para seguir (18-11):** al terminar algo, pasar solo al siguiente pendiente de la cola (Cola de `TRASPASO.md`
+   y, al vaciarse, el «Orden de trabajo» de `docs/AREAS.md`) sin «¿sigo?». Con el dueño ocupado o dormido (modo adelanto, 10-11): avanzar con lo que no lo necesita y
    preparar, sin decidir, lo que es suyo (opciones con recomendación para que decida con una letra). Si algo se complica, se detiene, se
-   anota en `ESTADO.md` y no se fuerza. Al volver, informe de cinco líneas: qué se hizo, qué quedó, qué necesita su decisión, qué probar.
-   ⚖ La cola ya no es `historial/COLA_DE_PULIDO.md` §A sino TRASPASO + AREAS 🔴 (y TABLERO §1 del privado para lo que no es código).
+   anota en «Esperando al dueño» de `TRASPASO.md` y no se fuerza. Al volver, informe de cinco líneas: qué se hizo, qué quedó, qué necesita su decisión, qué probar.
+   ⚖ La cola ya no es `historial/COLA_DE_PULIDO.md` §A sino TRASPASO + «Orden de trabajo» de AREAS (09-12; cada pendiente lleva
+   [sin dueño] o [dueño: qué decide]) y TABLERO §1 del privado para lo que no es código.
 3. **Opinión no es arrancar (02-12):** si el dueño plantea una idea o pregunta «¿qué opinas?», se responde con la opinión y la pregunta
    concreta, y se espera un «sí / hazlo / adelante». PORQUÉ: el 02-12 se arrancó un arreglo mientras él aún explicaba su idea.
 4. **Opinión honesta (28-11):** evaluar de verdad cada propuesta suya: qué está bien, qué está mal con evidencia (diagnósticos, código,
@@ -219,9 +226,12 @@
    - **CI en curso:** si arrancó hace ~2 min, cancelarlo para meter algo más cuesta poco; si le faltan ~5 min, no se interrumpe.
    - **Largo de la sesión:** sesión corta: se sube y se espera aquí. Cerca del cierre (20 %): subir con el TRASPASO escrito y que una
      sesión nueva revise el CI.
-   - **Momento (27-11):** aprovechar cuando el dueño duerme o lleva > 5–10 min sin escribir, acumulando TODO lo pendiente en UNA APK
-     (nunca un mini cambio por APK). PORQUÉ: compila mientras él no la necesita. Si él dijo «no subas hasta que te diga», eso manda hasta
-     que lo levante (la orden del 03-12 se levantó el 04-12).
+   - **Cadencia (09-12, v2; manda sobre lo demás de este punto): una APK verde cada 1–2 h, tope 3 h** con código listo; un paquete
+     = una zona y ≤ ~1 h de trabajo; CI rojo sin arreglo en ~30 min → se revierte y sale sin él. Reglas completas: `docs/REVISION.md`
+     («Cadencia»). PORQUÉ: desde el 06-12 pasaban 8–22 h entre APK verdes (antes 1–5 h).
+   - **Momento (27-11):** aprovechar cuando el dueño duerme o lleva > 5–10 min sin escribir. Si él dijo «no subas hasta que te diga»,
+     eso manda hasta que lo levante (la orden del 03-12 se levantó el 04-12). ⚖ «Acumular TODO lo pendiente en UNA APK, nunca un mini
+     cambio por APK» (27-11) queda **reemplazado** por la cadencia (09-12): un paquete chico por zona sí es una APK.
    - **Piezas delicadas en su propia APK (21-11):** servicio nativo, auditoría y servidor, cada uno en su build, para saber qué rompió qué.
    - Origen: se canceló la 3151 para meter más y luego falló la 3152. La lección es «no perder tiempo de CI», no «nunca subir». Con duda, preguntar.
 3. **Antes de subir:** preflight + compilar + tipos + `prepush.js` en verde (§5) y **`NOVEDADES.md`** (bloque `<!-- APK -->`): lo nuevo,
@@ -234,7 +244,7 @@
 6. ⚖ Lo de ROBUSTEZ §5 «normalmente una APK al día» y «medir con batería completa aquí» quedó reemplazado por §5.4 y §6.2.
 
 ## 7. Diagnósticos
-1. **Rutina (ROBUSTEZ §5, 25-10):** lo del dueño primero (sus pruebas y diagnósticos); luego la cola (TRASPASO y 🔴 de AREAS); un punto
+1. **Rutina (ROBUSTEZ §5, 25-10):** lo del dueño primero (sus pruebas y diagnósticos); luego la cola (TRASPASO y «Orden de trabajo» de AREAS); un punto
    débil abierto si sobra. Para fallos en teléfonos reales se le pide Perfil → Copiar diagnóstico de **ambos** teléfonos.
 2. **Solo los de la última build**; versiones viejas ni se abren. Un diagnóstico sin fallo de la app = una línea al dueño.
 3. **Qué se revisa (19-11):** que nada se pierda, que todo llegue y que sea robusto. Se investiga y se le cuenta solo lo que es **problema
@@ -254,8 +264,8 @@
 8. Canal automático de diagnósticos y qué trae cada uno: `docs/DIAGNOSTICO.md`.
 
 ## 8. Documentos
-1. **Al empezar:** leer SOLO el bloque TRASPASO de `ESTADO.md` (≤ 60 líneas) y la lista 🔴 de `docs/AREAS.md`; de este estándar, la
-   sección que toque. Lo que no es código (tienda, lanzamiento, marca, negocio, legal) y las URGENTES de la semana: `TABLERO.md` del
+1. **Al empezar:** leer SOLO `TRASPASO.md` de origin/NEXOCHAT (≤ 40 líneas, §2.4); AREAS («Orden de trabajo» y 🔴) solo si la cola está
+   vacía; de este estándar, la sección que toque. Lo que no es código (tienda, lanzamiento, marca, negocio, legal) y las URGENTES de la semana: `TABLERO.md` del
    privado (§1), una fila por área con estado 0–5 y prioridad (03-12; PORQUÉ: sin vista única se perdía el camino crítico). Al cerrar un
    bloque, su fila y la §1 al día.
 2. **No se leen enteros** (se busca con grep): `docs/PROGRESO.md`, `docs/PENDIENTES.md`, `docs/ROBUSTEZ.md`, `NOVEDADES.md`, el privado y

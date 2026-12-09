@@ -1,6 +1,6 @@
 # Índice de documentos (creado 03-12-2026)
 
-> **Estado del documento:** VIGENTE · tipo: índice · al día 04-12 noche, APK 3219 (reordenado por área). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
+> **Estado del documento:** VIGENTE · tipo: índice · al día 09-12, APK 3248 + APK única en curso (traspaso único en `TRASPASO.md`; «Orden de trabajo» en AREAS). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
 
 **Para qué (dueño 03-12):** saber de un vistazo qué documento manda para cada objetivo, si sigue vigente, cuánto va y qué prioridad
 tiene, sin abrirlos todos. **Cómo se lee:** se busca el objetivo y se abre solo el documento que manda. El estado vivo por área está en
@@ -22,8 +22,9 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | `CLAUDE.md` | reglas | ✅ | — | — | Lo indispensable de cada sesión (idioma, principio, qué leer, preflight/prepush, 20 %). |
 | `docs/REVISION.md` | reglas | ✅ | — | — | Revisión estándar OBLIGATORIA paso por paso (dueño 08-12) y los bloqueos B1–B6 que la hacen cumplir. Manda sobre ESTANDAR §5–§6. |
 | `docs/ESTANDAR.md` | reglas | ✅ | — | — | Estándar de trabajo único: todas las reglas con su porqué (gasto, decidir, pruebas, subir, diagnósticos, documentos). Se lee por secciones. |
-| `ESTADO.md` (bloque TRASPASO) | estado | ✅ | — | 🔴 | Lo inmediato: qué sigue, pruebas en curso. Se lee al empezar. |
-| `docs/AREAS.md` | estado | ✅ | global 60 % | 🔴 | Avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
+| `TRASPASO.md` | estado | ✅ | — | 🔴 | **Traspaso único** (09-12): Ahora · Cola · Esperando al dueño · Cuidado; ≤ 40 líneas, se reescribe entero al cerrar, solo en NEXOCHAT. Lo único que se lee al empezar. |
+| `ESTADO.md` | historia | 📎 | — | — | Su bloque TRASPASO fue el traspaso hasta el 08-12; al juntar la APK única queda solo un enlace a `TRASPASO.md`. |
+| `docs/AREAS.md` | estado | ✅ | global 61 % | 🔴 | **«Orden de trabajo»** (a) siguiente APK · (b) esta semana · (c) tras el reinicio semanal, con costo y [sin dueño]/[dueño]; avance por área con pesos y la lista 🔴. Recalcular: `python3 tools/areas_calc.py docs/AREAS.md`. |
 | `nexo-private/TABLERO.md` | estado | ✅ | — | 🔴 | Lo que no es código y lo URGENTE de la semana (§1). |
 | `docs/INDICE.md` | índice | ✅ | — | — | Este archivo. |
 
@@ -32,6 +33,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/CAMINOS.md` | estado + decisiones | ✅ | — | 🔴 | Documento vivo del área: empezar aquí. |
+| `docs/ESPERAS_CAMINOS.md` | plan | ✅ | 0 % (sin código) | 🔴 | Esperas de los caminos: primero los hechos, el tiempo solo como red (dueño 09-12). 13 hechos ignorados + latido a demanda. Sin código aún. |
 | `docs/PRESENCIA_RELES.md` | diseño + plan | ✅ | aprobado 06-12; (a)+(c) hechos 06-12 noche, faltan b/d/e | 🔴 | Saludos/presencia, grupos y copias en relés: tráfico ∝ acciones. |
 | `docs/DECISIONES_30-11.md` | decisiones del dueño | ✅ | — | 🔴 | §3 escaneo BT, §4 camino según dónde está el otro, §6 diagnósticos 29-11, §7 rangos bueno/intermedio/malo; manda sobre el plan BT y el contrato. |
 | `docs/CALIDAD_CAMINOS.md` | estándar + registro | ✅ | Bluetooth 49 % · internet 58 % | 🔴 | Casillas M1–M12 por camino, nivel 0–5; huecos de Bluetooth. |
