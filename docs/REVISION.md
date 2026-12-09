@@ -48,7 +48,7 @@
   `git ls-remote` (ramas), la lista de CI y el TRASPASO. Nunca leer transcripciones de otras sesiones (`list_events`) salvo para
   rescatar trabajo de una sesión que murió, y entonces con `kinds` y `limit` chicos.
 - **Una sesión = un tema; cierre a ~200 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,
-  TRASPASO al día, todo subido, candado soltado, y pedir sesión nueva en una línea.
+  TRASPASO al día, todo subido, candado soltado, y relevo automático («Trabajo sin el dueño» 3).
 - **Traspaso único:** `TRASPASO.md` en NEXOCHAT (≤ 40 líneas, se reescribe entero al cerrar), con la **cola de paquetes** en orden. La memoria
   guarda reglas y porqués, no el estado del trabajo; los mensajes entre sesiones no sustituyen al TRASPASO.
 
@@ -99,6 +99,16 @@ Commit con `[skip ci]`; push directo a NEXOCHAT permitido solo así (B2). No nec
 3. **A las 2 h** sin APK verde y con código listo: se cierra el paquete con lo que esté en verde y se manda a revisar. **A las 3 h:**
    aviso al dueño con la causa.
 4. Si una revisión lleva > 40 min de pruebas, el paquete es grande: se parte.
+
+## Trabajo sin el dueño (dueño 09-12: «que sigan mientras yo no esté»)
+
+1. **Cola nunca vacía:** al acabar la Cola del TRASPASO, la sesión toma el primer pendiente del «Orden de trabajo» de `docs/AREAS.md`
+   (grupo a → b; el c solo tras el reinicio semanal). Cada pendiente lleva **[sin dueño]** o **[dueño: qué decide]**.
+2. **Lo que necesita al dueño no frena:** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente [sin dueño].
+3. **Relevo automático:** al cerrar por ~200 000 tokens (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
+   candado soltado, y **ella misma crea la sesión siguiente** (`create_session`, mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
+   «Nueva sesión. Sigue»); luego avisa al dueño en una línea. No espera a que el dueño abra otra.
+4. **Tope de seguridad:** dos CI rojos seguidos por la misma causa, o algo que pide B5 → se para, se anota y se avisa; no se insiste.
 
 ## Tokens: cómo trabajar barato
 

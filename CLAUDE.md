@@ -35,10 +35,10 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
   el dueño habla directo con ella. **Sin sesiones coordinadoras ni de «revisión de sesiones/estatus»:** el estatus sale de GitHub
   (`git ls-remote`, lista de CI, TRASPASO), nunca de transcripciones de otras sesiones. Diagnóstico y plática pueden ir en paralelo
   sin tocar código.
-- **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y pedir sesión nueva (`/clear`). Traspaso único: `TRASPASO.md` en
+- **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y relevo (REVISION «Trabajo sin el dueño»). Traspaso único: `TRASPASO.md` en
   NEXOCHAT, con la cola de paquetes en orden (la memoria guarda reglas, no el estado del trabajo).
 - **Cierre a ~200 000 tokens:** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
-  curso: TRASPASO, todo subido, candado soltado, avisar al dueño en una línea y pedirle sesión nueva.
+  curso: TRASPASO, todo subido, candado soltado, crear la sesión siguiente (`create_session`, «Sigue») y avisar en una línea.
 - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
 
 ## Probar y subir

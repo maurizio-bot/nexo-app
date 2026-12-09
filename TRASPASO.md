@@ -18,7 +18,7 @@
 1. **Publicar la APK única:** sesión nueva sobre `apk-unica-0912` → `candado.js tomar` → NOVEDADES → `prepush.js` completo → `subir.js`
    → CI vigilado. Al juntar: pasar su TRASPASO de ESTADO.md a este archivo y dejar en ESTADO.md solo un enlace aquí.
 2. **Documentos (dueño 09-12: ANTES de H0–H3; ~1 h, [skip ci]):** INDICE/AREAS al día con «Orden de trabajo» (3 grupos + costo);
-   una sola regla de traspaso (`TRASPASO.md`) en ESTANDAR/INDICE/ESTADO; ESTADO.md → enlace aquí; juntar `docs/ESPERAS_CAMINOS.md`
+   cada pendiente [sin dueño]/[dueño: …]; traspaso único en ESTANDAR/INDICE; ESTADO.md → enlace aquí; juntar `docs/ESPERAS_CAMINOS.md`
    (rama `ccr-400ad4c0-bnxadq`, f917854); viejos a historia; diagnóstico S24 c283 (3248) y resumen_diario nx0g6ef54e al privado.
 3. **H0 (~20 min):** B5 no funciona en modo automático (el «ask» se aprueba solo). `gancho_edit.js`/`gancho_bash.js`: en modo auto →
    **negar** archivos guardados; el dueño cambia la sesión al modo que pregunta para aprobar. Pedirle ese cambio de modo para aplicarlo.
