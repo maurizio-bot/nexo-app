@@ -4,39 +4,37 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 09-12-2026 15:40 México · por `session_011rdCWUb5fS6938Xsg9efNd` («Sigue: H3»; cerrada por tokens; **candado SUELTO**).
+**Escrito:** 09-12-2026 17:40 México · por `session_011rdCWUF8rgYZjvGDFWbd8U` (sin código) · archivar también `session_011rdCWTXeG7NLsa7sZsUbqg`.
 
 ## Ahora
-- **H3 HECHO** (APK 3260 verde): B9 reloj + B10 contexto + «PreToolUse» una vez; `gancho_edit.js` ya corre (B5 protege Edit/Write).
-- **(b)7 en revisión, SIN publicar:** `rev/3ee4c39` (#3261, rama `rel-b7-nollego` = (b)7 + Jump + NEXOCHAT con H3). Intento 1: addlento
-  (inestable); intento 2: `blobe2e.js` sin resultado (TypeError jsdom `_cookieJar` en el arnés; en local 3/3 OK); intento 3 relanzado
-  15:38. Lo vigila la sesión siguiente; en verde `node tests/sim/subir.js publicar` desde `rel-b7-nollego` (si NEXOCHAT trae código
-  nuevo, juntarlo, zona y `revisar` otra vez). Relanzar partes fallidas = parche, no raíz.
-- Diagnóstico manual S24 3260 (09-12 13:53) sin apuntar en `diagnosticos.json`: datos en el mensaje de «Sesiones activas y conexión
-  lenta» → resumen: S23 con relés de lectura que no abren (lo arregla (b)7); primal «too many gift wraps» por 597 trozos «f» de archivos.
+- **Orden del dueño 09-12 17:30: primero que el proceso no se atore.** Medido: 3253→3255→3257→3260 = 48 min, 1 h 21, 1 h 53, 4 h 22; la
+  pendiente pasa de 4,5 h. Pérdidas: addlento rojo 5× (~3 h) · choque de 2 paquetes ((b)7 perdió su verde por H3, ~1 h) · 14–23 min
+  muertos tras cada rojo (aviso fijo de 35 min) · revisión de 40 min · 3 h 28 sin nada en el CI.
+- **(b)7 sin publicar:** `rel-b7-nollego` @9e3cea9; `rev/fcea169` (#3262) ROJA solo por addlento (C 3,3 s > 3 s). (b)8 sin commit: `docs/parches/b8_pesado.txt`.
 
-## Cola (en orden de urgencia del dueño 09-12; una sesión de trabajo los lleva uno por uno)
-0. **E1 estándar v2.1 (dueño «Ok»; B5 → «Default»), tras publicar (b)7:** (1) CI en 8 máquinas (`build-apk.yml` matrix 1..8 y
-   `CI_SHARD /8`; `ci.js` ya reparte por n); (2) lo verde se publica ANTES de juntarle nada, forzado en `subir.js` (N+1 contiene a N;
-   `publicar` niega con otra `rev/*` más vieja fuera); (3) `zona.js` local tope ~10 min; (4) PushNotification al dueño en cada hecho y
-   «Sigue» con candado ajeno se cierra sola; (5) REVISION única fuente. Luego inestables (4) antes que lo nuevo.
-1. **Relés:** (b)8 ráfaga al abrir + que lo pesado (trozos de archivos) no gaste el tope de gift wraps del relé de los textos · luego
-   (b)9 relé «mudo» (prioridad baja: no se vio en el diag. 3260). Al cerrar, (a)0 y (b)7 de AREAS a «En prueba».
-2. (a)1–4 de AREAS · (b)6 hora en la lista · (b)5 juegos · (b)1 esperas por hechos · (b)2 gemelo Kotlin · (b)4 F1.
-4. **Inestables:** addlento (×4; C 4,5–5 s) = **FILA de conexiones de paso (regla del dueño 09-12, afinada):** con «Agregar» abierto
-   y alguien esperando, se suelta AL INSTANTE al que ya dijo su nombre (el más antiguo identificado; nunca a uno a medio «quién eres»;
-   el que no contesta en ~4,5 s pasa al final) y entra el siguiente de la fila sin esperar al escaneo; fila por señal más fuerte, luego
-   orden visto; tocar «+» se salta la fila; la fila guarda NEXO ID/código (no la dirección, que rota) y sin verse unos min → «fuera de
-   alcance»; no soltar la que lleva mensaje o hace de puente; sin «Agregar», tope 3 sin rotar. Hoy suelta solo al ver otro candidato
-   (~2 s). · `blobe2e.js` arnés (jsdom `_cookieJar` null) · `reconecta.js S17` 1× (sin mirar).
-- Registro de inestables: `node tests/sim/inestables.js` 1×/día (cambia `tests/sim/inestables.json`: no dejarlo sin commit en una rama ajena).
+## Cola (una sesión, uno por uno)
+1. **addlento de RAÍZ en la app = FILA de conexiones de paso (regla del dueño 09-12; explicada y aprobada 17:30).** Traza aquí (build
+   de (b)7): abre 0 s → conecta a 6 a los 0,5 s → identificados 1,1–1,6 s → huecos libres 2,0 y 2,4 s → C 2,6 s; en el CI ×1,5 = 3,3–4,7 s.
+   Causa: el identificado NO suelta al instante: `ANON_KNOWN_HOLD_MS` 700 (`ble_relay_conf.js`) + `ANON_PUMP_MS` 750 (`ble_privacy.js`), y
+   `_closeIdleTransient(true)` (`ble_relay.js` ~708) suelta UNO por intento del que espera. Hacer: al llegar su kx con «Agregar» abierto y
+   fila no vacía → soltar YA (nunca a medio «quién eres», con mensaje o de puente) y dar el hueco directo al siguiente (empujar, sin
+   esperar bombeo ni escaneo); fila por señal y luego orden visto; «+» se salta la fila; sin respuesta ~4,5 s → al final; fila por NEXO
+   ID/código, sin verse unos min → «fuera de alcance»; sin «Agregar», tope 3 sin rotar. Meta C ≈ 1,7 s local. **El tope de 3 s NO se afloja.**
+   Luego `blobe2e.js` (arnés: jsdom `_cookieJar` null; Fase B 1×). Juntar en `rel-b7-nollego` → `revisar` → publicar (b)7.
+2. **E1 (pide modo «Default»: B5).** (1) CI en 8 máquinas; (2) publicar lo verde antes de juntarle nada (`subir.js`: N+1 contiene a N;
+   `publicar` niega con otra `rev/*` más vieja fuera); (3) `zona.js` local ≤ ~10 min; (4) vigilar el CI por HECHO: Bash en segundo plano con
+   bucle `gh api` hasta que la corrida acabe (despierta al instante), `send_later` solo de respaldo; aviso al celular del dueño; (5) REVISION
+   única fuente; (6) **prueba que tumba 2 revisiones → 1.º de la cola**; en el CI se repite solo ESA 1× y se apunta (respaldo).
+3. Relés: parte nativa de (b)7 (`NetBg.kt`: hacer caso a «a tu relé X no llego» y a «ya escucho en todos» con la app dormida) → (b)8
+   (desde `docs/parches/b8_pesado.txt`) → (b)9 relé «mudo». Al cerrar, (a)0 y (b)7 de AREAS a «En prueba». Gancho niega `build:web`.
+4. (a)1–4 AREAS · (b)6 hora en la lista · (b)5 juegos · (b)1 esperas por hechos · (b)2 gemelo Kotlin · (b)4 F1 · `reconecta.js S17` 1×
+   · diag. S24 3260 (09-12 13:53) sin apuntar · `node tests/sim/inestables.js` 1×/día.
 
 ## Esperando al dueño
 - Grupos: al aceptar un grupo se agregan las tarjetas de los miembros sin que ellos acepten (existente): ¿se cambia?
-- Huecos del estándar: (b) autorizar la lista de memoria vieja a limpiar; (d) emulador en el CI o 3 pruebas fijas sí/no por APK.
-- Plan de la semana (AREAS «Orden de trabajo» b) propuesto, no aprobado; los demás [dueño: …] están en AREAS.
+- Estándar: (b) lista de memoria vieja a limpiar; (d) emulador en el CI o 3 pruebas fijas por APK.
 
 ## Cuidado
 - **Decisión del dueño 09-12:** el nombre NUNCA va en el anuncio Bluetooth (rastreo = inaceptable); solo tras conexión + clave.
-- `zona.js` con cambio en `src/net`/`src/ui/ble_*` ~300 pruebas (~75 min): segundo plano. `ble_relay.js` en 1000 líneas (tope): partirlo.
-- Prueba suelta: `NEXO_OUT=otro tests/sim/build.sh wip` si la zona usa `builds/wip`. Gancho niega `build:web`. Commit y push separados.
+- `ble_relay.js` en 998 líneas (tope 1000): la fila va en un archivo nuevo. `zona.js` en `src/ui/ble_*` ~300 pruebas (~75 min): fondo.
+- Traza: `cd tests/sim && npm ci`; `NEXO_OUT=x tests/sim/build.sh <ref>`; copia de la prueba en el scratchpad (`require` absoluto).
