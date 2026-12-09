@@ -12,14 +12,15 @@
   `apk-unica-0912`, aún en `b963946` en GitHub). Tiene el **candado**. Corría su zona (365 pruebas); al acabar: push, `candado.js soltar`,
   APK de prueba a mano (workflow_dispatch en su rama, no publica) y escribe aquí su resultado. *(Si este apartado sigue igual, mira
   `git ls-remote origin apk-unica-0912` y `node tests/sim/candado.js`.)*
-- Estándar de trabajo **v2** en `docs/REVISION.md` (43e6bf3): sin coordinadoras, paquete chico, CI como revisión completa, cierre a 200 000.
+- Estándar **v2** (`docs/REVISION.md`) = **dirección fija** (dueño 09-12). La «APK única» termina con la v1 (empezó antes); la v2
+  rige desde la APK siguiente. Fijo definitivo: H0–H3 en NEXOCHAT + una semana con 0 rojos y mediana ≤ 2 h.
 
 ## Cola (en orden; una sesión de trabajo los lleva uno por uno)
 1. **Publicar la APK única:** sesión nueva sobre `apk-unica-0912` → `candado.js tomar` → NOVEDADES → `prepush.js` completo → `subir.js`
    → CI vigilado. Al juntar: pasar su TRASPASO de ESTADO.md a este archivo y dejar en ESTADO.md solo un enlace aquí.
 2. **H0 (~20 min):** B5 no funciona en modo automático (el «ask» se aprueba solo). `gancho_edit.js`/`gancho_bash.js`: en modo auto →
    **negar** archivos guardados; el dueño cambia la sesión al modo que pregunta para aprobar. Pedirle ese cambio de modo para aplicarlo.
-   De paso, en `docs/REVISION.md`: «TRASPASO de ESTADO.md» → `TRASPASO.md`.
+   (Contradicciones TRASPASO/ESTADO ya corregidas 09-12.)
 3. **H1** CI de revisión en `rev/*` · **H2** pruebas que esperan segundos (S1 radio LENTA, internet prestado ≤ 15 s, 3193…) ·
    **H3** B9 reloj + B10 contexto. Detalle: `docs/REVISION.md` «Implementación».
 4. **H4 (~30 min):** `node tests/sim/traspaso.js`: imprime lo vivo (última APK verde, CI en curso, candado, ramas con trabajo sin juntar)

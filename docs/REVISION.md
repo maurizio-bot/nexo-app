@@ -5,6 +5,11 @@
 > pruebas o subida (ESTANDAR §2, §3.7, §5–§6 y CLAUDE.md remiten aquí) · reemplaza la v1 del 08-12 (git `844d4ad`) · cambiarlo pide
 > permiso del dueño (B5).
 >
+> **Dirección fija (dueño 09-12 ~01:00):** no se le cambian más reglas; se corrige solo con una causa medida. Se declara **fijo y
+> definitivo** cuando (1) H0–H3 estén en NEXOCHAT y (2) una semana de indicadores dé 0 CI rojos en NEXOCHAT y mediana ≤ 2 h entre
+> APK verdes. **Arranque:** rige desde la primera APK verde DESPUÉS de la «APK única» (rama `apk-unica-0912`); esa sesión empezó antes
+> de la v2 y termina con la v1 (dueño 09-12: «dejarla terminar»).
+>
 > **Metas medibles:** (1) **cero CI rojos en NEXOCHAT**; (2) **una APK verde cada 1–2 h** con código listo (tope 3 h); (3) **sesiones
 > de ≤ 200 000 tokens** y ninguna sesión que solo coordine.
 
@@ -44,13 +49,13 @@
   rescatar trabajo de una sesión que murió, y entonces con `kinds` y `limit` chicos.
 - **Una sesión = un tema; cierre a ~200 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,
   TRASPASO al día, todo subido, candado soltado, y pedir sesión nueva en una línea.
-- **Traspaso único:** el bloque TRASPASO de `ESTADO.md` en NEXOCHAT (≤ 60 líneas), con la **cola de paquetes** en orden. La memoria
+- **Traspaso único:** `TRASPASO.md` en NEXOCHAT (≤ 40 líneas, se reescribe entero al cerrar), con la **cola de paquetes** en orden. La memoria
   guarda reglas y porqués, no el estado del trabajo; los mensajes entre sesiones no sustituyen al TRASPASO.
 
 ## El ciclo de un paquete (≈ 1 h de trabajo + ~35 min de CI + ~15 min de publicación)
 
 ### Paso 0 — Al empezar
-1. TRASPASO de **origin/NEXOCHAT** (no el local) y lista 🔴 de `docs/AREAS.md`.
+1. `TRASPASO.md` de **origin/NEXOCHAT** (no el local); la lista 🔴 de `docs/AREAS.md` solo si la cola está vacía.
 2. `node tests/sim/candado.js` (¿quién lo tiene?). Libre → `node tests/sim/candado.js tomar <tema>` (B7). Tomado por una sesión viva →
    esta no toca código. Tomado por una sesión ya cerrada → `tomar --forzar` (el dueño lo aprueba) o esperar a que caduque (2 h).
 3. `node tests/sim/preflight.js [--kotlin]` antes de la primera prueba.
@@ -97,7 +102,7 @@ Commit con `[skip ci]`; push directo a NEXOCHAT permitido solo así (B2). No nec
 
 ## Tokens: cómo trabajar barato
 
-1. **Leer** el TRASPASO (≤ 60 líneas) y la lista 🔴; lo demás con `grep -n` / `sed -n` de lo justo. Nunca documentos grandes enteros.
+1. **Leer** solo `TRASPASO.md` (≤ 40 líneas); lo demás con `grep -n` / `sed -n` de lo justo. Nunca documentos grandes enteros.
 2. **Salidas cortas:** `| tail`, `| cut -c1-200`, `grep -c`; las pruebas largas van a un registro y se lee solo lo que tiene `✗`.
 3. **Esperar con un solo comando** que espera el hecho (`until grep … registro`) o con `send_later`; nunca preguntar cada minuto.
 4. **Otras sesiones:** su estado está en GitHub (ramas, CI, TRASPASO), no en su transcripción.
