@@ -181,7 +181,11 @@ function makeFile(name, bytes) { let h = 0; for (const ch of name) h = (h * 33 +
   P.A.win.bleInterface.wifiDirect.denied = true; // primero sin Wi-Fi Direct: todo por Bluetooth
   const tCut = Date.now(); setNet('A', false);
   ca.internet_a_puente_texto_s = await text('A', 'C', 'net2gw', 120000);
-  re.puente_listo_s = (await waitFor(() => P.A.win.bleInterface.net.gw && P.A.win.bleInterface.net.gw.bridges.size && P.A.win.bleInterface.net.gwOnly(), 120000)) === null ? null : Math.round((Date.now() - tCut) / 100) / 10;
+  // H2 (09-12, CI 3240/3245/3247/3251: «texto_puente_vuelta_s» 7–11 s con carga): el puente está LISTO cuando A además ESCUCHA por él
+  // (su suscripción por el puente confirmada con EOSE: liveSub). Antes se medía la vuelta en cuanto había puente y, con la máquina
+  // cargada, el texto de C salía antes de que A se suscribiera: se medía el montaje, no la velocidad del camino.
+  const escuchaPorPuente = () => Array.from(P.A.win.bleInterface.net.relays.values()).some((rl) => rl && rl.gw && rl.sub && rl.liveSub === rl.sub);
+  re.puente_listo_s = (await waitFor(() => P.A.win.bleInterface.net.gw && P.A.win.bleInterface.net.gw.bridges.size && P.A.win.bleInterface.net.gwOnly() && escuchaPorPuente(), 120000)) === null ? null : Math.round((Date.now() - tCut) / 100) / 10;
   r.enlace_puente = link('A', 'C');
   v.texto_puente_bt_s = await text3('A', 'C', 'gw');
   v.texto_puente_vuelta_s = await text('C', 'A', 'gwv');
@@ -232,8 +236,8 @@ function makeFile(name, bytes) { let h = 0; for (const ch of name) h = (h * 33 +
   const ok = !r.sin_medida.length && !lento.length && lost === 0 && dup === 0 && r.wifi_direct_usado && r.puente_paquetes_wd >= 1 && !r.errores.length && vals.length > 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CAMINOS ' + JSON.stringify(r));
-  fs.writeFileSync(path.join(__dirname, 'last_logs_caminos.txt'), logs.join('\n'));
+  fs.writeFileSync(process.env.NX_LOGS_FILE || path.join(__dirname, 'last_logs_caminos.txt'), logs.join('\n'));
   names.forEach((n) => shutdown(P[n]));
   await r1.stop(); await r2.stop();
   process.exit(ok ? 0 : 1);
-})().catch((e) => { console.log('CAMINOS ' + JSON.stringify({ prueba: 'caminos', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_caminos.txt'), logs.join('\n')); process.exit(1); });
+})().catch((e) => { console.log('CAMINOS ' + JSON.stringify({ prueba: 'caminos', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); fs.writeFileSync(process.env.NX_LOGS_FILE || path.join(__dirname, 'last_logs_caminos.txt'), logs.join('\n')); process.exit(1); });
