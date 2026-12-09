@@ -32,6 +32,10 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 3. Huecos del estándar (Cola 5 del TRASPASO): una fuente de reglas, marcar estables y regla de revertir, H4 `traspaso.js`, candado a
    30 min — ~3 h [sin dueño]; limpiar memoria vieja [dueño: autorizar la lista]; prueba en teléfono [dueño: emulador en el CI o 3 pruebas fijas por APK]
 4. Si sobra: F1 de la auditoría de caminos (🔴 1b) — ~2 h [sin dueño]
+5. Juegos, pantalla de estadística (dueño 09-12): agregar el Tetris normal y el mejor puntaje del usuario y de sus contactos; pasan
+   de 3 a 4 botones: Tetris Versus = ladrillitos + «VS», Tetris normal = solo ladrillitos, Conecta 4 = círculo rojo y amarillo juntos (§5) — ~1 h [sin dueño]
+6. Lista de chats, hora del último mensaje a la derecha (dueño 09-12): < 1 h «hace N min»; < 24 h horas y minutos; luego días hasta una
+   semana; luego semanas; desde 4 semanas, meses (§5) — ~30 min [sin dueño] (al hacerlo, confirmar si < 24 h es «hace 3 h 20 min» o la hora del reloj)
 
 **(c) Después del reinicio semanal** (lo grande)
 1. Coordinación entre dos: P2–P4 y tope de enlaces del nativo (🔴 1a) — ~6 h [sin dueño]
@@ -51,7 +55,7 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 | 2 | Conexión y robustez | **59 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y mando a `elegir()` hechos, entrega con la app cerrada en prueba; falta el gemelo Kotlin, las esperas por hechos (09-12), la coordinación entre dos (P2–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Medición de internet: `CALIDAD_CAMINOS.md` §6. |
 | 3 | Mensajes y chat | **77 %** | Todo lo básico hecho, editor de fotos, lista de quién ve mis estados, voz en Opus y adjuntos por su contenido real; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada, las notas de vídeo y el punto de encuentro. |
 | 4 | Llamadas | **67 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; la llamada que cambia de camino (E4, 07-12) en prueba; falta el eco, el gasto de datos por relés y sin DTX. |
-| 5 | Interfaz | **80 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); bienvenida ≤ 40 s hecha (05-12, §1.9 l; falta probarla en teléfonos). |
+| 5 | Interfaz | **74 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); bienvenida ≤ 40 s hecha (05-12, §1.9 l; falta probarla en teléfonos). |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
 | 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
 | | **Global** | **61 %** | Media ponderada por el peso de cada área (sin iPhone: 61 %). |
@@ -110,7 +114,7 @@ No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 
 - **Largo (3+ meses):** (1) iPhone con fecha (BBM; bitchat salió en iPhone primero). (2) Una función viral con sentido en México
   (WeChat y sus sobres rojos). (3) Buzón y relés sin punto único de falla (KakaoTalk 2022).
 
-Pesos de cada área (hecho / total, 09-12, APK 3248; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/78 · 3 → 33,8/44 · 4 → 22,8/34 · 5 → 18,4/23 · 6 → 5/22 · 7 → 16,8/31.
+Pesos de cada área (hecho / total, 09-12, APK 3248; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/78 · 3 → 33,8/44 · 4 → 22,8/34 · 5 → 18,4/25 · 6 → 5/22 · 7 → 16,8/31.
 
 ## 1. Seguridad — 54 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
@@ -247,7 +251,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - «Rechazar» con la app cerrada firmado por el nativo, para que el que llama se entere al momento (§4.7). [dueño: seguridad (firma)]
 - Llamadas por internet que caen a relés con datos móviles: sin servidor TURN propio no hay arreglo completo (espera ingresos). [dueño: con ingresos]
 
-## 5. Interfaz — 80 %
+## 5. Interfaz — 74 %
 **Hecho**
 - 5 idiomas (español, italiano, inglés, portugués de Brasil, francés), también en los avisos del teléfono (3121–3123). ×3
 - Estilo unificado con la pantalla de Contactos en toda la app (3140, APK 3071). ×2
@@ -270,6 +274,8 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - NEXO Touch parte 2: áreas de toque en hojas, cámara y juegos; diagnóstico del motor de vibración. [sin dueño] ×1
 - Dueño 08-12: donde va el símbolo de la conexión, en lugar del texto «Conectando…» poner el mismo círculo girando que se ve al esperar el envío de un mensaje (`envio_estado.js`). [sin dueño] ×1
 - Botón ↓ del chat al subir por el historial: existe pero busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con `_nxAway` (dueño 09-12). [sin dueño] ×1
+- Juegos: en la estadística falta el Tetris normal y el mejor puntaje del usuario y de sus contactos; 4 botones con símbolo (Tetris Versus: ladrillitos + «VS»; Tetris: ladrillitos; Conecta 4: círculo rojo y amarillo) (dueño 09-12). [sin dueño] ×1
+- Lista de chats: hora del último mensaje por tramos: minutos (< 1 h), horas y minutos (< 24 h), días (< 1 semana), semanas (< 4), meses (dueño 09-12). [sin dueño] ×1
 
 **Espera decisión del dueño**
 - Sonidos propios (COLA_DE_PULIDO C). [dueño: marca]
