@@ -4,16 +4,15 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 09-12-2026 01:40 México · por la sesión `session_011rdCWW9KfjpmzE7qAQUi1n` (documentos; sin candado).
+**Escrito:** 09-12-2026 01:45 México · por `session_011rdCWW9KfjpmzE7qAQUi1n` (documentos; sin candado; cerrada por tokens).
 
 ## Ahora
-- Última APK verde: **3248** (08-12 07:26). 3249 y 3250 rojas.
-- **En curso:** «APK única: puente + juegos + seguridad + diagnósticos + fondo» (`session_011rdCWUyMcuy52JZSiRAhFU`, rama
-  `apk-unica-0912`, en `b963946`). Tiene el **candado** (vivo 01:30): «zona final sin rojas; luego commit y subir» (ver `candado.js`).
-- **Documentos HECHOS (Cola 2, b897154):** «Orden de trabajo» al inicio de `docs/AREAS.md` (a siguiente APK · b esta semana · c tras el
-  reinicio, con costo), cada pendiente [sin dueño]/[dueño: …], % recalculados (global 61 %); traspaso único en ESTANDAR §2.4/§4.2/§8.1 e
-  INDICE; `docs/ESPERAS_CAMINOS.md` ya en NEXOCHAT.
-- Estándar **v2** (`docs/REVISION.md`) = dirección fija. La «APK única» termina con la v1; la v2 rige desde la APK siguiente.
+- Última APK verde: **3248** (08-12 07:26). 3249 y 3250 rojas. Sesiones abiertas: solo «APK única» (las demás archivadas 09-12).
+- **En curso:** «APK única» (`session_011rdCWUyMcuy52JZSiRAhFU`, rama `apk-unica-0912` en `b963946`) con el **candado** (último refresco
+  01:30). **La sesión que lea esto es la que vigila la APK única:** esperar el HECHO (candado soltado o rama/NEXOCHAT movidos; espera en
+  segundo plano con `until … candado.js …; sleep 60`). Si esa sesión subió y su CI corre → vigilarlo (`send_later` + `ci_aviso.js`); si
+  soltó sin subir, o el candado caducó (2 h sin refresco) y la sesión está cerrada → Cola 1 (tomar el candado y publicarla).
+- Documentos HECHOS (b897154): «Orden de trabajo» en `docs/AREAS.md` con [sin dueño]/[dueño]; traspaso único en ESTANDAR e INDICE.
 
 ## Cola (en orden; una sesión de trabajo los lleva uno por uno)
 1. **Publicar la APK única** (si su sesión no lo hace): sesión nueva sobre `apk-unica-0912` → `candado.js tomar` → NOVEDADES →
