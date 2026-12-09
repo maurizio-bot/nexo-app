@@ -18,11 +18,15 @@ import { _contactName, _getCurrentContactId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
 import { recordGameResult } from './game_stats.js';
 import { t } from './i18n.js';
+import { makeGameSaver, loadGameSaves } from './game_saves.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 var games = {};          // gid → { gid, board[9], me:'X'|'O', opp, oppName, over, winner }
 var openGid = null;      // gid del overlay abierto (o null)
+// Dueño 08-12 («que al salir de una partida se pueda retomar»): las partidas se guardan (cifrado en reposo) y vuelven al reabrir la app
+var _saver = makeGameSaver('nexo_game_ttt.json', games, function(g) { return { board: g.board.join(','), me: g.me, opp: g.opp, recorded: !!g.recorded }; });
+function _persist() { _saver.now(); }
 
 function _emptyBoard() { return ['', '', '', '', '', '', '', '', '']; }
 function _count(b) { var n = 0; for (var i = 0; i < 9; i++) if (b[i]) n++; return n; }
@@ -54,6 +58,7 @@ function _play(g, cell) {
   if (!g || g.over || cell < 0 || cell > 8 || g.board[cell] !== '' || _turn(g.board) !== g.me) return false;
   g.board = g.board.slice(); g.board[cell] = g.me;
   _finish(g);
+  _persist();
   _sendMove(g);
   if (openGid === g.gid) _renderOverlay(g);
   return true;
@@ -74,6 +79,7 @@ export function tttOnAction(senderNx, act) {
     if (marks !== 1 || b.indexOf('X') < 0) return;
     g = games[gid] = { gid: gid, board: b, me: 'O', opp: S, oppName: _contactName(S), over: false, winner: '' };
     _finish(g);
+    _persist();
     _notify(g, true);
     return;
   }
@@ -86,6 +92,7 @@ export function tttOnAction(senderNx, act) {
   if (n !== 1 || g.board[diff] !== '' || b[diff] !== oppSym || _turn(g.board) !== oppSym) return; // ilegal → ignorar
   g.board = b;
   _finish(g);
+  _persist();
   _notify(g, false);
 }
 
@@ -105,6 +112,7 @@ function _endText(g) { return g.winner === '' ? t('chat_ttt_draw', 'empate') : (
 // ----- Overlay -----
 function _openOverlay(gid) {
   var g = games[gid]; if (!g) return;
+  try { g.oppName = _contactName(g.opp) || g.oppName; } catch (e) {}   // partida recuperada al arrancar: el nombre, ya con los contactos cargados
   _closeOverlay();
   openGid = gid;
   var ov = document.createElement('div');
@@ -156,6 +164,7 @@ function _startFresh(cid) {
   if (!NX_RE.test(cid)) { _showInfoToast(t('chat_ttt_two_people', 'Los juegos son entre dos personas (abre el chat de un contacto)'), 2500); return; }
   var gid = _newGid();
   games[gid] = { gid: gid, board: _emptyBoard(), me: 'X', opp: cid, oppName: _contactName(cid), over: false, winner: '' };
+  _persist();
   _openOverlay(gid);
 }
 
@@ -168,6 +177,18 @@ export function openTttForContact(cid) {
   if (live) _openOverlay(live.gid); else _startFresh(cid);
 }
 
+// Recuperar las partidas guardadas al arrancar (validadas como si llegaran de fuera; el fin se recalcula desde el tablero)
+function _fromPlain(gid, o) {
+  if (!o || typeof o !== 'object') return null;
+  var b = _parseBoard(String(o.board || '').split(',')); if (!b) return null;
+  var opp = _normId(o.opp); if (!NX_RE.test(opp) || (o.me !== 'X' && o.me !== 'O')) return null;
+  var g = { gid: gid, board: b, me: o.me, opp: opp, oppName: _contactName(opp), over: false, winner: '', recorded: !!o.recorded };
+  _finish(g);
+  return g;
+}
+var _loadP = null;
+export function tttLoadSaved() { if (!_loadP) _loadP = loadGameSaves('nexo_game_ttt.json', games, _fromPlain); return _loadP; }
+try { if (typeof window !== 'undefined') setTimeout(function() { tttLoadSaved(); }, 0); } catch (e) {}
 
 // Ganchos de prueba (tests/sim/ttt.js): mover y leer estado sin depender del DOM del overlay.
 try {

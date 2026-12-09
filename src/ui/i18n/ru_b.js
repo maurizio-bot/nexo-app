@@ -670,4 +670,12 @@ export default {
   game_rank_all: "Все",
   game_rank_by_wins: "По победам",
   game_rank_by_score: "По очкам",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "Пауза",
+  game_paused: "⏸ Пауза",
+  game_saved: "💾 Игра сохранена: продолжишь, когда снова откроешь игру",
+  game_saved_found: "💾 Сохранённая игра: ",
+  game_continue: "▶ Продолжить",
+  game_save_exit: "💾 Сохранить и выйти",
+  misc_game_tap_resume: "НАЖМИ, ЧТОБЫ ПРОДОЛЖИТЬ",
 };

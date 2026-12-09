@@ -21,14 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad: sin cifrado no sale ningún mensaje y las solicitudes van selladas.
+- Más seguridad: nada sale sin cifrar y las solicitudes van selladas.
 - Tu cuenta solo va a Google si la proteges con PIN de Fénix o contactos.
 - Un PIN de Fénix viejo ya no basta: la app pide cambiarlo.
 - El chat avisa si no se pudo comprobar la llave de un contacto.
-- Arreglado: un mensaje que falló ya no sale como enviado.
-- Arreglado: el historial ya no se pierde si llega incompleto.
-- Bluetooth y Wi-Fi más estables.
+- Arreglado: mensajes fallidos que salían como enviados e historial que se perdía.
+- Bluetooth, Wi-Fi y puente más estables.
 - Lista de chats: la foto abre las opciones.
+- Juegos: pausa ⏸ y partida guardada para seguir después.
 </es-419>
 <!-- /APK -->
 

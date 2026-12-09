@@ -670,4 +670,12 @@ export default {
   game_rank_all: "Semua",
   game_rank_by_wins: "Menurut kemenangan",
   game_rank_by_score: "Menurut skor",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "Jeda",
+  game_paused: "⏸ Dijeda",
+  game_saved: "💾 Permainan disimpan: lanjutkan saat membuka game lagi",
+  game_saved_found: "💾 Permainan tersimpan: ",
+  game_continue: "▶ Lanjutkan",
+  game_save_exit: "💾 Simpan dan keluar",
+  misc_game_tap_resume: "KETUK UNTUK LANJUT",
 };

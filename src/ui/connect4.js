@@ -18,11 +18,15 @@ import { _contactName, _getCurrentContactId } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
 import { recordGameResult, c4Score } from './game_stats.js';
 import { t } from './i18n.js';
+import { makeGameSaver, loadGameSaves } from './game_saves.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var COLS = 7, ROWS = 6, N = COLS * ROWS; // 42
 var games = {};          // gid → { gid, board[42], me:'R'|'Y', opp, oppName, over, winner }
 var openGid = null;      // gid del overlay abierto (o null)
+// Dueño 08-12: las partidas se guardan (sobreviven a cerrar la app) y se recuperan al arrancar
+var _saver = makeGameSaver('nexo_game_c4.json', games, function(g) { return { board: g.board.join(','), me: g.me, opp: g.opp, over: !!g.over, winner: g.winner || '', recorded: !!g.recorded, pend: !!g.autoOpenPending }; });
+function _persist() { _saver.now(); }
 
 function _emptyBoard() { var b = []; for (var i = 0; i < N; i++) b.push(''); return b; }
 function _count(b) { var n = 0; for (var i = 0; i < N; i++) if (b[i]) n++; return n; }
@@ -78,6 +82,7 @@ function _drop(g, col) {
   g.board = g.board.slice(); g.board[i] = g.me;
   _finish(g);
   _sendMove(g);
+  _persist();
   if (openGid === g.gid) _renderOverlay(g);
   return true;
 }
@@ -100,6 +105,7 @@ export function connect4OnAction(senderNx, act) {
     g = games[gid] = { gid: gid, board: b, me: 'Y', opp: S, oppName: _contactName(S), over: false, winner: '' };
     _finish(g);
     _notify(g, true);
+    _persist();
     return;
   }
   if (_normId(g.opp) !== S || g.over) return;          // solo el rival de ESA partida; si ya terminó, nada
@@ -114,6 +120,7 @@ export function connect4OnAction(senderNx, act) {
   g.board = b;
   _finish(g);
   _notify(g, false);
+  _persist();
 }
 
 function _notify(g, isNew) {
@@ -145,6 +152,7 @@ function _endText(g) { return g.winner === '' ? t('chat_ttt_draw', 'empate') : (
 function _openOverlay(gid) {
   var g = games[gid]; if (!g) return;
   g.autoOpenPending = false;
+  try { g.oppName = _contactName(g.opp) || g.oppName; } catch (e) {}   // partida recuperada al arrancar: el nombre, ya con los contactos cargados
   _closeOverlay();
   openGid = gid;
   var ov = document.createElement('div');
@@ -198,6 +206,7 @@ function _startFresh(cid) {
   if (!NX_RE.test(cid)) { _showInfoToast(t('chat_ttt_two_people', 'Los juegos son entre dos personas (abre el chat de un contacto)'), 2500); return; }
   var gid = _newGid();
   games[gid] = { gid: gid, board: _emptyBoard(), me: 'R', opp: cid, oppName: _contactName(cid), over: false, winner: '' };
+  _persist();
   _openOverlay(gid);
 }
 
@@ -220,6 +229,18 @@ function _autoOpenForContact(cid) {
   Object.keys(games).forEach(function(k) { var g = games[k]; if (_normId(g.opp) === cid && !g.over && g.autoOpenPending) pend = g; });
   if (pend) setTimeout(function() { if (!openGid && games[pend.gid] && games[pend.gid].autoOpenPending) _openOverlay(pend.gid); }, 350);
 }
+// Recuperar las partidas guardadas al arrancar (validadas como si llegaran de fuera: tablero bien formado y coherente)
+function _fromPlain(gid, o) {
+  if (!o || typeof o !== 'object') return null;
+  var b = _parseBoard(String(o.board || '').split(',')); if (!b) return null;
+  var opp = _normId(o.opp); if (!NX_RE.test(opp) || (o.me !== 'R' && o.me !== 'Y')) return null;
+  var g = { gid: gid, board: b, me: o.me, opp: opp, oppName: _contactName(opp), over: false, winner: '', recorded: !!o.recorded, autoOpenPending: !!o.pend };
+  _finish(g);   // recalcula ganador/fin desde el tablero (no se confía en lo guardado)
+  return g;
+}
+var _loadP = null;
+export function connect4LoadSaved() { if (!_loadP) _loadP = loadGameSaves('nexo_game_c4.json', games, _fromPlain); return _loadP; }
+try { if (typeof window !== 'undefined') setTimeout(function() { connect4LoadSaved(); }, 0); } catch (e) {}
 try {
   if (typeof window !== 'undefined') {
     window.addEventListener('nexo:ble:openChat', function(e) { var d = (e && e.detail) || {}; _autoOpenForContact(d.contactId || (d.contact && (d.contact.nexoId || d.contact.deviceUUID || d.contact.id)) || ''); });

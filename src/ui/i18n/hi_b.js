@@ -670,4 +670,12 @@ export default {
   game_rank_all: "सभी",
   game_rank_by_wins: "जीत के अनुसार",
   game_rank_by_score: "स्कोर के अनुसार",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "रोकें",
+  game_paused: "⏸ रुका हुआ",
+  game_saved: "💾 गेम सेव हो गया: गेम फिर खोलने पर वहीं से जारी रखें",
+  game_saved_found: "💾 सेव किया गेम: ",
+  game_continue: "▶ जारी रखें",
+  game_save_exit: "💾 सेव करें और बाहर निकलें",
+  misc_game_tap_resume: "जारी रखने के लिए टैप करें",
 };

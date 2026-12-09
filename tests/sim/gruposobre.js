@@ -117,8 +117,10 @@ let relays = [];
     const cuenta = { grupo: 0 }; [idB, idC, idD].forEach((x) => { cuenta[x] = 0; });
     let midiendo = true;
     const po = net._publishOwn.bind(net);
+    // 09-12 (zona de CI 3250, ~1 de cada 4 con carga): un «reintento ba» (acuse por tandas de un fragmento de Fénix que B le mandó a A) no es
+    // una copia del mensaje de grupo: se cuentan los sobres de CHAT (y sus reintentos), no los acuses
     const clases = {};
-    net._publishOwn = function (ev, only, nx) { if (midiendo && nx in cuenta && /^(chat|reenv|reintento)/.test(cls(ev))) { cuenta[nx]++; clases[cls(ev)] = (clases[cls(ev)] || 0) + 1; } return po(ev, only, nx); };
+    net._publishOwn = function (ev, only, nx) { if (midiendo && nx in cuenta && /^(chat|reenv|reintento chat)/.test(cls(ev))) { cuenta[nx]++; clases[cls(ev)] = (clases[cls(ev)] || 0) + 1; } return po(ev, only, nx); };
     const pe = net.publishEach.bind(net);
     // 06-12 (etiqueta SECRETA): las etiquetas con que A publica los sobres del grupo
     const etiquetas = [];

@@ -73,10 +73,47 @@ function spawn(G) {
   G.piece = { type: type, m: m, x: px, y: py };
   if (collide(G, m, px, py)) G.over = true;   // no entra → game over
 }
+// Dueño 08-12 («no había forma de pausar ni de guardar avance y retomar después»): el generador lleva la cuenta de lo usado (rngN) para
+// poder GUARDAR la partida y retomarla con la MISMA cola de piezas (en versus la semilla es compartida: tiene que seguir igual).
+function _countedRng(seed, skip) {
+  var base = mulberry32(seed >>> 0), n = 0;
+  for (; n < (skip || 0); n++) base();
+  var f = function() { n++; f.n = n; return base(); }; f.n = n;
+  return f;
+}
 function newGame(seed) {
-  var G = { grid: emptyGrid(), rng: (seed === undefined || seed === null) ? Math.random : mulberry32(seed >>> 0), bag: null, nextType: null, piece: null, score: 0, lines: 0, level: 0, over: false };
+  if (seed === undefined || seed === null) seed = Math.floor(Math.random() * 0x7fffffff);
+  var G = { seed: seed >>> 0, grid: emptyGrid(), rng: _countedRng(seed, 0), bag: null, nextType: null, piece: null, score: 0, lines: 0, level: 0, over: false };
   G.nextType = nextFromBag(G);
   spawn(G);
+  return G;
+}
+// Partida → objeto plano (para guardar) y de vuelta. Se valida TODO al restaurar (lo guardado podría estar dañado).
+function serializeGame(G) {
+  if (!G) return null;
+  return { v: 1, seed: G.seed >>> 0, n: (G.rng && G.rng.n) | 0, grid: G.grid.map(function(r) { return r.map(function(c) { return c || '.'; }).join(''); }),
+    bag: (G.bag || []).slice(), next: G.nextType, piece: G.piece ? { type: G.piece.type, m: G.piece.m, x: G.piece.x, y: G.piece.y } : null,
+    score: G.score | 0, lines: G.lines | 0, level: G.level | 0, over: !!G.over };
+}
+function restoreGame(o) {
+  if (!o || o.v !== 1 || typeof o.seed !== 'number' || !Array.isArray(o.grid) || o.grid.length !== ROWS) return null;
+  var ok = function(t) { return typeof t === 'string' && (TYPES.indexOf(t) >= 0 || t === 'G'); };
+  var grid = [];
+  for (var r = 0; r < ROWS; r++) {
+    var row = String(o.grid[r] || ''); if (row.length !== COLS) return null;
+    var out = []; for (var c = 0; c < COLS; c++) { var ch = row[c]; if (ch === '.') out.push(''); else if (ok(ch)) out.push(ch); else return null; }
+    grid.push(out);
+  }
+  var n = Math.max(0, Math.min(1e7, o.n | 0));
+  var G = { seed: o.seed >>> 0, grid: grid, rng: _countedRng(o.seed, n), bag: Array.isArray(o.bag) ? o.bag.filter(function(t) { return TYPES.indexOf(t) >= 0; }) : [],
+    nextType: TYPES.indexOf(o.next) >= 0 ? o.next : null, piece: null, score: Math.max(0, o.score | 0), lines: Math.max(0, o.lines | 0), level: Math.max(0, o.level | 0), over: !!o.over };
+  var p = o.piece;
+  if (p && TYPES.indexOf(p.type) >= 0 && Array.isArray(p.m) && p.m.length >= 2 && p.m.length <= 4 && p.m.every(function(row) { return Array.isArray(row) && row.length === p.m.length; })) {
+    G.piece = { type: p.type, m: p.m.map(function(row) { return row.map(function(v) { return v ? 1 : 0; }); }), x: p.x | 0, y: p.y | 0 };
+    if (collide(G, G.piece.m, G.piece.x, G.piece.y)) G.piece = null;
+  }
+  if (!G.nextType) G.nextType = nextFromBag(G);
+  if (!G.piece && !G.over) spawn(G);
   return G;
 }
 function tryMove(G, dx, dy) {
@@ -120,6 +157,28 @@ function softDrop(G) { if (tryMove(G, 0, 1)) G.score += 1; else lockPiece(G); }
 
 // ---------- Overlay (canvas + controles); solo en la app real ----------
 var openG = null, raf = null, dropTimer = null;
+// Dueño 08-12: la partida en solitario se GUARDA (al pausar, al cerrar, al salir de la app) y al volver a abrir el Tetris se ofrece
+// CONTINUAR con su puntaje o empezar una nueva. Se guarda con el plugin (cifrado en reposo, como las estadísticas de juegos).
+var SAVE_FILE = 'nexo_tetris_save.json';
+var _saved = null, _savedLoaded = false;
+function _pl() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
+function _loadSaved() {
+  if (_savedLoaded) return Promise.resolve(_saved);
+  var pl = _pl();
+  if (!pl || typeof pl.loadFromFile !== 'function') { _savedLoaded = true; return Promise.resolve(null); }
+  return pl.loadFromFile({ filename: SAVE_FILE }).then(function(r) {
+    _savedLoaded = true;
+    try { var o = r && r.exists && r.content ? JSON.parse(r.content) : null; _saved = o && !o.over && restoreGame(o) ? o : null; } catch (e) { _saved = null; }
+    return _saved;
+  }).catch(function() { _savedLoaded = true; return null; });
+}
+function _writeSaved(o) {
+  _saved = o; _savedLoaded = true;
+  var pl = _pl(); if (pl && typeof pl.saveToFile === 'function') { try { pl.saveToFile({ filename: SAVE_FILE, content: o ? JSON.stringify(o) : '' }).catch(function() {}); } catch (e) {} }
+}
+// Una partida recién abierta sin avance (0 puntos, tablero vacío) no se guarda ni pisa la guardada (p. ej. cerrar antes de que termine de leerse)
+function _hasProgress(G) { return !!(G.score || G.lines || G.grid.some(function(row) { return row.some(function(c) { return !!c; }); })); }
+function _saveSolo() { var G = openG; if (!G) return false; if (G.over) { _writeSaved(null); return false; } if (!_hasProgress(G)) return false; _writeSaved(serializeGame(G)); return true; }
 // #dueño 07-11: PAUSA del Tetris en solitario. Antes no existía: si llegaba una invitación a otro juego mientras jugabas,
 // la pieza seguía cayendo y perdías. Ahora, al llegar una invitación (evento global 'nexo:game:invite' que emiten todos
 // los juegos), el Tetris solo se pausa (muestra «Reanudar») y no se baja la pieza. Mismo criterio que las notas de voz,
@@ -129,20 +188,35 @@ function dropInterval(level) { return Math.max(90, 800 - level * 70); }
 
 export function openTetris() {
   _close();
-  var G = openG = newGame();
+  // Primero se mira si hay una partida guardada (lectura asíncrona): si la hay, se abre esa EN PAUSA con «Continuar» / «Nueva partida»
+  var opened = _openTetrisWith(newGame(), false);
+  _loadSaved().then(function(o) {
+    if (!o || openG !== opened || opened.score || opened.lines) return;   // ya empezó a jugar otra: no se le cambia
+    var G = restoreGame(o); if (!G || G.over) return;
+    openG = G; var ov = document.getElementById('tetris-overlay'); if (ov && ov._setGame) ov._setGame(G);
+    _pauseTetris('saved');
+  });
+  return opened;
+}
+function _openTetrisWith(G0, paused) {
+  var G = openG = G0;
   var ov = document.createElement('div'); ov.id = 'tetris-overlay'; ov.className = 'tetris-overlay';
   var panel = document.createElement('div'); panel.className = 'tetris-panel';
   var head = document.createElement('div'); head.className = 'tetris-head';
   var title = document.createElement('div'); title.className = 'tetris-title'; title.textContent = t('game_tetris_name', 'Tetris');
   var stat = document.createElement('div'); stat.className = 'tetris-stat';
-  head.appendChild(title); head.appendChild(stat);
+  var pauseBtn = document.createElement('button'); pauseBtn.type = 'button'; pauseBtn.className = 'tetris-pause-btn'; pauseBtn.textContent = '⏸';
+  pauseBtn.setAttribute('aria-label', t('game_pause', 'Pausa'));
+  pauseBtn.style.cssText = 'margin-left:auto;padding:6px 12px;border:none;border-radius:10px;font-size:18px;color:#fff;background:rgba(255,255,255,0.14);cursor:pointer;';
+  pauseBtn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); if (_paused) _resumeTetris(); else _pauseTetris('user'); });
+  head.appendChild(title); head.appendChild(stat); head.appendChild(pauseBtn);
   var boardWrap = document.createElement('div'); boardWrap.className = 'tetris-board-wrap';
   var canvas = document.createElement('canvas'); canvas.className = 'tetris-canvas'; boardWrap.appendChild(canvas);
   // Controles
   var pad = document.createElement('div'); pad.className = 'tetris-pad';
   function mkBtn(label, cls, fn) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'tetris-btn ' + cls; b.textContent = label;
-    var act = function(e) { e.preventDefault(); e.stopPropagation(); if (G.over) return; fn(); _render(G, canvas, stat); };
+    var act = function(e) { e.preventDefault(); e.stopPropagation(); G = openG || G; if (G.over || _paused) return; fn(); _render(G, canvas, stat); };
     b.addEventListener('click', act);
     return b;
   }
@@ -155,14 +229,17 @@ export function openTetris() {
   var again = document.createElement('button'); again.type = 'button'; again.className = 'tetris-again'; again.style.display = 'none'; again.textContent = t('chat_ttt_new_game', 'Nueva partida');
   again.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _restart(canvas, stat, again); });
   var close = document.createElement('button'); close.type = 'button'; close.className = 'tetris-close'; close.textContent = t('chat_close', 'Cerrar');
-  close.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _close(); });
+  close.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _closeSaving(); });
   foot.appendChild(again); foot.appendChild(close);
   panel.appendChild(head); panel.appendChild(boardWrap); panel.appendChild(pad); panel.appendChild(foot);
   ov.appendChild(panel); document.body.appendChild(ov);
+  ov._setGame = function(nG) { G = nG; _render(G, canvas, stat); };
+  ov._again = again; ov._canvas = canvas; ov._stat = stat;
 
   // Teclado (escritorio / pruebas en Chromium)
   ov._key = function(e) {
-    if (G.over) return;
+    G = openG || G;
+    if (G.over || _paused) return;
     if (e.key === 'ArrowLeft') { tryMove(G, -1, 0); } else if (e.key === 'ArrowRight') { tryMove(G, 1, 0); }
     else if (e.key === 'ArrowUp') { tryRotate(G); } else if (e.key === 'ArrowDown') { softDrop(G); }
     else if (e.key === ' ') { e.preventDefault(); hardDrop(G); } else return;
@@ -174,9 +251,20 @@ export function openTetris() {
   window.addEventListener('resize', ov._resize = function() { _sizeCanvas(canvas); _render(G, canvas, stat); });
   _render(G, canvas, stat);
   _startLoop(canvas, stat, again);
+  if (paused) _pauseTetris('saved');
   return G;
 }
-function _restart(canvas, stat, again) { openG = newGame(); _resumeTetris(); again.style.display = 'none'; _render(openG, canvas, stat); _startLoop(canvas, stat, again); }
+function _restart(canvas, stat, again) {
+  openG = newGame(); _writeSaved(null); _resumeTetris(); again.style.display = 'none';
+  var ov = document.getElementById('tetris-overlay'); if (ov && ov._setGame) ov._setGame(openG);
+  _render(openG, canvas, stat); _startLoop(canvas, stat, again);
+}
+// Cerrar guardando (botón Cerrar, atrás de Android): la partida a medias queda para «Continuar» la próxima vez
+function _closeSaving() {
+  var saved = _saveSolo();
+  _close();
+  if (saved) { try { _showInfoToast(t('game_saved', '💾 Partida guardada: la retomas al volver a abrir el juego'), 2600); } catch (e) {} }
+}
 function _startLoop(canvas, stat, again) {
   if (dropTimer) clearInterval(dropTimer);
   var tick = function() {
@@ -191,6 +279,7 @@ function _startLoop(canvas, stat, again) {
   dropTimer = setInterval(tick, dropInterval(openG.level));
 }
 function _onOver(G, canvas, stat, again) {
+  _writeSaved(null);   // terminada: ya no hay nada que continuar
   var list = addScore(G.score, G.lines);
   again.style.display = '';
   _render(G, canvas, stat, list);
@@ -249,21 +338,33 @@ function _close() {
 
 // #dueño 07-11: pausar la partida en solitario (al llegar una invitación a otro juego) y reanudarla a pedido. Solo aplica
 // si hay un Tetris solo abierto y no terminado. Muestra una capa «En pausa — Reanudar» sobre el tablero.
-function _pauseTetris() {
-  if (!openG || openG.over || _paused) return false;
-  _paused = true; _pauseCount++;
+function _pauseTetris(why) {
+  if (!openG || openG.over) return false;
+  if (_paused) { var old = document.getElementById('tetris-paused'); if (!old || why !== 'saved') return false; old.parentNode.removeChild(old); }
+  else { _paused = true; _pauseCount++; }
   try { if (typeof window !== 'undefined') window.__nexoTetrisPauses = _pauseCount; } catch (e) {}
+  _saveSolo();   // dueño 08-12: en pausa ya queda guardada (si la app se cierra, se retoma)
   var ov = document.getElementById('tetris-overlay');
   if (ov && !document.getElementById('tetris-paused')) {
     var pb = document.createElement('div'); pb.id = 'tetris-paused';
     pb.style.cssText = 'position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(5,8,20,0.85);color:#fff;text-align:center;padding:20px;box-sizing:border-box;';
     var txt = document.createElement('div'); txt.style.cssText = 'font-size:18px;font-weight:800;line-height:1.4;max-width:300px;';
-    txt.textContent = t('game_paused_invite', '⏸ En pausa: te invitaron a otro juego');
+    txt.textContent = why === 'saved' ? (t('game_saved_found', '💾 Partida guardada: ') + openG.score + t('game_tetris_pts', ' pts') + ' · ' + t('game_tetris_level', 'Nivel ') + (openG.level + 1))
+      : why === 'user' ? t('game_paused', '⏸ En pausa') : t('game_paused_invite', '⏸ En pausa: te invitaron a otro juego');
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tetris-btn';
     btn.style.cssText = 'padding:13px 26px;border:none;border-radius:13px;font-size:16px;font-weight:700;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7);cursor:pointer;';
-    btn.textContent = t('game_resume', '▶ Reanudar');
+    btn.textContent = why === 'saved' ? t('game_continue', '▶ Continuar') : t('game_resume', '▶ Reanudar');
     btn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _resumeTetris(); });
-    pb.appendChild(txt); pb.appendChild(btn);
+    var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'tetris-btn';
+    b2.style.cssText = 'padding:11px 22px;border:1px solid rgba(255,255,255,0.35);border-radius:13px;font-size:15px;font-weight:600;color:#fff;background:transparent;cursor:pointer;';
+    if (why === 'saved') {
+      b2.textContent = t('chat_ttt_new_game', 'Nueva partida');
+      b2.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); if (ov._again) _restart(ov._canvas, ov._stat, ov._again); });
+    } else {
+      b2.textContent = t('game_save_exit', '💾 Guardar y salir');
+      b2.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _closeSaving(); });
+    }
+    pb.appendChild(txt); pb.appendChild(btn); pb.appendChild(b2);
     ov.appendChild(pb);
   }
   return true;
@@ -276,7 +377,7 @@ function _resumeTetris() {
 
 
 // ---------- Núcleo PURO reutilizado por el modo VERSUS (tetris_versus.js), sin tocar el modo solo ----------
-export { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop };
+export { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop, serializeGame, restoreGame };
 // #dueño 05-11: en VERSUS, al hacer líneas le mando «basura» al rival; esta función la APLICA a mi tablero: n filas
 // grises ('G') suben desde abajo, cada una con un hueco (holes[k] en 0..COLS-1). Si eso empuja bloques por encima del
 // techo, o la pieza viva queda atrapada, pierdo (G.over). Determinista: el hueco viaja en el evento y se valida al llegar.
@@ -306,12 +407,17 @@ try {
     window.__nexoTetrisHardDrop = function() { if (TG) hardDrop(TG); };
     // Para armar un tablero concreto en las pruebas: filas de 10 chars ('.'=vacío, letra=lleno). No toca la pieza viva.
     window.__nexoTetrisSetGrid = function(rows) { if (!TG || !Array.isArray(rows)) return; for (var r = 0; r < ROWS; r++) { var s = rows[r] || ''; for (var c = 0; c < COLS; c++) { var ch = s[c] || '.'; TG.grid[r][c] = (ch === '.' || ch === ' ') ? '' : ch; } } };
-    window.__nexoCloseTetris = function() { _close(); };   // botón atrás de Android (chat_nav.js)
+    window.__nexoCloseTetris = function() { _closeSaving(); };   // botón atrás de Android (chat_nav.js): cierra guardando la partida
     window.__nexoOpenTetris = function() { openTetris(); };  // abrir el overlay (prueba visual en Chromium / acceso directo)
     // #dueño 07-11: pausar el Tetris solo al llegar una invitación a otro juego (evento común que emiten c4/tetvs/ttt).
     window.__nexoTetrisPauses = 0;   // observable para las pruebas
     window.__nexoPauseTetris = function() { return _pauseTetris(); };
     window.__nexoResumeTetris = function() { _resumeTetris(); };
-    window.addEventListener('nexo:game:invite', function() { try { _pauseTetris(); } catch (e) {} });
+    window.addEventListener('nexo:game:invite', function() { try { _pauseTetris('invite'); } catch (e) {} });
+    // Dueño 08-12: al salir de la app (otra app, pantalla apagada) la partida se pausa y se guarda
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { try { if (document.visibilityState === 'hidden' && openG && !openG.over) _pauseTetris('user'); } catch (e) {} });
+    window.__nexoTetrisOpenState = function() { var G = openG; return G ? { score: G.score, lines: G.lines, level: G.level, over: G.over, paused: _paused, grid: G.grid.map(function(row) { return row.map(function(c) { return c || '.'; }).join(''); }), piece: G.piece ? { type: G.piece.type, x: G.piece.x, y: G.piece.y } : null, next: G.nextType } : null; };
+    window.__nexoTetrisSaved = function() { return _saved; };
+    window.__nexoTetrisPlay = function(k) { var G = openG; if (!G || G.over || _paused) return false; if (k === 'L') tryMove(G, -1, 0); else if (k === 'R') tryMove(G, 1, 0); else if (k === 'U') tryRotate(G); else if (k === 'D') softDrop(G); else if (k === 'H') hardDrop(G); return true; };
   }
 } catch (e) {}

@@ -670,4 +670,12 @@ export default {
   game_rank_all: "すべて",
   game_rank_by_wins: "勝利数順",
   game_rank_by_score: "スコア順",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "一時停止",
+  game_paused: "⏸ 一時停止中",
+  game_saved: "💾 ゲームを保存しました：次に開いたときに続きから遊べます",
+  game_saved_found: "💾 保存したゲーム：",
+  game_continue: "▶ 続ける",
+  game_save_exit: "💾 保存して終了",
+  misc_game_tap_resume: "タップして再開",
 };

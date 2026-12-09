@@ -670,4 +670,12 @@ export default {
   game_rank_all: "الكل",
   game_rank_by_wins: "حسب الانتصارات",
   game_rank_by_score: "حسب النقاط",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "إيقاف مؤقت",
+  game_paused: "⏸ متوقف مؤقتًا",
+  game_saved: "💾 تم حفظ اللعبة: تكملها عند فتح اللعبة مرة أخرى",
+  game_saved_found: "💾 لعبة محفوظة: ",
+  game_continue: "▶ متابعة",
+  game_save_exit: "💾 حفظ وخروج",
+  misc_game_tap_resume: "المس للمتابعة",
 };

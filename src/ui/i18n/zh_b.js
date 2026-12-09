@@ -670,4 +670,12 @@ export default {
   game_rank_all: "全部",
   game_rank_by_wins: "按胜场",
   game_rank_by_score: "按分数",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "暂停",
+  game_paused: "⏸ 已暂停",
+  game_saved: "💾 游戏已保存：再次打开游戏即可继续",
+  game_saved_found: "💾 已保存的游戏：",
+  game_continue: "▶ 继续",
+  game_save_exit: "💾 保存并退出",
+  misc_game_tap_resume: "点击继续",
 };

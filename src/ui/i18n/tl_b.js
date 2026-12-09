@@ -670,4 +670,12 @@ export default {
   game_rank_all: "Lahat",
   game_rank_by_wins: "Ayon sa panalo",
   game_rank_by_score: "Ayon sa puntos",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "I-pause",
+  game_paused: "⏸ Naka-pause",
+  game_saved: "💾 Na-save ang laro: ituloy mo pagbukas ulit ng laro",
+  game_saved_found: "💾 Naka-save na laro: ",
+  game_continue: "▶ Ituloy",
+  game_save_exit: "💾 I-save at lumabas",
+  misc_game_tap_resume: "I-TAP PARA MAGPATULOY",
 };
