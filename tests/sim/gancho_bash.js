@@ -3,11 +3,12 @@
 // «reglas inquebrantables… bloqueos reales… sin brincarse nada»). NIEGA (sale con 2 y el motivo por stderr):
 //   B1 `git commit` con código si la carpeta no pasó las pruebas de su ZONA (node tests/sim/zona.js) o cambió después;
 //   B2 todo `git push` a NEXOCHAT salvo solo documentos con [skip ci] en el último commit (lo que genera APK sube SOLO con
-//      `node tests/sim/subir.js`, que exige la revisión completa sellada en verde: B3);
+//      `node tests/sim/subir.js revisar|publicar`: publica solo lo que salió verde en la revisión del CI en rev/*: B3);
 //   B7 `git commit` con código si esta sesión no tiene el candado de código (tests/sim/candado.js: una sola sesión toca código);
 //   B6 envolver git en `bash -c`/`sh -c`/`eval` (el gancho no podría ver qué hace);
 //   y `npm run build:web` en el repo (borra dist/, que tiene archivos versionados).
 // PIDE PERMISO AL DUEÑO (B5): un comando que escribe en los archivos de los bloqueos (tests/sim/guardas.js) o en un sello.
+// H0 (09-12): en modo automático lo que pediría permiso se NIEGA (guardas.segunModo): ahí el «ask» se aprobaba solo.
 // Prueba: node tests/sim/ganchos.test.js
 'use strict';
 const { execSync } = require('child_process');
@@ -119,7 +120,7 @@ function decidir(cmd, cwd) {
   for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x); if (r) return r; }
   const pu = pushANexochat(cmd, ramaDe(cwd), cwd);
   if (pu) {
-    const NO = 'push a NEXOCHAT negado (B2): lo que genera APK sube SOLO con `node tests/sim/subir.js` (revisión completa sellada en verde). ';
+    const NO = 'push a NEXOCHAT negado (B2): lo que genera APK sube SOLO con `node tests/sim/subir.js revisar` y, en verde, `node tests/sim/subir.js publicar`. ';
     if (pu.antes) return { no: NO + 'El push va en el mismo comando que un commit/merge/…: el gancho no puede ver qué subirá. Haz el commit y luego el push en otro comando.' };
     try { sh('git fetch -q origin NEXOCHAT', pu.dir); } catch (e) { return { no: NO + 'No pude traer origin/NEXOCHAT para comprobar.' }; }
     let commits, archivos;
@@ -147,10 +148,10 @@ if (require.main === module) {
   let raw = '';
   process.stdin.on('data', (d) => { raw += d; });
   process.stdin.on('end', () => {
-    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT;
-    try { const j = JSON.parse(raw || '{}'); cmd = (j.tool_input && j.tool_input.command) || ''; if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
+    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '';
+    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
     let r = null;
-    try { r = decidir(cmd, cwd); } catch (e) { r = null; }
+    try { r = G.segunModo(decidir(cmd, cwd), modo); } catch (e) { r = null; }
     if (r && r.no) { process.stderr.write('✗ ' + r.no + '\n'); process.exit(2); }
     if (r && r.pedir) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: r.pedir } }));
     process.exit(0);

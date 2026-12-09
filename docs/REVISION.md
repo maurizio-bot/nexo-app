@@ -132,7 +132,7 @@ Commit con `[skip ci]`; push directo a NEXOCHAT permitido solo así (B2). No nec
 | B2 | Push a NEXOCHAT | Todo push a `NEXOCHAT` que traiga código fuera de `subir.js`; solo docs con `[skip ci]` | `tests/sim/gancho_bash.js` |
 | B3 | Subida sellada | v2: publicar una huella que no salió verde en `rev/*` (v1, hasta H1: un árbol distinto del que pasó `prepush.js` en verde) | `tests/sim/subir.js` |
 | B4 | Cierre de turno | Cerrar el turno con código sin commit, commits sin empujar, o el CI de lo subido en rojo / en curso sin revisión programada | `tests/sim/gancho_stop.js` |
-| B5 | Bloqueos intocables | Cambiar los archivos de los bloqueos (lista en `tests/sim/guardas.js`) sin que el **dueño lo apruebe en pantalla**; escribir un sello a mano | `gancho_edit.js` + `gancho_bash.js` |
+| B5 | Bloqueos intocables | Cambiar los archivos de los bloqueos (lista en `tests/sim/guardas.js`) sin que el **dueño lo apruebe en pantalla** (H0: en modo automático se niega: el dueño pasa la sesión a «Default»); escribir un sello a mano | `gancho_edit.js` + `gancho_bash.js` |
 | B6 | Nada escondido | `git commit/push` dentro de `bash -c`, `sh -c`, `eval` o `xargs` | `tests/sim/gancho_bash.js` |
 | B7 | Candado de sesión única | Commit con código o subida de una sesión sin el candado de código (rama `candado-codigo`, caduca a las 2 h sin refrescar) | `tests/sim/candado.js` + `gancho_bash.js` + `subir.js` |
 | B8 | Sello en el CI | v2: que el CI de NEXOCHAT publique una huella sin revisión verde en `rev/*` (v1: sin `Sello-revision`); para en ~1 min | `tests/sim/sello_ci.js` + `build-apk.yml` |
@@ -146,7 +146,10 @@ la que aparece 2 veces en 7 días entra a la cola como paquete (regla 4).
 
 ## Implementación (paquetes chicos, en este orden, al salir la APK en curso)
 
-- **H1 — CI de revisión** (~1 h; toca bloqueos: el dueño aprueba en pantalla): `build-apk.yml` corre pruebas + APK de prueba en
+- **H0 — B5 en modo automático** ✅ 09-12 (permiso explícito del dueño): en los modos que aprueban solos (`auto`, `bypassPermissions`,
+  `dontAsk`) el «ask» de B5 se aprobaba sin que el dueño lo viera; ahora ahí se NIEGA y se le pide pasar la sesión al modo que pregunta
+  («Default») para aprobarlo en pantalla (`guardas.segunModo`, en `gancho_edit.js` y `gancho_bash.js`).
+- **H1 — CI de revisión** ✅ 09-12 (permiso explícito del dueño; ~1 h; toca bloqueos): `build-apk.yml` corre pruebas + APK de prueba en
   `rev/**`; en NEXOCHAT se salta las pruebas si la huella salió verde en `rev/*`; `subir.js revisar|publicar`; `sello_ci.js` comprueba
   la revisión verde por la API de GitHub.
 - **H2 — Pruebas que esperan segundos** (~1–2 h, 2 paquetes): las que salieron rojas en el CI sin cambio de código (S1 sincronía con la
@@ -154,9 +157,9 @@ la que aparece 2 veces en 7 días entra a la cola como paquete (regla 4).
   el hecho; registro de inestables.
 - **H3 — B9 y B10** (~45 min): reloj y contexto en los ganchos.
 
-**Transición:** hasta que H1 esté en NEXOCHAT, los pasos 3–4 son los de la v1: `prepush.js` completo en verde → `subir.js` → CI
-vigilado (`send_later` + `ci_aviso.js`). Todo lo demás de la v2 vale desde ya: sin coordinadoras, paquetes chicos, cierre a 200 000,
-traspaso único, reglas de tokens.
+**Desde H1 (09-12):** pasos 3–4 de la v2 (`subir.js revisar` → verde → `subir.js publicar`). La v1 (`prepush.js` completo en verde →
+`subir.js` sin argumento, el CI de NEXOCHAT corre las pruebas) queda solo de **respaldo** si el CI de `rev/*` no responde. `ci_aviso.js` y
+el gancho Stop vigilan la ejecución de la rama subida (`subida.json` guarda sha + rama); `publicar` borra la rama `rev/*` ya publicada.
 
 ## Indicadores (cada domingo, una línea en el TRASPASO)
 

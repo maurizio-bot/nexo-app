@@ -17,9 +17,19 @@ function huella(root) {
   vivos.forEach((f, i) => h.update(f + ' ' + hs[i] + '\n'));
   return h.digest('hex');
 }
+// H1 (09-12): la huella de un COMMIT sin carpeta de trabajo (los hash de git ls-tree son los mismos que da hash-object): es la que da
+// huella() en un checkout limpio de ese commit. La usa el CI de NEXOCHAT para saber si su árbol ya salió verde en una revisión en rev/*.
+function huellaDe(root, rev) {
+  const out = execSync('git ls-tree -r -z ' + rev, { cwd: root || ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  const fil = out.split('\0').filter(Boolean).map((l) => { const t = l.indexOf('\t'); const m = l.slice(0, t).split(' '); return { f: l.slice(t + 1), tipo: m[1], h: m[2] }; })
+    .filter((x) => x.tipo === 'blob' && cuenta(x.f)).sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0));
+  const h = crypto.createHash('sha1');
+  fil.forEach((x) => h.update(x.f + ' ' + x.h + '\n'));
+  return h.digest('hex');
+}
 // 08-12 (docs/REVISION.md): sello de ZONA (zona.js) por carpeta de trabajo: el commit de código exige que lo que hay en la carpeta pasó
 // las pruebas de su zona; y lo que subió subir.js (para no cerrar el turno sin vigilar su CI).
 const ZONA = (root) => path.join(root || ROOT, 'tests', 'sim', 'builds', 'zona_sello.json');
 const SUBIDA = (root) => path.join(root || ROOT, 'tests', 'sim', 'builds', 'subida.json');
-module.exports = { huella, cuenta, ROOT, ZONA, SUBIDA, SELLO: path.join(__dirname, 'builds', 'prepush_sello.json') };
+module.exports = { huella, huellaDe, cuenta, ROOT, ZONA, SUBIDA, SELLO: path.join(__dirname, 'builds', 'prepush_sello.json') };
 if (require.main === module) console.log(huella());

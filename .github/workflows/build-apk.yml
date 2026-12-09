@@ -1,8 +1,11 @@
 name: NEXO APK
 
+# H1 (dueño 09-12, docs/REVISION.md pasos 3–4): `rev/**` = REVISIÓN (todas las pruebas + APK de prueba como artefacto, no publica;
+# lo empuja `node tests/sim/subir.js revisar`). NEXOCHAT = PUBLICAR: si la huella ya salió verde en rev/* se salta las pruebas y solo
+# compila y publica (~15 min); si llega con el sello v1 (prepush.js local), corre las pruebas antes como siempre.
 on:
   push:
-    branches: [NEXOCHAT]
+    branches: [NEXOCHAT, 'rev/**']
   workflow_dispatch:
 
 # I-U3 (auditoría 23-11): permisos mínimos. Por defecto el GITHUB_TOKEN solo LEE el repositorio; el único que escribe es el
@@ -20,9 +23,16 @@ jobs:
   # B8 (dueño 08-12, docs/REVISION.md): lo subido debe ser el árbol que pasó la revisión completa en verde (subir.js deja su huella en un
   # commit «Sello-revision»). Si no, para aquí en ~1 min («subido sin revisión») en vez de compilar y probar ~30 min. Solo en push: una
   # ejecución a mano (workflow_dispatch) la decide el dueño.
+  # H1: en NEXOCHAT busca por la API una revisión VERDE en rev/* del mismo árbol (sello v2 → pruebas=no) o el «Sello-revision» v1
+  # (→ pruebas=si). En rev/* y a mano no comprueba nada: pruebas=si.
   sello:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      pruebas: ${{ steps.sello.outputs.pruebas || 'si' }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -30,12 +40,17 @@ jobs:
           persist-credentials: false
           fetch-depth: 40
       - name: Sello de la revisión completa
-        if: github.event_name == 'push'
+        id: sello
+        if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: node tests/sim/sello_ci.js 40
 
   # Pruebas antes de publicar: si alguna falla, no se compila ni se publica la APK
   tests:
     needs: sello
+    # H1: en NEXOCHAT con la revisión verde en rev/* (pruebas=no) ya pasaron todas allí con este mismo árbol
+    if: needs.sello.outputs.pruebas == 'si'
     # 2945: fijado a 24.04 — GitHub pasó `ubuntu-latest` a Ubuntu 26.04 el 07-11 y Playwright 1.56.1 no
     # instala Chromium ahí («Playwright does not support chromium on ubuntu26.04-x64»), lo que tumbaba el paso
     # «Chromium para las pruebas de videollamada» en TODOS los builds (no es del código). 24.04 es el entorno
@@ -123,7 +138,9 @@ jobs:
           retention-days: 7
 
   build:
-    needs: tests
+    needs: [sello, tests]
+    # H1: compila si las pruebas pasaron aquí, o si se saltaron porque el mismo árbol ya salió verde en la revisión de rev/*
+    if: ${{ !cancelled() && needs.sello.result == 'success' && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.sello.outputs.pruebas == 'no')) }}
     # 2945: fijado a 24.04 igual que `tests` (ver nota arriba) — restaura el entorno con el que se armó la 2943.
     runs-on: ubuntu-24.04
     timeout-minutes: 30

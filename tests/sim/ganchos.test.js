@@ -10,11 +10,13 @@ const S = require('./gancho_stop');
 const HU = require('./huella');
 const C = require('./candado');
 const SC = require('./sello_ci');
+const G = require('./guardas');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ganchos-'));
 const repo = path.join(tmp, 'r'), bare = path.join(tmp, 'b.git');
 const sh = (c, cwd) => execSync(c, { cwd: cwd || repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const fails = []; let n = 0;
 const ok = (c, m) => { n++; if (!c) fails.push(m); };
+let h1 = null; // H1: commits del repo de juguete para las pruebas asíncronas
 const tipo = (r) => (r ? (r.no ? 'no' : 'pedir') : 'pasa');
 try {
   fs.mkdirSync(repo); sh('git init -q -b main'); sh('git config user.email t@t; git config user.name t');
@@ -79,6 +81,12 @@ try {
   ok(tipo(E.decidir('/home/user/apk2/.claude/settings.json')) === 'pedir', 'B5: editar settings.json de un worktree pide permiso');
   ok(tipo(E.decidir('/home/user/nexo-app/tests/sim/builds/zona_sello.json')) === 'no', 'B5: escribir un sello con Write se niega');
   ok(tipo(E.decidir('/home/user/nexo-app/src/net/net_link.js')) === 'pasa', 'B5: código normal pasa');
+  // H0 (09-12): en los modos que aprueban solos, lo que pediría permiso se NIEGA (el «ask» se aprobaba sin que el dueño lo viera)
+  const subirE = E.decidir('/home/user/nexo-app/tests/sim/subir.js'), sedB = B.decidir('sed -i s/a/b/ tests/sim/subir.js', repo);
+  ok(tipo(G.segunModo(subirE, 'auto')) === 'no' && tipo(G.segunModo(sedB, 'auto')) === 'no' && /Default/.test(G.segunModo(sedB, 'auto').no), 'H0: en modo auto tocar los bloqueos se niega y pide el modo que pregunta');
+  ok(tipo(G.segunModo(subirE, 'bypassPermissions')) === 'no' && tipo(G.segunModo(subirE, 'dontAsk')) === 'no', 'H0: también en bypassPermissions y dontAsk');
+  ok(tipo(G.segunModo(subirE, 'default')) === 'pedir' && tipo(G.segunModo(sedB, 'acceptEdits')) === 'pedir' && tipo(G.segunModo(subirE, undefined)) === 'pedir', 'H0: en default/acceptEdits/sin modo sigue preguntando');
+  ok(tipo(G.segunModo(E.decidir('/home/user/nexo-app/tests/sim/builds/zona_sello.json'), 'default')) === 'no' && G.segunModo(null, 'auto') === null, 'H0: lo negado sigue negado y lo que pasa sigue pasando');
   // B8: el CI acepta solo un árbol cuya huella está en un «Sello-revision» (los commits de solo documentos encima no la cambian)
   ok(!SC.revisar(repo, 40).ok, 'B8: sin sello el CI para');
   sh('git commit -q --allow-empty -m "Subida sellada" -m "Sello-revision: ' + HU.huella(repo) + '"');
@@ -86,6 +94,10 @@ try {
   ok(SC.revisar(repo, 40).ok, 'B8: árbol sellado (con docs encima) pasa');
   fs.writeFileSync(path.join(repo, 'src/a.js'), '9\n'); sh('git commit -qam codigo-sin-revisar');
   ok(!SC.revisar(repo, 40).ok, 'B8: código cambiado después del sello para el CI');
+  // H1: huella de un commit = la del checkout limpio de ese commit
+  ok(HU.huellaDe(repo, 'HEAD') === HU.huella(repo) && HU.huellaDe(repo, 'HEAD~1') !== HU.huella(repo), 'H1: huellaDe(commit) = huella() del árbol limpio');
+  h1 = { revisado: sh('git rev-parse HEAD') };
+  fs.writeFileSync(path.join(repo, 'docs/x.md'), 'w\n'); sh('git commit -qam docs2'); h1.docs = sh('git rev-parse HEAD');
   sh('git push -q origin main');
   // B4
   ok(S.problemas(repo, () => ({ estado: 'verde' })).length === 0, 'B4: limpio y empujado no debe frenar');
@@ -102,8 +114,31 @@ try {
   ok(S.problemas(repo, () => ({ estado: 'en_curso' })).length === 0, 'B4: CI en curso con aviso programado no frena');
   ok(S.problemas(repo, () => ({ estado: 'verde' })).length === 0 && JSON.parse(fs.readFileSync(HU.SUBIDA(repo), 'utf8')).verde, 'B4: CI verde lo marca y no frena');
 } catch (e) { fails.push('excepción: ' + (e.stack || e.message)); }
+// H1 (asíncrono): el CI de NEXOCHAT se salta las pruebas solo si el MISMO árbol salió verde en rev/* (ejecuciones simuladas)
+async function pruebasH1() {
+  if (!h1) { fails.push('H1: sin repo de juguete'); return; }
+  sh('git checkout -q ' + h1.docs);
+  const runs = (mapa) => async (sha) => mapa[sha] || [];
+  const verde = (rama) => [{ head_branch: rama, status: 'completed', conclusion: 'success', path: SC.FLUJO, run_number: 7 }];
+  let r = await SC.revisionVerde(repo, 40, runs({ [h1.revisado]: verde('rev/abc1234') }));
+  n++; if (!(r.ok && r.sha === h1.revisado)) fails.push('H1: revisión verde en rev/* del mismo árbol (con docs encima) → se saltan las pruebas');
+  r = await SC.revisionVerde(repo, 40, runs({ [h1.revisado]: verde('NEXOCHAT') }));
+  n++; if (r.ok) fails.push('H1: una ejecución verde en NEXOCHAT (no rev/*) no cuenta como revisión');
+  r = await SC.revisionVerde(repo, 40, runs({ [h1.revisado]: [{ head_branch: 'rev/abc1234', status: 'completed', conclusion: 'failure', path: SC.FLUJO }] }));
+  n++; if (r.ok) fails.push('H1: revisión roja no cuenta');
+  r = await SC.revisionVerde(repo, 40, runs({ [h1.revisado]: [{ head_branch: 'rev/abc1234', status: 'in_progress', path: SC.FLUJO, run_number: 8 }] }));
+  n++; if (r.ok || !r.enCurso) fails.push('H1: revisión en curso no cuenta y se dice que está en curso');
+  r = await SC.revisionVerde(repo, 40, runs({ [h1.revisado]: [{ head_branch: 'rev/abc1234', status: 'completed', conclusion: 'success', path: '.github/workflows/otro.yml' }] }));
+  n++; if (r.ok) fails.push('H1: una ejecución verde de otro flujo no cuenta');
+  fs.writeFileSync(path.join(repo, 'src/a.js'), 'cambio sin revisar\n'); sh('git commit -qam codigo');
+  r = await SC.revisionVerde(repo, 40, runs({ [h1.revisado]: verde('rev/abc1234') }));
+  n++; if (r.ok) fails.push('H1: código cambiado después de la revisión verde → no se publica sin pruebas');
+}
+(async () => {
+try { await pruebasH1(); } catch (e) { fails.push('excepción H1: ' + (e.stack || e.message)); }
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* */ }
 fails.forEach((f) => console.log('✗ ' + f));
 console.log((fails.length ? '✗ ' : '✓ ') + (n - fails.length) + '/' + n + ' comprobaciones de los bloqueos');
 console.log('GANCHOS ' + JSON.stringify({ resultado: fails.length ? 'FALLO' : 'OK', fallos: fails.length }));
 process.exit(fails.length ? 1 : 0);
+})();

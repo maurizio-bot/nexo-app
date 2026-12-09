@@ -29,9 +29,9 @@ function problemas(root, estadoCI) {
   } catch (e) { /* sin git */ }
   let sub = null; try { sub = JSON.parse(fs.readFileSync(HU.SUBIDA(root), 'utf8')); } catch (e) { /* nada subido */ }
   if (sub && !sub.verde) {
-    const e = (estadoCI || require('./ci_aviso').estadoCI)(sub.sha);
+    const e = (estadoCI || require('./ci_aviso').estadoCI)(sub.sha, sub.rama);
     if (e.estado === 'verde') { sub.verde = true; try { fs.writeFileSync(HU.SUBIDA(root), JSON.stringify(sub)); } catch (x) { /* */ } }
-    else if (e.estado === 'rojo') p.push('El CI de lo subido (' + sub.sha.slice(0, 7) + (e.run ? ', #' + e.run : '') + ') salió ROJO: arréglalo ya (zona → revisión completa → subir.js), sin esperar al dueño.');
+    else if (e.estado === 'rojo') p.push('El CI de lo subido (' + sub.sha.slice(0, 7) + (e.run ? ', #' + e.run : '') + ') salió ROJO: arréglalo ya (zona → `subir.js revisar` otra vez, o revertir), sin esperar al dueño.');
     else if (e.estado === 'en_curso' || e.estado === 'sin_run') {
       let av = null; try { av = JSON.parse(fs.readFileSync(path.join(path.dirname(HU.SUBIDA(root)), 'ci_aviso.json'), 'utf8')); } catch (x) { /* */ }
       if (!av || av.sha !== sub.sha) p.push('El CI de lo subido (' + sub.sha.slice(0, 7) + ') sigue en curso y no hay revisión programada: send_later a ~35 min y `node tests/sim/ci_aviso.js <trigger_id>`.');

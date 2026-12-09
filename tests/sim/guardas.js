@@ -15,4 +15,12 @@ const norm = (f) => String(f || '').replace(/\\/g, '/');
 const esGuardado = (f) => { const n = norm(f); return GUARDADOS.some((g) => n === g || n.endsWith('/' + g)); };
 const esSello = (f) => SELLOS.test(norm(f));
 const nombres = GUARDADOS.map((g) => g.split('/').pop()).concat(['prepush_sello', 'zona_sello', 'subida.json', 'ci_aviso.json']);
-module.exports = { GUARDADOS, esGuardado, esSello, nombres };
+// H0 (09-12): en los modos que aprueban solos («auto», «bypassPermissions», «dontAsk») el «ask» de B5 no llega al dueño: se aprobaba
+// sin que él lo viera (el modo automático lo daba por bueno). Ahí se NIEGA y se le pide al dueño pasar la sesión al modo que pregunta
+// («Default») para aprobarlo en pantalla. En «default», «plan», «acceptEdits» o sin modo conocido, se sigue preguntando.
+const MODOS_SIN_PREGUNTA = ['auto', 'bypassPermissions', 'dontAsk'];
+function segunModo(r, modo) {
+  if (!r || !r.pedir || MODOS_SIN_PREGUNTA.indexOf(modo) < 0) return r;
+  return { no: r.pedir + ' En el modo «' + modo + '» ese permiso se aprobaría solo, sin que el dueño lo vea (H0): pídele que cambie la sesión al modo que pregunta («Default») y repítelo.' };
+}
+module.exports = { GUARDADOS, esGuardado, esSello, nombres, MODOS_SIN_PREGUNTA, segunModo };

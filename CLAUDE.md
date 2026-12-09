@@ -51,9 +51,11 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
   arregla en el mismo paquete); (5) sesión corta, lectura con grep.
 - **Ciclo:** `candado.js tomar <tema>` + preflight → «roja antes» → **tras cada cambio `node tests/sim/zona.js` en verde ANTES del
   commit** (si no, se niega) → commit + push a la rama al momento → NOVEDADES → revisión completa → subir SOLO con
-  `node tests/sim/subir.js` → `send_later` ~35 min + `node tests/sim/ci_aviso.js <trigger_id>`; rojo = arreglo de raíz en ≤ 30 min o
-  revertir. **Hasta que H1 esté en NEXOCHAT** la revisión completa es `node tests/sim/prepush.js` local; después, `subir.js revisar`
-  (CI en `rev/*`) y `subir.js publicar`. El turno no se cierra con código sin subir ni CI sin vigilar; `candado.js soltar` al cerrar.
+  `node tests/sim/subir.js revisar` (todas las pruebas + APK de prueba en el CI, rama `rev/*`) → `send_later` ~35 min +
+  `node tests/sim/ci_aviso.js <trigger_id>` → en verde `node tests/sim/subir.js publicar` (el CI solo compila y publica) → otra vez
+  `send_later` + `ci_aviso.js`; rojo = arreglo de raíz en ≤ 30 min o revertir. Respaldo si el CI de `rev/*` no responde: `prepush.js`
+  local + `subir.js` sin argumento. **Tocar los bloqueos (B5) en modo automático se niega (H0):** pedirle al dueño el modo «Default».
+  El turno no se cierra con código sin subir ni CI sin vigilar; `candado.js soltar` al cerrar.
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
 - **Cadencia (dueño 09-12, v2): APK verde cada 1–2 h con código listo, tope 3 h**; a las 2 h se cierra el paquete con lo verde. Tren:
   el paquete siguiente se trabaja mientras el CI revisa el anterior. Lo listo sale antes que organizar o juntar ramas.
