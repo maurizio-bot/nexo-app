@@ -21,7 +21,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios en la app: mejora interna en cómo se prueba cada versión antes de publicarla.
+- Arreglado: mensajes por internet que se quedaban esperando cuando los servidores de tu contacto no abrían desde tu red; ahora salen por otro servidor donde él también lee.
 </es-419>
 <!-- /APK -->
 
