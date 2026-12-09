@@ -24,7 +24,7 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
-- **09-12 ~18:50 México — «Revisión salida APK» (session_011rdCWTyHrt99mUdvMsYXMJ). EMPEZAR AQUÍ.** CI **#3250** (41d22f1) ROJA solo por
+- **08-12 ~20:00 México — «Revisión salida APK» (session_011rdCWTyHrt99mUdvMsYXMJ). EMPEZAR AQUÍ.** CI **#3250** (41d22f1) ROJA solo por
   `caminos.js` «internet_a_puente_texto_s» 20,2 > 20 (~1 de cada 3). **Causa de raíz (sondas):** tras el paso 6 no hay Bluetooth A–B (se
   conecta a demanda: dueño 30-11/01-12) y, al caerse el internet de A, su enlace por internet con B sigue «listo» 5 s (PEERS_DOWN_GRACE_MS):
   (1) Jump elegía a B de puente por internet → 5 reintentos por camino muerto (~9 s); (2) `relay._connect` daba a B por «ya enlazado» (era
@@ -38,7 +38,7 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   **Juegos (dueño 08-12):** Tetris solo con ⏸ (pausa · «Guardar y salir»; guarda al cerrar/atrás/salir de la app; al reabrir «Continuar» con
   el mismo tablero/puntaje o «Nueva partida»); nave con ⏸; Conecta 4, Tres en raya y Tetris versus siguen tras reiniciar la app
   (`game_saves.js`); claves nuevas en `*_b.js`. Prueba nueva `juego_guardar.js` (roja antes). NOVEDADES al día (496 car.).
-  **CANDADO SUELTO (09-12 ~20:10). SIGUIENTE SESIÓN, UNA SOLA APK con todo:** candado → juntar `ccr-d6377727-pco1dd` (e2001c1) → seguir el
+  **CANDADO SUELTO (08-12 ~20:00 México). SIGUIENTE SESIÓN, UNA SOLA APK con todo:** candado → juntar `ccr-d6377727-pco1dd` (e2001c1) → seguir el
   bloque «Seguridad paquete 4 y CI» de abajo (rama `ccr-a2878c90-9ogvrm`: paquete 4 → `wip/juegos_puntajes.patch` → C2). OJO: los puntajes
   tocan tetris.js / tetris_versus.js / nexo_game.js igual que e2001c1 (guardar partida): juntarlos a mano (la partida guardada NO es una
   partida terminada: no sumar al ranking al guardar; al cerrar a medias, lo de los puntajes). Luego los encargos de abajo (adjunto atascado,
