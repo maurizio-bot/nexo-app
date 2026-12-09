@@ -154,6 +154,11 @@ export function openNexoGame() {
   closeBtn.className = 'nexo-game-close'; closeBtn.textContent = '✕'; closeBtn.setAttribute('aria-label', t('misc_close_game', 'Cerrar juego'));
   closeBtn.style.cssText = 'position:absolute;top:10px;right:12px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,0.12);color:#fff;font-size:18px;z-index:3;cursor:pointer;';
   ov.appendChild(closeBtn);
+  // Dueño 08-12: «no había forma de pausar»: botón ⏸ (y pausa sola al salir de la app); tocar la pantalla o ▶ sigue
+  var pauseBtn = document.createElement('button');
+  pauseBtn.className = 'nexo-game-pause'; pauseBtn.textContent = '⏸'; pauseBtn.setAttribute('aria-label', t('game_pause', 'Pausa'));
+  pauseBtn.style.cssText = 'position:absolute;top:10px;right:60px;width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,0.12);color:#fff;font-size:16px;z-index:3;cursor:pointer;';
+  ov.appendChild(pauseBtn);
   document.body.appendChild(ov);
 
   var ctx = null;
@@ -192,6 +197,7 @@ export function openNexoGame() {
   var toLocal = function(e) { var r = canvas.getBoundingClientRect(); var tp = (e.touches && e.touches[0]) || e; return { x: tp.clientX - r.left, y: tp.clientY - r.top }; };
   var onDown = function(e) {
     if (G.over) { restart(); return; }
+    if (G.paused) { setPaused(false); e.preventDefault && e.preventDefault(); return; }
     if (!G.started) { G.started = true; G.running = true; }
     var p = toLocal(e); drag = { fx: p.x, fy: p.y, sx: G.player.x, sy: G.player.y }; G.target = null; // tocar NO mueve la nave
     e.preventDefault && e.preventDefault();
@@ -206,8 +212,17 @@ export function openNexoGame() {
   function gameOver() { G.over = true; G.running = false; G.scores = addScore(G.score, G.saved); }
   function restart() { G.bullets = []; G.meteors = []; G.contacts = []; G.parts = []; G.power = null; G.score = 0; G.lives = 3; G.saved = 0; G.triple = 0; G.over = false; G.started = true; G.running = true; G.tMeteor = G.tContact = G.tPower = G.t = 0; G.player.x = G.W / 2; G.player.y = G.H - 90; G.target = null; drag = null; }
 
+  function setPaused(on) {
+    if (on && (!G.started || G.over)) return;
+    G.paused = !!on; pauseBtn.textContent = G.paused ? '▶' : '⏸'; drag = null; G.target = null;
+    if (!ctx) return; draw();
+  }
+  pauseBtn.onclick = function(e) { if (e && e.stopPropagation) e.stopPropagation(); setPaused(!G.paused); };
+  var onVis = function() { if (document.visibilityState === 'hidden') setPaused(true); };
+  document.addEventListener('visibilitychange', onVis);
+
   function update(dt, now) {
-    if (!G.running) return;
+    if (!G.running || G.paused) return;
     if (G.target) { var np = __shipStep(G.player, G.target, dt, SHIP_MAX_SPEED); G.player.x = np.x; G.player.y = np.y; } // 3182: sin teletransporte
     G.t += dt; // tiempo jugando: la dificultad sube poco a poco con el tiempo (pedido del dueño: que no sea aburrido)
     if (G.triple > 0) G.triple -= dt;
@@ -256,7 +271,8 @@ export function openNexoGame() {
     G.parts.forEach(function(pt) { ctx.globalAlpha = Math.max(0, 1 - pt.t / pt.life); ctx.fillStyle = pt.color; ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4); ctx.globalAlpha = 1; });
     ctx.fillStyle = '#fff'; ctx.font = 'bold 14px ' + MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(t('misc_game_points', 'PUNTOS ') + G.score, 12, 12); ctx.fillText(t('misc_game_saved', 'SALVADOS ') + G.saved, 12, 32);
     ctx.textAlign = 'right'; ctx.fillText('♥ ' + Math.max(0, G.lives), G.W - 12, 12);
-    if (!G.started) overlayText([t('misc_game_title', 'DEFENSOR Nexbeat'), '', t('misc_game_drag', 'ARRASTRA TU NAVE'), t('misc_game_destroy', 'DESTRUYE METEOROS'), t('misc_game_save_contacts', 'Y SALVA A TUS CONTACTOS'), t('misc_game_speed', 'LA VELOCIDAD SUBE CON EL TIEMPO'), '', t('misc_game_tap_start', 'TOCA PARA EMPEZAR')]);
+    if (G.paused) overlayText([t('game_paused', '⏸ En pausa'), '', t('misc_game_tap_resume', 'TOCA PARA SEGUIR')]);
+    else if (!G.started) overlayText([t('misc_game_title', 'DEFENSOR Nexbeat'), '', t('misc_game_drag', 'ARRASTRA TU NAVE'), t('misc_game_destroy', 'DESTRUYE METEOROS'), t('misc_game_save_contacts', 'Y SALVA A TUS CONTACTOS'), t('misc_game_speed', 'LA VELOCIDAD SUBE CON EL TIEMPO'), '', t('misc_game_tap_start', 'TOCA PARA EMPEZAR')]);
     else if (G.over) { var ls = [t('misc_game_over', 'GAME OVER'), t('misc_game_points', 'PUNTOS ') + G.score + t('misc_game_saved_sp', '  SALVADOS ') + G.saved, '', t('misc_game_best', '-- MEJORES --')]; (G.scores || loadScores()).slice(0, 5).forEach(function(s, k) { ls.push((k + 1) + '.  ' + s.score + t('misc_game_pts', ' PTS')); }); ls.push('', t('misc_game_tap_again', 'TOCA PARA JUGAR DE NUEVO')); overlayText(ls); }
   }
   function overlayText(lines) {
@@ -271,9 +287,9 @@ export function openNexoGame() {
     update(dt, now); draw();
     G.raf = window.requestAnimationFrame ? window.requestAnimationFrame(frame) : 0;
   }
-  function close() { G.running = false; if (G.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(G.raf); window.removeEventListener('resize', resize); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp); if (ov.parentNode) ov.parentNode.removeChild(ov); }
+  function close() { G.running = false; document.removeEventListener('visibilitychange', onVis); if (G.raf && window.cancelAnimationFrame) window.cancelAnimationFrame(G.raf); window.removeEventListener('resize', resize); window.removeEventListener('mouseup', onUp); window.removeEventListener('touchend', onUp); if (ov.parentNode) ov.parentNode.removeChild(ov); }
   closeBtn.onclick = close; ov.__nexoClose = close;
-  ov.__nexoState = function() { return { x: G.player.x, y: G.player.y, started: !!G.started, W: G.W, H: G.H }; }; // gancho de pruebas (3182)
+  ov.__nexoState = function() { return { x: G.player.x, y: G.player.y, started: !!G.started, paused: !!G.paused, W: G.W, H: G.H }; }; // gancho de pruebas (3182)
   if (ctx && window.requestAnimationFrame) G.raf = window.requestAnimationFrame(frame);
   return ov;
 }

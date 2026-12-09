@@ -670,4 +670,12 @@ export default {
   game_rank_all: "Tümü",
   game_rank_by_wins: "Galibiyete göre",
   game_rank_by_score: "Puana göre",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "Duraklat",
+  game_paused: "⏸ Duraklatıldı",
+  game_saved: "💾 Oyun kaydedildi: oyunu tekrar açınca devam edersin",
+  game_saved_found: "💾 Kayıtlı oyun: ",
+  game_continue: "▶ Devam et",
+  game_save_exit: "💾 Kaydet ve çık",
+  misc_game_tap_resume: "DEVAM ETMEK İÇİN DOKUN",
 };

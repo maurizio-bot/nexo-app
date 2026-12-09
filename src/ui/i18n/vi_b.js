@@ -670,4 +670,12 @@ export default {
   game_rank_all: "Tất cả",
   game_rank_by_wins: "Theo số trận thắng",
   game_rank_by_score: "Theo điểm",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "Tạm dừng",
+  game_paused: "⏸ Đang tạm dừng",
+  game_saved: "💾 Đã lưu ván chơi: mở lại trò chơi để chơi tiếp",
+  game_saved_found: "💾 Ván đã lưu: ",
+  game_continue: "▶ Tiếp tục",
+  game_save_exit: "💾 Lưu và thoát",
+  misc_game_tap_resume: "CHẠM ĐỂ TIẾP TỤC",
 };

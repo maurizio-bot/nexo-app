@@ -32,6 +32,8 @@ import { wakePost } from './wake_post.js';
 import { netEventValid } from './net_link.js';
 import { BLOB_KIND, FETCH_BATCH } from './blob_mailbox.js';
 import { helped, noteHelp, GW_TEXT_MAX } from './gw_helpers.js';
+import { GW_WD_METHODS, GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH, SRV_BYTES_MIN } from './gw_wd.js';
+export { GW_WD_FILE_MAX_B64, GW_BULK_PAR, GW_BULK_FETCH };
 
 var GW_KIND = 1059;                 // mensajes privados (el KIND de net_link)
 var GW_PRES_KIND = 30078;           // 06-12: avisos de presencia de mis contactos (PRES_KIND de net_pres.js; aquí sin importarlo)
@@ -76,23 +78,6 @@ var TX_TRIES = 3;
 export var GW_FILE_MAX_B64 = 400 * 1024;
 var SRV_BLOB_PER_HOUR = 2 * 1024 * 1024;  // bytes (subida + bajada) por teléfono que pide, por hora: todo lo que sube y lo que
 var SRV_BLOB_PER_DAY = 10 * 1024 * 1024;  // baja de más de SRV_BYTES_MIN (un texto no cuenta; una foto, sí: buzón o en línea)
-var SRV_BYTES_MIN = 4096;
-// Puente por WI-FI DIRECT (dueño 13-11: «el cambio de Bluetooth/Wi-Fi Direct también al puente Bluetooth/internet, y que el
-// cambio sea ágil»). Los TEXTOS siguen por Bluetooth (montar Wi-Fi Direct cuesta ~5 s); lo PESADO (los trozos del buzón de
-// archivos de una foto/archivo) va en UN paquete por Wi-Fi Direct al puente, que lo mete en la sesión del relé de A (las
-// confirmaciones vuelven por el camino de siempre); al bajar, el puente junta lo que pidió A y se lo devuelve por Wi-Fi Direct.
-// Si Wi-Fi Direct no está o no contesta en GW_WD_OFFER_MS, ese mismo paquete sigue por Bluetooth al instante y Wi-Fi Direct
-// con ese puente se aparta GW_WD_COOL_MS (sin esperas largas en cada envío).
-export var GW_WD_FILE_MAX_B64 = Math.ceil(5 * 1024 * 1024 * 4 / 3) + 8; // con Wi-Fi Direct al puente: hasta 5 MB (el buzón de archivos)
-var GW_WD_MIN = 60000;              // menos que esto (en caracteres) no compensa montar el Wi-Fi Direct: por Bluetooth
-var GW_WD_OFFER_MS = 8000;          // el otro no monta el Wi-Fi Direct en este tiempo → por Bluetooth
-var GW_WD_COOL_MS = 2 * 60000;      // falló con ese teléfono: lo pesado por Bluetooth estos minutos (sin esperas en cada envío)
-var GW_WD_BUSY_MS = 4000;           // Wi-Fi Direct ocupado con otra cosa (un archivo con un contacto): esto como mucho, luego Bluetooth
-var GW_BULK_WAIT_MS = 80;           // juntar los trozos que se publican a la vez en un paquete
-export var GW_BULK_PAR = 24;        // trozos por paquete por Wi-Fi Direct (~1,3 MB); por Bluetooth, los de siempre (3)
-export var GW_BULK_FETCH = 48;      // trozos que se piden por id de una vez por Wi-Fi Direct (por Bluetooth, 16)
-var SRV_BULK_GAP_MS = 40;           // el puente mete los trozos del paquete en el relé espaciados (sin saturarlo)
-var SRV_BULK_EOSE_MS = 6000;        // bajada en paquete: como mucho se junta esto y se manda lo que haya
 var TX_GAP_MS = 35;
 var TX_BUSY_MS = 400, TX_BUSY_MAX_MS = 60000; // Bluetooth con la cola llena: se espera y se reintenta EN ORDEN (no se pierde)
 var TX_QUEUE_MAX = 400;             // tope de la fila por vecino
@@ -490,8 +475,30 @@ export class GwLink {
   realLost() {
     var self = this;
     if (!this._realOffSince) this._realOffSince = Date.now(); // el plazo GW_AFTER_MS cuenta desde el corte (no desde el siguiente latido)
+    // 08-12 (CI 3250, caminos.js paso 7): un corte nuevo es una ronda nueva: las esperas crecientes por preguntas sin respuesta de cortes
+    // anteriores no frenan la primera pregunta de ahora
+    this.unanswered.clear(); this.asked.clear();
+    // … y un vecino que queda listo por Bluetooth (lo reconectó Jump, el calendario o el propio sistema) se pregunta al momento, no al
+    // latido siguiente (en el CI: listo a los 13 s del corte y el puente a los 27 s)
+    if (!this._prOn && typeof window !== 'undefined' && window.addEventListener) {
+      this._prOn = true;
+      window.addEventListener('nexo:ble:peerReady', function() {
+        if (_disabled() || !self._realOffSince || self._realOpen() || self.bridges.size >= GW_MAX) return;
+        setTimeout(function() { if (!_disabled() && !self._realOpen() && self.bridges.size < GW_MAX) self.tick(); }, 400);
+      });
+    }
     clearTimeout(this._lostTimer);
     this._lostTimer = setTimeout(function() { if (!self._realOpen()) self.tick(); }, GW_AFTER_MS + 200);
+    // 08-12 (CI 3250, caminos.js paso 7: puente a los ~18–27 s ~1 de cada 3): si al cortarse no hay enlace Bluetooth con quien puede prestar,
+    // el enlace se rehacía DESPUÉS de los GW_AFTER_MS (o cuando Jump se rendía) y luego había que preguntar. Ahora, mientras se espera por si
+    // vuelven los relés propios, ya se conecta con los NEXO cercanos sin enlace: a los GW_AFTER_MS están listos y se les pregunta al momento
+    clearTimeout(this._warmTimer);
+    this._warmTimer = setTimeout(function() {
+      if (_disabled() || self._realOpen() || self.bridges.size || !self.net || (!self.net.inTags.size && !self.net.reqTags.size)) return;
+      var nb = self._neighbors(), now = Date.now();
+      self._seekAt = now;   // cuenta como la búsqueda de este corte (el latido sigue su ritmo desde aquí)
+      if (self._seekStrangers(nb, now)) { console.log('[GW] Sin internet propio: ya conecto con los NEXO cercanos por si hace falta un puente'); self._askSoon(); } // i18n-ok: registro
+    }, 300);
   }
   // 3052: volvió un relé propio → soltar los puentes a los GW_REAL_BACK_MS justos (antes al latido siguiente: ~24 s ocupando al que presta)
   realBack() {
@@ -631,20 +638,6 @@ export class GwLink {
     return { bridges: out, serving: this.sess.size, stats: this.stats };
   }
 
-  // ---------- parte 4: lo pesado por WI-FI DIRECT con el puente (los dos lados) ----------
-  _wd() { var b = this.ble(); return b && b.wifiDirect; }
-  // ¿Puede ESTE teléfono usar Wi-Fi Direct ahora? (permiso ya concedido: al que presta nunca se le pide nada)
-  _wdCan() {
-    var wd = this._wd();
-    if (!wd || typeof wd.supported !== 'function' || !wd.supported() || typeof wd.send !== 'function') return false;
-    var st = wd.status || {};
-    return !!st.granted && st.wifiOn !== false;
-  }
-  _wdCooling(nx) { return Date.now() < (this.wdUntil.get(nx) || 0); }
-  // Cliente: ¿lo pesado con este puente va por Wi-Fi Direct?
-  wdUp(b) { return !!(b && b.wd && b.sock && b.sock._opened && !b.sock._closed && !this._wdCooling(b.nx) && this._wdCan()); }
-  wdAny() { var self = this, any = false; this.bridges.forEach(function(b) { if (self.wdUp(b)) any = true; }); return any; }
-  _bridgeOfRelay(r) { return r && r.gw ? this.bridges.get(r.gw) || null : null; }
   // Tamaño máximo de un adjunto por el puente: con Wi-Fi Direct y el que presta en Wi-Fi, lo del buzón de archivos (5 MB);
   // si no, fotos pequeñas (sus datos móviles no se gastan en vídeos)
   fileMaxB64() {
@@ -653,132 +646,6 @@ export class GwLink {
     this.bridges.forEach(function(b) { if (b.files === false) return; any = true; if (b.wifi && self.wdUp(b)) big = true; });
     if (!any && this.bridges.size) return 0; // 3323: ningún puente me pasa archivos (no le he ayudado): quedan ⏳ hasta otro camino
     return big ? GW_WD_FILE_MAX_B64 : GW_FILE_MAX_B64;
-  }
-  // Para blob_mailbox (vía net_link): trozos a la vez y esperas cuando todo va por puentes
-  blobPar() { return this.wdAny() ? GW_BULK_PAR : 0; }
-  // ¿Este relé-puente sirve para publicar un trozo? Si algún puente tiene Wi-Fi Direct, solo esos (uno sin él cargaría la
-  // radio Bluetooth con la tanda grande y haría esperar a todos)
-  blobRelayOk(r) { var b = this._bridgeOfRelay(r); return !this.wdAny() || this.wdUp(b); }
-  publishMs(t) { return this.wdAny() ? 180000 : Math.max(t || 0, 60000); } // por Bluetooth un trozo son ~3 s de radio
-  fetchBatch(r) { return this.wdUp(this._bridgeOfRelay(r)) ? GW_BULK_FETCH : FETCH_BATCH; }
-  fetchMs(r, t) { return this.wdUp(this._bridgeOfRelay(r)) ? 60000 : Math.max(t || 0, 30000); } // sin progreso tanto tiempo (net_link)
-
-  // Cliente: un trozo del buzón que sale → al paquete (se manda a los GW_BULK_WAIT_MS o al juntar GW_BULK_PAR)
-  _bulkUp(vs, str) {
-    if (str.length < SRV_BYTES_MIN || str.indexOf('["EVENT"') !== 0 || str.indexOf('"kind":' + BLOB_KIND) < 0 || !this.wdUp(vs.br)) return false;
-    var self = this, q = vs.bulk || (vs.bulk = { frames: [], timer: null });
-    q.frames.push(str);
-    if (q.frames.length >= GW_BULK_PAR) this._bulkFlush(vs);
-    else if (!q.timer) q.timer = setTimeout(function() { self._bulkFlush(vs); }, GW_BULK_WAIT_MS);
-    return true;
-  }
-  _bulkFlush(vs) {
-    var q = vs.bulk, self = this;
-    if (!q) return;
-    clearTimeout(q.timer); q.timer = null;
-    var frames = q.frames; q.frames = [];
-    if (!frames.length || vs._closed) return;
-    var total = 0; frames.forEach(function(f) { total += f.length; });
-    var ble = function() { frames.forEach(function(f) { if (!vs._closed) self._tx(vs.br.dev, { op: 'f', s: vs.s, d: f }); }); };
-    if (total < GW_WD_MIN) { ble(); return; }
-    this._wdRun(vs.br.nx, vs.br.dev, 'u', 'gw1\n' + vs.s + '\n' + frames.join('\n'), frames.length).then(function(ok) { if (!ok) ble(); });
-  }
-  // Cliente: ¿pedir estos trozos «por Wi-Fi Direct»? (el puente junta lo que baja hasta el EOSE y lo manda en un paquete)
-  _bulkReq(vs, str) { return str.indexOf('["REQ"') === 0 && str.indexOf('"ids":[') > 0 && this.wdUp(vs.br); }
-
-  // Una transferencia de Wi-Fi Direct del puente a la vez. Resuelve true si llegó; false → el que llama manda por Bluetooth.
-  _wdRun(nx, dev, dir, data, n) {
-    var self = this, again = true;
-    var job = function() {
-      var wd = self._wd();
-      if (!wd || !self._wdCan() || self._wdCooling(nx)) return Promise.resolve(false);
-      return self._wdIdle(wd, GW_WD_BUSY_MS).then(function(idle) {
-        if (!idle) { console.log('[GW] Wi-Fi Direct ocupado con otra transferencia: ' + n + ' trozo(s) por Bluetooth'); return false; }
-        var id = 'gw' + dir + _rid(), t0 = Date.now();
-        return wd.send(dev, id, data, { gw: dir }, { offerMs: GW_WD_OFFER_MS, gw: 1, nx: nx }).then(function() {
-          var s = (Date.now() - t0) / 1000;
-          self.stats.wd++; self.stats.wdKB += Math.round(data.length / 1024);
-          console.log('[GW] Wi-Fi Direct ' + (dir === 'u' ? 'al puente ' : 'a ') + nx + ': ' + n + ' trozo(s), ' + Math.round(data.length / 1024) + ' KB en ' + s.toFixed(1) + ' s');
-          return true;
-        }, function(e) {
-          // el otro está con otra transferencia (p. ej. la bajada mientras subo): un reintento en un momento, si no, Bluetooth
-          // 06-12 (hallazgo 7): por el código (WDP_BUSY lo dijo el otro, WD_BUSY ya había una aquí); el texto solo sin código
-          var ocupado = e && typeof e.code === 'string' && /^WDP?_/.test(e.code) ? (e.code === 'WDP_BUSY' || e.code === 'WD_BUSY') : /ocupado/i.test(String(e && e.message));
-          if (ocupado) {
-            if (again) { again = false; return new Promise(function(res) { setTimeout(res, 2500); }).then(job); }
-            console.log('[GW] El otro tiene Wi-Fi Direct ocupado: ' + n + ' trozo(s) por Bluetooth'); return false;
-          }
-          self.stats.wdFail++;
-          self.wdUntil.set(nx, Date.now() + GW_WD_COOL_MS);
-          console.warn('[GW] Wi-Fi Direct con ' + nx + ' no funcionó (' + String(e && e.message).slice(0, 60) + '): lo pesado por Bluetooth ' + Math.round(GW_WD_COOL_MS / 60000) + ' min');
-          return false;
-        });
-      });
-    };
-    var p = (this._wdChain || Promise.resolve()).then(job, job);
-    this._wdChain = p.catch(function() {});
-    return p.catch(function() { return false; });
-  }
-  _wdIdle(wd, ms) {
-    if (typeof wd._onLibre === 'function') return wd._onLibre(ms); // 06-12 (auditoría, hallazgos 10 y 14): por aviso, sin sondear cada 150 ms
-    if (!wd.busy && !(wd.incoming && wd.incoming.size)) return Promise.resolve(true);
-    return new Promise(function(res) {
-      var t0 = Date.now(), iv = setInterval(function() {
-        if (!wd.busy && !(wd.incoming && wd.incoming.size)) { clearInterval(iv); res(true); }
-        else if (Date.now() - t0 > ms) { clearInterval(iv); res(false); }
-      }, 150);
-    });
-  }
-
-  // Llegó un paquete del puente por Wi-Fi Direct (wifi_direct.js, meta.gw). 'u': soy el que presta (trozos para el relé);
-  // 'd': soy el que pidió (lo que bajó del relé)
-  wdIn(from, dev, data, dir) {
-    from = _nid(from);
-    if (_disabled() || typeof data !== 'string' || data.indexOf('gw1\n') !== 0) return false;
-    var lines = data.split('\n'), sid = lines[1], frames = lines.slice(2), self = this;
-    if (!/^[0-9a-f]{12}$/.test(sid || '') || !frames.length) return false;
-    if (dir === 'u') {
-      var s = this.sess.get(from + '|' + sid);
-      if (!s || !s.open) return false;
-      // al relé espaciados (como si hubieran llegado de uno en uno; los mismos filtros y topes de siempre)
-      frames.forEach(function(f, i) { setTimeout(function() { if (self.sess.get(from + '|' + sid) === s) self._srvUp(from, s.dev, { s: sid, d: f }); }, i * SRV_BULK_GAP_MS); });
-      return true;
-    }
-    if (dir === 'd') {
-      var vs = this.socks.get(sid);
-      if (!vs || vs._closed || !vs._opened || vs.br.nx !== from) return false;
-      frames.forEach(function(f) { self._cliFrame({ s: sid, d: f }); });
-      return true;
-    }
-    return false;
-  }
-
-  // Servidor: el que pide sabe usar Wi-Fi Direct y yo también (y no falló hace poco con él)
-  _srvWdOk(s) { return !!(s.wd && this._wdCan() && !this._wdCooling(s.from)); }
-  _bulkMark(s, str) {
-    if (!this._srvWdOk(s)) return;
-    var sub = ''; try { sub = JSON.parse(str)[1]; } catch (e) {}
-    if (!sub || s.bulk.has(sub) || s.bulk.size >= 4) return;
-    var self = this, e = { frames: [], bytes: 0 };
-    e.timer = setTimeout(function() { self._bulkEnd(s, sub); }, SRV_BULK_EOSE_MS);
-    s.bulk.set(sub, e);
-  }
-  _bulkDown(s, d) {
-    var m = /^\["(EVENT|EOSE|CLOSED)","([^"\\]{1,64})"/.exec(d.slice(0, 90));
-    var e = m && s.bulk.get(m[2]);
-    if (!e || d.indexOf('\n') >= 0) return false;
-    e.frames.push(d); e.bytes += d.length;
-    if (m[1] !== 'EVENT') this._bulkEnd(s, m[2]);
-    return true;
-  }
-  _bulkEnd(s, sub, drop) {
-    var e = s.bulk.get(sub), self = this;
-    if (!e) return;
-    s.bulk.delete(sub); clearTimeout(e.timer);
-    if (drop || !e.frames.length) return;
-    var ble = function() { e.frames.forEach(function(f) { self._tx(s.dev, { op: 'e', s: s.sid, d: f }); }); };
-    if (e.bytes < GW_WD_MIN || !this._srvWdOk(s)) { ble(); return; }
-    this._wdRun(s.from, s.dev, 'd', 'gw1\n' + s.sid + '\n' + e.frames.join('\n'), e.frames.length).then(function(ok) { if (!ok) ble(); });
   }
 
   // ---------- servidor: el teléfono que PRESTA su internet ----------
@@ -997,3 +864,5 @@ export class GwLink {
     wakePost(url, t, typeof net.wakeFetch === 'function' ? net.wakeFetch() : undefined).catch(function() {}); // 3248; 13A: por Tor si toca: petición simple (sin pregunta previa que el servicio no contestaba)
   }
 }
+// parte 4 (Wi-Fi Direct con el puente): métodos en gw_wd.js
+Object.assign(GwLink.prototype, GW_WD_METHODS);

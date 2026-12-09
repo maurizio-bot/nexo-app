@@ -28,7 +28,8 @@ import { _showInfoToast } from './ui_bits.js';
 import { recordGameResult, recordOppScore } from './game_stats.js';
 import { t } from './i18n.js';
 // Núcleo PURO reutilizado del modo solo (exportado desde tetris.js sin tocar el solo):
-import { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop, addGarbage } from './tetris.js';
+import { COLS, ROWS, COLORS, newGame, tryMove, tryRotate, step, hardDrop, softDrop, addGarbage, serializeGame, restoreGame } from './tetris.js';
+import { makeGameSaver, loadGameSaves } from './game_saves.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var GARBAGE_FOR = [0, 1, 2, 3, 4];      // líneas que hago → filas de basura que mando (1→1, 2→2, 3→3, 4→4). #dueño 06-11:
@@ -39,6 +40,12 @@ var MAX_EVENTS_IN = 400;                // techo de eventos aceptados del rival 
 var games = {};                          // gid → estado
 var openGid = null;
 var loopTimer = null;
+// Dueño 08-12: la partida (mi tablero, la basura, los contadores) se guarda y sobrevive a cerrar la app; al volver, «Jugar» con ese
+// contacto la retoma donde iba. El rival sigue jugando en tiempo real: lo que mandó mientras tanto llega y se aplica al volver.
+var _saver = makeGameSaver('nexo_game_tetvs.json', games, function(g) {
+  return { opp: g.opp, seed: g.seed, me: g.me, over: !!g.over, winner: g.winner || '', oppOver: !!g.oppOver, recorded: !!g.recorded, seqOut: g.seqOut | 0,
+    seenIn: Object.keys(g.seenIn || {}).slice(-MAX_EVENTS_IN).map(Number), sent: g.sent | 0, recv: g.recv | 0, G: serializeGame(g.G) };
+});
 
 function _newGid() { return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function _seed() { return (Math.floor(Math.random() * 0x7fffffff)) >>> 0; }
@@ -73,6 +80,7 @@ function _afterPlay(g, fn) {
     if (n > 0) { var h = _randHoles(n); g.sent = (g.sent || 0) + n; _send(g, { e: 'garbage', n: n, h: h }); }
   }
   if (g.G.over && !g.over) _lose(g);          // me llené → pierdo
+  if (delta > 0 || g.over) _saver.now(); else _saver.soon(3000);
   if (openGid === g.gid) _render(g);
 }
 
@@ -271,6 +279,7 @@ function _cell(ctx, c, r, cell, color) {
 }
 function _closeOverlay() {
   if (loopTimer) { clearInterval(loopTimer); loopTimer = null; }
+  if (openGid) _saver.now();
   var ov = document.getElementById('tvs-overlay');
   if (ov) { try { window.removeEventListener('keydown', ov._key); window.removeEventListener('resize', ov._resize); } catch (e) {} if (ov.parentNode) ov.parentNode.removeChild(ov); }
   openGid = null;
@@ -292,6 +301,20 @@ export function openTetrisVersusForContact(cid) {
   Object.keys(games).forEach(function (k) { var gg = games[k]; if (_normId(gg.opp) === cid && !gg.over) live = gg; });
   if (live) _openOverlay(live.gid); else _startFresh(cid);
 }
+
+function _fromPlain(gid, o) {
+  if (!o || typeof o !== 'object' || typeof o.seed !== 'number') return null;
+  var opp = _normId(o.opp); if (!NX_RE.test(opp) || (o.me !== 'R' && o.me !== 'Y')) return null;
+  var G = restoreGame(o.G); if (!G || (G.seed >>> 0) !== (o.seed >>> 0)) return null;
+  var g = _mkGame(gid, opp, o.seed >>> 0, o.me);
+  g.G = G; g.over = !!o.over; g.winner = typeof o.winner === 'string' ? o.winner : ''; g.oppOver = !!o.oppOver; g.recorded = !!o.recorded;
+  g.seqOut = Math.max(0, o.seqOut | 0); g.sent = Math.max(0, o.sent | 0); g.recv = Math.max(0, Math.min(MAX_GARBAGE_ROWS, o.recv | 0));
+  (Array.isArray(o.seenIn) ? o.seenIn : []).slice(-MAX_EVENTS_IN).forEach(function(q) { if (typeof q === 'number' && q >= 1) _seen(g, q); });
+  return g;
+}
+var _loadP = null;
+export function tetrisVersusLoadSaved() { if (!_loadP) _loadP = loadGameSaves('nexo_game_tetvs.json', games, _fromPlain); return _loadP; }
+try { if (typeof window !== 'undefined') setTimeout(function() { tetrisVersusLoadSaved(); }, 0); } catch (e) {}
 
 function _autoOpenForContact(cid) {
   cid = _normId(cid);

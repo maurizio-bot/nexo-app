@@ -670,4 +670,12 @@ export default {
   game_rank_all: "ทั้งหมด",
   game_rank_by_wins: "ตามจำนวนชนะ",
   game_rank_by_score: "ตามคะแนน",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "หยุดชั่วคราว",
+  game_paused: "⏸ หยุดชั่วคราว",
+  game_saved: "💾 บันทึกเกมแล้ว: เปิดเกมอีกครั้งเพื่อเล่นต่อ",
+  game_saved_found: "💾 เกมที่บันทึกไว้: ",
+  game_continue: "▶ เล่นต่อ",
+  game_save_exit: "💾 บันทึกและออก",
+  misc_game_tap_resume: "แตะเพื่อเล่นต่อ",
 };

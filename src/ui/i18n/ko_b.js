@@ -670,4 +670,12 @@ export default {
   game_rank_all: "전체",
   game_rank_by_wins: "승리순",
   game_rank_by_score: "점수순",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "일시정지",
+  game_paused: "⏸ 일시정지됨",
+  game_saved: "💾 게임이 저장됐어요: 게임을 다시 열면 이어서 할 수 있어요",
+  game_saved_found: "💾 저장된 게임: ",
+  game_continue: "▶ 이어하기",
+  game_save_exit: "💾 저장하고 나가기",
+  misc_game_tap_resume: "탭하여 계속",
 };

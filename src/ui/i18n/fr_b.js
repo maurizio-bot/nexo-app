@@ -670,4 +670,12 @@ export default {
   game_rank_all: "Tous",
   game_rank_by_wins: "Par victoires",
   game_rank_by_score: "Par score",
+  // Dueño 08-12: pausa y partida guardada en los juegos
+  game_pause: "Pause",
+  game_paused: "⏸ En pause",
+  game_saved: "💾 Partie sauvegardée : reprends-la en rouvrant le jeu",
+  game_saved_found: "💾 Partie sauvegardée : ",
+  game_continue: "▶ Continuer",
+  game_save_exit: "💾 Sauvegarder et quitter",
+  misc_game_tap_resume: "TOUCHEZ POUR CONTINUER",
 };

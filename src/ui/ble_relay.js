@@ -243,15 +243,21 @@ export class BleRelay {
       var b = ble && typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null;
       return b && self._isReady(b) ? b : null;
     };
+    // 08-12 (CI 3250): un vecino por internet solo es PUENTE si internet lo alcanza ya (canReach); tras caerse el mío sigue «listo» 5 s y Jump
+    // reintentaba 5 veces por ese camino muerto (~9 s) antes de ir por Bluetooth. El directo lo decide _resolveDeviceIdForNexoId
+    var usableVia = function(dev, nx) {
+      var v = usable(dev, nx);
+      return v && _isNetDev(v) && ble && ble.net && typeof ble.net.canReach === 'function' && !ble.net.canReach(nx) ? null : v;
+    };
     var direct = usable(ble && typeof ble._resolveDeviceIdForNexoId === 'function' ? ble._resolveDeviceIdForNexoId(d, false, undefined, files ? { netArchivo: _netArchivo(ble.net, d, { soloEnLinea: true }) } : undefined) : null, d); // C1: el archivo, hecho de elegir()
     if (direct) return { deviceId: direct, direct: true, hops: 1 };
     var rt = this.routes.get(d);
     if (!rt || Date.now() - rt.ts > ROUTE_TTL_MS) return null;
     if (rt.nearby) return null; // a la vista pero sin conectar: _connectNearby
-    if (this._rtPenal(d, rt.via)) return this._rtAlt(d, rt.via, usable, files); // seguridad 07-12: ruta castigada → otra ofrecida o difusión (ble_relay_rutas.js)
+    if (this._rtPenal(d, rt.via)) return this._rtAlt(d, rt.via, usableVia, files); // seguridad 07-12: ruta castigada → otra ofrecida o difusión (ble_relay_rutas.js)
     // 3021: un puente que no confirmó ni un trozo de un archivo queda fuera para ARCHIVOS un rato (bridgeStalled)
     if (files && this._stalledVia && (this._stalledVia.get(_nid(rt.via)) || 0) > Date.now()) return null;
-    var dev = usable(this.neighbors.get(rt.via), rt.via);
+    var dev = usableVia(this.neighbors.get(rt.via), rt.via);
     if (!dev) return null;
     return { deviceId: dev, direct: false, via: rt.via, hops: rt.hops };
   }
@@ -664,7 +670,8 @@ export class BleRelay {
   _connect(nx, deviceId) {
     var self = this, ble = self.ble;
     if (!deviceId || !ble || !ble.nativePlugin) return false;
-    if (self._isReady(deviceId) || self.neighbors.has(nx)) return true;
+    // 08-12 (CI 3250): «ya enlazado» = por radio; su enlace por internet (que sigue «listo» 5 s tras caerse el mío) no es una conexión
+    if (self._isReady(deviceId) || (self.neighbors.has(nx) && !_isNetDev(self.neighbors.get(nx)))) return true;
     // #dueño 02-11 (D1): ¿ya hay un connect a este nx en vuelo (dentro de la ventana)? No repetir (evita la tormenta de
     // connectToDevice en cada tick de re-búsqueda). Pasada la ventana, si sigue sin conectar, se reintenta.
     var cAt = self._connecting.get(nx);
