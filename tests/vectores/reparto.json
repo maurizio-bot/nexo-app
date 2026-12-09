@@ -118,5 +118,75 @@
       false,
       "listas anunciadas con alguno de su par: solo su par"
     ]
+  ],
+  "destinos": [
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.primal.net",
+        "wss://nostr.mom"
+      ],
+      [
+        "wss://nos.lol",
+        "wss://nostr.mom"
+      ],
+      "su lee = la lista común: solo su par"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol"
+      ],
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol"
+      ],
+      "falta uno de su par en su lee: él escucha en todos → toda su lee"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://relay.primal.net"
+      ],
+      [
+        "wss://relay.damus.io",
+        "wss://relay.primal.net"
+      ],
+      "ninguno de su par: toda su lee"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://relay.damus.io",
+        "wss://nos.lol",
+        "wss://relay.primal.net",
+        "wss://nostr.mom",
+        "wss://reserva.relay"
+      ],
+      [
+        "wss://nos.lol",
+        "wss://nostr.mom",
+        "wss://reserva.relay"
+      ],
+      "09-12 (diag. S24 c283 3251): par + los suyos fuera de la lista común (ahí escucha todo); nunca un común fuera del par"
+    ],
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      [
+        "wss://nos.lol",
+        "wss://propio.relay",
+        "wss://nostr.mom"
+      ],
+      [
+        "wss://nos.lol",
+        "wss://propio.relay",
+        "wss://nostr.mom"
+      ],
+      "su par y su propio: los tres, en el orden de su lee"
+    ]
   ]
 }

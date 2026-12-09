@@ -62,8 +62,11 @@ object RelayPolicy {
     /** Quien manda: de su lista (lee), los que son de la etiqueta; si ninguno, toda su lista (como antes). */
     fun destinosReparto(tag: String, u: List<String>, lee: List<String>?): List<String>? {
         if (lee.isNullOrEmpty()) return lee
-        val r = reparto(tag, u); val x = lee.filter { it in r }
-        return x.ifEmpty { lee }
+        // 09-12 (gemelo de reparto.js): falta alguno de su par en su lee → toda su lee; si no, su par + los suyos fuera de la lista
+        // común (propio, reserva: ahí escucha todo). Antes solo el par: con el par caído desde mi red no salía (diag. S24 c283 3251).
+        val r = reparto(tag, u)
+        if (r.any { it !in lee }) return lee
+        return lee.filter { it in r || it !in u }
     }
 
     // La pausa de un relé para publicar: tipo de «no», cuántos seguidos, cuándo fue el último y hasta cuándo dura (ms)

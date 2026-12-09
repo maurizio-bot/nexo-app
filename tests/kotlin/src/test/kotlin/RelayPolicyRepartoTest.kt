@@ -28,9 +28,16 @@ class RelayPolicyRepartoTest {
     @Test fun destinos() {
         val tag = "a".repeat(64) // su par: nostr.mom y nos.lol
         assertEquals(listOf("wss://nos.lol", "wss://nostr.mom"), RelayPolicy.destinosReparto(tag, u, u))
-        assertEquals(listOf("wss://nos.lol"), RelayPolicy.destinosReparto(tag, u, listOf("wss://relay.damus.io", "wss://nos.lol")))
+        assertEquals(listOf("wss://relay.damus.io", "wss://nos.lol"), RelayPolicy.destinosReparto(tag, u, listOf("wss://relay.damus.io", "wss://nos.lol")))
         // ninguno de su par en la lista que conozco: toda la lista (como antes, nunca se queda sin destino)
         assertEquals(listOf("wss://relay.damus.io", "wss://relay.primal.net"), RelayPolicy.destinosReparto(tag, u, listOf("wss://relay.damus.io", "wss://relay.primal.net")))
         assertEquals(u.take(2), RelayPolicy.reparto(tag, u.take(2)))
+    }
+    // 09-12: el mismo vector que la app (tests/sim/reparto.js R0d): par caído desde mi red → los suyos fuera de la lista común
+    @Test fun destinosVector() {
+        val a = v.getJSONArray("destinos")
+        fun l(x: org.json.JSONArray) = (0 until x.length()).map { x.getString(it) }
+        assertTrue(a.length() >= 5)
+        for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(l(c.getJSONArray(2)), RelayPolicy.destinosReparto(c.getString(0), u, l(c.getJSONArray(1))), c.getString(3)) }
     }
 }

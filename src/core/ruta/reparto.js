@@ -39,9 +39,14 @@ export function escuchaEn(tag, u, leo, hist, url) {
   return r.indexOf(url) >= 0;
 }
 
-// Emisor: de su lista (lee), a cuáles publicar lo de esta etiqueta
+// Emisor: de su lista (lee), a cuáles publicar lo de esta etiqueta. Es lo que él escucha (escuchaEn):
+//  - si falta alguno de su par en su lee, él la escucha en TODOS los suyos → toda su lee;
+//  - si no, su par + los suyos fuera de la lista común (propio, reserva: ahí escucha todo). 09-12 (diag. S24 c283 3251, S23 y Katy en
+//    círculo sin ✓): antes solo el par, y con el par caído o en pausa desde MI red no salía, aunque él leyera una reserva abierta para mí.
+//  Nunca un relé común fuera del par: ahí no la escucha (su ✓ mentiría).
 export function destinosReparto(tag, u, lee) {
   if (!lee || !lee.length) return lee;
-  var r = repartoDe(tag, u), x = lee.filter(function(url) { return r.indexOf(url) >= 0; });
-  return x.length ? x : lee;
+  var r = repartoDe(tag, u), uu = u || [];
+  if (r.some(function(url) { return lee.indexOf(url) < 0; })) return lee;
+  return lee.filter(function(url) { return r.indexOf(url) >= 0 || uu.indexOf(url) < 0; });
 }

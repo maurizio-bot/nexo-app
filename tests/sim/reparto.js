@@ -92,6 +92,24 @@ function subsOf(relay, who) {
   const { escuchaEn } = await import(require('url').pathToFileURL(path.join(buildDir, 'src/core/ruta/reparto.js')).href);
   r.R0_escucha = (vec.escuchaEn || []).length >= 6 && vec.escuchaEn.every((x) => escuchaEn(x[0], vec.u, x[1], x[2], x[3]) === x[4]);
   if (!r.R0_escucha) r.R0_vector = false;
+  // 09-12 (a0, diag. S24 c283 3251 05:06: S23 y Katy en círculo, sin ✓): quien manda publicaba SOLO en el par de la etiqueta; con el par
+  // caído o en pausa desde MI red el texto no salía, aunque el contacto leyera también una reserva fuera de la lista común (ahí escucha todo).
+  //  R0d  vector común destinosReparto (el mismo que RelayPolicyRepartoTest);
+  //  R0p  la cadena real de net_publish (destinosReparto → destinos): par en pausa desde mi lado + su reserva abierta → sale por la reserva
+  //       (roja antes: «en_pausa», nada sale); con el par libre sale por el par y la reserva, nunca por un común fuera del par.
+  const { destinosReparto, repartoDe } = await import(require('url').pathToFileURL(path.join(buildDir, 'src/core/ruta/reparto.js')).href);
+  const { destinos } = await import(require('url').pathToFileURL(path.join(buildDir, 'src/core/ruta/politica_reles.js')).href);
+  r.R0_destinos = (vec.destinos || []).length >= 5 && vec.destinos.every((x) => JSON.stringify(destinosReparto(x[0], vec.u, x[1])) === JSON.stringify(x[2]));
+  {
+    const tag = 'a'.repeat(64), par = repartoDe(tag, vec.u), RES = 'wss://reserva.relay', now = Date.now();
+    const lee = destinosReparto(tag, vec.u, vec.u.concat([RES]));
+    const vista = (pausa) => vec.u.concat([RES]).map((url) => ({ url, abierto: true, hasta: pausa && par.indexOf(url) >= 0 ? now + 600000 : 0 }));
+    const caido = destinos(vista(true), lee, now, false), sano = destinos(vista(false), lee, now, false);
+    r.R0p_par_en_pausa = caido.publicar; r.R0p_par_libre = sano.publicar;
+    r.R0_par_en_pausa = JSON.stringify(caido.publicar) === JSON.stringify([RES]) &&
+      sano.publicar.length === 3 && par.every((u) => sano.publicar.indexOf(u) >= 0) && sano.publicar.indexOf(RES) >= 0;
+  }
+  if (!r.R0_destinos || !r.R0_par_en_pausa) r.R0_vector = false;
 
   const relays = [new NostrRelay(), new NostrRelay(), new NostrRelay(), new NostrRelay({ authRequired: true })];
   RELAYS = [];
