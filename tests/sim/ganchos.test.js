@@ -113,6 +113,40 @@ try {
   fs.writeFileSync(path.join(repo, 'tests/sim/builds/ci_aviso.json'), JSON.stringify({ sha, trigger: 'trig_x' }));
   ok(S.problemas(repo, () => ({ estado: 'en_curso' })).length === 0, 'B4: CI en curso con aviso programado no frena');
   ok(S.problemas(repo, () => ({ estado: 'verde' })).length === 0 && JSON.parse(fs.readFileSync(HU.SUBIDA(repo), 'utf8')).verde, 'B4: CI verde lo marca y no frena');
+  // B9 (H3): reloj desde la última APK verde; pide cerrar a las 2 h solo con código listo (rama por delante de NEXOCHAT en código)
+  const H = 3600000, T0 = Date.parse('2026-12-09T12:00:00Z');
+  const apk = (h) => () => ({ at: T0 - h * H, tag: 'nightly-9' });
+  const sinCache = () => { try { fs.unlinkSync(path.join(repo, 'tests/sim/builds/ultima_apk.json')); } catch (e) { /* */ } };
+  sh('git update-ref refs/remotes/origin/NEXOCHAT HEAD');
+  sinCache(); let rl = S.reloj(repo, { ahora: T0, fuenteAPK: apk(2.5) });
+  ok(/nightly-9 hace 2 h 30 min/.test(rl.texto) && !rl.pide, 'B9: muestra las horas; sin código listo no pide cerrar');
+  fs.writeFileSync(path.join(repo, 'src/a.js'), '4\n'); sh('git commit -qam c4');
+  sinCache(); rl = S.reloj(repo, { ahora: T0, fuenteAPK: apk(1.5) });
+  ok(!rl.pide && /código listo/.test(rl.texto), 'B9: con código listo antes de 2 h solo informa');
+  sinCache(); rl = S.reloj(repo, { ahora: T0, fuenteAPK: apk(2.1) });
+  ok(rl.pide && /2 h/.test(rl.texto) && /subir\.js revisar/.test(rl.texto), 'B9: a las 2 h con código listo pide cerrar el paquete');
+  sinCache(); ok(/TOPE/.test(S.reloj(repo, { ahora: T0, fuenteAPK: apk(3.2) }).texto), 'B9: pasado el tope de 3 h lo dice');
+  ok(S.reloj(repo, { ahora: T0 + 11 * 60000, fuenteAPK: () => { throw new Error('sin red'); } }).pide, 'B9: sin red usa la última APK guardada');
+  sinCache(); ok(!S.reloj(repo, { ahora: T0, fuenteAPK: () => null }).pide, 'B9: sin dato de APK no frena');
+  const ent = { session_id: 'sesion-h3' };
+  sinCache(); ok(S.avisosH3(repo, ent, { ahora: T0, fuenteAPK: apk(2.2), tokens: 1000 }).length === 1, 'B9: el cierre avisa una vez');
+  ok(S.avisosH3(repo, ent, { ahora: T0 + 10 * 60000, fuenteAPK: apk(2.2), tokens: 1000 }).length === 0, 'B9: no repite antes de 30 min');
+  ok(S.avisosH3(repo, ent, { ahora: T0 + 31 * 60000, fuenteAPK: apk(2.2), tokens: 1000 }).length === 1, 'B9: repite a los 30 min');
+  sh('git update-ref refs/remotes/origin/NEXOCHAT HEAD');
+  // B10 (H3): contexto leído de la transcripción (la última respuesta del hilo principal; las de subagentes no cuentan)
+  const tr = path.join(tmp, 't.jsonl');
+  const lin = (u, side) => JSON.stringify({ type: 'assistant', isSidechain: !!side, message: { usage: u } });
+  fs.writeFileSync(tr, [lin({ input_tokens: 5, cache_read_input_tokens: 150000, cache_creation_input_tokens: 2000, output_tokens: 500 }), lin({ input_tokens: 9, cache_read_input_tokens: 999999 }, true), '{roto'].join('\n') + '\n');
+  ok(S.tokensTranscripcion(tr) === 152505, 'B10: suma el uso de la última respuesta principal (salta subagentes y líneas rotas)');
+  ok(S.tokensTranscripcion(path.join(tmp, 'no-existe.jsonl')) === null, 'B10: sin transcripción no falla');
+  ok(S.contexto(150000).nivel === 0 && S.contexto(185000).nivel === 1 && S.contexto(205000).nivel === 2 && /TRASPASO/.test(S.contexto(205000).texto), 'B10: niveles 180 000 / 200 000');
+  const e2 = { session_id: 'sesion-b10' }, sinApk = () => null;
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 150000 }).length === 0, 'B10: debajo de 180 000 no frena');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 181000 }).length === 1, 'B10: a 180 000 avisa');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 190000 }).length === 0, 'B10: no repite el aviso de 180 000');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 201000 }).length === 1, 'B10: pasado 200 000 pide cerrar');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 215000 }).length === 0 && S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 221000 }).length === 1, 'B10: vuelve a pedir cada +20 000');
+  ok(S.avisosH3(repo, { session_id: 'otra' }, { ahora: T0, fuenteAPK: sinApk, tokens: 185000 }).length === 1, 'B10: otra sesión empieza de cero');
 } catch (e) { fails.push('excepción: ' + (e.stack || e.message)); }
 // H1 (asíncrono): el CI de NEXOCHAT se salta las pruebas solo si el MISMO árbol salió verde en rev/* (ejecuciones simuladas)
 async function pruebasH1() {
@@ -133,6 +167,29 @@ async function pruebasH1() {
   fs.writeFileSync(path.join(repo, 'src/a.js'), 'cambio sin revisar\n'); sh('git commit -qam codigo');
   r = await SC.revisionVerde(repo, 40, runs({ [h1.revisado]: verde('rev/abc1234') }));
   n++; if (r.ok) fails.push('H1: código cambiado después de la revisión verde → no se publica sin pruebas');
+}
+// settings.json: JSON.parse se queda con la última clave repetida y la 1.ª deja de correr sin aviso
+// (así gancho_edit.js no corría: «PreToolUse» estaba dos veces). Cada clave, una vez por objeto.
+function clavesRepetidas(txt) {
+  const rep = []; const pila = []; const re = /"((?:[^"\\]|\\.)*)"(\s*:)?|[{}[\]]/g; let m;
+  while ((m = re.exec(txt))) {
+    const t = m[0];
+    if (t === '{') pila.push(new Set()); else if (t === '[') pila.push(null);
+    else if (t === '}' || t === ']') pila.pop();
+    else if (m[2] && pila.length && pila[pila.length - 1]) {
+      const s = pila[pila.length - 1]; if (s.has(m[1])) rep.push(m[1]); s.add(m[1]);
+    }
+  }
+  return rep;
+}
+{
+  const txt = fs.readFileSync(path.join(__dirname, '../../.claude/settings.json'), 'utf8');
+  const rep = clavesRepetidas(txt);
+  ok(rep.length === 0, 'settings.json: claves repetidas (la última pisa a la primera): ' + rep.join(', '));
+  ok(clavesRepetidas('{"a":{"PreToolUse":[1],"PreToolUse":[2]}}').length === 1, 'detector de claves repetidas');
+  const pre = (JSON.parse(txt).hooks || {}).PreToolUse || [];
+  ok(pre.some((h) => /Edit/.test(h.matcher || '') && JSON.stringify(h).includes('gancho_edit.js')), 'B5: gancho_edit.js registrado en PreToolUse');
+  ok(pre.some((h) => h.matcher === 'Bash' && JSON.stringify(h).includes('gancho_bash.js')), 'B5: gancho_bash.js registrado en PreToolUse');
 }
 (async () => {
 try { await pruebasH1(); } catch (e) { fails.push('excepción H1: ' + (e.stack || e.message)); }

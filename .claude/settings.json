@@ -48,18 +48,6 @@
           }
         ]
       }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_bash.js\"",
-            "timeout": 30
-          }
-        ]
-      }
     ]
   }
 }
