@@ -18,17 +18,18 @@
 ## Cola (en orden; una sesión de trabajo los lleva uno por uno)
 1. **Publicar la APK única:** sesión nueva sobre `apk-unica-0912` → `candado.js tomar` → NOVEDADES → `prepush.js` completo → `subir.js`
    → CI vigilado. Al juntar: pasar su TRASPASO de ESTADO.md a este archivo y dejar en ESTADO.md solo un enlace aquí.
-2. **H0 (~20 min):** B5 no funciona en modo automático (el «ask» se aprueba solo). `gancho_edit.js`/`gancho_bash.js`: en modo auto →
+2. **Documentos (dueño 09-12: ANTES de H0–H3; ~1 h, [skip ci]):** INDICE/AREAS al día con «Orden de trabajo» (3 grupos + costo);
+   una sola regla de traspaso (`TRASPASO.md`) en ESTANDAR/INDICE/ESTADO; ESTADO.md → enlace aquí; juntar `docs/ESPERAS_CAMINOS.md`
+   (rama `ccr-400ad4c0-bnxadq`, f917854); viejos a historia; diagnóstico S24 c283 (3248) y resumen_diario nx0g6ef54e al privado.
+3. **H0 (~20 min):** B5 no funciona en modo automático (el «ask» se aprueba solo). `gancho_edit.js`/`gancho_bash.js`: en modo auto →
    **negar** archivos guardados; el dueño cambia la sesión al modo que pregunta para aprobar. Pedirle ese cambio de modo para aplicarlo.
    (Contradicciones TRASPASO/ESTADO ya corregidas 09-12.)
-3. **H1** CI de revisión en `rev/*` · **H2** pruebas que esperan segundos (S1 radio LENTA, internet prestado ≤ 15 s, 3193…) ·
+4. **H1** CI de revisión en `rev/*` · **H2** pruebas que esperan segundos (S1 radio LENTA, internet prestado ≤ 15 s, 3193…) ·
    **H3** B9 reloj + B10 contexto. Detalle: `docs/REVISION.md` «Implementación».
-4. **H4 (~30 min):** `node tests/sim/traspaso.js`: imprime lo vivo (última APK verde, CI en curso, candado, ramas con trabajo sin juntar)
+5. **H4 (~30 min):** `node tests/sim/traspaso.js`: imprime lo vivo (última APK verde, CI en curso, candado, ramas con trabajo sin juntar)
    para que este archivo no lo tenga que copiar.
-5. Botón ↓ del chat: `_setupJumpButton` busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con la marca `_nxAway`.
-6. Parche a quitar: «espera de calma» de `src/ui/llegadas.js` (adivina con tiempo); raíz: `_handlePayload` guarda fuera de `_payloadChain`.
-7. Documentos (después de lo anterior): AREAS/INDICE al día con «Orden de trabajo»; juntar `docs/ESPERAS_CAMINOS.md` (rama
-   `ccr-400ad4c0-bnxadq`, f917854); diagnóstico S24 c283 (3248) y resumen_diario nx0g6ef54e al privado.
+6. Botón ↓ del chat: `_setupJumpButton` busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con la marca `_nxAway`.
+7. Parche a quitar: «espera de calma» de `src/ui/llegadas.js` (adivina con tiempo); raíz: `_handlePayload` guarda fuera de `_payloadChain`.
 
 ## Esperando al dueño
 - Para H0: cambiar la sesión al modo que pregunta cuando se le pida.
