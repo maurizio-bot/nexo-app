@@ -19,6 +19,11 @@ línea del área a «En prueba»/«Hecho».
 guardada, seguridad de la 3247 (nada sale sin cifrar, solicitudes selladas, topes de mensajes a medias, Fénix D/E, identidad), copia a
 Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reensamblado Bluetooth por enlace. Al salir verde → «En prueba».
 
+**(0) iPhone, Fase 0 — YA (dueño 09-12: «si es posible sin Mac, se tiene que hacer ya»):** `npx cap add ios`, CI en Mac de la nube
+(runner macOS de GitHub) que compile el iPhone, esqueleto del plugin Swift con los mismos métodos que llama el JS, `Info.plist` con
+permisos; no toca la APK de Android. Luego Fase 1 (interfaz + internet + Wi-Fi + Face ID). Plan: privado `negocio/IOS_PROPUESTA.md`
+§5 — ~4 h [sin dueño]; instalar en su iPhone por TestFlight [dueño: cuenta Apple Developer 99 USD/año]
+
 **(a) Lo chico de la siguiente APK** (tras los documentos y H0–H3 de la Cola del TRASPASO)
 1. Botón ↓ del chat: `_setupJumpButton` busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con `_nxAway` (§5) — ~30 min [sin dueño]
 2. Círculo girando en lugar de «Conectando…» donde va el símbolo del camino (§5; dueño 08-12) — ~30 min [sin dueño]
@@ -59,7 +64,7 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 | 4 | Llamadas | **67 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; la llamada que cambia de camino (E4, 07-12) en prueba; falta el eco, el gasto de datos por relés y sin DTX. |
 | 5 | Interfaz | **74 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); bienvenida ≤ 40 s hecha (05-12, §1.9 l; falta probarla en teléfonos). |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
-| 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone espera ingresos). |
+| 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone: arranca ya, sin Mac — dueño 09-12). |
 | | **Global** | **61 %** | Media ponderada por el peso de cada área (sin iPhone: 61 %). |
 
 ## 🔴 Problemas grandes (al día 09-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
