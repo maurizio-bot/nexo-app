@@ -24,7 +24,23 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
-- **08-12 11:10 México — «Revisión de sesiones y documento» (session_011rdCWXCr2gTJ4XMaGLa3yb). EMPEZAR AQUÍ.** Todo junto en
+- **09-12 ~18:50 México — «Revisión salida APK» (session_011rdCWTyHrt99mUdvMsYXMJ). EMPEZAR AQUÍ.** CI **#3250** (41d22f1) ROJA solo por
+  `caminos.js` «internet_a_puente_texto_s» 20,2 > 20 (~1 de cada 3). **Causa de raíz (sondas):** tras el paso 6 no hay Bluetooth A–B (se
+  conecta a demanda: dueño 30-11/01-12) y, al caerse el internet de A, su enlace por internet con B sigue «listo» 5 s (PEERS_DOWN_GRACE_MS):
+  (1) Jump elegía a B de puente por internet → 5 reintentos por camino muerto (~9 s); (2) `relay._connect` daba a B por «ya enlazado» (era
+  su enlace por internet) y no abría el Bluetooth; (3) el GW esperaba 8 s + latido para buscar/preguntar. **Arreglo (commit e2001c1, rama ccr-d6377727-pco1dd; zona VERDE 322, aún NO en NEXOCHAT):**
+  `ble_relay`: puente por internet solo si `net.canReach` (no toca el directo) y «ya enlazado» = por radio; `gw_link.realLost`: corte nuevo =
+  ronda nueva, conecta YA con los NEXO cercanos (cuenta como la búsqueda), pregunta al quedar listo (peerReady). Wi-Fi Direct del puente
+  partido a `gw_wd.js` (gw_link pasaba de 1.000). Medido: 4,3–15,4 s (antes 16–24 las lentas). **QUEDA (siguiente tema):** ~1 de 2 corridas
+  ~14–15 s porque la PRIMERA llamada Bluetooth a B no conecta en 12 s (LinkDial corta «conexion» a T_CONNECT_MS y la 2.ª entra al momento):
+  mirar en `link_dial.js`/`native_mock.js` por qué esa llamada no llega a B (¿una a la vez y la de C, lejos, ocupa el turno?). Ojo de la
+  PRUEBA: `re.bluetooth_vuelve_s` mide el enlace por internet (siempre 0), no el Bluetooth.
+  **Juegos (dueño 08-12):** Tetris solo con ⏸ (pausa · «Guardar y salir»; guarda al cerrar/atrás/salir de la app; al reabrir «Continuar» con
+  el mismo tablero/puntaje o «Nueva partida»); nave con ⏸; Conecta 4, Tres en raya y Tetris versus siguen tras reiniciar la app
+  (`game_saves.js`); claves nuevas en `*_b.js`. Prueba nueva `juego_guardar.js` (roja antes). NOVEDADES al día (496 car.).
+  **La sesión de seguridad** (session_011rdCWXnEir75DPLhAvwuLz, «NEXO nightly 3248 security test») espera el candado para su 4.º paquete y
+  subir TODO junto (prepush + subir.js) en una APK: avisarle al soltar.
+- **08-12 11:10 México — «Revisión de sesiones y documento» (session_011rdCWXCr2gTJ4XMaGLa3yb).** Todo junto en
   NEXOCHAT: APK **3248** (arreglos 3247, CI verde 07:28) y **b4d091e** = bloqueos B1–B8 (`docs/REVISION.md`, `zona.js`, `subir.js`,
   `candado.js`, `sello_ci.js`) + segunda APK bd30 (a0 + topes (e) + G7) + 4 pruebas inestables arregladas (eran de la PRUEBA, fallaban
   también con NEXOCHAT): FENIX3, RELEVO R4, ENVIO P2, RECONECTA S6 (detalle en el commit 5f3f983). Revisión completa VERDE (315).
