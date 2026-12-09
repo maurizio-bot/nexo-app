@@ -20,7 +20,7 @@ function problemas(root, estadoCI) {
   root = root || ROOT; const p = [];
   for (const d of carpetas(root)) {
     let cod = [];
-    try { cod = sh('git status --porcelain --untracked-files=all', d).split('\n').map((l) => l.slice(3).replace(/^.* -> /, '').trim()).filter(HU.cuenta); } catch (e) { /* no es repo */ }
+    try { cod = sh('git status --porcelain --untracked-files=all', d).split('\n').map((l) => l.replace(/^\s*\S{1,2}\s+/, '').replace(/^.* -> /, '').trim()).filter(HU.cuenta); } catch (e) { /* no es repo */ }
     if (cod.length) p.push('Código sin commit en ' + d + ' (' + cod.slice(0, 3).join(', ') + (cod.length > 3 ? '…' : '') + '): `node tests/sim/zona.js`, commit y push a tu rama (o descártalo si no sirve).');
   }
   try {
@@ -39,7 +39,78 @@ function problemas(root, estadoCI) {
   }
   return p;
 }
-module.exports = { problemas };
+// ── H3 (dueño 09-12, docs/REVISION.md B9 y B10) ─────────────────────────────────────────────────────────────────────────────────
+// B9 reloj: horas desde la última APK verde (la release nightly-N más reciente: el CI solo la crea si todo salió verde). A las 2 h con
+// código listo (commits de código en la rama que no están en NEXOCHAT) se pide cerrar el paquete con lo verde; tope 3 h.
+// B10 contexto: lee el uso de la transcripción; a ~180 000 tokens avisa, pasados ~200 000 pide cerrar al terminar el paquete.
+// En el cierre frenan una vez (exit 2, como B4) y no repiten: el reloj cada 30 min, el contexto al cruzar 180k, 200k y cada +20k.
+const RELOJ_PIDE_H = 2, RELOJ_TOPE_H = 3, RELOJ_REPITE_MIN = 30, CTX_AVISO = 180000, CTX_CIERRE = 200000, CTX_PASO = 20000;
+const BUILDS = (root) => path.dirname(HU.SUBIDA(root));
+const leerJ = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
+const grabarJ = (f, o) => { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o)); } catch (e) { /* */ } };
+function apkDeGitHub() {
+  const j = JSON.parse(execSync("gh api 'repos/maurizio-bot/nexo-app/releases?per_page=5'", { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000 }));
+  const r = (j || []).filter((x) => /^nightly-\d+$/.test(x.tag_name || '')).sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+  return r ? { at: Date.parse(r.published_at || r.created_at), tag: r.tag_name } : null;
+}
+// Última APK verde; se guarda 10 min en builds/ultima_apk.json para no llamar a GitHub en cada cierre.
+function ultimaAPK(root, ahora, fuente) {
+  const f = path.join(BUILDS(root), 'ultima_apk.json'); const c = leerJ(f);
+  if (c && c.at && ahora - c.leido < 10 * 60000) return c;
+  try { const r = (fuente || apkDeGitHub)(); if (r && r.at) { const o = Object.assign({ leido: ahora }, r); grabarJ(f, o); return o; } } catch (e) { /* sin red */ }
+  return c && c.at ? c : null;
+}
+// Archivos de código en la rama que aún no están en NEXOCHAT (los que cuentan para la huella: todo menos docs y .md).
+function codigoListo(root) {
+  try { return [...new Set(sh('git log origin/NEXOCHAT..HEAD --name-only --format=', root).split('\n').filter(HU.cuenta))]; } catch (e) { return []; }
+}
+function reloj(root, o) {
+  o = o || {}; const ahora = o.ahora || Date.now();
+  const apk = ultimaAPK(root, ahora, o.fuenteAPK);
+  if (!apk) return { texto: 'Reloj (B9): no pude leer la última APK verde (sin red); la cadencia es APK verde cada 1–2 h, tope 3 h.', pide: false };
+  const horas = (ahora - apk.at) / 3600000, listo = codigoListo(root);
+  const hm = Math.floor(horas) + ' h ' + String(Math.floor((horas % 1) * 60)).padStart(2, '0') + ' min';
+  let texto = 'Reloj (B9): última APK verde ' + apk.tag + ' hace ' + hm + (listo.length ? '; código listo sin publicar: ' + listo.length + ' archivo(s)' : '') + '.';
+  const pide = horas >= RELOJ_PIDE_H && listo.length > 0;
+  if (pide) texto += (horas >= RELOJ_TOPE_H ? ' PASÓ EL TOPE DE 3 h:' : ' Ya son 2 h:') + ' cierra el paquete con lo que está verde (zona → `node tests/sim/subir.js revisar`) y lo demás va en el siguiente.';
+  return { texto, pide, horas };
+}
+// Tokens de contexto de la última respuesta del hilo principal (no de subagentes), leyendo solo la cola de la transcripción.
+function tokensTranscripcion(file) {
+  let fd; try {
+    fd = fs.openSync(file, 'r'); const tam = fs.fstatSync(fd).size, n = Math.min(tam, 4 << 20), b = Buffer.alloc(n);
+    fs.readSync(fd, b, 0, n, tam - n);
+    const lineas = b.toString('utf8').split('\n');
+    for (let i = lineas.length - 1; i >= 0; i--) {
+      let e; try { e = JSON.parse(lineas[i]); } catch (x) { continue; }
+      const u = e && !e.isSidechain && e.message && e.message.usage;
+      if (u) return (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0);
+    }
+  } catch (e) { /* sin transcripción */ } finally { if (fd !== undefined) try { fs.closeSync(fd); } catch (x) { /* */ } }
+  return null;
+}
+function contexto(tokens) {
+  if (!tokens || tokens < CTX_AVISO) return { nivel: 0, texto: tokens ? 'Contexto (B10): ~' + Math.round(tokens / 1000) + ' 000 tokens.' : '' };
+  const k = Math.round(tokens / 1000) + ' 000';
+  if (tokens < CTX_CIERRE) return { nivel: 1, texto: 'Contexto (B10): ~' + k + ' tokens; al llegar a ~200 000 se cierra la sesión: no empieces un paquete grande.' };
+  return { nivel: 2, texto: 'Contexto (B10): ~' + k + ' tokens (pasó ~200 000): al terminar el paquete en curso, cierra la sesión: TRASPASO.md, todo subido, `candado.js soltar`, create_session «Sigue» y aviso en una línea.' };
+}
+// Para el gancho de cierre: lo que hay que decir AHORA (respetando cuándo se dijo antes, en builds/avisos_h3.json).
+function avisosH3(root, entrada, o) {
+  o = o || {}; root = root || ROOT; entrada = entrada || {};
+  const ahora = o.ahora || Date.now(), f = path.join(BUILDS(root), 'avisos_h3.json');
+  let m = leerJ(f) || {}; if (m.sesion !== (entrada.session_id || '')) m = { sesion: entrada.session_id || '' };
+  const out = [];
+  const r = reloj(root, Object.assign({}, o, { ahora }));
+  if (r.pide && (!m.reloj || ahora - m.reloj >= RELOJ_REPITE_MIN * 60000)) { out.push(r.texto); m.reloj = ahora; }
+  const tok = o.tokens !== undefined ? o.tokens : (entrada.transcript_path ? tokensTranscripcion(entrada.transcript_path) : null);
+  const c = contexto(tok);
+  const marca = c.nivel === 2 ? CTX_CIERRE + Math.floor((tok - CTX_CIERRE) / CTX_PASO) * CTX_PASO : c.nivel === 1 ? CTX_AVISO : 0;
+  if (marca && marca > (m.ctx || 0)) { out.push(c.texto); m.ctx = marca; }
+  if (out.length) grabarJ(f, m);
+  return out;
+}
+module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo };
 if (require.main === module) {
   let raw = '';
   process.stdin.on('data', (d) => { raw += d; });
@@ -47,7 +118,9 @@ if (require.main === module) {
     let j = {}; try { j = JSON.parse(raw || '{}'); } catch (e) { /* */ }
     if (j.stop_hook_active) process.exit(0);
     let p = []; try { p = problemas(ROOT); } catch (e) { p = []; }
-    if (p.length) { process.stderr.write('✗ No se cierra el turno todavía (B4, docs/REVISION.md):\n- ' + p.join('\n- ') + '\n'); process.exit(2); }
+    let a = []; try { a = avisosH3(ROOT, j); } catch (e) { a = []; }
+    if (p.length) { process.stderr.write('✗ No se cierra el turno todavía (B4, docs/REVISION.md):\n- ' + p.concat(a).join('\n- ') + '\n'); process.exit(2); }
+    if (a.length) { process.stderr.write('⏱ Antes de cerrar (B9/B10, docs/REVISION.md):\n- ' + a.join('\n- ') + '\n'); process.exit(2); }
     process.exit(0);
   });
 }
