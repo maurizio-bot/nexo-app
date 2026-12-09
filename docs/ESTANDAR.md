@@ -93,6 +93,9 @@
    aquí) sin que lo pida ni anunciarlo largo (04-12). PORQUÉ: que la sesión siguiente no lo vuelva a discutir y trabaje con criterio propio.
 6. **Mientras corre una revisión o un CI se avanza la «teoría»** (diseño en `docs/CALIDAD_CAMINOS.md`, `docs/COORDINACION_CAMINOS.md`…);
    al quedar libre la máquina se implementa un escalón. No se empieza código de un escalón nuevo con la revisión corriendo (02-12).
+   ⚖ Con la v2 de `docs/REVISION.md` (09-12) la revisión corre en el CI sobre `rev/<n>`, que no se mueve: el paquete siguiente SÍ
+   se trabaja mientras tanto («tren»). Hasta H1 (revisión local) sigue valiendo lo de arriba para la carpeta que se revisa.
+   **Sesiones (09-12, v2):** sin coordinadoras ni sesiones de «revisión de sesiones»; una sesión de trabajo por vez; reglas en `docs/REVISION.md`.
    PORQUÉ: que la espera no se pierda sin mezclar versiones.
 7. **Sin reloj de ausencia ni avisos programados**, salvo uno para revisar un CI (a la hora en que debe terminar) (23-11). ⚖ Reemplaza el
    «reloj de ausencia» de COMO_TRABAJAMOS §8 (10-11). PORQUÉ: cada aviso que despierta la sesión gasta tokens aunque no haga nada.
@@ -219,7 +222,7 @@
    - **CI en curso:** si arrancó hace ~2 min, cancelarlo para meter algo más cuesta poco; si le faltan ~5 min, no se interrumpe.
    - **Largo de la sesión:** sesión corta: se sube y se espera aquí. Cerca del cierre (20 %): subir con el TRASPASO escrito y que una
      sesión nueva revise el CI.
-   - **Cadencia (09-12, manda sobre lo demás de este punto): una APK verde cada 2–3 h, nunca más de 3 h** con código listo; un paquete
+   - **Cadencia (09-12, v2; manda sobre lo demás de este punto): una APK verde cada 1–2 h, tope 3 h** con código listo; un paquete
      = una zona y ≤ ~1 h de trabajo; CI rojo sin arreglo en ~30 min → se revierte y sale sin él. Reglas completas: `docs/REVISION.md`
      («Cadencia»). PORQUÉ: desde el 06-12 pasaban 8–22 h entre APK verdes (antes 1–5 h).
    - **Momento (27-11):** aprovechar cuando el dueño duerme o lleva > 5–10 min sin escribir. Si él dijo «no subas hasta que te diga»,

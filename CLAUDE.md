@@ -26,24 +26,29 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 - Antes de proponer algo, grep en `docs/` por si ya está planeado.
 
 ## Sesión
-- **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y pedir sesión nueva (`/clear`).
-- **Cierre al 20 %:** al llegar a ~20 % de la ventana (~200 000 de 1 000 000), al terminar el tema en curso, escribir el TRASPASO de
-  `ESTADO.md`, avisar al dueño en una línea y pedirle sesión nueva. Medirlo exacto: `get_session` (sin session_id) →
-  `context_usage.used_tokens / max_tokens`.
+- **Estándar v2 (dueño 09-12): `docs/REVISION.md`.** Una sola sesión de trabajo (la del candado) lleva cada paquete hasta la APK verde y
+  el dueño habla directo con ella. **Sin sesiones coordinadoras ni de «revisión de sesiones/estatus»:** el estatus sale de GitHub
+  (`git ls-remote`, lista de CI, TRASPASO), nunca de transcripciones de otras sesiones. Diagnóstico y plática pueden ir en paralelo
+  sin tocar código.
+- **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y pedir sesión nueva (`/clear`). Traspaso único: el de `ESTADO.md` en
+  NEXOCHAT, con la cola de paquetes en orden (la memoria guarda reglas, no el estado del trabajo).
+- **Cierre a ~200 000 tokens:** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
+  curso: TRASPASO, todo subido, candado soltado, avisar al dueño en una línea y pedirle sesión nueva.
 - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
 
 ## Probar y subir
-- **REVISIÓN ESTÁNDAR OBLIGATORIA: `docs/REVISION.md`** (dueño 08-12: «reglas inquebrantables»). Pasos y bloqueos que los hacen
-  cumplir (ganchos en `.claude/settings.json`; no se saltan ni se aflojan sin el dueño): preflight → **tras cada cambio `node tests/sim/zona.js`
-  en verde ANTES del commit** (si no, el commit se niega) → commit + push a la rama al momento → antes de APK: NOVEDADES y
-  `node tests/sim/prepush.js` completo en verde → subir SOLO con `node tests/sim/subir.js` → `send_later` ~35 min +
-  `node tests/sim/ci_aviso.js <trigger_id>`; rojo = arreglar ya. El turno no se cierra con código sin subir ni CI sin vigilar.
-  Una sola sesión toca código. Método: «roja antes», corregir, confirmar; paquetes chicos por zona. No afirmar nada no comprobado.
-- **Una sola sesión toca código (B7):** `node tests/sim/candado.js tomar <tema>` antes de tocarlo y `soltar` al cerrar; el CI comprueba
-  el sello de la revisión al empezar (B8). Pasos y bloqueos: `docs/REVISION.md`.
+- **REVISIÓN OBLIGATORIA: `docs/REVISION.md` v2** (ganchos en `.claude/settings.json`; no se saltan ni se aflojan sin el dueño).
+  Reglas de oro: (1) a NEXOCHAT solo llega un commit que ya salió verde en el CI; (2) paquete = una zona, una idea, ≤ ~1 h; (3) una
+  sesión de trabajo sin coordinadora; (4) esperar hechos, no segundos, también en las pruebas (la que pasa aquí y falla en el CI se
+  arregla en el mismo paquete); (5) sesión corta, lectura con grep.
+- **Ciclo:** `candado.js tomar <tema>` + preflight → «roja antes» → **tras cada cambio `node tests/sim/zona.js` en verde ANTES del
+  commit** (si no, se niega) → commit + push a la rama al momento → NOVEDADES → revisión completa → subir SOLO con
+  `node tests/sim/subir.js` → `send_later` ~35 min + `node tests/sim/ci_aviso.js <trigger_id>`; rojo = arreglo de raíz en ≤ 30 min o
+  revertir. **Hasta que H1 esté en NEXOCHAT** la revisión completa es `node tests/sim/prepush.js` local; después, `subir.js revisar`
+  (CI en `rev/*`) y `subir.js publicar`. El turno no se cierra con código sin subir ni CI sin vigilar; `candado.js soltar` al cerrar.
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
-- **Cadencia (dueño 09-12): una APK verde cada 2–3 h, nunca más de 3 h** con código listo: paquetes de una zona y ≤ ~1 h; CI rojo sin
-  arreglo en ~30 min → revertir y sacar la APK sin eso; lo listo sale antes que organizar o juntar ramas (`docs/REVISION.md`, «Cadencia»).
+- **Cadencia (dueño 09-12, v2): APK verde cada 1–2 h con código listo, tope 3 h**; a las 2 h se cierra el paquete con lo verde. Tren:
+  el paquete siguiente se trabaja mientras el CI revisa el anterior. Lo listo sale antes que organizar o juntar ramas.
 - **Rama principal `NEXOCHAT`; cada push genera una APK** (`.github/workflows/build-apk.yml`). **El dueño autorizó subir directo a
   `NEXOCHAT`.** Cuándo subir: sentido común (ESTANDAR §6). Solo docs: `[skip ci]` en el commit. Antes de una APK, `NOVEDADES.md`
   (bloque `<!-- APK -->`, solo español, ≤ 500 caracteres).
