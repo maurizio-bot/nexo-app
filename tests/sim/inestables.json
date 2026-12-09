@@ -1,0 +1,183 @@
+{
+  "generado": "2026-12-09T11:13:05.165Z",
+  "dias": 7,
+  "ejecuciones": 26,
+  "trabajos_con_pruebas": 72,
+  "inestables": {
+    "MEDICIÓN de caminos (dueño 13-11: «pruebas de robustez, velocidad, reactividad y cambio de conexión de internet, Wi-Fi, Wi-Fi Direct, Jump, Bluetooth y los puentes Bluetooth/internet y Wi-Fi Direct/internet»): un texto y un archivo por cada camino, cuánto tarda en subir cada uno y un texto mandado justo al caerse el que se usaba; nada se pierde ni se duplica (contraprueba 3050: salir del Wi-Fi 20 s, armar el puente ~113 s, volver a usar el internet propio ~74 s y 2 MB por el puente con Wi-Fi Direct no llegaba)": {
+      "veces": 4,
+      "ultimas": [
+        {
+          "run": 3251,
+          "at": "2026-12-09T09:39:26Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        },
+        {
+          "run": 3247,
+          "at": "2026-12-08T02:51:06Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        },
+        {
+          "run": 3245,
+          "at": "2026-12-07T22:30:00Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        },
+        {
+          "run": 3240,
+          "at": "2026-12-07T13:55:16Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "todo NEXO cercano sale AL INSTANTE en «Agregar» (3012, regla del dueño 11-11: «cualquiera que tiene NEXO debe aparecer al instante en un escaneo»; registro del teléfono de Marcos 13:45: Austin tardó ~75 s): con la app recién abierta y NUEVE NEXO desconocidos cerca (más de los que caben conectados a la vez), en ≤ 1,5 s hay una fila por cada uno («identificando…» o su nombre) y los 8 que pueden contestar salen con su nombre en ≤ 6 s (el que ya dijo quién es suelta su conexión para el siguiente); se le pregunta quién es EN CUANTO se conecta (antes ≥ 10 s después) con un kx ligero, hasta 6 conexiones de paso (antes 3); el de la app DORMIDA contesta por su nativo (tarjeta kx); el de versión anterior dormido queda «no responde todavía» y, si se toca «+», se agrega solo al despertar; lo ya identificado se reconoce por su código sin conectar (reabrir = al instante); la copia de largo alcance vista antes que la normal no se usa": {
+      "veces": 2,
+      "ultimas": [
+        {
+          "run": 3243,
+          "at": "2026-12-07T18:19:34Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        },
+        {
+          "run": 3242,
+          "at": "2026-12-07T17:08:36Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "S1 sincronía con la radio LENTA y las dos apps pidiendo a la vez (02-12, diag. S23↔S24 3204: la sincronía corría 3 veces en 3 s y reenviaba lo mismo cada vez; el cuadre contaba la pérdida triple): lo reenviado no se repite en 2 min y la pérdida y lo que faltaba cuentan una vez —  de chats por tramos (plan §0, dueño 01-12): B perdió un texto de A ya entregado y A uno de B; tras una sincronía vuelven los dos, una vez, en su lugar (hora del autor); lo borrado «para mí» no vuelve; con todo igual ni un «sd» (contraprueba 851d9a0: no vuelven)": {
+      "veces": 2,
+      "ultimas": [
+        {
+          "run": 3242,
+          "at": "2026-12-07T17:08:36Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        },
+        {
+          "run": 3240,
+          "at": "2026-12-07T13:55:16Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "LOS ESTADOS COMO TIKTOK (3230, dueño 17-11 23:40): arriba los círculos DE LADO (el mío primero con «Mi estado» debajo); cada estado a TODA la pantalla y se reproduce SOLO al entrar (los míos o, si no tengo, el más viejo); de abajo hacia arriba = el siguiente contacto, de lado = otro del mismo; el aro pasa de azul a blanco al verlos; dos toques = me gusta; un toque = pausa; sin botones ni el cuadro gris del video (Chromium, A, B y C)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3251,
+          "at": "2026-12-09T09:39:26Z",
+          "antes": "pantalla tapada: #nexo-est-hint (z 2400) debajo de #ble-panel (z 2147483645)"
+        }
+      ]
+    },
+    "avisos por Wi-Fi: segundo plano, app congelada, pantalla apagada (informe del dueño) y cerrada": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3250,
+          "at": "2026-12-08T19:49:05Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "Internet prestado: sin red se busca puente ya y si su relé no abre se prueba otro por el mismo puente (≤ 15 s; 3342)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3250,
+          "at": "2026-12-08T19:49:05Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "Fase 2 Bluetooth, paso 3 — S6 (reconecta.js): caída real y vuelta: el otro se aleja 70 s: pocos intentos (solo mientras «cerca», con espera creciente; ≤ 5) y ninguno después; al volver a verlo reconecta en < 4 s sin esperar lo sorteado (lo que fallaba era la distancia) y el texto pendiente llega": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3248,
+          "at": "2026-12-08T12:43:23Z",
+          "antes": "resultado = \"FALLO\""
+        }
+      ]
+    },
+    "RELÉS DE RESERVA (3114, dueño 15-11: «si un servidor no funciona se ocupa otro y eso debe ser algo rápido, no debe detectarse en el uso diario»; S24 y S23: relay.damus.io rechazó la conexión toda la noche): cae uno de los de siempre y en ≤ 12 s los dos teléfonos usan el mismo de reserva y siguen hablando; caen todos los de siempre y los mensajes llegan igual; vuelven y se sueltan los de reserva": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3248,
+          "at": "2026-12-08T12:43:23Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "Fase 2 Bluetooth, paso 2 — S8V (lpvida.js, A = NEXO ID menor): enlace a medias (el servidor del otro se rehízo con el enlace abierto): callado, lo encuentra la prueba de vida en ≤ 30 s, se corta, se reconecta y se verifica en ≤ 10 s; escribiendo, el otro lo corta a los 6 s (HalfOpenPolicy) y el texto llega tras reconectar (nada se pierde). Contraprueba con la build y el nativo anteriores: FALLO": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3247,
+          "at": "2026-12-08T02:51:06Z",
+          "antes": "resultado = \"FALLO\""
+        }
+      ]
+    },
+    "menú de la burbuja (28-11: mantener presionado = seleccionado con la barra abajo): responder (deslizar a la derecha; a la izquierda reenvía), REACCIONAR (doble toque ❤️ y menú), copiar, reenviar, EDITAR, eliminar para mí/para todos (3 teléfonos)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3246,
+          "at": "2026-12-07T23:10:48Z",
+          "antes": "menu_con_responder = false; menu_con_copiar = false"
+        }
+      ]
+    },
+    "SEGURIDAD 07-12 (rastreo pasivo): el código rotativo v2 sale de un secreto de los contactos — quien solo tiene la clave pública no sigue a A, B lo reconoce y el mensaje llega igual de rápido, y al borrar a D su llave deja de valer": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3245,
+          "at": "2026-12-07T22:30:00Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "3200 (dueño 17-11: Roberto no puede subir un video como estado; el dueño lo repitió en su S24 con un MP4 de 5,2 MB): la CSP de la app (media-src 'self' blob:, sin tocarla) no deja cargar media desde «data:» y los estados ponían así su video y su audio: la vista previa al elegirlo, el visor de los contactos y «Mis estados» salían con el reproductor roto (error 4). Ahora desde blob: — Chromium con la CSP real, Roberto publica y Ana ve: video normal (≤ 5 MB, tal cual), diminuto (en línea), recodificado (> 5 MB; Publicar espera mientras se prepara), audio grabado (antes nunca se aceptaba: «;codecs=opus» en el tipo), uno que el teléfono no abre (portada en vez del reproductor roto, se publica tal cual, al registro con tipo/tamaño/código; el contacto ve «no se puede reproducir»), uno de > 5 MB que no se abre (aviso claro, máx. 5 MB), uno que ya no se deja leer (aviso), «Mis estados» → ▶ Ver; con ffmpeg también un H.264 1080×1920 de ~5 MB y un HEVC; 0 rechazos de la CSP (contraprueba b3199: vista previa, visor y audio rotos, sin avisos)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3244,
+          "at": "2026-12-07T21:25:38Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "radio de la LLAMADA y contacto DORMIDO (3058, diagnóstico del dueño 13-11 07:28: al apagar el Wi-Fi en una videollamada la voz siguió por Bluetooth, pero al volver a llamar la oferta no llegó; a la vez los teléfonos le mandaban una y otra vez lo pendiente a la tablet dormida y lejos): Z con C dormida A le manda una prueba por vuelta (< 60 KB en 150 s; la 3057 ~126 KB, vueltas enteras), U al despertar le llegan los 5, L en llamada por Bluetooth lo pendiente para otro espera a colgar y llega al colgar (contraprueba 3057: sale en plena llamada)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3243,
+          "at": "2026-12-07T18:19:34Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    },
+    "EDC cambio 9 trabajo por aviso y tope de desconocidos (07-12, EDC_LIMITES): entre 300 Nexbeat desconocidos que van y vienen (miles de direcciones) y con 600 contactos, cada aviso de un desconocido armaba la firma de TODA la libreta (600 claves unidas por aviso) y recorría todos los anónimos, que crecían sin tope (1430); ahora casi nada por aviso, se siguen ~100 desconocidos (los de mejor señal) y un contacto entre la gente se reconoce igual": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3241,
+          "at": "2026-12-07T14:44:41Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; U3_contacto_reconocido = false"
+        }
+      ]
+    },
+    "ENVIO EN VEZ DE «REINTENTAR» (dueño 07-12, Chromium): un mensaje propio que no sale lleva un envio girando del alto de las palomitas ✓✓ (±25 %) en su sitio, quieto con «reducir movimiento»; la app reintenta sola con esperas crecientes (sin quitar el freno 3004); tocarlo explica e «Intentar ya» manda; en un bloque, uno solo al final; al volver el contacto, ✓✓; si no se pudo (24 h), el mismo envio quieto con ojos ✕ blancos y al tocarlo «No se pudo…» + «Intentar ya». Contraprueba: la build anterior (botón «Reintentar») falla": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3237,
+          "at": "2026-12-07T09:16:30Z",
+          "antes": "salió con código 1; resultado = \"FALLO\""
+        }
+      ]
+    }
+  }
+}
