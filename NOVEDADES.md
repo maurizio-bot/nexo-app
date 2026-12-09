@@ -27,6 +27,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3253 (09-12-2026)
+- Sin cambios en la app: mejora interna en cómo se prueba cada versión antes de publicarla.
+
 ### APK 3251 (09-12-2026)
 - El enlace de invitación ahora manda una solicitud: tú decides si la aceptas.
 - Fondo compartido: te avisa cuando el otro ya lo tiene puesto.
