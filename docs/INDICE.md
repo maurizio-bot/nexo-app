@@ -83,6 +83,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/ROBUSTEZ.md` | registro | ✅ | — | — | Revisiones y medición de robustez (se busca con grep; lo nombran `tests/sim/robustez.js` y `tools/diag_analyze.cjs`). Rutina: ESTANDAR §5–§7. |
+| `docs/ESPERAS_CAMINOS.md` | propuesta | 🟡 | — | — | Esperas de los caminos: primero los hechos, el tiempo solo como red (dueño 09-12). 13 hechos ignorados + latido a demanda. Sin código aún. |
 | `tests/sim/README.md` | referencia | ✅ | — | — | Cómo funciona el simulador y sus pruebas. |
 | `docs/ESTRUCTURA.md` | referencia | ✅ | — | — | Qué módulo hace qué en el código. |
 | `NOVEDADES.md` | registro | ✅ | — | — | Lo nuevo de cada APK (bloque `<!-- APK -->` = la siguiente; lo leen pruebas). |
