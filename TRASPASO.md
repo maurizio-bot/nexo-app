@@ -10,9 +10,12 @@
 - **En revisión, sin publicar:** `rev/88e7129` (CI #3258, rama `rel-b7-nollego`): la sesión siguiente lo vigila (`ci_aviso.js`) y en verde
   `subir.js publicar`. Trae (b)7 «a tu relé X no llego» (`nollego.js`: nl en el aviso de presencia → el otro escucha en todos y contesta te;
   nativo por rep/rf, sin Kotlin) + Jump: fallos simultáneos ya no escalan la espera (raíz de `concierto.js` inestable, también en la base).
-- NOVEDADES 3255/3257 ya pasaron al historial (parche del privado aplicado; se puede borrar `parches/novedades_3255_3257.patch`).
 
 ## Cola (en orden de urgencia del dueño 09-12; una sesión de trabajo los lleva uno por uno)
+0. **E1 estándar v2.1 (dueño 09-12 14:15 «Ok»; B5 → «Default»), tras publicar (b)7:** (1) CI en 8 máquinas (3256/3258: +50 min c/u
+   por repetir una máquina); (2) lo verde se publica ANTES de juntarle nada (REVISION paso 4); (3) `zona.js` local tope ~10 min, batería
+   completa solo en `rev/*`; (4) PushNotification al dueño en cada hecho (revisión, verde/roja, APK, decisión) y «Sigue» con candado ajeno
+   se cierra sola; (5) REVISION única fuente, corregir notas de memoria que la contradicen. Luego inestables (4) antes que lo nuevo.
 1. **Relés:** (b)8 ráfaga al abrir (damus «noting too much»: presencia + saludos + sincronía juntos; lo de baja prioridad tras lo urgente)
    — detalle en `docs/AREAS.md` «Orden de trabajo». **Justo después, (b)9 relé «mudo para escribir»** (dueño 09-12: «Conectando…» y
    mensajes lentos). Al cerrarlo, borrar (a)0 y (b)7 de AREAS (ya hechos) y moverlos a «En prueba».
