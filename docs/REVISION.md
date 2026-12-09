@@ -109,6 +109,11 @@ Commit con `[skip ci]`; push directo a NEXOCHAT permitido solo así (B2). No nec
    candado soltado, y **ella misma crea la sesión siguiente** (`create_session`, mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
    «Nueva sesión. Sigue»); luego avisa al dueño en una línea. No espera a que el dueño abra otra.
 4. **Tope de seguridad:** dos CI rojos seguidos por la misma causa, o algo que pide B5 → se para, se anota y se avisa; no se insiste.
+5. **Cerrar la sesión anterior (dueño 09-12: «que la que sigue cierre la que ya no se ocupa»):** la sesión nueva, al ponerse al día,
+   toma el id de la línea «Escrito: … por `session_…`» del TRASPASO (por eso esa línea lleva siempre el id) y con `get_session` comprueba:
+   `unpushed_work` false, estado `idle` (no `running`) y que `candado.js` no la muestre con candado vivo. Si se cumple → `archive_session`
+   sin preguntar y una línea al dueño; si no, se deja abierta y se dice por qué. Solo esa sesión: las demás no se tocan sin el dueño.
+   PORQUÉ: el dueño abría «sigue» y la anterior quedaba abierta; cerrarla a mano cada vez era trabajo suyo.
 
 ## Tokens: cómo trabajar barato
 
