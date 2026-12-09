@@ -4,37 +4,34 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 09-12-2026 01:45 México · por `session_011rdCWW9KfjpmzE7qAQUi1n` (documentos; sin candado; cerrada por tokens).
+**Escrito:** 09-12-2026 04:30 México · por `session_011rdCWUhHUqd3iPLihFUVgD` («Sigue»; **con el candado**).
 
 ## Ahora
-- Última APK verde: **3248** (08-12 07:26). 3249 y 3250 rojas. Sesiones abiertas: solo «APK única» (las demás archivadas 09-12).
-- **APK única LISTA PARA REVISIÓN** (09-12 ~02:15 México, `session_011rdCWUyMcuy52JZSiRAhFU`, candado SUELTO): rama `apk-unica-0912` en
-  `32027f3` (= `93bb713`, zona verde 365, + fusión de NEXOCHAT solo docs). Lleva: puente CI 3250 + juegos, seguridad 3248 + paquete 4,
-  puntajes, C2, diag. nx1e50c95d y nx126df3f4 (Kotlin), puerta de llegadas, fondo confirmado, B1 fuera del privado, NOVEDADES (495 car.).
-  Falta: `prepush.js` completo → `subir.js` → CI vigilado. Detalle y rojas: TRASPASO de ESTADO.md de esa rama. Parches: «calma» de
-  `llegadas.js` (de raíz: la cola espera el guardado) y `btcopias` C4 a 12 s (protocolo 2 por MTU 23; de raíz: acuses compactos).
-- Documentos HECHOS (b897154): «Orden de trabajo» en `docs/AREAS.md` con [sin dueño]/[dueño]; traspaso único en ESTANDAR e INDICE.
+- Última APK verde: **3251** (09-12 04:26) = la APK única (puente, juegos, seguridad, diagnósticos, fondo). ESTADO.md ya solo enlaza aquí.
+- **H0 + H1 hechos** (permiso explícito del dueño 09-12), rama `ccr-f41ec63f-isp52m` en `4cdf6bf`, **en revisión** en `rev/4cdf6bf`
+  (CI #3252, primera revisión del camino v2). En verde → `node tests/sim/subir.js publicar`: el CI de NEXOCHAT debe decir «SELLO v2»
+  y saltarse las pruebas (primera prueba real de la consulta por la API; si falla en «sello», publicar con el respaldo v1:
+  `prepush.js` + `subir.js` sin argumento, y arreglar `sello_ci.js`).
+- H0: en modo automático tocar los bloqueos (B5) se NIEGA; para cambiarlos, el dueño pasa la sesión a «Default».
 
 ## Cola (en orden; una sesión de trabajo los lleva uno por uno)
-1. **Publicar la APK única** (si su sesión no lo hace): sesión nueva sobre `apk-unica-0912` → `candado.js tomar` → NOVEDADES →
-   `prepush.js` completo → `subir.js` → CI vigilado. Al juntar: pasar su TRASPASO de ESTADO.md a este archivo, ESTADO.md queda solo con
-   un enlace aquí y su bloque viejo a `docs/historial/ESTADO_traspaso_hasta_2026-12-09.md` (no se hizo antes para no chocar con esa rama).
-2. **H0 (~20 min):** B5 no funciona en modo automático (el «ask» se aprueba solo). `gancho_edit.js`/`gancho_bash.js`: en modo auto →
-   **negar** archivos guardados; el dueño cambia la sesión al modo que pregunta para aprobar. Pedirle ese cambio de modo para aplicarlo.
-   Con H0: `git apply docs/parches/gancho_b1_privado.patch` (B1 fuera del privado; **autorizado 09-12**, 38/38) y borrar el parche.
-   **Tras H0:** guardar en el privado el diagnóstico S24 c283 (3248, 08-12 20:48, lan→ble correcto) y el resumen_diario nx0g6ef54e
-   (B1 los bloqueaba; los datos vienen por el canal de `docs/DIAGNOSTICO.md`).
-3. **H1** CI de revisión en `rev/*` · **H2** pruebas que esperan segundos (S1 radio LENTA, internet prestado ≤ 15 s, 3193…) ·
-   **H3** B9 reloj + B10 contexto. Detalle: `docs/REVISION.md` «Implementación».
+1. **Publicar H0/H1** (arriba) y vigilar ese CI.
+2. **Tras H0:** guardar en el privado el diagnóstico S24 c283 (3248, 08-12 20:48, lan→ble correcto) y el resumen_diario nx0g6ef54e
+   (los datos vienen por el canal de `docs/DIAGNOSTICO.md`). El parche B1 del privado ya entró con la 3251.
+3. **H2** pruebas que esperan segundos (S1 radio LENTA, internet prestado ≤ 15 s, 3193 datos móviles, MODO CONCIERTO: falló 1 vez con
+   carga en el prepush del 09-12 y no se reprodujo con 4 a la vez) · **H3** B9 reloj + B10 contexto (tocan bloqueos: modo «Default»).
+   Detalle: `docs/REVISION.md` «Implementación».
 4. **Orden de trabajo de `docs/AREAS.md`:** (a) botón ↓ del chat, círculo en vez de «Conectando…», quitar la «espera de calma» de
-   `llegadas.js` de raíz, 1.ª llamada BT que no conecta en 12 s; luego (b): esperas por hechos, gemelo Kotlin, huecos del estándar
-   (a, c, e, f de la lista del 09-12: una fuente de reglas, marcar estables + revertir, H4 `traspaso.js`, candado a 30 min), F1.
+   `llegadas.js` de raíz (la cola espera el guardado), 1.ª llamada BT que no conecta en 12 s, `btcopias` C4 de raíz (acuses compactos);
+   luego (b): esperas por hechos, gemelo Kotlin, huecos del estándar (a, c, e, f del 09-12), F1.
+- Queda de la APK única: revisar en DOC2 #3 (privado) que el enlace ahora es solicitud.
 
 ## Esperando al dueño
-- Para H0: cambiar la sesión al modo que pregunta cuando se le pida.
+- Grupos: al aceptar un grupo se agregan las tarjetas de los miembros sin que ellos acepten (existente): ¿se cambia?
 - Huecos del estándar: (b) autorizar la lista de memoria vieja a limpiar; (d) emulador en el CI o 3 pruebas fijas sí/no por APK.
 - Plan de la semana (AREAS «Orden de trabajo» b) propuesto, no aprobado; los demás [dueño: …] están en AREAS.
 
 ## Cuidado
 - El gancho niega todo comando cuyo texto diga `build:web` (usar Edit/Write). Commit y push a NEXOCHAT en comandos separados (B2).
 - Mientras otra sesión tenga el candado, esta no toca código: solo docs `[skip ci]`, diagnóstico o plática.
+- Sesión «Encriptación de aplicación» sigue abierta a propósito: su hija «iPhone — Etapa 1» trabaja y le avisa al terminar.
