@@ -24,6 +24,14 @@ No preguntar «¿qué priorizo?» cuando hay un error o algo roto: se corrige. (
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_hasta_2026-12-06.md` y `…_hasta_2026-12-04.md` (grep, no leer entero).
+- **09-12 ~18:30 México — «Diagnóstico nx126df3f4» (diag. Honor 3248 18:12, perdido_recuperado): CAUSA RAÍZ hallada; METER EN LA
+  SIGUIENTE APK (encargado por send_message a «Revisión salida APK»).** Al abrir la app, `atRest().migrateAll()` (hilo de load(),
+  `migrateOnly` = todo «nexo_», `skip` = solo el registro) CIFRA `nexo_netbg_forapp.jsonl`; `NetForApp.drain()` lo lee como texto, no
+  halla líneas «{» y BORRA el archivo: el mensaje recibido por internet con la app cerrada (✓✓ ya dada) se pierde; solo lo rescata la
+  sincronía (Honor: «me faltaban 8»). Hermanos: `nexo_bg_inbox.jsonl` (BgInbox) y `nexo_last_crash.txt` (ExitReasons). Arreglo: excluir
+  esos archivos de la migración (constante compartida), descifrar los que ya estén cifrados («NXE1») en vez de borrarlos, prueba Kotlin
+  roja antes (add → migrateAll → drain devuelve el evento) + contraprueba. NOVEDADES: los mensajes que llegaban por internet con la app
+  cerrada ya no se pierden al abrirla.
 - **08-12 ~18:00 México — «Seguridad paquete 4 y CI» (session_011rdCWTnXUTzNqQxCEE6XVt, cerrada sin candado). EMPEZAR AQUÍ en
   cuanto «Revisión salida APK» (arreglo puente CI 3250) suelte el candado.** Todo está en la rama **`ccr-a2878c90-9ogvrm`** (= rama
   `ccr-119e2f4c-yactwx` de «NEXO nightly 3248 security test», archivada): commits de seguridad 5c97162, 96e87c8, f1d82b3 + TRASPASO
