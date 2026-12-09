@@ -233,5 +233,6 @@ const cc = (p) => p.win.bleInterface.groups;
   r.resultado = ok ? 'OK' : 'FALLO';
   if (!ok) { r.fallan = bad; r.log = logs.filter((l) => /\[CC\]|FIND|error/.test(l)).slice(-25); }
   console.log('CONCIERTO ' + JSON.stringify(r));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_concierto.txt'), logs.join('\n'));
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('CONCIERTO ' + JSON.stringify({ prueba: 'concierto', resultado: 'FALLO', error: String(e && e.stack) })); process.exit(1); });

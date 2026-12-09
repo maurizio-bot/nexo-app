@@ -522,7 +522,7 @@ export class BleRelay {
     };
     self._touch(hop.deviceId);
     self._sending.add(sk);
-    item.tries++;
+    item.tries++; var t0 = Date.now(); // 09-12: cuándo salió (los que ya iban en vuelo cuando otro falló no suben la espera)
     var p;
     if (item.kind === 'pkt') {
       // 3354: por internet el relé ya guarda el paquete: UN envío y se espera la confirmación 8 s; por Bluetooth/Wi-Fi, 1 reintento a los
@@ -538,7 +538,7 @@ export class BleRelay {
     p.then(function() {
       release();
       self._sending.delete(sk);
-      if (self._hopFail) { var ok = self._hopFail.get(fk); if (ok) { clearTimeout(ok.timer); self._hopFail.delete(fk); } }
+      if (self._hopFail && self._hopFail.size) { var lib = 0; self._hopFail.forEach(function(w, k) { if (k === fk || k.slice(k.lastIndexOf('|') + 1) === bk) { clearTimeout(w.timer); self._hopFail.delete(k); if (k !== fk) lib++; } }); if (lib) setTimeout(function() { self._flushQueue(); }, 0); } // 09-12: entregar por este teléfono libera sus esperas (todo destino)
       if (!hop.direct && hop.via) self.routeOk(item.dst, hop.via); // seguridad 07-12
       console.log('[JUMP] Reenviado ' + item.kind + ' ' + item.id + ' hacia ' + item.dst + (hop.direct ? ' (directo)' : ' por ' + hop.via));
       self._remove(item);
@@ -550,8 +550,9 @@ export class BleRelay {
       var f = null;
       if (item.kind !== 'pkt' || item.reliable) {
         self._hopFail = self._hopFail || new Map();
-        f = self._hopFail.get(fk) || { n: 0, until: 0, timer: null };
-        f.n++; f.until = Date.now() + _hopFailWaitMs(f.n);
+        f = self._hopFail.get(fk) || { n: 0, until: 0, timer: null, at: 0 };
+        // 09-12: los que iban en vuelo y fallan juntos (radio saturada) son UN fallo; antes cada uno subía la espera (15 → 30 → 60 s)
+        if (!(f.at && t0 < f.at)) { f.n++; f.until = Date.now() + _hopFailWaitMs(f.n); } f.at = Date.now();
         self._hopFail.set(fk, f);
         if (self._hopFail.size > 200) self._hopFail.delete(self._hopFail.keys().next().value);
         if (!hop.direct && hop.via) self.routeFailed(item.dst, hop.via); // seguridad 07-12: ruta que no entrega → otra / difusión

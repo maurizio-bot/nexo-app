@@ -21,11 +21,18 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: mensajes por internet que se quedaban esperando cuando los servidores de tu contacto no abrían desde tu red; ahora salen por otro servidor donde él también lee.
+- Arreglado: si desde tu red no abren los servidores donde tu contacto recibe tus mensajes, ahora se lo avisa tu teléfono y él te escucha también en los demás: tus mensajes llegan.
+- Arreglado: mensajes que pasaban por el teléfono de un amigo (Jump) y tardaban hasta un minuto de más.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3257 (09-12-2026)
+- Arreglado: mensajes por internet que se quedaban esperando cuando los servidores de tu contacto no abrían desde tu red; ahora salen por otro servidor donde él también lee.
+
+### APK 3255 (09-12-2026)
+- Sin cambios en la app: mejora interna en cómo se prueba cada versión antes de publicarla.
 
 ### APK 3253 (09-12-2026)
 - Sin cambios en la app: mejora interna en cómo se prueba cada versión antes de publicarla.

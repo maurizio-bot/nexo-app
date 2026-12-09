@@ -1,5 +1,5 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
-import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME } from './net_link_shared.js';
+import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
 import { huellaUniverso, escuchaEn, destinosReparto, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
@@ -218,6 +218,52 @@ export const netPublish = {
     }
     if (ch) this._saveState();
   },
+  // (b)7 (09-12, diag. S24 c283 3251: nos.lol y nostr.mom no abrían desde el Wi-Fi del dueño y sí desde fuera): «a tu relé X no llego».
+  // Con el par de la etiqueta en relés que desde MI red no abren, lo mío no salía (pendiente sin ✓) aunque él leyera otros que sí me
+  // abren. Ahora: (1) digo qué relés no me abren (nl) en mi aviso de presencia (él lo escucha por autor, en todos sus relés: mi saludo a
+  // él iría justo al par que no me abre) y en mis saludos; (2) él, si alguno es de los que lee, escucha MIS etiquetas en TODOS los suyos
+  // (como sin reparto; su parte nativa igual: rf = 0) y me lo confirma en su saludo (te = 1); (3) con su te, le publico en toda su lista
+  // (rep = 0 para mi nativo). Sin su te, como antes: solo el par (un común fuera del par daría un ✓ falso).
+  // «No me abre»: un relé que intenté y no llegó a abrir ≥ RELAY_DEAD_FAILS veces seguidas, con otros abiertos (sin internet no es el relé).
+  // Se recuerda 30 min (o hasta cambiar de red): el que no abre sale de mi lista (entra uno de reserva) y sin memoria lo olvidaría.
+  _noAbren() {
+    var m = this._naMem || (this._naMem = new Map()), now = Date.now(), cambio = this._netChangeAt || 0;
+    if (!this._realOpenCount() || this.gwOnly()) return [];
+    this.relays.forEach(function(r, u) { if (r.gw || r.fetchOnly) return; if (r.open) m.delete(u); else if ((r.fails || 0) >= RELAY_DEAD_FAILS) m.set(u, now); });
+    m.forEach(function(t, u) { if (now - t > 1800000 || t < cambio) m.delete(u); });
+    return Array.from(m.keys()).sort().slice(0, 12);
+  },
+  // ¿Me dijo que no le abren relés de los que leo? (su aviso o saludo de las últimas 24 h)
+  _nlToca(nx) {
+    var a = this.state && this.state.peerNl && this.state.peerNl[nx];
+    if (!a || !(Date.now() - a.at < REPARTO_HIST_MS)) return false;
+    var leo = []; try { leo = this.myReads(); } catch (e) {}
+    return a.l.some(function(u) { return leo.indexOf(u) >= 0; });
+  },
+  // Receptor: lo suyo se escucha solo en el par (reparto) salvo que me haya dicho que alguno de los que leo no le abre
+  _repFromV(nx) { return this._repFrom(nx) && !this._nlToca(nx); },
+  // Emisor: le publico solo en el par salvo que me confirme que lo mío lo escucha en todos los suyos (te, 24 h)
+  _repToV(nx) { var e = this.state && this.state.peerTe && this.state.peerTe[nx]; return this._repTo(nx) && !(e && Date.now() - e < REPARTO_HIST_MS); },
+  // Lo que llega de su APP (aviso de presencia o saludo; no el de su parte nativa): nl siempre; te solo en el saludo a mí
+  _nlRx(nx, o) {
+    if (!o.h || o.r) return;
+    var st = this.state, self = this, ch = false, antes = this._nlToca(nx);
+    var l = Array.isArray(o.nl) ? o.nl.filter(function(u) { return typeof u === 'string' && u.length < 200; }).slice(0, 12) : [];
+    var nl = st.peerNl || (st.peerNl = {}), prev = nl[nx];
+    if (l.length) { if (!prev || prev.l.join() !== l.join()) ch = true; nl[nx] = { l: l, at: Date.now() }; } else if (prev) { delete nl[nx]; ch = true; }
+    if (!o.ps) {
+      var te = st.peerTe || (st.peerTe = {}), v = o.te === 1;
+      if (v !== !!te[nx]) { console.log('[RUTA] ' + nx + (v ? ' escucha lo mío en todos sus relés (a alguno no llego): le publico en todos los suyos' : ' vuelve a escuchar lo mío solo en el par de cada etiqueta')); ch = true; } // i18n-ok: registro
+      if (v) te[nx] = Date.now(); else delete te[nx];
+    }
+    if (!ch) return;
+    this._saveState();
+    var ahora = this._nlToca(nx);
+    if (ahora === antes) return;
+    var leo = []; try { leo = this.myReads(); } catch (e) {}
+    console.log('[RUTA] ' + nx + (ahora ? ' no llega a ' + l.filter(function(u) { return leo.indexOf(u) >= 0; }).map(_relayHost).join(', ') + ': escucho lo suyo en todos mis relés y se lo digo' : ' ya llega a mis relés: lo suyo, otra vez solo en su par')); // i18n-ok: registro
+    setTimeout(function() { Promise.resolve(self.tick()).catch(function() {}).then(function() { self._hello(nx); }); }, 0); // primero escuchar en todos, luego decírselo
+  },
   // Receptor: las etiquetas (#p) y claves NIP-42 que van en el relé r. Las de quien publica repartido, solo en su par; el resto, en todos
   // 07-12 (CI datosmoviles F6): para repartir cuenta dónde leo DE VERDAD (abiertos). Antes, la lista que anuncio: con los dos relés del
   // par de una etiqueta caídos (o soltados) esa etiqueta no se escuchaba en ningún lado hasta que volvieran; ahora va a los abiertos.
@@ -225,7 +271,7 @@ export const netPublish = {
   _tagsOn(r) {
     var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
-    (this.inTags || new Map()).forEach(function(nx, tag) { add(tag, self._repFrom(nx)); });
+    (this.inTags || new Map()).forEach(function(nx, tag) { add(tag, self._repFromV(nx)); }); // (b)7: salvo que me diga que no llega
     (this.reqTags || new Map()).forEach(function(k0, tag) { add(tag, false); }); // solicitudes: quien manda no sabe dónde leo
     var gf = this.grpTagFrom || new Map();
     (this.grpTags || new Map()).forEach(function(gid, tag) { add(tag, self._repFrom(_nidLc(gf.get(tag)))); });
@@ -605,7 +651,7 @@ export const netPublish = {
       var open = [], cooling = [], reserva = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev);
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
       var lee0 = lee;
-      if (lee && self._repTo(nx) && !(self._sinRep && self._sinRep.has(ev))) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); } // SEG-3: el par de relés de la etiqueta (el último recurso, net_cal.calReparto: todos los suyos)
+      if (lee && self._repToV(nx) && !(self._sinRep && self._sinRep.has(ev))) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); } // SEG-3: el par de relés de la etiqueta (el último recurso, net_cal.calReparto: todos los suyos)
       if (lee0 && ev.id) { var re = self._repEvs || (self._repEvs = new Set()); re.delete(ev.id); if (lee && lee.length < lee0.length) { re.add(ev.id); if (re.size > 500) re.delete(re.values().next().value); } } // ¿quedó solo en el par? (net_cal.calGuardado)
       if (lee) {
         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una

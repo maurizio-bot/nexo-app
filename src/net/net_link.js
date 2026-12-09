@@ -213,7 +213,7 @@ export class NetLink {
     Array.from(gt.map.keys()).forEach(function(pb, i) { if (gt.keys[i]) tagSk.set(pb, gt.keys[i]); });
     this.tagSk = tagSk;
     // SEG-3: el reparto depende de dónde leo, de lo que anuncié y de quién publica repartido: si cambia, se vuelve a suscribir
-    var rsig = ''; try { var self1 = this; rsig = this._leoAbiertos().join(',') + '|' + this._repHist().map(function(l) { return l.join(','); }).join(';') + '|' + cs.map(function(c) { var n = _nid(c.nexoId || c.deviceUUID); return self1._repFrom(n) ? n : ''; }).join(','); } catch (eR) {}
+    var rsig = ''; try { var self1 = this; rsig = this._leoAbiertos().join(',') + '|' + this._repHist().map(function(l) { return l.join(','); }).join(';') + '|' + cs.map(function(c) { var n = _nid(c.nexoId || c.deviceUUID); return self1._repFromV(n) ? n : ''; }).join(','); } catch (eR) {}
     var sig = rsig + '#' + Array.from(inTags.keys()).concat(Array.from(reqTags.keys())).concat(Array.from(pa.keys())).concat(Array.from(gt.map.keys())).sort().join(',');
     var changed = sig !== this._tagSig;
     this._tagSig = sig;
@@ -499,6 +499,7 @@ export class NetLink {
     if (typeof o.ccl === 'string' && o.ccl.length < 400 && typeof window !== 'undefined' && typeof window.__nexoCCLoc === 'function') { try { window.__nexoCCLoc(nx, o.ccl); } catch (e) {} }
     var t = Number(o.t) || 0, now = Date.now();
     try { this._repRx(nx, o); } catch (eR) {} // SEG-3: reparto de etiquetas (ts / tk)
+    try { this._nlRx(nx, o); } catch (eN) {} // (b)7: «a tu relé X no llego» (nl) y «lo tuyo lo escucho en todos» (te)
     var faltaLlave = false; try { faltaLlave = this._presRx(nx, o); } catch (e) {} // 06-12: su llave de presencia / ¿sabe de presencia? / ¿tiene la mía?
     // Su dirección de Tor (va en el saludo cifrado): si los dos tenemos Tor, conectar directamente
     if (typeof o.o === 'string' && /^[a-z2-7]{56}\.onion$/.test(o.o)) { peer.onion = o.o; peer.torPort = Number(o.op) || 0; this._torDial(nx); }
@@ -594,7 +595,7 @@ export class NetLink {
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
       if (isBlocked(nx) || fxRevHas(nx)) continue; // bloqueo (24-11); Fénix fase 3: «No fue él» → internet en pausa con él: sin su clave la escucha nativa no abre sus sobres (ni aviso, ni llamada, ni ✓✓)
-      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repTo(nx) ? 1 : 0, rf: this._repFrom(nx) ? 1 : 0 }); } catch (e) {} // SEG-3: rep (le publico repartido) y rf (me publica repartido)
+      try { var pair = await this._pair(nx, cs[i].publicKey); list.push({ nx: nx, name: cs[i].name || '', kraw: bytesToHex(pair.kraw), lee: this.peerReads(nx) || [], rep: this._repToV(nx) ? 1 : 0, rf: this._repFromV(nx) ? 1 : 0 }); } catch (e) {} // SEG-3: rep (le publico repartido) y rf (me publica repartido); (b)7: salvo «no llego»
     }
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): la parte nativa también escucha mi
     // buzón de solicitudes en segundo plano y avisa. Para eso: todos mis contactos (NEXO ID y nombre: «ya es contacto» y el aviso de
@@ -822,6 +823,7 @@ export class NetLink {
     if (this.fcmToken) { if (nx) body.f = this._myWakeFor(nx); else if (!this._wakeK) body.f = this.fcmToken; }
     if (this._ownHealthy()) body.ro = 1;
     var tsH = this._repH(); if (tsH) body.ts = tsH; // SEG-3: escucho repartido con esta lista común (publícame en el par de relés de cada etiqueta)
+    try { var nl = this._noAbren(); if (nl.length) body.nl = nl; if (nx && this._nlToca(nx)) body.te = 1; } catch (eN) {} // (b)7: qué relés no me abren; te, solo en el saludo a él
     body.lr = this.myReads();
     body.lv = this._readsVersion(body.lr);
     body.jv = 1;
