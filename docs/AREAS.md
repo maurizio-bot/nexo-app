@@ -34,8 +34,8 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 4. Si sobra: F1 de la auditoría de caminos (🔴 1b) — ~2 h [sin dueño]
 5. Juegos, pantalla de estadística (dueño 09-12): agregar el Tetris normal y el mejor puntaje del usuario y de sus contactos; pasan
    de 3 a 4 botones: Tetris Versus = ladrillitos + «VS», Tetris normal = solo ladrillitos, Conecta 4 = círculo rojo y amarillo juntos (§5) — ~1 h [sin dueño]
-6. Lista de chats, hora del último mensaje a la derecha (dueño 09-12): < 1 h «hace N min»; < 24 h horas y minutos; luego días hasta una
-   semana; luego semanas; desde 4 semanas, meses (§5) — ~30 min [sin dueño] (al hacerlo, confirmar si < 24 h es «hace 3 h 20 min» o la hora del reloj)
+6. Lista de chats, hora del último mensaje a la derecha (dueño 09-12): < 1 h «hace N min»; < 24 h «hace 3 h 20 min»; luego días hasta una
+   semana; luego semanas; desde 4 semanas, meses (§5) — ~30 min [sin dueño]
 
 **(c) Después del reinicio semanal** (lo grande)
 1. Coordinación entre dos: P2–P4 y tope de enlaces del nativo (🔴 1a) — ~6 h [sin dueño]
@@ -275,7 +275,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Dueño 08-12: donde va el símbolo de la conexión, en lugar del texto «Conectando…» poner el mismo círculo girando que se ve al esperar el envío de un mensaje (`envio_estado.js`). [sin dueño] ×1
 - Botón ↓ del chat al subir por el historial: existe pero busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con `_nxAway` (dueño 09-12). [sin dueño] ×1
 - Juegos: en la estadística falta el Tetris normal y el mejor puntaje del usuario y de sus contactos; 4 botones con símbolo (Tetris Versus: ladrillitos + «VS»; Tetris: ladrillitos; Conecta 4: círculo rojo y amarillo) (dueño 09-12). [sin dueño] ×1
-- Lista de chats: hora del último mensaje por tramos: minutos (< 1 h), horas y minutos (< 24 h), días (< 1 semana), semanas (< 4), meses (dueño 09-12). [sin dueño] ×1
+- Lista de chats: hora del último mensaje por tramos: minutos (< 1 h), «hace 3 h 20 min» (< 24 h), días (< 1 semana), semanas (< 4), meses (dueño 09-12). [sin dueño] ×1
 
 **Espera decisión del dueño**
 - Sonidos propios (COLA_DE_PULIDO C). [dueño: marca]
