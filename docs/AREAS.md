@@ -47,6 +47,15 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
    (nos.lol y nostr.mom no abrieron en el Wi-Fi del dueño y sí desde fuera) — ~2 h [sin dueño]
 8. **Ráfaga al abrir la app** (mismo diag.): damus «noting too much» por 2.ª vez al primer sobre (presencia + saludos + sincronía juntos);
    repartir lo de baja prioridad tras lo urgente para no gastar el tope del relé justo cuando se manda un mensaje — ~1 h [sin dueño]
+9. **Relé «mudo para escribir»** (dueño 09-12 14:00: al entrar a un chat se queda en «Conectando…» y los mensajes tardan; sospecha:
+   la app tarda en notar un servidor malo y cambiar). Hallado en el código (sin registro real aún): un relé que sigue mandando lo que
+   leo pero NO contesta OK a lo que publico (a) no baja de puntos (`_relayScore` solo anota al llegar un OK/no: pub no sube) y sigue
+   entrando en las 2 copias por la rotación (0,5 sin datos vs ~0,7 sano = justo el margen); (b) no se da por muerto: el aviso temprano
+   (`SEND_SILENT_MS`) y `_dropSilent` miran `rxAt` (cualquier cosa que llegue), no el OK; (c) si el contacto lee solo 2 (datos móviles)
+   y el otro está en pausa (damus), cada envío espera 12 s, se reintenta al MISMO relé y vuelve a esperar. Arreglo: el OK que no llega
+   en `COPIAS.OK_MS` cuenta como publicado sin OK (baja puntos), N seguidos → pausa corta «no confirma» y entra otro de su lee/reserva;
+   el aviso temprano por OK, no por rxAt. Roja antes: relé que lee bien y no confirma, contacto con 2 relés. Pedir al dueño «Copiar
+   diagnóstico» de los dos teléfonos la próxima vez (línea «[NET] Puntos de los relés») — ~1 h [sin dueño]
 
 **(c) Después del reinicio semanal** (lo grande)
 1. Coordinación entre dos: P2–P4 y tope de enlaces del nativo (🔴 1a) — ~6 h [sin dueño]

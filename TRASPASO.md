@@ -14,7 +14,8 @@
 
 ## Cola (en orden de urgencia del dueño 09-12; una sesión de trabajo los lleva uno por uno)
 1. **Relés:** (b)8 ráfaga al abrir (damus «noting too much»: presencia + saludos + sincronía juntos; lo de baja prioridad tras lo urgente)
-   — detalle en `docs/AREAS.md` «Orden de trabajo». Al cerrarlo, borrar (a)0 y (b)7 de AREAS (ya hechos) y moverlos a «En prueba».
+   — detalle en `docs/AREAS.md` «Orden de trabajo». **Justo después, (b)9 relé «mudo para escribir»** (dueño 09-12: «Conectando…» y
+   mensajes lentos). Al cerrarlo, borrar (a)0 y (b)7 de AREAS (ya hechos) y moverlos a «En prueba».
 2. (a)1–4 de AREAS · (b)6 hora en la lista · (b)5 juegos · (b)1 esperas por hechos · (b)2 gemelo Kotlin · (b)4 F1.
 3. **H3:** lo hace la sesión «Sigue: H3 (Default) y cola» con el dueño aprobando. Parche: `parches/h3_b9_b10_v2.diff` del privado.
 4. **Inestables:** addlento (C 4,5–5 s; orden/paralelo de conexiones de paso o el sim; reintentar al soltarse un hueco: DESCARTADO) ·
