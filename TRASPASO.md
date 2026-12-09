@@ -4,23 +4,21 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 09-12-2026 08:55 México · por `session_011rdCWUkKYD82oLAdR486gS` («Sigue»; cerrada por tokens; **candado SUELTO**).
+**Escrito:** 09-12-2026 11:57 México · por `session_011rdCWTZztsW1jyS9Gw3RCy` («Sigue»; cerrada por tokens; **candado SUELTO**).
 
 ## Ahora
-- APK **3257** verde y publicada: relés (a)0. Su revisión (#3256) cayó 1× en addlento (C 4,6 s > 3 s, ajeno a relés) y pasó al
-  relanzar la parte fallida (parche, no raíz: ver Cola 4).
-- **NOVEDADES:** falta pasar 3255 y 3257 al historial. NO se puede subir solo (B2 lo cuenta como código): va DENTRO del próximo paquete
-  con APK. Hecho como parche: privado `parches/novedades_3255_3257.patch` (`git am`). El bloque APK queda «Sin cambios en la app todavía.»: reescribirlo.
+- **En revisión, sin publicar:** `rev/88e7129` (CI #3258, rama `rel-b7-nollego`): la sesión siguiente lo vigila (`ci_aviso.js`) y en verde
+  `subir.js publicar`. Trae (b)7 «a tu relé X no llego» (`nollego.js`: nl en el aviso de presencia → el otro escucha en todos y contesta te;
+  nativo por rep/rf, sin Kotlin) + Jump: fallos simultáneos ya no escalan la espera (raíz de `concierto.js` inestable, también en la base).
+- NOVEDADES 3255/3257 ya pasaron al historial (parche del privado aplicado; se puede borrar `parches/novedades_3255_3257.patch`).
 
 ## Cola (en orden de urgencia del dueño 09-12; una sesión de trabajo los lleva uno por uno)
-1. **Relés, urgente:** (b)7 aviso «a tu relé X no llego» (~2 h, saludo + «dónde leo» + nativo) · (b)8 ráfaga al abrir (damus «noting
-   too much») — detalle en `docs/AREAS.md` «Orden de trabajo».
+1. **Relés:** (b)8 ráfaga al abrir (damus «noting too much»: presencia + saludos + sincronía juntos; lo de baja prioridad tras lo urgente)
+   — detalle en `docs/AREAS.md` «Orden de trabajo». Al cerrarlo, borrar (a)0 y (b)7 de AREAS (ya hechos) y moverlos a «En prueba».
 2. (a)1–4 de AREAS · (b)6 hora en la lista · (b)5 juegos · (b)1 esperas por hechos · (b)2 gemelo Kotlin · (b)4 F1.
-3. **H3 → «Esperando al dueño»** (abajo). El parche ya no es el v1: usar `parches/h3_b9_b10_v2.diff` del privado (base fbbe89d, zona
-   verde, 71/71 bloqueos).
-4. **addlento inestable (×3 en 7 días):** C (último en la pasada del escaneo) sale a 2–2,8 s o a 4,5–5 s, también en NEXOCHAT sin
-   cambios. Medido: el nativo simulado abre las conexiones de paso de una en una (0,6–3 s cada una) y C queda al final. Probado y
-   DESCARTADO: reintentar al soltarse un hueco (empeoró: 5,2–5,7 s). Raíz por buscar: orden/paralelo de conexiones de paso o el sim.
+3. **H3:** lo hace la sesión «Sigue: H3 (Default) y cola» con el dueño aprobando. Parche: `parches/h3_b9_b10_v2.diff` del privado.
+4. **Inestables:** addlento (C 4,5–5 s; orden/paralelo de conexiones de paso o el sim; reintentar al soltarse un hueco: DESCARTADO) ·
+   `reconecta.js S17` cayó 1× en la zona 09-12 y pasó al repetir (sin mirar aún).
 - Registro de inestables: `node tests/sim/inestables.js` 1×/día (cambia `tests/sim/inestables.json`: no dejarlo sin commit en una rama ajena).
 
 ## Esperando al dueño
@@ -32,7 +30,8 @@
 
 ## Cuidado
 - **Hueco de B5:** por el «PreToolUse» repetido, Edit/Write sobre archivos de bloqueos NO pide permiso (solo Bash lo hace). No usarlo.
-- `zona.js` con cambio en `src/net` corre ~230 pruebas (~40 min): lanzarlo en segundo plano con timeout largo (retoma si se corta).
-- Para correr una prueba suelta: `tests/sim/build.sh wip` y `cd tests/sim && npm install` (jsdom) la 1.ª vez.
+- `zona.js` con cambio en `src/net`/`src/ui/ble_*` corre ~300 pruebas (~75 min): en segundo plano y esperar con `timeout 590 bash -c 'until …'`.
+- `src/ui/ble_relay.js` está en 1000 líneas justas (tope de `tamano.js`): lo nuevo ahí obliga a partirlo.
+- Prueba suelta: `NEXO_OUT=otro tests/sim/build.sh wip` si la zona está usando `builds/wip` (si no, mezcla versiones).
 - El gancho niega todo comando cuyo texto diga `build:web` (usar Edit/Write). Commit y push a NEXOCHAT en comandos separados (B2).
 - Mientras otra sesión tenga el candado, esta no toca código: solo docs `[skip ci]`, diagnóstico o plática.
