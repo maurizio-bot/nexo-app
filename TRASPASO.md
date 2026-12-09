@@ -13,7 +13,9 @@
 
 ## Cola (en orden de urgencia del dueño 09-12; una sesión de trabajo los lleva uno por uno)
 0. **E1 estándar v2.1 (dueño 09-12 14:15 «Ok»; B5 → «Default»), tras publicar (b)7:** (1) CI en 8 máquinas (3256/3258: +50 min c/u
-   por repetir una máquina); (2) lo verde se publica ANTES de juntarle nada (REVISION paso 4); (3) `zona.js` local tope ~10 min, batería
+   por repetir una máquina); (2) lo verde se publica ANTES de juntarle nada, FORZADO en `subir.js` (09-12: H3 se publicó con (b)7 en revisión y tiró su verde
+   de #3258 → ~2 h perdidas): `revisar` exige que el paquete N+1 contenga a N y `publicar` niega si hay otra `rev/*` más vieja verde o
+   en curso que no esté dentro; REVISION paso 4; (3) `zona.js` local tope ~10 min, batería
    completa solo en `rev/*`; (4) PushNotification al dueño en cada hecho (revisión, verde/roja, APK, decisión) y «Sigue» con candado ajeno
    se cierra sola; (5) REVISION única fuente, corregir notas de memoria que la contradicen. Luego inestables (4) antes que lo nuevo.
 1. **Relés:** (b)8 ráfaga al abrir (damus «noting too much»: presencia + saludos + sincronía juntos; lo de baja prioridad tras lo urgente)
