@@ -20,8 +20,13 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 - **Modelo: SOLO Fable u Opus.** Si la sesión está en Sonnet/Haiku, avisar al dueño en una línea antes de trabajar.
 
 ## Al empezar
-- Leer SOLO el bloque **TRASPASO de `ESTADO.md`** (≤ 60 líneas) y la **lista 🔴 de `docs/AREAS.md`**; lo que no es código y lo URGENTE de
-  la semana, en `TABLERO.md` §1 del privado. Mapa de documentos: `docs/INDICE.md`. `docs/PROGRESO.md`, `docs/PENDIENTES.md`,
+- **Leer SOLO `TRASPASO.md` de origin/NEXOCHAT** (`git fetch origin NEXOCHAT && git show origin/NEXOCHAT:TRASPASO.md`; ≤ 40 líneas)
+  y seguir su «Cola». Nada más hasta que la tarea lo pida: ni ESTADO.md, ni memoria de traspasos, ni transcripciones de otras sesiones.
+  Para empezar basta que el dueño diga «sigue». Lo que no es código y lo URGENTE de la semana, en `TABLERO.md` §1 del privado.
+- **Al cerrar** (tema terminado o ~200 000 tokens): **reescribir `TRASPASO.md` entero** con la misma plantilla (Ahora · Cola · Esperando
+  al dueño · Cuidado), ≤ 40 líneas, solo lo que no sale de GitHub ni del código; commit `[skip ci]` y push directo a NEXOCHAT (en
+  comandos separados). Así el paso de sesión cuesta ~3 000 tokens de lectura.
+- La **lista 🔴 de `docs/AREAS.md`**, solo si la cola está vacía o la tarea es de un área. Mapa de documentos: `docs/INDICE.md`. `docs/PROGRESO.md`, `docs/PENDIENTES.md`,
   `docs/ROBUSTEZ.md`, `NOVEDADES.md`, el privado y `docs/historial/` no se leen enteros: grep.
 - Antes de proponer algo, grep en `docs/` por si ya está planeado.
 

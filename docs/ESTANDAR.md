@@ -86,7 +86,9 @@
 3. **Higiene de contexto (10-11):** Claude no puede compactar ni reiniciar solo; lo hace el dueño con `/compact` o `/clear`. Claude
    mantiene el TRASPASO al día y, al cerrar un bloque con todo guardado y subido, lo dice en una línea («buen momento para /clear, todo
    está guardado»). Lo que importa (decisiones, reglas, estilo) se escribe en el repo antes de limpiar. PORQUÉ: al limpiar se pierde el tono.
-4. **TRASPASO de `ESTADO.md` (≤ 60 líneas):** resumen vivo y punto de encuentro entre el Claude de la compu y el del teléfono; se pone al
+4. ⚖ **(09-12) El traspaso vive en `TRASPASO.md` (raíz, ≤ 40 líneas, se reescribe entero al cerrar, solo en NEXOCHAT con `[skip ci]`);
+   reglas en CLAUDE.md «Al empezar».** PORQUÉ: el bloque de ESTADO.md creció a ~170 líneas, chocaba entre ramas y se repetía en memoria y
+   mensajes; cada sesión nueva gastaba decenas de miles de tokens en ponerse al día. Lo de abajo queda como historia. **TRASPASO de `ESTADO.md` (≤ 60 líneas):** resumen vivo y punto de encuentro entre el Claude de la compu y el del teléfono; se pone al
    día al terminar cada bloque; lo viejo pasa a `docs/historial/ESTADO_traspaso_hasta_<fecha>.md`.
 5. **Registro en el momento:** cada acuerdo de una plática de análisis se escribe en un documento del repo en ese momento (21-11), y
    cuando el dueño explica el porqué de una decisión, Claude saca el patrón y lo guarda con su porqué (memoria y, si es del proyecto,

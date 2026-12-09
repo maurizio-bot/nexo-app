@@ -1,0 +1,37 @@
+# TRASPASO — lo único que se lee al empezar
+
+> **Reglas de este archivo (dueño 09-12):** ≤ 40 líneas · se **reescribe entero** al cerrar cada sesión (no se añade debajo; lo viejo
+> queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
+> NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
+
+**Escrito:** 09-12-2026 00:45 México · por «Coordinadora memoria traspaso» (cerrada al pasar 200 000 tokens).
+
+## Ahora
+- Última APK verde: **3248** (08-12 07:26). 3249 y 3250 rojas. Desde las 07:26 del 08-12 no hay APK verde (> 17 h).
+- **En curso:** «APK única: puente + juegos + seguridad + diagnósticos + fondo» (sesión `session_011rdCWUyMcuy52JZSiRAhFU`, rama
+  `apk-unica-0912`, aún en `b963946` en GitHub). Tiene el **candado**. Corría su zona (365 pruebas); al acabar: push, `candado.js soltar`,
+  APK de prueba a mano (workflow_dispatch en su rama, no publica) y escribe aquí su resultado. *(Si este apartado sigue igual, mira
+  `git ls-remote origin apk-unica-0912` y `node tests/sim/candado.js`.)*
+- Estándar de trabajo **v2** en `docs/REVISION.md` (43e6bf3): sin coordinadoras, paquete chico, CI como revisión completa, cierre a 200 000.
+
+## Cola (en orden; una sesión de trabajo los lleva uno por uno)
+1. **Publicar la APK única:** sesión nueva sobre `apk-unica-0912` → `candado.js tomar` → NOVEDADES → `prepush.js` completo → `subir.js`
+   → CI vigilado. Al juntar: pasar su TRASPASO de ESTADO.md a este archivo y dejar en ESTADO.md solo un enlace aquí.
+2. **H0 (~20 min):** B5 no funciona en modo automático (el «ask» se aprueba solo). `gancho_edit.js`/`gancho_bash.js`: en modo auto →
+   **negar** archivos guardados; el dueño cambia la sesión al modo que pregunta para aprobar. Pedirle ese cambio de modo para aplicarlo.
+   De paso, en `docs/REVISION.md`: «TRASPASO de ESTADO.md» → `TRASPASO.md`.
+3. **H1** CI de revisión en `rev/*` · **H2** pruebas que esperan segundos (S1 radio LENTA, internet prestado ≤ 15 s, 3193…) ·
+   **H3** B9 reloj + B10 contexto. Detalle: `docs/REVISION.md` «Implementación».
+4. **H4 (~30 min):** `node tests/sim/traspaso.js`: imprime lo vivo (última APK verde, CI en curso, candado, ramas con trabajo sin juntar)
+   para que este archivo no lo tenga que copiar.
+5. Botón ↓ del chat: `_setupJumpButton` busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con la marca `_nxAway`.
+6. Parche a quitar: «espera de calma» de `src/ui/llegadas.js` (adivina con tiempo); raíz: `_handlePayload` guarda fuera de `_payloadChain`.
+7. Documentos (después de lo anterior): AREAS/INDICE al día con «Orden de trabajo»; juntar `docs/ESPERAS_CAMINOS.md` (rama
+   `ccr-400ad4c0-bnxadq`, f917854); diagnóstico S24 c283 (3248) y resumen_diario nx0g6ef54e al privado.
+
+## Esperando al dueño
+- Para H0: cambiar la sesión al modo que pregunta cuando se le pida.
+
+## Cuidado
+- El gancho niega cualquier comando cuyo texto diga `build:web`, aunque sea dentro de un script: usar Edit/Write.
+- Commit y push a NEXOCHAT en comandos separados (B2).
