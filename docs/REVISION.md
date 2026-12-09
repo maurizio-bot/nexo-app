@@ -24,6 +24,31 @@
 
 Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).
 
+## Cadencia: una APK verde cada 2–3 h, nunca más de 3 h (dueño 09-12)
+
+> **PORQUÉ (medido el 09-12 en las últimas 20 APK verdes, publicadas como nightly-N):** hasta el 05-12 salía una cada 1–5 h (mediana
+> 4 h 35 min). Desde el 06-12, cada 8–22 h (3236: 21 h 46 min; 3247: 16 h 43 min; de la 3248 a la siguiente, más de 17 h). Causas:
+> (1) **paquetes enormes** («acumular todo en una APK», «APK única» con 5 temas): la revisión completa corre casi todo (~3 h) y cada
+> roja cuesta otra vuelta; (2) **CI rojo tras CI rojo** sin volver atrás (3240–3246: 7 seguidos; 3249–3250); (3) **organizar o juntar
+> ramas antes** de sacar lo listo. Dueño: «es inaceptable… a lo mucho entre 2 y 3 horas, no más».
+
+1. **Reloj:** con código listo, la siguiente APK verde sale **≤ 3 h** después de la anterior (objetivo 2–3 h), contadas desde la
+   publicación de la última verde (`nightly-N` en las releases).
+2. **Paquete del tamaño del reloj:** una APK = **una zona y ≤ ~1 h de trabajo**, para que revisión (≤ 40 min) + CI (~35 min) quepan en
+   3 h. Si `prepush.js --list` elige más de lo que corre en ~40 min, el paquete es grande: se parte y sale primero lo que ya está en verde.
+   Nada de APK «única» con varios temas.
+3. **Tren:** al subir, la siguiente zona empieza al momento en otro worktree, sin esperar el CI. Lo listo sale primero; organizar
+   documentos, juntar ramas o herramientas internas van después (dueño 08-12: «que no se repita»).
+4. **CI rojo:** si el arreglo de raíz no está en ~30 min, se **revierte** (`git revert`) el commit que lo rompió y sale la APK sin él;
+   el arreglo va en la siguiente con su «roja antes». Revertir no es parche: devuelve el código a lo que ya pasó el CI. Nunca dos CI
+   rojos seguidos por el mismo fallo.
+5. **A las 2 h** sin APK verde y con código listo: se para lo nuevo, se cierra el paquete con lo que esté en verde y se sube. **A las
+   3 h:** se le avisa al dueño con la causa.
+6. **Nada atrapado:** la sesión con código hace commit + push a su rama al menos cada hora (nada solo en el disco o en un worktree);
+   la coordinadora no organiza ni junta ramas mientras haya una APK lista sin subir.
+7. **Bloqueo pendiente (B9, en cuanto haya candado libre, toca `tests/sim`):** el gancho de inicio y el de cierre de turno muestran las
+   horas desde la última APK verde y piden cerrar el paquete a las 2 h con código sin subir.
+
 ## Los pasos
 
 ### Paso 0 — Al empezar la sesión

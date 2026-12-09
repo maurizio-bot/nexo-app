@@ -219,9 +219,12 @@
    - **CI en curso:** si arrancó hace ~2 min, cancelarlo para meter algo más cuesta poco; si le faltan ~5 min, no se interrumpe.
    - **Largo de la sesión:** sesión corta: se sube y se espera aquí. Cerca del cierre (20 %): subir con el TRASPASO escrito y que una
      sesión nueva revise el CI.
-   - **Momento (27-11):** aprovechar cuando el dueño duerme o lleva > 5–10 min sin escribir, acumulando TODO lo pendiente en UNA APK
-     (nunca un mini cambio por APK). PORQUÉ: compila mientras él no la necesita. Si él dijo «no subas hasta que te diga», eso manda hasta
-     que lo levante (la orden del 03-12 se levantó el 04-12).
+   - **Cadencia (09-12, manda sobre lo demás de este punto): una APK verde cada 2–3 h, nunca más de 3 h** con código listo; un paquete
+     = una zona y ≤ ~1 h de trabajo; CI rojo sin arreglo en ~30 min → se revierte y sale sin él. Reglas completas: `docs/REVISION.md`
+     («Cadencia»). PORQUÉ: desde el 06-12 pasaban 8–22 h entre APK verdes (antes 1–5 h).
+   - **Momento (27-11):** aprovechar cuando el dueño duerme o lleva > 5–10 min sin escribir. Si él dijo «no subas hasta que te diga»,
+     eso manda hasta que lo levante (la orden del 03-12 se levantó el 04-12). ⚖ «Acumular TODO lo pendiente en UNA APK, nunca un mini
+     cambio por APK» (27-11) queda **reemplazado** por la cadencia (09-12): un paquete chico por zona sí es una APK.
    - **Piezas delicadas en su propia APK (21-11):** servicio nativo, auditoría y servidor, cada uno en su build, para saber qué rompió qué.
    - Origen: se canceló la 3151 para meter más y luego falló la 3152. La lección es «no perder tiempo de CI», no «nunca subir». Con duda, preguntar.
 3. **Antes de subir:** preflight + compilar + tipos + `prepush.js` en verde (§5) y **`NOVEDADES.md`** (bloque `<!-- APK -->`): lo nuevo,

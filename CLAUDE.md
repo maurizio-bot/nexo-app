@@ -42,6 +42,8 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 - **Una sola sesión toca código (B7):** `node tests/sim/candado.js tomar <tema>` antes de tocarlo y `soltar` al cerrar; el CI comprueba
   el sello de la revisión al empezar (B8). Pasos y bloqueos: `docs/REVISION.md`.
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
+- **Cadencia (dueño 09-12): una APK verde cada 2–3 h, nunca más de 3 h** con código listo: paquetes de una zona y ≤ ~1 h; CI rojo sin
+  arreglo en ~30 min → revertir y sacar la APK sin eso; lo listo sale antes que organizar o juntar ramas (`docs/REVISION.md`, «Cadencia»).
 - **Rama principal `NEXOCHAT`; cada push genera una APK** (`.github/workflows/build-apk.yml`). **El dueño autorizó subir directo a
   `NEXOCHAT`.** Cuándo subir: sentido común (ESTANDAR §6). Solo docs: `[skip ci]` en el commit. Antes de una APK, `NOVEDADES.md`
   (bloque `<!-- APK -->`, solo español, ≤ 500 caracteres).
