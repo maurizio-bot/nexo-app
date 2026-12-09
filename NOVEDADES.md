@@ -21,6 +21,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Sin cambios en la app: mejora interna en cómo se prueba cada versión antes de publicarla.
+</es-419>
+<!-- /APK -->
+
+## Historial
+
+### APK 3251 (09-12-2026)
 - El enlace de invitación ahora manda una solicitud: tú decides si la aceptas.
 - Fondo compartido: te avisa cuando el otro ya lo tiene puesto.
 - Arreglado: mensajes recibidos con la app cerrada que se perdían al abrirla.
@@ -28,10 +35,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Más seguridad: si un puente no entrega tu mensaje, sale por otro camino; una copia vieja en Google ya no abre la cuenta.
 - Juegos: pausa, partida guardada y puntajes que no se pierden.
 - Puente más rápido.
-</es-419>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3248 (08-12-2026)
 - Más seguridad: sin cifrado no sale ningún mensaje y las solicitudes van selladas.
