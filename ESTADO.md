@@ -30,6 +30,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   5155gxqc lleva 71 h esperando aun con Wi-Fi local entre los dos. Arreglo: hora del puntero (`rec.at[cid]`) y la sincronía solo cede
   < ~10 min; prueba roja antes + contraprueba `blobdup`. Abierto: por qué S23 no bajó el puntero en 71 h (el diag no lo muestra).
   Menores encargados: «Archivos de hoy» sin fecha para lo viejo; reenvíos de la sincronía «→ ? por ?»; `_allCoolingErr` al cambiar de red.
+  + Dueño 09-12 autorizó (B5): B1 no se aplica al repo privado (`gancho_bash.revisarCommit` sale si no hay `tests/sim/zona.js`); encargado a
+  «Revisión salida APK» (hasta que lo suba, guardar en el privado choca con B1). Diagnósticos 08-12 ya guardados en el privado (dbada16).
 - **09-12 ~18:30 México — «Diagnóstico nx126df3f4» (diag. Honor 3248 18:12, perdido_recuperado): CAUSA RAÍZ hallada; METER EN LA
   SIGUIENTE APK (encargado por send_message a «Revisión salida APK»).** Al abrir la app, `atRest().migrateAll()` (hilo de load(),
   `migrateOnly` = todo «nexo_», `skip` = solo el registro) CIFRA `nexo_netbg_forapp.jsonl`; `NetForApp.drain()` lo lee como texto, no
