@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "طبّق {name} الخلفية التي شاركتها",
   wp_ok_already: "كانت هذه الخلفية مطبّقة لدى {name} بالفعل",
   wp_shared_ok: "تمت المشاركة ✓ — طبّقها {name}",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "الآن",
+  rel_min: "منذ {n} د",
+  rel_hm: "منذ {h} س {m} د",
+  rel_days: "منذ {n} يوم",
+  rel_weeks: "منذ {n} أسبوع",
+  rel_mon: "منذ {n} شهر",
+  rel_mons: "منذ {n} أشهر",
 };

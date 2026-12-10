@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} paylaştığın arka planı uyguladı",
   wp_ok_already: "{name} bu arka planı zaten uygulamıştı",
   wp_shared_ok: "Paylaşıldı ✓ — {name} uyguladı",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Şimdi",
+  rel_min: "{n} dk önce",
+  rel_hm: "{h} sa {m} dk önce",
+  rel_days: "{n} gün önce",
+  rel_weeks: "{n} hf önce",
+  rel_mon: "{n} ay önce",
+  rel_mons: "{n} ay önce",
 };

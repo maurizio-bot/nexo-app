@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} a appliqué le fond que tu as partagé",
   wp_ok_already: "{name} avait déjà ce fond appliqué",
   wp_shared_ok: "Partagé ✓ — {name} l'a appliqué",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Maintenant",
+  rel_min: "il y a {n} min",
+  rel_hm: "il y a {h} h {m} min",
+  rel_days: "il y a {n} j",
+  rel_weeks: "il y a {n} sem",
+  rel_mon: "il y a {n} mois",
+  rel_mons: "il y a {n} mois",
 };

@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} hat den geteilten Hintergrund übernommen",
   wp_ok_already: "{name} hatte diesen Hintergrund schon",
   wp_shared_ok: "Geteilt ✓ — {name} hat ihn übernommen",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Jetzt",
+  rel_min: "vor {n} Min.",
+  rel_hm: "vor {h} Std. {m} Min.",
+  rel_days: "vor {n} T.",
+  rel_weeks: "vor {n} Wo.",
+  rel_mon: "vor {n} Mon.",
+  rel_mons: "vor {n} Mon.",
 };

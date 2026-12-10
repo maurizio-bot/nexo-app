@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name}님이 공유한 배경을 적용했어요",
   wp_ok_already: "{name}님은 이미 이 배경을 적용했어요",
   wp_shared_ok: "공유됨 ✓ — {name}님이 적용했어요",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "지금",
+  rel_min: "{n}분 전",
+  rel_hm: "{h}시간 {m}분 전",
+  rel_days: "{n}일 전",
+  rel_weeks: "{n}주 전",
+  rel_mon: "{n}개월 전",
+  rel_mons: "{n}개월 전",
 };

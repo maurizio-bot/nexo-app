@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} ने आपकी साझा की गई पृष्ठभूमि लगा ली",
   wp_ok_already: "{name} पर यह पृष्ठभूमि पहले से लगी थी",
   wp_shared_ok: "साझा किया ✓ — {name} ने लगा ली",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "अभी",
+  rel_min: "{n} मिनट पहले",
+  rel_hm: "{h} घं {m} मिनट पहले",
+  rel_days: "{n} दिन पहले",
+  rel_weeks: "{n} सप्ताह पहले",
+  rel_mon: "{n} महीना पहले",
+  rel_mons: "{n} महीने पहले",
 };

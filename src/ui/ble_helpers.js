@@ -1,6 +1,7 @@
 import { baseScan } from './ble_base.js';
 import { storeGuard } from '../vault/carga_segura.js';
 import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: el NEXO ID de una cuenta nueva sale de la clave
+import { t } from './i18n.js'; // 10-12: hora relativa de la lista de chats
 /**
  * NEXO — Funciones auxiliares de la interfaz Bluetooth (sacadas de ble_interface.js en la ronda 2752, sin cambios):
  * NEXO ID, UUID, contactos y fijados en el vault, ids de enlace (lan:/net:), vista previa, estados, llamadas seguras al
@@ -414,20 +415,21 @@ export function _messagePreview(content, attachmentType) {
   return _cut(content, 50);
 }
 
-export function _formatTime(ts) {
+// Dueño 09-12: la hora del último mensaje en la lista de chats, relativa: < 1 h «hace N min»; < 24 h «hace 3 h 20 min»; luego días
+// hasta una semana; luego semanas; desde 4 semanas, meses. (Antes: «5m», «14:32», «Ayer», «Lun».) now: para las pruebas.
+export function _formatTime(ts, now) {
   if (!ts) return '';
-  var now = Date.now();
-  var diff = now - ts;
-  if (diff < 60000) return 'Ahora';
-  if (diff < 3600000) return Math.floor(diff / 60000) + 'm';
-  if (diff < 86400000) {
-    var d = new Date(ts);
-    return d.getHours().toString().padStart(2, '0') + ':' + d.getMinutes().toString().padStart(2, '0');
-  }
-  if (diff < 172800000) return 'Ayer';
-  var days = ['Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'];
-  return days[new Date(ts).getDay()];
+  var tr = function(k, fb, o) { var s = String(t(k, fb)); for (var x in o) s = s.split('{' + x + '}').join(String(o[x])); return s; };
+  var diff = Math.max(0, (now || Date.now()) - ts), min = Math.floor(diff / 60000), day = Math.floor(diff / 86400000);
+  if (min < 1) return tr('rel_now', 'Ahora', {});
+  if (min < 60) return tr('rel_min', 'hace {n} min', { n: min });
+  if (day < 1) return tr('rel_hm', 'hace {h} h {m} min', { h: Math.floor(min / 60), m: min % 60 });
+  if (day < 7) return tr('rel_days', 'hace {n} d', { n: day });
+  if (day < 28) return tr('rel_weeks', 'hace {n} sem', { n: Math.floor(day / 7) });
+  var mo = Math.max(1, Math.floor(day / 30));
+  return mo === 1 ? tr('rel_mon', 'hace {n} mes', { n: mo }) : tr('rel_mons', 'hace {n} meses', { n: mo });
 }
+try { if (typeof window !== 'undefined') window.__nexoRelTime = _formatTime; } catch (e) {} // gancho de pruebas (puro)
 
 export function _generateUUID() {
   // Seguridad 07-12: con crypto.getRandomValues (antes Math.random)

@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "Inilapat ni {name} ang background na ibinahagi mo",
   wp_ok_already: "Nakalapat na kay {name} ang background na ito",
   wp_shared_ok: "Naibahagi ✓ — nakalapat na kay {name}",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Ngayon",
+  rel_min: "{n} min ang nakalipas",
+  rel_hm: "{h} oras {m} min ang nakalipas",
+  rel_days: "{n} araw ang nakalipas",
+  rel_weeks: "{n} linggo ang nakalipas",
+  rel_mon: "{n} buwan ang nakalipas",
+  rel_mons: "{n} buwan ang nakalipas",
 };

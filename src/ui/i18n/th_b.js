@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} ใช้พื้นหลังที่คุณแชร์แล้ว",
   wp_ok_already: "{name} ใช้พื้นหลังนี้อยู่แล้ว",
   wp_shared_ok: "แชร์แล้ว ✓ — {name} ใช้แล้ว",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "เมื่อสักครู่",
+  rel_min: "{n} นาทีที่แล้ว",
+  rel_hm: "{h} ชม. {m} นาทีที่แล้ว",
+  rel_days: "{n} วันที่แล้ว",
+  rel_weeks: "{n} สัปดาห์ที่แล้ว",
+  rel_mon: "{n} เดือนที่แล้ว",
+  rel_mons: "{n} เดือนที่แล้ว",
 };

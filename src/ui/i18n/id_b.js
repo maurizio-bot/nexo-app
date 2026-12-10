@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} memasang latar yang kamu bagikan",
   wp_ok_already: "{name} sudah memasang latar ini",
   wp_shared_ok: "Dibagikan ✓ — {name} sudah memasangnya",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Baru saja",
+  rel_min: "{n} mnt lalu",
+  rel_hm: "{h} j {m} mnt lalu",
+  rel_days: "{n} hr lalu",
+  rel_weeks: "{n} mgg lalu",
+  rel_mon: "{n} bln lalu",
+  rel_mons: "{n} bln lalu",
 };
