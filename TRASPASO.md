@@ -5,7 +5,7 @@
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
 **Escrito:** 09-12-2026 23:15 México · por `session_011rdCWUt86LEZXFqTKra9gj` (cerrada por tokens). **Corregido 23:30** por la revisión
-de sesiones: CI #3266 VERDE y protocolo APROBADO; candado: «protocolo-zona-P1» de `session_011rdCWWxxN5PxQKEAHLoAQZ`.
+de sesiones (cerradas «Diagnósticos y plática» y la de revisión): CI #3266 VERDE y protocolo APROBADO; candado: «protocolo-zona-P1» de `session_011rdCWWxxN5PxQKEAHLoAQZ`.
 
 ## Ahora
 - **(b)8 PUBLICADA y CI #3266 VERDE** (7ea0058, nightly-3266; NOVEDADES ya en el bloque de la próxima APK).
@@ -21,7 +21,7 @@ de sesiones: CI #3266 VERDE y protocolo APROBADO; candado: «protocolo-zona-P1»
    días + orden (lo cambiado y lo que falló, rápidas antes) + 3 a la vez (4 solo < 60 s no «solo», medir 3 vs 4) + parar a la 1.ª roja
    + fugas · P3 = las 40 lentas esperan hechos · .kt → compileKotlin + JVM que nombran la clase + JS que llaman sus @PluginMethod.
    Dato (12 de transporte): _sendTextTo corre en 5/12 (las de app entera, que tocan los 279 archivos); 41 % de las 1156 funciones de
-   core+net no las corre ninguna. Al acabar P2: números reales (acotada y corazón, 1.ª vez y repetida) a la sesión de diagnóstico.
+   core+net no las corre ninguna. Al acabar P2: números reales HONESTOS (acotada y corazón, 1.ª vez y repetida) directo al dueño.
 1. **R0–R3 (raíz; seguimiento 10-12; B5):** R0 sin paquete nuevo pasando 150 000 tokens; relevo a 170 000. R1 zona.js y `subir.js
    publicar` en `git worktree` aparte (OJO 10-12: `publicar` desde una rama que no es el commit revisado «publica» NEXOCHAT tal cual:
    hay que estar EN el commit de rev/*). R2 cupo/freno → Q de caudal en pesadorele. R3 local ≤ tope/1,5. R4 esperas en segundo plano.
