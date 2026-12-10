@@ -9,7 +9,7 @@ const CONF = {
   T_STABLE_MS: 120000,
   BACKOFF_BASE_MS: 1000, BACKOFF_CAP_HURRY_MS: 60000, BACKOFF_CAP_CALM_MS: 300000,
   NS_THRESHOLD: 4, NS_BASE_MS: 30000, NS_MAX_MS: 600000, NS_DECAY_MS: 600000,
-  FREEZE_COUNT: 3, FREEZE_WINDOW_MS: 600000, FREEZE_BASE_MS: 600000, FREEZE_MAX_MS: 3600000, FREEZE_RELAPSE_MS: 1800000, FREEZE_JITTER_PCT: 20,
+  FREEZE_COUNT: 3, FREEZE_WINDOW_MS: 600000, FREEZE_BASE_MS: 120000, FREEZE_MID_MS: 300000, FREEZE_MAX_MS: 600000, FREEZE_RELAPSE_MS: 1800000, FREEZE_JITTER_PCT: 20,
   SHORT_LIFE_MS: 60000, MEM_TTL_MS: 3600000, MEM_MAX: 300,
 };
 const TIPOS = ['conexion', 'sin_servicio', 'a_medias', 'medio_muerto', 'vida_corta', 'identidad'];
@@ -150,7 +150,7 @@ class LinkMemory {
     m[key].push(now); m[key] = m[key].filter((t) => now - t <= CONF.FREEZE_WINDOW_MS);
     if (!onTrial && m[key].length < CONF.FREEZE_COUNT) return;
     m.lvl = Math.min(m.lvl + 1, 99);
-    const base = Math.min(CONF.FREEZE_MAX_MS, CONF.FREEZE_BASE_MS * Math.pow(2, Math.min(m.lvl - 1, 20)));
+    const base = m.lvl === 1 ? CONF.FREEZE_BASE_MS : m.lvl === 2 ? CONF.FREEZE_MID_MS : CONF.FREEZE_MAX_MS; // 2 → 5 → 10 min (dueño 28-11)
     const part = (base * CONF.FREEZE_JITTER_PCT) / 100;
     const ms = Math.min(CONF.FREEZE_MAX_MS, base - part + Math.floor(this._r01() * (2 * part)));
     m.frozenAt = now; m.frozenUntil = now + ms; m.frozenWhy = tipo;

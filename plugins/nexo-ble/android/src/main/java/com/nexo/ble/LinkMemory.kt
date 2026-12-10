@@ -15,8 +15,8 @@ import org.json.JSONObject
  *    El azar reparte los reintentos (un vagón entero que se corta a la vez no vuelve a llamar a la vez).
  *  - «Sin servicio» (B16, igual que hacía la app): al 4.º seguido, pausa de 30 s que se dobla hasta 10 min; la racha caduca 10 min
  *    después del fin de la pausa.
- *  - CONGELADO: 3 «medio muerto» o 3 «vida corta» en 10 min → 10 min sin intentos. Al salir queda «a prueba» 30 min: si el primer
- *    intento vuelve a dar medio muerto o vida corta, se congela otra vez el doble (20, 40 y como mucho 60 min), cada vez con azar ±20 %.
+ *  - CONGELADO: 3 «medio muerto» o 3 «vida corta» en 10 min → 2 min sin intentos. Al salir queda «a prueba» 30 min: si el primer
+ *    intento vuelve a dar medio muerto o vida corta, se congela otra vez y más (5 y como mucho 10 min; dueño 28-11: «pausas de 2 a 10 min»), cada vez con azar ±20 %.
  *    Sale antes con evidencia de vida (`alive`: se le oyó por otro camino, o un enlace con él llegó a verificarse, también el de un
  *    intento a mano). Que siga anunciando NO es evidencia.
  *  - Al encender el Bluetooth (`btOn`) todo vuelve a 0: el problema podía ser nuestra radio.
@@ -241,7 +241,7 @@ class LinkMemory(private val azar: () -> Double = { Math.random() }) {
         list.add(now); list.removeAll { now - it > LinkConf.FREEZE_WINDOW_MS }
         if (!onTrial && list.size < LinkConf.FREEZE_COUNT) return
         m.lvl = minOf(m.lvl + 1, 99)
-        val base = minOf(LinkConf.FREEZE_MAX_MS, LinkConf.FREEZE_BASE_MS shl minOf(m.lvl - 1, 20))
+        val base = when (m.lvl) { 1 -> LinkConf.FREEZE_BASE_MS; 2 -> LinkConf.FREEZE_MID_MS; else -> LinkConf.FREEZE_MAX_MS } // 2 → 5 → 10 min
         val part = base * LinkConf.FREEZE_JITTER_PCT / 100
         val ms = minOf(LinkConf.FREEZE_MAX_MS, base - part + (r01() * (2 * part)).toLong())
         m.frozenAt = now; m.frozenUntil = now + ms; m.frozenWhy = tipo.key

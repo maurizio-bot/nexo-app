@@ -74,13 +74,13 @@ caso('D2 la llamada que no arranca (no sale en las tablas en 2 s) y la que no co
     pasos.push([['sync', [], [], t + 6400], { [B]: F }]);
     t += 6400;
   }
-  // congelado: aunque se le vea y se le quiera, ni una llamada
-  for (let k = 1; k <= 5; k++) { pasos.push([['setWants', 'app', [want(B, 3)], t + k * 100000 - 10, 0], {}]); pasos.push([['seen', B, MB, -60, false, t + k * 100000], {}]); pasos.push([['tick', t + k * 100000 + 10], k === 3 ? { [B]: F } : {}]); }
-  pasos.push([['setWants', 'app', [want(B, 3)], t + 590000, 0], {}]);
-  pasos.push([['seen', B, MB, -60, false, t + 599000], {}]);
-  pasos.push([['tick', t + 599899], { [B]: F }]);
-  pasos.push([['tick', t + 599900], { [B]: F }]);
-  caso('D3 (S3/S12) el proceso del otro congelado: medio muerto, dos reintentos que conectan y nadie termina (T_SETUP) = tercer medio muerto en 10 min → CONGELADO ~10 min sin una sola llamada; al salir, un intento', YO, [0.5], pasos);
+  // congelado (2 min): aunque se le vea y se le quiera, ni una llamada
+  for (let k = 1; k <= 5; k++) { pasos.push([['setWants', 'app', [want(B, 3)], t + k * 20000 - 10, 0], {}]); pasos.push([['seen', B, MB, -60, false, t + k * 20000], {}]); pasos.push([['tick', t + k * 20000 + 10], k === 3 ? { [B]: F } : {}]); }
+  pasos.push([['setWants', 'app', [want(B, 3)], t + 110000, 0], {}]);
+  pasos.push([['seen', B, MB, -60, false, t + 119000], {}]);
+  pasos.push([['tick', t + 119899], { [B]: F }]);
+  pasos.push([['tick', t + 119900], { [B]: F }]);
+  caso('D3 (S3/S12) el proceso del otro congelado: medio muerto, dos reintentos que conectan y nadie termina (T_SETUP) = tercer medio muerto en 10 min → CONGELADO ~2 min (dueño 28-11: pausas de 2 a 10 min) sin una sola llamada; al salir, un intento', YO, [0.5], pasos);
 })();
 caso('D4 (S4) congelado y la app dice que se le oyó por otro camino (alive): sale del congelado; la espera sorteada del último fallo sigue valiendo; un sello repetido no cuenta dos veces', YO, [0.5], [
   [['seen', B, MB, -60, false, 1000], {}],
