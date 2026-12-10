@@ -796,10 +796,16 @@ export function _vaultGetOrCreateContact(nexoId, displayName, deviceName) {
   return Promise.resolve();
 }
 
+// 10-12 (AREAS (a)3): lo RECIBIDO que aún se está guardando (fuera de _payloadChain). La puerta de llegadas (llegadas.js) espera a que
+// esto quede vacío —un hecho— en vez de adivinar con «nada nuevo en 500 ms».
+var _rxSaving = new Set();
+export function rxSavesPending() { return _rxSaving.size ? Promise.all(Array.from(_rxSaving)).then(function() { return rxSavesPending(); }) : Promise.resolve(); }
 export function _vaultAppendMessage(nexoId, msg, isOwn) {
   try {
     if (window.vaultAppendMessage && typeof window.vaultAppendMessage === 'function') {
-      return window.vaultAppendMessage(nexoId, msg, isOwn);
+      var pr = Promise.resolve(window.vaultAppendMessage(nexoId, msg, isOwn));
+      if (!isOwn) { var done = pr.then(function() {}, function() {}); _rxSaving.add(done); done.then(function() { _rxSaving.delete(done); }); }
+      return pr;
     }
   } catch (e) {}
   return Promise.resolve();
