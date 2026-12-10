@@ -36,8 +36,36 @@ export const netPublish = {
   // Sobres que le mandé a ese relé en el último minuto
   _relaySent(r, now) {
     var t = r._sentT || (r._sentT = []);
+    // 10-12 ((b)8): lo que la parte nativa le mandó a este relé con la app oculta (netBgDrain → _mergeBgSent) también cuenta: el relé
+    // cuenta por dirección IP, no por quién de los dos lo mandó
+    var ext = this._extSent && r.url && this._extSent[r.url];
+    if (ext) { delete this._extSent[r.url]; ext.forEach(function(x) { if (t.indexOf(x) < 0) t.push(x); }); t.sort(function(a, b) { return a - b; }); }
     while (t.length && now - t[0] > QUOTA_WIN_MS) t.shift();
     return t.length;
+  },
+  // 10-12 ((b)8, diag. 3264: damus «noting too much» al PRIMER sobre al volver a la app): con la app oculta publica la parte nativa y lleva
+  // SU cuenta por relé del último minuto y SU tope aprendido. Al volver, la app empezaba en cero y el relé ya tenía lo del nativo. Ahora
+  // netBgDrain los trae: sent (url → [ms]) se suma a la cuenta de la app; cupo (url → {cap, at}) se queda si es MÁS BAJO que el de la app.
+  _mergeBgSent(sent, cupo) {
+    var now = Date.now(), self = this;
+    if (sent && typeof sent === 'object') Object.keys(sent).forEach(function(u) {
+      var a = Array.isArray(sent[u]) ? sent[u].map(Number).filter(function(x) { return x > 0 && x <= now + 1000 && now - x < QUOTA_WIN_MS; }) : [];
+      if (!a.length) return;
+      var ext = self._extSent || (self._extSent = {});
+      ext[u] = (ext[u] || []).concat(a);
+    });
+    if (cupo && typeof cupo === 'object') {
+      var m = null;
+      Object.keys(cupo).forEach(function(u) {
+        var c = cupo[u], cap = c && Number(c.cap), at = c && Number(c.at);
+        if (!(cap >= 1) || !(at > 0) || at > now + 1000) return;
+        var nuevo = cupoRele({ cap: cap, at: at }, _relayHost(u), now), actual = self._relayCap(u, now);
+        if (!nuevo || (actual && nuevo >= actual)) return;
+        m = self.state.relayCupo || (self.state.relayCupo = {});
+        m[u] = { cap: cap, at: at };
+      });
+      if (m) try { self._saveState(); } catch (e) {}
+    }
   },
   _relayCap(u, now) { var m = this.state && this.state.relayCupo; return cupoRele(m && m[u], _relayHost(u), now); },
   // ¿Este relé está lleno este minuto para este sobre? prio: 'alta' (o nada), 'estado' o 'sincro' (politica_reles.CUPO_PARTE)
