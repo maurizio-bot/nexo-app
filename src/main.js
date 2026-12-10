@@ -89,6 +89,7 @@ import './styles/estados.css'; // 3169: pantalla Estados (estados_screen.js)
 import './styles/links.css'; // 3161: enlaces y «Enviar a…» (aquí y no en links.js/share_in.js: las pruebas cargan esos módulos con Node, que no lee .css)
 import './styles/chat_tools.css'; // 3219: silenciar, destacados y fijados (chat_mute/chat_star/chat_pin/chat_menu)
 import './styles/envio_estado.css'; // dueño 07-12: el envio de un mensaje que no sale (envio_estado.js)
+import { envioSvg } from './ui/envio_estado.js'; // dueño 08-12: el mismo círculo en la cabecera («Conectando…»)
 import { NEXO_DIAG } from './core/nap.js';
 import { NexoApp, DEBUG } from './app/nexo_app.js';
 import { rem } from './ui/rem.js';
@@ -292,7 +293,9 @@ var _VIA_WORD = { wifi: 'Wi-Fi', internet: 'Internet', bluetooth: 'Bluetooth', j
 // (tooltip accesible). html = ico + note (gancho de pruebas). mtu<60 por Bluetooth marca «señal débil» (ronda 2798).
 function _subtitleFor(via, mtu) {
   // P2 (dueño 01-11): contacto dormido al que acabamos de mandar el «toque» FCM al abrir el chat; mientras llega su presencia, «Conectando…»
-  if (via === 'waking') { var cn = _t('st_connecting', 'Conectando…'); return { ico: '', note: cn, html: cn, text: cn }; }
+  // Dueño 08-12: donde va el símbolo del camino, el MISMO círculo que gira al esperar el envío de un mensaje (envio_estado.js), sin la
+  // palabra «Conectando…» (queda solo como texto accesible)
+  if (via === 'waking') { var cn = _t('st_connecting', 'Conectando…'); var wi = '<span class="via-ico via-wait" role="img" aria-label="' + cn + '">' + envioSvg(false) + '</span>'; return { ico: wi, note: '', html: wi, text: cn }; }
   if (!_VIA_ICON[via]) return { ico: '', note: '', html: '', text: '' };
   var weak = via === 'bluetooth' && mtu > 0 && mtu < 60, weakTxt = _t('st_weak_signal', 'señal débil');
   var ico = '<span class="via-ico" role="img" aria-label="' + _VIA_WORD[via] + '">' + _VIA_ICON[via] + '</span>';
