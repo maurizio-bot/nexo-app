@@ -21,6 +21,8 @@
     tras (b)8: quita la espera de ~1 h de cada zona.
   Aplicar cada parche: rama desde NEXOCHAT, `git apply docs/parches/<x>.patch`, roja antes con `builds/` anterior, zona, `subir.js revisar`.
 ## Cola (chicos, hasta dom 13-12 02:00; dueño 10-12)
+0. **Relleno primero (dueño 10-12 13:40):** «Nunca parado» `docs/parches/nunca_parado.md` (R1–R6, B22 en gancho_stop.js, 5 pruebas,
+   la (a) roja antes; toca B5: permiso en pantalla). Escribirlo en worktree mientras corra una zona; si B16–B21 usan números, el siguiente.
 1. (b)8 hasta APK verde. 2. Método B16–B21 (sin APK). 3. P6 → APK. 4. (b)9 → APK (falta: aviso temprano por OK, no por rxAt).
 5. P7 (`docs/parches/diag3278_P7_lan_carga.md`): lan `_carga()` solo mira ese enlace → lan=MALO con buena señal.
 6. Inestables: medición de caminos ×4, archivo a teléfono apagado ×2, S1 ×2 → esperar el «porque:» del CI.
