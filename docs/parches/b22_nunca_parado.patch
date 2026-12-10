@@ -1,0 +1,84 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 5c59be7b..2f4a859e 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -45,6 +45,8 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
+ - **Cierre a ~200 000 tokens:** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
+   curso: TRASPASO, todo subido, candado soltado, crear la sesión siguiente (`create_session`, «Sigue») y avisar en una línea.
+ - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
++- **Nunca parado (dueño 10-12, REVISION «Nunca parado», B22):** esperar una zona, el CI o al dueño no es cerrar el turno: se toma el
++  Relleno (R1 paquete siguiente en worktree · R2 diagnósticos · R3 seguridad · R4 inestables · R5 documentos · R6 código chico).
+ 
+ ## Probar y subir
+ - **Qué documento manda:** sesiones, pruebas y subida: **`docs/REVISION.md`** (ganchos en `.claude/settings.json`; no se aflojan sin el
+diff --git a/docs/REVISION.md b/docs/REVISION.md
+index 52dda142..d88e6c3f 100644
+--- a/docs/REVISION.md
++++ b/docs/REVISION.md
+@@ -111,6 +111,35 @@ no tocan la app pasan por `revisar` (las prueba el CI) y se publican sin APK (pa
+ 4. Si una revisión pasa de **60 min**, el CI está saturado: ver si van dos a la vez (10-12, B7; la regla vieja «> 40 min = paquete
+    grande» era imposible: una revisión normal tarda 38–41 min).
+ 
++## Nunca parado (dueño 10-12: «siempre hay algo que hacer; que se queden parados no me parece») — B22
++
++PORQUÉ (medido): el 10-12 a las 12:58 la sesión de trabajo cerró el turno con «espero la zona de (b)8 (~1 h)» y no hizo nada en esa
++hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría la espera del CI y como consejo.
++
++1. **Esperar no es cerrar el turno.** Toda espera de más de ~5 min (la zona, el CI de `rev/*` o de NEXOCHAT, una decisión del dueño,
++   otra sesión) se aprovecha: la zona o el aviso del CI van en segundo plano y la sesión toma el primer punto del **Relleno** que se
++   pueda hacer. Al llegar el hecho (zona terminada, CI verde o rojo), el relleno queda con commit en su rama, se atiende lo principal
++   (publicar o arreglar el rojo) y se vuelve al relleno.
++2. **Relleno, en este orden** (ESTANDAR §4.0: usuario → seguridad → robustez → funcionalidad); cada punto ≤ 40 min, con commit y push
++   en su rama:
++   - **R1. El paquete siguiente de la Cola**, en un worktree: causa raíz, código y la prueba que debe salir roja antes. Se escribe
++     pero NO se corre mientras siga la zona (la carga da rojas falsas); se corre al terminar.
++   - **R2. Diagnósticos nuevos de la última build:** apuntarlos (`diagnosticos.json`, `tiempos_conexion.cjs`, `generar.py`); si muestran
++     una falla de la app, `docs/parches/diagNNNN_*.md` con causa y arreglo, y el paquete a la Cola.
++   - **R3. Seguridad:** un punto abierto de la auditoría o de `AREAS` «Seguridad», revisado en el código con grep; hallazgo y arreglo
++     como parche, y el arreglo a la Cola.
++   - **R4. Pruebas inestables:** el «porque:» del CI y `inestables.json` → causa y arreglo escritos.
++   - **R5. Documentos:** `AREAS` al día (lo hecho, con su APK), `INDICE`, lo viejo al historial. Con `[skip ci]`.
++   - **R6. Mejoras reales de código sin paquete** (lo chico de `AREAS` «Orden de trabajo» con [sin dueño]): como R1.
++3. **Cuándo SÍ se cierra el turno:** (a) una decisión del dueño que frena todo lo que queda (raro: regla 2 de «Trabajo sin el dueño»);
++   (b) cierre por contexto (B10) o tema terminado → relevo; (c) límite semanal agotado. Fuera de eso, cerrar con «espero…» es estar
++   parado.
++4. **Forzado (B22, `gancho_stop.js`):** con una espera en curso (`zona.js` corriendo en el contenedor, o el CI de lo subido en curso con
++   su revisión programada) y sin trabajo nuevo en 20 min (ningún commit de una rama local ni archivo cambiado, en el repo o en un
++   worktree), el gancho no deja cerrar el turno y pide el Relleno o la excepción del punto 3. Frena una vez por cierre
++   (`stop_hook_active`, como B4) y repite a los 30 min si sigue igual.
++5. **Indicador (domingo):** turnos cerrados en espera sin relleno (meta **0**) y paquetes preparados durante esperas.
++
+ ## Trabajo sin el dueño (dueño 09-12: «que sigan mientras yo no esté»)
+ 
+ 1. **Cola nunca vacía:** al acabar la Cola del TRASPASO, la sesión toma el primer pendiente del «Orden de trabajo» de `docs/AREAS.md`
+@@ -149,6 +178,7 @@ no tocan la app pasan por `revisar` (las prueba el CI) y se publican sin APK (pa
+ | B8 | Sello en el CI | v2: que el CI de NEXOCHAT publique una huella sin revisión verde en `rev/*` (v1: sin `Sello-revision`); para en ~1 min | `tests/sim/sello_ci.js` + `build-apk.yml` |
+ | B9 | Reloj (H3) | Los ganchos de inicio y cierre muestran las horas desde la última APK verde y piden cerrar el paquete a las 2 h con código listo | `inicio_revision.js` + `gancho_stop.js` |
+ | B10 | Contexto (H3) | Avisa a ~180 000 tokens y, pasados ~200 000, pide cerrar al terminar el paquete (lee el uso de la transcripción) | `gancho_stop.js` |
++| B22 | Nunca parado | Cerrar el turno mientras corre una zona o un CI vigilado sin trabajo nuevo en 20 min (frena una vez; repite a los 30 min) | `tests/sim/gancho_stop.js` |
+ 
+ Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).
+ 
+diff --git a/tests/sim/ganchos.test.js b/tests/sim/ganchos.test.js
+index 5f9bba9e..70a63ff7 100644
+--- a/tests/sim/ganchos.test.js
++++ b/tests/sim/ganchos.test.js
+@@ -166,6 +166,18 @@ try {
+   ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 201000 }).length === 1, 'B10: pasado 200 000 pide cerrar');
+   ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 215000 }).length === 0 && S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 221000 }).length === 1, 'B10: vuelve a pedir cada +20 000');
+   ok(S.avisosH3(repo, { session_id: 'otra' }, { ahora: T0, fuenteAPK: sinApk, tokens: 185000 }).length === 1, 'B10: otra sesión empieza de cero');
++  // B22 (dueño 10-12, «Nunca parado»): con una espera en curso (zona o CI vigilado) y sin trabajo nuevo en 20 min, no se cierra el turno
++  const M = 60000, e3 = { session_id: 'sesion-b22' }, enCurso = () => ({ estado: 'en_curso' });
++  const ahoraR = Date.now(); // los commits del repo de juguete son de ahora mismo
++  ok(S.parado(repo, e3, { ahora: ahoraR + 60 * M, zona: true, estadoCI: enCurso }) !== null, 'B22 (a): zona corriendo y nada nuevo en 20 min frena');
++  ok(S.parado(repo, { session_id: 'b22b' }, { ahora: ahoraR + 5 * M, zona: true, estadoCI: enCurso }) === null, 'B22 (b): zona corriendo con un commit de hace 5 min deja pasar');
++  ok(S.parado(repo, { session_id: 'b22c' }, { ahora: ahoraR + 60 * M, zona: false, estadoCI: () => ({ estado: 'verde' }) }) === null, 'B22 (c): sin espera deja pasar');
++  ok(S.parado(repo, e3, { ahora: ahoraR + 70 * M, zona: true, estadoCI: enCurso }) === null && S.parado(repo, e3, { ahora: ahoraR + 91 * M, zona: true, estadoCI: enCurso }) !== null, 'B22 (e): avisado hace 10 min no repite; a los 30 min vuelve a frenar');
++  CA.grabar(repo, [{ sha: 'd4', rama: 'rev/d4', tipo: 'revision', at: 'x', trigger: 'trig_d4' }]);
++  ok(/CI/.test(S.parado(repo, { session_id: 'b22f' }, { ahora: ahoraR + 60 * M, zona: false, estadoCI: enCurso }) || ''), 'B22: el CI en curso con su revisión programada también es espera');
++  try { fs.unlinkSync(HU.SUBIDA(repo)); } catch (e) { /* */ }
++  let salida = 0; try { execSync('node ' + JSON.stringify(path.join(__dirname, 'gancho_stop.js')), { input: '{"stop_hook_active":true}', stdio: ['pipe', 'ignore', 'ignore'] }); } catch (e) { salida = e.status; }
++  ok(salida === 0, 'B22 (d): stop_hook_active deja pasar');
+ } catch (e) { fails.push('excepción: ' + (e.stack || e.message)); }
+ // H1 (asíncrono): el CI de NEXOCHAT se salta las pruebas solo si el MISMO árbol salió verde en rev/* (ejecuciones simuladas)
+ async function pruebasH1() {
