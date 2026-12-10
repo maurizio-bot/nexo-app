@@ -1,0 +1,164 @@
+diff --git a/src/net/net_relays.js b/src/net/net_relays.js
+index f1ab4782..3b0eca03 100644
+--- a/src/net/net_relays.js
++++ b/src/net/net_relays.js
+@@ -356,7 +356,7 @@ export const netRelays = {
+     self._resyncAt = now;
+     var n = 0;
+     self.relays.forEach(function(r) { if (r.open && r.ws && r.sub) { self._subscribe(r, fromMs); n++; } });
+-    if (n) console.log('[NET] Sin confirmación de ' + (why || '?') + ': vuelvo a pedir a ' + n + ' relé(s) lo reciente (desde la vuelta anterior, 2 min como mucho; el envío salió hace ' + Math.round((now - fromMs) / 1000) + ' s)'); // i18n-ok: registro
++    if (n) console.log('[NET] Sin confirmación de ' + (why || '?') + ': vuelvo a pedir a ' + n + ' relé(s) lo reciente (desde la vuelta anterior, 2 min como mucho' + (typeof fromMs === 'number' && fromMs > 0 ? '; el envío salió hace ' + Math.round((now - fromMs) / 1000) + ' s' : '') + ')'); // i18n-ok: registro (P7c, diag. 3278: sin hora de envío —«deslizar abajo»— decía «hace NaN s»)
+     return n;
+   },
+   _subscribe(r, fromMs, tagsOnly) {
+diff --git a/src/ui/ble_ack.js b/src/ui/ble_ack.js
+index 4e533b0c..de9d33cf 100644
+--- a/src/ui/ble_ack.js
++++ b/src/ui/ble_ack.js
+@@ -222,6 +222,14 @@ export class BleAckSystem {
+   // 2975: ¿hay un archivo/texto largo yendo o viniendo por ESE enlace exacto (p. ej. "lan:nx…")? Lo usa el latido del Wi-Fi para
+   // no tomar por mala señal la ida y vuelta inflada por la propia carga (una transferencia por Bluetooth con el mismo contacto
+   // no carga el Wi-Fi: por eso aquí no se resuelve al contacto como en hasActiveTransfer).
++  // P7 (10-12, diag. 3278): ¿hay un archivo/texto largo yendo o viniendo por CUALQUIER enlace Wi-Fi local (lan:/wd:) de este teléfono?
++  // La red local es una sola: un archivo a la tablet infla la ida y vuelta del latido con todos los contactos de esa Wi-Fi.
++  hasActiveLocalTransfer() {
++    var now = Date.now(), busy = false, loc = function(d) { return /^(lan|wd):/i.test(String(d || '')); };
++    this.outgoingStreams.forEach(function(s) { if (!busy && s && !s.aborted && loc(s.deviceId) && now - (s.lastAckAt || s.startTime || now) < XFER_STUCK_MS) busy = true; });
++    this.incomingBuffers.forEach(function(b) { if (!busy && b && loc(b.deviceId) && now - (b.lastActivity || 0) < 30000) busy = true; });
++    return busy;
++  }
+   hasActiveTransferOn(deviceId) {
+     var id = _normMac(deviceId), now = Date.now(), busy = false;
+     this.outgoingStreams.forEach(function(s) { if (!busy && s && !s.aborted && _normMac(s.deviceId) === id && now - (s.lastAckAt || s.startTime || now) < XFER_STUCK_MS) busy = true; });
+diff --git a/src/ui/calidad_live.js b/src/ui/calidad_live.js
+index 50b922aa..deed47e1 100644
+--- a/src/ui/calidad_live.js
++++ b/src/ui/calidad_live.js
+@@ -193,6 +193,13 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
+   var from = _nid(p.from);
+   if (!nx || (from && from !== nx)) return true;
+   if (p.ts && Math.abs(Date.now() - Number(p.ts)) > 300000) return true; // viejo (guardado en un relé): ya no dice nada de ahora
++  // P7e (10-12, diag. 3278): el mismo aviso sale por 2–3 caminos a la vez (Wi-Fi, Bluetooth, internet) con el MISMO ts; cada copia
++  // repetía «me dice …», la respuesta y el cambio de camino. Se atiende la primera copia; las demás se descartan por (ts, camino, rango).
++  if (p.ts) {
++    var dk = nx + '|' + p.ts + '|' + p.c + '|' + p.r + '|' + (p.re ? 1 : 0), vis = this._cqVisto || (this._cqVisto = new Map());
++    if (vis.has(dk)) return true;
++    vis.set(dk, 1); if (vis.size > 200) vis.delete(vis.keys().next().value);
++  }
+   if (p.e) this._guardaEst(nx, p.e, _carrilDe(d));                   // P1: su estado (internet, enlaces, puente, Wi-Fi Direct)
+   if (p.c === undefined && p.r === undefined) { if (p.e && !p.re) this.avisarEst(nx, true); return true; } // P1: «cq» solo de estado
+   if (!AVISA[p.c] || !/^[bim]$/.test(String(p.r))) return true;
+diff --git a/src/ui/lan.js b/src/ui/lan.js
+index 2db1d4c8..187aa187 100644
+--- a/src/ui/lan.js
++++ b/src/ui/lan.js
+@@ -208,7 +208,13 @@ export class LanLink {
+     return false;
+   }
+   // ¿Hay un archivo/texto largo yendo o viniendo por ESTE enlace Wi-Fi? (2975: el latido viaja por el mismo canal y se infla por la carga)
+-  _carga(nx) { var ack = this.ble && this.ble.ackSystem; try { return !!(ack && typeof ack.hasActiveTransferOn === 'function' && ack.hasActiveTransferOn('lan:' + nx)); } catch (e) { return false; } }
++  // P7 (10-12, diag. 3278: 2 archivos de 26 MB a la tablet → «Señal Wi-Fi mala» con el Vivo a −50 dBm): cuenta también lo que va por
++  // OTRO enlace local de este teléfono (lan:/wd:), no solo el de este contacto: la Wi-Fi es la misma y la cola sube para todos.
++  _carga(nx) {
++    var ack = this.ble && this.ble.ackSystem;
++    try { if (ack && typeof ack.hasActiveTransferOn === 'function' && ack.hasActiveTransferOn('lan:' + nx)) return true; } catch (e) {}
++    try { return !!(ack && typeof ack.hasActiveLocalTransfer === 'function' && ack.hasActiveLocalTransfer()); } catch (e) { return false; }
++  }
+   // 06-12 (hallazgo 2): la señal del Wi-Fi local que cuenta para la calidad: con carga la ida y vuelta no vale (rtt −1 = sin dato); solo
+   // «sin recibir». Única fuente para lan.js y calidad_live.js.
+   senal(nexoId) {
+diff --git a/tests/sim/calidad.js b/tests/sim/calidad.js
+index acd19fa3..525014e5 100644
+--- a/tests/sim/calidad.js
++++ b/tests/sim/calidad.js
+@@ -91,6 +91,14 @@ const { importSrc } = require('./srcmod');
+   r.Q10_sin_alternativa = !!(zA && zB && zA.alt === null && zB.alt === null);
+   r.Q10_falso_remitente = QB.onPeer({ type: 'cq', from: 'nxcccccccc', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa') === true && QB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
+   r.Q10_viejo = (QB.onPeer({ type: 'cq', ts: Date.now() - 600000, from: 'nxaaaaaaaa', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa'), QB.rangoDe('nxaaaaaaaa', 'ble') === 'i');
++  // P7e (10-12, diag. 3278): el MISMO aviso (mismo ts) llega por Wi-Fi y por internet: se atiende una vez
++  { const L = [], l0 = console.log; console.log = (m) => L.push(String(m)); const tsR = Date.now() - 1000;
++    QB.onPeer({ type: 'cq', ts: tsR, from: 'nxaaaaaaaa', c: 'lan', r: 'i', alt: [], re: 1 }, 'net:nxaaaaaaaa');
++    QB.onPeer({ type: 'cq', ts: tsR, from: 'nxaaaaaaaa', c: 'lan', r: 'i', alt: [], re: 1 }, 'lan:nxaaaaaaaa');
++    QB.onPeer({ type: 'cq', ts: tsR + 5, from: 'nxaaaaaaaa', c: 'lan', r: 'b', alt: [], re: 1 }, 'net:nxaaaaaaaa');
++    console.log = l0;
++    const dice = L.filter((x) => /me dice: lan=/.test(x));
++    r.P7e_copia_repetida_una_vez = dice.length === 2 && /lan=i/.test(dice[0]) && /lan=b/.test(dice[1]); }
+   // Q11 (E3)
+   const { bleStartup } = await importSrc('ui/ble_startup.js');
+   const { BLE_LINK_VIEW_METHODS } = await importSrc('ui/ble_link_view.js');
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index f2d10b39..101bca2a 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -99,6 +99,7 @@ const SCENARIOS = [
+   { name: '3209 (diag. Motorola 02-12 16:02): una cola por un puente que no confirma ya no deja esperando a los textos chicos (la espera «otro envío avanza» cuenta solo ACKs de verdad y en el mismo camino), el resto de la cola sale por internet en cuanto hay camino directo, y los textos largos no se prueban uno por uno por un puente que no confirmó', args: ['puentecola.js'], tag: 'PUENTECOLA', checks: { resultado: (v) => v === 'OK' } },
+   { name: '3353 (dueño 27-11, diag. S24 23:33): por internet un trozo de texto que un relé ya guardó no se republica (ni en la siguiente vuelta de pendientes, 30 min); un solo calendario de espera con toque (15→120 s) y ⏳ a los 10 min; contraprueba: sin guardado se reenvía como siempre; archivos, puentes y Bluetooth no cambian; 06-12: un NACK olvida la marca «guardado» de esos trozos', args: ['reenvionet.js'], tag: 'REENVIONET', checks: { resultado: (v) => v === 'OK' } },
+   { name: '06-12 (diag. S24 3229: 9090 de 9616 eventos bajados ya vistos): «vuelvo a pedir a los relés» pide a cada relé solo desde su vuelta anterior (10 s de margen), no otra vez 2,5 min; contraprueba: 1.ª vuelta y relé nuevo piden el tope, el freno de 15 s y la suscripción normal no cambian', args: ['resyncrepetido.js'], tag: 'RESYNCREPETIDO', checks: { resultado: (v) => v === 'OK' } },
++  { name: 'P7 (10-12, diag. 3278: archivos de 26 MB a la tablet por Wi-Fi local → «Señal Wi-Fi mala» con otro contacto en la misma Wi-Fi a −50 dBm): la carga de CUALQUIER enlace local de este teléfono (lan:/wd:) quita la ida y vuelta inflada de la señal; contrapruebas: Bluetooth/internet o un envío atascado no cuentan', args: ['lancarga.js'], tag: 'LANCARGA', checks: { resultado: (v) => v === 'OK' } },
+   { name: '28-11 (diag. S24 ↔ Austin 27-11 09:45, reenvío sin fin): un contacto que me perdió confirma sin firma válida → se le pide el intercambio de claves (≤ 1 cada 10 min) y a la 3.ª vez se avisa al usuario una vez al día; la confirmación sin firma sigue sin valer', args: ['lostme.js'], tag: 'LOSTME', checks: { resultado: (v) => v === 'OK' } },
+   { name: '28-11 (dueño: fotos de perfil y de grupo que no se recorten tanto y con buena calidad): al elegir la foto se abre el ajuste en un círculo (mover, acercar y alejar hasta verla entera, lo de fuera con la misma foto desenfocada); sale a 384 px (antes 160) y cabe en el tope; Cancelar no da error (Chromium a 360 px; contraprueba: antes se cortaba sola al cuadrado del centro)', args: ['fotoajuste.js'], tag: 'FOTOAJUSTE', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'FASE 1 internet (28-11): la política de relés común app/nativo da lo que dicen los vectores compartidos (tests/vectores/politica_reles.json; RelayPolicyTest.kt usa los mismos) y net_publish usa esa misma política', args: ['politicareles.js'], tag: 'POLITICARELES', checks: { resultado: (v) => v === 'OK' } },
+diff --git a/tests/sim/lancarga.js b/tests/sim/lancarga.js
+new file mode 100644
+index 00000000..e0048b00
+--- /dev/null
++++ b/tests/sim/lancarga.js
+@@ -0,0 +1,34 @@
++// P7 (10-12, diag. 3278: el S24 mandaba 2 archivos de 26 MB a la tablet por Wi-Fi local y el Vivo, en la MISMA Wi-Fi a −50 dBm,
++// marcaba «Señal Wi-Fi mala» con el S24 —ida y vuelta 3572 ms, 1 s sin recibir— y movía lo suyo a otro camino). La carga se buscaba
++// solo en el enlace de ESE contacto; la red local es una sola y la cola sube para todos. Ahora cuenta también lo que va por otro
++// enlace local de este teléfono (lan:/wd:).
++//  (1) archivo saliendo a C por Wi-Fi → la señal con B no usa la ida y vuelta (carga) · (2) lo mismo con un archivo entrando por
++//  Wi-Fi Direct · (3) contraprueba: un archivo por Bluetooth o por internet NO es carga del Wi-Fi local (la ida y vuelta cuenta) ·
++//  (4) contraprueba: un envío atascado (sin acuses hace mucho) no cuenta.
++// Uso: node lancarga.js
++'use strict';
++const { importSrc } = require('./srcmod');
++(async () => {
++  const r = { prueba: 'lancarga' };
++  const { BleAckSystem } = await importSrc('ui/ble_ack.js');
++  const { LanLink } = await importSrc('ui/lan.js');
++  const ack = Object.create(BleAckSystem.prototype); ack.outgoingStreams = new Map(); ack.incomingBuffers = new Map();
++  const lan = Object.create(LanLink.prototype); lan.ble = { ackSystem: ack };
++  lan.links = new Map([['nxbbbbbbbb', { up: true, rtt: 3572, idle: 1000 }]]);
++  const sg = () => lan.senal('nxbbbbbbbb') || {};
++  r.sin_carga_rtt_cuenta = sg().rtt === 3572 && !sg().carga;
++  ack.outgoingStreams.set('f1', { deviceId: 'lan:nxcccccccc', startTime: Date.now(), lastAckAt: Date.now() });
++  r.archivo_a_otro_por_wifi_es_carga = sg().carga === true && sg().rtt === -1;
++  ack.outgoingStreams.clear(); ack.incomingBuffers.set('i1', { deviceId: 'wd:nxcccccccc', lastActivity: Date.now() });
++  r.entrando_por_wifi_direct_es_carga = sg().carga === true;
++  ack.incomingBuffers.clear();
++  ack.outgoingStreams.set('f2', { deviceId: 'AA:BB:CC:DD:EE:FF', startTime: Date.now(), lastAckAt: Date.now() });
++  ack.outgoingStreams.set('f3', { deviceId: 'net:nxcccccccc', startTime: Date.now(), lastAckAt: Date.now() });
++  r.bluetooth_o_internet_no = sg().carga === false && sg().rtt === 3572;
++  ack.outgoingStreams.clear(); ack.outgoingStreams.set('f4', { deviceId: 'lan:nxcccccccc', startTime: Date.now() - 3600000, lastAckAt: Date.now() - 3600000 });
++  r.atascado_no = sg().carga === false;
++  const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
++  r.resultado = ok ? 'OK' : 'FALLO';
++  console.log('LANCARGA ' + JSON.stringify(r));
++  process.exit(ok ? 0 : 1);
++})().catch((e) => { console.log('LANCARGA ' + JSON.stringify({ prueba: 'lancarga', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 300) })); process.exit(1); });
+diff --git a/tests/sim/resyncrepetido.js b/tests/sim/resyncrepetido.js
+index b9be8263..0ade081b 100644
+--- a/tests/sim/resyncrepetido.js
++++ b/tests/sim/resyncrepetido.js
+@@ -3,6 +3,7 @@
+ // últimos 2,5 min (tope RESYNC_MAX_BACK_MS + 30 s) a cada relé: lo ya pedido en la vuelta anterior bajaba otra vez, ~5 veces por relé.
+ // Lo guardado que ya trajo una vuelta no se pierde; lo que pudo perderse es lo repartido EN VIVO DESPUÉS de esa vuelta: basta pedir desde
+ // la vuelta anterior (con 10 s de margen). Contraprueba: la primera vuelta y un relé que no se pidió antes piden como siempre.
++// P7c (10-12, diag. 3278): sin hora de envío («deslizar abajo») el registro decía «el envío salió hace NaN s».
+ // Uso: node resyncrepetido.js [dir_build]
+ 'use strict';
+ const { importSrc } = require('./srcmod');
+@@ -41,6 +42,11 @@ const { importSrc } = require('./srcmod');
+   // contraprueba: una suscripción normal (sin resync) no cambia: desde lastSeen − margen
+   net._subscribe(net.relays.get('wss://a'));
+   r.normal_no_cambia = reqs.length === 1 && reqs[0].since === Math.floor(net.state.lastSeen / 1000) - 120;
++  // P7c (diag. 3278): «deslizar abajo» llama sin hora de envío: el registro no dice «hace NaN s»
++  const logs = [], log0 = console.log; console.log = (m) => logs.push(String(m));
++  now += 20000; net.resync('deslizar abajo en el chat');
++  console.log = log0;
++  r.sin_hora_sin_nan = logs.some((l) => /deslizar abajo/.test(l)) && !logs.some((l) => /NaN/.test(l));
+   Date.now = realNow;
+ 
+   const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
