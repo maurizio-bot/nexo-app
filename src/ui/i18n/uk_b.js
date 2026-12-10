@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} застосував(-ла) фон, яким ви поділилися",
   wp_ok_already: "У {name} цей фон уже застосовано",
   wp_shared_ok: "Надіслано ✓ — {name} застосував(-ла) його",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Зараз",
+  rel_min: "{n} хв тому",
+  rel_hm: "{h} год {m} хв тому",
+  rel_days: "{n} дн тому",
+  rel_weeks: "{n} тиж тому",
+  rel_mon: "{n} міс тому",
+  rel_mons: "{n} міс тому",
 };

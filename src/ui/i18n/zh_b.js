@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} 已应用你分享的背景",
   wp_ok_already: "{name} 之前就已应用这个背景",
   wp_shared_ok: "已分享 ✓ — {name} 已应用",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "刚刚",
+  rel_min: "{n}分钟前",
+  rel_hm: "{h}小时{m}分钟前",
+  rel_days: "{n}天前",
+  rel_weeks: "{n}周前",
+  rel_mon: "{n}个月前",
+  rel_mons: "{n}个月前",
 };

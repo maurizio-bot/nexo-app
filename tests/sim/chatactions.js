@@ -175,6 +175,9 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   r.emoji_piel = eo ? eo('👍🏽') : null;         // 1 (tono de piel)
   r.emoji_bandera = eo ? eo('🇲🇽') : null;       // 1 (bandera)
   r.emoji_muchos = eo ? eo('😀😁😂😃') : null;   // 0 (más de 3)
+  // dueño 09-12: hora del último mensaje en la lista, relativa (roja antes: «5m», «14:32», «Ayer», «Lun»)
+  const rt = A.win.__nexoRelTime, N0 = 1800000000000, M = 60000;
+  r.hora_relativa = rt ? [rt(N0 - 20000, N0), rt(N0 - 5 * M, N0), rt(N0 - 200 * M, N0), rt(N0 - 3 * 1440 * M, N0), rt(N0 - 15 * 1440 * M, N0), rt(N0 - 35 * 1440 * M, N0), rt(N0 - 70 * 1440 * M, N0)].join('|') : null;
   r.emoji_texto = eo ? eo('hola') : null;       // 0
   r.emoji_mixto = eo ? eo('😀 hola') : null;    // 0 (emoji + texto)
   // 3) Copiar

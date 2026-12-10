@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name}さんがあなたの共有した背景を適用しました",
   wp_ok_already: "{name}さんはこの背景をすでに適用しています",
   wp_shared_ok: "共有済み ✓ — {name}さんが適用済み",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "たった今",
+  rel_min: "{n}分前",
+  rel_hm: "{h}時間{m}分前",
+  rel_days: "{n}日前",
+  rel_weeks: "{n}週間前",
+  rel_mon: "{n}か月前",
+  rel_mons: "{n}か月前",
 };

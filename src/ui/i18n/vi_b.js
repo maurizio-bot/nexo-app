@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} đã áp dụng hình nền bạn chia sẻ",
   wp_ok_already: "{name} đã áp dụng hình nền này từ trước",
   wp_shared_ok: "Đã chia sẻ ✓ — {name} đã áp dụng",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Vừa xong",
+  rel_min: "{n} phút trước",
+  rel_hm: "{h} giờ {m} phút trước",
+  rel_days: "{n} ngày trước",
+  rel_weeks: "{n} tuần trước",
+  rel_mon: "{n} tháng trước",
+  rel_mons: "{n} tháng trước",
 };

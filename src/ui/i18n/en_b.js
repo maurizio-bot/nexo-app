@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} applied the wallpaper you shared",
   wp_ok_already: "{name} already had this wallpaper applied",
   wp_shared_ok: "Shared ✓ — {name} has it applied",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Now",
+  rel_min: "{n} min ago",
+  rel_hm: "{h} h {m} min ago",
+  rel_days: "{n} d ago",
+  rel_weeks: "{n} wk ago",
+  rel_mon: "{n} mo ago",
+  rel_mons: "{n} mo ago",
 };

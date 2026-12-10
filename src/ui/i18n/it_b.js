@@ -681,4 +681,12 @@ export default {
   wp_ok_applied: "{name} ha applicato lo sfondo che hai condiviso",
   wp_ok_already: "{name} aveva già questo sfondo applicato",
   wp_shared_ok: "Condiviso ✓ — {name} l'ha applicato",
+  // 10-12 (dueño 09-12): hora del último mensaje en la lista de chats, relativa
+  rel_now: "Ora",
+  rel_min: "{n} min fa",
+  rel_hm: "{h} h {m} min fa",
+  rel_days: "{n} g fa",
+  rel_weeks: "{n} sett fa",
+  rel_mon: "{n} mese fa",
+  rel_mons: "{n} mesi fa",
 };
