@@ -27,13 +27,16 @@ de sesiones (cerradas «Diagnósticos y plática» y la de revisión): CI #3266 
    hay que estar EN el commit de rev/*). R2 cupo/freno → Q de caudal en pesadorele. R3 local ≤ tope/1,5. R4 esperas en segundo plano.
 2. **E1 (B5):** CI en 8 máquinas; publicar lo verde antes de juntar; vigilar CI con bucle `gh api` en segundo plano.
 3. **P2+P3, P1, P4, P5 (diag. 3264; `docs/parches/diag3264_P1-P5.md`):** APKs separadas y seguidas (tren).
+3b. **Grupos (c) (dueño 10-12, decidido; tras el método de trabajo):** las llaves de los miembros se guardan SOLO para el grupo, ocultas,
+   NUNCA como contactos; en contactos solo quien el usuario agregue («Agregar a contactos» desde los miembros); salir o rechazar = se
+   borran. Cierra también S-2 (llaves sin verificar). Hoy `groups.js` los mete como contactos (ronda 2758): eso se quita.
 4. **Q5 (primal):** «too many gift wraps» y su «rate» pausa el relé ENTERO aunque el rechazado fuera un trozo «f»: ¿enseña tope?
 5. **Fila:** (a) «+» se salta la fila; (b) sin respuesta ~4,5 s → al final; (c) por NEXO ID; (d) `filaEmpuja` da el hueco al SIGUIENTE.
 6. Resúmenes 3260 (`git show 547704d:TRASPASO.md`, punto 5) · (b)7 nativo → (b)9 · (a)1–4 AREAS · (b)6 · (b)5 · (b)1 · (b)2 · (b)4 ·
    `reconecta.js S17` 1× · `inestables.js` 1×/día · despertador por BT · «→ ?» en archivos a medias (diag. 3264 hecho 7:
    `_msgContactMap`/`_msgDest` solo en memoria; guardarlos o leerlos del almacén en diag_state).
 ## Esperando al dueño
-- Grupos: ¿al aceptar un grupo se agregan las tarjetas de los miembros? · Estándar (b) memoria vieja; (d) emulador en CI.
+- Estándar (b) memoria vieja; (d) emulador en CI.
 
 ## Cuidado
 - **Dueño 09-12:** el nombre NUNCA va en el anuncio Bluetooth; solo tras conexión + clave. «Para y abre sesión» = obedecer YA.
