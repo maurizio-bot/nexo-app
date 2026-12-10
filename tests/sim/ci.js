@@ -695,6 +695,20 @@ function runOne(sc) {
         else {
           if (res.error) fails.push('error: ' + res.error);
           for (const [k, ok] of Object.entries(sc.checks)) if (!ok(res[k])) fails.push(k + ' = ' + JSON.stringify(res[k]));
+          // 10-12 (inestables B13): «resultado = FALLO» solo no dice POR QUÉ, y la que pasa al repetirse no deja su registro: se añaden
+          // los campos que la propia prueba marca mal (false, lista no vacía, robustez con pérdidas) para medir la causa en el CI
+          if (res.resultado && res.resultado !== 'OK') {
+            const why = [];
+            const walk = (o, pre) => { for (const [k, x] of Object.entries(o || {})) {
+              if (k in sc.checks || k === 'resultado' || k === 'error' || k === 'prueba' || k === 'build') continue;
+              if (x === false || (Array.isArray(x) && x.length)) why.push(pre + k + '=' + JSON.stringify(x).substring(0, 160));
+              else if (x === null) why.push(pre + k + '=null');
+              else if (x && typeof x === 'object' && !Array.isArray(x) && !pre) walk(x, k + '.');
+              else if (/perdidos|duplicados/.test(k) && x > 0) why.push(pre + k + '=' + x);
+            } };
+            walk(res, '');
+            if (why.length) fails.push('porque: ' + why.slice(0, 8).join('; '));
+          }
         }
       }
       resolve({ sc, secs, fails, tail: out.split('\n').slice(-25).join('\n') });
