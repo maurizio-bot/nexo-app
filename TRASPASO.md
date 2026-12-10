@@ -27,6 +27,8 @@
 - C2: qué hizo ya en Play (para reescribir TABLERO §1). Estándar (b) memoria vieja; (d) emulador en CI.
 
 ## Cuidado
+- **Dueño 10-12, plan hasta el reinicio semanal (dom 13-12 02:00 México):** terminar método + orden de documentos (Cola 0–2) y luego
+  SOLO pendientes chicos/medianos; probar la forma nueva de trabajar. Lo pesado, tras el reinicio. Comercial: solo documentos.
 - **Límite SEMANAL en aviso** (`rate_limit_info` seven_day «allowed_warning» a las 00:20): lo chico primero.
 - **Dueño 10-12, ESTANDAR §4.0:** decidir por usuario → su seguridad → robustez → funcionalidad; «fácil/así está hoy» NO es criterio.
 - **Dueño 10-12:** quiere SOLUCIONES con cada problema, no solo el problema. Respuestas cortas.
