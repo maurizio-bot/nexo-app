@@ -517,6 +517,8 @@ export class BleAckSystem {
     if (e1SendRetired()) return null; // SEG-4 / 3248 (A): ya no se cifra con el 1: se pide su paquete del 2 (kx) y, sin él, queda ⏳
     return { nx: nx, key: c.publicKey, proto: 1 };
   }
+  // P6: NEXO ID del contacto si le falta solo su paquete del protocolo 2 (tiene clave aceptada, sigue en el 1 y el 1 ya no cifra); si no, null
+  _e1Of(c) { return (c && c.publicKey && !c.pendingKey && c.proto !== 2 && e1SendRetired()) ? _normId(c.nexoId || c.deviceUUID) : null; }
   _outAd(t, id) { return e2eOuterAd(this.ble && this.ble.localNexoId, t.nx, id); }
   _inAd(from, id) { return e2eOuterAd(from, this.ble && this.ble.localNexoId, id); }
   // Destino para cifrar; si falta su clave (o su paquete del protocolo 2) se pide (kx) y se espera hasta 5 s.
@@ -543,6 +545,13 @@ export class BleAckSystem {
       ek.code = 'NO_KEY';
       return Promise.reject(ek);
     }
+    // P6 (diag. 3266/3283: «Sin clave» cada 6–13 s): contacto en el protocolo 1 que ya está esperando su paquete del 2 → ni kx ni 5 s de
+    // espera en cada intento; el paquete lo pide _p2Upgrade (1 cada 6 h y al aparecer) y el mensaje sale al llegar (_markProto2).
+    var e1 = self._e1Of(c);
+    if (e1 && self.ble && self.ble._e1Wait && self.ble._e1Wait.has(e1)) {
+      var ew1 = new Error('Sin clave de cifrado del contacto (espera su paquete del protocolo 2)'); ew1.code = 'NO_KEY'; ew1.e1 = e1; // i18n-ok: error interno
+      return Promise.reject(ew1);
+    }
     // Destino por otro teléfono: la clave se pide de extremo a extremo (kx dirigido), no al puente
     if (dst && self.ble && typeof self.ble._sendKxRouted === 'function') self.ble._sendKxRouted(dst, true);
     else if (self.ble && typeof self.ble._sendKx === 'function') self.ble._sendKx(deviceId, true);
@@ -554,6 +563,7 @@ export class BleAckSystem {
         if (Date.now() - t0 > 5000) {
           var e = new Error('Sin clave de cifrado del contacto');
           e.code = 'NO_KEY';
+          e.e1 = self._e1Of(self._contactOf(deviceId, who));
           console.warn('[E2E] Sin clave pública de ' + (who || self._resolveNexoId(deviceId)) + ': el mensaje queda pendiente');
           return reject(e);
         }
@@ -712,6 +722,15 @@ export class BleAckSystem {
         // y luego «banned: too many rate-limit violations»): los 5 reintentos en ~10 s eran 5 sobres más al relé que ya limitaba (cada uno
         // cuenta como infracción → baneo) y al final salía «!». Si el relé limita, NO se reintenta aquí: queda pendiente (⏳) y la vuelta de
         // reenvío espera (15 s → 2 min, _resendWaitErr). Es una espera, no un fallo.
+        // P6 (diag. 3266/3283): sin su paquete del protocolo 2 no hay nada que reintentar (cada intento era un kx a los relés + 5 s): queda ⏳ y
+        // espera el HECHO (llega su paquete → _markProto2 lo saca). Se le toca una vez (Fase A) para que su app despierte y conteste.
+        if (err && err.code === 'NO_KEY' && err.e1) {
+          self.pendingAcks.delete(entry.msgId);
+          entry.reject(err);
+          if (!entry.quiet) self._dispatchStatus(entry.msgId, 'pending');
+          if (self.ble && typeof self.ble._e1Note === 'function') self.ble._e1Note(err.e1);
+          return;
+        }
         if (_relayLimited(err)) {
           self.pendingAcks.delete(entry.msgId);
           entry.reject(err);
