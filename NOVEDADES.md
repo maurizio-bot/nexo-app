@@ -24,6 +24,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Arreglado: mandar un archivo por internet ya no frena tus mensajes de texto (el servidor dejaba de aceptarlos).
 - Cuando el Bluetooth con un contacto falla, tu teléfono lo vuelve a intentar antes: a los 2, 5 y 10 minutos (antes esperaba hasta una hora).
 - Más rápido: al reconectar, lo que te llega se muestra sin la espera de medio segundo que había.
+- Arreglado: al abrir la app, el primer mensaje ya no lo rechaza un servidor por «demasiados envíos» (ahora se cuenta también lo que el teléfono mandó con la app cerrada).
 </es-419>
 <!-- /APK -->
 
