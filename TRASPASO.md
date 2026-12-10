@@ -4,14 +4,12 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 09-12-2026 23:15 México · por `session_011rdCWUt86LEZXFqTKra9gj` (cerrada por tokens; **candado SUELTO**).
+**Escrito:** 09-12-2026 23:15 México · por `session_011rdCWUt86LEZXFqTKra9gj` (cerrada por tokens). **Corregido 23:30** por la revisión
+de sesiones: CI #3266 VERDE y protocolo APROBADO; candado: «protocolo-zona-P1» de `session_011rdCWWxxN5PxQKEAHLoAQZ`.
 
 ## Ahora
-- **(b)8 PUBLICADA** (rev/0a3a460 #3265 verde → NEXOCHAT 7ea0058, CI **#3266** en curso desde 23:07). PRIMERO: verlo; verde → avisar
-  al dueño en una línea; rojo → arreglo de raíz o revertir. NOVEDADES de (b)8: revisar que estén.
-- **Protocolo de zona: ACORDADO con la sesión de diagnóstico; ESPERA el visto bueno del DUEÑO** (él analiza el resumen que le lleva
-  `session_011rdCWXjsLWCoU81eKKzRN3`; dueño: «si me parece, lo implementan y arrancan»). **No meter código de zona sin su sí.**
-
+- **(b)8 PUBLICADA y CI #3266 VERDE** (7ea0058, nightly-3266; NOVEDADES ya en el bloque de la próxima APK).
+- **Protocolo de zona APROBADO por el dueño** (09-12 23:13: «Aprobado, impleméntenlo»): se implementa, P1 primero.
 ## Cola (una sesión, uno por uno)
 0. **PROTOCOLO DE ZONA (`docs/parches/protocolo_zona.md` + acuerdo de abajo; toca B5 → modo «Default»).** Borrador de P1 YA PROBADO
    en `docs/parches/zona_p1/*.js.txt` (copiar a tests/sim/ sin `.txt`): gancho NODE_OPTIONS=--require (V8 binario: JSDOM, Chromium
@@ -32,9 +30,9 @@
 4. **Q5 (primal):** «too many gift wraps» y su «rate» pausa el relé ENTERO aunque el rechazado fuera un trozo «f»: ¿enseña tope?
 5. **Fila:** (a) «+» se salta la fila; (b) sin respuesta ~4,5 s → al final; (c) por NEXO ID; (d) `filaEmpuja` da el hueco al SIGUIENTE.
 6. Resúmenes 3260 (`git show 547704d:TRASPASO.md`, punto 5) · (b)7 nativo → (b)9 · (a)1–4 AREAS · (b)6 · (b)5 · (b)1 · (b)2 · (b)4 ·
-   `reconecta.js S17` 1× · `inestables.js` 1×/día · despertador por BT.
+   `reconecta.js S17` 1× · `inestables.js` 1×/día · despertador por BT · «→ ?» en archivos a medias (diag. 3264 hecho 7:
+   `_msgContactMap`/`_msgDest` solo en memoria; guardarlos o leerlos del almacén en diag_state).
 ## Esperando al dueño
-- **Visto bueno al protocolo de zona acordado** (resumen por la sesión de diagnóstico).
 - Grupos: ¿al aceptar un grupo se agregan las tarjetas de los miembros? · Estándar (b) memoria vieja; (d) emulador en CI.
 
 ## Cuidado
