@@ -68,6 +68,9 @@
 
 ### Paso 2 — Después de CADA cambio, antes del commit — **B1, B4**
 1. `node tests/sim/zona.js` → corre las pruebas de lo que cambió. Verde → commit **sin tocar nada más**. Rojo → se arregla ahí.
+   Elige (protocolo de zona, dueño 10-12): A–C de `prepush.js` + las que EJECUTARON la función cambiada (mapa de cobertura del CI;
+   sin mapa, la regla D) + 4 al azar (10 más una vez al día) · caché por huella de lo que ejecuta cada prueba (nunca inestables ni
+   rojas de 7 días) · lo cambiado y rápido primero · para a la 1.ª roja. Detalle: `docs/parches/protocolo_zona.md`.
 2. Commit y **push a la rama de la sesión al momento** (nada solo en el disco).
 3. Juntar otra rama o NEXOCHAT: `git merge`, y `zona.js` sobre todo lo que entra antes del commit.
 
