@@ -180,6 +180,18 @@ try {
   ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 201000 }).length === 1, 'B10: pasado 200 000 pide cerrar');
   ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 215000 }).length === 0 && S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 221000 }).length === 1, 'B10: vuelve a pedir cada +20 000');
   ok(S.avisosH3(repo, { session_id: 'otra' }, { ahora: T0, fuenteAPK: sinApk, tokens: 185000 }).length === 1, 'B10: otra sesión empieza de cero');
+  // B22 (dueño 10-12, «Nunca parado»): con una espera en curso (zona o CI vigilado) y sin trabajo nuevo en 20 min, no se cierra el turno
+  const M = 60000, e3 = { session_id: 'sesion-b22' }, enCurso = () => ({ estado: 'en_curso' });
+  const ahoraR = Date.now(); // los commits del repo de juguete son de ahora mismo
+  ok(S.parado(repo, e3, { ahora: ahoraR + 60 * M, zona: true, estadoCI: enCurso }) !== null, 'B22 (a): zona corriendo y nada nuevo en 20 min frena');
+  ok(S.parado(repo, { session_id: 'b22b' }, { ahora: ahoraR + 5 * M, zona: true, estadoCI: enCurso }) === null, 'B22 (b): zona corriendo con un commit de hace 5 min deja pasar');
+  ok(S.parado(repo, { session_id: 'b22c' }, { ahora: ahoraR + 60 * M, zona: false, estadoCI: () => ({ estado: 'verde' }) }) === null, 'B22 (c): sin espera deja pasar');
+  ok(S.parado(repo, e3, { ahora: ahoraR + 70 * M, zona: true, estadoCI: enCurso }) === null && S.parado(repo, e3, { ahora: ahoraR + 91 * M, zona: true, estadoCI: enCurso }) !== null, 'B22 (e): avisado hace 10 min no repite; a los 30 min vuelve a frenar');
+  CA.grabar(repo, [{ sha: 'd4', rama: 'rev/d4', tipo: 'revision', at: 'x', trigger: 'trig_d4' }]);
+  ok(/CI/.test(S.parado(repo, { session_id: 'b22f' }, { ahora: ahoraR + 60 * M, zona: false, estadoCI: enCurso }) || ''), 'B22: el CI en curso con su revisión programada también es espera');
+  try { fs.unlinkSync(HU.SUBIDA(repo)); } catch (e) { /* */ }
+  let salida = 0; try { execSync('node ' + JSON.stringify(path.join(__dirname, 'gancho_stop.js')), { input: '{"stop_hook_active":true}', stdio: ['pipe', 'ignore', 'ignore'] }); } catch (e) { salida = e.status; }
+  ok(salida === 0, 'B22 (d): stop_hook_active deja pasar');
 } catch (e) { fails.push('excepción: ' + (e.stack || e.message)); }
 // H1 (asíncrono): el CI de NEXOCHAT se salta las pruebas solo si el MISMO árbol salió verde en rev/* (ejecuciones simuladas)
 async function pruebasH1() {

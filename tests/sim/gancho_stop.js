@@ -2,7 +2,8 @@
 // NO deja cerrar el turno (sale con 2: Claude sigue trabajando con el motivo) si:
 //   1. hay código cambiado sin commit en el repo o en un worktree (se perdería al reciclarse el contenedor);
 //   2. hay commits locales que no están en ninguna rama de GitHub (05-12 y 06-12 se perdió trabajo así);
-//   3. lo último que subió subir.js tiene el CI en rojo, o en curso sin revisión programada (node tests/sim/ci_aviso.js <trigger_id>).
+//   3. lo último que subió subir.js tiene el CI en rojo, o en curso sin revisión programada (node tests/sim/ci_aviso.js <trigger_id>);
+//   4. (B22, dueño 10-12) hay una espera en curso (zona o CI vigilado) y nada nuevo en 20 min: «Nunca parado», tomar el Relleno.
 // Una sola vez por cierre (stop_hook_active): si tras el aviso se vuelve a cerrar, deja pasar (que nunca atrape a la sesión).
 // Prueba: node tests/sim/ganchos.test.js
 'use strict';
@@ -111,7 +112,45 @@ function avisosH3(root, entrada, o) {
   if (out.length) grabarJ(f, m);
   return out;
 }
-module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo };
+// ── B22 «Nunca parado» (dueño 10-12: «siempre hay algo que hacer; que se queden parados no me parece»; docs/REVISION.md) ─────────
+// Causa medida: 10-12 12:58 una sesión cerró el turno con «espero la zona (~1 h)» y no hizo nada en esa hora; B4 la dejaba pasar.
+// Si hay una espera en curso (zona.js corriendo, o un CI en curso con su revisión programada) y en 20 min no hubo trabajo nuevo
+// (ningún archivo cambiado ni commit, en el repo o en un worktree), no deja cerrar el turno: frena una vez y repite a los 30 min.
+const PARADO_MIN = 20, PARADO_REPITE_MIN = 30;
+function zonaCorriendo() {
+  try { return sh('pgrep -f "tests/sim/zona\\.js"').split('\n').filter((p) => p && Number(p) !== process.pid).length > 0; } catch (e) { return false; }
+}
+function esperasEnCurso(root, o) {
+  const out = [];
+  if (o.zona !== undefined ? o.zona : zonaCorriendo()) out.push('una zona.js corriendo');
+  const CA = require('./ci_aviso');
+  for (const sub of CA.leer(root).filter((s) => !s.verde && !s.sinCI && s.trigger)) {
+    let e = { estado: '' }; try { e = (o.estadoCI || CA.estadoCI)(sub.sha, sub.rama); } catch (x) { /* sin red */ }
+    if (e.estado === 'en_curso' || e.estado === 'sin_run') out.push('el CI de ' + String(sub.sha).slice(0, 7) + ' en ' + sub.rama);
+  }
+  return out;
+}
+// ¿Hubo trabajo en los últimos `min` minutos? Un commit de cualquier rama local, o un archivo cambiado sin commit modificado hace poco.
+function trabajoReciente(root, ahora, min) {
+  const desde = ahora - min * 60000;
+  try { const t = Number(sh('git for-each-ref --sort=-committerdate --count=1 --format="%(committerdate:unix)" refs/heads', root)) * 1000; if (t >= desde && t <= ahora) return true; } catch (e) { /* */ }
+  for (const d of carpetas(root)) {
+    let l = []; try { l = sh('git status --porcelain --untracked-files=all', d).split('\n').filter(Boolean).map((x) => x.replace(/^\s*\S{1,2}\s+/, '').replace(/^.* -> /, '').trim()); } catch (e) { continue; }
+    for (const f of l) { try { const m = fs.statSync(path.join(d, f)).mtimeMs; if (m >= desde && m <= ahora) return true; } catch (e) { /* borrado */ } }
+  }
+  return false;
+}
+function parado(root, entrada, o) {
+  o = o || {}; root = root || ROOT; entrada = entrada || {};
+  const ahora = o.ahora || Date.now(), f = path.join(BUILDS(root), 'avisos_h3.json');
+  const esperas = esperasEnCurso(root, o);
+  if (!esperas.length || trabajoReciente(root, ahora, PARADO_MIN)) return null;
+  let m = leerJ(f) || {}; if (m.sesion !== (entrada.session_id || '')) m = { sesion: entrada.session_id || '' };
+  if (m.parado && ahora - m.parado < PARADO_REPITE_MIN * 60000) return null;
+  m.parado = ahora; grabarJ(f, m);
+  return 'Hay una espera en curso (' + esperas.join('; ') + ') y nada nuevo en ' + PARADO_MIN + ' min: toma el siguiente punto del Relleno (R1–R6, docs/REVISION.md «Nunca parado») o di cuál excepción aplica (decisión del dueño que frena todo, cierre por contexto o límite semanal).';
+}
+module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado };
 if (require.main === module) {
   let raw = '';
   process.stdin.on('data', (d) => { raw += d; });
@@ -121,7 +160,9 @@ if (require.main === module) {
     let p = []; try { p = problemas(ROOT); } catch (e) { p = []; }
     let a = []; try { a = avisosH3(ROOT, j); } catch (e) { a = []; }
     if (p.length) { process.stderr.write('✗ No se cierra el turno todavía (B4, docs/REVISION.md):\n- ' + p.concat(a).join('\n- ') + '\n'); process.exit(2); }
-    if (a.length) { process.stderr.write('⏱ Antes de cerrar (B9/B10, docs/REVISION.md):\n- ' + a.join('\n- ') + '\n'); process.exit(2); }
+    let q = null; try { q = parado(ROOT, j); } catch (e) { q = null; }
+    if (q) a.push(q);
+    if (a.length) { process.stderr.write('⏱ Antes de cerrar (B9/B10/B22, docs/REVISION.md):\n- ' + a.join('\n- ') + '\n'); process.exit(2); }
     process.exit(0);
   });
 }

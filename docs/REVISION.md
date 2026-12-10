@@ -114,6 +114,35 @@ no tocan la app pasan por `revisar` (las prueba el CI) y se publican sin APK (pa
 4. Si una revisión pasa de **60 min**, el CI está saturado: ver si van dos a la vez (10-12, B7; la regla vieja «> 40 min = paquete
    grande» era imposible: una revisión normal tarda 38–41 min).
 
+## Nunca parado (dueño 10-12: «siempre hay algo que hacer; que se queden parados no me parece») — B22
+
+PORQUÉ (medido): el 10-12 a las 12:58 la sesión de trabajo cerró el turno con «espero la zona de (b)8 (~1 h)» y no hizo nada en esa
+hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría la espera del CI y como consejo.
+
+1. **Esperar no es cerrar el turno.** Toda espera de más de ~5 min (la zona, el CI de `rev/*` o de NEXOCHAT, una decisión del dueño,
+   otra sesión) se aprovecha: la zona o el aviso del CI van en segundo plano y la sesión toma el primer punto del **Relleno** que se
+   pueda hacer. Al llegar el hecho (zona terminada, CI verde o rojo), el relleno queda con commit en su rama, se atiende lo principal
+   (publicar o arreglar el rojo) y se vuelve al relleno.
+2. **Relleno, en este orden** (ESTANDAR §4.0: usuario → seguridad → robustez → funcionalidad); cada punto ≤ 40 min, con commit y push
+   en su rama:
+   - **R1. El paquete siguiente de la Cola**, en un worktree: causa raíz, código y la prueba que debe salir roja antes. Se escribe
+     pero NO se corre mientras siga la zona (la carga da rojas falsas); se corre al terminar.
+   - **R2. Diagnósticos nuevos de la última build:** apuntarlos (`diagnosticos.json`, `tiempos_conexion.cjs`, `generar.py`); si muestran
+     una falla de la app, `docs/parches/diagNNNN_*.md` con causa y arreglo, y el paquete a la Cola.
+   - **R3. Seguridad:** un punto abierto de la auditoría o de `AREAS` «Seguridad», revisado en el código con grep; hallazgo y arreglo
+     como parche, y el arreglo a la Cola.
+   - **R4. Pruebas inestables:** el «porque:» del CI y `inestables.json` → causa y arreglo escritos.
+   - **R5. Documentos:** `AREAS` al día (lo hecho, con su APK), `INDICE`, lo viejo al historial. Con `[skip ci]`.
+   - **R6. Mejoras reales de código sin paquete** (lo chico de `AREAS` «Orden de trabajo» con [sin dueño]): como R1.
+3. **Cuándo SÍ se cierra el turno:** (a) una decisión del dueño que frena todo lo que queda (raro: regla 2 de «Trabajo sin el dueño»);
+   (b) cierre por contexto (B10) o tema terminado → relevo; (c) límite semanal agotado. Fuera de eso, cerrar con «espero…» es estar
+   parado.
+4. **Forzado (B22, `gancho_stop.js`):** con una espera en curso (`zona.js` corriendo en el contenedor, o el CI de lo subido en curso con
+   su revisión programada) y sin trabajo nuevo en 20 min (ningún commit de una rama local ni archivo cambiado, en el repo o en un
+   worktree), el gancho no deja cerrar el turno y pide el Relleno o la excepción del punto 3. Frena una vez por cierre
+   (`stop_hook_active`, como B4) y repite a los 30 min si sigue igual.
+5. **Indicador (domingo):** turnos cerrados en espera sin relleno (meta **0**) y paquetes preparados durante esperas.
+
 ## Trabajo sin el dueño (dueño 09-12: «que sigan mientras yo no esté»)
 
 1. **Cola nunca vacía:** al acabar la Cola del TRASPASO, la sesión toma el primer pendiente del «Orden de trabajo» de `docs/AREAS.md`
@@ -154,6 +183,7 @@ no tocan la app pasan por `revisar` (las prueba el CI) y se publican sin APK (pa
 | B8 | Sello en el CI | v2: que el CI de NEXOCHAT publique una huella sin revisión verde en `rev/*` (v1: sin `Sello-revision`); para en ~1 min | `tests/sim/sello_ci.js` + `build-apk.yml` |
 | B9 | Reloj (H3) | Los ganchos de inicio y cierre muestran las horas desde la última APK verde y piden cerrar el paquete a las 2 h con código listo | `inicio_revision.js` + `gancho_stop.js` |
 | B10 | Contexto (H3) | Avisa a ~180 000 tokens y, pasados ~200 000, pide cerrar al terminar el paquete (lee el uso de la transcripción) | `gancho_stop.js` |
+| B22 | Nunca parado | Cerrar el turno mientras corre una zona o un CI vigilado sin trabajo nuevo en 20 min (frena una vez; repite a los 30 min) | `tests/sim/gancho_stop.js` |
 
 | B16 | Mapa de cobertura | Que la zona elija sin mapa en silencio: el CI deja el mapa en la rama `mapa-cobertura` (se baja por git; el artefacto venía de un almacén que la red de las sesiones no alcanza) y, sin mapa, `prepush.js` lo dice en rojo | `build-apk.yml` + `cobertura_baja.js` + `prepush.js` |
 | B17 | Publicar antes de revisar | `subir.js revisar` con otra revisión verde sin publicar o en curso que no va dentro de esta | `tests/sim/subir.js` |
