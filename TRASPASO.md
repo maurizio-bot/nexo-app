@@ -29,11 +29,11 @@
    (desde `docs/parches/b8_pesado.txt`) → (b)9 relé «mudo». Al cerrar, (a)0 y (b)7 de AREAS a «En prueba». Gancho niega `build:web`.
 4. (a)1–4 AREAS · (b)6 hora en la lista · (b)5 juegos · (b)1 esperas por hechos · (b)2 gemelo Kotlin · (b)4 F1 · `reconecta.js S17` 1×
    · diag. S24 3260 (09-12 13:53) sin apuntar · `node tests/sim/inestables.js` 1×/día.
-
+5. **Despertador por Bluetooth (dueño 10-12: sí, a la cola):** el receptor registra `startScan` con `PendingIntent` (filtro: servicio NEXO)
+   → con la app MUERTA el sistema la revive al ver cerca un contacto con algo pendiente → `BleService` → `BleSinApp` entrega. ~1 h, zona BLE.
 ## Esperando al dueño
 - Grupos: al aceptar un grupo se agregan las tarjetas de los miembros sin que ellos acepten (existente): ¿se cambia?
 - Estándar: (b) lista de memoria vieja a limpiar; (d) emulador en el CI o 3 pruebas fijas por APK.
-
 ## Cuidado
 - **Decisión del dueño 09-12:** el nombre NUNCA va en el anuncio Bluetooth (rastreo = inaceptable); solo tras conexión + clave.
 - `ble_relay.js` en 998 líneas (tope 1000): la fila va en un archivo nuevo. `zona.js` en `src/ui/ble_*` ~300 pruebas (~75 min): fondo.
