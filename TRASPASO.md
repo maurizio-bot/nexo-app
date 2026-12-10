@@ -18,7 +18,8 @@
     nunca el último relé; net_relays: OK tardío no cuenta doble; `nostr_relay.js` muteOk; `tests/sim/relemudo.js` + ci.js). Sin correr.
   - **Método B16–B21:** el dueño dijo SÍ (10-12). Aplicar como dice `docs/parches/metodo_10-12.md` (rama claude/serene-maxwell-v4kk0e)
     en una rama `metodo-b16` + CLAUDE.md «Ciclo»: «Esperar solo con espera.js; publicar lo verde ANTES de revisar otra (B17)». Va 1.º
-    tras (b)8: quita la espera de ~1 h de cada zona.
+    tras (b)8. **Junto, aprobado por el dueño 10-12 14:00:** zona de un merge = base MERGE_HEAD (lo de la rama + choques, sobre el
+    árbol junto; NEXOCHAT ya es verde y `revisar` corre las 551): `zona.js` + prueba en ganchos.test.js (roja antes) + REVISION Paso 2.3.
   Aplicar cada parche: rama desde NEXOCHAT, `git apply docs/parches/<x>.patch`, roja antes con `builds/` anterior, zona, `subir.js revisar`.
 ## Cola (chicos, hasta dom 13-12 02:00; dueño 10-12)
 0. **Relleno primero (dueño 10-12 13:40):** «Nunca parado» `docs/parches/nunca_parado.md` (R1–R6, B22 en gancho_stop.js, 5 pruebas,
