@@ -29,10 +29,14 @@ const logs = [];
 const T0 = Date.now();
 const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
 async function boot(name, native) {
-  const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${ts()} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
+  // 10-12 (inestable B13, CI 3269): al reiniciar un teléfono (win.close) el JS de la ventana cerrada seguía terminando lo que tenía a
+  // medias (un payload en curso → «getElementById» de un document que ya no existe) y lo apuntaba como error de ese teléfono. En un
+  // teléfono real la app cerrada ya no corre ni escribe nada: lo de una ventana cerrada no cuenta.
+  let dead = false;
+  const vc = new VirtualConsole(); ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => { if (!dead) logs.push(`${ts()} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250)); }));
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), { url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; } });
-  const win = dom.window; for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100); await sleep(800);
+  const win = dom.window; const close0 = win.close.bind(win); win.close = () => { dead = true; close0(); }; for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100); await sleep(800);
   return { name, native, win };
 }
 const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
