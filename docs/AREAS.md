@@ -68,6 +68,10 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
    anuncie el UUID y los iPhone futuros vean a los Android instalados. Lo demás del iPhone (A5, A7 y todo Swift) NO entra aquí: lista
    aparte en `IOS_PLAN.md` (privado)
 10. Google Play (🔴 8): AAB instalado, Android 13+/15/16 [dueño: probar en sus teléfonos]; formularios, capturas, probadores [dueño: tienda]
+11. **Requisitos nuevos de Google Play (correo del 10-12; se exigen desde el 15-02-2027):** (a) DEX: si el código pasa de 10 MB debe
+   ir reducido/optimizado al menos un 25 % → medir el DEX del AAB y, si hace falta, encender R8 (hoy `minifyEnabled false` en
+   `android/app/build.gradle`) con reglas para Capacitor y `nexo-ble`, y pasar la batería completa; (b) memoria: el uso (P90) por debajo
+   del límite de Google → revisarlo en Android vitals cuando la app esté en la tienda y soltar imágenes y memoria con la app oculta — ~2 h [sin dueño]
 
 ## Resumen
 
