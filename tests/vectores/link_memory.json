@@ -11,8 +11,9 @@
   "NS_DECAY_MS": 600000,
   "FREEZE_COUNT": 3,
   "FREEZE_WINDOW_MS": 600000,
-  "FREEZE_BASE_MS": 600000,
-  "FREEZE_MAX_MS": 3600000,
+  "FREEZE_BASE_MS": 120000,
+  "FREEZE_MID_MS": 300000,
+  "FREEZE_MAX_MS": 600000,
   "FREEZE_RELAPSE_MS": 1800000,
   "FREEZE_JITTER_PCT": 20,
   "SHORT_LIFE_MS": 60000,
@@ -1089,7 +1090,7 @@
    ]
   },
   {
-   "nombre": "Congelado: 3 «medio muerto» en 10 min → 10 min sin intentos; al acabar queda «a prueba» 30 min",
+   "nombre": "Congelado: 3 «medio muerto» en 10 min → 2 min sin intentos (dueño 28-11: pausas de 2 a 10 min); al acabar queda «a prueba» 30 min",
    "pasos": [
     {
      "ev": [
@@ -1145,39 +1146,39 @@
        "n": 3,
        "why": "medio_muerto",
        "frozen": true,
-       "frozenUntil": 10720000,
-       "frozenMs": 600000,
+       "frozenUntil": 10240000,
+       "frozenMs": 120000,
        "frozenCount": 1,
        "frozenWhy": "medio_muerto",
-       "nextAt": 10720000
+       "nextAt": 10240000
       }
      }
     },
     {
      "ev": [
       "mira",
-      10719999
+      10239999
      ],
      "ver": {
       "nxbbbbbbbb": {
        "frozen": true,
-       "frozenUntil": 10720000
+       "frozenUntil": 10240000
       }
      }
     },
     {
      "ev": [
       "mira",
-      10720000
+      10240000
      ],
      "ver": {
       "nxbbbbbbbb": {
        "frozen": false,
        "frozenUntil": 0,
        "frozenCount": 1,
-       "frozenMs": 600000,
+       "frozenMs": 120000,
        "frozenWhy": "medio_muerto",
-       "nextAt": 10720000,
+       "nextAt": 10240000,
        "n": 3
       }
      }
@@ -1185,7 +1186,7 @@
     {
      "ev": [
       "mira",
-      12520000
+      12040000
      ],
      "ver": {
       "nxbbbbbbbb": {
@@ -1196,7 +1197,7 @@
     {
      "ev": [
       "mira",
-      12520001
+      12040001
      ],
      "ver": {
       "nxbbbbbbbb": {
@@ -1267,7 +1268,7 @@
       "nxbbbbbbbb": {
        "n": 4,
        "frozen": true,
-       "frozenUntil": 11500000,
+       "frozenUntil": 11020000,
        "frozenCount": 1
       }
      }
@@ -1349,8 +1350,8 @@
       "nxbbbbbbbb": {
        "n": 5,
        "frozen": true,
-       "frozenUntil": 10520000,
-       "frozenMs": 480000,
+       "frozenUntil": 10136000,
+       "frozenMs": 96000,
        "frozenWhy": "vida_corta",
        "frozenCount": 1
       }
@@ -1359,7 +1360,7 @@
    ]
   },
   {
-   "nombre": "Congelado: el azar es ±20 % (10 min → de 8 a 12)",
+   "nombre": "Congelado: el azar es ±20 % (2 min → de 1,6 a 2,4)",
    "pasos": [
     {
      "ev": [
@@ -1397,8 +1398,8 @@
      "ver": {
       "nxcccccccc": {
        "frozen": true,
-       "frozenUntil": 10722000,
-       "frozenMs": 720000
+       "frozenUntil": 10146000,
+       "frozenMs": 144000
       }
      }
     },
@@ -1438,15 +1439,15 @@
      "ver": {
       "nxbbbbbbbb": {
        "frozen": true,
-       "frozenUntil": 10542000,
-       "frozenMs": 540000
+       "frozenUntil": 10110000,
+       "frozenMs": 108000
       }
      }
     }
    ]
   },
   {
-   "nombre": "Recaída: al salir, UN solo medio muerto o vida corta antes de 30 min vuelve a congelar el doble: 10 → 20 → 40 → 60 → 60 (como mucho); pasados los 30 min se empieza de nuevo",
+   "nombre": "Recaída: al salir, UN solo medio muerto o vida corta antes de 30 min vuelve a congelar más: 2 → 5 → 10 → 10 (como mucho; dueño 28-11); pasados los 30 min se empieza de nuevo",
    "pasos": [
     {
      "ev": [
@@ -1485,8 +1486,8 @@
       "nxbbbbbbbb": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10660000,
-       "frozenMs": 600000,
+       "frozenUntil": 10180000,
+       "frozenMs": 120000,
        "frozenCount": 1
       }
      }
@@ -1495,7 +1496,7 @@
      "ev": [
       "halfDead",
       "nxbbbbbbbb",
-      10665000,
+      10185000,
       true
      ],
      "azar": [
@@ -1506,8 +1507,8 @@
       "nxbbbbbbbb": {
        "n": 4,
        "frozen": true,
-       "frozenUntil": 11865000,
-       "frozenMs": 1200000,
+       "frozenUntil": 10485000,
+       "frozenMs": 300000,
        "frozenCount": 2
       }
      }
@@ -1516,7 +1517,7 @@
      "ev": [
       "halfDead",
       "nxbbbbbbbb",
-      11866000,
+      10486000,
       true
      ],
      "azar": [
@@ -1527,8 +1528,8 @@
       "nxbbbbbbbb": {
        "n": 5,
        "frozen": true,
-       "frozenUntil": 14266000,
-       "frozenMs": 2400000,
+       "frozenUntil": 11086000,
+       "frozenMs": 600000,
        "frozenCount": 3
       }
      }
@@ -1537,7 +1538,7 @@
      "ev": [
       "shortLife",
       "nxbbbbbbbb",
-      14267000,
+      11087000,
       true
      ],
      "azar": [
@@ -1548,8 +1549,8 @@
       "nxbbbbbbbb": {
        "n": 6,
        "frozen": true,
-       "frozenUntil": 17867000,
-       "frozenMs": 3600000,
+       "frozenUntil": 11687000,
+       "frozenMs": 600000,
        "frozenCount": 4,
        "frozenWhy": "vida_corta"
       }
@@ -1559,7 +1560,7 @@
      "ev": [
       "halfDead",
       "nxbbbbbbbb",
-      17868000,
+      11688000,
       true
      ],
      "azar": [
@@ -1570,8 +1571,8 @@
       "nxbbbbbbbb": {
        "n": 7,
        "frozen": true,
-       "frozenUntil": 21468000,
-       "frozenMs": 3600000,
+       "frozenUntil": 12288000,
+       "frozenMs": 600000,
        "frozenCount": 5,
        "frozenWhy": "medio_muerto"
       }
@@ -1581,7 +1582,7 @@
      "ev": [
       "halfDead",
       "nxbbbbbbbb",
-      23268000,
+      14088000,
       true
      ],
      "azar": [
@@ -1592,8 +1593,8 @@
       "nxbbbbbbbb": {
        "n": 8,
        "frozen": true,
-       "frozenUntil": 26148000,
-       "frozenMs": 2880000,
+       "frozenUntil": 14568000,
+       "frozenMs": 480000,
        "frozenCount": 6
       }
      }
@@ -1602,7 +1603,7 @@
      "ev": [
       "halfDead",
       "nxbbbbbbbb",
-      27948001,
+      16368001,
       true
      ],
      "azar": [
@@ -1621,7 +1622,7 @@
      "ev": [
       "halfDead",
       "nxbbbbbbbb",
-      27958001,
+      16378001,
       true
      ],
      "azar": [
@@ -1637,7 +1638,7 @@
      "ev": [
       "halfDead",
       "nxbbbbbbbb",
-      27968001,
+      16388001,
       true
      ],
      "azar": [
@@ -1648,8 +1649,8 @@
       "nxbbbbbbbb": {
        "n": 11,
        "frozen": true,
-       "frozenUntil": 28568001,
-       "frozenMs": 600000,
+       "frozenUntil": 16508001,
+       "frozenMs": 120000,
        "frozenCount": 1
       }
      }
@@ -1696,8 +1697,8 @@
       "nxbbbbbbbb": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10660000,
-       "nextAt": 10660000
+       "frozenUntil": 10180000,
+       "nextAt": 10180000
       }
      }
     },
@@ -1751,9 +1752,9 @@
       "nxbbbbbbbb": {
        "n": 4,
        "frozen": true,
-       "frozenUntil": 11300000,
+       "frozenUntil": 10400000,
        "frozenCount": 2,
-       "frozenMs": 1200000
+       "frozenMs": 300000
       }
      }
     },
@@ -1849,7 +1850,7 @@
       "nxbbbbbbbb": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10620000
+       "frozenUntil": 10140000
       }
      }
     },
@@ -1868,10 +1869,10 @@
        "n": 4,
        "why": "medio_muerto",
        "frozen": true,
-       "frozenUntil": 10620000,
+       "frozenUntil": 10140000,
        "frozenCount": 1,
        "frozenWhy": "vida_corta",
-       "nextAt": 10620000
+       "nextAt": 10140000
       }
      }
     },
@@ -1890,7 +1891,7 @@
       "nxbbbbbbbb": {
        "n": 5,
        "frozen": true,
-       "frozenUntil": 10620000,
+       "frozenUntil": 10140000,
        "frozenCount": 1
       }
      }
@@ -1910,7 +1911,7 @@
       "nxbbbbbbbb": {
        "n": 6,
        "frozen": true,
-       "frozenUntil": 11830000,
+       "frozenUntil": 10930000,
        "frozenCount": 2,
        "frozenWhy": "medio_muerto"
       }
@@ -2384,14 +2385,14 @@
       "nxcccccccc": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10602000
+       "frozenUntil": 10122000
       }
      }
     },
     {
      "ev": [
       "mira",
-      14202000
+      13722000
      ],
      "ver": {
       "nxcccccccc": {
@@ -2404,7 +2405,7 @@
     {
      "ev": [
       "mira",
-      14202001
+      13722001
      ],
      "ver": {
       "nxcccccccc": {
@@ -2554,7 +2555,7 @@
       "nxbbbbbbbb": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10602000
+       "frozenUntil": 10122000
       }
      }
     },
@@ -2754,11 +2755,11 @@
        "n": 3,
        "why": "medio_muerto",
        "frozen": true,
-       "frozenUntil": 10602000,
-       "frozenMs": 600000,
+       "frozenUntil": 10122000,
+       "frozenMs": 120000,
        "frozenCount": 1,
        "frozenWhy": "medio_muerto",
-       "nextAt": 10602000
+       "nextAt": 10122000
       },
       "nxcccccccc": {
        "n": 4,
@@ -2798,7 +2799,7 @@
       null,
       10006500
      ],
-     "sale": 10602000
+     "sale": 10122000
     },
     {
      "ev": [
@@ -2833,7 +2834,7 @@
       "nxdddddddd": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10608000
+       "frozenUntil": 10128000
       }
      }
     },
@@ -2852,7 +2853,7 @@
       "nxeeeeeeee": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10609000,
+       "frozenUntil": 10129000,
        "frozenWhy": "vida_corta"
       }
      }
@@ -2903,7 +2904,7 @@
       "nxbbbbbbbb": {
        "n": 4,
        "frozen": true,
-       "frozenUntil": 11820000,
+       "frozenUntil": 10920000,
        "frozenCount": 2
       }
      }
@@ -3092,7 +3093,7 @@
       "nxdddddddd": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 14212000
+       "frozenUntil": 13732000
       }
      }
     },
@@ -3154,7 +3155,7 @@
       "nxdddddddd": {
        "n": 6,
        "frozen": true,
-       "frozenUntil": 17815000,
+       "frozenUntil": 17335000,
        "frozenCount": 1
       }
      }
@@ -3231,7 +3232,7 @@
       "nxdddddddd": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 20620000
+       "frozenUntil": 20140000
       }
      }
     },
@@ -3360,35 +3361,35 @@
       "nxbbbbbbbb": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10660000
+       "frozenUntil": 10180000
       }
      }
     },
     {
      "ev": [
       "reload",
+      10070000,
       10100000,
-      10160000,
       1800000000000,
-      1800000120000
+      1800000060000
      ],
      "sale": 1,
      "ver": {
       "nxbbbbbbbb": {
        "n": 3,
        "frozen": true,
-       "frozenUntil": 10600000,
-       "frozenMs": 600000,
+       "frozenUntil": 10150000,
+       "frozenMs": 120000,
        "frozenCount": 1,
        "why": "medio_muerto",
-       "nextAt": 10600000
+       "nextAt": 10150000
       }
      }
     },
     {
      "ev": [
       "mira",
-      10600000
+      10150000
      ],
      "ver": {
       "nxbbbbbbbb": {
@@ -3401,7 +3402,7 @@
      "ev": [
       "halfDead",
       "nxbbbbbbbb",
-      10610000,
+      10160000,
       true
      ],
      "azar": [
@@ -3412,7 +3413,7 @@
       "nxbbbbbbbb": {
        "n": 4,
        "frozen": true,
-       "frozenUntil": 11810000,
+       "frozenUntil": 10460000,
        "frozenCount": 2
       }
      }

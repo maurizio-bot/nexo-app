@@ -164,6 +164,8 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   r.subt_bluetooth_icono = vs ? (vs('bluetooth', 0).html.indexOf('<svg') > -1 && vs('bluetooth', 0).text.indexOf('Bluetooth') > -1) : null;
   r.subt_solo_icono = vs ? (vs('wifi', 0).html.replace(/<[^>]*>/g, '').indexOf('Wi-Fi') === -1) : null;                     // la palabra no se ve (solo icono)
   r.subt_senal_debil = vs ? (vs('bluetooth', 23).html.indexOf('⚠') > -1) : null;
+  // dueño 08-12: «Conectando…» = el círculo girando del envío donde va el símbolo, sin la palabra a la vista (roja antes: era texto)
+  r.subt_conectando_circulo = vs ? (/via-wait/.test(vs('waking', 0).ico) && /nx-env-svg/.test(vs('waking', 0).ico) && vs('waking', 0).note === '' && vs('waking', 0).text.indexOf('Conectando') > -1) : null;
   r.nombre_es_textarea = A.win.document.getElementById('chat-contact-name') ? (A.win.document.getElementById('chat-contact-name').tagName === 'TEXTAREA') : null;
   // 2g) Emoji grande sin burbuja (pedido del dueño 29-10): un mensaje de 1–3 emojis sueltos se marca «jumbo»; con texto o
   //     con 4+ emojis, no. Se prueba la detección pura (window.__nexoEmojiOnly).

@@ -12,7 +12,7 @@
 //   S17  B con la app cerrada y sin servidor (sin servicio): al 4.º intento seguido, pausa de 30 s (B16) que lleva el NATIVO y la
 //        app lee en la foto (EN_PAUSA, sin_servicio); ≤ 5 intentos en el primer minuto.
 //   PURO sin app, con la máquina del simulador y reloj de mentira: S13 (proceso congelado 4 h con un texto pendiente: llamadas en
-//        4 h: 8–9; el plan pedía ≤ 7) y S24 (6 enlaces caen a la vez: las llamadas de ESTE teléfono salen repartidas y de una en
+//        4 h: 28–30 desde el 10-12 con la pausa 2 → 5 → 10 min del dueño; antes 8–9 con 10 → 60) y S24 (6 enlaces caen a la vez: las llamadas de ESTE teléfono salen repartidas y de una en
 //        una; el «≤ 3 conexiones en el peor segundo con 40 teléfonos» del plan NO se mide aquí: depende de los 40).
 // CONTRAPRUEBA (S3, S6, S7, S17): con la build anterior y el nativo de antes del paso 3 → FALLO
 //   tests/sim/build.sh 5a11e6d && NEXO_SIM_KPASO2=1 node reconecta.js builds/5a11e6d S3
@@ -170,7 +170,8 @@ function puro() {
   r.S24_llamadas = llamadas.length; r.S24_peor_segundo = peor; r.S24_enlazados = cl.filter((x) => x.subscribed).length;
   r.S24_primera_ms = llamadas.length ? llamadas[0] - T0 : null; r.S24_ultima_ms = llamadas.length ? llamadas[llamadas.length - 1] - T0 : null;
   r.S24_nunca_dos_en_el_aire = !dosEnElAire;
-  const ok = r.S13_llamadas_en_4h.max <= 9 && r.S13_al_llamar_el_queda_listo && r.S24_llamadas === 6 && r.S24_enlazados === 6 && r.S24_nunca_dos_en_el_aire && r.S24_peor_segundo <= 4 && r.S24_ultima_ms >= 1000;
+  const ok = r.S13_llamadas_en_4h.max <= 32 && // 10-12 pausa 2 → 5 → 10 min (dueño 28-11, «más intentos»): ~1 llamada cada 8–12 min (antes ≤ 9 con 10 → 60)
+     r.S13_al_llamar_el_queda_listo && r.S24_llamadas === 6 && r.S24_enlazados === 6 && r.S24_nunca_dos_en_el_aire && r.S24_peor_segundo <= 4 && r.S24_ultima_ms >= 1000;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log(TAG + ' ' + JSON.stringify(r));
   process.exit(0);
@@ -238,7 +239,8 @@ else (async () => {
     r.S4_linea_fuera = !A.win.document.getElementById('nexo-bt-frozen');
     void tD;
     return fin(r, r.app_sin_conectar_ni_cortar && r.deseos_mandados && r.medio_muerto_s !== null && r.medio_muerto_s <= 30 && r.congelado_s !== null && r.llamadas_hasta_congelar <= 3 &&
-      r.foto.state === 'CONGELADO' && r.foto.min >= 7 && r.btFrozen && r.sintoma_congelado === 1 && r.sintoma_zombi === 0 && r.linea_en_su_chat &&
+      r.foto.state === 'CONGELADO' && r.foto.min >= 1 && // 10-12: congela 2 min (±20 %); antes 10
+       r.btFrozen && r.sintoma_congelado === 1 && r.sintoma_zombi === 0 && r.linea_en_su_chat &&
       r.llamadas_congelado_40s === 0 && r.sigue_congelado && r.una_sola_linea_y_un_sintoma && r.S21_intento_ms !== null && r.S21_intento_ms < 1500 && r.S21_un_intento === 1 &&
       r.S4_listo_s !== null && r.S4_texto_llega_s !== null && r.S4_linea_fuera);
   }

@@ -522,7 +522,7 @@ congelado**: si terminaron en congelado, la máquina hizo lo que debía y no se 
 | `LP_FAILS` | 2 | detección del medio muerto en ~27 s (15 + 6 + 6) frente a 40–55 s hoy |
 | `T_STABLE` | 2 min | para olvidar fallos |
 | `BASE` / `CAP` | 1 s / 60 s (prisa) · 5 min (sin prisa) | Full Jitter |
-| congelado | 3 en 10 min → 10, 20, 40, 60 min | §8 P2 |
+| congelado | 3 en 10 min → 2, 5, 10 min (dueño 28-11: «pausas de 2 a 10 min»; en código desde 10-12) | §8 P2 |
 | `T_YIELD` | 3 s + azar(0–1 s) | evitar la llamada doble |
 | `T_WANT_TTL` | 10 min | deseos de una app congelada |
 | `NEAR` | 120 s visto / 60 s caído | B15 |
@@ -602,7 +602,7 @@ propio con `[skip ci]` (para poder ubicar un fallo), la batería completa al fin
    - Enlace anónimo (`a:<mac>`: «Agregar», «quién es», Jump de paso): listo con la puesta en marcha, como en el paso 1; al
      identificarse como contacto pasa por la verificación de arriba.
    - `aw` = app a la vista Y su JS llamó al nativo en los últimos 15 s. Solo a contactos.
-4. **P2 = A** (congelado 10 → 20 → 40 → 60 min, antes con evidencia de vida o intento manual). **P3 = A** (una línea discreta en el
+4. **P2 = B** (dueño 28-11: «pausas de 2 a 10 min»; el código llevaba la A hasta el 10-12) (congelado 2 → 5 → 10 min, antes con evidencia de vida o intento manual). **P3 = A** (una línea discreta en el
    chat del contacto congelado, una vez por racha, sin marca ni ajuste).
 5. **Paso 5 sin mudar la fontanería:** un `ClientGattHub` por proceso (un `BluetoothGattCallback` único que reenvía a quien esté
    enganchado: el plugin o `BleSinApp`) y la tabla dirección → `BluetoothGatt`; al abrir la app el plugin ADOPTA los enlaces que

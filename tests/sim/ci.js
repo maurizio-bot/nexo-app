@@ -510,6 +510,7 @@ const SCENARIOS = [
   { name: 'acción oculta a un teléfono con la app congelada (3034, diagnóstico S24 «reenvio_sin_fin» con …db61): su nativo la confirma sin avisar (antes solo confirmaba textos y el otro la reenviaba sin fin)', args: ['ocultaack.js'], tag: 'OCULTAACK', logs: 'last_logs_ocultaack.txt', checks: { resultado: (v) => v === 'OK', errores: isEmpty } },
   { name: 'guardar en galería (#92): el visor muestra el botón y llama al nativo saveToGallery con el base64/nombre/mime; «ver una vez» no lo muestra; 3129 (dueño 15-11: «la flechita no tiene retroalimentación»): el botón gira, se pone verde con palomita y un aviso azul dice dónde quedó; otro toque no duplica; si falla o no contesta, rojo', args: ['savegallery.js'], tag: 'SAVEGAL', checks: { resultado: (v) => v === 'OK' } },
   { name: 'atrás de Android (#101; #dueño 01-11 atrás solo por gestos): __nexoHandleBack cierra en orden visor/estado/cámara/Ajustes/Perfil/Agregar/chat y da true; sin nada abierto da false; un overlay se cierra antes que el chat', args: ['backbtn.js'], tag: 'BACKBTN', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'BOTÓN ↓ DEL CHAT (10-12, AREAS (a)1: nunca aparecía; escuchaba #nexo-stream, que no existe): lejos del final (> 300 px) aparece, cerca se va, al tocarlo baja al final y lo que llegue vuelve a bajar solo (roja antes: la build anterior no lo enlaza)', args: ['botonbajar.js'], tag: 'BOTONBAJAR', checks: { resultado: (v) => v === 'OK', errores: isEmpty } },
   { name: 'visor de fotos (3159, dueño 16-11: «cuando manden varias fotos seguido, al abrir la primera se desliza de derecha a izquierda y se debe ver la que sigue» y «para salir de las fotos y regresar al chat con deslizar hacia arriba, ya quita la x»; «el botón de descarga… a la esquina baja a la derecha»): Chromium con toques reales; ← la siguiente foto/vídeo del chat (el ORIGINAL, no la miniatura de la burbuja) y → la anterior, con contador «2 / 4»; la «ver una vez» no entra ni se consume; en la última no pasa; gesto corto y lento vuelve, tirón rápido pasa; «guardar» guarda la que se ve; el vídeo que se deja se libera; con zoom 2,5× un dedo mueve la foto y no cambia ni cierra; ↑ (y ↓) cierra, corto no; sin X; «atrás» cierra; la barra del reproductor no cierra; guardar abajo a la derecha (en un vídeo, encima de la barra) y un gesto sobre él no cierra ni cambia; la «ver una vez» no se desliza y ↑ la cierra', args: ['visorfotos.js'], tag: 'VISORFOTOS', logs: 'last_logs_visorfotos.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'DoS por trozo con «n» disparatado (auditoría 2804): un trozo BLE con total enorme se ignora (ni búfer, ni block-ack, ni NACK de millones de índices → sin ANR); un trozo normal se sigue aceptando', args: ['chunkdos.js'], tag: 'CHUNKDOS', logs: 'last_logs_chunkdos.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'juego secreto «Defensor NEXO» (#dueño): el reconocedor de la «N» acepta la N y rechaza recta/diagonal/corto; la clasificación se ordena y guarda; abre/cierra sin reventar; el gesto está en el espacio de abajo de Perfil (no en Ajustes, donde el scroll lo comía)', args: ['juego.js'], tag: 'JUEGO', logs: 'last_logs_juego.txt', checks: { resultado: (v) => v === 'OK' } },
@@ -546,7 +547,7 @@ const SCENARIOS = [
     resumen_archivo_nombre: (v) => v === '📎 informe.pdf', resumen_archivo_contenido: (v) => v === '📎 foto.jpg',
     resumen_archivo_descriptor: (v) => v === '📎 video.mp4', resumen_sin_codigo: isTrue,
     subt_wifi_icono: isTrue, subt_internet_icono: isTrue, subt_bluetooth_icono: isTrue, subt_solo_icono: isTrue,
-    subt_senal_debil: isTrue, nombre_es_textarea: isTrue, resp_mismo_chat: isTrue, resp_se_quita_al_salir: isTrue, resp_no_vuelve: isTrue, resp_se_quita_otro_chat: isTrue,
+    subt_senal_debil: isTrue, subt_conectando_circulo: isTrue, nombre_es_textarea: isTrue, resp_mismo_chat: isTrue, resp_se_quita_al_salir: isTrue, resp_no_vuelve: isTrue, resp_se_quita_otro_chat: isTrue,
     emoji_1: (v) => v === 1, emoji_2: (v) => v === 2, emoji_piel: (v) => v === 1, emoji_bandera: (v) => v === 1,
     hora_relativa: (v) => v === 'Ahora|hace 5 min|hace 3 h 20 min|hace 3 d|hace 2 sem|hace 1 mes|hace 2 meses', emoji_muchos: (v) => v === 0, emoji_texto: (v) => v === 0, emoji_mixto: (v) => v === 0, errores: isEmpty } },
   { name: 'gestos del chat (3143, pedido del dueño 16-11: «deslizar para responder no siempre funciona» y «deslizar para cancelar una nota de voz»): deslizar un mensaje recibido y uno propio abre la respuesta con su cita (quién y el texto) y la ✕ en la barra; poco recorrido, vertical o un gesto cancelado por el sistema NO responden; un desliz algo diagonal sí; con el dedo en el botón de grabar, deslizar a la izquierda más de 100 px cancela la nota (pista «Desliza para cancelar», no se envía) un toque deja grabando y ➤ la envía; mantener y soltar la envía sola (3145) (contraprueba 3140: el cancelado por el sistema respondía y deslizar no cancelaba)', args: ['gestos.js'], tag: 'GESTOS', logs: 'last_logs_gestos.txt', checks: { resultado: (v) => v === 'OK', recibido_cita: isTrue, propio_cita: isTrue, cancelado_no_responde: isTrue, cancelada_no_se_envia: isTrue, toque_sigue_grabando: isTrue, suelta_envia: isTrue, desliza_suelta_no_envia: isTrue, errores: isEmpty } },
@@ -695,6 +696,20 @@ function runOne(sc) {
         else {
           if (res.error) fails.push('error: ' + res.error);
           for (const [k, ok] of Object.entries(sc.checks)) if (!ok(res[k])) fails.push(k + ' = ' + JSON.stringify(res[k]));
+          // 10-12 (inestables B13): «resultado = FALLO» solo no dice POR QUÉ, y la que pasa al repetirse no deja su registro: se añaden
+          // los campos que la propia prueba marca mal (false, lista no vacía, robustez con pérdidas) para medir la causa en el CI
+          if (res.resultado && res.resultado !== 'OK') {
+            const why = [];
+            const walk = (o, pre) => { for (const [k, x] of Object.entries(o || {})) {
+              if (k in sc.checks || k === 'resultado' || k === 'error' || k === 'prueba' || k === 'build') continue;
+              if (x === false || (Array.isArray(x) && x.length)) why.push(pre + k + '=' + JSON.stringify(x).substring(0, 160));
+              else if (x === null) why.push(pre + k + '=null');
+              else if (x && typeof x === 'object' && !Array.isArray(x) && !pre) walk(x, k + '.');
+              else if (/perdidos|duplicados/.test(k) && x > 0) why.push(pre + k + '=' + x);
+            } };
+            walk(res, '');
+            if (why.length) fails.push('porque: ' + why.slice(0, 8).join('; '));
+          }
         }
       }
       resolve({ sc, secs, fails, tail: out.split('\n').slice(-25).join('\n') });
