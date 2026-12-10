@@ -18,7 +18,7 @@
 ## Cola (chicos, hasta dom 13-12 02:00; dueño 10-12)
 1. hora-lista y (b)8 hasta APK verde (arriba).
 2. Inestables: medición de caminos y S1 → esperar a que el CI diga «porque:» y arreglar la causa.
-3. P6 (`docs/parches/diag3266_P6_sin_clave.md`): NO_KEY con contacto en protocolo 1 → esperar el hecho.
+3. P6 (`docs/parches/diag3266_P6_sin_clave.md`): NO_KEY con contacto en protocolo 1 → el hecho LLEGÓ (diag. 3283): listo para hacer, con el punto 4 (toque).
 4. (b)9 relé «mudo para escribir» (detalle en `docs/AREAS.md` «Orden de trabajo»).
 5. (a)4 «1.ª llamada BT que no conecta en 12 s» = un DIAL Bluetooth en la prueba del puente; mirar `link_dial.js`.
 6. (b)5 juegos: el dueño dijo SÍ (AREAS (b)5): récord del Tetris normal a los contactos en mensaje oculto y cifrado.

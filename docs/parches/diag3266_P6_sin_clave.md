@@ -29,3 +29,14 @@ Análisis de `session_011rdCWWQE7spuStumgGBDUB` (solo lectura; registro en el pr
    `_e1Wait` (o lo reporta como «espera_actualizar», una vez). Si el otro contesta el kx con su build, apuntarla (quita el «?»).
 Prueba: tests/sim (modelo `auditcaminos.js`): contacto proto 1, cutoff adelantado (`NEXO_E1_SEND_CUTOFF`), 1 texto → 1 solo «Sin clave»
 y 0 kx extra en 60 s; al llegar su b2 (`_notePeerBundle`) → sale una vez. Contraprueba: sin el arreglo, ≥ 4 «Sin clave» en 60 s.
+
+## Hecho que faltaba (diag. 3283, 10-12 12:34 S24, mismo `pendiente_viejo` a nx1k1431cb, 1365 min)
+- Sigue igual en la 3283: al abrir, 1 kx con rq a Ivan (build «?») sin respuesta; «Sin clave pública de nx1k1431cb» 7 veces en 40 s.
+- **Separa (a) de (b):** Emmanuel …b0fe, **build 3213** (ya tiene el 2), también «sigue en el protocolo 1» y no contesta estando
+  «en línea por internet». Así que (b) existe: app nueva DORMIDA. «En línea» lo da su nativo (NetBg contesta saludos), pero el
+  nativo no contesta un kx con rq por internet (la tarjeta kx nativa, `PluginBackground.kt` setKxCard, es solo Bluetooth y sin rq).
+  Su app lo contesta cuando se abre. Ivan puede ser (a) o (b); da igual para el arreglo.
+- **Vecino:** a Ivan nunca se le hace el «toque» (ni una línea `[WAKE]` suya): NO_KEY no da de alta `_noteWakePending`.
+- **4 (se añade al arreglo):** al apuntar un contacto en `_e1Wait`, `_noteWakePending(nx)` UNA vez (su pendiente es un texto que va a
+  leer, así que `_wakeStuckPending` lo toca): su app despierta, contesta el rq y sale el mensaje por el punto 2. Prueba: contacto
+  en `_e1Wait` con texto propio → 1 toque; con solo un sobre silencioso → 0.
