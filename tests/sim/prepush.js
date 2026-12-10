@@ -1,4 +1,5 @@
-// REVISIÓN PREVIA A CADA SUBIDA (dueño 01-12: «ya de fallas vi muchas»). Origen: de las 13 APK del 29-11 al 01-12 fallaron 9 en el CI
+// 10-12 (B15): desde la v2 (docs/REVISION.md, 09-12) esto es SOLO el RESPALDO de cuando el CI de rev/* no responde (`subir.js` sin
+// argumento); lo normal es `subir.js revisar`. Historia: REVISIÓN PREVIA A CADA SUBIDA (dueño 01-12: «ya de fallas vi muchas»). Origen: de las 13 APK del 29-11 al 01-12 fallaron 9 en el CI
 // (~85 min cada vuelta) por pruebas que aquí no se corrieron: lo «cercano» al cambio lo decidía el criterio del momento y se quedaba
 // corto (3203: la burbuja de las pistas tapaba toques en TODAS las pantallas; la sincronía salía por Bluetooth apagado; 3202: el tope
 // de textos fijos, una revisión de segundos). Ahora lo decide ESTA regla fija según los archivos cambiados, no el criterio:

@@ -17,3 +17,15 @@ try {
   if (p.length) console.log('CI que vigilar (B1): ' + p.map((x) => x.rama + ' #' + x.run + ' ' + (x.estado === 'rojo' ? 'ROJO (arreglar ya)' : 'en curso, faltan ~' + CA.falta(runs, x.tipo, x.inicio, ahora).faltan + ' min')).join(' · ') +
     '. Vigílalo: send_later + `node tests/sim/ci_aviso.js <trigger_id>`.');
 } catch (e) { /* sin red: nada */ }
+// B13 (10-12): inestables.js una vez al día, en segundo plano (lee registros del CI: tarda); al arrancar se dice cuáles reinciden (≥ 2 en
+// 7 días): esas entran a la Cola para arreglarlas de raíz (regla 4: esperar hechos, no segundos).
+try {
+  const fs = require('fs'), path = require('path'), f = path.join(__dirname, 'builds', 'inestables_hoy.json');
+  let j = null; try { j = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { /* aún no */ }
+  if (!j || Date.now() - Date.parse(j.generado) > 20 * 3600000) {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    require('child_process').spawn(process.execPath, [path.join(__dirname, 'inestables.js'), '--salida', f], { detached: true, stdio: 'ignore' }).unref();
+  }
+  const rein = j ? Object.entries(j.inestables || {}).filter(([, e]) => e.veces >= 2) : [];
+  if (rein.length) console.log('Inestables que reinciden (B13, ' + j.generado.slice(0, 10) + '): ' + rein.map(([k, e]) => k.slice(0, 50) + '… ×' + e.veces).join(' · ') + '. Van a la Cola.');
+} catch (e) { /* nunca impide arrancar */ }

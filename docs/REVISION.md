@@ -7,8 +7,7 @@
 >
 > **Dirección fija (dueño 09-12 ~01:00):** no se le cambian más reglas; se corrige solo con una causa medida. Se declara **fijo y
 > definitivo** cuando (1) H0–H3 estén en NEXOCHAT y (2) una semana de indicadores dé 0 CI rojos en NEXOCHAT y mediana ≤ 2 h entre
-> APK verdes. **Arranque:** rige desde la primera APK verde DESPUÉS de la «APK única» (rama `apk-unica-0912`); esa sesión empezó antes
-> de la v2 y termina con la v1 (dueño 09-12: «dejarla terminar»).
+> APK verdes. **Arranque:** rige desde el 09-12.
 >
 > **Metas medibles:** (1) **cero CI rojos en NEXOCHAT**; (2) **una APK verde cada 1–2 h** con código listo (tope 3 h); (3) **sesiones
 > de ≤ 200 000 tokens** y ninguna sesión que solo coordine.
@@ -52,13 +51,15 @@
 - **Traspaso único:** `TRASPASO.md` en NEXOCHAT (≤ 40 líneas, se reescribe entero al cerrar), con la **cola de paquetes** en orden. La memoria
   guarda reglas y porqués, no el estado del trabajo; los mensajes entre sesiones no sustituyen al TRASPASO.
 
-## El ciclo de un paquete (≈ 1 h de trabajo + ~35 min de CI + ~15 min de publicación)
+## El ciclo de un paquete (≈ 1 h de trabajo + ~40 min de CI + ~10 min de publicación)
 
 ### Paso 0 — Al empezar
 1. `TRASPASO.md` de **origin/NEXOCHAT** (no el local); la lista 🔴 de `docs/AREAS.md` solo si la cola está vacía.
 2. `node tests/sim/candado.js` (¿quién lo tiene?). Libre → `node tests/sim/candado.js tomar <tema>` (B7). Tomado por una sesión viva →
    esta no toca código. Tomado por una sesión ya cerrada → `tomar --forzar` (el dueño lo aprueba) o esperar a que caduque (2 h).
 3. `node tests/sim/preflight.js [--kotlin]` antes de la primera prueba.
+4. El gancho de inicio dice qué CI está **en curso o rojo en GitHub** (B1, 10-12: `subida.json` no viaja entre sesiones): vigilarlo
+   (`send_later` + `node tests/sim/ci_aviso.js <trigger_id>`) o arreglarlo antes de lo demás.
 
 ### Paso 1 — Antes de cambiar código
 1. **Fallo:** primero la prueba que lo reproduce y sale **roja** (ESTANDAR §5.1). Sin roja antes, no hay arreglo.
@@ -73,15 +74,20 @@
 ### Paso 3 — Revisión completa en el CI — **B3, B8**
 1. `NOVEDADES.md` (bloque `<!-- APK -->`, ≤ 500 caracteres, solo español) antes: cuenta en la huella.
 2. `node tests/sim/subir.js revisar` → empuja ese commit a `rev/<n>`; el CI corre **todas** las pruebas en 4 máquinas y compila una
-   **APK de prueba** (artefacto, no publica). Al momento: `send_later` ~35 min + `node tests/sim/ci_aviso.js <trigger_id>`.
+   **APK de prueba** (artefacto, no publica). Al momento: `send_later` **45 min** (rev tarda 38–41 min; `ci_aviso.js` dice cuánto falta
+   según el promedio de las últimas 5) + `node tests/sim/ci_aviso.js <trigger_id>`. Lo subido queda en una **lista** (`subida.json`):
+   mandar otra revisión no borra la vigilancia de la anterior (B2, 10-12). Lo que `revisar` junta de NEXOCHAT lo cubre el CI completo
+   de `rev/*` (B14).
 3. **Tren:** mientras revisa, la sesión sigue con el paquete siguiente en su rama (`rev/<n>` no se mueve; el CI no se cancela).
 4. **Rojo** → arreglo de raíz en ≤ 30 min (roja antes → zona → `revisar` otra vez) o se saca ese commit (`git revert`) y se revisa lo
    demás. Nunca dos revisiones rojas por la misma causa. Si la roja es una prueba que pasa aquí y falla allá: regla 4, en este paquete.
 
 ### Paso 4 — Publicar — **B2, B3, B8**
-1. Revisión verde → `node tests/sim/subir.js publicar` → NEXOCHAT avanza a **ese mismo commit** (si NEXOCHAT solo trajo documentos, se
-   junta sin cambiar la huella). Niega si la huella no salió verde en `rev/*`.
-2. El CI de NEXOCHAT comprueba que la huella ya salió verde, **se salta las pruebas** y solo compila y publica (~15 min). `send_later`
+1. Revisión verde → `node tests/sim/subir.js publicar <sha>` → NEXOCHAT avanza a **ese mismo commit**, publicado desde una copia aparte
+   (worktree): el trabajo en curso no se toca (B3, 10-12). Si NEXOCHAT solo trajo documentos, se junta sin cambiar la huella. Niega si
+   la huella no salió verde en `rev/*`. **Si lo que entra no toca la app** (solo `tests/`, `docs/`, `tools/`, `.github/`, `.claude/` o
+   `.md` salvo NOVEDADES), el commit lleva `[skip ci]`: **sin APK ni CI** (B4, dueño 10-12).
+2. El CI de NEXOCHAT comprueba que la huella ya salió verde, **se salta las pruebas** y solo compila y publica (~10 min; `send_later` 10 min). `send_later`
    + `ci_aviso.js` igual que arriba.
 3. Verde → NOVEDADES al historial con su número, TRASPASO (cola) al día y 3–5 pruebas cortas para los teléfonos del dueño.
 
@@ -89,7 +95,8 @@
 Nada sin commit ni sin push, CI de lo subido verde o con revisión programada, TRASPASO al día, `node tests/sim/candado.js soltar`.
 
 ### Solo documentos
-Commit con `[skip ci]`; push directo a NEXOCHAT permitido solo así (B2). No necesita candado ni revisión.
+Commit con `[skip ci]`; push directo a NEXOCHAT permitido solo así (B2). No necesita candado ni revisión. Herramientas y pruebas que
+no tocan la app pasan por `revisar` (las prueba el CI) y se publican sin APK (paso 4.1).
 
 ## Cadencia
 
@@ -98,7 +105,8 @@ Commit con `[skip ci]`; push directo a NEXOCHAT permitido solo así (B2). No nec
    internas van después (dueño 08-12: «que no se repita»).
 3. **A las 2 h** sin APK verde y con código listo: se cierra el paquete con lo que esté en verde y se manda a revisar. **A las 3 h:**
    aviso al dueño con la causa.
-4. Si una revisión lleva > 40 min de pruebas, el paquete es grande: se parte.
+4. Si una revisión pasa de **60 min**, el CI está saturado: ver si van dos a la vez (10-12, B7; la regla vieja «> 40 min = paquete
+   grande» era imposible: una revisión normal tarda 38–41 min).
 
 ## Trabajo sin el dueño (dueño 09-12: «que sigan mientras yo no esté»)
 
@@ -141,8 +149,10 @@ Commit con `[skip ci]`; push directo a NEXOCHAT permitido solo así (B2). No nec
 
 Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).
 
-**Registro de inestables (H2):** el CI anota cada prueba que falla al primer intento y pasa al segundo en `tests/sim/inestables.json`;
-la que aparece 2 veces en 7 días entra a la cola como paquete (regla 4).
+**Registro de inestables (H2; corregido 10-12, B13):** `ci.js` repite sola la prueba que falló con carga y, si pasa, no tumba la APK
+(evita rojos falsos), pero la nombra al final del CI («≈ N INESTABLE(S)…», también en el resumen de GitHub). `tests/sim/inestables.js`
+las cuenta por la API (7 días) y el gancho de inicio la corre una vez al día y dice cuáles reinciden: la que sale 2 veces entra a la
+Cola como paquete (regla 4).
 
 ## Implementación (paquetes chicos, en este orden, al salir la APK en curso)
 
@@ -158,7 +168,7 @@ la que aparece 2 veces en 7 días entra a la cola como paquete (regla 4).
   la API → `inestables.json`; ≥ 2 → cola) · caminos (vuelta por el puente: espera a que A escuche por él, EOSE) · addlento
   (`solo: true` en ci.js: corre al final sin otras a la vez) · la inestable deja su resultado del 1.er intento en el registro. S1 no se
   reprodujo (11/11 con carga): queda vigilada por el registro.
-- **H3 — B9 y B10** (~45 min): reloj y contexto en los ganchos.
+- **H3 — B9 y B10** ✅ 09-12: reloj y contexto en los ganchos.
 
 **Desde H1 (09-12):** pasos 3–4 de la v2 (`subir.js revisar` → verde → `subir.js publicar`). La v1 (`prepush.js` completo en verde →
 `subir.js` sin argumento, el CI de NEXOCHAT corre las pruebas) queda solo de **respaldo** si el CI de `rev/*` no responde. `ci_aviso.js` y

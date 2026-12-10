@@ -75,7 +75,7 @@
    n. **No depender de una sola tienda:** APK firmado listo fuera de Play. PORQUÉ: RIM sacó a Kik de su tienda y la demandó.
 
 ## 2. Sesión y contexto
-1. **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir, y pedir sesión nueva (`/clear`). Nada de sesiones de un día entero.
+1. **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y relevo (`docs/REVISION.md` «Trabajo sin el dueño»). Nada de sesiones de un día entero.
    PORQUÉ: cada mensaje relee toda la plática; una sesión larga encarece cada respuesta.
 2. **Cierre al 20 % (18-11; bajado a 20 % el 26-11):** al llegar a ~20 % de la ventana (~200 000 de 1 000 000), al terminar el tema en
    curso —nunca a la mitad— reescribir `TRASPASO.md` (punto 4; diagnósticos largos en `nexo-private/diagnosticos/diagnosticos.json`),
@@ -83,9 +83,7 @@
    **Medirlo exacto:** `get_session` (sin session_id) → `context_usage.used_tokens / max_tokens` (respaldo: `docs/contexto_estimar.py`).
    Cada sesión arranca con ~100 000 fijos. PORQUÉ del 20 %: el 30 % se fijó con una ventana de ~170 000; con 1 000 000 eran ~300 000 y el
    plan semanal se acababa a media semana. ⚖ Reemplaza la medida por bytes del transcript de COMO_TRABAJAMOS §9 (10-11).
-3. **Higiene de contexto (10-11):** Claude no puede compactar ni reiniciar solo; lo hace el dueño con `/compact` o `/clear`. Claude
-   mantiene el TRASPASO al día y, al cerrar un bloque con todo guardado y subido, lo dice en una línea («buen momento para /clear, todo
-   está guardado»). Lo que importa (decisiones, reglas, estilo) se escribe en el repo antes de limpiar. PORQUÉ: al limpiar se pierde el tono.
+3. *(10-12: se quitó «Claude no puede compactar ni reiniciar solo»: ya no es cierto; el relevo lo hace la sesión, REVISION «Trabajo sin el dueño» 3.)*
 4. ⚖ **(09-12) El traspaso vive en `TRASPASO.md` (raíz, ≤ 40 líneas, se reescribe entero al cerrar, solo en NEXOCHAT con `[skip ci]`);
    reglas en CLAUDE.md «Al empezar».** PORQUÉ: el bloque de ESTADO.md creció a ~170 líneas, chocaba entre ramas y se repetía en memoria y
    mensajes; cada sesión nueva gastaba decenas de miles de tokens en ponerse al día. **Es el traspaso único:** ni bloque en `ESTADO.md`,
@@ -182,7 +180,7 @@
     lo preguntas: así tengo el panorama».
 
 ## 5. Pruebas
-> **08-12: la revisión paso por paso y sus bloqueos están en `docs/REVISION.md` y mandan sobre esta sección y la §6.**
+> **Qué documento manda (10-12, B11): sesiones, pruebas y subida: `docs/REVISION.md`. Lo demás: este ESTANDAR. CLAUDE.md solo resume y remite.**
 
 1. **Método obligatorio:** reproducir el fallo en `tests/sim` (la prueba «roja antes»), corregir, confirmar con esa prueba y la revisión
    previa, y solo entonces subir. Respetar la estructura existente (NEXO ID, vault). Cada fallo nuevo entra en `tests/sim/robustez.json`
@@ -193,27 +191,13 @@
    seria solo donde el diagnóstico después no alcanza: mensajes perdidos/duplicados, cifrado/seguridad, que la app abra. Tiempos y
    reconexiones: con las pruebas reales del dueño y el diagnóstico. PORQUÉ: el 28–30-11 se gastó más en verificar que en cambiar.
    ⚖ Reemplaza «revisión cruzada de un segundo ayudante antes de cada build» (21-11).
-2b. **Revisión previa SIN atajos (07-12):** `prepush.js` siempre contra la última versión verde del CI (sin `--base`), y si la base
-   nunca pasó el CI completo, además las pruebas que el CI no llegó a correr. PORQUÉ: el 06-12 se acotó con `--base` para ganar
-   tiempo, la base (17c9747) traía 3 rojas que el CI 3234 no llegó a correr, y el CI 3235 falló sin APK.
 3. **Equipo antes de probar (03-12): `node tests/sim/preflight.js [--kotlin]`** antes de CUALQUIER prueba (`ci.js` y `prepush.js` ya la
    llaman). Arregla sola lo que puede (`npm ci` de tests/sim, Chromium del Playwright con lanzador sin bloqueo de red local, dependencias
    de webpack) y, si algo falta, PARA antes de empezar. Una roja nueva que huele a equipo (0 s, «Executable doesn't exist», ERR_BLOCKED…)
    se arregla en preflight, no a mano. PORQUÉ: el 02/03-12 se perdieron horas en «rojas» del contenedor, no de la app.
-4. **Revisión previa obligatoria antes de cada push que genere APK (01-12): `node tests/sim/prepush.js`** (`--list` dice qué correría y
-   por qué). Elige por REGLA FIJA según los archivos cambiados (revisiones baratas siempre; las que usan el archivo o sus funciones;
-   todas las de pantalla si algo pinta; Bluetooth/internet si se tocó esa zona del envío). **En rojo NO se sube.** Tarda ~10–40 min.
-   **A prueba de reinicios (07-12):** cada resultado se guarda al momento en `tests/sim/builds/` con la llave del código; si el contenedor
-   se reinicia, el gancho SessionStart (`tests/sim/reanudar.js`) la relanza sola y retoma donde iba; correrla de nuevo con el mismo
-   código también retoma. PORQUÉ: varios reinicios del contenedor mataban la revisión a medias y se repetía entera (dueño 07-12).
-   PORQUÉ: del 29-11 al 01-12 fallaron 9 de 13 CI porque lo «cercano» lo decidía el criterio del momento (3203: la burbuja de pistas
-   tapaba toques; 3202: el tope de textos fijos). ⚖ Reemplaza «la batería completa aquí antes de subir» (28-11) y «las pruebas cercanas
-   a criterio» (30-11). **La batería completa la corre el CI**, una vez por APK (en 4 partes paralelas, `build-apk.yml`, `CI_SHARD n/4`).
-5. **Arreglos en paquetes por zona (04-12):** los de una misma zona (p. ej. Bluetooth sin app, Wi-Fi Direct) se juntan: un análisis, la
-   «roja antes» de cada uno, el código de todos y AL FINAL una sola compilación + tipos + `prepush.js` + revisión. La base para la «roja
-   antes» se deja con `node tests/sim/preflight.js --base` (compila origin/NEXOCHAT en `builds/base`, una vez por commit). Límite: si un
-   arreglo toca Kotlin, sus tipos se compilan antes de pasar a otra zona. PORQUÉ: repetir compilar/probar por cada arreglo se comía el
-   límite, pero el dueño no quiere ganar tiempo a costa de errores de compilación (salen más caros).
+4. **Revisión y subida: `docs/REVISION.md`** (10-12, B8: aquí quedaba el método viejo —`prepush.js` local obligatorio, paquetes con
+   una sola revisión local—; la historia está en `git log -p docs/ESTANDAR.md`). `prepush.js` es solo el respaldo si el CI de `rev/*` no responde.
+5. *(10-12: «arreglos en paquetes por zona» vive en `docs/REVISION.md`, regla 2: paquete = una zona, una idea, ≤ ~1 h.)*
 6. **Pantallas al frente (29-11):** toda pantalla u hoja nueva debe quedar al frente (z-index ≥ lo visible y al final de `body`); la
    revisión global es `tests/sim/capas_guard.js` (en jsdom y en `pw_harness.bootPhone`; una prueba con Chromium sin `pw_harness` debe
    llamar `capas_guard.installPage(page)`). PORQUÉ: «Agradecimientos» se abría DETRÁS de Ajustes y ninguna prueba lo vio.
@@ -221,32 +205,16 @@
 8. **Comprobar que compila sin `npm run build:web` en el repo:** borra `dist/`, que tiene archivos versionados; se construye en una copia aparte.
 
 ## 6. Cuándo y cómo subir una APK
-1. **Rama `NEXOCHAT`; cada push genera una APK** (`.github/workflows/build-apk.yml`). El dueño autorizó subir directo a `NEXOCHAT`.
-   Cambios que no deben generar APK (solo docs): `[skip ci]` en el commit (un push solo de `[skip ci]` no dispara el CI).
-2. **Cuándo: sentido común, no regla fija (26-11):**
-   - **Urgencia:** un fallo fundamental o grave se sube ya; varios cambios acumulados, también. Un cambio que aporta poco puede esperar
-     con `[skip ci]`. Antes de subir, meter lo que cabe ya. **La prisa solo existe si los usuarios actuales notan una falla o un faltante
-     (04-12)**: se les da lo antes posible. Sin eso, se sube a criterio de Claude, y conviene subir mientras se trabaja en lo siguiente para
-     descubrir fallos en teléfonos reales PRONTO. PORQUÉ: evitar retrabajo (no hay margen para pagar errores apilados).
-   - **CI en curso:** si arrancó hace ~2 min, cancelarlo para meter algo más cuesta poco; si le faltan ~5 min, no se interrumpe.
-   - **Largo de la sesión:** sesión corta: se sube y se espera aquí. Cerca del cierre (20 %): subir con el TRASPASO escrito y que una
-     sesión nueva revise el CI.
-   - **Cadencia (09-12, v2; manda sobre lo demás de este punto): una APK verde cada 1–2 h, tope 3 h** con código listo; un paquete
-     = una zona y ≤ ~1 h de trabajo; CI rojo sin arreglo en ~30 min → se revierte y sale sin él. Reglas completas: `docs/REVISION.md`
-     («Cadencia»). PORQUÉ: desde el 06-12 pasaban 8–22 h entre APK verdes (antes 1–5 h).
-   - **Momento (27-11):** aprovechar cuando el dueño duerme o lleva > 5–10 min sin escribir. Si él dijo «no subas hasta que te diga»,
-     eso manda hasta que lo levante (la orden del 03-12 se levantó el 04-12). ⚖ «Acumular TODO lo pendiente en UNA APK, nunca un mini
-     cambio por APK» (27-11) queda **reemplazado** por la cadencia (09-12): un paquete chico por zona sí es una APK.
-   - **Piezas delicadas en su propia APK (21-11):** servicio nativo, auditoría y servidor, cada uno en su build, para saber qué rompió qué.
-   - Origen: se canceló la 3151 para meter más y luego falló la 3152. La lección es «no perder tiempo de CI», no «nunca subir». Con duda, preguntar.
-3. **Antes de subir:** preflight + compilar + tipos + `prepush.js` en verde (§5) y **`NOVEDADES.md`** (bloque `<!-- APK -->`): lo nuevo,
-   breve y para el usuario (formato Google Play, ≤ 500 caracteres) (15-11). Mientras sigamos en desarrollo, **solo en español** (17-11;
-   los 5 idiomas es/it/en/pt/fr al acercarse la publicación; `novedades.js` e `idiomas5.js` I5 aceptan solo español desde la 3230). La app
-   lo muestra junto a «actualizar»; tras publicar, el bloque pasa al historial con su número.
+1. **Revisión y subida: `docs/REVISION.md`** (10-12, B8: aquí quedaba el método viejo —push directo «con sentido común», «cancelar el CI
+   a los 2 min»—; historia en `git log -p docs/ESTANDAR.md`). Lo que no toca la app (docs, pruebas, herramientas, CI) NO genera APK
+   (dueño 10-12): `[skip ci]`. **Cadencia:** APK verde cada 1–2 h con código listo, tope 3 h. Piezas delicadas (servicio nativo, auditoría,
+   servidor) en su propia APK (21-11). Si el dueño dijo «no subas hasta que te diga», eso manda hasta que lo levante.
+2. **`NOVEDADES.md`** (bloque `<!-- APK -->`) antes de cada APK: lo nuevo, breve y para el usuario (≤ 500 caracteres), **solo en español**
+   mientras sigamos en desarrollo (los 5 idiomas al acercarse la publicación). Tras publicar, el bloque pasa al historial con su número.
 4. **Al subir:** dejar al dueño **3–5 pruebas cortas** para sus teléfonos, empezando por las que confirman un área en «falla» (ROBUSTEZ §5).
 5. **Bases estables:** actual **2882** (rama `base-estable-2882`, nightly-2882 = `7a69bea9`, dueño 02-11); para la entrega con app cerrada
    y pantalla apagada, **2823** (`base-estable-2823`, no modificarla). Anteriores y cómo volver: `docs/PROGRESO.md`.
-6. ⚖ Lo de ROBUSTEZ §5 «normalmente una APK al día» y «medir con batería completa aquí» quedó reemplazado por §5.4 y §6.2.
+6. ⚖ Lo de ROBUSTEZ §5 «normalmente una APK al día» y «medir con batería completa aquí» quedó reemplazado por `docs/REVISION.md`.
 
 ## 7. Diagnósticos
 1. **Rutina (ROBUSTEZ §5, 25-10):** lo del dueño primero (sus pruebas y diagnósticos); luego la cola (TRASPASO y «Orden de trabajo» de AREAS); un punto

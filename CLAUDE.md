@@ -1,8 +1,8 @@
 # NEXO / Nexbeat
 
 App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin nativo Kotlin `plugins/nexo-ble`).
-**Todas las reglas de trabajo, con su PORQUÉ, están en `docs/ESTANDAR.md`** (se lee por secciones cuando haga falta). Aquí, solo lo de
-cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana lo más reciente.
+**Qué documento manda:** sesiones, pruebas y subida: `docs/REVISION.md`. Lo demás: `docs/ESTANDAR.md` (reglas con su PORQUÉ, por
+secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y gana lo más reciente.
 
 ## Siempre
 - **TODO en español** (también lo que se escribe entre herramientas) y **en silencio**: sin comentarios intermedios; escribirle al dueño
@@ -26,7 +26,7 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 - **Cerrar la sesión anterior (dueño 09-12):** tras leer el TRASPASO, `get_session` de la sesión de su línea «Escrito: … por» y, si
   `unpushed_work` es false, no está trabajando y no tiene el candado vivo → `archive_session` sin preguntar; si no, se deja y se dice en
   una línea por qué (REVISION «Trabajo sin el dueño» 5).
-- **Al cerrar** (tema terminado o ~200 000 tokens): **reescribir `TRASPASO.md` entero** con la misma plantilla (Ahora · Cola · Esperando
+- **Al cerrar** (tema terminado o ~200 000 tokens): **reescribir `TRASPASO.md` entero** (hora con `TZ=America/Mexico_City date '+%d-%m-%Y %H:%M'`, no a mano) con la misma plantilla (Ahora · Cola · Esperando
   al dueño · Cuidado), ≤ 40 líneas, solo lo que no sale de GitHub ni del código; commit `[skip ci]` y push directo a NEXOCHAT (en
   comandos separados). Así el paso de sesión cuesta ~3 000 tokens de lectura.
 - La **lista 🔴 de `docs/AREAS.md`**, solo si la cola está vacía o la tarea es de un área. Mapa de documentos: `docs/INDICE.md`. `docs/PROGRESO.md`, `docs/PENDIENTES.md`,
@@ -47,23 +47,14 @@ cada sesión; si algo de aquí y de ESTANDAR choca, se corrige ESTANDAR y gana l
 - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
 
 ## Probar y subir
-- **REVISIÓN OBLIGATORIA: `docs/REVISION.md` v2** (ganchos en `.claude/settings.json`; no se saltan ni se aflojan sin el dueño).
-  Reglas de oro: (1) a NEXOCHAT solo llega un commit que ya salió verde en el CI; (2) paquete = una zona, una idea, ≤ ~1 h; (3) una
-  sesión de trabajo sin coordinadora; (4) esperar hechos, no segundos, también en las pruebas (la que pasa aquí y falla en el CI se
-  arregla en el mismo paquete); (5) sesión corta, lectura con grep.
-- **Ciclo:** `candado.js tomar <tema>` + preflight → «roja antes» → **tras cada cambio `node tests/sim/zona.js` en verde ANTES del
-  commit** (si no, se niega) → commit + push a la rama al momento → NOVEDADES → revisión completa → subir SOLO con
-  `node tests/sim/subir.js revisar` (todas las pruebas + APK de prueba en el CI, rama `rev/*`) → `send_later` ~35 min +
-  `node tests/sim/ci_aviso.js <trigger_id>` → en verde `node tests/sim/subir.js publicar` (el CI solo compila y publica) → otra vez
-  `send_later` + `ci_aviso.js`; rojo = arreglo de raíz en ≤ 30 min o revertir. Respaldo si el CI de `rev/*` no responde: `prepush.js`
-  local + `subir.js` sin argumento. **Tocar los bloqueos (B5) en modo automático se niega (H0):** pedirle al dueño el modo «Default».
-  El turno no se cierra con código sin subir ni CI sin vigilar; `candado.js soltar` al cerrar.
+- **Qué documento manda:** sesiones, pruebas y subida: **`docs/REVISION.md`** (ganchos en `.claude/settings.json`; no se aflojan sin el
+  dueño). Lo demás: `docs/ESTANDAR.md`. Este archivo solo resume y remite.
+- **Ciclo:** `candado.js tomar` → «roja antes» → `zona.js` verde antes de cada commit → push a la rama → NOVEDADES →
+  `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde: `subir.js publicar <sha>` → `send_later`
+  10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Tocar los bloqueos (B5) en modo automático se niega: pedir el modo «Default».
+- **Solo docs o herramientas que no tocan la app: `[skip ci]` (sin APK; push directo a NEXOCHAT solo así). Código de la app: `subir.js`.**
+- **Cadencia: APK verde cada 1–2 h con código listo, tope 3 h** (tren: el paquete siguiente mientras el CI revisa).
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
-- **Cadencia (dueño 09-12, v2): APK verde cada 1–2 h con código listo, tope 3 h**; a las 2 h se cierra el paquete con lo verde. Tren:
-  el paquete siguiente se trabaja mientras el CI revisa el anterior. Lo listo sale antes que organizar o juntar ramas.
-- **Rama principal `NEXOCHAT`; cada push genera una APK** (`.github/workflows/build-apk.yml`). **El dueño autorizó subir directo a
-  `NEXOCHAT`.** Cuándo subir: sentido común (ESTANDAR §6). Solo docs: `[skip ci]` en el commit. Antes de una APK, `NOVEDADES.md`
-  (bloque `<!-- APK -->`, solo español, ≤ 500 caracteres).
 - **Base estable:** build **2882** (`base-estable-2882`); para la entrega con app cerrada + pantalla apagada, **2823**
   (`base-estable-2823`, no modificarla). Cómo volver: `docs/PROGRESO.md`.
 

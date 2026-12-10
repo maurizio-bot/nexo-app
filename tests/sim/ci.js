@@ -727,18 +727,20 @@ function runOne(sc) {
     while (queue.length) show(await runOne(queue.shift()));
   }));
   for (const sc of solas) show(await runOne(sc));
-  let bad = results.filter((r) => r.fails.length);
+  let bad = results.filter((r) => r.fails.length); const inestables = [];
   const badSolas = bad.filter((r) => r.sc.solo); bad = bad.filter((r) => !r.sc.solo);
   // 30-11 (3186–3189 fallaron cada vez en una prueba de TIEMPOS distinta, con 3 pruebas a la vez en la máquina chica del CI): la que
   // falla se repite SOLA al final. Si sola pasa, era la carga («inestable», se avisa y no frena la APK); si vuelve a fallar, es un fallo
   // de verdad. Con muchas caídas a la vez no se repite nada (algo se rompió de verdad y repetir solo alarga el CI).
   if (bad.length && bad.length <= RETRY_MAX) {
     console.log('\n(repito sola cada prueba que falló: ' + bad.length + ')');
+    // B13 (10-12): el reintento evita rojos falsos, pero ninguna inestable queda escondida: salen nombradas en el resumen final
     const still = [];
     for (const r0 of bad) {
       const r1 = await runOne(r0.sc);
       if (r1.fails.length) { console.log('✗✗ ' + r0.sc.name + ': falla también sola'); still.push(r1); }
       else {
+        inestables.push(r0.sc.tag || r0.sc.args[0]);
         console.log('≈ INESTABLE (pasa sola, falló con carga): ' + r0.sc.name + ' (' + r1.secs + ' s) · antes: ' + r0.fails.join('; '));
         // H2: el resultado del primer intento, para ver QUÉ medida cayó (tests/sim/inestables.js las cuenta)
         const linea = r0.sc.tag && r0.tail.split('\n').reverse().find((l) => l.startsWith(r0.sc.tag + ' {'));
@@ -763,5 +765,10 @@ function runOne(sc) {
     console.log(((m.stdout || '') + (m.stderr || '')).trim() || ('(sin mapa de cobertura: ' + m.status + ')'));
   }
   console.log('\n' + (bad.length ? bad.length + ' prueba(s) fallaron' : 'Todas las pruebas pasaron (' + results.length + ')'));
+  if (inestables.length) {
+    const t = '≈ ' + inestables.length + ' INESTABLE(S) que pasaron al repetirlas solas (arreglar de raíz si reinciden: `node tests/sim/inestables.js`): ' + inestables.join(', ');
+    console.log(t);
+    if (process.env.GITHUB_STEP_SUMMARY) try { require('fs').appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n' + t + '\n'); } catch (e) { /* */ }
+  }
   process.exit(bad.length ? 1 : 0);
 })();

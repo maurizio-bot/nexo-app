@@ -64,7 +64,6 @@ jobs:
     # sin ningún fallo (la 3091 había pasado en ~74). 120 da margen; si sigue creciendo, partir la batería en dos trabajos.
     timeout-minutes: 120
     # 03-12 (APK 3261, run 47046249929): las pruebas del simulador tardaron 98 min y el trabajo ~102 de los 120: se parte la batería en
-    # DOS trabajos en paralelo (CI_SHARD en ci.js). Margen de sobra y el CI completo baja de ~100 a ~55 min.
     # 04-12 (dueño aprobó): CUATRO trabajos (~55 → ~30 min por APK; repo público = minutos gratis). Las MISMAS pruebas, solo repartidas
     # (reparto fijo por posición en ci.js); las Kotlin siguen solo en la parte 1.
     strategy:

@@ -56,7 +56,9 @@ function main() {
   }
   const cuenta = contar(hallazgos);
   const salida = { generado: new Date().toISOString(), dias: DIAS, ejecuciones: runs, trabajos_con_pruebas: trabajos, inestables: cuenta };
-  fs.writeFileSync(path.join(__dirname, 'inestables.json'), JSON.stringify(salida, null, 2) + '\n');
+  // B13 (10-12): el gancho de inicio la corre una vez al día con --salida en builds/ (ignorado: no ensucia el árbol)
+  const sArg = process.argv.indexOf('--salida');
+  fs.writeFileSync(sArg > 0 ? process.argv[sArg + 1] : path.join(__dirname, 'inestables.json'), JSON.stringify(salida, null, 2) + '\n');
   const cola = Object.entries(cuenta).filter(([, e]) => e.veces >= 2);
   console.log(`${runs} ejecuciones del CI en ${DIAS} días (${trabajos} trabajos con pruebas): ${Object.keys(cuenta).length} prueba(s) inestable(s).`);
   for (const [n, e] of Object.entries(cuenta)) console.log((e.veces >= 2 ? '→ A LA COLA ' : '  ') + '×' + e.veces + ' ' + n.slice(0, 140));
