@@ -1,0 +1,300 @@
+diff --git a/NOVEDADES.md b/NOVEDADES.md
+index 747ec30f..7992d7f0 100644
+--- a/NOVEDADES.md
++++ b/NOVEDADES.md
+@@ -21,12 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
+ 
+ <!-- APK -->
+ <es-419>
+-- Arreglado: al abrir la app, el primer mensaje ya no lo rechaza un servidor por «demasiados envíos».
++- Arreglado: si un servidor recibe tus mensajes pero no confirma que los guardó, tu teléfono lo nota y usa otro; antes el mensaje se quedaba esperando.
+ </es-419>
+ <!-- /APK -->
+ 
+ ## Historial
+ 
++### APK 3288 (10-12-2026)
++- Arreglado: al abrir la app, el primer mensaje ya no lo rechaza un servidor por «demasiados envíos».
++
+ ### APK 3285 (10-12-2026)
+ - En la lista de chats, cada conversación dice hace cuánto llegó el último mensaje («hace 5 min», «hace 2 d»), en todos los idiomas.
+ 
+diff --git a/src/net/net_publish.js b/src/net/net_publish.js
+index 6a5306f1..8e160a5c 100644
+--- a/src/net/net_publish.js
++++ b/src/net/net_publish.js
+@@ -1,5 +1,6 @@
+ import { schnorr } from '@noble/curves/secp256k1.js';
+ import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
++var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000; // (b)9: relé que no confirma lo que publico
+ import { bytesToHex } from '@noble/hashes/utils.js';
+ import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
+ import { huellaUniverso, escuchaEn, destinosReparto, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
+@@ -382,6 +383,24 @@ export const netPublish = {
+       console.log('[NET] Puntos de los relés: ' + txt.join(' · ')); // i18n-ok: registro
+     }
+   },
++  // (b)9 «relé mudo para escribir» (dueño 09-12: «Conectando…» y mensajes que tardan): un relé que manda lo que leo pero NO contesta OK a lo
++  // que publico no bajaba de puntos (solo se anotaba al llegar un OK/no) y seguía entrando en las 2 copias; cada envío esperaba por él.
++  // Ahora el OK que no llega en COPIAS.OK_MS cuenta como publicado sin OK, y SIN_OK_SEGUIDOS seguidos lo ponen en pausa corta para
++  // publicar (entra otro de su lectura o de reserva). Un OK que llega tarde no se cuenta dos veces y quita la racha.
++  _sinOk(r, id) {
++    if (!r || r.gw) return;
++    var ids = r._sinOkIds || (r._sinOkIds = new Set()); ids.add(id); if (ids.size > 200) ids.delete(ids.values().next().value);
++    this._relayScore(r.url, r, false, 'sin OK');
++    r._sinOkN = (r._sinOkN || 0) + 1;
++    var self = this, now = Date.now();
++    // que llegue manda: si es el ÚLTIMO relé abierto sin pausa, no se le pausa (la conexión del teléfono se revisa por _dropSilent)
++    var otros = Array.from(this.relays.values()).some(function(x) { return x !== r && !x.gw && x.open && !self.relayCooling(x, now); });
++    if (r._sinOkN >= SIN_OK_SEGUIDOS && otros) {
++      r._sinOkN = 0;
++      if ((r.coolUntil || 0) < now + SIN_OK_PAUSA_MS) { r.coolUntil = now + SIN_OK_PAUSA_MS; r.limitKind = 'no-confirma'; r.limitAt = now; }
++      console.log('[NET] ' + _relayHost(r.url || '') + ' no confirma lo que publico (' + SIN_OK_SEGUIDOS + ' sin OK seguidos): pausa de ' + Math.round(SIN_OK_PAUSA_MS / 1000) + ' s para publicar'); // i18n-ok: registro
++    }
++  },
+   _ordenReles(urls) { return ordenarReles(urls, this._puntos || {}, Date.now()); },
+   // 06-12 (condición 8): los relés de un envío (objetos) en el orden en que se usan: las COPIAS.N primeras son las copias; el resto, reserva.
+   // Por puntuación, sin los que están cerca de su tope este minuto (se desvía antes del castigo), con más hueco libre y rotando.
+@@ -721,7 +740,7 @@ export const netPublish = {
+       // copia tardía que luego dice OK también cuenta). Sin anuncio (o a todos los míos): como siempre, a todos y basta un OK.
+       var need = lee ? Math.min(COPIAS.N, open.length + reserva.length) : 1;
+       var done = false, fin = false, why = '', oks = 0, vivos = 0, esperan = 0, alguno = false, copiaT = [];
+-      var enviados = [], sentTo = [];
++      var enviados = [], sentTo = [], contestaron = 0; // (b)9: relés que dijeron OK o no a ESTE sobre
+       // L3 (auditoría 28-10): al terminar (OK, rechazo o timeout) se quita ev.id de TODOS los relés a los que se mandó;
+       // antes solo lo borraba el que contestaba OK, y con un relé que acepta pero nunca manda OK, r.waits crecía toda la
+       // conexión (fuga lenta).
+@@ -750,7 +769,7 @@ export const netPublish = {
+         vivos++; esperan++;
+         r.waits.set(ev.id, function(ok, msg) {
+           if (fin || contesto) return;
+-          contesto = true; esperan--; if (!tarde) vivos--;
++          contesto = true; contestaron++; esperan--; if (!tarde) vivos--;
+           if (ok) {
+             oks++;
+             if (!done) {
+@@ -766,6 +785,10 @@ export const netPublish = {
+           alguno = true; self._relayCount(r, ev, Date.now());
+           if (deReserva) console.log('[RUTA] Otra copia de un sobre' + (nx ? ' a ' + nx : '') + ' por ' + _relayHost(r.url || '') + ' (la de otro relé no dio OK a tiempo o dijo que no)'); // i18n-ok: registro
+           if (lee && reserva.length) copiaT.push(setTimeout(function() { if (fin || contesto || tarde) return; tarde = true; vivos--; siguiente(); }, COPIAS.OK_MS));
++          // (b)9: sin OK de ESTE relé en COPIAS.OK_MS cuenta como publicado SIN OK (baja puntos; N seguidos → pausa «no confirma»). Aparte de
++          // copiaT, que se borra al terminar: si otros confirmaron antes, el mudo también tiene que contar (si no, nunca bajaba).
++          var tEnvio = Date.now();
++          setTimeout(function() { if ((r.okAt || 0) < tEnvio) self._sinOk(r, ev.id); }, COPIAS.OK_MS);
+         } else { r.waits.delete(ev.id); contesto = true; vivos--; esperan--; }
+       };
+       // 3011: sin respuesta de NINGÚN relé → los que no dijeron nada desde el envío están muertos: se reconectan (el reintento va por una conexión nueva)
+@@ -783,11 +806,12 @@ export const netPublish = {
+       // del teléfono: se reconectan ya (≈5 s, antes 12) y el envío se reintenta por las conexiones nuevas. Con que uno conteste algo
+       // (van lentos), se espera como siempre. No por un puente Bluetooth (sus tiempos son otros).
+       if (!open.some(function(r) { return r.gw; })) early = setTimeout(function() {
+-        if (done || enviados.some(function(r) { return (r.rxAt || 0) >= tSent; })) return;
++        // (b)9: «dijo algo» = contestó ESTE sobre; que llegue otra cosa (rxAt) no prueba que lo que mando le llegue
++        if (done || contestaron) return;
+         self._sendProbe(enviados.slice(), tSent, function(alive) {
+           if (done || alive) return;
+           done = true; terminar();
+-          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', sentTo);
++          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', sentTo, true);
+           reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
+         });
+       }, SEND_SILENT_MS);
+diff --git a/src/net/net_relays.js b/src/net/net_relays.js
+index f1ab4782..d69ac4c1 100644
+--- a/src/net/net_relays.js
++++ b/src/net/net_relays.js
+@@ -287,8 +287,11 @@ export const netRelays = {
+       self._send(r, ['REQ', sub, { ids: [RELAY_PROBE_ID], limit: 1 }]);
+       setTimeout(function() { if (r.ws === ws && r.open && (r.rxAt || 0) >= t0) self._send(r, ['CLOSE', sub]); }, SEND_PROBE_MS);
+     });
+-    setTimeout(function() { cb(list.some(function(r) { return r.open && (r.rxAt || 0) >= since; })); }, SEND_PROBE_MS);
++    // (b)9: vivo = contestó la pregunta o un OK desde `since` (lo que MANDO le llega). Antes bastaba que llegara cualquier cosa (rxAt): una
++    // conexión que recibe pero no saca lo que escribo (medio cerrada tras un cambio de red, o un relé mudo) pasaba por viva
++    setTimeout(function() { cb(list.some(function(r) { return r.open && self._contesta(r, since); })); }, SEND_PROBE_MS);
+   },
++  _contesta(r, since) { return (r.probeOkAt || 0) >= since || (r.okAt || 0) >= since; },
+   // 3085 (dueño 14-11: «el S24 cambia de Wi-Fi a datos en automático y muy rápido, ¿por qué nosotros somos lentos?»): la app solo
+   // escuchaba «entré a un Wi-Fi»; al pasar de Wi-Fi a datos (o al revés) sus conexiones a los relés quedaban colgadas de la red vieja
+   // —abiertas para la app, muertas de verdad— hasta que fallaban o hasta la comprobación de relés callados (redcambio.js: lo que le
+@@ -326,9 +329,10 @@ export const netRelays = {
+   },
+   // 3011: los relés que no dijeron nada desde `since` (a un envío sin respuesta de ninguno) se dan por muertos
+   // only (3151): el envío iba solo a esos (el relé propio): los demás no tenían por qué contestar
+-  _dropSilent(since, why, only) {
++  // porOk ((b)9): tras una pregunta sin respuesta, muerto = no contestó ni la pregunta ni un OK (aunque siga recibiendo cosas)
++  _dropSilent(since, why, only, porOk) {
+     var self = this;
+-    self.relays.forEach(function(r, u) { if (r.open && r.ws && (r.rxAt || 0) < since && (!only || only.indexOf(u) >= 0)) self._dropDead(u, r, why); });
++    self.relays.forEach(function(r, u) { if (r.open && r.ws && (porOk ? !self._contesta(r, since) : (r.rxAt || 0) < since) && (!only || only.indexOf(u) >= 0)) self._dropDead(u, r, why); });
+   },
+   // 3011: cierra una conexión muerta SIN esperar su cierre (en una conexión muerta puede tardar minutos) y reconecta ya
+   _dropDead(url, r, why) {
+@@ -548,17 +552,22 @@ export const netRelays = {
+       else if (m[0] === 'EOSE' || m[0] === 'CLOSED') fj.done();
+       return;
+     }
++    // (b)9: la respuesta a la pregunta mínima de un envío (sub «pb…») prueba que lo que YO mando llega; rxAt solo prueba que recibo
++    if ((m[0] === 'EOSE' || m[0] === 'CLOSED') && typeof m[1] === 'string' && m[1].indexOf('pb') === 0) { r.probeOkAt = Date.now(); return; }
+     if (m[0] === 'EOSE') { r.eoseAt = Date.now(); if (typeof m[1] === 'string' && m[1].indexOf('pa') === 0) { this._send(r, ['CLOSE', m[1]]); return; } } // puerta de llegadas (net_link.arrivalsSettled)
+     if (m[0] === 'EVENT' && m[2] && r.subP && m[1] === r.subP) { if (m[2].kind === PRES_KIND) this._onEvent(m[2]); } // 06-12: la de presencia (puente)
+     else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); this._onEvent(m[2]); }
+     else if (m[0] === 'EOSE' && m[1] === r.sub) { r.liveSub = r.sub; if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
+     else if (m[0] === 'OK') {
++      r.okAt = Date.now(); // (b)9: contestó a algo que publiqué (sí o no): lo que mando le llega
+       // 3348: un «no» por límite o castigo pone al relé en pausa para publicar, aunque nadie espere ya esa respuesta (otro relé dijo OK
+       // antes): si no, se le seguía mandando todo y cada sobre era otra infracción. No por la respuesta a una identificación (NIP-42).
+       if (m[2] === false && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayLimitNote === 'function') this._relayLimitNote(url, r, m[3], m[1]);
+       // Fase 1 (republicar el mismo evento): «duplicate: ya lo tengo» = guardado, aunque algún relé lo diga con OK false (NIP-01)
+       var okD = !!m[2] || /^duplicate:/i.test(String(m[3] || ''));
+-      if (!(r.authIds && r.authIds.has(m[1])) && typeof this._relayScore === 'function') this._relayScore(url, r, okD, m[3]); // fase 1 B.5.3: puntuar
++      if (okD) r._sinOkN = 0; // (b)9: confirma: se acaba la racha «sin OK»
++      var tardio = !!(r._sinOkIds && r._sinOkIds.delete(m[1])); // (b)9: ya contado como «sin OK» (no se cuenta dos veces)
++      if (!tardio && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayScore === 'function') this._relayScore(url, r, okD, m[3]); // fase 1 B.5.3: puntuar
+       if (typeof this._relayResult === 'function') this._relayResult(r.realUrl || url, m[1], okD, m[3]); // dueño 06-12: conteo real para el diagnóstico
+       var fn = r.waits.get(m[1]); if (fn) { r.waits.delete(m[1]); fn(okD, m[3]); }
+     }
+diff --git a/tests/sim/bgcupo.js b/tests/sim/bgcupo.js
+index e7148565..e5c1e5af 100644
+--- a/tests/sim/bgcupo.js
++++ b/tests/sim/bgcupo.js
+@@ -47,7 +47,10 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+   const oks = await Promise.all(Array.from({ length: 3 }, (_, i) => net._publish(net._marcar(ev('texto' + i), 'chat')).then(() => true, () => false)));
+   await sleep(300);
+   ok('C2_ningun_no_del_relé_lleno', no1() === 0, 'no=' + no1());
+-  ok('C2_textos_guardados_en_el_otro', oks.every(Boolean) && (r2.stats.events || 0) - antesR2 >= 3, 'r2=' + ((r2.stats.events || 0) - antesR2));
++  // solo los 3 textos (kind 1059 «textoN»): al conectar la app publica también su evento de estado (kind 30078, d:nx), que es legítimo
++  // (medido 10-12: r2 = 3 textos + 1 de estado; contar todos los sobres daba 4 y la prueba se había aflojado a «>= 3»)
++  const textosR2 = r2.events.filter((e) => e.kind === S.KIND && /^texto\d$/.test(e.content)).length;
++  ok('C2_textos_guardados_en_el_otro', oks.every(Boolean) && textosR2 === 3, 'r2 textos=' + textosR2 + ' sobres=' + ((r2.stats.events || 0) - antesR2));
+   r.fallos = fallos;
+   r.resultado = fallos.length ? 'FALLO' : 'OK';
+   console.log('BGCUPO ' + JSON.stringify(r));
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index ed52c3d0..7e0f07f1 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -336,6 +336,7 @@ const SCENARIOS = [
+   { name: 'M11c / E3 «FALTA (b)» (06-12): el MANDO ENTERO a elegir() (único decisor de camino): decide igual que los órdenes viejos que reemplaza (resolvedor, Wi-Fi degradado, subir archivos, canReach, envío sin directo) o mejor con causa medida (no a un camino en MALO), usa el error tipificado (RADIO_APAGADA cambia ya; APP_CALLA/MTU_MINIMA esperan) y deja la línea CAMB del diagnóstico v2; «cambio_camino» no salta el primer minuto tras agregar un contacto', args: ['mando.js'], tag: 'MANDO', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
+   { name: 'C1 «un solo decisor» (07-12): los ~11 sitios que decidían el camino por fuera de elegir() le preguntan a él o a su módulo, con el mismo resultado que antes (llamada calls._link, alternativa de calidad, reglaP3 de ble_link_view y wifi_direct, planFor Wi-Fi Direct contra internet, fasterThanWd canal rápido contra Wi-Fi Direct, «¿lleva internet este archivo?» en 6 sitios, velocidad de upgradeLinks); Wi-Fi Direct y puente son caminos de elegir(); AREAS 🔴3: con quien solo tiene internet PRESTADO, internet (doble salto) al final y Jump local antes; gemelo Kotlin EstRegla con «prestado» (vectores regla_p3.json)', args: ['mandounico.js'], tag: 'MANDOUNICO', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
+   { name: 'AUDITORÍA DE CAMINOS F0–F5 (encargo del dueño 01-12, CAMINOS.md §6; 07-12): F5 Wi-Fi Direct contra el Bluetooth (wifi_direct.eligible) y el camino de un archivo grande (big_file.route) los decide elegir() con el mismo resultado, y el diagnóstico de Wi-Fi Direct dice lo mismo que el envío; A1 el contacto sale de internet con el Wi-Fi local listo: lo que iba por internet sigue por el Wi-Fi (antes quedaba pendiente y se le buscaba por Bluetooth); A2 un texto que encuentra el Wi-Fi caído al salir sigue con el orden de los textos (Bluetooth antes que internet); A3 la pausa de reenvío sin confirmar es del camino que no confirmó: un camino directo nuevo no espera hasta 2 min', args: ['auditcaminos.js'], tag: 'AUDITCAMINOS', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
++  { name: '(b)9 relé «mudo para escribir» (dueño 09-12: «Conectando…» y mensajes que tardan): el relé que reparte pero nunca confirma lo publicado baja de puntos y, a los 3 sobres sin OK, queda en pausa «no confirma» para publicar; los sobres siguientes no van a él y se confirman en < 2 s; un OK tardío no cuenta doble y el último relé abierto no se pausa; una conexión que recibe pero no saca lo que escribo se da por muerta por la falta de OK (no por lo que llega) en ~5 s y se reconecta (antes 12 s y sin reconectar)', args: ['relemudo.js'], tag: 'RELEMUDO', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
+   { name: 'M9b (CALIDAD_CAMINOS; contrato A.6): los fallos del Bluetooth se tipifican en un solo sitio (medio muerto → APP_CALLA, escritura soltada → SIN_AVANCE, MTU 23 → MTU_MINIMA, sin alcance → SIN_RUTA), por contacto sin repetir, con aviso al que decide el camino y resumen en el diagnóstico', args: ['btfallos.js'], tag: 'BTFALLOS', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Fase 2 Bluetooth, paso 3 — S3, S12, S21 y S4 (reconecta.js): el PROCESO del otro congelado: medio muerto en ≤ 30 s; reintenta el NATIVO con su espera (la app ya no conecta ni corta: pide con la lista de deseos); al tercer «no contesta» en 10 min, CONGELADO con como mucho 3 llamadas y NINGUNA durante el congelado (antes: enlace que se rehace y cae cada ~30 s, tablet 27-11); la app lo lee en la foto, un síntoma «congelado» (ya no «zombi») y UNA línea discreta en su chat; abrir su chat a mano = un intento ya; al descongelarse y llamar él, sale del congelado y el texto pendiente llega', args: ['reconecta.js', 'S3'], tag: 'RECONECTA', logs: 'last_logs_reconecta_s3.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Fase 2 Bluetooth, paso 3 — S6 (reconecta.js): caída real y vuelta: el otro se aleja 70 s: pocos intentos (solo mientras «cerca», con espera creciente; ≤ 5) y ninguno después; al volver a verlo reconecta en < 4 s sin esperar lo sorteado (lo que fallaba era la distancia) y el texto pendiente llega', args: ['reconecta.js', 'S6'], tag: 'RECONECTA', logs: 'last_logs_reconecta_s6.txt', checks: { resultado: (v) => v === 'OK' } },
+diff --git a/tests/sim/nostr_relay.js b/tests/sim/nostr_relay.js
+index 96a0101d..581045af 100644
+--- a/tests/sim/nostr_relay.js
++++ b/tests/sim/nostr_relay.js
+@@ -41,11 +41,18 @@ class NostrRelay {
+     this.wss.on('connection', (ws, req) => { ws.tag = String((req && req.url) || ''); if (this._asleep && Array.from(this._asleep).some((t) => ws.tag.indexOf(t) >= 0)) ws.mute = true; this._conn(ws); });
+     return this.url;
+   }
+-  stop() { if (this.wss) this.wss.clients.forEach((c) => c.terminate()); return new Promise((r) => (this.wss ? this.wss.close(() => r()) : r())); }
++  stop() { clearInterval(this._ruido); if (this.wss) this.wss.clients.forEach((c) => c.terminate()); return new Promise((r) => (this.wss ? this.wss.close(() => r()) : r())); }
+   // Cortar las conexiones de un "teléfono" (pruebas): los clientes se reconectan solos
+   dropAll() { this.wss.clients.forEach((c) => c.terminate()); }
+   // Conexiones MUDAS (pruebas, diagnóstico S24 3010): las que ya están abiertas siguen abiertas pero el relé no lee ni manda
+   // nada por ellas — como una conexión muerta tras un rato en segundo plano, que el teléfono aún cree abierta. Las nuevas van bien.
++  // (b)9: conexión «medio cerrada» de las que abiertas ahora: lo que el cliente MANDA ya no llega (ni EVENT ni REQ: sin OK ni EOSE), pero
++  // le siguen llegando cosas (un NOTICE cada `ms`). Las conexiones nuevas (tras reconectar) funcionan bien.
++  medioCerrar(ms) {
++    this.wss.clients.forEach((c) => { c.sordo = true; });
++    clearInterval(this._ruido);
++    this._ruido = setInterval(() => this.wss.clients.forEach((c) => { if (c.sordo && c.readyState === 1) c.send(JSON.stringify(['NOTICE', 'ruido'])); }), ms || 500);
++  }
+   muteAll() { this.wss.clients.forEach((c) => { c.mute = true; }); }
+   // 3085: solo las de un teléfono (su dirección de relé lleva «?p=<nombre>»): las conexiones que quedan colgadas del Wi-Fi viejo
+   muteTag(tag) { let n = 0; this.wss.clients.forEach((c) => { if ((c.tag || '').indexOf(tag) >= 0) { c.mute = true; n++; } }); return n; }
+@@ -129,7 +136,7 @@ class NostrRelay {
+       ws.inFree = at; ws.inQ.push({ data, at }); pumpIn();
+     });
+     const handle = (data) => {
+-      if (ws.mute) return;
++      if (ws.mute || ws.sordo) return;
+       let m;
+       try { m = JSON.parse(String(data)); } catch (e) { send(['NOTICE', 'invalid json']); return; }
+       if (!Array.isArray(m)) return;
+@@ -165,7 +172,7 @@ class NostrRelay {
+             }
+           }));
+         }
+-        send(['OK', ev.id, true, '']);
++        if (!this.opts.muteOk) send(['OK', ev.id, true, '']); // (b)9: muteOk = relé «mudo para escribir» (guarda y reparte, nunca confirma)
+       } else if (m[0] === 'REQ') {
+         const sub = m[1], filters = m.slice(2);
+         if (this.opts.authRequired && !ws.authed.size) { send(['CLOSED', sub, 'auth-required: identifícate para leer mensajes privados']); return; }
+diff --git a/tests/sim/relemudo.js b/tests/sim/relemudo.js
+new file mode 100644
+index 00000000..99887537
+--- /dev/null
++++ b/tests/sim/relemudo.js
+@@ -0,0 +1,69 @@
++// (b)9 «relé mudo para escribir» (dueño 09-12 14:00: al entrar a un chat «Conectando…» y los mensajes tardan; AREAS (b)9). Un relé que
++// reparte lo que leo pero NUNCA contesta OK a lo que publico no bajaba de puntos y seguía entrando en las 2 copias de cada sobre.
++// Con 3 relés (1 mudo, 2 sanos), NetLink de verdad:
++//  C1 tras 3 sobres sin OK, el mudo queda en pausa «no confirma» para publicar y baja de puntos (antes: 0,5 «sin datos», sin pausa)
++//  C2 los sobres siguientes no van al mudo y cada uno se confirma (✓) en < 2 s
++//  C3 un OK que llega tarde no se cuenta dos veces; el ÚLTIMO relé abierto no se pausa (que llegue manda)
++//  C4 aviso temprano por OK, no por lo que llega: una conexión que recibe (NOTICE cada 0,5 s) pero no saca lo que escribo se da por
++//     muerta en ~5 s (pregunta sin respuesta) y se reconecta; antes esperaba 12 s y no se reconectaba (rxAt fresco)
++// Uso: node relemudo.js [dir_build]   (roja antes: node relemudo.js builds/<anterior>)
++'use strict';
++const { NostrRelay } = require('./nostr_relay');
++const { importSrc } = require('./srcmod');
++const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
++
++(async () => {
++  const r = { prueba: 'relemudo' }, fallos = [];
++  const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + info : '')); };
++  const mudo = new NostrRelay({ muteOk: true }), s1 = new NostrRelay(), s2 = new NostrRelay();
++  const UM = await mudo.start(), U1 = await s1.start(), U2 = await s2.start();
++  global.window = { NEXO_NET_RELAYS: [UM, U1, U2], NEXO_SPARE_RELAYS: [], NEXO_NO_JOIN: true };
++  const { NetLink } = await importSrc('net/net_link.js');
++  const S = await importSrc('net/net_link_shared.js');
++  const P = await importSrc('core/ruta/reles_puntos.js');
++  const net = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => [], _onNetPayload: () => {} });
++  net._saveState = () => {};
++  [UM, U1, U2].forEach((u) => net._connect(u));
++  for (let i = 0; i < 100 && net.openRelayUrls().length < 3; i++) await sleep(50);
++  const ev = (txt) => S._event(net.randomKey(), S.KIND, [['p', 'a'.repeat(64)]], txt);
++  const RM = net.relays.get(UM);
++  // los sobres pasan por el mudo hasta la racha (se manda uno tras otro, como los textos)
++  for (let i = 0; i < 6 && !net.relayCooling(RM, Date.now()); i++) { await net._publish(net._marcar(ev('a' + i), 'chat')).catch(() => {}); await sleep(4500); }
++  const pausa = net.relayCooling(RM, Date.now()) && RM.limitKind === 'no-confirma';
++  ok('C1_mudo_en_pausa_no_confirma', pausa, 'limitKind=' + RM.limitKind);
++  const pm = P.puntuar((net._puntos || {})[UM], Date.now()), ps = P.puntuar((net._puntos || {})[U1], Date.now());
++  ok('C1_mudo_baja_de_puntos', pm < 0.5 && pm < ps, 'mudo=' + pm + ' sano=' + ps);
++  const antes = mudo.stats.events || 0, tiempos = [];
++  for (let i = 0; i < 3; i++) { const t = Date.now(); await net._publish(net._marcar(ev('b' + i), 'chat')).catch(() => {}); tiempos.push(Date.now() - t); }
++  ok('C2_no_va_al_mudo', (mudo.stats.events || 0) === antes, 'al mudo=' + ((mudo.stats.events || 0) - antes));
++  ok('C2_confirmados_rapido', tiempos.every((t) => t < 2000), tiempos.join(','));
++  // C3: OK tardío (ya contado sin OK) no suma otra vez; y el último relé abierto no se pausa
++  const st0 = JSON.stringify((net._puntos || {})[UM]);
++  const id = Array.from(RM._sinOkIds || [])[0];
++  if (id) net._onRelayMsg(UM, RM, JSON.stringify(['OK', id, true, '']));
++  ok('C3_ok_tardio_no_cuenta_doble', !!id && JSON.stringify((net._puntos || {})[UM]) === st0, 'id=' + !!id);
++  const R1 = net.relays.get(U1), R2 = net.relays.get(U2);
++  R2.coolUntil = Date.now() + 600000; RM.coolUntil = Date.now() + 600000; R1._sinOkN = 0;
++  if (typeof net._sinOk === 'function') for (let i = 0; i < 3; i++) net._sinOk(R1, 'x' + i);
++  ok('C3_ultimo_relé_no_se_pausa', typeof net._sinOk === 'function' && !net.relayCooling(R1, Date.now()), 'sin _sinOk');
++  // C4: el único relé abierto con la conexión medio cerrada
++  const md = new NostrRelay(), UD = await md.start();
++  const net2 = new NetLink({ localNexoId: 'nxa0000002', getBLEContacts: () => [], _onNetPayload: () => {} });
++  net2._saveState = () => {};
++  window.NEXO_NET_RELAYS = [UD];
++  net2._connect(UD);
++  for (let i = 0; i < 100 && net2.openRelayUrls().length < 1; i++) await sleep(50);
++  await sleep(300);
++  const conns0 = md.stats.conns; md.medioCerrar(500);
++  const t4 = Date.now(); let err4 = null;
++  await net2._publish(net2._marcar(ev('c4'), 'chat')).catch((e) => { err4 = e; });
++  const dt4 = Date.now() - t4;
++  for (let i = 0; i < 60 && md.stats.conns === conns0; i++) await sleep(50);
++  ok('C4_aviso_temprano_por_ok', !!err4 && dt4 < 8000, 'ms=' + dt4 + ' err=' + (err4 && err4.code));
++  ok('C4_reconecta_la_conexion_medio_cerrada', md.stats.conns > conns0, 'conexiones ' + conns0 + '→' + md.stats.conns);
++  md.stop();
++  r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
++  console.log('RELEMUDO ' + JSON.stringify(r));
++  [mudo, s1, s2].forEach((q) => q.stop());
++  process.exit(fallos.length ? 1 : 0);
++})().catch((e) => { console.log('RELEMUDO ' + JSON.stringify({ prueba: 'relemudo', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });
