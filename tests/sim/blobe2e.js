@@ -28,6 +28,14 @@ class DistLoader extends ResourceLoader {
   fetch(url) { const f = path.join(this.dir, decodeURIComponent(new URL(url).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); }
 }
 const logs = [];
+// 09-12 (arnés; cayó 1× en el CI): B «apaga» = B.win.close(); si su app abría un WebSocket a un relé justo entonces, jsdom lo termina de
+// abrir con la ventana ya cerrada (_cookieJar = null) y tira un TypeError fuera de la prueba. Es del simulador, no de la app: se apunta y
+// se sigue (cualquier otro error sin atrapar tumba la prueba como antes).
+process.on('uncaughtException', (e) => {
+  const s = String(e && e.stack || e);
+  if (/_cookieJar/.test(s) && /WebSocket-impl/.test(s)) { logs.push('[arnés] WebSocket de una ventana ya cerrada (jsdom): ignorado'); return; }
+  console.error(s); process.exit(1);
+});
 // onReady(win): se llama en cuanto existe bleInterface (antes de que la app termine de arrancar) para enganchar espías
 async function boot(name, native, onReady) {
   native.listeners = new Map();

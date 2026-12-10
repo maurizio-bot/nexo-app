@@ -3,6 +3,7 @@ import { t } from './i18n.js';
 import { initE2E, e2eMyPublicKey, e2eIdentityDH, e2eEncryptText, e2eDecryptText } from '../vault/e2e_crypto.js';
 import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS, ridMyState, ridRotate, ridKey2, ridIsKey, ridNeedsV1 } from './ble_rid.js';
 import { _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId } from './ble_helpers.js';
+import { filaKx } from './ble_fila.js';
 
 var CHECK_MS = 30000;
 // 3012: un NEXO cercano no-contacto que ya dijo quién es se lista al abrir «Agregar» si sigue conectado, si el escaneo lo vio
@@ -62,6 +63,8 @@ export const BLE_PRIVACY_METHODS = {
     if (self._anonSeen) self._anonSeen.forEach(function(a, tok) { if (_normMac(a.deviceId) === _normMac(deviceId)) { if (self._addPending && self._addPending.tok === tok) self._addPending.nx = nx; self._anonSeen.delete(tok); } });
     if (old.pk !== self._kxPeers.get(nx).pk || !self._kxTok) self._kxTokRefresh(true);
     if (self._addPending && self._addPending.nx === nx && Date.now() - self._addPending.ts < 30000) { self._addPending = null; setTimeout(function() { try { self._addNewDevice(nx); } catch (e) {} }, 50); }
+    // 09-12 (fila, addlento): si alguien espera hueco, este suelta YA el suyo y se lo da (ble_fila.js); si no, el bombeo de siempre
+    if (filaKx(self, deviceId, nx)) return;
     // con muchos cerca no caben todas las conexiones a la vez: en un momento este suelta la suya y les toca a los que esperan
     if (!self._anonPumpT && self._anonSeen && self._anonSeen.size) self._anonPumpT = setTimeout(function() { self._anonPumpT = null; try { self._anonPump(); } catch (e) {} }, ANON_PUMP_MS);
   },
