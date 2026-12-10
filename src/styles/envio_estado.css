@@ -29,3 +29,6 @@
 .nx-env-now { background: none; border: none; padding: 2px 0; margin: 0; font: inherit; font-weight: 700; color: inherit; text-decoration: underline;
   text-underline-offset: 2px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .message.own .nx-env-fail .nx-env-now { color: #fff; }
+/* Dueño 08-12: «Conectando…» en la cabecera del chat = el mismo círculo girando, donde va el símbolo del camino */
+.via-wait .nx-env-svg { width: 13px; height: 13px; animation: nxEnvGira 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .via-wait .nx-env-svg { animation: none; } }

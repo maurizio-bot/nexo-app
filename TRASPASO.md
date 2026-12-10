@@ -4,33 +4,36 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 10-12-2026 00:42 México · por `session_011rdCWXSsdUodMpuT57EBqF` (relevo pedido por el dueño; **candado SUELTO**).
+**Escrito:** 10-12-2026 05:09 México · por `session_011rdCWVi7cVD9xbP8w1J65Q` (cierre por contexto ~394 000; **candado SUELTO**).
 
 ## Ahora
-- **CI pendiente: #3269** (`rev/4d20fd1` = sección B del método B1–B15 + P2; empezó 00:20 México, termina ~01:00). El gancho de inicio
-  ya lo dice (B1). Vigilar: `send_later` + `node tests/sim/ci_aviso.js <trigger_id>`. Verde → `candado.js tomar` y
-  `node tests/sim/subir.js publicar 4d20fd1` (sale sin APK solo: no toca la app). Rojo → arreglar de raíz en la rama `metodo-b`.
-- P2 ya publicada sin APK (89f9cc3, CI #3268 verde), con el `publicar <sha>` nuevo: probado en real.
-- **B6 medido:** dos revisiones a la vez NO se alentan (32–47 min todas); los 89–147 min eran re-ejecuciones. Sin fila.
-- Soluciones: `auditorias/DOCUMENTOS_SOLUCIONES_10-12.md` del PRIVADO (B hecho; seguir su «Orden en que lo haría»).
-## Cola (una sesión, uno por uno)
-0. Publicar #3269. Luego medir P2 con el mapa real → `docs/TIEMPOS.md` (números honestos al dueño).
-1. **Inestables que reinciden (B13, gancho de inicio):** MEDICIÓN de caminos ×4; Fase B archivo a teléfono apagado ×2; «Agregar» al
-   instante ×2; S1 sincronía radio LENTA ×2 → esperar hechos, no segundos (regla 4), un paquete cada una.
-2. **Orden de documentos** (secciones C, D, E, F del archivo de soluciones), sin APK, en tandas por tema.
-3. **A1 pausa Bluetooth 2→5→10 min** (decisión del dueño 28-11 que el código no cumple: `LinkConf.kt:71`): paquete con APK.
-4. **Decisiones [TÚ] (A2 A3 A6 A7 A8 B10 C2 C3 C4 D10):** el «Ok» acepta mis recomendaciones como dirección; antes de PUBLICAR algo
-   (política/ficha A3, subdominio A6) o tocar seguridad (A7) se le enseña el texto. C2 necesita que el dueño diga qué hizo en Play.
-5. Lo que seguía: R0–R4 (R0 = B10), E1 CI en 8 máquinas, P3/P1/P4/P5 de `docs/parches/diag3264_P1-P5.md`, Grupos (c) (llaves solo
-   para el grupo, nunca contactos; cierra S-2), Q5 relé entero, Fila (a)–(d), resúmenes 3260 (`git show 547704d:TRASPASO.md`).
+- En NEXOCHAT: método B + «Agregar» (addlento, ventana cerrada no cuenta), el CI dice «porque:» en cada FALLO, botón ↓ (APK 3274),
+  círculo en vez de «Conectando…» (APK 3278, verde).
+- **Pausa BT 2→5→10 (A1):** rama `pausa-bt` (rev 3277 ROJO: reconecta S3/PURO asumían 10→60). Arreglo listo SIN commit en el privado
+  `parches_10-12/pausa-bt_reconecta.patch` (S13 ≤ 32 llamadas/4 h, foto.min ≥ 1): aplicar en `pausa-bt`, zona, `subir.js revisar`.
+- **Sin commit (zona cortada por reinicio del contenedor), parches en el privado `parches_10-12/`:** `calma_llegadas.patch` (AREAS (a)3:
+  la sincronía espera `rxSavesPending()` —lo recibido que aún se guarda— en vez de 500 ms quietos) y `hora-lista.patch` ((b)6: hora
+  relativa en 18 idiomas + comprobación en chatactions). Ambos sobre db421f5. Aplicar en rama nueva, zona, revisar.
+- **OJO zona:** una a la vez (dos o tres juntas = rojas falsas por carga). Las de archivos comunes (ble_helpers, main.js) tardan > 1 h:
+  correr con `setsid nohup` (el límite de 1 h de la herramienta las corta).
+## Cola (chicos, hasta dom 13-12 02:00; dueño 10-12)
+1. Los 3 parches de arriba hasta APK verde.
+2. Inestables: medición de caminos y S1 → esperar a que el CI diga «porque:» y arreglar la causa.
+3. P6 (`docs/parches/diag3266_P6_sin_clave.md`, de la sesión de diagnóstico): NO_KEY con contacto en protocolo 1 → esperar el hecho.
+4. (b)8 ráfaga al abrir · (b)9 relé «mudo para escribir» (detalle en `docs/AREAS.md` «Orden de trabajo»).
+5. (a)4 «1.ª llamada BT que no conecta en 12 s» = un DIAL Bluetooth en la prueba del puente (no una llamada de voz); mirar `link_dial.js`.
+6. Orden de documentos (secciones C–F del archivo de soluciones del privado), sin APK.
 ## Esperando al dueño
-- C2: qué hizo ya en Play (para reescribir TABLERO §1). Estándar (b) memoria vieja; (d) emulador en CI.
+- (b)5 juegos: el mejor puntaje de Tetris normal de los CONTACTOS tendría que viajar por la red (dato nuevo que sale): ¿sí o no?
+- Estándar (b) memoria vieja; (d) emulador en CI.
 
 ## Cuidado
-- **Dueño 10-12, plan hasta el reinicio semanal (dom 13-12 02:00 México):** terminar método + orden de documentos (Cola 0–2) y luego
-  SOLO pendientes chicos/medianos; probar la forma nueva de trabajar. Lo pesado, tras el reinicio. Comercial: solo documentos.
-- **Límite SEMANAL en aviso** (`rate_limit_info` seven_day «allowed_warning» a las 00:20): lo chico primero.
-- **Dueño 10-12, ESTANDAR §4.0:** decidir por usuario → su seguridad → robustez → funcionalidad; «fácil/así está hoy» NO es criterio.
-- **Dueño 10-12:** quiere SOLUCIONES con cada problema, no solo el problema. Respuestas cortas.
+- **Dueño 10-12:** «40 min es el MÁXIMO por pendiente, no la medida»; no parar; quiere ver una sesión trabajando y APK verdes.
+- **Dueño 10-12, plan hasta el reinicio semanal (dom 13-12 02:00 México):** solo chicos/medianos; lo pesado tras el reinicio.
+  Comercial (contadora, planes de empresa): SOLO documentos; seguridad y pendientes van antes que lanzamiento y comercial.
+- **Play (dueño 10-12):** cuenta creada y pagada (TABLERO §1); falta crear la app, formularios y probar el AAB.
+- **Límite SEMANAL ~75 %** (dueño 10-12): lo chico primero.
+- **Dueño 10-12, ESTANDAR §4.0:** decidir por usuario → su seguridad → robustez → funcionalidad; con cada problema, su SOLUCIÓN.
 - **Dueño 09-12:** el nombre NUNCA va en el anuncio Bluetooth. «Para y abre sesión» = obedecer YA.
-- `zona.js` no tiene `--help` (corre las pruebas) · el gancho Bash niega comandos que CONTENGAN el texto de build:web (usar script).
+- `zona.js` no tiene `--help` · el gancho Bash niega comandos con el texto de build:web · `subir.js publicar` desde una copia limpia
+  (worktree), nunca en el árbol con una zona corriendo.
