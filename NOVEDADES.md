@@ -23,6 +23,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Arreglado: mandar un archivo por internet ya no frena tus mensajes de texto (el servidor dejaba de aceptarlos).
 - Cuando el Bluetooth con un contacto falla, tu teléfono lo vuelve a intentar antes: a los 2, 5 y 10 minutos (antes esperaba hasta una hora).
+- En la lista de chats, cada conversación dice hace cuánto llegó el último mensaje («hace 5 min», «hace 2 d»), en todos los idiomas.
 </es-419>
 <!-- /APK -->
 
