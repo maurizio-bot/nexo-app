@@ -4,6 +4,8 @@
 > Reglas de qué revisar, conteo y tiempos de conexión: `docs/ESTANDAR.md` §7. Plan del diagnóstico de TRANSPORTE (cuadre por
 > contacto, pérdidas comprobadas, archivos, calidad de caminos; hecho §1–§4, falta §5 resto y §6): `docs/DIAG_TRANSPORTE_PLAN.md`
 > (se queda en su sitio: el código lo nombra). Registro de diagnósticos de personas reales: solo en el privado.
+> **Dueño 09-12:** el diagnóstico automático sale SIEMPRE, también si el corte lo causa la propia red del usuario («captar las fallas
+> es lo importante, venga de donde venga»).
 
 ## 1. Canal directo de diagnósticos a Claude (build 2993; original en `docs/historial/CANAL_DIAGNOSTICO.md`)
 Pedido del dueño (10-11): «que los diagnósticos lleguen a Claude directamente, por tiempo, sin copiar y pegar». Visto bueno del dueño a la llave
