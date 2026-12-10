@@ -324,6 +324,9 @@ class NetBg(
         val m = HashMap<String, RelayPolicy.Pause>(); relays.values.forEach { r -> r.pause?.let { m[r.url] = it } }
         RelayPolicy.merge(m, null, System.currentTimeMillis())
     }
+    // 10-12 ((b)8, diag. 3264 «noting too much» al 1.er sobre al volver): mi cuenta del último minuto y mi tope por relé, para la app (netBgDrain)
+    fun sentForApp(): Map<String, List<Long>> = synchronized(lock) { val now = System.currentTimeMillis(); relays.values.associate { r -> r.url to synchronized(r.sentT) { r.sentT.filter { now - it < 60_000L } } }.filterValues { it.isNotEmpty() } }
+    fun cupoForApp(): Map<String, RelayPolicy.Cupo> = synchronized(lock) { relays.values.mapNotNull { r -> r.cupo?.let { r.url to it } }.toMap() }
     // Fase 1: los relés donde escucho (todos los de la lista: los mismos que la app); van en mi saludo cifrado (lr)
     // Fase 1b (29-11, contrato G.2 / A.7 «una sola lista»): con datos móviles este nativo escucha solo 2 relés (listenPlan) pero anunciaba
     // TODOS los de la lista; la app anuncia solo donde escucha. Dos listas distintas = el otro publicaba donde nadie leía. Ahora anuncia

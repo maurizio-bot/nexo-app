@@ -42,6 +42,9 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 7. ✅ Hecho en la APK 3264 (JS); falta el nativo, que va junto con el 9 (TRASPASO: «(b)7 nativo → (b)9»).
 8. **Ráfaga al abrir la app** (mismo diag.; la APK 3266 ya frena lo pesado a la mitad del tope conocido, la ráfaga sigue): damus «noting too much» por 2.ª vez al primer sobre (presencia + saludos + sincronía juntos);
    repartir lo de baja prioridad tras lo urgente para no gastar el tope del relé justo cuando se manda un mensaje — ~1 h [sin dueño]
+   ✅ Hecho en la APK 3288 (10-12): el nativo pasa a la app su cuenta de sobres del último minuto y su tope por relé.
+   Medido 10-12: el 4.º sobre de `bgcupo.js` C2 es el evento de estado de la app (kind 30078, `d:nx`), legítimo; la prueba pasa a
+   contar solo los 3 textos (`=== 3`) con (b)9.
 9. **Relé «mudo para escribir»** (dueño 09-12 14:00: al entrar a un chat se queda en «Conectando…» y los mensajes tardan; sospecha:
    la app tarda en notar un servidor malo y cambiar). Hallado en el código (sin registro real aún): un relé que sigue mandando lo que
    leo pero NO contesta OK a lo que publico (a) no baja de puntos (`_relayScore` solo anota al llegar un OK/no: pub no sube) y sigue

@@ -448,6 +448,7 @@ export class NetLink {
     try { this._bgGaps(res && res.gaps); } catch (e) {} // 3205: y a qué relés que soltó con datos hay que pedirles desde cuándo
     try { if (res && res.cool && typeof res.cool === 'object') this.mergeRelayPauses(res.cool); } catch (e) {} // fase 1: las pausas que puso el nativo
     this._mergeBgRx(res && res.rx); // 06-12 (auditoría, hallazgo 8)
+    try { this._mergeBgSent(res && res.sent, res && res.cupo); } catch (e) {} // 10-12 ((b)8): la cuenta y el tope de cada relé del nativo
     var evs = (res && Array.isArray(res.events)) ? res.events : [];
     // 3044 (diagnóstico S24 APK 3033: «500 sobre(s) … entran ya» tras una llamada en segundo plano con la app viva: eran
     // repetidos que la app ya había procesado; _onEvent los descarta, pero el registro los contaba como nuevos)
