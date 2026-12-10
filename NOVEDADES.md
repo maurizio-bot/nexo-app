@@ -21,14 +21,18 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: mandar un archivo por internet ya no frena tus mensajes de texto (el servidor dejaba de aceptarlos).
-- Cuando el Bluetooth con un contacto falla, tu teléfono lo vuelve a intentar antes: a los 2, 5 y 10 minutos (antes esperaba hasta una hora).
-- Más rápido: al reconectar, lo que te llega se muestra sin la espera de medio segundo que había.
-- Arreglado: al abrir la app, el primer mensaje ya no lo rechaza un servidor por «demasiados envíos» (ahora se cuenta también lo que el teléfono mandó con la app cerrada).
+- Arreglado: al abrir la app, el primer mensaje ya no lo rechaza un servidor por «demasiados envíos».
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3283 (10-12-2026)
+- Más rápido: al reconectar, lo que te llega se muestra sin la espera de medio segundo que había.
+
+### APK 3281 (10-12-2026)
+- Arreglado: mandar un archivo por internet ya no frena tus mensajes de texto (el servidor dejaba de aceptarlos).
+- Cuando el Bluetooth con un contacto falla, tu teléfono lo vuelve a intentar antes: a los 2, 5 y 10 minutos (antes esperaba hasta una hora).
 
 ### APK 3264 (09-12-2026)
 - Arreglado: si desde tu red no abren los servidores donde tu contacto recibe tus mensajes, ahora se lo avisa tu teléfono y él te escucha también en los demás: tus mensajes llegan.
