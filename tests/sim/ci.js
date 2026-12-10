@@ -654,13 +654,22 @@ const SCENARIOS = [
   { name: '3219 (dueño 17-11: funciones de WhatsApp dentro del chat) mensajes DESTACADOS: «Destacar» / «Quitar destacado» en el menú de un mensaje (propio o recibido), estrellita junto a la hora, solo en este teléfono (no viaja nada); «Mensajes destacados» desde el círculo de la cabecera: la lista del chat (el más nuevo arriba) y al tocar uno salta a él, también si está más arriba de lo dibujado; uno eliminado para todos sale de la lista; sigue tras reiniciar; 5 idiomas (contraprueba b3205: sin «Destacar» ni lista)', args: ['destacados.js'], tag: 'DESTACADOS', logs: 'last_logs_destacados.txt', checks: { resultado: (v) => v === 'OK', D1_ok: isTrue, D2_ok: isTrue, D3_ok: isTrue, D4_ok: isTrue, D5_ok: isTrue, D6_ok: isTrue, D7_ok: isTrue, D8_ok: isTrue, errores: isEmpty } },
   { name: '3219 (dueño 17-11: funciones de WhatsApp dentro del chat) FIJAR mensajes para los dos: «Fijar» / «Desfijar» (hasta 3; el cuarto quita el más antiguo), franja arriba del chat con el último fijado que al tocarla salta a él y rota; viaja como «Editar» (acción oculta cifrada con su hora: gana la más nueva) sin aviso ni «no leído»; el otro desfija y se va en los dos; en GRUPO también (cada uno su copia; uno de fuera no puede); el fijado que llega antes que su mensaje sale al llegar; sigue tras reiniciar; 5 idiomas; con FIJAR_OLD_BUILD, un teléfono con la versión vieja lo ignora (contraprueba b3205: sin «Fijar» ni franja)', args: ['fijarmsg.js'], tag: 'FIJARMSG', logs: 'last_logs_fijarmsg.txt', checks: { resultado: (v) => v === 'OK', F1_ok: isTrue, F2_ok: isTrue, F3_ok: isTrue, F4_ok: isTrue, F5_ok: isTrue, F6_ok: isTrue, F7_ok: isTrue, F9_ok: isTrue, F10_ok: isTrue, errores: isEmpty } },
 ];
+// PROTOCOLO DE ZONA P1 (dueño 10-12 «Aprobado, impleméntenlo»; docs/parches/protocolo_zona.md): con CI_COBERTURA=1 (el CI, en cada
+// batería completa) cada prueba corre con cobertura_hook.js (perfilador binario de V8: qué funciones de la app ejecutó) y al final
+// cobertura_mapa.js arma el mapa prueba → archivo de src → funciones (NX_COB_MAPA, artefacto del CI). Solo mide: no cambia qué corre.
+const COB = process.env.CI_COBERTURA === '1';
+const COB_DIR = COB ? path.resolve(process.env.NX_COB_DIR || path.join(require('os').tmpdir(), 'nx_cob_' + process.pid)) : null;
+const cobEnv = (sc) => COB ? {
+  NODE_OPTIONS: ((process.env.NODE_OPTIONS || '') + ' --require ' + JSON.stringify(path.join(__dirname, 'cobertura_hook.js'))).trim(),
+  NX_COB_DIR: COB_DIR, NX_COB_PRUEBA: sc.args[0],
+} : {};
 function runOne(sc) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const args = (sc.args[0] === 'ratchet.js' || sc.args[0] === 'ratchet_desync.js') ? sc.args : [sc.args[0], buildDir, ...sc.args.slice(1)];
     // CAPAS (dueño 29-11): cada prueba apunta aquí las pantallas que se abrieron tapadas por otra (capas_guard.js)
     const capasFile = path.join(require('os').tmpdir(), 'nx_capas_' + process.pid + '_' + Math.random().toString(36).slice(2) + '.txt');
-    const child = spawn(process.execPath, args, { cwd: __dirname, env: Object.assign({}, process.env, { NX_CAPAS_FILE: capasFile }) });
+    const child = spawn(process.execPath, args, { cwd: __dirname, env: Object.assign({}, process.env, { NX_CAPAS_FILE: capasFile }, cobEnv(sc)) });
     let out = '';
     child.stdout.on('data', (d) => (out += d));
     child.stderr.on('data', (d) => (out += d));
@@ -747,6 +756,11 @@ function runOne(sc) {
     if (!fs.existsSync(f)) continue;
     const lines = fs.readFileSync(f, 'utf8').split('\n').filter((l) => !/DIAG|Splash|JSDOMERROR/.test(l));
     console.log('\n--- ' + r.sc.name + ': registros (' + lines.length + ' líneas, las últimas 400) ---\n' + lines.slice(-400).map((l) => l.substring(0, 260)).join('\n'));
+  }
+  if (COB) { // el mapa también con rojas (lo que sí corrió vale); si no sale, la batería no cambia de color
+    const salida = path.resolve(process.env.NX_COB_MAPA || path.join(__dirname, 'mapa_cobertura.json'));
+    const m = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'cobertura_mapa.js'), COB_DIR, buildDir, salida], { encoding: 'utf8' });
+    console.log(((m.stdout || '') + (m.stderr || '')).trim() || ('(sin mapa de cobertura: ' + m.status + ')'));
   }
   console.log('\n' + (bad.length ? bad.length + ' prueba(s) fallaron' : 'Todas las pruebas pasaron (' + results.length + ')'));
   process.exit(bad.length ? 1 : 0);

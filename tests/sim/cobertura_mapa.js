@@ -4,13 +4,16 @@
 // saltan sus propios «getters» de export y la envoltura del módulo). -1 = el archivo se cargó (su nivel superior corrió).
 // Así el paquete 2 pasa una línea cambiada de src → función que la contiene (mismo recorrido) → pruebas que la ejecutaron.
 // Uso: node tests/sim/cobertura_mapa.js <dir_crudos> <dir_build> <salida.json> [--revisa]
+//      node tests/sim/cobertura_mapa.js --junta <salida.json> <parte1.json> <parte2.json> …
 //      --revisa: comprueba que cada módulo del bundle tiene las mismas funciones que su archivo de src (si no, el orden no vale)
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const SIM = __dirname;
 const ROOT = path.resolve(SIM, '../..');
-const acorn = (() => { for (const p of [path.join(SIM, '.deps/node_modules/acorn'), path.join(SIM, 'node_modules/acorn'), 'acorn']) { try { return require(p); } catch (e) { /* siguiente */ } } throw new Error('sin acorn'); })();
+let acorn0 = null; // se carga al usarlo (--junta no lo necesita)
+const acornCarga = () => { for (const p of [path.join(SIM, '.deps/node_modules/acorn'), path.join(SIM, 'node_modules/acorn'), 'acorn']) { try { return require(p); } catch (e) { /* siguiente */ } } throw new Error('sin acorn'); };
+const acorn = { parse: (...a) => (acorn0 || (acorn0 = acornCarga())).parse(...a) };
 
 const ES_FN = /^(FunctionDeclaration|FunctionExpression|ArrowFunctionExpression)$/;
 const esWebpackD = (n) => n.type === 'CallExpression' && n.callee && n.callee.type === 'MemberExpression' && n.callee.object && n.callee.object.name === '__webpack_require__' && n.callee.property && n.callee.property.name === 'd';
@@ -57,7 +60,28 @@ function modulosBundle(texto) {
 }
 module.exports = { funcionesSrc, modulosBundle };
 
-if (require.main === module) {
+// --junta <salida.json> <parte1.json> …: une los mapas de las partes del CI (cada prueba corre en una sola parte; si sale en dos, se unen)
+function junta(salida, partes) {
+  const out = { version: 1, generado: new Date().toISOString(), commit: process.env.GITHUB_SHA || null, partes: 0, funciones: {}, pruebas: {} };
+  for (const f of partes) {
+    let d; try { d = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { console.log('✗ parte ilegible: ' + f); continue; }
+    out.partes++;
+    Object.assign(out.funciones, d.funciones || {});
+    for (const [t, arch] of Object.entries(d.pruebas || {})) {
+      const p = out.pruebas[t] || (out.pruebas[t] = {});
+      for (const [a, l] of Object.entries(arch)) p[a] = [...new Set((p[a] || []).concat(l))].sort((x, y) => x - y);
+    }
+  }
+  fs.mkdirSync(path.dirname(path.resolve(salida)), { recursive: true });
+  fs.writeFileSync(salida, JSON.stringify(out));
+  console.log('Mapa de cobertura junto: ' + out.partes + ' partes, ' + Object.keys(out.pruebas).length + ' pruebas, ' + Object.keys(out.funciones).length + ' archivos de src → ' + salida);
+  return out.partes;
+}
+module.exports.junta = junta;
+
+if (require.main === module && process.argv[2] === '--junta') {
+  if (!process.argv[3] || !junta(process.argv[3], process.argv.slice(4))) process.exit(1);
+} else if (require.main === module) {
   const [crudos, build, salida] = process.argv.slice(2);
   if (!crudos || !build || !salida) { console.log('Uso: node tests/sim/cobertura_mapa.js <dir_crudos> <dir_build> <salida.json> [--revisa]'); process.exit(2); }
   const dist = path.join(path.resolve(build), 'dist/js');

@@ -7,6 +7,7 @@ tests/sim/builds/
 tests/sim/.deps/
 tests/sim/node_modules/
 tests/sim/last_logs_*.txt
+tests/sim/mapa_cobertura.json
 # Archivos locales de la máquina / artefactos de build de Android (no deben versionarse)
 local.properties
 android/local.properties

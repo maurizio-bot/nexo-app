@@ -19,6 +19,8 @@ no elegidas al azar; roja = fuga.
 **Lentas:** las 40 más pesadas, una por una (¿esperan reloj en vez de hechos?): paquete aparte, después.
 
 ## Paquetes (toca bloqueos B5 → sesión en modo «Default», aprobar en pantalla)
-1. Mapa: cobertura en el CI (`ci.js`, `build-apk.yml`) → artefacto; `prepush.js` lo baja con `gh api`.
+1. Mapa: cobertura en el CI (`ci.js`, `build-apk.yml`) → artefacto; `prepush.js` lo baja con `gh api`. **HECHO 10-12** (dueño «Aprobado,
+   impleméntenlo»): `tests/sim/cobertura_hook.js` (CI_COBERTURA=1) → `cobertura_mapa.js` por parte → trabajo `mapa` del CI (junta,
+   artefacto `mapa-cobertura`, 14 días) → `cobertura_baja.js` (lo llama prepush.js; aún no cambia la elección).
 2. Selección con el mapa + caché + orden + 4 a la vez + parar a la 1.ª roja (`prepush.js`, `zona.js`); registro de fugas; REVISION.md.
 Meta: cambio acotado ~5–10 min; corazón del envío ~15–20 min.

@@ -99,6 +99,8 @@ if (argv.includes('--list') || argv.includes('--why')) {
   for (const f of sel) console.log('  ' + f + ' ← ' + [...why.get(f)].slice(0, 2).join('; '));
 }
 if (changed.some((c) => /\.kt$|^android\/|^plugins\//.test(c))) console.log('OJO: cambió Kotlin/Android → además: tipos (tests/kotlin-android, gradle compileKotlin) y gradle test en tests/kotlin.');
+// PROTOCOLO DE ZONA P1 (dueño 10-12): se baja el mapa de cobertura del CI y se dice cuánto cubre; aún NO cambia la elección (P2)
+try { const r = require('./cobertura_baja').baja(); console.log(r ? 'Mapa de cobertura: ' + Object.keys(r.mapa.pruebas || {}).length + ' pruebas, de hace ' + r.edadH.toFixed(1) + ' h (solo se mide; la elección aún es A–D)' : 'Sin mapa de cobertura del CI todavía.'); } catch (e) { /* sin mapa */ }
 if (argv.includes('--list') || !sel.length) process.exit(0);
 
 // A PRUEBA DE REINICIOS (dueño 07-12: «ya son varias que se interrumpen por el contenedor… que no se vuelva a repetir»): el contenedor

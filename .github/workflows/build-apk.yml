@@ -127,7 +127,18 @@ jobs:
         working-directory: ./tests/sim
         env:
           CI_SHARD: ${{ matrix.shard }}/4
+          # PROTOCOLO DE ZONA P1 (dueño 10-12): mide qué funciones de la app ejecuta cada prueba (cobertura_hook.js) → mapa de esta parte
+          CI_COBERTURA: '1'
         run: node ci.js builds/wip
+
+      - name: Mapa de cobertura de esta parte
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mapa-cobertura-parte${{ matrix.shard }}
+          path: tests/sim/mapa_cobertura.json
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Registros de las pruebas (si alguna falla)
         if: failure()
@@ -136,6 +147,41 @@ jobs:
           name: registros-pruebas-${{ github.run_number }}-parte${{ matrix.shard }}
           path: tests/sim/last_logs_*.txt
           retention-days: 7
+
+  # PROTOCOLO DE ZONA P1 (dueño 10-12, docs/parches/protocolo_zona.md): junta los mapas de las 4 partes en UNO (artefacto
+  # «mapa-cobertura», lo baja prepush.js con cobertura_baja.js). Solo mide: no frena la APK (build no lo espera).
+  mapa:
+    needs: tests
+    if: ${{ !cancelled() && needs.tests.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true   # sin mapa la corrida sigue verde: P1 solo mide
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Juntar las partes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p cob && cd cob
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | startswith("mapa-cobertura-parte")) | "\(.id) \(.name)"' | while read -r id nombre; do
+            gh api "repos/${{ github.repository }}/actions/artifacts/$id/zip" > "$nombre.zip" && unzip -o -q "$nombre.zip" -d "$nombre"
+          done
+          ls */mapa_cobertura.json && node ../tests/sim/cobertura_mapa.js --junta ../mapa_cobertura.json */mapa_cobertura.json
+
+      - name: Mapa de cobertura
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mapa-cobertura
+          path: mapa_cobertura.json
+          retention-days: 14
 
   build:
     needs: [sello, tests]
