@@ -466,22 +466,24 @@ export function _setupKeyboardShortcuts() {
 
 export function _setupJumpButton() {
   try {
-    var stream = document.getElementById('nexo-stream');
+    // 10-12 (AREAS (a)1): buscaba #nexo-stream, que no existe: el botón ↓ nunca aparecía. Lo que se desliza es #messages-container,
+    // y «lejos del final» es lo mismo que usa render.js para no bajar de golpe al llegar algo (_nxAway: > 300 px del final).
+    var mc = document.getElementById('messages-container');
     var jumpBtn = document.getElementById('jump-to-bottom');
-    if (!stream || !jumpBtn) return;
-    var threshold = 150;
-    stream.addEventListener('scroll', function() {
-      var scrollBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight;
-      if (scrollBottom > threshold) {
-        jumpBtn.classList.add('visible');
-      } else {
-        jumpBtn.classList.remove('visible');
-      }
-    });
+    if (!mc || !jumpBtn || jumpBtn._nxBound) return;
+    jumpBtn._nxBound = true;
+    jumpBtn.classList.remove('hidden');
+    var update = function() {
+      var away = (mc.scrollHeight - mc.scrollTop - mc.clientHeight) > 300;
+      jumpBtn.classList.toggle('visible', away);
+    };
+    mc.addEventListener('scroll', update, { passive: true });
     jumpBtn.addEventListener('click', function() {
-      stream.scrollTo({ top: stream.scrollHeight, behavior: 'smooth' });
+      mc._nxAway = false;
+      if (typeof mc.scrollTo === 'function') mc.scrollTo({ top: mc.scrollHeight, behavior: 'smooth' }); else mc.scrollTop = mc.scrollHeight;
       jumpBtn.classList.remove('visible');
     });
+    update();
   } catch (e) {
     console.warn('[MAIN] _setupJumpButton error:', e);
   }
