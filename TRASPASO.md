@@ -4,37 +4,31 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 10-12-2026 ~00:00 México · por `session_011rdCWWxxN5PxQKEAHLoAQZ` (cerrada por tokens; **candado SUELTO**).
+**Escrito:** 10-12-2026 00:05 México · por `session_011rdCWTn7fkaWk9sUKeBKdk` (cerrada por tokens; **candado SUELTO**).
 
 ## Ahora
-- **Dueño 10-12: PRIMERO terminar y dejar bien el MÉTODO DE TRABAJO (protocolo de zona); después la cola, por partes.** Cada paquete
-  de trabajo apunta sus tiempos REALES (zona, CI, total a la APK) en `docs/TIEMPOS.md` (aún no existe: crearlo con la 1.ª medición).
-- **Zona P1 + P2 hechos en la rama `claude/zona-p1`** (4afdd97 = P1, b9b66ec = P2; detalle en `docs/parches/protocolo_zona.md`).
-  P1 en revisión: `rev/4afdd97`, CI **#3267** (empezó 23:17). PRIMERO: verlo (¿verde? ¿salió el artefacto `mapa-cobertura`?).
-  Verde → `git checkout 4afdd97` y `node tests/sim/subir.js publicar` (hay que estar EN el commit revisado) → luego P2 (b9b66ec)
-  con `subir.js revisar`. El trigger `trig_01FqbkYT7tLtmJZetVnJBVhQ` de la sesión anterior ya no sirve (bórralo).
+- **CI pendiente: #3268** (`rev/3404bbf` = zona P2 + NEXOCHAT; empezó 23:58 México). Verlo con `gh api` (tu sesión no tiene `subida.json`).
+  Verde → `git checkout 3404bbf`, `git merge origin/NEXOCHAT -m "… [skip ci]"` y `node tests/sim/subir.js publicar` (**sin APK**).
+  P1 ya está en NEXOCHAT (7930b1e, publicado así). Rojo → arreglar de raíz.
+- **Dueño 10-12: lo que no toca la app (docs, herramientas de prueba, CI) NO genera APK:** se sube con `[skip ci]`.
+- **Revisión de TODOS los documentos hecha (dueño «Ok» al plan y orden):** `auditorias/DOCUMENTOS_SOLUCIONES_10-12.md` del PRIVADO
+  (cada hallazgo con su solución; `…HALLAZGOS…` es el resumen). Seguir ese archivo por su «Orden en que lo haría».
 ## Cola (una sesión, uno por uno)
-0. **MÉTODO DE TRABAJO (protocolo de zona; toca B5 → modo «Default»):**
-   a. Publicar P1 y P2 (arriba). b. **Medir P2 con el mapa REAL del CI** (zona acotada y corazón del envío, 1.ª vez y repetida;
-   metas 5–10 min y 15–20 min) → al dueño HONESTO: números tal cual, cuántas corridas y en qué condiciones, aunque no lleguen.
-   c. FUGAS: roja del CI en una prueba que la zona no eligió → apuntarla sola (falta). d. 3 vs 4 a la vez: medir antes de cambiar.
-   e. P3: las 40 lentas (¿esperan reloj en vez de hechos?) · .kt → compileKotlin + JVM que nombran la clase + JS de sus @PluginMethod.
-   Ojo P2: si un archivo de src difiere del commit del mapa, la caché usa el archivo entero (conservador; mide si eso mata la caché).
-1. **R0–R3 (B5):** R0 sin paquete nuevo pasando 150 000 tokens; relevo a 170 000. R1 zona.js y `subir.js publicar` en worktree
-   aparte. R2 cupo/freno → Q de caudal en pesadorele. R3 local ≤ tope/1,5. R4 esperas en segundo plano.
-2. **E1 (B5):** CI en 8 máquinas; publicar lo verde antes de juntar.
-3. **P2+P3, P1, P4, P5 (diag. 3264; `docs/parches/diag3264_P1-P5.md`):** APKs separadas y seguidas (tren).
-3b. **Grupos (c) (dueño 10-12, decidido):** llaves de los miembros SOLO para el grupo, ocultas, NUNCA como contactos; en contactos
-   solo quien el usuario agregue («Agregar a contactos» desde los miembros); salir o rechazar = se borran. Cierra S-2. Hoy
-   `groups.js` los mete como contactos (ronda 2758): eso se quita.
-4. **Q5:** «too many gift wraps»/«rate» pausa el relé ENTERO aunque el rechazado fuera un trozo «f».
-5. **Fila:** (a) «+» se salta la fila; (b) sin respuesta ~4,5 s → al final; (c) por NEXO ID; (d) `filaEmpuja` da el hueco al SIGUIENTE.
-6. Resúmenes 3260 (`git show 547704d:TRASPASO.md`, p. 5) · (b)7 → (b)9 · (a)1–4 AREAS · (b)6 (b)5 (b)1 (b)2 (b)4 · `reconecta.js
-   S17` 1× · `inestables.js` 1×/día · despertador por BT · «→ ?» archivos a medias (`_msgContactMap`/`_msgDest` solo en memoria).
+0. **MÉTODO (B5 → modo «Default»), del archivo de soluciones, sección B:** B1 `ci_aviso.js` sin `subida.json` pregunta a GitHub +
+   gancho de inicio lo corre · B2 `subida.json` = lista · B3 `publicar <sha>` en worktree · B4 `publicar` pone `[skip ci]` solo si no
+   toca src/ plugins/ android/ web/ · B5 espera 45 min rev / 10 publicar · B7 B8 B9 B11 B12 B13 B15 (textos). B6: medir antes.
+   Luego medir P2 con el mapa real → `docs/TIEMPOS.md` (números honestos al dueño).
+1. **Orden de documentos** (secciones C, D, E, F del archivo), sin APK, en tandas por tema.
+2. **A1 pausa Bluetooth 2→5→10 min** (decisión del dueño 28-11 que el código no cumple: `LinkConf.kt:71`): paquete con APK.
+3. **Decisiones [TÚ] (A2 A3 A6 A7 A8 B10 C2 C3 C4 D10):** el «Ok» acepta mis recomendaciones como dirección; antes de PUBLICAR algo
+   (política/ficha A3, subdominio A6) o tocar seguridad (A7) se le enseña el texto. C2 necesita que el dueño diga qué hizo en Play.
+4. Lo que seguía: R0–R4 (R0 = B10), E1 CI en 8 máquinas, P2+P3/P1/P4/P5 de `docs/parches/diag3264_P1-P5.md`, Grupos (c) (llaves solo
+   para el grupo, nunca contactos; cierra S-2), Q5 relé entero, Fila (a)–(d), resúmenes 3260 (`git show 547704d:TRASPASO.md`).
 ## Esperando al dueño
-- Estándar (b) memoria vieja; (d) emulador en CI.
+- C2: qué hizo ya en Play (para reescribir TABLERO §1). Estándar (b) memoria vieja; (d) emulador en CI.
 
 ## Cuidado
 - **Dueño 10-12, ESTANDAR §4.0:** decidir por usuario → su seguridad → robustez → funcionalidad; «fácil/así está hoy» NO es criterio.
-- **Dueño 09-12:** el nombre NUNCA va en el anuncio Bluetooth. «Para y abre sesión» = obedecer YA. Respuestas cortas y por partes.
-- pesadorele/politicareles leen de una BUILD (`NEXO_OUT=x build.sh wip`) · `zona.js` no tiene `--help` (corre las pruebas).
+- **Dueño 10-12:** quiere SOLUCIONES con cada problema, no solo el problema. Respuestas cortas.
+- **Dueño 09-12:** el nombre NUNCA va en el anuncio Bluetooth. «Para y abre sesión» = obedecer YA.
+- `zona.js` no tiene `--help` (corre las pruebas) · pesadorele/politicareles leen de una BUILD (`NEXO_OUT=x build.sh wip`).
