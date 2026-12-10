@@ -24,7 +24,15 @@ const REPO = 'maurizio-bot/nexo-app';
 const sh = (c) => execSync(c, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const no = (m) => { console.log('✗ NO SE SUBE: ' + m); process.exit(1); };
 const modo = process.argv[2] || '';
-if (modo && !/^(revisar|publicar)$/.test(modo)) no('uso: node tests/sim/subir.js revisar | publicar [sha]   (sin argumento: v1 de respaldo con prepush.js)');
+if (modo && !/^(revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/sim/subir.js revisar | publicar [sha] | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
+// B17 (10-12, causa medida): `descartar <sha>` borra la rama rev/<sha> de una revisión que ya no se va a publicar (la sustituyó otra),
+// para que B17 de `revisar` deje de pedir que se publique.
+if (modo === 'descartar') {
+  const s7 = String(process.argv[3] || '').slice(0, 7);
+  if (!/^[0-9a-f]{7}$/.test(s7)) no('uso: node tests/sim/subir.js descartar <sha>');
+  try { sh('git push -q origin --delete rev/' + s7); } catch (e) { no('no pude borrar rev/' + s7 + ' (¿ya no estaba?)'); }
+  console.log('✓ rev/' + s7 + ' descartada: ya no se pedirá publicarla.'); process.exit(0);
+}
 // B3 (10-12): publicar un commit ya revisado sin volver a él a mano: copia aparte, se borra al salir
 if (modo === 'publicar' && process.argv[3]) {
   let full = ''; try { sh('git fetch -q origin'); full = sh('git rev-parse --verify ' + JSON.stringify(process.argv[3] + '^{commit}')); } catch (e) { no('no encuentro el commit ' + process.argv[3]); }
@@ -69,8 +77,38 @@ function empujar(destino, tipo, revHecha, sinCI) {
 const noEsApp = (f) => /^(tests|docs|tools|\.github|\.claude)\//.test(f) || (/\.md$/i.test(f) && f !== 'NOVEDADES.md');
 const traeCodigo = () => sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filter(HU.cuenta);
 
+// B17 (10-12, causa medida): revisiones en rev/* de las últimas 6 h, VERDES o EN CURSO, que no están en NEXOCHAT ni dentro de HEAD.
+// PORQUÉ: el 10-12 la calma se mandó a revisar (12:57:53 UTC) 32 s ANTES de publicar la pausa Bluetooth, verde desde las 12:30. Al
+// publicar la pausa, NEXOCHAT trajo código que la revisión de la calma no tenía: su CI verde (#3280) no se pudo publicar y hubo que
+// repetirlo entero (~40 min de CI y >1 h de retraso de la APK). Toda revisión que no contenga a la anterior se tira al publicar aquella.
+function revisionesPendientes() {
+  const runs = JSON.parse(sh("gh api 'repos/" + REPO + "/actions/runs?per_page=40'")).workflow_runs || [];
+  const vivas = new Set(sh('git ls-remote --heads origin "rev/*"').split('\n').map((l) => l.split('refs/heads/')[1]).filter(Boolean));
+  const dentro = (sha, ref) => { try { sh('git merge-base --is-ancestor ' + sha + ' ' + ref); return true; } catch (e) { return false; } };
+  const out = [], visto = new Set();
+  for (const r of runs) {
+    if (!/^rev\//.test(r.head_branch) || visto.has(r.head_branch)) continue;
+    visto.add(r.head_branch); // la corrida más nueva de cada rama
+    if (!vivas.has(r.head_branch) || Date.now() - Date.parse(r.created_at) > 6 * 3600e3) continue;
+    if (r.status === 'completed' && r.conclusion !== 'success') continue; // roja o cancelada: no se va a publicar
+    try { sh('git cat-file -e ' + r.head_sha + '^{commit}'); } catch (e) { try { sh('git fetch -q origin ' + r.head_branch); } catch (x) { continue; } }
+    if (dentro(r.head_sha, 'origin/NEXOCHAT') || dentro(r.head_sha, 'HEAD')) continue;
+    out.push(r);
+  }
+  // la que ya va dentro de otra revisión pendiente (p. ej. rev/96b5027 dentro de rev/7c9c9db, tras juntar NEXOCHAT) no cuenta aparte
+  return out.filter((r) => !out.some((o) => o !== r && dentro(r.head_sha, o.head_sha)));
+}
+
 if (modo === 'revisar') {
   sh('git fetch -q origin NEXOCHAT');
+  let pend = []; try { pend = revisionesPendientes(); } catch (e) { console.log('(B17: no pude preguntar a GitHub por otras revisiones: ' + (e.message || '').split('\n')[0] + ')'); }
+  for (const r of pend) {
+    const s7 = r.head_sha.slice(0, 7);
+    if (r.status === 'completed') no('B17: ' + r.head_branch + ' (#' + r.run_number + ') salió VERDE y no está publicada. PRIMERO `node tests/sim/subir.js publicar ' + s7 +
+      '` (si ya no sirve: `subir.js descartar ' + s7 + '`) y luego `revisar` esto: revisado sin ella, se tendría que revisar otra vez al publicarla.');
+    no('B17: ' + r.head_branch + ' (#' + r.run_number + ') está EN CURSO. Espera su resultado (`node tests/sim/espera.js`) y publícala primero; o júntala aquí ' +
+      '(`git fetch origin ' + r.head_branch + ' && git merge origin/' + r.head_branch + '`, zona) y revisa encima: así lo de hoy ya la lleva dentro. Mientras, sigue con el código (tren).');
+  }
   // Lo revisado tiene que llevar NEXOCHAT dentro: así `publicar` lo pone tal cual (sin que lo de NEXOCHAT quede sin revisar)
   try { sh('git merge-base --is-ancestor origin/NEXOCHAT HEAD'); } catch (e) {
     try { sh('git merge -q --no-edit origin/NEXOCHAT'); } catch (x) { try { sh('git merge --abort'); } catch (y) { /* */ } no('el merge con NEXOCHAT choca: júntalo a mano (zona.js sobre lo que entra) y repite'); }

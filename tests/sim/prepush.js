@@ -90,7 +90,7 @@ let cob = null; try { cob = require('./cobertura_baja').baja(); } catch (e) { co
 if (cob) {
   for (const [f, r] of ZM.elige({ base, changed, mapa: cob.mapa, edadH: cob.edadH })) if (files.includes(f)) add(f, r);
   console.log('Mapa de cobertura: ' + Object.keys(cob.mapa.pruebas).length + ' pruebas, corrida ' + cob.run + ', de hace ' + cob.edadH.toFixed(1) + ' h → elige por función (D no se usa)');
-} else console.log('Sin mapa de cobertura del CI: elige con la regla D (palabras del nombre).');
+} else console.log('✗ SIN MAPA DE COBERTURA (B16): elige con la regla D (palabras del nombre), MUCHO más lenta (10-12: 244 de 549 pruebas, ~65 min por 2 archivos). Causa: `node tests/sim/cobertura_baja.js`; arréglala antes de seguir, no la esperes.');
 // D. transporte
 const T_BT = /bluetooth|jump|puente|zombi|lpvida|enlace|btonoff/i, T_NET = /internet|relé|rele|puente|buzón|saludo|tor\b|wi-?fi/i;
 if (!cob) for (const s of scen) {

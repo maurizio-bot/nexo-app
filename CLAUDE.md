@@ -51,7 +51,8 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   dueño). Lo demás: `docs/ESTANDAR.md`. Este archivo solo resume y remite.
 - **Ciclo:** `candado.js tomar` → «roja antes» → `zona.js` verde antes de cada commit → push a la rama → NOVEDADES →
   `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde: `subir.js publicar <sha>` → `send_later`
-  10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Tocar los bloqueos (B5) en modo automático se niega: pedir el modo «Default».
+  10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Esperar solo con `espera.js` (B18) · publicar lo verde ANTES de revisar
+  otra (B17) · una zona a la vez (B20). Tocar los bloqueos (B5) en modo automático se niega: pedir el modo «Default».
 - **Solo docs o herramientas que no tocan la app: `[skip ci]` (sin APK; push directo a NEXOCHAT solo así). Código de la app: `subir.js`.**
 - **Cadencia: APK verde cada 1–2 h con código listo, tope 3 h** (tren: el paquete siguiente mientras el CI revisa).
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.

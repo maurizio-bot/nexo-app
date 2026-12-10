@@ -66,6 +66,20 @@ try {
   // B6
   ok(tipo(B.decidir("bash -c 'git commit -am x'", repo)) === 'no', 'B6: git dentro de bash -c');
   ok(tipo(B.decidir('eval "git push origin HEAD:NEXOCHAT"', repo)) === 'no', 'B6: git dentro de eval');
+  // B18 (10-12): esperas con sleep
+  ok(tipo(B.decidir('for i in $(seq 1 57); do pgrep -f x || break; sleep 10; done', repo)) === 'no', 'B18: bucle con sleep se niega');
+  ok(tipo(B.decidir('sleep 570', repo)) === 'no', 'B18: sleep largo se niega');
+  ok(tipo(B.decidir('node tests/sim/espera.js --log z.log', repo)) === 'pasa', 'B18: espera.js pasa');
+  // B19 (10-12): comprobación de una prueba existente aflojada sin «Prueba-cambiada:»
+  fs.writeFileSync(path.join(repo, 'tests/sim/p19.js'), "ok(n === 3, 'tres');\n"); sh('git add -A && git commit -qm p19');
+  fs.writeFileSync(path.join(repo, 'tests/sim/p19.js'), "ok(n >= 3, 'tres');\n");
+  fs.writeFileSync(HU.ZONA(repo), JSON.stringify({ huella: HU.huella(repo), at: 'ahora' }));
+  ok(tipo(B.decidir('git commit -am x', repo)) === 'no', 'B19: aflojar === 3 → >= 3 sin porqué se niega');
+  ok(tipo(B.decidir('git commit -am x -m "Prueba-cambiada: el dueño cambió la pausa; medidos 4 sobres, el 4.º es el saludo"', repo)) === 'pasa', 'B19: con el porqué medido pasa');
+  fs.writeFileSync(path.join(repo, 'tests/sim/p19.js'), "ok(n === 3, 'tres');\nok(m === 1, 'uno');\n");
+  fs.writeFileSync(HU.ZONA(repo), JSON.stringify({ huella: HU.huella(repo), at: 'ahora' }));
+  ok(tipo(B.decidir('git commit -am x', repo)) === 'pasa', 'B19: añadir comprobaciones nuevas pasa');
+  sh('git checkout -q tests/sim/p19.js');
   // B5 en Bash
   ok(tipo(B.decidir('node tests/sim/prepush.js > /tmp/x.log 2>&1', repo)) === 'pasa', 'B5: correr prepush con salida a un log NO pide permiso');
   ok(tipo(B.decidir('cat tests/sim/subir.js | head', repo)) === 'pasa', 'B5: leer no pide permiso');

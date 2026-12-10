@@ -156,7 +156,7 @@ jobs:
     timeout-minutes: 10
     continue-on-error: true   # sin mapa la corrida sigue verde: P1 solo mide
     permissions:
-      contents: read
+      contents: write   # B16 (10-12): deja el mapa en la rama `mapa-cobertura`
       actions: read
     steps:
       - name: Checkout
@@ -181,6 +181,18 @@ jobs:
           name: mapa-cobertura
           path: mapa_cobertura.json
           retention-days: 14
+
+      # B16 (10-12, causa medida): el ZIP del artefacto se sirve desde un almacén que la red de las sesiones no alcanza (403), así que
+      # la zona nunca tuvo mapa (regla D: ~65 min por paquete). La rama `mapa-cobertura` (un solo commit, se reemplaza) se baja por git.
+      # Un push con el token del CI no dispara otro CI.
+      - name: Mapa de cobertura a la rama mapa-cobertura
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d=$(mktemp -d); cp mapa_cobertura.json "$d/"
+          printf '{"run":%s,"rama":"%s","sha":"%s","creado":"%s"}\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" "$(date -u +%FT%TZ)" > "$d/meta.json"
+          cd "$d" && git init -q -b mapa-cobertura && git add . && git -c user.name=ci -c user.email=ci@localhost commit -q -m "Mapa de cobertura (corrida ${{ github.run_id }}) [skip ci]"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/mapa-cobertura
 
   build:
     needs: [sello, tests]
