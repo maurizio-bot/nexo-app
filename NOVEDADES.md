@@ -22,6 +22,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: mandar un archivo por internet ya no frena tus mensajes de texto (el servidor dejaba de aceptarlos).
+- Arreglado: al reconectar, los mensajes que acaban de llegar ya no se piden otra vez mientras se guardan.
 </es-419>
 <!-- /APK -->
 
