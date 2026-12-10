@@ -89,7 +89,7 @@ class LinkMemoryTest {
             "BACKOFF_BASE_MS" to LinkConf.BACKOFF_BASE_MS, "BACKOFF_CAP_HURRY_MS" to LinkConf.BACKOFF_CAP_HURRY_MS, "BACKOFF_CAP_CALM_MS" to LinkConf.BACKOFF_CAP_CALM_MS,
             "NS_THRESHOLD" to LinkConf.NS_THRESHOLD.toLong(), "NS_BASE_MS" to LinkConf.NS_BASE_MS, "NS_MAX_MS" to LinkConf.NS_MAX_MS, "NS_DECAY_MS" to LinkConf.NS_DECAY_MS,
             "FREEZE_COUNT" to LinkConf.FREEZE_COUNT.toLong(), "FREEZE_WINDOW_MS" to LinkConf.FREEZE_WINDOW_MS, "FREEZE_BASE_MS" to LinkConf.FREEZE_BASE_MS,
-            "FREEZE_MAX_MS" to LinkConf.FREEZE_MAX_MS, "FREEZE_RELAPSE_MS" to LinkConf.FREEZE_RELAPSE_MS, "FREEZE_JITTER_PCT" to LinkConf.FREEZE_JITTER_PCT.toLong(),
+            "FREEZE_MID_MS" to LinkConf.FREEZE_MID_MS, "FREEZE_MAX_MS" to LinkConf.FREEZE_MAX_MS, "FREEZE_RELAPSE_MS" to LinkConf.FREEZE_RELAPSE_MS, "FREEZE_JITTER_PCT" to LinkConf.FREEZE_JITTER_PCT.toLong(),
             "SHORT_LIFE_MS" to LinkConf.SHORT_LIFE_MS, "MEM_TTL_MS" to LinkConf.MEM_TTL_MS, "MEM_MAX" to LinkConf.MEM_MAX.toLong()
         )
         assertEquals(kt.keys, conf.keys().asSequence().toSet(), "las constantes de los vectores y las de esta prueba")

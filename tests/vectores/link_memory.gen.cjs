@@ -94,65 +94,65 @@ caso('Sin servicio: se espera lo MAYOR de la espera sorteada y la pausa; no se b
 ]);
 
 // ───────────────────────────── congelado ─────────────────────────────
-caso('Congelado: 3 «medio muerto» en 10 min → 10 min sin intentos; al acabar queda «a prueba» 30 min', [
+caso('Congelado: 3 «medio muerto» en 10 min → 2 min sin intentos (dueño 28-11: pausas de 2 a 10 min); al acabar queda «a prueba» 30 min', [
   p(['halfDead', B, T0, true], [0.5], ver({ [B]: { n: 1, why: 'medio_muerto', nextAt: T0 + 1000, frozen: false, frozenCount: 0 } })),
   p(['halfDead', B, T0 + 60000, true], [0.5], ver({ [B]: { n: 2, nextAt: T0 + 62000, frozen: false } })),
-  p(['halfDead', B, T0 + 120000, true], [0.5, 0.5], ver({ [B]: { n: 3, why: 'medio_muerto', frozen: true, frozenUntil: T0 + 720000, frozenMs: 600000, frozenCount: 1, frozenWhy: 'medio_muerto', nextAt: T0 + 720000 } })),
-  p(['mira', T0 + 719999], null, ver({ [B]: { frozen: true, frozenUntil: T0 + 720000 } })),
-  p(['mira', T0 + 720000], null, ver({ [B]: { frozen: false, frozenUntil: 0, frozenCount: 1, frozenMs: 600000, frozenWhy: 'medio_muerto', nextAt: T0 + 720000, n: 3 } })),
-  p(['mira', T0 + 2520000], null, ver({ [B]: { frozenCount: 1 } })),                                           // 30 min justos: sigue a prueba
-  p(['mira', T0 + 2520001], null, ver({ [B]: { frozenCount: 0, frozenWhy: '', frozenMs: 0, n: 3 } })),         // pasó la media hora sin recaer
+  p(['halfDead', B, T0 + 120000, true], [0.5, 0.5], ver({ [B]: { n: 3, why: 'medio_muerto', frozen: true, frozenUntil: T0 + 240000, frozenMs: 120000, frozenCount: 1, frozenWhy: 'medio_muerto', nextAt: T0 + 240000 } })),
+  p(['mira', T0 + 239999], null, ver({ [B]: { frozen: true, frozenUntil: T0 + 240000 } })),
+  p(['mira', T0 + 240000], null, ver({ [B]: { frozen: false, frozenUntil: 0, frozenCount: 1, frozenMs: 120000, frozenWhy: 'medio_muerto', nextAt: T0 + 240000, n: 3 } })),
+  p(['mira', T0 + 2040000], null, ver({ [B]: { frozenCount: 1 } })),                                           // 30 min justos: sigue a prueba
+  p(['mira', T0 + 2040001], null, ver({ [B]: { frozenCount: 0, frozenWhy: '', frozenMs: 0, n: 3 } })),         // pasó la media hora sin recaer
 ]);
 caso('Congelado: tres en MÁS de 10 min no congelan; a 10 min justos sí', [
   p(['halfDead', B, T0, false], [0]),
   p(['halfDead', B, T0 + 300000, false], [0]),
   p(['halfDead', B, T0 + 600001, false], [0], ver({ [B]: { n: 3, frozen: false, frozenCount: 0 } })),          // el primero quedó a 10 min y 1 ms
-  p(['halfDead', B, T0 + 900000, false], [0, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 1500000, frozenCount: 1 } })), // el de +300 s está a 10 min justos
+  p(['halfDead', B, T0 + 900000, false], [0, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 1020000, frozenCount: 1 } })), // el de +300 s está a 10 min justos
 ]);
 caso('Congelado: «vida corta» congela igual, pero las dos cuentas van APARTE (2 + 2 no congelan; la 3.ª vida corta sí)', [
   p(['halfDead', B, T0, false], [0]),
   p(['shortLife', B, T0 + 10000, false], [0], ver({ [B]: { n: 2, why: 'vida_corta' } })),
   p(['halfDead', B, T0 + 20000, false], [0]),
   p(['shortLife', B, T0 + 30000, false], [0], ver({ [B]: { n: 4, frozen: false, frozenCount: 0 } })),
-  p(['shortLife', B, T0 + 40000, false], [0, 0], ver({ [B]: { n: 5, frozen: true, frozenUntil: T0 + 520000, frozenMs: 480000, frozenWhy: 'vida_corta', frozenCount: 1 } })), // azar 0 = −20 %: 8 min
+  p(['shortLife', B, T0 + 40000, false], [0, 0], ver({ [B]: { n: 5, frozen: true, frozenUntil: T0 + 136000, frozenMs: 96000, frozenWhy: 'vida_corta', frozenCount: 1 } })), // azar 0 = −20 %: 1,6 min
 ]);
-caso('Congelado: el azar es ±20 % (10 min → de 8 a 12)', [
+caso('Congelado: el azar es ±20 % (2 min → de 1,6 a 2,4)', [
   p(['shortLife', C, T0, false], [0]), p(['shortLife', C, T0 + 1000, false], [0]),
-  p(['shortLife', C, T0 + 2000, false], [0, 1], ver({ [C]: { frozen: true, frozenUntil: T0 + 722000, frozenMs: 720000 } })),
+  p(['shortLife', C, T0 + 2000, false], [0, 1], ver({ [C]: { frozen: true, frozenUntil: T0 + 146000, frozenMs: 144000 } })),
   p(['halfDead', B, T0, false], [0]), p(['halfDead', B, T0 + 1000, false], [0]),
-  p(['halfDead', B, T0 + 2000, false], [0, 0.25], ver({ [B]: { frozen: true, frozenUntil: T0 + 542000, frozenMs: 540000 } })),
+  p(['halfDead', B, T0 + 2000, false], [0, 0.25], ver({ [B]: { frozen: true, frozenUntil: T0 + 110000, frozenMs: 108000 } })),
 ]);
-caso('Recaída: al salir, UN solo medio muerto o vida corta antes de 30 min vuelve a congelar el doble: 10 → 20 → 40 → 60 → 60 (como mucho); pasados los 30 min se empieza de nuevo', [
+caso('Recaída: al salir, UN solo medio muerto o vida corta antes de 30 min vuelve a congelar más: 2 → 5 → 10 → 10 (como mucho; dueño 28-11); pasados los 30 min se empieza de nuevo', [
   p(['halfDead', B, T0, true], [0]),
   p(['halfDead', B, T0 + 30000, true], [0]),
-  p(['halfDead', B, T0 + 60000, true], [0, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 660000, frozenMs: 600000, frozenCount: 1 } })),
-  p(['halfDead', B, T0 + 665000, true], [0, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 1865000, frozenMs: 1200000, frozenCount: 2 } })),
-  p(['halfDead', B, T0 + 1866000, true], [0, 0.5], ver({ [B]: { n: 5, frozen: true, frozenUntil: T0 + 4266000, frozenMs: 2400000, frozenCount: 3 } })),
-  p(['shortLife', B, T0 + 4267000, true], [0, 0.5], ver({ [B]: { n: 6, frozen: true, frozenUntil: T0 + 7867000, frozenMs: 3600000, frozenCount: 4, frozenWhy: 'vida_corta' } })),
-  p(['halfDead', B, T0 + 7868000, true], [0, 1], ver({ [B]: { n: 7, frozen: true, frozenUntil: T0 + 11468000, frozenMs: 3600000, frozenCount: 5, frozenWhy: 'medio_muerto' } })), // 60 min + 20 % → se queda en 60
-  p(['halfDead', B, T0 + 13268000, true], [0, 0], ver({ [B]: { n: 8, frozen: true, frozenUntil: T0 + 16148000, frozenMs: 2880000, frozenCount: 6 } })),                          // a 30 min justos de salir: recae (60 min − 20 % = 48)
-  p(['halfDead', B, T0 + 17948001, true], [0], ver({ [B]: { n: 9, frozen: false, frozenCount: 0, frozenUntil: 0 } })),                                                           // 30 min y 1 ms: ya no es recaída
-  p(['halfDead', B, T0 + 17958001, true], [0], ver({ [B]: { frozen: false } })),
-  p(['halfDead', B, T0 + 17968001, true], [0, 0.5], ver({ [B]: { n: 11, frozen: true, frozenUntil: T0 + 18568001, frozenMs: 600000, frozenCount: 1 } })),                         // de nuevo 3 en 10 min → 10 min
+  p(['halfDead', B, T0 + 60000, true], [0, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 180000, frozenMs: 120000, frozenCount: 1 } })),
+  p(['halfDead', B, T0 + 185000, true], [0, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 485000, frozenMs: 300000, frozenCount: 2 } })),
+  p(['halfDead', B, T0 + 486000, true], [0, 0.5], ver({ [B]: { n: 5, frozen: true, frozenUntil: T0 + 1086000, frozenMs: 600000, frozenCount: 3 } })),
+  p(['shortLife', B, T0 + 1087000, true], [0, 0.5], ver({ [B]: { n: 6, frozen: true, frozenUntil: T0 + 1687000, frozenMs: 600000, frozenCount: 4, frozenWhy: 'vida_corta' } })),
+  p(['halfDead', B, T0 + 1688000, true], [0, 1], ver({ [B]: { n: 7, frozen: true, frozenUntil: T0 + 2288000, frozenMs: 600000, frozenCount: 5, frozenWhy: 'medio_muerto' } })), // 10 min + 20 % → se queda en 10
+  p(['halfDead', B, T0 + 4088000, true], [0, 0], ver({ [B]: { n: 8, frozen: true, frozenUntil: T0 + 4568000, frozenMs: 480000, frozenCount: 6 } })),                          // a 30 min justos de salir: recae (10 min − 20 % = 8)
+  p(['halfDead', B, T0 + 6368001, true], [0], ver({ [B]: { n: 9, frozen: false, frozenCount: 0, frozenUntil: 0 } })),                                                           // 30 min y 1 ms: ya no es recaída
+  p(['halfDead', B, T0 + 6378001, true], [0], ver({ [B]: { frozen: false } })),
+  p(['halfDead', B, T0 + 6388001, true], [0, 0.5], ver({ [B]: { n: 11, frozen: true, frozenUntil: T0 + 6508001, frozenMs: 120000, frozenCount: 1 } })),                         // de nuevo 3 en 10 min → 2 min
 ]);
 caso('Evidencia de vida: saca del congelado ya; no borra los fallos ni la espera sorteada; sigue «a prueba»', [
   p(['halfDead', B, T0, true], [0]),
   p(['halfDead', B, T0 + 30000, true], [0]),
-  p(['halfDead', B, T0 + 60000, true], [0.875, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 660000, nextAt: T0 + 660000 } })),
+  p(['halfDead', B, T0 + 60000, true], [0.875, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 180000, nextAt: T0 + 180000 } })),
   p(['alive', C, T0 + 61000], null, { sale: false }),                                                                                     // de otro contacto: nada
   p(['alive', B, T0 + 61000], null, Object.assign({ sale: true }, ver({ [B]: { n: 3, frozen: false, frozenUntil: 0, frozenCount: 1, frozenMs: 1000, nextAt: T0 + 67000, why: 'medio_muerto' } }))),
   p(['alive', B, T0 + 62000], null, { sale: false }),                                                                                     // ya no estaba congelado
-  p(['halfDead', B, T0 + 100000, true], [0.5, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 1300000, frozenCount: 2, frozenMs: 1200000 } })), // recae a prueba: 20 min
+  p(['halfDead', B, T0 + 100000, true], [0.5, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 400000, frozenCount: 2, frozenMs: 300000 } })), // recae a prueba: 5 min
   p(['alive', B, T0 + 200000], null, Object.assign({ sale: true }, ver({ [B]: { frozen: false, frozenCount: 2, frozenMs: 100000, n: 4 } }))),
   p(['stable', B, T0 + 201000, T0 + 321000], null, Object.assign({ sale: true }, ver({ [B]: { n: 0, frozenCount: 0, nextAt: 0 } }))),     // verificó y aguantó 2 min: todo olvidado
   p(['halfDead', B, T0 + 400000, true], [0], ver({ [B]: { n: 1, frozen: false, frozenCount: 0 } })),
 ]);
 caso('Un fallo estando congelado (intento a mano o entrante que falla) sube los fallos y no toca la congelación', [
   p(['shortLife', B, T0, false], [0]), p(['shortLife', B, T0 + 10000, false], [0]),
-  p(['shortLife', B, T0 + 20000, false], [0, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 620000 } })),
-  p(['halfDead', B, T0 + 100000, true], [0.5], ver({ [B]: { n: 4, why: 'medio_muerto', frozen: true, frozenUntil: T0 + 620000, frozenCount: 1, frozenWhy: 'vida_corta', nextAt: T0 + 620000 } })),
-  p(['fail', B, 'conexion', T0 + 110000, true], [0], ver({ [B]: { n: 5, frozen: true, frozenUntil: T0 + 620000, frozenCount: 1 } })),
-  p(['halfDead', B, T0 + 630000, true], [0, 0.5], ver({ [B]: { n: 6, frozen: true, frozenUntil: T0 + 1830000, frozenCount: 2, frozenWhy: 'medio_muerto' } })),
+  p(['shortLife', B, T0 + 20000, false], [0, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 140000 } })),
+  p(['halfDead', B, T0 + 100000, true], [0.5], ver({ [B]: { n: 4, why: 'medio_muerto', frozen: true, frozenUntil: T0 + 140000, frozenCount: 1, frozenWhy: 'vida_corta', nextAt: T0 + 140000 } })),
+  p(['fail', B, 'conexion', T0 + 110000, true], [0], ver({ [B]: { n: 5, frozen: true, frozenUntil: T0 + 140000, frozenCount: 1 } })),
+  p(['halfDead', B, T0 + 630000, true], [0, 0.5], ver({ [B]: { n: 6, frozen: true, frozenUntil: T0 + 930000, frozenCount: 2, frozenWhy: 'medio_muerto' } })),
 ]);
 
 // ───────────────────────────── Bluetooth encendido, contactos, tamaño ─────────────────────────────
@@ -189,9 +189,9 @@ caso('En el proceso: 1 h sin novedad de un contacto y lo suyo se olvida (un cong
   p(['fail', B, 'conexion', T0 + 1000 + H, false], [0], ver({ [B]: { n: 3 } })),                               // 1 h justa: sigue
   p(['fail', B, 'conexion', T0 + 1000 + 2 * H + 1, false], [0], ver({ [B]: { n: 1 } })),                       // 1 h y 1 ms: de cero
   p(['halfDead', C, T0, false], [0]), p(['halfDead', C, T0 + 1000, false], [0]),
-  p(['halfDead', C, T0 + 2000, false], [0, 0.5], ver({ [C]: { n: 3, frozen: true, frozenUntil: T0 + 602000 } })),
-  p(['mira', T0 + 602000 + H], null, ver({ [C]: { n: 3, frozen: false, frozenCount: 0 } })),
-  p(['mira', T0 + 602000 + H + 1], null, ver({ [C]: { n: 0, why: '' } })),
+  p(['halfDead', C, T0 + 2000, false], [0, 0.5], ver({ [C]: { n: 3, frozen: true, frozenUntil: T0 + 122000 } })),
+  p(['mira', T0 + 122000 + H], null, ver({ [C]: { n: 3, frozen: false, frozenCount: 0 } })),
+  p(['mira', T0 + 122000 + H + 1], null, ver({ [C]: { n: 0, why: '' } })),
   // una pausa por «sin servicio» también cuenta como novedad hasta que acaba
   p(['noService', D, T0, false], [0]), p(['noService', D, T0 + 1000, false], [0]), p(['noService', D, T0 + 2000, false], [0]),
   p(['noService', D, T0 + 3000, false], [0], ver({ [D]: { n: 4, noServiceUntil: T0 + 33000 } })),
@@ -204,7 +204,7 @@ caso('En el proceso: 1 h sin novedad de un contacto y lo suyo se olvida (un cong
 ]);
 caso('Guardar y cargar (reinicio del proceso): no se olvida quién está congelado, ni las pausas, ni los fallos, ni que está «a prueba»', [
   p(['halfDead', B, T0, true], [0]), p(['halfDead', B, T0 + 1000, true], [0]),
-  p(['halfDead', B, T0 + 2000, true], [0.5, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 602000 } })),
+  p(['halfDead', B, T0 + 2000, true], [0.5, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 122000 } })),
   p(['noService', C, T0, false], [0]), p(['noService', C, T0 + 1000, false], [0]), p(['noService', C, T0 + 2000, false], [0]),
   p(['noService', C, T0 + 3000, false], [0], ver({ [C]: { noService: 4, noServiceUntil: T0 + 33000 } })),
   p(['halfDead', D, T0 + 4000, false], [0]),
@@ -215,20 +215,20 @@ caso('Guardar y cargar (reinicio del proceso): no se olvida quién está congela
   p(['fail', F, 'conexion', T0 + 5003, true], [0]), p(['fail', F, 'conexion', T0 + 5004, true], [0]),
   p(['fail', F, 'conexion', T0 + 5005, true], [0.5], ver({ [F]: { n: 6, nextAt: T0 + 35005 } })),
   p(['reload', T0 + 6000, T0 + 6500], null, Object.assign({ sale: 5 }, ver({
-    [B]: { n: 3, why: 'medio_muerto', frozen: true, frozenUntil: T0 + 602000, frozenMs: 600000, frozenCount: 1, frozenWhy: 'medio_muerto', nextAt: T0 + 602000 },
+    [B]: { n: 3, why: 'medio_muerto', frozen: true, frozenUntil: T0 + 122000, frozenMs: 120000, frozenCount: 1, frozenWhy: 'medio_muerto', nextAt: T0 + 122000 },
     [C]: { n: 4, why: 'sin_servicio', noService: 4, noServiceUntil: T0 + 33000, nextAt: T0 + 33000 },
     [D]: { n: 2, nextAt: T0 + 7000, frozen: false },
     [E]: { n: 2, why: 'vida_corta', frozen: false },
     [F]: { n: 6, why: 'conexion', nextAt: T0 + 35005 },                                                                   // la prisa que había al fallar también se guarda
   }), { foto: [B, C, D, E, F] })),
-  p(['nextAt', B, null, T0 + 6500], null, { sale: T0 + 602000 }),
+  p(['nextAt', B, null, T0 + 6500], null, { sale: T0 + 122000 }),
   p(['nextAt', F, true, T0 + 6500], null, { sale: T0 + 35005 }),
   p(['nextAt', F, false, T0 + 6500], null, { sale: T0 + 37005 }),
-  p(['halfDead', D, T0 + 8000, true], [0, 0.5], ver({ [D]: { n: 3, frozen: true, frozenUntil: T0 + 608000 } })),          // los dos «medio muerto» guardados cuentan: este es el 3.º
-  p(['shortLife', E, T0 + 9000, false], [0, 0.5], ver({ [E]: { n: 3, frozen: true, frozenUntil: T0 + 609000, frozenWhy: 'vida_corta' } })), // y las dos «vida corta»
+  p(['halfDead', D, T0 + 8000, true], [0, 0.5], ver({ [D]: { n: 3, frozen: true, frozenUntil: T0 + 128000 } })),          // los dos «medio muerto» guardados cuentan: este es el 3.º
+  p(['shortLife', E, T0 + 9000, false], [0, 0.5], ver({ [E]: { n: 3, frozen: true, frozenUntil: T0 + 129000, frozenWhy: 'vida_corta' } })), // y las dos «vida corta»
   p(['noService', C, T0 + 40000, false], [0], ver({ [C]: { noService: 5, noServiceUntil: T0 + 100000 } })),              // la racha guardada sigue
   p(['reload', T0 + 610000, T0 + 610000], null, Object.assign({ sale: 5 }, ver({ [B]: { frozen: false, frozenCount: 1 } }))),
-  p(['halfDead', B, T0 + 620000, true], [0, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 1820000, frozenCount: 2 } })), // seguía a prueba: recae 20 min
+  p(['halfDead', B, T0 + 620000, true], [0, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 920000, frozenCount: 2 } })), // seguía a prueba: recae 5 min
 ]);
 caso('Guardar y cargar: una racha de «sin servicio» que aún no llegó a pausa también sigue', [
   p(['noService', B, T0, false], [0]),
@@ -244,11 +244,11 @@ caso('Lo guardado caduca a 1 h: cada contacto por su última novedad, y entero s
   p(['reload', T0 + 1800000, T0 + H], null, Object.assign({ sale: 2 }, ver({ [B]: { n: 1 }, [C]: { n: 1 } }))),          // B a 1 h justa: sigue
   p(['reload', T0 + H, T0 + H + 1], null, Object.assign({ sale: 1 }, ver({ [B]: { n: 0 }, [C]: { n: 1, nextAt: T0 + 1801000 } }), { foto: [C] })),
   p(['halfDead', D, X, false], [0]), p(['halfDead', D, X + 1000, false], [0]),
-  p(['halfDead', D, X + 2000, false], [0, 0.5], ver({ [D]: { n: 3, frozen: true, frozenUntil: X + 602000 } })),
-  // guardado hace 1 h justa: se carga; C (novedad de hace más de 1 h) ya no; D sí (su congelación acabó hace 50 min)
+  p(['halfDead', D, X + 2000, false], [0, 0.5], ver({ [D]: { n: 3, frozen: true, frozenUntil: X + 122000 } })),
+  // guardado hace 1 h justa: se carga; C (novedad de hace más de 1 h) ya no; D sí (su congelación acabó hace 58 min)
   p(['reload', X + 2000, X + 2000 + H], null, Object.assign({ sale: 1 }, ver({ [C]: { n: 0 }, [D]: { n: 3, frozen: false, frozenCount: 0 } }), { foto: [D] })),
   p(['halfDead', D, Y, false], [0]), p(['halfDead', D, Y + 1000, false], [0]),
-  p(['halfDead', D, Y + 2000, false], [0, 0.5], ver({ [D]: { n: 6, frozen: true, frozenUntil: Y + 602000, frozenCount: 1 } })),
+  p(['halfDead', D, Y + 2000, false], [0, 0.5], ver({ [D]: { n: 6, frozen: true, frozenUntil: Y + 122000, frozenCount: 1 } })),
   // guardado hace 1 h y 1 ms: no se carga nada, aunque a D le quedara media hora «a prueba»
   p(['reload', Y + 2000, Y + 2000 + H + 1], null, Object.assign({ sale: 0 }, ver({ [D]: { n: 0, frozenCount: 0 } }), { foto: [] })),
 ]);
@@ -264,7 +264,7 @@ caso('El formato guardado (texto fijo, el mismo para Kotlin y el gemelo); lo ile
     [C]: { n: 5, why: 'sin_servicio', noService: 5, noServiceUntil: 20059000, nextAt: 20059000 },
     [D]: { n: 2, nextAt: 19999500, frozen: false },
   }), { foto: [B, C, D] })),
-  p(['halfDead', D, 20020000, false], [0, 0.5], ver({ [D]: { n: 3, frozen: true, frozenUntil: 20620000 } })),
+  p(['halfDead', D, 20020000, false], [0, 0.5], ver({ [D]: { n: 3, frozen: true, frozenUntil: 20140000 } })),
   // cargar SUSTITUYE lo que había; lo que no es un contacto con su hora se salta
   p(['fromJson', TEXTO_RARO, 20000000], null, Object.assign({ sale: 1 }, ver({ [B]: { n: 1, why: 'conexion', frozen: false }, [D]: { n: 0 } }), { foto: [B] })),
   p(['fromJson', 'esto no es JSON', 20010000], null, { sale: 0, foto: [] }),
@@ -279,11 +279,11 @@ caso('El formato guardado (texto fijo, el mismo para Kotlin y el gemelo); lo ile
 const W = 1800000000000;
 caso('Dos relojes: el de quien llama (para las esperas) y la hora del sistema (dice cuánto pasó de verdad entre guardar y cargar). Si el teléfono se reinició desde que se guardó, no se carga (como al encender el Bluetooth)', [
   p(['halfDead', B, T0, true], [0]), p(['halfDead', B, T0 + 30000, true], [0]),
-  p(['halfDead', B, T0 + 60000, true], [0.5, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 660000 } })),
-  // se guarda en T0+100 s (le quedan 560 s congelado); pasan 2 min de verdad y el reloj de quien llama solo contó 1: al cargar le quedan 440 s
-  p(['reload', T0 + 100000, T0 + 160000, W, W + 120000], null, Object.assign({ sale: 1 }, ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 600000, frozenMs: 600000, frozenCount: 1, why: 'medio_muerto', nextAt: T0 + 600000 } }))),
-  p(['mira', T0 + 600000], null, ver({ [B]: { frozen: false, frozenCount: 1 } })),
-  p(['halfDead', B, T0 + 610000, true], [0, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 1810000, frozenCount: 2 } })),
+  p(['halfDead', B, T0 + 60000, true], [0.5, 0.5], ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 180000 } })),
+  // se guarda en T0+70 s (le quedan 110 s congelado); pasa 1 min de verdad y el reloj de quien llama solo contó 30 s: al cargar le quedan 50 s
+  p(['reload', T0 + 70000, T0 + 100000, W, W + 60000], null, Object.assign({ sale: 1 }, ver({ [B]: { n: 3, frozen: true, frozenUntil: T0 + 150000, frozenMs: 120000, frozenCount: 1, why: 'medio_muerto', nextAt: T0 + 150000 } }))),
+  p(['mira', T0 + 150000], null, ver({ [B]: { frozen: false, frozenCount: 1 } })),
+  p(['halfDead', B, T0 + 160000, true], [0, 0.5], ver({ [B]: { n: 4, frozen: true, frozenUntil: T0 + 460000, frozenCount: 2 } })),
   // el teléfono se reinició: el reloj de quien llama volvió a cero (va por 30 s) y pasaron 2 min de verdad → se guardó antes de este arranque
   p(['reload', T0 + 620000, 30000, W, W + 120000], null, Object.assign({ sale: 0 }, ver({ [B]: { n: 0, frozen: false } }), { foto: [] })),
   p(['fail', C, 'conexion', 40000, false], [0]),
@@ -298,7 +298,7 @@ const conf = {
   T_STABLE_MS: 120000,
   BACKOFF_BASE_MS: 1000, BACKOFF_CAP_HURRY_MS: 60000, BACKOFF_CAP_CALM_MS: 300000,
   NS_THRESHOLD: 4, NS_BASE_MS: 30000, NS_MAX_MS: 600000, NS_DECAY_MS: 600000,
-  FREEZE_COUNT: 3, FREEZE_WINDOW_MS: 600000, FREEZE_BASE_MS: 600000, FREEZE_MAX_MS: 3600000, FREEZE_RELAPSE_MS: 1800000, FREEZE_JITTER_PCT: 20,
+  FREEZE_COUNT: 3, FREEZE_WINDOW_MS: 600000, FREEZE_BASE_MS: 120000, FREEZE_MID_MS: 300000, FREEZE_MAX_MS: 600000, FREEZE_RELAPSE_MS: 1800000, FREEZE_JITTER_PCT: 20,
   SHORT_LIFE_MS: 60000, MEM_TTL_MS: 3600000, MEM_MAX: 300,
 };
 const doc = {
