@@ -128,6 +128,11 @@
 8. **Tiempos (21-11):** estimar en horas de trabajo activo, no de espera; dar el rango y corregirlo con lo que tarda de verdad.
 
 ## 4. Cómo decidir
+0. **ORDEN AL DECIDIR (dueño 10-12, tras recomendar agregar a la fuerza como contactos a los miembros de un grupo «porque así funciona
+   hoy»). Todo se mide por el USUARIO, en este orden:** (1) **el usuario**: lo que él elige y espera; nada se le impone (contactos,
+   avisos, datos). (2) **su seguridad**, que es parte de cuidarlo. (3) **robustez**: sin fallas, que se repita siempre igual sin
+   problemas. (4) **funcionalidad**: ágil, intuitiva, dinámica. **«Fácil» o «así funciona hoy» NO son criterio:** solo desempatan entre
+   opciones que YA cumplen las cuatro. Antes de recomendar, cada opción se pasa por las cuatro y se dice cómo queda en cada una.
 1. **Claude es SOCIO, no ayudante (02-12):** las decisiones técnicas y de sentido común (formatos, umbrales, cuánto detalle, orden de
    trabajo, protocolo) las toma Claude, las apunta con su porqué y dice «decidí X porque Y». **Se le pregunta al dueño solo lo suyo:**
    dirección del producto y del negocio, dinero y precios, nombre y marca, país, publicar, datos de usuarios y cómo se avisa,

@@ -1,6 +1,6 @@
 # Índice de documentos (creado 03-12-2026)
 
-> **Estado del documento:** VIGENTE · tipo: índice · al día 09-12, APK 3257 (traspaso único en `TRASPASO.md`; «Orden de trabajo» en AREAS). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
+> **Estado del documento:** VIGENTE · tipo: índice · al día 10-12, APK 3266 (traspaso único en `TRASPASO.md`; «Orden de trabajo» en AREAS). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
 
 **Para qué (dueño 03-12):** saber de un vistazo qué documento manda para cada objetivo, si sigue vigente, cuánto va y qué prioridad
 tiene, sin abrirlos todos. **Cómo se lee:** se busca el objetivo y se abre solo el documento que manda. El estado vivo por área está en
@@ -33,6 +33,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/CAMINOS.md` | estado + decisiones | ✅ | — | 🔴 | Documento vivo del área: empezar aquí. |
+| `docs/parches/` | plan | ✅ | — | 🔴 | Parches y planes listos para la sesión de trabajo (los nombra la Cola del TRASPASO): `protocolo_zona.md` + borrador `zona_p1/` (espera el sí del dueño), `diag3264_P1-P5.md`; `b8_pesado*` ya aplicados (APK 3266), se pueden pasar a historia. |
 | `docs/ESPERAS_CAMINOS.md` | plan | ✅ | 0 % (sin código) | 🔴 | Esperas de los caminos: primero los hechos, el tiempo solo como red (dueño 09-12). 13 hechos ignorados + latido a demanda. Sin código aún. |
 | `docs/PRESENCIA_RELES.md` | diseño + plan | ✅ | aprobado 06-12; (a)+(c) hechos 06-12 noche, faltan b/d/e | 🔴 | Saludos/presencia, grupos y copias en relés: tráfico ∝ acciones. |
 | `docs/DECISIONES_30-11.md` | decisiones del dueño | ✅ | — | 🔴 | §3 escaneo BT, §4 camino según dónde está el otro, §6 diagnósticos 29-11, §7 rangos bueno/intermedio/malo; manda sobre el plan BT y el contrato. |
