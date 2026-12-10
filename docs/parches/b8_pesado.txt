@@ -1,0 +1,161 @@
+(b)8 «lo pesado no gasta el tope de los textos» — parche de la sesión «Sigue: publicar (b)7 y E1» (09-12 17:36 México; no se pudo subir: GitHub 403).
+Aplica limpio sobre fcea169 (rel-b7-nollego + NEXOCHAT) con `git apply` (comprobado), y a mano los 3 añadidos de abajo.
+Estado: pesadorele.js VERDE (roja antes 0/3 mensajes; ahora 3/3, 5/12 trozos; Q4 sin tope 60/min), cupoprio.js y politicareles.js VERDES; zona.js NO terminó. Falta: zona, NOVEDADES, revisar.
+Siguiente tras (b)8 — (b)7 nativo: NetBg.kt línea ~797: con la app dormida, al recibir saludo de app (h=1, sin r) con nl ∩ myReads → rf efectivo = false (escuchar en todos, re-suscribir, línea 722) y contestar con te=1; te=1 recibido → rep efectivo = false (línea 348); guardar peerNl/peerTe 24 h; JS _nlRx hoy ignora r=1: aceptar te en respuestas del nativo solo si el campo viene; funciones puras nlToca/teVigente en reparto.js + RelayPolicy.kt con vectores comunes.
+Datos diag. 3260 para (b)8: primal guardó 749 a 227/min antes de «too many gift wraps» ×6; f ×597.
+
+=== b8-pesado.patch ===
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/RelayPolicy.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/RelayPolicy.kt
+index 4db610f..e582a3e 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/RelayPolicy.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/RelayPolicy.kt
+@@ -178,13 +178,14 @@ object RelayPolicy {
+     // 06-12 (docs/PRESENCIA_RELES.md (e)): CUPO CON PRIORIDADES, copia de politica_reles.CUPO_PARTE / limitePrio / cabePrio (mismos vectores).
+     // Mensaje, saludo y ✓✓ = «alta» (todo el tope); estados hasta el 80 %; la sincronía, la mitad. Antes la mitad era del saludo
+     // (cabeEnRele baja): el nativo recortaba el saludo y la app ya no.
+-    val CUPO_PARTE: Map<String, Double> = mapOf("alta" to 1.0, "estado" to 0.8, "sincro" to 0.5)
++    val CUPO_PARTE: Map<String, Double> = mapOf("alta" to 1.0, "estado" to 0.8, "sincro" to 0.5, "pesado" to 0.5) // 09-12 (b)8: trozos de archivos, la mitad
++    const val PESADO_SIN_TOPE = 60 // 09-12 (b)8: lo pesado a un relé sin tope conocido, por minuto (politica_reles.LIMITES)
+     fun limitePrio(cap: Int, prio: String): Int {
+-        if (cap <= 0) return 0
++        if (cap <= 0) return if (prio == "pesado") PESADO_SIN_TOPE else 0
+         val parte = CUPO_PARTE[prio] ?: 1.0
+         return if (parte >= 1.0) cap else maxOf(1, Math.floor(cap * parte).toInt())
+     }
+-    fun cabePrio(enviados: Int, cap: Int, prio: String): Boolean = cap <= 0 || enviados < limitePrio(cap, prio)
++    fun cabePrio(enviados: Int, cap: Int, prio: String): Boolean { val l = limitePrio(cap, prio); return l <= 0 || enviados < l }
+
+     // 06-12 (condición 8; diag. S24 3229 «too many gift wraps»): HASTA 2 COPIAS aceptadas por sobre, no a todos los relés del contacto.
+     // Copia línea a línea de reles_puntos.COPIAS / cercaDelTope / elegirCopias (mismos vectores). Las N primeras son las copias; el resto,
+diff --git a/src/core/ruta/politica_reles.js b/src/core/ruta/politica_reles.js
+index 250e139..7fe50cf 100644
+--- a/src/core/ruta/politica_reles.js
++++ b/src/core/ruta/politica_reles.js
+@@ -19,7 +19,8 @@ export const LIMITES = Object.freeze({
+   CUPO_RELE_MIN: 3, CUPO_RELE_MAX: 60,               // 02-12: tope aprendido de sobres/min por relé (3…60; desde 60, sin tope)
+   CUPO_RELE_SUBE_MS: 6 * 3600000,                    // sin otro límite, el tope aprendido sube 1 cada 6 h
+   CUPO_RELE_VIGENCIA_MS: 7 * 24 * 3600000,           // y se olvida a los 7 días
+-  CUPO_SALUDO_PARTE: 0.5,                            // los saludos (prioridad baja) usan como mucho la mitad del tope
++  CUPO_SALUDO_PARTE: 0.5,                            // los saludos (prioridad baja) usan como mucho la mitad del tope
++  PESADO_SIN_TOPE: 60,                               // 09-12 (b)8: trozos de archivos por minuto a un relé sin tope conocido (primal limitó a 227/min)
+ });
+
+ // 02-12 (diag. S24 02-12: relay.damus.io 39 castigos en 24 h, «rate-limited: you are noting too much»): damus filtra con noteguard,
+@@ -54,14 +55,19 @@ export function topeDeRitmo(msg) { return /noting too much|notes? per minute|too
+ // puede usar cada clase: el mensaje, el saludo/aviso de presencia y las ✓✓ (alta) NUNCA se recortan: todo el tope y, si está lleno, esperan
+ // su sitio; los estados solo se recortan si es grave (pasado el 80 % del tope); la sincronía es lo PRIMERO que se recorta (la mitad; se
+ // rehace en la siguiente vuelta). Antes la mitad era para el saludo (02-12) y los estados y la sincronía usaban todo el tope.
+-export const CUPO_PARTE = Object.freeze({ alta: 1, estado: 0.8, sincro: 0.5 });
++// 09-12 ((b)8; diag. S24 3260: primal «too many gift wraps» por 597 trozos de archivos): lo PESADO (cada trozo de un archivo que va por
++// internet como sobre, «t":"f"») usa como mucho la MITAD del tope: el resto queda para los mensajes, el saludo y las ✓✓ (no espera sitio: el
++// trozo que no cabe se reenvía con su ventana).
++export const CUPO_PARTE = Object.freeze({ alta: 1, estado: 0.8, sincro: 0.5, pesado: 0.5 });
+ // Sobres por minuto que puede usar esa clase en un relé con tope `cap` (0 = sin tope)
+ export function limitePrio(cap, prio) {
+-  if (!cap) return 0;
++  // 09-12 ((b)8; diag. S24 3260: primal guardó 749 a 227/min y luego «too many gift wraps» 6 veces, sin decir cuántos caben): sin tope
++  // conocido, lo pesado tampoco va sin freno: PESADO_SIN_TOPE por minuto (≈ 1 MB/min por relé); lo demás, sin tope
++  if (!cap) return prio === 'pesado' ? LIMITES.PESADO_SIN_TOPE : 0;
+   var parte = CUPO_PARTE[prio] || 1;
+   return parte >= 1 ? cap : Math.max(1, Math.floor(cap * parte));
+ }
+-export function cabePrio(enviados, cap, prio) { return !cap || enviados < limitePrio(cap, prio); }
++export function cabePrio(enviados, cap, prio) { var l = limitePrio(cap, prio); return !l || enviados < l; }
+ // ¿Cabe otro sobre en ese relé este minuto? baja = saludo (solo la mitad del tope). (Lo usa la parte nativa y los vectores; la app usa cabePrio.)
+ export function cabeEnRele(enviados, cap, baja) {
+   if (!cap) return true;
+diff --git a/src/net/net_publish.js b/src/net/net_publish.js
+index 6819d90..d7c09f3 100644
+--- a/src/net/net_publish.js
++++ b/src/net/net_publish.js
+@@ -92,6 +92,8 @@ export const netPublish = {
+   // (ble._estadoOut, estados.js) es 'estado'; la sincronía (sus paquetes «sd» y el reenvío de lo que la sincronía vio que falta) es 'sincro'.
+   _prioPaquete(nx, content, opts, calId) {
+     if (opts && opts.hello) return 'alta';
++    // 09-12 ((b)8): un trozo de archivo (chat_stream «t":"f"») es lo PESADO: la mitad del tope del relé, que no gaste el de los textos
++    if (typeof content === 'string' && /^\{"v":\d+,"t":"f"/.test(content.slice(0, 20))) return 'pesado';
+     if (calId) {
+       if (this.ble && this.ble._estadoOut && this.ble._estadoOut.has(calId)) return 'estado';
+       var tS = this._calSinc && this._calSinc.get(this._calKey(nx, calId));
+@@ -641,7 +643,9 @@ export const netPublish = {
+     var self = this, wait = only ? 0 : Math.max(self._bulkWait(ev), self._quotaWait(ev)); // al relé propio (only) no: no limita; 3357: cupo
+     // 02-12: todos sus relés llenos este minuto → el texto espera su sitio (≤ 20 s). 06-12 (condición 5): lo de prioridad alta (mensaje,
+     // saludo/presencia, ✓✓) espera su sitio; un estado o la sincronía no esperan: salen por los que tengan sitio o se recortan (se rehacen)
+-    if (self._prioOf(ev) === 'alta') wait = Math.max(wait, self._slotWait(only, 'alta', nx));
++    // 09-12 ((b)8): un trozo de archivo también espera su sitio (dentro de su mitad del tope) en vez de rechazarse y reenviar la ventana entera
++    var pr0 = self._prioOf(ev);
++    if (pr0 === 'alta' || pr0 === 'pesado') wait = Math.max(wait, self._slotWait(only, pr0, nx));
+     if (wait > 0) return new Promise(function(res) { setTimeout(res, wait); }).then(function() { return self._publishNow(ev, only, nx); });
+     return self._publishNow(ev, only, nx);
+   },
+=== fin del parche ===
+
+=== A mano 1: tests/sim/ci.js, tras la línea de 'cupoprio.js' (línea 68) ===
+  { name: '(b)8 LO PESADO NO GASTA EL TOPE DE LOS TEXTOS (09-12, diag. S24 3260: primal «too many gift wraps» por 597 trozos de archivos): con un relé de tope 10/min, 12 trozos de un archivo y luego 3 mensajes: los trozos son «pesado» y usan como mucho la mitad (5), los 3 mensajes salen y el relé nunca pasa de 10 (base: los trozos gastaban los 10 y los mensajes 0 de 3)', args: ['pesadorele.js'], tag: 'PESADORELE', checks: { resultado: (v) => v === 'OK' } },
+
+=== A mano 2: tests/vectores/politica_reles.json ===
+al principio de "limitePrio" añadir [0,"pesado",60], [10,"pesado",5], [1,"pesado",1]; al principio de "cabePrio" añadir [59,0,"pesado",true], [60,0,"pesado",false], [100,0,"alta",true].
+
+=== A mano 3: tests/sim/pesadorele.js (nuevo) ===
+// (b)8 (dueño 09-12; diag. manual S24 3260 13:53: primal «too many gift wraps» con 597 trozos «f» de archivos): lo PESADO (los trozos de
+// un archivo que van por internet como sobres, «t":"f"») no puede gastar el tope del relé que lleva los textos. NetLink de verdad
+// (net.send) y un relé con tope aprendido de 10/min: en el mismo minuto se mandan 12 trozos de un archivo y DESPUÉS 3 mensajes.
+//  Q1  un trozo de archivo es de la clase 'pesado' (un mensaje sigue siendo 'alta');
+//  Q2  los 3 mensajes salen (3 de 3) aunque el archivo empezó antes: los trozos usan como mucho la mitad del tope (≤ 5 de 12);
+//  Q3  al relé nunca le llegan más de 10 en el minuto (su tope);
+//  Q4  sin tope conocido (primal), como mucho 60 trozos por minuto a ese relé y el mensaje de en medio sale.
+// Debe salir ROJA con la base (los trozos eran 'alta': gastaban los 10 y los mensajes se quedaban sin sitio).
+// Uso: node pesadorele.js
+'use strict';
+const { NostrRelay } = require('./nostr_relay');
+const { importSrc } = require('./srcmod');
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+
+(async () => {
+  const r = { prueba: 'pesadorele' };
+  const rel = new NostrRelay();
+  const U = await rel.start();
+  global.window = { NEXO_NET_RELAYS: [U], NEXO_SPARE_RELAYS: [] };
+  const { NetLink } = await importSrc('net/net_link.js');
+  const B = 'nxb0000001';
+  const ble = { localNexoId: 'nxa0000001', getBLEContacts: () => [], _estadoOut: new Set() };
+  const net = new NetLink(ble);
+  net._presTick = () => {}; net._presPublish = async () => false; net._saveState = () => {}; net._wake = () => {}; net._hello = () => {}; net._helloAll = () => {};
+  net._netContacts = () => [{ nexoId: B, publicKey: 'pkB' }];
+  const kraw = new Uint8Array(32).fill(7);
+  net._pair = async () => ({ kraw, aes: await crypto.subtle.importKey('raw', kraw, 'AES-GCM', false, ['encrypt', 'decrypt']) });
+  net._connect(U);
+  for (let i = 0; i < 100 && !net.openRelayUrls().length; i++) await sleep(50);
+  net.online = () => true;
+  net.state.relayCupo = { [U]: { cap: 10, at: Date.now() } };
+  const chat = (id) => JSON.stringify({ v: 1, type: 'chat', from: 'nxa0000001', msgId: id, seq: 1, payload: { text: 'E2:abc' } });
+  const trozo = (i) => JSON.stringify({ v: 1, t: 'f', m: 'fx_1_aa', i, n: 40, d: 'A'.repeat(2000), a: 0 });
+  const P = (c) => (typeof net._prioPaquete === 'function' ? net._prioPaquete(B, c, {}, net._calId(c)) : '?');
+  r.clases = { trozo: P(trozo(3)), mensaje: P(chat('m1')) };
+  r.Q1_clase_pesado = r.clases.trozo === 'pesado' && r.clases.mensaje === 'alta';
+  const res = { pesado: [0, 0], alta: [0, 0] };
+  const go = (k, c) => net.send(B, c, { solo: true }).then(() => true, () => false).then((ok) => { res[k][1]++; if (ok) res[k][0]++; });
+  const ev0 = rel.stats.events || 0;
+  const pend = [];
+  for (let i = 0; i < 12; i++) { pend.push(go('pesado', trozo(i))); await sleep(20); }
+  await sleep(200);
+  for (let i = 1; i <= 3; i++) { pend.push(go('alta', chat('m' + i))); await sleep(40); }
+  await Promise.all(pend); await sleep(300);
+  r.salen = res;
+  r.al_rele = (rel.stats.events || 0) - ev0;
+  r.Q2_mensajes_salen = res.alta[0] === 3 && res.pesado[0] <= 5;
+  r.Q3_tope_del_rele = r.al_rele <= 10;
+  net.state.relayCupo = {};
+  const res4 = { pesado: [0, 0], alta: [0, 0] };
+  const go4 = (k, c) => net.send(B, c, { solo: true }).then(() => true, () => false).then((ok) => { res4[k][1]++; if (ok) res4[k][0]++; });
+  const pend4 = [];
+  for (let i = 12; i < 82; i++) { pend4.push(go4('pesado', trozo(i))); if (i === 50) pend4.push(go4('alta', chat('m9'))); await sleep(5); }
+  await Promise.all(pend4); await sleep(300);
+  r.sin_tope = { salen: res4, al_rele_minuto: (rel.stats.events || 0) - ev0 };
+  r.Q4_sin_tope_conocido = r.sin_tope.al_rele_minuto <= 60 + 1 && res4.alta[0] === 1 && res4.pesado[0] >= 40;
+  const ok = Object.keys(r).filter((k) => /^Q\d/.test(k)).every((k) => r[k] === true);
+  r.resultado = ok ? 'OK' : 'FALLO';
+  console.log('PESADORELE ' + JSON.stringify(r));
+  rel.stop();
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.log('PESADORELE ' + JSON.stringify({ prueba: 'pesadorele', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });
