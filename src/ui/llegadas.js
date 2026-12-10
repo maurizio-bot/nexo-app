@@ -4,11 +4,10 @@
 // aún mandaban. Comparaba sin eso → «PÉRDIDA» falsa y reenvíos. Ahora sendSessionSync y la respuesta a un «ss» esperan aquí: drenado
 // nativo hecho + primera respuesta (EOSE) de un relé desde ese momento (net_link.arrivalsSettled, tope ARRIVALS_MAX_MS) + la cola de
 // recibidos asentada (tope CHAIN_MAX_MS). Sin internet o sin parte de red, no se espera nada de eso.
-var POLL_MS = 150, CHAIN_MAX_MS = 3000, QUIET_MS = 500, QUIET_MAX_MS = 3000;
-// Lo recibido se descifra y se guarda FUERA de la cola (_handlePayload no espera a eso): tras la cola se espera además a que no entre
-// nada nuevo en QUIET_MS desde el último mensaje recibido o el drenado nativo (tope QUIET_MAX_MS)
-var _lastRx = 0;
-try { if (typeof window !== 'undefined') window.addEventListener('nexo:ble:messageReceived', function() { _lastRx = Date.now(); }); } catch (e) {}
+import { rxSavesPending } from './ble_helpers.js';
+var POLL_MS = 150, CHAIN_MAX_MS = 3000;
+// Lo recibido se guarda FUERA de la cola (_handlePayload no espera al guardado): tras la cola se espera a que termine de guardarse
+// todo lo recibido (rxSavesPending, un hecho; tope CHAIN_MAX_MS). 10-12: antes se adivinaba con «nada nuevo en 500 ms» (parche quitado).
 
 export function afterArrivals(bi, why) {
   var net = bi && bi.net, t0 = Date.now();
@@ -22,11 +21,7 @@ export function afterArrivals(bi, why) {
     if (!ch || typeof ch.then !== 'function') return null;
     return Promise.race([ch.then(function() {}, function() {}), new Promise(function(r) { setTimeout(r, CHAIN_MAX_MS); })]);
   }).then(function() {
-    if (abierta) return null;
-    var q0 = Date.now();
-    var quiet = function() { var last = Math.max(_lastRx, (net && net._arrDrainAt) || 0); return Date.now() - last >= QUIET_MS || Date.now() - q0 >= QUIET_MAX_MS; };
-    if (quiet()) return null;
-    return new Promise(function(res) { var iv = setInterval(function() { if (quiet()) { clearInterval(iv); res(); } }, 100); });
+    return Promise.race([rxSavesPending(), new Promise(function(r) { setTimeout(r, CHAIN_MAX_MS); })]);
   }).then(function() {
     var ms = Date.now() - t0;
     if (ms >= 300) console.log('[SYNC] ' + (why || 'sincronía') + ': espero a que entre lo recibido (' + ms + ' ms)'); // i18n-ok: registro

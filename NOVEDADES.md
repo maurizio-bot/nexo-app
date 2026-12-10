@@ -23,6 +23,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Arreglado: mandar un archivo por internet ya no frena tus mensajes de texto (el servidor dejaba de aceptarlos).
 - Cuando el Bluetooth con un contacto falla, tu teléfono lo vuelve a intentar antes: a los 2, 5 y 10 minutos (antes esperaba hasta una hora).
+- Más rápido: al reconectar, lo que te llega se muestra sin la espera de medio segundo que había.
 </es-419>
 <!-- /APK -->
 
