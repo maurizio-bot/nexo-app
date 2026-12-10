@@ -720,13 +720,19 @@ function runOne(sc) {
   // H2 (09-12): las de «solo: true» miden «al instante» en segundos de reloj con muchos teléfonos simulados en un proceso (addlento:
   // 11); con otras 2 a la vez en la máquina del CI la carga se come el tope (6 de 8 rojas con 4 a la vez, ninguna sola). Su hecho es
   // la máquina libre: corren al final, de una en una, sin repetir la que falle sola (ya corrió sola).
+  // ZONA P2: CI_ORDEN=a.js|b.js → esas primero y en ese orden (prepush: lo cambiado y lo que falló, rápidas antes)
+  if (process.env.CI_ORDEN) { const o = process.env.CI_ORDEN.split('|'), pos = (sc) => { const i = o.indexOf(String(sc.args[0])); return i < 0 ? o.length : i; }; queue.sort((a, b) => pos(a) - pos(b)); }
   const solas = queue.filter((sc) => sc.solo);
   for (const sc of solas) queue.splice(queue.indexOf(sc), 1);
   const show = (r) => { console.log((r.fails.length ? '✗ ' : '✓ ') + r.sc.name + ' (' + r.secs + ' s)' + (r.fails.length ? ': ' + r.fails.join('; ') : '')); results.push(r); };
+  // ZONA P2: CI_PARA=1 → a la PRIMERA roja no se empieza ninguna más (las que corren acaban); se repite sola como siempre
+  const para = process.env.CI_PARA === '1';
+  let parada = false;
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
-    while (queue.length) show(await runOne(queue.shift()));
+    while (queue.length && !parada) { const r = await runOne(queue.shift()); show(r); if (para && r.fails.length) parada = true; }
   }));
-  for (const sc of solas) show(await runOne(sc));
+  for (const sc of solas) { if (parada) break; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
+  if (parada) console.log('(CI_PARA: paré a la primera roja; sin correr: ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ')');
   let bad = results.filter((r) => r.fails.length);
   const badSolas = bad.filter((r) => r.sc.solo); bad = bad.filter((r) => !r.sc.solo);
   // 30-11 (3186–3189 fallaron cada vez en una prueba de TIEMPOS distinta, con 3 pruebas a la vez en la máquina chica del CI): la que
@@ -746,6 +752,14 @@ function runOne(sc) {
       }
     }
     bad = still;
+  }
+  // ZONA P2: la roja que paró la tanda pasó sola (inestable) → no hay roja de verdad: se corre lo que faltaba (sin parar ni repetir)
+  if (parada && !bad.length && !badSolas.length) {
+    const resto = queue.splice(0), restoSolas = solas.filter((sc) => !results.some((r) => r.sc === sc)), n0 = results.length;
+    console.log('(CI_PARA: la roja pasó sola; sigo con las ' + (resto.length + restoSolas.length) + ' que faltaban)');
+    await Promise.all(Array.from({ length: PARALLEL }, async () => { while (resto.length) show(await runOne(resto.shift())); }));
+    for (const sc of restoSolas) show(await runOne(sc));
+    bad = results.slice(n0).filter((r) => r.fails.length);
   }
   bad = bad.concat(badSolas);
   for (const r of bad) console.log('\n--- ' + r.sc.name + ' (final de la salida) ---\n' + r.tail);

@@ -82,16 +82,46 @@ for (const c of srcChanged) {
 }
 // C. pantalla
 if (visible) for (const f of files) if (isUi(f)) add(f, 'prueba de pantalla y cambió algo visible');
+// PROTOCOLO DE ZONA P2 (dueño 10-12, docs/parches/protocolo_zona.md): con el MAPA DE COBERTURA del CI, D (palabras del nombre) se
+// cambia por las pruebas que EJECUTARON la función cambiada (zona_mapa.js). Sin mapa (sin gh, sin red, aún no hay): D como antes.
+const ZM = require('./zona_mapa');
+let cob = null; try { cob = require('./cobertura_baja').baja(); } catch (e) { cob = null; }
+if (cob) {
+  for (const [f, r] of ZM.elige({ base, changed, mapa: cob.mapa, edadH: cob.edadH })) if (files.includes(f)) add(f, r);
+  console.log('Mapa de cobertura: ' + Object.keys(cob.mapa.pruebas).length + ' pruebas, corrida ' + cob.run + ', de hace ' + cob.edadH.toFixed(1) + ' h → elige por función (D no se usa)');
+} else console.log('Sin mapa de cobertura del CI: elige con la regla D (palabras del nombre).');
 // D. transporte
 const T_BT = /bluetooth|jump|puente|zombi|lpvida|enlace|btonoff/i, T_NET = /internet|relé|rele|puente|buzón|saludo|tor\b|wi-?fi/i;
-for (const s of scen) {
+if (!cob) for (const s of scen) {
   const head = s.file + ' ' + s.name.slice(0, 70); // el principio del nombre dice el tema; el resto es la historia del caso
   if (zoneBt && T_BT.test(head)) add(s.file, 'Bluetooth y cambió esa parte del envío');
   if (zoneNet && T_NET.test(head)) add(s.file, 'internet y cambió esa parte del envío');
 }
 
 // PREPUSH_SOLO=a.js|b.js: solo para probar el propio prepush (que retome tras un reinicio) sin correr cientos de pruebas
-const sel = process.env.PREPUSH_SOLO ? process.env.PREPUSH_SOLO.split('|') : files.filter((f) => why.has(f));
+let sel = process.env.PREPUSH_SOLO ? process.env.PREPUSH_SOLO.split('|') : files.filter((f) => why.has(f));
+// ZONA P2 — contraprueba (fugas): 4 no elegidas al azar en cada zona y, una vez al día, 10 más; roja ahí = la regla se quedó corta
+const cache = ZM.leeCache();
+const distintos = cob ? ZM.distintosDelMapa(cob.mapa) : null;
+const huellas = {}; for (const f of files) huellas[f] = cob ? ZM.huellaPrueba(f, cob.mapa, distintos) : null;
+const sinCache = process.env.PREPUSH_SIN_CACHE === '1';
+const inestCI = new Set(); try { for (const n of Object.keys(require('./inestables.json').inestables || {})) for (const sc of scen) if (sc.name === n) inestCI.add(sc.file); } catch (e) { /* sin lista */ }
+const rojaReciente = (f) => cache.rojas[f] && Date.now() - Date.parse(cache.rojas[f]) < 7 * 864e5;
+const cacheVale = (f) => !sinCache && huellas[f] && cache.verdes[f] === huellas[f] && !inestCI.has(f) && !rojaReciente(f);
+if (!process.env.PREPUSH_SOLO && sel.length) {
+  const resto = files.filter((f) => !why.has(f) && !cacheVale(f));
+  const azar = (n) => { const out = []; while (out.length < n && resto.length) out.push(resto.splice(Math.floor(Math.random() * resto.length), 1)[0]); return out; };
+  for (const f of azar(4)) add(f, 'contraprueba al azar (no elegida)');
+  if (!cache.diaria || Date.now() - Date.parse(cache.diaria) > 864e5) for (const f of azar(10)) add(f, 'contraprueba diaria al azar (no elegida)');
+  sel = files.filter((f) => why.has(f));
+}
+// CACHÉ: verde con el mismo código que ejecuta → no se repite (nunca las inestables del CI ni las rojas de los últimos 7 días)
+const saltadas = sel.filter(cacheVale);
+if (saltadas.length) { console.log('Caché: ' + saltadas.length + ' ya pasaron con este mismo código (no se repiten)'); sel = sel.filter((f) => !saltadas.includes(f)); }
+// ORDEN: primero lo que ejecuta la función cambiada y lo que falló hace poco; dentro, las rápidas antes
+const prio = (f) => ([...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
+const dur = (f) => cache.secs[f] || 120;
+sel.sort((a, b) => prio(a) - prio(b) || dur(a) - dur(b));
 console.log('Base: ' + base.slice(0, 10) + ' · archivos cambiados: ' + changed.length + ' (src: ' + srcChanged.length + ')' +
   (visible ? ' · visible' : '') + (transport ? ' · transporte' : ''));
 console.log('Pruebas elegidas: ' + sel.length + ' de ' + files.length);
@@ -99,8 +129,6 @@ if (argv.includes('--list') || argv.includes('--why')) {
   for (const f of sel) console.log('  ' + f + ' ← ' + [...why.get(f)].slice(0, 2).join('; '));
 }
 if (changed.some((c) => /\.kt$|^android\/|^plugins\//.test(c))) console.log('OJO: cambió Kotlin/Android → además: tipos (tests/kotlin-android, gradle compileKotlin) y gradle test en tests/kotlin.');
-// PROTOCOLO DE ZONA P1 (dueño 10-12): se baja el mapa de cobertura del CI y se dice cuánto cubre; aún NO cambia la elección (P2)
-try { const r = require('./cobertura_baja').baja(); console.log(r ? 'Mapa de cobertura: ' + Object.keys(r.mapa.pruebas || {}).length + ' pruebas, de hace ' + r.edadH.toFixed(1) + ' h (solo se mide; la elección aún es A–D)' : 'Sin mapa de cobertura del CI todavía.'); } catch (e) { /* sin mapa */ }
 if (argv.includes('--list') || !sel.length) process.exit(0);
 
 // A PRUEBA DE REINICIOS (dueño 07-12: «ya son varias que se interrumpen por el contenedor… que no se vuelva a repetir»): el contenedor
@@ -125,7 +153,7 @@ if (ud.status !== 0) { console.log('✗ prepush: hay nombres sin definir en el c
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
 // ci.js con su salida al momento en la pantalla Y en el registro que sobrevive al reinicio (de ahí se retoma)
-const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|') }, retoma ? { CI_RESUME: logPath } : {});
+const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: '1' }, retoma ? { CI_RESUME: logPath } : {});
 const status = await new Promise((res) => {
   const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
   const out = (d) => { process.stdout.write(d); try { fs.appendFileSync(logPath, d); } catch (e) { /* disco: la pantalla sigue */ } };
@@ -136,6 +164,21 @@ const verdict = status === 0 ? '\n✓ REVISIÓN PREVIA EN VERDE: se puede subir 
 console.log(verdict);
 try { fs.appendFileSync(logPath, verdict + '\n'); } catch (e) { /* idem */ }
 ST.escribir(Object.assign(ST.leer() || {}, { fin: new Date().toISOString(), verde: status === 0 }));
+// ZONA P2: se apunta qué pasó (caché por huella, rojas con su fecha, segundos) para la próxima
+try {
+  const porNombre = new Map(scen.map((sc) => [sc.name, sc.file])), estado = {};
+  for (const l of fs.readFileSync(logPath, 'utf8').split('\n')) {
+    const m = /^(✓|✗|≈ INESTABLE \(pasa sola, falló con carga\):) (.*?) \((\d+) s\)/.exec(l);
+    const f = m && porNombre.get(m[2]);
+    if (!f) continue;
+    if (m[1] === '✓' && estado[f] !== 'roja') estado[f] = 'verde'; else if (m[1] !== '✓') estado[f] = 'roja';
+    cache.secs[f] = Math.max(Number(m[3]), m[1] === '✓' ? 0 : cache.secs[f] || 0);
+  }
+  const ahora = new Date().toISOString();
+  for (const [f, e] of Object.entries(estado)) { if (e === 'verde' && huellas[f]) cache.verdes[f] = huellas[f]; else if (e === 'roja') { cache.rojas[f] = ahora; delete cache.verdes[f]; } }
+  if (status === 0 && [...why.values()].some((r) => [...r].some((x) => /diaria/.test(x)))) cache.diaria = ahora;
+  ZM.guardaCache(cache);
+} catch (e) { /* sin caché: la próxima corre todo lo elegido */ }
 // sello solo con la revisión completa (sin --base/--head) y si nada cambió mientras corría
 if (status === 0 && !opt('--base') && !head) { if (HU.huella() === huella0) fs.writeFileSync(HU.SELLO, JSON.stringify({ huella: huella0, at: new Date().toISOString() })); else console.log('OJO: el árbol cambió mientras corría la revisión: sin sello, hay que repetirla'); }
 process.exit(status === 0 ? 0 : 1);
