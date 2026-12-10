@@ -24,6 +24,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Arreglado: si desde tu red no abren los servidores donde tu contacto recibe tus mensajes, ahora se lo avisa tu teléfono y él te escucha también en los demás: tus mensajes llegan.
 - Arreglado: mensajes que pasaban por el teléfono de un amigo (Jump) y tardaban hasta un minuto de más.
 - Más rápido: en «Agregar», con muchos teléfonos cerca, todos salen con su nombre antes.
+- Arreglado: mandar un archivo por internet ya no frena tus mensajes de texto (el servidor dejaba de aceptarlos).
 </es-419>
 <!-- /APK -->
 

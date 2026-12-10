@@ -92,6 +92,8 @@ export const netPublish = {
   // (ble._estadoOut, estados.js) es 'estado'; la sincronía (sus paquetes «sd» y el reenvío de lo que la sincronía vio que falta) es 'sincro'.
   _prioPaquete(nx, content, opts, calId) {
     if (opts && opts.hello) return 'alta';
+    // 09-12 ((b)8): un trozo de archivo (chat_stream «t":"f"») es lo PESADO: la mitad del tope del relé, que no gaste el de los textos
+    if (typeof content === 'string' && /^\{"v":\d+,"t":"f"/.test(content.slice(0, 20))) return 'pesado';
     if (calId) {
       if (this.ble && this.ble._estadoOut && this.ble._estadoOut.has(calId)) return 'estado';
       var tS = this._calSinc && this._calSinc.get(this._calKey(nx, calId));
@@ -641,7 +643,9 @@ export const netPublish = {
     var self = this, wait = only ? 0 : Math.max(self._bulkWait(ev), self._quotaWait(ev)); // al relé propio (only) no: no limita; 3357: cupo
     // 02-12: todos sus relés llenos este minuto → el texto espera su sitio (≤ 20 s). 06-12 (condición 5): lo de prioridad alta (mensaje,
     // saludo/presencia, ✓✓) espera su sitio; un estado o la sincronía no esperan: salen por los que tengan sitio o se recortan (se rehacen)
-    if (self._prioOf(ev) === 'alta') wait = Math.max(wait, self._slotWait(only, 'alta', nx));
+    // 09-12 ((b)8): un trozo de archivo también espera su sitio (dentro de su mitad del tope) en vez de rechazarse y reenviar la ventana entera
+    var pr0 = self._prioOf(ev);
+    if (pr0 === 'alta' || pr0 === 'pesado') wait = Math.max(wait, self._slotWait(only, pr0, nx));
     if (wait > 0) return new Promise(function(res) { setTimeout(res, wait); }).then(function() { return self._publishNow(ev, only, nx); });
     return self._publishNow(ev, only, nx);
   },

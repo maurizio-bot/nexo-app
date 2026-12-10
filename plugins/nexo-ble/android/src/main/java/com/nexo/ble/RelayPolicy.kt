@@ -178,13 +178,13 @@ object RelayPolicy {
     // 06-12 (docs/PRESENCIA_RELES.md (e)): CUPO CON PRIORIDADES, copia de politica_reles.CUPO_PARTE / limitePrio / cabePrio (mismos vectores).
     // Mensaje, saludo y ✓✓ = «alta» (todo el tope); estados hasta el 80 %; la sincronía, la mitad. Antes la mitad era del saludo
     // (cabeEnRele baja): el nativo recortaba el saludo y la app ya no.
-    val CUPO_PARTE: Map<String, Double> = mapOf("alta" to 1.0, "estado" to 0.8, "sincro" to 0.5)
+    val CUPO_PARTE: Map<String, Double> = mapOf("alta" to 1.0, "estado" to 0.8, "sincro" to 0.5, "pesado" to 0.5) // 09-12 (b)8: trozos de archivos, la mitad
     fun limitePrio(cap: Int, prio: String): Int {
         if (cap <= 0) return 0
         val parte = CUPO_PARTE[prio] ?: 1.0
         return if (parte >= 1.0) cap else maxOf(1, Math.floor(cap * parte).toInt())
     }
-    fun cabePrio(enviados: Int, cap: Int, prio: String): Boolean = cap <= 0 || enviados < limitePrio(cap, prio)
+    fun cabePrio(enviados: Int, cap: Int, prio: String): Boolean { val l = limitePrio(cap, prio); return l <= 0 || enviados < l }
 
     // 06-12 (condición 8; diag. S24 3229 «too many gift wraps»): HASTA 2 COPIAS aceptadas por sobre, no a todos los relés del contacto.
     // Copia línea a línea de reles_puntos.COPIAS / cercaDelTope / elegirCopias (mismos vectores). Las N primeras son las copias; el resto,
