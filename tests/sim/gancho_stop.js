@@ -27,16 +27,17 @@ function problemas(root, estadoCI) {
     const sueltos = sh('git log --branches --not --remotes --format=%h%x20%s', root).split('\n').filter(Boolean);
     if (sueltos.length) p.push(sueltos.length + ' commit(s) locales que no están en GitHub (' + sueltos.slice(0, 2).map((s) => s.slice(0, 60)).join(' | ') + '): empújalos a tu rama. Si es una rama vieja sin trabajo tuyo, bórrala (git branch -D).');
   } catch (e) { /* sin git */ }
-  let sub = null; try { sub = JSON.parse(fs.readFileSync(HU.SUBIDA(root), 'utf8')); } catch (e) { /* nada subido */ }
-  if (sub && !sub.verde) {
-    const e = (estadoCI || require('./ci_aviso').estadoCI)(sub.sha, sub.rama);
-    if (e.estado === 'verde') { sub.verde = true; try { fs.writeFileSync(HU.SUBIDA(root), JSON.stringify(sub)); } catch (x) { /* */ } }
-    else if (e.estado === 'rojo') p.push('El CI de lo subido (' + sub.sha.slice(0, 7) + (e.run ? ', #' + e.run : '') + ') salió ROJO: arréglalo ya (zona → `subir.js revisar` otra vez, o revertir), sin esperar al dueño.');
-    else if (e.estado === 'en_curso' || e.estado === 'sin_run') {
-      let av = null; try { av = JSON.parse(fs.readFileSync(path.join(path.dirname(HU.SUBIDA(root)), 'ci_aviso.json'), 'utf8')); } catch (x) { /* */ }
-      if (!av || av.sha !== sub.sha) p.push('El CI de lo subido (' + sub.sha.slice(0, 7) + ') sigue en curso y no hay revisión programada: send_later a ~35 min y `node tests/sim/ci_aviso.js <trigger_id>`.');
+  // B2 (10-12): subida.json es una lista; se vigila CADA subida sin resolver (el tren ya no pisa la anterior)
+  const CA = require('./ci_aviso'); const lista = CA.leer(root); let cambio = false;
+  for (const sub of lista.filter((s) => !s.verde)) {
+    const e = sub.sinCI ? { estado: 'verde' } : (estadoCI || CA.estadoCI)(sub.sha, sub.rama);
+    if (e.estado === 'verde') { sub.verde = true; cambio = true; }
+    else if (e.estado === 'rojo') { if (!CA.superado(lista, sub)) p.push('El CI de lo subido (' + sub.sha.slice(0, 7) + ' a ' + sub.rama + (e.run ? ', #' + e.run : '') + ') salió ROJO: arréglalo ya (zona → `subir.js revisar` otra vez, o revertir), sin esperar al dueño.'); }
+    else if ((e.estado === 'en_curso' || e.estado === 'sin_run') && !sub.trigger) {
+      p.push('El CI de lo subido (' + sub.sha.slice(0, 7) + ' a ' + sub.rama + ') sigue en curso y no hay revisión programada: send_later a ~' + CA.ESPERA_MIN[sub.tipo || CA.tipoDe(sub.rama)] + ' min y `node tests/sim/ci_aviso.js <trigger_id>`.');
     }
   }
+  if (cambio) try { CA.grabar(root, lista); } catch (x) { /* */ }
   return p;
 }
 // ── H3 (dueño 09-12, docs/REVISION.md B9 y B10) ─────────────────────────────────────────────────────────────────────────────────

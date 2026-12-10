@@ -9,3 +9,11 @@ try {
   const c = S.contexto(j.transcript_path ? S.tokensTranscripcion(j.transcript_path) : null);
   if (c.nivel) console.log(c.texto);
 } catch (e) { /* el aviso nunca impide arrancar */ }
+// B1 (10-12): subida.json no viaja entre sesiones: la sesión nueva pregunta a GitHub qué CI está en curso o rojo para vigilarlo.
+try {
+  const CA = require('./ci_aviso'), ahora = Date.now();
+  const runs = CA.corridas(() => JSON.parse(require('child_process').execSync("gh api 'repos/maurizio-bot/nexo-app/actions/runs?per_page=60'", { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 8000 })));
+  const p = CA.pendientesGitHub(runs, ahora);
+  if (p.length) console.log('CI que vigilar (B1): ' + p.map((x) => x.rama + ' #' + x.run + ' ' + (x.estado === 'rojo' ? 'ROJO (arreglar ya)' : 'en curso, faltan ~' + CA.falta(runs, x.tipo, x.inicio, ahora).faltan + ' min')).join(' · ') +
+    '. Vigílalo: send_later + `node tests/sim/ci_aviso.js <trigger_id>`.');
+} catch (e) { /* sin red: nada */ }

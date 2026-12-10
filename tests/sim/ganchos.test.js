@@ -112,7 +112,26 @@ try {
   ok(S.problemas(repo, () => ({ estado: 'en_curso' })).some((p) => /revisión programada/.test(p)), 'B4: CI en curso sin aviso frena');
   fs.writeFileSync(path.join(repo, 'tests/sim/builds/ci_aviso.json'), JSON.stringify({ sha, trigger: 'trig_x' }));
   ok(S.problemas(repo, () => ({ estado: 'en_curso' })).length === 0, 'B4: CI en curso con aviso programado no frena');
-  ok(S.problemas(repo, () => ({ estado: 'verde' })).length === 0 && JSON.parse(fs.readFileSync(HU.SUBIDA(repo), 'utf8')).verde, 'B4: CI verde lo marca y no frena');
+  ok(S.problemas(repo, () => ({ estado: 'verde' })).length === 0 && [].concat(JSON.parse(fs.readFileSync(HU.SUBIDA(repo), 'utf8')))[0].verde, 'B4: CI verde lo marca y no frena');
+  // B2 (10-12): lista: una revisión nueva no borra la vigilancia de la anterior; un rojo superado por una subida más nueva no frena
+  const CA = require('./ci_aviso');
+  CA.grabar(repo, [{ sha: 'a1', rama: 'rev/a1', tipo: 'revision', at: '2026-12-10T01:00:00Z', trigger: 'trig_1' }]);
+  CA.anotar(repo, { sha: 'b2', rama: 'rev/b2', tipo: 'revision', at: '2026-12-10T02:00:00Z' });
+  ok(CA.leer(repo).length === 2, 'B2: subida.json guarda las dos revisiones');
+  ok(S.problemas(repo, () => ({ estado: 'en_curso' })).length === 1, 'B2: solo frena la que no tiene revisión programada');
+  CA.grabar(repo, [{ sha: 'a1', rama: 'rev/a1', tipo: 'revision', at: '2026-12-10T01:00:00Z', trigger: 't' }, { sha: 'b2', rama: 'rev/b2', tipo: 'revision', at: '2026-12-10T02:00:00Z', trigger: 't' }]);
+  ok(!S.problemas(repo, (sha) => ({ estado: sha === 'a1' ? 'rojo' : 'en_curso' })).some((p) => /ROJO/.test(p)), 'B2: rojo con subida más nueva del mismo tipo no frena');
+  ok(S.problemas(repo, (sha) => ({ estado: sha === 'b2' ? 'rojo' : 'en_curso' })).some((p) => /ROJO/.test(p)), 'B2: rojo de la más nueva frena');
+  CA.grabar(repo, [{ sha: 'c3', rama: 'NEXOCHAT', tipo: 'publicar', at: 'x', sinCI: true }]);
+  ok(S.problemas(repo, () => ({ estado: 'sin_run' })).length === 0, 'B4: publicar sin APK ([skip ci]) no espera CI');
+  // B1/B5: lo que GitHub tiene en curso o rojo, y el promedio de duración
+  const T = Date.parse('2026-12-10T06:00:00Z'), w = (rama, st, con, ini, fin) => ({ path: '.github/workflows/build-apk.yml', head_branch: rama, head_sha: rama + 's', status: st, conclusion: con, run_number: 1, created_at: ini, run_started_at: ini, updated_at: fin });
+  const runs = [w('rev/x', 'in_progress', null, '2026-12-10T05:50:00Z'), w('NEXOCHAT', 'completed', 'failure', '2026-12-10T05:00:00Z', '2026-12-10T05:07:00Z'), w('rev/y', 'completed', 'success', '2026-12-10T04:00:00Z', '2026-12-10T04:40:00Z'), w('rev/z', 'completed', 'success', '2026-12-10T03:00:00Z', '2026-12-10T03:42:00Z'), w('rev/v', 'in_progress', null, '2026-12-09T10:00:00Z'), w('rev/q', 'completed', 'failure', '2026-12-10T02:00:00Z', '2026-12-10T02:30:00Z')];
+  const pg = CA.pendientesGitHub(runs, T);
+  ok(pg.length === 2 && pg.some((p) => p.rama === 'rev/x' && p.estado === 'en_curso') && pg.some((p) => p.rama === 'NEXOCHAT' && p.estado === 'rojo'), 'B1: GitHub da lo en curso y lo rojo de las últimas 12 h (no un rojo de rev/* con revisión más nueva)');
+  ok(CA.duracionMedia(runs, 'revision') === 41 && CA.falta(runs, 'revision', '2026-12-10T05:50:00Z', T).faltan === 31, 'B5: cuánto falta según el promedio');
+  ok(CA.falta([], 'publicar', null, T).media === 10, 'B5: sin datos usa 10 min para publicar');
+  try { fs.unlinkSync(HU.SUBIDA(repo)); } catch (e) { /* */ }
   // B9 (H3): reloj desde la última APK verde; pide cerrar a las 2 h solo con código listo (rama por delante de NEXOCHAT en código)
   const H = 3600000, T0 = Date.parse('2026-12-09T12:00:00Z');
   const apk = (h) => () => ({ at: T0 - h * H, tag: 'nightly-9' });
