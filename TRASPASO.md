@@ -24,8 +24,8 @@
 5. (a)4 «1.ª llamada BT que no conecta en 12 s» = un DIAL Bluetooth en la prueba del puente (no una llamada de voz); mirar `link_dial.js`.
 6. Orden de documentos (secciones C–F del archivo de soluciones del privado), sin APK.
 ## Esperando al dueño
-- (b)5 juegos: el mejor puntaje de Tetris normal de los CONTACTOS tendría que viajar por la red (dato nuevo que sale): ¿sí o no?
-- Estándar (b) memoria vieja; (d) emulador en CI.
+- Nada. Dueño 10-12: (b)5 récord de Tetris a los contactos = SÍ (mensaje oculto y cifrado); memoria vieja borrada; emulador en
+  CI = NO, para mucho después.
 
 ## Cuidado
 - **Dueño 10-12:** «40 min es el MÁXIMO por pendiente, no la medida»; no parar; quiere ver una sesión trabajando y APK verdes.

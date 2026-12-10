@@ -33,9 +33,9 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
    Wi-Fi Direct/Jump/calidad · latido por lo medido — ~5 h [sin dueño]
 2. Gemelo Kotlin del cambio de camino (🔴 1, app dormida), 3–4 paquetes — ~4 h [sin dueño] (plan de semana propuesto al dueño 09-12)
 3. Huecos del estándar (Cola 5 del TRASPASO): una fuente de reglas, marcar estables y regla de revertir, H4 `traspaso.js`, candado a
-   30 min — ~3 h [sin dueño]; limpiar memoria vieja [dueño: autorizar la lista]; prueba en teléfono [dueño: emulador en el CI o 3 pruebas fijas por APK]
+   30 min — ~3 h [sin dueño]; memoria vieja: HECHO 10-12 (5 notas viejas borradas, dueño); emulador en el CI: NO por ahora, para mucho después (dueño 10-12)
 4. Si sobra: F1 de la auditoría de caminos (🔴 1b) — ~2 h [sin dueño]
-5. Juegos, pantalla de estadística (dueño 09-12): agregar el Tetris normal y el mejor puntaje del usuario y de sus contactos; pasan
+5. Juegos, pantalla de estadística (dueño 09-12): agregar el Tetris normal y el mejor puntaje del usuario y de sus contactos (dueño 10-12: SÍ, el récord viaja a los contactos en un mensaje oculto y cifrado); pasan
    de 3 a 4 botones: Tetris Versus = ladrillitos + «VS», Tetris normal = solo ladrillitos, Conecta 4 = círculo rojo y amarillo juntos (§5) — ~1 h [sin dueño]
 6. Lista de chats, hora del último mensaje a la derecha (dueño 09-12): < 1 h «hace N min»; < 24 h «hace 3 h 20 min»; luego días hasta una
    semana; luego semanas; desde 4 semanas, meses (§5) — ~30 min [sin dueño]
