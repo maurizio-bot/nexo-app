@@ -4,34 +4,34 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 10-12-2026 10:37 México · por `session_011rdCWTeHcXiZKwHRmRPE2F` (cierre por contexto; **candado SUELTO**).
+**Escrito:** 10-12-2026 13:27 México · por `session_011rdCWVvE8e8Pbb2dnFXEYv` (cierre por contexto).
 
 ## Ahora
-- Publicadas y verdes: pausa BT 2→5→10 (APK 3281) y calma de llegadas (APK 3283). Los 3 parches de `parches_10-12/` del privado ya
-  están aplicados (se pueden borrar de ahí).
-- **Hora relativa en la lista (rama `hora-lista`):** en CI `rev/14129f6` (#3284). Verde → `subir.js publicar 14129f6` desde un worktree limpio.
-- **(b)8 ráfaga al abrir (rama `rafaga-abrir`, zona verde, sin revisar):** causa = la app y el nativo (NetBg) llevaban cuentas de sobres
-  por relé separadas; al volver, la app empezaba en 0. Ahora `netBgDrain` trae `sent`/`cupo` y la app los suma (`_mergeBgSent`,
-  prueba `bgcupo.js`, roja antes). El Kotlin NO se compiló aquí: lo compila el CI. Tras publicar hora-lista: juntar NEXOCHAT (conflicto
-  en NOVEDADES: dejar ambas líneas y que el bloque quepa en 500), zona, `subir.js revisar`. Esa rama además pasa al historial las
-  líneas de las APK 3281 y 3283 de NOVEDADES.
+- APK 3285 (hora en la lista) publicada y verde. (b)8: rama `rafaga-abrir` juntada con NEXOCHAT (NOVEDADES resuelto: bloque solo (b)8,
+  historial 3281/3283/3285); su zona corría al cerrar. Si el commit no está en origin/rafaga-abrir: rehacer el merge y la zona.
+- **Antes de mandar (b)8 a revisar:** juntar NEXOCHAT otra vez (trae eff83aa, P6 [skip ci]); medir de dónde sale el 4.º sobre de
+  `bgcupo.js` C2 (r2=4): si es fallo, arreglo de raíz y `=== 3`; si es otro sobre legítimo, contar solo textos y explicarlo. Compilar
+  el Kotlin (`cd tests/kotlin-android && gradle --no-daemon -q compileKotlin`; Maven da 429: reintentar).
+- Escritos SIN commit (el gancho pide su zona; no se puede correr otra a la vez), guardados como parche en `docs/parches/`:
+  - **P6** `p6_sin_clave_10-12.patch` (ble_ack/ble_keys/ble_messages/autodiag + `tests/sim/p6sinclave.js` + ci.js). Sin correr.
+  - **(b)9** `b9_rele_mudo_10-12.patch` (net_publish `_sinOk`: sin OK en OK_MS baja puntos, 3 seguidos → pausa 60 s «no confirma»,
+    nunca el último relé; net_relays: OK tardío no cuenta doble; `nostr_relay.js` muteOk; `tests/sim/relemudo.js` + ci.js). Sin correr.
+  - **Método B16–B21:** el dueño dijo SÍ (10-12). Aplicar como dice `docs/parches/metodo_10-12.md` (rama claude/serene-maxwell-v4kk0e)
+    en una rama `metodo-b16` + CLAUDE.md «Ciclo»: «Esperar solo con espera.js; publicar lo verde ANTES de revisar otra (B17)». Va 1.º
+    tras (b)8: quita la espera de ~1 h de cada zona.
+  Aplicar cada parche: rama desde NEXOCHAT, `git apply docs/parches/<x>.patch`, roja antes con `builds/` anterior, zona, `subir.js revisar`.
 ## Cola (chicos, hasta dom 13-12 02:00; dueño 10-12)
-1. hora-lista y (b)8 hasta APK verde (arriba).
-2. Inestables: medición de caminos y S1 → esperar a que el CI diga «porque:» y arreglar la causa.
-3. P6 (`docs/parches/diag3266_P6_sin_clave.md`): NO_KEY con contacto en protocolo 1 → el hecho LLEGÓ (diag. 3283): listo para hacer, con el punto 4 (toque).
-4. (b)9 relé «mudo para escribir» (detalle en `docs/AREAS.md` «Orden de trabajo»).
-5. (a)4 «1.ª llamada BT que no conecta en 12 s» = un DIAL Bluetooth en la prueba del puente; mirar `link_dial.js`.
-6. (b)5 juegos: el dueño dijo SÍ (AREAS (b)5): récord del Tetris normal a los contactos en mensaje oculto y cifrado.
-7. Orden de documentos (secciones C–F del archivo de soluciones del privado), sin APK.
+1. (b)8 hasta APK verde. 2. Método B16–B21 (sin APK). 3. P6 → APK. 4. (b)9 → APK (falta: aviso temprano por OK, no por rxAt).
+5. P7 (`docs/parches/diag3278_P7_lan_carga.md`): lan `_carga()` solo mira ese enlace → lan=MALO con buena señal.
+6. Inestables: medición de caminos ×4, archivo a teléfono apagado ×2, S1 ×2 → esperar el «porque:» del CI.
+7. (a)4 1.ª llamada BT que no conecta en 12 s (`link_dial.js`). 8. (b)5 récord del Tetris (dueño SÍ). 9. Documentos C–F, sin APK.
 ## Esperando al dueño
-- Sesión `session_011rdCWVi7cVD9xbP8w1J65Q` abierta con «¿Lo autorizas?» (borrar copias ya guardadas como parches): no se archivó.
+- Sesión `session_011rdCWVi7cVD9xbP8w1J65Q` («¿Lo autorizas?», borrar copias guardadas como parches): no se archivó.
 
 ## Cuidado
-- **Dueño 10-12: al dueño solo se le escribe al EMPEZAR, al TERMINAR y cuando una APK sale VERDE** (nada tarea por tarea).
-- **OJO zona:** una a la vez, y NADA de correr pruebas sueltas mientras corre (dio 2 rojas falsas por carga). Las de archivos comunes
-  tardan > 1 h: `setsid nohup`. `NetBg.kt` está en 999 líneas (tope 1000 de `tamano.js`).
-- **Dueño 10-12:** «40 min es el MÁXIMO por pendiente»; no parar; quiere APK verdes. Hasta el reinicio semanal (dom 13-12 02:00
-  México) solo chicos/medianos; comercial SOLO documentos. Límite SEMANAL alto: lo chico primero.
-- **Dueño 10-12, ESTANDAR §4.0:** decidir por usuario → seguridad → robustez → funcionalidad; con cada problema, su SOLUCIÓN.
-- **Dueño 09-12:** el nombre NUNCA va en el anuncio Bluetooth. «Para y abre sesión» = obedecer YA.
-- `subir.js publicar` desde una copia limpia (worktree), nunca en el árbol con una zona corriendo. El gancho niega el texto de build:web.
+- **Dueño 10-12 13:00:** reclamó poca efectividad y parches en vez de arreglos robustos. Ninguna espera de zona/CI sin trabajo en
+  paralelo (worktree aparte, sin correr pruebas). Solo se le escribe al EMPEZAR, al TERMINAR y con APK VERDE.
+- **OJO zona:** una a la vez; NADA de pruebas sueltas mientras corre. Sin mapa (hasta B16) tarda > 1 h: `setsid nohup`.
+  `NetBg.kt` 999 líneas (tope 1000).
+- Límite SEMANAL en aviso: solo chicos/medianos hasta el reinicio; comercial SOLO documentos. ESTANDAR §4.0: usuario → seguridad →
+  robustez → funcionalidad. El nombre NUNCA en el anuncio Bluetooth. `subir.js publicar <sha>` desde worktree limpio.

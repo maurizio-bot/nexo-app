@@ -1,0 +1,190 @@
+diff --git a/src/ui/autodiag.js b/src/ui/autodiag.js
+index 472d1284..53b8b923 100644
+--- a/src/ui/autodiag.js
++++ b/src/ui/autodiag.js
+@@ -286,7 +286,7 @@ export function autoDiagScanPending() {
+   // Pendientes del contacto: la API del vault si está expuesta; si no, el historial filtrado como hace el reenvío de pendientes
+   var pend = function(nx) { return (typeof window.vaultGetPendingMessages === 'function') ? window.vaultGetPendingMessages(nx) : window.vaultLoadMessages(nx).then(function(l) { return (l || []).filter(function(m) { return _isResendable(m, nx); }); }); };
+   var oldMs = _knob('NEXO_AUTODIAG_OLD_MS', OLD_PENDING_MS), now = Date.now(), found = null;
+-  var reach = (_getBLEContacts() || []).map(function(c) { return _normId(c.nexoId || c.deviceUUID); }).filter(function(nx) { try { return !!nx && bi.linkOf(nx) !== 'none'; } catch (e) { return false; } });
++  var reach = (_getBLEContacts() || []).map(function(c) { return _normId(c.nexoId || c.deviceUUID); }).filter(function(nx) { try { return !!nx && bi.linkOf(nx) !== 'none' && !(bi._e1Wait && bi._e1Wait.has(nx)); } catch (e) { return false; } }); // P6: esperar su paquete del protocolo 2 no es un fallo de camino
+   return reach.reduce(function(p, nx) {
+     return p.then(function() {
+       if (found) return;
+diff --git a/src/ui/ble_ack.js b/src/ui/ble_ack.js
+index 4e533b0c..976e49aa 100644
+--- a/src/ui/ble_ack.js
++++ b/src/ui/ble_ack.js
+@@ -517,6 +517,8 @@ export class BleAckSystem {
+     if (e1SendRetired()) return null; // SEG-4 / 3248 (A): ya no se cifra con el 1: se pide su paquete del 2 (kx) y, sin él, queda ⏳
+     return { nx: nx, key: c.publicKey, proto: 1 };
+   }
++  // P6: NEXO ID del contacto si le falta solo su paquete del protocolo 2 (tiene clave aceptada, sigue en el 1 y el 1 ya no cifra); si no, null
++  _e1Of(c) { return (c && c.publicKey && !c.pendingKey && c.proto !== 2 && e1SendRetired()) ? _normId(c.nexoId || c.deviceUUID) : null; }
+   _outAd(t, id) { return e2eOuterAd(this.ble && this.ble.localNexoId, t.nx, id); }
+   _inAd(from, id) { return e2eOuterAd(from, this.ble && this.ble.localNexoId, id); }
+   // Destino para cifrar; si falta su clave (o su paquete del protocolo 2) se pide (kx) y se espera hasta 5 s.
+@@ -543,6 +545,13 @@ export class BleAckSystem {
+       ek.code = 'NO_KEY';
+       return Promise.reject(ek);
+     }
++    // P6 (diag. 3266/3283: «Sin clave» cada 6–13 s): contacto en el protocolo 1 que ya está esperando su paquete del 2 → ni kx ni 5 s de
++    // espera en cada intento; el paquete lo pide _p2Upgrade (1 cada 6 h y al aparecer) y el mensaje sale al llegar (_markProto2).
++    var e1 = self._e1Of(c);
++    if (e1 && self.ble && self.ble._e1Wait && self.ble._e1Wait.has(e1)) {
++      var ew1 = new Error('Sin clave de cifrado del contacto (espera su paquete del protocolo 2)'); ew1.code = 'NO_KEY'; ew1.e1 = e1;
++      return Promise.reject(ew1);
++    }
+     // Destino por otro teléfono: la clave se pide de extremo a extremo (kx dirigido), no al puente
+     if (dst && self.ble && typeof self.ble._sendKxRouted === 'function') self.ble._sendKxRouted(dst, true);
+     else if (self.ble && typeof self.ble._sendKx === 'function') self.ble._sendKx(deviceId, true);
+@@ -554,6 +563,7 @@ export class BleAckSystem {
+         if (Date.now() - t0 > 5000) {
+           var e = new Error('Sin clave de cifrado del contacto');
+           e.code = 'NO_KEY';
++          e.e1 = self._e1Of(self._contactOf(deviceId, who));
+           console.warn('[E2E] Sin clave pública de ' + (who || self._resolveNexoId(deviceId)) + ': el mensaje queda pendiente');
+           return reject(e);
+         }
+@@ -712,6 +722,15 @@ export class BleAckSystem {
+         // y luego «banned: too many rate-limit violations»): los 5 reintentos en ~10 s eran 5 sobres más al relé que ya limitaba (cada uno
+         // cuenta como infracción → baneo) y al final salía «!». Si el relé limita, NO se reintenta aquí: queda pendiente (⏳) y la vuelta de
+         // reenvío espera (15 s → 2 min, _resendWaitErr). Es una espera, no un fallo.
++        // P6 (diag. 3266/3283): sin su paquete del protocolo 2 no hay nada que reintentar (cada intento era un kx a los relés + 5 s): queda ⏳ y
++        // espera el HECHO (llega su paquete → _markProto2 lo saca). Se le toca una vez (Fase A) para que su app despierte y conteste.
++        if (err && err.code === 'NO_KEY' && err.e1) {
++          self.pendingAcks.delete(entry.msgId);
++          entry.reject(err);
++          if (!entry.quiet) self._dispatchStatus(entry.msgId, 'pending');
++          if (self.ble && typeof self.ble._e1Note === 'function') self.ble._e1Note(err.e1);
++          return;
++        }
+         if (_relayLimited(err)) {
+           self.pendingAcks.delete(entry.msgId);
+           entry.reject(err);
+diff --git a/src/ui/ble_keys.js b/src/ui/ble_keys.js
+index 6af73de1..d5394a5e 100644
+--- a/src/ui/ble_keys.js
++++ b/src/ui/ble_keys.js
+@@ -440,6 +440,21 @@ export const BLE_KEY_METHODS = {
+     c.proto2At = Date.now();
+     _saveBLEContacts(contacts);
+     console.log('[E2E] ' + nx + ': protocolo 2');
++    // P6: lo que esperaba su paquete sale ahora, una vez (el hecho, no un reloj)
++    if (this._e1Wait && this._e1Wait.delete(nx)) { var self = this; setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 0); }
++  },
++
++  // P6 (diag. 3266/3283): el contacto sigue en el protocolo 1 y lo pendiente espera su paquete del 2. Se apunta una vez: el reenvío deja de
++  // intentarlo (_resendPendingMessages) y entra al toque por pendientes (su app dormida no contesta el kx por internet; despierta, contesta).
++  _e1Note(nexoId) {
++    var nx = _normId(nexoId);
++    if (!nx) return;
++    if (!this._e1Wait) this._e1Wait = new Set();
++    if (this._e1Wait.has(nx)) return;
++    this._e1Wait.add(nx);
++    this._e1WaitAt = this._e1WaitAt || new Map(); this._e1WaitAt.set(nx, Date.now());
++    console.log('[E2E] ' + nx + ': lo pendiente espera su paquete del protocolo 2 (sin reintentos; sale al llegar)'); // i18n-ok: registro
++    if (typeof this._noteWakePending === 'function') this._noteWakePending(nx);
+   },
+ 
+   _notePeerBundle(nexoId, b) {
+diff --git a/src/ui/ble_messages.js b/src/ui/ble_messages.js
+index 7acba455..c6d2f473 100644
+--- a/src/ui/ble_messages.js
++++ b/src/ui/ble_messages.js
+@@ -137,6 +137,11 @@ const _BLE_MESSAGE_METHODS_BASE = {
+     // listo, clave, chat abierto…) y cada vuelta mandaba su lista sin mirar las demás: un texto largo salía varias veces
+     // a la vez. Si ya hay una en marcha (con avances en los últimos 30 s), se repite al acabar
+     var nxKey = _normId(nexoId);
++    // P6: espera su paquete del protocolo 2: sin vuelta ni calendario hasta el hecho (_markProto2); el toque ya está apuntado
++    if (self._e1Wait && self._e1Wait.has(nxKey) && !(self.ackSystem && typeof self.ackSystem._target === 'function' && self.ackSystem._target(null, nxKey))) {
++      console.log('[BLEInterface] ' + nxKey + ': lo pendiente espera su paquete del protocolo 2'); // i18n-ok: registro
++      return;
++    }
+     self._resendRun = self._resendRun || new Map();
+     // 3016 (diagnóstico S23 del dueño 12-11): un camino que acepta el envío pero nunca confirma (el otro con la app dormida,
+     // un enlace a medias) hacía una vuelta tras otra sin pausa: «ACK timeout 1..5/5» → «Pending fallo» → 0,3 s → «Reenviando»
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index f2d10b39..4cbcca4e 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -335,6 +335,7 @@ const SCENARIOS = [
+   { name: 'M11c / E3 «FALTA (b)» (06-12): el MANDO ENTERO a elegir() (único decisor de camino): decide igual que los órdenes viejos que reemplaza (resolvedor, Wi-Fi degradado, subir archivos, canReach, envío sin directo) o mejor con causa medida (no a un camino en MALO), usa el error tipificado (RADIO_APAGADA cambia ya; APP_CALLA/MTU_MINIMA esperan) y deja la línea CAMB del diagnóstico v2; «cambio_camino» no salta el primer minuto tras agregar un contacto', args: ['mando.js'], tag: 'MANDO', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
+   { name: 'C1 «un solo decisor» (07-12): los ~11 sitios que decidían el camino por fuera de elegir() le preguntan a él o a su módulo, con el mismo resultado que antes (llamada calls._link, alternativa de calidad, reglaP3 de ble_link_view y wifi_direct, planFor Wi-Fi Direct contra internet, fasterThanWd canal rápido contra Wi-Fi Direct, «¿lleva internet este archivo?» en 6 sitios, velocidad de upgradeLinks); Wi-Fi Direct y puente son caminos de elegir(); AREAS 🔴3: con quien solo tiene internet PRESTADO, internet (doble salto) al final y Jump local antes; gemelo Kotlin EstRegla con «prestado» (vectores regla_p3.json)', args: ['mandounico.js'], tag: 'MANDOUNICO', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
+   { name: 'AUDITORÍA DE CAMINOS F0–F5 (encargo del dueño 01-12, CAMINOS.md §6; 07-12): F5 Wi-Fi Direct contra el Bluetooth (wifi_direct.eligible) y el camino de un archivo grande (big_file.route) los decide elegir() con el mismo resultado, y el diagnóstico de Wi-Fi Direct dice lo mismo que el envío; A1 el contacto sale de internet con el Wi-Fi local listo: lo que iba por internet sigue por el Wi-Fi (antes quedaba pendiente y se le buscaba por Bluetooth); A2 un texto que encuentra el Wi-Fi caído al salir sigue con el orden de los textos (Bluetooth antes que internet); A3 la pausa de reenvío sin confirmar es del camino que no confirmó: un camino directo nuevo no espera hasta 2 min', args: ['auditcaminos.js'], tag: 'AUDITCAMINOS', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
++  { name: 'P6 «Sin clave» con un contacto en el protocolo 1 (diag. 3266 y 3283): espera el HECHO (su paquete del 2) en vez de reintentar con reloj: 1 solo «Sin clave» y 1 kx por texto, queda ⏳, se le toca una vez, la vuelta de reenvío no lo toma y sale al llegar su paquete; el diagnóstico automático no lo cuenta como pendiente viejo', args: ['p6sinclave.js'], tag: 'P6SINCLAVE', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
+   { name: 'M9b (CALIDAD_CAMINOS; contrato A.6): los fallos del Bluetooth se tipifican en un solo sitio (medio muerto → APP_CALLA, escritura soltada → SIN_AVANCE, MTU 23 → MTU_MINIMA, sin alcance → SIN_RUTA), por contacto sin repetir, con aviso al que decide el camino y resumen en el diagnóstico', args: ['btfallos.js'], tag: 'BTFALLOS', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Fase 2 Bluetooth, paso 3 — S3, S12, S21 y S4 (reconecta.js): el PROCESO del otro congelado: medio muerto en ≤ 30 s; reintenta el NATIVO con su espera (la app ya no conecta ni corta: pide con la lista de deseos); al tercer «no contesta» en 10 min, CONGELADO con como mucho 3 llamadas y NINGUNA durante el congelado (antes: enlace que se rehace y cae cada ~30 s, tablet 27-11); la app lo lee en la foto, un síntoma «congelado» (ya no «zombi») y UNA línea discreta en su chat; abrir su chat a mano = un intento ya; al descongelarse y llamar él, sale del congelado y el texto pendiente llega', args: ['reconecta.js', 'S3'], tag: 'RECONECTA', logs: 'last_logs_reconecta_s3.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Fase 2 Bluetooth, paso 3 — S6 (reconecta.js): caída real y vuelta: el otro se aleja 70 s: pocos intentos (solo mientras «cerca», con espera creciente; ≤ 5) y ninguno después; al volver a verlo reconecta en < 4 s sin esperar lo sorteado (lo que fallaba era la distancia) y el texto pendiente llega', args: ['reconecta.js', 'S6'], tag: 'RECONECTA', logs: 'last_logs_reconecta_s6.txt', checks: { resultado: (v) => v === 'OK' } },
+diff --git a/tests/sim/p6sinclave.js b/tests/sim/p6sinclave.js
+new file mode 100644
+index 00000000..946cbe86
+--- /dev/null
++++ b/tests/sim/p6sinclave.js
+@@ -0,0 +1,66 @@
++// P6 (diag. 3266 y 3283, S24: «Sin clave pública de nx1k1431cb» 7 veces en 40 s; docs/parches/diag3266_P6_sin_clave.md). Un contacto que
++// sigue en el protocolo 1 (el 1 ya no cifra: decisión A del dueño 08-12) entraba en los reintentos con reloj: cada uno, un kx a los relés
++// y 5 s de espera, y luego la vuelta de reenvío lo volvía a tomar. Ahora espera el HECHO (su paquete del 2):
++//  C1 un texto → 1 solo «Sin clave» y 1 solo kx en 12 s; queda ⏳ (nunca «!»)       (antes: ≥ 2 «Sin clave», un kx en cada intento)
++//  C2 se apunta en la espera del protocolo 2 y se le toca UNA vez (toque por pendientes, Fase A); otro texto: 0 kx y 0 toques nuevos
++//  C3 la vuelta de reenvío no lo toma mientras espera; al llegar su paquete (_markProto2) sale UNA vez
++//  C4 el diagnóstico automático no lo cuenta como «pendiente viejo» (no es un fallo de camino)
++// Uso: node p6sinclave.js [dir_build]   (roja antes: node p6sinclave.js builds/<anterior>)
++'use strict';
++const fs = require('fs');
++const path = require('path');
++const { importSrc, buildDir } = require('./srcmod');
++const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
++
++(async () => {
++  const r = { prueba: 'p6sinclave' }, fallos = [];
++  const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + String(info).slice(0, 200) : '')); };
++  const NX = 'nx1k1431cb';
++  global.window = { NEXO_E1_SEND_CUTOFF: 1 };
++  const contactos = [{ nexoId: NX, name: 'Ivan', publicKey: 'pk-ivan', proto: 1 }];
++  window.vaultLoadContacts = () => contactos;
++  const sinClave = []; const warn0 = console.warn;
++  console.warn = (...a) => { if (/Sin clave pública de/.test(a.join(' '))) sinClave.push(Date.now()); };
++  const { BleAckSystem } = await importSrc('ui/ble_ack.js');
++  const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js');
++  const kx = [], toques = [], reenvios = [], estados = [];
++  const b = Object.assign({}, BLE_KEY_METHODS, {
++    localNexoId: 'nxa0000001', getBLEContacts: () => contactos,
++    _sendKx: () => { kx.push(Date.now()); }, _sendKxRouted: () => { kx.push(Date.now()); },
++    _noteWakePending: (nx) => { toques.push(nx); }, _resendPendingMessages: (nx) => { reenvios.push(nx); },
++  });
++  const ack = Object.create(BleAckSystem.prototype);
++  Object.assign(ack, { ble: b, pendingAcks: new Map(), maxRetries: 5, _dispatchStatus: (id, st) => estados.push(st), _btAckWait: () => 0, _onAckTimeout: () => {},
++    _resolveNexoId: (d) => String(d).replace(/^net:/, '') });
++  b.ackSystem = ack;
++  b._sendMessageNative = (dev, c, mid, u, dst) => ack._ensurePeerKey(dev, dst, NX).then(() => ({}));
++  const manda = (id) => { const e = { msgId: id, deviceId: 'net:' + NX, content: '{"v":1,"t":"hola"}', retries: 0, resolve: () => {}, reject: () => {}, sentAt: Date.now(), t0: Date.now() };
++    ack.pendingAcks.set(id, e); ack._doSend(e); return e; };
++  const e1 = manda('msg_p6a');
++  await sleep(12000);
++  ok('C1_un_solo_sin_clave', sinClave.length === 1, 'sinClave=' + sinClave.length);
++  ok('C1_un_solo_kx', kx.length === 1, 'kx=' + kx.length);
++  ok('C1_queda_pendiente_nunca_falla', !estados.includes('failed') && estados.includes('pending'), estados.join(','));
++  const espera = !!(b._e1Wait && b._e1Wait.has(NX));
++  ok('C2_espera_su_paquete', espera);
++  ok('C2_un_toque', toques.length === 1, 'toques=' + toques.length);
++  manda('msg_p6b'); await sleep(300);
++  ok('C2_otro_texto_sin_kx_ni_toque', kx.length === 1 && toques.length === 1 && sinClave.length === 1, 'kx=' + kx.length + ' toques=' + toques.length);
++  [e1].forEach((e) => clearTimeout(e.timer)); ack.pendingAcks.forEach((e) => clearTimeout(e.timer));
++  // C3: la vuelta de reenvío real (ble_messages) no lo toma mientras espera; al llegar su paquete sale una vez
++  const { BLE_MESSAGE_METHODS } = await importSrc('ui/ble_messages.js');
++  const vuelta = Object.assign({}, BLE_MESSAGE_METHODS, { _e1Wait: b._e1Wait, ackSystem: ack, _callRadioHold: () => false, _isMsgInFlight: () => false, _noteWakePending: () => {}, _outboxNote: () => {} });
++  window.vaultGetPendingMessages = () => Promise.resolve([]);
++  try { vuelta._resendPendingMessages(NX); } catch (e) {}
++  ok('C3_la_vuelta_no_lo_toma', !(vuelta._resendRun && vuelta._resendRun.has(NX)));
++  b._markProto2(NX, 'pk-ivan'); b._markProto2(NX, 'pk-ivan');
++  await sleep(50);
++  ok('C3_sale_al_llegar_su_paquete_una_vez', reenvios.filter((x) => x === NX).length === 1 && !(b._e1Wait && b._e1Wait.has(NX)), 'reenvios=' + reenvios.length);
++  // C4: el diagnóstico automático salta a quien espera su paquete
++  const ad = fs.readFileSync(path.join(buildDir, 'src', 'ui', 'autodiag.js'), 'utf8');
++  ok('C4_autodiag_no_lo_cuenta', /bi\._e1Wait && bi\._e1Wait\.has\(nx\)/.test(ad));
++  console.warn = warn0;
++  r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
++  console.log('P6SINCLAVE ' + JSON.stringify(r));
++  process.exit(fallos.length ? 1 : 0);
++})().catch((e) => { console.log('P6SINCLAVE ' + JSON.stringify({ prueba: 'p6sinclave', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });
