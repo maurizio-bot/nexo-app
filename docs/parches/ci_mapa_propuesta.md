@@ -1,4 +1,16 @@
-# Propuesta para el dueño: CI de revisión con el mapa (11-12)
+# Dos carriles separados: revisión rápida por cambio y revisión completa nocturna (11-12) — DISEÑO DEL DUEÑO
+
+> **Decisión del dueño (11-12, ~21:40 México):** el trabajo y la revisión completa van **separados e independientes**: la sesión de
+> trabajo sigue con lo suyo (revisión rápida por cambio) y la completa corre aparte, de noche, sobre la última APK verde, sin frenar ni
+> estorbar al trabajo. Sustituye a «Lo que decide el dueño» de abajo.
+>
+> - **Carril 1 (trabajo, día y noche):** `rev/*` = pruebas del mapa + núcleo fijo + Kotlin si cambió + APK (~10–15 min) → publicar.
+> - **Carril 2 (completa, independiente):** las 515 en el CI sobre la última NEXOCHAT verde, **cada noche a las 02:00 México** (programada)
+>   y a mano cuando se quiera. No es requisito de ninguna APK, no usa la máquina de la sesión ni tokens. Verde → nada. Roja → la revisora
+>   busca la causa y qué APK la trajo, y va **primera en la cola** de la sesión de trabajo como arreglo de raíz.
+> - Los cambios que el mapa no ve (estilos, compilación, simulador, mapa viejo) siguen con revisión completa en el carril 1.
+
+## Propuesta original
 
 **Problema (dueño 11-12: «por cambios chicos nos tardamos mucho»):** cualquier cambio, aunque sea de una línea, cuesta ~1 h 10 a
 1 h 50: zona 20–50 min + **CI de revisión 36–40 min fijos** + publicar ~6 min. El CI corre **las 515 pruebas en cada revisión**.
