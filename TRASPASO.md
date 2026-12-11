@@ -8,6 +8,7 @@
 send_later ni create_session).
 
 ## Ahora
+- Última APK verde: **APK 3302** publicada y verde (nightly-3302, 05:31; sin cambios de la app, AREAS ya la registra).
 - **rev/2185d4c #3304 EN CURSO** (rama `deslizar`, subida 14:1x): lleva 1004237 (herramientas: zona por bloques, B27…), 8fe4f83
   (deslizar P1/P6 + `deslizarigual.js`) y 3e575d4 (PARCHE de big.js, B19) + NEXOCHAT juntado. Verde → `subir.js publicar 2185d4c`.
 - **Causa medida de #3303:** la prueba esperaba `route()` truthy, y con el Bluetooth listo da 'l2' al momento; si el Wi-Fi tardaba
