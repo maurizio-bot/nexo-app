@@ -440,6 +440,21 @@ export const BLE_KEY_METHODS = {
     c.proto2At = Date.now();
     _saveBLEContacts(contacts);
     console.log('[E2E] ' + nx + ': protocolo 2');
+    // P6: lo que esperaba su paquete sale ahora, una vez (el hecho, no un reloj)
+    if (this._e1Wait && this._e1Wait.delete(nx)) { var self = this; setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 0); }
+  },
+
+  // P6 (diag. 3266/3283): el contacto sigue en el protocolo 1 y lo pendiente espera su paquete del 2. Se apunta una vez: el reenvío deja de
+  // intentarlo (_resendPendingMessages) y entra al toque por pendientes (su app dormida no contesta el kx por internet; despierta, contesta).
+  _e1Note(nexoId) {
+    var nx = _normId(nexoId);
+    if (!nx) return;
+    if (!this._e1Wait) this._e1Wait = new Set();
+    if (this._e1Wait.has(nx)) return;
+    this._e1Wait.add(nx);
+    this._e1WaitAt = this._e1WaitAt || new Map(); this._e1WaitAt.set(nx, Date.now());
+    console.log('[E2E] ' + nx + ': lo pendiente espera su paquete del protocolo 2 (sin reintentos; sale al llegar)'); // i18n-ok: registro
+    if (typeof this._noteWakePending === 'function') this._noteWakePending(nx);
   },
 
   _notePeerBundle(nexoId, b) {
