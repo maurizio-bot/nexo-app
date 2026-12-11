@@ -206,11 +206,11 @@ archivos comunes ~65 min porque `prepush.js` nunca tuvo mapa (regla D: 244 de 54
 revisar antes de publicar; avisos del CI vistos 13–19 min tarde por esperar con `sleep`; dos zonas juntas por error; una prueba
 aflojada (`=== 3` → `>= 3`) sin buscar la causa; Kotlin escrito sin compilar. Cada bloqueo cierra una de esas causas.
 
-**Por qué B23–B25 (medido 09–11-12, `docs/parches/reglas_11-12.md`):** 10-12 17:43 la sesión de trabajo esperó la zona de (b)9 en primer
+**Por qué B23–B25 (medido 09–11-12, `docs/historial/parches_hasta_11-12/reglas_11-12.md`):** 10-12 17:43 la sesión de trabajo esperó la zona de (b)9 en primer
 plano con P7 listo para adelantar; las APK 3266, 3274 y 3278 salieron con el mismo texto de novedades y el CI #3286 salió rojo solo por
 NOVEDADES (588 > 500); al empezar, la sesión de trabajo leyó 76 KB de la transcripción de la anterior.
 
-**Por qué B26 (dueño 11-12, `docs/parches/reglas_b26.md`):** el Paso 4.3 estaba escrito sin gancho y no se cumplía: la 3285 tardó
+**Por qué B26 (dueño 11-12, `docs/historial/parches_hasta_11-12/reglas_b26.md`):** el Paso 4.3 estaba escrito sin gancho y no se cumplía: la 3285 tardó
 ~30 min en llegar al TRASPASO y la 3290 (P6) salió verde sin estar en ningún documento.
 
 Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).

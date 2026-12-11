@@ -1,6 +1,6 @@
 # Esperas de los caminos: primero los hechos, el tiempo solo como red
 
-> **Estado (09-12-2026):** PROPUESTA, sin código todavía. Origen: dueño 09-12 (sesión «Diagnóstico automático NEXO», diag. c283 3248
+> **Estado (11-12-2026):** VIGENTE, sin código aún (W1–W13 en `docs/PLAN_TOP3.md` filas 4 y 7; comprobación en §Aceptación). Origen: dueño 09-12 (sesión «Diagnóstico automático NEXO», diag. c283 3248
 > lan→ble con c95d): «en lugar de por tiempo, por acciones; si conecta, bien; si no, se cambia, sin tiempo de espera».
 > Inventario hecho sobre NEXOCHAT fc767c5. Índice: `docs/INDICE.md`.
 
