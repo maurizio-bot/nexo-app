@@ -41,11 +41,18 @@ class NostrRelay {
     this.wss.on('connection', (ws, req) => { ws.tag = String((req && req.url) || ''); if (this._asleep && Array.from(this._asleep).some((t) => ws.tag.indexOf(t) >= 0)) ws.mute = true; this._conn(ws); });
     return this.url;
   }
-  stop() { if (this.wss) this.wss.clients.forEach((c) => c.terminate()); return new Promise((r) => (this.wss ? this.wss.close(() => r()) : r())); }
+  stop() { clearInterval(this._ruido); if (this.wss) this.wss.clients.forEach((c) => c.terminate()); return new Promise((r) => (this.wss ? this.wss.close(() => r()) : r())); }
   // Cortar las conexiones de un "teléfono" (pruebas): los clientes se reconectan solos
   dropAll() { this.wss.clients.forEach((c) => c.terminate()); }
   // Conexiones MUDAS (pruebas, diagnóstico S24 3010): las que ya están abiertas siguen abiertas pero el relé no lee ni manda
   // nada por ellas — como una conexión muerta tras un rato en segundo plano, que el teléfono aún cree abierta. Las nuevas van bien.
+  // (b)9: conexión «medio cerrada» de las que abiertas ahora: lo que el cliente MANDA ya no llega (ni EVENT ni REQ: sin OK ni EOSE), pero
+  // le siguen llegando cosas (un NOTICE cada `ms`). Las conexiones nuevas (tras reconectar) funcionan bien.
+  medioCerrar(ms) {
+    this.wss.clients.forEach((c) => { c.sordo = true; });
+    clearInterval(this._ruido);
+    this._ruido = setInterval(() => this.wss.clients.forEach((c) => { if (c.sordo && c.readyState === 1) c.send(JSON.stringify(['NOTICE', 'ruido'])); }), ms || 500);
+  }
   muteAll() { this.wss.clients.forEach((c) => { c.mute = true; }); }
   // 3085: solo las de un teléfono (su dirección de relé lleva «?p=<nombre>»): las conexiones que quedan colgadas del Wi-Fi viejo
   muteTag(tag) { let n = 0; this.wss.clients.forEach((c) => { if ((c.tag || '').indexOf(tag) >= 0) { c.mute = true; n++; } }); return n; }
@@ -129,7 +136,7 @@ class NostrRelay {
       ws.inFree = at; ws.inQ.push({ data, at }); pumpIn();
     });
     const handle = (data) => {
-      if (ws.mute) return;
+      if (ws.mute || ws.sordo) return;
       let m;
       try { m = JSON.parse(String(data)); } catch (e) { send(['NOTICE', 'invalid json']); return; }
       if (!Array.isArray(m)) return;
@@ -165,7 +172,7 @@ class NostrRelay {
             }
           }));
         }
-        send(['OK', ev.id, true, '']);
+        if (!this.opts.muteOk) send(['OK', ev.id, true, '']); // (b)9: muteOk = relé «mudo para escribir» (guarda y reparte, nunca confirma)
       } else if (m[0] === 'REQ') {
         const sub = m[1], filters = m.slice(2);
         if (this.opts.authRequired && !ws.authed.size) { send(['CLOSED', sub, 'auth-required: identifícate para leer mensajes privados']); return; }

@@ -287,8 +287,11 @@ export const netRelays = {
       self._send(r, ['REQ', sub, { ids: [RELAY_PROBE_ID], limit: 1 }]);
       setTimeout(function() { if (r.ws === ws && r.open && (r.rxAt || 0) >= t0) self._send(r, ['CLOSE', sub]); }, SEND_PROBE_MS);
     });
-    setTimeout(function() { cb(list.some(function(r) { return r.open && (r.rxAt || 0) >= since; })); }, SEND_PROBE_MS);
+    // (b)9: vivo = contestó la pregunta o un OK desde `since` (lo que MANDO le llega). Antes bastaba que llegara cualquier cosa (rxAt): una
+    // conexión que recibe pero no saca lo que escribo (medio cerrada tras un cambio de red, o un relé mudo) pasaba por viva
+    setTimeout(function() { cb(list.some(function(r) { return r.open && self._contesta(r, since); })); }, SEND_PROBE_MS);
   },
+  _contesta(r, since) { return (r.probeOkAt || 0) >= since || (r.okAt || 0) >= since; },
   // 3085 (dueño 14-11: «el S24 cambia de Wi-Fi a datos en automático y muy rápido, ¿por qué nosotros somos lentos?»): la app solo
   // escuchaba «entré a un Wi-Fi»; al pasar de Wi-Fi a datos (o al revés) sus conexiones a los relés quedaban colgadas de la red vieja
   // —abiertas para la app, muertas de verdad— hasta que fallaban o hasta la comprobación de relés callados (redcambio.js: lo que le
@@ -326,9 +329,10 @@ export const netRelays = {
   },
   // 3011: los relés que no dijeron nada desde `since` (a un envío sin respuesta de ninguno) se dan por muertos
   // only (3151): el envío iba solo a esos (el relé propio): los demás no tenían por qué contestar
-  _dropSilent(since, why, only) {
+  // porOk ((b)9): tras una pregunta sin respuesta, muerto = no contestó ni la pregunta ni un OK (aunque siga recibiendo cosas)
+  _dropSilent(since, why, only, porOk) {
     var self = this;
-    self.relays.forEach(function(r, u) { if (r.open && r.ws && (r.rxAt || 0) < since && (!only || only.indexOf(u) >= 0)) self._dropDead(u, r, why); });
+    self.relays.forEach(function(r, u) { if (r.open && r.ws && (porOk ? !self._contesta(r, since) : (r.rxAt || 0) < since) && (!only || only.indexOf(u) >= 0)) self._dropDead(u, r, why); });
   },
   // 3011: cierra una conexión muerta SIN esperar su cierre (en una conexión muerta puede tardar minutos) y reconecta ya
   _dropDead(url, r, why) {
@@ -548,17 +552,22 @@ export const netRelays = {
       else if (m[0] === 'EOSE' || m[0] === 'CLOSED') fj.done();
       return;
     }
+    // (b)9: la respuesta a la pregunta mínima de un envío (sub «pb…») prueba que lo que YO mando llega; rxAt solo prueba que recibo
+    if ((m[0] === 'EOSE' || m[0] === 'CLOSED') && typeof m[1] === 'string' && m[1].indexOf('pb') === 0) { r.probeOkAt = Date.now(); return; }
     if (m[0] === 'EOSE') { r.eoseAt = Date.now(); if (typeof m[1] === 'string' && m[1].indexOf('pa') === 0) { this._send(r, ['CLOSE', m[1]]); return; } } // puerta de llegadas (net_link.arrivalsSettled)
     if (m[0] === 'EVENT' && m[2] && r.subP && m[1] === r.subP) { if (m[2].kind === PRES_KIND) this._onEvent(m[2]); } // 06-12: la de presencia (puente)
     else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); this._onEvent(m[2]); }
     else if (m[0] === 'EOSE' && m[1] === r.sub) { r.liveSub = r.sub; if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
     else if (m[0] === 'OK') {
+      r.okAt = Date.now(); // (b)9: contestó a algo que publiqué (sí o no): lo que mando le llega
       // 3348: un «no» por límite o castigo pone al relé en pausa para publicar, aunque nadie espere ya esa respuesta (otro relé dijo OK
       // antes): si no, se le seguía mandando todo y cada sobre era otra infracción. No por la respuesta a una identificación (NIP-42).
       if (m[2] === false && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayLimitNote === 'function') this._relayLimitNote(url, r, m[3], m[1]);
       // Fase 1 (republicar el mismo evento): «duplicate: ya lo tengo» = guardado, aunque algún relé lo diga con OK false (NIP-01)
       var okD = !!m[2] || /^duplicate:/i.test(String(m[3] || ''));
-      if (!(r.authIds && r.authIds.has(m[1])) && typeof this._relayScore === 'function') this._relayScore(url, r, okD, m[3]); // fase 1 B.5.3: puntuar
+      if (okD) r._sinOkN = 0; // (b)9: confirma: se acaba la racha «sin OK»
+      var tardio = !!(r._sinOkIds && r._sinOkIds.delete(m[1])); // (b)9: ya contado como «sin OK» (no se cuenta dos veces)
+      if (!tardio && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayScore === 'function') this._relayScore(url, r, okD, m[3]); // fase 1 B.5.3: puntuar
       if (typeof this._relayResult === 'function') this._relayResult(r.realUrl || url, m[1], okD, m[3]); // dueño 06-12: conteo real para el diagnóstico
       var fn = r.waits.get(m[1]); if (fn) { r.waits.delete(m[1]); fn(okD, m[3]); }
     }

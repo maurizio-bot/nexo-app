@@ -47,7 +47,10 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const oks = await Promise.all(Array.from({ length: 3 }, (_, i) => net._publish(net._marcar(ev('texto' + i), 'chat')).then(() => true, () => false)));
   await sleep(300);
   ok('C2_ningun_no_del_relé_lleno', no1() === 0, 'no=' + no1());
-  ok('C2_textos_guardados_en_el_otro', oks.every(Boolean) && (r2.stats.events || 0) - antesR2 >= 3, 'r2=' + ((r2.stats.events || 0) - antesR2));
+  // solo los 3 textos (kind 1059 «textoN»): al conectar la app publica también su evento de estado (kind 30078, d:nx), que es legítimo
+  // (medido 10-12: r2 = 3 textos + 1 de estado; contar todos los sobres daba 4 y la prueba se había aflojado a «>= 3»)
+  const textosR2 = r2.events.filter((e) => e.kind === S.KIND && /^texto\d$/.test(e.content)).length;
+  ok('C2_textos_guardados_en_el_otro', oks.every(Boolean) && textosR2 === 3, 'r2 textos=' + textosR2 + ' sobres=' + ((r2.stats.events || 0) - antesR2));
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('BGCUPO ' + JSON.stringify(r));

@@ -1,5 +1,6 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
+var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000; // (b)9: relé que no confirma lo que publico
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
 import { huellaUniverso, escuchaEn, destinosReparto, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
@@ -382,6 +383,24 @@ export const netPublish = {
       console.log('[NET] Puntos de los relés: ' + txt.join(' · ')); // i18n-ok: registro
     }
   },
+  // (b)9 «relé mudo para escribir» (dueño 09-12: «Conectando…» y mensajes que tardan): un relé que manda lo que leo pero NO contesta OK a lo
+  // que publico no bajaba de puntos (solo se anotaba al llegar un OK/no) y seguía entrando en las 2 copias; cada envío esperaba por él.
+  // Ahora el OK que no llega en COPIAS.OK_MS cuenta como publicado sin OK, y SIN_OK_SEGUIDOS seguidos lo ponen en pausa corta para
+  // publicar (entra otro de su lectura o de reserva). Un OK que llega tarde no se cuenta dos veces y quita la racha.
+  _sinOk(r, id) {
+    if (!r || r.gw) return;
+    var ids = r._sinOkIds || (r._sinOkIds = new Set()); ids.add(id); if (ids.size > 200) ids.delete(ids.values().next().value);
+    this._relayScore(r.url, r, false, 'sin OK');
+    r._sinOkN = (r._sinOkN || 0) + 1;
+    var self = this, now = Date.now();
+    // que llegue manda: si es el ÚLTIMO relé abierto sin pausa, no se le pausa (la conexión del teléfono se revisa por _dropSilent)
+    var otros = Array.from(this.relays.values()).some(function(x) { return x !== r && !x.gw && x.open && !self.relayCooling(x, now); });
+    if (r._sinOkN >= SIN_OK_SEGUIDOS && otros) {
+      r._sinOkN = 0;
+      if ((r.coolUntil || 0) < now + SIN_OK_PAUSA_MS) { r.coolUntil = now + SIN_OK_PAUSA_MS; r.limitKind = 'no-confirma'; r.limitAt = now; }
+      console.log('[NET] ' + _relayHost(r.url || '') + ' no confirma lo que publico (' + SIN_OK_SEGUIDOS + ' sin OK seguidos): pausa de ' + Math.round(SIN_OK_PAUSA_MS / 1000) + ' s para publicar'); // i18n-ok: registro
+    }
+  },
   _ordenReles(urls) { return ordenarReles(urls, this._puntos || {}, Date.now()); },
   // 06-12 (condición 8): los relés de un envío (objetos) en el orden en que se usan: las COPIAS.N primeras son las copias; el resto, reserva.
   // Por puntuación, sin los que están cerca de su tope este minuto (se desvía antes del castigo), con más hueco libre y rotando.
@@ -721,7 +740,7 @@ export const netPublish = {
       // copia tardía que luego dice OK también cuenta). Sin anuncio (o a todos los míos): como siempre, a todos y basta un OK.
       var need = lee ? Math.min(COPIAS.N, open.length + reserva.length) : 1;
       var done = false, fin = false, why = '', oks = 0, vivos = 0, esperan = 0, alguno = false, copiaT = [];
-      var enviados = [], sentTo = [];
+      var enviados = [], sentTo = [], contestaron = 0; // (b)9: relés que dijeron OK o no a ESTE sobre
       // L3 (auditoría 28-10): al terminar (OK, rechazo o timeout) se quita ev.id de TODOS los relés a los que se mandó;
       // antes solo lo borraba el que contestaba OK, y con un relé que acepta pero nunca manda OK, r.waits crecía toda la
       // conexión (fuga lenta).
@@ -750,7 +769,7 @@ export const netPublish = {
         vivos++; esperan++;
         r.waits.set(ev.id, function(ok, msg) {
           if (fin || contesto) return;
-          contesto = true; esperan--; if (!tarde) vivos--;
+          contesto = true; contestaron++; esperan--; if (!tarde) vivos--;
           if (ok) {
             oks++;
             if (!done) {
@@ -766,6 +785,10 @@ export const netPublish = {
           alguno = true; self._relayCount(r, ev, Date.now());
           if (deReserva) console.log('[RUTA] Otra copia de un sobre' + (nx ? ' a ' + nx : '') + ' por ' + _relayHost(r.url || '') + ' (la de otro relé no dio OK a tiempo o dijo que no)'); // i18n-ok: registro
           if (lee && reserva.length) copiaT.push(setTimeout(function() { if (fin || contesto || tarde) return; tarde = true; vivos--; siguiente(); }, COPIAS.OK_MS));
+          // (b)9: sin OK de ESTE relé en COPIAS.OK_MS cuenta como publicado SIN OK (baja puntos; N seguidos → pausa «no confirma»). Aparte de
+          // copiaT, que se borra al terminar: si otros confirmaron antes, el mudo también tiene que contar (si no, nunca bajaba).
+          var tEnvio = Date.now();
+          setTimeout(function() { if ((r.okAt || 0) < tEnvio) self._sinOk(r, ev.id); }, COPIAS.OK_MS);
         } else { r.waits.delete(ev.id); contesto = true; vivos--; esperan--; }
       };
       // 3011: sin respuesta de NINGÚN relé → los que no dijeron nada desde el envío están muertos: se reconectan (el reintento va por una conexión nueva)
@@ -783,11 +806,12 @@ export const netPublish = {
       // del teléfono: se reconectan ya (≈5 s, antes 12) y el envío se reintenta por las conexiones nuevas. Con que uno conteste algo
       // (van lentos), se espera como siempre. No por un puente Bluetooth (sus tiempos son otros).
       if (!open.some(function(r) { return r.gw; })) early = setTimeout(function() {
-        if (done || enviados.some(function(r) { return (r.rxAt || 0) >= tSent; })) return;
+        // (b)9: «dijo algo» = contestó ESTE sobre; que llegue otra cosa (rxAt) no prueba que lo que mando le llegue
+        if (done || contestaron) return;
         self._sendProbe(enviados.slice(), tSent, function(alive) {
           if (done || alive) return;
           done = true; terminar();
-          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', sentTo);
+          self._dropSilent(tSent, 'sin respuesta a un envío ni a una comprobación en ' + Math.round((Date.now() - tSent) / 1000) + ' s', sentTo, true);
           reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
         });
       }, SEND_SILENT_MS);
