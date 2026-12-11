@@ -1,3 +1,16 @@
+diff --git a/NOVEDADES.md b/NOVEDADES.md
+index 92ef9d1..d45f94e 100644
+--- a/NOVEDADES.md
++++ b/NOVEDADES.md
+@@ -21,7 +21,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
+ 
+ <!-- APK -->
+ <es-419>
+-- Sin cambios visibles: mejora interna de cómo se prueba y se entrega la app.
++- Archivos grandes: si empiezan a salir por Bluetooth y vuelve el Wi-Fi, se pasan al Wi-Fi a mitad y siguen desde donde iban (mucho más rápido).
+ </es-419>
+ <!-- /APK -->
+ 
 diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/BigFile.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/BigFile.kt
 index ed3b2ef..8f05371 100644
 --- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/BigFile.kt
@@ -76,10 +89,20 @@ index ed3b2ef..8f05371 100644
          beforeAck?.invoke()
          rawOut.apply { write(1); flush() }
 diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt
-index 2284841..fdd4a6b 100644
+index 2284841..0238870 100644
 --- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt
 +++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt
-@@ -931,6 +931,7 @@ class NexoBlePlugin : Plugin() {
+@@ -318,8 +318,7 @@ class NexoBlePlugin : Plugin() {
+ 
+     @PluginMethod fun updateNotify(call: PluginCall) = updateNotifyImpl(call)
+ 
+-    @PluginMethod
+-    fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }
++    @PluginMethod fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }
+ 
+     @PluginMethod fun updateInstall(call: PluginCall) = updateInstallImpl(call)
+ 
+@@ -931,6 +930,7 @@ class NexoBlePlugin : Plugin() {
      @PluginMethod fun bigServeL2(call: PluginCall) = bigServeL2Impl(call)
  
      @PluginMethod fun bigSendL2(call: PluginCall) = bigSendL2Impl(call)
