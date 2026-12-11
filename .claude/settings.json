@@ -65,6 +65,10 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_silencio.js\" Stop",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_revisora.js\""
           }
         ]
       }

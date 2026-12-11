@@ -754,7 +754,10 @@ function runOne(sc) {
   for (const sc of solas) { if (parada) break; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
   if (parada) console.log('(CI_PARA: paré a la primera roja; sin correr: ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ')');
   let bad = results.filter((r) => r.fails.length); const inestables = [];
-  const badSolas = bad.filter((r) => r.sc.solo); bad = bad.filter((r) => !r.sc.solo);
+  // 11-12 (#3304: «AL INSTANTE en Agregar» 1,6 s con tope 1,5 en el CI; local 0,5 s ×3 y NEXOCHAT 1,4 s): la «sola» que cae una vez
+  // también se repite (ya corría sola, pero en una máquina del CI recién arrancada); sigue saliendo nombrada como INESTABLE (B13)
+  let badSolas = bad.filter((r) => r.sc.solo); bad = bad.filter((r) => !r.sc.solo);
+  if (badSolas.length && badSolas.length <= RETRY_MAX && !bad.length) { bad = badSolas; badSolas = []; }
   // 30-11 (3186–3189 fallaron cada vez en una prueba de TIEMPOS distinta, con 3 pruebas a la vez en la máquina chica del CI): la que
   // falla se repite SOLA al final. Si sola pasa, era la carga («inestable», se avisa y no frena la APK); si vuelve a fallar, es un fallo
   // de verdad. Con muchas caídas a la vez no se repite nada (algo se rompió de verdad y repetir solo alarga el CI).

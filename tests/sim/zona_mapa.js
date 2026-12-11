@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
-const { funcionesSrc } = require('./cobertura_mapa');
+const { funcionesSrc, funcionesSrcDet, deRangos } = require('./cobertura_mapa');
 
 const SIM = __dirname;
 const ROOT = path.resolve(SIM, '../..');
@@ -96,6 +96,48 @@ function lineasUtiles(base, archivo, txtBase, txtNuevo) {
   return ls;
 }
 
+// v2 (11-12, zona por BLOQUES): como lineasUtiles pero una inserción es un HUECO entre dos líneas de base ({ hueco: a } = entre a y a+1),
+// no las dos líneas: así lo añadido dentro de un `if` cuenta como de ese `if`, no de la línea de su cabecera. Cambios: { l }.
+function puntosUtiles(base, archivo, txtBase, txtNuevo) {
+  let hs, fnsNuevo, ast;
+  try {
+    hs = trozos(base, archivo);
+    ast = acornDe().parse(txtNuevo, { ecmaVersion: 'latest', sourceType: 'module', locations: true, allowHashBang: true });
+    fnsNuevo = funcionesSrc(txtNuevo);
+  } catch (e) { return lineasCambiadas(base, archivo).map((l) => ({ l })); }
+  const ps = [];
+  for (const h of hs) {
+    if (inocuo(h, fnsNuevo, ast, txtBase)) continue;
+    if (h.nb === 0) ps.push({ hueco: h.b }); else for (let l = h.b; l < h.b + h.nb; l++) ps.push({ l });
+  }
+  return ps;
+}
+// v2, PURA: pruebas del mapa afectadas por UN punto cambiado de un archivo (det = funcionesSrcDet de la versión de BASE).
+// Devuelve { pruebas, motivo } o null si el punto cae fuera de toda función (nivel superior: lo decide quien llama).
+//  1. función más interna que contiene el punto; si ninguna prueba la ejecutó, la que la envuelve (como v1);
+//  2. dentro de ella, la SENTENCIA del punto: en una línea, la más externa que EMPIEZA en esa línea (la cabecera de un `if` es el `if`
+//     entero) y, si ninguna empieza ahí, la más interna que la contiene; en un hueco, la más interna que lo abarca;
+//  3. pruebas = las que ejecutaron la función y no tienen esa sentencia entre sus «no corridas». Sin sentencia (cabecera de la función,
+//     flecha de una expresión) = toda la función, como v1. Si ninguna prueba corrió esa sentencia, ninguna del mapa la puede notar:
+//     quedan las nuevas, las de la prueba cambiada y las contrapruebas al azar (prepush.js), y el CI de rev/* corre TODAS igual.
+function pruebasDePunto(mapa, f, det, punto) {
+  const dentro = (x) => (punto.hueco !== undefined ? x.ini <= punto.hueco && punto.hueco + 1 <= x.fin : x.ini <= punto.l && punto.l <= x.fin);
+  const cont = det.fns.filter(dentro).sort((a, b) => b.ini - a.ini || a.fin - b.fin);
+  if (!cont.length) return null;
+  const corto = path.basename(f);
+  for (const fn of cont) {
+    const ts = ejecutan(mapa, f, fn.i);
+    if (!ts.length) continue;
+    let s = null;
+    if (punto.hueco === undefined) s = fn.sents.filter((x) => x.ini === punto.l).sort((a, b) => b.fin - a.fin || a.k - b.k)[0] || null;
+    if (!s) s = fn.sents.filter(dentro).sort((a, b) => (b.ini - a.ini) || (a.fin - b.fin) || (b.k - a.k))[0] || null;
+    if (!s) return { pruebas: ts, motivo: 'ejecuta la función cambiada de ' + corto + ':' + fn.ini };
+    const noCorre = (t) => deRangos(((mapa.noejec[t] || {})[f] || {})[fn.i]).includes(s.k);
+    return { pruebas: ts.filter((t) => !noCorre(t)), motivo: 'ejecuta el bloque cambiado de ' + corto + ':' + s.ini };
+  }
+  return { pruebas: [], motivo: '' };
+}
+
 // Selección por el mapa: Map(prueba → motivo). opts: { base, changed (rutas), mapa, edadH }
 function elige({ base, changed, mapa, edadH }) {
   const elegidas = new Map();
@@ -123,6 +165,16 @@ function elige({ base, changed, mapa, edadH }) {
     if (txtBase === null || txtBase !== txtMapa) { for (const t of tocan(mapa, f)) add(t, 'ejecuta ' + corto + ' (cambió desde el mapa: archivo entero)'); continue; }
     let fns; try { fns = funcionesSrc(txtBase); } catch (e) { fns = null; }
     if (!fns || fns.length !== mapa.funciones[f]) { for (const t of tocan(mapa, f)) add(t, 'ejecuta ' + corto + ' (funciones distintas del mapa: archivo entero)'); continue; }
+    // v2: mapa con bloques y las mismas sentencias que midió (firma) → por SENTENCIA; si no, por función como siempre
+    let det = null; if (mapa.version >= 2 && mapa.noejec && mapa.firmas && mapa.firmas[f]) { try { det = funcionesSrcDet(txtBase); } catch (e) { det = null; } }
+    if (det && det.firma === mapa.firmas[f]) {
+      for (const p of puntosUtiles(base, f, txtBase, texto)) {
+        const r = pruebasDePunto(mapa, f, det, p);
+        if (r === null) { for (const t of tocan(mapa, f)) add(t, 'carga ' + corto + ' (cambió su nivel superior, línea ' + (p.l || p.hueco) + ')'); continue; }
+        for (const t of r.pruebas) add(t, r.motivo);
+      }
+      continue;
+    }
     for (const l of lineasUtiles(base, f, txtBase, texto)) {
       // la función más interna que contiene la línea; si nadie la ejecutó, la que la envuelve (hasta el nivel superior)
       const cont = fns.filter((x) => x.ini <= l && l <= x.fin).sort((a, b) => b.ini - a.ini);
@@ -140,6 +192,26 @@ function elige({ base, changed, mapa, edadH }) {
 // ---- CACHÉ: prueba verde con el mismo código que ejecuta → no se repite ----
 const leeCache = () => { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch (e) { return { verdes: {}, rojas: {}, secs: {}, diaria: null }; } };
 const guardaCache = (c) => { fs.mkdirSync(path.dirname(CACHE), { recursive: true }); fs.writeFileSync(CACHE + '.tmp', JSON.stringify(c)); fs.renameSync(CACHE + '.tmp', CACHE); };
+
+// 11-12 (ejecutor: «al reiniciar la zona empieza de cero»): cada línea de resultado de ci.js se apunta en la caché AL MOMENTO (prepush.js
+// guarda tras cada una), no solo al final: una zona cortada o relanzada con otro código salta lo ya verde con el mismo código que ejecuta.
+// clave(f) = huella de la prueba (lo que ejecuta) o, sin mapa, «arbol:<huella del árbol>»: mismo código + misma prueba = mismo resultado.
+// «≈ INESTABLE (pasa sola, falló con carga)» = ci.js la repitió SOLA y pasó (si falla dos veces sale «✗✗» y es roja): no es roja de 7
+// días (antes la caché la apuntaba así y la ponía primera en cada zona durante una semana); tampoco se guarda como verde: se repite.
+const RES = /^(✓|✗|≈ INESTABLE \(pasa sola, falló con carga\):) (.*?) \((\d+) s\)/;
+function apuntaLinea(cache, linea, porNombre, clave, ahora) {
+  const m = RES.exec(linea);
+  const f = m && porNombre.get(m[2]);
+  if (!f) return null;
+  cache.secs[f] = Math.max(Number(m[3]), m[1] === '✓' ? 0 : cache.secs[f] || 0);
+  if (m[1] === '✓') { const k = clave(f); if (k && !((cache.rojasRun || {})[f] !== undefined)) cache.verdes[f] = k; return { f, estado: 'verde' }; }
+  const rr = cache.rojasRun || (cache.rojasRun = {});
+  if (m[1] === '✗') { if (!(f in rr)) rr[f] = cache.rojas[f] || null; cache.rojas[f] = ahora || new Date().toISOString(); delete cache.verdes[f]; return { f, estado: 'roja' }; }
+  // el ✗ de esta misma corrida era la carga: se deshace (vuelve la fecha de roja que hubiera antes, si había)
+  if (f in rr) { if (rr[f]) cache.rojas[f] = rr[f]; else delete cache.rojas[f]; }
+  delete cache.verdes[f]; (cache.notas || (cache.notas = {}))[f] = 'inestable: pasó al repetirla sola ' + (ahora || new Date().toISOString());
+  return { f, estado: 'inestable' };
+}
 
 // huella de lo que ejecuta una prueba: su archivo, los ayudantes del simulador, lo que no es JS de src (estilos, página) y, de cada
 // archivo de src que tocó, su nivel superior + el texto de las funciones que ejecutó (si el archivo no es el que midió el mapa: entero)
@@ -182,4 +254,4 @@ function huellaFija() { // ayudantes de tests/sim (no son escenarios) + lo que n
   return (fija = h.digest('hex'));
 }
 
-module.exports = { elige, lineasUtiles, inocuo, trozos, leeCache, guardaCache, huellaPrueba, distintosDelMapa, CACHE };
+module.exports = { elige, lineasUtiles, puntosUtiles, pruebasDePunto, apuntaLinea, inocuo, trozos, leeCache, guardaCache, huellaPrueba, distintosDelMapa, CACHE };

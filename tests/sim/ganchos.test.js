@@ -153,6 +153,9 @@ try {
   ok(S.problemas(repo, () => ({ estado: 'verde' })).length === 0, 'B4: limpio y empujado no debe frenar');
   fs.writeFileSync(path.join(repo, 'src/a.js'), '3\n');
   ok(S.problemas(repo, () => ({ estado: 'verde' })).some((p) => /sin commit/.test(p)), 'B4: código sin commit frena');
+  // 11-12 (el cierre gastaba turnos en vacío mientras la zona corría en fondo): con SU zona viva no frena, y lo dice en una línea
+  { const notas = []; ok(S.problemas(repo, () => ({ estado: 'verde' }), { zonas: new Map([[repo, 4242]]), notas }).length === 0 && /Zona viva \(pid 4242\)/.test(notas[0] || ''), 'B4 (11-12): código sin commit con su zona VIVA no frena el cierre y lo dice en una línea'); }
+  ok(S.problemas(repo, () => ({ estado: 'verde' }), { zonas: new Map([['/otra/carpeta', 1]]) }).some((p) => /sin commit/.test(p)), 'B4 (11-12): una zona viva de OTRA carpeta no lo libra');
   sh('git commit -qam c3');
   ok(S.problemas(repo, () => ({ estado: 'verde' })).some((p) => /no están en GitHub/.test(p)), 'B4: commit sin empujar frena');
   sh('git push -q origin main');

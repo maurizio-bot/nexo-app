@@ -108,7 +108,9 @@ const huellas = {}; for (const f of files) huellas[f] = cob ? ZM.huellaPrueba(f,
 const sinCache = process.env.PREPUSH_SIN_CACHE === '1';
 const inestCI = new Set(); try { for (const n of Object.keys(require('./inestables.json').inestables || {})) for (const sc of scen) if (sc.name === n) inestCI.add(sc.file); } catch (e) { /* sin lista */ }
 const rojaReciente = (f) => cache.rojas[f] && Date.now() - Date.parse(cache.rojas[f]) < 7 * 864e5;
-const cacheVale = (f) => !sinCache && huellas[f] && cache.verdes[f] === huellas[f] && !inestCI.has(f) && !rojaReciente(f);
+// 11-12: sin mapa (o prueba fuera del mapa) la clave es «arbol:<huella de todo el código>» + la prueba: mismo árbol = mismo resultado
+const claveCache = (f) => huellas[f] || ('arbol:' + huella0);
+const cacheVale = (f) => !sinCache && cache.verdes[f] === claveCache(f) && !inestCI.has(f) && !rojaReciente(f);
 if (!process.env.PREPUSH_SOLO && sel.length) {
   const resto = files.filter((f) => !why.has(f) && !cacheVale(f));
   const azar = (n) => { const out = []; while (out.length < n && resto.length) out.push(resto.splice(Math.floor(Math.random() * resto.length), 1)[0]); return out; };
@@ -157,7 +159,10 @@ if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1
 const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: '1' }, retoma ? { CI_RESUME: logPath } : {});
 const status = await new Promise((res) => {
   const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
-  const out = (d) => { process.stdout.write(d); try { fs.appendFileSync(logPath, d); } catch (e) { /* disco: la pantalla sigue */ } };
+  // 11-12: cada resultado entra en la caché al momento (una zona cortada o relanzada con otro código no repite lo ya verde)
+  const porNombre0 = new Map(scen.map((sc) => [sc.name, sc.file])); let resto0 = ''; cache.rojasRun = {};
+  const alMomento = (d) => { resto0 += d; const ls = resto0.split('\n'); resto0 = ls.pop(); let c = false; for (const l of ls) if (ZM.apuntaLinea(cache, l, porNombre0, claveCache)) c = true; if (c) try { ZM.guardaCache(cache); } catch (e) { /* disco */ } };
+  const out = (d) => { process.stdout.write(d); try { fs.appendFileSync(logPath, d); } catch (e) { /* disco: la pantalla sigue */ } try { alMomento(String(d)); } catch (e) { /* la caché no frena la zona */ } };
   ch.stdout.on('data', out); ch.stderr.on('data', out);
   ch.on('close', (code) => res(code));
 });
@@ -167,16 +172,11 @@ try { fs.appendFileSync(logPath, verdict + '\n'); } catch (e) { /* idem */ }
 ST.escribir(Object.assign(ST.leer() || {}, { fin: new Date().toISOString(), verde: status === 0 }));
 // ZONA P2: se apunta qué pasó (caché por huella, rojas con su fecha, segundos) para la próxima
 try {
-  const porNombre = new Map(scen.map((sc) => [sc.name, sc.file])), estado = {};
-  for (const l of fs.readFileSync(logPath, 'utf8').split('\n')) {
-    const m = /^(✓|✗|≈ INESTABLE \(pasa sola, falló con carga\):) (.*?) \((\d+) s\)/.exec(l);
-    const f = m && porNombre.get(m[2]);
-    if (!f) continue;
-    if (m[1] === '✓' && estado[f] !== 'roja') estado[f] = 'verde'; else if (m[1] !== '✓') estado[f] = 'roja';
-    cache.secs[f] = Math.max(Number(m[3]), m[1] === '✓' ? 0 : cache.secs[f] || 0);
-  }
-  const ahora = new Date().toISOString();
-  for (const [f, e] of Object.entries(estado)) { if (e === 'verde' && huellas[f]) cache.verdes[f] = huellas[f]; else if (e === 'roja') { cache.rojas[f] = ahora; delete cache.verdes[f]; } }
+  // el registro entero otra vez (incluye lo retomado de una corrida cortada); misma regla que al momento (ZM.apuntaLinea)
+  const porNombre = new Map(scen.map((sc) => [sc.name, sc.file])), ahora = new Date().toISOString();
+  cache.rojasRun = cache.rojasRun || {}; // lo de esta corrida (al momento) sigue valiendo: un ✗ que luego pasó solo se deshace igual
+  for (const l of fs.readFileSync(logPath, 'utf8').split('\n')) ZM.apuntaLinea(cache, l, porNombre, claveCache, ahora);
+  delete cache.rojasRun;
   if (status === 0 && [...why.values()].some((r) => [...r].some((x) => /diaria/.test(x)))) cache.diaria = ahora;
   ZM.guardaCache(cache);
 } catch (e) { /* sin caché: la próxima corre todo lo elegido */ }
