@@ -13,6 +13,8 @@ var KX_PEER_SEEN_MS = 60000, KX_PEER_FRESH_MS = 90000;
 var ANON_ROW_TTL_MS = 12000, ANON_ROW_SLOW_MS = 7000, ANON_ROWS_MAX = 12;
 // 3012: tras identificarse uno, a los ANON_PUMP_MS les toca a los que siguen «identificando…» (algo más que ANON_KNOWN_HOLD_MS de ble_relay.js)
 var ANON_PUMP_MS = 750;
+// 11-12: con «Agregar» abierto se juntan las vistas de este rato y se conecta primero a los de mejor señal (el que está al lado)
+var ID_BATCH_MS = 150;
 
 export const BLE_PRIVACY_METHODS = {
   // Arranca con el NEXO ID ya conocido: anuncio y códigos de los contactos; se revisa cada 30 s (contactos nuevos,
@@ -381,9 +383,31 @@ export const BLE_PRIVACY_METHODS = {
     self._idAsked.set(deviceId, now); if (self._idAsked.size > 300) self._idAsked.delete(self._idAsked.keys().next().value);
     self._idWant = self._idWant || new Map();
     self._idWant.set(_normMac(deviceId), now); if (self._idWant.size > 200) self._idWant.delete(self._idWant.keys().next().value);
+    // 11-12 (addlento rojo en CI #3262 y #3291: Austin, junto a Marcos, salía el ÚLTIMO de 9): con «Agregar» abierto, los huecos de
+    // la primera tanda se los llevaban los que el escaneo veía primero, no los más cercanos. Se juntan las vistas de un momento
+    // (ID_BATCH_MS) y se conecta primero a los de mejor señal: el que está al lado (el que se quiere agregar) sale en la primera tanda.
+    if (now < (self._visibleUntil || 0)) {
+      self._idBatch = self._idBatch || new Map();
+      self._idBatch.set(_normMac(deviceId), deviceId);
+      if (!self._idBatchT) self._idBatchT = setTimeout(function() { self._idBatchT = null; try { self._idBatchRun(); } catch (e) {} }, ID_BATCH_MS);
+      return;
+    }
+    self._idConnect(deviceId);
+  },
+
+  _idBatchRun() {
+    var self = this, rel = self.relay, b = self._idBatch;
+    self._idBatch = null;
+    if (!b || !b.size) return;
+    var rssi = function(d) { var a = rel && rel.anon && rel.anon.get(_normMac(d)); return a && typeof a.rssi === 'number' ? a.rssi : -100; };
+    Array.from(b.values()).sort(function(x, y) { return rssi(y) - rssi(x); }).forEach(function(d) { self._idConnect(d); });
+  },
+
+  _idConnect(deviceId) {
+    var self = this;
     var ok = !!(self.relay && typeof self.relay._connectAnon === 'function' && self.relay._connectAnon(deviceId));
     if (ok) console.log('[ADD] NEXO cercano sin reconocer (' + deviceId + '): conectando para saber quién es');
-    else self._idAsked.delete(deviceId); // sin hueco ahora: se reintenta en la próxima vista (no dentro de 10 s)
+    else if (self._idAsked) self._idAsked.delete(deviceId); // sin hueco ahora: se reintenta en la próxima vista o en el turno (fila)
   },
 
   _ridFound(data, retry) {

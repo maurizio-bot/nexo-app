@@ -7,7 +7,8 @@
 // Ninguno tiene «Agregar» abierto salvo B (todos anuncian código rotativo: tienen contactos).
 //  L0  (3012, regla del dueño: «cualquiera que tiene NEXO debe aparecer al instante en un escaneo») B abre «Agregar»: en ≤ 1,5 s
 //      hay una fila por cada NEXO cercano (con nombre o «identificando…»);
-//  L1  C sale con su nombre en ≤ 3 s (y E, F también);
+//  L1  C sale con su nombre en ≤ 3 s (y E, F también); C (Austin) está AL LADO de B (mejor señal): es de los 2 primeros a los que B se conecta para preguntar (11-12:
+//      CI #3262 y #3291 rojos con C el ÚLTIMO de 8 a 3,3–3,4 s: la primera tanda de conexiones no iba por señal; el turno no depende de la carga);
 //  L7  (3012) con 9 cerca que no son contactos, los 8 que pueden contestar salen con su nombre en ≤ 6 s;
 //  L5  (3012) D, con la app DORMIDA, también sale con su nombre: contesta su nativo;
 //  L6  (3012) G, versión anterior y dormida: fila «NEXO cercano · no responde todavía»; se toca «+» y se agrega sola al despertar;
@@ -89,6 +90,7 @@ function sendText(p, t) { const i = p.win.document.getElementById('message-input
   await sleep(1000);
   names.slice(1).forEach((a) => names.slice(1).forEach((b) => { if (a < b) radio.unblock(nat[a], nat[b]); }));
   names.forEach((n) => { nat[n].opts.codedCopy = true; });   // desde aquí, como en los teléfonos reales: dos direcciones por teléfono
+  nat.C.opts.rssi = -40; // C (Austin) está al lado de B (Marcos): mejor señal que los demás (-50)
   for (const n of ['C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K']) { nat[n].load(); P[n] = await boot(n, nat[n]); }
   // D: la tableta con la app dormida (no contesta nada)
   nat.D.setAppActive(false); nat.D.setFrozen(true);
@@ -104,12 +106,14 @@ function sendText(p, t) { const i = p.win.document.getElementById('message-input
   // ---- L1: B abre «Agregar» ----
   // (3014: los que aún no dijeron quiénes son no salen como filas; una línea dice cuántos se están identificando)
   const noteN = () => Number(((P.B.win.document.querySelector('#ble-new-device .ble-anon-note') || {}).dataset || {}).n || 0);
-  openPanel(P.B); const tOpen = Date.now();
+  openPanel(P.B); const tOpen = Date.now(); const logsOpen = logs.length;
   // L0 (3012, regla del dueño: «cualquiera que tiene NEXO debe aparecer al instante»): en ≤ 1,5 s hay una fila por cada NEXO
   // cercano (con su nombre o, mientras no conteste, «identificando…»): los 9 que no son contactos de B
   r.L0_filas_s = await wait(() => { if (!P.B.win.bleInterface.isScanning) click(P.B.win, P.B.win.document.getElementById('ble-scan-btn')); return found(P.B).length + noteN() >= 9; }, 20);
   r.L1_C_sale_s = await waitRow(P.B, 'C', 60);
   r.L1_lista = found(P.B);
+  { const pide = logs.slice(logsOpen).filter((l) => / \[B\] log: \[ADD\] NEXO cercano sin reconocer \(.*\): conectando para saber/.test(l)).map((l) => l.match(/\(([^)]*)\)/)[1]);
+    r.L1_C_turno = pide.indexOf(nat.C.address) + 1; }
   // L7 (3012): con MUCHOS cerca (9 que no son contactos; solo caben ~6 conexiones a la vez): todos los que pueden contestar salen
   // con su nombre en pocos segundos (el que ya dijo quién es suelta su conexión para el siguiente)
   const all8 = ['C', 'D', 'E', 'F', 'H', 'I', 'J', 'K'];
@@ -140,7 +144,7 @@ function sendText(p, t) { const i = p.win.document.getElementById('message-input
   await openChatWith(P.B, 'C'); sendText(P.B, 'hola Austin'); 
   r.L4_llega_s = await wait(async () => (await P.C.win.vaultLoadMessages(idB)).some((m) => m.content === 'hola Austin'), 60);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.rotativos && r.L0_filas_s !== null && r.L0_filas_s <= 1.5 && r.L1_C_sale_s !== null && r.L1_C_sale_s <= 3 && r.L7_todos_con_nombre_s !== null && r.L7_todos_con_nombre_s <= 6 && r.L1_E_sale_s !== null && r.L1_F_sale_s !== null &&
+  const ok = r.rotativos && r.L0_filas_s !== null && r.L0_filas_s <= 1.5 && r.L1_C_sale_s !== null && r.L1_C_sale_s <= 3 && r.L1_C_turno >= 1 && r.L1_C_turno <= 2 && r.L7_todos_con_nombre_s !== null && r.L7_todos_con_nombre_s <= 6 && r.L1_E_sale_s !== null && r.L1_F_sale_s !== null &&
     r.L5_D_dormida_sale_s !== null && r.L5_kx_nativos_de_D > 0 && r.L6_sin_filas_sin_nombre && r.L6_linea_se_quita_s !== null && r.L6_G_sale_al_despertar_s !== null && r.L2_C_sale_s !== null && r.L2_C_sale_s <= 1.5 &&
     r.L3_conexiones_largo_alcance === 0 && r.L4_agregado && r.L4_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
