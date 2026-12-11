@@ -47,6 +47,13 @@ Al deslizar en un chat:
 | **P7** | Grupos (S3 ya compara lo de cada uno de los dos): al terminar el 1 a 1, el mismo «hasta igual» para grupos. | M | Después (dueño) |
 
 **Orden sugerido:** P0 → P1 + P6 (lo que más le importa al dueño: relé congelado, deslizar y que llegue) → P4 → P3 → P2 → P5.
+**Encargo del dueño (11-12 ~01:05, a la revisora): «actualizar y que no se actualice no tiene sentido; al deslizar, los dos chats
+deben quedar iguales».** Por eso:
+1. **Paquete S (P0 + P1 + P6) va PRIMERO en la cola, antes de I4**, tras el relevo en curso.
+2. P0 cubre TODOS los huecos (H1–H6) desde el inicio; queda roja en lo que falte y es la vara para cerrar el encargo.
+3. Tras el reinicio del dom 13-12, en este orden: P4 (textos al dueño) → P3 → P2 → P5, hasta que P0 salga verde entera.
+4. El encargo se cierra solo con P0 verde en el CI y la prueba con dos teléfonos del dueño.
+
 **Límite semanal al 86 %:** P0 + P1 + P6 caben como un paquete S. Lo M, tras el reinicio del domingo 13-12.
 
 ## Cómo se comprueba con teléfonos (para el dueño, cuando haya APK)
