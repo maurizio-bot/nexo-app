@@ -21,11 +21,17 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: al abrir la app, el primer mensaje ya no lo rechaza un servidor por «demasiados envíos».
+- Arreglado: si un servidor recibe tus mensajes pero no confirma que los guardó, tu teléfono lo nota y usa otro; antes el mensaje se quedaba esperando.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3290 (10-12-2026)
+- Con un contacto que aún no actualiza la app, tu mensaje espera sin reintentar sin parar y sale solo en cuanto él abre la app.
+
+### APK 3288 (10-12-2026)
+- Arreglado: al abrir la app, el primer mensaje ya no lo rechaza un servidor por «demasiados envíos».
 
 ### APK 3285 (10-12-2026)
 - En la lista de chats, cada conversación dice hace cuánto llegó el último mensaje («hace 5 min», «hace 2 d»), en todos los idiomas.
