@@ -45,6 +45,57 @@ function lineasCambiadas(base, archivo) {
   return ls;
 }
 
+// 11-12 (causa medida: puente-espera eligió 426 de 515 pruebas, 422 por UNA constante nueva en la línea 2 de net_publish.js; los métodos
+// nuevos _sinOk y _contesta también caían «fuera de funciones»): un trozo cambiado fuera de funciones que NO cambia lo que corre al cargar
+// no elige el archivo entero. Es inocuo si lo quitado son solo comentarios/blancos y cada línea añadida es comentario/blanco, parte de una
+// función NUEVA entera (quien la llama tuvo que cambiar: sus pruebas salen por esa función) o una constante NUEVA (nombre que no existía)
+// con valor fijo. Lo demás fuera de funciones (imports, valores cambiados, código que corre al cargar) sigue tomando el archivo entero.
+const acornDe = () => { for (const p of [path.join(SIM, '.deps/node_modules/acorn'), path.join(SIM, 'node_modules/acorn'), 'acorn']) { try { return require(p); } catch (e) { /* siguiente */ } } throw new Error('sin acorn'); };
+const trivial = (l) => /^\s*(\/\/.*|\/?\*.*|\*\/\s*)?$/.test(l);
+function trozos(base, archivo) {
+  const out = sh('git diff -U0 ' + base + ' -- ' + JSON.stringify(archivo)).split('\n');
+  const hs = []; let h = null;
+  for (const l of out) {
+    const m = l.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+    if (m) { h = { b: Number(m[1]), nb: m[2] === undefined ? 1 : Number(m[2]), a: Number(m[3]), na: m[4] === undefined ? 1 : Number(m[4]), menos: [], mas: [] }; hs.push(h); continue; }
+    if (!h || l.startsWith('---') || l.startsWith('+++')) continue;
+    if (l[0] === '-') h.menos.push(l.slice(1)); else if (l[0] === '+') h.mas.push(l.slice(1));
+  }
+  return hs;
+}
+const fijo = (n) => !!n && (n.type === 'Literal' || (n.type === 'UnaryExpression' && fijo(n.argument)) || (n.type === 'BinaryExpression' && fijo(n.left) && fijo(n.right)) ||
+  (n.type === 'TemplateLiteral' && !n.expressions.length));
+function inocuo(h, fnsNuevo, ast, txtBase) {
+  if (h.menos.some((l) => !trivial(l))) return false;
+  const ini = h.a, fin = h.a + h.na - 1;
+  const decl = (ast ? ast.body : []).filter((n) => n.type === 'VariableDeclaration' && n.loc.start.line >= ini && n.loc.end.line <= fin &&
+    n.declarations.every((d) => d.id.type === 'Identifier' && fijo(d.init) && !new RegExp('\\b' + d.id.name + '\\b').test(txtBase)));
+  for (let k = 0; k < h.na; k++) {
+    const ln = ini + k;
+    if (trivial(h.mas[k] || '')) continue;
+    if (decl.some((n) => n.loc.start.line <= ln && ln <= n.loc.end.line)) continue;
+    const fn = fnsNuevo.filter((x) => x.ini <= ln && ln <= x.fin).sort((x, y) => x.ini - y.ini)[0]; // la más externa
+    if (fn && fn.ini >= ini && fn.fin <= fin) continue; // función nueva entera dentro de lo añadido
+    return false;
+  }
+  return true;
+}
+// líneas cambiadas (coordenadas de BASE) sin los trozos inocuos; ante cualquier duda, todas (como antes)
+function lineasUtiles(base, archivo, txtBase, txtNuevo) {
+  let hs, fnsNuevo, ast;
+  try {
+    hs = trozos(base, archivo);
+    ast = acornDe().parse(txtNuevo, { ecmaVersion: 'latest', sourceType: 'module', locations: true, allowHashBang: true });
+    fnsNuevo = funcionesSrc(txtNuevo);
+  } catch (e) { return lineasCambiadas(base, archivo); }
+  const ls = [];
+  for (const h of hs) {
+    if (inocuo(h, fnsNuevo, ast, txtBase)) continue;
+    if (h.nb === 0) ls.push(h.b, h.b + 1); else for (let l = h.b; l < h.b + h.nb; l++) ls.push(l);
+  }
+  return ls;
+}
+
 // Selección por el mapa: Map(prueba → motivo). opts: { base, changed (rutas), mapa, edadH }
 function elige({ base, changed, mapa, edadH }) {
   const elegidas = new Map();
@@ -72,7 +123,7 @@ function elige({ base, changed, mapa, edadH }) {
     if (txtBase === null || txtBase !== txtMapa) { for (const t of tocan(mapa, f)) add(t, 'ejecuta ' + corto + ' (cambió desde el mapa: archivo entero)'); continue; }
     let fns; try { fns = funcionesSrc(txtBase); } catch (e) { fns = null; }
     if (!fns || fns.length !== mapa.funciones[f]) { for (const t of tocan(mapa, f)) add(t, 'ejecuta ' + corto + ' (funciones distintas del mapa: archivo entero)'); continue; }
-    for (const l of lineasCambiadas(base, f)) {
+    for (const l of lineasUtiles(base, f, txtBase, texto)) {
       // la función más interna que contiene la línea; si nadie la ejecutó, la que la envuelve (hasta el nivel superior)
       const cont = fns.filter((x) => x.ini <= l && l <= x.fin).sort((a, b) => b.ini - a.ini);
       let hecho = false;
@@ -131,4 +182,4 @@ function huellaFija() { // ayudantes de tests/sim (no son escenarios) + lo que n
   return (fija = h.digest('hex'));
 }
 
-module.exports = { elige, leeCache, guardaCache, huellaPrueba, distintosDelMapa, CACHE };
+module.exports = { elige, lineasUtiles, inocuo, trozos, leeCache, guardaCache, huellaPrueba, distintosDelMapa, CACHE };
