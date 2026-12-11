@@ -12,6 +12,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/inicio_revision.js\"",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_silencio.js\" SessionStart",
+            "timeout": 10
           }
         ]
       }
@@ -55,6 +60,22 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_stop.js\"",
             "timeout": 40
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_silencio.js\" Stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_silencio.js\" UserPromptSubmit",
+            "timeout": 10
           }
         ]
       }
