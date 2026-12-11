@@ -21,12 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: si un servidor recibe tus mensajes pero no confirma que los guardó, tu teléfono lo nota y usa otro; antes el mensaje se quedaba esperando.
-- El puente ya no reintenta cada 9 segundos a un contacto dormido: espera más entre intentos y ahorra batería.
+- «Agregar»: quien está a tu lado sale primero en la lista.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3294 (11-12-2026)
+- Arreglado: si un servidor recibe tus mensajes pero no confirma que los guardó, tu teléfono lo nota y usa otro; antes el mensaje se quedaba esperando.
+- El puente ya no reintenta cada 9 segundos a un contacto dormido: espera más entre intentos y ahorra batería.
 
 ### APK 3290 (10-12-2026)
 - Con un contacto que aún no actualiza la app, tu mensaje espera sin reintentar sin parar y sale solo en cuanto él abre la app.
