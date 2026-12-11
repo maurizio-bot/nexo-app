@@ -20,7 +20,8 @@ c) **sin ✓✓ con destinatario** (XS, diag_resumen #4): `docs/parches/sin_palo
 d) **Gancho de silencio** (rama `silencio-gancho`, rebasada): `subir.js revisar` lo negó por NOVEDADES (B24, .gitignore cuenta como
    app): pasar 3299 al historial + «Sin cambios visibles: mejora interna…», zona, revisar.
 e) Punto g HECHO: `docs/parches/zona_acotar_11-12.md` (295 de 337 por UNA línea en una función caliente). **Decide el dueño** (1 o 2).
-f) P3 de `diag3264_P1-P5.md` + P1/P2/P4/P5 (`diag_cambiocamino_11-12.md`).  g) I4 → I1 (corte 18-12) → I2.
+f) **P6b** (diag 3299 04:40, `diag3266_P6_sin_clave.md` al final: NO_KEY de protocolo 2 reintenta a ciegas + lista de
+   contactos cortada en 30) · P3 de `diag3264_P1-P5.md` + P1/P2/P4/P5 (`diag_cambiocamino_11-12.md`).  g) I4 → I1 (corte 18-12) → I2.
 h) Wi-Fi Direct 0/11 en paralelo.  i) Tras el reinicio: d2 (`ci-carriles`), W1–W4, inestables (TIKTOK, 3193, archivos grandes, Fase B).
 ## Esperando al dueño
 - Zona: elegir propuesta 1 (mapa por rama) o 2 (tope en funciones calientes) de `zona_acotar_11-12.md`.
