@@ -1,0 +1,84 @@
+diff --git a/tests/sim/docs_al_dia.js b/tests/sim/docs_al_dia.js
+index ac0ec976..2d1489e5 100644
+--- a/tests/sim/docs_al_dia.js
++++ b/tests/sim/docs_al_dia.js
+@@ -13,11 +13,23 @@ const numero = (tag) => { const m = /(\d+)\s*$/.exec(String(tag || '')); return
+ const nombra = (txt, n) => new RegExp('(?:APK|nightly-)\\s*' + n + '(?!\\d)').test(String(txt || ''));
+ 
+ // apk: { tag: 'nightly-N', at: ms } (la misma fuente que el reloj B9) · traspaso: texto de origin/NEXOCHAT:TRASPASO.md (null = no se pudo leer)
+-function motivoTraspaso(apk, traspaso, ahora) {
++// areas (opcional, revisora 11-12, dueño: «documentos actualizados siempre, con candado»): texto de origin/NEXOCHAT:docs/AREAS.md.
++// Medido 11-12: el TRASPASO nombraba la 3297 pero AREAS seguía con lo de la 3266 (↓, círculo, hora, (a)3, (b)8, (b)9 como «Falta»).
++function motivoAreas(apk, areas, ahora) {
++  const n = apk && numero(apk.tag);
++  if (!n || !apk.at || areas === null || areas === undefined) return null;
++  const min = Math.round((ahora - apk.at) / 60000);
++  if (min <= TOPE_MIN || nombra(areas, n)) return null;
++  return 'Documentos (B26): la APK ' + n + ' salió verde hace ' + min + ' min y docs/AREAS.md de NEXOCHAT no la nombra. Commit [skip ci] ' +
++    'directo a NEXOCHAT: lo que trae pasa a «En prueba (APK …)» con su número, se borra de «Orden de trabajo»/«Falta» y se ajusta docs/PLAN_TOP3.md.';
++}
++
++function motivoTraspaso(apk, traspaso, ahora, areas) {
+   const n = apk && numero(apk.tag);
+   if (!n || !apk.at || traspaso === null || traspaso === undefined) return null;
+   const min = Math.round((ahora - apk.at) / 60000);
+-  if (min <= TOPE_MIN || nombra(traspaso, n)) return null;
++  if (min <= TOPE_MIN) return null;
++  if (nombra(traspaso, n)) return motivoAreas(apk, areas, ahora);
+   return 'Documentos (B26, docs/REVISION.md Paso 4.3): la APK ' + n + ' salió verde hace ' + min + ' min y el TRASPASO de NEXOCHAT no la nombra. ' +
+     'Antes de cualquier otra cosa: commit [skip ci] directo a NEXOCHAT con TRASPASO (Ahora: «APK ' + n + ' publicada y verde»; lo publicado fuera ' +
+     'de la Cola) y AREAS (el paquete ✅ con la ' + n + '). NOVEDADES: «### APK ' + n + '» al historial va con el paquete siguiente (B2).';
+@@ -37,13 +49,14 @@ function motivoNovedades(archivos, novedades, apk, noEsApp) {
+ // sh: el de subir.js (en la carpeta del repo, tras juntar NEXOCHAT en HEAD) · apk: la de gancho_stop.ultimaAPK
+ function revisar(sh, noEsApp, apk, ahora) {
+   if (!apk) return null;
+-  let traspaso = null, archivos = [], novedades = null;
++  let traspaso = null, areas = null, archivos = [], novedades = null;
+   try { traspaso = sh('git show origin/NEXOCHAT:TRASPASO.md'); } catch (e) { /* */ }
+-  const m = motivoTraspaso(apk, traspaso, ahora || Date.now());
++  try { areas = sh('git show origin/NEXOCHAT:docs/AREAS.md'); } catch (e) { /* */ }
++  const m = motivoTraspaso(apk, traspaso, ahora || Date.now(), areas);
+   if (m) return m;
+   try { archivos = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean); } catch (e) { return null; }
+   try { novedades = sh('git show HEAD:NOVEDADES.md'); } catch (e) { /* */ }
+   return motivoNovedades(archivos, novedades, apk, noEsApp);
+ }
+ 
+-module.exports = { numero, nombra, motivoTraspaso, motivoNovedades, revisar, TOPE_MIN };
++module.exports = { numero, nombra, motivoTraspaso, motivoAreas, motivoNovedades, revisar, TOPE_MIN };
+diff --git a/tests/sim/gancho_stop.js b/tests/sim/gancho_stop.js
+index f4cfa205..abc319cf 100644
+--- a/tests/sim/gancho_stop.js
++++ b/tests/sim/gancho_stop.js
+@@ -148,7 +148,7 @@ function parado(root, entrada, o) {
+   let m = leerJ(f) || {}; if (m.sesion !== (entrada.session_id || '')) m = { sesion: entrada.session_id || '' };
+   if (m.parado && ahora - m.parado < PARADO_REPITE_MIN * 60000) return null;
+   m.parado = ahora; grabarJ(f, m);
+-  return 'Hay una espera en curso (' + esperas.join('; ') + ') y nada nuevo en ' + PARADO_MIN + ' min: toma el siguiente punto del Relleno (R1–R6, docs/REVISION.md «Nunca parado») o di cuál excepción aplica (decisión del dueño que frena todo, cierre por contexto o límite semanal).';
++  return 'Hay una espera en curso (' + esperas.join('; ') + ') y nada nuevo en ' + PARADO_MIN + ' min: toma el siguiente punto del Relleno (R1–R6, docs/REVISION.md «Nunca parado») o di cuál excepción aplica (decisión del dueño que frena todo o cierre por contexto). El límite semanal NO es excepción (dueño 11-12): se ahorra trabajando, no parando.';
+ }
+ // ── B26 (dueño 11-12: «en cuanto sale una APK verde se actualicen los documentos»; docs/REVISION.md Paso 4.3) ─────────────────────
+ // Misma fuente que el reloj B9. Lógica en docs_al_dia.js (puro). Sin dato de APK o sin TRASPASO legible no frena.
+@@ -156,7 +156,8 @@ function docsAlDia(root, o) {
+   o = o || {}; root = root || ROOT; const ahora = o.ahora || Date.now();
+   const apk = ultimaAPK(root, ahora, o.fuenteAPK);
+   let tr = o.traspaso; if (tr === undefined) { try { tr = sh('git show origin/NEXOCHAT:TRASPASO.md', root); } catch (e) { tr = null; } }
+-  return require('./docs_al_dia').motivoTraspaso(apk, tr, ahora);
++  let ar = o.areas; if (ar === undefined) { try { ar = sh('git show origin/NEXOCHAT:docs/AREAS.md', root); } catch (e) { ar = null; } }
++  return require('./docs_al_dia').motivoTraspaso(apk, tr, ahora, ar);
+ }
+ module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, ultimaAPK, docsAlDia };
+ if (require.main === module) {
+diff --git a/tests/sim/ganchos.test.js b/tests/sim/ganchos.test.js
+index 7f8b2c05..c629ac7b 100644
+--- a/tests/sim/ganchos.test.js
++++ b/tests/sim/ganchos.test.js
+@@ -200,6 +200,8 @@ try {
+   // B26: el gancho de cierre usa la misma fuente que el reloj
+   sinCache(); ok(/APK 9 /.test(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '## Ahora\n- APK 8 publicada.' }) || ''), 'B26: gancho de cierre frena con la APK 9 fuera del TRASPASO');
+   sinCache(); ok(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '## Ahora\n- APK 9 publicada y verde.' }) === null, 'B26: gancho de cierre pasa con la APK en el TRASPASO');
++  sinCache(); ok(/AREAS/.test(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '- APK 9 publicada y verde.', areas: '**En prueba (APK 8):** x' }) || ''), 'B26: AREAS sin la APK verde frena el cierre (revisora 11-12)');
++  sinCache(); ok(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '- APK 9 publicada y verde.', areas: '**En prueba (APK 8–9):** botón (APK 9)' }) === null, 'B26: AREAS con la APK verde pasa');
+   sinCache();
+   const ent = { session_id: 'sesion-h3' };
+   sinCache(); ok(S.avisosH3(repo, ent, { ahora: T0, fuenteAPK: apk(2.2), tokens: 1000 }).length === 1, 'B9: el cierre avisa una vez');
