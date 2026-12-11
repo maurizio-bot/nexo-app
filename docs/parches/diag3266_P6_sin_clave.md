@@ -40,3 +40,22 @@ y 0 kx extra en 60 s; al llegar su b2 (`_notePeerBundle`) → sale una vez. Cont
 - **4 (se añade al arreglo):** al apuntar un contacto en `_e1Wait`, `_noteWakePending(nx)` UNA vez (su pendiente es un texto que va a
   leer, así que `_wakeStuckPending` lo toca): su app despierta, contesta el rq y sale el mensaje por el punto 2. Prueba: contacto
   en `_e1Wait` con texto propio → 1 toque; con solo un sobre silencioso → 0.
+
+## P6b — diag. 3299 (11-12 04:40 S24, `pendiente_viejo` a nx1103a362 Dhair, 91 min, «enlace internet»)
+- **Hechos:** textos a Dhair (…a362) y As di Maja (…dbfe, build 3226, visto 06-12) desde 03:09–03:10 ⏳; los dos «en línea (datos)»
+  solo por su nativo (04:40 am, app dormida). «Sin clave pública» + kx a los relés: a362 a :57 :02 :07 :26, dbfe :02 :07 :13 :19 :25 :30
+  (cada 5–20 s). Hay `[WAKE]` a los dos (el punto 4 sí corre) pero ninguno contesta.
+- **Causa:** mismo hecho que (b) (app dormida, el nativo no contesta un kx con rq por internet), pero el error sale por la rama
+  GENÉRICA de `_ensurePeerKey` (`ble_ack.js`, «Sin clave de cifrado del contacto»), no la de `_e1Wait` → el contacto está en el
+  protocolo 2 sin sesión ni paquete (`ratchetCanEncrypt` false) o sin clave. El arreglo 1–2 solo cubre `proto !== 2`: aquí sigue
+  el reintento a ciegas y `pendiente_viejo` lo cuenta como fallo de camino (`autodiag.js` solo excluye `_e1Wait`).
+- **Arreglo (misma zona):** generalizar `_e1Wait` a «espera su clave» para TODO `NO_KEY` sin `pendingKey` (proto 1 o 2): sin reintento
+  con reloj, el pedido de clave 1 vez al apuntarlo y otra al «aparecer» (presencia nueva / enlace listo), y despertar solo por el
+  hecho (llega su kx/paquete: `_notePeerBundle`, `_markProto2` o clave nueva aceptada) → `_resendPendingMessages(nx)` una vez.
+  `autodiag.js:289` excluye el conjunto general. Prueba: contacto proto 2 sin sesión ni paquete, 1 texto → 1 «Sin clave» y ≤ 1 kx en
+  60 s; llega su b2 → sale una vez. Contraprueba: sin el arreglo, ≥ 4 «Sin clave» en 60 s; proto 1 (P6) sigue igual.
+- **Hueco del diagnóstico (mismo paquete):** «Contactos» corta en 30 (`diag_state.js` `.slice(0, 30)`) y había 33: el contacto del
+  síntoma no salió. Ordenar primero el del síntoma y los que tienen pendientes (o resumir el resto en una línea), y añadir por
+  contacto el estado de clave: «clave p2 (sesión/paquete/ninguno) · p1 · sin clave · kx pedido HH:MM ×N».
+- **A verificar (vecino):** `[JUMP] Buscando camino hacia nx09acdb61` (contacto borrado el 05-12): si es un sobre ajeno de puente, bien;
+  si es uno propio, lo pendiente de un contacto borrado debería irse con él.
