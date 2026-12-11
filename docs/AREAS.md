@@ -1,6 +1,6 @@
 # Nexbeat — Estado por área (% recalculados 09-12-2026 con `tools/areas_calc.py`; «Orden de trabajo» y lista 🔴 al día 10-12)
 
-> **Estado del documento (09-12):** VIGENTE · tipo: estado/avance + orden de trabajo · al día 10-12 (APK 3266; % de seguridad recalculado con el privado) · índice de todos los documentos: `docs/INDICE.md`
+> **Estado del documento (09-12):** VIGENTE · tipo: estado/avance + orden de trabajo · al día 11-12 (APK 3297, revisora; % de seguridad recalculado con el privado) · índice de todos los documentos: `docs/INDICE.md`
 
 **Método:** cada área cuenta sus bloques de trabajo grandes sin repetir (se quitan los que dejó viejos una build posterior o la regla
 «no se arreglan versiones viejas»); peso grande ×3, mediano ×2, pequeño ×1; «en prueba del dueño» cuenta 80 %; % = hecho / (hecho + falta).
@@ -17,7 +17,7 @@ Paquete = una zona, una idea, ≤ ~1 h, hasta la APK verde. **Costo** ≈ horas 
 solo; **[dueño: …]** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente. Al cerrar uno: borrarlo de aquí y mover su
 línea del área a «En prueba»/«Hecho».
 
-**En prueba (APK 3257–3266, 09/10-12):** (a)0 relés con el par caído (3257, JS + Kotlin); aviso «a tu relé X no llego» y
+**En prueba (APK 3278–3297, 10/11-12):** botón ↓ (3278), círculo en vez de «Conectando…» (3281), llegadas sin los 500 ms (3283), hora del último mensaje (3285), ráfaga al abrir (3288), «Sin clave» P6 (3290), relé mudo y puente que no reintenta cada 9 s (3294), «Agregar» con quien está a tu lado primero (3297). **En prueba (APK 3257–3266, 09/10-12):** (a)0 relés con el par caído (3257, JS + Kotlin); aviso «a tu relé X no llego» y
 esperas de Jump (3264, JS; el nativo va con (b)9); fila de «Agregar» de raíz (addlento, 3264); lo pesado por internet a la mitad del
 tope CONOCIDO del relé (3266, JS + Kotlin). **Antes (APK 3251, 09-12):** puente sin internet de raíz (CI 3250), juegos con pausa y partida
 guardada, seguridad de la 3247 (nada sale sin cifrar, solicitudes selladas, topes de mensajes a medias, Fénix D/E, identidad), copia a
@@ -25,9 +25,9 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 
 **(a) Lo chico de la siguiente APK** (tras los documentos y H0–H3 de la Cola del TRASPASO)
 0. ✅ Hecho en la APK 3257 (relés con el par de la etiqueta caído: sale por los relés del contacto fuera de la lista común; JS + Kotlin).
-1. Botón ↓ del chat: `_setupJumpButton` busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con `_nxAway` (§5) — ~30 min [sin dueño]
-2. Círculo girando en lugar de «Conectando…» donde va el símbolo del camino (§5; dueño 08-12) — ~30 min [sin dueño]
-3. Quitar el parche «espera de calma» de `src/ui/llegadas.js` (adivina con tiempo); raíz: `_handlePayload` guarda fuera de `_payloadChain` — ~1 h [sin dueño]
+1. ✅ Hecho en la APK 3278 (10-12): el botón ↓ escucha `#messages-container`.
+2. ✅ Hecho en la APK 3281 (10-12): círculo girando en lugar de «Conectando…».
+3. ✅ Hecho en la APK 3283 (10-12): la sincronía espera a que se guarde lo recibido (`rxSavesPending`), sin los 500 ms.
 4. 1.ª llamada por Bluetooth que no conecta en 12 s (apuntado en la rama de la APK única): ver si es la app o la prueba — ~1 h [sin dueño]
 
 **(b) Esta semana** (hasta el reinicio semanal, domingo 13-12 1:59)
@@ -39,25 +39,10 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 4. Si sobra: F1 de la auditoría de caminos (🔴 1b) — ~2 h [sin dueño]
 5. Juegos, pantalla de estadística (dueño 09-12): agregar el Tetris normal y el mejor puntaje del usuario y de sus contactos (dueño 10-12: SÍ, el récord viaja a los contactos en un mensaje oculto y cifrado); pasan
    de 3 a 4 botones: Tetris Versus = ladrillitos + «VS», Tetris normal = solo ladrillitos, Conecta 4 = círculo rojo y amarillo juntos (§5) — ~1 h [sin dueño]
-6. Lista de chats, hora del último mensaje a la derecha (dueño 09-12): < 1 h «hace N min»; < 24 h «hace 3 h 20 min»; luego días hasta una
-   semana; luego semanas; desde 4 semanas, meses (§5) — ~30 min [sin dueño]
+6. ✅ Hecho en la APK 3285 (10-12): hora relativa del último mensaje en la lista de chats, 18 idiomas.
 7. ✅ Hecho en la APK 3264 (JS); falta el nativo, que va junto con el 9 (TRASPASO: «(b)7 nativo → (b)9»).
-8. **Ráfaga al abrir la app** (mismo diag.; la APK 3266 ya frena lo pesado a la mitad del tope conocido, la ráfaga sigue): damus «noting too much» por 2.ª vez al primer sobre (presencia + saludos + sincronía juntos);
-   repartir lo de baja prioridad tras lo urgente para no gastar el tope del relé justo cuando se manda un mensaje — ~1 h [sin dueño]
-   ✅ Hecho en la APK 3288 (10-12): el nativo pasa a la app su cuenta de sobres del último minuto y su tope por relé.
-   Medido 10-12: el 4.º sobre de `bgcupo.js` C2 es el evento de estado de la app (kind 30078, `d:nx`), legítimo; la prueba pasa a
-   contar solo los 3 textos (`=== 3`) con (b)9.
-   P6 («Sin clave» con un contacto en el protocolo 1, diag. 3266/3283): ✅ Hecho en la APK 3290 (10-12): espera su paquete en vez
-   de reintentar con reloj.
-9. **Relé «mudo para escribir»** (dueño 09-12 14:00: al entrar a un chat se queda en «Conectando…» y los mensajes tardan; sospecha:
-   la app tarda en notar un servidor malo y cambiar). Hallado en el código (sin registro real aún): un relé que sigue mandando lo que
-   leo pero NO contesta OK a lo que publico (a) no baja de puntos (`_relayScore` solo anota al llegar un OK/no: pub no sube) y sigue
-   entrando en las 2 copias por la rotación (0,5 sin datos vs ~0,7 sano = justo el margen); (b) no se da por muerto: el aviso temprano
-   (`SEND_SILENT_MS`) y `_dropSilent` miran `rxAt` (cualquier cosa que llegue), no el OK; (c) si el contacto lee solo 2 (datos móviles)
-   y el otro está en pausa (damus), cada envío espera 12 s, se reintenta al MISMO relé y vuelve a esperar. Arreglo: el OK que no llega
-   en `COPIAS.OK_MS` cuenta como publicado sin OK (baja puntos), N seguidos → pausa corta «no confirma» y entra otro de su lee/reserva;
-   el aviso temprano por OK, no por rxAt. Roja antes: relé que lee bien y no confirma, contacto con 2 relés. Pedir al dueño «Copiar
-   diagnóstico» de los dos teléfonos la próxima vez (línea «[NET] Puntos de los relés») — ~1 h [sin dueño]
+8. ✅ Hecho en las APK 3288 (ráfaga al abrir) y 3290 (P6 «Sin clave»).
+9. ✅ Hecho en la APK 3294 (11-12): el relé que no confirma baja de puntos y entra otro (aviso temprano por OK).
    ✅ Hecho en la APK 3294 (11-12): (b)9 relé mudo v2 + el puente ya no reintenta cada 9 s a un contacto dormido (diag. 3290).
    ✅ Hecho en la APK 3297 (11-12): «Agregar» ordena por señal (quien está a tu lado sale primero; addlento de raíz).
 
@@ -313,10 +298,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 
 **Falta**
 - NEXO Touch parte 2: áreas de toque en hojas, cámara y juegos; diagnóstico del motor de vibración. [sin dueño] ×1
-- Dueño 08-12: donde va el símbolo de la conexión, en lugar del texto «Conectando…» poner el mismo círculo girando que se ve al esperar el envío de un mensaje (`envio_estado.js`). [sin dueño] ×1
-- Botón ↓ del chat al subir por el historial: existe pero busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con `_nxAway` (dueño 09-12). [sin dueño] ×1
 - Juegos: en la estadística falta el Tetris normal y el mejor puntaje del usuario y de sus contactos; 4 botones con símbolo (Tetris Versus: ladrillitos + «VS»; Tetris: ladrillitos; Conecta 4: círculo rojo y amarillo) (dueño 09-12). [sin dueño] ×1
-- Lista de chats: hora del último mensaje por tramos: minutos (< 1 h), «hace 3 h 20 min» (< 24 h), días (< 1 semana), semanas (< 4), meses (dueño 09-12). [sin dueño] ×1
 - Tamaño de letra del sistema (auditoría externa 3294, I5; DUEÑO 11-12 «sí»): hoy la app lo ignora (sin `textZoom`) y bloquea el
   zoom (`index.html:5`). `textZoom` del WebView = escala de letra de Android × 100, tope 130 %; el pellizco sigue bloqueado. Prueba:
   capturas a 100/115/130 % en Contactos, chat, Agregar y Ajustes sin cortes ni desbordes. [sin dueño] ×1
