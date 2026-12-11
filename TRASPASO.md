@@ -19,7 +19,10 @@ b) **`addlento` NO es inestable** (revisora; C último en #3261/3262/3269/3291):
    `docs/parches/agregar_senal_11-12.patch` en `claude/beautiful-euler-d72j4u` (3faed77): «Agregar» conecta primero al de mejor
    señal; medido 7,7→FALLO / 1,1,1,1→OK. Paquete con APK; NOVEDADES «Agregar: quien está a tu lado sale primero».
 c) **P7** (`docs/parches/p7_chicos_10-12.patch`; ya hay rama remota `p7-chicos` 677b4e8: revisar qué tiene antes de rehacerla).
-d) Regla de la revisora `docs/parches/revisora_11-12.md` (25f39d8) → a REVISION con el próximo paquete de método.
+d) ✅ Revisora: `docs/REVISORA.md` + REVISION «Sesiones» (0db11bd).
+d2) **CI en dos carriles (dueño CONFIRMÓ 11-12 21:45; B5)** tras b) y c), junto con `zona_mapa_inocuos_11-12.patch` (a0b5ede): rev/* = mapa +
+   núcleo ~25–30 + Kotlin si cambió + APK (~10–15 min); las 515 cada noche 02:00 México sobre NEXOCHAT verde (roja = primera en cola).
+   Detalle: `docs/parches/ci_mapa_propuesta.md` (rama `claude/beautiful-euler-d72j4u`).
 e) Inestables: BIG, LPVIDA, `estadovideo`, TIKTOK, videollamada con carga → «porque:» del CI.
 f) (a)4 1.ª llamada BT 12 s. g) (b)5 Tetris. h) Documentos C–F.
 ## Esperando al dueño
