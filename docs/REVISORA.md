@@ -73,6 +73,7 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
 | Vueltas de 45 min: demasiado tarde para corregir | §3 (5–10 min, barato) |
 | Zona con 426 de 515 pruebas por una constante nueva | §2.5, `zona_mapa_inocuos_11-12` |
 | Relevos de la sesión de trabajo sin que la revisora lo notara | §3 (confirmar la sesión en cada vuelta) |
+| APK 3302 publicada solo con herramientas (permisos, gancho); la revisora no lo frenó (dueño 11-12) | §2.4: antes de cada `subir.js revisar`, mirar que el diff toque la app; si no, `[skip ci]` sin APK |
 
 ## 9. Diagnóstico que manda el dueño (esquema fijo, dueño 11-12)
 1. Apuntarlo (ESTANDAR §7.5–7.7): `diagnosticos.json`, `tools/tiempos_conexion.cjs <archivo>`, `generar.py`, commit en el privado.
