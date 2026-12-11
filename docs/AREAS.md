@@ -56,6 +56,7 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
    en `COPIAS.OK_MS` cuenta como publicado sin OK (baja puntos), N seguidos → pausa corta «no confirma» y entra otro de su lee/reserva;
    el aviso temprano por OK, no por rxAt. Roja antes: relé que lee bien y no confirma, contacto con 2 relés. Pedir al dueño «Copiar
    diagnóstico» de los dos teléfonos la próxima vez (línea «[NET] Puntos de los relés») — ~1 h [sin dueño]
+   ✅ Hecho en la APK 3294 (11-12): (b)9 relé mudo v2 + el puente ya no reintenta cada 9 s a un contacto dormido (diag. 3290).
 
 **(c) Después del reinicio semanal** (lo grande)
 1. Coordinación entre dos: P2–P4 y tope de enlaces del nativo (🔴 1a) — ~6 h [sin dueño]

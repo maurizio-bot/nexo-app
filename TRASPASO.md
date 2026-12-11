@@ -7,14 +7,11 @@
 **Escrito:** 10-12-2026 20:42 México · por `session_011rdCWUiV9oXtjSDU1cRvin` (al día; sesión en curso).
 
 ## Ahora
-- **Método B16–B26 publicado** en NEXOCHAT (e17cc4a, #3292 verde, sin APK). APK 3290 publicada y verde (= P6). Candado: session_011rdCWUiV9oXtjSDU1cRvin (paquete a).
+- **APK 3294 publicada y verde** (= (b)9 + `puente-espera`, 161f36f, CI #3294). Candado: session_011rdCWUiV9oXtjSDU1cRvin.
 - `cobertura_baja.js` no ve el mapa: la red de la sesión niega `productionresultssa*.blob.core.windows.net` (descarga de artefactos).
-- **`puente-espera`** (sobre `rele-mudo-b9`): arreglo diag. 3290 — la espera del puente (`ble_relay.js` _hopFail) no subía con
-  tandas intercaladas («otra vez en −3566 s», ACK timeout ×106/día a Stefany). Roja antes medida (`puentereint` intercaladas=false).
-  Estado de su zona: ver el último commit de la rama (si no está, la zona no terminó: correrla y subir).
+- b) en curso: `addlento-senal` (worktree), roja antes medida (C turno 7 → FALLO); zona corriendo.
 ## Cola (chicos, hasta dom 13-12 02:00; dueño 10-12)
-a) **(b)9** `rele-mudo-b9` + `puente-espera` (ya contiene (b)9): juntar NEXOCHAT → zona → NOVEDADES (una línea más: «el puente ya
-   no reintenta cada 9 s a un contacto dormido») → `subir.js revisar` → publicar.
+a) ✅ APK 3294.
 b) **`addlento` NO es inestable** (revisora; C último en #3261/3262/3269/3291): arreglo de raíz. Propuesta (no obligatoria):
    `docs/parches/agregar_senal_11-12.patch` en `claude/beautiful-euler-d72j4u` (3faed77): «Agregar» conecta primero al de mejor
    señal; medido 7,7→FALLO / 1,1,1,1→OK. Paquete con APK; NOVEDADES «Agregar: quien está a tu lado sale primero».
