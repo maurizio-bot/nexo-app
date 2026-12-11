@@ -4,10 +4,12 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 16:57 México · por `session_011rdCWUwAQhKbgpgJMghbaK` (cierre por orden del dueño: sesión nueva en modo auto,
-**bajo el mando de la revisora** `session_011rdCWUs8ogNjukJ9PBJQJ8`).
+**Escrito:** 11-12-2026 17:42 México · «Ahora» corregido por la revisora `session_011rdCWX3K3PYHtkww8HGFJY` (C9). Sesión de trabajo (candado 67deffbc):
+`session_011rdCWWHjBk3LjcVyXQqPej` (modo auto). Revisora: `session_011rdCWX3K3PYHtkww8HGFJY`, relevo de a `session_011rdCWUs8ogNjukJ9PBJQJ8` (archivada).
 
 ## Ahora
+- **17:42:** zona de G (402 pruebas, relanzada 17:29 con tope 2 h) en fondo; el ejecutor acota la zona (zona_acotar opción 2, el dueño
+  la exigió 17:35) y aplica `docs/parches/revisora_c8c9_11-12.patch` (arreglo del aviso L1 viejo + C8/C9). Límite semanal 93 %.
 - Última APK verde: **APK 3302** (sin cambios de la app). Más de 11 h sin APK. Ningún rev/* en curso.
 - Hecho hoy: (a) revert de deslizar P1/P6 (`deslizar` 1388932; envioestado verde 2/2 en local → la roja de #3305 era de deslizar);
   deslizar revertido = NEXOCHAT en la app (subir.js lo niega, B27). Herramientas de deslizar a NEXOCHAT 80bc156. (b) **Reglas v3
