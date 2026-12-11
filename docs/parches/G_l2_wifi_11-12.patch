@@ -1,0 +1,500 @@
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/BigFile.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/BigFile.kt
+index ed3b2ef..8f05371 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/BigFile.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/BigFile.kt
+@@ -31,6 +31,14 @@ object BigFile {
+ 
+     fun safeId(id: String) = id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(64)
+     fun encFile(dir: File, id: String) = File(dir, safeId(id) + ".enc")
++    // G (11-12): lo que llegó de un intento cortado (BigNet.receive lo deja en .part) sirve para reanudar 24 h; más viejo se borra
++    const val PART_KEEP_MS = 24L * 3600 * 1000
++    fun partHave(dir: File, id: String, now: Long = System.currentTimeMillis()): Long {
++        val f = File(encFile(dir, id).path + ".part")
++        if (!f.exists()) return 0L
++        if (now - f.lastModified() > PART_KEEP_MS) { f.delete(); return 0L }
++        return f.length()
++    }
+     fun key(hex: String): ByteArray {
+         require(hex.length == 64 && hex.all { it in '0'..'9' || it in 'a'..'f' }) { "clave no válida" }
+         return ByteArray(32) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+@@ -86,17 +94,24 @@ object BigReader {
+ object BigNet {
+     fun interface Progress { fun on(bytes: Long, total: Long) }
+ 
+-    fun send(sock: Socket, id: String, token: String, file: File, progress: Progress? = null) =
+-        send(sock.getInputStream(), sock.getOutputStream(), id, token, file, progress)
++    fun send(sock: Socket, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L) =
++        send(sock.getInputStream(), sock.getOutputStream(), id, token, file, progress, from)
+ 
+     // Ronda 2758: con flujos, para el socket del Wi-Fi y para el canal L2CAP del Bluetooth (BluetoothSocket)
+-    fun send(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, file: File, progress: Progress? = null) {
++    // G (11-12): from = lo que el otro ya tiene de un intento cortado (lo dijo en «ga»): se manda solo el resto. Un receptor anterior
++    // no lee «from» y espera el archivo entero: por eso solo se manda from > 0 cuando el otro lo pidió (dijo «have»).
++    fun send(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L) {
+         val total = file.length()
++        val off = if (from in 1 until total) from else 0L
+         val out = DataOutputStream(rawOut.buffered(1 shl 16))
+-        out.writeUTF(JSONObject().put("big", 1).put("id", id).put("token", token).put("len", total).toString())
++        val head = JSONObject().put("big", 1).put("id", id).put("token", token).put("len", total)
++        if (off > 0) head.put("from", off)
++        out.writeUTF(head.toString())
+         val buf = ByteArray(1 shl 16)
+-        var sent = 0L
++        var sent = off
+         FileInputStream(file).use { input ->
++            var skip = off
++            while (skip > 0) { val k = input.skip(skip); if (k <= 0) throw Exception("no se pudo saltar a $off"); skip -= k }
+             while (true) {
+                 val r = input.read(buf); if (r < 0) break
+                 out.write(buf, 0, r); sent += r
+@@ -120,10 +135,15 @@ object BigNet {
+         if (len <= 0 || len > maxLen) throw Exception("tamaño no válido")
+         val tmp = File(dest.path + ".part")
+         val buf = ByteArray(1 shl 16)
+-        var got = 0L
+-        // Auditoría 23-11 (T-D1): si se corta, el trozo a medias no se queda ocupando disco (antes el .part quedaba para siempre)
++        // G (11-12): «from» = quien envía sigue desde ahí (lo que dijimos tener). Más de lo guardado = no es la buena (se descarta).
++        val from = h.optLong("from", 0L)
++        if (from < 0 || from >= len || (from > 0 && (!tmp.exists() || tmp.length() < from))) return false
++        if (from > 0) java.io.RandomAccessFile(tmp, "rw").use { it.setLength(from) }
++        var got = from
++        // Auditoría 23-11 (T-D1): el trozo a medias no se queda para siempre: G (11-12) lo guarda para reanudar, pero solo 24 h
++        // (BigFile.partHave lo borra pasado eso) y uno por archivo (mismo nombre); bigDelete lo borra con el archivo.
+         try {
+-            FileOutputStream(tmp).use { out ->
++            FileOutputStream(tmp, from > 0).use { out ->
+                 while (got < len) {
+                     val r = input.read(buf, 0, minOf(buf.size.toLong(), len - got).toInt())
+                     if (r < 0) throw Exception("conexión cortada (${got} de ${len} bytes)")
+@@ -131,7 +151,7 @@ object BigNet {
+                     progress?.on(got, len)
+                 }
+             }
+-        } catch (e: Exception) { tmp.delete(); throw e }
++        } catch (e: Exception) { if (got == 0L) tmp.delete(); throw e }
+         if (!tmp.renameTo(dest)) { tmp.copyTo(dest, true); tmp.delete() }
+         beforeAck?.invoke()
+         rawOut.apply { write(1); flush() }
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt
+index 2284841..fdd4a6b 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt
+@@ -931,6 +931,7 @@ class NexoBlePlugin : Plugin() {
+     @PluginMethod fun bigServeL2(call: PluginCall) = bigServeL2Impl(call)
+ 
+     @PluginMethod fun bigSendL2(call: PluginCall) = bigSendL2Impl(call)
++    @PluginMethod fun bigCancel(call: PluginCall) = bigCancelImpl(call)   // G (11-12)
+     // 3288 (COLA 14): archivos MEDIANOS (en memoria) por el mismo canal L2CAP
+     @PluginMethod fun l2PayloadHost(call: PluginCall) = l2PayloadHostImpl(call)
+     @PluginMethod fun l2PayloadSend(call: PluginCall) = l2PayloadSendImpl(call)
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginFiles.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginFiles.kt
+index 8b03f4a..1106d48 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginFiles.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginFiles.kt
+@@ -213,6 +213,7 @@ internal fun NexoBlePlugin.bigDeleteImpl(call: PluginCall) {
+     val id = BigFile.safeId(call.getString("id") ?: "")
+     bigWriters.remove(id)?.abort()
+     BigFile.encFile(bigDir(), id).delete()
++    File(BigFile.encFile(bigDir(), id).path + ".part").delete()   // G: lo de un intento cortado, también
+     call.resolve(JSObject().put("ok", true))
+ }
+ 
+@@ -229,7 +230,7 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
+     try {
+         val server = java.net.ServerSocket(0)
+         server.soTimeout = 60000
+-        call.resolve(JSObject().put("port", server.localPort))
++        call.resolve(JSObject().put("port", server.localPort).put("have", BigFile.partHave(bigDir(), id)))   // G: para reanudar
+         Thread {
+             BigLanBusy.empieza()
+             try { BigNet.serve(server, id, token, BigFile.encFile(bigDir(), id), BigFile.MAX_BYTES * 11 / 10, bigProgress(id, "in")); bigDone(id, "in", null) }
+@@ -245,23 +246,27 @@ internal fun NexoBlePlugin.bigSendLanImpl(call: PluginCall) {
+     val nx = (call.getString("nx") ?: "").lowercase()
+     val port = call.getInt("port") ?: 0
+     val token = call.getString("token") ?: ""
++    val from = (call.getDouble("from") ?: 0.0).toLong()   // G: lo que el otro ya tiene
+     val file = BigFile.encFile(bigDir(), id)
+     val addr = lanHub?.address(nx) ?: run { call.reject("Sin Wi-Fi con $nx", "LAN_DOWN"); return }
+     if (!file.exists() || port <= 0) { call.reject("Nada que enviar", "BIG_NONE"); return }
+     Thread {
+         BigLanBusy.empieza()
++        val s = java.net.Socket()
++        bigOutSocks[id] = s
+         try {
+-            java.net.Socket().use { s ->
++            s.use {
+                 s.connect(java.net.InetSocketAddress(addr, port), 10000)
+                 s.soTimeout = 60000
+-                BigNet.send(s, id, token, file, bigProgress(id, "out"))
++                BigNet.send(s, id, token, file, bigProgress(id, "out"), from)
+             }
+             bigDone(id, "out", null)
+             call.resolve(JSObject().put("ok", true).put("bytes", file.length()))
+         } catch (e: Exception) {
+-            bigDone(id, "out", e.message ?: "error")
+-            call.reject("Envío fallido: ${e.message}", "BIG_SEND")
+-        } finally { BigLanBusy.termina() }
++            val cancelled = bigOutCancelled.remove(id)
++            bigDone(id, "out", if (cancelled) "cancelado" else e.message ?: "error")
++            call.reject(if (cancelled) "Envío cancelado" else "Envío fallido: ${e.message}", if (cancelled) "BIG_CANCELLED" else "BIG_SEND")
++        } finally { bigOutSocks.remove(id, s); BigLanBusy.termina() }
+     }.start()
+ }
+ 
+@@ -291,7 +296,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
+     try {
+         val server = adapter.listenUsingInsecureL2capChannel()
+         val psm = server.psm
+-        call.resolve(JSObject().put("psm", psm))
++        call.resolve(JSObject().put("psm", psm).put("have", BigFile.partHave(bigDir(), id)))   // G: para reanudar
+         remLog("INFO", "FILE_IO", "[L2CAP] Esperando $id en el canal $psm")
+         Thread {
+             val until = System.currentTimeMillis() + 60000
+@@ -455,6 +460,7 @@ internal fun NexoBlePlugin.bigSendL2Impl(call: PluginCall) {
+     val raw = call.getString("deviceId") ?: ""
+     val psm = call.getInt("psm") ?: 0
+     val token = call.getString("token") ?: ""
++    val from = (call.getDouble("from") ?: 0.0).toLong()   // G: lo que el otro ya tiene
+     val file = BigFile.encFile(bigDir(), id)
+     val adapter = l2Adapter() ?: run { call.reject("L2CAP no disponible", "L2_NONE"); return }
+     if (!file.exists() || psm <= 0) { call.reject("Nada que enviar", "BIG_NONE"); return }
+@@ -464,24 +470,39 @@ internal fun NexoBlePlugin.bigSendL2Impl(call: PluginCall) {
+         ?: formatMacForAndroid(raw)?.let { try { adapter.getRemoteDevice(it.uppercase()) } catch (e: Exception) { null } }
+         ?: run { call.reject("Dirección no válida: $raw", "INVALID_MAC"); return }
+     Thread {
++        var sock: android.bluetooth.BluetoothSocket? = null
+         try {
+             val t0 = System.currentTimeMillis()
+-            device.createInsecureL2capChannel(psm).use { s ->
++            device.createInsecureL2capChannel(psm).also { sock = it; bigOutSocks[id] = it }.use { s ->
+                 s.connect()
+-                remLog("INFO", "FILE_IO", "[L2CAP] Canal abierto con $mac en ${System.currentTimeMillis() - t0} ms")
+-                BigNet.send(s.inputStream, s.outputStream, id, token, file, bigProgress(id, "out"))
++                remLog("INFO", "FILE_IO", "[L2CAP] Canal abierto con $mac en ${System.currentTimeMillis() - t0} ms" + if (from > 0) " (el otro ya tiene ${from / 1024} KB: solo el resto)" else "")
++                BigNet.send(s.inputStream, s.outputStream, id, token, file, bigProgress(id, "out"), from)
+             }
+             val ms = System.currentTimeMillis() - t0
+             remLog("INFO", "FILE_IO", "[L2CAP] $id: ${file.length() / 1024} KB en ${ms / 1000} s (${if (ms > 0) file.length() / ms else 0} KB/s)")
+             bigDone(id, "out", null)
+             call.resolve(JSObject().put("ok", true).put("bytes", file.length()).put("ms", ms))
+         } catch (e: Exception) {
+-            bigDone(id, "out", "L2CAP: " + (e.message ?: "error"))
+-            call.reject("Envío fallido: ${e.message}", "BIG_SEND")
+-        }
++            val cancelled = bigOutCancelled.remove(id)
++            bigDone(id, "out", if (cancelled) "L2CAP: cancelado (pasa al Wi-Fi)" else "L2CAP: " + (e.message ?: "error"))
++            call.reject(if (cancelled) "Envío cancelado" else "Envío fallido: ${e.message}", if (cancelled) "BIG_CANCELLED" else "BIG_SEND")
++        } finally { sock?.let { bigOutSocks.remove(id, it) } }
+     }.start()
+ }
+ 
++// G (11-12, CI #3303): el envío grande en curso de ese id (Wi-Fi o L2CAP) se corta: la app lo pasa al Wi-Fi que volvió y sigue desde lo
++// que el otro ya tiene. Cerrar el socket desde otro hilo desbloquea la escritura con error; el hilo del envío lo dice como BIG_CANCELLED.
++internal val bigOutSocks = java.util.concurrent.ConcurrentHashMap<String, java.io.Closeable>()
++internal val bigOutCancelled: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
++internal fun NexoBlePlugin.bigCancelImpl(call: PluginCall) {
++    val id = BigFile.safeId(call.getString("id") ?: "")
++    val s = bigOutSocks[id] ?: run { call.resolve(JSObject().put("cancelled", false)); return }
++    bigOutCancelled.add(id)
++    try { s.close() } catch (e: Exception) {}
++    remLog("INFO", "FILE_IO", "Archivo grande $id: envío cortado para pasarlo a un camino más rápido")
++    call.resolve(JSObject().put("cancelled", true))
++}
++
+ // Abrir: se descifra a la caché y se abre como cualquier archivo (instalador de APK, lector de PDF…)
+ internal fun NexoBlePlugin.bigOpenImpl(call: PluginCall) {
+     val id = BigFile.safeId(call.getString("id") ?: "")
+diff --git a/src/ui/big_file.js b/src/ui/big_file.js
+index 99c9d48..639c16e 100644
+--- a/src/ui/big_file.js
++++ b/src/ui/big_file.js
+@@ -213,10 +213,12 @@ export class BigFiles {
+           onNo: function(why) { clearTimeout(tmr); self.out.delete(id); reject(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')')); },
+           onAccept: function(p) {
+             clearTimeout(tmr); self.out.delete(id);
++            var from = p.have > 0 && p.have < s.bytes ? Math.floor(p.have) : 0; // G: el otro ya tiene esto de un intento cortado
++            if (from) console.log('[BIG] ' + id + ': el otro ya tiene ' + Math.round(from / 1048576) + ' MB, se manda solo el resto'); // i18n-ok: registro
+             if (via === 'l2') {
+               if (!(p.psm > 0)) { reject(new Error(t('misc_big_other_no_channel', 'el otro no abrió el canal'))); return; }
+-              pl.bigSendL2({ id: id, deviceId: self._dev(nx, 'l2'), psm: p.psm, token: p.token }).then(resolve, reject);
+-            } else pl.bigSendLan({ id: id, nx: nx, port: p.port, token: p.token }).then(resolve, reject);
++              pl.bigSendL2({ id: id, deviceId: self._dev(nx, 'l2'), psm: p.psm, token: p.token, from: from }).then(resolve, reject);
++            } else pl.bigSendLan({ id: id, nx: nx, port: p.port, token: p.token, from: from }).then(resolve, reject);
+           }
+         });
+         self._ctl(self._dev(nx, via), { type: 'gq', id: id, size: s.bytes, via: via }).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(e); });
+@@ -230,6 +232,12 @@ export class BigFiles {
+       console.log('[BIG] ' + id + ' entregado');
+       if (typeof self.onSent === 'function') self.onSent(nx, id); // grupos (group_media.js)
+     }, function(e) {
++      // G (11-12): lo cortamos nosotros para pasarlo al Wi-Fi que volvió: sale otra vez por ahí y sigue desde lo que llegó
++      if (self._switch && self._switch[id]) {
++        delete self._switch[id];
++        console.log('[BIG] ' + id + ': pasa de Bluetooth (L2CAP) a ' + ({ lan: 'Wi-Fi', wd: 'Wi-Fi Direct' })[self.route(nx)] + ' y sigue desde lo recibido'); // i18n-ok: registro
++        return self._transfer(nx, id);
++      }
+       // Wi-Fi apagado (aquí o en el otro) o sin camino por ahora: queda esperando y se reintenta solo (no «No se pudo enviar»)
+       // 06-12 (auditoría, hallazgo 7): por el código (WD_WIFI_OFF aquí, WDP_WIFI_OFF dicho por el otro); el texto solo sin código (build anterior)
+       var wc = e && typeof e.code === 'string' && /^WDP?_/.test(e.code) ? e.code : '';
+@@ -270,6 +278,7 @@ export class BigFiles {
+   // Un camino nuevo con nx: reintenta ya lo que le espera, si ahora hay por dónde (si no, sigue el reloj). Lo que ya va, no se toca.
+   kick(nexoId) {
+     var self = this, nx = _nid(nexoId);
++    if (nx) self._upgrade(nx);
+     if (!nx || !self._wait) return;
+     Object.keys(self._wait).forEach(function(id) {
+       var c = self.st[id];
+@@ -279,6 +288,23 @@ export class BigFiles {
+       self.retryNow(nx, id);
+     });
+   }
++  // G (11-12, CI #3303: 24 MB por L2CAP ≈ 250 s porque el Wi-Fi volvió 1,5 s tarde): un archivo que va por el Bluetooth (L2CAP, ~100 KB/s)
++  // se pasa al Wi-Fi o al Wi-Fi Direct en cuanto hay uno con ese contacto: se corta el canal (bigCancel) y sale por el camino rápido
++  // desde lo que el otro ya tiene (reanudar). Nativo sin bigCancel (versión anterior): sigue por el Bluetooth como antes.
++  _upgrade(nx) {
++    var self = this, pl = _plugin();
++    if (!pl || typeof pl.bigCancel !== 'function') return;
++    var via = self.route(nx);
++    if (via !== 'lan' && via !== 'wd') return;
++    Object.keys(self.st).forEach(function(id) {
++      var c = self.st[id];
++      if (!c || c.dir !== 'out' || c.state !== 'sending' || c.via !== 'l2' || _nid(c.nx) !== nx || (self._switch && self._switch[id])) return;
++      self._switch = self._switch || {};
++      self._switch[id] = true;
++      console.log('[BIG] ' + id + ': ya hay ' + (via === 'lan' ? 'Wi-Fi' : 'Wi-Fi Direct') + ' con ' + nx + ', se deja el Bluetooth (L2CAP)'); // i18n-ok: registro
++      pl.bigCancel({ id: id }).then(function(r) { if (!(r && r.cancelled) && self._switch) delete self._switch[id]; }, function() { if (self._switch) delete self._switch[id]; });
++    });
++  }
+   // Un toque en la tarjeta: reintentar ya (sin esperar al reloj)
+   retryNow(nx, id) {
+     var w = this._wait && this._wait[id];
+@@ -320,7 +346,9 @@ export class BigFiles {
+     var token = _hex(16);
+     self._set(id, { dir: 'in', state: 'receiving', bytes: 0, total: p.size, nx: from, via: l2 ? 'l2' : 'lan' });
+     (l2 ? pl.bigServeL2({ id: id, token: token }) : pl.bigServe({ id: id, token: token })).then(function(r) {
+-      return self._ctl(deviceId, l2 ? { type: 'ga', id: id, psm: r.psm, token: token } : { type: 'ga', id: id, port: r.port, token: token });
++      // G (11-12): lo que ya llegó de este archivo en un intento cortado (nativo con reanudar; uno anterior no lo dice → desde 0)
++      var have = r && r.have > 0 && r.have < p.size ? r.have : 0;
++      return self._ctl(deviceId, l2 ? { type: 'ga', id: id, psm: r.psm, token: token, have: have } : { type: 'ga', id: id, port: r.port, token: token, have: have });
+     }).catch(function(e) { self._set(id, { state: 'failed', error: e && e.message }); no(e && e.message); });
+     return true;
+   }
+diff --git a/tests/kotlin/src/test/kotlin/BigFileAttackTest.kt b/tests/kotlin/src/test/kotlin/BigFileAttackTest.kt
+index e208da1..dd6f7d2 100644
+--- a/tests/kotlin/src/test/kotlin/BigFileAttackTest.kt
++++ b/tests/kotlin/src/test/kotlin/BigFileAttackTest.kt
+@@ -1,3 +1,4 @@
++import com.nexo.ble.BigFile
+ import com.nexo.ble.BigNet
+ import java.io.DataOutputStream
+ import java.net.ServerSocket
+@@ -50,15 +51,26 @@ class BigFileAttackTest {
+         dir.deleteRecursively()
+     }
+ 
+-    // Auditoría 23-11 (T-D1): una recepción que se corta no deja el .part ocupando disco
++    // Auditoría 23-11 (T-D1): una recepción que se corta no deja el .part ocupando disco PARA SIEMPRE. G (11-12): lo que llegó se guarda
++    // para reanudar (uno por archivo, mismo nombre), pero BigFile.partHave lo borra pasadas 24 h; sin un byte, no queda nada.
+     @Test fun recepcionCortadaNoDejaPart() {
+         val dir = Files.createTempDirectory("bigf3").toFile()
+         val dest = java.io.File(dir, "dest")
+         val bytes = java.io.ByteArrayOutputStream()
+         DataOutputStream(bytes).apply { writeUTF(org.json.JSONObject().put("big", 1).put("id", "f").put("token", "t").put("len", 100_000L).toString()); write(ByteArray(30_000)); flush() }
+         assertFailsWith<Exception> { BigNet.receive(java.io.ByteArrayInputStream(bytes.toByteArray()), java.io.ByteArrayOutputStream(), "f", "t", dest, 1_000_000L) }
+-        assertFalse(java.io.File(dest.path + ".part").exists(), "quedó el .part de una recepción cortada")
++        val part = java.io.File(dest.path + ".part")
++        assertTrue(part.exists() && part.length() == 30_000L, "lo recibido se guarda para reanudar")
++        part.setLastModified(System.currentTimeMillis() - BigFile.PART_KEEP_MS - 60_000)
++        val enc = java.io.File(dir, "f.enc"); java.io.File(enc.path + ".part").also { part.copyTo(it); it.setLastModified(part.lastModified()) }
++        assertEquals(0L, BigFile.partHave(dir, "f"), "pasadas 24 h no cuenta")
++        assertFalse(java.io.File(enc.path + ".part").exists(), "pasadas 24 h se borra")
+         assertFalse(dest.exists())
++        // sin un solo byte, no queda .part
++        val d2 = java.io.File(dir, "d2"); val b2 = java.io.ByteArrayOutputStream()
++        DataOutputStream(b2).apply { writeUTF(org.json.JSONObject().put("big", 1).put("id", "f").put("token", "t").put("len", 100_000L).toString()); flush() }
++        assertFailsWith<Exception> { BigNet.receive(java.io.ByteArrayInputStream(b2.toByteArray()), java.io.ByteArrayOutputStream(), "f", "t", d2, 1_000_000L) }
++        assertFalse(java.io.File(d2.path + ".part").exists())
+         dir.deleteRecursively()
+     }
+ }
+diff --git a/tests/kotlin/src/test/kotlin/BigFileTest.kt b/tests/kotlin/src/test/kotlin/BigFileTest.kt
+index efd2476..e20694a 100644
+--- a/tests/kotlin/src/test/kotlin/BigFileTest.kt
++++ b/tests/kotlin/src/test/kotlin/BigFileTest.kt
+@@ -106,6 +106,41 @@ class BigFileTest {
+         assertTrue(!d2.exists())
+     }
+ 
++    // G (11-12, CI #3303): se corta a mitad, el receptor guarda lo que llegó y quien envía sigue desde ahí («from»): llega idéntico
++    @Test fun reanudaDesdeLoRecibido() {
++        val data = Random(9).nextBytes(2 * 1024 * 1024 + 77)
++        val src = tmp("r"); write(src, data)
++        val dir = java.nio.file.Files.createTempDirectory("bigr").toFile()
++        val dest = BigFile.encFile(dir, "msg1")
++        val token = BigFile.token()
++        // 1.er intento: solo llega la cabecera y 700 000 bytes (se corta el canal)
++        val corte = 700_000
++        val cab = ByteArrayOutputStream()
++        java.io.DataOutputStream(cab).apply { writeUTF(org.json.JSONObject().put("big", 1).put("id", "msg1").put("token", token).put("len", src.length()).toString()); write(src.readBytes(), 0, corte); flush() }
++        assertFailsWith<Exception> { BigNet.receive(java.io.ByteArrayInputStream(cab.toByteArray()), ByteArrayOutputStream(), "msg1", token, dest, BigFile.MAX_BYTES * 2) }
++        assertEquals(corte.toLong(), BigFile.partHave(dir, "msg1"))
++        // «from» mayor que lo guardado: no es la buena (no se escribe ni se confirma)
++        val malo = ByteArrayOutputStream()
++        java.io.DataOutputStream(malo).apply { writeUTF(org.json.JSONObject().put("big", 1).put("id", "msg1").put("token", token).put("len", src.length()).put("from", corte + 1).toString()); flush() }
++        assertEquals(false, BigNet.receive(java.io.ByteArrayInputStream(malo.toByteArray()), ByteArrayOutputStream(), "msg1", token, dest, BigFile.MAX_BYTES * 2))
++        assertEquals(corte.toLong(), BigFile.partHave(dir, "msg1"))
++        // 2.º intento: desde lo recibido, solo el resto viaja
++        val aToB = java.io.PipedInputStream(1 shl 16); val aOut = java.io.PipedOutputStream(aToB)
++        val bToA = java.io.PipedInputStream(1 shl 16); val bOut = java.io.PipedOutputStream(bToA)
++        var ok = false; var primero = -1L
++        val t = Thread { ok = BigNet.receive(aToB, bOut, "msg1", token, dest, BigFile.MAX_BYTES * 2, { b, _ -> if (primero < 0) primero = b }) }
++        t.start()
++        BigNet.send(bToA, aOut, "msg1", token, src, null, corte.toLong())
++        t.join(10000)
++        assertTrue(ok)
++        assertTrue(primero > corte, "empezó desde lo recibido")
++        val out = ByteArrayOutputStream()
++        BigReader.decrypt(dest, BigFile.key(keyHex), "msg1", out)
++        assertContentEquals(data, out.toByteArray())
++        assertEquals(0L, BigFile.partHave(dir, "msg1"))
++        dir.deleteRecursively()
++    }
++
+     @Test fun limitesYNombres() {
+         assertFailsWith<IllegalArgumentException> { BigFile.key("abc") }
+         assertEquals("msg_12-ab", BigFile.safeId("msg_12-ab/../x".substring(0, 9)))
+diff --git a/tests/sim/big.js b/tests/sim/big.js
+index 085bb1f..0953b59 100644
+--- a/tests/sim/big.js
++++ b/tests/sim/big.js
+@@ -98,17 +98,32 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
+     if (WD || L2) B.native.setOffline(true); else B.native.setWifi(null);
+     r.tras_corte_A = await wait(() => /Toca para reintentar/.test(sub(card(A, 'corte.zip', true))), 60) ? sub(card(A, 'corte.zip', true)) : sub(card(A, 'corte.zip', true));
+     if (WD || L2) B.native.setOffline(false); else { B.native.setWifi('casa'); A.win.bleInterface.lan.start(); B.win.bleInterface.lan.start(); }
+-    // 11-12 (CI #3303, medido): esperar el camino DE ESTE MODO, no cualquiera. Con el Bluetooth listo route() da 'l2' al momento
+-    // y el reintento salía por L2CAP (~100 KB/s: 24 MB ≈ 250 s > 240 s) si el Wi-Fi tardaba > 1,5 s en volver (CI cargado).
+-    const viaModo = WD ? 'wd' : L2 ? 'l2' : 'lan';
+-    await wait(() => A.win.bleInterface.bigFiles.route(nxB) === viaModo, 60);
++    await wait(() => !!A.win.bleInterface.bigFiles.route(nxB), 60);
+     await sleep(1500);
+     click(A.win, card(A, 'corte.zip', true));
+     r.tras_reintentar_llega = await wait(() => /Toca para abrir/.test(sub(card(B, 'corte.zip', false))), 240);
+   }
++  // 5. G (11-12, CI #3303: 24 MB por L2CAP ≈ 250 s porque el Wi-Fi volvió 1,5 s tarde): sin el Wi-Fi de B sale por el Bluetooth (L2CAP,
++  //    ~100 KB/s); al volver el Wi-Fi a mitad, se pasa a él y sigue desde lo que B ya tiene: llega en ≤ 90 s (por L2CAP serían ~250 s)
++  if (!NOROUTE && !WD && !L2) {
++    const bf = A.win.bleInterface.bigFiles;
++    B.native.setWifi(null);
++    await wait(() => bf.route(nxB) === 'l2', 60);
++    const canc0 = A.native.stats.bigCancels || 0, from0 = (A.native.stats.bigFrom || []).length;
++    await sendFile(A, 'cambio.zip', 'application/zip', rnd(MB * 1024 * 1024, 11));
++    const yendoL2 = () => Object.keys(bf.st).some((k) => { const c = bf.st[k]; return c.dir === 'out' && c.state === 'sending' && c.via === 'l2' && c.bytes > 0; });
++    r.cambio_salio_por_l2 = await wait(yendoL2, 60);
++    await sleep(3000);
++    const t0 = Date.now();
++    B.native.setWifi('casa'); A.win.bleInterface.lan.start(); B.win.bleInterface.lan.start();
++    r.cambio_llega_s = await wait(() => /Toca para abrir/.test(sub(card(B, 'cambio.zip', false))), 90) ? Math.round((Date.now() - t0) / 1000) : null;
++    r.cambio_cancelo_l2 = (A.native.stats.bigCancels || 0) > canc0;
++    r.cambio_reanudo_desde = (A.native.stats.bigFrom || []).slice(from0).filter((x) => x > 0)[0] || 0;
++  }
+   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
+   const ok = r.pequeno_antes && r.pequeno_despues && r.texto_despues && (NOROUTE ? (!!r.aviso && r.no_hay_tarjeta) :
+-    (r.grande_llega && r.nunca_entero_en_la_app && (!L2 || r.por_l2cap) && r.abre_en_B_identico && r.abre_en_A && /Toca para reintentar/.test(r.tras_corte_A) && r.tras_reintentar_llega));
++    (r.grande_llega && r.nunca_entero_en_la_app && (!L2 || r.por_l2cap) && r.abre_en_B_identico && r.abre_en_A && /Toca para reintentar/.test(r.tras_corte_A) && r.tras_reintentar_llega &&
++    (WD || L2 || (r.cambio_salio_por_l2 && r.cambio_llega_s !== null && r.cambio_cancelo_l2 && r.cambio_reanudo_desde > 0))));
+   r.resultado = ok ? 'OK' : 'FALLO';
+   console.log('BIG ' + JSON.stringify(r));
+   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_big.txt'), logs.join('\n'));
+diff --git a/tests/sim/native_mock.js b/tests/sim/native_mock.js
+index 8c0e4da..6352408 100644
+--- a/tests/sim/native_mock.js
++++ b/tests/sim/native_mock.js
+@@ -1486,22 +1486,34 @@ class NativePhone {
+   }
+ 
+   // Paso de un archivo grande de disco a disco (bytes/s) con avisos de progreso; alive() falso = se corta
+-  _bigPush(peer, b, id, bps, alive, call, extra, code) {
++  // G (11-12, Kotlin BigNet con `from` + bigCancel): from = lo que el otro ya tenía (se manda solo el resto); si se corta, el otro guarda
++  // lo que llegó (peer.bigPartial, como el .part de BigNet.receive) y bigCancel corta el envío en curso (this.bigActive)
++  _bigPush(peer, b, id, bps, alive, call, extra, code, from) {
+     const total = b.parts.reduce((n, x) => n + x.length, 0) + b.parts.length * 33;
+-    const t0 = Date.now();
++    const t0 = Date.now(), off = from > 0 && from < total ? from : 0;
+     peer.big = peer.big || new Map();
++    this.bigActive = this.bigActive || new Map();
++    const me = { cancelled: false };
++    this.bigActive.set(id, me);
++    this.stats.bigFrom = (this.stats.bigFrom || []).concat([off]);
+     const tick = () => {
+-      const sent = Math.min(total, Math.round((Date.now() - t0) / 1000 * bps));
+-      if (!alive()) {
++      const sent = Math.min(total, off + Math.round((Date.now() - t0) / 1000 * bps));
++      if (me.cancelled || !alive()) {
++        if (this.bigActive.get(id) === me) this.bigActive.delete(id);
++        peer.bigPartial = peer.bigPartial || new Map(); peer.bigPartial.set(id, sent);
++        this.stats.bigSentBytes = (this.stats.bigSentBytes || 0) + (sent - off);
+         peer.emit('onBigDone', { id, dir: 'in', ok: false, error: 'conexión cortada (' + sent + ' de ' + total + ' bytes)' });
+-        this.emit('onBigDone', { id, dir: 'out', ok: false, error: 'Broken pipe' });
+-        return call.reject('Envío fallido: Broken pipe', code || 'BIG_SEND');
++        this.emit('onBigDone', { id, dir: 'out', ok: false, error: me.cancelled ? 'cancelado' : 'Broken pipe' });
++        return call.reject(me.cancelled ? 'Envío cancelado' : 'Envío fallido: Broken pipe', me.cancelled ? 'BIG_CANCELLED' : (code || 'BIG_SEND'));
+       }
+       this.emit('onBigProgress', { id, dir: 'out', bytes: sent, total });
+       peer.emit('onBigProgress', { id, dir: 'in', bytes: sent, total });
+       if (sent < total) return setTimeout(tick, 400);
++      if (this.bigActive.get(id) === me) this.bigActive.delete(id);
++      if (peer.bigPartial) peer.bigPartial.delete(id);
+       peer.big.set(id, { key: b.key, parts: b.parts, done: true });
+       this.stats.bigSent = (this.stats.bigSent || 0) + total;
++      this.stats.bigSentBytes = (this.stats.bigSentBytes || 0) + (total - off);
+       peer.emit('onBigDone', { id, dir: 'in', ok: true, error: '' });
+       this.emit('onBigDone', { id, dir: 'out', ok: true, error: '' });
+       call.resolve(Object.assign({ ok: true, bytes: total }, extra || {}));
+@@ -1896,7 +1908,7 @@ class NativePhone {
+         self.radio.bigServers = self.radio.bigServers || new Map();
+         const port = 30000 + Math.floor(Math.random() * 20000);
+         self.radio.bigServers.set(port, { host: self, id: a.id, token: a.token });
+-        c.resolve({ port });
++        c.resolve({ port, have: (self.bigPartial && self.bigPartial.get(a.id)) || 0 }); // G: lo que llegó de un intento cortado
+         setTimeout(() => { if (self.radio.bigServers.get(port)) { self.radio.bigServers.delete(port); self.emit('onBigDone', { id: a.id, dir: 'in', ok: false, error: 'Accept timed out' }); } }, 60000);
+       }),
+       bigSendLan: wrap('bigSendLan', (c, a) => {
+@@ -1906,8 +1918,9 @@ class NativePhone {
+         if (!peer || !self.wifiNet || peer.wifiNet !== self.wifiNet) return c.reject('Sin Wi-Fi con ' + a.nx, 'LAN_DOWN');
+         if (!b || !b.done) return c.reject('Nada que enviar', 'BIG_NONE');
+         if (!srv || srv.host !== peer || srv.id !== a.id || srv.token !== a.token) return setTimeout(() => c.reject('Envío fallido: Connection refused', 'BIG_SEND'), 500);
++        if (a.from > 0 && !(peer.bigPartial && peer.bigPartial.get(a.id) >= a.from)) return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'BIG_SEND'), 500);
+         self.radio.bigServers.delete(a.port);
+-        self._bigPush(peer, b, a.id, 20e6, () => peer.wifiNet === self.wifiNet && !!self.wifiNet, c);
++        self._bigPush(peer, b, a.id, 20e6, () => peer.wifiNet === self.wifiNet && !!self.wifiNet, c, null, null, a.from);
+       }),
+       // ===== Archivos grandes por Bluetooth L2CAP (Kotlin bigServeL2 / bigSendL2, ronda 2758): canal de flujo sobre la
+       // conexión Bluetooth (Android 10+; opts.noL2 = teléfono anterior). ~100 KB/s (opts.l2Bps); se corta si se alejan.
+@@ -1935,7 +1948,7 @@ class NativePhone {
+         self.radio.l2Servers = self.radio.l2Servers || new Map();
+         const psm = 0x80 + Math.floor(Math.random() * 0x7f);
+         self.radio.l2Servers.set(psm, { host: self, id: a.id, token: a.token });
+-        c.resolve({ psm });
++        c.resolve({ psm, have: (self.bigPartial && self.bigPartial.get(a.id)) || 0 }); // G
+         setTimeout(() => { if (self.radio.l2Servers.get(psm) && self.radio.l2Servers.get(psm).id === a.id) { self.radio.l2Servers.delete(psm); self.emit('onBigDone', { id: a.id, dir: 'in', ok: false, error: 'L2CAP: Accept timed out' }); } }, 60000);
+       }),
+       // ===== 3288: archivos MEDIANOS por el canal L2CAP (Kotlin l2PayloadHost / l2PayloadSend / l2PayloadCancel) =====
+@@ -2018,9 +2031,17 @@ class NativePhone {
+           self.emit('onBigDone', { id: a.id, dir: 'out', ok: false, error: 'L2CAP: read failed, socket might closed or timeout' });
+           return setTimeout(() => c.reject('Envío fallido: read failed, socket might closed or timeout', 'BIG_SEND'), 1500);
+         }
++        if (a.from > 0 && !(peer.bigPartial && peer.bigPartial.get(a.id) >= a.from)) return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'BIG_SEND'), 1500);
+         self.radio.l2Servers.delete(a.psm);
+         self.stats.l2Sends = (self.stats.l2Sends || 0) + 1;
+-        setTimeout(() => self._bigPush(peer, b, a.id, self.opts.l2Bps || 100e3, () => self.radio.inRange(self, peer) && !peer.offline && !self.offline, c, { l2: true }), 300);
++        setTimeout(() => self._bigPush(peer, b, a.id, self.opts.l2Bps || 100e3, () => self.radio.inRange(self, peer) && !peer.offline && !self.offline, c, { l2: true }, null, a.from), 300);
++      }),
++      // G (11-12, Kotlin bigCancel): corta el envío grande en curso de ese id (la app lo pasa al Wi-Fi que volvió)
++      bigCancel: wrap('bigCancel', (c, a) => {
++        const act = self.bigActive && self.bigActive.get(a.id);
++        if (!act) return c.resolve({ cancelled: false });
++        act.cancelled = true; self.stats.bigCancels = (self.stats.bigCancels || 0) + 1;
++        c.resolve({ cancelled: true });
+       }),
+       bigOpen: wrap('bigOpen', (c, a) => {
+         const b = self.big && self.big.get(a.id);
