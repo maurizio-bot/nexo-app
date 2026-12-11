@@ -148,7 +148,7 @@ function parado(root, entrada, o) {
   let m = leerJ(f) || {}; if (m.sesion !== (entrada.session_id || '')) m = { sesion: entrada.session_id || '' };
   if (m.parado && ahora - m.parado < PARADO_REPITE_MIN * 60000) return null;
   m.parado = ahora; grabarJ(f, m);
-  return 'Hay una espera en curso (' + esperas.join('; ') + ') y nada nuevo en ' + PARADO_MIN + ' min: toma el siguiente punto del Relleno (R1–R6, docs/REVISION.md «Nunca parado») o di cuál excepción aplica (decisión del dueño que frena todo, cierre por contexto o límite semanal).';
+  return 'Hay una espera en curso (' + esperas.join('; ') + ') y nada nuevo en ' + PARADO_MIN + ' min: toma el siguiente punto del Relleno (R1–R6, docs/REVISION.md «Nunca parado») o di cuál excepción aplica (decisión del dueño que frena todo o cierre por contexto). El límite semanal NO es excepción (dueño 11-12): se ahorra trabajando, no parando.';
 }
 // ── B26 (dueño 11-12: «en cuanto sale una APK verde se actualicen los documentos»; docs/REVISION.md Paso 4.3) ─────────────────────
 // Misma fuente que el reloj B9. Lógica en docs_al_dia.js (puro). Sin dato de APK o sin TRASPASO legible no frena.
@@ -156,7 +156,8 @@ function docsAlDia(root, o) {
   o = o || {}; root = root || ROOT; const ahora = o.ahora || Date.now();
   const apk = ultimaAPK(root, ahora, o.fuenteAPK);
   let tr = o.traspaso; if (tr === undefined) { try { tr = sh('git show origin/NEXOCHAT:TRASPASO.md', root); } catch (e) { tr = null; } }
-  return require('./docs_al_dia').motivoTraspaso(apk, tr, ahora);
+  let ar = o.areas; if (ar === undefined) { try { ar = sh('git show origin/NEXOCHAT:docs/AREAS.md', root); } catch (e) { ar = null; } }
+  return require('./docs_al_dia').motivoTraspaso(apk, tr, ahora, ar);
 }
 module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, ultimaAPK, docsAlDia };
 if (require.main === module) {

@@ -200,6 +200,8 @@ try {
   // B26: el gancho de cierre usa la misma fuente que el reloj
   sinCache(); ok(/APK 9 /.test(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '## Ahora\n- APK 8 publicada.' }) || ''), 'B26: gancho de cierre frena con la APK 9 fuera del TRASPASO');
   sinCache(); ok(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '## Ahora\n- APK 9 publicada y verde.' }) === null, 'B26: gancho de cierre pasa con la APK en el TRASPASO');
+  sinCache(); ok(/AREAS/.test(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '- APK 9 publicada y verde.', areas: '**En prueba (APK 8):** x' }) || ''), 'B26: AREAS sin la APK verde frena el cierre (revisora 11-12)');
+  sinCache(); ok(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '- APK 9 publicada y verde.', areas: '**En prueba (APK 8–9):** botón (APK 9)' }) === null, 'B26: AREAS con la APK verde pasa');
   sinCache();
   const ent = { session_id: 'sesion-h3' };
   sinCache(); ok(S.avisosH3(repo, ent, { ahora: T0, fuenteAPK: apk(2.2), tokens: 1000 }).length === 1, 'B9: el cierre avisa una vez');
