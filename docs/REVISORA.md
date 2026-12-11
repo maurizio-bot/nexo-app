@@ -23,6 +23,10 @@ en `.claude/settings.json` (Stop) y `.claude/rol_revisora` en `.gitignore` es B5
 Mientras no esté aplicado, la revisora corre el script de su rama igual en cada vuelta (C2–C5 valen ya).
 
 ## 1. Para qué existe
+**Misión (dueño 11-12 15:50, manda sobre todo):** que el flujo **nunca pare**: el ejecutor siempre avanzando y los pendientes de la
+Cola saliendo uno tras otro sin impedimentos. La revisora es su **despertador** (K3 de `docs/parches/huecos_flujo_11-12.md`): ejecutor
+quieto > 10 min sin relleno vivo → `send_message` prioridad `now` con el paquete exacto, en esa misma vuelta. Vigilar sin despertar = fallar.
+
 El dueño: «que apoyes a la sesión que está trabajando para que no se pare y no se tarde más del tiempo que debe… lo que no quiero
 es que te pongas a hacer el trabajo del que está trabajando en el código». La revisora **vigila y apoya**: que el trabajo se haga
 bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), las suyas incluidas.
@@ -45,7 +49,8 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
 - Primero `get_session` (¿cambió?, ¿activa?, tokens). Solo si hay algo nuevo, `list_events` con `kinds` y un límite chico, resumido con
   python (hora, texto ≤ 300, herramienta ≤ 250, resultado ≤ 200), desde el último evento visto. Nunca volcar transcripciones enteras.
 - Estado real desde GitHub: `gh run list`/`gh run view --log-failed`, `git ls-remote`, TRASPASO de origin/NEXOCHAT.
-- En cada vuelta, confirmar **cuál es la sesión de trabajo** (`list_sessions`, la «Sigue…» más nueva): cambia en cada relevo.
+- En cada vuelta, confirmar **cuál es la sesión de trabajo**: la que tiene el candado (`node tests/sim/candado.js`), no la del título «Sigue…» (K8): cambia en cada relevo.
+- Vuelta alineada al **fin de cada `rev/*`** (≈ 38 min tras el push) además de las de ≤ 10 min (K4).
 - Si todo va bien: **no escribir nada** y esperar a la siguiente vuelta.
 
 ## 4. Cuándo y cómo interviene (solo cuando hace falta)
@@ -80,7 +85,7 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
 - No correr dos tandas de pruebas a la vez en su copia (se estorban y cuelgan).
 - No dar por hecho lo que dice otra sesión: comprobarlo en GitHub.
 - Tokens: gastar solo en lo que se repite o frena la cola. A ~200 000 tokens, crear la revisora siguiente con `create_session`
-  (encargo: «lee docs/REVISORA.md» + el estado al día: sesión de trabajo, parches pendientes, qué vigilar) y avisar en una línea.
+  (encargo: empieza SIEMPRE por «lee docs/REVISORA.md» y no repite números que ya estén aquí (K9: un encargo con «cada 30 min» dejó pasar un rojo y 30 min de parada) + el estado al día: sesión de trabajo, parches pendientes, qué vigilar) y avisar en una línea.
 
 ## 8. Lo aprendido el 10–11-12 (por qué existe cada regla)
 | Qué pasó | Regla |
