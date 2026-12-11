@@ -36,6 +36,16 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__list_events|mcp__claude-code-remote__get_event",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_sesiones.js\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "Stop": [

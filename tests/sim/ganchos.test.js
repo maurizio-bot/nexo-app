@@ -70,6 +70,42 @@ try {
   ok(tipo(B.decidir('for i in $(seq 1 57); do pgrep -f x || break; sleep 10; done', repo)) === 'no', 'B18: bucle con sleep se niega');
   ok(tipo(B.decidir('sleep 570', repo)) === 'no', 'B18: sleep largo se niega');
   ok(tipo(B.decidir('node tests/sim/espera.js --log z.log', repo)) === 'pasa', 'B18: espera.js pasa');
+  // B23 (11-12): espera.js solo en segundo plano
+  ok(tipo(B.decidir('node tests/sim/espera.js --log z.log', repo, { fondo: false })) === 'no', 'B23: espera.js en primer plano se niega');
+  ok(tipo(B.decidir('node tests/sim/espera.js --log z.log', repo, { fondo: true })) === 'pasa', 'B23: espera.js en segundo plano pasa');
+  ok(tipo(B.decidir('node tests/sim/zona.js', repo, { fondo: false })) === 'pasa', 'B23: lo que no es espera.js no cambia');
+  // B24 (11-12): NOVEDADES nuevas y ≤ 500
+  { const NV = require('./novedades_nuevas'), noApp = (f) => /^(tests|docs)\//.test(f) || (/\.md$/.test(f) && f !== 'NOVEDADES.md');
+    const md = (t) => 'x\n<!-- APK -->\n<es-419>\n' + t + '\n</es-419>\n<!-- /APK -->\n';
+    ok(/MISMO/.test(NV.motivo(['src/a.js'], md('- Arreglado: uno.'), md('- Arreglado: uno.'), noApp) || ''), 'B24: app cambiada con el bloque de la APK anterior se niega');
+    ok(NV.motivo(['src/a.js', 'NOVEDADES.md'], md('- Arreglado: dos.'), md('- Arreglado: uno.'), noApp) === null, 'B24: bloque nuevo pasa');
+    ok(NV.motivo(['tests/sim/x.js', 'docs/y.md'], md('- uno'), md('- uno'), noApp) === null, 'B24: sin app (sin APK) no pide novedades');
+    ok(/501/.test(NV.motivo(['src/a.js'], md('a'.repeat(501)), md('- uno'), noApp) || ''), 'B24: más de 500 se niega');
+    ok(NV.motivo(['src/a.js'], md('a'.repeat(500)), md('- uno'), noApp) === null, 'B24: 500 justos pasa'); }
+  // B25 (11-12): la sesión de trabajo no lee transcripciones de otras
+  { const GS = require('./gancho_sesiones'), tr = (txt) => { const f = path.join(tmp, 'tr-' + n + '.jsonl'); fs.writeFileSync(f, JSON.stringify({ type: 'user', message: { role: 'user', content: txt } }) + '\n'); return f; };
+    const le = { tool_name: 'mcp__claude-code-remote__list_events' };
+    ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Sigue') }, le))) === 'no', 'B25: sesión «Sigue» no lee transcripciones');
+    ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Revisa la sesión que está trabajando') }, le))) === 'pasa', 'B25: sesión de revisión del dueño sí puede');
+    ok(tipo(GS.decidir({ tool_name: 'mcp__claude-code-remote__get_session', transcript_path: tr('Sigue') })) === 'pasa', 'B25: get_session sigue permitido'); }
+  // B26 (11-12): documentos al día tras la APK verde. Textos reales del «Ahora» de TRASPASO (NEXOCHAT eff83aa, f888096, 5f118c0)
+  { const DA = require('./docs_al_dia'), M = 60000, t = Date.parse('2026-12-11T00:30:00Z'), ap = (n, min) => ({ tag: 'nightly-' + n, at: t - min * M });
+    const tr3283 = '## Ahora\n- Publicadas y verdes: pausa BT 2→5→10 (APK 3281) y calma de llegadas (APK 3283).';
+    const tr3285 = '## Ahora\n- APK 3285 (hora en la lista) publicada y verde. (b)8: rama `rafaga-abrir` juntada con NEXOCHAT.';
+    const tr3288 = '## Ahora\n- APK 3288 = (b)8 publicada y verde. Candado suelto.';
+    const noApp = (f) => /^(tests|docs|tools|\.github|\.claude)\//.test(f) || (/\.md$/i.test(f) && f !== 'NOVEDADES.md');
+    const nov = (h) => 'x\n<!-- APK -->\n<es-419>\n- uno\n</es-419>\n<!-- /APK -->\n' + h.map((n) => '### APK ' + n + ' (10-12-2026)\n- algo\n').join('');
+    ok(/3285/.test(DA.motivoTraspaso(ap(3285, 40), tr3283, t) || ''), 'B26: 3285 verde hace 40 min con el TRASPASO de la 3283 frena (caso real)');
+    ok(DA.motivoTraspaso(ap(3285, 40), tr3285, t) === null, 'B26: 3285 en el TRASPASO pasa');
+    ok(DA.motivoTraspaso(ap(3288, 60), tr3288, t) === null, 'B26: 3288 en el TRASPASO pasa (caso real)');
+    ok(/3290/.test(DA.motivoTraspaso(ap(3290, 20), tr3288, t) || ''), 'B26: 3290 (P6) verde hace 20 min sin TRASPASO frena (caso real)');
+    ok(DA.motivoTraspaso(ap(3290, 10), tr3288, t) === null, 'B26: dentro de los 15 min no frena');
+    ok(DA.motivoTraspaso(ap(3290, 60), 'APK 32900 y nightly-32901', t) !== null, 'B26: 32900 no cuenta como 3290');
+    ok(DA.motivoTraspaso(null, tr3288, t) === null && DA.motivoTraspaso(ap(3290, 60), null, t) === null, 'B26: sin APK o sin TRASPASO no frena');
+    ok(/### APK 3290/.test(DA.motivoNovedades(['src/a.js', 'NOVEDADES.md'], nov([3288]), ap(3290, 60), noApp) || ''), 'B26: app cambiada sin «### APK 3290» se niega');
+    ok(DA.motivoNovedades(['src/a.js', 'NOVEDADES.md'], nov([3290, 3288]), ap(3290, 60), noApp) === null, 'B26: con «### APK 3290» pasa');
+    ok(DA.motivoNovedades(['src/a.js'], nov([3288]), ap(3288, 60), noApp) === null, 'B26: P6 (98f1d25) con «### APK 3288» pasa (caso real)');
+    ok(DA.motivoNovedades(['tests/sim/x.js', 'docs/y.md'], nov([3288]), ap(3290, 60), noApp) === null, 'B26: sin app (sin APK) no pide historial'); }
   // B19 (10-12): comprobación de una prueba existente aflojada sin «Prueba-cambiada:»
   fs.writeFileSync(path.join(repo, 'tests/sim/p19.js'), "ok(n === 3, 'tres');\n"); sh('git add -A && git commit -qm p19');
   fs.writeFileSync(path.join(repo, 'tests/sim/p19.js'), "ok(n >= 3, 'tres');\n");
@@ -161,6 +197,10 @@ try {
   sinCache(); ok(/TOPE/.test(S.reloj(repo, { ahora: T0, fuenteAPK: apk(3.2) }).texto), 'B9: pasado el tope de 3 h lo dice');
   ok(S.reloj(repo, { ahora: T0 + 11 * 60000, fuenteAPK: () => { throw new Error('sin red'); } }).pide, 'B9: sin red usa la última APK guardada');
   sinCache(); ok(!S.reloj(repo, { ahora: T0, fuenteAPK: () => null }).pide, 'B9: sin dato de APK no frena');
+  // B26: el gancho de cierre usa la misma fuente que el reloj
+  sinCache(); ok(/APK 9 /.test(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '## Ahora\n- APK 8 publicada.' }) || ''), 'B26: gancho de cierre frena con la APK 9 fuera del TRASPASO');
+  sinCache(); ok(S.docsAlDia(repo, { ahora: T0, fuenteAPK: apk(0.5), traspaso: '## Ahora\n- APK 9 publicada y verde.' }) === null, 'B26: gancho de cierre pasa con la APK en el TRASPASO');
+  sinCache();
   const ent = { session_id: 'sesion-h3' };
   sinCache(); ok(S.avisosH3(repo, ent, { ahora: T0, fuenteAPK: apk(2.2), tokens: 1000 }).length === 1, 'B9: el cierre avisa una vez');
   ok(S.avisosH3(repo, ent, { ahora: T0 + 10 * 60000, fuenteAPK: apk(2.2), tokens: 1000 }).length === 0, 'B9: no repite antes de 30 min');
@@ -235,6 +275,7 @@ function clavesRepetidas(txt) {
   const pre = (JSON.parse(txt).hooks || {}).PreToolUse || [];
   ok(pre.some((h) => /Edit/.test(h.matcher || '') && JSON.stringify(h).includes('gancho_edit.js')), 'B5: gancho_edit.js registrado en PreToolUse');
   ok(pre.some((h) => h.matcher === 'Bash' && JSON.stringify(h).includes('gancho_bash.js')), 'B5: gancho_bash.js registrado en PreToolUse');
+  ok(pre.some((h) => /list_events/.test(h.matcher || '') && JSON.stringify(h).includes('gancho_sesiones.js')), 'B25: gancho_sesiones.js registrado en PreToolUse');
 }
 (async () => {
 try { await pruebasH1(); } catch (e) { fails.push('excepción H1: ' + (e.stack || e.message)); }

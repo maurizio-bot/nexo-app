@@ -95,7 +95,9 @@
    `.md` salvo NOVEDADES), el commit lleva `[skip ci]`: **sin APK ni CI** (B4, dueño 10-12).
 2. El CI de NEXOCHAT comprueba que la huella ya salió verde, **se salta las pruebas** y solo compila y publica (~10 min; `send_later` 10 min). `send_later`
    + `ci_aviso.js` igual que arriba.
-3. Verde → NOVEDADES al historial con su número, TRASPASO (cola) al día y 3–5 pruebas cortas para los teléfonos del dueño.
+3. **En cuanto la APK N sale verde, antes de cualquier otra cosa (≤ 15 min) — B26:** commit `[skip ci]` directo a NEXOCHAT con
+   TRASPASO (Ahora: «APK N publicada y verde»; lo publicado fuera de la Cola) y AREAS (el paquete ✅ con N). NOVEDADES: el bloque pasa a
+   «### APK N» en el paquete siguiente (B2: NOVEDADES cuenta como código). Y 3–5 pruebas cortas para los teléfonos del dueño.
 
 ### Paso 5 — Cerrar turno o sesión — **B4, B7**
 Nada sin commit ni sin push, CI de lo subido verde o con revisión programada, TRASPASO al día, `node tests/sim/candado.js soltar`.
@@ -164,6 +166,7 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 2. **Salidas cortas:** `| tail`, `| cut -c1-200`, `grep -c`; las pruebas largas van a un registro y se lee solo lo que tiene `✗`.
 3. **Esperar solo con `node tests/sim/espera.js [--log <registro>]`** (B18): corta en cuanto termina la zona o un CI y dice qué hacer;
    los bucles de `sleep` se niegan. Mientras la zona corre (no otra zona: B20), se adelanta el paquete siguiente en otra carpeta.
+   **Siempre en segundo plano** (`run_in_background`, B23): avisa al terminar y la sesión no queda parada.
    PORQUÉ (10-12): con bucles de 9,5 min el aviso del CI se vio 19 y 13 min tarde, y ~130 de 150 min fueron solo de espera.
 4. **Otras sesiones:** su estado está en GitHub (ramas, CI, TRASPASO), no en su transcripción.
 5. **Ayudantes** (Agent) solo para búsquedas amplias o trabajo que de verdad se reparte.
@@ -190,12 +193,23 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 | B18 | Esperas | Bucles de `sleep` o `sleep` ≥ 30 s: se espera con `tests/sim/espera.js` (corta al terminar la zona o el CI) | `gancho_bash.js` + `espera.js` |
 | B19 | Pruebas aflojadas | Commit que cambia o quita comprobaciones de pruebas existentes sin `Prueba-cambiada: <porqué medido>` en el mensaje | `gancho_bash.js` |
 | B20 | Una zona a la vez | Correr `zona.js` con otra zona corriendo (rojas falsas por carga) | `tests/sim/zona.js` |
+| B23 | Esperar en segundo plano | `espera.js` en primer plano (la sesión queda parada hasta 9 min por llamada) | `gancho_bash.js` |
+| B24 | Novedades de cada APK | `subir.js revisar` con la app cambiada y el bloque `<!-- APK -->` igual al de la APK publicada, o un idioma > 500 | `subir.js` + `novedades_nuevas.js` |
+| B26 | Documentos al día tras la APK | Cerrar el turno o `subir.js revisar` con la última APK verde > 15 min fuera del TRASPASO de NEXOCHAT; `revisar` con la app cambiada sin «### APK N» en NOVEDADES | `gancho_stop.js` + `subir.js` + `docs_al_dia.js` |
+| B25 | Sin transcripciones | La sesión de trabajo («Sigue…») lee la transcripción de otra sesión (`list_events`/`get_event`) | `gancho_sesiones.js` |
 | B21 | Kotlin en la zona | Sellar una zona con Kotlin cambiado que no compila (`tests/kotlin-android`); sin red para Gradle lo dice en el sello y en pantalla | `tests/sim/zona.js` |
 
 **Por qué B16–B21 (medido el 10-12, sesión «parches 10-12», 05:44–08:14 México):** 1 APK en 2,5 h; ~130 min de espera: cada zona de
 archivos comunes ~65 min porque `prepush.js` nunca tuvo mapa (regla D: 244 de 549 pruebas para 2 archivos); un CI verde tirado por
 revisar antes de publicar; avisos del CI vistos 13–19 min tarde por esperar con `sleep`; dos zonas juntas por error; una prueba
 aflojada (`=== 3` → `>= 3`) sin buscar la causa; Kotlin escrito sin compilar. Cada bloqueo cierra una de esas causas.
+
+**Por qué B23–B25 (medido 09–11-12, `docs/parches/reglas_11-12.md`):** 10-12 17:43 la sesión de trabajo esperó la zona de (b)9 en primer
+plano con P7 listo para adelantar; las APK 3266, 3274 y 3278 salieron con el mismo texto de novedades y el CI #3286 salió rojo solo por
+NOVEDADES (588 > 500); al empezar, la sesión de trabajo leyó 76 KB de la transcripción de la anterior.
+
+**Por qué B26 (dueño 11-12, `docs/parches/reglas_b26.md`):** el Paso 4.3 estaba escrito sin gancho y no se cumplía: la 3285 tardó
+~30 min en llegar al TRASPASO y la 3290 (P6) salió verde sin estar en ningún documento.
 
 Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).
 

@@ -150,7 +150,15 @@ function parado(root, entrada, o) {
   m.parado = ahora; grabarJ(f, m);
   return 'Hay una espera en curso (' + esperas.join('; ') + ') y nada nuevo en ' + PARADO_MIN + ' min: toma el siguiente punto del Relleno (R1–R6, docs/REVISION.md «Nunca parado») o di cuál excepción aplica (decisión del dueño que frena todo, cierre por contexto o límite semanal).';
 }
-module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado };
+// ── B26 (dueño 11-12: «en cuanto sale una APK verde se actualicen los documentos»; docs/REVISION.md Paso 4.3) ─────────────────────
+// Misma fuente que el reloj B9. Lógica en docs_al_dia.js (puro). Sin dato de APK o sin TRASPASO legible no frena.
+function docsAlDia(root, o) {
+  o = o || {}; root = root || ROOT; const ahora = o.ahora || Date.now();
+  const apk = ultimaAPK(root, ahora, o.fuenteAPK);
+  let tr = o.traspaso; if (tr === undefined) { try { tr = sh('git show origin/NEXOCHAT:TRASPASO.md', root); } catch (e) { tr = null; } }
+  return require('./docs_al_dia').motivoTraspaso(apk, tr, ahora);
+}
+module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, ultimaAPK, docsAlDia };
 if (require.main === module) {
   let raw = '';
   process.stdin.on('data', (d) => { raw += d; });
@@ -158,6 +166,7 @@ if (require.main === module) {
     let j = {}; try { j = JSON.parse(raw || '{}'); } catch (e) { /* */ }
     if (j.stop_hook_active) process.exit(0);
     let p = []; try { p = problemas(ROOT); } catch (e) { p = []; }
+    try { const d = docsAlDia(ROOT); if (d) p.push(d); } catch (e) { /* B26: sin red no frena */ }
     let a = []; try { a = avisosH3(ROOT, j); } catch (e) { a = []; }
     if (p.length) { process.stderr.write('✗ No se cierra el turno todavía (B4, docs/REVISION.md):\n- ' + p.concat(a).join('\n- ') + '\n'); process.exit(2); }
     let q = null; try { q = parado(ROOT, j); } catch (e) { q = null; }

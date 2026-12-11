@@ -114,6 +114,11 @@ if (modo === 'revisar') {
     try { sh('git merge -q --no-edit origin/NEXOCHAT'); } catch (x) { try { sh('git merge --abort'); } catch (y) { /* */ } no('el merge con NEXOCHAT choca: júntalo a mano (zona.js sobre lo que entra) y repite'); }
     console.log('(se juntó NEXOCHAT: ' + sh('git rev-parse --short HEAD') + '; la revisión lo cubre)');
   }
+  // B24 (11-12): con la app cambiada, el bloque de NOVEDADES tiene que ser nuevo y ≤ 500 por idioma (tests/sim/novedades_nuevas.js)
+  { const m = require('./novedades_nuevas').revisar(sh, noEsApp); if (m) no(m); }
+  // B26 (11-12): la última APK verde en el TRASPASO de NEXOCHAT (> 15 min) y en el historial de NOVEDADES (tests/sim/docs_al_dia.js)
+  { let apk = null; try { apk = require('./gancho_stop').ultimaAPK(ROOT, Date.now()); } catch (e) { /* sin red: no frena */ }
+    const m = require('./docs_al_dia').revisar(sh, noEsApp, apk, Date.now()); if (m) no(m); }
   empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
 } else if (modo === 'publicar') {
   (async () => {

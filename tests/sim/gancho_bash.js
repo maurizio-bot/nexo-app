@@ -5,6 +5,7 @@
 //   B2 todo `git push` a NEXOCHAT salvo solo documentos con [skip ci] en el último commit (lo que genera APK sube SOLO con
 //      `node tests/sim/subir.js revisar|publicar`: publica solo lo que salió verde en la revisión del CI en rev/*: B3);
 //   B18 esperas con bucles de `sleep` o sleep ≥ 30 s (se espera con tests/sim/espera.js);
+//   B23 `espera.js` en primer plano (va con run_in_background: avisa al terminar y la sesión sigue trabajando);
 //   B19 `git commit` que cambia comprobaciones de pruebas existentes sin «Prueba-cambiada: <porqué medido>» en el mensaje;
 //   B7 `git commit` con código si esta sesión no tiene el candado de código (tests/sim/candado.js: una sola sesión toca código);
 //   B6 envolver git en `bash -c`/`sh -c`/`eval` (el gancho no podría ver qué hace);
@@ -133,7 +134,7 @@ function escribeGuardado(cmd) {
 }
 
 // Devuelve null (pasa), { no: motivo } (niega) o { pedir: motivo } (pregunta al dueño).
-function decidir(cmd, cwd) {
+function decidir(cmd, cwd, o) {
   cmd = String(cmd || '');
   if (/\b(bash|sh|zsh|dash)\s+-[a-z]*c\b|\beval\b|\bxargs\b[^|;&]*\bgit\b/.test(cmd) && /\bgit\b/.test(cmd) && /\b(commit|push)\b/.test(cmd)) {
     return { no: 'git dentro de bash -c / sh -c / eval / xargs negado (B6): el gancho no puede ver qué hace. Escríbelo directo.' };
@@ -151,6 +152,12 @@ function decidir(cmd, cwd) {
   if (/\b(for|while|until)\b[\s\S]*\bsleep\s+\d/.test(cmd) || /\bsleep\s+(\d{3,}|[3-9]\d)\b/.test(cmd)) {
     return { no: 'espera negada (B18, docs/REVISION.md): no se espera con bucles de sleep ni sleep ≥ 30 s. Usa `node tests/sim/espera.js [--log <registro de la zona>]`: ' +
       'corta en cuanto termina la zona o un CI (y dice qué hacer), con tope de 9 min. Mientras corre la zona, adelanta el paquete siguiente.' };
+  }
+  // B23 (11-12, causa medida): `espera.js` en primer plano deja la sesión parada hasta 9 min por llamada (10-12 17:43: zona de (b)9 sin
+  // mapa, P7 listo para adelantar). En segundo plano avisa igual al terminar (la herramienta despierta a la sesión) y no frena nada.
+  if (o && o.fondo === false && /\bespera\.js\b/.test(cmd)) {
+    return { no: 'espera en primer plano negada (B23, docs/REVISION.md): lanza `node tests/sim/espera.js …` con run_in_background: true. ' +
+      'Te avisa al terminar la zona o el CI; mientras, adelanta el paquete siguiente en otra carpeta (B22), sin correr pruebas.' };
   }
   const gs = gits(cmd, cwd);
   for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x, cmd); if (r) return r; }
@@ -184,10 +191,10 @@ if (require.main === module) {
   let raw = '';
   process.stdin.on('data', (d) => { raw += d; });
   process.stdin.on('end', () => {
-    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '';
-    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
+    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '', fondo = false;
+    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; fondo = !!(j.tool_input && j.tool_input.run_in_background); if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
     let r = null;
-    try { r = G.segunModo(decidir(cmd, cwd), modo); } catch (e) { r = null; }
+    try { r = G.segunModo(decidir(cmd, cwd, { fondo }), modo); } catch (e) { r = null; }
     if (r && r.no) { process.stderr.write('✗ ' + r.no + '\n'); process.exit(2); }
     if (r && r.pedir) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: r.pedir } }));
     process.exit(0);
