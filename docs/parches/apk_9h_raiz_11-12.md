@@ -47,3 +47,21 @@ G. **App (paquete siguiente):** archivo grande por L2CAP → al volver el Wi-Fi 
 ## Vigilancia
 La revisora mira cada 30 min (send_later): horas desde la última APK verde, rojos con su edad, y si A–F se cumplen; al pasar 2 h sin APK
 le pide a la sesión de trabajo el plan para salir antes de las 3 h, y a las 3 h avisa al dueño con la causa.
+
+## Retrasos nuevos de la tarde (11-12, revisora) y arreglo permanente
+| Hora | Hecho |
+|---|---|
+| 14:19 | Sale `rev/2185d4c` (#3304) con el parche de big.js. A la sesión de trabajo le niegan `send_later` (límite de linaje 8): vigila con un proceso en segundo plano |
+| 14:20 | El dueño abre otra sesión que toma el relevo; la anterior se archiva y su vigilancia muere con ella |
+| 14:52 | #3304 ROJO en otra prueba: «todo NEXO cercano sale AL INSTANTE en Agregar» (3012), filas en 1,6 s (tope 1,5) y nombres que faltan a los 6 s. Nadie lo ve hasta las 14:58 (pregunta del dueño) |
+
+H. **La vigilancia de un CI no puede vivir en la sesión que se va.** Causa: el proceso de espera en segundo plano y el `send_later` son
+   de la sesión; al relevarla o archivarla, el CI queda huérfano, y el límite de linaje (8 sesiones encadenadas con `create_session`) les
+   quita el `send_later` justo a las últimas. Arreglo: (1) la revisora programa su vuelta **a la hora en que termina cada `rev/*`**
+   (≈ 38 min tras el push), no cada 30 min fijos, y avisa a la sesión de trabajo en cuanto sale el rojo, con la roja y su dato;
+   (2) `gancho_stop.js` no deja archivar ni relevar con un `rev/*` en curso sin escribir en el TRASPASO su run y la hora en que termina;
+   (3) si el linaje niega `send_later`, el aviso del CI lo programa la revisora (linaje propio).
+I. **Rojo en una prueba que no es del paquete.** Primero se corre esa prueba sobre NEXOCHAT (3302): si falla igual, no es del paquete →
+   va con su causa a la Cola (F) y su arreglo de raíz pasa delante (D); si solo falla con el paquete, es regresión y se arregla o se
+   revierte en ≤ 30 min. Una prueba de tiempos que queda a 0,1 s de su tope es en sí una causa: se mide en 10 corridas y, si oscila,
+   se arregla la app para que tenga margen; nunca se afloja el tope.
