@@ -42,8 +42,9 @@
 | **Trabajo** (una sola, con candado B7) | Toma el primer paquete de la cola del TRASPASO, lo lleva a APK verde y sigue con el siguiente | Coordinar otras sesiones |
 | **Diagnóstico** (puede ir en paralelo) | Analiza el diagnóstico, lo guarda en el privado y agrega el paquete a la cola del TRASPASO (`[skip ci]`) | Tocar código |
 | **Plática / negocio** (paralelo) | Decisiones, documentos, privado | Tocar código |
+| **Revisora** (paralelo; dueño 10-12 y 11-12; reglas en `docs/REVISORA.md`) | Vigila que la de trabajo no se pare y cumpla, mide causas y propone parches en su rama | Tocar código de la app, NEXOCHAT, el candado o la cola |
 
-- **No hay sesiones de «revisión de sesiones», «estatus» ni coordinadoras.** El estatus lo da cualquier sesión con GitHub:
+- **No hay sesiones de «estatus» ni coordinadoras** (la revisora no coordina: vigila y propone; `docs/REVISORA.md`). El estatus lo da cualquier sesión con GitHub:
   `git ls-remote` (ramas), la lista de CI y el TRASPASO. Nunca leer transcripciones de otras sesiones (`list_events`) salvo para
   rescatar trabajo de una sesión que murió, y entonces con `kinds` y `limit` chicos.
 - **Una sesión = un tema; cierre a ~200 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,

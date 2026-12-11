@@ -21,6 +21,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 |---|---|---|---|---|---|
 | `CLAUDE.md` | reglas | ✅ | — | — | Lo indispensable de cada sesión (idioma, principio, qué leer, preflight/prepush, 20 %). |
 | `docs/REVISION.md` | reglas | ✅ | — | — | Revisión estándar OBLIGATORIA paso por paso (dueño 08-12) y los bloqueos B1–B6 que la hacen cumplir. Manda sobre ESTANDAR §5–§6. |
+| `docs/REVISORA.md` | reglas | ✅ | — | — | Reglas fijas de la sesión revisora (dueño 10-12 y 11-12): qué vigila, cuándo interviene, qué no toca. |
 | `docs/ESTANDAR.md` | reglas | ✅ | — | — | Estándar de trabajo único: todas las reglas con su porqué (gasto, decidir, pruebas, subir, diagnósticos, documentos). Se lee por secciones. |
 | `TRASPASO.md` | estado | ✅ | — | 🔴 | **Traspaso único** (09-12): Ahora · Cola · Esperando al dueño · Cuidado; ≤ 40 líneas, se reescribe entero al cerrar, solo en NEXOCHAT. Lo único que se lee al empezar. |
 | `ESTADO.md` | historia | 📎 | — | — | Su bloque TRASPASO fue el traspaso hasta el 09-12; ya solo enlaza a `TRASPASO.md` (lo viejo: `docs/historial/ESTADO_traspaso_hasta_2026-12-09.md`). |
