@@ -7,7 +7,7 @@
 **Escrito:** 11-12-2026 02:52 México · por `session_011rdCWT7CbJJ4jeWurex4ew` (cierre por contexto, ~202 000 tokens).
 
 ## Ahora
-- **P7 en revisión: rev/a22be4b #3298** (terminaba ~02:52). Al empezar: `ci_aviso.js`; verde → `subir.js publicar a22be4b` → B26.
+- **APK 3297 publicada y verde** («Agregar» por señal). **P7 en revisión: rev/a22be4b #3298** (terminaba ~02:52). Al empezar: `ci_aviso.js`; verde → `subir.js publicar a22be4b` → B26.
 - **b) docs aplicados y subidos** (docs_orden 1–14, gancho de silencio, relevo, REVISORA §9, FEEDS, parches a historial, `/builds/` en
   .gitignore) a NEXOCHAT; el CÓDIGO del gancho (settings.json, .gitignore, gancho_silencio*.js) va por `subir.js` en la rama `silencio-gancho`.
 - **Ojo:** la revisora subió 35a5605 (AREAS/PLAN_TOP3) entretanto: si el push choca, rebase y conservar lo suyo en AREAS.
