@@ -1,10 +1,11 @@
 // PROTOCOLO DE ZONA, paquete 1 (dueño 09-12 ~22:50, docs/parches/protocolo_zona.md): MAPA MEDIDO de qué código de la app ejecuta
 // cada prueba. Se carga en cada proceso de Node de una prueba con NODE_OPTIONS=--require (solo si NX_COB_DIR está puesto: ci.js lo
-// pone con CI_COBERTURA=1, el CI en cada batería completa). Mide con el perfilador de V8 en modo «binario» (función ejecutada sí/no,
-// sin contar llamadas ni bloques): es lo más barato que da V8, para no mover los tiempos de las pruebas.
+// pone con CI_COBERTURA=1, el CI en cada batería completa). Mide con el perfilador de V8 en modo «binario» (sin contar llamadas).
+// v2 (11-12, docs/parches/zona_bloques_11-12.md): también por BLOQUES (detailed: true, sigue binario): una línea dentro de un `if` que
+// casi nadie toma ya no elige las ~300 pruebas que ejecutan la función. Coste: algo más de tiempo en el CI (se mide en el primer run).
 //  · JSDOM: el bundle corre en este mismo proceso (vm) → sus funciones salen en la cobertura del proceso.
 //  · Chromium (playwright): cada página nueva abre su perfilador por CDP; se recoge al cerrar el navegador.
-// Al salir escribe NX_COB_DIR/<pid>_<azar>.json = { prueba, scripts: { 'app.<hash>.chunk.js': [[inicio, nombre] de cada función ejecutada] } }.
+// Al salir escribe NX_COB_DIR/<pid>_<azar>.json = { prueba, scripts: { 'app.<hash>.chunk.js': [[inicio, nombre, [[ini, fin] de cada bloque NO corrido]?] de cada función ejecutada] } }.
 // cobertura_mapa.js lo convierte en el mapa prueba → archivo de src → funciones.
 'use strict';
 const DIR = process.env.NX_COB_DIR;
@@ -20,7 +21,14 @@ if (DIR) {
       const m = ms ? [null, ms[1]] : BUNDLE.exec(s.url || '');
       if (!m) continue;
       const map = vistos[m[1]] || (vistos[m[1]] = new Map());
-      for (const f of s.functions || []) if (f.ranges && f.ranges[0] && f.ranges[0].count > 0) map.set(f.ranges[0].startOffset, f.functionName || '');
+      for (const f of s.functions || []) {
+        if (!(f.ranges && f.ranges[0] && f.ranges[0].count > 0)) continue;
+        // v2 (11-12, zona por BLOQUES): los trozos de la función que NO corrieron (count 0). Cada toma solo cuenta lo de su ventana, así
+        // que lo «no corrido» final es lo que no corrió en NINGUNA toma (intersección).
+        const sin = f.ranges.slice(1).filter((r) => r.count === 0).map((r) => r.startOffset + ':' + r.endOffset);
+        const prev = map.get(f.ranges[0].startOffset);
+        map.set(f.ranges[0].startOffset, { nombre: f.functionName || '', sin: prev ? prev.sin.filter((x) => sin.includes(x)) : sin });
+      }
     }
   };
   let ses = null;
@@ -29,7 +37,7 @@ if (DIR) {
     ses = new inspector.Session();
     ses.connect();
     ses.post('Profiler.enable');
-    ses.post('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
+    ses.post('Profiler.startPreciseCoverage', { callCount: false, detailed: true });
   } catch (e) { ses = null; }
 
   // Chromium: se envuelve playwright.chromium.launch para que cada página mida desde que nace
@@ -70,7 +78,7 @@ if (DIR) {
             ctxNuevo(page.context());
             const cdp = await page.context().newCDPSession(page);
             await cdp.send('Profiler.enable');
-            await cdp.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
+            await cdp.send('Profiler.startPreciseCoverage', { callCount: false, detailed: true });
             sesiones.set(page, cdp);
             const pc0 = page.close.bind(page);
             page.close = async (...c) => { await recoge([page]); return pc0(...c); };
@@ -94,7 +102,7 @@ if (DIR) {
     // la sesión del propio hilo contesta en el acto (síncrono): se puede leer dentro de «exit»
     if (ses) { try { ses.post('Profiler.takePreciseCoverage', (err, r) => { if (!err) junta(r.result); }); } catch (e) { /* sin perfilador */ } }
     const scripts = {};
-    for (const k of Object.keys(vistos)) if (vistos[k].size) scripts[k] = [...vistos[k]].sort((a, b) => a[0] - b[0]);
+    for (const k of Object.keys(vistos)) if (vistos[k].size) scripts[k] = [...vistos[k]].map(([ini, v]) => (v.sin.length ? [ini, v.nombre, v.sin.map((x) => x.split(':').map(Number))] : [ini, v.nombre])).sort((a, b) => a[0] - b[0]);
     if (!Object.keys(scripts).length) return;
     try {
       fs.mkdirSync(DIR, { recursive: true });

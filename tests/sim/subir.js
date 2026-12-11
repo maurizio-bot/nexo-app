@@ -74,7 +74,7 @@ function empujar(destino, tipo, revHecha, sinCI) {
 }
 // Lo que trae NEXOCHAT desde la base común, solo lo que cuenta (código, pruebas, NOVEDADES)
 // B4: archivos que NO van dentro de la APK. Lo dudoso (scripts/, infra/, push-sender/, raíz) cuenta como app: mejor una APK de más.
-const noEsApp = (f) => /^(tests|docs|tools|\.github|\.claude)\//.test(f) || (/\.md$/i.test(f) && f !== 'NOVEDADES.md');
+const { noEsApp, tocaApp } = require('./es_app'); // B27 (11-12): regla única; NOVEDADES.md y .gitignore no son la app
 const traeCodigo = () => sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filter(HU.cuenta);
 
 // B17 (10-12, causa medida): revisiones en rev/* de las últimas 6 h, VERDES o EN CURSO, que no están en NEXOCHAT ni dentro de HEAD.
@@ -101,6 +101,10 @@ function revisionesPendientes() {
 
 if (modo === 'revisar') {
   sh('git fetch -q origin NEXOCHAT');
+  // B27 (dueño 11-12, APK 3302 sin nada de la app): revisar = CI completo (~40 min) + APK. Si lo que trae esta rama no toca la app, no
+  // ocupa el carril de rev/* ni saca APK: va con [skip ci] directo a NEXOCHAT (gancho_bash.js lo deja pasar así).
+  { const trae = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean);
+    if (trae.length && !tocaApp(trae)) no('solo herramientas/docs (' + trae.slice(0, 4).join(', ') + (trae.length > 4 ? '…' : '') + '): commit [skip ci] y push directo a NEXOCHAT, sin APK (B27).'); }
   let pend = []; try { pend = revisionesPendientes(); } catch (e) { console.log('(B17: no pude preguntar a GitHub por otras revisiones: ' + (e.message || '').split('\n')[0] + ')'); }
   for (const r of pend) {
     const s7 = r.head_sha.slice(0, 7);

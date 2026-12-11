@@ -17,11 +17,29 @@ const sh = (c, cwd) => execSync(c, { cwd: cwd || ROOT, encoding: 'utf8', stdio: 
 function carpetas(root) {
   try { return sh('git worktree list --porcelain', root).split('\n').filter((l) => l.startsWith('worktree ')).map((l) => l.slice(9)).filter((d) => fs.existsSync(d)); } catch (e) { return [root]; }
 }
-function problemas(root, estadoCI) {
-  root = root || ROOT; const p = [];
+// 11-12 (ejecutor: el cierre gastaba turnos en vacío mientras su zona corría en fondo): carpetas con una zona.js VIVA. Su código sin
+// commit es justo lo que esa zona prueba (el commit se niega hasta que selle, B1): no frena el cierre por eso y se dice en una línea.
+function zonasVivas() {
+  const out = new Map();
+  let ps = []; try { ps = sh('pgrep -f "tests/sim/zona\\.js"').split('\n').filter((x) => x && Number(x) !== process.pid); } catch (e) { return out; }
+  for (const pid of ps) {
+    try {
+      const args = fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8').split('\0');
+      const z = args.find((a) => /(^|\/)tests\/sim\/zona\.js$/.test(a)); if (!z) continue;
+      const cwd = fs.readlinkSync('/proc/' + pid + '/cwd');
+      out.set(path.resolve(cwd, z, '../../..'), Number(pid));
+    } catch (e) { /* ya terminó */ }
+  }
+  return out;
+}
+function problemas(root, estadoCI, o) {
+  root = root || ROOT; const p = []; o = o || {};
+  const vivas = new Map(); for (const [k, v] of (o.zonas || zonasVivas())) { let r = k; try { r = fs.realpathSync(k); } catch (e) { /* */ } vivas.set(r, v); }
   for (const d of carpetas(root)) {
     let cod = [];
     try { cod = sh('git status --porcelain --untracked-files=all', d).split('\n').map((l) => l.replace(/^\s*\S{1,2}\s+/, '').replace(/^.* -> /, '').trim()).filter(HU.cuenta); } catch (e) { /* no es repo */ }
+    let real = d; try { real = fs.realpathSync(d); } catch (e) { /* */ }
+    if (cod.length && vivas.has(real)) { if (o.notas) o.notas.push('Zona viva (pid ' + vivas.get(real) + ') probando ' + cod.length + ' archivo(s) sin commit en ' + d + ': se suben al salir verde.'); continue; }
     if (cod.length) p.push('Código sin commit en ' + d + ' (' + cod.slice(0, 3).join(', ') + (cod.length > 3 ? '…' : '') + '): `node tests/sim/zona.js`, commit y push a tu rama (o descártalo si no sirve).');
   }
   try {
@@ -159,20 +177,22 @@ function docsAlDia(root, o) {
   let ar = o.areas; if (ar === undefined) { try { ar = sh('git show origin/NEXOCHAT:docs/AREAS.md', root); } catch (e) { ar = null; } }
   return require('./docs_al_dia').motivoTraspaso(apk, tr, ahora, ar);
 }
-module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, ultimaAPK, docsAlDia };
+module.exports = { problemas, zonasVivas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, ultimaAPK, docsAlDia };
 if (require.main === module) {
   let raw = '';
   process.stdin.on('data', (d) => { raw += d; });
   process.stdin.on('end', () => {
     let j = {}; try { j = JSON.parse(raw || '{}'); } catch (e) { /* */ }
     if (j.stop_hook_active) process.exit(0);
-    let p = []; try { p = problemas(ROOT); } catch (e) { p = []; }
+    const notas = [];
+    let p = []; try { p = problemas(ROOT, undefined, { notas }); } catch (e) { p = []; }
     try { const d = docsAlDia(ROOT); if (d) p.push(d); } catch (e) { /* B26: sin red no frena */ }
     let a = []; try { a = avisosH3(ROOT, j); } catch (e) { a = []; }
     if (p.length) { process.stderr.write('✗ No se cierra el turno todavía (B4, docs/REVISION.md):\n- ' + p.concat(a).join('\n- ') + '\n'); process.exit(2); }
     let q = null; try { q = parado(ROOT, j); } catch (e) { q = null; }
     if (q) a.push(q);
     if (a.length) { process.stderr.write('⏱ Antes de cerrar (B9/B10/B22, docs/REVISION.md):\n- ' + a.join('\n- ') + '\n'); process.exit(2); }
+    if (notas.length) process.stdout.write(JSON.stringify({ systemMessage: notas[0] }) + '\n'); // una línea, sin frenar
     process.exit(0);
   });
 }
