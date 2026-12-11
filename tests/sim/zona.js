@@ -16,6 +16,11 @@ const cambios = execSync('git status --porcelain --untracked-files=all', { cwd: 
 // lo nuevo sin seguimiento también entra en la comparación con HEAD (git add -N solo lo anuncia; no cambia el contenido)
 const nuevos = execSync('git ls-files --others --exclude-standard', { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(HU.cuenta);
 if (nuevos.length) execSync('git add -N -- ' + nuevos.map((f) => JSON.stringify(f)).join(' '), { cwd: ROOT });
+// B20 (10-12, causa medida): UNA zona a la vez. Dos juntas se roban la máquina y dan rojas falsas por carga (TRASPASO 10-12); ese día
+// una sesión lanzó dos por error (13:57 UTC) y otra vez a las 14:08 (el comando de antes ya la había lanzado).
+const otra = execSync('ps -eo pid=,args=', { encoding: 'utf8' }).split('\n').map((l) => l.trim().split(/\s+/))
+  .find((t) => Number(t[0]) !== process.pid && /(^|\/)node$/.test(t[1] || '') && /(^|\/)zona\.js$/.test(t[2] || ''));
+if (otra) { console.log('✗ Ya corre otra zona (pid ' + otra[0] + '): una a la vez (B20). Espérala con `node tests/sim/espera.js` y vuelve a correr esta.'); process.exit(1); }
 const h0 = HU.huella(ROOT);
 let ok = true;
 if (cambios.length) {
@@ -23,9 +28,26 @@ if (cambios.length) {
   const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD'], { cwd: ROOT, stdio: 'inherit' });
   ok = r.status === 0;
 } else console.log('Zona: sin código cambiado desde el último commit.');
+// B21 (10-12, causa medida): Kotlin cambiado → se compilan sus tipos AQUÍ (tests/kotlin-android, sin SDK de Android). PORQUÉ: el 10-12
+// el lado nativo de (b)8 se escribió sin compilar; un error de Kotlin solo salía en el CI (~40 min) o en la APK. Sin red para Gradle
+// (ese día Maven respondía 429) no se puede comprobar: se dice fuerte y el sello lo anota; un error de compilación deja la zona en rojo.
+let kotlin = null;
+if (ok && cambios.some((c) => /\.kt$|^plugins\/.*\/android\//.test(c))) {
+  for (let i = 0; i < 3 && kotlin !== 'ok' && kotlin !== 'error'; i++) {
+    if (i) execSync('sleep ' + (15 << i));
+    const k = spawnSync('gradle', ['--no-daemon', '-q', 'compileKotlin'], { cwd: path.join(ROOT, 'tests/kotlin-android'), encoding: 'utf8', timeout: 20 * 60e3 });
+    const txt = (k.stdout || '') + (k.stderr || '');
+    if (k.status === 0) kotlin = 'ok';
+    else if (/^e: /m.test(txt)) { kotlin = 'error'; console.log(txt.split('\n').filter((l) => /^e: /.test(l)).slice(0, 8).join('\n')); }
+    else kotlin = 'sin red';
+  }
+  if (kotlin === 'ok') console.log('✓ Kotlin: los tipos del plugin compilan (tests/kotlin-android).');
+  else if (kotlin === 'error') { console.log('✗ Kotlin NO compila (arriba los errores).'); ok = false; }
+  else console.log('⚠ KOTLIN SIN COMPILAR (Gradle no bajó sus dependencias): el CI lo compila; revisa a mano los tipos y dilo en el commit.');
+}
 if (!ok) { console.log('✗ ZONA EN ROJO: no hay sello; arreglar y volver a correr node tests/sim/zona.js (el commit de código queda negado).'); process.exit(1); }
 if (HU.huella(ROOT) !== h0) { console.log('✗ El código cambió mientras corrían las pruebas: sin sello; volver a correr node tests/sim/zona.js.'); process.exit(1); }
 fs.mkdirSync(path.dirname(HU.ZONA(ROOT)), { recursive: true });
-fs.writeFileSync(HU.ZONA(ROOT), JSON.stringify({ huella: h0, at: new Date().toISOString(), archivos: cambios.length }));
+fs.writeFileSync(HU.ZONA(ROOT), JSON.stringify(Object.assign({ huella: h0, at: new Date().toISOString(), archivos: cambios.length }, kotlin ? { kotlin } : {})));
 require('./candado').refrescar(ROOT); // B7: el candado sigue vivo mientras la sesión trabaja
 console.log('✓ ZONA EN VERDE: sellada (' + h0.slice(0, 10) + '). Ya se puede hacer el commit (sin tocar nada más).');

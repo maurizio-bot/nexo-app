@@ -82,6 +82,9 @@
    mandar otra revisión no borra la vigilancia de la anterior (B2, 10-12). Lo que `revisar` junta de NEXOCHAT lo cubre el CI completo
    de `rev/*` (B14).
 3. **Tren:** mientras revisa, la sesión sigue con el paquete siguiente en su rama (`rev/<n>` no se mueve; el CI no se cancela).
+   **Publicar antes de revisar otra (B17, 10-12):** `revisar` se niega si hay otra revisión verde sin publicar o en curso que no va dentro
+   de esta: primero `publicar` (o `subir.js descartar <sha>` si ya no sirve), o se junta esa rama aquí y se revisa encima. PORQUÉ: el
+   10-12 la calma se revisó 32 s antes de publicar la pausa Bluetooth; su CI verde (#3280) no se pudo publicar y se repitió entero.
 4. **Rojo** → arreglo de raíz en ≤ 30 min (roja antes → zona → `revisar` otra vez) o se saca ese commit (`git revert`) y se revisa lo
    demás. Nunca dos revisiones rojas por la misma causa. Si la roja es una prueba que pasa aquí y falla allá: regla 4, en este paquete.
 
@@ -92,7 +95,9 @@
    `.md` salvo NOVEDADES), el commit lleva `[skip ci]`: **sin APK ni CI** (B4, dueño 10-12).
 2. El CI de NEXOCHAT comprueba que la huella ya salió verde, **se salta las pruebas** y solo compila y publica (~10 min; `send_later` 10 min). `send_later`
    + `ci_aviso.js` igual que arriba.
-3. Verde → NOVEDADES al historial con su número, TRASPASO (cola) al día y 3–5 pruebas cortas para los teléfonos del dueño.
+3. **En cuanto la APK N sale verde, antes de cualquier otra cosa (≤ 15 min) — B26:** commit `[skip ci]` directo a NEXOCHAT con
+   TRASPASO (Ahora: «APK N publicada y verde»; lo publicado fuera de la Cola) y AREAS (el paquete ✅ con N). NOVEDADES: el bloque pasa a
+   «### APK N» en el paquete siguiente (B2: NOVEDADES cuenta como código). Y 3–5 pruebas cortas para los teléfonos del dueño.
 
 ### Paso 5 — Cerrar turno o sesión — **B4, B7**
 Nada sin commit ni sin push, CI de lo subido verde o con revisión programada, TRASPASO al día, `node tests/sim/candado.js soltar`.
@@ -110,6 +115,35 @@ no tocan la app pasan por `revisar` (las prueba el CI) y se publican sin APK (pa
    aviso al dueño con la causa.
 4. Si una revisión pasa de **60 min**, el CI está saturado: ver si van dos a la vez (10-12, B7; la regla vieja «> 40 min = paquete
    grande» era imposible: una revisión normal tarda 38–41 min).
+
+## Nunca parado (dueño 10-12: «siempre hay algo que hacer; que se queden parados no me parece») — B22
+
+PORQUÉ (medido): el 10-12 a las 12:58 la sesión de trabajo cerró el turno con «espero la zona de (b)8 (~1 h)» y no hizo nada en esa
+hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría la espera del CI y como consejo.
+
+1. **Esperar no es cerrar el turno.** Toda espera de más de ~5 min (la zona, el CI de `rev/*` o de NEXOCHAT, una decisión del dueño,
+   otra sesión) se aprovecha: la zona o el aviso del CI van en segundo plano y la sesión toma el primer punto del **Relleno** que se
+   pueda hacer. Al llegar el hecho (zona terminada, CI verde o rojo), el relleno queda con commit en su rama, se atiende lo principal
+   (publicar o arreglar el rojo) y se vuelve al relleno.
+2. **Relleno, en este orden** (ESTANDAR §4.0: usuario → seguridad → robustez → funcionalidad); cada punto ≤ 40 min, con commit y push
+   en su rama:
+   - **R1. El paquete siguiente de la Cola**, en un worktree: causa raíz, código y la prueba que debe salir roja antes. Se escribe
+     pero NO se corre mientras siga la zona (la carga da rojas falsas); se corre al terminar.
+   - **R2. Diagnósticos nuevos de la última build:** apuntarlos (`diagnosticos.json`, `tiempos_conexion.cjs`, `generar.py`); si muestran
+     una falla de la app, `docs/parches/diagNNNN_*.md` con causa y arreglo, y el paquete a la Cola.
+   - **R3. Seguridad:** un punto abierto de la auditoría o de `AREAS` «Seguridad», revisado en el código con grep; hallazgo y arreglo
+     como parche, y el arreglo a la Cola.
+   - **R4. Pruebas inestables:** el «porque:» del CI y `inestables.json` → causa y arreglo escritos.
+   - **R5. Documentos:** `AREAS` al día (lo hecho, con su APK), `INDICE`, lo viejo al historial. Con `[skip ci]`.
+   - **R6. Mejoras reales de código sin paquete** (lo chico de `AREAS` «Orden de trabajo» con [sin dueño]): como R1.
+3. **Cuándo SÍ se cierra el turno:** (a) una decisión del dueño que frena todo lo que queda (raro: regla 2 de «Trabajo sin el dueño»);
+   (b) cierre por contexto (B10) o tema terminado → relevo; (c) límite semanal agotado. Fuera de eso, cerrar con «espero…» es estar
+   parado.
+4. **Forzado (B22, `gancho_stop.js`):** con una espera en curso (`zona.js` corriendo en el contenedor, o el CI de lo subido en curso con
+   su revisión programada) y sin trabajo nuevo en 20 min (ningún commit de una rama local ni archivo cambiado, en el repo o en un
+   worktree), el gancho no deja cerrar el turno y pide el Relleno o la excepción del punto 3. Frena una vez por cierre
+   (`stop_hook_active`, como B4) y repite a los 30 min si sigue igual.
+5. **Indicador (domingo):** turnos cerrados en espera sin relleno (meta **0**) y paquetes preparados durante esperas.
 
 ## Trabajo sin el dueño (dueño 09-12: «que sigan mientras yo no esté»)
 
@@ -130,7 +164,10 @@ no tocan la app pasan por `revisar` (las prueba el CI) y se publican sin APK (pa
 
 1. **Leer** solo `TRASPASO.md` (≤ 40 líneas); lo demás con `grep -n` / `sed -n` de lo justo. Nunca documentos grandes enteros.
 2. **Salidas cortas:** `| tail`, `| cut -c1-200`, `grep -c`; las pruebas largas van a un registro y se lee solo lo que tiene `✗`.
-3. **Esperar con un solo comando** que espera el hecho (`until grep … registro`) o con `send_later`; nunca preguntar cada minuto.
+3. **Esperar solo con `node tests/sim/espera.js [--log <registro>]`** (B18): corta en cuanto termina la zona o un CI y dice qué hacer;
+   los bucles de `sleep` se niegan. Mientras la zona corre (no otra zona: B20), se adelanta el paquete siguiente en otra carpeta.
+   **Siempre en segundo plano** (`run_in_background`, B23): avisa al terminar y la sesión no queda parada.
+   PORQUÉ (10-12): con bucles de 9,5 min el aviso del CI se vio 19 y 13 min tarde, y ~130 de 150 min fueron solo de espera.
 4. **Otras sesiones:** su estado está en GitHub (ramas, CI, TRASPASO), no en su transcripción.
 5. **Ayudantes** (Agent) solo para búsquedas amplias o trabajo que de verdad se reparte.
 6. **Respuestas al dueño cortas** (ESTANDAR §3.4); escribirle al terminar o para una decisión suya.
@@ -149,6 +186,30 @@ no tocan la app pasan por `revisar` (las prueba el CI) y se publican sin APK (pa
 | B8 | Sello en el CI | v2: que el CI de NEXOCHAT publique una huella sin revisión verde en `rev/*` (v1: sin `Sello-revision`); para en ~1 min | `tests/sim/sello_ci.js` + `build-apk.yml` |
 | B9 | Reloj (H3) | Los ganchos de inicio y cierre muestran las horas desde la última APK verde y piden cerrar el paquete a las 2 h con código listo | `inicio_revision.js` + `gancho_stop.js` |
 | B10 | Contexto (H3) | Avisa a ~180 000 tokens y, pasados ~200 000, pide cerrar al terminar el paquete (lee el uso de la transcripción) | `gancho_stop.js` |
+| B22 | Nunca parado | Cerrar el turno mientras corre una zona o un CI vigilado sin trabajo nuevo en 20 min (frena una vez; repite a los 30 min) | `tests/sim/gancho_stop.js` |
+
+| B16 | Mapa de cobertura | Que la zona elija sin mapa en silencio: el CI deja el mapa en la rama `mapa-cobertura` (se baja por git; el artefacto venía de un almacén que la red de las sesiones no alcanza) y, sin mapa, `prepush.js` lo dice en rojo | `build-apk.yml` + `cobertura_baja.js` + `prepush.js` |
+| B17 | Publicar antes de revisar | `subir.js revisar` con otra revisión verde sin publicar o en curso que no va dentro de esta | `tests/sim/subir.js` |
+| B18 | Esperas | Bucles de `sleep` o `sleep` ≥ 30 s: se espera con `tests/sim/espera.js` (corta al terminar la zona o el CI) | `gancho_bash.js` + `espera.js` |
+| B19 | Pruebas aflojadas | Commit que cambia o quita comprobaciones de pruebas existentes sin `Prueba-cambiada: <porqué medido>` en el mensaje | `gancho_bash.js` |
+| B20 | Una zona a la vez | Correr `zona.js` con otra zona corriendo (rojas falsas por carga) | `tests/sim/zona.js` |
+| B23 | Esperar en segundo plano | `espera.js` en primer plano (la sesión queda parada hasta 9 min por llamada) | `gancho_bash.js` |
+| B24 | Novedades de cada APK | `subir.js revisar` con la app cambiada y el bloque `<!-- APK -->` igual al de la APK publicada, o un idioma > 500 | `subir.js` + `novedades_nuevas.js` |
+| B26 | Documentos al día tras la APK | Cerrar el turno o `subir.js revisar` con la última APK verde > 15 min fuera del TRASPASO de NEXOCHAT; `revisar` con la app cambiada sin «### APK N» en NOVEDADES | `gancho_stop.js` + `subir.js` + `docs_al_dia.js` |
+| B25 | Sin transcripciones | La sesión de trabajo («Sigue…») lee la transcripción de otra sesión (`list_events`/`get_event`) | `gancho_sesiones.js` |
+| B21 | Kotlin en la zona | Sellar una zona con Kotlin cambiado que no compila (`tests/kotlin-android`); sin red para Gradle lo dice en el sello y en pantalla | `tests/sim/zona.js` |
+
+**Por qué B16–B21 (medido el 10-12, sesión «parches 10-12», 05:44–08:14 México):** 1 APK en 2,5 h; ~130 min de espera: cada zona de
+archivos comunes ~65 min porque `prepush.js` nunca tuvo mapa (regla D: 244 de 549 pruebas para 2 archivos); un CI verde tirado por
+revisar antes de publicar; avisos del CI vistos 13–19 min tarde por esperar con `sleep`; dos zonas juntas por error; una prueba
+aflojada (`=== 3` → `>= 3`) sin buscar la causa; Kotlin escrito sin compilar. Cada bloqueo cierra una de esas causas.
+
+**Por qué B23–B25 (medido 09–11-12, `docs/parches/reglas_11-12.md`):** 10-12 17:43 la sesión de trabajo esperó la zona de (b)9 en primer
+plano con P7 listo para adelantar; las APK 3266, 3274 y 3278 salieron con el mismo texto de novedades y el CI #3286 salió rojo solo por
+NOVEDADES (588 > 500); al empezar, la sesión de trabajo leyó 76 KB de la transcripción de la anterior.
+
+**Por qué B26 (dueño 11-12, `docs/parches/reglas_b26.md`):** el Paso 4.3 estaba escrito sin gancho y no se cumplía: la 3285 tardó
+~30 min en llegar al TRASPASO y la 3290 (P6) salió verde sin estar en ningún documento.
 
 Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).
 

@@ -4,6 +4,9 @@
 //   B1 `git commit` con código si la carpeta no pasó las pruebas de su ZONA (node tests/sim/zona.js) o cambió después;
 //   B2 todo `git push` a NEXOCHAT salvo solo documentos con [skip ci] en el último commit (lo que genera APK sube SOLO con
 //      `node tests/sim/subir.js revisar|publicar`: publica solo lo que salió verde en la revisión del CI en rev/*: B3);
+//   B18 esperas con bucles de `sleep` o sleep ≥ 30 s (se espera con tests/sim/espera.js);
+//   B23 `espera.js` en primer plano (va con run_in_background: avisa al terminar y la sesión sigue trabajando);
+//   B19 `git commit` que cambia comprobaciones de pruebas existentes sin «Prueba-cambiada: <porqué medido>» en el mensaje;
 //   B7 `git commit` con código si esta sesión no tiene el candado de código (tests/sim/candado.js: una sola sesión toca código);
 //   B6 envolver git en `bash -c`/`sh -c`/`eval` (el gancho no podría ver qué hace);
 //   y `npm run build:web` en el repo (borra dist/, que tiene archivos versionados).
@@ -64,8 +67,30 @@ function codigoSinCommit(raiz) {
   return sh('git status --porcelain --untracked-files=all', raiz).split('\n').map((l) => l.slice(3).replace(/^.* -> /, '').replace(/^"|"$/g, '').trim()).filter(HU.cuenta);
 }
 
+// B19 (10-12, causa medida): comprobaciones de pruebas que YA existían cambiadas o quitadas. PORQUÉ: el 10-12 una sesión cambió
+// `=== 3` por `>= 3` en bgcupo.js para verla verde, sin buscar de dónde salía el 4.º sobre (14:13 UTC). Cambiar una comprobación puede
+// ser correcto (el dueño cambió el comportamiento, la prueba medía mal), pero entonces el porqué MEDIDO va en el commit, a la vista.
+const CHECK = /===|!==|<=|>=|[^=!<>]==[^=]|\bok\s*\(|\bassert|\bexpect\(|\bchecks\s*:|\.test\(|\bresultado\b|\bfallos\b/;
+function pruebasCambiadas(raiz) {
+  let out = ''; try { out = sh('git diff HEAD -U0 --diff-filter=M -- tests/sim tests/kotlin tests/kotlin-android tests/vectores', raiz); } catch (e) { return []; }
+  const res = []; let f = '';
+  for (const l of out.split('\n')) {
+    if (l.startsWith('+++ ')) { f = l.replace(/^\+\+\+ b\//, ''); continue; }
+    if (!l.startsWith('-') || l.startsWith('---')) continue;
+    const t = l.slice(1).trim();
+    if (!t || t.startsWith('//') || t.startsWith('#') || t.startsWith('*')) continue;
+    if (CHECK.test(t)) res.push(f + ': ' + t.slice(0, 90));
+  }
+  return res;
+}
+function mensajeDe(x, cmd) {
+  const i = x.args.findIndex((a) => a === '-F' || a === '--file');
+  if (i >= 0 && x.args[i + 1]) { try { return fs.readFileSync(path.resolve(x.dir, quita(x.args[i + 1])), 'utf8'); } catch (e) { /* */ } }
+  return String(cmd || '');
+}
+
 // B1: commit con código sin la zona sellada
-function revisarCommit(x) {
+function revisarCommit(x, cmd) {
   const raiz = raizDe(x.dir); if (!raiz) return null;
   // Dueño 09-12 (B5, autorizado): B1 es del repo de la app; en otro repo (el privado: diagnósticos, plan) no hay zona que correr
   if (!fs.existsSync(path.join(raiz, 'tests', 'sim', 'zona.js'))) return null;
@@ -81,6 +106,12 @@ function revisarCommit(x) {
   }
   const sinCandado = C.motivoNo(raiz);
   if (sinCandado) return { no: 'commit con código negado: ' + sinCandado + '.' };
+  const aflojadas = pruebasCambiadas(raiz);
+  if (aflojadas.length && !/Prueba-cambiada:\s*\S[^\n]{19,}/.test(mensajeDe(x, cmd))) {
+    return { no: 'commit negado (B19, docs/REVISION.md): cambia o quita comprobaciones de pruebas que ya existían (' + aflojadas.slice(0, 2).join(' · ') +
+      (aflojadas.length > 2 ? ' …' : '') + '). Una prueba NO se afloja para que pase: busca la causa del valor que da. Si de verdad cambió el comportamiento ' +
+      '(decisión del dueño) o la prueba medía mal, pon el porqué MEDIDO en el mensaje: -m "…" -m "Prueba-cambiada: <qué se midió y por qué el valor nuevo es el correcto>".' };
+  }
   if (guard.length) return { pedir: 'El commit incluye cambios en los archivos de los bloqueos (' + guard.join(', ') + '): solo con permiso del dueño (B5).' };
   return null;
 }
@@ -103,7 +134,7 @@ function escribeGuardado(cmd) {
 }
 
 // Devuelve null (pasa), { no: motivo } (niega) o { pedir: motivo } (pregunta al dueño).
-function decidir(cmd, cwd) {
+function decidir(cmd, cwd, o) {
   cmd = String(cmd || '');
   if (/\b(bash|sh|zsh|dash)\s+-[a-z]*c\b|\beval\b|\bxargs\b[^|;&]*\bgit\b/.test(cmd) && /\bgit\b/.test(cmd) && /\b(commit|push)\b/.test(cmd)) {
     return { no: 'git dentro de bash -c / sh -c / eval / xargs negado (B6): el gancho no puede ver qué hace. Escríbelo directo.' };
@@ -116,8 +147,20 @@ function decidir(cmd, cwd) {
   // B7: quitarle el candado a otra sesión antes de que caduque, o escribir la rama del candado a mano, lo decide el dueño
   if (/candado(\.js)?\b[^;&|]*\btomar\b[^;&|]*--forzar/.test(cmd)) return { pedir: 'Quitarle el candado de código a otra sesión (B7): ¿esa sesión ya cerró? Solo con permiso del dueño.' };
   if (/\bgit\b[^;&|]*\bpush\b[^;&|]*candado-codigo/.test(cmd)) return { pedir: 'Push a mano a la rama del candado (B7): se usa `node tests/sim/candado.js`; a mano, solo con permiso del dueño.' };
+  // B18 (10-12, causa medida): esperar con bucles de `sleep` hacía ver el aviso del CI hasta 19 min tarde; se espera con espera.js,
+  // que corta en cuanto la zona o el CI terminan
+  if (/\b(for|while|until)\b[\s\S]*\bsleep\s+\d/.test(cmd) || /\bsleep\s+(\d{3,}|[3-9]\d)\b/.test(cmd)) {
+    return { no: 'espera negada (B18, docs/REVISION.md): no se espera con bucles de sleep ni sleep ≥ 30 s. Usa `node tests/sim/espera.js [--log <registro de la zona>]`: ' +
+      'corta en cuanto termina la zona o un CI (y dice qué hacer), con tope de 9 min. Mientras corre la zona, adelanta el paquete siguiente.' };
+  }
+  // B23 (11-12, causa medida): `espera.js` en primer plano deja la sesión parada hasta 9 min por llamada (10-12 17:43: zona de (b)9 sin
+  // mapa, P7 listo para adelantar). En segundo plano avisa igual al terminar (la herramienta despierta a la sesión) y no frena nada.
+  if (o && o.fondo === false && /\bespera\.js\b/.test(cmd)) {
+    return { no: 'espera en primer plano negada (B23, docs/REVISION.md): lanza `node tests/sim/espera.js …` con run_in_background: true. ' +
+      'Te avisa al terminar la zona o el CI; mientras, adelanta el paquete siguiente en otra carpeta (B22), sin correr pruebas.' };
+  }
   const gs = gits(cmd, cwd);
-  for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x); if (r) return r; }
+  for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x, cmd); if (r) return r; }
   const pu = pushANexochat(cmd, ramaDe(cwd), cwd);
   if (pu) {
     const NO = 'push a NEXOCHAT negado (B2): lo que genera APK sube SOLO con `node tests/sim/subir.js revisar` y, en verde, `node tests/sim/subir.js publicar`. ';
@@ -148,10 +191,10 @@ if (require.main === module) {
   let raw = '';
   process.stdin.on('data', (d) => { raw += d; });
   process.stdin.on('end', () => {
-    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '';
-    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
+    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '', fondo = false;
+    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; fondo = !!(j.tool_input && j.tool_input.run_in_background); if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
     let r = null;
-    try { r = G.segunModo(decidir(cmd, cwd), modo); } catch (e) { r = null; }
+    try { r = G.segunModo(decidir(cmd, cwd, { fondo }), modo); } catch (e) { r = null; }
     if (r && r.no) { process.stderr.write('✗ ' + r.no + '\n'); process.exit(2); }
     if (r && r.pedir) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: r.pedir } }));
     process.exit(0);

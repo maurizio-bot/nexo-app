@@ -1,0 +1,248 @@
+diff --git a/.github/workflows/build-apk.yml b/.github/workflows/build-apk.yml
+index f6639a3..1ae2423 100644
+--- a/.github/workflows/build-apk.yml
++++ b/.github/workflows/build-apk.yml
+@@ -156,7 +156,7 @@ jobs:
+     timeout-minutes: 10
+     continue-on-error: true   # sin mapa la corrida sigue verde: P1 solo mide
+     permissions:
+-      contents: read
++      contents: write   # B16 (10-12): deja el mapa en la rama `mapa-cobertura`
+       actions: read
+     steps:
+       - name: Checkout
+@@ -182,6 +182,18 @@ jobs:
+           path: mapa_cobertura.json
+           retention-days: 14
+ 
++      # B16 (10-12, causa medida): el ZIP del artefacto se sirve desde un almacén que la red de las sesiones no alcanza (403), así que
++      # la zona nunca tuvo mapa (regla D: ~65 min por paquete). La rama `mapa-cobertura` (un solo commit, se reemplaza) se baja por git.
++      # Un push con el token del CI no dispara otro CI.
++      - name: Mapa de cobertura a la rama mapa-cobertura
++        env:
++          GH_TOKEN: ${{ github.token }}
++        run: |
++          d=$(mktemp -d); cp mapa_cobertura.json "$d/"
++          printf '{"run":%s,"rama":"%s","sha":"%s","creado":"%s"}\n' "${{ github.run_id }}" "${{ github.ref_name }}" "${{ github.sha }}" "$(date -u +%FT%TZ)" > "$d/meta.json"
++          cd "$d" && git init -q -b mapa-cobertura && git add . && git -c user.name=ci -c user.email=ci@localhost commit -q -m "Mapa de cobertura (corrida ${{ github.run_id }}) [skip ci]"
++          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/mapa-cobertura
++
+   build:
+     needs: [sello, tests]
+     # H1: compila si las pruebas pasaron aquí, o si se saltaron porque el mismo árbol ya salió verde en la revisión de rev/*
+diff --git a/tests/sim/cobertura_baja.js b/tests/sim/cobertura_baja.js
+index bb9cf40..291077d 100644
+--- a/tests/sim/cobertura_baja.js
++++ b/tests/sim/cobertura_baja.js
+@@ -11,7 +11,31 @@ const REPO = 'maurizio-bot/nexo-app';
+ const DEST = path.join(__dirname, 'builds', 'mapa_cobertura.json');
+ const META = DEST.replace(/\.json$/, '.meta.json');
+ 
++// 10-12 (B16, causa medida): el ZIP del artefacto lo sirve GitHub desde su almacén (productionresultssa*.blob.core.windows.net), que la
++// red de las sesiones NO alcanza (403). Por eso prepush.js NUNCA tuvo mapa desde el 10-12: eligió con la regla D (244 de 549 pruebas
++// para 2 archivos) y cada zona de archivos comunes tardó ~65 min. Ahora el CI deja el mapa también en la rama `mapa-cobertura` (un
++// solo commit, se reemplaza) y se baja por git, que sí llega. El artefacto queda de respaldo.
++const RAMA = process.env.NX_MAPA_RAMA || 'mapa-cobertura';
++const ROOT = path.resolve(__dirname, '../..');
++function desdeGit() {
++  const git = (args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28, timeout: 90000 });
++  try {
++    git(['fetch', '-q', 'origin', '+refs/heads/' + RAMA + ':refs/remotes/origin/' + RAMA]);
++    const sha = git(['rev-parse', 'origin/' + RAMA]).trim();
++    let meta = null; try { meta = JSON.parse(fs.readFileSync(META, 'utf8')); } catch (e) { /* primera vez */ }
++    if (!(meta && meta.id === 'git:' + sha && fs.existsSync(DEST))) {
++      const txt = git(['show', 'origin/' + RAMA + ':mapa_cobertura.json']);
++      JSON.parse(txt); // que sea un mapa entero antes de reemplazar el de antes
++      let m = {}; try { m = JSON.parse(git(['show', 'origin/' + RAMA + ':meta.json'])); } catch (e) { /* sin meta */ }
++      fs.mkdirSync(path.dirname(DEST), { recursive: true });
++      fs.writeFileSync(DEST, txt);
++      fs.writeFileSync(META, JSON.stringify({ id: 'git:' + sha, run: m.run, rama: m.rama, creado: m.creado || git(['show', '-s', '--format=%cI', 'origin/' + RAMA]).trim() }));
++    }
++    return true;
++  } catch (e) { return false; }
++}
+ function baja() {
++  if (desdeGit()) return leer();
+   const gh = (args, bin) => execFileSync('gh', args, { encoding: bin ? null : 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 });
+   let art = null;
+   try {
+@@ -30,15 +54,19 @@ function baja() {
+       fs.writeFileSync(META, JSON.stringify(meta));
+     } catch (e) { /* se queda el de antes, si hay */ } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+   }
++  return leer();
++}
++function leer() {
++  let meta = null; try { meta = JSON.parse(fs.readFileSync(META, 'utf8')); } catch (e) { /* sin meta */ }
+   if (!meta || !fs.existsSync(DEST)) return null;
+   let mapa; try { mapa = JSON.parse(fs.readFileSync(DEST, 'utf8')); } catch (e) { return null; }
+   return { mapa, edadH: (Date.now() - Date.parse(meta.creado)) / 3600e3, run: meta.run, rama: meta.rama };
+ }
+-module.exports = { baja, DEST };
++module.exports = { baja, DEST, RAMA };
+ 
+ if (require.main === module) {
+   const r = baja();
+-  if (!r) { console.log('Sin mapa de cobertura (aún no hay artefacto «mapa-cobertura» o no hay gh/red).'); process.exit(0); }
++  if (!r) { console.log('✗ Sin mapa de cobertura: ni la rama «' + RAMA + '» ni el artefacto (sin red, o el CI aún no lo dejó). La zona elegirá con la regla D: mucho más lenta.'); process.exit(1); }
+   console.log('Mapa de cobertura: ' + Object.keys(r.mapa.pruebas || {}).length + ' pruebas, ' + Object.keys(r.mapa.funciones || {}).length +
+     ' archivos de src · corrida ' + r.run + ' (' + r.rama + '), de hace ' + r.edadH.toFixed(1) + ' h → ' + DEST);
+ }
+diff --git a/tests/sim/espera.js b/tests/sim/espera.js
+new file mode 100644
+index 0000000..fd5db70
+--- /dev/null
++++ b/tests/sim/espera.js
+@@ -0,0 +1,54 @@
++// B18 (10-12, causa medida): ÚNICA forma de esperar (zona, CI). Termina en cuanto pasa ALGO que pide actuar, no a los N minutos:
++//   · la zona terminó (ya no corre `tests/sim/zona.js`; si se da --log, dice ✓/✗ con las 3 últimas líneas que importan);
++//   · una corrida del CI que estaba en curso al empezar terminó (verde → «publícala YA»; roja → «arréglala de raíz»);
++//   · el tope (--max, 9 min por defecto: la herramienta corta a los 10). Al llegar al tope solo dice qué sigue corriendo.
++// PORQUÉ: el 10-12 la sesión de trabajo esperó la zona con bucles de `sleep` de 9,5 min. El aviso del CI llegaba en medio y lo veía al
++// acabar el bucle: publicó la pausa Bluetooth 19 min después del verde y vio la calma verde 13 min tarde. Además cada bucle volcaba
++// el final del registro (0,4–3,6 KB) aunque nada hubiera cambiado. El gancho de Bash (B18) niega los bucles con `sleep`.
++// Uso: node tests/sim/espera.js [--log <registro de la zona>] [--max <min>]
++'use strict';
++const { execSync } = require('child_process');
++const fs = require('fs');
++const argv = process.argv.slice(2);
++const opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
++const LOG = opt('--log');
++const MAX_MS = Math.min(Number(opt('--max')) || 9, 9.5) * 60e3;
++const REPO = 'maurizio-bot/nexo-app';
++const sh = (c) => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch (e) { return ''; } };
++// solo un proceso `node …zona.js` de verdad (no el bash que lo lanzó, cuya línea de órdenes también dice «zona.js»)
++const zonaCorre = () => sh('ps -eo pid=,args=').split('\n').some((l) => { const t = l.trim().split(/\s+/); return /(^|\/)node$/.test(t[1] || '') && /(^|\/)zona\.js$/.test(t[2] || ''); });
++const corridas = () => { try { return JSON.parse(sh("gh api 'repos/" + REPO + "/actions/runs?per_page=10'") || '{}').workflow_runs || []; } catch (e) { return []; } };
++const hora = (d) => new Date(d).toLocaleTimeString('es-MX', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit' });
++function finZona() {
++  if (!LOG) return '';
++  let t = ''; try { t = fs.readFileSync(LOG, 'utf8'); } catch (e) { return ' (no pude leer ' + LOG + ')'; }
++  const l = t.split('\n').filter((x) => /ZONA EN|✗|FALLO|Pruebas elegidas|SIN MAPA/.test(x)).slice(-3).map((x) => '  ' + x.slice(0, 200));
++  return l.length ? '\n' + l.join('\n') : '';
++}
++
++const t0 = Date.now(), zona0 = zonaCorre();
++const enCurso = new Map(corridas().filter((r) => r.status !== 'completed').map((r) => [r.id, r]));
++console.log('Espero (máx. ' + Math.round(MAX_MS / 60e3) + ' min): ' + (zona0 ? 'zona' : 'sin zona') + (enCurso.size ? ' · CI en curso: ' +
++  [...enCurso.values()].map((r) => r.head_branch + ' #' + r.run_number).join(', ') : ' · sin CI en curso'));
++if (!zona0 && !enCurso.size) { console.log('Nada que esperar.' + finZona()); process.exit(0); }
++let ultimoCI = 0;
++for (;;) {
++  execSync('sleep 20');
++  if (zona0 && !zonaCorre()) { console.log('→ La zona terminó.' + finZona()); process.exit(0); }
++  if (enCurso.size && Date.now() - ultimoCI >= 60e3) {
++    ultimoCI = Date.now();
++    for (const r of corridas()) {
++      if (!enCurso.has(r.id) || r.status !== 'completed') continue;
++      const s7 = r.head_sha.slice(0, 7), rev = /^rev\//.test(r.head_branch);
++      const sig = r.conclusion === 'success'
++        ? (rev ? 'VERDE → publícala YA: `node tests/sim/subir.js publicar ' + s7 + '` (antes de mandar otra a revisar, B17)' : 'VERDE → APK publicada: NOVEDADES al historial y TRASPASO')
++        : r.conclusion.toUpperCase() + ' → `node tests/sim/ci_aviso.js` dice qué prueba y «porque:»; arreglo de raíz (roja antes) o revert';
++      console.log('→ CI ' + r.head_branch + ' #' + r.run_number + ' terminó ' + hora(r.updated_at) + ': ' + sig + (zona0 ? ' (la zona sigue corriendo)' : ''));
++      process.exit(0);
++    }
++  }
++  if (Date.now() - t0 >= MAX_MS) {
++    console.log('… ' + Math.round(MAX_MS / 60e3) + ' min sin cambios' + (zona0 ? ' · la zona sigue' : '') + (enCurso.size ? ' · CI aún en curso' : '') + '. Vuelve a llamar espera.js (o trabaja el paquete siguiente).');
++    process.exit(0);
++  }
++}
+diff --git a/tests/sim/ganchos.test.js b/tests/sim/ganchos.test.js
+index 5f9bba9..50ec23f 100644
+--- a/tests/sim/ganchos.test.js
++++ b/tests/sim/ganchos.test.js
+@@ -66,6 +66,20 @@ try {
+   // B6
+   ok(tipo(B.decidir("bash -c 'git commit -am x'", repo)) === 'no', 'B6: git dentro de bash -c');
+   ok(tipo(B.decidir('eval "git push origin HEAD:NEXOCHAT"', repo)) === 'no', 'B6: git dentro de eval');
++  // B18 (10-12): esperas con sleep
++  ok(tipo(B.decidir('for i in $(seq 1 57); do pgrep -f x || break; sleep 10; done', repo)) === 'no', 'B18: bucle con sleep se niega');
++  ok(tipo(B.decidir('sleep 570', repo)) === 'no', 'B18: sleep largo se niega');
++  ok(tipo(B.decidir('node tests/sim/espera.js --log z.log', repo)) === 'pasa', 'B18: espera.js pasa');
++  // B19 (10-12): comprobación de una prueba existente aflojada sin «Prueba-cambiada:»
++  fs.writeFileSync(path.join(repo, 'tests/sim/p19.js'), "ok(n === 3, 'tres');\n"); sh('git add -A && git commit -qm p19');
++  fs.writeFileSync(path.join(repo, 'tests/sim/p19.js'), "ok(n >= 3, 'tres');\n");
++  fs.writeFileSync(HU.ZONA(repo), JSON.stringify({ huella: HU.huella(repo), at: 'ahora' }));
++  ok(tipo(B.decidir('git commit -am x', repo)) === 'no', 'B19: aflojar === 3 → >= 3 sin porqué se niega');
++  ok(tipo(B.decidir('git commit -am x -m "Prueba-cambiada: el dueño cambió la pausa; medidos 4 sobres, el 4.º es el saludo"', repo)) === 'pasa', 'B19: con el porqué medido pasa');
++  fs.writeFileSync(path.join(repo, 'tests/sim/p19.js'), "ok(n === 3, 'tres');\nok(m === 1, 'uno');\n");
++  fs.writeFileSync(HU.ZONA(repo), JSON.stringify({ huella: HU.huella(repo), at: 'ahora' }));
++  ok(tipo(B.decidir('git commit -am x', repo)) === 'pasa', 'B19: añadir comprobaciones nuevas pasa');
++  sh('git checkout -q tests/sim/p19.js');
+   // B5 en Bash
+   ok(tipo(B.decidir('node tests/sim/prepush.js > /tmp/x.log 2>&1', repo)) === 'pasa', 'B5: correr prepush con salida a un log NO pide permiso');
+   ok(tipo(B.decidir('cat tests/sim/subir.js | head', repo)) === 'pasa', 'B5: leer no pide permiso');
+diff --git a/tests/sim/prepush.js b/tests/sim/prepush.js
+index 1151e11..0182f65 100644
+--- a/tests/sim/prepush.js
++++ b/tests/sim/prepush.js
+@@ -90,7 +90,7 @@ let cob = null; try { cob = require('./cobertura_baja').baja(); } catch (e) { co
+ if (cob) {
+   for (const [f, r] of ZM.elige({ base, changed, mapa: cob.mapa, edadH: cob.edadH })) if (files.includes(f)) add(f, r);
+   console.log('Mapa de cobertura: ' + Object.keys(cob.mapa.pruebas).length + ' pruebas, corrida ' + cob.run + ', de hace ' + cob.edadH.toFixed(1) + ' h → elige por función (D no se usa)');
+-} else console.log('Sin mapa de cobertura del CI: elige con la regla D (palabras del nombre).');
++} else console.log('✗ SIN MAPA DE COBERTURA (B16): elige con la regla D (palabras del nombre), MUCHO más lenta (10-12: 244 de 549 pruebas, ~65 min por 2 archivos). Causa: `node tests/sim/cobertura_baja.js`; arréglala antes de seguir, no la esperes.');
+ // D. transporte
+ const T_BT = /bluetooth|jump|puente|zombi|lpvida|enlace|btonoff/i, T_NET = /internet|relé|rele|puente|buzón|saludo|tor\b|wi-?fi/i;
+ if (!cob) for (const s of scen) {
+diff --git a/tests/sim/subir.js b/tests/sim/subir.js
+index 40b7533..6dbe30f 100644
+--- a/tests/sim/subir.js
++++ b/tests/sim/subir.js
+@@ -24,7 +24,15 @@ const REPO = 'maurizio-bot/nexo-app';
+ const sh = (c) => execSync(c, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+ const no = (m) => { console.log('✗ NO SE SUBE: ' + m); process.exit(1); };
+ const modo = process.argv[2] || '';
+-if (modo && !/^(revisar|publicar)$/.test(modo)) no('uso: node tests/sim/subir.js revisar | publicar [sha]   (sin argumento: v1 de respaldo con prepush.js)');
++if (modo && !/^(revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/sim/subir.js revisar | publicar [sha] | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
++// B17 (10-12, causa medida): `descartar <sha>` borra la rama rev/<sha> de una revisión que ya no se va a publicar (la sustituyó otra),
++// para que B17 de `revisar` deje de pedir que se publique.
++if (modo === 'descartar') {
++  const s7 = String(process.argv[3] || '').slice(0, 7);
++  if (!/^[0-9a-f]{7}$/.test(s7)) no('uso: node tests/sim/subir.js descartar <sha>');
++  try { sh('git push -q origin --delete rev/' + s7); } catch (e) { no('no pude borrar rev/' + s7 + ' (¿ya no estaba?)'); }
++  console.log('✓ rev/' + s7 + ' descartada: ya no se pedirá publicarla.'); process.exit(0);
++}
+ // B3 (10-12): publicar un commit ya revisado sin volver a él a mano: copia aparte, se borra al salir
+ if (modo === 'publicar' && process.argv[3]) {
+   let full = ''; try { sh('git fetch -q origin'); full = sh('git rev-parse --verify ' + JSON.stringify(process.argv[3] + '^{commit}')); } catch (e) { no('no encuentro el commit ' + process.argv[3]); }
+@@ -69,8 +77,38 @@ function empujar(destino, tipo, revHecha, sinCI) {
+ const noEsApp = (f) => /^(tests|docs|tools|\.github|\.claude)\//.test(f) || (/\.md$/i.test(f) && f !== 'NOVEDADES.md');
+ const traeCodigo = () => sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filter(HU.cuenta);
+ 
++// B17 (10-12, causa medida): revisiones en rev/* de las últimas 6 h, VERDES o EN CURSO, que no están en NEXOCHAT ni dentro de HEAD.
++// PORQUÉ: el 10-12 la calma se mandó a revisar (12:57:53 UTC) 32 s ANTES de publicar la pausa Bluetooth, verde desde las 12:30. Al
++// publicar la pausa, NEXOCHAT trajo código que la revisión de la calma no tenía: su CI verde (#3280) no se pudo publicar y hubo que
++// repetirlo entero (~40 min de CI y >1 h de retraso de la APK). Toda revisión que no contenga a la anterior se tira al publicar aquella.
++function revisionesPendientes() {
++  const runs = JSON.parse(sh("gh api 'repos/" + REPO + "/actions/runs?per_page=40'")).workflow_runs || [];
++  const vivas = new Set(sh('git ls-remote --heads origin "rev/*"').split('\n').map((l) => l.split('refs/heads/')[1]).filter(Boolean));
++  const dentro = (sha, ref) => { try { sh('git merge-base --is-ancestor ' + sha + ' ' + ref); return true; } catch (e) { return false; } };
++  const out = [], visto = new Set();
++  for (const r of runs) {
++    if (!/^rev\//.test(r.head_branch) || visto.has(r.head_branch)) continue;
++    visto.add(r.head_branch); // la corrida más nueva de cada rama
++    if (!vivas.has(r.head_branch) || Date.now() - Date.parse(r.created_at) > 6 * 3600e3) continue;
++    if (r.status === 'completed' && r.conclusion !== 'success') continue; // roja o cancelada: no se va a publicar
++    try { sh('git cat-file -e ' + r.head_sha + '^{commit}'); } catch (e) { try { sh('git fetch -q origin ' + r.head_branch); } catch (x) { continue; } }
++    if (dentro(r.head_sha, 'origin/NEXOCHAT') || dentro(r.head_sha, 'HEAD')) continue;
++    out.push(r);
++  }
++  // la que ya va dentro de otra revisión pendiente (p. ej. rev/96b5027 dentro de rev/7c9c9db, tras juntar NEXOCHAT) no cuenta aparte
++  return out.filter((r) => !out.some((o) => o !== r && dentro(r.head_sha, o.head_sha)));
++}
++
+ if (modo === 'revisar') {
+   sh('git fetch -q origin NEXOCHAT');
++  let pend = []; try { pend = revisionesPendientes(); } catch (e) { console.log('(B17: no pude preguntar a GitHub por otras revisiones: ' + (e.message || '').split('\n')[0] + ')'); }
++  for (const r of pend) {
++    const s7 = r.head_sha.slice(0, 7);
++    if (r.status === 'completed') no('B17: ' + r.head_branch + ' (#' + r.run_number + ') salió VERDE y no está publicada. PRIMERO `node tests/sim/subir.js publicar ' + s7 +
++      '` (si ya no sirve: `subir.js descartar ' + s7 + '`) y luego `revisar` esto: revisado sin ella, se tendría que revisar otra vez al publicarla.');
++    no('B17: ' + r.head_branch + ' (#' + r.run_number + ') está EN CURSO. Espera su resultado (`node tests/sim/espera.js`) y publícala primero; o júntala aquí ' +
++      '(`git fetch origin ' + r.head_branch + ' && git merge origin/' + r.head_branch + '`, zona) y revisa encima: así lo de hoy ya la lleva dentro. Mientras, sigue con el código (tren).');
++  }
+   // Lo revisado tiene que llevar NEXOCHAT dentro: así `publicar` lo pone tal cual (sin que lo de NEXOCHAT quede sin revisar)
+   try { sh('git merge-base --is-ancestor origin/NEXOCHAT HEAD'); } catch (e) {
+     try { sh('git merge -q --no-edit origin/NEXOCHAT'); } catch (x) { try { sh('git merge --abort'); } catch (y) { /* */ } no('el merge con NEXOCHAT choca: júntalo a mano (zona.js sobre lo que entra) y repite'); }

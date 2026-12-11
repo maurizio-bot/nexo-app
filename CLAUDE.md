@@ -45,13 +45,17 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Cierre a ~200 000 tokens:** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
   curso: TRASPASO, todo subido, candado soltado, crear la sesión siguiente (`create_session`, «Sigue») y avisar en una línea.
 - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
+- **Nunca parado (dueño 10-12, REVISION «Nunca parado», B22):** esperar una zona, el CI o al dueño no es cerrar el turno: se toma el
+  Relleno (R1 paquete siguiente en worktree · R2 diagnósticos · R3 seguridad · R4 inestables · R5 documentos · R6 código chico).
 
 ## Probar y subir
 - **Qué documento manda:** sesiones, pruebas y subida: **`docs/REVISION.md`** (ganchos en `.claude/settings.json`; no se aflojan sin el
   dueño). Lo demás: `docs/ESTANDAR.md`. Este archivo solo resume y remite.
 - **Ciclo:** `candado.js tomar` → «roja antes» → `zona.js` verde antes de cada commit → push a la rama → NOVEDADES →
   `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde: `subir.js publicar <sha>` → `send_later`
-  10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Tocar los bloqueos (B5) en modo automático se niega: pedir el modo «Default».
+  10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Esperar solo con `espera.js` (B18) · publicar lo verde ANTES de revisar
+  otra (B17) · una zona a la vez (B20) · APK verde → TRASPASO y AREAS a NEXOCHAT `[skip ci]` en ≤ 15 min, «### APK N» con el
+  paquete siguiente (B26). Tocar los bloqueos (B5) en modo automático se niega: pedir el modo «Default».
 - **Solo docs o herramientas que no tocan la app: `[skip ci]` (sin APK; push directo a NEXOCHAT solo así). Código de la app: `subir.js`.**
 - **Cadencia: APK verde cada 1–2 h con código listo, tope 3 h** (tren: el paquete siguiente mientras el CI revisa).
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
