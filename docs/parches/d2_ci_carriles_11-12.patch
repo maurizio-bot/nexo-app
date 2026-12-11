@@ -1,0 +1,282 @@
+diff --git a/.github/workflows/build-apk.yml b/.github/workflows/build-apk.yml
+index 1ae24234..adc17c92 100644
+--- a/.github/workflows/build-apk.yml
++++ b/.github/workflows/build-apk.yml
+@@ -7,6 +7,10 @@ on:
+   push:
+     branches: [NEXOCHAT, 'rev/**']
+   workflow_dispatch:
++  # d2 (dueño 11-12 21:45, CI en dos carriles; docs/parches/ci_mapa_propuesta.md): carril 2 = las ~515 cada noche a las 02:00 México
++  # (08:00 UTC) sobre NEXOCHAT; solo prueba y deja el mapa de cobertura (no compila ni publica). Roja = primera en la cola.
++  schedule:
++    - cron: '0 8 * * *'
+ 
+ # I-U3 (auditoría 23-11): permisos mínimos. Por defecto el GITHUB_TOKEN solo LEE el repositorio; el único que escribe es el
+ # job `build` (crea la release con la APK) y lo pide él mismo. Las acciones de terceros van fijadas por SHA (el comentario dice
+@@ -16,7 +20,7 @@ permissions:
+ 
+ # Si haces varios push seguidos, cancela el build anterior y deja solo el último
+ concurrency:
+-  group: nexo-apk-${{ github.ref }}
++  group: nexo-apk-${{ github.event_name == 'schedule' && 'noche' || github.ref }}   # d2: la nocturna no cancela ni la cancela una publicación
+   cancel-in-progress: true
+ 
+ jobs:
+@@ -46,9 +50,30 @@ jobs:
+           GITHUB_TOKEN: ${{ github.token }}
+         run: node tests/sim/sello_ci.js 40
+ 
++  # d2 (carril 1): en rev/* elige las pruebas por el mapa de cobertura + núcleo fijo (tests/sim/ci_elige.js); ante cualquier duda, o
++  # fuera de rev/* (nocturna, a mano, sello v1), `only` vacío = todas.
++  elige:
++    runs-on: ubuntu-24.04
++    timeout-minutes: 5
++    outputs:
++      only: ${{ steps.elige.outputs.only }}
++    steps:
++      - name: Checkout
++        if: startsWith(github.ref, 'refs/heads/rev/')
++        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
++        with:
++          persist-credentials: false
++          fetch-depth: 0
++      - name: Elegir las pruebas de esta revisión
++        id: elige
++        if: startsWith(github.ref, 'refs/heads/rev/')
++        run: |
++          (cd tests/sim && npm ci --no-audit --no-fund --ignore-scripts >/dev/null) || echo "sin dependencias: el mapa elige por archivo entero"
++          node tests/sim/ci_elige.js origin/NEXOCHAT
++
+   # Pruebas antes de publicar: si alguna falla, no se compila ni se publica la APK
+   tests:
+-    needs: sello
++    needs: [sello, elige]
+     # H1: en NEXOCHAT con la revisión verde en rev/* (pruebas=no) ya pasaron todas allí con este mismo árbol
+     if: needs.sello.outputs.pruebas == 'si'
+     # 2945: fijado a 24.04 — GitHub pasó `ubuntu-latest` a Ubuntu 26.04 el 07-11 y Playwright 1.56.1 no
+@@ -126,6 +151,7 @@ jobs:
+         working-directory: ./tests/sim
+         env:
+           CI_SHARD: ${{ matrix.shard }}/4
++          CI_ONLY: ${{ needs.elige.outputs.only }}   # d2: vacío = todas
+           # PROTOCOLO DE ZONA P1 (dueño 10-12): mide qué funciones de la app ejecuta cada prueba (cobertura_hook.js) → mapa de esta parte
+           CI_COBERTURA: '1'
+         run: node ci.js builds/wip
+@@ -149,9 +175,10 @@ jobs:
+ 
+   # PROTOCOLO DE ZONA P1 (dueño 10-12, docs/parches/protocolo_zona.md): junta los mapas de las 4 partes en UNO (artefacto
+   # «mapa-cobertura», lo baja prepush.js con cobertura_baja.js). Solo mide: no frena la APK (build no lo espera).
++  # d2: solo de corridas COMPLETAS (un rev/* parcial no pisa el mapa de la completa).
+   mapa:
+-    needs: tests
+-    if: ${{ !cancelled() && needs.tests.result != 'skipped' }}
++    needs: [tests, elige]
++    if: ${{ !cancelled() && needs.tests.result != 'skipped' && needs.elige.outputs.only == '' }}
+     runs-on: ubuntu-24.04
+     timeout-minutes: 10
+     continue-on-error: true   # sin mapa la corrida sigue verde: P1 solo mide
+@@ -197,7 +224,8 @@ jobs:
+   build:
+     needs: [sello, tests]
+     # H1: compila si las pruebas pasaron aquí, o si se saltaron porque el mismo árbol ya salió verde en la revisión de rev/*
+-    if: ${{ !cancelled() && needs.sello.result == 'success' && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.sello.outputs.pruebas == 'no')) }}
++    # d2: la nocturna (schedule) solo prueba: no compila ni publica
++    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.sello.result == 'success' && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.sello.outputs.pruebas == 'no')) }}
+     # 2945: fijado a 24.04 igual que `tests` (ver nota arriba) — restaura el entorno con el que se armó la 2943.
+     runs-on: ubuntu-24.04
+     timeout-minutes: 30
+diff --git a/docs/REVISION.md b/docs/REVISION.md
+index 98e8968b..fa7b68e2 100644
+--- a/docs/REVISION.md
++++ b/docs/REVISION.md
+@@ -77,8 +77,12 @@
+ 
+ ### Paso 3 — Revisión completa en el CI — **B3, B8**
+ 1. `NOVEDADES.md` (bloque `<!-- APK -->`, ≤ 500 caracteres, solo español) antes: cuenta en la huella.
+-2. `node tests/sim/subir.js revisar` → empuja ese commit a `rev/<n>`; el CI corre **todas** las pruebas en 4 máquinas y compila una
+-   **APK de prueba** (artefacto, no publica). Al momento: `send_later` **45 min** (rev tarda 38–41 min; `ci_aviso.js` dice cuánto falta
++2. `node tests/sim/subir.js revisar` → empuja ese commit a `rev/<n>`; el CI corre en 4 máquinas **las pruebas que el mapa de cobertura
++   relaciona con lo cambiado desde NEXOCHAT + un núcleo fijo de 28** (`tests/sim/ci_elige.js`; d2, dueño 11-12: CI en dos carriles) y
++   compila una **APK de prueba** (artefacto, no publica). Ante cualquier duda corre **todas**: sin mapa o de > 36 h, lo que el mapa no ve
++   (no-JS de src, página, compilación, dependencias, ayudantes del simulador, el flujo) o si lo elegido pasa de la mitad. **Carril 2:**
++   las ~515 cada noche a las 02:00 México sobre NEXOCHAT (solo prueba y deja el mapa; un rev/* parcial no lo pisa). **Nocturna roja =
++   primera en la Cola**, arreglo de raíz. Al momento: `send_later` **45 min** (rev tarda 38–41 min; `ci_aviso.js` dice cuánto falta
+    según el promedio de las últimas 5) + `node tests/sim/ci_aviso.js <trigger_id>`. Lo subido queda en una **lista** (`subida.json`):
+    mandar otra revisión no borra la vigilancia de la anterior (B2, 10-12). Lo que `revisar` junta de NEXOCHAT lo cubre el CI completo
+    de `rev/*` (B14).
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index cef3aa21..c5df7f08 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -99,6 +99,7 @@ const SCENARIOS = [
+   { name: '3209 (diag. Motorola 02-12 16:02): una cola por un puente que no confirma ya no deja esperando a los textos chicos (la espera «otro envío avanza» cuenta solo ACKs de verdad y en el mismo camino), el resto de la cola sale por internet en cuanto hay camino directo, y los textos largos no se prueban uno por uno por un puente que no confirmó', args: ['puentecola.js'], tag: 'PUENTECOLA', checks: { resultado: (v) => v === 'OK' } },
+   { name: '3353 (dueño 27-11, diag. S24 23:33): por internet un trozo de texto que un relé ya guardó no se republica (ni en la siguiente vuelta de pendientes, 30 min); un solo calendario de espera con toque (15→120 s) y ⏳ a los 10 min; contraprueba: sin guardado se reenvía como siempre; archivos, puentes y Bluetooth no cambian; 06-12: un NACK olvida la marca «guardado» de esos trozos', args: ['reenvionet.js'], tag: 'REENVIONET', checks: { resultado: (v) => v === 'OK' } },
+   { name: '06-12 (diag. S24 3229: 9090 de 9616 eventos bajados ya vistos): «vuelvo a pedir a los relés» pide a cada relé solo desde su vuelta anterior (10 s de margen), no otra vez 2,5 min; contraprueba: 1.ª vuelta y relé nuevo piden el tope, el freno de 15 s y la suscripción normal no cambian', args: ['resyncrepetido.js'], tag: 'RESYNCREPETIDO', checks: { resultado: (v) => v === 'OK' } },
++  { name: 'd2 (dueño 11-12, CI en dos carriles): ci_elige.js elige para rev/* las pruebas del mapa + núcleo; sin mapa, mapa viejo, cambio que el mapa no ve u otro cambio de ci.js → todas; un rev/* parcial no deja mapa; la nocturna corre completa sin publicar', args: ['cielige.js'], tag: 'CIELIGE', checks: { resultado: (v) => v === 'OK' } },
+   { name: '28-11 (diag. S24 ↔ Austin 27-11 09:45, reenvío sin fin): un contacto que me perdió confirma sin firma válida → se le pide el intercambio de claves (≤ 1 cada 10 min) y a la 3.ª vez se avisa al usuario una vez al día; la confirmación sin firma sigue sin valer', args: ['lostme.js'], tag: 'LOSTME', checks: { resultado: (v) => v === 'OK' } },
+   { name: '28-11 (dueño: fotos de perfil y de grupo que no se recorten tanto y con buena calidad): al elegir la foto se abre el ajuste en un círculo (mover, acercar y alejar hasta verla entera, lo de fuera con la misma foto desenfocada); sale a 384 px (antes 160) y cabe en el tope; Cancelar no da error (Chromium a 360 px; contraprueba: antes se cortaba sola al cuadrado del centro)', args: ['fotoajuste.js'], tag: 'FOTOAJUSTE', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'FASE 1 internet (28-11): la política de relés común app/nativo da lo que dicen los vectores compartidos (tests/vectores/politica_reles.json; RelayPolicyTest.kt usa los mismos) y net_publish usa esa misma política', args: ['politicareles.js'], tag: 'POLITICARELES', checks: { resultado: (v) => v === 'OK' } },
+diff --git a/tests/sim/ci_elige.js b/tests/sim/ci_elige.js
+new file mode 100644
+index 00000000..afb3cc4b
+--- /dev/null
++++ b/tests/sim/ci_elige.js
+@@ -0,0 +1,87 @@
++// d2 — CI EN DOS CARRILES (dueño CONFIRMÓ 11-12 21:45; docs/parches/ci_mapa_propuesta.md; B5): qué pruebas corre una revisión `rev/*`.
++// Carril 1 (cada cambio): las que el MAPA DE COBERTURA relaciona con lo cambiado desde NEXOCHAT + un NÚCLEO fijo + los escenarios
++// tocados (+ Kotlin y APK como siempre). Carril 2: las ~515 cada noche (02:00 México) sobre NEXOCHAT, en el mismo flujo (schedule).
++// PORQUÉ: cualquier cambio, aunque fuera de una línea, costaba 36–40 min fijos de CI (las 515 en cada revisión).
++// Robusto: ante cualquier duda la revisión es COMPLETA (salida vacía): sin mapa o mapa de > 36 h, base desconocida, cambios que el mapa
++// no ve (lo que no es JS en src, página, compilación, dependencias, ayudantes del simulador, el propio flujo), o si lo elegido ya es
++// más de la mitad. Un rev/* parcial NO deja su mapa (lo dice el flujo): el mapa solo sale de corridas completas.
++// Uso (CI): node tests/sim/ci_elige.js [base=origin/NEXOCHAT] → escribe `only=<a.js|b.js|…>` (vacío = completa) y `motivo=` en
++// $GITHUB_OUTPUT si existe; siempre imprime un resumen. CI_COMPLETA=1 fuerza la completa.
++'use strict';
++const fs = require('fs');
++const path = require('path');
++const { execSync } = require('child_process');
++
++const SIM = __dirname;
++const ROOT = path.resolve(SIM, '../..');
++const MAX_EDAD_H = 36;
++
++// Núcleo fijo: lo esencial en CADA revisión (texto por Bluetooth/Wi-Fi/internet, acuses, cifrado, «Agregar», arranque, adjuntos,
++// reconexión, grupos, llamadas, puente, idiomas y novedades).
++const NUCLEO = ['run.js', 'e2e.js', 'acuses.js', 'net.js', 'lanack.js', 'readbt.js', 'ratchet.js', 'kxfirma.js', 'ackforge.js',
++  'reqadd.js', 'addlento.js', 'agregarvacio.js', 'resume.js', 'reconecta.js', 'attachmas.js', 'bigsend.js', 'photocap.js', 'groups.js',
++  'calls.js', 'pending.js', 'order.js', 'dedupe.js', 'route.js', 'puente.js', 'jump.js', 'notify.js', 'i18n.js', 'novedades.js'];
++
++// herramientas de la sesión que no cambian lo que prueba ninguna prueba (las mismas que huellaFija() de zona_mapa.js deja fuera)
++const HERRAMIENTA = /^tests\/sim\/(prepush|zona|zona_mapa|subir|ci_aviso|candado|inestables|cobertura_baja|ci_elige|espera|esperas|sello_ci|preflight|copiacandado)\.js$/;
++
++// escenarios de ci.js: archivo → línea(s)
++function escenariosDe(ciSrc) {
++  const m = new Map();
++  for (const l of String(ciSrc || '').split('\n')) for (const x of l.matchAll(/args: \['([^']+\.js)'/g)) m.set(x[1], (m.get(x[1]) || '') + l);
++  return m;
++}
++
++// decide({ changed, ciAntes, ciAhora, mapa:{mapa,edadH}|null, eligeFn, total }) → { only: [] | null, motivo }  (null = completa)
++function decide({ changed, ciAntes, ciAhora, mapa, eligeFn, total }) {
++  const completa = (motivo) => ({ only: null, motivo });
++  if (!Array.isArray(changed)) return completa('no se sabe qué cambió');
++  if (!mapa || !mapa.mapa) return completa('sin mapa de cobertura');
++  if (!(mapa.edadH <= MAX_EDAD_H)) return completa('mapa de ' + Math.round(mapa.edadH) + ' h (> ' + MAX_EDAD_H + ')');
++  const escAhora = escenariosDe(ciAhora), escAntes = escenariosDe(ciAntes);
++  const sel = new Set(), porque = [];
++  for (const f of changed) {
++    if (/^src\/.*\.js$/.test(f)) continue; // lo decide el mapa
++    if (/^(docs\/|negocio\/)|\.md$/.test(f) || f === 'TRASPASO.md') continue;
++    if (/^android\//.test(f) || /^plugins\/[^/]+\/android\//.test(f) || /^tests\/kotlin\//.test(f)) continue; // Kotlin: parte 1 siempre
++    if (HERRAMIENTA.test(f)) continue;
++    const corto = f.replace(/^tests\/sim\//, '');
++    if (f === 'tests/sim/ci.js') {
++      // solo cambiaron/se sumaron líneas de escenarios → esos; cualquier otro cambio de ci.js → completa
++      const resto = (s, e) => String(s || '').split('\n').filter((l) => !/args: \['/.test(l)).join('\n');
++      if (resto(ciAntes) !== resto(ciAhora)) return completa('cambió ci.js fuera de las líneas de escenarios');
++      for (const [k, l] of escAhora) if (escAntes.get(k) !== l) { sel.add(k); porque.push(k + ' (su línea de ci.js)'); }
++      continue;
++    }
++    if (/^tests\/sim\//.test(f) && escAhora.has(corto)) { sel.add(corto); porque.push(corto + ' (escenario tocado)'); continue; }
++    return completa('cambio que el mapa no ve: ' + f);
++  }
++  let elegidas;
++  try { elegidas = eligeFn(changed); } catch (e) { return completa('el mapa no pudo elegir: ' + String(e && e.message || e).slice(0, 120)); }
++  for (const t of elegidas.keys()) if (escAhora.has(t)) sel.add(t);
++  for (const t of NUCLEO) if (escAhora.has(t)) sel.add(t);
++  if (total && sel.size > total / 2) return completa('el mapa elige ' + sel.size + ' de ' + total + ' (más de la mitad)');
++  return { only: [...sel].sort(), motivo: elegidas.size + ' por el mapa + núcleo ' + NUCLEO.length + (porque.length ? ' + ' + porque.join(', ') : '') };
++}
++
++function main() {
++  const base0 = process.argv[2] || 'origin/NEXOCHAT';
++  const sh = (c) => execSync(c, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 });
++  let r;
++  if (process.env.CI_COMPLETA === '1') r = { only: null, motivo: 'CI_COMPLETA=1' };
++  else {
++    let base = null, changed = null, ciAntes = null;
++    try { base = sh('git merge-base HEAD ' + base0).trim(); changed = sh('git diff --name-only ' + base + ' HEAD').split('\n').filter(Boolean); ciAntes = sh('git show ' + base + ':tests/sim/ci.js'); } catch (e) { /* sin base */ }
++    let mapa = null; try { mapa = require('./cobertura_baja').baja(); } catch (e) { /* sin mapa */ }
++    const ciAhora = fs.readFileSync(path.join(SIM, 'ci.js'), 'utf8');
++    const { elige } = require('./zona_mapa');
++    r = base ? decide({ changed, ciAntes, ciAhora, mapa, total: escenariosDe(ciAhora).size,
++      eligeFn: (ch) => elige({ base, changed: ch, mapa: mapa.mapa, edadH: mapa.edadH }) }) : { only: null, motivo: 'sin base ' + base0 };
++  }
++  const only = r.only ? r.only.join('|') : '';
++  console.log('Revisión ' + (r.only ? 'PARCIAL: ' + r.only.length + ' pruebas' : 'COMPLETA') + ' · ' + r.motivo);
++  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, 'only=' + only + '\nmotivo=' + r.motivo.replace(/\n/g, ' ') + '\n');
++}
++
++module.exports = { decide, escenariosDe, NUCLEO, MAX_EDAD_H };
++if (require.main === module) main();
+diff --git a/tests/sim/cielige.js b/tests/sim/cielige.js
+new file mode 100644
+index 00000000..d62088b5
+--- /dev/null
++++ b/tests/sim/cielige.js
+@@ -0,0 +1,39 @@
++// d2 (dueño 11-12, CI en dos carriles): ci_elige.js decide qué corre una revisión rev/*.
++//  (1) cambio de src con mapa nuevo → parcial: lo del mapa + núcleo · (2) sin mapa o mapa de > 36 h → completa · (3) lo que el mapa no
++//  ve (estilos, package.json, ayudante del simulador, el flujo) → completa · (4) escenario tocado o su línea de ci.js → entra; otro
++//  cambio de ci.js → completa · (5) docs, Kotlin y herramientas no fuerzan la completa · (6) más de la mitad → completa ·
++//  (7) el núcleo existe entero en ci.js · (8) el flujo: un rev/* parcial no deja mapa y la noche corre completa sin publicar.
++// Uso: node cielige.js
++'use strict';
++const fs = require('fs');
++const path = require('path');
++const r = { prueba: 'cielige' };
++try {
++  const { decide, escenariosDe, NUCLEO } = require('./ci_elige');
++  const ci = fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8');
++  const esc = escenariosDe(ci), total = esc.size;
++  const nuevo = { mapa: { pruebas: {} }, edadH: 2 };
++  const eligeFn = () => new Map([['lanmalo.js', 'x'], ['calidad.js', 'y']]);
++  const base = { ciAntes: ci, ciAhora: ci, mapa: nuevo, eligeFn, total };
++  const a = decide(Object.assign({}, base, { changed: ['src/ui/lan.js', 'NOVEDADES.md'] }));
++  r.parcial_mapa_mas_nucleo = !!a.only && a.only.includes('lanmalo.js') && a.only.includes('calidad.js') && NUCLEO.every((t) => a.only.includes(t)) && a.only.length < total / 2;
++  r.sin_mapa_completa = decide(Object.assign({}, base, { changed: ['src/ui/lan.js'], mapa: null })).only === null &&
++    decide(Object.assign({}, base, { changed: ['src/ui/lan.js'], mapa: { mapa: {}, edadH: 40 } })).only === null;
++  r.no_visto_completa = ['src/ui/estilos.css', 'package.json', 'tests/sim/native_mock.js', '.github/workflows/build-apk.yml', 'index.html', 'webpack.config.js']
++    .every((f) => decide(Object.assign({}, base, { changed: ['src/ui/lan.js', f] })).only === null);
++  const ciMas = ci.replace("args: ['lanmalo.js']", "args: ['lanmalo.js'], x: 1");
++  const b = decide(Object.assign({}, base, { changed: ['tests/sim/ci.js', 'tests/sim/resyncrepetido.js'], ciAhora: ciMas, eligeFn: () => new Map() }));
++  r.escenario_tocado_entra = !!b.only && b.only.includes('lanmalo.js') && b.only.includes('resyncrepetido.js');
++  r.ci_otro_cambio_completa = decide(Object.assign({}, base, { changed: ['tests/sim/ci.js'], ciAhora: ci + '\n// otro' })).only === null;
++  const c = decide(Object.assign({}, base, { changed: ['docs/REVISION.md', 'android/app/src/main/java/X.kt', 'tests/sim/subir.js', 'TRASPASO.md'], eligeFn: () => new Map() }));
++  r.docs_kotlin_herramientas_no = !!c.only && c.only.length === NUCLEO.length;
++  r.mas_de_la_mitad_completa = decide(Object.assign({}, base, { changed: ['src/x.js'], eligeFn: () => new Map([...esc.keys()].map((k) => [k, 'z'])) })).only === null;
++  r.nucleo_existe = NUCLEO.every((t) => esc.has(t)) && NUCLEO.length >= 25 && NUCLEO.length <= 30;
++  const wf = fs.readFileSync(path.join(__dirname, '../../.github/workflows/build-apk.yml'), 'utf8');
++  r.flujo = /cron: '0 8 \* \* \*'/.test(wf) && /CI_ONLY: \$\{\{ needs\.elige\.outputs\.only \}\}/.test(wf) &&
++    /needs\.elige\.outputs\.only == ''/.test(wf) && /github\.event_name != 'schedule'/.test(wf);
++} catch (e) { r.error = String(e && e.stack || e).slice(0, 300); }
++const ok = !r.error && Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
++r.resultado = ok ? 'OK' : 'FALLO';
++console.log('CIELIGE ' + JSON.stringify(r));
++process.exit(ok ? 0 : 1);
+diff --git a/tests/sim/subir.js b/tests/sim/subir.js
+index c9153764..fca9c286 100644
+--- a/tests/sim/subir.js
++++ b/tests/sim/subir.js
+@@ -65,7 +65,7 @@ function empujar(destino, tipo, revHecha, sinCI) {
+     if (sinCI) { console.log('✓ subido a NEXOCHAT sin APK ([skip ci]: no toca la app): ' + sha.slice(0, 7) + '. No hay CI que vigilar.'); process.exit(0); }
+     let f = null; try { f = CA.falta(CA.corridas(), tipo === 'revision' ? 'revision' : 'publicar', null); } catch (e) { /* sin red */ }
+     const min = f ? f.media : CA.ESPERA_MIN[tipo === 'revision' ? 'revision' : 'publicar'];
+-    console.log('✓ ' + (tipo === 'revision' ? 'a revisión en ' + destino + ' (todas las pruebas + APK de prueba; NO publica)' : 'subido a NEXOCHAT') + ': ' + sha.slice(0, 7) +
++    console.log('✓ ' + (tipo === 'revision' ? 'a revisión en ' + destino + ' (pruebas del mapa + núcleo, o todas si hay duda; + APK de prueba; NO publica)' : 'subido a NEXOCHAT') + ': ' + sha.slice(0, 7) +
+       '\nSIGUIENTE (obligatorio, B4): send_later a ~' + Math.max(min, CA.ESPERA_MIN[tipo === 'revision' ? 'revision' : 'publicar']) + ' min (suele tardar ' + min + ') y `node tests/sim/ci_aviso.js <trigger_id>`.' +
+       (tipo === 'revision' ? ' En verde: `node tests/sim/subir.js publicar ' + sha.slice(0, 7) + '`. Mientras, el paquete siguiente (tren).' : ''));
+     process.exit(0);
+diff --git a/tests/sim/zona_mapa.js b/tests/sim/zona_mapa.js
+index 69c1c25c..b2e1604f 100644
+--- a/tests/sim/zona_mapa.js
++++ b/tests/sim/zona_mapa.js
+@@ -176,7 +176,7 @@ function huellaFija() { // ayudantes de tests/sim (no son escenarios) + lo que n
+   const ciSrc = leeRoot('tests/sim/ci.js') || '';
+   const esEscenario = new Set([...ciSrc.matchAll(/args: \['([^']+\.js)'/g)].map((m) => 'tests/sim/' + m[1]));
+   for (const f of lista.sort()) {
+-    if (esEscenario.has(f) || /^src\/.*\.js$/.test(f) || /tests\/sim\/(ci|prepush|zona|zona_mapa|subir|ci_aviso|candado|inestables|cobertura_baja)\.js$/.test(f)) continue;
++    if (esEscenario.has(f) || /^src\/.*\.js$/.test(f) || /tests\/sim\/(ci|prepush|zona|zona_mapa|subir|ci_aviso|candado|inestables|cobertura_baja|ci_elige)\.js$/.test(f)) continue;
+     h.update(f + '\0' + (leeRoot(f) || '') + '\0');
+   }
+   return (fija = h.digest('hex'));
