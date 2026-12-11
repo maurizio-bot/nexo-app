@@ -10,7 +10,9 @@
 const { execSync } = require('child_process');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '../..');
-const RAMA = 'candado-codigo', ARCH = 'candado.json', CADUCA_H = 2;
+// K7 (dueño 11-12, huecos_flujo_11-12.md: el candado de una sesión muerta trabó 2 h): caduca a los 45 min sin refrescar; lo refrescan
+// zona.js, subir.js, cada commit (gancho_bash.js) y cada cierre de turno (gancho_stop.js)
+const RAMA = 'candado-codigo', ARCH = 'candado.json', CADUCA_H = 0.75;
 const sh = (c, o) => execSync(c, Object.assign({ cwd: ROOT, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000 }, o || {})).trim();
 const yo = () => process.env.CLAUDE_CODE_SESSION_ID || '';
 
@@ -32,7 +34,7 @@ function motivoNo(root, sesion) {
   if (!sesion) return 'no sé qué sesión soy (falta CLAUDE_CODE_SESSION_ID)';
   let c; try { c = leer(root); } catch (e) { return e.message; }
   if (c.datos && c.datos.sesion === sesion && !caducado(c.datos)) return null;
-  if (c.datos && c.datos.sesion === sesion) return 'tu candado caducó (' + CADUCA_H + ' h sin refrescar): vuelve a tomarlo con `node tests/sim/candado.js tomar`';
+  if (c.datos && c.datos.sesion === sesion) return 'tu candado caducó (' + Math.round(CADUCA_H * 60) + ' min sin refrescar): vuelve a tomarlo con `node tests/sim/candado.js tomar`';
   if (!c.datos || caducado(c.datos)) return 'no tienes el candado de código (B7): tómalo con `node tests/sim/candado.js tomar` (está libre)';
   return 'el candado de código (B7) lo tiene otra sesión (' + c.datos.sesion.slice(0, 8) + (c.datos.nota ? ', «' + c.datos.nota + '»' : '') + ', vivo ' + c.datos.vivo +
     '): solo una sesión toca código. Si esa sesión ya cerró, `node tests/sim/candado.js tomar --forzar` (pide permiso al dueño) o espera a que caduque';
@@ -69,7 +71,7 @@ module.exports = { leer, motivoNo, tomar, refrescar, soltar, caducado, RAMA, CAD
 if (require.main === module) {
   const [acc = 'estado', ...resto] = process.argv.slice(2);
   try {
-    if (acc === 'tomar') { tomar(ROOT, { forzar: resto.includes('--forzar'), nota: resto.filter((x) => x !== '--forzar').join(' ') }); console.log('✓ candado de código tomado por esta sesión (' + yo().slice(0, 8) + '); caduca a las ' + CADUCA_H + ' h sin refrescar.'); }
+    if (acc === 'tomar') { tomar(ROOT, { forzar: resto.includes('--forzar'), nota: resto.filter((x) => x !== '--forzar').join(' ') }); console.log('✓ candado de código tomado por esta sesión (' + yo().slice(0, 8) + '); caduca a los ' + Math.round(CADUCA_H * 60) + ' min sin refrescar.'); }
     else if (acc === 'soltar') console.log(soltar() ? '✓ candado soltado' : 'el candado ya estaba suelto');
     else if (acc === 'refrescar') { refrescar(); console.log('✓ refrescado (si era tuyo)'); }
     else { const c = leer(); console.log(c.datos ? 'Candado: sesión ' + c.datos.sesion + (c.datos.nota ? ' «' + c.datos.nota + '»' : '') + ', desde ' + c.datos.at + ', vivo ' + c.datos.vivo + (caducado(c.datos) ? ' (CADUCADO)' : '') + (c.datos.sesion === yo() ? ' — ES DE ESTA SESIÓN' : '') : 'Candado suelto.'); }

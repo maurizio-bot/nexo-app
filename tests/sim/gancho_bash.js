@@ -9,6 +9,9 @@
 //   B19 `git commit` que cambia comprobaciones de pruebas existentes sin «Prueba-cambiada: <porqué medido>» en el mensaje;
 //   B7 `git commit` con código si esta sesión no tiene el candado de código (tests/sim/candado.js: una sola sesión toca código);
 //   B6 envolver git en `bash -c`/`sh -c`/`eval` (el gancho no podría ver qué hace);
+//   D  (reglas v3, B31) `git commit` con código mientras lo subido está ROJO, salvo «Arreglo-rojo: <causa>» en el mensaje (o git revert);
+//   C  (reglas v3, B30) `git commit` de herramientas (sin código de la app) pasadas 3 h sin APK verde;
+//   L3 (reglas v3, B29) empezar trabajo nuevo (candado tomar, worktree add, checkout -b) pasados ~200 000 tokens de contexto;
 //   y `npm run build:web` en el repo (borra dist/, que tiene archivos versionados).
 // PIDE PERMISO AL DUEÑO (B5): un comando que escribe en los archivos de los bloqueos (tests/sim/guardas.js) o en un sello.
 // H0 (09-12): en modo automático lo que pediría permiso se NIEGA (guardas.segunModo): ahí el «ask» se aprobaba solo.
@@ -18,6 +21,7 @@ const { execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const HU = require('./huella');
+const { noEsApp } = require('./es_app');
 const G = require('./guardas');
 const C = require('./candado');
 const ROOT = path.resolve(__dirname, '../..');
@@ -90,7 +94,18 @@ function mensajeDe(x, cmd) {
 }
 
 // B1: commit con código sin la zona sellada
-function revisarCommit(x, cmd) {
+// D (reglas v3): ¿hay una subida en ROJO sin otra más nueva que la supere? → { sha, run } o null. Sin red no frena.
+function rojoAbierto(raiz) {
+  const CA = require('./ci_aviso'); const l = CA.leer(raiz);
+  for (const s of l.filter((x) => !x.verde && !x.sinCI)) {
+    if (CA.superado(l, s)) continue;
+    let e = { estado: '' }; try { e = CA.estadoCI(s.sha, s.rama); } catch (x) { /* */ }
+    if (e.estado === 'rojo') return { sha: s.sha, run: e.run };
+  }
+  return null;
+}
+function revisarCommit(x, cmd, o) {
+  o = o || {};
   const raiz = raizDe(x.dir); if (!raiz) return null;
   // Dueño 09-12 (B5, autorizado): B1 es del repo de la app; en otro repo (el privado: diagnósticos, plan) no hay zona que correr
   if (!fs.existsSync(path.join(raiz, 'tests', 'sim', 'zona.js'))) return null;
@@ -112,6 +127,11 @@ function revisarCommit(x, cmd) {
       (aflojadas.length > 2 ? ' …' : '') + '). Una prueba NO se afloja para que pase: busca la causa del valor que da. Si de verdad cambió el comportamiento ' +
       '(decisión del dueño) o la prueba medía mal, pon el porqué MEDIDO en el mensaje: -m "…" -m "Prueba-cambiada: <qué se midió y por qué el valor nuevo es el correcto>".' };
   }
+  const R = require('./reglas_v3');
+  let rojo = null; try { rojo = o.rojo !== undefined ? o.rojo : rojoAbierto(raiz); } catch (e) { rojo = null; }
+  const horas = o.horas !== undefined ? o.horas : R.horasAPK(raiz);
+  const v3 = R.commitPermitido({ archivos: cod, mensaje: mensajeDe(x, cmd), horas, rojo, guardados: guard.length });
+  if (v3) return { no: v3 };
   if (guard.length) return { pedir: 'El commit incluye cambios en los archivos de los bloqueos (' + guard.join(', ') + '): solo con permiso del dueño (B5).' };
   return null;
 }
@@ -159,8 +179,10 @@ function decidir(cmd, cwd, o) {
     return { no: 'espera en primer plano negada (B23, docs/REVISION.md): lanza `node tests/sim/espera.js …` con run_in_background: true. ' +
       'Te avisa al terminar la zona o el CI; mientras, adelanta el paquete siguiente en otra carpeta (B22), sin correr pruebas.' };
   }
+  const nuevo = require('./reglas_v3').empiezaTrabajo(cmd, o && o.tokens);
+  if (nuevo) return { no: nuevo };
   const gs = gits(cmd, cwd);
-  for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x, cmd); if (r) return r; }
+  for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x, cmd, o); if (r) return r; }
   const pu = pushANexochat(cmd, ramaDe(cwd), cwd);
   if (pu) {
     const NO = 'push a NEXOCHAT negado (B2): lo que genera APK sube SOLO con `node tests/sim/subir.js revisar` y, en verde, `node tests/sim/subir.js publicar`. ';
@@ -172,10 +194,12 @@ function decidir(cmd, cwd, o) {
       archivos = sh('git diff --name-only origin/NEXOCHAT...' + pu.src, pu.dir).split('\n').filter(Boolean);
     } catch (e) { return { no: NO + 'No pude calcular qué sube (' + (e.message || '').split('\n')[0] + ').' }; }
     if (commits.length) {
-      const codigo = archivos.filter(HU.cuenta);
+      // Arreglo B (11-12, contradicción medida): subir.js revisar NIEGA lo que no toca la app (B27) y aquí se negaba todo push con
+      // herramientas → lo de tests/sim no podía subir por ningún lado. Regla única de «qué es la app»: es_app.js (la misma de subir.js).
+      const codigo = archivos.filter((f) => !noEsApp(f));
       if (codigo.length) return { no: NO + 'Trae código: ' + codigo.slice(0, 5).join(', ') + (codigo.length > 5 ? '…' : '') + '.' };
-      // GitHub decide por el ÚLTIMO commit del push: sin [skip ci] ahí, el CI genera APK aunque solo sean documentos
-      if (!/\[skip ci\]/i.test(commits[0])) return { no: NO + 'Solo documentos, pero el último commit no lleva [skip ci] (generaría APK).' };
+      // GitHub decide por el ÚLTIMO commit del push: sin [skip ci] ahí, el CI genera APK aunque solo sean documentos o herramientas
+      if (!/\[skip ci\]/i.test(commits[0])) return { no: NO + 'Sin cambios de la app, pero el último commit no lleva [skip ci] (generaría APK).' };
     }
   }
   const g = escribeGuardado(cmd);
@@ -191,12 +215,15 @@ if (require.main === module) {
   let raw = '';
   process.stdin.on('data', (d) => { raw += d; });
   process.stdin.on('end', () => {
-    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '', fondo = false;
-    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; fondo = !!(j.tool_input && j.tool_input.run_in_background); if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
+    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '', fondo = false, tokens = null;
+    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; fondo = !!(j.tool_input && j.tool_input.run_in_background); if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id;
+      if (j.transcript_path && require('./reglas_v3').empiezaTrabajo(cmd, Infinity)) tokens = require('./gancho_stop').tokensTranscripcion(j.transcript_path); } catch (e) { process.exit(0); }
     let r = null;
-    try { r = G.segunModo(decidir(cmd, cwd, { fondo }), modo); } catch (e) { r = null; }
+    try { r = G.segunModo(decidir(cmd, cwd, { fondo, tokens }), modo); } catch (e) { r = null; }
     if (r && r.no) { process.stderr.write('✗ ' + r.no + '\n'); process.exit(2); }
     if (r && r.pedir) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: r.pedir } }));
+    // K7 (11-12): cada commit que pasa refresca el candado de esta sesión (si es suyo); nunca frena
+    if (!r && /\bgit\s+commit\b/.test(cmd)) { try { require('./candado').refrescar(cwd); } catch (e) { /* */ } }
     process.exit(0);
   });
 }

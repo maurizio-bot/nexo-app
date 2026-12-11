@@ -21,16 +21,23 @@ function primerMensaje(file) {
   return null;
 }
 const esDeTrabajo = (primero) => typeof primero === 'string' && /^\s*sigue\b/i.test(primero);
+// K8 (dueño 11-12, huecos_flujo_11-12.md; medido: la de las 14:20 la abrió el dueño desde el teléfono con otro título, tomó el candado y
+// B25 no la vio): la sesión de TRABAJO es la que tiene el candado de código vivo (candado.js), se llame como se llame.
+function tieneCandado(root, sesion) {
+  if (!root || !sesion) return false;
+  try { const C = require('./candado'), c = C.leer(root); return !!(c.datos && c.datos.sesion === sesion && !C.caducado(c.datos)); } catch (e) { return false; }
+}
 
 function decidir(entrada) {
   entrada = entrada || {};
   if (!/^mcp__claude-code-remote__(list_events|get_event)$/.test(entrada.tool_name || '')) return null;
-  if (!entrada.transcript_path || !esDeTrabajo(primerMensaje(entrada.transcript_path))) return null;
+  const trabajo = tieneCandado(entrada.cwd, entrada.session_id) || (entrada.transcript_path && esDeTrabajo(primerMensaje(entrada.transcript_path)));
+  if (!trabajo) return null;
   return { no: 'transcripción de otra sesión negada (B25, docs/REVISION.md): la sesión de trabajo no lee transcripciones. El estado sale del ' +
     'TRASPASO (origin/NEXOCHAT), de `git ls-remote` y de la lista del CI; para cerrar la sesión anterior basta `get_session` (unpushed_work, estado).' };
 }
 
-module.exports = { decidir, primerMensaje, esDeTrabajo };
+module.exports = { decidir, primerMensaje, esDeTrabajo, tieneCandado };
 
 if (require.main === module) {
   let raw = '';

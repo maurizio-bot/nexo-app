@@ -37,6 +37,8 @@ try {
   ok(tipo(B.decidir('git push origin x:candado-codigo', repo)) === 'pedir', 'B7: push a mano a la rama del candado pide permiso');
   const viejo = C.leer(repo);
   ok(!C.caducado(viejo.datos) && C.caducado(Object.assign({}, viejo.datos, { vivo: new Date(Date.now() - (C.CADUCA_H + 0.1) * 3600000).toISOString() })), 'B7: caduca a las ' + C.CADUCA_H + ' h sin refrescar');
+  ok(Math.round(C.CADUCA_H * 60) === 45, 'K7: el candado caduca a los 45 min sin refrescar (antes 2 h)');
+  ok(/candado'\)\.refrescar/.test(fs.readFileSync(path.join(__dirname, 'gancho_bash.js'), 'utf8')) && /candado'\)\.refrescar/.test(fs.readFileSync(path.join(__dirname, 'gancho_stop.js'), 'utf8')), 'K7: cada commit (gancho_bash) y cada cierre de turno (gancho_stop) refrescan el candado');
   C.tomar(repo, { sesion: 'sesion-uno', forzar: true });
   ok(C.motivoNo(repo, 'sesion-uno') === null && tipo(B.decidir('git commit -am x', repo)) === 'pasa', 'B7: con el candado propio y la zona sellada el commit pasa');
   sh('git checkout -q src/a.js'); fs.unlinkSync(HU.ZONA(repo));
@@ -87,7 +89,9 @@ try {
     const le = { tool_name: 'mcp__claude-code-remote__list_events' };
     ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Sigue') }, le))) === 'no', 'B25: sesión «Sigue» no lee transcripciones');
     ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Revisa la sesión que está trabajando') }, le))) === 'pasa', 'B25: sesión de revisión del dueño sí puede');
-    ok(tipo(GS.decidir({ tool_name: 'mcp__claude-code-remote__get_session', transcript_path: tr('Sigue') })) === 'pasa', 'B25: get_session sigue permitido'); }
+    ok(tipo(GS.decidir({ tool_name: 'mcp__claude-code-remote__get_session', transcript_path: tr('Sigue') })) === 'pasa', 'B25: get_session sigue permitido');
+    ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Releva el ejecutor actual'), cwd: repo, session_id: 'sesion-uno' }, le))) === 'no', 'K8: la sesión con el candado es la de trabajo aunque no empiece con «Sigue»');
+    ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Revisa la sesión que está trabajando'), cwd: repo, session_id: 'sesion-otra' }, le))) === 'pasa', 'K8: otra sesión sin candado sí puede'); }
   // B26 (11-12): documentos al día tras la APK verde. Textos reales del «Ahora» de TRASPASO (NEXOCHAT eff83aa, f888096, 5f118c0)
   { const DA = require('./docs_al_dia'), M = 60000, t = Date.parse('2026-12-11T00:30:00Z'), ap = (n, min) => ({ tag: 'nightly-' + n, at: t - min * M });
     const tr3283 = '## Ahora\n- Publicadas y verdes: pausa BT 2→5→10 (APK 3281) y calma de llegadas (APK 3283).';
@@ -229,14 +233,26 @@ try {
   const M = 60000, e3 = { session_id: 'sesion-b22' }, enCurso = () => ({ estado: 'en_curso' });
   const ahoraR = Date.now(); // los commits del repo de juguete son de ahora mismo
   ok(S.parado(repo, e3, { ahora: ahoraR + 60 * M, zona: true, estadoCI: enCurso }) !== null, 'B22 (a): zona corriendo y nada nuevo en 20 min frena');
-  ok(S.parado(repo, { session_id: 'b22b' }, { ahora: ahoraR + 5 * M, zona: true, estadoCI: enCurso }) === null, 'B22 (b): zona corriendo con un commit de hace 5 min deja pasar');
+  // K1 (dueño 11-12 15:55, huecos_flujo_11-12.md): el commit del propio paquete (la carpeta de la zona o lo que está en revisión) NO
+  // cuenta como trabajo; hace falta un RELLENO VIVO: otra carpeta (worktree) con cambios de hace < 20 min o un commit suyo sin subir
+  ok(S.parado(repo, { session_id: 'b22b' }, { ahora: ahoraR + 5 * M, zona: true, zonaDir: repo, estadoCI: enCurso }) !== null, 'K1 (b): un commit de hace 5 min en la carpeta de la zona (su paquete) NO deja pasar');
+  const wtR = path.join(tmp, 'wt-relleno'); sh('git worktree add -q -b relleno ' + JSON.stringify(wtR));
+  fs.writeFileSync(path.join(wtR, 'src/r.js'), 'relleno\n'); const tR = Math.floor((ahoraR + 5 * M) / 1000); fs.utimesSync(path.join(wtR, 'src/r.js'), tR, tR);
+  ok(S.parado(repo, { session_id: 'b22g' }, { ahora: ahoraR + 8 * M, zona: true, zonaDir: repo, estadoCI: enCurso }) === null, 'K1 (g): relleno vivo (otro worktree con cambios de hace 3 min) deja pasar');
+  ok(S.parado(repo, { session_id: 'b22h' }, { ahora: ahoraR + 60 * M, zona: true, zonaDir: repo, estadoCI: enCurso }) !== null, 'K1 (h): el relleno de hace 55 min ya no cuenta');
+  sh('git worktree remove --force ' + JSON.stringify(wtR)); sh('git branch -D relleno');
   ok(S.parado(repo, { session_id: 'b22c' }, { ahora: ahoraR + 60 * M, zona: false, estadoCI: () => ({ estado: 'verde' }) }) === null, 'B22 (c): sin espera deja pasar');
-  ok(S.parado(repo, e3, { ahora: ahoraR + 70 * M, zona: true, estadoCI: enCurso }) === null && S.parado(repo, e3, { ahora: ahoraR + 91 * M, zona: true, estadoCI: enCurso }) !== null, 'B22 (e): avisado hace 10 min no repite; a los 30 min vuelve a frenar');
+  ok(S.parado(repo, e3, { ahora: ahoraR + 70 * M, zona: true, estadoCI: enCurso }) !== null, 'K1 (e): avisado hace 10 min vuelve a frenar (cada cierre exige relleno vivo; antes callaba 30 min)');
+  { const plog = path.join(path.dirname(HU.SUBIDA(repo)), 'parado.log'); try { fs.unlinkSync(plog); } catch (e) { /* */ }
+    S.apuntarParado(repo, { session_id: 'b22i' }, { ahora: ahoraR + 60 * M, zona: true, zonaDir: repo, estadoCI: enCurso });
+    ok(fs.existsSync(plog) && /b22i/.test(fs.readFileSync(plog, 'utf8')), 'K1 (i): la salida de emergencia (2.º cierre) deja el turno apuntado en builds/parado.log'); }
   CA.grabar(repo, [{ sha: 'd4', rama: 'rev/d4', tipo: 'revision', at: 'x', trigger: 'trig_d4' }]);
   ok(/CI/.test(S.parado(repo, { session_id: 'b22f' }, { ahora: ahoraR + 60 * M, zona: false, estadoCI: enCurso }) || ''), 'B22: el CI en curso con su revisión programada también es espera');
   try { fs.unlinkSync(HU.SUBIDA(repo)); } catch (e) { /* */ }
-  let salida = 0; try { execSync('node ' + JSON.stringify(path.join(__dirname, 'gancho_stop.js')), { input: '{"stop_hook_active":true}', stdio: ['pipe', 'ignore', 'ignore'] }); } catch (e) { salida = e.status; }
-  ok(salida === 0, 'B22 (d): stop_hook_active deja pasar');
+  // corre sobre la carpeta REAL: desde reglas v3 (L4) los motivos duros de esa carpeta (código sin commit) frenan aunque venga
+  // stop_hook_active; lo que se mide aquí es que el aviso B22 NO frena en el 2.º cierre (sesión propia: no toca los frenos de otra)
+  let salida = 0, err = ''; try { execSync('node ' + JSON.stringify(path.join(__dirname, 'gancho_stop.js')), { input: '{"stop_hook_active":true,"session_id":"ganchos-test-b22d"}', stdio: ['pipe', 'ignore', 'pipe'] }); } catch (e) { salida = e.status; err = String(e.stderr || ''); }
+  ok(salida === 0 || (/B4/.test(err) && !/B22/.test(err)), 'B22 (d): stop_hook_active deja pasar (salvo un motivo duro de la carpeta real)');
 } catch (e) { fails.push('excepción: ' + (e.stack || e.message)); }
 // H1 (asíncrono): el CI de NEXOCHAT se salta las pruebas solo si el MISMO árbol salió verde en rev/* (ejecuciones simuladas)
 async function pruebasH1() {

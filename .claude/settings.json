@@ -59,7 +59,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_stop.js\"",
-            "timeout": 40
+            "timeout": 60
           },
           {
             "type": "command",

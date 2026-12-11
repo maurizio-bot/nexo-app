@@ -142,9 +142,10 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
    (dueño 11-12: «debe ahorrar tokens, pero eso no quiere decir que tiene que estar parado»). Fuera de eso, cerrar con «espero…» es estar
    parado.
 4. **Forzado (B22, `gancho_stop.js`):** con una espera en curso (`zona.js` corriendo en el contenedor, o el CI de lo subido en curso con
-   su revisión programada) y sin trabajo nuevo en 20 min (ningún commit de una rama local ni archivo cambiado, en el repo o en un
-   worktree), el gancho no deja cerrar el turno y pide el Relleno o la excepción del punto 3. Frena una vez por cierre
-   (`stop_hook_active`, como B4) y repite a los 30 min si sigue igual.
+   su revisión programada) cerrar el turno exige un **relleno vivo** (K1, 11-12): otra carpeta (worktree o rama del paquete siguiente)
+   con cambios o un commit de hace < 20 min. La carpeta de la zona y lo que está en revisión NO cuentan (el commit del propio paquete
+   no es relleno). Frena en cada cierre; la salida de emergencia (2.º cierre, `stop_hook_active`) queda, pero se apunta en
+   `builds/parado.log` y en `builds/saltos.log` (se muestra al entrar el turno siguiente, B28) y la revisora despierta a la sesión en ≤ 10 min (K3).
 5. **Indicador (domingo):** turnos cerrados en espera sin relleno (meta **0**) y paquetes preparados durante esperas.
 
 ## Trabajo sin el dueño (dueño 09-12: «que sigan mientras yo no esté»)
@@ -153,9 +154,11 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
    (grupo a → b; el c solo tras el reinicio semanal). Cada pendiente lleva **[sin dueño]** o **[dueño: qué decide]**.
 2. **Lo que necesita al dueño no frena:** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente [sin dueño].
 3. **Relevo automático:** al cerrar por ~200 000 tokens (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
-   candado soltado, y **ella misma crea la sesión siguiente** (`create_session`, mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
+   candado soltado, y **ella misma crea la sesión siguiente** (`create_session`; si el límite de linaje se lo niega, `send_message` a la revisora para que la cree (L5), mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
    «Nueva sesión. Sigue»); luego avisa al dueño en una línea. No espera a que el dueño abra otra.
-4. **Tope de seguridad:** dos CI rojos seguidos por la misma causa, o algo que pide B5 → se para, se anota y se avisa; no se insiste.
+4. **Rojo que se repite (K2, dueño 11-12: «que no haya huecos»):** dos CI rojos seguidos por la misma causa → se revierte ese paquete,
+   sale la APK con lo verde y se sigue con el siguiente de la Cola; la causa se anota en el TRASPASO y se avisa al dueño en una línea.
+   Lo que pide B5 se anota en «Esperando al dueño» y se pasa al siguiente. **Nunca «se para».**
 5. **Cerrar la sesión anterior (dueño 09-12: «que la que sigue cierre la que ya no se ocupa»):** la sesión nueva, al ponerse al día,
    toma el id de la línea «Escrito: … por `session_…`» del TRASPASO (por eso esa línea lleva siempre el id) y con `get_session` comprueba:
    `unpushed_work` false, estado `idle` (no `running`) y que `candado.js` no la muestre con candado vivo. Si se cumple → `archive_session`
@@ -181,14 +184,14 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 | B1 | Commit con zona | `git commit` con código si la carpeta no pasó **sus** pruebas al momento (`zona.js`) o cambió después | `tests/sim/gancho_bash.js` |
 | B2 | Push a NEXOCHAT | Todo push a `NEXOCHAT` que traiga código fuera de `subir.js`; solo docs con `[skip ci]` | `tests/sim/gancho_bash.js` |
 | B3 | Subida sellada | v2: publicar una huella que no salió verde en `rev/*` (v1, hasta H1: un árbol distinto del que pasó `prepush.js` en verde) | `tests/sim/subir.js` |
-| B4 | Cierre de turno | Cerrar el turno con código sin commit, commits sin empujar, o el CI de lo subido en rojo / en curso sin revisión programada | `tests/sim/gancho_stop.js` |
+| B4 | Cierre de turno | Cerrar el turno con código sin commit, commits sin empujar, o el CI de lo subido en rojo / en curso sin revisión programada (frena hasta 3 veces seguidas; luego pasa y queda como salto, B28) | `tests/sim/gancho_stop.js` |
 | B5 | Bloqueos intocables | Cambiar los archivos de los bloqueos (lista en `tests/sim/guardas.js`) sin que el **dueño lo apruebe en pantalla** (H0: en modo automático se niega: el dueño pasa la sesión a «Default»); escribir un sello a mano | `gancho_edit.js` + `gancho_bash.js` |
 | B6 | Nada escondido | `git commit/push` dentro de `bash -c`, `sh -c`, `eval` o `xargs` | `tests/sim/gancho_bash.js` |
-| B7 | Candado de sesión única | Commit con código o subida de una sesión sin el candado de código (rama `candado-codigo`, caduca a las 2 h sin refrescar) | `tests/sim/candado.js` + `gancho_bash.js` + `subir.js` |
+| B7 | Candado de sesión única | Commit con código o subida de una sesión sin el candado de código (rama `candado-codigo`, caduca a los 45 min sin refrescar; K7: cada commit y cada cierre de turno lo refrescan) | `tests/sim/candado.js` + `gancho_bash.js` + `subir.js` |
 | B8 | Sello en el CI | v2: que el CI de NEXOCHAT publique una huella sin revisión verde en `rev/*` (v1: sin `Sello-revision`); para en ~1 min | `tests/sim/sello_ci.js` + `build-apk.yml` |
 | B9 | Reloj (H3) | Los ganchos de inicio y cierre muestran las horas desde la última APK verde y piden cerrar el paquete a las 2 h con código listo | `inicio_revision.js` + `gancho_stop.js` |
 | B10 | Contexto (H3) | Avisa a ~180 000 tokens y, pasados ~200 000, pide cerrar al terminar el paquete (lee el uso de la transcripción) | `gancho_stop.js` |
-| B22 | Nunca parado | Cerrar el turno mientras corre una zona o un CI vigilado sin trabajo nuevo en 20 min (frena una vez; repite a los 30 min) | `tests/sim/gancho_stop.js` |
+| B22 | Nunca parado | Cerrar el turno mientras corre una zona o un CI vigilado sin relleno vivo (otra carpeta con cambios < 20 min; K1: frena en cada cierre, el 2.º cierre queda en `builds/parado.log`) | `tests/sim/gancho_stop.js` |
 
 | B16 | Mapa de cobertura | Que la zona elija sin mapa en silencio: el CI deja el mapa en la rama `mapa-cobertura` (se baja por git; el artefacto venía de un almacén que la red de las sesiones no alcanza) y, sin mapa, `prepush.js` lo dice en rojo | `build-apk.yml` + `cobertura_baja.js` + `prepush.js` |
 | B17 | Publicar antes de revisar | `subir.js revisar` con otra revisión verde sin publicar o en curso que no va dentro de esta | `tests/sim/subir.js` |
@@ -198,8 +201,13 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 | B23 | Esperar en segundo plano | `espera.js` en primer plano (la sesión queda parada hasta 9 min por llamada) | `gancho_bash.js` |
 | B24 | Novedades de cada APK | `subir.js revisar` con la app cambiada y el bloque `<!-- APK -->` igual al de la APK publicada, o un idioma > 500 | `subir.js` + `novedades_nuevas.js` |
 | B26 | Documentos al día tras la APK | Cerrar el turno o `subir.js revisar` con la última APK verde > 15 min fuera del TRASPASO de NEXOCHAT; `revisar` con la app cambiada sin «### APK N» en NOVEDADES | `gancho_stop.js` + `subir.js` + `docs_al_dia.js` |
-| B25 | Sin transcripciones | La sesión de trabajo («Sigue…») lee la transcripción de otra sesión (`list_events`/`get_event`) | `gancho_sesiones.js` |
+| B25 | Sin transcripciones | La sesión de trabajo (la que tiene el candado, K8; o la que empezó con «Sigue…») lee la transcripción de otra sesión (`list_events`/`get_event`) | `gancho_sesiones.js` |
 | B21 | Kotlin en la zona | Sellar una zona con Kotlin cambiado que no compila (`tests/kotlin-android`); sin red para Gradle lo dice en el sello y en pantalla | `tests/sim/zona.js` |
+| B28 | Sin saltos callados (L4) | Saltarse un freno cerrando el turno otra vez: los duros frenan hasta 3 veces seguidas; al 4.º pasa pero queda en `builds/saltos.log` y se muestra al entrar el turno siguiente | `gancho_stop.js` + `reglas_v3.js` + `gancho_silencio.js` |
+| B29 | Contexto que obliga (L3) | Pasados ~200 000 tokens, empezar trabajo nuevo (`candado.js tomar`, `worktree add`, `checkout -b`); pasados ~230 000, cerrar el turno sin TRASPASO de los últimos 30 min en NEXOCHAT y candado soltado | `gancho_bash.js` + `gancho_stop.js` |
+| B30 | Tope de 3 h que obliga (C/K5/K6) | Pasadas 3 h sin APK verde: commit de herramientas (sin código de la app) salvo arreglo de un rojo; cerrar el turno con código de la app listo y sin revisión en curso | `gancho_bash.js` + `gancho_stop.js` |
+| B31 | Rojo primero (D) | Con lo subido en ROJO (sin otra subida que lo supere), commit con código que no lleve «Arreglo-rojo: <causa medida>» (o un `git revert`) | `gancho_bash.js` |
+| B32 | Aprobado = aplicado (L1) | Parches de bloqueos aprobados (`docs/parches/APROBADOS.json`) sin aplicar: cuando el dueño escribe, a la sesión de trabajo se le pide pedirle YA el modo «Default» y aplicarlos antes que la Cola | `gancho_silencio.js` |
 
 **Por qué B16–B21 (medido el 10-12, sesión «parches 10-12», 05:44–08:14 México):** 1 APK en 2,5 h; ~130 min de espera: cada zona de
 archivos comunes ~65 min porque `prepush.js` nunca tuvo mapa (regla D: 244 de 549 pruebas para 2 archivos); un CI verde tirado por

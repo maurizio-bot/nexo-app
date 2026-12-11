@@ -37,13 +37,31 @@ function textoTurno(transcript) {
   }
   return txt.trim();
 }
-function manejar(ev, entrada, ahora, root) {
+// Reglas v3 (11-12): al entrar cada turno se muestran los saltos de reglas aún no vistos (L4, builds/saltos.log) y, cuando escribe el
+// dueño, los parches de bloqueos aprobados sin aplicar (L1, docs/parches/APROBADOS.json): es el único momento en que puede pasar la
+// sesión a «Default» para aplicarlos.
+function extrasV3(ev, entrada, root, o) {
+  o = o || {}; const out = [];
+  try {
+    const R = require('./reglas_v3');
+    const sal = o.saltos !== undefined ? o.saltos : R.saltosNuevos(root);
+    if (sal.length) out.push('SALTOS DE REGLAS SIN EXPLICAR (L4): ' + sal.map((x) => new Date(Date.parse(x.at) - 6 * 3600000).toISOString().slice(11, 16) + ' México ' + x.tipo + ': ' + (x.motivos[0] || '')).join(' | ').slice(0, 900) +
+      '. Arregla lo que quedó pendiente ANTES de seguir, y si el dueño está, dile en una línea qué se saltó.');
+    if (ev === 'UserPromptSubmit' && esDelDueno(entrada.prompt)) {
+      const av = R.avisoAprobados(R.aprobadosPendientes(o.aprobados !== undefined ? o.aprobados : R.leerAprobados(root)));
+      // B32: UNA vez por sentada (revisora 11-12: límite semanal al 92 %): no se repite en 2 h por sesión
+      const fa = estadoF(entrada.session_id).replace('.json', '_aprob.json'), ya = leer(fa);
+      if (av && !(o.ahora && ya.at && o.ahora - ya.at < 120 * 60000)) { out.push(av); if (o.ahora) grabar(fa, { at: o.ahora }); }
+    }
+  } catch (e) { /* nunca tumba el gancho */ }
+  return out.join('\n');
+}
+function manejar(ev, entrada, ahora, root, o) {
   const f = estadoF(entrada.session_id); const st = leer(f);
-  if (ev === 'UserPromptSubmit' && esDelDueno(entrada.prompt)) { st.dueno = ahora; grabar(f, st); return { code: 0 }; }
-  if (ev === 'UserPromptSubmit' || ev === 'SessionStart') {
-    if (!ausente(st, ahora)) return { code: 0 };
-    return { code: 0, out: JSON.stringify({ hookSpecificOutput: { hookEventName: ev, additionalContext: AVISO(st) } }) };
-  }
+  const extra = extrasV3(ev, entrada, root, Object.assign({ ahora }, o || {}));
+  const conExtra = (txt) => { const t = [txt, extra].filter(Boolean).join('\n'); return t ? { code: 0, out: JSON.stringify({ hookSpecificOutput: { hookEventName: ev, additionalContext: t } }) } : { code: 0 }; };
+  if (ev === 'UserPromptSubmit' && esDelDueno(entrada.prompt)) { st.dueno = ahora; grabar(f, st); return conExtra(''); }
+  if (ev === 'UserPromptSubmit' || ev === 'SessionStart') return conExtra(ausente(st, ahora) ? AVISO(st) : '');
   if (ev === 'Stop') {
     if (entrada.stop_hook_active || !ausente(st, ahora)) return { code: 0 };
     const n = textoTurno(entrada.transcript_path).length;
@@ -53,7 +71,7 @@ function manejar(ev, entrada, ahora, root) {
   }
   return { code: 0 };
 }
-module.exports = { esDelDueno, textoTurno, manejar, AUSENTE_MIN, TOPE_CHARS };
+module.exports = { esDelDueno, textoTurno, manejar, extrasV3, AUSENTE_MIN, TOPE_CHARS };
 if (require.main === module) {
   let raw = ''; process.stdin.on('data', (d) => { raw += d; }).on('end', () => {
     let e = {}; try { e = JSON.parse(raw); } catch (x) { /* */ }

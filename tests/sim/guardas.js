@@ -7,6 +7,8 @@ const GUARDADOS = [
   'tests/sim/gancho_bash.js', 'tests/sim/gancho_edit.js', 'tests/sim/gancho_stop.js', 'tests/sim/guardas.js',
   'tests/sim/huella.js', 'tests/sim/zona.js', 'tests/sim/prepush.js', 'tests/sim/subir.js', 'tests/sim/ci_aviso.js',
   'tests/sim/candado.js', 'tests/sim/sello_ci.js', 'tests/sim/gancho_sesiones.js', 'tests/sim/novedades_nuevas.js', 'tests/sim/docs_al_dia.js',
+  'tests/sim/gancho_silencio.js', 'tests/sim/reglas_v3.js', 'tests/sim/inicio_revision.js', 'tests/sim/reanudar.js', 'tests/sim/espera.js',
+  'tests/sim/gancho_revisora.js', 'tests/sim/revisora_vuelta.js',
   'docs/REVISION.md', '.github/workflows/build-apk.yml',
 ];
 const SELLOS = /(^|\/)tests\/sim\/builds\/(prepush_sello|zona_sello|subida|ci_aviso)\.json$/;
