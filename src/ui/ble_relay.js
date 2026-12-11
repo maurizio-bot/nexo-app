@@ -552,7 +552,7 @@ export class BleRelay {
         self._hopFail = self._hopFail || new Map();
         f = self._hopFail.get(fk) || { n: 0, until: 0, timer: null, at: 0 };
         // 09-12: los que iban en vuelo y fallan juntos (radio saturada) son UN fallo; antes cada uno subía la espera (15 → 30 → 60 s)
-        if (!(f.at && t0 < f.at)) { f.n++; f.until = Date.now() + _hopFailWaitMs(f.n); } f.at = Date.now();
+        if (!(f.at && t0 < f.at)) { f.n++; f.until = Date.now() + _hopFailWaitMs(f.n); f.at = Date.now(); } // diag. 3290: at = última SUBIDA (tandas intercaladas no la subían)
         self._hopFail.set(fk, f);
         if (self._hopFail.size > 200) self._hopFail.delete(self._hopFail.keys().next().value);
         if (!hop.direct && hop.via) self.routeFailed(item.dst, hop.via); // seguridad 07-12: ruta que no entrega → otra / difusión

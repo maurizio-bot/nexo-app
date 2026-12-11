@@ -56,6 +56,33 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r.calendario_espera = pedidas.length === antes && rel._hopFail.size === 2;
   if (rel._hopFail) rel._hopFail.forEach((v) => { if (v.timer) clearTimeout(v.timer); });
 
+  // (3) diag. 3290 (11-12): tandas hacia el mismo salto que se intercalan (una sale y, antes de que falle, falla otra que iba en vuelo)
+  // no subían nunca la espera: «otra vez en −3566 s» y un ACK timeout cada ~9 s (×106 en el día, un sobre a los relés cada vez).
+  // La tanda se mide contra la última SUBIDA de la espera, no contra el último fallo. Reloj simulado (Date.now).
+  const realNow = Date.now; let clk = realNow(); Date.now = () => clk;
+  const pend = new Map(), sal = [];
+  const rel2 = Object.create(m.BleRelay.prototype);
+  rel2._sending = new Set(); rel2._hopFail = new Map(); rel2.queue = []; rel2.me = () => 'nx1n36c283';
+  rel2.ble = { ackSystem: { sendRawWithRetry: (dev, data, id) => { sal.push(id); return new Promise((res, rej) => pend.set(id, rej)); } } };
+  rel2.nextHop = () => ({ deviceId: 'net:nx021ffa78', direct: true, via: 'x' });
+  for (const k of ['_touch', '_saveQueue', '_drop', '_flushQueue', '_connectNearby', 'discover']) rel2[k] = noop;
+  rel2._remove = function(it) { this.queue = this.queue.filter((q) => q !== it); }; rel2._seenRecently = () => false; rel2.canRelay = () => true;
+  const iA = item('sx2dbf562a', 'nx021ffa78'), iB = item('sx871459bb', 'nx021ffa78'), iM = item('sxlargo001', 'nx021ffa78');
+  rel2.queue.push(iA, iB, iM);
+  const t0r = clk, t = async (s) => { clk = t0r + s * 1000; await sleep(2); };
+  const falla = async (id) => { pend.get(id)(new Error('ACK timeout')); await sleep(5); };
+  rel2._trySend(iA); rel2._trySend(iB); await t(1); rel2._trySend(iM);           // A y B salen a la vez; M (largo) al segundo
+  await t(8); await falla('sx2dbf562a'); await falla('sx871459bb');                 // 1.ª tanda: sube a 15 s (una vez)
+  await t(24); rel2._trySend(iA);                                                   // vencida: A sale
+  await t(25); await falla('sxlargo001');                                           // M (salió antes de la subida) falla: no sube
+  await t(26); rel2._trySend(iB);                                                   // B sale
+  await t(32); await falla('sx2dbf562a');                                           // A falla: SÍ es otra tanda → sube a 30 s
+  const nSal = sal.length; rel2._trySend(iA); await sleep(5);
+  let f2 = null; rel2._hopFail.forEach((v) => { f2 = v; });
+  r.intercaladas_suben_espera = sal.length === nSal && !!f2 && f2.n === 2 && f2.until > clk;
+  rel2._hopFail.forEach((v) => { if (v.timer) clearTimeout(v.timer); });
+  Date.now = realNow;
+
   const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PUENTEREINT ' + JSON.stringify(r));
