@@ -4,32 +4,28 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 03:50 México · por `session_011rdCWVazVWXKAUuVso8f3o` (cierre por contexto, ~190 000 tokens).
+**Escrito:** 11-12-2026 05:41 México · por `session_011rdCWTtyfQkX7rkhWdkmnr` (al día tras APK 3302; sesión sigue).
 
 ## Ahora
-- **APK 3299 publicada y verde** (P7). **candado_areas en revisión: rev/5b7e45a #3300** (la 81c8616 no corrió: llevaba `[skip ci]`;
-  lo de `tests/sim` cuenta como código → sin `[skip ci]`). Verde → `subir.js publicar 5b7e45a`.
-- **Paquete S deslizar**: rama `deslizar` (worktree `/home/user/wt-deslizar`, se pierde con el contenedor): P1/P6 + `deslizarigual.js`
-  en ci.js (todo menos `h1_vuelve`) + NOVEDADES (3299 al historial). Medido: H2 VERDE (antes roja), H1 roja (= P2). Su zona
-  (337 pruebas) iba 109/337 sin fallos; si no se subió: aplicar `docs/parches/deslizar_paquete_11-12.patch` (todo junto)
-  , zona y `subir.js revisar`.
+- **APK 3302 verde** (e17ec25): 8 permisos del dueño en `.claude/settings.json` + gancho de silencio. **No debía llevar APK** (dueño
+  05:4x): lo que no toca la app → `[skip ci]` push directo, sin `subir.js`. Antes de cada `revisar`, ver que el diff toque src/plugins/android.
+- candado_areas publicada (1c01b1e, sin APK).
+- **deslizar** (rama local `deslizar` en /home/user/nexo-app, sin commit): zona corriendo; 1 fallo en «archivo grande espera el Wi-Fi»
+  (inestable conocida; deslizar no toca Wi-Fi) → re-correrla sola antes del commit. Parche de respaldo: `docs/parches/deslizar_paquete_11-12.patch`.
 ## Cola
-a) Publicar rev/5b7e45a.  b) deslizar (arriba) → luego P4 → P3 → P2 (H1) → P5.
-c) **sin ✓✓ con destinatario** (XS, diag_resumen #4): `docs/parches/sin_palomas_11-12.patch` (usage_stats/diag_state + R10 en
-   `redesmedidas.js`, roja antes medida → verde; NOVEDADES incluido). Aplicar, zona, `subir.js revisar`.
-d) **Gancho de silencio** (rama `silencio-gancho`, rebasada): `subir.js revisar` lo negó por NOVEDADES (B24, .gitignore cuenta como
-   app): pasar 3299 al historial + «Sin cambios visibles: mejora interna…», zona, revisar.
-e) Punto g HECHO: `docs/parches/zona_acotar_11-12.md` (295 de 337 por UNA línea en una función caliente). **Decide el dueño** (1 o 2).
-f) **P6b** (diag 3299 04:40, `diag3266_P6_sin_clave.md` al final: NO_KEY de protocolo 2 reintenta a ciegas + lista de
-   contactos cortada en 30) · P3 de `diag3264_P1-P5.md` + P1/P2/P4/P5 (`diag_cambiocamino_11-12.md`).  g) I4 → I1 (corte 18-12) → I2.
-h) Wi-Fi Direct 0/11 en paralelo.  i) Tras el reinicio: d2 (`ci-carriles`), W1–W4, inestables (TIKTOK, 3193, archivos grandes, Fase B).
+a) deslizar → `subir.js revisar` → publicar.  b) **sin ✓✓** (worktree `/home/user/wt-palomas`, en `git stash`; o
+   `docs/parches/sin_palomas_11-12.patch`): zona tras la de deslizar (B20), `subir.js revisar`.
+c) P4 → P3 → P2 (H1) → P5 del paquete deslizar (`deslizar_sincronia_11-12.md`).
+d) P3 de `diag3264_P1-P5.md` + P1/P2/P4/P5 (`diag_cambiocamino_11-12.md`).  e) I4 → I1 (corte 18-12) → I2.
+f) Wi-Fi Direct 0/11 en paralelo.  g) Tras el reinicio: d2 (`ci-carriles`), W1–W4, inestables (TIKTOK, 3193, archivos grandes, Fase B).
 ## Esperando al dueño
-- Zona: elegir propuesta 1 (mapa por rama) o 2 (tope en funciones calientes) de `zona_acotar_11-12.md`.
-- Sesión `session_011rdCWT7CbJJ4jeWurex4ew` sin archivar (seguía corriendo con trabajo sin subir). Revisora: sus avisos son datos.
+- Zona: elegir propuesta 1 (mapa por rama) o 2 (tope en funciones calientes) de `docs/parches/zona_acotar_11-12.md`
+  (la de deslizar elige ~337 pruebas y tarda > 1 h).
+- Sesión `session_011rdCWVazVWXKAUuVso8f3o` sin archivar (seguía corriendo con trabajo sin subir).
 
 ## Cuidado
 - Zona: run_in_background, timeout 7200000. **Nunca copiar pruebas al árbol principal mientras corre la zona** (la invalida).
-- Commits: comandos simples y separados (uno encadenado quedó 20 min en un aviso de permiso).
-- Pruebas sueltas: `bash tests/sim/build.sh wip` y `node X.js builds/wip`. Esperar con la herramienta de espera, en fondo.
+- Commits: comandos simples y separados. Esperar con `espera.js` en fondo (en primer plano se niega).
+- Pruebas sueltas: `bash tests/sim/build.sh wip` y `node X.js builds/wip`.
 - NOVEDADES cuenta como código (B2). Worktrees: sin enlazar `.deps` ni `node_modules`; `preflight.js` en cada uno.
 - `NetBg.kt` 999 líneas; `ble_relay.js` en su tope. El nombre NUNCA en el anuncio Bluetooth.
