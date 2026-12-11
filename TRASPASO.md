@@ -4,16 +4,15 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 02:52 México · por `session_011rdCWT7CbJJ4jeWurex4ew` (cierre por contexto, ~202 000 tokens).
+**Escrito:** 11-12-2026 03:05 México · por `session_011rdCWVazVWXKAUuVso8f3o` (B26 tras la APK 3299; sesión en curso).
 
 ## Ahora
-- **APK 3297 publicada y verde** («Agregar» por señal). **P7 en revisión: rev/a22be4b #3298** (terminaba ~02:52). Al empezar: `ci_aviso.js`; verde → `subir.js publicar a22be4b` → B26.
-- **b) docs aplicados y subidos** (docs_orden 1–14, gancho de silencio, relevo, REVISORA §9, FEEDS, parches a historial, `/builds/` en
-  .gitignore) a NEXOCHAT; el CÓDIGO del gancho (settings.json, .gitignore, gancho_silencio*.js) va por `subir.js` en la rama `silencio-gancho`.
-- **Ojo:** la revisora subió 35a5605 (AREAS/PLAN_TOP3) entretanto: si el push choca, rebase y conservar lo suyo en AREAS.
+- **APK 3299 publicada y verde** (P7 chicos). **candado_areas en revisión: rev/81c8616** (verde → `subir.js publicar 81c8616`).
+- **Paquete S deslizar** en worktree `/home/user/wt-deslizar` (rama `deslizar`, parche aplicado), midiendo H2.
+- El CÓDIGO del gancho de silencio sigue en la rama `silencio-gancho` (sesión anterior), pendiente de `subir.js`.
 ## Cola
-a) Publicar rev/a22be4b (arriba).
-b) **candado_areas** (XS): rama `claude/beautiful-euler-d72j4u` 402209a, `docs/parches/candado_areas_11-12.patch` (roja 117/118 → 118/118).
+a) Publicar rev/81c8616 (candado_areas).
+b) Gancho de silencio (rama `silencio-gancho`) por `subir.js`.
 c) **Paquete S deslizar**: `docs/parches/deslizar_P0P1P6_wip_11-12.patch` = prueba `tests/sim/deslizarigual.js` + P1/P6 en
    `ble_sync.js`/`ble_ack_incoming.js` («ss» con p:1)/`chat_nav.js`. Roja antes medida (build wip): H2 y H1 rojas; base y H3 verdes
    (H3 ya lo cubre la sincronía cada 15 s con el chat abierto). Falta: aplicar en worktree, build, ver H2 verde; en ci.js
