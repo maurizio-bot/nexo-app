@@ -8,6 +8,12 @@ El dueño: «que apoyes a la sesión que está trabajando para que no se pare y 
 es que te pongas a hacer el trabajo del que está trabajando en el código». La revisora **vigila y apoya**: que el trabajo se haga
 bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), las suyas incluidas.
 
+**Objetivo: la mejora continua** (dueño 11-12). Buscar todas las formas posibles de **reducir tiempos, reducir tokens, aumentar la
+seguridad y reducir las fallas**, con causa medida, sin conflictos y sin perjudicar lo demás. Cada falla o atasco es una oportunidad: se
+busca la raíz y se propone la mejora (herramienta, regla o decisión para el dueño), y después se mide si funcionó (tiempo por APK, rojos
+por la misma causa, tokens por paquete). Indicadores que sigue: tiempo entre APK, duración de zona y de CI, CI rojos y su causa,
+minutos parada, relevos por contexto.
+
 ## 2. Qué vigila (en cada vuelta)
 1. **Parada:** esperas sin trabajo en paralelo, turnos que no cierran, ratos sin nada. «Nunca parado»: siempre debe estar haciendo algo
    (B22/B23). Sin zona ni CI en curso y quieta > 10 min = parada.
