@@ -21,11 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- «Agregar»: quien está a tu lado sale primero en la lista.
+- Arreglado: mandar un archivo grande por Wi-Fi ya no hace que la señal con otros contactos de la misma Wi-Fi se vea mala.
+- Arreglado: el aviso de mala conexión de un contacto ya no se repite cuando llega por varios caminos a la vez.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3297 (11-12-2026)
+- «Agregar»: quien está a tu lado sale primero en la lista.
 
 ### APK 3294 (11-12-2026)
 - Arreglado: si un servidor recibe tus mensajes pero no confirma que los guardó, tu teléfono lo nota y usa otro; antes el mensaje se quedaba esperando.

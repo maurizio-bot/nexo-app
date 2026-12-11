@@ -193,6 +193,13 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   var from = _nid(p.from);
   if (!nx || (from && from !== nx)) return true;
   if (p.ts && Math.abs(Date.now() - Number(p.ts)) > 300000) return true; // viejo (guardado en un relé): ya no dice nada de ahora
+  // P7e (10-12, diag. 3278): el mismo aviso sale por 2–3 caminos a la vez (Wi-Fi, Bluetooth, internet) con el MISMO ts; cada copia
+  // repetía «me dice …», la respuesta y el cambio de camino. Se atiende la primera copia; las demás se descartan por (ts, camino, rango, estado): dos avisos distintos en el mismo ms no son copia.
+  if (p.ts) {
+    var dk = nx + '|' + p.ts + '|' + p.c + '|' + p.r + '|' + (p.re ? 1 : 0) + '|' + (p.e ? JSON.stringify(p.e) : ''), vis = this._cqVisto || (this._cqVisto = new Map());
+    if (vis.has(dk)) return true;
+    vis.set(dk, 1); if (vis.size > 200) vis.delete(vis.keys().next().value);
+  }
   if (p.e) this._guardaEst(nx, p.e, _carrilDe(d));                   // P1: su estado (internet, enlaces, puente, Wi-Fi Direct)
   if (p.c === undefined && p.r === undefined) { if (p.e && !p.re) this.avisarEst(nx, true); return true; } // P1: «cq» solo de estado
   if (!AVISA[p.c] || !/^[bim]$/.test(String(p.r))) return true;

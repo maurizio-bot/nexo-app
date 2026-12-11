@@ -91,6 +91,14 @@ const { importSrc } = require('./srcmod');
   r.Q10_sin_alternativa = !!(zA && zB && zA.alt === null && zB.alt === null);
   r.Q10_falso_remitente = QB.onPeer({ type: 'cq', from: 'nxcccccccc', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa') === true && QB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
   r.Q10_viejo = (QB.onPeer({ type: 'cq', ts: Date.now() - 600000, from: 'nxaaaaaaaa', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa'), QB.rangoDe('nxaaaaaaaa', 'ble') === 'i');
+  // P7e (10-12, diag. 3278): el MISMO aviso (mismo ts) llega por Wi-Fi y por internet: se atiende una vez
+  { const L = [], l0 = console.log; console.log = (m) => L.push(String(m)); const tsR = Date.now() - 1000;
+    QB.onPeer({ type: 'cq', ts: tsR, from: 'nxaaaaaaaa', c: 'lan', r: 'i', alt: [], re: 1 }, 'net:nxaaaaaaaa');
+    QB.onPeer({ type: 'cq', ts: tsR, from: 'nxaaaaaaaa', c: 'lan', r: 'i', alt: [], re: 1 }, 'lan:nxaaaaaaaa');
+    QB.onPeer({ type: 'cq', ts: tsR + 5, from: 'nxaaaaaaaa', c: 'lan', r: 'b', alt: [], re: 1 }, 'net:nxaaaaaaaa');
+    console.log = l0;
+    const dice = L.filter((x) => /me dice: lan=/.test(x));
+    r.Q10_P7e_copia_repetida_una_vez = dice.length === 2 && /lan=i/.test(dice[0]) && /lan=b/.test(dice[1]); }
   // Q11 (E3)
   const { bleStartup } = await importSrc('ui/ble_startup.js');
   const { BLE_LINK_VIEW_METHODS } = await importSrc('ui/ble_link_view.js');

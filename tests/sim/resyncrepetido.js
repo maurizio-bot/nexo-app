@@ -3,6 +3,7 @@
 // últimos 2,5 min (tope RESYNC_MAX_BACK_MS + 30 s) a cada relé: lo ya pedido en la vuelta anterior bajaba otra vez, ~5 veces por relé.
 // Lo guardado que ya trajo una vuelta no se pierde; lo que pudo perderse es lo repartido EN VIVO DESPUÉS de esa vuelta: basta pedir desde
 // la vuelta anterior (con 10 s de margen). Contraprueba: la primera vuelta y un relé que no se pidió antes piden como siempre.
+// P7c (10-12, diag. 3278): sin hora de envío («deslizar abajo») el registro decía «el envío salió hace NaN s».
 // Uso: node resyncrepetido.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -41,6 +42,11 @@ const { importSrc } = require('./srcmod');
   // contraprueba: una suscripción normal (sin resync) no cambia: desde lastSeen − margen
   net._subscribe(net.relays.get('wss://a'));
   r.normal_no_cambia = reqs.length === 1 && reqs[0].since === Math.floor(net.state.lastSeen / 1000) - 120;
+  // P7c (diag. 3278): «deslizar abajo» llama sin hora de envío: el registro no dice «hace NaN s»
+  const logs = [], log0 = console.log; console.log = (m) => logs.push(String(m));
+  now += 20000; net.resync('deslizar abajo en el chat');
+  console.log = log0;
+  r.sin_hora_sin_nan = logs.some((l) => /deslizar abajo/.test(l)) && !logs.some((l) => /NaN/.test(l));
   Date.now = realNow;
 
   const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);

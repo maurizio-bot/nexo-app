@@ -222,6 +222,14 @@ export class BleAckSystem {
   // 2975: ¿hay un archivo/texto largo yendo o viniendo por ESE enlace exacto (p. ej. "lan:nx…")? Lo usa el latido del Wi-Fi para
   // no tomar por mala señal la ida y vuelta inflada por la propia carga (una transferencia por Bluetooth con el mismo contacto
   // no carga el Wi-Fi: por eso aquí no se resuelve al contacto como en hasActiveTransfer).
+  // P7 (10-12, diag. 3278): ¿hay un archivo/texto largo yendo o viniendo por CUALQUIER enlace Wi-Fi local (lan:/wd:) de este teléfono?
+  // La red local es una sola: un archivo a la tablet infla la ida y vuelta del latido con todos los contactos de esa Wi-Fi.
+  hasActiveLocalTransfer() {
+    var now = Date.now(), busy = false, loc = function(d) { return /^(lan|wd):/i.test(String(d || '')); };
+    this.outgoingStreams.forEach(function(s) { if (!busy && s && !s.aborted && loc(s.deviceId) && now - (s.lastAckAt || s.startTime || now) < XFER_STUCK_MS) busy = true; });
+    this.incomingBuffers.forEach(function(b) { if (!busy && b && loc(b.deviceId) && now - (b.lastActivity || 0) < 30000) busy = true; });
+    return busy;
+  }
   hasActiveTransferOn(deviceId) {
     var id = _normMac(deviceId), now = Date.now(), busy = false;
     this.outgoingStreams.forEach(function(s) { if (!busy && s && !s.aborted && _normMac(s.deviceId) === id && now - (s.lastAckAt || s.startTime || now) < XFER_STUCK_MS) busy = true; });

@@ -360,7 +360,7 @@ export const netRelays = {
     self._resyncAt = now;
     var n = 0;
     self.relays.forEach(function(r) { if (r.open && r.ws && r.sub) { self._subscribe(r, fromMs); n++; } });
-    if (n) console.log('[NET] Sin confirmación de ' + (why || '?') + ': vuelvo a pedir a ' + n + ' relé(s) lo reciente (desde la vuelta anterior, 2 min como mucho; el envío salió hace ' + Math.round((now - fromMs) / 1000) + ' s)'); // i18n-ok: registro
+    if (n) console.log('[NET] Sin confirmación de ' + (why || '?') + ': vuelvo a pedir a ' + n + ' relé(s) lo reciente (desde la vuelta anterior, 2 min como mucho' + (typeof fromMs === 'number' && fromMs > 0 ? '; el envío salió hace ' + Math.round((now - fromMs) / 1000) + ' s' : '') + ')'); // i18n-ok: registro (P7c, diag. 3278: sin hora de envío —«deslizar abajo»— decía «hace NaN s»)
     return n;
   },
   _subscribe(r, fromMs, tagsOnly) {

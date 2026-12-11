@@ -208,7 +208,13 @@ export class LanLink {
     return false;
   }
   // ¿Hay un archivo/texto largo yendo o viniendo por ESTE enlace Wi-Fi? (2975: el latido viaja por el mismo canal y se infla por la carga)
-  _carga(nx) { var ack = this.ble && this.ble.ackSystem; try { return !!(ack && typeof ack.hasActiveTransferOn === 'function' && ack.hasActiveTransferOn('lan:' + nx)); } catch (e) { return false; } }
+  // P7 (10-12, diag. 3278: 2 archivos de 26 MB a la tablet → «Señal Wi-Fi mala» con el Vivo a −50 dBm): cuenta también lo que va por
+  // OTRO enlace local de este teléfono (lan:/wd:), no solo el de este contacto: la Wi-Fi es la misma y la cola sube para todos.
+  _carga(nx) {
+    var ack = this.ble && this.ble.ackSystem;
+    try { if (ack && typeof ack.hasActiveTransferOn === 'function' && ack.hasActiveTransferOn('lan:' + nx)) return true; } catch (e) {}
+    try { return !!(ack && typeof ack.hasActiveLocalTransfer === 'function' && ack.hasActiveLocalTransfer()); } catch (e) { return false; }
+  }
   // 06-12 (hallazgo 2): la señal del Wi-Fi local que cuenta para la calidad: con carga la ida y vuelta no vale (rtt −1 = sin dato); solo
   // «sin recibir». Única fuente para lan.js y calidad_live.js.
   senal(nexoId) {
