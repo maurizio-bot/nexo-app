@@ -1,6 +1,6 @@
 # Índice de documentos (creado 03-12-2026)
 
-> **Estado del documento:** VIGENTE · tipo: índice · al día 10-12, APK 3266 (traspaso único en `TRASPASO.md`; «Orden de trabajo» en AREAS). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
+> **Estado del documento:** VIGENTE · tipo: índice · al día 11-12, APK 3297 (traspaso único en `TRASPASO.md`; «Orden de trabajo» en AREAS). Al crear, cerrar o pasar a historia un documento, se cambia su fila aquí.
 
 **Para qué (dueño 03-12):** saber de un vistazo qué documento manda para cada objetivo, si sigue vigente, cuánto va y qué prioridad
 tiene, sin abrirlos todos. **Cómo se lee:** se busca el objetivo y se abre solo el documento que manda. El estado vivo por área está en
@@ -20,8 +20,9 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `CLAUDE.md` | reglas | ✅ | — | — | Lo indispensable de cada sesión (idioma, principio, qué leer, preflight/prepush, 20 %). |
-| `docs/REVISION.md` | reglas | ✅ | — | — | Revisión estándar OBLIGATORIA paso por paso (dueño 08-12) y los bloqueos B1–B6 que la hacen cumplir. Manda sobre ESTANDAR §5–§6. |
+| `docs/REVISION.md` | reglas | ✅ | — | — | Revisión estándar OBLIGATORIA paso por paso (dueño 08-12) y los bloqueos B1–B26 que la hacen cumplir. Manda sobre ESTANDAR §5–§6. |
 | `docs/REVISORA.md` | reglas | ✅ | — | — | Reglas fijas de la sesión revisora (dueño 10-12 y 11-12): qué vigila, cuándo interviene, qué no toca. |
+| `docs/PLAN_TOP3.md` | plan | ✅ | — | 🔴 | Orden de los pendientes hacia la Meta 1 (prioridad y tamaño); manda sobre «Orden de trabajo» de AREAS. |
 | `docs/ESTANDAR.md` | reglas | ✅ | — | — | Estándar de trabajo único: todas las reglas con su porqué (gasto, decidir, pruebas, subir, diagnósticos, documentos). Se lee por secciones. |
 | `TRASPASO.md` | estado | ✅ | — | 🔴 | **Traspaso único** (09-12): Ahora · Cola · Esperando al dueño · Cuidado; ≤ 40 líneas, se reescribe entero al cerrar, solo en NEXOCHAT. Lo único que se lee al empezar. |
 | `ESTADO.md` | historia | 📎 | — | — | Su bloque TRASPASO fue el traspaso hasta el 09-12; ya solo enlaza a `TRASPASO.md` (lo viejo: `docs/historial/ESTADO_traspaso_hasta_2026-12-09.md`). |
@@ -34,8 +35,8 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/CAMINOS.md` | estado + decisiones | ✅ | — | 🔴 | Documento vivo del área: empezar aquí. |
-| `docs/parches/` | plan | ✅ | — | 🔴 | Parches y planes listos para la sesión de trabajo (los nombra la Cola del TRASPASO): `protocolo_zona.md` + borrador `zona_p1/` (espera el sí del dueño), `diag3264_P1-P5.md`; `b8_pesado*` ya aplicados (APK 3266), se pueden pasar a historia. |
-| `docs/ESPERAS_CAMINOS.md` | plan | ✅ | 0 % (sin código) | 🔴 | Esperas de los caminos: primero los hechos, el tiempo solo como red (dueño 09-12). 13 hechos ignorados + latido a demanda. Sin código aún. |
+| `docs/parches/` | plan | ✅ | — | 🔴 | Parches y planes listos para la sesión de trabajo (los nombra la Cola del TRASPASO): lo ya aplicado pasa a `docs/historial/parches_hasta_11-12/`. |
+| `docs/ESPERAS_CAMINOS.md` | plan | ✅ | 0 % (sin código) | 🔴 | VIGENTE: esperas de los caminos por hechos (dueño 09-12); W1–W13 en PLAN_TOP3. Sin código aún. |
 | `docs/PRESENCIA_RELES.md` | diseño + plan | ✅ | aprobado 06-12; (a)+(c) hechos 06-12 noche, faltan b/d/e | 🔴 | Saludos/presencia, grupos y copias en relés: tráfico ∝ acciones. |
 | `docs/DECISIONES_30-11.md` | decisiones del dueño | ✅ | — | 🔴 | §3 escaneo BT, §4 camino según dónde está el otro, §6 diagnósticos 29-11, §7 rangos bueno/intermedio/malo; manda sobre el plan BT y el contrato. |
 | `docs/CALIDAD_CAMINOS.md` | estándar + registro | ✅ | Bluetooth 49 % · internet 58 % | 🔴 | Casillas M1–M12 por camino, nivel 0–5; huecos de Bluetooth. |
@@ -82,6 +83,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/PLAN_CAPACIDAD_27-11.md` | plan | ✅ | — | 🟢 | «Acortar la distancia» con las otras apps (aprobado 27-11). El código lo nombra. |
+| `docs/FEEDS.md` | guía | ✅ | 0 % | 🟢 | Feeds (boceto del dueño 11-12); congelado hasta la Meta 1. |
 
 ## 8. Pruebas y código
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |

@@ -44,7 +44,10 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
   de trabajo. Lo aplica la sesión de trabajo (B5 con el dueño cuando toca bloqueos).
 - **Código de la app:** NO lo arregla. Señala la causa medida y lo exige de raíz. Solo en casos puntuales, en que la sesión de trabajo no
   encuentra una solución robusta, propone una, y la decisión, la prueba (zona, CI) y la responsabilidad son de ella.
-- **Nunca:** tocar NEXOCHAT, el candado ni las ramas de trabajo; hacer el trabajo de la cola; reglas nuevas sin causa medida.
+- **Documentos al día (dueño 11-12: «tu tarea es mantener los documentos actualizados»):** en cada vuelta, si una APK verde no está en
+  AREAS/PLAN_TOP3/TRASPASO, los corrige ella misma con commit `[skip ci]` directo a NEXOCHAT (solo documentos, `git rebase` antes de
+  subir). Candado: `docs_al_dia.js` frena el cierre si AREAS no nombra la última APK verde.
+- **Nunca:** tocar código ni `tests/` en NEXOCHAT, el candado ni las ramas de trabajo; hacer el trabajo de la cola; reglas nuevas sin causa medida.
 
 ## 6. Cómo entrega
 - Parche en su rama, `[skip ci]`, que aplique limpio sobre NEXOCHAT (comprobado con `git apply --check`), con su prueba (roja antes /
@@ -53,7 +56,8 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
 - Después, vigilar que el CI con el arreglo salga verde y que la falla no vuelva. Si vuelve, se reabre.
 
 ## 7. Su propio cuidado
-- Español, en silencio, respuestas cortas; horas en México.
+- Español, en silencio, respuestas cortas; horas en México. **Dueño ausente > 10 min = cero texto** (CLAUDE.md, `gancho_silencio.js`);
+  en cada vuelta mirar `builds/silencio.log` de la sesión de trabajo si hay dudas.
 - No correr dos tandas de pruebas a la vez en su copia (se estorban y cuelgan).
 - No dar por hecho lo que dice otra sesión: comprobarlo en GitHub.
 - Tokens: gastar solo en lo que se repite o frena la cola. A ~200 000 tokens, crear la revisora siguiente con `create_session`
@@ -69,3 +73,12 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
 | Vueltas de 45 min: demasiado tarde para corregir | §3 (5–10 min, barato) |
 | Zona con 426 de 515 pruebas por una constante nueva | §2.5, `zona_mapa_inocuos_11-12` |
 | Relevos de la sesión de trabajo sin que la revisora lo notara | §3 (confirmar la sesión en cada vuelta) |
+
+## 9. Diagnóstico que manda el dueño (esquema fijo, dueño 11-12)
+1. Apuntarlo (ESTANDAR §7.5–7.7): `diagnosticos.json`, `tools/tiempos_conexion.cjs <archivo>`, `generar.py`, commit en el privado.
+2. Por cada falla, en orden: **¿ya corregida?** (git log/NOVEDADES de NEXOCHAT desde la build) → **¿planeada o en espera?** (grep en
+   `docs/`, `docs/parches/`, TRASPASO, AREAS) → **¿nueva?** → causa raíz medida en el código + propuesta con prueba roja antes.
+3. Entregar `docs/parches/diag_<síntoma>_<fecha>.md` en su rama (falla · estado · qué hace el ejecutor · tamaño) y un `send_message`
+   al ejecutor con rama+commit. El ejecutor decide el lugar en la Cola. La revisora no toca código de la app.
+4. Relevo por límite (también §7): la sesión nueva archiva la anterior si `unpushed_work` es false y no trabaja; si no, la revisora
+   lo comprueba en su vuelta siguiente y la archiva en cuanto se cumpla.

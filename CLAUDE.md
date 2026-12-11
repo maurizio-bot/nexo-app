@@ -11,11 +11,15 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Principio: Nexbeat = TODOS los caminos** para mantenerse comunicado (Bluetooth, Wi-Fi, Wi-Fi Direct, internet, puente…). Nunca
   proponer ni hacer nada para cerrar o recortar caminos: se mide si cada camino FUNCIONA para arreglarlo. Cambiar de camino, solo con
   causa medida. Que el mensaje llegue manda sobre el ahorro (ESTANDAR §1).
+- **Dueño ausente = silencio (dueño 11-12, regla permanente):** si el dueño lleva > 10 min sin escribirle a la sesión, ejecutor y
+  revisora no escriben texto salvo lo indispensable (algo que se sale o una decisión suya), en una línea. Lo hace cumplir
+  `tests/sim/gancho_silencio.js` (avisa al entrar cada turno, frena y apunta en `builds/silencio.log` el turno que se pasa).
 - **Lo que el dueño reporta de pruebas reales es un hecho:** nunca cuestionarlo; el diagnóstico explica, no lo valida a él.
 - **Ante una falla, primero la solución robusta; el parche al final, y dicho así.**
 - **Claude es socio:** decide lo técnico y lo informa; al dueño solo lo suyo (dinero, marca, publicar, datos de usuarios, cifrado/
   seguridad, lo irreversible, diseño visible). Nunca esperar permiso para seguir con la cola; pero «¿qué opinas?» no es luz verde (§4).
-- **Gasto:** el límite SEMANAL de Claude es lo que frena; se ahorran tokens, no minutos de CI. Lo chico ahora, lo grande tras el
+- **Gasto:** el límite SEMANAL de Claude es lo que frena; se ahorran tokens trabajando con cabeza, NUNCA parando (dueño 11-12: siempre
+  avanzar; el % semanal no justifica pausas). Se ahorran tokens, no minutos de CI. Lo chico ahora, lo grande tras el
   reinicio semanal; con el dueño dormido, gastarlo a fondo; despierto, cuidarlo (§3).
 - **Modelo: SOLO Fable u Opus.** Si la sesión está en Sonnet/Haiku, avisar al dueño en una línea antes de trabajar.
 
@@ -44,6 +48,8 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   NEXOCHAT, con la cola de paquetes en orden (la memoria guarda reglas, no el estado del trabajo).
 - **Cierre a ~200 000 tokens:** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
   curso: TRASPASO, todo subido, candado soltado, crear la sesión siguiente (`create_session`, «Sigue») y avisar en una línea.
+- **Relevo por límite = la anterior queda cerrada (dueño 11-12):** todo subido y candado suelto ANTES del `create_session`; la nueva
+  la archiva al empezar si se puede; si no, la revisora en su vuelta siguiente. Nunca dos sesiones de trabajo abiertas.
 - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
 - **Nunca parado (dueño 10-12, REVISION «Nunca parado», B22):** esperar una zona, el CI o al dueño no es cerrar el turno: se toma el
   Relleno (R1 paquete siguiente en worktree · R2 diagnósticos · R3 seguridad · R4 inestables · R5 documentos · R6 código chico).
@@ -59,8 +65,8 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Solo docs o herramientas que no tocan la app: `[skip ci]` (sin APK; push directo a NEXOCHAT solo así). Código de la app: `subir.js`.**
 - **Cadencia: APK verde cada 1–2 h con código listo, tope 3 h** (tren: el paquete siguiente mientras el CI revisa).
 - **No usar `npm run build:web` en el repo** (borra `dist/`, que tiene archivos versionados): compilar en una copia aparte.
-- **Base estable:** build **2882** (`base-estable-2882`); para la entrega con app cerrada + pantalla apagada, **2823**
-  (`base-estable-2823`, no modificarla). Cómo volver: `docs/PROGRESO.md`.
+- **Base estable:** build **2882** (rama `base-estable-2882`); para la entrega con app cerrada + pantalla apagada, **2823**
+  (rama `base-estable-2823`, no modificarla). Cómo volver: `docs/PROGRESO.md`.
 
 ## Diagnósticos
 - Solo los de la última build. Se investiga solo lo que es problema de la app o un ajuste del teléfono que la app debe explicar; lo

@@ -2,8 +2,8 @@
 
 > **Estado del documento (04-12):** HISTÓRICO (puntero; lo vivo en `docs/AREAS.md`; el código lo nombra: no se mueve) · tipo: historia · índice: `docs/INDICE.md`
 
-> **Lo vivo está en `docs/AREAS.md`** (por área, con su peso; seguridad y negocio en el privado) y lo inmediato en el bloque TRASPASO
-> de `ESTADO.md`. Lo nuevo se anota en AREAS. La lista vieja (23-10 → 29-11, con el detalle de cada pedido, diagnóstico y decisión):
+> **Lo vivo está en `docs/AREAS.md`** (por área, con su peso; seguridad y negocio en el privado) y lo inmediato en
+> `TRASPASO.md` (NEXOCHAT). Lo nuevo se anota en AREAS. La lista vieja (23-10 → 29-11, con el detalle de cada pedido, diagnóstico y decisión):
 > `docs/historial/PENDIENTES_hasta_2026-12-01.md` (buscar con grep, no leerla entera).
 > Meta (dueño 15-11): Google Play para EDC México (feb 2027); detalle en el privado (`negocio/PLAN.md`, `negocio/PENDIENTES_NEGOCIO.md`).
 

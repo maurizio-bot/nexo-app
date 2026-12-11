@@ -1,6 +1,6 @@
 # Caminos — documento vivo del área 2 (conexión, cambio de camino y robustez)
 
-> **Estado del documento:** VIGENTE · tipo: estado + decisiones (hub del área) · al día 04-12 · índice: `docs/INDICE.md`
+> **Estado del documento:** VIGENTE · tipo: estado + decisiones (hub del área) · al día 04-12 (§4 y §6 sin cambios desde entonces; lo nuevo, en AREAS §2 y `docs/PLAN_TOP3.md`) · índice: `docs/INDICE.md`
 > El avance con su % y la lista de lo que falta, ítem por ítem, está en `docs/AREAS.md` §2 y 🔴 1–7 (no se repite aquí).
 > Aquí: qué manda hoy en cada camino, en qué documento está el detalle y qué orden de trabajo sigue.
 

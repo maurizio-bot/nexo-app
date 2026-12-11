@@ -58,7 +58,7 @@ falta de evidencia de ejecución (batería y teléfonos), seguridad S1–S6 y un
 | 15 | **I5** respetar la letra del sistema (textZoom = fontScale, tope 130 %) + capturas 100/115/130 % | UX | S | **[dueño: decide]** |
 | 16 | Accesibilidad: etiquetas para TalkBack, contraste, áreas táctiles | UX | M | nuevo |
 | 17 | Pulpo/ícono legible en tamaños chicos | UX | S | **[dueño: diseño]** |
-| 18 | Lo chico de interfaz ya pedido: botón ↓, círculo en vez de «Conectando…», hora del último mensaje, juegos | UX | S c/u | AREAS (a)1-2, (b)5-6 |
+| 18 | Juegos: estadística con Tetris normal, récords propios y de contactos, 4 botones (↓, círculo y hora: ✅ 3278–3285) | UX | S | AREAS (b)5 |
 | 19 | Coordinación entre dos P2–P4 + tope de enlaces del nativo | Robustez | L | 🔴 1a |
 | 20 | Segunda ronda de ataques en teléfonos + Fénix Entorno | Seguridad | M | **[dueño: teléfonos]** |
 | 21 | Metadatos (S3): lo que falta de relleno | Seguridad | M | **[dueño: decide el relleno]** |

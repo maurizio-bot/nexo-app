@@ -138,7 +138,8 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
    - **R5. Documentos:** `AREAS` al día (lo hecho, con su APK), `INDICE`, lo viejo al historial. Con `[skip ci]`.
    - **R6. Mejoras reales de código sin paquete** (lo chico de `AREAS` «Orden de trabajo» con [sin dueño]): como R1.
 3. **Cuándo SÍ se cierra el turno:** (a) una decisión del dueño que frena todo lo que queda (raro: regla 2 de «Trabajo sin el dueño»);
-   (b) cierre por contexto (B10) o tema terminado → relevo; (c) límite semanal agotado. Fuera de eso, cerrar con «espero…» es estar
+   (b) cierre por contexto (B10) o tema terminado → relevo; (c) límite semanal AGOTADO (100 %: el sistema ya no deja trabajar). El % semanal alto NO es motivo para parar ni para esperar
+   (dueño 11-12: «debe ahorrar tokens, pero eso no quiere decir que tiene que estar parado»). Fuera de eso, cerrar con «espero…» es estar
    parado.
 4. **Forzado (B22, `gancho_stop.js`):** con una espera en curso (`zona.js` corriendo en el contenedor, o el CI de lo subido en curso con
    su revisión programada) y sin trabajo nuevo en 20 min (ningún commit de una rama local ni archivo cambiado, en el repo o en un
@@ -205,11 +206,11 @@ archivos comunes ~65 min porque `prepush.js` nunca tuvo mapa (regla D: 244 de 54
 revisar antes de publicar; avisos del CI vistos 13–19 min tarde por esperar con `sleep`; dos zonas juntas por error; una prueba
 aflojada (`=== 3` → `>= 3`) sin buscar la causa; Kotlin escrito sin compilar. Cada bloqueo cierra una de esas causas.
 
-**Por qué B23–B25 (medido 09–11-12, `docs/parches/reglas_11-12.md`):** 10-12 17:43 la sesión de trabajo esperó la zona de (b)9 en primer
+**Por qué B23–B25 (medido 09–11-12, `docs/historial/parches_hasta_11-12/reglas_11-12.md`):** 10-12 17:43 la sesión de trabajo esperó la zona de (b)9 en primer
 plano con P7 listo para adelantar; las APK 3266, 3274 y 3278 salieron con el mismo texto de novedades y el CI #3286 salió rojo solo por
 NOVEDADES (588 > 500); al empezar, la sesión de trabajo leyó 76 KB de la transcripción de la anterior.
 
-**Por qué B26 (dueño 11-12, `docs/parches/reglas_b26.md`):** el Paso 4.3 estaba escrito sin gancho y no se cumplía: la 3285 tardó
+**Por qué B26 (dueño 11-12, `docs/historial/parches_hasta_11-12/reglas_b26.md`):** el Paso 4.3 estaba escrito sin gancho y no se cumplía: la 3285 tardó
 ~30 min en llegar al TRASPASO y la 3290 (P6) salió verde sin estar en ningún documento.
 
 Prueba de los bloqueos: `node tests/sim/ganchos.test.js` (también en el CI, `GANCHOS`).
