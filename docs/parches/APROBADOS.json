@@ -1,0 +1,16 @@
+[
+  {
+    "parche": "docs/parches/reglas_v3_11-12.patch",
+    "que": "Reglas v3: A/C/D (parcial), K1, K2, K7, K8, L1-L5 (B28-B32); absorbe K1K2K7K8_11-12.patch",
+    "aprobado": "11-12 16:00 (encargo del dueño: «que se implementen y se le pasen al ejecutor»); falta su visto en pantalla (modo Default)",
+    "sobre": "deslizar 234834a (lleva C1-C7 y es_app.js)",
+    "estado": "pendiente"
+  },
+  {
+    "parche": "docs/parches/candado_revisora_11-12.patch",
+    "que": "C1-C7 de REVISORA (gancho_revisora.js, revisora_vuelta.js)",
+    "aprobado": "11-12 (dueño)",
+    "sobre": "ya dentro de deslizar 234834a; falta que llegue a NEXOCHAT",
+    "estado": "pendiente"
+  }
+]

@@ -1,0 +1,697 @@
+diff --git a/.claude/settings.json b/.claude/settings.json
+index bed3f8a..508fed9 100644
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -59,7 +59,7 @@
+           {
+             "type": "command",
+             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_stop.js\"",
+-            "timeout": 40
++            "timeout": 60
+           },
+           {
+             "type": "command",
+diff --git a/docs/REVISION.md b/docs/REVISION.md
+index 93de546..8a13c1c 100644
+--- a/docs/REVISION.md
++++ b/docs/REVISION.md
+@@ -142,9 +142,10 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría
+    (dueño 11-12: «debe ahorrar tokens, pero eso no quiere decir que tiene que estar parado»). Fuera de eso, cerrar con «espero…» es estar
+    parado.
+ 4. **Forzado (B22, `gancho_stop.js`):** con una espera en curso (`zona.js` corriendo en el contenedor, o el CI de lo subido en curso con
+-   su revisión programada) y sin trabajo nuevo en 20 min (ningún commit de una rama local ni archivo cambiado, en el repo o en un
+-   worktree), el gancho no deja cerrar el turno y pide el Relleno o la excepción del punto 3. Frena una vez por cierre
+-   (`stop_hook_active`, como B4) y repite a los 30 min si sigue igual.
++   su revisión programada) cerrar el turno exige un **relleno vivo** (K1, 11-12): otra carpeta (worktree o rama del paquete siguiente)
++   con cambios o un commit de hace < 20 min. La carpeta de la zona y lo que está en revisión NO cuentan (el commit del propio paquete
++   no es relleno). Frena en cada cierre; la salida de emergencia (2.º cierre, `stop_hook_active`) queda, pero se apunta en
++   `builds/parado.log` y en `builds/saltos.log` (se muestra al entrar el turno siguiente, B28) y la revisora despierta a la sesión en ≤ 10 min (K3).
+ 5. **Indicador (domingo):** turnos cerrados en espera sin relleno (meta **0**) y paquetes preparados durante esperas.
+ 
+ ## Trabajo sin el dueño (dueño 09-12: «que sigan mientras yo no esté»)
+@@ -153,9 +154,11 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría
+    (grupo a → b; el c solo tras el reinicio semanal). Cada pendiente lleva **[sin dueño]** o **[dueño: qué decide]**.
+ 2. **Lo que necesita al dueño no frena:** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente [sin dueño].
+ 3. **Relevo automático:** al cerrar por ~200 000 tokens (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
+-   candado soltado, y **ella misma crea la sesión siguiente** (`create_session`, mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
++   candado soltado, y **ella misma crea la sesión siguiente** (`create_session`; si el límite de linaje se lo niega, `send_message` a la revisora para que la cree (L5), mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
+    «Nueva sesión. Sigue»); luego avisa al dueño en una línea. No espera a que el dueño abra otra.
+-4. **Tope de seguridad:** dos CI rojos seguidos por la misma causa, o algo que pide B5 → se para, se anota y se avisa; no se insiste.
++4. **Rojo que se repite (K2, dueño 11-12: «que no haya huecos»):** dos CI rojos seguidos por la misma causa → se revierte ese paquete,
++   sale la APK con lo verde y se sigue con el siguiente de la Cola; la causa se anota en el TRASPASO y se avisa al dueño en una línea.
++   Lo que pide B5 se anota en «Esperando al dueño» y se pasa al siguiente. **Nunca «se para».**
+ 5. **Cerrar la sesión anterior (dueño 09-12: «que la que sigue cierre la que ya no se ocupa»):** la sesión nueva, al ponerse al día,
+    toma el id de la línea «Escrito: … por `session_…`» del TRASPASO (por eso esa línea lleva siempre el id) y con `get_session` comprueba:
+    `unpushed_work` false, estado `idle` (no `running`) y que `candado.js` no la muestre con candado vivo. Si se cumple → `archive_session`
+@@ -181,14 +184,14 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría
+ | B1 | Commit con zona | `git commit` con código si la carpeta no pasó **sus** pruebas al momento (`zona.js`) o cambió después | `tests/sim/gancho_bash.js` |
+ | B2 | Push a NEXOCHAT | Todo push a `NEXOCHAT` que traiga código fuera de `subir.js`; solo docs con `[skip ci]` | `tests/sim/gancho_bash.js` |
+ | B3 | Subida sellada | v2: publicar una huella que no salió verde en `rev/*` (v1, hasta H1: un árbol distinto del que pasó `prepush.js` en verde) | `tests/sim/subir.js` |
+-| B4 | Cierre de turno | Cerrar el turno con código sin commit, commits sin empujar, o el CI de lo subido en rojo / en curso sin revisión programada | `tests/sim/gancho_stop.js` |
++| B4 | Cierre de turno | Cerrar el turno con código sin commit, commits sin empujar, o el CI de lo subido en rojo / en curso sin revisión programada (frena hasta 3 veces seguidas; luego pasa y queda como salto, B28) | `tests/sim/gancho_stop.js` |
+ | B5 | Bloqueos intocables | Cambiar los archivos de los bloqueos (lista en `tests/sim/guardas.js`) sin que el **dueño lo apruebe en pantalla** (H0: en modo automático se niega: el dueño pasa la sesión a «Default»); escribir un sello a mano | `gancho_edit.js` + `gancho_bash.js` |
+ | B6 | Nada escondido | `git commit/push` dentro de `bash -c`, `sh -c`, `eval` o `xargs` | `tests/sim/gancho_bash.js` |
+-| B7 | Candado de sesión única | Commit con código o subida de una sesión sin el candado de código (rama `candado-codigo`, caduca a las 2 h sin refrescar) | `tests/sim/candado.js` + `gancho_bash.js` + `subir.js` |
++| B7 | Candado de sesión única | Commit con código o subida de una sesión sin el candado de código (rama `candado-codigo`, caduca a los 45 min sin refrescar; K7: cada commit y cada cierre de turno lo refrescan) | `tests/sim/candado.js` + `gancho_bash.js` + `subir.js` |
+ | B8 | Sello en el CI | v2: que el CI de NEXOCHAT publique una huella sin revisión verde en `rev/*` (v1: sin `Sello-revision`); para en ~1 min | `tests/sim/sello_ci.js` + `build-apk.yml` |
+ | B9 | Reloj (H3) | Los ganchos de inicio y cierre muestran las horas desde la última APK verde y piden cerrar el paquete a las 2 h con código listo | `inicio_revision.js` + `gancho_stop.js` |
+ | B10 | Contexto (H3) | Avisa a ~180 000 tokens y, pasados ~200 000, pide cerrar al terminar el paquete (lee el uso de la transcripción) | `gancho_stop.js` |
+-| B22 | Nunca parado | Cerrar el turno mientras corre una zona o un CI vigilado sin trabajo nuevo en 20 min (frena una vez; repite a los 30 min) | `tests/sim/gancho_stop.js` |
++| B22 | Nunca parado | Cerrar el turno mientras corre una zona o un CI vigilado sin relleno vivo (otra carpeta con cambios < 20 min; K1: frena en cada cierre, el 2.º cierre queda en `builds/parado.log`) | `tests/sim/gancho_stop.js` |
+ 
+ | B16 | Mapa de cobertura | Que la zona elija sin mapa en silencio: el CI deja el mapa en la rama `mapa-cobertura` (se baja por git; el artefacto venía de un almacén que la red de las sesiones no alcanza) y, sin mapa, `prepush.js` lo dice en rojo | `build-apk.yml` + `cobertura_baja.js` + `prepush.js` |
+ | B17 | Publicar antes de revisar | `subir.js revisar` con otra revisión verde sin publicar o en curso que no va dentro de esta | `tests/sim/subir.js` |
+@@ -198,8 +201,13 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría
+ | B23 | Esperar en segundo plano | `espera.js` en primer plano (la sesión queda parada hasta 9 min por llamada) | `gancho_bash.js` |
+ | B24 | Novedades de cada APK | `subir.js revisar` con la app cambiada y el bloque `<!-- APK -->` igual al de la APK publicada, o un idioma > 500 | `subir.js` + `novedades_nuevas.js` |
+ | B26 | Documentos al día tras la APK | Cerrar el turno o `subir.js revisar` con la última APK verde > 15 min fuera del TRASPASO de NEXOCHAT; `revisar` con la app cambiada sin «### APK N» en NOVEDADES | `gancho_stop.js` + `subir.js` + `docs_al_dia.js` |
+-| B25 | Sin transcripciones | La sesión de trabajo («Sigue…») lee la transcripción de otra sesión (`list_events`/`get_event`) | `gancho_sesiones.js` |
++| B25 | Sin transcripciones | La sesión de trabajo (la que tiene el candado, K8; o la que empezó con «Sigue…») lee la transcripción de otra sesión (`list_events`/`get_event`) | `gancho_sesiones.js` |
+ | B21 | Kotlin en la zona | Sellar una zona con Kotlin cambiado que no compila (`tests/kotlin-android`); sin red para Gradle lo dice en el sello y en pantalla | `tests/sim/zona.js` |
++| B28 | Sin saltos callados (L4) | Saltarse un freno cerrando el turno otra vez: los duros frenan hasta 3 veces seguidas; al 4.º pasa pero queda en `builds/saltos.log` y se muestra al entrar el turno siguiente | `gancho_stop.js` + `reglas_v3.js` + `gancho_silencio.js` |
++| B29 | Contexto que obliga (L3) | Pasados ~200 000 tokens, empezar trabajo nuevo (`candado.js tomar`, `worktree add`, `checkout -b`); pasados ~230 000, cerrar el turno sin TRASPASO de los últimos 30 min en NEXOCHAT y candado soltado | `gancho_bash.js` + `gancho_stop.js` |
++| B30 | Tope de 3 h que obliga (C/K5/K6) | Pasadas 3 h sin APK verde: commit de herramientas (sin código de la app) salvo arreglo de un rojo; cerrar el turno con código de la app listo y sin revisión en curso | `gancho_bash.js` + `gancho_stop.js` |
++| B31 | Rojo primero (D) | Con lo subido en ROJO (sin otra subida que lo supere), commit con código que no lleve «Arreglo-rojo: <causa medida>» (o un `git revert`) | `gancho_bash.js` |
++| B32 | Aprobado = aplicado (L1) | Parches de bloqueos aprobados (`docs/parches/APROBADOS.json`) sin aplicar: cuando el dueño escribe, a la sesión de trabajo se le pide pedirle YA el modo «Default» y aplicarlos antes que la Cola | `gancho_silencio.js` |
+ 
+ **Por qué B16–B21 (medido el 10-12, sesión «parches 10-12», 05:44–08:14 México):** 1 APK en 2,5 h; ~130 min de espera: cada zona de
+ archivos comunes ~65 min porque `prepush.js` nunca tuvo mapa (regla D: 244 de 549 pruebas para 2 archivos); un CI verde tirado por
+diff --git a/tests/sim/candado.js b/tests/sim/candado.js
+index 79f2ba5..2ada30f 100644
+--- a/tests/sim/candado.js
++++ b/tests/sim/candado.js
+@@ -10,7 +10,9 @@
+ const { execSync } = require('child_process');
+ const path = require('path');
+ const ROOT = path.resolve(__dirname, '../..');
+-const RAMA = 'candado-codigo', ARCH = 'candado.json', CADUCA_H = 2;
++// K7 (dueño 11-12, huecos_flujo_11-12.md: el candado de una sesión muerta trabó 2 h): caduca a los 45 min sin refrescar; lo refrescan
++// zona.js, subir.js, cada commit (gancho_bash.js) y cada cierre de turno (gancho_stop.js)
++const RAMA = 'candado-codigo', ARCH = 'candado.json', CADUCA_H = 0.75;
+ const sh = (c, o) => execSync(c, Object.assign({ cwd: ROOT, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000 }, o || {})).trim();
+ const yo = () => process.env.CLAUDE_CODE_SESSION_ID || '';
+ 
+@@ -32,7 +34,7 @@ function motivoNo(root, sesion) {
+   if (!sesion) return 'no sé qué sesión soy (falta CLAUDE_CODE_SESSION_ID)';
+   let c; try { c = leer(root); } catch (e) { return e.message; }
+   if (c.datos && c.datos.sesion === sesion && !caducado(c.datos)) return null;
+-  if (c.datos && c.datos.sesion === sesion) return 'tu candado caducó (' + CADUCA_H + ' h sin refrescar): vuelve a tomarlo con `node tests/sim/candado.js tomar`';
++  if (c.datos && c.datos.sesion === sesion) return 'tu candado caducó (' + Math.round(CADUCA_H * 60) + ' min sin refrescar): vuelve a tomarlo con `node tests/sim/candado.js tomar`';
+   if (!c.datos || caducado(c.datos)) return 'no tienes el candado de código (B7): tómalo con `node tests/sim/candado.js tomar` (está libre)';
+   return 'el candado de código (B7) lo tiene otra sesión (' + c.datos.sesion.slice(0, 8) + (c.datos.nota ? ', «' + c.datos.nota + '»' : '') + ', vivo ' + c.datos.vivo +
+     '): solo una sesión toca código. Si esa sesión ya cerró, `node tests/sim/candado.js tomar --forzar` (pide permiso al dueño) o espera a que caduque';
+@@ -69,7 +71,7 @@ module.exports = { leer, motivoNo, tomar, refrescar, soltar, caducado, RAMA, CAD
+ if (require.main === module) {
+   const [acc = 'estado', ...resto] = process.argv.slice(2);
+   try {
+-    if (acc === 'tomar') { tomar(ROOT, { forzar: resto.includes('--forzar'), nota: resto.filter((x) => x !== '--forzar').join(' ') }); console.log('✓ candado de código tomado por esta sesión (' + yo().slice(0, 8) + '); caduca a las ' + CADUCA_H + ' h sin refrescar.'); }
++    if (acc === 'tomar') { tomar(ROOT, { forzar: resto.includes('--forzar'), nota: resto.filter((x) => x !== '--forzar').join(' ') }); console.log('✓ candado de código tomado por esta sesión (' + yo().slice(0, 8) + '); caduca a los ' + Math.round(CADUCA_H * 60) + ' min sin refrescar.'); }
+     else if (acc === 'soltar') console.log(soltar() ? '✓ candado soltado' : 'el candado ya estaba suelto');
+     else if (acc === 'refrescar') { refrescar(); console.log('✓ refrescado (si era tuyo)'); }
+     else { const c = leer(); console.log(c.datos ? 'Candado: sesión ' + c.datos.sesion + (c.datos.nota ? ' «' + c.datos.nota + '»' : '') + ', desde ' + c.datos.at + ', vivo ' + c.datos.vivo + (caducado(c.datos) ? ' (CADUCADO)' : '') + (c.datos.sesion === yo() ? ' — ES DE ESTA SESIÓN' : '') : 'Candado suelto.'); }
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index 478e5f5..2e2e917 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -214,6 +214,7 @@ const SCENARIOS = [
+   { name: 'DATOS de una LLAMADA por RELÉS (3128, diagnóstico S24 3067 15-11 08:41: 176 MB en el día, 66 MB en 17 min con la llamada ya colgada; damus.io «se cae sin parar»): las partes de llamada caducaban a los 7 días y cada reconexión de un relé volvía a bajar hasta 10 min de llamada; ahora caducan a los 2 min (tras colgar, una reconexión no baja nada; contraprueba 3127: 400 partes, 610 KB por relé) y el diagnóstico dice cuánto se bajó de cada relé y cuánto era repetido', args: ['llamadareles.js'], tag: 'LLAMADARELES', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'ARCHIVO PEQUEÑO por INTERNET a una app DORMIDA (3127, diagnóstico S24 3067 15-11 08:01: nota de voz de 56 KB al S23 con datos móviles, la ventana entera reenviada cada 8 s durante 138 s): sin un trozo confirmado entra en sondeo, 1 trozo cada 15 s; al despertar llega (contraprueba 3126: 40 trozos en 60 s, 3127: 10)', args: ['netsmall.js'], tag: 'NETSMALL', logs: 'last_logs_netsmall.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'BLOQUEOS de la revisión (dueño 08-12, docs/REVISION.md): commit de código sin zona sellada negado (B1), push a NEXOCHAT solo por subir.js (B2), no cerrar el turno con código sin subir o CI sin vigilar (B4), tocar los bloqueos pide permiso al dueño (B5), git escondido en bash -c/eval negado (B6)', args: ['ganchos.test.js'], tag: 'GANCHOS', checks: { resultado: (v) => v === 'OK' } },
++  { name: 'REGLAS V3 (dueño 11-12: «que las reglas se cumplan siempre y que no haya huecos»): saltos de freno apuntados (B28), contexto que obliga (B29), tope de 3 h (B30), rojo primero (B31), aprobado = aplicado (B32), candado 45 min y sesión de trabajo por candado', args: ['reglas_v3.test.js'], tag: 'REGLASV3', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'MAPA DE LA ZONA (dueño 11-12: «solo las pruebas necesarias»): un cambio inocuo fuera de funciones —comentario, función nueva entera, constante nueva— no elige el archivo entero; lo demás sí', args: ['zonamapa.test.js'], tag: 'ZONAMAPA', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'TAMAÑO de los archivos (dueño 15-11: «mantenerlos en un límite manejable»): ningún archivo de código pasa de 1.000 líneas salvo los de la lista de pendientes de partir, y esos no crecen más de su tope', args: ['tamano.js'], tag: 'TAMANO', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'estilos solo desde main.js (3166: la APK 3076 se paró en 9 pruebas porque links.js/share_in.js importaban un .css que Node no sabe cargar; contraprueba b3164)', args: ['importcss.js'], tag: 'IMPORTCSS', checks: { resultado: (v) => v === 'OK' } },
+diff --git a/tests/sim/gancho_bash.js b/tests/sim/gancho_bash.js
+index 83f5260..8abbcde 100644
+--- a/tests/sim/gancho_bash.js
++++ b/tests/sim/gancho_bash.js
+@@ -9,6 +9,9 @@
+ //   B19 `git commit` que cambia comprobaciones de pruebas existentes sin «Prueba-cambiada: <porqué medido>» en el mensaje;
+ //   B7 `git commit` con código si esta sesión no tiene el candado de código (tests/sim/candado.js: una sola sesión toca código);
+ //   B6 envolver git en `bash -c`/`sh -c`/`eval` (el gancho no podría ver qué hace);
++//   D  (reglas v3, B31) `git commit` con código mientras lo subido está ROJO, salvo «Arreglo-rojo: <causa>» en el mensaje (o git revert);
++//   C  (reglas v3, B30) `git commit` de herramientas (sin código de la app) pasadas 3 h sin APK verde;
++//   L3 (reglas v3, B29) empezar trabajo nuevo (candado tomar, worktree add, checkout -b) pasados ~200 000 tokens de contexto;
+ //   y `npm run build:web` en el repo (borra dist/, que tiene archivos versionados).
+ // PIDE PERMISO AL DUEÑO (B5): un comando que escribe en los archivos de los bloqueos (tests/sim/guardas.js) o en un sello.
+ // H0 (09-12): en modo automático lo que pediría permiso se NIEGA (guardas.segunModo): ahí el «ask» se aprobaba solo.
+@@ -90,7 +93,18 @@ function mensajeDe(x, cmd) {
+ }
+ 
+ // B1: commit con código sin la zona sellada
+-function revisarCommit(x, cmd) {
++// D (reglas v3): ¿hay una subida en ROJO sin otra más nueva que la supere? → { sha, run } o null. Sin red no frena.
++function rojoAbierto(raiz) {
++  const CA = require('./ci_aviso'); const l = CA.leer(raiz);
++  for (const s of l.filter((x) => !x.verde && !x.sinCI)) {
++    if (CA.superado(l, s)) continue;
++    let e = { estado: '' }; try { e = CA.estadoCI(s.sha, s.rama); } catch (x) { /* */ }
++    if (e.estado === 'rojo') return { sha: s.sha, run: e.run };
++  }
++  return null;
++}
++function revisarCommit(x, cmd, o) {
++  o = o || {};
+   const raiz = raizDe(x.dir); if (!raiz) return null;
+   // Dueño 09-12 (B5, autorizado): B1 es del repo de la app; en otro repo (el privado: diagnósticos, plan) no hay zona que correr
+   if (!fs.existsSync(path.join(raiz, 'tests', 'sim', 'zona.js'))) return null;
+@@ -112,6 +126,11 @@ function revisarCommit(x, cmd) {
+       (aflojadas.length > 2 ? ' …' : '') + '). Una prueba NO se afloja para que pase: busca la causa del valor que da. Si de verdad cambió el comportamiento ' +
+       '(decisión del dueño) o la prueba medía mal, pon el porqué MEDIDO en el mensaje: -m "…" -m "Prueba-cambiada: <qué se midió y por qué el valor nuevo es el correcto>".' };
+   }
++  const R = require('./reglas_v3');
++  let rojo = null; try { rojo = o.rojo !== undefined ? o.rojo : rojoAbierto(raiz); } catch (e) { rojo = null; }
++  const horas = o.horas !== undefined ? o.horas : R.horasAPK(raiz);
++  const v3 = R.commitPermitido({ archivos: cod, mensaje: mensajeDe(x, cmd), horas, rojo, guardados: guard.length });
++  if (v3) return { no: v3 };
+   if (guard.length) return { pedir: 'El commit incluye cambios en los archivos de los bloqueos (' + guard.join(', ') + '): solo con permiso del dueño (B5).' };
+   return null;
+ }
+@@ -159,8 +178,10 @@ function decidir(cmd, cwd, o) {
+     return { no: 'espera en primer plano negada (B23, docs/REVISION.md): lanza `node tests/sim/espera.js …` con run_in_background: true. ' +
+       'Te avisa al terminar la zona o el CI; mientras, adelanta el paquete siguiente en otra carpeta (B22), sin correr pruebas.' };
+   }
++  const nuevo = require('./reglas_v3').empiezaTrabajo(cmd, o && o.tokens);
++  if (nuevo) return { no: nuevo };
+   const gs = gits(cmd, cwd);
+-  for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x, cmd); if (r) return r; }
++  for (const x of gs) if (x.sub === 'commit') { const r = revisarCommit(x, cmd, o); if (r) return r; }
+   const pu = pushANexochat(cmd, ramaDe(cwd), cwd);
+   if (pu) {
+     const NO = 'push a NEXOCHAT negado (B2): lo que genera APK sube SOLO con `node tests/sim/subir.js revisar` y, en verde, `node tests/sim/subir.js publicar`. ';
+@@ -191,12 +212,15 @@ if (require.main === module) {
+   let raw = '';
+   process.stdin.on('data', (d) => { raw += d; });
+   process.stdin.on('end', () => {
+-    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '', fondo = false;
+-    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; fondo = !!(j.tool_input && j.tool_input.run_in_background); if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id; } catch (e) { process.exit(0); }
++    let cmd = '', cwd = process.env.CLAUDE_PROJECT_DIR || ROOT, modo = '', fondo = false, tokens = null;
++    try { const j = JSON.parse(raw || '{}'); modo = j.permission_mode || ''; cmd = (j.tool_input && j.tool_input.command) || ''; fondo = !!(j.tool_input && j.tool_input.run_in_background); if (j.cwd) cwd = j.cwd; if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id;
++      if (j.transcript_path && require('./reglas_v3').empiezaTrabajo(cmd, Infinity)) tokens = require('./gancho_stop').tokensTranscripcion(j.transcript_path); } catch (e) { process.exit(0); }
+     let r = null;
+-    try { r = G.segunModo(decidir(cmd, cwd, { fondo }), modo); } catch (e) { r = null; }
++    try { r = G.segunModo(decidir(cmd, cwd, { fondo, tokens }), modo); } catch (e) { r = null; }
+     if (r && r.no) { process.stderr.write('✗ ' + r.no + '\n'); process.exit(2); }
+     if (r && r.pedir) process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: r.pedir } }));
++    // K7 (11-12): cada commit que pasa refresca el candado de esta sesión (si es suyo); nunca frena
++    if (!r && /\bgit\s+commit\b/.test(cmd)) { try { require('./candado').refrescar(cwd); } catch (e) { /* */ } }
+     process.exit(0);
+   });
+ }
+diff --git a/tests/sim/gancho_sesiones.js b/tests/sim/gancho_sesiones.js
+index 33d9c95..d66baf0 100644
+--- a/tests/sim/gancho_sesiones.js
++++ b/tests/sim/gancho_sesiones.js
+@@ -21,16 +21,23 @@ function primerMensaje(file) {
+   return null;
+ }
+ const esDeTrabajo = (primero) => typeof primero === 'string' && /^\s*sigue\b/i.test(primero);
++// K8 (dueño 11-12, huecos_flujo_11-12.md; medido: la de las 14:20 la abrió el dueño desde el teléfono con otro título, tomó el candado y
++// B25 no la vio): la sesión de TRABAJO es la que tiene el candado de código vivo (candado.js), se llame como se llame.
++function tieneCandado(root, sesion) {
++  if (!root || !sesion) return false;
++  try { const C = require('./candado'), c = C.leer(root); return !!(c.datos && c.datos.sesion === sesion && !C.caducado(c.datos)); } catch (e) { return false; }
++}
+ 
+ function decidir(entrada) {
+   entrada = entrada || {};
+   if (!/^mcp__claude-code-remote__(list_events|get_event)$/.test(entrada.tool_name || '')) return null;
+-  if (!entrada.transcript_path || !esDeTrabajo(primerMensaje(entrada.transcript_path))) return null;
++  const trabajo = tieneCandado(entrada.cwd, entrada.session_id) || (entrada.transcript_path && esDeTrabajo(primerMensaje(entrada.transcript_path)));
++  if (!trabajo) return null;
+   return { no: 'transcripción de otra sesión negada (B25, docs/REVISION.md): la sesión de trabajo no lee transcripciones. El estado sale del ' +
+     'TRASPASO (origin/NEXOCHAT), de `git ls-remote` y de la lista del CI; para cerrar la sesión anterior basta `get_session` (unpushed_work, estado).' };
+ }
+ 
+-module.exports = { decidir, primerMensaje, esDeTrabajo };
++module.exports = { decidir, primerMensaje, esDeTrabajo, tieneCandado };
+ 
+ if (require.main === module) {
+   let raw = '';
+diff --git a/tests/sim/gancho_silencio.js b/tests/sim/gancho_silencio.js
+index 5eabf3b..8d0169f 100644
+--- a/tests/sim/gancho_silencio.js
++++ b/tests/sim/gancho_silencio.js
+@@ -37,13 +37,29 @@ function textoTurno(transcript) {
+   }
+   return txt.trim();
+ }
+-function manejar(ev, entrada, ahora, root) {
++// Reglas v3 (11-12): al entrar cada turno se muestran los saltos de reglas aún no vistos (L4, builds/saltos.log) y, cuando escribe el
++// dueño, los parches de bloqueos aprobados sin aplicar (L1, docs/parches/APROBADOS.json): es el único momento en que puede pasar la
++// sesión a «Default» para aplicarlos.
++function extrasV3(ev, entrada, root, o) {
++  o = o || {}; const out = [];
++  try {
++    const R = require('./reglas_v3');
++    const sal = o.saltos !== undefined ? o.saltos : R.saltosNuevos(root);
++    if (sal.length) out.push('SALTOS DE REGLAS SIN EXPLICAR (L4): ' + sal.map((x) => new Date(Date.parse(x.at) - 6 * 3600000).toISOString().slice(11, 16) + ' México ' + x.tipo + ': ' + (x.motivos[0] || '')).join(' | ').slice(0, 900) +
++      '. Arregla lo que quedó pendiente ANTES de seguir, y si el dueño está, dile en una línea qué se saltó.');
++    if (ev === 'UserPromptSubmit' && esDelDueno(entrada.prompt)) {
++      const av = R.avisoAprobados(R.aprobadosPendientes(o.aprobados !== undefined ? o.aprobados : R.leerAprobados(root)));
++      if (av) out.push(av);
++    }
++  } catch (e) { /* nunca tumba el gancho */ }
++  return out.join('\n');
++}
++function manejar(ev, entrada, ahora, root, o) {
+   const f = estadoF(entrada.session_id); const st = leer(f);
+-  if (ev === 'UserPromptSubmit' && esDelDueno(entrada.prompt)) { st.dueno = ahora; grabar(f, st); return { code: 0 }; }
+-  if (ev === 'UserPromptSubmit' || ev === 'SessionStart') {
+-    if (!ausente(st, ahora)) return { code: 0 };
+-    return { code: 0, out: JSON.stringify({ hookSpecificOutput: { hookEventName: ev, additionalContext: AVISO(st) } }) };
+-  }
++  const extra = extrasV3(ev, entrada, root, o);
++  const conExtra = (txt) => { const t = [txt, extra].filter(Boolean).join('\n'); return t ? { code: 0, out: JSON.stringify({ hookSpecificOutput: { hookEventName: ev, additionalContext: t } }) } : { code: 0 }; };
++  if (ev === 'UserPromptSubmit' && esDelDueno(entrada.prompt)) { st.dueno = ahora; grabar(f, st); return conExtra(''); }
++  if (ev === 'UserPromptSubmit' || ev === 'SessionStart') return conExtra(ausente(st, ahora) ? AVISO(st) : '');
+   if (ev === 'Stop') {
+     if (entrada.stop_hook_active || !ausente(st, ahora)) return { code: 0 };
+     const n = textoTurno(entrada.transcript_path).length;
+@@ -53,7 +69,7 @@ function manejar(ev, entrada, ahora, root) {
+   }
+   return { code: 0 };
+ }
+-module.exports = { esDelDueno, textoTurno, manejar, AUSENTE_MIN, TOPE_CHARS };
++module.exports = { esDelDueno, textoTurno, manejar, extrasV3, AUSENTE_MIN, TOPE_CHARS };
+ if (require.main === module) {
+   let raw = ''; process.stdin.on('data', (d) => { raw += d; }).on('end', () => {
+     let e = {}; try { e = JSON.parse(raw); } catch (x) { /* */ }
+diff --git a/tests/sim/gancho_stop.js b/tests/sim/gancho_stop.js
+index 6b0e86e..6bdd3a9 100644
+--- a/tests/sim/gancho_stop.js
++++ b/tests/sim/gancho_stop.js
+@@ -4,7 +4,10 @@
+ //   2. hay commits locales que no están en ninguna rama de GitHub (05-12 y 06-12 se perdió trabajo así);
+ //   3. lo último que subió subir.js tiene el CI en rojo, o en curso sin revisión programada (node tests/sim/ci_aviso.js <trigger_id>);
+ //   4. (B22, dueño 10-12) hay una espera en curso (zona o CI vigilado) y nada nuevo en 20 min: «Nunca parado», tomar el Relleno.
+-// Una sola vez por cierre (stop_hook_active): si tras el aviso se vuelve a cerrar, deja pasar (que nunca atrape a la sesión).
++// L4 (reglas v3, 11-12): los motivos DUROS (1–3, B26, L3 contexto > 230 000, C tope de 3 h) frenan hasta 3 veces seguidas aunque se
++// cierre de nuevo; al 4.º se deja pasar (nunca atrapa) y queda en builds/saltos.log, que se muestra al entrar el turno siguiente.
++// El aviso B22 frena una vez por cierre (stop_hook_active): si tras el aviso se vuelve a cerrar, deja pasar; K1 (11-12):
++// si pasa así estando parada, queda apuntado en builds/parado.log (la revisora lo ve y despierta a la sesión, K3).
+ // Prueba: node tests/sim/ganchos.test.js
+ 'use strict';
+ const fs = require('fs');
+@@ -134,10 +137,16 @@ function avisosH3(root, entrada, o) {
+ // Causa medida: 10-12 12:58 una sesión cerró el turno con «espero la zona (~1 h)» y no hizo nada en esa hora; B4 la dejaba pasar.
+ // Si hay una espera en curso (zona.js corriendo, o un CI en curso con su revisión programada) y en 20 min no hubo trabajo nuevo
+ // (ningún archivo cambiado ni commit, en el repo o en un worktree), no deja cerrar el turno: frena una vez y repite a los 30 min.
+-const PARADO_MIN = 20, PARADO_REPITE_MIN = 30;
+-function zonaCorriendo() {
+-  try { return sh('pgrep -f "tests/sim/zona\\.js"').split('\n').filter((p) => p && Number(p) !== process.pid).length > 0; } catch (e) { return false; }
+-}
++// K1 (dueño 11-12 15:55, docs/parches/huecos_flujo_11-12.md; medido: 15:20–15:50 quieto con #3305 corriendo porque acababa de hacer
++// commit de su paquete y B22 callaba 30 min tras avisar): el trabajo que cuenta es un RELLENO VIVO: otra carpeta (worktree o rama del
++// paquete siguiente) con cambios de hace < 20 min o un commit suyo de hace < 20 min. La carpeta donde corre la zona y lo que ya está
++// en revisión (subidas sin verde) NO cuentan. Y frena en cada cierre (sin los 30 min de silencio).
++const PARADO_MIN = 20;
++function pidsZona() {
++  try { return sh('pgrep -f "tests/sim/zona\\.js"').split('\n').filter((p) => p && Number(p) !== process.pid); } catch (e) { return []; }
++}
++function zonaCorriendo() { return pidsZona().length > 0; }
++function carpetasZona() { return pidsZona().map((p) => { try { return fs.realpathSync('/proc/' + p + '/cwd'); } catch (e) { return null; } }).filter(Boolean); }
+ function esperasEnCurso(root, o) {
+   const out = [];
+   if (o.zona !== undefined ? o.zona : zonaCorriendo()) out.push('una zona.js corriendo');
+@@ -148,11 +157,17 @@ function esperasEnCurso(root, o) {
+   }
+   return out;
+ }
+-// ¿Hubo trabajo en los últimos `min` minutos? Un commit de cualquier rama local, o un archivo cambiado sin commit modificado hace poco.
+-function trabajoReciente(root, ahora, min) {
+-  const desde = ahora - min * 60000;
+-  try { const t = Number(sh('git for-each-ref --sort=-committerdate --count=1 --format="%(committerdate:unix)" refs/heads', root)) * 1000; if (t >= desde && t <= ahora) return true; } catch (e) { /* */ }
++// K1: ¿hay un relleno vivo? En una carpeta que no es la de la zona ni tiene en su HEAD lo que está en revisión: un archivo cambiado sin
++// commit modificado hace < `min` minutos, o su último commit de hace < `min` minutos.
++function rellenoVivo(root, ahora, min, o) {
++  const desde = ahora - min * 60000, real = (d) => { try { return fs.realpathSync(d); } catch (e) { return d; } };
++  const zonas = (o.zonaDir !== undefined ? [o.zonaDir] : carpetasZona()).map(real);
++  const enRevision = require('./ci_aviso').leer(root).filter((s) => !s.verde && s.sha).map((s) => s.sha);
+   for (const d of carpetas(root)) {
++    if (zonas.includes(real(d))) continue;
++    let head = ''; try { head = sh('git rev-parse HEAD', d); } catch (e) { continue; }
++    if (enRevision.some((x) => { try { sh('git merge-base --is-ancestor ' + head + ' ' + x, d); return true; } catch (e) { return false; } })) continue;
++    try { const t = Number(sh('git log -1 --format=%ct', d)) * 1000; if (t >= desde && t <= ahora) return true; } catch (e) { /* */ }
+     let l = []; try { l = sh('git status --porcelain --untracked-files=all', d).split('\n').filter(Boolean).map((x) => x.replace(/^\s*\S{1,2}\s+/, '').replace(/^.* -> /, '').trim()); } catch (e) { continue; }
+     for (const f of l) { try { const m = fs.statSync(path.join(d, f)).mtimeMs; if (m >= desde && m <= ahora) return true; } catch (e) { /* borrado */ } }
+   }
+@@ -162,9 +177,8 @@ function parado(root, entrada, o) {
+   o = o || {}; root = root || ROOT; entrada = entrada || {};
+   const ahora = o.ahora || Date.now(), f = path.join(BUILDS(root), 'avisos_h3.json');
+   const esperas = esperasEnCurso(root, o);
+-  if (!esperas.length || trabajoReciente(root, ahora, PARADO_MIN)) return null;
++  if (!esperas.length || rellenoVivo(root, ahora, PARADO_MIN, o)) return null;
+   let m = leerJ(f) || {}; if (m.sesion !== (entrada.session_id || '')) m = { sesion: entrada.session_id || '' };
+-  if (m.parado && ahora - m.parado < PARADO_REPITE_MIN * 60000) return null;
+   m.parado = ahora; grabarJ(f, m);
+   return 'Hay una espera en curso (' + esperas.join('; ') + ') y nada nuevo en ' + PARADO_MIN + ' min: toma el siguiente punto del Relleno (R1–R6, docs/REVISION.md «Nunca parado») o di cuál excepción aplica (decisión del dueño que frena todo o cierre por contexto). El límite semanal NO es excepción (dueño 11-12): se ahorra trabajando, no parando.';
+ }
+@@ -177,22 +191,41 @@ function docsAlDia(root, o) {
+   let ar = o.areas; if (ar === undefined) { try { ar = sh('git show origin/NEXOCHAT:docs/AREAS.md', root); } catch (e) { ar = null; } }
+   return require('./docs_al_dia').motivoTraspaso(apk, tr, ahora, ar);
+ }
+-module.exports = { problemas, zonasVivas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, ultimaAPK, docsAlDia };
++// K1: la salida de emergencia (2.º cierre, stop_hook_active) no frena, pero si la sesión está parada lo deja apuntado
++function apuntarParado(root, entrada, o) {
++  root = root || ROOT; o = o || {};
++  const q = parado(root, entrada, o); if (!q) return false;
++  try { fs.mkdirSync(BUILDS(root), { recursive: true }); fs.appendFileSync(path.join(BUILDS(root), 'parado.log'), new Date(o.ahora || Date.now()).toISOString() + ' ' + ((entrada || {}).session_id || '?') + ' cerró parada: ' + q.slice(0, 200) + '\n'); } catch (e) { /* */ }
++  return true;}
++module.exports = { problemas, zonasVivas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, apuntarParado, ultimaAPK, docsAlDia };
+ if (require.main === module) {
+   let raw = '';
+   process.stdin.on('data', (d) => { raw += d; });
+   process.stdin.on('end', () => {
+     let j = {}; try { j = JSON.parse(raw || '{}'); } catch (e) { /* */ }
+-    if (j.stop_hook_active) process.exit(0);
++    const R = require('./reglas_v3'), ahora = Date.now();
++    if (!process.env.CLAUDE_CODE_SESSION_ID && j.session_id) process.env.CLAUDE_CODE_SESSION_ID = j.session_id;
++    // K7 (11-12): cada cierre de turno refresca el candado de esta sesión (si es suyo)
++    let mio = false;
++    try { const C = require('./candado'), d = C.leer(ROOT).datos; mio = !!(d && d.sesion && d.sesion === process.env.CLAUDE_CODE_SESSION_ID); if (mio) require('./candado').refrescar(ROOT); } catch (e) { /* */ }
+     const notas = [];
+     let p = []; try { p = problemas(ROOT, undefined, { notas }); } catch (e) { p = []; }
+     try { const d = docsAlDia(ROOT); if (d) p.push(d); } catch (e) { /* B26: sin red no frena */ }
+-    let a = []; try { a = avisosH3(ROOT, j); } catch (e) { a = []; }
+-    if (p.length) { process.stderr.write('✗ No se cierra el turno todavía (B4, docs/REVISION.md):\n- ' + p.concat(a).join('\n- ') + '\n'); process.exit(2); }
+-    let q = null; try { q = parado(ROOT, j); } catch (e) { q = null; }
+-    if (q) a.push(q);
+-    if (a.length) { process.stderr.write('⏱ Antes de cerrar (B9/B10/B22, docs/REVISION.md):\n- ' + a.join('\n- ') + '\n'); process.exit(2); }
+-    if (notas.length) process.stdout.write(JSON.stringify({ systemMessage: notas[0] }) + '\n'); // una línea, sin frenar
+-    process.exit(0);
++    const tok = j.transcript_path ? tokensTranscripcion(j.transcript_path) : null;
++    try { const c = R.cierreContexto({ tokens: tok, traspasoAt: tok >= R.CTX_DURO ? R.traspasoAt(ROOT) : null, candadoMio: mio, ahora }); if (c) p.push(c); } catch (e) { /* */ }
++    try {
++      const CA = require('./ci_aviso');
++      const enCurso = CA.leer(ROOT).some((s) => !s.verde && !s.sinCI && /^rev\//.test(s.rama || '') && ahora - Date.parse(s.at || 0) < 90 * 60000);
++      const t = R.topeCierre({ horas: R.horasAPK(ROOT, ahora), codigoListo: codigoListo(ROOT).filter(R.esApp).length, revisionEnCurso: enCurso });
++      if (t) p.push(t);
++    } catch (e) { /* */ }
++    // K1: la salida de emergencia (2.º cierre) sin motivos duros no frena, pero si la sesión está parada queda apuntado
++    if (j.stop_hook_active && !p.length) { try { apuntarParado(ROOT, j); } catch (e) { /* */ } }
++    let a = []; try { a = j.stop_hook_active ? [] : avisosH3(ROOT, j); } catch (e) { a = []; }
++    let q = null; try { q = p.length || j.stop_hook_active ? null : parado(ROOT, j); } catch (e) { q = null; }
++    const r = R.decidirCierre(ROOT, j, p, a, q, ahora);
++    if (r.err) process.stderr.write(r.err);
++    else if (notas.length) process.stdout.write(JSON.stringify({ systemMessage: notas[0] }) + '\n'); // una línea, sin frenar
++    process.exit(r.code);
+   });
+ }
+diff --git a/tests/sim/ganchos.test.js b/tests/sim/ganchos.test.js
+index e2c7606..34d7cad 100644
+--- a/tests/sim/ganchos.test.js
++++ b/tests/sim/ganchos.test.js
+@@ -37,6 +37,8 @@ try {
+   ok(tipo(B.decidir('git push origin x:candado-codigo', repo)) === 'pedir', 'B7: push a mano a la rama del candado pide permiso');
+   const viejo = C.leer(repo);
+   ok(!C.caducado(viejo.datos) && C.caducado(Object.assign({}, viejo.datos, { vivo: new Date(Date.now() - (C.CADUCA_H + 0.1) * 3600000).toISOString() })), 'B7: caduca a las ' + C.CADUCA_H + ' h sin refrescar');
++  ok(Math.round(C.CADUCA_H * 60) === 45, 'K7: el candado caduca a los 45 min sin refrescar (antes 2 h)');
++  ok(/candado'\)\.refrescar/.test(fs.readFileSync(path.join(__dirname, 'gancho_bash.js'), 'utf8')) && /candado'\)\.refrescar/.test(fs.readFileSync(path.join(__dirname, 'gancho_stop.js'), 'utf8')), 'K7: cada commit (gancho_bash) y cada cierre de turno (gancho_stop) refrescan el candado');
+   C.tomar(repo, { sesion: 'sesion-uno', forzar: true });
+   ok(C.motivoNo(repo, 'sesion-uno') === null && tipo(B.decidir('git commit -am x', repo)) === 'pasa', 'B7: con el candado propio y la zona sellada el commit pasa');
+   sh('git checkout -q src/a.js'); fs.unlinkSync(HU.ZONA(repo));
+@@ -87,7 +89,9 @@ try {
+     const le = { tool_name: 'mcp__claude-code-remote__list_events' };
+     ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Sigue') }, le))) === 'no', 'B25: sesión «Sigue» no lee transcripciones');
+     ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Revisa la sesión que está trabajando') }, le))) === 'pasa', 'B25: sesión de revisión del dueño sí puede');
+-    ok(tipo(GS.decidir({ tool_name: 'mcp__claude-code-remote__get_session', transcript_path: tr('Sigue') })) === 'pasa', 'B25: get_session sigue permitido'); }
++    ok(tipo(GS.decidir({ tool_name: 'mcp__claude-code-remote__get_session', transcript_path: tr('Sigue') })) === 'pasa', 'B25: get_session sigue permitido');
++    ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Releva el ejecutor actual'), cwd: repo, session_id: 'sesion-uno' }, le))) === 'no', 'K8: la sesión con el candado es la de trabajo aunque no empiece con «Sigue»');
++    ok(tipo(GS.decidir(Object.assign({ transcript_path: tr('Revisa la sesión que está trabajando'), cwd: repo, session_id: 'sesion-otra' }, le))) === 'pasa', 'K8: otra sesión sin candado sí puede'); }
+   // B26 (11-12): documentos al día tras la APK verde. Textos reales del «Ahora» de TRASPASO (NEXOCHAT eff83aa, f888096, 5f118c0)
+   { const DA = require('./docs_al_dia'), M = 60000, t = Date.parse('2026-12-11T00:30:00Z'), ap = (n, min) => ({ tag: 'nightly-' + n, at: t - min * M });
+     const tr3283 = '## Ahora\n- Publicadas y verdes: pausa BT 2→5→10 (APK 3281) y calma de llegadas (APK 3283).';
+@@ -229,9 +233,19 @@ try {
+   const M = 60000, e3 = { session_id: 'sesion-b22' }, enCurso = () => ({ estado: 'en_curso' });
+   const ahoraR = Date.now(); // los commits del repo de juguete son de ahora mismo
+   ok(S.parado(repo, e3, { ahora: ahoraR + 60 * M, zona: true, estadoCI: enCurso }) !== null, 'B22 (a): zona corriendo y nada nuevo en 20 min frena');
+-  ok(S.parado(repo, { session_id: 'b22b' }, { ahora: ahoraR + 5 * M, zona: true, estadoCI: enCurso }) === null, 'B22 (b): zona corriendo con un commit de hace 5 min deja pasar');
++  // K1 (dueño 11-12 15:55, huecos_flujo_11-12.md): el commit del propio paquete (la carpeta de la zona o lo que está en revisión) NO
++  // cuenta como trabajo; hace falta un RELLENO VIVO: otra carpeta (worktree) con cambios de hace < 20 min o un commit suyo sin subir
++  ok(S.parado(repo, { session_id: 'b22b' }, { ahora: ahoraR + 5 * M, zona: true, zonaDir: repo, estadoCI: enCurso }) !== null, 'K1 (b): un commit de hace 5 min en la carpeta de la zona (su paquete) NO deja pasar');
++  const wtR = path.join(tmp, 'wt-relleno'); sh('git worktree add -q -b relleno ' + JSON.stringify(wtR));
++  fs.writeFileSync(path.join(wtR, 'src/r.js'), 'relleno\n'); const tR = Math.floor((ahoraR + 5 * M) / 1000); fs.utimesSync(path.join(wtR, 'src/r.js'), tR, tR);
++  ok(S.parado(repo, { session_id: 'b22g' }, { ahora: ahoraR + 8 * M, zona: true, zonaDir: repo, estadoCI: enCurso }) === null, 'K1 (g): relleno vivo (otro worktree con cambios de hace 3 min) deja pasar');
++  ok(S.parado(repo, { session_id: 'b22h' }, { ahora: ahoraR + 60 * M, zona: true, zonaDir: repo, estadoCI: enCurso }) !== null, 'K1 (h): el relleno de hace 55 min ya no cuenta');
++  sh('git worktree remove --force ' + JSON.stringify(wtR)); sh('git branch -D relleno');
+   ok(S.parado(repo, { session_id: 'b22c' }, { ahora: ahoraR + 60 * M, zona: false, estadoCI: () => ({ estado: 'verde' }) }) === null, 'B22 (c): sin espera deja pasar');
+-  ok(S.parado(repo, e3, { ahora: ahoraR + 70 * M, zona: true, estadoCI: enCurso }) === null && S.parado(repo, e3, { ahora: ahoraR + 91 * M, zona: true, estadoCI: enCurso }) !== null, 'B22 (e): avisado hace 10 min no repite; a los 30 min vuelve a frenar');
++  ok(S.parado(repo, e3, { ahora: ahoraR + 70 * M, zona: true, estadoCI: enCurso }) !== null, 'K1 (e): avisado hace 10 min vuelve a frenar (cada cierre exige relleno vivo; antes callaba 30 min)');
++  { const plog = path.join(path.dirname(HU.SUBIDA(repo)), 'parado.log'); try { fs.unlinkSync(plog); } catch (e) { /* */ }
++    S.apuntarParado(repo, { session_id: 'b22i' }, { ahora: ahoraR + 60 * M, zona: true, zonaDir: repo, estadoCI: enCurso });
++    ok(fs.existsSync(plog) && /b22i/.test(fs.readFileSync(plog, 'utf8')), 'K1 (i): la salida de emergencia (2.º cierre) deja el turno apuntado en builds/parado.log'); }
+   CA.grabar(repo, [{ sha: 'd4', rama: 'rev/d4', tipo: 'revision', at: 'x', trigger: 'trig_d4' }]);
+   ok(/CI/.test(S.parado(repo, { session_id: 'b22f' }, { ahora: ahoraR + 60 * M, zona: false, estadoCI: enCurso }) || ''), 'B22: el CI en curso con su revisión programada también es espera');
+   try { fs.unlinkSync(HU.SUBIDA(repo)); } catch (e) { /* */ }
+diff --git a/tests/sim/guardas.js b/tests/sim/guardas.js
+index 89a3dc9..fb0959c 100644
+--- a/tests/sim/guardas.js
++++ b/tests/sim/guardas.js
+@@ -7,6 +7,8 @@ const GUARDADOS = [
+   'tests/sim/gancho_bash.js', 'tests/sim/gancho_edit.js', 'tests/sim/gancho_stop.js', 'tests/sim/guardas.js',
+   'tests/sim/huella.js', 'tests/sim/zona.js', 'tests/sim/prepush.js', 'tests/sim/subir.js', 'tests/sim/ci_aviso.js',
+   'tests/sim/candado.js', 'tests/sim/sello_ci.js', 'tests/sim/gancho_sesiones.js', 'tests/sim/novedades_nuevas.js', 'tests/sim/docs_al_dia.js',
++  'tests/sim/gancho_silencio.js', 'tests/sim/reglas_v3.js', 'tests/sim/inicio_revision.js', 'tests/sim/reanudar.js', 'tests/sim/espera.js',
++  'tests/sim/gancho_revisora.js', 'tests/sim/revisora_vuelta.js',
+   'docs/REVISION.md', '.github/workflows/build-apk.yml',
+ ];
+ const SELLOS = /(^|\/)tests\/sim\/builds\/(prepush_sello|zona_sello|subida|ci_aviso)\.json$/;
+diff --git a/tests/sim/reglas_v3.js b/tests/sim/reglas_v3.js
+new file mode 100644
+index 0000000..7e9863c
+--- /dev/null
++++ b/tests/sim/reglas_v3.js
+@@ -0,0 +1,132 @@
++// «Reglas v3» (dueño 11-12 16:00: «quiero que las reglas se cumplan siempre y que no haya huecos»). Lógica pura (con fuentes
++// inyectables para la prueba) que usan gancho_stop.js, gancho_bash.js, gancho_silencio.js y gancho_sesiones.js.
++// Causas medidas en docs/parches/huecos_reglas_11-12.md (L1–L8), huecos_flujo_11-12.md (K1–K10) y apk_9h_raiz_11-12.md (A–I).
++//   L4  Todo freno de Stop se saltaba cerrando dos veces (stop_hook_active): ahora los duros frenan hasta TOPE_FRENOS veces seguidas
++//       y el salto queda apuntado en builds/saltos.log, que se muestra al entrar el turno siguiente (no se pierde en silencio).
++//   L3  B10 «cerrar al terminar el paquete» no terminaba nunca: pasados CTX_DURO tokens no se cierra el turno sin TRASPASO reciente
++//       en NEXOCHAT y el candado soltado; pasados CTX_CIERRE no se empieza trabajo nuevo.
++//   C   Pasadas 3 h sin APK verde con código listo y sin revisión en curso, no se cierra el turno; commits de herramientas negados.
++//   D   Con un rojo abierto solo entra su arreglo («Arreglo-rojo: <causa>») o un `git revert`.
++//   K1  B22: el trabajo que cuenta es el POSTERIOR a la última subida (el commit del propio paquete no es relleno).
++//   L1  Parches de bloqueos aprobados sin aplicar (docs/parches/APROBADOS.json): se le recuerda al ejecutor cuando el dueño escribe.
++// Prueba: node tests/sim/reglas_v3.test.js
++'use strict';
++const fs = require('fs');
++const path = require('path');
++const { execSync } = require('child_process');
++const ROOT = path.resolve(__dirname, '../..');
++const TOPE_FRENOS = 3, CTX_CIERRE = 200000, CTX_DURO = 230000, TRASPASO_MIN = 30, TOPE_H = 3;
++const sh = (c, cwd) => execSync(c, { cwd: cwd || ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }).trim();
++const builds = (root) => path.dirname(require('./huella').SUBIDA(root || ROOT));
++const leerJ = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
++const grabarJ = (f, o) => { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o)); } catch (e) { /* */ } };
++
++// Código de la APP (lo que genera una APK distinta). Lo demás (tests/, tools/, docs) es herramienta o documento.
++// Regla única de B27 (es_app.js): lo dudoso cuenta como app.
++const esApp = (f) => !!f && !require('./es_app').noEsApp(String(f).replace(/\\/g, '/'));
++
++// ── L4: frenos seguidos y saltos ─────────────────────────────────────────────────────────────────────────────────────────────────
++const frenosF = (root) => path.join(builds(root), 'frenos.json');
++function frenos(root, sid) { const m = leerJ(frenosF(root)) || {}; return m.sesion === (sid || '') ? m : { sesion: sid || '', n: 0 }; }
++const grabarFrenos = (root, m) => grabarJ(frenosF(root), m);
++function anotarSalto(root, sid, tipo, motivos, ahora) {
++  try {
++    fs.mkdirSync(builds(root), { recursive: true });
++    fs.appendFileSync(path.join(builds(root), 'saltos.log'), JSON.stringify({ at: new Date(ahora || Date.now()).toISOString(), sesion: sid || '', tipo,
++      motivos: (motivos || []).map((x) => String(x).slice(0, 200)) }) + '\n');
++  } catch (e) { /* */ }
++}
++// Saltos aún no mostrados (los marca como vistos). Se muestran al entrar el turno siguiente: quedan a la vista de la sesión y del dueño.
++function saltosNuevos(root) {
++  const f = path.join(builds(root), 'saltos.log'), v = path.join(builds(root), 'saltos_vistos.json');
++  let l = []; try { l = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((x) => JSON.parse(x)); } catch (e) { return []; }
++  const visto = (leerJ(v) || {}).n || 0; if (l.length <= visto) return [];
++  grabarJ(v, { n: l.length });
++  return l.slice(visto);
++}
++// Decide el cierre del turno. duros: motivos que no dejan cerrar; blando: el aviso B22 (frena una vez; si se cierra igual, salto).
++// → { code, err } ; code 2 = sigue trabajando.
++function decidirCierre(root, entrada, duros, blandos, parado, ahora) {
++  const sid = (entrada && entrada.session_id) || ''; const m = frenos(root, sid);
++  if (!entrada || !entrada.stop_hook_active) m.n = 0;
++  if (duros.length) {
++    if (m.n < TOPE_FRENOS) { m.n++; grabarFrenos(root, m); return { code: 2, err: '✗ No se cierra el turno todavía (B4, docs/REVISION.md' + (m.n > 1 ? '; freno ' + m.n + ' de ' + TOPE_FRENOS + ', luego queda apuntado como salto' : '') + '):\n- ' + duros.concat(blandos).join('\n- ') + '\n' }; }
++    anotarSalto(root, sid, 'duro', duros, ahora); m.n = 0; m.parado = null; grabarFrenos(root, m); return { code: 0 };
++  }
++  // 2.º cierre sin motivos duros: pasa (el salto «parado», si lo hay, lo apunta gancho_stop.apuntarParado)
++  if (entrada && entrada.stop_hook_active) { m.n = 0; m.parado = null; grabarFrenos(root, m); return { code: 0 }; }
++  const a = blandos.concat(parado ? [parado] : []);
++  if (a.length) { m.parado = parado || null; m.n = 0; grabarFrenos(root, m); return { code: 2, err: '⏱ Antes de cerrar (B9/B10/B22, docs/REVISION.md):\n- ' + a.join('\n- ') + '\n' }; }
++  m.n = 0; m.parado = null; grabarFrenos(root, m); return { code: 0 };
++}
++
++// ── L3: contexto ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
++// o: { tokens, traspasoAt (ms del último commit de TRASPASO.md en origin/NEXOCHAT), candadoMio (bool), ahora }
++function cierreContexto(o) {
++  if (!o || !o.tokens || o.tokens < CTX_DURO) return null;
++  const reciente = o.traspasoAt && (o.ahora - o.traspasoAt) < TRASPASO_MIN * 60000;
++  if (reciente && !o.candadoMio) return null;
++  return 'Contexto (B10/L3): ~' + Math.round(o.tokens / 1000) + ' 000 tokens, pasó ' + (CTX_DURO / 1000) + ' 000: cierra YA, sin otro paquete: ' +
++    (reciente ? '' : 'TRASPASO.md reescrito y en NEXOCHAT, ') + (o.candadoMio ? '`node tests/sim/candado.js soltar`, ' : '') +
++    'create_session «Sigue» (si el linaje lo niega, send_message a la revisora para que la cree) y aviso en una línea.';
++}
++const EMPIEZA = /\bcandado(\.js)?\s+tomar\b|\bgit\s+(-C\s+\S+\s+)?worktree\s+add\b|\bgit\s+(-C\s+\S+\s+)?(checkout|switch)\s+(-b|-B|-c|-C|--create)\b/;
++function empiezaTrabajo(cmd, tokens) {
++  if (!tokens || tokens < CTX_CIERRE || !EMPIEZA.test(String(cmd || ''))) return null;
++  return 'trabajo nuevo negado (B10/L3): esta sesión va en ~' + Math.round(tokens / 1000) + ' 000 tokens (cierre a 200 000). Termina el paquete en curso y releva: ' +
++    'TRASPASO.md, todo subido, candado soltado, create_session «Sigue».';
++}
++function traspasoAt(root) {
++  try { sh('git fetch -q origin NEXOCHAT', root); } catch (e) { /* sin red: lo último traído */ }
++  try { return Number(sh('git log -1 --format=%ct origin/NEXOCHAT -- TRASPASO.md', root)) * 1000 || null; } catch (e) { return null; }
++}
++
++// ── C: tope de 3 h que obliga ────────────────────────────────────────────────────────────────────────────────────────────────────
++// Horas desde la última APK verde según el caché de gancho_stop (builds/ultima_apk.json); null sin dato (no frena).
++function horasAPK(root, ahora) { const c = leerJ(path.join(builds(root), 'ultima_apk.json')); return c && c.at ? ((ahora || Date.now()) - c.at) / 3600000 : null; }
++// o: { horas, codigoListo (n), revisionEnCurso (bool) }
++function topeCierre(o) {
++  if (!o || o.horas === null || o.horas === undefined || o.horas < TOPE_H || !o.codigoListo || o.revisionEnCurso) return null;
++  return 'Pasaron ' + Math.floor(o.horas) + ' h sin APK verde (tope 3 h, C) con código listo y sin revisión en curso: `node tests/sim/subir.js revisar` con lo que está verde YA ' +
++    '(lo rojo se revierte y va en la siguiente).';
++}
++const ARREGLO = /Arreglo-rojo:\s*\S[^\n]{9,}/;
++// Commit en el repo de la app. o: { archivos (con código), mensaje, horas, rojo ({sha, run} | null), guardados (n) }
++function commitPermitido(o) {
++  const cod = o.archivos || []; if (!cod.length) return null;
++  if (o.guardados && o.guardados === cod.length) return null; // solo bloqueos: B5 pregunta al dueño
++  const arreglo = ARREGLO.test(o.mensaje || '');
++  if (o.rojo && !arreglo) {
++    return 'commit negado (D, rojo abierto): el CI de ' + String(o.rojo.sha).slice(0, 7) + (o.rojo.run ? ' (#' + o.rojo.run + ')' : '') + ' está ROJO. Solo entra su arreglo de raíz ' +
++      '(-m "…" -m "Arreglo-rojo: <causa medida>") o `git revert` del culpable y `subir.js revisar` del resto. Si la roja falla igual sobre NEXOCHAT, su arreglo va primero (I).';
++  }
++  if (o.horas !== null && o.horas !== undefined && o.horas >= TOPE_H && !arreglo && !cod.some(esApp)) {
++    return 'commit de herramientas negado (C/K6): ' + Math.floor(o.horas) + ' h sin APK verde (tope 3 h). Ahora solo entra código de la app lista, el arreglo de un rojo ' +
++      '(«Arreglo-rojo: …») o un revert; las herramientas van tras la APK.';
++  }
++  return null;
++}
++
++// ── K1: trabajo POSTERIOR a la última subida ─────────────────────────────────────────────────────────────────────────────────────
++// Desde cuándo cuenta el trabajo para B22: lo más reciente entre «hace 20 min» y la hora de la última subida pendiente.
++function desdeTrabajo(subidas, ahora, min) {
++  let d = ahora - min * 60000;
++  for (const s of subidas || []) { const t = Date.parse(s.at || ''); if (!s.verde && t && t > d && t <= ahora) d = t; }
++  return d;
++}
++
++// ── L1: parches de bloqueos aprobados sin aplicar ────────────────────────────────────────────────────────────────────────────────
++function aprobadosPendientes(texto) {
++  let l = []; try { l = JSON.parse(texto || '[]'); } catch (e) { return []; }
++  return (Array.isArray(l) ? l : []).filter((x) => x && x.parche && x.estado !== 'aplicado');
++}
++function avisoAprobados(pend, ahora) {
++  if (!pend.length) return '';
++  return 'BLOQUEOS APROBADOS SIN APLICAR (L1): ' + pend.map((p) => p.parche + (p.aprobado ? ' (aprobado ' + p.aprobado + ')' : '')).join(', ') +
++    '. Si eres la sesión de trabajo (la del candado) y el dueño está escribiendo ahora: pídele en una línea, YA, pasar esta sesión al modo «Default» ' +
++    'para aplicarlos (B5) y aplícalos antes que la Cola; luego vuelve a «auto».';
++}
++function leerAprobados(root) { try { return sh('git show origin/NEXOCHAT:docs/parches/APROBADOS.json', root); } catch (e) { return '[]'; } }
++
++module.exports = { esApp, frenos, anotarSalto, saltosNuevos, decidirCierre, cierreContexto, empiezaTrabajo, traspasoAt, horasAPK, topeCierre,
++  commitPermitido, desdeTrabajo, aprobadosPendientes, avisoAprobados, leerAprobados, TOPE_FRENOS, CTX_CIERRE, CTX_DURO, TOPE_H };
+diff --git a/tests/sim/reglas_v3.test.js b/tests/sim/reglas_v3.test.js
+new file mode 100644
+index 0000000..bcc2469
+--- /dev/null
++++ b/tests/sim/reglas_v3.test.js
+@@ -0,0 +1,94 @@
++// Prueba de «reglas v3» (tests/sim/reglas_v3.js y su uso en los ganchos). Uso: node tests/sim/reglas_v3.test.js
++'use strict';
++const fs = require('fs');
++const os = require('os');
++const path = require('path');
++const assert = require('assert');
++const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'reglasv3-'));
++process.env.NEXO_SILENCIO_DIR = tmp;
++const R = require('./reglas_v3');
++const HU = require('./huella');
++const fails = []; let n = 0;
++const ok = (c, m) => { n++; if (!c) fails.push(m); };
++const T0 = Date.parse('2026-12-11T22:00:00Z'), MIN = 60000;
++const root = path.join(tmp, 'r'); fs.mkdirSync(path.dirname(HU.SUBIDA(root)), { recursive: true });
++const bdir = path.dirname(HU.SUBIDA(root));
++
++// L4: los duros frenan 3 veces seguidas aunque se cierre otra vez; al 4.º pasa y queda el salto
++const duro = ['Código sin commit en /x'];
++let r = R.decidirCierre(root, { session_id: 's1' }, duro, [], null, T0);
++ok(r.code === 2, 'L4: 1.er cierre con un duro frena');
++r = R.decidirCierre(root, { session_id: 's1', stop_hook_active: true }, duro, [], null, T0);
++ok(r.code === 2 && /freno 2 de 3/.test(r.err), 'L4: el 2.º cierre (stop_hook_active) TAMBIÉN frena (antes pasaba)');
++r = R.decidirCierre(root, { session_id: 's1', stop_hook_active: true }, duro, [], null, T0);
++ok(r.code === 2, 'L4: 3.er freno');
++r = R.decidirCierre(root, { session_id: 's1', stop_hook_active: true }, duro, [], null, T0);
++ok(r.code === 0, 'L4: al 4.º deja pasar (nunca atrapa)');
++let sal = R.saltosNuevos(root);
++ok(sal.length === 1 && sal[0].tipo === 'duro' && /sin commit/.test(sal[0].motivos[0]), 'L4: el salto queda en saltos.log');
++ok(R.saltosNuevos(root).length === 0, 'L4: un salto se muestra una sola vez');
++// B22 (blando): frena una vez; cerrar igual se apunta como salto «parado»
++r = R.decidirCierre(root, { session_id: 's1' }, [], [], 'Hay una espera en curso…', T0);
++ok(r.code === 2, 'K1/L4: el aviso B22 frena');
++r = R.decidirCierre(root, { session_id: 's1', stop_hook_active: true }, [], [], null, T0);
++ok(r.code === 0, 'K1/L4: el 2.º cierre tras B22 pasa (apuntarParado deja el salto)');
++R.anotarSalto(root, 's1', 'parado', ['Hay una espera en curso…'], T0); sal = R.saltosNuevos(root);
++ok(sal.length === 1 && sal[0].tipo === 'parado', 'K1/L4: el salto «parado» se muestra al entrar');
++r = R.decidirCierre(root, { session_id: 's1' }, [], [], null, T0);
++ok(r.code === 0 && R.saltosNuevos(root).length === 0, 'L4: sin motivos cierra sin salto');
++// Sesión distinta empieza de cero
++R.decidirCierre(root, { session_id: 's1' }, duro, [], null, T0);
++r = R.decidirCierre(root, { session_id: 's2', stop_hook_active: true }, duro, [], null, T0);
++ok(r.code === 2, 'L4: el conteo es por sesión');
++
++// L3: contexto
++ok(R.cierreContexto({ tokens: 220000, ahora: T0 }) === null, 'L3: < 230 000 no frena el cierre (B10 avisa)');
++ok(/cierra YA/.test(R.cierreContexto({ tokens: 268000, ahora: T0, traspasoAt: null, candadoMio: true }) || ''), 'L3: 268 000 sin TRASPASO frena');
++ok(/candado\.js soltar/.test(R.cierreContexto({ tokens: 268000, ahora: T0, traspasoAt: T0 - 5 * MIN, candadoMio: true }) || ''), 'L3: TRASPASO reciente pero candado sin soltar frena');
++ok(R.cierreContexto({ tokens: 268000, ahora: T0, traspasoAt: T0 - 5 * MIN, candadoMio: false }) === null, 'L3: TRASPASO reciente y candado suelto: cierra');
++ok(R.cierreContexto({ tokens: 268000, ahora: T0, traspasoAt: T0 - 50 * MIN, candadoMio: false }) !== null, 'L3: TRASPASO viejo (> 30 min) no cuenta');
++ok(R.empiezaTrabajo('node tests/sim/candado.js tomar', 210000) && R.empiezaTrabajo('git worktree add ../wt -b x', 210000) && R.empiezaTrabajo('git checkout -b nuevo', 210000), 'L3: > 200 000 niega empezar trabajo nuevo');
++ok(!R.empiezaTrabajo('git checkout -b nuevo', 150000) && !R.empiezaTrabajo('git status', 260000) && !R.empiezaTrabajo('git checkout main', 260000), 'L3: < 200 000 o comandos normales pasan');
++const B = require('./gancho_bash');
++ok(B.decidir('git worktree add ../wt -b paquete', tmp, { tokens: 250000 }) && /L3/.test(B.decidir('git worktree add ../wt -b paquete', tmp, { tokens: 250000 }).no), 'L3: gancho_bash lo niega');
++
++// C: tope de 3 h
++ok(/subir\.js revisar/.test(R.topeCierre({ horas: 3.2, codigoListo: 2, revisionEnCurso: false }) || ''), 'C: 3 h con código listo y sin revisión no deja cerrar');
++ok(!R.topeCierre({ horas: 3.2, codigoListo: 2, revisionEnCurso: true }) && !R.topeCierre({ horas: 2.5, codigoListo: 2 }) && !R.topeCierre({ horas: 4, codigoListo: 0 }) && !R.topeCierre({ horas: null, codigoListo: 3 }), 'C: con revisión en curso, < 3 h, sin código o sin dato: no frena');
++ok(/C\/K6/.test(R.commitPermitido({ archivos: ['tests/sim/zona.js'], mensaje: 'zona por bloques', horas: 3.5, rojo: null }) || ''), 'C/K6: herramientas pasadas 3 h: negado');
++ok(R.commitPermitido({ archivos: ['src/app.js', 'tests/sim/x.js'], mensaje: 'x', horas: 3.5, rojo: null }) === null, 'C: código de la app pasa');
++ok(R.commitPermitido({ archivos: ['tests/sim/x.js'], mensaje: 'x', horas: 1, rojo: null }) === null, 'C: herramientas antes de 3 h pasan');
++ok(R.commitPermitido({ archivos: ['tests/sim/gancho_stop.js'], mensaje: 'x', horas: 5, rojo: null, guardados: 1 }) === null, 'C: solo bloqueos: lo decide B5 (dueño)');
++// D: rojo abierto
++ok(/Arreglo-rojo/.test(R.commitPermitido({ archivos: ['src/a.js'], mensaje: 'otra cosa', horas: 1, rojo: { sha: 'abc1234', run: 3304 } }) || ''), 'D: con rojo abierto, otro commit: negado');
++ok(R.commitPermitido({ archivos: ['src/a.js'], mensaje: 'x\n\nArreglo-rojo: route() daba l2 al volver el Wi-Fi', horas: 4, rojo: { sha: 'abc1234' } }) === null, 'D: el arreglo del rojo pasa (también pasadas 3 h)');
++ok(R.commitPermitido({ archivos: [], mensaje: 'docs', rojo: { sha: 'abc' } }) === null, 'D: sin código (docs) pasa');
++
++// K1: el trabajo cuenta desde la última subida
++ok(R.desdeTrabajo([{ at: new Date(T0 - 5 * MIN).toISOString(), verde: false }], T0, 20) === T0 - 5 * MIN, 'K1: lo de antes de la subida no es relleno');
++ok(R.desdeTrabajo([{ at: new Date(T0 - 5 * MIN).toISOString(), verde: true }], T0, 20) === T0 - 20 * MIN, 'K1: subida ya verde no cuenta');
++
++// L1: aprobados sin aplicar, avisados cuando escribe el dueño
++const apro = JSON.stringify([{ parche: 'reglas_v3_11-12.patch', aprobado: '11-12 16:30', estado: 'pendiente' }, { parche: 'viejo', estado: 'aplicado' }]);
++ok(R.aprobadosPendientes(apro).length === 1, 'L1: solo los no aplicados');
++const S = require('./gancho_silencio');
++let m = S.manejar('UserPromptSubmit', { session_id: 'd1', prompt: 'sigue con lo tuyo' }, T0, tmp, { saltos: [], aprobados: apro });
++ok(m.out && /Default/.test(m.out) && /reglas_v3/.test(m.out), 'L1: el dueño escribe → se le pide Default para aplicar');
++m = S.manejar('UserPromptSubmit', { session_id: 'd1', prompt: '[SYSTEM NOTIFICATION] vuelta' }, T0 + MIN, tmp, { saltos: [], aprobados: apro });
++ok(!m.out || !/Default/.test(m.out), 'L1: un aviso del sistema no lo dispara');
++m = S.manejar('SessionStart', { session_id: 'd2' }, T0, tmp, { saltos: [{ at: '2026-12-11T21:50:00Z', tipo: 'duro', motivos: ['Código sin commit'] }], aprobados: '[]' });
++ok(m.out && /SALTOS/.test(m.out) && /MODO AUSENTE/.test(m.out), 'L4: los saltos se muestran al entrar (junto al modo ausente)');
++
++// K7/K8: los cubre ganchos.test.js (parche K del ejecutor)
++
++// L2: las reglas no se contradicen (REVISION.md sin «se para»)
++const rev = process.env.NEXO_REVISION || path.resolve(__dirname, '../../docs/REVISION.md');
++if (fs.existsSync(rev)) {
++  const t = fs.readFileSync(rev, 'utf8');
++  ok(!/→ se para\b/.test(t), 'K2/L2: REVISION.md no dice «se para» (un rojo se revierte y se sigue)');
++  for (const b of ['B28', 'B29', 'B30', 'B31', 'B32']) ok(t.includes('| ' + b + ' |'), 'L2: REVISION.md registra ' + b);
++}
++try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* */ }
++if (fails.length) { console.log('✗ reglas v3: ' + fails.length + ' de ' + n + ' fallan:\n- ' + fails.join('\n- ')); console.log('REGLASV3 ' + JSON.stringify({ resultado: 'FALLA', fallos: fails.length })); process.exit(1); }
++console.log('✓ reglas v3: ' + n + ' comprobaciones en verde');
++console.log('REGLASV3 ' + JSON.stringify({ resultado: 'OK', fallos: 0 }));
