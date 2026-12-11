@@ -1,0 +1,211 @@
+diff --git a/.claude/settings.json b/.claude/settings.json
+index 1ee4a8a..bed3f8a 100644
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -65,6 +65,10 @@
+             "type": "command",
+             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_silencio.js\" Stop",
+             "timeout": 10
++          },
++          {
++            "type": "command",
++            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_revisora.js\""
+           }
+         ]
+       }
+diff --git a/.gitignore b/.gitignore
+index 2d7ef4b..261ed20 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -27,3 +27,4 @@ tests/kotlin-android/.kotlin/
+ tests/kotlin/.kotlin/
+ tests/sim/shots_revision/
+ /builds/
++/.claude/rol_revisora
+diff --git a/tests/sim/gancho_revisora.js b/tests/sim/gancho_revisora.js
+new file mode 100644
+index 0000000..ed68b42
+--- /dev/null
++++ b/tests/sim/gancho_revisora.js
+@@ -0,0 +1,41 @@
++// CANDADO DE LA REVISORA, parte 2 (docs/REVISORA.md §0, dueño 11-12). Gancho Stop: solo actúa en el contenedor de una revisora
++// (existe .claude/rol_revisora, que la revisora crea al empezar; está en .gitignore). No deja cerrar el turno si:
++//   1. no hay vuelta (node tests/sim/revisora_vuelta.js --ejecutor … [--accion …]) en los últimos VUELTA_MIN minutos;
++//   2. la última vuelta tuvo alertas y no hay una vuelta posterior sin ellas o con acción apuntada (lo hace cumplir revisora_vuelta.js);
++//   3. la vuelta tiene ATRASO y la misma acción que la anterior (repetir el mismo mensaje no es arreglar: escalar o parche de raíz).
++// A diferencia de gancho_stop.js, frena hasta MAX_FRENOS veces seguidas en el mismo turno (no una sola): el dueño pidió obligar.
++// Después deja pasar para no atrapar a la sesión, y lo apunta en builds/revisora.log como «cierre forzado» (lo ve la siguiente vuelta).
++// Prueba: node tests/sim/revisora_vuelta.test.js
++'use strict';
++const fs = require('fs');
++const os = require('os');
++const path = require('path');
++const RV = require('./revisora_vuelta');
++const ROOT = path.resolve(__dirname, '../..');
++const VUELTA_MIN = 12, MAX_FRENOS = 3;
++
++function motivos(vueltas, ahora) {
++  const m = [];
++  const u = vueltas[vueltas.length - 1], p = vueltas[vueltas.length - 2];
++  if (!u || (ahora - new Date(u.t)) > VUELTA_MIN * 60000) m.push('Sin vuelta en ' + VUELTA_MIN + ' min: corre `node tests/sim/revisora_vuelta.js --ejecutor "…" [--accion "…"]` (tiempos desde GitHub + estado del ejecutor) y programa la siguiente con send_later (5 min si hay atraso, 10 si no).');
++  else if (u.alertas.includes('atraso') && p && p.alertas.includes('atraso') && u.accion && u.accion === p.accion) m.push('ATRASO dos vueltas seguidas con la MISMA acción: no es arreglo. Mide la causa (zona, CI, ejecutor quieto), deja el arreglo de raíz (parche con prueba) o avisa al dueño en 1 línea.');
++  return m;
++}
++module.exports = { motivos };
++
++if (require.main === module) {
++  if (!fs.existsSync(path.join(ROOT, '.claude/rol_revisora'))) process.exit(0);
++  let ent = {}; try { ent = JSON.parse(fs.readFileSync(0, 'utf8') || '{}'); } catch (e) { /* */ }
++  let vueltas = []; try { vueltas = fs.readFileSync(RV.LOG, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((v) => v.t); } catch (e) { /* */ }
++  const m = motivos(vueltas, Date.now());
++  const fF = path.join(os.tmpdir(), 'nexo_revisora_frenos_' + String(ent.session_id || 'x').replace(/[^\w-]/g, ''));
++  let n = 0; try { n = Number(fs.readFileSync(fF, 'utf8')) || 0; } catch (e) { /* */ }
++  if (!m.length) { try { fs.unlinkSync(fF); } catch (e) { /* */ } process.exit(0); }
++  if (n >= MAX_FRENOS) {
++    try { fs.appendFileSync(RV.LOG, JSON.stringify({ cierreForzado: new Date().toISOString(), motivos: m }) + '\n'); fs.unlinkSync(fF); } catch (e) { /* */ }
++    process.exit(0);
++  }
++  try { fs.writeFileSync(fF, String(n + 1)); } catch (e) { /* */ }
++  process.stderr.write('✗ CANDADO REVISORA (docs/REVISORA.md §0), freno ' + (n + 1) + '/' + MAX_FRENOS + ':\n- ' + m.join('\n- ') + '\n');
++  process.exit(2);
++}
+diff --git a/tests/sim/revisora_vuelta.js b/tests/sim/revisora_vuelta.js
+new file mode 100644
+index 0000000..332d73f
+--- /dev/null
++++ b/tests/sim/revisora_vuelta.js
+@@ -0,0 +1,76 @@
++// CANDADO DE LA REVISORA, parte 1 (docs/REVISORA.md §0, dueño 11-12: «un documento con candados que obligue a la revisora a
++// revisiones puntuales, análisis de tiempo, análisis de los problemas del ejecutor y arreglo de raíz»).
++// Cada vuelta de la revisora ES este comando. Mide desde GitHub (no de lo que diga otra sesión):
++//   - minutos desde la última APK CON CÓDIGO DE LA APP (las de solo herramientas/docs no cuentan: APK 3302, 11-12);
++//   - APK publicadas sin código de la app (desperdicio de ~40 min de CI + APK que el dueño no quiere);
++//   - revisión rev/* en curso demasiado larga, verde sin publicar, roja sin arreglo.
++// y OBLIGA a apuntar el estado del ejecutor (--ejecutor) y, si hay alertas, la acción tomada para cada una (--accion).
++// Apunta la vuelta en builds/revisora.log (una línea JSON); gancho_revisora.js no deja cerrar el turno sin vuelta reciente.
++// Uso: node tests/sim/revisora_vuelta.js --ejecutor "zona deslizar 61/337, 26 min; quieto 0 min" --accion "…"
++//      node tests/sim/revisora_vuelta.js --solo-medir      (mide e imprime; no cuenta como vuelta)
++// Prueba: node tests/sim/revisora_vuelta.test.js
++'use strict';
++const fs = require('fs');
++const path = require('path');
++const { execFileSync } = require('child_process');
++const ROOT = path.resolve(__dirname, '../..');
++const LOG = path.join(ROOT, 'builds/revisora.log');
++const REPO = process.env.NEXO_REPO || 'maurizio-bot/nexo-app';
++// Lo que entra en la APK. Lo demás (docs/, tests/, tools/, .claude/, NOVEDADES, .gitignore, .github/…) es del método.
++const APP = /^(src|plugins|android|ios|public|dist|resources)\/|^(capacitor\.config\.[a-z]+|package(-lock)?\.json|index\.html|webpack\.[^/]*|babel\.config\.[a-z]+)$/;
++const T = { avisoMin: 150, atrasoMin: 180, revLentaMin: 50, verdeSinPublicarMin: 10, rojoSinArregloMin: 30 };
++const esApp = (archivos) => archivos.some((f) => APP.test(f));
++const mx = (iso) => new Date(new Date(iso).getTime() - 6 * 3600e3).toISOString().slice(11, 16);
++const min = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
++const gh = (ruta) => JSON.parse(execFileSync('gh', ['api', ruta], { encoding: 'utf8', timeout: 30000, maxBuffer: 64 << 20 }));
++
++// Análisis puro (se prueba con datos inventados): runs = workflow_runs de GitHub; archivosDe(apkAnt, apk) → nombres cambiados.
++function analiza(runs, archivosDe, ahora) {
++  const alertas = [];
++  const apks = runs.filter((r) => r.head_branch === 'NEXOCHAT' && r.conclusion === 'success').sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
++  const revs = runs.filter((r) => /^rev\//.test(r.head_branch)).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
++  let ultimaApp = null;
++  const sinApp = [];
++  for (let i = 0; i < apks.length - 1 && i < 8; i++) {
++    let arch = null; try { arch = archivosDe(apks[i + 1].head_sha, apks[i].head_sha); } catch (e) { arch = null; }
++    if (arch === null) continue;
++    if (esApp(arch)) { if (!ultimaApp) ultimaApp = apks[i]; } else if (min(apks[i].updated_at, ahora) < 24 * 60) sinApp.push(apks[i]);
++  }
++  for (const a of sinApp) alertas.push({ k: 'apk_sin_app', txt: 'APK #' + a.run_number + ' (' + mx(a.updated_at) + ') salió sin código de la app: eso va con [skip ci]. Causa en subir.js/ejecutor, arreglarla de raíz.' });
++  const reloj = ultimaApp ? min(ultimaApp.updated_at, ahora) : null;
++  if (reloj !== null && reloj > T.atrasoMin) alertas.push({ k: 'atraso', txt: 'ATRASO: ' + reloj + ' min desde la última APK con código de app (#' + ultimaApp.run_number + ', ' + mx(ultimaApp.updated_at) + '); tope 180. Medir qué la frena y quitarlo.' });
++  else if (reloj !== null && reloj > T.avisoMin) alertas.push({ k: 'reloj', txt: 'Reloj: ' + reloj + ' min desde la APK #' + ultimaApp.run_number + ' con código de app; faltan ' + (T.atrasoMin - reloj) + '. ¿Qué paquete sale y cuándo?' });
++  const rev = revs[0];
++  for (const x of revs.filter((x) => x.status !== 'completed' && min(x.created_at, ahora) > T.revLentaMin)) alertas.push({ k: 'rev_lenta', txt: x.head_branch + ' lleva ' + min(x.created_at, ahora) + ' min (normal 37–42): ver qué parte tarda.' });
++  if (rev && rev.conclusion === 'success') {
++    const pub = apks.find((a) => new Date(a.created_at) >= new Date(rev.updated_at));
++    const sinPub = min(rev.updated_at, ahora);
++    if (!pub && sinPub > T.verdeSinPublicarMin) alertas.push({ k: 'verde_sin_publicar', txt: rev.head_branch + ' verde hace ' + sinPub + ' min y sin publicar (o era solo herramientas: entonces no debió ir a rev/*).' });
++  }
++  if (rev && rev.conclusion === 'failure' && min(rev.updated_at, ahora) > T.rojoSinArregloMin) alertas.push({ k: 'rojo', txt: rev.head_branch + ' rojo hace ' + min(rev.updated_at, ahora) + ' min sin revisión nueva: raíz ≤ 30 min o revertir.' });
++  return { reloj, ultimaApp: ultimaApp && ultimaApp.run_number, rev: rev && (rev.head_branch + ' ' + (rev.conclusion || rev.status)), alertas };
++}
++
++function arg(n) { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; }
++function ultimaVuelta() {
++  try { const l = fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean); return JSON.parse(l[l.length - 1]); } catch (e) { return null; }
++}
++module.exports = { analiza, esApp, ultimaVuelta, LOG, T };
++
++if (require.main === module) {
++  const ahora = new Date().toISOString();
++  const runs = gh('repos/' + REPO + '/actions/runs?per_page=60').workflow_runs;
++  const r = analiza(runs, (a, b) => gh('repos/' + REPO + '/compare/' + a + '...' + b).files.map((f) => f.filename), ahora);
++  console.log('Vuelta ' + mx(ahora) + ' (México) · última APK con app: #' + r.ultimaApp + ' hace ' + r.reloj + ' min · rev: ' + r.rev);
++  for (const a of r.alertas) console.log('  ⚠ ' + a.txt);
++  if (!r.alertas.length) console.log('  ✓ sin alertas de tiempo');
++  if (process.argv.includes('--solo-medir')) process.exit(0);
++  const ejecutor = (arg('--ejecutor') || '').trim(), accion = (arg('--accion') || '').trim();
++  const falta = [];
++  if (ejecutor.length < 15) falta.push('--ejecutor "<qué hace, avance de su zona/CI (hechas/total, min), min quieto, trabas>" (de get_session + list_events, ≥ 15 letras)');
++  if (r.alertas.length && accion.length < 20) falta.push('--accion "<qué hiciste por CADA alerta: mensaje al ejecutor, parche de raíz (rama), aviso al dueño>"');
++  if (falta.length) { console.log('✗ La vuelta NO cuenta. Falta:\n  - ' + falta.join('\n  - ')); process.exit(1); }
++  fs.mkdirSync(path.dirname(LOG), { recursive: true });
++  fs.appendFileSync(LOG, JSON.stringify({ t: ahora, reloj: r.reloj, ultimaApp: r.ultimaApp, rev: r.rev, alertas: r.alertas.map((a) => a.k), ejecutor, accion }) + '\n');
++  console.log('✓ Vuelta apuntada en builds/revisora.log');
++}
+diff --git a/tests/sim/revisora_vuelta.test.js b/tests/sim/revisora_vuelta.test.js
+new file mode 100644
+index 0000000..74f8824
+--- /dev/null
++++ b/tests/sim/revisora_vuelta.test.js
+@@ -0,0 +1,52 @@
++// Prueba del candado de la revisora (revisora_vuelta.js + gancho_revisora.js). Datos reales del 11-12 (APK 3299 con app, 3302 sin app).
++'use strict';
++const assert = require('assert');
++const RV = require('./revisora_vuelta');
++const GR = require('./gancho_revisora');
++let ok = 0;
++const t = (n, f) => { f(); ok++; console.log('  ✓ ' + n); };
++const run = (n, rama, concl, ini, fin, sha) => ({ run_number: n, head_branch: rama, conclusion: concl, status: concl ? 'completed' : 'in_progress', created_at: ini, updated_at: fin, head_sha: sha });
++const runs = [
++  run(3302, 'NEXOCHAT', 'success', '2026-12-11T11:31:45Z', '2026-12-11T11:36:42Z', 's3302'),
++  run(3301, 'rev/e17ec25', 'success', '2026-12-11T10:45:00Z', '2026-12-11T11:27:23Z', 'r1'),
++  run(3299, 'NEXOCHAT', 'success', '2026-12-11T08:58:53Z', '2026-12-11T09:04:15Z', 's3299'),
++  run(3297, 'NEXOCHAT', 'success', '2026-12-11T05:05:44Z', '2026-12-11T05:11:19Z', 's3297'),
++];
++const archivos = { 's3299...s3302': ['.claude/settings.json', 'tests/sim/gancho_silencio.js', 'NOVEDADES.md'], 's3297...s3299': ['src/js/ble_ack_incoming.js', 'docs/AREAS.md'] };
++const de = (a, b) => archivos[a + '...' + b];
++
++t('APP: src/plugins/android sí; tests/docs/.claude/NOVEDADES no', () => {
++  assert(RV.esApp(['src/x.js'])); assert(RV.esApp(['plugins/nexo-ble/a.kt'])); assert(RV.esApp(['android/app/build.gradle']));
++  assert(!RV.esApp(['tests/sim/zona.js', 'docs/AREAS.md', '.claude/settings.json', 'NOVEDADES.md', '.gitignore']));
++});
++t('la APK 3302 (solo herramientas) no cuenta como APK y se alerta', () => {
++  const r = RV.analiza(runs, de, '2026-12-11T11:52:00Z');
++  assert.strictEqual(r.ultimaApp, 3299);
++  assert(r.alertas.some((a) => a.k === 'apk_sin_app' && /3302/.test(a.txt)));
++});
++t('reloj desde 3299: aviso a 168 min, ATRASO a 181 min', () => {
++  assert(RV.analiza(runs, de, '2026-12-11T11:52:00Z').alertas.some((a) => a.k === 'reloj'));
++  assert(RV.analiza(runs, de, '2026-12-11T12:05:30Z').alertas.some((a) => a.k === 'atraso'));
++});
++t('rev verde sin publicar > 10 min se alerta; publicada no', () => {
++  const sinPub = runs.filter((r) => r.run_number !== 3302);
++  assert(RV.analiza(sinPub, de, '2026-12-11T11:45:00Z').alertas.some((a) => a.k === 'verde_sin_publicar'));
++  assert(!RV.analiza(runs, de, '2026-12-11T11:45:00Z').alertas.some((a) => a.k === 'verde_sin_publicar'));
++});
++t('rev en curso > 50 min se alerta', () => {
++  const r = RV.analiza([run(3400, 'rev/abc', null, '2026-12-11T10:00:00Z', '2026-12-11T10:00:00Z', 'x')].concat(runs), de, '2026-12-11T10:55:00Z');
++  assert(r.alertas.some((a) => a.k === 'rev_lenta'));
++});
++t('gancho: sin vuelta reciente frena; con vuelta reciente deja cerrar', () => {
++  const ahora = Date.parse('2026-12-11T12:00:00Z');
++  assert.strictEqual(GR.motivos([], ahora).length, 1);
++  assert.strictEqual(GR.motivos([{ t: '2026-12-11T11:40:00Z', alertas: [] }], ahora).length, 1);
++  assert.strictEqual(GR.motivos([{ t: '2026-12-11T11:55:00Z', alertas: [] }], ahora).length, 0);
++});
++t('gancho: ATRASO dos vueltas con la misma acción frena', () => {
++  const ahora = Date.parse('2026-12-11T12:00:00Z');
++  const v = (t, acc) => ({ t, alertas: ['atraso'], accion: acc });
++  assert.strictEqual(GR.motivos([v('2026-12-11T11:50:00Z', 'mensaje al ejecutor'), v('2026-12-11T11:56:00Z', 'mensaje al ejecutor')], ahora).length, 1);
++  assert.strictEqual(GR.motivos([v('2026-12-11T11:50:00Z', 'mensaje al ejecutor'), v('2026-12-11T11:56:00Z', 'parche de raíz en rama x')], ahora).length, 0);
++});
++console.log('revisora_vuelta: ' + ok + ' pruebas ✓');

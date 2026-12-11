@@ -3,6 +3,25 @@
 > **Estado (11-12-2026):** VIGENTE · acordado con el dueño el 10-12 y 11-12 · vive en NEXOCHAT (solo documento,
 > `[skip ci]`) · lo lee **cada revisora al empezar**, en vez de transcripciones · manda sobre `docs/parches/revisora_11-12.md`.
 
+## 0. CANDADOS (dueño 11-12: «ya no quiero excusas») — mandan sobre todo lo demás de este documento
+**Por qué:** 11-12 la revisora no midió tiempos hasta que el dueño lo pidió: 3 h sin APK con app, una APK (3302) de solo herramientas
+que no debía salir, y las trabas del ejecutor llegaron al dueño antes que a la revisora. Medido en 2 días: 4 de 12 intervalos > 3 h
+(3 h 09–3 h 53); la causa principal es la zona local (300+ pruebas, hasta 2,5 h), no el CI (37–42 min).
+
+| # | Candado | Cómo se hace cumplir |
+|---|---|---|
+| C1 | **Rol:** al empezar, la revisora crea `.claude/rol_revisora` (vacío, ignorado por git). Sin él los ganchos no la reconocen. | Encargo de `create_session` de cada revisora; `gancho_revisora.js` |
+| C2 | **Vuelta puntual cada ≤ 10 min (5 con atraso o aviso)**, siempre con `node tests/sim/revisora_vuelta.js --ejecutor "…" [--accion "…"]` y un solo `send_later` pendiente. | El gancho Stop no deja cerrar el turno sin vuelta en 12 min (hasta 3 frenos; si se fuerza, queda «cierre forzado» en `builds/revisora.log`) |
+| C3 | **Tiempos desde GitHub, no de lo que diga una sesión:** minutos desde la última APK **con código de la app**, revisión lenta (> 50 min), verde sin publicar (> 10), rojo sin arreglo (> 30), APK sin código de la app. | `revisora_vuelta.js` los mide y alerta: aviso a 150 min, ATRASO a 180 |
+| C4 | **Estado del ejecutor en cada vuelta**: qué hace, avance de su zona/CI (hechas/total, min), min quieto, trabas. Se averigua (get_session + list_events con kinds), no se espera a que lo cuente. | Sin `--ejecutor` (≥ 15 letras) la vuelta no cuenta |
+| C5 | **Cada alerta lleva acción en la misma vuelta**: mensaje con la acción concreta, parche de raíz o aviso al dueño (1 línea). | Sin `--accion` con alertas la vuelta no cuenta |
+| C6 | **Raíz, no repetición:** ATRASO dos vueltas con la misma acción = no se arregló → medir la causa y dejar el arreglo robusto (parche con prueba roja antes/verde, §6) o avisar al dueño. Si una traba se repite 2 veces, va a §8 con su candado. | `gancho_revisora.js` frena con ATRASO + acción repetida |
+| C7 | **Antes de cada `subir.js revisar` del ejecutor**: el diff toca la app (src/, plugins/, android/…). Si no, `[skip ci]` sin APK. | `revisora_vuelta.js` alerta toda APK sin app; `subir.js` lo niega (parche zona_bloques_11-12) |
+
+Activación: `revisora_vuelta.js`, `gancho_revisora.js` y su prueba van en la rama `claude/candado-revisora-11-12`; registrar el gancho
+en `.claude/settings.json` (Stop) y `.claude/rol_revisora` en `.gitignore` es B5 → lo aplica la sesión de trabajo en modo Default.
+Mientras no esté aplicado, la revisora corre el script de su rama igual en cada vuelta (C2–C5 valen ya).
+
 ## 1. Para qué existe
 El dueño: «que apoyes a la sesión que está trabajando para que no se pare y no se tarde más del tiempo que debe… lo que no quiero
 es que te pongas a hacer el trabajo del que está trabajando en el código». La revisora **vigila y apoya**: que el trabajo se haga
