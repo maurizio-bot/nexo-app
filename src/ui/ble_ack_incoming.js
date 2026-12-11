@@ -646,7 +646,6 @@ export const ackIncoming = {
     var peerLastSeq = msg.l || 0;
     var peerNexoId = msg.fr || msg.from;
     if (!self._syncFromLinkOwner(deviceId, peerNexoId)) return;
-    if (msg.p === 1 && typeof self.syncPull === 'function') self.syncPull(peerNexoId, true); // deslizó el otro: hasta igual aquí también
     var myLastSeq = 0;
     if (window.vaultLoadMessages && peerNexoId) {
       // dueño 09-12: mi resumen va DESPUÉS de que entre lo recibido (si no, el otro ve «me falta» lo que ya me llegó y lo reenvía)
@@ -782,7 +781,6 @@ export const ackIncoming = {
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
         var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n };
         if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
-        try { var pl = self._syncPulling && self._syncPulling(snx); if (pl && !pl.told) { ssObj.p = 1; pl.told = true; } } catch (eP) {} // deslizar: el otro también va hasta igual
         var payload = JSON.stringify(ssObj);
         if (self.ble && self.ble._sendMessageNative) {
           self.ble._sendMessageNative(deviceId, payload, null).catch(function(){});
