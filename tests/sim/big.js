@@ -98,7 +98,10 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
     if (WD || L2) B.native.setOffline(true); else B.native.setWifi(null);
     r.tras_corte_A = await wait(() => /Toca para reintentar/.test(sub(card(A, 'corte.zip', true))), 60) ? sub(card(A, 'corte.zip', true)) : sub(card(A, 'corte.zip', true));
     if (WD || L2) B.native.setOffline(false); else { B.native.setWifi('casa'); A.win.bleInterface.lan.start(); B.win.bleInterface.lan.start(); }
-    await wait(() => !!A.win.bleInterface.bigFiles.route(nxB), 60);
+    // 11-12 (CI #3303, medido): esperar el camino DE ESTE MODO, no cualquiera. Con el Bluetooth listo route() da 'l2' al momento
+    // y el reintento salía por L2CAP (~100 KB/s: 24 MB ≈ 250 s > 240 s) si el Wi-Fi tardaba > 1,5 s en volver (CI cargado).
+    const viaModo = WD ? 'wd' : L2 ? 'l2' : 'lan';
+    await wait(() => A.win.bleInterface.bigFiles.route(nxB) === viaModo, 60);
     await sleep(1500);
     click(A.win, card(A, 'corte.zip', true));
     r.tras_reintentar_llega = await wait(() => /Toca para abrir/.test(sub(card(B, 'corte.zip', false))), 240);
