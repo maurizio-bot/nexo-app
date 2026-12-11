@@ -4,10 +4,10 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 10-12-2026 20:40 México · por `session_011rdCWV7MpvXWzbhaqYBNSx` (cierre por contexto, ~190 000 tokens).
+**Escrito:** 10-12-2026 20:42 México · por `session_011rdCWUiV9oXtjSDU1cRvin` (al día; sesión en curso).
 
 ## Ahora
-- **Método B16–B26 publicado** en NEXOCHAT (e17cc4a, #3292 verde, sin APK). Última APK: 3290 = P6. Candado suelto.
+- **Método B16–B26 publicado** en NEXOCHAT (e17cc4a, #3292 verde, sin APK). APK 3290 publicada y verde (= P6). Candado: session_011rdCWUiV9oXtjSDU1cRvin (paquete a).
 - `cobertura_baja.js` no ve el mapa: la red de la sesión niega `productionresultssa*.blob.core.windows.net` (descarga de artefactos).
 - **`puente-espera`** (sobre `rele-mudo-b9`): arreglo diag. 3290 — la espera del puente (`ble_relay.js` _hopFail) no subía con
   tandas intercaladas («otra vez en −3566 s», ACK timeout ×106/día a Stefany). Roja antes medida (`puentereint` intercaladas=false).
