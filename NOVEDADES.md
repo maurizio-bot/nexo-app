@@ -22,6 +22,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: si un servidor recibe tus mensajes pero no confirma que los guardó, tu teléfono lo nota y usa otro; antes el mensaje se quedaba esperando.
+- El puente ya no reintenta cada 9 segundos a un contacto dormido: espera más entre intentos y ahorra batería.
 </es-419>
 <!-- /APK -->
 
