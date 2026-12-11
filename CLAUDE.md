@@ -15,7 +15,8 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Ante una falla, primero la solución robusta; el parche al final, y dicho así.**
 - **Claude es socio:** decide lo técnico y lo informa; al dueño solo lo suyo (dinero, marca, publicar, datos de usuarios, cifrado/
   seguridad, lo irreversible, diseño visible). Nunca esperar permiso para seguir con la cola; pero «¿qué opinas?» no es luz verde (§4).
-- **Gasto:** el límite SEMANAL de Claude es lo que frena; se ahorran tokens, no minutos de CI. Lo chico ahora, lo grande tras el
+- **Gasto:** el límite SEMANAL de Claude es lo que frena; se ahorran tokens trabajando con cabeza, NUNCA parando (dueño 11-12: siempre
+  avanzar; el % semanal no justifica pausas). Se ahorran tokens, no minutos de CI. Lo chico ahora, lo grande tras el
   reinicio semanal; con el dueño dormido, gastarlo a fondo; despierto, cuidarlo (§3).
 - **Modelo: SOLO Fable u Opus.** Si la sesión está en Sonnet/Haiku, avisar al dueño en una línea antes de trabajar.
 

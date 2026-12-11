@@ -44,7 +44,10 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
   de trabajo. Lo aplica la sesión de trabajo (B5 con el dueño cuando toca bloqueos).
 - **Código de la app:** NO lo arregla. Señala la causa medida y lo exige de raíz. Solo en casos puntuales, en que la sesión de trabajo no
   encuentra una solución robusta, propone una, y la decisión, la prueba (zona, CI) y la responsabilidad son de ella.
-- **Nunca:** tocar NEXOCHAT, el candado ni las ramas de trabajo; hacer el trabajo de la cola; reglas nuevas sin causa medida.
+- **Documentos al día (dueño 11-12: «tu tarea es mantener los documentos actualizados»):** en cada vuelta, si una APK verde no está en
+  AREAS/PLAN_TOP3/TRASPASO, los corrige ella misma con commit `[skip ci]` directo a NEXOCHAT (solo documentos, `git rebase` antes de
+  subir). Candado: `docs_al_dia.js` frena el cierre si AREAS no nombra la última APK verde.
+- **Nunca:** tocar código ni `tests/` en NEXOCHAT, el candado ni las ramas de trabajo; hacer el trabajo de la cola; reglas nuevas sin causa medida.
 
 ## 6. Cómo entrega
 - Parche en su rama, `[skip ci]`, que aplique limpio sobre NEXOCHAT (comprobado con `git apply --check`), con su prueba (roja antes /

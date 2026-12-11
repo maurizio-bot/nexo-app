@@ -138,7 +138,8 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
    - **R5. Documentos:** `AREAS` al día (lo hecho, con su APK), `INDICE`, lo viejo al historial. Con `[skip ci]`.
    - **R6. Mejoras reales de código sin paquete** (lo chico de `AREAS` «Orden de trabajo» con [sin dueño]): como R1.
 3. **Cuándo SÍ se cierra el turno:** (a) una decisión del dueño que frena todo lo que queda (raro: regla 2 de «Trabajo sin el dueño»);
-   (b) cierre por contexto (B10) o tema terminado → relevo; (c) límite semanal agotado. Fuera de eso, cerrar con «espero…» es estar
+   (b) cierre por contexto (B10) o tema terminado → relevo; (c) límite semanal AGOTADO (100 %: el sistema ya no deja trabajar). El % semanal alto NO es motivo para parar ni para esperar
+   (dueño 11-12: «debe ahorrar tokens, pero eso no quiere decir que tiene que estar parado»). Fuera de eso, cerrar con «espero…» es estar
    parado.
 4. **Forzado (B22, `gancho_stop.js`):** con una espera en curso (`zona.js` corriendo en el contenedor, o el CI de lo subido en curso con
    su revisión programada) y sin trabajo nuevo en 20 min (ningún commit de una rama local ni archivo cambiado, en el repo o en un
