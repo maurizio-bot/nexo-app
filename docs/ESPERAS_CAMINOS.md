@@ -31,6 +31,9 @@ Orden = impacto para el usuario. Archivo:línea sobre fc767c5.
 | 12 | BT | Keepalive: `onReadRemoteRssi` con status≠0 se descarta (PluginGatt.kt:161) | No decide nada | Fallo de RSSI = señal para lanzar el latido (Parte 2), no corte directo |
 | 13 | Calidad | `calladoMalo` (BT) y `sinOkMalo` (internet) sin productor (core/ruta/calidad.js:10, :12) | Nunca dan «malo» | Alimentarlos o quitarlos |
 
+> **#8 (internet), re-verificar antes de tocar:** el (b)9 de la APK 3294 cambió la sonda de relés (`net_relays.js`: vivo = contestó la
+> pregunta o un OK).
+
 ## Parte 2 — Cortes mudos: cuándo pasan y cuándo latir
 Un corte mudo no avisa. Solo se descubre preguntando («¿sigues ahí?») y viendo que no contesta. La clave es **cuándo** preguntar
 (por contexto, no cada X segundos a ciegas) y **cuánto** esperar la respuesta (lo medido, no una constante).
@@ -61,3 +64,43 @@ oculta, no se late: no hay nadie esperando y se ahorra batería.
 4. Wi-Fi Direct #10, Jump #11, calidad #12–#13.
 5. Parte 2: plazo del latido por lo medido + latido al volver a la app y al bajar la señal.
 Cada uno con prueba sim «roja antes» que mida el tiempo hasta el cambio (hoy vs. después) y contraprueba de que el camino vuelve solo.
+
+## Aceptación (plan externo de redes 3294, revisado 11-12)
+> Revisado por la revisora (11-12): no son pendientes nuevos; es la lista de comprobación de los paquetes de arriba (AREAS «Orden de
+> trabajo 1»). Del plan NO se adopta: 2 teléfonos físicos por bloque, 30 repeticiones por caso, CI completo antes de empezar (lo cubre
+> la nocturna de 02:00) ni el bloque de 10–20 teléfonos (solo en simulación).
+
+### A. Tiempos de aceptación por evento
+| Evento | Objetivo |
+|---|---|
+| Error explícito de socket o enlace (con código) | Decisión ≤ 1 s |
+| Camino alternativo ya listo | El envío sigue ≤ 2 s |
+| Aparece un camino nuevo o vuelve uno mejor | Se reconsidera ≤ 2 s; para subir de rango hacen falta 8 lecturas (histéresis), para bajar 3; un fallo explícito no espera la histéresis |
+| Archivo grande esperando un camino que aparece | Empieza ≤ 2 s |
+| WebSocket que no completa la conexión | Tiempo de espera definido; no bloquea intentos siguientes |
+| Reinicio con mensaje pendiente | Se reanuda sin duplicado ni pérdida |
+| Jump | Custodia confirmada solo después de guardar en disco |
+
+Estos tiempos valen para hechos explícitos y caminos ya listos, no para descubrir o montar un camino que aún no existe.
+
+### B. Arreglos que NO se aceptan
+- Bajar todos los tiempos de espera sin distinguir la causa.
+- Desactivar un camino para que no falle.
+- Reintentar más veces el mismo camino sin un hecho nuevo.
+- Confirmar un mensaje antes de guardarlo.
+- Marcar en línea a un contacto por tener su id de internet guardado.
+- Duplicar la política en Kotlin y JS, o cambiar el orden de caminos dentro de un transporte (manda `elegir()`).
+- `catch` vacío donde el decisor necesita el error.
+- Tratar «conectado» como «entregado».
+- Dar algo por arreglado solo porque se acortó un tiempo de espera.
+
+### C. Códigos de causa (ampliación de `src/core/ruta/motivos.js`, no un catálogo nuevo)
+LOCAL_RADIO_OFF, NETWORK_NONE, CONNECTION_REFUSED, NO_ROUTE, HOST_UNREACHABLE, REMOTE_CLOSED, REMOTE_OUT_OF_RANGE, GATT_STACK_FAILURE,
+GATT_SUBSCRIPTION_FAILED, WIFI_DIRECT_JOIN_FAILED, SOCKET_TIMEOUT, ACK_TIMEOUT, REMOTE_APP_UNAVAILABLE, RATE_LIMITED, RELAY_REJECTED,
+BRIDGE_HOP_LOST, STORAGE_COMMIT_FAILED. Cada código con su acción: abandonar el camino, reintentar el montaje, conservar el mensaje,
+cambiar de camino o esperar un hecho nuevo. «App remota dormida» NO equivale a «camino caído». Al pasarlos al código: reutilizar los
+motivos que ya existan con otro nombre en vez de duplicarlos.
+
+### Registro
+Si se amplía `[RUTA]` con clave=valor, que siga siendo compatible con el formato actual y con `tools/tiempos_conexion.cjs`; sin
+contenido de mensajes, claves ni direcciones completas.

@@ -83,14 +83,14 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
 
 | # | Área | % | Estado en una línea |
 |---|---|---|---|
-| 1 | Seguridad | **60 %** | Cifrado sólido y auditado; plan de ataque 07-12 y prueba destructiva 3247 arreglados (3248–3257); falta la segunda ronda de ataques en teléfonos, Fénix Entorno y la auditoría final. Detalle en el privado. |
+| 1 | Seguridad | **56 %** | Cifrado sólido y auditado; plan de ataque 07-12 y prueba destructiva 3247 arreglados (3248–3257); falta la segunda ronda de ataques en teléfonos, Fénix Entorno y la auditoría final. Detalle en el privado. |
 | 2 | Conexión y robustez | **58 %** | Bluetooth, internet, Wi-Fi, Jump y puente funcionan; cambio de camino E1–E3 y mando a `elegir()` hechos, entrega con la app cerrada en prueba; falta el gemelo Kotlin, las esperas por hechos (09-12), la coordinación entre dos (P2–P4), los caminos nuevos (Wi-Fi Aware…), la auditoría de caminos y el modo multitud. Medición de internet: `CALIDAD_CAMINOS.md` §6. |
 | 3 | Mensajes y chat | **77 %** | Todo lo básico hecho, editor de fotos, lista de quién ve mis estados, voz en Opus y adjuntos por su contenido real; visor, varias fotos, buscador, encuestas, temporales y bloquear en prueba; falta el texto en el aviso con la app cerrada, las notas de vídeo y el punto de encuentro. |
 | 4 | Llamadas | **67 %** | Voz, vídeo, grupo, dos a la vez, pantalla compartida y auricular/altavoz automático (03-12) hechos; la llamada que cambia de camino (E4, 07-12) en prueba; falta el eco, el gasto de datos por relés y sin DTX. |
-| 5 | Interfaz | **74 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); bienvenida ≤ 40 s hecha (05-12, §1.9 l; falta probarla en teléfonos). |
+| 5 | Interfaz | **71 %** | 5 idiomas, estilo unificado, nombre Nexbeat y logo E2, sin ✕ (gestos); estados en su pantalla y modo sol en prueba; sin avisos de camino en la de tienda (04-12); bienvenida ≤ 40 s hecha (05-12, §1.9 l; falta probarla en teléfonos). |
 | 6 | Negocio y dinero | **23 %** | Plan y estudios hechos, cobros fase 1; lo demás va con la tienda y EDC. Detalle en el privado. |
 | 7 | Publicación | **54 %** | Cuenta, paquete, privacidad, ficha, página de invitación y diagnóstico escondido hechos; targetSdk 36 y versión de tienda en código (falta probar el AAB); faltan formularios, capturas, probadores y prueba cerrada (iPhone: en paralelo, lista aparte en el privado `negocio/IOS_PROPUESTA.md` — dueño 09-12). |
-| | **Global** | **60 %** | Media ponderada por el peso de cada área (09-12: 170,4 / 282; sin iPhone: 60 %). |
+| | **Global** | **60 %** | Media ponderada por el peso de cada área (11-12: 170,4 / 286, con 4 pendientes nuevos de la auditoría externa 3294; sin iPhone: 60 %). |
 
 ## 🔴 Problemas grandes (al día 09-12; la lista del 19-11 con su detalle: `docs/historial/PENDIENTES_hasta_2026-12-01.md` y este archivo en git)
 1. **Cambio de camino por calidad medida** (bueno / intermedio = preparar alternativa con el otro / malo = cambiar; `DECISIONES_30-11.md` §7)
@@ -148,7 +148,7 @@ No cambian el plan del fin de semana (obligatorio). Lo que ya está en la lista 
 
 Pesos de cada área (hecho / total, 09-12, APK 3248; diagnósticos viejos de §2 → `docs/historial/AREAS_diagnosticos_viejos_hasta_2026-12-04.md`): 1 → 19,4/36 · 2 → 46,2/78 · 3 → 33,8/44 · 4 → 22,8/34 · 5 → 18,4/25 · 6 → 5/22 · 7 → 16,8/31.
 
-## 1. Seguridad — 60 %
+## 1. Seguridad — 56 %
 Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 
 ## 2. Conexión y robustez — 58 %
@@ -289,7 +289,7 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - «Rechazar» con la app cerrada firmado por el nativo, para que el que llama se entere al momento (§4.7). [dueño: seguridad (firma)]
 - Llamadas por internet que caen a relés con datos móviles: sin servidor TURN propio no hay arreglo completo (espera ingresos). [dueño: con ingresos]
 
-## 5. Interfaz — 74 %
+## 5. Interfaz — 71 %
 **Hecho**
 - 5 idiomas (español, italiano, inglés, portugués de Brasil, francés), también en los avisos del teléfono (3121–3123). ×3
 - Estilo unificado con la pantalla de Contactos en toda la app (3140, APK 3071). ×2
@@ -314,6 +314,9 @@ Detalle en el repositorio privado (`nexo-private/AREAS_PRIVADAS.md`).
 - Botón ↓ del chat al subir por el historial: existe pero busca `#nexo-stream` (no existe); enlazarlo a `#messages-container` con `_nxAway` (dueño 09-12). [sin dueño] ×1
 - Juegos: en la estadística falta el Tetris normal y el mejor puntaje del usuario y de sus contactos; 4 botones con símbolo (Tetris Versus: ladrillitos + «VS»; Tetris: ladrillitos; Conecta 4: círculo rojo y amarillo) (dueño 09-12). [sin dueño] ×1
 - Lista de chats: hora del último mensaje por tramos: minutos (< 1 h), «hace 3 h 20 min» (< 24 h), días (< 1 semana), semanas (< 4), meses (dueño 09-12). [sin dueño] ×1
+- Tamaño de letra del sistema (auditoría externa 3294, I5; DUEÑO 11-12 «sí»): hoy la app lo ignora (sin `textZoom`) y bloquea el
+  zoom (`index.html:5`). `textZoom` del WebView = escala de letra de Android × 100, tope 130 %; el pellizco sigue bloqueado. Prueba:
+  capturas a 100/115/130 % en Contactos, chat, Agregar y Ajustes sin cortes ni desbordes. [sin dueño] ×1
 
 **Espera decisión del dueño**
 - Sonidos propios (COLA_DE_PULIDO C). [dueño: marca]
