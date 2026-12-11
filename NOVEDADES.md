@@ -21,12 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: mandar un archivo grande por Wi-Fi ya no hace que la señal con otros contactos de la misma Wi-Fi se vea mala.
-- Arreglado: el aviso de mala conexión de un contacto ya no se repite cuando llega por varios caminos a la vez.
+- Sin cambios visibles: mejora interna de cómo se prueba y se entrega la app.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3299 (11-12-2026)
+- Arreglado: mandar un archivo grande por Wi-Fi ya no hace que la señal con otros contactos de la misma Wi-Fi se vea mala.
+- Arreglado: el aviso de mala conexión de un contacto ya no se repite cuando llega por varios caminos a la vez.
 
 ### APK 3297 (11-12-2026)
 - «Agregar»: quien está a tu lado sale primero en la lista.
