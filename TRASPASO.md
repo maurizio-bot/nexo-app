@@ -11,8 +11,8 @@
   lo de `tests/sim` cuenta como código → sin `[skip ci]`). Verde → `subir.js publicar 5b7e45a`.
 - **Paquete S deslizar**: rama `deslizar` (worktree `/home/user/wt-deslizar`, se pierde con el contenedor): P1/P6 + `deslizarigual.js`
   en ci.js (todo menos `h1_vuelve`) + NOVEDADES (3299 al historial). Medido: H2 VERDE (antes roja), H1 roja (= P2). Su zona
-  (337 pruebas) iba 109/337 sin fallos; si la sesión no alcanzó a subirla: reaplicar `docs/parches/deslizar_P0P1P6_wip_11-12.patch`
-  + esas dos cosas, zona y `subir.js revisar`.
+  (337 pruebas) iba 109/337 sin fallos; si no se subió: aplicar `docs/parches/deslizar_paquete_11-12.patch` (todo junto)
+  , zona y `subir.js revisar`.
 ## Cola
 a) Publicar rev/5b7e45a.  b) deslizar (arriba) → luego P4 → P3 → P2 (H1) → P5.
 c) **sin ✓✓ con destinatario** (XS, diag_resumen #4): `docs/parches/sin_palomas_11-12.patch` (usage_stats/diag_state + R10 en
