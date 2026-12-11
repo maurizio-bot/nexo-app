@@ -1,0 +1,568 @@
+diff --git a/tests/sim/cobertura_hook.js b/tests/sim/cobertura_hook.js
+index 8d8e75a..0c9c8d2 100644
+--- a/tests/sim/cobertura_hook.js
++++ b/tests/sim/cobertura_hook.js
+@@ -1,10 +1,11 @@
+ // PROTOCOLO DE ZONA, paquete 1 (dueño 09-12 ~22:50, docs/parches/protocolo_zona.md): MAPA MEDIDO de qué código de la app ejecuta
+ // cada prueba. Se carga en cada proceso de Node de una prueba con NODE_OPTIONS=--require (solo si NX_COB_DIR está puesto: ci.js lo
+-// pone con CI_COBERTURA=1, el CI en cada batería completa). Mide con el perfilador de V8 en modo «binario» (función ejecutada sí/no,
+-// sin contar llamadas ni bloques): es lo más barato que da V8, para no mover los tiempos de las pruebas.
++// pone con CI_COBERTURA=1, el CI en cada batería completa). Mide con el perfilador de V8 en modo «binario» (sin contar llamadas).
++// v2 (11-12, docs/parches/zona_bloques_11-12.md): también por BLOQUES (detailed: true, sigue binario): una línea dentro de un `if` que
++// casi nadie toma ya no elige las ~300 pruebas que ejecutan la función. Coste: algo más de tiempo en el CI (se mide en el primer run).
+ //  · JSDOM: el bundle corre en este mismo proceso (vm) → sus funciones salen en la cobertura del proceso.
+ //  · Chromium (playwright): cada página nueva abre su perfilador por CDP; se recoge al cerrar el navegador.
+-// Al salir escribe NX_COB_DIR/<pid>_<azar>.json = { prueba, scripts: { 'app.<hash>.chunk.js': [[inicio, nombre] de cada función ejecutada] } }.
++// Al salir escribe NX_COB_DIR/<pid>_<azar>.json = { prueba, scripts: { 'app.<hash>.chunk.js': [[inicio, nombre, [[ini, fin] de cada bloque NO corrido]?] de cada función ejecutada] } }.
+ // cobertura_mapa.js lo convierte en el mapa prueba → archivo de src → funciones.
+ 'use strict';
+ const DIR = process.env.NX_COB_DIR;
+@@ -20,7 +21,14 @@ if (DIR) {
+       const m = ms ? [null, ms[1]] : BUNDLE.exec(s.url || '');
+       if (!m) continue;
+       const map = vistos[m[1]] || (vistos[m[1]] = new Map());
+-      for (const f of s.functions || []) if (f.ranges && f.ranges[0] && f.ranges[0].count > 0) map.set(f.ranges[0].startOffset, f.functionName || '');
++      for (const f of s.functions || []) {
++        if (!(f.ranges && f.ranges[0] && f.ranges[0].count > 0)) continue;
++        // v2 (11-12, zona por BLOQUES): los trozos de la función que NO corrieron (count 0). Cada toma solo cuenta lo de su ventana, así
++        // que lo «no corrido» final es lo que no corrió en NINGUNA toma (intersección).
++        const sin = f.ranges.slice(1).filter((r) => r.count === 0).map((r) => r.startOffset + ':' + r.endOffset);
++        const prev = map.get(f.ranges[0].startOffset);
++        map.set(f.ranges[0].startOffset, { nombre: f.functionName || '', sin: prev ? prev.sin.filter((x) => sin.includes(x)) : sin });
++      }
+     }
+   };
+   let ses = null;
+@@ -29,7 +37,7 @@ if (DIR) {
+     ses = new inspector.Session();
+     ses.connect();
+     ses.post('Profiler.enable');
+-    ses.post('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
++    ses.post('Profiler.startPreciseCoverage', { callCount: false, detailed: true });
+   } catch (e) { ses = null; }
+ 
+   // Chromium: se envuelve playwright.chromium.launch para que cada página mida desde que nace
+@@ -70,7 +78,7 @@ if (DIR) {
+             ctxNuevo(page.context());
+             const cdp = await page.context().newCDPSession(page);
+             await cdp.send('Profiler.enable');
+-            await cdp.send('Profiler.startPreciseCoverage', { callCount: false, detailed: false });
++            await cdp.send('Profiler.startPreciseCoverage', { callCount: false, detailed: true });
+             sesiones.set(page, cdp);
+             const pc0 = page.close.bind(page);
+             page.close = async (...c) => { await recoge([page]); return pc0(...c); };
+@@ -94,7 +102,7 @@ if (DIR) {
+     // la sesión del propio hilo contesta en el acto (síncrono): se puede leer dentro de «exit»
+     if (ses) { try { ses.post('Profiler.takePreciseCoverage', (err, r) => { if (!err) junta(r.result); }); } catch (e) { /* sin perfilador */ } }
+     const scripts = {};
+-    for (const k of Object.keys(vistos)) if (vistos[k].size) scripts[k] = [...vistos[k]].sort((a, b) => a[0] - b[0]);
++    for (const k of Object.keys(vistos)) if (vistos[k].size) scripts[k] = [...vistos[k]].map(([ini, v]) => (v.sin.length ? [ini, v.nombre, v.sin.map((x) => x.split(':').map(Number))] : [ini, v.nombre])).sort((a, b) => a[0] - b[0]);
+     if (!Object.keys(scripts).length) return;
+     try {
+       fs.mkdirSync(DIR, { recursive: true });
+diff --git a/tests/sim/cobertura_mapa.js b/tests/sim/cobertura_mapa.js
+index 618faca..8886123 100644
+--- a/tests/sim/cobertura_mapa.js
++++ b/tests/sim/cobertura_mapa.js
+@@ -41,6 +41,40 @@ function funcionesSrc(texto) {
+   const ast = acorn.parse(texto, { ecmaVersion: 'latest', sourceType: 'module', locations: true, allowHashBang: true });
+   return recorre(ast, []).map((f, i) => ({ i, ini: f.loc.start.line, fin: f.loc.end.line }));
+ }
++// v2 (11-12, zona por BLOQUES, docs/parches/zona_bloques_11-12.md): SENTENCIAS de una función (sin entrar en sus funciones de dentro),
++// en preorden por inicio. Webpack (development, sin babel) solo cambia nombres importados por expresiones: no añade ni quita sentencias,
++// así que el orden k de una sentencia es el mismo en el bundle y en src (--revisa lo comprueba con la «firma» de cada archivo).
++const ES_SENT = /(Statement|Declaration)$|^SwitchCase$/;
++function sentencias(fn) {
++  const out = [];
++  const pila = [fn.body];
++  while (pila.length) {
++    const n = pila.pop();
++    if (!n || typeof n.type !== 'string' || ES_FN.test(n.type)) continue;
++    if (ES_SENT.test(n.type)) out.push(n);
++    const hijos = [];
++    for (const k of Object.keys(n)) {
++      if (k === 'loc') continue;
++      const v = n[k];
++      if (Array.isArray(v)) for (const x of v) { if (x && typeof x.type === 'string') hijos.push(x); }
++      else if (v && typeof v.type === 'string') hijos.push(v);
++    }
++    hijos.sort((a, b) => b.start - a.start);
++    for (const h of hijos) pila.push(h);
++  }
++  return out.sort((a, b) => a.start - b.start || b.end - a.end);
++}
++// firma de un archivo = cuántas sentencias tiene cada función, en orden (si el bundle y src no coinciden, la zona vuelve a «por función»)
++const firmaDe = (cuentas) => require('crypto').createHash('sha1').update(cuentas.join(',')).digest('hex').slice(0, 12);
++// funciones de src con sus sentencias en líneas: [{ i, ini, fin, sents: [{ k, ini, fin }] }] y la firma del archivo
++function funcionesSrcDet(texto) {
++  const ast = acorn.parse(texto, { ecmaVersion: 'latest', sourceType: 'module', locations: true, allowHashBang: true });
++  const fns = recorre(ast, []).map((f, i) => ({ i, ini: f.loc.start.line, fin: f.loc.end.line, sents: sentencias(f).map((n, k) => ({ k, ini: n.loc.start.line, fin: n.loc.end.line })) }));
++  return { fns, firma: firmaDe(fns.map((f) => f.sents.length)) };
++}
++// «3,5-9,12» ⇄ [3,5,6,7,8,9,12] (el mapa guarda así las sentencias NO corridas, para que no crezca)
++const aRangos = (l) => { const o = []; const s = [...new Set(l)].sort((a, b) => a - b); for (let i = 0; i < s.length; i++) { let j = i; while (j + 1 < s.length && s[j + 1] === s[j] + 1) j++; o.push(j > i ? s[i] + '-' + s[j] : String(s[i])); i = j; } return o.join(','); };
++const deRangos = (t) => { const o = []; for (const p of String(t || '').split(',').filter(Boolean)) { const [a, b] = p.split('-').map(Number); for (let x = a; x <= (b === undefined ? a : b); x++) o.push(x); } return o; };
+ // módulos de src en un archivo del bundle: [{ archivo, ini, fin, fns: [inicio de cada función, en orden] }]
+ function modulosBundle(texto) {
+   const ast = acorn.parse(texto, { ecmaVersion: 'latest', sourceType: 'script' });
+@@ -50,28 +84,46 @@ function modulosBundle(texto) {
+     const n = pila.pop();
+     if (!n || typeof n.type !== 'string') continue;
+     if (n.type === 'Property' && n.key && typeof n.key.value === 'string' && /^\.\/src\/.*\.js$/.test(n.key.value) && n.value && ES_FN.test(n.value.type)) {
+-      const fns = recorre(n.value.body, [], esWebpackD).map((f) => f.start);
+-      mods.push({ archivo: n.key.value.slice(2), ini: n.start, fin: n.end, envoltura: n.value.start, fns });
++      const fnNodos = recorre(n.value.body, [], esWebpackD);
++      const fns = fnNodos.map((f) => f.start);
++      const sents = fnNodos.map((f) => sentencias(f).map((x) => [x.start, x.end]));
++      mods.push({ archivo: n.key.value.slice(2), ini: n.start, fin: n.end, envoltura: n.value.start, fns, sents });
+       continue;
+     }
+     for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach((x) => x && typeof x.type === 'string' && pila.push(x)); else if (v && typeof v.type === 'string') pila.push(v); }
+   }
+   return mods.sort((a, b) => a.ini - b.ini);
+ }
+-module.exports = { funcionesSrc, modulosBundle };
++module.exports = { funcionesSrc, funcionesSrcDet, sentencias, firmaDe, aRangos, deRangos, modulosBundle };
+ 
+ // --junta <salida.json> <parte1.json> …: une los mapas de las partes del CI (cada prueba corre en una sola parte; si sale en dos, se unen)
+ function junta(salida, partes) {
+   const out = { version: 1, generado: new Date().toISOString(), commit: process.env.GITHUB_SHA || null, partes: 0, funciones: {}, pruebas: {} };
++  const ds = [];
+   for (const f of partes) {
+     let d; try { d = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { console.log('✗ parte ilegible: ' + f); continue; }
+-    out.partes++;
++    out.partes++; ds.push(d);
+     Object.assign(out.funciones, d.funciones || {});
+     for (const [t, arch] of Object.entries(d.pruebas || {})) {
+       const p = out.pruebas[t] || (out.pruebas[t] = {});
+       for (const [a, l] of Object.entries(arch)) p[a] = [...new Set((p[a] || []).concat(l))].sort((x, y) => x - y);
+     }
+   }
++  // v2: solo si TODAS las partes son v2 (una v1 no dice qué bloques corrieron → la zona sigue «por función»). Una sentencia queda
++  // «no corrida» en una prueba solo si no corrió en NINGUNA parte donde corrió su función.
++  if (ds.length && ds.every((d) => d.version >= 2 && d.noejec && d.firmas)) {
++    out.version = 2; out.firmas = {}; out.noejec = {};
++    for (const d of ds) Object.assign(out.firmas, d.firmas);
++    for (const [t, arch] of Object.entries(out.pruebas)) for (const [a, fnsT] of Object.entries(arch)) for (const i of fnsT) {
++      let sin = null;
++      for (const d of ds) {
++        if (!((d.pruebas[t] || {})[a] || []).includes(i)) continue;
++        const aqui = deRangos(((d.noejec[t] || {})[a] || {})[i]);
++        sin = sin === null ? aqui : sin.filter((k) => aqui.includes(k));
++      }
++      if (sin && sin.length) ((out.noejec[t] || (out.noejec[t] = {}))[a] || (out.noejec[t][a] = {}))[i] = aRangos(sin);
++    }
++  }
+   fs.mkdirSync(path.dirname(path.resolve(salida)), { recursive: true });
+   fs.writeFileSync(salida, JSON.stringify(out));
+   console.log('Mapa de cobertura junto: ' + out.partes + ' partes, ' + Object.keys(out.pruebas).length + ' pruebas, ' + Object.keys(out.funciones).length + ' archivos de src → ' + salida);
+@@ -92,8 +144,11 @@ if (require.main === module && process.argv[2] === '--junta') {
+   if (process.argv.includes('--revisa')) {
+     let mal = 0;
+     for (const [a, n] of Object.entries(total)) {
+-      let ns = -1; try { ns = funcionesSrc(fs.readFileSync(path.join(ROOT, a), 'utf8')).length; } catch (e) { ns = 'error: ' + e.message; }
+-      if (ns !== n) { mal++; console.log('✗ ' + a + ': bundle ' + n + ' / src ' + ns); }
++      let ns = -1, fs0 = null; try { const d = funcionesSrcDet(fs.readFileSync(path.join(ROOT, a), 'utf8')); ns = d.fns.length; fs0 = d.firma; } catch (e) { ns = 'error: ' + e.message; }
++      if (ns !== n) { mal++; console.log('✗ ' + a + ': bundle ' + n + ' / src ' + ns); continue; }
++      // v2: mismas sentencias por función (si no, la zona de ese archivo vuelve sola a «por función»: no es error, se avisa)
++      const mb = [].concat(...Object.values(porScript)).find((m) => m.archivo === a);
++      if (mb && mb.sents && firmaDe(mb.sents.map((x) => x.length)) !== fs0) console.log('≈ ' + a + ': sentencias distintas entre bundle y src (zona por función en ese archivo)');
+     }
+     console.log((mal ? '✗ ' + mal : '✓ 0') + ' módulos con funciones distintas entre bundle y src (de ' + Object.keys(total).length + ')');
+     if (mal) process.exit(1);
+@@ -103,24 +158,30 @@ if (require.main === module && process.argv[2] === '--junta') {
+     let lo = 0, hi = mods.length - 1, m = null;
+     while (lo <= hi) { const mid = (lo + hi) >> 1; if (mods[mid].ini <= off) { m = mods[mid]; lo = mid + 1; } else hi = mid - 1; }
+     if (!m || off > m.fin) return null;
++    // 11-12: la envoltura del módulo (o el script entero de un módulo de src importado tal cual, offset 0) es su nivel superior (-1), no
++    // la primera función que empiece a < 200 caracteres (antes un módulo cargado «ejecutaba» su primera función)
++    if (off === m.envoltura) return [m.archivo, -1, m];
+     let mejor = -1, dist0 = Infinity;
+     for (let i = 0; i < m.fns.length; i++) { const d = m.fns[i] - off; if (d >= -20 && d <= 200 && Math.abs(d) < dist0) { dist0 = Math.abs(d); mejor = i; } if (d > 200) break; }
+     if (mejor < 0 && Math.abs(off - m.envoltura) <= 200) mejor = -1; else if (mejor < 0) return null;
+-    return [m.archivo, mejor];
++    return [m.archivo, mejor, m];
+   };
+   const pruebas = {};
++  const noej = {}; // prueba → archivo → función → Set(sentencias no corridas), intersección entre procesos
+   let crudosN = 0, sinUbicar = 0;
+   for (const f of fs.existsSync(crudos) ? fs.readdirSync(crudos).filter((x) => x.endsWith('.json')) : []) {
+     let d; try { d = JSON.parse(fs.readFileSync(path.join(crudos, f), 'utf8')); } catch (e) { continue; }
+     crudosN++;
+     const p = pruebas[d.prueba] || (pruebas[d.prueba] = {});
++    const ne = noej[d.prueba] || (noej[d.prueba] = {});
+     for (const [script, lista] of Object.entries(d.scripts || {})) {
+       let mods = porScript[script];
+       if (!mods && /^src\//.test(script)) { // módulo de src importado tal cual: un solo «módulo», el archivo entero
+         try {
+           const t = fs.readFileSync(path.join(path.resolve(build), script), 'utf8');
+           const ast = acorn.parse(t, { ecmaVersion: 'latest', sourceType: 'module', allowHashBang: true });
+-          mods = porScript[script] = [{ archivo: script, ini: 0, fin: t.length, envoltura: 0, fns: recorre(ast, []).map((f) => f.start) }];
++          const fnNodos = recorre(ast, []);
++          mods = porScript[script] = [{ archivo: script, ini: 0, fin: t.length, envoltura: 0, fns: fnNodos.map((f) => f.start), sents: fnNodos.map((f) => sentencias(f).map((x) => [x.start, x.end])) }];
+           total[script] = total[script] || mods[0].fns.length;
+         } catch (e) { continue; }
+       }
+@@ -130,11 +191,23 @@ if (require.main === module && process.argv[2] === '--junta') {
+         const u = ubica(mods, off);
+         if (!u) { sinUbicar++; continue; }
+         (p[u[0]] || (p[u[0]] = new Set())).add(u[1]);
++        if (u[1] < 0) continue; // nivel superior del módulo: sin bloques
++        // v2: sentencias de esta función que caen enteras dentro de un trozo que no corrió en este proceso
++        const st = (u[2].sents || [])[u[1]] || [];
++        const rangos = Array.isArray(x) && Array.isArray(x[2]) ? x[2] : [];
++        const aqui = new Set(); for (let k = 0; k < st.length; k++) if (rangos.some((r) => r[0] <= st[k][0] && st[k][1] <= r[1])) aqui.add(k);
++        const porA = ne[u[0]] || (ne[u[0]] = {});
++        porA[u[1]] = porA[u[1]] === undefined ? aqui : new Set([...porA[u[1]]].filter((k) => aqui.has(k)));
+       }
+     }
+   }
+-  const out = { version: 1, generado: new Date().toISOString(), commit: process.env.GITHUB_SHA || null, funciones: total, pruebas: {} };
++  const out = { version: 2, generado: new Date().toISOString(), commit: process.env.GITHUB_SHA || null, funciones: total, pruebas: {}, firmas: {}, noejec: {} };
+   for (const [t, arch] of Object.entries(pruebas)) { out.pruebas[t] = {}; for (const [a, s] of Object.entries(arch)) out.pruebas[t][a] = [...s].sort((x, y) => x - y); }
++  // v2: firma de cada archivo del bundle (cuántas sentencias tiene cada función) y, por prueba, lo que NO corrió (rangos compactos)
++  for (const mods of Object.values(porScript)) for (const m of mods) if (m.sents) out.firmas[m.archivo] = firmaDe(m.sents.map((x) => x.length));
++  for (const [t, arch] of Object.entries(noej)) for (const [a, fns] of Object.entries(arch)) for (const [i, set] of Object.entries(fns)) {
++    if (set.size) ((out.noejec[t] || (out.noejec[t] = {}))[a] || (out.noejec[t][a] = {}))[i] = aRangos([...set]);
++  }
+   fs.mkdirSync(path.dirname(path.resolve(salida)), { recursive: true });
+   fs.writeFileSync(salida, JSON.stringify(out));
+   console.log('Mapa de cobertura: ' + Object.keys(out.pruebas).length + ' pruebas (' + crudosN + ' procesos), ' + Object.keys(total).length + ' archivos de src' + (sinUbicar ? ', ' + sinUbicar + ' funciones sin ubicar (fuera de src)' : '') + ' → ' + salida);
+diff --git a/tests/sim/es_app.js b/tests/sim/es_app.js
+new file mode 100644
+index 0000000..2c14e74
+--- /dev/null
++++ b/tests/sim/es_app.js
+@@ -0,0 +1,11 @@
++// B27 (dueño 11-12: «esa APK no lleva nada de la aplicación… no tenía que salir»). Causa medida: el paquete de la APK 3302 (rev/e17ec25)
++// solo traía herramientas (.claude/settings.json, tests/sim/gancho_*), documentos, .gitignore y el historial de NOVEDADES.md; el
++// `noEsApp` de subir.js contaba .gitignore y NOVEDADES.md como app → revisión de ~40 min en rev/* y una APK sin cambios de la app.
++// Aquí vive la regla única de «qué entra en la APK» (subir.js revisar/publicar, novedades_nuevas.js, docs_al_dia.js).
++// Lo dudoso (scripts/, infra/, push-sender/, otros archivos de la raíz) sigue contando como app: mejor una APK de más que una de menos.
++'use strict';
++// NOVEDADES.md: solo es la nota del lanzamiento (build-apk.yml la copia a la release); B24 exige su bloque nuevo cuando SÍ cambia la app.
++const RAIZ_NO_APP = /^(\.gitignore|\.gitattributes|\.editorconfig|NOVEDADES\.md)$/;
++const noEsApp = (f) => /^(tests|docs|tools|\.github|\.claude)\//.test(f) || /\.md$/i.test(f) || RAIZ_NO_APP.test(f);
++const tocaApp = (archivos) => (archivos || []).filter(Boolean).some((f) => !noEsApp(f));
++module.exports = { noEsApp, tocaApp };
+diff --git a/tests/sim/ganchos.test.js b/tests/sim/ganchos.test.js
+index c629ac7..e2c7606 100644
+--- a/tests/sim/ganchos.test.js
++++ b/tests/sim/ganchos.test.js
+@@ -153,6 +153,9 @@ try {
+   ok(S.problemas(repo, () => ({ estado: 'verde' })).length === 0, 'B4: limpio y empujado no debe frenar');
+   fs.writeFileSync(path.join(repo, 'src/a.js'), '3\n');
+   ok(S.problemas(repo, () => ({ estado: 'verde' })).some((p) => /sin commit/.test(p)), 'B4: código sin commit frena');
++  // 11-12 (el cierre gastaba turnos en vacío mientras la zona corría en fondo): con SU zona viva no frena, y lo dice en una línea
++  { const notas = []; ok(S.problemas(repo, () => ({ estado: 'verde' }), { zonas: new Map([[repo, 4242]]), notas }).length === 0 && /Zona viva \(pid 4242\)/.test(notas[0] || ''), 'B4 (11-12): código sin commit con su zona VIVA no frena el cierre y lo dice en una línea'); }
++  ok(S.problemas(repo, () => ({ estado: 'verde' }), { zonas: new Map([['/otra/carpeta', 1]]) }).some((p) => /sin commit/.test(p)), 'B4 (11-12): una zona viva de OTRA carpeta no lo libra');
+   sh('git commit -qam c3');
+   ok(S.problemas(repo, () => ({ estado: 'verde' })).some((p) => /no están en GitHub/.test(p)), 'B4: commit sin empujar frena');
+   sh('git push -q origin main');
+diff --git a/tests/sim/prepush.js b/tests/sim/prepush.js
+index 0182f65..0b7efc4 100644
+--- a/tests/sim/prepush.js
++++ b/tests/sim/prepush.js
+@@ -108,7 +108,9 @@ const huellas = {}; for (const f of files) huellas[f] = cob ? ZM.huellaPrueba(f,
+ const sinCache = process.env.PREPUSH_SIN_CACHE === '1';
+ const inestCI = new Set(); try { for (const n of Object.keys(require('./inestables.json').inestables || {})) for (const sc of scen) if (sc.name === n) inestCI.add(sc.file); } catch (e) { /* sin lista */ }
+ const rojaReciente = (f) => cache.rojas[f] && Date.now() - Date.parse(cache.rojas[f]) < 7 * 864e5;
+-const cacheVale = (f) => !sinCache && huellas[f] && cache.verdes[f] === huellas[f] && !inestCI.has(f) && !rojaReciente(f);
++// 11-12: sin mapa (o prueba fuera del mapa) la clave es «arbol:<huella de todo el código>» + la prueba: mismo árbol = mismo resultado
++const claveCache = (f) => huellas[f] || ('arbol:' + huella0);
++const cacheVale = (f) => !sinCache && cache.verdes[f] === claveCache(f) && !inestCI.has(f) && !rojaReciente(f);
+ if (!process.env.PREPUSH_SOLO && sel.length) {
+   const resto = files.filter((f) => !why.has(f) && !cacheVale(f));
+   const azar = (n) => { const out = []; while (out.length < n && resto.length) out.push(resto.splice(Math.floor(Math.random() * resto.length), 1)[0]); return out; };
+@@ -157,7 +159,10 @@ if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1
+ const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: '1' }, retoma ? { CI_RESUME: logPath } : {});
+ const status = await new Promise((res) => {
+   const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
+-  const out = (d) => { process.stdout.write(d); try { fs.appendFileSync(logPath, d); } catch (e) { /* disco: la pantalla sigue */ } };
++  // 11-12: cada resultado entra en la caché al momento (una zona cortada o relanzada con otro código no repite lo ya verde)
++  const porNombre0 = new Map(scen.map((sc) => [sc.name, sc.file])); let resto0 = ''; cache.rojasRun = {};
++  const alMomento = (d) => { resto0 += d; const ls = resto0.split('\n'); resto0 = ls.pop(); let c = false; for (const l of ls) if (ZM.apuntaLinea(cache, l, porNombre0, claveCache)) c = true; if (c) try { ZM.guardaCache(cache); } catch (e) { /* disco */ } };
++  const out = (d) => { process.stdout.write(d); try { fs.appendFileSync(logPath, d); } catch (e) { /* disco: la pantalla sigue */ } try { alMomento(String(d)); } catch (e) { /* la caché no frena la zona */ } };
+   ch.stdout.on('data', out); ch.stderr.on('data', out);
+   ch.on('close', (code) => res(code));
+ });
+@@ -167,16 +172,11 @@ try { fs.appendFileSync(logPath, verdict + '\n'); } catch (e) { /* idem */ }
+ ST.escribir(Object.assign(ST.leer() || {}, { fin: new Date().toISOString(), verde: status === 0 }));
+ // ZONA P2: se apunta qué pasó (caché por huella, rojas con su fecha, segundos) para la próxima
+ try {
+-  const porNombre = new Map(scen.map((sc) => [sc.name, sc.file])), estado = {};
+-  for (const l of fs.readFileSync(logPath, 'utf8').split('\n')) {
+-    const m = /^(✓|✗|≈ INESTABLE \(pasa sola, falló con carga\):) (.*?) \((\d+) s\)/.exec(l);
+-    const f = m && porNombre.get(m[2]);
+-    if (!f) continue;
+-    if (m[1] === '✓' && estado[f] !== 'roja') estado[f] = 'verde'; else if (m[1] !== '✓') estado[f] = 'roja';
+-    cache.secs[f] = Math.max(Number(m[3]), m[1] === '✓' ? 0 : cache.secs[f] || 0);
+-  }
+-  const ahora = new Date().toISOString();
+-  for (const [f, e] of Object.entries(estado)) { if (e === 'verde' && huellas[f]) cache.verdes[f] = huellas[f]; else if (e === 'roja') { cache.rojas[f] = ahora; delete cache.verdes[f]; } }
++  // el registro entero otra vez (incluye lo retomado de una corrida cortada); misma regla que al momento (ZM.apuntaLinea)
++  const porNombre = new Map(scen.map((sc) => [sc.name, sc.file])), ahora = new Date().toISOString();
++  cache.rojasRun = cache.rojasRun || {}; // lo de esta corrida (al momento) sigue valiendo: un ✗ que luego pasó solo se deshace igual
++  for (const l of fs.readFileSync(logPath, 'utf8').split('\n')) ZM.apuntaLinea(cache, l, porNombre, claveCache, ahora);
++  delete cache.rojasRun;
+   if (status === 0 && [...why.values()].some((r) => [...r].some((x) => /diaria/.test(x)))) cache.diaria = ahora;
+   ZM.guardaCache(cache);
+ } catch (e) { /* sin caché: la próxima corre todo lo elegido */ }
+diff --git a/tests/sim/subir.js b/tests/sim/subir.js
+index c915376..19eee12 100644
+--- a/tests/sim/subir.js
++++ b/tests/sim/subir.js
+@@ -74,7 +74,7 @@ function empujar(destino, tipo, revHecha, sinCI) {
+ }
+ // Lo que trae NEXOCHAT desde la base común, solo lo que cuenta (código, pruebas, NOVEDADES)
+ // B4: archivos que NO van dentro de la APK. Lo dudoso (scripts/, infra/, push-sender/, raíz) cuenta como app: mejor una APK de más.
+-const noEsApp = (f) => /^(tests|docs|tools|\.github|\.claude)\//.test(f) || (/\.md$/i.test(f) && f !== 'NOVEDADES.md');
++const { noEsApp, tocaApp } = require('./es_app'); // B27 (11-12): regla única; NOVEDADES.md y .gitignore no son la app
+ const traeCodigo = () => sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filter(HU.cuenta);
+ 
+ // B17 (10-12, causa medida): revisiones en rev/* de las últimas 6 h, VERDES o EN CURSO, que no están en NEXOCHAT ni dentro de HEAD.
+@@ -101,6 +101,10 @@ function revisionesPendientes() {
+ 
+ if (modo === 'revisar') {
+   sh('git fetch -q origin NEXOCHAT');
++  // B27 (dueño 11-12, APK 3302 sin nada de la app): revisar = CI completo (~40 min) + APK. Si lo que trae esta rama no toca la app, no
++  // ocupa el carril de rev/* ni saca APK: va con [skip ci] directo a NEXOCHAT (gancho_bash.js lo deja pasar así).
++  { const trae = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean);
++    if (trae.length && !tocaApp(trae)) no('solo herramientas/docs (' + trae.slice(0, 4).join(', ') + (trae.length > 4 ? '…' : '') + '): commit [skip ci] y push directo a NEXOCHAT, sin APK (B27).'); }
+   let pend = []; try { pend = revisionesPendientes(); } catch (e) { console.log('(B17: no pude preguntar a GitHub por otras revisiones: ' + (e.message || '').split('\n')[0] + ')'); }
+   for (const r of pend) {
+     const s7 = r.head_sha.slice(0, 7);
+diff --git a/tests/sim/zona_mapa.js b/tests/sim/zona_mapa.js
+index 69c1c25..8731bd4 100644
+--- a/tests/sim/zona_mapa.js
++++ b/tests/sim/zona_mapa.js
+@@ -8,7 +8,7 @@ const fs = require('fs');
+ const path = require('path');
+ const crypto = require('crypto');
+ const { execSync } = require('child_process');
+-const { funcionesSrc } = require('./cobertura_mapa');
++const { funcionesSrc, funcionesSrcDet, deRangos } = require('./cobertura_mapa');
+ 
+ const SIM = __dirname;
+ const ROOT = path.resolve(SIM, '../..');
+@@ -96,6 +96,48 @@ function lineasUtiles(base, archivo, txtBase, txtNuevo) {
+   return ls;
+ }
+ 
++// v2 (11-12, zona por BLOQUES): como lineasUtiles pero una inserción es un HUECO entre dos líneas de base ({ hueco: a } = entre a y a+1),
++// no las dos líneas: así lo añadido dentro de un `if` cuenta como de ese `if`, no de la línea de su cabecera. Cambios: { l }.
++function puntosUtiles(base, archivo, txtBase, txtNuevo) {
++  let hs, fnsNuevo, ast;
++  try {
++    hs = trozos(base, archivo);
++    ast = acornDe().parse(txtNuevo, { ecmaVersion: 'latest', sourceType: 'module', locations: true, allowHashBang: true });
++    fnsNuevo = funcionesSrc(txtNuevo);
++  } catch (e) { return lineasCambiadas(base, archivo).map((l) => ({ l })); }
++  const ps = [];
++  for (const h of hs) {
++    if (inocuo(h, fnsNuevo, ast, txtBase)) continue;
++    if (h.nb === 0) ps.push({ hueco: h.b }); else for (let l = h.b; l < h.b + h.nb; l++) ps.push({ l });
++  }
++  return ps;
++}
++// v2, PURA: pruebas del mapa afectadas por UN punto cambiado de un archivo (det = funcionesSrcDet de la versión de BASE).
++// Devuelve { pruebas, motivo } o null si el punto cae fuera de toda función (nivel superior: lo decide quien llama).
++//  1. función más interna que contiene el punto; si ninguna prueba la ejecutó, la que la envuelve (como v1);
++//  2. dentro de ella, la SENTENCIA del punto: en una línea, la más externa que EMPIEZA en esa línea (la cabecera de un `if` es el `if`
++//     entero) y, si ninguna empieza ahí, la más interna que la contiene; en un hueco, la más interna que lo abarca;
++//  3. pruebas = las que ejecutaron la función y no tienen esa sentencia entre sus «no corridas». Sin sentencia (cabecera de la función,
++//     flecha de una expresión) = toda la función, como v1. Si ninguna prueba corrió esa sentencia, ninguna del mapa la puede notar:
++//     quedan las nuevas, las de la prueba cambiada y las contrapruebas al azar (prepush.js), y el CI de rev/* corre TODAS igual.
++function pruebasDePunto(mapa, f, det, punto) {
++  const dentro = (x) => (punto.hueco !== undefined ? x.ini <= punto.hueco && punto.hueco + 1 <= x.fin : x.ini <= punto.l && punto.l <= x.fin);
++  const cont = det.fns.filter(dentro).sort((a, b) => b.ini - a.ini || a.fin - b.fin);
++  if (!cont.length) return null;
++  const corto = path.basename(f);
++  for (const fn of cont) {
++    const ts = ejecutan(mapa, f, fn.i);
++    if (!ts.length) continue;
++    let s = null;
++    if (punto.hueco === undefined) s = fn.sents.filter((x) => x.ini === punto.l).sort((a, b) => b.fin - a.fin || a.k - b.k)[0] || null;
++    if (!s) s = fn.sents.filter(dentro).sort((a, b) => (b.ini - a.ini) || (a.fin - b.fin) || (b.k - a.k))[0] || null;
++    if (!s) return { pruebas: ts, motivo: 'ejecuta la función cambiada de ' + corto + ':' + fn.ini };
++    const noCorre = (t) => deRangos(((mapa.noejec[t] || {})[f] || {})[fn.i]).includes(s.k);
++    return { pruebas: ts.filter((t) => !noCorre(t)), motivo: 'ejecuta el bloque cambiado de ' + corto + ':' + s.ini };
++  }
++  return { pruebas: [], motivo: '' };
++}
++
+ // Selección por el mapa: Map(prueba → motivo). opts: { base, changed (rutas), mapa, edadH }
+ function elige({ base, changed, mapa, edadH }) {
+   const elegidas = new Map();
+@@ -123,6 +165,16 @@ function elige({ base, changed, mapa, edadH }) {
+     if (txtBase === null || txtBase !== txtMapa) { for (const t of tocan(mapa, f)) add(t, 'ejecuta ' + corto + ' (cambió desde el mapa: archivo entero)'); continue; }
+     let fns; try { fns = funcionesSrc(txtBase); } catch (e) { fns = null; }
+     if (!fns || fns.length !== mapa.funciones[f]) { for (const t of tocan(mapa, f)) add(t, 'ejecuta ' + corto + ' (funciones distintas del mapa: archivo entero)'); continue; }
++    // v2: mapa con bloques y las mismas sentencias que midió (firma) → por SENTENCIA; si no, por función como siempre
++    let det = null; if (mapa.version >= 2 && mapa.noejec && mapa.firmas && mapa.firmas[f]) { try { det = funcionesSrcDet(txtBase); } catch (e) { det = null; } }
++    if (det && det.firma === mapa.firmas[f]) {
++      for (const p of puntosUtiles(base, f, txtBase, texto)) {
++        const r = pruebasDePunto(mapa, f, det, p);
++        if (r === null) { for (const t of tocan(mapa, f)) add(t, 'carga ' + corto + ' (cambió su nivel superior, línea ' + (p.l || p.hueco) + ')'); continue; }
++        for (const t of r.pruebas) add(t, r.motivo);
++      }
++      continue;
++    }
+     for (const l of lineasUtiles(base, f, txtBase, texto)) {
+       // la función más interna que contiene la línea; si nadie la ejecutó, la que la envuelve (hasta el nivel superior)
+       const cont = fns.filter((x) => x.ini <= l && l <= x.fin).sort((a, b) => b.ini - a.ini);
+@@ -141,6 +193,26 @@ function elige({ base, changed, mapa, edadH }) {
+ const leeCache = () => { try { return JSON.parse(fs.readFileSync(CACHE, 'utf8')); } catch (e) { return { verdes: {}, rojas: {}, secs: {}, diaria: null }; } };
+ const guardaCache = (c) => { fs.mkdirSync(path.dirname(CACHE), { recursive: true }); fs.writeFileSync(CACHE + '.tmp', JSON.stringify(c)); fs.renameSync(CACHE + '.tmp', CACHE); };
+ 
++// 11-12 (ejecutor: «al reiniciar la zona empieza de cero»): cada línea de resultado de ci.js se apunta en la caché AL MOMENTO (prepush.js
++// guarda tras cada una), no solo al final: una zona cortada o relanzada con otro código salta lo ya verde con el mismo código que ejecuta.
++// clave(f) = huella de la prueba (lo que ejecuta) o, sin mapa, «arbol:<huella del árbol>»: mismo código + misma prueba = mismo resultado.
++// «≈ INESTABLE (pasa sola, falló con carga)» = ci.js la repitió SOLA y pasó (si falla dos veces sale «✗✗» y es roja): no es roja de 7
++// días (antes la caché la apuntaba así y la ponía primera en cada zona durante una semana); tampoco se guarda como verde: se repite.
++const RES = /^(✓|✗|≈ INESTABLE \(pasa sola, falló con carga\):) (.*?) \((\d+) s\)/;
++function apuntaLinea(cache, linea, porNombre, clave, ahora) {
++  const m = RES.exec(linea);
++  const f = m && porNombre.get(m[2]);
++  if (!f) return null;
++  cache.secs[f] = Math.max(Number(m[3]), m[1] === '✓' ? 0 : cache.secs[f] || 0);
++  if (m[1] === '✓') { const k = clave(f); if (k && !((cache.rojasRun || {})[f] !== undefined)) cache.verdes[f] = k; return { f, estado: 'verde' }; }
++  const rr = cache.rojasRun || (cache.rojasRun = {});
++  if (m[1] === '✗') { if (!(f in rr)) rr[f] = cache.rojas[f] || null; cache.rojas[f] = ahora || new Date().toISOString(); delete cache.verdes[f]; return { f, estado: 'roja' }; }
++  // el ✗ de esta misma corrida era la carga: se deshace (vuelve la fecha de roja que hubiera antes, si había)
++  if (f in rr) { if (rr[f]) cache.rojas[f] = rr[f]; else delete cache.rojas[f]; }
++  delete cache.verdes[f]; (cache.notas || (cache.notas = {}))[f] = 'inestable: pasó al repetirla sola ' + (ahora || new Date().toISOString());
++  return { f, estado: 'inestable' };
++}
++
+ // huella de lo que ejecuta una prueba: su archivo, los ayudantes del simulador, lo que no es JS de src (estilos, página) y, de cada
+ // archivo de src que tocó, su nivel superior + el texto de las funciones que ejecutó (si el archivo no es el que midió el mapa: entero)
+ function huellaPrueba(prueba, mapa, distintos) {
+@@ -182,4 +254,4 @@ function huellaFija() { // ayudantes de tests/sim (no son escenarios) + lo que n
+   return (fija = h.digest('hex'));
+ }
+ 
+-module.exports = { elige, lineasUtiles, inocuo, trozos, leeCache, guardaCache, huellaPrueba, distintosDelMapa, CACHE };
++module.exports = { elige, lineasUtiles, puntosUtiles, pruebasDePunto, apuntaLinea, inocuo, trozos, leeCache, guardaCache, huellaPrueba, distintosDelMapa, CACHE };
+diff --git a/tests/sim/zonamapa.test.js b/tests/sim/zonamapa.test.js
+index b29f9e7..187b4b6 100644
+--- a/tests/sim/zonamapa.test.js
++++ b/tests/sim/zonamapa.test.js
+@@ -37,6 +37,66 @@ ok(caso(N, { b: 5, nb: 0, a: 6, na: 1, menos: [], mas: ['obj.uno();'] }) === fal
+ // 7. constante nueva cuyo valor llama a algo → SÍ
+ N = BASE.replace("var VIEJO = 1;\n", "var VIEJO = 1;\nvar CALC = a();\n");
+ ok(caso(N, { b: 2, nb: 0, a: 3, na: 1, menos: [], mas: ['var CALC = a();'] }) === false, 'constante nueva con valor calculado: archivo entero (como antes)');
++// ── v2, zona por BLOQUES (11-12, docs/parches/zona_bloques_11-12.md). Causa medida: deslizar cambió UNA línea dentro de
++// `_handleSessionSync` (ble_ack_incoming.js) y la zona eligió 295 pruebas (~2 h) porque las 295 ejecutan esa función, aunque la línea
++// solo corre en un caso raro. Mapa sintético con la misma forma: 300 pruebas ejecutan la función; el `if` raro solo lo toman 5.
++const SRC = [
++  'export const obj = {',                     // 1
++  '  sync(msg) {',                            // 2
++  '    var l = msg.l || 0;',                  // 3
++  '    if (msg.p === 1) {',                   // 4
++  '      raro(msg);',                         // 5
++  '      otra(l);',                           // 6
++  '    }',                                    // 7
++  '    return l;',                            // 8
++  '  },',                                     // 9
++  '};',                                       // 10
++].join('\n') + '\n';
++const det = (require('./cobertura_mapa').funcionesSrcDet || (() => null))(SRC);
++const pruebasM = {}, noejec = {};
++// sentencias de sync: 0 cuerpo {…} · 1 var l · 2 if · 3 bloque {…} del if · 4 raro() · 5 otra() · 6 return
++for (let i = 0; i < 300; i++) { const t = 'p' + i + '.js'; pruebasM[t] = { 'src/x.js': [0] }; if (i >= 5) noejec[t] = { 'src/x.js': { 0: '3-5' } }; }
++const mapaV2 = { version: 2, funciones: { 'src/x.js': 1 }, pruebas: pruebasM, noejec, firmas: { 'src/x.js': det && det.firma } };
++const punto = (p) => (typeof ZM.pruebasDePunto === 'function' && det ? ZM.pruebasDePunto(mapaV2, 'src/x.js', det, p) : null);
++const v1 = Object.keys(pruebasM).filter((t) => pruebasM[t]['src/x.js'].includes(0)).length;
++let r = punto({ l: 5 });
++ok(!!r && r.pruebas.length === 5 && v1 === 300, 'v2: línea dentro del if raro → 5 pruebas (por función: ' + v1 + ')');
++r = punto({ hueco: 5 });
++ok(!!r && r.pruebas.length === 5, 'v2: línea NUEVA dentro del if raro (hueco 5–6) → 5 pruebas, no las 300');
++r = punto({ l: 4 });
++ok(!!r && r.pruebas.length === 300, 'v2: cambiar la CONDICIÓN del if (cabecera) → las 300 que lo evalúan (como antes)');
++r = punto({ hueco: 3 });
++ok(!!r && r.pruebas.length === 300, 'v2: línea nueva en el cuerpo, fuera del if → las 300 (como antes)');
++r = punto({ l: 8 });
++ok(!!r && r.pruebas.length === 300, 'v2: el return que corre siempre → las 300');
++r = punto({ l: 2 });
++ok(!!r && r.pruebas.length === 300, 'v2: cabecera de la función → toda la función (como v1)');
++ok(punto({ l: 10 }) === null, 'v2: nivel superior → null (quien llama toma el archivo entero, como v1)');
++// nadie toma el if: ninguna prueba del mapa lo puede notar (quedan nuevas, la prueba cambiada y contrapruebas; el CI corre todas)
++const solo0 = JSON.parse(JSON.stringify(mapaV2)); for (const t of Object.keys(solo0.pruebas)) solo0.noejec[t] = { 'src/x.js': { 0: '3-5' } };
++r = typeof ZM.pruebasDePunto === 'function' && det ? ZM.pruebasDePunto(solo0, 'src/x.js', det, { l: 5 }) : null;
++ok(!!r && r.pruebas.length === 0, 'v2: bloque que ninguna prueba corre → 0 del mapa');
++// firma: misma función con una sentencia más ya no coincide (la zona vuelve sola a «por función»)
++const det2 = det && require('./cobertura_mapa').funcionesSrcDet(SRC.replace('    return l;', '    l++;\n    return l;'));
++ok(!!det2 && det2.firma !== det.firma, 'v2: firma distinta si cambian las sentencias (vuelve a «por función»)');
++// rangos compactos del mapa
++{ const CM = require('./cobertura_mapa'); ok(typeof CM.aRangos === 'function' && CM.aRangos([9, 3, 4, 5, 7]) === '3-5,7,9' && CM.deRangos('3-5,7,9').join() === '3,4,5,7,9', 'v2: rangos compactos ida y vuelta'); }
++// ── caché al momento e inestables (11-12): lo verde se guarda línea a línea; la que pasa al repetirla sola no queda «roja» 7 días
++{
++  const c = { verdes: {}, rojas: { 'b.js': '2026-12-01T00:00:00Z' }, secs: {} }, pn = new Map([['A', 'a.js'], ['B', 'b.js'], ['C', 'c.js']]);
++  const ap = (l) => (typeof ZM.apuntaLinea === 'function' ? ZM.apuntaLinea(c, l, pn, (f) => 'k-' + f, '2026-12-11T12:00:00Z') : null);
++  ap('✓ A (12 s)'); ap('✗ B (40 s): resultado=FALLO'); ap('≈ INESTABLE (pasa sola, falló con carga): B (35 s) · antes: x'); ap('✗ C (9 s): resultado=FALLO');
++  ok(c.verdes['a.js'] === 'k-a.js', 'caché: la verde queda apuntada al momento con su clave');
++  ok(c.rojas['b.js'] === '2026-12-01T00:00:00Z' && !c.verdes['b.js'], 'caché: la que falló con carga y pasó sola no es roja nueva ni verde (se repite)');
++  ok(c.rojas['c.js'] === '2026-12-11T12:00:00Z' && !c.verdes['c.js'], 'caché: la roja de verdad queda roja');
++}
++// ── B27 (11-12, APK 3302 sin nada de la app): qué entra en la APK
++{
++  let EA = null; try { EA = require('./es_app'); } catch (e) { /* aún no existe */ }
++  const p3302 = ['.claude/settings.json', '.gitignore', 'NOVEDADES.md', 'TRASPASO.md', 'docs/AREAS.md', 'tests/sim/gancho_silencio.js', 'tests/sim/gancho_stop.js'];
++  ok(!!EA && EA.tocaApp(p3302) === false, 'B27: el paquete de la APK 3302 (herramientas, docs, .gitignore, NOVEDADES) no toca la app');
++  ok(!!EA && EA.tocaApp(p3302.concat('src/ui/chat_nav.js')) === true && EA.tocaApp(['plugins/nexo-ble/android/x.kt']) === true && EA.tocaApp(['package.json']) === true, 'B27: src, plugins y package.json sí son la app');
++}
+ console.log((mal ? '✗ ' : '✓ ') + (n - mal) + '/' + n + ' de la elección por mapa');
+ console.log('ZONAMAPA ' + JSON.stringify({ resultado: mal ? 'FALLO' : 'OK', fallos: mal }));
+ process.exit(mal ? 1 : 0);
+diff --git a/tests/sim/gancho_stop.js b/tests/sim/gancho_stop.js
+--- a/tests/sim/gancho_stop.js
++++ b/tests/sim/gancho_stop.js
+@@ -19,7 +19,25 @@ function carpetas(root) {
+ }
+-function problemas(root, estadoCI) {
+-  root = root || ROOT; const p = [];
++// 11-12 (ejecutor: el cierre gastaba turnos en vacío mientras su zona corría en fondo): carpetas con una zona.js VIVA. Su código sin
++// commit es justo lo que esa zona prueba (el commit se niega hasta que selle, B1): no frena el cierre por eso y se dice en una línea.
++function zonasVivas() {
++  const out = new Map();
++  let ps = []; try { ps = sh('pgrep -f "tests/sim/zona\\.js"').split('\n').filter((x) => x && Number(x) !== process.pid); } catch (e) { return out; }
++  for (const pid of ps) {
++    try {
++      const args = fs.readFileSync('/proc/' + pid + '/cmdline', 'utf8').split('\0');
++      const z = args.find((a) => /(^|\/)tests\/sim\/zona\.js$/.test(a)); if (!z) continue;
++      const cwd = fs.readlinkSync('/proc/' + pid + '/cwd');
++      out.set(path.resolve(cwd, z, '../../..'), Number(pid));
++    } catch (e) { /* ya terminó */ }
++  }
++  return out;
++}
++function problemas(root, estadoCI, o) {
++  root = root || ROOT; const p = []; o = o || {};
++  const vivas = new Map(); for (const [k, v] of (o.zonas || zonasVivas())) { let r = k; try { r = fs.realpathSync(k); } catch (e) { /* */ } vivas.set(r, v); }
+   for (const d of carpetas(root)) {
+     let cod = [];
+     try { cod = sh('git status --porcelain --untracked-files=all', d).split('\n').map((l) => l.replace(/^\s*\S{1,2}\s+/, '').replace(/^.* -> /, '').trim()).filter(HU.cuenta); } catch (e) { /* no es repo */ }
++    let real = d; try { real = fs.realpathSync(d); } catch (e) { /* */ }
++    if (cod.length && vivas.has(real)) { if (o.notas) o.notas.push('Zona viva (pid ' + vivas.get(real) + ') probando ' + cod.length + ' archivo(s) sin commit en ' + d + ': se suben al salir verde.'); continue; }
+     if (cod.length) p.push('Código sin commit en ' + d + ' (' + cod.slice(0, 3).join(', ') + (cod.length > 3 ? '…' : '') + '): `node tests/sim/zona.js`, commit y push a tu rama (o descártalo si no sirve).');
+@@ -162,15 +180,17 @@ function docsAlDia(root, o) {
+-module.exports = { problemas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, ultimaAPK, docsAlDia };
++module.exports = { problemas, zonasVivas, reloj, contexto, tokensTranscripcion, avisosH3, codigoListo, parado, ultimaAPK, docsAlDia };
+ if (require.main === module) {
+   let raw = '';
+   process.stdin.on('data', (d) => { raw += d; });
+   process.stdin.on('end', () => {
+     let j = {}; try { j = JSON.parse(raw || '{}'); } catch (e) { /* */ }
+     if (j.stop_hook_active) process.exit(0);
+-    let p = []; try { p = problemas(ROOT); } catch (e) { p = []; }
++    const notas = [];
++    let p = []; try { p = problemas(ROOT, undefined, { notas }); } catch (e) { p = []; }
+     try { const d = docsAlDia(ROOT); if (d) p.push(d); } catch (e) { /* B26: sin red no frena */ }
+     let a = []; try { a = avisosH3(ROOT, j); } catch (e) { a = []; }
+     if (p.length) { process.stderr.write('✗ No se cierra el turno todavía (B4, docs/REVISION.md):\n- ' + p.concat(a).join('\n- ') + '\n'); process.exit(2); }
+     let q = null; try { q = parado(ROOT, j); } catch (e) { q = null; }
+     if (q) a.push(q);
+     if (a.length) { process.stderr.write('⏱ Antes de cerrar (B9/B10/B22, docs/REVISION.md):\n- ' + a.join('\n- ') + '\n'); process.exit(2); }
++    if (notas.length) process.stdout.write(JSON.stringify({ systemMessage: notas[0] }) + '\n'); // una línea, sin frenar
+     process.exit(0);
