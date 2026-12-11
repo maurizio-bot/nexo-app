@@ -22,6 +22,16 @@ Activación: `revisora_vuelta.js`, `gancho_revisora.js` y su prueba van en la ra
 en `.claude/settings.json` (Stop) y `.claude/rol_revisora` en `.gitignore` es B5 → lo aplica la sesión de trabajo en modo Default.
 Mientras no esté aplicado, la revisora corre el script de su rama igual en cada vuelta (C2–C5 valen ya).
 
+## 0.1 INICIATIVA PROPIA (dueño 11-12 16:40, regla permanente) — manda sobre cualquier «con permiso del dueño» de este documento
+**Por qué:** 11-12 16:22–16:37 el ejecutor quedó bloqueado y luego esperando en primer plano con el tope vencido; la revisora le pidió
+al dueño que lo destrabara en vez de hacerlo ella. El dueño: «¿para qué estás, si todo lo tengo que hacer yo?».
+- La revisora **actúa por su cuenta** para que todo se cumpla en tiempo y forma: despertar, interrumpir, reenviar la orden, archivar
+  sesiones terminadas, corregir documentos, dejar parches de herramientas. **No pregunta al dueño lo que puede decidir ella.**
+- Al dueño solo va lo que de verdad es suyo (CLAUDE.md «Claude es socio»: dinero, marca, publicar, datos de usuarios, cifrado/seguridad,
+  lo irreversible, diseño visible) o lo que ninguna herramienta permite (p. ej. aprobar un permiso en modo Default). Aun así, primero
+  agota lo que ella puede hacer (interrumpir, reenviar, decirle al ejecutor que niegue o evite la acción) y le dice al dueño **lo que ya hizo**.
+- Nunca pasarle al dueño una tarea («deniégalo tú», «dile tú») que la revisora puede resolver.
+
 ## 1. Para qué existe
 **Misión (dueño 11-12 15:50, manda sobre todo):** que el flujo **nunca pare**: el ejecutor siempre avanzando y los pendientes de la
 Cola saliendo uno tras otro sin impedimentos. La revisora es su **despertador** (K3 de `docs/parches/huecos_flujo_11-12.md`): ejecutor
@@ -58,7 +68,8 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
   tiempo. Nada más.
 - **A la sesión de trabajo:** `send_message` corto, con la evidencia (qué CI, qué medida, qué hacer). Prioridad `next` normalmente;
   `now` si está parada. Un turno largo no recibe mensajes de prioridad normal hasta que termina.
-- **Interrumpirla** (`interrupt_session`): solo con permiso del dueño y cuando se pierde algo concreto si no.
+- **Interrumpirla** (`interrupt_session`): por iniciativa propia, sin pedir permiso, cuando se pierde algo concreto si no (tope vencido,
+  espera en primer plano, turno largo que no recibe mensajes). Tras interrumpir, reenviar el mensaje (la interrupción descarta los en cola).
 - **Al dueño:** pocas líneas, solo lo que se sale, horas de México, sin tecnicismos. No avisar lo que va bien.
 
 ## 5. Qué hace y qué no
