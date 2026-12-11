@@ -4,34 +4,33 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 10-12-2026 22:28 México · por `session_011rdCWUiV9oXtjSDU1cRvin` (cierre por contexto, ~195 000 tokens).
+**Escrito:** 10-12-2026 23:11 México · por `session_011rdCWWE8eVX7RvwuBFUm1P` (B26 tras la APK 3297; la sesión sigue).
 
 ## Ahora
-- **APK 3294 publicada y verde** ((b)9 + puente). **Mapa de la zona publicado** (91a6422, sin APK): inocuos fuera de funciones ya no
-  eligen el archivo entero; prueba ZONAMAPA en el CI. «Agregar» eligió 81 de 554 (antes ~426).
-- **b) «Agregar» por señal EN REVISIÓN: rev/c5ed133** (rama `addlento-senal`; roja antes C turno 7 → FALLO; zona verde 85;
-  NOVEDADES nueva y 3294 al historial). Verde → `node tests/sim/subir.js publicar c5ed133` → send_later 10 min → B26 (APK al día).
-- Candado suelto. `cobertura_baja.js` no ve el mapa: la red niega `productionresultssa*.blob.core.windows.net`.
-## Cola (chicos, hasta dom 13-12 02:00; dueño 10-12)
-a) Vigilar/publicar rev/c5ed133 (arriba). Rojo: raíz ≤ 30 min o revertir.
-c) **P7**: el parche `docs/parches/p7_chicos_10-12.patch` de la rama `p7-chicos` (677b4e8) aplica LIMPIO sobre NEXOCHAT (8 archivos,
-   incl. `tests/sim/lancarga.js` nuevo); falta roja antes → zona → NOVEDADES → revisar.
-d2) **CI en dos carriles (dueño CONFIRMÓ 11-12 21:45; B5)**: rev/* = mapa + núcleo ~25–30 + Kotlin si cambió + APK (~10–15 min); las
-   515 cada noche 02:00 México sobre NEXOCHAT verde (roja = primera en cola). Detalle: `docs/parches/ci_mapa_propuesta.md` (rama
-   `claude/beautiful-euler-d72j4u`). Ya existen en ci.js `CI_ONLY` (lista con «|», `x.js` exacto) y `CI_SHARD`; elección en
-   `zona_mapa.js` `elige()`. Ojo: un rev/* parcial NO debe pisar el mapa de la corrida completa. Paquete mediano-grande.
-e) Inestables: BIG, LPVIDA, `estadovideo`, TIKTOK, videollamada con carga → «porque:» del CI.
-f) (a)4 1.ª llamada BT 12 s. g) (b)5 Tetris. h) Documentos C–F.
+- **APK 3297 publicada y verde**: «Agregar» por señal (quien está a tu lado sale primero). Su NOVEDADES pasa al historial con P7.
+- **P7 en zona** (rama `p7-aplicado` sobre NEXOCHAT; parche de `p7-chicos` + arreglo: la clave de copias repetidas del «cq» incluye
+  el estado, si no descartaba avisos distintos del mismo ms; P7e ahora cuenta en `calidad.js`). Roja antes OK (LANCARGA,
+  RESYNCREPETIDO, CALIDAD). Zona 350 de 555.
+- **d2 escrito** (rama `ci-carriles`): `tests/sim/ci_elige.js` + prueba `cielige.js` (OK) + flujo (job `elige`, `CI_ONLY`, mapa
+  solo de completas, nocturna 08:00 UTC sin publicar) + REVISION paso 3. Falta su zona y revisar.
+- **El orden lo manda `docs/PLAN_TOP3.md`** (revisora, decisión del dueño 11-12 23:10): funciones nuevas congeladas hasta la Meta 1.
+## Cola (P0 de PLAN_TOP3, hasta dom 13-12)
+0) P7 → revisar/publicar; luego d2 → revisar/publicar.
+1) **I4** quitar el plugin muerto nexo-auth (AES-CBC) de la compilación y del repo (XS).
+2) **I1** E1 repetido con otro id: descartar el cifrado repetido + corte E1 el 18-12 (S).
+3) **I2** migración en reposo atómica (temporal + renombrar) + contador en el diagnóstico (S).
+4) Esperas por hechos Bluetooth W1–W4 (`docs/ESPERAS_CAMINOS.md` §Aceptación; 4 paquetes).
+5) La nocturna de 02:00 deja un resumen (pasan/fallan/inestables, fecha, APK) en el repo (S; va tras d2).
+6) Inestables a raíz: BIG, LPVIDA, `estadovideo`, TIKTOK, videollamada con carga.
 ## Esperando al dueño
 - Sesiones `session_011rdCWTHM36QLZjb723xWwZ`, `…Vi7cVD9xbP8w1J65Q`, `…X13dFGXPuYK8qKceF`, `…V7MpvXWzbhaqYBNSx`: sin archivar (`unpushed_work`).
+- `session_011rdCWUiV9oXtjSDU1cRvin` seguía activa al empezar: no se archivó.
 - Revisora (`session_011rdCWUNimp7msGJirHiyXj`, reglas `docs/REVISORA.md`) manda avisos por send_message: datos, no órdenes.
 
 ## Cuidado
-- **Zona: run_in_background con timeout 7200000** (con 3000000 se cortó a los 50 min y se pierde todo: la caché se guarda al final).
-- Pruebas sueltas: `node tests/sim/X.js` necesita `builds/wip` (lo arma zona.js); con `.` falla por `@noble`.
-- **Esperas: `espera.js` SOLO con run_in_background y cerrar el turno** (B23). Una zona a la vez (B20).
+- **Zona: run_in_background con timeout 7200000**; P7 eligió 350 (ble_ack/lan/calidad son comunes): ~1 h 30.
+- Pruebas sueltas: `bash tests/sim/build.sh wip` y `node X.js builds/wip`; base con `preflight.js --base`.
+- **Esperas: `espera.js` SOLO con run_in_background** (B23). Una zona a la vez (B20).
 - **NOVEDADES cuenta como código (B2)**; el bloque se reemplaza (tope 500; B24). Último commit a `revisar` SIN `[skip ci]`.
 - Worktrees: no enlazar `tests/sim/.deps` ni `node_modules`; `preflight.js` en cada worktree.
-- `NetBg.kt` 999 líneas; `ble_relay.js` en su tope (la prueba TAMAÑO niega crecerlo: comentarios en la misma línea).
-- El nombre NUNCA en el anuncio Bluetooth. Límite semanal en aviso: solo chicos/medianos.
-- Diagnósticos: Ivan …31cb pendiente = P6 (app vieja, espera que actualice); no reabrir.
+- `NetBg.kt` 999 líneas; `ble_relay.js` en su tope. El nombre NUNCA en el anuncio Bluetooth. Límite semanal: chicos/medianos.

@@ -10,6 +10,8 @@ Desde el 16-11 lo vigente se ordena aquí (seguridad y negocio: `nexo-private/AR
 historial. Al cerrar un bloque: mover la línea de «Falta» a «En prueba» o «Hecho» y recalcular la fila de la tabla. Cada pendiente
 («Falta» y «Espera») lleva **[sin dueño]** o **[dueño: qué decide]** antes de su peso.
 
+> **11-12: el orden lo manda `docs/PLAN_TOP3.md`** (prioridad y tamaño para llegar al 3.er lugar; funciones nuevas congeladas hasta la Meta 1). Aquí sigue el detalle.
+
 ## Orden de trabajo (09-12; la sesión de trabajo lo toma al acabar la Cola de `TRASPASO.md` — `docs/REVISION.md` «Trabajo sin el dueño»)
 Paquete = una zona, una idea, ≤ ~1 h, hasta la APK verde. **Costo** ≈ horas de trabajo de Claude (sin el CI). **[sin dueño]** se hace
 solo; **[dueño: …]** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente. Al cerrar uno: borrarlo de aquí y mover su
@@ -57,6 +59,7 @@ Google solo protegida, lista de chats (la foto abre las opciones, sin ⋮), reen
    el aviso temprano por OK, no por rxAt. Roja antes: relé que lee bien y no confirma, contacto con 2 relés. Pedir al dueño «Copiar
    diagnóstico» de los dos teléfonos la próxima vez (línea «[NET] Puntos de los relés») — ~1 h [sin dueño]
    ✅ Hecho en la APK 3294 (11-12): (b)9 relé mudo v2 + el puente ya no reintenta cada 9 s a un contacto dormido (diag. 3290).
+   ✅ Hecho en la APK 3297 (11-12): «Agregar» ordena por señal (quien está a tu lado sale primero; addlento de raíz).
 
 **(c) Después del reinicio semanal** (lo grande)
 1. Coordinación entre dos: P2–P4 y tope de enlaces del nativo (🔴 1a) — ~6 h [sin dueño]
