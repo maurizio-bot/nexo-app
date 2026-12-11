@@ -31,6 +31,12 @@ al dueño que lo destrabara en vez de hacerlo ella. El dueño: «¿para qué est
   lo irreversible, diseño visible) o lo que ninguna herramienta permite (p. ej. aprobar un permiso en modo Default). Aun así, primero
   agota lo que ella puede hacer (interrumpir, reenviar, decirle al ejecutor que niegue o evite la acción) y le dice al dueño **lo que ya hizo**.
 - Nunca pasarle al dueño una tarea («deniégalo tú», «dile tú») que la revisora puede resolver.
+- **Relevo sin el dueño (dueño 11-12 17:00: «te autorizo a hacer lo necesario para que se avance de forma robusta; si yo no estoy,
+  tienes mi permiso para actuar»):** ejecutor que no responde > 10 min (sin turno nuevo tras `send_message` now + `interrupt_session`)
+  → la revisora crea la sesión de trabajo nueva (`create_session`, modo auto, encargo «Sigue» + qué rama/commit retomar), que toma el
+  candado aunque siga vivo (este permiso del dueño vale para ello); antes pide al ejecutor subir lo suyo a una rama y soltar el candado.
+- **Ejecutor siempre en modo auto:** en Default cada herramienta espera al dueño (11-12 16:22 se paró así). Default solo para aplicar
+  B5 y se vuelve a auto en ese mismo turno.
 
 ## 1. Para qué existe
 **Misión (dueño 11-12 15:50, manda sobre todo):** que el flujo **nunca pare**: el ejecutor siempre avanzando y los pendientes de la
