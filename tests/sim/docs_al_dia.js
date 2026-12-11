@@ -13,11 +13,23 @@ const numero = (tag) => { const m = /(\d+)\s*$/.exec(String(tag || '')); return 
 const nombra = (txt, n) => new RegExp('(?:APK|nightly-)\\s*' + n + '(?!\\d)').test(String(txt || ''));
 
 // apk: { tag: 'nightly-N', at: ms } (la misma fuente que el reloj B9) · traspaso: texto de origin/NEXOCHAT:TRASPASO.md (null = no se pudo leer)
-function motivoTraspaso(apk, traspaso, ahora) {
+// areas (opcional, revisora 11-12, dueño: «documentos actualizados siempre, con candado»): texto de origin/NEXOCHAT:docs/AREAS.md.
+// Medido 11-12: el TRASPASO nombraba la 3297 pero AREAS seguía con lo de la 3266 (↓, círculo, hora, (a)3, (b)8, (b)9 como «Falta»).
+function motivoAreas(apk, areas, ahora) {
+  const n = apk && numero(apk.tag);
+  if (!n || !apk.at || areas === null || areas === undefined) return null;
+  const min = Math.round((ahora - apk.at) / 60000);
+  if (min <= TOPE_MIN || nombra(areas, n)) return null;
+  return 'Documentos (B26): la APK ' + n + ' salió verde hace ' + min + ' min y docs/AREAS.md de NEXOCHAT no la nombra. Commit [skip ci] ' +
+    'directo a NEXOCHAT: lo que trae pasa a «En prueba (APK …)» con su número, se borra de «Orden de trabajo»/«Falta» y se ajusta docs/PLAN_TOP3.md.';
+}
+
+function motivoTraspaso(apk, traspaso, ahora, areas) {
   const n = apk && numero(apk.tag);
   if (!n || !apk.at || traspaso === null || traspaso === undefined) return null;
   const min = Math.round((ahora - apk.at) / 60000);
-  if (min <= TOPE_MIN || nombra(traspaso, n)) return null;
+  if (min <= TOPE_MIN) return null;
+  if (nombra(traspaso, n)) return motivoAreas(apk, areas, ahora);
   return 'Documentos (B26, docs/REVISION.md Paso 4.3): la APK ' + n + ' salió verde hace ' + min + ' min y el TRASPASO de NEXOCHAT no la nombra. ' +
     'Antes de cualquier otra cosa: commit [skip ci] directo a NEXOCHAT con TRASPASO (Ahora: «APK ' + n + ' publicada y verde»; lo publicado fuera ' +
     'de la Cola) y AREAS (el paquete ✅ con la ' + n + '). NOVEDADES: «### APK ' + n + '» al historial va con el paquete siguiente (B2).';
@@ -37,13 +49,14 @@ function motivoNovedades(archivos, novedades, apk, noEsApp) {
 // sh: el de subir.js (en la carpeta del repo, tras juntar NEXOCHAT en HEAD) · apk: la de gancho_stop.ultimaAPK
 function revisar(sh, noEsApp, apk, ahora) {
   if (!apk) return null;
-  let traspaso = null, archivos = [], novedades = null;
+  let traspaso = null, areas = null, archivos = [], novedades = null;
   try { traspaso = sh('git show origin/NEXOCHAT:TRASPASO.md'); } catch (e) { /* */ }
-  const m = motivoTraspaso(apk, traspaso, ahora || Date.now());
+  try { areas = sh('git show origin/NEXOCHAT:docs/AREAS.md'); } catch (e) { /* */ }
+  const m = motivoTraspaso(apk, traspaso, ahora || Date.now(), areas);
   if (m) return m;
   try { archivos = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean); } catch (e) { return null; }
   try { novedades = sh('git show HEAD:NOVEDADES.md'); } catch (e) { /* */ }
   return motivoNovedades(archivos, novedades, apk, noEsApp);
 }
 
-module.exports = { numero, nombra, motivoTraspaso, motivoNovedades, revisar, TOPE_MIN };
+module.exports = { numero, nombra, motivoTraspaso, motivoAreas, motivoNovedades, revisar, TOPE_MIN };
