@@ -4,8 +4,8 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 12-12-2026 00:33 México · por `session_011rdCWVQWCUuK5eQ2u14j34` (relevo por contexto). Revisora:
-`session_011rdCWVqVsZYcHxmpLDeM22`.
+**Escrito:** 12-12-2026 00:33 México · por `session_011rdCWVQWCUuK5eQ2u14j34` (relevo por contexto); trabaja `session_011rdCWTBJPzUprTk78rJxPE`. Revisora:
+`session_011rdCWTvJY3x525rZSnrEm6`.
 
 ## Ahora
 - APK 3318 verde (b: Agregar). **d) P1/P6 publicada:** f478a96 → NEXOCHAT, CI **#3320** en curso → verde: B26 (AREAS ✅ d) APK
