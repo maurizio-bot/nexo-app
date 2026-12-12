@@ -8,6 +8,7 @@
 límite de 8 sesiones encadenadas: no puede send_later ni create_session). Revisora: ninguna activa.
 
 ## Ahora
+- APK 3315 publicada y verde (a4+e; AREAS ✅).
 - **b) publicada:** b3de0cf → NEXOCHAT f1ff2a2, CI **#3318** (APK 3318) en curso al escribir. Aviso trig_01XrBVN73V6VvLgpw52EA1oF
   (06:03 UTC) cae en la sesión vieja: al empezar, `send_later` + `ci_aviso.js` propios. Verde → B26 (AREAS: ✅ b) APK 3318).
 - **d) P1/P6 en la rama `d-deslizar`** (sobre f1ff2a2): parche + NOVEDADES («APK 3318» ya al historial) + textos de reconecta en
