@@ -35,6 +35,10 @@ var DAY = 86400000, SESSION_MS = 120000, SYNC_BUSY_MS = 20000, IDS_PER_PKT = 150
 // suyo» siete veces y nadie se lo mandaba). La espera que crece evita la ráfaga del diag. S23↔S24 3204 (21:36: los mismos 12 textos en
 // cada vuelta, que el otro recibía sin guardar; eso lo cierra de raíz guardar antes de pintar, render.js/chatpinta.js).
 var SYNC_RESEND_FIRST_MS = 60000, SYNC_RESEND_CAP_MS = 30 * 60000, SYNC_RESEND_FORGET_MS = 6 * 3600000;
+// Deslizar = «hasta igual» (dueño 11-12, docs/parches/deslizar_sincronia_11-12.md P1+P6): quien desliza, o recibe un «ss» con p:1 de quien
+// deslizó, durante SYNC_PULL_MS (H2) no espera la espera creciente de más de 2 min (lo de hace < 2 min sigue sin reenviarse: sin ráfaga
+// a los relés) y (H3) si su vuelta se cortó en MAX_RESEND, encadena otra comparación, hasta SYNC_PULL_ROUNDS vueltas.
+var SYNC_PULL_MS = 3 * 60000, SYNC_PULL_MIN_MS = 2 * 60000, SYNC_PULL_ROUNDS = 6, SYNC_PULL_GAP_MS = 3000;
 var LOST_RECENT_MS = 48 * 3600000; // pérdida «reciente» = alarma; más vieja = se recupera callada (diag_cuadre.js)
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
 export var SYNC_PTR_FRESH_MS = 10 * 60000; // diag. nx1e50c95d: un puntero en su buzón más viejo que esto no frena el reenvío directo
@@ -148,7 +152,7 @@ export const ackSync = {
       if (x >= SYNC_X) self._syncGroupsStart(deviceId, nx, sess);
       // 02-12: se recuerda si quedó igual (por internet, un chat ya igual no se vuelve a comparar cada 15 s: chat_nav._syncWith)
       self._syncEqAt = self._syncEqAt || {};
-      if (S.z === srMsg.z) { self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); self._syncHasIt(nx, S.items); return; }
+      if (S.z === srMsg.z) { self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); self._syncHasIt(nx, S.items); self._syncPullDone(nx, true); return; }
       delete self._syncEqAt[nx];
       self._syncSess().set(nx + '|' + n, sess);
       console.log('[SYNC] ' + nx + ': el chat difiere (yo ' + S.z + ', el otro ' + srMsg.z + '): comparo por meses');
@@ -157,6 +161,22 @@ export const ackSync = {
       // ya no comparo («me faltan 9» que ya tenía, «le reenvío 6» que ya tenía, en cada vuelta): B usa el mayor de los dos
       self._syncSend(deviceId, nx, sess, 'm', 0, { m: _sums(S.items, _month), f: floor || 0 });
     }).catch(function() {});
+  },
+  // Deslizar (o un «ss» con p:1 del otro): abre la ventana «hasta igual» con este contacto
+  syncPull(nx, from) {
+    nx = _normId(nx);
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
+    var p = this._syncPullSt || (this._syncPullSt = {});
+    p[nx] = { at: Date.now(), rounds: 0, sent: 0 };
+    console.log('[SYNC] ' + nx + ': deslizar' + (from ? ' (lo pidió el otro)' : '') + ': hasta igual'); // i18n-ok: registro
+  },
+  _syncPulling(nx) { var p = this._syncPullSt && this._syncPullSt[_normId(nx)]; return p && Date.now() - p.at < SYNC_PULL_MS ? p : null; },
+  // P6: resultado del deslizar en el diagnóstico (vueltas, reenviados, igual)
+  _syncPullDone(nx, eq) {
+    var p = this._syncPulling(nx);
+    if (!p) return;
+    console.log('[SYNC] ' + _normId(nx) + ': deslizar terminado: ' + (eq ? 'chat igual' : 'sigue distinto') + ' tras ' + (p.rounds + 1) + ' vuelta(s); le reenvié ' + p.sent); // i18n-ok: registro
+    delete this._syncPullSt[_normId(nx)];
   },
   // Una sola repetición por contacto, cuando acaba la comparación en marcha (si para entonces está igual, el «sr» lo dice y no hay más)
   _syncLater(deviceId, nx, left) {
@@ -197,7 +217,7 @@ export const ackSync = {
       if (s === 'm' && msg.r) {
         var months = _diffKeys(_sums(S.items, _month), b.m).slice(0, 6);
         // 03-12: desde el suelo común los meses coinciden = el chat es igual (el total del «sr» se contó con el suelo de B)
-        if (!months.length) { if (!c) { sess.done = true; self._syncEqAt = self._syncEqAt || {}; self._syncEqAt[nx] = Date.now(); } console.log('[SYNC] ' + nx + ': ' + (c ? 'grupo ' + c : 'chat') + ' igual desde el suelo común (' + S.items.length + ')'); return; }
+        if (!months.length) { if (!c) { sess.done = true; self._syncEqAt = self._syncEqAt || {}; self._syncEqAt[nx] = Date.now(); self._syncPullDone(nx, true); } console.log('[SYNC] ' + nx + ': ' + (c ? 'grupo ' + c : 'chat') + ' igual desde el suelo común (' + S.items.length + ')'); return; }
         return self._syncSend(deviceId, nx, sess, 'd', 0, wrap({ q: months, d: _sums(S.items, _day).filter(function(x) { return months.indexOf(_month(x[0] * DAY)) >= 0; }) }));
       }
       if (s === 'd') {
@@ -322,10 +342,14 @@ export const ackSync = {
     // que ayuda a que un relé nos castigue): lo que la sincronía ya reenvió a este contacto hace < 2 min no se reenvía ni se cuenta
     var now = Date.now(), recent = self._syncResent || (self._syncResent = new Map());
     recent.forEach(function(r, k) { if (now - r.at > SYNC_RESEND_FORGET_MS) recent.delete(k); });
-    send = send.filter(function(x) { var r = recent.get(nx + '|' + x.id); return !r || now - r.at >= r.wait; });
+    var pull = self._syncPulling(nx);
+    send = send.filter(function(x) { var r = recent.get(nx + '|' + x.id); return !r || now - r.at >= (pull ? Math.min(r.wait, SYNC_PULL_MIN_MS) : r.wait); });
     send.sort(function(a, b) { return a.ts - b.ts; });
+    var cut = send.length > MAX_RESEND;
     send = send.slice(0, MAX_RESEND);
     send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
+    // H3: con el deslizar abierto, una vuelta cortada encadena otra comparación (la siguiente ya no cuenta lo recién mandado)
+    if (pull) { pull.sent += send.length; if (cut && pull.rounds < SYNC_PULL_ROUNDS - 1) { pull.rounds++; self._syncLater(deviceId, nx, SYNC_PULL_GAP_MS); } }
     if (recent.size > 3000) recent.delete(recent.keys().next().value);
     // 02-12 (diag. S23 05:22, 3205): el otro DEMOSTRÓ que no lo tiene: el calendario de internet no lo frena por su ✓✓ de antes (SINCRO, net_cal.js)
     try { var net = bi && bi.net; if (send.length && net && typeof net.calSincro === 'function') net.calSincro(nx, send.map(function(x) { return x.id; }), now); } catch (eS) {}
