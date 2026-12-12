@@ -106,6 +106,41 @@ class BigFileTest {
         assertTrue(!d2.exists())
     }
 
+    // G (11-12, CI #3303): se corta a mitad, el receptor guarda lo que llegó y quien envía sigue desde ahí («from»): llega idéntico
+    @Test fun reanudaDesdeLoRecibido() {
+        val data = Random(9).nextBytes(2 * 1024 * 1024 + 77)
+        val src = tmp("r"); write(src, data)
+        val dir = java.nio.file.Files.createTempDirectory("bigr").toFile()
+        val dest = BigFile.encFile(dir, "msg1")
+        val token = BigFile.token()
+        // 1.er intento: solo llega la cabecera y 700 000 bytes (se corta el canal)
+        val corte = 700_000
+        val cab = ByteArrayOutputStream()
+        java.io.DataOutputStream(cab).apply { writeUTF(org.json.JSONObject().put("big", 1).put("id", "msg1").put("token", token).put("len", src.length()).toString()); write(src.readBytes(), 0, corte); flush() }
+        assertFailsWith<Exception> { BigNet.receive(java.io.ByteArrayInputStream(cab.toByteArray()), ByteArrayOutputStream(), "msg1", token, dest, BigFile.MAX_BYTES * 2) }
+        assertEquals(corte.toLong(), BigFile.partHave(dir, "msg1"))
+        // «from» mayor que lo guardado: no es la buena (no se escribe ni se confirma)
+        val malo = ByteArrayOutputStream()
+        java.io.DataOutputStream(malo).apply { writeUTF(org.json.JSONObject().put("big", 1).put("id", "msg1").put("token", token).put("len", src.length()).put("from", corte + 1).toString()); flush() }
+        assertEquals(false, BigNet.receive(java.io.ByteArrayInputStream(malo.toByteArray()), ByteArrayOutputStream(), "msg1", token, dest, BigFile.MAX_BYTES * 2))
+        assertEquals(corte.toLong(), BigFile.partHave(dir, "msg1"))
+        // 2.º intento: desde lo recibido, solo el resto viaja
+        val aToB = java.io.PipedInputStream(1 shl 16); val aOut = java.io.PipedOutputStream(aToB)
+        val bToA = java.io.PipedInputStream(1 shl 16); val bOut = java.io.PipedOutputStream(bToA)
+        var ok = false; var primero = -1L
+        val t = Thread { ok = BigNet.receive(aToB, bOut, "msg1", token, dest, BigFile.MAX_BYTES * 2, { b, _ -> if (primero < 0) primero = b }) }
+        t.start()
+        BigNet.send(bToA, aOut, "msg1", token, src, null, corte.toLong())
+        t.join(10000)
+        assertTrue(ok)
+        assertTrue(primero > corte, "empezó desde lo recibido")
+        val out = ByteArrayOutputStream()
+        BigReader.decrypt(dest, BigFile.key(keyHex), "msg1", out)
+        assertContentEquals(data, out.toByteArray())
+        assertEquals(0L, BigFile.partHave(dir, "msg1"))
+        dir.deleteRecursively()
+    }
+
     @Test fun limitesYNombres() {
         assertFailsWith<IllegalArgumentException> { BigFile.key("abc") }
         assertEquals("msg_12-ab", BigFile.safeId("msg_12-ab/../x".substring(0, 9)))

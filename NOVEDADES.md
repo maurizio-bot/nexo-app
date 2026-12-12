@@ -21,7 +21,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: mejora interna de cómo se prueba y se entrega la app.
+- Archivos grandes: si empiezan a salir por Bluetooth y vuelve el Wi-Fi, se pasan al Wi-Fi a mitad y siguen desde donde iban (mucho más rápido).
 </es-419>
 <!-- /APK -->
 

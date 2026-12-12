@@ -213,10 +213,12 @@ export class BigFiles {
           onNo: function(why) { clearTimeout(tmr); self.out.delete(id); reject(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')')); },
           onAccept: function(p) {
             clearTimeout(tmr); self.out.delete(id);
+            var from = p.have > 0 && p.have < s.bytes ? Math.floor(p.have) : 0; // G: el otro ya tiene esto de un intento cortado
+            if (from) console.log('[BIG] ' + id + ': el otro ya tiene ' + Math.round(from / 1048576) + ' MB, se manda solo el resto'); // i18n-ok: registro
             if (via === 'l2') {
               if (!(p.psm > 0)) { reject(new Error(t('misc_big_other_no_channel', 'el otro no abrió el canal'))); return; }
-              pl.bigSendL2({ id: id, deviceId: self._dev(nx, 'l2'), psm: p.psm, token: p.token }).then(resolve, reject);
-            } else pl.bigSendLan({ id: id, nx: nx, port: p.port, token: p.token }).then(resolve, reject);
+              pl.bigSendL2({ id: id, deviceId: self._dev(nx, 'l2'), psm: p.psm, token: p.token, from: from }).then(resolve, reject);
+            } else pl.bigSendLan({ id: id, nx: nx, port: p.port, token: p.token, from: from }).then(resolve, reject);
           }
         });
         self._ctl(self._dev(nx, via), { type: 'gq', id: id, size: s.bytes, via: via }).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(e); });
@@ -230,6 +232,12 @@ export class BigFiles {
       console.log('[BIG] ' + id + ' entregado');
       if (typeof self.onSent === 'function') self.onSent(nx, id); // grupos (group_media.js)
     }, function(e) {
+      // G (11-12): lo cortamos nosotros para pasarlo al Wi-Fi que volvió: sale otra vez por ahí y sigue desde lo que llegó
+      if (self._switch && self._switch[id]) {
+        delete self._switch[id];
+        console.log('[BIG] ' + id + ': pasa de Bluetooth (L2CAP) a ' + ({ lan: 'Wi-Fi', wd: 'Wi-Fi Direct' })[self.route(nx)] + ' y sigue desde lo recibido'); // i18n-ok: registro
+        return self._transfer(nx, id);
+      }
       // Wi-Fi apagado (aquí o en el otro) o sin camino por ahora: queda esperando y se reintenta solo (no «No se pudo enviar»)
       // 06-12 (auditoría, hallazgo 7): por el código (WD_WIFI_OFF aquí, WDP_WIFI_OFF dicho por el otro); el texto solo sin código (build anterior)
       var wc = e && typeof e.code === 'string' && /^WDP?_/.test(e.code) ? e.code : '';
@@ -270,6 +278,7 @@ export class BigFiles {
   // Un camino nuevo con nx: reintenta ya lo que le espera, si ahora hay por dónde (si no, sigue el reloj). Lo que ya va, no se toca.
   kick(nexoId) {
     var self = this, nx = _nid(nexoId);
+    if (nx) self._upgrade(nx);
     if (!nx || !self._wait) return;
     Object.keys(self._wait).forEach(function(id) {
       var c = self.st[id];
@@ -277,6 +286,23 @@ export class BigFiles {
       if (!self.route(nx)) return;
       console.log('[BIG] ' + id + ': ya hay camino con ' + nx + ', sale sin esperar al reloj'); // i18n-ok: registro
       self.retryNow(nx, id);
+    });
+  }
+  // G (11-12, CI #3303: 24 MB por L2CAP ≈ 250 s porque el Wi-Fi volvió 1,5 s tarde): un archivo que va por el Bluetooth (L2CAP, ~100 KB/s)
+  // se pasa al Wi-Fi o al Wi-Fi Direct en cuanto hay uno con ese contacto: se corta el canal (bigCancel) y sale por el camino rápido
+  // desde lo que el otro ya tiene (reanudar). Nativo sin bigCancel (versión anterior): sigue por el Bluetooth como antes.
+  _upgrade(nx) {
+    var self = this, pl = _plugin();
+    if (!pl || typeof pl.bigCancel !== 'function') return;
+    var via = self.route(nx);
+    if (via !== 'lan' && via !== 'wd') return;
+    Object.keys(self.st).forEach(function(id) {
+      var c = self.st[id];
+      if (!c || c.dir !== 'out' || c.state !== 'sending' || c.via !== 'l2' || _nid(c.nx) !== nx || (self._switch && self._switch[id])) return;
+      self._switch = self._switch || {};
+      self._switch[id] = true;
+      console.log('[BIG] ' + id + ': ya hay ' + (via === 'lan' ? 'Wi-Fi' : 'Wi-Fi Direct') + ' con ' + nx + ', se deja el Bluetooth (L2CAP)'); // i18n-ok: registro
+      pl.bigCancel({ id: id }).then(function(r) { if (!(r && r.cancelled) && self._switch) delete self._switch[id]; }, function() { if (self._switch) delete self._switch[id]; });
     });
   }
   // Un toque en la tarjeta: reintentar ya (sin esperar al reloj)
@@ -320,7 +346,9 @@ export class BigFiles {
     var token = _hex(16);
     self._set(id, { dir: 'in', state: 'receiving', bytes: 0, total: p.size, nx: from, via: l2 ? 'l2' : 'lan' });
     (l2 ? pl.bigServeL2({ id: id, token: token }) : pl.bigServe({ id: id, token: token })).then(function(r) {
-      return self._ctl(deviceId, l2 ? { type: 'ga', id: id, psm: r.psm, token: token } : { type: 'ga', id: id, port: r.port, token: token });
+      // G (11-12): lo que ya llegó de este archivo en un intento cortado (nativo con reanudar; uno anterior no lo dice → desde 0)
+      var have = r && r.have > 0 && r.have < p.size ? r.have : 0;
+      return self._ctl(deviceId, l2 ? { type: 'ga', id: id, psm: r.psm, token: token, have: have } : { type: 'ga', id: id, port: r.port, token: token, have: have });
     }).catch(function(e) { self._set(id, { state: 'failed', error: e && e.message }); no(e && e.message); });
     return true;
   }

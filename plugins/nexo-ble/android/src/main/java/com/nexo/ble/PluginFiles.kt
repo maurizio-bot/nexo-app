@@ -213,6 +213,7 @@ internal fun NexoBlePlugin.bigDeleteImpl(call: PluginCall) {
     val id = BigFile.safeId(call.getString("id") ?: "")
     bigWriters.remove(id)?.abort()
     BigFile.encFile(bigDir(), id).delete()
+    File(BigFile.encFile(bigDir(), id).path + ".part").delete()   // G: lo de un intento cortado, también
     call.resolve(JSObject().put("ok", true))
 }
 
@@ -229,7 +230,7 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
     try {
         val server = java.net.ServerSocket(0)
         server.soTimeout = 60000
-        call.resolve(JSObject().put("port", server.localPort))
+        call.resolve(JSObject().put("port", server.localPort).put("have", BigFile.partHave(bigDir(), id)))   // G: para reanudar
         Thread {
             BigLanBusy.empieza()
             try { BigNet.serve(server, id, token, BigFile.encFile(bigDir(), id), BigFile.MAX_BYTES * 11 / 10, bigProgress(id, "in")); bigDone(id, "in", null) }
@@ -245,23 +246,27 @@ internal fun NexoBlePlugin.bigSendLanImpl(call: PluginCall) {
     val nx = (call.getString("nx") ?: "").lowercase()
     val port = call.getInt("port") ?: 0
     val token = call.getString("token") ?: ""
+    val from = (call.getDouble("from") ?: 0.0).toLong()   // G: lo que el otro ya tiene
     val file = BigFile.encFile(bigDir(), id)
     val addr = lanHub?.address(nx) ?: run { call.reject("Sin Wi-Fi con $nx", "LAN_DOWN"); return }
     if (!file.exists() || port <= 0) { call.reject("Nada que enviar", "BIG_NONE"); return }
     Thread {
         BigLanBusy.empieza()
+        val s = java.net.Socket()
+        bigOutSocks[id] = s
         try {
-            java.net.Socket().use { s ->
+            s.use {
                 s.connect(java.net.InetSocketAddress(addr, port), 10000)
                 s.soTimeout = 60000
-                BigNet.send(s, id, token, file, bigProgress(id, "out"))
+                BigNet.send(s, id, token, file, bigProgress(id, "out"), from)
             }
             bigDone(id, "out", null)
             call.resolve(JSObject().put("ok", true).put("bytes", file.length()))
         } catch (e: Exception) {
-            bigDone(id, "out", e.message ?: "error")
-            call.reject("Envío fallido: ${e.message}", "BIG_SEND")
-        } finally { BigLanBusy.termina() }
+            val cancelled = bigOutCancelled.remove(id)
+            bigDone(id, "out", if (cancelled) "cancelado" else e.message ?: "error")
+            call.reject(if (cancelled) "Envío cancelado" else "Envío fallido: ${e.message}", if (cancelled) "BIG_CANCELLED" else "BIG_SEND")
+        } finally { bigOutSocks.remove(id, s); BigLanBusy.termina() }
     }.start()
 }
 
@@ -291,7 +296,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
     try {
         val server = adapter.listenUsingInsecureL2capChannel()
         val psm = server.psm
-        call.resolve(JSObject().put("psm", psm))
+        call.resolve(JSObject().put("psm", psm).put("have", BigFile.partHave(bigDir(), id)))   // G: para reanudar
         remLog("INFO", "FILE_IO", "[L2CAP] Esperando $id en el canal $psm")
         Thread {
             val until = System.currentTimeMillis() + 60000
@@ -455,6 +460,7 @@ internal fun NexoBlePlugin.bigSendL2Impl(call: PluginCall) {
     val raw = call.getString("deviceId") ?: ""
     val psm = call.getInt("psm") ?: 0
     val token = call.getString("token") ?: ""
+    val from = (call.getDouble("from") ?: 0.0).toLong()   // G: lo que el otro ya tiene
     val file = BigFile.encFile(bigDir(), id)
     val adapter = l2Adapter() ?: run { call.reject("L2CAP no disponible", "L2_NONE"); return }
     if (!file.exists() || psm <= 0) { call.reject("Nada que enviar", "BIG_NONE"); return }
@@ -464,22 +470,37 @@ internal fun NexoBlePlugin.bigSendL2Impl(call: PluginCall) {
         ?: formatMacForAndroid(raw)?.let { try { adapter.getRemoteDevice(it.uppercase()) } catch (e: Exception) { null } }
         ?: run { call.reject("Dirección no válida: $raw", "INVALID_MAC"); return }
     Thread {
+        var sock: android.bluetooth.BluetoothSocket? = null
         try {
             val t0 = System.currentTimeMillis()
-            device.createInsecureL2capChannel(psm).use { s ->
+            device.createInsecureL2capChannel(psm).also { sock = it; bigOutSocks[id] = it }.use { s ->
                 s.connect()
-                remLog("INFO", "FILE_IO", "[L2CAP] Canal abierto con $mac en ${System.currentTimeMillis() - t0} ms")
-                BigNet.send(s.inputStream, s.outputStream, id, token, file, bigProgress(id, "out"))
+                remLog("INFO", "FILE_IO", "[L2CAP] Canal abierto con $mac en ${System.currentTimeMillis() - t0} ms" + if (from > 0) " (el otro ya tiene ${from / 1024} KB: solo el resto)" else "")
+                BigNet.send(s.inputStream, s.outputStream, id, token, file, bigProgress(id, "out"), from)
             }
             val ms = System.currentTimeMillis() - t0
             remLog("INFO", "FILE_IO", "[L2CAP] $id: ${file.length() / 1024} KB en ${ms / 1000} s (${if (ms > 0) file.length() / ms else 0} KB/s)")
             bigDone(id, "out", null)
             call.resolve(JSObject().put("ok", true).put("bytes", file.length()).put("ms", ms))
         } catch (e: Exception) {
-            bigDone(id, "out", "L2CAP: " + (e.message ?: "error"))
-            call.reject("Envío fallido: ${e.message}", "BIG_SEND")
-        }
+            val cancelled = bigOutCancelled.remove(id)
+            bigDone(id, "out", if (cancelled) "L2CAP: cancelado (pasa al Wi-Fi)" else "L2CAP: " + (e.message ?: "error"))
+            call.reject(if (cancelled) "Envío cancelado" else "Envío fallido: ${e.message}", if (cancelled) "BIG_CANCELLED" else "BIG_SEND")
+        } finally { sock?.let { bigOutSocks.remove(id, it) } }
     }.start()
+}
+
+// G (11-12, CI #3303): el envío grande en curso de ese id (Wi-Fi o L2CAP) se corta: la app lo pasa al Wi-Fi que volvió y sigue desde lo
+// que el otro ya tiene. Cerrar el socket desde otro hilo desbloquea la escritura con error; el hilo del envío lo dice como BIG_CANCELLED.
+internal val bigOutSocks = java.util.concurrent.ConcurrentHashMap<String, java.io.Closeable>()
+internal val bigOutCancelled: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+internal fun NexoBlePlugin.bigCancelImpl(call: PluginCall) {
+    val id = BigFile.safeId(call.getString("id") ?: "")
+    val s = bigOutSocks[id] ?: run { call.resolve(JSObject().put("cancelled", false)); return }
+    bigOutCancelled.add(id)
+    try { s.close() } catch (e: Exception) {}
+    remLog("INFO", "FILE_IO", "Archivo grande $id: envío cortado para pasarlo a un camino más rápido")
+    call.resolve(JSObject().put("cancelled", true))
 }
 
 // Abrir: se descifra a la caché y se abre como cualquier archivo (instalador de APK, lector de PDF…)

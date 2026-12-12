@@ -31,6 +31,14 @@ object BigFile {
 
     fun safeId(id: String) = id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(64)
     fun encFile(dir: File, id: String) = File(dir, safeId(id) + ".enc")
+    // G (11-12): lo que llegó de un intento cortado (BigNet.receive lo deja en .part) sirve para reanudar 24 h; más viejo se borra
+    const val PART_KEEP_MS = 24L * 3600 * 1000
+    fun partHave(dir: File, id: String, now: Long = System.currentTimeMillis()): Long {
+        val f = File(encFile(dir, id).path + ".part")
+        if (!f.exists()) return 0L
+        if (now - f.lastModified() > PART_KEEP_MS) { f.delete(); return 0L }
+        return f.length()
+    }
     fun key(hex: String): ByteArray {
         require(hex.length == 64 && hex.all { it in '0'..'9' || it in 'a'..'f' }) { "clave no válida" }
         return ByteArray(32) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
@@ -86,17 +94,24 @@ object BigReader {
 object BigNet {
     fun interface Progress { fun on(bytes: Long, total: Long) }
 
-    fun send(sock: Socket, id: String, token: String, file: File, progress: Progress? = null) =
-        send(sock.getInputStream(), sock.getOutputStream(), id, token, file, progress)
+    fun send(sock: Socket, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L) =
+        send(sock.getInputStream(), sock.getOutputStream(), id, token, file, progress, from)
 
     // Ronda 2758: con flujos, para el socket del Wi-Fi y para el canal L2CAP del Bluetooth (BluetoothSocket)
-    fun send(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, file: File, progress: Progress? = null) {
+    // G (11-12): from = lo que el otro ya tiene de un intento cortado (lo dijo en «ga»): se manda solo el resto. Un receptor anterior
+    // no lee «from» y espera el archivo entero: por eso solo se manda from > 0 cuando el otro lo pidió (dijo «have»).
+    fun send(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L) {
         val total = file.length()
+        val off = if (from in 1 until total) from else 0L
         val out = DataOutputStream(rawOut.buffered(1 shl 16))
-        out.writeUTF(JSONObject().put("big", 1).put("id", id).put("token", token).put("len", total).toString())
+        val head = JSONObject().put("big", 1).put("id", id).put("token", token).put("len", total)
+        if (off > 0) head.put("from", off)
+        out.writeUTF(head.toString())
         val buf = ByteArray(1 shl 16)
-        var sent = 0L
+        var sent = off
         FileInputStream(file).use { input ->
+            var skip = off
+            while (skip > 0) { val k = input.skip(skip); if (k <= 0) throw Exception("no se pudo saltar a $off"); skip -= k }
             while (true) {
                 val r = input.read(buf); if (r < 0) break
                 out.write(buf, 0, r); sent += r
@@ -120,10 +135,15 @@ object BigNet {
         if (len <= 0 || len > maxLen) throw Exception("tamaño no válido")
         val tmp = File(dest.path + ".part")
         val buf = ByteArray(1 shl 16)
-        var got = 0L
-        // Auditoría 23-11 (T-D1): si se corta, el trozo a medias no se queda ocupando disco (antes el .part quedaba para siempre)
+        // G (11-12): «from» = quien envía sigue desde ahí (lo que dijimos tener). Más de lo guardado = no es la buena (se descarta).
+        val from = h.optLong("from", 0L)
+        if (from < 0 || from >= len || (from > 0 && (!tmp.exists() || tmp.length() < from))) return false
+        if (from > 0) java.io.RandomAccessFile(tmp, "rw").use { it.setLength(from) }
+        var got = from
+        // Auditoría 23-11 (T-D1): el trozo a medias no se queda para siempre: G (11-12) lo guarda para reanudar, pero solo 24 h
+        // (BigFile.partHave lo borra pasado eso) y uno por archivo (mismo nombre); bigDelete lo borra con el archivo.
         try {
-            FileOutputStream(tmp).use { out ->
+            FileOutputStream(tmp, from > 0).use { out ->
                 while (got < len) {
                     val r = input.read(buf, 0, minOf(buf.size.toLong(), len - got).toInt())
                     if (r < 0) throw Exception("conexión cortada (${got} de ${len} bytes)")
@@ -131,7 +151,7 @@ object BigNet {
                     progress?.on(got, len)
                 }
             }
-        } catch (e: Exception) { tmp.delete(); throw e }
+        } catch (e: Exception) { if (got == 0L) tmp.delete(); throw e }
         if (!tmp.renameTo(dest)) { tmp.copyTo(dest, true); tmp.delete() }
         beforeAck?.invoke()
         rawOut.apply { write(1); flush() }

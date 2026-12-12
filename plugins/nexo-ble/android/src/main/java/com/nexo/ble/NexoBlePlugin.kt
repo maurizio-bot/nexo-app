@@ -318,8 +318,7 @@ class NexoBlePlugin : Plugin() {
 
     @PluginMethod fun updateNotify(call: PluginCall) = updateNotifyImpl(call)
 
-    @PluginMethod
-    fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }
+    @PluginMethod fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }
 
     @PluginMethod fun updateInstall(call: PluginCall) = updateInstallImpl(call)
 
@@ -931,6 +930,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun bigServeL2(call: PluginCall) = bigServeL2Impl(call)
 
     @PluginMethod fun bigSendL2(call: PluginCall) = bigSendL2Impl(call)
+    @PluginMethod fun bigCancel(call: PluginCall) = bigCancelImpl(call)   // G (11-12)
     // 3288 (COLA 14): archivos MEDIANOS (en memoria) por el mismo canal L2CAP
     @PluginMethod fun l2PayloadHost(call: PluginCall) = l2PayloadHostImpl(call)
     @PluginMethod fun l2PayloadSend(call: PluginCall) = l2PayloadSendImpl(call)

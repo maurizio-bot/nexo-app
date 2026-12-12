@@ -98,17 +98,32 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
     if (WD || L2) B.native.setOffline(true); else B.native.setWifi(null);
     r.tras_corte_A = await wait(() => /Toca para reintentar/.test(sub(card(A, 'corte.zip', true))), 60) ? sub(card(A, 'corte.zip', true)) : sub(card(A, 'corte.zip', true));
     if (WD || L2) B.native.setOffline(false); else { B.native.setWifi('casa'); A.win.bleInterface.lan.start(); B.win.bleInterface.lan.start(); }
-    // 11-12 (CI #3303, medido): esperar el camino DE ESTE MODO, no cualquiera. Con el Bluetooth listo route() da 'l2' al momento
-    // y el reintento salía por L2CAP (~100 KB/s: 24 MB ≈ 250 s > 240 s) si el Wi-Fi tardaba > 1,5 s en volver (CI cargado).
-    const viaModo = WD ? 'wd' : L2 ? 'l2' : 'lan';
-    await wait(() => A.win.bleInterface.bigFiles.route(nxB) === viaModo, 60);
+    await wait(() => !!A.win.bleInterface.bigFiles.route(nxB), 60);
     await sleep(1500);
     click(A.win, card(A, 'corte.zip', true));
     r.tras_reintentar_llega = await wait(() => /Toca para abrir/.test(sub(card(B, 'corte.zip', false))), 240);
   }
+  // 5. G (11-12, CI #3303: 24 MB por L2CAP ≈ 250 s porque el Wi-Fi volvió 1,5 s tarde): sin el Wi-Fi de B sale por el Bluetooth (L2CAP,
+  //    ~100 KB/s); al volver el Wi-Fi a mitad, se pasa a él y sigue desde lo que B ya tiene: llega en ≤ 90 s (por L2CAP serían ~250 s)
+  if (!NOROUTE && !WD && !L2) {
+    const bf = A.win.bleInterface.bigFiles;
+    B.native.setWifi(null);
+    await wait(() => bf.route(nxB) === 'l2', 60);
+    const canc0 = A.native.stats.bigCancels || 0, from0 = (A.native.stats.bigFrom || []).length;
+    await sendFile(A, 'cambio.zip', 'application/zip', rnd(MB * 1024 * 1024, 11));
+    const yendoL2 = () => Object.keys(bf.st).some((k) => { const c = bf.st[k]; return c.dir === 'out' && c.state === 'sending' && c.via === 'l2' && c.bytes > 0; });
+    r.cambio_salio_por_l2 = await wait(yendoL2, 60);
+    await sleep(3000);
+    const t0 = Date.now();
+    B.native.setWifi('casa'); A.win.bleInterface.lan.start(); B.win.bleInterface.lan.start();
+    r.cambio_llega_s = await wait(() => /Toca para abrir/.test(sub(card(B, 'cambio.zip', false))), 90) ? Math.round((Date.now() - t0) / 1000) : null;
+    r.cambio_cancelo_l2 = (A.native.stats.bigCancels || 0) > canc0;
+    r.cambio_reanudo_desde = (A.native.stats.bigFrom || []).slice(from0).filter((x) => x > 0)[0] || 0;
+  }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
   const ok = r.pequeno_antes && r.pequeno_despues && r.texto_despues && (NOROUTE ? (!!r.aviso && r.no_hay_tarjeta) :
-    (r.grande_llega && r.nunca_entero_en_la_app && (!L2 || r.por_l2cap) && r.abre_en_B_identico && r.abre_en_A && /Toca para reintentar/.test(r.tras_corte_A) && r.tras_reintentar_llega));
+    (r.grande_llega && r.nunca_entero_en_la_app && (!L2 || r.por_l2cap) && r.abre_en_B_identico && r.abre_en_A && /Toca para reintentar/.test(r.tras_corte_A) && r.tras_reintentar_llega &&
+    (WD || L2 || (r.cambio_salio_por_l2 && r.cambio_llega_s !== null && r.cambio_cancelo_l2 && r.cambio_reanudo_desde > 0))));
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BIG ' + JSON.stringify(r));
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_big.txt'), logs.join('\n'));

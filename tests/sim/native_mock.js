@@ -1486,22 +1486,34 @@ class NativePhone {
   }
 
   // Paso de un archivo grande de disco a disco (bytes/s) con avisos de progreso; alive() falso = se corta
-  _bigPush(peer, b, id, bps, alive, call, extra, code) {
+  // G (11-12, Kotlin BigNet con `from` + bigCancel): from = lo que el otro ya tenía (se manda solo el resto); si se corta, el otro guarda
+  // lo que llegó (peer.bigPartial, como el .part de BigNet.receive) y bigCancel corta el envío en curso (this.bigActive)
+  _bigPush(peer, b, id, bps, alive, call, extra, code, from) {
     const total = b.parts.reduce((n, x) => n + x.length, 0) + b.parts.length * 33;
-    const t0 = Date.now();
+    const t0 = Date.now(), off = from > 0 && from < total ? from : 0;
     peer.big = peer.big || new Map();
+    this.bigActive = this.bigActive || new Map();
+    const me = { cancelled: false };
+    this.bigActive.set(id, me);
+    this.stats.bigFrom = (this.stats.bigFrom || []).concat([off]);
     const tick = () => {
-      const sent = Math.min(total, Math.round((Date.now() - t0) / 1000 * bps));
-      if (!alive()) {
+      const sent = Math.min(total, off + Math.round((Date.now() - t0) / 1000 * bps));
+      if (me.cancelled || !alive()) {
+        if (this.bigActive.get(id) === me) this.bigActive.delete(id);
+        peer.bigPartial = peer.bigPartial || new Map(); peer.bigPartial.set(id, sent);
+        this.stats.bigSentBytes = (this.stats.bigSentBytes || 0) + (sent - off);
         peer.emit('onBigDone', { id, dir: 'in', ok: false, error: 'conexión cortada (' + sent + ' de ' + total + ' bytes)' });
-        this.emit('onBigDone', { id, dir: 'out', ok: false, error: 'Broken pipe' });
-        return call.reject('Envío fallido: Broken pipe', code || 'BIG_SEND');
+        this.emit('onBigDone', { id, dir: 'out', ok: false, error: me.cancelled ? 'cancelado' : 'Broken pipe' });
+        return call.reject(me.cancelled ? 'Envío cancelado' : 'Envío fallido: Broken pipe', me.cancelled ? 'BIG_CANCELLED' : (code || 'BIG_SEND'));
       }
       this.emit('onBigProgress', { id, dir: 'out', bytes: sent, total });
       peer.emit('onBigProgress', { id, dir: 'in', bytes: sent, total });
       if (sent < total) return setTimeout(tick, 400);
+      if (this.bigActive.get(id) === me) this.bigActive.delete(id);
+      if (peer.bigPartial) peer.bigPartial.delete(id);
       peer.big.set(id, { key: b.key, parts: b.parts, done: true });
       this.stats.bigSent = (this.stats.bigSent || 0) + total;
+      this.stats.bigSentBytes = (this.stats.bigSentBytes || 0) + (total - off);
       peer.emit('onBigDone', { id, dir: 'in', ok: true, error: '' });
       this.emit('onBigDone', { id, dir: 'out', ok: true, error: '' });
       call.resolve(Object.assign({ ok: true, bytes: total }, extra || {}));
@@ -1896,7 +1908,7 @@ class NativePhone {
         self.radio.bigServers = self.radio.bigServers || new Map();
         const port = 30000 + Math.floor(Math.random() * 20000);
         self.radio.bigServers.set(port, { host: self, id: a.id, token: a.token });
-        c.resolve({ port });
+        c.resolve({ port, have: (self.bigPartial && self.bigPartial.get(a.id)) || 0 }); // G: lo que llegó de un intento cortado
         setTimeout(() => { if (self.radio.bigServers.get(port)) { self.radio.bigServers.delete(port); self.emit('onBigDone', { id: a.id, dir: 'in', ok: false, error: 'Accept timed out' }); } }, 60000);
       }),
       bigSendLan: wrap('bigSendLan', (c, a) => {
@@ -1906,8 +1918,9 @@ class NativePhone {
         if (!peer || !self.wifiNet || peer.wifiNet !== self.wifiNet) return c.reject('Sin Wi-Fi con ' + a.nx, 'LAN_DOWN');
         if (!b || !b.done) return c.reject('Nada que enviar', 'BIG_NONE');
         if (!srv || srv.host !== peer || srv.id !== a.id || srv.token !== a.token) return setTimeout(() => c.reject('Envío fallido: Connection refused', 'BIG_SEND'), 500);
+        if (a.from > 0 && !(peer.bigPartial && peer.bigPartial.get(a.id) >= a.from)) return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'BIG_SEND'), 500);
         self.radio.bigServers.delete(a.port);
-        self._bigPush(peer, b, a.id, 20e6, () => peer.wifiNet === self.wifiNet && !!self.wifiNet, c);
+        self._bigPush(peer, b, a.id, 20e6, () => peer.wifiNet === self.wifiNet && !!self.wifiNet, c, null, null, a.from);
       }),
       // ===== Archivos grandes por Bluetooth L2CAP (Kotlin bigServeL2 / bigSendL2, ronda 2758): canal de flujo sobre la
       // conexión Bluetooth (Android 10+; opts.noL2 = teléfono anterior). ~100 KB/s (opts.l2Bps); se corta si se alejan.
@@ -1935,7 +1948,7 @@ class NativePhone {
         self.radio.l2Servers = self.radio.l2Servers || new Map();
         const psm = 0x80 + Math.floor(Math.random() * 0x7f);
         self.radio.l2Servers.set(psm, { host: self, id: a.id, token: a.token });
-        c.resolve({ psm });
+        c.resolve({ psm, have: (self.bigPartial && self.bigPartial.get(a.id)) || 0 }); // G
         setTimeout(() => { if (self.radio.l2Servers.get(psm) && self.radio.l2Servers.get(psm).id === a.id) { self.radio.l2Servers.delete(psm); self.emit('onBigDone', { id: a.id, dir: 'in', ok: false, error: 'L2CAP: Accept timed out' }); } }, 60000);
       }),
       // ===== 3288: archivos MEDIANOS por el canal L2CAP (Kotlin l2PayloadHost / l2PayloadSend / l2PayloadCancel) =====
@@ -2018,9 +2031,17 @@ class NativePhone {
           self.emit('onBigDone', { id: a.id, dir: 'out', ok: false, error: 'L2CAP: read failed, socket might closed or timeout' });
           return setTimeout(() => c.reject('Envío fallido: read failed, socket might closed or timeout', 'BIG_SEND'), 1500);
         }
+        if (a.from > 0 && !(peer.bigPartial && peer.bigPartial.get(a.id) >= a.from)) return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'BIG_SEND'), 1500);
         self.radio.l2Servers.delete(a.psm);
         self.stats.l2Sends = (self.stats.l2Sends || 0) + 1;
-        setTimeout(() => self._bigPush(peer, b, a.id, self.opts.l2Bps || 100e3, () => self.radio.inRange(self, peer) && !peer.offline && !self.offline, c, { l2: true }), 300);
+        setTimeout(() => self._bigPush(peer, b, a.id, self.opts.l2Bps || 100e3, () => self.radio.inRange(self, peer) && !peer.offline && !self.offline, c, { l2: true }, null, a.from), 300);
+      }),
+      // G (11-12, Kotlin bigCancel): corta el envío grande en curso de ese id (la app lo pasa al Wi-Fi que volvió)
+      bigCancel: wrap('bigCancel', (c, a) => {
+        const act = self.bigActive && self.bigActive.get(a.id);
+        if (!act) return c.resolve({ cancelled: false });
+        act.cancelled = true; self.stats.bigCancels = (self.stats.bigCancels || 0) + 1;
+        c.resolve({ cancelled: true });
       }),
       bigOpen: wrap('bigOpen', (c, a) => {
         const b = self.big && self.big.get(a.id);

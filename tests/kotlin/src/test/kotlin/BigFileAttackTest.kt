@@ -1,3 +1,4 @@
+import com.nexo.ble.BigFile
 import com.nexo.ble.BigNet
 import java.io.DataOutputStream
 import java.net.ServerSocket
@@ -50,15 +51,26 @@ class BigFileAttackTest {
         dir.deleteRecursively()
     }
 
-    // Auditoría 23-11 (T-D1): una recepción que se corta no deja el .part ocupando disco
+    // Auditoría 23-11 (T-D1): una recepción que se corta no deja el .part ocupando disco PARA SIEMPRE. G (11-12): lo que llegó se guarda
+    // para reanudar (uno por archivo, mismo nombre), pero BigFile.partHave lo borra pasadas 24 h; sin un byte, no queda nada.
     @Test fun recepcionCortadaNoDejaPart() {
         val dir = Files.createTempDirectory("bigf3").toFile()
         val dest = java.io.File(dir, "dest")
         val bytes = java.io.ByteArrayOutputStream()
         DataOutputStream(bytes).apply { writeUTF(org.json.JSONObject().put("big", 1).put("id", "f").put("token", "t").put("len", 100_000L).toString()); write(ByteArray(30_000)); flush() }
         assertFailsWith<Exception> { BigNet.receive(java.io.ByteArrayInputStream(bytes.toByteArray()), java.io.ByteArrayOutputStream(), "f", "t", dest, 1_000_000L) }
-        assertFalse(java.io.File(dest.path + ".part").exists(), "quedó el .part de una recepción cortada")
+        val part = java.io.File(dest.path + ".part")
+        assertTrue(part.exists() && part.length() == 30_000L, "lo recibido se guarda para reanudar")
+        part.setLastModified(System.currentTimeMillis() - BigFile.PART_KEEP_MS - 60_000)
+        val enc = java.io.File(dir, "f.enc"); java.io.File(enc.path + ".part").also { part.copyTo(it); it.setLastModified(part.lastModified()) }
+        assertEquals(0L, BigFile.partHave(dir, "f"), "pasadas 24 h no cuenta")
+        assertFalse(java.io.File(enc.path + ".part").exists(), "pasadas 24 h se borra")
         assertFalse(dest.exists())
+        // sin un solo byte, no queda .part
+        val d2 = java.io.File(dir, "d2"); val b2 = java.io.ByteArrayOutputStream()
+        DataOutputStream(b2).apply { writeUTF(org.json.JSONObject().put("big", 1).put("id", "f").put("token", "t").put("len", 100_000L).toString()); flush() }
+        assertFailsWith<Exception> { BigNet.receive(java.io.ByteArrayInputStream(b2.toByteArray()), java.io.ByteArrayOutputStream(), "f", "t", d2, 1_000_000L) }
+        assertFalse(java.io.File(d2.path + ".part").exists())
         dir.deleteRecursively()
     }
 }
