@@ -8,6 +8,7 @@
 `session_011rdCWWCHGHRT4CR748ux6g`.
 
 ## Ahora
+- Sesión de trabajo: `session_011rdCWUw9eruSUmQdU5789v` (candado desde 23:17). **APK 3315 publicada y verde** (a4+e, 22:32).
 - **b) en revisión: rev/b3de0cf** (lanzado 23:17, ~30 min; nadie lo vigila: `send_later` + `ci_aviso.js` al empezar). Verde →
   `node tests/sim/subir.js publicar b3de0cf` → APK → B26. Rojo → arreglo ≤ 30 min o revert. b): filas sembradas al abrir desde
   relay.anon (`_seedAnonOnOpen`), `_startUserScan` nunca apaga (y redibuja: rojo #3316 agregarvacio V2, arreglado), addlento L0 ≤ 0,6 s
