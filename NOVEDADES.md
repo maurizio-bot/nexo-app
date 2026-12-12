@@ -21,11 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: el diagnóstico ya no confunde la pausa de la cámara con un cambio de camino y dice a quién iba cada mensaje que sigue sin ✓✓.
+- «Agregar» muestra al instante a quien tiene NEXO cerca, también si el teléfono ya estaba buscando.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3315 (12-12-2026)
+- Sin cambios visibles: el diagnóstico ya no confunde la pausa de la cámara con un cambio de camino y dice a quién iba cada mensaje que sigue sin ✓✓.
 
 ### APK 3313 (12-12-2026)
 - Cámara: si sales de la cámara del teléfono sin tomar foto, vuelves directo al chat (antes se abría la cámara de NEXO y se cortaba un momento el Bluetooth con tu contacto).
