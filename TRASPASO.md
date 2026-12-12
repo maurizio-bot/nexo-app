@@ -16,6 +16,8 @@ ahora: `session_011rdCWXKBmuFnDToc8zrS5Z` (modo auto; C9 18:38 revisora). Reviso
 - Hecho hoy: revert deslizar P1/P6; reglas v3 + candado revisora ya en NEXOCHAT (f796fbd, 34de3b0).
 ## Cola
 a) **G**: en el CI (ver Ahora). Toca .part (se guarda 24 h para reanudar) → aviso de seguridad al dueño.
+a1) **CI desde el rojo (dueño 19:53, tras G, antes que a2):** tras un rojo solo se revisa lo que falló + lo que toca el diff (reusar partes verdes del
+   rev anterior vía mapa-cobertura-parteN) y fail-fast (cortar y avisar al primer paso rojo). Workflow = B5.
 a2) **Ruta «todos malos»** (diag 3302 17:24, c95d lan→net→lan→ble): `elegir()` regla 3 toma lan MALO en vez del Bluetooth «en prueba»;
    arreglo S (zona ruta) en `docs/parches/diag3302_todos_malos_11-12.md`. Tren: mientras G está en el CI.
 a3) **Cámara (dueño 12-12 00:0x, cambia la opción A de 3171):** «atrás» en la cámara del teléfono → vuelve al CHAT (hoy abre la de NEXO en
