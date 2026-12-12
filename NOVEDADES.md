@@ -21,12 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Deslizar en un chat trae al momento lo que le falte a cualquiera de los dos, aunque sean muchos mensajes.
-- Arreglado: si dos personas se borran y quieren volver a agregarse, ahora se ven en «Agregar».
+- Arreglado: si dos personas se borran y quieren volver a agregarse, ahora se ven en «Agregar», aunque sigan juntas en un grupo.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3320 (12-12-2026)
+- Deslizar en un chat trae al momento lo que le falte a cualquiera de los dos, aunque sean muchos mensajes.
 
 ### APK 3318 (12-12-2026)
 - «Agregar» muestra al instante a quien tiene NEXO cerca, también si el teléfono ya estaba buscando.
