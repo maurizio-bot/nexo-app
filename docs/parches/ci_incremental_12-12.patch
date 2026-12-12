@@ -1,8 +1,8 @@
 diff --git a/.github/workflows/build-apk.yml b/.github/workflows/build-apk.yml
-index 1ae24234..482385f2 100644
+index 1ae2423..f422d99 100644
 --- a/.github/workflows/build-apk.yml
 +++ b/.github/workflows/build-apk.yml
-@@ -63,6 +63,10 @@ jobs:
+@@ -63,18 +63,26 @@ jobs:
      # 17-11 (APK 3092, run 44202858201): con 327 pruebas el job llegó a los 75 min y GitHub lo cortó como «cancelado», otra vez
      # sin ningún fallo (la 3091 había pasado en ~74). 120 da margen; si sigue creciendo, partir la batería en dos trabajos.
      timeout-minutes: 120
@@ -13,7 +13,17 @@ index 1ae24234..482385f2 100644
      # 03-12 (APK 3261, run 47046249929): las pruebas del simulador tardaron 98 min y el trabajo ~102 de los 120: se parte la batería en
      # 04-12 (dueño aprobó): CUATRO trabajos (~55 → ~30 min por APK; repo público = minutos gratis). Las MISMAS pruebas, solo repartidas
      # (reparto fijo por posición en ci.js); las Kotlin siguen solo en la parte 1.
-@@ -75,6 +79,7 @@ jobs:
++    # 12-12 20:05 (ORDEN DEL DUEÑO: «meta < 12 min»): DOCE partes y fail-fast: el primer rojo corta las demás (se sabe en minutos;
++    # rojo = revertir en el acto). El nombre lleva la cuenta: reuso_ci.js solo reusa el verde del mismo reparto. Si alguna sigue lenta, 16.
++    name: tests (${{ matrix.shard }}/12)
+     strategy:
+-      fail-fast: false
++      fail-fast: true
+       matrix:
+-        shard: [1, 2, 3, 4]
++        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+     steps:
+       - name: Checkout
          uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
          with:
            persist-credentials: false   # I-U3: nada empuja con git; el token no se queda en .git/config
@@ -21,7 +31,7 @@ index 1ae24234..482385f2 100644
  
        - name: Setup Node.js
          uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-@@ -96,6 +101,21 @@ jobs:
+@@ -96,6 +104,21 @@ jobs:
          working-directory: ./tests/sim
          run: npm ci --no-audit --no-fund
  
@@ -31,7 +41,7 @@ index 1ae24234..482385f2 100644
 +        id: reuso
 +        env:
 +          GH_TOKEN: ${{ github.token }}
-+        run: node tests/sim/reuso_ci.js ${{ matrix.shard }}
++        run: node tests/sim/reuso_ci.js ${{ matrix.shard }} 12
 +
 +      # Después de instalar las librerías del simulador: NetBgTest las usa para comparar con la app. FALLA RÁPIDO (dueño 12-12: #3306
 +      # falló Kotlin y se supo 33 min después): va antes de Chromium (~9 min) y del bundle, así un rojo de Kotlin sale en ~3 min
@@ -43,7 +53,7 @@ index 1ae24234..482385f2 100644
        # Ronda 2772: la videollamada de verdad (videoframe.js: espejo, forma y encuadre de la imagen) usa Chromium con
        # Playwright (cámara falsa en vertical); sin esto la prueba no arrancaba en GitHub
        # 3007: las builds 3006 (intentos 1 y 2) se cayeron aquí porque el servidor no resolvía el espejo de apt de Ubuntu
-@@ -103,6 +123,7 @@ jobs:
+@@ -103,6 +126,7 @@ jobs:
        # Chromium necesita ya vienen en la imagen. Si --with-deps falla, se instala solo Chromium (su descarga es de otro sitio).
        - name: Chromium para las pruebas de videollamada
          working-directory: ./tests/sim
@@ -51,7 +61,7 @@ index 1ae24234..482385f2 100644
          timeout-minutes: 20
          run: |
            npx playwright install --with-deps chromium || {
-@@ -111,19 +132,16 @@ jobs:
+@@ -111,25 +135,66 @@ jobs:
            }
  
        - name: Compilar el bundle para el simulador
@@ -72,10 +82,87 @@ index 1ae24234..482385f2 100644
          working-directory: ./tests/sim
 +        if: steps.reuso.outputs.sim != 'reusa'
          env:
-           CI_SHARD: ${{ matrix.shard }}/4
-           # PROTOCOLO DE ZONA P1 (dueño 10-12): mide qué funciones de la app ejecuta cada prueba (cobertura_hook.js) → mapa de esta parte
+-          CI_SHARD: ${{ matrix.shard }}/4
+-          # PROTOCOLO DE ZONA P1 (dueño 10-12): mide qué funciones de la app ejecuta cada prueba (cobertura_hook.js) → mapa de esta parte
+-          CI_COBERTURA: '1'
++          CI_SHARD: ${{ matrix.shard }}/12
++          # 12-12 (dueño): la cobertura (más lenta) ya no se mide en la revisión: la mide NEXOCHAT en el trabajo `cobertura`
+         run: node ci.js builds/wip
+ 
++      - name: Registros de las pruebas (si alguna falla)
++        if: failure()
++        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
++        with:
++          name: registros-pruebas-${{ github.run_number }}-parte${{ matrix.shard }}
++          path: tests/sim/last_logs_*.txt
++          retention-days: 7
++
++  # MAPA SOLO EN NEXOCHAT (dueño 12-12 20:05): tras publicar (en paralelo con `build`, que no lo espera) se mide qué funciones de la app
++  # ejecuta cada prueba (cobertura_hook.js), en 12 partes. Lo usan la zona (cobertura_baja.js) y el CI incremental (reuso_ci.js).
++  # Solo mide: una roja aquí no tumba nada (continue-on-error); la revisión de ese árbol ya salió verde en rev/*.
++  cobertura:
++    needs: sello
++    if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
++    runs-on: ubuntu-24.04
++    timeout-minutes: 60
++    continue-on-error: true
++    strategy:
++      fail-fast: false
++      matrix:
++        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
++    steps:
++      - name: Checkout
++        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
++        with:
++          persist-credentials: false
++      - name: Setup Node.js
++        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
++        with:
++          node-version: '22'
++      - name: Dependencias del simulador
++        working-directory: ./tests/sim
++        run: npm ci --no-audit --no-fund
++      - name: Chromium
++        working-directory: ./tests/sim
++        timeout-minutes: 20
++        run: npx playwright install --with-deps chromium || npx playwright install chromium
++      - name: Compilar el bundle para el simulador
++        run: bash tests/sim/build.sh wip
++      - name: Pruebas con cobertura
++        working-directory: ./tests/sim
++        env:
++          CI_SHARD: ${{ matrix.shard }}/12
++          CI_COBERTURA: '1'
++        run: node ci.js builds/wip
+       - name: Mapa de cobertura de esta parte
+         if: ${{ !cancelled() }}
+         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+@@ -139,19 +204,11 @@ jobs:
+           if-no-files-found: ignore
+           retention-days: 3
+ 
+-      - name: Registros de las pruebas (si alguna falla)
+-        if: failure()
+-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+-        with:
+-          name: registros-pruebas-${{ github.run_number }}-parte${{ matrix.shard }}
+-          path: tests/sim/last_logs_*.txt
+-          retention-days: 7
+-
+-  # PROTOCOLO DE ZONA P1 (dueño 10-12, docs/parches/protocolo_zona.md): junta los mapas de las 4 partes en UNO (artefacto
+-  # «mapa-cobertura», lo baja prepush.js con cobertura_baja.js). Solo mide: no frena la APK (build no lo espera).
++  # PROTOCOLO DE ZONA P1 (dueño 10-12, docs/parches/protocolo_zona.md): junta los mapas de las partes en UNO (artefacto «mapa-cobertura»
++  # y rama `mapa-cobertura`). Solo en NEXOCHAT (12-12). Solo mide: no frena la APK (build no lo espera).
+   mapa:
+-    needs: tests
+-    if: ${{ !cancelled() && needs.tests.result != 'skipped' }}
++    needs: cobertura
++    if: ${{ !cancelled() && needs.cobertura.result != 'skipped' }}
+     runs-on: ubuntu-24.04
+     timeout-minutes: 10
+     continue-on-error: true   # sin mapa la corrida sigue verde: P1 solo mide
 diff --git a/tests/sim/ci.js b/tests/sim/ci.js
-index 35730b52..33602fd9 100644
+index 35730b5..491d0bd 100644
 --- a/tests/sim/ci.js
 +++ b/tests/sim/ci.js
 @@ -660,6 +660,7 @@ const SCENARIOS = [
@@ -99,55 +186,39 @@ index 35730b52..33602fd9 100644
    // dueño 03-12: antes de probar, el equipo completo (Chromium, dependencias, disco); si falta algo, se para aquí y no salen «rojas» falsas
    if (!(await require('./preflight').preflight())) process.exit(2);
    // CI_ONLY=texto: solo los escenarios cuyo nombre lo contiene
-diff --git a/tests/sim/espera.js b/tests/sim/espera.js
-index fd5db70d..dc8e9f98 100644
---- a/tests/sim/espera.js
-+++ b/tests/sim/espera.js
-@@ -1,6 +1,7 @@
- // B18 (10-12, causa medida): ÚNICA forma de esperar (zona, CI). Termina en cuanto pasa ALGO que pide actuar, no a los N minutos:
- //   · la zona terminó (ya no corre `tests/sim/zona.js`; si se da --log, dice ✓/✗ con las 3 últimas líneas que importan);
--//   · una corrida del CI que estaba en curso al empezar terminó (verde → «publícala YA»; roja → «arréglala de raíz»);
-+//   · una corrida del CI que estaba en curso al empezar terminó (verde → «publícala YA»; roja → «arréglala de raíz»), o tiene ya un
-+//     trabajo rojo aunque siga corriendo (dueño 12-12: falla rápido, avisa YA);
- //   · el tope (--max, 9 min por defecto: la herramienta corta a los 10). Al llegar al tope solo dice qué sigue corriendo.
- // PORQUÉ: el 10-12 la sesión de trabajo esperó la zona con bucles de `sleep` de 9,5 min. El aviso del CI llegaba en medio y lo veía al
- // acabar el bucle: publicó la pausa Bluetooth 19 min después del verde y vio la calma verde 13 min tarde. Además cada bucle volcaba
-@@ -18,6 +19,14 @@ const sh = (c) => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore
- // solo un proceso `node …zona.js` de verdad (no el bash que lo lanzó, cuya línea de órdenes también dice «zona.js»)
- const zonaCorre = () => sh('ps -eo pid=,args=').split('\n').some((l) => { const t = l.trim().split(/\s+/); return /(^|\/)node$/.test(t[1] || '') && /(^|\/)zona\.js$/.test(t[2] || ''); });
- const corridas = () => { try { return JSON.parse(sh("gh api 'repos/" + REPO + "/actions/runs?per_page=10'") || '{}').workflow_runs || []; } catch (e) { return []; } };
-+// el primer trabajo (y su paso) ya en rojo de una corrida en curso, o null
-+function trabajoRojo(id) {
-+  let jobs = []; try { jobs = JSON.parse(sh("gh api 'repos/" + REPO + "/actions/runs/" + id + "/jobs?per_page=50'") || '{}').jobs || []; } catch (e) { return null; }
-+  const j = jobs.find((x) => x.conclusion === 'failure') || jobs.find((x) => (x.steps || []).some((st) => st.conclusion === 'failure'));
-+  if (!j) return null;
-+  const st = (j.steps || []).find((x) => x.conclusion === 'failure');
-+  return j.name + (st ? ' · ' + st.name : '');
-+}
- const hora = (d) => new Date(d).toLocaleTimeString('es-MX', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit' });
- function finZona() {
-   if (!LOG) return '';
-@@ -46,6 +55,14 @@ for (;;) {
-       console.log('→ CI ' + r.head_branch + ' #' + r.run_number + ' terminó ' + hora(r.updated_at) + ': ' + sig + (zona0 ? ' (la zona sigue corriendo)' : ''));
-       process.exit(0);
-     }
-+    // FALLA RÁPIDO (dueño 12-12: #3306 falló Kotlin a las 18:37 y se supo 19:10): un trabajo ya rojo en una corrida que sigue → avisa YA
-+    for (const id of enCurso.keys()) {
-+      const rojo = trabajoRojo(id);
-+      if (!rojo) continue;
-+      const r = enCurso.get(id);
-+      console.log('→ CI ' + r.head_branch + ' #' + r.run_number + ' ROJO TEMPRANO (sigue corriendo lo demás): ' + rojo + ' → `node tests/sim/ci_aviso.js` dice qué y «porque:»; arreglo de raíz (roja antes) o revert. Lo verde de las otras partes se reusa al volver a subir (reuso_ci.js)' + (zona0 ? ' (la zona sigue corriendo)' : ''));
-+      process.exit(0);
-+    }
+@@ -748,11 +755,15 @@ function runOne(sc) {
+   const show = (r) => { console.log((r.fails.length ? '✗ ' : '✓ ') + r.sc.name + ' (' + r.secs + ' s)' + (r.fails.length ? ': ' + r.fails.join('; ') : '')); results.push(r); };
+   // ZONA P2: CI_PARA=1 → a la PRIMERA roja no se empieza ninguna más (las que corren acaban); se repite sola como siempre
+   const para = process.env.CI_PARA === '1';
++  // ZONA CON TOPE (dueño 12-12 20:05: «zona local con tope de 5 min; el resto lo corre el CI»): CI_TOPE_HASTA=<ms epoch> (lo pone zona.js)
++  // → pasada la hora no se empieza ninguna prueba más (las que corren acaban); las que faltan las corre la revisión del CI (rev/*)
++  const hasta = Number(process.env.CI_TOPE_HASTA) || 0, vencido = () => hasta > 0 && Date.now() > hasta;
+   let parada = false;
+   await Promise.all(Array.from({ length: PARALLEL }, async () => {
+-    while (queue.length && !parada) { const r = await runOne(queue.shift()); show(r); if (para && r.fails.length) parada = true; }
++    while (queue.length && !parada && !vencido()) { const r = await runOne(queue.shift()); show(r); if (para && r.fails.length) parada = true; }
+   }));
+-  for (const sc of solas) { if (parada) break; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
++  for (const sc of solas) { if (parada || vencido()) break; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
++  if (vencido() && !parada) console.log('⏱ TOPE DE LA ZONA: sin correr ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ' (las corre el CI de la revisión)');
+   if (parada) console.log('(CI_PARA: paré a la primera roja; sin correr: ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ')');
+   let bad = results.filter((r) => r.fails.length); const inestables = [];
+   // 11-12 (#3304: «AL INSTANTE en Agregar» 1,6 s con tope 1,5 en el CI; local 0,5 s ×3 y NEXOCHAT 1,4 s): la «sola» que cae una vez
+@@ -780,7 +791,7 @@ function runOne(sc) {
+     bad = still;
    }
-   if (Date.now() - t0 >= MAX_MS) {
-     console.log('… ' + Math.round(MAX_MS / 60e3) + ' min sin cambios' + (zona0 ? ' · la zona sigue' : '') + (enCurso.size ? ' · CI aún en curso' : '') + '. Vuelve a llamar espera.js (o trabaja el paquete siguiente).');
+   // ZONA P2: la roja que paró la tanda pasó sola (inestable) → no hay roja de verdad: se corre lo que faltaba (sin parar ni repetir)
+-  if (parada && !bad.length && !badSolas.length) {
++  if (parada && !bad.length && !badSolas.length && !vencido()) {
+     const resto = queue.splice(0), restoSolas = solas.filter((sc) => !results.some((r) => r.sc === sc)), n0 = results.length;
+     console.log('(CI_PARA: la roja pasó sola; sigo con las ' + (resto.length + restoSolas.length) + ' que faltaban)');
+     await Promise.all(Array.from({ length: PARALLEL }, async () => { while (resto.length) show(await runOne(resto.shift())); }));
 diff --git a/tests/sim/reuso_ci.js b/tests/sim/reuso_ci.js
 new file mode 100644
-index 00000000..71eb4a94
+index 0000000..4aa6f9e
 --- /dev/null
 +++ b/tests/sim/reuso_ci.js
-@@ -0,0 +1,139 @@
+@@ -0,0 +1,136 @@
 +// CI INCREMENTAL (dueño 12-12 19:53, 14 h sin APK: «si da un error se corrige y la revisión se hace desde ese punto en adelante; no se
 +// vuelve a revisar todo»). Cada parte del CI (shard 1–4) y el paso Kotlin miran la revisión anterior del MISMO camino (una corrida rev/*
 +// cuyo commit es antepasado de este): si ahí esa parte salió verde y lo cambiado desde entonces no toca nada de lo que esa parte prueba,
@@ -160,8 +231,11 @@ index 00000000..71eb4a94
 +//   · docs/, *.md de la raíz (menos NOVEDADES.md: corre si alguna prueba de la parte lo lee), .claude/ → no cuentan para el simulador;
 +//     plugins/, tests/kotlin/, android/ → solo para el paso Kotlin. Lo demás (index.html, build.sh, package*.json, .github…) → corre.
 +// Uso en el CI: node tests/sim/reuso_ci.js <parte> → escribe en $GITHUB_OUTPUT `sim=reusa|corre` y `kotlin=reusa|corre` (solo parte 1)
-+// Una parte reusada no sube mapa: el mapa junto (zona) se queda sin sus pruebas (regla D para ellas, lo seguro: un mapa de otro commit
-+// mezclado daría índices de función de otro árbol) y la próxima revisión toma de base la corrida donde esa parte SÍ corrió (su mapa).
++// 12 PARTES Y MAPA SOLO EN NEXOCHAT (dueño 12-12 20:05: meta < 12 min por revisión; medir la cobertura alarga cada prueba): rev/* ya no
++// mide; el mapa lo hace NEXOCHAT tras publicar (trabajo `cobertura`) y lo deja JUNTO en la rama `mapa-cobertura`. Aquí se usa ese mapa
++// junto (sus pruebas de esta parte); elige() compara la base con el commit que midió el mapa y, si el archivo difiere, toma el archivo
++// entero (lo seguro). El nombre del trabajo lleva la cuenta («tests (3/12)»): un verde de otro reparto (4 partes) no se reusa nunca.
++// Uso: node tests/sim/reuso_ci.js <parte> <partes>
 +'use strict';
 +const fs = require('fs');
 +const path = require('path');
@@ -231,42 +305,36 @@ index 00000000..71eb4a94
 +  try { sh('git merge-base --is-ancestor ' + sha + ' ' + head); return true; } catch (e) { return false; }
 +}
 +// la corrida rev/* más nueva, antepasada de HEAD, cuyo PASO salió verde en el trabajo «tests (parte)»
-+function base(head, parte, paso) {
++function base(head, parte, paso, partes) {
 +  const runs = (api('repos/' + REPO + '/actions/workflows/build-apk.yml/runs?per_page=40').workflow_runs || [])
 +    .filter((r) => /^rev\//.test(r.head_branch) && r.head_sha !== head && r.event === 'push');
 +  for (const r of runs) {
 +    if (r.status !== 'completed' || !antepasado(r.head_sha, head)) continue;
 +    const jobs = api('repos/' + REPO + '/actions/runs/' + r.id + '/jobs?per_page=50').jobs || [];
-+    const j = jobs.find((x) => x.name === 'tests (' + parte + ')');
++    const j = jobs.find((x) => x.name === 'tests (' + parte + '/' + partes + ')');
 +    const s = j && (j.steps || []).find((x) => x.name === paso);
 +    if (s && s.conclusion === 'success') return r;
 +  }
 +  return null;
 +}
-+function bajaMapa(run, parte, dest) {
-+  const a = (api('repos/' + REPO + '/actions/runs/' + run.id + '/artifacts?per_page=50').artifacts || []).find((x) => x.name === 'mapa-cobertura-parte' + parte && !x.expired);
-+  if (!a) return null;
-+  const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'mapa-'));
-+  sh('gh api repos/' + REPO + '/actions/artifacts/' + a.id + '/zip > ' + JSON.stringify(path.join(dir, 'm.zip')), { shell: '/bin/bash' });
-+  sh('unzip -q -o m.zip', { cwd: dir });
-+  const f = path.join(dir, 'mapa_cobertura.json'); if (!fs.existsSync(f)) return null;
-+  fs.copyFileSync(f, dest);
-+  return JSON.parse(fs.readFileSync(f, 'utf8'));
++// el mapa junto de NEXOCHAT (rama `mapa-cobertura`, la deja el trabajo `mapa`); el repo es público: git lo baja sin token
++function bajaMapa() {
++  sh('git fetch -q --depth=1 origin +refs/heads/mapa-cobertura:refs/remotes/origin/mapa-cobertura');
++  return JSON.parse(sh('git show origin/mapa-cobertura:mapa_cobertura.json'));
 +}
 +
 +function main() {
-+  const parte = Number(process.argv[2]), head = process.env.GITHUB_SHA || sh('git rev-parse HEAD').trim();
++  const parte = Number(process.argv[2]), partes = Number(process.argv[3]) || 12, head = process.env.GITHUB_SHA || sh('git rev-parse HEAD').trim();
 +  const out = (k, v) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, k + '=' + v + '\n'); };
 +  const cambiadosDesde = (sha) => sh('git diff --name-only ' + sha + ' ' + head).split('\n').filter(Boolean);
 +  let sim = 'corre', kt = 'corre';
 +  try {
-+    const rs = base(head, parte, PASO_SIM);
++    const rs = base(head, parte, PASO_SIM, partes);
 +    if (!rs) console.log('parte ' + parte + ': corre (sin revisión anterior verde de esta parte en el camino)');
 +    else {
 +      const cambiados = cambiadosDesde(rs.head_sha);
-+      const guiones = JSON.parse(sh('node ci.js x', { cwd: SIM, env: Object.assign({}, process.env, { CI_LISTA: '1', CI_SHARD: parte + '/4' }) }).trim().split('\n').pop());
-+      const tmp = path.join(require('os').tmpdir(), 'mapa_base_' + parte + '.json');
-+      let mapa = null; try { mapa = bajaMapa(rs, parte, tmp); } catch (e) { mapa = null; }
++      const guiones = JSON.parse(sh('node ci.js x', { cwd: SIM, env: Object.assign({}, process.env, { CI_LISTA: '1', CI_SHARD: parte + '/' + partes }) }).trim().split('\n').pop());
++      let mapa = null; try { mapa = bajaMapa(); } catch (e) { mapa = null; }
 +      const edadH = mapa && mapa.generado ? (Date.now() - Date.parse(mapa.generado)) / 36e5 : 99;
 +      const { elige } = require('./zona_mapa');
 +      const leerBase = (f) => { try { return sh('git show ' + rs.head_sha + ':' + f); } catch (e) { return null; } };
@@ -277,7 +345,7 @@ index 00000000..71eb4a94
 +  } catch (e) { console.log('parte ' + parte + ': corre (reuso: ' + e.message.split('\n')[0] + ')'); sim = 'corre'; }
 +  if (parte === 1) {
 +    try {
-+      const rk = base(head, 1, PASO_KT);
++      const rk = base(head, 1, PASO_KT, partes);
 +      if (rk) { const r = decideKotlin(cambiadosDesde(rk.head_sha)); console.log('Kotlin: ' + (r.reusa ? 'REUSA el verde de ' + rk.head_branch + ' #' + rk.run_number : 'corre') + ' · ' + r.porque); if (r.reusa) kt = 'reusa'; }
 +      else console.log('Kotlin: corre (sin revisión anterior verde en el camino)');
 +    } catch (e) { console.log('Kotlin: corre (reuso: ' + e.message.split('\n')[0] + ')'); kt = 'corre'; }
@@ -289,7 +357,7 @@ index 00000000..71eb4a94
 +if (require.main === module) main();
 diff --git a/tests/sim/reusoci.js b/tests/sim/reusoci.js
 new file mode 100644
-index 00000000..56df917c
+index 0000000..56df917
 --- /dev/null
 +++ b/tests/sim/reusoci.js
 @@ -0,0 +1,62 @@
@@ -355,3 +423,107 @@ index 00000000..56df917c
 +r.resultado = fallos.length ? 'FALLO' : 'OK';
 +console.log('REUSOCI ' + JSON.stringify(r));
 +process.exit(fallos.length ? 1 : 0);
+diff --git a/tests/sim/espera.js b/tests/sim/espera.js
+index fd5db70..eb1b38a 100644
+--- a/tests/sim/espera.js
++++ b/tests/sim/espera.js
+@@ -1,6 +1,7 @@
+ // B18 (10-12, causa medida): ÚNICA forma de esperar (zona, CI). Termina en cuanto pasa ALGO que pide actuar, no a los N minutos:
+ //   · la zona terminó (ya no corre `tests/sim/zona.js`; si se da --log, dice ✓/✗ con las 3 últimas líneas que importan);
+-//   · una corrida del CI que estaba en curso al empezar terminó (verde → «publícala YA»; roja → «arréglala de raíz»);
++//   · una corrida del CI que estaba en curso al empezar terminó (verde → «publícala YA»; roja → «arréglala de raíz»), o tiene ya un
++//     trabajo rojo aunque siga corriendo (dueño 12-12: falla rápido, avisa YA);
+ //   · el tope (--max, 9 min por defecto: la herramienta corta a los 10). Al llegar al tope solo dice qué sigue corriendo.
+ // PORQUÉ: el 10-12 la sesión de trabajo esperó la zona con bucles de `sleep` de 9,5 min. El aviso del CI llegaba en medio y lo veía al
+ // acabar el bucle: publicó la pausa Bluetooth 19 min después del verde y vio la calma verde 13 min tarde. Además cada bucle volcaba
+@@ -18,6 +19,14 @@ const sh = (c) => { try { return execSync(c, { encoding: 'utf8', stdio: ['ignore
+ // solo un proceso `node …zona.js` de verdad (no el bash que lo lanzó, cuya línea de órdenes también dice «zona.js»)
+ const zonaCorre = () => sh('ps -eo pid=,args=').split('\n').some((l) => { const t = l.trim().split(/\s+/); return /(^|\/)node$/.test(t[1] || '') && /(^|\/)zona\.js$/.test(t[2] || ''); });
+ const corridas = () => { try { return JSON.parse(sh("gh api 'repos/" + REPO + "/actions/runs?per_page=10'") || '{}').workflow_runs || []; } catch (e) { return []; } };
++// el primer trabajo (y su paso) ya en rojo de una corrida en curso, o null
++function trabajoRojo(id) {
++  let jobs = []; try { jobs = JSON.parse(sh("gh api 'repos/" + REPO + "/actions/runs/" + id + "/jobs?per_page=50'") || '{}').jobs || []; } catch (e) { return null; }
++  const j = jobs.find((x) => x.conclusion === 'failure') || jobs.find((x) => (x.steps || []).some((st) => st.conclusion === 'failure'));
++  if (!j) return null;
++  const st = (j.steps || []).find((x) => x.conclusion === 'failure');
++  return j.name + (st ? ' · ' + st.name : '');
++}
+ const hora = (d) => new Date(d).toLocaleTimeString('es-MX', { timeZone: 'America/Mexico_City', hour: '2-digit', minute: '2-digit' });
+ function finZona() {
+   if (!LOG) return '';
+@@ -46,6 +55,14 @@ for (;;) {
+       console.log('→ CI ' + r.head_branch + ' #' + r.run_number + ' terminó ' + hora(r.updated_at) + ': ' + sig + (zona0 ? ' (la zona sigue corriendo)' : ''));
+       process.exit(0);
+     }
++    // FALLA RÁPIDO (dueño 12-12: #3306 falló Kotlin a las 18:37 y se supo 19:10): un trabajo ya rojo en una corrida que sigue → avisa YA
++    for (const id of enCurso.keys()) {
++      const rojo = trabajoRojo(id);
++      if (!rojo) continue;
++      const r = enCurso.get(id);
++      console.log('→ CI ' + r.head_branch + ' #' + r.run_number + ' ROJO TEMPRANO (fail-fast corta las demás partes): ' + rojo + ' → `node tests/sim/ci_aviso.js` dice qué y «porque:»; rojo = REVERTIR en el acto (dueño 12-12 20:05) y el arreglo de raíz aparte. Las partes que ya salieron verdes se reusan al volver a subir (reuso_ci.js)' + (zona0 ? ' (la zona sigue corriendo)' : ''));
++      process.exit(0);
++    }
+   }
+   if (Date.now() - t0 >= MAX_MS) {
+     console.log('… ' + Math.round(MAX_MS / 60e3) + ' min sin cambios' + (zona0 ? ' · la zona sigue' : '') + (enCurso.size ? ' · CI aún en curso' : '') + '. Vuelve a llamar espera.js (o trabaja el paquete siguiente).');
+diff --git a/tests/sim/prepush.js b/tests/sim/prepush.js
+index 0b7efc4..f201311 100644
+--- a/tests/sim/prepush.js
++++ b/tests/sim/prepush.js
+@@ -111,7 +111,8 @@ const rojaReciente = (f) => cache.rojas[f] && Date.now() - Date.parse(cache.roja
+ // 11-12: sin mapa (o prueba fuera del mapa) la clave es «arbol:<huella de todo el código>» + la prueba: mismo árbol = mismo resultado
+ const claveCache = (f) => huellas[f] || ('arbol:' + huella0);
+ const cacheVale = (f) => !sinCache && cache.verdes[f] === claveCache(f) && !inestCI.has(f) && !rojaReciente(f);
+-if (!process.env.PREPUSH_SOLO && sel.length) {
++// ZONA CON TOPE (dueño 12-12 20:05, CI_TOPE_HASTA lo pone zona.js): sin contrapruebas al azar; la batería entera ya la corre el CI
++if (!process.env.PREPUSH_SOLO && !process.env.CI_TOPE_HASTA && sel.length) {
+   const resto = files.filter((f) => !why.has(f) && !cacheVale(f));
+   const azar = (n) => { const out = []; while (out.length < n && resto.length) out.push(resto.splice(Math.floor(Math.random() * resto.length), 1)[0]); return out; };
+   for (const f of azar(4)) add(f, 'contraprueba al azar (no elegida)');
+diff --git a/tests/sim/zona.js b/tests/sim/zona.js
+index f7df4ac..c71de0d 100644
+--- a/tests/sim/zona.js
++++ b/tests/sim/zona.js
+@@ -25,23 +25,32 @@ const h0 = HU.huella(ROOT);
+ let ok = true;
+ if (cambios.length) {
+   console.log('Zona: ' + cambios.length + ' archivo(s) de código sin commit → pruebas de su zona (prepush.js --base HEAD)');
+-  const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD'], { cwd: ROOT, stdio: 'inherit' });
++  // TOPE DE 5 MIN (dueño 12-12 20:05: «zona local con tope de 5 min: solo pruebas de los archivos tocados + compileKotlin +
++  // compileTestKotlin; el resto lo corre el CI»): pasada la hora ci.js no empieza ninguna prueba más (CI_TOPE_HASTA); van primero las
++  // que ejecutan lo cambiado y las rápidas (orden de prepush). Las que quedan sin correr las corre la revisión del CI (rev/*, 12 partes).
++  const env = Object.assign({}, process.env, { CI_TOPE_HASTA: String(Date.now() + (Number(process.env.ZONA_TOPE_MIN) || 5) * 60e3) });
++  const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD'], { cwd: ROOT, stdio: 'inherit', env });
+   ok = r.status === 0;
+ } else console.log('Zona: sin código cambiado desde el último commit.');
+ // B21 (10-12, causa medida): Kotlin cambiado → se compilan sus tipos AQUÍ (tests/kotlin-android, sin SDK de Android). PORQUÉ: el 10-12
+ // el lado nativo de (b)8 se escribió sin compilar; un error de Kotlin solo salía en el CI (~40 min) o en la APK. Sin red para Gradle
+ // (ese día Maven respondía 429) no se puede comprobar: se dice fuerte y el sello lo anota; un error de compilación deja la zona en rojo.
+ let kotlin = null;
+-if (ok && cambios.some((c) => /\.kt$|^plugins\/.*\/android\//.test(c))) {
+-  for (let i = 0; i < 3 && kotlin !== 'ok' && kotlin !== 'error'; i++) {
+-    if (i) execSync('sleep ' + (15 << i));
+-    const k = spawnSync('gradle', ['--no-daemon', '-q', 'compileKotlin'], { cwd: path.join(ROOT, 'tests/kotlin-android'), encoding: 'utf8', timeout: 20 * 60e3 });
+-    const txt = (k.stdout || '') + (k.stderr || '');
+-    if (k.status === 0) kotlin = 'ok';
+-    else if (/^e: /m.test(txt)) { kotlin = 'error'; console.log(txt.split('\n').filter((l) => /^e: /.test(l)).slice(0, 8).join('\n')); }
+-    else kotlin = 'sin red';
++// 12-12 20:05 (dueño): también compileTestKotlin de tests/kotlin (las pruebas JVM del CI: #3306 cayó por BigFileTest.kt)
++if (ok && cambios.some((c) => /\.kt$|^plugins\/.*\/android\/|^tests\/kotlin\//.test(c))) {
++  for (const [dir, tarea] of [['tests/kotlin-android', 'compileKotlin'], ['tests/kotlin', 'compileTestKotlin']]) {
++    let est = null;
++    for (let i = 0; i < 3 && est !== 'ok' && est !== 'error'; i++) {
++      if (i) execSync('sleep ' + (15 << i));
++      const k = spawnSync('gradle', ['--no-daemon', '-q', tarea], { cwd: path.join(ROOT, dir), encoding: 'utf8', timeout: 20 * 60e3 });
++      const txt = (k.stdout || '') + (k.stderr || '');
++      if (k.status === 0) est = 'ok';
++      else if (/^e: /m.test(txt)) { est = 'error'; console.log(dir + ' ' + tarea + ':\n' + txt.split('\n').filter((l) => /^e: /.test(l)).slice(0, 8).join('\n')); }
++      else est = 'sin red';
++    }
++    kotlin = kotlin === 'error' || est === 'error' ? 'error' : kotlin === 'sin red' || est === 'sin red' ? 'sin red' : est;
+   }
+-  if (kotlin === 'ok') console.log('✓ Kotlin: los tipos del plugin compilan (tests/kotlin-android).');
++  if (kotlin === 'ok') console.log('✓ Kotlin: compilan los tipos del plugin (tests/kotlin-android) y las pruebas JVM (tests/kotlin).');
+   else if (kotlin === 'error') { console.log('✗ Kotlin NO compila (arriba los errores).'); ok = false; }
+   else console.log('⚠ KOTLIN SIN COMPILAR (Gradle no bajó sus dependencias): el CI lo compila; revisa a mano los tipos y dilo en el commit.');
+ }
