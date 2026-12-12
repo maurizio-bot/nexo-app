@@ -91,6 +91,15 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
   ok('P6_de_enlace_anterior_no_cuenta', T(err('RADIO_APAGADA', 'SIN_CAMINO', now - 9000)).orden.join() === 'ble,net');
   ok('P6_viejo_no_cuenta', E.elegir(Object.assign({}, base, { bleDesde: 0, btErr: err('RADIO_APAGADA', 'SIN_CAMINO', now - E.ERR_VENTANA_MS - 1) }), 'text').orden.join() === 'ble,net');
 
+  // P7 (diag 3302, 11-12 17:24, c95d lan→net→lan→ble): todos «malos» pero el Bluetooth solo EN PRUEBA (no MALO medido) → Bluetooth, no el
+  // Wi-Fi medido MALO; todos MALO medido → el de siempre con su motivo; en prueba y otro bueno → el bueno (lo del 06-12 no cambia)
+  const p7 = (malo, prueba, k) => E.elegir({ lan: true, ble: true, net: true, malo, prueba }, k || 'text');
+  ok('P7_en_prueba_antes_que_malo', p7({ lan: true, net: true }, { ble: true }).orden[0] === 'ble' && p7({ lan: true, net: true }, { ble: true }, 'file').orden[0] === 'ble', p7({ lan: true, net: true }, { ble: true }).orden.join());
+  ok('P7_todos_malo_el_de_siempre', p7({ lan: true, ble: true, net: true }, {}).orden[0] === 'lan' && p7({ lan: true, ble: true, net: true }, {}).motivo === 'todos MALO: el de siempre');
+  ok('P7_en_prueba_y_otro_bueno', p7({ lan: true }, { ble: true }).orden[0] === 'net' && p7({}, { ble: true }).orden[0] === 'lan');
+  const DV = await importSrc('core/ruta/diag_v2.js');
+  ok('P7_causa_todos_malos', DV.causaCambio('todos MALO: el de siempre', 'net', ['lan', 'ble', 'net']) === 'todos_malos');
+
   // ---- I: integración (cada sitio pide a elegir() y ya no ordena él) ----
   const noop = () => {};
   global.window = global.window || global; global.window.addEventListener = global.window.addEventListener || noop; global.window.dispatchEvent = global.window.dispatchEvent || (() => true);
@@ -138,6 +147,11 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     b4._deviceStates.get(MAC).since = Date.now() - 5000; const res4 = []; b4._resendPendingMessages = (nx) => res4.push(nx);
     b4._rutaError({ nx: NX, camino: 'ble', error: { causa: 'RADIO_APAGADA', tipo: 'SIN_CAMINO' } });
     ok('I4_error_cambia_ya', b4.relinks.join() === MAC + '>net:' + NX && res4.join() === NX && b4._resolveDeviceIdForNexoId(NX, false, 'text') === 'net:' + NX, b4.relinks.join() + ' / ' + res4.join());
+    // I5 (diag 3302): los hechos separan la prueba del Bluetooth de su MALO medido y la decisión toma el Bluetooth en prueba
+    const b7 = mk({ lan: true, ble: true, net: true, malo: { lan: true, net: true } }), enPr = true;
+    b7.calidad = { malo: (nx, c, op) => (c === 'ble' ? !(op && op.sinPrueba) && enPr : c === 'lan' || c === 'net'), _enPruebaBle: () => enPr };
+    const h7 = b7._rutaHechos(NX), d7 = b7._resolveDeviceIdForNexoId(NX, false, 'text');
+    ok('I5_prueba_aparte_en_hechos', h7.malo.ble === false && !!(h7.prueba && h7.prueba.ble) && d7 === MAC, JSON.stringify(h7.malo) + " " + d7);
     const b4b = mk({ ble: true, net: true, malo: {} }); b4b._resendPendingMessages = noop;
     b4b._btFallos = new Map([[NX, [{ at: Date.now(), causa: 'APP_CALLA', tipo: 'DORMIDO', de: 'medio_muerto' }]]]);
     b4b._rutaError({ nx: NX, camino: 'ble', error: { causa: 'APP_CALLA', tipo: 'DORMIDO' } });

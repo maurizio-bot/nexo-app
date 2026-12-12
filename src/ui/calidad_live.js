@@ -88,7 +88,7 @@ CalidadLive.prototype._anotar = function(nx, carril, s, now) {
 // Sin alternativa no se cambia nada: sigue por donde va (y el aviso «sin otro camino» de E2).
 var PREP_GAP_MS = 30000, PREP_BT_MS = 60000, CAMBIA = { ble: 1, lan: 1, net: 1 };
 function _carrilDe(dev) { var d = String(dev || '').toLowerCase(); return /^lan:?nx/.test(d) ? 'lan' : /^net:?nx/.test(d) ? 'net' : /^wd:?nx/.test(d) ? 'wd' : d ? 'ble' : null; }
-CalidadLive.prototype.malo = function(nx, carril) { return this.rangoDe(_nid(nx), carril) === 'm'; };
+CalidadLive.prototype.malo = function(nx, carril, op) { return this.rangoDe(_nid(nx), carril, op) === 'm'; };
 // E4 (llamada): ¿ese camino volvió? Bueno en mi medida Y él me dijo «bueno» (cq) después de `t` (cuando la llamada lo dejó)
 CalidadLive.prototype.buenoTras = function(nx, carril, t) {
   nx = _nid(nx);
@@ -338,8 +338,9 @@ export function estTxt(e) {
 }
 
 // Rango efectivo de un camino = el peor entre el mío y el que me dijo él (vigente 2 min)
-CalidadLive.prototype.rangoDe = function(nx, carril) {
-  if (carril === 'ble' && this._enPruebaBle(nx)) return 'm';
+// op.sinPrueba (diag 3302): sin contar la prueba del Bluetooth (elegir() la recibe aparte y no la confunde con un MALO medido)
+CalidadLive.prototype.rangoDe = function(nx, carril, op) {
+  if (carril === 'ble' && !(op && op.sinPrueba) && this._enPruebaBle(nx)) return 'm';
   var mio = this.c.rango(nx, carril), e = this.peer && this.peer.get(nx), suyo = null;
   if (e && e.r[carril] && Date.now() - e.r[carril].at < CQ_VIGENTE_MS) suyo = e.r[carril].r;
   // E3: lo que me dijo de un enlace que luego se cayó y volvió (mi medida empezó después) ya no cuenta: si no, un «malo» viejo
