@@ -23,6 +23,8 @@ g) Tras el reinicio (dom 13-12 02:00): lo demás.
 - **Arreglo pendiente (dueño 12-12, regla que no cambia):** quien NO está en mi lista (nunca agregado o borrado, con o sin grupo en
   común, en cualquier sentido) SALE en el escaneo, sí o sí; quien sí está, no. En 3323 con el Vivo funcionó, con la tablet ab2f NO (¿grupo
   en común?). Medir con la tablet y prueba roja «borrado + grupo en común (de él o mío) → sale en Agregar». Cuando haya tokens.
+- **Arreglo pendiente (dueño 12-12 02:05):** con «cero mensajes» la revisora y el ejecutor siguieron escribiendo en el chat (cierres de turno,
+  respuestas a ganchos). gancho_silencio.js no lo frena: que el cierre de turno con texto se NIEGUE en modo silencio. Cuando haya tokens.
 ## Esperando al dueño
 - **Platicar (dueño 12-12 02:00, cuando haya tokens):** al borrar un contacto, ¿qué pasa con la conversación? Si yo lo borro y él a mí
   no, él guarda la copia y yo no puedo borrarla; al volver a agregarlo, la sincronía me regresa todo de golpe. Decidir (no implementar aún).
