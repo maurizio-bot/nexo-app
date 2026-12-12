@@ -26,6 +26,7 @@ g) Tras el reinicio (dom 13-12 02:00): lo demás.
   en común?). Medir con la tablet y prueba roja «borrado + grupo en común (de él o mío) → sale en Agregar». Cuando haya tokens.
 - **Arreglo pendiente (dueño 12-12 02:05):** con «cero mensajes» la revisora y el ejecutor siguieron escribiendo en el chat (cierres de turno,
   respuestas a ganchos). gancho_silencio.js no lo frena: que el cierre de turno con texto se NIEGUE en modo silencio. Cuando haya tokens.
+- **Alta tras el reinicio (diag privado 12-12 15:08/15:31):** archivos grandes por relés se ahogan solos (tope diario por destinatario, ráfaga de ✓ al abrir, since viejo = MB repetidos, sin WD/Wi-Fi local para 25 MB).
 ## Esperando al dueño
 - **Platicar (dueño 12-12 02:00, cuando haya tokens):** al borrar un contacto, ¿qué pasa con la conversación? Si yo lo borro y él a mí
   no, él guarda la copia y yo no puedo borrarla; al volver a agregarlo, la sincronía me regresa todo de golpe. Decidir (no implementar aún).
