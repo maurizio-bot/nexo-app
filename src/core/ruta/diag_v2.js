@@ -23,6 +23,7 @@ export function linea(tipo, campos, ms) {
 //   motivo = el de elegir(); antes = carril anterior; listos = los caminos directos listos ahora
 export function causaCambio(motivo, antes, listos) {
   var m = String(motivo || '');
+  if (/^todos MALO/.test(m)) return 'todos_malos';
   if (/MALO/.test(m)) return 'calidad';
   var e = /^ble (\w+): cambia/.exec(m);
   if (e) return 'error:' + e[1];

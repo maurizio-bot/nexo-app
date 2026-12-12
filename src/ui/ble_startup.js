@@ -149,7 +149,8 @@ export const bleStartup = {
     try { h.yoPrestado = !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly()); } catch (e) {}
     if (h.yoPrestado) h.gw = inet; else h.net = inet;
     var cal = this.calidad;
-    if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
+    if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
+    if (h.ble && cal && typeof cal._enPruebaBle === 'function') { try { h.prueba = { ble: !!cal._enPruebaBle(nx) }; } catch (e) {} } // diag 3302
     var fl = this._btFallos && this._btFallos.get(nx); if (fl && fl.length) h.btErr = fl[fl.length - 1];
     // AREAS 🔴 3 (07-12): él solo con internet PRESTADO (su g:1 por internet o lo que dijo en su «est»): internet con él es doble salto
     try { h.elPrestado = !!(this.net && typeof this.net.elPrestado === 'function' && this.net.elPrestado(nx)); } catch (e) {}

@@ -21,11 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Archivos grandes: si empiezan a salir por Bluetooth y vuelve el Wi-Fi, se pasan al Wi-Fi a mitad y siguen desde donde iban (mucho más rápido).
+- Mejorado: cuando todos los caminos con un contacto van mal, los mensajes salen por el de siempre en vez de saltar de uno a otro; y el Bluetooth que acaba de volver ya no se descarta si es el único camino.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3308 (12-12-2026)
+- Archivos grandes: si empiezan a salir por Bluetooth y vuelve el Wi-Fi, se pasan al Wi-Fi a mitad y siguen desde donde iban (mucho más rápido).
 
 ### APK 3302 (11-12-2026)
 - Sin cambios visibles: ajustes internos de pruebas.

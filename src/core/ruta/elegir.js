@@ -95,6 +95,7 @@ Sombra.prototype.resumen = function() {
 //   wd            : Wi-Fi Direct posible con él para ESTE archivo (solo en preguntas de archivo: planFor, fasterThanWd)
 //   gw            : PUENTE: le llego por internet PRESTADO por otro teléfono (yo sin internet propio; 07-12, antes «net» + bandera gw)
 //   malo          : { lan, ble, net, … } rango MALO de calidad (el peor entre lo mío y lo que me dijo él con `cq`)
+//   prueba        : { ble } el Bluetooth volvió tras caerse y aún sin primera señal (se salta si hay otro bueno; no es un MALO medido)
 //   btErr         : el último fallo TIPIFICADO del Bluetooth con él (bt_fallos: {at, causa, tipo}); bleDesde = cuándo quedó listo
 //                   el enlace Bluetooth de ahora; now = la hora (la pone quien llama)
 //   sin           : un camino que NO se cuenta en esta pregunta (p. ej. 'lan' al degradarse el Wi-Fi: «¿a dónde lo saco?»)
@@ -132,7 +133,8 @@ Sombra.prototype.resumen = function() {
 //     (el Bluetooth pasa al final mientras haya otro; nunca se quita; el Bluetooth clásico, que usa la misma radio, con él). APP_CALLA (el otro duerme), MTU_MINIMA (lento pero vivo) y
 //     OCUPADO = ESPERAR (no se cambia por ellos: otro camino no lo arregla y el cambio cuesta). El resto (SIN_AVANCE, ENLACE_CAIDO…)
 //     ya lo refleja el estado del enlace (marca de muerto, enlace caído): un solo dueño, no se cuenta dos veces.
-//  3. Calidad (E3): un camino en MALO se salta mientras haya otro listo que no lo esté; todos malos → el de siempre.
+//  3. Calidad (E3): un camino en MALO (o en prueba) se salta mientras haya otro listo que no lo esté; si solo queda el que está en prueba,
+//     ese; todos MALO medido → el de siempre (motivo «todos MALO: el de siempre»).
 //  4. Sin directo: Jump antes que buzón. Diferencia con la tabla del contrato (S5/S6 «net.relay» antes que S8 «jump»), decidida con
 //     causa: una ruta Jump existe solo si el otro CONTESTÓ hace < ROUTE_TTL por un vecino (vivo y cerca) → entrega ahora (✓✓); el buzón
 //     solo GUARDA (✓) hasta que él se conecte (y si el Jump no confirma, el envío cae al buzón/cola igual). Es lo que hacía el envío.
@@ -194,11 +196,17 @@ export function elegir(h, tipo) {
   }
   else if (ed === 'esperar') motivo = 'ble ' + h.btErr.causa + ': espera';
   if (orden.length > 1) {
+    // diag 3302 (11-12, c95d lan→net→lan→ble): tres escalones. (a) el primero ni MALO ni en prueba; (b) si no hay, el primero que no
+    // está MALO MEDIDO (el Bluetooth en prueba vale: sin otro camino, la prueba no frena nada); (c) todos MALO medido → el de siempre
+    var prueba = h.prueba || {}, iA = -1, iB = -1;
     for (var i = 0; i < orden.length; i++) {
       if (malo[orden[i]]) continue;
-      if (i > 0) { var c = orden.splice(i, 1)[0]; motivo = orden[0] + ' MALO: sale por ' + c; orden.unshift(c); }
-      break;
+      if (iB < 0) iB = i;
+      if (!prueba[orden[i]]) { iA = i; break; }
     }
+    var iSel = iA >= 0 ? iA : iB;
+    if (iSel > 0) { var c = orden.splice(iSel, 1)[0]; motivo = orden[0] + ' MALO: sale por ' + c; orden.unshift(c); }
+    else if (iSel < 0) motivo = 'todos MALO: el de siempre';
   }
   var carril = orden[0] || (h.jump ? 'jump' : h.buzon ? 'buzon' : 'PAUSADO');
   // 1c: sin otro directo que ese internet de doble salto, Jump por un salto local antes
