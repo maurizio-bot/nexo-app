@@ -20,6 +20,9 @@
 ## Cola
 urg-libreta rev/1647b49 (publicar) → P6c («Sin clave» cada 5 s a 31cb/dbfe/f0d0/a362 en 3323: el freno _e1Wait no aplica si _e1Of da null; y falso pendiente_viejo al volver) → enlace «no probó ser de ese contacto» tras borrar y re-agregar (diag privado 12-12 01:52; escaneo ya verificado en real) → P4 (textos al dueño) → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
 g) Tras el reinicio (dom 13-12 02:00): lo demás.
+- **Arreglo pendiente (dueño 12-12, regla que no cambia):** quien NO está en mi lista (nunca agregado o borrado, con o sin grupo en
+  común, en cualquier sentido) SALE en el escaneo, sí o sí; quien sí está, no. En 3323 con el Vivo funcionó, con la tablet ab2f NO (¿grupo
+  en común?). Medir con la tablet y prueba roja «borrado + grupo en común (de él o mío) → sale en Agregar». Cuando haya tokens.
 ## Esperando al dueño
 - **Platicar (dueño 12-12 02:00, cuando haya tokens):** al borrar un contacto, ¿qué pasa con la conversación? Si yo lo borro y él a mí
   no, él guarda la copia y yo no puedo borrarla; al volver a agregarlo, la sincronía me regresa todo de golpe. Decidir (no implementar aún).
