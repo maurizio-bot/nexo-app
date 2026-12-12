@@ -18,7 +18,7 @@
   registro crudo no se halló quién (`_addBLEContact` en ble_near_req.js:129 / ble_receive.js:503): pedir el log y mirarlo.
 - R1 hecho: alcance de P3 en la rama `p3-lapidas` (`docs/parches/P3_lapidas_12-12.md`).
 ## Cola
-urg-borrado (publicar) → (2) medio-contacto → P4 (textos al dueño) → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
+urg-libreta rev/1647b49 (publicar) → P6c (falso pendiente_viejo al volver: _e1Wait en memoria, diag privado 12-12 01:47) → P4 (textos al dueño) → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
 g) Tras el reinicio (dom 13-12 02:00): lo demás.
 ## Esperando al dueño
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
