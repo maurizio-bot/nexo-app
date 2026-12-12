@@ -37,7 +37,22 @@ export const BLE_PRIVACY_METHODS = {
     this._visibleUntil = on ? Date.now() + RID_VISIBLE_MS : 0;
     this._advertise();
     this._renderVisibleNote();
-    if (on) { try { this._listKnownNearby(); } catch (e) {} }
+    if (on) { try { this._listKnownNearby(); } catch (e) {} try { this._seedAnonOnOpen(); } catch (e) {} }
+  },
+
+  // b (12-12, «Agregar» bimodal 0,5/1,5 s): los NEXO sin reconocer que el escaneo de fondo vio hace < 3 s (relay.anon) salen YA como
+  // «identificando…» y se les pregunta quiénes son; antes, con el panel cerrado se tiraban y la fila esperaba al siguiente aviso (1 s).
+  _seedAnonOnOpen() {
+    var self = this, rel = self.relay, now = Date.now(), added = false;
+    if (!rel || !rel.anon || typeof rel.anon.forEach !== 'function') return;
+    rel.anon.forEach(function(a) {
+      if (!a || !a.tok || !a.deviceId || now - (a.ts || 0) > 3000 || self._anonIsContact(a.deviceId)) return;
+      if (self._kxTok && self._kxTok.get(a.tok)) return; // ya dijo quién es: lo pone _listKnownNearby
+      self._anonSeen = self._anonSeen || new Map();
+      if (!self._anonSeen.has(a.tok)) { self._anonSeen.set(a.tok, { deviceId: a.deviceId, rssi: typeof a.rssi === 'number' ? a.rssi : -100, ts: a.ts, first: now }); added = true; }
+      self._identifyNearby(a.deviceId, a.tok);
+    });
+    if (added && typeof self.renderNewDeviceBar === 'function') self.renderNewDeviceBar();
   },
 
   // 3012 (registro del teléfono de Marcos, 11-11: Austin se identificó justo con «Agregar» cerrado y al reabrir no salía).

@@ -106,8 +106,15 @@ function sendText(p, t) { const i = p.win.document.getElementById('message-input
   // ---- L1: B abre «Agregar» ----
   // (3014: los que aún no dijeron quiénes son no salen como filas; una línea dice cuántos se están identificando)
   const noteN = () => Number(((P.B.win.document.querySelector('#ble-new-device .ble-anon-note') || {}).dataset || {}).n || 0);
+  // L0b (b, 12-12: «Agregar» bimodal 0,5/1,5 s): el caso que salía lento, con un escaneo de presencia YA en marcha al abrir y justo
+  // después de un aviso del nativo (el siguiente llega en ~1 s): las filas salen igual al instante (≤ 0,6 s), no esperan al aviso
+  { let lastEv = 0; const em = nat.B.emit.bind(nat.B); nat.B.emit = (n, d) => { if (n === 'onDeviceFound' || n === 'onDevicesFound') lastEv = Date.now(); return em(n, d); };
+    P.B.win.bleInterface._lookAround('prueba L0b');
+    await wait(() => lastEv > 0, 10);
+    await sleep(1500);
+    r.L0b_fase_ok = (await wait(() => Date.now() - lastEv < 120, 3)) !== null; }
   openPanel(P.B); const tOpen = Date.now(); const logsOpen = logs.length;
-  // L0 (3012, regla del dueño: «cualquiera que tiene NEXO debe aparecer al instante»): en ≤ 1,5 s hay una fila por cada NEXO
+  // L0 (3012, regla del dueño: «cualquiera que tiene NEXO debe aparecer al instante»): en ≤ 0,6 s (b, 12-12; antes 1,5 s) hay una fila por cada NEXO
   // cercano (con su nombre o, mientras no conteste, «identificando…»): los 9 que no son contactos de B
   r.L0_filas_s = await wait(() => { if (!P.B.win.bleInterface.isScanning) click(P.B.win, P.B.win.document.getElementById('ble-scan-btn')); return found(P.B).length + noteN() >= 9; }, 20);
   r.L1_C_sale_s = await waitRow(P.B, 'C', 60);
@@ -144,7 +151,7 @@ function sendText(p, t) { const i = p.win.document.getElementById('message-input
   await openChatWith(P.B, 'C'); sendText(P.B, 'hola Austin'); 
   r.L4_llega_s = await wait(async () => (await P.C.win.vaultLoadMessages(idB)).some((m) => m.content === 'hola Austin'), 60);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.rotativos && r.L0_filas_s !== null && r.L0_filas_s <= 1.5 && r.L1_C_sale_s !== null && r.L1_C_sale_s <= 3 && r.L1_C_turno >= 1 && r.L1_C_turno <= 2 && r.L7_todos_con_nombre_s !== null && r.L7_todos_con_nombre_s <= 6 && r.L1_E_sale_s !== null && r.L1_F_sale_s !== null &&
+  const ok = r.rotativos && r.L0b_fase_ok && r.L0_filas_s !== null && r.L0_filas_s <= 0.6 && r.L1_C_sale_s !== null && r.L1_C_sale_s <= 3 && r.L1_C_turno >= 1 && r.L1_C_turno <= 2 && r.L7_todos_con_nombre_s !== null && r.L7_todos_con_nombre_s <= 6 && r.L1_E_sale_s !== null && r.L1_F_sale_s !== null &&
     r.L5_D_dormida_sale_s !== null && r.L5_kx_nativos_de_D > 0 && r.L6_sin_filas_sin_nombre && r.L6_linea_se_quita_s !== null && r.L6_G_sale_al_despertar_s !== null && r.L2_C_sale_s !== null && r.L2_C_sale_s <= 1.5 &&
     r.L3_conexiones_largo_alcance === 0 && r.L4_agregado && r.L4_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';

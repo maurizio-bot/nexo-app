@@ -477,7 +477,9 @@ export const BLE_UI_METHODS = {
     if (self.isDummyMode || !self.nativePlugin) return Promise.resolve();
     // M1c paso B: si ya hay un escaneo (p. ej. de fondo), el pedido del usuario entra en él y lo ALARGA a sus 15 s (el nativo no lo reinicia)
     if (self.isScanning) return self._userScanRequest();
-    return self._doToggleScan();
+    // b (12-12): nunca por el ALTERNAR (_doToggleScan): si mientras se piden permisos arranca uno de fondo, lo apagaba
+    var perms = window.ensureBLEPermissions ? window.ensureBLEPermissions().catch(function() { return true; }) : Promise.resolve(true);
+    return perms.then(function(ok) { if (ok) return self._userScanRequest(); });
   },
 
   // M1c paso B (06-12): «Buscar» / «Agregar» PIDE al único escáner del proceso (who 'usuario': salta las esperas de los demás y tiene el
