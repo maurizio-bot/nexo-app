@@ -16,6 +16,8 @@ que no debía salir, y las trabas del ejecutor llegaron al dueño antes que a la
 | C4 | **Estado del ejecutor en cada vuelta**: qué hace, avance de su zona/CI (hechas/total, min), min quieto, trabas. Se averigua (get_session + list_events con kinds), no se espera a que lo cuente. | Sin `--ejecutor` (≥ 15 letras) la vuelta no cuenta |
 | C5 | **Cada alerta lleva acción en la misma vuelta**: mensaje con la acción concreta, parche de raíz o aviso al dueño (1 línea). | Sin `--accion` con alertas la vuelta no cuenta |
 | C6 | **Raíz, no repetición:** ATRASO dos vueltas con la misma acción = no se arregló → medir la causa y dejar el arreglo robusto (parche con prueba roja antes/verde, §6) o avisar al dueño. Si una traba se repite 2 veces, va a §8 con su candado. | `gancho_revisora.js` frena con ATRASO + acción repetida |
+| C8 | **Nada se da por hecho sin GitHub (dueño 11-12 17:40: «que no se te escape nada»):** al empezar, TRASPASO + `git log origin/NEXOCHAT`; antes de afirmar algo o mandar una orden, comprobarlo ahí. Un aviso de gancho o lo que diga otra sesión NO es un hecho. | `revisora_vuelta.js` solo cuenta la vuelta con `--leido <sha>` = origin/NEXOCHAT de ahora |
+| C9 | **Documentos al día en ≤ 15 min tras cada cambio** (relevo, APK, rojo, paquete nuevo): TRASPASO «Ahora» nombra a la sesión de trabajo de ahora y lo que hace; AREAS la última APK verde. Los corrige la revisora, sin esperar al cierre. | `revisora_vuelta.js`: vuelta no cuenta si TRASPASO no nombra el `session_…` de `--ejecutor`; `docs_al_dia.js` para AREAS |
 | C7 | **Antes de cada `subir.js revisar` del ejecutor**: el diff toca la app (src/, plugins/, android/…). Si no, `[skip ci]` sin APK. | `revisora_vuelta.js` alerta toda APK sin app; `subir.js` lo niega (parche zona_bloques_11-12) |
 
 Activación: `revisora_vuelta.js`, `gancho_revisora.js` y su prueba van en la rama `claude/candado-revisora-11-12`; registrar el gancho
@@ -114,6 +116,7 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
 | Vueltas de 45 min: demasiado tarde para corregir | §3 (5–10 min, barato) |
 | Zona con 426 de 515 pruebas por una constante nueva | §2.5, `zona_mapa_inocuos_11-12` |
 | Relevos de la sesión de trabajo sin que la revisora lo notara | §3 (confirmar la sesión en cada vuelta) |
+| 11-12 17:35 la revisora creyó el aviso L1 («aprobados sin aplicar», viejo por un fallo: `estado !== 'aplicado'` no reconocía «aplicado (NEXOCHAT …)») sin leer TRASPASO, que ya lo decía; le pidió al dueño un modo Default inútil. TRASPASO seguía nombrando a la sesión anterior | C8, C9, arreglo L1 en `revisora_c8c9_11-12.patch` |
 | APK 3302 publicada solo con herramientas (permisos, gancho); la revisora no lo frenó (dueño 11-12) | §2.4: antes de cada `subir.js revisar`, mirar que el diff toque la app; si no, `[skip ci]` sin APK |
 
 ## 9. Diagnóstico que manda el dueño (esquema fijo, dueño 11-12)

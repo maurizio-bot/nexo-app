@@ -1,0 +1,96 @@
+diff --git a/tests/sim/reglas_v3.js b/tests/sim/reglas_v3.js
+index 7e9863c..09239a8 100644
+--- a/tests/sim/reglas_v3.js
++++ b/tests/sim/reglas_v3.js
+@@ -118,7 +118,7 @@ function desdeTrabajo(subidas, ahora, min) {
+ // ── L1: parches de bloqueos aprobados sin aplicar ────────────────────────────────────────────────────────────────────────────────
+ function aprobadosPendientes(texto) {
+   let l = []; try { l = JSON.parse(texto || '[]'); } catch (e) { return []; }
+-  return (Array.isArray(l) ? l : []).filter((x) => x && x.parche && x.estado !== 'aplicado');
++  return (Array.isArray(l) ? l : []).filter((x) => x && x.parche && !/^aplicado\b/i.test(String(x.estado || ''))); // C8: «aplicado (NEXOCHAT …)» también
+ }
+ function avisoAprobados(pend, ahora) {
+   if (!pend.length) return '';
+diff --git a/tests/sim/reglas_v3.test.js b/tests/sim/reglas_v3.test.js
+index cf5ebde..a1400e6 100644
+--- a/tests/sim/reglas_v3.test.js
++++ b/tests/sim/reglas_v3.test.js
+@@ -71,6 +71,8 @@ ok(R.desdeTrabajo([{ at: new Date(T0 - 5 * MIN).toISOString(), verde: true }], T
+ // L1: aprobados sin aplicar, avisados cuando escribe el dueño
+ const apro = JSON.stringify([{ parche: 'reglas_v3_11-12.patch', aprobado: '11-12 16:30', estado: 'pendiente' }, { parche: 'viejo', estado: 'aplicado' }]);
+ ok(R.aprobadosPendientes(apro).length === 1, 'L1: solo los no aplicados');
++// C8 (dueño 11-12 17:40): el estado real se escribe «aplicado (NEXOCHAT 80bc156/f796fbd, …)»; antes seguía avisando como pendiente
++ok(R.aprobadosPendientes(JSON.stringify([{ parche: 'x', estado: 'aplicado (NEXOCHAT f796fbd, 11-12 16:22 México)' }])).length === 0, 'L1/C8: «aplicado (…)» con detalle ya no se avisa');
+ const S = require('./gancho_silencio');
+ let m = S.manejar('UserPromptSubmit', { session_id: 'd1', prompt: 'sigue con lo tuyo' }, T0, tmp, { saltos: [], aprobados: apro });
+ ok(m.out && /Default/.test(m.out) && /reglas_v3/.test(m.out), 'L1: el dueño escribe → se le pide Default para aplicar');
+diff --git a/tests/sim/revisora_vuelta.js b/tests/sim/revisora_vuelta.js
+index 332d73f..2922d8d 100644
+--- a/tests/sim/revisora_vuelta.js
++++ b/tests/sim/revisora_vuelta.js
+@@ -12,7 +12,7 @@
+ 'use strict';
+ const fs = require('fs');
+ const path = require('path');
+-const { execFileSync } = require('child_process');
++const { execFileSync, execSync } = require('child_process');
+ const ROOT = path.resolve(__dirname, '../..');
+ const LOG = path.join(ROOT, 'builds/revisora.log');
+ const REPO = process.env.NEXO_REPO || 'maurizio-bot/nexo-app';
+@@ -51,11 +51,25 @@ function analiza(runs, archivosDe, ahora) {
+   return { reloj, ultimaApp: ultimaApp && ultimaApp.run_number, rev: rev && (rev.head_branch + ' ' + (rev.conclusion || rev.status)), alertas };
+ }
+ 
++// C8/C9 (dueño 11-12 17:40: «crea una regla donde no se te escape nada»): la revisora creyó un aviso viejo (L1) sin leer TRASPASO ni
++// NEXOCHAT, y TRASPASO seguía nombrando a la sesión anterior. La vuelta solo cuenta si leyó el NEXOCHAT de ahora (--leido <sha>) y
++// TRASPASO nombra a la sesión de trabajo de ahora.
++function alDia(o) {
++  const f = [];
++  const leido = String(o.leido || '').trim(), head = String(o.head || '');
++  if (leido.length < 7 || !head.startsWith(leido)) f.push('C8: no leíste el NEXOCHAT de ahora (' + head.slice(0, 7) + '): `git fetch origin NEXOCHAT && git log --oneline -5 origin/NEXOCHAT` + TRASPASO, y pasa --leido <sha>. Un aviso de gancho o lo que diga otra sesión no es un hecho.');
++  if (o.traspaso !== undefined) {
++    const id = (String(o.ejecutor || '').match(/session_[A-Za-z0-9]+/) || [])[0];
++    if (!id) f.push('C9: --ejecutor sin el id session_… de la sesión de trabajo (la del candado).');
++    else if (!String(o.traspaso).includes(id)) f.push('C9: TRASPASO no nombra a la sesión de trabajo de ahora (' + id + '): reescribe «Ahora» YA (commit [skip ci] a NEXOCHAT).');
++  }
++  return f;
++}
+ function arg(n) { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : undefined; }
+ function ultimaVuelta() {
+   try { const l = fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean); return JSON.parse(l[l.length - 1]); } catch (e) { return null; }
+ }
+-module.exports = { analiza, esApp, ultimaVuelta, LOG, T };
++module.exports = { analiza, alDia, esApp, ultimaVuelta, LOG, T };
+ 
+ if (require.main === module) {
+   const ahora = new Date().toISOString();
+@@ -69,6 +83,9 @@ if (require.main === module) {
+   const falta = [];
+   if (ejecutor.length < 15) falta.push('--ejecutor "<qué hace, avance de su zona/CI (hechas/total, min), min quieto, trabas>" (de get_session + list_events, ≥ 15 letras)');
+   if (r.alertas.length && accion.length < 20) falta.push('--accion "<qué hiciste por CADA alerta: mensaje al ejecutor, parche de raíz (rama), aviso al dueño>"');
++  let head = '', traspaso = '';
++  try { execSync('git fetch -q origin NEXOCHAT', { stdio: 'ignore' }); head = execSync('git rev-parse origin/NEXOCHAT').toString().trim(); traspaso = execSync('git show origin/NEXOCHAT:TRASPASO.md').toString(); } catch (e) { /* sin red: se pide igual */ }
++  for (const x of alDia({ leido: arg('--leido'), head, traspaso, ejecutor })) falta.push(x);
+   if (falta.length) { console.log('✗ La vuelta NO cuenta. Falta:\n  - ' + falta.join('\n  - ')); process.exit(1); }
+   fs.mkdirSync(path.dirname(LOG), { recursive: true });
+   fs.appendFileSync(LOG, JSON.stringify({ t: ahora, reloj: r.reloj, ultimaApp: r.ultimaApp, rev: r.rev, alertas: r.alertas.map((a) => a.k), ejecutor, accion }) + '\n');
+diff --git a/tests/sim/revisora_vuelta.test.js b/tests/sim/revisora_vuelta.test.js
+index 74f8824..47cb18c 100644
+--- a/tests/sim/revisora_vuelta.test.js
++++ b/tests/sim/revisora_vuelta.test.js
+@@ -49,4 +49,15 @@ t('gancho: ATRASO dos vueltas con la misma acción frena', () => {
+   assert.strictEqual(GR.motivos([v('2026-12-11T11:50:00Z', 'mensaje al ejecutor'), v('2026-12-11T11:56:00Z', 'mensaje al ejecutor')], ahora).length, 1);
+   assert.strictEqual(GR.motivos([v('2026-12-11T11:50:00Z', 'mensaje al ejecutor'), v('2026-12-11T11:56:00Z', 'parche de raíz en rama x')], ahora).length, 0);
+ });
++t('C8: la vuelta solo cuenta leyendo el NEXOCHAT de ahora', () => {
++  assert.ok(RV.alDia({ leido: 'abc1234', head: 'abc1234def' }).length === 0);
++  assert.ok(/NEXOCHAT/.test(RV.alDia({ leido: '018b6a7', head: 'f796fbdaaa' }).join(' ')));
++  assert.ok(/NEXOCHAT/.test(RV.alDia({ leido: '', head: 'f796fbdaaa' }).join(' ')));
++});
++t('C9: TRASPASO que no nombra a la sesión de trabajo de ahora se alerta', () => {
++  const tr = '**Escrito:** 11-12 16:57 · por `session_011rdCWUwAQhKbgpgJMghbaK`';
++  assert.ok(/TRASPASO/.test(RV.alDia({ leido: 'abc1234', head: 'abc1234', traspaso: tr, ejecutor: 'session_011rdCWWHjBk3LjcVyXQqPej zona G' }).join(' ')));
++  assert.ok(RV.alDia({ leido: 'abc1234', head: 'abc1234', traspaso: tr + ' ejecutor `session_011rdCWWHjBk3LjcVyXQqPej`', ejecutor: 'session_011rdCWWHjBk3LjcVyXQqPej zona G' }).length === 0);
++  assert.ok(/session_/.test(RV.alDia({ leido: 'abc1234', head: 'abc1234', traspaso: tr, ejecutor: 'zona G sin id' }).join(' ')));
++});
+ console.log('revisora_vuelta: ' + ok + ' pruebas ✓');
