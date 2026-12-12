@@ -70,7 +70,7 @@ class BigFileTest {
             assertEquals(-1, s.getInputStream().read())
         }
         var lastOut = 0L
-        Socket(InetAddress.getLoopbackAddress(), server.localPort).use { s -> BigNet.send(s, "msg1", token, src) { b, _ -> lastOut = b } }
+        Socket(InetAddress.getLoopbackAddress(), server.localPort).use { s -> BigNet.send(s, "msg1", token, src, progress = { b, _ -> lastOut = b }) }
         t.join(10000)
         server.close()
         assertEquals(src.length(), lastOut)
