@@ -9,6 +9,7 @@
 
 ## Ahora
 - **a2 ✅ APK 3311** (df26708, en AREAS). CI nuevo: build ~1 min tras sello; cobertura (12 partes) aparte, no frena la APK.
+- APK 3308 (G) publicada y verde, en AREAS.
 - **a3 en curso** (session_011rdCWXo9nUdceNAmVEt2ic): worktree /home/user/wt-a3, rama a3-camara, zona corriendo.
 ## Cola
 a3) **Cámara «atrás» → chat:** `docs/parches/a3_camara_atras_12-12.patch` (camera.js; fotocamara.js (c) cambiada: commit con
