@@ -21,11 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- «Agregar» muestra al instante a quien tiene NEXO cerca, también si el teléfono ya estaba buscando.
+- Deslizar en un chat trae al momento lo que le falte a cualquiera de los dos, aunque sean muchos mensajes.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3318 (12-12-2026)
+- «Agregar» muestra al instante a quien tiene NEXO cerca, también si el teléfono ya estaba buscando.
 
 ### APK 3315 (12-12-2026)
 - Sin cambios visibles: el diagnóstico ya no confunde la pausa de la cámara con un cambio de camino y dice a quién iba cada mensaje que sigue sin ✓✓.
