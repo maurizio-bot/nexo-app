@@ -218,12 +218,32 @@ export const BLE_PRIVACY_METHODS = {
   // se le pregunta YA. Antes solo se preguntaba al volver a verlo en el escaneo, ≥ 10 s después (registro de Marcos: 11 s por teléfono).
   _linkReadyUnknown(deviceId) {
     var self = this, nd = _normMac(deviceId), now = Date.now();
-    if (!deviceId || /^(lan|net)/i.test(String(deviceId)) || self._macToNexoId.get(nd)) return;
+    if (!deviceId || /^(lan|net)/i.test(String(deviceId)) || self._knownHere(deviceId)) return;
     var wanted = self._idWant && now - (self._idWant.get(nd) || 0) < 30000;
     if (!wanted && !(now < (self._visibleUntil || 0))) return;
     self._askWho(deviceId, 'recién conectado');
     // el kx puede perderse (enlace recién hecho): una segunda vez si sigue sin saberse
     setTimeout(function() { if (!self._macToNexoId.get(nd) && Date.now() < (self._visibleUntil || 0)) self._askWho(deviceId, 'otra vez'); }, 3200);
+  },
+
+  // Falla real del dueño (12-12 00:05, APK 3318: la tablet y el S24 se borraron los dos y en «Agregar» no se veían): la dirección
+  // seguía apuntada como del contacto BORRADO (_macToNexoId no se limpia al borrar) y esto la daba por «ya se sabe quién es»: la
+  // conexión hecha «para saber quién es» no preguntaba y caía a los ~10 s sin kx. Solo cuenta como sabido un contacto o quien ya
+  // dijo quién es (_kxPeers, con su nombre); un NEXO ID suelto (de un borrado, o de un anuncio «visible para agregar») no.
+  _knownHere(deviceId) {
+    var nx = _normId(this._macToNexoId.get(_normMac(deviceId)) || '');
+    if (!nx) return false;
+    if (this._kxPeers && this._kxPeers.has(nx)) return true;
+    return _getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
+  },
+
+  // Con «Agregar» abierto, un NEXO que no es contacto y aún no dijo quién es (sin nombre): se le pregunta (conectado) o se conecta
+  // para preguntarle. Antes, el que anunciaba su NEXO ID salía como «NEXO XXXX» sin nombre hasta que otro motivo abría un enlace.
+  _strangerSeen(deviceId, nx) {
+    var self = this;
+    if (!deviceId || !nx || /^(lan|net)/i.test(String(deviceId)) || !(Date.now() < (self._visibleUntil || 0))) return;
+    if (self._knownHere(deviceId)) return;
+    self._identifyNearby(deviceId, null);
   },
 
   _renderVisibleNote() {

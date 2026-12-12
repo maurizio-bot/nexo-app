@@ -239,6 +239,7 @@ export var BLE_LINK_VIEW_METHODS = {
     try { self._processPendingMessages(deviceId); } catch (e2) {}
     if (peer) {
       self._notifyPeerReady(deviceId, peer);
+      if (typeof self._knownHere === 'function' && !self._knownHere(deviceId)) self._linkReadyUnknown(deviceId); // 12-12: un ex-contacto
       setTimeout(function() { try { self._linkGreetSync(deviceId, peer); } catch (e3) {} }, seeded ? 0 : 300);
       setTimeout(function() { try { self._resendPendingMessages(peer); } catch (e4) {} }, seeded ? 0 : 500);
     } else if (seeded && typeof self._askWhoIs === 'function') self._askWhoIs(deviceId); // 3263: heredado sin saber de quién es

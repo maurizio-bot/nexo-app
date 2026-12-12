@@ -275,6 +275,7 @@ const SCENARIOS = [
   { name: 'orden en el chat (reloj del otro adelantado; recibido con la app cerrada)', args: ['order.js'], tag: 'ORDER', checks: { resultado: (v) => v === 'OK' } },
   { name: 'cortes del Wi-Fi: breve (llega al volver) y largo (por Bluetooth), sin "!" mientras se espera', args: ['wificut.js'], tag: 'WIFICUT', checks: { resultado: (v) => v === 'OK' } },
   { name: 'borrar y volver a agregar un contacto (sin "Unknown"; nombre al conectar)', args: ['readd.js'], tag: 'READD', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'borrarse los DOS y verse en «Agregar» (falla real del dueño 12-12 00:05, APK 3318: la dirección quedaba como del contacto borrado y no se preguntaba quién es)', args: ['borrarmutuo.js'], tag: 'BORRARMUTUO', checks: { resultado: (v) => v === 'OK' } },
   { name: '01-12 (Katy y Austin, HONOR, 0 contactos al arrancar): la lista tiene copia aparte y, si sale vacía sin que el usuario borrara el último, se recupera', args: ['contactoscopia.js'], tag: 'CONTACTOSCOPIA', checks: { resultado: (v) => v === 'OK' } },
   { name: 'interfaz: "Agregar" con tus contactos y buscador, textos, Perfil, cambiar nombre, avisos', args: ['ui4.js'], tag: 'UI4', logs: 'last_logs_ui4.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'avisos con la pantalla apagada (encender, ajustes, llamada sobre el bloqueo)', args: ['alerts.js'], tag: 'ALERTS', checks: { resultado: (v) => v === 'OK' } },

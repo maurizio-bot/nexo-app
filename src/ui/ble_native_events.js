@@ -104,6 +104,7 @@ export const bleNativeEvents = {
       // paso 3: el contacto reconocido en esta dirección está cerca: se lo digo al nativo, que es quien llama (y sabe si se le quiere)
       if (nx && /^nx[0-9a-z]{8}$/.test(nx)) self._linkSeenTell(deviceId, nx, data.rssi, !!data.coded);
       self.onDeviceFound({ id: deviceId, name: name, rssi: data.rssi, nexoId: nexoId });
+      if (nx && typeof self._strangerSeen === 'function') self._strangerSeen(deviceId, nx); // 12-12: sin nombre → se le pregunta
     } catch (e) {}
   },
 
