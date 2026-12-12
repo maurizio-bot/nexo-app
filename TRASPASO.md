@@ -4,7 +4,8 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 18:36 México · por `session_011rdCWWHjBk3LjcVyXQqPej` (cierre por contexto ~190k). Revisora:
+**Escrito:** 11-12-2026 18:36 México · por `session_011rdCWWHjBk3LjcVyXQqPej` (cierre por contexto ~190k). Sesión de trabajo de
+ahora: `session_011rdCWXKBmuFnDToc8zrS5Z` (modo auto; C9 18:38 revisora). Revisora:
 `session_011rdCWThg2Hg5mqb7BE4fH9`.
 
 ## Ahora
