@@ -235,8 +235,11 @@ async function twoPhones(browser, optsA, optsB, ready) {
     } else await closeNexoCamera(s.A);
     // (c) salir sin tomar foto → el chat (a3, dueño 12-12: antes la cámara de NEXO en VÍDEO), sin revisión ni envío
     let before = (await ownImages(s.A, s.idB)).length;
-    await s.A.evaluate(() => { window.__cam.mode = 'cancel'; });
+    await s.A.evaluate(() => { window.__cam.mode = 'cancel'; const b = window.bleInterface; window.__pausas = 0;
+      const orig = b.pauseBLEForCamera; b.pauseBLEForCamera = function() { window.__pausas++; return orig.apply(this, arguments); }; window.__pauseOrig = orig; });
     r.bt.c = await tapCamera(s.A);
+    // diag 3302 17:58: tras «atrás» no se pausa el Bluetooth (cortaba el enlace del chat: cambio_camino ble↔ninguno)
+    r.bt.c.pausas = await s.A.evaluate(() => { const k = window.__pausas; window.bleInterface.pauseBLEForCamera = window.__pauseOrig; return k; });
     await sleep(1500);
     r.bt.c.nada_enviado = (await ownImages(s.A, s.idB)).length === before && !(await s.A.evaluate(() => !!document.getElementById('nexo-gallery-review')));
     await closeNexoCamera(s.A);
@@ -295,7 +298,7 @@ async function twoPhones(browser, optsA, optsB, ready) {
     a_bluetooth_1280_75: a.lado_mayor === 1280 && okQ(a.calidad, 75) && a.una_vez === false && /^IMG_\d{8}_\d{6}\.jpg$/.test(a.nombre || ''),
     a_wifi_pide_3200_llega_1600_82: pedidoOk(wa.llamada, 3200) && wa.revision === true && wa.lado_mayor === 1600 && okQ(wa.calidad, 82),
     b_ver_una_vez: wb.revision === true && wb.ojos === 1 && typeof wb.llega_s === 'number' && wb.A_una_vez === true && wb.B_una_vez === 1,
-    c_cancelar_vuelve_al_chat: !!c.llamada && c.camara_nexo === false && c.revision === false && c.nada_enviado === true && c.ble_reanudado === true,
+    c_cancelar_vuelve_al_chat: !!c.llamada && c.camara_nexo === false && c.revision === false && c.nada_enviado === true && c.ble_reanudado === true && c.pausas === 0 && c.ble_pausado === false,
     d_sin_plugin_camara_nexo_en_foto: !d.llamada && d.camara_nexo === true && d.modo === 'foto' && d.revision === false,
     f_con_llamada_no_abre_camara_nexo: f.camara_nexo === false && /llamada/.test(f.aviso || '') && f.ble_pausado === false,
     e_error_camara_nexo_en_foto: !!e.llamada && e.camara_nexo === true && e.modo === 'foto' && e.revision === false && e.nada_enviado === true,
