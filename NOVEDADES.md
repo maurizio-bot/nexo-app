@@ -27,6 +27,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3302 (11-12-2026)
+- Sin cambios visibles: ajustes internos de pruebas.
+
 ### APK 3299 (11-12-2026)
 - Arreglado: mandar un archivo grande por Wi-Fi ya no hace que la señal con otros contactos de la misma Wi-Fi se vea mala.
 - Arreglado: el aviso de mala conexión de un contacto ya no se repite cuando llega por varios caminos a la vez.
