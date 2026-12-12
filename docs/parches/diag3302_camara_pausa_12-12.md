@@ -21,3 +21,13 @@ Por qué la cámara de NEXO necesita cortar los enlaces conectados (no hay porqu
 memoria en algún teléfono, bastaría parar escaneo y anuncio y dejar el enlace del chat: medirlo antes en el S24/Vivo.
 
 Vecinos ya conocidos: «Sin clave» dbfe cada 5 s = P6/P6b (cola d). Apuntado en el privado (`diagnosticos.json`, a47533e).
+
+---
+# Diag automático 3311 · 12-12 21:27 · cambio_camino c95d «ninguno→net» — causa raíz + parche listo
+
+21:26:00 su «net→ninguno» NO contó («ya no se le oía antes de volver a la app»). 21:26:58 contestó al saludo al escribirle (0,8 s).
+El tick (5 s) lo vio a las 21:27:00.250, **60,000 s justos** tras la caída filtrada: `now - v.vuelta < 60000` falló por el borde
+(12 ticks × 5 s) → diagnóstico de una vuelta que no es cambio. Arreglo robusto (hecho, no tiempo): si su caída no contó, su vuelta
+tampoco, tarde lo que tarde (igual que el filtro «me voy», que ya no tiene tope). Parche: `docs/parches/diag3311_vuelta_tardia_12-12.patch`
+(calidad_live.js 1 condición + tests/sim/calidad.js Q13d: roja antes —60 s justos y 17 min—, verde después; Q1–Q13c siguen verdes;
+caminotarde verde). Vecinos ya conocidos: «Sin clave» dbfe (P6/P6b), 463n4saw/238e8tpb en 95 % (P3 diag3264), Wi-Fi Direct 9/9.
