@@ -479,7 +479,7 @@ export const BLE_UI_METHODS = {
     if (self.isScanning) return self._userScanRequest();
     // b (12-12): nunca por el ALTERNAR (_doToggleScan): si mientras se piden permisos arranca uno de fondo, lo apagaba
     var perms = window.ensureBLEPermissions ? window.ensureBLEPermissions().catch(function() { return true; }) : Promise.resolve(true);
-    return perms.then(function(ok) { if (ok) return self._userScanRequest(); });
+    return perms.then(function(ok) { if (!ok) return; try { self.renderNewDeviceBar(); } catch (e) {} return self._userScanRequest(); }); // sin aviso «nadie cerca» viejo (agregarvacio V2)
   },
 
   // M1c paso B (06-12): «Buscar» / «Agregar» PIDE al único escáner del proceso (who 'usuario': salta las esperas de los demás y tiene el
