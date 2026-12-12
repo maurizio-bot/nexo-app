@@ -111,7 +111,8 @@ const rojaReciente = (f) => cache.rojas[f] && Date.now() - Date.parse(cache.roja
 // 11-12: sin mapa (o prueba fuera del mapa) la clave es «arbol:<huella de todo el código>» + la prueba: mismo árbol = mismo resultado
 const claveCache = (f) => huellas[f] || ('arbol:' + huella0);
 const cacheVale = (f) => !sinCache && cache.verdes[f] === claveCache(f) && !inestCI.has(f) && !rojaReciente(f);
-if (!process.env.PREPUSH_SOLO && sel.length) {
+// ZONA CON TOPE (dueño 12-12 20:05, CI_TOPE_HASTA lo pone zona.js): sin contrapruebas al azar; la batería entera ya la corre el CI
+if (!process.env.PREPUSH_SOLO && !process.env.CI_TOPE_HASTA && sel.length) {
   const resto = files.filter((f) => !why.has(f) && !cacheVale(f));
   const azar = (n) => { const out = []; while (out.length < n && resto.length) out.push(resto.splice(Math.floor(Math.random() * resto.length), 1)[0]); return out; };
   for (const f of azar(4)) add(f, 'contraprueba al azar (no elegida)');

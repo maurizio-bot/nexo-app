@@ -660,6 +660,7 @@ const SCENARIOS = [
   { name: 'HISTORIAL PARA LOS NUEVOS DEL GRUPO (dueño 24-11, opción B): quien entra (tras aceptar la invitación) ve «📜 Ver mensajes anteriores» en el chat del grupo y en su ⋮; al tocarlo, UN miembro le manda lo de los últimos 30 días (hasta 500; textos, fotos, audios y archivos chicos) con quién lo dijo, sin avisos ni repetidos; el creador lo cierra en Ajustes del grupo (estado firmado hx) y entonces no hay botón y nadie lo manda (contraprueba: la build de antes no tiene botón)', args: ['grupohistorial.js'], tag: 'GRUPOHIST', logs: 'last_logs_grupohistorial.txt', checks: { resultado: (v) => v === 'OK', H1_ok: isTrue, H2_ok: isTrue, H3_ok: isTrue, errores: isEmpty } },
   { name: '3219 (dueño 17-11: funciones de WhatsApp dentro del chat) mensajes DESTACADOS: «Destacar» / «Quitar destacado» en el menú de un mensaje (propio o recibido), estrellita junto a la hora, solo en este teléfono (no viaja nada); «Mensajes destacados» desde el círculo de la cabecera: la lista del chat (el más nuevo arriba) y al tocar uno salta a él, también si está más arriba de lo dibujado; uno eliminado para todos sale de la lista; sigue tras reiniciar; 5 idiomas (contraprueba b3205: sin «Destacar» ni lista)', args: ['destacados.js'], tag: 'DESTACADOS', logs: 'last_logs_destacados.txt', checks: { resultado: (v) => v === 'OK', D1_ok: isTrue, D2_ok: isTrue, D3_ok: isTrue, D4_ok: isTrue, D5_ok: isTrue, D6_ok: isTrue, D7_ok: isTrue, D8_ok: isTrue, errores: isEmpty } },
   { name: '3219 (dueño 17-11: funciones de WhatsApp dentro del chat) FIJAR mensajes para los dos: «Fijar» / «Desfijar» (hasta 3; el cuarto quita el más antiguo), franja arriba del chat con el último fijado que al tocarla salta a él y rota; viaja como «Editar» (acción oculta cifrada con su hora: gana la más nueva) sin aviso ni «no leído»; el otro desfija y se va en los dos; en GRUPO también (cada uno su copia; uno de fuera no puede); el fijado que llega antes que su mensaje sale al llegar; sigue tras reiniciar; 5 idiomas; con FIJAR_OLD_BUILD, un teléfono con la versión vieja lo ignora (contraprueba b3205: sin «Fijar» ni franja)', args: ['fijarmsg.js'], tag: 'FIJARMSG', logs: 'last_logs_fijarmsg.txt', checks: { resultado: (v) => v === 'OK', F1_ok: isTrue, F2_ok: isTrue, F3_ok: isTrue, F4_ok: isTrue, F5_ok: isTrue, F6_ok: isTrue, F7_ok: isTrue, F9_ok: isTrue, F10_ok: isTrue, errores: isEmpty } },
+  { name: 'CI INCREMENTAL (dueño 12-12 19:53: «si da un error se corrige y la revisión se hace desde ese punto en adelante; no se vuelve a revisar todo»): cada parte del CI y el paso Kotlin reusan el verde de la revisión anterior del mismo camino si lo cambiado no toca lo que prueban (mapa de cobertura, guiones e importados, su línea de ci.js); ante la duda corren; Kotlin va antes de Chromium (falla en ~3 min) y la espera avisa el primer trabajo rojo sin esperar el final (base: no existía, rojo) (PURA)', args: ['reusoci.js'], tag: 'REUSOCI', checks: { resultado: (v) => v === 'OK', fallos: isEmpty } },
 ];
 // PROTOCOLO DE ZONA P1 (dueño 10-12 «Aprobado, impleméntenlo»; docs/parches/protocolo_zona.md): con CI_COBERTURA=1 (el CI, en cada
 // batería completa) cada prueba corre con cobertura_hook.js (perfilador binario de V8: qué funciones de la app ejecutó) y al final
@@ -724,6 +725,12 @@ function runOne(sc) {
 }
 
 (async () => {
+  // CI incremental (dueño 12-12 19:53): CI_LISTA=1 → solo dice qué guiones de prueba tiene la parte CI_SHARD (lo usa reuso_ci.js) y sale
+  if (process.env.CI_LISTA === '1') {
+    const m = /^(\d+)\/(\d+)$/.exec(process.env.CI_SHARD || '');
+    console.log(JSON.stringify(SCENARIOS.filter((sc) => !m || SCENARIOS.indexOf(sc) % Number(m[2]) === Number(m[1]) - 1).map((sc) => String((sc.args || [])[0] || ''))));
+    process.exit(0);
+  }
   // dueño 03-12: antes de probar, el equipo completo (Chromium, dependencias, disco); si falta algo, se para aquí y no salen «rojas» falsas
   if (!(await require('./preflight').preflight())) process.exit(2);
   // CI_ONLY=texto: solo los escenarios cuyo nombre lo contiene
@@ -748,11 +755,15 @@ function runOne(sc) {
   const show = (r) => { console.log((r.fails.length ? '✗ ' : '✓ ') + r.sc.name + ' (' + r.secs + ' s)' + (r.fails.length ? ': ' + r.fails.join('; ') : '')); results.push(r); };
   // ZONA P2: CI_PARA=1 → a la PRIMERA roja no se empieza ninguna más (las que corren acaban); se repite sola como siempre
   const para = process.env.CI_PARA === '1';
+  // ZONA CON TOPE (dueño 12-12 20:05: «zona local con tope de 5 min; el resto lo corre el CI»): CI_TOPE_HASTA=<ms epoch> (lo pone zona.js)
+  // → pasada la hora no se empieza ninguna prueba más (las que corren acaban); las que faltan las corre la revisión del CI (rev/*)
+  const hasta = Number(process.env.CI_TOPE_HASTA) || 0, vencido = () => hasta > 0 && Date.now() > hasta;
   let parada = false;
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
-    while (queue.length && !parada) { const r = await runOne(queue.shift()); show(r); if (para && r.fails.length) parada = true; }
+    while (queue.length && !parada && !vencido()) { const r = await runOne(queue.shift()); show(r); if (para && r.fails.length) parada = true; }
   }));
-  for (const sc of solas) { if (parada) break; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
+  for (const sc of solas) { if (parada || vencido()) break; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
+  if (vencido() && !parada) console.log('⏱ TOPE DE LA ZONA: sin correr ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ' (las corre el CI de la revisión)');
   if (parada) console.log('(CI_PARA: paré a la primera roja; sin correr: ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ')');
   let bad = results.filter((r) => r.fails.length); const inestables = [];
   // 11-12 (#3304: «AL INSTANTE en Agregar» 1,6 s con tope 1,5 en el CI; local 0,5 s ×3 y NEXOCHAT 1,4 s): la «sola» que cae una vez
@@ -780,7 +791,7 @@ function runOne(sc) {
     bad = still;
   }
   // ZONA P2: la roja que paró la tanda pasó sola (inestable) → no hay roja de verdad: se corre lo que faltaba (sin parar ni repetir)
-  if (parada && !bad.length && !badSolas.length) {
+  if (parada && !bad.length && !badSolas.length && !vencido()) {
     const resto = queue.splice(0), restoSolas = solas.filter((sc) => !results.some((r) => r.sc === sc)), n0 = results.length;
     console.log('(CI_PARA: la roja pasó sola; sigo con las ' + (resto.length + restoSolas.length) + ' que faltaban)');
     await Promise.all(Array.from({ length: PARALLEL }, async () => { while (resto.length) show(await runOne(resto.shift())); }));

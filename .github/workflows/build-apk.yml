@@ -63,18 +63,26 @@ jobs:
     # 17-11 (APK 3092, run 44202858201): con 327 pruebas el job llegó a los 75 min y GitHub lo cortó como «cancelado», otra vez
     # sin ningún fallo (la 3091 había pasado en ~74). 120 da margen; si sigue creciendo, partir la batería en dos trabajos.
     timeout-minutes: 120
+    # CI incremental (dueño 12-12): reuso_ci.js lee las corridas, trabajos y mapas anteriores
+    permissions:
+      contents: read
+      actions: read
     # 03-12 (APK 3261, run 47046249929): las pruebas del simulador tardaron 98 min y el trabajo ~102 de los 120: se parte la batería en
     # 04-12 (dueño aprobó): CUATRO trabajos (~55 → ~30 min por APK; repo público = minutos gratis). Las MISMAS pruebas, solo repartidas
     # (reparto fijo por posición en ci.js); las Kotlin siguen solo en la parte 1.
+    # 12-12 20:05 (ORDEN DEL DUEÑO: «meta < 12 min»): DOCE partes y fail-fast: el primer rojo corta las demás (se sabe en minutos;
+    # rojo = revertir en el acto). El nombre lleva la cuenta: reuso_ci.js solo reusa el verde del mismo reparto. Si alguna sigue lenta, 16.
+    name: tests (${{ matrix.shard }}/12)
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false   # I-U3: nada empuja con git; el token no se queda en .git/config
+          fetch-depth: 200             # CI incremental: ver si la revisión anterior es antepasada y qué cambió desde ella
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -96,6 +104,21 @@ jobs:
         working-directory: ./tests/sim
         run: npm ci --no-audit --no-fund
 
+      # CI INCREMENTAL (dueño 12-12 19:53: «si da un error se corrige y la revisión se hace desde ese punto en adelante»): esta parte (y
+      # el paso Kotlin) se salta si salió verde en la revisión anterior del mismo camino y lo cambiado no toca lo que prueba (reuso_ci.js)
+      - name: Reusar lo ya verde
+        id: reuso
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tests/sim/reuso_ci.js ${{ matrix.shard }} 12
+
+      # Después de instalar las librerías del simulador: NetBgTest las usa para comparar con la app. FALLA RÁPIDO (dueño 12-12: #3306
+      # falló Kotlin y se supo 33 min después): va antes de Chromium (~9 min) y del bundle, así un rojo de Kotlin sale en ~3 min
+      - name: Pruebas Kotlin (JVM)
+        if: matrix.shard == 1 && steps.reuso.outputs.kotlin != 'reusa'
+        working-directory: ./tests/kotlin
+        run: gradle --no-daemon test
+
       # Ronda 2772: la videollamada de verdad (videoframe.js: espejo, forma y encuadre de la imagen) usa Chromium con
       # Playwright (cámara falsa en vertical); sin esto la prueba no arrancaba en GitHub
       # 3007: las builds 3006 (intentos 1 y 2) se cayeron aquí porque el servidor no resolvía el espejo de apt de Ubuntu
@@ -103,6 +126,7 @@ jobs:
       # Chromium necesita ya vienen en la imagen. Si --with-deps falla, se instala solo Chromium (su descarga es de otro sitio).
       - name: Chromium para las pruebas de videollamada
         working-directory: ./tests/sim
+        if: steps.reuso.outputs.sim != 'reusa'
         timeout-minutes: 20
         run: |
           npx playwright install --with-deps chromium || {
@@ -111,33 +135,20 @@ jobs:
           }
 
       - name: Compilar el bundle para el simulador
+        if: steps.reuso.outputs.sim != 'reusa'
         run: bash tests/sim/build.sh wip
 
       - name: Nada sin definir en el código de la app
+        if: steps.reuso.outputs.sim != 'reusa'
         run: node tests/sim/undef.js
-
-      # Después de instalar las librerías del simulador: NetBgTest las usa para comparar con la app
-      - name: Pruebas Kotlin (JVM)
-        if: matrix.shard == 1
-        working-directory: ./tests/kotlin
-        run: gradle --no-daemon test
 
       - name: Pruebas del simulador
         working-directory: ./tests/sim
+        if: steps.reuso.outputs.sim != 'reusa'
         env:
-          CI_SHARD: ${{ matrix.shard }}/4
-          # PROTOCOLO DE ZONA P1 (dueño 10-12): mide qué funciones de la app ejecuta cada prueba (cobertura_hook.js) → mapa de esta parte
-          CI_COBERTURA: '1'
+          CI_SHARD: ${{ matrix.shard }}/12
+          # 12-12 (dueño): la cobertura (más lenta) ya no se mide en la revisión: la mide NEXOCHAT en el trabajo `cobertura`
         run: node ci.js builds/wip
-
-      - name: Mapa de cobertura de esta parte
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: mapa-cobertura-parte${{ matrix.shard }}
-          path: tests/sim/mapa_cobertura.json
-          if-no-files-found: ignore
-          retention-days: 3
 
       - name: Registros de las pruebas (si alguna falla)
         if: failure()
@@ -147,11 +158,57 @@ jobs:
           path: tests/sim/last_logs_*.txt
           retention-days: 7
 
-  # PROTOCOLO DE ZONA P1 (dueño 10-12, docs/parches/protocolo_zona.md): junta los mapas de las 4 partes en UNO (artefacto
-  # «mapa-cobertura», lo baja prepush.js con cobertura_baja.js). Solo mide: no frena la APK (build no lo espera).
+  # MAPA SOLO EN NEXOCHAT (dueño 12-12 20:05): tras publicar (en paralelo con `build`, que no lo espera) se mide qué funciones de la app
+  # ejecuta cada prueba (cobertura_hook.js), en 12 partes. Lo usan la zona (cobertura_baja.js) y el CI incremental (reuso_ci.js).
+  # Solo mide: una roja aquí no tumba nada (continue-on-error); la revisión de ese árbol ya salió verde en rev/*.
+  cobertura:
+    needs: sello
+    if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Dependencias del simulador
+        working-directory: ./tests/sim
+        run: npm ci --no-audit --no-fund
+      - name: Chromium
+        working-directory: ./tests/sim
+        timeout-minutes: 20
+        run: npx playwright install --with-deps chromium || npx playwright install chromium
+      - name: Compilar el bundle para el simulador
+        run: bash tests/sim/build.sh wip
+      - name: Pruebas con cobertura
+        working-directory: ./tests/sim
+        env:
+          CI_SHARD: ${{ matrix.shard }}/12
+          CI_COBERTURA: '1'
+        run: node ci.js builds/wip
+      - name: Mapa de cobertura de esta parte
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mapa-cobertura-parte${{ matrix.shard }}
+          path: tests/sim/mapa_cobertura.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  # PROTOCOLO DE ZONA P1 (dueño 10-12, docs/parches/protocolo_zona.md): junta los mapas de las partes en UNO (artefacto «mapa-cobertura»
+  # y rama `mapa-cobertura`). Solo en NEXOCHAT (12-12). Solo mide: no frena la APK (build no lo espera).
   mapa:
-    needs: tests
-    if: ${{ !cancelled() && needs.tests.result != 'skipped' }}
+    needs: cobertura
+    if: ${{ !cancelled() && needs.cobertura.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     continue-on-error: true   # sin mapa la corrida sigue verde: P1 solo mide

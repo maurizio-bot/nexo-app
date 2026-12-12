@@ -25,23 +25,32 @@ const h0 = HU.huella(ROOT);
 let ok = true;
 if (cambios.length) {
   console.log('Zona: ' + cambios.length + ' archivo(s) de código sin commit → pruebas de su zona (prepush.js --base HEAD)');
-  const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD'], { cwd: ROOT, stdio: 'inherit' });
+  // TOPE DE 5 MIN (dueño 12-12 20:05: «zona local con tope de 5 min: solo pruebas de los archivos tocados + compileKotlin +
+  // compileTestKotlin; el resto lo corre el CI»): pasada la hora ci.js no empieza ninguna prueba más (CI_TOPE_HASTA); van primero las
+  // que ejecutan lo cambiado y las rápidas (orden de prepush). Las que quedan sin correr las corre la revisión del CI (rev/*, 12 partes).
+  const env = Object.assign({}, process.env, { CI_TOPE_HASTA: String(Date.now() + (Number(process.env.ZONA_TOPE_MIN) || 5) * 60e3) });
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD'], { cwd: ROOT, stdio: 'inherit', env });
   ok = r.status === 0;
 } else console.log('Zona: sin código cambiado desde el último commit.');
 // B21 (10-12, causa medida): Kotlin cambiado → se compilan sus tipos AQUÍ (tests/kotlin-android, sin SDK de Android). PORQUÉ: el 10-12
 // el lado nativo de (b)8 se escribió sin compilar; un error de Kotlin solo salía en el CI (~40 min) o en la APK. Sin red para Gradle
 // (ese día Maven respondía 429) no se puede comprobar: se dice fuerte y el sello lo anota; un error de compilación deja la zona en rojo.
 let kotlin = null;
-if (ok && cambios.some((c) => /\.kt$|^plugins\/.*\/android\//.test(c))) {
-  for (let i = 0; i < 3 && kotlin !== 'ok' && kotlin !== 'error'; i++) {
-    if (i) execSync('sleep ' + (15 << i));
-    const k = spawnSync('gradle', ['--no-daemon', '-q', 'compileKotlin'], { cwd: path.join(ROOT, 'tests/kotlin-android'), encoding: 'utf8', timeout: 20 * 60e3 });
-    const txt = (k.stdout || '') + (k.stderr || '');
-    if (k.status === 0) kotlin = 'ok';
-    else if (/^e: /m.test(txt)) { kotlin = 'error'; console.log(txt.split('\n').filter((l) => /^e: /.test(l)).slice(0, 8).join('\n')); }
-    else kotlin = 'sin red';
+// 12-12 20:05 (dueño): también compileTestKotlin de tests/kotlin (las pruebas JVM del CI: #3306 cayó por BigFileTest.kt)
+if (ok && cambios.some((c) => /\.kt$|^plugins\/.*\/android\/|^tests\/kotlin\//.test(c))) {
+  for (const [dir, tarea] of [['tests/kotlin-android', 'compileKotlin'], ['tests/kotlin', 'compileTestKotlin']]) {
+    let est = null;
+    for (let i = 0; i < 3 && est !== 'ok' && est !== 'error'; i++) {
+      if (i) execSync('sleep ' + (15 << i));
+      const k = spawnSync('gradle', ['--no-daemon', '-q', tarea], { cwd: path.join(ROOT, dir), encoding: 'utf8', timeout: 20 * 60e3 });
+      const txt = (k.stdout || '') + (k.stderr || '');
+      if (k.status === 0) est = 'ok';
+      else if (/^e: /m.test(txt)) { est = 'error'; console.log(dir + ' ' + tarea + ':\n' + txt.split('\n').filter((l) => /^e: /.test(l)).slice(0, 8).join('\n')); }
+      else est = 'sin red';
+    }
+    kotlin = kotlin === 'error' || est === 'error' ? 'error' : kotlin === 'sin red' || est === 'sin red' ? 'sin red' : est;
   }
-  if (kotlin === 'ok') console.log('✓ Kotlin: los tipos del plugin compilan (tests/kotlin-android).');
+  if (kotlin === 'ok') console.log('✓ Kotlin: compilan los tipos del plugin (tests/kotlin-android) y las pruebas JVM (tests/kotlin).');
   else if (kotlin === 'error') { console.log('✗ Kotlin NO compila (arriba los errores).'); ok = false; }
   else console.log('⚠ KOTLIN SIN COMPILAR (Gradle no bajó sus dependencias): el CI lo compila; revisa a mano los tipos y dilo en el commit.');
 }
