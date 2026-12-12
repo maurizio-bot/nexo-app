@@ -132,7 +132,7 @@ function _onStatus(e) {
     var via0 = 'none'; try { if (nx && bi && typeof bi.linkOf === 'function') via0 = bi.linkOf(nx); } catch (e2) {}
     tr = { nx: nx, t0: now, via0: via0, ev: [] };
     _trace.set(id, tr);
-    try { if (typeof window.NEXO_noteSent === 'function') window.NEXO_noteSent(via0); } catch (eS) {} // 3259: salió por este camino
+    try { if (typeof window.NEXO_noteSent === 'function') window.NEXO_noteSent(via0, nx, id); } catch (eS) {} // 3259: salió por este camino
     _dlpPut(id, via0, now);
     try { cuadreSent(nx, id, via0); } catch (eQ) {} // 01-12: cuadre por contacto
     if (_trace.size > TRACE_MAX) _trace.delete(_trace.keys().next().value);

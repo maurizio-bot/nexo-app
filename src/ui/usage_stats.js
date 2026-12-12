@@ -184,8 +184,15 @@ export function usageNoteWd(ev, o) {
 var DEL_VIAS = { bluetooth: 'Bluetooth', wifi: 'Wi-Fi (local o Wi-Fi Direct)', internet: 'internet', jump: 'puente de otro NEXO', none: 'sin camino al salir' }; // i18n-ok: texto para el desarrollador
 var DEL_ORDER = ['bluetooth', 'wifi', 'internet', 'jump', 'none'];
 function _dl(day, via) { day.dl = day.dl || {}; return day.dl[via] || (day.dl[via] = { n: 0, ok: 0, b: [0, 0, 0, 0], ms: 0, hi: 0, dorm: 0 }); }
-export function usageNoteSent(via) {
-  try { if (!DEL_VIAS[via]) return; var all = _load(), day = _day(all, usageDayKey()); _dl(day, via).n++; _save(all); } catch (e) {}
+// 11-12 (diag_resumen_10-12 #4: «4 sin ✓✓ sin camino al salir, app dormida» sin decir a quién ni de cuándo): cada envío guarda a quién
+// iba (los 4 últimos del NEXO ID) y cuándo salió hasta su ✓✓; el resumen nombra los que siguen sin ✓✓ con su edad (ESTANDAR §7.4).
+var DEL_PEND_MAX = 8;
+export function usageNoteSent(via, nx, msgId) {
+  try {
+    if (!DEL_VIAS[via]) return; var all = _load(), day = _day(all, usageDayKey()), e = _dl(day, via); e.n++;
+    if (msgId) { var pd = e.pd = e.pd || {}; pd[String(msgId).slice(-12)] = [String(nx || '?').slice(-4), Date.now()]; var ks = Object.keys(pd); if (ks.length > DEL_PEND_MAX) delete pd[ks[0]]; }
+    _save(all);
+  } catch (e) {}
 }
 // 06-12 (resumen S23 05-12: «sin camino al salir: salieron 7, con ✓✓ 0» con 25 de 27 llegados): t0 = cuándo salió; la ✓✓ cuenta en el
 // día en que salió (como «salieron»), no en el día en que llegó, para que ese día cuadre.
@@ -193,7 +200,7 @@ export function usageNoteDelivered(via, ms, msgId, t0) {
   try {
     if (!DEL_VIAS[via]) return;
     var all = _load(), day = _day(all, usageDayKey(t0 > 0 ? t0 : undefined)), e = _dl(day, via);
-    e.ok++;
+    e.ok++; if (e.pd && msgId) delete e.pd[String(msgId).slice(-12)];
     var ac = msgId && _act[msgId]; if (ac) { delete _act[msgId]; if (ms >= 0) acNote(day, ac.k, via, Date.now() - ac.t0); } // COLA 7: cronómetro de actividades
     if (!(ms >= 0)) e.dorm++; // app dormida mientras esperaba: llegó, pero el tiempo no es de la red
     else { e.b[ms < 1000 ? 0 : ms < 5000 ? 1 : ms < 30000 ? 2 : 3]++; e.ms += ms; e.hi = Math.max(e.hi, ms); }
@@ -236,13 +243,18 @@ export function usageSampleBt() {
     return n;
   } catch (e) { return 0; }
 }
+function _pendTxt(e) {
+  var pd = e && e.pd, ks = pd ? Object.keys(pd) : []; if (!ks.length) return '';
+  var now = Date.now();
+  return ' · sin ✓✓' + (e.n - e.ok > ks.length ? ' (los ' + ks.length + ' últimos)' : '') + ': ' + ks.map(function(k) { var m = Math.max(0, Math.round((now - pd[k][1]) / 60000)); return '…' + pd[k][0] + ' hace ' + (m >= 120 ? Math.round(m / 60) + ' h' : m + ' min'); }).join(', '); // i18n-ok: texto para el desarrollador
+}
 function _delLines(d) {
   var out = [];
   var parts = DEL_ORDER.filter(function(v) { return d.dl && d.dl[v] && d.dl[v].n; }).map(function(v) {
     var e = d.dl[v], timed = e.b[0] + e.b[1] + e.b[2] + e.b[3], pend = e.n - e.ok;
     return DEL_VIAS[v] + ': salieron ' + e.n + ', con ✓✓ ' + e.ok + (pend > 0 ? ' (' + pend + ' sin ✓✓ aún)' : '') + // i18n-ok
       (timed ? ' · <1 s ' + e.b[0] + ', <5 s ' + e.b[1] + ', <30 s ' + e.b[2] + ', más ' + e.b[3] + ' · media ' + _n1(e.ms / timed / 1000) + ' s, máx. ' + _n1(e.hi / 1000) + ' s' : '') +
-      (e.dorm ? ' · con la app dormida ' + e.dorm : ''); // i18n-ok: texto para el desarrollador
+      (e.dorm ? ' · con la app dormida ' + e.dorm : '') + _pendTxt(e); // i18n-ok: texto para el desarrollador
   });
   if (parts.length) { out.push('  entrega de mensajes por camino al salir (hasta la ✓✓; incluye archivos):'); parts.forEach(function(x) { out.push('    ' + x); }); } // i18n-ok
   var sy = d.sy && Object.keys(d.sy).map(function(k) { return k + ' ×' + d.sy[k]; }).join(', ');
