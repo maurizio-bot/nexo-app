@@ -113,11 +113,13 @@ jobs:
         run: node tests/sim/reuso_ci.js ${{ matrix.shard }} 12
 
       # Después de instalar las librerías del simulador: NetBgTest las usa para comparar con la app. FALLA RÁPIDO (dueño 12-12: #3306
-      # falló Kotlin y se supo 33 min después): va antes de Chromium (~9 min) y del bundle, así un rojo de Kotlin sale en ~3 min
+      # falló Kotlin y se supo 33 min después): va antes de Chromium (~9 min), así un rojo de Kotlin sale en ~3 min.
+      # #3309 (12-12, causa medida): NetBg* leen el código real de tests/sim/builds/wip (netbg_helper.mjs); sin el bundle compilado
+      # antes, 12 pruebas «no llegó URLS». El bundle (segundos) se compila aquí mismo, antes de Gradle.
       - name: Pruebas Kotlin (JVM)
         if: matrix.shard == 1 && steps.reuso.outputs.kotlin != 'reusa'
         working-directory: ./tests/kotlin
-        run: gradle --no-daemon test
+        run: (cd ../.. && bash tests/sim/build.sh wip) && gradle --no-daemon test
 
       # Ronda 2772: la videollamada de verdad (videoframe.js: espejo, forma y encuadre de la imagen) usa Chromium con
       # Playwright (cámara falsa en vertical); sin esto la prueba no arrancaba en GitHub
