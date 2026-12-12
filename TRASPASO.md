@@ -9,13 +9,15 @@ ahora: `session_011rdCWXKBmuFnDToc8zrS5Z` (modo auto; C9 18:38 revisora). Reviso
 `session_011rdCWThg2Hg5mqb7BE4fH9`.
 
 ## Ahora
-- **G: #3306 ROJO (19:10):** solo «Pruebas Kotlin (JVM)» no compila `tests/kotlin/.../BigFileTest.kt:73` (tipos de la lambda). Arreglar ≤ 30 min y re-subir. Verde →
-  `node tests/sim/subir.js publicar 5ab241d`; rojo → arreglo de raíz o revert. APK 3302 publicada y verde (solo herramientas; ya en AREAS).
+- **G en el CI de nuevo:** `rev/20d11fa` #3307 (arreglo de `BigFileTest.kt:73` tras el rojo de #3306), fin ~20:00 México. Verde →
+  `node tests/sim/subir.js publicar 20d11fa`; rojo → arreglo de raíz o revert. APK 3302 publicada y verde (solo herramientas; ya en AREAS).
 - **Tope de zona (funciones calientes, opción 2) + `revisora_c8c9`:** zona sellada verde, pero el commit lo niega B5 en auto →
   quedó como `docs/parches/zona_tope_c8c9_12-12.patch` (`git apply --check` limpio sobre NEXOCHAT). Aplicar en modo «Default».
 - Hecho hoy: revert deslizar P1/P6; reglas v3 + candado revisora ya en NEXOCHAT (f796fbd, 34de3b0).
 ## Cola
 a) **G**: en el CI (ver Ahora). Toca .part (se guarda 24 h para reanudar) → aviso de seguridad al dueño.
+a1) **CI desde el rojo (dueño 19:53, tras G, antes que a2):** tras un rojo solo se revisa lo que falló + lo que toca el diff (reusar partes verdes del
+   rev anterior vía mapa-cobertura-parteN) y fail-fast (cortar y avisar al primer paso rojo). Workflow = B5.
 a2) **Ruta «todos malos»** (diag 3302 17:24, c95d lan→net→lan→ble): `elegir()` regla 3 toma lan MALO en vez del Bluetooth «en prueba»;
    arreglo S (zona ruta) en `docs/parches/diag3302_todos_malos_11-12.md`. Tren: mientras G está en el CI.
 a3) **Cámara (dueño 12-12 00:0x, cambia la opción A de 3171):** «atrás» en la cámara del teléfono → vuelve al CHAT (hoy abre la de NEXO en
