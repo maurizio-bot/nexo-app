@@ -2,7 +2,7 @@
 import { t } from './i18n.js';
 import { initE2E, e2eMyPublicKey, e2eIdentityDH, e2eEncryptText, e2eDecryptText } from '../vault/e2e_crypto.js';
 import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS, ridMyState, ridRotate, ridKey2, ridIsKey, ridNeedsV1 } from './ble_rid.js';
-import { _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId } from './ble_helpers.js';
+import { _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isGenericName } from './ble_helpers.js';
 import { filaKx } from './ble_fila.js';
 
 var CHECK_MS = 30000;
@@ -243,7 +243,24 @@ export const BLE_PRIVACY_METHODS = {
     var self = this;
     if (!deviceId || !nx || /^(lan|net)/i.test(String(deviceId)) || !(Date.now() < (self._visibleUntil || 0))) return;
     if (self._knownHere(deviceId)) return;
-    self._identifyNearby(deviceId, null);
+    // CI rojo #3321 (reconecta.js S17): el NEXO ID del anuncio ya es de un contacto (o ya dijo quién es) aunque su dirección no conste
+    // (p. ej. la que falló la firma de pareja): no se le conecta «para saber quién es» en cada avistamiento (25 llamadas por minuto)
+    var n = _normId(nx);
+    if ((self._kxPeers && self._kxPeers.has(n)) || _getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === n; })) return;
+    // y no a la primera: si en 1,5 s ya se enlazó (el usuario tocó «+», o él nos llamó) o ya salió su nombre, no se abre otra
+    // conexión «de paso» (la que se abría al verlo competía con la de agregar y su caída hacía llamar una vez de más: S17)
+    self._strangerT = self._strangerT || new Map();
+    var nd = _normMac(deviceId);
+    if (self._strangerT.has(nd)) return;
+    self._strangerT.set(nd, setTimeout(function() {
+      self._strangerT.delete(nd);
+      if (!(Date.now() < (self._visibleUntil || 0)) || self._knownHere(deviceId)) return;
+      if (self.connectedDevices && self.connectedDevices.has(deviceId)) return;
+      var f = self.foundDevices && self.foundDevices.get(n);
+      if (f && !_isGenericName(f.name)) return;
+      if ((self._kxPeers && self._kxPeers.has(n)) || _getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === n; })) return;
+      self._identifyNearby(deviceId, null);
+    }, 1500));
   },
 
   _renderVisibleNote() {

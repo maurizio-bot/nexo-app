@@ -1,5 +1,5 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
-import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _addBLEContact, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
+import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
 import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
@@ -499,19 +499,16 @@ export const BLE_RECEIVE_METHODS = {
           return;
         }
         if (senderUUID && senderName && senderName !== '') {
+          // 12-12 (revisora): aquí solo llega un NO contacto con un paquete de CONTROL (lo demás va a Solicitudes arriba); antes lo
+          // agregaba solo, saltándose la bandeja (7A). Nadie se agrega por un paquete de control.
           if (!_isBLEContact(senderUUID)) {
-            _addBLEContact({ deviceUUID: senderUUID, name: senderName, deviceId: data.viaRelay ? null : deviceId });
-            if (data.e2eSenderKey) self._noteSenderKey(senderUUID, data.e2eSenderKey);
-            if (data.e2eSenderKey && data.e2eProto === 2) self._markProto2(senderUUID, data.e2eSenderKey);
-            if (typeof self._applyNtNow === 'function') self._applyNtNow(senderUUID); // 3020: su «tengo internet» se guarda ya
-            self.renderContactsList(); self.renderOnlineStrip();
-            if (typeof self._offerReinstallMerge === 'function') self._offerReinstallMerge(senderUUID); // 3018: ¿mismo teléfono reinstalado?
+            console.log('[BLE_RECV] Control de ' + _normId(senderUUID) + ', que no es contacto: no se agrega');
           } else {
             var contacts2 = _getBLEContacts();
             var idx2 = contacts2.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(senderUUID); });
             if (idx2 >= 0 && !data.viaRelay) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); self.renderContactsList(); self.renderOnlineStrip(); }
+            _vaultGetOrCreateContact(senderUUID, senderName, self.connectedDevices.get(deviceId) && self.connectedDevices.get(deviceId).name);
           }
-          _vaultGetOrCreateContact(senderUUID, senderName, self.connectedDevices.get(deviceId) && self.connectedDevices.get(deviceId).name);
         }
         // 07-12 (pérdida de datos): con la lista de grupos aún sin leer (groups.js), un sobre de grupo no se puede validar ni guardar en su
         // grupo (antes se descartaba o rehacía el grupo de cero): se atiende al leerla, sin ✓✓ todavía (si tarda, quien lo manda reintenta)

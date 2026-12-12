@@ -164,6 +164,14 @@ export const BLE_CONTACT_METHODS = {
     try {
       try { if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy(why || 'el usuario lo borró'); } catch (e0) {}
       _removeBLEContact(deviceUUID);
+      // 12-12 (revisora, raíz del «no se ven»): su dirección deja de constar como suya; si no, al volver se le trataba como contacto
+      // y no se preguntaba quién es (el enlace caía sin identificarlo y no salía en «Agregar»)
+      try {
+        var gone = _normId(deviceUUID), m2n = this._macToNexoId;
+        var n2m = this._nexoIdToMac;
+        if (n2m) Array.from(n2m.keys()).forEach(function(k) { if (_normId(k) === gone) n2m.delete(k); });
+        if (m2n) Array.from(m2n.keys()).forEach(function(k) { if (_normId(m2n.get(k)) === gone) m2n.delete(k); });
+      } catch (eMap) {}
       // Ronda 2764: sus códigos rotativos dejan de reconocerse ya (antes, hasta la siguiente revisión, ~30 s)
       if (this._ridBook) this._ridBook.refresh(_getBLEContacts(), true).catch(function() {});
       // Seguridad 07-12: mi código rotativo con llave nueva (el borrado tenía la vieja y me seguiría reconociendo en el aire)

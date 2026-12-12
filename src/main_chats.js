@@ -224,7 +224,9 @@ function _handleIncomingMessage(msg) {
       _applyHdUpgrade(senderUUID, msg.attachmentMeta.hdFor, msg.attachmentPayload, msg.attachmentMeta);
       return;
     }
-    if (msg.senderNexoId) {
+    // Raíz del «no se ven» (revisora 12-12, diag_escaneo_agregar_12-12.md): con groupId esto volvía a meter en la libreta (nombre
+    // genérico) a un ex-contacto que sigue en el grupo → contaba como contacto y salía de «Agregar». Por un grupo nadie se agrega (7A).
+    if (msg.senderNexoId && (!msg.groupId || vaultFindContactByNexoId(msg.senderNexoId))) {
       vaultGetOrCreateContact(msg.senderNexoId, msg.senderName || 'NEXO');
       if (bi && typeof bi._applyFxKnown === 'function') bi._applyFxKnown(msg.senderNexoId); // 3176: su primer mensaje fue un texto largo
     }
