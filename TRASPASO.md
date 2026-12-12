@@ -8,6 +8,7 @@
 `session_011rdCWTvJY3x525rZSnrEm6`.
 
 ## Ahora
+- **APK 3323 publicada y verde** (urgente borrado + medio-contacto, rev/1647b49; verificado en real con el Vivo). Paro por límite semanal 99 %.
 - **APK 3320 verde** (d: P1/P6 deslizar; AREAS al día). Falta: la línea de «Deslizar» de NOVEDADES al historial como APK 3320.
 - **Orden del dueño 00:43:** cero texto en el chat (ejecutor y revisora); al quedar el arreglo del escaneo, los dos se paran.
 - **URGENTE en revisión: rev/ac3a74b** (rama `urg-borrado`): falla real del dueño 00:05 (tablet y S24 se borraron los dos y en
