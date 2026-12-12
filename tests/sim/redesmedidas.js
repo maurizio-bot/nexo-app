@@ -1,5 +1,6 @@
 // 3259 (dueño 20-11: «revisar red por red: velocidad de conexión, de transporte, capacidad y fallas recurrentes; ya no es resolver, es pulir»):
 // el diagnóstico lleva, por camino al salir, cuántos mensajes salieron, cuántos llegaron (✓✓) y en cuánto tiempo, y los síntomas del día por tipo.
+//  R10 el que sigue sin ✓✓ dice a quién iba y hace cuánto salió (11-12)
 //  R1  una ✓✓ en 0,4 s por Bluetooth y otra en 40 s por internet quedan en su cubeta y con su media; lo que sigue sin ✓✓ se cuenta aparte
 //  R2  la ✓✓ con la app dormida no cuenta como tiempo de la red (solo «con la app dormida»)
 //  R3  de punta a punta: diag_state anota «salió» al ver el primer estado y «llegó» con la primera ✓✓ (la repetida no suma otra vez)
@@ -68,6 +69,12 @@ const { importSrc } = require('./srcmod');
     r.R7_desalojada_cuenta = /sin camino al salir: salieron \d+, con ✓✓ 2 .*con la app dormida 1/.test(lines());
     st.forEach((fn) => fn({ detail: { msgId: 'msg7perdidatraz01', status: 'read' } }));
     r.R7_no_cuenta_dos_veces = /sin camino al salir: salieron \d+, con ✓✓ 2 /.test(lines());
+    // R10 (diag_resumen_10-12 #4: «4 sin ✓✓ sin camino al salir» sin decir a quién): el que sigue sin ✓✓ sale con su destinatario y su edad;
+    // los que ya llegaron (msg6, msg7) no
+    window.bleInterface.linkOf = () => 'none'; window.bleInterface.ackSystem.pendingAcks.set('msg8sinpalomas01', { deviceId: 'AA:BB:CC:DD:EE:01' });
+    st.forEach((fn) => fn({ detail: { msgId: 'msg8sinpalomas01', status: 'pending' } }));
+    const l8 = lines().split('\n').find((x) => /sin camino al salir: salieron/.test(x)) || '';
+    r.R10_sin_palomas_dice_a_quien = /sin ✓✓ \(los 8 últimos\): .*…aaaa hace 0 min$/.test(l8) && (l8.match(/hace /g) || []).length === 8; // tope: los 8 más nuevos
     // R8: reapertura (la memoria se pierde, lo guardado no)
     window.bleInterface.linkOf = () => 'none'; window.bleInterface.ackSystem.pendingAcks.set('msg8reabierta0001', { deviceId: 'AA:BB:CC:DD:EE:01' });
     st.forEach((fn) => fn({ detail: { msgId: 'msg8reabierta0001', status: 'pending' } }));
