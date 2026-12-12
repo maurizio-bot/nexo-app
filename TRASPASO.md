@@ -4,15 +4,13 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 23:45 México · por `session_011rdCWUw9eruSUmQdU5789v` (relevo pedido por el dueño; esta sesión llegó al
-límite de 8 sesiones encadenadas: no puede send_later ni create_session). Revisora: `session_011rdCWVqVsZYcHxmpLDeM22`.
+**Escrito:** 11-12-2026 23:58 México · por `session_011rdCWVQWCUuK5eQ2u14j34` (B26 APK 3318; relevo de session_011rdCWUw9eruSUmQdU5789v, que llegó al
+límite de 8 sesiones encadenadas: no puede send_later ni create_session). Revisora: `session_011rdCWVqVsZYcHxmpLDeM22`. Ejecutor: `session_011rdCWVQWCUuK5eQ2u14j34`.
 
 ## Ahora
-- APK 3315 publicada y verde (a4+e; AREAS ✅).
-- **b) publicada:** b3de0cf → NEXOCHAT f1ff2a2, CI **#3318** (APK 3318) en curso al escribir. Aviso trig_01XrBVN73V6VvLgpw52EA1oF
-  (06:03 UTC) cae en la sesión vieja: al empezar, `send_later` + `ci_aviso.js` propios. Verde → B26 (AREAS: ✅ b) APK 3318).
-- **d) P1/P6 en la rama `d-deslizar`** (sobre f1ff2a2): parche + NOVEDADES («APK 3318» ya al historial) + textos de reconecta en
-  ci.js (f). Todo en commits subidos (b90c271, zona verde) → `subir.js revisar` en cuanto #3318 esté verde.
+- **APK 3318 publicada y verde** (b: Agregar; AREAS ✅). Ejecutor con candado desde 23:42.
+- **d) P1/P6 en revisión** desde la rama `d-deslizar` (b90c271: parche + NOVEDADES + nombres de reconecta en ci.js). Verde →
+  `node tests/sim/subir.js publicar <sha>` → APK → B26.
 - f) S17/PURO cerrado: en NEXOCHAT ya en verde (umbral ≤ 32 llamadas y congelado ≥ 1 min, pausa 2→5→10 del dueño); #3277 fallaba
   con el umbral viejo. Solo faltaban los nombres en ci.js → van en d) (un commit suelto a NEXOCHAT frenó `publicar`: revertido).
 ## Cola
