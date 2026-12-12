@@ -8,8 +8,8 @@
 `session_011rdCWTvJY3x525rZSnrEm6`.
 
 ## Ahora
-- APK 3318 verde (b: Agregar). **d) P1/P6 publicada:** f478a96 → NEXOCHAT, CI **#3320** en curso → verde: B26 (AREAS ✅ d) APK
-  3320; NOVEDADES: la línea de «Deslizar» al historial como APK 3320).
+- **APK 3320 verde** (d: P1/P6 deslizar; AREAS al día). Falta: la línea de «Deslizar» de NOVEDADES al historial como APK 3320.
+- **Orden del dueño 00:43:** cero texto en el chat (ejecutor y revisora); al quedar el arreglo del escaneo, los dos se paran.
 - **URGENTE en revisión: rev/ac3a74b** (rama `urg-borrado`): falla real del dueño 00:05 (tablet y S24 se borraron los dos y en
   «Agregar» no se veían). Causa: la dirección seguía como del contacto borrado (`_macToNexoId`) y `_linkReadyUnknown` no preguntaba;
   un NEXO ID suelto salía sin nombre. Arreglo `_knownHere`/`_strangerSeen` (ble_privacy.js). Prueba `borrarmutuo.js` roja→verde.
