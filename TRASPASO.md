@@ -9,8 +9,8 @@ ahora: `session_011rdCWXKBmuFnDToc8zrS5Z` (modo auto; C9 18:38 revisora). Reviso
 `session_011rdCWThg2Hg5mqb7BE4fH9`.
 
 ## Ahora
-- **G: #3306 ROJO (19:10):** solo «Pruebas Kotlin (JVM)» no compila `tests/kotlin/.../BigFileTest.kt:73` (tipos de la lambda). Arreglar ≤ 30 min y re-subir. Verde →
-  `node tests/sim/subir.js publicar 5ab241d`; rojo → arreglo de raíz o revert. APK 3302 publicada y verde (solo herramientas; ya en AREAS).
+- **G en el CI de nuevo:** `rev/20d11fa` #3307 (arreglo de `BigFileTest.kt:73` tras el rojo de #3306), fin ~20:00 México. Verde →
+  `node tests/sim/subir.js publicar 20d11fa`; rojo → arreglo de raíz o revert. APK 3302 publicada y verde (solo herramientas; ya en AREAS).
 - **Tope de zona (funciones calientes, opción 2) + `revisora_c8c9`:** zona sellada verde, pero el commit lo niega B5 en auto →
   quedó como `docs/parches/zona_tope_c8c9_12-12.patch` (`git apply --check` limpio sobre NEXOCHAT). Aplicar en modo «Default».
 - Hecho hoy: revert deslizar P1/P6; reglas v3 + candado revisora ya en NEXOCHAT (f796fbd, 34de3b0).
