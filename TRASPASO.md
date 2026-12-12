@@ -4,21 +4,18 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 23:18 México · por `session_011rdCWTcK3iTubbxtfofUks` (relevo por contexto ~190k). Revisora:
-`session_011rdCWVqVsZYcHxmpLDeM22`.
+**Escrito:** 11-12-2026 23:45 México · por `session_011rdCWUw9eruSUmQdU5789v` (relevo pedido por el dueño; esta sesión llegó al
+límite de 8 sesiones encadenadas: no puede send_later ni create_session). Revisora: ninguna activa.
 
 ## Ahora
-- Sesión de trabajo: `session_011rdCWUw9eruSUmQdU5789v` (candado desde 23:17). **APK 3315 publicada y verde** (a4+e, 22:32).
-- **b) en revisión: rev/b3de0cf** (lanzado 23:17, ~30 min; nadie lo vigila: `send_later` + `ci_aviso.js` al empezar). Verde →
-  `node tests/sim/subir.js publicar b3de0cf` → APK → B26. Rojo → arreglo ≤ 30 min o revert. b): filas sembradas al abrir desde
-  relay.anon (`_seedAnonOnOpen`), `_startUserScan` nunca apaga (y redibuja: rojo #3316 agregarvacio V2, arreglado), addlento L0 ≤ 0,6 s
-  (roja 1,6 → 0 s ×4), sin reintento de la «sola». NOVEDADES 3315 ya al historial.
-- **d) P1/P6 listo como parche:** `docs/parches/deslizar_P1P6_12-12.patch` (8fe4f83 reaplicado + NOVEDADES; deslizarigual y
-  envioestado verdes 2/2 local). Tras publicar b): rama desde NEXOCHAT, `git apply`, zona, commit, revisar.
-- c) cerrado sin cambio: #3277 = el reintento tras corte (tras_reintentar_llega=false ×2, también sola), lo cubre G (APK 3308,
-  .part/reanudar); 0/40 en CI desde entonces y 7/7 local con carga.
+- **b) publicada:** b3de0cf → NEXOCHAT f1ff2a2, CI **#3318** (APK 3318) en curso al escribir. Aviso trig_01XrBVN73V6VvLgpw52EA1oF
+  (06:03 UTC) cae en la sesión vieja: al empezar, `send_later` + `ci_aviso.js` propios. Verde → B26 (AREAS: ✅ b) APK 3318).
+- **d) P1/P6 en la rama `d-deslizar`** (sobre f1ff2a2): parche + NOVEDADES («APK 3318» ya al historial) + textos de reconecta en
+  ci.js (f). Todo en commits subidos (b90c271, zona verde) → `subir.js revisar` en cuanto #3318 esté verde.
+- f) S17/PURO cerrado: en NEXOCHAT ya en verde (umbral ≤ 32 llamadas y congelado ≥ 1 min, pausa 2→5→10 del dueño); #3277 fallaba
+  con el umbral viejo. Solo faltaban los nombres en ci.js → van en d) (un commit suelto a NEXOCHAT frenó `publicar`: revertido).
 ## Cola
-d) subir P1/P6 → luego P4 → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).  f) S17 reconecta.js.
+d) revisar y publicar P1/P6 → P4 (textos al dueño) → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
 g) Tras el reinicio (dom 13-12 02:00): lo demás.
 ## Esperando al dueño
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
@@ -26,6 +23,7 @@ g) Tras el reinicio (dom 13-12 02:00): lo demás.
 
 ## Cuidado
 - Lo manda la revisora: seguir sus mensajes.
+- No subir nada que toque tests/ a NEXOCHAT con una revisión pendiente de publicar: `publicar` se niega.
 - No tocar NOVEDADES ni nada del árbol mientras corre la zona: invalida el sello (pasó hoy, +5 min).
 - `git add`, `git commit` y push en comandos separados. Zona: run_in_background, una a la vez (B20). Los ganchos niegan cualquier
   orden que contenga el nombre del guion de espera o de un archivo de los bloqueos (incluso cp/grep): usar Read/Grep o un .py aparte.
