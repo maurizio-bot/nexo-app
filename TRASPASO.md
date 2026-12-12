@@ -4,22 +4,17 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 18:06 México · «Ahora» corregido por la revisora `session_011rdCWThg2Hg5mqb7BE4fH9` (C9). Sesión de trabajo (candado 67deffbc):
-`session_011rdCWWHjBk3LjcVyXQqPej` (modo auto). Revisora: `session_011rdCWThg2Hg5mqb7BE4fH9`, relevo de `session_011rdCWX3K3PYHtkww8HGFJY` (por contexto).
+**Escrito:** 11-12-2026 18:36 México · por `session_011rdCWWHjBk3LjcVyXQqPej` (cierre por contexto ~190k). Revisora:
+`session_011rdCWThg2Hg5mqb7BE4fH9`.
 
 ## Ahora
-- **18:06:** zona de G (rama `g-l2`) corriendo de nuevo → commit → `subir.js revisar`. `/home/user/wt-reglas`: tope de funciones calientes
-  + `revisora_c8c9_11-12.patch` listos (zona sellada); el commit lo frena B5: falta modo «Default» del dueño (pedido). Límite 94 %.
-- Última APK verde: **APK 3302** (sin cambios de la app). Más de 11 h sin APK. Ningún rev/* en curso.
-- Hecho hoy: (a) revert de deslizar P1/P6 (`deslizar` 1388932; envioestado verde 2/2 en local → la roja de #3305 era de deslizar);
-  deslizar revertido = NEXOCHAT en la app (subir.js lo niega, B27). Herramientas de deslizar a NEXOCHAT 80bc156. (b) **Reglas v3
-  aplicadas** en NEXOCHAT f796fbd + **arreglo B** (B2 usa `es_app.noEsApp`: lo que no toca la app sube directo con `[skip ci]`);
-  ganchos.test B22(d) ajustado (Prueba-cambiada en el commit). APROBADOS.json → aplicado (34de3b0). El aviso L1 que aún salga es viejo.
+- **G en el CI:** `rev/5ab241d` #3306 (rama `g-l2`, zona verde), aviso `trig_01QchMVtBVAWC5DjMWYritcn` 19:22 México. Verde →
+  `node tests/sim/subir.js publicar 5ab241d`; rojo → arreglo de raíz o revert. Última APK verde: 3302 (> 12 h).
+- **Tope de zona (funciones calientes, opción 2) + `revisora_c8c9`:** zona sellada verde, pero el commit lo niega B5 en auto →
+  quedó como `docs/parches/zona_tope_c8c9_12-12.patch` (`git apply --check` limpio sobre NEXOCHAT). Aplicar en modo «Default».
+- Hecho hoy: revert deslizar P1/P6; reglas v3 + candado revisora ya en NEXOCHAT (f796fbd, 34de3b0).
 ## Cola
-a) **G** (archivo grande L2CAP → Wi-Fi a mitad y reanuda): parche al día `docs/parches/G_l2_wifi_11-12.patch` (sobre NEXOCHAT de
-   ahora, con NOVEDADES y NexoBlePlugin.kt bajado a 1000 líneas). big.js: antes FALLO / después OK (llega en 2 s, reanuda desde
-   368 KB). Zona: solo falló TAMAÑO (1001 líneas, ya arreglado); falta volver a correrla, commit (rama `g-l2`), `subir.js revisar`.
-   Kotlin sin compilar aquí (Maven 429): lo compila el CI. Toca .part (T-D1): se guarda 24 h para reanudar → avisar al dueño (seguridad).
+a) **G**: en el CI (ver Ahora). Toca .part (se guarda 24 h para reanudar) → aviso de seguridad al dueño.
 a2) **Ruta «todos malos»** (diag 3302 17:24, c95d lan→net→lan→ble): `elegir()` regla 3 toma lan MALO en vez del Bluetooth «en prueba»;
    arreglo S (zona ruta) en `docs/parches/diag3302_todos_malos_11-12.md`. Tren: mientras G está en el CI.
 a3) **Cámara (dueño 12-12 00:0x, cambia la opción A de 3171):** «atrás» en la cámara del teléfono → vuelve al CHAT (hoy abre la de NEXO en
