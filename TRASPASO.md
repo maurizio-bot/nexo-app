@@ -4,17 +4,21 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 23:58 México · por `session_011rdCWVQWCUuK5eQ2u14j34` (B26 APK 3318; relevo de session_011rdCWUw9eruSUmQdU5789v, que llegó al
-límite de 8 sesiones encadenadas: no puede send_later ni create_session). Revisora: `session_011rdCWVqVsZYcHxmpLDeM22`. Ejecutor: `session_011rdCWVQWCUuK5eQ2u14j34`.
+**Escrito:** 12-12-2026 00:33 México · por `session_011rdCWVQWCUuK5eQ2u14j34` (relevo por contexto). Revisora:
+`session_011rdCWVqVsZYcHxmpLDeM22`.
 
 ## Ahora
-- **APK 3318 publicada y verde** (b: Agregar; AREAS ✅). Ejecutor con candado desde 23:42.
-- **d) P1/P6 en revisión** desde la rama `d-deslizar` (b90c271: parche + NOVEDADES + nombres de reconecta en ci.js). Verde →
-  `node tests/sim/subir.js publicar <sha>` → APK → B26.
-- f) S17/PURO cerrado: en NEXOCHAT ya en verde (umbral ≤ 32 llamadas y congelado ≥ 1 min, pausa 2→5→10 del dueño); #3277 fallaba
-  con el umbral viejo. Solo faltaban los nombres en ci.js → van en d) (un commit suelto a NEXOCHAT frenó `publicar`: revertido).
+- APK 3318 verde (b: Agregar). **d) P1/P6 publicada:** f478a96 → NEXOCHAT, CI **#3320** en curso → verde: B26 (AREAS ✅ d) APK
+  3320; NOVEDADES: la línea de «Deslizar» al historial como APK 3320).
+- **URGENTE en revisión: rev/ac3a74b** (rama `urg-borrado`): falla real del dueño 00:05 (tablet y S24 se borraron los dos y en
+  «Agregar» no se veían). Causa: la dirección seguía como del contacto borrado (`_macToNexoId`) y `_linkReadyUnknown` no preguntaba;
+  un NEXO ID suelto salía sin nombre. Arreglo `_knownHere`/`_strangerSeen` (ble_privacy.js). Prueba `borrarmutuo.js` roja→verde.
+  Verde → `node tests/sim/subir.js publicar ac3a74b` → APK → B26. **Pendiente de la revisora (2):** «[ADD] Nombre de nx1e29ab2f» por
+  el grupo «3» exige un contacto con nombre genérico: algo lo recreó como medio-contacto (ni en Agregar ni en Contactos). Sin el
+  registro crudo no se halló quién (`_addBLEContact` en ble_near_req.js:129 / ble_receive.js:503): pedir el log y mirarlo.
+- R1 hecho: alcance de P3 en la rama `p3-lapidas` (`docs/parches/P3_lapidas_12-12.md`).
 ## Cola
-d) revisar y publicar P1/P6 → P4 (textos al dueño) → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
+urg-borrado (publicar) → (2) medio-contacto → P4 (textos al dueño) → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
 g) Tras el reinicio (dom 13-12 02:00): lo demás.
 ## Esperando al dueño
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
