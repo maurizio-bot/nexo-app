@@ -18,7 +18,7 @@
   registro crudo no se halló quién (`_addBLEContact` en ble_near_req.js:129 / ble_receive.js:503): pedir el log y mirarlo.
 - R1 hecho: alcance de P3 en la rama `p3-lapidas` (`docs/parches/P3_lapidas_12-12.md`).
 ## Cola
-urg-libreta rev/1647b49 (publicar) → P6c (falso pendiente_viejo al volver: _e1Wait en memoria, diag privado 12-12 01:47) → P4 (textos al dueño) → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
+urg-libreta rev/1647b49 (publicar) → P6c («Sin clave» cada 5 s a 31cb/dbfe/f0d0/a362 en 3323: el freno _e1Wait no aplica si _e1Of da null; y falso pendiente_viejo al volver) → enlace «no probó ser de ese contacto» tras borrar y re-agregar (diag privado 12-12 01:52; escaneo ya verificado en real) → P4 (textos al dueño) → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
 g) Tras el reinicio (dom 13-12 02:00): lo demás.
 ## Esperando al dueño
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
