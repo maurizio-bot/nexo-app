@@ -5,7 +5,7 @@
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
 **Escrito:** 11-12-2026 23:18 México · por `session_011rdCWTcK3iTubbxtfofUks` (relevo por contexto ~190k). Revisora:
-`session_011rdCWWNd7jcFT8L7gJ2KTY`.
+`session_011rdCWVqVsZYcHxmpLDeM22`.
 
 ## Ahora
 - Sesión de trabajo: `session_011rdCWUw9eruSUmQdU5789v` (candado desde 23:17). **APK 3315 publicada y verde** (a4+e, 22:32).
