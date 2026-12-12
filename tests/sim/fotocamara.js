@@ -12,7 +12,7 @@
 //      saveToGallery:false}) sin pausar el Bluetooth ni abrir la cámara de NEXO → «Antes de enviar» con 1 miniatura y su ojo →
 //      «Enviar (1)» → B la recibe decodificada a 1280 px de lado mayor y JPEG ~75 %;
 //  (b) misma red Wi-Fi: pide 2 x 1600 → B la recibe a 1600 px y ~82 %; otra con el ojo marcado → llega «ver una vez» (meta.once);
-//  (c) salir de la cámara del teléfono sin tomar foto («User cancelled photos app») → cámara de NEXO abierta en VÍDEO, sin revisión
+//  (c) salir de la cámara del teléfono sin tomar foto («User cancelled photos app») → vuelve al CHAT (a3, dueño 12-12; antes la de NEXO en VÍDEO), sin revisión
 //      y sin mandar nada;
 //  (d) sin el plugin → cámara de NEXO en FOTO, como antes;
 //  (e) el plugin falla («Unable to create photo on disk») → cámara de NEXO en FOTO, sin revisión;
@@ -233,7 +233,7 @@ async function twoPhones(browser, optsA, optsB, ready) {
       r.bt.a.nombre = own.length ? own[own.length - 1].name : null;
       r.bt.a.una_vez = own.length ? own[own.length - 1].once : null;
     } else await closeNexoCamera(s.A);
-    // (c) salir sin tomar foto → cámara de NEXO en VÍDEO, sin revisión ni envío
+    // (c) salir sin tomar foto → el chat (a3, dueño 12-12: antes la cámara de NEXO en VÍDEO), sin revisión ni envío
     let before = (await ownImages(s.A, s.idB)).length;
     await s.A.evaluate(() => { window.__cam.mode = 'cancel'; });
     r.bt.c = await tapCamera(s.A);
@@ -242,9 +242,9 @@ async function twoPhones(browser, optsA, optsB, ready) {
     await closeNexoCamera(s.A);
     r.bt.c.ble_reanudado = !(await s.A.evaluate(() => !!window.bleInterface._cameraBlePaused));
     // (f) 3226 (dueño 17-11 22:41, videollamada en miniatura): con una LLAMADA en curso, salir de la cámara del teléfono sin foto NO
-    //     abre la cámara de NEXO (le quitaba la cámara y el foco de audio a la llamada, que quedó en pausa para siempre): aviso «la
+    //     (ni si FALLA: a3) abre la cámara de NEXO (le quitaba la cámara y el foco de audio a la llamada, que quedó en pausa para siempre): aviso «la
     //     cámara la está usando la llamada», sin pausar el Bluetooth
-    await s.A.evaluate(() => { window.__busyOrig = window.bleInterface._callBusy; window.bleInterface._callBusy = () => true; window.__cam.mode = 'cancel'; });
+    await s.A.evaluate(() => { window.__busyOrig = window.bleInterface._callBusy; window.bleInterface._callBusy = () => true; window.__cam.mode = 'error'; });
     await s.A.evaluate(() => document.querySelector('.attach-menu-item[data-type="camera"]').click());
     await sleep(2500);
     r.bt.f = await s.A.evaluate(() => { const ov = document.getElementById('camera-preview-overlay'); const tt = document.getElementById('perm-error-toast');
@@ -295,7 +295,7 @@ async function twoPhones(browser, optsA, optsB, ready) {
     a_bluetooth_1280_75: a.lado_mayor === 1280 && okQ(a.calidad, 75) && a.una_vez === false && /^IMG_\d{8}_\d{6}\.jpg$/.test(a.nombre || ''),
     a_wifi_pide_3200_llega_1600_82: pedidoOk(wa.llamada, 3200) && wa.revision === true && wa.lado_mayor === 1600 && okQ(wa.calidad, 82),
     b_ver_una_vez: wb.revision === true && wb.ojos === 1 && typeof wb.llega_s === 'number' && wb.A_una_vez === true && wb.B_una_vez === 1,
-    c_cancelar_camara_nexo_en_video: !!c.llamada && c.camara_nexo === true && c.modo === 'video' && c.vista_previa === true && c.revision === false && c.nada_enviado === true && c.ble_reanudado === true,
+    c_cancelar_vuelve_al_chat: !!c.llamada && c.camara_nexo === false && c.revision === false && c.nada_enviado === true && c.ble_reanudado === true,
     d_sin_plugin_camara_nexo_en_foto: !d.llamada && d.camara_nexo === true && d.modo === 'foto' && d.revision === false,
     f_con_llamada_no_abre_camara_nexo: f.camara_nexo === false && /llamada/.test(f.aviso || '') && f.ble_pausado === false,
     e_error_camara_nexo_en_foto: !!e.llamada && e.camara_nexo === true && e.modo === 'foto' && e.revision === false && e.nada_enviado === true,

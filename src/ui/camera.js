@@ -500,7 +500,7 @@ function _phonePhoto(cam) {
     return 'foto';
   }).catch(function(e) {
     var m = String((e && e.message) || e || '');
-    if (/cancel/i.test(m)) { console.log('[CAMERA] Cámara del teléfono: salió sin tomar foto → cámara de NEXO en vídeo'); return 'cancelada'; }
+    if (/cancel/i.test(m)) { console.log('[CAMERA] Cámara del teléfono: salió sin tomar foto → vuelve al chat'); return 'cancelada'; }
     console.warn('[CAMERA] Cámara del teléfono: ' + m + ' → cámara de NEXO');
     return 'error';
   });
@@ -541,9 +541,11 @@ export async function _handleCamera() {
     _phoneCamAt = Date.now();
     var got;
     try { got = await _phonePhoto(cam); } finally { _phoneCamAt = 0; }
-    if (got === 'foto') return;
+    // a3 (dueño 12-12, cambia la opción A de 3171): «atrás» en la cámara del teléfono vuelve al CHAT (antes abría la de NEXO en vídeo);
+    // si la cámara del teléfono FALLA, la de NEXO en foto sigue de reserva (todos los caminos)
+    if (got === 'foto' || got === 'cancelada') return;
     await _backInFront(400);
-    await _openNexoCamera(got === 'cancelada' ? 'video' : 'photo');
+    await _openNexoCamera('photo');
     return;
   }
   await _openNexoCamera('photo');
