@@ -4,15 +4,15 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 21:49 México · por `session_011rdCWXo9nUdceNAmVEt2ic` (B26 de a3). Revisora:
-`session_011rdCWVsqWR38o67HPuPDfs`.
+**Escrito:** 11-12-2026 22:06 México · por `session_011rdCWXo9nUdceNAmVEt2ic` (relevo por contexto ~185k). Revisora:
+`session_011rdCWWCHGHRT4CR748ux6g`.
 
 ## Ahora
-- **a3 ✅ APK 3313** (345c8ed, en AREAS). a2 ✅ 3311, G ✅ 3308.
-- **a4 + e en curso** (rama a4-pausa-camara, worktree /home/user/wt-a4): filtros del diag 3302 (pausa de cámara: C5/C6) y
-  3311 (vuelta a 60 s justos, Q13d) + e) sin ✓✓. Siguiente: zona → commit NOVEDADES → `subir.js revisar`.
+- **a4 + e en revisión:** rev/7c797fd #3314 (a4: pausa de cámara C5/C6 + vuelta 60 s Q13d; e: sin ✓✓). Verde →
+  `node tests/sim/subir.js publicar 7c797fd` → APK → B26 (AREAS ✅ a4+e; NOVEDADES ya trae 3313 al historial). Rojo → revert de los dos.
+- a3 ✅ APK 3313 · a2 ✅ 3311 · G ✅ 3308. Revisora: de aquí en adelante UN paquete chico por APK.
 ## Cola
-b) Raíz de Agregar bimodal (0,5/1,5 s al abrir) ≤ 24 h.  c) #3277 `big.js --l2 --mb=4`: ble→ninguno.
+b) Agregar bimodal: causa probable y arreglo en `docs/parches/agregar_bimodal_12-12.md` (medir con la prueba roja primero).  c) #3277 `big.js --l2 --mb=4`: ble→ninguno.
 d) deslizar P1/P6 de nuevo, luego P4 → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).  f) S17 reconecta.js.  g) Tras el reinicio (dom 13-12 02:00): lo demás.
 ## Esperando al dueño
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
