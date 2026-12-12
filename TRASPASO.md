@@ -4,21 +4,18 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 11-12-2026 20:02 México · por `session_011rdCWXKBmuFnDToc8zrS5Z` (cierre por contexto ~215k). Sesión de trabajo
+**Escrito:** 11-12-2026 20:40 México · por la revisora `session_011rdCWTASoknNQ6EU5TgxnU` (relevo). Sesión de trabajo
 de ahora: `session_011rdCWUo2GE5jTXu48YFznz` (auto). Revisora: `session_011rdCWVsqWR38o67HPuPDfs`.
 
 ## Ahora
-- **APK 3308 publicada y verde (G, 12-12)**; AREAS al día.
-- APK 3302 publicada y verde (solo herramientas; ya en AREAS).
-- Los tres paquetes de abajo están como PARCHE en `docs/parches/` (`git apply --check` limpio sobre 5e31d43). Sin zona sellada aún:
-  cada uno = worktree desde NEXOCHAT → `git apply` → `zona.js` → commit → push → `subir.js revisar`.
+- **Plan del dueño (11-12 20:05–20:40):** 1) forma de trabajo estable y rápida (hoy) · 2) sábado: acabar pendientes, un paquete
+  chico por APK, una APK cada ≤ 2 h · 3) domingo (tras el reinicio semanal 02:00): paquetes grandes. Él propone, nosotros ejecutamos
+  en tiempo y forma; metas cortas y realistas, cumplirlas sin excusas. Fechas: prueba cerrada en Play ya atrasada (DOC1 del privado).
+- **Reglas, ganchos y documentos de proceso CONGELADOS** hasta 3 APK seguidas en ≤ 3 h. Rojo = revert en el acto, sin reintentos.
+  Causa de las 14 h sin APK: `docs/parches/apk_14h_raiz_12-12.md`.
+- **CI nuevo aplicado (70ba563):** zona ≤ 5 min, CI 12 partes + fail-fast + reuso desde el rojo; mapa solo en NEXOCHAT.
+- **a2 en CI** rev/5a94d80 #3309 (desde 20:32). **Compromiso con el dueño: APK de a2 publicada a las 21:00.** APK 3308 (G) verde.
 ## Cola
-a) **CI incremental + 12 partes + fail-fast + mapa solo en NEXOCHAT + zona con tope 5 min (ÓRDENES DEL DUEÑO 19:53 y 20:05)**: `docs/parches/ci_incremental_12-12.patch` (f9739b8, todo en un parche: toca B5 → aplicarlo en modo «Default»). reuso_ci.js: cada parte y
-   Kotlin reusan el verde de la revisión rev/* antepasada si lo cambiado no toca lo que prueban (mapa de cobertura, guiones e
-   importados, su línea de ci.js); Kotlin antes de Chromium (falla en ~3 min); espera.js avisa «ROJO TEMPRANO». Prueba
-   `reusoci.js` (roja antes: no existía). Probado contra la API: 5ab241d→20d11fa, parte 2 reusa. Toca `.github` (B5): si el
-   commit se niega en auto, pedir modo «Default» al dueño (revisora). No cancela las demás partes al primer rojo (adrede: su verde
-   se reusa en la siguiente).
 a2) **Ruta «todos malos»:** `docs/parches/a2_todos_malos_12-12.patch` (elegir regla 3 en tres escalones, h.prueba aparte, causa
    `todos_malos`; prueba mando.js P7/I5 roja antes, verde después). Su zona iba 162/321 sin rojas suyas (1 ✗ «ESTADOS COMO TIKTOK»:
    ver si es inestable).
@@ -28,7 +25,7 @@ b) Raíz de Agregar bimodal (0,5/1,5 s al abrir) ≤ 24 h.  c) #3277 `big.js --l
 d) deslizar P1/P6 de nuevo, luego P4 → P3 → P2 (H1) → P5 (`docs/parches/deslizar_sincronia_11-12.md`).
 e) sin ✓✓ (`docs/parches/sin_palomas_11-12.patch`).  f) S17 reconecta.js.  g) Tras el reinicio (dom 13-12 02:00): lo demás.
 ## Esperando al dueño
-- Aviso de seguridad de G (.part se guarda 24 h para reanudar). Modo «Default» para B5 (CI incremental, zona_tope_c8c9).
+- Aviso de seguridad de G (.part se guarda 24 h para reanudar). Modo «Default» para B5 (zona_tope_c8c9, si aún hace falta).
 - Límite semanal ~94 %: ejecutor barato (salidas cortas, sin relecturas).
 
 ## Cuidado
