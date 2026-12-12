@@ -224,6 +224,22 @@ const { importSrc } = require('./srcmod');
     r.Q13_volver_no_es_cambio = sinCambio;
     r.Q13_caida_real_si = d0 === 1;
     if (!(r.Q13_volver_no_es_cambio && r.Q13_caida_real_si && r.Q13b_ninguno_de_antes_no_cuenta && r.Q13b_caida_tras_volver_si)) r.q13_logs = lg.filter((l) => /CAMINO/.test(l));
+    // Q13d (12-12, diag. automático 3311 21:27, c95d «ninguno→net»): su «net→ninguno» no contó (ya no se le oía antes de volver) y
+    // contestó al saludo 58 s después; el tick lo vio a los 60,000 s justos (12 ticks de 5 s) y el «< 60 s» lo dejó pasar. Su caída no
+    // contó → su vuelta tampoco, se tarde lo que se tarde (hecho, no tiempo): ni a los 60 s justos ni a los 17 min
+    {
+      const d1 = diags;
+      for (const [nx, tras] of [['nxdddddddd', 60000], ['nxeeeeeeee', 1020000]]) {
+        let u2 = true; const n2 = { peers: new Map([[nx, { lastRx: t0 - 200000 }]]), canReach: () => u2, _backAt: 0, gwOnly: () => false };
+        const b2 = { _linkView: new Map(), _macToNexoId: new Map(), lan: null, net: n2, _bleReadyFor: () => null, _resolveDeviceIdForNexoId: () => (u2 ? 'net:' + nx : null) };
+        const L2 = new CalidadLive(b2);
+        L2._vigilarCamino(t0);
+        n2._backAt = t0 + 1000; u2 = false; L2._vigilarCamino(t0 + 25000);   // no contó: ya no se le oía antes de volver
+        u2 = true; n2.peers.get(nx).lastRx = t0 + 25000 + tras - 1600; L2._vigilarCamino(t0 + 25000 + tras); // contesta al saludo
+      }
+      await new Promise((ok) => setTimeout(ok, 60));
+      r.Q13d_vuelta_tardia_no_cuenta = diags === d1;
+    }
     // Q14 (03-12, diag. S24 09:31/09:41): MI red cambia (Wi-Fi → datos) y todos «se caen» unos segundos: ni «net→ninguno» ni el regreso
     // cuentan como cambio de camino (sin diagnóstico)
     up = true; nt._backAt = 0; LJ._vigilarCamino(t0 + 400000); await new Promise((ok) => setTimeout(ok, 60)); // vuelve a net y se asienta

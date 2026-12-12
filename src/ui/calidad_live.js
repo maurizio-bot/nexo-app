@@ -620,7 +620,9 @@ CalidadLive.prototype._vigilarCamino = function(now) {
     // 03-12 (diag. automático S24 3211 09:18, Jhonnatan y vivo Y: «fuera de internet» 24 s después de volver a la app y «en línea» 5 s
     // más tarde, al llegar su respuesta al saludo de volver): si el «net→ninguno» de arriba no contó, su regreso dentro del minuto
     // tampoco es un cambio de camino: es la app poniéndose al día tras volver (antes llegaba un diagnóstico «ninguno→net» por cada uno)
-    if (v.vuelta && !v.seq && v.c === 'ninguno' && now - v.vuelta < 60000) {
+    // 12-12 (diag. automático 3311 21:27, c95d «ninguno→net»): sin tope de tiempo. Contestó al saludo 58 s después y el tick lo vio a
+    // los 60,000 s justos (12 ticks de 5 s): el «< 60 s» lo mandó. Su caída no contó → su vuelta tampoco, tarde lo que tarde (como «me voy»)
+    if (v.vuelta && !v.seq && v.c === 'ninguno') {
       console.log('[CAMINO] ' + nx + ' ninguno→' + c + ': volvió al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
       v.c = c; v.vuelta = 0; v.desde = now; return;
     }
