@@ -5,7 +5,7 @@
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
 **Escrito:** 11-12-2026 23:45 México · por `session_011rdCWUw9eruSUmQdU5789v` (relevo pedido por el dueño; esta sesión llegó al
-límite de 8 sesiones encadenadas: no puede send_later ni create_session). Revisora: ninguna activa.
+límite de 8 sesiones encadenadas: no puede send_later ni create_session). Revisora: `session_011rdCWVqVsZYcHxmpLDeM22`.
 
 ## Ahora
 - APK 3315 publicada y verde (a4+e; AREAS ✅).
