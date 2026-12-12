@@ -8,13 +8,12 @@
 `session_011rdCWThg2Hg5mqb7BE4fH9`.
 
 ## Ahora
-- **G publicada:** rev/20d11fa #3307 verde → `subir.js publicar 20d11fa` → NEXOCHAT 5e31d43 (20:02). Su APK: verla en la lista del
-  CI; verde → AREAS «✅ G» + TRASPASO «APK N publicada y verde» [skip ci] (B26). Rojo → arreglo de raíz.
+- **APK 3308 publicada y verde (G, 12-12)**; AREAS al día.
 - APK 3302 publicada y verde (solo herramientas; ya en AREAS).
 - Los tres paquetes de abajo están como PARCHE en `docs/parches/` (`git apply --check` limpio sobre 5e31d43). Sin zona sellada aún:
   cada uno = worktree desde NEXOCHAT → `git apply` → `zona.js` → commit → push → `subir.js revisar`.
 ## Cola
-a) **CI incremental (ORDEN DEL DUEÑO 19:53, antes que a2):** `docs/parches/ci_incremental_12-12.patch`. reuso_ci.js: cada parte y
+a) **CI incremental + 12 partes + fail-fast + mapa solo en NEXOCHAT + zona con tope 5 min (ÓRDENES DEL DUEÑO 19:53 y 20:05)**: `docs/parches/ci_incremental_12-12.patch` (f9739b8, todo en un parche: toca B5 → aplicarlo en modo «Default»). reuso_ci.js: cada parte y
    Kotlin reusan el verde de la revisión rev/* antepasada si lo cambiado no toca lo que prueban (mapa de cobertura, guiones e
    importados, su línea de ci.js); Kotlin antes de Chromium (falla en ~3 min); espera.js avisa «ROJO TEMPRANO». Prueba
    `reusoci.js` (roja antes: no existía). Probado contra la API: 5ab241d→20d11fa, parte 2 reusa. Toca `.github` (B5): si el
