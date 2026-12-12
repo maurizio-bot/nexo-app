@@ -665,6 +665,13 @@ CalidadLive.prototype._vigilarCamino = function(now) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': se rehízo al ponerse al día tras volver a la app (no es un cambio de ahora)'); // i18n-ok: registro
           return;
         }
+        // 12-12 (diag. automático 3302 17:58, c95d «ble→ninguno→ble ×3»): la cámara de NEXO pausa el Bluetooth a propósito y al cerrarla
+        // lo rehace. Ida y vuelta al MISMO camino dentro de [pausa − 2 s, reanudar + 15 s] (o con la cámara aún abierta): no es un cambio.
+        var cpA = ble._camPauseAt || 0, cpR = ble._camResumeAt || 0;
+        if (seq[0] === seq[seq.length - 1] && cpA && at >= cpA - 2000 && ult <= (cpR >= cpA ? cpR : Date.now()) + 15000) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': ida y vuelta por la pausa de cámara (no es un cambio de camino)'); // i18n-ok: registro
+          return;
+        }
         // 06-12 (diagnóstico v2): empezó en el primer minuto tras AGREGAR al contacto y solo SUBE (ninguno → internet → Bluetooth →
         // Wi-Fi: cada camino que se suma) → sus caminos estaban subiendo, no cambiando. Una BAJADA (p. ej. Wi-Fi → Bluetooth: algo se cayó
         // o se puso malo) sí se informa aunque sea en ese minuto (es un cambio de camino de verdad; tests/sim/wifioff.js W6).

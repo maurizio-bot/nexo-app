@@ -8,6 +8,11 @@
 //  C4  (S24 3239 14:58, Vivo «ble→ninguno · ventana 45 s»): el enlace se cortó con la app DETRÁS (el WebView no corre; el nativo marca la
 //      hora real del corte, evAt) y el aviso entró junto con los demás al volver a la app. No es un cambio de ahora: no se manda.
 //      Contraprueba: un corte DESPUÉS de volver (evAt ≥ vuelta), sí.
+//  C5  (diag. automático 3302 11-12 17:58, c95d «ble→ninguno→ble ×3 · 45 s»): la cámara de NEXO pausa el Bluetooth a propósito
+//      (pauseBLEForCamera) y al cerrarla lo rehace: ida y vuelta al mismo camino dentro de [pausa − 2 s, reanudar + 15 s] no manda
+//      diagnóstico. Contrapruebas: la misma ida y vuelta sin pausa de cámara, sí; una que acaba en OTRO camino, sí.
+//  C6  (mismo diag., 17:57:54): la desconexión del enlace que soltó la pausa llegó del nativo 0,7 s DESPUÉS de reanudar y se contó
+//      como caída real. Se reconoce como de la pausa durante ~3 s tras reanudar. Contraprueba: otra dirección, sí cuenta como corte.
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -104,7 +109,47 @@ const { importSrc } = require('./srcmod');
     r.C4_cortado_detras = caso4(true);
     r.C4_cortado_despues = caso4(false);
     const c4 = r.C4_cortado_detras === 0 && r.C4_cortado_despues === 1 && logs.some((l) => /se cortó con la app detrás/.test(l));
-    r.resultado = c1 && c2 && c3 && c4 ? 'OK' : 'FALLA';
+    // C5
+    const caso5 = (conPausa, fin) => {
+      const informes = [];
+      global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
+      const t0 = realNow();
+      const ble = { _linkView: new Map([['nx0c95d000', {}]]), net: { peers: new Map(), canReach: () => false, _backAt: 0, _ownNetAt: 0 },
+        _camPauseAt: conPausa ? t0 - 500 : 0, _camResumeAt: conPausa ? t0 + 3000 : 0 };
+      const q = Object.create(CalidadLive.prototype);
+      q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map();
+      let camino = 'ble'; const cbs = [];
+      q.caminoAhora = () => camino;
+      const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
+      q._vigilarCamino(t0);
+      camino = 'ninguno'; q._vigilarCamino(t0);
+      camino = fin; q._vigilarCamino(t0 + 3400);
+      global.setTimeout = st;
+      cbs.forEach((f) => f());
+      return informes.length;
+    };
+    r.C5_pausa_camara = caso5(true, 'ble');
+    r.C5_sin_pausa = caso5(false, 'ble');
+    r.C5_otro_camino = caso5(true, 'net');
+    const c5 = r.C5_pausa_camara === 0 && r.C5_sin_pausa === 1 && r.C5_otro_camino === 1 && logs.some((l) => /pausa de cámara/.test(l));
+    // C6
+    const { bleNativeEvents } = await importSrc('ui/ble_native_events.js');
+    const { BLE_CAMERA_METHODS } = await importSrc('ui/ble_camera_pause.js');
+    const caso6 = (mac) => {
+      const self = Object.assign(Object.create(null), BLE_CAMERA_METHODS, bleNativeEvents);
+      Object.assign(self, { connectedDevices: new Map([['AA:BB:CC:DD:81:83', { name: 'c95d', deviceUUID: 'nx0c95d000' }]]), _macToNexoId: new Map(),
+        _nexoIdToMac: new Map(), _notifiedPeers: new Set(), _cameraBleResumeWaiters: [], isAdvertising: false, isScanning: false,
+        _linkWantsSoon: noop, _setDeviceState: noop, _dropLinkMac: noop, _wantLink: noop, updateScanButton: noop, updateVisibilityButton: noop, nativePlugin: null });
+      self.pauseBLEForCamera();
+      self.resumeBLEAfterCamera();
+      const n0 = logs.length;
+      try { self._onNativeDisconnected({ deviceId: mac, reason: 'gatt' }); } catch (e) {}
+      return logs.slice(n0).some((l) => /pausa de cámara \(llegó tras reanudar\)/.test(l));
+    };
+    r.C6_tarde_misma = caso6('AA:BB:CC:DD:81:83');
+    r.C6_otra = caso6('AA:BB:CC:DD:99:99');
+    const c6 = r.C6_tarde_misma === true && r.C6_otra === false;
+    r.resultado = c1 && c2 && c3 && c4 && c5 && c6 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));

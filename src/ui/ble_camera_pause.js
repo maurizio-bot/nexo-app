@@ -12,6 +12,7 @@ export const BLE_CAMERA_METHODS = {
     if (self._cameraBlePaused) return;
     console.log('[BLEInterface] pauseBLEForCamera');
     self._cameraBlePaused = true;
+    self._camPauseAt = Date.now(); // diag 3302: calidad_live no cuenta como cambio de camino la ida y vuelta de la pausa
     self._cameraBlePausedDevices = [];
     try { self._linkWantsSoon(0); } catch (eW) {} // paso 3: con la cámara abierta no se quiere a nadie por Bluetooth
     self._cameraBleWasAdvertising = self.isAdvertising;
@@ -51,6 +52,7 @@ export const BLE_CAMERA_METHODS = {
     console.log('[BLEInterface] resumeBLEAfterCamera — reconectando', self._cameraBlePausedDevices.length, 'dispositivos');
 
     self._cameraBlePaused = false;
+    self._camResumeAt = Date.now();
     try { self._linkWantsSoon(0); } catch (eW) {}
 
     // Notificar a todos los waiters
@@ -68,6 +70,9 @@ export const BLE_CAMERA_METHODS = {
 
     // Reconexión ACTIVA de los dispositivos que se desconectaron
     var devices = self._cameraBlePausedDevices.slice();
+    // diag 3302: la desconexión del enlace soltado puede llegar del nativo DESPUÉS de reanudar (0,7 s medido): se reconoce ~3 s
+    self._camSoltadas = new Map();
+    devices.forEach(function(d) { var m = _normMac(d.deviceId); if (m) self._camSoltadas.set(m, Date.now() + 3000); });
     self._cameraBlePausedDevices = [];
 
     var reconnectPromises = devices.map(function(d) {

@@ -182,8 +182,10 @@ export const bleNativeEvents = {
         var deviceId = (data && data.deviceId) || '';
         if (!deviceId) return;
         // Si la desconexión es por pausa de cámara, no limpiar mapeos ni lanzar eventos de "offline"
-        if (self._cameraBlePaused) {
-          console.log('[BLEInterface] Desconexión causada por pausa de cámara:', deviceId);
+        var camTarde = !self._cameraBlePaused && self._camSoltadas && (self._camSoltadas.get(_normMac(deviceId)) || 0) > Date.now();
+        if (self._cameraBlePaused || camTarde) {
+          if (camTarde) self._camSoltadas.delete(_normMac(deviceId));
+          console.log('[BLEInterface] Desconexión causada por pausa de cámara' + (camTarde ? ' (llegó tras reanudar)' : '') + ':', deviceId);
           self.connectedDevices.delete(deviceId);
           self._setDeviceState(deviceId, BLE_STATES.DISCONNECTED);
           return;
