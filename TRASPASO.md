@@ -4,15 +4,14 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 05:53 México · por `session_011rdCWWEQGYz5qpHD66ybQb` (relevo por contexto). Revisora:
+**Escrito:** 13-12-2026 05:56 México · por `session_011rdCWWEQGYz5qpHD66ybQb` (relevo por contexto). Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
 - **### APK 3334 verde**: D1a (diagnóstico sin relés públicos y anonimizado también en GitHub). Siguiente: D1b+D1c+MSG.
-- **En arreglo: rev/e0b69a5 #3335 ROJO** (rama `claude/diagmsg-1797159009`, worktree /home/user/wt-d1c; D1b+D1c+MSG aprobados por
-  la revisora, NOVEDADES hecho con 3334 al historial): diaganon A8 buscaba `_compose(kind, info)` y D1b le añadió argumentos → regex
-  ajustada (sin commit, zona corriendo). Commit con «Arreglo-rojo:» + «Prueba-cambiada:», `subir.js revisar`, verde → `publicar`.
-  En ese CI «deslizar P0/P1/P6» falló una vez con carga y pasó sola (inestable, no de esta rama).
+- **En revisión: rev/eda4553** (rama `claude/diagmsg-1797159009` = D1b+D1c+MSG, aprobados por la revisora; NOVEDADES hecho con 3334
+  al historial). #3335 salió rojo por diaganon A8 (regex de `_compose`), arreglado en 8cd2569. Verde → `subir.js publicar eda4553`
+  (desde un worktree de esa rama) y avisar a la revisora. Si «deslizar P0/P1/P6» vuelve a fallar: log y causa medida (revisora).
 - Lo que no se hizo de D1 resto: eventos ANOM y T (etapas) — paquete aparte tras el puente.
 ## Cola
 1. **Puente de llamada v2 APROBADO** (coordinador 13-12; revisora de acuerdo con su cierre): `docs/PUENTE_LLAMADA.md`. Rojas primero
