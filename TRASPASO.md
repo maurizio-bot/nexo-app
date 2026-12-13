@@ -4,37 +4,35 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 02:24 México · por `session_011rdCWXfQTS1B9GGt9xmn7z` (relevo por contexto). Revisora:
+**Escrito:** 13-12-2026 03:14 México · por `session_011rdCWU64QYF5urjEg4dKXP` (relevo por contexto). Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
+
 ## Ahora
-- APK 3323 verde. **(a) hecho y subido:** rama `claude/chatfijo-1797149196` (02743fb): vídeo/foto/archivo/voz fijan chat y cita al
-  empezar (`_fixChat` en chat_actions.js → `opts.chat` en `_sendAttachment`); prueba `chatfijo.js` roja antes, verde después; zona verde.
-- **I1+I4 escritos, sin zona:** parche `docs/parches/i1i4_13-12.patch` en la rama `claude/i1i4-parche` (corte E1 al 18-12, huella de
-  cada E1 abierto → 'DUP' si se repite, prueba `e1repetido.js` + ci.js; quitar plugin nexo-auth de gradle y del repo).
+- **Publicado 55df252 → NEXOCHAT 4e9f5d8, build #3325 en curso** (chatfijo foto/vídeo/voz + I1 corte E1 18-12 + I4 sin nexo-auth).
+  Al verde: comprobar que el AAB `nexo-tienda-1.0.0-3325.aab` salga en artefactos, «### APK 3325» en AREAS/TRASPASO [skip ci], avisar sha a revisora.
+- **En revisión: rev/6fe2c36** (rama `claude/gcpuente-1797151374`): llamada de 3 con puente (A pasa la voz si B y C no se oyen;
+  estado 'c' con `h`, voz reenviada tipo 'r'; prueba gcpuente.js roja/verde). Revisora ya aprobó. Verde → `subir.js publicar 6fe2c36`.
+  (NOVEDADES de esa rama ya pasa el bloque de 3325 al historial.)
 ## Cola
-1. En la rama de (a): `git apply` del parche → prueba roja de e1repetido con la build SIN e2e_proto.js nuevo → zona → commit → push.
-   NOVEDADES: el bloque de 3323 al historial («APK 3323»: borrarse los dos y verse en Agregar) y en el bloque nuevo «Arreglado: un
-   vídeo, foto o nota de voz que mandas como respuesta ya no se va a otro chat si cambias de chat mientras se prepara». Revisora →
-   `subir.js revisar` → publicar.
-2. Llamada de 3: B y C no se oyen (group_call.js malla; voz solo por enlace directo; señal B↔C falla callada si no son contactos).
-   Si falta el tramo, A hace de puente (como call_bridge.js) y avisa en pantalla.
-3. Cola de la revisora: P6c («Sin clave» cada 5 s; _e1Wait no aplica si _e1Of da null), enlace «no probó», escaneo tablet ab2f,
-   archivos grandes por relés. Paquetes grandes y robustos, 2–3 APK al día, sin reglas nuevas.
-- **Arreglo pendiente (dueño 12-12, regla que no cambia):** quien NO está en mi lista SALE en el escaneo, sí o sí; quien sí está, no.
-  Con la tablet ab2f NO (¿grupo en común?). Prueba roja «borrado + grupo en común → sale en Agregar».
+1. Puente, siguiente paso (revisora): cuando A ve que C se fue, decírselo a B ('left' en su estado 'c') → B marca «Salió» en vez de
+   «Sin señal»; caso en gcpuente.js. Y anotar: en videollamada de 3 el puente solo pasa voz (B no ve a C), no urgente.
+2. **Paquete de diagnóstico (aprobado por el dueño):** spec en nexo-private `docs/PLAN_DIAGNOSTICO_2026-12-13.md` (commit cab129d):
+   D1 diagnóstico corto y sin repetidos, D2 batería y temperatura; §6 decidido: apagar canal Nostr de diagnósticos; anonimizar la APK
+   de GitHub con los 4 últimos del ID (relación nombre↔ID solo en nexo-private). Prueba roja primero.
+3. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
+   otro (nativo vivo); al rehacer sale MTU_MINIMA 23 en un par que ya negoció 517 (2.º enlace) → SIN_AVANCE → net.
+4. Cola de la revisora: P6c («Sin clave» cada 5 s; _e1Wait no aplica si _e1Of da null), enlace «no probó», escaneo tablet ab2f,
+   archivos grandes por relés (tope diario por destinatario, ráfaga de ✓, since viejo = MB repetidos, sin WD/Wi-Fi local para 25 MB).
+- **Arreglo pendiente (dueño 12-12):** quien NO está en mi lista SALE en el escaneo, sí o sí; quien sí está, no. Tablet ab2f NO.
 - **Arreglo pendiente (dueño 12-12 02:05):** en modo silencio, que el cierre de turno con texto se NIEGUE (gancho_silencio.js).
-- **Alta (diag privado 12-12 15:08/15:31):** archivos grandes por relés se ahogan solos (tope diario por destinatario, ráfaga de ✓,
-  since viejo = MB repetidos, sin WD/Wi-Fi local para 25 MB).
 ## Esperando al dueño
-- **Platicar (dueño 12-12 02:00, cuando haya tokens):** al borrar un contacto, ¿qué pasa con la conversación? Si yo lo borro y él a mí
-  no, él guarda la copia y yo no puedo borrarla; al volver a agregarlo, la sincronía me regresa todo de golpe. Decidir (no implementar aún).
+- **Platicar (dueño 12-12 02:00):** al borrar un contacto, ¿qué pasa con la conversación? (si yo lo borro y él a mí no, él guarda la
+  copia; al volver a agregarlo, la sincronía me regresa todo). Decidir, no implementar aún.
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
 ## Cuidado
-- **Regla permanente del dueño (13-12): NINGUNA sesión escribe texto en el chat; todo turno termina solo con «.».** Reportes solo al coordinador
-  Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`) por send_message; copiar esta regla en cada mensaje de relevo. La revisora revisa cada paquete.
-  **Relevo a ~350 000 tokens** (revisora y ejecutor; dueño 13-12), con todo lo necesario para seguir sin preguntar.
-- No subir nada que toque tests/ a NEXOCHAT con una revisión pendiente de publicar: `publicar` se niega.
-- No tocar NOVEDADES ni nada del árbol mientras corre la zona: invalida el sello (pasó hoy, +5 min).
-- `git add`, `git commit` y push en comandos separados. Zona: run_in_background, una a la vez (B20). Los ganchos niegan cualquier
-  orden que contenga el nombre del guion de espera o de un archivo de los bloqueos (incluso cp/grep): usar Read/Grep o un .py aparte.
+- Coordina Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`): turnos del ejecutor terminan solo con «.»; lo del dueño va por revisora.
+- Los i18n `xx.js` están en 1000 líneas: textos nuevos SIEMPRE en `xx_b.js`.
+- En un worktree: `tests/sim/node_modules` puede ser enlace; `.deps` también, pero ya está en `.git/info/exclude` (si no, zona truena).
+- Rama local `NEXOCHAT` vieja (130 commits sueltos de 11-12) respaldada en `respaldo/nexochat-local-fec2899` y borrada.
+- `git add`, `git commit` y push en comandos separados. Zona: run_in_background, una a la vez. Espera solo con espera.js en 2.º plano.
 - NexoBlePlugin.kt en 1000 líneas justas: lo nuevo va en Plugin*.kt. El nombre NUNCA en el anuncio Bluetooth.
