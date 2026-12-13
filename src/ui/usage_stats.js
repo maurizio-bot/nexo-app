@@ -52,7 +52,7 @@ function _hook(kind, cid, m, prevStatus) {
       var h = _hash(cid); if (day.c.indexOf(h) < 0) day.c.push(h);
     } else if (kind === 'status' && m._own) {
       var st = m.status;
-      if ((st === 'delivered' || st === 'read') && prevStatus !== 'delivered' && prevStatus !== 'read') day.d++;
+      if ((st === 'delivered' || st === 'read') && prevStatus !== 'delivered' && prevStatus !== 'read') { day.d++; _dlCloseSoon(usageDayKey(m.timestamp || Date.now()), m.msgId || m.messageId || m.id); }
       if (st === 'read' && prevStatus !== 'read') day.rd++;
     } else return;
     _save(o);
@@ -186,7 +186,25 @@ var DEL_ORDER = ['bluetooth', 'wifi', 'internet', 'jump', 'none'];
 function _dl(day, via) { day.dl = day.dl || {}; return day.dl[via] || (day.dl[via] = { n: 0, ok: 0, b: [0, 0, 0, 0], ms: 0, hi: 0, dorm: 0 }); }
 // 11-12 (diag_resumen_10-12 #4: «4 sin ✓✓ sin camino al salir, app dormida» sin decir a quién ni de cuándo): cada envío guarda a quién
 // iba (los 4 últimos del NEXO ID) y cuándo salió hasta su ✓✓; el resumen nombra los que siguen sin ✓✓ con su edad (ESTANDAR §7.4).
-var DEL_PEND_MAX = 8;
+var DEL_PEND_MAX = 8, DEL_DONE_MAX = 300;
+// diag_cuadre_13-12 (resumen 12-12 de nxx48te5xl: «llegaron 9» arriba y «2 sin ✓✓ …c283 hace 21 h» por camino): la ✓✓ del almacén (la
+// misma que sube «llegaron») cierra también su salida por camino, aunque diag_state ya no tenga su traza ni su respaldo (app reabierta).
+// `dz` = mensajes ya cerrados ese día: el mismo hecho que llega por los dos lados cuenta UNA vez.
+function _dlDone(day, k) { day.dz = day.dz || []; if (day.dz.indexOf(k) >= 0) return true; day.dz.push(k); if (day.dz.length > DEL_DONE_MAX) day.dz.shift(); return false; }
+// Se cierra a los DL_CLOSE_MS: si diag_state tiene la traza, su ✓✓ (con el tiempo medido) llega antes y gana; si no, cierra esta.
+var DL_CLOSE_MS = 2000;
+function _dlCloseSoon(key, msgId) {
+  if (!msgId) return;
+  setTimeout(function() {
+    try {
+      var all = _load(), day = all[key]; if (!day || !day.dl) return; var k = String(msgId).slice(-12);
+      var v = Object.keys(day.dl).find(function(x) { return day.dl[x].pd && day.dl[x].pd[k]; }); if (!v) return;
+      if (_dlDone(day, k)) return;
+      var e = day.dl[v]; e.ok++; e.dorm++; delete e.pd[k]; // (sin tiempo medible: como «con la app dormida»)
+      _save(all);
+    } catch (err) {}
+  }, DL_CLOSE_MS);
+}
 export function usageNoteSent(via, nx, msgId) {
   try {
     if (!DEL_VIAS[via]) return; var all = _load(), day = _day(all, usageDayKey()), e = _dl(day, via); e.n++;
@@ -200,6 +218,7 @@ export function usageNoteDelivered(via, ms, msgId, t0) {
   try {
     if (!DEL_VIAS[via]) return;
     var all = _load(), day = _day(all, usageDayKey(t0 > 0 ? t0 : undefined)), e = _dl(day, via);
+    if (msgId && _dlDone(day, String(msgId).slice(-12))) { _save(all); return; } // ya la cerró la ✓✓ del almacén
     e.ok++; if (e.pd && msgId) delete e.pd[String(msgId).slice(-12)];
     var ac = msgId && _act[msgId]; if (ac) { delete _act[msgId]; if (ms >= 0) acNote(day, ac.k, via, Date.now() - ac.t0); } // COLA 7: cronómetro de actividades
     if (!(ms >= 0)) e.dorm++; // app dormida mientras esperaba: llegó, pero el tiempo no es de la red
@@ -257,6 +276,9 @@ function _delLines(d) {
       (e.dorm ? ' · con la app dormida ' + e.dorm : '') + _pendTxt(e); // i18n-ok: texto para el desarrollador
   });
   if (parts.length) { out.push('  entrega de mensajes por camino al salir (hasta la ✓✓; incluye archivos):'); parts.forEach(function(x) { out.push('    ' + x); }); } // i18n-ok
+  // diag_cuadre_13-12: Σ salieron por camino = enviados; lo que falta se dice (no se deja que el lector lo reste)
+  var nDl = d.dl ? Object.keys(d.dl).reduce(function(a, v) { return a + (d.dl[v].n || 0); }, 0) : 0;
+  if (parts.length && d.s > nDl) out.push('    sin camino apuntado: ' + (d.s - nDl) + ' de ' + d.s + ' enviados'); // i18n-ok: texto para el desarrollador
   var sy = d.sy && Object.keys(d.sy).map(function(k) { return k + ' ×' + d.sy[k]; }).join(', ');
   if (sy) out.push('  síntomas de hoy: ' + sy); // i18n-ok
   return out;
@@ -325,12 +347,14 @@ if (typeof window !== 'undefined') { window.NEXO_recentSpeed = usageRecentSpeed;
 export function usageSummaryText(key) {
   var d = _load()[key]; if (!d) return null;
   var tipos = ['image', 'video', 'audio', 'file', 'location', 'contact', 'otro'].filter(function(k) { return d.t && d.t[k]; }).map(function(k) { return k + ' ' + d.t[k]; }).join(' · ') || 'ninguno';
-  var contactos = 0; try { contactos = (_getBLEContacts() || []).length; } catch (e) {}
+  var contactos = 0, grupos = 0; try { contactos = (_getBLEContacts() || []).length; } catch (e) {}
+  try { var gs = window.bleInterface && window.bleInterface.groups; grupos = gs && typeof gs.all === 'function' ? (gs.all() || []).length : 0; } catch (e) {}
+  var nc = d.c ? d.c.length : 0; // diag_cuadre_13-12: el numerador cuenta chats (grupos y no-contactos incluidos): el denominador también
   return 'abierta la app: ' + (d.o ? 'sí' : 'no') + '\n' +
     'mensajes enviados: ' + d.s + ' · recibidos: ' + d.r + '\n' +
     'de los enviados: llegaron (✓✓) ' + d.d + ' · leídos ' + d.rd + '\n' + // i18n-ok: texto para el desarrollador
     'por tipo (enviados y recibidos): texto ' + (d.t.texto || 0) + ' · adjuntos: ' + tipos + '\n' +
-    'chats con actividad: ' + (d.c ? d.c.length : 0) + ' de ' + contactos + ' contactos' + // i18n-ok
+    'chats con actividad: ' + nc + ' de ' + Math.max(nc, contactos + grupos) + ' chats (' + contactos + ' contactos, ' + grupos + ' grupos)' + // i18n-ok
     (function() { var sl = usageSpeedLines(key); return sl.length ? '\nvelocidad por camino:\n' + sl.join('\n') : ''; })() + // i18n-ok: 3081
     (function() { var pw = powerLines(key); return pw.length ? '\n' + pw.join('\n') : ''; })(); // i18n-ok: 3119 tiempo de uso y batería
 }
