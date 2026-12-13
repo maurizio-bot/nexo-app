@@ -98,38 +98,10 @@ export function gsVerify(s, pubB64) {
 }
 export function gsSigToB64(bytes) { return _b64(bytes); }
 
-// Estado implícito de un grupo VIEJO (sin estado firmado): el que lo creó (según este teléfono) es el único admin, modo colegas
-// (así sigue igual que antes: todos escriben, agregan y renombran; expulsar, solo el creador)
-export function gsImplicit(g) {
-  var m = (g.members || []).slice(), cr = _nid(g.createdBy);
-  if (!_has(m, cr)) cr = m[0] || null;   // el creador ya no está: manda el miembro más antiguo
-  return { g: g.id, v: 0, p: '', cr: cr, ad: cr ? [cr] : [], md: 'o', ow: 0, oa: 0, m: m, bl: [], n: g.name || '', ph: '', by: null, t: 0, sg: '' };
-}
-
-// ---- roles y permisos ----
-export function gsOpen(s) { return !s.cr && !s.ad.length; }
-export function gsIsAdmin(s, x) { x = _nid(x); return _has(s.m, x) && (gsOpen(s) || _has(s.ad, x)); }
-// Quien hace de creador: el creador; si no lo hay, el admin más antiguo; en un grupo abierto, cualquiera
-export function gsIsBoss(s, x) { x = _nid(x); return _has(s.m, x) && (gsOpen(s) || (s.cr ? s.cr === x : s.ad[0] === x)); }
-export function gsCan(s, x, what, target) {
-  x = _nid(x);
-  if (!s || !_has(s.m, x)) return false;
-  if (gsOpen(s)) return true;
-  switch (what) {
-    case 'write': return !s.ow || gsIsAdmin(s, x);
-    case 'edit': return s.md === 'o' || gsIsAdmin(s, x);                    // nombre y foto (y compartir el fondo)
-    case 'add': return s.oa ? gsIsAdmin(s, x) : true;
-    case 'kick': {
-      var tg = _nid(target);
-      if (!_has(s.m, tg) || tg === x || tg === s.cr) return false;        // al creador, nunca
-      if (_has(s.ad, tg)) return gsIsBoss(s, x);                          // a un admin, solo el creador
-      return s.md === 'c' ? gsIsAdmin(s, x) : gsIsBoss(s, x);
-    }
-    case 'block': case 'unblock': case 'demote': case 'settings': return gsIsBoss(s, x);
-    case 'promote': return gsIsAdmin(s, x);
-  }
-  return false;
-}
+// Roles, permisos y el filtro de escritura (S3): en group_roles.js, PURO y sin @noble (lo importan group_sync/ble_sync, que cargan
+// pruebas sin node_modules: rojo #3349). Aquí se re-exportan: una sola definición.
+import { gsImplicit, gsOpen, gsIsAdmin, gsIsBoss, gsCan, gsWriteOk, GS_FUTURO_MS } from './group_roles.js';
+export { gsImplicit, gsOpen, gsIsAdmin, gsIsBoss, gsCan, gsWriteOk, GS_FUTURO_MS };
 
 // ¿Es `next` un paso PERMITIDO desde `prev` para quien lo firma? null si sí; si no, el motivo (para el registro)
 export function gsStepError(prev, next) {
