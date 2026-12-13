@@ -8,7 +8,11 @@
 // R1: hueco — A tiene M1 'sent' (✓ del relé) y M2 entregado con seq mayor; B tiene M2 y no M1; B sin S1 (versión vieja) → al volver el
 //     Bluetooth, M1 llega a B y A ve ✓✓, sin sobres nuevos a relés.
 // R2: B YA tenía M3 (por el relé) pero su ✓✓ se perdió → tras el enlace, A ve ✓✓ y B guarda una sola copia.
+// R3 (5.ª condición, coordinador 15:40): lo editado sale como está HOY en el almacén (B recibe el texto nuevo, no el de antes).
+// R4 (caso (d) de amedias.js, condición 3; contraprueba): un archivo propio 'sending' que quedó a medias (ya no está en vuelo: app
+//     reiniciada) se reanuda desde el GANCHO de enlace listo (capa de envío), sin que nadie arme el informe de diagnóstico: llega a B y A ve ✓✓.
 // C1 (contraprueba): un mensaje ya con ✓✓ en A no sale otra vez.
+// C5 (5.ª condición): 'sent' sin ✓✓ borrado para todos, o temporal vencido → 0 envíos al subir el Bluetooth.
 // Uso: node relebt.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -81,6 +85,12 @@ const idOf = (m) => m.msgId || m.messageId;
   await A.win.vaultAppendMessage(idB, mk(M3, 'ya lo tiene 3', 'sent', s0 + 3, now - 200000));
   await A.win.vaultAppendMessage(idB, mk(M4, 'con doble 4', 'delivered', s0 + 4, now - 180000));
   const rx = (id, txt, seq, ts0) => Object.assign({}, baseB, { msgId: id, messageId: id, id: id, content: txt, text: txt, seq: seq, timestamp: ts0 });
+  // 5.ª condición: M5 borrado para todos, M6 temporal vencido (chat con 24 h desde hace 26 h, escrito hace 25 h), M7 editado
+  const M5 = 'msg' + (now - 170000) + 'relebt5', M6 = 'msg' + (now - 25 * 3600000) + 'relebt6', M7 = 'msg' + (now - 160000) + 'relebt7';
+  try { A.win.localStorage.setItem('nexo_disappear', JSON.stringify({ [idB]: { ttl: 86400000, ts: now - 26 * 3600000, by: idA } })); } catch (e) {}
+  await A.win.vaultAppendMessage(idB, Object.assign(mk(M5, '', 'sent', s0 + 5, now - 170000), { deleted: true }));
+  await A.win.vaultAppendMessage(idB, mk(M6, 'temporal 6', 'sent', s0 - 1, now - 25 * 3600000));
+  await A.win.vaultAppendMessage(idB, Object.assign(mk(M7, 'editado 7 nuevo', 'sent', s0 + 6, now - 160000), { edited: true }));
   await B.win.vaultAppendMessage(idA, rx(M2, 'entregado 2', s0 + 2, now - 240000));
   await B.win.vaultAppendMessage(idA, rx(M3, 'ya lo tiene 3', s0 + 3, now - 200000));
   await B.win.vaultAppendMessage(idA, rx(M4, 'con doble 4', s0 + 4, now - 180000));
@@ -106,8 +116,23 @@ const idOf = (m) => m.msgId || m.messageId;
   // R2: M3 (B ya lo tenía) → A ve ✓✓ y B guarda una sola copia
   r.R2_A_ve_doble = (await waitFor(async () => /delivered|read/.test(String(await stA(M3))), 30000)) !== null;
   r.R2_una_copia = (await hasB(M3)) === 1;
+  // R3: el editado llega con el texto de hoy
+  r.R3_editado_como_hoy = (await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => idOf(m) === M7 && m.content === 'editado 7 nuevo'), 30000)) !== null;
+  // R4: el archivo a medias se reanuda desde el gancho de enlace. Va con el enlace ya ASENTADO (tras R1–R3): justo al volver, el simulador
+  // a veces tira una de las dos conexiones cruzadas y un archivo que salía en ese instante se queda en «cola llena» hasta su reintento
+  // automático (falla aparte, anotada para la Cola; no es de este paquete). Se llama lo mismo que llama el gancho de enlace listo
+  // (ble_links → _resendPendingMessages); nadie arma el informe de diagnóstico.
+  const F1 = 'msg' + (Date.now() - 150000) + 'relebtf', fb64 = Buffer.from('x'.repeat(3000)).toString('base64');
+  await A.win.vaultAppendMessage(idB, Object.assign(mk(F1, JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: fb64, meta: { name: 'r.bin', size: 3000 } }), 'sending', s0 + 7, Date.now() - 150000),
+    { attachmentType: 'file', attachmentPayload: fb64, attachmentMeta: { name: 'r.bin', size: 3000 } }));
+  r.R4_sin_vuelo = !biA._isMsgInFlight(F1);
+  try { biA._resendPendingMessages(idB); } catch (e) {}
+  r.R4_archivo_llega_a_B = (await waitFor(async () => (await hasB(F1)) === 1, 60000)) !== null;
+  r.R4_A_ve_doble = (await waitFor(async () => /delivered|read/.test(String(await stA(F1))), 20000)) !== null;
   await sleep(3000);
   // Contrapruebas
+  r.C5_borrado_no_sale = !outs[M5] && (await hasB(M5)) === 0;
+  r.C5_temporal_vencido_no_sale = !outs[M6] && (await hasB(M6)) === 0;
   r.C1_con_doble_no_sale = !outs[M4];
   r.C2_una_salida_por_id = !Object.keys(outs).some((k) => outs[k] > 1);
   r.C3_nada_a_reles = relays === 0;
