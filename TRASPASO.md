@@ -17,6 +17,7 @@
 1. **CAMBIOS del coordinador al puente etapa 1 (APROBACIONES 1e59104), prioridad máxima antes de cualquier función nueva:** las 5 fallas,
    con prueba roja primero; el 1 y el 2 (origen autenticado y número del origen dentro del paquete autenticado) van juntos en la etapa 2.
    La revisora no aprueba etapas sin revisar esos puntos.
+   Nota: «13-12 07:09 · Puente etapa 3 · NO APROBADA aún: primero las 5 CAMBIOS de etapa 1 (1e59104) con pruebas, junto con la etapa 2. El tope por Bluetooth no es un 5 fijo: sale de la prueba de bytes/s con teléfonos reales (falla 4); hasta medirlo, el tope Bluetooth es dinámico por medición. Solo el coordinador aprueba diseños (REVISION.md punto 7).»
 2. **Puente v2 etapas 2 y 3**: etapa 3 = punto 6 (video vía puente solo por Wi-Fi; 'k' con origen) y tope 9 por Wi-Fi / BLE
    dinámico (APROBACIONES 13-12 06:17). Notas en `docs/PUENTE_LLAMADA.md` §Implementación.
 3. D1 resto: ANOM y T; luego **D2** batería (cc/temperatura).
