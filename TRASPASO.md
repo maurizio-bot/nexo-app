@@ -1,5 +1,7 @@
 # TRASPASO — lo único que se lee al empezar
 
+**ALTO (coordinador 13-12 07:11): la etapa 2 del puente (rev/165d46a) NO se publica; ver CAMBIOS en APROBACIONES 090263d. Etapa 3 (c720aba) tampoco. Orden: fallas 1–5 de etapa 1 + las 3 de etapa 2, cada una con prueba roja, y vuelve a mí para validar.**
+
 > **Reglas de este archivo (dueño 09-12):** ≤ 40 líneas · se **reescribe entero** al cerrar cada sesión (no se añade debajo; lo viejo
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
