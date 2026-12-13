@@ -764,6 +764,7 @@ export class BleAckSystem {
     var entry = this.pendingAcks.get(msgId);
     if (!entry) return;
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : this.maxRetries;
+    if (typeof window !== 'undefined' && typeof window.NEXO_noAck === 'function') window.NEXO_noAck(entry, msgId, this._resolveNexoId(entry.deviceId)); // D1: ANOM noack (> 30 s)
     if (entry.rescue && entry.retries >= 2 && this._btMoveIfBetter(entry)) return; // M10c: el rescate entero tampoco se confirma e internet/Wi-Fi ya está listo → por ahí (ble_ack_bt.js)
     if (entry.retries < maxR) {
       entry.retries++;
@@ -773,6 +774,7 @@ export class BleAckSystem {
       this._doSend(entry);
     } else {
       this.pendingAcks.delete(msgId);
+      if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, msgId, true); // D1: flujo T a medias (fin=ack)
       // 3211: ya salió por el buzón de internet (red de seguridad): está en camino (✓), no fallido (✗); su confirmación llega por ahí
       var inBox = !!(this.ble && this.ble._netSafeOut && this.ble._netSafeOut.has(msgId));
       // M10c: rescate ENTERO (chat_stream_path._btWholeRescue) sin acuse → ⏳ pendiente (su cola lo reenvía al volver), como en trozos (3009), no ✗
@@ -891,6 +893,7 @@ export class BleAckSystem {
           console.log('[SEND] Texto entregado en ' + (Date.now() - entry.t0) + ' ms (cifrar ' + entry.seal + ' ms, salir por ' + dvia + ' ' +
             entry.outMs + ' ms, reintentos ' + entry.retries + (entry.qWaits ? ', esperas a que salga la copia anterior ' + entry.qWaits : '') + ')'); // i18n-ok: registro
           console.log(msgEntregado(_normId(ack.from), ackMsgId, entry.deviceId, Date.now() - entry.t0, entry.retries)); // i18n-ok: registro (D1 resto: evento v2 MSG)
+          if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, ackMsgId); // D1: flujo T del envío
         }
       } else {
         this._dispatchStatus(ackMsgId, status);

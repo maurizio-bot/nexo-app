@@ -1,6 +1,6 @@
 import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _saveSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, _isBLEContact, BLE_STATES } from './ble_helpers.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
-import { nexoIdNotice, nexoIdNoticeDone } from './ble_helpers.js';
+import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable } from './ble_helpers.js';
 import { _showInfoToast } from './toast.js';
 import { t } from './i18n.js';
 import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
@@ -13,6 +13,30 @@ function _rutaEnl(self, nx, h) {
   r.lineas.forEach(function(l) { console.log(l); }); // i18n-ok: registro
   // D1 (13-12): el enlace que sube y baja (≥ 4 veces en 2 min) es un ANOM bucle, con tope 1 por contacto y camino cada 5 min
   r.lineas.forEach(function(l) { var c = / cam=(\S+)/.exec(l); _anom({ tipo: 'ENL', nx: nx, cam: c ? c[1] : '', up: / ENL\+ /.test(l), ms: h.now }); });
+  _huecoVigila(self, nx, !Object.keys(r.estado).length, h.now);
+}
+// D1 (13-12): ANOM hueco = > 20 s sin NINGÚN camino con el contacto (ni Bluetooth, Wi-Fi, internet, puente de internet ni Jump) y algo suyo
+// en cola. Desde los mismos hechos de elegir(): al quedar sin camino se anota desde cuándo y se mira otra vez a los 20 s (una espera por
+// contacto, sin repaso periódico); al volver un camino se olvida. La cola es la de verdad (lo pendiente en el almacén).
+function _huecoVigila(self, nx, sinCamino, ahora) {
+  var m = self._huecoSin || (self._huecoSin = new Map()), e = m.get(nx);
+  if (!sinCamino) { if (e) { clearTimeout(e.timer); m.delete(nx); } return; }
+  if (!e) { e = { desde: typeof ahora === 'number' ? ahora : Date.now(), timer: null }; m.set(nx, e); if (m.size > 400) { var k0 = m.keys().next().value; clearTimeout(m.get(k0).timer); m.delete(k0); } }
+  if (e.timer) return;
+  e.timer = setTimeout(function() {
+    e.timer = null;
+    if (m.get(nx) !== e) return;
+    try {
+      var hh = self._rutaHechos(nx);
+      if (hh.ble || hh.lan || hh.net || hh.gw || (self.relay && typeof self.relay.relayHop === 'function' && self.relay.relayHop(nx))) return;
+      // lo pendiente, como lo carga la vuelta de reenvío (ble_messages._resendPendingMessages)
+      var getP = typeof window !== 'undefined' && typeof window.vaultGetPendingMessages === 'function' ? window.vaultGetPendingMessages(nx)
+        : _vaultLoadMessages(nx).then(function(ms) { return (ms || []).filter(function(x) { return _isResendable(x, nx); }); });
+      getP.then(function(p) {
+        if (m.get(nx) === e && p && p.length) _anom({ tipo: 'HUECO', nx: nx, sinCaminoMs: Date.now() - e.desde, cola: p.length });
+      }).catch(function() {});
+    } catch (er) {}
+  }, Math.max(1000, e.desde + dv2.ANOM_HUECO_MS + 500 - Date.now()));
 }
 // D1 (13-12, DIAGNOSTICO.md §2.3): las anomalías que la app marca sola salen al registro como línea v2 ANOM (diag_v2.anomalias, con su
 // tope); el diagnóstico las lleva en la capa de eventos con ±20 líneas del crudo alrededor (compose.js). window.NEXO_anom para los demás.
@@ -20,7 +44,42 @@ var _anomSt = {};
 function _anom(ev) {
   try { dv2.anomalias(_anomSt, ev, Date.now()).forEach(function(l) { console.log(l); }); } catch (e) {} // i18n-ok: registro
 }
-if (typeof window !== 'undefined') window.NEXO_anom = _anom;
+// D1: un flujo T cerrado (diag_v2.flujoT) al registro; su ANOM lento con el mismo tope que las demás (1 por flujo cada 5 min)
+var _lentoUlt = {};
+function _flujo(flujo, id, etapas, fin) {
+  try {
+    var now = Date.now();
+    dv2.flujoT(flujo, id, etapas, now, fin).lineas.forEach(function(l) {
+      if (/ ANOM /.test(l)) { if (_lentoUlt[flujo] && now - _lentoUlt[flujo] < dv2.ANOM_TOPE_MS) return; _lentoUlt[flujo] = now; }
+      console.log(l); // i18n-ok: registro
+    });
+  } catch (e) {}
+}
+// D1: el envío de un texto (ble_ack: pendingAcks) como flujo T: cola → cifrar → salir → ack (fin= la etapa que faltó si se rinde)
+function _tEnvio(entry, id, rinde) {
+  if (!entry || !entry.t0 || entry.raw || entry.quiet) return;
+  var et = [['cola', entry.t0], ['cifrar', entry.t0 + (entry.seal || 0)]];
+  if (entry.firstOut) et.push(['salir', entry.firstOut]);
+  if (!rinde) et.push(['ack', Date.now()]);
+  _flujo('envio', id, et, rinde ? (entry.firstOut ? 'ack' : 'salir') : undefined);
+}
+// D1: un texto que SALIÓ (el camino lo aceptó) y sigue sin confirmación (ble_ack._onAckTimeout) → ANOM noack (> 30 s, diag_v2.anomalias)
+function _noAck(entry, id, nx) {
+  if (!entry || entry.raw || entry.quiet || !entry.firstOut) return;
+  _anom({ tipo: 'NOACK', nx: nx || '', id: id, esperaMs: Date.now() - entry.firstOut, camino: dv2.camDeDispositivo(entry.deviceId) });
+}
+// D1: el enlace Bluetooth como flujo T (de _setDeviceState): conectar → servicios → listo; caído antes de estar listo = fin=<lo que faltó>
+var _CONN_ETAPA = { connecting: 'conectar', discovering_services: 'servicios', notifications_ready: 'listo', ready_to_chat: 'listo' };
+function _tConn(self, mac, estado) {
+  var m = self._connFlujo || (self._connFlujo = new Map()), f = m.get(mac), et = _CONN_ETAPA[estado];
+  if (estado === 'connecting') { if (!f) { m.set(mac, [['conectar', Date.now()]]); if (m.size > 64) m.delete(m.keys().next().value); } return; }
+  if (!f) return;
+  if (et === 'servicios') { if (f[f.length - 1][0] !== 'servicios') f.push(['servicios', Date.now()]); return; }
+  m.delete(mac); var id = String(mac).replace(/[^0-9a-z]/gi, '').slice(-4); // como ctc=: solo los 4 últimos (el crudo no lleva IDs enteros)
+  if (et === 'listo') { f.push(['listo', Date.now()]); _flujo('conn', id, f); }
+  else if (estado === 'disconnected' || estado === 'error') _flujo('conn', id, f, f[f.length - 1][0] === 'servicios' ? 'listo' : 'servicios');
+}
+if (typeof window !== 'undefined') { window.NEXO_anom = _anom; window.NEXO_flujoT = _flujo; window.NEXO_tEnvio = _tEnvio; window.NEXO_noAck = _noAck; window.NEXO_tConn = _tConn; }
 // 06-12 (auditoría, hallazgo 15): un fallo en una decisión de enrutado ya no se traga en silencio: al registro con [RUTA-ERR] y contado
 // para el diagnóstico (window.NEXO_rutaErr = { total, por: { etiqueta: n } }).
 export function _rutaErr(owner, tag, e) {
