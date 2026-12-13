@@ -7,10 +7,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Llamadas de grupo más seguras: nadie puede hacerse pasar por otro ni repetir audio viejo; si quien te pasa la voz de alguien se la traga, se cambia solo de camino.
-- Ya no se repite «Sin clave» cada 5 segundos: la clave se pide con calma y el mensaje sale al llegar.
-- Bluetooth: con dos conexiones al mismo teléfono ya no se corta la buena por una peor.
-- El diagnóstico mide la batería en mAh (más fino que el %).
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -21,10 +21,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: el diagnóstico mide el gasto de batería en mAh con el contador del teléfono (más fino que el %).
-- Arreglado: ya no se repite cada 5 segundos «Sin clave» con un contacto; la clave se pide con calma y el mensaje sale en cuanto llega.
-- Arreglado: con dos conexiones Bluetooth al mismo teléfono, ya no se corta la buena por una peor (la conexión iba y venía).
-- Llamadas de grupo más seguras: nadie de la llamada puede hacerse pasar por otro ni repetir audio viejo, y si el que te pasa la voz de alguien se la traga, la app cambia sola a otro camino.
+- Llamadas de grupo más seguras: nadie puede hacerse pasar por otro ni repetir audio viejo; si quien te pasa la voz de alguien se la traga, se cambia solo de camino.
+- Ya no se repite «Sin clave» cada 5 segundos: la clave se pide con calma y el mensaje sale al llegar.
+- Bluetooth: con dos conexiones al mismo teléfono ya no se corta la buena por una peor.
+- El diagnóstico mide la batería en mAh (más fino que el %).
 </es-419>
 <!-- /APK -->
 
