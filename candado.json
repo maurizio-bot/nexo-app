@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "0f354e58-95c7-5ce7-8f80-838227b7f00b",
+   "tema": "tren2",
+   "archivos": [
+    "src/ui/group_call.js",
+    "src/ui/gcall_mark.js"
+   ],
+   "at": "2026-12-13T19:41:04.097Z",
+   "vivo": "2026-12-13T19:41:04.097Z"
+  }
+ ]
 }
