@@ -5,7 +5,7 @@
 //  C1 contacto sin clave con un texto ⏳ y avisos de camino cada 1 s durante 60 s → kx ≤ 4 (antes ~12)
 //  C1b lo mismo con un miembro de grupo en el protocolo 2 SIN sesión (clave guardada, sin su paquete: _target y _e1Of dan null)
 //  C2 nunca «!» (queda ⏳)
-//  C3 al llegar su clave (hecho) el texto sale en ≤ 1 s, sin esperar la pausa
+//  C3 al llegar su clave (hecho real: kx → _noteSenderKey) el texto sale en ≤ 1 s, sin esperar la pausa ni que nadie llame al reenvío
 //  C4 el diagnóstico automático no lo cuenta como «pendiente viejo» mientras espera su clave
 // Uso: node p6csinclave.js [dir_build]   (roja antes: node p6csinclave.js builds/<anterior>)
 'use strict';
@@ -46,8 +46,7 @@ const DUR = Number(process.env.P6C_SEG || 60) * 1000;
   // «sale» = ya tiene a quién cifrar (la clave falsa no sella: lo que se mide es el pedido de clave, no el cifrado)
   // su clave llega ya con sesión del protocolo 2 lista (lo que hace _target cuando la tiene)
   const tg = ack._target.bind(ack);
-  let llego = false;
-  ack._target = (d, dst) => (llego && (dst || String(d)).indexOf(NX) >= 0 ? { nx: NX, key: 'pk-ivan', proto: 2 } : tg(d, dst));
+  ack._target = (d, dst) => (contactos[0].publicKey && String(dst || d).indexOf(NX) >= 0 ? { nx: NX, key: contactos[0].publicKey, proto: 2 } : tg(d, dst));
   const epk = ack._ensurePeerKey.bind(ack);
   ack._ensurePeerKey = (...a) => epk(...a).then((t) => { salidos.push({ at: Date.now() }); return t; });
   ack._sendWithRetryRaw = () => Promise.resolve({});
@@ -70,11 +69,12 @@ const DUR = Number(process.env.P6C_SEG || 60) * 1000;
     ok('C4_no_es_pendiente_viejo', !f, JSON.stringify(f));
   } else ok('C4_no_es_pendiente_viejo', false, 'sin autodiag');
   // C3: llega su clave (kx aceptado): el texto sale ya
-  contactos[0].publicKey = 'pk-ivan'; contactos[0].proto = 2; llego = true;
-  const tc = Date.now();
-  try { if (typeof b._keyArrived === 'function') b._keyArrived(NX); else b._resendPendingMessages(NX); } catch (e) {}
-  for (let i = 0; i < 20 && !salidos.length; i++) await sleep(50);
-  ok('C3_sale_al_llegar_la_clave', salidos.length >= 1 && salidos[0].at - tc <= 1000, 'salidos=' + salidos.length);
+  await sleep(12000); // sin avisos: que no quede ninguna vuelta en marcha (su sondeo de 5 s vería la clave sin el hecho)
+  // por el camino real del hecho: su kx llega y se guarda su clave (_noteSenderKey); nadie llama a mano al reenvío
+  const tc = Date.now(), s0 = salidos.length;
+  b._noteSenderKey(NX, 'pk-ivan');
+  for (let i = 0; i < 20 && salidos.length === s0; i++) await sleep(50);
+  ok('C3_sale_al_llegar_la_clave', salidos.length > s0 && salidos[s0].at - tc <= 1000, 'salidos=' + (salidos.length - s0) + ' clave=' + contactos[0].publicKey);
   console.warn = warn0; console.log = log0;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('P6CSINCLAVE ' + JSON.stringify(r));
