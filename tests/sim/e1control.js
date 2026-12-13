@@ -1,0 +1,161 @@
+// S2 de la cola de seguridad 3341 (E-2, privado seguridad/COLA_3341.md): el protocolo 1 (llave FIJA de pareja, la del emisor leída de
+// parts[1] sin datos atados) se usa FUERA de e2e_proto, sin huella, sin corte y sin comprobar quién lo manda, en los paquetes de CONTROL:
+// trozos de Fénix por internet ('rec', fenix_rec.js), credenciales de Wi-Fi Direct ('wa', wifi_direct.js) y de los caminos nuevos ('ya',
+// caminos_nuevos.js). Cualquiera que sepa la pública de la víctima (es pública) le cifra credenciales falsas: la víctima se une a SU grupo
+// y le manda el archivo; o le mete trozos de Fénix.
+//  F0 contraprueba: el trozo que arma el guardián (answerRecovery → sendFenix) entra al teléfono nuevo (1 trozo).
+//  F1 un trozo 'rec' en E1 de una clave AJENA (M, no el guardián) → 0 trozos.          (rojo antes: 1)
+//  F2 un trozo 'rec' REFLEJADO (un E1 propio con parts[1] cambiado por la del otro) → 0.  (rojo antes: 1)
+//  W0 contraprueba: oferta 'wq' → el otro monta el grupo → 'wa' → quien envía se une (1 llamada a wifiDirectSend).
+//  W1 'wa' con credenciales en E1 de una clave AJENA → no se une.                          (rojo antes: se une)
+//  W2 con el corte del 1 VENCIDO (NEXO_E1_CUTOFF), 'wa' en E1 aun con la clave del contacto → no se une. (rojo antes: se une)
+//  Y0 contraprueba del camino nuevo (Bluetooth clásico): 'yq' → 'ya' → caminoSend 1 vez.
+//  Y1 'ya' con credenciales en E1 de una clave AJENA → no se usa.                         (rojo antes: se usa)
+// Los dos lados viven en este proceso con LA MISMA identidad (un módulo e2e_crypto): lo legítimo va de mí a mí; M es una clave aparte.
+// Uso: node e1control.js <dir_build>
+'use strict';
+const { importSrc } = require('./srcmod');
+const subtle = globalThis.crypto.subtle;
+const b64 = (u) => Buffer.from(u).toString('base64');
+const unb64 = (s) => new Uint8Array(Buffer.from(s, 'base64'));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const mem = new Map();
+global.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+const calls = { wifiDirectSend: 0, caminoSend: 0 };
+global.window = global.window || {};
+Object.assign(global.window, {
+  crypto: globalThis.crypto, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; },
+  Capacitor: { Plugins: { NexoBLE: {
+    wifiDirectHost: async () => ({ ssid: 'DIRECT-xy', passphrase: 'clave1234', port: 8988 }),
+    wifiDirectSend: async () => { calls.wifiDirectSend++; return { joinMs: 1, xferMs: 1, bytes: 1 }; },
+    wifiDirectCancel: async () => ({}),
+    caminoHost: async () => ({ mac: '11:22:33:44:55:66', ch: 1 }),
+    caminoSend: async () => { calls.caminoSend++; return { setupMs: 1, xferMs: 1 }; },
+    caminoCancel: async () => ({}) } } }
+});
+global.CustomEvent = global.CustomEvent || function CustomEvent(n, o) { this.type = n; this.detail = o && o.detail; };
+
+// Un E1 hecho a mano con OTRA identidad (lo que hace cualquiera que sepa mi pública): formato y llave de e2e_crypto (protocolo 1)
+async function otraClave() {
+  const kp = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  return { kp, pub: b64(new Uint8Array(await subtle.exportKey('raw', kp.publicKey))) };
+}
+async function e1De(k, paraPub, bytes) {
+  const peer = await subtle.importKey('raw', unb64(paraPub), { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const secret = await subtle.deriveBits({ name: 'ECDH', public: peer }, k.kp.privateKey, 256);
+  const hk = await subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']);
+  const key = await subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode('NEXO-E2E-v1|' + [k.pub, paraPub].sort().join('|')) },
+    hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes));
+  return 'E1:' + k.pub + ':' + b64(iv) + ':' + b64(ct);
+}
+const utf8 = (s) => new TextEncoder().encode(s);
+
+(async () => {
+  const r = { prueba: 'e1control' }, fallos = [];
+  const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + info : '')); };
+  const logs = []; const oLog = console.log, oWarn = console.warn;
+  console.log = (...a) => logs.push(a.join(' ')); console.warn = (...a) => logs.push(a.join(' '));
+  const E2E = await importSrc('vault/e2e_crypto.js'); await E2E.initE2E();
+  const yo = E2E.e2eMyPublicKey();
+  const M = await otraClave(), G = await otraClave();
+  window.NEXO_E1_CUTOFF = Date.now() + 30 * 86400000; // el 1 aún vale para mensajes (antes del corte): lo de control no debe valer igual
+
+  // ---------- Fénix por internet ----------
+  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js');
+  const NUEVO = 'nxnuevo001', GUARD = 'nxguard001', DUENO = 'nxdueno001';
+  const piezas = [];
+  const nuevo = Object.assign(Object.create(fenixRecMixin), {
+    me: () => NUEVO, init: () => Promise.resolve(), recovery: { pieces: {}, kbs: {}, gs: {}, pz: {} },
+    _onRecoveryPiece: (p, from) => { piezas.push({ p, from }); return Promise.resolve(); }
+  });
+  const llegaNet = async (o) => { nuevo.onNet(o); await sleep(150); };
+  // F0: lo que arma el guardián de verdad (la app), para la clave del teléfono nuevo (yo)
+  let enviado = null;
+  const guard = Object.assign(Object.create(fenixRecMixin), {
+    me: () => GUARD, ent: null,
+    requests: new Map([['r1', { from: NUEVO, deviceId: 'net:' + NUEVO, pk: yo, ts: Date.now(), answered: false, net: true, direct: false, fe: null }]]),
+    store: { owners: { [DUENO]: { ep: 1, n: 3, t: 2, idx: 1, share: 'ab'.repeat(32), bh: 'cd'.repeat(16), blob: 'QUJD' } } },
+    ble: { net: { sendFenix: (to, payload) => { enviado = { to, payload }; return Promise.resolve(); } } }
+  });
+  await guard.answerRecovery('r1', DUENO);
+  if (enviado) await llegaNet(Object.assign({ from: GUARD }, enviado.payload));
+  ok('F0_trozo_legitimo_entra', piezas.length === 1 && piezas[0].p && piezas[0].p.idx === 1, 'piezas=' + piezas.length + ' enviado=' + !!enviado);
+  piezas.length = 0;
+  const trozo = { v: 1, k: 'rec', o: DUENO, ep: 1, n: 3, t: 2, idx: 2, share: 'ef'.repeat(32), bh: 'cd'.repeat(16), by: GUARD };
+  await llegaNet({ k: 'rec', from: GUARD, d: await e1De(M, yo, utf8(JSON.stringify(trozo))) });
+  ok('F1_trozo_E1_de_clave_ajena_no_entra', piezas.length === 0, 'piezas=' + piezas.length);
+  piezas.length = 0;
+  // F2: un E1 que YO cifré para G (llave de pareja yo–G, la misma en los dos sentidos) vuelve con parts[1] = G
+  const mio = await E2E.e2eEncryptB64(G.pub, b64(utf8(JSON.stringify(Object.assign({}, trozo, { idx: 3 })))));
+  const p = mio.split(':'); p[1] = G.pub;
+  await llegaNet({ k: 'rec', from: GUARD, d: p.join(':') });
+  ok('F2_trozo_reflejado_no_entra', piezas.length === 0, 'piezas=' + piezas.length);
+
+  // ---------- Wi-Fi Direct ----------
+  const W = await importSrc('ui/wifi_direct.js');
+  const NA = 'nxaaaaaaa1', NB = 'nxbbbbbbb1', MA = 'aa:aa:aa:aa:aa:01', MB = 'bb:bb:bb:bb:bb:02';
+  const mkW = (me, otro, macOtro, salida) => {
+    const ble = { localNexoId: me, _bleReadyFor: () => macOtro, _getDeviceState: () => ({ state: 'ready_to_chat' }), _macToNexoId: new Map([[macOtro.replace(/:/g, '').toLowerCase(), otro], [macOtro, otro]]),
+      _sendMessageNative: (dev, s) => { salida(JSON.parse(s)); return Promise.resolve(); }, ackSystem: { _peerKey: () => yo }, _contactKey: () => yo };
+    const wd = new W.WifiDirect(ble);
+    wd.status = { supported: true, granted: true, wifiOn: true }; wd._statusAt = Date.now() + 3600000; wd.peers.add(otro);
+    wd._ensurePermission = () => Promise.resolve(true); wd._refreshStatus = () => Promise.resolve({ wifiOn: true });
+    return wd;
+  };
+  // W0: los dos lados de verdad
+  let wA = null, wB = null;
+  wA = mkW(NA, NB, MB, (o) => setTimeout(() => wB.handle(o, MA), 5));
+  wB = mkW(NB, NA, MA, (o) => setTimeout(() => wA.handle(o, MB), 5));
+  wA.send(MB, 'w0', 'x'.repeat(300000), {}).catch(() => {});
+  await sleep(600);
+  ok('W0_credenciales_legitimas_se_usan', calls.wifiDirectSend === 1, 'wifiDirectSend=' + calls.wifiDirectSend);
+  // W1 / W2: el 'wa' lo pone otro
+  const credsFalsas = utf8(JSON.stringify({ s: 'DIRECT-atacante', p: 'clave-atacante', o: 8988, t: 'ab'.repeat(16) }));
+  const ofertaCon = async (id, c) => {
+    const w = mkW(NA, NB, MB, () => {});
+    const antes = calls.wifiDirectSend;
+    w.send(MB, id, 'x'.repeat(300000), {}).catch(() => {});
+    await sleep(50);
+    w.handle({ type: 'wa', id, c, from: NB, v: 1 }, MB);
+    await sleep(300);
+    return calls.wifiDirectSend - antes;
+  };
+  const w1 = await ofertaCon('w1', await e1De(M, yo, credsFalsas));
+  ok('W1_wa_E1_de_clave_ajena_no_se_une', w1 === 0, 'uniones=' + w1);
+  window.NEXO_E1_CUTOFF = Date.now() - 60000;
+  const w2 = await ofertaCon('w2', await E2E.e2eEncryptText(yo, JSON.stringify({ s: 'DIRECT-viejo', p: 'clave-vieja', o: 8988, t: 'cd'.repeat(16) })));
+  window.NEXO_E1_CUTOFF = Date.now() + 30 * 86400000;
+  ok('W2_wa_E1_con_corte_vencido_no_se_une', w2 === 0, 'uniones=' + w2);
+
+  // ---------- Camino nuevo (Bluetooth clásico) ----------
+  const C = await importSrc('ui/caminos_nuevos.js');
+  const mkC = (me, otro, macOtro, salida) => {
+    const ble = { localNexoId: me, _getDeviceState: () => ({ state: 'ready_to_chat' }), _macToNexoId: new Map([[macOtro.replace(/:/g, '').toLowerCase(), otro], [macOtro, otro]]),
+      _sendMessageNative: (dev, s) => { salida(JSON.parse(s)); return Promise.resolve(); }, ackSystem: { _peerKey: () => yo }, _contactKey: () => yo };
+    const c = new C.CaminoNuevo(ble, C.CAMINOS.rf); c.ok = true; c.peers.add(otro);
+    return c;
+  };
+  let cA = null, cB = null;
+  cA = mkC(NA, NB, MB, (o) => setTimeout(() => cB.handle(o, MA), 5));
+  cB = mkC(NB, NA, MA, (o) => setTimeout(() => cA.handle(o, MB), 5));
+  cA.send(MB, 'y0', 'x'.repeat(100000), {}).catch(() => {});
+  await sleep(600);
+  ok('Y0_credenciales_legitimas_se_usan', calls.caminoSend === 1, 'caminoSend=' + calls.caminoSend);
+  const cX = mkC(NA, NB, MB, () => {});
+  const antesY = calls.caminoSend;
+  cX.send(MB, 'y1', 'x'.repeat(100000), {}).catch(() => {});
+  await sleep(50);
+  cX.handle({ type: 'ya', id: 'y1', c: await e1De(M, yo, utf8(JSON.stringify({ mac: '66:66:66:66:66:66', ch: 3, t: 'ef'.repeat(16) }))), from: NB, v: 1, k: 'rf' }, MB);
+  await sleep(300);
+  ok('Y1_ya_E1_de_clave_ajena_no_se_usa', calls.caminoSend - antesY === 0, 'usos=' + (calls.caminoSend - antesY));
+
+  console.log = oLog; console.warn = oWarn;
+  r.errores = logs.filter((l) => /TypeError|ReferenceError|undefined is not/.test(l)).slice(0, 4);
+  if (r.errores.length) fallos.push('errores');
+  r.fallos = fallos;
+  r.resultado = fallos.length ? 'FALLO' : 'OK';
+  console.log('E1CONTROL ' + JSON.stringify(r));
+  process.exit(fallos.length ? 1 : 0);
+})().catch((e) => { console.log('E1CONTROL ' + JSON.stringify({ prueba: 'e1control', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });

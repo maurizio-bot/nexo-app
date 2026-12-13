@@ -1,7 +1,12 @@
 // I1 (plan de seguridad S1, cola 13-12): el protocolo 1 no detecta repeticiones ni ata el id del sobre: el MISMO paquete cifrado de un
 // mensaje, reenviado con OTRO id, entraba como mensaje nuevo. B (app vieja, aún en el 1) manda «E1-uno»; A lo recibe; se reinyecta
 // el mismo paquete con otro msgId → A debe seguir con UNA sola copia (src/vault/e2e_proto.js: huella de cada E1 abierto).
-// Contraprueba (sin el arreglo): 2 copias. Uso: node e1repetido.js <dir_build>
+// Contraprueba (sin el arreglo): 2 copias.
+// S2 de la cola de seguridad 3341 (P-17 y hallazgo (a), privado seguridad/COLA_3341.md): la huella era de la CADENA y se marcaba DESPUÉS de abrir:
+//  ESPACIO  el mismo paquete con un espacio dentro del base64 (atob lo ignora) → otra huella → entraba otra vez. Debe ser DUP. (rojo antes: 2)
+//  A LA VEZ dos copias de un paquete NUEVO (otro id cada una) que llegan juntas → las dos pasaban la huella antes de que la otra
+//           la marcara. Debe entrar UNA.                                                           (rojo antes: 2)
+// Uso: node e1repetido.js <dir_build>
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -56,9 +61,13 @@ const banner = (p) => ((p.win.document.querySelector('#e2e-banner .e2e-text') ||
   biA._notePeerBundle = function () { return Promise.resolve(false); };
   r.B_cifra_con_1 = !!(biB.ackSystem._target(null, idA) && biB.ackSystem._target(null, idA).proto !== 2);
   // A guarda lo que le llega (lo que capturaría quien escucha por el aire)
-  const caps = [];
+  const caps = [], retenidos = [];
+  let retener = false;
   const realPre = biA._prePayload.bind(biA);
-  biA._prePayload = function (d) { try { const c = String((d && (d.content || d.data)) || ''); if (c.indexOf('"type":"chat"') >= 0) caps.push(Object.assign({}, d)); } catch (e) {} return realPre(d); };
+  biA._prePayload = function (d) {
+    try { const c = String((d && (d.content || d.data)) || ''); if (c.indexOf('"type":"chat"') >= 0) { caps.push(Object.assign({}, d)); if (retener) { retenidos.push(Object.assign({}, d)); return Promise.resolve(null); } } } catch (e) {}
+    return realPre(d);
+  };
   biA._setupNativePayloadListener();
   const B_chat = async () => { click(B.win, B.win.document.querySelector('#main-contacts-list .ble-contact-row')); await sleep(600); };
   await B_chat(); sendText(B, 'E1-uno'); await sleep(500);
@@ -78,8 +87,34 @@ const banner = (p) => ((p.win.document.querySelector('#e2e-banner .e2e-text') ||
   await sleep(3000);
   r.copias = (await mine()).length;
   r.I1_no_se_repite = r.copias === 1;
+  const entra = (d) => realPre(d).then((x) => { if (x) biA._handlePayload(x); });
+  const conId = (o, id) => { const q = JSON.parse(JSON.stringify(o)); q.msgId = id; if (q.payload) { q.payload.id = id; q.payload.msgId = id; } const s = JSON.stringify(q); return s; };
+  // ESPACIO: el mismo paquete, con un espacio dentro del base64 de los datos cifrados y otro id
+  if (pj && pj.payload && typeof pj.payload.text === 'string') {
+    const q = JSON.parse(JSON.stringify(pj)); const t = q.payload.text, k = t.lastIndexOf(':') + 5;
+    q.payload.text = t.slice(0, k) + ' ' + t.slice(k);
+    const s = conId(q, 'esp' + Date.now().toString(36));
+    await entra(Object.assign({}, cap, { content: s, data: s }));
+  }
+  await sleep(3000);
+  r.copias_espacio = (await mine()).length;
+  r.ESPACIO_es_DUP = r.copias_espacio === 1;
+  // A LA VEZ: un paquete nuevo de B se retiene antes de entrar y se mete dos veces juntas (cada una con su id)
+  retener = true;
+  await B_chat(); sendText(B, 'E1-dos'); await sleep(500);
+  const ret = await waitFor(() => retenidos.some((d) => { try { return /^E1:/.test(JSON.parse(d.content || d.data).payload.text); } catch (e) { return false; } }), 20000);
+  const dos = retenidos.find((d) => { try { return /^E1:/.test(JSON.parse(d.content || d.data).payload.text); } catch (e) { return false; } });
+  r.retenido_s = ret;
+  if (dos) {
+    const pd = JSON.parse(dos.content || dos.data);
+    const s1 = conId(pd, 'ala1' + Date.now().toString(36)), s2 = conId(pd, 'ala2' + Date.now().toString(36));
+    await Promise.all([entra(Object.assign({}, dos, { content: s1, data: s1 })), entra(Object.assign({}, dos, { content: s2, data: s2 }))]);
+  }
+  await sleep(3000);
+  r.copias_a_la_vez = (await A.win.vaultLoadMessages(idB)).filter((m) => m.content === 'E1-dos').length;
+  r.A_LA_VEZ_una_sola = r.copias_a_la_vez === 1;
   r.errores = logs.filter((l) => /TypeError|undefined is not/.test(l)).slice(0, 4);
-  const ok = r.B_cifra_con_1 && r.llega_s !== null && r.capturado && r.era_e1 && r.I1_no_se_repite && !r.errores.length;
+  const ok = r.B_cifra_con_1 && r.llega_s !== null && r.capturado && r.era_e1 && r.I1_no_se_repite && r.ESPACIO_es_DUP && r.retenido_s !== null && r.A_LA_VEZ_una_sola && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('E1REPETIDO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_e1repetido.txt'), logs.join('\n'));
