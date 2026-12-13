@@ -62,7 +62,8 @@ export function armarDiag(full, o) {
   var ficha = hasta(fi, TOPE_FICHA - head.length);
   // 2. eventos v2
   var tipos = new RegExp('\\b\\d\\d:\\d\\d:\\d\\d\\.\\d{3} (' + (foco.eventos || []).join('|') + ')[+-]?(?= )');
-  var ev = ultimas(lines.filter(function(l) { return tipos.test(l); }), TOPE_EVENTOS);
+  // D1 (diagnóstico 13-12): el registro antepone su hora (diag.js) a la línea v2, que ya trae la suya: aquí sale desde la hora v2 (una sola)
+  var ev = ultimas(lines.reduce(function(a, l) { var m = tipos.exec(l); if (m) a.push(l.substring(m.index)); return a; }, []), TOPE_EVENTOS);
   // 3. crudo alrededor de cada anomalía (líneas de la firma o errores)
   var cr = [];
   var conCrudo = !o.par && ((foco.crudo || []).indexOf(String(o.kind).replace(/^par:/, '')) >= 0 || !(fm && fm.abierta)); // revisora 13-12: una firma solo «conocida» (error_codigo, gatt_133…) se anota en la ficha y no quita el crudo

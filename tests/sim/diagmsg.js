@@ -21,7 +21,7 @@ const { importSrc, buildDir } = require('./srcmod');
   r.M2_conectado = /console\.log\(msgEntregado\(_normId\(ack\.from\), ackMsgId, entry\.deviceId, Date\.now\(\) - entry\.t0, entry\.retries\)\)/.test(ack);
   const { armarDiag } = await importSrc('core/diag/compose.js');
   const full = ['NEXO diagnóstico x', 'NEXO ID: nx1n36c283', 'Build: 3333', '', '===== SESIÓN ACTUAL (últimos 30 min) =====', '11:30:00.250 [ACK] ' + l].join('\n');
-  r.M3_en_eventos = /===== EVENTOS v2 \(1\) =====\n11:30:00\.250 \[ACK\] 11:30:00\.250 MSG ctc=…de12/.test(armarDiag(full, { kind: 'zombi', build: '3333' }));
+  r.M3_en_eventos = /===== EVENTOS v2 \(1\) =====\n11:30:00\.250 MSG ctc=…de12/.test(armarDiag(full, { kind: 'zombi', build: '3333' }));
   const ok = r.M1_ok && r.M2_conectado && r.M3_en_eventos;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGMSG ' + JSON.stringify(r));
