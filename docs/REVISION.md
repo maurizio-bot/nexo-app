@@ -33,7 +33,7 @@
 3. **Una sesión de trabajo, sin coordinadora.** La que toca código lleva su paquete hasta la APK verde y el dueño habla directo con ella.
 4. **Esperar hechos, no segundos** — en la app y en las pruebas. Una prueba que pasa aquí y falla en el CI es una prueba rota: se
    arregla en el mismo paquete, no se repite hasta que pase.
-5. **Sesión corta y lectura mínima:** ≤ 200 000 tokens; grep en vez de leer; un solo traspaso.
+5. **Sesión corta y lectura mínima:** ≤ 350 000 tokens; grep en vez de leer; un solo traspaso.
 
 ## Sesiones
 
@@ -47,7 +47,7 @@
 - **No hay sesiones de «estatus» ni coordinadoras** (la revisora no coordina: vigila y propone; `docs/REVISORA.md`). El estatus lo da cualquier sesión con GitHub:
   `git ls-remote` (ramas), la lista de CI y el TRASPASO. Nunca leer transcripciones de otras sesiones (`list_events`) salvo para
   rescatar trabajo de una sesión que murió, y entonces con `kinds` y `limit` chicos.
-- **Una sesión = un tema; cierre a ~200 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,
+- **Una sesión = un tema; cierre a ~350 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,
   TRASPASO al día, todo subido, candado soltado, y relevo automático («Trabajo sin el dueño» 3).
 - **Traspaso único:** `TRASPASO.md` en NEXOCHAT (≤ 40 líneas, se reescribe entero al cerrar), con la **cola de paquetes** en orden. La memoria
   guarda reglas y porqués, no el estado del trabajo; los mensajes entre sesiones no sustituyen al TRASPASO.
@@ -153,7 +153,7 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 1. **Cola nunca vacía:** al acabar la Cola del TRASPASO, la sesión toma el primer pendiente del «Orden de trabajo» de `docs/AREAS.md`
    (grupo a → b; el c solo tras el reinicio semanal). Cada pendiente lleva **[sin dueño]** o **[dueño: qué decide]**.
 2. **Lo que necesita al dueño no frena:** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente [sin dueño].
-3. **Relevo automático:** al cerrar por ~200 000 tokens (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
+3. **Relevo automático:** al cerrar por ~350 000 tokens (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
    candado soltado, y **ella misma crea la sesión siguiente** (`create_session`; si el límite de linaje se lo niega, `send_message` a la revisora para que la cree (L5), mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
    «Nueva sesión. Sigue»); luego avisa al dueño en una línea. No espera a que el dueño abra otra.
 4. **Rojo que se repite (K2, dueño 11-12: «que no haya huecos»):** dos CI rojos seguidos por la misma causa → se revierte ese paquete,

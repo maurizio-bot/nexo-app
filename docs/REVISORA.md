@@ -58,7 +58,7 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
    una APK anterior; que nada se anote como «inestable» sin medir. Ejemplo (11-12): `addlento` iba a quedar como inestable; en los 4
    rojos C salía SIEMPRE el último: era un fallo de la app.
 4. **Reglas:** una zona a la vez; documentos al día en ≤ 15 min tras una APK verde (B26); NOVEDADES nueva por APK; cierre y relevo a
-   ~200 000 tokens; nada sin subir.
+   ~350 000 tokens; nada sin subir.
 5. **Herramientas del método:** si una herramienta (zona, mapa, ganchos) hace perder tiempo, buscarle la causa. Ejemplo (11-12): el
    mapa elegía 426 de 515 pruebas por una constante nueva; con el arreglo, 115.
 
@@ -103,7 +103,7 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
   en cada vuelta mirar `builds/silencio.log` de la sesión de trabajo si hay dudas.
 - No correr dos tandas de pruebas a la vez en su copia (se estorban y cuelgan).
 - No dar por hecho lo que dice otra sesión: comprobarlo en GitHub.
-- Tokens: gastar solo en lo que se repite o frena la cola. A ~200 000 tokens, crear la revisora siguiente con `create_session`
+- Tokens: gastar solo en lo que se repite o frena la cola. A ~350 000 tokens, crear la revisora siguiente con `create_session`
   (encargo: empieza SIEMPRE por «lee docs/REVISORA.md» y no repite números que ya estén aquí (K9: un encargo con «cada 30 min» dejó pasar un rojo y 30 min de parada) + el estado al día: sesión de trabajo, parches pendientes, qué vigilar) y avisar en una línea.
 
 ## 8. Lo aprendido el 10–11-12 (por qué existe cada regla)
