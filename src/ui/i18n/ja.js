@@ -435,6 +435,8 @@ export default {
   grp_leg_active: "通話中",
   grp_leg_connecting: "接続中…",
   grp_leg_lost: "電波なし",
+  grp_leg_via: "経由",
+  grp_bridging: "あなたが中継中：あなたを通して互いに聞こえています",
   grp_leg_gone: "退出",
   grp_leg_noanswer: "応答なし",
 

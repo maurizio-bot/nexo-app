@@ -435,6 +435,8 @@ export default {
   grp_leg_active: "อยู่ในสาย",
   grp_leg_connecting: "กำลังเชื่อมต่อ…",
   grp_leg_lost: "ไม่มีสัญญาณ",
+  grp_leg_via: "ผ่าน",
+  grp_bridging: "คุณเป็นตัวกลาง: พวกเขาได้ยินกันผ่านคุณ",
   grp_leg_gone: "ออกแล้ว",
   grp_leg_noanswer: "ไม่รับสาย",
 

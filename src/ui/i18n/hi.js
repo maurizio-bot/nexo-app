@@ -435,6 +435,8 @@ export default {
   grp_leg_active: "कॉल में",
   grp_leg_connecting: "कनेक्ट हो रहा है…",
   grp_leg_lost: "सिग्नल नहीं",
+  grp_leg_via: "के ज़रिए",
+  grp_bridging: "आप पुल हैं: वे आपके ज़रिए एक-दूसरे को सुनते हैं",
   grp_leg_gone: "चले गए",
   grp_leg_noanswer: "जवाब नहीं दिया",
 

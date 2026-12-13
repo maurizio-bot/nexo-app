@@ -435,6 +435,8 @@ export default {
   grp_leg_active: "通话中",
   grp_leg_connecting: "正在连接…",
   grp_leg_lost: "无信号",
+  grp_leg_via: "通过",
+  grp_bridging: "你在中转：他们通过你听到彼此",
   grp_leg_gone: "已离开",
   grp_leg_noanswer: "未接听",
 

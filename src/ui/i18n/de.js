@@ -435,6 +435,8 @@ export default {
   grp_leg_active: "Im Anruf",
   grp_leg_connecting: "Verbinde…",
   grp_leg_lost: "Kein Signal",
+  grp_leg_via: "Über",
+  grp_bridging: "Du bist die Brücke: Sie hören sich über dich",
   grp_leg_gone: "Verlassen",
   grp_leg_noanswer: "Nicht angenommen",
 

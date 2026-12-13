@@ -149,7 +149,8 @@ function _render(st) {
   var status = el.querySelector('.gc-status');
   if (st.state === 'ringing') status.textContent = t('grp_ring_in', 'Llamada de grupo entrante');
   else if (st.state === 'calling') status.textContent = t('grp_calling', 'Llamando…');
-  else status.textContent = st.held ? t('call_on_hold', 'En espera') : ''; // #222
+  else status.textContent = st.held ? t('call_on_hold', 'En espera') // #222
+    : (st.bridging && st.bridging.length ? t('grp_bridging', 'Haces de puente: se oyen a través de ti') + ' (' + st.bridging.map(function(p) { return _memberName(_normId(p[0])); }).filter(function(v, i, a) { return a.indexOf(v) === i; }).join(', ') + ')' : ''); // cola 13-12
   if (st.state !== 'ringing' && st.host) closeCallReply(st.host);
 
   // Lista de participantes: yo + cada miembro con el estado de su tramo
@@ -168,7 +169,8 @@ function _render(st) {
     var sub = document.createElement('span');
     // «Reconectando…» en ámbar, «Sin señal» en rojo (como los avisos de mala conexión de la 1-a-1); el resto, tenue
     sub.style.cssText = 'font-size:12px;opacity:0.8;color:' + (lg && lg.state === 'lost' ? '#ff8a80' : (lg && lg.reconnecting ? '#ffc23d' : 'rgba(255,255,255,0.7)')) + ';';
-    sub.textContent = nx === me ? '' : _legLabel(lg && lg.state === 'active' && lg.peerHeld ? 'held' : lg && lg.state, lg && lg.reconnecting);
+    sub.textContent = nx === me ? '' : (lg && lg.state === 'relay' && lg.via) ? t('grp_leg_via', 'A través de') + ' ' + _memberName(_normId(lg.via)) // cola 13-12: puente
+      : _legLabel(lg && lg.state === 'active' && lg.peerHeld ? 'held' : lg && lg.state, lg && lg.reconnecting);
     row.appendChild(personAvatar(nx, name.textContent)); row.appendChild(name); row.appendChild(sub);
     box.appendChild(row);
   });

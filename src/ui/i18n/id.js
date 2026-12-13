@@ -435,6 +435,8 @@ export default {
   grp_leg_active: "Di panggilan",
   grp_leg_connecting: "Menghubungkan…",
   grp_leg_lost: "Tanpa sinyal",
+  grp_leg_via: "Melalui",
+  grp_bridging: "Kamu jadi jembatan: mereka saling dengar lewat kamu",
   grp_leg_gone: "Keluar",
   grp_leg_noanswer: "Tidak menjawab",
 

@@ -435,6 +435,8 @@ export default {
   grp_leg_active: "Nasa tawag",
   grp_leg_connecting: "Kumokonekta…",
   grp_leg_lost: "Walang signal",
+  grp_leg_via: "Sa pamamagitan ni",
+  grp_bridging: "Ikaw ang tulay: nagkakarinigan sila sa iyo",
   grp_leg_gone: "Umalis",
   grp_leg_noanswer: "Hindi sumagot",
 
