@@ -17,6 +17,7 @@
 //  P16 imagen por el puente: por Wi-Fi C ve a B a través de A; con A caliente (q < 50) pasa la voz pero no la imagen; si el tramo
 //      A–C es Bluetooth, tampoco; C pide una imagen completa de B y se la pide A a B;
 //  P17 tope: 6 con todos por Wi-Fi entra; 6 con uno por Bluetooth no, y el aviso dice por qué; 10 nunca;
+//  P18 llamada de 7 armada por Wi-Fi y la Wi-Fi se cae: todo sigue por Bluetooth con la voz (la imagen se corta sola), nadie en silencio;
 //  P10 lo reenviado no se reenvía (un salto) y, al salir el origen, el puente deja de reenviarlo.
 // Contraprueba (3329, sin el arreglo): en P1 los dos vecinos comunes reenvían (doble subida) → falla P1. Uso: node gcpuente9.js
 'use strict';
@@ -309,12 +310,28 @@ async function p17(r) {
   r.P17 = r.P17_6wifi === 'ok' && /Bluetooth/.test(r.P17_6bt) && /9/.test(r.P17_6bt) && r.P17_10 !== 'ok' && !/Bluetooth/.test(r.P17_10);
 }
 
+async function p18(r) {
+  const all = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+  const P = await call(all, [['B', 'C']]);
+  await speak(P, all, 6000);
+  all.forEach((a) => all.forEach((b) => { if (a < b) NOLAN.add(key(P[a].nx, P[b].nx)); })); // se cae la Wi-Fi de todos
+  await speak(P, all, 4000);
+  Object.values(P).forEach((p) => { p.rec.played = []; p.rec.playedV = []; });
+  for (let i = 0; i < 25; i++) { all.forEach((s) => { const p = P[s]; p.ctr++; p.rec.hub.emit(new Uint8Array([p.idx, 9, i, 7, 7, 7, 7])); p.rec.hub.emitVideo(new Uint8Array([0, 1, 2, i])); }); await sleep(60); }
+  await sleep(300);
+  const mudos = []; all.forEach((a) => all.forEach((b) => { if (a !== b && heard(P, a, b).length < 15) mudos.push(b + '→' + a); }));
+  const imgs = all.reduce((n, s) => n + (P[s].rec.playedV || []).length, 0);
+  r.P18_mudos = mudos.slice(0, 6).join(','); r.P18_imagenes = imgs; r.P18_dups = dups(P);
+  r.P18 = mudos.length === 0 && imgs === 0 && r.P18_dups === 0;
+  NOLAN = new Set(); hangAll(P); await sleep(150);
+}
+
 (async () => {
   const r = { prueba: 'gcpuente9' };
   const solo = process.argv[2];
-  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, p16, p17 };
+  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, p16, p17, p18 };
   for (const k of Object.keys(all)) if (!solo || solo === k) { try { await all[k](r); } catch (e) { r['err_' + k] = String(e && e.message); } }
-  const keys = solo ? Object.keys(r).filter((k) => /^P\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17'];
+  const keys = solo ? Object.keys(r).filter((k) => /^P\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17', 'P18'];
   r.resultado = keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GCPUENTE9 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
