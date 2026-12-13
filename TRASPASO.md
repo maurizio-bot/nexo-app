@@ -4,11 +4,11 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 03:49 México · por `session_011rdCWTk3eXhva1BeoMzhUh` (relevo por contexto). Revisora:
+**Escrito:** 13-12-2026 03:51 México · por `session_011rdCWX6v6A7JFFmGQkGgtd`. Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
-- **Publicado 6fe2c36 (puente llamada de 3) → NEXOCHAT f1f1439, CI #3327 en curso.** Verde: «### APK 3327» en AREAS/TRASPASO [skip ci], sha a revisora.
+- **### APK 3327 verde** (03:39 México): puente de llamada de 3. Paquete siguiente: puente «Salió» (rev/496f686).
 - **En revisión: rev/496f686 #3328** (rama `claude/gcleft-1797153397`): puente «Salió» (estado 'c' lleva 'l'; P4 en gcpuente.js).
   Revisora ya aprobó. Verde → `subir.js publicar 496f686` y avisarle el sha. (Su NOVEDADES ya pasa 3327 al historial.)
 - **Listo para revisar: rama `claude/diaganon-1797154799` @ 16249a8** (D1a del plan de diagnóstico): canal Nostr apagado
