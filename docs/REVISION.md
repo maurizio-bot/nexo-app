@@ -23,7 +23,7 @@
   roja = otra vuelta entera. La «APK única» (5 temas) llevaba ~17 h sin APK verde.
 - **Tokens.** De ~19 sesiones en 24 h (08→09-12), ~10 fueron solo de coordinar o revisar otras sesiones, para 1 APK verde. Cada
   consulta a la transcripción de otra sesión cuesta 20–30 mil tokens. «APK única» llegó a ~410 000 tokens de contexto: cada paso
-  recarga todo; el mismo trabajo en sesiones de ≤ 200 000 cuesta ~3 veces menos.
+  recarga todo; el mismo trabajo en sesiones de ≤ 350 000 (dueño 13-12; antes 200 000) cuesta mucho menos.
 
 ## Las 5 reglas de oro
 
@@ -44,8 +44,13 @@
 4. **Seguridad/cifrado**: estándares auditados (Signal, Noise, SFrame); algo propio solo con razón fuerte y escrita.
 5. **Sin frenar**: la investigación va en paralelo con tope de tiempo; el ejecutor sigue con otro pendiente mientras.
 6. **Sin repetir**: hallazgos en `docs/INVESTIGACION.md` (o uno por tema), que se consulta antes de investigar.
-7. **Diseño previo**: antes de escribir código, 5–10 líneas al coordinador (enfoque, causa raíz, qué hace la competencia, alternativas
-   descartadas y por qué, pruebas). Sin causa raíz y competencia no se aprueba. La revisora exige lo mismo al revisar.
+7. **Diseño previo** (dueño 13-12): antes de escribir código, 5–10 líneas (enfoque, causa raíz, qué hace la competencia, alternativas
+   descartadas y por qué, pruebas) PRIMERO a la revisora (puede dudar y proponer) y LUEGO al coordinador: la aprobación final es suya,
+   igual que validar el resultado. Sin su OK no se implementa. Sin causa raíz y competencia no se aprueba; la revisora exige lo mismo al revisar.
+   Sus aprobaciones quedan en `docs/APROBACIONES.md` de NEXOCHAT (fecha/hora · paquete · APROBADO o CAMBIOS con la lista): antes de
+   implementar, `git fetch` y leerlo; sin entrada APROBADO no se implementa (mientras, otro pendiente).
+8. **Regla nueva = revisar choques**: antes de aplicar una regla, comprobar CLAUDE.md, REVISION.md, REVISORA.md y TRASPASO; si choca,
+   decidir cuál manda y dejar una sola versión.
 
 ## Sesiones
 

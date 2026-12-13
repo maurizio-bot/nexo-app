@@ -18,7 +18,8 @@
   compactado ↳×39): si sale rojo en el CI, ajustar diagplus al formato nuevo (el crudo ahora va bajo «SESIÓN ACTUAL (CRUDO…)»).
   Falta NOVEDADES de D1b y mandar sha a revisora.
 ## Cola
-1. **D1b+D1c** (de50367, aprobados) y MSG (9ecf853); ANOM/T; **D2** batería.
+1. **Puente de llamada v2 APROBADO (coordinador 13-12)**, primero tras publicar D1a: `docs/PUENTE_LLAMADA.md`, rojas en gcpuente9.js.
+2. **D1b+D1c** (de50367, aprobados) y MSG (9ecf853); ANOM/T; **D2** batería.
 3. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
    otro (nativo vivo); al rehacer sale MTU_MINIMA 23 en un par que ya negoció 517 (2.º enlace) → SIN_AVANCE → net.
 4. Cola de la revisora: P6c («Sin clave» cada 5 s; _e1Wait no aplica si _e1Of da null), enlace «no probó», escaneo tablet ab2f,
@@ -26,13 +27,12 @@
 - **Arreglo pendiente (dueño 12-12):** quien NO está en mi lista SALE en el escaneo, sí o sí; quien sí está, no. Tablet ab2f NO.
 - **Arreglo pendiente (dueño 12-12 02:05):** en modo silencio, que el cierre de turno con texto se NIEGUE (gancho_silencio.js).
 ## Esperando al dueño
-- **Puente de llamada 3–9 EN PAUSA** (coordinador 13-12): `docs/PUENTE_LLAMADA.md` espera la investigación de modelos probados (SFU en
-  cascada, Jami, Briar, Bridgefy, BitChat, Babel/BATMAN) y que el coordinador revise el diseño contra ella. No implementar.
 - **Platicar (dueño 12-12 02:00):** al borrar un contacto, ¿qué pasa con la conversación? (si yo lo borro y él a mí no, él guarda la
   copia; al volver a agregarlo, la sincronía me regresa todo). Decidir, no implementar aún.
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
 ## Cuidado
-- **Regla del dueño (13-12, ejecutor y revisora):** antes de cualquier decisión de diseño se investiga la tecnología existente (competencia y estándares).
+- **Regla del dueño (13-12):** antes de diseñar, investigar lo existente (competencia y estándares); diseño → revisora → coordinador
+  (aprobación final suya, en `docs/APROBACIONES.md` de NEXOCHAT: sin entrada APROBADO no se implementa) — REVISION.md §Estándar 7.
 - Coordina Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`): turnos del ejecutor terminan solo con «.»; lo del dueño va por revisora.
 - Los i18n `xx.js` están en 1000 líneas: textos nuevos SIEMPRE en `xx_b.js`.
 - En un worktree: no enlazar `.deps`/`node_modules` a mano (zona los crea; un enlace sale como archivo sin seguir).
