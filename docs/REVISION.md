@@ -30,7 +30,7 @@
 1. **El CI es la revisión completa.** A NEXOCHAT solo llega un commit cuya huella ya salió **verde en el CI de revisión** (mismas
    máquinas y pruebas que el oficial). Una roja nunca llega a NEXOCHAT ni a los teléfonos.
 2. **Paquete chico:** una zona, una idea, ≤ ~1 h de trabajo. Sale solo, no espera a otros.
-3. **Una sesión de trabajo, sin coordinadora.** La que toca código lleva su paquete hasta la APK verde y el dueño habla directo con ella.
+3. **Una sesión de trabajo; el coordinador (Claude Duet) aprueba diseños y valida al final** (Estándar 7 y 9). La que toca código lleva su paquete hasta la APK verde y el dueño habla directo con ella.
 4. **Esperar hechos, no segundos** — en la app y en las pruebas. Una prueba que pasa aquí y falla en el CI es una prueba rota: se
    arregla en el mismo paquete, no se repite hasta que pase.
 5. **Sesión corta y lectura mínima:** ≤ 350 000 tokens; grep en vez de leer; un solo traspaso.
@@ -51,6 +51,7 @@
    implementar, `git fetch` y leerlo; sin entrada APROBADO no se implementa (mientras, otro pendiente).
 8. **Regla nueva = revisar choques**: antes de aplicar una regla, comprobar CLAUDE.md, REVISION.md, REVISORA.md y TRASPASO; si choca,
    decidir cuál manda y dejar una sola versión.
+9. La revisora valida contra el diseño aprobado y `docs/APROBACIONES.md`; el coordinador hace la validación final y anota CAMBIOS ahí.
 
 ## Sesiones
 
@@ -61,7 +62,7 @@
 | **Plática / negocio** (paralelo) | Decisiones, documentos, privado | Tocar código |
 | **Revisora** (paralelo; dueño 10-12 y 11-12; reglas en `docs/REVISORA.md`) | Vigila que la de trabajo no se pare y cumpla, mide causas y propone parches en su rama | Tocar código de la app, NEXOCHAT, el candado o la cola |
 
-- **No hay sesiones de «estatus» ni coordinadoras** (la revisora no coordina: vigila y propone; `docs/REVISORA.md`). El estatus lo da cualquier sesión con GitHub:
+- **No hay sesiones de «estatus»; el coordinador (Claude Duet) aprueba diseños y valida al final (Estándar 7 y 9)** (la revisora no coordina: vigila y propone; `docs/REVISORA.md`). El estatus lo da cualquier sesión con GitHub:
   `git ls-remote` (ramas), la lista de CI y el TRASPASO. Nunca leer transcripciones de otras sesiones (`list_events`) salvo para
   rescatar trabajo de una sesión que murió, y entonces con `kinds` y `limit` chicos.
 - **Una sesión = un tema; cierre a ~350 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,
