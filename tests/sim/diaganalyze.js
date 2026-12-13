@@ -8,6 +8,10 @@
 //   C6 (3076, avisos de la tarea de cada hora del 14-11): en una build con el arreglo, «abrir un chat prueba la dirección
 //       guardada» (sin otro camino, a propósito desde 3017) y «sin servicio» CON la pausa funcionando solo informan (sin aviso);
 //       «sin servicio» sin la pausa sí avisa.
+//   C7 (D1b, plan de diagnóstico 13-12 §3): las firmas viven en UN módulo compartido con la app (src/core/diag/firmas.js) y el
+//       analizador usa ese mismo arreglo (no una copia que se desfase); cada firma trae {id, re, que, arreglo}.
+//   C8 (D1b): `--registro` imprime una línea JSON por diagnóstico lista para diagnosticos.json (dia, hora, nx corto, síntoma,
+//       categoría, causa probable, estado conocida-abierta / REAPARECE / nueva) y un resumen de ≤ 25 líneas, sin IDs completos.
 // Uso: node diaganalyze.js   (no necesita build)
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
@@ -52,8 +56,27 @@ r.C4_firmas = /firma enlace_repetido_bucle ×3: .*REAPARECE: arreglado en 3027 y
 r.C5_privacidad = !/nx0abcde12|nx0zz9b3b3|NX1N36C283|aa:bb:cc|cc:cc:cc/i.test(a + b);
 r.C6_sin_falsas_alarmas = /firma openchat_mac_vieja ×3: .*informativo: desde 3017/.test(c) && /firma no_service_bucle ×9: .*informativo: la pausa funciona/.test(c) && /AVISAR: no/.test(c) &&
   /firma no_service_bucle ×9: .*REAPARECE/.test(e) && /AVISAR: sí \(no_service_bucle reaparece en 3047\)/.test(e);
+// C7: un solo arreglo de firmas
+let comp = null; try { comp = require(path.join(__dirname, '../../src/core/diag/firmas.js')); } catch (er) { comp = null; }
+const an = require(tool);
+r.C7_firmas_compartidas = !!(comp && Array.isArray(comp.FIRMAS) && comp.FIRMAS.length >= 15 && an.FIRMAS === comp.FIRMAS &&
+  comp.FIRMAS.every((f) => typeof f.id === 'string' && f.re instanceof RegExp && typeof f.que === 'string' && 'arreglo' in f));
+// C8: --registro
+const fr = path.join(dir, 'r.json');
+fs.writeFileSync(fr, JSON.stringify({ list: [
+  { sym: 'enlace_abre_cierra', info: 'nx0abcde12 3 cierres', build: '3028', created_at: 1794480000, text: nuevo },
+  { sym: 'zombi', info: '', build: '3014', created_at: 1794483600, text: viejo },
+  { sym: 'pendiente_viejo', info: 'nx0zz9b3b3', build: '3047', created_at: 1794487200, text: mk(['14:00:00.000 [BLEInterface] nada conocido']) },
+] }));
+let g = ''; try { g = execFileSync('node', [tool, '--registro', fr], { encoding: 'utf8' }); } catch (er) { g = String(er.stdout || ''); }
+const regs = g.split('\n').filter((l) => /^\{/.test(l)).map((l) => { try { return JSON.parse(l); } catch (er) { return null; } });
+const campos = ['dia', 'hora', 'nx', 'sintoma', 'categoria', 'causa', 'estado'];
+const resumen = g.split('\n').filter((l) => l.trim() && !/^\{/.test(l));
+r.C8_registro = regs.length === 3 && regs.every((x) => x && campos.every((k) => typeof x[k] === 'string' && x[k])) &&
+  regs[0].dia === '2026-11-12' && regs[0].hora === '04:40' && regs[0].nx === '…c283' && regs[0].estado === 'REAPARECE' && /enlace_repetido_bucle/.test(regs[0].causa) &&
+  regs[1].estado === 'conocida-abierta' && regs[2].estado === 'nueva' && resumen.length >= 1 && resumen.length <= 25 && !/nx[0-9a-z]{8}/i.test(g);
 fs.rmSync(dir, { recursive: true, force: true });
-const ok = r.C1_json_y_texto && r.C2_estado && r.C3_bucles && r.C4_firmas && r.C5_privacidad && r.C6_sin_falsas_alarmas;
+const ok = r.C1_json_y_texto && r.C2_estado && r.C3_bucles && r.C4_firmas && r.C5_privacidad && r.C6_sin_falsas_alarmas && r.C7_firmas_compartidas && r.C8_registro;
 r.resultado = ok ? 'OK' : 'FALLO';
 if (!ok) { console.error(a); console.error(b); }
 console.log('DIAGANALYZE ' + JSON.stringify(r));
