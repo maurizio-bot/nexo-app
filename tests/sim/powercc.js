@@ -3,8 +3,10 @@
 // el doble; la llamada de 62 min del dueño (diag. de videollamada) solo pudo dar «~0,36 %/min». Android da el contador de carga
 // (BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER, µAh) con resolución ~1000× mejor; Battery Historian/batterystats lo usan para mAh.
 //  P1 con `cc` (µAh) en las dos muestras y sin cargar: el tramo da mAh (fgMah + bgMah = Δcc/1000) y fuente 'cc', aunque el % no cambie
-//  P2 `cc` que SUBE (cargó entre medio) o que vuelve a cero (reinicio del contador) → no cuenta (null)
-//  P3 sin `cc` (o ≤ 0 / Int.MIN_VALUE) → como hoy por % y fuente 'pct'
+//  P2 `cc` que SUBE (cargó entre medio) o que vuelve a cero (reinicio del contador) → se vuelve al % (fuente 'pct', como hoy), no null:
+//     null perdería el tramo entero (revisora 13-12)
+//  P3 sin `cc` (o ≤ 0 / Int.MIN_VALUE) → como hoy por % y fuente 'pct'. Hoy está roja SOLO porque exige el campo nuevo `fuente`:
+//     el cálculo por % no cambia
 //  P4 `cur` (CURRENT_NOW) con el signo al revés no cambia nada (solo apoyo: unidad y signo cambian por fabricante)
 // Uso: node powercc.js [dir_build]
 'use strict';
@@ -23,8 +25,8 @@ const { importSrc } = require('./srcmod');
   ok('P1_reparto_por_vista', !!p1 && Math.abs((p1.fgMah || 0) - 35) < 0.01, JSON.stringify(p1));
   const sube = powerAccount(a, Object.assign({}, b, { cc: 4300000 }), 10 * M);
   const cero = powerAccount(a, Object.assign({}, b, { cc: 1000 }), 10 * M);
-  ok('P2_cc_sube_no_cuenta', sube === null || (sube.fuente === 'cc' ? false : sube.fgDrop === 0 && sube.bgDrop === 0), JSON.stringify(sube));
-  ok('P2_cc_reinicio_no_cuenta', cero === null, JSON.stringify(cero));
+  ok('P2_cc_sube_vuelve_al_pct', !!sube && sube.fuente === 'pct' && sube.fgDrop === 0 && sube.bgDrop === 0, JSON.stringify(sube));
+  ok('P2_cc_reinicio_vuelve_al_pct', !!cero && cero.fuente === 'pct' && cero.fgDrop === 0 && cero.bgDrop === 0, JSON.stringify(cero));
   const sinCc = powerAccount({ at: t0, level: 80, charging: false }, { at: t0 + 20 * M, level: 79, charging: false }, 10 * M);
   const malo = powerAccount({ at: t0, level: 80, charging: false, cc: -2147483648 }, { at: t0 + 20 * M, level: 79, charging: false, cc: 0 }, 10 * M);
   ok('P3_sin_cc_por_porcentaje', !!sinCc && sinCc.fuente === 'pct' && Math.abs(sinCc.fgDrop + sinCc.bgDrop - 1) < 1e-9, JSON.stringify(sinCc));
