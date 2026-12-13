@@ -1,6 +1,7 @@
 # TRASPASO — lo único que se lee al empezar
 
-**ALTO (coordinador 13-12 07:11, APROBACIONES 090263d): nada del puente se sube hasta que él APRUEBE los CAMBIOS ya hechos.**
+**ALTO (13-12 07:11, APROBACIONES 090263d): nada del puente se sube sin APROBADO de la revisora Y CONFIRMADO de `session_011rdCWWCa8NShqfkZQLK3p6` (esquema de abajo, punto 2).**
+****Roles (dueño 13-12, manda sobre lo anterior):** el ejecutor hace el código; la revisora revisa y APRUEBA (o pide CAMBIOS) los diseños y paquetes del ejecutor y vigila que trabaje; el coordinador (Claude Duet) supervisa a la revisora: reglas, tiempos, problemas graves y dudas que ella le escale. Los 7 paquetes que esperaban APROBADO (b0e178d) los aprueba ahora la revisora nueva, empezando por el puente f88af55 contra las 3 faltas de f4fca16. Las notas del coordinador ya escritas en APROBACIONES (cd35449, 65b1fa1–7bdfeeb) son insumo para ella.** **Esquema de aprobación (dueño 13-12, «Sí, aplícalo»):** (1) paquetes normales: la revisora aprueba y publica sin esperar al coordinador; después la sesión del coordinador `session_011rdCWWCa8NShqfkZQLK3p6` audita cada aprobación sin bloquear y, si halla una falla, la pone primera en la Cola y la anota en `docs/APROBACIONES.md` como «falla de revisión». (2) Seguridad, cifrado, firmas, puente de llamada y caminos de red: tras su APROBADO la revisora manda el paquete a `session_011rdCWWCa8NShqfkZQLK3p6` con `send_message`; no se publica hasta que esa sesión escriba CONFIRMADO o CAMBIOS en `docs/APROBACIONES.md`. (3) Más de 15 min sin avance (ejecutor parado, CI atorado, sin sesión siguiente): la revisora corrige la causa y avisa a `session_011rdCWWCa8NShqfkZQLK3p6`; si no se resuelve, ella lo escala. **Dos ejecutores (dueño 13-12):** la revisora mantiene siempre DOS ejecutores activos («Sigue A» y «Sigue B»); les reparte paquetes de la Cola que no toquen los mismos archivos y cada uno toma el candado de su paquete; si uno se queda sin trabajo o pasa su relevo, ella abre al siguiente en < 15 min. Primero los 7 con prueba roja de b0e178d: puente f88af55 con las CAMBIOS de cd35449, luego P6c, vaivén, «no probó», grandes, D1 y D2. Los grandes (14 caminos con un solo decisor, 15 I2 migración atómica, 16 lote 2 de auditoría) los diseña un hilo del coordinador en `docs/diseños_grandes/`; no se empiezan hasta que su diseño esté ahí. **Hoy `candado.js` es de sesión ÚNICA (B7): el primer paquete de A es pasarlo a candado por paquete (tema + archivos, máx. 2, sin solaparse), en `candado.js`, `gancho_bash.js` y `subir.js`; hasta entonces B prepara su paquete sin commit de código.**
 > **Reglas de este archivo (dueño 09-12):** ≤ 40 líneas · se **reescribe entero** al cerrar cada sesión (no se añade debajo; lo viejo
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
@@ -9,7 +10,7 @@
 Revisora: `session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
 - **APK 3341 publicada y verde** (puente etapa 2; los CAMBIOS f88af55 la corrigen, no se revierte).
-- **Coordinador cerrado:** nada nuevo en `docs/APROBACIONES.md` desde 08:42. TODO lo de abajo espera su APROBADO (al coordinador, vía la revisora).
+- **Coordinador cerrado:** nada nuevo en `docs/APROBACIONES.md` desde 08:42. TODO lo de abajo espera su APROBADO (lo aprueba la revisora, regla de arriba).
 - Puente CAMBIOS: `claude/puente-cambios-1797169918` = **f88af55** (3 de 08:42 hechos). Etapa 3: `claude/puente9c-1797166254` = 9d32304c.
 - Rojas listas (diseño enviado a la revisora, con su visto; código solo con APROBADO):
   - **P6c** «Sin clave» cada 5 s: `claude/p6c-sinclave-1797175832` = 959dc3b, `tests/sim/p6csinclave.js` (C1/C1b kx 12→≤4 por nx, C3 por el hecho
@@ -17,22 +18,23 @@ Revisora: `session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js
   - **Vaivén BT** c283↔c95d: `claude/vaiven-bt-1797176851` = 5eaefcb, `tests/sim/vaivenbt.js` (V1/V4 rojas: S8 `dupOf` corta el enlace de 517
     por un 2.º sin verificar o con MTU 23). Arreglo en gemelo `link_fsm.js` + `LinkFsm.kt` + vector nuevo con `linkvec_gen.js`.
   - **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = bc417aa, `tests/sim/grandesreles.js` (G1/G4/G5 rojas).
-  - **Enlace «no probó»:** `claude/no-probo-1797177975` = 63341b1, `tests/sim/noprobo.js` (llave de pareja al nativo por reloj de 6 s,
+  - **Enlace «no probó»:** `claude/no-probo-1797177975` = 521e7a3, `tests/sim/noprobo.js` (llave de pareja al nativo por reloj de 6 s,
     no por el hecho: push de ackKeys al guardar contacto).
+  - **D2 batería:** `claude/d2-bateria-1797178882` = bd1d5f4, `tests/sim/powercc.js` (contador de carga µAh; con el % 70 mAh en 20 min dan 0).
   - **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = b89fbe9 (`diaganom.js`, falta registrarla en ci.js).
 - **Escaneo ab2f:** con grupo en común NO se reproduce (`claude/escaneo-ab2f-1797175237` = f8ab374, borradoagregar.js verde): falta el
   registro crudo del dueño (tablet + S24). Vaivén y «no probó» también salieron del código/gemelo sin crudo (NEXO_DIAG_PRIV no está en la sesión).
 ## Cola
 1. Al APROBADO del puente: NOVEDADES → `subir.js revisar` (rama+sha a la revisora) → publicar. Luego etapa 3 rebasada (tope BT dinámico).
-2. Al APROBADO de cada diseño: arreglo en su rama sobre la roja (sin tocar la prueba), zona, y al tren: P6c → «no probó» → vaivén → grandes → D1.
-3. Registrar en ci.js cada roja al arreglarla. INVESTIGACION: UN commit de docs por APK (faltan las filas P6c y «no probó»).
-4. Revisora: archivos por relés hecho; siguiente lo dice ella.
+2. **Seguridad primero (coordinador 13-12; privado seguridad/LEEME.md 1a8ab08), justo tras el puente y por delante de lo no-seguridad sin código:** N10+M5 reapunte con kx (diseño 16 E1) → I2 migración atómica + fsync (15) → 14A toques crudos (16 E3) → fq/H4 Fénix (16 E2, LISTO) → I3 nativo acepta cualquier nombre (diseño I3, LISTO).
+3. Al APROBADO de cada diseño (ramas ya hechas, siguen): arreglo en su rama sobre la roja (sin tocar la prueba), zona, y al tren: puente → P6c → vaivén → «no probó» → grandes → D1 → D2 (A y B en paralelo).
+4. Registrar en ci.js cada roja al arreglarla. INVESTIGACION: UN commit de docs por APK (faltan las filas P6c y «no probó»). Revisora: archivos por relés hecho.
 ## Esperando al dueño
 - Registro crudo de diagnósticos (o NEXO_DIAG_PRIV en el entorno) para confirmar ab2f, vaivén y «no probó».
 - **Platicar (12-12 02:00):** al borrar un contacto, ¿qué pasa con la conversación? · Aviso de seguridad de G (.part 24 h).
 - En modo silencio, negar el cierre de turno con texto (gancho_silencio.js; toca ganchos = modo «Default», B5).
 ## Cuidado
-- Diseño → revisora → coordinador (APROBADO en `docs/APROBACIONES.md`) ANTES de código — REVISION.md §Estándar 7.
+- Diseño → revisora (APROBADO en `docs/APROBACIONES.md`) ANTES de código — REVISION.md §Estándar 7.
 - Cambiar una comprobación de prueba pide `-m "Prueba-cambiada: …"` con lo medido (B19). Commit y push en comandos separados (B2).
 - i18n nuevos en `xx_b.js`; NexoBlePlugin.kt lleno (lo nuevo en Plugin*.kt); el nombre NUNCA en el anuncio Bluetooth.
 - Si falta jsdom: `npm install` en tests/sim; builds/wip con `bash tests/sim/build.sh wip` (nunca compilar la web dentro del repo).

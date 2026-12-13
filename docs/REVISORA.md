@@ -11,7 +11,7 @@ que no debía salir, y las trabas del ejecutor llegaron al dueño antes que a la
 | # | Candado | Cómo se hace cumplir |
 |---|---|---|
 | C1 | **Rol:** al empezar, la revisora crea `.claude/rol_revisora` (vacío, ignorado por git). Sin él los ganchos no la reconocen. | Encargo de `create_session` de cada revisora; `gancho_revisora.js` |
-| C2 | **(Dueño 13-12, manda sobre la vuelta de 10 min):** sin vueltas fijas; la revisora despierta por un paquete a revisar, un CI rojo, un diagnóstico o su chequeo de paro cada 15 min (paro > 15 min = destrabar y avisar al coordinador). | `send_later` 15 min |
+| C2 | **(Dueño 13-12, manda sobre la vuelta de 10 min):** sin vueltas fijas; la revisora despierta por un paquete a revisar, un CI rojo, un diagnóstico o su chequeo de paro cada 15 min (paro > 15 min = corregir la causa y avisar a `session_011rdCWWCa8NShqfkZQLK3p6`; si no se resuelve, lo escala: esquema de aprobación en CLAUDE.md). | `send_later` 15 min |
 | C3 | **Tiempos desde GitHub, no de lo que diga una sesión:** minutos desde la última APK **con código de la app**, revisión lenta (> 50 min), verde sin publicar (> 10), rojo sin arreglo (> 30), APK sin código de la app. | `revisora_vuelta.js` los mide y alerta: aviso a 150 min, ATRASO a 180 |
 | C4 | **Estado del ejecutor en cada vuelta**: qué hace, avance de su zona/CI (hechas/total, min), min quieto, trabas. Se averigua (get_session + list_events con kinds), no se espera a que lo cuente. | Sin `--ejecutor` (≥ 15 letras) la vuelta no cuenta |
 | C5 | **Cada alerta lleva acción en la misma vuelta**: mensaje con la acción concreta, parche de raíz o aviso al dueño (1 línea). | Sin `--accion` con alertas la vuelta no cuenta |
@@ -52,7 +52,7 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
 ## 2. Qué vigila (en cada vuelta)
 1. **Parada:** esperas sin trabajo en paralelo, turnos que no cierran, ratos sin nada. «Nunca parado»: siempre debe estar haciendo algo
    (B22/B23). Sin zona ni CI en curso y quieta > 10 min = parada.
-2. **Tiempos:** APK verde ≤ 3 h; CI vigilado tras cada `subir.js` (aviso programado); verde → publicar pronto; rojo → raíz ≤ 30 min o
+2. **Tiempos:** APK verde ≤ 3 h; CI vigilado tras cada `subir.js` (aviso programado); verde → lista de casos (REVISION Estándar 10), APROBADO y publicar pronto; rojo → raíz ≤ 30 min o
    revertir; zonas que tardan más de lo normal.
 3. **Calidad:** que un fallo se arregle **de raíz**, no con un parche cualquiera; que no se deje pasar una falla porque «ya pasaba» en
    una APK anterior; que nada se anote como «inestable» sin medir. Ejemplo (11-12): `addlento` iba a quedar como inestable; en los 4
