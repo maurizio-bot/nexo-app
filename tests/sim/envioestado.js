@@ -71,7 +71,9 @@ const SHOTS = process.env.ENVIO_SHOTS || '';
   await send('texto atascado');
   await sleep(300);
   const id1 = await idOf('texto atascado');
-  r.P2_envio_s = await waitFor(async () => (await info(id1) || {}).pulp, 8000);
+  // 13-12 (CI #3331 rojo: on=false con el envio ya visible): «nx-env-on» lo pone el IntersectionObserver, que avisa DESPUÉS de pintar;
+  // con carga se miraba antes de su aviso. Se espera a que esté visible Y con el aviso dado (máx. 8 s)
+  r.P2_envio_s = await waitFor(async () => { const x = await info(id1) || {}; return x.pulp && x.on; }, 8000);
   let s1 = await info(id1);
   r.envio = s1 && { h: +s1.h.toFixed(1), estado_oculto: !s1.stVis, anima_en_pantalla: s1.on && s1.anim === 'nxEnvGira' };
   r.P2_ok = !!(r.P2_envio_s !== null && s1 && !s1.stVis && Math.abs(s1.h - tick.tinta) <= 0.25 * tick.tinta && s1.on && s1.anim === 'nxEnvGira');
