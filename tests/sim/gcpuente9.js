@@ -12,6 +12,8 @@
 //  P11 peor caso con 9: X e Y no se oyen y los otros 7 sí; se cae el puente tres veces seguidas → cada vez la voz vuelve en < 1 s;
 //  P12 marca por emisor: C oye a B por A con la marca verificada; si A altera la voz o quita la marca, C la descarta;
 //  P13 sin identidad aceptada (el creador no la presenta y no son contactos): C oye a B, pero la fila dice «sin verificar»;
+//  P14 puente tramposo: se traga la voz y finge el latido sin marca → el receptor no le cree y pasa a la reserva en < 1 s;
+//  P15 puente nuevo que manda 'r' (sin marca) con voz falsa «de X» → el receptor no la oye;
 //  P10 lo reenviado no se reenvía (un salto) y, al salir el origen, el puente deja de reenviarlo.
 // Contraprueba (3329, sin el arreglo): en P1 los dos vecinos comunes reenvían (doble subida) → falla P1. Uso: node gcpuente9.js
 'use strict';
@@ -242,12 +244,46 @@ async function p13(r) {
   NOIDS = new Set(); hangAll(P); await sleep(150);
 }
 
+async function p14(r) {
+  const P = await call(['B', 'X', 'Y', 'S'], [['X', 'Y']]);
+  power(P.B, 83, false); power(P.S, 50, false);
+  await speak(P, ['B', 'X', 'Y', 'S'], 6000);
+  r.P14_via0 = viaOf(P, 'Y', 'X') === P.B.nx ? 'B' : viaOf(P, 'Y', 'X');
+  const voz = speak(P, ['X', 'Y', 'S'], 4000, 40);
+  await sleep(500);
+  const orig = P.B.inst._sendTo.bind(P.B.inst), id = new TextEncoder().encode(P.X.nx); let fs = 0;
+  P.B.inst._sendTo = function (l, bytes, kind) { // se traga la voz de X para Y y manda un latido falso sin marca
+    if (kind === 's' && l.nx === P.Y.nx) { const f = new Uint8Array(1 + id.length + 4 + 1); f[0] = id.length; f.set(id, 1); new DataView(f.buffer).setUint32(1 + id.length, 900000 + (++fs)); return orig(l, f, 'r'); }
+    return orig(l, bytes, kind);
+  };
+  const t0 = Date.now();
+  r.P14_ms = await firstAfter(P, 'Y', 'X', t0 + 100, 2500); await voz;
+  r.P14_via = viaOf(P, 'Y', 'X') === P.S.nx ? 'S' : viaOf(P, 'Y', 'X');
+  r.P14 = r.P14_via0 === 'B' && r.P14_ms !== null && r.P14_ms + 100 < 1000 && r.P14_via === 'S';
+  hangAll(P); await sleep(150);
+}
+
+async function p15(r) {
+  const P = await call(['B', 'X', 'Y'], [['X', 'Y']]);
+  await speak(P, ['B', 'X', 'Y'], 6000);
+  const id = new TextEncoder().encode(P.X.nx); clear(P);
+  P.Y.inst.gc.markOk = Object.freeze({}); // como si aún no hubiera llegado voz marcada de X (solo cuenta que B es versión nueva)
+  for (let i = 0; i < 30; i++) { // B inventa voz de X por el camino viejo
+    const f = new Uint8Array(1 + id.length + 4 + 8); f[0] = id.length; f.set(id, 1); new DataView(f.buffer).setUint32(1 + id.length, 800000 + i); f.set([P.X.idx, 250, i, 1, 1, 1, 1, 1], 5 + id.length);
+    P.B.inst._sendTo(P.Y.inst.gc ? P.B.inst.gc.legs.get(P.Y.nx) : null, f, 'r'); await sleep(40);
+  }
+  await sleep(200);
+  r.P15_falsos_oidos = heard(P, 'Y', 'X').filter((x) => x.tag.split(':')[1] === '250').length;
+  r.P15 = r.P15_falsos_oidos === 0;
+  hangAll(P); await sleep(150);
+}
+
 (async () => {
   const r = { prueba: 'gcpuente9' };
   const solo = process.argv[2];
-  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13 };
+  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15 };
   for (const k of Object.keys(all)) if (!solo || solo === k) { try { await all[k](r); } catch (e) { r['err_' + k] = String(e && e.message); } }
-  const keys = solo ? Object.keys(r).filter((k) => /^P\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13'];
+  const keys = solo ? Object.keys(r).filter((k) => /^P\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15'];
   r.resultado = keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GCPUENTE9 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

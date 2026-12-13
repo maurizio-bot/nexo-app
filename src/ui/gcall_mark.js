@@ -69,6 +69,11 @@ export var markMethods = {
     m.set(head, 0); m.set(opus, head.length);
     return crypto.subtle.sign('HMAC', key, m).then(function(s) { return new Uint8Array(s).subarray(0, 4); });
   },
+  // Una trama 'r' ([n][origen][seq u32][voz]) como 's' sin marca ([n][origen][seq u32][0][4 B][voz])
+  _markPlain(r) {
+    var o = 1 + r[0] + 4, out = new Uint8Array(r.length + 5);
+    out.set(r.subarray(0, o), 0); out[o] = 0; out.set(r.subarray(o), o + 5); return out;
+  },
   _markRid(nx) { var mk = this._mk(); if (!mk.rid[nx]) mk.rid[nx] = _rid(nx); return mk.rid[nx]; },
 
   // Emisor: la trama 'w' con las marcas para los que me oyen por puente (promesa de bytes, o null si no hace falta)
@@ -106,7 +111,7 @@ export var markMethods = {
     var self = this, me = this._nidSelf();
     return this._markKey(origin).then(function(k) {
       if (!k) return 'sin';
-      if (!tag) return 'mala'; // tengo llave con él: una trama sin marca la quitó el puente
+      if (!tag) return (self.gc && self.gc.markOk && self.gc.markOk[origin]) ? 'mala' : 'sin'; // sin marca: si ya me llegó marcada, la quitó el puente; si no, puede ser una versión sin marcas («sin verificar»)
       return self._markTag(k, origin, me, vseq, opus).then(function(t) { return (t[0] === tag[0] && t[1] === tag[1] && t[2] === tag[2] && t[3] === tag[3]) ? 'ok' : 'mala'; });
     });
   },
@@ -165,6 +170,7 @@ export var markMethods = {
       }
       if (g.relSeen.has(sk)) return; g.relSeen.add(sk); if (g.relSeen.size > 2000) g.relSeen.delete(g.relSeen.values().next().value);
       (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now();
+      if (v === 'ok') (g.markOk = g.markOk || {})[h.origin] = true;
       var ol = self._leg(h.origin), unv = v === 'sin';
       if (!!ol.unverified !== unv) { ol.unverified = unv; self._set(null); }
       self._relayedVoice(via, h.origin, vseq, opus);

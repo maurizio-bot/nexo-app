@@ -108,7 +108,7 @@ export class GroupCall {
         out = new Uint8Array(1 + id.length + 4 + body.length);
         out[0] = id.length; out.set(id, 1); new DataView(out.buffer).setUint32(1 + id.length, (seq >>> 0)); out.set(body, 5 + id.length);
       }
-      self._sendTo(y, out, 'r');
+      if (y.peerMark) self._sendTo(y, self._markPlain(out), 's'); else self._sendTo(y, out, 'r'); // etapa 2: a los nuevos, 's' sin marca
       var k = from.nx + '>' + y.nx; g.relaying = g.relaying || {};
       if (!g.relaying[k] || now - g.relaying[k] > self._relayFresh()) console.log('[GCALL] Puente: ' + from.nx + ' y ' + y.nx + ' no se oyen directo: les paso la voz');
       g.relaying[k] = now;
@@ -117,6 +117,7 @@ export class GroupCall {
   // Cola 13-12: voz reenviada por «via» (un tramo mío) de alguien de la llamada que no oigo directo
   _onRelayed(via, pt) {
     var g = this.gc, h = this._relayHead(via, pt, 4); if (!h) return;
+    if (via.peerMark || (g.markOk && g.markOk[h.origin])) return; // etapa 2: un puente nuevo solo manda 's'; y si de este origen ya llegó voz marcada, lo que no trae marca lo fingió un puente
     var seq = new DataView(pt.buffer, pt.byteOffset + 1 + h.n, 4).getUint32(0);
     (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now(); // v2: el flujo de origin por via sigue vivo (voz o latido)
     g.relSeen = g.relSeen || new Set(); var sk = h.origin + ':' + seq;
@@ -448,7 +449,7 @@ export class GroupCall {
   _broadcast(bytes) {
     var self = this, g = self.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
     g._txAt = Date.now(); // v2: el latido sale solo si callo
-    var marked = bytes.length > 2 && this._markNeeded(); // etapa 2: si alguien me oye por puente, a los tramos nuevos va 'w' con marcas
+    var marked = this._markNeeded(); // (también el latido: un puente no puede fingir que el flujo sigue vivo) // etapa 2: si alguien me oye por puente, a los tramos nuevos va 'w' con marcas
     g.legs.forEach(function(l, nx) {
       if (l.state !== 'active' || (marked && l.peerMark)) return;
       self._sendTo(l, bytes);
