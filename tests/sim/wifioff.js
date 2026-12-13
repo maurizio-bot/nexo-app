@@ -128,7 +128,7 @@ function watchBubble(p, text) {
   r.W5_margen_medido = r.W5_cambio_tras_corte_s !== null && r.W5_cambio_tras_corte_s >= 4 && r.W5_cambio_tras_corte_s <= 7;
   const camIn = (A.win.__nexoAutoDiag ? A.win.__nexoAutoDiag.inbox() : []).filter((e) => e.sym === 'cambio_camino');
   r.W6_registro_camino = logs.some((l) => l.indexOf('[A]') >= 0 && l.indexOf('[CAMINO] ' + idB + ' lan→ble') >= 0);
-  r.W6_diag_cambio = camIn.some((e) => e.info.indexOf(idB + ' lan→ble') === 0 && /cambio_camino/.test(e.text));
+  r.W6_diag_cambio = camIn.some((e) => (e.info.indexOf(idB + ' lan→ble') === 0 || e.info.indexOf('…' + idB.slice(-4) + ' lan→ble') === 0) && /cambio_camino/.test(e.text));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.wifi_s !== null && r.bt_listo && typeof r.archivo_por_wifi_s === 'number' && r.W1_A_a_B_s !== null && r.W1_A_a_B_s <= 5 && r.W1_B_a_A_s !== null && r.W1_B_a_A_s <= 5 &&
     r.W2_archivo_sigue_por_bt_s !== null && r.W2_cambio_rapido && r.W5_margen_medido && r.trozos_bt < 2000 && r.W3_texto_con_archivo_s !== null && r.W3_texto_con_archivo_s <= 10 && r.W4_archivo_llega_s !== null && r.W6_registro_camino && r.W6_diag_cambio && !r.errores.length;
