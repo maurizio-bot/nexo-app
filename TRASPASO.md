@@ -25,7 +25,7 @@ Revisora: `session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js
 - **Escaneo ab2f:** con grupo en común NO se reproduce (`claude/escaneo-ab2f-1797175237` = f8ab374, borradoagregar.js verde): falta el
   registro crudo del dueño (tablet + S24). Vaivén y «no probó» también salieron del código/gemelo sin crudo (NEXO_DIAG_PRIV no está en la sesión).
 ## Cola
-1. Al APROBADO del puente: NOVEDADES → `subir.js revisar` (rama+sha a la revisora) → publicar. Luego etapa 3 rebasada (tope BT dinámico).
+1. **Puente 3d92abe: CAMBIOS (APROBACIONES 13-12 11:40): E-1 forja directa, E-10 marca/agujero negro, P-2 repetición y regresión pre-q, cada uno con roja y contraprueba (voz, 'v', 'c'). Va antes que todo.** Al CONFIRMADO del puente: NOVEDADES → `subir.js revisar` (rama+sha a la revisora) → publicar. Luego etapa 3 rebasada (tope BT dinámico).
 2. **Seguridad primero (coordinador 13-12; privado seguridad/LEEME.md 1a8ab08), justo tras el puente y por delante de lo no-seguridad sin código:** N10+M5 reapunte con kx (diseño 16 E1) → I2 migración atómica + fsync (15) → 14A toques crudos (16 E3) → fq/H4 Fénix (16 E2, LISTO) → I3 nativo acepta cualquier nombre (diseño I3, LISTO).
 3. Al APROBADO de cada diseño (ramas ya hechas, siguen): arreglo en su rama sobre la roja (sin tocar la prueba), zona, y al tren: puente → P6c → vaivén → «no probó» → grandes → D1 → D2 (A y B en paralelo).
 4. Registrar en ci.js cada roja al arreglarla. INVESTIGACION: UN commit de docs por APK (faltan las filas P6c y «no probó»). Revisora: archivos por relés hecho.
