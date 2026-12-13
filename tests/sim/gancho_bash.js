@@ -67,8 +67,9 @@ function pushANexochat(cmd, rama, cwd) {
 }
 
 // Código cambiado y sin commit en la carpeta (incluye lo nuevo sin seguimiento)
+// 13-12: sin slice(3): sh() recorta el espacio inicial de la 1.ª línea (« M a» → «M a») y slice(3) se comía 1 letra del 1.er archivo
 function codigoSinCommit(raiz) {
-  return sh('git status --porcelain --untracked-files=all', raiz).split('\n').map((l) => l.slice(3).replace(/^.* -> /, '').replace(/^"|"$/g, '').trim()).filter(HU.cuenta);
+  return sh('git status --porcelain --untracked-files=all', raiz).split('\n').map((l) => l.replace(/^[MADRCUT?! ]{1,2} /, '').replace(/^.* -> /, '').replace(/^"|"$/g, '').trim()).filter(HU.cuenta);
 }
 
 // B19 (10-12, causa medida): comprobaciones de pruebas que YA existían cambiadas o quitadas. PORQUÉ: el 10-12 una sesión cambió
@@ -119,7 +120,7 @@ function revisarCommit(x, cmd, o) {
       ') sin las pruebas de su zona. Corre `node tests/sim/zona.js` en ' + raiz + ' hasta que salga ✓ ZONA EN VERDE y luego el commit sin tocar nada más.' +
       (sello ? ' (La zona sellada es de ' + sello.at + '; desde entonces cambió algo.)' : '') };
   }
-  const sinCandado = C.motivoNo(raiz);
+  const sinCandado = C.motivoNo(raiz, null, cod); // 13-12: candado por paquete (lo del commit debe ser de MI paquete o común)
   if (sinCandado) return { no: 'commit con código negado: ' + sinCandado + '.' };
   const aflojadas = pruebasCambiadas(raiz);
   if (aflojadas.length && !/Prueba-cambiada:\s*\S[^\n]{19,}/.test(mensajeDe(x, cmd))) {
