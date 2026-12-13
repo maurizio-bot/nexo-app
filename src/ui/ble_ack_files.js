@@ -6,6 +6,7 @@ import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
+var RESUME_OUT_TTL_MS = 30 * 60000, RESUME_OUT_MAX = 2; // 13-12 (G6): intentos cortados que se recuerdan para seguir desde el trozo
 // 13-12 (archivos grandes por relés): por qué espera ESTE archivo (lo lee la fila, envio_estado.js waitText): fileId → motivo, o null = ya no
 function _notaEspera(fileId, motivo) {
   try {
@@ -416,11 +417,26 @@ export const ackFiles = {
   },
   _startFileStream(deviceId, fileId, base64Data, meta, resolve, reject) {
     var self = this;
+    // 13-12 (archivos grandes por relés, condición 3 de 10:38; G6 de grandesreles3.js): un archivo que se CORTÓ a medias (el Wi-Fi se fue y
+    // quedó pendiente) y vuelve a salir por otro camino (Tor directo, otra vez el Wi-Fi…) SIGUE desde lo que el otro ya confirmó de corrido,
+    // como el cambio de camino en vivo (M1b, _restartStream): mismo contenido sellado del intento cortado, su primer trozo dice desde dónde
+    // (ro) y de qué intento (ra). Antes el reenvío desde pendientes empezaba de cero (el otro: «llega otro intento: se empieza de nuevo»;
+    // 16 MB cortados al 41 % por Wi-Fi → 140 % otra vez por Tor). Solo con quien lo entiende (md bit 3) y no por puente/reenvío ni Fénix.
+    var prevR = self._resumeOut && self._resumeOut.get(fileId), roff = 0, rAtt = '';
+    if (prevR) {
+      self._resumeOut.delete(fileId);
+      var sinPuente = !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta);
+      if (sinPuente && Date.now() - prevR.at < RESUME_OUT_TTL_MS && prevR.off > 0 && prevR.off < prevR.content.length &&
+          typeof self._peerResumes === 'function' && self._peerResumes({ meta: meta || {}, deviceId: deviceId })) {
+        base64Data = prevR.content; roff = prevR.off; rAtt = prevR.att;
+      }
+    }
     var finalMeta = self._fileMeta(meta, base64Data.length);
-    console.log('[BleAckSystem] sendFile START fileId=' + fileId + ' type=' + finalMeta.type + ' bytes(b64)=' + base64Data.length + ' to=' + deviceId);
+    console.log('[BleAckSystem] sendFile START fileId=' + fileId + ' type=' + finalMeta.type + ' bytes(b64)=' + base64Data.length + ' to=' + deviceId + (roff ? ' (sigue desde el ' + Math.floor(roff * 100 / base64Data.length) + ' %: el otro ya tiene ' + Math.round(roff / 1365) + ' KB del intento cortado)' : ''));
     // #129 (dueño 31-10): un respaldo FÉNIX de fondo NO debe parar el escaneo de contactos (sí lo hace una foto/archivo que el usuario espera).
     if (self.ble && typeof self.ble._stopAutoScan === 'function' && finalMeta.type !== 'fenix' && !_isNetDevice(deviceId)) self.ble._stopAutoScan();   // 3016: por internet no usa la radio
     var stream = new ChatStream(self, deviceId, fileId, base64Data, finalMeta, 'file');
+    if (roff) { stream._roff = roff; stream._ra = rAtt; stream._restart = true; } // rs:1: el otro suelta ya la espera del intento anterior
     self.outgoingStreams.set(fileId, stream);
     // 3007: archivo grande del usuario por internet → se guarda (cifrado) para poder seguir donde iba; se borra al entregarse
     var bigx = _isNetDevice(deviceId) && base64Data.length >= BIGX_MIN_CHARS && _bigxUserId(fileId) && !(meta && meta.fwd) && typeof window !== 'undefined' && typeof window.vaultBigxOutPut === 'function';
@@ -437,6 +453,15 @@ export const ackFiles = {
       self._pumpFileQueue();
     }).catch(function(err) {
       self.outgoingStreams.delete(fileId);
+      // 13-12 (G6): lo que el otro ya confirmó de corrido se recuerda (en memoria, 30 min, los 2 últimos) para seguir desde ahí al reenviarlo
+      try {
+        var offF = (typeof stream.ackedChars === 'function') ? stream.ackedChars() : 0;
+        if (offF > 0 && offF < base64Data.length && !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta)) {
+          var mR = self._resumeOut || (self._resumeOut = new Map());
+          mR.delete(fileId); mR.set(fileId, { content: base64Data, att: stream.att, off: offF, at: Date.now() });
+          while (mR.size > RESUME_OUT_MAX) mR.delete(mR.keys().next().value);
+        }
+      } catch (eR) {}
       console.warn('[BleAckSystem] sendFile FAIL fileId=' + fileId, err && err.message);
       reject(err);
       self._pumpFileQueue();
