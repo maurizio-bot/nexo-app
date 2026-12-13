@@ -108,15 +108,15 @@ function _compose(kind, info) {
   return head + top + full.substring(full.length - (max - top.length));
 }
 
-// DECISIÓN 1 del dueño (01-12): lo que SALE en la versión de tienda va sin nombres ni IDs de contactos/grupos (diag_anon.js). Las APK
-// de GitHub salen como siempre (con nombres: pedido del dueño 15-11). La detección (contacto viejo, pedido emparejado) usa el original.
+// DECISIÓN 1 del dueño (01-12): lo que SALE en la versión de tienda va sin nombres ni IDs de contactos/grupos (diag_anon.js, alias).
+// Dueño 13-12 (PLAN_DIAGNOSTICO §6): las APK de GitHub también salen anonimizadas, con los 4 últimos del ID y sin nombres (modo
+// 'cola'; antes iban con nombres por el pedido del 15-11). La detección (contacto viejo, pedido emparejado) usa el original.
 // 03-12: la condición es la MISMA que muestra la pregunta («ni los nombres…»): quien vio esa promesa, la tiene (también NEXO_DIAG_DEFAULT='ask').
 function _salida(x) {
-  if (!_defaultAsk()) return x;
   var contactos = [], grupos = [];
   try { (_getBLEContacts() || []).forEach(function(c) { contactos.push({ nx: _normId(c.nexoId || c.deviceUUID), name: c.name || c.displayName || '' }); }); } catch (e) {}
   try { var gs = window.bleInterface && window.bleInterface.groups; if (gs && gs.list) Object.keys(gs.list).forEach(function(id) { grupos.push({ gr: id, name: (gs.list[id] && gs.list[id].name) || '' }); }); } catch (e) {}
-  return anonimizarDiag(x, { me: _me(), contactos: contactos, grupos: grupos });
+  return anonimizarDiag(x, { me: _me(), contactos: contactos, grupos: grupos, modo: _defaultAsk() ? 'alias' : 'cola' });
 }
 
 // Síntoma → diagnóstico al desarrollador. Devuelve por qué NO se mandó, o 'enviado' / 'local' (soy el desarrollador).

@@ -5,7 +5,9 @@
 //       lleva el texto en claro; cabe en el límite del relé (64 KB) aunque el diagnóstico sea de ~40 KB (gzip);
 //   (2) el lector lo descifra y recupera síntoma, build y texto idénticos; con otra llave privada NO descifra; un evento alterado se descarta;
 //   (3) sin relé abierto el evento queda en la cola y, cuando hay relés, flush() lo publica y el lector ve los dos;
-//   (4) sin llave pública (canal apagado) no sale nada; el interruptor del diagnóstico apagado lo corta en autodiag.js (lo vigila autodiag.js).
+//   (4) sin llave pública (canal apagado) no sale nada; el interruptor del diagnóstico apagado lo corta en autodiag.js (lo vigila autodiag.js);
+//   (6) decisión del dueño 13-12 (PLAN_DIAGNOSTICO §6): el canal va APAGADO (nadie lo lee desde el 26-11): aunque sea una APK real con
+//       llave, no publica nada y la cola vieja se borra al arrancar. Las comprobaciones (1)–(5) lo encienden a mano (NEXO_DIAG_CHANNEL_ON).
 // Uso: node diagchannel.js [dir_build]
 'use strict';
 const path = require('path');
@@ -25,7 +27,7 @@ const reader = require('../../tools/diag_reader.cjs');
   const { bytesToHex } = await import(require('url').pathToFileURL(path.join(__dirname, '.deps/node_modules/@noble/hashes/utils.js')).href);
   const priv = secp256k1.utils.randomSecretKey(), privHex = bytesToHex(priv), pubHex = bytesToHex(secp256k1.getPublicKey(priv, true));
   const other = bytesToHex(secp256k1.utils.randomSecretKey());
-  global.window = { NEXO_NET_RELAYS: [U1, U2], NEXO_DIAG_CHANNEL_PUB: pubHex };
+  global.window = { NEXO_NET_RELAYS: [U1, U2], NEXO_DIAG_CHANNEL_PUB: pubHex, NEXO_DIAG_CHANNEL_ON: true };
   const { NetLink } = await importSrc('net/net_link.js');
   const DC = await importSrc('ui/diag_channel.js');
   const mkNet = async (urls) => {
@@ -96,7 +98,19 @@ const reader = require('../../tools/diag_reader.cjs');
   const n0 = r1.events.length;
   r.apagado_no_sale = DC.diagChannelAvailable() === false && (await DC.diagChannelSend('x', 'y', 'z', '1')) === false && r1.events.length === n0;
 
-  const keys = ['dos_reles', 'disponible', 'publica', 'en_los_dos_reles', 'etiqueta_y_caducidad', 'contenido_cifrado', 'cabe_en_el_rele', 'lector_recibe_uno', 'lector_descifra', 'otra_llave_no_ve_nada', 'otra_llave_no_descifra', 'evento_alterado_se_descarta', 'sin_rele_en_cola', 'flush_publica', 'lector_ve_los_dos', 'apagado_no_sale', 'dev_no_publica_a_la_real', 'apk_si_publica_a_la_real'];
+  // (6) 13-12: apagado por decisión del dueño: APK real (NEXO_BUILD numérico) con la llave real y sin encenderlo a mano → nada sale
+  delete global.window.NEXO_DIAG_CHANNEL_PUB; delete global.window.NEXO_DIAG_CHANNEL_ON; global.window.NEXO_BUILD = '3330';
+  store.set('nexo_diagch_out', JSON.stringify([{ id: 'viejo', tags: [['expiration', String(Math.floor(Date.now() / 1000) + 3600)]] }]));
+  global.document = { addEventListener() {} };
+  DC.diagChannelInit();
+  const n6 = r1.events.length;
+  const ok6 = await DC.diagChannelSend('zombi', 'prueba', 'texto', '3330');
+  await sleep(200);
+  r.apagado_por_el_duenio = DC.DIAG_CHANNEL_ON === false && DC.diagChannelAvailable() === false && ok6 === false && r1.events.length === n6 &&
+    JSON.parse(store.get('nexo_diagch_out') || '[]').length === 0;
+  delete global.window.NEXO_BUILD;
+
+  const keys = ['apagado_por_el_duenio', 'dos_reles', 'disponible', 'publica', 'en_los_dos_reles', 'etiqueta_y_caducidad', 'contenido_cifrado', 'cabe_en_el_rele', 'lector_recibe_uno', 'lector_descifra', 'otra_llave_no_ve_nada', 'otra_llave_no_descifra', 'evento_alterado_se_descarta', 'sin_rele_en_cola', 'flush_publica', 'lector_ve_los_dos', 'apagado_no_sale', 'dev_no_publica_a_la_real', 'apk_si_publica_a_la_real'];
   const ok = keys.every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGCHANNEL ' + JSON.stringify(r));

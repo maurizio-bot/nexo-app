@@ -20,6 +20,12 @@ import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 
 export var DIAG_CHANNEL_PUB = '03e28bb18b3ce6f1a0c1748b590f8ae73c6d409fe41f1eb660d236b5761f26ef5f';   // pública (hex comprimida, 33 bytes) de tools/diag_keygen.cjs; la privada vive solo en el entorno de Claude (NEXO_DIAG_PRIV)
 export var DIAG_KIND = 1065;
+// Decisión del dueño 13-12 (nexo-private docs/PLAN_DIAGNOSTICO_2026-12-13.md §6): canal APAGADO. Nadie lo lee desde el 26-11 (la tarea
+// horaria de Claude está apagada) y cada diagnóstico salía dos veces: gastaba datos y batería de los probadores y dejaba metadatos
+// (etiqueta de NEXO + IP) 7 días en relés públicos. El código queda entero: si vuelve un lector, se enciende aquí (o una prueba con
+// window.NEXO_DIAG_CHANNEL_ON = true).
+export var DIAG_CHANNEL_ON = false;
+function _on() { return DIAG_CHANNEL_ON || (typeof window !== 'undefined' && window.NEXO_DIAG_CHANNEL_ON === true); }
 var KEY_OUT = 'nexo_diagch_out';
 var TTL_SEC = 7 * 86400, MAX_OUT = 3, MAX_EVENT_CHARS = 60000, SHORT_TEXT = 12000;
 var _utf8 = function(s) { return new TextEncoder().encode(s); };
@@ -35,7 +41,7 @@ export function diagChannelPub() {
   var p = (typeof window !== 'undefined' && typeof window.NEXO_DIAG_CHANNEL_PUB === 'string') ? window.NEXO_DIAG_CHANNEL_PUB : DIAG_CHANNEL_PUB;
   return /^0[23][0-9a-f]{64}$/i.test(p || '') ? p.toLowerCase() : '';
 }
-export function diagChannelAvailable() { return !!diagChannelPub(); }
+export function diagChannelAvailable() { return _on() && !!diagChannelPub(); }
 // 06-12 (revisión de los 230 diagnósticos automáticos del 03–05-12): 188 eran de PRUEBAS (build «dev», HeadlessChrome, 158 NEXO ID
 // distintos: callharness y otras pruebas con su propio Chromium abren los relés públicos reales) y se mezclaban con los de personas
 // reales (cambio_camino, «miniatura: aviso perdido» y «botones: barra sin verse», que esas pruebas provocan a propósito). A la llave
@@ -80,6 +86,7 @@ async function _publish(ev) {
 }
 /** Reintenta lo que quedó en la cola (sin relé abierto la vez anterior). Devuelve cuántos salieron. */
 export async function diagChannelFlush() {
+  if (!_on()) return 0;
   var out = _outLoad(), now = Math.floor(Date.now() / 1000), keep = [], sent = 0;
   for (var i = 0; i < out.length; i++) {
     var ev = out[i];
@@ -94,7 +101,7 @@ export async function diagChannelFlush() {
 }
 /** Manda (sym, info, text) al canal. Resuelve true si algún relé lo aceptó; si no, queda en la cola y se reintenta. */
 export async function diagChannelSend(sym, info, text, build) {
-  var pub = diagChannelPub(); if (!pub) return false;
+  var pub = diagChannelAvailable() ? diagChannelPub() : ''; if (!pub) return false;
   if (!diagChannelRealBuildOk()) { console.log('[DIAGCH] «' + String(sym || '') + '» no se publica: compilación sin número (prueba/local), no es de un usuario'); return false; }
   try {
     var payload = { v: 1, sym: String(sym || ''), info: String(info || ''), build: String(build || ''), at: Date.now(), text: String(text || '') };
@@ -114,6 +121,7 @@ export async function diagChannelSend(sym, info, text, build) {
 export function diagChannelInit() {
   try {
     if (typeof window === 'undefined') return;
+    if (!_on()) { if (_outLoad().length) { _outSave([]); console.log('[DIAGCH] canal apagado (dueño 13-12): cola vieja borrada'); } return; }
     window.__nexoDiagChannel = { send: diagChannelSend, flush: diagChannelFlush, seal: diagChannelSeal, tag: diagChannelTag, pub: diagChannelPub, outbox: _outLoad, available: diagChannelAvailable };
     setTimeout(function() { if (_outLoad().length) diagChannelFlush(); }, 45000);
     document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible' && _outLoad().length) diagChannelFlush(); });
