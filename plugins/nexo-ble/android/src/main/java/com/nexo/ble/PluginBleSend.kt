@@ -30,6 +30,10 @@ internal fun NexoBlePlugin.sendBinaryImpl(call: PluginCall) {
     withMacFor(rawDeviceId) post@{ macNorm ->
         if (macNorm == null) { call.reject("NXID no resuelto a MAC: $rawDeviceId", "NXID_UNRESOLVED"); return@post }
         if (justClosedByUs(macNorm)) { call.reject("Sin enlace con $macNorm (recién cerrado)", "NOT_CONNECTED"); return@post }
+        // 13-12 (colacruzada, relebt R4): sin enlace con esa dirección (ni cliente ni el otro conectado a nuestro servidor; p. ej. cayó una
+        // de las dos conexiones cruzadas) no se encola: la cola de una dirección muerta no drena, se llenaba y daba BLE_BUSY, y la app lo
+        // trataba como contrapresión (~6 min) sin pasar a la otra conexión viva. Como Android (ERROR_DEVICE_NOT_CONNECTED ≠ BUSY).
+        if (gattClients[macNorm] == null && serverConnectedDevices[macNorm] == null) { call.reject("Sin enlace con $macNorm", "NOT_CONNECTED"); return@post }
         val frame = try { BinFrame.encode(header, data) } catch (e: Exception) { call.reject(e.message ?: "trozo binario no válido"); return@post }
         val mtu = negotiatedMtu[macNorm] ?: 23
         val writes = BinFrame.split(frame, (mtu - 3).coerceIn(20, 512))
@@ -195,6 +199,15 @@ internal fun NexoBlePlugin.processWriteQueue(macNorm: String) {
         remLog("WARN", "SEND", "Enlace $macNorm sin terminar MTU/notificaciones en ${WriteRetry.SETUP_WAIT_MAX_MS / 1000} s: se escribe igual")
     }
     clientSetupWaitSince.remove(macNorm)
+    // 13-12 (colacruzada, condición 1 de la revisora): lo ya encolado a una dirección que se quedó sin enlace (ni cliente ni servidor) se
+    // suelta de una vez, sin moler ~9 s por mensaje (WriteRetry) ni llenar la cola: la app ya sigue por la otra conexión (NOT_CONNECTED
+    // en el envío siguiente) y lo perdido lo repite su ventana. Sin onWriteDropped: el contacto no se baja si la otra conexión vive.
+    if (gattClients[macNorm] == null && serverConnectedDevices[macNorm] == null) {
+        val n = synchronized(queue) { val k = queue.size; queue.clear(); k }
+        writeRetryCount.remove(macNorm)
+        if (n > 0) remLog("WARN", "SEND", "Sin enlace con $macNorm: suelto $n trozo(s) en cola (la app sigue por otra conexión)")
+        return
+    }
     val result = sendSingleChunk(item.macNorm, item.rawDeviceId, item.chunk, item.bytes)
     if (!result.sent) {
         // Android rechaza la escritura si aún está ocupado con la anterior (muy frecuente con la radio

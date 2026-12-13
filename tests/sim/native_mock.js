@@ -1687,7 +1687,12 @@ class NativePhone {
           if (q && q.items.length > 0 && q.items.length + writes.length > 500) return c.reject('Cola de escritura llena', 'BLE_BUSY');
           const mid = (self._mid = (self._mid || 0) + 1);
           const first = self._sendSingleChunk(mac, writes[0], { mid, last: writes.length === 1 });
-          if (!first.sent) return c.reject('Sin enlace con ' + mac, 'BLE_BUSY');
+          // 13-12 (colacruzada): sin enlace con esa dirección = NOT_CONNECTED, como el Kotlin (antes BLE_BUSY: la app lo tomaba por cola llena)
+          // conectándose (cliente en el aire o sin terminar la puesta en marcha): el Kotlin lo encola y espera (WriteRetry.waitForClientSetup):
+          // es esperar, no «sin enlace» (condición 2 de la revisora: no gasta reintentos ni baja el contacto)
+          const clW = self.clients.get(mac);
+          if (!first.sent && clW && clW.state === 'connecting') return c.reject('Enlace con ' + mac + ' conectándose', 'BLE_BUSY');
+          if (!first.sent) return c.reject('Sin enlace con ' + mac, self.opts.sinEnlaceBusy ? 'BLE_BUSY' : 'NOT_CONNECTED');
           writes.slice(1).forEach((w, k) => self._sendSingleChunk(mac, w, { mid, last: k === writes.length - 2 }));
           c.resolve({ sent: true, mode: 'queued', deviceId: raw, mtu });
         }, 0);

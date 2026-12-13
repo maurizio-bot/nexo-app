@@ -91,16 +91,18 @@ function cutOne(nA, nB, dev) {
   // C1 (contraprueba #129): enlace vivo y cola nativa llena → se espera (BLE_BUSY) y llega por el MISMO enlace
   const devC = (typeof biA._resolveDeviceIdForNexoId === 'function' && biA._resolveDeviceIdForNexoId(idB, true)) || nB.address;
   const F2 = 'colacruzada2';
-  let busyLeft = 6; const usados = new Set();
+  // contrapresión no cambia de camino: hasta que el simulador tire DE VERDAD ese enlace (NOT_CONNECTED), todo va por el mismo
+  let busyLeft = 6; const usados = new Set(); let caido = false;
   A.win.Capacitor.Plugins.NexoBLE.sendBinary = function (o) {
-    usados.add(norm(o.deviceId));
+    if (!caido) usados.add(norm(o.deviceId));
     if (busyLeft > 0) { busyLeft--; const e = new Error('Cola de escritura llena para ' + o.deviceId); e.code = 'BLE_BUSY'; return Promise.reject(e); }
-    return oSB.apply(this, arguments);
+    return oSB.apply(this, arguments).catch((e) => { if (e && e.code === 'NOT_CONNECTED') caido = true; throw e; });
   };
   try { const p = AS.sendFile(devC, F2, Buffer.alloc(20000, 9).toString('base64'), { type: 'file', to: idB, name: 'y.bin', size: 20000 }); if (p && p.catch) p.catch(() => {}); } catch (e) {}
   r.C1_seg = await waitFor(() => hasB(F2), 60000);
   r.C1_espera_y_llega = r.C1_seg !== null && busyLeft === 0;
   r.C1_mismo_enlace = usados.size === 1 && usados.has(norm(devC));
+  r.C1_usados = [...usados].concat(norm(devC), caido ? 'caido' : '');
   A.win.Capacitor.Plugins.NexoBLE.sendBinary = oSB;
   await sleep(1500);
 
