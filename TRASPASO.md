@@ -4,12 +4,11 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 03:14 México · por `session_011rdCWU64QYF5urjEg4dKXP` (relevo por contexto). Revisora:
+**Escrito:** 13-12-2026 03:18 México · por `session_011rdCWTk3eXhva1BeoMzhUh`. Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
-- **Publicado 55df252 → NEXOCHAT 4e9f5d8, build #3325 en curso** (chatfijo foto/vídeo/voz + I1 corte E1 18-12 + I4 sin nexo-auth).
-  Al verde: comprobar que el AAB `nexo-tienda-1.0.0-3325.aab` salga en artefactos, «### APK 3325» en AREAS/TRASPASO [skip ci], avisar sha a revisora.
+- **### APK 3325 verde** (03:17 México): chatfijo foto/vídeo/voz + I1 + I4; AAB `nexo-tienda-1.0.0-3325.aab` en artefactos. Paquete siguiente: puente «Salió».
 - **En revisión: rev/6fe2c36** (rama `claude/gcpuente-1797151374`): llamada de 3 con puente (A pasa la voz si B y C no se oyen;
   estado 'c' con `h`, voz reenviada tipo 'r'; prueba gcpuente.js roja/verde). Revisora ya aprobó. Verde → `subir.js publicar 6fe2c36`.
   (NOVEDADES de esa rama ya pasa el bloque de 3325 al historial.)
