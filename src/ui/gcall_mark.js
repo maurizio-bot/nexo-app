@@ -22,6 +22,7 @@ import { nexoIdMatchesPk } from './ble_helpers.js';
 var ENC = new TextEncoder();
 export var GM_VER = 2;            // versión de las marcas (mi estado 'c' lleva mv: 2; mv 1 = la 3341, formato anterior → como versión vieja)
 var GM_FRESH_MS = 7000;
+export var GM_STALE_MS = 3000;    // época que no da voz en este rato: se deja cambiar sin marca (el origen se cayó y volvió sin «salió»)
 export var GM_WIN = 128;          // ventana anti-repetición en tramas (como la de SRTP: 64–128); con tramas de 20–60 ms, 2,5–7,7 s           // su 'h' vale este rato (como GHEAR_FRESH_MS)
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 function _rnd32() { var u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] >>> 0; }
@@ -105,19 +106,22 @@ export var markMethods = {
 
   // ¿Lo acepto? Por origen: época vigente y nº no visto. Lo de una época anterior (reingreso, repetición) se descarta.
   // Ventana deslizante por el nº más alto (SRTP, RFC 3711 §3.3.2; APROBACIONES 08:42 punto 2): fuera si ≤ máx − GM_WIN, o ya visto.
-  _vAccept(origin, ep, vseq) {
+  // `fuerte` = marca 'ok' o voz directa. Sin eso (origen 'sin', APROBACIONES 10:38) una trama NO puede cambiar la época ni saltar el nº
+  // más de GM_WIN mientras la época vigente siga viva (GM_STALE_MS): si no, UNA trama falsa callaba al origen (la buena quedaba «vieja»).
+  _vAccept(origin, ep, vseq, fuerte) {
     var g = this.gc; if (!g) return false;
     g.vs = g.vs || {}; g.vold = g.vold || {};
-    var st = g.vs[origin];
+    var st = g.vs[origin], now = Date.now();
+    if (!fuerte && st && now - st.at < GM_STALE_MS && (st.ep !== ep || vseq > st.max + GM_WIN)) return false;
     if (!st || st.ep !== ep) {
       var old = g.vold[origin] = g.vold[origin] || new Set();
       if (old.has(ep)) return false;
       if (st) old.add(st.ep);
-      st = g.vs[origin] = { ep: ep, max: vseq, seen: new Set([vseq]) };
+      st = g.vs[origin] = { ep: ep, max: vseq, seen: new Set([vseq]), at: now };
       return true;
     }
     if (vseq <= st.max - GM_WIN || st.seen.has(vseq)) return false;
-    st.seen.add(vseq);
+    st.seen.add(vseq); st.at = now;
     if (vseq > st.max) { st.max = vseq; st.seen.forEach(function(n) { if (n <= vseq - GM_WIN) st.seen.delete(n); }); }
     return true;
   },
@@ -229,7 +233,7 @@ export var markMethods = {
   _onDirectW(leg, pt) {
     var g = this.gc, pw = this._markParse(pt); if (!pw) return;
     this._relayW(leg, pw);
-    if (!this._vAccept(leg.nx, pw.ep, pw.vseq)) return;
+    if (!this._vAccept(leg.nx, pw.ep, pw.vseq, true)) return;
     if (pw.opus.byteLength > 2 && g.hub && g.hub.play) g.hub.play(leg.nx, new Uint8Array(pw.opus), pw.vseq);
   },
   // Receptor: voz de otro con marca para mí ('s'). Marca que no cuadra, o falta teniendo yo llave → descartada.
@@ -245,11 +249,15 @@ export var markMethods = {
         return;
       }
       if (v === 'nomark') { self._markNoMark(h.origin); return; }
+      // sin marca verificable ('sin'): solo de quien elegí como puente de ese origen o su reserva (APROBACIONES 10:38); otro miembro
+      // podría inventarle voz o, con una época falsa, callarlo
+      var bs = g.bsel && g.bsel[h.origin];
+      if (v === 'sin' && !(bs && (bs.b === via.nx || bs.r === via.nx))) return;
       // (tras comprobar la marca: una copia falsa no tapa a la buena; época y nº van dentro de lo marcado). El flujo por «via» está vivo
       // y cuenta para su pérdida aunque la misma trama ya llegara por otro camino (si no, el más lento parece caído)
       (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now();
       self._lossNote(h.origin + '>' + via.nx, ep, vseq);
-      if (!self._vAccept(h.origin, ep, vseq)) return;
+      if (!self._vAccept(h.origin, ep, vseq, v === 'ok')) return;
       if (v === 'ok') (g.markOk = g.markOk || {})[h.origin] = true;
       var ol = self._leg(h.origin), unv = v === 'sin' || !(g.mk && g.mk.lvl && g.mk.lvl[h.origin] === 'v');
       if (!!ol.unverified !== unv || ol.nomark) { ol.unverified = unv; ol.nomark = false; self._set(null); }

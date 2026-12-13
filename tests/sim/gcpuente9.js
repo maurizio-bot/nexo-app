@@ -19,7 +19,8 @@
 //  C2 identidad falsa del creador (la que sale del ID manda); C3 reingreso (época nueva) + repetición de tramas viejas; C4 enlace
 //  asimétrico (latido y marca para quien NO me oye); C5 vistas desfasadas 2 s; C6 vieja+nueva; C7 tope por ENVÍOS por Bluetooth
 //  (1 origen → 7 receptores); C8 tope Bluetooth dinámico por pérdidas; C9 bytes/s con 9 por Wi-Fi; (08:42) C10 versiones mezcladas
-//  (puente 3341 + mv 2: con llave, solo el mv 2; solo el viejo → la fila nombra al puente); C11 repetición a los 25 s (ventana SRTP).
+//  (puente 3341 + mv 2: con llave, solo el mv 2; solo el viejo → la fila nombra al puente); C11 repetición a los 25 s (ventana SRTP);
+//  (10:38) C12 origen sin llave ('sin'): C, miembro que NO es el puente elegido, inyecta 's' de X con época falsa y nº 2^32−1 → Y sigue oyendo a X.
 // Contraprueba (3329, sin el arreglo): en P1 los dos vecinos comunes reenvían (doble subida) → falla P1. Uso: node gcpuente9.js
 'use strict';
 const { webcrypto } = require('crypto');
@@ -453,12 +454,33 @@ async function c11(r) { // repetición a los 25 s (08:42 punto 2): una trama mar
   hangAll(P); await sleep(150);
 }
 
+async function c12(r) { // CAMBIO 10:38: sin marca verificable, solo el puente elegido (o su reserva) y época nueva / salto solo con 'ok' o directo
+  NOIDS = new Set();
+  const P = await call(['A', 'X', 'Y', 'C'], [['X', 'Y']]);
+  NOIDS.add(P.A.nx); // nadie presenta a X: Y no tiene su llave → 'sin'
+  P.Y.inst.gc.mk = { ids: {}, keys: {}, rid: {} };
+  power(P.A, 100, true); power(P.C, 10, false); // C con batería baja: nunca es el puente (P3)
+  await speak(P, ['A', 'X', 'Y', 'C'], 6000); clear(P);
+  await speak(P, ['X', 'Y'], 2000); await sleep(200);
+  r.C12_antes = heard(P, 'Y', 'X').length;
+  const ly = P.C.inst.gc && P.C.inst.gc.legs.get(P.Y.nx), on = new TextEncoder().encode(P.X.nx);
+  const forja = (ep, vseq) => { const b = new Uint8Array(1 + on.length + 13 + 8); b[0] = on.length; b.set(on, 1); const dv = new DataView(b.buffer, 1 + on.length, 8); dv.setUint32(0, ep); dv.setUint32(4, vseq); b[1 + on.length + 8] = 0; b.fill(9, 1 + on.length + 13); return b; };
+  for (let i = 0; i < 5; i++) { if (ly) P.C.inst._sendTo(ly, forja(0x7A7A7A00 + i, 1 + i), 's'); await sleep(30); }
+  const st = P.Y.inst.gc && P.Y.inst.gc.vs && P.Y.inst.gc.vs[P.X.nx];
+  if (ly && st) P.C.inst._sendTo(ly, forja(st.ep, 0xFFFFFFFF), 's');
+  await sleep(100); clear(P);
+  await speak(P, ['X'], 2000); await sleep(200);
+  r.C12_despues = heard(P, 'Y', 'X').length; r.C12_falsas_oidas = heard(P, 'Y', 'X').filter((x) => x.tag === '9:9:9').length;
+  r.C12 = r.C12_antes >= 25 && r.C12_despues >= 25;
+  NOIDS = new Set(); hangAll(P); await sleep(150);
+}
+
 (async () => {
   const r = { prueba: 'gcpuente9' };
   const solo = process.argv[2];
-  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11 };
+  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12 };
   for (const k of Object.keys(all)) if (!solo || solo === k) { try { await all[k](r); } catch (e) { r['err_' + k] = String(e && e.message); } }
-  const keys = solo ? Object.keys(r).filter((k) => /^[PC]\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11'];
+  const keys = solo ? Object.keys(r).filter((k) => /^[PC]\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12'];
   r.resultado = keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GCPUENTE9 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
