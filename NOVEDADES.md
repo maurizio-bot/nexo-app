@@ -21,12 +21,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Archivos grandes por internet: si no hay conexión directa por Tor ni el mismo Wi-Fi, ya no se atascan a trozos en los relés; esperan con el motivo a la vista y salen solos en cuanto se puede.
-- Diagnóstico más útil: dice cuánto tardó cada paso de un envío o conexión y avisa solo cuando algo se atora.
+- Grupos donde solo escriben los administradores: ahora nadie más puede colar mensajes, ediciones ni fijados por la sincronización o el historial.
+- Diagnóstico: muestra bien el Bluetooth de cada conexión y ya no repite la hora en cada línea.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3352 (13-12-2026)
+- Archivos grandes por internet: si no hay conexión directa por Tor ni el mismo Wi-Fi, ya no se atascan a trozos en los relés; esperan con el motivo a la vista y salen solos en cuanto se puede.
+- Diagnóstico más útil: dice cuánto tardó cada paso de un envío o conexión y avisa solo cuando algo se atora.
 
 ### APK 3348 (13-12-2026)
 - Llamadas de grupo más seguras: nadie puede hacerse pasar por otro ni repetir audio viejo; si quien te pasa la voz de alguien se la traga, se cambia solo de camino.
