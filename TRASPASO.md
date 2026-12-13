@@ -12,10 +12,12 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 14:15 México · por `session_011rdCWWaM4tAgVr75qiwsnF` (A; relevo a ~150k con D1 en revisión; «Sigue A» creado por A).
+**Escrito:** 13-12-2026 14:32 México · por `session_011rdCWUWycLC1PB7Ug6fmY1` (B; relevo a ~150k tras publicar el tren 2; «Sigue B» lo crea B). A: `session_011rdCWWaM4tAgVr75qiwsnF` o su relevo.
 Revisora: `session_011rdCWUSdBJDQW5efc3MMcB` (relevo 14:08) (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
-- **APK 3341 publicada y verde** (puente etapa 2; S1/S1b la corrigen en el tren 2 `claude/tren2-s1`, de B).
+- **APK 3341 publicada y verde.** **Tren 2 PUBLICADO 14:31:** rev/34c56c6 verde #3347 → NEXOCHAT 1a2c597 (D2 + P6c + vaivén + S1 + S1b; arreglo
+  Kotlin 3457685: link_dial.json regenerado + DUP_RSSI_DB en LinkFsmTest). CI de NEXOCHAT en curso: al salir, «APK N» aquí y en AREAS (B26).
+- rev/5f8acdf (S1 solo, rojo fotocalidad «#nexo-est-hint bajo #ble-panel») = INESTABLE: 4/4 verde en local sobre c5b3935 y en su CI. Queda descartado.
 - **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = **fb3ee7e** (rojas 857ffdd): APROBADO 13:58 + CONFIRMADO 14:05 → tren 3 tras el
   tren 2 de B (no publicarlo aparte).
 - **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = **c25c00a** (roja 9cc54db = diaganom2.js, en ci.js; zona aa2b2b6b96): enganche hecho (noack en
@@ -25,9 +27,9 @@ Revisora: `session_011rdCWUSdBJDQW5efc3MMcB` (relevo 14:08) (rama + sha antes de
   NEXOCHAT; no tocar gcall/group_call/link_fsm (tren 2 de B) ni los archivos de D1 mientras se revisa.
 ## Cola
 0. **A (relevo):** S2 diseño + rojas a la revisora (arriba); D1 c25c00a según lo que diga la revisora.
-1. **S1 puente b12f829: APROBADO + CONFIRMADO (APROBACIONES 13:05) → al tren tras D2 y P6c/vaivén. Luego S1b (ventana débil al abrir el tramo: «tengo llave por tramo» en la señal 1-a-1 autenticada), primero de seguridad.**
+1. **B (relevo):** confirmar la APK del tren 2 (TRASPASO/AREAS, «### APK N» en NOVEDADES con el paquete siguiente); luego el paquete de seguridad que le
+   reparta la revisora (S3 `gsCan` si S2 sigue con A), diseño + roja primero, sin tocar los archivos de S2/D1. Tren 3 de A: grandes + D1.
 2. **Seguridad primero (coordinador 13-12, prueba 3341; privado `seguridad/COLA_3341.md` 9f3758c manda en el detalle), justo tras el puente y por delante de lo no-seguridad sin código, cada una con roja antes y CONFIRMADO del escriba antes de publicar:** S2 E1 de control (E-2+E-3+P-17) → S3 grupo solo-admin con `gsCan` único (E-5, `ghr`) → S4 N10+M5+P-5+P-6 reapunte con kx (16 E1) → S5 en reposo E-4+P-26+P-27+I2 (15) → S6 diagnósticos E-6+P-31 técnico → S7 Fénix fq/H4+P-23 (16 E2) + P-21/P-18/P-24/P-22/P-25 técnicos + P-19 verde en CI → S8 buzón E-7+P-12+P-13+P-16 → S9 primer contacto E-11+P-14+P-15 → S10 P-1+P-29 → S11 14A (16 E3) → S12 I3 → S13 tandas chicas (2 por paquete). Decisiones del dueño P-19/E-8/P-20/P-21/P-24/P-31/P-32/P-33e-f: APROBACIONES 13-12 17:40 (ya en S6, S7, S13).
-3. Al APROBADO de cada diseño (ramas ya hechas, siguen): arreglo en su rama sobre la roja (sin tocar la prueba), zona, y al tren: puente → P6c → vaivén → «no probó» → grandes → D1 → D2 (A y B en paralelo).
 4. Registrar en ci.js cada roja al arreglarla. INVESTIGACION al día (P6c y «no probó», c2fea6d). Revisora: archivos por relés hecho.
 ## Esperando al dueño
 - Registro crudo de diagnósticos (o NEXO_DIAG_PRIV en el entorno) para confirmar ab2f, vaivén y «no probó».
