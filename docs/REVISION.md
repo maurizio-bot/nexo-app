@@ -51,6 +51,7 @@
    implementar, `git fetch` y leerlo; sin entrada APROBADO no se implementa (mientras, otro pendiente).
 8. **Regla nueva = revisar choques**: antes de aplicar una regla, comprobar CLAUDE.md, REVISION.md, REVISORA.md y TRASPASO; si choca,
    decidir cuál manda y dejar una sola versión.
+9. La revisora valida contra el diseño aprobado y `docs/APROBACIONES.md`; el coordinador hace la validación final y anota CAMBIOS ahí.
 
 ## Sesiones
 

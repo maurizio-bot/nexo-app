@@ -16,12 +16,15 @@
   «sin verificar», gcpuente9 P11–P13. Falta: zona, commit, rebase sobre la etapa 1 publicada, revisora y subir.
 - Lo que no se hizo de D1 resto: eventos ANOM y T (etapas) — paquete aparte tras el puente.
 ## Cola
-1. **Puente v2 etapas 2 y 3**: etapa 3 = punto 6 (video vía puente solo por Wi-Fi; 'k' con origen) y tope 9 por Wi-Fi / BLE
+1. **CAMBIOS del coordinador al puente etapa 1 (APROBACIONES 1e59104), prioridad máxima antes de cualquier función nueva:** las 5 fallas,
+   con prueba roja primero; el 1 y el 2 (origen autenticado y número del origen dentro del paquete autenticado) van juntos en la etapa 2.
+   La revisora no aprueba etapas sin revisar esos puntos.
+2. **Puente v2 etapas 2 y 3**: etapa 3 = punto 6 (video vía puente solo por Wi-Fi; 'k' con origen) y tope 9 por Wi-Fi / BLE
    dinámico (APROBACIONES 13-12 06:17). Notas en `docs/PUENTE_LLAMADA.md` §Implementación.
-2. D1 resto: ANOM y T; luego **D2** batería (cc/temperatura).
-3. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
+3. D1 resto: ANOM y T; luego **D2** batería (cc/temperatura).
+4. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
    otro (nativo vivo); al rehacer sale MTU_MINIMA 23 en un par que ya negoció 517 (2.º enlace) → SIN_AVANCE → net.
-4. Cola de la revisora: P6c («Sin clave» cada 5 s; _e1Wait no aplica si _e1Of da null), enlace «no probó», escaneo tablet ab2f,
+5. Cola de la revisora: P6c («Sin clave» cada 5 s; _e1Wait no aplica si _e1Of da null), enlace «no probó», escaneo tablet ab2f,
    archivos grandes por relés (tope diario por destinatario, ráfaga de ✓, since viejo = MB repetidos, sin WD/Wi-Fi local para 25 MB).
 - **Arreglo pendiente (dueño 12-12):** quien NO está en mi lista SALE en el escaneo, sí o sí; quien sí está, no. Tablet ab2f NO.
 - **Arreglo pendiente (dueño 12-12 02:05):** en modo silencio, que el cierre de turno con texto se NIEGUE (gancho_silencio.js).
