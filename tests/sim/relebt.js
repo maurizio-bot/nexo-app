@@ -1,0 +1,122 @@
+// 13-12 (orden del coordinador 15:05, diagnóstico 13:46 nx1e50c95d; diseño APROBADO 15:33): msg1796356543487o90v78xcv a …c283 —
+// «[ChatStream] Texto ya guardado en un relé: no reenvío»— 46 h sin ✓✓ aunque había Bluetooth listo con ese contacto. Causa raíz: un
+// texto con solo el ✓ del relé queda 'sent'; la cola de pendientes (_isResendable / vaultGetPendingMessages) excluye 'sent' y el flujo
+// por internet se rinde sin republicar; pasarlo al camino directo que aparece dependía SOLO de la sincronía del otro (ss/sr por seq
+// salta huecos si el otro ya tiene un seq mayor; S1 pide su app despierta, versión y firma). Como Briar/Bramble (reofrece lo no
+// confirmado en cada conexión nueva por cualquier transporte, con retroceso), al quedar listo un enlace DIRECTO lo propio en 'sent'
+// sin ✓✓ sale una vez por él (callado, mapa _syncResent, nunca a relés).
+// R1: hueco — A tiene M1 'sent' (✓ del relé) y M2 entregado con seq mayor; B tiene M2 y no M1; B sin S1 (versión vieja) → al volver el
+//     Bluetooth, M1 llega a B y A ve ✓✓, sin sobres nuevos a relés.
+// R2: B YA tenía M3 (por el relé) pero su ✓✓ se perdió → tras el enlace, A ve ✓✓ y B guarda una sola copia.
+// C1 (contraprueba): un mensaje ya con ✓✓ en A no sale otra vez.
+// Uso: node relebt.js <dir_build>
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const buildDir = path.resolve(process.argv[2]);
+const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noL2: true };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
+const logs = [];
+const T0 = Date.now();
+const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
+async function boot(name, native) {
+  const vc = new VirtualConsole();
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${ts()} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
+    url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
+  });
+  const win = dom.window;
+  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  await sleep(800);
+  return { name, native, win };
+}
+const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+async function openChatWith(p, name) {
+  let row; for (let i = 0; i < 300 && !row; i++) { row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((r) => (r.querySelector('.ble-contact-name') || {}).textContent === name); if (!row) await sleep(100); }
+  click(p.win, row); await sleep(400); return !!row;
+}
+function sendText(p, t) { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); }
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; await sleep(200); } return null; }
+const idOf = (m) => m.msgId || m.messageId;
+
+(async () => {
+  const radio = new Radio();
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
+  [nA, nB].forEach((n) => { radio.add(n); n.load(); });
+  const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
+  const biA = A.win.bleInterface, biB = B.win.bleInterface;
+  const idA = biA.localNexoId.toLowerCase(), idB = biB.localNexoId.toLowerCase();
+  const r = { prueba: 'relebt', build: path.basename(buildDir) };
+
+  // Emparejar por Bluetooth y fijar la sesión con un texto en cada sentido
+  biA.togglePanel(); let add = null;
+  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !biA.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
+  if (!add) { console.log('RELEBT ' + JSON.stringify({ prueba: 'relebt', resultado: 'FALLO', error: 'no empareja' })); process.exit(1); }
+  click(A.win, add); await sleep(1500);
+  if (A.win.document.getElementById('ble-panel').classList.contains('active')) biA.togglePanel();
+  await openChatWith(A, 'B'); sendText(A, 'hola B');
+  r.emparejados = (await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola B'), 30000)) !== null;
+  await openChatWith(B, 'A'); sendText(B, 'hola A'); await sleep(2500);
+  const base = (await A.win.vaultLoadMessages(idB)).find((m) => m.content === 'hola B');
+  const baseB = (await B.win.vaultLoadMessages(idA)).find((m) => m.content === 'hola B');
+  r.base_entregada = !!base && !!baseB;
+
+  // B fuera de alcance de Bluetooth (y sin internet: este simulacro no tiene relés)
+  radio.block(nA, nB);
+  await waitFor(() => !biA._bleReadyFor(idB), 15000);
+  r.B_fuera = !biA._bleReadyFor(idB);
+  // B «versión vieja»: sin la sincronía por tramos S1 (la única que hoy compara huellas)
+  try { biB.ackSystem._syncStart = function () {}; biA.ackSystem._syncStart = function () {}; } catch (e) {}
+
+  const now = Date.now(), s0 = (typeof base.seq === 'number' ? base.seq : 0);
+  const mk = (id, txt, st, seq, ts0) => Object.assign({}, base, { msgId: id, messageId: id, id: id, content: txt, text: txt, status: st, seq: seq, timestamp: ts0, _own: true });
+  const M1 = 'msg' + (now - 300000) + 'relebt1', M2 = 'msg' + (now - 240000) + 'relebt2', M3 = 'msg' + (now - 200000) + 'relebt3', M4 = 'msg' + (now - 180000) + 'relebt4';
+  // A: M1 con solo el ✓ del relé; M2 entregado (seq mayor); M3 con ✓ del relé que B YA tiene; M4 ya con ✓✓ (contraprueba)
+  await A.win.vaultAppendMessage(idB, mk(M1, 'por el relé 1', 'sent', s0 + 1, now - 300000));
+  await A.win.vaultAppendMessage(idB, mk(M2, 'entregado 2', 'delivered', s0 + 2, now - 240000));
+  await A.win.vaultAppendMessage(idB, mk(M3, 'ya lo tiene 3', 'sent', s0 + 3, now - 200000));
+  await A.win.vaultAppendMessage(idB, mk(M4, 'con doble 4', 'delivered', s0 + 4, now - 180000));
+  const rx = (id, txt, seq, ts0) => Object.assign({}, baseB, { msgId: id, messageId: id, id: id, content: txt, text: txt, seq: seq, timestamp: ts0 });
+  await B.win.vaultAppendMessage(idA, rx(M2, 'entregado 2', s0 + 2, now - 240000));
+  await B.win.vaultAppendMessage(idA, rx(M3, 'ya lo tiene 3', s0 + 3, now - 200000));
+  await B.win.vaultAppendMessage(idA, rx(M4, 'con doble 4', s0 + 4, now - 180000));
+
+  // Cuántas veces sale cada id de A hacia B (cualquier camino) desde aquí
+  const outs = {};
+  const AS = biA.ackSystem;
+  const oSWR = AS.sendWithRetry.bind(AS), oSCM = AS.sendChunkedMessage.bind(AS);
+  AS.sendWithRetry = function (d, txt, mid) { outs[mid] = (outs[mid] || 0) + 1; return oSWR.apply(null, arguments); };
+  AS.sendChunkedMessage = function (d, txt, o, mid) { outs[mid] = (outs[mid] || 0) + 1; return oSCM.apply(null, arguments); };
+  let relays = 0;
+  try { const n = biA.net; if (n && typeof n.publish === 'function') { const op = n.publish.bind(n); n.publish = function () { relays++; return op.apply(null, arguments); }; } } catch (e) {}
+
+  // Vuelve el Bluetooth
+  radio.unblock(nA, nB);
+  try { biA.openChat(idB); } catch (e) {}
+  r.bt_de_nuevo = (await waitFor(() => !!biA._bleReadyFor(idB), 45000)) !== null;
+  const stA = async (id) => ((await A.win.vaultLoadMessages(idB)).find((m) => idOf(m) === id) || {}).status;
+  const hasB = async (id) => (await B.win.vaultLoadMessages(idA)).filter((m) => idOf(m) === id).length;
+  // R1: M1 (hueco de seq, sin S1) llega a B y A ve ✓✓
+  r.R1_llega_a_B = (await waitFor(async () => (await hasB(M1)) === 1, 60000)) !== null;
+  r.R1_A_ve_doble = (await waitFor(async () => /delivered|read/.test(String(await stA(M1))), 20000)) !== null;
+  // R2: M3 (B ya lo tenía) → A ve ✓✓ y B guarda una sola copia
+  r.R2_A_ve_doble = (await waitFor(async () => /delivered|read/.test(String(await stA(M3))), 30000)) !== null;
+  r.R2_una_copia = (await hasB(M3)) === 1;
+  await sleep(3000);
+  // Contrapruebas
+  r.C1_con_doble_no_sale = !outs[M4];
+  r.C2_una_salida_por_id = !Object.keys(outs).some((k) => outs[k] > 1);
+  r.C3_nada_a_reles = relays === 0;
+  r.C4_M1_no_baja_a_pendiente = !/pending|sending|failed/.test(String(await stA(M1)));
+  r.salidas = outs;
+  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
+  const ok = Object.keys(r).filter((k) => /^(R\d|C\d|emparejados|base_|B_fuera|bt_de)/.test(k)).every((k) => r[k] === true) && r.errores.length === 0;
+  r.resultado = ok ? 'OK' : 'FALLO';
+  if (!ok) fs.writeFileSync(path.join(__dirname, 'relebt.log'), logs.join('\n'));
+  console.log('RELEBT ' + JSON.stringify(r));
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.error('RELEBT FALLO:', e && e.stack); process.exit(1); });
