@@ -1,7 +1,7 @@
 # Puente de llamada robusto (3–9 participantes, voz y video) — diseño v2 (13-12)
 
-> **Estado del documento (13-12):** EN REVISIÓN DEL COORDINADOR · tipo: diseño · base: investigación `docs/investigacion/puente_llamada.md`
-> (SFU en cascada, Jami, Briar, Bridgefy, BitChat, Babel/BATMAN) · no se implementa hasta su OK · índice: `docs/INDICE.md`
+> **Estado del documento (13-12):** APROBADO por el coordinador (f2aa17e) · tipo: diseño · base: investigación `docs/investigacion/puente_llamada.md`
+> (SFU en cascada, Jami, Briar, Bridgefy, BitChat, Babel/BATMAN) · índice: `docs/INDICE.md`
 > La revisora revisa el código contra este documento (cada punto con su prueba).
 
 **Hoy (`group_call.js`, APK 3327/3329):** todo vecino común reenvía la voz (audio doble, subida ×N); con 3 y el puente que sale, B y C
