@@ -105,7 +105,6 @@ dependencies {
     
     implementation project(':capacitor-android')
     implementation project(':capacitor-cordova-android-plugins')
-    implementation project(':capacitor-nexo-auth')
     implementation project(':nexo-ble')
     
     testImplementation "junit:junit:$junitVersion"

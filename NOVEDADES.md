@@ -21,11 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: si dos personas se borran y quieren volver a agregarse, ahora se ven en «Agregar», aunque sigan juntas en un grupo.
+- Arreglado: un vídeo, foto o nota de voz que mandas como respuesta ya no se va a otro chat si cambias de chat mientras se prepara.
+- Más seguro: un mensaje cifrado repetido de una versión vieja ya no entra dos veces.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3323 (12-12-2026)
+- Arreglado: si dos personas se borran y quieren volver a agregarse, ahora se ven en «Agregar», aunque sigan juntas en un grupo.
 
 ### APK 3320 (12-12-2026)
 - Deslizar en un chat trae al momento lo que le falte a cualquiera de los dos, aunque sean muchos mensajes.

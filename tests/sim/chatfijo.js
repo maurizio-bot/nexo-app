@@ -4,6 +4,8 @@
 //  V1  A responde (deslizando) a un mensaje del chat con B con un vídeo de la galería; mientras se prepara la previa, A se va al
 //      chat con C. El vídeo queda en el chat con B, con la cita, y a B le llega con la cita;
 //  V2  en el chat con C no aparece (ni guardado ni dibujado);
+//  F1  igual con una FOTO de la galería: se cambia a C mientras se reduce (compresión asíncrona) → queda en B con la cita, no en C;
+//  N1  nota de voz: A empieza a grabar respondiendo en el chat con B, pasa al chat con C y la suelta → va a B con su cita, no a C.
 // Contraprueba (sin el arreglo): el vídeo queda en el chat con C, sin cita. Uso: node chatfijo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -32,6 +34,19 @@ async function boot(name, native) {
       let n = 0; win.URL.createObjectURL = () => 'blob:sim/' + name + (++n); win.URL.revokeObjectURL = () => {};
       // La previa del vídeo se entrega cuando la prueba quiere (= recodificar tarda)
       win.__previewGo = null;
+      // Reducir la foto tarda: la imagen «carga» (aquí: falla y se usa la original) cuando la prueba quiere
+      win.__imgGo = null;
+      win.Image = class { set src(v) { this._s = v; win.__imgGo = () => { win.__imgGo = null; if (this.onerror) this.onerror(new win.Event('error')); }; } get src() { return this._s; } };
+      win.navigator.mediaDevices = { getUserMedia: () => Promise.resolve({ getTracks: () => [{ readyState: 'live', stop() {} }] }) };
+      win.MediaRecorder = class {
+        constructor() { this.state = 'inactive'; }
+        static isTypeSupported(t) { return t === 'audio/webm'; }
+        start() { this.state = 'recording'; }
+        pause() { if (this.state === 'recording') this.state = 'paused'; }
+        resume() { if (this.state === 'paused') this.state = 'recording'; }
+        requestData() {}
+        stop() { this.state = 'inactive'; if (this.ondataavailable) this.ondataavailable({ data: new win.Blob([new Uint8Array(6000).fill(7)], { type: 'audio/webm' }) }); if (this.onstop) this.onstop(); }
+      };
       win.NEXO_makeVideoPreview = () => new Promise((res) => { win.__previewGo = () => { const b = new win.Blob([new Uint8Array(6 * 1024).fill(7)], { type: 'video/webm' }); b.thumb = 'T'.repeat(500); res(b); }; });
     },
   });
@@ -90,8 +105,12 @@ async function pick(p, files) {
   const bubbles = (p) => Array.from(p.win.document.querySelectorAll('#messages-container .message:not(.progress-placeholder)'));
   r.llego_texto = await waitFor(() => bubbles(A).some((m) => m.textContent.indexOf('mira esto B') >= 0), 15000);
   const s0 = bubbles(A).find((m) => m.textContent.indexOf('mira esto B') >= 0);
-  if (s0) { const pe = (type, x) => s0.dispatchEvent(new A.win.MouseEvent(type, { bubbles: true, clientX: x, clientY: 300 })); pe('pointerdown', 100); pe('pointermove', 150); pe('pointermove', 190); pe('pointerup', 190); await sleep(400); }
-  r.barra = !!A.win.document.getElementById('reply-bar');
+  const replyB = async () => {
+    const m = bubbles(A).find((x) => x.textContent.indexOf('mira esto B') >= 0);
+    if (m) { const pe = (type, x) => m.dispatchEvent(new A.win.MouseEvent(type, { bubbles: true, clientX: x, clientY: 300 })); pe('pointerdown', 100); pe('pointermove', 150); pe('pointermove', 190); pe('pointerup', 190); await sleep(400); }
+    return !!A.win.document.getElementById('reply-bar');
+  };
+  r.barra = s0 ? await replyB() : false;
   // Vídeo de la galería → revisión → Enviar; mientras se prepara, A se va al chat con C
   A.win.NEXO_FILE_REVIEW = false;
   await pick(A, [{ name: 'clip.mp4', type: 'video/mp4', bytes: Buffer.alloc(10 * 1024, 3) }]);
@@ -111,5 +130,39 @@ async function pick(p, files) {
   r.V1_con_cita = !!(enB[0] && enB[0].attachmentMeta && enB[0].attachmentMeta.rp && enB[0].attachmentMeta.rp.s && String(enB[0].attachmentMeta.rp.s).indexOf('mira esto B') >= 0);
   r.V2_no_en_C = enC.length === 0 && !bubbles(A).some((m) => m.querySelector('video, .video-thumb, [data-attachment-type="video"]'));
   r.V1_B_recibe_con_cita = await waitFor(async () => (await vids(B, idA)).some((m) => m.attachmentMeta && m.attachmentMeta.rp), 20000);
-  finish(r.barra && r.V1_en_chat_B && r.V1_con_cita && r.V2_no_en_C && r.V1_B_recibe_con_cita !== null);
+  const okV = r.barra && r.V1_en_chat_B && r.V1_con_cita && r.V2_no_en_C && r.V1_B_recibe_con_cita !== null;
+  const conCita = (m) => !!(m && m.attachmentMeta && m.attachmentMeta.rp && String(m.attachmentMeta.rp.s || '').indexOf('mira esto B') >= 0);
+  const deTipo = async (p, chat, ty) => (await p.win.vaultLoadMessages(chat)).filter((m) => m.attachmentType === ty);
+  // F1: foto de la galería; se cambia a C mientras se reduce
+  await closeChat(A); await openChatWith(A, 'B');
+  r.F1_barra = await replyB();
+  await pick(A, [{ name: 'foto.jpg', type: 'image/jpeg', bytes: Buffer.alloc(8 * 1024, 5) }]);
+  const revF = A.win.document.getElementById('nexo-gallery-review');
+  if (revF) click(A.win, revF.querySelector('#nexo-grev-send'));
+  r.F1_reduciendo = await waitFor(() => typeof A.win.__imgGo === 'function', 8000);
+  await closeChat(A); await openChatWith(A, 'C');
+  if (A.win.__imgGo) A.win.__imgGo();
+  await waitFor(async () => (await deTipo(A, idB, 'image')).length + (await deTipo(A, idC, 'image')).length > 0, 10000);
+  await sleep(800);
+  const fB = await deTipo(A, idB, 'image'), fC = await deTipo(A, idC, 'image');
+  r.F1_en_B_con_cita = fB.length === 1 && conCita(fB[0]);
+  r.F1_no_en_C = fC.length === 0;
+  r.F1_B_recibe_con_cita = await waitFor(async () => (await deTipo(B, idA, 'image')).some(conCita), 20000);
+  const okF = r.F1_barra && r.F1_reduciendo !== null && r.F1_en_B_con_cita && r.F1_no_en_C && r.F1_B_recibe_con_cita !== null;
+  // N1: nota de voz empezada en B (respondiendo), soltada ya en el chat con C
+  await closeChat(A); await openChatWith(A, 'B');
+  r.N1_barra = await replyB();
+  const inp = A.win.document.getElementById('message-input'); inp.value = ''; inp.dispatchEvent(new A.win.Event('input', { bubbles: true }));
+  click(A.win, A.win.document.getElementById('send-btn')); await sleep(700);
+  r.N1_grabando = !!A.win.document.getElementById('voice-send');
+  await closeChat(A); await openChatWith(A, 'C');
+  click(A.win, A.win.document.getElementById('voice-send'));
+  await waitFor(async () => (await deTipo(A, idB, 'audio')).length + (await deTipo(A, idC, 'audio')).length > 0, 10000);
+  await sleep(800);
+  const nB2 = await deTipo(A, idB, 'audio'), nC2 = await deTipo(A, idC, 'audio');
+  r.N1_en_B_con_cita = nB2.length === 1 && conCita(nB2[0]);
+  r.N1_no_en_C = nC2.length === 0;
+  r.N1_B_recibe_con_cita = await waitFor(async () => (await deTipo(B, idA, 'audio')).some(conCita), 20000);
+  const okN = r.N1_barra && r.N1_grabando && r.N1_en_B_con_cita && r.N1_no_en_C && r.N1_B_recibe_con_cita !== null;
+  finish(okV && okF && okN);
 })().catch((e) => { console.log('CHATFIJO ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(path.join(__dirname, 'last_logs_chatfijo.txt'), logs.join('\n')); process.exit(1); });
