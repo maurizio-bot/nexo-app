@@ -112,7 +112,7 @@ object NetBgHome {
         save(ctx) {
             synchronized(outLock) {
                 var n = 0
-                try { (ctx.filesDir.listFiles() ?: emptyArray()).forEach { f -> if (f.isFile && f.name.startsWith(NetBgSaved.BLOB_PREFIX) && f.name.removeSuffix(".nxtmp") !in keep && f.delete()) n++ } } catch (e: Throwable) { }
+                try { (ctx.filesDir.listFiles() ?: emptyArray()).forEach { f -> if (f.isFile && f.name.startsWith(NetBgSaved.BLOB_PREFIX) && (AtRestStore.tmpBase(f.name) ?: f.name) !in keep && f.delete()) n++ } } catch (e: Throwable) { }
                 n > 0
             }
         }
