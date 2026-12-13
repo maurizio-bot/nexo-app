@@ -1,0 +1,119 @@
+diff -ru a/tests/sim/gancho_silencio.js b/tests/sim/gancho_silencio.js
+--- a/tests/sim/gancho_silencio.js	2026-12-13 18:14:12.158536343 +0000
++++ b/tests/sim/gancho_silencio.js	2026-12-13 18:14:12.184551485 +0000
+@@ -3,8 +3,9 @@
+ //   UserPromptSubmit: si el mensaje es del dueño (no aviso del sistema, ni de otra sesión, ni send_later) apunta la hora. Si el dueño
+ //     lleva > AUSENTE_MIN sin escribir, inyecta MODO AUSENTE: cero texto salvo lo indispensable.
+ //   SessionStart: lo mismo (una sesión nueva nace sin dueño = ausente).
+-//   Stop: con el dueño ausente, si el turno dejó más de TOPE_CHARS de texto, lo apunta (builds/silencio.log) y frena UNA vez (exit 2)
+-//     para que la sesión lo vea; con stop_hook_active deja pasar (nunca atrapa). La revisora mira silencio.log.
++//   Stop (REGLA 1, dueño 13-12, manda sobre lo de 11-12): esté o no el dueño, un turno que deja texto distinto de «.» (salvo el
++//     traspaso, que empieza con TRASPASO) se apunta en builds/silencio.log y se frena (exit 2); con stop_hook_active se apunta
++//     «repite» y deja pasar (nunca atrapa). La revisora mira silencio.log.
+ // Prueba: node tests/sim/gancho_silencio.test.js
+ 'use strict';
+ const fs = require('fs');
+@@ -22,8 +23,11 @@
+   return !/SYSTEM NOTIFICATION|<system-reminder>|<task-notification|<other-session|<cross-session|<webhook-payload|<wake\b|scheduled task|Vuelta revisora|^Revisora[ :(]|^Ejecutor[ :(]/i.test(t);
+ }
+ const ausente = (st, ahora) => !st.dueno || (ahora - st.dueno) > AUSENTE_MIN * 60000;
+-const AVISO = (st) => 'MODO AUSENTE (regla permanente del dueño, CLAUDE.md): el dueño no escribe ' + (st.dueno ? 'desde hace ' + Math.round((Date.now() - st.dueno) / 60000) + ' min' : 'en esta sesión') +
+-  '. Cero texto en el chat: sin resúmenes, estados ni confirmaciones. Solo lo indispensable (algo que se sale o una decisión suya), en una línea. Trabajar en silencio.';
++const AVISO = (st) => 'REGLA 1 (dueño 13-12, CLAUDE.md): cero texto en el chat del dueño; todo turno termina SOLO con «.» (el dueño no escribe ' + (st.dueno ? 'desde hace ' + Math.round((Date.now() - st.dueno) / 60000) + ' min' : 'en esta sesión') +
++  '). Única excepción: el traspaso al relevar (texto que empieza con «' + TRASPASO + '»). Lo demás va por send_message (al coordinador) o al repo.';
++// REGLA 1 (dueño 13-12): el texto permitido al cerrar un turno es «.» (o nada); el traspaso de contexto al relevar empieza con TRASPASO.
++const TRASPASO = 'Traspaso de contexto:';
++const permitido = (t) => t === '' || t === '.' || t.startsWith(TRASPASO);
+ // Texto del último turno (desde el último mensaje de usuario) en la transcripción jsonl.
+ function textoTurno(transcript) {
+   let lineas; try { lineas = fs.readFileSync(transcript, 'utf8').trim().split('\n'); } catch (e) { return ''; }
+@@ -63,15 +67,17 @@
+   if (ev === 'UserPromptSubmit' && esDelDueno(entrada.prompt)) { st.dueno = ahora; grabar(f, st); return conExtra(''); }
+   if (ev === 'UserPromptSubmit' || ev === 'SessionStart') return conExtra(ausente(st, ahora) ? AVISO(st) : '');
+   if (ev === 'Stop') {
+-    if (entrada.stop_hook_active || !ausente(st, ahora)) return { code: 0 };
+-    const n = textoTurno(entrada.transcript_path).length;
+-    if (n <= TOPE_CHARS) return { code: 0 };
+-    try { const d = path.join(root, 'builds'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'silencio.log'), new Date(ahora).toISOString() + ' ' + entrada.session_id + ' ' + n + '\n'); } catch (e) { /* */ }
+-    return { code: 2, err: 'MODO AUSENTE: este turno dejó ' + n + ' caracteres de texto con el dueño ausente (tope ' + TOPE_CHARS + '). No escribas más: cierra sin texto y en adelante trabaja en silencio.' };
++    // REGLA 1 (dueño 13-12): esté o no el dueño, el turno cierra solo con «.». Se apunta siempre; frena salvo en la 2.ª pasada
++    // (stop_hook_active: nunca atrapa en bucle; la revisora ve silencio.log con la marca «repite»).
++    const t = textoTurno(entrada.transcript_path);
++    if (permitido(t)) return { code: 0 };
++    try { const d = path.join(root, 'builds'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'silencio.log'), new Date(ahora).toISOString() + ' ' + entrada.session_id + ' ' + t.length + (entrada.stop_hook_active ? ' repite' : '') + (ausente(st, ahora) ? '' : ' dueño-presente') + '\n'); } catch (e) { /* */ }
++    if (entrada.stop_hook_active) return { code: 0 };
++    return { code: 2, err: 'REGLA 1 (dueño 13-12): este turno dejó ' + t.length + ' caracteres en el chat. Prohibido: cierra el turno escribiendo solo «.». Lo que deba saber el dueño va al coordinador por send_message; entre sesiones, send_message o el repo. Única excepción: el traspaso al relevar, empezando con «' + TRASPASO + '».' };
+   }
+   return { code: 0 };
+ }
+-module.exports = { esDelDueno, textoTurno, manejar, extrasV3, AUSENTE_MIN, TOPE_CHARS };
++module.exports = { esDelDueno, textoTurno, manejar, extrasV3, permitido, TRASPASO, AUSENTE_MIN, TOPE_CHARS };
+ if (require.main === module) {
+   let raw = ''; process.stdin.on('data', (d) => { raw += d; }).on('end', () => {
+     let e = {}; try { e = JSON.parse(raw); } catch (x) { /* */ }
+diff -ru a/tests/sim/gancho_silencio.test.js b/tests/sim/gancho_silencio.test.js
+--- a/tests/sim/gancho_silencio.test.js	2026-12-13 18:14:12.164808971 +0000
++++ b/tests/sim/gancho_silencio.test.js	2026-12-13 18:14:12.184830232 +0000
+@@ -14,27 +14,36 @@
+   'Revisora (01:02): vas en 224k', '<other-session nonce="1">hola</other-session>', '']) assert.ok(!G.esDelDueno(p), p);
+ // Sesión nueva: ausente desde el inicio
+ let r = G.manejar('SessionStart', { session_id: 's1' }, T0, tmp);
+-assert.ok(/MODO AUSENTE/.test(r.out));
++assert.ok(/REGLA 1/.test(r.out));
+ // El dueño escribe: presente, sin aviso
+ G.manejar('UserPromptSubmit', { session_id: 's1', prompt: 'sigue' }, T0, tmp);
+ r = G.manejar('UserPromptSubmit', { session_id: 's1', prompt: '[SYSTEM NOTIFICATION] vuelta' }, T0 + 5 * MIN, tmp);
+ assert.ok(!r.out);
+-// Pasan 11 min sin el dueño: aviso
++// Pasan 11 min sin el dueño: aviso de la REGLA 1
+ r = G.manejar('UserPromptSubmit', { session_id: 's1', prompt: '[SYSTEM NOTIFICATION] vuelta' }, T0 + 11 * MIN, tmp);
+-assert.ok(/MODO AUSENTE/.test(r.out));
+-// Stop con texto largo y dueño ausente: frena una vez y lo apunta
++assert.ok(/REGLA 1/.test(r.out));
+ const tr = path.join(tmp, 't.jsonl');
+ const linea = (o) => JSON.stringify(o) + '\n';
+-fs.writeFileSync(tr, linea({ type: 'user', message: { content: 'aviso' } }) + linea({ type: 'assistant', message: { content: [{ type: 'text', text: 'x'.repeat(400) }] } }));
+-r = G.manejar('Stop', { session_id: 's1', transcript_path: tr }, T0 + 12 * MIN, tmp);
+-assert.strictEqual(r.code, 2);
++const turno = (txt, u) => fs.writeFileSync(tr, linea({ type: 'user', message: { content: u || 'aviso' } }) + linea({ type: 'assistant', message: { content: [{ type: 'text', text: txt }] } }));
++const stop = (extra) => G.manejar('Stop', Object.assign({ session_id: 's1', transcript_path: tr }, extra || {}), T0 + 12 * MIN, tmp);
++// Texto largo: frena y apunta; 2.ª pasada apunta «repite» y deja pasar
++turno('x'.repeat(400));
++assert.strictEqual(stop().code, 2);
+ assert.ok(fs.readFileSync(path.join(tmp, 'builds', 'silencio.log'), 'utf8').includes('s1 400'));
+-assert.strictEqual(G.manejar('Stop', { session_id: 's1', transcript_path: tr, stop_hook_active: true }, T0 + 12 * MIN, tmp).code, 0);
+-// Texto corto: pasa
+-fs.writeFileSync(tr, linea({ type: 'user', message: { content: 'aviso' } }) + linea({ type: 'assistant', message: { content: [{ type: 'text', text: 'Hecho.' }] } }));
+-assert.strictEqual(G.manejar('Stop', { session_id: 's1', transcript_path: tr }, T0 + 12 * MIN, tmp).code, 0);
+-// Dueño presente: texto largo permitido
++assert.strictEqual(stop({ stop_hook_active: true }).code, 0);
++assert.ok(/s1 400 repite/.test(fs.readFileSync(path.join(tmp, 'builds', 'silencio.log'), 'utf8')));
++// Texto CORTO también frena (antes pasaba con ≤ 280): «Hecho.», un resumen de una línea
++for (const t of ['Hecho.', 'La revisión completa de D2 sigue corriendo.', '..', '. ']) { turno(t); assert.strictEqual(stop().code, t.trim() === '.' ? 0 : 2, JSON.stringify(t)); }
++// Solo «.» o nada: pasa
++turno('.'); assert.strictEqual(stop().code, 0);
++fs.writeFileSync(tr, linea({ type: 'user', message: { content: 'aviso' } }) + linea({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'Bash', input: {} }] } }));
++assert.strictEqual(stop().code, 0);
++// Traspaso al relevar: permitido; mencionarlo a media frase no
++turno(G.TRASPASO + ' sigo en S1, rama x = abc.'); assert.strictEqual(stop().code, 0);
++turno('Hecho. ' + G.TRASPASO + ' x'); assert.strictEqual(stop().code, 2);
++// Dueño PRESENTE: igual frena (REGLA 1 manda sobre «dueño ausente»)
+ G.manejar('UserPromptSubmit', { session_id: 's1', prompt: '¿cómo vamos?' }, T0 + 20 * MIN, tmp);
+-fs.writeFileSync(tr, linea({ type: 'user', message: { content: '¿cómo vamos?' } }) + linea({ type: 'assistant', message: { content: [{ type: 'text', text: 'y'.repeat(900) }] } }));
+-assert.strictEqual(G.manejar('Stop', { session_id: 's1', transcript_path: tr }, T0 + 21 * MIN, tmp).code, 0);
++turno('y'.repeat(900), '¿cómo vamos?');
++assert.strictEqual(G.manejar('Stop', { session_id: 's1', transcript_path: tr }, T0 + 21 * MIN, tmp).code, 2);
++assert.ok(/dueño-presente/.test(fs.readFileSync(path.join(tmp, 'builds', 'silencio.log'), 'utf8')));
+ console.log('gancho_silencio: OK');
+diff -ru a/tests/sim/reglas_v3.test.js b/tests/sim/reglas_v3.test.js
+--- a/tests/sim/reglas_v3.test.js	2026-12-13 18:14:37.058537233 +0000
++++ b/tests/sim/reglas_v3.test.js	2026-12-13 18:14:37.062537234 +0000
+@@ -81,7 +81,7 @@
+ m = S.manejar('UserPromptSubmit', { session_id: 'd1', prompt: '[SYSTEM NOTIFICATION] vuelta' }, T0 + MIN, tmp, { saltos: [], aprobados: apro });
+ ok(!m.out || !/Default/.test(m.out), 'L1: un aviso del sistema no lo dispara');
+ m = S.manejar('SessionStart', { session_id: 'd2' }, T0, tmp, { saltos: [{ at: '2026-12-11T21:50:00Z', tipo: 'duro', motivos: ['Código sin commit'] }], aprobados: '[]' });
+-ok(m.out && /SALTOS/.test(m.out) && /MODO AUSENTE/.test(m.out), 'L4: los saltos se muestran al entrar (junto al modo ausente)');
++ok(m.out && /SALTOS/.test(m.out) && /REGLA 1/.test(m.out), 'L4: los saltos se muestran al entrar (junto a la REGLA 1)');
+ 
+ // K7/K8: los cubre ganchos.test.js (parche K del ejecutor)
+ 
