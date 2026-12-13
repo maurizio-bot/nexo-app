@@ -22,6 +22,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Sin cambios visibles: el diagnóstico mide el gasto de batería en mAh con el contador del teléfono (más fino que el %).
+- Arreglado: ya no se repite cada 5 segundos «Sin clave» con un contacto; la clave se pide con calma y el mensaje sale en cuanto llega.
+- Arreglado: con dos conexiones Bluetooth al mismo teléfono, ya no se corta la buena por una peor (la conexión iba y venía).
 </es-419>
 <!-- /APK -->
 
