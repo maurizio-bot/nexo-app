@@ -1,14 +1,6 @@
 {
- "paquetes": [
-  {
-   "sesion": "da156908-c3c4-5c5e-8831-26855b494d8f",
-   "tema": "lote-bloqueos",
-   "archivos": [
-    "tests/sim/",
-    "docs/"
-   ],
-   "at": "2026-12-13T19:20:45.775Z",
-   "vivo": "2026-12-13T19:28:50.852Z"
-  }
- ]
+ "sesion": "83fd3f2d-a02d-553f-86e0-215b1b61cab9",
+ "at": "2026-12-13T19:29:38.199Z",
+ "vivo": "2026-12-13T19:29:38.199Z",
+ "nota": "B: tren"
 }
