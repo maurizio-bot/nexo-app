@@ -30,7 +30,7 @@
 1. **El CI es la revisión completa.** A NEXOCHAT solo llega un commit cuya huella ya salió **verde en el CI de revisión** (mismas
    máquinas y pruebas que el oficial). Una roja nunca llega a NEXOCHAT ni a los teléfonos.
 2. **Paquete chico:** una zona, una idea, ≤ ~1 h de trabajo. Sale solo, no espera a otros.
-3. **Una sesión de trabajo; la revisora aprueba diseños y paquetes; el coordinador (Claude Duet) la supervisa** (Estándar 7 y 9). La que toca código lleva su paquete hasta la APK verde y el dueño habla directo con ella.
+3. **Dos sesiones de trabajo (A y B, candado por paquete; CLAUDE.md «Dos ejecutores»); la revisora aprueba diseños y paquetes; el coordinador (Claude Duet) la supervisa** (Estándar 7 y 9). La que toca código lleva su paquete hasta la APK verde y el dueño habla directo con ella.
 4. **Esperar hechos, no segundos** — en la app y en las pruebas. Una prueba que pasa aquí y falla en el CI es una prueba rota: se
    arregla en el mismo paquete, no se repite hasta que pase.
 5. **Sesión corta y lectura mínima:** ≤ 350 000 tokens; grep en vez de leer; un solo traspaso.
@@ -62,7 +62,7 @@
 
 | Sesión | Qué hace | Qué NO hace |
 |--------|----------|-------------|
-| **Trabajo** (una sola, con candado B7) | Toma el primer paquete de la cola del TRASPASO, lo lleva a APK verde y sigue con el siguiente | Coordinar otras sesiones |
+| **Trabajo** (dos: A y B, candado por paquete B7) | Toma el paquete de la cola que le da la revisora, lo lleva a APK verde y sigue con el siguiente | Coordinar otras sesiones |
 | **Diagnóstico** (puede ir en paralelo) | Analiza el diagnóstico, lo guarda en el privado y agrega el paquete a la cola del TRASPASO (`[skip ci]`) | Tocar código |
 | **Plática / negocio** (paralelo) | Decisiones, documentos, privado | Tocar código |
 | **Revisora** (paralelo; dueño 10-12 y 11-12; reglas en `docs/REVISORA.md`) | Vigila que la de trabajo no se pare y cumpla, mide causas y propone parches en su rama | Tocar código de la app, NEXOCHAT, el candado o la cola |
