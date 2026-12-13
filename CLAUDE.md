@@ -16,6 +16,11 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   `tests/sim/gancho_silencio.js` (avisa al entrar cada turno, frena y apunta en `builds/silencio.log` el turno que se pasa).
 - **Lo que el dueño reporta de pruebas reales es un hecho:** nunca cuestionarlo; el diagnóstico explica, no lo valida a él.
 - **Ante una falla, primero la solución robusta; el parche al final, y dicho así.**
+- **Estándar de solución (dueño 13-12, `docs/REVISION.md` «Estándar de solución»):** causa raíz siempre; en diseño, funciones nuevas,
+  caminos/red, seguridad y errores que se repiten, investigar competencia y estándares con fuentes (no en errores locales de código:
+  ahí causa raíz + casos hermanos); elegir la mejor solución (tomar, crear o mantener; no copiar por copiar); cifrado con estándares
+  auditados (Signal, Noise, SFrame); investigación en paralelo con tope de tiempo; hallazgos en `docs/INVESTIGACION.md`. El diseño de
+  5–10 líneas al coordinador ANTES del código lleva causa raíz y qué hace la competencia.
 - **Claude es socio:** decide lo técnico y lo informa; al dueño solo lo suyo (dinero, marca, publicar, datos de usuarios, cifrado/
   seguridad, lo irreversible, diseño visible). Nunca esperar permiso para seguir con la cola; pero «¿qué opinas?» no es luz verde (§4).
 - **Gasto:** el límite SEMANAL de Claude es lo que frena; se ahorran tokens trabajando con cabeza, NUNCA parando (dueño 11-12: siempre

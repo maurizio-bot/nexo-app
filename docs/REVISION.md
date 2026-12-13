@@ -35,6 +35,18 @@
    arregla en el mismo paquete, no se repite hasta que pase.
 5. **Sesión corta y lectura mínima:** ≤ 350 000 tokens; grep en vez de leer; un solo traspaso.
 
+## Estándar de solución (dueño 13-12)
+1. **Causa raíz siempre**, en todo pendiente o corrección.
+2. **Investigar competencia y estándares (con fuentes)** es obligatorio en diseño, funciones nuevas, caminos/red, seguridad y errores
+   que se repiten. Se omite en errores locales de código (variable equivocada, falta validación): ahí basta causa raíz + casos hermanos.
+3. Con eso, **la mejor solución**: tomar parte de lo existente, crear algo nuevo si es mejor, o mantener lo que ya se hace si no hay
+   nada mejor. No copiar por copiar.
+4. **Seguridad/cifrado**: estándares auditados (Signal, Noise, SFrame); algo propio solo con razón fuerte y escrita.
+5. **Sin frenar**: la investigación va en paralelo con tope de tiempo; el ejecutor sigue con otro pendiente mientras.
+6. **Sin repetir**: hallazgos en `docs/INVESTIGACION.md` (o uno por tema), que se consulta antes de investigar.
+7. **Diseño previo**: antes de escribir código, 5–10 líneas al coordinador (enfoque, causa raíz, qué hace la competencia, alternativas
+   descartadas y por qué, pruebas). Sin causa raíz y competencia no se aprueba. La revisora exige lo mismo al revisar.
+
 ## Sesiones
 
 | Sesión | Qué hace | Qué NO hace |
