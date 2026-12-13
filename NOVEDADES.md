@@ -21,12 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: un vídeo, foto o nota de voz que mandas como respuesta ya no se va a otro chat si cambias de chat mientras se prepara.
-- Más seguro: un mensaje cifrado repetido de una versión vieja ya no entra dos veces.
+- Llamada de 3: si dos de ustedes no se oyen directo, el tercero les pasa la voz solo y se ve en pantalla («A través de…»).
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3325 (13-12-2026)
+- Arreglado: un vídeo, foto o nota de voz que mandas como respuesta ya no se va a otro chat si cambias de chat mientras se prepara.
+- Más seguro: un mensaje cifrado repetido de una versión vieja ya no entra dos veces.
 
 ### APK 3323 (12-12-2026)
 - Arreglado: si dos personas se borran y quieren volver a agregarse, ahora se ven en «Agregar», aunque sigan juntas en un grupo.
