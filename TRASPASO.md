@@ -4,21 +4,23 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 03:51 México · por `session_011rdCWX6v6A7JFFmGQkGgtd`. Revisora:
+**Escrito:** 13-12-2026 04:06 México · por `session_011rdCWX6v6A7JFFmGQkGgtd` (relevo por contexto). Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
-- **### APK 3327 verde** (03:39 México): puente de llamada de 3. Paquete siguiente: puente «Salió» (rev/496f686).
-- **En revisión: rev/496f686 #3328** (rama `claude/gcleft-1797153397`): puente «Salió» (estado 'c' lleva 'l'; P4 en gcpuente.js).
-  Revisora ya aprobó. Verde → `subir.js publicar 496f686` y avisarle el sha. (Su NOVEDADES ya pasa 3327 al historial.)
-- **Listo para revisar: rama `claude/diaganon-1797154799` @ 16249a8** (D1a del plan de diagnóstico): canal Nostr apagado
-  (`DIAG_CHANNEL_ON=false`, cola vieja se borra), APK de GitHub anonimizadas con «…xxxx»/«g…xxxx» sin nombres, MAC tapadas.
-  Falta: mezclar NEXOCHAT tras publicar 496f686, NOVEDADES (pasar «Salió» al historial con su número), mandar sha a revisora, revisar.
-  Tabla ID↔nombre en nexo-private `diagnosticos/IDS.md` (46ed561; nombres por completar).
+- **APK 3327 verde** (puente de 3) ya apuntada. **Publicado 496f686 («Salió») → NEXOCHAT 84c74a5, CI #3329 en curso.**
+  Verde: «### APK 3329» en AREAS/TRASPASO [skip ci] y sha a revisora (NOVEDADES de D1a ya la pasa al historial).
+- **En revisión: rev/8503077 (D1a)**, rama `claude/diaganon-1797154799` (NEXOCHAT 84c74a5 fundido; revisora aprobó 16249a8).
+  Verde → `subir.js publicar 8503077` y avisarle. Rojo → arreglo de raíz.
+- **Listo, falta revisar: D1b** rama `claude/diagfirmas-1797155559` @ d6be875 (sale de D1a 16249a8; fundir NEXOCHAT tras publicar
+  D1a). 1/2 firmas.js compartido + analizador `--registro`; 2/2 core/diag/compose.js (ficha/eventos/crudo, 16 KB), foco.js,
+  firmas abiertas → «silenciados» del resumen diario, REAPARECE, emparejado solo sin firma, topes 12/10. Prueba diagficha.
+  OJO: la zona no corrió diagplus (mide D1–D3 del texto viejo: «===== ESTADO» antes de «SESIÓN ACTUAL», fila del contacto,
+  compactado ↳×39): si sale rojo en el CI, ajustar diagplus al formato nuevo (el crudo ahora va bajo «SESIÓN ACTUAL (CRUDO…)»).
+  Falta NOVEDADES de D1b y mandar sha a revisora.
 ## Cola
-1. **D1b** (spec nexo-private `docs/PLAN_DIAGNOSTICO_2026-12-13.md` §3): foco.js + firmas.js (mover FIRMAS de tools/diag_analyze.cjs),
-   `_compose` en 3 capas (ficha ≤1,5 KB, eventos v2 ≤8 KB, crudo ±40 líneas; tope 16 KB; 40 KB solo con `req:1,crudo:1`), límites
-   12/día, `--registro` del analizador, «Copiar los nuevos» agrupado por firma. Luego v2 ENL/MSG/ANOM/T. Después **D2** (batería cc/temperatura).
+1. **D1b resto:** pedido del desarrollador `{type:'nexo_diag', req:1, crudo:1}` → 40 KB (armarDiag ya acepta `crudo`), «Copiar los
+   nuevos» agrupado por firma, v2 ENL/MSG/ANOM/T (diag_v2.js + llamadores). Después **D2** (batería cc/temperatura).
 2. Anotar: en videollamada de 3 el puente solo pasa voz (B no ve a C), no urgente.
 3. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
    otro (nativo vivo); al rehacer sale MTU_MINIMA 23 en un par que ya negoció 517 (2.º enlace) → SIN_AVANCE → net.
@@ -34,6 +36,5 @@
 - Coordina Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`): turnos del ejecutor terminan solo con «.»; lo del dueño va por revisora.
 - Los i18n `xx.js` están en 1000 líneas: textos nuevos SIEMPRE en `xx_b.js`.
 - En un worktree: no enlazar `.deps`/`node_modules` a mano (zona los crea; un enlace sale como archivo sin seguir).
-- Rama local `NEXOCHAT` vieja (130 commits sueltos de 11-12) respaldada en `respaldo/nexochat-local-fec2899` y borrada.
 - `git add`, `git commit` y push en comandos separados. Zona: run_in_background, una a la vez. Espera solo con espera.js en 2.º plano.
 - NexoBlePlugin.kt en 1000 líneas justas: lo nuevo va en Plugin*.kt. El nombre NUNCA en el anuncio Bluetooth.
