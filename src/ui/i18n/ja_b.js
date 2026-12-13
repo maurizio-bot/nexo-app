@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "経由",
   grp_bridging: "あなたが中継中：あなたを通して互いに聞こえています",
   grp_leg_noroute: "経路なし:",
+  grp_leg_unverified: "未確認",
 };

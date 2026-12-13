@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "Sa pamamagitan ni",
   grp_bridging: "Ikaw ang tulay: nagkakarinigan sila sa iyo",
   grp_leg_noroute: "Walang ruta kay",
+  grp_leg_unverified: "hindi beripikado",
 };

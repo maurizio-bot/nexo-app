@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "Üzerinden",
   grp_bridging: "Köprü sensin: birbirlerini senin üzerinden duyuyorlar",
   grp_leg_noroute: "Rota yok:",
+  grp_leg_unverified: "doğrulanmadı",
 };

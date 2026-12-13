@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "경유",
   grp_bridging: "내가 중계 중: 나를 통해 서로 듣고 있어요",
   grp_leg_noroute: "경로 없음:",
+  grp_leg_unverified: "확인 안 됨",
 };

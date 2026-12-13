@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "Melalui",
   grp_bridging: "Kamu jadi jembatan: mereka saling dengar lewat kamu",
   grp_leg_noroute: "Tidak ada rute ke",
+  grp_leg_unverified: "belum diverifikasi",
 };

@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "के ज़रिए",
   grp_bridging: "आप पुल हैं: वे आपके ज़रिए एक-दूसरे को सुनते हैं",
   grp_leg_noroute: "कोई रास्ता नहीं:",
+  grp_leg_unverified: "असत्यापित",
 };

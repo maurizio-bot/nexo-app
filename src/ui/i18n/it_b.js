@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "Tramite",
   grp_bridging: "Fai da ponte: si sentono tramite te",
   grp_leg_noroute: "Nessun percorso verso",
+  grp_leg_unverified: "non verificato",
 };

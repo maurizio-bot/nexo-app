@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "Через",
   grp_bridging: "Вы мост: они слышат друг друга через вас",
   grp_leg_noroute: "Нет маршрута к",
+  grp_leg_unverified: "не проверено",
 };

@@ -693,4 +693,5 @@ export default {
   grp_leg_via: "A través de",
   grp_bridging: "Haces de puente: se oyen a través de ti",
   grp_leg_noroute: "Sin ruta con",
+  grp_leg_unverified: "sin verificar",
 };

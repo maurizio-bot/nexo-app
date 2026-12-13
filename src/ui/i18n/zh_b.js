@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "通过",
   grp_bridging: "你在中转：他们通过你听到彼此",
   grp_leg_noroute: "无法连接到",
+  grp_leg_unverified: "未验证",
 };

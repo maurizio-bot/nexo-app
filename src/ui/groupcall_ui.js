@@ -169,7 +169,7 @@ function _render(st) {
     var sub = document.createElement('span');
     // «Reconectando…» en ámbar, «Sin señal» en rojo (como los avisos de mala conexión de la 1-a-1); el resto, tenue
     sub.style.cssText = 'font-size:12px;opacity:0.8;color:' + (lg && (lg.state === 'lost' || lg.state === 'noroute') ? '#ff8a80' : (lg && lg.reconnecting ? '#ffc23d' : 'rgba(255,255,255,0.7)')) + ';';
-    sub.textContent = nx === me ? '' : (lg && lg.state === 'relay' && lg.via) ? t('grp_leg_via', 'A través de') + ' ' + _memberName(_normId(lg.via)) // cola 13-12: puente
+    sub.textContent = nx === me ? '' : (lg && lg.state === 'relay' && lg.via) ? t('grp_leg_via', 'A través de') + ' ' + _memberName(_normId(lg.via)) + (lg.unv ? ' · ' + t('grp_leg_unverified', 'sin verificar') : '') // cola 13-12: puente (etapa 2: sin marca verificable)
       : (lg && lg.state === 'noroute') ? t('grp_leg_noroute', 'Sin ruta con') + ' ' + _memberName(nx) // puente v2: lo oyen otros, pero nadie puede pasármelo
       : _legLabel(lg && lg.state === 'active' && lg.peerHeld ? 'held' : lg && lg.state, lg && lg.reconnecting);
     row.appendChild(personAvatar(nx, name.textContent)); row.appendChild(name); row.appendChild(sub);

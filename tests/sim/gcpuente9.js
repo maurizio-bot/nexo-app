@@ -9,6 +9,9 @@
 //  P7  dos salidas seguidas (cae también la reserva) → la voz vuelve por el tercero en < 1 s;
 //  P8  histéresis: otro con q +10 no hace cambiar; con q +20 sostenido ≥ el tiempo de histéresis, sí (sin corte);
 //  P9  tras las dos salidas, re-elección sin doble: un puente por sentido, el caído no reenvía, nadie oye doble;
+//  P11 peor caso con 9: X e Y no se oyen y los otros 7 sí; se cae el puente tres veces seguidas → cada vez la voz vuelve en < 1 s;
+//  P12 marca por emisor: C oye a B por A con la marca verificada; si A altera la voz o quita la marca, C la descarta;
+//  P13 sin identidad aceptada (el creador no la presenta y no son contactos): C oye a B, pero la fila dice «sin verificar»;
 //  P10 lo reenviado no se reenvía (un salto) y, al salir el origen, el puente deja de reenviarlo.
 // Contraprueba (3329, sin el arreglo): en P1 los dos vecinos comunes reenvían (doble subida) → falla P1. Uso: node gcpuente9.js
 'use strict';
@@ -25,13 +28,23 @@ let BLOCK = new Set();           // pares «a|b» que no se alcanzan (ni señal 
 const key = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
 const cut = (a, b) => BLOCK.has(key(_n(a), _n(b)));
 const registry = {};
-let RSENT = {};                  // emisor → nº de paquetes 'r' (reenviados) mandados
+let RSENT = {};
+const KEYS = {};                 // nx → { kp, pub } identidad ECDH de cada teléfono (etapa 2: marca por emisor)
+let NOIDS = new Set();           // teléfonos que no presentan identidades (para «sin verificar»)
+const b64 = (u8) => Buffer.from(u8).toString('base64');                  // emisor → nº de paquetes 'r' (reenviados) mandados
 function makeBle(nx) {
   return {
     localNexoId: nx, _quietOut: new Set(), _callOut: new Set(),
     lan: { quality() { return { up: true }; }, canReach() { return true; } },
     net: { mailboxOk() { return false; } },
     _bleReadyFor() { return null; },
+    gcallKeys: {
+      myPub() { return KEYS[nx] ? KEYS[nx].pub : null; },
+      contactPub(o) { o = _n(o); if (NOIDS.has(nx) || cut(nx, o) || !KEYS[o]) return null; return KEYS[o].pub; },
+      dh(pub) { const o = Object.keys(KEYS).find((k) => KEYS[k].pub === pub); if (!o) return Promise.resolve(null);
+        return crypto.subtle.deriveBits({ name: 'ECDH', public: KEYS[o].kp.publicKey }, KEYS[nx].kp.privateKey, 256).then((b) => new Uint8Array(b)); },
+      idOk() { return Promise.resolve(false); },
+    },
     sendChatMessage(toNx, json) {
       if (cut(nx, toNx)) return Promise.reject(new Error('no es contacto'));
       setTimeout(() => { const t = registry[_n(toNx)]; if (!t) return; let o; try { o = JSON.parse(json); } catch (e) { return; } if (o && o.type === 'nexo_gcall') t.onSignal(nx, o); }, 0);
@@ -41,7 +54,7 @@ function makeBle(nx) {
       const toNx = String(link).indexOf('lan:') === 0 ? String(link).slice(4) : String(link);
       if (cut(nx, toNx)) return Promise.resolve();
       let p; try { p = JSON.parse(json); } catch (e) { return Promise.resolve(); }
-      if (p && p.k === 'r') RSENT[nx] = (RSENT[nx] || 0) + 1;
+      if (p && (p.k === 'r' || p.k === 's')) RSENT[nx] = (RSENT[nx] || 0) + 1;
       setTimeout(() => { const t = registry[_n(toNx)]; if (t && p && p.type === 'vf') t.onFrame(p, 'lan'); }, 5);
       return Promise.resolve();
     },
@@ -65,6 +78,7 @@ async function call(names, blocks) {
   N++; BLOCK = new Set(); RSENT = {};
   const id = (s) => 'nx' + s.toLowerCase() + '0' + N + '000000'.slice(0, 7 - s.length);
   const P = {};
+  for (const s of names) { const nx = id(s); const kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']); KEYS[nx] = { kp, pub: b64(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey))) }; }
   names.forEach((s) => { const nx = id(s), rec = { played: [] }; const inst = createGroupCall(makeBle(nx), makeHub(rec)); registry[nx] = inst; P[s] = { nx, inst, rec, ctr: 0, idx: names.indexOf(s) + 1 }; });
   (blocks || []).forEach(([a, b]) => BLOCK.add(key(P[a].nx, P[b].nx)));
   await P[names[0]].inst.start(names.slice(1).map((s) => P[s].nx)); await sleep(80);
@@ -183,12 +197,57 @@ async function p8(r) {
   hangAll(Q); await sleep(150);
 }
 
+async function p11(r) {
+  const all = ['B1', 'X', 'Y', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'];
+  const P = await call(all, [['X', 'Y']]);
+  const talk = speak(P, all.filter((s) => s !== 'X'), 7000);
+  await speak(P, ['X'], 7000); await talk;
+  const voz = speak(P, ['X', 'Y'], 9000, 40), ms = [];
+  for (let i = 0; i < 3; i++) {
+    await sleep(1500);
+    const v = viaOf(P, 'Y', 'X'), b = Object.keys(P).find((s) => P[s].nx === v);
+    if (!b) { ms.push(null); continue; }
+    blockAll(P, b); const t0 = Date.now();
+    const m = await firstAfter(P, 'Y', 'X', t0 + 100, 2000); ms.push(m === null ? null : m + 100);
+  }
+  await voz;
+  r.P11_ms = ms.join(','); r.P11_dups = dups(P);
+  r.P11 = ms.every((m) => m !== null && m < 1000) && r.P11_dups === 0;
+  hangAll(P); await sleep(150);
+}
+
+async function p12(r) {
+  for (const modo of ['bien', 'altera', 'quita']) {
+    const P = await call(['A', 'B', 'C'], [['B', 'C']]);
+    await speak(P, ['A', 'B', 'C'], 6000);
+    if (modo !== 'bien') { const orig = P.A.inst._sendTo.bind(P.A.inst); P.A.inst._sendTo = function (l, bytes, kind) { if (kind === 's') { bytes = new Uint8Array(bytes); const o = 1 + bytes[0] + 4; if (modo === 'altera') bytes[bytes.length - 1] ^= 1; else { bytes[o] = 0; } } return orig(l, bytes, kind); }; }
+    clear(P); await speak(P, ['B', 'C'], 2000); await sleep(200);
+    const s = P.C.inst.state(), lb = (s.legs || []).find((x) => x.nx === P.B.nx) || {};
+    r['P12_' + modo] = heard(P, 'C', 'B').length + '/' + (P.C.inst.gc.markBad || 0) + (lb.unv ? '/sinverif' : '');
+    hangAll(P); await sleep(150);
+  }
+  const [hb, bb] = r.P12_bien.split('/').map(Number), [ha, ba] = r.P12_altera.split('/').map(Number), [hq, bq] = r.P12_quita.split('/').map(Number);
+  r.P12 = hb >= 25 && bb === 0 && !/sinverif/.test(r.P12_bien) && ha === 0 && ba >= 25 && hq === 0 && bq >= 25;
+}
+async function p13(r) {
+  NOIDS = new Set();
+  const P = await call(['A', 'B', 'C'], [['B', 'C']]);
+  NOIDS.add(P.A.nx); // A no presenta a nadie (ni en la invitación ni en su estado)
+  P.B.inst.gc.mk = { ids: {}, keys: {}, rid: {} }; P.C.inst.gc.mk = { ids: {}, keys: {}, rid: {} }; // (lo que trajo la invitación, fuera)
+  await speak(P, ['A', 'B', 'C'], 6000); clear(P);
+  await speak(P, ['B', 'C'], 2000); await sleep(200);
+  const s = P.C.inst.state(), lb = (s.legs || []).find((x) => x.nx === P.B.nx) || {};
+  r.P13_C_oye_B = heard(P, 'C', 'B').length; r.P13_unv = !!lb.unv;
+  r.P13 = r.P13_C_oye_B >= 25 && r.P13_unv === true;
+  NOIDS = new Set(); hangAll(P); await sleep(150);
+}
+
 (async () => {
   const r = { prueba: 'gcpuente9' };
   const solo = process.argv[2];
-  const all = { p1, p2, p3, p4a10, p8 };
+  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13 };
   for (const k of Object.keys(all)) if (!solo || solo === k) { try { await all[k](r); } catch (e) { r['err_' + k] = String(e && e.message); } }
-  const keys = solo ? Object.keys(r).filter((k) => /^P\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10'];
+  const keys = solo ? Object.keys(r).filter((k) => /^P\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13'];
   r.resultado = keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GCPUENTE9 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

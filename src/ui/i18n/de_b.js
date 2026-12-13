@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "Über",
   grp_bridging: "Du bist die Brücke: Sie hören sich über dich",
   grp_leg_noroute: "Keine Route zu",
+  grp_leg_unverified: "nicht verifiziert",
 };

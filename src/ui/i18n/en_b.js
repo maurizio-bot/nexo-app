@@ -692,4 +692,5 @@ export default {
   grp_leg_via: "Through",
   grp_bridging: "You're the bridge: they hear each other through you",
   grp_leg_noroute: "No route to",
+  grp_leg_unverified: "unverified",
 };
