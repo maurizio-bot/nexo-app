@@ -13,6 +13,7 @@ import { ackResume } from './ble_ack_resume.js';
 import { ackBt } from './ble_ack_bt.js'; // 02-12: espera del acuse por Bluetooth
 import { ackRcpt } from './ble_ack_rcpt.js'; // acuses juntos y acuses que no salieron
 import { noteUnsignedAck } from './ack_lostme.js';
+import { msgEntregado } from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea MSG
 /**
 * v3.14.0: el mismo mensaje troceado distinto por otro camino (puente cortado y reenvío directo) ya no se queda sin completar
 * v3.13.0: trozos de archivo en binario por Bluetooth (BinFrame.kt; sin el 33 % del base64) con quien lo anuncia
@@ -889,6 +890,7 @@ export class BleAckSystem {
           dvia = /^lan:?nx/.test(dvia) ? 'Wi-Fi' : /^net:?nx/.test(dvia) ? 'internet' : /^wd:?nx/.test(dvia) ? 'Wi-Fi Direct' : 'Bluetooth';
           console.log('[SEND] Texto entregado en ' + (Date.now() - entry.t0) + ' ms (cifrar ' + entry.seal + ' ms, salir por ' + dvia + ' ' +
             entry.outMs + ' ms, reintentos ' + entry.retries + (entry.qWaits ? ', esperas a que salga la copia anterior ' + entry.qWaits : '') + ')'); // i18n-ok: registro
+          console.log(msgEntregado(_normId(ack.from), ackMsgId, entry.deviceId, Date.now() - entry.t0, entry.retries)); // i18n-ok: registro (D1 resto: evento v2 MSG)
         }
       } else {
         this._dispatchStatus(ackMsgId, status);
