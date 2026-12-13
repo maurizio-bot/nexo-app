@@ -13,12 +13,17 @@
 //  Y1 'ya' con credenciales en E1 de una clave AJENA → no se usa.                         (rojo antes: se usa)
 // Condiciones 1 y 3 de la revisora (APROBACIONES 13-12 14:35):
 //  F3 recuperación con 2 trozos buenos del guardián (t = 2) y, entre ellos, un trozo del MISMO número sellado por un EXTRAÑO (M, con su
-//     propia clave; en C1 si ya existe src/vault/e2e_ctl.js → ctlSealWith, si no en E1) → el trozo de M no entra y los dos buenos siguen
-//     (se intenta recuperar).                                                    (rojo antes: el de M pisa al bueno del mismo número)
+//     propia clave; en C1 si ya existe src/vault/e2e_ctl.js → ctlSealWith, si no en E1) → el de M no pisa al bueno: los dos buenos siguen,
+//     se intenta recuperar y la combinación de los dos buenos está entre las que se prueban (el de M queda como candidato más y lo
+//     descarta AES-GCM; CAMBIOS 13-12 16:23: sin «primera clave gana»).        (rojo antes: el de M pisa al bueno del mismo número)
 //  F3b el MISMO extraño, pero su trozo llega ANTES que los buenos → los buenos entran igual y se intenta recuperar (sin «primera clave
 //      gana»: candidatos por número y clave; lo que no reconstruye lo descarta AES-GCM al probar).    (rojo con 7b06aa1: buenos=false/false)
 //  F3c el extraño manda antes trozos de TODOS los números (1, 2 y 3) → los buenos entran y se intenta recuperar.
 //                                                                               (rojo con 7b06aa1: buenos=false/false, intentos=0)
+//  F3d tope por número: con los 2 buenos dentro, 4 claves extrañas más para el número 1 → quedan 3 candidatos de ese número (tope), una
+//      línea «[FENIX] … candidatos del fragmento 1» y la combinación de los buenos sigue entre las que se prueban.
+//  H1 E1 de control con la pública de parts[1] cambiada (misma huella iv + datos) llega ANTES que el bueno → no abre y NO quema la huella:
+//     el bueno abre después y repetido da DUP.                         (rojo con 7b06aa1: el bueno da DUP; CAMBIOS 13-12 16:23 p. 3)
 //  T  anti-repetición del control por hora y por huella, con 'wa' legítimos (W0) capturados:
 //     T1 tras 500 controles más del mismo emisor y +5 min, el 'wa' repetido → no se une (huella; el tope no olvida dentro de la ventana);
 //     T0 a +5 min un intercambio NUEVO sí se une (no se rechaza todo);
@@ -165,6 +170,22 @@ const utf8 = (s) => new TextEncoder().encode(s);
   await sleep(300);
   ok('Y1_ya_E1_de_clave_ajena_no_se_usa', calls.caminoSend - antesY === 0, 'usos=' + (calls.caminoSend - antesY));
 
+  // Con candidatos por número y clave, ¿se llega a probar la combinación de los dos buenos? (el mismo orden y las mismas combinaciones que
+  // _tryRestore1: ep más nueva primero, número; sin dos del mismo número)
+  let PURE = null; try { PURE = await importSrc('fenix/fenix_pure.js'); } catch (e) { PURE = null; }
+  const comboBueno = (pcsO) => {
+    const list = Object.keys(pcsO || {}).map((k) => pcsO[k]).sort((a, b) => (b.ep - a.ep) || (a.idx - b.idx));
+    if (!PURE || !PURE._nextComboIdx || !list.length) return false;
+    const idxs = list.map((p) => p.idx);
+    let pick = PURE._nextComboIdx(null, idxs, 2), n = 0;
+    while (pick && n++ < 300) {
+      const sh = pick.map((k) => list[k].share);
+      if (sh.indexOf(share1) >= 0 && sh.indexOf(share2) >= 0) return true;
+      pick = PURE._nextComboIdx(pick, idxs, 2);
+    }
+    return false;
+  };
+
   // ---------- F3: un extraño con un trozo del mismo número ----------
   let CTL = null; try { CTL = await importSrc('vault/e2e_ctl.js'); } catch (e) { CTL = null; }
   r.F3_con_C1 = !!(CTL && CTL.ctlSealWith);
@@ -193,8 +214,9 @@ const utf8 = (s) => new TextEncoder().encode(s);
   if (dM) { nuevo3.onNet({ k: 'rec', from: GUARD, d: dM }); await sleep(150); }
   if (env3[1]) { nuevo3.onNet(Object.assign({ from: GUARD }, env3[1])); await sleep(150); }
   const guardado = JSON.stringify((nuevo3.recovery.pieces || {})[DUENO] || {});
-  ok('F3_extrano_no_entra_y_los_buenos_siguen', guardado.indexOf(share1) >= 0 && guardado.indexOf(share2) >= 0 && guardado.indexOf(shareM) < 0 && intentos.length >= 1,
-    'buenos=' + (guardado.indexOf(share1) >= 0) + '/' + (guardado.indexOf(share2) >= 0) + ' extraño=' + (guardado.indexOf(shareM) >= 0) + ' intentos=' + intentos.length);
+  const cb3 = comboBueno((nuevo3.recovery.pieces || {})[DUENO]);
+  ok('F3_extrano_no_estropea_y_los_buenos_siguen', guardado.indexOf(share1) >= 0 && guardado.indexOf(share2) >= 0 && cb3 && intentos.length >= 1,
+    'buenos=' + (guardado.indexOf(share1) >= 0) + '/' + (guardado.indexOf(share2) >= 0) + ' extraño=' + (guardado.indexOf(shareM) >= 0) + ' combo_bueno=' + cb3 + ' intentos=' + intentos.length);
 
   // ---------- F3b / F3c: el extraño llega ANTES que los buenos ----------
   const ordenExtranoPrimero = async (nombre, idxsM) => {
@@ -212,13 +234,56 @@ const utf8 = (s) => new TextEncoder().encode(s);
       } catch (e) { r[nombre + '_error'] = String(e && e.message).slice(0, 120); }
       if (d) { nv.onNet({ k: 'rec', from: GUARD, d }); await sleep(150); }
     }
-    for (const e of env3) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
+    // (sobres buenos NUEVOS: los de F3 ya se abrieron y su huella está marcada)
+    const desde = env3.length;
+    await guardDe(1, share1).answerRecovery('q1', DUENO);
+    await guardDe(2, share2).answerRecovery('q2', DUENO);
+    for (const e of env3.slice(desde)) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
     const g = JSON.stringify((nv.recovery.pieces || {})[DUENO] || {});
-    ok(nombre, g.indexOf(share1) >= 0 && g.indexOf(share2) >= 0 && ints.length >= 1,
-      'buenos=' + (g.indexOf(share1) >= 0) + '/' + (g.indexOf(share2) >= 0) + ' extraño=' + (g.indexOf(shareM) >= 0) + ' intentos=' + ints.length);
+    const cb = comboBueno((nv.recovery.pieces || {})[DUENO]);
+    ok(nombre, g.indexOf(share1) >= 0 && g.indexOf(share2) >= 0 && cb && ints.length >= 1,
+      'buenos=' + (g.indexOf(share1) >= 0) + '/' + (g.indexOf(share2) >= 0) + ' extraño=' + (g.indexOf(shareM) >= 0) + ' combo_bueno=' + cb + ' intentos=' + ints.length);
   };
   await ordenExtranoPrimero('F3b_extrano_primero_los_buenos_entran', [1]);
   await ordenExtranoPrimero('F3c_extrano_todos_los_numeros_antes_los_buenos_entran', [1, 2, 3]);
+
+  // ---------- F3d: tope por número (4 claves extrañas para el número 1 → entran 3 como mucho, con línea; los buenos siguen) ----------
+  {
+    const ints = [];
+    const nv = Object.assign(Object.create(fenixRecMixin), {
+      me: () => NUEVO, init: () => Promise.resolve(), recovery: { done: false, pieces: {}, kbs: {}, gs: {}, pz: {} },
+      _recoveryEvent() {}, _askNetPending() {}, _tryRestore(o) { ints.push(o); return Promise.resolve(); }
+    });
+    const desde = env3.length;
+    await guardDe(1, share1).answerRecovery('q1', DUENO);
+    await guardDe(2, share2).answerRecovery('q2', DUENO);
+    for (const e of env3.slice(desde)) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
+    const nL = logs.length;
+    for (let i = 0; i < 4 && r.F3_con_C1; i++) {
+      const X = await otraClave();
+      const d = await CTL.ctlSealWith({ priv: X.kp.privateKey, pub: X.pub }, 'rec', GUARD, NUEVO, yo, Object.assign({}, trozoM, { share: (90 + i).toString(16).repeat(32).slice(0, 64) }));
+      nv.onNet({ k: 'rec', from: GUARD, d }); await sleep(150);
+    }
+    const pc = (nv.recovery.pieces || {})[DUENO] || {};
+    const del1 = Object.keys(pc).filter((k) => pc[k].idx === 1).length;
+    const lineaTope = logs.slice(nL).some((l) => /\[FENIX\].*candidatos del fragmento 1/.test(l));
+    ok('F3d_tope_por_numero_con_linea', del1 === 3 && lineaTope && comboBueno(pc), 'del_1=' + del1 + ' linea=' + lineaTope + ' combo_bueno=' + comboBueno(pc));
+  }
+
+  // ---------- H1: la huella del E1 de control se libera si no abre ----------
+  {
+    let PROTO = null; try { PROTO = await importSrc('vault/e2e_proto.js'); } catch (e) { PROTO = null; }
+    if (PROTO && PROTO.e2eOpenControl) {
+      const bueno = await e1De(G, yo, utf8(JSON.stringify({ x: 'h1' })));
+      const pr = bueno.split(':'); const forjado = [pr[0], M.pub, pr[2], pr[3]].join(':'); // misma huella (iv + datos), otra pública
+      let errF = '', abre = false, errB = '';
+      try { await PROTO.e2eOpenControl('wa', NB, NA, forjado, { fromPub: G.pub }); } catch (e) { errF = (e && e.code) || '?'; }
+      try { const o = await PROTO.e2eOpenControl('wa', NB, NA, bueno, { fromPub: G.pub }); abre = !!(o && o.obj && o.obj.x === 'h1'); } catch (e) { errB = (e && e.code) || '?'; }
+      let errR = '';
+      try { await PROTO.e2eOpenControl('wa', NB, NA, bueno, { fromPub: G.pub }); } catch (e) { errR = (e && e.code) || '?'; }
+      ok('H1_huella_liberada_si_no_abre', !!errF && abre && errR === 'DUP', 'forjado=' + (errF || 'abrió') + ' bueno=' + (abre ? 'abre' : errB) + ' repetido=' + (errR || 'abrió'));
+    } else ok('H1_huella_liberada_si_no_abre', false, 'sin e2eOpenControl');
+  }
 
   // ---------- T: repetición del control por hora y por huella ----------
   const intercambio = async (id, guarda) => {
