@@ -21,6 +21,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Llamadas de grupo: si no se puede comprobar la voz de alguien, solo vale la que te pasa quien tú elegiste como puente; otro de la llamada ya no puede callarlo.
 - Llamadas de grupo más seguras: quien te pasa la voz de otro no puede cambiarla ni inventarla; si no se puede comprobar, su fila dice «sin verificar».
 </es-419>
 <!-- /APK -->

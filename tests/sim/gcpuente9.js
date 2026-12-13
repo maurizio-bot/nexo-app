@@ -20,7 +20,8 @@
 //  asimétrico (latido y marca para quien NO me oye); C5 vistas desfasadas 2 s; C6 vieja+nueva; C7 tope por ENVÍOS por Bluetooth
 //  (1 origen → 7 receptores); C8 tope Bluetooth dinámico por pérdidas; C9 bytes/s con 9 por Wi-Fi; (08:42) C10 versiones mezcladas
 //  (puente 3341 + mv 2: con llave, solo el mv 2; solo el viejo → la fila nombra al puente); C11 repetición a los 25 s (ventana SRTP);
-//  (10:38) C12 origen sin llave ('sin'): C, miembro que NO es el puente elegido, inyecta 's' de X con época falsa y nº 2^32−1 → Y sigue oyendo a X.
+//  (10:38) C12 origen sin llave ('sin'): C, miembro que NO es el puente elegido, inyecta 's' de X con época falsa y nº 2^32−1 → Y sigue oyendo a X; C13 lo mismo
+//  por el puente elegido (cae → reserva), máx 2^32−1, reingreso, directo y época falsa tras 4 s de silencio (DTX).
 // Contraprueba (3329, sin el arreglo): en P1 los dos vecinos comunes reenvían (doble subida) → falla P1. Uso: node gcpuente9.js
 'use strict';
 const { webcrypto } = require('crypto');
@@ -475,12 +476,76 @@ async function c12(r) { // CAMBIO 10:38: sin marca verificable, solo el puente e
   NOIDS = new Set(); hangAll(P); await sleep(150);
 }
 
+// C13 (APROBACIONES cd35449/882c1aa, 13-12 10:43): origen SIN llave ('sin'). Una 's' falsa de cualquier tramo no cambia la época ni sube
+// el máximo: sin marca verificable, solo se acepta del puente elegido o su reserva (g.bsel), y lo que mete un tramo sin marca no calla
+// al origen por otro camino (directo o reserva). Casos: a) C (no es puente) inyecta época falsa; b) C inyecta máx 2^32−1 en la época
+// buena; c) el PUENTE elegido inyecta época falsa y luego cae → por la reserva se oye; d) reingreso real de X (época nueva) se oye;
+// e) tras lo de c, X vuelve directo → se oye; f) X calla 4 s (DTX), el puente elegido mete época falsa y cae → por la
+// reserva y por directo se vuelve a oír (sin llave, lo que mete un tramo sin marca no marca «vieja» la época buena).
+function fakeS(originNx, ep, vseq, i) {
+  const id = new TextEncoder().encode(originNx), f = new Uint8Array(1 + id.length + 13 + 8), o = 1 + id.length, dv = new DataView(f.buffer);
+  f[0] = id.length; f.set(id, 1); dv.setUint32(o, ep >>> 0); dv.setUint32(o + 4, vseq >>> 0); f[o + 8] = 0; f.set([9, 251, i & 255, 1, 1, 1, 1, 1], o + 13);
+  return f;
+}
+const realHeard = (P, rx, tx, t0) => heard(P, rx, tx).filter((x) => x.at > t0 && x.tag.split(':')[1] !== '251').length;
+async function c13(r) {
+  const noKey = (P) => { const y = P.Y.inst, mk = y._markKey.bind(y), hi = y._markHasId.bind(y);
+    y._markKey = (nx) => (nx === P.X.nx ? Promise.resolve(null) : mk(nx)); y._markHasId = (nx) => (nx === P.X.nx ? false : hi(nx)); };
+  const P = await call(['B', 'X', 'Y', 'S', 'C'], [['X', 'Y']], { pre: noKey });
+  power(P.B, 83, false); power(P.S, 50, false); power(P.C, 10, false); // C nunca es puente (batería baja)
+  await speak(P, ['B', 'X', 'Y', 'S', 'C'], 6000);
+  delete P.Y.inst.gc.bsel[P.X.nx]; await speak(P, ['B', 'X', 'Y', 'S', 'C'], 1500); // se vuelve a elegir con las baterías ya puestas
+  const bs = () => (P.Y.inst.gc.bsel || {})[P.X.nx] || {};
+  r.C13_puente = (bs().b === P.B.nx ? 'B' : (bs().b || '-')) + '/' + (bs().r === P.S.nx ? 'S' : (bs().r || '-'));
+  const lyC = P.C.inst.gc.legs.get(P.Y.nx), lyB = P.B.inst.gc.legs.get(P.Y.nx);
+  // a) C inyecta época falsa
+  for (let i = 0; i < 5; i++) { P.C.inst._sendTo(lyC, fakeS(P.X.nx, 0xdeadbeef, 1 + i, i), 's'); await sleep(10); }
+  let t0 = Date.now(); await speak(P, ['B', 'X', 'Y', 'S', 'C'], 2000); await sleep(200);
+  r.C13a_Y_oye_X = realHeard(P, 'Y', 'X', t0); r.C13a_falsos = heard(P, 'Y', 'X').filter((x) => x.tag.split(':')[1] === '251').length;
+  // b) C inyecta el máximo en la época buena
+  const ep = P.X.inst.gc.vep;
+  P.C.inst._sendTo(lyC, fakeS(P.X.nx, ep, 0xffffffff, 1), 's'); await sleep(50);
+  t0 = Date.now(); await speak(P, ['B', 'X', 'Y', 'S', 'C'], 2000); await sleep(200);
+  r.C13b_Y_oye_X = realHeard(P, 'Y', 'X', t0);
+  // c) el puente B inyecta época falsa y máx, y luego cae: por la reserva S se oye
+  for (let i = 0; i < 5; i++) { P.B.inst._sendTo(lyB, fakeS(P.X.nx, 0xbadbad, 0xfffffff0 + i, i), 's'); await sleep(10); }
+  P.B.inst._sendTo(lyB, fakeS(P.X.nx, ep, 0xffffffff, 7), 's'); await sleep(50);
+  blockAll(P, 'B');
+  const voz = speak(P, ['X', 'Y', 'S', 'C'], 4000); t0 = Date.now(); await voz; await sleep(200);
+  r.C13c_via = viaOf(P, 'Y', 'X') === P.S.nx ? 'S' : viaOf(P, 'Y', 'X'); r.C13c_Y_oye_X = realHeard(P, 'Y', 'X', t0 + 1500);
+  // d) reingreso real de X (época nueva, nº desde 1) sin llave: se oye
+  const gx = P.X.inst.gc; gx.vseq = 0; delete gx.vep;
+  t0 = Date.now(); await speak(P, ['X', 'Y', 'S', 'C'], 2000); await sleep(200);
+  r.C13d_Y_oye_X = realHeard(P, 'Y', 'X', t0);
+  // e) X vuelve directo con Y: se oye
+  BLOCK.delete(key(P.X.nx, P.Y.nx));
+  t0 = Date.now(); await speak(P, ['X', 'Y', 'S', 'C'], 3000); await sleep(200);
+  r.C13e_Y_oye_X = realHeard(P, 'Y', 'X', t0 + 1000);
+  // f) X calla 4 s (DTX) y el puente S (ahora el elegido) mete una época falsa; luego S cae y X vuelve directo
+  BLOCK.add(key(P.X.nx, P.Y.nx)); unblockAll(P, 'B'); power(P.B, 83, false);
+  await speak(P, ['B', 'X', 'Y', 'S', 'C'], 4000);
+  const cb = () => { const b = (P.Y.inst.gc.bsel || {})[P.X.nx]; return b ? b.b : ''; };
+  const sel = cb(), selK = Object.keys(P).find((k) => P[k].nx === sel) || '-';
+  await speak(P, ['B', 'Y', 'S', 'C'], 4000); // X calla
+  const lyS = sel && P[selK] ? P[selK].inst.gc.legs.get(P.Y.nx) : null;
+  for (let i = 0; i < 5; i++) { if (lyS) P[selK].inst._sendTo(lyS, fakeS(P.X.nx, 0x5eed5eed, 1 + i, i), 's'); await sleep(10); }
+  await sleep(50); blockAll(P, selK); BLOCK.add(key(P.X.nx, P.Y.nx));
+  t0 = Date.now(); await speak(P, ['X', 'Y'].concat(['B', 'S', 'C'].filter((k) => k !== selK)), 4000); await sleep(200);
+  r.C13f_puente = selK; r.C13f_Y_oye_X_reserva = realHeard(P, 'Y', 'X', t0 + 1500);
+  BLOCK.delete(key(P.X.nx, P.Y.nx));
+  t0 = Date.now(); await speak(P, ['X', 'Y'].concat(['B', 'S', 'C'].filter((k) => k !== selK)), 3000); await sleep(200);
+  r.C13f_Y_oye_X_directo = realHeard(P, 'Y', 'X', t0 + 1000);
+  r.C13 = r.C13f_puente !== '-' && r.C13f_Y_oye_X_reserva >= 25 && r.C13f_Y_oye_X_directo >= 25 && r.C13_puente === 'B/S' && r.C13a_Y_oye_X >= 25 && r.C13a_falsos === 0 && r.C13b_Y_oye_X >= 25 && r.C13c_via === 'S' &&
+    r.C13c_Y_oye_X >= 25 && r.C13d_Y_oye_X >= 25 && r.C13e_Y_oye_X >= 25;
+  hangAll(P); await sleep(150);
+}
+
 (async () => {
   const r = { prueba: 'gcpuente9' };
   const solo = process.argv[2];
-  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12 };
+  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13 };
   for (const k of Object.keys(all)) if (!solo || solo === k) { try { await all[k](r); } catch (e) { r['err_' + k] = String(e && e.message); } }
-  const keys = solo ? Object.keys(r).filter((k) => /^[PC]\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12'];
+  const keys = solo ? Object.keys(r).filter((k) => /^[PC]\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12', 'C13'];
   r.resultado = keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GCPUENTE9 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

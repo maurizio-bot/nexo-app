@@ -14,7 +14,8 @@
  * - El puente reenvía como 's': [n][origen][época u32][nº u32][1|0][marca 4 B del receptor][opus].
  * - El receptor CON llave del origen (CAMBIOS 07:10 punto 1): marca que no cuadra → descartada; SIN marca → descartada también y la
  *   fila dice «sin marca del origen» (salvo que el propio origen me haya dicho DIRECTO, en su estado 'c', que es versión sin marcas).
- *   SIN llave (ninguna identidad aceptada): se oye y la fila dice «sin verificar» (nunca silencio).
+ *   SIN llave (ninguna identidad aceptada): se oye y la fila dice «sin verificar» (nunca silencio), pero solo del puente que elegí para ese
+ *   origen o su reserva, y sin tocar la época ni el máximo de lo autenticado (APROBACIONES 13-12 10:38/10:43).
  */
 import { e2eMyPublicKey, e2eIdentityDH } from '../vault/e2e_crypto.js';
 import { nexoIdMatchesPk } from './ble_helpers.js';
@@ -22,7 +23,6 @@ import { nexoIdMatchesPk } from './ble_helpers.js';
 var ENC = new TextEncoder();
 export var GM_VER = 2;            // versión de las marcas (mi estado 'c' lleva mv: 2; mv 1 = la 3341, formato anterior → como versión vieja)
 var GM_FRESH_MS = 7000;
-export var GM_STALE_MS = 3000;    // época que no da voz en este rato: se deja cambiar sin marca (el origen se cayó y volvió sin «salió»)
 export var GM_WIN = 128;          // ventana anti-repetición en tramas (como la de SRTP: 64–128); con tramas de 20–60 ms, 2,5–7,7 s           // su 'h' vale este rato (como GHEAR_FRESH_MS)
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 function _rnd32() { var u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] >>> 0; }
@@ -106,30 +106,49 @@ export var markMethods = {
 
   // ¿Lo acepto? Por origen: época vigente y nº no visto. Lo de una época anterior (reingreso, repetición) se descarta.
   // Ventana deslizante por el nº más alto (SRTP, RFC 3711 §3.3.2; APROBACIONES 08:42 punto 2): fuera si ≤ máx − GM_WIN, o ya visto.
-  // `fuerte` = marca 'ok' o voz directa. Sin eso (origen 'sin', APROBACIONES 10:38) una trama NO puede cambiar la época ni saltar el nº
-  // más de GM_WIN mientras la época vigente siga viva (GM_STALE_MS): si no, UNA trama falsa callaba al origen (la buena quedaba «vieja»).
-  _vAccept(origin, ep, vseq, fuerte) {
+  // Solo con lo autenticado (marca 'ok' o voz directa): lo 'sin' va por _vAcceptWeak y nunca mueve esta ventana (APROBACIONES 10:38/10:43).
+  _vAccept(origin, ep, vseq) {
     var g = this.gc; if (!g) return false;
     g.vs = g.vs || {}; g.vold = g.vold || {};
-    var st = g.vs[origin], now = Date.now();
-    if (!fuerte && st && now - st.at < GM_STALE_MS && (st.ep !== ep || vseq > st.max + GM_WIN)) return false;
+    var st = g.vs[origin];
     if (!st || st.ep !== ep) {
       var old = g.vold[origin] = g.vold[origin] || new Set();
       if (old.has(ep)) return false;
       if (st) old.add(st.ep);
-      st = g.vs[origin] = { ep: ep, max: vseq, seen: new Set([vseq]), at: now };
+      st = g.vs[origin] = { ep: ep, max: vseq, seen: new Set([vseq]) };
       return true;
     }
     if (vseq <= st.max - GM_WIN || st.seen.has(vseq)) return false;
-    st.seen.add(vseq); st.at = now;
+    st.seen.add(vseq);
     if (vseq > st.max) { st.max = vseq; st.seen.forEach(function(n) { if (n <= vseq - GM_WIN) st.seen.delete(n); }); }
     return true;
+  },
+  // Sin marca verificable ('sin': no tengo su llave, o el origen me dijo directo que es versión sin marcas). Ya viene solo del puente que
+  // YO elegí para ese origen o su reserva (_vWeakFrom). Nunca toca la ventana de lo autenticado: época nueva o salto del máximo solo con
+  // 'ok' o por directo. Sin llave no hay repetición que defender (quien la mande puede inventar voz): solo se quita lo doble con una lista
+  // corta por (origen, puente). Así nada de lo que meta un tramo calla al origen por otro camino, ni tras un silencio (DTX) ni al reingresar.
+  _vWeakFrom(origin, via) { var g = this.gc, b = g && g.bsel && g.bsel[origin]; return !!(b && via && (b.b === via || b.r === via)); },
+  _vAcceptWeak(origin, via, ep, vseq) {
+    var g = this.gc; if (!g) return false;
+    var st = g.vs && g.vs[origin];
+    if (st && st.ep === ep && (vseq <= st.max - GM_WIN || st.seen.has(vseq))) return false; // ya oído autenticado (solo se lee)
+    g.vsw = g.vsw || {}; var k = origin + '>' + via, w = g.vsw[k] = g.vsw[k] || new Set(), id = ep + ':' + vseq;
+    if (w.has(id)) return false;
+    w.add(id); if (w.size > 2 * GM_WIN) w.delete(w.values().next().value);
+    return true;
+  },
+  // Lo que llega sin marca verificable de un tramo que no es mi puente ni su reserva para ese origen: descartado (no cambia nada)
+  _markNotSel(origin, via) {
+    var g = this.gc; if (!g) return;
+    g.markNotSel = (g.markNotSel || 0) + 1;
+    if (g.markNotSel === 1 || g.markNotSel % 100 === 0) console.log('[GCALL] Voz sin marca de ' + origin + ' por ' + via + ', que no es mi puente para él: descartada (' + g.markNotSel + ')');
   },
   // ¿Tengo (o puedo tener) la identidad de x? (síncrono: para elegir puente)
   _markHasId(x) { var mk = this._mk(); if (!mk) return false; if (mk.ids[x]) return true; return !mk.bad[x] && !!markApi(this.ble).contactPub(x); },
   // Salió: se olvida su nº (al volver, época nueva) pero su época queda como vieja (lo repetido de antes no entra)
   _vForget(origin) {
-    var g = this.gc; if (!g || !g.vs || !g.vs[origin]) return;
+    var g = this.gc; if (g && g.vsw) Object.keys(g.vsw).forEach(function(k) { if (k.split('>')[0] === origin) delete g.vsw[k]; });
+    if (!g || !g.vs || !g.vs[origin]) return;
     g.vold = g.vold || {}; (g.vold[origin] = g.vold[origin] || new Set()).add(g.vs[origin].ep); delete g.vs[origin];
   },
 
@@ -233,7 +252,7 @@ export var markMethods = {
   _onDirectW(leg, pt) {
     var g = this.gc, pw = this._markParse(pt); if (!pw) return;
     this._relayW(leg, pw);
-    if (!this._vAccept(leg.nx, pw.ep, pw.vseq, true)) return;
+    if (!this._vAccept(leg.nx, pw.ep, pw.vseq)) return;
     if (pw.opus.byteLength > 2 && g.hub && g.hub.play) g.hub.play(leg.nx, new Uint8Array(pw.opus), pw.vseq);
   },
   // Receptor: voz de otro con marca para mí ('s'). Marca que no cuadra, o falta teniendo yo llave → descartada.
@@ -251,13 +270,12 @@ export var markMethods = {
       if (v === 'nomark') { self._markNoMark(h.origin); return; }
       // sin marca verificable ('sin'): solo de quien elegí como puente de ese origen o su reserva (APROBACIONES 10:38); otro miembro
       // podría inventarle voz o, con una época falsa, callarlo
-      var bs = g.bsel && g.bsel[h.origin];
-      if (v === 'sin' && !(bs && (bs.b === via.nx || bs.r === via.nx))) return;
+      if (v === 'sin' && !self._vWeakFrom(h.origin, via.nx)) { self._markNotSel(h.origin, via.nx); return; }
       // (tras comprobar la marca: una copia falsa no tapa a la buena; época y nº van dentro de lo marcado). El flujo por «via» está vivo
       // y cuenta para su pérdida aunque la misma trama ya llegara por otro camino (si no, el más lento parece caído)
       (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now();
       self._lossNote(h.origin + '>' + via.nx, ep, vseq);
-      if (!self._vAccept(h.origin, ep, vseq, v === 'ok')) return;
+      if (!(v === 'ok' ? self._vAccept(h.origin, ep, vseq) : self._vAcceptWeak(h.origin, via.nx, ep, vseq))) return;
       if (v === 'ok') (g.markOk = g.markOk || {})[h.origin] = true;
       var ol = self._leg(h.origin), unv = v === 'sin' || !(g.mk && g.mk.lvl && g.mk.lvl[h.origin] === 'v');
       if (!!ol.unverified !== unv || ol.nomark) { ol.unverified = unv; ol.nomark = false; self._set(null); }

@@ -79,7 +79,9 @@ export class GroupCall {
   state() {
     var g = this.gc; if (!g) return null;
     var now = Date.now(), fresh = this._relayFresh();
-    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, /* v2: «Sin ruta con X» */ talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, /* etapa 2: lo oigo por puente sin poder verificar su marca */ nomark: !!l.nomark, oldvia: l.oldVia || '', /* 08:42: solo hay puentes viejos (nombra al puente que debe actualizar) */ /* CAMBIOS 07:10: tengo su llave y llega sin su marca: no se oye */
+    // noroute = «Sin ruta con X» (v2) · unv = lo oigo por puente sin poder verificar su marca (etapa 2) · oldvia = solo hay puentes viejos
+    // (nombra al puente que debe actualizar, 08:42) · nomark = tengo su llave y llega sin su marca: no se oye (CAMBIOS 07:10)
+    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, nomark: !!l.nomark, oldvia: l.oldVia || '',
       via: (l.state !== 'active' && l.relayAt && now - l.relayAt < fresh) ? (l.via || '') : '' }); }); // cola 13-12: lo oigo a través de «via»
     var bridging = []; if (g.relaying) Object.keys(g.relaying).forEach(function(k) { var kk = k.split('>'); if (now - g.relaying[k] < fresh && g.roster.has(kk[0]) && g.roster.has(kk[1])) bridging.push(kk); });
     return { gid: g.gid, dir: g.dir, state: g.state, video: !!g.video, cameraOn: !!g.cameraOn, muted: !!g.muted, screen: !!g.screen, held: !!g.held, host: g.host || '', legs: legs, members: Array.from(g.roster), chatId: g.chatId || '',
@@ -124,9 +126,10 @@ export class GroupCall {
       if (k && !(g.oldVer && g.oldVer[h.origin])) { // lo trae un puente viejo (sin marcas): la culpa es del PUENTE, no del origen
         var oo = self._leg(h.origin); if (oo.oldVia !== via.nx) { oo.oldVia = via.nx; self._set(null); } return;
       }
+      if (!self._vWeakFrom(h.origin, via.nx)) { self._markNotSel(h.origin, via.nx); return; } // sin marca: solo mi puente o su reserva (10:38)
       var seq = new DataView(pt.buffer, pt.byteOffset + 1 + h.n, 4).getUint32(0);
       (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now(); // v2: el flujo de origin por via sigue vivo (voz o latido)
-      g.relSeen = g.relSeen || new Set(); var sk = h.origin + ':' + seq;
+      g.relSeen = g.relSeen || new Set(); var sk = h.origin + '>' + via.nx + ':' + seq; // por puente: lo de uno no calla al otro
       if (g.relSeen.has(sk)) return; g.relSeen.add(sk); if (g.relSeen.size > 2000) g.relSeen.delete(g.relSeen.values().next().value);
       var ol = self._leg(h.origin); if (!ol.unverified) { ol.unverified = true; self._set(null); }
       self._relayedVoice(via, h.origin, seq, pt.subarray(5 + h.n));
