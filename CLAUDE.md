@@ -48,7 +48,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 
 ## Sesión
 - **Estándar v2 (dueño 09-12): `docs/REVISION.md`.** Una sola sesión de trabajo (la del candado) lleva cada paquete hasta la APK verde y
-  el dueño habla directo con ella. **Sin sesiones coordinadoras ni de «revisión de sesiones/estatus»:** el estatus sale de GitHub
+  el dueño habla directo con ella. **Sin sesiones de «revisión de sesiones/estatus»; el coordinador (Claude Duet) aprueba diseños y valida al final (REVISION Estándar 7 y 9):** el estatus sale de GitHub
   (`git ls-remote`, lista de CI, TRASPASO), nunca de transcripciones de otras sesiones. Diagnóstico y plática pueden ir en paralelo
   sin tocar código.
 - **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y relevo (REVISION «Trabajo sin el dueño»). Traspaso único: `TRASPASO.md` en
