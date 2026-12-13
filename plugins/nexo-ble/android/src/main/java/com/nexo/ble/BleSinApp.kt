@@ -55,9 +55,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         private const val MAX_QUEUE = 400
         @Volatile var current: BleSinApp? = null
 
-        private fun store(ctx: Context): AtRestStore = AtRestStore(ctx.filesDir) {
-            try { AtRestKey.get(ctx, create = false) } catch (e: Throwable) { null }
-        }.also { it.skip = setOf(NexoBlePlugin.NATIVE_LOG_FILE); it.mustEncrypt = { AtRestKey.everEnabled(ctx) } } // 07-12: sin clave, nada en claro
+        private fun store(ctx: Context): AtRestStore = AtRestKey.store(ctx) // S5: fábrica única (clave, marca «cerrado», skip, mustEncrypt)
 
         fun json(id: String, ridKey: String, epochS: Long): String = JSONObject().put("v", 1).put("id", id).put("rk", ridKey).put("ep", epochS).toString()
         fun parse(text: String?): Saved? = try {

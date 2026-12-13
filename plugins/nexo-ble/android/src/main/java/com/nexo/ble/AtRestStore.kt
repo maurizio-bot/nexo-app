@@ -102,6 +102,13 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
 
         private fun aad2(name: String, kid: Byte) = "NXE2|$name|${kid.toInt() and 0xff}".toByteArray(Charsets.UTF_8)
 
+        /** S5 (CAMBIOS del validador 24d8fb7): la ÚNICA forma de armar el almacén fuera de las pruebas. Antes cada proceso (plugin,
+         *  NetBgHome, BleSinApp, ConciertoNative) lo armaba a mano y solo el plugin llevaba la marca «cerrado»: los demás leían un claro
+         *  plantado. Aquí van igual para todos la clave, la marca, `skip` (lo que el nativo lee y escribe en claro) y mustEncrypt. En
+         *  Android: AtRestKey.store(ctx). AtRestFabricaTest falla si aparece `AtRestStore(` fuera de este archivo. */
+        fun forApp(dir: File, book: Book, mustEncrypt: () -> Boolean, keyProvider: () -> SecretKey?): AtRestStore =
+            AtRestStore(dir, keyProvider).also { it.skip = NATIVE_PLAIN; it.migrateOnly = { n -> n.startsWith("nexo_") }; it.mustEncrypt = mustEncrypt; it.book = book }
+
         /** Temporal ÚNICO por escritura: NetBgHome/BleSinApp abren su AtRestStore en OTRO proceso (otro cerrojo) y con un solo
          *  «nombre.nxtmp» uno truncaba el temporal del otro a mitad (13 de 60 escrituras fallaban en AtRestE4Test). */
         fun tmpFor(f: File): File = File(f.parentFile, f.name + "." + java.lang.Long.toHexString(rnd.nextLong() and 0xffffffffL).padStart(8, '0') + ".nxtmp")

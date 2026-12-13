@@ -661,13 +661,9 @@ class NexoBlePlugin : Plugin() {
     @Synchronized
     internal fun atRest(): AtRestStore {
         atRestStore?.let { return it }
-        val st = AtRestStore(context.filesDir) { atRestDataKey() }
-        // en claro lo que lee y escribe el propio Kotlin (diag. nx126df3f4 09-12: lo recibido con la app cerrada y los fallos se perdían cifrados)
-        st.skip = AtRestStore.NATIVE_PLAIN + NATIVE_LOG_FILE; AtRestStore.plainReader = { b -> atRestDataKey()?.let { k -> AtRestStore.decrypt(k, b) } }
-        st.migrateOnly = { it.startsWith("nexo_") } // solo lo de NEXO (no los archivos de librerías de Android)
-        st.mustEncrypt = { AtRestKey.everEnabled(context) } // 07-12: con el cifrado ya activado, sin clave no se escribe en claro
+        val st = AtRestKey.store(context) { atRestDataKey() } // S5: fábrica única (skip = lo que el propio Kotlin lee en claro, marca, mustEncrypt)
+        AtRestStore.plainReader = { b -> atRestDataKey()?.let { k -> AtRestStore.decrypt(k, b) } }
         st.onRefused = { name -> atRestRefused(name) }
-        st.book = AtRestKey.book(context) // S5/E-4: marca «cerrado» en el Keystore (se pone cuando no queda nada en claro)
         st.onPlain = { name -> atRestRefused(name, plain = true) }; st.onDamaged = { name -> atRestDamaged(name) } // S5: P-27 e I2 (avisos)
         atRestStore = st
         return st

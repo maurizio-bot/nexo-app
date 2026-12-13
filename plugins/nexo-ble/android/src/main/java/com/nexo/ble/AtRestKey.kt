@@ -32,7 +32,8 @@ object AtRestKey {
      *  archivos de la app (respaldo, adb) también escribe las preferencias; el Keystore no se escribe así, y containsAlias responde
      *  igual en todos los procesos (la app, NetBgHome, BleSinApp). La clave no se usa para nada: su existencia es la marca. */
     fun book(ctx: Context): AtRestStore.Book = object : AtRestStore.Book {
-        override fun closed(): Boolean = try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(CLOSED_ALIAS) } catch (e: Throwable) { false }
+        @Volatile private var seen = false // solo pasa de 0 a 1: vista una vez, no se vuelve a preguntar al Keystore en cada lectura
+        override fun closed(): Boolean = seen || try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(CLOSED_ALIAS).also { seen = it } } catch (e: Throwable) { false }
         override fun setClosed() {
             KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
                 init(KeyGenParameterSpec.Builder(CLOSED_ALIAS, KeyProperties.PURPOSE_ENCRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
@@ -41,6 +42,11 @@ object AtRestKey {
             }
         }
     }
+
+    /** S5: el almacén cifrado de CUALQUIER proceso (app, escucha sin la app, BLE sin la app, concierto): misma clave, marca, skip y
+     *  mustEncrypt (AtRestStore.forApp). Sin la app la clave no se crea (create = false). */
+    fun store(ctx: Context, keyProvider: () -> javax.crypto.SecretKey? = { try { get(ctx, create = false) } catch (e: Throwable) { null } }): AtRestStore =
+        AtRestStore.forApp(ctx.filesDir, book(ctx), { everEnabled(ctx) }, keyProvider)
 
     /** Seguridad 07-12 (borrado de cuenta): fuera la clave de datos (preferencias nexo_at_rest), la del Keystore que la envuelve y la copia
      *  en memoria. Lo siguiente que se guarde crea una clave nueva (los archivos de la cuenta ya se borraron: nada queda sin poder leerse). */
