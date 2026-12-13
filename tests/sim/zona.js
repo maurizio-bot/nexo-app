@@ -37,21 +37,52 @@ if (cambios.length) {
 // (ese día Maven respondía 429) no se puede comprobar: se dice fuerte y el sello lo anota; un error de compilación deja la zona en rojo.
 let kotlin = null;
 // 12-12 20:05 (dueño): también compileTestKotlin de tests/kotlin (las pruebas JVM del CI: #3306 cayó por BigFileTest.kt)
-if (ok && cambios.some((c) => /\.kt$|^plugins\/.*\/android\/|^tests\/kotlin\//.test(c))) {
-  for (const [dir, tarea] of [['tests/kotlin-android', 'compileKotlin'], ['tests/kotlin', 'compileTestKotlin']]) {
+// 13-12 (dueño, causa medida): rev/0a606b9 y rev/b7c0e2a cayeron en el CI por LinkFsmTest/LinkDialTest (vector link_dial.json viejo
+// tras cambiar el gemelo link_fsm.js; DUP_RSSI_DB fuera de la lista de constantes): compilar no basta, las pruebas JVM que leen los
+// vectores comunes o nombran la clase cambiada se CORREN aquí cuando cambian src/, tests/vectores, tests/sim (gemelos) o Kotlin.
+const kotlinTests = (() => {
+  const dirT = path.join(ROOT, 'tests/kotlin/src/test/kotlin');
+  let files = [];
+  try { files = fs.readdirSync(dirT).filter((f) => /Test\.kt$/.test(f)); } catch (e) { return []; }
+  const kts = cambios.filter((c) => /\.kt$/.test(c)).map((c) => path.basename(c, '.kt'));
+  const vecs = cambios.filter((c) => /^tests\/vectores\//.test(c)).map((c) => path.basename(c));
+  const gemelo = cambios.some((c) => /^src\/|^tests\/sim\/.*\.js$|^tests\/vectores\//.test(c));
+  return files.filter((f) => {
+    if (cambios.includes('tests/kotlin/src/test/kotlin/' + f)) return true;
+    const txt = fs.readFileSync(path.join(dirT, f), 'utf8');
+    if (kts.some((k) => new RegExp('\\b' + k + '\\b').test(txt))) return true;
+    if (vecs.some((v) => txt.includes(v))) return true;
+    return gemelo && /vectores\//.test(txt); // vectores comunes con un gemelo JS: si cambia src o el gemelo, se comprueban
+  }).map((f) => path.basename(f, '.kt'));
+})();
+if (ok && (kotlinTests.length || cambios.some((c) => /\.kt$|^plugins\/.*\/android\/|^tests\/kotlin\//.test(c)))) {
+  const pruebas = kotlinTests.length ? ['test'].concat(...kotlinTests.map((t) => ['--tests', t])) : ['compileTestKotlin'];
+  for (const [dir, tarea] of [['tests/kotlin-android', ['compileKotlin']], ['tests/kotlin', pruebas]]) {
     let est = null;
     for (let i = 0; i < 3 && est !== 'ok' && est !== 'error'; i++) {
       if (i) execSync('sleep ' + (15 << i));
-      const k = spawnSync('gradle', ['--no-daemon', '-q', tarea], { cwd: path.join(ROOT, dir), encoding: 'utf8', timeout: 20 * 60e3 });
+      const k = spawnSync('gradle', ['--no-daemon', '-q'].concat(tarea), { cwd: path.join(ROOT, dir), encoding: 'utf8', timeout: 20 * 60e3 });
       const txt = (k.stdout || '') + (k.stderr || '');
       if (k.status === 0) est = 'ok';
-      else if (/^e: /m.test(txt)) { est = 'error'; console.log(dir + ' ' + tarea + ':\n' + txt.split('\n').filter((l) => /^e: /.test(l)).slice(0, 8).join('\n')); }
+      else if (/^e: /m.test(txt)) { est = 'error'; console.log(dir + ' ' + tarea[0] + ':\n' + txt.split('\n').filter((l) => /^e: /.test(l)).slice(0, 8).join('\n')); }
+      else if (/There were failing tests|tests completed, \d+ failed/.test(txt)) {
+        est = 'error';
+        const rd = path.join(ROOT, dir, 'build/test-results/test');
+        let det = [];
+        try {
+          for (const f of fs.readdirSync(rd).filter((x) => /\.xml$/.test(x))) {
+            const x = fs.readFileSync(path.join(rd, f), 'utf8');
+            for (const m of x.matchAll(/<testcase name="([^"]*)" classname="([^"]*)"[^>]*>\s*<failure message="([^"]{0,200})/g)) det.push(m[2] + ' > ' + m[1] + ': ' + m[3]);
+          }
+        } catch (e) { /* sin informe */ }
+        console.log(dir + ' test (falla):\n' + (det.slice(0, 8).join('\n') || txt.split('\n').filter((l) => /failed|FAILED/.test(l)).join('\n')));
+      }
       else est = 'sin red';
     }
     kotlin = kotlin === 'error' || est === 'error' ? 'error' : kotlin === 'sin red' || est === 'sin red' ? 'sin red' : est;
   }
-  if (kotlin === 'ok') console.log('✓ Kotlin: compilan los tipos del plugin (tests/kotlin-android) y las pruebas JVM (tests/kotlin).');
-  else if (kotlin === 'error') { console.log('✗ Kotlin NO compila (arriba los errores).'); ok = false; }
+  if (kotlin === 'ok') console.log('✓ Kotlin: compilan los tipos del plugin (tests/kotlin-android) y las pruebas JVM (tests/kotlin)' + (kotlinTests.length ? '; pasan ' + kotlinTests.join(', ') : '') + '.');
+  else if (kotlin === 'error') { console.log('✗ Kotlin NO compila o una prueba JVM falla (arriba los errores).'); ok = false; }
   else console.log('⚠ KOTLIN SIN COMPILAR (Gradle no bajó sus dependencias): el CI lo compila; revisa a mano los tipos y dilo en el commit.');
 }
 if (!ok) { console.log('✗ ZONA EN ROJO: no hay sello; arreglar y volver a correr node tests/sim/zona.js (el commit de código queda negado).'); process.exit(1); }

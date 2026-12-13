@@ -1,5 +1,7 @@
 # TRASPASO — lo único que se lee al empezar
 
+**RELEVO A ~150 000 TOKENS (dueño 13-12 14:01) en revisora, A y B:** cada turno relee todo el contexto; a ~350k costaban $13–18 c/u. Medir con `get_session` → `context_usage.used_tokens`.
+
 **SIN CANDADOS NI REGLAS DE PROCESO (dueño 13-12 13:25): `cbfedf0`** (sin ganchos en .claude/settings.json; subir.js sin B7/B17; CI solo con las pruebas de la APK). Las sesiones reciben órdenes del coordinador.
 
 **LOTE DE BLOQUEOS APLICADO (13-12 13:33 México): `0ecaa8f`** (B17b «DESCARTADA rev/<sha7>» + tope B17 2 h, candado por paquete, K6 de atasco, Stop de silencio). Ya rige el candado por paquete: `candado.js tomar <tema> --archivos a,b`.
@@ -10,22 +12,19 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 13:40 México · por `session_011rdCWTE9Yy7tzSGgX3iCEk` (A; cierra por contexto ~360k; relevo «Sigue A» creado por A).
-Revisora: `session_011rdCWWny6ekBNqRm3fd8Bu` (nueva, 13:46) (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
+**Escrito:** 13-12-2026 14:15 México · por `session_011rdCWWaM4tAgVr75qiwsnF` (A; relevo a ~150k con D1 en revisión; «Sigue A» creado por A).
+Revisora: `session_011rdCWUSdBJDQW5efc3MMcB` (relevo 14:08) (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
-- **APK 3341 publicada y verde** (puente etapa 2; S1/S1b la corrigen en el tren 2 `claude/tren2-s1`).
-- **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = **e025dd8** (86f86d4 APROBADO 13:31 + `_resumeOut` a 1). Coordinador 13:45:
-  **CAMBIOS** (APROBACIONES l.60–62): (1) PISO de `core/ruta/grandes_reles.js` derivado de `MAILBOX_MAX_BYTES` (`net/blob_mailbox.js`; hoy 6,7 M < 6,99 M
-  letras del buzón: 4,9 MiB a un ausente con relés en pausa ya no va al buzón) — roja en `grandesreles2.js`; (2) `_resumeOut` de
-  `ble_ack_files._startFileStream` guarda el nx destino y exige que coincida (si no, de cero) — roja: corte a A y mismo id a B.
-  Pruebas del paquete: grandesreles.js (sin tocar), grandesreles2.js, grandesreles3.js (G6), bigtor, bignet (relés y --tor).
-- **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = **d2c5aa7** (zona f9204f0888 verde; espera APROBADO de la revisora): `diag_v2.flujoT/anomalias`,
-  `foco.js` (T en eventos + umbrales `lento`), `compose.js` (±20 líneas con IDs anonimizados por ANOM), `ble_startup.js` (bucle desde ENL;
-  `window.NEXO_anom`), ci.js. diaganom OK; diagagrupa/diagcrudo/diagficha/diagfirmas/diagmsg/mando OK. **Falta enganchar** noack/dup/hueco y
-  los flujos T (conexión, envío…) a sus hechos: funciones puras listas, llamar `window.NEXO_anom({tipo,…})` y `flujoT` donde ocurre.
-- Tren 1 (B: D2+P6c+vaivén) y tren 2 (S1+S1b) van antes; grandes es el tren 3.
+- **APK 3341 publicada y verde** (puente etapa 2; S1/S1b la corrigen en el tren 2 `claude/tren2-s1`, de B).
+- **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = **fb3ee7e** (rojas 857ffdd): APROBADO 13:58 + CONFIRMADO 14:05 → tren 3 tras el
+  tren 2 de B (no publicarlo aparte).
+- **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = **c25c00a** (roja 9cc54db = diaganom2.js, en ci.js; zona aa2b2b6b96): enganche hecho (noack en
+  `_onAckTimeout`, T envío en `_applyAck`/rendirse, T conn en `_setDeviceState`, dup en ble_receive, hueco desde `_rutaEnl`). **En revisión** (paquete normal).
+- **A siguiente: S2** (E1 de control: E-2+E-3+P-17; privado `seguridad/COLA_3341.md` §S2): DISEÑO (5–10 líneas, causa raíz + competencia) y rojas
+  `e1control.js`, `e1reflejo.js`, ampliar `e1repetido.js` (solo prueba) a la revisora, SIN código; es seguridad → APROBADO + CONFIRMADO. Rama nueva desde
+  NEXOCHAT; no tocar gcall/group_call/link_fsm (tren 2 de B) ni los archivos de D1 mientras se revisa.
 ## Cola
-0. **A (relevo):** las 2 CAMBIOS del coordinador en grandes (arriba), con roja cada una → APROBADO → CONFIRMADO; luego enganchar D1.
+0. **A (relevo):** S2 diseño + rojas a la revisora (arriba); D1 c25c00a según lo que diga la revisora.
 1. **S1 puente b12f829: APROBADO + CONFIRMADO (APROBACIONES 13:05) → al tren tras D2 y P6c/vaivén. Luego S1b (ventana débil al abrir el tramo: «tengo llave por tramo» en la señal 1-a-1 autenticada), primero de seguridad.**
 2. **Seguridad primero (coordinador 13-12, prueba 3341; privado `seguridad/COLA_3341.md` 9f3758c manda en el detalle), justo tras el puente y por delante de lo no-seguridad sin código, cada una con roja antes y CONFIRMADO del escriba antes de publicar:** S2 E1 de control (E-2+E-3+P-17) → S3 grupo solo-admin con `gsCan` único (E-5, `ghr`) → S4 N10+M5+P-5+P-6 reapunte con kx (16 E1) → S5 en reposo E-4+P-26+P-27+I2 (15) → S6 diagnósticos E-6+P-31 técnico → S7 Fénix fq/H4+P-23 (16 E2) + P-21/P-18/P-24/P-22/P-25 técnicos + P-19 verde en CI → S8 buzón E-7+P-12+P-13+P-16 → S9 primer contacto E-11+P-14+P-15 → S10 P-1+P-29 → S11 14A (16 E3) → S12 I3 → S13 tandas chicas (2 por paquete). Decisiones del dueño P-19/E-8/P-20/P-21/P-24/P-31/P-32/P-33e-f: APROBACIONES 13-12 17:40 (ya en S6, S7, S13).
 3. Al APROBADO de cada diseño (ramas ya hechas, siguen): arreglo en su rama sobre la roja (sin tocar la prueba), zona, y al tren: puente → P6c → vaivén → «no probó» → grandes → D1 → D2 (A y B en paralelo).
