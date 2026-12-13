@@ -1,6 +1,6 @@
 # Puente de llamada robusto (3–9 participantes, voz y video) — diseño aprobado 13-12
 
-> **Estado del documento (13-12):** VIGENTE · tipo: diseño (prioridad del dueño tras publicar D1a, antes de D1b/D2) · índice: `docs/INDICE.md`
+> **Estado del documento (13-12):** EN PAUSA · tipo: diseño (pendiente de la investigación de modelos probados: SFU en cascada, Jami, Briar, Bridgefy, BitChat, Babel/BATMAN; el coordinador lo revisa contra ella antes de implementar) · índice: `docs/INDICE.md`
 > La revisora revisa el código contra este documento (diseño + las 6 condiciones, cada una con prueba).
 
 **Hoy (`group_call.js`, APK 3327/3329):** todo vecino común reenvía la voz (audio doble, subida ×N); con 3 y el puente que sale, B y C
