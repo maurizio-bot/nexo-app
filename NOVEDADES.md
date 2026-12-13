@@ -23,6 +23,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Mensajes que quedaron guardados en un relé sin la doble palomita: en cuanto la otra persona aparece por Bluetooth o el mismo Wi-Fi, se le vuelven a mandar directo.
 - Archivos que se quedaban «a medias» por días: ahora se reanudan o se cierran diciendo por qué.
+- Más seguridad: lo que la app guarda en el teléfono se lee siempre cifrado; un archivo puesto en claro ya no se acepta.
 </es-419>
 <!-- /APK -->
 

@@ -27,6 +27,19 @@ private fun NexoBlePlugin.ioRun(name: String, op: String, call: PluginCall, bloc
     }
 }
 
+// Al arrancar (hilo de prioridad baja): lo que una build anterior cifró de vuelta a claro y migrate(). S5/I2 (diseño 15): lo que queda
+// en claro se cuenta y se dice (antes el fallo se tragaba); P-27: se mide si el teléfono nunca tuvo clave antes de decidir negarle la
+// escritura (en claro con la regla nueva sería ilegible: APROBACIONES 13-12 16:40).
+internal fun NexoBlePlugin.atRestStartup(t0: Long) {
+    val r = atRest().also { AtRestStore.NATIVE_PLAIN.forEach { f -> AtRestStore.ensurePlain(File(context.filesDir, f)) } }.migrate()
+    val nunca = if (AtRestKey.everEnabled(context)) "" else " sin_clave_nunca"
+    atRestMigration = if (atRestDataKey() != null) "${r.cifrados} archivo(s) cifrados ahora (${System.currentTimeMillis() - t0} ms); ${r.linea()}" else "sin clave$nunca"
+    remLog(if (r.enClaro.isNotEmpty()) "WARN" else "INFO", "AT_REST", if (atRestDataKey() != null) "Cifrado en reposo activo; $atRestMigration" else "Cifrado en reposo NO disponible$nunca")
+}
+
+// S5/I2: un cifrado que no abre (manipulado, de otro archivo, llave desconocida) = «dañado»: se apunta (solo la categoría) y no se borra.
+internal fun NexoBlePlugin.atRestDamaged(name: String) = remLog("WARN", "AT_REST", "Archivo cifrado que no abre (${AtRestStore.categoria(name)}): no se borra")
+
 internal fun NexoBlePlugin.saveToFileImpl(call: PluginCall) {
     val filename = call.getString("filename") ?: run {
         call.reject("filename requerido")
