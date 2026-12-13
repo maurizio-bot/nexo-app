@@ -783,8 +783,7 @@ export class BleAckSystem {
       if (_isNetDevice(entry.deviceId) && this.ble && this.ble.net && typeof this.ble.net.resync === 'function') { try { this.ble.net.resync(msgId, (entry.sentAt || Date.now()) - 5000); } catch (e) {} }
       this._doSend(entry);
     } else {
-      this.pendingAcks.delete(msgId);
-      if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, msgId, true); // D1: flujo T a medias (fin=ack)
+      this.pendingAcks.delete(msgId); if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, msgId, true); // D1: flujo T a medias (fin=ack)
       // 3211: ya salió por el buzón de internet (red de seguridad): está en camino (✓), no fallido (✗); su confirmación llega por ahí
       var inBox = !!(this.ble && this.ble._netSafeOut && this.ble._netSafeOut.has(msgId));
       // M10c: rescate ENTERO (chat_stream_path._btWholeRescue) sin acuse → ⏳ pendiente (su cola lo reenvía al volver), como en trozos (3009), no ✗
@@ -902,8 +901,7 @@ export class BleAckSystem {
           dvia = /^lan:?nx/.test(dvia) ? 'Wi-Fi' : /^net:?nx/.test(dvia) ? 'internet' : /^wd:?nx/.test(dvia) ? 'Wi-Fi Direct' : 'Bluetooth';
           console.log('[SEND] Texto entregado en ' + (Date.now() - entry.t0) + ' ms (cifrar ' + entry.seal + ' ms, salir por ' + dvia + ' ' +
             entry.outMs + ' ms, reintentos ' + entry.retries + (entry.qWaits ? ', esperas a que salga la copia anterior ' + entry.qWaits : '') + ')'); // i18n-ok: registro
-          console.log(msgEntregado(_normId(ack.from), ackMsgId, entry.deviceId, Date.now() - entry.t0, entry.retries)); // i18n-ok: registro (D1 resto: evento v2 MSG)
-          if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, ackMsgId); // D1: flujo T del envío
+          console.log(msgEntregado(_normId(ack.from), ackMsgId, entry.deviceId, Date.now() - entry.t0, entry.retries)); if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, ackMsgId); // i18n-ok: registro (D1: evento v2 MSG y flujo T del envío)
         }
       } else {
         this._dispatchStatus(ackMsgId, status);

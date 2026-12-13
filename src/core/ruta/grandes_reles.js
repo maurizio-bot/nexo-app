@@ -9,7 +9,7 @@
 // PORQUÉ el plazo (VENTANA_S, 10 min): es la pausa máxima de un relé que limita (LIMITES.RATE_COOL_MAX_MS); un archivo que por los relés
 // tarda más que eso se come pausas seguro (lo que pasó en la 3323) y además gasta el cupo de los mensajes.
 import { limitePrio } from './politica_reles.js';
-import { MAILBOX_MAX_BYTES } from '../../net/blob_mailbox.js';
+import { MAILBOX_MAX_BYTES } from '../../net/blob_tope.js';   // sin dependencias: lo carga ble_ack_shared.js (y las pruebas de src/)
 
 export const GRANDE = Object.freeze({
   TECHO: 17500000,        // letras base64: los ~12 MB de antes como techo (12 MiB sellado = 17,13 M medido en bignet; dueño 28-10 y bignet: 12 MB sí van por los relés)
