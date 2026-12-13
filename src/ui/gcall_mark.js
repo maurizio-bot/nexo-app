@@ -1,19 +1,29 @@
 /**
- * NEXO — Puente de llamada v2, etapa 2: marca por emisor (docs/PUENTE_LLAMADA.md punto 7 y cierre de la revisora; APROBACIONES
- * 13-12 06:17). El puente no tiene la llave de cada par, así que no puede inyectar ni alterar la voz de otro miembro.
- * - Llave de marca del par X↔Y = HMAC-SHA256(ECDH(identidad X, identidad Y), 'NEXO-GCALL-MARK-v1'): la misma en los dos lados, sin
- *   ser contactos. La identidad pública de cada miembro se acepta si (a) es mi contacto, (b) su NEXO ID sale de la clave
- *   (nexoIdMatchesPk; nadie la puede falsear) o (c) la presentó el creador en la invitación (modelo sender keys/MLS).
- * - El emisor manda su voz como 'w' a los tramos nuevos: [vseq u32][n][n × (id del receptor 2 B + marca 4 B)][opus]. Marca =
- *   HMAC(llave X↔Y, gid|X|Y|vseq|opus) truncado a 4 B, solo para los que NO lo oyen directo (los que van por puente).
- * - El puente reenvía como 's': [n][origen][vseq u32][marca 4 B del receptor][opus]. El receptor con llave comprueba: marca que no
- *   cuadra → descartado. Sin llave (no hay identidad aceptada): se oye, pero la fila dice «sin verificar» (nunca silencio).
+ * NEXO — Puente de llamada v2: marca por emisor (docs/PUENTE_LLAMADA.md punto 7; APROBACIONES 13-12 06:17, CAMBIOS 06:52 y 07:10).
+ * El puente no tiene la llave de cada par, así que no puede inyectar, alterar ni repetir la voz de otro miembro.
+ * - Llave de marca del par X↔Y = HMAC-SHA256(ECDH(identidad X, identidad Y), 'NEXO-GCALL-MARK-v2'): la misma en los dos lados.
+ *   Identidad pública de cada miembro, en este orden (CAMBIOS 07:10 punto 2): (a) mi contacto; (b) su NEXO ID sale de la clave
+ *   (nexoIdMatchesPk; nadie la puede falsear): «verificada»; (c) solo si no se puede comprobar, la que presentó quien me invitó
+ *   (modelo sender keys/MLS): «sin verificar» (la fila lo dice aunque la marca cuadre), nunca pisa a una verificada y, si llegan dos
+ *   distintas sin verificar para el mismo miembro, no se usa ninguna.
+ * - Número del origen (como KID+CTR de SFrame, RFC 9605): época al azar por ingreso (32 b) + nº (32 b), DENTRO de lo marcado. Con eso,
+ *   en directo y por puente, se descarta lo repetido y lo de una época anterior (reingreso: el nº vuelve a 1 sin chocar).
+ * - El emisor manda su voz como 'w' a los tramos que entienden marcas (mv 2), SIEMPRE (también sin nadie por puente: el búfer y el
+ *   descarte usan el mismo nº en directo y por puente): [época u32][nº u32][n][n × (id del receptor 2 B + marca 4 B)][opus].
+ *   Marca = HMAC(llave X↔Y, gid|X|Y|época|nº|opus) truncado a 4 B, para los que NO me oyen directo según SU 'h' (no mis oídos).
+ * - El puente reenvía como 's': [n][origen][época u32][nº u32][1|0][marca 4 B del receptor][opus].
+ * - El receptor CON llave del origen (CAMBIOS 07:10 punto 1): marca que no cuadra → descartada; SIN marca → descartada también y la
+ *   fila dice «sin marca del origen» (salvo que el propio origen me haya dicho DIRECTO, en su estado 'c', que es versión sin marcas).
+ *   SIN llave (ninguna identidad aceptada): se oye y la fila dice «sin verificar» (nunca silencio).
  */
 import { e2eMyPublicKey, e2eIdentityDH } from '../vault/e2e_crypto.js';
 import { nexoIdMatchesPk } from './ble_helpers.js';
 
 var ENC = new TextEncoder();
+export var GM_VER = 2;            // versión de las marcas (mi estado 'c' lleva mv: 2; mv 1 = la 3341, formato anterior → como versión vieja)
+var GM_FRESH_MS = 7000;           // su 'h' vale este rato (como GHEAR_FRESH_MS)
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
+function _rnd32() { var u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] >>> 0; }
 
 // Lo que toca a la identidad, por defecto con e2e_crypto (la simulación inyecta ble.gcallKeys con lo mismo por teléfono)
 export function markApi(ble) {
@@ -30,16 +40,32 @@ export function markApi(ble) {
 function _rid(nx) { return crypto.subtle.digest('SHA-256', ENC.encode('gcm|' + nx)).then(function(h) { return new Uint8Array(h).subarray(0, 2); }); }
 
 export var markMethods = {
-  _mk() { var g = this.gc; if (!g) return null; g.mk = g.mk || { ids: {}, keys: {}, rid: {} }; return g.mk; },
+  _mk() { var g = this.gc; if (!g) return null; g.mk = g.mk || { ids: {}, keys: {}, rid: {} }; g.mk.lvl = g.mk.lvl || {}; g.mk.bad = g.mk.bad || {}; return g.mk; },
+  _markEp() { var g = this.gc; if (!g) return 0; if (!g.vep) g.vep = _rnd32() || 1; return g.vep; },
 
-  // Acepto la identidad pública de nx si es mi contacto, si su NEXO ID sale de ella o si viene del creador (byHost: de su invitación)
+  // Identidad pública de nx: contacto → su ID sale de la llave → quien me invitó (byHost) solo si no se puede comprobar
   _markId(nx, pub, byHost) {
     var self = this, g = this.gc, mk = this._mk(), api = markApi(this.ble); nx = _nid(nx);
-    if (!mk || !nx || typeof pub !== 'string' || pub.length < 40 || pub.length > 200 || mk.ids[nx] || nx === this._nidSelf()) return Promise.resolve(false);
+    if (!mk || !nx || typeof pub !== 'string' || pub.length < 40 || pub.length > 200 || nx === this._nidSelf()) return Promise.resolve(false);
+    if (mk.lvl[nx] === 'v') return Promise.resolve(mk.ids[nx] === pub);
     var cp = api.contactPub(nx);
-    if (cp) { if (cp === pub) { mk.ids[nx] = pub; return Promise.resolve(true); } return Promise.resolve(false); } // contacto: solo SU clave
-    if (byHost === true) { mk.ids[nx] = pub; return Promise.resolve(true); }
-    return Promise.resolve(api.idOk(nx, pub)).then(function(ok) { if (ok && self.gc === g && !mk.ids[nx]) mk.ids[nx] = pub; return !!ok; }, function() { return false; });
+    if (cp) { this._markSetId(nx, cp, 'v'); return Promise.resolve(cp === pub); } // contacto: solo SU clave
+    return Promise.resolve(api.idOk(nx, pub)).then(function(ok) {
+      if (self.gc !== g) return false;
+      if (mk.lvl[nx] === 'v') return mk.ids[nx] === pub;
+      if (ok) { self._markSetId(nx, pub, 'v'); return true; }
+      if (byHost !== true || mk.bad[nx]) return false;
+      if (mk.ids[nx] && mk.ids[nx] !== pub) { // dos llaves sin verificar para el mismo miembro: ninguna
+        mk.bad[nx] = 1; delete mk.ids[nx]; delete mk.lvl[nx]; delete mk.keys[nx];
+        console.log('[GCALL] Dos identidades distintas para ' + nx + ' sin poder comprobarlas: no uso ninguna'); return false;
+      }
+      self._markSetId(nx, pub, 'h'); return true;
+    }, function() { return false; });
+  },
+  _markSetId(nx, pub, lvl) {
+    var mk = this._mk(); if (!mk) return;
+    if (mk.ids[nx] !== pub) delete mk.keys[nx];
+    mk.ids[nx] = pub; mk.lvl[nx] = lvl; if (lvl === 'v') delete mk.bad[nx];
   },
   _markIdsIn(map, byHost) { var self = this; if (map && typeof map === 'object' && !Array.isArray(map)) Object.keys(map).slice(0, 16).forEach(function(nx) { self._markId(nx, map[nx], byHost); }); },
   // Las identidades que conozco (para la invitación y para mi estado 'c': así las aprende quien no es contacto)
@@ -52,52 +78,73 @@ export var markMethods = {
   // Llave de marca del par con nx (promesa de CryptoKey HMAC, o null sin identidad aceptada)
   _markKey(nx) {
     var mk = this._mk(), api = markApi(this.ble); if (!mk) return Promise.resolve(null);
-    if (!mk.ids[nx]) { var cp = api.contactPub(nx); if (cp) mk.ids[nx] = cp; }
+    if (!mk.ids[nx] && !mk.bad[nx]) { var cp = api.contactPub(nx); if (cp) this._markSetId(nx, cp, 'v'); }
     var pub = mk.ids[nx]; if (!pub) return Promise.resolve(null);
     if (!mk.keys[nx]) {
       mk.keys[nx] = Promise.resolve(api.dh(pub)).then(function(dh) {
         if (!dh) return null;
         return crypto.subtle.importKey('raw', dh, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-          .then(function(k) { return crypto.subtle.sign('HMAC', k, ENC.encode('NEXO-GCALL-MARK-v1')); })
+          .then(function(k) { return crypto.subtle.sign('HMAC', k, ENC.encode('NEXO-GCALL-MARK-v2')); })
           .then(function(sub) { return crypto.subtle.importKey('raw', sub, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); });
       }).catch(function() { return null; });
     }
     return mk.keys[nx];
   },
-  _markTag(key, from, to, vseq, opus) {
-    var g = this.gc, head = ENC.encode((g ? g.gid : '') + '|' + from + '|' + to + '|' + vseq + '|'), m = new Uint8Array(head.length + opus.length);
+  _markTag(key, from, to, ep, vseq, opus) {
+    var g = this.gc, head = ENC.encode((g ? g.gid : '') + '|' + from + '|' + to + '|' + ep + '|' + vseq + '|'), m = new Uint8Array(head.length + opus.length);
     m.set(head, 0); m.set(opus, head.length);
     return crypto.subtle.sign('HMAC', key, m).then(function(s) { return new Uint8Array(s).subarray(0, 4); });
   },
-  // Una trama 'r' ([n][origen][seq u32][voz]) como 's' sin marca ([n][origen][seq u32][0][4 B][voz])
+  // Una trama 'r' ([n][origen][seq u32][voz], de un origen de versión vieja) como 's' sin marca ([n][origen][0][seq][0][4 B][voz])
   _markPlain(r) {
-    var o = 1 + r[0] + 4, out = new Uint8Array(r.length + 5);
-    out.set(r.subarray(0, o), 0); out[o] = 0; out.set(r.subarray(o), o + 5); return out;
+    var o = 1 + r[0], out = new Uint8Array(r.length + 9);
+    out.set(r.subarray(0, o), 0); out.set(r.subarray(o, o + 4), o + 4); out[o + 8] = 0; out.set(r.subarray(o + 4), o + 13); return out;
   },
   _markRid(nx) { var mk = this._mk(); if (!mk.rid[nx]) mk.rid[nx] = _rid(nx); return mk.rid[nx]; },
 
-  // Emisor: la trama 'w' con las marcas para los que me oyen por puente (promesa de bytes, o null si no hace falta)
+  // ¿Lo acepto? Por origen: época vigente y nº no visto. Lo de una época anterior (reingreso, repetición) se descarta.
+  _vAccept(origin, ep, vseq) {
+    var g = this.gc; if (!g) return false;
+    g.vs = g.vs || {}; g.vold = g.vold || {};
+    var st = g.vs[origin];
+    if (!st || st.ep !== ep) {
+      var old = g.vold[origin] = g.vold[origin] || new Set();
+      if (old.has(ep)) return false;
+      if (st) old.add(st.ep);
+      st = g.vs[origin] = { ep: ep, seen: new Set() };
+    }
+    if (st.seen.has(vseq)) return false;
+    st.seen.add(vseq); if (st.seen.size > 1000) st.seen.delete(st.seen.values().next().value);
+    return true;
+  },
+  // Salió: se olvida su nº (al volver, época nueva) pero su época queda como vieja (lo repetido de antes no entra)
+  _vForget(origin) {
+    var g = this.gc; if (!g || !g.vs || !g.vs[origin]) return;
+    g.vold = g.vold || {}; (g.vold[origin] = g.vold[origin] || new Set()).add(g.vs[origin].ep); delete g.vs[origin];
+  },
+
+  // Emisor: la trama 'w' con las marcas para los que no me oyen directo (promesa de bytes)
   _markFrame(opus, unheard) {
-    var self = this, g = this.gc, me = this._nidSelf(); if (!g || !unheard.length) return Promise.resolve(null);
-    var vseq = g.vseq = ((g.vseq || 0) + 1) >>> 0;
+    var self = this, g = this.gc, me = this._nidSelf(); if (!g) return Promise.resolve(null);
+    var vseq = g.vseq = ((g.vseq || 0) + 1) >>> 0, ep = this._markEp();
     return Promise.all(unheard.map(function(y) {
-      return self._markKey(y).then(function(k) { return k ? Promise.all([self._markRid(y), self._markTag(k, me, y, vseq, opus)]) : null; });
+      return self._markKey(y).then(function(k) { return k ? Promise.all([self._markRid(y), self._markTag(k, me, y, ep, vseq, opus)]) : null; });
     })).then(function(rs) {
       rs = rs.filter(Boolean).slice(0, 8);
-      var out = new Uint8Array(5 + rs.length * 6 + opus.length), dv = new DataView(out.buffer);
-      dv.setUint32(0, vseq); out[4] = rs.length;
-      rs.forEach(function(r, i) { out.set(r[0], 5 + i * 6); out.set(r[1], 7 + i * 6); });
-      out.set(opus, 5 + rs.length * 6);
+      var out = new Uint8Array(9 + rs.length * 6 + opus.length), dv = new DataView(out.buffer);
+      dv.setUint32(0, ep); dv.setUint32(4, vseq); out[8] = rs.length;
+      rs.forEach(function(r, i) { out.set(r[0], 9 + i * 6); out.set(r[1], 11 + i * 6); });
+      out.set(opus, 9 + rs.length * 6);
       return out;
     });
   },
   // Partes de una trama 'w' (null si está mal formada)
   _markParse(w) {
-    if (!w || w.length < 6) return null;
-    var vseq = new DataView(w.buffer, w.byteOffset, 4).getUint32(0), n = w[4];
-    if (n > 8 || w.length < 5 + n * 6 + 1) return null;
-    var marks = []; for (var i = 0; i < n; i++) marks.push({ rid: w.subarray(5 + i * 6, 7 + i * 6), tag: w.subarray(7 + i * 6, 11 + i * 6) });
-    return { vseq: vseq, marks: marks, opus: w.subarray(5 + n * 6) };
+    if (!w || w.length < 10) return null;
+    var dv = new DataView(w.buffer, w.byteOffset, 8), ep = dv.getUint32(0), vseq = dv.getUint32(4), n = w[8];
+    if (n > 8 || w.length < 9 + n * 6 + 1) return null;
+    var marks = []; for (var i = 0; i < n; i++) marks.push({ rid: w.subarray(9 + i * 6, 11 + i * 6), tag: w.subarray(11 + i * 6, 15 + i * 6) });
+    return { ep: ep, vseq: vseq, marks: marks, opus: w.subarray(9 + n * 6) };
   },
   // Puente: la marca de «y» dentro de una trama 'w' (4 B), o null
   _markFor(parsed, y) {
@@ -106,21 +153,31 @@ export var markMethods = {
       return m;
     });
   },
-  // Receptor: ¿la marca de origin para mí cuadra? → 'ok' | 'mala' | 'sin' (sin llave: «sin verificar»)
-  _markCheck(origin, vseq, tag, opus) {
-    var self = this, me = this._nidSelf();
+  // Receptor: ¿la marca de origin para mí cuadra? → 'ok' | 'mala' | 'nomark' (con llave y sin marca) | 'sin' (sin llave: «sin verificar»)
+  _markCheck(origin, ep, vseq, tag, opus) {
+    var self = this, me = this._nidSelf(), g = this.gc;
     return this._markKey(origin).then(function(k) {
       if (!k) return 'sin';
-      if (!tag) return (self.gc && self.gc.markOk && self.gc.markOk[origin]) ? 'mala' : 'sin'; // sin marca: si ya me llegó marcada, la quitó el puente; si no, puede ser una versión sin marcas («sin verificar»)
-      return self._markTag(k, origin, me, vseq, opus).then(function(t) { return (t[0] === tag[0] && t[1] === tag[1] && t[2] === tag[2] && t[3] === tag[3]) ? 'ok' : 'mala'; });
+      if (!tag) return (g && g.oldVer && g.oldVer[origin]) ? 'sin' : 'nomark'; // sin marca teniendo llave: solo si EL ORIGEN me dijo que es versión sin marcas
+      return self._markTag(k, origin, me, ep, vseq, opus).then(function(t) { return (t[0] === tag[0] && t[1] === tag[1] && t[2] === tag[2] && t[3] === tag[3]) ? 'ok' : 'mala'; });
     });
   },
-  // ¿Alguien de la llamada no me oye directo y tengo tramos que entienden 'w'?
-  _markUnheard() { var g = this.gc, me = this._nidSelf(), h = this._hears(), out = []; if (g) g.roster.forEach(function(x) { if (x !== me && h.indexOf(x) < 0) out.push(x); }); return out; },
-  _markNeeded() {
-    var g = this.gc, any = false; if (!g) return false;
-    g.legs.forEach(function(l) { if (l.state === 'active' && l.peerMark) any = true; });
-    return any && this._markUnheard().length > 0;
+  // Lo que viene sin marca de alguien de quien tengo llave: descartado y la fila lo dice
+  _markNoMark(origin) {
+    var g = this.gc; if (!g) return;
+    g.markNo = (g.markNo || 0) + 1;
+    if (g.markNo === 1 || g.markNo % 100 === 0) console.log('[GCALL] Voz de ' + origin + ' sin su marca teniendo yo su llave: descartada (' + g.markNo + ')');
+    var ol = this._leg(origin); if (ol && !ol.nomark) { ol.nomark = true; this._set(null); }
+  },
+  // Quién NO me oye directo, según SU 'h' (enlace simétrico, como el HELLO de OLSR): sin su 'h' fresco, o su 'h' sin mí
+  _markUnheard() {
+    var g = this.gc, me = this._nidSelf(), now = Date.now(), out = []; if (!g) return out;
+    g.roster.forEach(function(x) {
+      if (x === me) return;
+      var l = g.legs.get(x);
+      if (!(l && l.state === 'active' && l.peerHears && now - (l.peerHearsAt || 0) < GM_FRESH_MS && l.peerHears.has(me))) out.push(x);
+    });
+    return out;
   },
   _markSend(opus) {
     var self = this, g = this.gc;
@@ -130,11 +187,19 @@ export var markMethods = {
     }).catch(function() {});
   },
   // Mi estado 'c': entiendo 'w'/'s' (mv) y, si alguien no me oye directo, las identidades que conozco (I)
-  _markState(o) { o.mv = 1; if (this._markUnheard().length) o.I = this._markIdsOut(); return o; },
+  _markState(o) { o.mv = GM_VER; if (this._markUnheard().length) o.I = this._markIdsOut(); return o; },
+  // Estado 'c' recibido DIRECTO de un par: su versión de marcas (lo único que autentica «versión sin marcas» es el propio origen)
+  _markPeer(leg, o) {
+    var g = this.gc; if (!g) return;
+    g.oldVer = g.oldVer || {};
+    if (o.mv === GM_VER) { leg.peerMark = true; delete g.oldVer[leg.nx]; this._markIdsIn(o.I, false); }
+    else { leg.peerMark = false; g.oldVer[leg.nx] = true; }
+  },
   // Puente: la voz marcada de «from» a quien me la pidió: 's' con SU marca (versión con marcas) o 'r' sin marca (versión anterior)
   _relayW(from, pw) {
     var self = this, g = this.gc; if (!g || g.held || !g.roster.has(from.nx)) return;
     var now = Date.now(), id = ENC.encode(from.nx);
+    this._bridgeUp(from.nx, pw.ep, pw.vseq);
     g.legs.forEach(function(y) {
       if (y === from || y.state !== 'active' || !self._bridgeWants(from, y, now)) return;
       var k = from.nx + '>' + y.nx; g.relaying = g.relaying || {};
@@ -147,34 +212,55 @@ export var markMethods = {
       }
       self._markFor(pw, y.nx).then(function(tag) {
         if (self.gc !== g) return;
-        var out = new Uint8Array(1 + id.length + 4 + 1 + 4 + pw.opus.length), o = 1 + id.length;
-        out[0] = id.length; out.set(id, 1); new DataView(out.buffer).setUint32(o, pw.vseq);
-        out[o + 4] = tag ? 1 : 0; if (tag) out.set(tag, o + 5); out.set(pw.opus, o + 9);
+        var out = new Uint8Array(1 + id.length + 13 + pw.opus.length), o = 1 + id.length, dv = new DataView(out.buffer);
+        out[0] = id.length; out.set(id, 1); dv.setUint32(o, pw.ep); dv.setUint32(o + 4, pw.vseq);
+        out[o + 8] = tag ? 1 : 0; if (tag) out.set(tag, o + 9); out.set(pw.opus, o + 13);
         self._sendTo(y, out, 's');
       }).catch(function() {});
     });
   },
-  // Receptor: voz de otro con marca para mí ('s'). Marca que no cuadra (o quitada teniendo yo llave) → descartada.
+  // Voz directa de un par en 'w': se reenvía a quien me la pidió y se oye una sola vez (mismo nº que por puente)
+  _onDirectW(leg, pt) {
+    var g = this.gc, pw = this._markParse(pt); if (!pw) return;
+    this._relayW(leg, pw);
+    if (!this._vAccept(leg.nx, pw.ep, pw.vseq)) return;
+    if (pw.opus.byteLength > 2 && g.hub && g.hub.play) g.hub.play(leg.nx, new Uint8Array(pw.opus), pw.vseq);
+  },
+  // Receptor: voz de otro con marca para mí ('s'). Marca que no cuadra, o falta teniendo yo llave → descartada.
   _onRelayedS(via, pt) {
-    var self = this, g = this.gc, h = this._relayHead(via, pt, 9); if (!h) return;
-    var o = 1 + h.n, vseq = new DataView(pt.buffer, pt.byteOffset + o, 4).getUint32(0);
-    var tag = pt[o + 4] === 1 ? pt.subarray(o + 5, o + 9) : null, opus = pt.subarray(o + 9);
-    g.relSeen = g.relSeen || new Set(); var sk = h.origin + ':s' + vseq;
-    if (g.relSeen.has(sk)) return; // (se anota tras comprobar la marca: una copia falsa no tapa a la buena)
-    this._markCheck(h.origin, vseq, tag, opus).then(function(v) {
+    var self = this, g = this.gc, h = this._relayHead(via, pt, 14); if (!h) return;
+    var o = 1 + h.n, dv = new DataView(pt.buffer, pt.byteOffset + o, 8), ep = dv.getUint32(0), vseq = dv.getUint32(4);
+    var tag = pt[o + 8] === 1 ? pt.subarray(o + 9, o + 13) : null, opus = pt.subarray(o + 13);
+    this._markCheck(h.origin, ep, vseq, tag, opus).then(function(v) {
       if (self.gc !== g) return;
       if (v === 'mala') {
         g.markBad = (g.markBad || 0) + 1;
         if (g.markBad === 1 || g.markBad % 100 === 0) console.log('[GCALL] Voz de ' + h.origin + ' por ' + via.nx + ' con marca que no cuadra: descartada (' + g.markBad + ')');
         return;
       }
-      if (g.relSeen.has(sk)) return; g.relSeen.add(sk); if (g.relSeen.size > 2000) g.relSeen.delete(g.relSeen.values().next().value);
+      if (v === 'nomark') { self._markNoMark(h.origin); return; }
+      // (se anota tras comprobar la marca: una copia falsa no tapa a la buena; época y nº van dentro de lo marcado)
+      if (!self._vAccept(h.origin, ep, vseq)) return;
       (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now();
+      self._lossNote(h.origin + '>' + via.nx, ep, vseq);
       if (v === 'ok') (g.markOk = g.markOk || {})[h.origin] = true;
-      var ol = self._leg(h.origin), unv = v === 'sin';
-      if (!!ol.unverified !== unv) { ol.unverified = unv; self._set(null); }
+      var ol = self._leg(h.origin), unv = v === 'sin' || !(g.mk && g.mk.lvl && g.mk.lvl[h.origin] === 'v');
+      if (!!ol.unverified !== unv || ol.nomark) { ol.unverified = unv; ol.nomark = false; self._set(null); }
       self._relayedVoice(via, h.origin, vseq, opus);
     }).catch(function() {});
+  },
+  // Pérdida medida por huecos del nº (para el tope dinámico del puente, como la estimación por pérdidas de GCC)
+  _lossNote(k, ep, vseq) {
+    var g = this.gc; g.lsw = g.lsw || {};
+    var w = g.lsw[k]; if (!w || w.ep !== ep || vseq < w.min || vseq - w.min > 5000) w = g.lsw[k] = { ep: ep, min: vseq, max: vseq, n: 0 };
+    if (vseq > w.max) w.max = vseq; w.n++;
+  },
+  // % perdido por cada puente desde la última vez (y se empieza de nuevo); solo con ≥ 10 tramas esperadas
+  _lossOut() {
+    var g = this.gc, by = {}, out = {}; if (!g || !g.lsw) return out;
+    Object.keys(g.lsw).forEach(function(k) { var w = g.lsw[k], via = k.split('>')[1], exp = w.max - w.min + 1; by[via] = by[via] || [0, 0]; by[via][0] += exp; by[via][1] += Math.min(w.n, exp); });
+    Object.keys(by).forEach(function(v) { if (by[v][0] >= 10) out[v] = Math.round(100 * (1 - by[v][1] / by[v][0])); });
+    g.lsw = {}; return out;
   },
 };
 

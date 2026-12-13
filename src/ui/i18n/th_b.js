@@ -693,4 +693,5 @@ export default {
   grp_bridging: "คุณเป็นตัวกลาง: พวกเขาได้ยินกันผ่านคุณ",
   grp_leg_noroute: "ไม่มีเส้นทางถึง",
   grp_leg_unverified: "ยังไม่ยืนยัน",
+  grp_leg_nomark: "ไม่มีเครื่องหมาย: ต้องอัปเดต Nexbeat",
 };

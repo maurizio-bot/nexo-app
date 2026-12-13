@@ -79,7 +79,7 @@ export class GroupCall {
   state() {
     var g = this.gc; if (!g) return null;
     var now = Date.now(), fresh = this._relayFresh();
-    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, /* v2: «Sin ruta con X» */ talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, /* etapa 2: lo oigo por puente sin poder verificar su marca */
+    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, /* v2: «Sin ruta con X» */ talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, /* etapa 2: lo oigo por puente sin poder verificar su marca */ nomark: !!l.nomark, /* CAMBIOS 07:10: tengo su llave y llega sin su marca: no se oye */
       via: (l.state !== 'active' && l.relayAt && now - l.relayAt < fresh) ? (l.via || '') : '' }); }); // cola 13-12: lo oigo a través de «via»
     var bridging = []; if (g.relaying) Object.keys(g.relaying).forEach(function(k) { var kk = k.split('>'); if (now - g.relaying[k] < fresh && g.roster.has(kk[0]) && g.roster.has(kk[1])) bridging.push(kk); });
     return { gid: g.gid, dir: g.dir, state: g.state, video: !!g.video, cameraOn: !!g.cameraOn, muted: !!g.muted, screen: !!g.screen, held: !!g.held, host: g.host || '', legs: legs, members: Array.from(g.roster), chatId: g.chatId || '',
@@ -108,7 +108,7 @@ export class GroupCall {
         out = new Uint8Array(1 + id.length + 4 + body.length);
         out[0] = id.length; out.set(id, 1); new DataView(out.buffer).setUint32(1 + id.length, (seq >>> 0)); out.set(body, 5 + id.length);
       }
-      if (y.peerMark) self._sendTo(y, self._markPlain(out), 's'); else self._sendTo(y, out, 'r'); // etapa 2: a los nuevos, 's' sin marca
+      if (y.peerMark) self._sendTo(y, self._markPlain(out), 's'); else self._sendTo(y, out, 'r'); // etapa 2: a los nuevos, 's' sin marca (origen de versión vieja)
       var k = from.nx + '>' + y.nx; g.relaying = g.relaying || {};
       if (!g.relaying[k] || now - g.relaying[k] > self._relayFresh()) console.log('[GCALL] Puente: ' + from.nx + ' y ' + y.nx + ' no se oyen directo: les paso la voz');
       g.relaying[k] = now;
@@ -116,13 +116,19 @@ export class GroupCall {
   }
   // Cola 13-12: voz reenviada por «via» (un tramo mío) de alguien de la llamada que no oigo directo
   _onRelayed(via, pt) {
-    var g = this.gc, h = this._relayHead(via, pt, 4); if (!h) return;
-    if (via.peerMark || (g.markOk && g.markOk[h.origin])) return; // etapa 2: un puente nuevo solo manda 's'; y si de este origen ya llegó voz marcada, lo que no trae marca lo fingió un puente
-    var seq = new DataView(pt.buffer, pt.byteOffset + 1 + h.n, 4).getUint32(0);
-    (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now(); // v2: el flujo de origin por via sigue vivo (voz o latido)
-    g.relSeen = g.relSeen || new Set(); var sk = h.origin + ':' + seq;
-    if (g.relSeen.has(sk)) return; g.relSeen.add(sk); if (g.relSeen.size > 2000) g.relSeen.delete(g.relSeen.values().next().value);
-    this._relayedVoice(via, h.origin, seq, pt.subarray(5 + h.n));
+    var self = this, g = this.gc, h = this._relayHead(via, pt, 4); if (!h) return;
+    if (via.peerMark) return; // etapa 2: un puente nuevo solo manda 's'
+    // CAMBIOS 07:10 punto 1: 'r' no trae marca; si tengo la llave del origen, solo vale si EL ORIGEN me dijo (directo) que es versión sin marcas
+    this._markKey(h.origin).then(function(k) {
+      if (self.gc !== g) return;
+      if (k && !(g.oldVer && g.oldVer[h.origin])) { self._markNoMark(h.origin); return; }
+      var seq = new DataView(pt.buffer, pt.byteOffset + 1 + h.n, 4).getUint32(0);
+      (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now(); // v2: el flujo de origin por via sigue vivo (voz o latido)
+      g.relSeen = g.relSeen || new Set(); var sk = h.origin + ':' + seq;
+      if (g.relSeen.has(sk)) return; g.relSeen.add(sk); if (g.relSeen.size > 2000) g.relSeen.delete(g.relSeen.values().next().value);
+      var ol = self._leg(h.origin); if (!ol.unverified) { ol.unverified = true; self._set(null); }
+      self._relayedVoice(via, h.origin, seq, pt.subarray(5 + h.n));
+    }).catch(function() {});
   }
   // Cabecera de lo reenviado: [n][origen]…; null si no es de alguien de la llamada o si lo oigo directo (sin eco ni doble)
   _relayHead(via, pt, rest) {
@@ -449,9 +455,12 @@ export class GroupCall {
   _broadcast(bytes) {
     var self = this, g = self.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
     g._txAt = Date.now(); // v2: el latido sale solo si callo
-    var marked = this._markNeeded(); // (también el latido: un puente no puede fingir que el flujo sigue vivo) // etapa 2: si alguien me oye por puente, a los tramos nuevos va 'w' con marcas
-    g.legs.forEach(function(l, nx) {
-      if (l.state !== 'active' || (marked && l.peerMark)) return;
+    // CAMBIOS 07:10 punto 3: a los tramos que entienden marcas, SIEMPRE 'w' (época + nº del origen; marcas para quien no me oye
+    // directo, también el latido: un puente no puede fingir que el flujo sigue vivo). A las versiones viejas, la voz tal cual.
+    var marked = false;
+    g.legs.forEach(function(l) {
+      if (l.state !== 'active') return;
+      if (l.peerMark) { marked = true; return; }
       self._sendTo(l, bytes);
     });
     if (marked) this._markSend(bytes);
@@ -506,19 +515,14 @@ export class GroupCall {
       if (k === 'k') { if (g.hub && g.hub.requestKey) g.hub.requestKey(); return; } // #224
       if (k === 'r') { self._onRelayed(leg, new Uint8Array(pt)); return; } // cola 13-12: voz de otro a través de este tramo
       if (k === 's') { self._onRelayedS(leg, new Uint8Array(pt)); return; } // etapa 2: voz de otro con su marca para mí
-      if (k === 'w') { // etapa 2: voz del par con marcas para los que lo oyen por puente
-        var pw = self._markParse(new Uint8Array(pt)); if (!pw) return;
-        self._relayW(leg, pw);
-        if (pw.opus.byteLength > 2 && g.hub && g.hub.play) g.hub.play(leg.nx, new Uint8Array(pw.opus), p.s);
-        return;
-      }
+      if (k === 'w') { self._onDirectW(leg, new Uint8Array(pt)); return; } // voz del par con su época y nº (y marcas para los que lo oyen por puente)
       if (k === 'v') { if (g.hub && g.hub.playVideo) g.hub.playVideo(leg.nx, new Uint8Array(pt)); return; } // imagen del par
       if (k === 'c') { // estado del par: ¿comparte su pantalla? (para verla entera y sin espejo)
         var o = null; try { o = JSON.parse(new TextDecoder().decode(pt)); } catch (e) {}
         var scr = !!(o && o.scr === true);
         if (o && Array.isArray(o.h)) { leg.peerHears = new Set(o.h.map(_nid)); leg.peerHearsAt = Date.now(); } // cola 13-12
         if (o) self._bridgePeer(leg, o); // v2: capacidad, pedidos y rechazos del puente
-        if (o && o.mv === 1) { leg.peerMark = true; self._markIdsIn(o.I, false); } // etapa 2: entiende 'w'/'s'; identidades que conoce
+        if (o) self._markPeer(leg, o); // ¿entiende 'w'/'s' (mv 2)? identidades que conoce; si no, versión sin marcas (dicho por él, directo)
         if (o && Array.isArray(o.l)) self._leftVia(leg, o.l); // cola 13-12, paso 2: alguien que oía a través de este tramo se fue
         if (o && typeof o.front === 'boolean' && o.front !== (leg.peerFront !== false)) { leg.peerFront = o.front; self._set(null); } // #224
         if (o && typeof o.cam === 'boolean' && o.cam !== (leg.peerCam !== false)) { leg.peerCam = o.cam; self._set(null); }
@@ -706,6 +710,10 @@ export class GroupCall {
     var g = this.gc; if (!g) return;
     var l = g.legs.get(nx); if (l) l.state = 'gone';
     g.roster.delete(nx);
+    this._vForget(nx); // CAMBIOS 07:10 punto 3: su nº se olvida (al volver trae época nueva; lo de antes no entra)
+    if (g.relSeen) Array.from(g.relSeen).forEach(function(k) { if (k.split(':')[0] === nx) g.relSeen.delete(k); });
+    if (g.bflow) Object.keys(g.bflow).forEach(function(k) { if (k.split('>')[0] === nx) delete g.bflow[k]; }); // (revisora: sin datos de su época anterior)
+    if (g.bsel) delete g.bsel[nx];
     (g.leftAt = g.leftAt || {})[nx] = Date.now(); // cola 13-12, paso 2: va en mi estado 'l' (a quien lo oía a través de mí)
     if (g.relaying && Object.keys(g.relaying).some(function(k) { return k.split('>')[0] === nx; })) this._sendStateAll(); // ya, no en 2 s
     if (g.hub && g.hub.drop) try { g.hub.drop(nx); } catch (e) {} // #128 inc.2: liberar el decodificador del que se fue

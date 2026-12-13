@@ -693,4 +693,5 @@ export default {
   grp_bridging: "你在中转：他们通过你听到彼此",
   grp_leg_noroute: "无法连接到",
   grp_leg_unverified: "未验证",
+  grp_leg_nomark: "无标记：需要更新 Nexbeat",
 };

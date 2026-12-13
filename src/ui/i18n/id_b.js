@@ -693,4 +693,5 @@ export default {
   grp_bridging: "Kamu jadi jembatan: mereka saling dengar lewat kamu",
   grp_leg_noroute: "Tidak ada rute ke",
   grp_leg_unverified: "belum diverifikasi",
+  grp_leg_nomark: "Tanpa tanda: perlu memperbarui Nexbeat",
 };

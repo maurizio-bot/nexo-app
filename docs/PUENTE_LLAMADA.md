@@ -59,3 +59,12 @@ temperatura del puente en 10 min de llamada de 3 y de 5, voz por Bluetooth de 40
 - **Etapa 2 (pendiente):** marca por emisor (punto 7) con llave de par por ECDH entre identidades; claves de no-contactos aceptadas
   si su NEXO ID sale de la clave (`nexoIdMatchesPk`), o presentadas por el creador; sin llave → voz «sin verificar» en la fila
   (APROBACIONES 13-12 06:17). Video por Wi-Fi vía puente (punto 6). Tope 9 por Wi-Fi; por BLE, dinámico según la prueba real.
+- **CAMBIOS del coordinador (13-12 06:52 y 07:10; gcpuente9 C1–C9; pendiente de APROBADO):** causa raíz común: el receptor confiaba
+  en lo que dice el TRAMO (puente) y no en lo autenticado por el ORIGEN, y «quién no me oye» salía de mis oídos.
+  (1) con llave del origen, sin marca = descartada y la fila dice «Sin marca del origen» (versión sin marcas solo si el propio origen
+  lo dijo en su 'c' directo); (2) identidad: contacto → ID que sale de la llave → quien invita solo si no se puede comprobar, como
+  «sin verificar», sin pisar a una verificada (dos distintas sin verificar → ninguna); (3) época al azar + nº del origen dentro de la
+  marca (KID+CTR de SFrame); a los tramos mv 2 la voz va siempre como 'w', así directo y puente usan el mismo nº (dedup y búfer) y
+  lo de una época anterior se descarta; (4) latido y marcas para quien NO me oye según SU 'h' (enlace simétrico de OLSR); (5) q =
+  min(batería, enlace); tope en ENVÍOS: Wi-Fi 16, Bluetooth 2 al arrancar, ajustado por pérdidas que informan los receptores ('ls',
+  > 5 % baja, < 1 % 5 s con demanda sube; como GCC). Formato v2 (mv 2) incompatible con la 3341 (mv 1): se la trata como versión vieja.
