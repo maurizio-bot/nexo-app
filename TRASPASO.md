@@ -1,40 +1,36 @@
 # TRASPASO — lo único que se lee al empezar
 
-**ALTO (coordinador 13-12 07:11, APROBACIONES 090263d): nada del puente se sube hasta corregir sus CAMBIOS y que él los valide.**
+**ALTO (coordinador 13-12 07:11, APROBACIONES 090263d): nada del puente se sube hasta que él APRUEBE los CAMBIOS ya hechos.**
 > **Reglas de este archivo (dueño 09-12):** ≤ 40 líneas · se **reescribe entero** al cerrar cada sesión (no se añade debajo; lo viejo
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 07:50 México · por `session_011rdCWWzCX2KsDQfWFUyWP2` (relevo por contexto). Revisora:
-`session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
+**Escrito:** 13-12-2026 08:33 México · por `session_011rdCWVbErxYetXjRzpE1y7` (8/8 del linaje: el relevo lo crea la revisora).
+Revisora: `session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
-- **### APK 3341 verde** (publicada y verde): puente v2 etapa 2. **Error mío:** se publicó (revisora de acuerdo) sin leer la
-  entrada «13-12 07:10 · etapa 2 · CAMBIOS (no publicar así)» de `docs/APROBACIONES.md`. No se revierte (volver a la etapa 1 deja un
-  hueco mayor); los CAMBIOS van primero. Avisado a la revisora para el coordinador.
-- **Etapa 3 NO aprobada** (07:09): rama `claude/puente9c-1797166254` = 9d32304c (imagen por puente, tope 9/5, P16–P18) queda
-  parada hasta APROBADO; su tope «5 fijo por Bluetooth» debe ser dinámico por medición. Linaje de sesiones: 7 de 8.
+- **CAMBIOS del puente HECHOS, esperando APROBADO del coordinador:** rama `claude/puente-cambios-1797169918` = **4a844b1**
+  (revisora de acuerdo; ella se lo pasó). gcpuente9 verde P1–P15 + C1–C9 (C1–C4, C6–C9 rojas antes). Diseño y desvíos medidos en
+  `docs/PUENTE_LLAMADA.md` «CAMBIOS del coordinador» y `docs/investigacion/puente_llamada.md` (SFrame/OLSR/GCC). Formato marcas mv 2,
+  incompatible con la 3341 (mv 1 = versión vieja). Al llegar el APROBADO: NOVEDADES → `subir.js revisar` con esa rama → publicar.
+- **APK 3341 verde** (etapa 2, publicada sin leer los CAMBIOS 07:10; no se revierte, los CAMBIOS la corrigen).
+- `unirllamada.js` en local pide la carpeta de build (argv[2]): solo la corre el CI; gcall/gcnoanswer/gcpuente/gcupgrade/gruposaudit verdes.
 ## Cola
-1. **CAMBIOS del coordinador, prioridad máxima** (APROBACIONES 06:52 y 07:10; prueba roja primero; en `src/ui/gcall_bridge.js`,
-   `gcall_mark.js`, `group_call.js`, pruebas en `tests/sim/gcpuente9.js`):
-   a) con llave del origen, voz sin marca = descartada (hoy «sin verificar» hasta la primera marcada); versión vieja solo por dato
-   autenticado del origen, no por el puente. b) identidad: contacto → ID sale de la llave (si no cuadra, rechazar) → creador solo si
-   no se puede comprobar (hoy byHost va primero). c) nº del origen + época al azar dentro de lo autenticado; dedup y búfer con eso;
-   limpiar relSeen del que sale (directo usa p.s y puente vseq: unificar). d) latido: usar el 'h' de los pares (quién NO me oye),
-   no mis oídos. e) q también con calidad de enlace y subida libre; tope por envíos (origen×receptor), no por orígenes.
-   f) pruebas: vistas desfasadas 2 s, reingreso con repetición, enlace asimétrico, vieja+nueva, bytes/s con 9, puente que nunca
-   marca, identidad falsa del creador. Diseño → revisora → coordinador antes de subir.
-2. Etapa 3 tras el APROBADO · 3. D1 resto (ANOM y T), luego **D2** batería · 4. Vaivén BT c283↔c95d (diag 3323, privado 41e8d52) 
-5. Revisora: P6c, enlace «no probó», escaneo ab2f, archivos por relés.
-- **Arreglos pendientes (dueño 12-12):** quien NO está en mi lista SALE en el escaneo (tablet ab2f NO); en modo silencio, que el
-  cierre de turno con texto se NIEGUE (gancho_silencio.js).
+1. Subir los CAMBIOS del puente en cuanto haya APROBADO (arriba). Si el coordinador pide más cambios, en la misma rama.
+2. Etapa 3 del puente (rama `claude/puente9c-1797166254` = 9d32304c) tras SU aprobado; rebasar sobre los CAMBIOS (formato v2) y su
+   tope Bluetooth = el dinámico por pérdidas de los CAMBIOS (no 5 fijo).
+3. **D1 resto (ANOM y T):** diseño mandado a la revisora 08:32 (T por flujo al cerrar: conexión y envío; ANOM lento/noack/dup/bucle/
+   hueco con ±20 líneas de crudo); esperar APROBADO. Luego **D2** batería.
+4. Vaivén BT c283↔c95d (diag 3323, privado 41e8d52) · 5. Revisora: P6c, enlace «no probó», escaneo ab2f, archivos por relés.
+- **Escaneo ab2f (relleno, sin código):** la barra «Agregar» excluye contactos a propósito (ble_conn_scan.js:79-106, ble_ui.js:864-869);
+  solo es fallo si la tablet tampoco sale «en línea» (código rotativo sin resolver, ble_rid.js:116). Falta el diagnóstico. Avisado a la revisora.
+- **Arreglos pendientes (dueño 12-12):** en modo silencio, que el cierre de turno con texto se NIEGUE (gancho_silencio.js; toca ganchos
+  = modo «Default» del dueño, B5).
 ## Esperando al dueño
 - **Platicar (dueño 12-12 02:00):** al borrar un contacto, ¿qué pasa con la conversación? Decidir, no implementar aún.
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
 ## Cuidado
-- **Regla del dueño (13-12):** antes de diseñar, investigar lo existente (competencia y estándares); diseño → revisora → coordinador
-  (aprobación final suya, en `docs/APROBACIONES.md` de NEXOCHAT: sin entrada APROBADO no se implementa) — REVISION.md §Estándar 7.
-- Coordina Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`): turnos del ejecutor terminan solo con «.»; lo del dueño va por revisora.
-- Los i18n `xx.js` están en 1000 líneas: textos nuevos SIEMPRE en `xx_b.js`.
-- En un worktree: no enlazar `.deps`/`node_modules` a mano (zona los crea; un enlace sale como archivo sin seguir).
-- `git add`/commit/push separados; zona y la espera en 2.º plano, una a la vez. NexoBlePlugin.kt lleno: lo nuevo en Plugin*.kt;
-  el nombre NUNCA en el anuncio Bluetooth.
+- Diseño → revisora → coordinador (APROBADO en `docs/APROBACIONES.md` de NEXOCHAT) ANTES de código — REVISION.md §Estándar 7.
+- `espera.js` solo sirve para zona/CI: para otra prueba larga, lanzarla en 2.º plano y dejar que avise al terminar.
+- Los i18n `xx.js` están en 1000 líneas: textos nuevos SIEMPRE en `xx_b.js` (hay 18 idiomas `_b`).
+- En un worktree: no enlazar `.deps`/`node_modules` a mano. `git add`/commit/push separados; zona y la espera en 2.º plano, una a la vez.
+- NexoBlePlugin.kt lleno: lo nuevo en Plugin*.kt; el nombre NUNCA en el anuncio Bluetooth.
