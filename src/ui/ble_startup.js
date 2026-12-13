@@ -11,7 +11,16 @@ function _rutaEnl(self, nx, h) {
   var m = self._rutaEnlUlt || (self._rutaEnlUlt = new Map()), r = dv2.cambiosEnlace(nx, m.get(nx), h, h.now);
   m.set(nx, r.estado); if (m.size > 400) m.delete(m.keys().next().value);
   r.lineas.forEach(function(l) { console.log(l); }); // i18n-ok: registro
+  // D1 (13-12): el enlace que sube y baja (≥ 4 veces en 2 min) es un ANOM bucle, con tope 1 por contacto y camino cada 5 min
+  r.lineas.forEach(function(l) { var c = / cam=(\S+)/.exec(l); _anom({ tipo: 'ENL', nx: nx, cam: c ? c[1] : '', up: / ENL\+ /.test(l), ms: h.now }); });
 }
+// D1 (13-12, DIAGNOSTICO.md §2.3): las anomalías que la app marca sola salen al registro como línea v2 ANOM (diag_v2.anomalias, con su
+// tope); el diagnóstico las lleva en la capa de eventos con ±20 líneas del crudo alrededor (compose.js). window.NEXO_anom para los demás.
+var _anomSt = {};
+function _anom(ev) {
+  try { dv2.anomalias(_anomSt, ev, Date.now()).forEach(function(l) { console.log(l); }); } catch (e) {} // i18n-ok: registro
+}
+if (typeof window !== 'undefined') window.NEXO_anom = _anom;
 // 06-12 (auditoría, hallazgo 15): un fallo en una decisión de enrutado ya no se traga en silencio: al registro con [RUTA-ERR] y contado
 // para el diagnóstico (window.NEXO_rutaErr = { total, por: { etiqueta: n } }).
 export function _rutaErr(owner, tag, e) {
