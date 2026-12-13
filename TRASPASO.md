@@ -32,7 +32,7 @@
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
 ## Cuidado
 - **Regla del dueño (13-12):** antes de diseñar, investigar lo existente (competencia y estándares); diseño → revisora → coordinador
-  (aprobación final suya; sin su OK no se implementa) — REVISION.md §Estándar 7.
+  (aprobación final suya, en `docs/APROBACIONES.md` de NEXOCHAT: sin entrada APROBADO no se implementa) — REVISION.md §Estándar 7.
 - Coordina Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`): turnos del ejecutor terminan solo con «.»; lo del dueño va por revisora.
 - Los i18n `xx.js` están en 1000 líneas: textos nuevos SIEMPRE en `xx_b.js`.
 - En un worktree: no enlazar `.deps`/`node_modules` a mano (zona los crea; un enlace sale como archivo sin seguir).
