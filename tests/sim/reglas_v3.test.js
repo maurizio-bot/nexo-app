@@ -42,15 +42,15 @@ r = R.decidirCierre(root, { session_id: 's2', stop_hook_active: true }, duro, []
 ok(r.code === 2, 'L4: el conteo es por sesión');
 
 // L3: contexto
-ok(R.cierreContexto({ tokens: 220000, ahora: T0 }) === null, 'L3: < 230 000 no frena el cierre (B10 avisa)');
-ok(/cierra YA/.test(R.cierreContexto({ tokens: 268000, ahora: T0, traspasoAt: null, candadoMio: true }) || ''), 'L3: 268 000 sin TRASPASO frena');
-ok(/candado\.js soltar/.test(R.cierreContexto({ tokens: 268000, ahora: T0, traspasoAt: T0 - 5 * MIN, candadoMio: true }) || ''), 'L3: TRASPASO reciente pero candado sin soltar frena');
-ok(R.cierreContexto({ tokens: 268000, ahora: T0, traspasoAt: T0 - 5 * MIN, candadoMio: false }) === null, 'L3: TRASPASO reciente y candado suelto: cierra');
-ok(R.cierreContexto({ tokens: 268000, ahora: T0, traspasoAt: T0 - 50 * MIN, candadoMio: false }) !== null, 'L3: TRASPASO viejo (> 30 min) no cuenta');
-ok(R.empiezaTrabajo('node tests/sim/candado.js tomar', 210000) && R.empiezaTrabajo('git worktree add ../wt -b x', 210000) && R.empiezaTrabajo('git checkout -b nuevo', 210000), 'L3: > 200 000 niega empezar trabajo nuevo');
-ok(!R.empiezaTrabajo('git checkout -b nuevo', 150000) && !R.empiezaTrabajo('git status', 260000) && !R.empiezaTrabajo('git checkout main', 260000), 'L3: < 200 000 o comandos normales pasan');
+ok(R.cierreContexto({ tokens: 370000, ahora: T0 }) === null, 'L3: < 380 000 no frena el cierre (B10 avisa)');
+ok(/cierra YA/.test(R.cierreContexto({ tokens: 418000, ahora: T0, traspasoAt: null, candadoMio: true }) || ''), 'L3: 418 000 sin TRASPASO frena');
+ok(/candado\.js soltar/.test(R.cierreContexto({ tokens: 418000, ahora: T0, traspasoAt: T0 - 5 * MIN, candadoMio: true }) || ''), 'L3: TRASPASO reciente pero candado sin soltar frena');
+ok(R.cierreContexto({ tokens: 418000, ahora: T0, traspasoAt: T0 - 5 * MIN, candadoMio: false }) === null, 'L3: TRASPASO reciente y candado suelto: cierra');
+ok(R.cierreContexto({ tokens: 418000, ahora: T0, traspasoAt: T0 - 50 * MIN, candadoMio: false }) !== null, 'L3: TRASPASO viejo (> 30 min) no cuenta');
+ok(R.empiezaTrabajo('node tests/sim/candado.js tomar', 360000) && R.empiezaTrabajo('git worktree add ../wt -b x', 360000) && R.empiezaTrabajo('git checkout -b nuevo', 360000), 'L3: > 350 000 niega empezar trabajo nuevo');
+ok(!R.empiezaTrabajo('git checkout -b nuevo', 300000) && !R.empiezaTrabajo('git status', 410000) && !R.empiezaTrabajo('git checkout main', 410000), 'L3: < 350 000 o comandos normales pasan');
 const B = require('./gancho_bash');
-ok(B.decidir('git worktree add ../wt -b paquete', tmp, { tokens: 250000 }) && /L3/.test(B.decidir('git worktree add ../wt -b paquete', tmp, { tokens: 250000 }).no), 'L3: gancho_bash lo niega');
+ok(B.decidir('git worktree add ../wt -b paquete', tmp, { tokens: 400000 }) && /L3/.test(B.decidir('git worktree add ../wt -b paquete', tmp, { tokens: 400000 }).no), 'L3: gancho_bash lo niega');
 
 // C: tope de 3 h
 ok(/subir\.js revisar/.test(R.topeCierre({ horas: 3.2, codigoListo: 2, revisionEnCurso: false }) || ''), 'C: 3 h con código listo y sin revisión no deja cerrar');

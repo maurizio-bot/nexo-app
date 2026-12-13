@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '../..');
-const TOPE_FRENOS = 3, CTX_CIERRE = 200000, CTX_DURO = 230000, TRASPASO_MIN = 30, TOPE_H = 3;
+const TOPE_FRENOS = 3, CTX_CIERRE = 350000, CTX_DURO = 380000, TRASPASO_MIN = 30, TOPE_H = 3;
 const sh = (c, cwd) => execSync(c, { cwd: cwd || ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }).trim();
 const builds = (root) => path.dirname(require('./huella').SUBIDA(root || ROOT));
 const leerJ = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
@@ -73,7 +73,7 @@ function cierreContexto(o) {
 const EMPIEZA = /\bcandado(\.js)?\s+tomar\b|\bgit\s+(-C\s+\S+\s+)?worktree\s+add\b|\bgit\s+(-C\s+\S+\s+)?(checkout|switch)\s+(-b|-B|-c|-C|--create)\b/;
 function empiezaTrabajo(cmd, tokens) {
   if (!tokens || tokens < CTX_CIERRE || !EMPIEZA.test(String(cmd || ''))) return null;
-  return 'trabajo nuevo negado (B10/L3): esta sesión va en ~' + Math.round(tokens / 1000) + ' 000 tokens (cierre a 200 000). Termina el paquete en curso y releva: ' +
+  return 'trabajo nuevo negado (B10/L3): esta sesión va en ~' + Math.round(tokens / 1000) + ' 000 tokens (cierre a 350 000). Termina el paquete en curso y releva: ' +
     'TRASPASO.md, todo subido, candado soltado, create_session «Sigue».';
 }
 function traspasoAt(root) {
