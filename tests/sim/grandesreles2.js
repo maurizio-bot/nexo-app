@@ -7,6 +7,10 @@
 //  H2 `_upgradeQueued`: un archivo grande en la cola del Bluetooth NO pasa a internet sin Tor; con el Wi-Fi local sí, en el acto
 //  F1 la fila sabe por qué espera (NEXO_esperaPor: 'grande_sin_tor'); con Tor apagado en Ajustes, 'grande_sin_tor_apagado'; al salir por
 //     el Wi-Fi local se borra
+//  U6 (CAMBIOS del coordinador 13-12 13:45) el piso cubre el buzón de archivos: un 4,9 MiB a un contacto AUSENTE con los relés en pausa
+//     sigue yendo al buzón (lo mediano nunca cambia); el piso sale de MAILBOX_MAX_BYTES (blob_mailbox.js), no de un número aparte
+//  G7 (CAMBIOS del coordinador 13-12 13:45) lo guardado de un envío cortado (`_resumeOut`, sellado para SU destinatario) solo sigue con
+//     ESE destinatario: corte a A y el mismo id sale a B (sincronía de grupo, otro llamador) → B recibe lo suyo, de cero; a A sí sigue
 //  N1 `limitesNip11` lee el documento NIP-11 (limitation) y tolera basura
 // Uso: node grandesreles2.js [dir_build]
 'use strict';
@@ -47,6 +51,16 @@ const { importSrc } = require('./srcmod');
   ok('U5_todos_en_pausa_piso', S._umbralGrandeNet(cool) === P, S._umbralGrandeNet(cool));
   ok('U5_mediano_sigue', S._netArchivo(cool, NX, { len: 4000000, tope: 56000000 }) === true);
   ok('U5_8MB_espera', S._netArchivo(cool, NX, { len: 11000000, tope: 56000000 }) === false);
+  // U6: el buzón de archivos admite hasta MAILBOX_MAX_BYTES (5 MiB = 6 990 508 letras): con los relés en pausa (umbral = piso) un 4,9 MiB
+  // a un contacto ausente (sin filesOk, con buzón) debe ir al buzón, no quedar «espera Tor directo» (con él ausente nunca llega)
+  const B = await importSrc('net/blob_mailbox.js');
+  const letrasBuzon = Math.ceil(B.MAILBOX_MAX_BYTES / 3) * 4, len49 = Math.ceil(4.9 * 1048576 / 3) * 4;
+  const ausente = mkNet(false, { canReach: () => false, filesOk: () => false, mailboxFilesOk: (nx, l) => !(l > letrasBuzon),
+    relays: new Map([['wss://a', { open: true, url: 'wss://a' }]]), relayCooling: () => true });
+  ok('U6_piso_cubre_buzon', P >= letrasBuzon, P + ' < ' + letrasBuzon);
+  ok('U6_4_9MiB_ausente_relés_en_pausa_va_al_buzon', S._netArchivo(ausente, NX, { len: len49, tope: 56000000 }) === true, 'umbral ' + S._umbralGrandeNet(ausente) + ', len ' + len49);
+  ok('U6_tope_del_buzon_justo_va', S._netArchivo(ausente, NX, { len: letrasBuzon, tope: 56000000 }) === true);
+  ok('U6_mas_que_el_buzon_espera', S._netArchivo(ausente, NX, { len: letrasBuzon + 4, tope: 56000000 }) === false);
   // H2
   function cola(lanOk, torOk) {
     const moved = [];
@@ -58,6 +72,27 @@ const { importSrc } = require('./srcmod');
   ok('H2_cola_grande_sin_tor_no_va_a_internet', cola(false, false).length === 0);
   ok('H2_cola_grande_con_tor_si', cola(false, true).length === 1);
   ok('H2_cola_grande_wifi_local_si', JSON.stringify(cola(true, false)) === JSON.stringify(['lan:' + NX]));
+  // G7: _startFileStream con un intento cortado guardado (sellado para A) y el mismo fileId saliendo a otro destinatario
+  async function corteYReenvio(destReenvio) {
+    // corte real: un envío a A que falla con 700 letras confirmadas → _resumeOut; luego el mismo id sale a destReenvio
+    const NXA = 'nx0aaaaaaa', NXB = 'nx0bbbbbbb', cont = { A: 'SELLADO_PARA_A'.repeat(100), B: 'SELLADO_PARA_B'.repeat(100) };
+    const self = Object.assign({}, ackFiles, { ble: {}, outgoingStreams: new Map(), _resolveNexoId: (d) => String(d).replace(/^(net|lan):/, ''),
+      _peerResumes: () => true, _pumpFileQueue() {} });
+    const { ChatStream } = await importSrc('ui/chat_stream.js');
+    const st0 = ChatStream.prototype.start, ac0 = ChatStream.prototype.ackedChars;
+    let n = 0, visto = null;
+    ChatStream.prototype.start = function () { n++; if (n === 1) return Promise.reject(new Error('corte')); visto = { c: String(this.content).slice(0, 14), roff: this._roff || 0 }; return new Promise(() => {}); };
+    ChatStream.prototype.ackedChars = function () { return 700; };
+    try {
+      await new Promise((res) => self._startFileStream('net:' + NXA, 'g7', cont.A, { type: 'file' }, res, res));
+      self._startFileStream('net:' + (destReenvio === 'A' ? NXA : NXB), 'g7', cont[destReenvio], { type: 'file' }, () => {}, () => {});
+    } finally { ChatStream.prototype.start = st0; ChatStream.prototype.ackedChars = ac0; }
+    return visto;
+  }
+  const aB = await corteYReenvio('B');
+  ok('G7_otro_destino_recibe_lo_suyo_de_cero', !!aB && aB.c === 'SELLADO_PARA_B' && aB.roff === 0, JSON.stringify(aB));
+  const aA = await corteYReenvio('A');
+  ok('G7_mismo_destino_sigue_desde_el_trozo', !!aA && aA.c === 'SELLADO_PARA_A' && aA.roff === 700, JSON.stringify(aA));
   // F1
   async function envia(fileId, torOff, lanUp) {
     const net = mkNet(false, { state: torOff ? { tor: false } : {}, preferTorFor() {} });
