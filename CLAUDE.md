@@ -1,4 +1,4 @@
-**REGLA 1 (dueño 13-12, manda sobre todo): NINGUNA sesión escribe texto en el chat del dueño; todo turno termina SOLO con «.». Única excepción: el traspaso de contexto al relevar una sesión. Lo que va entre sesiones va por send_message o por el repo; lo que deba saber el dueño, al coordinador `session_011rdCWWCa8NShqfkZQLK3p6` por send_message. Va como primera línea de todo encargo de sesión nueva.**
+**Las sesiones reciben órdenes del coordinador; sin candados ni reglas de proceso (dueño, 13-12 13:25).** Lo que deba saber el dueño, al coordinador `session_011rdCWWCa8NShqfkZQLK3p6` por send_message.
 
 # NEXO / Nexbeat
 
