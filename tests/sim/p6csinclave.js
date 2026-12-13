@@ -3,6 +3,7 @@
 // el protocolo 1); a un contacto SIN clave pública cada vuelta de reenvío pide la clave (kx) y espera 5 s → NO_KEY, que no cuenta como
 // espera (_resendWaitErr) → sin pausa, y cualquier aviso de camino en esos 5 s repite la vuelta a 300 ms: bucle cada ~5 s sin tope.
 //  C1 contacto sin clave con un texto ⏳ y avisos de camino cada 1 s durante 60 s → kx ≤ 4 (antes ~12)
+//  C1b lo mismo con un miembro de grupo en el protocolo 2 SIN sesión (clave guardada, sin su paquete: _target y _e1Of dan null)
 //  C2 nunca «!» (queda ⏳)
 //  C3 al llegar su clave (hecho) el texto sale en ≤ 1 s, sin esperar la pausa
 //  C4 el diagnóstico automático no lo cuenta como «pendiente viejo» mientras espera su clave
@@ -17,12 +18,13 @@ const DUR = Number(process.env.P6C_SEG || 60) * 1000;
   const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + String(info).slice(0, 200) : '')); };
   const NX = 'nx1k1431cb';
   global.window = { NEXO_E1_SEND_CUTOFF: 1, crypto: globalThis.crypto, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } };
-  const contactos = [{ nexoId: NX, name: 'Ivan' }]; // sin publicKey (como 31cb en el diag. 3323)
+  const NX2 = 'nx9f00dbfe';
+  const contactos = [{ nexoId: NX, name: 'Ivan' }, { nexoId: NX2, name: 'Grupo', publicKey: 'pk-dbfe', proto: 2 }]; // sin publicKey (31cb) · proto 2 sin sesión (dbfe)
   window.vaultLoadContacts = () => contactos;
   const msg = { msgId: 'msg_p6c', nexoId: NX, content: 'hola', text: 'hola', status: 'pending', timestamp: Date.now() - 3 * 3600e3, direction: 'out', isOwn: true };
-  const store = [msg];
-  window.vaultGetPendingMessages = () => Promise.resolve(store.filter((m) => m.status === 'pending' || m.status === 'sending'));
-  window.vaultLoadMessages = () => Promise.resolve(store.slice());
+  const store = [msg, Object.assign({}, msg, { msgId: 'msg_p6c2', nexoId: NX2 })];
+  window.vaultGetPendingMessages = (nx) => Promise.resolve(store.filter((m) => m.nexoId === nx && (m.status === 'pending' || m.status === 'sending')));
+  window.vaultLoadMessages = (nx) => Promise.resolve(store.filter((m) => m.nexoId === nx));
   window.vaultUpdateMessageStatus = (nx, id, st) => { const m = store.find((x) => x.msgId === id); if (m) m.status = st; return Promise.resolve(); };
   const estados = [];
   window.NEXO_updateMessageStatus = (id, st) => estados.push(st);
@@ -34,9 +36,9 @@ const DUR = Number(process.env.P6C_SEG || 60) * 1000;
   const kx = [], salidos = [];
   const b = Object.assign({}, BLE_KEY_METHODS, BLE_MESSAGE_METHODS, {
     localNexoId: 'nxa0000001', getBLEContacts: () => contactos, _macToNexoId: new Map(), _nexoIdToMac: new Map(),
-    _sendKx: () => { kx.push(Date.now()); }, _sendKxRouted: () => { kx.push(Date.now()); },
+    _sendKx: (d) => { kx.push(String(d).replace(/^net:/, '')); }, _sendKxRouted: (d) => { kx.push(String(d)); },
     _noteWakePending: () => {}, _outboxNote: () => {}, _callRadioHold: () => false, _isMsgInFlight: () => false,
-    _resolveDeviceIdForNexoId: () => 'net:' + NX, _getDeviceState: () => ({ state: (BLE_STATES && BLE_STATES.READY_TO_CHAT) || 'READY_TO_CHAT' }),
+    _resolveDeviceIdForNexoId: (nx) => 'net:' + nx, _getDeviceState: () => ({ state: (BLE_STATES && BLE_STATES.READY_TO_CHAT) || 'READY_TO_CHAT' }),
     _markHiddenQuiet: () => {}, relay: null, net: null, lan: null, linkOf: () => 'internet',
   });
   const ack = new BleAckSystem(b);
@@ -44,18 +46,21 @@ const DUR = Number(process.env.P6C_SEG || 60) * 1000;
   // «sale» = ya tiene a quién cifrar (la clave falsa no sella: lo que se mide es el pedido de clave, no el cifrado)
   // su clave llega ya con sesión del protocolo 2 lista (lo que hace _target cuando la tiene)
   const tg = ack._target.bind(ack);
-  ack._target = (d, dst) => (contactos[0].publicKey ? { nx: NX, key: contactos[0].publicKey, proto: 2 } : tg(d, dst));
+  let llego = false;
+  ack._target = (d, dst) => (llego && (dst || String(d)).indexOf(NX) >= 0 ? { nx: NX, key: 'pk-ivan', proto: 2 } : tg(d, dst));
   const epk = ack._ensurePeerKey.bind(ack);
   ack._ensurePeerKey = (...a) => epk(...a).then((t) => { salidos.push({ at: Date.now() }); return t; });
   ack._sendWithRetryRaw = () => Promise.resolve({});
   window.bleInterface = b;
   // avisos de camino cada 1 s (enlace, relés, vuelta al frente…: en el teléfono llegan sin parar)
   const t0 = Date.now();
-  const tick = setInterval(() => { try { b._resendPendingMessages(NX); } catch (e) {} }, 1000);
+  const tick = setInterval(() => { [NX, NX2].forEach((nx) => { try { b._resendPendingMessages(nx); } catch (e) {} }); }, 1000);
   await sleep(DUR);
   clearInterval(tick);
-  r.kx = kx.length; r.seg = Math.round((Date.now() - t0) / 1000);
-  ok('C1_kx_con_tope', kx.length <= 4, 'kx=' + kx.length + ' en ' + r.seg + ' s');
+  const k1 = kx.filter((x) => x === NX).length, k2 = kx.filter((x) => x === NX2).length;
+  r.kx = k1; r.kx_grupo = k2; r.seg = Math.round((Date.now() - t0) / 1000);
+  ok('C1_kx_con_tope', k1 <= 4, 'kx=' + k1 + ' en ' + r.seg + ' s');
+  ok('C1b_miembro_proto2_sin_sesion_con_tope', k2 <= 4, 'kx=' + k2 + ' en ' + r.seg + ' s');
   ok('C2_nunca_falla', !estados.includes('failed'), estados.join(','));
   // C4: el diagnóstico automático, mientras espera su clave
   const { autoDiagScanPending } = await importSrc('ui/autodiag.js').catch(() => ({}));
@@ -65,7 +70,7 @@ const DUR = Number(process.env.P6C_SEG || 60) * 1000;
     ok('C4_no_es_pendiente_viejo', !f, JSON.stringify(f));
   } else ok('C4_no_es_pendiente_viejo', false, 'sin autodiag');
   // C3: llega su clave (kx aceptado): el texto sale ya
-  contactos[0].publicKey = 'pk-ivan'; contactos[0].proto = 2;
+  contactos[0].publicKey = 'pk-ivan'; contactos[0].proto = 2; llego = true;
   const tc = Date.now();
   try { if (typeof b._keyArrived === 'function') b._keyArrived(NX); else b._resendPendingMessages(NX); } catch (e) {}
   for (let i = 0; i < 20 && !salidos.length; i++) await sleep(50);
