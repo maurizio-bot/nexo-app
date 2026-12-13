@@ -15,6 +15,10 @@
 //  F3 recuperación con 2 trozos buenos del guardián (t = 2) y, entre ellos, un trozo del MISMO número sellado por un EXTRAÑO (M, con su
 //     propia clave; en C1 si ya existe src/vault/e2e_ctl.js → ctlSealWith, si no en E1) → el trozo de M no entra y los dos buenos siguen
 //     (se intenta recuperar).                                                    (rojo antes: el de M pisa al bueno del mismo número)
+//  F3b el MISMO extraño, pero su trozo llega ANTES que los buenos → los buenos entran igual y se intenta recuperar (sin «primera clave
+//      gana»: candidatos por número y clave; lo que no reconstruye lo descarta AES-GCM al probar).    (rojo con 7b06aa1: buenos=false/false)
+//  F3c el extraño manda antes trozos de TODOS los números (1, 2 y 3) → los buenos entran y se intenta recuperar.
+//                                                                               (rojo con 7b06aa1: buenos=false/false, intentos=0)
 //  T  anti-repetición del control por hora y por huella, con 'wa' legítimos (W0) capturados:
 //     T1 tras 500 controles más del mismo emisor y +5 min, el 'wa' repetido → no se une (huella; el tope no olvida dentro de la ventana);
 //     T0 a +5 min un intercambio NUEVO sí se une (no se rechaza todo);
@@ -191,6 +195,30 @@ const utf8 = (s) => new TextEncoder().encode(s);
   const guardado = JSON.stringify((nuevo3.recovery.pieces || {})[DUENO] || {});
   ok('F3_extrano_no_entra_y_los_buenos_siguen', guardado.indexOf(share1) >= 0 && guardado.indexOf(share2) >= 0 && guardado.indexOf(shareM) < 0 && intentos.length >= 1,
     'buenos=' + (guardado.indexOf(share1) >= 0) + '/' + (guardado.indexOf(share2) >= 0) + ' extraño=' + (guardado.indexOf(shareM) >= 0) + ' intentos=' + intentos.length);
+
+  // ---------- F3b / F3c: el extraño llega ANTES que los buenos ----------
+  const ordenExtranoPrimero = async (nombre, idxsM) => {
+    const ints = [];
+    const nv = Object.assign(Object.create(fenixRecMixin), {
+      me: () => NUEVO, init: () => Promise.resolve(), recovery: { done: false, pieces: {}, kbs: {}, gs: {}, pz: {} },
+      _recoveryEvent() {}, _askNetPending() {}, _tryRestore(o) { ints.push(o); return Promise.resolve(); }
+    });
+    for (const idx of idxsM) {
+      const tz = Object.assign({}, trozoM, { idx, share: (idx === 1 ? '99' : idx === 2 ? '98' : '97').repeat(32) });
+      let d = null;
+      try {
+        d = r.F3_con_C1 ? await CTL.ctlSealWith({ priv: M.kp.privateKey, pub: M.pub }, 'rec', GUARD, NUEVO, yo, tz)
+          : await e1De(M, yo, utf8(JSON.stringify(tz)));
+      } catch (e) { r[nombre + '_error'] = String(e && e.message).slice(0, 120); }
+      if (d) { nv.onNet({ k: 'rec', from: GUARD, d }); await sleep(150); }
+    }
+    for (const e of env3) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
+    const g = JSON.stringify((nv.recovery.pieces || {})[DUENO] || {});
+    ok(nombre, g.indexOf(share1) >= 0 && g.indexOf(share2) >= 0 && ints.length >= 1,
+      'buenos=' + (g.indexOf(share1) >= 0) + '/' + (g.indexOf(share2) >= 0) + ' extraño=' + (g.indexOf(shareM) >= 0) + ' intentos=' + ints.length);
+  };
+  await ordenExtranoPrimero('F3b_extrano_primero_los_buenos_entran', [1]);
+  await ordenExtranoPrimero('F3c_extrano_todos_los_numeros_antes_los_buenos_entran', [1, 2, 3]);
 
   // ---------- T: repetición del control por hora y por huella ----------
   const intercambio = async (id, guarda) => {
