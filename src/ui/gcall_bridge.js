@@ -85,10 +85,13 @@ export var bridgeMethods = {
 
   // ¿Este tramo puede pasarme la voz de x? (me oye, oye a x, versión nueva, q > 0 y no me lo rechazó). Con la llave de x, solo un
   // puente que reenvía su marca (mv 2): lo de uno viejo se descartaría (APROBACIONES 08:42 punto 1)
-  _bCand(l, x, hears, now, evenRefused, evenOld) {
+  // S1, regresión pre-q (APROBACIONES 11:40 punto 4): «preQ» = también un puente ≤ 3337 (sin 'q' ni 'p': reenvía 'r' por mi 'h'), solo como
+  // ÚLTIMO recurso cuando no hay candidato v2; así su voz «sin verificar» se oye (antes de 3d92abe se oía) o la fila lo nombra
+  _bCand(l, x, hears, now, evenRefused, evenOld, preQ) {
     if (!evenOld && !l.peerMark && this._markHasId(x)) return false;
+    var q = typeof l.peerQ === 'number' ? l.peerQ > 0 : !!preQ && !l.peerMark;
     return l.nx !== x && hears.indexOf(l.nx) >= 0 && l.peerHears && now - (l.peerHearsAt || 0) < GB_FRESH_MS && l.peerHears.has(x) &&
-      typeof l.peerQ === 'number' && l.peerQ > 0 && (evenRefused || !(l.peerRefuse && l.peerRefuse.has(x)));
+      q && (evenRefused || !(l.peerRefuse && l.peerRefuse.has(x)));
   },
 
   _planBridges(hears, now) {
@@ -102,6 +105,7 @@ export var bridgeMethods = {
     need.forEach(function(x) {
       var ol = g.legs.get(x), cur = g.bsel[x];
       var cs = legs.filter(function(l) { return self._bCand(l, x, hears, now); });
+      if (!cs.length) cs = legs.filter(function(l) { return self._bCand(l, x, hears, now, false, false, true); }); // pre-q: último recurso
       if (!cs.length) {
         if (cur) { delete g.bsel[x]; changed = true; }
         // solo me lo rechazan por tope: sigo en su lista de espera ('pw'), así el puente ve la demanda y reparte parejo (sin vaivén
@@ -111,8 +115,8 @@ export var bridgeMethods = {
         g.bwait = g.bwait || {};
         if ((wb ? wb.nx : '') !== (g.bwait[x] || '')) { if (wb) g.bwait[x] = wb.nx; else delete g.bwait[x]; changed = true; }
         // solo puentes de versión sin marcas: la fila nombra al PUENTE que debe actualizar (no al origen)
-        var olds = legs.filter(function(l) { return !l.peerMark && self._bCand(l, x, hears, now, false, true); });
-        var ov = olds.length ? olds.sort(function(a, b) { return (b.peerQ - a.peerQ) || (a.nx < b.nx ? -1 : 1); })[0].nx : '';
+        var olds = legs.filter(function(l) { return !l.peerMark && self._bCand(l, x, hears, now, false, true, true); });
+        var ov = olds.length ? olds.sort(function(a, b) { return ((b.peerQ || 0) - (a.peerQ || 0)) || (a.nx < b.nx ? -1 : 1); })[0].nx : '';
         if (ol && (ol.oldVia || '') !== ov) { ol.oldVia = ov; if (ov) console.log('[GCALL] Sin ruta segura con ' + x + ': ' + ov + ' haría de puente pero no reenvía marcas (versión vieja)'); self._set(null); }
         // nadie me lo puede pasar; si alguno de mis tramos lo oye, está en la llamada: «Sin ruta con X» (no «No contestó»)
         var inCall = legs.some(function(l) { return l.peerHears && now - (l.peerHearsAt || 0) < GB_FRESH_MS && l.peerHears.has(x); });
@@ -124,7 +128,7 @@ export var bridgeMethods = {
       if (g.bwait && g.bwait[x]) { delete g.bwait[x]; changed = true; }
       var pool = cs.filter(function(l) { return !g.bavoid[x + '>' + l.nx]; });
       if (!pool.length) { pool = cs; cs.forEach(function(l) { delete g.bavoid[x + '>' + l.nx]; }); } // todos cayeron alguna vez: se reintenta
-      var byQ = pool.slice().sort(function(a, b) { return (b.peerQ - a.peerQ) || (a.nx < b.nx ? -1 : 1); });
+      var byQ = pool.slice().sort(function(a, b) { return ((b.peerQ || 0) - (a.peerQ || 0)) || (a.nx < b.nx ? -1 : 1); });
       if (cur) {
         var cl = null; pool.forEach(function(l) { if (l.nx === cur.b) cl = l; });
         // S1 / E-10: vivo = me llega lo marcado Y lo que mido de pérdida por ese puente es aceptable (un agujero negro que deja pasar
@@ -132,7 +136,7 @@ export var bridgeMethods = {
         var alive = (now - cur.at < GB_GRACE_MS || now - (g.bflow[x + '>' + cur.b] || 0) < GB_DEAD_MS) && !self._bBad(x + '>' + cur.b, now);
         if (cl && alive) {
           var best = byQ[0];
-          if (best !== cl && best.peerQ >= cl.peerQ + GB_HYST_Q) {
+          if (best !== cl && (best.peerQ || 0) >= (cl.peerQ || 0) + GB_HYST_Q) {
             if (!cur.better || cur.better.nx !== best.nx) cur.better = { nx: best.nx, since: now };
             else if (now - cur.better.since >= _hyst()) {
               console.log('[GCALL] Cambio de puente para ' + x + ': ' + cur.b + ' → ' + best.nx + ' (mejor capacidad sostenida)');
@@ -145,7 +149,7 @@ export var bridgeMethods = {
         if (!pool.length) { delete g.bsel[x]; changed = true; return; }
       }
       var free = function(l) { return typeof l.peerFree === 'number' && l.peerFree <= 0 ? 0 : 1; }; // primero quien tiene envíos libres
-      var pick = pool.slice().sort(function(a, b) { return (free(b) - free(a)) || (cover[b.nx] - cover[a.nx]) || (b.peerQ - a.peerQ) || (a.nx < b.nx ? -1 : 1); });
+      var pick = pool.slice().sort(function(a, b) { return (free(b) - free(a)) || ((cover[b.nx] || 0) - (cover[a.nx] || 0)) || ((b.peerQ || 0) - (a.peerQ || 0)) || (a.nx < b.nx ? -1 : 1); });
       if (cur && cur.b === pick[0].nx) return;
       g.bsel[x] = { b: pick[0].nx, r: pick[1] ? pick[1].nx : '', at: now }; changed = true;
       console.log('[GCALL] Pido a ' + pick[0].nx + ' la voz de ' + x + (pick[1] ? ' (reserva ' + pick[1].nx + ')' : ''));
