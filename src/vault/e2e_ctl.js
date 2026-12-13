@@ -134,7 +134,13 @@ export async function ctlE1Mark(packed) {
   var now = Date.now();
   _e1Seen.forEach(function(t, k) { if (now - t > E1_SEEN_MS) _e1Seen.delete(k); });
   if (_e1Seen.has(fp) || _e1Pend.has(fp)) { ctlStats.dup++; throw _err('E1 de control repetido', 'DUP'); }
-  if (_e1Seen.size >= E1_SEEN_MAX) { ctlStats.tope++; throw _err('tope de E1 de control', 'TOPE'); }
-  _e1Seen.set(fp, now);
+  if (_e1Seen.size + _e1Pend.size >= E1_SEEN_MAX) { ctlStats.tope++; throw _err('tope de E1 de control', 'TOPE'); }
+  _e1Pend.add(fp); // marcada ANTES de abrir (dos a la vez: el segundo, DUP); ctlE1Done la fija o la libera
   return fp;
+}
+// Tras intentar abrir: abrió → huella vista (repetido = DUP); no abrió → se libera (un E1 con la pública de parts[1] cambiada tiene la
+// MISMA huella iv + datos: si la quemara, el bueno que llega después ya no abriría; CAMBIOS de la revisora 13-12 16:23 p. 3)
+export function ctlE1Done(fp, abrio) {
+  if (!_e1Pend.delete(fp)) return;
+  if (abrio) _e1Seen.set(fp, Date.now());
 }

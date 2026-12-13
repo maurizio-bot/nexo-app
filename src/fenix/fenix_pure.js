@@ -77,3 +77,18 @@ export function _nextCombo(pick, n) {
   pick[i]++; for (var j = i + 1; j < t; j++) pick[j] = pick[j - 1] + 1;
   return pick;
 }
+
+// S2 (CAMBIOS de la revisora 13-12 16:23): con varios candidatos del MISMO número (trozos de claves distintas que dicen ser del mismo
+// guardián), siguiente combinación de t candidatos SIN números repetidos (dos puntos con la misma x no interpolan); null al acabar.
+// idxs[k] = número del candidato k. pick null o vacío → la primera válida. tope: combinaciones miradas como máximo (las que se saltan cuentan).
+export function _nextComboIdx(pick, idxs, t, tope) {
+  var n = idxs.length, p = pick && pick.length === t ? pick : null, mira = 0, max = tope > 0 ? tope : 20000;
+  if (!p) { p = []; for (var a = 0; a < t; a++) p.push(a); if (t > n) return null; } else p = _nextCombo(p, n);
+  while (p && mira++ < max) {
+    var vistos = {}, ok = true;
+    for (var i = 0; i < p.length && ok; i++) { if (vistos[idxs[p[i]]]) ok = false; vistos[idxs[p[i]]] = 1; }
+    if (ok) return p;
+    p = _nextCombo(p, n);
+  }
+  return null;
+}

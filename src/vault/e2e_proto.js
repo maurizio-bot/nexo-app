@@ -9,7 +9,7 @@
  * Datos del sobre atados al cifrado (solo protocolo 2): "emisor|destino|id" (NEXO ID en minúsculas).
  */
 import { e2eIsEncrypted, e2eEncryptText, e2eEncryptB64, e2eDecryptText, e2eDecryptToB64 } from './e2e_crypto.js';
-import { ctlB64Strict, ctlIs, ctlOpen, ctlSeal, ctlE1Mark } from './e2e_ctl.js';
+import { ctlB64Strict, ctlIs, ctlOpen, ctlSeal, ctlE1Mark, ctlE1Done } from './e2e_ctl.js';
 import { ratchetIsE2, ratchetEncryptText, ratchetEncryptB64, ratchetDecryptText, ratchetDecryptToB64 } from './e2e_ratchet.js';
 
 export var E1_GRACE_MS = 26 * 3600000;
@@ -118,10 +118,13 @@ export async function e2eOpenControl(tipo, from, to, packed, opts) {
   if (e1Retired()) throw no('control en el protocolo 1 tras el corte');
   if (o.c1) throw no('control en el protocolo 1 de quien ya habla C1');
   if (!o.fromPub) throw no('control en el protocolo 1 sin la clave guardada del otro');
-  await ctlE1Mark(packed);
-  var d = await e2eDecryptText(packed);
-  if (d.senderKey !== o.fromPub) throw no('control en el protocolo 1 de otra clave');
-  return { obj: JSON.parse(d.text), s: d.senderKey, proto: 1, ts: 0 };
+  var fp = await ctlE1Mark(packed), res = null;
+  try {
+    var d = await e2eDecryptText(packed);
+    if (d.senderKey !== o.fromPub) throw no('control en el protocolo 1 de otra clave');
+    res = { obj: JSON.parse(d.text), s: d.senderKey, proto: 1, ts: 0 };
+  } finally { ctlE1Done(fp, !!res); } // la huella se fija solo si abrió; si no, se libera
+  return res;
 }
 // ¿Este contacto ya habla C1? (bandera fija del kx firmado, ble_keys._kxC1Note)
 export function e2ePeerC1(nx) {
