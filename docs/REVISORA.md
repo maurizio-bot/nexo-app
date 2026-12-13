@@ -118,6 +118,7 @@ bien, en tiempo y forma, y que se cumplan las reglas (REVISION.md, CLAUDE.md), l
 | Relevos de la sesión de trabajo sin que la revisora lo notara | §3 (confirmar la sesión en cada vuelta) |
 | 11-12 17:35 la revisora creyó el aviso L1 («aprobados sin aplicar», viejo por un fallo: `estado !== 'aplicado'` no reconocía «aplicado (NEXOCHAT …)») sin leer TRASPASO, que ya lo decía; le pidió al dueño un modo Default inútil. TRASPASO seguía nombrando a la sesión anterior | C8, C9, arreglo L1 en `revisora_c8c9_11-12.patch` |
 | APK 3302 publicada solo con herramientas (permisos, gancho); la revisora no lo frenó (dueño 11-12) | §2.4: antes de cada `subir.js revisar`, mirar que el diff toque la app; si no, `[skip ci]` sin APK |
+| 13-12: la revisora dio visto a la etapa 2 del puente sin leer los CAMBIOS 07:10 del coordinador; salió APK 3341 con huecos (nº de tramo sin época, latido asimétrico, tope por orígenes, byHost antes de comprobar el ID) | Antes de cada visto, leer `docs/APROBACIONES.md`: con CAMBIOS abiertos del paquete, no hay visto. Linaje de sesiones: al llegar a 8/8 el ejecutor no puede crear relevo; lo crea la revisora |
 
 ## 9. Diagnóstico que manda el dueño (esquema fijo, dueño 11-12)
 1. Apuntarlo (ESTANDAR §7.5–7.7): `diagnosticos.json`, `tools/tiempos_conexion.cjs <archivo>`, `generar.py`, commit en el privado.
