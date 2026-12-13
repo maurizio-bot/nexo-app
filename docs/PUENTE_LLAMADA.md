@@ -71,3 +71,7 @@ temperatura del puente en 10 min de llamada de 3 y de 5, voz por Bluetooth de 40
   Reparto del tope parejo por origen (cada voz llega al menos a alguien antes de dar un 2.º receptor a otra); el rechazado por tope
   sigue en la lista de espera del puente ('pw') y su fila dice «Sin ruta con X»: así no hay vaivén pedir → rechazo → dejar de pedir.
   Una trama ya oída por otro camino cuenta igual como «flujo vivo» del puente (si no, el más lento parecía caído y se rotaba).
+- **CAMBIOS 08:42 (gcpuente9 C10–C11):** con la llave del origen solo se elige un puente mv 2 (si solo hay viejos, la fila nombra al
+  PUENTE que debe actualizar: «Sin ruta segura: que actualice Nexbeat <puente>»); anti-repetición con ventana deslizante por el nº más
+  alto (SRTP, RFC 3711 §3.3.2; `GM_WIN` = 128 tramas). **Vídeo por puente: FUERA DE ALCANCE de estas etapas** (diseño 6: solo Wi-Fi,
+  L1T3/simulcast); va como etapa aparte con su diseño → revisora → coordinador. Hoy el vídeo de grupo sigue solo por enlace directo Wi-Fi.

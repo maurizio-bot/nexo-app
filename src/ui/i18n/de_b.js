@@ -694,4 +694,5 @@ export default {
   grp_leg_noroute: "Keine Route zu",
   grp_leg_unverified: "nicht verifiziert",
   grp_leg_nomark: "Ohne Marke: muss Nexbeat aktualisieren",
+  grp_leg_oldbridge: "Keine sichere Route: Nexbeat aktualisieren muss",
 };

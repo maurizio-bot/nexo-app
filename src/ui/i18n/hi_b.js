@@ -694,4 +694,5 @@ export default {
   grp_leg_noroute: "कोई रास्ता नहीं:",
   grp_leg_unverified: "असत्यापित",
   grp_leg_nomark: "चिह्न नहीं: Nexbeat अपडेट करना होगा",
+  grp_leg_oldbridge: "सुरक्षित रास्ता नहीं: Nexbeat अपडेट करे",
 };

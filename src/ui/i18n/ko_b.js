@@ -694,4 +694,5 @@ export default {
   grp_leg_noroute: "경로 없음:",
   grp_leg_unverified: "확인 안 됨",
   grp_leg_nomark: "표시 없음: Nexbeat 업데이트 필요",
+  grp_leg_oldbridge: "안전한 경로 없음: Nexbeat 업데이트 필요:",
 };

@@ -21,7 +21,8 @@ import { nexoIdMatchesPk } from './ble_helpers.js';
 
 var ENC = new TextEncoder();
 export var GM_VER = 2;            // versión de las marcas (mi estado 'c' lleva mv: 2; mv 1 = la 3341, formato anterior → como versión vieja)
-var GM_FRESH_MS = 7000;           // su 'h' vale este rato (como GHEAR_FRESH_MS)
+var GM_FRESH_MS = 7000;
+export var GM_WIN = 128;          // ventana anti-repetición en tramas (como la de SRTP: 64–128); con tramas de 20–60 ms, 2,5–7,7 s           // su 'h' vale este rato (como GHEAR_FRESH_MS)
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 function _rnd32() { var u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] >>> 0; }
 
@@ -103,6 +104,7 @@ export var markMethods = {
   _markRid(nx) { var mk = this._mk(); if (!mk.rid[nx]) mk.rid[nx] = _rid(nx); return mk.rid[nx]; },
 
   // ¿Lo acepto? Por origen: época vigente y nº no visto. Lo de una época anterior (reingreso, repetición) se descarta.
+  // Ventana deslizante por el nº más alto (SRTP, RFC 3711 §3.3.2; APROBACIONES 08:42 punto 2): fuera si ≤ máx − GM_WIN, o ya visto.
   _vAccept(origin, ep, vseq) {
     var g = this.gc; if (!g) return false;
     g.vs = g.vs || {}; g.vold = g.vold || {};
@@ -111,12 +113,16 @@ export var markMethods = {
       var old = g.vold[origin] = g.vold[origin] || new Set();
       if (old.has(ep)) return false;
       if (st) old.add(st.ep);
-      st = g.vs[origin] = { ep: ep, seen: new Set() };
+      st = g.vs[origin] = { ep: ep, max: vseq, seen: new Set([vseq]) };
+      return true;
     }
-    if (st.seen.has(vseq)) return false;
-    st.seen.add(vseq); if (st.seen.size > 1000) st.seen.delete(st.seen.values().next().value);
+    if (vseq <= st.max - GM_WIN || st.seen.has(vseq)) return false;
+    st.seen.add(vseq);
+    if (vseq > st.max) { st.max = vseq; st.seen.forEach(function(n) { if (n <= vseq - GM_WIN) st.seen.delete(n); }); }
     return true;
   },
+  // ¿Tengo (o puedo tener) la identidad de x? (síncrono: para elegir puente)
+  _markHasId(x) { var mk = this._mk(); if (!mk) return false; if (mk.ids[x]) return true; return !mk.bad[x] && !!markApi(this.ble).contactPub(x); },
   // Salió: se olvida su nº (al volver, época nueva) pero su época queda como vieja (lo repetido de antes no entra)
   _vForget(origin) {
     var g = this.gc; if (!g || !g.vs || !g.vs[origin]) return;

@@ -168,8 +168,9 @@ function _render(st) {
     name.textContent = nx === me ? t('chat_you', 'Tú') : _memberName(nx);
     var sub = document.createElement('span');
     // «Reconectando…» en ámbar, «Sin señal» en rojo (como los avisos de mala conexión de la 1-a-1); el resto, tenue
-    sub.style.cssText = 'font-size:12px;opacity:0.8;color:' + (lg && (lg.state === 'lost' || lg.state === 'noroute' || lg.nomark) ? '#ff8a80' : (lg && lg.reconnecting ? '#ffc23d' : 'rgba(255,255,255,0.7)')) + ';';
-    sub.textContent = nx === me ? '' : (lg && lg.nomark) ? t('grp_leg_nomark', 'Sin marca: que actualice Nexbeat') // CAMBIOS 07:10: tengo su llave y su voz llega sin su marca
+    sub.style.cssText = 'font-size:12px;opacity:0.8;color:' + (lg && (lg.state === 'lost' || lg.state === 'noroute' || lg.nomark || lg.oldvia) ? '#ff8a80' : (lg && lg.reconnecting ? '#ffc23d' : 'rgba(255,255,255,0.7)')) + ';';
+    sub.textContent = nx === me ? '' : (lg && lg.oldvia && lg.state !== 'active') ? t('grp_leg_oldbridge', 'Sin ruta segura: que actualice Nexbeat') + ' ' + _memberName(_normId(lg.oldvia)) // 08:42: el puente es versión vieja
+      : (lg && lg.nomark) ? t('grp_leg_nomark', 'Sin marca: que actualice Nexbeat') // CAMBIOS 07:10: tengo su llave y su voz llega sin su marca
       : (lg && lg.state === 'relay' && lg.via) ? t('grp_leg_via', 'A través de') + ' ' + _memberName(_normId(lg.via)) + (lg.unv ? ' · ' + t('grp_leg_unverified', 'sin verificar') : '') // cola 13-12: puente (etapa 2: sin marca verificable)
       : (lg && lg.state === 'noroute') ? t('grp_leg_noroute', 'Sin ruta con') + ' ' + _memberName(nx) // puente v2: lo oyen otros, pero nadie puede pasármelo
       : _legLabel(lg && lg.state === 'active' && lg.peerHeld ? 'held' : lg && lg.state, lg && lg.reconnecting);

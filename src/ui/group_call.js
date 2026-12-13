@@ -79,7 +79,7 @@ export class GroupCall {
   state() {
     var g = this.gc; if (!g) return null;
     var now = Date.now(), fresh = this._relayFresh();
-    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, /* v2: «Sin ruta con X» */ talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, /* etapa 2: lo oigo por puente sin poder verificar su marca */ nomark: !!l.nomark, /* CAMBIOS 07:10: tengo su llave y llega sin su marca: no se oye */
+    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, /* v2: «Sin ruta con X» */ talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, /* etapa 2: lo oigo por puente sin poder verificar su marca */ nomark: !!l.nomark, oldvia: l.oldVia || '', /* 08:42: solo hay puentes viejos (nombra al puente que debe actualizar) */ /* CAMBIOS 07:10: tengo su llave y llega sin su marca: no se oye */
       via: (l.state !== 'active' && l.relayAt && now - l.relayAt < fresh) ? (l.via || '') : '' }); }); // cola 13-12: lo oigo a través de «via»
     var bridging = []; if (g.relaying) Object.keys(g.relaying).forEach(function(k) { var kk = k.split('>'); if (now - g.relaying[k] < fresh && g.roster.has(kk[0]) && g.roster.has(kk[1])) bridging.push(kk); });
     return { gid: g.gid, dir: g.dir, state: g.state, video: !!g.video, cameraOn: !!g.cameraOn, muted: !!g.muted, screen: !!g.screen, held: !!g.held, host: g.host || '', legs: legs, members: Array.from(g.roster), chatId: g.chatId || '',
@@ -121,7 +121,9 @@ export class GroupCall {
     // CAMBIOS 07:10 punto 1: 'r' no trae marca; si tengo la llave del origen, solo vale si EL ORIGEN me dijo (directo) que es versión sin marcas
     this._markKey(h.origin).then(function(k) {
       if (self.gc !== g) return;
-      if (k && !(g.oldVer && g.oldVer[h.origin])) { self._markNoMark(h.origin); return; }
+      if (k && !(g.oldVer && g.oldVer[h.origin])) { // lo trae un puente viejo (sin marcas): la culpa es del PUENTE, no del origen
+        var oo = self._leg(h.origin); if (oo.oldVia !== via.nx) { oo.oldVia = via.nx; self._set(null); } return;
+      }
       var seq = new DataView(pt.buffer, pt.byteOffset + 1 + h.n, 4).getUint32(0);
       (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now(); // v2: el flujo de origin por via sigue vivo (voz o latido)
       g.relSeen = g.relSeen || new Set(); var sk = h.origin + ':' + seq;

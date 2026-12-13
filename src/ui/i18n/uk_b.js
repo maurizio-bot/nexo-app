@@ -694,4 +694,5 @@ export default {
   grp_leg_noroute: "Немає маршруту до",
   grp_leg_unverified: "не перевірено",
   grp_leg_nomark: "Немає мітки: потрібно оновити Nexbeat",
+  grp_leg_oldbridge: "Немає безпечного шляху: оновити Nexbeat має",
 };

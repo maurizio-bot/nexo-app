@@ -694,4 +694,5 @@ export default {
   grp_leg_noroute: "Tidak ada rute ke",
   grp_leg_unverified: "belum diverifikasi",
   grp_leg_nomark: "Tanpa tanda: perlu memperbarui Nexbeat",
+  grp_leg_oldbridge: "Tidak ada rute aman: perlu memperbarui Nexbeat",
 };

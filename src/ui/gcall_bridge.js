@@ -83,8 +83,10 @@ export var bridgeMethods = {
     if (now - (g._bsAt || 0) >= 1000) { g._bsAt = now; this._bridgeServe(); } // tope y salidas al día aunque nadie pida nada nuevo
   },
 
-  // ¿Este tramo puede pasarme la voz de x? (me oye, oye a x, versión nueva, q > 0 y no me lo rechazó)
-  _bCand(l, x, hears, now, evenRefused) {
+  // ¿Este tramo puede pasarme la voz de x? (me oye, oye a x, versión nueva, q > 0 y no me lo rechazó). Con la llave de x, solo un
+  // puente que reenvía su marca (mv 2): lo de uno viejo se descartaría (APROBACIONES 08:42 punto 1)
+  _bCand(l, x, hears, now, evenRefused, evenOld) {
+    if (!evenOld && !l.peerMark && this._markHasId(x)) return false;
     return l.nx !== x && hears.indexOf(l.nx) >= 0 && l.peerHears && now - (l.peerHearsAt || 0) < GB_FRESH_MS && l.peerHears.has(x) &&
       typeof l.peerQ === 'number' && l.peerQ > 0 && (evenRefused || !(l.peerRefuse && l.peerRefuse.has(x)));
   },
@@ -108,12 +110,17 @@ export var bridgeMethods = {
         var wb = full.sort(function(a, b) { return (b.peerQ - a.peerQ) || (a.nx < b.nx ? -1 : 1); })[0];
         g.bwait = g.bwait || {};
         if ((wb ? wb.nx : '') !== (g.bwait[x] || '')) { if (wb) g.bwait[x] = wb.nx; else delete g.bwait[x]; changed = true; }
+        // solo puentes de versión sin marcas: la fila nombra al PUENTE que debe actualizar (no al origen)
+        var olds = legs.filter(function(l) { return !l.peerMark && self._bCand(l, x, hears, now, false, true); });
+        var ov = olds.length ? olds.sort(function(a, b) { return (b.peerQ - a.peerQ) || (a.nx < b.nx ? -1 : 1); })[0].nx : '';
+        if (ol && (ol.oldVia || '') !== ov) { ol.oldVia = ov; if (ov) console.log('[GCALL] Sin ruta segura con ' + x + ': ' + ov + ' haría de puente pero no reenvía marcas (versión vieja)'); self._set(null); }
         // nadie me lo puede pasar; si alguno de mis tramos lo oye, está en la llamada: «Sin ruta con X» (no «No contestó»)
         var inCall = legs.some(function(l) { return l.peerHears && now - (l.peerHearsAt || 0) < GB_FRESH_MS && l.peerHears.has(x); });
         if (inCall && ol && !ol.noRoute) { ol.noRoute = true; console.log('[GCALL] Sin ruta con ' + x + ': nadie que lo oiga puede hacer de puente'); self._set(null); }
         return;
       }
       if (ol && ol.noRoute) ol.noRoute = false;
+      if (ol && ol.oldVia) { ol.oldVia = ''; self._set(null); }
       if (g.bwait && g.bwait[x]) { delete g.bwait[x]; changed = true; }
       var pool = cs.filter(function(l) { return !g.bavoid[x + '>' + l.nx]; });
       if (!pool.length) { pool = cs; cs.forEach(function(l) { delete g.bavoid[x + '>' + l.nx]; }); } // todos cayeron alguna vez: se reintenta

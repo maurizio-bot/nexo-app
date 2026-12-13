@@ -18,7 +18,8 @@
 //  CAMBIOS del coordinador (APROBACIONES 13-12 06:52 y 07:10): C1 puente que nunca marca (con llave: no se oye, fila «sin marca»);
 //  C2 identidad falsa del creador (la que sale del ID manda); C3 reingreso (época nueva) + repetición de tramas viejas; C4 enlace
 //  asimétrico (latido y marca para quien NO me oye); C5 vistas desfasadas 2 s; C6 vieja+nueva; C7 tope por ENVÍOS por Bluetooth
-//  (1 origen → 7 receptores); C8 tope Bluetooth dinámico por pérdidas; C9 bytes/s con 9 por Wi-Fi.
+//  (1 origen → 7 receptores); C8 tope Bluetooth dinámico por pérdidas; C9 bytes/s con 9 por Wi-Fi; (08:42) C10 versiones mezcladas
+//  (puente 3341 + mv 2: con llave, solo el mv 2; solo el viejo → la fila nombra al puente); C11 repetición a los 25 s (ventana SRTP).
 // Contraprueba (3329, sin el arreglo): en P1 los dos vecinos comunes reenvían (doble subida) → falla P1. Uso: node gcpuente9.js
 'use strict';
 const { webcrypto } = require('crypto');
@@ -368,7 +369,7 @@ async function c5(r) { // vistas desfasadas 2 s (los estados de A y C llegan tar
   hangAll(P); await sleep(150);
 }
 async function c6(r) { // versión vieja (Y, sin marcas) con nuevas: Y oye a X; lo de Y sin marca no se acepta en X (no hay dato autenticado de Y) y la fila lo dice
-  const P = await call(['B', 'X', 'Y'], [['X', 'Y']], { pre(P) { const y = P.Y.inst; y._markState = (o) => o; y._onRelayedS = () => {}; y._markPeer = () => {}; y._markKey = () => Promise.resolve(null); } });
+  const P = await call(['B', 'X', 'Y'], [['X', 'Y']], { pre(P) { const y = P.Y.inst; y._markState = (o) => o; y._onRelayedS = () => {}; y._markPeer = () => {}; y._markKey = () => Promise.resolve(null); y._markHasId = () => false; } });
   await speak(P, ['B', 'X', 'Y'], 6000); clear(P);
   await speak(P, ['X', 'Y'], 2000); await sleep(200);
   r.C6_Y_oye_X = heard(P, 'Y', 'X').length; r.C6_X_oye_Y = heard(P, 'X', 'Y').length; r.C6_sinmarca = !!legOf(P, 'X', 'Y').nomark;
@@ -419,12 +420,45 @@ async function c9(r) { // bytes/s con 9 por Wi-Fi (P2): ningún puente pasa de s
   hangAll(P); await sleep(150);
 }
 
+async function c10(r) { // versiones mezcladas (08:42 punto 1): un puente 3341 (marcas mv 1 → como viejo) y otro mv 2: con la llave de X, solo el mv 2
+  const old3341 = (P) => { const b = P.B.inst; b._markState = (o) => { o.mv = 1; return o; }; b._markPeer = (leg) => { leg.peerMark = false; }; };
+  let P = await call(['B', 'X', 'Y', 'S'], [['X', 'Y']], { pre: old3341 });
+  power(P.B, 100, true); power(P.S, 50, false); // B tiene más q: sin el arreglo se le elige
+  await speak(P, ['B', 'X', 'Y', 'S'], 6000); clear(P);
+  await speak(P, ['X', 'Y'], 2000); await sleep(200);
+  const vi = () => { const l = P.Y.inst.gc && P.Y.inst.gc.legs.get(P.X.nx); return l ? (l.via || '') : ''; };
+  const lx = legOf(P, 'Y', 'X');
+  r.C10_via = vi() === P.S.nx ? 'S' : vi() === P.B.nx ? 'B' : vi(); r.C10_Y_oye_X = heard(P, 'Y', 'X').length; r.C10_nomark = !!lx.nomark;
+  hangAll(P); await sleep(150);
+  P = await call(['B', 'X', 'Y'], [['X', 'Y']], { pre: old3341 }); // solo el 3341: la fila nombra al PUENTE, no culpa a X
+  power(P.B, 100, true);
+  await speak(P, ['B', 'X', 'Y'], 6000); await sleep(200);
+  const l2 = legOf(P, 'Y', 'X');
+  r.C10_solo_viejo = (l2.oldvia === P.B.nx ? 'B' : (l2.oldvia || '-')) + '/' + (l2.nomark ? 'culpa_origen' : 'ok');
+  r.C10 = r.C10_via === 'S' && r.C10_Y_oye_X >= 25 && !r.C10_nomark && r.C10_solo_viejo === 'B/ok';
+  hangAll(P); await sleep(150);
+}
+async function c11(r) { // repetición a los 25 s (08:42 punto 2): una trama marcada vieja que el puente vuelve a mandar no se oye
+  const P = await call(['B', 'X', 'Y'], [['X', 'Y']]);
+  const cap = [], orig = P.B.inst._sendTo.bind(P.B.inst);
+  P.B.inst._sendTo = function (l, bytes, kind) { if (kind === 's' && l && l.nx === P.Y.nx && cap.length < 30) cap.push(Uint8Array.from(bytes)); return orig(l, bytes, kind); };
+  await speak(P, ['B', 'X', 'Y'], 4000);
+  await speak(P, ['X'], 25000, 20); // tramas de 20 ms (Opus): en 25 s, 1250 tramas (la lista vieja guardaba 1000)
+  await sleep(300); // (que llegue lo que aún iba en el aire)
+  const t0 = Date.now(), ly = P.B.inst.gc.legs.get(P.Y.nx);
+  for (const f of cap) { orig(ly, f, 's'); await sleep(20); }
+  await sleep(300);
+  r.C11_capturadas = cap.length; r.C11_repetidas_oidas = heard(P, 'Y', 'X').filter((x) => x.at > t0).length;
+  r.C11 = cap.length > 0 && r.C11_repetidas_oidas === 0;
+  hangAll(P); await sleep(150);
+}
+
 (async () => {
   const r = { prueba: 'gcpuente9' };
   const solo = process.argv[2];
-  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, c1, c2, c3, c4, c5, c6, c7, c8, c9 };
+  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11 };
   for (const k of Object.keys(all)) if (!solo || solo === k) { try { await all[k](r); } catch (e) { r['err_' + k] = String(e && e.message); } }
-  const keys = solo ? Object.keys(r).filter((k) => /^[PC]\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9'];
+  const keys = solo ? Object.keys(r).filter((k) => /^[PC]\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11'];
   r.resultado = keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GCPUENTE9 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
