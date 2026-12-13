@@ -16,12 +16,12 @@
 Revisora: `session_011rdCWUSdBJDQW5efc3MMcB` (relevo 14:08) (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
 - **APK 3341 publicada y verde.** **Tren 2 PUBLICADO 14:31:** rev/34c56c6 verde #3347 → NEXOCHAT 1a2c597 (D2 + P6c + vaivén + S1 + S1b; arreglo
-  Kotlin 3457685: link_dial.json regenerado + DUP_RSSI_DB en LinkFsmTest). CI de NEXOCHAT en curso: al salir, «APK N» aquí y en AREAS (B26).
+  Kotlin 3457685: link_dial.json regenerado + DUP_RSSI_DB en LinkFsmTest). **APK 3348 verde 14:53** (AREAS al día).
 - rev/5f8acdf (S1 solo, rojo fotocalidad «#nexo-est-hint bajo #ble-panel») = INESTABLE: 4/4 verde en local sobre c5b3935 y en su CI. Queda descartado.
 - **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = **fb3ee7e** (rojas 857ffdd): APROBADO 13:58 + CONFIRMADO 14:05 → tren 3 tras el
   tren 2 de B (no publicarlo aparte).
 - **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = **c25c00a** (roja 9cc54db = diaganom2.js, en ci.js; zona aa2b2b6b96): enganche hecho (noack en
-  `_onAckTimeout`, T envío en `_applyAck`/rendirse, T conn en `_setDeviceState`, dup en ble_receive, hueco desde `_rutaEnl`). **APROBADO** (4531d04) → al tren.
+  `_onAckTimeout`, T envío en `_applyAck`/rendirse, T conn en `_setDeviceState`, dup en ble_receive, hueco desde `_rutaEnl`). **APROBADO** (4531d04). **Tren 3 (B):** `claude/tren3-grandes-d1-1797193975` (grandes fb3ee7e + D1 c25c00a); rev/46baa69 rojo #3349 (syncocupado: @noble por blob_mailbox → `blob_tope.js`; ble_ack 1002 líneas) → arreglo a19b37d a revisión.
 - **S2 E1 de control (A):** `claude/s2-e1control-1797192970` = **7b06aa1** (WIP). Diseño APROBADO + CONFIRMADO (APROBACIONES 14:35/14:45/14:50, 4 condiciones).
   Rojas: e1control (F1 F2 W1 W2 Y1 F3 T1 T2), e1reflejo (R1 R2 R3), e1bandera (D), e1repetido (ESPACIO, A LA VEZ); ya en ci.js. Código hecho: `src/vault/e2e_ctl.js`
   (C1 Noise K/X, huella síncrona, ventana ±10 min, piso de arranque), `e2e_proto` (e2eSealControl/e2eOpenControl/e2ePeerC1, huella E1 canónica, E1 de contacto
