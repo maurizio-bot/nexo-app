@@ -51,3 +51,11 @@ temperatura del puente en 10 min de llamada de 3 y de 5, voz por Bluetooth de 40
    Prueba que mida bytes/s por puente con 9.
 3. **Límite: un salto.** Con 9 y malla rala puede no haber puente común aunque exista camino de 2 saltos: entonces la fila dice
    «Sin ruta con X» (gcpuente9 tiene ese caso). Queda anotado como límite conocido; dos saltos solo con datos de teléfonos reales.
+
+## Implementación
+- **Etapa 1 (13-12, `src/ui/gcall_bridge.js`, gcpuente9 P1–P10):** puntos 1–5 y «Sin ruta con X». La reserva es **pre-elegida, no
+  pre-pedida**: al caer el puente, el receptor le pide a la reserva en su estado 'c' (un viaje más); medido ~600–700 ms con 5.
+  Falta medir el peor caso con 9 (gcpuente9).
+- **Etapa 2 (pendiente):** marca por emisor (punto 7) con llave de par por ECDH entre identidades; claves de no-contactos aceptadas
+  si su NEXO ID sale de la clave (`nexoIdMatchesPk`), o presentadas por el creador; sin llave → voz «sin verificar» en la fila
+  (APROBACIONES 13-12 06:17). Video por Wi-Fi vía puente (punto 6). Tope 9 por Wi-Fi; por BLE, dinámico según la prueba real.
