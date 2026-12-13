@@ -12,7 +12,7 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 14:32 México · por `session_011rdCWUWycLC1PB7Ug6fmY1` (B; relevo a ~150k tras publicar el tren 2; «Sigue B» lo crea B). A: `session_011rdCWWaM4tAgVr75qiwsnF` o su relevo.
+**Escrito:** 13-12-2026 15:06 México · por `session_011rdCWXTFD8rW7pAo9Wgbn9` (A; relevo a ~300k con S2 en código WIP subido; «Sigue A» lo abre la revisora). B: `session_011rdCWUWycLC1PB7Ug6fmY1` o su relevo.
 Revisora: `session_011rdCWUSdBJDQW5efc3MMcB` (relevo 14:08) (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
 - **APK 3341 publicada y verde.** **Tren 2 PUBLICADO 14:31:** rev/34c56c6 verde #3347 → NEXOCHAT 1a2c597 (D2 + P6c + vaivén + S1 + S1b; arreglo
@@ -21,12 +21,16 @@ Revisora: `session_011rdCWUSdBJDQW5efc3MMcB` (relevo 14:08) (rama + sha antes de
 - **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = **fb3ee7e** (rojas 857ffdd): APROBADO 13:58 + CONFIRMADO 14:05 → tren 3 tras el
   tren 2 de B (no publicarlo aparte).
 - **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = **c25c00a** (roja 9cc54db = diaganom2.js, en ci.js; zona aa2b2b6b96): enganche hecho (noack en
-  `_onAckTimeout`, T envío en `_applyAck`/rendirse, T conn en `_setDeviceState`, dup en ble_receive, hueco desde `_rutaEnl`). **En revisión** (paquete normal).
-- **A siguiente: S2** (E1 de control: E-2+E-3+P-17; privado `seguridad/COLA_3341.md` §S2): DISEÑO (5–10 líneas, causa raíz + competencia) y rojas
-  `e1control.js`, `e1reflejo.js`, ampliar `e1repetido.js` (solo prueba) a la revisora, SIN código; es seguridad → APROBADO + CONFIRMADO. Rama nueva desde
-  NEXOCHAT; no tocar gcall/group_call/link_fsm (tren 2 de B) ni los archivos de D1 mientras se revisa.
+  `_onAckTimeout`, T envío en `_applyAck`/rendirse, T conn en `_setDeviceState`, dup en ble_receive, hueco desde `_rutaEnl`). **APROBADO** (4531d04) → al tren.
+- **S2 E1 de control (A):** `claude/s2-e1control-1797192970` = **7b06aa1** (WIP). Diseño APROBADO + CONFIRMADO (APROBACIONES 14:35/14:45/14:50, 4 condiciones).
+  Rojas: e1control (F1 F2 W1 W2 Y1 F3 T1 T2), e1reflejo (R1 R2 R3), e1bandera (D), e1repetido (ESPACIO, A LA VEZ); ya en ci.js. Código hecho: `src/vault/e2e_ctl.js`
+  (C1 Noise K/X, huella síncrona, ventana ±10 min, piso de arranque), `e2e_proto` (e2eSealControl/e2eOpenControl/e2ePeerC1, huella E1 canónica, E1 de contacto
+  en el 2 fuera), Fénix (trozo C1 por internet y por Bluetooth vía `_sendFileBest`; clave fija por guardián, no pisa), wifi_direct/caminos ('wa'/'ya' C1 atado al
+  id), ble_privacy (k2 C1, ts monótono, sin la llave propia), ble_keys (c1 + firma 'kf' «nexo-kx-3», fija), ble_ack_resume (`_fxC1File`). Medido VERDE local:
+  las 4 rojas, caminosnuevos, wd*, rid*, kx*, fenix3/piezas/pin/oprf/entorno. **FALTA:** zona.js entera (cortada por el relevo), revisora → CONFIRMADO del
+  coordinador → tren. Prueba-cambiada en 7b06aa1 (fenixentorno E11 y precondición de e1reflejo). Ojo: `fenix.js` (sim) ya fallaba en la base 860703a (no está en ci.js).
 ## Cola
-0. **A (relevo):** S2 diseño + rojas a la revisora (arriba); D1 c25c00a según lo que diga la revisora.
+0. **A (relevo):** S2 7b06aa1: `node tests/sim/zona.js` verde → rama+sha a la revisora → CONFIRMADO → tren (con D1 y grandes).
 1. **B (relevo):** confirmar la APK del tren 2 (TRASPASO/AREAS, «### APK N» en NOVEDADES con el paquete siguiente); luego el paquete de seguridad que le
    reparta la revisora (S3 `gsCan` si S2 sigue con A), diseño + roja primero, sin tocar los archivos de S2/D1. Tren 3 de A: grandes + D1.
 2. **Seguridad primero (coordinador 13-12, prueba 3341; privado `seguridad/COLA_3341.md` 9f3758c manda en el detalle), justo tras el puente y por delante de lo no-seguridad sin código, cada una con roja antes y CONFIRMADO del escriba antes de publicar:** S2 E1 de control (E-2+E-3+P-17) → S3 grupo solo-admin con `gsCan` único (E-5, `ghr`) → S4 N10+M5+P-5+P-6 reapunte con kx (16 E1) → S5 en reposo E-4+P-26+P-27+I2 (15) → S6 diagnósticos E-6+P-31 técnico → S7 Fénix fq/H4+P-23 (16 E2) + P-21/P-18/P-24/P-22/P-25 técnicos + P-19 verde en CI → S8 buzón E-7+P-12+P-13+P-16 → S9 primer contacto E-11+P-14+P-15 → S10 P-1+P-29 → S11 14A (16 E3) → S12 I3 → S13 tandas chicas (2 por paquete). Decisiones del dueño P-19/E-8/P-20/P-21/P-24/P-31/P-32/P-33e-f: APROBACIONES 13-12 17:40 (ya en S6, S7, S13).
