@@ -20,7 +20,10 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   caminos/red, seguridad y errores que se repiten, investigar competencia y estándares con fuentes (no en errores locales de código:
   ahí causa raíz + casos hermanos); elegir la mejor solución (tomar, crear o mantener; no copiar por copiar); cifrado con estándares
   auditados (Signal, Noise, SFrame); investigación en paralelo con tope de tiempo; hallazgos en `docs/INVESTIGACION.md`. El diseño de
-  5–10 líneas al coordinador ANTES del código lleva causa raíz y qué hace la competencia.
+  5–10 líneas a la revisora ANTES del código lleva causa raíz y qué hace la competencia.
+- **Roles (dueño 13-12, manda sobre lo anterior):** el ejecutor hace el código; la revisora revisa y APRUEBA (o pide CAMBIOS) los diseños y paquetes del ejecutor y vigila que trabaje; el coordinador (Claude Duet) supervisa a la revisora: reglas, tiempos, problemas graves y dudas que ella le escale. Los 7 paquetes que esperaban APROBADO (b0e178d) los aprueba ahora la revisora nueva, empezando por el puente f88af55 contra las 3 faltas de f4fca16. Las notas del coordinador ya escritas en APROBACIONES (cd35449, 65b1fa1–7bdfeeb) son insumo para ella.
+- **Esquema de aprobación (dueño 13-12, «Sí, aplícalo»):** (1) paquetes normales: la revisora aprueba y publica sin esperar al coordinador; después la sesión del coordinador `session_011rdCWWCa8NShqfkZQLK3p6` audita cada aprobación sin bloquear y, si halla una falla, la pone primera en la Cola y la anota en `docs/APROBACIONES.md` como «falla de revisión». (2) Seguridad, cifrado, firmas, puente de llamada y caminos de red: tras su APROBADO la revisora manda el paquete a `session_011rdCWWCa8NShqfkZQLK3p6` con `send_message`; no se publica hasta que esa sesión escriba CONFIRMADO o CAMBIOS en `docs/APROBACIONES.md`. (3) Más de 15 min sin avance (ejecutor parado, CI atorado, sin sesión siguiente): la revisora corrige la causa y avisa a `session_011rdCWWCa8NShqfkZQLK3p6`; si no se resuelve, ella lo escala.
+- **Dos ejecutores (dueño 13-12):** la revisora mantiene siempre DOS ejecutores activos («Sigue A» y «Sigue B»); les reparte paquetes de la Cola que no toquen los mismos archivos y cada uno toma el candado de su paquete; si uno se queda sin trabajo o pasa su relevo, ella abre al siguiente en < 15 min. Primero los 7 con prueba roja de b0e178d: puente f88af55 con las CAMBIOS de cd35449, luego P6c, vaivén, «no probó», grandes, D1 y D2. Los grandes (14 caminos con un solo decisor, 15 I2 migración atómica, 16 lote 2 de auditoría) los diseña un hilo del coordinador en `docs/diseños_grandes/`; no se empiezan hasta que su diseño esté ahí. **Hoy `candado.js` es de sesión ÚNICA (B7): el primer paquete de A es pasarlo a candado por paquete (tema + archivos, máx. 2, sin solaparse), en `candado.js`, `gancho_bash.js` y `subir.js`; hasta entonces B prepara su paquete sin commit de código.**
 - **Regla nueva = revisar choques (dueño 13-12):** antes de aplicarla, comprobar que no choca con CLAUDE.md, REVISION.md, REVISORA.md
   y TRASPASO; si choca, decidir cuál manda y dejar UNA sola versión (borrar o corregir la vieja).
 - **Claude es socio:** decide lo técnico y lo informa; al dueño solo lo suyo (dinero, marca, publicar, datos de usuarios, cifrado/
@@ -47,8 +50,8 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   `negocio/IOS_PLAN.md` del privado (etapas, estado y qué documento sigue); lo que toca Android ya está en AREAS «Orden de trabajo».
 
 ## Sesión
-- **Estándar v2 (dueño 09-12): `docs/REVISION.md`.** Una sola sesión de trabajo (la del candado) lleva cada paquete hasta la APK verde y
-  el dueño habla directo con ella. **Sin sesiones de «revisión de sesiones/estatus»; el coordinador (Claude Duet) aprueba diseños y valida al final (REVISION Estándar 7 y 9):** el estatus sale de GitHub
+- **Estándar v2 (dueño 09-12): `docs/REVISION.md`.** Dos sesiones de trabajo (A y B, cada una con el candado de su paquete) llevan cada paquete hasta la APK verde y
+  el dueño habla directo con ella. **Sin sesiones de «revisión de sesiones/estatus»; la revisora aprueba diseños y paquetes; el coordinador la supervisa (REVISION Estándar 7 y 9):** el estatus sale de GitHub
   (`git ls-remote`, lista de CI, TRASPASO), nunca de transcripciones de otras sesiones. Diagnóstico y plática pueden ir en paralelo
   sin tocar código.
 - **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y relevo (REVISION «Trabajo sin el dueño»). Traspaso único: `TRASPASO.md` en
@@ -65,7 +68,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Qué documento manda:** sesiones, pruebas y subida: **`docs/REVISION.md`** (ganchos en `.claude/settings.json`; no se aflojan sin el
   dueño). Lo demás: `docs/ESTANDAR.md`. Este archivo solo resume y remite.
 - **Ciclo:** `candado.js tomar` → «roja antes» → `zona.js` verde antes de cada commit → push a la rama → NOVEDADES →
-  `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde: `subir.js publicar <sha>` → `send_later`
+  `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde + lista de casos y APROBADO de la revisora (+ CONFIRMADO si es seguridad/cifrado/firmas/puente/caminos; REVISION Estándar 10): `subir.js publicar <sha>` → `send_later`
   10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Esperar solo con `espera.js` (B18) · publicar lo verde ANTES de revisar
   otra (B17) · una zona a la vez (B20) · APK verde → TRASPASO y AREAS a NEXOCHAT `[skip ci]` en ≤ 15 min, «### APK N» con el
   paquete siguiente (B26). Tocar los bloqueos (B5) en modo automático se niega: pedir el modo «Default».
