@@ -1,39 +1,44 @@
-# Puente de llamada robusto (3–9 participantes, voz y video) — diseño aprobado 13-12
+# Puente de llamada robusto (3–9 participantes, voz y video) — diseño v2 (13-12)
 
-> **Estado del documento (13-12):** EN PAUSA · tipo: diseño (pendiente de la investigación de modelos probados: SFU en cascada, Jami, Briar, Bridgefy, BitChat, Babel/BATMAN; el coordinador lo revisa contra ella antes de implementar) · índice: `docs/INDICE.md`
-> La revisora revisa el código contra este documento (diseño + las 6 condiciones, cada una con prueba).
+> **Estado del documento (13-12):** EN REVISIÓN DEL COORDINADOR · tipo: diseño · base: investigación `docs/investigacion/puente_llamada.md`
+> (SFU en cascada, Jami, Briar, Bridgefy, BitChat, Babel/BATMAN) · no se implementa hasta su OK · índice: `docs/INDICE.md`
+> La revisora revisa el código contra este documento (cada punto con su prueba).
 
 **Hoy (`group_call.js`, APK 3327/3329):** todo vecino común reenvía la voz (audio doble, subida ×N); con 3 y el puente que sale, B y C
-quedan en «Sin señal»; el video no se reenvía.
+quedan en «Sin señal»; el video no se reenvía; lo reenviado va con la llave común de la llamada (un puente podría falsificar voz).
 
-## Diseño
-1. **Elección determinista sin líder.** Cada uno ya manda en el estado 'c' a quién oye directo ('h'); se añade 'q' = capacidad
-   (calidad del enlace por tramo + subida libre + batería, 0–100). Con la misma vista todos calculan igual, por cada par X↔Y sin enlace
-   directo: candidatos = quienes oyen a los dos; orden (q desc, nx asc) → 1.º puente, 2.º reserva. Solo el puente reenvía ('r').
-   Se recalcula con cada 'h' (2 s) y al entrar/salir alguien.
-2. **Cambio < 2 s** sin renegociar: la reserva ya tiene tramo con los dos; al caer el puente, Y manda 'f' (me falta X) a la reserva y
-   ésta reenvía al momento. El dedup origen:seq evita doble audio en el solape.
-3. **Sin candidato:** camino por internet/relé con X si existe; si no, la fila dice «Sin ruta con X» (no «Sin señal»).
-4. **Video por puente:** fotogramas ya codificados ('rv') con tope por q (p. ej. q < 40: 1 flujo a 5 fps/240p; si no, 15 fps/360p);
-   la voz siempre primero.
+## Diseño v2
+1. **SFU sin mezcla + elección tipo OLSR (MPR):** el puente reenvía paquetes ya codificados, no mezcla (como Signal/WhatsApp/LiveKit).
+   Cada uno anuncia en 'c' a quién oye directo ('h') y su capacidad 'q' (calidad de enlace, subida libre, batería, temperatura). Se
+   elige el MÍNIMO conjunto de puentes que cubre a todos los que no se oyen (como los MPR de OLSR), no un puente por par. Batería baja
+   o teléfono caliente → q = 0: nunca es puente.
+2. **Decide el RECEPTOR:** Y, que no oye a X, pide a B (el mejor candidato que oye a los dos) «reenvíame X» y elige a R de reserva.
+   Un solo pedidor por flujo evita dos puentes o ninguno cuando las vistas difieren.
+3. **Caída detectada por Y:** latido de B cada 200 ms en el tramo (no silencio de voz: VAD/DTX daría falsos); 600 ms sin latido o sin
+   voz de X cuando B dice que la tiene → Y pide a R. Meta: recuperación < 1 s.
+4. **Reserva en espera**, sin envío doble permanente. El doble envío por Wi-Fi (estilo SMPTE ST 2022-7) queda como opción solo si en
+   teléfonos reales < 1 s no basta.
+5. **Un solo salto:** lo reenviado no se reenvía (sin bucles). Si vuelve el puente original, no se regresa a él mientras R vaya bien.
+6. **Medios:** sin video por Bluetooth; por Wi-Fi el puente baja fps según q (simulcast solo si hace falta: gasta batería). Voz por
+   Bluetooth en paquetes de 40–60 ms.
+7. **Autenticidad por emisor:** firma/etiqueta corta por emisor y por receptor (RFC 9605 §7.2; ~4 kbps con 9) para que el puente no
+   pueda inyectar ni alterar voz o video; paquete alterado → descartado.
 
-**Descartadas:** todos reenvían (lo de hoy); inundación con TTL (bucles, ancho ×N²); líder/coordinador (punto único de falla y consenso);
-renegociar un tramo directo al caer el puente (> 2 s).
+**Se mantiene:** histéresis (cambiar de puente sin caída solo si otro supera su q por ≥ 15 durante ≥ 6 s), tope de carga por puente
+(q/25 flujos, mín. 1), dedup origen:seq, «Sin ruta con X» cuando no hay camino, internet/relé solo vía `elegir()` y solo si no hay
+camino gratis.
 
-## Condiciones (Duet/dueño 13-12; todas con prueba)
-1. **Caída por latido, no por silencio de voz** (VAD/DTX daría cambios falsos): latido del puente cada 200 ms en el tramo; 600 ms sin
-   latido = caído.
-2. **Histéresis:** el puente solo cambia si cae o si otro candidato supera su q por ≥ 15 durante ≥ 6 s.
-3. **Carga:** reparto determinista con tope de pares por puente según q (q/25 pares, mín. 1); el de mayor q no carga con todos.
-4. **Vistas distintas:** dos que se creen puente → lo cubre el dedup; ninguno → el 'f' a los 600 ms. Prueba con vistas desfasadas 2 s.
-5. **Vuelta del principal:** la reserva deja de reenviar solo al llegar el latido del principal y tras 1 s de solape; nunca dos
-   reenviando de forma permanente.
-6. **Seguridad y caminos:** lo reenviado sigue autenticado POR EL ORIGEN (el puente no puede inyectar ni alterar audio/video: hoy va
-   con la llave común de la llamada, así que hace falta firma/MAC por origen; prueba de paquete alterado rechazado). Internet/relé solo
-   si no hay camino gratis, respetando el decisor único de caminos (`elegir()`).
+**Descartadas:** todos reenvían (lo de hoy: doble audio, subida ×N); inundación con TTL (bucles, ancho ×N²); líder/coordinador (punto
+único de falla); renegociar un tramo directo al caer el puente (> 1 s); mezcla en el puente (decodificar rompe el cifrado de extremo a
+extremo y gasta batería).
 
-## Pruebas (rojas primero; `gcpuente9.js`)
-3–9 participantes con matriz de bloqueos → exactamente 1 puente por par sin enlace y tope de carga; corte del puente en plena llamada →
-hueco de voz < 2 s por la reserva; DTX (quien calla) no cambia de puente; histéresis; vistas desfasadas 2 s; vuelta del principal con
-1 s de solape; sale el origen → nadie sigue reenviando; dos salidas seguidas; reingreso → re-elección sin doble; video por puente con
-tope; paquete reenviado alterado → rechazado; sin ruta → «Sin ruta con X». Contraprueba 3329: doble reenvío y «Sin señal».
+## Pruebas rojas (simulación, `gcpuente9.js`)
+3–9 participantes con matriz de bloqueos → conjunto mínimo de puentes que cubre a todos y tope de carga; batería baja/caliente nunca
+puente; vistas desfasadas 2 s → un solo puente por flujo (decide el receptor); corte del puente en plena llamada → voz de vuelta < 1 s
+por la reserva; DTX (quien calla) no dispara cambio; histéresis; vuelve el original y no se regresa a él; lo reenviado no se reenvía;
+sale el origen → nadie sigue reenviando; dos salidas seguidas; reingreso → re-elección sin doble; video solo por Wi-Fi y con tope;
+paquete reenviado alterado → rechazado; sin ruta → «Sin ruta con X». Contraprueba 3329: doble reenvío y «Sin señal».
+
+## Pruebas en teléfonos reales (las hace el dueño)
+Las de la lista de `docs/investigacion/puente_llamada.md` (recuperación medida en ms al apagar el Bluetooth del puente, batería y
+temperatura del puente en 10 min de llamada de 3 y de 5, voz por Bluetooth de 40–60 ms sin cortes, video por Wi-Fi a fps bajos).
