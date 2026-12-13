@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "da156908-c3c4-5c5e-8831-26855b494d8f",
-   "tema": "lote-bloqueos",
-   "archivos": [
-    "tests/sim/*",
-    "docs/*"
-   ],
-   "at": "2026-12-13T19:17:35.130Z",
-   "vivo": "2026-12-13T19:17:35.130Z"
-  }
- ]
+ "paquetes": []
 }
