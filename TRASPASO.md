@@ -1,24 +1,25 @@
 # TRASPASO — lo único que se lee al empezar
 
+**ALTO (coordinador 13-12 07:11): la etapa 2 del puente (rev/165d46a) NO se publica; ver CAMBIOS en APROBACIONES 090263d. Etapa 3 (c720aba) tampoco. Orden: fallas 1–5 de etapa 1 + las 3 de etapa 2, cada una con prueba roja, y vuelve a mí para validar.**
+
 > **Reglas de este archivo (dueño 09-12):** ≤ 40 líneas · se **reescribe entero** al cerrar cada sesión (no se añade debajo; lo viejo
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 06:35 México · por `session_011rdCWWzCX2KsDQfWFUyWP2`. Revisora:
+**Escrito:** 13-12-2026 07:07 México · por `session_011rdCWWzCX2KsDQfWFUyWP2`. Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
-- **### APK 3337 verde** (publicada y verde): D1b+D1c+MSG (diagnóstico más corto). NOVEDADES: 3337 ya va al historial en el paquete
-  del puente.
-- **En revisión: rev/d04be3d** = puente de llamada v2 **etapa 1** (rama `claude/puente9-1797163091`, aprobada por la revisora):
-  `src/ui/gcall_bridge.js`, gcpuente9 P1–P10. Verde → `subir.js publicar d04be3d` desde `/home/user/wt-puente`.
-- **Etapa 2 hecha, sin subir:** rama `claude/puente9b-*` (worktree `/home/user/wt-puente2`): marca 'w'/'s' (`gcall_mark.js`),
-  «sin verificar», gcpuente9 P11–P13. Falta: zona, commit, rebase sobre la etapa 1 publicada, revisora y subir.
-- Lo que no se hizo de D1 resto: eventos ANOM y T (etapas) — paquete aparte tras el puente.
+- **### APK 3339 verde** (publicada y verde): puente de llamada v2 etapa 1. NOVEDADES: 3339 ya va al historial en la etapa 2.
+- **En revisión: rev/165d46a** = etapa 2 (marca por emisor, `gcall_mark.js`; rama `claude/puente9b-1797164486`, aprobada por la
+  revisora). Verde → `subir.js publicar 165d46a` desde `/home/user/wt-puente2`.
+- **Etapa 3 aprobada por la revisora, sin subir:** `claude/puente9c-1797166254` = c720abad (`/home/user/wt-puente3`): imagen por el
+  puente solo por Wi-Fi (q ≥ 60) y tope 9 Wi-Fi / 5 Bluetooth con aviso. Falta: rebasar tras publicar la 2, NOVEDADES, zona, subir.
 ## Cola
 1. **CAMBIOS del coordinador al puente etapa 1 (APROBACIONES 1e59104), prioridad máxima antes de cualquier función nueva:** las 5 fallas,
    con prueba roja primero; el 1 y el 2 (origen autenticado y número del origen dentro del paquete autenticado) van juntos en la etapa 2.
    La revisora no aprueba etapas sin revisar esos puntos.
+   Nota: «13-12 07:09 · Puente etapa 3 · NO APROBADA aún: primero las 5 CAMBIOS de etapa 1 (1e59104) con pruebas, junto con la etapa 2. El tope por Bluetooth no es un 5 fijo: sale de la prueba de bytes/s con teléfonos reales (falla 4); hasta medirlo, el tope Bluetooth es dinámico por medición. Solo el coordinador aprueba diseños (REVISION.md punto 7).»
 2. **Puente v2 etapas 2 y 3**: etapa 3 = punto 6 (video vía puente solo por Wi-Fi; 'k' con origen) y tope 9 por Wi-Fi / BLE
    dinámico (APROBACIONES 13-12 06:17). Notas en `docs/PUENTE_LLAMADA.md` §Implementación.
 3. D1 resto: ANOM y T; luego **D2** batería (cc/temperatura).
