@@ -5,6 +5,7 @@
 //  N1 0 «no probó ser de ese contacto» en ninguno de los dos, ni al agregarse la 1.ª vez ni al volver a agregar (medido 13-12 con el gemelo:
 //     al aceptar, quien acepta guarda el contacto pero su nativo recibe la llave de pareja en el repaso siguiente (≤ 6 s): en ese hueco
 //     contesta la prueba de vida SIN firma y el otro, que ya pregunta firmado, la juzga MALA → «no probó» → enlace sin dueño)
+//     Cuenta los DOS lados por separado (no_probo_A: recibe la aceptación; no_probo_B: acepta), alta por cercanía, lp firmado desde el acto.
 //  N2 el enlace queda con dueño (A lo ve listo como B) y un texto de A llega a B por Bluetooth
 // Uso: node noprobo.js <dir_build>
 'use strict';
@@ -56,10 +57,12 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   close(A);
   await sleep(20000);
   const noProbo = logs.filter((l) => /no probó ser de ese contacto/.test(l));
+  // los dos lados: quien manda la solicitud y RECIBE la aceptación (A) y quien la acepta (B), en el alta por cercanía
+  r.no_probo_A = noProbo.filter((l) => /\[A\]/.test(l)).length; r.no_probo_B = noProbo.filter((l) => /\[B\]/.test(l)).length;
   r.no_probo = noProbo.length; r.no_probo_reagregar = logs.slice(n0).filter((l) => /no probó ser de ese contacto/.test(l)).length; r.no_probo_ej = noProbo.slice(0, 2).map((l) => l.slice(0, 120));
   r.listo = (() => { try { return A.win.bleInterface.linkOf(idB); } catch (e) { return 'error'; } })();
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.contactos && r.borrado && r.reagregado && r.no_probo === 0 && r.listo === 'bluetooth' && !r.errores.length;
+  const ok = r.contactos && r.borrado && r.reagregado && r.no_probo === 0 && r.no_probo_A === 0 && r.no_probo_B === 0 && r.listo === 'bluetooth' && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('NOPROBO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_noprobo.txt'), logs.join('\n'));
