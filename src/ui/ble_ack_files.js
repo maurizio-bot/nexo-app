@@ -422,11 +422,14 @@ export const ackFiles = {
     // como el cambio de camino en vivo (M1b, _restartStream): mismo contenido sellado del intento cortado, su primer trozo dice desde dónde
     // (ro) y de qué intento (ra). Antes el reenvío desde pendientes empezaba de cero (el otro: «llega otro intento: se empieza de nuevo»;
     // 16 MB cortados al 41 % por Wi-Fi → 140 % otra vez por Tor). Solo con quien lo entiende (md bit 3) y no por puente/reenvío ni Fénix.
+    // Lo guardado va sellado para SU destinatario: solo sigue si este envío va al mismo nx (coordinador 13-12 13:45; si el mismo id sale a
+    // otro —sincronía de grupo, otro llamador— se empieza de cero con lo suyo).
     var prevR = self._resumeOut && self._resumeOut.get(fileId), roff = 0, rAtt = '';
     if (prevR) {
       self._resumeOut.delete(fileId);
       var sinPuente = !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta);
-      if (sinPuente && Date.now() - prevR.at < RESUME_OUT_TTL_MS && prevR.off > 0 && prevR.off < prevR.content.length &&
+      var nxR = self._resolveNexoId(deviceId);
+      if (sinPuente && prevR.nx && nxR && prevR.nx === nxR && Date.now() - prevR.at < RESUME_OUT_TTL_MS && prevR.off > 0 && prevR.off < prevR.content.length &&
           typeof self._peerResumes === 'function' && self._peerResumes({ meta: meta || {}, deviceId: deviceId })) {
         base64Data = prevR.content; roff = prevR.off; rAtt = prevR.att;
       }
@@ -458,7 +461,7 @@ export const ackFiles = {
         var offF = (typeof stream.ackedChars === 'function') ? stream.ackedChars() : 0;
         if (offF > 0 && offF < base64Data.length && !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta)) {
           var mR = self._resumeOut || (self._resumeOut = new Map());
-          mR.delete(fileId); mR.set(fileId, { content: base64Data, att: stream.att, off: offF, at: Date.now() });
+          mR.delete(fileId); mR.set(fileId, { content: base64Data, att: stream.att, off: offF, at: Date.now(), nx: self._resolveNexoId(deviceId) || '' });
           while (mR.size > RESUME_OUT_MAX) mR.delete(mR.keys().next().value);
         }
       } catch (eR) {}

@@ -9,10 +9,13 @@
 // PORQUÉ el plazo (VENTANA_S, 10 min): es la pausa máxima de un relé que limita (LIMITES.RATE_COOL_MAX_MS); un archivo que por los relés
 // tarda más que eso se come pausas seguro (lo que pasó en la 3323) y además gasta el cupo de los mensajes.
 import { limitePrio } from './politica_reles.js';
+import { MAILBOX_MAX_BYTES } from '../../net/blob_mailbox.js';
 
 export const GRANDE = Object.freeze({
   TECHO: 17500000,        // letras base64: los ~12 MB de antes como techo (12 MiB sellado = 17,13 M medido en bignet; dueño 28-10 y bignet: 12 MB sí van por los relés)
-  PISO: 6700000,          // ~5 MB: lo mediano (tope del buzón de archivos) sigue por los relés como siempre
+  // ~5 MB: lo mediano sigue por los relés como siempre. Sale del tope del buzón de archivos (MAILBOX_MAX_BYTES en letras base64, 6 990 508),
+  // no de un número aparte: con 6,7 M un 4,8–5 MiB a un contacto ausente con los relés en pausa dejaba de ir al buzón (coordinador 13-12 13:45)
+  PISO: Math.ceil(MAILBOX_MAX_BYTES / 3) * 4,
   VENTANA_S: 600,         // lo más que un archivo debería tardar por los relés (pausa máx. de un relé que limita)
   TROZO: 16000,           // NET_FILE_CHUNK: letras por trozo
   ENVOLTURA: 4,           // un trozo cifrado y envuelto ocupa hasta ~4× (~64 KB por evento, ble_ack_shared NET_FILE_CHUNK)
