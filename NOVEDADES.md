@@ -21,12 +21,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Grupos donde solo escriben los administradores: ahora nadie más puede colar mensajes, ediciones ni fijados por la sincronización o el historial.
-- Diagnóstico: muestra bien el Bluetooth de cada conexión y ya no repite la hora en cada línea.
+- Mensajes que quedaron guardados en un relé sin la doble palomita: en cuanto la otra persona aparece por Bluetooth o el mismo Wi-Fi, se le vuelven a mandar directo.
+- Archivos que se quedaban «a medias» por días: ahora se reanudan o se cierran diciendo por qué.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3354 (13-12-2026)
+- Grupos donde solo escriben los administradores: ahora nadie más puede colar mensajes, ediciones ni fijados por la sincronización o el historial.
+- Diagnóstico: muestra bien el Bluetooth de cada conexión y ya no repite la hora en cada línea.
 
 ### APK 3352 (13-12-2026)
 - Archivos grandes por internet: si no hay conexión directa por Tor ni el mismo Wi-Fi, ya no se atascan a trozos en los relés; esperan con el motivo a la vista y salen solos en cuanto se puede.
