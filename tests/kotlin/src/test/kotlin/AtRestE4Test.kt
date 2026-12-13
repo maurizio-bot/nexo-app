@@ -56,6 +56,17 @@ class AtRestE4Test {
         assertEquals("ratchet", s.read("nexo_ratchet.json"))
     }
 
+    @Test fun e4MigrarNoBendiceUnClaroPlantado() {
+        // Hermano (COLA_3341 S5): migrateAll cifraba cualquier claro al arrancar → plantado con la app cerrada, quedaba «bendecido»
+        val d = tmp(); val k = key(); val s = store(d, k)
+        File(d, "nexo_vault_contacts.json").writeText("""[{"nx":"atacante"}]""")
+        val r = s.migrate()
+        assertEquals(0, r.cifrados)
+        assertEquals(1, r.enClaro[AtRestStore.categoria("nexo_vault_contacts.json")])
+        assertEquals("""[{"nx":"atacante"}]""", File(d, "nexo_vault_contacts.json").readText(), "ni se cifra ni se borra")
+        assertFailsWith<IOException> { s.read("nexo_vault_contacts.json") }
+    }
+
     @Test fun p26FormatoNXE2ConSubclavePorCategoria() {
         val d = tmp(); val k = key(); val s = store(d, k)
         val name = "nexo_vault_contacts.json"
@@ -95,7 +106,8 @@ class AtRestE4Test {
     }
 
     @Test fun i2FalloAMitadDejaElOriginalYSeCuenta() {
-        val d = tmp(); val k = key(); val s = store(d, k)
+        // Primera instalación (mustEncrypt falso): lo escrito en claro se cifra al arrancar
+        val d = tmp(); val k = key(); val s = store(d, k).apply { mustEncrypt = { false } }
         val big = "x".repeat(300_000)
         File(d, "nexo_vault_contacts.json").writeText(big)
         var lecturas = 0
@@ -119,6 +131,7 @@ class AtRestE4Test {
         assertTrue(ev.indexOf("sync:nexo_a.json") in 0 until ev.indexOf("move:nexo_a.json"), "escribir → sync → mover: $ev")
         ev.clear()
         File(d, "nexo_b.json").writeText("claro")
+        s.mustEncrypt = { false }
         s.migrate()
         assertTrue(ev.indexOf("sync:nexo_b.json") in 0 until ev.indexOf("move:nexo_b.json"), "migrar también: $ev")
     }
