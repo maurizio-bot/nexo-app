@@ -1,6 +1,6 @@
 // D1 resto (plan de diagnóstico 13-12; DIAGNOSTICO.md §2.2): evento v2 MSG al confirmarse un texto propio.
 //   M1 msgEntregado: «HH:MM:SS.mmm MSG ctc=…xxxx cam=… id=<8> n=<reintentos> ok=1 ms=<encolado→✓✓>» con el camino DE VERDAD
-//      (lan: → WL, net: → NET, wd: → WD, un MAC → BT);
+//      (lan: → WL, net: → NET, wd: → WD, gw: → GW, un MAC → BT, otro → «?», nunca un BT falso);
 //   M2 lo conectado: ble_ack._applyAck lo escribe junto al «[SEND] Texto entregado» (mismo t0 y reintentos), con el NEXO ID normalizado;
 //   M3 la capa de eventos del diagnóstico (compose.js, FOCO.eventos con MSG) lleva la línea.
 // Contraprueba: el código de antes no tiene msgEntregado → FALLO.
@@ -15,7 +15,8 @@ const { importSrc, buildDir } = require('./srcmod');
   const l = msgEntregado('nx0abcde12', 'msg1797156573793v8husaxcj', 'AA:BB:CC:DD:EE:FF', 1234.4, 2, t);
   r.M1_linea = l;
   r.M1_ok = l === '11:30:00.250 MSG ctc=…de12 cam=BT id=8husaxcj n=2 ok=1 ms=1234' &&
-    camDeDispositivo('lan:nx0abcde12') === 'WL' && camDeDispositivo('net:nx0abcde12') === 'NET' && camDeDispositivo('wd:nx0abcde12') === 'WD' && camDeDispositivo('') === 'BT';
+    camDeDispositivo('lan:nx0abcde12') === 'WL' && camDeDispositivo('net:nx0abcde12') === 'NET' && camDeDispositivo('wd:nx0abcde12') === 'WD' && camDeDispositivo('gw:nx0abcde12') === 'GW' &&
+    camDeDispositivo('aa:bb:cc:dd:ee:ff') === 'BT' && camDeDispositivo('jump:nx0abcde12') === '?' && camDeDispositivo('') === '?';
   const ack = fs.readFileSync(path.join(buildDir, 'src/ui/ble_ack.js'), 'utf8');
   r.M2_conectado = /console\.log\(msgEntregado\(_normId\(ack\.from\), ackMsgId, entry\.deviceId, Date\.now\(\) - entry\.t0, entry\.retries\)\)/.test(ack);
   const { armarDiag } = await importSrc('core/diag/compose.js');

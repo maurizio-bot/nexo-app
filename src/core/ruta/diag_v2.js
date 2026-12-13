@@ -51,7 +51,12 @@ export function cambiosEnlace(nx, antes, h, ms) {
 
 // MSG (DIAGNOSTICO.md §2.2, D1 resto 13-12): un texto propio CONFIRMADO por el contacto: id corto, camino de verdad (del dispositivo
 // por el que salió: lan:/net:/wd: o Bluetooth), reintentos y ms desde que se encoló hasta la confirmación. PURO.
-export function camDeDispositivo(dev) { var d = String(dev || '').toLowerCase(); return /^lan:?nx/.test(d) ? 'WL' : /^net:?nx/.test(d) ? 'NET' : /^wd:?nx/.test(d) ? 'WD' : 'BT'; }
+// (revisora 13-12) gw: → GW (puente); solo un MAC es Bluetooth; cualquier otro prefijo → '?' (nunca un BT falso)
+export function camDeDispositivo(dev) {
+  var d = String(dev || '').toLowerCase();
+  if (/^lan:?nx/.test(d)) return 'WL'; if (/^net:?nx/.test(d)) return 'NET'; if (/^wd:?nx/.test(d)) return 'WD'; if (/^gw:/.test(d)) return 'GW';
+  return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(d) ? 'BT' : '?';
+}
 export function msgEntregado(nx, id, dev, ms, n, now) {
   return linea('MSG', { ctc: ctc(nx), cam: camDeDispositivo(dev), id: String(id || '').slice(-8), n: n || 0, ok: 1, ms: Math.max(0, Math.round(ms || 0)) }, now);
 }
