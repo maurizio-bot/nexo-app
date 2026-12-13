@@ -3,8 +3,9 @@
 //   UserPromptSubmit: si el mensaje es del dueño (no aviso del sistema, ni de otra sesión, ni send_later) apunta la hora. Si el dueño
 //     lleva > AUSENTE_MIN sin escribir, inyecta MODO AUSENTE: cero texto salvo lo indispensable.
 //   SessionStart: lo mismo (una sesión nueva nace sin dueño = ausente).
-//   Stop: con el dueño ausente, si el turno dejó más de TOPE_CHARS de texto, lo apunta (builds/silencio.log) y frena UNA vez (exit 2)
-//     para que la sesión lo vea; con stop_hook_active deja pasar (nunca atrapa). La revisora mira silencio.log.
+//   Stop (REGLA 1, dueño 13-12, manda sobre lo de 11-12): esté o no el dueño, un turno que deja texto distinto de «.» (salvo el
+//     traspaso, que empieza con TRASPASO) se apunta en builds/silencio.log y se frena (exit 2); con stop_hook_active se apunta
+//     «repite» y deja pasar (nunca atrapa). La revisora mira silencio.log.
 // Prueba: node tests/sim/gancho_silencio.test.js
 'use strict';
 const fs = require('fs');
@@ -22,8 +23,11 @@ function esDelDueno(p) {
   return !/SYSTEM NOTIFICATION|<system-reminder>|<task-notification|<other-session|<cross-session|<webhook-payload|<wake\b|scheduled task|Vuelta revisora|^Revisora[ :(]|^Ejecutor[ :(]/i.test(t);
 }
 const ausente = (st, ahora) => !st.dueno || (ahora - st.dueno) > AUSENTE_MIN * 60000;
-const AVISO = (st) => 'MODO AUSENTE (regla permanente del dueño, CLAUDE.md): el dueño no escribe ' + (st.dueno ? 'desde hace ' + Math.round((Date.now() - st.dueno) / 60000) + ' min' : 'en esta sesión') +
-  '. Cero texto en el chat: sin resúmenes, estados ni confirmaciones. Solo lo indispensable (algo que se sale o una decisión suya), en una línea. Trabajar en silencio.';
+const AVISO = (st) => 'REGLA 1 (dueño 13-12, CLAUDE.md): cero texto en el chat del dueño; todo turno termina SOLO con «.» (el dueño no escribe ' + (st.dueno ? 'desde hace ' + Math.round((Date.now() - st.dueno) / 60000) + ' min' : 'en esta sesión') +
+  '). Única excepción: el traspaso al relevar (texto que empieza con «' + TRASPASO + '»). Lo demás va por send_message (al coordinador) o al repo.';
+// REGLA 1 (dueño 13-12): el texto permitido al cerrar un turno es «.» (o nada); el traspaso de contexto al relevar empieza con TRASPASO.
+const TRASPASO = 'Traspaso de contexto:';
+const permitido = (t) => t === '' || t === '.' || t.startsWith(TRASPASO);
 // Texto del último turno (desde el último mensaje de usuario) en la transcripción jsonl.
 function textoTurno(transcript) {
   let lineas; try { lineas = fs.readFileSync(transcript, 'utf8').trim().split('\n'); } catch (e) { return ''; }
@@ -63,15 +67,17 @@ function manejar(ev, entrada, ahora, root, o) {
   if (ev === 'UserPromptSubmit' && esDelDueno(entrada.prompt)) { st.dueno = ahora; grabar(f, st); return conExtra(''); }
   if (ev === 'UserPromptSubmit' || ev === 'SessionStart') return conExtra(ausente(st, ahora) ? AVISO(st) : '');
   if (ev === 'Stop') {
-    if (entrada.stop_hook_active || !ausente(st, ahora)) return { code: 0 };
-    const n = textoTurno(entrada.transcript_path).length;
-    if (n <= TOPE_CHARS) return { code: 0 };
-    try { const d = path.join(root, 'builds'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'silencio.log'), new Date(ahora).toISOString() + ' ' + entrada.session_id + ' ' + n + '\n'); } catch (e) { /* */ }
-    return { code: 2, err: 'MODO AUSENTE: este turno dejó ' + n + ' caracteres de texto con el dueño ausente (tope ' + TOPE_CHARS + '). No escribas más: cierra sin texto y en adelante trabaja en silencio.' };
+    // REGLA 1 (dueño 13-12): esté o no el dueño, el turno cierra solo con «.». Se apunta siempre; frena salvo en la 2.ª pasada
+    // (stop_hook_active: nunca atrapa en bucle; la revisora ve silencio.log con la marca «repite»).
+    const t = textoTurno(entrada.transcript_path);
+    if (permitido(t)) return { code: 0 };
+    try { const d = path.join(root, 'builds'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'silencio.log'), new Date(ahora).toISOString() + ' ' + entrada.session_id + ' ' + t.length + (entrada.stop_hook_active ? ' repite' : '') + (ausente(st, ahora) ? '' : ' dueño-presente') + '\n'); } catch (e) { /* */ }
+    if (entrada.stop_hook_active) return { code: 0 };
+    return { code: 2, err: 'REGLA 1 (dueño 13-12): este turno dejó ' + t.length + ' caracteres en el chat. Prohibido: cierra el turno escribiendo solo «.». Lo que deba saber el dueño va al coordinador por send_message; entre sesiones, send_message o el repo. Única excepción: el traspaso al relevar, empezando con «' + TRASPASO + '».' };
   }
   return { code: 0 };
 }
-module.exports = { esDelDueno, textoTurno, manejar, extrasV3, AUSENTE_MIN, TOPE_CHARS };
+module.exports = { esDelDueno, textoTurno, manejar, extrasV3, permitido, TRASPASO, AUSENTE_MIN, TOPE_CHARS };
 if (require.main === module) {
   let raw = ''; process.stdin.on('data', (d) => { raw += d; }).on('end', () => {
     let e = {}; try { e = JSON.parse(raw); } catch (x) { /* */ }
