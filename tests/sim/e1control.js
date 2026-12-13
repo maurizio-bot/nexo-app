@@ -11,6 +11,15 @@
 //  W2 con el corte del 1 VENCIDO (NEXO_E1_CUTOFF), 'wa' en E1 aun con la clave del contacto → no se une. (rojo antes: se une)
 //  Y0 contraprueba del camino nuevo (Bluetooth clásico): 'yq' → 'ya' → caminoSend 1 vez.
 //  Y1 'ya' con credenciales en E1 de una clave AJENA → no se usa.                         (rojo antes: se usa)
+// Condiciones 1 y 3 de la revisora (APROBACIONES 13-12 14:35):
+//  F3 recuperación con 2 trozos buenos del guardián (t = 2) y, entre ellos, un trozo del MISMO número sellado por un EXTRAÑO (M, con su
+//     propia clave; en C1 si ya existe src/vault/e2e_ctl.js → ctlSealWith, si no en E1) → el trozo de M no entra y los dos buenos siguen
+//     (se intenta recuperar).                                                    (rojo antes: el de M pisa al bueno del mismo número)
+//  T  anti-repetición del control por hora y por huella, con 'wa' legítimos (W0) capturados:
+//     T1 tras 500 controles más del mismo emisor y +5 min, el 'wa' repetido → no se une (huella; el tope no olvida dentro de la ventana);
+//     T0 a +5 min un intercambio NUEVO sí se une (no se rechaza todo);
+//     T2 a +11 min otro 'wa' repetido → no se une (fuera de la ventana de ±10 min) y queda una línea «[CTL] … hora …» en el registro.
+//                                                                               (rojo antes: los repetidos se unen)
 // Los dos lados viven en este proceso con LA MISMA identidad (un módulo e2e_crypto): lo legítimo va de mí a mí; M es una clave aparte.
 // Uso: node e1control.js <dir_build>
 'use strict';
@@ -19,6 +28,7 @@ const subtle = globalThis.crypto.subtle;
 const b64 = (u) => Buffer.from(u).toString('base64');
 const unb64 = (s) => new Uint8Array(Buffer.from(s, 'base64'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
 const mem = new Map();
 global.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 const calls = { wifiDirectSend: 0, caminoSend: 0 };
@@ -150,6 +160,63 @@ const utf8 = (s) => new TextEncoder().encode(s);
   cX.handle({ type: 'ya', id: 'y1', c: await e1De(M, yo, utf8(JSON.stringify({ mac: '66:66:66:66:66:66', ch: 3, t: 'ef'.repeat(16) }))), from: NB, v: 1, k: 'rf' }, MB);
   await sleep(300);
   ok('Y1_ya_E1_de_clave_ajena_no_se_usa', calls.caminoSend - antesY === 0, 'usos=' + (calls.caminoSend - antesY));
+
+  // ---------- F3: un extraño con un trozo del mismo número ----------
+  let CTL = null; try { CTL = await importSrc('vault/e2e_ctl.js'); } catch (e) { CTL = null; }
+  r.F3_con_C1 = !!(CTL && CTL.ctlSealWith);
+  const intentos = [];
+  const nuevo3 = Object.assign(Object.create(fenixRecMixin), {
+    me: () => NUEVO, init: () => Promise.resolve(), recovery: { done: false, pieces: {}, kbs: {}, gs: {}, pz: {} },
+    _recoveryEvent() {}, _askNetPending() {}, _tryRestore(o) { intentos.push(o); return Promise.resolve(); }
+  });
+  const share1 = '11'.repeat(32), share2 = '22'.repeat(32), shareM = '99'.repeat(32);
+  const env3 = [];
+  const guardDe = (idx, share) => Object.assign(Object.create(fenixRecMixin), {
+    me: () => GUARD, ent: null,
+    requests: new Map([['q' + idx, { from: NUEVO, deviceId: 'net:' + NUEVO, pk: yo, ts: Date.now(), answered: false, net: true, direct: false, fe: null }]]),
+    store: { owners: { [DUENO]: { ep: 1, n: 3, t: 2, idx, share, bh: 'cd'.repeat(16), blob: 'QUJD', gs: [GUARD] } } },
+    ble: { net: { sendFenix: (to, payload) => { env3.push(payload); return Promise.resolve(); } } }
+  });
+  await guardDe(1, share1).answerRecovery('q1', DUENO);
+  await guardDe(2, share2).answerRecovery('q2', DUENO);
+  const trozoM = { v: 1, k: 'rec', o: DUENO, ep: 1, n: 3, t: 2, idx: 1, share: shareM, bh: 'cd'.repeat(16), blob: 'QUJD', by: GUARD, gs: [GUARD] };
+  let dM = null;
+  try {
+    dM = r.F3_con_C1 ? await CTL.ctlSealWith({ priv: M.kp.privateKey, pub: M.pub }, 'rec', GUARD, NUEVO, yo, trozoM)
+      : await e1De(M, yo, utf8(JSON.stringify(trozoM)));
+  } catch (e) { r.F3_error = String(e && e.message).slice(0, 120); }
+  if (env3[0]) { nuevo3.onNet(Object.assign({ from: GUARD }, env3[0])); await sleep(150); }
+  if (dM) { nuevo3.onNet({ k: 'rec', from: GUARD, d: dM }); await sleep(150); }
+  if (env3[1]) { nuevo3.onNet(Object.assign({ from: GUARD }, env3[1])); await sleep(150); }
+  const guardado = JSON.stringify((nuevo3.recovery.pieces || {})[DUENO] || {});
+  ok('F3_extrano_no_entra_y_los_buenos_siguen', guardado.indexOf(share1) >= 0 && guardado.indexOf(share2) >= 0 && guardado.indexOf(shareM) < 0 && intentos.length >= 1,
+    'buenos=' + (guardado.indexOf(share1) >= 0) + '/' + (guardado.indexOf(share2) >= 0) + ' extraño=' + (guardado.indexOf(shareM) >= 0) + ' intentos=' + intentos.length);
+
+  // ---------- T: repetición del control por hora y por huella ----------
+  const intercambio = async (id, guarda) => {
+    let a = null, b = null; const antes = calls.wifiDirectSend;
+    a = mkW(NA, NB, MB, (o) => setTimeout(() => b.handle(o, MA), 1));
+    b = mkW(NB, NA, MA, (o) => { if (o.type === 'wa' && guarda) guarda.push(o); setTimeout(() => a.handle(o, MB), 1); });
+    a.send(MB, id, 'x'.repeat(300000), {}).catch(() => {});
+    for (let i = 0; i < 60 && calls.wifiDirectSend === antes; i++) await sleep(5);
+    return calls.wifiDirectSend - antes;
+  };
+  const capT = [];
+  await intercambio('t1', capT); await intercambio('t2', capT);
+  r.T_capturados = capT.length;
+  for (let i = 0; i < 500; i++) await intercambio('n' + i, null);
+  skew = 5 * 60000;
+  const repite = async (wa) => { if (!wa) return -1; const w = mkW(NA, NB, MB, () => {}); const antes = calls.wifiDirectSend; w.send(MB, wa.id, 'x'.repeat(300000), {}).catch(() => {}); await sleep(30); w.handle(JSON.parse(JSON.stringify(wa)), MB); await sleep(200); return calls.wifiDirectSend - antes; };
+  const t1 = await repite(capT.find((o) => o.id === 't1'));
+  ok('T1_repetido_tras_500_y_5min_no_se_une', t1 === 0, 'uniones=' + t1);
+  const t0 = await intercambio('t0', null);
+  ok('T0_nuevo_a_5min_si_se_une', t0 === 1, 'uniones=' + t0);
+  skew = 11 * 60000;
+  const nLog = logs.length;
+  const t2 = await repite(capT.find((o) => o.id === 't2'));
+  const linea = logs.slice(nLog).some((l) => /\[CTL\].*hora/i.test(l));
+  ok('T2_repetido_a_11min_no_se_une_y_se_apunta', t2 === 0 && linea, 'uniones=' + t2 + ' linea=' + linea);
+  skew = 0;
 
   console.log = oLog; console.warn = oWarn;
   r.errores = logs.filter((l) => /TypeError|ReferenceError|undefined is not/.test(l)).slice(0, 4);
