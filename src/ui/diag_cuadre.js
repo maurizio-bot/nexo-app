@@ -166,14 +166,48 @@ export function cuadreLines(name) {
   return { lines: lines, bad: bad };
 }
 
+/**
+ * 13-12 (diag. 13:46 nx1e50c95d: 9 archivos «A MEDIAS ⚠» de 8–64 h; diseño APROBADO 15:33 + CONFIRMADO 15:40, prueba amedias.js).
+ * PORQUÉ: la fila de archivo solo se cerraba por EVENTOS sueltos (fileProgress, cuadreStatus): `_fileIds` vive en memoria (tras reiniciar
+ * la app el ✓ del buzón ya no la cerraba), `open` se poda (OPEN_MAX/OPEN_DAYS) y entonces la ✓✓ tampoco, borrar o cancelar nunca la
+ * cerraba y la fila no envejecía. Como los libros de envío (Signal outbox, Briar), el estado sale del mensaje GUARDADO: cada fila sin
+ * cierre se cuadra con el almacén. SOLO LEE (condición 3 de la revisora): no reanuda ni manda nada; la reanudación es de la capa de
+ * envío al quedar listo el enlace (ble_messages._resendPendingMessages → ackSystem._syncReofrecer, relebt.js R4).
+ */
+export async function cuadreCuadrarArchivos() {
+  var s = _today(), load = typeof window !== 'undefined' && window.vaultLoadMessages, byNx = {}, n = 0;
+  if (typeof load !== 'function') return 0;
+  (s.fx || []).forEach(function(r) {
+    if (r.cx || r.t2 || (r.t1 && r.st !== 'sent')) return; // ya cerrada
+    if (!r.nx) r.nx = (s.open[r.id] && s.open[r.id][0]) || _ctxNx(r.id);
+    if (_isNx(r.nx) && !/^gr/.test(r.nx)) (byNx[r.nx] = byNx[r.nx] || []).push(r);
+  });
+  var nxs = Object.keys(byNx);
+  for (var i = 0; i < nxs.length; i++) {
+    var msgs = null; try { msgs = await load(nxs[i]); } catch (e) { msgs = null; }
+    if (!Array.isArray(msgs)) continue; // sin almacén legible: la fila queda como estaba
+    var by = {}; msgs.forEach(function(m) { var id = m && (m.msgId || m.messageId); if (id) by[id] = m; });
+    byNx[nxs[i]].forEach(function(r) {
+      var m = by[r.id], st = m && m.status;
+      if (!m || m.deleted) { r.cx = 1; r.wt = 0; n++; return; } // borrado o cancelado: ya no se manda
+      if (st === 'delivered' || st === 'read' || st === 'sent') { _fxEvent(r.id, st); r.wt = 0; n++; return; }
+      if (st === 'pending' || st === 'queued' || st === 'failed') { if (!r.wt) { r.wt = 1; n++; } }
+    });
+  }
+  if (n) _save();
+  return n;
+}
+
 /** Líneas de los archivos de hoy (los últimos FX_MAX), lo atascado primero. */
 export function cuadreFileLines(name) {
   var s = _today(), now = Date.now(), dur = function(ms) { var sg = Math.round(ms / 1000); return sg < 120 ? sg + ' s' : Math.round(sg / 60) + ' min'; };
   return (s.fx || []).map(function(r) {
     if (!r.nx) r.nx = (s.open[r.id] && s.open[r.id][0]) || _ctxNx(r.id);
     var v0 = _VIA[r.v0] || r.v0, x = [_hhmm(r.t0) + ' por ' + v0];
-    var stuck = !r.t1 && now - r.t0 > FX_STUCK_MS;
-    if (r.t1) {
+    var stuck = !r.t1 && !r.cx && !r.wt && now - r.t0 > FX_STUCK_MS;
+    if (r.cx) x.push('cancelado (ya no está en el chat)'); // i18n-ok: texto del diagnóstico
+    else if (r.wt && !r.t1) { var vw = _ctxVia(r.nx); x.push('pendiente ' + (r.pct || 0) + ' %, espera camino' + (vw !== '?' && vw !== 'none' ? ' (ahora ' + (_VIA[vw] || vw) + ')' : '') + ' desde hace ' + dur(now - r.t0)); } // i18n-ok: texto del diagnóstico
+    else if (r.t1) {
       var v1 = _VIA[r.v1] || r.v1, bz = r.st === 'sent' || r.t2;
       x.push((bz ? '✓ en el buzón/puente ' : '✓✓ ') + _hhmm(r.t1) + ' (' + dur(r.t1 - r.t0) + ')' + (r.v1 && r.v1 !== r.v0 ? ' · CAMBIÓ de camino → ' + v1 : ''));
       if (r.t2) x.push('✓✓ ' + _hhmm(r.t2) + ' (' + dur(r.t2 - r.t0) + ')'); else if (bz) x.push('esperando al contacto ' + dur(now - r.t1)); // i18n-ok: texto del diagnóstico
@@ -183,7 +217,7 @@ export function cuadreFileLines(name) {
     if (r.gm) x.push('✓✓ de ' + r.gm[0] + '/' + r.gm[1] + ' miembros'); // i18n-ok: texto del diagnóstico (06-12: adjunto de grupo)
     if (r.res) x.push(r.res + ' reanudación' + (r.res > 1 ? 'es' : ''));
     if (r.fails) x.push(r.fails + ' fallo' + (r.fails > 1 ? 's' : ''));
-    return { k: stuck ? 0 : r.t1 ? 2 : 1, t: '  ' + String(r.id).slice(-8) + ' → ' + (name ? name(r.nx) : r.nx || '?') + ': ' + x.join(' · ') }; // i18n-ok: texto del diagnóstico
+    return { k: stuck ? 0 : (r.t1 || r.cx) ? 2 : 1, t: '  ' + String(r.id).slice(-8) + ' → ' + (name ? name(r.nx) : r.nx || '?') + ': ' + x.join(' · ') }; // i18n-ok: texto del diagnóstico
   }).sort(function(a, b) { return a.k - b.k; }).map(function(o) { return o.t; });
 }
 
@@ -199,6 +233,9 @@ export function cuadreInit() {
   window.NEXO_cuadreRx = cuadreRx;
   window.NEXO_cuadreSync = cuadreSync;
   try { setInterval(function() { try { etapas.revisar(); } catch (e) {} }, 30000); } catch (e) {} // M1: un archivo quieto sin causa conocida → «sin_avance»
+  // 13-12: cuadrar con el almacén al arrancar y cada minuto (el informe se arma síncrono: así sale con lo guardado, como mucho 1 min atrás)
+  try { setTimeout(function() { cuadreCuadrarArchivos().catch(function() {}); }, 5000); setInterval(function() { cuadreCuadrarArchivos().catch(function() {}); }, 60000); } catch (e) {}
+  window.NEXO_cuadreCuadrar = cuadreCuadrarArchivos;
   window.addEventListener('nexo:ble:fileProgress', function(e) {
     var d = e && e.detail; if (!d || d.direction !== 'out' || !d.fileId) return;
     if (d.kind === 'fenix') return; // 03-12 (diag. Roberto 09:16: «fea_56cd → ? por ?»): las copias de Fénix no son archivos del usuario ni van al cuadre
