@@ -349,7 +349,8 @@ export class GroupCall {
   _sendStateAll() {
     var self = this, g = this.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
     g._stAt = Date.now();
-    var bytes = new TextEncoder().encode(JSON.stringify({ scr: !!g.screen, cam: !!g.cameraOn, front: !(g.hub && g.hub.facing) || g.hub.facing() === 'user', h: this._hears() })); // #224: front · cola 13-12: h
+    var now = g._stAt, left = []; if (g.leftAt) Object.keys(g.leftAt).forEach(function(x) { if (now - g.leftAt[x] < GHEAR_FRESH_MS * 2 && !g.roster.has(x)) left.push(x); });
+    var bytes = new TextEncoder().encode(JSON.stringify({ scr: !!g.screen, cam: !!g.cameraOn, front: !(g.hub && g.hub.facing) || g.hub.facing() === 'user', h: this._hears(), l: left })); // #224: front · cola 13-12: h, l
     g.legs.forEach(function(l) { if (l.state === 'active') self._sendTo(l, bytes, 'c'); });
   }
 
@@ -492,6 +493,7 @@ export class GroupCall {
         var o = null; try { o = JSON.parse(new TextDecoder().decode(pt)); } catch (e) {}
         var scr = !!(o && o.scr === true);
         if (o && Array.isArray(o.h)) { leg.peerHears = new Set(o.h.map(_nid)); leg.peerHearsAt = Date.now(); } // cola 13-12
+        if (o && Array.isArray(o.l)) self._leftVia(leg, o.l); // cola 13-12, paso 2: alguien que oía a través de este tramo se fue
         if (o && typeof o.front === 'boolean' && o.front !== (leg.peerFront !== false)) { leg.peerFront = o.front; self._set(null); } // #224
         if (o && typeof o.cam === 'boolean' && o.cam !== (leg.peerCam !== false)) { leg.peerCam = o.cam; self._set(null); }
         if (scr !== !!leg.peerScreen) { leg.peerScreen = scr; console.log('[GCALL] ' + leg.nx + (scr ? ' comparte su pantalla' : ' dejó de compartir su pantalla')); self._set(null); }
@@ -660,10 +662,24 @@ export class GroupCall {
     }, window.NEXO_GCALL_RING_MS || GRING_MS);
   }
 
+  // Cola 13-12, paso 2: «via» (tramo mío) dice que estos se fueron; si a alguno solo lo oía a través de él, sale como «Salió»
+  // (no «Sin señal»: su «me voy» no me llega porque entre él y yo la señal no pasa)
+  _leftVia(via, list) {
+    var self = this, g = self.gc; if (!g) return;
+    list.forEach(function(x) {
+      x = _nid(x); var ol = g.legs.get(x);
+      if (!ol || ol.via !== via.nx || (ol.state !== 'relay' && ol.state !== 'lost') || !g.roster.has(x)) return;
+      console.log('[GCALL] ' + x + ' salió (me lo dice ' + via.nx + ', que hacía de puente)');
+      self._dropLeg(x);
+    });
+  }
+
   _dropLeg(nx) {
     var g = this.gc; if (!g) return;
     var l = g.legs.get(nx); if (l) l.state = 'gone';
     g.roster.delete(nx);
+    (g.leftAt = g.leftAt || {})[nx] = Date.now(); // cola 13-12, paso 2: va en mi estado 'l' (a quien lo oía a través de mí)
+    if (g.relaying && Object.keys(g.relaying).some(function(k) { return k.split('>')[0] === nx; })) this._sendStateAll(); // ya, no en 2 s
     if (g.hub && g.hub.drop) try { g.hub.drop(nx); } catch (e) {} // #128 inc.2: liberar el decodificador del que se fue
     this._set(null);
     // si no queda nadie vivo, terminar
