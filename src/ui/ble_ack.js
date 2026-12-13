@@ -79,9 +79,6 @@ function _noCryptoReject(content) {
   return Promise.reject(Object.assign(new Error('Sin cifrar: no enviado'), { code: 'NO_CRYPTO' })); // i18n-ok: registro (se ve ⏳)
 }
 
-// P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
-var KXW_MIN_MS = 5000, KXW_MAX_MS = 300000;
-
 export class BleAckSystem {
   constructor(bleInterface) {
     this.ble = bleInterface;
@@ -585,12 +582,7 @@ export class BleAckSystem {
           var e = new Error('Sin clave de cifrado del contacto');
           e.code = 'NO_KEY';
           e.e1 = self._e1Of(self._contactOf(deviceId, who));
-          if (wnx && self.ble && !e.e1) { // P6c: la próxima vez, sin kx hasta que pase la espera (o llegue la clave)
-            self.ble._kxWait = self.ble._kxWait || new Map();
-            var w0 = self.ble._kxWait.get(wnx) || { n: 0 }, base = Math.min(KXW_MAX_MS, KXW_MIN_MS * Math.pow(2, w0.n));
-            w0.n++; w0.at = w0.at || Date.now(); w0.until = Date.now() + Math.round(base * (1 + Math.random() * 0.25)); e.kxWait = w0.until;
-            self.ble._kxWait.set(wnx, w0);
-          }
+          if (wnx && self.ble && !e.e1 && typeof self.ble._kxWaitBump === 'function') e.kxWait = self.ble._kxWaitBump(wnx); // P6c: sin kx hasta que pase la espera (o llegue la clave)
           console.warn('[E2E] Sin clave pública de ' + (who || self._resolveNexoId(deviceId)) + ': el mensaje queda pendiente');
           return reject(e);
         }

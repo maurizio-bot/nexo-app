@@ -13,6 +13,8 @@ import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEX
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
 import { isBlocked, msgWhileBlocked } from './bloqueo.js';
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
+// P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
+var KXW_MIN_MS = 5000, KXW_MAX_MS = 300000;
 
 
 var KX_SKEW_MS = 10 * 60 * 1000; // seguridad 07-12: un kx firmado vale como «reciente» ±10 min
@@ -453,6 +455,14 @@ export const BLE_KEY_METHODS = {
     var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || (c.addedAt && c.addedAt > w.at)) { if (w.timer) clearTimeout(w.timer); this._kxWait.delete(nx); return null; }
     return Date.now() < w.until ? w : null;
+  },
+  // P6c: el kx no tuvo respuesta: la próxima espera es el doble (5 s → 5 min, +0–25 % de azar; como el reintento de TCP, RFC 6298).
+  // Devuelve la hora hasta la que no se vuelve a pedir.
+  _kxWaitBump(nx) {
+    this._kxWait = this._kxWait || new Map();
+    var w0 = this._kxWait.get(nx) || { n: 0 }, base = Math.min(KXW_MAX_MS, KXW_MIN_MS * Math.pow(2, w0.n));
+    w0.n++; w0.at = w0.at || Date.now(); w0.until = Date.now() + Math.round(base * (1 + Math.random() * 0.25));
+    this._kxWait.set(nx, w0); return w0.until;
   },
   // P6c: llegó su clave o su paquete (el hecho): fuera la espera del pedido de clave y lo pendiente sale ya, una vez (no por un reloj)
   _kxGot(nexoId) {
