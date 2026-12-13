@@ -127,7 +127,9 @@ export var bridgeMethods = {
       var byQ = pool.slice().sort(function(a, b) { return (b.peerQ - a.peerQ) || (a.nx < b.nx ? -1 : 1); });
       if (cur) {
         var cl = null; pool.forEach(function(l) { if (l.nx === cur.b) cl = l; });
-        var alive = now - cur.at < GB_GRACE_MS || now - (g.bflow[x + '>' + cur.b] || 0) < GB_DEAD_MS;
+        // S1 / E-10: vivo = me llega lo marcado Y lo que mido de pérdida por ese puente es aceptable (un agujero negro que deja pasar
+        // el latido o 1 de cada 3 ya no lo parece)
+        var alive = (now - cur.at < GB_GRACE_MS || now - (g.bflow[x + '>' + cur.b] || 0) < GB_DEAD_MS) && !self._bBad(x + '>' + cur.b, now);
         if (cl && alive) {
           var best = byQ[0];
           if (best !== cl && best.peerQ >= cl.peerQ + GB_HYST_Q) {
@@ -165,14 +167,17 @@ export var bridgeMethods = {
   },
 
   // Estado 'c' recibido de un tramo: su capacidad, sus pedidos y sus rechazos
+  // S1 (hermanos de E-10): todo con tope (≤ 16 entradas, como 'I') y tipos comprobados: un 'c' no puede crecer sin límite ni meter basura
   _bridgePeer(leg, o) {
     var me = this._nidSelf(), now = Date.now();
-    if (typeof o.q === 'number') leg.peerQ = o.q;
-    leg.peerFree = typeof o.fr === 'number' ? o.fr : undefined;
-    if (o.ls && typeof o.ls === 'object' && typeof o.ls[me] === 'number') { leg.peerLoss = o.ls[me]; leg.peerLossAt = now; }
-    if (o.z && typeof o.z === 'object') leg.peerRefuse = new Set((Array.isArray(o.z[me]) ? o.z[me] : []).map(function(x) { return String(x); }));
-    leg.peerWait = o.pw && typeof o.pw === 'object' ? o.pw : null;
-    if (o.p && typeof o.p === 'object') { leg.peerReq = o.p; leg.peerReqAt = now; this._bridgeServe(); }
+    var map = function(m) { if (!m || typeof m !== 'object' || Array.isArray(m)) return null; var r = {}; Object.keys(m).slice(0, 16).forEach(function(k) { if (typeof m[k] === 'string' && m[k].length <= 64) r[k] = m[k]; }); return r; };
+    if (typeof o.q === 'number' && o.q >= 0 && o.q <= 100) leg.peerQ = o.q;
+    leg.peerFree = typeof o.fr === 'number' && o.fr >= 0 && o.fr <= GB_MAX_WIFI ? o.fr : undefined;
+    if (o.ls && typeof o.ls === 'object' && typeof o.ls[me] === 'number' && o.ls[me] >= 0 && o.ls[me] <= 100) { leg.peerLoss = o.ls[me]; leg.peerLossAt = now; }
+    if (o.z && typeof o.z === 'object') leg.peerRefuse = new Set((Array.isArray(o.z[me]) ? o.z[me] : []).slice(0, 16).map(function(x) { return String(x); }));
+    leg.peerWait = map(o.pw);
+    var pq = map(o.p);
+    if (pq) { leg.peerReq = pq; leg.peerReqAt = now; this._bridgeServe(); }
     else leg.peerReq = null;
   },
 

@@ -23,8 +23,19 @@ import { nexoIdMatchesPk } from './ble_helpers.js';
 var ENC = new TextEncoder();
 export var GM_VER = 2;            // versión de las marcas (mi estado 'c' lleva mv: 2; mv 1 = la 3341, formato anterior → como versión vieja)
 var GM_FRESH_MS = 7000;
+export var GB_LOSS_BAD = 30, GB_LOSS_WIN_MS = 1500, GB_BAD_MARKS = 5; // S1 / E-10: puente que pierde > 30 % en 1,5 s o 5 marcas malas → reserva
 export var GM_WIN = 128;          // ventana anti-repetición en tramas (como la de SRTP: 64–128); con tramas de 20–60 ms, 2,5–7,7 s           // su 'h' vale este rato (como GHEAR_FRESH_MS)
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
+// Ventana anti-repetición de SRTP (RFC 3711 §3.3.2) sobre un nº: fuera si ≤ máx − GM_WIN o ya visto. «map[key]» guarda {max, seen}.
+// S1 / P-2: la usan la voz/vídeo/estado DIRECTOS por tipo (en vez de la lista de 1000, que olvidaba y dejaba repetir) y el 'r' viejo.
+export function gmWin(map, key, s) {
+  var st = map[key];
+  if (!st) { map[key] = { max: s, seen: new Set([s]) }; return true; }
+  if (s <= st.max - GM_WIN || st.seen.has(s)) return false;
+  st.seen.add(s);
+  if (s > st.max) { st.max = s; st.seen.forEach(function(n) { if (n <= s - GM_WIN) st.seen.delete(n); }); }
+  return true;
+}
 function _rnd32() { var u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] >>> 0; }
 
 // Lo que toca a la identidad, por defecto con e2e_crypto (la simulación inyecta ble.gcallKeys con lo mismo por teléfono)
@@ -66,7 +77,7 @@ export var markMethods = {
   },
   _markSetId(nx, pub, lvl) {
     var mk = this._mk(); if (!mk) return;
-    if (mk.ids[nx] !== pub) delete mk.keys[nx];
+    if (mk.ids[nx] !== pub) { delete mk.keys[nx]; if (mk.lkeys) delete mk.lkeys[nx]; if (mk.lkr) delete mk.lkr[nx]; if (mk.lkf) delete mk.lkf[nx]; }
     mk.ids[nx] = pub; mk.lvl[nx] = lvl; if (lvl === 'v') delete mk.bad[nx];
   },
   _markIdsIn(map, byHost) { var self = this; if (map && typeof map === 'object' && !Array.isArray(map)) Object.keys(map).slice(0, 16).forEach(function(nx) { self._markId(nx, map[nx], byHost); }); },
@@ -91,6 +102,47 @@ export var markMethods = {
       }).catch(function() { return null; });
     }
     return mk.keys[nx];
+  },
+  // S1 / E-1 (COLA_3341 §S1): llave POR TRAMO X↔Y = HMAC(ECDH(identidades), 'NEXO-GCALL-LEG-v1'|gid|par ordenado), AES-GCM. Con la llave
+  // común cualquier miembro puede cifrar un paquete «de X para Y» (el AAD lo fabrica cualquiera); con esta, solo X e Y. Como los
+  // «pairwise keys» de Signal/MLS para lo que no debe poder hacer el resto del grupo. Promesa de CryptoKey o null sin identidad aceptada.
+  _legKey(nx) {
+    var g = this.gc, mk = this._mk(), api = markApi(this.ble); if (!mk || !g) return Promise.resolve(null);
+    if (!mk.ids[nx] && !mk.bad[nx]) { var cp = api.contactPub(nx); if (cp) this._markSetId(nx, cp, 'v'); }
+    var pub = mk.ids[nx]; if (!pub) return Promise.resolve(null);
+    mk.lkeys = mk.lkeys || {}; mk.lkr = mk.lkr || {}; mk.lkf = mk.lkf || {};
+    if (!mk.lkeys[nx]) {
+      var info = ENC.encode('NEXO-GCALL-LEG-v1|' + g.gid + '|' + [this._nidSelf(), nx].sort().join('|'));
+      var pr = mk.lkeys[nx] = Promise.resolve(api.dh(pub)).then(function(dh) {
+        if (!dh) return null;
+        return crypto.subtle.importKey('raw', dh, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+          .then(function(k) { return crypto.subtle.sign('HMAC', k, info); })
+          .then(function(b) {
+            // huella de 4 B (va en 'lk'): el par cifra con la llave del tramo solo si la mía es LA MISMA (una identidad equivocada no lo deja mudo)
+            return Promise.all([crypto.subtle.importKey('raw', b, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']),
+              crypto.subtle.digest('SHA-256', new Uint8Array([].concat(Array.from(ENC.encode('NEXO-GCALL-LEG-fp|')), Array.from(new Uint8Array(b)))))]);
+          }).then(function(r) { var f = ''; new Uint8Array(r[1]).subarray(0, 4).forEach(function(x) { f += (x < 16 ? '0' : '') + x.toString(16); }); return { k: r[0], f: f }; });
+      }).then(function(x) { if (x && mk.lkeys[nx] === pr) { mk.lkr[nx] = x.k; mk.lkf[nx] = x.f; } return x ? x.k : null; }, function() { return null; });
+    }
+    return mk.lkeys[nx];
+  },
+  // A quién ya tengo la llave del tramo, con su huella (va en mi 'c' como 'lk': el par cifra con ella solo cuando la mía es la suya)
+  _legKeyIds() {
+    var self = this, g = this.gc, mk = this._mk(), out = {}, n = 0; if (!g || !mk) return out;
+    g.roster.forEach(function(nx) { if (nx === self._nidSelf()) return; if (mk.lkr && mk.lkr[nx] && mk.lkf[nx]) { if (n++ < 16) out[nx] = mk.lkf[nx]; } else self._legKey(nx); });
+    return out;
+  },
+  // S1: el par dice en su 'c' a quién tiene la llave del tramo y con qué huella ('lk'); si es la misma que la mía, le cifro con ella
+  _lkPeer(leg, o) {
+    var self = this, g = this.gc, mk = this._mk(), me = this._nidSelf();
+    var want = o.lk && typeof o.lk === 'object' && !Array.isArray(o.lk) && typeof o.lk[me] === 'string' ? o.lk[me] : '';
+    this._legKey(leg.nx).then(function(k) {
+      if (self.gc !== g) return;
+      var has = !!(k && want && mk.lkf && mk.lkf[leg.nx] === want);
+      if (has === !!leg.peerLk || (!has && leg.lkOk)) return; // ya autenticado: no vuelve a la común
+      leg.peerLk = has;
+      if (has) self._sendStateAll(); // que vea ya mi 'lk' (sin esperar 2 s)
+    });
   },
   _markTag(key, from, to, ep, vseq, opus) {
     var g = this.gc, head = ENC.encode((g ? g.gid : '') + '|' + from + '|' + to + '|' + ep + '|' + vseq + '|'), m = new Uint8Array(head.length + opus.length);
@@ -216,11 +268,13 @@ export var markMethods = {
     }).catch(function() {});
   },
   // Mi estado 'c': entiendo 'w'/'s' (mv) y, si alguien no me oye directo, las identidades que conozco (I)
-  _markState(o) { o.mv = GM_VER; if (this._markUnheard().length) o.I = this._markIdsOut(); return o; },
+  _markState(o) { o.mv = GM_VER; o.lk = this._legKeyIds(); if (this._markUnheard().length) o.I = this._markIdsOut(); return o; },
   // Estado 'c' recibido DIRECTO de un par: su versión de marcas (lo único que autentica «versión sin marcas» es el propio origen)
-  _markPeer(leg, o) {
+  // S1 / E-10: con «weak» (llegó con la llave común, sin autenticar el tramo) no baja de versión a quien ya mostró mv 2
+  _markPeer(leg, o, weak) {
     var g = this.gc; if (!g) return;
     g.oldVer = g.oldVer || {};
+    if (weak && o.mv !== GM_VER && (leg.peerMark || leg.lkOk)) return;
     if (o.mv === GM_VER) { leg.peerMark = true; delete g.oldVer[leg.nx]; this._markIdsIn(o.I, false); }
     else { leg.peerMark = false; g.oldVer[leg.nx] = true; }
   },
@@ -249,10 +303,11 @@ export var markMethods = {
     });
   },
   // Voz directa de un par en 'w': se reenvía a quien me la pidió y se oye una sola vez (mismo nº que por puente)
-  _onDirectW(leg, pt) {
+  // S1: «weak» = llegó con la llave común (versión sin llave por tramo, o aún sin ella): no mueve la época ni el máximo de lo autenticado
+  _onDirectW(leg, pt, weak) {
     var g = this.gc, pw = this._markParse(pt); if (!pw) return;
     this._relayW(leg, pw);
-    if (!this._vAccept(leg.nx, pw.ep, pw.vseq)) return;
+    if (!(weak ? this._vAcceptWeak(leg.nx, leg.nx, pw.ep, pw.vseq) : this._vAccept(leg.nx, pw.ep, pw.vseq))) return;
     if (pw.opus.byteLength > 2 && g.hub && g.hub.play) g.hub.play(leg.nx, new Uint8Array(pw.opus), pw.vseq);
   },
   // Receptor: voz de otro con marca para mí ('s'). Marca que no cuadra, o falta teniendo yo llave → descartada.
@@ -263,6 +318,7 @@ export var markMethods = {
     this._markCheck(h.origin, ep, vseq, tag, opus).then(function(v) {
       if (self.gc !== g) return;
       if (v === 'mala') {
+        self._bBadNote(h.origin + '>' + via.nx); // S1 / E-10: GB_BAD_MARKS malas por este puente → la reserva
         g.markBad = (g.markBad || 0) + 1;
         if (g.markBad === 1 || g.markBad % 100 === 0) console.log('[GCALL] Voz de ' + h.origin + ' por ' + via.nx + ' con marca que no cuadra: descartada (' + g.markBad + ')');
         return;
@@ -275,6 +331,7 @@ export var markMethods = {
       // y cuenta para su pérdida aunque la misma trama ya llegara por otro camino (si no, el más lento parece caído)
       (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now();
       self._lossNote(h.origin + '>' + via.nx, ep, vseq);
+      self._bLossNote(h.origin + '>' + via.nx, ep, vseq);
       if (!(v === 'ok' ? self._vAccept(h.origin, ep, vseq) : self._vAcceptWeak(h.origin, via.nx, ep, vseq))) return;
       if (v === 'ok') (g.markOk = g.markOk || {})[h.origin] = true;
       var ol = self._leg(h.origin), unv = v === 'sin' || !(g.mk && g.mk.lvl && g.mk.lvl[h.origin] === 'v');
@@ -287,6 +344,29 @@ export var markMethods = {
     var g = this.gc; g.lsw = g.lsw || {};
     var w = g.lsw[k]; if (!w || w.ep !== ep || vseq < w.min || vseq - w.min > 5000) w = g.lsw[k] = { ep: ep, min: vseq, max: vseq, n: 0 };
     if (vseq > w.max) w.max = vseq; w.n++;
+  },
+  // S1 / E-10 (agujero negro): pérdida que mide el RECEPTOR por cada (origen>puente) en la ventana deslizante de GB_LOSS_WIN_MS, por huecos del nº
+  // marcado (la voz y el latido lo llevan). Un puente que deja pasar «algo» ya no parece vivo: > GB_LOSS_BAD % o GB_BAD_MARKS marcas
+  // malas → _bBad y el receptor pasa a la reserva (como la estimación por pérdidas de GCC, pero para elegir camino)
+  _bLossNote(k, ep, vseq) {
+    var g = this.gc, now = Date.now(); g.bl = g.bl || {};
+    var w = g.bl[k]; if (!w || w.ep !== ep) w = g.bl[k] = { ep: ep, a: [] };
+    w.a.push([now, vseq]); while (w.a.length && now - w.a[0][0] > GB_LOSS_WIN_MS) w.a.shift();
+    if (w.a.length > 400) w.a.splice(0, w.a.length - 400);
+  },
+  _bBadNote(k) { var g = this.gc; g.bbad = g.bbad || {}; g.bbad[k] = (g.bbad[k] || 0) + 1; },
+  // ventana deslizante: lo recibido en los últimos GB_LOSS_WIN_MS (con ≥ 10 esperadas y ≥ 0,5 s de muestra)
+  _bBad(k, now) {
+    var g = this.gc; if (!g) return false;
+    if (g.bbad && g.bbad[k] >= GB_BAD_MARKS) { delete g.bbad[k]; console.log('[GCALL] ' + k + ': ' + GB_BAD_MARKS + ' marcas malas por ese puente'); return true; }
+    var w = g.bl && g.bl[k]; if (!w) return false;
+    while (w.a.length && now - w.a[0][0] > GB_LOSS_WIN_MS) w.a.shift();
+    if (w.a.length < 2 || now - w.a[0][0] < 500) return false;
+    var mn = Infinity, mx = -Infinity, seen = new Set(); w.a.forEach(function(x) { if (x[1] < mn) mn = x[1]; if (x[1] > mx) mx = x[1]; seen.add(x[1]); });
+    var exp = mx - mn + 1; if (exp < 10 || exp > 5000) return false;
+    var loss = 100 * (1 - seen.size / exp);
+    if (loss > GB_LOSS_BAD) { delete g.bl[k]; if (g.bbad) delete g.bbad[k]; console.log('[GCALL] ' + k + ': el puente pierde ' + Math.round(loss) + ' % (medido por mí)'); return true; }
+    return false;
   },
   // % perdido por cada puente desde la última vez (y se empieza de nuevo); solo con ≥ 10 tramas esperadas
   _lossOut() {
