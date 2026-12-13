@@ -17,14 +17,15 @@ Revisora: `session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js
   - **Vaivén BT** c283↔c95d: `claude/vaiven-bt-1797176851` = 5eaefcb, `tests/sim/vaivenbt.js` (V1/V4 rojas: S8 `dupOf` corta el enlace de 517
     por un 2.º sin verificar o con MTU 23). Arreglo en gemelo `link_fsm.js` + `LinkFsm.kt` + vector nuevo con `linkvec_gen.js`.
   - **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = bc417aa, `tests/sim/grandesreles.js` (G1/G4/G5 rojas).
-  - **Enlace «no probó»:** `claude/no-probo-1797177975` = 63341b1, `tests/sim/noprobo.js` (llave de pareja al nativo por reloj de 6 s,
+  - **Enlace «no probó»:** `claude/no-probo-1797177975` = 521e7a3, `tests/sim/noprobo.js` (llave de pareja al nativo por reloj de 6 s,
     no por el hecho: push de ackKeys al guardar contacto).
+  - **D2 batería:** `claude/d2-bateria-1797178882` = bd1d5f4, `tests/sim/powercc.js` (contador de carga µAh; con el % 70 mAh en 20 min dan 0).
   - **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = b89fbe9 (`diaganom.js`, falta registrarla en ci.js).
 - **Escaneo ab2f:** con grupo en común NO se reproduce (`claude/escaneo-ab2f-1797175237` = f8ab374, borradoagregar.js verde): falta el
   registro crudo del dueño (tablet + S24). Vaivén y «no probó» también salieron del código/gemelo sin crudo (NEXO_DIAG_PRIV no está en la sesión).
 ## Cola
 1. Al APROBADO del puente: NOVEDADES → `subir.js revisar` (rama+sha a la revisora) → publicar. Luego etapa 3 rebasada (tope BT dinámico).
-2. Al APROBADO de cada diseño: arreglo en su rama sobre la roja (sin tocar la prueba), zona, y al tren: P6c → «no probó» → vaivén → grandes → D1.
+2. Al APROBADO de cada diseño: arreglo en su rama sobre la roja (sin tocar la prueba), zona, y al tren: P6c → «no probó» → vaivén → grandes → D1 → D2.
 3. Registrar en ci.js cada roja al arreglarla. INVESTIGACION: UN commit de docs por APK (faltan las filas P6c y «no probó»).
 4. Revisora: archivos por relés hecho; siguiente lo dice ella.
 ## Esperando al dueño
