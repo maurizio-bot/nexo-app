@@ -696,39 +696,19 @@ export const ackIncoming = {
         return null;
       }
       if (msg._n) self._syncStart(deviceId, peerNexoId, msg._n, msg); // S1: compara los dos chats por tramos (ble_sync.js)
-      return window.vaultLoadMessages(peerNexoId);
-    }).then(function(msgs) {
-      if (!msgs) return;
+      return true;
+    }).then(function(ok2) {
+      if (!ok2) return;
       // v3.3.1: peerLastSeq es el mayor seq NUESTRO que el otro tiene (antes mezclaba los contadores de
       // ambos teléfonos y dejaba sin reenviar). Se reenvía lo propio sin confirmar: pendiente/fallido
-      // siempre; 'sent' (sin ack) si su seq es mayor que lo que el otro tiene. Máx. 7 días y 50 mensajes.
-      var cutoff = Date.now() - 7 * 86400000;
+      // siempre; 'sent' (sin ack) si su seq es mayor que lo que el otro tiene. Máx. 7 días y MAX_RESEND (ble_sync.js).
       // Ronda 2767: lo pendiente lo manda la vuelta de reenvíos del contacto (una sola a la vez y en orden); antes esta
       // lista lo mandaba también, a la vez que ella. Aquí solo lo que salió (✓) y el otro dice no tener
       var bi = self.ble;
       if (bi && typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(peerNexoId);
-      var pending = msgs.filter(function(m) {
-        if (m._own !== true || m.attachmentType || (m.timestamp || 0) < cutoff) return false;
-        var mid = m.msgId || m.messageId;
-        if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(mid)) return false;
-        if (self.isDone(mid)) return false;
-        return m.status === 'sent' && (m.seq || 0) > peerLastSeq;
-      }).slice(-50);
-      if (pending.length === 0) return;
-      console.log('[BleAckSystem] Sync: reenviando', pending.length, 'mensajes faltantes a', peerNexoId);
-      var idx = 0;
-      function sendNext() {
-        if (idx >= pending.length) return;
-        var m = pending[idx++];
-        var txt = m.content || m.text || '';
-        // Ronda 2766: son mensajes del chat de ese contacto: van a él (si la conexión es de otro, no salen)
-        if (txt.length <= 150) {
-          self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: peerNexoId }).then(sendNext).catch(sendNext);
-        } else {
-          self.sendChunkedMessage(deviceId, txt, { to: peerNexoId }, m.msgId, m.seq).then(sendNext).catch(sendNext);
-        }
-      }
-      sendNext();
+      // 13-12 (relé → enlace directo, condición 1): un solo dueño del reenvío de lo mío con ✓ sin ✓✓ (ble_sync._syncReofrecer: mismo
+      // mapa, tope, callado, en vuelo; sin lo borrado ni lo temporal vencido). Aquí, lo de seq mayor que el último suyo (≤ 7 días)
+      self._syncReofrecer(deviceId, peerNexoId, 'sr', peerLastSeq);
     }).catch(function(){});
   },
   // Auditoría 23-11 (C-N10, bajo): un «kx» falso podía reapuntar un enlace al NEXO ID de un contacto y su «sr» con l:0 hacía reenviar
