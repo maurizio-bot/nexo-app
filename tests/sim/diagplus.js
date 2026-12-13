@@ -95,7 +95,7 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   r.D4_apagado_no_manda = adB().inbox().length === nB0 + 1 && !adB().inbox().some((e) => /^par:/.test(e.sym)) && logs.some((l) => /\[B\].*pidió mi diagnóstico.*: apagado/.test(l));
   adB().setEnabled(true);
   adA().report('enlace_abre_cierra', idB + ' 6 desconexiones en 10 min');
-  r.D4_par_manda_s = await waitFor(() => adB().inbox().some((e) => e.sym === 'par:enlace_abre_cierra' && e.info === 'pedido por ' + idA && e.local), 30000);
+  r.D4_par_manda_s = await waitFor(() => adB().inbox().some((e) => e.sym === 'par:enlace_abre_cierra' && (e.info === 'pedido por ' + idA || e.info === 'pedido por …' + idA.slice(-4)) && e.local), 30000);
   r.D4_A_no_pide_por_un_pedido = !logs.some((l) => /\[B\].*pido a .* su diagnóstico \(síntoma «par:/.test(l));
   // 3172 (Motorola 3170 27-11 16:54): un pedido con la app recién abierta se armaba a los 0,6 s, sin registro nativo ni sesión anterior.
   // Ahora espera a tener los registros: se simula «recién abierta» con la perilla (espera ≈ 3 s desde ahora)

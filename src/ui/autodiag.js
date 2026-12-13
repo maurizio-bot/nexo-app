@@ -170,7 +170,7 @@ export function autoDiagReport(kind, info) {
   var first = !all.first; if (first) all.first = now;
   _saveState(all);
   console.log('[AUTODIAG] síntoma «' + kind + '»' + (info ? ' (' + info + ')' : '') + ' → diagnóstico ' + (isDev ? 'guardado en este teléfono (soy el desarrollador)' : 'al desarrollador ' + dev + ' (' + id + ')') + ', ' + _kb(text.length) + ' KB');
-  if (!cam && !fm) _askPeer(kind, info, now); // D1b: emparejado solo si la firma no se conoce // 3020 (B): el otro teléfono implicado manda el suyo (si lo tiene encendido). Un cambio de camino
+  if (!cam && !(fm && fm.abierta)) _askPeer(kind, info, now); // D1b (revisora 13-12): sin emparejado solo con firma ABIERTA en FOCO; una solo «conocida» no cambia nada // 3020 (B): el otro teléfono implicado manda el suyo (si lo tiene encendido). Un cambio de camino
   // lo ve también el otro teléfono (pierde o gana el mismo camino conmigo) y manda el suyo solo: pedírselo sería un duplicado
   if (first && !isDev) { try { _showToast(t('autodiag_first_toast', 'Se mandó un diagnóstico técnico al desarrollador (sin tus mensajes). Puedes apagarlo en Perfil.'), 'info'); } catch (e) {} }
   _emit();
@@ -186,8 +186,7 @@ export function autoDiagSendSummary(day, text) {
   var viaCh = diagChannelAvailable(), devOk = isDev || (!!dev && _isContact(dev));
   if (!devOk && !viaCh) return 'sin_contacto';
   // D1b: los silenciados del día (firmas abiertas, cambios de camino sobre el tope) van aquí como conteo y se reinician
-  var st = _state(), sl = st.silenciados || {}, slTxt = Object.keys(sl).map(function(k) { return k + '×' + sl[k]; }).join(', ');
-  if (slTxt) { delete st.silenciados; _saveState(st); }
+  var sl = Object.assign({}, _state().silenciados || {}), slTxt = Object.keys(sl).map(function(k) { return k + '×' + sl[k]; }).join(', ');
   var full = _salida('NEXO RESUMEN DIARIO de uso · ' + day + ' · build ' + autoDiagBuild() + '\n' + (slTxt ? 'silenciados: ' + slTxt + '\n' : '') + String(text || '').substring(0, 4000));
   var sym = 'resumen_diario';
   if (viaCh) { try { diagChannelSend(sym, day, full, autoDiagBuild()); } catch (e) {} }
@@ -198,6 +197,9 @@ export function autoDiagSendSummary(day, text) {
     if (!id) { if (!viaCh) return 'no_envio'; }
     else _ackIds[id] = now;
   }
+  // revisora 13-12: los silenciados se descuentan SOLO cuando el resumen salió (si no salió, siguen para el siguiente); lo que se
+  // silenció mientras tanto se queda
+  if (slTxt) { var st = _state(), cur = st.silenciados || {}; Object.keys(sl).forEach(function(k) { cur[k] = (cur[k] || 0) - sl[k]; if (cur[k] <= 0) delete cur[k]; }); if (Object.keys(cur).length) st.silenciados = cur; else delete st.silenciados; _saveState(st); }
   _emit();
   return isDev ? 'local' : 'enviado';
 }

@@ -23,7 +23,7 @@ export function firmaDe(full, build, foco) {
     if (n < f.min) continue;
     var abierta = (foco.firmasAbiertas || []).indexOf(f.id) >= 0, estado = 'conocida';
     if (abierta) estado = (f.arreglo != null && b != null && b >= f.arreglo && !(f.frenoVisto && f.frenoVisto.test(t)) && !f.trasArreglo) ? 'REAPARECE' : 'silenciar';
-    return { id: f.id, n: n, que: f.que, arreglo: f.arreglo, estado: estado };
+    return { id: f.id, n: n, que: f.que, arreglo: f.arreglo, estado: estado, abierta: abierta };
   }
   return null;
 }
@@ -62,7 +62,7 @@ export function armarDiag(full, o) {
   var ev = ultimas(lines.filter(function(l) { return tipos.test(l); }), TOPE_EVENTOS);
   // 3. crudo alrededor de cada anomalía (líneas de la firma o errores)
   var cr = [];
-  var conCrudo = !o.par && ((foco.crudo || []).indexOf(String(o.kind).replace(/^par:/, '')) >= 0 || !fm);
+  var conCrudo = !o.par && ((foco.crudo || []).indexOf(String(o.kind).replace(/^par:/, '')) >= 0 || !(fm && fm.abierta)); // revisora 13-12: una firma solo «conocida» (error_codigo, gatt_133…) se anota en la ficha y no quita el crudo
   if (conCrudo) {
     var ses = full.search(/\n===== (REGISTRO NATIVO|SESIÓN)/), base = ses < 0 ? 0 : full.substring(0, ses).split('\n').length;
     var fre = fm ? (FIRMAS.find(function(f) { return f.id === fm.id; }) || {}).re : null, marca = {};
