@@ -6,7 +6,7 @@ import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
-var RESUME_OUT_TTL_MS = 30 * 60000, RESUME_OUT_MAX = 2; // 13-12 (G6): intentos cortados que se recuerdan para seguir desde el trozo
+var RESUME_OUT_TTL_MS = 30 * 60000, RESUME_OUT_MAX = 1; // 13-12 (G6): el último intento cortado se recuerda para seguir desde el trozo (uno: hasta ~17 M letras en memoria)
 // 13-12 (archivos grandes por relés): por qué espera ESTE archivo (lo lee la fila, envio_estado.js waitText): fileId → motivo, o null = ya no
 function _notaEspera(fileId, motivo) {
   try {
@@ -453,7 +453,7 @@ export const ackFiles = {
       self._pumpFileQueue();
     }).catch(function(err) {
       self.outgoingStreams.delete(fileId);
-      // 13-12 (G6): lo que el otro ya confirmó de corrido se recuerda (en memoria, 30 min, los 2 últimos) para seguir desde ahí al reenviarlo
+      // 13-12 (G6): lo que el otro ya confirmó de corrido se recuerda (en memoria, 30 min, el último) para seguir desde ahí al reenviarlo
       try {
         var offF = (typeof stream.ackedChars === 'function') ? stream.ackedChars() : 0;
         if (offF > 0 && offF < base64Data.length && !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta)) {
