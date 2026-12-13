@@ -4,18 +4,20 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 05:56 México · por `session_011rdCWWEQGYz5qpHD66ybQb` (relevo por contexto). Revisora:
+**Escrito:** 13-12-2026 06:35 México · por `session_011rdCWWzCX2KsDQfWFUyWP2`. Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
-- **### APK 3334 verde**: D1a (diagnóstico sin relés públicos y anonimizado también en GitHub). Siguiente: D1b+D1c+MSG.
-- **En revisión: rev/eda4553** (rama `claude/diagmsg-1797159009` = D1b+D1c+MSG, aprobados por la revisora; NOVEDADES hecho con 3334
-  al historial). #3335 salió rojo por diaganon A8 (regex de `_compose`), arreglado en 8cd2569. Verde → `subir.js publicar eda4553`
-  (desde un worktree de esa rama) y avisar a la revisora. Si «deslizar P0/P1/P6» vuelve a fallar: log y causa medida (revisora).
+- **### APK 3337 verde** (publicada y verde): D1b+D1c+MSG (diagnóstico más corto). NOVEDADES: 3337 ya va al historial en el paquete
+  del puente.
+- **En revisión: rev/d04be3d** = puente de llamada v2 **etapa 1** (rama `claude/puente9-1797163091`, aprobada por la revisora):
+  `src/ui/gcall_bridge.js`, gcpuente9 P1–P10. Verde → `subir.js publicar d04be3d` desde `/home/user/wt-puente`.
+- **Etapa 2 hecha, sin subir:** rama `claude/puente9b-*` (worktree `/home/user/wt-puente2`): marca 'w'/'s' (`gcall_mark.js`),
+  «sin verificar», gcpuente9 P11–P13. Falta: zona, commit, rebase sobre la etapa 1 publicada, revisora y subir.
 - Lo que no se hizo de D1 resto: eventos ANOM y T (etapas) — paquete aparte tras el puente.
 ## Cola
-1. **Puente de llamada v2 APROBADO** (coordinador 13-12; revisora de acuerdo con su cierre): `docs/PUENTE_LLAMADA.md`. Rojas primero
-   en gcpuente9.js; antes, `git fetch` y leer `docs/APROBACIONES.md`.
+1. **Puente v2 etapas 2 y 3**: etapa 3 = punto 6 (video vía puente solo por Wi-Fi; 'k' con origen) y tope 9 por Wi-Fi / BLE
+   dinámico (APROBACIONES 13-12 06:17). Notas en `docs/PUENTE_LLAMADA.md` §Implementación.
 2. D1 resto: ANOM y T; luego **D2** batería (cc/temperatura).
 3. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
    otro (nativo vivo); al rehacer sale MTU_MINIMA 23 en un par que ya negoció 517 (2.º enlace) → SIN_AVANCE → net.
