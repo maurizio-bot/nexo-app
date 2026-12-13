@@ -8,6 +8,7 @@ import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistem
 import { _showPermissionError } from './ui_bits.js';
 import { _fmtTime } from './file_tools.js';
 import { t } from './i18n.js';
+import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos desde que se empieza a grabar
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _sendAttachment;
@@ -202,6 +203,7 @@ async function _startVoiceRecording() {
     if (audioMimeType && audioMimeType !== 'audio/wav') audioOptions.audioBitsPerSecond = /opus/.test(audioMimeType) ? 24000 : 32000;
     _mediaRecorder = new MediaRecorder(stream, audioOptions);
     _audioChunks = [];
+    var chat = _fixChat(); // cola 13-12: la nota va al chat (y con la cita) donde se empezó a grabar
     _voiceStartTime = Date.now(); _pausedMs = 0; _pauseStart = 0; _isPaused = false; _discard = false;
     _showVoiceBar(true);
     _voiceTimerInterval = setInterval(_renderVoiceTime, 500);
@@ -221,7 +223,7 @@ async function _startVoiceRecording() {
         var base64 = reader.result.split(',')[1];
         var fmt = (audioMimeType || 'webm').split('/')[1];
         if (fmt.indexOf(';') > -1) fmt = fmt.split(';')[0];
-        _sendAttachment('audio', base64, { format: fmt, duration: duration, mimeType: audioMimeType || 'audio/webm' });
+        _sendAttachment('audio', base64, { format: fmt, duration: duration, mimeType: audioMimeType || 'audio/webm' }, chat ? { chat: chat } : undefined);
         guiaAviso('voz'); // ya sabe mandar notas de voz: la guía se salta ese paso
         haptic('confirm'); // NEXO Touch (2968): nota de voz grabada y enviada (3143: la línea estaba suelta al inicio del archivo)
         console.log('[ATTACH] Audio enviado, duracion:', duration);

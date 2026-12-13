@@ -7,6 +7,7 @@ import { photoForSend } from './avif.js'; // M2 (paquete multimedia): fotos en A
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { PREVIEW_MAX_SECONDS, _videoFormat } from './video_tools.js';
 import { _getCurrentContactId } from './chat_format.js';
+import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos al tocar «Enviar»
 import { t } from './i18n.js';
 import { _showInfoToast } from './ui_bits.js';
 import { openPhotoEditor } from './photo_edit.js';
@@ -391,13 +392,15 @@ export function _sendReview() {
   _cameraReview = null; // la URL del vídeo se libera al cerrar; el blob sigue vivo para enviarlo
   _cameraReviewOnce = false;
   var url = r.url;
+  var chat = _fixChat();
   _hideCameraPreviewOverlay();
   if (url) { try { URL.revokeObjectURL(url); } catch (e) {} }
   _waitForBLEReady(4500).then(function() {
     var pm = { format: 'jpeg', width: r.w, height: r.h, once: once }, vm = once ? { format: _videoFormat(r.mime), duration: r.duration, once: true } : { format: _videoFormat(r.mime), duration: r.duration };
     if (cap) { pm.caption = cap; vm.caption = cap; } // 3242: comentario con la foto o el vídeo
-    if (r.type === 'photo') { var cidP = _getCurrentContactId(); photoForSend(cidP, r.b64, pm, _photoTarget(cidP).q).then(function(f) { _sendAttachment('image', f.b64, f.meta); }); } // M2: AVIF si el chat lo entiende
-    else _sendVideo(r.blob, vm);
+    if (!chat) return;
+    if (r.type === 'photo') { var cidP = chat.cid; photoForSend(cidP, r.b64, pm, _photoTarget(cidP).q).then(function(f) { _sendAttachment('image', f.b64, f.meta, { chat: chat }); }); } // M2: AVIF si el chat lo entiende
+    else _sendVideo(r.blob, vm, chat);
   });
 }
 

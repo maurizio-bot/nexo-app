@@ -5,11 +5,12 @@
  */
 import { MAX_BLE_FILE_BYTES, WD_MAX_B64_BYTES, _objectURLRegistry, _tooBigMessage } from './media_limits.js';
 import { PREVIEW_MAX_SECONDS, _b64ToBlob, _blobToB64, _makeVideoPreview, _makeVideoThumb, _videoFormat } from './video_tools.js';
-import { _getCurrentContactId, _normId } from './chat_format.js';
+import { _normId } from './chat_format.js';
 import { _showPermissionError, _wdReach } from './ui_bits.js';
 import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js';
 import { vaultHdFileName, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReplaceAttachment, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
+import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos desde que empieza
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _handleIncomingMessage, _sendAttachment, _sendFileFor, _updateMessageStatus, _updateMessageStorageStatus;
@@ -40,8 +41,9 @@ export function _showOwnPreparing(show) {
 // 3163 (dueño 16-11: «hay que aplicar lo de una sola vista a vídeos también»): meta.once = «ver una vez». La marca viaja en la
 // meta de TODO lo que sale (previa, original por Wi-Fi Direct, el HD aparte y el de cada miembro de un grupo) y el vídeo de una vez
 // va SIN miniatura (sería un fotograma que queda en el otro teléfono después de abrirlo).
-export function _sendVideo(blob, meta) {
-  var contactId = _getCurrentContactId();
+export function _sendVideo(blob, meta, chat) {
+  chat = chat || _fixChat();
+  var contactId = chat && chat.cid;
   if (!contactId || !blob) return;
   meta = Object.assign({}, meta || {});
   var once = !!meta.once;
@@ -60,6 +62,7 @@ export function _sendVideo(blob, meta) {
     return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
       _showOwnPreparing(false);
       _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null, wdOnly: true }), {
+        chat: chat,
         onWdFail: function(msgId) { _videoViaBle(contactId, msgId, blob, meta, mime, makePreview, tStart); }
       });
     }).catch(function(e) { _showOwnPreparing(false); console.warn('[VIDEO] Error preparando vídeo:', e && e.message); _showPermissionError(t('media_video_fail_a', 'No se pudo preparar el vídeo (') + ((e && e.message) || 'error') + t('media_video_fail_b', '). Prueba con uno más corto, o envía una foto.')); });
@@ -68,7 +71,7 @@ export function _sendVideo(blob, meta) {
     console.log('[VIDEO] Foto con música: va tal cual (' + Math.round(blob.size / 1024) + ' KB)');
     return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
       _showOwnPreparing(false);
-      _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }));
+      _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
     }).catch(function(e) { _showOwnPreparing(false); console.warn('[VIDEO] Error preparando vídeo:', e && e.message); });
   }
   return makePreview(blob, meta.duration).then(function(preview) {
@@ -82,7 +85,7 @@ export function _sendVideo(blob, meta) {
       if (blob.size > MAX_BLE_FILE_BYTES) { _showPermissionError(_tooBigMessage(blob.size, contactId)); return; }
       console.log('[VIDEO] Enviando el original sin previa (' + Math.round(blob.size / 1024) + ' KB)');
       return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
-        _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }));
+        _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
       });
     }
     var pMime = (preview.type || 'video/webm').split(';')[0];
@@ -101,7 +104,7 @@ export function _sendVideo(blob, meta) {
       var displayUrl = null;
       try { displayUrl = URL.createObjectURL(hdBlob); _objectURLRegistry.push(displayUrl); } catch (e) {}
       var msgId = _sendAttachment('video', r[0], Object.assign({}, meta, { mime: pMime, format: _videoFormat(pMime), preview: !!r[1], hdSize: r[1] ? hdBlob.size : 0, thumb: preview.thumb || null }),
-        r[1] ? { displayUrl: displayUrl, displayMime: hdMime } : null);
+        r[1] ? { chat: chat, displayUrl: displayUrl, displayMime: hdMime } : { chat: chat });
       if (msgId && r[1] && inGroupV) registerGroupHd(contactId, msgId, r[1], hdMime, once);
       else if (msgId && r[1]) {
         _videoTimes[msgId] = { t0: tStart, previewKB: Math.round(preview.size / 1024), hdKB: Math.round(hdBlob.size / 1024) };

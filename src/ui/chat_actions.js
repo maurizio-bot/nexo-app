@@ -165,6 +165,23 @@ export function _takeReplyFor(cid) {
   if (!_replyTo || !cid || _replyCid !== _normId(cid)) return null;
   var r = _replyTo; _cancelReply(); return r;
 }
+// Cola 13-12 (GRAVE: el vídeo de respuesta se iba al chat abierto si se cambiaba de chat mientras cargaba): un adjunto que tarda en
+// prepararse (vídeo, foto, archivo, nota de voz) fija AL EMPEZAR su chat y su cita, y los pasa a _sendAttachment en opts.chat.
+export function _fixChat(cid) {
+  cid = cid || _getCurrentContactId();
+  if (!cid) return null;
+  return { cid: cid, rp: (_replyTo && _replyCid === _normId(cid)) ? _replyTo : null };
+}
+// La cita fijada sale UNA vez (en una tanda de la galería, con la primera) y quita la barra si sigue mostrando esa misma. Sin cita
+// al empezar, vale la que tenga ESE chat al salir (p. ej. se deslizó para responder mientras se grababa la nota de voz).
+export function _takeChatReply(chat) {
+  if (!chat || chat.used) return null;
+  chat.used = true;
+  if (!chat.rp) return _takeReplyFor(chat.cid);
+  var r = chat.rp; chat.rp = null;
+  if (_replyTo === r) _cancelReply();
+  return r;
+}
 export function _validRp(rp) {
   return !!(rp && typeof rp === 'object' && typeof rp.id === 'string' && rp.id && rp.id.length <= 120);
 }

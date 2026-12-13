@@ -7,6 +7,7 @@ import { _closeAttachMenu, _hideInfoToast, _showInfoToast, _showPermissionError 
 import { _capAttachments, _photoTooBig, GALLERY_MAX } from './attach_cap.js';
 import { _compressImageBase64, _compressImageFile, _extOf, _isPdf, _mimeOf, _pdfThumb, _readFileBase64 } from './file_tools.js';
 import { _getCurrentContactId } from './chat_format.js';
+import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos al tocar «Enviar»
 import { _hideCameraPreviewOverlay, _photoTarget, _stopCameraPreview } from './camera.js';
 import { _maxB64For, _tooBigMessage, MAX_BLE_FILE_BYTES } from './media_limits.js';
 import { _sendVideo } from './video_send.js';
@@ -191,7 +192,7 @@ async function _copyPicked(files) {
 // mal»; opción A): la foto tomada con la cámara del propio teléfono (camera.js, _handleCamera) entra por aquí igual que una de la
 // galería: misma revisión, mismo tamaño por camino (_photoTarget), mismo tope de 5 MB y misma miniatura.
 export function _reviewAndSendPhotos(files) {
-  return _openGalleryReview(files, { eyes: true }, function(once, cap) { _sendGalleryItems(files, 0, once, cap); });
+  return _openGalleryReview(files, { eyes: true }, function(once, cap) { _sendGalleryItems(files, 0, once, cap, _fixChat()); });
 }
 
 // Build 2961: mandar las fotos elegidas DE A UNA por dentro — leer → comprimir → mandar la actual, y recién ENTONCES la
@@ -201,10 +202,11 @@ export function _reviewAndSendPhotos(files) {
 // 3160: once[i] === true → esa foto (3163: o ese vídeo) va «ver una vez» (lo marcado en la revisión); sin once, como siempre.
 // 3199: lo de la galería llega aquí ya copiado a memoria (_copyPicked: Blob, hasta COPY_TOTAL_MAX); lo pesado (base64, decodificar y
 // comprimir) sigue siendo de a una.
-function _sendGalleryItems(files, i, once, cap) {
+function _sendGalleryItems(files, i, once, cap, chat) {
   if (!files || i >= files.length) return;
   var file = files[i];
-  var next = function() { _sendGalleryItems(files, i + 1, once, cap); };
+  if (!chat) return;
+  var next = function() { _sendGalleryItems(files, i + 1, once, cap, chat); };
   var capHere = (cap && i === 0) ? cap : ''; // 3242: el comentario va con la primera de la tanda
   var isVideo = (file.type || '').indexOf('video') === 0;
   if (isVideo) {
@@ -213,7 +215,7 @@ function _sendGalleryItems(files, i, once, cap) {
     if (capHere) vMeta.caption = capHere;
     if (once && once[i]) vMeta.once = true; // 3163: vídeo «ver una vez», marcado con el ojo en la revisión
     if (file.__nxReady) vMeta.ready = true; // 03-12: foto con música del editor: ya es un video corto listo, no se recodifica
-    try { _sendVideo(file, vMeta); } catch (e) { console.warn('[ATTACH] vídeo galería: ' + (e && e.message)); }
+    try { _sendVideo(file, vMeta, chat); } catch (e) { console.warn('[ATTACH] vídeo galería: ' + (e && e.message)); }
     setTimeout(next, 500);
     return;
   }
@@ -224,7 +226,7 @@ function _sendGalleryItems(files, i, once, cap) {
     return;
   }
   // 3243: la foto se reduce directo del archivo (sin pasarla entera a base64); si el teléfono no sabe abrir el formato, va como archivo
-  var pt = _photoTarget(_getCurrentContactId());
+  var pt = _photoTarget(chat.cid);
   _compressImageFile(file, pt.max, pt.q).then(function(res) {
       var meta = {
         name: file.name,
@@ -236,14 +238,14 @@ function _sendGalleryItems(files, i, once, cap) {
       };
       if (capHere) meta.caption = capHere;
       if (once && once[i]) meta.once = true; // #94 «ver una vez», marcado con el ojo en la revisión (3160)
-      photoForSend(_getCurrentContactId(), res.base64, meta, pt.q).then(function(f) { _sendAttachment('image', f.b64, f.meta); }); // M2: AVIF si el chat lo entiende
+      photoForSend(chat.cid, res.base64, meta, pt.q).then(function(f) { _sendAttachment('image', f.b64, f.meta, { chat: chat }); }); // M2: AVIF si el chat lo entiende
   }).catch(function(err) {
     if (err && err.code === 'UNSUPPORTED') {
       // ¿se puede leer? (si no, es el caso de siempre: «no se pudo abrir esa foto»)
       return file.slice(0, 16).arrayBuffer().then(function() {
       console.warn('[ATTACH] Galería: foto ' + (i + 1) + ' en un formato que este teléfono no abre (' + (file.type || '?') + '): va como archivo');
       try { _showInfoToast(t('chat_photo_as_file', 'Esa foto está en un formato que no se puede mostrar: se envía como archivo'), 4500); } catch (e) {}
-      _fileChosenSend(file, capHere);
+      _fileChosenSend(file, capHere, chat);
       }, function(e2) { console.warn('[ATTACH] Galería: foto ' + (i + 1) + ' no se pudo leer al mandarla (' + _errTxt(e2) + ')'); _showPermissionError(_openFailText([file]), 7000); });
     }
     // 3199: si aun así no se puede leer (la copia no se pudo hacer y Android ya no deja leer el original), el aviso claro
@@ -291,9 +293,11 @@ function _fileChosen(file) {
   if (typeof window !== 'undefined' && window.NEXO_FILE_REVIEW === false) { _fileChosenSend(file, ''); return; }
   _openGalleryReview([file], { eyes: false, file: true }, function(once, cap) { _fileChosenSend(file, cap); });
 }
-function _fileChosenSend(file, cap) {
+function _fileChosenSend(file, cap, chat) {
     // Comprobar antes de leer: leer un archivo enorme ya congela el WebView
-    var cidF = _getCurrentContactId();
+    chat = chat || _fixChat();
+    if (!chat) return;
+    var cidF = chat.cid;
     var maxB64 = _maxB64For(cidF);
     // Ronda 2764: en un grupo, lo que no cabe en el sobre (~1 MB) va como archivo grande a cada miembro
     var inGroup = isGroupId(cidF);
@@ -324,7 +328,7 @@ function _fileChosenSend(file, cap) {
       if (cap) meta.caption = cap;
       return (_isPdf(mime, file.name) ? _pdfThumb(base64) : Promise.resolve(null)).then(function(tr) {
         if (tr && tr.thumb) { meta.thumb = tr.thumb; meta.pages = tr.pages; }
-        _sendAttachment('file', base64, meta);
+        _sendAttachment('file', base64, meta, { chat: chat });
         console.log('[ATTACH] Archivo:', _extOf(file.name), mime, tr && tr.thumb ? 'con miniatura' : '');
       });
     }).catch(_readFailed);

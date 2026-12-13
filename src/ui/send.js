@@ -14,7 +14,7 @@ import { bigToGroup } from './group_media.js';
 import { _failStatus } from './ble_helpers.js';
 import { blobMailboxEligible, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js'; // Fase C (2971): adjuntos de grupo por referencia
 import { t } from './i18n.js';
-import { _takeReplyFor } from './chat_actions.js'; // 27-11: responder con un adjunto (nota de voz, foto…)
+import { _takeReplyFor, _takeChatReply } from './chat_actions.js'; // 27-11: responder con un adjunto (nota de voz, foto…)
 import { feHoldSends } from '../fenix/fenix_entorno.js';
 
 // Fénix Entorno fase 2 (07-12, punto 4): la llave anterior de este contacto sigue hablando tras recuperar su cuenta en otro teléfono
@@ -112,7 +112,9 @@ export function _sendAttachment(type, payload, meta, opts) {
     meta.type = type;
   }
   // v9.9.45: opts.contactId = otro chat (reenviar): se guarda y envía allí sin dibujarlo en el abierto
-  var contactId = (opts && opts.contactId) || _getCurrentContactId();
+  // Cola 13-12: opts.chat = { cid, rp } fijado al empezar (_fixChat): va a ESE chat con ESA cita aunque ya se esté en otro
+  var fixed = opts && !opts.contactId && opts.chat && opts.chat.cid ? opts.chat : null;
+  var contactId = (opts && opts.contactId) || (fixed && fixed.cid) || _getCurrentContactId();
   if (!contactId) {
     console.log('[ATTACH] No hay contacto seleccionado');
     return;
@@ -125,7 +127,7 @@ export function _sendAttachment(type, payload, meta, opts) {
   }
   // 27-11 (dueño): deslizar para responder y mandar una nota de voz (o foto, archivo…) → el adjunto va como respuesta a ese
   // mensaje (meta.rp, la misma cita que el texto) y se quita la barra «Respondiendo a». Un reenvío (opts.contactId) no lleva cita.
-  if (!(opts && opts.contactId) && !meta.hdFor) { var rpA = _takeReplyFor(contactId); if (rpA) meta.rp = rpA; }
+  if (!(opts && opts.contactId) && !meta.hdFor) { var rpA = fixed ? _takeChatReply(fixed) : _takeReplyFor(contactId); if (rpA) meta.rp = rpA; }
 
   // Ronda 2758: en un grupo va dentro del sobre a cada miembro (groups.js); id 'gm…' para juntar las confirmaciones
   var gsA = window.bleInterface && window.bleInterface.groups, inGroup = !!(gsA && gsA.isGroup(contactId));
