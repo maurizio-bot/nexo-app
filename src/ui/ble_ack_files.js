@@ -1,11 +1,19 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _netArchivo, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+import { _netArchivo, _grandeSinTor, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
+// 13-12 (archivos grandes por relés): por qué espera ESTE archivo (lo lee la fila, envio_estado.js waitText): fileId → motivo, o null = ya no
+function _notaEspera(fileId, motivo) {
+  try {
+    if (typeof window === 'undefined' || !window || !fileId) return;
+    var m = window.NEXO_esperaPor || (window.NEXO_esperaPor = new Map());
+    if (motivo) m.set(String(fileId), { motivo: motivo, at: Date.now() }); else m.delete(String(fileId));
+  } catch (e) {}
+}
 export const ackFiles = {
   // v3.13.0: el otro teléfono entiende trozos binarios (lo dice con 'bf' en sus acks y pings)
   markBin(deviceId, off) {
@@ -79,6 +87,23 @@ export const ackFiles = {
       // Y un flujo por relés a un contacto AUSENTE no sirve de nada (la ventana espera confirmaciones EN VIVO: se quedaba
       // «Ventana sin ACK con el enlace caído» con el archivo entero en memoria): por internet solo si el contacto está EN
       // LÍNEA (canReach); si no, queda ⏳ pendiente y lo reanuda _netUp/_netOnline (los ≤ 5 MB ya fueron al buzón de archivos).
+      // 13-12 (archivos grandes por relés, diag. 3323; diseño APROBADO 10:43): GRANDE para los relés (umbral de grandes_reles.js) y sin Tor
+      // directo: NO a trozos por los relés (2230 sobres de 16 KB con los relés limitando: 0 % y «sin_avance»). Con el Wi-Fi local con él,
+      // sale por ahí en el acto; si no, queda ⏳ con su motivo en la fila (nunca «!») y sale al formarse el Tor directo (net_tor avisa) o
+      // al aparecer el Wi-Fi (_lanUp), con el mismo id: lo que el otro ya tenga no se vuelve a mandar (reanudación por trozos).
+      if (data && cid && !(meta && (meta.dst || meta.fwd)) && _grandeSinTor(net, cid, data.length)) {
+        var lanG = self.ble && self.ble.lan;
+        if (lanG && typeof lanG.canReach === 'function' && lanG.canReach(cid)) {
+          console.log('[BleAckSystem] archivo grande ' + fileId + ': sin Tor directo con ' + cid + ', sale por el Wi-Fi local (no a trozos por los relés)'); // i18n-ok: registro
+          _notaEspera(fileId, null);
+          return self._sendFileJS('lan:' + cid, fileId, data, meta);
+        }
+        var torOff = !!(net && net.state && net.state.tor === false);
+        _notaEspera(fileId, torOff ? 'grande_sin_tor_apagado' : 'grande_sin_tor');
+        console.log('[BleAckSystem] archivo grande ' + fileId + ' (' + Math.round(data.length * 3 / 4 / 1048576) + ' MB, ' + data.length + ' letras; umbral ' + _umbralGrandeNet(net) + ') a ' + cid + ': espera Tor directo o el Wi-Fi local (los relés no lo llevan a trozos)' + (torOff ? '; Tor apagado en Ajustes' : '')); // i18n-ok: registro
+        var eg = new Error('Archivo grande: espera Tor directo o el Wi-Fi local; queda pendiente'); eg.code = 'PEER_ABSENT'; eg.espera = 'grande'; // i18n-ok: registro. PEER_ABSENT = queda pendiente (⏳) para TODOS los que llaman (send.js, ble_ack.js), nunca «!»
+        return Promise.reject(eg);
+      }
       var netOk = net && typeof net.canReach === 'function' && net.canReach(cid) && _netArchivo(net, cid, { len: data ? data.length : undefined, tope: NET_MAX_B64_BYTES, soloEnLinea: !data }); // 07-12 (C1): lo decide elegir.js
       if (!netOk) {
         var en = new Error('Contacto no disponible: queda pendiente'); en.code = 'PEER_ABSENT';

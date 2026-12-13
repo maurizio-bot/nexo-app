@@ -22,6 +22,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Llamadas de grupo más seguras: quien te pasa la voz de otro no puede cambiarla ni inventarla; si no se puede comprobar, su fila dice «sin verificar».
+- Archivos grandes por internet: si no hay conexión directa por Tor ni el mismo Wi-Fi, ya no se atascan a trozos en los relés; esperan con el motivo a la vista y salen solos en cuanto se puede.
 </es-419>
 <!-- /APK -->
 

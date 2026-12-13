@@ -655,6 +655,8 @@ export default {
   envio_aria: "Đang gửi; chạm để xem",
   envio_wait: "Đang chờ {name} ở gần hoặc có internet; tự động thử lại",
   envio_wait_grp: "Đang chờ thành viên nhóm ở gần hoặc có internet; tự động thử lại",
+  envio_wait_big: "Tệp lớn: đang chờ kết nối với {name} qua Tor trực tiếp hoặc cùng Wi-Fi (quá lớn cho các relay); sẽ tự gửi",
+  envio_wait_big_tor_off: "Tệp lớn: sẽ gửi khi bạn ở cùng Wi-Fi với {name} (Tor đang tắt trong Cài đặt và tệp quá lớn cho các relay)",
   envio_now: "Thử ngay",
   envio_fail_file: "Không gửi được: tệp không còn trong điện thoại",
   envio_fail_24h: "Không gửi được trong 24 giờ",

@@ -655,6 +655,8 @@ export default {
   envio_aria: "Envoi en cours ; touchez pour voir",
   envio_wait: "En attente que {name} soit à proximité ou ait internet ; nouvel essai automatique",
   envio_wait_grp: "En attente que les membres du groupe soient à proximité ou aient internet ; nouvel essai automatique",
+  envio_wait_big: "Fichier volumineux : en attente d'une connexion avec {name} par Tor direct ou le même Wi-Fi (trop gros pour les relais) ; il partira tout seul",
+  envio_wait_big_tor_off: "Fichier volumineux : il partira quand tu seras sur le même Wi-Fi que {name} (Tor est désactivé dans les Réglages et il est trop gros pour les relais)",
   envio_now: "Essayer maintenant",
   envio_fail_file: "Impossible : le fichier n'est plus sur le téléphone",
   envio_fail_24h: "Impossible d'envoyer en 24 heures",
