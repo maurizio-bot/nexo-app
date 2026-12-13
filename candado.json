@@ -1,6 +1,13 @@
 {
- "sesion": "",
- "at": "",
- "vivo": "",
- "nota": ""
+ "paquetes": [
+  {
+   "sesion": "b53b7809-bfa5-5a8c-be6e-b2002403d426",
+   "tema": "candado-paquete",
+   "archivos": [
+    "tests/sim/"
+   ],
+   "at": "2026-12-13T17:26:44.006Z",
+   "vivo": "2026-12-13T17:26:44.006Z"
+  }
+ ]
 }
