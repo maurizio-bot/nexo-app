@@ -18,9 +18,8 @@
   compactado ↳×39): si sale rojo en el CI, ajustar diagplus al formato nuevo (el crudo ahora va bajo «SESIÓN ACTUAL (CRUDO…)»).
   Falta NOVEDADES de D1b y mandar sha a revisora.
 ## Cola
-1. **D1b resto:** pedido del desarrollador `{type:'nexo_diag', req:1, crudo:1}` → 40 KB (armarDiag ya acepta `crudo`), «Copiar los
-   nuevos» agrupado por firma, v2 ENL/MSG/ANOM/T (diag_v2.js + llamadores). Después **D2** (batería cc/temperatura).
-2. Anotar: en videollamada de 3 el puente solo pasa voz (B no ve a C), no urgente.
+1. **Puente de llamada 3–9, voz y video (prioridad del dueño tras publicar D1a):** diseño aprobado + 6 condiciones en
+   `docs/PUENTE_LLAMADA.md` (la revisora revisa contra eso). Luego D1b+D1c (de50367) y MSG (9ecf853); ANOM/T; **D2** batería.
 3. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
    otro (nativo vivo); al rehacer sale MTU_MINIMA 23 en un par que ya negoció 517 (2.º enlace) → SIN_AVANCE → net.
 4. Cola de la revisora: P6c («Sin clave» cada 5 s; _e1Wait no aplica si _e1Of da null), enlace «no probó», escaneo tablet ab2f,

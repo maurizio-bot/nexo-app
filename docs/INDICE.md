@@ -60,6 +60,7 @@ el código nombra en sus comentarios NO se mueven (si se movieran, los comentari
 | Documento | Tipo | Vigente | % | Prior. | Qué tiene |
 |---|---|---|---|---|---|
 | `docs/DIAGNOSTICO.md` | referencia | ✅ | — | — | Documento vivo: canal directo de diagnósticos a Claude (llave, relés, qué trae cada uno). Reglas de revisión: `docs/ESTANDAR.md` §7. |
+| `docs/PUENTE_LLAMADA.md` | diseño | ✅ | — | — | Puente de llamada 3–9 (voz y video): elección determinista con reserva, latido, histéresis, carga, autenticación por origen (13-12). |
 | `docs/DIAG_TRANSPORTE_PLAN.md` | plan | ✅ | §1–§4 hechos | 🟠 | Cuadre por contacto, pérdidas, archivos, calidad de caminos en el diagnóstico; falta §5 resto y §6. |
 
 ## 4. Seguridad (área 1 — 54 %)
