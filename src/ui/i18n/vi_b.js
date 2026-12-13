@@ -693,4 +693,5 @@ export default {
   grp_bridging: "Bạn là cầu nối: họ nghe nhau qua bạn",
   grp_leg_noroute: "Không có đường tới",
   grp_leg_unverified: "chưa xác minh",
+  grp_max_bt: "Qua Bluetooth cuộc gọi nhóm tối đa 5 người; nếu mọi người cùng Wi-Fi, tối đa 9",
 };

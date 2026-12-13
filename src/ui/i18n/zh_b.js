@@ -693,4 +693,5 @@ export default {
   grp_bridging: "你在中转：他们通过你听到彼此",
   grp_leg_noroute: "无法连接到",
   grp_leg_unverified: "未验证",
+  grp_max_bt: "通过蓝牙，群组通话最多 5 人；如果所有人在同一 Wi-Fi，最多 9 人",
 };

@@ -693,4 +693,5 @@ export default {
   grp_bridging: "Ikaw ang tulay: nagkakarinigan sila sa iyo",
   grp_leg_noroute: "Walang ruta kay",
   grp_leg_unverified: "hindi beripikado",
+  grp_max_bt: "Sa Bluetooth, 5 ang kasya sa group call; kung lahat ay nasa iisang Wi-Fi, hanggang 9",
 };

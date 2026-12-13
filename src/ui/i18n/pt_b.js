@@ -693,4 +693,5 @@ export default {
   grp_bridging: "Você é a ponte: eles se ouvem através de você",
   grp_leg_noroute: "Sem rota para",
   grp_leg_unverified: "não verificado",
+  grp_max_bt: "Por Bluetooth cabem 5 numa chamada em grupo; se todos estiverem no mesmo Wi-Fi, até 9",
 };

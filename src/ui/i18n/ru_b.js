@@ -693,4 +693,5 @@ export default {
   grp_bridging: "Вы мост: они слышат друг друга через вас",
   grp_leg_noroute: "Нет маршрута к",
   grp_leg_unverified: "не проверено",
+  grp_max_bt: "По Bluetooth в групповом звонке до 5 человек; если все в одной сети Wi-Fi — до 9",
 };

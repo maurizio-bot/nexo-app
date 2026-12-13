@@ -693,4 +693,5 @@ export default {
   grp_bridging: "내가 중계 중: 나를 통해 서로 듣고 있어요",
   grp_leg_noroute: "경로 없음:",
   grp_leg_unverified: "확인 안 됨",
+  grp_max_bt: "블루투스로는 그룹 통화에 5명까지, 모두 같은 Wi-Fi에 있으면 9명까지",
 };

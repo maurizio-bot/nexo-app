@@ -693,4 +693,5 @@ export default {
   grp_bridging: "आप पुल हैं: वे आपके ज़रिए एक-दूसरे को सुनते हैं",
   grp_leg_noroute: "कोई रास्ता नहीं:",
   grp_leg_unverified: "असत्यापित",
+  grp_max_bt: "ब्लूटूथ पर ग्रुप कॉल में 5 लोग; सब एक ही Wi-Fi पर हों तो 9 तक",
 };

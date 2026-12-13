@@ -22,7 +22,8 @@
 
 import { t } from './i18n.js';
 import { installBridge, GB_TICK_MS } from './gcall_bridge.js';
-import { installMark } from './gcall_mark.js'; // etapa 2: marca por emisor (el puente no puede falsificar voz) // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
+import { installMark } from './gcall_mark.js';
+import { installVideo } from './gcall_video.js'; // etapa 3: imagen por el puente (solo Wi-Fi) // etapa 2: marca por emisor (el puente no puede falsificar voz) // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // COLA 7: batería y temperatura también en la llamada de grupo
 
 var GMAX_AUDIO = 5;          // tope de participantes en audio (malla N²; ≤5 es cómodo)
@@ -49,6 +50,7 @@ function _pipGC(on) { var p = _plugGC(); if (p && typeof p.setPipActive === 'fun
 function _plugGC() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
+var GMAX_WIFI = 9;           // puente v2 (APROBACIONES 13-12 06:17): con todos por Wi-Fi caben 9; por Bluetooth, GMAX_AUDIO hasta medirlo en teléfonos
 function _gmax() { return (typeof window !== 'undefined' && window.NEXO_GCALL_MAX) || GMAX_AUDIO; } // (la simulación prueba hasta 9)
 export function gcallMax() { return _gmax(); } // 3216: «Unir» (call_merge.js) mira el tope antes de tocar ninguna llamada
 function _emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {} }
@@ -144,6 +146,16 @@ export class GroupCall {
     if (voice.byteLength > 2 && g.hub && g.hub.play) g.hub.play(origin, new Uint8Array(voice), seq);
   }
 
+  // Tope de la llamada: GMAX_AUDIO por Bluetooth; GMAX_WIFI si con todos tengo Wi-Fi. El texto dice por qué no entra alguien.
+  _overMax(list, n) {
+    var self = this, me = this._nidSelf();
+    if (n <= _gmax()) return '';
+    var wifi = list.every(function(x) { x = _nid(x); if (x === me) return true; var l = self._link(x); return !!l && String(l).indexOf('lan:') === 0; });
+    if (wifi && n <= GMAX_WIFI) return '';
+    if (!wifi && n <= GMAX_WIFI) return t('grp_max_bt', 'Por Bluetooth caben 5 en una llamada de grupo; si todos están en la misma Wi-Fi, hasta 9');
+    return t('grp_max_a', 'Máximo ') + GMAX_WIFI + t('grp_max_call', ' en una llamada de grupo');
+  }
+
   _importKey(hex) { return crypto.subtle.importKey('raw', _fromHexGC(hex), { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']); }
 
   // ¿Hay enlace directo con un par? (reusa la lógica 1-a-1 de calls si está, si no un fallback mínimo)
@@ -182,7 +194,7 @@ export class GroupCall {
     var list = (members || []).map(_nid).filter(function(x) { return x && x !== me; });
     list = list.filter(function(x, i) { return list.indexOf(x) === i; }); // sin repetidos
     if (!list.length) return Promise.reject(new Error(t('grp_call_need_one', 'Hace falta al menos un contacto')));
-    if (list.length + 1 > _gmax()) return Promise.reject(new Error(t('grp_max_a', 'Máximo ') + _gmax() + t('grp_max_call', ' en una llamada de grupo')));
+    var over = self._overMax(list, list.length + 1); if (over) return Promise.reject(new Error(over));
     var gid = 'gc' + Date.now().toString(36) + _hex(4), key = _hex(32);
     var roster = new Set([me].concat(list));
     self.gc = { gid: gid, dir: 'out', state: 'calling', key: key, video: !!video, legs: new Map(), roster: roster, startedAt: 0, createdAt: Date.now(), chatId: _nid(chatId) || '' };
@@ -234,7 +246,7 @@ export class GroupCall {
       });
     } catch (e) { console.warn('[GCALL] sin audio: ' + (e && e.message)); }
   }
-  _askKey(nx) { var g = this.gc, l = g && g.legs.get(_nid(nx)); if (l && l.state === 'active') this._sendTo(l, new Uint8Array([1]), 'k'); }
+  _askKey(nx) { var g = this.gc, l = g && g.legs.get(_nid(nx)); if (l && l.state === 'active') this._sendTo(l, new Uint8Array([1]), 'k'); else if (g) this._askKeyVia(_nid(nx)); } // etapa 3: si lo veo por puente, se la pido a él
   // Un tramo se abre: imagen completa ya (si no, hasta 5 s sin imagen) y mi estado (cámara, cuál, pantalla)
   _legUp() { var g = this.gc; if (!g) return; if (g.hub && g.hub.requestKey) { try { g.hub.requestKey(); } catch (e) {} } this._sendStateAll(); }
   remoteLive(nx) { var g = this.gc; return !!(g && g.hub && g.hub.remoteLive && g.hub.remoteLive(_nid(nx))); }
@@ -388,7 +400,7 @@ export class GroupCall {
     if (!g || g.state !== 'active') return Promise.reject(new Error(t('grp_call_none', 'No hay una llamada de grupo en curso')));
     if (!nx || nx === me) return Promise.reject(new Error(t('grp_call_need_one', 'Hace falta al menos un contacto')));
     if (g.roster.has(nx)) return Promise.reject(new Error(t('grp_already_in', 'Ya está en la llamada')));
-    if (g.roster.size + 1 > _gmax()) return Promise.reject(new Error(t('grp_max_a', 'Máximo ') + _gmax() + t('grp_max_call', ' en una llamada de grupo')));
+    var over = self._overMax(Array.from(g.roster).concat([nx]), g.roster.size + 1); if (over) return Promise.reject(new Error(over));
     g.roster.add(nx);
     if (g.cancelled) g.cancelled.delete(nx); // #224: se le había cancelado y se le vuelve a agregar
     self._leg(nx).state = 'inviting';
@@ -461,7 +473,8 @@ export class GroupCall {
   _broadcastVideo(bytes) {
     var self = this, g = self.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
     if (g.held) return; // #222: en espera, mi imagen no sale
-    g.legs.forEach(function(l) { if (l.state === 'active') self._sendTo(l, bytes, 'v'); });
+    var marked = this._videoOut(bytes); // etapa 3: si alguien me ve por puente, a los tramos nuevos va 'x' (marcada)
+    g.legs.forEach(function(l) { if (l.state === 'active' && !(marked && l.peerMark)) self._sendTo(l, bytes, 'v'); });
   }
 
   _sendTo(l, bytes, kind) {
@@ -471,9 +484,9 @@ export class GroupCall {
     // es de segundos: no sirve para hablar y solo inunda el relé. Sin enlace directo, el tramo espera a que vuelva (no hay voz).
     if (!link || String(link).indexOf('net:') === 0) return;
     // #138: el VÍDEO (kind 'v', ~300 kb/s) solo por Wi-Fi (lan:); por Bluetooth no cabe (igual que la videollamada 1-a-1).
-    if (kind === 'v' && String(link).indexOf('lan:') !== 0) return;
+    if ((kind === 'v' || kind === 'x' || kind === 'y') && String(link).indexOf('lan:') !== 0) return; // (etapa 3: la imagen marcada y la reenviada, igual)
     // nº de secuencia propio por tipo: la voz y el vídeo no comparten contador (ni la marca anti-repetición del receptor)
-    var seq = kind === 'v' ? (l.sendVSeq = (l.sendVSeq || 0) + 1) : kind === 'c' || kind === 'k' ? (l.sendCSeq = (l.sendCSeq || 0) + 1) : l.sendSeq++;
+    var seq = (kind === 'v' || kind === 'x' || kind === 'y') ? (l.sendVSeq = (l.sendVSeq || 0) + 1) : kind === 'c' || kind === 'k' ? (l.sendCSeq = (l.sendCSeq || 0) + 1) : l.sendSeq++;
     var iv = crypto.getRandomValues(new Uint8Array(12));
     // AAD: gid|emisor|<tipo>nº → una voz/imagen de un par no se puede hacer pasar por otro (voz = tipo vacío, compat. 2852)
     var ad = new TextEncoder().encode(g.gid + '|' + me + '|' + (kind || '') + seq);
@@ -492,7 +505,7 @@ export class GroupCall {
     var leg = null; g.legs.forEach(function(l) { if (l.id === p.c) leg = l; });
     if (!leg || !g.cryptoKey) return false;
     var k = p.k || '';
-    if (k && k !== 'v' && k !== 'c' && k !== 'k' && k !== 'r' && k !== 'w' && k !== 's') return true; // en grupo: voz, vídeo ('v'), estado ('c') y «manda una imagen completa» ('k', #224)
+    if (k && k !== 'v' && k !== 'c' && k !== 'k' && k !== 'r' && k !== 'w' && k !== 's' && k !== 'x' && k !== 'y') return true; // en grupo: voz, vídeo ('v'), estado ('c') y «manda una imagen completa» ('k', #224)
     var raw; try { raw = _unb64GC(p.d); } catch (e) { return true; }
     if (raw.length < 29) return true;
     // AAD con el emisor = el par de ese tramo y el tipo (voz = vacío; vídeo = 'v')
@@ -503,7 +516,7 @@ export class GroupCall {
       if (leg.seen.has(sk)) return; leg.seen.add(sk); if (leg.seen.size > 1000) leg.seen.delete(leg.seen.values().next().value);
       leg.lastRx = Date.now();
       if (g.held && k !== 'c') return; // #222: en espera: ni voz ni imagen (el tramo sigue vivo)
-      if (k === 'k') { if (g.hub && g.hub.requestKey) g.hub.requestKey(); return; } // #224
+      if (k === 'k') { var kb = new Uint8Array(pt); if (kb[0] === 2) { self._keyForward(leg, kb); return; } if (g.hub && g.hub.requestKey) g.hub.requestKey(); return; } // #224 · etapa 3: [2, origen] = pídesela al origen
       if (k === 'r') { self._onRelayed(leg, new Uint8Array(pt)); return; } // cola 13-12: voz de otro a través de este tramo
       if (k === 's') { self._onRelayedS(leg, new Uint8Array(pt)); return; } // etapa 2: voz de otro con su marca para mí
       if (k === 'w') { // etapa 2: voz del par con marcas para los que lo oyen por puente
@@ -513,6 +526,8 @@ export class GroupCall {
         return;
       }
       if (k === 'v') { if (g.hub && g.hub.playVideo) g.hub.playVideo(leg.nx, new Uint8Array(pt)); return; } // imagen del par
+      if (k === 'y') { self._onRelayedY(leg, new Uint8Array(pt)); return; } // etapa 3: imagen de otro por el puente
+      if (k === 'x') { var px = self._markParse(new Uint8Array(pt)); if (!px) return; if (g.hub && g.hub.playVideo) g.hub.playVideo(leg.nx, new Uint8Array(px.opus)); self._relayX(leg, px); return; }
       if (k === 'c') { // estado del par: ¿comparte su pantalla? (para verla entera y sin espejo)
         var o = null; try { o = JSON.parse(new TextDecoder().decode(pt)); } catch (e) {}
         var scr = !!(o && o.scr === true);
@@ -566,7 +581,7 @@ export class GroupCall {
       if (b1 && b2 && !(upg && upg.live)) { self._signal(nx, 'leave', { gid: o.gid }); return; }
       if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k)) return;
       var roster = new Set((o.roster || []).map(_nid)); roster.add(nx); roster.add(me);
-      if (roster.size > _gmax()) return;
+      if (roster.size > Math.max(_gmax(), GMAX_WIFI)) return; // (quien invita ya comprobó el tope según sus enlaces)
       // 3216: el que entra solo (#221/«Unir») sigue con la cámara como la tenía en SU llamada: la invitación no puede encenderla si era de voz
       self.gc = { gid: o.gid, dir: 'in', state: 'ringing', key: o.k, video: o.v === 1 && !(upg && upg.video === false), host: nx, legs: new Map(), roster: roster, startedAt: 0, createdAt: Date.now(), late: o.late === 1,
         up: !!(upg && upg.wasActive) };
@@ -738,5 +753,5 @@ function _fromHexGC(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i
 function _b64GC(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 function _unb64GC(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
 
-installBridge(GroupCall.prototype); installMark(GroupCall.prototype); // v2: _bridgeTick, _planBridges, _bridgeServe… (gcall_bridge.js)
+installBridge(GroupCall.prototype); installMark(GroupCall.prototype); installVideo(GroupCall.prototype); // v2: _bridgeTick, _planBridges, _bridgeServe… (gcall_bridge.js)
 export function createGroupCall(ble, mediaHubFactory) { return new GroupCall(ble, mediaHubFactory); }

@@ -693,4 +693,5 @@ export default {
   grp_bridging: "Köprü sensin: birbirlerini senin üzerinden duyuyorlar",
   grp_leg_noroute: "Rota yok:",
   grp_leg_unverified: "doğrulanmadı",
+  grp_max_bt: "Bluetooth ile grup aramasına 5 kişi sığar; herkes aynı Wi-Fi'daysa 9 kişiye kadar",
 };

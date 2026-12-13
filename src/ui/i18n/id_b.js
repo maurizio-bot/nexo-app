@@ -693,4 +693,5 @@ export default {
   grp_bridging: "Kamu jadi jembatan: mereka saling dengar lewat kamu",
   grp_leg_noroute: "Tidak ada rute ke",
   grp_leg_unverified: "belum diverifikasi",
+  grp_max_bt: "Lewat Bluetooth panggilan grup muat 5 orang; jika semua di Wi-Fi yang sama, hingga 9",
 };

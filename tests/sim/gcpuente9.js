@@ -14,6 +14,9 @@
 //  P13 sin identidad aceptada (el creador no la presenta y no son contactos): C oye a B, pero la fila dice «sin verificar»;
 //  P14 puente tramposo: se traga la voz y finge el latido sin marca → el receptor no le cree y pasa a la reserva en < 1 s;
 //  P15 puente nuevo que manda 'r' (sin marca) con voz falsa «de X» → el receptor no la oye;
+//  P16 imagen por el puente: por Wi-Fi C ve a B a través de A; con A caliente (q < 50) pasa la voz pero no la imagen; si el tramo
+//      A–C es Bluetooth, tampoco; C pide una imagen completa de B y se la pide A a B;
+//  P17 tope: 6 con todos por Wi-Fi entra; 6 con uno por Bluetooth no, y el aviso dice por qué; 10 nunca;
 //  P10 lo reenviado no se reenvía (un salto) y, al salir el origen, el puente deja de reenviarlo.
 // Contraprueba (3329, sin el arreglo): en P1 los dos vecinos comunes reenvían (doble subida) → falla P1. Uso: node gcpuente9.js
 'use strict';
@@ -22,7 +25,7 @@ if (!global.crypto) global.crypto = webcrypto;
 if (typeof global.btoa !== 'function') global.btoa = (s) => Buffer.from(s, 'binary').toString('base64');
 if (typeof global.atob !== 'function') global.atob = (s) => Buffer.from(s, 'base64').toString('binary');
 if (typeof global.CustomEvent !== 'function') global.CustomEvent = function (type, init) { this.type = type; this.detail = init && init.detail; };
-global.window = { dispatchEvent() {}, NEXO_GCALL_RING_MS: 4000, NEXO_GCALL_HYST_MS: 3000, NEXO_GCALL_MAX: 9 }; // (tope de la app: 5; la simulación prueba 9)
+global.window = { dispatchEvent() {}, NEXO_GCALL_RING_MS: 4000, NEXO_GCALL_HYST_MS: 3000 }; // (tope: 5 por Bluetooth, 9 con todos por Wi-Fi: P17)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const _n = (x) => (x || '').toString().toLowerCase().trim();
 
@@ -32,14 +35,15 @@ const cut = (a, b) => BLOCK.has(key(_n(a), _n(b)));
 const registry = {};
 let RSENT = {};
 const KEYS = {};                 // nx → { kp, pub } identidad ECDH de cada teléfono (etapa 2: marca por emisor)
-let NOIDS = new Set();           // teléfonos que no presentan identidades (para «sin verificar»)
+let NOIDS = new Set();
+let NOLAN = new Set();            // pares «a|b» que solo se alcanzan por Bluetooth (etapa 3: la imagen no pasa)           // teléfonos que no presentan identidades (para «sin verificar»)
 const b64 = (u8) => Buffer.from(u8).toString('base64');                  // emisor → nº de paquetes 'r' (reenviados) mandados
 function makeBle(nx) {
   return {
     localNexoId: nx, _quietOut: new Set(), _callOut: new Set(),
-    lan: { quality() { return { up: true }; }, canReach() { return true; } },
+    lan: { quality(o) { return { up: !NOLAN.has(key(_n(nx), _n(o))) }; }, canReach() { return true; } },
     net: { mailboxOk() { return false; } },
-    _bleReadyFor() { return null; },
+    _bleReadyFor(o) { return _n(o); },
     gcallKeys: {
       myPub() { return KEYS[nx] ? KEYS[nx].pub : null; },
       contactPub(o) { o = _n(o); if (NOIDS.has(nx) || cut(nx, o) || !KEYS[o]) return null; return KEYS[o].pub; },
@@ -68,7 +72,8 @@ function makeHub(rec) {
       _onPacket: opts.onPacket, started: false,
       start() { hub.started = true; return Promise.resolve({ codec: 'opus' }); }, stop() { hub.started = false; },
       play(nx, bytes) { rec.played.push({ nx: _n(nx), tag: bytes[0] + ':' + bytes[1] + ':' + bytes[2], at: Date.now() }); },
-      playVideo() {}, camera() {}, mute() {}, screen() {}, screenFrame() {},
+      playVideo(nx, bytes) { (rec.playedV = rec.playedV || []).push({ nx: _n(nx), at: Date.now() }); }, camera() {},
+      emitVideo(bytes) { if (opts.onVideoPacket) opts.onVideoPacket(bytes); }, requestKey() { rec.keyReq = (rec.keyReq || 0) + 1; }, mute() {}, screen() {}, screenFrame() {},
       emit(bytes) { hub._onPacket(bytes); },
     };
     rec.hub = hub; return hub;
@@ -278,12 +283,38 @@ async function p15(r) {
   hangAll(P); await sleep(150);
 }
 
+async function p16(r) {
+  const run = async (prep) => {
+    NOLAN = new Set();
+    const P = await call(['A', 'B', 'C'], [['B', 'C']]); prep(P);
+    await speak(P, ['A', 'B', 'C'], 6000);
+    P.C.rec.playedV = []; P.C.rec.played = []; P.B.rec.keyReq = 0;
+    for (let i = 0; i < 20; i++) { P.B.rec.hub.emitVideo(new Uint8Array([i === 0 ? 1 : 0, 5, 5, 5, i])); P.B.rec.hub.emit(new Uint8Array([P.B.idx, 0, i, 7, 7, 7, 7])); await sleep(50); }
+    P.C.inst._askKey(P.B.nx); await sleep(300);
+    const out = { v: (P.C.rec.playedV || []).filter((x) => x.nx === P.B.nx).length, a: heard(P, 'C', 'B').length, k: P.B.rec.keyReq || 0 };
+    hangAll(P); await sleep(150); NOLAN = new Set(); return out;
+  };
+  const wifi = await run(() => {}), hot = await run((P) => { P.A.inst.gc.pw = { at: Date.now() + 1e9, last: { level: 60, charging: false, temp: 30, thermal: 1 } }; }),
+    bt = await run((P) => { NOLAN.add(key(P.A.nx, P.C.nx)); });
+  r.P16_wifi = wifi.v + '/' + wifi.a + '/k' + wifi.k; r.P16_caliente = hot.v + '/' + hot.a; r.P16_bt = bt.v + '/' + bt.a;
+  r.P16 = wifi.v >= 15 && wifi.a >= 15 && wifi.k === 1 && hot.v === 0 && hot.a >= 15 && bt.v === 0 && bt.a >= 15;
+}
+
+async function p17(r) {
+  const { createGroupCall } = await import('../../src/ui/group_call.js');
+  const ids = ['nxt1', 'nxt2', 'nxt3', 'nxt4', 'nxt5', 'nxt6', 'nxt7', 'nxt8', 'nxt9', 'nxta'].map((x) => x + '000000');
+  const try_ = async (n, bt) => { NOLAN = new Set(); if (bt) NOLAN.add(key('nxt0000000', ids[1])); const inst = createGroupCall(makeBle('nxt0000000'), makeHub({ played: [] }));
+    try { await inst.start(ids.slice(0, n - 1)); try { inst.hangup(); } catch (e) {} return 'ok'; } catch (e) { return String(e.message); } finally { NOLAN = new Set(); } };
+  r.P17_6wifi = await try_(6, false); r.P17_6bt = await try_(6, true); r.P17_10 = await try_(10, false);
+  r.P17 = r.P17_6wifi === 'ok' && /Bluetooth/.test(r.P17_6bt) && /9/.test(r.P17_6bt) && r.P17_10 !== 'ok' && !/Bluetooth/.test(r.P17_10);
+}
+
 (async () => {
   const r = { prueba: 'gcpuente9' };
   const solo = process.argv[2];
-  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15 };
+  const all = { p1, p2, p3, p4a10, p8, p11, p12, p13, p14, p15, p16, p17 };
   for (const k of Object.keys(all)) if (!solo || solo === k) { try { await all[k](r); } catch (e) { r['err_' + k] = String(e && e.message); } }
-  const keys = solo ? Object.keys(r).filter((k) => /^P\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15'];
+  const keys = solo ? Object.keys(r).filter((k) => /^P\d+$/.test(k)) : ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10', 'P11', 'P12', 'P13', 'P14', 'P15', 'P16', 'P17'];
   r.resultado = keys.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GCPUENTE9 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
