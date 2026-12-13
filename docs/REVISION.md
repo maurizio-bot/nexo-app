@@ -48,7 +48,8 @@
    descartadas y por qué, pruebas) PRIMERO a la revisora (puede dudar y proponer) y LUEGO al coordinador: la aprobación final es suya,
    igual que validar el resultado. Sin su OK no se implementa. Sin causa raíz y competencia no se aprueba; la revisora exige lo mismo al revisar.
    Sus aprobaciones quedan en `docs/APROBACIONES.md` de NEXOCHAT (fecha/hora · paquete · APROBADO o CAMBIOS con la lista): antes de
-   implementar, `git fetch` y leerlo; sin entrada APROBADO no se implementa (mientras, otro pendiente).
+   implementar, `git fetch` y leerlo; sin entrada APROBADO no se implementa (mientras, otro pendiente). Envío: CLAUDE.md «A quién va
+   lo que espera APROBADO» (`send_message` a la revisora y a `session_011rdCWWCa8NShqfkZQLK3p6`).
 8. **Regla nueva = revisar choques**: antes de aplicar una regla, comprobar CLAUDE.md, REVISION.md, REVISORA.md y TRASPASO; si choca,
    decidir cuál manda y dejar una sola versión.
 9. La revisora valida contra el diseño aprobado y `docs/APROBACIONES.md`; el coordinador hace la validación final y anota CAMBIOS ahí.

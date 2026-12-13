@@ -1,6 +1,7 @@
 # TRASPASO — lo único que se lee al empezar
 
 **ALTO (coordinador 13-12 07:11, APROBACIONES 090263d): nada del puente se sube hasta que él APRUEBE los CAMBIOS ya hechos.**
+**Regla (coordinador 13-12): el ejecutor manda cada diseño o paquete que espera APROBADO, con `send_message`, a la revisora **y** a la sesión que valida para el coordinador: `session_011rdCWWCa8NShqfkZQLK3p6`; esta lo revisa en cuanto llega y anota APROBADO o CAMBIOS en `docs/APROBACIONES.md`.**
 > **Reglas de este archivo (dueño 09-12):** ≤ 40 líneas · se **reescribe entero** al cerrar cada sesión (no se añade debajo; lo viejo
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
@@ -9,7 +10,7 @@
 Revisora: `session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
 - **APK 3341 publicada y verde** (puente etapa 2; los CAMBIOS f88af55 la corrigen, no se revierte).
-- **Coordinador cerrado:** nada nuevo en `docs/APROBACIONES.md` desde 08:42. TODO lo de abajo espera su APROBADO (al coordinador, vía la revisora).
+- **Coordinador cerrado:** nada nuevo en `docs/APROBACIONES.md` desde 08:42. TODO lo de abajo espera su APROBADO (`send_message` a la revisora y a `session_011rdCWWCa8NShqfkZQLK3p6`, regla de arriba).
 - Puente CAMBIOS: `claude/puente-cambios-1797169918` = **f88af55** (3 de 08:42 hechos). Etapa 3: `claude/puente9c-1797166254` = 9d32304c.
 - Rojas listas (diseño enviado a la revisora, con su visto; código solo con APROBADO):
   - **P6c** «Sin clave» cada 5 s: `claude/p6c-sinclave-1797175832` = 959dc3b, `tests/sim/p6csinclave.js` (C1/C1b kx 12→≤4 por nx, C3 por el hecho

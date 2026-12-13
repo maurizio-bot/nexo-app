@@ -21,6 +21,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   ahí causa raíz + casos hermanos); elegir la mejor solución (tomar, crear o mantener; no copiar por copiar); cifrado con estándares
   auditados (Signal, Noise, SFrame); investigación en paralelo con tope de tiempo; hallazgos en `docs/INVESTIGACION.md`. El diseño de
   5–10 líneas al coordinador ANTES del código lleva causa raíz y qué hace la competencia.
+- **A quién va lo que espera APROBADO (coordinador 13-12):** el ejecutor manda cada diseño o paquete que espera APROBADO, con `send_message`, a la revisora **y** a la sesión que valida para el coordinador: `session_011rdCWWCa8NShqfkZQLK3p6`; esta lo revisa en cuanto llega y anota APROBADO o CAMBIOS en `docs/APROBACIONES.md`.
 - **Regla nueva = revisar choques (dueño 13-12):** antes de aplicarla, comprobar que no choca con CLAUDE.md, REVISION.md, REVISORA.md
   y TRASPASO; si choca, decidir cuál manda y dejar UNA sola versión (borrar o corregir la vieja).
 - **Claude es socio:** decide lo técnico y lo informa; al dueño solo lo suyo (dinero, marca, publicar, datos de usuarios, cifrado/
