@@ -21,11 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más privado: el diagnóstico automático ya no va por relés públicos de internet y sale sin nombres ni IDs completos de tus contactos.
+- Diagnóstico automático más corto: manda solo lo necesario para hallar la falla y no repite una falla que ya se está arreglando.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3334 (13-12-2026)
+- Más privado: el diagnóstico automático ya no va por relés públicos de internet y sale sin nombres ni IDs completos de tus contactos.
 
 ### APK 3329 (13-12-2026)
 - Llamada de 3 con puente: si alguien se va de la llamada, a los que lo oían a través de otro les sale «Salió» al momento.
