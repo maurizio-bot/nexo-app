@@ -126,6 +126,28 @@ export var markMethods = {
     }
     return mk.lkeys[nx];
   },
+  // S1b: huella de mi llave del tramo con nx (para la señal), con tope de espera; '' si no hay llave a tiempo
+  _legKeyFp(nx, ms) {
+    var self = this, mk = this._mk(); if (!mk) return Promise.resolve('');
+    return Promise.race([this._legKey(nx), new Promise(function(r) { setTimeout(function() { r(null); }, ms || 300); })])
+      .then(function() { return (mk.lkf && mk.lkf[nx]) || ''; }, function() { return ''; });
+  },
+  // S1b: la huella que el par puso en su señal autenticada (invite/offer/accept)
+  _lkSigIn(nx, o) {
+    var g = this.gc; if (!g || !o || typeof o.lk !== 'string' || !/^[0-9a-f]{8}$/.test(o.lk)) return;
+    g.lkSig = g.lkSig || {}; g.lkSig[nx] = o.lk;
+    var l = g.legs.get(nx); if (l) l.lkStrict = undefined; // se vuelve a comparar con la señal nueva
+  },
+  // S1b: con su huella (de la señal 1-a-1, autenticada por el sobre E2E del que la manda: onSignal exige o.from = remitente) el tramo
+  // queda con llave propia desde la primera trama (como lkOk); nada con la común en ningún caso
+  _lkSigCheck(leg) {
+    var g = this.gc, mk = this._mk(); if (!g || !mk || leg.lkStrict !== undefined) return;
+    var sg = g.lkSig && g.lkSig[leg.nx], f = mk.lkf && mk.lkf[leg.nx]; if (!sg || !f) return;
+    // huella distinta (revisora 13:17): tampoco se admite lo común; el tramo no recibe nada directo, queda por puente y se apunta
+    leg.lkStrict = true;
+    if (sg === f) { leg.peerLk = true; console.log('[GCALL] Tramo con ' + leg.nx + ': llave propia fijada por la señal (nada con la común)'); }
+    else { leg.lkBad = true; g.lkSigBad = (g.lkSigBad || 0) + 1; console.log('[GCALL] Tramo con ' + leg.nx + ': su huella de llave no es la mía (identidad distinta): sin tramas directas, por puente (' + g.lkSigBad + ')'); }
+  },
   // A quién ya tengo la llave del tramo, con su huella (va en mi 'c' como 'lk': el par cifra con ella solo cuando la mía es la suya)
   _legKeyIds() {
     var self = this, g = this.gc, mk = this._mk(), out = {}, n = 0; if (!g || !mk) return out;

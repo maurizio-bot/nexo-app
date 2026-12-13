@@ -289,8 +289,8 @@ export class GroupCall {
     g.roster.forEach(function(nx) {
       if (nx === me) return;
       var l = self._leg(nx);
-      if (nx === g.host) { self._signal(nx, 'accept', {}); l.state = 'active'; self._legUp(); } // al que invitó: aceptar
-      else if (g.earlyOffers && g.earlyOffers.has(nx)) { self._signal(nx, 'accept', {}); l.state = 'active'; self._legUp(); } // 3106: me lo abrió mientras sonaba
+      if (nx === g.host) { self._signal(nx, 'accept', {}); l.state = 'active'; l.opened = true; self._legUp(); } // al que invitó: aceptar
+      else if (g.earlyOffers && g.earlyOffers.has(nx)) { self._signal(nx, 'accept', {}); l.state = 'active'; l.opened = true; self._legUp(); } // 3106: me lo abrió mientras sonaba
       // #130 (dueño 31-10): si entro TARDE (me agregaron a una llamada ya en curso, late:1), abro el tramo con TODOS (los que
       // ya estaban no van a iniciar hacia mí); si no, la regla normal: el NEXO ID menor manda 'offer' y el otro espera.
       else if (g.late || me < nx) { self._signal(nx, 'offer', { k: g.key }); l.state = 'offering'; self._inviteTimeout(nx); }
@@ -492,7 +492,7 @@ export class GroupCall {
     var ad = new TextEncoder().encode(g.gid + '|' + me + '|' + (kind || '') + seq);
     // S1 / E-1: con la llave del TRAMO en cuanto el par dice ('lk' en su 'c') que la tiene, o ya me llegó algo suyo con ella (pegajoso);
     // la común solo con versiones sin llave por tramo
-    var kp = (l.peerLk || l.lkOk) ? self._legKey(l.nx) : Promise.resolve(null);
+    var kp = self._legKey(l.nx).then(function(lk) { self._lkSigCheck(l); return (l.peerLk || l.lkOk || l.lkStrict) ? lk : null; });
     kp.then(function(lk) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, lk || g.cryptoKey, bytes); }).then(function(ct) {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
       var pk = { type: 'vf', c: l.id, s: seq, d: _b64GC(out) };
@@ -513,6 +513,9 @@ export class GroupCall {
     if (raw.length < 29) return true;
     // AAD con el emisor = el par de ese tramo y el tipo (voz = vacío; vídeo = 'v')
     var ad = new TextEncoder().encode(g.gid + '|' + leg.nx + '|' + k + p.s);
+    // S1b (condición de la revisora 13:05): un tramo que nunca se abrió con la señal 1-a-1 (offer/accept: no son contactos, o solo los
+    // invitó el creador y se oyen por puente) no tiene tramas directas legítimas: nada directo entra por él, ni con la común ni con otra
+    if (!leg.opened) { g.notOpened = (g.notOpened || 0) + 1; if (g.notOpened === 1 || g.notOpened % 100 === 0) console.log('[GCALL] Trama directa del tramo con ' + leg.nx + ', que nunca se abrió: descartada (' + g.notOpened + ')'); return true; }
     if (!this._viaOk(leg, via)) { this._viaBad(leg, via); return true; } // S1 / E-1: lo del tramo X–Y solo por el enlace de X
     var iv = raw.subarray(0, 12), ct = raw.subarray(12), seq = Number(p.s);
     if (!(seq >= 0 && seq <= 0xffffffff)) return true;
@@ -520,7 +523,8 @@ export class GroupCall {
     // S1 / E-1: primero la llave del tramo (autenticado: solo X o Y). La común solo si el par nunca mostró la suya («débil»: sin verificar,
     // no mueve época ni máximo; versión sin llave por tramo o los primeros segundos)
     this._legKey(leg.nx).then(function(lk) {
-      var tryCommon = function() { if (leg.lkOk) return Promise.reject(new Error('común tras llave del tramo')); return dec(g.cryptoKey).then(function(pt) { return [pt, true]; }); };
+      self._lkSigCheck(leg); // S1b: si su señal trajo la huella de NUESTRA llave, desde la primera trama nada con la común
+      var tryCommon = function() { if (leg.lkOk || leg.lkStrict) return Promise.reject(new Error('común tras llave del tramo')); return dec(g.cryptoKey).then(function(pt) { return [pt, true]; }); };
       return lk ? dec(lk).then(function(pt) { return [pt, false]; }, tryCommon) : tryCommon();
     }).then(function(res) {
       if (self.gc !== g) return;
@@ -567,14 +571,34 @@ export class GroupCall {
     var ble = this.ble, bt = function(nx) { try { return ble && typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; } catch (e) { return null; } };
     var mine = bt(leg.nx); if (mine && String(mine).toLowerCase() === v.toLowerCase()) return true;
     var g = this.gc, other = false; if (g) g.roster.forEach(function(x) { if (x !== leg.nx) { var d = bt(x); if (d && String(d).toLowerCase() === v.toLowerCase()) other = true; } });
+    if (!other && g) { // S1b (hermano): un dispositivo Bluetooth que no es de nadie de la llamada: pasa (decide la llave del tramo) pero se cuenta
+      g.viaUnk = (g.viaUnk || 0) + 1;
+      if (g.viaUnk === 1 || g.viaUnk % 100 === 0) console.log('[GCALL] Paquete del tramo con ' + leg.nx + ' por ' + v + ' (dispositivo que no sé de quién es): lo decide su llave (' + g.viaUnk + ')');
+    }
     return !other;
   }
   _viaBad(leg, via) {
     var g = this.gc; if (!g) return; g.viaBad = (g.viaBad || 0) + 1;
     if (g.viaBad === 1 || g.viaBad % 100 === 0) console.log('[GCALL] Paquete del tramo con ' + leg.nx + ' llegado por ' + via + ' (otro enlace): descartado (' + g.viaBad + ')');
   }
+  // S1b: invite/offer/accept llevan 'lk' = huella de MI llave del tramo con ese destinatario (la señal 1-a-1 va cifrada E2E y
+  // autenticada por el sobre del contacto): así el par fija la llave del tramo ANTES de la primera trama, no en banda con la común.
+  // Las señales a un mismo par salen en orden (cola por destinatario: esperar la huella no adelanta un 'hold' a su 'accept').
   _signal(nx, op, extra) {
-    var ble = this.ble, g = this.gc;
+    var self = this, g = this.gc, k = _nid(nx);
+    self._sq = self._sq || new Map();
+    var withLk = g && (op === 'invite' || op === 'offer' || op === 'accept');
+    var prev = self._sq.get(k) || Promise.resolve();
+    var p = prev.then(function() { return withLk ? self._legKeyFp(k, 300) : ''; }).then(function(fp) {
+      var ex = extra || {}; if (fp) ex = Object.assign({}, ex, { lk: fp });
+      return self._signalNow(nx, op, ex, g);
+    });
+    var tail = p.catch(function() {}); self._sq.set(k, tail);
+    tail.then(function() { if (self._sq.get(k) === tail) self._sq.delete(k); });
+    return p;
+  }
+  _signalNow(nx, op, extra, g) {
+    var ble = this.ble;
     var o = Object.assign({ type: 'nexo_gcall', op: op, gid: g && g.gid, from: this._nidSelf(), to: _nid(nx), ts: Date.now() }, extra || {});
     if (!ble || typeof ble.sendChatMessage !== 'function') return Promise.resolve();
     var mid = 'gcs' + _hex(6);
@@ -613,6 +637,7 @@ export class GroupCall {
         up: !!(upg && upg.wasActive) };
       self._unpark(o.gid);
       self._markIdsIn(o.ids, true); // etapa 2: identidades que presenta el creador (modelo sender keys)
+      self._lkSigIn(nx, o); // S1b: la huella de su llave del tramo conmigo (señal autenticada)
       self._invTs.set(o.gid, Number(o.ts) || 0); if (self._invTs.size > 50) self._invTs.delete(self._invTs.keys().next().value);
       // #dueño 31-10: si no se contesta en 30 s, la entrante se da por PERDIDA (deja de sonar, queda «llamada perdida de
       // grupo»); los que sí contestaron siguen entre ellos.
@@ -667,14 +692,15 @@ export class GroupCall {
       console.warn('[GCALL] ' + o.op + ' de ' + nx + ' descartado: no está en la llamada'); return;
     }
     g.roster.add(nx);
+    if (o.op === 'offer' || o.op === 'accept') self._lkSigIn(nx, o); // S1b
     var l = self._leg(nx);
     var was = l.state;
     if (o.op === 'offer') { // el otro abre el par conmigo → acepto y el tramo queda activo
-      self._signal(nx, 'accept', {}); l.state = 'active';
+      self._signal(nx, 'accept', {}); l.state = 'active'; l.opened = true;
     } else if (o.op === 'accept') {
-      l.state = 'active';
+      l.state = 'active'; l.opened = true;
     }
-    if (was !== 'active' && l.state === 'active') { l.rxw = null; l.rxk = null; l.lkOk = false; l.peerLk = false; self._legUp(); } // #224 · S1: tramo (re)abierto: su nº y su llave empiezan de nuevo
+    if (was !== 'active' && l.state === 'active') { l.rxw = null; l.rxk = null; l.lkOk = false; l.peerLk = false; l.lkStrict = undefined; l.lkBad = false; self._legUp(); } // #224 · S1: tramo (re)abierto: su nº y su llave empiezan de nuevo
     if (g.held && (o.op === 'offer' || o.op === 'accept')) self._signal(nx, 'hold', {}); // el que entra con la llamada en espera
     self._set(null);
   }
