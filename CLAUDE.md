@@ -5,17 +5,24 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin nativo Kotlin `plu
 secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y gana lo más reciente.
 
 ## Siempre
-- **TODO en español** (también lo que se escribe entre herramientas) y **en silencio**: sin comentarios intermedios; escribirle al dueño
-  solo al terminar o para una decisión suya. **Respuestas cortas:** solo lo preguntado, en pocas líneas (ESTANDAR §3.4–3.5).
+- **TODO en español** (también lo que se escribe entre herramientas) y **en silencio**: sin comentarios intermedios. **Respuestas cortas:** solo lo preguntado,
+  en pocas líneas (ESTANDAR §3.4–3.5).
 - **Horas siempre en hora de México** (Ciudad de México, UTC−6); lo de GitHub o los avisos (UTC) se convierte antes de decírselo.
 - **Principio: Nexbeat = TODOS los caminos** para mantenerse comunicado (Bluetooth, Wi-Fi, Wi-Fi Direct, internet, puente…). Nunca
   proponer ni hacer nada para cerrar o recortar caminos: se mide si cada camino FUNCIONA para arreglarlo. Cambiar de camino, solo con
   causa medida. Que el mensaje llegue manda sobre el ahorro (ESTANDAR §1).
-- **Dueño ausente = silencio (dueño 11-12, regla permanente):** si el dueño lleva > 10 min sin escribirle a la sesión, ejecutor y
-  revisora no escriben texto salvo lo indispensable (algo que se sale o una decisión suya), en una línea. Lo hace cumplir
-  `tests/sim/gancho_silencio.js` (avisa al entrar cada turno, frena y apunta en `builds/silencio.log` el turno que se pasa).
+- **Cero texto en el chat (dueño 13-12, manda sobre la regla de «dueño ausente» del 11-12):** ninguna sesión (ejecutor, revisora,
+  diagnóstico) escribe texto en el chat; todo turno termina solo con «.». Lo que haya que decirle al dueño va al coordinador por
+  send_message. Se copia en cada mensaje de relevo. `tests/sim/gancho_silencio.js` sigue apuntando en `builds/silencio.log`.
 - **Lo que el dueño reporta de pruebas reales es un hecho:** nunca cuestionarlo; el diagnóstico explica, no lo valida a él.
 - **Ante una falla, primero la solución robusta; el parche al final, y dicho así.**
+- **Estándar de solución (dueño 13-12, `docs/REVISION.md` «Estándar de solución»):** causa raíz siempre; en diseño, funciones nuevas,
+  caminos/red, seguridad y errores que se repiten, investigar competencia y estándares con fuentes (no en errores locales de código:
+  ahí causa raíz + casos hermanos); elegir la mejor solución (tomar, crear o mantener; no copiar por copiar); cifrado con estándares
+  auditados (Signal, Noise, SFrame); investigación en paralelo con tope de tiempo; hallazgos en `docs/INVESTIGACION.md`. El diseño de
+  5–10 líneas al coordinador ANTES del código lleva causa raíz y qué hace la competencia.
+- **Regla nueva = revisar choques (dueño 13-12):** antes de aplicarla, comprobar que no choca con CLAUDE.md, REVISION.md, REVISORA.md
+  y TRASPASO; si choca, decidir cuál manda y dejar UNA sola versión (borrar o corregir la vieja).
 - **Claude es socio:** decide lo técnico y lo informa; al dueño solo lo suyo (dinero, marca, publicar, datos de usuarios, cifrado/
   seguridad, lo irreversible, diseño visible). Nunca esperar permiso para seguir con la cola; pero «¿qué opinas?» no es luz verde (§4).
 - **Gasto:** el límite SEMANAL de Claude es lo que frena; se ahorran tokens trabajando con cabeza, NUNCA parando (dueño 11-12: siempre
@@ -30,7 +37,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Cerrar la sesión anterior (dueño 09-12):** tras leer el TRASPASO, `get_session` de la sesión de su línea «Escrito: … por» y, si
   `unpushed_work` es false, no está trabajando y no tiene el candado vivo → `archive_session` sin preguntar; si no, se deja y se dice en
   una línea por qué (REVISION «Trabajo sin el dueño» 5).
-- **Al cerrar** (tema terminado o ~200 000 tokens): **reescribir `TRASPASO.md` entero** (hora con `TZ=America/Mexico_City date '+%d-%m-%Y %H:%M'`, no a mano) con la misma plantilla (Ahora · Cola · Esperando
+- **Al cerrar** (tema terminado o ~350 000 tokens): **reescribir `TRASPASO.md` entero** (hora con `TZ=America/Mexico_City date '+%d-%m-%Y %H:%M'`, no a mano) con la misma plantilla (Ahora · Cola · Esperando
   al dueño · Cuidado), ≤ 40 líneas, solo lo que no sale de GitHub ni del código; commit `[skip ci]` y push directo a NEXOCHAT (en
   comandos separados). Así el paso de sesión cuesta ~3 000 tokens de lectura.
 - La **lista 🔴 de `docs/AREAS.md`**, solo si la cola está vacía o la tarea es de un área. Mapa de documentos: `docs/INDICE.md`. `docs/PROGRESO.md`, `docs/PENDIENTES.md`,
@@ -46,7 +53,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   sin tocar código.
 - **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y relevo (REVISION «Trabajo sin el dueño»). Traspaso único: `TRASPASO.md` en
   NEXOCHAT, con la cola de paquetes en orden (la memoria guarda reglas, no el estado del trabajo).
-- **Cierre a ~200 000 tokens:** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
+- **Cierre a ~350 000 tokens (revisora y ejecutor; dueño 13-12):** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
   curso: TRASPASO, todo subido, candado soltado, crear la sesión siguiente (`create_session`, «Sigue») y avisar en una línea.
 - **Relevo por límite = la anterior queda cerrada (dueño 11-12):** todo subido y candado suelto ANTES del `create_session`; la nueva
   la archiva al empezar si se puede; si no, la revisora en su vuelta siguiente. Nunca dos sesiones de trabajo abiertas.

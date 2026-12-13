@@ -10,7 +10,7 @@
 > APK verdes. **Arranque:** rige desde el 09-12.
 >
 > **Metas medibles:** (1) **cero CI rojos en NEXOCHAT**; (2) **una APK verde cada 1–2 h** con código listo (tope 3 h); (3) **sesiones
-> de ≤ 200 000 tokens** y ninguna sesión que solo coordine.
+> de ≤ 350 000 tokens** y ninguna sesión que solo coordine.
 
 ## Por qué (medido el 09-12)
 
@@ -23,7 +23,7 @@
   roja = otra vuelta entera. La «APK única» (5 temas) llevaba ~17 h sin APK verde.
 - **Tokens.** De ~19 sesiones en 24 h (08→09-12), ~10 fueron solo de coordinar o revisar otras sesiones, para 1 APK verde. Cada
   consulta a la transcripción de otra sesión cuesta 20–30 mil tokens. «APK única» llegó a ~410 000 tokens de contexto: cada paso
-  recarga todo; el mismo trabajo en sesiones de ≤ 200 000 cuesta ~3 veces menos.
+  recarga todo; el mismo trabajo en sesiones de ≤ 350 000 (dueño 13-12; antes 200 000) cuesta mucho menos.
 
 ## Las 5 reglas de oro
 
@@ -33,7 +33,24 @@
 3. **Una sesión de trabajo, sin coordinadora.** La que toca código lleva su paquete hasta la APK verde y el dueño habla directo con ella.
 4. **Esperar hechos, no segundos** — en la app y en las pruebas. Una prueba que pasa aquí y falla en el CI es una prueba rota: se
    arregla en el mismo paquete, no se repite hasta que pase.
-5. **Sesión corta y lectura mínima:** ≤ 200 000 tokens; grep en vez de leer; un solo traspaso.
+5. **Sesión corta y lectura mínima:** ≤ 350 000 tokens; grep en vez de leer; un solo traspaso.
+
+## Estándar de solución (dueño 13-12)
+1. **Causa raíz siempre**, en todo pendiente o corrección.
+2. **Investigar competencia y estándares (con fuentes)** es obligatorio en diseño, funciones nuevas, caminos/red, seguridad y errores
+   que se repiten. Se omite en errores locales de código (variable equivocada, falta validación): ahí basta causa raíz + casos hermanos.
+3. Con eso, **la mejor solución**: tomar parte de lo existente, crear algo nuevo si es mejor, o mantener lo que ya se hace si no hay
+   nada mejor. No copiar por copiar.
+4. **Seguridad/cifrado**: estándares auditados (Signal, Noise, SFrame); algo propio solo con razón fuerte y escrita.
+5. **Sin frenar**: la investigación va en paralelo con tope de tiempo; el ejecutor sigue con otro pendiente mientras.
+6. **Sin repetir**: hallazgos en `docs/INVESTIGACION.md` (o uno por tema), que se consulta antes de investigar.
+7. **Diseño previo** (dueño 13-12): antes de escribir código, 5–10 líneas (enfoque, causa raíz, qué hace la competencia, alternativas
+   descartadas y por qué, pruebas) PRIMERO a la revisora (puede dudar y proponer) y LUEGO al coordinador: la aprobación final es suya,
+   igual que validar el resultado. Sin su OK no se implementa. Sin causa raíz y competencia no se aprueba; la revisora exige lo mismo al revisar.
+   Sus aprobaciones quedan en `docs/APROBACIONES.md` de NEXOCHAT (fecha/hora · paquete · APROBADO o CAMBIOS con la lista): antes de
+   implementar, `git fetch` y leerlo; sin entrada APROBADO no se implementa (mientras, otro pendiente).
+8. **Regla nueva = revisar choques**: antes de aplicar una regla, comprobar CLAUDE.md, REVISION.md, REVISORA.md y TRASPASO; si choca,
+   decidir cuál manda y dejar una sola versión.
 
 ## Sesiones
 
@@ -47,7 +64,7 @@
 - **No hay sesiones de «estatus» ni coordinadoras** (la revisora no coordina: vigila y propone; `docs/REVISORA.md`). El estatus lo da cualquier sesión con GitHub:
   `git ls-remote` (ramas), la lista de CI y el TRASPASO. Nunca leer transcripciones de otras sesiones (`list_events`) salvo para
   rescatar trabajo de una sesión que murió, y entonces con `kinds` y `limit` chicos.
-- **Una sesión = un tema; cierre a ~200 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,
+- **Una sesión = un tema; cierre a ~350 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,
   TRASPASO al día, todo subido, candado soltado, y relevo automático («Trabajo sin el dueño» 3).
 - **Traspaso único:** `TRASPASO.md` en NEXOCHAT (≤ 40 líneas, se reescribe entero al cerrar), con la **cola de paquetes** en orden. La memoria
   guarda reglas y porqués, no el estado del trabajo; los mensajes entre sesiones no sustituyen al TRASPASO.
@@ -153,7 +170,7 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 1. **Cola nunca vacía:** al acabar la Cola del TRASPASO, la sesión toma el primer pendiente del «Orden de trabajo» de `docs/AREAS.md`
    (grupo a → b; el c solo tras el reinicio semanal). Cada pendiente lleva **[sin dueño]** o **[dueño: qué decide]**.
 2. **Lo que necesita al dueño no frena:** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente [sin dueño].
-3. **Relevo automático:** al cerrar por ~200 000 tokens (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
+3. **Relevo automático:** al cerrar por ~350 000 tokens (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
    candado soltado, y **ella misma crea la sesión siguiente** (`create_session`; si el límite de linaje se lo niega, `send_message` a la revisora para que la cree (L5), mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
    «Nueva sesión. Sigue»); luego avisa al dueño en una línea. No espera a que el dueño abra otra.
 4. **Rojo que se repite (K2, dueño 11-12: «que no haya huecos»):** dos CI rojos seguidos por la misma causa → se revierte ese paquete,
@@ -190,7 +207,7 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 | B7 | Candado de sesión única | Commit con código o subida de una sesión sin el candado de código (rama `candado-codigo`, caduca a los 45 min sin refrescar; K7: cada commit y cada cierre de turno lo refrescan) | `tests/sim/candado.js` + `gancho_bash.js` + `subir.js` |
 | B8 | Sello en el CI | v2: que el CI de NEXOCHAT publique una huella sin revisión verde en `rev/*` (v1: sin `Sello-revision`); para en ~1 min | `tests/sim/sello_ci.js` + `build-apk.yml` |
 | B9 | Reloj (H3) | Los ganchos de inicio y cierre muestran las horas desde la última APK verde y piden cerrar el paquete a las 2 h con código listo | `inicio_revision.js` + `gancho_stop.js` |
-| B10 | Contexto (H3) | Avisa a ~180 000 tokens y, pasados ~200 000, pide cerrar al terminar el paquete (lee el uso de la transcripción) | `gancho_stop.js` |
+| B10 | Contexto (H3) | Avisa a ~330 000 tokens y, pasados ~350 000, pide cerrar al terminar el paquete (lee el uso de la transcripción) | `gancho_stop.js` |
 | B22 | Nunca parado | Cerrar el turno mientras corre una zona o un CI vigilado sin relleno vivo (otra carpeta con cambios < 20 min; K1: frena en cada cierre, el 2.º cierre queda en `builds/parado.log`) | `tests/sim/gancho_stop.js` |
 
 | B16 | Mapa de cobertura | Que la zona elija sin mapa en silencio: el CI deja el mapa en la rama `mapa-cobertura` (se baja por git; el artefacto venía de un almacén que la red de las sesiones no alcanza) y, sin mapa, `prepush.js` lo dice en rojo | `build-apk.yml` + `cobertura_baja.js` + `prepush.js` |
@@ -204,7 +221,7 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 | B25 | Sin transcripciones | La sesión de trabajo (la que tiene el candado, K8; o la que empezó con «Sigue…») lee la transcripción de otra sesión (`list_events`/`get_event`) | `gancho_sesiones.js` |
 | B21 | Kotlin en la zona | Sellar una zona con Kotlin cambiado que no compila (`tests/kotlin-android`); sin red para Gradle lo dice en el sello y en pantalla | `tests/sim/zona.js` |
 | B28 | Sin saltos callados (L4) | Saltarse un freno cerrando el turno otra vez: los duros frenan hasta 3 veces seguidas; al 4.º pasa pero queda en `builds/saltos.log` y se muestra al entrar el turno siguiente | `gancho_stop.js` + `reglas_v3.js` + `gancho_silencio.js` |
-| B29 | Contexto que obliga (L3) | Pasados ~200 000 tokens, empezar trabajo nuevo (`candado.js tomar`, `worktree add`, `checkout -b`); pasados ~230 000, cerrar el turno sin TRASPASO de los últimos 30 min en NEXOCHAT y candado soltado | `gancho_bash.js` + `gancho_stop.js` |
+| B29 | Contexto que obliga (L3) | Pasados ~350 000 tokens, empezar trabajo nuevo (`candado.js tomar`, `worktree add`, `checkout -b`); pasados ~230 000, cerrar el turno sin TRASPASO de los últimos 30 min en NEXOCHAT y candado soltado | `gancho_bash.js` + `gancho_stop.js` |
 | B30 | Tope de 3 h que obliga (C/K5/K6) | Pasadas 3 h sin APK verde: commit de herramientas (sin código de la app) salvo arreglo de un rojo; cerrar el turno con código de la app listo y sin revisión en curso | `gancho_bash.js` + `gancho_stop.js` |
 | B31 | Rojo primero (D) | Con lo subido en ROJO (sin otra subida que lo supere), commit con código que no lleve «Arreglo-rojo: <causa medida>» (o un `git revert`) | `gancho_bash.js` |
 | B32 | Aprobado = aplicado (L1) | Parches de bloqueos aprobados (`docs/parches/APROBADOS.json`) sin aplicar: cuando el dueño escribe, a la sesión de trabajo se le pide pedirle YA el modo «Default» y aplicarlos antes que la Cola | `gancho_silencio.js` |

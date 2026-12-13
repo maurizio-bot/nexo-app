@@ -4,20 +4,22 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 03:18 México · por `session_011rdCWTk3eXhva1BeoMzhUh`. Revisora:
+**Escrito:** 13-12-2026 04:20 México · por `session_011rdCWWEQGYz5qpHD66ybQb`. Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
-- **### APK 3325 verde** (03:17 México): chatfijo foto/vídeo/voz + I1 + I4; AAB `nexo-tienda-1.0.0-3325.aab` en artefactos. Paquete siguiente: puente «Salió».
-- **En revisión: rev/6fe2c36** (rama `claude/gcpuente-1797151374`): llamada de 3 con puente (A pasa la voz si B y C no se oyen;
-  estado 'c' con `h`, voz reenviada tipo 'r'; prueba gcpuente.js roja/verde). Revisora ya aprobó. Verde → `subir.js publicar 6fe2c36`.
-  (NOVEDADES de esa rama ya pasa el bloque de 3325 al historial.)
+- **### APK 3329 verde** (04:19 México): puente «Salió». Paquete siguiente: D1a (rev/8503077, fundir NEXOCHAT b293e7c antes de publicar).
+- **En revisión: rev/8503077 (D1a)**, rama `claude/diaganon-1797154799` (NEXOCHAT 84c74a5 fundido; revisora aprobó 16249a8).
+  Verde → `subir.js publicar 8503077` y avisarle. Rojo → arreglo de raíz.
+- **Listo, falta revisar: D1b** rama `claude/diagfirmas-1797155559` @ d6be875 (sale de D1a 16249a8; fundir NEXOCHAT tras publicar
+  D1a). 1/2 firmas.js compartido + analizador `--registro`; 2/2 core/diag/compose.js (ficha/eventos/crudo, 16 KB), foco.js,
+  firmas abiertas → «silenciados» del resumen diario, REAPARECE, emparejado solo sin firma, topes 12/10. Prueba diagficha.
+  OJO: la zona no corrió diagplus (mide D1–D3 del texto viejo: «===== ESTADO» antes de «SESIÓN ACTUAL», fila del contacto,
+  compactado ↳×39): si sale rojo en el CI, ajustar diagplus al formato nuevo (el crudo ahora va bajo «SESIÓN ACTUAL (CRUDO…)»).
+  Falta NOVEDADES de D1b y mandar sha a revisora.
 ## Cola
-1. Puente, siguiente paso (revisora): cuando A ve que C se fue, decírselo a B ('left' en su estado 'c') → B marca «Salió» en vez de
-   «Sin señal»; caso en gcpuente.js. Y anotar: en videollamada de 3 el puente solo pasa voz (B no ve a C), no urgente.
-2. **Paquete de diagnóstico (aprobado por el dueño):** spec en nexo-private `docs/PLAN_DIAGNOSTICO_2026-12-13.md` (commit cab129d):
-   D1 diagnóstico corto y sin repetidos, D2 batería y temperatura; §6 decidido: apagar canal Nostr de diagnósticos; anonimizar la APK
-   de GitHub con los 4 últimos del ID (relación nombre↔ID solo en nexo-private). Prueba roja primero.
+1. **Puente de llamada v2 APROBADO (coordinador 13-12)**, primero tras publicar D1a: `docs/PUENTE_LLAMADA.md`, rojas en gcpuente9.js.
+2. **D1b+D1c** (de50367, aprobados) y MSG (9ecf853); ANOM/T; **D2** batería.
 3. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
    otro (nativo vivo); al rehacer sale MTU_MINIMA 23 en un par que ya negoció 517 (2.º enlace) → SIN_AVANCE → net.
 4. Cola de la revisora: P6c («Sin clave» cada 5 s; _e1Wait no aplica si _e1Of da null), enlace «no probó», escaneo tablet ab2f,
@@ -29,9 +31,10 @@
   copia; al volver a agregarlo, la sincronía me regresa todo). Decidir, no implementar aún.
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
 ## Cuidado
+- **Regla del dueño (13-12):** antes de diseñar, investigar lo existente (competencia y estándares); diseño → revisora → coordinador
+  (aprobación final suya, en `docs/APROBACIONES.md` de NEXOCHAT: sin entrada APROBADO no se implementa) — REVISION.md §Estándar 7.
 - Coordina Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`): turnos del ejecutor terminan solo con «.»; lo del dueño va por revisora.
 - Los i18n `xx.js` están en 1000 líneas: textos nuevos SIEMPRE en `xx_b.js`.
-- En un worktree: `tests/sim/node_modules` puede ser enlace; `.deps` también, pero ya está en `.git/info/exclude` (si no, zona truena).
-- Rama local `NEXOCHAT` vieja (130 commits sueltos de 11-12) respaldada en `respaldo/nexochat-local-fec2899` y borrada.
+- En un worktree: no enlazar `.deps`/`node_modules` a mano (zona los crea; un enlace sale como archivo sin seguir).
 - `git add`, `git commit` y push en comandos separados. Zona: run_in_background, una a la vez. Espera solo con espera.js en 2.º plano.
 - NexoBlePlugin.kt en 1000 líneas justas: lo nuevo va en Plugin*.kt. El nombre NUNCA en el anuncio Bluetooth.

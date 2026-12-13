@@ -1,71 +1,61 @@
 {
-  "generado": "2026-12-09T11:13:05.165Z",
+  "generado": "2026-12-13T10:55:15.882Z",
   "dias": 7,
-  "ejecuciones": 26,
-  "trabajos_con_pruebas": 72,
+  "ejecuciones": 82,
+  "trabajos_con_pruebas": 315,
   "inestables": {
-    "MEDICIÓN de caminos (dueño 13-11: «pruebas de robustez, velocidad, reactividad y cambio de conexión de internet, Wi-Fi, Wi-Fi Direct, Jump, Bluetooth y los puentes Bluetooth/internet y Wi-Fi Direct/internet»): un texto y un archivo por cada camino, cuánto tarda en subir cada uno y un texto mandado justo al caerse el que se usaba; nada se pierde ni se duplica (contraprueba 3050: salir del Wi-Fi 20 s, armar el puente ~113 s, volver a usar el internet propio ~74 s y 2 MB por el puente con Wi-Fi Direct no llegaba)": {
-      "veces": 4,
-      "ultimas": [
-        {
-          "run": 3251,
-          "at": "2026-12-09T09:39:26Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        },
-        {
-          "run": 3247,
-          "at": "2026-12-08T02:51:06Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        },
-        {
-          "run": 3245,
-          "at": "2026-12-07T22:30:00Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        },
-        {
-          "run": 3240,
-          "at": "2026-12-07T13:55:16Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
-    "todo NEXO cercano sale AL INSTANTE en «Agregar» (3012, regla del dueño 11-11: «cualquiera que tiene NEXO debe aparecer al instante en un escaneo»; registro del teléfono de Marcos 13:45: Austin tardó ~75 s): con la app recién abierta y NUEVE NEXO desconocidos cerca (más de los que caben conectados a la vez), en ≤ 1,5 s hay una fila por cada uno («identificando…» o su nombre) y los 8 que pueden contestar salen con su nombre en ≤ 6 s (el que ya dijo quién es suelta su conexión para el siguiente); se le pregunta quién es EN CUANTO se conecta (antes ≥ 10 s después) con un kx ligero, hasta 6 conexiones de paso (antes 3); el de la app DORMIDA contesta por su nativo (tarjeta kx); el de versión anterior dormido queda «no responde todavía» y, si se toca «+», se agrega solo al despertar; lo ya identificado se reconoce por su código sin conectar (reabrir = al instante); la copia de largo alcance vista antes que la normal no se usa": {
-      "veces": 2,
-      "ultimas": [
-        {
-          "run": 3243,
-          "at": "2026-12-07T18:19:34Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        },
-        {
-          "run": 3242,
-          "at": "2026-12-07T17:08:36Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
-    "S1 sincronía con la radio LENTA y las dos apps pidiendo a la vez (02-12, diag. S23↔S24 3204: la sincronía corría 3 veces en 3 s y reenviaba lo mismo cada vez; el cuadre contaba la pérdida triple): lo reenviado no se repite en 2 min y la pérdida y lo que faltaba cuentan una vez —  de chats por tramos (plan §0, dueño 01-12): B perdió un texto de A ya entregado y A uno de B; tras una sincronía vuelven los dos, una vez, en su lugar (hora del autor); lo borrado «para mí» no vuelve; con todo igual ni un «sd» (contraprueba 851d9a0: no vuelven)": {
-      "veces": 2,
-      "ultimas": [
-        {
-          "run": 3242,
-          "at": "2026-12-07T17:08:36Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        },
-        {
-          "run": 3240,
-          "at": "2026-12-07T13:55:16Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
     "LOS ESTADOS COMO TIKTOK (3230, dueño 17-11 23:40): arriba los círculos DE LADO (el mío primero con «Mi estado» debajo); cada estado a TODA la pantalla y se reproduce SOLO al entrar (los míos o, si no tengo, el más viejo); de abajo hacia arriba = el siguiente contacto, de lado = otro del mismo; el aro pasa de azul a blanco al verlos; dos toques = me gusta; un toque = pausa; sin botones ni el cuadro gris del video (Chromium, A, B y C)": {
+      "veces": 2,
+      "ultimas": [
+        {
+          "run": 3326,
+          "at": "2026-12-13T09:14:38Z",
+          "antes": "pantalla tapada: #nexo-est-hint (z 2400) debajo de #ble-panel (z 2147483645)"
+        },
+        {
+          "run": 3286,
+          "at": "2026-12-10T20:11:08Z",
+          "antes": "pantalla tapada: #nexo-est-hint (z 2400) debajo de #ble-panel (z 2147483645)"
+        }
+      ]
+    },
+    "menú de la burbuja (28-11: mantener presionado = seleccionado con la barra abajo): responder (deslizar a la derecha; a la izquierda reenvía), REACCIONAR (doble toque ❤️ y menú), copiar, reenviar, EDITAR, eliminar para mí/para todos (3 teléfonos)": {
+      "veces": 2,
+      "ultimas": [
+        {
+          "run": 3319,
+          "at": "2026-12-12T05:59:18Z",
+          "antes": "foto_doble_toque_amplia = false"
+        },
+        {
+          "run": 3307,
+          "at": "2026-12-12T01:18:38Z",
+          "antes": "foto_doble_toque_amplia = false"
+        }
+      ]
+    },
+    "EDC cambio 9 trabajo por aviso y tope de desconocidos (07-12, EDC_LIMITES): entre 300 Nexbeat desconocidos que van y vienen (miles de direcciones) y con 600 contactos, cada aviso de un desconocido armaba la firma de TODA la libreta (600 claves unidas por aviso) y recorría todos los anónimos, que crecían sin tope (1430); ahora casi nada por aviso, se siguen ~100 desconocidos (los de mejor señal) y un contacto entre la gente se reconoce igual": {
+      "veces": 2,
+      "ultimas": [
+        {
+          "run": 3307,
+          "at": "2026-12-12T01:18:38Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; U3_contacto_reconocido = false; porque: fallan=[\"U3_contacto_reconocido\"]"
+        },
+        {
+          "run": 3300,
+          "at": "2026-12-11T09:49:41Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; U3_contacto_reconocido = false; porque: fallan=[\"U3_contacto_reconocido\"]"
+        }
+      ]
+    },
+    "3203 (diagnóstico de Roberto, Motorola edge 40 neo 3087, 17-11 09:32): con la app en segundo plano, un teléfono sin identificar (…0da5) entró y salió del servidor GATT cada ~36 s durante 14 min y, al volver a la app, el JS recibió todo de golpe y pidió 24 startAdvertising en el mismo milisegundo (uno por desconexión). Ahora una ráfaga de desconexiones pide UNO (el último pedido gana: si entre tanto se dejó de anunciar, ninguno), una suelta lo sigue pidiendo y un chorro continuo como mucho uno cada 2 s, sin perder el último (contraprueba cc2fc9d6: 24 al volver, 6 en la ráfaga, 17 en el chorro). El freno nativo a esa dirección (se cierra al entrar tras 3 vueltas sin identificarse en 5 min, 5 → 10 → 20 min; nunca a un contacto, a quien habla ni a un enlace nuestro de cliente) se prueba en JVM: ServerFlapPolicyTest": {
       "veces": 1,
       "ultimas": [
         {
-          "run": 3251,
-          "at": "2026-12-09T09:39:26Z",
-          "antes": "pantalla tapada: #nexo-est-hint (z 2400) debajo de #ble-panel (z 2147483645)"
+          "run": 3322,
+          "at": "2026-12-12T07:21:42Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; al_volver_startAdvertising = 2"
         }
       ]
     },
@@ -73,99 +63,9 @@
       "veces": 1,
       "ultimas": [
         {
-          "run": 3250,
-          "at": "2026-12-08T19:49:05Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
-    "Internet prestado: sin red se busca puente ya y si su relé no abre se prueba otro por el mismo puente (≤ 15 s; 3342)": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3250,
-          "at": "2026-12-08T19:49:05Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
-    "Fase 2 Bluetooth, paso 3 — S6 (reconecta.js): caída real y vuelta: el otro se aleja 70 s: pocos intentos (solo mientras «cerca», con espera creciente; ≤ 5) y ninguno después; al volver a verlo reconecta en < 4 s sin esperar lo sorteado (lo que fallaba era la distancia) y el texto pendiente llega": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3248,
-          "at": "2026-12-08T12:43:23Z",
-          "antes": "resultado = \"FALLO\""
-        }
-      ]
-    },
-    "RELÉS DE RESERVA (3114, dueño 15-11: «si un servidor no funciona se ocupa otro y eso debe ser algo rápido, no debe detectarse en el uso diario»; S24 y S23: relay.damus.io rechazó la conexión toda la noche): cae uno de los de siempre y en ≤ 12 s los dos teléfonos usan el mismo de reserva y siguen hablando; caen todos los de siempre y los mensajes llegan igual; vuelven y se sueltan los de reserva": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3248,
-          "at": "2026-12-08T12:43:23Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
-    "Fase 2 Bluetooth, paso 2 — S8V (lpvida.js, A = NEXO ID menor): enlace a medias (el servidor del otro se rehízo con el enlace abierto): callado, lo encuentra la prueba de vida en ≤ 30 s, se corta, se reconecta y se verifica en ≤ 10 s; escribiendo, el otro lo corta a los 6 s (HalfOpenPolicy) y el texto llega tras reconectar (nada se pierde). Contraprueba con la build y el nativo anteriores: FALLO": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3247,
-          "at": "2026-12-08T02:51:06Z",
-          "antes": "resultado = \"FALLO\""
-        }
-      ]
-    },
-    "menú de la burbuja (28-11: mantener presionado = seleccionado con la barra abajo): responder (deslizar a la derecha; a la izquierda reenvía), REACCIONAR (doble toque ❤️ y menú), copiar, reenviar, EDITAR, eliminar para mí/para todos (3 teléfonos)": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3246,
-          "at": "2026-12-07T23:10:48Z",
-          "antes": "menu_con_responder = false; menu_con_copiar = false"
-        }
-      ]
-    },
-    "SEGURIDAD 07-12 (rastreo pasivo): el código rotativo v2 sale de un secreto de los contactos — quien solo tiene la clave pública no sigue a A, B lo reconoce y el mensaje llega igual de rápido, y al borrar a D su llave deja de valer": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3245,
-          "at": "2026-12-07T22:30:00Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
-    "3200 (dueño 17-11: Roberto no puede subir un video como estado; el dueño lo repitió en su S24 con un MP4 de 5,2 MB): la CSP de la app (media-src 'self' blob:, sin tocarla) no deja cargar media desde «data:» y los estados ponían así su video y su audio: la vista previa al elegirlo, el visor de los contactos y «Mis estados» salían con el reproductor roto (error 4). Ahora desde blob: — Chromium con la CSP real, Roberto publica y Ana ve: video normal (≤ 5 MB, tal cual), diminuto (en línea), recodificado (> 5 MB; Publicar espera mientras se prepara), audio grabado (antes nunca se aceptaba: «;codecs=opus» en el tipo), uno que el teléfono no abre (portada en vez del reproductor roto, se publica tal cual, al registro con tipo/tamaño/código; el contacto ve «no se puede reproducir»), uno de > 5 MB que no se abre (aviso claro, máx. 5 MB), uno que ya no se deja leer (aviso), «Mis estados» → ▶ Ver; con ffmpeg también un H.264 1080×1920 de ~5 MB y un HEVC; 0 rechazos de la CSP (contraprueba b3199: vista previa, visor y audio rotos, sin avisos)": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3244,
-          "at": "2026-12-07T21:25:38Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
-    "radio de la LLAMADA y contacto DORMIDO (3058, diagnóstico del dueño 13-11 07:28: al apagar el Wi-Fi en una videollamada la voz siguió por Bluetooth, pero al volver a llamar la oferta no llegó; a la vez los teléfonos le mandaban una y otra vez lo pendiente a la tablet dormida y lejos): Z con C dormida A le manda una prueba por vuelta (< 60 KB en 150 s; la 3057 ~126 KB, vueltas enteras), U al despertar le llegan los 5, L en llamada por Bluetooth lo pendiente para otro espera a colgar y llega al colgar (contraprueba 3057: sale en plena llamada)": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3243,
-          "at": "2026-12-07T18:19:34Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
-        }
-      ]
-    },
-    "EDC cambio 9 trabajo por aviso y tope de desconocidos (07-12, EDC_LIMITES): entre 300 Nexbeat desconocidos que van y vienen (miles de direcciones) y con 600 contactos, cada aviso de un desconocido armaba la firma de TODA la libreta (600 claves unidas por aviso) y recorría todos los anónimos, que crecían sin tope (1430); ahora casi nada por aviso, se siguen ~100 desconocidos (los de mejor señal) y un contacto entre la gente se reconoce igual": {
-      "veces": 1,
-      "ultimas": [
-        {
-          "run": 3241,
-          "at": "2026-12-07T14:44:41Z",
-          "antes": "salió con código 1; resultado = \"FALLO\"; U3_contacto_reconocido = false"
+          "run": 3307,
+          "at": "2026-12-12T01:18:38Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; porque: fondo_avisos=[\"A: fondo-lan #1\",\"A: 📎 Archivo #2\"]; fondo_avisos_repetidos=false; congelada_avisos=[\"A: (sin texto) #3 (nativo)\",\"A: 📎 Archivo #4 (na"
         }
       ]
     },
@@ -173,9 +73,89 @@
       "veces": 1,
       "ultimas": [
         {
-          "run": 3237,
-          "at": "2026-12-07T09:16:30Z",
-          "antes": "salió con código 1; resultado = \"FALLO\""
+          "run": 3306,
+          "at": "2026-12-12T00:35:53Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; porque: envio.anima_en_pantalla=false; P2_ok=false"
+        }
+      ]
+    },
+    "MODO CONCIERTO (dueño 25-11, docs/MODO_CONCIERTO.md): interruptor y aviso amarillo en «Nuevo grupo» (una pantalla), invitación con el aviso (Solicitudes y franja del chat), «¿Dónde están todos?» con esferas de color, buscar (el buscado lo ve, silencioso, y manda su ubicación sola; 🟡→🔵 por Bluetooth, 🔴 con distancia y flecha por GPS), «¡Ya lo encontraste!», respuestas rápidas al grupo, recíproco (fuera del modo no se busca ni te buscan), «¿Sigues?» y vencimiento a las 12 h; «Buscar a X» suelto y 'fnd' ya no existen": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3304,
+          "at": "2026-12-11T20:18:15Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; porque: B_sabe_que_lo_encontro=false; fallan=[\"B_sabe_que_lo_encontro\"]; log=[\"25:17.211 [A] log: [CC] Modo concierto encendido en grppf2hm95 hasta 08:25\",\"25:"
+        }
+      ]
+    },
+    "M3b UNA comparación de sesión por vida del enlace (03-12, CALIDAD_CAMINOS hueco 1 de Bluetooth): al rehacerse un enlace sale 1 «ss» (antes 2: la vista del enlace y onDeviceConnected); al volver a la app 1 por contacto (antes también la de ble_startup) y ninguna si la última comparación salió igual hace < 2 min": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3304,
+          "at": "2026-12-11T20:18:15Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; porque: reconecta_s=null"
+        }
+      ]
+    },
+    "3216 (dueño 17-11: «si yo estoy en una llamada y me llega otra llamada, incorporarla como si fuera grupo… quita el condicional de tener que estar todos al mismo tiempo»): UNIR LLAMADAS. U1 Y habla con A y le llama B: «Unir a esta llamada» en la pantalla de la que suena → los tres en una llamada de grupo (malla completa, se oyen todos) sin que A ni B toquen nada ni les suene; U2 con B ya contestado y A en espera, «Unir» (en el sitio de «Agregar») junta las dos; U3 A ve «B se unió a la llamada» y los dos ven la lista; R1 B cuelga antes de unir: sin botón y la de A intacta; R2 A cuelga en espera: la de B sigue; unidad: la videollamada pasa sin cortar y el que llamaba de voz entra con la cámara apagada, el «abrir tramo» que llega antes que la invitación se guarda, en una de GRUPO el que suena entra solo, una de grupo + una 1-a-1 solo por internet o el tope de 5 → no se une y no se toca nada (3217: dos 1-a-1 por internet → puente, puentellamada.js) (contraprueba b3205: sin botón ni call_merge.js)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3304,
+          "at": "2026-12-11T20:18:15Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; porque: U1_chat.Y=[\"📞 Llamada · 0:07\"]; U3_A_aviso=[\"B se unió a la llamada\"]; U3_Y_sin_aviso=false; U2_botones=[\"Unir\",\"Unir\"]; U2_A_aviso=[\"B se unió a la l"
+        }
+      ]
+    },
+    "diagnóstico más claro (3020, plan del dueño 12-11): ESTADO con zona horaria, teléfono y por contacto camino/MTU/build; línea de tiempo de los mensajes; repetidas compactadas; diagnóstico emparejado (el contacto implicado manda el suyo solo si lo tiene encendido); síntomas nuevos (enlace que abre y cierra, entrega lenta); límites 10 min (contraprueba 3019: sin ESTADO)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3303,
+          "at": "2026-12-11T18:54:02Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; porque: D4_apagado_no_manda=false; D4_par_manda_s=null; contenido_en_diagnostico=false"
+        }
+      ]
+    },
+    "SEGUNDA llamada 1-a-1 a la vez (#220 fase 2, dueño 15-11: «se pueden hacer dos videollamadas o dos llamadas al mismo tiempo y nada más»; antes la segunda recibía «ocupado»): A habla con B y le llama C: suena abajo (la de B sigue), A contesta y la de B pasa a en espera (#222), D recibe «ocupado» (máximo 2), y al colgar a C la de B sigue con la pantalla entera": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3303,
+          "at": "2026-12-11T18:54:02Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; porque: T4_B_sigue=false"
+        }
+      ]
+    },
+    "ID Bluetooth rotativo (no se ve el NEXO ID en el aire)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3303,
+          "at": "2026-12-11T18:54:02Z",
+          "antes": "salió con código 1; sin resultado RID"
+        }
+      ]
+    },
+    "3193 (dueño 17-11: «Ok» a 2 conexiones y 2 copias con datos móviles; S24: con datos, 1723 de 1896 eventos bajados eran repetidos y una nota de voz de 97 KB tardó 14,3 s en subir): con datos móviles cada teléfono escucha en 2 relés (los primeros abiertos de la lista, el mismo orden en los dos, saltando caídos) y sube cada trozo del buzón de archivos a 2; publica en todos; con Wi-Fi, como antes. 4 relés: textos y un cambio de red llegan con la mitad de lo bajado (repetidos ≤ 3 × nuevos), una nota de 97 KB sube 2 copias (≤ 3,2 × el archivo), mezclas Wi-Fi/datos en los dos sentidos, un relé escuchado que se cae (pasa al siguiente en ≤ 8 s y vuelve) y lo que quedó solo en relés no escuchados llega al pasar al Wi-Fi (contraprueba b3192: 4 suscripciones, 4 copias, ~5 repetidos por nuevo); 3205: también cuando los soltó la parte nativa con la app en segundo plano: al volver con Wi-Fi le pasa desde cuándo y se les pide desde ahí (contraprueba b3204: no llega, se pedía desde lo último visto − 10 min)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3298,
+          "at": "2026-12-11T08:15:59Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; llegan = {\"F1\":true,\"F2\":true,\"F3\":true,\"F4\":true,\"F5\":true,\"F6\":false}; porque: F1_registro_modo=[\"  12.0s [A] log: [NET] Datos móviles: escucho 4 relés (127."
+        }
+      ]
+    },
+    "FÉNIX FASE 3 (06-12, puntos 4 y 5): la regla según los contactos (1 en persona + el resto por cualquier camino; con 1, PIN), la parte en persona es criptográfica (K_bt solo por Bluetooth directo; contraprueba: 4 «sí» por internet no abren la cuenta), migración desde la regla vieja, recuperación 1 en persona + 3 por internet, aviso a los contactos y «No fue él» (uno falso se rechaza; con uno válido no se entrega ni se acepta nada de ese teléfono)": {
+      "veces": 1,
+      "ultimas": [
+        {
+          "run": 3293,
+          "at": "2026-12-11T02:49:25Z",
+          "antes": "salió con código 1; resultado = \"FALLO\"; porque: F4_historial_tras_migrar_s=null; fallan=[\"F4_historial_tras_migrar_s\"]"
         }
       ]
     }

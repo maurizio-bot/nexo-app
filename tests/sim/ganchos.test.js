@@ -221,14 +221,14 @@ try {
   fs.writeFileSync(tr, [lin({ input_tokens: 5, cache_read_input_tokens: 150000, cache_creation_input_tokens: 2000, output_tokens: 500 }), lin({ input_tokens: 9, cache_read_input_tokens: 999999 }, true), '{roto'].join('\n') + '\n');
   ok(S.tokensTranscripcion(tr) === 152505, 'B10: suma el uso de la última respuesta principal (salta subagentes y líneas rotas)');
   ok(S.tokensTranscripcion(path.join(tmp, 'no-existe.jsonl')) === null, 'B10: sin transcripción no falla');
-  ok(S.contexto(150000).nivel === 0 && S.contexto(185000).nivel === 1 && S.contexto(205000).nivel === 2 && /TRASPASO/.test(S.contexto(205000).texto), 'B10: niveles 180 000 / 200 000');
+  ok(S.contexto(300000).nivel === 0 && S.contexto(335000).nivel === 1 && S.contexto(355000).nivel === 2 && /TRASPASO/.test(S.contexto(355000).texto), 'B10: niveles 330 000 / 350 000');
   const e2 = { session_id: 'sesion-b10' }, sinApk = () => null;
-  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 150000 }).length === 0, 'B10: debajo de 180 000 no frena');
-  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 181000 }).length === 1, 'B10: a 180 000 avisa');
-  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 190000 }).length === 0, 'B10: no repite el aviso de 180 000');
-  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 201000 }).length === 1, 'B10: pasado 200 000 pide cerrar');
-  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 215000 }).length === 0 && S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 221000 }).length === 1, 'B10: vuelve a pedir cada +20 000');
-  ok(S.avisosH3(repo, { session_id: 'otra' }, { ahora: T0, fuenteAPK: sinApk, tokens: 185000 }).length === 1, 'B10: otra sesión empieza de cero');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 300000 }).length === 0, 'B10: debajo de 330 000 no frena');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 331000 }).length === 1, 'B10: a 330 000 avisa');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 340000 }).length === 0, 'B10: no repite el aviso de 330 000');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 351000 }).length === 1, 'B10: pasado 350 000 pide cerrar');
+  ok(S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 365000 }).length === 0 && S.avisosH3(repo, e2, { ahora: T0, fuenteAPK: sinApk, tokens: 371000 }).length === 1, 'B10: vuelve a pedir cada +20 000');
+  ok(S.avisosH3(repo, { session_id: 'otra' }, { ahora: T0, fuenteAPK: sinApk, tokens: 335000 }).length === 1, 'B10: otra sesión empieza de cero');
   // B22 (dueño 10-12, «Nunca parado»): con una espera en curso (zona o CI vigilado) y sin trabajo nuevo en 20 min, no se cierra el turno
   const M = 60000, e3 = { session_id: 'sesion-b22' }, enCurso = () => ({ estado: 'en_curso' });
   const ahoraR = Date.now(); // los commits del repo de juguete son de ahora mismo

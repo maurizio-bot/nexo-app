@@ -2,7 +2,8 @@
 // → A hace de puente solo: le pasa a C la voz de B y a B la de C (tipo 'r'), sin doble y sin eco, y los tres lo ven en pantalla.
 //  P1  C oye a B y B oye a C (a través de A), una sola vez cada paquete; A sigue oyéndose con los dos;
 //  P2  en B, C sale «a través de A» (estado 'relay', via A) y A ve que hace de puente; pasado el tiempo de invitación C sigue en la llamada;
-//  P3  con la malla completa (B y C sí se oyen) A NO reenvía nada y nadie oye doble.
+//  P3  con la malla completa (B y C sí se oyen) A NO reenvía nada y nadie oye doble;
+//  P4  (cola 13-12, paso 2) si C cuelga, A se lo dice a B en su estado ('l') y B lo marca «Salió» ('gone') al momento, no «Sin señal».
 // Contraprueba (sin el arreglo): C no oye a B ni B a C; a los RING_MS, C sale como «No contestó» en B. Uso: node gcpuente.js
 'use strict';
 const { webcrypto } = require('crypto');
@@ -84,6 +85,12 @@ async function escena(r, pre, ids, block) {
     for (let i = 0; i < 6; i++) { recB.hub.emit(new Uint8Array([3, 3, 3, i])); recC.hub.emit(new Uint8Array([4, 4, 4, i])); await sleep(500); }
     const l2 = legOf(B, C_ID);
     r[pre + 'C_sigue_en_B'] = !!(B.gc && B.gc.roster.has(C_ID) && l2 && l2.state === 'relay');
+    C.hangup(); // P4: C se va; su «me voy» a B no pasa (no son contactos): se lo dice A
+    for (let i = 0; i < 6; i++) { recA.hub.emit(new Uint8Array([6, 6, 6, i])); recB.hub.emit(new Uint8Array([7, 7, 7, i])); await sleep(500); }
+    const l3 = legOf(B, C_ID);
+    r[pre + 'B_ve_C_tras_colgar'] = l3 ? l3.state : 'sin tramo';
+    r[pre + 'C_fuera_en_B'] = !!(B.gc && !B.gc.roster.has(C_ID));
+    r[pre + 'B_sigue_con_A'] = !!(B.gc && legOf(B, A_ID) && legOf(B, A_ID).state === 'active');
   }
   try { A.hangup(); B.hangup(); C.hangup(); } catch (e) {}
   await sleep(100);
@@ -95,8 +102,9 @@ async function escena(r, pre, ids, block) {
   await escena(r, 'M_', ['nxa0000011', 'nxb0000012', 'nxc0000013'], false);
   r.P1 = r.P_C_oye_B === 1 && r.P_B_oye_C === 1 && r.P_B_oye_A === 1 && r.P_C_oye_A === 1 && r.P_A_oye_B === 1 && r.P_A_oye_C === 1;
   r.P2 = r.P_B_ve_C === 'relay via A' && r.P_A_puente >= 2 && r.P_C_sigue_en_B === true;
+  r.P4 = r.P_B_ve_C_tras_colgar === 'gone' && r.P_C_fuera_en_B === true && r.P_B_sigue_con_A === true;
   r.P3 = r.M_C_oye_B === 1 && r.M_B_oye_C === 1 && r.M_B_oye_A === 1 && r.M_C_oye_A === 1 && r.M_A_puente === 0 && r.M_B_ve_C === 'active';
-  r.resultado = r.P1 && r.P2 && r.P3 ? 'OK' : 'FALLO';
+  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 ? 'OK' : 'FALLO';
   console.log('GCPUENTE ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('GCPUENTE ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); process.exit(1); });

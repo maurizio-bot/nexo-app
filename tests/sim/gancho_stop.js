@@ -65,9 +65,9 @@ function problemas(root, estadoCI, o) {
 // ── H3 (dueño 09-12, docs/REVISION.md B9 y B10) ─────────────────────────────────────────────────────────────────────────────────
 // B9 reloj: horas desde la última APK verde (la release nightly-N más reciente: el CI solo la crea si todo salió verde). A las 2 h con
 // código listo (commits de código en la rama que no están en NEXOCHAT) se pide cerrar el paquete con lo verde; tope 3 h.
-// B10 contexto: lee el uso de la transcripción; a ~180 000 tokens avisa, pasados ~200 000 pide cerrar al terminar el paquete.
-// En el cierre frenan una vez (exit 2, como B4) y no repiten: el reloj cada 30 min, el contexto al cruzar 180k, 200k y cada +20k.
-const RELOJ_PIDE_H = 2, RELOJ_TOPE_H = 3, RELOJ_REPITE_MIN = 30, CTX_AVISO = 180000, CTX_CIERRE = 200000, CTX_PASO = 20000;
+// B10 contexto: lee el uso de la transcripción; a ~330 000 tokens avisa, pasados ~350 000 pide cerrar al terminar el paquete.
+// En el cierre frenan una vez (exit 2, como B4) y no repiten: el reloj cada 30 min, el contexto al cruzar 330k, 350k y cada +20k.
+const RELOJ_PIDE_H = 2, RELOJ_TOPE_H = 3, RELOJ_REPITE_MIN = 30, CTX_AVISO = 330000, CTX_CIERRE = 350000, CTX_PASO = 20000;
 const BUILDS = (root) => path.dirname(HU.SUBIDA(root));
 const leerJ = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
 const grabarJ = (f, o) => { try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(o)); } catch (e) { /* */ } };
@@ -115,8 +115,8 @@ function tokensTranscripcion(file) {
 function contexto(tokens) {
   if (!tokens || tokens < CTX_AVISO) return { nivel: 0, texto: tokens ? 'Contexto (B10): ~' + Math.round(tokens / 1000) + ' 000 tokens.' : '' };
   const k = Math.round(tokens / 1000) + ' 000';
-  if (tokens < CTX_CIERRE) return { nivel: 1, texto: 'Contexto (B10): ~' + k + ' tokens; al llegar a ~200 000 se cierra la sesión: no empieces un paquete grande.' };
-  return { nivel: 2, texto: 'Contexto (B10): ~' + k + ' tokens (pasó ~200 000): al terminar el paquete en curso, cierra la sesión: TRASPASO.md, todo subido, `candado.js soltar`, create_session «Sigue» y aviso en una línea.' };
+  if (tokens < CTX_CIERRE) return { nivel: 1, texto: 'Contexto (B10): ~' + k + ' tokens; al llegar a ~350 000 se cierra la sesión: no empieces un paquete grande.' };
+  return { nivel: 2, texto: 'Contexto (B10): ~' + k + ' tokens (pasó ~350 000): al terminar el paquete en curso, cierra la sesión: TRASPASO.md, todo subido, `candado.js soltar`, create_session «Sigue» y aviso en una línea.' };
 }
 // Para el gancho de cierre: lo que hay que decir AHORA (respetando cuándo se dijo antes, en builds/avisos_h3.json).
 function avisosH3(root, entrada, o) {
