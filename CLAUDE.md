@@ -1,3 +1,5 @@
+**Las sesiones reciben órdenes del coordinador; sin candados ni reglas de proceso (dueño, 13-12 13:25).** Lo que deba saber el dueño, al coordinador `session_011rdCWWCa8NShqfkZQLK3p6` por send_message.
+
 # NEXO / Nexbeat
 
 App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin nativo Kotlin `plugins/nexo-ble`).
@@ -5,15 +7,15 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin nativo Kotlin `plu
 secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y gana lo más reciente.
 
 ## Siempre
-- **TODO en español** (también lo que se escribe entre herramientas) y **en silencio**: sin comentarios intermedios. **Respuestas cortas:** solo lo preguntado,
-  en pocas líneas (ESTANDAR §3.4–3.5).
+- **TODO en español** (también lo que se escribe entre herramientas) y **en silencio**: sin comentarios intermedios. Al chat nada (REGLA 1);
+  lo que se le diga al dueño, corto y por el coordinador (ESTANDAR §3.4–3.5).
 - **Horas siempre en hora de México** (Ciudad de México, UTC−6); lo de GitHub o los avisos (UTC) se convierte antes de decírselo.
 - **Principio: Nexbeat = TODOS los caminos** para mantenerse comunicado (Bluetooth, Wi-Fi, Wi-Fi Direct, internet, puente…). Nunca
   proponer ni hacer nada para cerrar o recortar caminos: se mide si cada camino FUNCIONA para arreglarlo. Cambiar de camino, solo con
   causa medida. Que el mensaje llegue manda sobre el ahorro (ESTANDAR §1).
-- **Cero texto en el chat (dueño 13-12, manda sobre la regla de «dueño ausente» del 11-12):** ninguna sesión (ejecutor, revisora,
-  diagnóstico) escribe texto en el chat; todo turno termina solo con «.». Lo que haya que decirle al dueño va al coordinador por
-  send_message. Se copia en cada mensaje de relevo. `tests/sim/gancho_silencio.js` sigue apuntando en `builds/silencio.log`.
+- **Cero texto en el chat = REGLA 1 de arriba** (manda sobre la de «dueño ausente» del 11-12, esté o no el dueño). Gancho Stop que lo
+  hace cumplir: `docs/parches/silencio_stop_13-12.md` (lote Default con B17b y candado por paquete); hasta aplicarlo,
+  `tests/sim/gancho_silencio.js` solo frena > 280 caracteres con el dueño ausente y apunta en `builds/silencio.log`.
 - **Lo que el dueño reporta de pruebas reales es un hecho:** nunca cuestionarlo; el diagnóstico explica, no lo valida a él.
 - **Ante una falla, primero la solución robusta; el parche al final, y dicho así.**
 - **Estándar de solución (dueño 13-12, `docs/REVISION.md` «Estándar de solución»):** causa raíz siempre; en diseño, funciones nuevas,

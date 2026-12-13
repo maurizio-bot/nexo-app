@@ -30,7 +30,8 @@ if (modo && !/^(revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/si
 if (modo === 'descartar') {
   const s7 = String(process.argv[3] || '').slice(0, 7);
   if (!/^[0-9a-f]{7}$/.test(s7)) no('uso: node tests/sim/subir.js descartar <sha>');
-  try { sh('git push -q origin --delete rev/' + s7); } catch (e) { no('no pude borrar rev/' + s7 + ' (¿ya no estaba?)'); }
+  if (require('./rev_descartes').descartadasRepo(sh).has(s7)) { console.log('✓ rev/' + s7 + ' ya está DESCARTADA en docs/APROBACIONES.md.'); process.exit(0); } // B17b
+  try { sh('git push -q origin --delete rev/' + s7); } catch (e) { no('no pude borrar rev/' + s7 + ': escribe en docs/APROBACIONES.md de NEXOCHAT la línea «DESCARTADA rev/' + s7 + '» con el motivo (commit [skip ci], push aparte); B17 deja de contarla y `publicar` la niega (B17b).'); }
   console.log('✓ rev/' + s7 + ' descartada: ya no se pedirá publicarla.'); process.exit(0);
 }
 // B3 (10-12): publicar un commit ya revisado sin volver a él a mano: copia aparte, se borra al salir
@@ -50,13 +51,14 @@ if (sh('git status --porcelain --untracked-files=no')) no('hay cambios sin commi
 const sueltos = sh('git ls-files -o --exclude-standard').split('\n').filter(HU.cuenta);
 if (sueltos.length) no('hay archivos sin seguimiento que entran en las pruebas (' + sueltos.slice(0, 4).join(', ') + '): commit o borrarlos');
 // B7: solo la sesión con el candado de código sube
-const sinCandado = require('./candado').motivoNo(ROOT);
-if (sinCandado) no(sinCandado);
+// 13-12 (candado por paquete): lo que esta rama cambia respecto a NEXOCHAT debe ser de MI paquete o común
+let tocados = []; try { sh('git fetch -q origin NEXOCHAT'); tocados = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean); } catch (e) { /* sin red: solo se mira que tenga paquete */ }
+// 13-12 13:25 (dueño): sin candados ni reglas de proceso; las sesiones reciben órdenes del coordinador.
+void tocados;
 
 function empujar(destino, tipo, revHecha, sinCI) {
   for (let i = 0; i < 4; i++) {
     try { sh('git push -q origin HEAD:refs/heads/' + destino); } catch (e) { execSync('sleep ' + (2 << i)); continue; }
-    require('./candado').refrescar(ROOT);
     // 08-12 (B4, docs/REVISION.md): lo subido queda anotado; el gancho Stop no deja cerrar el turno sin vigilar su CI
     const sha = sh('git rev-parse HEAD');
     CA.anotar(MAIN, Object.assign({ sha, rama: destino, tipo: tipo === 'revision' ? 'revision' : 'publicar', at: new Date().toISOString() }, sinCI ? { sinCI: true, verde: true } : {}));
@@ -77,7 +79,7 @@ function empujar(destino, tipo, revHecha, sinCI) {
 const { noEsApp, tocaApp } = require('./es_app'); // B27 (11-12): regla única; NOVEDADES.md y .gitignore no son la app
 const traeCodigo = () => sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filter(HU.cuenta);
 
-// B17 (10-12, causa medida): revisiones en rev/* de las últimas 6 h, VERDES o EN CURSO, que no están en NEXOCHAT ni dentro de HEAD.
+// B17 (10-12, causa medida): revisiones en rev/* de las últimas 2 h (13-12: bajó de 6 h, B17b), VERDES o EN CURSO, que no están en NEXOCHAT ni dentro de HEAD.
 // PORQUÉ: el 10-12 la calma se mandó a revisar (12:57:53 UTC) 32 s ANTES de publicar la pausa Bluetooth, verde desde las 12:30. Al
 // publicar la pausa, NEXOCHAT trajo código que la revisión de la calma no tenía: su CI verde (#3280) no se pudo publicar y hubo que
 // repetirlo entero (~40 min de CI y >1 h de retraso de la APK). Toda revisión que no contenga a la anterior se tira al publicar aquella.
@@ -85,12 +87,13 @@ function revisionesPendientes() {
   const runs = JSON.parse(sh("gh api 'repos/" + REPO + "/actions/runs?per_page=40'")).workflow_runs || [];
   const vivas = new Set(sh('git ls-remote --heads origin "rev/*"').split('\n').map((l) => l.split('refs/heads/')[1]).filter(Boolean));
   const dentro = (sha, ref) => { try { sh('git merge-base --is-ancestor ' + sha + ' ' + ref); return true; } catch (e) { return false; } };
-  const out = [], visto = new Set();
+  const out = [], visto = new Set(), desc = require('./rev_descartes').descartadasRepo(sh);
   for (const r of runs) {
     if (!/^rev\//.test(r.head_branch) || visto.has(r.head_branch)) continue;
     visto.add(r.head_branch); // la corrida más nueva de cada rama
-    if (!vivas.has(r.head_branch) || Date.now() - Date.parse(r.created_at) > 6 * 3600e3) continue;
+    if (!vivas.has(r.head_branch) || Date.now() - Date.parse(r.created_at) > 2 * 3600e3) continue; // tope 2 h (dueño 13-12)
     if (r.status === 'completed' && r.conclusion !== 'success') continue; // roja o cancelada: no se va a publicar
+    if (desc.has(String(r.head_sha).slice(0, 7))) continue; // B17b: DESCARTADA rev/<sha7> en docs/APROBACIONES.md
     try { sh('git cat-file -e ' + r.head_sha + '^{commit}'); } catch (e) { try { sh('git fetch -q origin ' + r.head_branch); } catch (x) { continue; } }
     if (dentro(r.head_sha, 'origin/NEXOCHAT') || dentro(r.head_sha, 'HEAD')) continue;
     out.push(r);
@@ -105,14 +108,7 @@ if (modo === 'revisar') {
   // ocupa el carril de rev/* ni saca APK: va con [skip ci] directo a NEXOCHAT (gancho_bash.js lo deja pasar así).
   { const trae = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean);
     if (trae.length && !tocaApp(trae)) no('solo herramientas/docs (' + trae.slice(0, 4).join(', ') + (trae.length > 4 ? '…' : '') + '): commit [skip ci] y push directo a NEXOCHAT, sin APK (B27).'); }
-  let pend = []; try { pend = revisionesPendientes(); } catch (e) { console.log('(B17: no pude preguntar a GitHub por otras revisiones: ' + (e.message || '').split('\n')[0] + ')'); }
-  for (const r of pend) {
-    const s7 = r.head_sha.slice(0, 7);
-    if (r.status === 'completed') no('B17: ' + r.head_branch + ' (#' + r.run_number + ') salió VERDE y no está publicada. PRIMERO `node tests/sim/subir.js publicar ' + s7 +
-      '` (si ya no sirve: `subir.js descartar ' + s7 + '`) y luego `revisar` esto: revisado sin ella, se tendría que revisar otra vez al publicarla.');
-    no('B17: ' + r.head_branch + ' (#' + r.run_number + ') está EN CURSO. Espera su resultado (`node tests/sim/espera.js`) y publícala primero; o júntala aquí ' +
-      '(`git fetch origin ' + r.head_branch + ' && git merge origin/' + r.head_branch + '`, zona) y revisa encima: así lo de hoy ya la lleva dentro. Mientras, sigue con el código (tren).');
-  }
+  // 13-12 13:25 (dueño): B17 quitado (sin reglas de proceso).
   // Lo revisado tiene que llevar NEXOCHAT dentro: así `publicar` lo pone tal cual (sin que lo de NEXOCHAT quede sin revisar)
   try { sh('git merge-base --is-ancestor origin/NEXOCHAT HEAD'); } catch (e) {
     try { sh('git merge -q --no-edit origin/NEXOCHAT'); } catch (x) { try { sh('git merge --abort'); } catch (y) { /* */ } no('el merge con NEXOCHAT choca: júntalo a mano (zona.js sobre lo que entra) y repite'); }
@@ -130,6 +126,7 @@ if (modo === 'revisar') {
   try { r = await SC.revisionVerde(ROOT, 40, SC.runsGh(REPO)); } catch (e) { no('no pude preguntar a GitHub por la revisión (' + (e.message || '').split('\n')[0] + ')'); }
   if (!r.ok) no('la huella de este árbol (' + r.huella.slice(0, 10) + ') no salió verde en ninguna revisión en rev/*' + (r.enCurso ? ': está en curso ' + r.enCurso.head_branch + ' #' + r.enCurso.run_number + ', espera su resultado' : ': `node tests/sim/subir.js revisar` primero'));
   console.log('✓ revisión verde: ' + r.run.head_branch + ' #' + r.run.run_number);
+  { const d7 = String(r.run.head_sha || '').slice(0, 7); if (require('./rev_descartes').descartadasRepo(sh).has(d7)) no('rev/' + d7 + ' está DESCARTADA en docs/APROBACIONES.md: no se publica (B17b).'); }
   sh('git fetch -q origin NEXOCHAT');
   const trae = traeCodigo();
   if (trae.length) no('NEXOCHAT trae cambios de código desde la base común (' + trae.slice(0, 5).join(', ') + '): `subir.js revisar` otra vez con eso dentro');

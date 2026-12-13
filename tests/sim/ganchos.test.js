@@ -29,9 +29,9 @@ try {
   process.env.CLAUDE_CODE_SESSION_ID = 'sesion-uno';
   fs.writeFileSync(path.join(repo, 'src/a.js'), '2\n'); fs.writeFileSync(HU.ZONA(repo), JSON.stringify({ huella: HU.huella(repo), at: 'ahora' }));
   ok(tipo(B.decidir('git commit -am x', repo)) === 'no' && /candado/.test(B.decidir('git commit -am x', repo).no), 'B7: sin candado (suelto) el commit de código se niega');
-  C.tomar(repo, { sesion: 'sesion-dos', nota: 'otra' });
+  C.tomar(repo, { sesion: 'sesion-dos', nota: 'otra', archivos: ['src/'] });
   ok(/otra sesión/.test(C.motivoNo(repo, 'sesion-uno')), 'B7: con el candado de otra sesión vivo, esta no toca código');
-  let quitado = true; try { C.tomar(repo, { sesion: 'sesion-uno' }); } catch (e) { quitado = false; }
+  let quitado = true; try { C.tomar(repo, { sesion: 'sesion-uno', archivos: ['src/a.js'] }); } catch (e) { quitado = false; }
   ok(!quitado, 'B7: tomar el candado vivo de otra sesión se niega sin --forzar');
   ok(tipo(B.decidir('node tests/sim/candado.js tomar --forzar', repo)) === 'pedir', 'B7: --forzar pide permiso al dueño');
   ok(tipo(B.decidir('git push origin x:candado-codigo', repo)) === 'pedir', 'B7: push a mano a la rama del candado pide permiso');
@@ -39,7 +39,7 @@ try {
   ok(!C.caducado(viejo.datos) && C.caducado(Object.assign({}, viejo.datos, { vivo: new Date(Date.now() - (C.CADUCA_H + 0.1) * 3600000).toISOString() })), 'B7: caduca a las ' + C.CADUCA_H + ' h sin refrescar');
   ok(Math.round(C.CADUCA_H * 60) === 45, 'K7: el candado caduca a los 45 min sin refrescar (antes 2 h)');
   ok(/candado'\)\.refrescar/.test(fs.readFileSync(path.join(__dirname, 'gancho_bash.js'), 'utf8')) && /candado'\)\.refrescar/.test(fs.readFileSync(path.join(__dirname, 'gancho_stop.js'), 'utf8')), 'K7: cada commit (gancho_bash) y cada cierre de turno (gancho_stop) refrescan el candado');
-  C.tomar(repo, { sesion: 'sesion-uno', forzar: true });
+  C.tomar(repo, { sesion: 'sesion-uno', forzar: true, archivos: ['src/', 'tests/'] }); // (13-12: candado por paquete)
   ok(C.motivoNo(repo, 'sesion-uno') === null && tipo(B.decidir('git commit -am x', repo)) === 'pasa', 'B7: con el candado propio y la zona sellada el commit pasa');
   sh('git checkout -q src/a.js'); fs.unlinkSync(HU.ZONA(repo));
   // B1
