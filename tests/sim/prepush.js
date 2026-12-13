@@ -43,7 +43,8 @@ changed = [...new Set(changed.filter(Boolean))];
 
 // Escenarios del CI (archivo de prueba + nombre), leídos de ci.js para no duplicar la lista
 const ciSrc = fs.readFileSync(path.join(SIM, 'ci.js'), 'utf8');
-const scen = [...ciSrc.matchAll(/\{ name: '((?:[^'\\]|\\.)*)', args: \['([^']+\.js)'/g)].map((m) => ({ name: m[1], file: m[2] }));
+const GI = require('./grafo_imports');   // CI 3349: también las .mjs/.cjs (antes solo .js: syncocupado.mjs nunca entraba a la zona)
+const scen = GI.escenarios(ciSrc);
 const files = [...new Set(scen.map((s) => s.file))];
 const read = (f) => { try { return fs.readFileSync(path.join(SIM, f), 'utf8'); } catch (e) { return ''; } };
 const text = {}; for (const f of files) text[f] = read(f);
@@ -81,6 +82,8 @@ for (const c of srcChanged) {
   for (const id of [...ids]) if (files.filter((f) => text[f].includes(id)).length > files.length * 0.15) ids.delete(id); // demasiado común (dispatchEvent…): no dice nada
   for (const f of files) for (const id of ids) if (text[f].includes(id)) { add(f, 'usa ' + (id === base0 ? 'el archivo ' + base0 : id + ' (' + base0 + ')')); break; }
 }
+// E. GRAFO DE IMPORTS (coordinador 13-12, CI 3349): toda prueba que importe, directa o indirectamente, un archivo cambiado de src/
+for (const [f, r] of GI.elige(changed, files)) add(f, r);
 // C. pantalla
 if (visible) for (const f of files) if (isUi(f)) add(f, 'prueba de pantalla y cambió algo visible');
 // PROTOCOLO DE ZONA P2 (dueño 10-12, docs/parches/protocolo_zona.md): con el MAPA DE COBERTURA del CI, D (palabras del nombre) se
