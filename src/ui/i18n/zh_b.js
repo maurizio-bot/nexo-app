@@ -691,4 +691,5 @@ export default {
   rel_mons: "{n}个月前",
   grp_leg_via: "通过",
   grp_bridging: "你在中转：他们通过你听到彼此",
+  grp_leg_noroute: "无法连接到",
 };

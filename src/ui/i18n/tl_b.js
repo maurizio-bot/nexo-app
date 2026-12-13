@@ -691,4 +691,5 @@ export default {
   rel_mons: "{n} buwan ang nakalipas",
   grp_leg_via: "Sa pamamagitan ni",
   grp_bridging: "Ikaw ang tulay: nagkakarinigan sila sa iyo",
+  grp_leg_noroute: "Walang ruta kay",
 };

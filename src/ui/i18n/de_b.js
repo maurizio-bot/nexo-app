@@ -691,4 +691,5 @@ export default {
   rel_mons: "vor {n} Mon.",
   grp_leg_via: "Über",
   grp_bridging: "Du bist die Brücke: Sie hören sich über dich",
+  grp_leg_noroute: "Keine Route zu",
 };

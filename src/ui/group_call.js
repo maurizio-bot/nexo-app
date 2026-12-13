@@ -21,6 +21,7 @@
  */
 
 import { t } from './i18n.js';
+import { installBridge, GB_TICK_MS } from './gcall_bridge.js'; // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // COLA 7: batería y temperatura también en la llamada de grupo
 
 var GMAX_AUDIO = 5;          // tope de participantes en audio (malla N²; ≤5 es cómodo)
@@ -47,7 +48,8 @@ function _pipGC(on) { var p = _plugGC(); if (p && typeof p.setPipActive === 'fun
 function _plugGC() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
-export function gcallMax() { return GMAX_AUDIO; } // 3216: «Unir» (call_merge.js) mira el tope antes de tocar ninguna llamada
+function _gmax() { return (typeof window !== 'undefined' && window.NEXO_GCALL_MAX) || GMAX_AUDIO; } // (la simulación prueba hasta 9)
+export function gcallMax() { return _gmax(); } // 3216: «Unir» (call_merge.js) mira el tope antes de tocar ninguna llamada
 function _emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {} }
 function _hex(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
 
@@ -76,9 +78,9 @@ export class GroupCall {
   state() {
     var g = this.gc; if (!g) return null;
     var now = Date.now(), fresh = this._relayFresh();
-    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: l.state, talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false,
+    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, /* v2: «Sin ruta con X» */ talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false,
       via: (l.state !== 'active' && l.relayAt && now - l.relayAt < fresh) ? (l.via || '') : '' }); }); // cola 13-12: lo oigo a través de «via»
-    var bridging = []; if (g.relaying) Object.keys(g.relaying).forEach(function(k) { if (now - g.relaying[k] < fresh) bridging.push(k.split('>')); });
+    var bridging = []; if (g.relaying) Object.keys(g.relaying).forEach(function(k) { var kk = k.split('>'); if (now - g.relaying[k] < fresh && g.roster.has(kk[0]) && g.roster.has(kk[1])) bridging.push(kk); });
     return { gid: g.gid, dir: g.dir, state: g.state, video: !!g.video, cameraOn: !!g.cameraOn, muted: !!g.muted, screen: !!g.screen, held: !!g.held, host: g.host || '', legs: legs, members: Array.from(g.roster), chatId: g.chatId || '',
       adopt: g.adopt ? g.adopt.nx : '', since: (g.adopt && g.adopt.since) || g.startedAt || 0, front: !(g.hub && g.hub.facing) || g.hub.facing() === 'user', // #224
       bridging: bridging, // cola 13-12: [origen, destino] que se oyen a través de mí
@@ -97,9 +99,9 @@ export class GroupCall {
   // Cola 13-12: la voz de un tramo (de «from») a los que me dijeron que NO lo oyen directo. Tal cual (ya codificada), tipo 'r'.
   _relay(from, pt, seq) {
     var self = this, g = self.gc; if (!g || g.held || !g.roster.has(from.nx)) return;
-    var now = Date.now(), freshMs = (typeof window !== 'undefined' && window.NEXO_GCALL_HEAR_FRESH_MS) || GHEAR_FRESH_MS, out = null;
+    var now = Date.now(), out = null;
     g.legs.forEach(function(y) {
-      if (y === from || y.state !== 'active' || !y.peerHears || !(now - (y.peerHearsAt || 0) < freshMs) || y.peerHears.has(from.nx)) return;
+      if (y === from || y.state !== 'active' || !self._bridgeWants(from, y, now)) return; // v2: solo a quien me lo pidió (o, versión vieja, no lo oye)
       if (!out) {
         var id = new TextEncoder().encode(from.nx), body = new Uint8Array(pt);
         out = new Uint8Array(1 + id.length + 4 + body.length);
@@ -120,6 +122,7 @@ export class GroupCall {
     var ol = g.legs.get(origin), now = Date.now();
     if (ol && ol.state === 'active' && ol.lastRx && now - ol.lastRx < this._weak()) return; // lo oigo directo: sin eco ni doble
     var seq = new DataView(pt.buffer, pt.byteOffset + 1 + n, 4).getUint32(0);
+    (g.bflow = g.bflow || {})[origin + '>' + via.nx] = now; // v2: el flujo de origin por via sigue vivo (voz o latido)
     g.relSeen = g.relSeen || new Set(); var sk = origin + ':' + seq;
     if (g.relSeen.has(sk)) return; g.relSeen.add(sk); if (g.relSeen.size > 2000) g.relSeen.delete(g.relSeen.values().next().value);
     ol = this._leg(origin);
@@ -169,7 +172,7 @@ export class GroupCall {
     var list = (members || []).map(_nid).filter(function(x) { return x && x !== me; });
     list = list.filter(function(x, i) { return list.indexOf(x) === i; }); // sin repetidos
     if (!list.length) return Promise.reject(new Error(t('grp_call_need_one', 'Hace falta al menos un contacto')));
-    if (list.length + 1 > GMAX_AUDIO) return Promise.reject(new Error(t('grp_max_a', 'Máximo ') + GMAX_AUDIO + t('grp_max_call', ' en una llamada de grupo')));
+    if (list.length + 1 > _gmax()) return Promise.reject(new Error(t('grp_max_a', 'Máximo ') + _gmax() + t('grp_max_call', ' en una llamada de grupo')));
     var gid = 'gc' + Date.now().toString(36) + _hex(4), key = _hex(32);
     var roster = new Set([me].concat(list));
     self.gc = { gid: gid, dir: 'out', state: 'calling', key: key, video: !!video, legs: new Map(), roster: roster, startedAt: 0, createdAt: Date.now(), chatId: _nid(chatId) || '' };
@@ -350,7 +353,7 @@ export class GroupCall {
     var self = this, g = this.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
     g._stAt = Date.now();
     var now = g._stAt, left = []; if (g.leftAt) Object.keys(g.leftAt).forEach(function(x) { if (now - g.leftAt[x] < GHEAR_FRESH_MS * 2 && !g.roster.has(x)) left.push(x); });
-    var bytes = new TextEncoder().encode(JSON.stringify({ scr: !!g.screen, cam: !!g.cameraOn, front: !(g.hub && g.hub.facing) || g.hub.facing() === 'user', h: this._hears(), l: left })); // #224: front · cola 13-12: h, l
+    var bytes = new TextEncoder().encode(JSON.stringify(this._bridgeState({ scr: !!g.screen, cam: !!g.cameraOn, front: !(g.hub && g.hub.facing) || g.hub.facing() === 'user', h: this._hears(), l: left }))); // #224: front · cola 13-12: h, l
     g.legs.forEach(function(l) { if (l.state === 'active') self._sendTo(l, bytes, 'c'); });
   }
 
@@ -375,7 +378,7 @@ export class GroupCall {
     if (!g || g.state !== 'active') return Promise.reject(new Error(t('grp_call_none', 'No hay una llamada de grupo en curso')));
     if (!nx || nx === me) return Promise.reject(new Error(t('grp_call_need_one', 'Hace falta al menos un contacto')));
     if (g.roster.has(nx)) return Promise.reject(new Error(t('grp_already_in', 'Ya está en la llamada')));
-    if (g.roster.size + 1 > GMAX_AUDIO) return Promise.reject(new Error(t('grp_max_a', 'Máximo ') + GMAX_AUDIO + t('grp_max_call', ' en una llamada de grupo')));
+    if (g.roster.size + 1 > _gmax()) return Promise.reject(new Error(t('grp_max_a', 'Máximo ') + _gmax() + t('grp_max_call', ' en una llamada de grupo')));
     g.roster.add(nx);
     if (g.cancelled) g.cancelled.delete(nx); // #224: se le había cancelado y se le vuelve a agregar
     self._leg(nx).state = 'inviting';
@@ -404,6 +407,7 @@ export class GroupCall {
     self._makeHub();
     if (g.hub && g.hub.start && !g.hub.adopted) { try { Promise.resolve(g.hub.start()).catch(function(e) { console.warn('[GCALL] micrófono: ' + (e && e.message)); }); } catch (e) { console.warn('[GCALL] sin audio: ' + (e && e.message)); } }
     self._watch = setInterval(function() { self._tick(); }, 1000);
+    self._btick = setInterval(function() { self._bridgeTick(); }, GB_TICK_MS); // v2: latido en silencio y plan de puentes
   }
 
   // Vigilante por segundo: cierra tramos mudos (sin tumbar la llamada) y termina si no queda nadie
@@ -434,6 +438,7 @@ export class GroupCall {
   // Mandar el paquete de voz (ya codificado) a cada tramo con enlace directo
   _broadcast(bytes) {
     var self = this, g = self.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
+    g._txAt = Date.now(); // v2: el latido sale solo si callo
     g.legs.forEach(function(l, nx) {
       if (l.state !== 'active') return;
       self._sendTo(l, bytes);
@@ -493,6 +498,7 @@ export class GroupCall {
         var o = null; try { o = JSON.parse(new TextDecoder().decode(pt)); } catch (e) {}
         var scr = !!(o && o.scr === true);
         if (o && Array.isArray(o.h)) { leg.peerHears = new Set(o.h.map(_nid)); leg.peerHearsAt = Date.now(); } // cola 13-12
+        if (o) self._bridgePeer(leg, o); // v2: capacidad, pedidos y rechazos del puente
         if (o && Array.isArray(o.l)) self._leftVia(leg, o.l); // cola 13-12, paso 2: alguien que oía a través de este tramo se fue
         if (o && typeof o.front === 'boolean' && o.front !== (leg.peerFront !== false)) { leg.peerFront = o.front; self._set(null); } // #224
         if (o && typeof o.cam === 'boolean' && o.cam !== (leg.peerCam !== false)) { leg.peerCam = o.cam; self._set(null); }
@@ -540,7 +546,7 @@ export class GroupCall {
       if (b1 && b2 && !(upg && upg.live)) { self._signal(nx, 'leave', { gid: o.gid }); return; }
       if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k)) return;
       var roster = new Set((o.roster || []).map(_nid)); roster.add(nx); roster.add(me);
-      if (roster.size > GMAX_AUDIO) return;
+      if (roster.size > _gmax()) return;
       // 3216: el que entra solo (#221/«Unir») sigue con la cámara como la tenía en SU llamada: la invitación no puede encenderla si era de voz
       self.gc = { gid: o.gid, dir: 'in', state: 'ringing', key: o.k, video: o.v === 1 && !(upg && upg.video === false), host: nx, legs: new Map(), roster: roster, startedAt: 0, createdAt: Date.now(), late: o.late === 1,
         up: !!(upg && upg.wasActive) };
@@ -654,6 +660,7 @@ export class GroupCall {
       var gg = self.gc, l = gg && gg.gid === gid && gg.legs.get(nx);
       // (#224: también el que entró y se quedó esperando a uno que nunca llegó —«offering»/«waiting»—)
       if (!l || (l.state !== 'inviting' && l.state !== 'offering' && l.state !== 'waiting') || gg.state !== 'active') return; // sin contestar nadie, la cierra el temporizador general
+      if (l.noRoute) return; // v2: otro lo oye (está en la llamada) pero no hay puente: sigue como «Sin ruta con X»
       l.state = 'noanswer';
       gg.roster.delete(nx);
       console.log('[GCALL] ' + nx + ' no contestó: sale de la llamada');
@@ -689,7 +696,7 @@ export class GroupCall {
   _finish(why) {
     var self = this, g = self.gc; if (!g) return;
     if (g.screen) self._screenStop('colgó'); // la captura de pantalla no sigue tras colgar
-    clearTimeout(self._ringTimer); clearInterval(self._watch);
+    clearTimeout(self._ringTimer); clearInterval(self._watch); clearInterval(self._btick);
     if (g.hub && g.hub.stop) try { g.hub.stop(); } catch (e) {}
     self._markDead(g.gid);
     if (g.startedAt) try { callPowerEnd(g, (Date.now() - g.startedAt) / 1000, 'de grupo'); } catch (eP) {} // COLA 7
@@ -710,4 +717,5 @@ function _fromHexGC(h) { var a = new Uint8Array(h.length / 2); for (var i = 0; i
 function _b64GC(u8) { var s = ''; for (var i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
 function _unb64GC(s) { var b = atob(s), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
 
+installBridge(GroupCall.prototype); // v2: _bridgeTick, _planBridges, _bridgeServe… (gcall_bridge.js)
 export function createGroupCall(ble, mediaHubFactory) { return new GroupCall(ble, mediaHubFactory); }

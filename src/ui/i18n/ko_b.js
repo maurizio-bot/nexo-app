@@ -691,4 +691,5 @@ export default {
   rel_mons: "{n}개월 전",
   grp_leg_via: "경유",
   grp_bridging: "내가 중계 중: 나를 통해 서로 듣고 있어요",
+  grp_leg_noroute: "경로 없음:",
 };

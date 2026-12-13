@@ -691,4 +691,5 @@ export default {
   rel_mons: "{n} ay önce",
   grp_leg_via: "Üzerinden",
   grp_bridging: "Köprü sensin: birbirlerini senin üzerinden duyuyorlar",
+  grp_leg_noroute: "Rota yok:",
 };

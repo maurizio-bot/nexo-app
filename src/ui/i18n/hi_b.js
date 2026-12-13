@@ -691,4 +691,5 @@ export default {
   rel_mons: "{n} महीने पहले",
   grp_leg_via: "के ज़रिए",
   grp_bridging: "आप पुल हैं: वे आपके ज़रिए एक-दूसरे को सुनते हैं",
+  grp_leg_noroute: "कोई रास्ता नहीं:",
 };

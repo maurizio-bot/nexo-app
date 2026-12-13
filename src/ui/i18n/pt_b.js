@@ -691,4 +691,5 @@ export default {
   rel_mons: "há {n} meses",
   grp_leg_via: "Através de",
   grp_bridging: "Você é a ponte: eles se ouvem através de você",
+  grp_leg_noroute: "Sem rota para",
 };

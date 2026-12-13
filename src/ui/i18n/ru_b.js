@@ -691,4 +691,5 @@ export default {
   rel_mons: "{n} мес назад",
   grp_leg_via: "Через",
   grp_bridging: "Вы мост: они слышат друг друга через вас",
+  grp_leg_noroute: "Нет маршрута к",
 };

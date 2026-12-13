@@ -691,4 +691,5 @@ export default {
   rel_mons: "{n} tháng trước",
   grp_leg_via: "Qua",
   grp_bridging: "Bạn là cầu nối: họ nghe nhau qua bạn",
+  grp_leg_noroute: "Không có đường tới",
 };
