@@ -1,0 +1,251 @@
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LinkConf.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LinkConf.kt
+index 32662f5..f1cc94f 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LinkConf.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LinkConf.kt
+@@ -17,6 +17,7 @@ object LinkConf {
+     const val T_QUIET_MS = 15_000L      // paso 2: enlace callado → `lp`
+     const val T_DUP_QUIET_MS = 3_000L   // S8: callado con OTRO enlace del mismo contacto ya montado → `lp` ya
+     const val LP_FAILS = 2              // paso 2: `lp` seguidos sin respuesta = medio muerto
++    const val DUP_RSSI_DB = 6           // S8: el repetido no cuenta si su señal es más de esto peor que la del callado (vaivén 13-12)
+     const val T_JUMP_MS = 10_000L       // paso 2: un plazo que vence con más retraso que esto = NOSOTROS estuvimos congelados (3340): no cuenta
+     const val T_ANON_MS = 400L          // paso 2: un enlace sin identificar espera esto antes de darse por listo (el `lp` firmado del otro llega antes y dice quién es)
+     const val T_ID_RETRY_MS = 30_000L   // paso 2: tras fallar la prueba de identidad, no se vuelve a creer esa identidad en este rato (salvo prueba firmada o claves nuevas)
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LinkFsm.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LinkFsm.kt
+index 4c5d2b1..fa8df9e 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LinkFsm.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LinkFsm.kt
+@@ -111,6 +111,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
+ 
+     private var my = normNx(myNx)
+     private val links = LinkedHashMap<String, Link>()
++    private val macRssi = HashMap<String, Int>()         // dirección → última señal vista (S8: el repetido no puede ser peor)
+     private val macNx = HashMap<String, String>()        // dirección → contacto (vale para los dos papeles: misma dirección = mismo teléfono)
+     private val contacts = HashMap<String, Contact>()
+     private val peers = HashMap<String, Peer>()
+@@ -143,7 +144,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
+     /** Anuncio visto y ya resuelto a un contacto (escaneo). */
+     @Synchronized fun seen(nx: String, mac: String, rssi: Int, coded: Boolean, now: Long): List<Action> {
+         val n = normNx(nx); val m = normMac(mac); if (n.isEmpty() || m.isEmpty()) return emptyList()
+-        val c = contact(n); c.seenAt = now; c.rssi = rssi
++        val c = contact(n); c.seenAt = now; c.rssi = rssi; if (rssi < 0) macRssi[m] = rssi
+         // la copia de largo alcance (LE Coded) de alguien a quien se acaba de ver por la normal está cerca: no se le llama por ahí (3009)
+         if (!(coded && c.seenMac != null && c.seen1MAt > 0 && now - c.seen1MAt < LinkConf.CODED_NEAR_MS)) { c.seenMac = m; c.seenCoded = coded; setNx(m, n, now) }
+         if (!coded) c.seen1MAt = now
+@@ -316,7 +317,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
+     }
+ 
+     @Synchronized fun btOff(now: Long): List<Action> {
+-        btOn = false; links.clear(); peers.clear()
++        btOn = false; links.clear(); peers.clear(); macRssi.clear()
+         for (c in contacts.values) { c.seenAt = 0; c.dropAt = 0 }
+         return step(now)
+     }
+@@ -418,10 +419,17 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
+         val stale = maxOf(p.awakeAt, p.lpAt) + LinkConf.T_AWAKE_STALE_MS
+         return if (stale < q) stale else q
+     }
+-    /** S8: ¿hay OTRA dirección del mismo contacto con un enlace montado y vivo? (un «repetido» que llegó mientras este callaba) */
++    /** S8: ¿hay OTRA dirección del mismo contacto con un enlace montado, vivo, que YA PROBÓ (contestó su `lp` con la firma de pareja) y
++     *  que no es peor (MTU y señal)? Solo entonces este, callado, es el «repetido». Hacer antes de romper (traspaso de LTE, MPTCP;
++     *  APROBACIONES 13-12 10:38): no se corta un enlace bueno por uno sin probar o peor (vaivén c283↔c95d: el 2.º con MTU 23 cortaba al de 517). */
+     private fun dupOf(mac: String): Boolean {
+         val nx = macNx[mac] ?: return false
+-        return links.values.any { it.mac != mac && macNx[it.mac] == nx && it.setUp && live(it) }
++        val mtu = links.values.filter { it.mac == mac && it.setUp }.maxOfOrNull { it.mtuUse } ?: 0
++        val rs = macRssi[mac]
++        return links.values.any {
++            it.mac != mac && macNx[it.mac] == nx && it.setUp && it.ok && live(it) && peers[it.mac]?.proven == true && it.mtuUse >= mtu &&
++                !(rs != null && macRssi[it.mac] != null && macRssi[it.mac]!! < rs - LinkConf.DUP_RSSI_DB)
++        }
+     }
+     private fun unset(l: Link) { l.setupAt = 0; unsetOk(l) }
+ 
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index e6c4bef..faf1ac8 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -323,6 +323,7 @@ const SCENARIOS = [
+   { name: 'COLA 22 «tu teléfono silencia a NEXO»: tarjeta en Contactos cuando un canal de avisos (mensajes o llamadas) está apagado o sin sonido, con el botón que abre ESE ajuste, y por «No molestar» (solo si lleva un rato activo y una vez cada 14 días); desaparece al arreglarlo, no se repite antes del freno, nada si todo está bien', args: ['silenciado.js'], tag: 'SILENCIADO', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Fase 2 Bluetooth, paso 0: la última vez que oí un enlace con clave única y línea de base (la hora del último paquete se escribía con la dirección tal cual y el tope y el desempate de repetidos la leían normalizada: siempre «nunca oído»; contraprueba con la clave cruda; reconexiones, cortes nuestros, segundos con repetido y escaneos contados en el diagnóstico)', args: ['pongclave.js'], tag: 'PONGCLAVE', logs: 'last_logs_pongclave.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Fase 2 Bluetooth, pasos 1 y 2: la máquina del enlace por contacto (gemelo del simulador) da lo que dicen los vectores comunes con el nativo (tests/vectores/link_fsm.json; LinkFsmTest.kt usa los mismos), la prueba de vida lp/lpa igual (link_lp.json ↔ LinkLpTest.kt) y sus constantes son las de LinkConf.kt; los nombres de avisos, métodos y parámetros de esta capa son los mismos en el Kotlin, la app y el nativo simulado, y la app no lee de la foto ningún campo que el nativo no mande (el fallo del campo «all» del paso 1); contrapruebas: sin normalizar la dirección, sin el reloj que salta, sin verificar y sin mirar la firma fallan', args: ['linkvec.js'], tag: 'LINKVEC', checks: { fallos: isEmpty, conf_igual: isTrue, contraprueba_falla: isTrue, casos: (v) => v >= 20, casos_lp: (v) => v >= 40, pegamento: isEmpty } },
++  { name: 'VAIVÉN BT c283↔c95d (APROBACIONES 13-12 10:38): S8 solo da por repetido al enlace callado si el 2.º ya probó su `lp` y no es peor (MTU y señal); un 2.º sin probar o con MTU 23 no corta al de 517 (hacer antes de romper)', args: ['vaivenbt.js'], tag: 'VAIVENBT', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Fase 2 Bluetooth, paso 3 (pieza pura): la memoria del reconector (LinkMemory.kt: fallos seguidos, espera con Full Jitter, pausa por «sin servicio», congelado 10 → 20 → 40 → 60 min) da lo mismo en su gemelo del simulador (tests/sim/link_memory.js) con los vectores comunes; constantes iguales a las del Kotlin, el azar dentro de su rango, lo guardado sin restos y los vectores al día; la contraprueba falla', args: ['linkmemvec.js'], tag: 'LINKMEMVEC', checks: { fallos: isEmpty, conf_igual: isTrue, azar_en_rango: isTrue, guardado_limpio: isTrue, vectores_al_dia: isTrue, contraprueba_falla: isTrue, casos: (v) => v >= 23 } },
+   { name: 'Fase 2 Bluetooth, paso 3 (pieza pura): el tope de enlaces (LinkCap.kt: 6 enlaces, 4 por cercanía, desalojo por prioridad; port de linkPlan/linkTrim) da lo mismo en su gemelo (tests/sim/link_cap.js) con los vectores comunes; constantes iguales, vectores al día; la contraprueba falla', args: ['linkcapvec.js'], tag: 'LINKCAPVEC', checks: { fallos: isEmpty, conf_igual: isTrue, vectores_al_dia: isTrue, contraprueba_falla: isTrue, casos: (v) => v >= 33 } },
+   { name: 'P3 de la coordinación de caminos (03-12): la regla común con los «est» (él lleno + internet → no se le pide Bluetooth; batería baja + internet → sin Wi-Fi Direct) da lo mismo en la app (calidad_live.reglaP3) y en el nativo (EstRegla.kt, EstReglaTest) con los vectores comunes tests/vectores/regla_p3.json', args: ['reglap3vec.js'], tag: 'REGLAP3VEC', checks: { resultado: (v) => v === 'OK', casos: (v) => v >= 10 } },
+diff --git a/tests/sim/link_fsm.js b/tests/sim/link_fsm.js
+index c0f8440..7a3383e 100644
+--- a/tests/sim/link_fsm.js
++++ b/tests/sim/link_fsm.js
+@@ -11,7 +11,7 @@
+ const CONF = {
+   MTU_MIN: 23, NEAR_SEEN_MS: 120000, NEAR_DROP_MS: 60000,
+   SHORT_LIFE_MS: 60000, CODED_NEAR_MS: 20000,
+-  T_VERIFY_MS: 6000, T_VERIFY_SLOW_MS: 18000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
++  T_VERIFY_MS: 6000, T_VERIFY_SLOW_MS: 18000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, DUP_RSSI_DB: 6, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
+ };
+ const ORD = { SIN_ENLACE: 0, CONECTANDO: 1, PREPARANDO: 2, VERIFICANDO: 3, LISTO: 4 };
+ const SIG0 = 'SIN_ENLACE||0||0||0';
+@@ -27,6 +27,7 @@ class LinkFsm {
+     this.seed = Number(seed) || 0;
+     this.links = new Map();     // «c:<mac>» / «s:<mac>» → enlace
+     this.macNx = new Map();     // dirección → contacto
++    this.macRssi = new Map();   // dirección → última señal vista (S8: el repetido no puede ser peor)
+     this.contacts = new Map();  // contacto → lo visto
+     this.peers = new Map();     // dirección → la pregunta en vuelo y lo que dijo la última respuesta
+     this.lastSig = new Map();   // lo último avisado
+@@ -38,7 +39,7 @@ class LinkFsm {
+   // ── eventos ──
+   seen(nx, mac, rssi, coded, now) {
+     const n = normNx(nx), m = normMac(mac); if (!n || !m) return [];
+-    const c = this._contact(n); c.seenAt = now; c.rssi = rssi;
++    const c = this._contact(n); c.seenAt = now; c.rssi = rssi; if (typeof rssi === 'number' && rssi < 0) this.macRssi.set(m, rssi);
+     // la copia de largo alcance (LE Coded) de alguien a quien se acaba de ver por la normal está cerca: no se le llama por ahí (3009)
+     if (!(coded && c.seenMac && c.seen1MAt > 0 && now - c.seen1MAt < CONF.CODED_NEAR_MS)) { c.seenMac = m; c.seenCoded = !!coded; this._setNx(m, n, now); }
+     if (!coded) c.seen1MAt = now;
+@@ -171,7 +172,7 @@ class LinkFsm {
+     return w;
+   }
+   btOff(now) {
+-    this.on = false; this.links.clear(); this.peers.clear();
++    this.on = false; this.links.clear(); this.peers.clear(); this.macRssi.clear();
+     for (const c of this.contacts.values()) { c.seenAt = 0; c.dropAt = 0; }
+     return this._step(now);
+   }
+@@ -262,10 +263,20 @@ class LinkFsm {
+   _cutting(mac) { const p = this.peers.get(mac); return !!p && p.cutAt > 0; }
+   _live(l) { return !l.cut && !this._cutting(l.mac); }
+   _unsetOk(l) { l.ok = false; l.okAt = 0; }
+-  // S8: ¿otra dirección del mismo contacto con un enlace montado y vivo? (un «repetido» que llegó mientras este callaba)
++  // S8: ¿otra dirección del mismo contacto con un enlace montado, vivo, que YA PROBÓ (contestó su `lp` con la firma de pareja) y que no
++  // es peor (MTU y señal)? Solo entonces este, callado, es el «repetido». Hacer antes de romper (traspaso de LTE, MPTCP; APROBACIONES
++  // 13-12 10:38): no se corta un enlace bueno por uno sin probar o peor (vaivén c283↔c95d: el 2.º con MTU 23 cortaba al de 517).
+   _dupOf(mac) {
+     const nx = this.macNx.get(mac); if (!nx) return false;
+-    for (const l of this.links.values()) if (l.mac !== mac && this.macNx.get(l.mac) === nx && this._setUp(l) && this._live(l)) return true;
++    const mine = [...this.links.values()].filter((l) => l.mac === mac && this._setUp(l));
++    const mtu = mine.reduce((a, l) => Math.max(a, this._mtuUse(l)), 0), rs = this.macRssi.get(mac);
++    for (const l of this.links.values()) {
++      if (l.mac === mac || this.macNx.get(l.mac) !== nx || !this._setUp(l) || !l.ok || !this._live(l)) continue;
++      if (!(this.peers.get(l.mac) || {}).proven || this._mtuUse(l) < mtu) continue;
++      const r2 = this.macRssi.get(l.mac);
++      if (rs !== undefined && r2 !== undefined && r2 < rs - CONF.DUP_RSSI_DB) continue;
++      return true;
++    }
+     return false;
+   }
+   _quietAt(p, dup) {
+diff --git a/tests/sim/linkvec_gen.js b/tests/sim/linkvec_gen.js
+index a8f1cfc..5c0a28c 100644
+--- a/tests/sim/linkvec_gen.js
++++ b/tests/sim/linkvec_gen.js
+@@ -75,6 +75,24 @@ caso('S8 (traspaso 30-11): llega un enlace repetido del contacto mientras el vie
+   [['heard', 's', 'BB:BB:BB:BB:BB:02', 5000], {}],
+   [['tick', 10400], { [B]: ['state', 'link', 'links', 'lostWhy', 'lostAt'] }],
+ ]);
++caso('vaivén c283↔c95d (APROBACIONES 13-12 10:38): con el viejo listo (517) y CALLADO llega un 2.º del contacto SIN probar y con MTU 23: S8 no aplica (no se pregunta a los 3 s); si el 2.º prueba pero con MTU 23 (peor), tampoco; con 517 probado, S8 sí', 'nxaaaaaaaa', [
++  [['seen', B, 'AA:AA:AA:AA:AA:01', -55, false, 900], {}],
++  [['dial', 'AA:AA:AA:AA:AA:01', B, false, 1000], {}],
++  [['connected', 'c', 'AA:AA:AA:AA:AA:01', 1100], {}],
++  [['mtu', 'c', 'AA:AA:AA:AA:AA:01', 517, 1200], {}],
++  [['subscribed', 'c', 'AA:AA:AA:AA:AA:01', true, 1300], {}],
++  [['lpAck', 'AA:AA:AA:AA:AA:01', '00000001', 'ok', false, 1350], { [B]: ['state', 'link', 'mtu'] }],
++  [['seen', B, 'BB:BB:BB:BB:BB:02', -58, false, 1390], {}],
++  [['connected', 's', 'BB:BB:BB:BB:BB:02', 1400], {}],
++  [['mtu', 's', 'BB:BB:BB:BB:BB:02', 23, 1500], {}],
++  [['subscribed', 's', 'BB:BB:BB:BB:BB:02', true, 1600], {}],
++  [['identified', 'BB:BB:BB:BB:BB:02', B, 1650], { [B]: ['state', 'link', 'mtu', 'links'] }],
++  [['tick', 4400], { [B]: ['state', 'link'] }],
++  [['lpAck', 'BB:BB:BB:BB:BB:02', '00000002', 'ok', false, 4500], { [B]: ['state', 'link', 'mtu', 'links'] }],
++  [['tick', 8000], { [B]: ['state', 'link', 'mtu'] }],
++  [['mtu', 's', 'BB:BB:BB:BB:BB:02', 517, 8100], {}],
++  [['tick', 8200], { [B]: ['state', 'link', 'links'] }],
++]);
+ caso('lo mismo siendo yo el NEXO ID mayor: manda el enlace que abrió el otro', 'nxzzzzzzzz', [
+   [['dial', 'AA:AA:AA:AA:AA:01', B, false, 1000], {}],
+   [['connected', 'c', 'AA:AA:AA:AA:AA:01', 1100], {}],
+diff --git a/tests/vectores/link_fsm.json b/tests/vectores/link_fsm.json
+index 7a9e533..8364e8c 100644
+--- a/tests/vectores/link_fsm.json
++++ b/tests/vectores/link_fsm.json
+@@ -1,6 +1,6 @@
+ {
+  "_": "Fase 2 de Bluetooth: vectores comunes de la máquina del enlace por contacto. Los corren LinkFsmTest.kt (LinkFsm.kt) y tests/sim/linkvec.js (tests/sim/link_fsm.js). Cada paso: ev = [evento, argumentos…] (el último es la hora), emit = contactos avisados (en orden), acts = lo demás que la máquina manda hacer («lp <dirección> <contacto o -> <id>», «cut <dirección> <motivo>»), wake = cuándo quiere que la despierten (0 = nunca), snap = campos de la foto de cada contacto a esa hora (o a «at»); en «lpTarget», ret = lo que devuelve. Se generan con tests/sim/linkvec_gen.js (semilla 0: los id de las preguntas son 00000001, 00000002…).",
+- "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"SHORT_LIFE_MS":60000,"CODED_NEAR_MS":20000,"T_VERIFY_MS":6000,"T_VERIFY_SLOW_MS":18000,"T_QUIET_MS":15000,"T_DUP_QUIET_MS":3000,"LP_FAILS":2,"T_JUMP_MS":10000,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"T_AWAKE_STALE_MS":60000,"LP_RTT_N":5},
++ "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"SHORT_LIFE_MS":60000,"CODED_NEAR_MS":20000,"T_VERIFY_MS":6000,"T_VERIFY_SLOW_MS":18000,"T_QUIET_MS":15000,"T_DUP_QUIET_MS":3000,"LP_FAILS":2,"DUP_RSSI_DB":6,"T_JUMP_MS":10000,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"T_AWAKE_STALE_MS":60000,"LP_RTT_N":5},
+  "campos": ["nx","state","ready","link","role","mac","mtu","mtuExplicit","coded","near","seenAt","rssi","readySince","heardAt","links","all","awake","awakeAt","rttMs","lostWhy","lostAt","idFail"],
+  "casos": [
+   {
+@@ -52,7 +52,7 @@
+     {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":16350},
+     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":16350},
+     {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
+-    {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",true,1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":4350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|VERIFICANDO|0|0"}}},
++    {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",true,1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7650,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|VERIFICANDO|0|0"}}},
+     {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1700],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 nxbbbbbbbb listo"],"wake":4350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|LISTO|247|1700"}}},
+     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",517,1800],"emit":["nxbbbbbbbb"],"acts":[],"wake":4350,"snap":{"nxbbbbbbbb":{"link":"s:bbbbbbbbbb02","mtu":517}}},
+     {"ev":["dropped","s","BB:BB:BB:BB:BB:02",1900],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","mtu":247,"links":1}}}
+@@ -70,7 +70,7 @@
+     {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":16350},
+     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":16350},
+     {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
+-    {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",true,1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":4350},
++    {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",true,1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7650},
+     {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1700],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 nxbbbbbbbb listo"],"wake":4350,"snap":{"nxbbbbbbbb":{"state":"LISTO","links":2}}},
+     {"ev":["tick",4400],"emit":[],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000003"],"wake":4700},
+     {"ev":["tick",4800],"emit":[],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000004"],"wake":10400},
+@@ -78,6 +78,28 @@
+     {"ev":["tick",10400],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa01 medio_muerto"],"wake":10800,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb02","links":1,"lostWhy":"medio_muerto","lostAt":10400}}}
+    ]
+   },
++  {
++   "nombre": "vaivén c283↔c95d (APROBACIONES 13-12 10:38): con el viejo listo (517) y CALLADO llega un 2.º del contacto SIN probar y con MTU 23: S8 no aplica (no se pregunta a los 3 s); si el 2.º prueba pero con MTU 23 (peor), tampoco; con 517 probado, S8 sí",
++   "my": "nxaaaaaaaa",
++   "pasos": [
++    {"ev":["seen","nxbbbbbbbb","AA:AA:AA:AA:AA:01",-55,false,900],"emit":[],"acts":[],"wake":0},
++    {"ev":["dial","AA:AA:AA:AA:AA:01","nxbbbbbbbb",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
++    {"ev":["connected","c","AA:AA:AA:AA:AA:01",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
++    {"ev":["mtu","c","AA:AA:AA:AA:AA:01",517,1200],"emit":[],"acts":[],"wake":0},
++    {"ev":["subscribed","c","AA:AA:AA:AA:AA:01",true,1300],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":7300},
++    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",false,1350],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb listo"],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","mtu":517}}},
++    {"ev":["seen","nxbbbbbbbb","BB:BB:BB:BB:BB:02",-58,false,1390],"emit":[],"acts":[],"wake":16350},
++    {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350},
++    {"ev":["mtu","s","BB:BB:BB:BB:BB:02",23,1500],"emit":[],"acts":[],"wake":16350},
++    {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":16350},
++    {"ev":["identified","BB:BB:BB:BB:BB:02","nxbbbbbbbb",1650],"emit":[],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","mtu":517,"links":2}}},
++    {"ev":["tick",4400],"emit":[],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01"}}},
++    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",false,4500],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 nxbbbbbbbb listo"],"wake":7500,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","mtu":517,"links":2}}},
++    {"ev":["tick",8000],"emit":[],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000003"],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","mtu":517}}},
++    {"ev":["mtu","s","BB:BB:BB:BB:BB:02",517,8100],"emit":["nxbbbbbbbb"],"acts":[],"wake":4350},
++    {"ev":["tick",8200],"emit":[],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000004"],"wake":14000,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2}}}
++   ]
++  },
+   {
+    "nombre": "lo mismo siendo yo el NEXO ID mayor: manda el enlace que abrió el otro",
+    "my": "nxzzzzzzzz",
+@@ -90,7 +112,7 @@
+     {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":16350},
+     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":16350},
+     {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
+-    {"ev":["identified","BB:BB:BB:BB:BB:02","nxbbbbbbbb",1700],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":4350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","role":"c","links":2}}},
++    {"ev":["identified","BB:BB:BB:BB:BB:02","nxbbbbbbbb",1700],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7700,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","role":"c","links":2}}},
+     {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1750],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 nxbbbbbbbb listo"],"wake":4350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"s:bbbbbbbbbb02","role":"s","links":2}}}
+    ]
+   },
+@@ -646,7 +668,7 @@
+    "pasos": [
+     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
+     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true,"rttMs":100}}},
+-    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"},{"mac":"AA:AA:AA:AA:AA:07","connected":true,"subscribed":true,"mtu":23,"coded":false,"nx":"nxbbbbbbbb"}],[],2000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa07 nxbbbbbbbb 00000002"],"wake":4100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"links":2}}},
++    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"},{"mac":"AA:AA:AA:AA:AA:07","connected":true,"subscribed":true,"mtu":23,"coded":false,"nx":"nxbbbbbbbb"}],[],2000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa07 nxbbbbbbbb 00000002"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"links":2}}},
+     {"ev":["lpAck","AA:AA:AA:AA:AA:07","00000002","mala",true,2100],"emit":["a:aaaaaaaaaa07","nxbbbbbbbb"],"acts":["note aaaaaaaaaa07 nxbbbbbbbb identidad","cut aaaaaaaaaa07 identidad"],"wake":7100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"links":1,"mtu":247},"a:aaaaaaaaaa07":{"state":"SIN_ENLACE","links":0}}},
+     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],2200],"emit":["a:aaaaaaaaaa07"],"acts":[],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"links":1}}}
+    ]
+@@ -775,7 +797,7 @@
+     {"ev":["identified","AA:BB:CC:DD:EE:31","nxbbbbbbbb",1050],"emit":["a:aabbccddee31","nxbbbbbbbb"],"acts":[],"wake":0},
+     {"ev":["dropped","s","AA:BB:CC:DD:EE:31",1200],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+     {"ev":["sync",[{"mac":"AA:BB:CC:DD:EE:31","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:BB:CC:DD:EE:32","connected":true,"subscribed":true,"mtu":247,"nx":"nxbbbbbbbb"}],2000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee31 nxbbbbbbbb 00000001","lp aabbccddee32 nxbbbbbbbb 00000002"],"wake":8000},
+-    {"ev":["lpAck","AA:BB:CC:DD:EE:31","00000001","ok",true,2050],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb listo"],"wake":5050},
++    {"ev":["lpAck","AA:BB:CC:DD:EE:31","00000001","ok",true,2050],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee31 nxbbbbbbbb listo"],"wake":8000},
+     {"ev":["lpAck","AA:BB:CC:DD:EE:32","00000002","ok",true,2060],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee32 nxbbbbbbbb listo"],"wake":5050,"snap":{"nxbbbbbbbb":{"links":2}}},
+     {"ev":["dropped","s","AA:BB:CC:DD:EE:32",3000],"emit":["nxbbbbbbbb"],"acts":[],"wake":17050,"snap":{"nxbbbbbbbb":{"state":"LISTO","links":1}}}
+    ]
