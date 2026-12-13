@@ -8,6 +8,7 @@
 **Escrito:** 13-12-2026 10:14 México · por `session_011rdCWUuYvaCFdGjLftX4UW` (el relevo lo crea la revisora).
 Revisora: `session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
+- **APK 3341 publicada y verde** (puente etapa 2; los CAMBIOS f88af55 la corrigen, no se revierte).
 - **Coordinador cerrado:** nada nuevo en `docs/APROBACIONES.md` desde 08:42. TODO lo de abajo espera su APROBADO (al coordinador, vía la revisora).
 - Puente CAMBIOS: `claude/puente-cambios-1797169918` = **f88af55** (3 de 08:42 hechos). Etapa 3: `claude/puente9c-1797166254` = 9d32304c.
 - Rojas listas (diseño enviado a la revisora, con su visto; código solo con APROBADO):
