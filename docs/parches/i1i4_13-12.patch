@@ -1,0 +1,765 @@
+diff --git a/android/app/build.gradle b/android/app/build.gradle
+index 75b751f7..06b23d68 100644
+--- a/android/app/build.gradle
++++ b/android/app/build.gradle
+@@ -105,7 +105,6 @@ dependencies {
+     
+     implementation project(':capacitor-android')
+     implementation project(':capacitor-cordova-android-plugins')
+-    implementation project(':capacitor-nexo-auth')
+     implementation project(':nexo-ble')
+     
+     testImplementation "junit:junit:$junitVersion"
+diff --git a/android/settings.gradle b/android/settings.gradle
+index f467c73f..b6eb01bf 100644
+--- a/android/settings.gradle
++++ b/android/settings.gradle
+@@ -4,7 +4,5 @@ apply from: 'capacitor.settings.gradle'
+ // Luego incluir módulos que dependen de capacitor-android
+ include ':app'
+ include ':capacitor-cordova-android-plugins'
+-include ':capacitor-nexo-auth'
+ 
+ project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')
+-project(':capacitor-nexo-auth').projectDir = new File('../plugins/nexo-auth/android')
+diff --git a/plugins/nexo-auth/android/build.gradle b/plugins/nexo-auth/android/build.gradle
+deleted file mode 100644
+index fbb95b9c..00000000
+--- a/plugins/nexo-auth/android/build.gradle
++++ /dev/null
+@@ -1,49 +0,0 @@
+-plugins {
+-    id 'com.android.library'
+-    id 'org.jetbrains.kotlin.android'
+-}
+-
+-android {
+-    compileSdk 37
+-    
+-    defaultConfig {
+-        minSdk 22
+-        targetSdk 34
+-        versionCode 1
+-        versionName "1.0"
+-        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+-    }
+-    
+-    buildTypes {
+-        release {
+-            minifyEnabled false
+-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+-        }
+-    }
+-    
+-    compileOptions {
+-        sourceCompatibility JavaVersion.VERSION_17
+-        targetCompatibility JavaVersion.VERSION_17
+-    }
+-    
+-    namespace 'com.nexo.auth'
+-}
+-
+-dependencies {
+-    implementation "org.jetbrains.kotlin:kotlin-stdlib:1.9.0"
+-    implementation 'androidx.core:core-ktx:1.12.0'
+-    
+-    // ✅ FIX: Agregar AppCompat (requerido para AppCompatActivity)
+-    implementation 'androidx.appcompat:appcompat:1.6.1'
+-    
+-    implementation "androidx.biometric:biometric:1.1.0"
+-    
+-    // ✅ FIX: Agregar Security Crypto si se usa en el plugin
+-    implementation "androidx.security:security-crypto:1.1.0-alpha06"
+-    
+-    compileOnly project(':capacitor-android')
+-}
+-
+-kotlin {
+-    compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 }
+-}
+diff --git a/plugins/nexo-auth/android/build/intermediates/aapt_friendly_merged_manifests/debug/aapt/AndroidManifest.xml b/plugins/nexo-auth/android/build/intermediates/aapt_friendly_merged_manifests/debug/aapt/AndroidManifest.xml
+deleted file mode 100644
+index 24426f7e..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/aapt_friendly_merged_manifests/debug/aapt/AndroidManifest.xml
++++ /dev/null
+@@ -1,7 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-    package="com.nexo.auth" >
+-
+-    <uses-sdk android:minSdkVersion="22" />
+-
+-</manifest>
+\ No newline at end of file
+diff --git a/plugins/nexo-auth/android/build/intermediates/aapt_friendly_merged_manifests/debug/aapt/output-metadata.json b/plugins/nexo-auth/android/build/intermediates/aapt_friendly_merged_manifests/debug/aapt/output-metadata.json
+deleted file mode 100644
+index 6e31c6ac..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/aapt_friendly_merged_manifests/debug/aapt/output-metadata.json
++++ /dev/null
+@@ -1,18 +0,0 @@
+-{
+-  "version": 3,
+-  "artifactType": {
+-    "type": "AAPT_FRIENDLY_MERGED_MANIFESTS",
+-    "kind": "Directory"
+-  },
+-  "applicationId": "com.nexo.auth",
+-  "variantName": "debug",
+-  "elements": [
+-    {
+-      "type": "SINGLE",
+-      "filters": [],
+-      "attributes": [],
+-      "outputFile": "AndroidManifest.xml"
+-    }
+-  ],
+-  "elementType": "File"
+-}
+\ No newline at end of file
+diff --git a/plugins/nexo-auth/android/build/intermediates/aar_metadata/debug/aar-metadata.properties b/plugins/nexo-auth/android/build/intermediates/aar_metadata/debug/aar-metadata.properties
+deleted file mode 100644
+index 776557e1..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/aar_metadata/debug/aar-metadata.properties
++++ /dev/null
+@@ -1,5 +0,0 @@
+-aarFormatVersion=1.0
+-aarMetadataVersion=1.0
+-minCompileSdk=1
+-minCompileSdkExtension=0
+-minAndroidGradlePluginVersion=1.0.0
+diff --git a/plugins/nexo-auth/android/build/intermediates/compile_r_class_jar/debug/R.jar b/plugins/nexo-auth/android/build/intermediates/compile_r_class_jar/debug/R.jar
+deleted file mode 100644
+index 23dcbd586acd00cb33c8ad83fa8c572c5eb057fa..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 270
+zcmWIWW@cdk14Rx+CN|x^n@vC-2#W%7a(=FUUTQ_Yeqw1!hJKJ<a!z7#@u`2i_5tNg
+z7`PZ2_|a6bGcYnT2xKLeCF<uS=B4ZVCuOB3m#{N1GcvH*Waed-*fBCNYiNe?Ft9SP
+zaWSwkuro5SIOnING8i&20l6T+2xI|efix$OCkUh&fi$bub_R}(AbAFc0B=Sn24)Bw
+ho3kM@3=B&eK`b;ULOc=R&B_Ln1R3rOq_=`N3;+jyFJu4!
+
+diff --git a/plugins/nexo-auth/android/build/intermediates/compile_symbol_list/debug/R.txt b/plugins/nexo-auth/android/build/intermediates/compile_symbol_list/debug/R.txt
+deleted file mode 100644
+index e69de29b..00000000
+diff --git a/plugins/nexo-auth/android/build/intermediates/incremental/debug/packageDebugResources/compile-file-map.properties b/plugins/nexo-auth/android/build/intermediates/incremental/debug/packageDebugResources/compile-file-map.properties
+deleted file mode 100644
+index d6a93fb6..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/incremental/debug/packageDebugResources/compile-file-map.properties
++++ /dev/null
+@@ -1 +0,0 @@
+-#Sun Apr 12 04:38:18 UTC 2026
+diff --git a/plugins/nexo-auth/android/build/intermediates/incremental/debug/packageDebugResources/merger.xml b/plugins/nexo-auth/android/build/intermediates/incremental/debug/packageDebugResources/merger.xml
+deleted file mode 100644
+index d81b2d52..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/incremental/debug/packageDebugResources/merger.xml
++++ /dev/null
+@@ -1,2 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<merger version="3"><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="main$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/workspaces/nexo-app/plugins/nexo-auth/android/src/main/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="main" generated-set="main$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/workspaces/nexo-app/plugins/nexo-auth/android/src/main/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="debug$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/workspaces/nexo-app/plugins/nexo-auth/android/src/debug/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="debug" generated-set="debug$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/workspaces/nexo-app/plugins/nexo-auth/android/src/debug/res"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="generated$Generated" generated="true" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/workspaces/nexo-app/plugins/nexo-auth/android/build/generated/res/resValues/debug"/></dataSet><dataSet aapt-namespace="http://schemas.android.com/apk/res-auto" config="generated" generated-set="generated$Generated" ignore_pattern="!.svn:!.git:!.ds_store:!*.scc:.*:&lt;dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~"><source path="/workspaces/nexo-app/plugins/nexo-auth/android/build/generated/res/resValues/debug"/></dataSet><mergedItems/></merger>
+\ No newline at end of file
+diff --git a/plugins/nexo-auth/android/build/intermediates/local_only_symbol_list/debug/R-def.txt b/plugins/nexo-auth/android/build/intermediates/local_only_symbol_list/debug/R-def.txt
+deleted file mode 100644
+index 78ac5b8b..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/local_only_symbol_list/debug/R-def.txt
++++ /dev/null
+@@ -1,2 +0,0 @@
+-R_DEF: Internal format may change without notice
+-local
+diff --git a/plugins/nexo-auth/android/build/intermediates/manifest_merge_blame_file/debug/manifest-merger-blame-debug-report.txt b/plugins/nexo-auth/android/build/intermediates/manifest_merge_blame_file/debug/manifest-merger-blame-debug-report.txt
+deleted file mode 100644
+index 9f31f42d..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/manifest_merge_blame_file/debug/manifest-merger-blame-debug-report.txt
++++ /dev/null
+@@ -1,7 +0,0 @@
+-1<?xml version="1.0" encoding="utf-8"?>
+-2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-3    package="com.nexo.auth" >
+-4
+-5    <uses-sdk android:minSdkVersion="22" />
+-6
+-7</manifest>
+diff --git a/plugins/nexo-auth/android/build/intermediates/merged_manifest/debug/AndroidManifest.xml b/plugins/nexo-auth/android/build/intermediates/merged_manifest/debug/AndroidManifest.xml
+deleted file mode 100644
+index 24426f7e..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/merged_manifest/debug/AndroidManifest.xml
++++ /dev/null
+@@ -1,7 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+-    package="com.nexo.auth" >
+-
+-    <uses-sdk android:minSdkVersion="22" />
+-
+-</manifest>
+\ No newline at end of file
+diff --git a/plugins/nexo-auth/android/build/intermediates/navigation_json/debug/navigation.json b/plugins/nexo-auth/android/build/intermediates/navigation_json/debug/navigation.json
+deleted file mode 100644
+index 0637a088..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/navigation_json/debug/navigation.json
++++ /dev/null
+@@ -1 +0,0 @@
+-[]
+\ No newline at end of file
+diff --git a/plugins/nexo-auth/android/build/intermediates/symbol_list_with_package_name/debug/package-aware-r.txt b/plugins/nexo-auth/android/build/intermediates/symbol_list_with_package_name/debug/package-aware-r.txt
+deleted file mode 100644
+index ddb2df8e..00000000
+--- a/plugins/nexo-auth/android/build/intermediates/symbol_list_with_package_name/debug/package-aware-r.txt
++++ /dev/null
+@@ -1 +0,0 @@
+-com.nexo.auth
+diff --git a/plugins/nexo-auth/android/build/outputs/logs/manifest-merger-debug-report.txt b/plugins/nexo-auth/android/build/outputs/logs/manifest-merger-debug-report.txt
+deleted file mode 100644
+index d7e8082f..00000000
+--- a/plugins/nexo-auth/android/build/outputs/logs/manifest-merger-debug-report.txt
++++ /dev/null
+@@ -1,16 +0,0 @@
+--- Merging decision tree log ---
+-manifest
+-ADDED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml:2:13-83
+-INJECTED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml:2:13-83
+-	package
+-		INJECTED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml
+-	xmlns:android
+-		ADDED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml:2:23-81
+-uses-sdk
+-INJECTED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml reason: use-sdk injection requested
+-INJECTED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml
+-INJECTED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml
+-	android:targetSdkVersion
+-		INJECTED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml
+-	android:minSdkVersion
+-		INJECTED from /workspaces/nexo-app/plugins/nexo-auth/android/build/intermediates/tmp/ProcessLibraryManifest/debug/tempAndroidManifest16755188604108957860.xml
+diff --git a/plugins/nexo-auth/android/src/main/java/com/nexo/auth/AuthPlugin.kt b/plugins/nexo-auth/android/src/main/java/com/nexo/auth/AuthPlugin.kt
+deleted file mode 100644
+index 339739d3..00000000
+--- a/plugins/nexo-auth/android/src/main/java/com/nexo/auth/AuthPlugin.kt
++++ /dev/null
+@@ -1,241 +0,0 @@
+-  package com.nexo.auth
+-
+-import android.content.Context
+-import android.content.SharedPreferences
+-import android.security.keystore.KeyGenParameterSpec
+-import android.security.keystore.KeyProperties
+-import android.util.Base64
+-import androidx.biometric.BiometricManager
+-import androidx.biometric.BiometricPrompt
+-import androidx.core.content.ContextCompat
+-import androidx.fragment.app.FragmentActivity
+-import com.getcapacitor.JSObject
+-import com.getcapacitor.Plugin
+-import com.getcapacitor.PluginCall
+-import com.getcapacitor.PluginMethod
+-import com.getcapacitor.annotation.CapacitorPlugin
+-import java.security.KeyStore
+-import javax.crypto.Cipher
+-import javax.crypto.KeyGenerator
+-import javax.crypto.SecretKey
+-import javax.crypto.spec.IvParameterSpec
+-
+-@CapacitorPlugin(name = "NexoAuth")
+-class AuthPlugin : Plugin() {
+-    private val PREFS_NAME = "nexo_secure_identity"
+-    private val KEY_ALIAS = "nexo_identity_key"
+-    private val ANDROID_KEYSTORE = "AndroidKeyStore"
+-    private val IDENTITY_KEY = "encrypted_identity"
+-    private val IV_KEY = "identity_iv"
+-
+-    private val prefs: SharedPreferences by lazy {
+-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+-    }
+-
+-    @PluginMethod
+-    fun isAvailable(call: PluginCall) {
+-        val biometricManager = BiometricManager.from(context)
+-        
+-        val canAuth = biometricManager.canAuthenticate(
+-            BiometricManager.Authenticators.BIOMETRIC_STRONG or 
+-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+-        )
+-        
+-        val ret = JSObject()
+-        ret.put("available", canAuth == BiometricManager.BIOMETRIC_SUCCESS)
+-        ret.put("biometric", canAuth == BiometricManager.BIOMETRIC_SUCCESS)
+-        ret.put("deviceCredential", true) // Siempre disponible como fallback
+-        
+-        call.resolve(ret)
+-    }
+-
+-    @PluginMethod
+-    fun authenticate(call: PluginCall) {
+-        val title = call.getString("title", "Desbloquear NEXO")
+-        val subtitle = call.getString("subtitle", "Verifica tu identidad")
+-
+-        // Verificar si tenemos identidad configurada
+-        if (!prefs.contains(IDENTITY_KEY)) {
+-            call.reject("NO_IDENTITY_CONFIGURED", "No hay identidad guardada. Configura primero.")
+-            return
+-        }
+-
+-        val activity = activity as? FragmentActivity
+-        if (activity == null) {
+-            call.reject("NO_ACTIVITY", "No se pudo obtener FragmentActivity")
+-            return
+-        }
+-
+-        val executor = ContextCompat.getMainExecutor(context)
+-        
+-        val callback = object : BiometricPrompt.AuthenticationCallback() {
+-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+-                try {
+-                    val identity = decryptIdentity(result.cryptoObject?.cipher)
+-                    val ret = JSObject()
+-                    ret.put("success", true)
+-                    ret.put("identity", identity)
+-                    ret.put("method", if (result.authenticationType == BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC) 
+-                        "biometric" else "device_credential")
+-                    call.resolve(ret)
+-                } catch (e: Exception) {
+-                    call.reject("DECRYPTION_ERROR", e.message)
+-                }
+-            }
+-
+-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+-                when (errorCode) {
+-                    BiometricPrompt.ERROR_USER_CANCELED,
+-                    BiometricPrompt.ERROR_NEGATIVE_BUTTON -> {
+-                        call.reject("CANCELLED", "Usuario canceló la autenticación")
+-                    }
+-                    BiometricPrompt.ERROR_NO_BIOMETRICS,
+-                    BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> {
+-                        call.reject("NO_CREDENTIALS", "No hay biometría ni PIN configurados")
+-                    }
+-                    else -> {
+-                        call.reject("AUTH_ERROR_$errorCode", errString.toString())
+-                    }
+-                }
+-            }
+-
+-            override fun onAuthenticationFailed() {
+-                // Intento fallido (huella no reconocida), pero no error crítico
+-                // Android reintentará automáticamente
+-            }
+-        }
+-
+-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+-            .setTitle(title!!)
+-            .setSubtitle(subtitle!!)
+-            .setAllowedAuthenticators(
+-                BiometricManager.Authenticators.BIOMETRIC_STRONG or 
+-                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+-            )
+-            .setConfirmationRequired(false) // Más rápido para UX
+-            .build()
+-
+-        try {
+-            val cipher = getDecryptCipher()
+-            val cryptoObject = BiometricPrompt.CryptoObject(cipher)
+-            val prompt = BiometricPrompt(activity, executor, callback)
+-            
+-            prompt.authenticate(promptInfo, cryptoObject)
+-        } catch (e: Exception) {
+-            call.reject("CRYPTO_ERROR", "Error al preparar cifrado: ${e.message}")
+-        }
+-    }
+-
+-    @PluginMethod
+-    fun setupIdentity(call: PluginCall) {
+-        val identityId = call.getString("identityId")
+-        if (identityId.isNullOrEmpty()) {
+-            call.reject("NO_IDENTITY_ID", "Se requiere identityId")
+-            return
+-        }
+-
+-        try {
+-            // Generar clave protegida por biometría
+-            generateKey()
+-            
+-            // Encriptar y guardar
+-            val cipher = getEncryptCipher()
+-            val encrypted = cipher.doFinal(identityId.toByteArray(Charsets.UTF_8))
+-            
+-            prefs.edit()
+-                .putString(IDENTITY_KEY, Base64.encodeToString(encrypted, Base64.DEFAULT))
+-                .putString(IV_KEY, Base64.encodeToString(cipher.iv, Base64.DEFAULT))
+-                .apply()
+-            
+-            val ret = JSObject()
+-            ret.put("success", true)
+-            ret.put("configured", true)
+-            call.resolve(ret)
+-            
+-        } catch (e: Exception) {
+-            call.reject("SETUP_ERROR", e.message)
+-        }
+-    }
+-
+-    @PluginMethod
+-    fun clearIdentity(call: PluginCall) {
+-        prefs.edit().clear().apply()
+-        
+-        // Eliminar clave del Keystore
+-        try {
+-            val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
+-            keyStore.load(null)
+-            if (keyStore.containsAlias(KEY_ALIAS)) {
+-                keyStore.deleteEntry(KEY_ALIAS)
+-            }
+-        } catch (e: Exception) {
+-            // Ignorar errores de limpieza
+-        }
+-        
+-        call.resolve()
+-    }
+-
+-    private fun generateKey() {
+-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
+-        keyStore.load(null)
+-        
+-        // Eliminar clave anterior si existe
+-        if (keyStore.containsAlias(KEY_ALIAS)) {
+-            keyStore.deleteEntry(KEY_ALIAS)
+-        }
+-        
+-        val keyGenerator = KeyGenerator.getInstance(
+-            KeyProperties.KEY_ALGORITHM_AES,
+-            ANDROID_KEYSTORE
+-        )
+-        
+-        val spec = KeyGenParameterSpec.Builder(
+-            KEY_ALIAS,
+-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+-        )
+-            .setBlockModes(KeyProperties.BLOCK_MODE_CBC)
+-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_PKCS7)
+-            .setKeySize(256)
+-            .setUserAuthenticationRequired(true) // CRÍTICO: Requiere auth biométrico/PIN
+-            .setInvalidatedByBiometricEnrollment(true)
+-            .build()
+-        
+-        keyGenerator.init(spec)
+-        keyGenerator.generateKey()
+-    }
+-
+-    private fun getEncryptCipher(): Cipher {
+-        val cipher = Cipher.getInstance("AES/CBC/PKCS7Padding")
+-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
+-        keyStore.load(null)
+-        val key = keyStore.getKey(KEY_ALIAS, null) as SecretKey
+-        cipher.init(Cipher.ENCRYPT_MODE, key)
+-        return cipher
+-    }
+-
+-    private fun getDecryptCipher(): Cipher {
+-        val cipher = Cipher.getInstance("AES/CBC/PKCS7Padding")
+-        val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE)
+-        keyStore.load(null)
+-        val key = keyStore.getKey(KEY_ALIAS, null) as SecretKey
+-        
+-        val ivString = prefs.getString(IV_KEY, null)
+-            ?: throw IllegalStateException("No IV found")
+-        val iv = Base64.decode(ivString, Base64.DEFAULT)
+-        
+-        cipher.init(Cipher.DECRYPT_MODE, key, IvParameterSpec(iv))
+-        return cipher
+-    }
+-
+-    private fun decryptIdentity(cipher: Cipher?): String {
+-        if (cipher == null) throw IllegalStateException("No cipher provided")
+-        
+-        val encryptedString = prefs.getString(IDENTITY_KEY, null)
+-            ?: throw IllegalStateException("No identity stored")
+-        
+-        val encrypted = Base64.decode(encryptedString, Base64.DEFAULT)
+-        val decrypted = cipher.doFinal(encrypted)
+-        
+-        return String(decrypted, Charsets.UTF_8)
+-    }
+-}
+diff --git a/plugins/nexo-auth/package.json b/plugins/nexo-auth/package.json
+deleted file mode 100644
+index fc798e2c..00000000
+--- a/plugins/nexo-auth/package.json
++++ /dev/null
+@@ -1,23 +0,0 @@
+-{
+-  "name": "nexo-auth",
+-  "version": "1.0.0",
+-  "description": "NEXO Biometric Auth + Android Keystore",
+-  "main": "dist/plugin.cjs.js",
+-  "module": "dist/esm/index.js",
+-  "types": "dist/esm/index.d.ts",
+-  "scripts": {
+-    "build": "npm run clean && tsc && rollup -c rollup.config.js",
+-    "clean": "rimraf ./dist",
+-    "watch": "tsc --watch"
+-  },
+-  "dependencies": {
+-    "@capacitor/core": "latest"
+-  },
+-  "devDependencies": {
+-    "@capacitor/android": "latest",
+-    "@capacitor/ios": "latest",
+-    "rimraf": "^3.0.2",
+-    "rollup": "^2.32.0",
+-    "typescript": "~4.1.5"
+-  }
+-}
+diff --git a/plugins/nexo-auth/src/definitions.ts b/plugins/nexo-auth/src/definitions.ts
+deleted file mode 100644
+index b6da26d0..00000000
+--- a/plugins/nexo-auth/src/definitions.ts
++++ /dev/null
+@@ -1,27 +0,0 @@
+-export interface BiometricOptions {
+-  title?: string;
+-  subtitle?: string;
+-}
+-
+-export interface AuthResult {
+-  success: boolean;
+-  identity: string;
+-  method: 'biometric' | 'device_credential';
+-}
+-
+-export interface NexoAuthPlugin {
+-  isAvailable(): Promise<{ 
+-    available: boolean; 
+-    biometric: boolean; 
+-    deviceCredential: boolean 
+-  }>;
+-  
+-  authenticate(options?: BiometricOptions): Promise<AuthResult>;
+-  
+-  setupIdentity(options: { identityId: string }): Promise<{ 
+-    success: boolean; 
+-    configured: boolean 
+-  }>;
+-  
+-  clearIdentity(): Promise<void>;
+-}
+diff --git a/plugins/nexo-auth/src/index.ts b/plugins/nexo-auth/src/index.ts
+deleted file mode 100644
+index e47c7d34..00000000
+--- a/plugins/nexo-auth/src/index.ts
++++ /dev/null
+@@ -1,9 +0,0 @@
+-import { registerPlugin } from '@capacitor/core';
+-import type { NexoAuthPlugin } from './definitions';
+-
+-const NexoAuth = registerPlugin<NexoAuthPlugin>('NexoAuth', {
+-  web: () => import('./web').then(m => new m.NexoAuthWeb()),
+-});
+-
+-export * from './definitions';
+-export { NexoAuth };
+diff --git a/plugins/nexo-auth/src/web.ts b/plugins/nexo-auth/src/web.ts
+deleted file mode 100644
+index 4eca2d9a..00000000
+--- a/plugins/nexo-auth/src/web.ts
++++ /dev/null
+@@ -1,18 +0,0 @@
+- import { WebPlugin } from '@capacitor/core';
+-import type { NexoAuthPlugin, AuthResult, BiometricOptions } from './definitions';
+-
+-export class NexoAuthWeb extends WebPlugin implements NexoAuthPlugin {
+-  async isAvailable() {
+-    return { available: false, biometric: false, deviceCredential: false };
+-  }
+-
+-  async authenticate(): Promise<AuthResult> {
+-    throw new Error('Biometric auth not available on web');
+-  }
+-
+-  async setupIdentity() {
+-    throw new Error('Biometric setup not available on web');
+-  }
+-
+-  async clearIdentity() {}
+-}
+diff --git a/src/vault/e2e_proto.js b/src/vault/e2e_proto.js
+index 48a0c1f7..ede0a9ee 100644
+--- a/src/vault/e2e_proto.js
++++ b/src/vault/e2e_proto.js
+@@ -13,14 +13,14 @@ import { ratchetIsE2, ratchetEncryptText, ratchetEncryptB64, ratchetDecryptText,
+ 
+ export var E1_GRACE_MS = 26 * 3600000;
+ // SEG-4 (07-12, sesión de seguridad): RETIRO DEL PROTOCOLO 1 (sin anti-repetición, sin datos del sobre atados, ✓✓ sin firma). Desde esta
+-// fecha (15-01-2027, hora de México) no se acepta el 1 ni para mensajes ni para confirmaciones, ni se cifra con él: lo que se escriba a
++// fecha (18-12-2026, hora de México; I1 del plan, antes 15-01-2027) no se acepta el 1 ni para mensajes ni para confirmaciones, ni se cifra con él: lo que se escriba a
+ // un contacto que siga en el 1 queda ⏳ (no se pierde) y sale en cuanto actualice (protocolo 2). Antes de la fecha, cada vez que un
+ // contacto en el 1 aparece se le pide su paquete del 2 (kx con rq: ble_keys._p2Upgrade) y su chat avisa «actualiza Nexbeat».
+ // Pruebas: window.NEXO_E1_CUTOFF (ms) adelanta la fecha.
+-export var E1_CUTOFF_MS = Date.UTC(2027, 0, 15, 6, 0, 0);
++export var E1_CUTOFF_MS = Date.UTC(2026, 11, 18, 6, 0, 0); // 18 de diciembre de 2026, 00:00 hora de México
+ export function e1CutoffMs() { var w = (typeof window !== 'undefined') ? Number(window.NEXO_E1_CUTOFF) : 0; return w > 0 ? w : E1_CUTOFF_MS; }
+ export function e1Retired(now) { return (now || Date.now()) >= e1CutoffMs(); }
+-// Prueba destructiva 3248 (decisión A del dueño, 08-12): se deja de CIFRAR con el 1 ya (no el 15-01): un paquete E1 se podía repetir y
++// Prueba destructiva 3248 (decisión A del dueño, 08-12): se deja de CIFRAR con el 1 ya (no el día del corte): un paquete E1 se podía repetir y
+ // devolver al que lo mandó como si fuera del otro (la llave del par es la misma en los dos sentidos y el sobre no ata quién lo manda).
+ // Recibir del 1 sigue hasta e1CutoffMs (lo que ya iba en camino). Pruebas: window.NEXO_E1_SEND_CUTOFF (ms).
+ export var E1_SEND_CUTOFF_MS = Date.UTC(2026, 11, 8, 6, 0, 0); // 8 de diciembre de 2026, 00:00 hora de México
+@@ -29,6 +29,38 @@ export function e1SendRetired(now) { return (now || Date.now()) >= e1SendCutoffM
+ 
+ function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
+ 
++// I1 (plan de seguridad S1): el 1 no detecta repeticiones: el mismo paquete cifrado podía volver a entrar con OTRO id de mensaje y
++// salir como mensaje nuevo. Cada paquete E1 abierto deja su huella (SHA-256, 16 bytes) unos días; uno igual que vuelve es 'DUP'
++// (el mismo trato que una repetición del 2: se confirma si ya está guardado y no se muestra otra vez). Las huellas se borran por
++// antigüedad (E1_SEEN_MS) y con tope; pasado el corte ya no entra nada del 1.
++export var E1_SEEN_MS = 8 * 86400000;
++var E1_SEEN_KEY = 'nexo_e1_seen', E1_SEEN_MAX = 4000, _e1Seen = null;
++function _e1SeenLoad() {
++  if (_e1Seen) return _e1Seen;
++  _e1Seen = {};
++  try { var o = JSON.parse(localStorage.getItem(E1_SEEN_KEY) || '{}'); if (o && typeof o === 'object') _e1Seen = o; } catch (e) {}
++  return _e1Seen;
++}
++function _e1SeenSave() {
++  var now = Date.now(), ks = Object.keys(_e1Seen);
++  ks.forEach(function(k) { if (!(now - _e1Seen[k] < E1_SEEN_MS)) delete _e1Seen[k]; });
++  ks = Object.keys(_e1Seen);
++  if (ks.length > E1_SEEN_MAX) ks.sort(function(a, b) { return _e1Seen[a] - _e1Seen[b]; }).slice(0, ks.length - E1_SEEN_MAX).forEach(function(k) { delete _e1Seen[k]; });
++  try { localStorage.setItem(E1_SEEN_KEY, JSON.stringify(_e1Seen)); } catch (e) {}
++}
++async function _e1Print(packed) {
++  var h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(packed))));
++  var o = ''; for (var i = 0; i < 16; i++) o += (h[i] < 16 ? '0' : '') + h[i].toString(16);
++  return o;
++}
++async function _e1Open(packed, open) {
++  var fp = await _e1Print(packed), seen = _e1SeenLoad();
++  if (seen[fp] && Date.now() - seen[fp] < E1_SEEN_MS) { var e = new Error('Paquete del protocolo 1 repetido'); e.code = 'DUP'; throw e; }
++  var r = await open(packed);
++  seen[fp] = Date.now(); _e1SeenSave();
++  return r;
++}
++
+ export function e2eAnyEncrypted(s) { return e2eIsEncrypted(s) || ratchetIsE2(s); }
+ export function e2eOuterAd(from, to, id) { return _nid(from) + '|' + _nid(to) + '|' + String(id || ''); }
+ 
+@@ -42,14 +74,14 @@ export function e2eAllowsE1(contact) {
+ export function e2eSealText(t, text, ad) { return t.proto === 2 ? ratchetEncryptText(t.nx, t.key, text, ad) : e2eEncryptText(t.key, text); }
+ export function e2eSealB64(t, b64, ad) { return t.proto === 2 ? ratchetEncryptB64(t.nx, t.key, b64, ad) : e2eEncryptB64(t.key, b64); }
+ 
+-// Devuelven { text | b64, senderKey, proto, dup }. Errores del protocolo 2 con code 'DUP' o 'BAD'.
++// Devuelven { text | b64, senderKey, proto, dup }. Errores del protocolo 2 con code 'DUP' o 'BAD'; del 1, 'DUP' si se repite (I1).
+ export async function e2eOpenText(fromNx, packed, ad) {
+-  var r = ratchetIsE2(packed) ? await ratchetDecryptText(fromNx, packed, ad) : await e2eDecryptText(packed);
++  var r = ratchetIsE2(packed) ? await ratchetDecryptText(fromNx, packed, ad) : await _e1Open(packed, e2eDecryptText);
+   r.proto = ratchetIsE2(packed) ? 2 : 1;
+   return r;
+ }
+ export async function e2eOpenToB64(fromNx, packed, ad) {
+-  var r = ratchetIsE2(packed) ? await ratchetDecryptToB64(fromNx, packed, ad) : await e2eDecryptToB64(packed);
++  var r = ratchetIsE2(packed) ? await ratchetDecryptToB64(fromNx, packed, ad) : await _e1Open(packed, e2eDecryptToB64);
+   r.proto = ratchetIsE2(packed) ? 2 : 1;
+   return r;
+ }
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index b087c766..448c4ac3 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -59,6 +59,7 @@ const SCENARIOS = [
+   { name: '29-11 (contrato G.1; diag. S24 28-11 15:24 «todos en pausa 14959 s» y Redmi 16:36, 2 textos 70 min sin ✓✓): la pausa de un relé es por CLASE de evento: el «no» a un sobre pesado pausa solo lo pesado (los textos y ✓✓ siguen saliendo); un «no» de política a lo ligero se sondea a los 15 min (no 6 h); «rate-limited» pausa todo; el diagnóstico trae cada pausa con tipo, texto del «no», desde y hasta, y la intensidad de la señal; un solo clasificador. Contraprueba: la build anterior rechaza el texto («todos en pausa»)', args: ['relepausa.js'], tag: 'RELEPAUSA', checks: { resultado: (v) => v === 'OK' } },
+   { name: '01-12 (diag. S24/S23 3190 30-11: damus «banned» justo al volver a la app): sin saludos dobles; 06-12: a los dormidos ya no se les saluda (ni en fila)', args: ['saludoreparto.js'], tag: 'SALUDOREPARTO', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'PRESENCIA EN LOS RELÉS (06-12, docs/PRESENCIA_RELES.md; diag. S24 3229: 465 saludos/h, relés «too many gift wraps», textos 173 s en espera): 1 h con 30 y 60 contactos: UN aviso de presencia por persona (entrar/salir), saludos solo por acción (pregunta al abrir el chat, una por contacto y entrada) y sin contestar saludos; no crecen con la lista, pico < 10/min por relé, en línea al abrir el chat en < 5 s, los textos salen (3231: 1110 saludos/h, pico 31; contrapruebas: contestar todo, saludar a todos o repreguntar al reabrir → rojo)', args: ['traficoreles.js'], tag: 'TRAFICORELES', checks: { resultado: (v) => v === 'OK' } },
++  { name: 'E1 REPETIDO CON OTRO ID (I1, seguridad S1): el mismo paquete cifrado del protocolo 1 reinyectado con otro id de mensaje no entra otra vez (contraprueba sin el arreglo: 2 copias)', args: ['e1repetido.js'], tag: 'E1REPETIDO', logs: 'last_logs_e1repetido.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'SEG-4 RETIRO DEL PROTOCOLO 1 (07-12, sesión de seguridad): antes del corte (15-01-2027) un contacto en el 1 lleva el aviso «actualiza Nexbeat» y se le pide su paquete del 2 al aparecer (sube solo); pasada la fecha no se cifra con el 1 (queda ⏳, no llega en el 1), su mensaje con el 1 se descarta y su ✓✓ sin firma no vale; al dar su paquete, lo ⏳ sale y llega (base: cifra con el 1)', args: ['protoretiro.js'], tag: 'PROTORETIRO', logs: 'last_logs_protoretiro.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'SEG-3 REPARTO DE ETIQUETAS (07-12, sesión de seguridad): cada etiqueta de un contacto que publica repartido (tk) se escucha solo en su par de relés (2 de 4, por hash; vector común con el nativo) y el relé que pide identificarse solo recibe firmas de las claves que escucha en él; 10+10 textos llegan igual que sin reparto y, caído uno del par, sigue llegando (base: cada etiqueta en los 4 relés)', args: ['reparto.js'], tag: 'REPARTO', logs: 'last_logs_reparto.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: '(b)7 «A TU RELÉ X NO LLEGO» (09-12, diag. S24 c283 3251: relés que no abrían desde el Wi-Fi del dueño): con el par de la etiqueta de hoy sin abrir desde la red de A (B sí lo lee), A dice qué relés no le abren (aviso de presencia), B escucha lo de A en todos sus relés (y su nativo: rf = 0) y lo confirma (te); 3 textos de A llegan; B→A sigue; al volver a abrir, otra vez solo el par (base: ningún texto en 90 s)', args: ['nollego.js'], tag: 'NOLLEGO', logs: 'last_logs_nollego.txt', checks: { resultado: (v) => v === 'OK' } },
+diff --git a/tests/sim/e1repetido.js b/tests/sim/e1repetido.js
+new file mode 100644
+index 00000000..682d9100
+--- /dev/null
++++ b/tests/sim/e1repetido.js
+@@ -0,0 +1,87 @@
++// I1 (plan de seguridad S1, cola 13-12): el protocolo 1 no detecta repeticiones ni ata el id del sobre: el MISMO paquete cifrado de un
++// mensaje, reenviado con OTRO id, entraba como mensaje nuevo. B (app vieja, aún en el 1) manda «E1-uno»; A lo recibe; se reinyecta
++// el mismo paquete con otro msgId → A debe seguir con UNA sola copia (src/vault/e2e_proto.js: huella de cada E1 abierto).
++// Contraprueba (sin el arreglo): 2 copias. Uso: node e1repetido.js <dir_build>
++'use strict';
++const fs = require('fs');
++const path = require('path');
++const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
++const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
++
++const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
++const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 0, asymmetric: true };
++const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
++class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
++const logs = [];
++async function boot(name, native) {
++  native.listeners = new Map();
++  const vc = new VirtualConsole();
++  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
++  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
++    url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
++    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
++  });
++  const win = dom.window;
++  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
++  await sleep(800);
++  return { name, native, win };
++}
++const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
++async function openChat(p) { click(p.win, p.win.document.querySelector('#main-contacts-list .ble-contact-row')); await sleep(600); }
++async function closeChat(p) { p.win.dispatchEvent(new p.win.CustomEvent('nexo:ble:closeChat', { detail: {} })); await sleep(300); }
++function sendText(p, t) { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); }
++async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; } catch (e) {} await sleep(250); } return null; }
++const banner = (p) => ((p.win.document.querySelector('#e2e-banner .e2e-text') || {}).textContent || '');
++
++(async () => {
++  const r = { prueba: 'e1repetido', build: path.basename(buildDir) };
++  const radio = new Radio();
++  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
++  radio.add(nA); radio.add(nB); nA.load(); nB.load();
++  const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
++  A.win.bleInterface.togglePanel();
++  let add = null;
++  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
++  click(A.win, add); await sleep(2500);
++  A.win.bleInterface.togglePanel();
++  const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
++  await openChat(A); sendText(A, 'hola'); await sleep(2500); await closeChat(A);
++  const biA = A.win.bleInterface, biB = B.win.bleInterface;
++  r.B_conoce_A_s = await waitFor(() => (B.win.vaultLoadContacts().find((c) => String(c.nexoId).toLowerCase() === idA) || {}).proto === 2, 15000);
++  // B es una app vieja que aún cifra con el 1 (antes del corte de recibir): se fuerza en B y A aún acepta el 1
++  A.win.NEXO_E1_CUTOFF = Date.now() + 30 * 86400000; B.win.NEXO_E1_CUTOFF = Date.now() + 30 * 86400000; B.win.NEXO_E1_SEND_CUTOFF = Date.now() + 30 * 86400000;
++  const forzar1 = (p, nx) => { const cs = p.win.vaultLoadContacts(); const c = cs.find((x) => String(x.nexoId).toLowerCase() === nx); delete c.proto; delete c.proto2At; p.win.vaultSaveContacts(cs); };
++  forzar1(B, idA); forzar1(A, idB);
++  biB._notePeerBundle = function () { return Promise.resolve(false); };
++  biA._notePeerBundle = function () { return Promise.resolve(false); };
++  r.B_cifra_con_1 = !!(biB.ackSystem._target(null, idA) && biB.ackSystem._target(null, idA).proto !== 2);
++  // A guarda lo que le llega (lo que capturaría quien escucha por el aire)
++  const caps = [];
++  const realPre = biA._prePayload.bind(biA);
++  biA._prePayload = function (d) { try { const c = String((d && (d.content || d.data)) || ''); if (c.indexOf('"type":"chat"') >= 0) caps.push(Object.assign({}, d)); } catch (e) {} return realPre(d); };
++  biA._setupNativePayloadListener();
++  const B_chat = async () => { click(B.win, B.win.document.querySelector('#main-contacts-list .ble-contact-row')); await sleep(600); };
++  await B_chat(); sendText(B, 'E1-uno'); await sleep(500);
++  const mine = async () => (await A.win.vaultLoadMessages(idB)).filter((m) => m.content === 'E1-uno');
++  r.llega_s = await waitFor(async () => (await mine()).length === 1, 20000);
++  const first = (await mine())[0] || {};
++  const cap = caps.find((d) => String(d.content || d.data).indexOf(first.id || first.msgId || '@@') >= 0) || caps[caps.length - 1];
++  r.capturado = !!cap;
++  let pj = null; try { pj = JSON.parse(cap.content || cap.data); } catch (e) {}
++  r.era_e1 = !!(pj && pj.payload && typeof pj.payload.text === 'string' && !/^E2/.test(pj.payload.text));
++  // I1: el MISMO paquete cifrado vuelve con otro id de mensaje → no debe aparecer otra vez
++  if (pj) {
++    pj.msgId = 'rep' + Date.now().toString(36); if (pj.payload) { pj.payload.id = pj.msgId; pj.payload.msgId = pj.msgId; }
++    const s = JSON.stringify(pj);
++    await realPre(Object.assign({}, cap, { content: s, data: s })).then((d) => { if (d) biA._handlePayload(d); });
++  }
++  await sleep(3000);
++  r.copias = (await mine()).length;
++  r.I1_no_se_repite = r.copias === 1;
++  r.errores = logs.filter((l) => /TypeError|undefined is not/.test(l)).slice(0, 4);
++  const ok = r.B_cifra_con_1 && r.llega_s !== null && r.capturado && r.era_e1 && r.I1_no_se_repite && !r.errores.length;
++  r.resultado = ok ? 'OK' : 'FALLO';
++  console.log('E1REPETIDO ' + JSON.stringify(r));
++  fs.writeFileSync(path.join(__dirname, 'last_logs_e1repetido.txt'), logs.join('\n'));
++  process.exit(ok ? 0 : 1);
++})().catch((e) => { console.log('E1REPETIDO ' + JSON.stringify({ prueba: 'e1repetido', resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(path.join(__dirname, 'last_logs_e1repetido.txt'), logs.join('\n')); process.exit(1); });
