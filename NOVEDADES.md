@@ -21,15 +21,18 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Llamadas de grupo más seguras: nadie puede hacerse pasar por otro ni repetir audio viejo; si quien te pasa la voz de alguien se la traga, se cambia solo de camino.
-- Ya no se repite «Sin clave» cada 5 segundos: la clave se pide con calma y el mensaje sale al llegar.
-- Bluetooth: con dos conexiones al mismo teléfono ya no se corta la buena por una peor.
-- El diagnóstico mide la batería en mAh (más fino que el %).
 - Archivos grandes por internet: si no hay conexión directa por Tor ni el mismo Wi-Fi, ya no se atascan a trozos en los relés; esperan con el motivo a la vista y salen solos en cuanto se puede.
+- Diagnóstico más útil: dice cuánto tardó cada paso de un envío o conexión y avisa solo cuando algo se atora.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3348 (13-12-2026)
+- Llamadas de grupo más seguras: nadie puede hacerse pasar por otro ni repetir audio viejo; si quien te pasa la voz de alguien se la traga, se cambia solo de camino.
+- Ya no se repite «Sin clave» cada 5 segundos: la clave se pide con calma y el mensaje sale al llegar.
+- Bluetooth: con dos conexiones al mismo teléfono ya no se corta la buena por una peor.
+- El diagnóstico mide la batería en mAh (más fino que el %).
 
 ### APK 3341 (13-12-2026)
 - Llamadas de grupo más seguras: quien te pasa la voz de otro no puede cambiarla ni inventarla; si no se puede comprobar, su fila dice «sin verificar».
