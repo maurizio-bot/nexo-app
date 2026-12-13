@@ -42,3 +42,12 @@ paquete reenviado alterado → rechazado; sin ruta → «Sin ruta con X». Contr
 ## Pruebas en teléfonos reales (las hace el dueño)
 Las de la lista de `docs/investigacion/puente_llamada.md` (recuperación medida en ms al apagar el Bluetooth del puente, batería y
 temperatura del puente en 10 min de llamada de 3 y de 5, voz por Bluetooth de 40–60 ms sin cortes, video por Wi-Fi a fps bajos).
+
+## Cierre de la revisora (13-12, antes del código)
+1. **Marca por emisor, no firma asimétrica:** HMAC-SHA256 truncado a **4 bytes** por receptor, con la llave del PAR emisor→receptor
+   (derivada de la llave E2E de ese par; un puente no la tiene, así que no puede falsificar a otro miembro). Una trama reenviada lleva
+   una marca de 4 B por cada receptor detrás de ese puente (con 9: ≤ 8 × 4 = 32 B). Sin firma asimétrica por trama (cara en BLE/CPU).
+2. **Latido solo en silencio (DTX):** con voz, la propia trama vale de latido; el latido de 200 ms sale solo cuando el emisor calla.
+   Prueba que mida bytes/s por puente con 9.
+3. **Límite: un salto.** Con 9 y malla rala puede no haber puente común aunque exista camino de 2 saltos: entonces la fila dice
+   «Sin ruta con X» (gcpuente9 tiene ese caso). Queda anotado como límite conocido; dos saltos solo con datos de teléfonos reales.
