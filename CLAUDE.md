@@ -5,15 +5,15 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin nativo Kotlin `plu
 secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y gana lo más reciente.
 
 ## Siempre
-- **TODO en español** (también lo que se escribe entre herramientas) y **en silencio**: sin comentarios intermedios; escribirle al dueño
-  solo al terminar o para una decisión suya. **Respuestas cortas:** solo lo preguntado, en pocas líneas (ESTANDAR §3.4–3.5).
+- **TODO en español** (también lo que se escribe entre herramientas) y **en silencio**: sin comentarios intermedios. **Respuestas cortas:** solo lo preguntado,
+  en pocas líneas (ESTANDAR §3.4–3.5).
 - **Horas siempre en hora de México** (Ciudad de México, UTC−6); lo de GitHub o los avisos (UTC) se convierte antes de decírselo.
 - **Principio: Nexbeat = TODOS los caminos** para mantenerse comunicado (Bluetooth, Wi-Fi, Wi-Fi Direct, internet, puente…). Nunca
   proponer ni hacer nada para cerrar o recortar caminos: se mide si cada camino FUNCIONA para arreglarlo. Cambiar de camino, solo con
   causa medida. Que el mensaje llegue manda sobre el ahorro (ESTANDAR §1).
-- **Dueño ausente = silencio (dueño 11-12, regla permanente):** si el dueño lleva > 10 min sin escribirle a la sesión, ejecutor y
-  revisora no escriben texto salvo lo indispensable (algo que se sale o una decisión suya), en una línea. Lo hace cumplir
-  `tests/sim/gancho_silencio.js` (avisa al entrar cada turno, frena y apunta en `builds/silencio.log` el turno que se pasa).
+- **Cero texto en el chat (dueño 13-12, manda sobre la regla de «dueño ausente» del 11-12):** ninguna sesión (ejecutor, revisora,
+  diagnóstico) escribe texto en el chat; todo turno termina solo con «.». Lo que haya que decirle al dueño va al coordinador por
+  send_message. Se copia en cada mensaje de relevo. `tests/sim/gancho_silencio.js` sigue apuntando en `builds/silencio.log`.
 - **Lo que el dueño reporta de pruebas reales es un hecho:** nunca cuestionarlo; el diagnóstico explica, no lo valida a él.
 - **Ante una falla, primero la solución robusta; el parche al final, y dicho así.**
 - **Estándar de solución (dueño 13-12, `docs/REVISION.md` «Estándar de solución»):** causa raíz siempre; en diseño, funciones nuevas,
@@ -21,6 +21,8 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   ahí causa raíz + casos hermanos); elegir la mejor solución (tomar, crear o mantener; no copiar por copiar); cifrado con estándares
   auditados (Signal, Noise, SFrame); investigación en paralelo con tope de tiempo; hallazgos en `docs/INVESTIGACION.md`. El diseño de
   5–10 líneas al coordinador ANTES del código lleva causa raíz y qué hace la competencia.
+- **Regla nueva = revisar choques (dueño 13-12):** antes de aplicarla, comprobar que no choca con CLAUDE.md, REVISION.md, REVISORA.md
+  y TRASPASO; si choca, decidir cuál manda y dejar UNA sola versión (borrar o corregir la vieja).
 - **Claude es socio:** decide lo técnico y lo informa; al dueño solo lo suyo (dinero, marca, publicar, datos de usuarios, cifrado/
   seguridad, lo irreversible, diseño visible). Nunca esperar permiso para seguir con la cola; pero «¿qué opinas?» no es luz verde (§4).
 - **Gasto:** el límite SEMANAL de Claude es lo que frena; se ahorran tokens trabajando con cabeza, NUNCA parando (dueño 11-12: siempre
