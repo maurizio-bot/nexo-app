@@ -53,13 +53,12 @@ if (sueltos.length) no('hay archivos sin seguimiento que entran en las pruebas (
 // B7: solo la sesión con el candado de código sube
 // 13-12 (candado por paquete): lo que esta rama cambia respecto a NEXOCHAT debe ser de MI paquete o común
 let tocados = []; try { sh('git fetch -q origin NEXOCHAT'); tocados = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean); } catch (e) { /* sin red: solo se mira que tenga paquete */ }
-const sinCandado = require('./candado').motivoNo(ROOT, null, tocados);
-if (sinCandado) no(sinCandado);
+// 13-12 13:25 (dueño): sin candados ni reglas de proceso; las sesiones reciben órdenes del coordinador.
+void tocados;
 
 function empujar(destino, tipo, revHecha, sinCI) {
   for (let i = 0; i < 4; i++) {
     try { sh('git push -q origin HEAD:refs/heads/' + destino); } catch (e) { execSync('sleep ' + (2 << i)); continue; }
-    require('./candado').refrescar(ROOT);
     // 08-12 (B4, docs/REVISION.md): lo subido queda anotado; el gancho Stop no deja cerrar el turno sin vigilar su CI
     const sha = sh('git rev-parse HEAD');
     CA.anotar(MAIN, Object.assign({ sha, rama: destino, tipo: tipo === 'revision' ? 'revision' : 'publicar', at: new Date().toISOString() }, sinCI ? { sinCI: true, verde: true } : {}));
@@ -109,14 +108,7 @@ if (modo === 'revisar') {
   // ocupa el carril de rev/* ni saca APK: va con [skip ci] directo a NEXOCHAT (gancho_bash.js lo deja pasar así).
   { const trae = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean);
     if (trae.length && !tocaApp(trae)) no('solo herramientas/docs (' + trae.slice(0, 4).join(', ') + (trae.length > 4 ? '…' : '') + '): commit [skip ci] y push directo a NEXOCHAT, sin APK (B27).'); }
-  let pend = []; try { pend = revisionesPendientes(); } catch (e) { console.log('(B17: no pude preguntar a GitHub por otras revisiones: ' + (e.message || '').split('\n')[0] + ')'); }
-  for (const r of pend) {
-    const s7 = r.head_sha.slice(0, 7);
-    if (r.status === 'completed') no('B17: ' + r.head_branch + ' (#' + r.run_number + ') salió VERDE y no está publicada. PRIMERO `node tests/sim/subir.js publicar ' + s7 +
-      '` (si ya no sirve: `subir.js descartar ' + s7 + '`) y luego `revisar` esto: revisado sin ella, se tendría que revisar otra vez al publicarla.');
-    no('B17: ' + r.head_branch + ' (#' + r.run_number + ') está EN CURSO. Espera su resultado (`node tests/sim/espera.js`) y publícala primero; o júntala aquí ' +
-      '(`git fetch origin ' + r.head_branch + ' && git merge origin/' + r.head_branch + '`, zona) y revisa encima: así lo de hoy ya la lleva dentro. Mientras, sigue con el código (tren).');
-  }
+  // 13-12 13:25 (dueño): B17 quitado (sin reglas de proceso).
   // Lo revisado tiene que llevar NEXOCHAT dentro: así `publicar` lo pone tal cual (sin que lo de NEXOCHAT quede sin revisar)
   try { sh('git merge-base --is-ancestor origin/NEXOCHAT HEAD'); } catch (e) {
     try { sh('git merge -q --no-edit origin/NEXOCHAT'); } catch (x) { try { sh('git merge --abort'); } catch (y) { /* */ } no('el merge con NEXOCHAT choca: júntalo a mano (zona.js sobre lo que entra) y repite'); }
