@@ -11,7 +11,7 @@
 const CONF = {
   MTU_MIN: 23, NEAR_SEEN_MS: 120000, NEAR_DROP_MS: 60000,
   SHORT_LIFE_MS: 60000, CODED_NEAR_MS: 20000,
-  T_VERIFY_MS: 6000, T_VERIFY_SLOW_MS: 18000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
+  T_VERIFY_MS: 6000, T_VERIFY_SLOW_MS: 18000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, DUP_RSSI_DB: 6, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
 };
 const ORD = { SIN_ENLACE: 0, CONECTANDO: 1, PREPARANDO: 2, VERIFICANDO: 3, LISTO: 4 };
 const SIG0 = 'SIN_ENLACE||0||0||0';
@@ -27,6 +27,7 @@ class LinkFsm {
     this.seed = Number(seed) || 0;
     this.links = new Map();     // «c:<mac>» / «s:<mac>» → enlace
     this.macNx = new Map();     // dirección → contacto
+    this.macRssi = new Map();   // dirección → última señal vista (S8: el repetido no puede ser peor)
     this.contacts = new Map();  // contacto → lo visto
     this.peers = new Map();     // dirección → la pregunta en vuelo y lo que dijo la última respuesta
     this.lastSig = new Map();   // lo último avisado
@@ -38,7 +39,7 @@ class LinkFsm {
   // ── eventos ──
   seen(nx, mac, rssi, coded, now) {
     const n = normNx(nx), m = normMac(mac); if (!n || !m) return [];
-    const c = this._contact(n); c.seenAt = now; c.rssi = rssi;
+    const c = this._contact(n); c.seenAt = now; c.rssi = rssi; if (typeof rssi === 'number' && rssi < 0) this.macRssi.set(m, rssi);
     // la copia de largo alcance (LE Coded) de alguien a quien se acaba de ver por la normal está cerca: no se le llama por ahí (3009)
     if (!(coded && c.seenMac && c.seen1MAt > 0 && now - c.seen1MAt < CONF.CODED_NEAR_MS)) { c.seenMac = m; c.seenCoded = !!coded; this._setNx(m, n, now); }
     if (!coded) c.seen1MAt = now;
@@ -171,7 +172,7 @@ class LinkFsm {
     return w;
   }
   btOff(now) {
-    this.on = false; this.links.clear(); this.peers.clear();
+    this.on = false; this.links.clear(); this.peers.clear(); this.macRssi.clear();
     for (const c of this.contacts.values()) { c.seenAt = 0; c.dropAt = 0; }
     return this._step(now);
   }
@@ -262,10 +263,20 @@ class LinkFsm {
   _cutting(mac) { const p = this.peers.get(mac); return !!p && p.cutAt > 0; }
   _live(l) { return !l.cut && !this._cutting(l.mac); }
   _unsetOk(l) { l.ok = false; l.okAt = 0; }
-  // S8: ¿otra dirección del mismo contacto con un enlace montado y vivo? (un «repetido» que llegó mientras este callaba)
+  // S8: ¿otra dirección del mismo contacto con un enlace montado, vivo, que YA PROBÓ (contestó su `lp` con la firma de pareja) y que no
+  // es peor (MTU y señal)? Solo entonces este, callado, es el «repetido». Hacer antes de romper (traspaso de LTE, MPTCP; APROBACIONES
+  // 13-12 10:38): no se corta un enlace bueno por uno sin probar o peor (vaivén c283↔c95d: el 2.º con MTU 23 cortaba al de 517).
   _dupOf(mac) {
     const nx = this.macNx.get(mac); if (!nx) return false;
-    for (const l of this.links.values()) if (l.mac !== mac && this.macNx.get(l.mac) === nx && this._setUp(l) && this._live(l)) return true;
+    const mine = [...this.links.values()].filter((l) => l.mac === mac && this._setUp(l));
+    const mtu = mine.reduce((a, l) => Math.max(a, this._mtuUse(l)), 0), rs = this.macRssi.get(mac);
+    for (const l of this.links.values()) {
+      if (l.mac === mac || this.macNx.get(l.mac) !== nx || !this._setUp(l) || !l.ok || !this._live(l)) continue;
+      if (!(this.peers.get(l.mac) || {}).proven || this._mtuUse(l) < mtu) continue;
+      const r2 = this.macRssi.get(l.mac);
+      if (rs !== undefined && r2 !== undefined && r2 < rs - CONF.DUP_RSSI_DB) continue;
+      return true;
+    }
     return false;
   }
   _quietAt(p, dup) {

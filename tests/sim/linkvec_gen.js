@@ -75,6 +75,24 @@ caso('S8 (traspaso 30-11): llega un enlace repetido del contacto mientras el vie
   [['heard', 's', 'BB:BB:BB:BB:BB:02', 5000], {}],
   [['tick', 10400], { [B]: ['state', 'link', 'links', 'lostWhy', 'lostAt'] }],
 ]);
+caso('vaivén c283↔c95d (APROBACIONES 13-12 10:38): con el viejo listo (517) y CALLADO llega un 2.º del contacto SIN probar y con MTU 23: S8 no aplica (no se pregunta a los 3 s); si el 2.º prueba pero con MTU 23 (peor), tampoco; con 517 probado, S8 sí', 'nxaaaaaaaa', [
+  [['seen', B, 'AA:AA:AA:AA:AA:01', -55, false, 900], {}],
+  [['dial', 'AA:AA:AA:AA:AA:01', B, false, 1000], {}],
+  [['connected', 'c', 'AA:AA:AA:AA:AA:01', 1100], {}],
+  [['mtu', 'c', 'AA:AA:AA:AA:AA:01', 517, 1200], {}],
+  [['subscribed', 'c', 'AA:AA:AA:AA:AA:01', true, 1300], {}],
+  [['lpAck', 'AA:AA:AA:AA:AA:01', '00000001', 'ok', false, 1350], { [B]: ['state', 'link', 'mtu'] }],
+  [['seen', B, 'BB:BB:BB:BB:BB:02', -58, false, 1390], {}],
+  [['connected', 's', 'BB:BB:BB:BB:BB:02', 1400], {}],
+  [['mtu', 's', 'BB:BB:BB:BB:BB:02', 23, 1500], {}],
+  [['subscribed', 's', 'BB:BB:BB:BB:BB:02', true, 1600], {}],
+  [['identified', 'BB:BB:BB:BB:BB:02', B, 1650], { [B]: ['state', 'link', 'mtu', 'links'] }],
+  [['tick', 4400], { [B]: ['state', 'link'] }],
+  [['lpAck', 'BB:BB:BB:BB:BB:02', '00000002', 'ok', false, 4500], { [B]: ['state', 'link', 'mtu', 'links'] }],
+  [['tick', 8000], { [B]: ['state', 'link', 'mtu'] }],
+  [['mtu', 's', 'BB:BB:BB:BB:BB:02', 517, 8100], {}],
+  [['tick', 8200], { [B]: ['state', 'link', 'links'] }],
+]);
 caso('lo mismo siendo yo el NEXO ID mayor: manda el enlace que abrió el otro', 'nxzzzzzzzz', [
   [['dial', 'AA:AA:AA:AA:AA:01', B, false, 1000], {}],
   [['connected', 'c', 'AA:AA:AA:AA:AA:01', 1100], {}],
