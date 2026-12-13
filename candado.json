@@ -1,13 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "73a8d2e1-5906-51b8-b746-55345f20a2f2",
-   "tema": "grandes",
-   "archivos": [
-    "src/ui/ble_ack_files.js"
-   ],
-   "at": "2026-12-13T19:38:28.691Z",
-   "vivo": "2026-12-13T19:38:28.691Z"
-  }
- ]
+ "paquetes": []
 }
