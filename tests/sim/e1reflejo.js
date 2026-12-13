@@ -70,6 +70,8 @@ const banner = (p) => ((p.win.document.querySelector('#e2e-banner .e2e-text') ||
   A.win.NEXO_E1_SEND_CUTOFF = Date.now() + 30 * 86400000;
   const ctoB = () => { const cs = A.win.vaultLoadContacts(); return { cs, c: cs.find((x) => String(x.nexoId).toLowerCase() === idB) }; };
   { const { cs, c } = ctoB(); delete c.proto; delete c.proto2At; A.win.vaultSaveContacts(cs); }
+  // (y B la ve como lo que es: una app que nunca anunció el 2; con el 2 marcado, B ya no le acepta el 1: S2, e2eAllowsE1)
+  { const cs = B.win.vaultLoadContacts(); const c = cs.find((x) => String(x.nexoId).toLowerCase() === idA); if (c) { delete c.proto; delete c.proto2At; B.win.vaultSaveContacts(cs); } }
   biA._notePeerBundle = function () { return Promise.resolve(false); };
   r.A_cifra_con_1 = !!(biA.ackSystem._target(null, idB) && biA.ackSystem._target(null, idB).proto !== 2);
   await openChat(A); sendText(A, 'eco-propio'); await sleep(500); await closeChat(A);

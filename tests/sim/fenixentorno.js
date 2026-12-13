@@ -208,7 +208,9 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
     g._ensureLink = async () => 'devN';
     g._onRecoveryRequest(Object.assign({ rid: 'r' + files.length, pk: myPk, nm: 'Ana' }, { fe: { n: R.n, nk: A1.sk } }), 'nxnnnnnnn1', 'devN');
     await g.answerRecovery('r' + files.length, A);
-    const out = JSON.parse(Buffer.from((await e2e.e2eDecryptToB64(files[files.length - 1])).b64, 'base64').toString('utf8'));
+    // S2 (seguridad 3341): el trozo va en un sobre de control C1 dentro del archivo ({ c1 }), ya no en el protocolo 1
+    const env = JSON.parse(Buffer.from(files[files.length - 1], 'base64').toString('utf8'));
+    const out = (await (await importSrc('vault/e2e_ctl.js')).ctlOpen('rec', G[0], 'nxnnnnnnn1', env.c1)).obj;
     return !!(out.fa && out.fa.g === G[0] && out.fa.sig);
   };
   const faOn = await run11();

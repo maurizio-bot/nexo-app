@@ -589,7 +589,9 @@ export class Fenix {
       var p = _b64Json(b64);
       // El tipo va dentro del contenido cifrado (la cabecera del flujo solo lleva campos conocidos)
       if (p && p.k === 'put') return self._onPut(p, from);
-      if (p && p.k === 'rec') return self._onRecoveryPiece(p, from);
+      // S2: el trozo por Bluetooth llega como { c1: sobre C1 } (antes en el protocolo 1, forjable); uno sin sobre se descarta
+      if (p && typeof p.c1 === 'string') return self._openRec(p.c1, from).then(function(r) { return r && r.obj && r.obj.k === 'rec' && self._onRecoveryPiece(r.obj, from, { s: r.s }); });
+      if (p && p.k === 'rec') { console.warn('[FENIX] Trozo de ' + from + ' sin sobre C1: descartado'); return; }
       if (p && p.k === 'seg') return self._onSeg(p, from);
       if (p && p.k === 'segs') return self._onSegsBack(p, from);
     }).catch(function(e) { console.warn('[FENIX] Archivo no válido: ' + (e && e.message)); });

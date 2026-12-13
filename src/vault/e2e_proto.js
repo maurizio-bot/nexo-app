@@ -9,6 +9,7 @@
  * Datos del sobre atados al cifrado (solo protocolo 2): "emisor|destino|id" (NEXO ID en minúsculas).
  */
 import { e2eIsEncrypted, e2eEncryptText, e2eEncryptB64, e2eDecryptText, e2eDecryptToB64 } from './e2e_crypto.js';
+import { ctlB64Strict, ctlIs, ctlOpen, ctlSeal, ctlE1Mark } from './e2e_ctl.js';
 import { ratchetIsE2, ratchetEncryptText, ratchetEncryptB64, ratchetDecryptText, ratchetDecryptToB64 } from './e2e_ratchet.js';
 
 export var E1_GRACE_MS = 26 * 3600000;
@@ -48,26 +49,43 @@ function _e1SeenSave() {
   if (ks.length > E1_SEEN_MAX) ks.sort(function(a, b) { return _e1Seen[a] - _e1Seen[b]; }).slice(0, ks.length - E1_SEEN_MAX).forEach(function(k) { delete _e1Seen[k]; });
   try { localStorage.setItem(E1_SEEN_KEY, JSON.stringify(_e1Seen)); } catch (e) {}
 }
+// S2 (P-17, prueba 3341): la huella era de la CADENA (un espacio dentro del base64, que atob perdona, daba otra huella) y se marcaba
+// DESPUÉS de abrir (dos copias juntas pasaban las dos). Ahora: base64 estricto y canónico (RFC 4648 §3.3; si no, 'BAD'), huella de los
+// BYTES de iv y datos (la pública de parts[1] no cuenta: cambiarla no hace otro paquete), y marcada en el mismo paso síncrono en que se
+// mira (las que están abriéndose cuentan); si no abre, se libera.
+var _e1Pend = new Set();
 async function _e1Print(packed) {
-  var h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(packed))));
+  var parts = String(packed).split(':');
+  var iv = parts.length === 4 ? ctlB64Strict(parts[2]) : null, ct = parts.length === 4 ? ctlB64Strict(parts[3]) : null;
+  if (!iv || !ct || !ctlB64Strict(parts[1])) { var e = new Error('Paquete del protocolo 1 mal formado'); e.code = 'BAD'; throw e; }
+  var all = new Uint8Array(iv.length + ct.length); all.set(iv, 0); all.set(ct, iv.length);
+  var h = new Uint8Array(await crypto.subtle.digest('SHA-256', all));
   var o = ''; for (var i = 0; i < 16; i++) o += (h[i] < 16 ? '0' : '') + h[i].toString(16);
   return o;
 }
 async function _e1Open(packed, open) {
   var fp = await _e1Print(packed), seen = _e1SeenLoad();
-  if (seen[fp] && Date.now() - seen[fp] < E1_SEEN_MS) { var e = new Error('Paquete del protocolo 1 repetido'); e.code = 'DUP'; throw e; }
-  var r = await open(packed);
-  seen[fp] = Date.now(); _e1SeenSave();
-  return r;
+  if ((seen[fp] && Date.now() - seen[fp] < E1_SEEN_MS) || _e1Pend.has(fp)) { var e = new Error('Paquete del protocolo 1 repetido'); e.code = 'DUP'; throw e; }
+  _e1Pend.add(fp);
+  try {
+    var r = await open(packed);
+    seen[fp] = Date.now(); _e1SeenSave();
+    return r;
+  } finally { _e1Pend.delete(fp); }
 }
 
 export function e2eAnyEncrypted(s) { return e2eIsEncrypted(s) || ratchetIsE2(s); }
 export function e2eOuterAd(from, to, id) { return _nid(from) + '|' + _nid(to) + '|' + String(id || ''); }
 
 // ¿Se acepta un mensaje de protocolo 1 de este contacto?
+// S2 (E-3, prueba 3341): un E1 de quien ya está en el 2 solo puede ser algo viejo devuelto (la llave del 1 es la misma en los dos sentidos:
+// un paquete MÍO vuelve «de él»). Desde el corte de envío (08-12) + la gracia no queda nada legítimo en camino: se descarta sin esperar al 18-12.
 export function e2eAllowsE1(contact) {
   if (e1Retired()) return false; // SEG-4
-  return !(contact && contact.proto === 2 && Date.now() - (contact.proto2At || 0) > E1_GRACE_MS);
+  if (!(contact && contact.proto === 2)) return true;
+  var now = Date.now();
+  if (now > e1SendCutoffMs() + E1_GRACE_MS) return false;
+  return !(now - (contact.proto2At || 0) > E1_GRACE_MS);
 }
 
 // t: { nx, key, proto } (destino, su clave aceptada y el protocolo a usar)
@@ -84,4 +102,33 @@ export async function e2eOpenToB64(fromNx, packed, ad) {
   var r = ratchetIsE2(packed) ? await ratchetDecryptToB64(fromNx, packed, ad) : await _e1Open(packed, e2eDecryptToB64);
   r.proto = ratchetIsE2(packed) ? 2 : 1;
   return r;
+}
+
+// S2 (seguridad 3341, E-2): los paquetes de CONTROL (credenciales 'wa'/'ya', trozos de Fénix 'rec', llave rid 'k2') salen SIEMPRE en C1
+// (e2e_ctl.js) y se abren aquí. El E1 de control solo mientras dure, de un par que aún no anunció 'c1' en un kx firmado (opts.c1 falso),
+// con SU clave guardada (opts.fromPub), antes del corte de recibir el 1 y con huella; nunca con opts.noE1 (Fénix por internet).
+// Resuelve { obj, s (pública del emisor), proto: 'c1' | 1, ts }. Errores con code (BAD, DUP, HORA, TOPE).
+export function e2eSealControl(tipo, from, to, toPub, obj, opts) { return ctlSeal(tipo, from, to, toPub, obj, opts); }
+export async function e2eOpenControl(tipo, from, to, packed, opts) {
+  var o = opts || {};
+  if (ctlIs(packed)) { var r = await ctlOpen(tipo, from, to, packed, o); return { obj: r.obj, s: r.s, proto: 'c1', ts: r.ts }; }
+  var no = function(m) { var e = new Error(m); e.code = 'BAD'; return e; };
+  if (!e2eIsEncrypted(packed)) throw no('control sin sellar');
+  if (o.noE1) throw no('control en el protocolo 1: ya no se acepta aquí');
+  if (e1Retired()) throw no('control en el protocolo 1 tras el corte');
+  if (o.c1) throw no('control en el protocolo 1 de quien ya habla C1');
+  if (!o.fromPub) throw no('control en el protocolo 1 sin la clave guardada del otro');
+  await ctlE1Mark(packed);
+  var d = await e2eDecryptText(packed);
+  if (d.senderKey !== o.fromPub) throw no('control en el protocolo 1 de otra clave');
+  return { obj: JSON.parse(d.text), s: d.senderKey, proto: 1, ts: 0 };
+}
+// ¿Este contacto ya habla C1? (bandera fija del kx firmado, ble_keys._kxC1Note)
+export function e2ePeerC1(nx) {
+  var n = _nid(nx);
+  try {
+    var cs = (typeof window !== 'undefined' && typeof window.vaultLoadContacts === 'function') ? window.vaultLoadContacts() : [];
+    var c = (cs || []).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === n; });
+    return !!(c && c.c1 === 1);
+  } catch (e) { return false; }
 }

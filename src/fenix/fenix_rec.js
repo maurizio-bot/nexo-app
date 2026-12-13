@@ -4,7 +4,7 @@
  * Fase 3 (dueño 06-12, docs/FENIX.md puntos 4 y 5):
  *  - Guardián: una petición ('fq') puede llegar por Bluetooth (de cerca) o por INTERNET (buzón por NEXO ID de net_link: el teléfono
  *    nuevo aún no es contacto de nadie, así que no hay canal de pareja). En las dos sale el mismo aviso y se confirma con un toque.
- *    Lo que se entrega va cifrado de extremo a extremo para la clave del teléfono nuevo (e2eEncryptB64). K_bt SOLO si la petición
+ *    Lo que se entrega va cifrado de extremo a extremo para la clave del teléfono nuevo (S2: sobre de control C1, e2e_ctl.js). K_bt SOLO si la petición
  *    llegó por un enlace Bluetooth directo (fxDirect): sin una confirmación en persona la copia no se abre.
  *  - Teléfono nuevo: primero un contacto en persona (Bluetooth); su respuesta trae la lista de guardianes (gs) y entonces se pide
  *    a los demás por internet, a la vez que se sigue buscando de cerca. Con t trozos + K_bt (+ PIN si la regla lo pide) → la cuenta.
@@ -16,7 +16,9 @@
  */
 import { ShardCrypto } from './shard_crypto.js';
 import { _nextCombo, _recWindowOk } from './fenix_pure.js';
-import { e2eEncryptB64, e2eMyPublicKey, e2eDecryptToB64 } from '../vault/e2e_crypto.js';
+import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
+import { e2eSealControl, e2eOpenControl } from '../vault/e2e_proto.js'; // S2: el trozo va en C1 (atado a guardián, teléfono nuevo y hora)
+import { ctlIs } from '../vault/e2e_ctl.js';
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
 import { fxDirect, fxKeyCandidates, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta } from './fenix_regla.js';
 import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
@@ -74,7 +76,10 @@ export var fenixRecMixin = {
       var fa = await this.ent.attest(o, req); // 3148: atestación firmada
       if (fa) { payload.fa = fa; this.ent.ask(o, req, fa).catch(function() {}); } // fase 2 (07-12): «¿eres tú?» al teléfono de siempre
     }
-    var data = await e2eEncryptB64(req.pk, _jsonB64(payload)); // solo lo abre ese teléfono
+    // S2 (seguridad 3341, E-2): antes en el protocolo 1 (cualquiera que supiera la pública del teléfono nuevo le metía trozos, o le
+    // devolvía uno suyo). Ahora en C1: solo lo abre ese teléfono, prueba qué clave lo selló y no se repite
+    var sealed = await e2eSealControl('rec', this.me(), _nid(req.from), req.pk, payload);
+    var data = sealed;
     if (req.net) {
       try {
         await this.ble.net.sendFenix(req.from, { k: 'rec', d: data }, req.pk); // 3247: sellado con la clave del teléfono nuevo
@@ -85,7 +90,11 @@ export var fenixRecMixin = {
     var dev = await this._ensureLink(req.from, req.deviceId);
     if (!dev) { console.warn('[FENIX] No llego al teléfono nuevo para enviarle el fragmento'); req.answered = false; return false; }
     try {
-      await this.ble.ackSystem.sendFile(dev, 'fxr_' + rid.replace(/[^0-9a-z]/gi, '') + '_' + this.me(), data, { type: 'fenix', fx: 'rec' });
+      // (por Bluetooth, el sobre C1 dentro de un archivo base64; ya va sellado para el teléfono nuevo, que aún no es contacto: sin la capa
+      // de cifrado de contacto de sendFile, que pediría su clave de contacto)
+      var ack = this.ble.ackSystem, fxId = 'fxr_' + rid.replace(/[^0-9a-z]/gi, '') + '_' + this.me(), fxData = _jsonB64({ c1: sealed });
+      if (typeof ack._sendFileBest === 'function') await ack._sendFileBest(dev, fxId, fxData, { type: 'fenix', fx: 'rec' });
+      else await ack.sendFile(dev, fxId, fxData, { type: 'fenix', fx: 'rec' });
       console.log('[FENIX] Fragmento ' + rec.idx + ' de ' + o + ' enviado al teléfono nuevo' + (payload.kb ? ' (con la parte en persona)' : ''));
       return true;
     } catch (e) { req.answered = false; console.warn('[FENIX] Envío al teléfono nuevo fallido: ' + (e && e.message)); return false; }
@@ -111,7 +120,7 @@ export var fenixRecMixin = {
     self.init().then(function() {
       if (o.k === 'fq') return self._onRecoveryRequest(o, from, 'net:' + from, { net: true });
       if (o.k === 'rec' && typeof o.d === 'string' && o.d.length < 120000 && self.recovery) {
-        return e2eDecryptToB64(o.d).then(function(r) { return self._onRecoveryPiece(_b64Json(r.b64), from, { net: true }); });
+        return self._openRec(o.d, from).then(function(r) { return r && self._onRecoveryPiece(r.obj, from, { net: true, s: r.s }); });
       }
       // Fénix Entorno fase 2 (07-12): pregunta al teléfono de siempre, su «sí»/veto y el anuncio de su llave del veto
       if (/^f[cyvw]$/.test(o.k || '') && self.ent && o.p && typeof o.p === 'object') return self.ent.handle({ type: o.k, r: o.p }, 'net:' + from);
@@ -234,12 +243,30 @@ export var fenixRecMixin = {
       got: s.got || 0, need: s.need || this.cfg.t, bt: !!s.bt }, extra || {}) })); } catch (e) {}
   },
 
+  // S2: un trozo de C1 abierto (o null): Fénix por internet NUNCA acepta el protocolo 1 (no hay clave del guardián con que comprobarlo)
+  _openRec(d, from) {
+    if (typeof d !== 'string' || !ctlIs(d)) { console.warn('[FENIX] Trozo de ' + from + ' sin sobre C1: descartado'); return Promise.resolve(null); }
+    return e2eOpenControl('rec', from, this.me(), d, { noE1: true }).catch(function(e) { console.warn('[FENIX] Trozo de ' + from + ' que no se abre (' + ((e && e.code) || '?') + '): descartado'); return null; });
+  },
+
   async _onRecoveryPiece(p, from, info) {
     var r = this._recNorm();
     if (!r || r.done || !p || !_isNx(_nid(p.o)) || !/^[0-9a-f]{64}$/.test(p.share || '') || !(p.idx >= 1 && p.idx <= 255)) return;
+    // S2 (condición 1 de la revisora): cada trozo trae la clave que lo selló (C1). Sin la lista de guardianes firmada (aún no hay cuenta),
+    // la primera clave con que llega un guardián queda fija en esta recuperación (otra clave con su NEXO ID: fuera) y un trozo NUNCA pisa
+    // el del mismo número que trajo otra clave: un extraño no estropea la reconstrucción con los buenos (lo que no cuadre lo descarta
+    // AES-GCM al probar combinaciones).
+    // (Lo de fuera solo entra por onNet / onFile, que abren el sobre y pasan la clave; sin ella es una llamada interna.)
+    var sk = (info && typeof info.s === 'string' && info.s) || null;
+    var by = _nid(from);
+    r.keys = r.keys || {};
+    if (sk && r.keys[by] && r.keys[by] !== sk) { console.warn('[FENIX] Trozo que dice ser de ' + by + ' con OTRA clave: descartado'); return; }
     var o = _nid(p.o);
     r.pieces[o] = r.pieces[o] || {};
-    r.pieces[o][p.idx] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net), kb: /^[0-9a-f]{64}$/.test(p.kb || '') };
+    var prev = r.pieces[o][p.idx];
+    if (sk && prev && prev.sk && prev.sk !== sk) { console.warn('[FENIX] Ya tengo el fragmento ' + p.idx + ' de ' + o + ' de otra clave: el de ' + by + ' no lo pisa'); return; }
+    if (sk) r.keys[by] = sk;
+    r.pieces[o][p.idx] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, sk: sk, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net), kb: /^[0-9a-f]{64}$/.test(p.kb || '') };
     if (/^[0-9a-f]{64}$/.test(p.kb || '')) (r.kbs[o] = r.kbs[o] || {})[p.kb] = 1;
     if (Array.isArray(p.gs)) p.gs.slice(0, 20).forEach(function(g) { g = _nid(g); if (_isNx(g)) (r.gs[o] = r.gs[o] || {})[g] = 1; });
     if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i), op: /^[0-9a-f]{16}$/.test(p.pz.op || '') ? p.pz.op : undefined };

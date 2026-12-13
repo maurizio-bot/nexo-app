@@ -1,6 +1,7 @@
 // ID Bluetooth rotativo (ronda 2755, plan del dueño punto 4; cálculo en ble_rid.js). Métodos de BLEInterface.
 import { t } from './i18n.js';
-import { initE2E, e2eMyPublicKey, e2eIdentityDH, e2eEncryptText, e2eDecryptText } from '../vault/e2e_crypto.js';
+import { initE2E, e2eMyPublicKey, e2eIdentityDH } from '../vault/e2e_crypto.js';
+import { e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: la llave v2 va en C1
 import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS, ridMyState, ridRotate, ridKey2, ridIsKey, ridNeedsV1 } from './ble_rid.js';
 import { _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isGenericName } from './ble_helpers.js';
 import { filaKx } from './ble_fila.js';
@@ -311,7 +312,8 @@ export const BLE_PRIVACY_METHODS = {
     var g = ridMyState().g;
     return self._ridMyKey2().then(function(k) {
       if (!k) return {};
-      return e2eEncryptText(c.publicKey, JSON.stringify({ k: k, g: g })).then(function(enc) {
+      // S2 (seguridad 3341, condición 4): en C1 (atada a mí, a él y a la hora; antes en el protocolo 1: se podía devolver o repetir)
+      return e2eSealControl('k2', _normId(self.localNexoId), nx, c.publicKey, { k: k, g: g }).then(function(enc) {
         var o = { k2: enc };
         if (typeof c.rk2g === 'number') o.rg = c.rk2g;
         return o;
@@ -331,14 +333,23 @@ export const BLE_PRIVACY_METHODS = {
       if (self._rk2Known.size > 100) self._rk2Known.delete(self._rk2Known.keys().next().value);
     }
     if (!c || !c.publicKey || c.pendingKey || c.publicKey !== p.pk) return Promise.resolve(false);
-    var open = (typeof p.k2 === 'string' && p.k2.length < 600 && !(typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY))
-      ? e2eDecryptText(p.k2).then(function(r) { return r && r.senderKey === c.publicKey ? JSON.parse(r.text) : null; }).catch(function() { return null; })
+    // S2 (condición 4): C1 de SU clave guardada, para mí, no repetida y más nueva que la que ya tengo (una vieja repetida no hace volver
+    // atrás); el E1 solo de quien aún no habla C1 y nunca con MI propia llave dentro (un E1 mío devuelto «de él»)
+    var mine = null;
+    var open = (typeof p.k2 === 'string' && p.k2.length < 1000 && !(typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY))
+      ? Promise.resolve(self._ridMyKey2()).catch(function() { return null; }).then(function(m) {
+        mine = m;
+        return e2eOpenControl('k2', nx, _normId(self.localNexoId), p.k2, { fromPub: c.publicKey, c1: e2ePeerC1(nx) });
+      }).then(function(r) { return r && r.obj ? Object.assign({}, r.obj, { _ts: r.ts }) : null; }).catch(function() { return null; })
       : Promise.resolve(null);
     return open.then(function(o) {
       var cs = _getBLEContacts(), cc = cs.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
       if (!cc || cc.publicKey !== p.pk) return false;
       var changed = false;
+      if (o && mine && o.k === mine) { console.warn('[RID] Llave v2 de ' + nx + ' que es la MÍA (paquete devuelto): descartada'); o = null; }
+      if (o && o._ts > 0 && cc.rk2ts > 0 && o._ts <= cc.rk2ts) o = null; // vieja (repetida): no vuelve atrás
       if (o && ridIsKey(o.k) && o.g >= 0) {
+        if (o._ts > 0 && cc.rk2ts !== o._ts) { cc.rk2ts = o._ts; changed = true; }
         if (cc.rk2 !== o.k || cc.rk2g !== Number(o.g)) { cc.rk2 = o.k; cc.rk2g = Number(o.g); changed = true; }
         if (cc.r2 !== 1) { cc.r2 = 1; changed = true; }
       } else if (!p.r2 && !p.nk && cc.r2 !== 1 && (!cc.r1 || Date.now() - cc.r1 > 3600000)) { cc.r1 = Date.now(); changed = true; } // build vieja (sin r2)
