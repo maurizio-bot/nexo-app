@@ -4,22 +4,20 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 04:20 México · por `session_011rdCWWEQGYz5qpHD66ybQb`. Revisora:
+**Escrito:** 13-12-2026 05:53 México · por `session_011rdCWWEQGYz5qpHD66ybQb` (relevo por contexto). Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
-- **### APK 3329 verde** (04:19 México): puente «Salió». Paquete siguiente: D1a (rev/8503077, fundir NEXOCHAT b293e7c antes de publicar).
-- **En revisión: rev/8503077 (D1a)**, rama `claude/diaganon-1797154799` (NEXOCHAT 84c74a5 fundido; revisora aprobó 16249a8).
-  Verde → `subir.js publicar 8503077` y avisarle. Rojo → arreglo de raíz.
-- **Listo, falta revisar: D1b** rama `claude/diagfirmas-1797155559` @ d6be875 (sale de D1a 16249a8; fundir NEXOCHAT tras publicar
-  D1a). 1/2 firmas.js compartido + analizador `--registro`; 2/2 core/diag/compose.js (ficha/eventos/crudo, 16 KB), foco.js,
-  firmas abiertas → «silenciados» del resumen diario, REAPARECE, emparejado solo sin firma, topes 12/10. Prueba diagficha.
-  OJO: la zona no corrió diagplus (mide D1–D3 del texto viejo: «===== ESTADO» antes de «SESIÓN ACTUAL», fila del contacto,
-  compactado ↳×39): si sale rojo en el CI, ajustar diagplus al formato nuevo (el crudo ahora va bajo «SESIÓN ACTUAL (CRUDO…)»).
-  Falta NOVEDADES de D1b y mandar sha a revisora.
+- **### APK 3334 verde**: D1a (diagnóstico sin relés públicos y anonimizado también en GitHub). Siguiente: D1b+D1c+MSG.
+- **En arreglo: rev/e0b69a5 #3335 ROJO** (rama `claude/diagmsg-1797159009`, worktree /home/user/wt-d1c; D1b+D1c+MSG aprobados por
+  la revisora, NOVEDADES hecho con 3334 al historial): diaganon A8 buscaba `_compose(kind, info)` y D1b le añadió argumentos → regex
+  ajustada (sin commit, zona corriendo). Commit con «Arreglo-rojo:» + «Prueba-cambiada:», `subir.js revisar`, verde → `publicar`.
+  En ese CI «deslizar P0/P1/P6» falló una vez con carga y pasó sola (inestable, no de esta rama).
+- Lo que no se hizo de D1 resto: eventos ANOM y T (etapas) — paquete aparte tras el puente.
 ## Cola
-1. **Puente de llamada v2 APROBADO (coordinador 13-12)**, primero tras publicar D1a: `docs/PUENTE_LLAMADA.md`, rojas en gcpuente9.js.
-2. **D1b+D1c** (de50367, aprobados) y MSG (9ecf853); ANOM/T; **D2** batería.
+1. **Puente de llamada v2 APROBADO** (coordinador 13-12; revisora de acuerdo con su cierre): `docs/PUENTE_LLAMADA.md`. Rojas primero
+   en gcpuente9.js; antes, `git fetch` y leer `docs/APROBACIONES.md`.
+2. D1 resto: ANOM y T; luego **D2** batería (cc/temperatura).
 3. Nueva alta (revisora, diag 3323, privado 41e8d52): vaivén BT c283↔c95d: medio_muerto corta el enlace aunque solo calle la APP del
    otro (nativo vivo); al rehacer sale MTU_MINIMA 23 en un par que ya negoció 517 (2.º enlace) → SIN_AVANCE → net.
 4. Cola de la revisora: P6c («Sin clave» cada 5 s; _e1Wait no aplica si _e1Of da null), enlace «no probó», escaneo tablet ab2f,
