@@ -21,13 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Diagnóstico automático más corto: manda solo lo necesario para hallar la falla y no repite una falla que ya se está arreglando.
 - Llamadas de grupo más firmes: si dos personas no se oyen directo, un solo teléfono les pasa la voz (el que tiene mejor batería), y si ese se va, otro toma su lugar en menos de un segundo.
 - Si nadie puede pasarte la voz de alguien, su fila dice «Sin ruta con…» en lugar de «No contestó».
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3337 (13-12-2026)
+- Diagnóstico automático más corto: manda solo lo necesario para hallar la falla y no repite una falla que ya se está arreglando.
 
 ### APK 3334 (13-12-2026)
 - Más privado: el diagnóstico automático ya no va por relés públicos de internet y sale sin nombres ni IDs completos de tus contactos.
