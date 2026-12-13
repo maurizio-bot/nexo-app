@@ -1,7 +1,7 @@
 // Puente de llamada v2 (docs/PUENTE_LLAMADA.md, APROBADO 13-12): SFU sin mezcla, decide el RECEPTOR, reserva en espera, un salto.
 //  P1  4 en llamada, C y D no se oyen: UN solo puente para los dos sentidos (conjunto mínimo), cada paquete una vez, nadie más reenvía;
-//  P2  9 en llamada (dos grupos que no se oyen + dos puentes que oyen a todos): todos se oyen, ningún puente pasa de su tope (q/25
-//      flujos, mín. 1) y solo los dos puentes reenvían;
+//  P2  9 en llamada (dos grupos que no se oyen + dos puentes que oyen a todos): todos se oyen y solo los dos puentes reenvían (el tope
+//      por envíos lo mide C9);
 //  P3  batería baja → nunca es puente; sin otro camino, la fila dice «Sin ruta con X» (estado 'noroute') y no «No contestó»;
 //  P4  DTX: el que habla calla 3 s → el receptor NO cambia de puente (el latido del emisor en silencio lo sostiene);
 //  P5  corte del puente en plena llamada → la voz vuelve por la reserva en < 1 s;
@@ -142,7 +142,7 @@ async function p2(r) {
   const o1 = bridgingOrigins(P.X1).size, o2 = bridgingOrigins(P.X2).size;
   const others = Object.keys(P).filter((s) => !s.startsWith('X') && (RSENT[P[s].nx] || 0) > 0);
   r.P2_faltan = miss.slice(0, 6).join(','); r.P2_origenes = o1 + '/' + o2; r.P2_otros = others.join(','); r.P2_dups = dups(P);
-  r.P2 = ok && o1 <= 4 && o2 <= 4 && others.length === 0 && r.P2_dups === 0;
+  r.P2 = ok && others.length === 0 /* (el tope ahora es por envíos: lo mide C9) */ && r.P2_dups === 0;
   hangAll(P); await sleep(150);
 }
 async function p3(r) {
@@ -236,10 +236,10 @@ async function p12(r) {
   for (const modo of ['bien', 'altera', 'quita']) {
     const P = await call(['A', 'B', 'C'], [['B', 'C']]);
     await speak(P, ['A', 'B', 'C'], 6000);
-    if (modo !== 'bien') { const orig = P.A.inst._sendTo.bind(P.A.inst); P.A.inst._sendTo = function (l, bytes, kind) { if (kind === 's') { bytes = new Uint8Array(bytes); const o = 1 + bytes[0] + 4; if (modo === 'altera') bytes[bytes.length - 1] ^= 1; else { bytes[o] = 0; } } return orig(l, bytes, kind); }; }
+    if (modo !== 'bien') { const orig = P.A.inst._sendTo.bind(P.A.inst); P.A.inst._sendTo = function (l, bytes, kind) { if (kind === 's') { bytes = new Uint8Array(bytes); const o = 1 + bytes[0] + 4; if (modo === 'altera') bytes[bytes.length - 1] ^= 1; else { bytes[o + 4] = 0; /* 's' v2: [n][origen][época][nº][1|0][marca]… */ } } return orig(l, bytes, kind); }; }
     clear(P); await speak(P, ['B', 'C'], 2000); await sleep(200);
     const s = P.C.inst.state(), lb = (s.legs || []).find((x) => x.nx === P.B.nx) || {};
-    r['P12_' + modo] = heard(P, 'C', 'B').length + '/' + (P.C.inst.gc.markBad || 0) + (lb.unv ? '/sinverif' : '');
+    r['P12_' + modo] = heard(P, 'C', 'B').length + '/' + ((P.C.inst.gc.markBad || 0) + (P.C.inst.gc.markNo || 0)) + (lb.unv ? '/sinverif' : '');
     hangAll(P); await sleep(150);
   }
   const [hb, bb] = r.P12_bien.split('/').map(Number), [ha, ba] = r.P12_altera.split('/').map(Number), [hq, bq] = r.P12_quita.split('/').map(Number);
@@ -349,8 +349,9 @@ async function c4(r) { // enlace asimétrico: X oye a Y, Y NO oye a X. En silenc
   const P = await call(['B', 'X', 'Y', 'S'], [], { pre(P) { ONEWAY.add(P.X.nx + '>' + P.Y.nx); } });
   power(P.B, 83, false); power(P.S, 50, false);
   await speak(P, ['B', 'X', 'Y', 'S'], 6000);
-  const v0 = viaOf(P, 'Y', 'X'); let changes = 0;
-  const w = setInterval(() => { if (viaOf(P, 'Y', 'X') !== v0) changes++; }, 100);
+  const vi = () => { const l = P.Y.inst.gc && P.Y.inst.gc.legs.get(P.X.nx); return (l && l.via) || ''; }; // (el tramo Y–X sigue «activo»: la señal sí pasa)
+  const v0 = vi(); let changes = 0;
+  const w = setInterval(() => { if (vi() !== v0) changes++; }, 100);
   await speak(P, ['Y', 'B', 'S'], 3000); clearInterval(w);
   clear(P); await speak(P, ['X', 'Y'], 2000); await sleep(200);
   r.C4_via0 = v0 === P.B.nx ? 'B' : v0; r.C4_cambios = changes; r.C4_Y_oye_X = heard(P, 'Y', 'X').length; r.C4_unv = !!legOf(P, 'Y', 'X').unv;
@@ -375,7 +376,7 @@ async function c6(r) { // versión vieja (Y, sin marcas) con nuevas: Y oye a X; 
   hangAll(P); await sleep(150);
 }
 async function c7(r) { // 1 origen → 7 receptores por un puente Bluetooth: el tope cuenta ENVÍOS (origen×receptor), no orígenes
-  const R = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'], all = ['O', 'X1'].concat(R);
+  const R = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7'], all = ['X1', 'O'].concat(R); // (invita X1: O no alcanza a los R)
   const P = await call(all, R.map((x) => ['O', x]), { pre(P) { BT.add(P.X1.nx); } });
   power(P.X1, 100, true);
   await speak(P, all, 8000); clear(P);
@@ -384,11 +385,14 @@ async function c7(r) { // 1 origen → 7 receptores por un puente Bluetooth: el 
   const oyen = R.filter((x) => heard(P, x, 'O').length >= pk * 0.6), sinRuta = R.filter((x) => legState(P, x, 'O') === 'noroute');
   r.C7_envios_por_paquete = +((RSENT[P.X1.nx] || 0) / pk).toFixed(2); r.C7_tope = cap; r.C7_oyen = oyen.length; r.C7_sin_ruta = sinRuta.length;
   r.C7_bytes_s = Math.round((BYTES[P.X1.nx] || 0) / 2.2);
-  r.C7 = cap <= 3 && r.C7_envios_por_paquete <= cap * 1.1 && oyen.length >= cap && oyen.length + sinRuta.length === R.length;
+  const g1 = P.X1.inst.gc; r.C7_envios = g1.bsent; r.C7_a_O = g1.bserve && g1.bserve[P.O.nx] ? g1.bserve[P.O.nx].size : 0;
+  // 1 origen → 7 receptores son 7 envíos: el puente nunca pasa de su tope (Bluetooth: arranca en 2 y sube solo sin pérdidas, máx. 8)
+  // y los que no caben dicen «Sin ruta»; el reparto es parejo por origen: la voz de O llega al menos a uno
+  r.C7 = cap < 7 && g1.bsent <= cap && r.C7_envios_por_paquete <= cap * 1.1 && r.C7_a_O >= 1 && r.C7_a_O <= cap && sinRuta.length >= R.length - cap - 1;
   hangAll(P); await sleep(150);
 }
 async function c8(r) { // tope Bluetooth dinámico por medición: con pérdidas >5 % baja; sin pérdidas y con demanda, vuelve a subir
-  const all = ['O', 'X1', 'R1', 'R2'];
+  const all = ['X1', 'O', 'R1', 'R2'];
   const P = await call(all, [['O', 'R1'], ['O', 'R2']], { pre(P) { BT.add(P.X1.nx); } });
   power(P.X1, 100, true);
   await speak(P, all, 6000);

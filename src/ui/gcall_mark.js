@@ -239,10 +239,11 @@ export var markMethods = {
         return;
       }
       if (v === 'nomark') { self._markNoMark(h.origin); return; }
-      // (se anota tras comprobar la marca: una copia falsa no tapa a la buena; época y nº van dentro de lo marcado)
-      if (!self._vAccept(h.origin, ep, vseq)) return;
+      // (tras comprobar la marca: una copia falsa no tapa a la buena; época y nº van dentro de lo marcado). El flujo por «via» está vivo
+      // y cuenta para su pérdida aunque la misma trama ya llegara por otro camino (si no, el más lento parece caído)
       (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now();
       self._lossNote(h.origin + '>' + via.nx, ep, vseq);
+      if (!self._vAccept(h.origin, ep, vseq)) return;
       if (v === 'ok') (g.markOk = g.markOk || {})[h.origin] = true;
       var ol = self._leg(h.origin), unv = v === 'sin' || !(g.mk && g.mk.lvl && g.mk.lvl[h.origin] === 'v');
       if (!!ol.unverified !== unv || ol.nomark) { ol.unverified = unv; ol.nomark = false; self._set(null); }

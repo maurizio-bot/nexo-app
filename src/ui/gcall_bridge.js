@@ -84,9 +84,9 @@ export var bridgeMethods = {
   },
 
   // ¿Este tramo puede pasarme la voz de x? (me oye, oye a x, versión nueva, q > 0 y no me lo rechazó)
-  _bCand(l, x, hears, now) {
+  _bCand(l, x, hears, now, evenRefused) {
     return l.nx !== x && hears.indexOf(l.nx) >= 0 && l.peerHears && now - (l.peerHearsAt || 0) < GB_FRESH_MS && l.peerHears.has(x) &&
-      typeof l.peerQ === 'number' && l.peerQ > 0 && !(l.peerRefuse && l.peerRefuse.has(x));
+      typeof l.peerQ === 'number' && l.peerQ > 0 && (evenRefused || !(l.peerRefuse && l.peerRefuse.has(x)));
   },
 
   _planBridges(hears, now) {
@@ -102,12 +102,19 @@ export var bridgeMethods = {
       var cs = legs.filter(function(l) { return self._bCand(l, x, hears, now); });
       if (!cs.length) {
         if (cur) { delete g.bsel[x]; changed = true; }
+        // solo me lo rechazan por tope: sigo en su lista de espera ('pw'), así el puente ve la demanda y reparte parejo (sin vaivén
+        // de pedir → rechazo → dejar de pedir → ya no rechaza → pedir…)
+        var full = legs.filter(function(l) { return l.peerRefuse && l.peerRefuse.has(x) && self._bCand(l, x, hears, now, true); });
+        var wb = full.sort(function(a, b) { return (b.peerQ - a.peerQ) || (a.nx < b.nx ? -1 : 1); })[0];
+        g.bwait = g.bwait || {};
+        if ((wb ? wb.nx : '') !== (g.bwait[x] || '')) { if (wb) g.bwait[x] = wb.nx; else delete g.bwait[x]; changed = true; }
         // nadie me lo puede pasar; si alguno de mis tramos lo oye, está en la llamada: «Sin ruta con X» (no «No contestó»)
         var inCall = legs.some(function(l) { return l.peerHears && now - (l.peerHearsAt || 0) < GB_FRESH_MS && l.peerHears.has(x); });
         if (inCall && ol && !ol.noRoute) { ol.noRoute = true; console.log('[GCALL] Sin ruta con ' + x + ': nadie que lo oiga puede hacer de puente'); self._set(null); }
         return;
       }
       if (ol && ol.noRoute) ol.noRoute = false;
+      if (g.bwait && g.bwait[x]) { delete g.bwait[x]; changed = true; }
       var pool = cs.filter(function(l) { return !g.bavoid[x + '>' + l.nx]; });
       if (!pool.length) { pool = cs; cs.forEach(function(l) { delete g.bavoid[x + '>' + l.nx]; }); } // todos cayeron alguna vez: se reintenta
       var byQ = pool.slice().sort(function(a, b) { return (b.peerQ - a.peerQ) || (a.nx < b.nx ? -1 : 1); });
@@ -142,6 +149,7 @@ export var bridgeMethods = {
     var g = this.gc; if (!g) return o;
     o.q = this._myQ();
     var p = {}; if (g.bsel) Object.keys(g.bsel).forEach(function(x) { p[x] = g.bsel[x].b; }); o.p = p;
+    if (g.bwait && Object.keys(g.bwait).length) o.pw = g.bwait; // lo que me rechazaron por tope y sigo queriendo
     o.f = g.bserve ? Object.keys(g.bserve) : [];
     o.z = g.brefuse || {};
     o.fr = Math.max(0, this._bridgeCap() - (g.bsent || 0)); // envíos libres
@@ -156,6 +164,7 @@ export var bridgeMethods = {
     leg.peerFree = typeof o.fr === 'number' ? o.fr : undefined;
     if (o.ls && typeof o.ls === 'object' && typeof o.ls[me] === 'number') { leg.peerLoss = o.ls[me]; leg.peerLossAt = now; }
     if (o.z && typeof o.z === 'object') leg.peerRefuse = new Set((Array.isArray(o.z[me]) ? o.z[me] : []).map(function(x) { return String(x); }));
+    leg.peerWait = o.pw && typeof o.pw === 'object' ? o.pw : null;
     if (o.p && typeof o.p === 'object') { leg.peerReq = o.p; leg.peerReqAt = now; this._bridgeServe(); }
     else leg.peerReq = null;
   },
@@ -166,20 +175,23 @@ export var bridgeMethods = {
     var me = this._nidSelf(), now = Date.now(), pairs = [];
     g.legs.forEach(function(y) {
       if (y.state !== 'active' || !y.peerReq || now - (y.peerReqAt || 0) >= GB_FRESH_MS) return;
-      Object.keys(y.peerReq).forEach(function(x) {
-        if (y.peerReq[x] !== me || !g.roster.has(x) || x === y.nx) return;
+      var ask = Object.assign({}, y.peerWait || {}, y.peerReq);
+      Object.keys(ask).forEach(function(x) {
+        if (ask[x] !== me || !g.roster.has(x) || x === y.nx) return;
         var lx = g.legs.get(x); if (!lx || lx.state !== 'active') return;
         pairs.push([x, y.nx]);
       });
     });
     this._bcapAdjust(pairs.length, now);
     var cap = this._bridgeCap(), old = g.bserve || {}, serve = {}, refuse = {}, n = 0;
-    var was = function(p) { return old[p[0]] && old[p[0]].has(p[1]) ? 1 : 0; };
-    pairs.sort(function(a, b) { return was(b) - was(a); });
-    pairs.forEach(function(p) {
-      if (n < cap) { (serve[p[0]] = serve[p[0]] || new Set()).add(p[1]); n++; }
+    // reparto parejo entre orígenes (cada voz llega al menos a alguien antes de dar a otra un 2.º receptor); a igualdad, lo ya aceptado
+    var was = function(p) { return old[p[0]] && old[p[0]].has(p[1]) ? 1 : 0; }, per = {}, left = pairs.slice();
+    while (left.length) {
+      left.sort(function(a, b) { return ((per[a[0]] || 0) - (per[b[0]] || 0)) || (was(b) - was(a)) || (a[0] + a[1] < b[0] + b[1] ? -1 : 1); });
+      var p = left.shift();
+      if (n < cap) { (serve[p[0]] = serve[p[0]] || new Set()).add(p[1]); n++; per[p[0]] = (per[p[0]] || 0) + 1; }
       else (refuse[p[1]] = refuse[p[1]] || []).push(p[0]);
-    });
+    }
     g.bsent = n;
     var sig = JSON.stringify([Object.keys(serve).map(function(x) { return x + ':' + Array.from(serve[x]).sort().join(','); }).sort(), refuse]);
     g.bserve = serve; g.brefuse = refuse;

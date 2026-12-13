@@ -68,3 +68,6 @@ temperatura del puente en 10 min de llamada de 3 y de 5, voz por Bluetooth de 40
   lo de una época anterior se descarta; (4) latido y marcas para quien NO me oye según SU 'h' (enlace simétrico de OLSR); (5) q =
   min(batería, enlace); tope en ENVÍOS: Wi-Fi 16, Bluetooth 2 al arrancar, ajustado por pérdidas que informan los receptores ('ls',
   > 5 % baja, < 1 % 5 s con demanda sube; como GCC). Formato v2 (mv 2) incompatible con la 3341 (mv 1): se la trata como versión vieja.
+  Reparto del tope parejo por origen (cada voz llega al menos a alguien antes de dar un 2.º receptor a otra); el rechazado por tope
+  sigue en la lista de espera del puente ('pw') y su fila dice «Sin ruta con X»: así no hay vaivén pedir → rechazo → dejar de pedir.
+  Una trama ya oída por otro camino cuenta igual como «flujo vivo» del puente (si no, el más lento parecía caído y se rotaba).
