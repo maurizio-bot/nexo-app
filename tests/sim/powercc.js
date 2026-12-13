@@ -8,6 +8,8 @@
 //  P3 sin `cc` (o ≤ 0 / Int.MIN_VALUE) → como hoy por % y fuente 'pct'. Hoy está roja SOLO porque exige el campo nuevo `fuente`:
 //     el cálculo por % no cambia
 //  P4 `cur` (CURRENT_NOW) con el signo al revés no cambia nada (solo apoyo: unidad y signo cambian por fabricante)
+//  P5 (hermano, revisora 10:38) fabricante con el contador en mAh o con valores locos: en un tramo largo (≥ 3 %) Δcc que no cuadra con
+//     el % (más del doble o menos de la mitad de lo esperado por cc/nivel) o un gasto imposible (> 5 A de media) → % con fuente 'pct' y motivo
 // Uso: node powercc.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -33,6 +35,14 @@ const { importSrc } = require('./srcmod');
   ok('P3_cc_invalido_por_porcentaje', !!malo && malo.fuente === 'pct', JSON.stringify(malo));
   const p4 = powerAccount(Object.assign({}, a, { cur: 350000 }), Object.assign({}, b, { cur: 360000 }), 10 * M);
   ok('P4_signo_de_cur_no_importa', JSON.stringify(p4) === JSON.stringify(p1), JSON.stringify(p4));
+  // 2 h, de 80 a 70 % (≈ 525 mAh con 4 200 000 µAh al 80 %): el contador dice 52,5 mAh (en mAh, 10× menos) → no cuadra
+  const t2 = t0 + 120 * M;
+  const noCuadra = powerAccount({ at: t0, level: 80, charging: false, cc: 4200000 }, { at: t2, level: 70, charging: false, cc: 4147500 }, 60 * M);
+  ok('P5_no_cuadra_vuelve_al_pct', !!noCuadra && noCuadra.fuente === 'pct' && noCuadra.motivo === 'cc_no_cuadra' && Math.abs(noCuadra.fgDrop + noCuadra.bgDrop - 10) < 1e-9, JSON.stringify(noCuadra));
+  const cuadra = powerAccount({ at: t0, level: 80, charging: false, cc: 4200000 }, { at: t2, level: 70, charging: false, cc: 3680000 }, 60 * M);
+  ok('P5_cuadra_por_contador', !!cuadra && cuadra.fuente === 'cc' && Math.abs(cuadra.fgMah + cuadra.bgMah - 520) < 0.01, JSON.stringify(cuadra));
+  const loco = powerAccount(a, Object.assign({}, b, { cc: 2000000 }), 10 * M); // 2 200 mAh en 20 min = 6,6 A
+  ok('P5_gasto_imposible_vuelve_al_pct', !!loco && loco.fuente === 'pct' && loco.motivo === 'cc_imposible', JSON.stringify(loco));
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('POWERCC ' + JSON.stringify(r));
   process.exit(fallos.length ? 1 : 0);
