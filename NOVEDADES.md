@@ -7,10 +7,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Llamadas de grupo más seguras: nadie puede hacerse pasar por otro ni repetir audio viejo; si quien te pasa la voz de alguien se la traga, se cambia solo de camino.
+- Ya no se repite «Sin clave» cada 5 segundos: la clave se pide con calma y el mensaje sale al llegar.
+- Bluetooth: con dos conexiones al mismo teléfono ya no se corta la buena por una peor.
+- El diagnóstico mide la batería en mAh (más fino que el %).
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
