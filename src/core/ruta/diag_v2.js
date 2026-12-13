@@ -57,7 +57,8 @@ export function cambiosEnlace(nx, antes, h, ms) {
 export function camDeDispositivo(dev) {
   var d = String(dev || '').toLowerCase();
   if (/^lan:?nx/.test(d)) return 'WL'; if (/^net:?nx/.test(d)) return 'NET'; if (/^wd:?nx/.test(d)) return 'WD'; if (/^gw:/.test(d)) return 'GW';
-  return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(d) ? 'BT' : '?';
+  // D1 (diagnóstico 13-12): el MAC suele llegar normalizado (`_normMac`: 12 hex sin «:»); con «:», «-» o sin separador es Bluetooth
+  return /^[0-9a-f]{12}$/.test(d) || /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/.test(d) ? 'BT' : '?';
 }
 export function msgEntregado(nx, id, dev, ms, n, now) {
   return linea('MSG', { ctc: ctc(nx), cam: camDeDispositivo(dev), id: String(id || '').slice(-8), n: n || 0, ok: 1, ms: Math.max(0, Math.round(ms || 0)) }, now);
