@@ -172,7 +172,11 @@ export const netTor = {
       p.torUp = false; p.torOk = false;
       return;
     }
-    if (!p.torOk) { p.torOk = true; console.log('[NET] ' + nx + ' conectado por Tor (directo, sin relés)'); }
+    if (!p.torOk) {
+      p.torOk = true; console.log('[NET] ' + nx + ' conectado por Tor (directo, sin relés)');
+      // 13-12 (archivos grandes por relés): lo grande que esperaba Tor directo con él sale YA por aquí (no al siguiente repaso)
+      var bl = this.ble; if (bl && typeof bl._resendPendingMessages === 'function') setTimeout(function() { try { bl._resendPendingMessages(nx); } catch (e) {} }, 0);
+    }
     this._deliver(nx, o);
   },
 };

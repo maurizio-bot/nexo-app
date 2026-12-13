@@ -71,7 +71,20 @@ function _name(cid) {
   try { var n = document.getElementById('chat-contact-name'); if (n && n.value) return n.value; } catch (e) {}
   return t('the_contact', 'el contacto');
 }
-export function waitText(cid) {
+// 13-12 (archivos grandes por relés; APROBACIONES 10:43 «la fila dice por qué espera, no ⏳ mudo»): el motivo propio de ESE envío, si lo
+// hay (ble_ack_files.js lo apunta en window.NEXO_esperaPor: fileId → { motivo })
+function _motivo(msgId) {
+  try { var m = msgId && typeof window !== 'undefined' && window.NEXO_esperaPor; var x = m && m.get(String(msgId)); return (x && x.motivo) || ''; } catch (e) { return ''; }
+}
+function _motivoText(motivo, cid) {
+  var n = _name(cid);
+  if (motivo === 'grande_sin_tor') return t('envio_wait_big', 'Archivo grande: espera a conectar con {name} por Tor directo o por el mismo Wi-Fi (por los relés no cabe); sale solo').replace('{name}', n);
+  if (motivo === 'grande_sin_tor_apagado') return t('envio_wait_big_tor_off', 'Archivo grande: sale cuando estés en el mismo Wi-Fi que {name} (Tor está apagado en Ajustes y por los relés no cabe)').replace('{name}', n);
+  return '';
+}
+export function waitText(cid, msgId) {
+  var mt = _motivoText(_motivo(msgId), cid);
+  if (mt) return mt;
   return isGroupId(cid) ? t('envio_wait_grp', 'Esperando a que los del grupo estén cerca o tengan internet; se intenta solo')
     : t('envio_wait', 'Esperando a que {name} esté cerca o tenga internet; se intenta solo').replace('{name}', _name(cid));
 }
@@ -112,6 +125,7 @@ function _clearVisual(div) {
 function _paintStuck(div, cid, msgId, why) {
   var dead = !!why;
   div._nxWhy = why || '';
+  div._nxMsgId = msgId;
   div._nxStuck = true;
   div._nxCid = cid;
   div.classList.add('nx-stuck');
@@ -126,10 +140,12 @@ function _paintStuck(div, cid, msgId, why) {
     var retry = isGroupId(cid) ? null : function() { retryNow(cid, msgId); };
     b = makeEnvio('nx-envio' + (dead ? ' nx-envio-dead' : ''), function() {
       if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas'), retry, 'nx-env-fail');
-      else toggleInfo(div, waitText(cid), retry);
+      else toggleInfo(div, waitText(cid, msgId), retry);
     }, dead);
     var st = meta.querySelector('.msg-status');
     if (st && st.nextSibling) meta.insertBefore(b, st.nextSibling); else meta.appendChild(b);
+    // con un motivo propio (archivo grande que espera Tor o Wi-Fi), la línea se ve sin tocar: no es la espera de siempre
+    if (!dead && _motivo(msgId) && !div.querySelector(':scope > .nx-env-info')) toggleInfo(div, waitText(cid, msgId), retry);
   }
   div._nxRetryNow = isGroupId(cid) ? null : function() { retryNow(cid, msgId); };
   _layout();
@@ -141,7 +157,7 @@ function _paintDead(div, cid, msgId, why) { _paintStuck(div, cid, msgId, why); }
 export function armEnvio(div, cid, msgId, status) {
   if (!div || !cid || !msgId) return;
   if (div.classList.contains('nx-rej')) { _clearVisual(div); _stop(msgId); return; }   // «No se entregó» (grupo de administradores): no saldría
-  if (OK[status]) { _clearVisual(div); _stop(msgId); return; }
+  if (OK[status]) { _clearVisual(div); _stop(msgId); try { if (window.NEXO_esperaPor) window.NEXO_esperaPor.delete(String(msgId)); } catch (e) {} return; }
   var job = _jobs.get(msgId);
   if (job && job.dead) { _paintDead(div, cid, msgId, job.dead); return; }
   var moving = div._nxProgAt && Date.now() - div._nxProgAt < stuckMs();
@@ -164,6 +180,7 @@ export function envioProgress(msgId) {
   var div = _divOf(msgId);
   if (!div || !div.classList.contains('own')) return;
   div._nxProgAt = Date.now();
+  try { if (window.NEXO_esperaPor) window.NEXO_esperaPor.delete(String(msgId)); } catch (e) {} // avanza: ya salió por Tor o Wi-Fi
   if (div._nxStuck && !div.classList.contains('nx-env-dead')) {
     _clearVisual(div);
     var cid = (_jobs.get(msgId) || {}).cid;
@@ -271,7 +288,7 @@ export function blockEnvio(el, rows) {
       var all = el._nxBlkRows || [];
       var rs = all.filter(function(r) { return typeof r._nxRetryNow === 'function'; });
       var r0 = all[0] || {}, cid = r0._nxCid || '';
-      var tx = !dead ? waitText(cid) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas');
+      var tx = !dead ? waitText(cid, r0._nxMsgId) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas');
       toggleInfo(el, tx, rs.length ? function() { rs.forEach(function(r) { r._nxRetryNow(); }); } : null, dead ? 'nx-env-fail nx-blk-info' : 'nx-blk-info');
     }, dead);
     var st = meta.querySelector('.nx-blk-status');

@@ -25,6 +25,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Ya no se repite «Sin clave» cada 5 segundos: la clave se pide con calma y el mensaje sale al llegar.
 - Bluetooth: con dos conexiones al mismo teléfono ya no se corta la buena por una peor.
 - El diagnóstico mide la batería en mAh (más fino que el %).
+- Archivos grandes por internet: si no hay conexión directa por Tor ni el mismo Wi-Fi, ya no se atascan a trozos en los relés; esperan con el motivo a la vista y salen solos en cuanto se puede.
 </es-419>
 <!-- /APK -->
 

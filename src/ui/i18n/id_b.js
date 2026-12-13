@@ -655,6 +655,8 @@ export default {
   envio_aria: "Mengirim; ketuk untuk melihat",
   envio_wait: "Menunggu {name} berada di dekat atau punya internet; dicoba otomatis",
   envio_wait_grp: "Menunggu anggota grup berada di dekat atau punya internet; dicoba otomatis",
+  envio_wait_big: "File besar: menunggu terhubung dengan {name} lewat Tor langsung atau Wi-Fi yang sama (terlalu besar untuk relai); akan terkirim sendiri",
+  envio_wait_big_tor_off: "File besar: akan terkirim saat kamu di Wi-Fi yang sama dengan {name} (Tor mati di Pengaturan dan terlalu besar untuk relai)",
   envio_now: "Coba sekarang",
   envio_fail_file: "Gagal: file sudah tidak ada di ponsel",
   envio_fail_24h: "Gagal terkirim dalam 24 jam",
