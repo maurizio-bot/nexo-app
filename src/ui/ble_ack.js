@@ -79,6 +79,9 @@ function _noCryptoReject(content) {
   return Promise.reject(Object.assign(new Error('Sin cifrar: no enviado'), { code: 'NO_CRYPTO' })); // i18n-ok: registro (se ve ⏳)
 }
 
+// P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
+var KXW_MIN_MS = 5000, KXW_MAX_MS = 300000;
+
 export class BleAckSystem {
   constructor(bleInterface) {
     this.ble = bleInterface;
@@ -561,6 +564,15 @@ export class BleAckSystem {
       var ew1 = new Error('Sin clave de cifrado del contacto (espera su paquete del protocolo 2)'); ew1.code = 'NO_KEY'; ew1.e1 = e1; // i18n-ok: error interno
       return Promise.reject(ew1);
     }
+    // P6c (diag. 3323: «Sin clave» cada 5 s, kx ×35 en la hora): sin su clave (o sin su paquete del protocolo 2) el pedido va con espera
+    // creciente por contacto, 5 → 10 → 20 s… hasta 5 min con algo de azar (como el reintento de TCP, RFC 6298, y libp2p; APROBACIONES
+    // 13-12 10:38). Mientras dura, ni kx ni 5 s de espera: NO_KEY al momento y queda ⏳. Sale por el hecho (_kxGot: llega su clave o su paquete).
+    var wnx = _normId(who || (typeof self._resolveNexoId === 'function' ? self._resolveNexoId(deviceId) : '') || '');
+    var kw = wnx && self.ble && typeof self.ble._kxWaitOf === 'function' ? self.ble._kxWaitOf(wnx) : null;
+    if (kw) {
+      var ew2 = new Error('Sin clave de cifrado del contacto (pedida; espera su respuesta)'); ew2.code = 'NO_KEY'; ew2.kxWait = kw.until; // i18n-ok: error interno
+      return Promise.reject(ew2);
+    }
     // Destino por otro teléfono: la clave se pide de extremo a extremo (kx dirigido), no al puente
     if (dst && self.ble && typeof self.ble._sendKxRouted === 'function') self.ble._sendKxRouted(dst, true);
     else if (self.ble && typeof self.ble._sendKx === 'function') self.ble._sendKx(deviceId, true);
@@ -573,6 +585,12 @@ export class BleAckSystem {
           var e = new Error('Sin clave de cifrado del contacto');
           e.code = 'NO_KEY';
           e.e1 = self._e1Of(self._contactOf(deviceId, who));
+          if (wnx && self.ble && !e.e1) { // P6c: la próxima vez, sin kx hasta que pase la espera (o llegue la clave)
+            self.ble._kxWait = self.ble._kxWait || new Map();
+            var w0 = self.ble._kxWait.get(wnx) || { n: 0 }, base = Math.min(KXW_MAX_MS, KXW_MIN_MS * Math.pow(2, w0.n));
+            w0.n++; w0.at = w0.at || Date.now(); w0.until = Date.now() + Math.round(base * (1 + Math.random() * 0.25)); e.kxWait = w0.until;
+            self.ble._kxWait.set(wnx, w0);
+          }
           console.warn('[E2E] Sin clave pública de ' + (who || self._resolveNexoId(deviceId)) + ': el mensaje queda pendiente');
           return reject(e);
         }

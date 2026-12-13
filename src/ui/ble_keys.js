@@ -238,6 +238,7 @@ export const BLE_KEY_METHODS = {
       console.log('[E2E] Clave de ' + nx + ' guardada');
       _saveBLEContacts(contacts);
       _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false });
+      this._kxGot(nx);
       return true;
     }
     // 3148 (Fénix Entorno): la llave ANTERIOR vuelve a hablar tras una sucesión aceptada → conflicto en rojo (y queda retenida, como siempre)
@@ -444,6 +445,24 @@ export const BLE_KEY_METHODS = {
     if (this._e1Wait && this._e1Wait.delete(nx)) { var self = this; setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 0); }
   },
 
+  // P6c: la espera vigente del pedido de clave de nx, o null. Un contacto borrado y vuelto a agregar (addedAt después del primer pedido)
+  // empieza de cero: su alta es un hecho nuevo y el kx sale ya.
+  _kxWaitOf(nexoId) {
+    var nx = _normId(nexoId), w = nx && this._kxWait && this._kxWait.get(nx);
+    if (!w) return null;
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || (c.addedAt && c.addedAt > w.at)) { if (w.timer) clearTimeout(w.timer); this._kxWait.delete(nx); return null; }
+    return Date.now() < w.until ? w : null;
+  },
+  // P6c: llegó su clave o su paquete (el hecho): fuera la espera del pedido de clave y lo pendiente sale ya, una vez (no por un reloj)
+  _kxGot(nexoId) {
+    var nx = _normId(nexoId), w = nx && this._kxWait && this._kxWait.get(nx);
+    if (!w) return;
+    if (w.timer) clearTimeout(w.timer);
+    this._kxWait.delete(nx);
+    var self = this; setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 0);
+  },
+
   // P6 (diag. 3266/3283): el contacto sigue en el protocolo 1 y lo pendiente espera su paquete del 2. Se apunta una vez: el reenvío deja de
   // intentarlo (_resendPendingMessages) y entra al toque por pendientes (su app dormida no contesta el kx por internet; despierta, contesta).
   _e1Note(nexoId) {
@@ -468,7 +487,7 @@ export const BLE_KEY_METHODS = {
       return Promise.resolve(false);
     }
     return ratchetNotePeerBundle(nx, b).then(function(ok) {
-      if (ok) self._markProto2(nx, b.ik);
+      if (ok) { self._markProto2(nx, b.ik); self._kxGot(nx); }
       return ok;
     }).catch(function() { return false; });
   },
