@@ -42,7 +42,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Cerrar la sesión anterior (dueño 09-12):** tras leer el TRASPASO, `get_session` de la sesión de su línea «Escrito: … por» y, si
   `unpushed_work` es false, no está trabajando y no tiene el candado vivo → `archive_session` sin preguntar; si no, se deja y se dice en
   una línea por qué (REVISION «Trabajo sin el dueño» 5).
-- **Al cerrar** (tema terminado o ~350 000 tokens): **reescribir `TRASPASO.md` entero** (hora con `TZ=America/Mexico_City date '+%d-%m-%Y %H:%M'`, no a mano) con la misma plantilla (Ahora · Cola · Esperando
+- **Al cerrar** (tema terminado o ~150 000 tokens): **reescribir `TRASPASO.md` entero** (hora con `TZ=America/Mexico_City date '+%d-%m-%Y %H:%M'`, no a mano) con la misma plantilla (Ahora · Cola · Esperando
   al dueño · Cuidado), ≤ 40 líneas, solo lo que no sale de GitHub ni del código; commit `[skip ci]` y push directo a NEXOCHAT (en
   comandos separados). Así el paso de sesión cuesta ~3 000 tokens de lectura.
 - La **lista 🔴 de `docs/AREAS.md`**, solo si la cola está vacía o la tarea es de un área. Mapa de documentos: `docs/INDICE.md`. `docs/PROGRESO.md`, `docs/PENDIENTES.md`,
@@ -58,7 +58,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   sin tocar código.
 - **Una sesión = un tema.** Al cerrarlo: TRASPASO al día, subir y relevo (REVISION «Trabajo sin el dueño»). Traspaso único: `TRASPASO.md` en
   NEXOCHAT, con la cola de paquetes en orden (la memoria guarda reglas, no el estado del trabajo).
-- **Cierre a ~350 000 tokens (revisora y ejecutor; dueño 13-12):** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
+- **Cierre a ~150 000 tokens (revisora, A y B; dueño 13-12 14:01: cada turno relee todo el contexto, a ~350k costaban $13–18 c/u):** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
   curso: TRASPASO, todo subido, candado soltado, crear la sesión siguiente (`create_session`, «Sigue») y avisar en una línea.
 - **Relevo por límite = la anterior queda cerrada (dueño 11-12):** todo subido y candado suelto ANTES del `create_session`; la nueva
   la archiva al empezar si se puede; si no, la revisora en su vuelta siguiente. Nunca dos sesiones de trabajo abiertas.

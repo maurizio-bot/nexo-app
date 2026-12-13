@@ -1,5 +1,7 @@
 # TRASPASO — lo único que se lee al empezar
 
+**RELEVO A ~150 000 TOKENS (dueño 13-12 14:01) en revisora, A y B:** cada turno relee todo el contexto; a ~350k costaban $13–18 c/u. Medir con `get_session` → `context_usage.used_tokens`.
+
 **SIN CANDADOS NI REGLAS DE PROCESO (dueño 13-12 13:25): `cbfedf0`** (sin ganchos en .claude/settings.json; subir.js sin B7/B17; CI solo con las pruebas de la APK). Las sesiones reciben órdenes del coordinador.
 
 **LOTE DE BLOQUEOS APLICADO (13-12 13:33 México): `0ecaa8f`** (B17b «DESCARTADA rev/<sha7>» + tope B17 2 h, candado por paquete, K6 de atasco, Stop de silencio). Ya rige el candado por paquete: `candado.js tomar <tema> --archivos a,b`.
