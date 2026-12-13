@@ -91,6 +91,10 @@ function topeCierre(o) {
     '(lo rojo se revierte y va en la siguiente).';
 }
 const ARREGLO = /Arreglo-rojo:\s*\S[^\n]{9,}/;
+// K6 (dueño 13-12): pasadas las 3 h sí entra el commit de HERRAMIENTA que quita la causa de un atasco, si el mensaje cita la falla
+// («Atasco: <falla medida>») y trae su prueba («Prueba: <archivo o comando de la prueba>»).
+const ATASCO = /Atasco:\s*\S[^\n]{9,}/, PRUEBA = /Prueba:\s*\S[^\n]{4,}/;
+const quitaAtasco = (m) => ATASCO.test(m || '') && PRUEBA.test(m || '');
 // Commit en el repo de la app. o: { archivos (con código), mensaje, horas, rojo ({sha, run} | null), guardados (n) }
 function commitPermitido(o) {
   const cod = o.archivos || []; if (!cod.length) return null;
@@ -100,9 +104,9 @@ function commitPermitido(o) {
     return 'commit negado (D, rojo abierto): el CI de ' + String(o.rojo.sha).slice(0, 7) + (o.rojo.run ? ' (#' + o.rojo.run + ')' : '') + ' está ROJO. Solo entra su arreglo de raíz ' +
       '(-m "…" -m "Arreglo-rojo: <causa medida>") o `git revert` del culpable y `subir.js revisar` del resto. Si la roja falla igual sobre NEXOCHAT, su arreglo va primero (I).';
   }
-  if (o.horas !== null && o.horas !== undefined && o.horas >= TOPE_H && !arreglo && !cod.some(esApp)) {
+  if (o.horas !== null && o.horas !== undefined && o.horas >= TOPE_H && !arreglo && !quitaAtasco(o.mensaje) && !cod.some(esApp)) {
     return 'commit de herramientas negado (C/K6): ' + Math.floor(o.horas) + ' h sin APK verde (tope 3 h). Ahora solo entra código de la app lista, el arreglo de un rojo ' +
-      '(«Arreglo-rojo: …») o un revert; las herramientas van tras la APK.';
+      '(«Arreglo-rojo: …»), un revert o la herramienta que quita un atasco (-m "Atasco: <falla>" -m "Prueba: <prueba>"); lo demás va tras la APK.';
   }
   return null;
 }

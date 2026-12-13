@@ -57,6 +57,9 @@ ok(/subir\.js revisar/.test(R.topeCierre({ horas: 3.2, codigoListo: 2, revisionE
 ok(!R.topeCierre({ horas: 3.2, codigoListo: 2, revisionEnCurso: true }) && !R.topeCierre({ horas: 2.5, codigoListo: 2 }) && !R.topeCierre({ horas: 4, codigoListo: 0 }) && !R.topeCierre({ horas: null, codigoListo: 3 }), 'C: con revisión en curso, < 3 h, sin código o sin dato: no frena');
 ok(/C\/K6/.test(R.commitPermitido({ archivos: ['tests/sim/zona.js'], mensaje: 'zona por bloques', horas: 3.5, rojo: null }) || ''), 'C/K6: herramientas pasadas 3 h: negado');
 ok(R.commitPermitido({ archivos: ['src/app.js', 'tests/sim/x.js'], mensaje: 'x', horas: 3.5, rojo: null }) === null, 'C: código de la app pasa');
+ok(R.commitPermitido({ archivos: ['tests/sim/subir.js'], mensaje: 'quita B17\n\nAtasco: rev/3d92abe viva frenó B17 > 4 h\nPrueba: node tests/sim/rev_descartes.test.js', horas: 5, rojo: null }) === null, 'K6: herramienta que quita un atasco, con falla y prueba: pasa');
+ok(/C\/K6/.test(R.commitPermitido({ archivos: ['tests/sim/subir.js'], mensaje: 'quita B17\n\nAtasco: rev/3d92abe viva frenó B17 > 4 h', horas: 5, rojo: null }) || ''), 'K6: cita la falla sin prueba: negado');
+ok(/C\/K6/.test(R.commitPermitido({ archivos: ['tests/sim/subir.js'], mensaje: 'x\n\nPrueba: node tests/sim/x.test.js', horas: 5, rojo: null }) || ''), 'K6: prueba sin citar la falla: negado');
 ok(R.commitPermitido({ archivos: ['tests/sim/x.js'], mensaje: 'x', horas: 1, rojo: null }) === null, 'C: herramientas antes de 3 h pasan');
 ok(R.commitPermitido({ archivos: ['tests/sim/gancho_stop.js'], mensaje: 'x', horas: 5, rojo: null, guardados: 1 }) === null, 'C: solo bloqueos: lo decide B5 (dueño)');
 // D: rojo abierto
@@ -81,7 +84,7 @@ ok(m.out && /Default/.test(m.out), 'B32: pasadas 2 h vuelve a pedirlo');
 m = S.manejar('UserPromptSubmit', { session_id: 'd1', prompt: '[SYSTEM NOTIFICATION] vuelta' }, T0 + MIN, tmp, { saltos: [], aprobados: apro });
 ok(!m.out || !/Default/.test(m.out), 'L1: un aviso del sistema no lo dispara');
 m = S.manejar('SessionStart', { session_id: 'd2' }, T0, tmp, { saltos: [{ at: '2026-12-11T21:50:00Z', tipo: 'duro', motivos: ['Código sin commit'] }], aprobados: '[]' });
-ok(m.out && /SALTOS/.test(m.out) && /MODO AUSENTE/.test(m.out), 'L4: los saltos se muestran al entrar (junto al modo ausente)');
+ok(m.out && /SALTOS/.test(m.out) && /REGLA 1/.test(m.out), 'L4: los saltos se muestran al entrar (junto a la REGLA 1)');
 
 // K7/K8: los cubre ganchos.test.js (parche K del ejecutor)
 

@@ -107,7 +107,8 @@
    de `rev/*` (B14).
 3. **Tren:** mientras revisa, la sesión sigue con el paquete siguiente en su rama (`rev/<n>` no se mueve; el CI no se cancela).
    **Publicar antes de revisar otra (B17, 10-12):** `revisar` se niega si hay otra revisión verde sin publicar o en curso que no va dentro
-   de esta: primero `publicar` (o `subir.js descartar <sha>` si ya no sirve), o se junta esa rama aquí y se revisa encima. PORQUÉ: el
+   de esta: primero `publicar` (o `subir.js descartar <sha>` si ya no sirve; si no se puede borrar, la línea `DESCARTADA rev/<sha7>`
+   en `docs/APROBACIONES.md`, B17b; solo cuentan las de las últimas 2 h), o se junta esa rama aquí y se revisa encima. PORQUÉ: el
    10-12 la calma se revisó 32 s antes de publicar la pausa Bluetooth; su CI verde (#3280) no se pudo publicar y se repitió entero.
 4. **Rojo** → arreglo de raíz en ≤ 30 min (roja antes → zona → `revisar` otra vez) o se saca ese commit (`git revert`) y se revisa lo
    demás. Nunca dos revisiones rojas por la misma causa. Si la roja es una prueba que pasa aquí y falla allá: regla 4, en este paquete.
