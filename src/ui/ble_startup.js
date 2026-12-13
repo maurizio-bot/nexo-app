@@ -5,6 +5,13 @@ import { _showInfoToast } from './toast.js';
 import { t } from './i18n.js';
 import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
+// Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
+// Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
+function _rutaEnl(self, nx, h) {
+  var m = self._rutaEnlUlt || (self._rutaEnlUlt = new Map()), r = dv2.cambiosEnlace(nx, m.get(nx), h, h.now);
+  m.set(nx, r.estado); if (m.size > 400) m.delete(m.keys().next().value);
+  r.lineas.forEach(function(l) { console.log(l); }); // i18n-ok: registro
+}
 // 06-12 (auditoría, hallazgo 15): un fallo en una decisión de enrutado ya no se traga en silencio: al registro con [RUTA-ERR] y contado
 // para el diagnóstico (window.NEXO_rutaErr = { total, por: { etiqueta: n } }).
 export function _rutaErr(owner, tag, e) {
@@ -168,7 +175,7 @@ export const bleStartup = {
       var k = e.motivo; this._calSkip = this._calSkip || {};
       if (this._calSkip[nx] !== k) { this._calSkip[nx] = k; console.log('[CALIDAD] ' + nx + ': ' + e.motivo.replace(' MALO: sale por ', ' en MALO, sale por ')); } // i18n-ok: registro
     } else if (this._calSkip && this._calSkip[nx] && !solo) delete this._calSkip[nx];
-    if (!solo) this._rutaCamb(nx, kind, e, h);
+    if (!solo) { this._rutaCamb(nx, kind, e, h); _rutaEnl(this, nx, h); }
     return { e: e, h: h, id: id };
   },
   // Diagnóstico v2 (DIAGNOSTICO.md §2.2, evento CAMB): una línea por CAMBIO de la decisión con un contacto (no por consulta). Lo primero

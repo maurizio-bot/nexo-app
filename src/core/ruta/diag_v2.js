@@ -31,3 +31,20 @@ export function causaCambio(motivo, antes, listos) {
   if (antes === 'PAUSADO') return 'listo';
   return 'mejor';
 }
+
+// ENL+ / ENL- (DIAGNOSTICO.md §2.2, D1b resto 13-12): un camino directo con un contacto que SUBE o BAJA, visto desde los mismos hechos
+// que usa elegir() (ble/lan/net/gw de _rutaHechos). PURO. antes: { ble: desdeMs|0, … } de la vuelta anterior (undefined = primera vez:
+// se anota sin línea, como CAMB). La bajada lleva cuánto estuvo arriba (dur en s). Devuelve { estado, lineas }.
+var ENL_CAM = ['ble', 'lan', 'net', 'gw'];
+export function cambiosEnlace(nx, antes, h, ms) {
+  ms = typeof ms === 'number' ? ms : Date.now();
+  var estado = {}, lineas = [], primera = !antes; antes = antes || {};
+  ENL_CAM.forEach(function(c) {
+    var up = !!(h && h[c]);
+    if (up) estado[c] = antes[c] || ms;
+    if (primera) return;
+    if (up && !antes[c]) lineas.push(linea('ENL+', { ctc: ctc(nx), cam: cam(c) }, ms));
+    else if (!up && antes[c]) lineas.push(linea('ENL-', { ctc: ctc(nx), cam: cam(c), dur: Math.round((ms - antes[c]) / 1000) + 's' }, ms));
+  });
+  return { estado: estado, lineas: lineas };
+}

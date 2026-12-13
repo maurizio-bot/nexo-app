@@ -26,6 +26,7 @@ import { diagPeerBuild, diagPeerBuildChangedAt } from './diag_state.js'; // 01-1
 import { cuadreLines } from './diag_cuadre.js'; // 01-12: ¿cuadra el transporte?
 import { anonimizarDiag } from './diag_anon.js'; // DECISIÓN 1 (01-12): en la tienda, sin nombres ni IDs de contactos y grupos
 import { armarDiag, firmaDe } from '../core/diag/compose.js'; // D1b (13-12): diagnóstico en 3 capas y firmas abiertas (foco.js)
+import { agruparPorFirma } from '../core/diag/agrupar.js'; // D1b resto: «Copiar los nuevos» agrupado por firma
 
 export var DIAG_DEV_NX = 'nx1n36c283'; // el S24 del dueño (Fénix conserva el NEXO ID al cambiar de teléfono)
 // 3020 (dueño 12-11, «más diagnósticos = más arreglos»): antes 2 h / 3 por día / el mismo síntoma 24 h; se perdían casi
@@ -117,8 +118,9 @@ function _salida(x) {
 }
 
 // Síntoma → diagnóstico al desarrollador. Devuelve por qué NO se mandó, o 'enviado' / 'local' (soy el desarrollador).
-export function autoDiagReport(kind, info) {
-  kind = String(kind || 'sintoma').substring(0, 40); info = String(info == null ? '' : info).substring(0, 120);
+// op.crudo (D1b resto): lo pidió el desarrollador con {req:1, crudo:1} → texto completo hasta 40 KB y sin silenciar por firma abierta
+export function autoDiagReport(kind, info, op) {
+  kind = String(kind || 'sintoma').substring(0, 40); info = String(info == null ? '' : info).substring(0, 120); var crudo = !!(op && op.crudo);
   if (!autoDiagEnabled()) return 'apagado';
   if (_outdated()) return 'version_vieja';
   // 01-12 (plan de transporte §5; diagnóstico del 01-12 15:47 disparado por un contacto con la 3172): si el síntoma nombra a un
@@ -137,8 +139,8 @@ export function autoDiagReport(kind, info) {
   // 02-12 (dueño): los de CAMBIO DE CAMINO llevan su propio carril de límites (CAM_*): no gastan el cupo de los fallos ni al revés
   var cam = /^(par:)?cambio_camino/.test(kind), s = cam ? (all.cam = all.cam || {}) : all;
   var key = kind + '|' + info;
-  if (s.same && s.same[key] && now - s.same[key] < (cam ? CAM_SAME_MS : SAME_MS)) return 'repetido';
-  if (s.lastAt && now - s.lastAt < _knob(cam ? 'NEXO_AUTODIAG_CAM_GAP_MS' : 'NEXO_AUTODIAG_GAP_MS', cam ? CAM_GAP_MS : GAP_MS)) return 'espera';
+  if (!crudo && s.same && s.same[key] && now - s.same[key] < (cam ? CAM_SAME_MS : SAME_MS)) return 'repetido'; // D1b resto: el pedido del desarrollador no espera (ya lo limita el emparejado: 1 cada 30 min)
+  if (!crudo && s.lastAt && now - s.lastAt < _knob(cam ? 'NEXO_AUTODIAG_CAM_GAP_MS' : 'NEXO_AUTODIAG_GAP_MS', cam ? CAM_GAP_MS : GAP_MS)) return 'espera';
   var day = _dayKey(now); if (s.day !== day) { s.day = day; s.count = 0; }
   if ((s.count || 0) >= (cam ? CAM_MAX_DAY : _knob('NEXO_AUTODIAG_MAX_DAY', MAX_PER_DAY))) { if (cam) { _silenciar(all, kind.replace(/^par:/, '')); _saveState(all); } return 'tope'; }
   var isDev = !!me && me === dev;
@@ -147,12 +149,12 @@ export function autoDiagReport(kind, info) {
   if (!devOk && !viaCh) { console.log('[AUTODIAG] síntoma «' + kind + '»: el desarrollador no está entre los contactos → no se manda'); return 'sin_contacto'; }
   // D1b: una firma conocida y abierta (foco.js) con la build de antes de su arreglo no se manda: suma al resumen diario
   var full = _fullText(), fm = firmaDe(full, autoDiagBuild());
-  if (fm && fm.estado === 'silenciar') {
+  if (fm && fm.estado === 'silenciar' && !crudo) {
     _silenciar(all, kind); s.same = s.same || {}; s.same[key] = now; _saveState(all);
     console.log('[AUTODIAG] síntoma «' + kind + '»: firma conocida y abierta ' + fm.id + ' → no se manda (va al resumen diario)'); // i18n-ok: registro
     return 'silenciado';
   }
-  var text = _salida(_compose(kind, info, full, fm)), infoOut = _salida(info);
+  var text = _salida(_compose(kind, info, full, fm, crudo)), infoOut = _salida(info);
   if (viaCh) { try { diagChannelSend(kind, infoOut, text, autoDiagBuild()); } catch (e) {} }
   if (isDev) {
     _store({ from: me, at: now, sym: kind, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
@@ -229,6 +231,7 @@ function _pairRequest(from, k) {
   if (!_isContact(from)) return 'no_contacto';
   if (now - (_pairGot[from] || 0) < _knob('NEXO_AUTODIAG_PAIR_MS', PAIR_ASK_MS)) return 'reciente';
   _pairGot[from] = now;
+  var op = (k.crudo === 1 && from === autoDiagDevNx()) ? { crudo: true } : null; // D1b resto: solo el desarrollador pide el completo
   // 3172 (diag. automático del Motorola nx0x4029e6 3170 27-11 16:54, «par:zombi» pedido por el S24): el pedido llegó con la app recién
   // abierta (entre los 97 sobres guardados en segundo plano) y el diagnóstico se armó a los 0,6 s de arrancar: sin REGISTRO NATIVO ni
   // SESIÓN ANTERIOR (se leen del disco a los 0,5 s, en segundo plano) y con medio segundo de registro: no explicaba nada del zombi.
@@ -238,14 +241,24 @@ function _pairRequest(from, k) {
   var since = now - _bootAt, tope = _knob('NEXO_AUTODIAG_BOOT_MS', BOOT_WAIT_MS), minimo = Math.min(_knob('NEXO_AUTODIAG_MIN_MS', BOOT_MIN_MS), tope);
   if (since < tope && autoDiagEnabled() && (!diagRegistrosListos() || since < minimo)) {
     console.log('[AUTODIAG] ' + from + ' pidió mi diagnóstico (su síntoma «' + sym + '»): la app acaba de abrirse, lo armo en cuanto estén los registros (máx. ' + Math.round((tope - since) / 1000) + ' s)');
-    var hecho = false, armar = function() { if (hecho) return; hecho = true; clearTimeout(tt); var r2 = autoDiagReport('par:' + sym, 'pedido por ' + from); console.log('[AUTODIAG] ' + from + ' pidió mi diagnóstico (su síntoma «' + sym + '»): ' + r2); };
+    var hecho = false, armar = function() { if (hecho) return; hecho = true; clearTimeout(tt); var r2 = autoDiagReport('par:' + sym, 'pedido por ' + from, op); console.log('[AUTODIAG] ' + from + ' pidió mi diagnóstico (su síntoma «' + sym + '»): ' + r2); };
     var tt = setTimeout(armar, tope - since);
     diagRegistrosListos(function() { setTimeout(armar, Math.max(0, minimo - (Date.now() - _bootAt))); });
     return 'espera_arranque';
   }
-  var r = autoDiagReport('par:' + sym, 'pedido por ' + from);
+  var r = autoDiagReport('par:' + sym, 'pedido por ' + from, op);
   console.log('[AUTODIAG] ' + from + ' pidió mi diagnóstico (su síntoma «' + sym + '»): ' + r);
   return r;
+}
+
+// D1b resto: el DESARROLLADOR pide a un probador su diagnóstico COMPLETO (40 KB, con el registro crudo entero) cuando el de 16 KB no
+// basta. Mismo mensaje oculto cifrado que el emparejado, con crudo:1; el probador lo atiende solo si viene del desarrollador y con su
+// interruptor encendido (y sus límites del emparejado). Devuelve el id del mensaje o null.
+export function autoDiagPedirCrudo(nx) {
+  nx = _normId(nx); if (!/^nx[0-9a-z]{8}$/.test(nx) || _me() !== autoDiagDevNx() || !_isContact(nx)) return null;
+  var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_diag', v: 1, req: 1, crudo: 1, sym: 'pedido_crudo', at: Date.now() }), '', true);
+  console.log('[AUTODIAG] pido a ' + nx + ' su diagnóstico completo (crudo)' + (id ? '' : ': no salió')); // i18n-ok: registro
+  return id || null;
 }
 
 // Lo que llega de un probador (main.js, mensaje oculto nexo_diag ya descifrado): a la bandeja, nunca al chat
@@ -279,9 +292,7 @@ export function autoDiagInbox() {
 }
 export function autoDiagNewCount() { return autoDiagInbox().filter(function(e) { return !e.seen; }).length; }
 export function autoDiagInboxText(onlyNew) {
-  return autoDiagInbox().filter(function(e) { return !onlyNew || !e.seen; }).map(function(e) {
-    return '===== DIAGNÓSTICO AUTOMÁTICO de ' + e.from + ' · ' + new Date(e.at).toISOString() + ' · síntoma: ' + e.sym + (e.info ? ' (' + e.info + ')' : '') + ' · build ' + (e.build || '?') + ' =====\n' + e.text;
-  }).join('\n\n');
+  return agruparPorFirma(autoDiagInbox().filter(function(e) { return !onlyNew || !e.seen; })); // D1b resto: la misma firma, entera una vez
 }
 export function autoDiagMarkSeen() { autoDiagInbox().forEach(function(e) { e.seen = true; }); _saveInbox(); _emit(); }
 export function autoDiagClearInbox() { _inbox = []; _saveInbox(); _emit(); }
@@ -342,7 +353,7 @@ export function autoDiagInit() {
   });
   var scanMs = _knob('NEXO_AUTODIAG_SCAN_MS', SCAN_MS);
   setTimeout(function() { autoDiagScanPending(); setInterval(autoDiagScanPending, scanMs); }, Math.min(scanMs, 60000));
-  window.__nexoAutoDiag = { ask: autoDiagAskOnce, needsAsk: autoDiagNeedsAsk, report: autoDiagReport, inbox: autoDiagInbox, text: autoDiagInboxText, state: _state, enabled: autoDiagEnabled, setEnabled: setAutoDiagEnabled, clear: autoDiagClearInbox, markSeen: autoDiagMarkSeen, scan: autoDiagScanPending, newCount: autoDiagNewCount, dev: autoDiagDevNx };
+  window.__nexoAutoDiag = { ask: autoDiagAskOnce, needsAsk: autoDiagNeedsAsk, report: autoDiagReport, inbox: autoDiagInbox, text: autoDiagInboxText, state: _state, enabled: autoDiagEnabled, setEnabled: setAutoDiagEnabled, clear: autoDiagClearInbox, markSeen: autoDiagMarkSeen, scan: autoDiagScanPending, newCount: autoDiagNewCount, dev: autoDiagDevNx, pedirCrudo: autoDiagPedirCrudo };
   console.log('[AUTODIAG] activo (' + (autoDiagEnabled() ? 'encendido' : 'apagado') + '); desarrollador ' + autoDiagDevNx() + '; build ' + autoDiagBuild());
 }
 
