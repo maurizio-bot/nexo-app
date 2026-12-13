@@ -693,4 +693,6 @@ export default {
   grp_bridging: "내가 중계 중: 나를 통해 서로 듣고 있어요",
   grp_leg_noroute: "경로 없음:",
   grp_leg_unverified: "확인 안 됨",
+  grp_leg_nomark: "표시 없음: Nexbeat 업데이트 필요",
+  grp_leg_oldbridge: "안전한 경로 없음: Nexbeat 업데이트 필요:",
 };

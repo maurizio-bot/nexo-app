@@ -24,6 +24,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sin cambios visibles: el diagnóstico mide el gasto de batería en mAh con el contador del teléfono (más fino que el %).
 - Arreglado: ya no se repite cada 5 segundos «Sin clave» con un contacto; la clave se pide con calma y el mensaje sale en cuanto llega.
 - Arreglado: con dos conexiones Bluetooth al mismo teléfono, ya no se corta la buena por una peor (la conexión iba y venía).
+- Llamadas de grupo más seguras: nadie de la llamada puede hacerse pasar por otro ni repetir audio viejo, y si el que te pasa la voz de alguien se la traga, la app cambia sola a otro camino.
 </es-419>
 <!-- /APK -->
 

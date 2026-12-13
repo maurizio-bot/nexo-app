@@ -693,4 +693,6 @@ export default {
   grp_bridging: "Bạn là cầu nối: họ nghe nhau qua bạn",
   grp_leg_noroute: "Không có đường tới",
   grp_leg_unverified: "chưa xác minh",
+  grp_leg_nomark: "Không có dấu: cần cập nhật Nexbeat",
+  grp_leg_oldbridge: "Không có đường an toàn: cần cập nhật Nexbeat",
 };

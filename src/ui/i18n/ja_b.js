@@ -693,4 +693,6 @@ export default {
   grp_bridging: "あなたが中継中：あなたを通して互いに聞こえています",
   grp_leg_noroute: "経路なし:",
   grp_leg_unverified: "未確認",
+  grp_leg_nomark: "印なし: Nexbeat の更新が必要",
+  grp_leg_oldbridge: "安全な経路なし: Nexbeat の更新が必要:",
 };

@@ -132,3 +132,13 @@ En teléfonos reales:
 - **Autenticación:** sin MAC por pareja o TESLA, un participante‑puente puede falsificar audio de otro. Documentarlo si se pospone.
 - **Rotación de claves:** rotar al entrar/salir (Signal usa 3 s de margen) puede causar cortes si no se maneja bien con el failover.
 - **Varios decisores de camino** en el código actual pueden pelear con la lógica de llamada si no se integra en `elegir()`.
+
+## CAMBIOS del coordinador (13-12): estándares que se toman
+- **Anti-repetición por emisor:** SFrame (RFC 9605 §4.3 y §9.3) numera con KID (clave/época) + CTR por emisor y descarta lo ya visto;
+  se toma: época al azar por ingreso + nº del origen dentro de la marca HMAC por par (la marca por par es el cambio 7 ya aprobado).
+- **Quién no me oye:** OLSR (RFC 3626 §7, HELLO) solo da un enlace por simétrico si el vecino me lista entre los que oye; se toma: el
+  latido y las marcas van a quien NO me tiene en su 'h', no a quien yo no oigo.
+- **Tope del puente:** GCC (draft-ietf-rmcat-gcc §6, control por pérdidas) baja la tasa con pérdidas > 10 % y la sube con < 2 %; se
+  toma la idea en envíos (origen × receptor) con umbrales 5 % / 1 % (voz sin retransmisión: más estricto). Arranque Bluetooth = 2
+  envíos (`GB_CAP_BT`): con Opus ~24 kb/s + cabecera, 2 copias más la voz propia y la recibida caben en lo que el GATT entrega con
+  holgura en teléfonos medios; más, sin medir, arriesga cortes. Wi-Fi = 16 (`GB_CAP_WIFI`). Ambos se ajustan solos por medición.

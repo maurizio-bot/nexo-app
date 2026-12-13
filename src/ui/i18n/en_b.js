@@ -693,4 +693,6 @@ export default {
   grp_bridging: "You're the bridge: they hear each other through you",
   grp_leg_noroute: "No route to",
   grp_leg_unverified: "unverified",
+  grp_leg_nomark: "No mark: needs to update Nexbeat",
+  grp_leg_oldbridge: "No secure route: needs to update Nexbeat",
 };

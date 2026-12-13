@@ -22,7 +22,7 @@
 
 import { t } from './i18n.js';
 import { installBridge, GB_TICK_MS } from './gcall_bridge.js';
-import { installMark } from './gcall_mark.js'; // etapa 2: marca por emisor (el puente no puede falsificar voz) // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
+import { installMark, gmWin } from './gcall_mark.js'; // etapa 2: marca por emisor (el puente no puede falsificar voz) // puente de llamada v2 (docs/PUENTE_LLAMADA.md)
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // COLA 7: batería y temperatura también en la llamada de grupo
 
 var GMAX_AUDIO = 5;          // tope de participantes en audio (malla N²; ≤5 es cómodo)
@@ -79,7 +79,9 @@ export class GroupCall {
   state() {
     var g = this.gc; if (!g) return null;
     var now = Date.now(), fresh = this._relayFresh();
-    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, /* v2: «Sin ruta con X» */ talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, /* etapa 2: lo oigo por puente sin poder verificar su marca */
+    // noroute = «Sin ruta con X» (v2) · unv = lo oigo por puente sin poder verificar su marca (etapa 2) · oldvia = solo hay puentes viejos
+    // (nombra al puente que debe actualizar, 08:42) · nomark = tengo su llave y llega sin su marca: no se oye (CAMBIOS 07:10)
+    var legs = []; g.legs.forEach(function(l, nx) { legs.push({ nx: nx, state: (l.noRoute && l.state !== 'active' && l.state !== 'gone' && g.roster.has(nx)) ? 'noroute' : l.state, talking: !!l.talking, reconnecting: !!l.reconnecting, peerScreen: !!l.peerScreen, peerHeld: !!l.peerHeld, peerFront: l.peerFront !== false, peerCam: l.peerCam !== false, unv: !!l.unverified, nomark: !!l.nomark, oldvia: l.oldVia || '',
       via: (l.state !== 'active' && l.relayAt && now - l.relayAt < fresh) ? (l.via || '') : '' }); }); // cola 13-12: lo oigo a través de «via»
     var bridging = []; if (g.relaying) Object.keys(g.relaying).forEach(function(k) { var kk = k.split('>'); if (now - g.relaying[k] < fresh && g.roster.has(kk[0]) && g.roster.has(kk[1])) bridging.push(kk); });
     return { gid: g.gid, dir: g.dir, state: g.state, video: !!g.video, cameraOn: !!g.cameraOn, muted: !!g.muted, screen: !!g.screen, held: !!g.held, host: g.host || '', legs: legs, members: Array.from(g.roster), chatId: g.chatId || '',
@@ -108,7 +110,7 @@ export class GroupCall {
         out = new Uint8Array(1 + id.length + 4 + body.length);
         out[0] = id.length; out.set(id, 1); new DataView(out.buffer).setUint32(1 + id.length, (seq >>> 0)); out.set(body, 5 + id.length);
       }
-      if (y.peerMark) self._sendTo(y, self._markPlain(out), 's'); else self._sendTo(y, out, 'r'); // etapa 2: a los nuevos, 's' sin marca
+      if (y.peerMark) self._sendTo(y, self._markPlain(out), 's'); else self._sendTo(y, out, 'r'); // etapa 2: a los nuevos, 's' sin marca (origen de versión vieja)
       var k = from.nx + '>' + y.nx; g.relaying = g.relaying || {};
       if (!g.relaying[k] || now - g.relaying[k] > self._relayFresh()) console.log('[GCALL] Puente: ' + from.nx + ' y ' + y.nx + ' no se oyen directo: les paso la voz');
       g.relaying[k] = now;
@@ -116,13 +118,21 @@ export class GroupCall {
   }
   // Cola 13-12: voz reenviada por «via» (un tramo mío) de alguien de la llamada que no oigo directo
   _onRelayed(via, pt) {
-    var g = this.gc, h = this._relayHead(via, pt, 4); if (!h) return;
-    if (via.peerMark || (g.markOk && g.markOk[h.origin])) return; // etapa 2: un puente nuevo solo manda 's'; y si de este origen ya llegó voz marcada, lo que no trae marca lo fingió un puente
-    var seq = new DataView(pt.buffer, pt.byteOffset + 1 + h.n, 4).getUint32(0);
-    (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now(); // v2: el flujo de origin por via sigue vivo (voz o latido)
-    g.relSeen = g.relSeen || new Set(); var sk = h.origin + ':' + seq;
-    if (g.relSeen.has(sk)) return; g.relSeen.add(sk); if (g.relSeen.size > 2000) g.relSeen.delete(g.relSeen.values().next().value);
-    this._relayedVoice(via, h.origin, seq, pt.subarray(5 + h.n));
+    var self = this, g = this.gc, h = this._relayHead(via, pt, 4); if (!h) return;
+    if (via.peerMark) return; // etapa 2: un puente nuevo solo manda 's'
+    // CAMBIOS 07:10 punto 1: 'r' no trae marca; si tengo la llave del origen, solo vale si EL ORIGEN me dijo (directo) que es versión sin marcas
+    this._markKey(h.origin).then(function(k) {
+      if (self.gc !== g) return;
+      if (k && !(g.oldVer && g.oldVer[h.origin])) { // lo trae un puente viejo (sin marcas): la culpa es del PUENTE, no del origen
+        var oo = self._leg(h.origin); if (oo.oldVia !== via.nx) { oo.oldVia = via.nx; self._set(null); } return;
+      }
+      if (!self._vWeakFrom(h.origin, via.nx)) { self._markNotSel(h.origin, via.nx); return; } // sin marca: solo mi puente o su reserva (10:38)
+      var seq = new DataView(pt.buffer, pt.byteOffset + 1 + h.n, 4).getUint32(0);
+      (g.bflow = g.bflow || {})[h.origin + '>' + via.nx] = Date.now(); // v2: el flujo de origin por via sigue vivo (voz o latido)
+      g.relWin = g.relWin || {}; if (!gmWin(g.relWin, h.origin + '>' + via.nx, seq)) return; // S1 / P-2: ventana SRTP por (origen, puente)
+      var ol = self._leg(h.origin); if (!ol.unverified) { ol.unverified = true; self._set(null); }
+      self._relayedVoice(via, h.origin, seq, pt.subarray(5 + h.n));
+    }).catch(function() {});
   }
   // Cabecera de lo reenviado: [n][origen]…; null si no es de alguien de la llamada o si lo oigo directo (sin eco ni doble)
   _relayHead(via, pt, rest) {
@@ -279,8 +289,8 @@ export class GroupCall {
     g.roster.forEach(function(nx) {
       if (nx === me) return;
       var l = self._leg(nx);
-      if (nx === g.host) { self._signal(nx, 'accept', {}); l.state = 'active'; self._legUp(); } // al que invitó: aceptar
-      else if (g.earlyOffers && g.earlyOffers.has(nx)) { self._signal(nx, 'accept', {}); l.state = 'active'; self._legUp(); } // 3106: me lo abrió mientras sonaba
+      if (nx === g.host) { self._signal(nx, 'accept', {}); l.state = 'active'; l.opened = true; self._legUp(); } // al que invitó: aceptar
+      else if (g.earlyOffers && g.earlyOffers.has(nx)) { self._signal(nx, 'accept', {}); l.state = 'active'; l.opened = true; self._legUp(); } // 3106: me lo abrió mientras sonaba
       // #130 (dueño 31-10): si entro TARDE (me agregaron a una llamada ya en curso, late:1), abro el tramo con TODOS (los que
       // ya estaban no van a iniciar hacia mí); si no, la regla normal: el NEXO ID menor manda 'offer' y el otro espera.
       else if (g.late || me < nx) { self._signal(nx, 'offer', { k: g.key }); l.state = 'offering'; self._inviteTimeout(nx); }
@@ -449,9 +459,12 @@ export class GroupCall {
   _broadcast(bytes) {
     var self = this, g = self.gc; if (!g || g.state !== 'active' || !g.cryptoKey) return;
     g._txAt = Date.now(); // v2: el latido sale solo si callo
-    var marked = this._markNeeded(); // (también el latido: un puente no puede fingir que el flujo sigue vivo) // etapa 2: si alguien me oye por puente, a los tramos nuevos va 'w' con marcas
-    g.legs.forEach(function(l, nx) {
-      if (l.state !== 'active' || (marked && l.peerMark)) return;
+    // CAMBIOS 07:10 punto 3: a los tramos que entienden marcas, SIEMPRE 'w' (época + nº del origen; marcas para quien no me oye
+    // directo, también el latido: un puente no puede fingir que el flujo sigue vivo). A las versiones viejas, la voz tal cual.
+    var marked = false;
+    g.legs.forEach(function(l) {
+      if (l.state !== 'active') return;
+      if (l.peerMark) { marked = true; return; }
       self._sendTo(l, bytes);
     });
     if (marked) this._markSend(bytes);
@@ -477,7 +490,10 @@ export class GroupCall {
     var iv = crypto.getRandomValues(new Uint8Array(12));
     // AAD: gid|emisor|<tipo>nº → una voz/imagen de un par no se puede hacer pasar por otro (voz = tipo vacío, compat. 2852)
     var ad = new TextEncoder().encode(g.gid + '|' + me + '|' + (kind || '') + seq);
-    crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, g.cryptoKey, bytes).then(function(ct) {
+    // S1 / E-1: con la llave del TRAMO en cuanto el par dice ('lk' en su 'c') que la tiene, o ya me llegó algo suyo con ella (pegajoso);
+    // la común solo con versiones sin llave por tramo
+    var kp = self._legKey(l.nx).then(function(lk) { self._lkSigCheck(l); return (l.peerLk || l.lkOk || l.lkStrict) ? lk : null; });
+    kp.then(function(lk) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, lk || g.cryptoKey, bytes); }).then(function(ct) {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
       var pk = { type: 'vf', c: l.id, s: seq, d: _b64GC(out) };
       if (kind) pk.k = kind;
@@ -497,29 +513,41 @@ export class GroupCall {
     if (raw.length < 29) return true;
     // AAD con el emisor = el par de ese tramo y el tipo (voz = vacío; vídeo = 'v')
     var ad = new TextEncoder().encode(g.gid + '|' + leg.nx + '|' + k + p.s);
-    crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: ad }, g.cryptoKey, raw.subarray(12)).then(function(pt) {
+    // S1b (condición de la revisora 13:05): un tramo que nunca se abrió con la señal 1-a-1 (offer/accept: no son contactos, o solo los
+    // invitó el creador y se oyen por puente) no tiene tramas directas legítimas: nada directo entra por él, ni con la común ni con otra
+    if (!leg.opened) { g.notOpened = (g.notOpened || 0) + 1; if (g.notOpened === 1 || g.notOpened % 100 === 0) console.log('[GCALL] Trama directa del tramo con ' + leg.nx + ', que nunca se abrió: descartada (' + g.notOpened + ')'); return true; }
+    if (!this._viaOk(leg, via)) { this._viaBad(leg, via); return true; } // S1 / E-1: lo del tramo X–Y solo por el enlace de X
+    var iv = raw.subarray(0, 12), ct = raw.subarray(12), seq = Number(p.s);
+    if (!(seq >= 0 && seq <= 0xffffffff)) return true;
+    var dec = function(key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, key, ct); };
+    // S1 / E-1: primero la llave del tramo (autenticado: solo X o Y). La común solo si el par nunca mostró la suya («débil»: sin verificar,
+    // no mueve época ni máximo; versión sin llave por tramo o los primeros segundos)
+    this._legKey(leg.nx).then(function(lk) {
+      self._lkSigCheck(leg); // S1b: si su señal trajo la huella de NUESTRA llave, desde la primera trama nada con la común
+      var tryCommon = function() { if (leg.lkOk || leg.lkStrict) return Promise.reject(new Error('común tras llave del tramo')); return dec(g.cryptoKey).then(function(pt) { return [pt, true]; }); };
+      return lk ? dec(lk).then(function(pt) { return [pt, false]; }, tryCommon) : tryCommon();
+    }).then(function(res) {
       if (self.gc !== g) return;
-      var sk = (k || 'a') + p.s; leg.seen = leg.seen || new Set(); // voz y vídeo numeran aparte: la marca incluye el tipo
-      if (leg.seen.has(sk)) return; leg.seen.add(sk); if (leg.seen.size > 1000) leg.seen.delete(leg.seen.values().next().value);
+      var pt = res[0], weak = res[1];
+      // S1 / P-2: ventana SRTP por tipo (voz, vídeo, estado) y aparte la de lo débil (lo de la común no calla lo autenticado)
+      var cls = k === 'v' ? 'v' : (k === 'c' || k === 'k') ? 'c' : 'a';
+      if (weak) { leg.rxk = leg.rxk || {}; if (!gmWin(leg.rxk, cls, seq)) return; }
+      else { leg.rxw = leg.rxw || {}; if (!gmWin(leg.rxw, cls, seq)) return; if (!leg.lkOk) { leg.lkOk = true; console.log('[GCALL] Tramo con ' + leg.nx + ' con su llave propia'); } }
       leg.lastRx = Date.now();
       if (g.held && k !== 'c') return; // #222: en espera: ni voz ni imagen (el tramo sigue vivo)
       if (k === 'k') { if (g.hub && g.hub.requestKey) g.hub.requestKey(); return; } // #224
       if (k === 'r') { self._onRelayed(leg, new Uint8Array(pt)); return; } // cola 13-12: voz de otro a través de este tramo
       if (k === 's') { self._onRelayedS(leg, new Uint8Array(pt)); return; } // etapa 2: voz de otro con su marca para mí
-      if (k === 'w') { // etapa 2: voz del par con marcas para los que lo oyen por puente
-        var pw = self._markParse(new Uint8Array(pt)); if (!pw) return;
-        self._relayW(leg, pw);
-        if (pw.opus.byteLength > 2 && g.hub && g.hub.play) g.hub.play(leg.nx, new Uint8Array(pw.opus), p.s);
-        return;
-      }
+      if (k === 'w') { self._onDirectW(leg, new Uint8Array(pt), weak); return; } // voz del par con su época y nº (y marcas para los que lo oyen por puente)
       if (k === 'v') { if (g.hub && g.hub.playVideo) g.hub.playVideo(leg.nx, new Uint8Array(pt)); return; } // imagen del par
       if (k === 'c') { // estado del par: ¿comparte su pantalla? (para verla entera y sin espejo)
         var o = null; try { o = JSON.parse(new TextDecoder().decode(pt)); } catch (e) {}
         var scr = !!(o && o.scr === true);
-        if (o && Array.isArray(o.h)) { leg.peerHears = new Set(o.h.map(_nid)); leg.peerHearsAt = Date.now(); } // cola 13-12
+        if (o && Array.isArray(o.h)) { leg.peerHears = new Set(o.h.slice(0, 16).map(_nid)); leg.peerHearsAt = Date.now(); } // cola 13-12 · S1: con tope
         if (o) self._bridgePeer(leg, o); // v2: capacidad, pedidos y rechazos del puente
-        if (o && o.mv === 1) { leg.peerMark = true; self._markIdsIn(o.I, false); } // etapa 2: entiende 'w'/'s'; identidades que conoce
-        if (o && Array.isArray(o.l)) self._leftVia(leg, o.l); // cola 13-12, paso 2: alguien que oía a través de este tramo se fue
+        if (o) self._markPeer(leg, o, weak); // ¿entiende 'w'/'s' (mv 2)? identidades que conoce; si no, versión sin marcas (dicho por él, directo)
+        if (o) self._lkPeer(leg, o); // S1: ¿ya tiene la llave de nuestro tramo?
+        if (o && Array.isArray(o.l)) self._leftVia(leg, o.l.slice(0, 16)); // cola 13-12, paso 2: alguien que oía a través de este tramo se fue
         if (o && typeof o.front === 'boolean' && o.front !== (leg.peerFront !== false)) { leg.peerFront = o.front; self._set(null); } // #224
         if (o && typeof o.cam === 'boolean' && o.cam !== (leg.peerCam !== false)) { leg.peerCam = o.cam; self._set(null); }
         if (scr !== !!leg.peerScreen) { leg.peerScreen = scr; console.log('[GCALL] ' + leg.nx + (scr ? ' comparte su pantalla' : ' dejó de compartir su pantalla')); self._set(null); }
@@ -532,8 +560,45 @@ export class GroupCall {
     return true;
   }
 
+  // S1 / E-1: ¿llegó por el enlace del par de ese tramo? (lan:/p2p:<nx>, o el nx tal cual en la simulación; Bluetooth: el dispositivo
+  // de ese par si lo sé, y nunca el de otro miembro). net: nunca (la voz no va por relés). Sin dato (ble_messages viejo): no se descarta.
+  _viaOk(leg, via) {
+    if (!via) return true;
+    var v = String(via), m = /^(lan|p2p):(.+)$/i.exec(v);
+    if (m) return _nid(m[2]) === leg.nx;
+    if (/^net:/i.test(v)) return false;
+    if (/^nx[0-9a-z]{6,}$/i.test(v)) return _nid(v) === leg.nx;
+    var ble = this.ble, bt = function(nx) { try { return ble && typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; } catch (e) { return null; } };
+    var mine = bt(leg.nx); if (mine && String(mine).toLowerCase() === v.toLowerCase()) return true;
+    var g = this.gc, other = false; if (g) g.roster.forEach(function(x) { if (x !== leg.nx) { var d = bt(x); if (d && String(d).toLowerCase() === v.toLowerCase()) other = true; } });
+    if (!other && g) { // S1b (hermano): un dispositivo Bluetooth que no es de nadie de la llamada: pasa (decide la llave del tramo) pero se cuenta
+      g.viaUnk = (g.viaUnk || 0) + 1;
+      if (g.viaUnk === 1 || g.viaUnk % 100 === 0) console.log('[GCALL] Paquete del tramo con ' + leg.nx + ' por ' + v + ' (dispositivo que no sé de quién es): lo decide su llave (' + g.viaUnk + ')');
+    }
+    return !other;
+  }
+  _viaBad(leg, via) {
+    var g = this.gc; if (!g) return; g.viaBad = (g.viaBad || 0) + 1;
+    if (g.viaBad === 1 || g.viaBad % 100 === 0) console.log('[GCALL] Paquete del tramo con ' + leg.nx + ' llegado por ' + via + ' (otro enlace): descartado (' + g.viaBad + ')');
+  }
+  // S1b: invite/offer/accept llevan 'lk' = huella de MI llave del tramo con ese destinatario (la señal 1-a-1 va cifrada E2E y
+  // autenticada por el sobre del contacto): así el par fija la llave del tramo ANTES de la primera trama, no en banda con la común.
+  // Las señales a un mismo par salen en orden (cola por destinatario: esperar la huella no adelanta un 'hold' a su 'accept').
   _signal(nx, op, extra) {
-    var ble = this.ble, g = this.gc;
+    var self = this, g = this.gc, k = _nid(nx);
+    self._sq = self._sq || new Map();
+    var withLk = g && (op === 'invite' || op === 'offer' || op === 'accept');
+    var prev = self._sq.get(k) || Promise.resolve();
+    var p = prev.then(function() { return withLk ? self._legKeyFp(k, 300) : ''; }).then(function(fp) {
+      var ex = extra || {}; if (fp) ex = Object.assign({}, ex, { lk: fp });
+      return self._signalNow(nx, op, ex, g);
+    });
+    var tail = p.catch(function() {}); self._sq.set(k, tail);
+    tail.then(function() { if (self._sq.get(k) === tail) self._sq.delete(k); });
+    return p;
+  }
+  _signalNow(nx, op, extra, g) {
+    var ble = this.ble;
     var o = Object.assign({ type: 'nexo_gcall', op: op, gid: g && g.gid, from: this._nidSelf(), to: _nid(nx), ts: Date.now() }, extra || {});
     if (!ble || typeof ble.sendChatMessage !== 'function') return Promise.resolve();
     var mid = 'gcs' + _hex(6);
@@ -572,6 +637,7 @@ export class GroupCall {
         up: !!(upg && upg.wasActive) };
       self._unpark(o.gid);
       self._markIdsIn(o.ids, true); // etapa 2: identidades que presenta el creador (modelo sender keys)
+      self._lkSigIn(nx, o); // S1b: la huella de su llave del tramo conmigo (señal autenticada)
       self._invTs.set(o.gid, Number(o.ts) || 0); if (self._invTs.size > 50) self._invTs.delete(self._invTs.keys().next().value);
       // #dueño 31-10: si no se contesta en 30 s, la entrante se da por PERDIDA (deja de sonar, queda «llamada perdida de
       // grupo»); los que sí contestaron siguen entre ellos.
@@ -626,14 +692,15 @@ export class GroupCall {
       console.warn('[GCALL] ' + o.op + ' de ' + nx + ' descartado: no está en la llamada'); return;
     }
     g.roster.add(nx);
+    if (o.op === 'offer' || o.op === 'accept') self._lkSigIn(nx, o); // S1b
     var l = self._leg(nx);
     var was = l.state;
     if (o.op === 'offer') { // el otro abre el par conmigo → acepto y el tramo queda activo
-      self._signal(nx, 'accept', {}); l.state = 'active';
+      self._signal(nx, 'accept', {}); l.state = 'active'; l.opened = true;
     } else if (o.op === 'accept') {
-      l.state = 'active';
+      l.state = 'active'; l.opened = true;
     }
-    if (was !== 'active' && l.state === 'active') self._legUp(); // #224
+    if (was !== 'active' && l.state === 'active') { l.rxw = null; l.rxk = null; l.lkOk = false; l.peerLk = false; l.lkStrict = undefined; l.lkBad = false; self._legUp(); } // #224 · S1: tramo (re)abierto: su nº y su llave empiezan de nuevo
     if (g.held && (o.op === 'offer' || o.op === 'accept')) self._signal(nx, 'hold', {}); // el que entra con la llamada en espera
     self._set(null);
   }
@@ -706,6 +773,10 @@ export class GroupCall {
     var g = this.gc; if (!g) return;
     var l = g.legs.get(nx); if (l) l.state = 'gone';
     g.roster.delete(nx);
+    this._vForget(nx); // CAMBIOS 07:10 punto 3: su nº se olvida (al volver trae época nueva; lo de antes no entra)
+    [g.relWin, g.bl, g.bbad].forEach(function(m) { if (m) Object.keys(m).forEach(function(k) { if (k.split('>')[0] === nx) delete m[k]; }); });
+    if (g.bflow) Object.keys(g.bflow).forEach(function(k) { if (k.split('>')[0] === nx) delete g.bflow[k]; }); // (revisora: sin datos de su época anterior)
+    if (g.bsel) delete g.bsel[nx];
     (g.leftAt = g.leftAt || {})[nx] = Date.now(); // cola 13-12, paso 2: va en mi estado 'l' (a quien lo oía a través de mí)
     if (g.relaying && Object.keys(g.relaying).some(function(k) { return k.split('>')[0] === nx; })) this._sendStateAll(); // ya, no en 2 s
     if (g.hub && g.hub.drop) try { g.hub.drop(nx); } catch (e) {} // #128 inc.2: liberar el decodificador del que se fue

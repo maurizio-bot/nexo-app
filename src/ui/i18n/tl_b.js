@@ -693,4 +693,6 @@ export default {
   grp_bridging: "Ikaw ang tulay: nagkakarinigan sila sa iyo",
   grp_leg_noroute: "Walang ruta kay",
   grp_leg_unverified: "hindi beripikado",
+  grp_leg_nomark: "Walang marka: kailangang i-update ang Nexbeat",
+  grp_leg_oldbridge: "Walang ligtas na ruta: kailangang i-update ang Nexbeat ni",
 };

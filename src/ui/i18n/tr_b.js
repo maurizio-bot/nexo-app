@@ -693,4 +693,6 @@ export default {
   grp_bridging: "Köprü sensin: birbirlerini senin üzerinden duyuyorlar",
   grp_leg_noroute: "Rota yok:",
   grp_leg_unverified: "doğrulanmadı",
+  grp_leg_nomark: "İşaret yok: Nexbeat güncellenmeli",
+  grp_leg_oldbridge: "Güvenli yol yok: Nexbeat güncellemesi gerekiyor:",
 };

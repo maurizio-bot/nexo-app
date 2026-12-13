@@ -693,4 +693,6 @@ export default {
   grp_bridging: "أنت الجسر: يسمعون بعضهم عبرك",
   grp_leg_noroute: "لا يوجد مسار إلى",
   grp_leg_unverified: "غير موثّق",
+  grp_leg_nomark: "بلا علامة: يجب تحديث Nexbeat",
+  grp_leg_oldbridge: "لا مسار آمن: يجب تحديث Nexbeat لدى",
 };
