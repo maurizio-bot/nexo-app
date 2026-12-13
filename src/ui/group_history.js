@@ -15,6 +15,7 @@
  */
 import { t } from './i18n.js';
 import { _sendTextTo } from './send.js';
+import { gsWriteOk } from './group_roles.js'; // S3: el historial pasa por el filtro único de escritura (estado de SU hora)
 
 var DAY = 86400000;
 export var HIST_DAYS = 30, HIST_MAX = 500, HIST_ATT_MAX = 200 * 1024, HIST_PART = 250 * 1024, HIST_WAIT_MS = 25000, HIST_GAP_MS = 10 * 60000;
@@ -195,14 +196,17 @@ export function onHistoryReply(from, act) {
   // mensajes viejos con el nombre de otro cuando quisiera)
   if (!a || a.order.slice(0, a.idx).indexOf(nx) < 0) { console.warn('[GROUP] Historial de ' + nx + ' para ' + gid + ' que no pedí: descartado'); return; } // i18n-ok: registro
   if (a) { a.got = 1; if (a.timer) { clearTimeout(a.timer); a.timer = null; } }
-  var now = Date.now(), min = now - (HIST_DAYS + 1) * DAY, mine8 = '_' + me.substring(2);
+  var now = Date.now(), min = now - (HIST_DAYS + 1) * DAY, mine8 = '_' + me.substring(2), fuera = 0;
+  // S3 (E-5 + ghr): cada mensaje con el estado firmado de SU hora (autor miembro y con permiso de escribir entonces); lo de después de
+  // mi alta o del futuro no es historial (llega en vivo). Lo descartado se cuenta en el registro.
+  var _histOk = function(o) { var ok = gsWriteOk(g, _n(o.f), Number(o.ts), 'hist', now); if (!ok) fuera++; return ok; };
   var load = window.vaultLoadMessages ? window.vaultLoadMessages(gid) : Promise.resolve([]);
   Promise.resolve(load).then(function(list) {
     var have = {};
     (list || []).forEach(function(m) { have[_base(m.msgId || m.messageId)] = 1; });
     var add = act.it.filter(function(o) {
       return o && ID_RE.test(String(o.i || '')) && NX_RE.test(_n(o.f)) && _n(o.f) !== me && typeof o.c === 'string' && o.c.length <= HIST_PART && // nunca «míos»: no los escribí yo
-        Number(o.ts) > min && Number(o.ts) <= now + 60000 && !have[_base(o.i)];
+        Number(o.ts) > min && Number(o.ts) <= now + 60000 && !have[_base(o.i)] && _histOk(o);
     }).slice(0, HIST_MAX);
     var chain = Promise.resolve();
     add.forEach(function(o) {
@@ -213,6 +217,7 @@ export function onHistoryReply(from, act) {
       have[_base(o.i)] = 1;
       chain = chain.then(function() { return window.vaultAppendMessage ? window.vaultAppendMessage(gid, vm) : null; }).catch(function() {});
     });
+    if (fuera) console.warn('[GROUP] Historial de ' + gid + ' de ' + nx + ': ' + fuera + ' mensaje(s) descartados (autor sin permiso de escribir a esa hora, no miembro, o posterior a mi entrada)'); // i18n-ok: registro
     return chain.then(function() { return add.length; });
   }).then(function(n) {
     // Terminado cuando llegaron TODAS las partes de quien contesta (pueden llegar desordenadas: la última no siempre llega al final)
