@@ -1,5 +1,5 @@
 diff --git a/tests/sim/candado.js b/tests/sim/candado.js
-index 2ada30f..1fed858 100644
+index 2ada30f7..26a0c214 100644
 --- a/tests/sim/candado.js
 +++ b/tests/sim/candado.js
 @@ -1,11 +1,11 @@
@@ -16,21 +16,26 @@ index 2ada30f..1fed858 100644
  'use strict';
  const { execSync } = require('child_process');
  const path = require('path');
-@@ -16,34 +16,57 @@ const RAMA = 'candado-codigo', ARCH = 'candado.json', CADUCA_H = 0.75;
+@@ -16,34 +16,63 @@ const RAMA = 'candado-codigo', ARCH = 'candado.json', CADUCA_H = 0.75;
  const sh = (c, o) => execSync(c, Object.assign({ cwd: ROOT, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], timeout: 30000 }, o || {})).trim();
  const yo = () => process.env.CLAUDE_CODE_SESSION_ID || '';
  
 -// Lee el candado de GitHub: { sha, datos } (datos null si no hay rama o está suelto)
 +// Dueño 13-12 («Dos ejecutores»): candado POR PAQUETE. candado.json = { paquetes: [{ sesion, tema, archivos, at, vivo }] }: hasta
-+// MAX_PAQ sesiones a la vez, cada una con ≤ MAX_PAT patrones (archivo o carpeta/) que no se solapan con los de otra (como los bloqueos
++// MAX_PAQ sesiones a la vez, cada una con sus patrones (archivo, o carpeta/ si es toda suya) que no se solapan con los de otra (como los bloqueos
 +// por ruta de Git LFS / Perforce). Lo COMUN lo pueden tocar todos (choques triviales al juntar). El formato viejo { sesion, … } se lee
 +// como un paquete con archivos ['*'] (traba todo, como antes).
-+const MAX_PAQ = 2, MAX_PAT = 2;
-+const COMUNES = [/^NOVEDADES\.md$/, /^tests\/sim\/ci\.js$/, /^src\/i18n\/[a-z-]+_b\.js$/i, /^docs\//, /^TRASPASO\.md$/];
++const MAX_PAQ = 2; // (revisora 13-12: «máx. 2» = 2 PAQUETES vivos; patrones sin tope, archivo por archivo)
++const COMUNES = [/^AREAS\.md$/, /^NOVEDADES\.md$/, /^tests\/sim\/ci\.js$/, /^src\/i18n\/[a-z-]+_b\.js$/i, /^docs\//, /^TRASPASO\.md$/];
 +const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '');
 +const cubre = (pat, f) => { pat = norm(pat); f = norm(f); return pat === '*' || f === pat || (pat.endsWith('/') && f.startsWith(pat)); };
 +const solapan = (a, b) => { a = norm(a); b = norm(b); return a === '*' || b === '*' || cubre(a, b) || cubre(b, a) || (a.endsWith('/') && b.endsWith('/') && (a.startsWith(b) || b.startsWith(a))); };
 +const comun = (f) => COMUNES.some((re) => re.test(norm(f)));
++// (revisora 13-12) la prueba roja NUEVA del propio paquete (no existe en NEXOCHAT) también vale sin declararla
++function pruebaNueva(root, f) {
++  f = norm(f); if (!/^tests\/(sim\/[^/]+\.(c?js|json)|kotlin\/src\/test\/kotlin\/[^/]+\.kt)$/.test(f)) return false;
++  try { sh('git cat-file -e origin/NEXOCHAT:' + f, { cwd: root || ROOT }); return false; } catch (e) { return true; }
++}
 +
 +// Lee el candado de GitHub: { sha, datos: { paquetes: [...] } } (paquetes vacío si no hay rama o está suelto)
  function leer(root) {
@@ -69,10 +74,11 @@ index 2ada30f..1fed858 100644
 +  if (p && caducado(p)) return 'tu candado caducó (' + Math.round(CADUCA_H * 60) + ' min sin refrescar): vuelve a tomarlo con `node tests/sim/candado.js tomar <tema> --archivos a,b`';
 +  if (!p) {
 +    const otros = vivos(c);
-+    return 'no tienes candado de paquete (B7): tómalo con `node tests/sim/candado.js tomar <tema> --archivos a,b` (máx. ' + MAX_PAT + ' patrones, sin solaparse)' +
++    return 'no tienes candado de paquete (B7): tómalo con `node tests/sim/candado.js tomar <tema> --archivos a,b` (archivo por archivo, sin solaparse)' +
 +      (otros.length ? '; lo tiene otra sesión: ' + otros.map(desc).join(' · ') : '; está libre');
 +  }
-+  const fuera = (archivos || []).filter((f) => !comun(f) && !(p.archivos || []).some((pat) => cubre(pat, f)));
++  const deOtro = (f) => vivos(c).some((o) => o.sesion !== sesion && (o.archivos || []).some((pat) => cubre(pat, f)));
++  const fuera = (archivos || []).filter((f) => !comun(f) && !(p.archivos || []).some((pat) => cubre(pat, f)) && !(pruebaNueva(root, f) && !deOtro(f)));
 +  if (fuera.length) return 'estos archivos no son de tu paquete «' + (p.tema || '') + '» [' + (p.archivos || []).join(', ') + ']: ' + fuera.slice(0, 4).join(', ') +
 +    (fuera.length > 4 ? '…' : '') + ' (amplía con `candado.js tomar <tema> --archivos …` si no los tiene otro)';
 +  return null;
@@ -88,7 +94,7 @@ index 2ada30f..1fed858 100644
    const commit = sh('git commit-tree ' + tree + (prev ? ' -p ' + prev : '') + ' -m ' + JSON.stringify(msg), { cwd: root });
    sh('git push -q --force-with-lease=refs/heads/' + RAMA + ':' + (prev || '') + ' origin ' + commit + ':refs/heads/' + RAMA, { cwd: root });
  }
-@@ -51,29 +74,42 @@ function tomar(root, opt) {
+@@ -51,29 +80,41 @@ function tomar(root, opt) {
    opt = opt || {}; const sesion = opt.sesion || yo();
    if (!sesion) throw new Error('falta CLAUDE_CODE_SESSION_ID');
    const c = leer(root), ahora = new Date().toISOString();
@@ -98,7 +104,6 @@ index 2ada30f..1fed858 100644
 +  const mio = c.paquetes.find((p) => p.sesion === sesion);
 +  const archivos = (opt.archivos && opt.archivos.length ? opt.archivos : (mio ? mio.archivos : [])).map(norm).filter(Boolean);
 +  if (!archivos.length) throw new Error('di qué archivos toca el paquete: `candado.js tomar <tema> --archivos a,b` (archivo o carpeta/)');
-+  if (archivos.length > MAX_PAT) throw new Error('máx. ' + MAX_PAT + ' patrones por paquete (dueño 13-12); usa una carpeta/ si son más');
 +  const otros = c.paquetes.filter((p) => p.sesion !== sesion && (opt.forzar ? false : !caducado(p)));
 +  if (otros.length >= MAX_PAQ) throw new Error('ya hay ' + otros.length + ' paquetes vivos (máx. ' + MAX_PAQ + '): ' + otros.map(desc).join(' · '));
 +  const choca = otros.find((p) => (p.archivos || []).some((a) => archivos.some((b) => solapan(a, b))));
@@ -124,7 +129,7 @@ index 2ada30f..1fed858 100644
    return true;
  }
 -module.exports = { leer, motivoNo, tomar, refrescar, soltar, caducado, RAMA, CADUCA_H };
-+module.exports = { leer, motivoNo, tomar, refrescar, soltar, caducado, comun, cubre, solapan, RAMA, CADUCA_H, MAX_PAQ, MAX_PAT };
++module.exports = { leer, motivoNo, tomar, refrescar, soltar, caducado, comun, cubre, solapan, RAMA, CADUCA_H, MAX_PAQ };
  if (require.main === module) {
    const [acc = 'estado', ...resto] = process.argv.slice(2);
    try {
@@ -141,8 +146,43 @@ index 2ada30f..1fed858 100644
 +    else { const c = leer(); console.log(c.paquetes.length ? c.paquetes.map((p) => 'Paquete: ' + desc(p) + ', desde ' + p.at + ', vivo ' + p.vivo + (caducado(p) ? ' (CADUCADO)' : '') + (p.sesion === yo() ? ' — ES DE ESTA SESIÓN' : '')).join('\n') : 'Candado suelto.'); }
    } catch (e) { console.log('✗ ' + e.message); process.exit(1); }
  }
+diff --git a/tests/sim/candadopaq.js b/tests/sim/candadopaq.js
+index f65682e3..967a1900 100644
+--- a/tests/sim/candadopaq.js
++++ b/tests/sim/candadopaq.js
+@@ -1,5 +1,5 @@
+ // Candado POR PAQUETE (dueño 13-12, CLAUDE.md «Dos ejecutores»): hasta 2 sesiones tocan código a la vez, cada una con su tema y sus
+-// archivos (≤ 2 patrones: archivo o carpeta/), sin solaparse. Hoy candado.json guarda UNA sesión y motivoNo() solo pregunta «¿eres tú?».
++// archivos (archivo por archivo, o carpeta/ si es toda suya), sin solaparse. Hoy candado.json guarda UNA sesión y motivoNo() solo pregunta «¿eres tú?».
+ // Como Git LFS / Perforce (bloqueo por ruta) con lease y compare-and-swap (force-with-lease, caduca a los 45 min). Sin GitHub: un repo
+ // local hace de origin.
+ //  K1 A toma «puente» [src/ui/gcall_mark.js, tests/sim/gcpuente9.js] y B toma «candado» [tests/sim/candado.js, tests/sim/gancho_bash.js]: los dos
+@@ -7,7 +7,8 @@
+ //  K3 A con archivos suyos o COMUNES (NOVEDADES.md, tests/sim/ci.js, src/i18n/xx_b.js, docs/…) → sí; con uno de B o de nadie → no
+ //  K4 B suelta: su paquete sale, el de A sigue; C ya puede tomar [src/net/]
+ //  K5 formato viejo { sesion, … } = un paquete con archivos ['*']: traba a todos los demás (como hoy)
+-//  K6 más de 2 patrones → negado
++//  K6 (revisora 13-12) los patrones no tienen tope (vaivén: link_fsm.js + LinkFsm.kt + su vector): 3 archivos sí
++//  K7 la prueba roja NUEVA del paquete (no existe en NEXOCHAT) vale sin declararla; una prueba que ya existe y no es suya, no
+ // Uso: node candadopaq.js
+ 'use strict';
+ const fs = require('fs'), os = require('os'), path = require('path');
+@@ -40,7 +41,12 @@ try {
+   const cm = sh('git commit-tree ' + tree + (prev ? ' -p ' + prev : '') + ' -m v', w); sh('git push -q -f origin ' + cm + ':refs/heads/' + C.RAMA, w);
+   ok('K5_formato_viejo_traba', !!intenta(() => C.tomar(w, { sesion: A, tema: 'puente', archivos: ['src/ui/gcall_mark.js'] })) && C.motivoNo(w, 'sesion-vieja', ['src/net/x.js']) === null);
+   sh('git push -q -f origin --delete ' + C.RAMA, w);
+-  ok('K6_tres_patrones_negado', !!intenta(() => C.tomar(w, { sesion: A, tema: 'x', archivos: ['a.js', 'b.js', 'c.js'] })));
++  const e6 = intenta(() => C.tomar(w, { sesion: A, tema: 'x', archivos: ['a.js', 'b.js', 'c.js'] }));
++  ok('K6_tres_archivos_si', !e6, e6);
++  fs.mkdirSync(path.join(w, 'tests/sim'), { recursive: true }); fs.writeFileSync(path.join(w, 'tests/sim/vieja.js'), '1\n');
++  sh('git add -A && git ' + 'commit -qm v && git push -q origin HEAD:refs/heads/NEXOCHAT && git fetch -q origin NEXOCHAT', w);
++  ok('K7_prueba_nueva_si_vieja_no', C.motivoNo(w, A, ['tests/sim/nueva.js']) === null && C.motivoNo(w, A, ['tests/sim/vieja.js']) !== null);
++  C.soltar(w, A);
+ } catch (e) { fallos.push('error ' + String(e && e.stack || e).slice(0, 300)); }
+ try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* */ }
+ r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
 diff --git a/tests/sim/gancho_bash.js b/tests/sim/gancho_bash.js
-index fd0b71a..79760a9 100644
+index fd0b71af..79760a94 100644
 --- a/tests/sim/gancho_bash.js
 +++ b/tests/sim/gancho_bash.js
 @@ -67,8 +67,9 @@ function pushANexochat(cmd, rama, cwd) {
@@ -166,7 +206,7 @@ index fd0b71a..79760a9 100644
    const aflojadas = pruebasCambiadas(raiz);
    if (aflojadas.length && !/Prueba-cambiada:\s*\S[^\n]{19,}/.test(mensajeDe(x, cmd))) {
 diff --git a/tests/sim/ganchos.test.js b/tests/sim/ganchos.test.js
-index 6ff69e0..41337b4 100644
+index 6ff69e09..41337b4f 100644
 --- a/tests/sim/ganchos.test.js
 +++ b/tests/sim/ganchos.test.js
 @@ -29,9 +29,9 @@ try {
@@ -191,7 +231,7 @@ index 6ff69e0..41337b4 100644
    sh('git checkout -q src/a.js'); fs.unlinkSync(HU.ZONA(repo));
    // B1
 diff --git a/tests/sim/subir.js b/tests/sim/subir.js
-index 19eee12..9cb32a7 100644
+index 19eee12a..9cb32a7a 100644
 --- a/tests/sim/subir.js
 +++ b/tests/sim/subir.js
 @@ -50,7 +50,9 @@ if (sh('git status --porcelain --untracked-files=no')) no('hay cambios sin commi
