@@ -4,12 +4,11 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 04:06 México · por `session_011rdCWX6v6A7JFFmGQkGgtd` (relevo por contexto). Revisora:
+**Escrito:** 13-12-2026 04:20 México · por `session_011rdCWWEQGYz5qpHD66ybQb`. Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
 
 ## Ahora
-- **APK 3327 verde** (puente de 3) ya apuntada. **Publicado 496f686 («Salió») → NEXOCHAT 84c74a5, CI #3329 en curso.**
-  Verde: «### APK 3329» en AREAS/TRASPASO [skip ci] y sha a revisora (NOVEDADES de D1a ya la pasa al historial).
+- **### APK 3329 verde** (04:19 México): puente «Salió». Paquete siguiente: D1a (rev/8503077, fundir NEXOCHAT b293e7c antes de publicar).
 - **En revisión: rev/8503077 (D1a)**, rama `claude/diaganon-1797154799` (NEXOCHAT 84c74a5 fundido; revisora aprobó 16249a8).
   Verde → `subir.js publicar 8503077` y avisarle. Rojo → arreglo de raíz.
 - **Listo, falta revisar: D1b** rama `claude/diagfirmas-1797155559` @ d6be875 (sale de D1a 16249a8; fundir NEXOCHAT tras publicar
