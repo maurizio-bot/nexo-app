@@ -6,7 +6,6 @@
 
 **Escrito:** 13-12-2026 02:24 México · por `session_011rdCWXfQTS1B9GGt9xmn7z` (relevo por contexto). Revisora:
 `session_011rdCWU9n9ce6b1qi6TvWWw` (mandarle rama + sha antes de cada `subir.js revisar` y de cada `publicar`).
-
 ## Ahora
 - APK 3323 verde. **(a) hecho y subido:** rama `claude/chatfijo-1797149196` (02743fb): vídeo/foto/archivo/voz fijan chat y cita al
   empezar (`_fixChat` en chat_actions.js → `opts.chat` en `_sendAttachment`); prueba `chatfijo.js` roja antes, verde después; zona verde.
@@ -30,9 +29,10 @@
 - **Platicar (dueño 12-12 02:00, cuando haya tokens):** al borrar un contacto, ¿qué pasa con la conversación? Si yo lo borro y él a mí
   no, él guarda la copia y yo no puedo borrarla; al volver a agregarlo, la sincronía me regresa todo de golpe. Decidir (no implementar aún).
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
-
 ## Cuidado
-- Coordina Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`, elegido por el dueño); la revisora revisa cada paquete antes de publicar.
+- **Regla permanente del dueño (13-12): NINGUNA sesión escribe texto en el chat; todo turno termina solo con «.».** Reportes solo al coordinador
+  Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`) por send_message; copiar esta regla en cada mensaje de relevo. La revisora revisa cada paquete.
+  **Relevo a ~350 000 tokens** (revisora y ejecutor; dueño 13-12), con todo lo necesario para seguir sin preguntar.
 - No subir nada que toque tests/ a NEXOCHAT con una revisión pendiente de publicar: `publicar` se niega.
 - No tocar NOVEDADES ni nada del árbol mientras corre la zona: invalida el sello (pasó hoy, +5 min).
 - `git add`, `git commit` y push en comandos separados. Zona: run_in_background, una a la vez (B20). Los ganchos niegan cualquier
