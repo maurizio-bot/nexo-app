@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n}주 전",
   rel_mon: "{n}개월 전",
   rel_mons: "{n}개월 전",
+  grp_leg_via: "경유",
+  grp_bridging: "내가 중계 중: 나를 통해 서로 듣고 있어요",
 };

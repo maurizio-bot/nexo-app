@@ -689,4 +689,6 @@ export default {
   rel_weeks: "il y a {n} sem",
   rel_mon: "il y a {n} mois",
   rel_mons: "il y a {n} mois",
+  grp_leg_via: "Via",
+  grp_bridging: "Vous faites le pont : ils s'entendent grâce à vous",
 };

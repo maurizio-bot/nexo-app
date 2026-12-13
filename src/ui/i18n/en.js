@@ -435,8 +435,6 @@ export default {
   grp_leg_active: "In the call",
   grp_leg_connecting: "Connecting…",
   grp_leg_lost: "No signal",
-  grp_leg_via: "Through",
-  grp_bridging: "You're the bridge: they hear each other through you",
   grp_leg_gone: "Left",
   grp_leg_noanswer: "Didn't answer",
 

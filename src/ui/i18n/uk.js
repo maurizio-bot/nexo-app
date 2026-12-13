@@ -435,8 +435,6 @@ export default {
   grp_leg_active: "У дзвінку",
   grp_leg_connecting: "З'єднання…",
   grp_leg_lost: "Немає сигналу",
-  grp_leg_via: "Через",
-  grp_bridging: "Ви міст: вони чують одне одного через вас",
   grp_leg_gone: "Вийшов(-ла)",
   grp_leg_noanswer: "Не відповів(-ла)",
 

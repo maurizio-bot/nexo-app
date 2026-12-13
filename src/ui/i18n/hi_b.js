@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n} सप्ताह पहले",
   rel_mon: "{n} महीना पहले",
   rel_mons: "{n} महीने पहले",
+  grp_leg_via: "के ज़रिए",
+  grp_bridging: "आप पुल हैं: वे आपके ज़रिए एक-दूसरे को सुनते हैं",
 };

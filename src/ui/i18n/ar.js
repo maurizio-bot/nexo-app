@@ -435,8 +435,6 @@ export default {
   grp_leg_active: "في المكالمة",
   grp_leg_connecting: "جارٍ الاتصال…",
   grp_leg_lost: "لا توجد إشارة",
-  grp_leg_via: "عبر",
-  grp_bridging: "أنت الجسر: يسمعون بعضهم عبرك",
   grp_leg_gone: "غادر",
   grp_leg_noanswer: "لم يرد",
 

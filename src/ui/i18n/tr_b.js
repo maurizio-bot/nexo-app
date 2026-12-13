@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n} hf önce",
   rel_mon: "{n} ay önce",
   rel_mons: "{n} ay önce",
+  grp_leg_via: "Üzerinden",
+  grp_bridging: "Köprü sensin: birbirlerini senin üzerinden duyuyorlar",
 };

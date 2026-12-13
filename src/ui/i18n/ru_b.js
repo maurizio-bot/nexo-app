@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n} нед назад",
   rel_mon: "{n} мес назад",
   rel_mons: "{n} мес назад",
+  grp_leg_via: "Через",
+  grp_bridging: "Вы мост: они слышат друг друга через вас",
 };

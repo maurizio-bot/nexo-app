@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n} sett fa",
   rel_mon: "{n} mese fa",
   rel_mons: "{n} mesi fa",
+  grp_leg_via: "Tramite",
+  grp_bridging: "Fai da ponte: si sentono tramite te",
 };

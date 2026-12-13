@@ -435,8 +435,6 @@ export default {
   grp_leg_active: "통화 중",
   grp_leg_connecting: "연결 중…",
   grp_leg_lost: "신호 없음",
-  grp_leg_via: "경유",
-  grp_bridging: "내가 중계 중: 나를 통해 서로 듣고 있어요",
   grp_leg_gone: "나감",
   grp_leg_noanswer: "응답 없음",
 

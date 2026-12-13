@@ -435,8 +435,6 @@ export default {
   grp_leg_active: "Aramada",
   grp_leg_connecting: "Bağlanıyor…",
   grp_leg_lost: "Sinyal yok",
-  grp_leg_via: "Üzerinden",
-  grp_bridging: "Köprü sensin: birbirlerini senin üzerinden duyuyorlar",
   grp_leg_gone: "Ayrıldı",
   grp_leg_noanswer: "Yanıt vermedi",
 

@@ -435,8 +435,6 @@ export default {
   grp_leg_active: "Trong cuộc gọi",
   grp_leg_connecting: "Đang kết nối…",
   grp_leg_lost: "Mất tín hiệu",
-  grp_leg_via: "Qua",
-  grp_bridging: "Bạn là cầu nối: họ nghe nhau qua bạn",
   grp_leg_gone: "Đã rời",
   grp_leg_noanswer: "Không trả lời",
 

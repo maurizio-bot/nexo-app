@@ -690,4 +690,6 @@ export default {
   rel_weeks: "hace {n} sem",
   rel_mon: "hace {n} mes",
   rel_mons: "hace {n} meses",
+  grp_leg_via: "A través de",
+  grp_bridging: "Haces de puente: se oyen a través de ti",
 };

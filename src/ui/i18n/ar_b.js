@@ -689,4 +689,6 @@ export default {
   rel_weeks: "منذ {n} أسبوع",
   rel_mon: "منذ {n} شهر",
   rel_mons: "منذ {n} أشهر",
+  grp_leg_via: "عبر",
+  grp_bridging: "أنت الجسر: يسمعون بعضهم عبرك",
 };

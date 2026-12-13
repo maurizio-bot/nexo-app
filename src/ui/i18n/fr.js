@@ -435,8 +435,6 @@ export default {
   grp_leg_active: "Dans l'appel",
   grp_leg_connecting: "Connexion…",
   grp_leg_lost: "Pas de signal",
-  grp_leg_via: "Via",
-  grp_bridging: "Vous faites le pont : ils s'entendent grâce à vous",
   grp_leg_gone: "Parti",
   grp_leg_noanswer: "N'a pas répondu",
 

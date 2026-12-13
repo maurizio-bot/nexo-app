@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n}週間前",
   rel_mon: "{n}か月前",
   rel_mons: "{n}か月前",
+  grp_leg_via: "経由",
+  grp_bridging: "あなたが中継中：あなたを通して互いに聞こえています",
 };

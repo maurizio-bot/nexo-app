@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n} mgg lalu",
   rel_mon: "{n} bln lalu",
   rel_mons: "{n} bln lalu",
+  grp_leg_via: "Melalui",
+  grp_bridging: "Kamu jadi jembatan: mereka saling dengar lewat kamu",
 };

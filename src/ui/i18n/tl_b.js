@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n} linggo ang nakalipas",
   rel_mon: "{n} buwan ang nakalipas",
   rel_mons: "{n} buwan ang nakalipas",
+  grp_leg_via: "Sa pamamagitan ni",
+  grp_bridging: "Ikaw ang tulay: nagkakarinigan sila sa iyo",
 };

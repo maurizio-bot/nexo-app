@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n} wk ago",
   rel_mon: "{n} mo ago",
   rel_mons: "{n} mo ago",
+  grp_leg_via: "Through",
+  grp_bridging: "You're the bridge: they hear each other through you",
 };

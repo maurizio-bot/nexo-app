@@ -689,4 +689,6 @@ export default {
   rel_weeks: "{n} tuần trước",
   rel_mon: "{n} tháng trước",
   rel_mons: "{n} tháng trước",
+  grp_leg_via: "Qua",
+  grp_bridging: "Bạn là cầu nối: họ nghe nhau qua bạn",
 };
