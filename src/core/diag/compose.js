@@ -1,0 +1,82 @@
+// Diagnóstico automático en 3 capas (D1b, plan de diagnóstico 13-12 §3). PURO: recibe el texto completo de _diagnosticText() y arma
+// lo que se manda. PORQUÉ: cada envío llegaba al tope de 40 KB (≈10–13 mil tokens) y el 80–90 % era registro crudo; para la causa
+// bastan la ficha, los eventos v2 de la ventana y el crudo solo alrededor de cada anomalía.
+//   1. FICHA (≤ 1,5 KB): síntoma, build, firma y su estado, zona, teléfono, línea BAT, caminos por contacto.
+//   2. EVENTOS v2 (≤ 8 KB): las líneas de diag_v2.js de los tipos de FOCO.eventos, lo más reciente.
+//   3. CRUDO (≤ 6 KB): ±40 líneas alrededor de cada anomalía, solo si el síntoma está en FOCO.crudo o no tiene firma (y nunca en el
+//      emparejado). Lo que sobre del tope normal (16 KB) lleva la sección ESTADO entera (antes del crudo).
+// Con `crudo: true` (pedido del desarrollador) se manda el texto completo hasta 40 KB, como antes.
+import { FIRMAS } from './firmas.js';
+import { FOCO } from './foco.js';
+
+export const TOPE_NORMAL = 16000, TOPE_CRUDO = 40000, TOPE_FICHA = 1500, TOPE_EVENTOS = 8000, TOPE_CRUDO_CAPA = 6000;
+const ANOM = /\[ERROR\]|\[PROMESA\]/;
+
+// Firma del texto: la primera firma (no informativa) que aparece al menos `min` veces. estado:
+//   'silenciar' (abierta en FOCO y build < arreglo, o abierta sin arreglo) · 'REAPARECE' (abierta y build >= arreglo) · 'conocida'
+export function firmaDe(full, build, foco) {
+  foco = foco || FOCO;
+  var t = String(full || ''), lines = t.split('\n'), b = /^\d+$/.test(String(build)) ? Number(build) : null;
+  for (var i = 0; i < FIRMAS.length; i++) {
+    var f = FIRMAS[i]; if (f.info || f.soloEstado) continue;
+    var n = 0; for (var j = 0; j < lines.length; j++) if (f.re.test(lines[j])) n++;
+    if (n < f.min) continue;
+    var abierta = (foco.firmasAbiertas || []).indexOf(f.id) >= 0, estado = 'conocida';
+    if (abierta) estado = (f.arreglo != null && b != null && b >= f.arreglo && !(f.frenoVisto && f.frenoVisto.test(t)) && !f.trasArreglo) ? 'REAPARECE' : 'silenciar';
+    return { id: f.id, n: n, que: f.que, arreglo: f.arreglo, estado: estado };
+  }
+  return null;
+}
+
+function seccion(t, titulo) {
+  var i = t.indexOf('===== ' + titulo); if (i < 0) return '';
+  var j = t.indexOf('\n=====', i + 6); return t.substring(i, j < 0 ? t.length : j);
+}
+function hasta(lines, max) { var out = [], n = 0; for (var i = 0; i < lines.length; i++) { if (n + lines[i].length + 1 > max) break; out.push(lines[i]); n += lines[i].length + 1; } return out; }
+function ultimas(lines, max) { var out = [], n = 0; for (var i = lines.length - 1; i >= 0; i--) { if (n + lines[i].length + 1 > max) break; out.unshift(lines[i]); n += lines[i].length + 1; } return out; }
+
+// o: { kind, info, build, cuadre, iso, firma (de firmaDe), par (emparejado), crudo (pedido del desarrollador), foco }
+export function armarDiag(full, o) {
+  o = o || {}; var foco = o.foco || FOCO; full = String(full || '');
+  var fm = o.firma || null;
+  var head = 'NEXO diagnóstico AUTOMÁTICO · síntoma: ' + o.kind + (o.info ? ' (' + o.info + ')' : '') + ' · build ' + o.build + (o.cuadre || '') + ' · ' + (o.iso || '') +
+    (fm && fm.estado === 'REAPARECE' ? ' · REAPARECE ' + fm.id + ' (arreglada en ' + fm.arreglo + ')' : '') + '\n';
+  if (o.crudo) { // como antes: cabecera + ESTADO + lo más reciente hasta 40 KB
+    var max = TOPE_CRUDO - head.length; if (full.length <= max) return head + full;
+    var cut = full.search(/\n===== (REGISTRO NATIVO|SESIÓN)/);
+    var top = (cut > 0 && cut < max / 2) ? full.substring(0, cut) : full.split('\n').slice(0, 3).join('\n');
+    top += '\n… (recortado: se manda lo más reciente) …\n'; // i18n-ok: texto del diagnóstico (para el desarrollador)
+    return head + top + full.substring(full.length - (max - top.length));
+  }
+  var lines = full.split('\n'), est = seccion(full, 'ESTADO'), estL = est.split('\n');
+  // 1. ficha
+  var fi = lines.slice(0, 3).slice(); // «NEXO diagnóstico …», «NEXO ID», «Build»
+  fi.push('firma: ' + (fm ? fm.id + ' ×' + fm.n + ' (' + fm.estado + '): ' + fm.que : 'ninguna conocida')); // i18n-ok: texto del diagnóstico
+  estL.forEach(function(l) { if (/^(Zona horaria|Teléfono):/.test(l)) fi.push(l); });
+  var bat = /batería (\d+%[^·]*)/.exec(est); fi.push('BAT ' + (bat ? bat[1].trim() : '?'));
+  var ci = estL.findIndex(function(l) { return /^Contactos \(\d+\):/.test(l); });
+  if (ci >= 0) { fi.push(estL[ci]); for (var k = ci + 1; k < estL.length && /^ {2}…/.test(estL[k]); k++) fi.push(estL[k].substring(0, 200)); }
+  var ficha = hasta(fi, TOPE_FICHA - head.length);
+  // 2. eventos v2
+  var tipos = new RegExp('\\b\\d\\d:\\d\\d:\\d\\d\\.\\d{3} (' + (foco.eventos || []).join('|') + ')[+-]?(?= )');
+  var ev = ultimas(lines.filter(function(l) { return tipos.test(l); }), TOPE_EVENTOS);
+  // 3. crudo alrededor de cada anomalía (líneas de la firma o errores)
+  var cr = [];
+  var conCrudo = !o.par && ((foco.crudo || []).indexOf(String(o.kind).replace(/^par:/, '')) >= 0 || !fm);
+  if (conCrudo) {
+    var ses = full.search(/\n===== (REGISTRO NATIVO|SESIÓN)/), base = ses < 0 ? 0 : full.substring(0, ses).split('\n').length;
+    var fre = fm ? (FIRMAS.find(function(f) { return f.id === fm.id; }) || {}).re : null, marca = {};
+    for (var i = base; i < lines.length; i++) if (ANOM.test(lines[i]) || (fre && fre.test(lines[i]))) for (var d = Math.max(base, i - 40); d <= Math.min(lines.length - 1, i + 40); d++) marca[d] = 1;
+    var idx = Object.keys(marca).map(Number).sort(function(a, b) { return a - b; }), sel = [], prev = -2;
+    idx.forEach(function(x) { if (x !== prev + 1) sel.push('…'); sel.push(lines[x]); prev = x; });
+    if (!sel.length) sel = lines.slice(Math.max(base, lines.length - 80)); // sin anomalía marcada: el final del registro
+    cr = ultimas(sel, TOPE_CRUDO_CAPA);
+  }
+  // el ESTADO completo (línea de tiempo, cuadre, calidad…) con lo que sobre del tope normal, antes del crudo
+  var crTxt = cr.length ? '\n===== SESIÓN ACTUAL (CRUDO: ±40 líneas por anomalía) =====\n' + cr.join('\n') : ''; // i18n-ok: texto del diagnóstico
+  var out = head + ficha.join('\n') + '\n===== EVENTOS v2 (' + ev.length + ') =====\n' + ev.join('\n');
+  var resto = TOPE_NORMAL - out.length - crTxt.length - 2;
+  if (resto > 200 && est) out += '\n' + hasta(estL, resto).join('\n');
+  out += crTxt;
+  return out;
+}

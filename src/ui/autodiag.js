@@ -25,19 +25,21 @@ import { isStoreBuild } from './store_flag.js';
 import { diagPeerBuild, diagPeerBuildChangedAt } from './diag_state.js'; // 01-12: build del contacto implicado
 import { cuadreLines } from './diag_cuadre.js'; // 01-12: ¿cuadra el transporte?
 import { anonimizarDiag } from './diag_anon.js'; // DECISIÓN 1 (01-12): en la tienda, sin nombres ni IDs de contactos y grupos
+import { armarDiag, firmaDe } from '../core/diag/compose.js'; // D1b (13-12): diagnóstico en 3 capas y firmas abiertas (foco.js)
 
 export var DIAG_DEV_NX = 'nx1n36c283'; // el S24 del dueño (Fénix conserva el NEXO ID al cambiar de teléfono)
 // 3020 (dueño 12-11, «más diagnósticos = más arreglos»): antes 2 h / 3 por día / el mismo síntoma 24 h; se perdían casi
 // todos los síntomas de un día malo. Ahora la recogida es cada hora y los límites dejan pasar lo que hace falta.
 var GAP_MS = 10 * 60 * 1000;           // como mucho un diagnóstico automático cada 10 min
-var MAX_PER_DAY = 30;                  // y 30 por día
+var MAX_PER_DAY = 12;                  // y 12 completos por día (D1b, plan de diagnóstico 13-12: antes 30; lo de firmas abiertas va al resumen)
 var SAME_MS = 2 * 60 * 60 * 1000;      // el mismo síntoma (tipo + detalle) una vez cada 2 h
 var DIAG_MAX_CHARS = 40000;            // ~40 KB por envío (cabecera + lo más reciente)
 var INBOX_MAX = 20, SENT_MAX = 10;
 // 02-12 (dueño: «que lleguen solos los diagnósticos cuando hay un cambio de conexión», para afinar el cambio de caminos con datos reales):
 // carril aparte para «cambio_camino» (calidad_live.js lo dispara ~45 s DESPUÉS del cambio, para que traiga cómo terminó): uno cada
 // 3 min, 40 por día, el mismo contacto y la misma secuencia una vez cada 20 min.
-var CAM_GAP_MS = 3 * 60 * 1000, CAM_MAX_DAY = 40, CAM_SAME_MS = 20 * 60 * 1000;
+// D1b (13-12): 10 por día (antes 40); los que pasan del tope cuentan en el resumen diario («silenciados: cambio_camino×N»).
+var CAM_GAP_MS = 3 * 60 * 1000, CAM_MAX_DAY = 10, CAM_SAME_MS = 20 * 60 * 1000;
 var OLD_PENDING_MS = 30 * 60 * 1000;   // un pendiente de más de 30 min con el contacto ALCANZABLE es un síntoma
 var SCAN_MS = 5 * 60 * 1000;           // barrido de pendientes viejos
 var KEY_ON = 'nexo_autodiag', KEY_STATE = 'nexo_autodiag_state', KEY_INBOX = 'nexo_diag_in';
@@ -93,20 +95,15 @@ export function autoDiagAskOnce(onDone) {
 export function setAutoDiagEnabled(on) { _lsSet(KEY_ON, on ? '1' : '0'); console.log('[AUTODIAG] ' + (on ? 'encendido' : 'apagado') + ' por el usuario'); _emit(); }
 export function autoDiagDevNx() { return _normId((typeof window !== 'undefined' && window.NEXO_DIAG_DEV) || DIAG_DEV_NX); }
 
-// Recorte: la cabecera (3 líneas) + la línea del síntoma + lo MÁS RECIENTE hasta DIAG_MAX_CHARS
-function _compose(kind, info) {
-  var full = '';
-  try { full = _diagnosticText(); } catch (e) { full = 'NEXO diagnóstico (no se pudo armar: ' + (e && e.message) + ')'; }
+// D1b (plan de diagnóstico 13-12 §3): ficha + eventos v2 + crudo solo alrededor de cada anomalía, tope 16 KB (core/diag/compose.js);
+// el texto completo de 40 KB solo con `crudo` (pedido del desarrollador). Devuelve { text, firma }.
+function _fullText() { try { return _diagnosticText(); } catch (e) { return 'NEXO diagnóstico (no se pudo armar: ' + (e && e.message) + ')'; } }
+function _compose(kind, info, full, firma, crudo) {
   var cq = ''; try { var cl = cuadreLines(); cq = ' · cuadre: ' + (cl.bad ? '⚠ algo no cuadra' : 'todo cuadra'); } catch (e) {} // i18n-ok: 01-12, plan de transporte §7
-  var head = 'NEXO diagnóstico AUTOMÁTICO · síntoma: ' + kind + (info ? ' (' + info + ')' : '') + ' · build ' + autoDiagBuild() + cq + ' · ' + new Date().toISOString() + '\n';
-  var max = DIAG_MAX_CHARS - head.length;
-  if (full.length <= max) return head + full;
-  // 3020: se conserva la cabecera ENTERA hasta el primer registro (incluye la sección ESTADO: zona, caminos, línea de tiempo)
-  var cut = full.search(/\n===== (REGISTRO NATIVO|SESIÓN)/);
-  var top = (cut > 0 && cut < max / 2) ? full.substring(0, cut) : full.split('\n').slice(0, 3).join('\n');
-  top += '\n… (recortado: se manda lo más reciente) …\n'; // i18n-ok: texto del diagnóstico (para el desarrollador)
-  return head + top + full.substring(full.length - (max - top.length));
+  return armarDiag(full, { kind: kind, info: info, build: autoDiagBuild(), cuadre: cq, iso: new Date().toISOString(), firma: firma, par: /^par:/.test(kind), crudo: !!crudo });
 }
+// D1b: lo que no se manda entero (firma abierta, tope de cambios de camino) se cuenta y va en el resumen diario
+function _silenciar(all, k) { all.silenciados = all.silenciados || {}; all.silenciados[k] = (all.silenciados[k] || 0) + 1; }
 
 // DECISIÓN 1 del dueño (01-12): lo que SALE en la versión de tienda va sin nombres ni IDs de contactos/grupos (diag_anon.js, alias).
 // Dueño 13-12 (PLAN_DIAGNOSTICO §6): las APK de GitHub también salen anonimizadas, con los 4 últimos del ID y sin nombres (modo
@@ -143,12 +140,19 @@ export function autoDiagReport(kind, info) {
   if (s.same && s.same[key] && now - s.same[key] < (cam ? CAM_SAME_MS : SAME_MS)) return 'repetido';
   if (s.lastAt && now - s.lastAt < _knob(cam ? 'NEXO_AUTODIAG_CAM_GAP_MS' : 'NEXO_AUTODIAG_GAP_MS', cam ? CAM_GAP_MS : GAP_MS)) return 'espera';
   var day = _dayKey(now); if (s.day !== day) { s.day = day; s.count = 0; }
-  if ((s.count || 0) >= (cam ? CAM_MAX_DAY : _knob('NEXO_AUTODIAG_MAX_DAY', MAX_PER_DAY))) return 'tope';
+  if ((s.count || 0) >= (cam ? CAM_MAX_DAY : _knob('NEXO_AUTODIAG_MAX_DAY', MAX_PER_DAY))) { if (cam) { _silenciar(all, kind.replace(/^par:/, '')); _saveState(all); } return 'tope'; }
   var isDev = !!me && me === dev;
   var viaCh = diagChannelAvailable();            // 2992: canal directo a Claude (relés, llave de diagnóstico aparte)
   var devOk = isDev || (!!dev && _isContact(dev));
   if (!devOk && !viaCh) { console.log('[AUTODIAG] síntoma «' + kind + '»: el desarrollador no está entre los contactos → no se manda'); return 'sin_contacto'; }
-  var text = _salida(_compose(kind, info)), infoOut = _salida(info);
+  // D1b: una firma conocida y abierta (foco.js) con la build de antes de su arreglo no se manda: suma al resumen diario
+  var full = _fullText(), fm = firmaDe(full, autoDiagBuild());
+  if (fm && fm.estado === 'silenciar') {
+    _silenciar(all, kind); s.same = s.same || {}; s.same[key] = now; _saveState(all);
+    console.log('[AUTODIAG] síntoma «' + kind + '»: firma conocida y abierta ' + fm.id + ' → no se manda (va al resumen diario)'); // i18n-ok: registro
+    return 'silenciado';
+  }
+  var text = _salida(_compose(kind, info, full, fm)), infoOut = _salida(info);
   if (viaCh) { try { diagChannelSend(kind, infoOut, text, autoDiagBuild()); } catch (e) {} }
   if (isDev) {
     _store({ from: me, at: now, sym: kind, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
@@ -166,7 +170,7 @@ export function autoDiagReport(kind, info) {
   var first = !all.first; if (first) all.first = now;
   _saveState(all);
   console.log('[AUTODIAG] síntoma «' + kind + '»' + (info ? ' (' + info + ')' : '') + ' → diagnóstico ' + (isDev ? 'guardado en este teléfono (soy el desarrollador)' : 'al desarrollador ' + dev + ' (' + id + ')') + ', ' + _kb(text.length) + ' KB');
-  if (!cam) _askPeer(kind, info, now); // 3020 (B): el otro teléfono implicado manda el suyo (si lo tiene encendido). Un cambio de camino
+  if (!cam && !fm) _askPeer(kind, info, now); // D1b: emparejado solo si la firma no se conoce // 3020 (B): el otro teléfono implicado manda el suyo (si lo tiene encendido). Un cambio de camino
   // lo ve también el otro teléfono (pierde o gana el mismo camino conmigo) y manda el suyo solo: pedírselo sería un duplicado
   if (first && !isDev) { try { _showToast(t('autodiag_first_toast', 'Se mandó un diagnóstico técnico al desarrollador (sin tus mensajes). Puedes apagarlo en Perfil.'), 'info'); } catch (e) {} }
   _emit();
@@ -181,7 +185,10 @@ export function autoDiagSendSummary(day, text) {
   var now = Date.now(), dev = autoDiagDevNx(), me = _me(), isDev = !!me && me === dev;
   var viaCh = diagChannelAvailable(), devOk = isDev || (!!dev && _isContact(dev));
   if (!devOk && !viaCh) return 'sin_contacto';
-  var full = _salida('NEXO RESUMEN DIARIO de uso · ' + day + ' · build ' + autoDiagBuild() + '\n' + String(text || '').substring(0, 4000));
+  // D1b: los silenciados del día (firmas abiertas, cambios de camino sobre el tope) van aquí como conteo y se reinician
+  var st = _state(), sl = st.silenciados || {}, slTxt = Object.keys(sl).map(function(k) { return k + '×' + sl[k]; }).join(', ');
+  if (slTxt) { delete st.silenciados; _saveState(st); }
+  var full = _salida('NEXO RESUMEN DIARIO de uso · ' + day + ' · build ' + autoDiagBuild() + '\n' + (slTxt ? 'silenciados: ' + slTxt + '\n' : '') + String(text || '').substring(0, 4000));
   var sym = 'resumen_diario';
   if (viaCh) { try { diagChannelSend(sym, day, full, autoDiagBuild()); } catch (e) {} }
   if (isDev) { _store({ from: me, at: now, sym: sym, info: day, build: autoDiagBuild(), text: full, seen: false, local: true }); }
