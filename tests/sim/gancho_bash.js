@@ -11,7 +11,7 @@
 //   B6 envolver git en `bash -c`/`sh -c`/`eval` (el gancho no podría ver qué hace);
 //   D  (reglas v3, B31) `git commit` con código mientras lo subido está ROJO, salvo «Arreglo-rojo: <causa>» en el mensaje (o git revert);
 //   C  (reglas v3, B30) `git commit` de herramientas (sin código de la app) pasadas 3 h sin APK verde;
-//   L3 (reglas v3, B29) empezar trabajo nuevo (candado tomar, worktree add, checkout -b) pasados ~200 000 tokens de contexto;
+//   L3 (reglas v3, B29) empezar trabajo nuevo (candado tomar, worktree add, checkout -b) pasados ~350 000 tokens de contexto;
 //   y `npm run build:web` en el repo (borra dist/, que tiene archivos versionados).
 // PIDE PERMISO AL DUEÑO (B5): un comando que escribe en los archivos de los bloqueos (tests/sim/guardas.js) o en un sello.
 // H0 (09-12): en modo automático lo que pediría permiso se NIEGA (guardas.segunModo): ahí el «ask» se aprobaba solo.
