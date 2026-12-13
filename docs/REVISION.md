@@ -30,7 +30,7 @@
 1. **El CI es la revisión completa.** A NEXOCHAT solo llega un commit cuya huella ya salió **verde en el CI de revisión** (mismas
    máquinas y pruebas que el oficial). Una roja nunca llega a NEXOCHAT ni a los teléfonos.
 2. **Paquete chico:** una zona, una idea, ≤ ~1 h de trabajo. Sale solo, no espera a otros.
-3. **Una sesión de trabajo; el coordinador (Claude Duet) aprueba diseños y valida al final** (Estándar 7 y 9). La que toca código lleva su paquete hasta la APK verde y el dueño habla directo con ella.
+3. **Dos sesiones de trabajo (A y B, candado por paquete; CLAUDE.md «Dos ejecutores»); la revisora aprueba diseños y paquetes; el coordinador (Claude Duet) la supervisa** (Estándar 7 y 9). La que toca código lleva su paquete hasta la APK verde y el dueño habla directo con ella.
 4. **Esperar hechos, no segundos** — en la app y en las pruebas. Una prueba que pasa aquí y falla en el CI es una prueba rota: se
    arregla en el mismo paquete, no se repite hasta que pase.
 5. **Sesión corta y lectura mínima:** ≤ 350 000 tokens; grep en vez de leer; un solo traspaso.
@@ -45,24 +45,29 @@
 5. **Sin frenar**: la investigación va en paralelo con tope de tiempo; el ejecutor sigue con otro pendiente mientras.
 6. **Sin repetir**: hallazgos en `docs/INVESTIGACION.md` (o uno por tema), que se consulta antes de investigar.
 7. **Diseño previo** (dueño 13-12): antes de escribir código, 5–10 líneas (enfoque, causa raíz, qué hace la competencia, alternativas
-   descartadas y por qué, pruebas) PRIMERO a la revisora (puede dudar y proponer) y LUEGO al coordinador: la aprobación final es suya,
-   igual que validar el resultado. Sin su OK no se implementa. Sin causa raíz y competencia no se aprueba; la revisora exige lo mismo al revisar.
+   descartadas y por qué, pruebas) a la revisora: la aprobación es suya, igual que
+   validar el resultado; lo grave o dudoso lo escala al coordinador. Sin su OK no se implementa. Sin causa raíz y competencia no se aprueba; la revisora exige lo mismo al revisar.
    Sus aprobaciones quedan en `docs/APROBACIONES.md` de NEXOCHAT (fecha/hora · paquete · APROBADO o CAMBIOS con la lista): antes de
    implementar, `git fetch` y leerlo; sin entrada APROBADO no se implementa (mientras, otro pendiente).
 8. **Regla nueva = revisar choques**: antes de aplicar una regla, comprobar CLAUDE.md, REVISION.md, REVISORA.md y TRASPASO; si choca,
    decidir cuál manda y dejar una sola versión.
-9. La revisora valida contra el diseño aprobado y `docs/APROBACIONES.md`; el coordinador hace la validación final y anota CAMBIOS ahí.
+9. La revisora valida contra el diseño aprobado y anota APROBADO o CAMBIOS en `docs/APROBACIONES.md`; el coordinador supervisa
+   que se cumplan las reglas y los tiempos y resuelve lo que ella le escale (roles del dueño 13-12). Auditoría y CONFIRMADO: esquema
+   de aprobación en CLAUDE.md.
+10. **Lista de casos antes de aprobar** (coordinador 13-12): antes de dar visto a un paquete, la revisora escribe su lista de casos
+   revisados, cada uno con archivo:línea o prueba: versiones viejas mezcladas, repetición o grabación, falsificación de emisor,
+   salida o caída de cada participante, casos hermanos, y la prueba roja previa. Si falta alguno, no aprueba ni publica.
 
 ## Sesiones
 
 | Sesión | Qué hace | Qué NO hace |
 |--------|----------|-------------|
-| **Trabajo** (una sola, con candado B7) | Toma el primer paquete de la cola del TRASPASO, lo lleva a APK verde y sigue con el siguiente | Coordinar otras sesiones |
+| **Trabajo** (dos: A y B, candado por paquete B7) | Toma el paquete de la cola que le da la revisora, lo lleva a APK verde y sigue con el siguiente | Coordinar otras sesiones |
 | **Diagnóstico** (puede ir en paralelo) | Analiza el diagnóstico, lo guarda en el privado y agrega el paquete a la cola del TRASPASO (`[skip ci]`) | Tocar código |
 | **Plática / negocio** (paralelo) | Decisiones, documentos, privado | Tocar código |
 | **Revisora** (paralelo; dueño 10-12 y 11-12; reglas en `docs/REVISORA.md`) | Vigila que la de trabajo no se pare y cumpla, mide causas y propone parches en su rama | Tocar código de la app, NEXOCHAT, el candado o la cola |
 
-- **No hay sesiones de «estatus»; el coordinador (Claude Duet) aprueba diseños y valida al final (Estándar 7 y 9)** (la revisora no coordina: vigila y propone; `docs/REVISORA.md`). El estatus lo da cualquier sesión con GitHub:
+- **No hay sesiones de «estatus»; la revisora aprueba diseños y paquetes y el coordinador (Claude Duet) la supervisa (Estándar 7 y 9)** (la revisora no coordina: vigila y propone; `docs/REVISORA.md`). El estatus lo da cualquier sesión con GitHub:
   `git ls-remote` (ramas), la lista de CI y el TRASPASO. Nunca leer transcripciones de otras sesiones (`list_events`) salvo para
   rescatar trabajo de una sesión que murió, y entonces con `kinds` y `limit` chicos.
 - **Una sesión = un tema; cierre a ~350 000 tokens** (`get_session` → `context_usage.used_tokens`): al terminar el paquete en curso,
@@ -108,7 +113,8 @@
    demás. Nunca dos revisiones rojas por la misma causa. Si la roja es una prueba que pasa aquí y falla allá: regla 4, en este paquete.
 
 ### Paso 4 — Publicar — **B2, B3, B8**
-1. Revisión verde → `node tests/sim/subir.js publicar <sha>` → NEXOCHAT avanza a **ese mismo commit**, publicado desde una copia aparte
+1. Revisión verde **y APROBADO de la revisora con su lista de casos (Estándar 10); si es seguridad, cifrado, firmas, puente de llamada o
+   caminos de red, además CONFIRMADO de `session_011rdCWWCa8NShqfkZQLK3p6` en `docs/APROBACIONES.md` (esquema de CLAUDE.md)** → `node tests/sim/subir.js publicar <sha>` → NEXOCHAT avanza a **ese mismo commit**, publicado desde una copia aparte
    (worktree): el trabajo en curso no se toca (B3, 10-12). Si NEXOCHAT solo trajo documentos, se junta sin cambiar la huella. Niega si
    la huella no salió verde en `rev/*`. **Si lo que entra no toca la app** (solo `tests/`, `docs/`, `tools/`, `.github/`, `.claude/` o
    `.md` salvo NOVEDADES), el commit lleva `[skip ci]`: **sin APK ni CI** (B4, dueño 10-12).
