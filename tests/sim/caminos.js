@@ -17,7 +17,10 @@ const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
-const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown', 'onWifiDirectReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true, wifiDirect: true };
+// 13-12 (AREAS (a)4): dialWaitsRange = connectGatt directo de Android (~30 s en el aire): si el otro vuelve al alcance, conecta. Sin
+// esto, el intento a B lanzado con A–B aún cortados (paso 6b) quedaba muerto 12 s (T_CONNECT) tras volver el alcance y el puente
+// tardaba 25–28 s en vez de ~13: era la prueba, no la app (medido con NEXO_SIM_LINKLOG: DIAL A→B range=false 3 s antes de unblock).
+const base = { dialWaitsRange: true, readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown', 'onWifiDirectReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true, wifiDirect: true };
 let RELAYS = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
@@ -173,7 +176,11 @@ function makeFile(name, bytes) { let h = 0; for (const ch of name) h = (h * 33 +
   v.foto_300kb_internet_s = await file('A', 'B', 'n300.jpg', 300 * 1024, 120000);
   // Bluetooth vuelve: ¿cuánto tarda en estar listo otra vez?
   radio.unblock(nat.A, nat.B);
-  re.bluetooth_vuelve_s = await waitFor(() => { const st = P.A.win.bleInterface._getDeviceState(P.A.win.bleInterface._resolveDeviceIdForNexoId(id('B')) || '') || {}; return st.state === 'ready_to_chat' || st.state === 'notifications_ready'; }, 90000);
+  // 13-12: se mide el ENLACE Bluetooth en el nativo (cliente o servidor con A↔B suscrito). Antes miraba el estado de la app, que con
+  // internet arriba ya estaba «listo» por internet: daba siempre 0.
+  const btAB = () => Array.from(nat.A.clients.values()).some((c) => c.state === 'connected' && c.peer === nat.B && c.notif) ||
+    Array.from(nat.A.serverConnected.entries()).some(([m, p]) => p === nat.B && nat.A.serverNotif.get(m));
+  re.bluetooth_vuelve_s = await waitFor(btAB, 90000);
   mark('7 puente Bluetooth');
   P.B.win.__nexoGwHelp.noteHelp(id('A'), 'prueba'); // 3323 (reciprocidad): A ya le ayudó a B (si no, por B solo pasan textos)
   // 7. Puente Bluetooth → internet: A pierde su internet; C lejos de los dos (solo por internet); B (en Wi-Fi) presta
