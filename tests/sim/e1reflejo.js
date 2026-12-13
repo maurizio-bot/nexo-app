@@ -6,6 +6,8 @@
 //  R2 llave rid v2 del kx (ble_privacy._ridNoteKx): la k2 que A cifró para B vuelve a A con parts[1] = B → A NO toma su propia llave
 //     como la de B.                                                                                 (rojo antes: la toma)
 //  R2c contraprueba: la k2 que arma la app (_ridKxFields) para el otro sí se toma.
+//  R3 (condición 4 del coordinador, APROBACIONES 13-12 14:45): una k2 VIEJA legítima de B (generación 0) repetida después de que B rotó
+//     (generación 1, ya tomada) → A sigue con la nueva.                                             (rojo antes: vuelve a la vieja)
 // Uso: node e1reflejo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -124,9 +126,22 @@ const banner = (p) => ((p.win.document.querySelector('#e2e-banner .e2e-text') ||
   const cX = contactos.find((c) => c.nexoId === NB) || {};
   r.R2_k2_propia_salia = !!fA.k2;
   r.R2_reflejo_no_se_toma = cX.rk2 !== KA && cX.r2 !== 1;
+  // R3: k2 vieja repetida tras la rotación de B
+  const KB2 = 'b3'.repeat(32);
+  contactos = [{ nexoId: NA, publicKey: yo }, { nexoId: NB, publicKey: yo }];
+  localStorage.setItem('nexo_rid2', JSON.stringify({ s: '6e65786f72696432', g: 0, t0: Date.now() }));
+  const fViejo = await sB._ridKxFields(NA);
+  await sleep(20);
+  localStorage.setItem('nexo_rid2', JSON.stringify({ s: '6e65786f72696432', g: 1, t0: Date.now() }));
+  const sB2 = lado(NB, KB2);
+  const fNuevo = await sB2._ridKxFields(NA);
+  await sA._ridNoteKx(Object.assign({ from: NB, pk: yo, r2: 1 }, fNuevo));
+  r.R3_nueva_tomada = (contactos.find((c) => c.nexoId === NB) || {}).rk2 === KB2;
+  await sA._ridNoteKx(Object.assign({ from: NB, pk: yo, r2: 1 }, fViejo));
+  r.R3_vieja_repetida_no_vuelve = (contactos.find((c) => c.nexoId === NB) || {}).rk2 === KB2;
 
   r.errores = logs.filter((l) => /TypeError|undefined is not/.test(l)).slice(0, 4);
-  const ok = r.A_recibe_de_B_s !== null && r.A_cifra_con_1 && r.B_lo_recibe_s !== null && r.capturado_E1 && r.R1_reflejo_no_entra && r.R2c_llave_legitima_se_toma && r.R2_k2_propia_salia && r.R2_reflejo_no_se_toma && !r.errores.length;
+  const ok = r.A_recibe_de_B_s !== null && r.A_cifra_con_1 && r.B_lo_recibe_s !== null && r.capturado_E1 && r.R1_reflejo_no_entra && r.R2c_llave_legitima_se_toma && r.R2_k2_propia_salia && r.R2_reflejo_no_se_toma && r.R3_nueva_tomada && r.R3_vieja_repetida_no_vuelve && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('E1REFLEJO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_e1reflejo.txt'), logs.join('\n'));
