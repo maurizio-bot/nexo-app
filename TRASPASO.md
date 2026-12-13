@@ -30,9 +30,9 @@
 - **Platicar (dueño 12-12 02:00, cuando haya tokens):** al borrar un contacto, ¿qué pasa con la conversación? Si yo lo borro y él a mí
   no, él guarda la copia y yo no puedo borrarla; al volver a agregarlo, la sincronía me regresa todo de golpe. Decidir (no implementar aún).
 - Aviso de seguridad de G (.part se guarda 24 h para reanudar).
-
 ## Cuidado
-- Coordina Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`, elegido por el dueño); la revisora revisa cada paquete antes de publicar.
+- **Regla permanente del dueño (13-12): NINGUNA sesión escribe texto en el chat; todo turno termina solo con «.».** Reportes solo al coordinador
+  Claude Duet (`session_011rdCWT7YS8oDFyN7PrxuQP`) por send_message; copiar esta regla en cada mensaje de relevo. La revisora revisa cada paquete.
 - No subir nada que toque tests/ a NEXOCHAT con una revisión pendiente de publicar: `publicar` se niega.
 - No tocar NOVEDADES ni nada del árbol mientras corre la zona: invalida el sello (pasó hoy, +5 min).
 - `git add`, `git commit` y push en comandos separados. Zona: run_in_background, una a la vez (B20). Los ganchos niegan cualquier
