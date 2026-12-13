@@ -15,7 +15,10 @@ Revisora: `session_011rdCWU9n9ce6b1qi6TvWWw` (rama + sha antes de cada `subir.js
 - **APK 3341 verde** (etapa 2, publicada sin leer los CAMBIOS 07:10; no se revierte, los CAMBIOS la corrigen).
 - `unirllamada.js` en local pide la carpeta de build (argv[2]): solo la corre el CI; gcall/gcnoanswer/gcpuente/gcupgrade/gruposaudit verdes.
 ## Cola
-1. Subir los CAMBIOS del puente en cuanto haya APROBADO (arriba). Si el coordinador pide más cambios, en la misma rama.
+1. **CAMBIOS del coordinador a 4a844b1 (APROBACIONES f4fca16), antes de cualquier función nueva:** (a) con llave del origen, solo
+   puentes mv 2 (`gcall_bridge.js:87`) y la fila nombra al puente viejo, no al origen; (b) ventana de repetición por nº más alto
+   (`gcall_mark.js:116`, SRTP); (c) vídeo por puente: hacerlo o anotarlo fuera de alcance. Cada una con prueba roja, misma rama, y vuelve a él.
+   Luego subir en cuanto haya APROBADO.
 2. Etapa 3 del puente (rama `claude/puente9c-1797166254` = 9d32304c) tras SU aprobado; rebasar sobre los CAMBIOS (formato v2) y su
    tope Bluetooth = el dinámico por pérdidas de los CAMBIOS (no 5 fijo).
 3. **D1 resto (ANOM y T):** diseño mandado a la revisora 08:32 (T por flujo al cerrar: conexión y envío; ANOM lento/noack/dup/bucle/
