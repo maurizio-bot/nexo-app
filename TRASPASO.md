@@ -10,26 +10,21 @@
 > queda en `git log -p TRASPASO.md`) · solo lo que NO se puede sacar de GitHub o del código · enlaces, no copias · vive SOLO en
 > NEXOCHAT (commit `[skip ci]`, push directo) para que no choque entre ramas · plantilla fija, mismos apartados siempre.
 
-**Escrito:** 13-12-2026 12:53 México · por `session_011rdCWTjcM82dZUPgSYPkip` (A; cierra por contexto, el relevo lo crea la revisora).
-Revisora: `session_011rdCWU5NF3NTfpYWG1d2B4` (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
+**Escrito:** 13-12-2026 13:40 México · por `session_011rdCWTE9Yy7tzSGgX3iCEk` (A; cierra por contexto ~360k; relevo «Sigue A» creado por A).
+Revisora: `session_011rdCWWny6ekBNqRm3fd8Bu` (nueva, 13:46) (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
-- **APK 3341 publicada y verde** (puente etapa 2; los CAMBIOS f88af55 la corrigen, no se revierte).
-- **Coordinador cerrado:** nada nuevo en `docs/APROBACIONES.md` desde 08:42. TODO lo de abajo espera su APROBADO (lo aprueba la revisora, regla de arriba).
-- Puente CAMBIOS: `claude/puente-cambios-1797169918` = **f88af55** (3 de 08:42 hechos). Etapa 3: `claude/puente9c-1797166254` = 9d32304c.
-- Rojas listas (diseño enviado a la revisora, con su visto; código solo con APROBADO):
-  - **P6c** «Sin clave» cada 5 s: `claude/p6c-sinclave-1797175832` = 959dc3b, `tests/sim/p6csinclave.js` (C1/C1b kx 12→≤4 por nx, C3 por el hecho
-    `_noteSenderKey`, C4 pendiente_viejo). Al arreglar: C3 de dbfe por `_notePeerBundle` con paquete real (patrón identidadpisada.js).
-  - **Vaivén BT** c283↔c95d: `claude/vaiven-bt-1797176851` = 5eaefcb, `tests/sim/vaivenbt.js` (V1/V4 rojas: S8 `dupOf` corta el enlace de 517
-    por un 2.º sin verificar o con MTU 23). Arreglo en gemelo `link_fsm.js` + `LinkFsm.kt` + vector nuevo con `linkvec_gen.js`.
-  - **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = bc417aa, `tests/sim/grandesreles.js` (G1/G4/G5 rojas).
-  - **Enlace «no probó»:** `claude/no-probo-1797177975` = 521e7a3, `tests/sim/noprobo.js` (llave de pareja al nativo por reloj de 6 s,
-    no por el hecho: push de ackKeys al guardar contacto).
-  - **D2 batería + diag_cuadre (A, APROBADOS):** `claude/d2-bateria-1797178882` = 9e20b5ad (zona verde, NOVEDADES); van también en el tren de B
-    `claude/tren-p6c-vaiven` = 7229a38. Sale por `subir.js` v1 tras `prepush.js` completo (el de A se cortó en 217/527 sin rojas).
-  - **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = b89fbe9 (`diaganom.js`, falta registrarla en ci.js).
-- **Escaneo ab2f:** con grupo en común NO se reproduce (`claude/escaneo-ab2f-1797175237` = f8ab374, borradoagregar.js verde): falta el
-  registro crudo del dueño (tablet + S24). Vaivén y «no probó» también salieron del código/gemelo sin crudo (NEXO_DIAG_PRIV no está en la sesión).
+- **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = **e025dd8** (86f86d4 APROBADO 13:31 + `_resumeOut` a 1). Coordinador 13:45:
+  **CAMBIOS** (APROBACIONES l.60–62): (1) PISO de `core/ruta/grandes_reles.js` derivado de `MAILBOX_MAX_BYTES` (`net/blob_mailbox.js`; hoy 6,7 M < 6,99 M
+  letras del buzón: 4,9 MiB a un ausente con relés en pausa ya no va al buzón) — roja en `grandesreles2.js`; (2) `_resumeOut` de
+  `ble_ack_files._startFileStream` guarda el nx destino y exige que coincida (si no, de cero) — roja: corte a A y mismo id a B.
+  Pruebas del paquete: grandesreles.js (sin tocar), grandesreles2.js, grandesreles3.js (G6), bigtor, bignet (relés y --tor).
+- **D1 ANOM/T:** `claude/d1-anom-t-1797173863` = **d2c5aa7** (zona f9204f0888 verde; espera APROBADO de la revisora): `diag_v2.flujoT/anomalias`,
+  `foco.js` (T en eventos + umbrales `lento`), `compose.js` (±20 líneas con IDs anonimizados por ANOM), `ble_startup.js` (bucle desde ENL;
+  `window.NEXO_anom`), ci.js. diaganom OK; diagagrupa/diagcrudo/diagficha/diagfirmas/diagmsg/mando OK. **Falta enganchar** noack/dup/hueco y
+  los flujos T (conexión, envío…) a sus hechos: funciones puras listas, llamar `window.NEXO_anom({tipo,…})` y `flujoT` donde ocurre.
+- Tren 1 (B: D2+P6c+vaivén) y tren 2 (S1+S1b) van antes; grandes es el tren 3.
 ## Cola
+0. **A (relevo):** las 2 CAMBIOS del coordinador en grandes (arriba), con roja cada una → APROBADO → CONFIRMADO; luego enganchar D1.
 1. **S1 puente b12f829: APROBADO + CONFIRMADO (APROBACIONES 13:05) → al tren tras D2 y P6c/vaivén. Luego S1b (ventana débil al abrir el tramo: «tengo llave por tramo» en la señal 1-a-1 autenticada), primero de seguridad.**
 2. **Seguridad primero (coordinador 13-12, prueba 3341; privado `seguridad/COLA_3341.md` 9f3758c manda en el detalle), justo tras el puente y por delante de lo no-seguridad sin código, cada una con roja antes y CONFIRMADO del escriba antes de publicar:** S2 E1 de control (E-2+E-3+P-17) → S3 grupo solo-admin con `gsCan` único (E-5, `ghr`) → S4 N10+M5+P-5+P-6 reapunte con kx (16 E1) → S5 en reposo E-4+P-26+P-27+I2 (15) → S6 diagnósticos E-6+P-31 técnico → S7 Fénix fq/H4+P-23 (16 E2) + P-21/P-18/P-24/P-22/P-25 técnicos + P-19 verde en CI → S8 buzón E-7+P-12+P-13+P-16 → S9 primer contacto E-11+P-14+P-15 → S10 P-1+P-29 → S11 14A (16 E3) → S12 I3 → S13 tandas chicas (2 por paquete). Decisiones del dueño P-19/E-8/P-20/P-21/P-24/P-31/P-32/P-33e-f: APROBACIONES 13-12 17:40 (ya en S6, S7, S13).
 3. Al APROBADO de cada diseño (ramas ya hechas, siguen): arreglo en su rama sobre la roja (sin tocar la prueba), zona, y al tren: puente → P6c → vaivén → «no probó» → grandes → D1 → D2 (A y B en paralelo).
@@ -37,8 +32,6 @@ Revisora: `session_011rdCWU5NF3NTfpYWG1d2B4` (rama + sha antes de cada `subir.js
 ## Esperando al dueño
 - Registro crudo de diagnósticos (o NEXO_DIAG_PRIV en el entorno) para confirmar ab2f, vaivén y «no probó».
 - **Platicar (12-12 02:00):** al borrar un contacto, ¿qué pasa con la conversación? · Aviso de seguridad de G (.part 24 h). · Seguridad 3341: decidido (APROBACIONES 13-12 17:40), solo falta que el dueño declare P-33d en Play.
-- Modo «Default» para aplicar `docs/parches/candado_paquete_13-12.patch` (rama `claude/candado-paquete-1797182007` = 2f8b5c24; candado por paquete, APROBADO) y borrar rev/3d92abe (el auto lo niega).
-- En modo silencio, negar el cierre de turno con texto (gancho_silencio.js; toca ganchos = modo «Default», B5).
 ## Cuidado
 - Diseño → revisora (APROBADO en `docs/APROBACIONES.md`) ANTES de código — REVISION.md §Estándar 7.
 - Cambiar una comprobación de prueba pide `-m "Prueba-cambiada: …"` con lo medido (B19). Commit y push en comandos separados (B2).
