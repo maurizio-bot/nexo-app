@@ -13,6 +13,7 @@
 **Escrito:** 13-12-2026 13:40 México · por `session_011rdCWTE9Yy7tzSGgX3iCEk` (A; cierra por contexto ~360k; relevo «Sigue A» creado por A).
 Revisora: `session_011rdCWWny6ekBNqRm3fd8Bu` (nueva, 13:46) (rama + sha antes de cada `subir.js revisar`/`publicar`; antes, leer `docs/APROBACIONES.md`).
 ## Ahora
+- **APK 3341 publicada y verde** (puente etapa 2; S1/S1b la corrigen en el tren 2 `claude/tren2-s1`).
 - **Archivos grandes por relés:** `claude/grandes-reles-1797177447` = **e025dd8** (86f86d4 APROBADO 13:31 + `_resumeOut` a 1). Coordinador 13:45:
   **CAMBIOS** (APROBACIONES l.60–62): (1) PISO de `core/ruta/grandes_reles.js` derivado de `MAILBOX_MAX_BYTES` (`net/blob_mailbox.js`; hoy 6,7 M < 6,99 M
   letras del buzón: 4,9 MiB a un ausente con relés en pausa ya no va al buzón) — roja en `grandesreles2.js`; (2) `_resumeOut` de
