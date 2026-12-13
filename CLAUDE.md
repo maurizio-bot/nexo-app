@@ -65,7 +65,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Qué documento manda:** sesiones, pruebas y subida: **`docs/REVISION.md`** (ganchos en `.claude/settings.json`; no se aflojan sin el
   dueño). Lo demás: `docs/ESTANDAR.md`. Este archivo solo resume y remite.
 - **Ciclo:** `candado.js tomar` → «roja antes» → `zona.js` verde antes de cada commit → push a la rama → NOVEDADES →
-  `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde: `subir.js publicar <sha>` → `send_later`
+  `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde + APROBADO del coordinador (REVISION Estándar 10): `subir.js publicar <sha>` → `send_later`
   10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Esperar solo con `espera.js` (B18) · publicar lo verde ANTES de revisar
   otra (B17) · una zona a la vez (B20) · APK verde → TRASPASO y AREAS a NEXOCHAT `[skip ci]` en ≤ 15 min, «### APK N» con el
   paquete siguiente (B26). Tocar los bloqueos (B5) en modo automático se niega: pedir el modo «Default».

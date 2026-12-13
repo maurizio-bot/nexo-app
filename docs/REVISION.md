@@ -52,6 +52,11 @@
 8. **Regla nueva = revisar choques**: antes de aplicar una regla, comprobar CLAUDE.md, REVISION.md, REVISORA.md y TRASPASO; si choca,
    decidir cuál manda y dejar una sola versión.
 9. La revisora valida contra el diseño aprobado y `docs/APROBACIONES.md`; el coordinador hace la validación final y anota CAMBIOS ahí.
+10. **Lista de casos antes de aprobar** (coordinador 13-12): antes de dar visto a un paquete, la revisora escribe su lista de casos
+   revisados, cada uno con archivo:línea o prueba: versiones viejas mezcladas, repetición o grabación, falsificación de emisor,
+   salida o caída de cada participante, casos hermanos, y la prueba roja previa. Si falta alguno, no aprueba ni publica.
+   **Ninguna APK se publica sin entrada APROBADO del coordinador en `docs/APROBACIONES.md` para ese paquete** (además del CI verde).
+   Mientras espera, B17 se cumple juntando esa rama en la siguiente y revisando encima; esperar el APROBADO no cuenta como atraso.
 
 ## Sesiones
 
@@ -108,7 +113,7 @@
    demás. Nunca dos revisiones rojas por la misma causa. Si la roja es una prueba que pasa aquí y falla allá: regla 4, en este paquete.
 
 ### Paso 4 — Publicar — **B2, B3, B8**
-1. Revisión verde → `node tests/sim/subir.js publicar <sha>` → NEXOCHAT avanza a **ese mismo commit**, publicado desde una copia aparte
+1. Revisión verde **y APROBADO del coordinador en `docs/APROBACIONES.md` (Estándar 10)** → `node tests/sim/subir.js publicar <sha>` → NEXOCHAT avanza a **ese mismo commit**, publicado desde una copia aparte
    (worktree): el trabajo en curso no se toca (B3, 10-12). Si NEXOCHAT solo trajo documentos, se junta sin cambiar la huella. Niega si
    la huella no salió verde en `rev/*`. **Si lo que entra no toca la app** (solo `tests/`, `docs/`, `tools/`, `.github/`, `.claude/` o
    `.md` salvo NOVEDADES), el commit lleva `[skip ci]`: **sin APK ni CI** (B4, dueño 10-12).
