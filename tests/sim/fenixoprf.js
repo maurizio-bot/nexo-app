@@ -176,6 +176,9 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
   await fxN().recoveryPin('24681357');
   r.R4_bueno_abre = !!gotK && gotK === fxA().state.k;
   r.R5_prueba_pone_a_cero_s = await waitFor(() => cont().n === 0, 5000);
+  // P-24: tras la prueba de éxito B rota la llave (la borra); el pingeo le pide a A otra alta con usos completos y A rehace los pedazos
+  const kidR4 = (fxA().pz && fxA().pz.op && fxA().pz.op.kid) || '';
+  r.R5b_rota_y_realta_s = await waitFor(() => !!(fxA().pz && fxA().pz.op && fxA().pz.op.kid !== kidR4 && recB() && recB().op === fxA().pz.op.kid && nat.B.keystore.has(alias)), 150000);
   // prueba de éxito falsa
   await startN(); unlockN(); unlockB();
   await fxN().recoveryPin('24681351');
