@@ -354,7 +354,7 @@ export class BLEInterface {
           self.elements.overlay.classList.remove('active');
         }
         finishOpenChat();
-        self._resendPendingMessages(uuid);
+        self._avisar(uuid, 'interfaz');
         // P2 (dueño 01-11): si el contacto está DORMIDO (sin enlace vivo), pedir el «toque» FCM AL ABRIR el chat (no solo
         // al enviar): el 1er mensaje ya no espera ni se pierde y el subtítulo pasa a «Conectando…» hasta que llega la
         // presencia del otro (entonces se ve el tipo real: Wi-Fi / Bluetooth / internet). Si ya hay enlace, no hace nada.
