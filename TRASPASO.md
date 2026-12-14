@@ -11,12 +11,12 @@
 - El clasificador del modo auto negó un `publicar` sin constancia nueva; con APROBADO+CONFIRMADO del merge sí pasa (18e53ce).
 ## Ahora — B (grandes) · Escrito por session_011rdCWUnewCMERthdHVjGxC (14-12 06:29 México) para su sucesora
 - FOCO (CLAUDE.md): solo 14 (15 cerrada con APK 3399). Una rama a la vez; CI con UN send_later ≥ 25 min; subagentes haiku/sonnet.
-- **14 E4 L1** APK 3409 ✅ · **L2** publicada 12:56 (5a09aae → APK 3412) · **L3** rev/8d60417 (rama claude/g14-e4l3) APROBADO + CONFIRMADO, CI aviso 13:25 (trig_01Ncv9pLBMqbBLeeNbXYKZ41) → publicar al verde (cierra E4).
-- **E5** diseño en 3 lotes (e8bd96c, 14_un_decisor.md §E5 detalle) → espera APROBADO de la revisora nueva session_011rdCWUnaiEphzHPBZEM8M3 (+CONFIRMADO E5b/E5c). Luego E6.
+- **14 E4** CERRADA en código: L1 APK 3409 ✅ · L2 APK 3412 ✅ (12:59) · L3 publicada 13:26 (602ec4c, rev/8d60417 #3413) → APK en curso.
+- **E5**: diseño APROBADO (E5b/E5c además esperan CONFIRMADO). E5a código APROBADO (claude/g14-e5a fa72f3f); E5b codificándose en claude/g14-e5b (sobre E5a; worktree /home/user/wt5b). Van juntas en UNA APK (CLAUDE.md FOCO 2). Luego E5c y E6.
 - **17 E1** congelada: arreglo del rojo #3398 en su rama (b538b2a); no relanzar hasta cerrar 14.
 - Worktrees: /home/user/wt14 (L1, publicada: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs).
 ## Publicado
-- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC).
+- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC).
 ## Revisora (relevo 14-12 13:05 UTC, saliente session_011rdCWVF89Z9h6617PryrGs)
 - A = session_011rdCWWNzCgu5k3ABXqFjb1 (S2 rev/44f6f81 APROBADO → publicar; chico 8). B = session_011rdCWUnewCMERthdHVjGxC (L2 publicada 12:56, APK 3412; L3 rev/8d60417 APROBADO, CI ~13:25, falta CONFIRMADO).
 - Rama `claude/huella-sin-tools` (huella sin tools/ + guarda FOCO en revisar + guarda docs/diagnóstico en publicar): juntar a NEXOCHAT SOLO sin rev/* verde esperando. No listar todas las rev/* (son >100): mirar APROBACIONES.
