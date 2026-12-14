@@ -74,9 +74,7 @@ export const BLE_CONN_SCAN = {
     var nx = _normId(nexoId);
     // S4 (seguridad 3341, P-6): el anuncio solo es «visto cerca»; con clave del contacto, el mapa lo escribe solo la prueba (_linkProof)
     if (nd && nx && !this._macToNexoId.get(nd) && !this._nexoIdToMac.get(nx) && !this._contactKey(nx)) {
-      this._nexoIdToMac.set(nx, nd);
-      this._macToNexoId.set(nd, nx);
-      if (typeof this._capIdMaps === 'function') this._capIdMaps(nx); // S4: tope 300 (ble_send._capIdMaps)
+      this._pairSet(nd, nx); // S4: par + tope 300 (ble_send._pairSet)
     }
     var isContact = _isBLEContact(nexoId);
     if (isContact) {

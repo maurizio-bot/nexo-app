@@ -102,7 +102,7 @@ export const bleNativeEvents = {
       // S4 (seguridad 3341, P-6): el anuncio solo dice «visto cerca» (su NEXO ID o su código lo repite cualquiera). A quien se llama lo
       // decide el nativo con `_linkSeenTell` (abajo); el mapa dirección↔contacto de un contacto CON clave solo lo escribe la prueba
       // (_linkProof). Sin clave (no contacto / primer contacto) queda como pista si nada lo tenía apuntado.
-      if (nd && nx && !self._macToNexoId.get(nd) && !self._nexoIdToMac.get(nx) && !self._contactKey(nx)) { self._nexoIdToMac.set(nx, nd); self._macToNexoId.set(nd, nx); if (typeof self._capIdMaps === 'function') self._capIdMaps(nx); }
+      if (nd && nx && !self._macToNexoId.get(nd) && !self._nexoIdToMac.get(nx) && !self._contactKey(nx)) self._pairSet(nd, nx);
       if (nx && self.relay) self.relay.noteSeen(nx, deviceId, data.rssi);
       // paso 3: el contacto reconocido en esta dirección está cerca: se lo digo al nativo, que es quien llama (y sabe si se le quiere)
       if (nx && /^nx[0-9a-z]{8}$/.test(nx)) self._linkSeenTell(deviceId, nx, data.rssi, !!data.coded);
@@ -144,7 +144,7 @@ export const bleNativeEvents = {
         var stNow = self._getDeviceState(deviceId);
         if (stNow.state !== BLE_STATES.READY_TO_CHAT && stNow.state !== BLE_STATES.NOTIFICATIONS_READY) self._setDeviceState(deviceId, BLE_STATES.CONNECTING, { direction: data.direction, role: data.role, deviceUUID: peerUUID });
         // S4 (P-6): «conectado» tampoco prueba quién es; el contacto sale de la libreta por esta dirección, que solo apunta la prueba
-        if (peerUUID && nd && !self._macToNexoId.get(nd) && !self._nexoIdToMac.get(_normId(peerUUID)) && !self._contactKey(peerUUID)) { var nx = _normId(peerUUID); self._nexoIdToMac.set(nx, nd); self._macToNexoId.set(nd, nx); }
+        if (peerUUID && nd && !self._macToNexoId.get(nd) && !self._nexoIdToMac.get(_normId(peerUUID)) && !self._contactKey(peerUUID)) self._pairSet(nd, peerUUID);
         if (peerUUID) {
           var contacts = _getBLEContacts();
           var idx = contacts.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(peerUUID); });

@@ -231,7 +231,7 @@ export var BLE_LINK_VIEW_METHODS = {
     self._linkCutAt.delete(mac);
     self._linkOwner.set(mac, peer ? _normId(peer) : '');
     if (self._linkOwner.size > 300) self._linkOwner.delete(self._linkOwner.keys().next().value);
-    if (peer && !self._macToNexoId.get(mac)) { self._macToNexoId.set(mac, peer); if (!self._nexoIdToMac.get(peer)) self._nexoIdToMac.set(peer, mac); }
+    if (peer && !self._macToNexoId.get(mac)) self._pairSet(mac, peer, true); // S4: par + tope 300
     if (!self.connectedDevices.has(deviceId)) self.connectedDevices.set(deviceId, { id: deviceId, name: (contact && contact.name) || '', direction: e.role === 'server' ? 'incoming' : 'outgoing', role: e.role, servicesReady: true, deviceUUID: peer });
     self._linkMtuSet(mac, e.mtu);
     self._setDeviceState(deviceId, BLE_STATES.READY_TO_CHAT, { role: e.role, notificationsEnabled: true, deviceUUID: peer, seeded: seeded || undefined });

@@ -60,6 +60,15 @@ export const BLE_SEND_METHODS = {
     if (cd) cd.deviceUUID = nx.toUpperCase();
     if (old) { var self = this; setTimeout(function() { self._resendPendingMessages(old); }, 500); }
   },
+  // S4 (hermano del punto 3, revisora 14-12): la ÚNICA escritura del par dirección↔contacto a partir de lo que DICE el otro (anuncio,
+  // «conectado», _kickPeer, nombre del nativo): escribe el par y pasa el tope. free: cada lado solo si estaba vacío; noNx: solo la dirección.
+  _pairSet(nd, nx, free, noNx) {
+    nd = _normMac(nd || ''); nx = _normId(nx || '');
+    if (!nd || !nx) return;
+    if (!free || !this._macToNexoId.get(nd)) this._macToNexoId.set(nd, nx);
+    if (!noNx && (!free || !this._nexoIdToMac.get(nx))) this._nexoIdToMac.set(nx, nd);
+    this._capIdMaps(nx);
+  },
   // S4 (hermano; CAMBIOS 3 de la revisora 13-12): tope de 300 en los dos mapas dirección↔contacto, como _linkOwner. PORQUÉ: cualquiera
   // crea las identidades que quiera (TOFU sin clave): una ráfaga no los hace crecer sin fin NI echa a un contacto con clave. Sale primero
   // la entrada más vieja SIN clave de contacto (si todas la tienen, la más vieja), y siempre el PAR en los dos mapas (coherentes).
