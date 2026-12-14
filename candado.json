@@ -4,11 +4,11 @@
    "sesion": "ccd2234f-1003-544d-adb2-87e6fc0631c7",
    "tema": "S7",
    "archivos": [
-    "src/fenix/",
-    "plugins/nexo-ble/android/src/main/java/com/nexo/ble/FenixOprf.kt"
+    "src/",
+    "plugins/nexo-ble/"
    ],
    "at": "2026-12-14T07:44:31.081Z",
-   "vivo": "2026-12-14T07:44:41.372Z"
+   "vivo": "2026-12-14T07:45:07.803Z"
   }
  ]
 }
