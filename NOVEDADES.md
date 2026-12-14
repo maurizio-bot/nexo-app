@@ -21,13 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: si se corta el Bluetooth con mensajes por salir, ahora se reenvían solos por otro camino (también los de una llamada en curso).
 - Fénix más seguro: al ayudar a alguien a recuperar su cuenta, comparas un código de 6 cifras con su teléfono antes de darle tu parte; borrar un contacto quita su papel de guardián; el tope de intentos del PIN lo cuenta el chip del teléfono.
 - Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo para que tu copia en Google vuelva a protegerse.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3363 (14-12-2026)
+- Arreglado: si se corta el Bluetooth con mensajes por salir, ahora se reenvían solos por otro camino (también los de una llamada en curso).
 
 ### APK 3358 (14-12-2026)
 - Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos ya no se queda con sus mensajes.
