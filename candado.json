@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "90ce9475-d3e3-5d10-a99c-ca36b0a3b3ac",
+   "tema": "palomitas k",
+   "archivos": [
+    "src/ui/ble_ack_incoming.js",
+    "tests/sim/srvencida.js"
+   ],
+   "at": "2026-12-14T20:55:36.627Z",
+   "vivo": "2026-12-14T20:55:36.627Z"
+  }
+ ]
 }
