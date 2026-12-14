@@ -24,6 +24,14 @@ const { importSrc, buildDir } = require('./srcmod');
   const avisos = L1.map((f) => (src(f).match(/_avisar\([^,()]+, '[a-z0-9_]+'/g) || []).length);
   ok('i_sin_llamadas_directas', !directos.length, directos.join(','));
   ok('i_avisos_con_motivo', avisos.reduce((a, b) => a + b, 0) >= 14, avisos.join(','));
+  // L2 (APROBADO revisora 12:14 cond. 1–2): los 5 sitios de L2 pasan por `_avisar` con su motivo; ble_link_view conserva seeded ? 0 : 500
+  const L2 = { 'ui/ble_jump_send.js': 'salto_listo', 'ui/ble_startup.js': 'arranque', 'ui/ble_native_events.js': 'nativo_enlace',
+    'ui/ble_link_view.js': 'vista_enlace', 'ui/ble_interface.js': 'interfaz' };
+  const directos2 = Object.keys(L2).filter((f) => /_resendPendingMessages\(/.test(src(f)));
+  const sinMotivo2 = Object.keys(L2).filter((f) => !new RegExp("_avisar\\([^,()]+, '" + L2[f] + "'").test(src(f)));
+  ok('i_L2_sin_llamadas_directas', !directos2.length, directos2.join(','));
+  ok('i_L2_avisos_con_motivo', !sinMotivo2.length, sinMotivo2.join(','));
+  ok('iii_vista_enlace_conserva_retraso', /setTimeout\(function\(\) \{ try \{ self\._avisar\(peer, 'vista_enlace'\); \} catch \(e4\) \{\} \}, seeded \? 0 : 500\)/.test(src('ui/ble_link_view.js')));
   let M = null;
   try { M = (await importSrc('ui/ble_messages.js')).BLE_MESSAGE_METHODS; } catch (e) { r.import_err = String(e && e.message || e); }
   const av = M && M._avisar;

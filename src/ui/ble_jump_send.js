@@ -41,7 +41,7 @@ export const BLE_JUMP_METHODS = {
           _vaultUpdateMessageStatus(nx, item.messageId, _failStatus(err));
         });
     });
-    self._resendPendingMessages(nx);
+    self._avisar(nx, 'salto_listo');
   },
 
   _sendViaRelay(nexoId, content, msgId, seq, vuelta) {

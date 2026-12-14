@@ -534,7 +534,7 @@ export const bleStartup = {
       if (st.state !== BLE_STATES.READY_TO_CHAT && st.state !== BLE_STATES.NOTIFICATIONS_READY) return;
       var nx = self._macToNexoId.get(key);
       if (!nx) return;
-      self._resendPendingMessages(nx);
+      try { self._avisar(nx, 'arranque'); } catch (e) {}
     });
     try { if (typeof window.__nexoSyncAllOnResume === 'function') window.__nexoSyncAllOnResume(); } catch (e) {}
     self._startPresenceSearch(120000);
