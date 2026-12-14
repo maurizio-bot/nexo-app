@@ -29,6 +29,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3399 (14-12-2026)
+- Sin cambios visibles: el registro de fallos y el diagnóstico ya no se pierden si el teléfono se apaga justo mientras se guardan.
+
 ### APK 3385 (14-12-2026)
 - Con datos de pago o un Wi-Fi compartido desde otro teléfono, la app usa primero los caminos gratis y sube a datos si el Bluetooth no confirma a tiempo.
 
