@@ -264,7 +264,11 @@ Calendario.prototype.respaldoAvance = function(id, conf, total, now, altMs) {
     var ritmo = (conf - h0.conf) / dt, falta = ritmo > 0 ? (x.total - conf) / ritmo : Infinity;
     if (falta > (typeof altMs === 'number' ? altMs : Infinity)) return false; // a cuentagotas: el otro camino llega antes
   }
-  x.respaldoAt = Math.min(now + x.espera, x.iniAt + CAL.RESPALDO_ARCH_N * CAL.RESPALDO_MS);
+  var at = Math.min(now + x.espera, x.iniAt + CAL.RESPALDO_ARCH_N * CAL.RESPALDO_MS);
+  // CAMBIOS (A) 48fafd5: tras un intento sin otro camino (n > 0) manda su reintento creciente: un ACK no lo adelanta (pasado el tope,
+  // antes refijaba respaldoAt al pasado con cada ACK → un disparo cada 5 s y el cupo del contacto lleno)
+  if (x.n > 0) { if (at > x.respaldoAt) x.respaldoAt = at; return true; }
+  x.respaldoAt = at;
   return true;
 };
 // Los vencidos, UNA vez cada uno, en orden, respetando el cupo por contacto (cond. 2: tras un arranque con muchos vencidos, el resto va

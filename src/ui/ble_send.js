@@ -5,8 +5,11 @@ import { isBlocked, isGroupWire } from './bloqueo.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
 import { btFalla } from './bt_fallos.js';
-import { _isFenixTx, _netArchivo } from './ble_ack_shared.js'; // 14 E4a
+import { _isFenixTx, _netArchivo, UPGRADE_MIN_LEFT, UPGRADE_NET_RATE } from './ble_ack_shared.js'; // 14 E4a
+import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js';
 import { t } from './i18n.js';
+var LAN_ALT_RATE = 200000;  // 14 E4a: car./s que se dan por buenos al Wi-Fi local para comparar con un Bluetooth a cuentagotas
+var FLUJO_SANO_MS = 30000;   // 14 E4a: con un ACK en estos ms el flujo sigue «sano» (= CAL.RESPALDO_VENTANA_MS)
 // Build 2836 (pedido del dueño): la «red de seguridad de entrega» (10 s sin ✓✓ → buzón + toque). Desde Grande 14 E3 el plazo es
 // CAL.RESPALDO_MS del calendario (src/core/ruta/calendario.js) y la programa net_cal.calRespaldo.
 
@@ -634,7 +637,12 @@ export const BLE_SEND_METHODS = {
       var nx = this._respaldoFlujoNx(st), net = this.net;
       if (!nx || !net || typeof net.calRespaldoAvance !== 'function') return false;
       var total = String(st.content || '').length, conf = fin ? total : typeof st.ackedChars === 'function' ? st.ackedChars() : 0, alt;
-      try { var k = typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function' ? window.NEXO_recentSpeed('internet', 'out') : 0; if (k > 0) alt = (total - conf) / (k * 1.024); } catch (e) {} // KB/s → car./ms
+      // menor de 48fafd5: el otro camino estimado aunque no haya medida: Wi-Fi local listo = lo de LAN_ALT_RATE; internet = su velocidad
+      // medida o, sin medida, UPGRADE_NET_RATE (el mismo umbral con que 3080 sube un Bluetooth lento a internet)
+      var rate = 0;
+      try { if (this.lan && typeof this.lan.canReach === 'function' && this.lan.canReach(nx)) rate = LAN_ALT_RATE; } catch (e) {}
+      if (!rate) { var k = 0; try { k = typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function' ? window.NEXO_recentSpeed('internet', 'out') : 0; } catch (e) {} rate = k > 0 ? k * 1024 : UPGRADE_NET_RATE; } // car./s
+      alt = (total - conf) * 1000 / rate;
       return !!net.calRespaldoAvance(nx, st.msgId, conf, total, Date.now(), alt);
     } catch (e) { return false; }
   },
@@ -650,9 +658,16 @@ export const BLE_SEND_METHODS = {
       var st = ack.outgoingStreams && ack.outgoingStreams.get(msgId);
       if (!st || st.aborted || !this._respaldoFlujoNx(st)) return Promise.resolve(true); // terminó o ya va por otro camino
       if (typeof this._rutaElegir !== 'function' || typeof ack._restartStream !== 'function') return Promise.resolve(false);
-      var len = String(st.content || '').length;
-      var ru = this._rutaElegir(nx, null, { sin: 'ble', netArchivo: _netArchivo(this.net, nx, { len: len }) });
+      var len = String(st.content || '').length, now = Date.now(), sano = now - (st.lastAckAt || st.startTime || 0) < FLUJO_SANO_MS;
+      // menor de 48fafd5: un flujo que sigue confirmando no se mueve si le queda poco (como 3080) ni empieza de cero sin M1b
+      if (sano && (len - (typeof st.ackedChars === 'function' ? st.ackedChars() : 0) < UPGRADE_MIN_LEFT || !(typeof ack._peerResumes === 'function' && ack._peerResumes(st)))) return Promise.resolve(false);
+      var netA = _netArchivo(this.net, nx, { len: len, tope: NET_MAX_B64_BYTES }), bz = false; // menor: con el tope de los hermanos
+      try { bz = netA && !!(this.net && typeof this.net.mailboxOk === 'function' && this.net.mailboxOk(nx)); } catch (e) {}
+      var ru = this._rutaElegir(nx, null, { sin: 'ble', netArchivo: netA, buzon: bz });
       var id = ru && ru.id;
+      // CAMBIOS (B) 48fafd5: él fuera de línea y yo con internet → carril «buzon» de elegir(): el flujo sigue por internet (sus trozos
+      // quedan en los relés y él los junta al volver: store-and-forward, chat_stream._linkUp); antes devolvía false y quedaba A MEDIAS
+      if (!id && ru && ru.e && ru.e.carril === 'buzon' && netA) id = _netId(nx);
       if (!id || !/^(lan|net):/i.test(String(id))) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y no hay otro camino ahora: sigue por él'); return Promise.resolve(false); } // i18n-ok: registro
       console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo (' + (typeof st.pctDone === 'function' ? st.pctDone() + ' %' : 'a medias') + '): sigue por ' + (/^lan:/i.test(id) ? 'el Wi-Fi local' : 'internet') + ' desde lo confirmado'); // i18n-ok: registro
       ack._restartStream(st, msgId, id);

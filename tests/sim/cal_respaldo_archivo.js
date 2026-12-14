@@ -94,6 +94,27 @@ const { importSrc } = require('./srcmod');
   const qG = mkBle('lan:' + nx); qG.os.delete('fq'); const okG = await qG.ble._respaldoArchivo(nx, 'fq');
   r.R_r_un_flujo = qL.st.aborted && qL.os.size === 1 && qL.os.get('fq').deviceId === 'lan:' + nx
     && okD === true && qD.restarts.length === 0 && okG === true && qG.restarts.length === 0;
+  // R_t: CAMBIOS (A) 48fafd5: pasado el tope, sin otro camino y con ACK cada 2 s: un intento por reintento creciente (no uno cada tick)
+  // y el cupo del contacto libre tras cada intento que no publicó
+  const ct = nuevo(); arch(ct, 'ft', 1e9); let nt = 0, cupoLibre = true;
+  for (let t = 1000, cf = 0; t <= 600000; t += 1000) {
+    if (t % 2000 === 0) { cf += 1000; ct.respaldoAvance('ft', cf, 1e9, t0 + t, Infinity); }
+    const v = ct.respaldos(t0 + t);
+    if (v.length) { nt++; ct.respaldoResultado('ft', false, t0 + t); if ((ct.salidas.nxa || []).length) cupoLibre = false; }
+  }
+  r.R_t_reintento_creciente = nt >= 2 && nt <= 10 && cupoLibre;
+  r.R_t_n = nt;
+  // R_u: CAMBIOS (B): él fuera de línea y yo con internet → carril «buzon»: el flujo sigue por internet (diag. 3380 07:36: 6 archivos al 1 %)
+  const mkBz = (filesOk) => { const q = mkBle(null); q.ble.net = { canReach: () => false, mailboxOk: () => true, filesOk: () => filesOk, mailboxFilesOk: () => filesOk };
+    q.ble._rutaElegir = (n, kind, o) => { q.preguntas.push(o); return { id: null, e: { carril: o && o.buzon ? 'buzon' : 'PAUSADO', orden: [] } }; }; return q; };
+  const qz = mkBz(true), okz = await qz.ble._respaldoArchivo(nx, 'fq'), qz2 = mkBz(false), okz2 = await qz2.ble._respaldoArchivo(nx, 'fq');
+  r.R_u_buzon = okz === true && qz.restarts.join() === 'net:' + nx && qz.preguntas[0].buzon === true && okz2 === false && qz2.restarts.length === 0;
+  // R_v: menores: un flujo SANO (ACK reciente) no se mueve si le queda poco ni si el otro no sigue desde lo confirmado (M1b); atascado sí
+  const mkV = (left, resumes, hace) => { const q = mkBle('lan:' + nx); q.st.content = 'x'.repeat(300000); q.st.lastAckAt = Date.now() - hace; q.st.ackedChars = () => 300000 - left;
+    q.ble.ackSystem._peerResumes = () => resumes; return q; };
+  const w1 = mkV(5000, true, 1000), w2 = mkV(200000, false, 1000), w3 = mkV(200000, false, 60000);
+  const ov1 = await w1.ble._respaldoArchivo(nx, 'fq'), ov2 = await w2.ble._respaldoArchivo(nx, 'fq'), ov3 = await w3.ble._respaldoArchivo(nx, 'fq');
+  r.R_v_sano_no_se_mueve = ov1 === false && w1.restarts.length === 0 && ov2 === false && w2.restarts.length === 0 && ov3 === true && w3.restarts.length === 1;
   // R_s: arranque y avance
   const ap = [], av = [];
   const bs = Object.assign({ net: { calRespaldo(a, id, q, now, o) { ap.push([a, id, o && o.tipo]); return true; }, calRespaldoAvance(a, id, cf, tot) { av.push([a, id, cf, tot]); } } }, BLE_SEND_METHODS);
@@ -104,7 +125,7 @@ const { importSrc } = require('./srcmod');
   bs._respaldoFlujoAvance(fl('AA:BB:CC:DD:EE:FF'));
   r.R_s_arma = ap.length === 1 && ap[0][0] === nx && ap[0][1] === 'fs' && ap[0][2] === 'ARCHIVO'
     && av.length === 1 && av[0][2] === 1200 && av[0][3] === 3000;
-  r.resultado = Object.keys(r).filter((k) => /^R/.test(k) && k !== 'R_m3_at').every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = Object.keys(r).filter((k) => /^R/.test(k) && k !== 'R_m3_at' && k !== 'R_t_n').every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CAL_RESPALDO_ARCHIVO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('CAL_RESPALDO_ARCHIVO ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });
