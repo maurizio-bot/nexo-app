@@ -1,3 +1,4 @@
+import com.nexo.ble.RutaElegir
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetOutbox
 import com.nexo.ble.OutboxBle
@@ -176,5 +177,69 @@ class OutboxBleTest {
         o.heard("bb03", ping(A))
         assertTrue(f.sent.isEmpty(), "con la clave ilegible no sale nada sin reto")
         if (f.challenges.isNotEmpty()) { o.heard("bb03", answer(f, "bb03", A, keyA)); assertTrue(f.sent.isEmpty(), "ni con una respuesta: no hay clave para comprobarla") }
+    }
+
+    // 14 E5c: RutaElegir solo ORDENA los enlaces de un contacto; nada se suprime; plan vacío o excepción = como hoy
+    private fun rigPlan(plan: (JSONObject, String) -> JSONObject): Pair<Fake, OutboxBle> {
+        val bg = NetBg({ _, _, _, _, _, _ -> }, { })
+        bg.outbox.rnd = { 0.5 }
+        bg.outboxSet(listOf(NetOutbox.Item("msg_1", A, p("msg_1"), 1_000L)), "", "")
+        val f = Fake()
+        return f to OutboxBle({ B }, { bg }, { if (it == A) keyA else null }, f, planificar = plan) { f.clock }
+    }
+    private fun dosEnlaces(o: OutboxBle, f: Fake) { // el Wi-Fi local entra primero y el Bluetooth después (el más reciente = Bluetooth)
+        o.seed("lan:$A", A); o.seed("aa01", A); f.ready.add("lan:$A"); f.ready.add("aa01")
+    }
+    @Test fun e5cConExcepcionOPlanVacioSaleComoHoy() {
+        for (plan in listOf<(JSONObject, String) -> JSONObject>({ _, _ -> throw IllegalStateException("x") }, { _, _ -> JSONObject() }, { _, _ -> JSONObject().put("orden", org.json.JSONArray()) })) {
+            val (f, o) = rigPlan(plan); dosEnlaces(o, f)
+            assertEquals(1, o.pump())
+            assertEquals(listOf("aa01|msg_1"), f.sent) // el más reciente primero, como hoy
+        }
+    }
+    @Test fun e5cElOrdenEsElDeRutaElegirParaLosMismosHechos() {
+        val (f, o) = rigPlan { h, t -> RutaElegir.elegir(h, t) }; dosEnlaces(o, f)
+        val orden = RutaElegir.elegir(JSONObject().put("lan", true).put("ble", true), "text").getJSONArray("orden")
+        assertEquals("lan", orden.getString(0))
+        assertEquals(1, o.pump())
+        assertEquals(listOf("lan:$A|msg_1"), f.sent) // el plan (Wi-Fi local antes) gana al «más reciente»
+    }
+    @Test fun e5cNadaSeSuprimeSiElPlanPoneElBluetoothDetras() {
+        val (f, o) = rigPlan { _, _ -> JSONObject().put("orden", org.json.JSONArray(listOf("lan", "ble"))) }; dosEnlaces(o, f)
+        f.full = false
+        assertEquals(1, o.pump()); assertEquals(listOf("lan:$A|msg_1"), f.sent)
+        f.ready.remove("lan:$A"); f.clock += 10 * 60_000L // el Wi-Fi se cae: el Bluetooth sale igual
+        assertEquals(1, o.pump()); assertEquals("aa01|msg_1", f.sent.last())
+        val (f2, o2) = rigPlan { _, _ -> JSONObject().put("orden", org.json.JSONArray(listOf("net"))) }; dosEnlaces(o2, f2) // plan sin nombrarlos: salen igual
+        assertEquals(1, o2.pump()); assertEquals(1, f2.sent.size)
+    }
+
+    // 14 E5c (CAMBIOS revisora): sinProbar.ble como en _rutaHechos (JS): con clave del contacto y ningún enlace BLE listo suyo comprobado
+    @Test fun e5cSinProbarBleSoloConUnBleSinProbarYSinLan() {
+        val vistos = ArrayList<JSONObject>()
+        val (f, o) = rigPlan { h, t -> vistos.add(JSONObject(h.toString())); RutaElegir.elegir(h, t) }
+        o.heard("aa01", ping(A)); f.ready.add("aa01") // dice ser A pero no lo probó
+        o.pump()
+        assertTrue(vistos.isNotEmpty() && vistos.all { it.optJSONObject("sinProbar")?.optBoolean("ble") == true && !it.optBoolean("lan") })
+        assertTrue(f.challenges.isNotEmpty() || f.sent.isNotEmpty()) // nada se suprime: o el reto o el mensaje salen
+    }
+    @Test fun e5cLanMasBleSinProbarElBleVaDetrasPeroNoSeCierra() {
+        val vistos = ArrayList<JSONObject>()
+        val (f, o) = rigPlan { h, t -> vistos.add(JSONObject(h.toString())); RutaElegir.elegir(h, t) }
+        o.seed("lan:$A", A); o.heard("aa01", ping(A)); f.ready.add("lan:$A"); f.ready.add("aa01")
+        assertEquals(1, o.pump())
+        assertTrue(vistos.any { it.optBoolean("lan") && it.optJSONObject("sinProbar")?.optBoolean("ble") == true })
+        assertEquals(listOf("lan:$A|msg_1"), f.sent)
+    }
+    @Test fun e5cDosBleEmpataElMasRecientePrimero() {
+        val vistos = ArrayList<JSONObject>()
+        val (f, o) = rigPlan { h, t -> vistos.add(JSONObject(h.toString())); RutaElegir.elegir(h, t) }
+        o.seed("aa01", A); o.seed("aa02", A); f.ready.add("aa01"); f.ready.add("aa02") // los dos probados (iguales)
+        assertEquals(1, o.pump())
+        assertEquals(listOf("aa02|msg_1"), f.sent) // empate: el más reciente
+        assertTrue(vistos.none { it.has("sinProbar") })
+        val (f2, o2) = rigPlan { h, t -> RutaElegir.elegir(h, t) } // uno probado (aa01) y otro sin probar (aa02, el más reciente): lo ordena el plan, ambos salen si hace falta
+        o2.seed("aa01", A); o2.heard("aa02", ping(A)); f2.ready.add("aa01"); f2.ready.add("aa02")
+        assertTrue(o2.pump() >= 1); assertTrue(f2.sent.isNotEmpty() || f2.challenges.isNotEmpty())
     }
 }
