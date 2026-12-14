@@ -154,6 +154,16 @@ if (modo === 'revisar') {
   // Docs sueltos van con [skip ci] directo a NEXOCHAT; el diagnóstico (rutas con «diag») espera a una rama con mejora real.
   const esDocODiag = (f) => /^docs\//.test(f) || /\.md$/i.test(f) || /diag/i.test(f);
   if (cambia.length && cambia.every(esDocODiag)) no('esta rama solo toca documentos o diagnóstico (' + cambia.slice(0, 5).join(', ') + '): júntala con una mejora de la app');
+  // FOCO 7 (dueño 14-12, APK 3438 de solo medición pasó la guarda por rutas: la medición vivía en src/ui/*): por rutas no se distingue
+  // medición de conducta, así que toda APK exige que la revisora DECLARE en docs/APROBACIONES.md (NEXOCHAT) una línea con
+  // «rev/<sha7>» y «conducta: conectividad|seguridad — <qué cambia para el usuario>» (≥ 20 letras). Sin ella, no se publica.
+  if (!sinApk) {
+    const s7 = String(r.run.head_sha || '').slice(0, 7);
+    let ap = ''; try { ap = sh('git show origin/NEXOCHAT:docs/APROBACIONES.md'); } catch (e) { /* sin archivo */ }
+    const re = /conducta:\s*(conectividad|seguridad)\b\s*[—–-]\s*(.{20,})/i;
+    const ok = ap.split('\n').some((l) => l.includes(s7) && re.test(l));
+    if (!ok) no('falta en docs/APROBACIONES.md la línea de la revisora con «' + r.run.head_branch + '» y «conducta: conectividad|seguridad — <qué cambia>»: ninguna APK sale sin un cambio de conducta (FOCO 7)');
+  }
   const r7 = antes.slice(0, 7), skip = /\[skip ci\]/.test(sh('git log -1 --format=%B'));
   const msg = sinApk ? 'Publicar ' + r7 + ' (revisado en ' + r.run.head_branch + '; no toca la app: sin APK) [skip ci]' : 'Publicar ' + r7 + ' (revisado en ' + r.run.head_branch + ')';
   let alDia = true; try { sh('git merge-base --is-ancestor origin/NEXOCHAT HEAD'); } catch (e) { alDia = false; }
