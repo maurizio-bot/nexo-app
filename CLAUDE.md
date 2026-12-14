@@ -70,6 +70,9 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
   zona y código en worktree propio sin candado (paro de CI del 14-12 07:19–07:46).
 - **Sin trenes grandes:** cada verde + APROBADO se publica en ese momento (juntando 2–3 cosas listas a la vez, ver FOCO 2); meta ≤ 60 min entre APK (si pasa, la revisora anota causa y arreglo).
 - **CI rojo:** causa raíz en ese mismo turno y prueba roja primero, sin parches; se relanza solo tras su causa raíz.
+- **Tras un rojo, solo del rojo en adelante (dueño 14-12 16:22):** la revisora re-revisa solo el diff desde su CAMBIOS y que cada punto
+  quedó hecho; el validador igual. El arreglo va en commit NUEVO encima de la rev roja (sin amend ni rebase; NEXOCHAT con merge) para que
+  `reuso_ci.js` reuse las partes verdes (CI sin fail-fast): solo corren la parte roja y las que toca el arreglo.
 - **Nada espera en bucle** (ni espera.js, ni sleep, ni sondeo).
 - Solo docs/herramientas que no tocan la app: `[skip ci]` y push directo a NEXOCHAT (también en el mensaje de un MERGE).
 - No usar `npm run build:web` en el repo (borra `dist/`). Tocar los bloqueos (B5) en modo auto se niega: pedir modo «Default».

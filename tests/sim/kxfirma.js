@@ -116,7 +116,8 @@ const b64 = (u) => Buffer.from(u).toString('base64');
   const tNow = Date.now();
   const fresh = { from: idB, pk: pkM, ts: tNow, nn: 'CCCCCCCCCCCCCCCC', ks: await sign(idB, pkM, tNow, 'CCCCCCCCCCCCCCCC') };
   await feed(fresh);
-  r.F4_reciente_propone = cB().pendingKey === pkM && cB().publicKey === pkB;
+  // S9 (validador n2): el ID de B sale de su llave: otra llave de la que no sale es un impostor seguro → ni «clave cambiada»
+  r.F4_reciente_propone = !cB().pendingKey && cB().publicKey === pkB;
   bi.rejectContactKey(idB);
   await feed(fresh);
   r.F4_repetida_no = !cB().pendingKey;
@@ -133,8 +134,9 @@ const b64 = (u) => Buffer.from(u).toString('base64');
   await openChatWith(P.A, 'Equis'); r.F5_aviso_sin_firma = /No se pudo comprobar la llave de este contacto/.test(aviso());
   const t5 = Date.now();
   await feed({ from: idX, pk: pkM, ts: t5, nn: 'DDDDDDDDDDDDDDDD', ks: await sign(idX, pkM, t5, 'DDDDDDDDDDDDDDDD') });
-  r.F5_firmado_quita = cX().kxSig === pkM && !cX().pkNoSig;
-  await openChatWith(P.A, 'Equis'); r.F5_aviso_se_quita = !/No se pudo comprobar la llave/.test(aviso());
+  // S9: firmado con su MISMA llave pero su ID (viejo, al azar) no sale de ella: sigue «sin verificar» (número de seguridad/QR)
+  r.F5_firmado_quita = !cX().kxSig && cX().pkNoSig === 1;
+  await openChatWith(P.A, 'Equis'); r.F5_aviso_se_quita = /No se pudo comprobar la llave/.test(aviso());
   r.F5_ok = r.F5_tofu && r.F5_firmado_quita && r.F5_aviso_sin_firma && r.F5_aviso_se_quita;
   // F6: lo de verdad sigue
   await openChatWith(P.B, 'A'); await sendText(P.B, 'respuesta de B'); await sleep(4000);

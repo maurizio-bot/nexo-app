@@ -12,7 +12,15 @@
 import { t } from './i18n.js';
 import { _addBLEContact, _getBLEContacts, _saveBLEContacts, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _showToast, _vaultGetOrCreateContact } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
-import { e2eMyPublicKey, initE2E } from '../vault/e2e_crypto.js';
+import { e2eMyPublicKey, initE2E, e2eSign } from '../vault/e2e_crypto.js';
+import { nexoIdMatchesPk } from './ble_helpers.js'; // S9: ¿su NEXO ID sale de su llave?
+// S9 (seguridad, P-14/P-15): la solicitud/aceptación de cerca (nq) va FIRMADA con mi identidad sobre lo que enseña (tipo, quién, para quién,
+// llave, nombre, tel./correo enmascarados) + hora + nonce: prueba que tengo la privada de esa llave (SIGMA / Noise XX), no se puede
+// redirigir a otro (va «para quién») ni repetir (nonce visto una vez, guardado; hora ±10 min)
+var NQ_SKEW_MS = 10 * 60 * 1000;
+function _nqSigText(p) { return 'nexo-nq-1|' + p.k + '|' + _normId(p.from) + '|' + _normId(p.to) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn + '|' + (p.nm || '') + '|' + (p.ph || '') + '|' + (p.em || ''); }
+function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -111,7 +119,12 @@ export const BLE_NEARREQ_METHODS = {
       var ph = maskPhone(mp.phone), em = maskEmail(mp.email);
       if (ph) pkt.ph = ph;
       if (em) pkt.em = em;
-      return Promise.resolve(self._sendMessageNative(dev, JSON.stringify(pkt), null)).then(function() { agEtapa(nx, ag, 'enviado'); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
+      pkt.to = _normId(nx); pkt.ts = Date.now();
+      var nn = new Uint8Array(12); try { crypto.getRandomValues(nn); } catch (e) { /* */ }
+      pkt.nn = _b64e(nn);
+      return Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt)))).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() {
+        return self._sendMessageNative(dev, JSON.stringify(pkt), null);
+      }).then(function() { agEtapa(nx, ag, 'enviado'); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
     }).catch(function(e) { agEtapa(nx, ag, 'fallo_e2e=' + String((e && (e.code || e.name)) || 'sin_codigo').slice(0, 24)); return false; });
   },
 
@@ -157,8 +170,25 @@ export const BLE_NEARREQ_METHODS = {
   _keysNow() { return typeof this._pushKeysNow === 'function' ? this._pushKeysNow() : Promise.resolve(); },
 
   // Llega un paquete 'nq' por un enlace directo
-  _onNearReq(deviceId, p, late) {
-    var self = this, nx = _normId(p && p.from), pk = p && p.pk;
+  // S9: ¿el nq prueba que quien lo manda tiene la privada de su llave y su ID sale de ella? (firma para MÍ, reciente, nonce nuevo)
+  _nqProof(p) {
+    var self = this;
+    try {
+      if (!p || typeof p.qs !== 'string' || p.qs.length > 200 || typeof p.nn !== 'string' || p.nn.length > 40 || !(Number(p.ts) > 0)) return Promise.resolve(false);
+      if (_normId(p.to) !== _normId(self.localNexoId) || Math.abs(Date.now() - Number(p.ts)) > NQ_SKEW_MS || typeof crypto === 'undefined' || !crypto.subtle) return Promise.resolve(false);
+      return crypto.subtle.importKey('raw', _b64d(p.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']).then(function(k) {
+        return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _b64d(p.qs), new TextEncoder().encode(_nqSigText(p)));
+      }).then(function(ok) { return ok ? nexoIdMatchesPk(_normId(p.from), p.pk) : false; }).then(function(ok) {
+        return !!ok && (typeof self._nonceNew !== 'function' || self._nonceNew('nq|' + _normId(p.from) + '|' + p.nn));
+      }).catch(function() { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  },
+
+  _onNearReq(deviceId, p, late, proof) {
+    var self = this;
+    // S9: la prueba se mira UNA vez por paquete (su nonce queda gastado); la vuelta «tarde» (late) trae la ya mirada
+    if (proof === undefined) { return self._nqProof(p).then(function(ok) { self._onNearReq(deviceId, p, late, !!ok); }); }
+    var nx = _normId(p && p.from), pk = p && p.pk;
     if (!NX_RE.test(nx) || typeof pk !== 'string' || !pk || nx === _normId(self.localNexoId)) return;
     if (p.k !== 'req' && p.k !== 'acc') return;
     // la llave tiene que ser la que ese teléfono dijo de cerca (su kx), y la conexión la suya: si no, es otro hablando por él
@@ -179,14 +209,15 @@ export const BLE_NEARREQ_METHODS = {
       // ya es mi contacto (me borró, o se repite): le contesto solo
       if (known) {
         var sendAcc = !known.publicKey || known.publicKey === pk;
-        Promise.resolve(keyless && saidNear ? self._nearAddContact(nx, known.name || name, pk, deviceId) : null).then(function() { if (sendAcc) self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
+        Promise.resolve(keyless && saidNear && proof ? self._nearAddContact(nx, known.name || name, pk, deviceId) : null).then(function() { if (sendAcc) self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
         return;
       }
       var mine = self._nearOut(nx);
       self._nearAuto().then(function(auto) {
         if (_isBLEContact(nx)) return;
         // los dos se pidieron a la vez (o el simulador): quedan agregados
-        if (auto || (mine && (!mine.pk || mine.pk === pk))) {
+        // S9 (validador n1): agregar solo (a la vez o el simulador) pide la prueba de posesión; sin ella, a la bandeja (a mano)
+        if (proof && (auto || (mine && (!mine.pk || mine.pk === pk)))) {
           Promise.resolve().then(function() { return self._nearAddContact(nx, name, pk, deviceId); }).then(function() { self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
           if (mine) _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name });
           return;
@@ -198,7 +229,7 @@ export const BLE_NEARREQ_METHODS = {
     // 'acc': aceptó MI solicitud. Con la misma llave que me dijo de cerca al pedirla → agregado; si no, a la bandeja (confirmar)
     var out = self._nearOut(nx);
     if (known) {
-      if (keyless && (saidNear || (out && out.near && out.pk === pk))) self._nearAddContact(nx, known.name || name || (out && out.name) || '', pk, deviceId);
+      if (proof && keyless && (saidNear || (out && out.near && out.pk === pk))) self._nearAddContact(nx, known.name || name || (out && out.name) || '', pk, deviceId);
       return;
     }
     // 30-11 (resumeciego.js): la aceptación llegó ANTES que su kx (mi solicitud esperó en la cola del nativo y salió al conectar, antes
@@ -215,12 +246,12 @@ export const BLE_NEARREQ_METHODS = {
         var k = self._kxPeers && self._kxPeers.get(nx);
         if (!(k && k.pk) && !_isBLEContact(nx) && ++tries < ACC_KX_TRIES) { if (tries % ACC_KX_ASK_EVERY === 0) ask(); return; }
         clearInterval(self._nearAccT[nx]); delete self._nearAccT[nx];
-        try { self._onNearReq(deviceId, p, true); } catch (e) {}
+        try { self._onNearReq(deviceId, p, true, proof); } catch (e) {}
       }, ACC_KX_POLL_MS);
       ask();
       return;
     }
-    if (out && out.near && (out.pk ? out.pk === pk : (kxp && kxp.pk === pk))) {
+    if (proof && out && out.near && (out.pk ? out.pk === pk : (kxp && kxp.pk === pk))) {
       var trA = self._addTrace && self._addTrace[nx];
       console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca: agregado' + (trA ? ' en ' + Math.round((Date.now() - trA.t0) / 100) / 10 + ' s, cortes del enlace en medio ' + trA.cuts : '')); // i18n-ok: registro
       if (trA) delete self._addTrace[nx];
@@ -235,7 +266,7 @@ export const BLE_NEARREQ_METHODS = {
     // con qué compararla: quedábamos a medias para siempre (él con mi llave, yo sin la suya) aunque todo era correcto.
     var waitKx = !!(out && out.near && !out.pk && !(kxp && kxp.pk));
     if (waitKx) {
-      self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').map(function(x) { return x.id === nx ? Object.assign({}, x, { accPk: pk, accName: name || x.accName || '' }) : x; }));
+      self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').map(function(x) { return x.id === nx ? Object.assign({}, x, { accPk: pk, accName: name || x.accName || '', accOk: proof ? 1 : 0 }) : x; }));
       console.log('[ADD] ' + nx + ' aceptó, pero su llave «de cerca» (kx) aún no llega: a la bandeja, y se agrega solo si llega con la misma'); // i18n-ok: registro
     }
     self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'acc', near: 1, dev: deviceId, keepOut: waitKx });
@@ -244,7 +275,7 @@ export const BLE_NEARREQ_METHODS = {
   // Llega el kx de un teléfono cercano: si me había aceptado antes de que llegara (ver arriba) y la llave es la misma, agregado
   _nearKxArrived(nx) {
     var self = this, out = self._nearOut(nx), kxp = self._kxPeers && self._kxPeers.get(nx);
-    if (!out || !out.near || !out.accPk || !kxp || !kxp.pk || kxp.cf || _isBLEContact(nx)) return;
+    if (!out || !out.near || !out.accPk || !out.accOk || !kxp || !kxp.pk || kxp.cf || _isBLEContact(nx)) return; // S9: solo con su prueba de posesión
     if (kxp.pk !== out.accPk) { console.warn('[ADD] ' + nx + ': su kx trae otra llave que su aceptación: sigue en la bandeja'); return; } // i18n-ok: registro
     var trA = self._addTrace && self._addTrace[nx];
     console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca (su kx llegó después, misma llave): agregado' + (trA ? ' en ' + Math.round((Date.now() - trA.t0) / 100) / 10 + ' s, cortes del enlace en medio ' + trA.cuts : '')); // i18n-ok: registro
