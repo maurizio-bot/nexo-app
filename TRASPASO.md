@@ -9,12 +9,14 @@
 - **14 E6a1** (APROBADO dca15d3, falta CONFIRMADO) + **chico 9 diag** (claude/escaneo-ab2f-diag 04ea2b69, APROBADO 19:12 con conds hechas) + **N5** (32ed99ce): juntos en claude/g14-e6a-c9 (rev/cbfd93c, DESCARTADA: sin el arreglo D3). **B pone D3 encima y lanza la rev única de 14**; A no toca esa rama.
 - A libre a la espera de encargo de la revisora.
 
-## Ahora — B (grandes) · session_011rdCWTAhwQMLNqjNRupK37 (14-12 14:25 México, ~140k)
-- 14 CERRADA (APK 3434: rev única e17610b = E6a1+E6a2+cond.10 validador+arreglo btotroenlace D3+chico 9+N5). 15 cerrada.
-- **17 E1**: rama claude/g17-e1 (wt /home/user/wt17) → rev/1f1e3a3 VERDE 20:20 UTC; APROBADO; la publica la REVISORA con el CONFIRMADO del validador. Diseño 17.md reescrito (349de50 + notas 0177411), APROBADO 4755d1c, falta CONFIRMADO.
-- **PRIORIDAD (antes de 17 E2): ✓ sin ✓✓ que no llegan** (dueño 14-12 20:05 UTC, 2 textos a S23 Ultra). Causa raíz por código: 'sent' (relé/buzón) sale de toda cola (_isResendable ble_helpers.js:756-767); solo _syncReofrecer (ble_sync.js:395) lo reofrece y solo con BT/LAN directo (ble_messages.js:242-244); pendingAcks no persiste. Diseño + rojas R6/R7/C1 mandados a la revisora 20:25 UTC; esperando luz (camino/entrega → validador) y diagnósticos del dueño.
-- Siguiente tras eso: 17 E2 (mover.js), E2a después de 14 E6 (ya cerrada).
-- Worktrees: wt6a2, wtc9, wt17doc se pueden quitar.
+## Ahora — B (grandes) · session_011rdCWTAhwQMLNqjNRupK37 (14-12 15:05 México, ~145k propios: RELEVO)
+- 14 cerrada (APK 3434). 17 E1 publicada (NEXOCHAT dbb680d, APK ~21:20 UTC). Diseño 17 APROBADO 4755d1c (falta CONFIRMADO).
+- **Palomitas** (dueño 20:05 UTC: 2 textos en ✓ que no llegan). Diseño APROBADO+CONFIRMADO con conds (APROBACIONES 280-283: a-e, f-h, i-l, k1-k3).
+  - **(k)** nonce de sincronía 24 h un uso, k2/k3: rama claude/g17-srnonce (wt /home/user/wtk) → **rev/3490ff7 en CI** (aviso trig_01DQ3qMmmrxn1M9E4XKeobVi 21:28 UTC); APROBADO ef7c338 + CONFIRMADO f38d317: la publica la REVISORA. rev/c9cb358 DESCARTADA.
+  - **'sent'** (1)-(3)+(f)(g)(h): rojas en claude/g17-palomitas 84b5f65 (wt /home/user/wtpal): tests/sim/palomitas_sent.js (registrada en ci.js:229), correr con `PREPUSH_SOLO=palomitas_sent.js node tests/sim/zona.js`. Rojas: R6 internet, R7 custodia rk, R8 adjunto, R10b (h), R11 deslizar; verdes H0, R9 dedup (notificación sin medir), R10, C1. Causa: _isResendable excluye 'sent' (ble_helpers.js:756-767); _syncReofrecer solo directo (ble_messages.js:242-244, ble_sync.js:395). (h): net_cal.js:113 salta un 'sent' sin relé anotado (_okBy perdido, net_cal.js:63-66). Arreglo: reofrecer 'sent' sin ✓✓ por cualquier camino listo (backoff 1→30 min, sin abandono, cond. a), grupos por miembro (b), al arrancar (P-1), deslizar (g), resubir todos al cambiar «lee» solo si el «lee» llega firmado por su sesión (l), y para (h) subir también los 'sent' sin url.
+  - Luego **(i)** FCM → lectura corta de todos los relés hasta EOSE (NexoFcmService.kt:95-121, NetBgHome.kt:275-300, NetBg.kt:734) y **(j)** lectura corta de myLeeHist 24 h con datos (net_relays.js:~474, net_publish.js:229-237).
+- Hermano aparte: «[FENIX] Segmento no abre con ninguna llave» ×50 en NX1E50C95D.
+- 17 E2 (mover.js) después de palomitas. Worktrees viejos: wt6a2, wtc9, wt17 se pueden quitar.
 
 ## Publicado
 - APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
