@@ -25,7 +25,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Más seguridad al recuperar tu cuenta con tus contactos: alguien que manda piezas falsas ya no puede bloquear la recuperación.
 - Arreglado: agregar a alguien desde la guía ya no abre la pantalla «Agregar» sola.
 - Arreglado: al volver a agregar de cerca a un contacto que habías borrado, la conexión por Bluetooth queda confirmada al instante (antes podía quedar «sin dueño»).
-- Sin cambios visibles: todos los reintentos de mensajes pendientes pasan ahora por un solo punto que anota su causa, para encontrar y arreglar demoras.
 </es-419>
 <!-- /APK -->
 
