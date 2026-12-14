@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "b8cf90ee-2514-57da-a52b-001872f7607a",
-   "tema": "Grande 14 E2",
-   "archivos": [
-    "src/core/ruta/",
-    "src/net/"
-   ],
-   "at": "2026-12-14T04:52:37.635Z",
-   "vivo": "2026-12-14T05:33:41.752Z"
-  }
- ]
+ "paquetes": []
 }
