@@ -21,12 +21,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos (con su ID, su anuncio o su clave) ya no se queda con sus mensajes; solo una prueba firmada lo enlaza.
 - Más seguro ante cortes de luz o reinicios: los mensajes y trozos de archivo que llegan se guardan completos antes de darlos por recibidos.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3370 (14-12-2026)
+- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos (con su ID, su anuncio o su clave) ya no se queda con sus mensajes; solo una prueba firmada lo enlaza.
 
 ### APK 3363 (14-12-2026)
 - Arreglado: si se corta el Bluetooth con mensajes por salir, ahora se reenvían solos por otro camino (también los de una llamada en curso).
