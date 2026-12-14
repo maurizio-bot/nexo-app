@@ -45,6 +45,22 @@ caso('servidor: entra un anónimo sin negociar MTU (23 dicho en claro) y espera 
   [['mtu', 's', '11:22:33:44:55:66', 5, 2200], { [C]: ['mtu'] }],
   [['subscribed', 's', '11:22:33:44:55:66', false, 3000], { [C]: ['state', 'ready', 'mtu'] }],
 ]);
+// S4 (seguridad 3341, condición 5 del CONFIRMADO): «probado» (5.º campo de `all`) depende SOLO de un lpa «ok» con el id de la pregunta hecha
+// por ESA dirección: una respuesta con el id de la pregunta de OTRA dirección, o repetida, no prueba nada
+caso('S4: lpa con el id de la pregunta de otra dirección o repetido no prueba esa dirección; el suyo sí', 'nxaaaaaaaa', [
+  [['dial', 'AA:AA:AA:AA:AA:01', B, false, 1000], {}],
+  [['connected', 'c', 'AA:AA:AA:AA:AA:01', 1100], {}],
+  [['mtu', 'c', 'AA:AA:AA:AA:AA:01', 247, 1200], {}],
+  [['subscribed', 'c', 'AA:AA:AA:AA:AA:01', true, 1300], { [B]: ['all'] }],
+  [['connected', 's', 'BB:BB:BB:BB:BB:02', 1400], {}],
+  [['mtu', 's', 'BB:BB:BB:BB:BB:02', 247, 1500], {}],
+  [['subscribed', 's', 'BB:BB:BB:BB:BB:02', true, 1600], {}],
+  [['lpIn', 's', 'BB:BB:BB:BB:BB:02', B, false, 1650], { [B]: ['all'] }],
+  [['lpAck', 'BB:BB:BB:BB:BB:02', '00000001', 'ok', true, 1700], { [B]: ['all'] }],
+  [['lpAck', 'AA:AA:AA:AA:AA:01', '00000001', 'ok', true, 1750], { [B]: ['all'] }],
+  [['lpAck', 'AA:AA:AA:AA:AA:01', '00000001', 'ok', true, 1800], { [B]: ['all'] }],
+  [['lpAck', 'BB:BB:BB:BB:BB:02', '00000001', 'ok', true, 1850], { [B]: ['all'] }],
+]);
 caso('dos enlaces listos del mismo contacto con el mismo MTU: manda aquel cuyo cliente es el NEXO ID menor (yo soy el menor: el mío)', 'nxaaaaaaaa', [
   [['dial', 'AA:AA:AA:AA:AA:01', B, false, 1000], {}],
   [['connected', 'c', 'AA:AA:AA:AA:AA:01', 1100], {}],

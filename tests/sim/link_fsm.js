@@ -372,7 +372,7 @@ class LinkFsm {
   }
   _allOf(nx) {
     return [...this.links.values()].filter((l) => this._live(l) && this._nxOf(l.mac) === nx)
-      .map((l) => l.key + '|' + this._stOf(l) + '|' + (this._ok(l) ? this._mtuUse(l) : 0) + '|' + (this._ok(l) ? l.okAt : 0)).sort();
+      .map((l) => l.key + '|' + this._stOf(l) + '|' + (this._ok(l) ? this._mtuUse(l) : 0) + '|' + (this._ok(l) ? l.okAt : 0) + '|' + ((this.peers.get(l.mac) || {}).proven ? 1 : 0)).sort(); // S4: 5.º = probó (LinkFsm.kt)
   }
   _idFailOf(nx) { if (!nx.startsWith('a:')) return ''; const p = this.peers.get(nx.slice(2)); return p ? p.idFailNx : ''; }
   _sigOf(nx) {
