@@ -124,12 +124,17 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
     `situacion`, `reglaP3`, `wdPlan`, `wdSlowSetup`, `wdContraBt`, `l2BeatsWd`, `tiempoCamino`, `costoDeRed`, `errorDecide`); vector
     `tests/vectores/elegir.json` generado por `tests/vectores/elegir.gen.cjs` desde el JS (casos: cada tipo × situación × sin/malo × est ×
     archivo grande/pago); `tests/sim/elegirvectores.js` (en ci.js) + `RutaElegirTest.kt` (en build.gradle.kts). Roja: vector + prueba JVM sin el .kt.
-  - **E5b**: `NetOutbox` toma sus esperas de `RutaCalendario.kt` (el mismo de JS) en vez de `retryMs`/`bleRetryMs`; las esperas que hoy
-    son más cortas no se alargan sin medir (si el calendario común es más lento en un caso, se anota y se decide con datos). Roja: vector de
-    calendario corrido sobre NetOutbox.
-  - **E5c**: `OutboxBle.pump`/`sendVia` y el respaldo del latido piden el orden a `RutaElegir` con los hechos que el plugin ya tiene
-    (enlace BLE, Wi-Fi local, red); NUNCA cierra caminos: si el plan pone BLE detrás de otro, BLE igual sale cuando le toca y el respaldo
-    no se suprime. Roja: prueba JVM con app dormida → mismo orden que JS para los mismos hechos.
+  - **E5b** (rehecho tras CAMBIOS 13:02): el calendario común NO equivale hoy a `retryMs`/`bleRetryMs` (TOPE_HORA, TECHO 600 s, sin la
+    rama «aceptado sin ✓✓» 15 min/1 h/6 h). Por eso E5b primero AÑADE a `src/core/ruta/calendario.js` y `RutaCalendario.kt` (con vector en
+    `calendario.json`) `esperaNet(tries, accepted, r)` y `esperaBle(tries, r)` con los valores ACTUALES de NetOutbox.kt:112-129, sin TOPE_HORA;
+    regla fija: ningún caso más lento que hoy. `r` ∈ [0,1) inyectado (vector determinista): azar ±10 % sobre la espera (evita que dos
+    teléfonos reintenten a la vez; r=0 da −10 %, nunca 0 ms; mínimo 1 s). Luego NetOutbox.kt:272/:285/:310 llaman a esas funciones en vez de
+    `retryMs`/`bleRetryMs`. Roja: `OutboxBleTest.kt:56` y una prueba JVM de NetOutbox que fija los valores por intento contra el vector.
+  - **E5c** (rehecho): `OutboxBle.pump` (:351-358) y `sendVia` (:330-341) piden a `RutaElegir` SOLO el orden de los nx/caminos con los
+    hechos que el plugin tiene (enlace BLE, Wi-Fi local, red); `sendVia` conserva el reto 3A (:331-332) y el orden «enlace más reciente
+    primero» para empates; la rama urgente (~:483-486) y la bandeja `OutboxLan` (desde ~:538) no cambian de conducta, solo anotan el plan.
+    RutaElegir solo ordena: NUNCA cierra caminos ni suprime el respaldo. Plan vacío o excepción de RutaElegir → `pump` sale por BLE como hoy
+    (prueba roja de ese caso + prueba de app dormida: mismo orden que JS para los mismos hechos).
   Validador: CONFIRMADO en E5b y E5c (caminos); E5a es puro.
 - **E6** sacar política de `lan.canReach()` (`lan.js:166`) y de `net_link.canReach`: solo dicen «llego/no llego».
 
