@@ -19,7 +19,7 @@ Sesiones: **A** `session_011rdCWXaHPFqZp8P8QekwAu` · **B** `session_011rdCWWopB
 - Sirven: las 9 ramas de «Ahora». No sirve: cierres-imp (duplicado); las zonas largas con prepush.js (se dejan).
 - Ramas viejas sin fusionar (≈45, de 22-11 a 13-12, muchas de historia vieja: diaganon, diagcrudo, diagfirmas, gcpuente, chatfijo, gcleft, i1i4-parche, puente9/9c, p4-banderas, caminos-dial, no-probo, candado-paquete, diag-cuadre, escaneo-ab2f, diagmsg, puente-s1-b y las de nombre aleatorio): candidatas a borrar; NO se borran sin el sí del dueño.
 ## Esperando al dueño
-- Texto de la pregunta del registro completo (S6, lo prepara B2).
+- Texto de la pregunta del registro completo (S6, lo prepara B).
 - Registro crudo de diagnósticos (o NEXO_DIAG_PRIV) para confirmar ab2f, vaivén y «no probó».
 - Platicar: borrar contacto → ¿conversación? · aviso de G (.part 24 h) · declarar P-33d en Play. · ¿Borrar las ramas viejas de arriba?
 ## Cuidado
