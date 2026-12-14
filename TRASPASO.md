@@ -14,11 +14,11 @@
 - **btoffpromesa** `claude/btoffpromesa-1797214955` = 45e655a (roja 740a180 + arreglo e492057 «me hago visible» en 18 idiomas; merge NEXOCHAT hecho): zona → revisar → APROBADO → publicar.
 - Chicos: enlace BT «no probó», escaneo de tablet, gancho de silencio, NOVEDADES 3323 → cierres 214fcd2 (+ 042174c) → S6 b2a6a31 (roja diagsalida.js K0–K5 sin subir) → zona.js de raíz (zona_mapa: funciones cambiadas por nombre → prioridad 0).
 ## Ahora — B (grandes)
-- **S4** `claude/s4-reapunte-1797204252` = 1ac1166 (ba9c29f verde + CONFIRMADO; merge con la cola cruzada hecho): zona → revisar → publicar = próxima APK (3 h sin APK).
+- **S4** `claude/s4-reapunte-1797204252` = 1ac1166 (ba9c29f verde + CONFIRMADO; merge con la cola cruzada hecho): zona verde; CI rev en curso → publicar en verde = APK del tren 8.
 - Diseños 14 → 15 → 16 en `docs/diseños_grandes/`, uno por archivo, con causa raíz y competencia.
 - Cobertura 61e9a09: medición de S17 y addlento pendiente, en CI (btoffsilencio no baja; addlento baja 3/4).
 ## Publicado
-- Cola cruzada (52a0586, CONFIRMADO) publicada 03:49 UTC: CI NEXOCHAT 36425f7 en curso → al salir verde, «APK 3359» aquí y en AREAS.
+- **APK 3363 publicada y verde** (tren 7: cola cruzada 52a0586; AREAS ✅). Tren 8 = S4.
 ## Cola (tras lo de Ahora)
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Diseño a la revisora antes de código.
 ## Esperando al dueño
