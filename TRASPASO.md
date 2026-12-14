@@ -15,13 +15,12 @@
 - **S2** arreglo de raíz b5ce7bf (capas_guard + `_addNewDevice` ya no abre «Agregar»; roja panelcapas.js) → CI rev/a10ad1a (aviso 06:40 UTC) → verde: APROBADO + CONFIRMADO → publicar.
 - **Relés v2** `claude/releretiene-1797227695` (candado net_cal + net_publish) en 2 etapas: E1 detección/veredicto/reenvío L∩S (cond. 1–7) · E2 `ql`/`lr`/`le` (cond. 8–11). Suelta net_cal al entrar E1 a CI → avisar a B (14 E3).
 - Luego: sin clave por NET → btoffpromesa 45e655a → chicos → cierres 214fcd2 → S6 b2a6a31.
-## Ahora — B (grandes) · B nueva session_011rdCWTGc9AP4UDgyudCsr9 (abierta por el coordinador; la vieja …LaRo sube 14 E2/E3 y se archiva) · antes relevo de session_011rdCWTSG4nk4C1n9rLgaRo (14-12 00:20 México, ctx ~145k)
-- **15 E1 PUBLICADO** NEXOCHAT 41cc419 (CI con aviso 06:38 UTC trig_017x4s4KonfhT9M8w8av25Eb → la sucesora pone el suyo): verde → AREAS «tren 9 (APK N): 15 E1» + TRASPASO [skip ci] (B26).
-- **15 E2** `claude/g15-e2-1797226598` (bfa928b + cond. 9 8e6d9315; APROBADO 7d9cebd) CI rev/8e6d931 (aviso 06:45 UTC) → verde + CONFIRMADO validador → re-revisar con NEXOCHAT (E1 ya dentro) → publicar. rev/4accac0 DESCARTADA.
-- **14 E2** rev/52e0665 #3372 rojo por deadbt: causa raíz = la prueba daba por hecha la 3079 con datos de pago (sim sin costo) y la regla 1d «gratis primero» elige BT, como debe → Prueba-cambiada (1) Wi-Fi sin medir → internet, (1c) datos → BT. Ahora rev/46c21a7 (con NEXOCHAT 3377 y NOVEDADES 3377) → verde: APROBADO + CONFIRMADO → publicar 46c21a7.
-- **14 E3** `claude/g14-e3-1797227423` (sobre 14 E2 + NEXOCHAT): diseño APROBADO bc2ec8c cond. 1–3 (falta CONFIRMADO); roja `tests/sim/cal_respaldo.js` (en ci.js, zona no la elige: corre en CI) + `Calendario.respaldo*` puro + gemelo Kotlin/vectores (feb6862). Falta: net_cal.js (guardar solo id/nx/seq/respaldoAt, tick, re-sellar desde la cola) y `_armDeliverySafetyNet` → `net.calRespaldo`, **cuando A suelte el candado de net_cal/net_publish** (aviso de la revisora).
-- Luego: 14 E4 roja «archivo atascado con app oculta» (diag. 3363) + diag. 13-12 de la revisora (WFD con Wi-Fi apagado, «sin camino» con app dormida) → 15 E3 (CrashLog/NativeLog) → 16.
-- Revisora: session_011rdCWTt1ctJkBioZG24KCC. Proceso nuevo (CLAUDE.md 3cc7dc5): sin trenes, verde + APROBADO se publica al momento.
+## Ahora — B (grandes) · al relevo session_011rdCWTGc9AP4UDgyudCsr9 (de session_011rdCWTSG4nk4C1n9rLgaRo, 14-12 00:30 México)
+- **15 E1** PUBLICADO (APK 3377, NEXOCHAT 41cc419); AREAS de 3377 pendiente (B26). **15 E2**: lo lleva ya la B nueva (CI rev/8e6d931).
+- **14 E2** `claude/g14-roja-1797221818` = 69e9f01: CAMBIOS a38bf0a hechos en código SIN zona (la saliente la cortó al relevo): (1) `h.sinAvance.ble` desde `ackSystem.pendingAcks[].sentAt` del enlace en `_rutaHechos` + roja I7 en mando.js; (2) `net_relays` cambio de red pide `lanStatus` → costoDeRed (sin nativo, por tipo como antes); (3) nota `_cellMode`; deadbt (2b) pago + BT muerto → internet; Sombra «por escrito» hasta E4 en el diseño §5. Falta: `node tests/sim/zona.js` en esa rama → `subir.js revisar` (rev/46c21a7 queda solo de base: DESCARTARLA en APROBACIONES) → APROBADO revisora + CONFIRMADO → publicar.
+- **14 E3** `claude/g14-e3-1797227423` = feb6862 (sobre 14 E2 viejo; fusionar 14 E2 nuevo): diseño APROBADO bc2ec8c cond. 1–3, falta CONFIRMADO; roja `cal_respaldo.js` (en ci.js; zona no la elige) + `Calendario.respaldo*` puro + gemelo Kotlin/vectores. Falta net_cal.js + `_armDeliverySafetyNet` → `net.calRespaldo` cuando A suelte net_cal/net_publish.
+- Luego: 14 E4 roja «archivo atascado con app oculta» (diag. 3363) + diag. 13-12 (WFD con Wi-Fi apagado, «sin camino» con app dormida) → 15 E3 → 16.
+- Avisos pendientes de la saliente: trig_017x4s4KonfhT9M8w8av25Eb (CI NEXOCHAT 3377, 06:38 UTC) y trig_01WAh8xyuaD57wUdApsVuCp1 (rev/46c21a7, 07:05 UTC): van a la sesión archivada, pon los tuyos.
 ## Publicado
 - APK 3370 (tren 8 = S4) verde.
 ## Cola (tras lo de Ahora)
