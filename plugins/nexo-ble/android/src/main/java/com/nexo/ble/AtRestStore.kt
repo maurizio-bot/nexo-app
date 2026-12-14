@@ -164,8 +164,10 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         /** La carpeta no deja fsync (algún sistema): se anota una vez para el diagnóstico y se sigue. */
         @Volatile var dirSyncFallo: String? = null
         /** temporal único → escribir → fd.sync() → mover (ATOMIC_MOVE) → fsync de la carpeta. Si falla, borra el temporal y LANZA: nunca
-         *  escribe encima del original (ni «plan B»). Nunca en el hilo principal (cond. 3 de la revisora). */
-        fun replaceSynced(f: File, write: (java.io.OutputStream) -> Unit) {
+         *  escribe encima del original (ni «plan B»). Nunca en el hilo principal (cond. 3 de la revisora).
+         *  [medir]=false (CAMBIOS 287656a) para el propio registro y el informe de fallos: medir avisa por onSync = remLog, que re-entra en
+         *  NativeLog con su cerrojo y, en un crash del hilo principal, notifica antes de cerrar (app congelada) y ensucia `principal=`. */
+        fun replaceSynced(f: File, medir: Boolean = true, write: (java.io.OutputStream) -> Unit) {
             f.parentFile?.mkdirs()
             val tmp = tmpFor(f); val n = f.name
             val t0 = System.nanoTime()
@@ -177,7 +179,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                 moverSinSync(tmp, f)
             } catch (e: Throwable) { tmp.delete(); throw e }
             syncDir(f.parentFile)
-            medirSync((System.nanoTime() - t0) / 1_000_000)
+            if (medir) medirSync((System.nanoTime() - t0) / 1_000_000)
         }
         private fun moverSinSync(tmp: File, f: File) {
             ioHook?.invoke("move:${f.name}")

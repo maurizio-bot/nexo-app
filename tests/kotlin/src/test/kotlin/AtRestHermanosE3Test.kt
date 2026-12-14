@@ -18,11 +18,13 @@ import kotlin.test.assertTrue
  *  (e3b) si el sync falla: false y el informe anterior queda ENTERO (nunca plan B encima)
  *  (e3c) NativeLog al recortar: escribir → sync → mover; queda dentro del tope con las líneas más recientes
  *  (e3d) si mover falla al recortar: el registro queda entero (no vacío ni borrado) y sin temporales; la línea siguiente recorta
+ *  (e3e) CAMBIOS 287656a: guardar un fallo o recortar el registro NO se mide (medir=false): en el hilo principal no sube
+ *        `principal=` ni llama a onSync (remLog → NativeLog.add con el cerrojo / notifyListeners antes de prev = app congelada)
  */
 class AtRestHermanosE3Test {
     private val dirs = ArrayList<File>()
     private fun tmp(): File = Files.createTempDirectory("nexo-g15e3").toFile().also { dirs.add(it) }
-    @AfterTest fun limpiar() { AtRestStore.ioHook = null; dirs.forEach { try { it.deleteRecursively() } catch (e: Exception) { } }; dirs.clear() }
+    @AfterTest fun limpiar() { AtRestStore.ioHook = null; AtRestStore.hiloPrincipal = null; AtRestStore.onSync = {}; dirs.forEach { try { it.deleteRecursively() } catch (e: Exception) { } }; dirs.clear() }
     private fun orden(log: List<String>, n: String) = listOf("write:$n", "sync:$n", "move:$n").map { log.indexOf(it) }
 
     @Test fun e3a_crashSeSincronizaYMueve() {
@@ -70,5 +72,17 @@ class AtRestHermanosE3Test {
         AtRestStore.ioHook = null
         nl.add("I", "T", "otra " + "x".repeat(40), 0L)
         assertTrue(f.length() <= 2000 && f.readText().contains("otra "))
+    }
+
+    @Test fun e3e_crashYRecorteNoSeMidenNiAvisan() {
+        val d = tmp(); val f = File(d, ExitReasons.FILE); val nl = NativeLog(File(d, "nexo_native.log"), 2000)
+        val avisos = ArrayList<String>()
+        AtRestStore.hiloPrincipal = Thread.currentThread(); AtRestStore.onSync = { avisos.add(it) }
+        val antes = Regex("principal=(\\d+)").find(AtRestStore.syncLinea())!!.groupValues[1]
+        assertTrue(ExitReasons.guardarCrash(f, "FALLO-1"))
+        for (i in 0 until 60) nl.add("I", "T", "linea $i " + "x".repeat(40), 0L)
+        assertTrue(File(d, "nexo_native.log").length() <= 2000, "sí recortó")
+        assertEquals(antes, Regex("principal=(\\d+)").find(AtRestStore.syncLinea())!!.groupValues[1], "principal= sin contaminar")
+        assertEquals(emptyList<String>(), avisos, "sin onSync (remLog) desde el crash ni desde el recorte")
     }
 }

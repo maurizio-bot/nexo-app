@@ -187,7 +187,7 @@ object ExitReasons {
         AtRestStore.ensurePlain(f) // diag. nx126df3f4: cifrado por una build anterior → no se pisa con basura
         val old = try { if (f.exists()) f.readText() else null } catch (e: Throwable) { null }
         val txt = appendCrash(old, entry)
-        AtRestStore.replaceSynced(f) { it.write(txt.toByteArray(Charsets.UTF_8)) }
+        AtRestStore.replaceSynced(f, medir = false) { it.write(txt.toByteArray(Charsets.UTF_8)) }
         true
     } catch (e: Throwable) { false }
 }

@@ -52,7 +52,7 @@ class NativeLog(private val file: File, private val maxBytes: Long = 48_000) {
         // Grande 15 E3 (15_i2_hermanos.md §3): antes `writeText` ENCIMA: un corte a mitad del recorte dejaba el registro vacío. Ahora
         // temporal → sync → mover (solo al recortar; cada línea sigue sin sync: es registro). Si falla, queda el registro entero y se
         // recorta con la línea siguiente.
-        try { AtRestStore.replaceSynced(file) { it.write(keep.joinToString("\n", postfix = "\n").toByteArray(Charsets.UTF_8)) } } catch (e: Throwable) { }
+        try { AtRestStore.replaceSynced(file, medir = false) { it.write(keep.joinToString("\n", postfix = "\n").toByteArray(Charsets.UTF_8)) } } catch (e: Throwable) { }
     }
 
     fun read(): String = synchronized(lock) { try { if (file.exists()) file.readText() else "" } catch (e: Exception) { "" } }
