@@ -13,6 +13,7 @@ import { t } from './i18n.js';
 import { _addBLEContact, _getBLEContacts, _saveBLEContacts, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _showToast, _vaultGetOrCreateContact } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
 import { e2eMyPublicKey, initE2E } from '../vault/e2e_crypto.js';
+import { agEtapa } from './agregar_diag.js'; // chico 9
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
@@ -99,7 +100,9 @@ export const BLE_NEARREQ_METHODS = {
   _sendNear(nx, kind, devId) {
     var self = this;
     var dev = devId || (typeof self._resolveDeviceIdForNexoId === 'function' ? self._resolveDeviceIdForNexoId(nx) : null);
-    if (!dev || /^net:/i.test(String(dev))) return Promise.resolve(false);
+    // chico 9: cada envío de la solicitud (sol1, sol2… = reintentos) y de la aceptación, con su resultado
+    var ag = kind === 'req' ? 'sol' : 'acc_sale';
+    if (!dev || /^net:/i.test(String(dev))) { agEtapa(nx, ag, 'sin_enlace_bt'); return Promise.resolve(false); }
     return initE2E().then(function() {
       var pk = e2eMyPublicKey();
       if (!pk || !self.localNexoId) return false;
@@ -108,8 +111,8 @@ export const BLE_NEARREQ_METHODS = {
       var ph = maskPhone(mp.phone), em = maskEmail(mp.email);
       if (ph) pkt.ph = ph;
       if (em) pkt.em = em;
-      return Promise.resolve(self._sendMessageNative(dev, JSON.stringify(pkt), null)).then(function() { return true; }, function() { return false; });
-    }).catch(function() { return false; });
+      return Promise.resolve(self._sendMessageNative(dev, JSON.stringify(pkt), null)).then(function() { agEtapa(nx, ag, 'enviado'); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
+    }).catch(function() { agEtapa(nx, ag, 'sin_llave'); return false; });
   },
 
   // Agregar de verdad a un teléfono cercano (lo que antes hacía el «+» al momento): contacto, su llave y su paquete del kx
@@ -170,6 +173,8 @@ export const BLE_NEARREQ_METHODS = {
     // —«ya es mi contacto»— y los dos se quedaban sin poder escribirse. Con la MISMA regla que para uno nuevo (la llave que ese teléfono
     // dijo de cerca en su kx, o la de mi solicitud), su solicitud o su aceptación le ponen la clave. Una clave ya guardada no se toca.
     var keyless = !!(known && !known.publicKey), saidNear = !!(kxp && kxp.pk === pk);
+    var agGr = 0; try { agGr = self.groups && typeof self.groups.all === 'function' ? self.groups.all().filter(function(g) { return (g.members || []).indexOf(nx) >= 0; }).length : 0; } catch (x) { /* */ }
+    agEtapa(nx, p.k === 'req' ? 'req_llega' : 'acc_llega', 'contacto=' + (known ? (keyless ? 'sin_clave' : 'si') : 'no') + ' grupos_comun=' + agGr + (late ? ' tarde' : '')); // chico 9
     if (p.k === 'req') {
       // ya es mi contacto (me borró, o se repite): le contesto solo
       if (known) {

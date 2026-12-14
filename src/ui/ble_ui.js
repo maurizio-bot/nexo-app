@@ -24,6 +24,7 @@ import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitu
 import { contactSearchQuery, _csMatch, installContactSearch, paintArchiveBox } from './contacts_search.js';
 import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
 import { BLE_STATES, _formatTime, _niceName, _getBLEContacts, _getGradientForUUID, _getInitials, _getPinnedContacts, _hasNativeMethod, _isPinned, _normId, _rssiToBars, _safeDispatchEvent, _safeNativeCall, _showToast, _togglePinnedContact } from './ble_helpers.js';
+import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
 
 // #dueño 08-11 (scan rápido): barritas de señal (como el wifi) para una fila de contacto encontrado — de un vistazo se ve
 // quién está más cerca, SIN mover la lista de lugar (el orden sigue siendo por aparición). Devuelve null si no hay señal.
@@ -440,6 +441,8 @@ export const BLE_UI_METHODS = {
     // Ronda 2755: con "Agregar" abierto se anuncia el NEXO ID (los demás pueden encontrarte); al cerrar, código rotativo
     if (typeof this.setVisible === 'function') this.setVisible(this.elements.panel.classList.contains('active'));
     if (this.elements.panel.classList.contains('active')) {
+      agAbrir(); // chico 9: lo ya visto antes de abrir cuenta como visto en +0
+      if (this.foundDevices) this.foundDevices.forEach(function(d, k) { agEtapa(k, 'visto', 'ya_antes'); });
       this.newDevicesCount = 0;
       this.updateBadge();
       this._panelQuery = '';
@@ -455,7 +458,7 @@ export const BLE_UI_METHODS = {
       // NO el auto-escaneo de fondo que lleva un throttle de 8 s (si acababa de escanear, abrir «Agregar» no hacía NADA
       // hasta 8 s después → «abro y no veo nada»). El camino del usuario no pasa por ese throttle: arranca al toque.
       setTimeout(function() { self._startUserScan(); }, 150);
-    }
+    } else agResumen(); // chico 9: al cerrar, dónde se quedó cada uno
     this.updateScanButton();
   },
 
@@ -865,6 +868,7 @@ export const BLE_UI_METHODS = {
     var k = 0;
     this.foundDevices.forEach(function(device, deviceId) {
       var uuid = device.deviceUUID;
+      if (uuid && inBook.has(_normId(uuid))) agEtapa(uuid, 'en_libreta'); // chico 9: visto pero ya es contacto (sin fila)
       if (uuid && !inBook.has(_normId(uuid)) && self._panelMatch(_niceName(device.name, uuid), uuid)) newDevices.push({ deviceId: deviceId, device: device, k: k++ });
     });
     // 3184: como mucho NEW_BAR_MAX_ROWS filas: las vistas hace poco y con mejor señal, mostradas en su orden de aparición (la lista no
@@ -907,6 +911,7 @@ export const BLE_UI_METHODS = {
     newDevices.forEach(function(item) {
       var device = item.device;
       var deviceId = item.deviceId;
+      agEtapa(deviceId, 'fila'); // chico 9
       var displayName = _niceName(device.name, device.deviceUUID);
       var row = document.createElement('div');
       row.className = 'ble-found-row'; // 3140: fila como las de Contactos (estilo en nexo_theme.css)
@@ -918,7 +923,7 @@ export const BLE_UI_METHODS = {
       addBtn.textContent = '+';
       addBtn.className = 'ble-btn-add-small';
       addBtn.addEventListener('click', function(e) {
-        e.stopPropagation();
+        e.stopPropagation(); agEtapa(deviceId, 'pulso');
         conNombre(self).then(function(ok) { if (ok) self._addNewDevice(deviceId); }); // 05-12: seguro del nombre
       });
       // 3140: el círculo de color (un <div>, sin <span>: el nombre sigue siendo el PRIMER <span> de la fila)
