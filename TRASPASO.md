@@ -15,11 +15,12 @@
 - **Relés v2** `docs/diseños/rele_retiene.md` (0eaa8bf): APROBADO cond. 7–9 (a6c7123) + CONFIRMADO cond. 10–11 (df796d2) → código con rojas primero (a–l).
 - **Sin clave por NET** `docs/diseños/sinclave_net.md` (8303f74): APROBADO cond. 1–3 (e0d692b) + CONFIRMADO cond. 4–5 (ebdf267) → código con rojas. Diag. 3363 05:11 UTC (…a362 con toque intento 5 y sin clave; …5928 «en línea» oído hace 30 min) pasado a A para anotarlo en el privado.
 - Luego: btoffpromesa 45e655a → chicos → cierres 214fcd2 → S6 b2a6a31.
-## Ahora — B (grandes)
-- **S4** publicado (NEXOCHAT f54cb30 = APK 3370, tren 8; CI de NEXOCHAT con aviso 05:40 UTC de la B saliente → la sucesora mira el CI y pasa AREAS/TRASPASO [skip ci], B26).
-- **15 E1** `claude/g15-e1-1797222572` = c71c7fd, rev/a5395c6 VERDE + APROBADO cond. 7–8 (7e693ae) → falta CONFIRMADO del validador → `subir.js publicar` (rev de c71c7fd). Cond. 7–8 entran en 15 E2.
-- **14 E2** `claude/g14-roja-1797221818` = 52e0665 (costoDeRed/NOT_METERED, regla 1d, sinProbar desde proven de S4 con roja I6 38b91e3, subida.js; NOVEDADES 3363/3370 al historial), CI rev/52e0665 (61cafe6 superada; aviso 06:15 UTC a la saliente: pon el tuyo) → verde: APROBADO + CONFIRMADO (caminos) → publicar.
-- Luego 14: roja «archivo atascado con app oculta» (diag. 3363: c03_4d3e 29 min al 1 % antes de BT; 5 a medias al 1 % sin reanudar) en E4 (calendario) → 15 E2 → 16.
+## Ahora — B (grandes) · session_011rdCWTSG4nk4C1n9rLgaRo (14-12 ~23:50 México)
+- **APK 3370 (tren 8, S4) VERDE**; AREAS al día.
+- **15 E1** = rev/b7f22bc (c71c7fd + NEXOCHAT 3370 + NOVEDADES 3370 al historial), APROBADO 7e693ae + CONFIRMADO 96514a1 → CI → verde: `subir.js publicar b7f22bc`.
+- **14 E2** `claude/g14-roja-1797221818` = 52e0665, CI rev/52e0665 → verde: APROBADO + CONFIRMADO (caminos) → re-revisar con NEXOCHAT dentro → publicar.
+- **15 E2** `claude/g15-e2-1797226598` = bfa928b (sobre b7f22bc): BigNet `.part` fsync por tramos + `.ok`, AccountMove replaceSynced, cond. 7 validador (add con fsync), cond. 8 (danados=); rojas AtRestHermanosE2Test; zona verde → a la revisora (seguridad: + CONFIRMADO).
+- Luego 14: roja «archivo atascado con app oculta» (diag. 3363) en E4 → 15 E3 (CrashLog/NativeLog) → 16.
 ## Publicado
 - **APK 3363 publicada y verde** (tren 7). Tren 8 = S4.
 ## Cola (tras lo de Ahora)
