@@ -8,6 +8,7 @@
 
 **Escrito:** 13-12-2026 21:47 México · por la revisora `session_011rdCWTBqQQbx8j3HmVCNTP` (revisora saliente archivada).
 **Reparto del dueño 14-12 (CLAUDE.md línea 5, manda):** trenes continuos (A y B nunca esperan: al lanzar un CI toman el siguiente; cada tren junta lo APROBADO del mismo color) · A = actualizaciones (S7, cola cruzada, S2, chicos/medianos: enlace BT «no probó», escaneo de tablet, gancho de silencio, NOVEDADES 3323; luego btoffpromesa, cierres, S6) · B = grandes en paralelo tras S4: 14 un decisor de caminos, 15 migración I2, 16 lote 2 auditoría (diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia → siguiente tren) · sin parches: raíz, roja primero, zona verde; CI rojo no se relanza sin causa raíz.
+**Despertador (dueño 14-12, CLAUDE.md):** A/B/validador cierran cada turno con send_message de una línea a la revisora («hecho X / CI Y / sigo con Z» o «bloqueado por W»); la revisora reasigna al instante y despierta a quien lleve > 10 min sin actividad.
 ## Al empezar (revisora nueva)
 1. A `session_011rdCWXYFqgyff8HKhHRPgt` y B `session_011rdCWWopBc6vXHbxSQbicc` pasan de 150 000; se les pidió cerrar (push + candado suelto) y avisar a la revisora. Cuando cada una haya subido todo: create_session de su relevo (con el reparto) y archive_session de la vieja EN EL MISMO TURNO.
 ## Ahora — A (actualizaciones)
