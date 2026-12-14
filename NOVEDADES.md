@@ -22,6 +22,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos ya no se queda con sus mensajes.
+- Fénix más seguro: al ayudar a alguien a recuperar su cuenta, comparas un código de 6 cifras con su teléfono antes de darle tu parte; borrar un contacto quita su papel de guardián; el tope de intentos del PIN lo cuenta el chip del teléfono.
+- Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo para que tu copia en Google vuelva a protegerse.
 </es-419>
 <!-- /APK -->
 
