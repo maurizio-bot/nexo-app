@@ -287,6 +287,8 @@ export const ackResume = {
     } catch (e) {}
   },
   _dispatchStatus(msgId, status) {
+    // palomitas: un 'sent' que sale otra vez (ble_messages _reofSentList) no baja de ✓ a ⏳/«falló» si esa vuelta no sale
+    if (msgId && status !== 'delivered' && status !== 'read' && status !== 'sent' && this.ble && typeof this.ble._isReofSent === 'function' && this.ble._isReofSent(msgId)) return;
     if (msgId && (status === 'delivered' || status === 'read')) {
       this._done.set(msgId, Date.now());
       if (this._done.size > 3000) this._done.delete(this._done.keys().next().value);

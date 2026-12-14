@@ -111,7 +111,8 @@ export const netCal = {
     cal.m.forEach(function(r, k) {
       if (r.nx !== nx || r.estado !== 'GUARDADO') return;
       var x = self._calX.get(k);
-      if (!x || !x.urls.length || x.urls.some(function(u) { return lee.indexOf(u) >= 0; })) return;
+      // palomitas (h): sin relé anotado (_okBy perdido) no se sabe dónde quedó: se sube también donde lee ahora
+      if (!x || (x.urls.length && x.urls.some(function(u) { return lee.indexOf(u) >= 0; }))) return;
       if (self._calCausa(k, 'LISTA_NUEVA', now)) { n++; self._calResend(k, false, 'LISTA_NUEVA'); }
     });
     if (n) console.log('[RUTA] ' + nx + ' ya no lee donde quedaron ' + n + ' mensaje(s) guardado(s): se suben donde lee ahora'); // i18n-ok: registro

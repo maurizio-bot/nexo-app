@@ -3,13 +3,20 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
-import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
+import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _tooBigForBt, _netNx, _pendMaybe, _vaultUpdateMessageStatus as _vaultUpdRaw } from './ble_helpers.js';
 import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
 import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
 import { BLE_BLOB_METHODS } from './ble_blobs.js';
 import { BLE_CALLROUTE_METHODS } from './ble_callroute.js';
 var REOF_GAP_MS = 20000; // 13-12: relé → enlace directo (ver _resendPendingMessages)
+// palomitas (dueño 14-12 20:05, APROBACIONES 280-283): lo mío con solo el ✓ (relé, buzón, custodia «rk») y sin ✓✓ vuelve a salir por
+// CUALQUIER camino listo (no solo el directo), con el mismo msgId (el otro lo descarta si ya lo tiene) y la espera 1 → 30 min del
+// mapa _syncResent (ble_sync.js), sin abandono hasta REOF_SENT_MAX_MS. Mientras sale otra vez su ✓ no baja: ni ⏳ ni «falló».
+var REOF_SENT_MIN_MS = 2 * 60000, REOF_SENT_MAX_MS = 7 * 86400000, REOF_SENT_FIRST_MS = 60000, REOF_SENT_CAP_MS = 30 * 60000, REOF_PULL_MS = 3 * 60000;
+var _reofIds = new Set();
+function _vaultUpdateMessageStatus(nx, id, s) { if (_reofIds.has(id) && s !== 'delivered' && s !== 'read' && s !== 'sent') return Promise.resolve(); return _vaultUpdRaw(nx, id, s); }
+function _uiSt(id, s) { if (_reofIds.has(id) && s !== 'delivered' && s !== 'read' && s !== 'sent') return; return window.NEXO_updateMessageStatus(id, s); }
 
 
 
@@ -24,14 +31,19 @@ const _BLE_MESSAGE_METHODS_BASE = {
       if (!nx) return;
       // EDC_LIMITES cambio 3 (07-12): solo se lee el historial de quien PUEDE tener algo mío pendiente (índice de pendientes,
       // vault_pend_idx.js); antes, el de todos en cada vuelta (cientos de contactos tras un EDC = leerlo todo cada vez)
-      _pendMaybe(nx).then(function(tiene) {
+      _pendMaybe(nx, true).then(function(tiene) {
       if (!tiene) return null;
       var getPending = (window.vaultGetPendingMessages && typeof window.vaultGetPendingMessages === 'function')
         ? window.vaultGetPendingMessages(nx)
         : _vaultLoadMessages(nx).then(function(msgs) { return msgs.filter(function(m) { return _isResendable(m, nx); }); });
       return getPending;
       }).then(function(pending) {
-        if (!pending || pending.length === 0) return;
+        if (!pending || pending.length === 0) {
+          // palomitas (2), P-1: solo 'sent' sin ✓✓ (el índice lo cuenta): con camino listo se reofrecen; sin él, lo hace el enlace
+          var dS = contact.deviceId || self._resolveDeviceIdForNexoId(nx), sS = dS ? self._getDeviceState(dS) : {};
+          if (sS.state === BLE_STATES.READY_TO_CHAT || sS.state === BLE_STATES.NOTIFICATIONS_READY || (typeof self._netLlego === 'function' && self._netLlego(nx))) self._avisar(nx, 'vaciar_enviados');
+          return;
+        }
         console.log('[BLEInterface]', nx, 'tiene', pending.length, 'pending');
         self._noteWakePending(nx); // Build 2967 (Fase A): tocar (wake FCM) al contacto con pendientes; el tick lo quita si ya es alcanzable
         var deviceId = contact.deviceId || self._resolveDeviceIdForNexoId(nx);
@@ -138,6 +150,42 @@ const _BLE_MESSAGE_METHODS_BASE = {
     try { console.log('[AVIS] nx=' + String(nx).slice(0, 12) + ' motivo=' + (motivo || '?') + (retrasoMs ? ' en=' + retrasoMs : '')); } catch (e) {}
     if (retrasoMs == null) return self._resendPendingMessages(nx); // los sitios que llamaban en el acto siguen igual (mismo turno)
     setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) { console.warn('[AVIS] ' + (motivo || '?') + ': ' + ((e && e.message) || e)); } }, retrasoMs);
+  },
+
+  // palomitas (1)-(3): mis 'sent' sin ✓✓ (≥ 2 min, ≤ 7 días) que toca reofrecer en esta vuelta. Mismo mapa de espera que
+  // _syncReofrecer (un solo dueño de la espera por mensaje: no salen dos veces en la misma vuelta). Deslizar (≤ 3 min) no espera.
+  // Solo la ✓✓ autenticada (_applyAck: firma de la pareja atada al msgId) pasa el mensaje a 'delivered' y lo saca de aquí (cond. f).
+  _isReofSent(id) { return _reofIds.has(id); },
+
+  _reofSentList(nxKey) {
+    var self = this, ack = self.ackSystem, now = Date.now();
+    if (!nxKey || typeof window.vaultLoadMessages !== 'function') return Promise.resolve([]);
+    return _pendMaybe(nxKey, true).then(function(tiene) {
+      if (!tiene) return [];
+      return window.vaultLoadMessages(nxKey).then(function(msgs) {
+        var dsp = null; try { dsp = typeof window.NEXO_disappearOf === 'function' ? window.NEXO_disappearOf(nxKey) : null; } catch (e) {}
+        var recent = ack ? (ack._syncResent || (ack._syncResent = new Map())) : (self._reofSentWait || (self._reofSentWait = new Map()));
+        var pull = now - (Number(window.__nexoChatPullAt) || 0) < REOF_PULL_MS;
+        var out = (msgs || []).filter(function(m) {
+          var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || 0, age = now - ts;
+          if (!id || m._own !== true || m.status !== 'sent' || m.deleted || !ts || age < REOF_SENT_MIN_MS || age > REOF_SENT_MAX_MS) return false;
+          if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false;
+          if (ack && typeof ack.isDone === 'function' && ack.isDone(id)) return false;
+          if (typeof self._isMsgInFlight === 'function' && self._isMsgInFlight(id)) return false;
+          var r = recent.get(nxKey + '|' + id);
+          return !r || pull || now - r.at >= r.wait;
+        });
+        out.forEach(function(m) {
+          var id = m.msgId || m.messageId, kk = nxKey + '|' + id, r = recent.get(kk);
+          recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, REOF_SENT_CAP_MS) : REOF_SENT_FIRST_MS });
+          _reofIds.add(id); if (_reofIds.size > 3000) _reofIds.delete(_reofIds.values().next().value);
+          self._quietOut = self._quietOut || new Set(); self._quietOut.add(id); // viejo: sin «mensaje nuevo» doble en el otro
+        });
+        if (recent.size > 3000) recent.delete(recent.keys().next().value);
+        if (out.length) console.log('[BLEInterface] ' + nxKey + ': ' + out.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por el camino que haya'); // i18n-ok: registro
+        return out;
+      });
+    }).catch(function() { return []; });
   },
 
   _resendPendingMessages(nexoId) {
@@ -258,6 +306,10 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var tooBigForBt = _tooBigForBt;
     // 3004: freno de bucle de arranque — los ids que ya murieron BIGSEND_MAX_TRIES veces enviándose no se reintentan solos
     var blockedP = (typeof window.vaultBigSendBlockedIds === 'function') ? window.vaultBigSendBlockedIds().catch(function() { return new Set(); }) : Promise.resolve(new Set());
+    getPending = Promise.all([getPending, self._reofSentList(nxKey)]).then(function(pr) {
+      var base = pr[0] || [], ya = new Set(base.map(idOf));
+      return base.concat((pr[1] || []).filter(function(m) { return !ya.has(idOf(m)); }));
+    });
     getPending = Promise.all([getPending, blockedP]).then(function(pr) {
       var list = pr[0], blocked = pr[1];
       list = (list || []).filter(function(m) { return !self._isMsgInFlight(idOf(m)); });
@@ -271,7 +323,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
         yaHecho.forEach(function(m) {
           var id = idOf(m);
           _vaultUpdateMessageStatus(nexoId, id, 'delivered');
-          try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(id, 'delivered'); } catch (e) {}
+          try { if (window.NEXO_updateMessageStatus) _uiSt(id, 'delivered'); } catch (e) {}
         });
         list = list.filter(function(m) { return yaHecho.indexOf(m) < 0; });
       }
@@ -289,7 +341,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
             self._bigBlockedNoted.add(id);
             console.warn('[BLEInterface] ' + id + ': archivo grande que no terminó de enviarse en sus últimos intentos (posible cierre de la app): no se reintenta solo; queda para «reintentar»');
             _vaultUpdateMessageStatus(nexoId, id, 'failed');
-            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(id, 'failed'); } catch (e) {}
+            try { if (window.NEXO_updateMessageStatus) _uiSt(id, 'failed'); } catch (e) {}
           }
           return false;
         });
@@ -323,7 +375,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           nuevos.forEach(function(m) {
             var id = idOf(m); self._gwWaitSaid.add(id);
             _vaultUpdateMessageStatus(nexoId, id, 'pending');
-            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(id, 'pending'); } catch (e) {}
+            try { if (window.NEXO_updateMessageStatus) _uiSt(id, 'pending'); } catch (e) {}
           });
           list = list.filter(function(m) { return noGw.indexOf(m) < 0; });
         }
@@ -418,7 +470,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
         _vaultUpdateMessageStatus(nexoId, mid, 'sending');
         try {
           if (window.NEXO_updateMessageStatus) {
-            window.NEXO_updateMessageStatus(mid, 'sending');
+            _uiSt(mid, 'sending');
           }
         } catch (e) {}
 
@@ -458,7 +510,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
             _vaultUpdateMessageStatus(nexoId, mid, 'failed');
             try {
               if (window.NEXO_updateMessageStatus) {
-                window.NEXO_updateMessageStatus(mid, 'failed');
+                _uiSt(mid, 'failed');
               }
             } catch (e2) {}
             sendNext();
@@ -470,7 +522,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           if (stalledFile && !(self.net && typeof self.net.mailboxFilesOk === 'function' && blobCandidate(msg) && self.net.mailboxFilesOk(nxKey, blobLen(msg)))) {
             console.log('[JUMP] ' + mid + ': el puente ' + rh.via + ' no avanzó con archivos hace poco y no hay buzón de archivos: queda en espera');
             _vaultUpdateMessageStatus(nexoId, mid, 'pending');
-            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(mid, 'pending'); } catch (e4) {}
+            try { if (window.NEXO_updateMessageStatus) _uiSt(mid, 'pending'); } catch (e4) {}
             sendNext();
             return;
           }
@@ -526,7 +578,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
             // 3038: marca para no volver a leerlo del disco en cada vuelta (25 MB cada 15–60 s durante días); «Reintentar» la quita
             try { if (typeof window.vaultPatchMessage === 'function') window.vaultPatchMessage(nexoId, mid, { attMissing: true }); } catch (e5) {}
             if (self._attMiss) delete self._attMiss[mid];
-            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(mid, 'failed'); } catch (e3) {}
+            try { if (window.NEXO_updateMessageStatus) _uiSt(mid, 'failed'); } catch (e3) {}
             sendNext();
             return;
           }
@@ -539,14 +591,14 @@ const _BLE_MESSAGE_METHODS_BASE = {
           if (bleDeadNow && txt.length > 180) {
             if (!run.deadSaid) { run.deadSaid = true; console.log('[BLEInterface] ' + nxKey + ': el Bluetooth directo quedó muerto: los textos largos esperan otro camino (no se prueban uno por uno por él)'); } // i18n-ok: registro
             _vaultUpdateMessageStatus(nexoId, mid, 'pending');
-            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(mid, 'pending'); } catch (e8) {}
+            try { if (window.NEXO_updateMessageStatus) _uiSt(mid, 'pending'); } catch (e8) {}
             sendNext();
             return;
           }
           if (bridgeStalled && txt.length > 180) {
             if (!run.stallSaid) { run.stallSaid = true; console.log('[JUMP] ' + nxKey + ': el puente ' + rh.via + ' no confirmó hace poco: los textos largos esperan otro camino (no se prueban uno por uno por él)'); } // i18n-ok: registro
             _vaultUpdateMessageStatus(nexoId, mid, 'pending');
-            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(mid, 'pending'); } catch (e7) {}
+            try { if (window.NEXO_updateMessageStatus) _uiSt(mid, 'pending'); } catch (e7) {}
             sendNext();
             return;
           }
@@ -598,7 +650,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
             _vaultUpdateMessageStatus(nexoId, mid, 'sent');
             try {
               if (window.NEXO_updateMessageStatus) {
-                window.NEXO_updateMessageStatus(mid, 'sent');
+                _uiSt(mid, 'sent');
               }
             } catch (e) {}
             sendNext();
@@ -615,7 +667,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
               _vaultUpdateMessageStatus(nexoId, mid, 'failed');
               try {
                 if (window.NEXO_updateMessageStatus) {
-                  window.NEXO_updateMessageStatus(mid, 'failed');
+                  _uiSt(mid, 'failed');
                 }
               } catch (e2) {}
             }

@@ -309,11 +309,15 @@ export const ackFiles = {
   _sendFileViaBlobMailbox(cid, fileId, data, meta) {
     var self = this;
     var live = self._blobRecord(fileId);
+    // palomitas (d): un adjunto en ✓ sin ✓✓ que se reofrece: los trozos siguen en el buzón (puntero vigente), sale otra vez SOLO el
+    // puntero (mismo msgId; el otro lo descarta si ya lo tiene, _blobPointerReceived)
+    var reof = !!(self.ble && typeof self.ble._isReofSent === 'function' && self.ble._isReofSent(fileId));
+    if (reof && live && live.ptr && live.to && live.to[cid] && !(live.expires && live.expires < Date.now())) return self._sendBlobPointer(cid, fileId, live, meta);
     if (live && live.to && live.to[cid]) { console.log('[BLOB] ' + fileId + ' ya está en el buzón de ' + cid + ' (puntero vigente hasta ' + new Date(live.expires).toISOString() + '): no se vuelve a mandar'); return Promise.resolve(); }
     return self._stageBlobOnce(fileId, data, meta).then(function(rec) {
       self._rememberBlobPtr(cid, fileId, rec.ptr);
       // 3281: el nativo ya dejó también el aviso en su buzón con la app dormida: ✓ y nada más que mandar
-      if (rec.to && rec.to[cid]) { self._dispatchStatus(fileId, 'sent'); return; }
+      if (rec.to && rec.to[cid] && !reof) { self._dispatchStatus(fileId, 'sent'); return; }
       return self._sendBlobPointer(cid, fileId, rec, meta);
     }).catch(function(e) {
       // «⏳, nunca ✗» (contratos §7): si ningún relé guardó un trozo o se cayó internet a mitad, el archivo queda PENDIENTE y

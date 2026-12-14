@@ -130,6 +130,8 @@ async function parteNetCal(r) {
   if (net) {
     net.canReach = () => true; net.mailboxOk = () => true; net.online = () => true;
     net.send = function (nx, p) { out(idEn(p)); return Promise.resolve(true); };
+    // R8: los relés guardan los trozos del buzón de archivos (como en la calle); lo que se mide es que el puntero salga otra vez
+    net.publishEach = async function () { return ['wss://relay.sim']; };
     if (typeof biA._netLlego === 'function') biA._netLlego = () => true;
   }
   // internet con B = dispositivo «net:<id>» listo (así lo ve _resendPendingMessages: direct = READY_TO_CHAT, ble_messages.js:~230)
