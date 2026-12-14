@@ -74,6 +74,9 @@ const { importSrc, buildDir } = require('./srcmod');
     const q1 = ackRcpt._rcptPath.call({ ble: l1.ble }, NX), q2 = ackRcpt._rcptPath.call({ ble: l2.ble }, NX);
     ok('vii_acuse_lan_malo_unico_sale', q1 && q1.via === 'Wi-Fi', JSON.stringify(q1));
     ok('vii_acuse_lan_malo_sale_por_bt', q2 && q2.via === 'Bluetooth', JSON.stringify(q2));
+    //       Internet solo PRESTADO (gwOnly) y sin Bluetooth con él: el acuse sale por internet (h.gw; antes _caminoListo('net') daba false).
+    const g1 = mk({ gwOnly: true, bt: false }); const r1 = ackRcpt._rcptPath.call({ ble: g1.ble }, NX);
+    ok('vii_acuse_gw_sin_bt_sale_por_internet', r1 && r1.via === 'internet', JSON.stringify(r1));
   } catch (e) { ok('exc', false, String(e && e.stack || e).slice(0, 400)); }
   const fallos = Object.keys(r).filter((k) => r[k] === false);
   r.resultado = fallos.length ? 'FALLO' : 'OK';
