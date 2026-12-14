@@ -22,12 +22,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más datos internos (sin contenido ni nombres) para medir cuándo y por qué un mensaje o archivo cambia de camino.
-- Envíos y confirmaciones evitan el Wi-Fi o internet que va mal si hay otro camino bueno.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3438 (14-12-2026)
+- Más datos internos (sin contenido ni nombres) para medir cuándo y por qué un mensaje o archivo cambia de camino.
+
+### APK 3434 (14-12-2026)
+- Envíos y confirmaciones evitan el Wi-Fi o internet que va mal si hay otro camino bueno.
 
 ### APK 3431 (14-12-2026)
 - Sin cambios visibles: el decisor único de caminos decide si internet cuenta para un contacto.
