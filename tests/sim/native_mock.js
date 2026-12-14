@@ -1708,6 +1708,9 @@ class NativePhone {
           const mac = self._resolveMac(raw);
           if (!mac) return c.reject('NXID no resuelto a MAC: ' + raw, 'NXID_UNRESOLVED');
           self._remLog('INFO', 'SEND', 'sendMessage MAC=\'' + mac + '\' len=' + message.length);
+          // Kotlin 13-12 (colacruzada, cond. 5): sin enlace con esa dirección (ni cliente, ni conectándose, ni servidor) = NOT_CONNECTED, no
+          // «pendiente» en una cola que no drena (opts.sinEnlaceBusy: como antes)
+          if (!self.opts.sinEnlaceBusy && !self.clients.has(mac) && !self.serverConnected.has(mac)) return c.reject('Sin enlace con ' + mac, 'NOT_CONNECTED');
           // Kotlin 02-12 (WritePacing.isReceipt): el acuse va delante (como la prueba de vida); opts.copiasRepetidas: como antes
           const r = self._sendChunkedOrSingle(mac, message, !self.opts.copiasRepetidas && message.length < 1500 && /^\{"v":1,"type":"(ack|acks|read_receipt)"/.test(message));
           const mtu = self.mtu.get(mac) || 23;

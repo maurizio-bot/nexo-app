@@ -108,6 +108,10 @@ internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
         }
 
         if (justClosedByUs(macNorm)) { remLog("INFO", "SEND", "sendMessage a $macNorm: enlace recién cerrado, no se escribe"); call.reject("Sin enlace con $macNorm (recién cerrado)", "NOT_CONNECTED"); return@post }
+        // 13-12 (colacruzada, condición 5 del validador): igual que sendBinary, sin enlace con esa dirección (ni cliente, ni siquiera
+        // conectándose, ni el otro conectado a nuestro servidor) no se encola en una cola que no drena: NOT_CONNECTED y la app sigue por
+        // la otra conexión del contacto. Conectándose (gattClients ya puesto) espera como siempre (pendingMessageQueue / setup).
+        if (gattClients[macNorm] == null && serverConnectedDevices[macNorm] == null) { call.reject("Sin enlace con $macNorm", "NOT_CONNECTED"); return@post }
         // 3331: un paquete Jump que la app reenvía y el nativo ya sacó: no se repite (y si no, el nativo deja de guardarlo)
         if (message.length < 6000 && message.contains("\"hp\"") && outBleRef?.appSent(message) == true) {
             call.resolve(JSObject().put("sent", true).put("mode", "native-relay").put("deviceId", rawDeviceId).put("mtu", negotiatedMtu[macNorm] ?: 23)); return@post

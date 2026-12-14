@@ -422,6 +422,9 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
     // ---- envío (respuesta a la prueba de vida, tarjeta, confirmaciones): una notificación detrás de otra por enlace ----
     private fun enqueue(link: String, json: String): Boolean {
         if (SinAppLinks.isClient(link)) return links.send(link, json) // 3280: por un enlace que abrió el servicio se ESCRIBE (no se notifica)
+        // 13-12 (colacruzada, condición 6 del validador; caso hermano de sendBinary/sendMessage): sin enlace por notificación (el otro ya no
+        // está o no se suscribió) no se encola: pump lo tiraba igual pero se contestaba «salió». Ahora dice que no (el otro reintenta).
+        if (devices[link] == null || notifOn[link] != true) return false
         val size = ((mtu[link] ?: 23) - 3).coerceIn(20, 512)
         val q = queues.getOrPut(link) { ArrayDeque() }
         val parts = Utf8Split.split(json, size)

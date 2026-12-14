@@ -87,6 +87,26 @@ function cutOne(nA, nB, dev) {
   if (!nB.clients.has(norm(nA.address))) nB._connectClient(nA);
   r.dos_conexiones = (await waitFor(() => nA.clients.has(norm(nB.address)) && nA.serverConnected.has(norm(nB.initAddress)) && nA.serverNotif.get(norm(nB.initAddress)), 45000)) !== null;
   await sleep(1500);
+  // esa conexión no vuelve mientras dura X1 (Android 133 al rehacerla): el archivo solo puede seguir por la otra, que está viva
+  let sinRedial = false; const oDial = nA._dial.bind(nA);
+  nA._dial = function (mac, call) { if (sinRedial && norm(mac) === norm(nB.address)) { if (call && call.reject) call.reject('GATT 133', 'CONNECT_FAILED'); return; } return oDial.apply(null, arguments); };
+  const oCC = nA._connectClient.bind(nA);
+  nA._connectClient = function (peer) { if (sinRedial && peer === nB) return; return oCC.apply(null, arguments); };
+  const listosB = () => { let n = 0; biA._deviceStates.forEach((st, k) => { if (!/^(lan|net)nx/.test(k) && (st.state === 'ready_to_chat' || st.state === 'notifications_ready') && String(biA._macToNexoId.get(k) || '').toLowerCase() === idB) n++; }); return n; };
+  // T1 (condición 5): un TEXTO dirigido a la dirección de una de las dos conexiones cruzadas que ya cayó (la app de uno cierra la
+  // repetida; el texto se había resuelto a ella justo antes), con la otra conexión viva, sale por la viva en < 5 s (antes: «pendiente» en
+  // la cola nativa de una dirección muerta y 5 reintentos por ella)
+  r.T1_una_viva = (await waitFor(() => listosB() >= 1 && (nA.clients.has(norm(nB.address)) !== nA.serverConnected.has(norm(nB.initAddress))), 30000)) !== null;
+  await sleep(1500);
+  const muerta = nA.clients.has(norm(nB.address)) ? nB.initAddress : nB.address;
+  r.T1_muerta = muerta;
+  const idT = 'msgT1' + Date.now();
+  const oSM = A.win.Capacitor.Plugins.NexoBLE.sendMessage; const t1Env = [];
+  A.win.Capacitor.Plugins.NexoBLE.sendMessage = function (o) { const pr = oSM.apply(this, arguments); if (String(o.message || '').indexOf(idT) >= 0) { const k = { a: o.deviceId }; t1Env.push(k); pr.then(() => { k.r = 'ok'; }, (e) => { k.r = e && e.code; }); } return pr; };
+  try { const p = biA.ackSystem.sendWithRetry(muerta, 'texto T1', idT, 900, { to: idB }); if (p && p.catch) p.catch((e) => { r.T1_err = String(e && (e.code || e.message)); }); } catch (e) { r.T1_err = String(e); }
+  r.T1_seg = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => idOf(m) === idT), 5000);
+  r.T1_llega_en_5s = r.T1_seg !== null && r.T1_una_viva;
+  A.win.Capacitor.Plugins.NexoBLE.sendMessage = oSM; r.T1_envios = t1Env;
   const hasB = async (id) => (await B.win.vaultLoadMessages(idA)).some((m) => idOf(m) === id);
 
   const AS = biA.ackSystem, oSB = A.win.Capacitor.Plugins.NexoBLE.sendBinary;
@@ -120,11 +140,6 @@ function cutOne(nA, nB, dev) {
   r.X1_dev = String(dev);
   let cortada = null;
   let nBin = 0;
-  // esa conexión no vuelve mientras dura X1 (Android 133 al rehacerla): el archivo solo puede seguir por la otra, que está viva
-  let sinRedial = false; const oDial = nA._dial.bind(nA);
-  nA._dial = function (mac, call) { if (sinRedial && norm(mac) === norm(nB.address)) { if (call && call.reject) call.reject('GATT 133', 'CONNECT_FAILED'); return; } return oDial.apply(null, arguments); };
-  const oCC = nA._connectClient.bind(nA);
-  nA._connectClient = function (peer) { if (sinRedial && peer === nB) return; return oCC.apply(null, arguments); };
   let x1Trozos = 0, x1Ventana = 0;
   A.win.Capacitor.Plugins.NexoBLE.sendBinary = function (o) { nBin++; const st = AS.outgoingStreams && AS.outgoingStreams.get(F1); if (st && !x1Trozos) { x1Trozos = (st.chunks || []).length; x1Ventana = st.windowSize || 0; } const p = oSB.apply(this, arguments); if (nBin === 2 && !cortada) { cortada = cutOne(nA, nB, o.deviceId) || 'ninguna'; sinRedial = true; } return p; };
   const t0 = Date.now();
@@ -158,25 +173,9 @@ function cutOne(nA, nB, dev) {
   r.X4_sendMessage_codigo = x4;
   r.X4_not_connected = x4 === 'NOT_CONNECTED';
 
-  // T1 (condición 5): un TEXTO a la dirección que acaba de caer, con la otra conexión viva, sale por ella en < 5 s
-  r.T1_dos_conexiones = (await waitFor(() => { if (!nB.clients.has(norm(nA.address))) nB._connectClient(nA); if (!nA.clients.has(norm(nB.address))) nA._connectClient(nB);
-    return nA.clients.has(norm(nB.address)) && nA.serverConnected.has(norm(nB.initAddress)) && nA.serverNotif.get(norm(nB.initAddress)); }, 45000)) !== null;
-  await sleep(1500);
-  const oSM = A.win.Capacitor.Plugins.NexoBLE.sendMessage;
-  let cortT = null;
-  A.win.Capacitor.Plugins.NexoBLE.sendMessage = function (o) {
-    if (!cortT && /"type":"chat"/.test(String(o.message || '')) ) { cortT = cutOne(nA, nB, o.deviceId) || 'ninguna'; sinRedial = true; }
-    return oSM.apply(this, arguments);
-  };
-  await openChatWith(A, 'B'); sendText(A, 'texto T1');
-  r.T1_seg = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'texto T1'), 5000);
-  r.T1_cortada = cortT;
-  r.T1_llega_en_5s = r.T1_seg !== null && !!cortT && cortT !== 'ninguna';
-  A.win.Capacitor.Plugins.NexoBLE.sendMessage = oSM;
-  sinRedial = false;
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.emparejados && r.dos_conexiones && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_dos_conexiones && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
+  const ok = r.emparejados && r.dos_conexiones && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_colacruzada.txt'), logs.join('\n'));
   console.log('COLACRUZADA ' + JSON.stringify(r));
