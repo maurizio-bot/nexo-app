@@ -174,7 +174,9 @@ export const BLE_CONN_SCAN = {
     this.renderNewDeviceBar();
     this.renderContactsList();
     this.renderOnlineStrip();
-    this.togglePanel();
+    // 14-12: CERRAR «Agregar», no alternarlo: también se agrega con él cerrado (primeros pasos, permiso de Bluetooth 50 ms después) y
+    // togglePanel() lo abría sin que nadie lo pidiera, encima de lo que estuviera a la vista
+    if (this.elements.panel && this.elements.panel.classList.contains('active')) this.togglePanel();
   },
 
   // Fase 2 de Bluetooth, paso 3: aquí estaban la pausa por «sin servicio», el «¿está cerca?» y la conexión automática de la app (con

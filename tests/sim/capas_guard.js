@@ -75,7 +75,7 @@ const GUARD_SRC = String.raw`(function () {
   }
   // al momento (la capa puede cerrarse enseguida) y otra vez a los 60 ms (por si su estilo se pone después de añadirla)
   function later(n) {
-    var before = document.body ? Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n && shown(e); }) : []; // 30-11: solo lo que YA se veía (la pista de Estados salió y a los 60 ms la prueba abrió «Agregar» por código: falso aviso en impostor.js)
+    var before = document.body ? Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n && shown(e) && onScreen(e); }) : []; // 30-11: solo lo que YA se veía (la pista de Estados salió y a los 60 ms la prueba abrió «Agregar» por código: falso aviso en impostor.js). 14-12 (estadostiktok #3368): «Agregar» cerrado está montado y sin ocultar pero corrido afuera; sin onScreen contaba como ya a la vista y volvía el mismo falso aviso
     check(n, before); setTimeout(function () { check(n, before); }, 60);
   }
   function start() {
