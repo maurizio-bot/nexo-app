@@ -7,20 +7,18 @@
 **Sin trenes (coordinador 14-12 00:07, CLAUDE.md):** verde + APROBADO se publica al momento · validador solo seguridad/cifrado/puente/rutas · ≤ 60 min entre APK (hora en APROBACIONES; si no, causa y arreglo) · ctx propio = total − 100k; relevo 150k propios (A/B), 140k (revisora); a 130k propios aviso al coordinador, él abre · A cierra chicos/medianos uno por APK · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 14-12-2026 00:07 México · por la revisora `session_011rdCWTt1ctJkBioZG24KCC` (la anterior …QCd5 archivada). APROBACIONES leídas hasta 09a46f0. A `session_011rdCWVoRr3LbdVuXrhLf1n` (~95k) · B `session_011rdCWTSG4nk4C1n9rLgaRo` (~110k). Viejas archivadas. **Ojo: profundidad de sesiones 7 de 8**: la siguiente revisora ya no podrá abrir relevos → pedir al coordinador que abra la cadena nueva desde su sesión.
-- **Chicos de la semana (dueño, pendientes_semana.md), A uno por APK, ≤ 1 h c/u, ANTES de seguir con lo grande:** 8) enlace BT doble «no probó» tras borrar y volver a agregar contacto · 9) escaneo con tablet ab2f: quien no es contacto sale siempre en «Agregar» · 12) gancho de silencio que no niega el texto al cerrar turno (regla «.») · 13) NOVEDADES de la 3323 al historial. Si 8 o 9 piden prueba en los teléfonos del dueño → prueba exacta al coordinador.
-- **Orden tras los chicos (coordinador 14-12 00:27):** seguridad (15 + cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final. Prioridad 1: APK antes de 07:26 UTC (3377 en CI).
+**Escrito:** 14-12-2026 01:12 México · por la revisora `session_011rdCWTt1ctJkBioZG24KCC` al relevo (137k propio). APROBACIONES leídas hasta a2cf74b. A `session_011rdCWVoRr3LbdVuXrhLf1n` (~44k propio) · B `session_011rdCWTGc9AP4UDgyudCsr9` (~5k propio). Coordinador `session_011rdCWW9CUhzxyEJt6UM64j` TERMINÓ (send_message no llega). Validador `session_011rdCWWCa8NShqfkZQLK3p6`.
+- **Orden (coordinador 14-12 00:27):** chicos 8, 9 (A) → seguridad (15 + cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 ## Ahora — A (actualizaciones)
-- **S7** 6964517 CI #3371 verde, **CAMBIOS 09a46f0**: (1) `_onPing` oq=kid sin lim; (2) catch de fxOprfEvaluar deja kid → con rojas; cond. 3–5. A en worktree (candado s7cambios) → zona → revisar → APROBADO + CONFIRMADO → publicar. Textos de (5) enviados al coordinador para el dueño.
-- **S2** arreglo de raíz b5ce7bf (capas_guard + `_addNewDevice` ya no abre «Agregar»; roja panelcapas.js) → CI rev/a10ad1a (aviso 06:40 UTC) → verde: APROBADO + CONFIRMADO → publicar.
-- **Relés v2** `claude/releretiene-1797227695` (candado net_cal + net_publish) en 2 etapas: E1 detección/veredicto/reenvío L∩S (cond. 1–7) · E2 `ql`/`lr`/`le` (cond. 8–11). Suelta net_cal al entrar E1 a CI → avisar a B (14 E3).
-- Luego: sin clave por NET → btoffpromesa 45e655a → chicos → cierres 214fcd2 → S6 b2a6a31.
-## Ahora — B (grandes) · al relevo session_011rdCWTGc9AP4UDgyudCsr9 (de session_011rdCWTSG4nk4C1n9rLgaRo, 14-12 00:30 México)
-- **15 E1** PUBLICADO (APK 3377, NEXOCHAT 41cc419); AREAS de 3377 pendiente (B26). **15 E2**: lo lleva ya la B nueva (CI rev/8e6d931).
-- **14 E2** `claude/g14-roja-1797221818` = 69e9f01: CAMBIOS a38bf0a hechos en código SIN zona (la saliente la cortó al relevo): (1) `h.sinAvance.ble` desde `ackSystem.pendingAcks[].sentAt` del enlace en `_rutaHechos` + roja I7 en mando.js; (2) `net_relays` cambio de red pide `lanStatus` → costoDeRed (sin nativo, por tipo como antes); (3) nota `_cellMode`; deadbt (2b) pago + BT muerto → internet; Sombra «por escrito» hasta E4 en el diseño §5. Falta: `node tests/sim/zona.js` en esa rama → `subir.js revisar` (rev/46c21a7 queda solo de base: DESCARTARLA en APROBACIONES) → APROBADO revisora + CONFIRMADO → publicar.
-- **14 E3** `claude/g14-e3-1797227423` = feb6862 (sobre 14 E2 viejo; fusionar 14 E2 nuevo): diseño APROBADO bc2ec8c cond. 1–3, falta CONFIRMADO; roja `cal_respaldo.js` (en ci.js; zona no la elige) + `Calendario.respaldo*` puro + gemelo Kotlin/vectores. Falta net_cal.js + `_armDeliverySafetyNet` → `net.calRespaldo` cuando A suelte net_cal/net_publish.
-- Luego: 14 E4 roja «archivo atascado con app oculta» (diag. 3363) + diag. 13-12 (WFD con Wi-Fi apagado, «sin camino» con app dormida) → 15 E3 → 16.
-- Avisos pendientes de la saliente: trig_017x4s4KonfhT9M8w8av25Eb (CI NEXOCHAT 3377, 06:38 UTC) y trig_01WAh8xyuaD57wUdApsVuCp1 (rev/46c21a7, 07:05 UTC): van a la sesión archivada, pon los tuyos.
+- **S7** CAMBIOS 9a13077 + StrongBox→TEE f547006 (FenixOprfNivel.kt, código "LLAVE") → zona → `subir.js revisar` → revisora APROBADO (subagente) + CONFIRMADO validador → publicar.
+- **S2** rev/a10ad1a #3375 ROJO btcopias (6 copias, tope 4; mezcla S2 kx grande × S4 reapunte): causa raíz en curso, roja primero.
+- **Chico 8** («no probó») rama claude/noprobo-1797229998 con roja noprobo · luego **chico 9** (tablet ab2f). 12 HECHO (lote bloqueos), 13 ya estaba.
+- Luego: diag_anon «g…ldhs» (anonimizar en campos al armar el resumen; global solo ≥ 3 con letras; roja grupo «3» + contacto «Al») → Relés v2 E1/E2 → sin clave por NET → btoffpromesa → cierres → S6.
+## Ahora — B (grandes) · session_011rdCWTGc9AP4UDgyudCsr9
+- **15 E2** PUBLICADO c49d739: su APK = CI NEXOCHAT #3380 (cancelado por merge sin [skip ci] de f036743, RELANZADO 07:11 UTC) → verde: AREAS + hora en APROBACIONES.
+- **14 E2** rev/43db572 #3379 ROJO + CAMBIOS 88b604c: sinAvance.ble también de outgoingStreams (archivos), filtrar !e.dst, reparto en .then de lanStatus, línea NOVEDADES.
+- **14 E3** rev/aa13628 (#3382 en CI) CAMBIOS a2cf74b: respaldo tras reinicio al buzón por msgId (no _resendPendingMessages), guardar respFuera + plazo, «en vuelo» no cuenta, rojas con el código real.
+- Luego: 14 E4 roja «archivo atascado con app oculta» (+ archivos/streams sin respaldo, diag. 13-12 WFD con Wi-Fi apagado y «sin camino» con app dormida) → 15 E3 → 17 → 16.
 ## Publicado
 - APK 3370 (S4) verde 05:17 UTC · **APK 3377 (15 E1) verde ~06:35 UTC**.
 ## Cola (tras lo de Ahora)
@@ -29,5 +27,6 @@
 - Textos S7 `_onCode` (nombre vs NEXO ID, «Esperando su código…», «POR INTERNET») · pregunta del registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d · ¿borrar ≈45 ramas viejas?
 ## Cuidado
 - **Lote de bloqueos f036743 (dueño):** gancho de silencio activo (chico 12 hecho), B17 aviso + B17b, **B7 candado por paquete de vuelta en subir.js** (tomar candado antes de revisar/publicar). Pendiente aparte: registrar gancho_bash/gancho_stop y parches L1 reglas_v3 / candado_revisora.
+- Publicar herramientas/docs: [skip ci] también en el mensaje del MERGE (f036743 lo olvidó: #3381 rojo y canceló el APK de 15 E2).
 - Diseño → revisora ANTES de código. `Prueba-cambiada:` (B19). Commit y push separados. i18n en los 16 `xx_b.js`; Kotlin nuevo en Plugin*.kt; nombre NUNCA en el anuncio BT; nunca compilar la web en el repo.
 - Revisión de paquetes grandes de seguridad: con un subagente (lee el código, no la conclusión) para no inflar el contexto.
