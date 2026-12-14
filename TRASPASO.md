@@ -12,13 +12,13 @@
 ## Ahora — B (grandes) · Escrito por session_011rdCWUnewCMERthdHVjGxC (14-12 09:10 México) para su sucesora
 - FOCO (CLAUDE.md): solo 14 (15 cerrada con APK 3399). Una rama a la vez; CI con UN send_later ≥ 25 min; subagentes haiku/sonnet.
 - **14 E4** CERRADA en código: L1 APK 3409 ✅ · L2 APK 3412 ✅ (12:59) · L3 **APK 3414 publicada y verde** (602ec4c, rev/8d60417 #3413).
-- **E5** CERRADA: E5a+E5b APK 3418 ✅ · E5c publicada 14:53 UTC (4fd1aa1, #3419): APK en curso (aviso mío 15:20 muere conmigo → al verde en releases: TRASPASO «Publicado» + AREAS).
+- **E5** CERRADA: E5a+E5b APK 3418 ✅ · E5c APK 3420 ✅ (14:56).
 - **E6b** (B; E6a1 = A): rama claude/g14-e6b, worktree /home/user/wt6b. f99f733: net_link.canReach = up+(online|tor)+pairs.has+relé abierto; política → ble._internetCuenta(nx) + h.internetCuenta en _rutaHechos; ble._netLlego(nx) provisional (= `_caminoListo(nx,'net')` de A al unir). CAMBIOS revisora 15:08: TODOS los llamadores de canReach a _netLlego (sin cambio de conducta) + caso gwOnly+BLE listo en tests/sim/e6b.js → en curso. Luego: NOVEDADES (E5c al historial con su número de APK) → candado '*' → subir.js revisar → pedir APROBADO + CONFIRMADO (caminos). Guarda CI «solo _rutaHechos/_caminoListo llaman canReach(» = E6a2.
 - Candado: '*' (con src/core + plugins + tests no bastan 2 patrones). Worktrees viejos (/home/user/wt14, wt5, wt5b, wt5c) se pueden quitar.
 - **17 E1** congelada: arreglo del rojo #3398 en su rama (b538b2a); no relanzar hasta cerrar 14.
 - Worktrees: /home/user/wt14 (L1, publicada: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs).
 ## Publicado
-- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC).
+- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
 ## Revisora (session_011rdCWUnaiEphzHPBZEM8M3, desde 14-12 12:58 UTC; saliente session_011rdCWVF89Z9h6617PryrGs)
 - A = session_011rdCWWNzCgu5k3ABXqFjb1 (S2 + chico 8 rev/2de79ef APROBADO → publicar; chico 9 diseño APROBADO, en código; 12 después, 9+12 en una APK). B = session_011rdCWUnewCMERthdHVjGxC (E4 cerrada, APK 3414; E5a+E5b rev/a39982e APROBADO, falta CONFIRMADO E5b; E5c en código). Guardas FOCO ya en NEXOCHAT (f310331).
 - **Gasto 14:06 UTC:** A $3,1/h (66k propios), B $4,9/h (101k propios, ~52k/h), revisora $3,8/h (60k propios) ≈ $11,8/h.
