@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "d181d7d3-3310-513e-8491-f159c7d08de0",
+   "tema": "palomitas",
+   "archivos": [
+    "src/",
+    "tests/"
+   ],
+   "at": "2026-12-14T21:34:06.865Z",
+   "vivo": "2026-12-14T21:34:06.865Z"
+  }
+ ]
 }
