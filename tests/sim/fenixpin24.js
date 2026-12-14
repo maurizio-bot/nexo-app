@@ -1,0 +1,124 @@
+// S7b · P-24 (seguridad 3341; diseño S7 APROBADO c25b8ea, cond. 3 de la revisora DECIDIDA en el relevo: «contador roto = bloqueado + llave
+// OPRF de uso limitado `setMaxUsageCount` contada en KeyMint y rotada tras éxito; sin hardware, residual en INVESTIGACION»).
+// Causa raíz: el contador de intentos del PIN del guardián (src/fenix/fenix_oprf.js `_opCont`) vive en un archivo de la app. (1) Si el
+// archivo está dañado y sin copia, `_opCont` «empieza de cero» (fenix_oprf.js:104): el atacante que lo rompa recupera los 10 intentos.
+// (2) Quien escribe los archivos del guardián (root, copia de seguridad repuesta) puede REPONER el contador viejo (n = 0) y seguir
+// probando PINs: firmarlo no sirve contra la vuelta atrás. Lo único que el que escribe archivos no puede reponer es el contador del chip:
+// KeyMint (Android 12+) cuenta los usos de una llave con `setMaxUsageCount` y la inutiliza al agotarlos (como el contador de intentos
+// del Secure Element que usa Signal SVR/«PIN» con SGX, o el límite de intentos de Titan M / StrongBox Weaver).
+//  R  roto: el contador dañado y sin copia → el guardián contesta 'bloq' y el Keystore NO evalúa (antes: empezaba de cero).
+//  V  vuelta atrás: 10 intentos fallidos → bloqueado; se repone el archivo viejo (principal y copia, n = 0) → el teléfono nuevo no logra
+//     más evaluaciones del Keystore que las que permite la llave (≤ FX_OPRF_MAX en total, contando las de antes de reponer).
+//  L  la llave se pide con usos limitados: fxOprfLlave({ alias, usos }) con usos entre FX_OPRF_MAX y FX_OPRF_MAX + 3 (la prueba de
+//     creación y el alta del dueño también gastan) — y el Kotlin (FenixOprf.kt) la crea con setMaxUsageCount(usos).
+//  E  rotada tras éxito: una prueba de éxito válida ('fk') renueva la llave (la vieja se borra o se crea otra con usos completos):
+//     el dueño de verdad no se queda con una llave casi gastada; una prueba falsa no rota nada.
+// Réplica del Keystore con setMaxUsageCount: el mock de abajo descuenta en cada evaluación y rechaza al llegar a 0 (como KeyMint:
+// «KeyPermanentlyInvalidatedException» / la llave se borra).
+// Uso: node fenixpin24.js <dir_build>
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const nodeCrypto = require('crypto');
+const { importSrc } = require('./srcmod');
+
+(async () => {
+  const r = { prueba: 'fenixpin24' }, fallos = [];
+  const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + info : '')); };
+  let clock = Date.now(); const realNow = Date.now; Date.now = () => clock;
+  global.window = global;
+  if (!global.crypto) global.crypto = nodeCrypto.webcrypto;
+  // --- archivos de la app (lo que un atacante con root o una copia repuesta puede reescribir) ---
+  const files = new Map();
+  // --- Keystore con usos contados por el chip (fuera del alcance de los archivos) ---
+  const ks = new Map(); // alias → { priv, usos (null = sin límite) }
+  const llamadasLlave = [];
+  let evaluadas = 0;
+  const ecdh = (priv) => { const e = nodeCrypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(priv, 'hex')); return e; };
+  global.Capacitor = { Plugins: { NexoBLE: {
+    loadFromFile: async ({ filename }) => (files.has(filename) ? { exists: true, content: files.get(filename) } : { exists: false }),
+    saveToFile: async ({ filename, content }) => { files.set(filename, content); return {}; },
+    deleteFile: async ({ filename }) => { files.delete(filename); return {}; },
+    fxOprfInfo: async () => ({ disponible: true, sb: false }),
+    fxOprfLlave: async (a) => {
+      llamadasLlave.push(JSON.parse(JSON.stringify(a)));
+      if (!ks.has(a.alias)) { const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); ks.set(a.alias, { priv: e.getPrivateKey('hex').padStart(64, '0'), usos: Number.isFinite(Number(a.usos)) && a.usos != null ? Number(a.usos) : null }); }
+      return { pub: ecdh(ks.get(a.alias).priv).getPublicKey('hex', 'uncompressed'), sb: false };
+    },
+    fxOprfEvaluar: async (a) => {
+      const k = ks.get(a.alias);
+      if (!k) throw new Error('sin llave');
+      if (k.usos !== null) { if (k.usos <= 0) { ks.delete(a.alias); throw new Error('KeyPermanentlyInvalidated: usos agotados'); } k.usos--; }
+      evaluadas++;
+      return { x: ecdh(k.priv).computeSecret(Buffer.from(String(a.punto), 'hex')).toString('hex') };
+    },
+    fxOprfBorrar: async (a) => { ks.delete(a.alias); return { ok: true }; },
+  } } };
+  const M = await importSrc('fenix/fenix_oprf.js');
+  const { fenixOprfMixin, FX_OPRF_MAX, fxOprfPrueba } = M;
+  const OWNER = 'nxaaaaaaaa', ALIAS = 'nexo_fx_oprf_' + OWNER, FILE = 'nexo_fenix_oprf.json', COPIA = 'nexo_fenix_oprf_copia.json';
+  const B = () => { const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); return e.getPublicKey('hex', 'uncompressed'); };
+  const mkGuard = () => {
+    const ctl = [];
+    const g = Object.assign({}, fenixOprfMixin, {
+      opNivel: 2, opPeers: new Map(), requests: new Map(),
+      store: { owners: { [OWNER]: { op: true, vk: nodeCrypto.randomBytes(32).toString('hex') } } },
+      _ctl(dev, o) { ctl.push(JSON.parse(JSON.stringify(o))); },
+      _ctlOk: async () => true,
+    });
+    g.requests.set('rq1', { answered: true, o: OWNER, net: false, direct: true });
+    return { g, ctl };
+  };
+  const intento = async (G) => { const n0 = G.ctl.length; await G.g._onOprfEval({ type: 'fe', rid: 'rq1', o: OWNER, B: B() }, 'nxnnnnnnnn', 'AA:BB:CC:DD:EE:01', {}); return G.ctl.slice(n0).pop() || {}; };
+  // el dueño da de alta su llave (firmado): crea la llave en el Keystore
+  const altaDueno = async (G) => { const b = B(); await G.g._onOprfEval({ type: 'fe', en: 1, o: OWNER, n: 'az.' + M.fxOprfHuella(b), B: b }, OWNER, 'AA:BB:CC:DD:EE:02', {}); };
+
+  // L: la llave se pide con usos limitados
+  let G = mkGuard();
+  await altaDueno(G);
+  const ll = llamadasLlave[0] || {};
+  ok('L_llave_con_usos', Number.isFinite(Number(ll.usos)) && ll.usos != null && ll.usos >= FX_OPRF_MAX && ll.usos <= FX_OPRF_MAX + 3, JSON.stringify(ll));
+  const kt = fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/FenixOprf.kt'), 'utf8');
+  ok('L_kotlin_setMaxUsageCount', /setMaxUsageCount\s*\(/.test(kt) && /getInt\(\s*"usos"/.test(kt), 'FenixOprf.kt sin setMaxUsageCount(usos)');
+
+  // V: 10 fallos → bloqueado; reponer el archivo viejo (principal y copia) → no más evaluaciones que las de la llave
+  const viejoMain = files.get(FILE), viejoCopia = files.get(COPIA);
+  evaluadas = 0;
+  for (let i = 0; i < FX_OPRF_MAX; i++) { await intento(G); clock += 40 * 24 * 3600 * 1000; }
+  const bloq = await intento(G);
+  ok('V_bloqueado_a_los_10', bloq.err === 'bloq' && evaluadas === FX_OPRF_MAX, JSON.stringify({ err: bloq.err, evaluadas }));
+  // el atacante repone lo de antes (como restaurar una copia de seguridad o escribir con root) y reinicia la app
+  if (viejoMain != null) files.set(FILE, viejoMain); else files.delete(FILE);
+  if (viejoCopia != null) files.set(COPIA, viejoCopia); else files.delete(COPIA);
+  G = Object.assign(mkGuard(), {}); G.g._opc = null;
+  for (let i = 0; i < FX_OPRF_MAX; i++) { await intento(G); clock += 40 * 24 * 3600 * 1000; }
+  ok('V_reponer_no_da_mas_intentos', evaluadas <= FX_OPRF_MAX, 'evaluadas en total=' + evaluadas + ' (tope ' + FX_OPRF_MAX + ')');
+
+  // R: contador dañado y sin copia → bloqueado, sin evaluar
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G);
+  files.set(FILE, '{roto'); files.delete(COPIA);
+  G = mkGuard(); evaluadas = 0;
+  const rr = await intento(G);
+  ok('R_roto_es_bloqueado', rr.err === 'bloq' && evaluadas === 0, JSON.stringify({ err: rr.err, evaluadas }));
+
+  // E: rotada tras éxito (y una prueba falsa no rota)
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G);
+  for (let i = 0; i < 3; i++) { await intento(G); clock += 40 * 24 * 3600 * 1000; }
+  const fr = await intento(G);
+  const usosAntes = ks.has(ALIAS) ? ks.get(ALIAS).usos : null;
+  await G.g._onOprfProof({ type: 'fk', rid: 'rq1', o: OWNER, pr: 'ff'.repeat(32) });
+  const trasFalsa = ks.has(ALIAS) ? ks.get(ALIAS).usos : null;
+  G.g.requests.get('rq1').ch = fr.ch;
+  await G.g._onOprfProof({ type: 'fk', rid: 'rq1', o: OWNER, pr: fr.ch ? fxOprfPrueba(G.g.store.owners[OWNER].vk, fr.ch) : '' });
+  const trasBuena = ks.has(ALIAS) ? ks.get(ALIAS).usos : 'borrada';
+  ok('E_falsa_no_rota', usosAntes !== null && trasFalsa === usosAntes, JSON.stringify({ usosAntes, trasFalsa }));
+  ok('E_rotada_tras_exito', trasBuena === 'borrada' || (Number.isFinite(trasBuena) && trasBuena >= FX_OPRF_MAX), JSON.stringify({ usosAntes, trasBuena }));
+
+  Date.now = realNow;
+  r.fallos = fallos;
+  r.resultado = fallos.length ? 'FALLO' : 'OK';
+  console.log('FENIXPIN24 ' + JSON.stringify(r));
+  process.exit(fallos.length ? 1 : 0);
+})().catch((e) => { console.log('FENIXPIN24 ' + JSON.stringify({ prueba: 'fenixpin24', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
