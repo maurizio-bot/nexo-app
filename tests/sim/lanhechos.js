@@ -26,10 +26,11 @@ const { importSrc } = require('./srcmod');
   // f: { ble, net, maloBle, maloNet, link: {...} }
   const mk = (f) => {
     const b = { localNexoId: 'nx1n36c283' };
-    ['_rutaHechos', '_caminoListo'].forEach((k) => { b[k] = bleStartup[k]; });
+    ['_rutaHechos', '_caminoListo', '_lanLlego'].forEach((k) => { b[k] = bleStartup[k]; });
     b._bleReadyFor = () => (f.ble ? 'AA:BB:CC:DD:EE:01' : null);
     b.net = { canReach: () => !!f.net, gwOnly: () => false };
-    b.calidad = { malo: (nx, c) => !!((c === 'ble' && f.maloBle) || (c === 'net' && f.maloNet)) };
+    // f.pruebaBle: el Bluetooth en prueba cuenta MALO salvo con { sinPrueba } (como calidad_live); f.maloLan: «m» por cq sin degraded
+    b.calidad = { malo: (nx, c, op) => !!((c === 'ble' && (f.maloBle || (f.pruebaBle && !(op && op.sinPrueba)))) || (c === 'net' && f.maloNet) || (c === 'lan' && f.maloLan)) };
     const lan = new LanLink(b); b.lan = lan;
     lan.links.set(NX, Object.assign({ up: true, verified: true, routable: true }, f.link || {}));
     return b;
@@ -69,6 +70,18 @@ const { importSrc } = require('./srcmod');
     ok('E6r5_sano_sin_prueba', !(hn.prueba && hn.prueba.lan) && !hn.malo.lan);
     // (vi)
     ok('vi_wifi_bueno_con_internet_si', mk({ net: true })._caminoListo(NX, 'lan') === true && mk({ net: true }).lan.canReach(NX) === true);
+    // CAMBIOS c166ab7: los llamadores de hoy (lan.canReach = ble._lanLlego) conservan la conducta vieja EXACTA
+    const ba = mk({ ble: true, maloLan: true });
+    ok('E6c_a_calidad_m_sin_degraded_ble_sano_si', ba.lan.canReach(NX) === true && ba._lanLlego(NX) === true);
+    const bb = mk({ ble: true, pruebaBle: true, link: { degraded: true } });
+    // (c) del validador 7b3c49d: calidad «m» del Wi-Fi con degraded aún false y BLE sano → sí (degraded sale del latido con anti-brincos)
+    const bc = mk({ ble: true, maloLan: true, link: { degraded: false } });
+    ok('E6c_c_m_sin_degraded_aun_si', bc.lan.canReach(NX) === true);
+    // coste (validador 2): _caminoListo no recorre lo pendiente (sinAvance)
+    const bz = mk({ ble: true }); let leidos = 0;
+    bz.ackSystem = { get pendingAcks() { leidos++; return new Map(); }, get outgoingStreams() { leidos++; return new Map(); } };
+    bz._caminoListo(NX, 'lan'); ok('E6c_coste_sin_sinAvance', leidos === 0, leidos);
+    ok('E6c_b_degradado_ble_en_prueba_si', bb.lan.canReach(NX) === true && bb._lanLlego(NX) === true);
     // los otros caminos: sí si están; no si no
     const bo = mk({ ble: true, net: true });
     ok('E6r2_otros_caminos', bo._caminoListo(NX, 'ble') === true && bo._caminoListo(NX, 'net') === true && mk({})._caminoListo(NX, 'net') === false);

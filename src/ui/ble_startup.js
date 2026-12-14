@@ -247,7 +247,7 @@ export const bleStartup = {
     try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}
     // Grande 14 E2, CAMBIOS (1) a38bf0a: cuánto lleva el Bluetooth SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace):
     // con datos de pago, pasado sinAckMs elegir() sube a internet (que llegue manda sobre el ahorro). Sin esto nunca subía.
-    if (bt) {
+    if (bt && !(opts && opts.ligero)) { // E6a1 (CAMBIOS 7b3c49d del validador, 2): _caminoListo no recorre lo pendiente
       try {
         var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
         var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
@@ -275,8 +275,11 @@ export const bleStartup = {
   // con los mismos hechos que elegir(). Sí si «llego» y no está en prueba (recheck/margen de un corte: cede a CUALQUIER otro camino listo,
   // como 3069/3022) ni MALO (cede solo a otro que no esté MALO, regla E3 de elegir y lanmalo.js); si es el ÚNICO camino, sí siempre
   // (nunca cerrar caminos). «No llego» (p. ej. Wi-Fi `up` sin comprobar) es no aunque sea el único.
+  // E6a1 (CAMBIOS c166ab7): compatibilidad para los llamadores de hoy: la regla vieja exacta de lan.canReach (barata: sin _rutaHechos).
+  // Vive junto a _caminoListo (y _netLlego de E6b); E6a2 pasa los llamadores a _caminoListo, medido.
+  _lanLlego(nx) { try { return !!(this.lan && this.lan.canReach(nx)); } catch (e) { _rutaErr(this, 'lanLlego', e); return false; } },
   _caminoListo(nx, camino) {
-    var h; try { h = this._rutaHechos(nx); } catch (e) { _rutaErr(this, 'caminoListo', e); return false; }
+    var h; try { h = this._rutaHechos(nx, { ligero: true }); } catch (e) { _rutaErr(this, 'caminoListo', e); return false; }
     if (!h[camino]) return false;
     var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c]; }), malo = h.malo || {}, pr = h.prueba || {};
     if (!otros.length) return true;

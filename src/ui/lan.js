@@ -153,12 +153,13 @@ export class LanLink {
     var l = this.links.get(_nid(nexoId)); if (!l) return null;
     return { recheck: !!(l.rechecking && Date.now() < l.rechecking), gracia: !!(!l.up && l.graceUntil), degradado: !!l.degraded };
   }
-  // ¿Es el Wi-Fi el camino para este contacto? E6a1: lo responde el decisor único `_caminoListo(nx, 'lan')` con los hechos de arriba
-  // (los llamadores pasan a _caminoListo en E6a2…). Sin él (pruebas sueltas), la regla de siempre de abajo.
+  // ¿Es el Wi-Fi el camino para este contacto? (también durante el margen tras un corte: se espera a que vuelva)
+  // Con mala señal se deja el Wi-Fi solo si hay otro camino (2760, regla del dueño: internet; si no, Bluetooth); si no,
+  // un Wi-Fi lento es mejor que nada. E6a1 (CAMBIOS c166ab7): conducta vieja EXACTA para los llamadores, vía ble._lanLlego;
+  // el decisor nuevo (_caminoListo) entra en los llamadores en E6a2…, medido.
   canReach(nexoId) {
     var nx = _nid(nexoId), l = this.links.get(nx);
     if (!l || !l.routable) return false;
-    if (this.ble && typeof this.ble._caminoListo === 'function') return !!this.ble._caminoListo(nx, 'lan');
     // 3069: comprobándose otra vez tras un desfase de cifrado (recheck): lo nuevo va por otro camino si lo hay (el otro, recién
     // arrancado, aún no da por bueno este Wi-Fi y descarta lo que le llegue por él)
     if (l.rechecking && Date.now() < l.rechecking && this._otherPath(nx)) return false;

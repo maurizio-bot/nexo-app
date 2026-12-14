@@ -142,8 +142,10 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
   - **E6a1** (A): `lan.llego(nx)` = `routable` (cond. 9: `up` sin comprobar es «no llego»); `lan.estado(nx)` → {recheck, gracia,
     degradado}; `_rutaHechos` usa llego y pasa recheck/gracia a `h.prueba.lan` y degradado a `h.malo.lan`; `_caminoListo(nx, camino)`
     (ble_startup.js) es EL decisor de «¿sirve ya?»: no si no llego; sí si es el único camino (cond. 2); en prueba cede a cualquier otro;
-    MALO cede solo a otro no MALO (regla E3). `lan.canReach` queda como envoltorio de `_caminoListo` (llamadores sin tocar). Nota: el
-    Wi-Fi MALO medido por calidad (no solo `degraded`) también cede ahora a otro no MALO, igual que en `elegir()`. Roja: `lanhechos.js`.
+    MALO cede solo a otro no MALO (regla E3). CAMBIOS c166ab7: los llamadores conservan la conducta vieja EXACTA (`lan.canReach` sin
+    tocar, vía `ble._lanLlego(nx)`, barato, sin `_rutaHechos`); el cambio de conducta (calidad «m» sin `degraded`, BLE en prueba con
+    `sinPrueba`) entra en E6a2, medido. Rojas: `lanhechos.js` (E6r1–r5, vi, E6c a/b). `_lanLlego` y `_netLlego` (E6b) viven junto a
+    `_caminoListo`; quien publique segundo junta.
   - **E6a2…** (A): los ~40 llamadores a `_caminoListo` en lotes de ≤ 5 archivos; llamadas (calls.js, call_merge.js, group_call.js) en
     lote propio con su prueba; `_otherPath` se quita solo con la prueba del ciclo lan↔net en verde (cond. 3); guarda en CI: en src/ solo
     `_rutaHechos`/`_caminoListo` llaman `canReach(` de lan y net (cond. 10).
