@@ -144,9 +144,19 @@ export const netCal = {
   calRespaldo(nx, id, seq, now, o) {
     o = o || {};
     var cal = this._cal();
-    if (!cal.respaldo({ msgId: this._calKey(nx, id), nx: nx, seq: seq, oculto: !!o.oculto, llamada: !!o.llamada }, now)) return false;
+    var q = { msgId: this._calKey(nx, id), nx: nx, seq: seq, oculto: !!o.oculto, llamada: !!o.llamada };
+    if (o.tipo === 'ARCHIVO') { q.tipo = 'ARCHIVO'; q.total = o.total; q.conf = o.conf; q.p90 = o.p90; } // 14 E4a: flujo Bluetooth de archivo
+    if (!cal.respaldo(q, now)) return false;
     this._calSave(); this._calRespArm(now);
     return true;
+  },
+  // 14 E4a: cada ACK del flujo (lo confirmado de corrido y el total); el calendario decide si corre el plazo (cond. 6)
+  calRespaldoAvance(nx, id, conf, total, now, altMs) {
+    var cal = this._calI;
+    if (!cal) return false;
+    var ok = cal.respaldoAvance(this._calKey(nx, id), conf, total, now || Date.now(), altMs);
+    if (ok) this._calRespArm(now || Date.now());
+    return ok;
   },
   // El sobre que está subiendo ahora (para quien la compuerta frena por «en vuelo»: recibe su mismo resultado)
   _calVueloPon(nx, id, p) {
@@ -173,11 +183,13 @@ export const netCal = {
     var cal = this._cal(), self = this, ble = this.ble;
     if (!ble || typeof ble._respaldoSale !== 'function') { this._calRespArm(now); return 0; }
     var l = cal.respaldos(now);
-    var fin = function(k, ok) { cal.respaldoResultado(k, ok, Date.now()); self._calSave(); self._calRespArm(Date.now()); };
+    // CAMBIOS (C) 843c17b: 'sin_sobre' = bien sin usar el buzón (ya entregado o siguió en vivo por otro camino): devuelve el hueco del cupo
+    var fin = function(k, ok, sinSobre) { cal.respaldoResultado(k, ok, Date.now(), sinSobre); self._calSave(); self._calRespArm(Date.now()); };
     l.forEach(function(x) {
       var id = x.msgId.slice(x.msgId.indexOf('|') + 1);
-      var p; try { p = ble._respaldoSale(x.nx, id, x.seq); } catch (e) { p = Promise.resolve(false); }
-      Promise.resolve(p).then(function(ok) { fin(x.msgId, ok !== false); }, function() { fin(x.msgId, false); });
+      // 14 E4a: un flujo de archivo lo lleva elegir() sin Bluetooth (ble._respaldoArchivo); false = no hay otro camino: se re-arma
+      var p; try { p = x.tipo === 'ARCHIVO' ? (typeof ble._respaldoArchivo === 'function' ? ble._respaldoArchivo(x.nx, id) : false) : ble._respaldoSale(x.nx, id, x.seq); } catch (e) { p = Promise.resolve(false); }
+      Promise.resolve(p).then(function(ok) { fin(x.msgId, ok !== false, ok === 'sin_sobre'); }, function() { fin(x.msgId, false); });
     });
     if (l.length) this._calSave();
     this._calRespArm(now);

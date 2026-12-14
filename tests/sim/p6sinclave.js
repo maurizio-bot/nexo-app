@@ -27,7 +27,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const b = Object.assign({}, BLE_KEY_METHODS, {
     localNexoId: 'nxa0000001', getBLEContacts: () => contactos,
     _sendKx: () => { kx.push(Date.now()); }, _sendKxRouted: () => { kx.push(Date.now()); },
-    _noteWakePending: (nx) => { toques.push(nx); }, _resendPendingMessages: (nx) => { reenvios.push(nx); },
+    _noteWakePending: (nx) => { toques.push(nx); }, _resendPendingMessages: (nx) => { reenvios.push(nx); }, _avisar(nx, m, ms) { var s = this; return ms == null ? s._resendPendingMessages(nx) : setTimeout(function() { try { s._resendPendingMessages(nx); } catch (e) {} }, ms); }, // 14 E4 L1
   });
   const ack = Object.create(BleAckSystem.prototype);
   Object.assign(ack, { ble: b, pendingAcks: new Map(), maxRetries: 5, _dispatchStatus: (id, st) => estados.push(st), _btAckWait: () => 0, _onAckTimeout: () => {},

@@ -227,6 +227,8 @@ ChatStream.prototype._start0 = function() {
     }
     self._splitChunks();
     if (self.total === 0) { reject(new Error('Vacio')); return; }
+    // Grande 14 E4a: un archivo por Bluetooth directo entra al paso `respaldo` del calendario (si se queda sin ACK, elegir() sin Bluetooth)
+    try { if (self.ble && typeof self.ble._respaldoFlujo === 'function') self.ble._respaldoFlujo(self); } catch (e) {}
     // 17 (diagnósticos 19-11 21:34/21:48): un TEXTO por internet sale entero en UNA ventana. Con dos (8 + 2 trozos) el segundo
     // tramo esperaba la confirmación del primero; con los relés perdiendo lo que le llega a quien envía (S23 con datos y ahorro de
     // batería: no oía al S24 en ~17 min), se reenviaba el primero 8 veces, se abortaba y el otro tiraba lo incompleto («Assembly

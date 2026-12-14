@@ -206,8 +206,13 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
     const g = new FX.Fenix(gBle); g._saveStore = async () => {}; g.ent.signer = GK[0]; g.ent.ready = Promise.resolve();
     g.store.owners[A] = { idx: 1, share: 'a'.repeat(64), blob: 'x', bh: 'y', ep: 1, n: 3, t: 3, rv: 'bt' };
     g._ensureLink = async () => 'devN';
-    g._onRecoveryRequest(Object.assign({ rid: 'r' + files.length, pk: myPk, nm: 'Ana' }, { fe: { n: R.n, nk: A1.sk } }), 'nxnnnnnnn1', 'devN');
-    await g.answerRecovery('r' + files.length, A);
+    g._ctl = () => Promise.resolve();
+    const rid11 = 'r' + files.length;
+    g._onRecoveryRequest(Object.assign({ rid: rid11, pk: myPk, nm: 'Ana' }, { fe: { n: R.n, nk: A1.sk } }), 'nxnnnnnnn1', 'devN');
+    // S7a (Prueba-cambiada): el trozo solo sale con el código de la petición comparado (fqc → fqr → fqn y «El código coincide»)
+    await (g.requests.get(rid11) || {}).cP;
+    await g._onRecoveryCommitReply({ rid: rid11, nn: Buffer.alloc(16, 7).toString('base64') }, 'nxnnnnnnn1', 'devN');
+    await g.answerRecovery(rid11, A, true);
     const out = JSON.parse(Buffer.from((await e2e.e2eDecryptToB64(files[files.length - 1])).b64, 'base64').toString('utf8'));
     return !!(out.fa && out.fa.g === G[0] && out.fa.sig);
   };

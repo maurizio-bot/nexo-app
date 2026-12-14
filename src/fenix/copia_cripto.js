@@ -20,7 +20,15 @@
  * HKDF(L ‖ K_bt) (K_bt = la parte «en persona» que un guardián entrega solo tras confirmar por Bluetooth directo). L sola ya no abre.
  * Sin PIN ni guardianes, como antes (v1), y Ajustes lo dice. Límite: con L (Google + bloqueo de pantalla) el PIN se puede probar fuera
  * de línea (Argon2id lo frena, no lo impide); un guardián malicioso + Google abre (como ya abre «en persona» con 1 contacto).
+ *
+ * S7b · P-21 (prueba destructiva 3341; decisiones D y E del dueño): (1) L ya NO va en claro en `nexbeat_l`. Iba en el MISMO almacén que
+ * la cuenta cifrada, así que no añadía nada contra quien lee Block Store y daba la falsa idea de un segundo factor: el formato v3 envuelve
+ * M solo con HKDF(a2 | K_bt) atado al NEXO ID, sin L. (2) Con el perfil viejo PBKDF2 (600 000 vueltas, PIN de 6: ~5 h con 8 núcleos) la
+ * envoltura del PIN NO se arma (entradasBS) y lo ya subido con ese perfil se borra (copia_cuenta.copiaSync); al poner el PIN Argon2id se
+ * reescribe todo. Como Signal SVR / WhatsApp E2EE backup: nada que salga del teléfono deja probar PINs baratos. El v2 (con L) aún se LEE
+ * para no dejar sin cuenta a quien recupera con una copia de antes; cada sincronización lo reescribe en v3.
  */
+import { fxPinA2 } from './fenix_regla.js';
 export var FORMATO = 'nexbeat-copia';
 export var ITER = 600000;                 // PBKDF2-SHA256: lo recomendado hoy (OWASP 2023) para SHA-256
 export var BS_TROZO = 3900, BS_TROZOS = 14, BS_MAX = BS_TROZO * BS_TROZOS;
@@ -49,6 +57,11 @@ async function _claveDe(pass, kdf) {
 async function _candadoLlave(L, factor, uso) {
   var base = await _s().importKey('raw', _cat(unb64(L), factor), 'HKDF', false, ['deriveBits']);
   return new Uint8Array(await _s().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: _utf8(FORMATO + '|candado|v2'), info: _utf8(uso) }, base, 256));
+}
+// v3 (P-21): sin L; el factor (a2 o K_bt) y el NEXO ID
+async function _candadoLlave3(factor, uso, nx) {
+  var base = await _s().importKey('raw', factor, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await _s().deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: _utf8(FORMATO + '|candado|v3'), info: _utf8(uso + '|' + _nid(nx)) }, base, 256));
 }
 function _cat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
 function _hexU8(h) { var o = new Uint8Array(h.length / 2); for (var i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; }
@@ -96,23 +109,25 @@ export async function abrirArchivo(o, cred) {
   return { acc: acc, D: b64(D) };
 }
 
-/** Entradas de Block Store (nombre → base64). Sin la cuenta si no cabe (grande: true). */
+/** Entradas de Block Store (nombre → base64). Sin la cuenta si no cabe (grande: true). L ya no se usa (P-21, v3): se acepta por
+ *  compatibilidad de la llamada. El PIN con perfil PBKDF2 no se envuelve (P-21 decisión D). */
 export async function entradasBS(acc, L, candado, M) {
   var nx = _nid(acc.nexoId), g = null;
+  if (candado && candado.pin && !fxPinA2(candado.pin.i)) { candado = Object.assign({}, candado); delete candado.pin; }
   // Prueba destructiva 3247 (E): ya no se arma la copia ABIERTA (v1: la cuenta con L, y L en claro al lado). Sin candado, nada a Google.
   if (!(candado && M && (candado.pin || candado.kb))) throw new Error('sin candado: la cuenta no va a Google');
   // Seguridad 07-12 (B): con PIN de Fénix o guardianes, la cuenta va con M y M envuelta con L + (a2 del PIN | K_bt)
   if (candado && M && (candado.pin || candado.kb)) {
     g = {};
-    if (candado.pin) g.pin = { s: candado.pin.s, i: candado.pin.i, w: await _enc(await _candadoLlave(L, _hexU8(candado.pin.a2), 'pin'), unb64(M), _aad('gpin', nx)) };
-    if (candado.kb) g.kb = { w: await _enc(await _candadoLlave(L, _hexU8(candado.kb), 'kb'), unb64(M), _aad('gkb', nx)) };
+    if (candado.pin) g.pin = { s: candado.pin.s, i: candado.pin.i, w: await _enc(await _candadoLlave3(_hexU8(candado.pin.a2), 'pin', nx), unb64(M), _aad('gpin', nx)) };
+    if (candado.kb) g.kb = { w: await _enc(await _candadoLlave3(_hexU8(candado.kb), 'kb', nx), unb64(M), _aad('gkb', nx)) };
   }
-  var box = await _enc(unb64(g ? M : L), _utf8(JSON.stringify(acc)), _aad(g ? 'bs2' : 'bs', nx));
+  var box = await _enc(unb64(M), _utf8(JSON.stringify(acc)), _aad('bs2', nx));
   var raw = new Uint8Array(12 + unb64(box.ct).length); raw.set(unb64(box.iv)); raw.set(unb64(box.ct), 12);
   var out = {}, n = 0, grande = raw.length > BS_MAX;
   if (!grande) for (var i = 0; i < raw.length; i += BS_TROZO) out['nexbeat_c' + (n++)] = b64(raw.subarray(i, i + BS_TROZO));
-  out.nexbeat_l = b64(_utf8(JSON.stringify(g ? { v: 2, nx: nx, l: L, n: n, grande: grande ? 1 : 0, g: g } : { v: 1, nx: nx, l: L, n: n, grande: grande ? 1 : 0 })));
-  return { entradas: out, trozos: n, grande: grande, candado: !!g };
+  out.nexbeat_l = b64(_utf8(JSON.stringify({ v: 3, nx: nx, n: n, grande: grande ? 1 : 0, g: g })));
+  return { entradas: out, trozos: n, grande: grande, candado: true };
 }
 
 /** Lo que hay en Block Store: { nx, L, acc|null } o null si no hay nada nuestro. La cuenta solo si GCM la da por buena. */
@@ -120,16 +135,16 @@ export async function leerBS(entradas) {
   if (!entradas || !entradas.nexbeat_l) return null;
   var h;
   try { h = JSON.parse(new TextDecoder().decode(unb64(entradas.nexbeat_l))); } catch (e) { return null; }
-  if (!h || (h.v !== 1 && h.v !== 2) || !/^nx[0-9a-z]{8}$/.test(h.nx || '') || !h.l) return null;
+  if (!h || (h.v !== 1 && h.v !== 2 && h.v !== 3) || !/^nx[0-9a-z]{8}$/.test(h.nx || '') || (h.v !== 3 && !h.l)) return null;
   var acc = null;
   // Prueba destructiva 3248 (decisión B del dueño): la copia ABIERTA de una versión anterior (v1: la cuenta con L y L en claro al lado) ya
   // NO se abre: quien tuviera la cuenta de Google se llevaba la cuenta de Nexbeat sin preguntar nada. Se recupera con la contraseña de la
   // copia del teléfono o con Fénix (guardianes). Al sincronizar, la app la borra (copia_cuenta.copiaSync).
   if (h.v === 1) return { nx: h.nx, L: null, acc: null, viejo: true };
-  if (h.v === 2) {
-    // Con candado: nada se abre aquí; hace falta el PIN de Fénix o la confirmación de un guardián (bsAbrirCandado)
+  if (h.v === 2 || h.v === 3) {
+    // Con candado: nada se abre aquí; hace falta el PIN de Fénix o la confirmación de un guardián (bsAbrirCandado). v3 (P-21): sin L
     var g = h.g || {};
-    return { nx: h.nx, L: h.l, acc: null, candado: { pin: g.pin ? { s: g.pin.s, i: g.pin.i } : null, kb: !!g.kb }, _g: g, _n: h.n, _e: entradas };
+    return { nx: h.nx, L: h.v === 2 ? h.l : null, acc: null, candado: { pin: g.pin ? { s: g.pin.s, i: g.pin.i } : null, kb: !!g.kb }, _g: g, _n: h.n, _e: entradas, _v: h.v };
   }
   if (h.n > 0) {
     try {
@@ -152,7 +167,7 @@ export async function bsAbrirCandado(info, cred) {
   if (cred && cred.a2 && g.pin) tries.push([_hexU8(cred.a2), 'pin', g.pin.w, 'gpin']);
   ((cred && cred.kbs) || []).forEach(function(kb) { if (g.kb && /^[0-9a-f]{64}$/.test(kb)) tries.push([_hexU8(kb), 'kb', g.kb.w, 'gkb']); });
   for (var i = 0; i < tries.length && !M; i++) {
-    try { M = await _dec(await _candadoLlave(info.L, tries[i][0], tries[i][1]), tries[i][2], _aad(tries[i][3], nx)); } catch (e) { M = null; }
+    try { M = await _dec(info._v === 3 ? await _candadoLlave3(tries[i][0], tries[i][1], nx) : await _candadoLlave(info.L, tries[i][0], tries[i][1]), tries[i][2], _aad(tries[i][3], nx)); } catch (e) { M = null; }
   }
   if (!M) throw new Error('clave');
   var acc = null;

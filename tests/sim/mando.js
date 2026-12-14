@@ -144,7 +144,7 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
       /_rutaElegir\(uuid, 'text'/.test(sd), 'fuente');
     // I4: un error tipificado que manda cambiar mueve lo que iba por el Bluetooth al camino que elige elegir (nexo:ruta:error)
     const b4 = mk({ ble: true, net: true, malo: {} }); b4._btFallos = new Map([[NX, [{ at: Date.now(), causa: 'RADIO_APAGADA', tipo: 'SIN_CAMINO', de: 'radio_apagada' }]]]);
-    b4._deviceStates.get(MAC).since = Date.now() - 5000; const res4 = []; b4._resendPendingMessages = (nx) => res4.push(nx);
+    b4._deviceStates.get(MAC).since = Date.now() - 5000; const res4 = []; b4._resendPendingMessages = (nx) => res4.push(nx); b4._avisar = function (nx, m, ms) { var s = this; return ms == null ? s._resendPendingMessages(nx) : setTimeout(function() { try { s._resendPendingMessages(nx); } catch (e) {} }, ms); }; // 14 E4 L1
     b4._rutaError({ nx: NX, camino: 'ble', error: { causa: 'RADIO_APAGADA', tipo: 'SIN_CAMINO' } });
     ok('I4_error_cambia_ya', b4.relinks.join() === MAC + '>net:' + NX && res4.join() === NX && b4._resolveDeviceIdForNexoId(NX, false, 'text') === 'net:' + NX, b4.relinks.join() + ' / ' + res4.join());
     // I5 (diag 3302): los hechos separan la prueba del Bluetooth de su MALO medido y la decisión toma el Bluetooth en prueba
@@ -153,12 +153,14 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     const h7 = b7._rutaHechos(NX), d7 = b7._resolveDeviceIdForNexoId(NX, false, 'text');
     ok('I5_prueba_aparte_en_hechos', h7.malo.ble === false && !!(h7.prueba && h7.prueba.ble) && d7 === MAC, JSON.stringify(h7.malo) + " " + d7);
     // I6 (Grande 14 E2, cond. 5 del validador): los hechos marcan el Bluetooth SIN PROBAR (enlace del contacto con clave sin `proven` de S4);
-    // probado o sin clave (primer contacto, TOFU) no; sin foto del enlace no se sabe: como hoy
+    // probado o sin clave (primer contacto, TOFU) no; con clave y SIN foto del enlace todavía (arranque): sin probar (cond. 7 del validador ad4e595)
     const mac6 = MAC.replace(/:/g, '').toLowerCase(), b6 = (pv, key, foto) => { const b = mk({ ble: true, net: true, malo: {} }); b._contactKey = () => key;
       b._linkView = new Map(foto ? [[NX, { nx: NX, state: 'LISTO', all: ['c:' + mac6 + '|LISTO|247|1' + (pv ? '|1' : '|0')] }]] : []); return b._rutaHechos(NX); };
     const s6a = b6(false, 'k', true), s6b = b6(true, 'k', true), s6c = b6(false, null, true), s6d = b6(false, 'k', false);
-    ok('I6_sin_probar_en_hechos', !!(s6a.sinProbar && s6a.sinProbar.ble) && !(s6b.sinProbar && s6b.sinProbar.ble) && !(s6c.sinProbar && s6c.sinProbar.ble) && !(s6d.sinProbar && s6d.sinProbar.ble),
+    ok('I6_sin_probar_en_hechos', !!(s6a.sinProbar && s6a.sinProbar.ble) && !(s6b.sinProbar && s6b.sinProbar.ble) && !(s6c.sinProbar && s6c.sinProbar.ble) && !!(s6d.sinProbar && s6d.sinProbar.ble),
       JSON.stringify([s6a.sinProbar, s6b.sinProbar, s6c.sinProbar, s6d.sinProbar]));
+    const b6e = mk({ ble: true, net: true, malo: {} }); b6e._contactKey = () => 'k'; b6e._linkView = new Map();
+    ok('I6b_con_clave_sin_foto_no_ble_primero', b6e._resolveDeviceIdForNexoId(NX, false, 'text') !== MAC, String(b6e._resolveDeviceIdForNexoId(NX, false, 'text')));
     // I7 (Grande 14 E2, CAMBIOS (1) a38bf0a): con datos de pago, lo que salió por el Bluetooth sin ✓ pasado sinAckMs llena h.sinAvance y
     // elegir() sube a internet (archivo y texto); recién salido (sin pasar el plazo), el Bluetooth sigue primero para el texto
     const b7p = (hace) => { const b = mk({ ble: true, net: true, malo: {} }); b.net._metered = true;
@@ -173,7 +175,9 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     const b7s = (strm, pend) => { const b = mk({ ble: true, net: true, malo: {} }); b.net._metered = true;
       b.ackSystem.pendingAcks = new Map(pend || []); b.ackSystem.outgoingStreams = new Map(strm); return b; };
     const p7c = b7s([['f1', { deviceId: MAC, startTime: Date.now() - 20000 }]]), h7c = p7c._rutaHechos(NX);
-    const p7d = b7s([['f1', { deviceId: MAC, startTime: Date.now() - 20000, aborted: true }], ['f2', { deviceId: 'net:' + NX, startTime: Date.now() - 90000 }]],
+    const p7d = b7s([['f1', { deviceId: MAC, startTime: Date.now() - 20000, aborted: true }], ['f2', { deviceId: 'net:' + NX, startTime: Date.now() - 90000 }],
+      ['f3', { deviceId: MAC, startTime: Date.now() - 20000, meta: { dst: 'nxzzzzzzzz' } }], ['f4', { deviceId: MAC, startTime: Date.now() - 20000, meta: { fwd: true } }],
+      ['f5', { deviceId: MAC, startTime: Date.now() - 20000, meta: { type: 'fenix' } }]], // cond. 3 de 4eb2f59: flujos con dst/fwd y Fénix no cuentan
       [['m3', { deviceId: MAC, sentAt: Date.now() - 90000, dst: 'nxzzzzzzzz' }]]), h7d = p7d._rutaHechos(NX);
     ok('I7b_archivo_atascado_sube', !!(h7c.sinAvance && h7c.sinAvance.ble >= 20000) && p7c._resolveDeviceIdForNexoId(NX, false, 'file') === 'net:' + NX &&
       !(h7d.sinAvance && h7d.sinAvance.ble), JSON.stringify([h7c.sinAvance, h7d.sinAvance]));

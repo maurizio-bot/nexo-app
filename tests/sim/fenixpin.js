@@ -225,7 +225,11 @@ const MIN = 60000;
   r.R5_en_pausa_sin_empezar = st5.roto === 'roto' && !fxA().state && !nuevaLlave(L) && nat.A.files.get('nexo_fenix_roto.json') === 'xx';
   r.R5_rehacer = typeof fxA().fenixRehacer === 'function' && fxA().fenixRehacer() === true;
   r.R5_llave_nueva_s = await waitFor(() => !!(fxA().state && fxA().state.k && fxA().state.k !== kR5), 30000);
-  r.R5_llaves_viejas = !!(fxA().state && (fxA().state.oldKs || []).indexOf(kR5) >= 0 && (fxA().state.oldKs || []).indexOf(stA0.k) >= 0);
+  // S7b · P-18 (Prueba-cambiada): ya no se guardan TODAS las llaves viejas (como mucho 1 anterior; las demás solo mientras quede un
+  // segmento cifrado con ellas): se pide la de antes de rehacer y que TODOS los segmentos de A sigan abriendo (lo que las llaves cuidaban)
+  let segsAbren = false;
+  try { const ks = await fxA()._segKeys(), sg = (fxA().msgs || {}).segs || []; let n = 0; for (const g of sg) { const b = g.med ? nat.A.files.get(g.ref) : g.blob; try { await fxA()._segOpen(ks, b, g.id); n++; } catch (e) { /* no abre */ } } segsAbren = sg.length > 0 && n === sg.length; } catch (e) { segsAbren = false; }
+  r.R5_llaves_viejas = !!(fxA().state && (fxA().state.oldKs || []).indexOf(kR5) >= 0) && segsAbren;
   // B tiene una versión más nueva que la de A recién rehecho: A salta por encima y B acepta lo nuevo (antes: lo rechazaba para siempre)
   r.R5_salto_version_s = await waitFor(() => { const x = recB(); return !!(x && x.ep > epR5 && fxA().state && x.ep === fxA().state.ep); }, 90000);
 

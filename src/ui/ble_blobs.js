@@ -11,11 +11,12 @@ export const BLE_BLOB_METHODS = {
   // puntero VIGENTE (meta.blobPtr: ya vive en los relés —reenvío de algo recibido o enviado por el buzón—) va POR REFERENCIA
   // también a un contacto EN LÍNEA solo por internet (0 subidas); con Bluetooth/Wi-Fi listos sigue el camino local directo.
   // Devuelve la promesa del envío (✓ al guardarse el puntero) o null si no aplica.
-  _fileToBlobMailbox(nexoId, fileId, base64Data, meta, online) {
+  // `sinBle` (14 E4a, CAMBIOS (B) 843c17b): quien llama ya sabe que el Bluetooth no confirma (elegir() sin ble): su enlace «listo» no lo frena
+  _fileToBlobMailbox(nexoId, fileId, base64Data, meta, online, sinBle) {
     var self = this, nx = _normId(nexoId), net = self.net;
     if (!nx || !net || !self.ackSystem || typeof self.ackSystem._sendFileViaBlobMailbox !== 'function') return null;
     if (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)) return null;
-    if (typeof self._bleReadyFor === 'function' && self._bleReadyFor(nx)) return null;
+    if (!sinBle && typeof self._bleReadyFor === 'function' && self._bleReadyFor(nx)) return null;
     var byRef = pointerReusable(meta && meta.blobPtr);
     var bridged = typeof net.viaBridge === 'function' && net.viaBridge(nx); // puente parte 4: en línea, pero por un puente
     // 3128: EN LÍNEA solo por los relés (sin Tor directo) también va al buzón de archivos (ver _blobOnlineOk)
@@ -206,8 +207,8 @@ export const BLE_BLOB_METHODS = {
     var self = this, nx = _normId(from);
     console.log('[CITA] ' + nx + ' ya está (espera ' + (sig && sig.id) + '): saludo y reenvío lo pendiente en cuanto lo vea en línea');
     try { if (self.net && typeof self.net.greet === 'function') self.net.greet(); } catch (e) {}
-    setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 2500);
-    setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 15000);
+    self._avisar(nx, 'cita_lista', 2500);
+    self._avisar(nx, 'cita_lista', 15000);
   },
   _citaResolved(fileId) {
     if (!fileId) return;

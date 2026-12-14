@@ -22,11 +22,22 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: el registro de fallos y el diagnóstico ya no se pierden si el teléfono se apaga justo mientras se guardan.
+- Sin cambios visibles: el diagnóstico anota por qué se vuelve a intentar mandar un mensaje pendiente, para encontrar y arreglar demoras.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3406 (14-12-2026)
+- Fénix más seguro: para ayudar a recuperar una cuenta comparas un código de 6 cifras; borrar un contacto quita su papel de guardián; los intentos del PIN los cuenta el chip.
+- Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo.
+
+### APK 3403 (14-12-2026)
+- Un archivo que se atora por Bluetooth a medias sigue solo por el Wi-Fi o por internet desde donde iba, en vez de quedarse esperando.
+- Si cierras la app con un archivo grande pendiente, el aviso de que viene le llega igual a tu contacto por internet.
+
+### APK 3399 (14-12-2026)
+- Sin cambios visibles: el registro de fallos y el diagnóstico ya no se pierden si el teléfono se apaga justo mientras se guardan.
 
 ### APK 3385 (14-12-2026)
 - Con datos de pago o un Wi-Fi compartido desde otro teléfono, la app usa primero los caminos gratis y sube a datos si el Bluetooth no confirma a tiempo.

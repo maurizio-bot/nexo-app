@@ -129,6 +129,17 @@ const _BLE_MESSAGE_METHODS_BASE = {
     return /^lan/.test(k) ? 'lan' : /^net/.test(k) ? 'net' : 'ble:' + k.replace(/[:-]/g, '');
   },
 
+  // Grande 14 E4 L1 (14_un_decisor.md §E4, APROBADO ae0c1b6): UNA entrada para despertar al reintentador con la CAUSA anotada
+  // ([AVIS], medible en el diagnóstico). Conserva el retraso de cada sitio; no junta avisos ni salta las esperas (entra por
+  // `_resendPendingMessages`, que respeta _e1Wait/_kxWaitOf/backoff). Pasa al calendario en el lote final de E4.
+  _avisar(nx, motivo, retrasoMs) {
+    var self = this;
+    if (!nx) return;
+    try { console.log('[AVIS] nx=' + String(nx).slice(0, 12) + ' motivo=' + (motivo || '?') + (retrasoMs ? ' en=' + retrasoMs : '')); } catch (e) {}
+    if (retrasoMs == null) return self._resendPendingMessages(nx); // los sitios que llamaban en el acto siguen igual (mismo turno)
+    setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) { console.warn('[AVIS] ' + (motivo || '?') + ': ' + ((e && e.message) || e)); } }, retrasoMs);
+  },
+
   _resendPendingMessages(nexoId) {
     var self = this;
     if (!nexoId) return;
