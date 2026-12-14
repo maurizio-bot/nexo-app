@@ -21,6 +21,13 @@ object RutaCalendario {
     data class Item(val msgId: String, val nx: String, val carril: String, val tipo: String, val chars: Int)
 
     fun espera(base: Long, n: Int, r: Double): Long = Math.floor(r * Math.min(TECHO_MS.toDouble(), base * Math.pow(2.0, Math.max(0, n).toDouble()))).toLong()
+    // 14 E5b (= calendario.js esperaNet/esperaBle): esperas de NetOutbox; azar SOLO hacia abajo: base·(0,9+0,1·r), r ∈ [0,1), mínimo 1 s
+    fun esperaNetBase(tries: Int, accepted: Boolean): Long = if (accepted) when { tries <= 1 -> 15 * 60_000L; tries == 2 -> 3_600_000L; else -> 6 * 3_600_000L }
+        else minOf(300_000L, 20_000L * (1L shl minOf(maxOf(tries - 1, 0), 4)))
+    fun esperaBleBase(tries: Int): Long = when { tries <= 1 -> 8_000L; tries == 2 -> 16_000L; tries == 3 -> 32_000L; tries == 4 -> 60_000L; tries == 5 -> 120_000L; else -> 300_000L }
+    private fun conAzarAbajo(base: Long, r: Double): Long = Math.max(1_000L, Math.round(base * (0.9 + 0.1 * r)))
+    fun esperaNet(tries: Int, accepted: Boolean, r: Double): Long = conAzarAbajo(esperaNetBase(tries, accepted), r)
+    fun esperaBle(tries: Int, r: Double): Long = conAzarAbajo(esperaBleBase(tries), r)
     fun esArchivo(tipo: String): Boolean = tipo.startsWith("ARCH_") || tipo == "NOTA_VOZ"
     fun sinAckMs(p90: Long): Long = Math.min(SIN_ACK_MAX_MS, Math.max(SIN_ACK_MIN_MS, 3 * p90))
     fun siguienteTrasFallo(tipo: String, n: Int, usados: Int, now: Long, r: Double): Siguiente =

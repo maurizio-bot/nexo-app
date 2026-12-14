@@ -11,6 +11,8 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const fallos = [], chk = (fn, args, want, got) => { if (!eq(want, got)) fallos.push({ fn, args, want, got }); };
   V.espera.forEach(([b, n, r, w]) => chk('espera', [b, n, r], w, C.espera(b, n, r)));
   V.siguienteTrasFallo.forEach((c) => chk('siguienteTrasFallo', [c.tipo, c.n, c.usados, c.r], c.out, C.siguienteTrasFallo(c.tipo, c.n, c.usados, c.now, c.r)));
+  (V.esperaNet || []).forEach(([t, a, r, w]) => chk('esperaNet', [t, a, r], w, C.esperaNet(t, a, r)));
+  (V.esperaBle || []).forEach(([t, r, w]) => chk('esperaBle', [t, r], w, C.esperaBle(t, r)));
   V.toqueAt.forEach(([g, i, w]) => { const t = C.toqueAt(g, i); chk('toqueAt', [g, i], w, t === Infinity ? -1 : t); });
   V.sinAckMs.forEach(([p, w]) => chk('sinAckMs', [p], w, C.sinAckMs(p)));
   (V.respaldoApunta || []).forEach(([o, l, e, w]) => chk('respaldoApunta', [o, l, e], w, C.respaldoApunta(o, l, e)));

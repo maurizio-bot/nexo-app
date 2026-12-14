@@ -28,6 +28,7 @@ class OutboxBleTest {
     private fun rig(vararg ids: String): Triple<NetBg, Fake, OutboxBle> {
         val logs = ArrayList<String>()
         val bg = NetBg({ _, _, _, _, _, _ -> }, { logs.add(it) })
+        bg.outbox.rnd = { 0.5 } // 14 E5b: el azar de las esperas fijo (r = 0,5 → ×0,95); lo de antes (r = 1) está en NetOutbox.bleRetryMs
         bg.outboxSet(ids.map { NetOutbox.Item(it, A, p(it), 1_000L) }, "", "")
         val f = Fake()
         return Triple(bg, f, OutboxBle({ B }, { bg }, { if (it == A) keyA else if (it == C) keyC else null }, f) { f.clock })
@@ -49,9 +50,9 @@ class OutboxBleTest {
         assertEquals(listOf("aa01|msg_1", "aa01|msg_2"), f.sent)
         assertTrue(f.logs.any { it.contains("msg_1 para $A sale por Bluetooth sin la app") })
         assertEquals(0, o.pump(), "recién escrito: espera su ✓✓")
-        f.clock += 7_999L; assertEquals(0, o.pump())
-        f.clock += 1L; assertEquals(2, o.pump(), "sin ✓✓ a los 8 s: otra vez")
-        f.clock += 15_999L; assertEquals(0, o.pump()); f.clock += 1L; assertEquals(2, o.pump(), "luego a los 16 s")
+        f.clock += 7_599L; assertEquals(0, o.pump())
+        f.clock += 1L; assertEquals(2, o.pump(), "sin ✓✓ a los 8 s ×0,95 (azar solo hacia abajo): otra vez")
+        f.clock += 15_199L; assertEquals(0, o.pump()); f.clock += 1L; assertEquals(2, o.pump(), "luego a los 16 s ×0,95")
         assertEquals(3, bg.outbox.get("msg_1")!!.bleTries)
         assertEquals(8_000L, NetOutbox.bleRetryMs(1)); assertEquals(60_000L, NetOutbox.bleRetryMs(4)); assertEquals(300_000L, NetOutbox.bleRetryMs(30))
     }

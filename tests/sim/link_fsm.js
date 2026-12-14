@@ -127,6 +127,8 @@ class LinkFsm {
       const p = this.peers.get(m); if (!p) continue;
       if (p.idFailNx) { const n = p.idFailNx; p.idFailNx = ''; this._setNx(m, n, now); }
       if (p.keyless) { p.keyless = false; p.reprove = true; }
+      // chico 8 (14-12, N4): lo ya probado se vuelve a probar con las claves nuevas: si su contacto se BORRÓ, falla y queda sin dueño en el acto
+      else if (p.proven && !p.lpId) p.reprove = true;
     }
     return this._step(now);
   }

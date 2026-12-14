@@ -58,6 +58,18 @@ export function juntar(lista) {
 export function respaldoApunta(oculto, llamada, entregado) { return !oculto && !llamada && !entregado; }
 export function respaldoReintentoAt(n, now, r) { return now + Math.max(1, espera(CAL.BASE_TEXTO_MS, n, r)); }
 
+// 14 E5b (gemelo en RutaCalendario.kt, vectores esperaNet/esperaBle): las esperas de la bandeja nativa (NetOutbox) hacia los relés y hacia
+// Bluetooth, con los valores de siempre (sin TOPE_HORA ni TECHO) y azar SOLO hacia abajo: espera·(0,9+0,1·r), r ∈ [0,1), mínimo 1 s. Así
+// nunca es más lenta que antes y dos teléfonos no reintentan a la vez.
+export function esperaNetBase(tries, accepted) {
+  if (accepted) return tries <= 1 ? 15 * 60000 : tries === 2 ? 3600000 : 6 * 3600000;
+  return Math.min(300000, 20000 * Math.pow(2, Math.min(Math.max(tries - 1, 0), 4)));
+}
+export function esperaBleBase(tries) { return tries <= 1 ? 8000 : tries === 2 ? 16000 : tries === 3 ? 32000 : tries === 4 ? 60000 : tries === 5 ? 120000 : 300000; }
+function conAzarAbajo(base, r) { return Math.max(1000, Math.round(base * (0.9 + 0.1 * (r || 0)))); }
+export function esperaNet(tries, accepted, r) { return conAzarAbajo(esperaNetBase(tries, !!accepted), r); }
+export function esperaBle(tries, r) { return conAzarAbajo(esperaBleBase(tries), r); }
+
 // ---------- Testigo: un ejecutor a la vez (A.7.3) ----------
 export function Testigo() { this.ejecutor = 'app'; this.hasta = 0; this.epoca = 0; }
 // La app lo toma al verse o al arrancar; el nativo, cuando la app se lo pasa al ocultarse o cuando vence sin renovarse.
