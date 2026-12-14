@@ -1,0 +1,6 @@
+# FOCO (dueño 14-12): solo estas ramas pasan `subir.js revisar`; lo demás congelado hasta cerrar 14 y 15.
+^claude/g14-
+^claude/g15-
+noprobo
+escaneo-ab2f
+chico12
