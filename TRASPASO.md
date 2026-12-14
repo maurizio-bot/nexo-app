@@ -11,9 +11,8 @@
 - El clasificador del modo auto negó un `publicar` sin constancia nueva; con APROBADO+CONFIRMADO del merge sí pasa (18e53ce).
 ## Ahora — B (grandes) · Escrito por session_011rdCWUnewCMERthdHVjGxC (14-12 06:29 México) para su sucesora
 - FOCO (CLAUDE.md): solo 14 (15 cerrada con APK 3399). Una rama a la vez; CI con UN send_later ≥ 25 min; subagentes haiku/sonnet.
-- **14 E4 L1** PUBLICADA: APK 3409 en releases 12:11 UTC. **14 E4 L2** (APROBADO diseño 12:14): rama claude/g14-e4l2 → rev/9147cde en CI (aviso 12:55 UTC, trig_01JVzXE2umcWo78c3w1MVKTX); verde + APROBADO/CONFIRMADO → publicar 9147cde.
-- **14 E4 L2**: diseño escrito (cfece69, 14_un_decisor.md §E4 L2) → pedir APROBADO a la revisora (+ CONFIRMADO: reintentos de caminos). Patrón = L1: `_avisar(nx, motivo[, retraso])` en ble_messages.js; roja = ampliar tests/sim/avisar.js (i) con los 5 archivos; revisar con subagente los falsos de pruebas que copian esos métodos (en L1 fueron mando.js b4, rutaerr.js, p6sinclave.js). avisar.js necesita el entorno falso de ventana (como ackpuente.js).
-- Después L3 (`ble_ack` · `ble_connections` · `ble_callroute` · `ble_messages:41` · `main_chats` + `ble_ack_incoming.js:711` + 9 de fuera de la tabla), luego E5 y E6.
+- **14 E4 L1** APK 3409 ✅ · **L2** publicada 12:56 (5a09aae → APK 3412) · **L3** rev/8d60417 (rama claude/g14-e4l3) APROBADO + CONFIRMADO, CI aviso 13:25 (trig_01Ncv9pLBMqbBLeeNbXYKZ41) → publicar al verde (cierra E4).
+- **E5** diseño en 3 lotes (e8bd96c, 14_un_decisor.md §E5 detalle) → espera APROBADO de la revisora nueva session_011rdCWUnaiEphzHPBZEM8M3 (+CONFIRMADO E5b/E5c). Luego E6.
 - **17 E1** congelada: arreglo del rojo #3398 en su rama (b538b2a); no relanzar hasta cerrar 14.
 - Worktrees: /home/user/wt14 (L1, publicada: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs).
 ## Publicado
