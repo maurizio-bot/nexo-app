@@ -43,8 +43,20 @@ object BigFile {
     const val SYNC_EVERY = 4L shl 20
     fun okFile(part: File) = File(part.path + ".ok")
     internal fun marcarOk(part: File, n: Long) = AtRestStore.replaceSynced(okFile(part)) { it.write(n.toString().toByteArray(Charsets.UTF_8)) }
-    fun partHave(dir: File, id: String, now: Long = System.currentTimeMillis()): Long {
-        val f = File(encFile(dir, id).path + ".part")
+    /** S10 (P-29, p3): lo que se RECIBE se escribe (y se reanuda) con el nombre del emisor autenticado + id; al terminar pasa al nombre
+     *  por id (el que abren bigOpen/bigStatus) solo si no existe ya (nunca pisa un archivo propio ni uno recibido). Sin emisor (build vieja
+     *  del JS): como antes. */
+    fun recvFile(dir: File, from: String, id: String) = if (from.isEmpty()) encFile(dir, id) else encFile(dir, from, id)
+    fun instalar(dir: File, from: String, id: String) {
+        if (from.isEmpty()) return
+        val src = encFile(dir, from, id); val dst = encFile(dir, id)
+        if (!src.exists()) return
+        if (dst.exists()) { src.delete(); throw IllegalStateException("ya existe un archivo con ese id") }
+        AtRestStore.moveSynced(src, dst)
+    }
+    fun partHave(dir: File, id: String, now: Long = System.currentTimeMillis()): Long = partHaveOf(encFile(dir, id), now)
+    fun partHaveOf(enc: File, now: Long = System.currentTimeMillis()): Long {
+        val f = File(enc.path + ".part")
         if (!f.exists()) { okFile(f).delete(); return 0L }
         if (now - f.lastModified() > PART_KEEP_MS) { f.delete(); okFile(f).delete(); return 0L }
         val ok = try { okFile(f).takeIf { it.exists() }?.readText()?.trim()?.toLong() } catch (e: Exception) { 0L }
@@ -62,7 +74,10 @@ object BigFile {
 }
 
 class BigWriter(val file: File, private val key: ByteArray, private val id: String) {
-    private val out = DataOutputStream(FileOutputStream(file).buffered(1 shl 16))
+    // S10 (P-29): el SHA-256 de TODO el .enc se calcula al escribirlo (sin releer): va DENTRO de la meta E2E (big.h)
+    private val md = java.security.MessageDigest.getInstance("SHA-256")
+    private val out = DataOutputStream(java.security.DigestOutputStream(FileOutputStream(file), md).buffered(1 shl 16))
+    var sha: String? = null; private set
     private var n = 0
     var plainBytes = 0L; private set
     var closed = false; private set
@@ -75,7 +90,7 @@ class BigWriter(val file: File, private val key: ByteArray, private val id: Stri
         val ct = BigFile.gcm(Cipher.ENCRYPT_MODE, key, iv, BigFile.ad(id, n, last)).doFinal(plain)
         out.writeInt(1 + iv.size + ct.size); out.writeByte(if (last) 1 else 0); out.write(iv); out.write(ct)
         n++
-        if (last) { out.close(); closed = true }
+        if (last) { out.close(); closed = true; sha = BigFile.hex(md.digest()) }
     }
 
     fun abort() { try { out.close() } catch (e: Exception) {}; closed = true; file.delete() }

@@ -265,6 +265,8 @@ export function _sendBigFile(contactId, file, mime) {
   console.log('[BIG] Archivo grande ' + msgId + ': ' + Math.round(file.size / 1048576) + ' MB a ' + contactId);
   bigs.prepare(file, msgId).then(function(key) {
     meta.big.key = key;
+    // S10 (P-29, p2): SHA-256 del .enc DENTRO de la meta cifrada E2E (un puente o relé no lo pone ni lo cambia)
+    var h = (bigs.state(msgId) || {}).h; if (h) meta.big.h = h;
     vaultSetMessageFields(contactId, msgId, { metaMerge: { big: meta.big } }).catch(function() {});
     var wire = JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'big', meta: meta });
     if (inGroup) { gs.sendText(contactId, wire, msgId); return; }

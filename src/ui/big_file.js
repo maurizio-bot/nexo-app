@@ -17,6 +17,7 @@
  * Solo con quien lo anuncia ('bg' en el kx); el estado de cada archivo se ve en su tarjeta del chat.
  */
 import { t } from './i18n.js';
+import { _vaultLoadMessages } from './ble_helpers.js'; // S10 (P-29): el h de la meta E2E del mensaje del grande
 import { isStoreBuild } from './store_flag.js';
 import { elegir } from '../core/ruta/elegir.js'; // F5 (auditoría de caminos, 07-12): el camino de un archivo grande lo decide el mando único
 
@@ -142,7 +143,7 @@ export class BigFiles {
         pos = end;
         return _sliceB64(file, start, end).then(function(b64) {
           return (pending || Promise.resolve()).then(function() {
-            pending = pl.bigAppend({ id: id, data: b64, last: end >= file.size }).then(function() { self._set(id, { bytes: end }); });
+            pending = pl.bigAppend({ id: id, data: b64, last: end >= file.size }).then(function(r) { self._set(id, r && typeof r.sha === 'string' ? { bytes: end, h: r.sha } : { bytes: end }); });
             pending.catch(function() {}); // se atiende al esperar el siguiente (o al final)
             return step();
           });
@@ -338,6 +339,10 @@ export class BigFiles {
     // archivo ya recibido no se vuelve a escribir encima.
     var bigKeyOk = from && self.ble && typeof self.ble._contactKey === 'function' && self.ble._contactKey(from);
     if (!bigKeyOk) { console.warn('[BIG] Oferta de ' + (from || '?') + ' (no es contacto): rechazada'); no('no es contacto'); return true; }
+    // S10 (P-29, CONFIRMADO p3): el emisor es el NEXO ID del ENLACE autenticado (su dispositivo), no el «from» que dice la oferta: con él
+    // se nombra el .enc/.part (sha256(emisor|id)), así nadie pisa ni reanuda el archivo de otro diciendo ser él
+    var linkNx = self.ble && self.ble._macToNexoId ? _nid(self.ble._macToNexoId.get(String(deviceId || ''))) : '';
+    if (deviceId !== self._dev(from, l2 ? 'l2' : 'lan') && linkNx !== from) { console.warn('[BIG] Oferta de ' + from + ' por un enlace que no es suyo: rechazada'); no('no es contacto'); return true; }
     if (self.saved[id] === 'got') { no('ya lo tengo'); return true; }
     var nIn = 0, fromBusy = false;
     Object.keys(self.st).forEach(function(k) { var x = self.st[k]; if (x && x.dir === 'in' && x.state === 'receiving' && k !== id) { nIn++; if (x.nx === from) fromBusy = true; } });
@@ -345,7 +350,15 @@ export class BigFiles {
     if (!l2 && (!self.ble.lan || !self.ble.lan.canReach(from))) { no('sin Wi-Fi'); return true; }
     var token = _hex(16);
     self._set(id, { dir: 'in', state: 'receiving', bytes: 0, total: p.size, nx: from, via: l2 ? 'l2' : 'lan' });
-    (l2 ? pl.bigServeL2({ id: id, token: token }) : pl.bigServe({ id: id, token: token })).then(function(r) {
+    // S10 (P-29, p2 + c2): el SHA-256 del .enc sale de la meta cifrada E2E del mensaje (big.h); sin él (build vieja o el mensaje aún no
+    // llegó) se recibe como antes y se anota; con él, uno que no coincida no da 'got' (se borra y se pide de 0)
+    _vaultLoadMessages(from).catch(function() { return []; }).then(function(msgs) {
+      var m = (msgs || []).find(function(x) { return (x.msgId || x.messageId || x.id) === id; });
+      var h = m && m.attachmentMeta && m.attachmentMeta.big && typeof m.attachmentMeta.big.h === 'string' && /^[0-9a-f]{64}$/i.test(m.attachmentMeta.big.h) ? m.attachmentMeta.big.h : '';
+      if (!h) console.warn('[BIG] ' + id + ' de ' + from + ' sin h (build vieja o mensaje aún no llegado): sin comprobar el contenido');
+      var args = { id: id, token: token, from: from }; if (h) args.sha = h;
+      return l2 ? pl.bigServeL2(args) : pl.bigServe(args);
+    }).then(function(r) {
       // G (11-12): lo que ya llegó de este archivo en un intento cortado (nativo con reanudar; uno anterior no lo dice → desde 0)
       var have = r && r.have > 0 && r.have < p.size ? r.have : 0;
       return self._ctl(deviceId, l2 ? { type: 'ga', id: id, psm: r.psm, token: token, have: have } : { type: 'ga', id: id, port: r.port, token: token, have: have });

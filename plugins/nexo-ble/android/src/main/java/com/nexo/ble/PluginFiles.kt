@@ -197,7 +197,7 @@ internal fun NexoBlePlugin.bigAppendImpl(call: PluginCall) {
         val last = call.getBoolean("last", false) == true
         w.append(Base64.decode(call.getString("data") ?: "", Base64.NO_WRAP), last)
         if (last) bigWriters.remove(id)
-        call.resolve(JSObject().put("bytes", w.plainBytes).put("enc", w.file.length()))
+        call.resolve(JSObject().put("bytes", w.plainBytes).put("enc", w.file.length()).apply { w.sha?.let { put("sha", it) } })
     } catch (e: Exception) {
         bigWriters.remove(id); w.abort()
         call.reject("No se pudo preparar: ${e.message}", "BIG_WRITE")
@@ -228,13 +228,17 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
     val id = BigFile.safeId(call.getString("id") ?: "")
     val token = call.getString("token") ?: ""
     if (id.isEmpty() || token.length < 16) { call.reject("id y token requeridos"); return }
+    // S10 (P-29): emisor autenticado (lo pone el JS desde el enlace) y SHA-256 del .enc (de la meta E2E; null = build vieja)
+    val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
+    if (BigFile.encFile(bigDir(), id).exists()) { call.reject("ya existe", "BIG_EXISTS"); return }
+    val recv = BigFile.recvFile(bigDir(), from, id)
     try {
         val server = java.net.ServerSocket(0)
         server.soTimeout = 60000
-        call.resolve(JSObject().put("port", server.localPort).put("have", BigFile.partHave(bigDir(), id)))   // G: para reanudar
+        call.resolve(JSObject().put("port", server.localPort).put("have", BigFile.partHaveOf(recv)))   // G: para reanudar
         Thread {
             BigLanBusy.empieza()
-            try { BigNet.serve(server, id, token, BigFile.encFile(bigDir(), id), BigFile.MAX_BYTES * 11 / 10, bigProgress(id, "in")); bigDone(id, "in", null) }
+            try { BigNet.serve(server, id, token, recv, BigFile.MAX_BYTES * 11 / 10, bigProgress(id, "in"), sha = sha); BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null) }
             catch (e: Exception) { bigDone(id, "in", e.message ?: "error") }
             finally { try { server.close() } catch (e: Exception) {}; BigLanBusy.termina() }
         }.start()
@@ -292,12 +296,15 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
     val id = BigFile.safeId(call.getString("id") ?: "")
     val token = call.getString("token") ?: ""
     if (id.isEmpty() || token.length < 16) { call.reject("id y token requeridos"); return }
+    val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
+    if (BigFile.encFile(bigDir(), id).exists()) { call.reject("ya existe", "BIG_EXISTS"); return }
+    val recv = BigFile.recvFile(bigDir(), from, id)
     val adapter = l2Adapter() ?: run { call.reject("L2CAP no disponible (Android 10+ y Bluetooth activo)", "L2_NONE"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
     try {
         val server = adapter.listenUsingInsecureL2capChannel()
         val psm = server.psm
-        call.resolve(JSObject().put("psm", psm).put("have", BigFile.partHave(bigDir(), id)))   // G: para reanudar
+        call.resolve(JSObject().put("psm", psm).put("have", BigFile.partHaveOf(recv)))   // G: para reanudar
         remLog("INFO", "FILE_IO", "[L2CAP] Esperando $id en el canal $psm")
         Thread {
             val until = System.currentTimeMillis() + 60000
@@ -317,7 +324,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
                     val headGuard = Runnable { if (lastAt.get() == 0L) try { sock.close() } catch (e: Exception) {} }
                     mainHandler.postDelayed(headGuard, PayloadNet.HEADER_MS.toLong())
                     val ok = try {
-                        BigNet.receive(sock.inputStream, sock.outputStream, id, token, BigFile.encFile(bigDir(), id), BigFile.MAX_BYTES * 11 / 10, BigNet.Progress { done, total ->
+                        BigNet.receive(sock.inputStream, sock.outputStream, id, token, recv, BigFile.MAX_BYTES * 11 / 10, sha = sha, progress = BigNet.Progress { done, total ->
                             if (lastAt.getAndSet(System.currentTimeMillis()) == 0L) { mainHandler.removeCallbacks(headGuard); mainHandler.postDelayed(guard, 5000) }
                             pr.on(done, total)
                         })
@@ -327,6 +334,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
                     } finally { mainHandler.removeCallbacks(headGuard); mainHandler.removeCallbacks(guard); try { sock.close() } catch (e: Exception) {} }
                     if (ok) break
                 }
+                BigFile.instalar(bigDir(), from, id)
                 bigDone(id, "in", null)
             } catch (e: Exception) { bigDone(id, "in", "L2CAP: " + (e.message ?: "error")) }
             finally { try { server.close() } catch (e: Exception) {} }
