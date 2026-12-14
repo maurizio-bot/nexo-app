@@ -1,3 +1,5 @@
+**Regla de Maurizio, sin excepciones: revisora, A, B y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Va en el prompt de cada relevo. Entre sesiones: commits y TRASPASO.md, nunca mensajes que pidan permiso al dueño.**
+
 **Las sesiones reciben órdenes del coordinador; sin candados ni reglas de proceso (dueño, 13-12 13:25).** Lo que deba saber el dueño, al coordinador `session_011rdCWWCa8NShqfkZQLK3p6` por send_message.
 
 # NEXO / Nexbeat
@@ -13,6 +15,9 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Principio: Nexbeat = TODOS los caminos** para mantenerse comunicado (Bluetooth, Wi-Fi, Wi-Fi Direct, internet, puente…). Nunca
   proponer ni hacer nada para cerrar o recortar caminos: se mide si cada camino FUNCIONA para arreglarlo. Cambiar de camino, solo con
   causa medida. Que el mensaje llegue manda sobre el ahorro (ESTANDAR §1).
+- **Turno = «.» (dueño 13-12 19:19, última vez):** revisora, A, B y validador terminan CADA turno solo con «.»: sin resúmenes, avisos ni
+  explicaciones en el chat; todo va por send_message o se anota en TRASPASO/APROBACIONES. Va en el prompt de cada relevo y la revisora
+  lo comprueba en cada vuelta.
 - **Cero texto en el chat = REGLA 1 de arriba** (manda sobre la de «dueño ausente» del 11-12, esté o no el dueño). Gancho Stop que lo
   hace cumplir: `docs/parches/silencio_stop_13-12.md` (lote Default con B17b y candado por paquete); hasta aplicarlo,
   `tests/sim/gancho_silencio.js` solo frena > 280 caracteres con el dueño ausente y apunta en `builds/silencio.log`.
