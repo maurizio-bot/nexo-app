@@ -6,11 +6,10 @@
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
 **Escrito:** 13-12-2026 21:18 México · por la revisora `session_011rdCWTPPReAACGoQ72mMUK` (relevo de session_011rdCWTWfyENsbrSUqEmh9t).
-Sesiones: **A** `session_011rdCWXaHPFqZp8P8QekwAu` · **B1** `session_011rdCWWopBc6vXHbxSQbicc` (revisora) · **B2** `session_011rdCWWw9iANzqr8XkErz5P` (abierta por el dueño 21:09).
+Sesiones: **A** `session_011rdCWXaHPFqZp8P8QekwAu` · **B** `session_011rdCWWopBc6vXHbxSQbicc` (la ÚNICA B; nunca abrir una segunda).
 ## Ahora (reparto sin archivos compartidos)
 - **A:** cola cruzada `claude/cola-cruzada-1797204023` = 4e17c6c (camino de red; cond. 7 hecha) → `subir.js revisar` → APROBADO + CONFIRMADO. S2 `claude/s2-e1control-1797192970` = fb8aafe → igual. **S7 código** `claude/s7a-fenixfq-1797212156` = 9c23f56 (rojas CONFIRMADAS d22f42c; P-21 + tarjeta PIN viejo con texto aprobado 3d6e60f hechos; faltan P-18, P-22/25, P-24, fq).
-- **B1:** S4 `claude/s4-reapunte-1797204252` = 964d103 (CAMBIOS c6ffda0 hechas, vistas) → revisar → APROBADO + CONFIRMADO → tren. btoffpromesa `claude/btoffpromesa-1797214955` = b09908d (vista; falta el texto «me hago visible» aprobado 3d6e60f) → revisar. cobertura `claude/cobertura-tiempos-1797210115` = 61e9a09 (vista; falta medición cond. 2).
-- **B2:** S6 `claude/s6-diag-1797217708` = b2a6a31 (parte 1 a revisión; parte 2 en cola) (diseño APROBADO 15c5b0f + CONFIRMADO 9d23ab6 cond. 1–5; «Ahora no» re-pregunta 1 vez a los 7 días). cierres `claude/cierres-1797215706` = 214fcd2 (visto: regla solo en Kotlin) → revisar. `claude/cierres-imp-1797217906` DUPLICA cierres: no se usa.
+- **B (en orden):** S4 `claude/s4-reapunte-1797204252` = 964d103 (CAMBIOS c6ffda0 hechas, vistas) → revisar → APROBADO + CONFIRMADO → tren. btoffpromesa `claude/btoffpromesa-1797214955` = b09908d (vista; falta el texto «me hago visible» aprobado 3d6e60f) → revisar. cobertura `claude/cobertura-tiempos-1797210115` = 61e9a09 (vista; falta medición cond. 2). Luego cierres `claude/cierres-1797215706` = 214fcd2 (+ importance ≤ 0 = problema) → S6 `claude/s6-diag-1797217708` = b2a6a31 (parte 1 vista; parte 2: [KX]/_nameOf, cond. 4, crudo con consentimiento, P-31 7 días). `claude/cierres-imp-1797217906` duplica cierres: no se usa.
 - CI: última APK 3358 (tren 6) verde y publicada. Nada en curso.
 ## Cola (tras lo de Ahora)
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón E-7+P-12+P-13+P-16 → S9 primer contacto E-11+P-14+P-15 → S10 P-1+P-29 → S11 14A → S12 I3 → S13 tandas chicas. Diseño a la revisora antes de código.
