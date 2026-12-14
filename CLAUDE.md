@@ -74,6 +74,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 ## Probar y subir
 - **Qué documento manda:** sesiones, pruebas y subida: **`docs/REVISION.md`** (ganchos en `.claude/settings.json`; no se aflojan sin el
   dueño). Lo demás: `docs/ESTANDAR.md`. Este archivo solo resume y remite.
+- **Pruebas locales = SOLO `zona.js`** (grafo de imports, tope 5 min); el `prepush.js` completo NO se corre en local: lo corre el CI de `rev/*` (`subir.js revisar`).
 - **Ciclo:** `candado.js tomar` → «roja antes» → `zona.js` verde antes de cada commit → push a la rama → NOVEDADES →
   `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde + lista de casos y APROBADO de la revisora (+ CONFIRMADO si es seguridad/cifrado/firmas/puente/caminos; REVISION Estándar 10): `subir.js publicar <sha>` → `send_later`
   10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Esperar solo con `espera.js` (B18) · publicar lo verde ANTES de revisar
