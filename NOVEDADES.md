@@ -22,11 +22,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app cerrada, los mensajes pendientes eligen el camino con las mismas reglas que con la app abierta (por ejemplo, Wi-Fi local antes que Bluetooth cuando hay los dos), sin dejar de probar ninguno.
+- Más seguridad al recuperar tu cuenta con tus contactos: alguien que manda piezas falsas ya no puede bloquear la recuperación.
+- Arreglado: agregar a alguien desde la guía ya no abre la pantalla «Agregar» sola.
+- Arreglado: al volver a agregar de cerca a un contacto que habías borrado, la conexión por Bluetooth queda confirmada al instante (antes podía quedar «sin dueño»).
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3420 (14-12-2026)
+- Con la app cerrada, los mensajes pendientes eligen el camino con las mismas reglas que con la app abierta (por ejemplo, Wi-Fi local antes que Bluetooth cuando hay los dos), sin dejar de probar ninguno.
 
 ### APK 3418 (14-12-2026)
 - Con la app cerrada, los mensajes pendientes se reintentan con las mismas esperas que con la app abierta (y nunca más tarde que antes), y dos teléfonos ya no reintentan exactamente a la vez.

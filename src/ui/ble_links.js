@@ -452,13 +452,16 @@ export const BLE_LINK_METHODS = {
     // 3207: llegó de CERCA: se agrega como un teléfono cercano (su dirección y su paquete del kx) y se le contesta por el enlace
     // directo; también por internet si hay (allí, con la misma llave, también queda agregado)
     if (req.near && typeof self._nearAddContact === 'function') {
-      self._nearAddContact(nx, req.name || '', req.pk, req.dev || null);
+      var keysP = Promise.resolve(self._nearAddContact(nx, req.name || '', req.pk, req.dev || null));
       _safeDispatchEvent('nexo:ble:reqIncoming', { count: self._reqStore('nexo_req_in').length });
       if (req.acc) { _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: req.name || '' }); return Promise.resolve(); }
-      self._sendNear(nx, 'acc', req.dev || null);
-      if (!self.net) return Promise.resolve();
-      var _mpn = myProfile();
-      return self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpn.phone), em: maskEmail(_mpn.email) }).catch(function() {});
+      // 14-12 (diag. 3323): guardar → nativo con su llave → aceptar (ver _nearAddContact)
+      return keysP.then(function() {
+        self._sendNear(nx, 'acc', req.dev || null);
+        if (!self.net) return;
+        var _mpn = myProfile();
+        return self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpn.phone), em: maskEmail(_mpn.email) }).catch(function() {});
+      });
     }
     self.addSharedContacts([{ nexoId: nx, name: req.name || '', publicKey: req.pk, nt: 1 }], null, { quiet: true });
     self._reqSave('nexo_req_in', inbox.filter(function(x) { return x.id !== nx; }));
@@ -474,7 +477,10 @@ export const BLE_LINK_METHODS = {
     // sellado, mi «sí» va sellado con su clave
     if (req.inv && req.ic) accX.ic = req.ic;
     if (req.sl) accX.sealTo = req.pk;
-    return (self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : Promise.resolve()).catch(function() {});
+    // 14-12 (diag. 3323): la aceptación sale cuando el nativo ya tiene su llave (guardar → nativo → aceptar)
+    return Promise.resolve(typeof self._keysNow === 'function' ? self._keysNow() : null).then(function() {
+      return self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;
+    }).catch(function() {});
   },
 
   // Eliminar una solicitud entrante (no se agrega nada)

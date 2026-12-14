@@ -78,6 +78,20 @@ export function _nextCombo(pick, n) {
   return pick;
 }
 
+// S2 (CAMBIOS de la revisora 13-12 16:23): con varios candidatos del MISMO número (trozos de claves distintas que dicen ser del mismo
+// guardián), siguiente combinación de t candidatos SIN números repetidos (dos puntos con la misma x no interpolan); null al acabar.
+// idxs[k] = número del candidato k. pick null o vacío → la primera válida. tope: combinaciones miradas como máximo (las que se saltan cuentan).
+export function _nextComboIdx(pick, idxs, t, tope) {
+  var n = idxs.length, p = pick && pick.length === t ? pick : null, mira = 0, max = tope > 0 ? tope : 20000;
+  if (!p) { p = []; for (var a = 0; a < t; a++) p.push(a); if (t > n) return null; } else p = _nextCombo(p, n);
+  while (p && mira++ < max) {
+    var vistos = {}, ok = true;
+    for (var i = 0; i < p.length && ok; i++) { if (vistos[idxs[p[i]]]) ok = false; vistos[idxs[p[i]]] = 1; }
+    if (ok) return p;
+    p = _nextCombo(p, n);
+  }
+  return null;
+}
 // S7a (seguridad 3341, fq/H4): la petición de recuperación se ata a quien está en persona con un código corto que los dos comparan,
 // en el orden de Bluetooth SSP «Numeric Comparison» y ZRTP (compromiso → azar del otro → revelar). Cada campo va con prefijo de largo
 // (2 bytes big-endian + UTF-8): «ab|c» y «a|bc» son entradas distintas, nadie corre bytes de un campo a otro para igualar un código.

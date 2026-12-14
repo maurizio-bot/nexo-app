@@ -717,7 +717,7 @@
     {"ev":["keys",5000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003","lp bbbbbbbbbb06 nxcccccccc 00000004"],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true},"nxcccccccc":{"state":"LISTO","ready":true}}},
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,5060],"emit":["nxbbbbbbbb"],"acts":[],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","readySince":1080}}},
     {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000004","mala",false,5070],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":["note bbbbbbbbbb06 nxcccccccc identidad"],"wake":20060,"snap":{"nxcccccccc":{"state":"SIN_ENLACE","lostWhy":"identidad"},"a:bbbbbbbbbb06":{"state":"LISTO","idFail":"nxcccccccc"}}},
-    {"ev":["keys",6000],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":["lp bbbbbbbbbb06 nxcccccccc 00000005"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}}
+    {"ev":["keys",6000],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005","lp bbbbbbbbbb06 nxcccccccc 00000006"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}}
    ]
   },
   {

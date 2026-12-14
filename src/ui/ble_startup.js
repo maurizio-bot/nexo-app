@@ -93,6 +93,7 @@ export function _rutaErr(owner, tag, e) {
 
 // Diag. 3232: una solicitud de cerca vale para firmar la prueba de vida del enlace mientras está en curso (como _nearReadyHook)
 const ADD_KEYS_MS = 600000;
+const KEYS_NOW_MAX_MS = 1500; // 14-12: tope de espera de las llaves al nativo antes de aceptar
 // Métodos de BLEInterface: ARRANQUE y vuelta de la app: contactos, NEXO ID, estados viejos, a qué enlace va cada contacto, MTU, primer plano / segundo plano.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_interface.js, que los une a la clase (como métodos normales).
 export const bleStartup = {
@@ -141,6 +142,8 @@ export const bleStartup = {
     // M9b paso 3 (06-12): los fallos tipificados del Bluetooth van al que decide el camino (ble_links._rutaError)
     try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:ruta:error', function(ev) { try { self._rutaError(ev && ev.detail); } catch (e) {} }); } catch (eR) {}
     setTimeout(function() { self._pushAckKeys(); }, 4000); // C1 (2777): dar pronto a la parte nativa las claves de firma del ✓✓
+    // 14-12 (diag. 3323): por el hecho, cada vez que se guardan los contactos (ver _pushAckKeysIfChanged)
+    try { window.addEventListener('nexo:ble:contactsSaved', function() { try { self._pushAckKeysIfChanged(); } catch (e) {} }); } catch (eK) {}
     try { self._outboxInit(); } catch (eO) {} // 3268 (fase 3): bandeja de salida nativa (los textos pendientes salen aunque la app se duerma)
     this.elements.panel.classList.remove('active');
     this.elements.overlay.classList.remove('active');
@@ -441,7 +444,9 @@ export const bleStartup = {
       jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push({ nx: nx, key: k }); }).catch(function() {}));
     });
     return Promise.all(jobs).then(function() {
-      if (keys.length) return _safeNativeCall(pl, 'setAckKeys', { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
+      // 14-12 (diag. 3323, hermano de «no probó»): sin contactos con clave también se avisa si antes se dio alguna. PORQUÉ: al borrar el
+      // ÚLTIMO contacto el nativo se quedaba con su llave para siempre (seguía firmando y aceptando su prueba de vida).
+      if (keys.length || self._ackKeysPushed) return _safeNativeCall(pl, 'setAckKeys', { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
       self._ackKeysPushed = sig;
     }).catch(function() {});
   },
@@ -459,14 +464,27 @@ export const bleStartup = {
     });
     return out.sort().join('|');
   },
+  // 14-12 (diag. 3323, S24 ↔ Vivo: volver a agregar dejaba el enlace «no probó ser de ese contacto»): las llaves llegaban al nativo en el
+  // repaso (≤ 6 s) y en ese hueco el nativo contestaba la prueba de vida sin firma. Ahora van POR EL HECHO: cada vez que se guardan los
+  // contactos (alta, clave, borrado; ver _saveBLEContacts) y, antes de mandar una aceptación, se espera a que el nativo las tenga
+  // (_pushKeysNow). El repaso queda solo de red de seguridad.
   _pushAckKeysIfChanged() {
     var sig = this._ackKeysSig();
-    if (sig === (this._ackKeysPushed || '') || this._ackKeysBusy) { if (!this._ackKeysBusy) this._pushAddKeysIfChanged(); return false; }
-    var self = this; self._ackKeysBusy = true;
-    // (las de un agregado en curso, DESPUÉS: al pasar a contacto su clave entra antes en ackKeys de lo que sale de la lista aparte)
-    var done = function() { self._ackKeysBusy = false; self._pushAddKeysIfChanged(); };
-    this._pushAckKeys().then(done, done);
+    if (!this._ackKeysBusy && sig === (this._ackKeysPushed || '')) { this._pushAddKeysIfChanged(); return false; }
+    if (this._ackKeysQueued) return false; // la que espera en fila relee los contactos al correr
+    this._pushKeysNow();
     return true;
+  },
+  // Da las llaves al nativo ya (en fila tras la que vaya: nunca una vieja pisa a una nueva). La promesa se cumple cuando el nativo las
+  // tiene, o a los KEYS_NOW_MAX_MS: una aceptación no se queda colgada si el nativo no contesta.
+  _pushKeysNow() {
+    var self = this;
+    self._ackKeysBusy = (self._ackKeysBusy || 0) + 1; self._ackKeysQueued = true;
+    var run = function() { self._ackKeysQueued = false; return self._pushAckKeys(); };
+    // (las de un agregado en curso, DESPUÉS: al pasar a contacto su clave entra antes en ackKeys de lo que sale de la lista aparte)
+    var p = (self._keysChain || Promise.resolve()).then(run, run).then(function() { self._ackKeysBusy--; self._pushAddKeysIfChanged(); }, function() { self._ackKeysBusy--; });
+    self._keysChain = p;
+    return Promise.race([p, new Promise(function(r) { setTimeout(r, KEYS_NOW_MAX_MS); })]);
   },
 
   // Diag. 3232 (Vivo ↔ S24, 05-12 23:50, agregar de cerca 29,5 s): mientras dos teléfonos se agregan de cerca, uno ya tiene al otro como

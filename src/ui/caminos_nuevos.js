@@ -16,8 +16,8 @@
  *   A → B  'yx' { k, id }                    A no pudo: B desmonta ya
  * Si algo falla, el archivo sigue por el siguiente camino de elegir() (Wi-Fi Direct, canal rápido, trozos): nunca se queda sin mandar.
  */
-import { e2eEncryptText, e2eDecryptText, e2eMyPublicKey } from '../vault/e2e_crypto.js';
-import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
+import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
+import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: credenciales en C1
 import { elegir } from '../core/ruta/elegir.js';
 
 // min/max en letras del contenido cifrado (base64). Aware: lo mismo que Wi-Fi Direct (~75 KB de archivo: montar cuesta ~3 s); punto de
@@ -119,8 +119,8 @@ export class CaminoNuevo {
       st.onCreds = function(c) {
         clearTimeout(offerTimer); clearTimeout(ackTimer);   // `out` sigue con él hasta acabar: el reenvío de pendientes lo ve en vuelo
         var tCreds = Date.now(), sendTimer = null;
-        e2eDecryptText(c).then(function(r) {
-          var cr = JSON.parse(r.text), args = Object.assign({}, cr, { k: cfg.k, deviceId: deviceId, transferId: fileId, data: data, token: typeof cr.t === 'string' ? cr.t : '' });
+        e2eOpenControl('ya', peer, _nid(self.ble.localNexoId), c, { fromPub: (self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer)) || null, id: fileId, c1: e2ePeerC1(peer) }).then(function(r) { // S2: C1 del par guardado, para esta transferencia
+          var cr = r.obj, args = Object.assign({}, cr, { k: cfg.k, deviceId: deviceId, transferId: fileId, data: data, token: typeof cr.t === 'string' ? cr.t : '' });
           delete args.t;
           return Promise.race([
             _plugin().caminoSend(args),
@@ -194,7 +194,7 @@ export class CaminoNuevo {
       var timer = setTimeout(function() { if (self.incoming.has(id)) { console.warn(cfg.tag + ' ' + id + ': sin aviso de fin del nativo: libero'); self._nativeCancel(id); self._free(id); } }, HOST_BACKSTOP_MS + Math.round(p.size / BACKSTOP_BPMS)); // i18n-ok: registro
       self.incoming.set(id, { meta: p.meta || {}, deviceId: deviceId, from: from, ts: Date.now(), timer: timer });
       console.log(cfg.tag + ' Recibo ' + id + ' de ' + from + ': mi lado listo en ' + Math.round((Date.now() - tH) / 100) / 10 + ' s'); // i18n-ok: registro
-      return e2eEncryptText(key, JSON.stringify(Object.assign({}, cr, { t: tk })));
+      return e2eSealControl('ya', _nid(self.ble.localNexoId), from, key, Object.assign({}, cr, { t: tk }), { id: id });
     }).then(function(c) { return self._ctl(deviceId, { type: 'ya', id: id, c: c }); }).catch(function(e) {
       self._hosting = null;
       if (!self.incoming.has(id)) self._soltar('in', id); else { self._nativeCancel(id); self._free(id); }

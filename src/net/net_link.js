@@ -846,7 +846,7 @@ export class NetLink {
     return body;
   }
   // Fénix fase 3 (06-12): el teléfono nuevo aún no es contacto de nadie (no hay canal de pareja). Peticiones de recuperación, trozos
-  // (cifrados de extremo a extremo para su clave: e2eEncryptB64), avisos y «No fue él» (firmados) van por el buzón por NEXO ID, el
+  // (cifrados de extremo a extremo para su clave: S2: sobre de control C1), avisos y «No fue él» (firmados) van por el buzón por NEXO ID, el
   // mismo camino del alta por ID: llega aunque el otro no esté en línea (los relés lo guardan 7 días). Resuelve cuando un relé lo guardó.
   // 3247 (decisión B): SELLADO con la clave del destino si se conoce (sealTo, o la de ese contacto / su solicitud); sin ella va como antes,
   // con la clave del ID, solo lo que puede no tenerla (_FX_OPEN: el teléfono nuevo que aún no tiene a nadie pide 'fq' a un guardián; los
