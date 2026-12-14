@@ -34,6 +34,9 @@ export const netCal = {
     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
     if (!r) return { ok: true };
     if (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') return { ok: false, entregado: true, hace: now - (r.entregadoAt || now) };
+    // Grande 14 E3 (cond. 4 del validador, cbe84ae): UN solo paso a internet. Mientras un sobre de este mensaje está subiendo (en vuelo,
+    // dentro de su plazo) no sale otro, lo pida quien lo pida (el respaldo de los 10 s y el decisor que en ese tick también elige net)
+    if (r.estado === 'EN_CAMINO' && r.intentos.length && now < r.plazoAt) return { ok: false, enVuelo: true, hace: now - r.intentos[r.intentos.length - 1].at };
     if (r.estado !== 'GUARDADO') return { ok: true };
     if (now - r.guardadoAt > CAL_CADUCA_MS) { this._calCausa(k, 'CADUCA', now); return { ok: true, causa: 'CADUCA' }; }
     return { ok: false, hace: now - r.guardadoAt };
@@ -74,6 +77,8 @@ export const netCal = {
   calAcuse(id, leido) {
     var cal = this._cal(), self = this, suf = '|' + id, n = 0, now = Date.now();
     cal.m.forEach(function(r, k) { if (k.length > suf.length && k.slice(-suf.length) === suf && r.estado !== 'ENTREGADO' && r.estado !== 'LEIDO') { cal.acuse(k, now, !!leido); self._calX.delete(k); n++; } });
+    // 14 E3: un texto que solo salió por un camino local no tiene registro aquí, pero sí su respaldo pendiente: fuera
+    [cal.resp, cal.respFuera].forEach(function(mp) { Array.from(mp.keys()).forEach(function(k) { if (k.length > suf.length && k.slice(-suf.length) === suf) { mp.delete(k); n++; } }); });
     if (n) this._calSave();
     return n;
   },
@@ -131,6 +136,52 @@ export const netCal = {
     });
     if (n) this._calSave();
     return n;
+  },
+  // ---- Grande 14 E3 (14_un_decisor.md §5 E3; APROBADO bc2ec8c, CONFIRMADO cbe84ae): la red de seguridad de entrega como PASO del
+  // calendario. Antes era un setTimeout de 10 s POR MENSAJE en ble_send.js: moría con la app, no veía el cupo por contacto ni el diario.
+  // Un texto que salió por un camino local se apunta aquí; a los CAL.RESPALDO_MS sin ✓✓ el cuerpo de siempre (ble._respaldoSale: buzón +
+  // toque, el mismo sobre) sale UNA vez; si el buzón falla vuelve al reintento normal (cond. 3). Un solo temporizador para todos.
+  calRespaldo(nx, id, seq, now, o) {
+    o = o || {};
+    var cal = this._cal();
+    if (!cal.respaldo({ msgId: this._calKey(nx, id), nx: nx, seq: seq, oculto: !!o.oculto, llamada: !!o.llamada }, now)) return false;
+    this._calSave(); this._calRespArm(now);
+    return true;
+  },
+  // El sobre que está subiendo ahora (para quien la compuerta frena por «en vuelo»: recibe su mismo resultado)
+  _calVueloPon(nx, id, p) {
+    var m = this._calVuelo || (this._calVuelo = new Map()), k = this._calKey(nx, id);
+    m.set(k, p);
+    var fin = function() { if (m.get(k) === p) m.delete(k); };
+    Promise.resolve(p).then(fin, fin);
+  },
+  // El temporizador único: al vencimiento más cercano; con vencidos que esperan cupo (cond. 2), en 5 s (no en bucle)
+  _calRespArm(now) {
+    var cal = this._calI, self = this, t = Infinity;
+    if (!cal) return;
+    cal.resp.forEach(function(x) { t = Math.min(t, x.respaldoAt); });
+    if (!isFinite(t)) return;
+    now = now || Date.now();
+    var at = t <= now ? now + 5000 : t;
+    if (this._calRespT && this._calRespAt <= at) return;
+    if (this._calRespT) clearTimeout(this._calRespT);
+    this._calRespAt = at;
+    this._calRespT = setTimeout(function() { self._calRespT = null; self._calRespAt = 0; try { self.calRespaldoTick(Date.now()); } catch (e) {} }, at - now + 20);
+  },
+  // Los vencidos salen una vez (en el diario); el resultado del buzón vuelve al calendario. Lo llama el temporizador y el latido.
+  calRespaldoTick(now) {
+    var cal = this._cal(), self = this, ble = this.ble;
+    if (!ble || typeof ble._respaldoSale !== 'function') { this._calRespArm(now); return 0; }
+    var l = cal.respaldos(now);
+    var fin = function(k, ok) { cal.respaldoResultado(k, ok, Date.now()); self._calSave(); self._calRespArm(Date.now()); };
+    l.forEach(function(x) {
+      var id = x.msgId.slice(x.msgId.indexOf('|') + 1);
+      var p; try { p = ble._respaldoSale(x.nx, id, x.seq); } catch (e) { p = Promise.resolve(false); }
+      Promise.resolve(p).then(function(ok) { fin(x.msgId, ok !== false); }, function() { fin(x.msgId, false); });
+    });
+    if (l.length) this._calSave();
+    this._calRespArm(now);
+    return l.length;
   },
   _calResend(k, sinToque, causa) {
     var self = this, r = this._cal().get(k), x = this._calX.get(k);
@@ -219,7 +270,7 @@ export const netCal = {
     var m = this._calSaid || (this._calSaid = new Map()), k = nx + '|' + id, now = Date.now();
     if (now - (m.get(k) || 0) < 60000) return;
     m.set(k, now); if (m.size > 200) m.delete(m.keys().next().value);
-    console.log('[RUTA] ' + id + ' para ' + nx + (per.entregado ? ': ya tiene ✓✓' : ': ya está guardado donde él lee (hace ' + Math.round(per.hace / 1000) + ' s)') + ': no se sube otro sobre'); // i18n-ok: registro
+    console.log('[RUTA] ' + id + ' para ' + nx + (per.entregado ? ': ya tiene ✓✓' : per.enVuelo ? ': ya sube un sobre (hace ' + Math.round(per.hace / 1000) + ' s)' : ': ya está guardado donde él lee (hace ' + Math.round(per.hace / 1000) + ' s)') + ': no se sube otro sobre'); // i18n-ok: registro
   },
   // Para el diagnóstico: cuántos guardados sin ✓✓, el más viejo, cuántos sobres repetidos se frenaron y por qué causas salió alguno
   calLine() {
@@ -246,10 +297,12 @@ export const netCal = {
       out.push([k, r.guardadoAt, x.ev || '', (x.urls || []).slice(0, 4), x.chk || 0, r.reenvioApp ? 1 : 0, typeof x.p === 'string' && x.p.length <= 3000 ? x.p : '', (x.rep ? 1 : 0) | (x.amp ? 2 : 0)]);
     });
     this.state.cal = out.slice(-CAL_MAX);
+    this.state.calResp = this._calI.respaldosGuardables().slice(-CAL_MAX); // 14 E3 (cond. 1): solo id/contacto/seq/respaldoAt, nunca el sobre
     try { this._saveState(); } catch (e) {}
   },
   _calLoad() {
     var list = this.state && Array.isArray(this.state.cal) ? this.state.cal : [], cal = this._calI, self = this, now = Date.now();
+    if (this.state && Array.isArray(this.state.calResp)) cal.respaldosCargar(this.state.calResp.filter(function(x) { return x && typeof x.msgId === 'string' && x.msgId.indexOf('|') === 10; }));
     list.forEach(function(a) {
       if (!Array.isArray(a) || typeof a[0] !== 'string' || a[0].indexOf('|') !== 10 || !(a[1] > 0) || now - a[1] > 8 * 86400000) return;
       var k = a[0], nx = k.slice(0, 10);

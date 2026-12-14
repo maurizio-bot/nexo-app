@@ -52,7 +52,26 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
 ## 5. Etapas (cada una su APK; rama propia por etapa)
 - **E1** doc: `CAMINOS.md §2` con la cascada del dueño 12-12 primero; los otros 6 «subordinados». Sin código.
 - **E2** `h.costo` + tabla nueva + rojas (i)–(iv); quitar `_rutaSombra`/`Sombra`.
+  **Por escrito (CAMBIOS a38bf0a):** la `Sombra` NO se quita en E2: sigue anotando «[RUTA-SOMBRA] elegiría X / se hizo Y» (no manda
+  nada) para medir en el diagnóstico la regla 1d con datos de pago en la APK de E2; se quita en E4, con `rutasombra.js` y las líneas
+  de `enlacerele.js`/`rutaerr.js` que la leen, cuando todos los disparadores pasen por el calendario. `h.sinAvance.ble` = lo pendiente
+  más viejo sin ✓ de ese enlace (`ackSystem.pendingAcks[].sentAt`; tras un relink cuenta desde el primer envío: sube antes, nunca
+  después). `_metered` sale de NOT_METERED también en el aviso de cambio de red (sin esperar al latido) y decide `_cellMode`.
 - **E3** `_armDeliverySafetyNet` → paso del calendario.
+  **Diseño E3 (B, 14-12, a la revisora antes del código):** causa raíz: la red de seguridad es un `setTimeout` de 10 s POR MENSAJE
+  (`ble_send.js:542`) que decide solo (buzón + toque) sin que el calendario lo sepa: no sobrevive a un reinicio de la app (el
+  temporizador muere y el mensaje sin ✓✓ no tiene respaldo hasta el próximo `_resendPendingMessages`), no ve el cupo por contacto y
+  su salida no queda en el diario que une con el nativo. Competencia: WhatsApp/Signal tienen UNA cola de salida persistente con un
+  único programador de reintentos (Signal `JobManager` con restricciones de red; WorkManager en Android): ningún temporizador suelto
+  por mensaje. Solución: (1) `Calendario.respaldo(id, now)` (puro): al salir un TEXTO por un carril local (ble/lan/aware/wd) el
+  registro guarda `respaldoAt = now + CAL.RESPALDO_MS` (10 000, el mismo plazo de hoy); `respaldos(now)` devuelve UNA vez los ids
+  sin ✓✓ con `respaldoAt` vencido y lo apunta en el diario (`ev:'respaldo'`, el nativo no lo repite al unir); `proximo()` lo cuenta
+  (sigue siendo el único temporizador). (2) `net_cal.js` lo guarda con lo demás (sobrevive al reinicio) y en su tick ejecuta el
+  cuerpo de hoy sin cambio (mismo sobre ya cifrado por el buzón, `_noteWakePending`, nada para ocultos ni ofertas de llamada).
+  (3) `_armDeliverySafetyNet` queda en una línea: `net.calRespaldo(nx, msgId, seq, now)`. Roja `tests/sim/cal_respaldo.js`: (a) tras
+  «reinicio» (recargar el calendario guardado) el respaldo sale igual a los 10 s (hoy no: ROJA); (b) con ✓✓ antes de 10 s no sale;
+  (c) oculto/llamada no se apunta; (d) dos `respaldos()` seguidos dan uno solo; vector nuevo en `tests/vectores/calendario.json` y
+  su gemelo en `RutaCalendario.kt`. Seguridad: el mismo sobre y msgId (idempotente, un solo ✓✓); sin campo nuevo en el cable.
   **Diseño E4a (B, 14-12 01:45, a la revisora antes del código; nota de a2cf74b):** causa raíz: el respaldo de E3 solo se apunta en el
   camino de TEXTO (`ble_send.js` `_armDeliverySafetyNet` tras `doSend`); un ARCHIVO (o texto largo por flujo) que sale por Bluetooth va
   por `ackSystem.outgoingStreams` y nadie lo pasa a otro camino si el flujo se queda sin ACK: `hasActiveTransferOn` deja de contarlo

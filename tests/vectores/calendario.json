@@ -657,5 +657,57 @@
    "primero": false,
    "out": false
   }
+ ],
+ "respaldoApunta": [
+  [
+   false,
+   false,
+   false,
+   true
+  ],
+  [
+   true,
+   false,
+   false,
+   false
+  ],
+  [
+   false,
+   true,
+   false,
+   false
+  ],
+  [
+   false,
+   false,
+   true,
+   false
+  ]
+ ],
+ "respaldoReintentoAt": [
+  [
+   1,
+   1000,
+   0.5,
+   3000
+  ],
+  [
+   3,
+   1000,
+   0.25,
+   5000
+  ],
+  [
+   20,
+   1000,
+   0.5,
+   301000
+  ],
+  [
+   1,
+   1000,
+   0,
+   1001
+  ]
  ]
 }

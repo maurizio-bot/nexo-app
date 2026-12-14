@@ -11,6 +11,8 @@
 //   yoNet = tengo internet propio (no solo prestado)            gw    = solo internet prestado por un vecino (puente)
 //   elNet = lo oigo por internet ahora (net.canReach)           buzon = puedo dejarle algo en los relés (mailboxOk)
 //   jump  = hay ruta por otro teléfono (relayHop)
+import { sinAckMs } from './calendario.js'; // Grande 14 E2: el plazo «sin ✓» del ÚNICO reintentador
+
 export function situacion(h) {
   h = h || {};
   if (h.lan) return 'S1';
@@ -98,6 +100,11 @@ Sombra.prototype.resumen = function() {
 //   prueba        : { ble } el Bluetooth volvió tras caerse y aún sin primera señal (se salta si hay otro bueno; no es un MALO medido)
 //   btErr         : el último fallo TIPIFICADO del Bluetooth con él (bt_fallos: {at, causa, tipo}); bleDesde = cuándo quedó listo
 //                   el enlace Bluetooth de ahora; now = la hora (la pone quien llama)
+//   costo         : Grande 14 E2 { net: 1 } = internet propio por DATOS DE PAGO (costoDeRed: NOT_METERED del sistema); 0/ausente = gratis
+//                   (sin el hecho, el orden de hoy). Con datos de pago: «gratis primero» (cascada del dueño 12-12, regla 1d)
+//   sinProbar     : { ble } el enlace Bluetooth con su NEXO ID aún no PROBÓ ser del contacto (sin `proven` de S4): es «visto», no
+//                   «listo» (cond. 5 del validador 13-12 22:30): va detrás de los demás
+//   sinAvance     : { ble } ms que lleva ese camino sin ✓ de lo que salió por él; p90 = el del contacto (sinAckMs del calendario)
 //   sin           : un camino que NO se cuenta en esta pregunta (p. ej. 'lan' al degradarse el Wi-Fi: «¿a dónde lo saco?»)
 //   jump, buzon   : hay ruta por otro teléfono · puedo dejarle el mensaje en los relés (para cuando no hay camino directo)
 //   jumpBt        : esa ruta Jump empieza por un salto LOCAL (Bluetooth/Wi-Fi), no por internet (🔴 3)
@@ -149,6 +156,42 @@ export function errorDecide(err, desde, now) {
   return null;
 }
 var INTERNET = { net: 1, gw: 1 };
+// ---- Grande 14 E2 (docs/diseños_grandes/14_un_decisor.md §3; condiciones 1, 4, 5 y 6 de APROBACIONES 13-12 22:20/22:30) ----
+// Tope de un archivo por Bluetooth (el mismo que src/ui/media_limits.js MAX_BLE_FILE_BYTES: 3 000 000 en base64 = 2 250 000 bytes)
+export var BLE_ARCHIVO_MAX = 2250000;
+// El costo lo dice el SISTEMA (lanStatus.noMedida = NET_CAPABILITY_NOT_METERED o TEMPORARILY_NOT_METERED), como WorkManager UNMETERED:
+// un Wi-Fi que es el hotspot de otro teléfono es de pago y unos datos ilimitados no. Sin el dato (build vieja), como hoy: Wi-Fi gratis.
+export function costoDeRed(st) {
+  st = st || {};
+  if (typeof st.noMedida === 'boolean') return { net: st.noMedida ? 0 : 1 };
+  return { net: st.wifi ? 0 : 1 };
+}
+// Regla 1d «gratis primero» con internet por datos de pago: lan → aware → wd → … → ble (si es BUENO y PROBADO; un archivo solo si cabe y
+// no hay otro gratis) → internet. Que llegue manda sobre el ahorro (ESTANDAR §1, cond. 1): el Bluetooth que no da ✓ en sinAckMs sube a
+// datos. Un Bluetooth sin probar (cond. 5) va detrás de todo, haya costo o no. Sin `h.costo`, el orden de hoy.
+var PAGO = { net: 1, p2p: 1, gw: 1 };
+function _gratisPrimero(orden, h, tipo, archivo, malo) {
+  var motivo = '';
+  if (h.sinProbar && h.sinProbar.ble && orden.length > 1 && orden.indexOf('ble') >= 0) {
+    orden.splice(orden.indexOf('ble'), 1); orden.push('ble'); motivo = 'ble sin probar: detrás';
+  }
+  if (!(h.costo && h.costo.net) || tipo === 'call' || orden.length < 2) return motivo;
+  var sinAv = h.sinAvance || {};
+  var bleNoConfirma = sinAv.ble > sinAckMs(h.p90);
+  var bytes = h.tiempo && h.tiempo.bytes;
+  var gratis = orden.filter(function(c) { return !PAGO[c] && c !== 'ble'; });
+  var bleVale = orden.indexOf('ble') >= 0 && !(h.sinProbar && h.sinProbar.ble) && !malo.ble && !bleNoConfirma &&
+    (!archivo || (!(bytes > BLE_ARCHIVO_MAX) && !gratis.length));
+  var antes = orden[0];
+  // gratis → Bluetooth que vale → internet de pago (en su orden) → Bluetooth que no vale (que llegue) → puente (doble salto ajeno)
+  var nuevo = gratis.concat(bleVale ? ['ble'] : []);
+  orden.forEach(function(c) { if (PAGO[c] && c !== 'gw') nuevo.push(c); });
+  if (!bleVale && orden.indexOf('ble') >= 0) nuevo.push('ble');
+  if (orden.indexOf('gw') >= 0) nuevo.push('gw');
+  orden.length = 0; nuevo.forEach(function(c) { orden.push(c); });
+  if (orden[0] !== antes) motivo = 'datos de pago: ' + orden[0] + ' primero' + (bleNoConfirma ? ' (ble sin ✓ en plazo)' : '');
+  return motivo;
+}
 function _mover(orden, c, antesDe) { orden.splice(orden.indexOf(c), 1); orden.splice(orden.indexOf(antesDe), 0, c); }
 function _primerInternet(orden) { for (var i = 0; i < orden.length; i++) if (INTERNET[orden[i]]) return i; return -1; }
 export function elegir(h, tipo) {
@@ -189,6 +232,8 @@ export function elegir(h, tipo) {
       if (orden[0] !== antes0) motivo = 'él con internet prestado: internet al final';
     }
   }
+  var m1d = _gratisPrimero(orden, h, tipo, archivo, malo);
+  if (m1d) motivo = m1d;
   var ed = orden.indexOf('ble') >= 0 ? errorDecide(h.btErr, h.bleDesde, h.now) : null;
   if (ed === 'cambiar' && orden.length > 1) {
     orden.splice(orden.indexOf('ble'), 1); orden.push('ble'); motivo = 'ble ' + h.btErr.causa + ': cambia';

@@ -5,6 +5,7 @@ import { _showInfoToast } from './toast.js';
 import { t } from './i18n.js';
 import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
+import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
 // Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
 function _rutaEnl(self, nx, h) {
@@ -220,9 +221,36 @@ export const bleStartup = {
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
     h.ble = !!bt; h._bt = bt;
     if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }
+    // Grande 14 E2 (cond. 5 del validador): con clave del contacto, un enlace Bluetooth que aún no PROBÓ ser suyo (sin `proven` de S4 en
+    // la foto del nativo) es «visto», no «listo»: elegir() lo pone detrás. Sin clave (primer contacto) o sin foto: como hoy.
+    if (bt) {
+      try {
+        var lv = this._linkView && this._linkView.get(nx), nd = _normMac(bt);
+        if (lv && typeof this._contactKey === 'function' && this._contactKey(nx)) {
+          var en = parseLinks(lv.all).filter(function(e) { return e.mac === nd; })[0];
+          if (en && !en.proven) h.sinProbar = { ble: true };
+        }
+      } catch (e) { _rutaErr(this, 'sinProbar', e); }
+    }
     // 07-12 (C1): el PUENTE es un camino de elegir(): con mi internet solo prestado por otro teléfono, el internet a él es 'gw', no 'net'
     try { h.yoPrestado = !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly()); } catch (e) {}
     if (h.yoPrestado) h.gw = inet; else h.net = inet;
+    // Grande 14 E2 (cond. 4): internet propio por datos de PAGO (lo mide el sistema: NOT_METERED; net_link._metered) → «gratis primero»
+    try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}
+    // Grande 14 E2, CAMBIOS (1) a38bf0a: cuánto lleva el Bluetooth SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace):
+    // con datos de pago, pasado sinAckMs elegir() sube a internet (que llegue manda sobre el ahorro). Sin esto nunca subía.
+    if (bt) {
+      try {
+        var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
+        var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
+        // textos sin ✓ (no las copias con `dst`, que van por él hacia otro: puente o grupo)
+        if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
+        // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
+        // ble_ack.js hasActiveTransferOn
+        if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd)) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd)
+        if (viejo) h.sinAvance = { ble: Math.max(0, Date.now() - viejo) };
+      } catch (e) { _rutaErr(this, 'sinAvance', e); }
+    }
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
     if (h.ble && cal && typeof cal._enPruebaBle === 'function') { try { h.prueba = { ble: !!cal._enPruebaBle(nx) }; } catch (e) {} } // diag 3302

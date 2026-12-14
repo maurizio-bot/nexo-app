@@ -27,6 +27,10 @@ object RutaCalendario {
         if (usados >= TOPE_HORA) Siguiente(now + LENTO_MS, true) else Siguiente(now + espera(if (esArchivo(tipo)) BASE_ARCH_MS else BASE_TEXTO_MS, n, r), false)
     // -1 = ya no hay más toques
     fun toqueAt(guardadoAt: Long, i: Int): Long = if (i < TOQUES_MS.size) guardadoAt + TOQUES_MS[i] else -1L
+    // Grande 14 E3 (vectores respaldoApunta/respaldoReintentoAt): el respaldo por el buzón a los 10 s sin ✓✓, como paso del calendario
+    const val RESPALDO_MS = 10_000L
+    fun respaldoApunta(oculto: Boolean, llamada: Boolean, entregado: Boolean): Boolean = !oculto && !llamada && !entregado
+    fun respaldoReintentoAt(n: Int, now: Long, r: Double): Long = now + Math.max(1L, espera(BASE_TEXTO_MS, n, r))
     fun cabeSobre(salidas: List<Long>, now: Long): Boolean = salidas.count { now - it < 60_000L } < SOBRES_MIN
     fun juntar(lista: List<Item>): List<List<String>> {
         val out = ArrayList<MutableList<String>>(); val abiertos = HashMap<String, Pair<MutableList<String>, IntArray>>()

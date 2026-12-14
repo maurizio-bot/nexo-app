@@ -30,6 +30,16 @@ private fun NexoBlePlugin.lanWifiNet(): android.net.Network? = try {
     if (wifi(act)) act else cm.allNetworks.firstOrNull { wifi(it) }
 } catch (e: Exception) { null }
 private fun NexoBlePlugin.lanOnWifi(): Boolean = lanWifiNet() != null
+// Grande 14 E2 (cond. 4 del validador): el COSTO lo dice el sistema (como WorkManager NetworkType.UNMETERED), no el tipo de red: un Wi-Fi
+// que es el hotspot de otro teléfono se mide; unos datos ilimitados no. null = no se sabe (el JS sigue como hoy: Wi-Fi gratis, móvil datos)
+private fun NexoBlePlugin.redNoMedida(): Boolean? = try {
+    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+    val act = cm.activeNetwork
+    val caps = if (act != null) cm.getNetworkCapabilities(act) else null
+    if (caps == null) null
+    else caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
+        (Build.VERSION.SDK_INT >= 30 && caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED))
+} catch (e: Throwable) { null }
 
 // 3266 (COLA 27; S24 y Motorola 20-11 14:07: 2 min 17 s con un Wi-Fi sin salida hasta que Android pasó solo a datos): la app ve que
 // ningún relé abre estando en Wi-Fi y se lo dice a Android, que vuelve a comprobar esa red al momento y, si de verdad no da internet,
@@ -54,7 +64,7 @@ internal fun NexoBlePlugin.lanStatusImpl(call: PluginCall) {
     // Calidad de cada conexión (latido nativo): ida y vuelta media y tiempo sin recibir
     val peers = JSArray()
     lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle)) }
-    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
+    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
 }
 
 internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
