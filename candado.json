@@ -1,13 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "b3d3aede-715a-51bb-9c27-9dc9a29c778e",
-   "tema": "publicar E6b 4dd46da",
-   "archivos": [
-    "tests/sim/subir.js"
-   ],
-   "at": "2026-12-14T18:06:45.685Z",
-   "vivo": "2026-12-14T18:06:45.685Z"
-  }
- ]
+ "paquetes": []
 }
