@@ -190,14 +190,18 @@ async function addByText(p, text) {
   const idY = 'nx9y3y5y7y', idZ = 'nx2z4z6z8z';
   let I9_nuevo_a_bandeja = false, I9_viejo_solo = false, I9_deshacer = false, I11_sin_firma = false, I11_con_firma = false;
   if (n9 && v9) {
-    A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req', ic: n9.code });
+    // S8 (P-16): «aceptó tu invitación» solo si llegó sellada y con el secreto del enlace
+    A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req', sgOk: true, ic: n9.code, sealed: true, is: (inv.entry(n9.code) || {}).s || '' });
     await sleep(300);
     I9_nuevo_a_bandeja = !hasContact(A, idY) && A.bi.pendingRequests().some((x) => x.id === idY && x.inv === true);
-    A.bi._onNetRequest({ id: idZ, pk: pkOtra, name: 'Zeta', kind: 'req', ic: v9.code });
+    A.bi._onNetRequest({ id: idZ, pk: pkOtra, name: 'Zeta', kind: 'req', sgOk: true, ic: v9.code });
     await sleep(400);
-    // 3248 (decisión C): el enlace de antes tampoco agrega solo: a la bandeja (a mano)
-    I9_viejo_solo = !hasContact(A, idZ) && A.bi.pendingRequests().some((x) => x.id === idZ && x.inv === true);
+    // 3248 (decisión C): el enlace de antes tampoco agrega solo: a la bandeja (a mano). S8 (P-16): sin secreto ya no cuenta como invitación
+    I9_viejo_solo = !hasContact(A, idZ) && A.bi.pendingRequests().some((x) => x.id === idZ && !x.inv);
     I9_deshacer = true;
+    // S8 (validador 3): otra sin firma del MISMO ID con la MISMA clave (ya está en la bandeja) entra y la tarjeta dice «Sin firma»
+    A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req' });
+    await sleep(200);
     // I11 (3248, decisión C): la tarjeta dice «sin firma» si la solicitud no trae la firma de ese Nexbeat ID; con ella, no
     A.bi._onNetRequest({ id: 'nx4f6f8f2f', pk: pkOtra, name: 'Firmado', kind: 'req', sgOk: true });
     await sleep(200);

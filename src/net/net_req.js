@@ -17,6 +17,14 @@ async function _reqSigOk(o, me) {
 }
 
 export const netReq = {
+  // S8 (seguridad): vuelve a comprobar una solicitud guardada en la bandeja antes de agregarla (firma sobre lo que llegó + ID que sale de la
+  // clave). e = { id, pk, t, ts, ic, is, sg }
+  async reqSigCheck(e) {
+    if (!e || typeof e.sg !== 'string' || !e.sg) return false;
+    var o = { t: e.t === 'acc' ? 'acc' : 'req', from: e.id, pk: e.pk, ts: Number(e.ts) || 0, ic: e.ic || '', is: e.is || '', sg: e.sg };
+    if (!(await _reqSigOk(o, this.me()))) return false;
+    try { return await nexoIdMatchesPk(_nid(e.id), e.pk); } catch (x) { return false; }
+  },
   _isReqTag(x) {
     if (this.reqTags.has(x)) return true;
     var me = this.me(), d = _day(0);
@@ -53,11 +61,16 @@ export const netReq = {
     // Prueba destructiva 3247 (zona 3): la firma se comprueba contra o.pk, que viene en el MISMO paquete (auto-certificada): un impostor
     // que conozca el ID firma con SU clave y pasaba. Ahora además el ID tiene que salir de esa clave (cuentas nuevas, nexoIdMatchesPk);
     // si no (cuenta vieja con ID al azar), la firma no prueba nada: sgOk = false (a la bandeja a mano, nunca «clave cambiada» sola).
-    var sgOk = await _reqSigOk(o, this.me());
-    if (sgOk) { try { sgOk = await nexoIdMatchesPk(from, o.pk); } catch (e) { sgOk = false; } }
+    // S8 (E-7): idk = el ID sale de la clave (cuenta nueva). Con idk la firma es obligatoria: sin ella (o redirigida a otro, que la rompe)
+    // ble_links la descarta; «Sin firma» queda solo para las cuentas viejas (ID al azar, no hay nada que comprobar)
+    var sigOk = await _reqSigOk(o, this.me()), idk = false;
+    try { idk = await nexoIdMatchesPk(from, o.pk); } catch (e) { idk = false; }
+    var sgOk = sigOk && idk;
+    // S8 (P-12): sin sellar no cuentan tel./correo/código/secreto (los manda solo una build vieja y cualquiera los lee)
+    if (!sealed) { delete o.ph; delete o.em; delete o.ic; delete o.is; }
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
       this.ble._onNetRequest({ id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
-        is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, ts: Number(o.ts) || 0 });
+        is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, idk: idk, sgv: sgOk ? o.sg : '', ts: Number(o.ts) || 0 });
     }
   },
 
@@ -75,19 +88,23 @@ export const netReq = {
     // #dueño 04-11 (perfil 2b): la solicitud lleva SOLO los datos ENMASCARADOS (tel = últimos dígitos, correo = primeras
     // letras). El buzón se cifra con una clave derivable del ID destino (no es E2E fuerte), así que los datos COMPLETOS
     // NUNCA viajan acá: llegan por el canal seguro recién al aceptar. Enmascarado = reconocer sin regalar el dato.
-    if (extra && typeof extra.ph === 'string' && extra.ph) payload.ph = extra.ph.slice(0, 16);
-    if (extra && typeof extra.em === 'string' && extra.em) payload.em = extra.em.slice(0, 24);
-    if (extra && typeof extra.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(extra.ic)) payload.ic = extra.ic; // 3129: código de su enlace de invitación
-    // Seguridad 07-12 (punto 2): el secreto de 128 bits de su enlace (is), «sé abrir lo sellado» (sl) y la FIRMA de mi identidad (sg)
-    if (extra && typeof extra.is === 'string' && /^\d{39}$/.test(extra.is)) payload.is = extra.is;
-    payload.sl = 1;
+    // (b) con la clave pública del otro (la de su enlace, o la de su solicitud si dijo sl): SELLADA, el relé no la lee
+    // Prueba destructiva 3247 (decisión B): SIEMPRE que se conozca su clave (contacto o su enlace; una 'acc' siempre: su clave vino en su
+    // solicitud). Solo una 'req' por ID a secas (sin enlace) no puede, porque aún no hay clave suya que usar.
+    var sealTo = (extra && typeof extra.sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(extra.sealTo)) ? extra.sealTo : await this._sealKeyFor(to);
+    // S8 (seguridad, P-12): sin sellar va con una clave que sale del ID (cualquiera que lo sepa la abre): entonces solo quién soy (from/pk/
+    // name/sg). Tel. y correo enmascarados, el código y el secreto del enlace van SOLO sellados (si no hay clave, no viajan).
+    if (sealTo) {
+      if (extra && typeof extra.ph === 'string' && extra.ph) payload.ph = extra.ph.slice(0, 16);
+      if (extra && typeof extra.em === 'string' && extra.em) payload.em = extra.em.slice(0, 24);
+      if (extra && typeof extra.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(extra.ic)) payload.ic = extra.ic; // 3129: código de su enlace de invitación
+      // Seguridad 07-12 (punto 2): el secreto de 128 bits de su enlace (is)
+      if (extra && typeof extra.is === 'string' && /^\d{39}$/.test(extra.is)) payload.is = extra.is;
+    }
+    payload.sl = 1; // «sé abrir lo sellado»
     try { var sg = await e2eSign(_utf8(_reqSigText(payload, to))); if (sg) payload.sg = _b64(sg); } catch (e) {}
     var b64;
-    // (b) con la clave pública del otro (la de su enlace, o la de su solicitud si dijo sl): SELLADA, el relé no la lee
-    // Prueba destructiva 3247 (decisión B): SIEMPRE que se conozca su clave (contacto, saludo de cerca, su solicitud): una 'acc' siempre
-    // (su clave vino en su solicitud). Solo una 'req' por ID a secas (sin enlace) no puede, porque aún no hay clave suya que usar.
     payload.to = to; // va dentro del sellado: quien lo abre comprueba que era para él
-    var sealTo = (extra && typeof extra.sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(extra.sealTo)) ? extra.sealTo : this._sealKeyFor(to);
     if (sealTo) b64 = await e2eSealAnon(sealTo, JSON.stringify(payload));
     else if (payload.t === 'acc') throw new Error('Sin la clave de ' + to + ' para sellar la aceptación');
     else {
