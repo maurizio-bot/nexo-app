@@ -8,8 +8,12 @@
 //  Q1 tras 3 rotaciones (_resplit) el estado guarda como mucho 1 llave anterior (oldKs ≤ 1).
 //  Q2 la cuenta que va en la copia (acc.ks) lleva como mucho 1 llave anterior.
 //  Q3 el archivo de llaves (KEYS_FILE) guarda como mucho la actual y la anterior.
-//  Q4 caducidad: pasado el plazo (aquí se adelanta el reloj 400 días), al guardar el estado la anterior desaparece del estado y del
-//     archivo de llaves (queda solo la actual).
+//  Q4 caducidad: pasado el plazo del diseño (constante FX_OLDK_TTL de fenix_regla.js; el reloj se adelanta eso + 1 min), al guardar el
+//     estado la anterior desaparece del estado y del archivo de llaves (queda solo la actual).
+//  Q6 (revisora, ajuste 4) re-cifrado A PRUEBA DE CORTE: con 1 sola llave anterior, los segmentos de mensajes de épocas más viejas se
+//     re-cifran con la llave vigente (contrato: `fenix._segRecifrar()`, idempotente, lo llama la vuelta tras rotar). Si la app muere a la
+//     mitad (el guardado de los segmentos falla), al volver (cargar de los archivos) TODOS los segmentos se abren; y tras otra rotación
+//     y el re-cifrado completo, también (la llave vieja no se suelta mientras quede un segmento cifrado con ella; misma regla que I2).
 //  Q5 al cargar con un archivo de llaves viejo de 8 (de antes del arreglo), el estado no recupera más de 1 anterior.
 // Uso: node fenixp18.js <dir_build>
 'use strict';
@@ -49,17 +53,51 @@ const { importSrc } = require('./srcmod');
   ok('Q2_copia_una_anterior', accKs.length <= 1, 'acc.ks=' + accKs.length);
   const kf = () => { try { return JSON.parse(files.get(A.KEYS_FILE) || '{}').ks || []; } catch (e) { return []; } };
   ok('Q3_archivo_llaves_actual_y_anterior', kf().length <= 2, 'KEYS_FILE ks=' + kf().length);
-  // Q4: caducidad
-  clock += 400 * 24 * 3600 * 1000;
+  // Q4: caducidad (con la constante del diseño)
+  const R = await importSrc('fenix/fenix_regla.js');
+  ok('Q4_constante_del_diseno', Number(R.FX_OLDK_TTL) > 0, 'falta FX_OLDK_TTL en fenix_regla.js');
+  clock += (Number(R.FX_OLDK_TTL) > 0 ? Number(R.FX_OLDK_TTL) : 400 * 24 * 3600 * 1000) + 60000;
   await f._saveState();
-  ok('Q4_caduca_estado', (f.state.oldKs || []).length === 0, 'oldKs tras 400 días=' + (f.state.oldKs || []).length);
-  ok('Q4_caduca_archivo', kf().length === 1 && kf()[0] === f.state.k, 'KEYS_FILE ks tras 400 días=' + kf().length);
+  ok('Q4_caduca_estado', (f.state.oldKs || []).length === 0, 'oldKs tras el plazo=' + (f.state.oldKs || []).length);
+  ok('Q4_caduca_archivo', kf().length === 1 && kf()[0] === f.state.k, 'KEYS_FILE ks tras el plazo=' + kf().length);
   // Q5: un archivo de llaves viejo con 8 → al cargar, como mucho 1 anterior
   const g = F.createFenix(ble); g.roto = {};
   const ocho = Array.from({ length: 8 }, () => nodeCrypto.randomBytes(32).toString('hex'));
   const k = nodeCrypto.randomBytes(32).toString('hex');
   g._fxCargar({ keys: { st: 'ok', v: { v: 1, ks: [k].concat(ocho) } }, state: { st: 'ok', v: { v: 1, r: 2, k, kb: k, n: 2, t: 2, shares: [], ep: 5, nodes: {}, oldKs: ocho.slice(0, 3) } } }, g._fxFiles);
   ok('Q5_cargar_no_recupera_mas', (g.state.oldKs || []).length <= 1, 'oldKs al cargar=' + (g.state.oldKs || []).length);
+
+  // Q6: re-cifrado a prueba de corte
+  files.clear();
+  const ME = 'nxdddddddd', subtle = nodeCrypto.webcrypto.subtle;
+  const sellar = async (kHex, id, obj) => { const key = await subtle.importKey('raw', Buffer.from(kHex, 'hex'), 'AES-GCM', false, ['encrypt']); const iv = nodeCrypto.randomBytes(12);
+    const ct = Buffer.from(await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: Buffer.from('NEXO-FENIX|v1|' + ME + '|seg:' + id) }, key, Buffer.from(JSON.stringify(obj)))); return Buffer.concat([iv, ct]).toString('base64'); };
+  const h = F.createFenix(ble); h.roto = {}; h._ros = async () => null;
+  h._account = async () => ({ identity: { pub: 'x' }, contacts: [], salt: String(clock) + Math.random() });
+  await h._start(2);
+  const k0 = h.state.k;
+  h.msgs = { v: 1, lastTs: clock, recent: [], segs: [], lastSegAt: clock };
+  for (let i = 0; i < 3; i++) { const id = 's' + i; h.msgs.segs.push({ id, ts: clock, n: 1, blob: await sellar(k0, id, [{ msgId: 'm' + i, content: 'hola ' + i }]), bh: 'x', holders: {} }); }
+  await h._saveMsgs(); await h._saveState();
+  const recarga = async () => { const g2 = F.createFenix(ble); g2.roto = {}; const fl = g2._fxFiles;
+    g2._fxCargar({ state: await A.fxLeerJson(fl.state), msgs: await A.fxLeerJson(fl.msgs), keys: await A.fxLeerJson(A.KEYS_FILE) }, fl);
+    let abren = 0; try { const keys = await g2._segKeys(); for (const sg of (g2.msgs && g2.msgs.segs) || []) { try { await g2._segOpen(keys, sg.blob, sg.id); abren++; } catch (e) { /* no abre */ } } } catch (e) { /* sin estado */ }
+    return { g2, abren, total: ((g2.msgs && g2.msgs.segs) || []).length }; };
+  const tieneRecifrar = typeof h._segRecifrar === 'function';
+  // rotación 1 y la app muere a la mitad del re-cifrado (el guardado de los segmentos falla)
+  ble.getBLEContacts = () => [contacto(G1), contacto(G2)];
+  h.state.ep = 1; await h._resplit(el, 'Q6 rotación 1'); await h._saveState();
+  const saveOrig = global.Capacitor.Plugins.NexoBLE.saveToFile; let muerta = false;
+  global.Capacitor.Plugins.NexoBLE.saveToFile = async (a) => { if (String(a.filename) === h._fxFiles.msgs || String(a.filename).indexOf(String(h._fxFiles.msgs).replace(/\.json$/, '')) === 0) { muerta = true; throw new Error('la app murió'); } return saveOrig(a); };
+  if (tieneRecifrar) { try { await h._segRecifrar(); } catch (e) { /* murió */ } }
+  global.Capacitor.Plugins.NexoBLE.saveToFile = saveOrig;
+  let rc = await recarga();
+  ok('Q6_corte_todos_abren', tieneRecifrar && muerta && rc.total === 3 && rc.abren === 3, JSON.stringify({ metodo: tieneRecifrar, muerta, abren: rc.abren, total: rc.total }));
+  // al volver: otra rotación y el re-cifrado completo → todos abren y como mucho 1 anterior
+  const g2 = rc.g2; g2._ros = async () => null; g2._account = h._account;
+  if (g2.state) { g2.state.ep = 2; await g2._resplit(el, 'Q6 rotación 2'); await g2._saveState(); if (typeof g2._segRecifrar === 'function') await g2._segRecifrar(); await g2._saveState(); }
+  rc = await recarga();
+  ok('Q6_tras_otra_rotacion_todos_abren', tieneRecifrar && rc.total === 3 && rc.abren === 3 && ((rc.g2.state && rc.g2.state.oldKs) || []).length <= 1, JSON.stringify({ abren: rc.abren, total: rc.total, oldKs: ((rc.g2.state && rc.g2.state.oldKs) || []).length }));
 
   Date.now = realNow;
   r.fallos = fallos;

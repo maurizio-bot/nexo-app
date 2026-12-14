@@ -4,7 +4,7 @@
 // §4.4.1.1). CAMBIOS del validador (APROBACIONES 4f72bd2): el azar del guardián sin compromiso deja igualar el código desde en medio →
 // orden de Bluetooth SSP Numeric Comparison (Core Spec Vol 3 Part H §2.3.5.6.2): (1) el guardián fija la pk y manda SOLO el compromiso
 // `fqc {rid, c = HMAC-SHA256(Ng, "NEXO-FQC-v1|"‖rid‖"|"‖pk‖"|"‖guardián)}` (atado a la petición, como pide 4f72bd2); (2) el teléfono nuevo contesta su azar `fqr {rid, nn}`; (3) el guardián revela `fqn {rid, ng}` y el
-// teléfono comprueba c con su rid y su pk. SAS = 6 cifras de HMAC-SHA256(Ng, "NEXO-FQSAS-v2"‖rid‖pk‖Nn‖guardián) (fórmula de 4f72bd2). Ninguna punta puede
+// teléfono comprueba c con su rid y su pk. SAS = 6 cifras de HMAC-SHA256(Ng, "NEXO-FQSAS-v2"‖rid‖pk‖Nn‖guardián) (4f72bd2; campos con prefijo de largo). Ninguna punta puede
 // elegir su azar después de ver el del otro. Sin «el código coincide» no sale nada.
 //  A  (a del diseño) atacante pide 1 s antes con otra pk → el guardián ve LAS DOS peticiones, cada una con su código; el trozo solo sale a
 //     la que el usuario confirma y cifrado a SU pk.
@@ -15,7 +15,9 @@
 //     confirmación no hay entrega.
 //  N  el teléfono nuevo contesta el compromiso con su azar (fqr), comprueba el Ng revelado contra el compromiso y muestra el mismo código;
 //     un Ng que no casa con el compromiso → sin código.
-//  I2 intermediario con sus dos aportes: solo acierta por azar (cada punta se queda con el primer aporte del otro).
+//  I2 intermediario con sus dos aportes: solo acierta por azar (cada punta se queda con el primer aporte del otro; 10^4 intentos).
+//  Hermanos fc/fy (fenix_entorno.js): no comparan código; el «sí» del teléfono viejo va FIRMADO con su identidad (fy), así que el orden
+//  compromiso→azar→revelar no aplica (nadie en medio puede igualar una firma).
 //  P  (P-23) el nombre que trae la petición se muestra como «dice llamarse» (unverified), no como identidad.
 //  Contrato: fxSas(ng, nn, rid, pk, guardián) en fenix_pure; guardián _onRecoveryCommitReply (fqr); teléfono nuevo _onRecoveryCommit (fqc)
 //  y _onRecoveryNonce (fqn); gancho _sasFor; answerRecovery(rid, dueño, true) = «el código coincide».
@@ -33,7 +35,18 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js');
   const pure = await importSrc('fenix/fenix_pure.js');
   const fxSas = pure.fxSas;
+  // Codificación INEQUÍVOCA (revisora, ajuste 1): cada campo con prefijo de largo de 2 bytes (big-endian) + sus bytes UTF-8; la misma en
+  // el compromiso y en el SAS. C = HMAC-SHA256(Ng, lp("NEXO-FQC-v1")‖lp(rid)‖lp(pk)‖lp(guardián)) (validador 4f72bd2, atado a la petición);
+  // SAS = 6 cifras de HMAC-SHA256(Ng, lp("NEXO-FQSAS-v2")‖lp(rid)‖lp(pk)‖lp(Nn)‖lp(guardián)): los 4 primeros bytes como entero sin signo
+  // big-endian, módulo 10^6, con ceros a la izquierda.
+  const lp = (...xs) => Buffer.concat(xs.map((x) => { const b = Buffer.from(String(x), 'utf8'); const h = Buffer.alloc(2); h.writeUInt16BE(b.length); return Buffer.concat([h, b]); }));
+  const cmt = (ng, rid, pk) => nodeCrypto.createHmac('sha256', Buffer.from(String(ng), 'base64')).update(lp('NEXO-FQC-v1', rid, pk, 'nxgggggggg')).digest('base64');
+  const sasRef = (ng, nn, rid, pk, g) => String(nodeCrypto.createHmac('sha256', Buffer.from(String(ng), 'base64')).update(lp('NEXO-FQSAS-v2', rid, pk, nn, g)).digest().readUInt32BE(0) % 1000000).padStart(6, '0');
   ok('U_fxSas_existe', typeof fxSas === 'function');
+  const pk0 = 'cGs=';
+  ok('U_fxSas_formula', typeof fxSas === 'function' && (await fxSas('AAAAAAAAAAAAAAAAAAAAAA==', 'AQEBAQEBAQEBAQEBAQEBAQ==', 'r1', pk0, 'nxgggggggg')) === sasRef('AAAAAAAAAAAAAAAAAAAAAA==', 'AQEBAQEBAQEBAQEBAQEBAQ==', 'r1', pk0, 'nxgggggggg'));
+  // campos corridos («ab|c» frente a «a|bc») no pueden dar el mismo código: con prefijo de largo son entradas distintas
+  ok('U_fxSas_inequivoco', typeof fxSas === 'function' && (await fxSas('AAAAAAAAAAAAAAAAAAAAAA==', 'AQEBAQEBAQEBAQEBAQEBAQ==', 'ab', 'c', 'nxgggggggg')) !== (await fxSas('AAAAAAAAAAAAAAAAAAAAAA==', 'AQEBAQEBAQEBAQEBAQEBAQ==', 'a', 'bc', 'nxgggggggg')));
   const pkNew = async () => { const k = await nodeCrypto.webcrypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']); return Buffer.from(await nodeCrypto.webcrypto.subtle.exportKey('raw', k.publicKey)).toString('base64'); };
   const PV = await pkNew(), PA = await pkNew(), PX = await pkNew();
   const OWNER = 'nxaaaaaaaa', ME = 'nxgggggggg';
@@ -55,8 +68,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const NN = {}; // azar del teléfono nuevo por rid
   // el teléfono nuevo (o el intermediario) contesta el compromiso con su azar
   const contesta = async (G, rid, from, dev) => { NN[rid] = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64'); if (typeof G.g._onRecoveryCommitReply === 'function') await G.g._onRecoveryCommitReply({ type: 'fqr', rid, nn: NN[rid] }, from, dev); };
-  // compromiso del guardián como lo pide el validador (4f72bd2): C = HMAC-SHA256(Ng, "NEXO-FQC-v1"|rid|pk|guardián), atado a la petición
-  const cmt = (ng, rid, pk) => nodeCrypto.createHmac('sha256', Buffer.from(String(ng), 'base64')).update('NEXO-FQC-v1|' + rid + '|' + pk + '|' + ME).digest('base64');
   const sasEv = (rid) => { const d = evReq().filter((x) => String(x.rid).indexOf(rid) === 0).pop(); return d && d.sas; };
 
   // A + B + P + I: atacante 1 s antes (rid ATK, pk PA); víctima (rid VIC); la víctima pasa por un intermediario que cambia su pk por PX
@@ -137,7 +148,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // solo acierta por azar (1 en 10^6). Lo único que le daría control es CAMBIAR su aporte después de ver el del otro; se prueba que no
   // puede: (a) el guardián se queda con el PRIMER fqr (64 fqr más tras ver Ng no cambian ni el código ni el Ng revelado); (b) el
   // teléfono nuevo se queda con el PRIMER compromiso (un fqc nuevo tras mandar su Nn no se acepta: el Ng de ese otro compromiso no da
-  // código); (c) un fqn sin compromiso previo no da código; (d) 32 vueltas del ataque completo con fxSas: 0 aciertos.
+  // código); (c) un fqn sin compromiso previo no da código; (d) 10^4 vueltas del ataque completo con fxSas (validador 4f72bd2): ≤ 1 acierto (esperado 0,01;
+  // con 0 exacto fallaría 1 vez de cada 100).
   const I = mkGuard(); eventos.length = 0;
   I.g._onRecoveryRequest({ type: 'fq', rid: 'mi1', pk: PX, nm: 'Ana' }, 'nxmmmmmmmm', 'MM:01', {});
   await sleep(300);
@@ -161,14 +173,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('I2_nuevo_primer_compromiso', fqrV.length === 1 && !vict.recovery.sas[ME], JSON.stringify({ fqr: fqrV.length, sas: vict.recovery.sas[ME] }));
   let aciertos = 0, vueltas = 0;
   if (fxSas) {
-    for (let k = 0; k < 32; k++) {
+    for (let k = 0; k < 10000; k++) {
       const rid = 'mz' + k, r16 = () => Buffer.from(nodeCrypto.randomBytes(16)).toString('base64');
       const ngG = r16(), nnM = r16(), ngM = r16(), nnV = r16(); // cada aporte fijado antes de ver el del otro (orden SSP)
       const sG = await fxSas(ngG, nnM, rid, PX, ME), sV = await fxSas(ngM, nnV, rid, PV, ME);
       vueltas++; if (sG === sV) aciertos++;
     }
   }
-  ok('I2_solo_por_azar', vueltas === 32 && aciertos === 0, 'aciertos=' + aciertos + '/' + vueltas);
+  ok('I2_solo_por_azar', vueltas === 10000 && aciertos <= 1, 'aciertos=' + aciertos + '/' + vueltas);
 
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';

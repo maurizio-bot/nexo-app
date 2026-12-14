@@ -9,8 +9,14 @@
 //  R  roto: el contador dañado y sin copia → el guardián contesta 'bloq' y el Keystore NO evalúa (antes: empezaba de cero).
 //  V  vuelta atrás: 10 intentos fallidos → bloqueado; se repone el archivo viejo (principal y copia, n = 0) → el teléfono nuevo no logra
 //     más evaluaciones del Keystore que las que permite la llave (≤ FX_OPRF_MAX en total, contando las de antes de reponer).
-//  L  la llave se pide con usos limitados: fxOprfLlave({ alias, usos }) con usos entre FX_OPRF_MAX y FX_OPRF_MAX + 3 (la prueba de
-//     creación y el alta del dueño también gastan) — y el Kotlin (FenixOprf.kt) la crea con setMaxUsageCount(usos).
+//  L  la llave se pide con usos limitados: fxOprfLlave({ alias, usos }) con usos = FX_OPRF_MAX + 1 EXACTO. Causa del +1 (revisora,
+//     ajuste 2): el alta del dueño ('fe' con en:1) es UNA evaluación con la MISMA llave (de ahí sale la x que el dueño guarda; no puede
+//     ser otra llave); así al teléfono nuevo le quedan exactamente FX_OPRF_MAX (V lo mide: 10 y ni una más). La prueba de StrongBox del
+//     Kotlin (evaluarPrueba) NO puede gastar un uso: se hace con un alias temporal y se borra antes de crear la llave limitada. El Kotlin
+//     (FenixOprf.kt) la crea con setMaxUsageCount(usos) y contesta lim:true.
+//  M  Android < 12 (ajuste 3): setMaxUsageCount es API 31, la MISMA que PURPOSE_AGREE_KEY: debajo de 31 no hay OPRF (opNivel 1, se sigue
+//     con Argon2id solo, como hoy) y el guardián contesta 'no' sin evaluar. Si una llave sale SIN límite (lim distinto de true: KeyMint que
+//     no lo aplica), el guardián no la usa: 'no' sin evaluar (falla cerrado), y la llave se borra.
 //  E  rotada tras éxito: una prueba de éxito válida ('fk') renueva la llave (la vieja se borra o se crea otra con usos completos):
 //     el dueño de verdad no se queda con una llave casi gastada; una prueba falsa no rota nada.
 // Réplica del Keystore con setMaxUsageCount: el mock de abajo descuenta en cada evaluación y rechaza al llegar a 0 (como KeyMint:
@@ -33,6 +39,7 @@ const { importSrc } = require('./srcmod');
   // --- Keystore con usos contados por el chip (fuera del alcance de los archivos) ---
   const ks = new Map(); // alias → { priv, usos (null = sin límite) }
   const llamadasLlave = [];
+  let sinLimite = false; // M: un KeyMint que no aplica el límite
   let evaluadas = 0;
   const ecdh = (priv) => { const e = nodeCrypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(priv, 'hex')); return e; };
   global.Capacitor = { Plugins: { NexoBLE: {
@@ -43,7 +50,7 @@ const { importSrc } = require('./srcmod');
     fxOprfLlave: async (a) => {
       llamadasLlave.push(JSON.parse(JSON.stringify(a)));
       if (!ks.has(a.alias)) { const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); ks.set(a.alias, { priv: e.getPrivateKey('hex').padStart(64, '0'), usos: Number.isFinite(Number(a.usos)) && a.usos != null ? Number(a.usos) : null }); }
-      return { pub: ecdh(ks.get(a.alias).priv).getPublicKey('hex', 'uncompressed'), sb: false };
+      return { pub: ecdh(ks.get(a.alias).priv).getPublicKey('hex', 'uncompressed'), sb: false, lim: !sinLimite && ks.get(a.alias).usos !== null };
     },
     fxOprfEvaluar: async (a) => {
       const k = ks.get(a.alias);
@@ -77,9 +84,9 @@ const { importSrc } = require('./srcmod');
   let G = mkGuard();
   await altaDueno(G);
   const ll = llamadasLlave[0] || {};
-  ok('L_llave_con_usos', Number.isFinite(Number(ll.usos)) && ll.usos != null && ll.usos >= FX_OPRF_MAX && ll.usos <= FX_OPRF_MAX + 3, JSON.stringify(ll));
+  ok('L_llave_con_usos', Number.isFinite(Number(ll.usos)) && ll.usos != null && ll.usos === FX_OPRF_MAX + 1, JSON.stringify(ll));
   const kt = fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/FenixOprf.kt'), 'utf8');
-  ok('L_kotlin_setMaxUsageCount', /setMaxUsageCount\s*\(/.test(kt) && /getInt\(\s*"usos"/.test(kt), 'FenixOprf.kt sin setMaxUsageCount(usos)');
+  ok('L_kotlin_setMaxUsageCount', /setMaxUsageCount\s*\(/.test(kt) && /getInt\(\s*"usos"/.test(kt) && /"lim"/.test(kt), 'FenixOprf.kt sin setMaxUsageCount(usos) ni lim');
 
   // V: 10 fallos → bloqueado; reponer el archivo viejo (principal y copia) → no más evaluaciones que las de la llave
   const viejoMain = files.get(FILE), viejoCopia = files.get(COPIA);
@@ -115,6 +122,17 @@ const { importSrc } = require('./srcmod');
   const trasBuena = ks.has(ALIAS) ? ks.get(ALIAS).usos : 'borrada';
   ok('E_falsa_no_rota', usosAntes !== null && trasFalsa === usosAntes, JSON.stringify({ usosAntes, trasFalsa }));
   ok('E_rotada_tras_exito', trasBuena === 'borrada' || (Number.isFinite(trasBuena) && trasBuena >= FX_OPRF_MAX), JSON.stringify({ usosAntes, trasBuena }));
+
+  // M: Android < 12 (sin OPRF) y llave sin límite → 'no' sin evaluar
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); G.g.opNivel = 1; evaluadas = 0;
+  const m1 = await intento(G);
+  ok('M_android_menor_12_no', m1.err === 'no' && evaluadas === 0, JSON.stringify({ err: m1.err, evaluadas }));
+  ks.clear(); files.clear(); llamadasLlave.length = 0; sinLimite = true;
+  G = mkGuard(); await altaDueno(G); evaluadas = 0;
+  const m2 = await intento(G);
+  ok('M_llave_sin_limite_no', m2.err === 'no' && evaluadas === 0 && !ks.has(ALIAS), JSON.stringify({ err: m2.err, evaluadas, quedaLlave: ks.has(ALIAS) }));
+  sinLimite = false;
 
   Date.now = realNow;
   r.fallos = fallos;
