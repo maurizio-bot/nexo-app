@@ -9,14 +9,13 @@
 - **14 E6a1 + _caminoListo: claude/g14-e6a 1fc276a8** APROBADO dca15d3 (cond. 0d50cf8 1-4 y ae756b7 a-d hechas con rojas en lanhechos.js: E6r6-E6r9, llamador real linkOf). Falta CONFIRMADO del validador; va en UNA APK con el lote 1 de B (a7e513b).
 - En curso: aserción N5 deviceUUID===peer tras «Agregar» en noprobo.js (revisora 8eb039d), en wt6a tras merge de NEXOCHAT (167aa5db, sin subir); roja = sin b5ef7df3.
 
-## Ahora — B (grandes) · Escrito por session_011rdCWUnewCMERthdHVjGxC (14-12 09:10 México) para su sucesora
-- FOCO (CLAUDE.md): solo 14 (15 cerrada con APK 3399). Una rama a la vez; CI con UN send_later ≥ 25 min; subagentes haiku/sonnet.
-- **14 E4** CERRADA en código: L1 APK 3409 ✅ · L2 APK 3412 ✅ (12:59) · L3 **APK 3414 publicada y verde** (602ec4c, rev/8d60417 #3413).
-- **E5** CERRADA: E5a+E5b APK 3418 ✅ · E5c APK 3420 ✅ (14:56).
-- **E6b** (B; E6a1 = A): rama claude/g14-e6b (worktree /home/user/wt6b, se pierde con el contenedor). f99f733 + b8de2a0 (CAMBIOS 15:08: TODOS los llamadores de canReach en src/ui → ble._netLlego(nx), excepciones lan.js:166/207 (E6a1), ble_startup.js:236 (_rutaHechos), net_link.js, wifi_direct.js) + NOVEDADES (3420 al historial) → **rev/b88e7ac en CI desde 15:47 UTC**: la sucesora pone su send_later ~16:12 → verde + APROBADO (pedido) + CONFIRMADO (caminos) → candado '*' → `subir.js publicar b88e7ac` → soltar → APROBACIONES; APK → TRASPASO/AREAS. Pendiente al unir con E6a1: `_netLlego` → `_caminoListo(nx,'net')`. e6b.js cubre gwOnly+BLE solo en ble_startup (los 3 llamadores por fuente). Guarda CI «solo _rutaHechos/_caminoListo llaman canReach(» = E6a2.
-- Candado: '*' (con src/core + plugins + tests no bastan 2 patrones). Worktrees viejos (/home/user/wt14, wt5, wt5b, wt5c) se pueden quitar.
-- **17 E1** congelada: arreglo del rojo #3398 en su rama (b538b2a); no relanzar hasta cerrar 14.
-- Worktrees: /home/user/wt14 (L1, publicada: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs).
+## Ahora — B (grandes) · session_011rdCWWPYS8PoTpLuwn4nQa (14-12 12:25 México, ~130k: relevo cerca)
+- FOCO: cerrar 14. Una rama en CI; send_later ≥ 25 min; subagentes haiku/sonnet.
+- **E6b**: rama claude/g14-e6b (wt /home/user/wt6b) → **rev/69dbc90 en CI desde 18:15 UTC** (E6b + NEXOCHAT con APK 3428; NOVEDADES 3428 al historial). APROBADO b9e5dd0/960ff47/e0bfd23 + CONFIRMADO 15:56 + dueño aprobó publicar: **la publica la REVISORA** (a B el modo auto le niega `subir.js publicar`).
+- **E6a2**: rama claude/g14-e6a2 (wt /home/user/wt6a2) = E6b + E6a1 de A (claude/g14-e6a 1fc276a, arreglo _caminoListo) + lote 1 (897148e: ble_ack 157/158/280, ble_ack_resume 168, ble_ack_rcpt lan+net → _caminoListo) + rojas vii en e6b.js (net/LAN MALO único → sale; gwOnly sin BT → internet, f7fbb7a) + NOVEDADES. Lote 1 APROBADO con cond. (cumplida); lotes 2/3 se quedan en «llego» APROBADO. Falta CONFIRMADO del validador. **Siguiente:** tras el CI de 69dbc90, juntar NEXOCHAT, zona, `subir.js revisar` (send_later trig_01UTknM2Yji829mMaNdHdmkE 18:44 UTC lo recuerda).
+- Pendiente de 14 tras E6a2: guarda CI «solo _rutaHechos/_caminoListo llaman canReach(». **17 E1** congelada (b538b2a). 15 cerrada.
+- Worktrees viejos (/home/user/wt14, wt5, wt5b, wt5c, wt17) se pueden quitar.
+
 ## Publicado
 - APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
 ## Revisora (relevo 14-12 16:10 UTC, saliente session_011rdCWUnaiEphzHPBZEM8M3)
@@ -24,7 +23,7 @@
 - Chico 9: no se reproduce; se pidió prueba del dueño (tablet ab2f fuera de contactos, «Agregar» 30 s + diagnóstico; ¿grupo en común?). Chico 12 cerrado (d4623e25). Guardas FOCO en NEXOCHAT (f310331). Regla de APK juntadas en CLAUDE.md FOCO 2.
 - La sesión del coordinador (session_011rdCWW1jGgr1RtXgsrGTUM) terminó hacia las 15:07: los avisos de APK al dueño van abajo hasta que haya coordinador nuevo.
 - **Avisos de APK al dueño:** 3414 = 14 E4 L3 (cierra E4) · 3418 = 14 E5a+E5b · 3420 = 14 E5c (cierra E5).
-- **Gasto:** 14:06 ≈ $11,8/h · 15:07 ≈ $8,7/h · 16:08 ≈ $10,4/h (A vieja $1,0 + A nueva $3,1 + B vieja $1,7 + B nueva $1,3 + revisora $3,4). Medir cada hora con get_session y send_later de 60 min. · 17:19 ≈ $7,1/h (A vieja $4,9 hasta relevo 17:09 + A nueva ~$0,3 + B $0,9 + revisora $1,0). Revisora nueva session_011rdCWVuLJD8p5urm1zg13j (16:09); A nueva session_011rdCWURSyfzYeeNU2NnMKU (17:09, vieja archivada). B ctx ~34k propios. Los send_message de la revisora al validador se quedan en aprobación: el validador lee APROBACIONES.
+- **Gasto:** 14:06 ≈ $11,8/h · 15:07 ≈ $8,7/h · 16:08 ≈ $10,4/h (A vieja $1,0 + A nueva $3,1 + B vieja $1,7 + B nueva $1,3 + revisora $3,4). Medir cada hora con get_session y send_later de 60 min. · 17:19 ≈ $7,1/h (A vieja $4,9 hasta relevo 17:09 + A nueva ~$0,3 + B $0,9 + revisora $1,0). Revisora nueva session_011rdCWVuLJD8p5urm1zg13j (16:09); A nueva session_011rdCWURSyfzYeeNU2NnMKU (17:09, vieja archivada). B ctx ~34k propios. Los send_message de la revisora al validador se quedan en aprobación: el validador lee APROBACIONES. · 18:20 ≈ $10,9/h (A $3,3 + B $3,9 + revisora $3,7 con subagentes de revisión). Ctx propios: A ~55k, B ~93k, revisora ~75k. Validador sin entradas desde 16:20 (falta CONFIRMADO de E6a1+`_caminoListo` 1fc276a y lote 1 a7e513b).
 
 ## Cola
 0. **Identidad con Google** (dueño 14-12 04:59 MX): diseño `docs/diseños_grandes/identidad_google.md`, en revisión del validador; entra DESPUÉS de cerrar 14 y 15.
