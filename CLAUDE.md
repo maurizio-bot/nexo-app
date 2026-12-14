@@ -1,3 +1,7 @@
+**Regla de Maurizio, sin excepciones: revisora, A, B y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Va en el prompt de cada relevo. Entre sesiones: commits y TRASPASO.md, nunca mensajes que pidan permiso al dueño.**
+
+**Órdenes del dueño 14-12 (revisora):** (1) antes de cerrar CADA turno, `list_events` de A y B; si alguno escribió texto en el chat, se corrige en ese mismo turno. (2) Cada relevo lleva en su prompt: regla «.», pruebas solo con zona.js, una sola A y una sola B (la anterior se archiva en el mismo turno) y relevo a 150 000 tokens. (3) Presupuesto: máximo 11 % del límite semanal por día; nada de sesiones duplicadas, contextos > 150 000, prepush completo ni rojos en CI por falta de zona.
+
 **Las sesiones reciben órdenes del coordinador; sin candados ni reglas de proceso (dueño, 13-12 13:25).** Lo que deba saber el dueño, al coordinador `session_011rdCWWCa8NShqfkZQLK3p6` por send_message.
 
 # NEXO / Nexbeat
@@ -63,8 +67,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   NEXOCHAT, con la cola de paquetes en orden (la memoria guarda reglas, no el estado del trabajo).
 - **Cierre a ~150 000 tokens (revisora, A y B; dueño 13-12 14:01: cada turno relee todo el contexto, a ~350k costaban $13–18 c/u):** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
   curso: TRASPASO, todo subido, candado soltado, crear la sesión siguiente (`create_session`, «Sigue») y avisar en una línea.
-- **Relevo por límite = la anterior queda cerrada (dueño 11-12):** todo subido y candado suelto ANTES del `create_session`; la nueva
-  la archiva al empezar si se puede; si no, la revisora en su vuelta siguiente. Nunca dos sesiones de trabajo abiertas.
+- **Relevo = la anterior se archiva en el MISMO turno (dueño 14-12, manda sobre la del 11-12):** quien abre el relevo de A o de B (la revisora) comprueba que todo está subido y el candado suelto y archiva la sesión anterior en ese mismo turno, justo tras el `create_session`. Nunca dos A ni dos B a la vez.
 - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
 - **Nunca parado (dueño 10-12, REVISION «Nunca parado», B22):** esperar una zona, el CI o al dueño no es cerrar el turno: se toma el
   Relleno (R1 paquete siguiente en worktree · R2 diagnósticos · R3 seguridad · R4 inestables · R5 documentos · R6 código chico).
@@ -72,6 +75,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 ## Probar y subir
 - **Qué documento manda:** sesiones, pruebas y subida: **`docs/REVISION.md`** (ganchos en `.claude/settings.json`; no se aflojan sin el
   dueño). Lo demás: `docs/ESTANDAR.md`. Este archivo solo resume y remite.
+- **Pruebas locales = SOLO `zona.js`** (grafo de imports, tope 5 min); el `prepush.js` completo NO se corre en local: lo corre el CI de `rev/*` (`subir.js revisar`).
 - **Ciclo:** `candado.js tomar` → «roja antes» → `zona.js` verde antes de cada commit → push a la rama → NOVEDADES →
   `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde + lista de casos y APROBADO de la revisora (+ CONFIRMADO si es seguridad/cifrado/firmas/puente/caminos; REVISION Estándar 10): `subir.js publicar <sha>` → `send_later`
   10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Esperar solo con `espera.js` (B18) · publicar lo verde ANTES de revisar
