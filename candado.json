@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "1558de8b-4123-53bf-8f2c-023c67c35b46",
-   "tema": "publicar14",
-   "archivos": [
-    "src/",
-    "tests/"
-   ],
-   "at": "2026-12-14T19:48:58.850Z",
-   "vivo": "2026-12-14T19:49:11.937Z"
-  }
- ]
+ "paquetes": []
 }
