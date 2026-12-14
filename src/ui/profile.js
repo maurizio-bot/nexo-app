@@ -736,40 +736,4 @@ window.addEventListener('nexo:fenix:restored', function(e) {
   _showInfoToast(t('prof_fenix_restored_toast', '✅ Cuenta recuperada. Reiniciando Nexbeat…'), 3000);
   setTimeout(function() { try { window.location.reload(); } catch (err) {} }, 2500);
 });
-// En el teléfono de un contacto: alguien con un teléfono nuevo pide recuperar su cuenta
-window.addEventListener('nexo:fenix:request', function(e) {
-  var d = (e && e.detail) || {};
-  var fx = window.bleInterface && window.bleInterface.fenix;
-  if (!fx || !d.rid || !Array.isArray(d.choices)) return;
-  var old = document.getElementById('nexo-fenix-ask');
-  if (old) old.remove();
-  var box = document.createElement('div');
-  box.id = 'nexo-fenix-ask';
-  box.className = 'nx-ask'; // B-EST (26-11): el aviso común (nexo_theme.css)
-  box.style.zIndex = '2147483647';
-  var card = document.createElement('div');
-  card.className = 'nx-fenix-card nx-ask-card';
-  var h = document.createElement('div');
-  h.className = 'nx-ask-title';
-  h.textContent = t('prof_fenix_req_title', '🔥 Recuperar una cuenta');
-  var p = document.createElement('div');
-  p.className = 'nx-ask-text';
-  p.textContent = d.net ? t('fx3_req_net', 'Un teléfono nuevo{n} pide POR INTERNET recuperar la cuenta de {name}. Antes de confirmar, asegúrate de que es él/ella (llámale). ¿Es {name}?').replace('{n}', d.name ? ' ("' + d.name + '")' : '').replace(/\{name\}/g, (d.choices[0] || {}).name || '')
-    : t('prof_fenix_req_pre', 'Un teléfono nuevo cerca') + (d.name ? ' ("' + d.name + '")' : '') + t('prof_fenix_req_body', ' pide recuperar su cuenta Nexbeat. Ayúdale solo si la persona está contigo y estás seguro de quién es. ¿Quién es?');
-  card.appendChild(h); card.appendChild(p);
-  var close = function() { box.remove(); };
-  d.choices.forEach(function(c) {
-    var b = document.createElement('button');
-    b.className = 'fenix-yes nx-btn nx-btn-primary';
-    b.textContent = d.net ? t('fx3_yes_is', 'Sí, es {name}').replace('{name}', c.name) : t('prof_fenix_is', 'Es ') + c.name;
-    b.onclick = function() { close(); fx.answerRecovery(d.rid, c.nx); };
-    card.appendChild(b);
-  });
-  var no = document.createElement('button');
-  no.className = 'fenix-no nx-btn';
-  no.textContent = t('prof_fenix_dunno', 'No lo sé / no es nadie de ellos');
-  no.onclick = function() { close(); fx.answerRecovery(d.rid, null); };
-  card.appendChild(no);
-  box.appendChild(card);
-  document.body.appendChild(box);
-});
+// (la tarjeta «un teléfono nuevo pide recuperar…» con su código está en fenix_aviso_ui.js desde S7a)

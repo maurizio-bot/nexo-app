@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "ยังไม่ยืนยัน",
   grp_leg_nomark: "ไม่มีเครื่องหมาย: ต้องอัปเดต Nexbeat",
   grp_leg_oldbridge: "ไม่มีเส้นทางปลอดภัย: ต้องอัปเดต Nexbeat",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "ผ่านอินเทอร์เน็ต",
+  fxq_req: "โทรศัพท์เครื่องใหม่ขอกู้คืนบัญชีของ {name}",
+  fxq_claims: "อ้างว่าชื่อ “{nm}” (ยังไม่ยืนยัน)",
+  fxq_wait: "กำลังรอรหัสของเขา… (ถ้าไม่ขึ้น โทรศัพท์อีกเครื่องต้องอัปเดต Nexbeat)",
+  fxq_code: "รหัส: {code}",
+  fxq_show: "ขอให้เขาแสดง (หรือบอก) รหัสของเขา",
+  fxq_match: "รหัสตรงกัน",
+  fxq_nomatch: "ไม่ตรงกัน",
+  fxq_dup: "มีสองคำขอที่รหัสเดียวกัน: เพื่อความปลอดภัยจะไม่ส่งอะไร",
+  fxq_mine: "แสดงรหัสนี้ให้ {g}: {code} (หรือบอกถ้าผ่านอินเทอร์เน็ต)",
 };

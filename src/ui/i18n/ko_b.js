@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "확인 안 됨",
   grp_leg_nomark: "표시 없음: Nexbeat 업데이트 필요",
   grp_leg_oldbridge: "안전한 경로 없음: Nexbeat 업데이트 필요:",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "인터넷으로",
+  fxq_req: "새 휴대폰이 {name}님의 계정 복구를 요청합니다",
+  fxq_claims: "이름이 “{nm}”라고 합니다 (확인되지 않음)",
+  fxq_wait: "상대의 코드를 기다리는 중… (나타나지 않으면 상대 휴대폰에서 Nexbeat를 업데이트해야 합니다)",
+  fxq_code: "코드: {code}",
+  fxq_show: "상대에게 코드를 보여 달라고 (또는 불러 달라고) 하세요.",
+  fxq_match: "코드가 일치합니다",
+  fxq_nomatch: "일치하지 않음",
+  fxq_dup: "같은 코드의 요청이 두 개 있습니다: 안전을 위해 아무것도 보내지 않습니다",
+  fxq_mine: "{g}님에게 이 코드를 보여 주세요: {code} (인터넷이면 불러 주세요)",
 };

@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "未验证",
   grp_leg_nomark: "无标记：需要更新 Nexbeat",
   grp_leg_oldbridge: "无安全路径：需要更新 Nexbeat：",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "通过互联网",
+  fxq_req: "一部新手机请求恢复 {name} 的账户",
+  fxq_claims: "自称“{nm}”（未验证）",
+  fxq_wait: "正在等待对方的代码…（如果没有出现，对方手机需要更新 Nexbeat）",
+  fxq_code: "代码：{code}",
+  fxq_show: "请对方给你看（或念出）他的代码。",
+  fxq_match: "代码一致",
+  fxq_nomatch: "不一致",
+  fxq_dup: "有两个请求的代码相同：为安全起见不发送任何内容",
+  fxq_mine: "把这个代码给 {g} 看：{code}（如果是通过互联网，就念给他听）",
 };

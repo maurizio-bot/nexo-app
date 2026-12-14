@@ -705,4 +705,15 @@ export default {
   fx3_pinviejo_cambiar: "Cambiar PIN",
   fx3_pinviejo_luego: "Ahora no",
   ci_aj_pinviejo: "Copia en Google en pausa: tu PIN de Fénix es de un formato anterior.",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "POR INTERNET",
+  fxq_req: "Un teléfono nuevo pide recuperar la cuenta de {name}",
+  fxq_claims: "dice llamarse “{nm}” (sin verificar)",
+  fxq_wait: "Esperando su código… (si no aparece, el otro teléfono debe actualizar Nexbeat)",
+  fxq_code: "Código: {code}",
+  fxq_show: "Pídele que te enseñe (o te dicte) su código.",
+  fxq_match: "El código coincide",
+  fxq_nomatch: "No coincide",
+  fxq_dup: "Hay dos peticiones con el mismo código: por seguridad no se envía nada",
+  fxq_mine: "Enséñale a {g} este código: {code} (o díctaselo si es por internet)",
 };

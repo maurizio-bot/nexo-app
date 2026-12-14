@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "chưa xác minh",
   grp_leg_nomark: "Không có dấu: cần cập nhật Nexbeat",
   grp_leg_oldbridge: "Không có đường an toàn: cần cập nhật Nexbeat",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "QUA INTERNET",
+  fxq_req: "Một điện thoại mới xin khôi phục tài khoản của {name}",
+  fxq_claims: "tự xưng là “{nm}” (chưa xác minh)",
+  fxq_wait: "Đang chờ mã của họ… (nếu không hiện, điện thoại kia phải cập nhật Nexbeat)",
+  fxq_code: "Mã: {code}",
+  fxq_show: "Hãy nhờ họ cho bạn xem (hoặc đọc) mã của họ.",
+  fxq_match: "Mã khớp",
+  fxq_nomatch: "Không khớp",
+  fxq_dup: "Có hai yêu cầu cùng một mã: vì an toàn sẽ không gửi gì",
+  fxq_mine: "Cho {g} xem mã này: {code} (hoặc đọc nếu qua internet)",
 };
