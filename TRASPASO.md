@@ -20,13 +20,13 @@
 - Worktrees: /home/user/wt14 (L1, publicada: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs).
 ## Publicado
 - APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
-## Revisora (session_011rdCWUnaiEphzHPBZEM8M3, desde 14-12 12:58 UTC; saliente session_011rdCWVF89Z9h6617PryrGs)
-- A = session_011rdCWWNzCgu5k3ABXqFjb1 (S2 + chico 8 rev/2de79ef APROBADO → publicar; chico 9 diseño APROBADO, en código; 12 después, 9+12 en una APK). B = session_011rdCWUnewCMERthdHVjGxC (E4 cerrada, APK 3414; E5a+E5b rev/a39982e APROBADO, falta CONFIRMADO E5b; E5c en código). Guardas FOCO ya en NEXOCHAT (f310331).
-- **Gasto 14:06 UTC:** A $3,1/h (66k propios), B $4,9/h (101k propios, ~52k/h), revisora $3,8/h (60k propios) ≈ $11,8/h.
-- **Gasto 15:07 UTC (última hora):** A $3,0/h (118k propios; desde 14:56 parada en un permiso de send_message, sin conexión), B $2,9/h (130k propios, relevo cerca), revisora $2,8/h (103k propios) ≈ $8,7/h.
-- **Avisos de APK al dueño** (orden del 13:05; la sesión del coordinador session_011rdCWW1jGgr1RtXgsrGTUM terminó hacia las 15:07 y no recibe): 3414 = 14 E4 L3 (cierra E4) · 3418 = 14 E5a+E5b (RutaElegir.kt + esperas del calendario común) · **3420 = 14 E5c** (el plugin dormido ordena los enlaces con RutaElegir y no quita ninguno; cierra E5). Pendiente: S2 + chico 8 (rev/244f576, A bloqueada en un permiso desde 14:56), 14 E6 (A: E6a1; B: E6b), chico 9 a la espera de la prueba del dueño.
-- Rama `claude/huella-sin-tools` (huella sin tools/ + guarda FOCO en revisar + guarda docs/diagnóstico en publicar): juntar a NEXOCHAT SOLO sin rev/* verde esperando. No listar todas las rev/* (son >100): mirar APROBACIONES.
-- Diseño identidad Google (acf8ec8) en revisión del validador. Medir gasto cada hora (get_session cost_usd) y anotarlo arriba.
+## Revisora (relevo 14-12 16:10 UTC, saliente session_011rdCWUnaiEphzHPBZEM8M3)
+- A = session_011rdCWXAQvjgiaHYq52c3US (relevo 2): S2 + chico 8 rev/74bf799 (CI rojo en V6_prep velocidad, lo diagnostica A; la prueba N4 tiene CAMBIOS 60b86f4: demostrar que es roja sin 3c1c24f); 14 E6a1 59e8309 con CAMBIOS c166ab7 (_lanLlego de compatibilidad). B = session_011rdCWWPYS8PoTpLuwn4nQa (relevo 3): 14 E6b dced6a0 rev/261b809 APROBADO b9e5dd0, falta CONFIRMADO del validador; luego E6a2 (llamadores en lotes de ≤ 5 archivos). Con E6 completo, 14 queda cerrada.
+- Chico 9: no se reproduce; se pidió prueba del dueño (tablet ab2f fuera de contactos, «Agregar» 30 s + diagnóstico; ¿grupo en común?). Chico 12 cerrado (d4623e25). Guardas FOCO en NEXOCHAT (f310331). Regla de APK juntadas en CLAUDE.md FOCO 2.
+- La sesión del coordinador (session_011rdCWW1jGgr1RtXgsrGTUM) terminó hacia las 15:07: los avisos de APK al dueño van abajo hasta que haya coordinador nuevo.
+- **Avisos de APK al dueño:** 3414 = 14 E4 L3 (cierra E4) · 3418 = 14 E5a+E5b · 3420 = 14 E5c (cierra E5).
+- **Gasto:** 14:06 ≈ $11,8/h · 15:07 ≈ $8,7/h · 16:08 ≈ $10,4/h (A vieja $1,0 + A nueva $3,1 + B vieja $1,7 + B nueva $1,3 + revisora $3,4). Medir cada hora con get_session y send_later de 60 min.
+
 ## Cola
 0. **Identidad con Google** (dueño 14-12 04:59 MX): diseño `docs/diseños_grandes/identidad_google.md`, en revisión del validador; entra DESPUÉS de cerrar 14 y 15.
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20; `rg` sin cubrir por ks/kf (S2).
