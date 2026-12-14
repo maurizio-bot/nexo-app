@@ -147,6 +147,15 @@ export const BLE_KEY_METHODS = {
     }, function() { delete pkt.ts; delete pkt.nn; return pkt; });
   },
 
+  // S9 (validador n3): ¿este nonce (de un kx o de un nq) es nuevo? Se guarda (sobrevive a reiniciar) hasta que su ts caduca.
+  _nonceNew(key) {
+    this._kxNonces = this._kxNonces || _kxNonceLoad();
+    if (this._kxNonces.has(key)) return false;
+    this._kxNonces.set(key, Date.now());
+    _kxNonceSave(this._kxNonces);
+    return true;
+  },
+
   // ¿Cómo viene firmado este kx? 'fresh' = firma válida, reciente (±10 min) y su nonce no se había visto (puede proponer un cambio de clave);
   // 'valid' = firma válida pero vieja o repetida (confirma la clave, no cambia nada); 'none' = sin firma (build anterior); 'bad' = firma falsa.
   _kxCheck(p) {
@@ -189,10 +198,33 @@ export const BLE_KEY_METHODS = {
           return st;
         }, function() { return st; });
       }
-      if (!known) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none'); return st; }
-      if (viaRelay) { if (known === p.pk && st !== 'none') self._kxSigMark(nx, p.pk, true); return st; } // un puente no cambia una clave ya conocida
-      if (known === p.pk) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none'); return st; }
-      if (st === 'fresh') { self._noteSenderKey(nx, p.pk); return st; }
+      // S9 (seguridad, E-11): de cerca, el MISMO listón que por un puente para darla por buena: firmada y el ID sale de esa clave. Si no
+      // (sin firma o cuenta vieja con ID al azar) se guarda igual —los mensajes siguen— pero «sin verificar» (pkNoSig: aviso en el chat
+      // hasta comparar el número de seguridad o el QR)
+      if (!known) {
+        return nexoIdMatchesPk(nx, p.pk).then(function(m) { return m; }, function() { return false; }).then(function(m) {
+          if (!self._contactKey(nx)) { self._noteSenderKey(nx, p.pk); self._kxSigMark(nx, p.pk, st !== 'none' && m); }
+          return st;
+        });
+      }
+      // S9: una firma con su MISMA llave solo la da por verificada si el ID sale de ella (una cuenta vieja sigue «sin verificar» hasta el
+      // número de seguridad/QR); una ya verificada nunca se degrada (_kxSigMark no quita kxSig)
+      if (known === p.pk) {
+        return nexoIdMatchesPk(nx, p.pk).then(function(m) { return m; }, function() { return false; }).then(function(m) {
+          if (!viaRelay) self._noteSenderKey(nx, p.pk);
+          if (!viaRelay || st !== 'none') self._kxSigMark(nx, p.pk, st !== 'none' && m);
+          return st;
+        });
+      }
+      if (viaRelay) return st; // un puente no cambia una clave ya conocida
+      // S9 (validador n2): si su ID sale de la clave que ya tengo, otra clave de la que no sale es un impostor seguro: sin «clave cambiada»
+      // (solo registro). Para un ID viejo (al azar) sigue el aviso retenido de siempre (pendingKey, nunca se acepta sola)
+      if (st === 'fresh') {
+        return Promise.all([nexoIdMatchesPk(nx, known), nexoIdMatchesPk(nx, p.pk)]).then(function(mm) { return mm; }, function() { return [false, false]; }).then(function(mm) {
+          if (mm[0] && !mm[1]) { console.warn('[E2E] kx de ' + nx + ' con una clave de la que NO sale su ID (su ID sale de la que tengo): impostor, ignorado'); return st; }
+          self._noteSenderKey(nx, p.pk); return st;
+        });
+      }
       console.warn('[E2E] kx de ' + nx + ' con OTRA clave y sin firma reciente: no se propone el cambio (' + st + ')');
       return st;
     }).then(function(st) {
