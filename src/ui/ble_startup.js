@@ -338,6 +338,7 @@ export const bleStartup = {
     if (!deviceId || !nexoId) return;
     this._lostPeers.delete(_normId(nexoId));
     try { if (typeof this._p2Upgrade === 'function') this._p2Upgrade(nexoId, deviceId); } catch (eP) {} // SEG-4: ¿sigue en el protocolo 1?
+    try { if (typeof this._needB2Check === 'function') this._needB2Check(nexoId, deviceId); } catch (eB) {} // sinclave_net (cond. 5): ¿protocolo 2 sin su paquete?
     // (paso 3: la racha de «sin servicio» y la pausa de Bluetooth las lleva el nativo: LinkMemory)
     var ndPeer = _normMac(deviceId);
     if (!this._macToNexoId.get(ndPeer)) this._macToNexoId.set(ndPeer, _normId(nexoId));

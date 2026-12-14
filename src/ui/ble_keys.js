@@ -7,14 +7,15 @@ import { avifMd } from './avif.js'; // M2 (paquete multimedia): md en el kx
 import { copiaResetMark } from '../fenix/copia_cuenta.js';
 import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../vault/e2e_crypto.js';
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
-import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
+import { ratchetCanEncrypt, ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { feNoteOldKey } from '../fenix/fenix_entorno.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
-import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
+import { BLE_STATES, _getBLEContacts, _netId, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
 import { isBlocked, msgWhileBlocked } from './bloqueo.js';
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 // P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
 var KXW_MIN_MS = 5000, KXW_MAX_MS = 300000;
+var APP_SEEN_MS = 60000; // sinclave_net: el saludo de su app se repite; una aparición = un pedido por minuto como mucho
 
 
 var KX_SKEW_MS = 10 * 60 * 1000; // seguridad 07-12: un kx firmado vale como «reciente» ±10 min
@@ -499,6 +500,46 @@ export const BLE_KEY_METHODS = {
     if (w.timer) clearTimeout(w.timer);
     this._kxWait.delete(nx);
     var self = this; setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 0);
+  },
+
+  // sinclave_net (diseño 8303f74, paso 3; diag. nx1n36c283 3380: «en línea» por internet y «Sin clave» 207 min): el saludo de su APP por
+  // internet (no el de su parte nativa, que solo contesta saludos) es un hecho: si lo suyo esperaba su clave (P6c) o su paquete del 2 (P6),
+  // se le pide YA (su app está despierta y contesta), una vez por aparición. La espera queda armada pero vencida: su respuesta
+  // (_kxGot / _markProto2) saca lo pendiente al momento y, si no contesta, el reenvío vuelve a la espera creciente desde 5 s.
+  _netAppSeen(nexoId) {
+    var nx = _normId(nexoId);
+    if (!/^nx[0-9a-z]{8}$/.test(nx)) return false;
+    var w = this._kxWait && this._kxWait.get(nx), e1 = !!(this._e1Wait && this._e1Wait.has(nx));
+    if (!w && !e1) return false;
+    var m = this._appSeenAt || (this._appSeenAt = new Map()), now = Date.now();
+    if (now - (m.get(nx) || 0) < APP_SEEN_MS) return false;
+    m.set(nx, now);
+    if (w) { if (w.timer) clearTimeout(w.timer); w.until = 0; w.n = 0; }
+    console.log('[E2E] ' + nx + ': su app apareció por internet y esperaba su clave: se la pido ya'); // i18n-ok: registro
+    if (e1 && !w) { if (this._p2At) this._p2At.delete(nx); return this._p2Upgrade(nx, _netId(nx)); } // el tope de 6 h no vale ante el hecho
+    this._sendKx(_netId(nx), true, true);
+    return true;
+  },
+  // sinclave_net (cond. 5 del validador, ebdf267): contacto del protocolo 2 sin paquete usable (ratchetInit borra en cada arranque los
+  // paquetes sin certificado, defensa 1A; o se perdió el suyo): no se espera «al próximo intercambio» (por internet con su app dormida no
+  // llega): al aparecer por cualquier camino se le pide su clave y entra al toque, UNA vez por contacto y arranque, haya o no pendientes.
+  // La espera queda armada (vencida) para que su respuesta saque lo que se escriba mientras.
+  _needB2Check(nexoId, deviceId) {
+    var nx = _normId(nexoId);
+    if (!deviceId || !/^nx[0-9a-z]{8}$/.test(nx)) return false;
+    var asked = this._needB2Asked || (this._needB2Asked = new Set());
+    if (asked.has(nx)) return false;
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || !c.publicKey || c.pendingKey || c.proto !== 2) return false;
+    var can = false; try { can = ratchetCanEncrypt(nx, c.publicKey); } catch (e) {}
+    if (can) return false;
+    asked.add(nx);
+    this._kxWait = this._kxWait || new Map();
+    if (!this._kxWait.has(nx)) this._kxWait.set(nx, { n: 0, at: Date.now(), until: 0 });
+    console.log('[E2E] ' + nx + ': protocolo 2 sin su paquete: se lo pido al aparecer'); // i18n-ok: registro
+    this._sendKx(deviceId, true, true);
+    if (typeof this._noteWakePending === 'function') this._noteWakePending(nx);
+    return true;
   },
 
   // P6 (diag. 3266/3283): el contacto sigue en el protocolo 1 y lo pendiente espera su paquete del 2. Se apunta una vez: el reenvío deja de

@@ -525,6 +525,8 @@ export class NetLink {
     if (o.h && Array.isArray(o.lr) && t > 0 && now - t < 86400000) this._notePeerReads(nx, o.lr, t, o.lv);
     // Fase 1b (29-11, calendario): apareció con su APP abierta: lo guardado sin ✓✓ hace ≥ 8 s sale una vez más
     if (o.h && !o.r && !(o.ps && o.v !== 1) && now - t < UP_MS) { try { this.calContactoApp(nx, now); } catch (e) {} } // 06-12: su aviso «me voy» no es «apareció»
+    // sinclave_net (paso 3): su APP apareció (no su parte nativa): si lo suyo espera su clave, se le pide ya (ble_keys._netAppSeen)
+    if (o.h && !o.r && !(o.ps && o.v !== 1) && now - t < UP_MS && this.ble && typeof this.ble._netAppSeen === 'function') { try { this.ble._netAppSeen(nx); } catch (e) {} }
     // Fase 1b (29-11): ¿su app sabe leer sobres juntados? (jv en el saludo de su APP; el de su parte nativa —r— no lo dice: no cambia nada)
     if (o.h && !o.r && now - t < 86400000) { var jv = o.jv === 1; if (!this.state.peerJv) this.state.peerJv = {}; if (!!this.state.peerJv[nx] !== jv) { if (jv) this.state.peerJv[nx] = 1; else delete this.state.peerJv[nx]; this._saveState(); } } // fase 1 (28-11): dónde lee (saludo de su app o de su nativo)
     // 02-12 (dueño: responder no salía a Patricio, contacto agregado y hablado SOLO por internet): qué entiende su app (fx: respuestas,

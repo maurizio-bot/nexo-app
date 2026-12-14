@@ -80,6 +80,8 @@ export const ackKeys = {
           e.code = 'NO_KEY';
           e.e1 = self._e1Of(self._contactOf(deviceId, who));
           if (wnx && self.ble && !e.e1 && typeof self.ble._kxWaitBump === 'function') e.kxWait = self.ble._kxWaitBump(wnx); // P6c: sin kx hasta que pase la espera (o llegue la clave)
+          // sinclave_net (paso 2): sin respuesta a su clave → toque (como P6, _e1Note): su app dormida despierta, lee lo guardado y contesta
+          if (wnx && self.ble && !e.e1 && typeof self.ble._noteWakePending === 'function') self.ble._noteWakePending(wnx);
           console.warn('[E2E] Sin clave pública de ' + (who || self._resolveNexoId(deviceId)) + ': el mensaje queda pendiente');
           return reject(e);
         }

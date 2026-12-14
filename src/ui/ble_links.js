@@ -209,6 +209,7 @@ export const BLE_LINK_METHODS = {
     this._processPendingMessages(id);
     this._resendPendingMessages(nx);
     try { if (typeof this._p2Upgrade === 'function') this._p2Upgrade(nx, id); } catch (eP) {} // SEG-4: ¿sigue en el protocolo 1? se le pide el 2
+    try { if (typeof this._needB2Check === 'function') this._needB2Check(nx, id); } catch (eB) {} // sinclave_net (cond. 5): ¿protocolo 2 sin su paquete?
     try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) { _rutaErr(this, 'upgradeLinks.net', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
   },
