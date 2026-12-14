@@ -134,14 +134,25 @@ const contactById = (p, id) => p.win.vaultLoadContacts().find((c) => lower(c.nex
     list.push({ nexoId: id, deviceUUID: id, name: 'C', deviceId: kxC.deviceId || null, addedAt: Date.now(), lastSeen: Date.now(), online: true, unreadCount: 0, lastMessage: '' });
     P.A.win.vaultSaveContacts(list);
     const antes = (contactById(P.A, nx('C')) || {}).publicKey || null;
-    bi._onNearReq(kxC.deviceId, { v: 1, type: 'nq', k: 'req', from: nx('C'), pk: kxC.pk, nm: 'C' });
+    // S9 (seguridad, P-14): la solicitud de cerca va FIRMADA (prueba de posesión): una sin firma no le pone la clave; la que arma C (su
+    // _sendNear, firmada para A) sí. (El JS de C es el nuevo; lo de «como la 3246» es su nativo)
+    // (la de sin firma la mide s9cerca N1 aislada: aquí C sigue conectado y su kx directo le repone la clave igual)
+    let pktC = null; const biC = P.C.win.bleInterface, smC = biC._sendMessageNative;
+    biC._sendMessageNative = (d, t) => { pktC = t; return Promise.resolve(true); };
+    try { await biC._sendNear(lower(nx('A')), 'req', 'EE:EE:EE:EE:EE:77'); } catch (e) {}
+    biC._sendMessageNative = smC;
+    const qC = (() => { try { return JSON.parse(pktC); } catch (e) { return null; } })();
+    if (qC) bi._onNearReq(kxC.deviceId, qC);
+    await sleep(800);
     const tras = (contactById(P.A, nx('C')) || {}).publicKey || null;
-    r.K4 = !antes && tras === kxC.pk;
+    r.K4 = !antes && !!qC && tras === kxC.pk;
     // y con OTRA llave que la que dijo de cerca no se guarda nada
     const list2 = P.A.win.vaultLoadContacts().map((c) => { if (lower(c.nexoId || c.deviceUUID) === id) { const d = Object.assign({}, c); delete d.publicKey; return d; } return c; });
     P.A.win.vaultSaveContacts(list2);
-    bi._onNearReq(kxC.deviceId, { v: 1, type: 'nq', k: 'req', from: nx('C'), pk: kxC.pk.slice(0, -4) + 'AAA=', nm: 'C' });
-    r.K4_otra_llave_no_entra = !(contactById(P.A, nx('C')) || {}).publicKey;
+    const pkOtra = kxC.pk.slice(0, -4) + 'AAA=';
+    if (qC) bi._onNearReq(kxC.deviceId, Object.assign({}, qC, { pk: pkOtra, nn: 'OTRO' + String(qC.nn).slice(4) }));
+    await sleep(800);
+    r.K4_otra_llave_no_entra = (contactById(P.A, nx('C')) || {}).publicKey !== pkOtra; // (su kx directo puede reponer la buena)
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
   const ok = r.K1 && r.K2 && r.K3 === true && r.K4 === true && r.K4_otra_llave_no_entra === true && r.errores.length === 0;
