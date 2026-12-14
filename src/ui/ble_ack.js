@@ -429,11 +429,8 @@ export class BleAckSystem {
   // lo que no cabe por Bluetooth (vídeo original, archivo grande) o si no hay Bluetooth, se para con WD_FAILED /
   // PEER_ABSENT y quien lo mandó decide (vídeo: previa + HD; lo demás: pendiente hasta que vuelva un camino).
   relink(oldId, next, opts) {
-    var self = this, nd = _normMac(oldId);
-    var causa = (opts && opts.causa) || '?'; // Grande 17 E1: solo para la línea CAMB (no cambia lo que se hace)
-    self.pendingAcks.forEach(function(e, k) {
-      if (next && _normMac(e.deviceId) === nd) { _notaCamb(self, { ej: 'relink', id: e.msgId || k, de: e.deviceId, a: next, causa: causa, tipo: 'texto' }); e.deviceId = next; }
-    });
+    var self = this, nd = _normMac(oldId), causa = (opts && opts.causa) || '?'; // Grande 17 E1: causa solo para la línea CAMB (no cambia lo que se hace)
+    self.pendingAcks.forEach(function(e, k) { if (next && _normMac(e.deviceId) === nd) { _notaCamb(self, { ej: 'relink', id: e.msgId || k, de: e.deviceId, a: next, causa: causa, tipo: 'texto' }); e.deviceId = next; } });
     self.outgoingStreams.forEach(function(st, id) {
       if (!st || _normMac(st.deviceId) !== nd) return;
       if (opts && opts.textsOnly && st.type === 'file') return; // 3022: el archivo espera el margen del Wi-Fi
@@ -489,8 +486,7 @@ export class BleAckSystem {
     // 600 KB por Wi-Fi). Ahora, con quien lo entiende (md bit 3), SIGUE desde lo que el otro ya confirmó de corrido: el intento nuevo
     // trocea solo lo que falta y su primer trozo dice desde dónde (ro) y de qué intento (ra); el otro guarda lo que ya tenía.
     var off = (!fromZero && st.type === 'file' && typeof st.ackedChars === 'function' && self._peerResumes(st)) ? st.ackedChars() : 0;
-    if (off >= String(st.content || '').length) off = 0;
-    _notaCamb(self, { ej: 'restart', id: id, st: st, de: st.deviceId, a: next, causa: causa || (fromZero ? 'sin_lo_previo' : '?'), desde: off ? 'ro' : 'cero' }); // Grande 17 E1
+    if (off >= String(st.content || '').length) off = 0; _notaCamb(self, { ej: 'restart', id: id, st: st, de: st.deviceId, a: next, causa: causa || (fromZero ? 'sin_lo_previo' : '?'), desde: off ? 'ro' : 'cero' }); // Grande 17 E1
     console.log('[ChatStream] ' + id + ': sus trozos no caben por el enlace nuevo: ' + (off ? 'sigue desde el ' + Math.floor(off * 100 / String(st.content).length) + ' % (' + Math.round(off / 1365) + ' KB ya los tiene el otro) con trozos a su medida' : 'se vuelve a empezar con trozos a su medida'));
     var ns = new ChatStream(self, next, id, st.content, st.meta, st.type);
     if (off) { ns._roff = off; ns._ra = st.att; }
