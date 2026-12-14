@@ -15,12 +15,12 @@
  * PINLOCK_FILE y sobrevive a reiniciar la app); el PIN de una copia nueva va con Argon2id (las de PBKDF2 se siguen abriendo).
  */
 import { ShardCrypto } from './shard_crypto.js';
-import { _nextComboIdx, _recWindowOk } from './fenix_pure.js';
+import { _nextComboIdx, _recWindowOk, fxSas, fxCommit, fxNonceOk } from './fenix_pure.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { e2eSealControl, e2eOpenControl } from '../vault/e2e_proto.js'; // S2: el trozo va en C1 (atado a guardián, teléfono nuevo y hora)
 import { ctlIs } from '../vault/e2e_ctl.js';
-import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
-import { fxDirect, fxKeyCandidates, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta } from './fenix_regla.js';
+import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
+import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta } from './fenix_regla.js';
 import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
 import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
@@ -41,7 +41,7 @@ var REC_MAX_POR_CLAVE = 3; // números distintos que trae una misma clave para u
 // ep enorme y t = 200 bloqueaba la recuperación para siempre); la cuenta abierta debe decir el mismo n y t que su grupo. (2) La parte en
 // persona (kb) solo vale de cerca (el que manda solo la pone por Bluetooth directo): por internet se ignora. Topes por cuenta de grupos,
 // de kb y de copias por grupo; con el tope lleno entra el que llega y sale el de más fallos (empate: el más nuevo), como con los trozos.
-var REC_MAX_GRUPOS = 4, REC_MAX_KB = 3, REC_MAX_BLOBS = 3;
+var REC_MAX_GRUPOS = 4, REC_MAX_KB = 12, REC_MAX_BLOBS = 3;
 function _recGrupo(p) { return p.ep + '|' + p.t + '|' + p.n; }
 // Los grupos (ep, t, n) de una cuenta: { g: { ep, t, n, pcs: [candidatos], nums, f } }
 function _recGrupos(pcs) {
@@ -55,24 +55,34 @@ function _recGrupos(pcs) {
 }
 // Números distintos entre los candidatos de una cuenta (lo que cuenta para llegar a t)
 function _recNums(pcs) { var v = {}; Object.keys(pcs || {}).forEach(function(k) { v[pcs[k].idx] = 1; }); return Object.keys(v).length; }
+var FQ_COMMIT_TRIES = 3, FQ_COMMIT_WAIT = 1000; // 14-12: el compromiso (fqc) que no sale se reintenta (1 s, 2 s) antes de olvidar la petición
+var FQ_TTL = 600000;        // S7a: una petición sin contestar vale 10 min (comparar el código, o dictarlo por teléfono)
 var PINLOCK_FILE = 'nexo_fenix_pinlock.json'; // 07-12: PIN equivocados seguidos y hasta cuándo esperar { n, until, seen }
 
 export var fenixRecMixin = {
   // ---------- recuperación: lado del contacto (guardián) ----------
+  // S7a (seguridad 3341, fq/H4): antes ganaba la PRIMERA petición («una a la vez»), su pk no se ataba a nadie y el trozo iba cifrado a
+  // esa pk: un atacante cerca que pedía 1 s antes que la víctima se lo llevaba. Ahora cada petición se ata a quien está delante con un
+  // código de 6 cifras que el guardián compara con el del teléfono nuevo, en el orden de Bluetooth SSP «Numeric Comparison» / ZRTP:
+  // (1) fq {rid, pk} → la pk queda FIJA; (2) fqc {rid, c}: solo el compromiso de Ng (16 bytes al azar POR petición); (3) el teléfono
+  // nuevo manda su azar fqr {rid, nn}; (4) fqn {rid, ng} revela Ng; (5) SAS = fxSas(Ng, Nn, rid, pk, guardián) en las dos puntas.
+  // Nadie elige su azar después de ver el del otro: quien se pone en medio solo acierta el código por azar (1 en 10^6, tope 5/hora).
+  // Varias peticiones a la vez se ven todas, cada una con su código; el trozo solo sale con «El código coincide» y a ESA pk.
   _onRecoveryRequest(p, from, deviceId, info) {
     var owners = this.store.owners, list = Object.keys(owners);
     var net = !!(info && info.net), rid0 = String(p.rid || '');
-    // La misma petición puede llegarme por internet y luego de cerca (para dar K_bt): cada camino es una petición aparte
-    var rid = rid0 + (net ? ':n' : '');
-    if (!list.length || !/^[0-9a-z]{1,32}$/i.test(rid0) || this.requests.has(rid)) return;
+    if (!list.length || !/^[0-9a-z]{1,32}$/i.test(rid0)) return;
+    if (typeof p.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(p.pk)) return;
     var only = net ? _nid(p.o) : '';
     if (net && !owners[only]) return; // por internet solo se pregunta por una cuenta concreta que yo guarde
-    // Un aviso a la vez: otra petición mientras hay una sin contestar (de hace <20 s) se ignora
-    var now = Date.now(), busy = false;
-    this.requests.forEach(function(q) { if (!q.answered && now - q.ts < 20000) busy = true; });
-    if (busy) return;
-    if (typeof p.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(p.pk)) return;
-    // Anti-abuso / anti-IA (07-11): además del «una a la vez», un tope por ventana (cada aviso engañado filtra un fragmento — H4)
+    var now = Date.now();
+    this._fqPrune(now);
+    // La misma petición puede llegarme por internet y luego de cerca (para dar K_bt): cada camino es una petición aparte. Mismo rid con
+    // la misma pk = repetida (nada); con OTRA pk = otra petición con su propio código, nunca reemplazo de la guardada
+    var same = this._fqFind(rid0, net), rid = rid0 + (net ? ':n' : '');
+    if (same.some(function(q) { return q.pk === p.pk; }) || same.length >= 3) return;
+    if (same.length) rid += '.' + (same.length + 1);
+    // Anti-abuso / anti-IA (07-11): tope por ventana (cada aviso engañado filtraba un fragmento — H4; ahora además hace falta el código)
     this._recWin = this._recWin || [];
     if (!_recWindowOk(this._recWin, now, this.cfg.recMax || 5, this.cfg.recWinMs || 3600000)) { console.warn('[FENIX] Demasiadas peticiones de recuperación en poco tiempo: ignoro (anti-spam)'); return; }
     var contacts = this._contacts();
@@ -81,19 +91,118 @@ export var fenixRecMixin = {
       return { nx: nx, name: (c && c.name) || owners[nx].name || nx.toUpperCase() };
     });
     var direct = fxDirect(deviceId, info);
-    this.requests.set(rid, { from: from, deviceId: deviceId, pk: p.pk, ts: now, answered: false, net: net, direct: direct, fe: this.ent ? this.ent.reqExtra(p) : null });
-    console.log('[FENIX] Un teléfono nuevo (' + from + ') pide recuperar una cuenta ' + (net ? 'por internet' : direct ? 'en persona (Bluetooth directo)' : 'de cerca, sin enlace directo') + ': pregunto al usuario');
-    try { window.dispatchEvent(new CustomEvent('nexo:fenix:request', { detail: { rid: rid, from: from, name: String(p.nm || '').substring(0, 40), choices: choices, net: net, direct: direct } })); } catch (e) {}
+    var req = { key: rid, rid0: rid0, from: from, deviceId: deviceId, pk: p.pk, ts: now, answered: false, net: net, direct: direct, nm: String(p.nm || '').substring(0, 40),
+      choices: choices, fe: this.ent ? this.ent.reqExtra(p) : null };
+    this.requests.set(rid, req);
+    console.log('[FENIX] Un teléfono nuevo (' + from + ') pide recuperar una cuenta ' + (net ? 'por internet' : direct ? 'en persona (Bluetooth directo)' : 'de cerca, sin enlace directo') + ': le mando el compromiso del código');
+    this._fqEvent(req); // la tarjeta sale ya, «esperando su código» (un teléfono sin esta versión no lo manda nunca: debe actualizar)
+    req.cP = this._fqCommitSeguro(req);
   },
 
-  // El usuario confirmó quién es (ownerNx) o lo rechazó (null)
-  async answerRecovery(rid, ownerNx) {
+  // 14-12 (CAMBIOS de la revisora): antes la promesa del compromiso podía rechazarse suelta y la petición quedaba atascada (el mismo 'fq' se
+  // ignora por repetido) hasta caducar. Ahora nunca se rechaza: se reintenta y, si no sale, la petición se olvida (la tarjeta se cierra)
+  // para que el mismo 'fq' vuelva a entrar con un compromiso nuevo
+  async _fqCommitSeguro(req) {
+    for (var i = 0; i < FQ_COMMIT_TRIES; i++) {
+      try { await this._fqCommit(req); return; } catch (e) {
+        console.warn('[FENIX] El compromiso de la petición ' + req.key + ' no salió (' + (e && e.message) + ')' + (i + 1 < FQ_COMMIT_TRIES ? ': reintento' : ''));
+      }
+      if (i + 1 < FQ_COMMIT_TRIES) await new Promise(function(r) { setTimeout(r, FQ_COMMIT_WAIT * (i + 1)); });
+      if (req.answered || this.requests.get(req.key) !== req) return; // contestada u olvidada mientras tanto
+    }
+    req.c = null; req.answered = true;
+    if (this.requests.get(req.key) === req) this.requests.delete(req.key);
+    this._fqEvent(req);
+  },
+
+  // (2) Ng nuevo para ESTA petición (nunca reusado) y solo su compromiso, atado a su rid, su pk y a mí
+  async _fqCommit(req) {
+    // (si ya estaba comprometido y solo falló el envío, se reenvía el MISMO: el teléfono nuevo se queda con el primer compromiso)
+    if (!req.c) { req.ng = _b64(_rand(16)); req.c = await fxCommit(req.ng, req.rid0, req.pk, this.me()); }
+    await this._fqSend(req, { type: 'fqc', rid: req.rid0, c: req.c });
+  },
+
+  // Por el mismo camino por el que llegó la petición: Bluetooth (control) o el buzón sellado con su pk (nunca la clave del ID)
+  _fqSend(req, o) {
+    if (!req.net) return this._ctl(req.deviceId, o);
+    var net = this.ble && this.ble.net, body = Object.assign({ k: o.type }, o);
+    delete body.type;
+    if (!net || typeof net.sendFenix !== 'function') return Promise.resolve();
+    return net.sendFenix(req.from, body, req.pk).catch(function(e) { console.warn('[FENIX] «' + o.type + '» por internet no salió: ' + (e && e.message)); });
+  },
+
+  // (3)→(4) fqr del teléfono nuevo: me quedo con el PRIMER azar de cada petición; solo entonces revelo Ng y calculo el código
+  async _onRecoveryCommitReply(p, from, deviceId, info) {
+    var net = !!(info && info.net), f = _nid(from);
+    if (!fxNonceOk(p && p.nn)) return;
+    var cands = this._fqFind(String(p.rid || ''), net).filter(function(q) {
+      return _nid(q.from) === f && (net ? (!p.pk || q.pk === p.pk) : q.deviceId === deviceId);
+    });
+    if (cands.length !== 1) return; // (ninguna, o dos del mismo enlace: no sé de cuál es → nada)
+    var q = cands[0];
+    if (q.answered || q.nn) return;
+    q.nn = p.nn; // fijado ANTES de esperar nada: un segundo fqr ya no cambia el código
+    await q.cP;
+    if (!q.c) return;
+    q.sas = await this._sasFor(q.ng, q.nn, q.rid0, q.pk);
+    await this._fqSend(q, { type: 'fqn', rid: q.rid0, ng: q.ng });
+    console.log('[FENIX] Código de la petición ' + q.key + ' listo: el usuario lo compara con el del teléfono nuevo');
+    this._fqDup();
+    this._fqEvent(q);
+  },
+
+  // Gancho del código (la prueba lo fuerza para el caso «dos peticiones con el mismo código»)
+  _sasFor(ng, nn, rid, pk) { return fxSas(ng, nn, rid, pk, this.me()); },
+
+  // Dos peticiones pendientes con el MISMO código: el usuario no puede saber cuál tiene delante → se anulan las dos (no sale nada)
+  _fqDup() {
+    var now = Date.now(), by = {}, self = this;
+    this.requests.forEach(function(q) { if (q.sas && !q.answered && now - q.ts < FQ_TTL) (by[q.sas] = by[q.sas] || []).push(q); });
+    Object.keys(by).forEach(function(s) {
+      if (by[s].length < 2) return;
+      by[s].forEach(function(q) {
+        if (q.void) return;
+        q.void = true;
+        console.warn('[FENIX] Dos peticiones con el mismo código (' + q.key + '): por seguridad no se envía nada');
+        self._fqEvent(q);
+      });
+    });
+  },
+
+  _fqFind(rid0, net) {
+    var out = [];
+    this.requests.forEach(function(q) { if (q.rid0 === rid0 && !!q.net === !!net) out.push(q); });
+    return out;
+  },
+  // Las de hace más de 1 h se olvidan (el tope ya las contó); las respondidas se quedan ese rato para el PIN con el guardián ('fe')
+  _fqPrune(now) {
+    var self = this;
+    Array.from(this.requests.keys()).forEach(function(k) { var q = self.requests.get(k); if (q && now - q.ts > 3600000) self.requests.delete(k); });
+  },
+  _fqEvent(q) {
+    try {
+      window.dispatchEvent(new CustomEvent('nexo:fenix:request', { detail: { rid: q.key, from: q.from, name: q.nm, nmUnverified: true, choices: q.choices, net: q.net, direct: q.direct,
+        sas: q.sas || null, void: !!q.void, done: !!q.answered } }));
+    } catch (e) {}
+  },
+
+  // El usuario tocó «El código coincide» (coincide === true) en la cuenta ownerNx, o lo rechazó (null / sin coincidir)
+  async answerRecovery(rid, ownerNx, coincide) {
     var req = this.requests.get(rid);
     if (!req || req.answered) return false;
-    req.answered = true;
     var o = _nid(ownerNx), rec = o && this.store.owners[o];
+    if (!rec || coincide !== true) {
+      req.answered = true; req.o = '';
+      console.log('[FENIX] Petición de recuperación rechazada por el usuario' + (rec ? ' (el código no coincide)' : ''));
+      this._fqEvent(req);
+      return false;
+    }
+    // Sin código comparado no sale nada; tampoco si caducó o si otra pendiente tiene el mismo código
+    this._fqDup();
+    if (!req.sas || req.void || Date.now() - req.ts > FQ_TTL) { console.warn('[FENIX] Petición ' + rid + ' sin código válido: no se envía nada'); return false; }
+    req.answered = true;
     req.o = o; // seguridad 07-12: solo para esta cuenta se evalúa luego el PIN con mi Keystore ('fe', fenix_oprf.js)
-    if (!rec) { console.log('[FENIX] Petición de recuperación rechazada por el usuario'); return false; }
+    rid = this._fqMain(req);
     var payload = { v: 1, k: 'rec', o: o, ep: rec.ep, n: rec.n, t: rec.t, idx: rec.idx, share: rec.share, bh: rec.bh, by: this.me() };
     if (rec.r) payload.r = rec.r;
     if (rec.gs) payload.gs = rec.gs;
@@ -103,7 +212,7 @@ export var fenixRecMixin = {
     if (!req.net || (rec.blob && rec.blob.length <= NET_BLOB_MAX)) payload.blob = rec.blob;
     if (req.fe && this.ent) {
       var fa = await this.ent.attest(o, req); // 3148: atestación firmada
-      if (fa) { payload.fa = fa; this.ent.ask(o, req, fa).catch(function() {}); } // fase 2 (07-12): «¿eres tú?» al teléfono de siempre
+      if (fa) { payload.fa = fa; this.ent.ask(o, req, fa).catch(function() {}); } // fase 2 (07-12): «¿eres tú?» al teléfono de siempre (ya con código)
     }
     // S2 (seguridad 3341, E-2): antes en el protocolo 1 (cualquiera que supiera la pública del teléfono nuevo le metía trozos, o le
     // devolvía uno suyo). Ahora en C1: solo lo abre ese teléfono, prueba qué clave lo selló y no se repite
@@ -129,6 +238,19 @@ export var fenixRecMixin = {
     } catch (e) { req.answered = false; console.warn('[FENIX] Envío al teléfono nuevo fallido: ' + (e && e.message)); return false; }
   },
 
+  // La confirmada pasa a la clave de su rid (el PIN con el guardián, 'fe' en fenix_oprf.js, la busca por rid); las otras con su mismo
+  // rid quedan rechazadas: el usuario ya dijo cuál tiene delante
+  _fqMain(req) {
+    var base = req.rid0 + (req.net ? ':n' : ''), self = this;
+    this._fqFind(req.rid0, req.net).forEach(function(q) { if (q !== req && !q.answered) { q.answered = true; self._fqEvent(q); } });
+    if (req.key === base) return base;
+    var other = this.requests.get(base);
+    this.requests.set(base, req);
+    if (other) { other.key = req.key; this.requests.set(req.key, other); } else this.requests.delete(req.key);
+    req.key = base;
+    return base;
+  },
+
   // Conexión directa (de paso si no es contacto), esperando hasta 20 s
   async _ensureLink(nx, deviceId) {
     var ble = this.ble, relay = ble.relay;
@@ -148,6 +270,10 @@ export var fenixRecMixin = {
     if (!o || !_isNx(from) || (from === self.me() && o.k !== 'fa' && o.k !== 'fn')) return; // (el aviso y el «No fue él» de mi otro teléfono llegan con mi mismo NEXO ID)
     self.init().then(function() {
       if (o.k === 'fq') return self._onRecoveryRequest(o, from, 'net:' + from, { net: true });
+      // S7a: el código de la petición por internet, en el mismo orden que de cerca (llegan sellados: net_req descarta lo demás)
+      if (o.k === 'fqc') return self._onRecoveryCommit(o, from, 'net:' + from, { net: true });
+      if (o.k === 'fqr') return self._onRecoveryCommitReply(o, from, 'net:' + from, { net: true });
+      if (o.k === 'fqn') return self._onRecoveryNonce(o, from, { net: true });
       if (o.k === 'rec' && typeof o.d === 'string' && o.d.length < 120000 && self.recovery) {
         return self._openRec(o.d, from).then(function(r) { return r && self._onRecoveryPiece(r.obj, from, { net: true, s: r.s }); });
       }
@@ -226,7 +352,7 @@ export var fenixRecMixin = {
   // (una recuperación hecha a mano —pruebas, versiones anteriores— puede no traer los campos nuevos)
   _recNorm() {
     var r = this.recovery;
-    if (r) ['asked', 'askedNet', 'pieces', 'kbs', 'gs', 'pz'].forEach(function(k) { if (!r[k]) r[k] = {}; });
+    if (r) ['asked', 'askedNet', 'pieces', 'kbs', 'gs', 'pz', 'fq', 'sas'].forEach(function(k) { if (!r[k]) r[k] = {}; });
     // (F3f: candidatos de antes, sin grupo ni «quién»)
     if (r) Object.keys(r.pieces).forEach(function(o) { var pcs = r.pieces[o] || {}; Object.keys(pcs).forEach(function(k) { var c = pcs[k]; if (!c.g) c.g = _recGrupo(c); if (!c.q) c.q = c.sk || ('@' + _nid(c.by)); }); });
     return r;
@@ -244,6 +370,7 @@ export var fenixRecMixin = {
     var pk = e2eMyPublicKey();
     if (!pk) return;
     r.asked[nx] = Date.now();
+    r.pk = pk; // S7a: la pk que va en la petición es la que entra en el código
     (r.askedDev = r.askedDev || {})[nx] = deviceId; // seguridad 07-12: a ese enlace se le pide luego evaluar el PIN ('fe')
     this._ctl(deviceId, Object.assign({ type: 'fq', rid: r.rid, pk: pk, nm: r.name }, this.ent ? this.ent.askExtra(r) : null)); // 3148
     console.log('[FENIX] Pido ayuda para recuperar a ' + nx);
@@ -262,12 +389,43 @@ export var fenixRecMixin = {
         var a = r.askedNet[g];
         if (given[g] || g === self.me() || a > 0 || (a < 0 && now + a < NET_RETRY_MS)) return;
         r.askedNet[g] = now;
+        r.pk = pk;
         net.sendFenix(g, { k: 'fq', rid: r.rid, pk: pk, nm: r.name, o: o }).then(function() {
           console.log('[FENIX] Pido por internet a ' + g + ' que confirme la cuenta ' + o);
           self._recoveryEvent('asking');
         }, function(e) { if (r.askedNet[g] === now) r.askedNet[g] = -now; console.warn('[FENIX] Petición por internet a ' + g + ' no salió: ' + (e && e.message) + ' (reintento)'); });
       });
     });
+  },
+
+  // ---------- S7a: el código, lado del teléfono nuevo ----------
+  // (2) fqc del guardián: me quedo con su PRIMER compromiso (otro después no se acepta) y solo entonces mando mi azar Nn: lo elijo sin
+  // saber su Ng, y él ya no puede cambiar Ng porque lo comprometió. Cada camino (de cerca / por internet) es una petición aparte.
+  async _onRecoveryCommit(p, from, deviceId, info) {
+    var r = this._recNorm(), g = _nid(from), net = !!(info && info.net), key = g + (net ? ':n' : '');
+    if (!r || r.done || !p || String(p.rid || '') !== r.rid || !_isNx(g) || typeof p.c !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(p.c)) return;
+    if (!(r.asked[g] || (r.askedDev && r.askedDev[g]) || r.askedNet[g])) return; // solo de a quien le pedí
+    if (r.fq[key]) return;
+    var pk = r.pk || e2eMyPublicKey();
+    if (!pk) return;
+    var st = r.fq[key] = { c: p.c, nn: _b64(_rand(16)), pk: pk, net: net };
+    if (!net) return this._ctl(deviceId, { type: 'fqr', rid: r.rid, nn: st.nn });
+    // por internet, sellado con la clave con que vino su compromiso (si alguien en medio la cambia, el código no coincide)
+    var nt = this.ble && this.ble.net;
+    if (!nt || typeof nt.sendFenix !== 'function' || typeof p.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(p.pk)) return;
+    return nt.sendFenix(g, { k: 'fqr', rid: r.rid, nn: st.nn }, p.pk).catch(function(e) { console.warn('[FENIX] Mi azar por internet a ' + g + ' no salió: ' + (e && e.message)); });
+  },
+
+  // (4) fqn: el Ng revelado tiene que casar con SU compromiso (con mi rid y mi pk); si no, sin código (el bueno, si llega, aún vale)
+  async _onRecoveryNonce(p, from, info) {
+    var r = this._recNorm(), g = _nid(from), net = !!(info && info.net), key = g + (net ? ':n' : '');
+    var st = r && r.fq && r.fq[key];
+    if (!st || st.sas || r.done || String(p.rid || '') !== r.rid || !fxNonceOk(p.ng)) return;
+    if ((await fxCommit(p.ng, r.rid, st.pk, g)) !== st.c) { console.warn('[FENIX] El azar de ' + g + ' no casa con su compromiso: sin código'); return; }
+    st.sas = await fxSas(p.ng, st.nn, r.rid, st.pk, g);
+    r.sas[key] = st.sas;
+    console.log('[FENIX] Código para ' + g + ' listo: enséñaselo' + (net ? ' (o díctaselo, va por internet)' : ''));
+    this._recoveryEvent('code', { sas: st.sas, g: g, gnet: net });
   },
 
   _recoveryEvent(state, extra) {
@@ -320,7 +478,12 @@ export var fenixRecMixin = {
     var kb = !net && /^[0-9a-f]{64}$/.test(p.kb || '') ? p.kb : '';
     if (p.kb && net) console.warn('[FENIX] Un fragmento de ' + o + ' por internet trae «la parte en persona»: no cuenta (solo vale de cerca)');
     pcs[key] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, g: grupo, by: from, sk: sk, q: quien, fa: p.fa || null, r: p.r || 1, net: net, kb: !!kb, at: r._at, f: (pcs[key] && pcs[key].f) || 0, gf: (pcs[key] && pcs[key].gf) || 0 };
-    if (kb) this._recKb(r, o, kb);
+    if (kb) {
+      // S7b · P-25: desde ahora cada guardián tiene su kb (fxKbGuardian, atada a su trozo); un guardián con copia de antes, la común
+      var kbG = await fxKbGuardian(kb, o, p.idx, p.share);
+      if (kbG) this._recKb(r, o, kbG);
+      this._recKb(r, o, kb);
+    }
     if (Array.isArray(p.gs)) p.gs.slice(0, 20).forEach(function(g) { g = _nid(g); if (_isNx(g)) (r.gs[o] = r.gs[o] || {})[g] = 1; });
     if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i), op: /^[0-9a-f]{16}$/.test(p.pz.op || '') ? p.pz.op : undefined };
     var got = _recGrupos(pcs)[grupo].nums;
@@ -375,6 +538,12 @@ export var fenixRecMixin = {
     if (!orden.length) return;
     orden.sort(function(a, b) { return (a.f - b.f) || (b.ep - a.ep); });
     var kbm = r.kbs[o] || {}, kbsH = Object.keys(kbm).sort(function(a, b) { return (kbm[a] || 0) - (kbm[b] || 0); });
+    // S7b · P-25: cada kb es la de UN guardián (atada a su trozo): se prueba quitándola con cada trozo recibido (y tal cual: copias de antes)
+    for (var q = 0, nk = kbsH.length; q < nk; q++) {
+      for (var gi0 = 0; gi0 < orden.length; gi0++) for (var w = 0; w < orden[gi0].pcs.length; w++) {
+        var kq = await fxKbGuardian(kbsH[q], o, orden[gi0].pcs[w].idx, orden[gi0].pcs[w].share); if (kq && kbsH.indexOf(kq) < 0) kbsH.push(kq);
+      }
+    }
     var kbs = kbsH.map(_unhex), pz = r.pz[o], kp = null, a2 = null, opEv = null;
     var v2 = orden.some(function(x) { return x.pcs.some(function(p) { return p.r >= 2; }); });
     if (!kbs.length) { console.log('[FENIX] Hay fragmentos suficientes pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
@@ -433,7 +602,7 @@ export var fenixRecMixin = {
     }
     if (!got && sinCopia === orden.length) { console.log('[FENIX] Aún no tengo la copia cifrada (la trae un contacto en persona)'); return; }
     if (!got) {
-      kbsH.forEach(function(h) { kbm[h] = (kbm[h] || 0) + 1; });
+      kbsH.forEach(function(h) { if (h in kbm) kbm[h] = (kbm[h] || 0) + 1; }); // (solo las guardadas: las derivadas por guardián no se agregan fuera del tope)
       if (pz) {
         r.pin = null;
         var until = Math.max(await this._pinFallo(), (opEv && opEv.until) || 0); // (con el guardián manda la espera más larga)
@@ -521,6 +690,9 @@ export var fenixRecMixin = {
     this.state = { v: 1, k: _hex(K), n: acc.n, t: acc.t, shares: shares, ep: ep, nodes: nodes, startedAt: now, restoredAt: now };
     if (keys.kb) { this.state.r = 2; this.state.kb = keys.kb; this.state.pin = !!keys.pz; }
     if (Array.isArray(acc.ks)) this.state.oldKs = acc.ks.filter(function(k) { return /^[0-9a-f]{64}$/.test(k || ''); }).slice(0, 8);
+    // S7b · P-18: los segmentos que devuelvan los guardianes pueden venir con la llave anterior: se re-cifran (_segRecifrar) y, mientras
+    // dura la marca de recuperada, ninguna llave anterior se suelta
+    if (this.state.oldKs && this.state.oldKs.length) { this.state.segPend = true; this.state.oldAt = now; }
     if (this.roto) { delete this.roto.state; delete this.roto.pz; } // 07-12: la cuenta recuperada sustituye a lo que no se podía leer
     if (keys.pz) { this.pz = keys.pz; await this._savePin(); }
     await this._saveState();

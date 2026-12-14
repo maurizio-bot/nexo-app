@@ -11,11 +11,12 @@ export const BLE_BLOB_METHODS = {
   // puntero VIGENTE (meta.blobPtr: ya vive en los relés —reenvío de algo recibido o enviado por el buzón—) va POR REFERENCIA
   // también a un contacto EN LÍNEA solo por internet (0 subidas); con Bluetooth/Wi-Fi listos sigue el camino local directo.
   // Devuelve la promesa del envío (✓ al guardarse el puntero) o null si no aplica.
-  _fileToBlobMailbox(nexoId, fileId, base64Data, meta, online) {
+  // `sinBle` (14 E4a, CAMBIOS (B) 843c17b): quien llama ya sabe que el Bluetooth no confirma (elegir() sin ble): su enlace «listo» no lo frena
+  _fileToBlobMailbox(nexoId, fileId, base64Data, meta, online, sinBle) {
     var self = this, nx = _normId(nexoId), net = self.net;
     if (!nx || !net || !self.ackSystem || typeof self.ackSystem._sendFileViaBlobMailbox !== 'function') return null;
     if (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)) return null;
-    if (typeof self._bleReadyFor === 'function' && self._bleReadyFor(nx)) return null;
+    if (!sinBle && typeof self._bleReadyFor === 'function' && self._bleReadyFor(nx)) return null;
     var byRef = pointerReusable(meta && meta.blobPtr);
     var bridged = typeof net.viaBridge === 'function' && net.viaBridge(nx); // puente parte 4: en línea, pero por un puente
     // 3128: EN LÍNEA solo por los relés (sin Tor directo) también va al buzón de archivos (ver _blobOnlineOk)

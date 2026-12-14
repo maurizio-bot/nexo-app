@@ -33,6 +33,11 @@ export var FX_PIN_ESPERA = 15 * 60000;
 // vale pasando por el Keystore del guardián (OPRF); fuera de línea ya no. La migración (re-cifrar con Argon2id + regla nueva) sigue sola.
 export var FX_PIN_CORTE = Date.UTC(2026, 11, 8); // 8 de diciembre de 2026 (antes: 1 de marzo de 2027)
 export var FX_AVISO_LONG = 48 * 3600000, FX_AVISO_SHORT = 24 * 3600000;
+// S7b · P-18 interino (diseño S7 APROBADO c25b8ea): el dueño guarda como mucho UNA llave de la época anterior y solo este plazo después de
+// rotar; luego sale del estado, de la copia (acc.ks) y del archivo de llaves. Como Signal con la SPK anterior y MLS con los secretos de
+// época: una época vieja comprometida deja de abrir lo nuevo y, pasado el plazo, tampoco lo de antes. 400 días: más que un año sin
+// rotar no deja segmentos sin abrir (el re-cifrado, fenix._segRecifrar, ya los pasó a la llave vigente).
+export var FX_OLDK_TTL = 400 * 24 * 3600000;
 
 // Cuántos trozos (n), cuántas confirmaciones (t), si hace falta PIN y cuánto dura el aviso, según los contactos válidos
 export function fxRule(el) {
@@ -107,6 +112,17 @@ export function fxDirect(deviceId, info) {
 export function fxKeyCandidates(interp, kbs, kp) {
   var out = [], seen = {};
   (kbs || []).forEach(function(kb) { var k = fxXor(interp, kb, kp); var h = Array.prototype.join.call(k, ','); if (!seen[h]) { seen[h] = 1; out.push({ k: k, kb: kb }); } });
+  return out;
+}
+
+// S7b · P-25: la parte en persona (K_bt) que recibe cada guardián es DISTINTA: kb ⊕ SHA-256(etiqueta | dueño | idx | su trozo). Solo
+// sirve junto con el trozo de ESE guardián (el que la entrega en persona también da su trozo): una kb suelta (filtrada, o la de otro
+// guardián) no completa la llave con otros trozos. XOR: la misma función la quita. Hex de 64 → hex de 64 (null si no es válido)
+export async function fxKbGuardian(kbHex, o, idx, shareHex) {
+  if (!/^[0-9a-f]{64}$/.test(kbHex || '') || !/^[0-9a-f]{64}$/.test(shareHex || '')) return null;
+  var h = new Uint8Array(await _subtle().digest('SHA-256', new TextEncoder().encode('NEXO-FENIX-KB|v1|' + String(o || '').toLowerCase() + '|' + Number(idx) + '|' + shareHex)));
+  var x = fxXor(_hexU8(kbHex), h), out = '';
+  for (var i = 0; i < 32; i++) out += ('0' + x[i].toString(16)).slice(-2);
   return out;
 }
 

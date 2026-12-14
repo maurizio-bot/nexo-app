@@ -16,12 +16,15 @@
 - **17** diseño APROBADO (8b03742, cond. 1–6) + CONFIRMADO (cond. 7–8). **17 E1** (medir: línea v2 `CAMB ej=…` desde los 4 ejecutores, C10 en diag_v2, roja switcheo.js M1) = `claude/g17-e1-1797240075` → **rev/0a14c53** APROBADO 0d7cba3 (4 notas para E2a), falta CONFIRMADO; CI ~10:07 UTC: pon tu send_later. Siguiente: **17 E2a solo tras publicar 14 E4 L1**; mientras, 17 E2b/E2c según §7 o lo que diga la revisora. Pendiente conocido para E2a: `_linkMoveOutgoing` (ble_link_view.js:303) mueve textos sin línea CAMB.
 - Worktrees: /home/user/wt14, /home/user/wt15 (ya publicado: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs). Mis avisos send_later mueren con esta sesión: ponlos tú.
 ## Publicado
-- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · 3399 (15 E3) publicada 09:54 UTC, CI en curso.
+- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC).
 ## Cola
+0. **Identidad con Google** (dueño 14-12 04:59 MX): diseño `docs/diseños_grandes/identidad_google.md`, en revisión del validador; entra DESPUÉS de cerrar 14 y 15.
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20; `rg` sin cubrir por ks/kf (S2).
 ## Esperando al dueño
 - Textos S7 `_onCode` · registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d.
 - Ramas viejas: SÍ del dueño 01:35; lista de 85 en `docs/historial/ramas_borradas_14-12.txt`; el borrado lo niegan proxy y modo auto (modo «Default» o borrarlas en GitHub).
 - Apagar conectores no usados (Claude Docs, Artifacts) para bajar ~el contexto fijo.
 ## Cuidado
+- **FOCO 14-12 (CLAUDE.md):** gasto ANTES (sesiones de 07:42–10:04): A $4,8/h, B $12,8/h, revisora $13,2/h ≈ $31/h. DESPUÉS (10:04–11:12): A $2,7/h (44k propios), B $4,7/h (73k propios, avisado), revisora $3,4/h ≈ $10,8/h (−65 %). Siguiente medición 12:12 UTC. Guarda FOCO en la rama `claude/huella-sin-tools` (entra con la huella cuando no haya rev/* verde esperando).
+- **Herramientas (orden del coordinador 14-12):** rama `claude/huella-sin-tools` saca tools/ de la huella (salvo diag_analyze.cjs, diag_reader.cjs, pagina16k.py, que usan pruebas/CI): un verde ya no se pierde por herramientas. Cambia la huella de todo → la revisora la junta a NEXOCHAT SOLO cuando no haya ningún rev/* verde esperando publicar. Desde ya, todo cambio de tools/ o tests/ se agrupa en una rama y entra en ese hueco. Relevo de la revisora a 140k propios (la anterior llegó a 259k): get_session cada ~10 turnos.
 - La huella del sello (tests/sim/huella.js `cuenta`) incluye tests/ y tools/: subir a NEXOCHAT algo de tools/ o tests/ invalida los rev/* verdes pendientes (14-12: tools/ci_fallos.sh obligó a relanzar 15 E3). Herramientas de sesiones: juntarlas y subirlas solo cuando no haya rev verde esperando publicarse.

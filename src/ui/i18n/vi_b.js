@@ -697,4 +697,23 @@ export default {
   grp_leg_unverified: "chưa xác minh",
   grp_leg_nomark: "Không có dấu: cần cập nhật Nexbeat",
   grp_leg_oldbridge: "Không có đường an toàn: cần cập nhật Nexbeat",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Đổi mã PIN Fénix",
+  fx3_pinviejo_body: "Mã PIN của bạn có định dạng cũ và không còn bảo vệ bản sao tài khoản trên Google, nên chúng tôi đã gỡ nó khỏi đó. Đặt mã PIN mới (8 chữ số trở lên) và bản sao sẽ tự quay lại.",
+  fx3_pinviejo_g: "Trong lúc chờ, bạn có thể khôi phục tài khoản bằng những người bảo hộ.",
+  fx3_pinviejo_sing: "Trong lúc chờ, nếu đổi điện thoại bạn sẽ không khôi phục được tài khoản bằng mã PIN.",
+  fx3_pinviejo_cambiar: "Đổi PIN",
+  fx3_pinviejo_luego: "Để sau",
+  ci_aj_pinviejo: "Bản sao Google tạm dừng: mã PIN Fénix của bạn có định dạng cũ.",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "QUA INTERNET",
+  fxq_req: "Một điện thoại mới xin khôi phục tài khoản của {name}",
+  fxq_claims: "tự xưng là “{nm}” (chưa xác minh)",
+  fxq_wait: "Đang chờ mã của họ… (nếu không hiện, điện thoại kia phải cập nhật Nexbeat)",
+  fxq_code: "Mã: {code}",
+  fxq_show: "Hãy nhờ họ cho bạn xem (hoặc đọc) mã của họ.",
+  fxq_match: "Mã khớp",
+  fxq_nomatch: "Không khớp",
+  fxq_dup: "Có hai yêu cầu cùng một mã: vì an toàn sẽ không gửi gì",
+  fxq_mine: "Cho {g} xem mã này: {code} (hoặc đọc nếu qua internet)",
 };

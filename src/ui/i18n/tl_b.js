@@ -697,4 +697,23 @@ export default {
   grp_leg_unverified: "hindi beripikado",
   grp_leg_nomark: "Walang marka: kailangang i-update ang Nexbeat",
   grp_leg_oldbridge: "Walang ligtas na ruta: kailangang i-update ang Nexbeat ni",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Palitan ang iyong Fénix PIN",
+  fx3_pinviejo_body: "Lumang format ang iyong PIN at hindi na nito pinoprotektahan ang kopya ng account mo sa Google, kaya inalis namin ito roon. Maglagay ng bagong PIN (8 digit o higit pa) at kusang babalik ang kopya.",
+  fx3_pinviejo_g: "Samantala, mababawi mo ang account mo sa tulong ng iyong mga tagapag-ingat.",
+  fx3_pinviejo_sing: "Samantala, kung magpapalit ka ng telepono, hindi mo mababawi ang account gamit ang PIN.",
+  fx3_pinviejo_cambiar: "Palitan ang PIN",
+  fx3_pinviejo_luego: "Hindi muna",
+  ci_aj_pinviejo: "Naka-pause ang kopya sa Google: lumang format ang iyong Fénix PIN.",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "SA INTERNET",
+  fxq_req: "May bagong telepono na humihiling na mabawi ang account ni {name}",
+  fxq_claims: "nagsasabing siya si “{nm}” (hindi pa beripikado)",
+  fxq_wait: "Hinihintay ang code niya… (kung hindi lumabas, kailangang i-update ng kabilang telepono ang Nexbeat)",
+  fxq_code: "Code: {code}",
+  fxq_show: "Hilingin na ipakita (o idikta) niya ang code niya.",
+  fxq_match: "Tugma ang code",
+  fxq_nomatch: "Hindi tugma",
+  fxq_dup: "May dalawang hiling na pareho ang code: para sa seguridad, walang ipapadala",
+  fxq_mine: "Ipakita kay {g} ang code na ito: {code} (o idikta kung sa internet)",
 };

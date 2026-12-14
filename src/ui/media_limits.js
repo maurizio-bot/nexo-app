@@ -28,7 +28,8 @@ export var WD_MAX_B64_BYTES = 30000000;
 // #dueño 01-11: «internet rápido hasta 40 MB». Sube de ~22 MB a ~40 MB reales (56 MB en base64) el tope por internet por
 // los RELÉS (el camino rápido ahora que Tor no va por defecto). El archivo se parte en trozos como hasta ahora; 40 MB por
 // relés son ~700 eventos (envío puntual, aceptable). Para más grande: Wi-Fi/Wi-Fi Direct cerca o Tor directo nativo (P3).
-export var NET_MAX_B64_BYTES = 56000000;
+import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // 14 E4a: el valor vive en core (ble_send.js lo usa sin cargar la interfaz)
+export { NET_MAX_B64_BYTES };
 
 // Ronda 2786 (pedido del dueño: "que permita el envío de archivos grandes cuando hay internet"): con Tor DIRECTO (una
 // conexión .onion entre los dos teléfonos, sin relés) no hay tope de 64 KB por evento, así que por ahí los archivos

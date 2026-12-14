@@ -28,8 +28,9 @@
 import { ShardCrypto } from './shard_crypto.js';
 import { fctlSign, fctlOk } from './fenix_ctl.js'; // 6A (23-11)
 import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js';
+import { fenixPurgaMixin } from './fenix_purga.js'; // S7b · P-22/P-18
 import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno (oculto, interruptor de desarrollo)
-import { fxRule, fxXor, fxPinKey, fxPinOk, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2 } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
+import { fxRule, fxXor, fxPinKey, fxPinOk, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
 import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
 import { fenixRecMixin } from './fenix_rec.js';       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
@@ -304,6 +305,7 @@ export class Fenix {
     else if (s.redo && tr && tr.pin && !this._pinWarned) { this._pinWarned = true; console.warn('[FENIX] Queda 1 contacto: hace falta un PIN de Fénix para rehacer los pedazos'); }
     if (this._assign(el)) changed = true;
     if (changed) await this._saveState();
+    if (s.segPend && !this.roto.msgs) await this._segRecifrar(); // S7b · P-18: tras rotar, los segmentos a la llave vigente
     if (!this.roto.msgs) await this._msgTick(el); // (los segmentos que no se pudieron leer, intactos hasta poder leerlos)
     // Entregas, pingeos y aviso a los perdidos que vuelven
     var list = Object.keys(s.nodes);
@@ -362,7 +364,7 @@ export class Fenix {
     var sp = this._split(tr.n, tr.t, tr.pin);
     this.state = { v: 1, r: FX_RULE, k: sp.k, kb: sp.kb, pin: !!tr.pin, n: tr.n, t: tr.t, shares: sp.shares, ep: 0, nodes: {}, startedAt: Date.now() };
     if (tr.pin && this.pz && this.pz.op) this.state.op = this.pz.op.kid;
-    if (this._ks && this._ks.length) this.state.oldKs = this._ks.slice(0, 8); // 07-12: las llaves de antes (su archivo) siguen abriendo sus segmentos
+    if (this._ks && this._ks.length) { this.state.oldKs = this._ks.slice(0, 8); this.state.segPend = true; this.state.oldAt = Date.now(); } // 07-12: las llaves de antes (su archivo) siguen abriendo sus segmentos; S7b: hasta re-cifrarlos
     console.log('[FENIX] Activado: clave maestra creada y partida en ' + tr.n + ' fragmentos (' + tr.t + ' para recuperar)');
     await this._saveState();
     _copiaCambio();
@@ -372,15 +374,21 @@ export class Fenix {
 
   // Llave nueva y pedazos nuevos para todos: la copia se rehace con ella (época nueva) y cada guardián recibe su pedazo nuevo
   async _resplit(el, why) {
-    var s = this.state, tr = this._tierFor(el.length), sp = this._split(tr.n, tr.t, tr.pin), now = Date.now(), vj = s.viejos = s.viejos || {};
+    var s = this.state, now = Date.now(), vj = s.viejos = s.viejos || {};
+    // S7b · P-22: sin guardianes (borré al único) la llave rota igual con el escalón que tenía; los pedazos esperan a uno nuevo. Con PIN y
+    // sin él (no se pudo leer) se queda pendiente de rehacer (redo): _put no entrega nada con pin sin PIN
+    var tr = this._tierFor(el.length) || { n: s.n || 1, t: s.t || 1, pin: !!s.pin, r: FX_RULE }, sp = this._split(tr.n, tr.t, tr.pin);
     Object.keys(s.nodes).forEach(function(nx) {
       if (s.ep > 0) vj[nx] = Math.max(vj[nx] || 0, s.ep); // seguridad 07-12 (C): todos los de la época vieja borrarán lo suyo (_fdViejos)
       var nd = s.nodes[nx];
       if (!nd.lost && nd.idx > tr.n) { nd.lost = true; nd.lostAt = now; nd.why = 'menos pedazos'; } // se le pide borrar (abajo, al verlo)
       if (!nd.lost) nd.ep = -1;
     });
-    if (s.k) s.oldKs = [s.k].concat(s.oldKs || []).filter(function(k, i, a) { return a.indexOf(k) === i; }).slice(0, 8); // fase 3: los segmentos ya repartidos siguen con su llave
+    // S7b · P-18: solo la llave anterior (las más viejas, solo mientras quede un segmento cifrado con ellas: segPend → _segRecifrar)
+    if (s.k) { s.oldKs = [s.k].concat(s.segPend ? (s.oldKs || []) : []).filter(function(k, i, a) { return a.indexOf(k) === i; }).slice(0, 8); s.oldAt = now; }
+    if (this.roto.msgs || (this.msgs && this.msgs.segs && this.msgs.segs.length)) s.segPend = true;
     s.op = (tr.pin && this.pz && this.pz.op && this.pz.op.kid) || null; // seguridad 07-12: con qué alta del guardián va K_pin
+    if (tr.pin && !this.pz) s.redo = 'falta el PIN de Fénix';
     s.k = sp.k; s.kb = sp.kb; s.r = FX_RULE; s.pin = !!tr.pin; s.shares = sp.shares; s.n = tr.n; s.t = tr.t; s.blob = null; s.accHash = null; s.backupAt = 0; s.ros = null;
     console.log('[FENIX] Pedazos rehechos con llave nueva (' + why + '): ' + tr.t + ' de ' + tr.n + '; los anteriores ya no sirven');
     _copiaCambio();
@@ -445,7 +453,7 @@ export class Fenix {
       share: s.shares[node.idx - 1], blob: s.blob, bh: s.bh, rv: node.via === 'net' ? 'net' : 'bt' }; // 3137: cercano o por internet
     // Fase 3: la parte en persona (K_bt), la lista de guardianes (para pedirles por internet) y la lista firmada (para el «No fue él»)
     if (s.r === FX_RULE && s.kb) {
-      payload.r = FX_RULE; payload.kb = s.kb;
+      payload.r = FX_RULE; payload.kb = (await fxKbGuardian(s.kb, self.me(), node.idx, payload.share)) || s.kb; // S7b · P-25: una kb por guardián
       payload.gs = Object.keys(s.nodes).filter(function(g) { return !s.nodes[g].lost; });
       if (s.pin && self.pz) payload.pz = { s: self.pz.s, i: self.pz.i, kdf: fxPinA2(self.pz.i) ? 'argon2id' : 'pbkdf2' }; // (una app vieja solo guarda s e i)
       // Seguridad 07-12: K_pin pasa por el Keystore del guardián (op = su llave) y vk para que compruebe la prueba de éxito (vk no da K)
@@ -498,7 +506,7 @@ export class Fenix {
     var self = this;
     if (p && /^f[svcyw]$/.test(p.type || '') && self.ent) return self.ent.handle(p, deviceId); // 3148; fase 2 (07-12): 'fc' 'fy' 'fw'
     if (p && (p.type === 'fa' || p.type === 'fn') && self.aviso) return self.aviso.handle(p, deviceId, info); // fase 3 punto 5
-    if (!p || !/^f[poqdekr]$/.test(p.type || '')) return false;
+    if (!p || !/^(f[poqdekr]|fq[crn])$/.test(p.type || '')) return false; // S7a: fqc/fqr/fqn = el código de la petición (fenix_rec.js)
     var from = _nid(p.from);
     if (!_isNx(from)) return true;
     self.init().then(function() {
@@ -512,6 +520,9 @@ export class Fenix {
       if (p.type === 'fk') return self._onOprfProof(p);
       if (p.type === 'fq' && p.m) return self._onSegsRequest(from, deviceId);
       if (p.type === 'fq') return self._onRecoveryRequest(p, from, deviceId, info);
+      if (p.type === 'fqc') return self._onRecoveryCommit(p, from, deviceId, info);
+      if (p.type === 'fqr') return self._onRecoveryCommitReply(p, from, deviceId, info);
+      if (p.type === 'fqn') return self._onRecoveryNonce(p, from, info);
     }).catch(function(e) { console.warn('[FENIX] ' + (e && e.message)); });
     return true;
   }
@@ -526,7 +537,8 @@ export class Fenix {
       out.ep = rec.ep;
       // Seguridad 07-12: qué llave del PIN tengo para esa cuenta (si borré datos, el dueño la da de alta otra vez) y, si el dueño está
       // conmigo EN PERSONA (pingeo firmado por Bluetooth directo), los intentos de PIN de su cuenta vuelven a cero (también el bloqueo)
-      if (this.oprfNivel() >= 2) { var oc = await this._opCont(); out.oq = (oc && oc[from] && oc[from].kid) || ''; if (fxDirect(deviceId)) await this._opReset(from, 'el dueño, en persona'); }
+      // (14-12: solo una llave con límite de usos en el chip; fenix_oprf.js _opPing)
+      if (this.oprfNivel() >= 2) out.oq = await this._opPing(from, fxDirect(deviceId));
     }
     // Fase 2: prueba de los segmentos que el dueño cree que guardo (y cuáles me faltan)
     if (Array.isArray(p.sgs) && p.sgs.length) {
@@ -909,6 +921,7 @@ export class Fenix {
     M.pendMed = (M.pendMed || []).concat(meds.map(function(x) { return { c: x.c, msgId: x.msgId, id: x.id }; }));
     var medsOk = await this._applyMeds();
     await this._saveMsgs();
+    if (nSegs || meds.length) { this.state.segPend = true; await this._saveState(); } // S7b · P-18: pueden venir con la llave anterior
     console.log('[FENIX] ' + from + ' me devolvió ' + nSegs + ' segmento(s): ' + added + ' mensaje(s) recuperados' + (meds.length ? ', ' + meds.length + ' foto(s)/archivo(s)' : '') + (medsOk ? ' (' + medsOk + ' en su mensaje)' : ''));
     if (added || medsOk) try { window.dispatchEvent(new CustomEvent('nexo:fenix:messages', { detail: { added: added, media: medsOk, chats: chats.length } })); } catch (e) {}
   }
@@ -955,5 +968,6 @@ export class Fenix {
 Object.assign(Fenix.prototype, fenixRecMixin); // fase 3: recuperación (fenix_rec.js)
 Object.assign(Fenix.prototype, fenixOprfMixin); // seguridad 07-12: PIN con el guardián (fenix_oprf.js)
 Object.assign(Fenix.prototype, fenixArchivoMixin); // 07-12 (A3): leer y guardar sin perder la protección (fenix_archivo.js)
+Object.assign(Fenix.prototype, fenixPurgaMixin); // S7b: borrar un contacto purga su papel (P-22) y re-cifrado de segmentos (P-18)
 
 export function createFenix(ble) { return new Fenix(ble); }

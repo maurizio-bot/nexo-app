@@ -206,8 +206,13 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
     const g = new FX.Fenix(gBle); g._saveStore = async () => {}; g.ent.signer = GK[0]; g.ent.ready = Promise.resolve();
     g.store.owners[A] = { idx: 1, share: 'a'.repeat(64), blob: 'x', bh: 'y', ep: 1, n: 3, t: 3, rv: 'bt' };
     g._ensureLink = async () => 'devN';
-    g._onRecoveryRequest(Object.assign({ rid: 'r' + files.length, pk: myPk, nm: 'Ana' }, { fe: { n: R.n, nk: A1.sk } }), 'nxnnnnnnn1', 'devN');
-    await g.answerRecovery('r' + files.length, A);
+    g._ctl = () => Promise.resolve();
+    const rid11 = 'r' + files.length;
+    g._onRecoveryRequest(Object.assign({ rid: rid11, pk: myPk, nm: 'Ana' }, { fe: { n: R.n, nk: A1.sk } }), 'nxnnnnnnn1', 'devN');
+    // S7a (Prueba-cambiada): el trozo solo sale con el código de la petición comparado (fqc → fqr → fqn y «El código coincide»)
+    await (g.requests.get(rid11) || {}).cP;
+    await g._onRecoveryCommitReply({ rid: rid11, nn: Buffer.alloc(16, 7).toString('base64') }, 'nxnnnnnnn1', 'devN');
+    await g.answerRecovery(rid11, A, true);
     // S2 (seguridad 3341): el trozo va en un sobre de control C1 dentro del archivo ({ c1 }), ya no en el protocolo 1
     const env = JSON.parse(Buffer.from(files[files.length - 1], 'base64').toString('utf8'));
     const out = (await (await importSrc('vault/e2e_ctl.js')).ctlOpen('rec', G[0], 'nxnnnnnnn1', env.c1)).obj;

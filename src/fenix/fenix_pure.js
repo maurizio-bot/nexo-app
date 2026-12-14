@@ -92,3 +92,34 @@ export function _nextComboIdx(pick, idxs, t, tope) {
   }
   return null;
 }
+// S7a (seguridad 3341, fq/H4): la petición de recuperación se ata a quien está en persona con un código corto que los dos comparan,
+// en el orden de Bluetooth SSP «Numeric Comparison» y ZRTP (compromiso → azar del otro → revelar). Cada campo va con prefijo de largo
+// (2 bytes big-endian + UTF-8): «ab|c» y «a|bc» son entradas distintas, nadie corre bytes de un campo a otro para igualar un código.
+function _fxLp(xs) {
+  var enc = new TextEncoder(), parts = xs.map(function(x) { return enc.encode(String(x)); }), n = 0;
+  parts.forEach(function(b) { n += 2 + b.length; });
+  var out = new Uint8Array(n), o = 0;
+  parts.forEach(function(b) { out[o] = (b.length >> 8) & 255; out[o + 1] = b.length & 255; out.set(b, o + 2); o += 2 + b.length; });
+  return out;
+}
+async function _fxHmac(ngB64, xs) {
+  var raw = Uint8Array.from(atob(String(ngB64 || '')), function(c) { return c.charCodeAt(0); });
+  var k = await globalThis.crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await globalThis.crypto.subtle.sign('HMAC', k, _fxLp(xs)));
+}
+// Compromiso del guardián (base64): c = HMAC-SHA256(Ng, "NEXO-FQC-v1"‖rid‖pk‖guardián); atado a ESA petición (validador 4f72bd2)
+export async function fxCommit(ng, rid, pk, guardian) {
+  var h = await _fxHmac(ng, ['NEXO-FQC-v1', rid, pk, guardian]), s = '';
+  for (var i = 0; i < h.length; i++) s += String.fromCharCode(h[i]);
+  return btoa(s);
+}
+// Código de 6 cifras: HMAC-SHA256(Ng, "NEXO-FQSAS-v2"‖rid‖pk‖Nn‖guardián), 4 primeros bytes big-endian sin signo, módulo 10^6
+export async function fxSas(ng, nn, rid, pk, guardian) {
+  var h = await _fxHmac(ng, ['NEXO-FQSAS-v2', rid, pk, nn, guardian]);
+  var v = ((h[0] << 24) >>> 0) + (h[1] << 16) + (h[2] << 8) + h[3];
+  return String(v % 1000000).padStart(6, '0');
+}
+// 16 bytes base64 exactos (los azares Ng / Nn); false si no
+export function fxNonceOk(x) {
+  try { return typeof x === 'string' && x.length === 24 && atob(x).length === 16; } catch (e) { return false; }
+}
