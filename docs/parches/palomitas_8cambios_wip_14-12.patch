@@ -1,0 +1,201 @@
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NetBg.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NetBg.kt
+index 1988dc0..e0f90dc 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NetBg.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/NetBg.kt
+@@ -80,7 +80,6 @@ class NetBg(
+     class RelayView(val open: Boolean, val due: Boolean)
+     // listen = los que se escuchan (abiertos o recién abiertos), park = los que se sueltan (con datos, de los 2 escuchados en adelante)
+     class ListenPlan(val listen: List<Int>, val park: List<Int>)
+-
+     companion object {
+         /** Concierto (nativo, propuesta A): quien atiende la marca `cs` de «te busco» que llega por internet (ConciertoNative). */
+         @Volatile var ccHook: ((String, String) -> Unit)? = null
+@@ -281,7 +280,7 @@ class NetBg(
+     @Volatile private var gen = 0
+     // 3204: ¿con datos móviles? Lo dice quien escucha la red del teléfono (NetBgHome, ConnectivityManager) con setNet. Sin aviso (pruebas,
+     // o sin poder escuchar la red), como siempre: todos los relés.
+-    @Volatile private var cell = false
++    @Volatile private var cell = false; @Volatile private var fcmReadAt = 0L
+     @Volatile private var netType = ""               // 3270: "wifi", "cell", "none"… (lo último que dijo el teléfono)
+     private var noNetSince = 0L                      // solo el hilo del bucle
+     private var noNetSaidAt = 0L
+@@ -638,21 +637,7 @@ class NetBg(
+ 
+     // 3204: con datos móviles, un relé que no es de los 2 escuchados se suelta: se cierra su conexión (sin contar como caída: ya no es la
+     // suya, ver connect) y se apunta desde cuándo no se le escucha, para pedírselo al volver al Wi-Fi
+-    // palomitas (i) (APROBACIONES 282-283): un toque FCM = alguien dejó algo para mí. Se lee YA en TODOS los relés del buzón hasta su
+-    // EOSE: a los abiertos se les vuelve a pedir (mismo SUB: reemplaza; el relé manda lo guardado y sigue en vivo; una suscripción que el
+-    // relé soltó en silencio vuelve), los caídos se reintentan ya (el bucle los conecta y suscribe). Como mucho una vez cada 20 s (una ráfaga de toques no multiplica lecturas).
+-    @Volatile private var fcmReadAt = 0L
+-    fun fcmRead(why: String) {
+-        val now = System.currentTimeMillis()
+-        if (!running || now - fcmReadAt < 20_000L) return
+-        fcmReadAt = now
+-        val (open, shut) = synchronized(lock) { relays.values.partition { it.ws?.open == true } }
+-        log("Internet en segundo plano: $why → lectura de ${open.size + shut.size} relé(s) hasta EOSE (${shut.size} sin conexión)")
+-        open.forEach { try { subscribe(it) } catch (e: Throwable) { } }
+-        // los sin conexión: fuera su espera y sus fallos; el bucle los conecta en su vuelta (despierto ya) y al abrir se suscriben.
+-        // Aparcados con datos (más de CELL_READ_RELAYS): peek = se abren para esta lectura y vuelven a aparcarse en su EOSE
+-        synchronized(lock) { shut.forEach { it.fails = 0; it.retryAt = 0L; if (cell && it.url !in listening) it.peek = true }; lock.notifyAll() }
+-    }
++    fun fcmRead(why: String) { val now = System.currentTimeMillis(); if (!running || now - fcmReadAt < 20_000L) return; fcmReadAt = now; val (open, shut) = synchronized(lock) { relays.values.partition { it.ws?.open == true } }; log("Internet en segundo plano: $why → lectura de ${open.size + shut.size} relé(s) hasta EOSE (${shut.size} sin conexión)"); open.forEach { try { subscribe(it) } catch (e: Throwable) { } }; synchronized(lock) { shut.forEach { it.fails = 0; it.retryAt = 0L; if (cell && it.url !in listening) it.peek = true }; lock.notifyAll() } } // palomitas (i): toque FCM = algo para mí: a TODOS los relés hasta su EOSE (abiertos: mismo SUB otra vez; caídos: sin espera ni fallos, el bucle los abre; aparcados con datos: peek, se re-aparcan en su EOSE o a los 30 s); ≤ 1 cada 20 s
+     private fun park(r: Relay) {
+         if (r.gapSince < 0) r.gapSince = since
+         r.gapAsked = false
+@@ -774,11 +759,7 @@ class NetBg(
+             }
+             "EVENT" -> if (m.optString(1) == SUB) onEvent(m.optJSONObject(2) ?: return)
+             // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: si era lo de cuando estuvo soltado, queda al día
+-            "EOSE" -> if (m.optString(1) == SUB) {
+-                if (r.gapAsked && r.ws != null) { r.gapAsked = false; r.gapSince = -1L }
+-                // palomitas (i): un relé aparcado que se abrió solo para la lectura del toque FCM vuelve a aparcarse al acabar lo guardado
+-                if (r.peek) { r.peek = false; if (cell && r.url !in listening) park(r) }
+-            }
++            "EOSE" -> if (m.optString(1) == SUB) { if (r.gapAsked && r.ws != null) { r.gapAsked = false; r.gapSince = -1L }; if (r.peek) { r.peek = false; if (cell && r.url !in listening) park(r) } } // palomitas (i): el aparcado abierto por el toque FCM vuelve a aparcarse
+         }
+     }
+ 
+diff --git a/src/ui/ble_ack_files.js b/src/ui/ble_ack_files.js
+index f64fc73..fbb9ccf 100644
+--- a/src/ui/ble_ack_files.js
++++ b/src/ui/ble_ack_files.js
+@@ -3,6 +3,7 @@ import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _umbralGrandeNet,
+ import { NET_MAX_B64_BYTES } from './media_limits.js';
+ import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
+ import { ChatStream } from './chat_stream.js';
++var BLOB_REOF_FRESH_MS = 6 * 3600000; // palomitas (d): reofrecer solo el puntero si los trozos se subieron hace < 6 h
+ // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
+ // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
+ function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
+@@ -247,7 +248,7 @@ export const ackFiles = {
+     var tUp = Date.now(); // 3081: velocidad de subida al buzón de archivos
+     var p = stageBlob(net, data, { resumeKey: fileId, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), { cam: 'NET' }); } }).then(function(res) {
+       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('buzon', 'out', Math.round(data.length * 3 / 4), Date.now() - tUp); } catch (e) {}
+-      var rec = { expires: res.pointer.expires * 1000, rec: res.outRecord, ptr: res.pointer, to: {} };
++      var rec = { expires: res.pointer.expires * 1000, rec: res.outRecord, ptr: res.pointer, to: {}, at: Date.now() };
+       self._blobOut.set(fileId, rec); saveBlobOut(self._blobOut);
+       console.log('[BLOB] ' + fileId + ': ' + res.pointer.chunks.length + ' trozos en ' + res.pointer.relays.length + ' relés (réplica mínima ' + res.replication + ')');
+       return rec;
+@@ -312,7 +313,9 @@ export const ackFiles = {
+     // palomitas (d): un adjunto en ✓ sin ✓✓ que se reofrece: los trozos siguen en el buzón (puntero vigente), sale otra vez SOLO el
+     // puntero (mismo msgId; el otro lo descarta si ya lo tiene, _blobPointerReceived)
+     var reof = !!(self.ble && typeof self.ble._isReofSent === 'function' && self.ble._isReofSent(fileId));
+-    if (reof && live && live.ptr && live.to && live.to[cid] && !(live.expires && live.expires < Date.now())) return self._sendBlobPointer(cid, fileId, live, meta);
++    // un relé puede soltar los trozos antes de su caducidad: el puntero solo se repite si se subieron hace < 6 h; si no, se suben otra vez
++    if (reof && live && live.ptr && live.to && live.to[cid] && live.at && Date.now() - live.at < BLOB_REOF_FRESH_MS) return self._sendBlobPointer(cid, fileId, live, meta);
++    if (reof && live) { try { self._blobOut.delete(fileId); } catch (e) {} live = null; }
+     if (live && live.to && live.to[cid]) { console.log('[BLOB] ' + fileId + ' ya está en el buzón de ' + cid + ' (puntero vigente hasta ' + new Date(live.expires).toISOString() + '): no se vuelve a mandar'); return Promise.resolve(); }
+     return self._stageBlobOnce(fileId, data, meta).then(function(rec) {
+       self._rememberBlobPtr(cid, fileId, rec.ptr);
+diff --git a/src/ui/ble_ack_resume.js b/src/ui/ble_ack_resume.js
+index 6dccabf..b1ec4ec 100644
+--- a/src/ui/ble_ack_resume.js
++++ b/src/ui/ble_ack_resume.js
+@@ -288,7 +288,7 @@ export const ackResume = {
+   },
+   _dispatchStatus(msgId, status) {
+     // palomitas: un 'sent' que sale otra vez (ble_messages _reofSentList) no baja de ✓ a ⏳/«falló» si esa vuelta no sale
+-    if (msgId && status !== 'delivered' && status !== 'read' && status !== 'sent' && this.ble && typeof this.ble._isReofSent === 'function' && this.ble._isReofSent(msgId)) return;
++    if (msgId && status !== 'delivered' && status !== 'read' && this.ble && typeof this.ble._isReofSent === 'function' && this.ble._isReofSent(msgId)) return;
+     if (msgId && (status === 'delivered' || status === 'read')) {
+       this._done.set(msgId, Date.now());
+       if (this._done.size > 3000) this._done.delete(this._done.keys().next().value);
+diff --git a/src/ui/ble_messages.js b/src/ui/ble_messages.js
+index 412eb33..b26e848 100644
+--- a/src/ui/ble_messages.js
++++ b/src/ui/ble_messages.js
+@@ -3,7 +3,7 @@
+  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
+  * pendientes, reenvío al reconectar).
+  */
+-import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _tooBigForBt, _netNx, _pendMaybe, _vaultUpdateMessageStatus as _vaultUpdRaw } from './ble_helpers.js';
++import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _tooBigForBt, _netNx, _pendMaybe, _isGroupCopy, _vaultUpdateMessageStatus as _vaultUpdRaw } from './ble_helpers.js';
+ import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
+ import { BLE_RECEIVE_METHODS } from './ble_receive.js';
+ import { BLE_SEND_METHODS } from './ble_send.js';
+@@ -14,9 +14,12 @@ var REOF_GAP_MS = 20000; // 13-12: relé → enlace directo (ver _resendPendingM
+ // CUALQUIER camino listo (no solo el directo), con el mismo msgId (el otro lo descarta si ya lo tiene) y la espera 1 → 30 min del
+ // mapa _syncResent (ble_sync.js), sin abandono hasta REOF_SENT_MAX_MS. Mientras sale otra vez su ✓ no baja: ni ⏳ ni «falló».
+ var REOF_SENT_MIN_MS = 2 * 60000, REOF_SENT_MAX_MS = 7 * 86400000, REOF_SENT_FIRST_MS = 60000, REOF_SENT_CAP_MS = 30 * 60000, REOF_PULL_MS = 3 * 60000;
+-var _reofIds = new Set();
+-function _vaultUpdateMessageStatus(nx, id, s) { if (_reofIds.has(id) && s !== 'delivered' && s !== 'read' && s !== 'sent') return Promise.resolve(); return _vaultUpdRaw(nx, id, s); }
+-function _uiSt(id, s) { if (_reofIds.has(id) && s !== 'delivered' && s !== 'read' && s !== 'sent') return; return window.NEXO_updateMessageStatus(id, s); }
++// id → hasta cuándo (la vuelta que lo reofrece; 10 min): mientras, su estado solo sube (✓✓/leído), nunca baja ni se reescribe 'sent'
++// (una vuelta que acaba tras su ✓✓ no lo devuelve a ✓). Se rehace en cada vuelta desde el almacén (igual tras reiniciar).
++var _reofIds = new Map(), REOF_HOLD_MS = 10 * 60000;
++function _reofOn(id) { var t = _reofIds.get(id); if (t && t < Date.now()) { _reofIds.delete(id); t = 0; } return !!t; }
++function _vaultUpdateMessageStatus(nx, id, s) { if (_reofOn(id)) { if (s !== 'delivered' && s !== 'read') return Promise.resolve(); _reofIds.delete(id); } return _vaultUpdRaw(nx, id, s); }
++function _uiSt(id, s) { if (_reofOn(id)) { if (s !== 'delivered' && s !== 'read') return; _reofIds.delete(id); } return window.NEXO_updateMessageStatus(id, s); }
+ 
+ 
+ 
+@@ -155,13 +158,17 @@ const _BLE_MESSAGE_METHODS_BASE = {
+   // palomitas (1)-(3): mis 'sent' sin ✓✓ (≥ 2 min, ≤ 7 días) que toca reofrecer en esta vuelta. Mismo mapa de espera que
+   // _syncReofrecer (un solo dueño de la espera por mensaje: no salen dos veces en la misma vuelta). Deslizar (≤ 3 min) no espera.
+   // Solo la ✓✓ autenticada (_applyAck: firma de la pareja atada al msgId) pasa el mensaje a 'delivered' y lo saca de aquí (cond. f).
+-  _isReofSent(id) { return _reofIds.has(id); },
++  _isReofSent(id) { return _reofOn(id); },
++  _reofDone(id) { _reofIds.delete(id); },
+ 
+   _reofSentList(nxKey) {
+     var self = this, ack = self.ackSystem, now = Date.now();
+     if (!nxKey || typeof window.vaultLoadMessages !== 'function') return Promise.resolve([]);
++    // el índice de pendientes solo recuerda 'sent' de 24 h (ENVIADO_MAX_MS); hasta 7 días se mira el chat igual, como mucho cada 30 min
++    self._reofLook = self._reofLook || new Map();
+     return _pendMaybe(nxKey, true).then(function(tiene) {
+-      if (!tiene) return [];
++      if (!tiene && now - (self._reofLook.get(nxKey) || 0) < REOF_SENT_CAP_MS) return [];
++      self._reofLook.set(nxKey, now); if (self._reofLook.size > 3000) self._reofLook.delete(self._reofLook.keys().next().value);
+       return window.vaultLoadMessages(nxKey).then(function(msgs) {
+         var dsp = null; try { dsp = typeof window.NEXO_disappearOf === 'function' ? window.NEXO_disappearOf(nxKey) : null; } catch (e) {}
+         var recent = ack ? (ack._syncResent || (ack._syncResent = new Map())) : (self._reofSentWait || (self._reofSentWait = new Map()));
+@@ -170,7 +177,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
+           var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || 0, age = now - ts;
+           if (!id || m._own !== true || m.status !== 'sent' || m.deleted || !ts || age < REOF_SENT_MIN_MS || age > REOF_SENT_MAX_MS) return false;
+           if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false;
+-          if (ack && typeof ack.isDone === 'function' && ack.isDone(id)) return false;
++          // grupos: cada copia (gm…_<miembro>) tiene su id y su estado: la ✓✓ de un miembro no apaga la de los demás (cond. b)
++          if (!_isGroupCopy(m) && ack && typeof ack.isDone === 'function' && ack.isDone(id)) return false;
+           if (typeof self._isMsgInFlight === 'function' && self._isMsgInFlight(id)) return false;
+           var r = recent.get(nxKey + '|' + id);
+           return !r || pull || now - r.at >= r.wait;
+@@ -178,10 +186,10 @@ const _BLE_MESSAGE_METHODS_BASE = {
+         out.forEach(function(m) {
+           var id = m.msgId || m.messageId, kk = nxKey + '|' + id, r = recent.get(kk);
+           recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, REOF_SENT_CAP_MS) : REOF_SENT_FIRST_MS });
+-          _reofIds.add(id); if (_reofIds.size > 3000) _reofIds.delete(_reofIds.values().next().value);
+-          self._quietOut = self._quietOut || new Set(); self._quietOut.add(id); // viejo: sin «mensaje nuevo» doble en el otro
++          _reofIds.set(id, now + REOF_HOLD_MS); while (_reofIds.size > 3000) _reofIds.delete(_reofIds.keys().next().value);
++          // sin _quietOut: si el original no llegó, este es el que avisa; si llegó, el otro lo descarta por id (sin aviso doble, R9)
+         });
+-        if (recent.size > 3000) recent.delete(recent.keys().next().value);
++        while (recent.size > 3000) recent.delete(recent.keys().next().value);
+         if (out.length) console.log('[BLEInterface] ' + nxKey + ': ' + out.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por el camino que haya'); // i18n-ok: registro
+         return out;
+       });
+diff --git a/tests/sim/palomitas_sent.js b/tests/sim/palomitas_sent.js
+index 0a2c469..ddada91 100644
+--- a/tests/sim/palomitas_sent.js
++++ b/tests/sim/palomitas_sent.js
+@@ -179,6 +179,12 @@ async function parteNetCal(r) {
+   r.H0_pending_sale_por_internet = !!netOut[P0];
+   r.R6 = (netOut[M6] || 0) >= 1;
+   r.R8 = (netOut[M8] || 0) >= 1;
++  // R13: un reofrecido no retrocede: tras su ✓✓, una vuelta que acaba tarde no lo devuelve a ✓ (ni a ⏳)
++  { const vistos = []; const on = (e) => { if (e.detail && e.detail.msgId === M6) vistos.push(e.detail.status); };
++    A.win.addEventListener('nexo:ble:ackStatus', on);
++    AS._dispatchStatus(M6, 'delivered'); AS._dispatchStatus(M6, 'sent'); AS._dispatchStatus(M6, 'pending');
++    A.win.removeEventListener('nexo:ble:ackStatus', on);
++    r.R13_estados = vistos.join(','); r.R13 = vistos.join(',') === 'delivered'; }
+   r.C1_con_doble_no_sale = !netOut[MD] && !netOut[MR];
+   r.C1_reciente_no_sale = !netOut[M1];
+ 
+@@ -213,7 +219,7 @@ async function parteNetCal(r) {
+   r.fallan = bool.filter((k) => r[k] !== true);
+   const ok = r.fallan.length === 0;
+   r.resultado = ok ? 'OK' : 'FALLO';
+-  fs.writeFileSync(path.join(__dirname, 'builds', 'palomitas_sent.log'), logs.join('\n'));
++  try { fs.mkdirSync(path.join(__dirname, 'builds'), { recursive: true }); fs.writeFileSync(path.join(__dirname, 'builds', 'palomitas_sent.log'), logs.join('\n')); } catch (e) {}
+   console.log('PALOMITAS ' + JSON.stringify(r));
+   console.log(ok ? '✓ palomitas' : '✗ palomitas: ' + r.fallan.join(', '));
+   process.exit(ok ? 0 : 1);
