@@ -7,6 +7,8 @@
 // X1: con las dos conexiones cruzadas listas, un archivo de A a B; tras su primer trozo se corta SOLO la conexión por la que va →
 //     el archivo llega a B en < 20 s (por la otra conexión).
 // X2: el nativo contesta NOT_CONNECTED (no BLE_BUSY) a un envío a una dirección sin enlace.
+// X3 (cond. 2): conectándose = espera (BLE_BUSY / pendiente), no «sin enlace». X4 (cond. 5): sendMessage sin enlace = NOT_CONNECTED.
+// T1 (cond. 5): un texto a la dirección que acaba de caer, con la otra conexión viva, sale por ella en < 5 s. X1 además: sin reempezar.
 // C1 (contraprueba #129): con el enlace VIVO y la cola nativa llena, BLE_BUSY sigue siendo contrapresión: se espera y el archivo llega
 //     por el MISMO enlace, sin cambiar de camino.
 // Uso: node colacruzada.js <dir_build>
@@ -123,7 +125,8 @@ function cutOne(nA, nB, dev) {
   nA._dial = function (mac, call) { if (sinRedial && norm(mac) === norm(nB.address)) { if (call && call.reject) call.reject('GATT 133', 'CONNECT_FAILED'); return; } return oDial.apply(null, arguments); };
   const oCC = nA._connectClient.bind(nA);
   nA._connectClient = function (peer) { if (sinRedial && peer === nB) return; return oCC.apply(null, arguments); };
-  A.win.Capacitor.Plugins.NexoBLE.sendBinary = function (o) { nBin++; const p = oSB.apply(this, arguments); if (nBin === 2 && !cortada) { cortada = cutOne(nA, nB, o.deviceId) || 'ninguna'; sinRedial = true; } return p; };
+  let x1Trozos = 0, x1Ventana = 0;
+  A.win.Capacitor.Plugins.NexoBLE.sendBinary = function (o) { nBin++; const st = AS.outgoingStreams && AS.outgoingStreams.get(F1); if (st && !x1Trozos) { x1Trozos = (st.chunks || []).length; x1Ventana = st.windowSize || 0; } const p = oSB.apply(this, arguments); if (nBin === 2 && !cortada) { cortada = cutOne(nA, nB, o.deviceId) || 'ninguna'; sinRedial = true; } return p; };
   const t0 = Date.now();
   try { const p = AS.sendFile(dev, F1, b64, { type: 'file', to: idB, name: 'x.bin', size: 30000 }); if (p && p.catch) p.catch(() => {}); } catch (e) {}
   r.X1_seg = await waitFor(() => hasB(F1), 20000);
@@ -131,10 +134,49 @@ function cutOne(nA, nB, dev) {
   r.X1_llega_en_20s = r.X1_seg !== null && !!cortada && cortada !== 'ninguna';
   A.win.Capacitor.Plugins.NexoBLE.sendBinary = oSB;
   r.X1_ms_total = Date.now() - t0;
+  // condición 3 (reanudar, no reempezar): tras pasar a la otra conexión el archivo sigue desde la ventana confirmada; el trozo lógico no
+  // cambia (los índices del receptor siguen valiendo) y useLink rehace ventana/escrituras con el MTU del enlace nuevo. Tope: los trozos
+  // del archivo más dos ventanas repetidas
+  r.X1_trozos = x1Trozos; r.X1_envios = nBin;
+  r.X1_sin_reempezar = x1Trozos > 0 && nBin <= x1Trozos + 2 * Math.max(1, x1Ventana);
+  sinRedial = false;
+
+  // X3 (condición 2): dirección CONECTÁNDOSE (cliente en el aire): el nativo no dice «sin enlace» (espera: el Kotlin lo encola hasta la
+  // puesta en marcha; el simulador, BLE_BUSY = contrapresión, que no gasta reintentos ni baja el contacto). sendMessage lo deja pendiente.
+  const macK = 'CC:CC:CC:CC:CC:0A';
+  nA.clients.set(norm(macK), { state: 'connecting', peer: null, addr: macK, rxReady: false });
+  let x3b = null, x3m = null;
+  try { await A.win.Capacitor.Plugins.NexoBLE.sendBinary({ deviceId: macK, header: '{"t":"f"}', data: 'AAAA' }); x3b = 'resolvió'; } catch (e) { x3b = e && e.code; }
+  try { const rm = await A.win.Capacitor.Plugins.NexoBLE.sendMessage({ deviceId: macK, message: '{"v":1,"type":"ping"}' }); x3m = rm && rm.queued ? 'pendiente' : 'resolvió'; } catch (e) { x3m = e && e.code; }
+  nA.clients.delete(norm(macK)); nA.pendingQueue.delete(norm(macK));
+  r.X3_conectandose = [x3b, x3m];
+  r.X3_espera = x3b === 'BLE_BUSY' && x3m === 'pendiente';
+
+  // X4 (condición 5): sendMessage a una dirección SIN enlace también contesta NOT_CONNECTED (antes quedaba «pendiente» en una cola que no drena)
+  let x4 = null;
+  try { const rm = await A.win.Capacitor.Plugins.NexoBLE.sendMessage({ deviceId: 'CC:CC:CC:CC:CC:09', message: '{"v":1,"type":"ping"}' }); x4 = rm && rm.queued ? 'pendiente' : 'resolvió'; } catch (e) { x4 = e && e.code; }
+  r.X4_sendMessage_codigo = x4;
+  r.X4_not_connected = x4 === 'NOT_CONNECTED';
+
+  // T1 (condición 5): un TEXTO a la dirección que acaba de caer, con la otra conexión viva, sale por ella en < 5 s
+  r.T1_dos_conexiones = (await waitFor(() => { if (!nB.clients.has(norm(nA.address))) nB._connectClient(nA); if (!nA.clients.has(norm(nB.address))) nA._connectClient(nB);
+    return nA.clients.has(norm(nB.address)) && nA.serverConnected.has(norm(nB.initAddress)) && nA.serverNotif.get(norm(nB.initAddress)); }, 45000)) !== null;
+  await sleep(1500);
+  const oSM = A.win.Capacitor.Plugins.NexoBLE.sendMessage;
+  let cortT = null;
+  A.win.Capacitor.Plugins.NexoBLE.sendMessage = function (o) {
+    if (!cortT && /"type":"chat"/.test(String(o.message || '')) ) { cortT = cutOne(nA, nB, o.deviceId) || 'ninguna'; sinRedial = true; }
+    return oSM.apply(this, arguments);
+  };
+  await openChatWith(A, 'B'); sendText(A, 'texto T1');
+  r.T1_seg = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'texto T1'), 5000);
+  r.T1_cortada = cortT;
+  r.T1_llega_en_5s = r.T1_seg !== null && !!cortT && cortT !== 'ninguna';
+  A.win.Capacitor.Plugins.NexoBLE.sendMessage = oSM;
   sinRedial = false;
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.emparejados && r.dos_conexiones && r.X1_llega_en_20s && r.X2_not_connected && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
+  const ok = r.emparejados && r.dos_conexiones && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_dos_conexiones && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_colacruzada.txt'), logs.join('\n'));
   console.log('COLACRUZADA ' + JSON.stringify(r));
