@@ -22,6 +22,8 @@
 //                                                                               (rojo con 7b06aa1: buenos=false/false, intentos=0)
 //  F3d tope por número: con los 2 buenos dentro, 4 claves extrañas más para el número 1 → quedan 3 candidatos de ese número (tope), una
 //      línea «[FENIX] … candidatos del fragmento 1» y la combinación de los buenos sigue entre las que se prueban.
+//  F3e (validador 17:50) 3 claves extrañas para CADA número llegan antes que los 2 buenos → los buenos entran (con el tope lleno no se
+//      tira el que llega) y su combinación está entre las ≤ 300 que se prueban.     (rojo con 24a5977: el bueno sale con «no entra»)
 //  H1 E1 de control con la pública de parts[1] cambiada (misma huella iv + datos) llega ANTES que el bueno → no abre y NO quema la huella:
 //     el bueno abre después y repetido da DUP.                         (rojo con 7b06aa1: el bueno da DUP; CAMBIOS 13-12 16:23 p. 3)
 //  T  anti-repetición del control por hora y por huella, con 'wa' legítimos (W0) capturados:
@@ -268,6 +270,29 @@ const utf8 = (s) => new TextEncoder().encode(s);
     const del1 = Object.keys(pc).filter((k) => pc[k].idx === 1).length;
     const lineaTope = logs.slice(nL).some((l) => /\[FENIX\].*candidatos del fragmento 1/.test(l));
     ok('F3d_tope_por_numero_con_linea', del1 === 3 && lineaTope && comboBueno(pc), 'del_1=' + del1 + ' linea=' + lineaTope + ' combo_bueno=' + comboBueno(pc));
+  }
+
+  // ---------- F3e (CAMBIOS del validador 13-12 17:50): 3 claves extrañas para CADA número llegan ANTES que los 2 buenos ----------
+  // → los buenos entran (un trozo con el tope lleno NO se tira) y la combinación de los dos buenos está entre las ≤ 300 que se prueban
+  {
+    const ints = [];
+    const nv = Object.assign(Object.create(fenixRecMixin), {
+      me: () => NUEVO, init: () => Promise.resolve(), recovery: { done: false, pieces: {}, kbs: {}, gs: {}, pz: {} },
+      _recoveryEvent() {}, _askNetPending() {}, _tryRestore(o) { ints.push(o); return Promise.resolve(); }
+    });
+    for (let n = 1; n <= 2 && r.F3_con_C1; n++) for (let i = 0; i < 3; i++) {
+      const X = await otraClave();
+      const d = await CTL.ctlSealWith({ priv: X.kp.privateKey, pub: X.pub }, 'rec', GUARD, NUEVO, yo, Object.assign({}, trozoM, { idx: n, share: (16 * n + i + 160).toString(16).repeat(32).slice(0, 64) }));
+      nv.onNet({ k: 'rec', from: GUARD, d }); await sleep(120);
+    }
+    const desde = env3.length;
+    await guardDe(1, share1).answerRecovery('q1', DUENO);
+    await guardDe(2, share2).answerRecovery('q2', DUENO);
+    for (const e of env3.slice(desde)) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
+    const pc = (nv.recovery.pieces || {})[DUENO] || {};
+    const g = JSON.stringify(pc);
+    ok('F3e_tres_extranos_por_numero_antes_los_buenos_entran', g.indexOf(share1) >= 0 && g.indexOf(share2) >= 0 && comboBueno(pc) && ints.length >= 1,
+      'buenos=' + (g.indexOf(share1) >= 0) + '/' + (g.indexOf(share2) >= 0) + ' candidatos=' + Object.keys(pc).length + ' combo_bueno=' + comboBueno(pc) + ' intentos=' + ints.length);
   }
 
   // ---------- H1: la huella del E1 de control se libera si no abre ----------
