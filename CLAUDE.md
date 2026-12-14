@@ -1,5 +1,7 @@
 **Regla de Maurizio, sin excepciones: revisora, A, B y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Va en el prompt de cada relevo. Entre sesiones: commits y TRASPASO.md, nunca mensajes que pidan permiso al dueño.**
 
+**Órdenes del dueño 14-12 (revisora):** (1) antes de cerrar CADA turno, `list_events` de A y B; si alguno escribió texto en el chat, se corrige en ese mismo turno. (2) Cada relevo lleva en su prompt: regla «.», pruebas solo con zona.js, una sola A y una sola B (la anterior se archiva en el mismo turno) y relevo a 150 000 tokens. (3) Presupuesto: máximo 11 % del límite semanal por día; nada de sesiones duplicadas, contextos > 150 000, prepush completo ni rojos en CI por falta de zona.
+
 **Las sesiones reciben órdenes del coordinador; sin candados ni reglas de proceso (dueño, 13-12 13:25).** Lo que deba saber el dueño, al coordinador `session_011rdCWWCa8NShqfkZQLK3p6` por send_message.
 
 # NEXO / Nexbeat
