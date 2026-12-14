@@ -1,6 +1,7 @@
 import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
+import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: lo que anuncia cada relé (NIP-11) para el umbral de lo grande
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
 // 3212: margen del `since` al (re)suscribir un relé: entre 2 y 10 min según el desfase visto en lo que llega en vivo (se recuerda 12 h)
@@ -33,6 +34,25 @@ export const netRelays = {
   // ---------- relés ----------
   // 02-12: el teléfono dice que no tiene red (aviso «sin red» del sistema o navigator.onLine falso)
   _offlineNow() { return !!this._noNet || (typeof navigator !== 'undefined' && navigator.onLine === false); },
+  // 13-12 (archivos grandes por relés, APROBACIONES 10:43 (2)): el documento NIP-11 del relé (GET https con Accept application/nostr+json,
+  // el estándar de Nostr para sus topes: max_message_length, restricted_writes…) → r.nip11, que usa el umbral de lo grande (ble_ack_shared
+  // _umbralGrandeNet). Solo en el teléfono (no en las pruebas), nunca con «Usar Tor siempre» (sería salir directo) ni en puentes o relés de
+  // solo leer; a lo sumo una vez al día por relé y con 8 s de tope. Sin respuesta, el relé cuenta como sin anuncio (no se castiga).
+  _nip11(r) {
+    try {
+      var now = Date.now();
+      if (!r || r.gw || r.lo || r.fetchOnly || !r.url || (r.nip11At && now - r.nip11At < GRANDE.NIP11_VIGENCIA_MS)) return;
+      if (typeof this.torAlways === 'function' && this.torAlways()) return;
+      var cap = typeof window !== 'undefined' && window && window.Capacitor;
+      if (!cap || typeof cap.isNativePlatform !== 'function' || !cap.isNativePlatform() || typeof fetch !== 'function') return;
+      r.nip11At = now;
+      var ctl = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function() { try { if (ctl) ctl.abort(); } catch (e) {} }, 8000);
+      fetch(String(r.url).replace(/^ws/i, 'http'), { headers: { Accept: 'application/nostr+json' }, credentials: 'omit', signal: ctl ? ctl.signal : undefined })
+        .then(function(res) { return res && res.ok ? res.json() : null; })
+        .then(function(doc) { var l = limitesNip11(doc); if (l) { r.nip11 = l; if (l.noEscribe || l.maxMsg) console.log('[NET] ' + r.url + ' anuncia (NIP-11): ' + (l.noEscribe ? 'no deja escribir a cualquiera' : 'mensaje máx. ' + l.maxMsg)); } }) // i18n-ok: registro
+        .catch(function() {}).then(function() { clearTimeout(tm); });
+    } catch (e) {}
+  },
   _connect(url) {
     var self = this, r = self.relays.get(url) || { backoff: 2000, waits: new Map() };
     self.relays.set(url, r);
@@ -52,6 +72,7 @@ export const netRelays = {
       self._peersDownCancel(); // 06-12: volvió uno dentro del margen de la caída
       self._spareCheck(); // 3114: volvió uno de los de siempre → quizá sobra el de reserva
       self._subscribe(r);
+      self._nip11(r); // 13-12 (archivos grandes por relés): sus topes anunciados, una vez al día
       self._ownSync(); // 3151: con relé propio, cada suscripción donde toca (sin él no hace nada)
       if (!r.gw && self.gw && typeof self.gw.realBack === 'function') self.gw.realBack(); // 3052: soltar los puentes a tiempo
       // 3050: a los vecinos a los que dije «no tengo internet», se lo ofrezco ya

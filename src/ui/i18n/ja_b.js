@@ -655,6 +655,8 @@ export default {
   envio_aria: "送信中。タップで詳細",
   envio_wait: "{name}さんが近くに来るかネットにつながるのを待っています。自動で再試行します",
   envio_wait_grp: "グループのメンバーが近くに来るかネットにつながるのを待っています。自動で再試行します",
+  envio_wait_big: "大きなファイル：{name}と直接Torまたは同じWi-Fiでつながるのを待っています（リレーには大きすぎます）。自動で送信されます",
+  envio_wait_big_tor_off: "大きなファイル：{name}と同じWi-Fiにいるときに送信されます（設定でTorがオフで、リレーには大きすぎます）",
   envio_now: "今すぐ試す",
   envio_fail_file: "送信できません：ファイルが端末にありません",
   envio_fail_24h: "24時間以内に送信できませんでした",
@@ -693,4 +695,6 @@ export default {
   grp_bridging: "あなたが中継中：あなたを通して互いに聞こえています",
   grp_leg_noroute: "経路なし:",
   grp_leg_unverified: "未確認",
+  grp_leg_nomark: "印なし: Nexbeat の更新が必要",
+  grp_leg_oldbridge: "安全な経路なし: Nexbeat の更新が必要:",
 };

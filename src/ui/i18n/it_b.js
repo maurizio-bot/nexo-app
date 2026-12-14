@@ -655,6 +655,8 @@ export default {
   envio_aria: "Invio in corso; tocca per vedere",
   envio_wait: "In attesa che {name} sia vicino o abbia internet; si riprova da solo",
   envio_wait_grp: "In attesa che i membri del gruppo siano vicini o abbiano internet; si riprova da solo",
+  envio_wait_big: "File grande: in attesa di collegarsi con {name} tramite Tor diretto o la stessa Wi-Fi (troppo grande per i relay); partirà da solo",
+  envio_wait_big_tor_off: "File grande: partirà quando sarai sulla stessa Wi-Fi di {name} (Tor è disattivato nelle Impostazioni ed è troppo grande per i relay)",
   envio_now: "Riprova ora",
   envio_fail_file: "Impossibile: il file non è più nel telefono",
   envio_fail_24h: "Impossibile inviare in 24 ore",
@@ -693,4 +695,6 @@ export default {
   grp_bridging: "Fai da ponte: si sentono tramite te",
   grp_leg_noroute: "Nessun percorso verso",
   grp_leg_unverified: "non verificato",
+  grp_leg_nomark: "Senza marca: deve aggiornare Nexbeat",
+  grp_leg_oldbridge: "Nessun percorso sicuro: deve aggiornare Nexbeat",
 };

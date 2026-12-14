@@ -39,6 +39,7 @@ var SYNC_RESEND_FIRST_MS = 60000, SYNC_RESEND_CAP_MS = 30 * 60000, SYNC_RESEND_F
 // deslizó, durante SYNC_PULL_MS (H2) no espera la espera creciente de más de 2 min (lo de hace < 2 min sigue sin reenviarse: sin ráfaga
 // a los relés) y (H3) si su vuelta se cortó en MAX_RESEND, encadena otra comparación, hasta SYNC_PULL_ROUNDS vueltas.
 var SYNC_PULL_MS = 3 * 60000, SYNC_PULL_MIN_MS = 2 * 60000, SYNC_PULL_ROUNDS = 6, SYNC_PULL_GAP_MS = 3000;
+var REOF_MIN_MS = 2 * 60000, REOF_MAX_MS = 7 * DAY; // _syncReofrecer (13-12, relé → enlace directo)
 var LOST_RECENT_MS = 48 * 3600000; // pérdida «reciente» = alarma; más vieja = se recupera callada (diag_cuadre.js)
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
 export var SYNC_PTR_FRESH_MS = 10 * 60000; // diag. nx1e50c95d: un puntero en su buzón más viejo que esto no frena el reenvío directo
@@ -378,6 +379,54 @@ export const ackSync = {
       p.then(next, next);
     };
     next();
+  },
+  // 13-12 RELÉ → ENLACE DIRECTO (diag. 13:46 nx1e50c95d: un texto con solo el ✓ del relé 46 h sin ✓✓ con Bluetooth listo; diseño APROBADO
+  // 15:33 + CONFIRMADO 15:40; prueba relebt.js). PORQUÉ: lo mío en 'sent' (✓ de un relé o buzón) sin ✓✓ no entra en la vuelta de
+  // pendientes y ChatStream ya no lo republica; pasarlo al camino directo dependía SOLO de la sincronía del otro («sr» por seq salta
+  // huecos si el otro ya tiene un seq mayor; S1 pide su app despierta, versión y firma). Como Briar/Bramble (reofrece lo no confirmado
+  // en cada conexión nueva, con retroceso), con UN solo dueño del reenvío: este método, con el mismo mapa _syncResent (nx|id, 1 → 30
+  // min), el mismo tope MAX_RESEND (lo más viejo primero), callado (q=1, _quietOut) y respetando _isMsgInFlight / isDone. Lo usan:
+  //   · why 'enlace': al quedar listo un enlace DIRECTO 1 a 1 (Bluetooth, Wi-Fi local, Wi-Fi Direct; nunca internet ni puente, ni a
+  //     relés), lo de más de REOF_MIN_MS (lo más nuevo aún puede estar llegando por el relé: sin ráfaga) y menos de REOF_MAX_MS;
+  //   · why 'sr': la respuesta «sr» (versión sin S1): lo de seq mayor que el último suyo, como siempre (ble_ack_incoming.js).
+  // REOF_MAX_MS = 7 días: lo mismo que el «sr» de siempre; más viejo, el otro ya lo dio por perdido y la sincronía S1 lo cubre si falta.
+  // Lo que ya no vale no sale (5.ª condición, coordinador 15:40): borrado para todos, o temporal vencido (chat_disappear); lo editado
+  // sale como está HOY en el almacén.
+  _syncReofrecer(deviceId, nx, why, peerLastSeq) {
+    var self = this, bi = self.ble, k = _normId(nx), now = Date.now();
+    if (!deviceId || !k || typeof window.vaultLoadMessages !== 'function') return Promise.resolve(0);
+    return window.vaultLoadMessages(k).then(function(msgs) {
+      var dsp = null; try { dsp = typeof window.NEXO_disappearOf === 'function' ? window.NEXO_disappearOf(k) : null; } catch (e) {}
+      var recent = self._syncResent || (self._syncResent = new Map());
+      var send = (msgs || []).filter(function(m) {
+        var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || _idTs(id), age = now - ts;
+        if (!id || m._own !== true || m.status !== 'sent' || m.deleted || _isAtt(m) || age > REOF_MAX_MS) return false;
+        if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false; // temporal vencido: lo borra el barrido, no se manda
+        if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_MIN_MS || m.hidden)) return false;
+        if (self.isDone && self.isDone(id)) return false;
+        if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) return false;
+        var r = recent.get(k + '|' + id);
+        return !r || now - r.at >= r.wait;
+      }).map(function(m) { return { id: m.msgId || m.messageId, ts: Number(m.timestamp) || _idTs(m.msgId || m.messageId), m: m }; });
+      send.sort(function(a, b) { return a.ts - b.ts; });
+      send = send.slice(0, MAX_RESEND);
+      if (!send.length) return 0;
+      send.forEach(function(x) { var kk = k + '|' + x.id, r = recent.get(kk); recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
+      if (recent.size > 3000) recent.delete(recent.keys().next().value);
+      // callado si es viejo (el otro no avisa «mensaje nuevo» por algo de hace rato); lo recién escrito que el «sr» reenvía, como siempre
+      if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (now - x.ts >= REOF_MIN_MS) bi._quietOut.add(x.id); }); }
+      console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
+      var i = 0;
+      var next = function() {
+        if (i >= send.length) return;
+        var m = send[i++].m, txt = m.content || m.text || '';
+        if (!txt) return next();
+        var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: k }) : self.sendChunkedMessage(deviceId, txt, { to: k }, m.msgId, m.seq);
+        Promise.resolve(p).then(next, next);
+      };
+      next();
+      return send.length;
+    }).catch(function() { return 0; });
   },
   // S2 — reenvía un adjunto mío que el otro no tiene, con el mismo id: lo de foto/vídeo/audio/archivo por bleInterface.sendFile (elige el
   // camino: Bluetooth, Wi-Fi, Wi-Fi Direct, internet, buzón de archivos o puente; si no hay ninguno queda para la próxima sincronía);

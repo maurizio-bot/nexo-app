@@ -3,7 +3,7 @@
 // bastan la ficha, los eventos v2 de la ventana y el crudo solo alrededor de cada anomalía.
 //   1. FICHA (≤ 1,5 KB): síntoma, build, firma y su estado, zona, teléfono, línea BAT, caminos por contacto.
 //   2. EVENTOS v2 (≤ 8 KB): las líneas de diag_v2.js de los tipos de FOCO.eventos, lo más reciente.
-//   3. CRUDO (≤ 6 KB): ±40 líneas alrededor de cada anomalía, solo si el síntoma está en FOCO.crudo o no tiene firma (y nunca en el
+//   3. CRUDO (≤ 6 KB): ±40 líneas alrededor de cada error y ±20 (con los NEXO ID anonimizados) alrededor de cada ANOM de la app, solo si el síntoma está en FOCO.crudo o no tiene firma (y nunca en el
 //      emparejado). Lo que sobre del tope normal (16 KB) lleva la sección ESTADO entera (antes del crudo).
 // Con `crudo: true` (pedido del desarrollador) se manda el texto completo hasta 40 KB, como antes.
 import { FIRMAS } from './firmas.js';
@@ -11,6 +11,9 @@ import { FOCO } from './foco.js';
 
 export const TOPE_NORMAL = 16000, TOPE_CRUDO = 40000, TOPE_FICHA = 1500, TOPE_EVENTOS = 8000, TOPE_CRUDO_CAPA = 6000;
 const ANOM = /\[ERROR\]|\[PROMESA\]/;
+const ANOM_V2 = /\b\d\d:\d\d:\d\d\.\d{3} ANOM (?=ctc=|tipo=)/, ANOM_VENTANA = 20; // D1: anomalía marcada por la app (diag_v2.anomalias/flujoT)
+// D1: un NEXO ID (nx + 8) → «…» + sus 4 últimos, como ctc= de diag_v2 (el crudo alrededor de un ANOM no lleva IDs enteros)
+export function anonimizar(l) { return String(l || '').replace(/\bnx([0-9a-z]{8})\b/gi, function(m, r) { return '…' + r.slice(-4).toLowerCase(); }); }
 
 // Firma del texto: la primera firma (no informativa) que aparece al menos `min` veces. estado:
 //   'silenciar' (abierta en FOCO y build < arreglo, o abierta sin arreglo) · 'REAPARECE' (abierta y build >= arreglo) · 'conocida'
@@ -59,16 +62,21 @@ export function armarDiag(full, o) {
   var ficha = hasta(fi, TOPE_FICHA - head.length);
   // 2. eventos v2
   var tipos = new RegExp('\\b\\d\\d:\\d\\d:\\d\\d\\.\\d{3} (' + (foco.eventos || []).join('|') + ')[+-]?(?= )');
-  var ev = ultimas(lines.filter(function(l) { return tipos.test(l); }), TOPE_EVENTOS);
+  // D1 (diagnóstico 13-12): el registro antepone su hora (diag.js) a la línea v2, que ya trae la suya: aquí sale desde la hora v2 (una sola)
+  var ev = ultimas(lines.reduce(function(a, l) { var m = tipos.exec(l); if (m) a.push(l.substring(m.index)); return a; }, []), TOPE_EVENTOS);
   // 3. crudo alrededor de cada anomalía (líneas de la firma o errores)
   var cr = [];
   var conCrudo = !o.par && ((foco.crudo || []).indexOf(String(o.kind).replace(/^par:/, '')) >= 0 || !(fm && fm.abierta)); // revisora 13-12: una firma solo «conocida» (error_codigo, gatt_133…) se anota en la ficha y no quita el crudo
   if (conCrudo) {
     var ses = full.search(/\n===== (REGISTRO NATIVO|SESIÓN)/), base = ses < 0 ? 0 : full.substring(0, ses).split('\n').length;
-    var fre = fm ? (FIRMAS.find(function(f) { return f.id === fm.id; }) || {}).re : null, marca = {};
-    for (var i = base; i < lines.length; i++) if (ANOM.test(lines[i]) || (fre && fre.test(lines[i]))) for (var d = Math.max(base, i - 40); d <= Math.min(lines.length - 1, i + 40); d++) marca[d] = 1;
+    var fre = fm ? (FIRMAS.find(function(f) { return f.id === fm.id; }) || {}).re : null, marca = {}, anon = {};
+    for (var i = base; i < lines.length; i++) {
+      if (ANOM.test(lines[i]) || (fre && fre.test(lines[i]))) for (var d = Math.max(base, i - 40); d <= Math.min(lines.length - 1, i + 40); d++) marca[d] = 1;
+      // D1 (13-12, APROBADO 10:43): cada ANOM de la app lleva ±20 líneas del crudo alrededor, con los NEXO ID anonimizados (últimos 4)
+      if (ANOM_V2.test(lines[i])) for (var d2 = Math.max(base, i - ANOM_VENTANA); d2 <= Math.min(lines.length - 1, i + ANOM_VENTANA); d2++) { marca[d2] = 1; anon[d2] = 1; }
+    }
     var idx = Object.keys(marca).map(Number).sort(function(a, b) { return a - b; }), sel = [], prev = -2;
-    idx.forEach(function(x) { if (x !== prev + 1) sel.push('…'); sel.push(lines[x]); prev = x; });
+    idx.forEach(function(x) { if (x !== prev + 1) sel.push('…'); sel.push(anon[x] ? anonimizar(lines[x]) : lines[x]); prev = x; });
     if (!sel.length) sel = lines.slice(Math.max(base, lines.length - 80)); // sin anomalía marcada: el final del registro
     cr = ultimas(sel, TOPE_CRUDO_CAPA);
   }

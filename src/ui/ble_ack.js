@@ -561,6 +561,15 @@ export class BleAckSystem {
       var ew1 = new Error('Sin clave de cifrado del contacto (espera su paquete del protocolo 2)'); ew1.code = 'NO_KEY'; ew1.e1 = e1; // i18n-ok: error interno
       return Promise.reject(ew1);
     }
+    // P6c (diag. 3323: «Sin clave» cada 5 s, kx ×35 en la hora): sin su clave (o sin su paquete del protocolo 2) el pedido va con espera
+    // creciente por contacto, 5 → 10 → 20 s… hasta 5 min con algo de azar (como el reintento de TCP, RFC 6298, y libp2p; APROBACIONES
+    // 13-12 10:38). Mientras dura, ni kx ni 5 s de espera: NO_KEY al momento y queda ⏳. Sale por el hecho (_kxGot: llega su clave o su paquete).
+    var wnx = _normId(who || (typeof self._resolveNexoId === 'function' ? self._resolveNexoId(deviceId) : '') || '');
+    var kw = wnx && self.ble && typeof self.ble._kxWaitOf === 'function' ? self.ble._kxWaitOf(wnx) : null;
+    if (kw) {
+      var ew2 = new Error('Sin clave de cifrado del contacto (pedida; espera su respuesta)'); ew2.code = 'NO_KEY'; ew2.kxWait = kw.until; // i18n-ok: error interno
+      return Promise.reject(ew2);
+    }
     // Destino por otro teléfono: la clave se pide de extremo a extremo (kx dirigido), no al puente
     if (dst && self.ble && typeof self.ble._sendKxRouted === 'function') self.ble._sendKxRouted(dst, true);
     else if (self.ble && typeof self.ble._sendKx === 'function') self.ble._sendKx(deviceId, true);
@@ -573,6 +582,7 @@ export class BleAckSystem {
           var e = new Error('Sin clave de cifrado del contacto');
           e.code = 'NO_KEY';
           e.e1 = self._e1Of(self._contactOf(deviceId, who));
+          if (wnx && self.ble && !e.e1 && typeof self.ble._kxWaitBump === 'function') e.kxWait = self.ble._kxWaitBump(wnx); // P6c: sin kx hasta que pase la espera (o llegue la clave)
           console.warn('[E2E] Sin clave pública de ' + (who || self._resolveNexoId(deviceId)) + ': el mensaje queda pendiente');
           return reject(e);
         }
@@ -764,6 +774,7 @@ export class BleAckSystem {
     var entry = this.pendingAcks.get(msgId);
     if (!entry) return;
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : this.maxRetries;
+    if (typeof window !== 'undefined' && typeof window.NEXO_noAck === 'function') window.NEXO_noAck(entry, msgId, this._resolveNexoId(entry.deviceId)); // D1: ANOM noack (> 30 s)
     if (entry.rescue && entry.retries >= 2 && this._btMoveIfBetter(entry)) return; // M10c: el rescate entero tampoco se confirma e internet/Wi-Fi ya está listo → por ahí (ble_ack_bt.js)
     if (entry.retries < maxR) {
       entry.retries++;
@@ -772,7 +783,7 @@ export class BleAckSystem {
       if (_isNetDevice(entry.deviceId) && this.ble && this.ble.net && typeof this.ble.net.resync === 'function') { try { this.ble.net.resync(msgId, (entry.sentAt || Date.now()) - 5000); } catch (e) {} }
       this._doSend(entry);
     } else {
-      this.pendingAcks.delete(msgId);
+      this.pendingAcks.delete(msgId); if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, msgId, true); // D1: flujo T a medias (fin=ack)
       // 3211: ya salió por el buzón de internet (red de seguridad): está en camino (✓), no fallido (✗); su confirmación llega por ahí
       var inBox = !!(this.ble && this.ble._netSafeOut && this.ble._netSafeOut.has(msgId));
       // M10c: rescate ENTERO (chat_stream_path._btWholeRescue) sin acuse → ⏳ pendiente (su cola lo reenvía al volver), como en trozos (3009), no ✗
@@ -890,7 +901,7 @@ export class BleAckSystem {
           dvia = /^lan:?nx/.test(dvia) ? 'Wi-Fi' : /^net:?nx/.test(dvia) ? 'internet' : /^wd:?nx/.test(dvia) ? 'Wi-Fi Direct' : 'Bluetooth';
           console.log('[SEND] Texto entregado en ' + (Date.now() - entry.t0) + ' ms (cifrar ' + entry.seal + ' ms, salir por ' + dvia + ' ' +
             entry.outMs + ' ms, reintentos ' + entry.retries + (entry.qWaits ? ', esperas a que salga la copia anterior ' + entry.qWaits : '') + ')'); // i18n-ok: registro
-          console.log(msgEntregado(_normId(ack.from), ackMsgId, entry.deviceId, Date.now() - entry.t0, entry.retries)); // i18n-ok: registro (D1 resto: evento v2 MSG)
+          console.log(msgEntregado(_normId(ack.from), ackMsgId, entry.deviceId, Date.now() - entry.t0, entry.retries)); if (typeof window !== 'undefined' && typeof window.NEXO_tEnvio === 'function') window.NEXO_tEnvio(entry, ackMsgId); // i18n-ok: registro (D1: evento v2 MSG y flujo T del envío)
         }
       } else {
         this._dispatchStatus(ackMsgId, status);

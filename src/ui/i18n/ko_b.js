@@ -655,6 +655,8 @@ export default {
   envio_aria: "보내는 중; 탭하여 보기",
   envio_wait: "{name}님이 가까이 오거나 인터넷에 연결되기를 기다리는 중; 자동으로 다시 시도합니다",
   envio_wait_grp: "그룹 멤버가 가까이 오거나 인터넷에 연결되기를 기다리는 중; 자동으로 다시 시도합니다",
+  envio_wait_big: "큰 파일: {name}님과 직접 Tor 또는 같은 Wi-Fi로 연결되기를 기다리는 중(릴레이에는 너무 큼). 자동으로 전송됩니다",
+  envio_wait_big_tor_off: "큰 파일: {name}님과 같은 Wi-Fi에 있을 때 전송됩니다(설정에서 Tor가 꺼져 있고 릴레이에는 너무 큼)",
   envio_now: "지금 시도",
   envio_fail_file: "보낼 수 없음: 파일이 더 이상 휴대폰에 없습니다",
   envio_fail_24h: "24시간 동안 보내지 못했습니다",
@@ -693,4 +695,6 @@ export default {
   grp_bridging: "내가 중계 중: 나를 통해 서로 듣고 있어요",
   grp_leg_noroute: "경로 없음:",
   grp_leg_unverified: "확인 안 됨",
+  grp_leg_nomark: "표시 없음: Nexbeat 업데이트 필요",
+  grp_leg_oldbridge: "안전한 경로 없음: Nexbeat 업데이트 필요:",
 };

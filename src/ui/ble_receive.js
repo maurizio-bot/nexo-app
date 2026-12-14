@@ -540,6 +540,7 @@ export const BLE_RECEIVE_METHODS = {
         if (messageId && self._receivedMessageIds.has(messageId)) {
           if (!isControl && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra);
           if (!isControl && senderUUID && typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(senderUUID), _rxVia(deviceId), true, false); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
+          if (!isControl && senderUUID && typeof window.NEXO_anom === 'function') { try { window.NEXO_anom({ tipo: 'DUP', nx: _normId(senderUUID), id: messageId }); } catch (eD) {} } // D1: ANOM dup (tope 1 cada 5 min)
           return;
         }
         if (messageId) {

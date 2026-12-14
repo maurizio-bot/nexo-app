@@ -655,6 +655,8 @@ export default {
   envio_aria: "Gönderiliyor; görmek için dokun",
   envio_wait: "{name} yakına gelene veya internete bağlanana kadar bekleniyor; kendiliğinden tekrar denenir",
   envio_wait_grp: "Grup üyeleri yakına gelene veya internete bağlanana kadar bekleniyor; kendiliğinden tekrar denenir",
+  envio_wait_big: "Büyük dosya: {name} ile doğrudan Tor veya aynı Wi-Fi üzerinden bağlantı bekleniyor (aktarıcılar için çok büyük); kendiliğinden gönderilecek",
+  envio_wait_big_tor_off: "Büyük dosya: {name} ile aynı Wi-Fi'de olduğunuzda gönderilecek (Tor Ayarlar'da kapalı ve aktarıcılar için çok büyük)",
   envio_now: "Şimdi dene",
   envio_fail_file: "Gönderilemedi: dosya artık telefonda değil",
   envio_fail_24h: "24 saatte gönderilemedi",
@@ -693,4 +695,6 @@ export default {
   grp_bridging: "Köprü sensin: birbirlerini senin üzerinden duyuyorlar",
   grp_leg_noroute: "Rota yok:",
   grp_leg_unverified: "doğrulanmadı",
+  grp_leg_nomark: "İşaret yok: Nexbeat güncellenmeli",
+  grp_leg_oldbridge: "Güvenli yol yok: Nexbeat güncellemesi gerekiyor:",
 };

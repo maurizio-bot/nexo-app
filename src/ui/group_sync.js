@@ -17,6 +17,7 @@
  *   para los nuevos ni de otra sincronía (eso no lo escribí yo). Los datos del adjunto que llegan se limpian de punteros locales.
  */
 // [pegamento] el envío oculto 1 a 1 llega desde chat_actions.js (sin importar send.js: ble_sync.js lo usa y las pruebas sueltas lo cargan)
+import { gsWriteOk } from './group_roles.js'; // S3 (E-5): lo que llega por gsy pasa por el filtro único de escritura (estado de hoy)
 var _sendTextTo = null;
 export function groupSyncUse(fn) { _sendTextTo = fn; }
 
@@ -109,12 +110,15 @@ export function onGroupSyncItems(from, act) {
   if (!g || g.left || g.kicked || g.inv || !me || (g.members || []).indexOf(nx) < 0 || (g.members || []).indexOf(me) < 0 || !Array.isArray(act.it)) { console.warn('[SYNC] Mensajes del grupo ' + gid + ' de ' + nx + ' descartados (no es miembro o el grupo no está)'); return Promise.resolve(0); } // i18n-ok: registro
   var now = Date.now(), mine8 = '_' + me.substring(2), since = groupSyncSince(g);
   return Promise.resolve(window.vaultLoadMessages ? window.vaultLoadMessages(gid) : []).then(function(list) {
-    var have = {};
+    var have = {}, fuera = 0;
     (list || []).forEach(function(m) { have[_base(m.msgId || m.messageId)] = 1; });
+    // S3 (E-5): lo vivo se juzga con el estado de HOY, ítem a ítem (una fecha atrasada no compra permiso), como el camino directo
+    var _ok = function(o) { var ok = gsWriteOk(g, nx, now, 'vivo'); if (!ok) fuera++; return ok; };
     var add = act.it.filter(function(o) {
       var ts = o && _ts(o.i);
-      return ts && ts >= since && ts <= now + 60000 && _n(o.f) === nx && typeof o.c === 'string' && o.c.length <= GSY_PART && !have[_base(o.i)] && !_notice({ content: o.c });
+      return ts && ts >= since && ts <= now + 60000 && _n(o.f) === nx && typeof o.c === 'string' && o.c.length <= GSY_PART && !have[_base(o.i)] && !_notice({ content: o.c }) && _ok(o);
     }).slice(0, GSY_MAX);
+    if (fuera) console.warn('[SYNC] grupo ' + gid + ': ' + fuera + ' mensaje(s) de ' + nx + ' descartados: no puede escribir en el grupo (solo los administradores)'); // i18n-ok: registro
     if (act.it.some(function(o) { return o && _n(o.f) !== nx; })) console.warn('[SYNC] grupo ' + gid + ': de ' + nx + ' llegaron mensajes con otro autor: descartados (cada quien manda solo lo suyo)'); // i18n-ok: registro
     var chain = Promise.resolve();
     add.forEach(function(o) {

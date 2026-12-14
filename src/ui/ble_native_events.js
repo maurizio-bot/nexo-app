@@ -295,7 +295,8 @@ export const bleNativeEvents = {
     var stateObj = Object.assign({}, meta, { state: state, timestamp: Date.now() });
     // 3081: cuánto tarda una conexión Bluetooth en quedar lista (desde «conectando» hasta lista para hablar), para el diagnóstico
     var prevC = this._deviceStates.get(_normMac(deviceId));
-    baseLink(this, deviceId, prevC && prevC.state, state); // fase 2, paso 0: línea de base (solo cuenta)
+    baseLink(this, deviceId, prevC && prevC.state, state);
+    if (!/^(lan|net|wd|gw)/i.test(String(deviceId)) && (!prevC || prevC.state !== state) && typeof window !== 'undefined' && typeof window.NEXO_tConn === 'function') { try { window.NEXO_tConn(this, _normMac(deviceId), state); } catch (e) {} } // D1: flujo T de la conexión // fase 2, paso 0: línea de base (solo cuenta)
     if (!/^(lan|net)/i.test(String(deviceId))) {
       if (state === BLE_STATES.CONNECTING) stateObj.connAt = (prevC && prevC.state === BLE_STATES.CONNECTING && prevC.connAt) || Date.now();
       else if (prevC && prevC.connAt && (state === BLE_STATES.READY_TO_CHAT || state === BLE_STATES.NOTIFICATIONS_READY)) { try { if (typeof window.NEXO_noteConnect === 'function') window.NEXO_noteConnect('bluetooth', Date.now() - prevC.connAt); } catch (e) {} }

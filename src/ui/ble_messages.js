@@ -9,6 +9,7 @@ import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
 import { BLE_BLOB_METHODS } from './ble_blobs.js';
 import { BLE_CALLROUTE_METHODS } from './ble_callroute.js';
+var REOF_GAP_MS = 20000; // 13-12: relé → enlace directo (ver _resendPendingMessages)
 
 
 
@@ -142,6 +143,13 @@ const _BLE_MESSAGE_METHODS_BASE = {
       console.log('[BLEInterface] ' + nxKey + ': lo pendiente espera su paquete del protocolo 2'); // i18n-ok: registro
       return;
     }
+    // P6c: pedí su clave y espero (5 s → 5 min con azar, _ensurePeerKey): sin vuelta hasta que pase la espera o llegue la clave (_kxGot).
+    // Los avisos de camino de mientras no repiten el pedido; una sola cita al final de la espera.
+    var kw = typeof self._kxWaitOf === 'function' ? self._kxWaitOf(nxKey) : null;
+    if (kw && !(self.ackSystem && typeof self.ackSystem._target === 'function' && self.ackSystem._target(null, nxKey))) {
+      if (!kw.timer) kw.timer = setTimeout(function() { kw.timer = null; self._resendPendingMessages(nexoId); }, kw.until - Date.now() + 50);
+      return;
+    }
     self._resendRun = self._resendRun || new Map();
     // 3016 (diagnóstico S23 del dueño 12-11): un camino que acepta el envío pero nunca confirma (el otro con la app dormida,
     // un enlace a medias) hacía una vuelta tras otra sin pausa: «ACK timeout 1..5/5» → «Pending fallo» → 0,3 s → «Reenviando»
@@ -217,6 +225,13 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var st = deviceId ? self._getDeviceState(deviceId) : {};
     var direct = st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY;
     run.cam = self._resendCamino(nexoId, deviceId); // A3: por qué camino sale esta vuelta (su espera, si no confirma, es de ese camino)
+    // 13-12 (relé → enlace directo, diag. 13:46): con un enlace DIRECTO listo (Bluetooth, Wi-Fi local o Wi-Fi Direct; nunca internet ni
+    // puente) lo mío con solo el ✓ de un relé y sin ✓✓ sale otra vez por él: lo hace el único dueño de ese reenvío (ackSystem._syncReofrecer,
+    // ble_sync.js), como mucho una lectura del chat cada REOF_GAP_MS por contacto
+    if (direct && deviceId && !/^(net|gw)/i.test(String(deviceId)) && self.ackSystem && typeof self.ackSystem._syncReofrecer === 'function') {
+      self._reofAt = self._reofAt || new Map();
+      if (Date.now() - (self._reofAt.get(nxKey) || 0) >= REOF_GAP_MS) { self._reofAt.set(nxKey, Date.now()); try { self.ackSystem._syncReofrecer(deviceId, nxKey, 'enlace'); } catch (eR) {} }
+    }
     var rh = direct ? null : (self.relay && self.relay.relayHop(nexoId));
     var blobOnly = false, bridgedNet = false;
     // #dueño 09-11 (diagnóstico S24 12:15, APK de 35 MB a la tablet conectada por Bluetooth): con enlace Bluetooth DIRECTO y

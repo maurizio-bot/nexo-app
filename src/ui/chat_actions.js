@@ -33,6 +33,7 @@ import { canPin, chatPinUse, isPinned, pinOnAction, togglePin, unpinId } from '.
 import { disappearOnAction } from './chat_disappear.js'; // 3360: mensajes temporales
 import { pollOnAction } from './poll.js'; // 3361: encuestas
 import { onHistoryQuery, onHistoryReply } from './group_history.js'; // historial para los nuevos del grupo (24-11)
+import { gsWriteOk } from './group_roles.js'; // S3 (E-5): edición, fijar y temporales de grupo pasan por el filtro único de escritura
 import { onGroupSyncItems, groupSyncUse } from './group_sync.js'; // S3: sincronía de los chats de grupo (07-12)
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
@@ -888,6 +889,12 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'sm') { statusMediaRequested(senderId, act); return; } // 3032: me piden la media grande de un estado
   if (act && act.act === 'prof') { applyContactProfile(senderId, act); return; } // #dueño 04-11: datos de perfil completos (profile_share.js)
   if (act && act.act === 'psi') { psiOnAction(senderId, act); return; } // #dueño 04-11 paso 3: contactos en común (PSI, psi.js)
+  // S3 (E-5, CONFIRMADO 13-12): en un grupo «solo los administradores escriben», editar, fijar y poner temporales es escribir: con el
+  // estado de HOY y el mismo filtro que los mensajes (group_roles.gsWriteOk). Votar y borrar lo propio quedan fuera (no escriben).
+  if (act && act.g && (act.act === 'edit' || act.act === 'pin' || act.act === 'dsp')) {
+    var gsw = window.bleInterface && window.bleInterface.groups, gw = gsw && typeof gsw.get === 'function' ? gsw.get(String(act.g)) : null;
+    if (gw && !gsWriteOk(gw, _normId(senderId), Date.now(), 'vivo')) { console.warn('[GROUP] ' + act.act + ' de ' + _normId(senderId) + ' en ' + gw.id + ' descartado: no puede escribir en el grupo'); return; } // i18n-ok: registro
+  }
   if (act && act.act === 'vote') { pollOnAction(senderId, act); return; } // 3361: voto de una encuesta (poll.js)
   if (act && act.act === 'dsp') { disappearOnAction(senderId, act); return; } // 3360: mensajes temporales (chat_disappear.js)
   if (act && act.act === 'pin') { pinOnAction(senderId, act); return; } // 3219: fijar un mensaje arriba del chat (chat_pin.js)

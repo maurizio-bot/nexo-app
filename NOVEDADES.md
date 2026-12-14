@@ -21,11 +21,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Llamadas de grupo más seguras: quien te pasa la voz de otro no puede cambiarla ni inventarla; si no se puede comprobar, su fila dice «sin verificar».
+- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos ya no se queda con sus mensajes.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3358 (14-12-2026)
+- Más seguridad: lo que la app guarda en el teléfono se lee siempre cifrado; un archivo puesto en claro ya no se acepta.
+- Siguiente: S4 reapunte con prueba de pareja (tren 7).
+
+### APK 3356 (13-12-2026)
+- Mensajes que quedaron guardados en un relé sin la doble palomita: en cuanto la otra persona aparece por Bluetooth o el mismo Wi-Fi, se le vuelven a mandar directo.
+- Archivos que se quedaban «a medias» por días: ahora se reanudan o se cierran diciendo por qué.
+- Siguiente: S5 cifrado en reposo (solo Ea), tren 6.
+
+### APK 3354 (13-12-2026)
+- Grupos donde solo escriben los administradores: ahora nadie más puede colar mensajes, ediciones ni fijados por la sincronización o el historial.
+- Diagnóstico: muestra bien el Bluetooth de cada conexión y ya no repite la hora en cada línea.
+
+### APK 3352 (13-12-2026)
+- Archivos grandes por internet: si no hay conexión directa por Tor ni el mismo Wi-Fi, ya no se atascan a trozos en los relés; esperan con el motivo a la vista y salen solos en cuanto se puede.
+- Diagnóstico más útil: dice cuánto tardó cada paso de un envío o conexión y avisa solo cuando algo se atora.
+
+### APK 3348 (13-12-2026)
+- Llamadas de grupo más seguras: nadie puede hacerse pasar por otro ni repetir audio viejo; si quien te pasa la voz de alguien se la traga, se cambia solo de camino.
+- Ya no se repite «Sin clave» cada 5 segundos: la clave se pide con calma y el mensaje sale al llegar.
+- Bluetooth: con dos conexiones al mismo teléfono ya no se corta la buena por una peor.
+- El diagnóstico mide la batería en mAh (más fino que el %).
+
+### APK 3341 (13-12-2026)
+- Llamadas de grupo más seguras: quien te pasa la voz de otro no puede cambiarla ni inventarla; si no se puede comprobar, su fila dice «sin verificar».
 
 ### APK 3339 (13-12-2026)
 - Llamadas de grupo más firmes: si dos personas no se oyen directo, un solo teléfono les pasa la voz (el que tiene mejor batería), y si ese se va, otro toma su lugar en menos de un segundo.

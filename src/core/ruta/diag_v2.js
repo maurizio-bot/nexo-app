@@ -3,6 +3,8 @@
 // del NEXO ID). PURO. PORQUÉ: el diagnóstico es solo para Claude; con líneas cortas y fijas cabe más tiempo y el analizador las cruza
 // sin leer prosa. El primer evento que sale de aquí es `CAMB` (cambio de camino), desde el ÚNICO sitio que decide (elegir()).
 
+import { FOCO } from '../diag/foco.js'; // D1: umbrales de «lento» por flujo (los edita la revisora con el foco)
+
 // Hora de México (Ciudad de México, UTC−6 todo el año desde 2022: sin horario de verano)
 export function horaMx(ms) {
   var d = new Date((typeof ms === 'number' ? ms : Date.now()) - 6 * 3600000);
@@ -55,8 +57,61 @@ export function cambiosEnlace(nx, antes, h, ms) {
 export function camDeDispositivo(dev) {
   var d = String(dev || '').toLowerCase();
   if (/^lan:?nx/.test(d)) return 'WL'; if (/^net:?nx/.test(d)) return 'NET'; if (/^wd:?nx/.test(d)) return 'WD'; if (/^gw:/.test(d)) return 'GW';
-  return /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(d) ? 'BT' : '?';
+  // D1 (diagnóstico 13-12): el MAC suele llegar normalizado (`_normMac`: 12 hex sin «:»); con «:», «-» o sin separador es Bluetooth
+  return /^[0-9a-f]{12}$/.test(d) || /^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/.test(d) ? 'BT' : '?';
 }
 export function msgEntregado(nx, id, dev, ms, n, now) {
   return linea('MSG', { ctc: ctc(nx), cam: camDeDispositivo(dev), id: String(id || '').slice(-8), n: n || 0, ok: 1, ms: Math.max(0, Math.round(ms || 0)) }, now);
+}
+
+// T (DIAGNOSTICO.md §2.5, D1 resto; diseño APROBADO 13-12 10:43, tramo con etapas al estilo de los «spans» de OpenTelemetry): UNA línea al
+// cerrar un flujo: `T flujo=<f> id=<8> total=<ms> <etapa>=<ms>…` con lo que tardó cada etapa desde la anterior, en el orden del flujo.
+// etapas = [[nombre, msEnQueLlegó], …] (la primera es el arranque: no lleva tiempo propio); fin = la etapa que faltaba si se cerró a medias.
+// Si el total pasa el umbral del flujo (FOCO.lento[flujo], foco.js) sale además `ANOM tipo=lento flujo=<f> etapa=<la más larga>`:
+// el analizador dice «lento en kx», no solo «lento». PURO. Devuelve { lineas }.
+export function flujoT(flujo, id, etapas, ms, fin, umbrales) {
+  ms = typeof ms === 'number' ? ms : Date.now();
+  var et = (etapas || []).filter(function(e) { return e && typeof e[1] === 'number'; }), campos = { flujo: flujo, id: String(id || '').slice(-8) };
+  if (!et.length) return { lineas: [] };
+  campos.total = Math.max(0, Math.round((fin ? ms : et[et.length - 1][1]) - et[0][1])); // cerrado a medias: hasta el cierre (lo que se esperó)
+  var larga = null, largaMs = -1;
+  for (var i = 1; i < et.length; i++) {
+    var d = Math.max(0, Math.round(et[i][1] - et[i - 1][1]));
+    campos[et[i][0]] = d;
+    if (d > largaMs) { largaMs = d; larga = et[i][0]; }
+  }
+  if (fin) campos.fin = fin;
+  var lineas = [linea('T', campos, ms)], um = (umbrales || FOCO.lento || {})[flujo];
+  if (typeof um === 'number' && (campos.total > um || fin)) lineas.push(linea('ANOM', { tipo: 'lento', flujo: flujo, etapa: fin || larga, ms: campos.total }, ms));
+  return { lineas: lineas };
+}
+
+// ANOM (DIAGNOSTICO.md §2.3, D1 resto): anomalías que la app marca sola, sobre los mismos hechos (PURO; st = estado que guarda quien llama):
+//   ENL  { nx, cam, up, ms }             → bucle: ≥ 4 subidas/bajadas del mismo camino y contacto en 2 min
+//   NOACK{ nx, id, esperaMs, camino, ms } → noack: > 30 s sin confirmación con el camino arriba
+//   DUP  { nx, id, ms }                   → dup: un mensaje recibido dos veces
+//   HUECO{ nx, sinCaminoMs, cola, ms }    → hueco: > 20 s sin ningún camino con mensajes en cola
+// Tope: 1 ANOM por tipo y contacto cada 5 min (un dup o un bucle no llenan la capa de eventos). Devuelve las líneas nuevas.
+export var ANOM_TOPE_MS = 5 * 60000, ANOM_BUCLE_N = 4, ANOM_BUCLE_MS = 120000, ANOM_NOACK_MS = 30000, ANOM_HUECO_MS = 20000;
+export function anomalias(st, ev, now) {
+  st = st || {}; now = typeof now === 'number' ? now : Date.now();
+  if (!ev || !ev.tipo) return [];
+  var nx = String(ev.nx || ''), ms = typeof ev.ms === 'number' ? ev.ms : now, tipo = null, campos = null;
+  if (ev.tipo === 'ENL') {
+    var hs = st.enl || (st.enl = {}), k = nx + '|' + (ev.cam || ''), arr = (hs[k] || []).filter(function(t) { return ms - t <= ANOM_BUCLE_MS; });
+    arr.push(ms); hs[k] = arr;
+    if (arr.length >= ANOM_BUCLE_N) { tipo = 'bucle'; campos = { cam: ev.cam, n: arr.length }; }
+  } else if (ev.tipo === 'NOACK') {
+    if (ev.esperaMs > ANOM_NOACK_MS) { tipo = 'noack'; campos = { cam: ev.camino, id: String(ev.id || '').slice(-8), espera: Math.round(ev.esperaMs / 1000) + 's' }; }
+  } else if (ev.tipo === 'DUP') {
+    tipo = 'dup'; campos = { id: String(ev.id || '').slice(-8) };
+  } else if (ev.tipo === 'HUECO') {
+    if (ev.sinCaminoMs > ANOM_HUECO_MS) { tipo = 'hueco'; campos = { sin: Math.round(ev.sinCaminoMs / 1000) + 's', cola: ev.cola }; }
+  }
+  if (!tipo) return [];
+  var ult = st.ult || (st.ult = {}), kk = tipo + '|' + nx;
+  if (ult[kk] && ms - ult[kk] < ANOM_TOPE_MS) return [];
+  ult[kk] = ms;
+  var ks = Object.keys(ult); if (ks.length > 400) delete ult[ks[0]];
+  return [linea('ANOM', Object.assign({ ctc: ctc(nx), tipo: tipo }, campos), ms)];
 }

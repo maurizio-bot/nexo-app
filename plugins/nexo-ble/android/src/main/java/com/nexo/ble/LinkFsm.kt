@@ -111,6 +111,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
 
     private var my = normNx(myNx)
     private val links = LinkedHashMap<String, Link>()
+    private val macRssi = HashMap<String, Int>()         // dirección → última señal vista (S8: el repetido no puede ser peor)
     private val macNx = HashMap<String, String>()        // dirección → contacto (vale para los dos papeles: misma dirección = mismo teléfono)
     private val contacts = HashMap<String, Contact>()
     private val peers = HashMap<String, Peer>()
@@ -143,7 +144,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     /** Anuncio visto y ya resuelto a un contacto (escaneo). */
     @Synchronized fun seen(nx: String, mac: String, rssi: Int, coded: Boolean, now: Long): List<Action> {
         val n = normNx(nx); val m = normMac(mac); if (n.isEmpty() || m.isEmpty()) return emptyList()
-        val c = contact(n); c.seenAt = now; c.rssi = rssi
+        val c = contact(n); c.seenAt = now; c.rssi = rssi; if (rssi < 0) macRssi[m] = rssi
         // la copia de largo alcance (LE Coded) de alguien a quien se acaba de ver por la normal está cerca: no se le llama por ahí (3009)
         if (!(coded && c.seenMac != null && c.seen1MAt > 0 && now - c.seen1MAt < LinkConf.CODED_NEAR_MS)) { c.seenMac = m; c.seenCoded = coded; setNx(m, n, now) }
         if (!coded) c.seen1MAt = now
@@ -316,7 +317,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     }
 
     @Synchronized fun btOff(now: Long): List<Action> {
-        btOn = false; links.clear(); peers.clear()
+        btOn = false; links.clear(); peers.clear(); macRssi.clear()
         for (c in contacts.values) { c.seenAt = 0; c.dropAt = 0 }
         return step(now)
     }
@@ -418,10 +419,17 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val stale = maxOf(p.awakeAt, p.lpAt) + LinkConf.T_AWAKE_STALE_MS
         return if (stale < q) stale else q
     }
-    /** S8: ¿hay OTRA dirección del mismo contacto con un enlace montado y vivo? (un «repetido» que llegó mientras este callaba) */
+    /** S8: ¿hay OTRA dirección del mismo contacto con un enlace montado, vivo, que YA PROBÓ (contestó su `lp` con la firma de pareja) y
+     *  que no es peor (MTU y señal)? Solo entonces este, callado, es el «repetido». Hacer antes de romper (traspaso de LTE, MPTCP;
+     *  APROBACIONES 13-12 10:38): no se corta un enlace bueno por uno sin probar o peor (vaivén c283↔c95d: el 2.º con MTU 23 cortaba al de 517). */
     private fun dupOf(mac: String): Boolean {
         val nx = macNx[mac] ?: return false
-        return links.values.any { it.mac != mac && macNx[it.mac] == nx && it.setUp && live(it) }
+        val mtu = links.values.filter { it.mac == mac && it.setUp }.maxOfOrNull { it.mtuUse } ?: 0
+        val rs = macRssi[mac]
+        return links.values.any {
+            it.mac != mac && macNx[it.mac] == nx && it.setUp && it.ok && live(it) && peers[it.mac]?.proven == true && it.mtuUse >= mtu &&
+                !(rs != null && macRssi[it.mac] != null && macRssi[it.mac]!! < rs - LinkConf.DUP_RSSI_DB)
+        }
     }
     private fun unset(l: Link) { l.setupAt = 0; unsetOk(l) }
 

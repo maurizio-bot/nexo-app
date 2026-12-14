@@ -655,6 +655,8 @@ export default {
   envio_aria: "Ipinapadala; i-tap para makita",
   envio_wait: "Hinihintay na malapit si {name} o may internet; kusang susubukan ulit",
   envio_wait_grp: "Hinihintay na malapit ang mga nasa grupo o may internet; kusang susubukan ulit",
+  envio_wait_big: "Malaking file: hinihintay makakonekta kay {name} sa direktang Tor o sa parehong Wi-Fi (masyadong malaki para sa mga relay); kusa itong ipapadala",
+  envio_wait_big_tor_off: "Malaking file: ipapadala kapag nasa parehong Wi-Fi kayo ni {name} (naka-off ang Tor sa Settings at masyadong malaki para sa mga relay)",
   envio_now: "Subukan na",
   envio_fail_file: "Hindi naipadala: wala na ang file sa telepono",
   envio_fail_24h: "Hindi naipadala sa loob ng 24 oras",
@@ -693,4 +695,6 @@ export default {
   grp_bridging: "Ikaw ang tulay: nagkakarinigan sila sa iyo",
   grp_leg_noroute: "Walang ruta kay",
   grp_leg_unverified: "hindi beripikado",
+  grp_leg_nomark: "Walang marka: kailangang i-update ang Nexbeat",
+  grp_leg_oldbridge: "Walang ligtas na ruta: kailangang i-update ang Nexbeat ni",
 };

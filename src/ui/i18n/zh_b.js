@@ -655,6 +655,8 @@ export default {
   envio_aria: "正在发送；点按查看",
   envio_wait: "正在等待{name}靠近或联网；会自动重试",
   envio_wait_grp: "正在等待群成员靠近或联网；会自动重试",
+  envio_wait_big: "大文件：正在等待通过直连 Tor 或同一 Wi-Fi 与 {name} 连接（对中继来说太大）；会自动发送",
+  envio_wait_big_tor_off: "大文件：当你与 {name} 在同一 Wi-Fi 时发送（设置中 Tor 已关闭，且对中继来说太大）",
   envio_now: "立即重试",
   envio_fail_file: "无法发送：文件已不在手机上",
   envio_fail_24h: "24 小时内未能发送",
@@ -693,4 +695,6 @@ export default {
   grp_bridging: "你在中转：他们通过你听到彼此",
   grp_leg_noroute: "无法连接到",
   grp_leg_unverified: "未验证",
+  grp_leg_nomark: "无标记：需要更新 Nexbeat",
+  grp_leg_oldbridge: "无安全路径：需要更新 Nexbeat：",
 };
