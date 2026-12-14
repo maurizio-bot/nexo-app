@@ -38,3 +38,12 @@ en < 30 s. (b) B manda su saludo de app durante el `_kxWait` de A → hoy A no r
 certificado de OTRA identidad → se ignora y no hay propuesta de cambio de clave. (d) 20 kx `rq` seguidos → 1 respuesta del nativo por 2 min.
 **Archivos:** `plugins/nexo-ble/.../NetBg.kt` (+ su prueba Kotlin), `src/net/net_link.js`, `src/ui/ble_ack.js`, `src/ui/ble_keys.js`.
 Es de cifrado/claves → revisora → validador; sin código hasta CONFIRMADO.
+
+**Etapa 1 hecha (A, 14-12):** pasos 2, 3 y cond. 5 en `claude/sinclavenet-1797237562` (bfa7c36, sobre S2 bb4fcea), roja `tests/sim/sinclavenet.js`.
+**Plan etapa 2 (paso 1 + cond. 1–4, para el relevo de A):** NetBg.kt está en 999 líneas → lo nuevo en `NetBgKxb.kt` (freno 1/2 min por
+contacto + ≤ 10/min global, decisión pura y probada en JVM). En `NetBg.onEvent`, por cada parte cuyo `p` sea un kx con `rq` y `from` = ese
+contacto: `publishSealed(c, {t, w:0, p: {type:'kxb', from: yo, b2, ep}})` y el kx sigue a `keepForApp`; sin `b2` o contacto desconocido,
+nada (se mide en el registro). La app pasa su `b2` (ratchetMyBundle, sin OPK: cond. 1 ya se cumple) por la config de NetBg al cambiar
+y al rotar la firmada (cond. 2: `ep` = spkId; la privada vieja se guarda ≥ el tope de reposo). Receptor (ble_keys, nuevo `_noteKxb`):
+solo si `b.ik === c.publicKey` y sin `pendingKey` (nunca `pendingBundle`, nunca TOFU), `ep` ≥ el spkId guardado, luego
+`ratchetNotePeerBundle` → `_kxGot`. Rojas (a), (c), (d), (e)–(i) del diseño en un sim de dos teléfonos + `NetBgKxbTest.kt`.
