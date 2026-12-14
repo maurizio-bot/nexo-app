@@ -209,7 +209,12 @@ internal fun NexoBlePlugin.processWriteQueue(macNorm: String) {
     if (gattClients[macNorm] == null && serverConnectedDevices[macNorm] == null) {
         val n = synchronized(queue) { val k = queue.size; queue.clear(); k }
         writeRetryCount.remove(macNorm)
-        if (n > 0) remLog("WARN", "SEND", "Sin enlace con $macNorm: suelto $n trozo(s) en cola (la app sigue por otra conexión)")
+        if (n > 0) {
+            remLog("WARN", "SEND", "Sin enlace con $macNorm: suelto $n trozo(s) en cola (la app sigue por otra conexión)")
+            // 13-12 (colacruzada, condición 7): la app ya oyó «en cola» de lo soltado; si era un paquete del puente, su sesión quedaba
+            // rota en silencio. Aviso propio (NO onWriteDropped: el contacto no se baja) → gw_link reabre las sesiones de esa dirección.
+            notifyListeners("onLinkQueueLost", JSObject().put("mac", macNorm).put("n", n))
+        }
         return
     }
     val result = sendSingleChunk(item.macNorm, item.rawDeviceId, item.chunk, item.bytes)

@@ -673,6 +673,20 @@ class NativePhone {
         } else setTimeout(pump, fn.tries < 5 ? 15 : 50);
         return;
       }
+      // Kotlin processWriteQueue 13-12 (colacruzada, cond. 1 y 7): lo encolado a una dirección que se quedó sin enlace (ni cliente ni
+      // servidor) se suelta de una vez y se avisa onLinkQueueLost {mac, n} (no onWriteDropped: el contacto no se baja).
+      // opts.colaSinEnlaceSale: como antes (el simulador lo entregaba igual)
+      const lk = fn.tag.lk;
+      if (lk && !this.opts.colaSinEnlaceSale && !this.clients.has(lk) && !this.serverConnected.has(lk)) {
+        const before = q.items.length;
+        q.items = q.items.filter((x) => x.tag.lk !== lk); q.cur = null;
+        const n = before - q.items.length;
+        this.stats.queueLost = (this.stats.queueLost || 0) + n;
+        this._remLog('WARN', 'SEND', 'Sin enlace con ' + lk + ': suelto ' + n + ' trozo(s) en cola (la app sigue por otra conexión)');
+        this.emit('onLinkQueueLost', { mac: lk, n });
+        setTimeout(pump, 1);
+        return;
+      }
       q.items.shift(); q.cur = fn.tag.last ? null : fn.tag.mid;
       // Un error al entregar no debe dejar la cola de ese enlace parada para siempre
       setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, delay); }, 10);
@@ -681,6 +695,8 @@ class NativePhone {
   }
 
   _sendSingleChunk(macNorm, chunk, tag) {
+    // Kotlin writeQueues[macNorm]: cada trozo sabe por qué dirección va (la cola se suelta si esa dirección se queda sin enlace)
+    tag = Object.assign({}, tag, { lk: macNorm });
     // 1. Servidor (notify) si el otro está conectado a nosotros como cliente y activó notificaciones
     const srvPeer = this.serverConnected.get(macNorm);
     if (srvPeer && this.serverNotif.get(macNorm)) {
