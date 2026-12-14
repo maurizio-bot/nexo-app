@@ -53,6 +53,17 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
 - **E1** doc: `CAMINOS.md §2` con la cascada del dueño 12-12 primero; los otros 6 «subordinados». Sin código.
 - **E2** `h.costo` + tabla nueva + rojas (i)–(iv); quitar `_rutaSombra`/`Sombra`.
 - **E3** `_armDeliverySafetyNet` → paso del calendario.
+  **Diseño E4a (B, 14-12 01:45, a la revisora antes del código; nota de a2cf74b):** causa raíz: el respaldo de E3 solo se apunta en el
+  camino de TEXTO (`ble_send.js` `_armDeliverySafetyNet` tras `doSend`); un ARCHIVO (o texto largo por flujo) que sale por Bluetooth va
+  por `ackSystem.outgoingStreams` y nadie lo pasa a otro camino si el flujo se queda sin ACK: `hasActiveTransferOn` deja de contarlo
+  como «ocupado» a los XFER_STUCK_MS pero no lo reenvía; con la app oculta no hay vuelta de pendientes que lo rescate y queda «A
+  MEDIAS» hasta que vuelve el enlace (diag. 11-12 17:23: archivos parados 60 min hasta el Wi-Fi local). Competencia: WorkManager /
+  Signal JobManager reintentan la TAREA con restricción de red, no el socket; Telegram reanuda la subida por otro DC desde el último
+  trozo confirmado. Solución: el mismo paso `respaldo` del calendario con `tipo:'ARCHIVO'`: al empezar un flujo BLE se apunta con
+  `respaldoAt = now + max(sinAckMs(p90), CAL.RESPALDO_MS)` y cada ACK lo corre (`avance`); vencido sin ✓✓ → UNA salida por el buzón de
+  archivos (`_sendViaNetMailbox` del adjunto, mismo msgId; el flujo BLE se aborta para no mandar dos veces) respetando el cupo, y con la
+  app oculta lo ejecuta el latido del NetBg (gemelo Kotlin en E5). Roja `tests/sim/cal_respaldo.js` R_m: flujo BLE sin ACK 30 s, sin
+  texto pendiente → una publicación al buzón de archivos; con ACKs cada 2 s → ninguna; R_n: ✓✓ del archivo → nada.
 - **E4** los 21 disparadores → `calendario.avisar(nx, motivo)`, lotes de ≤ 5 archivos:
   L1 `ble_keys` (5) · `ble_blobs` (2) · `ble_links` (2) · `ble_send` (2) — L2 `ble_jump_send` · `ble_startup` · `ble_native_events` ·
   `ble_link_view` · `ble_interface` — L3 `ble_ack` · `ble_connections` · `ble_callroute` · `ble_messages:41` · `main_chats`.
