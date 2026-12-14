@@ -21,7 +21,9 @@ const MAIN = path.resolve(__dirname, '../..');
 let ROOT = MAIN; // B3: con `publicar <sha>` pasa a ser la copia aparte (worktree)
 const CA = require('./ci_aviso');
 const REPO = 'maurizio-bot/nexo-app';
-const sh = (c) => execSync(c, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+// 14-12: rutas con acentos (docs/diseños_grandes/…) salían entre comillas y con octales ("docs/dise\303\261os…"): el filtro de docs no las
+// reconocía y `publicar` creía que NEXOCHAT traía código. core.quotepath=off en todo git que se lea aquí.
+const sh = (c) => execSync(c.replace(/^git /, 'git -c core.quotepath=off '), { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const no = (m) => { console.log('✗ NO SE SUBE: ' + m); process.exit(1); };
 const modo = process.argv[2] || '';
 if (modo && !/^(revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/sim/subir.js revisar | publicar [sha] | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');

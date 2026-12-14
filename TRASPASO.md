@@ -7,18 +7,17 @@
 **Reparto (CLAUDE.md, manda):** trenes continuos · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 13-12-2026 22:31 México · por la revisora `session_011rdCWXi3h8wZvYU6zeAT3B` (relevo por contexto; se archiva al abrir la sucesora). A `session_011rdCWWi7deisjPmmX9Nm8u` · B `session_011rdCWXmvsBARQsp4ftFgH8` (viejas archivadas). La revisora mira `docs/APROBACIONES.md` en cada turno (el validador no le escribe).
+**Escrito:** 13-12-2026 22:50 México · por la revisora `session_011rdCWVJFBBGPDXHykpbV2k` (relevo a 142k por get_session; se archiva al abrir la sucesora). A `session_011rdCWWi7deisjPmmX9Nm8u` (188k) · B `session_011rdCWXmvsBARQsp4ftFgH8` (202k): los dos pasaron 150k por get_session (ellos dicen 85k/110k: get_session suma ~100k fijos). Ya avisados de cerrar lo suyo (commit+push, candado suelto) y mandar «listo para relevo»; la revisora abre su relevo y archiva la vieja en ese turno. Al empezar cada turno: `git fetch` + lo nuevo de APROBACIONES (CLAUDE.md 5f0c664e).
 ## Ahora — A (actualizaciones)
-- **S7** `claude/s7a-fenixfq-1797212156` = a92bc76 (junto por la A vieja) → zona → revisar (seguridad: APROBADO + CONFIRMADO).
-- **PRIORIDAD ALTA (dueño 14-12): relé que RETIENE** (OK sin entrega): hoy `_sinOk` (net_publish.js) solo pausa al que no da OK; net_cal.js comprueba a 10 min/1 h/6 h y no castiga al relé. Diseño corto → revisora → validador (caminos). Caso: diagnóstico nx1n36c283 (3358).
-- **S2** `claude/s2-e1control-1797192970` = f3348ea: CI ROJO (fenixpiezas: REC_MAX_POR_CLAVE con sk vacío) + CAMBIOS del validador (APROBACIONES 66395a5): roja F3f (t/ep del trozo sin comprobar bloquean la recuperación con un solo trozo), roja F3g (kb por internet sin tope de kbs/blobs), F3e sin stub. Roja primero, raíz, zona, revisar.
-- **btoffpromesa** `claude/btoffpromesa-1797214955` = 45e655a (roja 740a180 + arreglo e492057 «me hago visible» en 18 idiomas; merge NEXOCHAT hecho): zona → revisar → APROBADO → publicar.
-- Chicos: enlace BT «no probó», escaneo de tablet, gancho de silencio, NOVEDADES 3323 → cierres 214fcd2 (+ 042174c) → S6 b2a6a31 (roja diagsalida.js K0–K5 sin subir) → zona.js de raíz (zona_mapa: funciones cambiadas por nombre → prioridad 0).
+- **S7** CI rev/6d719ad (#3365, aviso trig_016XXHeMep9t7KbrffDznyJV) → verde: APROBADO + CONFIRMADO (seguridad) → publicar. Candado b35fa182 de la A archivada caduca 05:01 UTC (--forzar no).
+- **Relés (PRIORIDAD ALTA, dueño 14-12):** diseño `docs/diseños/rele_retiene.md` d1abaad APROBADO (cf88cc2b, 4 cond.) + CONFIRMADO (f3e2920, cond. 5 desajuste de par, 6 castigo por contacto). **Corrección del dueño 04:45 UTC → diseño v2** (también _sinOk): reenvío solo a la intersección relés que el contacto lee AHORA (con último acuse) × relés sanos míos; si no se sabe, preguntarle por cualquier camino (relé común, BT, puente) su lista vigente; detectar OK-sin-entrega en 30–60 s; reserva sin comprobar ya no vale. v2 → revisora → validador → código con roja primero.
+- **Causa aparte (diag. 3363 04:15 UTC):** …a362 en línea por NET y sus pendientes fallan «Sin clave pública de …a362» (igual …5928, …5117, …f0d0): medir por qué no se pide la clave con el contacto en línea; roja → arreglo. Diagnóstico a anotar en el privado (§7).
+- **S2** rojas F3f/F3g/F3e real/F3h + arreglo de raíz en worktree de A → zona → revisar (CAMBIOS 66395a5).
+- Luego: btoffpromesa 45e655a (zona → revisar) → chicos → cierres 214fcd2 → S6 b2a6a31.
 ## Ahora — B (grandes)
-- **S4** `claude/s4-reapunte-1797204252` = cfaa01b (merge NEXOCHAT + NOVEDADES 3363): CI **rev/cfaa01b** en curso (aviso trig_01WXLWGEfjeJ4KasNt4UgKbF ~04:53 UTC de la B vieja) → en verde `subir.js publicar cfaa01b` = tren 8.
-- **15 E1** `claude/g15-e1-1797222572` = ce513d0 WIP (roja AtRestHermanosTest.kt i/ii/iii/v5/vi/vii en 42c335b; código replaceSynced + fileLock + syncDir, NetForApp, NetChunkSpool): falta zona.js (> 7 min con Kotlin; en segundo plano) → commit → revisar. Falta cond. 3 (`REPOSO t=`/trimFallos en el diagnóstico).
-- **14 E2** roja `claude/g14-roja-1797221818` = 3e07e61 (cascada_duenio.js: fallan C2, C2b, C4, C7). Faltan rojas (viii) subida de ancho, (ix) BLE sin probar (cond. 5), vector hotspot medido (cond. 4: costo de NET_CAPABILITY_NOT_METERED). Luego código: h.costo + tabla. E1 = doc CAMINOS §2.
-- Cobertura 61e9a09: medición de S17 y addlento pendiente, en CI (btoffsilencio no baja; addlento baja 3/4).
+- **S4** CI rev/fd68c36 (cfaa01b + NEXOCHAT) → verde: `subir.js publicar` = tren 8.
+- **15 E1**: zona Kotlin (spool guarda el EVENTO cifrado, cabecera con crc + prueba vi cambiada) → commit → revisar (rev/65659bb descartada); al verde APROBADO + CONFIRMADO.
+- **14 E2**: código (costoDeRed, 1d gratis primero, sinProbar, subida.js) → zona tras la de 15.
 ## Publicado
 - **APK 3363 publicada y verde** (tren 7: cola cruzada 52a0586; AREAS ✅). Tren 8 = S4.
 ## Cola (tras lo de Ahora)
