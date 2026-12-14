@@ -18,6 +18,8 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         var unacked = 0
     }
     private val txs = HashMap<String, Tx>()
+    // Grande 15 (cond. 5 del validador): el cerrojo es de la CARPETA (todo el proceso), no del objeto
+    private val lock: Any get() = AtRestStore.fileLock(dir)
     private var bytes = -1L
 
     companion object {
@@ -57,6 +59,9 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
             MessageDigest.getInstance("SHA-256").digest("$nx|$m".toByteArray()).joinToString("") { "%02x".format(it) }.substring(0, 24)
     }
 
+    private fun trozoEntero(file: File, m: String, i: Int, n: Int): Boolean =
+        try { frameOf(file.readText()).let { it != null && it.msgId == m && it.idx == i && it.total == n } } catch (e: Exception) { false }
+
     private fun used(): Long {
         if (bytes < 0) bytes = try { dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } } catch (e: Exception) { 0L }
         return bytes
@@ -64,7 +69,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
 
     // Guarda el evento del trozo. Devuelve el acuse a mandar (o "" si aún no toca), o null si NO se guardó (lleno, raro, de otro troceado):
     // entonces el evento sigue el camino de antes (lista en memoria) y no se confirma.
-    @Synchronized fun add(nx: String, f: Frame, ev: String, now: Long = System.currentTimeMillis()): String? {
+    fun add(nx: String, f: Frame, ev: String, now: Long = System.currentTimeMillis()): String? { synchronized(lock) {
         if (!NX.matches(nx)) return null
         val k = key(nx, f.msgId)
         var tx = txs[k]
@@ -73,14 +78,17 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         if (tx == null) {
             tx = Tx(nx, f.msgId, f.total)
             // si ya había trozos guardados (proceso nuevo), se cuentan
-            d.listFiles()?.forEach { it.name.toIntOrNull()?.let { i -> if (i in 0 until f.total) tx.have.add(i) } }
+            // Grande 15 (cond. 1 de la revisora): solo cuenta un trozo ENTERO y de este índice (una build anterior sin fsync pudo dejarlo
+            // vacío o corto tras un corte de luz); el dañado se borra y se vuelve a pedir
+            d.listFiles()?.forEach { it.name.toIntOrNull()?.let { i -> if (i in 0 until f.total) { if (trozoEntero(it, f.msgId, i, f.total)) tx.have.add(i) else it.delete() } } }
             txs[k] = tx
         }
         if (!tx.have.contains(f.idx)) {
             if (used() + ev.length > maxBytes) return null
             try {
                 d.mkdirs()
-                val tmp = File(d, "${f.idx}.tmp"); tmp.writeText(ev); if (!tmp.renameTo(File(d, "${f.idx}"))) { tmp.delete(); return null }
+                // Grande 15 E1: escribir → sync → mover → sync de la carpeta; solo lo guardado de verdad cuenta como «tengo»
+                AtRestStore.replaceSynced(File(d, "${f.idx}")) { it.write(ev.toByteArray(Charsets.UTF_8)) }
             } catch (e: Exception) { return null }
             bytes = used() + ev.length
             tx.have.add(f.idx); tx.unacked++
@@ -90,13 +98,13 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         if (!due) return ""
         tx.unacked = 0
         return ackJson(f.msgId, ranges(tx.have), f.total)
-    }
+    } }
 
     // Lo pendiente de confirmar (trozos guardados sin acuse aún): para el repaso de la escucha, así no espera al siguiente trozo
-    @Synchronized fun pendingAcks(): List<Pair<String, String>> = txs.values.filter { it.unacked > 0 }.map { it.unacked = 0; it.nx to ackJson(it.msgId, ranges(it.have), it.total) }
+    fun pendingAcks(): List<Pair<String, String>> = synchronized(lock) { txs.values.filter { it.unacked > 0 }.map { it.unacked = 0; it.nx to ackJson(it.msgId, ranges(it.have), it.total) } }
 
     // Todo lo guardado para la app (eventos del relé tal cual, en orden de trozo) y se borra
-    @Synchronized fun drain(): List<String> {
+    fun drain(): List<String> { synchronized(lock) {
         val out = ArrayList<String>()
         dir.listFiles()?.filter { it.isDirectory }?.forEach { d ->
             d.listFiles()?.mapNotNull { f -> f.name.toIntOrNull()?.let { it to f } }?.sortedBy { it.first }?.forEach { (_, f) -> try { out.add(f.readText()) } catch (e: Exception) { } }
@@ -104,7 +112,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         }
         txs.clear(); bytes = 0
         return out
-    }
+    } }
 
-    @Synchronized fun count(): Int = txs.values.sumOf { it.have.size }
+    fun count(): Int = synchronized(lock) { txs.values.sumOf { it.have.size } }
 }

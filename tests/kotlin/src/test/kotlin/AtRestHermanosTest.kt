@@ -24,6 +24,8 @@ import kotlin.test.assertTrue
  *        paralelo → lo drenado + lo que queda = 500 exactos, sin repetidos
  *  (vi)  condición 1: un trozo ya dañado en disco por una build anterior (vacío/corto o de otro índice) NO cuenta como «tengo» al
  *        arrancar: se vuelve a pedir (hoy cuenta cualquier archivo con nombre de número)
+ *  (c3)  condición 3 de la revisora: el sync se MIDE y se dice en el diagnóstico (`REPOSO t=`: cuántos, máximo y total en ms) y un
+ *        sync en el hilo principal se cuenta (`principal=`), con los recortes que fallaron (`trimFallos=`)
  */
 class AtRestHermanosTest {
     private val dirs = ArrayList<File>()
@@ -106,5 +108,20 @@ class AtRestHermanosTest {
         t.join(); got.addAll(b.drain())
         assertEquals(500, got.size, "500 exactos (sin perder ni repetir)")
         assertEquals(500, got.toSet().size)
+    }
+
+    @Test fun c3_syncMedidoYHiloPrincipalContado() {
+        val c = AtRestStore.Companion::class.java
+        val setHilo = try { c.getMethod("setHiloPrincipal", Thread::class.java) } catch (e: NoSuchMethodException) { null }
+        val linea = try { c.getMethod("syncLinea") } catch (e: NoSuchMethodException) { null }
+        assertTrue(setHilo != null && linea != null, "falta AtRestStore.hiloPrincipal / syncLinea() (cond. 3)")
+        val antes = linea!!.invoke(AtRestStore.Companion) as String
+        val p0 = Regex("principal=(\\d+)").find(antes)?.groupValues?.get(1)?.toInt() ?: -1
+        setHilo!!.invoke(AtRestStore.Companion, Thread.currentThread())
+        try { AtRestStore.replaceSynced(File(tmp(), "x")) { it.write(1) } } finally { setHilo.invoke(AtRestStore.Companion, null) }
+        val l = linea.invoke(AtRestStore.Companion) as String
+        assertTrue(l.startsWith("REPOSO t="), l)
+        assertTrue(Regex("max=\\d+ms").containsMatchIn(l) && l.contains("trimFallos="), l)
+        assertEquals(p0 + 1, Regex("principal=(\\d+)").find(l)!!.groupValues[1].toInt(), "el sync en el hilo principal se cuenta")
     }
 }
