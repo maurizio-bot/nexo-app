@@ -1,5 +1,7 @@
 package com.nexo.ble
 
+import java.io.File
+
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -176,4 +178,16 @@ object ExitReasons {
         val cut = all.lastIndexOf("\n\n", max)
         return if (cut > entry.length) all.substring(0, cut + 1) else all.substring(0, max)
     }
+
+    /** Grande 15 E3 (15_i2_hermanos.md §6): guarda un fallo nuevo en [f]: temporal → fd.sync() → mover → sync de la carpeta
+     *  (AtRestStore.replaceSynced). Antes, si mover fallaba, «plan B» `f.writeText` ENCIMA: un corte a mitad dejaba el informe vacío.
+     *  Ahora nunca se escribe encima: si algo falla queda el informe anterior entero y devuelve false. Lo llama el manejador de fallos
+     *  (CrashLog), que ya está cayendo: el fsync ahí no frena a nadie y es lo que hace que el informe sobreviva. */
+    fun guardarCrash(f: File, entry: String): Boolean = try {
+        AtRestStore.ensurePlain(f) // diag. nx126df3f4: cifrado por una build anterior → no se pisa con basura
+        val old = try { if (f.exists()) f.readText() else null } catch (e: Throwable) { null }
+        val txt = appendCrash(old, entry)
+        AtRestStore.replaceSynced(f) { it.write(txt.toByteArray(Charsets.UTF_8)) }
+        true
+    } catch (e: Throwable) { false }
 }
