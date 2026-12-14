@@ -1,7 +1,10 @@
 # Relé que RETIENE (dice OK y no entrega) — diseño A, 14-12 (pregunta del dueño)
 
-**Caso real** (diag. nx1n36c283, build 3358, 04:08 UTC): pendiente de 4019 min a …a362 por internet con el contacto EN LÍNEA; pendientes de
-30–49 h a …fa78, …707a, …b010, …b0fe; «guardado solo en el par de relés de su etiqueta, sin ✓✓ hace 132 min».
+**Caso real** (diag. nx1n36c283, builds 3358 y 3363): lo de RELÉ son los pendientes de 30–49 h a …fa78, …707a, …b0fe, …c95d y
+«guardado solo en el par de relés de su etiqueta, sin ✓✓ hace 132 min». **…a362 (4019 min) NO es de relé** (revisora 14-12, registro 3363
+04:15 UTC): está en línea por NET y sus pendientes fallan con «Sin clave pública de …a362» (igual …5928, …5117, …f0d0): falta de clave con
+el contacto en línea y nadie la vuelve a pedir. Va aparte, ANTES del código del relé: roja «contacto en línea sin clave → se pide y el
+pendiente sale».
 
 **Causa raíz (código):** (1) `net_publish._sinOk` solo castiga al relé que NO da OK; el que da OK y no entrega queda con puntos de bueno y sigue
 siendo copia. (2) `net_cal.calCheck` pregunta por id a 10 min/1 h/6 h: si el relé LO TIENE responde «esta» y no se hace nada (tenerlo ≠ entregarlo:
