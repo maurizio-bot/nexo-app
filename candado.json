@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "8441a4d0-3e88-5d1d-b6b3-823d6a7891a3",
+   "tema": "S5 Eb",
+   "archivos": [
+    "plugins/",
+    "tests/kotlin/"
+   ],
+   "at": "2026-12-14T23:08:26.701Z",
+   "vivo": "2026-12-14T23:08:26.701Z"
+  }
+ ]
 }
