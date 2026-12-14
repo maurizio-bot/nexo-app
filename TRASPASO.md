@@ -28,6 +28,7 @@
 ## Cola
 0. **Identidad con Google** (dueño 14-12 04:59 MX): diseño `docs/diseños_grandes/identidad_google.md`, en revisión del validador; entra DESPUÉS de cerrar 14 y 15.
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20; `rg` sin cubrir por ks/kf (S2).
+- **A sin sesión (19:18):** A session_011rdCWURSyfzYeeNU2NnMKU archivada sin trabajo FOCO (8, 9 diag y 12 hechos). Abrir A nueva cuando 14 cierre y haya cola. B nueva = session_011rdCWTAhwQMLNqjNRupK37: lanza la rev única de 14 (claude/g14-e6a-c9 + arreglo D3); la publica la revisora por orden del dueño (validador CONFIRMÓ, APROBACIONES:268). rev/cbfd93c de A: descartada (sin D3).
 ## Esperando al dueño
 - Textos S7 `_onCode` · registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d.
 - Ramas viejas: SÍ del dueño 01:35; lista de 85 en `docs/historial/ramas_borradas_14-12.txt`; el borrado lo niegan proxy y modo auto (modo «Default» o borrarlas en GitHub).
