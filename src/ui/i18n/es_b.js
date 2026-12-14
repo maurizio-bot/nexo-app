@@ -698,4 +698,11 @@ export default {
   grp_leg_unverified: "sin verificar",
   grp_leg_nomark: "Sin marca: que actualice Nexbeat",
   grp_leg_oldbridge: "Sin ruta segura: que actualice Nexbeat",
+  fx3_pinviejo_title: "Cambia tu PIN de Fénix",
+  fx3_pinviejo_body: "Tu PIN es de un formato anterior y ya no protege la copia de tu cuenta en Google, así que la hemos quitado de ahí. Pon un PIN nuevo (8 cifras o más) y la copia vuelve sola.",
+  fx3_pinviejo_g: "Mientras, puedes recuperar tu cuenta con tus guardianes.",
+  fx3_pinviejo_sing: "Mientras, si cambias de teléfono no podrás recuperar tu cuenta con el PIN.",
+  fx3_pinviejo_cambiar: "Cambiar PIN",
+  fx3_pinviejo_luego: "Ahora no",
+  ci_aj_pinviejo: "Copia en Google en pausa: tu PIN de Fénix es de un formato anterior.",
 };

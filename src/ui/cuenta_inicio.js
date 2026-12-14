@@ -16,7 +16,7 @@
  * Prueba: tests/sim/copiacuenta.js; candado: tests/sim/copiacandado.js.
  */
 import { t } from './i18n.js';
-import { fenixPinEsperaTexto } from './fenix_aviso_ui.js'; // 07-12: a qué hora se puede volver a probar el PIN
+import { fenixPinEsperaTexto, fenixPinSetup } from './fenix_aviso_ui.js'; // 07-12: a qué hora se puede volver a probar el PIN
 import { copiaNativa, copiaEstado, copiaCrear, copiaApagar, copiaSync, bsMirar, olvidarRestos, restaurarDesdeBS, elegirCopia, restaurarDesdeArchivo, bsAbrirConCandado } from '../fenix/copia_cuenta.js';
 
 var K_FENIX = 'nexbeat_fenix_al_abrir', K_BS = 'nexbeat_bs_candado', PASS_MIN = 8;
@@ -298,15 +298,25 @@ export function copiaPantallaCrear(listo) {
 }
 
 /** Ajustes → Copia de seguridad: el interruptor «Copia en este teléfono» (apagado por defecto) y su estado. */
+// P-21 D (texto APROBADO por el dueño 13-12): mientras el PIN de Fénix sea del formato anterior, la copia de Google está en pausa
+function _pinViejoLinea(st, rehacer) {
+  if (!copiaEstado().pinViejo) return;
+  var row = document.createElement('div'); row.className = 'nx-sub nexo-copia-pinviejo'; row.style.marginTop = '6px';
+  row.textContent = t('ci_aj_pinviejo', 'Copia en Google en pausa: tu PIN de Fénix es de un formato anterior.') + ' ';
+  var b = document.createElement('button'); b.className = 'nx-btn'; b.textContent = t('fx3_pinviejo_cambiar', 'Cambiar PIN');
+  b.onclick = function() { fenixPinSetup(function(ok) { if (ok) copiaSync().catch(function() {}).then(function() { if (rehacer) rehacer(); }); }); };
+  row.appendChild(b); st.appendChild(row);
+}
 export function copiaAjustes(sheet) {
   var st = sheet && sheet.querySelector('#nexo-copia-status'), box = sheet && sheet.querySelector('#nexo-copia-on');
   if (!st || !box) return;
-  if (!copiaNativa().guardar) { st.textContent = t('ci_aj_sin', 'Esta versión de Nexbeat aún no permite la copia.') + (copiaEstado().sinCandado ? ' ' + t('ci_aj_google_proteger', 'Para guardar tu cuenta en Google, primero protégela: pon un PIN de Fénix o elige contactos que la cuiden. Así nadie más puede abrirla.') : ''); box.disabled = true; return; }
+  if (!copiaNativa().guardar) { st.textContent = t('ci_aj_sin', 'Esta versión de Nexbeat aún no permite la copia.') + (copiaEstado().sinCandado ? ' ' + t('ci_aj_google_proteger', 'Para guardar tu cuenta en Google, primero protégela: pon un PIN de Fénix o elige contactos que la cuiden. Así nadie más puede abrirla.') : ''); _pinViejoLinea(st); box.disabled = true; return; }
   var pinta = function(msg) {
     var e = copiaEstado(); box.checked = e.on;
     // 3247 (E): sin PIN de Fénix ni guardianes la cuenta ya no va a Google: se dice cómo hacer que vaya (protegerla primero)
     var gA = e.sinCandado ? ' ' + t('ci_aj_google_proteger', 'Para guardar tu cuenta en Google, primero protégela: pon un PIN de Fénix o elige contactos que la cuiden. Así nadie más puede abrirla.') : '';
     st.textContent = (msg || (e.perdido ? t('ci_perdida_t', '⚠️ La copia de tu cuenta ya no se actualiza') : e.hay ? t('ci_aj_hay', '✅ Tienes una copia con contraseña en este teléfono; se actualiza sola.') : t('ci_aj_no', 'Aún no tienes una copia con contraseña. Con ella, si reinstalas Nexbeat vuelves en segundos.'))) + gA;
+    _pinViejoLinea(st, function() { pinta(); });
   };
   pinta();
   box.onchange = function() {

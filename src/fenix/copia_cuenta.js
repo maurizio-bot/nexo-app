@@ -18,7 +18,7 @@ import { cuentaSerializar, cuentaEscribir, cuentaValida } from './cuenta_datos.j
 import { llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
 import { fxPinKey, fxPinA2 } from './fenix_regla.js';
 
-var FILE = 'nexo_copia.json', NOMBRE = 'Nexbeat-cuenta.nexbeat', RESET_MS = 7 * 86400000, TICK_MS = 60000;
+var FILE = 'nexo_copia.json', NOMBRE = 'Nexbeat-cuenta.nexbeat', RESET_MS = 7 * 86400000, TICK_MS = 60000, PINVIEJO_MS = 86400000;
 var _st = null, _busy = false, _timer = null, _deb = null, _bi = null, _sinGoogle = false; // _sinGoogle: solo en esta sesión de la app
 
 function _pl() { return _plugin(); }
@@ -33,7 +33,16 @@ export function copiaResetMark() { if (!_st) { _loadSt().catch(function() {}); r
 /** Estado para la pantalla: { on (interruptor), hay, perdido, uri } */
 export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay: on && !!_st.uri, perdido: on && !!_st.perdido, uri: (on && _st.uri) || '', googleAbierta: !!(_st && _st.bsAbierta),
   // 3247 (E): hay Google pero la cuenta no va porque no tiene PIN de Fénix ni guardianes (Ajustes dice que primero la proteja)
-  sinCandado: !!(_st && _st.bsHash === 'sin-candado' && !_candado(_bi || window.bleInterface || null)) }; }
+  sinCandado: !!(_st && _st.bsHash === 'sin-candado' && !_candado(_bi || window.bleInterface || null)),
+  // P-21 D: PIN de Fénix del formato anterior (PBKDF2): la copia de Google está en pausa hasta cambiarlo (Ajustes lo dice)
+  pinViejo: !_sinGoogle && copiaNativa().bs && _pinViejo(_bi || window.bleInterface || null) }; }
+
+// P-21 (decisión D, tarjeta aprobada por el dueño 13-12): ¿el PIN de Fénix es del perfil viejo PBKDF2? Ese PIN ya no cierra lo de Google
+// (_candado) y la vía «PIN + Google» se pierde sin que el dueño lo sepa: hay que decírselo para que lo cambie (siempre las dos vías)
+function _pinViejo(bi) {
+  var pz = bi && bi.fenix && bi.fenix.pz;
+  return !!(pz && /^[0-9a-f]{64}$/.test(pz.kp || '') && Number(pz.i) > 0 && !fxPinA2(pz.i));
+}
 
 // Seguridad 07-12 (B): con qué se cierra lo de Google: el PIN de Fénix (su a2, sal y perfil) y/o K_bt (la parte en persona de los
 // guardianes). null si la cuenta no tiene ni lo uno ni lo otro (entonces Google la abre sin preguntar, como antes)
@@ -86,6 +95,12 @@ export async function copiaSync() {
         if (b0 && b0.ok) { st.bsHash = 'sin-candado'; st.bsAbierta = false; hecho.google = 'sin candado'; console.log('[COPIA] Sin PIN de Fénix ni guardianes: la cuenta no va a Google' + (nuestras.length ? ' (borrada la copia abierta de antes)' : '')); }
         else console.warn('[COPIA] No se pudo borrar la copia abierta de Google: ' + ((b0 && b0.error) || '?'));
       } else if (r0 && r0.disponible === false) _sinGoogle = true;
+    }
+    // P-21 D: con el PIN viejo y Google, aviso para cambiarlo como mucho 1 vez al día («Ahora no» = hasta mañana) mientras siga así
+    if (_pinViejo(_bi) && copiaNativa().bs && !buscando && !_sinGoogle && Date.now() - (st.pvAt || 0) >= PINVIEJO_MS) {
+      var rp = await pl.bsLeer().catch(function() { return null; }); // sin Google no hay vía «PIN + Google» que perder: nada que decir
+      if (rp && rp.disponible) { st.pvAt = Date.now(); try { window.dispatchEvent(new CustomEvent('nexo:copia:pinviejo', { detail: { guardianes: !!(cd && cd.kb) } })); } catch (e3) {} }
+      else if (rp && rp.disponible === false) _sinGoogle = true;
     }
     // Google Block Store
     if (cd && copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || st.bsV !== 3)) {

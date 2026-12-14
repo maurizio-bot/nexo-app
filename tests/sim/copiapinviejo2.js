@@ -7,7 +7,7 @@ const { importSrc } = require('./srcmod');
   const r = { prueba: 'copiapinviejo2' }, fallos = [];
   const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + info : '')); };
   let clock = Date.now(); Date.now = () => clock;
-  const files = new Map(); let bs = {}; const avisos = [];
+  const files = new Map([['nexo_e2e_identity.json', '{"pub":"x","priv":"y"}']]); let bs = {}; const avisos = [];
   global.window = global; global.CustomEvent = class { constructor(n, o) { this.type = n; this.detail = o && o.detail; } };
   global.dispatchEvent = (e) => { if (e && e.type === 'nexo:copia:pinviejo') avisos.push(e.detail); return true; };
   global.addEventListener = () => {};

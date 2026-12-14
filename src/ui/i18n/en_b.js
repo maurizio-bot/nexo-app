@@ -697,4 +697,11 @@ export default {
   grp_leg_unverified: "unverified",
   grp_leg_nomark: "No mark: needs to update Nexbeat",
   grp_leg_oldbridge: "No secure route: needs to update Nexbeat",
+  fx3_pinviejo_title: "Change your Fénix PIN",
+  fx3_pinviejo_body: "Your PIN uses an older format and no longer protects your account backup in Google, so we removed it from there. Set a new PIN (8 digits or more) and the backup comes back on its own.",
+  fx3_pinviejo_g: "Meanwhile, you can recover your account with your guardians.",
+  fx3_pinviejo_sing: "Meanwhile, if you change phones you won't be able to recover your account with the PIN.",
+  fx3_pinviejo_cambiar: "Change PIN",
+  fx3_pinviejo_luego: "Not now",
+  ci_aj_pinviejo: "Google backup paused: your Fénix PIN uses an older format.",
 };

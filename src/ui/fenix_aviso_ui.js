@@ -60,6 +60,19 @@ export function fenixPinSetup(done) {
   });
 }
 
+// P-21 D (tarjeta APROBADA por el dueño 13-12): el PIN de Fénix es del formato anterior (PBKDF2) y la copia de Google se quitó (se
+// probaría fuera de línea en horas). Se dice y se ofrece cambiarlo: con el PIN nuevo la copia vuelve sola (copia_cuenta.copiaSync).
+// «Ahora no» = hasta mañana (copiaSync avisa como mucho 1 vez cada 24 h)
+export function copiaPinViejoAviso(d) {
+  var fin = (d && d.guardianes) ? t('fx3_pinviejo_g', 'Mientras, puedes recuperar tu cuenta con tus guardianes.')
+    : t('fx3_pinviejo_sing', 'Mientras, si cambias de teléfono no podrás recuperar tu cuenta con el PIN.');
+  return _ask('nexo-copia-pinviejo', t('fx3_pinviejo_title', 'Cambia tu PIN de Fénix'),
+    t('fx3_pinviejo_body', 'Tu PIN es de un formato anterior y ya no protege la copia de tu cuenta en Google, así que la hemos quitado de ahí. Pon un PIN nuevo (8 cifras o más) y la copia vuelve sola.') + ' ' + fin, [
+      { label: t('fx3_pinviejo_cambiar', 'Cambiar PIN'), primary: true, go: function() { fenixPinSetup(function(ok) { if (ok) try { window.dispatchEvent(new CustomEvent('nexo:copia:cambio')); } catch (e) {} }); } },
+      { label: t('fx3_pinviejo_luego', 'Ahora no') },
+    ]);
+}
+
 function _onAviso(d) {
   var fx = _fx();
   if (!fx || !d || !d.rd) return;
@@ -153,4 +166,5 @@ if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {
   window.addEventListener('nexo:fenix:aviso', function(e) { _onAviso(e && e.detail); });
   window.addEventListener('nexo:fenix:vetoed', function(e) { _onVetoed(e && e.detail); });
   window.addEventListener('nexo:fenix:recovery', function(e) { _onRecovery(e && e.detail); });
+  window.addEventListener('nexo:copia:pinviejo', function(e) { copiaPinViejoAviso(e && e.detail); });
 }
