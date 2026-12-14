@@ -7,9 +7,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Fénix más seguro: para ayudar a recuperar una cuenta comparas un código de 6 cifras; borrar un contacto quita su papel de guardián; los intentos del PIN los cuenta el chip.
-- Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo.
-- Más seguridad por Bluetooth: un teléfono que se hace pasar por un contacto ya no se queda con sus mensajes.
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -20,9 +21,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Fénix más seguro: al ayudar a alguien a recuperar su cuenta, comparas un código de 6 cifras con su teléfono antes de darle tu parte; borrar un contacto quita su papel de guardián; el tope de intentos del PIN lo cuenta el chip del teléfono.
-- Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo para que tu copia en Google vuelva a protegerse.
-- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos (con su ID, su anuncio o su clave) ya no se queda con sus mensajes; solo una prueba firmada lo enlaza.
+- Fénix más seguro: para ayudar a recuperar una cuenta comparas un código de 6 cifras; borrar un contacto quita su papel de guardián; los intentos del PIN los cuenta el chip.
+- Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo.
+- Más seguridad por Bluetooth: un teléfono que se hace pasar por un contacto ya no se queda con sus mensajes.
 </es-419>
 <!-- /APK -->
 
