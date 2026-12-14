@@ -103,6 +103,16 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
   (en el acto, 'arranque') · `ble_native_events.js:164` (en el acto, 'nativo_enlace') · `ble_link_view.js:248` (retraso 0/500 según
   `seeded`, 'vista_enlace') · `ble_interface.js:357` (en el acto, 'interfaz'). Roja: avisar.js (i) suma los 5 archivos de L2;
   falsos de pruebas que copian estos métodos reciben `_avisar` (subagente revisa hermanos antes de subir).
+  **E4 L3 (B, 14-12 06:35; L2 en CI rev/9147cde):** los 14 sitios que quedan (git grep 14-12), mismo patrón y condiciones (solo anotar
+  causa; cada sitio conserva su retraso, su try/catch y su objeto `self`/`bi`/`ble`; sin juntar; por `_resendPendingMessages`):
+  `ble_ack.js:854` (setTimeout 300, 'ack_recibido') · `ble_ack_incoming.js:711` ('sync_sesion') · `ble_callroute.js:89` (1500, 'fin_llamada')
+  · `ble_connections.js:242` ('kick_par') · `ble_contacts.js:313` ('contacto_unido') · `ble_messages.js:41` ('vaciar_todo') ·
+  `calidad_live.js:144` ('cambio_camino') · `chat_nav.js:351` ('tirar_refrescar') · `chat_stream.js:750` (500, 'puente_sin_ok') ·
+  `envio_estado.js:255` ('reintento_manual') · `resync.js:165` ('resync') · `main_chats.js:294` ('peer_listo') · `net_tor.js:178`
+  (0, 'tor_caido') · `fenix_entorno.js:581` ('fenix_registro'). Los que llaman sobre otro objeto (`bi`, `ble`, `window.NEXO.app.bleInterface`)
+  usan `typeof x._avisar === 'function' ? x._avisar(nx, m) : x._resendPendingMessages(nx)` (falsos de pruebas sin `_avisar` siguen igual).
+  Roja: avisar.js (i) — en todo `src/` solo `ble_messages.js` (definición y `_avisar`) nombra `_resendPendingMessages(` fuera de esa guarda;
+  cada motivo aparece una vez. Con L3, E4 queda cerrada (un solo punto de entrada con causa anotada).
 - **E5** gemelo Kotlin `RutaElegir.kt` con `tests/vectores/elegir.json` (como `RelayPolicy.kt`); `OutboxBle`/`NetOutbox` ejecutan su plan.
 - **E6** sacar política de `lan.canReach()` (`lan.js:166`) y de `net_link.canReach`: solo dicen «llego/no llego».
 
