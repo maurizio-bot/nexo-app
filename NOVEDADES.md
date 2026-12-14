@@ -30,6 +30,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3420 (14-12-2026)
+- Con la app cerrada, los mensajes pendientes eligen el camino con las mismas reglas que con la app abierta (por ejemplo, Wi-Fi local antes que Bluetooth cuando hay los dos), sin dejar de probar ninguno.
+
 ### APK 3418 (14-12-2026)
 - Con la app cerrada, los mensajes pendientes se reintentan con las mismas esperas que con la app abierta (y nunca más tarde que antes), y dos teléfonos ya no reintentan exactamente a la vez.
 
