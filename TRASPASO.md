@@ -5,8 +5,10 @@
 **Esquema:** revisora aprueba; seguridad, cifrado, firmas, puente y caminos además CONFIRMADO del validador `session_011rdCWWCa8NShqfkZQLK3p6` en `docs/APROBACIONES.md`. Relevo a ~150 000 tokens.
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 13-12-2026 21:18 México · por la revisora `session_011rdCWTPPReAACGoQ72mMUK` (relevo de session_011rdCWTWfyENsbrSUqEmh9t).
+**Escrito:** 13-12-2026 21:25 México · por la revisora saliente `session_011rdCWTPPReAACGoQ72mMUK` (relevo por contexto). Revisora nueva: la abre ella con «Sigue revisora».
 Sesiones: **A** `session_011rdCWXaHPFqZp8P8QekwAu` · **B** `session_011rdCWWopBc6vXHbxSQbicc` (la ÚNICA B; nunca abrir una segunda).
+**Revisora, cada vuelta (send_later 10 min):** list_sessions A/B (¿bloqueadas, quietas > 5 min, texto en el chat?) · contexto de A, B y el suyo con get_session → relevo a 150 000, nunca después · gh run list (rev/*) · diffs nuevos con casos hermanos · notas en APROBACIONES desde un worktree. A y B solo le escriben a ella; si algo pidiera permiso del dueño, va en commit/TRASPASO.
+- CI pendiente: A mandó rev/52a0586 (cola cruzada) y rev/f3348ea (S2) ~21:20; S7 P-24 = 83ebc72 (falta revisar el diff; Kotlin lo valida el CI).
 ## Ahora (reparto sin archivos compartidos)
 - **A:** cola cruzada `claude/cola-cruzada-1797204023` = 4e17c6c (camino de red; cond. 7 hecha) → `subir.js revisar` → APROBADO + CONFIRMADO. S2 `claude/s2-e1control-1797192970` = fb8aafe → igual. **S7 código** `claude/s7a-fenixfq-1797212156` = 9c23f56 (rojas CONFIRMADAS d22f42c; P-21 + tarjeta PIN viejo con texto aprobado 3d6e60f hechos; faltan P-18, P-22/25, P-24, fq).
 - **B (en orden):** S4 `claude/s4-reapunte-1797204252` = 964d103 (CAMBIOS c6ffda0 hechas, vistas) → revisar → APROBADO + CONFIRMADO → tren. btoffpromesa `claude/btoffpromesa-1797214955` = b09908d (vista; falta el texto «me hago visible» aprobado 3d6e60f) → revisar. cobertura `claude/cobertura-tiempos-1797210115` = 61e9a09 (vista; falta medición cond. 2). Luego cierres `claude/cierres-1797215706` = 214fcd2 (+ importance ≤ 0 = problema) → S6 `claude/s6-diag-1797217708` = b2a6a31 (parte 1 vista; parte 2: [KX]/_nameOf, cond. 4, crudo con consentimiento, P-31 7 días). `claude/cierres-imp-1797217906` duplica cierres: no se usa.
