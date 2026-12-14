@@ -1,6 +1,6 @@
 # Nexbeat — Estado por área (% recalculados 09-12-2026 con `tools/areas_calc.py`; «Orden de trabajo» y lista 🔴 al día 10-12)
 
-> **Estado del documento (09-12):** VIGENTE · tipo: estado/avance + orden de trabajo · al día 14-12 (APK 3399; % de seguridad recalculado con el privado) · índice de todos los documentos: `docs/INDICE.md`
+> **Estado del documento (09-12):** VIGENTE · tipo: estado/avance + orden de trabajo · al día 14-12 (APK 3406: S7 Fénix ✅; % de seguridad recalculado con el privado) · índice de todos los documentos: `docs/INDICE.md`
 
 **Método:** cada área cuenta sus bloques de trabajo grandes sin repetir (se quitan los que dejó viejos una build posterior o la regla
 «no se arreglan versiones viejas»); peso grande ×3, mediano ×2, pequeño ×1; «en prueba del dueño» cuenta 80 %; % = hecho / (hecho + falta).
