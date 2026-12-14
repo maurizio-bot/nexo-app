@@ -16,7 +16,7 @@
 import { _plugin, _nid, _load, _save, _sha } from './fenix_util.js';
 import { cuentaSerializar, cuentaEscribir, cuentaValida } from './cuenta_datos.js';
 import { llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
-import { fxPinKey } from './fenix_regla.js';
+import { fxPinKey, fxPinA2 } from './fenix_regla.js';
 
 var FILE = 'nexo_copia.json', NOMBRE = 'Nexbeat-cuenta.nexbeat', RESET_MS = 7 * 86400000, TICK_MS = 60000;
 var _st = null, _busy = false, _timer = null, _deb = null, _bi = null, _sinGoogle = false; // _sinGoogle: solo en esta sesión de la app
@@ -39,7 +39,9 @@ export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay
 // guardianes). null si la cuenta no tiene ni lo uno ni lo otro (entonces Google la abre sin preguntar, como antes)
 function _candado(bi) {
   var fx = bi && bi.fenix, s = fx && fx.state, pz = fx && fx.pz, c = {};
-  if (pz && /^[0-9a-f]{64}$/.test(pz.kp || '') && /^[0-9a-f]{32}$/.test(pz.s || '') && pz.i > 0) c.pin = { s: pz.s, i: pz.i, a2: pz.kp };
+  // P-21 (decisión D): el PIN con perfil PBKDF2 no cierra lo de Google (se probaría fuera de línea en horas): sin guardianes, como sin
+  // candado (lo subido se borra); al poner el PIN nuevo (Argon2id) se reescribe todo
+  if (pz && /^[0-9a-f]{64}$/.test(pz.kp || '') && /^[0-9a-f]{32}$/.test(pz.s || '') && fxPinA2(pz.i)) c.pin = { s: pz.s, i: pz.i, a2: pz.kp };
   if (s && /^[0-9a-f]{64}$/.test(s.kb || '') && Object.keys(s.nodes || {}).some(function(g) { return !s.nodes[g].lost; })) c.kb = s.kb;
   return (c.pin || c.kb) ? c : null;
 }
@@ -69,7 +71,8 @@ export async function copiaSync() {
     if (cd && !st.M) st.M = llaveNueva();
     // Prueba destructiva 3248 (N4/A4): L solo vive con candado y es NUEVA (la de antes del candado iba en claro en Google, v1): sin candado se
     // borra; al ponerlo, se estrena una (st.Lc) y lo de Google se reescribe con ella
-    if (!cd) { delete st.L; delete st.Lc; } else if (st.Lc !== 1) { st.L = llaveNueva(); st.Lc = 1; st.bsHash = ''; }
+    // P-21 (v3): L ya no existe; lo escrito en v1/v2 (L en claro) se reescribe una vez en v3 (st.bsV)
+    delete st.L; delete st.Lc;
     var h = await _sha(JSON.stringify(acc)), hBS = await _sha(h + '|' + cdH);
     var fx = _bi.fenix, buscando = !!(fx && fx.recovery); // recuperando con Fénix: no pisar lo que haya en Google
     // Prueba destructiva 3247 (decisión E del dueño): SIN PIN de Fénix ni guardianes, la cuenta NO sube a Google (antes subía con L en claro
@@ -85,14 +88,13 @@ export async function copiaSync() {
       } else if (r0 && r0.disponible === false) _sinGoogle = true;
     }
     // Google Block Store
-    if (cd && copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || !st.L)) {
+    if (cd && copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || st.bsV !== 3)) {
       var r = await pl.bsLeer().catch(function() { return null; });
       if (r && r.disponible) {
-        if (!st.L) st.L = llaveNueva();
-        var e = await entradasBS(acc, st.L, cd, st.M);
+        var e = await entradasBS(acc, null, cd, st.M);
         var viejas = Object.keys(r.entradas || {}).filter(function(k) { return /^nexbeat_/.test(k) && !(k in e.entradas); });
         var g = await pl.bsGuardar({ entradas: e.entradas, borrar: viejas }).catch(function(err) { return { ok: false, error: String(err && err.message || err) }; });
-        if (g && g.ok) { st.bsHash = hBS; st.bsAbierta = !e.candado; hecho.google = e.grande ? 'llave' : 'cuenta'; console.log('[COPIA] Google Block Store al día (' + (e.grande ? 'solo la llave: la cuenta no cabe' : e.trozos + ' trozos') + (g.nube ? ', con copia en la nube cifrada de extremo a extremo' : ', solo en este teléfono') + ')'); }
+        if (g && g.ok) { st.bsHash = hBS; st.bsV = 3; st.bsAbierta = !e.candado; hecho.google = e.grande ? 'llave' : 'cuenta'; console.log('[COPIA] Google Block Store al día (' + (e.grande ? 'solo la llave: la cuenta no cabe' : e.trozos + ' trozos') + (g.nube ? ', con copia en la nube cifrada de extremo a extremo' : ', solo en este teléfono') + ')'); }
         else console.warn('[COPIA] Block Store no guardó: ' + ((g && g.error) || '?'));
       } else if (r && r.disponible === false) { _sinGoogle = true; console.log('[COPIA] Sin servicios de Google: sin copia en Google (' + (r.error || 'no disponible') + ')'); }
     }
