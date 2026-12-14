@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "a9c61f37-f93e-580e-8f55-94caf3729934",
+   "tema": "merge guardas FOCO",
+   "archivos": [
+    "tests/sim/subir.js",
+    "tests/sim/huella.js"
+   ],
+   "at": "2026-12-14T13:38:36.438Z",
+   "vivo": "2026-12-14T13:38:36.438Z"
+  }
+ ]
 }
