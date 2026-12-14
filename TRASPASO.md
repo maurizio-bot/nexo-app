@@ -7,11 +7,11 @@
 **Sin trenes (coordinador 14-12 00:07, CLAUDE.md):** verde + APROBADO se publica al momento · validador solo seguridad/cifrado/puente/rutas · ≤ 60 min entre APK (hora en APROBACIONES; si no, causa y arreglo) · ctx propio = total − 100k; relevo 150k propios (A/B), 140k (revisora); a 130k propios aviso al coordinador, él abre · A cierra chicos/medianos uno por APK · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 14-12-2026 01:42 México · por la revisora `session_011rdCWWMMjCyeRLF2mnmq9T` (profundidad 8/8: sin create_session ni send_later; el dueño abre la revisora nueva con «sigue»). APROBACIONES leídas hasta cdf3763e. A `session_011rdCWVoRr3LbdVuXrhLf1n` (~155k propio, RELEVO pedido: abre su sucesora él mismo, prof. 7) · B `session_011rdCWTGc9AP4UDgyudCsr9` (raíz, ~80k propio). Validador `session_011rdCWWCa8NShqfkZQLK3p6`. Coordinador `…W9CUhzxyEJt6UM64j` TERMINÓ.
-- **Al arrancar, revisora nueva:** manda tu id a A y B; archiva `…WMMjCyeRLF2mnmq9T`; cuando A mande el id de su sucesora, archiva la A vieja en ese turno.
+**Escrito:** 14-12-2026 02:08 México · por la revisora `session_011rdCWXcf1QWgtTZgEwWnd3` (raíz, prof. 0: puede create_session y send_later). APROBACIONES leídas hasta aa2d09a. A `session_011rdCWW98GRXWhWSTHE1vVf` (prof. 8: sin send_later; la revisora le pone los avisos de CI) · B `session_011rdCWXJAWQV9mKZuEy1u67`. Validador `session_011rdCWWCa8NShqfkZQLK3p6`. Sesiones vivas: 1 revisora, 1 A, 1 B (viejas archivadas 01:42–01:55).
+- **Aviso de CI puesto por la revisora:** trig_01YFaxrZot1dVb3WnFm1tKng 08:45 UTC (rev/9dc23c8 S7 y rev/622752b 14 E2+E3).
 - **Orden:** chicos 8, 9 (A) → seguridad (15 + cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 ## Ahora — A (actualizaciones)
-- **S7** `claude/s7a-fenixfq-1797212156` = f547006 (CAMBIOS 1–4 + StrongBox→TEE + «LLAVE», zona verde): candado `tomar` (src/fenix/ + FenixOprf.kt) → juntar NEXOCHAT (NOVEDADES: bloque = lo de NEXOCHAT + las 2 líneas de Fénix) → zona → `subir.js revisar` → APROBADO + CONFIRMADO → publicar. Duda abierta: «fe» exige ya deviceId; textos (5) al coordinador.
+- **S7** rev/9dc23c8 CI verde pero **CAMBIOS aa2d09a**: `FenixOprfNivel.kt:17` trata UnrecoverableKeyException (también pasajera) como llave mala → borra una llave buena al recuperar; mirar causa KeyStoreException (API 33+), en 31-32 no borrar; roja primero + 3 menores. Va tras S2 btcopias. Textos (5) al dueño.
 - **S2** rev/a10ad1a #3375 ROJO btcopias (C2: 6 copias, tope 4; kx tardío + «Envio nativo fallo» con MTU 23; pasaba sin NEXOCHAT #3368 → mezcla S2 kx con kf/c1 × S4). Parche a medias en la rama: `docs/wip/s2_btcopias.patch` (ble_ack.js + btcopias.js, sin zona): `git apply`, causa raíz, zona, borrar el parche, revisar.
 - **«Sin clave» por NET** (diag. 3377 01:10: …5928 ENL+ NET y «Sin clave pública… pendiente» 181 min; …a362, …f0d0, …c8e2) → PRIMERO tras S7, roja antes. Junto: diag_anon «g…ldhs» = grupo llamado «3» (paso 3 de `src/ui/diag_anon.js` reemplaza nombres como palabra; diseño corto a la revisora: anonimizar en los campos al armar + global solo ≥ 3 con letras; roja grupo «3» + contacto «Al») y cuadre «✓✓ en 1 s pero 95 % (NET)». Diag al privado.
 - **Chico 8** «no probó» `claude/noprobo-1797229998` (roja noprobo + casos hermanos; ver su último commit/estado) · **chico 9** tablet ab2f `claude/escaneo-ab2f-1797175237`.
@@ -22,9 +22,9 @@
 - **Candado B7 (máx. 2 patrones):** los grandes tocan src/ + plugins/ + tests/: tomar «*» SOLO para cada revisar/publicar y soltarlo al momento.
 - **14 E4a** diseño APROBADO b57b787 (4 cond.), falta CONFIRMADO; caso medido: diag. 3377 01:10 (6 archivos A MEDIAS al 1 %, «Ventana sin ACK con el enlace caído» con internet). Plan sin código aún: calendario `respaldo({tipo:'ARCHIVO', espera})` + `respaldoAvance` en cada ACK del flujo (ble_ack outgoingStreams); al vencer, marca `sin:'ble'` para ese contacto/msgId en `_rutaHechos` y fuerza ESE msgId en `_resendPendingMessages` (hoy lo salta por «stream activo»), así elegir() elige lan/net y el reenvío de siempre aplica tope, troceo y .part (cond. 1 y 3); el flujo BLE no se aborta (cond. 2: el receptor descarta duplicado por msgId, comprobarlo); app oculta por el latido de net (cond. 4). Roja R_m en un sim de dos teléfonos (como deadbt.js): enlace BLE cae a mitad de archivo con internet → sale por el buzón de archivos; R_n ✓✓ → nada; con Wi-Fi local → lan.
 - Luego: 15 E3 → 17 → 16.
-- Revisora: la abre el dueño (la de prof. 8 ya archivada); B es raíz: si la revisora pide RELEVO, B abre la nueva.
+- Revisora raíz: si pide RELEVO, ella abre la nueva.
 ## Publicado
-- APK 3380 (15 E2) publicada y verde (CI NEXOCHAT #3380, 07:26 UTC; AREAS eda464e).
+- **Paro de CI 07:19–07:46 UTC (causa raíz, APROBACIONES):** el candado se tenía durante TODO el paquete (A con src/fenix/ mientras hacía zona y relevo) y B necesita «*» para revisar/publicar → B esperó ~25 min. Arreglo: A y B toman el candado SOLO para el `subir.js revisar`/`publicar` y lo sueltan al instante; zona y código sin candado (worktree propio).
 - APK 3370 (S4) 05:17 UTC · 3377 (15 E1) 06:33 UTC · **3380 (15 E2) 07:26 UTC**. Siguiente APK vence 08:26 UTC (02:26 México).
 ## Cola (tras lo de Ahora)
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20.
@@ -32,5 +32,5 @@
 - Textos S7 `_onCode` (nombre vs NEXO ID, «Esperando su código…», «POR INTERNET») · registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d.
 - **Ramas viejas:** el dueño dijo SÍ (14-12 01:35); lista de 85 con su sha en `docs/historial/ramas_borradas_14-12.txt` (cdf3763e). El borrado lo niegan el proxy (API 403) y el modo auto: hace falta modo «Default» o que el dueño las borre en GitHub.
 ## Cuidado
-- Lote de bloqueos f036743: gancho de silencio activo, B17 aviso + B17b, B7 candado por paquete en subir.js (máx. 2 patrones: «src/» choca con «src/fenix/»).
+- Lote de bloqueos f036743: gancho de silencio activo, B17 aviso + B17b, B7 candado por paquete en subir.js (máx. 2 patrones; «*» de B choca con todo → candado solo en el momento de subir).
 - Publicar herramientas/docs: [skip ci] también en el mensaje del MERGE. Diseño → revisora ANTES de código. Commit y push separados. Revisión de paquetes grandes con subagente.
