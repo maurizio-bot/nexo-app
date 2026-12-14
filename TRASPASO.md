@@ -13,12 +13,13 @@
 - **S2** arreglo de raíz b5ce7bf (capas_guard + `_addNewDevice` ya no abre «Agregar»; roja panelcapas.js) → CI rev/a10ad1a (aviso 06:40 UTC) → verde: APROBADO + CONFIRMADO → publicar.
 - **Relés v2** `claude/releretiene-1797227695` (candado net_cal + net_publish) en 2 etapas: E1 detección/veredicto/reenvío L∩S (cond. 1–7) · E2 `ql`/`lr`/`le` (cond. 8–11). Suelta net_cal al entrar E1 a CI → avisar a B (14 E3).
 - Luego: sin clave por NET → btoffpromesa 45e655a → chicos → cierres 214fcd2 → S6 b2a6a31.
-## Ahora — B (grandes)
-- **15 E1** rev/b7f22bc (APROBADO 7e693ae + CONFIRMADO 96514a1) → verde: publicar.
-- **14 E2** rev/52e0665 → verde: APROBADO + CONFIRMADO (caminos) → publicar.
-- **15 E2** bfa928b + cond. 9 → CI rev/8e6d931 (aviso 06:45 UTC); APROBADO 7d9cebd, CONFIRMADO pedido.
-- **14 E3** diseño APROBADO bc2ec8c (3 cond.), CONFIRMADO pedido; rojas cal_respaldo.js (13c9489) y `Calendario.respaldo` puro; **net_cal.js solo cuando A lo suelte**.
-- Luego: roja «archivo atascado con app oculta» (14 E4) → 15 E3 → 16.
+## Ahora — B (grandes) · relevo de session_011rdCWTSG4nk4C1n9rLgaRo (14-12 00:20 México, ctx ~145k)
+- **15 E1 PUBLICADO** NEXOCHAT 41cc419 (CI con aviso 06:38 UTC trig_017x4s4KonfhT9M8w8av25Eb → la sucesora pone el suyo): verde → AREAS «tren 9 (APK N): 15 E1» + TRASPASO [skip ci] (B26).
+- **15 E2** `claude/g15-e2-1797226598` (bfa928b + cond. 9 8e6d9315; APROBADO 7d9cebd) CI rev/8e6d931 (aviso 06:45 UTC) → verde + CONFIRMADO validador → re-revisar con NEXOCHAT (E1 ya dentro) → publicar. rev/4accac0 DESCARTADA.
+- **14 E2** rev/52e0665 #3372 ROJO: deadbt.js `con_internet_elige_internet=false` (log «[RUTA] Bluetooth con nx…: INVALIDO (FALLO, por identidad)»). El mock de deadbt no da `net._metered` (h.costo vacío), así que NO es la regla «gratis primero»: mirar qué devuelve `_resolveDeviceIdForNexoId` (dev1) con sinProbar.ble/proven de S4 en `_rutaHechos` (44fe6d2). Roja primero, causa raíz; NO subir tiempos ni cambiar la prueba sin `Prueba-cambiada:` justificada.
+- **14 E3** `claude/g14-e3-1797227423` (sobre 14 E2 + NEXOCHAT): diseño APROBADO bc2ec8c cond. 1–3 (falta CONFIRMADO); roja `tests/sim/cal_respaldo.js` (en ci.js, zona no la elige: corre en CI) + `Calendario.respaldo*` puro + gemelo Kotlin/vectores (feb6862). Falta: net_cal.js (guardar solo id/nx/seq/respaldoAt, tick, re-sellar desde la cola) y `_armDeliverySafetyNet` → `net.calRespaldo`, **cuando A suelte el candado de net_cal/net_publish** (aviso de la revisora).
+- Luego: 14 E4 roja «archivo atascado con app oculta» (diag. 3363) + diag. 13-12 de la revisora (WFD con Wi-Fi apagado, «sin camino» con app dormida) → 15 E3 (CrashLog/NativeLog) → 16.
+- Revisora: session_011rdCWTt1ctJkBioZG24KCC. Proceso nuevo (CLAUDE.md 3cc7dc5): sin trenes, verde + APROBADO se publica al momento.
 ## Publicado
 - APK 3370 (tren 8 = S4) verde.
 ## Cola (tras lo de Ahora)
