@@ -112,15 +112,38 @@ class AtRestEbTest {
     }
 
     @Test fun corteAMitadDejaAmbosLegibles() {
-        // proceso muerto tras escribir el nxtmp (antes del rename): el original NXE1 sigue y se lee; el temporal huérfano no estorba
+        // CAMBIOS 1 (revisora 22:40): proceso muerto tras escribir el nxtmp y antes del rename = un nxtmp huérfano plantado a mano junto
+        // al original NXE1. El original se lee; el huérfano (> 60 s) se barre y la migración termina en el siguiente arranque.
         val d = tmp(); val k = key(); val book = AtRestStore.MemBook().also { it.setClosed() }; val s = store(d, k, book)
         File(d, "nexo_pins.json").writeBytes(AtRestStore.encrypt(k, "p".toByteArray()))
-        s.trace = { if (it == "sync:nexo_pins.json") throw ThreadDeath() }
-        try { s.migrate() } catch (e: ThreadDeath) { }
-        s.trace = {}
+        val nuevo = AtRestStore.encryptV2(k, "nexo_pins.json", "p".toByteArray())
+        val huerfano = File(d, "nexo_pins.json.0123abcd.nxtmp").apply { writeBytes(nuevo.copyOf(nuevo.size / 2)) }
         assertEquals("NXE1", magic(File(d, "nexo_pins.json"))); assertEquals("p", s.read("nexo_pins.json"))
-        assertFalse(book.v2())
+        huerfano.setLastModified(System.currentTimeMillis() - 120_000L)
+        val r = s.migrate()
+        assertFalse(huerfano.exists(), "huérfano barrido"); assertTrue(r.huerfanos >= 1)
+        assertEquals("p", s.read("nexo_pins.json")); assertEquals("NXE2", magic(File(d, "nexo_pins.json"))); assertTrue(book.v2())
+    }
+
+    @Test fun claveRotadaNoApartaNadaNiPoneLaMarca() {
+        // CAMBIOS 2 (revisora 22:40): con otra clave ningún NXE1 abre: no se cuenta el intento, nada a cuarentena, sin marca v2
+        val d = tmp(); val k = key(); val otra = key(); val book = AtRestStore.MemBook().also { it.setClosed() }; val s = store(d, otra, book)
+        File(d, "nexo_pins.json").writeBytes(AtRestStore.encrypt(k, "p".toByteArray()))
+        File(d, "nexo_groups.json").writeBytes(AtRestStore.encrypt(k, "g".toByteArray()))
+        repeat(AtRestStore.CUARENTENA_TRAS + 2) { s.migrate() }
+        assertTrue(File(d, "nexo_pins.json").exists() && File(d, "nexo_groups.json").exists(), "nada apartado")
+        assertFalse(d.listFiles()!!.any { it.name.endsWith(AtRestStore.CUARENTENA) }); assertFalse(book.v2())
+        // con la clave buena vuelve todo
         val s2 = store(d, k, book); s2.migrate()
-        assertEquals("p", s2.read("nexo_pins.json")); assertEquals("NXE2", magic(File(d, "nexo_pins.json"))); assertTrue(book.v2())
+        assertEquals("p", s2.read("nexo_pins.json")); assertEquals("g", s2.read("nexo_groups.json")); assertTrue(book.v2())
+    }
+
+    @Test fun writeSobreNXE1ConLaMarcaDejaNXE2QueSeLee() {
+        // CAMBIOS 3 (revisora 22:40): un NXE1 plantado con la marca v2 se puede SOBRESCRIBIR (la app guarda lo suyo) y queda NXE2 legible
+        val d = tmp(); val k = key(); val book = AtRestStore.MemBook().also { it.setClosed(); it.setV2() }; val s = store(d, k, book)
+        File(d, "nexo_pins.json").writeBytes(AtRestStore.encrypt(k, "viejo".toByteArray()))
+        assertFailsWith<IOException> { s.read("nexo_pins.json") }
+        s.write("nexo_pins.json", "nuevo")
+        assertEquals("NXE2", magic(File(d, "nexo_pins.json"))); assertEquals("nuevo", s.read("nexo_pins.json"))
     }
 }

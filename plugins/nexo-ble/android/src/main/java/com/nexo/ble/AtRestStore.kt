@@ -413,6 +413,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         val v2 = try { book.v2() } catch (e: Throwable) { true }
         val intentos = leerIntentos(); var intentosCambio = false
         var nxe1 = 0; var cuarentena = 0
+        val malos = ArrayList<File>()
         all.filter { it.isFile && tmpBase(it.name) == null && it.name !in skip && migrateOnly(it.name) && !it.name.endsWith(CUARENTENA) && it.name != INTENTOS }.forEach { f ->
             val cat = categoria(f.name)
             try {
@@ -430,17 +431,9 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                     val tmp = tmpFor(f)
                     try {
                         val hash = try { transcode(key, f, tmp, esV1) } catch (e: javax.crypto.AEADBadTagException) {
-                            // e2: un NXE1 que no abre (corrupto o plantado): tras CUARENTENA_TRAS arranques, a cuarentena (renombrado y avisado)
-                            val n = (intentos[f.name] ?: 0) + 1; intentosCambio = true
-                            if (n >= CUARENTENA_TRAS) {
-                                val q = File(dir, f.name + "." + System.currentTimeMillis().toString(16) + CUARENTENA)
-                                if (!f.renameTo(q)) throw IOException("cuarentena: no se pudo apartar")
-                                syncDir(dir); intentos.remove(f.name); cuarentena++
-                                try { onDamaged(f.name) } catch (x: Throwable) { }
-                                return@synchronized
-                            }
-                            intentos[f.name] = n
-                            throw IOException("NXE1 no abre (intento $n de $CUARENTENA_TRAS)")
+                            // e2: un NXE1 que no abre (corrupto o plantado): se decide al final de la vuelta (CAMBIOS 2 de la revisora 22:40)
+                            malos.add(f); nxe1++; causas.add("NXE1 no abre")
+                            return@synchronized
                         }
                         if (!hash.contentEquals(decryptedHash(key, tmp, f.name))) throw IOException("comprobación fallida")
                         trace("sync:" + f.name)
@@ -457,12 +450,38 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                 causas.add(t.javaClass.simpleName + (t.message?.let { ": " + it.take(40) } ?: ""))
             }
         }
+        // e2 + CAMBIOS 2 (revisora 22:40): el intento solo cuenta si la clave está PROBADA en esta vuelta (otro archivo abrió con ella:
+        // migrado ahora o un NXE2 que abre). Con una clave rotada/equivocada no abre nada: no se cuenta ni se aparta nada, y como esos
+        // NXE1 siguen pendientes tampoco se pone la marca v2. Tras CUARENTENA_TRAS arranques con la clave probada, a cuarentena.
+        if (malos.isNotEmpty()) {
+            val claveOk = n > 0 || algunV2Abre(key, all)
+            if (!claveOk) causas.add("la clave no abre ningún archivo: no se cuenta")
+            else malos.forEach { f ->
+                try {
+                    synchronized(lockFor(f)) {
+                        val k = (intentos[f.name] ?: 0) + 1; intentosCambio = true
+                        if (k < CUARENTENA_TRAS) { intentos[f.name] = k; return@synchronized }
+                        val q = File(dir, f.name + "." + System.currentTimeMillis().toString(16) + CUARENTENA)
+                        if (!f.renameTo(q)) throw IOException("cuarentena: no se pudo apartar")
+                        syncDir(dir); intentos.remove(f.name); cuarentena++; nxe1--
+                        try { onDamaged(f.name) } catch (x: Throwable) { }
+                    }
+                } catch (t: Throwable) { causas.add("cuarentena: " + (t.message ?: "")) }
+            }
+        }
         if (intentosCambio) guardarIntentos(intentos)
         if (!cerrado && enClaro.isEmpty()) try { book.setClosed() } catch (e: Throwable) { causas.add("marca: no se pudo poner") }
         val cerradoYa = try { book.closed() } catch (e: Throwable) { false }
         // S5 Eb: la marca v2 solo con todo cerrado y 0 NXE1 pendientes (los de cuarentena ya no cuentan)
         if (!v2 && cerradoYa && enClaro.isEmpty() && nxe1 == 0) try { book.setV2() } catch (e: Throwable) { causas.add("marca v2: no se pudo poner") }
         return Resultado(n, enClaro, causas, huerfanos, cerradoYa, try { book.v2() } catch (e: Throwable) { false }, nxe1, cuarentena)
+    }
+
+    // ¿Abre con esta clave algún NXE2 de la carpeta? (el más pequeño: barato)
+    private fun algunV2Abre(key: SecretKey, all: Array<File>): Boolean {
+        val f = all.filter { it.isFile && it.exists() && tmpBase(it.name) == null && it.name !in skip && !it.name.endsWith(CUARENTENA) && isV2(readHead(it)) }
+            .minByOrNull { it.length() } ?: return false
+        return try { decryptedHash(key, f, f.name); true } catch (e: Throwable) { false }
     }
 
     private fun leerIntentos(): MutableMap<String, Int> {
