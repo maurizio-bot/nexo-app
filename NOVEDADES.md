@@ -30,6 +30,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3414 (14-12-2026)
+- Sin cambios visibles: todos los reintentos de mensajes pendientes pasan ahora por un solo punto que anota su causa, para encontrar y arreglar demoras.
+
 ### APK 3412 (14-12-2026)
 - Sin cambios visibles: el diagnóstico también anota por qué se reintenta un mensaje pendiente al abrir un chat, al volver a la app o al conectar, para encontrar y arreglar demoras.
 
