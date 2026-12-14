@@ -2,13 +2,13 @@
  "paquetes": [
   {
    "sesion": "4a464c37-60c5-5284-824e-e93e55d01eb4",
-   "tema": "releretiene",
+   "tema": "s7cambios",
    "archivos": [
-    "src/net/net_cal.js",
-    "src/net/net_publish.js"
+    "src/fenix/",
+    "src/ui/"
    ],
    "at": "2026-12-14T05:55:06.511Z",
-   "vivo": "2026-12-14T05:55:06.511Z"
+   "vivo": "2026-12-14T05:58:53.478Z"
   }
  ]
 }
