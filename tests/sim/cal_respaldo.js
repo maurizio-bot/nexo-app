@@ -14,6 +14,10 @@
 //  R_i  cond. 4 del validador (cbe84ae): UN solo paso a internet: el respaldo sale y, en ese mismo tick, el decisor que también elige
 //       net para ese texto encuentra la compuerta cerrada (en vuelo): una publicación, no dos
 //  R_j  ✓✓ por Bluetooth a los 9 s: el tick de los 10 s no publica nada y el estado ya no lo guarda
+//  R_k  CAMBIOS (1) a2cf74b, con el `_respaldoSale` REAL (ble_send.js): tras reinicio, sin el texto en memoria, sale al BUZÓN el sobre de
+//       la cola persistida (vault) por su msgId; no `_resendPendingMessages` (el mismo Bluetooth que no confirmó)
+//  R_l  CAMBIOS (2): lo que estaba saliendo (respFuera) se guarda: tras un reinicio con la publicación a medias vuelve a salir; y una
+//       publicación que no contesta en PLAZO_TEXTO_MS cuenta como fallo (vuelve al reintento, no queda «respaldado para siempre»)
 // Uso: node cal_respaldo.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -56,7 +60,9 @@ const { importSrc } = require('./srcmod');
   const ce = nuevo(); const lista = [];
   for (let i = 0; i < 10; i++) lista.push({ msgId: 'e' + i, nx: 'nxb', seq: i, respaldoAt: t0 - 60000 });
   ce.respaldosCargar(lista);
-  const e1 = ce.respaldos(t0), e2 = ce.respaldos(t0 + 1000), e3 = ce.respaldos(t0 + 61000);
+  // (los 6 primeros dan su resultado: desde CAMBIOS (2) a2cf74b, uno sin resultado en PLAZO_TEXTO_MS cuenta como fallo y vuelve)
+  const e1 = ce.respaldos(t0); e1.forEach((x) => ce.respaldoResultado(x.msgId, true, t0 + 500));
+  const e2 = ce.respaldos(t0 + 1000), e3 = ce.respaldos(t0 + 61000);
   r.R_e_cupo = e1.length === CAL.SOBRES_MIN && e2.length === 0 && e3.length === 10 - CAL.SOBRES_MIN;
   // R_f: buzón fallido → reintento normal + diario
   const cf = nuevo(); cf.respaldo({ msgId: 'm4', nx: 'nxa', seq: 1 }, t0);
@@ -93,6 +99,28 @@ const { importSrc } = require('./srcmod');
     const n4 = mk(sj, () => { pj++; return Promise.resolve(true); });
     n4.calRespaldo(nx, 'mj', 1, t0); n4.calAcuse('mj'); const j1 = n4.calRespaldoTick(t0 + T); clearTimeout(n4._calRespT);
     r.R_j_acuse_9s = j1 === 0 && pj === 0 && !(sj.calResp || []).some((x) => /mj$/.test(x.msgId));
+  }
+  // R_k: el cuerpo real de ble_send.js
+  const { BLE_SEND_METHODS } = await importSrc('ui/ble_send.js');
+  if (r.R_h0_api) {
+    const nx = 'nxaaaaaaaa', st = {}, buzon = [], reenv = [];
+    const n1 = mk(st, () => Promise.resolve(true)); n1.calRespaldo(nx, 'mk', 4, t0); clearTimeout(n1._calRespT);
+    global.vaultGetPendingMessages = (c) => Promise.resolve(c === nx ? [{ msgId: 'mk', content: 'SOBRE-K', seq: 4 }] : []);
+    const ble = Object.assign({ net: { mailboxOk: () => true }, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {},
+      _sendViaNetMailbox(a, c, id, q) { buzon.push([a, c, id, q]); return Promise.resolve(); }, _resendPendingMessages(a) { reenv.push(a); } }, BLE_SEND_METHODS);
+    const n2 = mk(JSON.parse(JSON.stringify(st)), null); n2.ble = ble;
+    n2.calRespaldoTick(t0 + T); clearTimeout(n2._calRespT);
+    await new Promise((ok) => setTimeout(ok, 30));
+    r.R_k_buzon_tras_reinicio = buzon.length === 1 && buzon[0][1] === 'SOBRE-K' && buzon[0][2] === 'mk' && buzon[0][3] === 4 && reenv.length === 0;
+    // R_l: respFuera guardado y plazo
+    const sl = {}; let sal = 0;
+    const n3 = mk(sl, () => { sal++; return new Promise(() => {}); });
+    n3.calRespaldo(nx, 'ml', 1, t0); n3.calRespaldoTick(t0 + T); clearTimeout(n3._calRespT);
+    const n4 = mk(JSON.parse(JSON.stringify(sl)), () => { sal++; return new Promise(() => {}); });
+    const l1 = n4.calRespaldoTick(t0 + T + 1000); clearTimeout(n4._calRespT);
+    const c5 = nuevo(); c5.respaldo({ msgId: 'mp', nx: 'nxa', seq: 1 }, t0); c5.respaldos(t0 + T);
+    const p1 = c5.respaldos(t0 + T + CAL.PLAZO_TEXTO_MS - 1).length, p2 = c5.respaldos(t0 + T + CAL.PLAZO_TEXTO_MS + CAL.TECHO_MS).length;
+    r.R_l_fuera = sal === 2 && l1 === 1 && p1 === 0 && p2 === 1 && c5.diario.some((e) => e.msgId === 'mp' && e.ev === 'respaldo_fallo');
   }
   r.resultado = Object.keys(r).filter((k) => /^R/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CAL_RESPALDO ' + JSON.stringify(r));

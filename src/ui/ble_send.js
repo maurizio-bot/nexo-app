@@ -574,8 +574,18 @@ export const BLE_SEND_METHODS = {
           return true;
         }, function(e) { console.warn('[NET] red de seguridad: ' + msgId + ' no salió por el buzón (' + (e && e.message) + ')'); return false; }); // i18n-ok: registro
       }
-      // tras un reinicio no queda el texto en memoria: lo vuelve a sellar el reintento normal desde la cola de salida (cond. 1)
-      if (typeof txt !== 'string') { if (typeof self._resendPendingMessages === 'function') self._resendPendingMessages(nx); return Promise.resolve(true); }
+      // tras un reinicio no queda el texto en memoria: el de la cola de salida persistida (vault) por su msgId, al BUZÓN (cond. 1; CAMBIOS
+      // (1) a2cf74b: no `_resendPendingMessages`, que lo mandaría por el mismo Bluetooth que no confirmó). Ya no pendiente = nada que hacer
+      if (typeof txt !== 'string') {
+        var gp = typeof window !== 'undefined' && typeof window.vaultGetPendingMessages === 'function' ? window.vaultGetPendingMessages(nx) : null;
+        if (!gp) return Promise.resolve(false);
+        return Promise.resolve(gp).then(function(l) {
+          var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0];
+          if (!m) return true;
+          if (typeof m.content !== 'string') return false;
+          return self._sendViaNetMailbox(nx, m.content, msgId, m.seq !== undefined ? m.seq : seq).then(function() { return true; }, function() { return false; });
+        }, function() { return false; });
+      }
       return self._sendViaNetMailbox(nx, txt, msgId, seq).then(function() { return true; }, function() { return false; });
     } catch (e) { return Promise.resolve(false); }
   },

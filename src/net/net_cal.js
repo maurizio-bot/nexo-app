@@ -148,6 +148,13 @@ export const netCal = {
     this._calSave(); this._calRespArm(now);
     return true;
   },
+  // El sobre que está subiendo ahora (para quien la compuerta frena por «en vuelo»: recibe su mismo resultado)
+  _calVueloPon(nx, id, p) {
+    var m = this._calVuelo || (this._calVuelo = new Map()), k = this._calKey(nx, id);
+    m.set(k, p);
+    var fin = function() { if (m.get(k) === p) m.delete(k); };
+    Promise.resolve(p).then(fin, fin);
+  },
   // El temporizador único: al vencimiento más cercano; con vencidos que esperan cupo (cond. 2), en 5 s (no en bucle)
   _calRespArm(now) {
     var cal = this._calI, self = this, t = Infinity;

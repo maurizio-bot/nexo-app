@@ -672,7 +672,12 @@ export class NetLink {
     var calId = (!hello0 && typeof content === 'string' && !(this._preferTor(opts) || this._torPreferred(nx)) && this._ttlFor(content) === TTL_MSG) ? this._calId(content) : '';
     if (calId) {
       var per = this.calPermiso(nx, calId, Date.now());
-      if (!per.ok) { this._calFreno(nx, calId, per); return true; }
+      if (!per.ok) {
+        this._calFreno(nx, calId, per);
+        // CAMBIOS (3) a2cf74b: frenado por «en vuelo», quien pidió recibe el resultado de ESE sobre (si falla, su catch reintenta)
+        var vu = per.enVuelo && this._calVuelo && this._calVuelo.get(this._calKey(nx, calId));
+        return vu || true;
+      }
       var sinRepAll = !!(opts && opts.calCausa === 'REPARTO'); // net_cal.calReparto (último recurso): este sobre, a todos los suyos
       // 06-12 (condición 7): la copia de un mensaje de grupo para un miembro que el sobre del grupo ya dejó en un relé que él lee: no sube
       // otro sobre; queda GUARDADA en el calendario (si su app no confirma, el calendario la manda como siempre)
@@ -682,6 +687,7 @@ export class NetLink {
     var prio = this._prioPaquete(nx, content, opts, calId); // 06-12 (condición 5): la prioridad en el cupo de cada relé
     var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
       if (!calId) return;
+      selfC._calVueloPon(nx, calId, pubP);
       pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
     };
     var repOk = !hello0 && typeof content === 'string' && content.length > 0 && this._ttlFor(content) !== TTL_RT && !(this._preferTor(opts) || this._torPreferred(nx));
@@ -814,7 +820,7 @@ export class NetLink {
     var pub = this._publishOwn(ev, null, nx);
     pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
     // el calendario: cada mensaje juntado queda guardado con este mismo sobre
-    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
+    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self._calVueloPon(nx, cid, pub); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
     return pub;
   }
 

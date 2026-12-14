@@ -244,12 +244,14 @@ Calendario.prototype.respaldo = function(o, now) {
 // en el minuto siguiente); cada salida va al diario (el otro ejecutor no la repite al unir)
 Calendario.prototype.respaldos = function(now) {
   var out = [], self = this;
+  // CAMBIOS (2) a2cf74b: lo que salió y no contestó en PLAZO_TEXTO_MS cuenta como fallo (al momento en que venció): vuelve al reintento
+  Array.from(this.respFuera.values()).forEach(function(x) { if (now - (x.fueraAt || 0) >= CAL.PLAZO_TEXTO_MS) self.respaldoResultado(x.msgId, false, (x.fueraAt || 0) + CAL.PLAZO_TEXTO_MS); });
   this.resp.forEach(function(x) {
     if (x.respaldoAt > now) return;
     var s = self.salidas[x.nx] || (self.salidas[x.nx] = []);
     if (!cabeSobre(s, now)) return;
     s.push(now); while (s.length > 50) s.shift();
-    self.resp.delete(x.msgId); self.respFuera.set(x.msgId, x);
+    self.resp.delete(x.msgId); x.fueraAt = now; self.respFuera.set(x.msgId, x);
     self._d({ msgId: x.msgId, ev: 'respaldo', at: now, nx: x.nx });
     out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq });
   });
@@ -257,7 +259,8 @@ Calendario.prototype.respaldos = function(now) {
 };
 // Resultado del buzón (cond. 3): bien → listo; mal → vuelve al reintento normal (espera creciente de texto) y queda en el diario
 Calendario.prototype.respaldoResultado = function(id, ok, now) {
-  var x = this.respFuera.get(id); if (!x) return false;
+  var x = this.respFuera.get(id);
+  if (!x) { if (ok && this.resp.has(id) && this.resp.get(id).n > 0) this.resp.delete(id); return false; } // bien, pero tarde (ya contado como fallo)
   this.respFuera.delete(id);
   if (ok) return true;
   x.n++; x.respaldoAt = respaldoReintentoAt(x.n, now, this.rnd());
@@ -266,7 +269,10 @@ Calendario.prototype.respaldoResultado = function(id, ok, now) {
   return true;
 };
 Calendario.prototype.respaldosGuardables = function() {
-  var out = []; this.resp.forEach(function(x) { out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt }); }); return out;
+  // CAMBIOS (2) a2cf74b: también lo que estaba saliendo (al cargar vuelve a salir: su hora ya pasó)
+  var out = []; this.resp.forEach(function(x) { out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt }); });
+  this.respFuera.forEach(function(x) { out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.fueraAt || x.respaldoAt }); });
+  return out;
 };
 Calendario.prototype.respaldosCargar = function(lista) {
   var self = this, n = 0;
