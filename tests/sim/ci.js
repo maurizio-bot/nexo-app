@@ -819,11 +819,17 @@ function runOne(sc) {
   // ZONA CON TOPE (dueño 12-12 20:05: «zona local con tope de 5 min; el resto lo corre el CI»): CI_TOPE_HASTA=<ms epoch> (lo pone zona.js)
   // → pasada la hora no se empieza ninguna prueba más (las que corren acaban); las que faltan las corre la revisión del CI (rev/*)
   const hasta = Number(process.env.CI_TOPE_HASTA) || 0, vencido = () => hasta > 0 && Date.now() > hasta;
+  // 14-12 (dueño: rev/3490ff7 cayó por el tope de textos y rev/44b6ae4 por una prueba de la conducta cambiada; las dos se veían en
+  // zona): CI_TOPE_EXENTAS=a.js|b.js (lo pone prepush: revisiones baratas y pruebas que ejecutan lo cambiado) corren AUNQUE venza el tope
+  const exentas = new Set((process.env.CI_TOPE_EXENTAS || '').split('|').filter(Boolean));
+  const exenta = (sc) => exentas.has(String(sc.args[0]));
+  const siguiente = () => { if (!vencido()) return queue.shift(); const i = queue.findIndex(exenta); return i < 0 ? null : queue.splice(i, 1)[0]; };
   let parada = false;
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
-    while (queue.length && !parada && !vencido()) { const r = await runOne(queue.shift()); show(r); if (para && r.fails.length) parada = true; }
+    let sc;
+    while (queue.length && !parada && (sc = siguiente())) { const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
   }));
-  for (const sc of solas) { if (parada || vencido()) break; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
+  for (const sc of solas) { if (parada || (vencido() && !exenta(sc))) continue; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
   if (vencido() && !parada) console.log('⏱ TOPE DE LA ZONA: sin correr ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ' (las corre el CI de la revisión)');
   if (parada) console.log('(CI_PARA: paré a la primera roja; sin correr: ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ')');
   let bad = results.filter((r) => r.fails.length); const inestables = [];
