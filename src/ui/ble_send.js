@@ -559,7 +559,7 @@ export const BLE_SEND_METHODS = {
   _respaldoSale(nexoId, msgId, seq) {
     var self = this, nx = _normId(nexoId), txt = this._respTxt && this._respTxt.get(msgId);
     try {
-      if (self.ackSystem && self.ackSystem.isDone(msgId)) { if (self._respTxt) self._respTxt.delete(msgId); return Promise.resolve(true); } // ya entregado/leído
+      if (self.ackSystem && self.ackSystem.isDone(msgId)) { if (self._respTxt) self._respTxt.delete(msgId); return Promise.resolve('sin_sobre'); } // ya entregado/leído (CAMBIOS (C): sin sobre)
       // 3088 (idea del dueño 14-11: «cada mensaje que se le manda a un teléfono dormido lleve su despertador hasta que haya
       // confirmación de que despertó»): sin ✓✓ a los ~10 s, el contacto entra al calendario de toques (30 s → 2 m → 8 m…) y
       // sigue ahí aunque parezca alcanzable, mientras lo suyo siga sin confirmar (_tickWakePending)
@@ -654,24 +654,37 @@ export const BLE_SEND_METHODS = {
   _respaldoArchivo(nexoId, msgId) {
     var ack = this.ackSystem, nx = _normId(nexoId);
     try {
-      if (!ack || (typeof ack.isDone === 'function' && ack.isDone(msgId))) return Promise.resolve(true);
+      // CAMBIOS (C) 843c17b: 'sin_sobre' = bien sin usar el buzón: el calendario devuelve el hueco del cupo de textos del contacto
+      if (!ack || (typeof ack.isDone === 'function' && ack.isDone(msgId))) return Promise.resolve('sin_sobre');
       var st = ack.outgoingStreams && ack.outgoingStreams.get(msgId);
-      if (!st || st.aborted || !this._respaldoFlujoNx(st)) return Promise.resolve(true); // terminó o ya va por otro camino
+      if (!st || st.aborted || !this._respaldoFlujoNx(st)) return Promise.resolve('sin_sobre'); // terminó o ya va por otro camino
       if (typeof this._rutaElegir !== 'function' || typeof ack._restartStream !== 'function') return Promise.resolve(false);
       var len = String(st.content || '').length, now = Date.now(), sano = now - (st.lastAckAt || st.startTime || 0) < FLUJO_SANO_MS;
       // menor de 48fafd5: un flujo que sigue confirmando no se mueve si le queda poco (como 3080) ni empieza de cero sin M1b
       if (sano && (len - (typeof st.ackedChars === 'function' ? st.ackedChars() : 0) < UPGRADE_MIN_LEFT || !(typeof ack._peerResumes === 'function' && ack._peerResumes(st)))) return Promise.resolve(false);
       var netA = _netArchivo(this.net, nx, { len: len, tope: NET_MAX_B64_BYTES }), bz = false; // menor: con el tope de los hermanos
-      try { bz = netA && !!(this.net && typeof this.net.mailboxOk === 'function' && this.net.mailboxOk(nx)); } catch (e) {}
+      // CAMBIOS (B) 843c17b: el carril buzón lleva el archivo por el BUZÓN DE ARCHIVOS (sus propios topes), no a trozos por los relés
+      try { bz = !!(this.net && typeof this.net.mailboxOk === 'function' && this.net.mailboxOk(nx) && typeof this.net.mailboxFilesOk === 'function' && this.net.mailboxFilesOk(nx, len)); } catch (e) {}
       var ru = this._rutaElegir(nx, null, { sin: 'ble', netArchivo: netA, buzon: bz });
       var id = ru && ru.id;
-      // CAMBIOS (B) 48fafd5: él fuera de línea y yo con internet → carril «buzon» de elegir(): el flujo sigue por internet (sus trozos
-      // quedan en los relés y él los junta al volver: store-and-forward, chat_stream._linkUp); antes devolvía false y quedaba A MEDIAS
-      if (!id && ru && ru.e && ru.e.carril === 'buzon' && netA) id = _netId(nx);
+      // CAMBIOS (B) 843c17b (antes 48fafd5 hacía _restartStream a net:nx: con él fuera de línea un flujo por internet sube UNA ventana
+      // —12 × 16 000 = 192 KB, chat_stream.js:123-126/643-657— y el resto espera a coincidir en línea ≤ 2 h; no era store-and-forward).
+      // Él fuera de línea y yo con internet → carril «buzon» de elegir(): el archivo ENTERO va al buzón de archivos (como ble_send.js:603:
+      // se cifra una vez, se sube en trozos sin esperar a nadie y él lo baja al volver) y se suelta el flujo Bluetooth (un solo envío por
+      // msgId). `sinBle`: elegir() ya lo dejó fuera por no confirmar, aunque su enlace siga «listo». Sin buzón de archivos → false (re-arma).
+      if (!id && ru && ru.e && ru.e.carril === 'buzon' && bz) {
+        var pb = typeof this._fileToBlobMailbox === 'function' ? this._fileToBlobMailbox(nx, msgId, String(st.content || ''), Object.assign({}, st.meta || {}, { to: nx }), false, true) : null;
+        if (!pb) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo, él no está en línea y el buzón de archivos no lo admite: sigue por el Bluetooth'); return Promise.resolve(false); } // i18n-ok: registro
+        console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y él no está en línea: va entero al buzón de archivos'); // i18n-ok: registro
+        var res = st.resolve; st.resolve = null; st.reject = null;
+        try { st.abort(); } catch (e) {}
+        if (ack.outgoingStreams.get(msgId) === st) ack.outgoingStreams.delete(msgId);
+        return Promise.resolve(pb).then(function() { if (res) res(); return true; }, function() { return false; });
+      }
       if (!id || !/^(lan|net):/i.test(String(id))) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y no hay otro camino ahora: sigue por él'); return Promise.resolve(false); } // i18n-ok: registro
       console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo (' + (typeof st.pctDone === 'function' ? st.pctDone() + ' %' : 'a medias') + '): sigue por ' + (/^lan:/i.test(id) ? 'el Wi-Fi local' : 'internet') + ' desde lo confirmado'); // i18n-ok: registro
       ack._restartStream(st, msgId, id);
-      return Promise.resolve(true);
+      return Promise.resolve('sin_sobre'); // siguió en vivo por otro camino: no usó el buzón
     } catch (e) { return Promise.resolve(false); }
   },
 };

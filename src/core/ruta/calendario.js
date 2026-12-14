@@ -289,14 +289,15 @@ Calendario.prototype.respaldos = function(now) {
   return out;
 };
 // Resultado del buzón (cond. 3): bien → listo; mal → vuelve al reintento normal (espera creciente de texto) y queda en el diario
-Calendario.prototype.respaldoResultado = function(id, ok, now) {
+// `sinSobre` (CAMBIOS (C) 843c17b): bien SIN sobre por el buzón (ya entregado, o el archivo siguió por el Wi-Fi local/internet en
+// vivo): devuelve también su hueco del cupo del contacto (antes ocupaba 1 de los SOBRES_MIN de los textos de E3 sin haber salido nada)
+Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre) {
   var x = this.respFuera.get(id);
   if (!x) { if (ok && this.resp.has(id) && this.resp.get(id).n > 0) this.resp.delete(id); return false; } // bien, pero tarde (ya contado como fallo)
   this.respFuera.delete(id);
-  if (ok) return true;
   // menor de 4eb2f59: lo que no se publicó (sin internet o sin token) devuelve su hueco del cupo del contacto: el cupo cuenta salidas
-  var s = this.salidas[x.nx], i = s ? s.lastIndexOf(x.fueraAt) : -1;
-  if (i >= 0) s.splice(i, 1);
+  if (!ok || sinSobre) { var s = this.salidas[x.nx], i = s ? s.lastIndexOf(x.fueraAt) : -1; if (i >= 0) s.splice(i, 1); }
+  if (ok) return true;
   x.n++; x.respaldoAt = respaldoReintentoAt(x.n, now, this.rnd());
   this.resp.set(id, x);
   this._d({ msgId: id, ev: 'respaldo_fallo', at: now, n: x.n });

@@ -183,12 +183,13 @@ export const netCal = {
     var cal = this._cal(), self = this, ble = this.ble;
     if (!ble || typeof ble._respaldoSale !== 'function') { this._calRespArm(now); return 0; }
     var l = cal.respaldos(now);
-    var fin = function(k, ok) { cal.respaldoResultado(k, ok, Date.now()); self._calSave(); self._calRespArm(Date.now()); };
+    // CAMBIOS (C) 843c17b: 'sin_sobre' = bien sin usar el buzón (ya entregado o siguió en vivo por otro camino): devuelve el hueco del cupo
+    var fin = function(k, ok, sinSobre) { cal.respaldoResultado(k, ok, Date.now(), sinSobre); self._calSave(); self._calRespArm(Date.now()); };
     l.forEach(function(x) {
       var id = x.msgId.slice(x.msgId.indexOf('|') + 1);
       // 14 E4a: un flujo de archivo lo lleva elegir() sin Bluetooth (ble._respaldoArchivo); false = no hay otro camino: se re-arma
       var p; try { p = x.tipo === 'ARCHIVO' ? (typeof ble._respaldoArchivo === 'function' ? ble._respaldoArchivo(x.nx, id) : false) : ble._respaldoSale(x.nx, id, x.seq); } catch (e) { p = Promise.resolve(false); }
-      Promise.resolve(p).then(function(ok) { fin(x.msgId, ok !== false); }, function() { fin(x.msgId, false); });
+      Promise.resolve(p).then(function(ok) { fin(x.msgId, ok !== false, ok === 'sin_sobre'); }, function() { fin(x.msgId, false); });
     });
     if (l.length) this._calSave();
     this._calRespArm(now);

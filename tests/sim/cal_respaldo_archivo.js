@@ -14,6 +14,8 @@
 //  R_q   cond. 1: `_respaldoArchivo` pregunta a elegir() SIN ble: Wi-Fi local → el flujo SIGUE por lan desde lo confirmado
 //        (`_restartStream`, M1b); internet → por net; nada más → false (no se toca el flujo)
 //  R_r   cond. 2/5: un solo flujo (el BLE se pausa al moverse; no hay dos envíos del mismo msgId) y ya entregado / flujo terminado → nada
+//  R_u   CAMBIOS (B) 843c17b: él fuera de línea → el archivo ENTERO al buzón de archivos y se suelta el flujo BLE (no un flujo por net)
+//  R_w   CAMBIOS (C) 843c17b: ya entregado o seguido en vivo por lan/net ('sin_sobre') devuelve el hueco del cupo de textos
 //  R_s   el arranque de un flujo BLE de archivo lo apunta (y no uno por lan/net, ni reenvío de puente ni Fénix); cada ACK lo avanza
 // Uso: node cal_respaldo_archivo.js [dir_build]
 'use strict';
@@ -87,13 +89,13 @@ const { importSrc } = require('./srcmod');
   const qN = mkBle('net:' + nx), okN = await qN.ble._respaldoArchivo(nx, 'fq');
   const q0 = mkBle(null), ok0 = await q0.ble._respaldoArchivo(nx, 'fq');
   const qB = mkBle('AA:BB:CC:DD:EE:FF'), okB = await qB.ble._respaldoArchivo(nx, 'fq');
-  r.R_q_lan = okL === true && qL.restarts.join() === 'lan:' + nx && qL.preguntas[0] && qL.preguntas[0].sin === 'ble';
-  r.R_q_net = okN === true && qN.restarts.join() === 'net:' + nx;
+  r.R_q_lan = okL === 'sin_sobre' && qL.restarts.join() === 'lan:' + nx && qL.preguntas[0] && qL.preguntas[0].sin === 'ble';
+  r.R_q_net = okN === 'sin_sobre' && qN.restarts.join() === 'net:' + nx;
   r.R_q_nada = ok0 === false && q0.restarts.length === 0 && okB === false && qB.restarts.length === 0 && !q0.st.aborted;
   const qD = mkBle('lan:' + nx, true), okD = await qD.ble._respaldoArchivo(nx, 'fq');
   const qG = mkBle('lan:' + nx); qG.os.delete('fq'); const okG = await qG.ble._respaldoArchivo(nx, 'fq');
   r.R_r_un_flujo = qL.st.aborted && qL.os.size === 1 && qL.os.get('fq').deviceId === 'lan:' + nx
-    && okD === true && qD.restarts.length === 0 && okG === true && qG.restarts.length === 0;
+    && okD === 'sin_sobre' && qD.restarts.length === 0 && okG === 'sin_sobre' && qG.restarts.length === 0;
   // R_t: CAMBIOS (A) 48fafd5: pasado el tope, sin otro camino y con ACK cada 2 s: un intento por reintento creciente (no uno cada tick)
   // y el cupo del contacto libre tras cada intento que no publicó
   const ct = nuevo(); arch(ct, 'ft', 1e9); let nt = 0, cupoLibre = true;
@@ -104,17 +106,39 @@ const { importSrc } = require('./srcmod');
   }
   r.R_t_reintento_creciente = nt >= 2 && nt <= 10 && cupoLibre;
   r.R_t_n = nt;
-  // R_u: CAMBIOS (B): él fuera de línea y yo con internet → carril «buzon»: el flujo sigue por internet (diag. 3380 07:36: 6 archivos al 1 %)
-  const mkBz = (filesOk) => { const q = mkBle(null); q.ble.net = { canReach: () => false, mailboxOk: () => true, filesOk: () => filesOk, mailboxFilesOk: () => filesOk };
+  // R_u: CAMBIOS (B) 843c17b: él fuera de línea y yo con internet → carril «buzon»: el archivo ENTERO al buzón de archivos (no un flujo por
+  // internet, que sube una ventana de 192 KB y espera a coincidir: diag. 3380 07:36, 6 archivos al 1 %); el flujo BLE se suelta (un solo
+  // envío) y su promesa se cumple; el enlace BLE «listo» no lo frena (sinBle). Sin buzón de archivos → false y el flujo sigue.
+  const mkBz = (filesOk) => { const q = mkBle(null); q.st.content = 'z'.repeat(400000); q.st.meta = { to: nx, type: 'image', name: 'a.jpg' };
+    q.blob = []; q.resuelto = 0; q.st.resolve = () => { q.resuelto++; }; q.st.abort = () => { q.st.aborted = true; };
+    q.ble.net = { canReach: () => false, mailboxOk: () => true, filesOk: () => filesOk, mailboxFilesOk: () => filesOk, viaBridge: () => false };
+    // ble_blobs.js arrastra la interfaz al importarse: aquí su contrato (sinBle = el enlace BLE «listo» no lo frena) y abajo su fuente
+    q.ble._fileToBlobMailbox = (c, id, data, meta, online, sinBle) => { if (!sinBle || !filesOk) return null; q.blob.push([c, id, data.length, meta.to, meta.type]); return Promise.resolve(); };
     q.ble._rutaElegir = (n, kind, o) => { q.preguntas.push(o); return { id: null, e: { carril: o && o.buzon ? 'buzon' : 'PAUSADO', orden: [] } }; }; return q; };
   const qz = mkBz(true), okz = await qz.ble._respaldoArchivo(nx, 'fq'), qz2 = mkBz(false), okz2 = await qz2.ble._respaldoArchivo(nx, 'fq');
-  r.R_u_buzon = okz === true && qz.restarts.join() === 'net:' + nx && qz.preguntas[0].buzon === true && okz2 === false && qz2.restarts.length === 0;
+  r.R_u_buzon = okz === true && qz.restarts.length === 0 && qz.preguntas[0].buzon === true && qz.blob.length === 1
+    && qz.blob[0].join() === [nx, 'fq', 400000, nx, 'image'].join() && qz.st.aborted === true && !qz.os.has('fq') && qz.resuelto === 1
+    && okz2 === false && qz2.restarts.length === 0 && qz2.blob.length === 0 && qz2.st.aborted === false && qz2.os.has('fq');
+  const srcBlobs = require('fs').readFileSync(require('path').join(require('./srcmod').buildDir, 'src/ui/ble_blobs.js'), 'utf8');
+  r.R_u_sinble_fuente = /_fileToBlobMailbox\(nexoId, fileId, base64Data, meta, online, sinBle\)/.test(srcBlobs) && /if \(!sinBle && typeof self\._bleReadyFor/.test(srcBlobs);
+  // R_w: CAMBIOS (C) 843c17b: bien SIN sobre (ya entregado o siguió en vivo por lan/net: 'sin_sobre') devuelve el hueco del cupo de textos;
+  // bien POR el buzón (true) lo sigue ocupando
+  const cw = nuevo(); arch(cw, 'w1', 5000); arch(cw, 'w2', 5000);
+  const vw = cw.respaldos(t0 + T), ocup = (cw.salidas.nxa || []).length;
+  cw.respaldoResultado('w1', true, t0 + T + 5, true); const tras1 = (cw.salidas.nxa || []).length;
+  cw.respaldoResultado('w2', true, t0 + T + 5); const tras2 = (cw.salidas.nxa || []).length;
+  const nw = mk({ _respaldoSale() { return Promise.resolve(true); }, _respaldoArchivo() { return Promise.resolve('sin_sobre'); } });
+  nw.calRespaldo(nx, 'fw', 1, t0, { tipo: 'ARCHIVO', total: 9000, conf: 0 });
+  const tw = Date.now() + T; nw.calRespaldoTick(tw); clearTimeout(nw._calRespT);
+  const ocW = (nw._cal().salidas[nx] || []).length;
+  await new Promise((ok) => setTimeout(ok, 10)); clearTimeout(nw._calRespT);
+  r.R_w_cupo_sin_sobre = vw.length === 2 && ocup === 2 && tras1 === 1 && tras2 === 1 && ocW === 1 && (nw._cal().salidas[nx] || []).length === 0;
   // R_v: menores: un flujo SANO (ACK reciente) no se mueve si le queda poco ni si el otro no sigue desde lo confirmado (M1b); atascado sí
   const mkV = (left, resumes, hace) => { const q = mkBle('lan:' + nx); q.st.content = 'x'.repeat(300000); q.st.lastAckAt = Date.now() - hace; q.st.ackedChars = () => 300000 - left;
     q.ble.ackSystem._peerResumes = () => resumes; return q; };
   const w1 = mkV(5000, true, 1000), w2 = mkV(200000, false, 1000), w3 = mkV(200000, false, 60000);
   const ov1 = await w1.ble._respaldoArchivo(nx, 'fq'), ov2 = await w2.ble._respaldoArchivo(nx, 'fq'), ov3 = await w3.ble._respaldoArchivo(nx, 'fq');
-  r.R_v_sano_no_se_mueve = ov1 === false && w1.restarts.length === 0 && ov2 === false && w2.restarts.length === 0 && ov3 === true && w3.restarts.length === 1;
+  r.R_v_sano_no_se_mueve = ov1 === false && w1.restarts.length === 0 && ov2 === false && w2.restarts.length === 0 && ov3 === 'sin_sobre' && w3.restarts.length === 1;
   // R_s: arranque y avance
   const ap = [], av = [];
   const bs = Object.assign({ net: { calRespaldo(a, id, q, now, o) { ap.push([a, id, o && o.tipo]); return true; }, calRespaldoAvance(a, id, cf, tot) { av.push([a, id, cf, tot]); } } }, BLE_SEND_METHODS);
