@@ -22,11 +22,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: el diagnóstico anota por qué se vuelve a intentar mandar un mensaje pendiente, para encontrar y arreglar demoras.
+- Sin cambios visibles: el diagnóstico también anota por qué se reintenta un mensaje pendiente al abrir un chat, al volver a la app o al conectar, para encontrar y arreglar demoras.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3409 (14-12-2026)
+- Sin cambios visibles: el diagnóstico anota por qué se vuelve a intentar mandar un mensaje pendiente, para encontrar y arreglar demoras.
 
 ### APK 3406 (14-12-2026)
 - Fénix más seguro: para ayudar a recuperar una cuenta comparas un código de 6 cifras; borrar un contacto quita su papel de guardián; los intentos del PIN los cuenta el chip.
