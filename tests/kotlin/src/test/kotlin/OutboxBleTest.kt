@@ -213,4 +213,33 @@ class OutboxBleTest {
         val (f2, o2) = rigPlan { _, _ -> JSONObject().put("orden", org.json.JSONArray(listOf("net"))) }; dosEnlaces(o2, f2) // plan sin nombrarlos: salen igual
         assertEquals(1, o2.pump()); assertEquals(1, f2.sent.size)
     }
+
+    // 14 E5c (CAMBIOS revisora): sinProbar.ble como en _rutaHechos (JS): con clave del contacto y ningún enlace BLE listo suyo comprobado
+    @Test fun e5cSinProbarBleSoloConUnBleSinProbarYSinLan() {
+        val vistos = ArrayList<JSONObject>()
+        val (f, o) = rigPlan { h, t -> vistos.add(JSONObject(h.toString())); RutaElegir.elegir(h, t) }
+        o.heard("aa01", ping(A)); f.ready.add("aa01") // dice ser A pero no lo probó
+        o.pump()
+        assertTrue(vistos.isNotEmpty() && vistos.all { it.optJSONObject("sinProbar")?.optBoolean("ble") == true && !it.optBoolean("lan") })
+        assertTrue(f.challenges.isNotEmpty() || f.sent.isNotEmpty()) // nada se suprime: o el reto o el mensaje salen
+    }
+    @Test fun e5cLanMasBleSinProbarElBleVaDetrasPeroNoSeCierra() {
+        val vistos = ArrayList<JSONObject>()
+        val (f, o) = rigPlan { h, t -> vistos.add(JSONObject(h.toString())); RutaElegir.elegir(h, t) }
+        o.seed("lan:$A", A); o.heard("aa01", ping(A)); f.ready.add("lan:$A"); f.ready.add("aa01")
+        assertEquals(1, o.pump())
+        assertTrue(vistos.any { it.optBoolean("lan") && it.optJSONObject("sinProbar")?.optBoolean("ble") == true })
+        assertEquals(listOf("lan:$A|msg_1"), f.sent)
+    }
+    @Test fun e5cDosBleEmpataElMasRecientePrimero() {
+        val vistos = ArrayList<JSONObject>()
+        val (f, o) = rigPlan { h, t -> vistos.add(JSONObject(h.toString())); RutaElegir.elegir(h, t) }
+        o.seed("aa01", A); o.seed("aa02", A); f.ready.add("aa01"); f.ready.add("aa02") // los dos probados (iguales)
+        assertEquals(1, o.pump())
+        assertEquals(listOf("aa02|msg_1"), f.sent) // empate: el más reciente
+        assertTrue(vistos.none { it.has("sinProbar") })
+        val (f2, o2) = rigPlan { h, t -> RutaElegir.elegir(h, t) } // uno probado (aa01) y otro sin probar (aa02, el más reciente): lo ordena el plan, ambos salen si hace falta
+        o2.seed("aa01", A); o2.heard("aa02", ping(A)); f2.ready.add("aa01"); f2.ready.add("aa02")
+        assertTrue(o2.pump() >= 1); assertTrue(f2.sent.isNotEmpty() || f2.challenges.isNotEmpty())
+    }
 }

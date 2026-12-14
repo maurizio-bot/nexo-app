@@ -370,9 +370,11 @@ class OutboxBle(
             val out = ArrayList(base)
             for (nx in base.map { it.second }.distinct()) {
                 val pos = base.indices.filter { base[it].second == nx }
-                if (pos.size < 2) continue
                 val ready = pos.filter { link.ready(base[it].first) }
-                val h = JSONObject().put("lan", ready.any { OutboxLan.isLan(base[it].first) }).put("ble", ready.any { !OutboxLan.isLan(base[it].first) })
+                val bles = ready.filter { !OutboxLan.isLan(base[it].first) }
+                val h = JSONObject().put("lan", ready.any { OutboxLan.isLan(base[it].first) }).put("ble", bles.isNotEmpty())
+                // como _rutaHechos (JS): con clave del contacto, ningún BLE listo suyo COMPROBADO = «visto», no «listo» → elegir() lo pone detrás
+                if (bles.isNotEmpty() && b2Key(nx) != null && bles.none { proven[base[it].first] == nx }) h.put("sinProbar", JSONObject().put("ble", true))
                 val arr = planificar(h, "text").optJSONArray("orden") ?: continue
                 if (arr.length() == 0) continue
                 val rank = (0 until arr.length()).map { arr.optString(it) }
