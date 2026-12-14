@@ -15,6 +15,7 @@
 //      se le pide al nativo que lo pruebe (setLinkIdentity X→B; decide él), sin tocar el mapa de la app hasta la prueba    (roja en 4553515)
 //  T1  (CAMBIOS 3) 320 identidades sin clave (TOFU, las crea cualquiera): los dos mapas quedan en ≤ 300, coherentes (par borrado en los
 //      dos) y B y C (contactos con clave, los más viejos) siguen                                                        (roja en 4553515)
+//  T2  lo mismo con la ráfaga por _kickPeer (rt/rq/rp, kx sin clave)                                                  (roja en 4b6aa03)
 // Uso: node enlacefalso.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -126,7 +127,16 @@ const b64 = (u8) => Buffer.from(u8).toString('base64');
   r.T1 = { ok: bi._nexoIdToMac.size <= 300 && bi._macToNexoId.size <= 300 && coh && owner(macB) === B && macOf(B) === macB && owner(macC) === C && macOf(C) === macC,
     n_id: bi._nexoIdToMac.size, n_mac: bi._macToNexoId.size, coherentes: coh, B: macOf(B), C: macOf(C) };
 
-  const fallas = ['K1', 'K2', 'K3', 'N1', 'A1', 'P1', 'P2', 'D1', 'T1'].filter((k) => !r[k].ok);
+  // T2 (revisora 14-12, hermano de T1): la misma ráfaga por _kickPeer (rt/rq/rp del Jump o un kx sin clave: lo que DICE el otro)
+  reset();
+  for (let i = 0; i < 320; i++) bi._kickPeer(colon('dc' + i.toString(16).padStart(10, '0')), 'nxk' + String(i).padStart(7, '0'));
+  await sleep(300);
+  let coh2 = true;
+  bi._macToNexoId.forEach((nx, mac) => { if (String(bi._nexoIdToMac.get(nx) || '').toLowerCase().replace(/:/g, '') !== mac) coh2 = false; });
+  r.T2 = { ok: bi._nexoIdToMac.size <= 300 && bi._macToNexoId.size <= 300 && coh2 && owner(macB) === B && macOf(B) === macB && owner(macC) === C && macOf(C) === macC,
+    n_id: bi._nexoIdToMac.size, n_mac: bi._macToNexoId.size, coherentes: coh2 };
+
+  const fallas = ['K1', 'K2', 'K3', 'N1', 'A1', 'P1', 'P2', 'D1', 'T1', 'T2'].filter((k) => !r[k].ok);
   r.resultado = fallas.length ? 'FALLA: ' + fallas.join(', ') : 'OK';
   console.log('ENLACEFALSO ' + JSON.stringify(r));
   if (fallas.length) console.log(logs.filter((l) => /SEND|E2E|kx|ADD/.test(l)).slice(-25).join('\n'));
