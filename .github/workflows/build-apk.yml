@@ -74,7 +74,11 @@ jobs:
     # rojo = revertir en el acto). El nombre lleva la cuenta: reuso_ci.js solo reusa el verde del mismo reparto. Si alguna sigue lenta, 16.
     name: tests (${{ matrix.shard }}/12)
     strategy:
-      fail-fast: true
+      # 14-12 16:22 MX (dueño: «al relanzar tras un rojo, que revise del rojo en adelante; lo que ya está bien, no»): fail-fast cancelaba
+      # las otras 11 partes y una parte cancelada no tiene verde que reusar (reuso_ci.js) → el relanzamiento corría las 12 enteras
+      # (44b6ae4, 383f340: 10 canceladas cada una). Sin fail-fast cada parte termina (corren en paralelo: el rojo se ve igual de pronto)
+      # y al relanzar solo corren la parte roja y las que toca el arreglo.
+      fail-fast: false
       matrix:
         shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:

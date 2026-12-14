@@ -131,6 +131,9 @@ const saltadas = sel.filter(cacheVale);
 if (saltadas.length) { console.log('Caché: ' + saltadas.length + ' ya pasaron con este mismo código (no se repiten)'); sel = sel.filter((f) => !saltadas.includes(f)); }
 // ORDEN: primero lo que ejecuta la función cambiada y lo que falló hace poco; dentro, las rápidas antes
 const prio = (f) => (siempre(f) ? -1 : [...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
+// Exentas del tope (14-12): baratas, la prueba misma, rojas recientes y las que EJECUTAN la función cambiada. NO «nivel superior»
+// (un import arriba del archivo elige a TODAS las que lo cargan: 404 en S8, y por eso el tope cortaba identidad3247 entre ellas)
+const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => /función cambiada|la prueba misma/.test(r));
 const dur = (f) => cache.secs[f] || 120;
 sel.sort((a, b) => prio(a) - prio(b) || dur(a) - dur(b));
 console.log('Base: ' + base.slice(0, 10) + ' · archivos cambiados: ' + changed.length + ' (src: ' + srcChanged.length + ')' +
@@ -164,7 +167,7 @@ if (ud.status !== 0) { console.log('✗ prepush: hay nombres sin definir en el c
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
 // ci.js con su salida al momento en la pantalla Y en el registro que sobrevive al reinicio (de ahí se retoma)
-const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: '1', CI_TOPE_EXENTAS: sel.filter((f) => prio(f) <= 0).join('|') }, retoma ? { CI_RESUME: logPath } : {});
+const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: '1', CI_TOPE_EXENTAS: sel.filter(exentaTope).join('|') }, retoma ? { CI_RESUME: logPath } : {});
 const status = await new Promise((res) => {
   const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
   // 11-12: cada resultado entra en la caché al momento (una zona cortada o relanzada con otro código no repite lo ya verde)
