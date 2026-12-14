@@ -30,6 +30,7 @@
 0. **Identidad con Google** (dueño 14-12 04:59 MX): diseño `docs/diseños_grandes/identidad_google.md`, en revisión del validador; entra DESPUÉS de cerrar 14 y 15.
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20; `rg` sin cubrir por ks/kf (S2).
 ## Esperando al dueño
+- **14 E6b rev/4dd46da VERDE (run 49346112351), APROBADO+CONFIRMADO, sin publicar:** el modo auto le niega a B `subir.js publicar 4dd46da` (17:49). Nadie más lo publica en su lugar: el dueño debe aprobarlo (o pasar B a modo «Default»).
 - Textos S7 `_onCode` · registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d.
 - Ramas viejas: SÍ del dueño 01:35; lista de 85 en `docs/historial/ramas_borradas_14-12.txt`; el borrado lo niegan proxy y modo auto (modo «Default» o borrarlas en GitHub).
 - Apagar conectores no usados (Claude Docs, Artifacts) para bajar ~el contexto fijo.
