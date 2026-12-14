@@ -254,7 +254,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // 2974 (diagnóstico del dueño 13:21): también por un PUENTE Jump por Bluetooth («Reenviando 1 pending para la tablet por el vivo»
     // leía los 35 MB igual): un archivo que no cabe por Bluetooth tampoco cabe por un puente Bluetooth.
     var btHop = !!(rh && rh.deviceId && !/^(lan|net)/i.test(String(rh.deviceId)));
-    var betterPath = !!((self.net && typeof self.net.canReach === 'function' && self.net.canReach(nexoId)) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nexoId)));
+    var betterPath = !!((self.net && typeof self.net.canReach === 'function' && (typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId))) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nexoId)));
     var tooBigForBt = _tooBigForBt;
     // 3004: freno de bucle de arranque — los ids que ya murieron BIGSEND_MAX_TRIES veces enviándose no se reintentan solos
     var blockedP = (typeof window.vaultBigSendBlockedIds === 'function') ? window.vaultBigSendBlockedIds().catch(function() { return new Set(); }) : Promise.resolve(new Set());
@@ -305,7 +305,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
         // (foto/vídeo/archivo ≤ 5 MB) van al BUZÓN DE ARCHIVOS (cifrados en los relés + puntero en su buzón); el resto sigue
         // en espera (toque FCM, Fase A). Antes TODO quedaba ⏳ hasta coincidir en línea.
         var blobFits = function(m) { return blobCandidate(m) && self.net.mailboxFilesOk(nexoId, blobLen(m)); }; // parte 3: por un puente, solo lo pequeño
-        blobOnly = !!(self.net && typeof self.net.mailboxFilesOk === 'function' && self.net.mailboxOk(nexoId) && !self.net.canReach(nexoId) && list.some(blobFits));
+        blobOnly = !!(self.net && typeof self.net.mailboxFilesOk === 'function' && self.net.mailboxOk(nexoId) && !(typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId)) && list.some(blobFits));
         if (blobOnly) list = list.filter(blobFits);
         else if (list.length) { console.log('[BLEInterface] ' + list.length + ' pending para ' + nexoId + ': sin enlace ni ruta, quedan en espera'); self._noteWakePending(nexoId); try { self._outboxNote(nexoId); } catch (eO) {} if (self.relay) self.relay.discover(nexoId); list.forEach(function(m) { try { self._fileCitaFromMsg(nexoId, m); } catch (e) {} }); return []; }
       }
@@ -339,7 +339,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       // 3007 (dueño 11-11, «(a)»): un archivo grande cuyo envío por internet quedó GUARDADO a medias (cifrado, en el teléfono) y que
       // ahora sale por internet NO se vuelve a leer del disco ni a cifrar: sigue con lo guardado (ble_ack.js sendFile → vaultBigxOutGet).
       // Por Wi-Fi local (más rápido) se manda como siempre. Antes cada reanudación leía los 35 MB del adjunto por el puente.
-      var netOnlyX = !!(self.net && typeof self.net.canReach === 'function' && self.net.canReach(nexoId)) && !(self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nexoId));
+      var netOnlyX = !!(self.net && typeof self.net.canReach === 'function' && (typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId))) && !(self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nexoId));
       if (netOnlyX && typeof window.vaultBigxOutHas === 'function') {
         var nX = 0;
         list = list.map(function(m) { if (m && window.vaultBigxOutHas(idOf(m))) { nX++; return Object.assign({}, m, { _bigx: true, attachmentRef: null, attachmentPayload: null }); } return m; });

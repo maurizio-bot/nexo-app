@@ -388,7 +388,7 @@ export var BLE_LINK_VIEW_METHODS = {
         try {
           var cal = self.calidad, su = cal && typeof cal.estDe === 'function' ? cal.estDe(nx) : null;
           var pres = !!(self.net && typeof self.net.elPrestado === 'function' && self.net.elPrestado(nx)); // 🔴 3: su internet es doble salto
-          if (su && !reglaP3(null, su, { netOk: !!(self.net && self.net.canReach(nx)), enlace: false, elPrestado: pres }).pedirBt) {
+          if (su && !reglaP3(null, su, { netOk: !!(self.net && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))), enlace: false, elPrestado: pres }).pedirBt) {
             if (!self._p3Lleno || !self._p3Lleno[nx]) { (self._p3Lleno = self._p3Lleno || {})[nx] = 1; console.log('[CALIDAD] ' + nx + ' está lleno (' + su.l + ' enlaces BT) y hay internet: no le pido enlace Bluetooth nuevo'); }
             return;
           }

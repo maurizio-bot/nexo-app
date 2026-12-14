@@ -246,7 +246,7 @@ export function ccSeek(nx, gid) {
   // 02-12 (diagnóstico): si a los 45 s de buscarlo no ha llegado NINGUNA ubicación suya, se dice con qué caminos se le alcanza
   setTimeout(function() {
     var s = _seeking.get(nx); if (!s || s.n || s.until !== until) return;
-    var bi = _bi(), bt = false, net = false; try { bt = !!bi._bleReadyFor(nx); } catch (e) {} try { net = !!(bi.net && bi.net.canReach(nx)); } catch (e) {}
+    var bi = _bi(), bt = false, net = false; try { bt = !!bi._bleReadyFor(nx); } catch (e) {} try { net = !!(bi.net && (typeof bi._netLlego === 'function' ? bi._netLlego(nx) : bi.net.canReach(nx))); } catch (e) {}
     _st.sinLoc++;
     console.warn('[CC] Busco a ' + nx + ' hace 45 s y no llega su ubicación · Bluetooth ' + (bt ? 'listo' : 'sin enlace') + ' · internet ' + (net ? 'sí' : 'no') + ' (solo queda la señal Bluetooth)'); // i18n-ok: registro
   }, 45000);

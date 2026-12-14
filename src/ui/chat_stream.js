@@ -123,7 +123,7 @@ ChatStream.prototype._linkUp = function() {
     if (_isNetDevice(dev)) {
       if (!(ble.net && typeof ble.net.canReach === 'function')) return true;
       var nxn = this.ackSystem && this.ackSystem._resolveNexoId ? this.ackSystem._resolveNexoId(dev) : null;
-      return ble.net.canReach(nxn);
+      return (typeof ble._netLlego === 'function' ? ble._netLlego(nxn) : ble.net.canReach(nxn));
     }
     if (_isLanDevice(dev)) {
       var nx = this.ackSystem && this.ackSystem._resolveNexoId ? this.ackSystem._resolveNexoId(dev) : null;
@@ -216,7 +216,7 @@ ChatStream.prototype._start0 = function() {
         // por internet (canReach) o por Wi-Fi. Con mailboxOk (= tengo internet y el contacto es de internet, esté o no) se
         // re-reanudaba cada segundo sin que hubiera camino → leía 35 MB del disco y armaba el base64 cada ~1,5 s (la
         // «ralentización» del diagnóstico). Ahora, sin camino real, queda ⏳ y lo despierta el evento de enlace (_netUp/_linkUp).
-        var hasBetter = (netB && typeof netB.canReach === 'function' && netB.canReach(cidBetter)) || (lanB && lanB.canReach && lanB.canReach(cidBetter));
+        var hasBetter = (netB && typeof netB.canReach === 'function' && (typeof self.ble._netLlego === 'function' ? self.ble._netLlego(cidBetter) : netB.canReach(cidBetter))) || (lanB && lanB.canReach && lanB.canReach(cidBetter));
         if (hasBetter) setTimeout(function() { try { self.ackSystem.resumeOutgoingTransfers(); } catch (e) {} }, 1000);
       } catch (e) {}
       // El motivo SIEMPRE contiene «no cabe por Bluetooth» → send.js lo deja ⏳ pendiente (no ✗). Demasiado grande para BT

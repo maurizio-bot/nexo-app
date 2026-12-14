@@ -214,7 +214,7 @@ export const BLE_CONTACT_METHODS = {
       try {
         if (typeof self._bleReadyFor === 'function' && self._bleReadyFor(o)) return true;
         if (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(o)) return true;
-        if (self.net && typeof self.net.canReach === 'function' && self.net.canReach(o)) return true;
+        if (self.net && typeof self.net.canReach === 'function' && (typeof self._netLlego === 'function' ? self._netLlego(o) : self.net.canReach(o))) return true;
       } catch (e) {}
       return false;
     };

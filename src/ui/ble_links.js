@@ -76,7 +76,7 @@ export const BLE_LINK_METHODS = {
       if (!d) return false;
       var st = self._getDeviceState(d);
       if (!_vNx(d) && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY)) return true;
-      return !!(_netNx(d) && self.net && self.net.canReach(nx)); // sigue por internet
+      return !!(_netNx(d) && self.net && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))); // sigue por internet
     };
     // Textos esperando confirmación y envíos por trozos siguen, cada uno con el orden de su tipo (06-12, hallazgo 5)
     var dst = self._relinkPorTipo(_lanId(nx), nx, {}, vale);
@@ -502,7 +502,7 @@ export const BLE_LINK_METHODS = {
       // _wakeSleepingPeer no lo tocaba al abrir el chat («ya hay enlace vivo») y el bucle de toques por pendientes lo daba por
       // «ya alcanzable» y lo BORRABA: un texto llevaba 25 h ⏳ sin un solo toque FCM. «internet» = EN LÍNEA por internet
       // (canReach, lo que ya usa _linkUp); si no lo está, sigue (puente Jump o nada).
-      if (this.net && typeof this.net.canReach === 'function' && this.net.canReach(nx)) return 'internet';
+      if (this.net && typeof this.net.canReach === 'function' && (typeof this._netLlego === 'function' ? this._netLlego(nx) : this.net.canReach(nx))) return 'internet';
     } else {
       var st = dev ? this._getDeviceState(dev).state : null;
       if (st === BLE_STATES.READY_TO_CHAT || st === BLE_STATES.NOTIFICATIONS_READY) return 'bluetooth';

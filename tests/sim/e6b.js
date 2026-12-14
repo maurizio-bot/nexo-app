@@ -18,7 +18,20 @@ const { importSrc, buildDir } = require('./srcmod');
   const root = buildDir || path.join(__dirname, '..', '..');
   const nl = fs.readFileSync(path.join(root, 'src', 'net', 'net_link.js'), 'utf8');
   const cr = (nl.match(/\n  canReach\(nexoId\) \{[\s\S]*?\n  \}\n/) || [''])[0];
-  ok('i_canReach_sin_politica', cr.length > 50 && !/internetCuenta|servingBt|_bleReadyFor|gwOnly\(\)/.test(cr), cr.length);
+  ok('i_canReach_sin_politica', cr.length > 50 && !/internetCuenta|servingBt|_bleReadyFor/.test(cr.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')), cr.length);
+  // (v) E6b, 2.ª pasada (revisora): TODOS los llamadores que veían la política pasan por `_netLlego` (gwOnly + BLE listo: net NO cuenta, como
+  //     antes de E6b). En src/ui solo se permiten `net.canReach(` sueltos tras el `: ` de un ternario de respaldo, en lan.js (E6a1) y en
+  //     ble_startup (el hecho). Rojo sin el cambio: ble_relay, chat_stream, calidad_live… llamaban canReach a pelo.
+  const sueltos = [];
+  for (const f of fs.readdirSync(path.join(root, 'src', 'ui')).filter((n) => /\.js$/.test(n) && n !== 'lan.js' && n !== 'ble_startup.js' && n !== 'wifi_direct.js')) {
+    fs.readFileSync(path.join(root, 'src', 'ui', f), 'utf8').split('\n').forEach((l, i) => {
+      if (/^\s*\/\//.test(l)) return;
+      const m = l.replace(/_netLlego\([^)]*\) : [\w.]*net\w?\.canReach\([\w.]+\)/g, '').match(/(^|[^\w.])(\w+\.)*net\w?\.canReach\(/);
+      if (m && !/typeof \w+\.canReach/.test(m[0])) sueltos.push(f + ':' + (i + 1));
+    });
+  }
+  ok('v_llamadores_por_netLlego', !sueltos.length, sueltos.join(','));
+  for (const [f, re] of [['ble_relay.js', /_netLlego/], ['chat_stream.js', /_netLlego/], ['calidad_live.js', /_netLlego/]]) ok('v_' + f, re.test(fs.readFileSync(path.join(root, 'src', 'ui', f), 'utf8')));
   try {
     const NL = (await importSrc('net/net_link.js')).NetLink || Object.values(await importSrc('net/net_link.js')).find((c) => typeof c === 'function' && c.prototype && c.prototype.canReach);
     const BS = (await importSrc('ui/ble_startup.js')).bleStartup;

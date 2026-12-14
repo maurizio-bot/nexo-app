@@ -21,7 +21,7 @@ export const BLE_BLOB_METHODS = {
     var bridged = typeof net.viaBridge === 'function' && net.viaBridge(nx); // puente parte 4: en línea, pero por un puente
     // 3128: EN LÍNEA solo por los relés (sin Tor directo) también va al buzón de archivos (ver _blobOnlineOk)
     var relaysOnline = !!online && self._blobOnlineOk(nx);
-    if (!byRef && !bridged && !relaysOnline && (typeof net.canReach !== 'function' || net.canReach(nx))) return null;
+    if (!byRef && !bridged && !relaysOnline && (typeof net.canReach !== 'function' || (typeof self._netLlego === 'function' ? self._netLlego(nx) : net.canReach(nx)))) return null;
     if (!net.mailboxFilesOk(nx, base64Data && base64Data.length) || !blobMailboxEligible(base64Data, meta)) return null; // por un puente: solo lo pequeño (parte 3)
     return self.ackSystem._sendFileViaBlobMailbox(nx, fileId, base64Data, meta);
   },
@@ -34,7 +34,7 @@ export const BLE_BLOB_METHODS = {
   _blobOnlineOk(nx) {
     var net = this.net;
     if (typeof window !== 'undefined' && window.NEXO_BLOB_ONLINE === false) return false;
-    if (!net || typeof net.canReach !== 'function' || !net.canReach(nx)) return false;
+    if (!net || typeof net.canReach !== 'function' || !(typeof this._netLlego === 'function' ? this._netLlego(nx) : net.canReach(nx))) return false;
     return !(typeof net.via === 'function' && net.via(nx) === 'tor');
   },
   // ===== Fase B/C: llegó un PUNTERO a un archivo del buzón de relés (1-a-1 o dentro de un sobre de GRUPO) =====
@@ -147,7 +147,7 @@ export const BLE_BLOB_METHODS = {
     // queda ⏳ y sale directo (con la marca) cuando coincidan
     if (meta && (meta.dst || meta.fwd || meta.big || meta.hdFor || meta.once)) return false;
     if (type !== 'image' && type !== 'video' && type !== 'file') return false;
-    if (typeof net.canReach !== 'function' || net.canReach(nx) || typeof net.mailboxFilesOk !== 'function' || !net.mailboxFilesOk(nx)) return false;
+    if (typeof net.canReach !== 'function' || (typeof self._netLlego === 'function' ? self._netLlego(nx) : net.canReach(nx)) || typeof net.mailboxFilesOk !== 'function' || !net.mailboxFilesOk(nx)) return false;
     if (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)) return false;
     if (typeof self._bleReadyFor === 'function' && self._bleReadyFor(nx)) return false;
     var out = self._citaOutMap(), prev = out.get(String(fileId));

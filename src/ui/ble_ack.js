@@ -277,7 +277,7 @@ export class BleAckSystem {
     var mtu = ble.getMtu(deviceId);
     if (!mtu || mtu > TINY_MTU) return deviceId;
     var cid = _normId((meta && meta.to) || (ble._macToNexoId && ble._macToNexoId.get(_normMac(deviceId))) || '');
-    if (!cid || !net.canReach(cid)) return deviceId;
+    if (!cid || !(typeof ble._netLlego === 'function' ? ble._netLlego(cid) : net.canReach(cid))) return deviceId;
     console.log('[ChatStream] Texto largo (' + Math.round(content.length / 1024) + ' KB) con el Bluetooth al mínimo (MTU ' + mtu + ') y ' + cid + ' en línea por internet: va por internet');
     return 'net:' + cid;
   }

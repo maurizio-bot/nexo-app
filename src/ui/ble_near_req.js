@@ -56,7 +56,7 @@ export const BLE_NEARREQ_METHODS = {
     [30000, 90000].forEach(function(ms) { setTimeout(function() {
       var tr = self._addTrace && self._addTrace[nx];
       if (!tr || _isBLEContact(nx)) return;
-      var bt = false, net = false; try { bt = !!self._bleReadyFor(nx); } catch (e) {} try { net = !!(self.net && self.net.canReach(nx)); } catch (e) {}
+      var bt = false, net = false; try { bt = !!self._bleReadyFor(nx); } catch (e) {} try { net = !!(self.net && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))); } catch (e) {}
       console.warn('[ADD] ' + nx + ': a los ' + (ms / 1000) + ' s la solicitud sigue sin aceptarse · cortes del enlace en medio ' + tr.cuts + ' · Bluetooth ' + (bt ? 'listo' : 'sin enlace') + ' · internet ' + (net ? 'sí' : 'no')); // i18n-ok: registro
       if (ms >= 90000) delete self._addTrace[nx];
     }, ms); });
