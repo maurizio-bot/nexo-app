@@ -102,7 +102,7 @@ export const bleNativeEvents = {
       // S4 (seguridad 3341, P-6): el anuncio solo dice «visto cerca» (su NEXO ID o su código lo repite cualquiera). A quien se llama lo
       // decide el nativo con `_linkSeenTell` (abajo); el mapa dirección↔contacto de un contacto CON clave solo lo escribe la prueba
       // (_linkProof). Sin clave (no contacto / primer contacto) queda como pista si nada lo tenía apuntado.
-      if (nd && nx && !self._macToNexoId.get(nd) && !self._nexoIdToMac.get(nx) && !self._contactKey(nx)) { self._nexoIdToMac.set(nx, nd); self._macToNexoId.set(nd, nx); }
+      if (nd && nx && !self._macToNexoId.get(nd) && !self._nexoIdToMac.get(nx) && !self._contactKey(nx)) { self._nexoIdToMac.set(nx, nd); self._macToNexoId.set(nd, nx); if (typeof self._capIdMaps === 'function') self._capIdMaps(nx); }
       if (nx && self.relay) self.relay.noteSeen(nx, deviceId, data.rssi);
       // paso 3: el contacto reconocido en esta dirección está cerca: se lo digo al nativo, que es quien llama (y sabe si se le quiere)
       if (nx && /^nx[0-9a-z]{8}$/.test(nx)) self._linkSeenTell(deviceId, nx, data.rssi, !!data.coded);

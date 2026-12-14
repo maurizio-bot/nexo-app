@@ -76,6 +76,7 @@ export const BLE_CONN_SCAN = {
     if (nd && nx && !this._macToNexoId.get(nd) && !this._nexoIdToMac.get(nx) && !this._contactKey(nx)) {
       this._nexoIdToMac.set(nx, nd);
       this._macToNexoId.set(nd, nx);
+      if (typeof this._capIdMaps === 'function') this._capIdMaps(nx); // S4: tope 300 (ble_send._capIdMaps)
     }
     var isContact = _isBLEContact(nexoId);
     if (isContact) {

@@ -55,11 +55,39 @@ export const BLE_SEND_METHODS = {
     }
     this._macToNexoId.set(nd, nx);
     if (!this._nexoIdToMac.get(nx) || this._macOfOther(this._nexoIdToMac.get(nx), nx)) this._nexoIdToMac.set(nx, nd);
-    // S4 (hermano): con tope, como _linkOwner (300): una ráfaga de identidades no lo hace crecer sin fin
-    while (this._nexoIdToMac.size > 300) this._nexoIdToMac.delete(this._nexoIdToMac.keys().next().value);
+    this._capIdMaps(nx);
     var cd = this.connectedDevices.get(deviceId);
     if (cd) cd.deviceUUID = nx.toUpperCase();
     if (old) { var self = this; setTimeout(function() { self._resendPendingMessages(old); }, 500); }
+  },
+  // S4 (hermano; CAMBIOS 3 de la revisora 13-12): tope de 300 en los dos mapas dirección↔contacto, como _linkOwner. PORQUÉ: cualquiera
+  // crea las identidades que quiera (TOFU sin clave): una ráfaga no los hace crecer sin fin NI echa a un contacto con clave. Sale primero
+  // la entrada más vieja SIN clave de contacto (si todas la tienen, la más vieja), y siempre el PAR en los dos mapas (coherentes).
+  _capIdMaps(keep) {
+    var CAP = 300;
+    if (this._nexoIdToMac.size <= CAP && this._macToNexoId.size <= CAP) return;
+    var keyed = new Set();
+    _getBLEContacts().forEach(function(c) { if (c && c.publicKey) keyed.add(_normId(c.nexoId || c.deviceUUID)); });
+    var self = this, k = _normId(keep || '');
+    var pick = function(map, nxOf) {
+      var first = null, it;
+      for (it of map.keys()) { var n = nxOf(it); if (n === k) continue; if (!keyed.has(n)) return it; if (first == null) first = it; }
+      return first;
+    };
+    var dropPair = function(nx, mac) {
+      if (nx && _normMac(self._nexoIdToMac.get(nx) || '') === mac) self._nexoIdToMac.delete(nx);
+      if (mac && _normId(self._macToNexoId.get(mac) || '') === nx) self._macToNexoId.delete(mac);
+    };
+    for (var g = 0; g < 1000 && this._nexoIdToMac.size > CAP; g++) {
+      var nx0 = pick(this._nexoIdToMac, function(n) { return _normId(n); }); if (nx0 == null) break;
+      var mac0 = _normMac(this._nexoIdToMac.get(nx0) || '');
+      this._nexoIdToMac.delete(nx0); dropPair(_normId(nx0), mac0);
+    }
+    for (var h = 0; h < 1000 && this._macToNexoId.size > CAP; h++) {
+      var mac1 = pick(this._macToNexoId, function(m) { return _normId(self._macToNexoId.get(m) || ''); }); if (mac1 == null) break;
+      var nx1 = _normId(this._macToNexoId.get(mac1) || '');
+      this._macToNexoId.delete(mac1); dropPair(nx1, _normMac(mac1));
+    }
   },
   // S4 (seguridad 3341: N10 + M5 + P-5 + P-6; diseño 16 E1). PORQUÉ: el mapeo dirección→contacto cambiaba por una AFIRMACIÓN: un kx con
   // la clave PÚBLICA del contacto (cualquiera la conoce; incluso con firma falsa), un `ni` o el anuncio. Al impostor se le apuntaba la
@@ -78,7 +106,9 @@ export const BLE_SEND_METHODS = {
     if (c && _normMac(c.deviceId || '') !== nd) { c.deviceId = deviceId; _saveBLEContacts(contacts); }
   },
   // Alguien en esta dirección DICE ser nx (kx, `ni`, rt/rq/rp): con clave suya no se apunta nada; se le pide al nativo que lo pruebe
-  // (setLinkIdentity → lp firmado; si contesta bien llega como «probado» y entonces _linkProof). Solo si la dirección no es ya de otro.
+  // (setLinkIdentity → lp firmado; si contesta bien llega como «probado» y entonces _linkProof). CAMBIOS 2 de la revisora (13-12): también
+  // si la dirección ya consta de OTRO (mapeo envenenado de antes de S4, o dirección reutilizada): decide el nativo con la prueba; si no,
+  // el contacto verdadero quedaba sin prueba por esa dirección (camino BT cerrado). El mapa de la app no se toca hasta la prueba.
   // Devuelve true si la dirección quedó apuntada a nx (sin clave: TOFU como antes).
   _linkClaim(deviceId, nexoId, why) {
     var nd = _normMac(deviceId), nx = _normId(nexoId || '');
@@ -86,7 +116,7 @@ export const BLE_SEND_METHODS = {
     var owner = _normId(this._macToNexoId.get(nd) || '');
     if (owner === nx) return true;
     if (!this._contactKey(nx)) { this._remapDevice(deviceId, nx, why); return true; }
-    if (!owner && typeof this._linkTellId === 'function') this._linkTellId(nd, nx);
+    if (typeof this._linkTellId === 'function') this._linkTellId(nd, nx);
     console.log('[SEND] ' + deviceId + ' dice ser ' + nx + ' (' + why + '): sin apuntar hasta que lo pruebe');
     return false;
   },
