@@ -348,6 +348,9 @@ class NexoBlePlugin : Plugin() {
     override fun load() {
         super.load()
         appCtx = activity.applicationContext
+        // Grande 15 (cond. 3): load() corre en el hilo principal; un sync ahí se cuenta y el sync lento se apunta en el diagnóstico
+        AtRestStore.hiloPrincipal = Thread.currentThread()
+        AtRestStore.onSync = { remLog("WARN", "AT_REST", it) }
         CrashLog.install(appCtx) // 3120: guardar las primeras líneas de un fallo al caer (diagnóstico)
         try { ConciertoNative.init(appCtx!!); ConciertoNative.visible(true) } catch (e: Throwable) {}
         live = this

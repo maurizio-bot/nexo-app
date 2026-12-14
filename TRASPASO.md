@@ -4,35 +4,33 @@
 **Pruebas (CLAUDE.md líneas 3–5, a la fuerza por `tests/sim/solo_ci.js`, 3a3d3da):** en local SOLO `node tests/sim/zona.js`; prepush.js, ci.js, fenix.js y toda prueba suelta salen con error fuera del CI o de zona. El CI de `rev/*` (`subir.js revisar`) corre todo. Nada espera en bucle (ni espera.js ni sleep): send_later y al siguiente pendiente.
 **Órdenes del dueño 14-12:** list_events de A y B en cada turno · prompt de relevo con «.», el bloque de pruebas tal cual, una A y una B (archivar la anterior en el MISMO turno), relevo a 150 000 · máx. 11 % del semanal por día.
 **Despertador:** A/B/validador cierran cada turno con send_message de una línea a la revisora («hecho X / CI Y / sigo con Z / ctx Nk» o «bloqueado por W»); la revisora reasigna al instante y despierta a quien lleve > 10 min sin actividad. Revisora a 140k → «RELEVO REVISORA ctx Nk» a session_011rdCWW9CUhzxyEJt6UM64j, sucesora, se archiva y le manda el id.
-**Reparto (CLAUDE.md, manda):** trenes continuos · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
-**Arranque ligero (CLAUDE.md 0add5fc):** al arrancar solo CLAUDE.md + este archivo + APROBACIONES posteriores a ebdf267; list_events ≤ 10; meta < 40k; «arranque Nk» en la primera línea de estado; prompts de relevo cortos.
+**Sin trenes (coordinador 14-12 00:07, CLAUDE.md):** verde + APROBADO se publica al momento · validador solo seguridad/cifrado/puente/rutas · ≤ 60 min entre APK (hora en APROBACIONES; si no, causa y arreglo) · ctx propio = total − 100k; relevo 150k propios (A/B), 140k (revisora); a 130k propios aviso al coordinador, él abre · A cierra chicos/medianos uno por APK · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 13-12-2026 23:13 México · por la revisora `session_011rdCWWcZWxms55RWMSqWdC` (relevo a 162k; se archiva al abrir la sucesora). APROBACIONES leídas hasta ebdf267. A `session_011rdCWWf7KZEUBYP229e5AY` (~105k) · B `session_011rdCWXbvbvEZkv3U3SdB3H` (~60k propio). Las A/B/revisora viejas, archivadas.
+**Escrito:** 14-12-2026 02:08 México · por la revisora `session_011rdCWXcf1QWgtTZgEwWnd3` (raíz, prof. 0: puede create_session y send_later). APROBACIONES leídas hasta aa2d09a. A `session_011rdCWW98GRXWhWSTHE1vVf` (prof. 8: sin send_later; la revisora le pone los avisos de CI) · B `session_011rdCWXJAWQV9mKZuEy1u67`. Validador `session_011rdCWWCa8NShqfkZQLK3p6`. Sesiones vivas: 1 revisora, 1 A, 1 B (viejas archivadas 01:42–01:55).
+- **Aviso de CI puesto por la revisora:** trig_01YFaxrZot1dVb3WnFm1tKng 08:45 UTC (rev/9dc23c8 S7 y rev/622752b 14 E2+E3).
+- **Orden:** chicos 8, 9 (A) → seguridad (15 + cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 ## Ahora — A (actualizaciones)
-- **S7** `claude/s7a-fenixfq-1797212156`: #3365 ROJO por IDIOMAS5 (7 claves pinviejo solo es/en) → A lo arregló en 16 idiomas, zona → `subir.js revisar` → verde: APROBADO + CONFIRMADO → publicar.
-- **S2** `claude/s2-e1control-1797192970` CI rev/b1b13bf #3368 en curso → verde: APROBADO revisora + CONFIRMADO validador (seguridad) → publicar.
-- **Relés v2** `docs/diseños/rele_retiene.md` (0eaa8bf): APROBADO cond. 7–9 (a6c7123) + CONFIRMADO cond. 10–11 (df796d2) → código con rojas primero (a–l).
-- **Sin clave por NET** `docs/diseños/sinclave_net.md` (8303f74): APROBADO cond. 1–3 (e0d692b) + CONFIRMADO cond. 4–5 (ebdf267) → código con rojas. Diag. 3363 05:11 UTC (…a362 con toque intento 5 y sin clave; …5928 «en línea» oído hace 30 min) pasado a A para anotarlo en el privado.
-- Luego: btoffpromesa 45e655a → chicos → cierres 214fcd2 → S6 b2a6a31.
-## Ahora — B (grandes) · session_011rdCWTSG4nk4C1n9rLgaRo (14-12 ~23:50 México)
-- **APK 3370 (tren 8, S4) VERDE**; AREAS al día.
-- **15 E1** = rev/b7f22bc (c71c7fd + NEXOCHAT 3370 + NOVEDADES 3370 al historial), APROBADO 7e693ae + CONFIRMADO 96514a1 → CI → verde: `subir.js publicar b7f22bc`.
-- **14 E2** `claude/g14-roja-1797221818` = 52e0665, CI rev/52e0665 → verde: APROBADO + CONFIRMADO (caminos) → re-revisar con NEXOCHAT dentro → publicar.
-- **15 E2** `claude/g15-e2-1797226598` = bfa928b (sobre b7f22bc): BigNet `.part` fsync por tramos + `.ok`, AccountMove replaceSynced, cond. 7 validador (add con fsync), cond. 8 (danados=); rojas AtRestHermanosE2Test; zona verde → a la revisora (seguridad: + CONFIRMADO).
-- Luego 14: roja «archivo atascado con app oculta» (diag. 3363) en E4 → 15 E3 (CrashLog/NativeLog) → 16.
+- **S7** rev/9dc23c8 CI verde pero **CAMBIOS aa2d09a**: `FenixOprfNivel.kt:17` trata UnrecoverableKeyException (también pasajera) como llave mala → borra una llave buena al recuperar; mirar causa KeyStoreException (API 33+), en 31-32 no borrar; roja primero + 3 menores. Va tras S2 btcopias. Textos (5) al dueño.
+- **S2** rev/a10ad1a #3375 ROJO btcopias (C2: 6 copias, tope 4; kx tardío + «Envio nativo fallo» con MTU 23; pasaba sin NEXOCHAT #3368 → mezcla S2 kx con kf/c1 × S4). Parche a medias en la rama: `docs/wip/s2_btcopias.patch` (ble_ack.js + btcopias.js, sin zona): `git apply`, causa raíz, zona, borrar el parche, revisar.
+- **«Sin clave» por NET** (diag. 3377 01:10: …5928 ENL+ NET y «Sin clave pública… pendiente» 181 min; …a362, …f0d0, …c8e2) → PRIMERO tras S7, roja antes. Junto: diag_anon «g…ldhs» = grupo llamado «3» (paso 3 de `src/ui/diag_anon.js` reemplaza nombres como palabra; diseño corto a la revisora: anonimizar en los campos al armar + global solo ≥ 3 con letras; roja grupo «3» + contacto «Al») y cuadre «✓✓ en 1 s pero 95 % (NET)». Diag al privado.
+- **Chico 8** «no probó» `claude/noprobo-1797229998` (roja noprobo + casos hermanos; ver su último commit/estado) · **chico 9** tablet ab2f `claude/escaneo-ab2f-1797175237`.
+- **Relés v2 E1** `claude/releretiene-1797227695`: `docs/wip/releretiene_e1.patch` (net_cal, net_publish, releretiene.js; su prueba verde, calnet ROJA: revisar). E2 (ql por BT/Tor, `le`) después. Insumo diag 13-12: internet «relé inestable apartado» ×23 — ¿se aparta de más?
+- Luego: btoffpromesa → cierres → S6.
+## Ahora — B (grandes) · relevo de session_011rdCWTGc9AP4UDgyudCsr9 (14-12 01:58 México)
+- **14 E2+E3** juntos en **rev/622752b** (= `claude/g14-e3-1797227423` e4ec517 + NOVEDADES con 3380 al historial + NEXOCHAT; CAMBIOS 88b604c, a2cf74b y 2280284 hechos, zona verde). CI lanzado 07:52 UTC: **pon tu send_later ~08:23 UTC** + `ci_aviso.js`. Verde → revisora (subagente) APROBADO + validador CONFIRMADO (caminos) → `candado.js tomar g14 --archivos '*'` → `subir.js publicar 622752b` → `candado.js soltar`. Rojo → causa raíz (ojo datosmoviles.js: lo debe arreglar `_reRepartoCosto`).
+- **Candado B7 (máx. 2 patrones):** los grandes tocan src/ + plugins/ + tests/: tomar «*» SOLO para cada revisar/publicar y soltarlo al momento.
+- **14 E4a** diseño APROBADO b57b787 (4 cond.), falta CONFIRMADO; caso medido: diag. 3377 01:10 (6 archivos A MEDIAS al 1 %, «Ventana sin ACK con el enlace caído» con internet). Plan sin código aún: calendario `respaldo({tipo:'ARCHIVO', espera})` + `respaldoAvance` en cada ACK del flujo (ble_ack outgoingStreams); al vencer, marca `sin:'ble'` para ese contacto/msgId en `_rutaHechos` y fuerza ESE msgId en `_resendPendingMessages` (hoy lo salta por «stream activo»), así elegir() elige lan/net y el reenvío de siempre aplica tope, troceo y .part (cond. 1 y 3); el flujo BLE no se aborta (cond. 2: el receptor descarta duplicado por msgId, comprobarlo); app oculta por el latido de net (cond. 4). Roja R_m en un sim de dos teléfonos (como deadbt.js): enlace BLE cae a mitad de archivo con internet → sale por el buzón de archivos; R_n ✓✓ → nada; con Wi-Fi local → lan.
+- Luego: 15 E3 → 17 → 16.
+- Revisora raíz: si pide RELEVO, ella abre la nueva.
 ## Publicado
-- **APK 3363 publicada y verde** (tren 7). Tren 8 = S4.
+- **Paro de CI 07:19–07:46 UTC (causa raíz, APROBACIONES):** el candado se tenía durante TODO el paquete (A con src/fenix/ mientras hacía zona y relevo) y B necesita «*» para revisar/publicar → B esperó ~25 min. Arreglo: A y B toman el candado SOLO para el `subir.js revisar`/`publicar` y lo sueltan al instante; zona y código sin candado (worktree propio).
+- APK 3370 (S4) 05:17 UTC · 3377 (15 E1) 06:33 UTC · **3380 (15 E2) 07:26 UTC**. Siguiente APK vence 08:26 UTC (02:26 México).
 ## Cola (tras lo de Ahora)
-1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Diseño a la revisora antes de código.
+1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20.
 ## Esperando al dueño
-- Texto de la pregunta del registro completo (S6) · registro crudo de diagnósticos · platicar: borrar contacto → ¿conversación?, aviso .part 24 h, P-33d en Play · ¿borrar ≈45 ramas viejas sin fusionar?
+- Textos S7 `_onCode` (nombre vs NEXO ID, «Esperando su código…», «POR INTERNET») · registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d.
+- **Ramas viejas:** el dueño dijo SÍ (14-12 01:35); lista de 85 con su sha en `docs/historial/ramas_borradas_14-12.txt` (cdf3763e). El borrado lo niegan el proxy (API 403) y el modo auto: hace falta modo «Default» o que el dueño las borre en GitHub.
 ## Cuidado
-- Diseño → revisora ANTES de código. `Prueba-cambiada:` al cambiar una comprobación (B19). Commit y push en comandos separados.
-- i18n nuevos en `xx_b.js` (en los 16 idiomas: IDIOMAS5); lo nuevo de Kotlin en Plugin*.kt; el nombre NUNCA en el anuncio Bluetooth. Nunca compilar la web dentro del repo.
-## Estado A al relevo (session_011rdCWWf7KZEUBYP229e5AY, 14-12 ~23:25 México)
-- **S2** rev/b1b13bf CI #3368 (aviso trig_01Qv57rFoXGvazAWKTohBfC8 05:47 UTC) → verde: APROBADO + CONFIRMADO → `subir.js publicar b1b13bf`.
-- **S7** rev/6964517 en CI (IDIOMAS5 arreglado: 16 idiomas; NEXOCHAT con S4 dentro; bloque APK ≤ 500 con S7 + S4; aviso trig_01MDciz3eRZjy1A7hq6GpLko 06:07 UTC, va a la sesión archivada: la sucesora pone el suyo) → verde: APROBADO + CONFIRMADO → `subir.js publicar 6964517`.
-- **Relés v2** (rele_retiene.md 0eaa8bf) APROBADO 7–9 + CONFIRMADO 10–11 → código con rojas (a)–(n') primero. **Sin clave por NET** (sinclave_net.md 8303f74) APROBADO + CONFIRMADO 4–5 (ebdf267) → código tras relés (archivos aparte). Luego btoffpromesa 45e655a → chicos → cierres → S6.
-- Diagnósticos nx1n36c283 de 22:15 y 23:11 anotados en el privado (sin pasar por tiempos_conexion: no hay texto crudo).
-- **S2 #3368 ROJO** (prueba real, no tiempo): estadostiktok «pantalla tapada: #nexo-est-hint debajo de #ble-panel», ya inestable con carga en S4. Pendiente: roja primero sobre b1b13bf, causa raíz de quién deja abierto #ble-panel tras emparejar (`togglePanel()` alterna en ble_conn_scan.js:177: ¿se llama dos veces o con el panel ya abierto?), sin subir tiempos; y por qué zona.js no eligió estadostiktok (mapa de cobertura por función). Luego `revisar` otra vez.
+- Lote de bloqueos f036743: gancho de silencio activo, B17 aviso + B17b, B7 candado por paquete en subir.js (máx. 2 patrones; «*» de B choca con todo → candado solo en el momento de subir).
+- Publicar herramientas/docs: [skip ci] también en el mensaje del MERGE. Diseño → revisora ANTES de código. Commit y push separados. Revisión de paquetes grandes con subagente.

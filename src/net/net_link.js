@@ -45,7 +45,7 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
 import { netRelays } from './net_relays.js';
-import { internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
+import { internetCuenta, costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
 import { Republicar, huella } from '../core/ruta/republicar.js'; // fase 1 (contrato B.4.2): reintentar = el MISMO evento
@@ -227,7 +227,7 @@ export class NetLink {
     if (!self.me()) return;
     try { self.gw.tick(); } catch (e) { console.warn('[GW] ' + (e && e.message)); }
     // 3193: ni Wi-Fi ni cable = datos móviles (escuchar en 2 relés y subir 2 copias); sin la consulta (sin la parte nativa) no se sabe: como siempre
-    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st && typeof st.wifi === 'boolean') self._metered = !st.wifi; } catch (e) {}
+    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
     var changed = await self._refreshTags();
     if (changed) self._bgConfig();
     if (!self.inTags.size && !self.reqTags.size) { self._closeAll(); return; }
@@ -294,6 +294,7 @@ export class NetLink {
       try { self._presTick(); } catch (e) {} // 06-12: mi aviso de presencia, uno cada 100 s a la vista
       try { self.calCheck(now); self.calReparto(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h); SEG-3: último recurso
     }
+    try { self.calRespaldoTick(now); } catch (e) {} // 14 E3: también arranca los respaldos cargados tras un reinicio (el temporizador único sigue)
     self._torTick();
   }
 
@@ -671,7 +672,12 @@ export class NetLink {
     var calId = (!hello0 && typeof content === 'string' && !(this._preferTor(opts) || this._torPreferred(nx)) && this._ttlFor(content) === TTL_MSG) ? this._calId(content) : '';
     if (calId) {
       var per = this.calPermiso(nx, calId, Date.now());
-      if (!per.ok) { this._calFreno(nx, calId, per); return true; }
+      if (!per.ok) {
+        this._calFreno(nx, calId, per);
+        // CAMBIOS (3) a2cf74b: frenado por «en vuelo», quien pidió recibe el resultado de ESE sobre (si falla, su catch reintenta)
+        var vu = per.enVuelo && this._calVuelo && this._calVuelo.get(this._calKey(nx, calId));
+        return vu || true;
+      }
       var sinRepAll = !!(opts && opts.calCausa === 'REPARTO'); // net_cal.calReparto (último recurso): este sobre, a todos los suyos
       // 06-12 (condición 7): la copia de un mensaje de grupo para un miembro que el sobre del grupo ya dejó en un relé que él lee: no sube
       // otro sobre; queda GUARDADA en el calendario (si su app no confirma, el calendario la manda como siempre)
@@ -681,6 +687,7 @@ export class NetLink {
     var prio = this._prioPaquete(nx, content, opts, calId); // 06-12 (condición 5): la prioridad en el cupo de cada relé
     var selfC = this, calPre = function() { if (calId) selfC.calSale(nx, calId, content.length, Date.now()); }, calOut = function(pubP, evId) {
       if (!calId) return;
+      selfC._calVueloPon(nx, calId, pubP);
       pubP.then(function() { selfC.calGuardado(nx, calId, Date.now(), evId, content); }, function() { selfC.calRechazo(nx, calId, Date.now()); });
     };
     var repOk = !hello0 && typeof content === 'string' && content.length > 0 && this._ttlFor(content) !== TTL_RT && !(this._preferTor(opts) || this._torPreferred(nx));
@@ -813,7 +820,7 @@ export class NetLink {
     var pub = this._publishOwn(ev, null, nx);
     pub.then(function() { contents.forEach(function(p) { self._repub.guardado(nx, p, rdia); }); if (wake) self._wake(nx, false); }, function() {});
     // el calendario: cada mensaje juntado queda guardado con este mismo sobre
-    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
+    contents.forEach(function(p) { var cid = self._calId(p); if (!cid) return; self._calVueloPon(nx, cid, pub); pub.then(function() { self.calGuardado(nx, cid, Date.now(), ev.id, p); }, function() { self.calRechazo(nx, cid, Date.now()); }); });
     return pub;
   }
 

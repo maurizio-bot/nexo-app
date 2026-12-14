@@ -19,6 +19,7 @@ export const CAL = Object.freeze({
   MAX_CONTENT: 60000,                                            // un sobre juntado no pasa de 60 000 car.
   DORMIDO_TECHO_MS: 30 * 60000,                                  // él duerme (APP_CALLA): 1 min, 2, 4… y como mucho un intento cada 30 min
   TESTIGO_MS: 20000,                                             // el testigo dura 20 s y se renueva
+  RESPALDO_MS: 10000,                                            // 14 E3: texto por camino local sin ✓✓ a los 10 s → buzón + toque
 });
 
 // Espera con azar completo (B.4.4). r ∈ [0, 1).
@@ -50,6 +51,11 @@ export function juntar(lista) {
   return out;
 }
 
+// 14 E3 (gemelo en RutaCalendario.kt, vectores respaldoApunta/respaldoReintentoAt): ¿se apunta el respaldo? (no ocultos, ni ofertas de
+// llamada, ni lo ya entregado) y cuándo vuelve tras un buzón fallido (espera creciente de texto, al menos 1 ms)
+export function respaldoApunta(oculto, llamada, entregado) { return !oculto && !llamada && !entregado; }
+export function respaldoReintentoAt(n, now, r) { return now + Math.max(1, espera(CAL.BASE_TEXTO_MS, n, r)); }
+
 // ---------- Testigo: un ejecutor a la vez (A.7.3) ----------
 export function Testigo() { this.ejecutor = 'app'; this.hasta = 0; this.epoca = 0; }
 // La app lo toma al verse o al arrancar; el nativo, cuando la app se lo pasa al ocultarse o cuando vence sin renovarse.
@@ -70,6 +76,8 @@ export function Calendario(opts) {
   this.diario = [];       // solo añadir: lo que pasó (A.7.3), para unirlo en el otro ejecutor
   this.vistos = {};       // claves del diario ya aplicadas (unir es idempotente)
   this.salidas = {};      // nx → [at de sobres] (cupo por contacto)
+  this.resp = new Map();  // 14 E3: msgId → { msgId, nx, seq, respaldoAt, n } (respaldo por el buzón pendiente)
+  this.respFuera = new Map(); // los que salieron y esperan su resultado (para el reintento si el buzón falla)
 }
 Calendario.prototype._d = function(e) { e.por = e.por || this.quien; var k = e.msgId + '|' + e.ev + '|' + e.at + '|' + (e.carril || ''); if (this.vistos[k]) return; this.vistos[k] = 1; this.diario.push(e); };
 
@@ -188,6 +196,7 @@ Calendario.prototype.toques = function(now) {
   return out;
 };
 Calendario.prototype.acuse = function(id, now, leido) {
+  this.resp.delete(id); this.respFuera.delete(id);
   var r = this.m.get(id); if (!r) return false;
   if (r.estado !== 'LEIDO') { r.estado = leido ? 'LEIDO' : 'ENTREGADO'; r.entregadoAt = r.entregadoAt || now; r.proximoAt = Infinity; r.toqueAt = Infinity; r.plazoAt = Infinity; }
   this._d({ msgId: id, ev: leido ? 'leido' : 'acuse', at: now });
@@ -197,6 +206,7 @@ Calendario.prototype.acuse = function(id, now, leido) {
 Calendario.prototype.proximo = function() {
   var t = Infinity;
   this.m.forEach(function(r) { if (!reenviable(r)) return; t = Math.min(t, r.estado === 'GUARDADO' ? r.toqueAt : r.estado === 'EN_CAMINO' ? r.plazoAt : r.proximoAt); });
+  this.resp.forEach(function(x) { t = Math.min(t, x.respaldoAt); });
   return t;
 };
 // Unir el diario del otro ejecutor (idempotente): lo que el nativo hizo con la app oculta (o al revés) ANTES de mandar nada
@@ -205,6 +215,8 @@ Calendario.prototype.unir = function(diario) {
   (diario || []).forEach(function(e) {
     var k = e.msgId + '|' + e.ev + '|' + e.at + '|' + (e.carril || ''); if (self.vistos[k]) return;
     self.vistos[k] = 1; self.diario.push(e); n++;
+    // 14 E3: el respaldo que ya hizo el otro ejecutor (o un ✓✓) no se repite aquí
+    if (e.ev === 'respaldo' || e.ev === 'acuse' || e.ev === 'leido') { self.resp.delete(e.msgId); if (e.ev !== 'respaldo') self.respFuera.delete(e.msgId); }
     var r = self.m.get(e.msgId);
     if (e.ev === 'crear' && !r) { r = self.crear({ msgId: e.msgId, nx: e.nx, tipo: e.tipo, chars: e.chars }, e.at); return; }
     if (!r) return;
@@ -216,6 +228,61 @@ Calendario.prototype.unir = function(diario) {
   });
   return n;
 };
+// ---------- 14 E3: la red de seguridad de entrega como PASO del calendario ----------
+// Antes (build 2836–3211) era un setTimeout de 10 s POR MENSAJE en ble_send.js: moría con la app, no veía el cupo por contacto ni
+// quedaba en el diario. Ahora: un texto que salió por un camino local se apunta aquí; a los RESPALDO_MS sin ✓✓ sale UNA vez por el
+// buzón (+ toque). Lo guardable es SOLO id/contacto/seq/hora (cond. 1 de bc2ec8c: el sobre se vuelve a sellar desde la cola persistente).
+Calendario.prototype.respaldo = function(o, now) {
+  if (!o || !o.msgId || !o.nx) return false;
+  var r = this.m.get(o.msgId);                                                      // ocultos y ofertas de llamada: no se despierta al otro así
+  if (!respaldoApunta(!!o.oculto, !!o.llamada, !!(r && (r.estado === 'ENTREGADO' || r.estado === 'LEIDO')))) return false;
+  if (this.resp.has(o.msgId) || this.respFuera.has(o.msgId)) return false;
+  this.resp.set(o.msgId, { msgId: o.msgId, nx: o.nx, seq: o.seq, respaldoAt: now + CAL.RESPALDO_MS, n: 0 });
+  return true;
+};
+// Los vencidos, UNA vez cada uno, en orden, respetando el cupo por contacto (cond. 2: tras un arranque con muchos vencidos, el resto va
+// en el minuto siguiente); cada salida va al diario (el otro ejecutor no la repite al unir)
+Calendario.prototype.respaldos = function(now) {
+  var out = [], self = this;
+  // CAMBIOS (2) a2cf74b: lo que salió y no contestó en PLAZO_TEXTO_MS cuenta como fallo (al momento en que venció): vuelve al reintento
+  Array.from(this.respFuera.values()).forEach(function(x) { if (now - (x.fueraAt || 0) >= CAL.PLAZO_TEXTO_MS) self.respaldoResultado(x.msgId, false, (x.fueraAt || 0) + CAL.PLAZO_TEXTO_MS); });
+  this.resp.forEach(function(x) {
+    if (x.respaldoAt > now) return;
+    var s = self.salidas[x.nx] || (self.salidas[x.nx] = []);
+    if (!cabeSobre(s, now)) return;
+    s.push(now); while (s.length > 50) s.shift();
+    self.resp.delete(x.msgId); x.fueraAt = now; self.respFuera.set(x.msgId, x);
+    self._d({ msgId: x.msgId, ev: 'respaldo', at: now, nx: x.nx });
+    out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq });
+  });
+  return out;
+};
+// Resultado del buzón (cond. 3): bien → listo; mal → vuelve al reintento normal (espera creciente de texto) y queda en el diario
+Calendario.prototype.respaldoResultado = function(id, ok, now) {
+  var x = this.respFuera.get(id);
+  if (!x) { if (ok && this.resp.has(id) && this.resp.get(id).n > 0) this.resp.delete(id); return false; } // bien, pero tarde (ya contado como fallo)
+  this.respFuera.delete(id);
+  if (ok) return true;
+  x.n++; x.respaldoAt = respaldoReintentoAt(x.n, now, this.rnd());
+  this.resp.set(id, x);
+  this._d({ msgId: id, ev: 'respaldo_fallo', at: now, n: x.n });
+  return true;
+};
+Calendario.prototype.respaldosGuardables = function() {
+  // CAMBIOS (2) a2cf74b: también lo que estaba saliendo (al cargar vuelve a salir: su hora ya pasó)
+  var out = []; this.resp.forEach(function(x) { out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt }); });
+  this.respFuera.forEach(function(x) { out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.fueraAt || x.respaldoAt }); });
+  return out;
+};
+Calendario.prototype.respaldosCargar = function(lista) {
+  var self = this, n = 0;
+  (Array.isArray(lista) ? lista : []).forEach(function(x) {
+    if (!x || typeof x.msgId !== 'string' || !x.msgId || typeof x.nx !== 'string' || typeof x.respaldoAt !== 'number' || self.resp.has(x.msgId)) return;
+    self.resp.set(x.msgId, { msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt, n: 0 }); n++;
+  });
+  return n;
+};
+
 // Para ruta_plan.json (A.7.2): lo que sigue pendiente
 Calendario.prototype.pendientes = function() {
   var out = [];

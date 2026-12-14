@@ -46,4 +46,12 @@ G.manejar('UserPromptSubmit', { session_id: 's1', prompt: '¿cómo vamos?' }, T0
 turno('y'.repeat(900), '¿cómo vamos?');
 assert.strictEqual(G.manejar('Stop', { session_id: 's1', transcript_path: tr }, T0 + 21 * MIN, tmp).code, 2);
 assert.ok(/dueño-presente/.test(fs.readFileSync(path.join(tmp, 'builds', 'silencio.log'), 'utf8')));
+// Pendiente 12 (dueño 14-12): el gancho no negaba nada porque cbfedf0 (13-12 13:25) quitó TODOS los ganchos de .claude/settings.json.
+// La REGLA 1 volvió (CLAUDE.md línea 1): el gancho de silencio debe estar registrado en Stop, SessionStart y UserPromptSubmit.
+const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', '.claude', 'settings.json'), 'utf8'));
+for (const ev of ['Stop', 'SessionStart', 'UserPromptSubmit']) {
+  const cmds = ((cfg.hooks || {})[ev] || []).flatMap((g) => (g.hooks || []).map((h) => h.command || ''));
+  assert.ok(cmds.some((c) => c.includes('tests/sim/gancho_silencio.js') && c.trim().endsWith(ev)), 'settings.json: falta gancho_silencio.js ' + ev);
+}
 console.log('gancho_silencio: OK');
+console.log('SILENCIO ' + JSON.stringify({ resultado: 'OK' }));

@@ -152,6 +152,31 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     b7.calidad = { malo: (nx, c, op) => (c === 'ble' ? !(op && op.sinPrueba) && enPr : c === 'lan' || c === 'net'), _enPruebaBle: () => enPr };
     const h7 = b7._rutaHechos(NX), d7 = b7._resolveDeviceIdForNexoId(NX, false, 'text');
     ok('I5_prueba_aparte_en_hechos', h7.malo.ble === false && !!(h7.prueba && h7.prueba.ble) && d7 === MAC, JSON.stringify(h7.malo) + " " + d7);
+    // I6 (Grande 14 E2, cond. 5 del validador): los hechos marcan el Bluetooth SIN PROBAR (enlace del contacto con clave sin `proven` de S4);
+    // probado o sin clave (primer contacto, TOFU) no; sin foto del enlace no se sabe: como hoy
+    const mac6 = MAC.replace(/:/g, '').toLowerCase(), b6 = (pv, key, foto) => { const b = mk({ ble: true, net: true, malo: {} }); b._contactKey = () => key;
+      b._linkView = new Map(foto ? [[NX, { nx: NX, state: 'LISTO', all: ['c:' + mac6 + '|LISTO|247|1' + (pv ? '|1' : '|0')] }]] : []); return b._rutaHechos(NX); };
+    const s6a = b6(false, 'k', true), s6b = b6(true, 'k', true), s6c = b6(false, null, true), s6d = b6(false, 'k', false);
+    ok('I6_sin_probar_en_hechos', !!(s6a.sinProbar && s6a.sinProbar.ble) && !(s6b.sinProbar && s6b.sinProbar.ble) && !(s6c.sinProbar && s6c.sinProbar.ble) && !(s6d.sinProbar && s6d.sinProbar.ble),
+      JSON.stringify([s6a.sinProbar, s6b.sinProbar, s6c.sinProbar, s6d.sinProbar]));
+    // I7 (Grande 14 E2, CAMBIOS (1) a38bf0a): con datos de pago, lo que salió por el Bluetooth sin ✓ pasado sinAckMs llena h.sinAvance y
+    // elegir() sube a internet (archivo y texto); recién salido (sin pasar el plazo), el Bluetooth sigue primero para el texto
+    const b7p = (hace) => { const b = mk({ ble: true, net: true, malo: {} }); b.net._metered = true;
+      b.ackSystem.pendingAcks = new Map([['m1', { deviceId: MAC, sentAt: Date.now() - hace }], ['m2', { deviceId: 'net:' + NX, sentAt: Date.now() - 90000 }]]); return b; };
+    const p7a = b7p(20000), h7a = p7a._rutaHechos(NX), p7b = b7p(1000), h7b = p7b._rutaHechos(NX);
+    ok('I7_sin_avance_sube_a_internet', !!(h7a.sinAvance && h7a.sinAvance.ble >= 20000) && p7a._resolveDeviceIdForNexoId(NX, false, 'file') === 'net:' + NX &&
+      p7a._resolveDeviceIdForNexoId(NX, false, 'text') === 'net:' + NX && !!(h7b.sinAvance && h7b.sinAvance.ble < 8000) && p7b._resolveDeviceIdForNexoId(NX, false, 'text') === MAC,
+      JSON.stringify([h7a.sinAvance, h7b.sinAvance, p7a._resolveDeviceIdForNexoId(NX, false, 'file'), p7b._resolveDeviceIdForNexoId(NX, false, 'text')]));
+    // I7b (CAMBIOS (1) 88b604c): un ARCHIVO atascado va por outgoingStreams, no por pendingAcks: sin texto pendiente, el flujo del enlace
+    // sin ACK hace 20 s llena sinAvance y el archivo sube a internet; un flujo abortado o de otro enlace no cuenta; una copia con `dst`
+    // (puente/grupo para otro) en pendingAcks tampoco
+    const b7s = (strm, pend) => { const b = mk({ ble: true, net: true, malo: {} }); b.net._metered = true;
+      b.ackSystem.pendingAcks = new Map(pend || []); b.ackSystem.outgoingStreams = new Map(strm); return b; };
+    const p7c = b7s([['f1', { deviceId: MAC, startTime: Date.now() - 20000 }]]), h7c = p7c._rutaHechos(NX);
+    const p7d = b7s([['f1', { deviceId: MAC, startTime: Date.now() - 20000, aborted: true }], ['f2', { deviceId: 'net:' + NX, startTime: Date.now() - 90000 }]],
+      [['m3', { deviceId: MAC, sentAt: Date.now() - 90000, dst: 'nxzzzzzzzz' }]]), h7d = p7d._rutaHechos(NX);
+    ok('I7b_archivo_atascado_sube', !!(h7c.sinAvance && h7c.sinAvance.ble >= 20000) && p7c._resolveDeviceIdForNexoId(NX, false, 'file') === 'net:' + NX &&
+      !(h7d.sinAvance && h7d.sinAvance.ble), JSON.stringify([h7c.sinAvance, h7d.sinAvance]));
     const b4b = mk({ ble: true, net: true, malo: {} }); b4b._resendPendingMessages = noop;
     b4b._btFallos = new Map([[NX, [{ at: Date.now(), causa: 'APP_CALLA', tipo: 'DORMIDO', de: 'medio_muerto' }]]]);
     b4b._rutaError({ nx: NX, camino: 'ble', error: { causa: 'APP_CALLA', tipo: 'DORMIDO' } });

@@ -153,11 +153,91 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             c.updateAAD(MAGIC)
             return c.doFinal(data, MAGIC.size + IV_LEN, data.size - MAGIC.size - IV_LEN)
         }
+
+        // Grande 15 E1 (docs/diseños_grandes/15_i2_hermanos.md; cond. 4–5 del validador 13-12 22:45): lo de 15 para los archivos que NO
+        // pasan por esta clase (NetForApp, NetChunkSpool…). Android AtomicFile / Jetpack DataStore / SQLite «Atomic Commit».
+        /** Gancho de prueba: «write:», «sync:», «move:», «syncdir:» + nombre del destino; puede lanzar para simular el fallo. */
+        @Volatile var ioHook: ((String) -> Unit)? = null
+        private val fileLocks = java.util.concurrent.ConcurrentHashMap<String, Any>()
+        /** UN cerrojo por ARCHIVO (ruta canónica) para todo el proceso: dos objetos sobre el mismo archivo no se pisan (cond. 5). */
+        fun fileLock(f: File): Any = fileLocks.computeIfAbsent(try { f.canonicalPath } catch (e: IOException) { f.absolutePath }) { Any() }
+        /** La carpeta no deja fsync (algún sistema): se anota una vez para el diagnóstico y se sigue. */
+        @Volatile var dirSyncFallo: String? = null
+        /** temporal único → escribir → fd.sync() → mover (ATOMIC_MOVE) → fsync de la carpeta. Si falla, borra el temporal y LANZA: nunca
+         *  escribe encima del original (ni «plan B»). Nunca en el hilo principal (cond. 3 de la revisora). */
+        fun replaceSynced(f: File, write: (java.io.OutputStream) -> Unit) {
+            f.parentFile?.mkdirs()
+            val tmp = tmpFor(f); val n = f.name
+            val t0 = System.nanoTime()
+            try {
+                java.io.FileOutputStream(tmp).use { out ->
+                    ioHook?.invoke("write:$n"); write(out); out.flush()
+                    ioHook?.invoke("sync:$n"); out.fd.sync()
+                }
+                moverSinSync(tmp, f)
+            } catch (e: Throwable) { tmp.delete(); throw e }
+            syncDir(f.parentFile)
+            medirSync((System.nanoTime() - t0) / 1_000_000)
+        }
+        private fun moverSinSync(tmp: File, f: File) {
+            ioHook?.invoke("move:${f.name}")
+            try { java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE) }
+            catch (e: java.nio.file.AtomicMoveNotSupportedException) { if (!tmp.renameTo(f)) throw IOException("no se pudo guardar ${f.name} (original conservado)") }
+        }
+        /** Grande 15 E2 (BigNet `.part`): mueve un temporal YA sincronizado por quien lo escribió → fsync de la carpeta. Si no se puede,
+         *  LANZA y el temporal queda (sirve para reanudar); nunca copia encima del destino. */
+        fun moveSynced(tmp: File, f: File) { moverSinSync(tmp, f); syncDir(f.parentFile) }
+        /** Grande 15 E2 (`.part` por tramos): flush → fd.sync() de un archivo que se sigue escribiendo; se mide como los demás. */
+        fun syncOpen(out: java.io.FileOutputStream, nombre: String) {
+            val t0 = System.nanoTime()
+            out.flush(); ioHook?.invoke("sync:$nombre"); out.fd.sync()
+            medirSync((System.nanoTime() - t0) / 1_000_000)
+        }
+        /** Grande 15 E2 (cond. 7 del validador 96514a1): añadir al final y fd.sync() ANTES de volver: con ese «guardado» sale la ✓✓;
+         *  un corte de luz justo después ya no pierde un mensaje dado por entregado. Si algo falla, LANZA (quien llama devuelve false). */
+        fun appendSynced(f: File, bytes: ByteArray) {
+            f.parentFile?.mkdirs()
+            val n = f.name; val t0 = System.nanoTime()
+            java.io.FileOutputStream(f, true).use { out ->
+                ioHook?.invoke("write:$n"); out.write(bytes); out.flush()
+                ioHook?.invoke("sync:$n"); out.fd.sync()
+            }
+            medirSync((System.nanoTime() - t0) / 1_000_000)
+        }
+        /** Cond. 8 de la revisora (7e693ae): trozos del spool dañados (sin cabecera válida o crc distinto) que se descartan al arrancar
+         *  o al drenar; antes se borraban en silencio. Se vuelven a pedir: no se pierde nada ya entregado. */
+        val danados = java.util.concurrent.atomic.AtomicInteger()
+        /** Cond. 3 de la revisora: el hilo principal (lo pone el plugin al cargar). Un sync en él se cuenta y se avisa. */
+        @Volatile var hiloPrincipal: Thread? = null
+        /** El plugin lo dirige a su registro: sync en el hilo principal, sync lento nuevo (máximo duplicado, ≥ 50 ms). */
+        @Volatile var onSync: (String) -> Unit = {}
+        private val syncN = java.util.concurrent.atomic.AtomicInteger()
+        private val syncTotal = java.util.concurrent.atomic.AtomicLong()
+        private val syncMax = java.util.concurrent.atomic.AtomicLong()
+        private val syncPrincipal = java.util.concurrent.atomic.AtomicInteger()
+        @Volatile private var syncAvisado = 25L
+        private fun medirSync(ms: Long) {
+            syncN.incrementAndGet(); syncTotal.addAndGet(ms); syncMax.accumulateAndGet(ms) { a, b -> maxOf(a, b) }
+            val principal = Thread.currentThread() === hiloPrincipal
+            if (principal) syncPrincipal.incrementAndGet()
+            if (principal || ms >= 2 * syncAvisado) { if (ms >= 2 * syncAvisado) syncAvisado = ms; onSync(syncLinea()) }
+        }
+        /** Línea del diagnóstico: «REPOSO t=n max=Xms total=Yms principal=N trimFallos=M danados=D [dir=Causa]». Si sube, juntar escrituras, nunca
+         *  quitar el sync (diseño 15 §3). */
+        fun syncLinea(): String = "REPOSO t=${syncN.get()} max=${syncMax.get()}ms total=${syncTotal.get()}ms principal=${syncPrincipal.get()}" +
+            " trimFallos=${NetForApp.trimFallos} danados=${danados.get()}" + (dirSyncFallo?.let { " dir=$it" } ?: "")
+        /** fsync de la carpeta tras renombrar (sin él, tras un corte de luz el renombrado puede no quedar). */
+        fun syncDir(d: File?) {
+            if (d == null) return
+            ioHook?.invoke("syncdir:${d.name}")
+            try { java.nio.channels.FileChannel.open(d.toPath(), java.nio.file.StandardOpenOption.READ).use { it.force(true) } }
+            catch (e: Throwable) { if (dirSyncFallo == null) dirSyncFallo = e.javaClass.simpleName }
+        }
     }
 
-    // Un cerrojo por archivo: guardar las claves antes de un envío no espera a que se lea, guarde o migre un vídeo
-    private val locks = java.util.concurrent.ConcurrentHashMap<String, Any>()
-    private fun lockFor(f: File): Any = locks.computeIfAbsent(f.canonicalPath) { Any() }
+    // Un cerrojo por archivo (el mismo para todo el proceso, cond. 5 de 15): guardar las claves antes de un envío no espera a que se lea,
+    // guarde o migre un vídeo, y NetForApp/NetChunkSpool comparten el de su archivo
+    private fun lockFor(f: File): Any = fileLock(f)
     /** Archivos que el código nativo lee directamente (no pasan por aquí): se dejan en claro. */
     var skip: Set<String> = emptySet()
     /** Qué archivos en claro migra migrate() (solo los de la carpeta, no subcarpetas). Por defecto, todos. */

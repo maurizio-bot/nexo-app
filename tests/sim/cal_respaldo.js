@@ -1,0 +1,142 @@
+// Grande 14 E3 (docs/diseños_grandes/14_un_decisor.md §5 E3; APROBADO revisora bc2ec8c con cond. 1–3): la red de seguridad de entrega
+// (buzón + toque a los 10 s sin ✓✓ de un texto que salió por un camino local) deja de ser un setTimeout suelto por mensaje
+// (ble_send.js `_armDeliverySafetyNet`) y pasa a ser un PASO del calendario: `respaldo(o, now)` lo apunta, `respaldos(now)` da los
+// vencidos UNA vez (en el diario), `proximo()` lo cuenta (el único temporizador) y sobrevive al reinicio.
+//  R_a  reinicio: lo guardable (cond. 1: SOLO id/contacto/seq/respaldoAt, sin el sobre) se carga en un calendario nuevo y sale igual
+//  R_b  con ✓✓ antes de los 10 s no sale
+//  R_c  oculto (react/edit/estado) y oferta de llamada no se apuntan
+//  R_d  dos `respaldos()` seguidos dan uno solo; el diario lo lleva y otro ejecutor que lo une no lo repite
+//  R_e  cond. 2: los vencidos al arrancar respetan el cupo por contacto (≤ SOBRES_MIN por minuto); el resto, en el minuto siguiente
+//  R_f  cond. 3: buzón fallido → reintento normal (espera creciente de texto) y queda en el diario
+//  R_g  `proximo()` cuenta el respaldo
+//  R_h  net_cal (cond. 1): `calRespaldo` guarda en el estado SOLO id/contacto/seq/respaldoAt; tras «reinicio» (otro NetLink con ese estado)
+//       el tick a los 10 s llama UNA vez al cuerpo de ble (`_respaldoSale`)
+//  R_i  cond. 4 del validador (cbe84ae): UN solo paso a internet: el respaldo sale y, en ese mismo tick, el decisor que también elige
+//       net para ese texto encuentra la compuerta cerrada (en vuelo): una publicación, no dos
+//  R_j  ✓✓ por Bluetooth a los 9 s: el tick de los 10 s no publica nada y el estado ya no lo guarda
+//  R_k  CAMBIOS (1) a2cf74b, con el `_respaldoSale` REAL (ble_send.js): tras reinicio, sin el texto en memoria, sale al BUZÓN el sobre de
+//       la cola persistida (vault) por su msgId; no `_resendPendingMessages` (el mismo Bluetooth que no confirmó)
+//  R_k2 CAMBIOS 2280284: tras reinicio un ADJUNTO (guardado como «[adjunto]») sale con su dato: ubicación por el buzón como
+//       {type:'attachment'} con el payload; foto y voz por el buzón de ARCHIVOS; nunca «[adjunto]»
+//  R_l  CAMBIOS (2): lo que estaba saliendo (respFuera) se guarda: tras un reinicio con la publicación a medias vuelve a salir; y una
+//       publicación que no contesta en PLAZO_TEXTO_MS cuenta como fallo (vuelve al reintento, no queda «respaldado para siempre»)
+// Uso: node cal_respaldo.js [dir_build]
+'use strict';
+const { importSrc } = require('./srcmod');
+(async () => {
+  global.window = global;
+  const { Calendario, CAL } = await importSrc('core/ruta/calendario.js');
+  const r = { prueba: 'cal_respaldo' };
+  const fn = (c, k) => typeof c[k] === 'function';
+  const nuevo = () => new Calendario({ rnd: () => 0.5 });
+  const c = nuevo();
+  r.R0_api = fn(c, 'respaldo') && fn(c, 'respaldos') && fn(c, 'respaldoResultado') && fn(c, 'respaldosGuardables') && fn(c, 'respaldosCargar')
+    && typeof CAL.RESPALDO_MS === 'number';
+  if (!r.R0_api) {
+    r.resultado = 'FALLO'; r.falta = 'Calendario.respaldo/respaldos/respaldoResultado/respaldosGuardables/respaldosCargar y CAL.RESPALDO_MS';
+    console.log('CAL_RESPALDO ' + JSON.stringify(r)); process.exit(1);
+  }
+  const T = CAL.RESPALDO_MS, t0 = 1000000;
+  // R_a: reinicio
+  c.respaldo({ msgId: 'm1', nx: 'nxa', seq: 7 }, t0);
+  const g = c.respaldosGuardables();
+  const c2 = nuevo(); c2.respaldosCargar(JSON.parse(JSON.stringify(g)));
+  const sal = c2.respaldos(t0 + T);
+  r.R_a_reinicio = Array.isArray(g) && g.length === 1 && Object.keys(g[0]).sort().join(',') === 'msgId,nx,respaldoAt,seq'
+    && c2.respaldos(t0 + T - 1).length === 0 && sal.length === 1 && sal[0].msgId === 'm1' && sal[0].nx === 'nxa' && sal[0].seq === 7;
+  // R_b: ✓✓ antes
+  const cb = nuevo(); cb.respaldo({ msgId: 'm2', nx: 'nxa', seq: 1 }, t0); cb.acuse('m2', t0 + 3000);
+  r.R_b_acuse_antes = cb.respaldos(t0 + T + 1).length === 0;
+  // R_c: oculto y llamada
+  const cc = nuevo();
+  const a1 = cc.respaldo({ msgId: 'q1', nx: 'nxa', seq: 1, oculto: true }, t0), a2 = cc.respaldo({ msgId: 'k1', nx: 'nxa', seq: 2, llamada: true }, t0);
+  r.R_c_oculto_llamada = a1 === false && a2 === false && cc.respaldos(t0 + T).length === 0 && cc.respaldosGuardables().length === 0;
+  // R_d: una sola vez, en el diario, y el otro ejecutor no lo repite
+  const cd = nuevo(); cd.respaldo({ msgId: 'm3', nx: 'nxa', seq: 1 }, t0);
+  const d1 = cd.respaldos(t0 + T), d2 = cd.respaldos(t0 + T + 5);
+  const otro = new Calendario({ quien: 'nativo', rnd: () => 0.5 }); otro.respaldosCargar([{ msgId: 'm3', nx: 'nxa', seq: 1, respaldoAt: t0 + T }]);
+  otro.unir(cd.diario);
+  r.R_d_una_vez = d1.length === 1 && d2.length === 0 && cd.diario.some((e) => e.msgId === 'm3' && e.ev === 'respaldo')
+    && otro.respaldos(t0 + T + 10).length === 0;
+  // R_e: cupo por contacto al arrancar
+  const ce = nuevo(); const lista = [];
+  for (let i = 0; i < 10; i++) lista.push({ msgId: 'e' + i, nx: 'nxb', seq: i, respaldoAt: t0 - 60000 });
+  ce.respaldosCargar(lista);
+  // (los 6 primeros dan su resultado: desde CAMBIOS (2) a2cf74b, uno sin resultado en PLAZO_TEXTO_MS cuenta como fallo y vuelve)
+  const e1 = ce.respaldos(t0); e1.forEach((x) => ce.respaldoResultado(x.msgId, true, t0 + 500));
+  const e2 = ce.respaldos(t0 + 1000), e3 = ce.respaldos(t0 + 61000);
+  r.R_e_cupo = e1.length === CAL.SOBRES_MIN && e2.length === 0 && e3.length === 10 - CAL.SOBRES_MIN;
+  // R_f: buzón fallido → reintento normal + diario
+  const cf = nuevo(); cf.respaldo({ msgId: 'm4', nx: 'nxa', seq: 1 }, t0);
+  const f1 = cf.respaldos(t0 + T); cf.respaldoResultado('m4', false, t0 + T + 100);
+  const f2 = cf.respaldos(t0 + T + 101), f3 = cf.respaldos(t0 + T + 100 + CAL.TECHO_MS);
+  r.R_f_fallo = f1.length === 1 && f2.length === 0 && f3.length === 1 && cf.diario.some((e) => e.msgId === 'm4' && e.ev === 'respaldo_fallo');
+  // R_g: proximo()
+  const cg = nuevo(); cg.respaldo({ msgId: 'm5', nx: 'nxa', seq: 1 }, t0);
+  r.R_g_proximo = cg.proximo() === t0 + T;
+  // R_h–R_j: el paso en net_cal.js (mixin de NetLink) con un ble falso
+  const { netCal } = await importSrc('net/net_cal.js');
+  const mk = (state, sale) => Object.assign({ state: state, _saveState() {}, ble: { _respaldoSale: sale } }, netCal);
+  r.R_h0_api = typeof netCal.calRespaldo === 'function' && typeof netCal.calRespaldoTick === 'function';
+  if (r.R_h0_api) {
+    const nx = 'nxaaaaaaaa', st = {}; let llam = [];
+    const n1 = mk(st, (a, b, q) => { llam.push([a, b, q]); return Promise.resolve(true); });
+    n1.calRespaldo(nx, 'mh', 3, t0);
+    const g1 = JSON.parse(JSON.stringify(st.calResp || null));
+    clearTimeout(n1._calRespT);
+    const n2 = mk(JSON.parse(JSON.stringify(st)), (a, b, q) => { llam.push([a, b, q]); return Promise.resolve(true); });
+    const h0 = n2.calRespaldoTick(t0 + T - 1), h1 = n2.calRespaldoTick(t0 + T); clearTimeout(n2._calRespT);
+    await new Promise((ok) => setTimeout(ok, 10));
+    r.R_h_reinicio = Array.isArray(g1) && g1.length === 1 && Object.keys(g1[0]).sort().join(',') === 'msgId,nx,respaldoAt,seq'
+      && h0 === 0 && h1 === 1 && llam.length === 1 && llam[0][0] === nx && llam[0][1] === 'mh' && llam[0][2] === 3;
+    // R_i: el cuerpo publica (calSale como net.send) y queda en vuelo; el decisor pregunta a la compuerta en ese mismo tick
+    let pub = 0; const ti = t0 + T;
+    const n3 = mk({}, (a, b) => { if (n3.calPermiso(a, b, ti).ok) { pub++; n3.calSale(a, b, 5, ti); } return new Promise(() => {}); });
+    n3.calRespaldo(nx, 'mi', 1, t0); n3.calRespaldoTick(ti); clearTimeout(n3._calRespT);
+    await new Promise((ok) => setTimeout(ok, 10));
+    if (n3.calPermiso(nx, 'mi', ti + 50).ok) { pub++; n3.calSale(nx, 'mi', 5, ti + 50); }
+    r.R_i_un_paso = pub === 1;
+    // R_j: ✓✓ a los 9 s
+    let pj = 0; const sj = {};
+    const n4 = mk(sj, () => { pj++; return Promise.resolve(true); });
+    n4.calRespaldo(nx, 'mj', 1, t0); n4.calAcuse('mj'); const j1 = n4.calRespaldoTick(t0 + T); clearTimeout(n4._calRespT);
+    r.R_j_acuse_9s = j1 === 0 && pj === 0 && !(sj.calResp || []).some((x) => /mj$/.test(x.msgId));
+  }
+  // R_k: el cuerpo real de ble_send.js
+  const { BLE_SEND_METHODS } = await importSrc('ui/ble_send.js');
+  if (r.R_h0_api) {
+    const nx = 'nxaaaaaaaa', st = {}, buzon = [], reenv = [];
+    const n1 = mk(st, () => Promise.resolve(true)); n1.calRespaldo(nx, 'mk', 4, t0); clearTimeout(n1._calRespT);
+    global.vaultGetPendingMessages = (c) => Promise.resolve(c === nx ? [{ msgId: 'mk', content: 'SOBRE-K', seq: 4 }] : []);
+    const ble = Object.assign({ net: { mailboxOk: () => true }, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {},
+      _sendViaNetMailbox(a, c, id, q) { buzon.push([a, c, id, q]); return Promise.resolve(); }, _resendPendingMessages(a) { reenv.push(a); } }, BLE_SEND_METHODS);
+    const n2 = mk(JSON.parse(JSON.stringify(st)), null); n2.ble = ble;
+    n2.calRespaldoTick(t0 + T); clearTimeout(n2._calRespT);
+    await new Promise((ok) => setTimeout(ok, 30));
+    r.R_k_buzon_tras_reinicio = buzon.length === 1 && buzon[0][1] === 'SOBRE-K' && buzon[0][2] === 'mk' && buzon[0][3] === 4 && reenv.length === 0;
+    // R_k2: adjuntos tras reinicio
+    const adj = { mu: { attachmentType: 'location', attachmentPayload: 'LAT,LON' }, mf: { attachmentType: 'image', attachmentPayload: 'B64FOTO' }, mv: { attachmentType: 'audio', attachmentPayload: 'B64VOZ' } };
+    global.vaultGetPendingMessages = (c) => Promise.resolve(Object.keys(adj).map((id) => ({ msgId: id, content: '[adjunto]', attachmentRef: 'ref-' + id, attachmentType: adj[id].attachmentType, seq: 9 })));
+    global.vaultHydrateAttachments = (l) => Promise.resolve(l.map((m) => Object.assign({}, m, { attachmentPayload: adj[m.msgId].attachmentPayload })));
+    const blobs = []; buzon.length = 0;
+    const sa = {}; const na = mk(sa, () => Promise.resolve(true)); Object.keys(adj).forEach((id) => na.calRespaldo(nx, id, 9, t0)); clearTimeout(na._calRespT);
+    const nb = mk(JSON.parse(JSON.stringify(sa)), null);
+    nb.ble = Object.assign({}, ble, { _fileToBlobMailbox(a, id, b64) { blobs.push([id, b64]); return Promise.resolve(); } });
+    nb.calRespaldoTick(t0 + T); clearTimeout(nb._calRespT);
+    await new Promise((ok) => setTimeout(ok, 30));
+    r.R_k2_adjuntos = !buzon.some((b) => b[1] === '[adjunto]') && buzon.length === 1 && buzon[0][2] === 'mu' && /LAT,LON/.test(buzon[0][1]) &&
+      blobs.length === 2 && blobs.some((b) => b[0] === 'mf' && b[1] === 'B64FOTO') && blobs.some((b) => b[0] === 'mv' && b[1] === 'B64VOZ');
+    // R_l: respFuera guardado y plazo
+    const sl = {}; let sal = 0;
+    const n3 = mk(sl, () => { sal++; return new Promise(() => {}); });
+    n3.calRespaldo(nx, 'ml', 1, t0); n3.calRespaldoTick(t0 + T); clearTimeout(n3._calRespT);
+    const n4 = mk(JSON.parse(JSON.stringify(sl)), () => { sal++; return new Promise(() => {}); });
+    const l1 = n4.calRespaldoTick(t0 + T + 1000); clearTimeout(n4._calRespT);
+    const c5 = nuevo(); c5.respaldo({ msgId: 'mp', nx: 'nxa', seq: 1 }, t0); c5.respaldos(t0 + T);
+    const p1 = c5.respaldos(t0 + T + CAL.PLAZO_TEXTO_MS - 1).length, p2 = c5.respaldos(t0 + T + CAL.PLAZO_TEXTO_MS + CAL.TECHO_MS).length;
+    r.R_l_fuera = sal === 2 && l1 === 1 && p1 === 0 && p2 === 1 && c5.diario.some((e) => e.msgId === 'mp' && e.ev === 'respaldo_fallo');
+  }
+  r.resultado = Object.keys(r).filter((k) => /^R/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  console.log('CAL_RESPALDO ' + JSON.stringify(r));
+  process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { process.stdout.write('CAL_RESPALDO ' + JSON.stringify({ prueba: 'cal_respaldo', resultado: 'FALLO', error: String(e && e.stack || e) }) + '\n'); process.exit(1); });
