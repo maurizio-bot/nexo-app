@@ -310,7 +310,7 @@ export const BLE_CONTACT_METHODS = {
     try { _showToast(t('merge_reinstall_done', 'Listo: el chat anterior pasó a este contacto.'), 'info'); } catch (e) {}
     _safeDispatchEvent('nexo:vault:messagesLoaded', { contactId: nx });
     self.renderContactsList();
-    if (typeof self._resendPendingMessages === 'function') self._resendPendingMessages(nx);
+    if (typeof self._resendPendingMessages === 'function') (typeof self._avisar === 'function' ? self._avisar(nx, 'contacto_unido') : self._resendPendingMessages(nx));
     return true;
   },
 

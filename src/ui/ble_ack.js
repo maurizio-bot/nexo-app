@@ -761,7 +761,7 @@ export class BleAckSystem {
       // atascado ya pase: no quita la espera (si no, cada pedido daba una vuelta de reenvío de más; resendloop.js)
       var nbk = this.ble && this.ble._noBackoffAckIds, nbHit = !!(nbk && nbk.has(ackMsgId));
       if (nbHit) nbk.delete(ackMsgId);
-      if (bmap && bnx && bmap.has(bnx) && !nbHit) { var bb = bmap.get(bnx), bble = this.ble; if (bb && bb.timer) clearTimeout(bb.timer); bmap.delete(bnx); setTimeout(function() { try { bble._resendPendingMessages(bnx); } catch (e) {} }, 300); }
+      if (bmap && bnx && bmap.has(bnx) && !nbHit) { var bb = bmap.get(bnx), bble = this.ble; if (bb && bb.timer) clearTimeout(bb.timer); bmap.delete(bnx); if (typeof bble._avisar === 'function') bble._avisar(bnx, 'ack_recibido', 300); else setTimeout(function() { try { bble._resendPendingMessages(bnx); } catch (e) {} }, 300); }
       // FIX v3.2.13: dedup por tipo+id; antes el 'ack' de un mensaje hacía descartar su 'read_receipt'
       var ackKey = ack.type + (ack.got === 1 ? ':got' : '') + ':' + ackMsgId; // 3075: el «ya lo bajé» no se descarta por repetido
       var entry = this.pendingAcks.get(ackMsgId);
