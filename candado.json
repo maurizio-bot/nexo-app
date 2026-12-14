@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "e0214b92-f0f9-5db6-b939-8028f1144817",
-   "tema": "s8-buzon",
-   "archivos": [
-    "src/",
-    "tests/sim/"
-   ],
-   "at": "2026-12-14T21:07:36.353Z",
-   "vivo": "2026-12-14T21:07:47.136Z"
-  }
- ]
+ "paquetes": []
 }
