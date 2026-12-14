@@ -91,11 +91,24 @@ class AtRestHermanosTest {
     @Test fun vi_trozoDanadoPorBuildAnteriorNoCuentaAlArrancar() {
         val d = tmp(); val nx = "nxaaaa1111"; val m = "msg123abc"
         val td = File(d, spoolKey(nx, m)).apply { mkdirs() }
+        // Prueba-cambiada: lo guardado es el EVENTO del relé (cifrado), no el trozo: el índice va en la cabecera de envolver()
+        val ev = "{\"id\":\"e1\",\"content\":\"cifrado\"}"
         File(td, "1").writeText("")                 // vacío: el rename llegó al disco antes que los datos
-        File(td, "2").writeText(f(0, 3, m))         // entero pero de OTRO índice
+        File(td, "2").writeText(NetChunkSpool.envolver(NetChunkSpool.frameOf(f(0, 4, m))!!, ev))  // entero pero de OTRO índice
+        File(td, "3").writeText(NetChunkSpool.envolver(NetChunkSpool.frameOf(f(3, 4, m))!!, ev).dropLast(3) + "\u0000\u0000\u0000") // ceros al final
         val sp = NetChunkSpool(d)
-        sp.add(nx, NetChunkSpool.frameOf(f(0, 3, m))!!, f(0, 3, m))
-        assertEquals(1, sp.count(), "solo el trozo 0 cuenta; 1 y 2 se vuelven a pedir")
+        sp.add(nx, NetChunkSpool.frameOf(f(0, 4, m))!!, ev)
+        assertEquals(1, sp.count(), "solo el trozo 0 cuenta; 1, 2 y 3 se vuelven a pedir")
+    }
+
+    @Test fun vi_b_trozoDeBuildAnteriorEnteroSigueContando() {
+        val d = tmp(); val nx = "nxaaaa1111"; val m = "msg123abc"
+        val td = File(d, spoolKey(nx, m)).apply { mkdirs() }
+        File(td, "1").writeText("{\"id\":\"viejo\"}")   // sin cabecera (build anterior) pero entero: no se pierde
+        val sp = NetChunkSpool(d)
+        sp.add(nx, NetChunkSpool.frameOf(f(0, 2, m))!!, "{\"id\":\"e0\"}")
+        assertEquals(2, sp.count(), "el trozo viejo entero cuenta")
+        assertEquals(listOf("{\"id\":\"e0\"}", "{\"id\":\"viejo\"}"), sp.drain(), "drain entrega el evento sin la cabecera")
     }
 
     @Test fun v5_dosObjetosSobreElMismoArchivoNoPierdenNada() {
