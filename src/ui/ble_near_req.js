@@ -144,7 +144,11 @@ export const BLE_NEARREQ_METHODS = {
     // el kx completo (paquete del protocolo 2) para que el cifrado quede listo ya
     var dev = devId || (kxp && kxp.deviceId);
     if (dev && !/^(lan|net)/i.test(String(dev)) && typeof self._sendKx === 'function') self._sendKx(dev, true, true);
+    // 14-12 (diag. 3323): la promesa se cumple cuando el nativo ya tiene su llave de pareja: quien acepta contesta DESPUÉS (guardar →
+    // nativo → aceptar). PORQUÉ: si la aceptación salía antes, el otro preguntaba la prueba de vida firmada y la mía iba sin firma.
+    return self._keysNow();
   },
+  _keysNow() { return typeof this._pushKeysNow === 'function' ? this._pushKeysNow() : Promise.resolve(); },
 
   // Llega un paquete 'nq' por un enlace directo
   _onNearReq(deviceId, p, late) {
@@ -166,8 +170,8 @@ export const BLE_NEARREQ_METHODS = {
     if (p.k === 'req') {
       // ya es mi contacto (me borró, o se repite): le contesto solo
       if (known) {
-        if (keyless && saidNear) self._nearAddContact(nx, known.name || name, pk, deviceId);
-        if (!known.publicKey || known.publicKey === pk) self._sendNear(nx, 'acc', deviceId);
+        var sendAcc = !known.publicKey || known.publicKey === pk;
+        Promise.resolve(keyless && saidNear ? self._nearAddContact(nx, known.name || name, pk, deviceId) : null).then(function() { if (sendAcc) self._sendNear(nx, 'acc', deviceId); });
         return;
       }
       var mine = self._nearOut(nx);
@@ -175,8 +179,7 @@ export const BLE_NEARREQ_METHODS = {
         if (_isBLEContact(nx)) return;
         // los dos se pidieron a la vez (o el simulador): quedan agregados
         if (auto || (mine && (!mine.pk || mine.pk === pk))) {
-          self._nearAddContact(nx, name, pk, deviceId);
-          self._sendNear(nx, 'acc', deviceId);
+          Promise.resolve(self._nearAddContact(nx, name, pk, deviceId)).then(function() { self._sendNear(nx, 'acc', deviceId); });
           if (mine) _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name });
           return;
         }
