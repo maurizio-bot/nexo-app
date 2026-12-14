@@ -51,6 +51,11 @@ export function juntar(lista) {
   return out;
 }
 
+// 14 E3 (gemelo en RutaCalendario.kt, vectores respaldoApunta/respaldoReintentoAt): ¿se apunta el respaldo? (no ocultos, ni ofertas de
+// llamada, ni lo ya entregado) y cuándo vuelve tras un buzón fallido (espera creciente de texto, al menos 1 ms)
+export function respaldoApunta(oculto, llamada, entregado) { return !oculto && !llamada && !entregado; }
+export function respaldoReintentoAt(n, now, r) { return now + Math.max(1, espera(CAL.BASE_TEXTO_MS, n, r)); }
+
 // ---------- Testigo: un ejecutor a la vez (A.7.3) ----------
 export function Testigo() { this.ejecutor = 'app'; this.hasta = 0; this.epoca = 0; }
 // La app lo toma al verse o al arrancar; el nativo, cuando la app se lo pasa al ocultarse o cuando vence sin renovarse.
@@ -228,8 +233,9 @@ Calendario.prototype.unir = function(diario) {
 // quedaba en el diario. Ahora: un texto que salió por un camino local se apunta aquí; a los RESPALDO_MS sin ✓✓ sale UNA vez por el
 // buzón (+ toque). Lo guardable es SOLO id/contacto/seq/hora (cond. 1 de bc2ec8c: el sobre se vuelve a sellar desde la cola persistente).
 Calendario.prototype.respaldo = function(o, now) {
-  if (!o || !o.msgId || !o.nx || o.oculto || o.llamada) return false;              // ocultos y ofertas de llamada: no se despierta al otro así
-  var r = this.m.get(o.msgId); if (r && (r.estado === 'ENTREGADO' || r.estado === 'LEIDO')) return false;
+  if (!o || !o.msgId || !o.nx) return false;
+  var r = this.m.get(o.msgId);                                                      // ocultos y ofertas de llamada: no se despierta al otro así
+  if (!respaldoApunta(!!o.oculto, !!o.llamada, !!(r && (r.estado === 'ENTREGADO' || r.estado === 'LEIDO')))) return false;
   if (this.resp.has(o.msgId) || this.respFuera.has(o.msgId)) return false;
   this.resp.set(o.msgId, { msgId: o.msgId, nx: o.nx, seq: o.seq, respaldoAt: now + CAL.RESPALDO_MS, n: 0 });
   return true;
@@ -254,7 +260,7 @@ Calendario.prototype.respaldoResultado = function(id, ok, now) {
   var x = this.respFuera.get(id); if (!x) return false;
   this.respFuera.delete(id);
   if (ok) return true;
-  x.n++; x.respaldoAt = now + Math.max(1, espera(CAL.BASE_TEXTO_MS, x.n, this.rnd()));
+  x.n++; x.respaldoAt = respaldoReintentoAt(x.n, now, this.rnd());
   this.resp.set(id, x);
   this._d({ msgId: id, ev: 'respaldo_fallo', at: now, n: x.n });
   return true;
