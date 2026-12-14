@@ -64,6 +64,8 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.no_probo_A = noProbo.filter((l) => /\[A\]/.test(l)).length; r.no_probo_B = noProbo.filter((l) => /\[B\]/.test(l)).length;
   r.no_probo = noProbo.length; r.no_probo_reagregar = logs.slice(n0).filter((l) => /no probó ser de ese contacto/.test(l)).length; r.no_probo_ej = noProbo.slice(0, 2).map((l) => l.slice(0, 120));
   r.listo = (() => { try { return A.win.bleInterface.linkOf(idB); } catch (e) { return 'error'; } })();
+  // N5 (revisora 8eb039d, arreglo V6): tras «Agregar» el enlace Bluetooth de A queda con deviceUUID = B (antes null: velocidad V6)
+  r.N5_uuid = Array.from(A.win.bleInterface.connectedDevices.values()).some((d) => String(d && d.deviceUUID || '').toLowerCase() === idB.toLowerCase());
   // N6 chico 9 (diseño APROBADO 14-12): «Agregar» de cerca deja una línea por etapa, en orden, una sola vez y con el id truncado
   const ag = (q) => logs.slice(nAg).filter((l) => l.indexOf('[' + q + ']') >= 0 && /\[AGREGAR\]/.test(l));
   const etapas = (q, k) => ag(q).filter((l) => l.indexOf(' ' + k + ' e=') >= 0).map((l) => l.match(/ e=(\w+)/)[1]);
@@ -107,7 +109,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   await sleep(700);
   r.N3_borrar_quita_llave = r.N3_antes_tiene && !has(A, idB) && !nativeHas(nA, idB);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.contactos && r.borrado && r.reagregado && r.no_probo === 0 && r.no_probo_A === 0 && r.no_probo_B === 0 && r.listo === 'bluetooth' && r.N6_agregar_etapas && r.N2_texto_bt && r.N3_borrar_quita_llave && r.N4_sin_dueno_reprobado && !r.errores.length;
+  const ok = r.contactos && r.borrado && r.reagregado && r.no_probo === 0 && r.no_probo_A === 0 && r.no_probo_B === 0 && r.listo === 'bluetooth' && r.N5_uuid && r.N6_agregar_etapas && r.N2_texto_bt && r.N3_borrar_quita_llave && r.N4_sin_dueno_reprobado && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('NOPROBO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_noprobo.txt'), logs.join('\n'));
