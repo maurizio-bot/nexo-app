@@ -14,6 +14,8 @@
 
 **Las sesiones reciben órdenes del coordinador; sin candados ni reglas de proceso (dueño, 13-12 13:25).** Lo que deba saber el dueño, al coordinador `session_011rdCWWCa8NShqfkZQLK3p6` por send_message.
 
+**Arranque ligero (dueño 14-12, por gasto: 5 revisoras, 3 A y 4 B en una hora, cada una arrancando con 100–135k):** (1) al arrancar, revisora, A y B leen SOLO CLAUDE.md, TRASPASO (≤ 40 líneas) y las entradas de APROBACIONES posteriores al commit que anota TRASPASO; nada de historial completo, logs largos ni list_events de más de 10 eventos. Meta: arrancar con < 40k. (2) Cada sesión nueva pone en su primera línea de estado con cuánto contexto arrancó («arranque Nk»); si pasa de 40k, la revisora busca qué lo infló y lo corta. (3) Los prompts de relevo van cortos, sin diffs ni logs pegados: lo que haga falta va en TRASPASO o en el commit. Va en cada prompt de relevo.
+
 # NEXO / Nexbeat
 
 App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin nativo Kotlin `plugins/nexo-ble`).
