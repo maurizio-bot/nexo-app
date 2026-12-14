@@ -27,9 +27,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3363 (14-12-2026)
+- Arreglado: si se corta el Bluetooth con mensajes por salir, ahora se reenvían solos por otro camino (también los de una llamada en curso).
+
 ### APK 3358 (14-12-2026)
 - Más seguridad: lo que la app guarda en el teléfono se lee siempre cifrado; un archivo puesto en claro ya no se acepta.
-- Siguiente: S4 reapunte con prueba de pareja (tren 7).
 
 ### APK 3356 (13-12-2026)
 - Mensajes que quedaron guardados en un relé sin la doble palomita: en cuanto la otra persona aparece por Bluetooth o el mismo Wi-Fi, se le vuelven a mandar directo.
