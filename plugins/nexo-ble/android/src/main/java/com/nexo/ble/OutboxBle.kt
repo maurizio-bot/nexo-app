@@ -29,6 +29,8 @@ class OutboxBle(
     private val link: Link,
     /** 3315: ¿hay batería para hacer de puente? (como canRelay de la app: cargando, ≥ 15 % o ≥ 30 % en ahorro) */
     private val relayOk: () -> Boolean = { true },
+    /** 14 E5c: el decisor único (gemelo de src/core/ruta/elegir.js); solo ORDENA. En las pruebas se inyecta uno que falla o da plan vacío. */
+    private val planificar: (JSONObject, String) -> JSONObject = { h, tipo -> RutaElegir.elegir(h, tipo) },
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
     interface Link {
@@ -353,8 +355,35 @@ class OutboxBle(
         if (b.outbox.size() == 0) return 0
         val t = now()
         var n = 0
-        for ((mac, nx) in linkNx.entries.toList().asReversed()) n += sendVia(b, mac, nx, t)
+        for ((mac, nx) in ordenEnlaces(linkNx.entries.toList().asReversed())) n += sendVia(b, mac, nx, t)
         return n
+    }
+
+    /**
+     * 14 E5c: pide a RutaElegir SOLO el orden de los caminos de cada contacto (Wi-Fi local «lan:» y Bluetooth, los hechos que el plugin
+     * tiene: enlace listo de cada tipo) y reordena sus enlaces dentro de los mismos huecos. NUNCA quita ni cierra ninguno: lo que el plan no
+     * nombra va al final; empates = el enlace más reciente primero (orden de entrada). Plan vacío o excepción → el orden de siempre.
+     */
+    private fun ordenEnlaces(links: List<Map.Entry<String, String>>): List<Pair<String, String>> {
+        val base = links.map { it.key to it.value }
+        try {
+            val out = ArrayList(base)
+            for (nx in base.map { it.second }.distinct()) {
+                val pos = base.indices.filter { base[it].second == nx }
+                if (pos.size < 2) continue
+                val ready = pos.filter { link.ready(base[it].first) }
+                val h = JSONObject().put("lan", ready.any { OutboxLan.isLan(base[it].first) }).put("ble", ready.any { !OutboxLan.isLan(base[it].first) })
+                val arr = planificar(h, "text").optJSONArray("orden") ?: continue
+                if (arr.length() == 0) continue
+                val rank = (0 until arr.length()).map { arr.optString(it) }
+                val sorted = pos.sortedBy { i -> rank.indexOf(if (OutboxLan.isLan(base[i].first)) "lan" else "ble").let { if (it < 0) Int.MAX_VALUE else it } }
+                for (k in pos.indices) out[pos[k]] = base[sorted[k]]
+            }
+            return out
+        } catch (e: Exception) {
+            link.log("Bandeja de salida: el decisor de caminos falló (${e.javaClass.simpleName}): orden de siempre")
+            return base
+        }
     }
 
     // ---------- 3315: el puente nativo ----------
