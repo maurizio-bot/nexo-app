@@ -31,6 +31,10 @@ object BigFile {
 
     fun safeId(id: String) = id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(64)
     fun encFile(dir: File, id: String) = File(dir, safeId(id) + ".enc")
+    /** S10 (P-29, CONFIRMADO p3): el nombre sale del emisor (NEXO ID de la sesión autenticada) y del id: dos emisores con el mismo id ya
+     *  no comparten .enc/.part (uno no puede pisar ni reanudar el archivo de otro) y el nombre no deja ver el id ni el emisor. */
+    fun encFile(dir: File, from: String, id: String) = File(dir, hex(java.security.MessageDigest.getInstance("SHA-256").digest("$from|$id".toByteArray(Charsets.UTF_8))) + ".enc")
+    fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     // G (11-12): lo que llegó de un intento cortado (BigNet.receive lo deja en .part) sirve para reanudar 24 h; más viejo se borra
     const val PART_KEEP_MS = 24L * 3600 * 1000
     // Grande 15 E2 (15_i2_hermanos §3): el `.part` se sincroniza por tramos y `<part>.ok` guarda cuánto quedó SINCRONIZADO. Tras un corte
@@ -130,11 +134,14 @@ object BigNet {
     }
 
     // Lee una conexión: si la cabecera no es la esperada (id/token) devuelve false sin escribir nada
-    fun receive(sock: Socket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null): Boolean =
-        receive(sock.getInputStream(), sock.getOutputStream(), id, token, dest, maxLen, progress, beforeAck)
+    fun receive(sock: Socket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null): Boolean =
+        receive(sock.getInputStream(), sock.getOutputStream(), id, token, dest, maxLen, progress, beforeAck, sha)
 
     // beforeAck (ronda 2759, pasar la cuenta): se hace antes de confirmar; si falla, no se confirma (el emisor no borra nada)
-    fun receive(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null): Boolean {
+    // S10 (P-29, CONFIRMADO p2): `sha` = SHA-256 (hex) de TODO el .enc, que vino DENTRO de la oferta cifrada de extremo a extremo con el
+    // emisor (un puente o relé no lo pone ni lo cambia). No coincide → ni 'got' ni archivo: se borra lo guardado y se pide de 0. null =
+    // oferta de una build vieja (sin `h`): como antes (c2 de la revisora).
+    fun receive(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null): Boolean {
         val input = DataInputStream(rawIn.buffered(1 shl 16))
         val h = JSONObject(input.readUTF())
         if (h.optInt("big") != 1 || h.optString("id") != id || h.optString("token") != token) return false
@@ -150,6 +157,9 @@ object BigNet {
         // `from` si se reanuda); si no, un corte antes del primer sync daba por sincronizados bytes nuevos con el `.ok` del intento viejo
         BigFile.marcarOk(tmp, from)
         var got = from
+        val md = if (sha != null) java.security.MessageDigest.getInstance("SHA-256") else null
+        if (md != null && from > 0) tmp.inputStream().use { inp -> val b = ByteArray(1 shl 16); var left = from
+            while (left > 0) { val r = inp.read(b, 0, minOf(b.size.toLong(), left).toInt()); if (r < 0) break; md.update(b, 0, r); left -= r } }
         // Auditoría 23-11 (T-D1): el trozo a medias no se queda para siempre: G (11-12) lo guarda para reanudar, pero solo 24 h
         // (BigFile.partHave lo borra pasado eso) y uno por archivo (mismo nombre); bigDelete lo borra con el archivo.
         // Grande 15 E2: sync cada SYNC_EVERY, al cortarse y al terminar (con `.ok` = lo sincronizado); luego mover (nunca copiar encima)
@@ -161,7 +171,7 @@ object BigNet {
                     while (got < len) {
                         val r = input.read(buf, 0, minOf(buf.size.toLong(), len - got).toInt())
                         if (r < 0) throw Exception("conexión cortada (${got} de ${len} bytes)")
-                        out.write(buf, 0, r); got += r
+                        out.write(buf, 0, r); md?.update(buf, 0, r); got += r
                         progress?.on(got, len)
                         if (got - synced >= BigFile.SYNC_EVERY) sincronizar(out)
                     }
@@ -169,6 +179,10 @@ object BigNet {
                 sincronizar(out)
             }
         } catch (e: Exception) { if (got == 0L) { tmp.delete(); BigFile.okFile(tmp).delete() }; throw e }
+        if (md != null && !BigFile.hex(md.digest()).equals(sha, ignoreCase = true)) {
+            tmp.delete(); BigFile.okFile(tmp).delete()
+            return false
+        }
         AtRestStore.moveSynced(tmp, dest)
         BigFile.okFile(tmp).delete()
         beforeAck?.invoke()
@@ -180,12 +194,12 @@ object BigNet {
     // por separado y, si da error (otra persona de la misma red manda basura, una cabecera ajena o no manda nada hasta
     // que vence soTimeoutMs), se descarta y se sigue esperando la del contacto. Antes una sola conexión ajena lanzaba la
     // excepción fuera de serve y la espera del archivo moría: el archivo legítimo nunca llegaba.
-    fun serve(server: ServerSocket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, soTimeoutMs: Int = 30000, beforeAck: (() -> Unit)? = null) {
+    fun serve(server: ServerSocket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, soTimeoutMs: Int = 30000, sha: String? = null, beforeAck: (() -> Unit)? = null) {
         while (true) {
             val s = server.accept()
             val done = try {
                 s.soTimeout = soTimeoutMs
-                receive(s, id, token, dest, maxLen, progress, beforeAck)
+                receive(s, id, token, dest, maxLen, progress, beforeAck, sha)
             } catch (e: Exception) {
                 false
             } finally {
