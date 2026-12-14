@@ -108,6 +108,12 @@ function revisionesPendientes() {
 
 if (modo === 'revisar') {
   sh('git fetch -q origin NEXOCHAT');
+  // FOCO (dueño 14-12, 44 % del plan sin cerrar nada grande): solo se manda a revisar una rama del foco (docs/FOCO.txt en NEXOCHAT,
+  // una expresión por línea); lo demás está congelado. Cambiar el foco = editar ese archivo (revisora, por orden del dueño).
+  let foco = ''; try { foco = sh('git show origin/NEXOCHAT:docs/FOCO.txt'); } catch (e) { /* sin archivo: sin guarda */ }
+  const rama = sh('git rev-parse --abbrev-ref HEAD');
+  const pats = foco.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  if (pats.length && !pats.some((p) => new RegExp(p).test(rama))) no('la rama «' + rama + '» no está en el FOCO (docs/FOCO.txt): congelada hasta cerrar 14 y 15');
   // B27 (dueño 11-12, APK 3302 sin nada de la app): revisar = CI completo (~40 min) + APK. Si lo que trae esta rama no toca la app, no
   // ocupa el carril de rev/* ni saca APK: va con [skip ci] directo a NEXOCHAT (gancho_bash.js lo deja pasar así).
   { const trae = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean);
