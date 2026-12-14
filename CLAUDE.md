@@ -27,7 +27,8 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 5. **Validador solo para la seguridad de 14 y 15.**
 6. **Una APK cuenta solo si sale en `gh api repos/maurizio-bot/nexo-app/releases`**, con su número real.
 7. **Documentos, diagnóstico o MEDICIÓN nunca se publican solos** (dueño 14-12 15:21: «ya nada de diagnóstico, puro conectividad y seguridad»; incluye etapas de solo medición en src/ como 17 E1, que salió sola en la 3438 por error de la revisora: cada APK lleva un cambio de conducta de conectividad o seguridad, y la revisora no publica un rev/* sin él) (ni APK ni CI propia): van juntados con una mejora de la app; docs sueltos,
-   `[skip ci]` directo. Guarda: `subir.js publicar` niega la rama que solo toca docs/.md/rutas con «diag».
+   `[skip ci]` directo. Guarda: `subir.js publicar` niega la rama que solo toca docs/.md/rutas con «diag» y TODA APK sin línea de la revisora en
+   APROBACIONES con «rev/<sha7>» y «conducta: conectividad|seguridad — <qué cambia>» (la medición en src/ no se ve por rutas).
 8. Gasto: la revisora lo mide cada hora (cost_usd de get_session) y lo anota en TRASPASO.
 
 ## Roles y sesiones

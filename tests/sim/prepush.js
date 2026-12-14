@@ -113,7 +113,10 @@ const sinCache = process.env.PREPUSH_SIN_CACHE === '1';
 const inestCI = new Set(); try { for (const n of Object.keys(require('./inestables.json').inestables || {})) for (const sc of scen) if (sc.name === n) inestCI.add(sc.file); } catch (e) { /* sin lista */ }
 const rojaReciente = (f) => cache.rojas[f] && Date.now() - Date.parse(cache.rojas[f]) < 7 * 864e5;
 // 11-12: sin mapa (o prueba fuera del mapa) la clave es «arbol:<huella de todo el código>» + la prueba: mismo árbol = mismo resultado
-const claveCache = (f) => huellas[f] || ('arbol:' + huella0);
+// 14-12 (rev/3490ff7 cayó en el CI por i18n_audit «25 textos fijos > tope 24»): las revisiones baratas leen TODO el árbol, no lo que
+// marca el mapa de cobertura → su caché va siempre con la huella del árbol entero (antes podía darlas por verdes con otro src/)
+const siempre = (f) => [...(why.get(f) || [])].some((r) => /\(siempre\)/.test(r));
+const claveCache = (f) => (siempre(f) ? null : huellas[f]) || ('arbol:' + huella0);
 const cacheVale = (f) => !sinCache && cache.verdes[f] === claveCache(f) && !inestCI.has(f) && !rojaReciente(f);
 // ZONA CON TOPE (dueño 12-12 20:05, CI_TOPE_HASTA lo pone zona.js): sin contrapruebas al azar; la batería entera ya la corre el CI
 if (!process.env.PREPUSH_SOLO && !process.env.CI_TOPE_HASTA && sel.length) {
@@ -127,7 +130,10 @@ if (!process.env.PREPUSH_SOLO && !process.env.CI_TOPE_HASTA && sel.length) {
 const saltadas = sel.filter(cacheVale);
 if (saltadas.length) { console.log('Caché: ' + saltadas.length + ' ya pasaron con este mismo código (no se repiten)'); sel = sel.filter((f) => !saltadas.includes(f)); }
 // ORDEN: primero lo que ejecuta la función cambiada y lo que falló hace poco; dentro, las rápidas antes
-const prio = (f) => ([...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
+const prio = (f) => (siempre(f) ? -1 : [...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
+// Exentas del tope (14-12): baratas, la prueba misma, rojas recientes y las que EJECUTAN la función cambiada. NO «nivel superior»
+// (un import arriba del archivo elige a TODAS las que lo cargan: 404 en S8, y por eso el tope cortaba identidad3247 entre ellas)
+const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => /función cambiada|la prueba misma/.test(r));
 const dur = (f) => cache.secs[f] || 120;
 sel.sort((a, b) => prio(a) - prio(b) || dur(a) - dur(b));
 console.log('Base: ' + base.slice(0, 10) + ' · archivos cambiados: ' + changed.length + ' (src: ' + srcChanged.length + ')' +
@@ -161,7 +167,7 @@ if (ud.status !== 0) { console.log('✗ prepush: hay nombres sin definir en el c
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
 // ci.js con su salida al momento en la pantalla Y en el registro que sobrevive al reinicio (de ahí se retoma)
-const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: '1' }, retoma ? { CI_RESUME: logPath } : {});
+const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: '1', CI_TOPE_EXENTAS: sel.filter(exentaTope).join('|') }, retoma ? { CI_RESUME: logPath } : {});
 const status = await new Promise((res) => {
   const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
   // 11-12: cada resultado entra en la caché al momento (una zona cortada o relanzada con otro código no repite lo ya verde)
