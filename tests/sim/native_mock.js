@@ -2,6 +2,7 @@
 // Replica la semántica del Kotlin: campos que lee cada método, chunking por MTU,
 // reensamblado de JSON en processReceivedChunk y orden/forma de los eventos.
 'use strict';
+require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
 
 const norm = (mac) => String(mac || '').replace(/[:\-.]/g, '').toLowerCase();
 const classify = (id) => {

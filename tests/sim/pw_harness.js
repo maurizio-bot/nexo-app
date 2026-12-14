@@ -2,6 +2,7 @@
 // real; el plugin NexoBLE se puentea al simulador nativo en Node (native_mock.js).
 // Incluye sondas de rendimiento: lag del hilo de la interfaz, tareas largas y métricas de CPU (CDP).
 'use strict';
+require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
 const fs = require('fs');
 const path = require('path');
 const PW = (() => { try { return require('playwright'); } catch (e) { return require('/opt/node22/lib/node_modules/playwright'); } })();

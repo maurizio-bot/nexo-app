@@ -2,6 +2,7 @@
 // Corre los escenarios clave del simulador (de 3 en 3) y comprueba lo esencial de cada resultado.
 // Uso: node ci.js <dir_build>     (antes: tests/sim/build.sh wip; CI_ONLY=internet para correr solo algunos; varios con «|», y por archivo de prueba si acaba en .js: CI_ONLY='Jump|repetidos.js')
 'use strict';
+require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
 const { spawn } = require('child_process');
 const path = require('path');
 
