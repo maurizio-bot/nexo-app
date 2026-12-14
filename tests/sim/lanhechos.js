@@ -26,7 +26,7 @@ const { importSrc } = require('./srcmod');
   // f: { ble, net, maloBle, maloNet, link: {...} }
   const mk = (f) => {
     const b = { localNexoId: 'nx1n36c283' };
-    ['_rutaHechos', '_caminoListo', '_lanLlego', '_caminoViejo'].forEach((k) => { b[k] = bleStartup[k]; });
+    ['_rutaHechos', '_caminoListo', '_lanLlego', '_caminoViejo', '_netLlego', '_internetCuenta'].forEach((k) => { b[k] = bleStartup[k]; });
     b._bleReadyFor = () => (f.ble ? 'AA:BB:CC:DD:EE:01' : null);
     if (f.clave) { b._contactKey = () => 'k'; b._linkView = new Map(); }
     b.net = { canReach: () => !!f.net, gwOnly: () => false };
@@ -104,6 +104,9 @@ const { importSrc } = require('./srcmod');
     const bgx = mk({ net: true }); bgx.net.gwOnly = () => true; bgx._rutaHechos = () => { throw new Error('hechos'); };
     const bnx = mk({ net: true }); bnx._rutaHechos = bgx._rutaHechos;
     ok('E6r9_excepcion_sale', bgx._caminoListo(NX, 'net') === true && bgx._caminoListo(NX, 'gw') === true && bnx._caminoListo(NX, 'net') === true);
+    // E6r10 (validador cond. 10): hechos rotos + sirvo internet por mi BT sin internet propio → el camino viejo aplica _internetCuenta
+    const bsx = mk({ net: true, ble: true }); bsx.net.gwOnly = () => true; bsx.net.gw = { servingBt: () => true }; bsx._rutaHechos = bgx._rutaHechos;
+    ok('E6r10_viejo_internet_cuenta', bsx._netLlego(NX) === false && bsx._caminoListo(NX, 'net') === false && bsx._caminoListo(NX, 'gw') === false && bgx._caminoListo(NX, 'net') === true);
     ok('E6r2_otros_caminos', bo._caminoListo(NX, 'ble') === true && bo._caminoListo(NX, 'net') === true && mk({})._caminoListo(NX, 'net') === false);
   }
   r.fallos = fallos;

@@ -305,7 +305,7 @@ export const bleStartup = {
       if (camino === 'ble') return !!this._bleReadyFor(nx);
       // 'net' es internet, propio o prestado por un puente (como net.canReach de siempre); 'gw' solo el prestado
       var g = camino === 'net' || !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly());
-      return g && !!(this.net && this.net.canReach(nx));
+      return g && this._netLlego(nx); // validador cond. 10: con la política de internet (_internetCuenta), como _rutaHechos
     } catch (e) { _rutaErr(this, 'caminoViejo', e); return false; }
   },
   _caminoListo(nx, camino) {
