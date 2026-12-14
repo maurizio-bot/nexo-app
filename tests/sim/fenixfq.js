@@ -3,8 +3,8 @@
 // atacante cerca que pide 1 s antes que la víctima recibe el trozo. Arreglo (como Bluetooth SSP «Numeric Comparison» y ZRTP RFC 6189
 // §4.4.1.1). CAMBIOS del validador (APROBACIONES 4f72bd2): el azar del guardián sin compromiso deja igualar el código desde en medio →
 // orden de Bluetooth SSP Numeric Comparison (Core Spec Vol 3 Part H §2.3.5.6.2): (1) el guardián fija la pk y manda SOLO el compromiso
-// `fqc {rid, c = SHA-256(Ng)}`; (2) el teléfono nuevo contesta su azar `fqr {rid, nn}`; (3) el guardián revela `fqn {rid, ng}` y el
-// teléfono comprueba SHA-256(ng) = c. SAS = 6 cifras de HMAC-SHA256(Ng‖Nn, "NEXO-FQSAS-v2|"‖rid‖pk‖guardián). Ninguna punta puede
+// `fqc {rid, c = HMAC-SHA256(Ng, "NEXO-FQC-v1|"‖rid‖"|"‖pk‖"|"‖guardián)}` (atado a la petición, como pide 4f72bd2); (2) el teléfono nuevo contesta su azar `fqr {rid, nn}`; (3) el guardián revela `fqn {rid, ng}` y el
+// teléfono comprueba c con su rid y su pk. SAS = 6 cifras de HMAC-SHA256(Ng, "NEXO-FQSAS-v2"‖rid‖pk‖Nn‖guardián) (fórmula de 4f72bd2). Ninguna punta puede
 // elegir su azar después de ver el del otro. Sin «el código coincide» no sale nada.
 //  A  (a del diseño) atacante pide 1 s antes con otra pk → el guardián ve LAS DOS peticiones, cada una con su código; el trozo solo sale a
 //     la que el usuario confirma y cifrado a SU pk.
@@ -55,7 +55,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const NN = {}; // azar del teléfono nuevo por rid
   // el teléfono nuevo (o el intermediario) contesta el compromiso con su azar
   const contesta = async (G, rid, from, dev) => { NN[rid] = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64'); if (typeof G.g._onRecoveryCommitReply === 'function') await G.g._onRecoveryCommitReply({ type: 'fqr', rid, nn: NN[rid] }, from, dev); };
-  const sha = (b64) => Buffer.from(nodeCrypto.createHash('sha256').update(Buffer.from(String(b64), 'base64')).digest()).toString('base64');
+  // compromiso del guardián como lo pide el validador (4f72bd2): C = HMAC-SHA256(Ng, "NEXO-FQC-v1"|rid|pk|guardián), atado a la petición
+  const cmt = (ng, rid, pk) => nodeCrypto.createHmac('sha256', Buffer.from(String(ng), 'base64')).update('NEXO-FQC-v1|' + rid + '|' + pk + '|' + ME).digest('base64');
   const sasEv = (rid) => { const d = evReq().filter((x) => String(x.rid).indexOf(rid) === 0).pop(); return d && d.sas; };
 
   // A + B + P + I: atacante 1 s antes (rid ATK, pk PA); víctima (rid VIC); la víctima pasa por un intermediario que cambia su pk por PX
@@ -73,7 +74,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ngA = fqnDe(G.ctl, 'atk1'), ngV = fqnDe(G.ctl, 'vic1');
   ok('B_ng_por_peticion', ngA.length === 1 && ngV.length === 1 && ngA[0] !== ngV[0] && Buffer.from(String(ngA[0]), 'base64').length === 16, JSON.stringify({ ngA, ngV }));
   const cA = fqcDe(G.ctl, 'atk1'), cV = fqcDe(G.ctl, 'vic1');
-  ok('B_compromiso_antes_y_revela_despues', !reveladoAntes && cA.length === 1 && cV.length === 1 && cA[0] === sha(ngA[0]) && cV[0] === sha(ngV[0]), JSON.stringify({ reveladoAntes, cA, cV }));
+  ok('B_compromiso_antes_y_revela_despues', !reveladoAntes && cA.length === 1 && cV.length === 1 && cA[0] === cmt(ngA[0], 'atk1', PA) && cV[0] === cmt(ngV[0], 'vic1', PX), JSON.stringify({ reveladoAntes, cA, cV }));
   let sA = null, sVguard = null, sVvict = null;
   if (fxSas && ngA[0] && ngV[0]) { sA = await fxSas(ngA[0], NN.atk1, 'atk1', PA, ME); sVguard = await fxSas(ngV[0], NN.vic1, 'vic1', PX, ME); sVvict = await fxSas(ngV[0], NN.vic1, 'vic1', PV, ME); }
   ok('A_codigos_distintos', !!sA && /^\d{6}$/.test(sA) && sasEv('atk1') === sA && sasEv('vic1') === sVguard && sA !== sVguard, JSON.stringify({ sA, sVguard, ev: [sasEv('atk1'), sasEv('vic1')] }));
@@ -120,7 +121,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const nctl = [];
   const nuevo = Object.assign({}, fenixRecMixin, { recovery: { rid: 'vic9', pk: PV, sas: {}, pieces: {}, asked: {}, askedDev: { [ME]: 'GG:09' } }, _recoveryEvent() {}, _ctl(dev, o) { nctl.push(JSON.parse(JSON.stringify(o))); } });
   const ng9 = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64');
-  if (typeof nuevo._onRecoveryCommit === 'function') await nuevo._onRecoveryCommit({ type: 'fqc', rid: 'vic9', c: sha(ng9) }, ME, 'GG:09');
+  if (typeof nuevo._onRecoveryCommit === 'function') await nuevo._onRecoveryCommit({ type: 'fqc', rid: 'vic9', c: cmt(ng9, 'vic9', PV) }, ME, 'GG:09');
   const fqr = nctl.find((o) => o.type === 'fqr' && o.rid === 'vic9');
   ok('N_contesta_su_azar', !!fqr && Buffer.from(String(fqr.nn), 'base64').length === 16, JSON.stringify(nctl));
   // un Ng que no casa con el compromiso: sin código
@@ -154,7 +155,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (typeof vict._onRecoveryNonce === 'function') await vict._onRecoveryNonce({ type: 'fqn', rid: 'mv1', ng: ngSuelto }, ME);
   ok('I2_fqn_sin_compromiso_sin_codigo', typeof vict._onRecoveryNonce === 'function' && !vict.recovery.sas[ME]);
   const ngM1 = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64'), ngM2 = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64');
-  if (typeof vict._onRecoveryCommit === 'function') { await vict._onRecoveryCommit({ type: 'fqc', rid: 'mv1', c: sha(ngM1) }, ME, 'GG:10'); await vict._onRecoveryCommit({ type: 'fqc', rid: 'mv1', c: sha(ngM2) }, ME, 'GG:10'); }
+  if (typeof vict._onRecoveryCommit === 'function') { await vict._onRecoveryCommit({ type: 'fqc', rid: 'mv1', c: cmt(ngM1, 'mv1', PV) }, ME, 'GG:10'); await vict._onRecoveryCommit({ type: 'fqc', rid: 'mv1', c: cmt(ngM2, 'mv1', PV) }, ME, 'GG:10'); }
   const fqrV = vctl.filter((o) => o.type === 'fqr' && o.rid === 'mv1');
   if (typeof vict._onRecoveryNonce === 'function') await vict._onRecoveryNonce({ type: 'fqn', rid: 'mv1', ng: ngM2 }, ME);
   ok('I2_nuevo_primer_compromiso', fqrV.length === 1 && !vict.recovery.sas[ME], JSON.stringify({ fqr: fqrV.length, sas: vict.recovery.sas[ME] }));
