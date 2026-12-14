@@ -9,12 +9,12 @@
 - **14 E6a1** (APROBADO dca15d3, falta CONFIRMADO) + **chico 9 diag** (claude/escaneo-ab2f-diag 04ea2b69, APROBADO 19:12 con conds hechas) + **N5** (32ed99ce): juntos en claude/g14-e6a-c9 (rev/cbfd93c, DESCARTADA: sin el arreglo D3). **B pone D3 encima y lanza la rev única de 14**; A no toca esa rama.
 - A libre a la espera de encargo de la revisora.
 
-## Ahora — B (grandes) · session_011rdCWWPYS8PoTpLuwn4nQa (14-12 12:25 México, ~130k: relevo cerca)
-- FOCO: cerrar 14. Una rama en CI; send_later ≥ 25 min; subagentes haiku/sonnet.
-- **E6b**: rama claude/g14-e6b (wt /home/user/wt6b) → **rev/69dbc90 en CI desde 18:15 UTC** (E6b + NEXOCHAT con APK 3428; NOVEDADES 3428 al historial). APROBADO b9e5dd0/960ff47/e0bfd23 + CONFIRMADO 15:56 + dueño aprobó publicar: **la publica la REVISORA** (a B el modo auto le niega `subir.js publicar`).
-- **E6a2**: rama claude/g14-e6a2 (wt /home/user/wt6a2) = E6b + E6a1 de A (claude/g14-e6a 1fc276a, arreglo _caminoListo) + lote 1 (897148e: ble_ack 157/158/280, ble_ack_resume 168, ble_ack_rcpt lan+net → _caminoListo) + rojas vii en e6b.js (net/LAN MALO único → sale; gwOnly sin BT → internet, f7fbb7a) + NOVEDADES. Lote 1 APROBADO con cond. (cumplida); lotes 2/3 se quedan en «llego» APROBADO. Falta CONFIRMADO del validador. **Siguiente:** tras el CI de 69dbc90, juntar NEXOCHAT, zona, `subir.js revisar` (send_later trig_01UTknM2Yji829mMaNdHdmkE 18:44 UTC lo recuerda).
-- Pendiente de 14 tras E6a2: guarda CI «solo _rutaHechos/_caminoListo llaman canReach(». **17 E1** congelada (b538b2a). 15 cerrada.
-- Worktrees viejos (/home/user/wt14, wt5, wt5b, wt5c, wt17) se pueden quitar.
+## Ahora — B (grandes) · session_011rdCWTAhwQMLNqjNRupK37 (14-12 14:25 México, ~140k)
+- 14 CERRADA (APK 3434: rev única e17610b = E6a1+E6a2+cond.10 validador+arreglo btotroenlace D3+chico 9+N5). 15 cerrada.
+- **17 E1**: rama claude/g17-e1 (wt /home/user/wt17) → rev/1f1e3a3 VERDE 20:20 UTC; APROBADO; la publica la REVISORA con el CONFIRMADO del validador. Diseño 17.md reescrito (349de50 + notas 0177411), APROBADO 4755d1c, falta CONFIRMADO.
+- **PRIORIDAD (antes de 17 E2): ✓ sin ✓✓ que no llegan** (dueño 14-12 20:05 UTC, 2 textos a S23 Ultra). Causa raíz por código: 'sent' (relé/buzón) sale de toda cola (_isResendable ble_helpers.js:756-767); solo _syncReofrecer (ble_sync.js:395) lo reofrece y solo con BT/LAN directo (ble_messages.js:242-244); pendingAcks no persiste. Diseño + rojas R6/R7/C1 mandados a la revisora 20:25 UTC; esperando luz (camino/entrega → validador) y diagnósticos del dueño.
+- Siguiente tras eso: 17 E2 (mover.js), E2a después de 14 E6 (ya cerrada).
+- Worktrees: wt6a2, wtc9, wt17doc se pueden quitar.
 
 ## Publicado
 - APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
