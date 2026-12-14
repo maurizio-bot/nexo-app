@@ -4,10 +4,11 @@
 **Escrito:** 14-12-2026 02:36 México · revisora `session_011rdCWXcf1QWgtTZgEwWnd3` (raíz). APROBACIONES leídas hasta la entrada de esta hora. A `session_011rdCWTxNJhmFE41fPwUoxz` (prof. 1) · B `session_011rdCWXJAWQV9mKZuEy1u67` (~120k propio, relevo tras publicar) · validador `session_011rdCWWCa8NShqfkZQLK3p6`. Aviso de CI de la revisora: trig_01YFaxrZot1dVb3WnFm1tKng 08:55 UTC.
 **Orden:** chicos 8, 9 (A) → seguridad (cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 **Contexto (14-12):** fijo ~94k (plataforma; CLAUDE.md 18→7,5 KB). Crecimiento medido de A/B: 80–190k/h (cat/sed y relecturas 35–38 %, heredocs 13–22 %, mensajes entre sesiones ~1,7k c/u, diffs enteros). Arreglo de raíz en CLAUDE.md «Presupuesto de contexto» (≤ 50k/h → ≥ 3 h por ejecutora) + `tools/ci_fallos.sh`. La revisora mide cada hora (ctx de la línea de estado) y corrige a quien pase de 50k/h.
-## Ahora — A (actualizaciones)
-- **S2** rev/b94bed8: CI verde + APROBADO 10a2a90 + CONFIRMADO 02:35 → publicar YA. Menores al siguiente commit: quitar DIAGSEND (btcopias.js:37, ble_ack.js) y marca de 30 s solo si el kx sale.
-- **S7** rev/1cb896b (06cbf46, CAMBIOS aa2d09a hechos): CI en curso; revisión con subagente en marcha → APROBADO + CONFIRMADO → publicar.
-- **«Sin clave» por NET** (diag. 07:36 UTC build 3380, apuntarlo en el privado): …5928 oído por internet hace 47 s y 4 pendientes con «Sin clave de cifrado» (207 min); igual …c8e2, …5117, …a362, …f0d0. Roja: oído por internet sin clave → se pide por net y el pendiente sale. Junto: diag_anon «g…ldhs» y cuadre «✓✓ en 1 s pero 95 % (NET)».
+## Ahora — A (actualizaciones) · session_011rdCWTxNJhmFE41fPwUoxz al relevo 14-12 04:05 México (worktrees /home/user/s2wt, /home/user/s7wt)
+- **S2** rev/1d982ac (= bb4fcea verde #3392 + NEXOCHAT con ci_fallos.sh; APROBADO 4bab05a + CONFIRMADO valen): CI en curso, aviso trig_01FM1bhPLhaksCXBnwFKCsJs 10:10 UTC → verde: candado → `subir.js publicar 1d982ac` → soltar → hora en APROBACIONES. Menores al siguiente commit: quitar DIAGSEND (btcopias.js:37, ble_ack) y marca de 30 s solo si el kx sale.
+- **S7** rev/27649ef (CAMBIOS 5a9fd38 hechos: sin OPERATION_EXPIRED, reject siempre con código LLAVE/OTRO, S7a y S6 con el código real): CI en curso → APROBADO + CONFIRMADO → publicar.
+- **Sin clave por NET E1** (toque P6c, saludo de su APP = hecho, cond. 5) en `claude/sinclavenet-1797237562` bfa7c36 sobre S2, roja sinclavenet.js 8 fallos → zona verde; tras publicar S2: juntar NEXOCHAT → revisar → APROBADO + CONFIRMADO. **E2** (kxb de NetBg, cond. 1–4): plan al final de docs/diseños/sinclave_net.md. Diag. 07:36 apuntado en el privado (bacb5f0).
+- Luego: chico addlento L7 (APROBACIONES f8371d3: `_idDrain()` al soltar conexión anon con Agregar abierto, roja addlento escaneos ≥ 3 s).
 - Chico 8 «no probó» `claude/noprobo-1797229998` (parche en docs/wip/) · chico 9 tablet ab2f `claude/escaneo-ab2f-1797175237` · Relés v2 E1 `claude/releretiene-1797227695` (parche en docs/wip/, calnet ROJA) → btoffpromesa → cierres → S6.
 ## Ahora — B (grandes) · relevo de session_011rdCWXJAWQV9mKZuEy1u67 (14-12 02:55 México)
 - **14 E4a** rev/b8c0746 (`claude/g14-e4a-1797234866`, worktree propio): CAMBIOS 48fafd5 (A) re-arme, (B) carril buzón y menores HECHOS (rojas R_t/R_u/R_v en `tests/sim/cal_respaldo_archivo.js`); b447156 DESCARTADA. Aviso trig_01FbHm76kydwCUkJtFd11zsA 09:20 UTC (pásalo a tu sesión con un send_later nuevo). Verde → APROBADO + CONFIRMADO (caminos) → candado «*» → `subir.js publicar b8c0746` → soltar.
@@ -21,3 +22,5 @@
 - Textos S7 `_onCode` · registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d.
 - Ramas viejas: SÍ del dueño 01:35; lista de 85 en `docs/historial/ramas_borradas_14-12.txt`; el borrado lo niegan proxy y modo auto (modo «Default» o borrarlas en GitHub).
 - Apagar conectores no usados (Claude Docs, Artifacts) para bajar ~el contexto fijo.
+## Cuidado
+- La huella del sello (tests/sim/huella.js `cuenta`) incluye tests/ y tools/: subir a NEXOCHAT algo de tools/ o tests/ invalida los rev/* verdes pendientes (14-12: tools/ci_fallos.sh obligó a relanzar 15 E3). Herramientas de sesiones: juntarlas y subirlas solo cuando no haya rev verde esperando publicarse.

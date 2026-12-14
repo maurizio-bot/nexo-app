@@ -39,21 +39,20 @@ class NativeLog(private val file: File, private val maxBytes: Long = 48_000) {
 
     // Deja ~75% del tope (las líneas más recientes); si una sola línea pasara del tope, se recorta.
     private fun trim() {
-        try {
-            val target = maxBytes * 3 / 4
-            val lines = file.readLines()
-            val keep = ArrayDeque<String>()
-            var bytes = 0L
-            for (i in lines.indices.reversed()) {
-                val l = lines[i]
-                bytes += l.length + 1
-                if (bytes > target && keep.isNotEmpty()) break
-                keep.addFirst(l)
-            }
-            file.writeText(keep.joinToString("\n", postfix = "\n"))
-        } catch (e: Exception) {
-            try { file.delete() } catch (e2: Exception) { }
+        val target = maxBytes * 3 / 4
+        val lines = try { file.readLines() } catch (e: Exception) { try { file.delete() } catch (e2: Exception) { }; return } // ilegible: se empieza de nuevo
+        val keep = ArrayDeque<String>()
+        var bytes = 0L
+        for (i in lines.indices.reversed()) {
+            val l = lines[i]
+            bytes += l.length + 1
+            if (bytes > target && keep.isNotEmpty()) break
+            keep.addFirst(l)
         }
+        // Grande 15 E3 (15_i2_hermanos.md §3): antes `writeText` ENCIMA: un corte a mitad del recorte dejaba el registro vacío. Ahora
+        // temporal → sync → mover (solo al recortar; cada línea sigue sin sync: es registro). Si falla, queda el registro entero y se
+        // recorta con la línea siguiente.
+        try { AtRestStore.replaceSynced(file, medir = false) { it.write(keep.joinToString("\n", postfix = "\n").toByteArray(Charsets.UTF_8)) } } catch (e: Throwable) { }
     }
 
     fun read(): String = synchronized(lock) { try { if (file.exists()) file.readText() else "" } catch (e: Exception) { "" } }

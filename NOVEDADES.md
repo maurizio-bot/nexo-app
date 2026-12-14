@@ -24,6 +24,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Fénix más seguro: para ayudar a recuperar una cuenta comparas un código de 6 cifras; borrar un contacto quita su papel de guardián; los intentos del PIN los cuenta el chip.
 - Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo.
+- Sin cambios visibles: el registro de fallos y el diagnóstico ya no se pierden si el teléfono se apaga justo mientras se guardan.
 </es-419>
 <!-- /APK -->
 
