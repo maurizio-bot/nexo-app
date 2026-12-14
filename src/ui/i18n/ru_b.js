@@ -697,4 +697,23 @@ export default {
   grp_leg_unverified: "не проверено",
   grp_leg_nomark: "Нет метки: нужно обновить Nexbeat",
   grp_leg_oldbridge: "Нет безопасного пути: обновить Nexbeat должен",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Смените PIN Fénix",
+  fx3_pinviejo_body: "Ваш PIN старого формата и больше не защищает копию вашего аккаунта в Google, поэтому мы её оттуда убрали. Задайте новый PIN (8 цифр или больше), и копия вернётся сама.",
+  fx3_pinviejo_g: "Пока что вы можете восстановить аккаунт с помощью своих хранителей.",
+  fx3_pinviejo_sing: "Пока что при смене телефона вы не сможете восстановить аккаунт по PIN.",
+  fx3_pinviejo_cambiar: "Сменить PIN",
+  fx3_pinviejo_luego: "Не сейчас",
+  ci_aj_pinviejo: "Копия в Google на паузе: ваш PIN Fénix старого формата.",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "ЧЕРЕЗ ИНТЕРНЕТ",
+  fxq_req: "Новый телефон просит восстановить аккаунт {name}",
+  fxq_claims: "называет себя «{nm}» (не проверено)",
+  fxq_wait: "Ждём его код… (если не появится, другому телефону нужно обновить Nexbeat)",
+  fxq_code: "Код: {code}",
+  fxq_show: "Попросите показать (или продиктовать) его код.",
+  fxq_match: "Код совпадает",
+  fxq_nomatch: "Не совпадает",
+  fxq_dup: "Два запроса с одинаковым кодом: для безопасности ничего не отправляется",
+  fxq_mine: "Покажите {g} этот код: {code} (или продиктуйте, если через интернет)",
 };
