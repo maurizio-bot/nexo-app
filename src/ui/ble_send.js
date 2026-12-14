@@ -61,7 +61,7 @@ export const BLE_SEND_METHODS = {
     this._capIdMaps(nx);
     var cd = this.connectedDevices.get(deviceId);
     if (cd) cd.deviceUUID = nx.toUpperCase();
-    if (old) { var self = this; setTimeout(function() { self._resendPendingMessages(old); }, 500); }
+    if (old) this._avisar(old, 'id_cambia', 500);
   },
   // S4 (hermano del punto 3, revisora 14-12): la ÚNICA escritura del par dirección↔contacto a partir de lo que DICE el otro (anuncio,
   // «conectado», _kickPeer, nombre del nativo): escribe el par y pasa el tope. free: cada lado solo si estaba vacío; noNx: solo la dirección.
@@ -154,7 +154,7 @@ export const BLE_SEND_METHODS = {
     // `wrong` (lo suyo sale por otro camino) y, si `real` es contacto, se le pide al nativo que lo pruebe (_linkClaim).
     if (_normId(this._macToNexoId.get(nd) || '') === wrong) {
       this._macToNexoId.delete(nd); if (_normMac(this._nexoIdToMac.get(wrong) || '') === nd) this._nexoIdToMac.delete(wrong);
-      var self = this; setTimeout(function() { self._resendPendingMessages(wrong); }, 500);
+      this._avisar(wrong, 'mac_ajena', 500);
     }
     if (/^nx[0-9a-z]{8}$/.test(real) && this._isKnownSender(real)) this._linkClaim(deviceId, real, 'no era él');
   },

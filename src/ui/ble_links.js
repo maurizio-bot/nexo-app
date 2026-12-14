@@ -29,7 +29,7 @@ export const BLE_LINK_METHODS = {
     this._lostPeers.delete(nx);
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
-    this._resendPendingMessages(nx);
+    this._avisar(nx, 'enlace_nuevo');
     try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'Wi-Fi comprobado'); } catch (e) { _rutaErr(this, 'upgradeLinks.lan', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: 'wifi' });
   },
@@ -150,7 +150,7 @@ export const BLE_LINK_METHODS = {
     var next = dst.text || dst.file;
     if (next) {
       console.warn('[BLEInterface] BT de ' + nx + ' soltó un mensaje (muerto): re-ruteo a ' + next + ' (lo salto ' + Math.round(ttl / 1000) + ' s' + (n > 1 ? ', soltada n.º ' + n : '') + ')');
-      if (typeof this._resendPendingMessages === 'function') this._resendPendingMessages(nx);
+      if (typeof this._avisar === 'function') this._avisar(nx, 'bt_solto');
     }
   },
   // M9b paso 3 / M11c (06-12): un fallo TIPIFICADO del Bluetooth (bt_fallos → `nexo:ruta:error`) se le pasa al que decide. Si elegir()
@@ -165,7 +165,7 @@ export const BLE_LINK_METHODS = {
     if (!/: cambia$/.test(ru.e.motivo) || !bt || !ru.id || ru.id === bt) return;
     console.log('[RUTA] ' + nx + ': ' + ru.e.motivo + ' → lo que iba por el Bluetooth sale por ' + ru.e.orden[0]); // i18n-ok: registro
     if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(bt, ru.id);
-    if (typeof this._resendPendingMessages === 'function') this._resendPendingMessages(nx);
+    if (typeof this._avisar === 'function') this._avisar(nx, 'ruta_cambia');
   },
   // Enlace nuevo listo (o prueba explícita): borra la marca y la racha.
   _clearBleDead(mac) { var nd = _normMac(mac); if (nd && this._bleDeadUntil) this._bleDeadUntil.delete(nd); if (nd && this._bleDeadStrikes) this._bleDeadStrikes.delete(nd); },
@@ -207,7 +207,7 @@ export const BLE_LINK_METHODS = {
     this._lostPeers.delete(nx);
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
-    this._resendPendingMessages(nx);
+    this._avisar(nx, 'enlace_nuevo');
     try { if (typeof this._p2Upgrade === 'function') this._p2Upgrade(nx, id); } catch (eP) {} // SEG-4: ¿sigue en el protocolo 1? se le pide el 2
     try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) { _rutaErr(this, 'upgradeLinks.net', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
@@ -244,7 +244,7 @@ export const BLE_LINK_METHODS = {
     var cs = (self.net && typeof self.net._netContacts === 'function') ? self.net._netContacts() : [];
     cs.forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
-      if (nx && typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(nx); } catch (e) { _rutaErr(self, 'netOnline.resend', e); } }
+      if (nx && typeof self._avisar === 'function') { try { self._avisar(nx, 'net_en_linea'); } catch (e) { _rutaErr(self, 'netOnline.resend', e); } }
     });
   },
 

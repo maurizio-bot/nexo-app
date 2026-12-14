@@ -207,8 +207,8 @@ export const BLE_BLOB_METHODS = {
     var self = this, nx = _normId(from);
     console.log('[CITA] ' + nx + ' ya está (espera ' + (sig && sig.id) + '): saludo y reenvío lo pendiente en cuanto lo vea en línea');
     try { if (self.net && typeof self.net.greet === 'function') self.net.greet(); } catch (e) {}
-    setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 2500);
-    setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 15000);
+    self._avisar(nx, 'cita_lista', 2500);
+    self._avisar(nx, 'cita_lista', 15000);
   },
   _citaResolved(fileId) {
     if (!fileId) return;

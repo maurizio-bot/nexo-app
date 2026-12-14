@@ -144,7 +144,7 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
       /_rutaElegir\(uuid, 'text'/.test(sd), 'fuente');
     // I4: un error tipificado que manda cambiar mueve lo que iba por el Bluetooth al camino que elige elegir (nexo:ruta:error)
     const b4 = mk({ ble: true, net: true, malo: {} }); b4._btFallos = new Map([[NX, [{ at: Date.now(), causa: 'RADIO_APAGADA', tipo: 'SIN_CAMINO', de: 'radio_apagada' }]]]);
-    b4._deviceStates.get(MAC).since = Date.now() - 5000; const res4 = []; b4._resendPendingMessages = (nx) => res4.push(nx);
+    b4._deviceStates.get(MAC).since = Date.now() - 5000; const res4 = []; b4._resendPendingMessages = (nx) => res4.push(nx); b4._avisar = function (nx, m, ms) { var s = this; return ms == null ? s._resendPendingMessages(nx) : setTimeout(function() { try { s._resendPendingMessages(nx); } catch (e) {} }, ms); }; // 14 E4 L1
     b4._rutaError({ nx: NX, camino: 'ble', error: { causa: 'RADIO_APAGADA', tipo: 'SIN_CAMINO' } });
     ok('I4_error_cambia_ya', b4.relinks.join() === MAC + '>net:' + NX && res4.join() === NX && b4._resolveDeviceIdForNexoId(NX, false, 'text') === 'net:' + NX, b4.relinks.join() + ' / ' + res4.join());
     // I5 (diag 3302): los hechos separan la prueba del Bluetooth de su MALO medido y la decisión toma el Bluetooth en prueba
