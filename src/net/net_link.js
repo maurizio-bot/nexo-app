@@ -45,7 +45,7 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
 import { netRelays } from './net_relays.js';
-import { internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
+import { internetCuenta, costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
 import { Republicar, huella } from '../core/ruta/republicar.js'; // fase 1 (contrato B.4.2): reintentar = el MISMO evento
@@ -227,7 +227,7 @@ export class NetLink {
     if (!self.me()) return;
     try { self.gw.tick(); } catch (e) { console.warn('[GW] ' + (e && e.message)); }
     // 3193: ni Wi-Fi ni cable = datos móviles (escuchar en 2 relés y subir 2 copias); sin la consulta (sin la parte nativa) no se sabe: como siempre
-    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st && typeof st.wifi === 'boolean') self._metered = !st.wifi; } catch (e) {}
+    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
     var changed = await self._refreshTags();
     if (changed) self._bgConfig();
     if (!self.inTags.size && !self.reqTags.size) { self._closeAll(); return; }

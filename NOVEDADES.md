@@ -22,6 +22,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: si se corta el Bluetooth con mensajes por salir, ahora se reenvían solos por otro camino (también los de una llamada en curso).
+- Con datos móviles de pago, la app usa primero los caminos gratis (Wi-Fi, Bluetooth) y solo sube a datos si el Bluetooth no confirma a tiempo; un Wi-Fi compartido desde otro teléfono cuenta como de pago.
 </es-419>
 <!-- /APK -->
 

@@ -223,6 +223,8 @@ export const bleStartup = {
     // 07-12 (C1): el PUENTE es un camino de elegir(): con mi internet solo prestado por otro teléfono, el internet a él es 'gw', no 'net'
     try { h.yoPrestado = !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly()); } catch (e) {}
     if (h.yoPrestado) h.gw = inet; else h.net = inet;
+    // Grande 14 E2 (cond. 4): internet propio por datos de PAGO (lo mide el sistema: NOT_METERED; net_link._metered) → «gratis primero»
+    try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
     if (h.ble && cal && typeof cal._enPruebaBle === 'function') { try { h.prueba = { ble: !!cal._enPruebaBle(nx) }; } catch (e) {} } // diag 3302
