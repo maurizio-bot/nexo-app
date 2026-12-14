@@ -21,13 +21,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Mensajes que quedaron guardados en un relé sin la doble palomita: en cuanto la otra persona aparece por Bluetooth o el mismo Wi-Fi, se le vuelven a mandar directo.
-- Archivos que se quedaban «a medias» por días: ahora se reanudan o se cierran diciendo por qué.
 - Más seguridad: lo que la app guarda en el teléfono se lee siempre cifrado; un archivo puesto en claro ya no se acepta.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3356 (13-12-2026)
+- Mensajes que quedaron guardados en un relé sin la doble palomita: en cuanto la otra persona aparece por Bluetooth o el mismo Wi-Fi, se le vuelven a mandar directo.
+- Archivos que se quedaban «a medias» por días: ahora se reanudan o se cierran diciendo por qué.
+- Siguiente: S5 cifrado en reposo (solo Ea), tren 6.
 
 ### APK 3354 (13-12-2026)
 - Grupos donde solo escriben los administradores: ahora nadie más puede colar mensajes, ediciones ni fijados por la sincronización o el historial.
