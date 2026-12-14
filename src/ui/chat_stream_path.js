@@ -54,7 +54,7 @@ P._betterPathNow = function() {
   // un archivo por internet solo si ese contacto admite archivos por ahí (como al reanudar: ble_ack_resume._resumeRunOne)
   if (self.type === 'file' && _isNetDevice(best) && !_netArchivo(bi.net, nx)) return false; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
   console.log('[ChatStream] ' + self.msgId + ': el Bluetooth no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas y ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet') + ' está listo con ' + nx + ': sigue por ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro para el diagnóstico
-  self.ackSystem._restartStream(self, self.msgId, best);
+  self.ackSystem._restartStream(self, self.msgId, best, false, 'bt_sin_ack'); // Grande 17 E1: causa para la línea CAMB
   return true;
 };
 // M10c (03-12; diag. vivo→S24 02-12 00:24: texto largo a una app DORMIDA, 153 trozos, «ventanas sin ACK ×8», pendiente hasta que abrió):

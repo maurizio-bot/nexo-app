@@ -8,6 +8,7 @@
 // Con `crudo: true` (pedido del desarrollador) se manda el texto completo hasta 40 KB, como antes.
 import { FIRMAS } from './firmas.js';
 import { FOCO } from './foco.js';
+import { resumenCambios } from '../ruta/diag_v2.js'; // Grande 17 E1: C10, cambios de camino por causa y por par
 
 export const TOPE_NORMAL = 16000, TOPE_CRUDO = 40000, TOPE_FICHA = 1500, TOPE_EVENTOS = 8000, TOPE_CRUDO_CAPA = 6000;
 const ANOM = /\[ERROR\]|\[PROMESA\]/;
@@ -57,6 +58,7 @@ export function armarDiag(full, o) {
   fi.push('firma: ' + (fm ? fm.id + ' ×' + fm.n + ' (' + fm.estado + '): ' + fm.que : 'ninguna conocida')); // i18n-ok: texto del diagnóstico
   estL.forEach(function(l) { if (/^(Zona horaria|Teléfono):/.test(l)) fi.push(l); });
   var bat = /batería (\d+%[^·]*)/.exec(est); fi.push('BAT ' + (bat ? bat[1].trim() : '?'));
+  var c10 = resumenCambios(lines); if (c10) fi.push(c10); // Grande 17 E1 (C10): cuántos cambios de camino, por causa y por par
   var ci = estL.findIndex(function(l) { return /^Contactos \(\d+\):/.test(l); });
   if (ci >= 0) { fi.push(estL[ci]); for (var k = ci + 1; k < estL.length && /^ {2}…/.test(estL[k]); k++) fi.push(estL[k].substring(0, 200)); }
   var ficha = hasta(fi, TOPE_FICHA - head.length);
