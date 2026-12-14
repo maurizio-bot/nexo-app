@@ -6,7 +6,11 @@ const { execSync } = require('child_process');
 const path = require('path');
 const crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '../..');
-const cuenta = (f) => f && !/^tests\/sim\/builds\//.test(f) && !/^docs\//.test(f) && !(/\.md$/i.test(f) && f !== 'NOVEDADES.md');
+// 14-12 (coordinador: S2 #3392 verde perdió ~30 min por tools/ci_fallos.sh): tools/ no va en la APK; solo cuentan las herramientas
+// que usan las pruebas o el CI (grep 'tools/' en tests/ y .github/). Si una prueba empieza a usar otra, va en esta lista.
+const TOOLS_PRUEBAS = new Set(['tools/diag_analyze.cjs', 'tools/diag_reader.cjs', 'tools/pagina16k.py']);
+const cuenta = (f) => f && !/^tests\/sim\/builds\//.test(f) && !/^docs\//.test(f) && !(/\.md$/i.test(f) && f !== 'NOVEDADES.md')
+  && !(/^tools\//.test(f) && !TOOLS_PRUEBAS.has(f));
 function huella(root) {
   root = root || ROOT;
   const files = execSync('git ls-files -co --exclude-standard', { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(cuenta).sort();
