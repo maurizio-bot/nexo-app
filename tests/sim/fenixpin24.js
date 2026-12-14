@@ -76,7 +76,7 @@ const { importSrc } = require('./srcmod');
       const k = ks.get(a.alias);
       if (fallaCodigo) { fallaCodigo = false; const e = new Error('no evaluó: KeyStoreException: null'); e.code = 'LLAVE'; throw e; }
       if (fallaPasajera) { fallaPasajera = false; throw new Error('no evaluó: System error'); }
-      if (fallaOtroCodigo) { fallaOtroCodigo = false; const e = new Error('no evaluó: UnrecoverableKeyException: key not found'); e.code = 'KEYSTORE'; throw e; }
+      if (fallaOtroCodigo) { fallaOtroCodigo = false; const e = new Error('no evaluó: UnrecoverableKeyException: key not found'); e.code = 'OTRO'; throw e; } // el código real del Kotlin (FenixOprfNivel.COD_OTRO)
       if (!k) throw new Error('sin llave');
       if (k.usos !== null) { if (k.usos <= 0) { ks.delete(a.alias); throw new Error('KeyPermanentlyInvalidated: usos agotados'); } k.usos--; }
       evaluadas++;
@@ -211,7 +211,7 @@ const { importSrc } = require('./srcmod');
   const s6 = await intento(G);
   const p6 = await ping(G, LEJOS);
   ok('S6_fallo_llave_por_codigo', s6.err === 'no' && p6.oq === '' && !ent(G).kid, JSON.stringify({ err: s6.err, oq: p6.oq, kid: ent(G).kid }));
-  ok('S6_kotlin_codigo_y_tee', /reject\([^\n]*COD_LLAVE\)/.test(kt) && /crearConRespaldo\(/.test(kt), 'FenixOprf.kt sin reject(…, COD_LLAVE) o sin crearConRespaldo');
+  ok('S6_kotlin_codigo_y_tee', /reject\([^\n]*COD_LLAVE else FenixOprfNivel\.COD_OTRO\)/.test(kt) && /crearConRespaldo\(/.test(kt), 'FenixOprf.kt sin reject(…, COD_LLAVE / COD_OTRO) o sin crearConRespaldo'); // CAMBIOS 5a9fd38: siempre con código
   // CAMBIOS de la revisora 14-12 02:07 (menores): S7a con código del Kotlin manda SOLO el código (no el texto)
   ks.clear(); files.clear(); llamadasLlave.length = 0;
   G = mkGuard(); await altaDueno(G); fallaOtroCodigo = true;

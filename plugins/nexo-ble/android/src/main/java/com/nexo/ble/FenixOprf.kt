@@ -168,7 +168,7 @@ internal fun NexoBlePlugin.fxOprfEvaluarImpl(call: PluginCall) {
         catch (e: Exception) {
             val txt = "no evaluó: ${e.javaClass.simpleName}: ${e.message}"
             Log.w(TAG, "[FENIX] OPRF: $txt")
-            if (FenixOprfNivel.esFalloLlave(e)) call.reject(txt, FenixOprfNivel.COD_LLAVE) else call.reject(txt)
+            call.reject(txt, if (FenixOprfNivel.esFalloLlave(e)) FenixOprfNivel.COD_LLAVE else FenixOprfNivel.COD_OTRO)
         }
     }.start()
 }

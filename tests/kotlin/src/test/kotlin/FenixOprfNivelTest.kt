@@ -81,7 +81,8 @@ class FenixOprfNivelTest {
     @Test fun keystoreConCodigoDeLlaveSiLoEs() {
         assertTrue(FenixOprfNivel.esFalloLlave(envuelta(KeyStoreException("no está", KeyStoreException.ERROR_KEY_DOES_NOT_EXIST, false))))
         assertTrue(FenixOprfNivel.esFalloLlave(envuelta(KeyStoreException("blob", KeyStoreException.ERROR_KEY_CORRUPTED, false))))
-        assertTrue(FenixOprfNivel.esFalloLlave(envuelta(KeyStoreException("usos", KeyStoreException.ERROR_KEY_OPERATION_EXPIRED, false))))
+        // caduca la operación, no la llave (CAMBIOS 5a9fd38)
+        assertFalse(FenixOprfNivel.esFalloLlave(envuelta(KeyStoreException("usos", KeyStoreException.ERROR_KEY_OPERATION_EXPIRED, false))))
     }
 
     @Test fun strongBoxSinLimiteSeRehaceEnTee() {

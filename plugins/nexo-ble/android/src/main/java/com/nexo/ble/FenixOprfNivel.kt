@@ -10,6 +10,8 @@ package com.nexo.ble
 //    no por el texto: el de KeyPermanentlyInvalidatedException puede venir vacío. Un error pasajero del Keystore no es de la llave.
 object FenixOprfNivel {
     const val COD_LLAVE = "LLAVE"
+    // Todo fallo que NO es de la llave va con este código: sin código, el JS caería al texto («key not found» envuelto) y quitaría la llave
+    const val COD_OTRO = "OTRO"
 
     /** Llave nuestra que ya no sirve: no está («sin llave») o no tiene el límite de usos. */
     class LlaveMala(msg: String) : IllegalStateException(msg)
@@ -18,7 +20,8 @@ object FenixOprfNivel {
     // distinto de «no está» (también los pasajeros: SYSTEM_ERROR, BACKEND_BUSY); sola no dice que sea de la llave
     private val TIPOS_LLAVE = setOf("KeyPermanentlyInvalidatedException", "KeyNotYetValidException", "KeyExpiredException")
     // Códigos de android.security.KeyStoreException (API 33+) que SÍ son de la llave; se leen por nombre (sin SDK en las pruebas JVM)
-    private val CODIGOS_LLAVE = listOf("ERROR_KEY_DOES_NOT_EXIST", "ERROR_KEY_CORRUPTED", "ERROR_KEY_OPERATION_EXPIRED")
+    // (sin ERROR_KEY_OPERATION_EXPIRED: caduca la OPERACIÓN —el begin/finish—, no la llave; CAMBIOS 5a9fd38)
+    private val CODIGOS_LLAVE = listOf("ERROR_KEY_DOES_NOT_EXIST", "ERROR_KEY_CORRUPTED")
     private val TEXTO_LLAVE = Regex("KEY_NOT_FOUND|INVALID_KEY_BLOB|KEY_MAX_OPS_EXCEEDED|key not found", RegexOption.IGNORE_CASE)
 
     /** crear(true) en StrongBox si se pide; si falla, borrar() y crear(false) en el TEE. true = quedó en StrongBox. Si el TEE también
