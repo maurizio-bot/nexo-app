@@ -578,7 +578,7 @@ export class FenixEntorno {
     var held = (ble._held || []).filter(function(h) { return h.nx === nx; });
     if (held.length) { ble._held = ble._held.filter(function(h) { return h.nx !== nx; }); held.forEach(function(h) { try { h.release(); } catch (e) {} }); }
     _ev('nexo:e2e:key', { nexoId: nx, changed: false, accepted: true, recovered: true });
-    if (typeof ble._resendPendingMessages === 'function') { try { ble._resendPendingMessages(nx); } catch (e) {} }
+    if (typeof ble._resendPendingMessages === 'function') { try { (typeof ble._avisar === 'function' ? ble._avisar(nx, 'fenix_registro') : ble._resendPendingMessages(nx)); } catch (e) {} }
     return 'accepted';
   }
   async onVeto(v, dev) {

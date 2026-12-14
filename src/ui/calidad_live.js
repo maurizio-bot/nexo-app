@@ -141,7 +141,7 @@ CalidadLive.prototype.cambiar = function(nx, carril) {
     if (from && typeof ble._relinkPorTipo === 'function') ble._relinkPorTipo(from, nx, { keepTooBig: true, nadaSinCamino: true }, function(d) { var c = _carrilDe(d); return !!c && c !== carril && c !== 'wd'; });
     else if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true });
   } catch (e) { console.warn('[RUTA-ERR] calidad.cambiar relink: ' + (e && e.message)); } // i18n-ok: registro
-  try { if (typeof ble._resendPendingMessages === 'function') ble._resendPendingMessages(nx); } catch (e) {}
+  try { if (typeof ble._resendPendingMessages === 'function') (typeof ble._avisar === 'function' ? ble._avisar(nx, 'cambio_camino') : ble._resendPendingMessages(nx)); } catch (e) {}
   return a;
 };
 

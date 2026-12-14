@@ -31,6 +31,19 @@ const { importSrc, buildDir } = require('./srcmod');
   const sinMotivo2 = Object.keys(L2).filter((f) => !new RegExp("_avisar\\([^,()]+, '" + L2[f] + "'").test(src(f)));
   ok('i_L2_sin_llamadas_directas', !directos2.length, directos2.join(','));
   ok('i_L2_avisos_con_motivo', !sinMotivo2.length, sinMotivo2.join(','));
+  // L3 (APROBADO revisora 12:36 cond. 1–6): en todo src/ solo ble_messages.js llama `_resendPendingMessages(` sin `_avisar(` en la misma
+  // línea (ternario `typeof x._avisar === 'function' ? x._avisar(…) : …` para objetos ajenos); cada motivo de L3 una sola vez.
+  const todos = []; const anda = (d) => { for (const n of fs.readdirSync(path.join(root, 'src', d), { withFileTypes: true })) {
+    const q = d ? d + '/' + n.name : n.name; if (n.isDirectory()) anda(q); else if (/\.js$/.test(n.name)) todos.push(q); } }; anda('');
+  const sueltos = [];
+  for (const f of todos) { if (f === 'ui/ble_messages.js') continue; src(f).split('\n').forEach((l, i) => {
+    if (/_resendPendingMessages\(/.test(l) && !/_avisar\(/.test(l)) sueltos.push(f + ':' + (i + 1)); }); }
+  ok('i_L3_sin_llamadas_sueltas', !sueltos.length, sueltos.join(','));
+  const M3 = ['ack_recibido', 'sync_sesion', 'fin_llamada', 'kick_par', 'contacto_unido', 'vaciar_todo', 'cambio_camino', 'tirar_refrescar',
+    'puente_sin_ok', 'reintento_manual', 'resync', 'peer_listo', 'tor_caido', 'fenix_registro'];
+  const todoSrc = todos.map(src).join('\n');
+  const malos3 = M3.filter((m) => (todoSrc.match(new RegExp("_avisar\\([^,()]+, '" + m + "'", 'g')) || []).length !== 1);
+  ok('i_L3_cada_motivo_una_vez', !malos3.length, malos3.join(','));
   ok('iii_vista_enlace_conserva_retraso', /setTimeout\(function\(\) \{ try \{ self\._avisar\(peer, 'vista_enlace'\); \} catch \(e4\) \{\} \}, seeded \? 0 : 500\)/.test(src('ui/ble_link_view.js')));
   let M = null;
   try { M = (await importSrc('ui/ble_messages.js')).BLE_MESSAGE_METHODS; } catch (e) { r.import_err = String(e && e.message || e); }

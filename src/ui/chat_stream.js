@@ -747,7 +747,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       try { self.ackSystem._dispatchStatus(self.msgId, 'pending'); } catch (e) {}
       self._giveUpPending();
       var bleS = self.ble;
-      if (dstS && bleS && typeof bleS._resendPendingMessages === 'function') setTimeout(function() { try { bleS._resendPendingMessages(dstS); } catch (e) {} }, 500);
+      if (dstS && bleS && typeof bleS._resendPendingMessages === 'function') { if (typeof bleS._avisar === 'function') bleS._avisar(dstS, 'puente_sin_ok', 500); else setTimeout(function() { try { bleS._resendPendingMessages(dstS); } catch (e) {} }, 500); }
       return;
     }
     // 3124: ARCHIVO del usuario por un enlace local con la app del otro dormida (ni un trozo confirmado, enlace vivo) → toque para

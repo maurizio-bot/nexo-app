@@ -348,7 +348,7 @@ export function _chatPullRefresh() {
     window.__nexoChatPullAt = Date.now();
     try { if (typeof window.NEXO_toast === 'function') window.NEXO_toast(t('chat_pull_refresh', 'Actualizando el chat…')); } catch (e) {}
     if (!bi || !/^nx[0-9a-z]{8}$/.test(nx)) return;
-    try { if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {}
+    try { if (typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(nx, 'tirar_refrescar') : bi._resendPendingMessages(nx)); } catch (e) {}
     try { if (bi.ackSystem && typeof bi.ackSystem.syncPull === 'function') bi.ackSystem.syncPull(nx); } catch (e) {}
     try { var dev = _syncDev(bi, nx); if (dev && bi.ackSystem && typeof bi.ackSystem.sendSessionSync === 'function') bi.ackSystem.sendSessionSync(dev, nx); } catch (e) {}
     try { if (bi.net && typeof bi.net.resync === 'function') bi.net.resync('deslizar abajo en el chat'); } catch (e) {}
