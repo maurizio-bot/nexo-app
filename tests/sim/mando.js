@@ -112,7 +112,7 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     const NX = 'nxbbbbbbbb', MAC = 'AA:BB:CC:DD:EE:01';
     const mk = (f) => {
       const b = Object.assign({}, BLE_LINK_METHODS);
-      ['_resolveDeviceIdForNexoId', '_resolveFallback', '_rutaHechos', '_rutaElegir', '_rutaCamb'].forEach((k) => { b[k] = bleStartup[k]; });
+      ['_resolveDeviceIdForNexoId', '_resolveFallback', '_rutaHechos', '_internetCuenta', '_netLlego', '_rutaElegir', '_rutaCamb'].forEach((k) => { b[k] = bleStartup[k]; });
       b._deviceStates = new Map(); b._macToNexoId = new Map(); b._nexoIdToMac = new Map(); b._mtuByDevice = new Map(); b._bleDeadUntil = new Map();
       b.connectedDevices = new Map(); b.foundDevices = new Map(); b._macOfOther = () => false;
       if (f.ble) { b._deviceStates.set(MAC, { state: 'ready_to_chat', since: now - 5000 }); b._macToNexoId.set(MAC, NX); b._mtuByDevice.set(MAC, 517); }
