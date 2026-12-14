@@ -23,6 +23,16 @@ class ExitReasonsTest {
         listOf(0, 1, 2, 8, 10, 11, 12, 13, 14, 15, 16).forEach { assertFalse(ExitReasons.isProblem(it), "motivo $it") }
     }
 
+    // «cierres» (diag. nx1a93dbfe de la 3358, revisora 13-12 20:19): «sin memoria» con la app en caché (importance ≥ 400) es lo normal
+    // de Android; a la vista (100), con su servicio en primer plano (125), perceptible (230) o servicio (300) es un problema. Un fallo
+    // sigue siendo problema esté donde esté; importance desconocido (0) = problema.
+    @Test fun sinMemoriaSegunImportancia() {
+        listOf(0, 100, 125, 200, 230, 300, 325, 350).forEach { assertTrue(ExitReasons.isProblem(3, it), "sin memoria con importance $it") }
+        listOf(400, 500, 1000).forEach { assertFalse(ExitReasons.isProblem(3, it), "sin memoria con importance $it (en caché)") }
+        listOf(4, 5, 6, 7, 9).forEach { assertTrue(ExitReasons.isProblem(it, 400), "motivo $it en caché") }
+        listOf(1, 10, 16).forEach { assertFalse(ExitReasons.isProblem(it, 100), "motivo $it a la vista") }
+    }
+
     @Test fun anrSoloElHiloPrincipal() {
         val trace = "----- pid 123 -----\nCmd line: com.nexo.app\n\n\"Signal Catcher\" daemon prio=10\n  at x.y\n\n" +
             "\"main\" prio=5 tid=1 Blocked\n  at com.nexo.ble.PluginGatt.foo(PluginGatt.kt:10)\n  - waiting to lock <0x1>\n" +
