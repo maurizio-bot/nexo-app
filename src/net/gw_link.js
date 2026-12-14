@@ -280,6 +280,36 @@ export class GwLink {
       vs._end(); this._cliReopen(vs);
     }
   }
+  // 13-12 (colacruzada, condición 7): el nativo soltó lo encolado a la dirección `ev.mac`, que se quedó sin enlace (onLinkQueueLost; no
+  // baja el contacto: la otra conexión puede seguir viva). Ya había contestado «en cola», así que un paquete del puente soltado dejaba la
+  // sesión rota en silencio hasta el frame siguiente o la espera de 60 s. Con cada sesión de esa dirección se hace lo de _txLost: quien
+  // presta la cierra y manda «x» con r:1; quien pide avisa «c» y la vuelve a pedir. El aviso va por la conexión VIVA del contacto si la hay.
+  onLinkQueueLost(ev) {
+    var mac = _mac(ev && ev.mac);
+    if (!mac) return;
+    var self = this, nb = this._neighbors(), srv = [], cli = [];
+    var via = function(nx, d) { var v = nb.get(nx); return v && _mac(v) !== mac ? v : d; };
+    var drop = function(d, op, sid) { var q = self.txq.get(d); if (q) q.items = q.items.filter(function(it, i) { return !(it.op === op && it.s === sid && !(i === 0 && q.busy && it.inFlight)); }); };
+    this.sess.forEach(function(s, k) { if (self._sameLink(s.dev, mac)) srv.push(k); });
+    this.socks.forEach(function(vs) { if (!vs._closed && vs.br && self._sameLink(vs.br.dev, mac)) cli.push(vs); });
+    if (!srv.length && !cli.length) return;
+    console.warn('[GW] El Bluetooth soltó ' + ((ev && ev.n) || '?') + ' trozo(s) a ' + mac + ' (sin enlace): reabro ' + (srv.length + cli.length) + ' sesión(es) del puente'); // i18n-ok: registro
+    srv.forEach(function(k) {
+      var s = self.sess.get(k);
+      if (!s) return;
+      var d = via(s.from, s.dev);
+      drop(s.dev, 'e', s.sid);
+      self._srvClose(k, 'el Bluetooth soltó su cola', true);
+      self._tx(d, { op: 'x', s: s.sid, ok: 0, r: 1 });
+    });
+    cli.forEach(function(vs) {
+      var d = via(vs.br.nx, vs.br.dev);
+      drop(vs.br.dev, 'f', vs.s);
+      vs.br.dev = d;
+      self._tx(d, { op: 'c', s: vs.s });
+      vs._end(); self._cliReopen(vs);
+    });
+  }
   _txPump(dev, q) {
     var self = this, ble = this.ble(), it = q.items[0];
     if (!it || !ble) { q.busy = false; q.said = false; if (this.txq.get(dev) === q && !q.items.length) this.txq.delete(dev); return; }
@@ -291,6 +321,7 @@ export class GwLink {
     it.inFlight = true;
     ble._sendMessageNative(dev, it.str, null).then(function() { it.inFlight = false; if (q.items[0] === it) q.items.shift(); if (gap) setTimeout(function() { self._txPump(dev, q); }, gap); else self._txPump(dev, q); }, function(e) {
       // 06-12 (auditoría, hallazgo 7): por el código del nativo (BLE_BUSY = cola llena); el texto solo si no trae código
+      // 13-12 (colacruzada, cond. 5): NOT_CONNECTED (esa dirección sin enlace) NO es contrapresión: cuenta como fallo del enlace → _txLost
       var busy = e && e.code ? e.code === 'BLE_BUSY' : /llena|busy/i.test(String((e && e.message) || ''));
       it.inFlight = false; it.tries++;
       if (busy ? Date.now() - it.t1 < TX_BUSY_MAX_MS : it.tries < TX_TRIES) { setTimeout(function() { self._txPump(dev, q); }, busy ? TX_BUSY_MS : 300 * it.tries); return; }
