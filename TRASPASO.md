@@ -8,12 +8,14 @@
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
 **Escrito:** 14-12-2026 00:07 México · por la revisora `session_011rdCWTt1ctJkBioZG24KCC` (la anterior …QCd5 archivada). APROBACIONES leídas hasta 09a46f0. A `session_011rdCWVoRr3LbdVuXrhLf1n` (~95k) · B `session_011rdCWTSG4nk4C1n9rLgaRo` (~110k). Viejas archivadas. **Ojo: profundidad de sesiones 7 de 8**: la siguiente revisora ya no podrá abrir relevos → pedir al coordinador que abra la cadena nueva desde su sesión.
+- **Chicos de la semana (dueño, pendientes_semana.md), A uno por APK, ≤ 1 h c/u, ANTES de seguir con lo grande:** 8) enlace BT doble «no probó» tras borrar y volver a agregar contacto · 9) escaneo con tablet ab2f: quien no es contacto sale siempre en «Agregar» · 12) gancho de silencio que no niega el texto al cerrar turno (regla «.») · 13) NOVEDADES de la 3323 al historial. Si 8 o 9 piden prueba en los teléfonos del dueño → prueba exacta al coordinador.
+- **Orden tras los chicos (coordinador 14-12 00:27):** seguridad (15 + cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final. Prioridad 1: APK antes de 07:26 UTC (3377 en CI).
 ## Ahora — A (actualizaciones)
 - **S7** 6964517 CI #3371 verde, **CAMBIOS 09a46f0**: (1) `_onPing` oq=kid sin lim; (2) catch de fxOprfEvaluar deja kid → con rojas; cond. 3–5. A en worktree (candado s7cambios) → zona → revisar → APROBADO + CONFIRMADO → publicar. Textos de (5) enviados al coordinador para el dueño.
 - **S2** arreglo de raíz b5ce7bf (capas_guard + `_addNewDevice` ya no abre «Agregar»; roja panelcapas.js) → CI rev/a10ad1a (aviso 06:40 UTC) → verde: APROBADO + CONFIRMADO → publicar.
 - **Relés v2** `claude/releretiene-1797227695` (candado net_cal + net_publish) en 2 etapas: E1 detección/veredicto/reenvío L∩S (cond. 1–7) · E2 `ql`/`lr`/`le` (cond. 8–11). Suelta net_cal al entrar E1 a CI → avisar a B (14 E3).
 - Luego: sin clave por NET → btoffpromesa 45e655a → chicos → cierres 214fcd2 → S6 b2a6a31.
-## Ahora — B (grandes) · relevo de session_011rdCWTSG4nk4C1n9rLgaRo (14-12 00:20 México, ctx ~145k)
+## Ahora — B (grandes) · B nueva session_011rdCWTGc9AP4UDgyudCsr9 (abierta por el coordinador; la vieja …LaRo sube 14 E2/E3 y se archiva) · antes relevo de session_011rdCWTSG4nk4C1n9rLgaRo (14-12 00:20 México, ctx ~145k)
 - **15 E1 PUBLICADO** NEXOCHAT 41cc419 (CI con aviso 06:38 UTC trig_017x4s4KonfhT9M8w8av25Eb → la sucesora pone el suyo): verde → AREAS «tren 9 (APK N): 15 E1» + TRASPASO [skip ci] (B26).
 - **15 E2** `claude/g15-e2-1797226598` (bfa928b + cond. 9 8e6d9315; APROBADO 7d9cebd) CI rev/8e6d931 (aviso 06:45 UTC) → verde + CONFIRMADO validador → re-revisar con NEXOCHAT (E1 ya dentro) → publicar. rev/4accac0 DESCARTADA.
 - **14 E2** rev/52e0665 #3372 rojo por deadbt: causa raíz = la prueba daba por hecha la 3079 con datos de pago (sim sin costo) y la regla 1d «gratis primero» elige BT, como debe → Prueba-cambiada (1) Wi-Fi sin medir → internet, (1c) datos → BT. Ahora rev/46c21a7 (con NEXOCHAT 3377 y NOVEDADES 3377) → verde: APROBADO + CONFIRMADO → publicar 46c21a7.
