@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "b35fa182-48de-585a-b9e3-393008234993",
+   "tema": "S7 Fénix",
+   "archivos": [
+    "src/fenix/",
+    "tests/sim/"
+   ],
+   "at": "2026-12-14T03:30:56.431Z",
+   "vivo": "2026-12-14T03:30:56.431Z"
+  }
+ ]
 }
