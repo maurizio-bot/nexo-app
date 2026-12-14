@@ -75,17 +75,21 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const linkA = () => { try { return A.win.bleInterface.linkOf(idB); } catch (e) { return 'error'; } };
   const pkA = ((B.win.bleInterface.getContacts().find((c) => (c.nexoId || c.deviceUUID || '').toLowerCase() === idA)) || {}).publicKey || null;
   const n4a = logs.length;
+  const lpB = () => { try { return nB.linkFsm.fsm.lpN; } catch (e) { return -1; } }, lpB0 = lpB();
   B.win.bleInterface.removeContact(idA.toUpperCase());
   const linkB = () => { try { return B.win.bleInterface.linkOf(idA); } catch (e) { return 'error'; } };
   // medido en CI (rev/244f576): B, que borró, deja de tener el enlace como de A en el acto («ble→ninguno»); el «no probó» llega después
   //   (~15 s, de la prueba periódica) y para entonces el enlace ya se cortó: se vuelve a agregar en cuanto B lo deja sin dueño
-  r.N4_sin_dueno = await wait(() => linkB() !== 'bluetooth' || logs.slice(n4a).some((l) => /\[[AB]\].*no probó ser de ese contacto/.test(l)), 30);
+  // CAMBIOS de la revisora (2bf1c6d): linkOf ≠ bluetooth en B sale solo por el borrado; lo que mide el arreglo (3c1c24f) es que el nativo
+  //   de B, al cambiar sus claves, vuelve a probar EN EL ACTO el enlace ya probado (un lp nuevo antes de 3 s; el repaso periódico va a ~15 s)
+  r.N4_reprueba_al_borrar = lpB0 >= 0 && await wait(() => lpB() > lpB0, 3);
+  r.N4_sin_dueno = r.N4_reprueba_al_borrar && await wait(() => linkB() !== 'bluetooth' || logs.slice(n4a).some((l) => /\[[AB]\].*no probó ser de ese contacto/.test(l)), 30);
   const dials0 = (nA.stats.linkDials || 0) + (nB.stats.linkDials || 0), n4 = logs.length;
   B.win.bleInterface.addSharedContacts([{ nexoId: idA.toUpperCase(), name: 'A', publicKey: pkA }], null, { quiet: true });
   const t4 = Date.now();
   const listoN4 = await wait(() => linkA() === 'bluetooth' && linkB() === 'bluetooth', 8);
   r.N4_listo_s = listoN4 ? Math.round((Date.now() - t4) / 100) / 10 : null; r.N4_llamadas_nuevas = (nA.stats.linkDials || 0) + (nB.stats.linkDials || 0) - dials0;
-  r.N4_sin_dueno_reprobado = !!pkA && r.N4_sin_dueno && listoN4 && r.N4_listo_s <= 2.5 && r.N4_llamadas_nuevas === 0;
+  r.N4_sin_dueno_reprobado = !!pkA && r.N4_reprueba_al_borrar && r.N4_sin_dueno && listoN4 && r.N4_listo_s <= 2.5 && r.N4_llamadas_nuevas === 0;
   // N3 (hermano, 14-12): al BORRAR el contacto su llave sale del nativo en el acto (no al repaso siguiente, 6 s): si no, el nativo
   //    seguía firmando y aceptando la prueba de vida de alguien que ya no es contacto (aquí A borra a B, su único contacto)
   const nativeHas = (n, nx) => !!((n.ackKeys && n.ackKeys.has(nx)) || (n.addKeys && n.addKeys.has(nx)));

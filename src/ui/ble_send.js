@@ -47,7 +47,9 @@ export const BLE_SEND_METHODS = {
   _remapDevice(deviceId, nexoId, why) {
     var nd = _normMac(deviceId), nx = _normId(nexoId || '');
     if (!nd || /^(lan|net)/i.test(String(deviceId)) || !/^nx[0-9a-z]{8}$/.test(nx)) return;
-    var old = _normId(this._macToNexoId.get(nd) || '');
+    var old = _normId(this._macToNexoId.get(nd) || ''), cd = this.connectedDevices.get(deviceId);
+    // velocidad V6: la entrada se pone al día aunque el mapa ya lo supiera (el escaneo lo apunta antes de conectar)
+    if (cd) cd.deviceUUID = nx.toUpperCase();
     if (old === nx) return;
     if (old) {
       console.warn('[SEND] La conexión ' + deviceId + ' estaba apuntada como de ' + old + ' y es de ' + nx + ' (' + why + '): corregido');
@@ -59,8 +61,6 @@ export const BLE_SEND_METHODS = {
     this._macToNexoId.set(nd, nx);
     if (!this._nexoIdToMac.get(nx) || this._macOfOther(this._nexoIdToMac.get(nx), nx)) this._nexoIdToMac.set(nx, nd);
     this._capIdMaps(nx);
-    var cd = this.connectedDevices.get(deviceId);
-    if (cd) cd.deviceUUID = nx.toUpperCase();
     if (old) this._avisar(old, 'id_cambia', 500);
   },
   // S4 (hermano del punto 3, revisora 14-12): la ÚNICA escritura del par dirección↔contacto a partir de lo que DICE el otro (anuncio,

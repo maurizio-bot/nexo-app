@@ -217,6 +217,13 @@ export var BLE_LINK_VIEW_METHODS = {
     // paso 2: no probó ser ese contacto → para la app es un enlace sin dueño (aunque la libreta guarde esa dirección como suya)
     var idFail = self._linkIdFail.get(mac);
     if (idFail && peer && _normId(peer) === idFail) { peer = null; contact = null; }
+    // velocidad V6 (14-12, rev/74bf799): la entrada de connectedDevices se crea al conectar (ble_native_events.js:140) con el dueño de ESE
+    // momento (null si aún no era contacto: «Agregar» de cerca) y nadie la ponía al día cuando el enlace pasaba a ser de alguien sin dejar
+    // de estar listo (el return de abajo). Un solo sitio: el dueño de la entrada = el de este enlace (null si no probó ser suyo).
+    var cd0 = self.connectedDevices.get(deviceId);
+    if (cd0 && (peer || idFail) && _normId(cd0.deviceUUID || '') !== _normId(peer || '')) {
+      cd0.deviceUUID = peer || null; if (!cd0.name && contact && contact.name) cd0.name = contact.name;
+    }
     // la dirección ya está lista (por este enlace o por el del otro papel): solo se apunta la vida y el MTU…
     if (_isReady(st)) {
       self._linkEpoch.set(e.link, e.since); self._linkMtuSet(mac, e.mtu);
