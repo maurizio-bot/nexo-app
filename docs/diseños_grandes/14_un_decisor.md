@@ -87,6 +87,17 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
   L1 `ble_keys` (5) · `ble_blobs` (2) · `ble_links` (2) · `ble_send` (2) — L2 `ble_jump_send` · `ble_startup` · `ble_native_events` ·
   `ble_link_view` · `ble_interface` — L3 `ble_ack` · `ble_connections` · `ble_callroute` · `ble_messages:41` · `main_chats`.
   Al final, `_resendPendingMessages` solo lo llama el calendario.
+  **E4 L1 (B, 14-12 04:50, tabla rehecha con el grep real: hoy 36 llamadas en 23 archivos; cond. revisora ae0c1b6 aplicadas):** la causa
+  es estructural: 14 disparadores de L1 despiertan el reintentador cada uno a su manera, sin causa anotada (no se puede medir quién
+  reintenta ni por qué). Solución: UNA entrada `_avisar(nx, motivo, retrasoMs)` en `ble_messages.js` (junto al reintentador; pasa al
+  calendario en el lote final, como dice E4): anota `AVIS nx motivo` en el diagnóstico (el valor medible) y llama `_resendPendingMessages`
+  con el MISMO retraso de cada sitio (setTimeout 0/500/2500/15000 con try/catch). NO junta avisos (sería conducta nueva sin caso medido)
+  ni salta las esperas `_e1Wait`/`_kxWaitOf`/backoff del reintentador. Sin cambio de conducta. L1 = `ble_keys.js:80,447,
+  473,564,582` · `ble_blobs.js:210,211` · `ble_links.js:32,153,168,210,247` (5, no 2) · `ble_send.js:64,157` (14 sitios, 4 archivos).
+  Competencia: Android WorkManager `enqueueUniqueWork` (una cola por clave, avisos juntados) y Signal JobManager (cola por destinatario,
+  `queueKey`): un solo punto que decide cuándo reintentar. Roja `tests/sim/avisar.js`: (i) fuente: ningún archivo de L1 llama
+  `_resendPendingMessages(` directo; (ii) dos avisos al mismo nx en el mismo instante → dos reintentos y dos líneas AVIS; (iii)
+  avisos a 2,5 s y 15 s → dos reintentos; (iv) con `_e1Wait`/`_kxWaitOf`/backoff activos un aviso no los salta. L2 y L3 iguales después (L3 suma `ble_ack_incoming.js:711` y los 9 de fuera de la tabla).
 - **E5** gemelo Kotlin `RutaElegir.kt` con `tests/vectores/elegir.json` (como `RelayPolicy.kt`); `OutboxBle`/`NetOutbox` ejecutan su plan.
 - **E6** sacar política de `lan.canReach()` (`lan.js:166`) y de `net_link.canReach`: solo dicen «llego/no llego».
 

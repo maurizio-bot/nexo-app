@@ -69,6 +69,7 @@ const { importSrc } = require('./srcmod');
   // R_f: buzón fallido → reintento normal + diario
   const cf = nuevo(); cf.respaldo({ msgId: 'm4', nx: 'nxa', seq: 1 }, t0);
   const f1 = cf.respaldos(t0 + T); cf.respaldoResultado('m4', false, t0 + T + 100);
+  r.R_f2_cupo = !(cf.salidas.nxa || []).length; // menor de 4eb2f59: sin publicar no gasta cupo del contacto
   const f2 = cf.respaldos(t0 + T + 101), f3 = cf.respaldos(t0 + T + 100 + CAL.TECHO_MS);
   r.R_f_fallo = f1.length === 1 && f2.length === 0 && f3.length === 1 && cf.diario.some((e) => e.msgId === 'm4' && e.ev === 'respaldo_fallo');
   // R_g: proximo()
@@ -115,16 +116,21 @@ const { importSrc } = require('./srcmod');
     await new Promise((ok) => setTimeout(ok, 30));
     r.R_k_buzon_tras_reinicio = buzon.length === 1 && buzon[0][1] === 'SOBRE-K' && buzon[0][2] === 'mk' && buzon[0][3] === 4 && reenv.length === 0;
     // R_k2: adjuntos tras reinicio
-    const adj = { mu: { attachmentType: 'location', attachmentPayload: 'LAT,LON' }, mf: { attachmentType: 'image', attachmentPayload: 'B64FOTO' }, mv: { attachmentType: 'audio', attachmentPayload: 'B64VOZ' } };
-    global.vaultGetPendingMessages = (c) => Promise.resolve(Object.keys(adj).map((id) => ({ msgId: id, content: '[adjunto]', attachmentRef: 'ref-' + id, attachmentType: adj[id].attachmentType, seq: 9 })));
+    const adj = { mu: { attachmentType: 'location', attachmentPayload: 'LAT,LON' }, mf: { attachmentType: 'image', attachmentPayload: 'B64FOTO' }, mv: { attachmentType: 'audio', attachmentPayload: 'B64VOZ' },
+      mg: { attachmentType: 'file', attachmentMeta: { big: true, name: 'g.apk', size: 9e7 } }, mn: { attachmentType: 'image', attachmentPayload: 'B64NULA' } }; // 4eb2f59 cond. 1 y 2
+    global.vaultGetPendingMessages = (c) => Promise.resolve(Object.keys(adj).map((id) => ({ msgId: id, content: '[adjunto]', attachmentRef: 'ref-' + id, attachmentType: adj[id].attachmentType, attachmentMeta: adj[id].attachmentMeta, seq: 9 })));
     global.vaultHydrateAttachments = (l) => Promise.resolve(l.map((m) => Object.assign({}, m, { attachmentPayload: adj[m.msgId].attachmentPayload })));
     const blobs = []; buzon.length = 0;
     const sa = {}; const na = mk(sa, () => Promise.resolve(true)); Object.keys(adj).forEach((id) => na.calRespaldo(nx, id, 9, t0)); clearTimeout(na._calRespT);
     const nb = mk(JSON.parse(JSON.stringify(sa)), null);
-    nb.ble = Object.assign({}, ble, { _fileToBlobMailbox(a, id, b64) { blobs.push([id, b64]); return Promise.resolve(); } });
+    nb.ble = Object.assign({}, ble, { _fileToBlobMailbox(a, id, b64) { if (id === 'mn') return null; blobs.push([id, b64]); return Promise.resolve(); } });
     nb.calRespaldoTick(t0 + T); clearTimeout(nb._calRespT);
     await new Promise((ok) => setTimeout(ok, 30));
-    r.R_k2_adjuntos = !buzon.some((b) => b[1] === '[adjunto]') && buzon.length === 1 && buzon[0][2] === 'mu' && /LAT,LON/.test(buzon[0][1]) &&
+    const bz = (id) => buzon.filter((b) => b[2] === id);
+    // cond. 1 (4eb2f59): el GRANDE manda su tarjeta (payload 'big'); cond. 2: foto sin buzón de archivos (null) → sobre por el buzón
+    r.R_k2_grande_tarjeta = bz('mg').length === 1 && JSON.parse(bz('mg')[0][1]).payload === 'big' && JSON.parse(bz('mg')[0][1]).meta.big === true;
+    r.R_k2_blob_null = bz('mn').length === 1 && JSON.parse(bz('mn')[0][1]).payload === 'B64NULA';
+    r.R_k2_adjuntos = !buzon.some((b) => b[1] === '[adjunto]') && buzon.length === 3 && bz('mu').length === 1 && /LAT,LON/.test(bz('mu')[0][1]) &&
       blobs.length === 2 && blobs.some((b) => b[0] === 'mf' && b[1] === 'B64FOTO') && blobs.some((b) => b[0] === 'mv' && b[1] === 'B64VOZ');
     // R_l: respFuera guardado y plazo
     const sl = {}; let sal = 0;
