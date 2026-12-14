@@ -154,12 +154,13 @@ export function autoDiagReport(kind, info, op) {
     console.log('[AUTODIAG] síntoma «' + kind + '»: firma conocida y abierta ' + fm.id + ' → no se manda (va al resumen diario)'); // i18n-ok: registro
     return 'silenciado';
   }
-  var text = _salida(_compose(kind, info, full, fm, crudo)), infoOut = _salida(info);
-  if (viaCh) { try { diagChannelSend(kind, infoOut, text, autoDiagBuild()); } catch (e) {} }
+  // S6 (E-6, hermano de autodiag.js:157): el TIPO de síntoma también sale por la red de salida (p. ej. «zombi_nx…» llevaba el ID entero)
+  var text = _salida(_compose(kind, info, full, fm, crudo)), infoOut = _salida(info), symOut = _salida(kind);
+  if (viaCh) { try { diagChannelSend(symOut, infoOut, text, autoDiagBuild()); } catch (e) {} }
   if (isDev) {
-    _store({ from: me, at: now, sym: kind, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
+    _store({ from: me, at: now, sym: symOut, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
   } else if (devOk) {
-    var wire = JSON.stringify({ type: 'nexo_diag', v: 1, sym: kind, info: infoOut, build: autoDiagBuild(), at: now, text: text });
+    var wire = JSON.stringify({ type: 'nexo_diag', v: 1, sym: symOut, info: infoOut, build: autoDiagBuild(), at: now, text: text });
     id = _sendTextTo(dev, wire, '', true);
     if (!id) { if (!viaCh) return 'no_envio'; }
     else _ackIds[id] = now;
@@ -221,7 +222,7 @@ function _askPeer(kind, info, now) {
   var via = 'none'; try { via = bi && typeof bi.linkOf === 'function' ? bi.linkOf(nx) : 'none'; } catch (e) {}
   if (via === 'none') return; // sin camino ahora: no se deja un pedido pendiente que llegaría tarde
   _pairAsked[nx] = now;
-  var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_diag', v: 1, req: 1, sym: kind, at: now }), '', true);
+  var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_diag', v: 1, req: 1, sym: _salida(kind), at: now }), '', true);
   // su confirmación no cuenta como «el contacto ya confirma» para la espera de reenvíos (ble_ack._applyAck)
   if (id && bi) { bi._noBackoffAckIds = bi._noBackoffAckIds || new Set(); bi._noBackoffAckIds.add(id); if (bi._noBackoffAckIds.size > 50) bi._noBackoffAckIds.delete(bi._noBackoffAckIds.values().next().value); }
   console.log('[AUTODIAG] pido a ' + nx + ' su diagnóstico (síntoma «' + kind + '», camino ' + via + ')' + (id ? '' : ': no salió'));

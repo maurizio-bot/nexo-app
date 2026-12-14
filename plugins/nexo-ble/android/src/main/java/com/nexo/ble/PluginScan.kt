@@ -231,7 +231,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
 
         val name = result.scanRecord?.deviceName ?: try { device.name } catch (e: SecurityException) { null } ?: "Unknown"
         // al registro nativo: como mucho 1 vez cada 20 s por dispositivo
-        if (scanBook.shouldLog(macNorm, now)) remLog("INFO", "SCAN", "Device found: $name ($addr) NEXO=$nexoId rssi=$rssi - cacheado")
+        if (scanBook.shouldLog(macNorm, now)) remLog("INFO", "SCAN", "Device found: ($addr) NEXO=$nexoId rssi=$rssi - cacheado")   // S6 (E-6): sin el nombre Bluetooth del teléfono (suele llevar el del dueño)
 
         val item = JSObject().apply {
             put("deviceId", addr)

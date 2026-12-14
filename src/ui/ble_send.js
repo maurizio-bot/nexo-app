@@ -23,7 +23,7 @@ export const BLE_SEND_METHODS = {
     if (!c || !_isGenericName(c.name)) return;
     c.name = name;
     _saveBLEContacts(contacts);
-    console.log('[ADD] Nombre de ' + nx + ': ' + name);
+    console.log('[ADD] Nombre de ' + nx + ' recibido (' + Array.from(String(name)).length + ' letras)'); // S6 (E-6): el registro no escribe nombres, se anonimiza en el origen // i18n-ok: registro
     this.renderContactsList(); this.renderOnlineStrip();
   },
 

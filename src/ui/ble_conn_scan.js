@@ -148,7 +148,7 @@ export const BLE_CONN_SCAN = {
       _showToast(t('add_toast_noid', 'No se pudo agregar: ese teléfono no dijo su Nexbeat ID. Que abra "Agregar" y vuelve a buscar.'), 'warn');
       return;
     }
-    console.log('[ADD] Agregar ' + _normId(nexoId) + ' (' + name + ') por ' + (device.id || deviceId));
+    console.log('[ADD] Agregar ' + _normId(nexoId) + ' por ' + (device.id || deviceId)); // S6 (E-6): sin el nombre de quien aún no es contacto // i18n-ok: registro
     if (!_isBLEContact(nexoId)) {
       // 3207 (dueño 17-11: «el mismo protocolo de aceptar un contacto como en dispositivos lejanos»): ya no se agrega al momento:
       // se le manda una SOLICITUD y queda agregado cuando la acepta (ble_near_req.js)
