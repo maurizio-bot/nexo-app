@@ -450,6 +450,9 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   // reintentaba para siempre cada 200 ms por el mismo enlace.
   var bi = self.ble, nx = self._dn || self.ackSystem._resolveNexoId(self.deviceId);
   var wrong = err && err.code === 'WRONG_PEER';
+  // 13-12 (colacruzada): esa dirección ya no tiene enlace (cayó una de las dos conexiones cruzadas): se pregunta YA por el enlace del
+  // contacto, sin esperar 3 fallos; si hay otro vivo se sigue por él (antes: «cola llena» y ~6 min por la conexión caída)
+  var gone = err && err.code === 'NOT_CONNECTED';
   // #dueño 06-11: un archivo grande que falla por un enlace NO debe re-rutearse a otro Bluetooth (se arrastra en miles de
   // trozos); prefiere internet/Wi-Fi si el contacto es alcanzable por ahí.
   var bigFile = self.type === 'file' && self.content && self.content.length > _bleMax(self.meta);
@@ -459,7 +462,7 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   // 3209: lo que los relés RECHAZAN (todos dijeron que no: tope o castigo) no se vuelve a probar al momento por el mismo camino
   var rejected = !!(err && err.code === 'NET_REJECTED');
   var best = null;
-  if ((fails >= 3 || wrong || rejected) && bi) {
+  if ((fails >= 3 || wrong || rejected || gone) && bi) {
     // CAMINOS §6 (apuntado 2, 07-12; auditcaminos A4): un TEXTO sigue con el orden de los textos (elegir(): Bluetooth antes que internet),
     // como _lanSoftDown y un texto nuevo; antes repreguntaba con el de los archivos e iba a internet. Si ese orden da el MISMO enlace que
     // falla, se pregunta sin ese camino (no se repite el que falla). Los archivos, como siempre.
