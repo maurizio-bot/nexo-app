@@ -24,6 +24,7 @@
 ## Cola (tras lo de Ahora)
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Fuera de S7 y sin cerrar: PIN de diccionario/10+ cifras (APROBACIONES l. 36), P-23, P-19, E-8/P-20.
 ## Esperando al dueño
+- **Profundidad 8/8:** la revisora `session_011rdCWWMMjCyeRLF2mnmq9T` no puede create_session ni send_later (vuelta solo por mensajes de A/B). Su relevo (140k) lo abre B (sesión raíz); A (prof. 7) abre su propia sucesora. Hace falta que el dueño abra una revisora raíz.
 - Textos S7 `_onCode` (nombre vs NEXO ID, «Esperando su código…», «POR INTERNET») · pregunta del registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d · ¿borrar ≈45 ramas viejas?
 ## Cuidado
 - **Lote de bloqueos f036743 (dueño):** gancho de silencio activo (chico 12 hecho), B17 aviso + B17b, **B7 candado por paquete de vuelta en subir.js** (tomar candado antes de revisar/publicar). Pendiente aparte: registrar gancho_bash/gancho_stop y parches L1 reglas_v3 / candado_revisora.
