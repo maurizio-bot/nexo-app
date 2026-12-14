@@ -25,6 +25,12 @@
 //      entre las que se prueban. (Antes: 4 extrañas y tope 3; el validador 17:50 pide que el tope no tire al que llega.)
 //  F3e (validador 17:50) 3 claves extrañas para CADA número llegan antes que los 2 buenos → los buenos entran (con el tope lleno no se
 //      tira el que llega) y su combinación está entre las ≤ 300 que se prueban.     (rojo con 24a5977: el bueno sale con «no entra»)
+//  F3f (validador 21:55) un trozo extraño con ep = MAX_SAFE_INTEGER y t = 200 (y otro con t = 1) llega antes → los 2 buenos RECUPERAN la
+//      cuenta (< 60 s, _tryRestore1 real).                                     (rojo con f3348ea: t del trozo de ep más alto → nunca)
+//  F3g (validador 21:55) (a) la parte en persona (kb) por internet no cuenta: kbs vacío y need_bt; (b) 40 trozos extraños por internet con
+//      kb y copia distintos → la pasada de _tryRestore1 < 5 s y se recupera.  (rojo con f3348ea: kbs × copias × 300 combinaciones)
+//  F3e real: lo de F3e pero la cuenta SE RECUPERA de verdad (< 60 s, tope 300), sin _tryRestore falseado.
+//  F3h sin clave (lo interno, de cerca): 4 guardianes distintos sin clave → los 4 entran (fenixpiezas rojo en CI: REC_MAX_POR_CLAVE con sk vacío).
 //  H1 E1 de control con la pública de parts[1] cambiada (misma huella iv + datos) llega ANTES que el bueno → no abre y NO quema la huella:
 //     el bueno abre después y repetido da DUP.                         (rojo con 7b06aa1: el bueno da DUP; CAMBIOS 13-12 16:23 p. 3)
 //  T  anti-repetición del control por hora y por huella, con 'wa' legítimos (W0) capturados:
@@ -294,6 +300,81 @@ const utf8 = (s) => new TextEncoder().encode(s);
     const g = JSON.stringify(pc);
     ok('F3e_tres_extranos_por_numero_antes_los_buenos_entran', g.indexOf(share1) >= 0 && g.indexOf(share2) >= 0 && comboBueno(pc) && ints.length >= 1,
       'buenos=' + (g.indexOf(share1) >= 0) + '/' + (g.indexOf(share2) >= 0) + ' candidatos=' + Object.keys(pc).length + ' combo_bueno=' + comboBueno(pc) + ' intentos=' + ints.length);
+  }
+
+  // ---------- F3f / F3g / F3e real (CAMBIOS del validador 13-12 21:55, APROBACIONES 66395a5): con _tryRestore1 REAL (sin stub) ----------
+  // Reparto 2 de 3 de verdad (GF(256) 0x11b como ShardCrypto) y copia AES-GCM como Fénix; la llave es lo interpolado ⊕ K_bt (en persona).
+  {
+    const nc = require('crypto');
+    const gmul = (a, b) => { let p = 0; for (let i = 0; i < 8; i++) { if (b & 1) p ^= a; const hi = a & 0x80; a = (a << 1) & 0xff; if (hi) a ^= 0x1b; b >>= 1; } return p; };
+    const EPR = 5, TR = 2, NR = 3;
+    const S = nc.randomBytes(32), KBT = nc.randomBytes(32), KR = Buffer.from(S.map((x, i) => x ^ KBT[i])), coef = [S, nc.randomBytes(32)];
+    const shareR = (x) => { const out = Buffer.alloc(32); for (let b = 0; b < 32; b++) { let acc = 0, xp = 1; for (let j = 0; j < TR; j++) { acc ^= gmul(coef[j][b], xp); xp = gmul(xp, x); } out[b] = acc; } return out.toString('hex'); };
+    const ivR = nc.randomBytes(12), cR = nc.createCipheriv('aes-256-gcm', KR, ivR);
+    cR.setAAD(Buffer.from('NEXO-FENIX|v1|' + DUENO + '|' + EPR));
+    const blobR = Buffer.concat([ivR, cR.update(JSON.stringify({ nexoId: DUENO, n: NR, t: TR, contacts: [], nodes: {}, identity: '{}' })), cR.final(), cR.getAuthTag()]).toString('base64');
+    const basePz = { o: DUENO, ep: EPR, n: NR, t: TR, blob: blobR, gs: ['nxguard001', 'nxguard002'] };
+    const mkNv = () => {
+      const st = { restored: [], ev: [] };
+      st.nv = Object.assign(Object.create(fenixRecMixin), {
+        me: () => NUEVO, init: () => Promise.resolve(), recovery: { done: false, rid: 'rr', pieces: {}, kbs: {}, gs: {}, pz: {}, asked: {}, askedNet: {} },
+        _recoveryEvent(e) { st.ev.push(e); }, _askNetPending() {}, _restore: async (a, k) => { st.restored.push({ a, k: Buffer.from(k).toString('hex') }); }
+      });
+      return st;
+    };
+    const buenos = async (nv) => {
+      await nv._onRecoveryPiece(Object.assign({}, basePz, { idx: 1, share: shareR(1), kb: KBT.toString('hex') }), 'nxguard001', { s: 'clave-g1' }); // en persona (BT directo)
+      await nv._onRecoveryPiece(Object.assign({}, basePz, { idx: 2, share: shareR(2) }), 'nxguard002', { net: true, s: 'clave-g2' });
+    };
+    const espera = async (st, ms) => { const t0 = Date.now(); while (!st.restored.length && Date.now() - t0 < ms) await sleep(50); return Date.now() - t0; };
+    const bien = (st) => st.restored.length === 1 && st.restored[0].k === KR.toString('hex') && st.nv.recovery.done === true;
+    // F3f: un trozo extraño con ep = MAX_SAFE_INTEGER y t = 200 (y otro con t = 1) llega ANTES → los 2 buenos recuperan la cuenta
+    {
+      const st = mkNv();
+      await st.nv._onRecoveryPiece({ o: DUENO, idx: 1, share: '9a'.repeat(32), blob: 'QUJD', ep: Number.MAX_SAFE_INTEGER, n: 255, t: 200 }, 'nxguard001', { net: true, s: 'clave-x1' });
+      await st.nv._onRecoveryPiece({ o: DUENO, idx: 1, share: '9b'.repeat(32), blob: 'QUJE', ep: Number.MAX_SAFE_INTEGER - 1, n: 3, t: 1 }, 'nxguard002', { net: true, s: 'clave-x2' });
+      await buenos(st.nv);
+      const ms = await espera(st, 60000);
+      ok('F3f_ep_y_t_del_trozo_no_bloquean', bien(st), 'recuperada=' + st.restored.length + ' llave_buena=' + bien(st) + ' ms=' + ms);
+    }
+    // F3g (a): la parte en persona (kb) que llega por INTERNET no cuenta: kbs vacío y need_bt
+    {
+      const st = mkNv();
+      await st.nv._onRecoveryPiece(Object.assign({}, basePz, { idx: 1, share: shareR(1), kb: KBT.toString('hex') }), 'nxguard001', { net: true, s: 'clave-g1' });
+      await st.nv._onRecoveryPiece(Object.assign({}, basePz, { idx: 2, share: shareR(2) }), 'nxguard002', { net: true, s: 'clave-g2' });
+      await sleep(300);
+      const kbs = Object.keys(st.nv.recovery.kbs[DUENO] || {}).length;
+      ok('F3g_kb_por_internet_no_cuenta', kbs === 0 && st.ev.indexOf('need_bt') >= 0 && !st.restored.length, 'kbs=' + kbs + ' need_bt=' + (st.ev.indexOf('need_bt') >= 0) + ' recuperada=' + st.restored.length);
+    }
+    // F3g (b): 40 trozos extraños por internet con kb y copia distintos → la pasada de _tryRestore1 < 5 s y los buenos recuperan
+    {
+      const st = mkNv();
+      await buenos(st.nv); await espera(st, 3000);
+      const st2 = mkNv();
+      for (let i = 0; i < 40; i++) {
+        st2.nv.recovery.done = false;
+        await st2.nv._onRecoveryPiece({ o: DUENO, idx: 1 + (i % 2), share: nc.randomBytes(32).toString('hex'), blob: nc.randomBytes(80).toString('base64'), kb: nc.randomBytes(32).toString('hex'), ep: EPR, n: NR, t: TR }, 'nxguard00' + (1 + (i % 2)), { net: true, s: 'clave-z' + i });
+      }
+      const t0 = Date.now();
+      const carrera = await Promise.race([buenos(st2.nv).then(() => espera(st2, 5000)).then(() => 'fin'), sleep(5000).then(() => 'tope')]);
+      const ms = Date.now() - t0;
+      ok('F3g_40_extranos_con_kb_y_copia_pasada_rapida', carrera === 'fin' && ms < 5000 && bien(st2) && bien(st), 'ms=' + ms + ' carrera=' + carrera + ' recuperada=' + st2.restored.length + ' sin_extranos=' + bien(st));
+    }
+    // F3e real: 3 claves extrañas para CADA número llegan ANTES que los 2 buenos → la cuenta SE RECUPERA (< 60 s, tope 300)
+    {
+      const st = mkNv();
+      for (let n = 1; n <= 2; n++) for (let i = 0; i < 3; i++) await st.nv._onRecoveryPiece(Object.assign({}, basePz, { idx: n, share: nc.randomBytes(32).toString('hex'), blob: nc.randomBytes(80).toString('base64') }), 'nxguard00' + n, { net: true, s: 'clave-e' + n + i });
+      await buenos(st.nv);
+      const ms = await espera(st, 60000);
+      ok('F3e_real_tres_extranos_por_numero_se_recupera', bien(st), 'recuperada=' + st.restored.length + ' llave_buena=' + bien(st) + ' ms=' + ms);
+    }
+    // sk vacío (lo interno: el trozo del guardián que llega de cerca, sin sobre): 4 guardianes distintos sin clave → los 4 entran
+    {
+      const st = mkNv();
+      for (let i = 1; i <= 4; i++) await st.nv._onRecoveryPiece(Object.assign({}, basePz, { n: 5, t: 5, idx: i, share: nc.randomBytes(32).toString('hex') }), 'nxguard00' + i);
+      const pc = st.nv.recovery.pieces[DUENO] || {};
+      ok('F3h_sin_clave_cada_guardian_cuenta_aparte', Object.keys(pc).length === 4, 'candidatos=' + Object.keys(pc).length);
+    }
   }
 
   // ---------- H1: la huella del E1 de control se libera si no abre ----------
