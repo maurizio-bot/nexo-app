@@ -21,7 +21,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos ya no se queda con sus mensajes.
+- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos (con su ID, su anuncio o su clave) ya no se queda con sus mensajes; solo una prueba firmada lo enlaza.
 </es-419>
 <!-- /APK -->
 
