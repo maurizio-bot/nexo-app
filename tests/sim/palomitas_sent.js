@@ -188,7 +188,7 @@ async function parteNetCal(r) {
   r.fallan = bool.filter((k) => r[k] !== true);
   const ok = r.fallan.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
-  fs.writeFileSync(path.join(__dirname, 'palomitas_sent.log'), logs.join('\n'));
+  fs.writeFileSync(path.join(__dirname, 'builds', 'palomitas_sent.log'), logs.join('\n'));
   console.log('PALOMITAS ' + JSON.stringify(r));
   console.log(ok ? '✓ palomitas' : '✗ palomitas: ' + r.fallan.join(', '));
   process.exit(ok ? 0 : 1);
