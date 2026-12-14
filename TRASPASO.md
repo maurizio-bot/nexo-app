@@ -7,7 +7,7 @@
 **Reparto (CLAUDE.md, manda):** trenes continuos · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 13-12-2026 22:20 México · por la revisora `session_011rdCWXi3h8wZvYU6zeAT3B` (revisa `docs/APROBACIONES.md` en cada turno: el validador no le puede escribir). A `session_011rdCWWi7deisjPmmX9Nm8u` y B `session_011rdCWTaPiPekKsBik9oqJi` (viejas archivadas).
+**Escrito:** 13-12-2026 22:31 México · por B `session_011rdCWTaPiPekKsBik9oqJi` (relevo por contexto 160k; revisora `session_011rdCWXi3h8wZvYU6zeAT3B`).
 ## Ahora — A (actualizaciones)
 - **S7** `claude/s7a-fenixfq-1797212156` = a92bc76 (junto por la A vieja) → zona → revisar (seguridad: APROBADO + CONFIRMADO).
 - **PRIORIDAD ALTA (dueño 14-12): relé que RETIENE** (OK sin entrega): hoy `_sinOk` (net_publish.js) solo pausa al que no da OK; net_cal.js comprueba a 10 min/1 h/6 h y no castiga al relé. Diseño corto → revisora → validador (caminos). Caso: diagnóstico nx1n36c283 (3358).
@@ -15,8 +15,9 @@
 - **btoffpromesa** `claude/btoffpromesa-1797214955` = 45e655a (roja 740a180 + arreglo e492057 «me hago visible» en 18 idiomas; merge NEXOCHAT hecho): zona → revisar → APROBADO → publicar.
 - Chicos: enlace BT «no probó», escaneo de tablet, gancho de silencio, NOVEDADES 3323 → cierres 214fcd2 (+ 042174c) → S6 b2a6a31 (roja diagsalida.js K0–K5 sin subir) → zona.js de raíz (zona_mapa: funciones cambiadas por nombre → prioridad 0).
 ## Ahora — B (grandes)
-- **S4** `claude/s4-reapunte-1797204252` = 1ac1166 (ba9c29f verde + CONFIRMADO; merge con la cola cruzada hecho): zona verde; CI rev en curso → publicar en verde = APK del tren 8.
-- Diseños 14 v2 y 15 APROBADOS + CONFIRMADOS (APROBACIONES 8df306b, 1abd82e, 9eadf98: condiciones 1–6); 16 = reparto. Código de 14 (E1/E2) y 15 (E1) en ramas propias, roja primero.
+- **S4** `claude/s4-reapunte-1797204252` = cfaa01b (merge NEXOCHAT + NOVEDADES 3363): CI **rev/cfaa01b** en curso (aviso trig_01WXLWGEfjeJ4KasNt4UgKbF ~04:53 UTC de la B vieja) → en verde `subir.js publicar cfaa01b` = tren 8.
+- **15 E1** `claude/g15-e1-1797222572` = ce513d0 WIP (roja AtRestHermanosTest.kt i/ii/iii/v5/vi/vii en 42c335b; código replaceSynced + fileLock + syncDir, NetForApp, NetChunkSpool): falta zona.js (> 7 min con Kotlin; en segundo plano) → commit → revisar. Falta cond. 3 (`REPOSO t=`/trimFallos en el diagnóstico).
+- **14 E2** roja `claude/g14-roja-1797221818` = 3e07e61 (cascada_duenio.js: fallan C2, C2b, C4, C7). Faltan rojas (viii) subida de ancho, (ix) BLE sin probar (cond. 5), vector hotspot medido (cond. 4: costo de NET_CAPABILITY_NOT_METERED). Luego código: h.costo + tabla. E1 = doc CAMINOS §2.
 - Cobertura 61e9a09: medición de S17 y addlento pendiente, en CI (btoffsilencio no baja; addlento baja 3/4).
 ## Publicado
 - **APK 3363 publicada y verde** (tren 7: cola cruzada 52a0586; AREAS ✅). Tren 8 = S4.
