@@ -23,6 +23,16 @@ class ExitReasonsTest {
         listOf(0, 1, 2, 8, 10, 11, 12, 13, 14, 15, 16).forEach { assertFalse(ExitReasons.isProblem(it), "motivo $it") }
     }
 
+    // «cierres» (nx1a93dbfe 3358): «sin memoria» depende de la importancia del proceso al morir (sin umbrales de pss ni de cuenta)
+    @Test fun sinMemoriaSegunImportancia() {
+        assertFalse(ExitReasons.isProblem(3, 400), "en caché: Android la cierra, normal")
+        assertFalse(ExitReasons.isProblem(3, 1000), "vacía/caché")
+        assertTrue(ExitReasons.isProblem(3, 125), "servicio en primer plano: problema")
+        assertTrue(ExitReasons.isProblem(3, 100), "a la vista: problema")
+        assertTrue(ExitReasons.isProblem(4, 400), "un FALLO siempre es problema")
+        assertFalse(ExitReasons.isProblem(16, 125), "actualizar no es problema")
+    }
+
     @Test fun anrSoloElHiloPrincipal() {
         val trace = "----- pid 123 -----\nCmd line: com.nexo.app\n\n\"Signal Catcher\" daemon prio=10\n  at x.y\n\n" +
             "\"main\" prio=5 tid=1 Blocked\n  at com.nexo.ble.PluginGatt.foo(PluginGatt.kt:10)\n  - waiting to lock <0x1>\n" +
