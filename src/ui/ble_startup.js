@@ -5,6 +5,7 @@ import { _showInfoToast } from './toast.js';
 import { t } from './i18n.js';
 import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
+import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
 // Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
 function _rutaEnl(self, nx, h) {
@@ -220,6 +221,17 @@ export const bleStartup = {
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
     h.ble = !!bt; h._bt = bt;
     if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }
+    // Grande 14 E2 (cond. 5 del validador): con clave del contacto, un enlace Bluetooth que aún no PROBÓ ser suyo (sin `proven` de S4 en
+    // la foto del nativo) es «visto», no «listo»: elegir() lo pone detrás. Sin clave (primer contacto) o sin foto: como hoy.
+    if (bt) {
+      try {
+        var lv = this._linkView && this._linkView.get(nx), nd = _normMac(bt);
+        if (lv && typeof this._contactKey === 'function' && this._contactKey(nx)) {
+          var en = parseLinks(lv.all).filter(function(e) { return e.mac === nd; })[0];
+          if (en && !en.proven) h.sinProbar = { ble: true };
+        }
+      } catch (e) { _rutaErr(this, 'sinProbar', e); }
+    }
     // 07-12 (C1): el PUENTE es un camino de elegir(): con mi internet solo prestado por otro teléfono, el internet a él es 'gw', no 'net'
     try { h.yoPrestado = !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly()); } catch (e) {}
     if (h.yoPrestado) h.gw = inet; else h.net = inet;
