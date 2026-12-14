@@ -344,13 +344,29 @@ export const netRelays = {
     if (t === 'wifi' || t === 'eth') self.wifi = true; else if (t === 'cell') self.wifi = false;
     var plC = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
     if (plC && typeof plC.lanStatus === 'function') {
-      Promise.resolve(plC.lanStatus()).then(function(st) { if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; }).catch(function() {});
+      Promise.resolve(plC.lanStatus()).then(function(st) {
+        if (!st || typeof st.wifi !== 'boolean') return;
+        var antes = self._metered; self._metered = costoDeRed(st).net === 1;
+        // CAMBIOS (2) 88b604c: la respuesta llega después de rehacer las conexiones: si el costo cambió, el reparto (_cellMode: cuántos
+        // relés escucho y cuántas copias subo) se rehace otra vez con el costo bueno
+        if (antes !== self._metered) { console.log('[NET] Costo de la red: ' + (self._metered ? 'de pago' : 'gratis') + ': rehago el reparto de relés'); self._reRepartoCosto(); } // i18n-ok: registro
+      }).catch(function() {});
     } else if (t === 'wifi' || t === 'eth') self._metered = false; else if (t === 'cell') self._metered = true;
     self._netChangeAt = Date.now(); self._ownNetAt = self._netChangeAt; // 03-12: la caída es MÍA (calidad_live no la cuenta como cambio de camino del otro)
     self.relays.forEach(function(r, u) {
       if (r.gw) return;   // los puentes Bluetooth no dependen de la red del teléfono
       r.fails = 0; r.sideN = 0; // 3114: los fallos de la red vieja no cuentan para la reserva (01-12: ni el apartado creciente)
       if (r.ws) self._dropDead(u, r, 'cambio de red');
+      else { r.retryAt = 0; r.backoff = 2000; }
+    });
+    self.tick();
+  },
+  // Grande 14 E2 (CAMBIOS (2) 88b604c): el costo cambió tras el cambio de red: se rehacen las conexiones y suscripciones con él
+  _reRepartoCosto() {
+    var self = this;
+    self.relays.forEach(function(r, u) {
+      if (r.gw) return;
+      if (r.ws) self._dropDead(u, r, 'cambio de costo');
       else { r.retryAt = 0; r.backoff = 2000; }
     });
     self.tick();

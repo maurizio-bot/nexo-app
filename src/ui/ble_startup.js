@@ -241,8 +241,13 @@ export const bleStartup = {
     // con datos de pago, pasado sinAckMs elegir() sube a internet (que llegue manda sobre el ahorro). Sin esto nunca subía.
     if (bt) {
       try {
-        var pa = this.ackSystem && this.ackSystem.pendingAcks, viejo = 0, ndb = _normMac(bt);
-        if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && e.sentAt > 0 && _normMac(e.deviceId) === ndb && (!viejo || e.sentAt < viejo)) viejo = e.sentAt; });
+        var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
+        var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
+        // textos sin ✓ (no las copias con `dst`, que van por él hacia otro: puente o grupo)
+        if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
+        // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
+        // ble_ack.js hasActiveTransferOn
+        if (os && typeof os.forEach === 'function') os.forEach(function(st) { if (st && !st.aborted && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); });
         if (viejo) h.sinAvance = { ble: Math.max(0, Date.now() - viejo) };
       } catch (e) { _rutaErr(this, 'sinAvance', e); }
     }

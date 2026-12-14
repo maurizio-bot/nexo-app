@@ -167,6 +167,16 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     ok('I7_sin_avance_sube_a_internet', !!(h7a.sinAvance && h7a.sinAvance.ble >= 20000) && p7a._resolveDeviceIdForNexoId(NX, false, 'file') === 'net:' + NX &&
       p7a._resolveDeviceIdForNexoId(NX, false, 'text') === 'net:' + NX && !!(h7b.sinAvance && h7b.sinAvance.ble < 8000) && p7b._resolveDeviceIdForNexoId(NX, false, 'text') === MAC,
       JSON.stringify([h7a.sinAvance, h7b.sinAvance, p7a._resolveDeviceIdForNexoId(NX, false, 'file'), p7b._resolveDeviceIdForNexoId(NX, false, 'text')]));
+    // I7b (CAMBIOS (1) 88b604c): un ARCHIVO atascado va por outgoingStreams, no por pendingAcks: sin texto pendiente, el flujo del enlace
+    // sin ACK hace 20 s llena sinAvance y el archivo sube a internet; un flujo abortado o de otro enlace no cuenta; una copia con `dst`
+    // (puente/grupo para otro) en pendingAcks tampoco
+    const b7s = (strm, pend) => { const b = mk({ ble: true, net: true, malo: {} }); b.net._metered = true;
+      b.ackSystem.pendingAcks = new Map(pend || []); b.ackSystem.outgoingStreams = new Map(strm); return b; };
+    const p7c = b7s([['f1', { deviceId: MAC, startTime: Date.now() - 20000 }]]), h7c = p7c._rutaHechos(NX);
+    const p7d = b7s([['f1', { deviceId: MAC, startTime: Date.now() - 20000, aborted: true }], ['f2', { deviceId: 'net:' + NX, startTime: Date.now() - 90000 }]],
+      [['m3', { deviceId: MAC, sentAt: Date.now() - 90000, dst: 'nxzzzzzzzz' }]]), h7d = p7d._rutaHechos(NX);
+    ok('I7b_archivo_atascado_sube', !!(h7c.sinAvance && h7c.sinAvance.ble >= 20000) && p7c._resolveDeviceIdForNexoId(NX, false, 'file') === 'net:' + NX &&
+      !(h7d.sinAvance && h7d.sinAvance.ble), JSON.stringify([h7c.sinAvance, h7d.sinAvance]));
     const b4b = mk({ ble: true, net: true, malo: {} }); b4b._resendPendingMessages = noop;
     b4b._btFallos = new Map([[NX, [{ at: Date.now(), causa: 'APP_CALLA', tipo: 'DORMIDO', de: 'medio_muerto' }]]]);
     b4b._rutaError({ nx: NX, camino: 'ble', error: { causa: 'APP_CALLA', tipo: 'DORMIDO' } });
