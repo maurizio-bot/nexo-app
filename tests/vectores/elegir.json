@@ -1,0 +1,2099 @@
+{
+ "_": "Generado por elegir.gen.cjs; casos = salida completa de elegir(h, tipo)",
+ "casos": [
+  {
+   "nombre": "texto S1: Wi-Fi local manda sobre todo",
+   "h": {
+    "lan": true,
+    "ble": true,
+    "net": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S1",
+    "orden": [
+     "lan",
+     "ble",
+     "net"
+    ],
+    "carril": "lan",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto S4: solo Bluetooth listo",
+   "h": {
+    "ble": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto S3: Bluetooth e internet de los dos: Bluetooth primero (escalón 3)",
+   "h": {
+    "ble": true,
+    "net": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto S5: solo internet propio, con buzón",
+   "h": {
+    "net": true,
+    "buzon": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto S6: internet propio, él no se oye (elNet falso)",
+   "h": {
+    "net": true,
+    "buzon": true,
+    "elNet": false
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S6",
+    "orden": [
+     "net"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto S7: solo puente",
+   "h": {
+    "gw": true,
+    "buzon": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S7",
+    "orden": [
+     "gw"
+    ],
+    "carril": "gw",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto S8: sin directo, hay Jump",
+   "h": {
+    "jump": true,
+    "buzon": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S8",
+    "orden": [],
+    "carril": "jump",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto S9: nada de nada: PAUSADO",
+   "h": {},
+   "tipo": "text",
+   "esperado": {
+    "sit": "S9",
+    "orden": [],
+    "carril": "PAUSADO",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto sin directo ni jump, con buzón: buzon",
+   "h": {
+    "buzon": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S9",
+    "orden": [],
+    "carril": "buzon",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: p2p antes que internet",
+   "h": {
+    "net": true,
+    "p2p": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "p2p",
+     "net"
+    ],
+    "carril": "p2p",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: Wi-Fi Direct entra detrás de internet",
+   "h": {
+    "net": true,
+    "wd": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net",
+     "wd"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: hechos ausentes (undefined)",
+   "tipo": "text",
+   "esperado": {
+    "sit": "S9",
+    "orden": [],
+    "carril": "PAUSADO",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: Wi-Fi local MALO, sale por Bluetooth",
+   "h": {
+    "lan": true,
+    "ble": true,
+    "malo": {
+     "lan": true
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S1",
+    "orden": [
+     "ble",
+     "lan"
+    ],
+    "carril": "ble",
+    "motivo": "lan MALO: sale por ble"
+   }
+  },
+  {
+   "nombre": "texto: todos MALO medido: el de siempre",
+   "h": {
+    "lan": true,
+    "ble": true,
+    "malo": {
+     "lan": true,
+     "ble": true
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S1",
+    "orden": [
+     "lan",
+     "ble"
+    ],
+    "carril": "lan",
+    "motivo": "todos MALO: el de siempre"
+   }
+  },
+  {
+   "nombre": "texto: Bluetooth en prueba, hay internet bueno",
+   "h": {
+    "ble": true,
+    "net": true,
+    "prueba": {
+     "ble": true
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": "ble MALO: sale por net"
+   }
+  },
+  {
+   "nombre": "texto: solo Bluetooth en prueba: ese",
+   "h": {
+    "ble": true,
+    "prueba": {
+     "ble": true
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: el primero MALO, el segundo en prueba, el tercero bueno",
+   "h": {
+    "lan": true,
+    "ble": true,
+    "net": true,
+    "malo": {
+     "lan": true
+    },
+    "prueba": {
+     "ble": true
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S1",
+    "orden": [
+     "net",
+     "lan",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": "lan MALO: sale por net"
+   }
+  },
+  {
+   "nombre": "texto: RADIO_APAGADA reciente: Bluetooth al final",
+   "h": {
+    "ble": true,
+    "net": true,
+    "btErr": {
+     "at": 999000,
+     "causa": "RADIO_APAGADA",
+     "tipo": "RADIO"
+    },
+    "bleDesde": 995000,
+    "now": 1000000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": "ble RADIO_APAGADA: cambia"
+   }
+  },
+  {
+   "nombre": "texto: SIN_PERMISO sin otro camino: no cambia",
+   "h": {
+    "ble": true,
+    "btErr": {
+     "at": 999000,
+     "causa": "SIN_PERMISO"
+    },
+    "bleDesde": 995000,
+    "now": 1000000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: APP_CALLA (DORMIDO): espera, no cambia",
+   "h": {
+    "ble": true,
+    "net": true,
+    "btErr": {
+     "at": 999000,
+     "causa": "APP_CALLA",
+     "tipo": "DORMIDO"
+    },
+    "bleDesde": 995000,
+    "now": 1000000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": "ble APP_CALLA: espera"
+   }
+  },
+  {
+   "nombre": "texto: MTU_MINIMA: espera",
+   "h": {
+    "ble": true,
+    "net": true,
+    "btErr": {
+     "at": 999000,
+     "causa": "MTU_MINIMA"
+    },
+    "bleDesde": 995000,
+    "now": 1000000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": "ble MTU_MINIMA: espera"
+   }
+  },
+  {
+   "nombre": "texto: error viejo (> 60 s): no cuenta",
+   "h": {
+    "ble": true,
+    "net": true,
+    "btErr": {
+     "at": 880000,
+     "causa": "RADIO_APAGADA"
+    },
+    "bleDesde": 500000,
+    "now": 1000000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: error de un enlace anterior: no cuenta",
+   "h": {
+    "ble": true,
+    "net": true,
+    "btErr": {
+     "at": 990000,
+     "causa": "RADIO_APAGADA"
+    },
+    "bleDesde": 999000,
+    "now": 1000000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: error SIN_AVANCE: lo refleja el enlace, no se cuenta",
+   "h": {
+    "ble": true,
+    "net": true,
+    "btErr": {
+     "at": 999000,
+     "causa": "SIN_AVANCE",
+     "tipo": "OTRO"
+    },
+    "bleDesde": 995000,
+    "now": 1000000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: Bluetooth sin probar va detrás",
+   "h": {
+    "ble": true,
+    "net": true,
+    "sinProbar": {
+     "ble": true
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": "ble sin probar: detrás"
+   }
+  },
+  {
+   "nombre": "texto con datos de pago: Bluetooth bueno primero, internet detrás",
+   "h": {
+    "ble": true,
+    "net": true,
+    "costo": {
+     "net": 1
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto con datos de pago: Wi-Fi local gratis primero",
+   "h": {
+    "lan": true,
+    "net": true,
+    "ble": true,
+    "costo": {
+     "net": 1
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S1",
+    "orden": [
+     "lan",
+     "ble",
+     "net"
+    ],
+    "carril": "lan",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto con datos de pago: Bluetooth sin ✓ en plazo: sube a internet",
+   "h": {
+    "ble": true,
+    "net": true,
+    "costo": {
+     "net": 1
+    },
+    "sinAvance": {
+     "ble": 30000
+    },
+    "p90": 2000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": "datos de pago: net primero (ble sin ✓ en plazo)"
+   }
+  },
+  {
+   "nombre": "texto con datos de pago: Bluetooth sin ✓ pero dentro de plazo",
+   "h": {
+    "ble": true,
+    "net": true,
+    "costo": {
+     "net": 1
+    },
+    "sinAvance": {
+     "ble": 5000
+    },
+    "p90": 2000
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto con datos de pago: Bluetooth MALO: internet primero",
+   "h": {
+    "ble": true,
+    "net": true,
+    "costo": {
+     "net": 1
+    },
+    "malo": {
+     "ble": true
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": "datos de pago: net primero"
+   }
+  },
+  {
+   "nombre": "texto con datos de pago: con puente al final",
+   "h": {
+    "ble": true,
+    "net": true,
+    "gw": true,
+    "costo": {
+     "net": 1
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble",
+     "net",
+     "gw"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto con costo gratis (net 0): el orden de hoy",
+   "h": {
+    "ble": true,
+    "net": true,
+    "costo": {
+     "net": 0
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: él prestado (elPrestado): internet al final",
+   "h": {
+    "net": true,
+    "ble": true,
+    "elPrestado": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: est.suyo.i p: internet al final",
+   "h": {
+    "net": true,
+    "p2p": true,
+    "ble": true,
+    "est": {
+     "suyo": {
+      "i": "p"
+     }
+    }
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "p2p",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: él prestado, solo internet y Jump local: Jump antes",
+   "h": {
+    "net": true,
+    "elPrestado": true,
+    "jumpBt": true,
+    "jump": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net"
+    ],
+    "carril": "jump",
+    "motivo": "él con internet prestado: Jump local antes que internet"
+   }
+  },
+  {
+   "nombre": "texto: él prestado, solo internet, sin Jump local: internet",
+   "h": {
+    "net": true,
+    "elPrestado": true,
+    "buzon": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: yoPrestado explícito",
+   "h": {
+    "gw": true,
+    "net": true,
+    "yoPrestado": false,
+    "buzon": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net",
+     "gw"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "texto: cerca/yoNet/elNet explícitos",
+   "h": {
+    "ble": true,
+    "net": true,
+    "cerca": false,
+    "yoNet": true,
+    "elNet": true,
+    "buzon": true
+   },
+   "tipo": "text",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "llamada: Wi-Fi local primero",
+   "h": {
+    "lan": true,
+    "p2p": true,
+    "ble": true,
+    "net": true
+   },
+   "tipo": "call",
+   "esperado": {
+    "sit": "S1",
+    "orden": [
+     "lan",
+     "p2p",
+     "ble",
+     "net"
+    ],
+    "carril": "lan",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "llamada: conexión directa antes que Bluetooth",
+   "h": {
+    "p2p": true,
+    "ble": true,
+    "net": true
+   },
+   "tipo": "call",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "p2p",
+     "ble",
+     "net"
+    ],
+    "carril": "p2p",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "llamada: Bluetooth antes que internet por relés",
+   "h": {
+    "ble": true,
+    "net": true
+   },
+   "tipo": "call",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "llamada: puente al final",
+   "h": {
+    "gw": true,
+    "net": true
+   },
+   "tipo": "call",
+   "esperado": {
+    "sit": "S7",
+    "orden": [
+     "net",
+     "gw"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "llamada: con datos de pago no cambia el orden",
+   "h": {
+    "ble": true,
+    "net": true,
+    "p2p": true,
+    "costo": {
+     "net": 1
+    }
+   },
+   "tipo": "call",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "p2p",
+     "ble",
+     "net"
+    ],
+    "carril": "p2p",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "llamada: él prestado no mueve internet",
+   "h": {
+    "ble": true,
+    "net": true,
+    "elPrestado": true
+   },
+   "tipo": "call",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "llamada: nada: PAUSADO",
+   "h": {},
+   "tipo": "call",
+   "esperado": {
+    "sit": "S9",
+    "orden": [],
+    "carril": "PAUSADO",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: orden de siempre con todo (lan, net, p2p, aware, wd, rf, ble, hs, gw)",
+   "h": {
+    "lan": true,
+    "net": true,
+    "p2p": true,
+    "aware": true,
+    "wd": true,
+    "rf": true,
+    "ble": true,
+    "hs": true,
+    "gw": true
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S1",
+    "orden": [
+     "lan",
+     "net",
+     "p2p",
+     "aware",
+     "wd",
+     "rf",
+     "ble",
+     "hs",
+     "gw"
+    ],
+    "carril": "lan",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: tipo ausente se trata como archivo",
+   "h": {
+    "net": true,
+    "ble": true
+   },
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: camino ausente: solo Bluetooth",
+   "h": {
+    "ble": true
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: sin ningún camino, con buzón",
+   "h": {
+    "buzon": true
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S9",
+    "orden": [],
+    "carril": "buzon",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: netArchivo falso: internet y puente no cuentan",
+   "h": {
+    "net": true,
+    "gw": true,
+    "ble": true,
+    "netArchivo": false
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: sin lan por «sin»",
+   "h": {
+    "lan": true,
+    "net": true,
+    "ble": true,
+    "sin": "lan"
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S1",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo grande: wd llega claro antes que internet lento",
+   "h": {
+    "net": true,
+    "wd": true,
+    "tiempo": {
+     "bytes": 5242880,
+     "netKbps": 30,
+     "wdSetupS": 4
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "wd",
+     "net"
+    ],
+    "carril": "wd",
+    "motivo": "wd llega antes que internet",
+    "plan": {
+     "use": true,
+     "tNet": 170.7,
+     "tWd": 5
+    }
+   }
+  },
+  {
+   "nombre": "archivo: wd no llega claro antes (internet rápido)",
+   "h": {
+    "net": true,
+    "wd": true,
+    "tiempo": {
+     "bytes": 200000,
+     "netKbps": 2000,
+     "wdSetupS": 4
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net",
+     "wd"
+    ],
+    "carril": "net",
+    "motivo": "",
+    "plan": {
+     "use": false,
+     "tNet": 0.1,
+     "tWd": 4
+    }
+   }
+  },
+  {
+   "nombre": "archivo: sin medida de internet (30 KB/s supuestos)",
+   "h": {
+    "net": true,
+    "wd": true,
+    "tiempo": {
+     "bytes": 3145728
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "wd",
+     "net"
+    ],
+    "carril": "wd",
+    "motivo": "wd llega antes que internet",
+    "plan": {
+     "use": true,
+     "tNet": 102.4,
+     "tWd": 4.6
+    }
+   }
+  },
+  {
+   "nombre": "archivo: batería baja aquí: sin wd si internet lo lleva",
+   "h": {
+    "net": true,
+    "wd": true,
+    "est": {
+     "mio": {
+      "b": 1
+     }
+    },
+    "tiempo": {
+     "bytes": 5242880,
+     "netKbps": 30
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net",
+     "wd"
+    ],
+    "carril": "net",
+    "motivo": "wd: batería baja aquí: por internet"
+   }
+  },
+  {
+   "nombre": "archivo: batería baja en él, él prestado: wd sí",
+   "h": {
+    "net": true,
+    "wd": true,
+    "est": {
+     "suyo": {
+      "b": 1,
+      "i": "p"
+     }
+    },
+    "tiempo": {
+     "bytes": 5242880,
+     "netKbps": 30
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "wd",
+     "net"
+    ],
+    "carril": "wd",
+    "motivo": "wd llega antes que internet",
+    "plan": {
+     "use": true,
+     "tNet": 170.7,
+     "tWd": 5
+    }
+   }
+  },
+  {
+   "nombre": "archivo: montaje de wd medido muy lento",
+   "h": {
+    "net": true,
+    "wd": true,
+    "tiempo": {
+     "bytes": 2097152,
+     "netKbps": 100,
+     "wdSetupS": 60
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net",
+     "wd"
+    ],
+    "carril": "net",
+    "motivo": "",
+    "plan": {
+     "use": false,
+     "tNet": 20.5,
+     "tWd": 60.4
+    }
+   }
+  },
+  {
+   "nombre": "archivo: wd, archivo chico con Bluetooth normal: Bluetooth",
+   "h": {
+    "wd": true,
+    "ble": true,
+    "wdBt": {
+     "bytes": 50000
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble",
+     "wd"
+    ],
+    "carril": "ble",
+    "motivo": "wd: archivo chico (<100 KB) con Bluetooth normal: por Bluetooth",
+    "wdBt": {
+     "use": false,
+     "chico": true,
+     "por": "archivo chico (<100 KB) con Bluetooth normal"
+    }
+   }
+  },
+  {
+   "nombre": "archivo: wd, archivo chico con grupo listo: wd",
+   "h": {
+    "wd": true,
+    "ble": true,
+    "wdBt": {
+     "bytes": 50000,
+     "listo": true
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "wd",
+     "ble"
+    ],
+    "carril": "wd",
+    "motivo": "",
+    "wdBt": {
+     "use": true,
+     "por": "grupo ya preparado"
+    }
+   }
+  },
+  {
+   "nombre": "archivo: wd, tamaño suficiente sin medida: wd",
+   "h": {
+    "wd": true,
+    "ble": true,
+    "wdBt": {
+     "bytes": 500000
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "wd",
+     "ble"
+    ],
+    "carril": "wd",
+    "motivo": "",
+    "wdBt": {
+     "use": true,
+     "por": "tamaño"
+    }
+   }
+  },
+  {
+   "nombre": "archivo: wd, montaje medido lento: Bluetooth",
+   "h": {
+    "wd": true,
+    "ble": true,
+    "wdBt": {
+     "bytes": 150000,
+     "setupS": 30,
+     "btKbps": 17
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble",
+     "wd"
+    ],
+    "carril": "ble",
+    "motivo": "wd: montarlo hoy tarda 30 s (Bluetooth ≈ 8.6 s): por Bluetooth",
+    "wdBt": {
+     "use": false,
+     "lento": {
+      "use": false,
+      "tNet": 8.6,
+      "tWd": 30
+     },
+     "por": "montarlo hoy tarda 30 s (Bluetooth ≈ 8.6 s)"
+    }
+   }
+  },
+  {
+   "nombre": "archivo: wd, montaje lento pero Bluetooth en MTU mínima: wd",
+   "h": {
+    "wd": true,
+    "ble": true,
+    "wdBt": {
+     "bytes": 150000,
+     "setupS": 30,
+     "btLento": true
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "wd",
+     "ble"
+    ],
+    "carril": "wd",
+    "motivo": "",
+    "wdBt": {
+     "use": true,
+     "por": "Bluetooth lento (MTU 23)"
+    }
+   }
+  },
+  {
+   "nombre": "archivo: canal rápido más veloz que wd",
+   "h": {
+    "wd": true,
+    "ble": true,
+    "l2": true,
+    "vel": {
+     "l2": 1200,
+     "wd": 800
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble",
+     "wd"
+    ],
+    "carril": "ble",
+    "motivo": "ble (canal rápido) más rápido que wd"
+   }
+  },
+  {
+   "nombre": "archivo: canal rápido sin margen: wd primero",
+   "h": {
+    "wd": true,
+    "ble": true,
+    "l2": true,
+    "vel": {
+     "l2": 900,
+     "wd": 800
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "wd",
+     "ble"
+    ],
+    "carril": "wd",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: canal rápido sin medida de wd",
+   "h": {
+    "wd": true,
+    "ble": true,
+    "l2": true,
+    "vel": {
+     "l2": 1200
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "wd",
+     "ble"
+    ],
+    "carril": "wd",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: aware llega claro antes que internet",
+   "h": {
+    "net": true,
+    "aware": true,
+    "tiempo": {
+     "bytes": 20971520,
+     "netKbps": 100
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "aware",
+     "net"
+    ],
+    "carril": "aware",
+    "motivo": "aware llega antes que internet"
+   }
+  },
+  {
+   "nombre": "archivo: aware no llega claro antes (archivo chico)",
+   "h": {
+    "net": true,
+    "aware": true,
+    "tiempo": {
+     "bytes": 50000,
+     "netKbps": 500
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net",
+     "aware"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: aware delante de wd con vel medida",
+   "h": {
+    "wd": true,
+    "aware": true,
+    "vel": {
+     "aware": 9000,
+     "wd": 4000
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S9",
+    "orden": [
+     "aware",
+     "wd"
+    ],
+    "carril": "aware",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: canal rápido delante de aware si mide más",
+   "h": {
+    "aware": true,
+    "ble": true,
+    "l2": true,
+    "vel": {
+     "l2": 2000,
+     "aware": 1000
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble",
+     "aware"
+    ],
+    "carril": "ble",
+    "motivo": "ble (canal rápido) más rápido que aware"
+   }
+  },
+  {
+   "nombre": "archivo: rf delante de los trozos",
+   "h": {
+    "rf": true,
+    "ble": true
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "rf",
+     "ble"
+    ],
+    "carril": "rf",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: con canal rápido, ble antes que rf",
+   "h": {
+    "rf": true,
+    "ble": true,
+    "l2": true
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble",
+     "rf"
+    ],
+    "carril": "ble",
+    "motivo": "ble (canal rápido) antes que rf"
+   }
+  },
+  {
+   "nombre": "archivo: con canal rápido, rf mide más rápido con margen",
+   "h": {
+    "rf": true,
+    "ble": true,
+    "l2": true,
+    "vel": {
+     "rf": 1500,
+     "l2": 1000
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "rf",
+     "ble"
+    ],
+    "carril": "rf",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: hs delante del Bluetooth si llega claro antes",
+   "h": {
+    "hs": true,
+    "ble": true,
+    "tiempo": {
+     "bytes": 5242880,
+     "hsSetupS": 8
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "hs",
+     "ble"
+    ],
+    "carril": "hs",
+    "motivo": "hs llega antes que el Bluetooth"
+   }
+  },
+  {
+   "nombre": "archivo: hs no llega claro antes del Bluetooth",
+   "h": {
+    "hs": true,
+    "ble": true,
+    "tiempo": {
+     "bytes": 20000
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S4",
+    "orden": [
+     "ble",
+     "hs"
+    ],
+    "carril": "ble",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo: hs contra internet con P3 batería baja",
+   "h": {
+    "net": true,
+    "hs": true,
+    "est": {
+     "suyo": {
+      "b": 1
+     }
+    },
+    "tiempo": {
+     "bytes": 20971520,
+     "netKbps": 30
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S5",
+    "orden": [
+     "net",
+     "hs"
+    ],
+    "carril": "net",
+    "motivo": "hs: batería baja en él: por internet"
+   }
+  },
+  {
+   "nombre": "archivo: RADIO_APAGADA manda ble y rf al final",
+   "h": {
+    "rf": true,
+    "ble": true,
+    "net": true,
+    "wd": true,
+    "btErr": {
+     "at": 999900,
+     "causa": "RADIO_APAGADA"
+    },
+    "bleDesde": 991000,
+    "now": 1000000
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "wd",
+     "ble",
+     "rf"
+    ],
+    "carril": "net",
+    "motivo": "ble RADIO_APAGADA: cambia"
+   }
+  },
+  {
+   "nombre": "archivo pequeño con datos de pago: Bluetooth si cabe y no hay otro gratis",
+   "h": {
+    "ble": true,
+    "net": true,
+    "costo": {
+     "net": 1
+    },
+    "tiempo": {
+     "bytes": 1048576
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "ble",
+     "net"
+    ],
+    "carril": "ble",
+    "motivo": "datos de pago: ble primero"
+   }
+  },
+  {
+   "nombre": "archivo grande (> tope Bluetooth) con datos de pago: internet",
+   "h": {
+    "ble": true,
+    "net": true,
+    "costo": {
+     "net": 1
+    },
+    "tiempo": {
+     "bytes": 3145728,
+     "netKbps": 50
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": ""
+   }
+  },
+  {
+   "nombre": "archivo con datos de pago y Wi-Fi Direct gratis: wd antes",
+   "h": {
+    "ble": true,
+    "net": true,
+    "wd": true,
+    "costo": {
+     "net": 1
+    },
+    "tiempo": {
+     "bytes": 1048576,
+     "netKbps": 1000
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "wd",
+     "net",
+     "ble"
+    ],
+    "carril": "wd",
+    "motivo": "datos de pago: wd primero",
+    "plan": {
+     "use": false,
+     "tNet": 1,
+     "tWd": 4.2
+    }
+   }
+  },
+  {
+   "nombre": "archivo con datos de pago y Bluetooth sin probar: detrás",
+   "h": {
+    "ble": true,
+    "net": true,
+    "costo": {
+     "net": 1
+    },
+    "sinProbar": {
+     "ble": true
+    },
+    "tiempo": {
+     "bytes": 100000
+    }
+   },
+   "tipo": "file",
+   "esperado": {
+    "sit": "S3",
+    "orden": [
+     "net",
+     "ble"
+    ],
+    "carril": "net",
+    "motivo": "ble sin probar: detrás"
+   }
+  }
+ ],
+ "costoDeRed": [
+  [
+   {
+    "noMedida": true
+   },
+   {
+    "net": 0
+   }
+  ],
+  [
+   {
+    "noMedida": false
+   },
+   {
+    "net": 1
+   }
+  ],
+  [
+   {
+    "wifi": true
+   },
+   {
+    "net": 0
+   }
+  ],
+  [
+   {
+    "wifi": false
+   },
+   {
+    "net": 1
+   }
+  ],
+  [
+   {},
+   {
+    "net": 1
+   }
+  ],
+  [
+   {
+    "noMedida": true,
+    "wifi": false
+   },
+   {
+    "net": 0
+   }
+  ],
+  [
+   {
+    "noMedida": "x",
+    "wifi": true
+   },
+   {
+    "net": 0
+   }
+  ],
+  [
+   null,
+   {
+    "net": 1
+   }
+  ]
+ ],
+ "wdPlan": [
+  [
+   5242880,
+   30,
+   4,
+   {
+    "use": true,
+    "tNet": 170.7,
+    "tWd": 5
+   }
+  ],
+  [
+   200000,
+   2000,
+   4,
+   {
+    "use": false,
+    "tNet": 0.1,
+    "tWd": 4
+   }
+  ],
+  [
+   1048576,
+   0,
+   0,
+   {
+    "use": true,
+    "tNet": 34.1,
+    "tWd": 4.2
+   }
+  ],
+  [
+   1048576,
+   -1,
+   -1,
+   {
+    "use": true,
+    "tNet": 34.1,
+    "tWd": 4.2
+   }
+  ],
+  [
+   100,
+   1,
+   1,
+   {
+    "use": false,
+    "tNet": 0.1,
+    "tWd": 1
+   }
+  ],
+  [
+   3145728,
+   17,
+   20,
+   {
+    "use": true,
+    "tNet": 180.7,
+    "tWd": 20.6
+   }
+  ]
+ ],
+ "wdContraBt": [
+  [
+   {
+    "bytes": 50000
+   },
+   {
+    "use": false,
+    "chico": true,
+    "por": "archivo chico (<100 KB) con Bluetooth normal"
+   }
+  ],
+  [
+   {
+    "bytes": 50000,
+    "listo": true
+   },
+   {
+    "use": true,
+    "por": "grupo ya preparado"
+   }
+  ],
+  [
+   {
+    "bytes": 10000,
+    "listo": true
+   },
+   {
+    "use": false,
+    "chico": true,
+    "por": "archivo chico"
+   }
+  ],
+  [
+   {
+    "bytes": 150000,
+    "setupS": 30,
+    "btKbps": 5
+   },
+   {
+    "use": false,
+    "lento": {
+     "use": false,
+     "tNet": 29.3,
+     "tWd": 30
+    },
+    "por": "montarlo hoy tarda 30 s (Bluetooth ≈ 29.3 s)"
+   }
+  ],
+  [
+   {
+    "bytes": 150000,
+    "setupS": 30,
+    "btLento": true
+   },
+   {
+    "use": true,
+    "por": "Bluetooth lento (MTU 23)"
+   }
+  ],
+  [
+   {
+    "bytes": 500000,
+    "setupS": 1
+   },
+   {
+    "use": true,
+    "por": "tamaño"
+   }
+  ],
+  [
+   {},
+   {
+    "use": false,
+    "chico": true,
+    "por": "archivo chico (<100 KB) con Bluetooth normal"
+   }
+  ],
+  [
+   {
+    "bytes": 100000,
+    "setupS": 6,
+    "btKbps": 40
+   },
+   {
+    "use": false,
+    "lento": {
+     "use": false,
+     "tNet": 5.7,
+     "tWd": 6
+    },
+    "por": "montarlo hoy tarda 6 s (Bluetooth ≈ 5.7 s)"
+   }
+  ]
+ ],
+ "errorDecide": [
+  [
+   null,
+   0,
+   0,
+   null
+  ],
+  [
+   {
+    "causa": "RADIO_APAGADA",
+    "at": 900
+   },
+   0,
+   1000,
+   "cambiar"
+  ],
+  [
+   {
+    "causa": "SIN_PERMISO",
+    "at": 900
+   },
+   800,
+   1000,
+   "cambiar"
+  ],
+  [
+   {
+    "causa": "SIN_PERMISO",
+    "at": 900
+   },
+   950,
+   1000,
+   null
+  ],
+  [
+   {
+    "causa": "X",
+    "tipo": "DORMIDO",
+    "at": 900
+   },
+   0,
+   1000,
+   "esperar"
+  ],
+  [
+   {
+    "causa": "X",
+    "tipo": "OCUPADO",
+    "at": 900
+   },
+   0,
+   1000,
+   "esperar"
+  ],
+  [
+   {
+    "causa": "MTU_MINIMA",
+    "at": 900
+   },
+   0,
+   1000,
+   "esperar"
+  ],
+  [
+   {
+    "causa": "RADIO_APAGADA",
+    "at": 100
+   },
+   0,
+   100000,
+   null
+  ],
+  [
+   {
+    "causa": "RADIO_APAGADA"
+   },
+   0,
+   1000,
+   "cambiar"
+  ],
+  [
+   {
+    "causa": "ENLACE_CAIDO",
+    "tipo": "OTRO",
+    "at": 900
+   },
+   0,
+   1000,
+   null
+  ],
+  [
+   {
+    "causa": "RADIO_APAGADA",
+    "at": 900
+   },
+   null,
+   null,
+   "cambiar"
+  ]
+ ],
+ "tiempoCamino": [
+  [
+   "aware",
+   1000000,
+   {},
+   3.09765625
+  ],
+  [
+   "hs",
+   1000000,
+   {},
+   8.1953125
+  ],
+  [
+   "wd",
+   1000000,
+   {
+    "tiempo": {
+     "wdSetupS": 10
+    }
+   },
+   10.1953125
+  ],
+  [
+   "rf",
+   1000000,
+   {
+    "vel": {
+     "rf": 200
+    }
+   },
+   4.8828125
+  ],
+  [
+   "ble",
+   1000000,
+   {},
+   57.44485294117647
+  ],
+  [
+   "ble",
+   1000000,
+   {
+    "vel": {
+     "ble": 5
+    }
+   },
+   195.3125
+  ],
+  [
+   "ble",
+   1000000,
+   {
+    "l2": true
+   },
+   2.4765625
+  ],
+  [
+   "ble",
+   1000000,
+   {
+    "l2": true,
+    "vel": {
+     "l2": 500
+    }
+   },
+   1.953125
+  ],
+  [
+   "net",
+   1000000,
+   {
+    "tiempo": {
+     "netKbps": 100
+    }
+   },
+   9.765625
+  ],
+  [
+   "gw",
+   1000000,
+   {},
+   32.552083333333336
+  ],
+  [
+   "lan",
+   1000000,
+   {},
+   "Infinity"
+  ],
+  [
+   "aware",
+   0,
+   {},
+   3
+  ]
+ ]
+}
