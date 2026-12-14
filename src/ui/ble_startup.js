@@ -247,7 +247,7 @@ export const bleStartup = {
         if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
         // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
         // ble_ack.js hasActiveTransferOn
-        if (os && typeof os.forEach === 'function') os.forEach(function(st) { if (st && !st.aborted && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); });
+        if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd)) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd)
         if (viejo) h.sinAvance = { ble: Math.max(0, Date.now() - viejo) };
       } catch (e) { _rutaErr(this, 'sinAvance', e); }
     }

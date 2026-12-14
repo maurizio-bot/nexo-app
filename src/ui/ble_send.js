@@ -582,8 +582,22 @@ export const BLE_SEND_METHODS = {
         return Promise.resolve(gp).then(function(l) {
           var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0];
           if (!m) return true;
-          if (typeof m.content !== 'string') return false;
-          return self._sendViaNetMailbox(nx, m.content, msgId, m.seq !== undefined ? m.seq : seq).then(function() { return true; }, function() { return false; });
+          var q = m.seq !== undefined ? m.seq : seq;
+          var bien = function() { return true; }, mal = function() { return false; };
+          // CAMBIOS 2280284: un ADJUNTO se guarda como «[adjunto]» con el dato aparte: se arma su sobre como lo hace el reenvío de
+          // pendientes (ble_messages.js), nunca «[adjunto]» con su msgId (el otro lo daría por recibido y el adjunto se perdería)
+          if (!(m.attachmentType || m.attachmentRef)) return typeof m.content === 'string' ? self._sendViaNetMailbox(nx, m.content, msgId, q).then(bien, mal) : false;
+          var hyd = typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments([m]) : null;
+          if (!hyd) return false;
+          return Promise.resolve(hyd).then(function(l2) {
+            var h = (l2 && l2[0]) || {}, at = h.attachmentType, pl = h.attachmentPayload, me = h.attachmentMeta || {};
+            if (!at || !pl || me.big) return false; // sin el dato (o archivo grande de Wi-Fi): lo lleva su propio camino
+            if (/^(image|video|file|audio)$/.test(at) && typeof self._fileToBlobMailbox === 'function') {
+              var pb = self._fileToBlobMailbox(nx, msgId, pl, Object.assign({ type: at }, me, { to: nx }), true);
+              return pb ? Promise.resolve(pb).then(bien, mal) : false;
+            }
+            return self._sendViaNetMailbox(nx, JSON.stringify({ type: 'attachment', attachmentType: at, payload: pl, meta: me }), msgId, q).then(bien, mal);
+          }, mal);
         }, function() { return false; });
       }
       return self._sendViaNetMailbox(nx, txt, msgId, seq).then(function() { return true; }, function() { return false; });

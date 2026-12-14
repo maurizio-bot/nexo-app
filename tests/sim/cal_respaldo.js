@@ -16,6 +16,8 @@
 //  R_j  ✓✓ por Bluetooth a los 9 s: el tick de los 10 s no publica nada y el estado ya no lo guarda
 //  R_k  CAMBIOS (1) a2cf74b, con el `_respaldoSale` REAL (ble_send.js): tras reinicio, sin el texto en memoria, sale al BUZÓN el sobre de
 //       la cola persistida (vault) por su msgId; no `_resendPendingMessages` (el mismo Bluetooth que no confirmó)
+//  R_k2 CAMBIOS 2280284: tras reinicio un ADJUNTO (guardado como «[adjunto]») sale con su dato: ubicación por el buzón como
+//       {type:'attachment'} con el payload; foto y voz por el buzón de ARCHIVOS; nunca «[adjunto]»
 //  R_l  CAMBIOS (2): lo que estaba saliendo (respFuera) se guarda: tras un reinicio con la publicación a medias vuelve a salir; y una
 //       publicación que no contesta en PLAZO_TEXTO_MS cuenta como fallo (vuelve al reintento, no queda «respaldado para siempre»)
 // Uso: node cal_respaldo.js [dir_build]
@@ -112,6 +114,18 @@ const { importSrc } = require('./srcmod');
     n2.calRespaldoTick(t0 + T); clearTimeout(n2._calRespT);
     await new Promise((ok) => setTimeout(ok, 30));
     r.R_k_buzon_tras_reinicio = buzon.length === 1 && buzon[0][1] === 'SOBRE-K' && buzon[0][2] === 'mk' && buzon[0][3] === 4 && reenv.length === 0;
+    // R_k2: adjuntos tras reinicio
+    const adj = { mu: { attachmentType: 'location', attachmentPayload: 'LAT,LON' }, mf: { attachmentType: 'image', attachmentPayload: 'B64FOTO' }, mv: { attachmentType: 'audio', attachmentPayload: 'B64VOZ' } };
+    global.vaultGetPendingMessages = (c) => Promise.resolve(Object.keys(adj).map((id) => ({ msgId: id, content: '[adjunto]', attachmentRef: 'ref-' + id, attachmentType: adj[id].attachmentType, seq: 9 })));
+    global.vaultHydrateAttachments = (l) => Promise.resolve(l.map((m) => Object.assign({}, m, { attachmentPayload: adj[m.msgId].attachmentPayload })));
+    const blobs = []; buzon.length = 0;
+    const sa = {}; const na = mk(sa, () => Promise.resolve(true)); Object.keys(adj).forEach((id) => na.calRespaldo(nx, id, 9, t0)); clearTimeout(na._calRespT);
+    const nb = mk(JSON.parse(JSON.stringify(sa)), null);
+    nb.ble = Object.assign({}, ble, { _fileToBlobMailbox(a, id, b64) { blobs.push([id, b64]); return Promise.resolve(); } });
+    nb.calRespaldoTick(t0 + T); clearTimeout(nb._calRespT);
+    await new Promise((ok) => setTimeout(ok, 30));
+    r.R_k2_adjuntos = !buzon.some((b) => b[1] === '[adjunto]') && buzon.length === 1 && buzon[0][2] === 'mu' && /LAT,LON/.test(buzon[0][1]) &&
+      blobs.length === 2 && blobs.some((b) => b[0] === 'mf' && b[1] === 'B64FOTO') && blobs.some((b) => b[0] === 'mv' && b[1] === 'B64VOZ');
     // R_l: respFuera guardado y plazo
     const sl = {}; let sal = 0;
     const n3 = mk(sl, () => { sal++; return new Promise(() => {}); });
