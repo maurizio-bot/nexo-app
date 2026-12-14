@@ -10,12 +10,12 @@
 - **«Sin clave» por NET** (diag. 07:36 UTC build 3380, apuntarlo en el privado): …5928 oído por internet hace 47 s y 4 pendientes con «Sin clave de cifrado» (207 min); igual …c8e2, …5117, …a362, …f0d0. Roja: oído por internet sin clave → se pide por net y el pendiente sale. Junto: diag_anon «g…ldhs» y cuadre «✓✓ en 1 s pero 95 % (NET)».
 - Chico 8 «no probó» `claude/noprobo-1797229998` (parche en docs/wip/) · chico 9 tablet ab2f `claude/escaneo-ab2f-1797175237` · Relés v2 E1 `claude/releretiene-1797227695` (parche en docs/wip/, calnet ROJA) → btoffpromesa → cierres → S6.
 ## Ahora — B (grandes)
-- **14 E2+E3 PUBLICADO** 3a69c4a 08:16 UTC (CI #3385).
-- **14 E4a** rev/b447156: **CAMBIOS** (A) re-arme creciente y (B) carril buzón siguen abiertos (dec6076 = aff9059 rebasado) + 4 menores; las condiciones de 14 E2+E3 sí (d825d73). Ver APROBACIONES.
+- **APK 3385 publicada y verde** (14 E2+E3, 3a69c4a 08:16 UTC).
+- **14 E4a** CAMBIOS 48fafd5 (A), (B) y menores hechos en `claude/g14-e4a-1797234866` (rojas R_t, R_u, R_v); rev/b447156 queda DESCARTADA; nueva revisión tras este commit.
 - **15 E3** rev/cb5dab3: revisión con subagente en marcha.
 - **17** sin diseño: lo escribe B (sucesora) en `docs/diseños_grandes/17.md` → revisora antes de código. Luego 16.
 ## Publicado
-- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **3385 (14 E2+E3) 08:16 UTC**.
+- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **3385 (14 E2+E3) 08:16 UTC, verde**.
 ## Cola
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20; `rg` sin cubrir por ks/kf (S2).
 ## Esperando al dueño
