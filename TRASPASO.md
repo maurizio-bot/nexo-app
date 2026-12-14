@@ -9,11 +9,10 @@
 - **S7** rev/1cb896b (06cbf46, CAMBIOS aa2d09a hechos): CI en curso; revisión con subagente en marcha → APROBADO + CONFIRMADO → publicar.
 - **«Sin clave» por NET** (diag. 07:36 UTC build 3380, apuntarlo en el privado): …5928 oído por internet hace 47 s y 4 pendientes con «Sin clave de cifrado» (207 min); igual …c8e2, …5117, …a362, …f0d0. Roja: oído por internet sin clave → se pide por net y el pendiente sale. Junto: diag_anon «g…ldhs» y cuadre «✓✓ en 1 s pero 95 % (NET)».
 - Chico 8 «no probó» `claude/noprobo-1797229998` (parche en docs/wip/) · chico 9 tablet ab2f `claude/escaneo-ab2f-1797175237` · Relés v2 E1 `claude/releretiene-1797227695` (parche en docs/wip/, calnet ROJA) → btoffpromesa → cierres → S6.
-## Ahora — B (grandes)
-- **APK 3385 publicada y verde** (14 E2+E3, 3a69c4a 08:16 UTC).
-- **14 E4a** CAMBIOS 48fafd5 (A), (B) y menores hechos en `claude/g14-e4a-1797234866` (rojas R_t, R_u, R_v); rev/b447156 queda DESCARTADA; nueva revisión tras este commit.
-- **15 E3** rev/cb5dab3: revisión con subagente en marcha.
-- **17** sin diseño: lo escribe B (sucesora) en `docs/diseños_grandes/17.md` → revisora antes de código. Luego 16.
+## Ahora — B (grandes) · relevo de session_011rdCWXJAWQV9mKZuEy1u67 (14-12 02:55 México)
+- **14 E4a** rev/b8c0746 (`claude/g14-e4a-1797234866`, worktree propio): CAMBIOS 48fafd5 (A) re-arme, (B) carril buzón y menores HECHOS (rojas R_t/R_u/R_v en `tests/sim/cal_respaldo_archivo.js`); b447156 DESCARTADA. Aviso trig_01FbHm76kydwCUkJtFd11zsA 09:20 UTC (pásalo a tu sesión con un send_later nuevo). Verde → APROBADO + CONFIRMADO (caminos) → candado «*» → `subir.js publicar b8c0746` → soltar.
+- **15 E3** rev/cb5dab3 (`claude/g15-e3-1797235913`): CAMBIOS 287656a: `replaceSynced(f, medir=false)` en ExitReasons.kt:190 y NativeLog.kt:55 (medirSync→remLog hace fsync en hilo principal y congela el crash) + roja. PRIMERO esto (chico), revisar, publicar.
+- **17** sin diseño: escribir `docs/diseños_grandes/17.md` («switcheo central» junto al decisor de 14: causa raíz con diag. medidos, competencia con fuentes, etapas con rojas) → revisora antes de código. Luego 16.
 ## Publicado
 - APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **3385 (14 E2+E3) 08:16 UTC, verde**.
 ## Cola
