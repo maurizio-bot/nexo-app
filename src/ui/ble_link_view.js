@@ -307,7 +307,7 @@ export var BLE_LINK_VIEW_METHODS = {
     var from = _normMac(fromKey), n = 0;
     try {
       if (ack.outgoingStreams) ack.outgoingStreams.forEach(function(st) {
-        if (st && !st.aborted && st.deviceId && _normMac(st.deviceId) === from && typeof st.useLink === 'function') { st.useLink(toKey); n++; }
+        if (st && !st.aborted && st.deviceId && _normMac(st.deviceId) === from && typeof st.useLink === 'function') { st.useLink(toKey, 'enlace_cerrado'); n++; }
       });
       if (ack.pendingAcks) ack.pendingAcks.forEach(function(en) {
         if (en && en.deviceId && !en.raw && _normMac(en.deviceId) === from) { en.deviceId = toKey; n++; }
