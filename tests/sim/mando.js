@@ -152,6 +152,13 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     b7.calidad = { malo: (nx, c, op) => (c === 'ble' ? !(op && op.sinPrueba) && enPr : c === 'lan' || c === 'net'), _enPruebaBle: () => enPr };
     const h7 = b7._rutaHechos(NX), d7 = b7._resolveDeviceIdForNexoId(NX, false, 'text');
     ok('I5_prueba_aparte_en_hechos', h7.malo.ble === false && !!(h7.prueba && h7.prueba.ble) && d7 === MAC, JSON.stringify(h7.malo) + " " + d7);
+    // I6 (Grande 14 E2, cond. 5 del validador): los hechos marcan el Bluetooth SIN PROBAR (enlace del contacto con clave sin `proven` de S4);
+    // probado o sin clave (primer contacto, TOFU) no; sin foto del enlace no se sabe: como hoy
+    const mac6 = MAC.replace(/:/g, '').toLowerCase(), b6 = (pv, key, foto) => { const b = mk({ ble: true, net: true, malo: {} }); b._contactKey = () => key;
+      b._linkView = new Map(foto ? [[NX, { nx: NX, state: 'LISTO', all: ['c:' + mac6 + '|LISTO|247|1' + (pv ? '|1' : '|0')] }]] : []); return b._rutaHechos(NX); };
+    const s6a = b6(false, 'k', true), s6b = b6(true, 'k', true), s6c = b6(false, null, true), s6d = b6(false, 'k', false);
+    ok('I6_sin_probar_en_hechos', !!(s6a.sinProbar && s6a.sinProbar.ble) && !(s6b.sinProbar && s6b.sinProbar.ble) && !(s6c.sinProbar && s6c.sinProbar.ble) && !(s6d.sinProbar && s6d.sinProbar.ble),
+      JSON.stringify([s6a.sinProbar, s6b.sinProbar, s6c.sinProbar, s6d.sinProbar]));
     const b4b = mk({ ble: true, net: true, malo: {} }); b4b._resendPendingMessages = noop;
     b4b._btFallos = new Map([[NX, [{ at: Date.now(), causa: 'APP_CALLA', tipo: 'DORMIDO', de: 'medio_muerto' }]]]);
     b4b._rutaError({ nx: NX, camino: 'ble', error: { causa: 'APP_CALLA', tipo: 'DORMIDO' } });
