@@ -18,6 +18,8 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         var unacked = 0
     }
     private val txs = HashMap<String, Tx>()
+    // Grande 15 (cond. 5 del validador): el cerrojo es de la CARPETA (todo el proceso), no del objeto
+    private val lock: Any get() = AtRestStore.fileLock(dir)
     private var bytes = -1L
 
     companion object {
@@ -28,6 +30,21 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
 
         // Un trozo de archivo de la app: {"v":…,"t":"f","m":id,"i":n,"n":total,…}. Los textos largos ('c') no: son pocos y la app
         // los confirma al volver; solo archivos, que es lo que se atasca.
+        private const val CAB = "#nxt1 "
+        private fun crc(b: ByteArray): String = java.lang.Long.toHexString(java.util.zip.CRC32().apply { update(b) }.value)
+        /** Lo que se escribe en disco: cabecera (msgId, índice, total, largo y crc32 del evento) + el evento del relé tal cual. */
+        fun envolver(f: Frame, ev: String): String { val b = ev.toByteArray(Charsets.UTF_8); return "$CAB${f.msgId} ${f.idx} ${f.total} ${b.size} ${crc(b)}\n$ev" }
+        /** El evento si el trozo está ENTERO (y, con m, es de ese mensaje e índice); null si está dañado (vacío, corto, ceros al final).
+         *  Sin cabecera (guardado por una build anterior): vale solo si es un JSON entero (el evento del relé lo es). */
+        fun desenvolver(txt: String, m: String? = null, i: Int = -1, n: Int = -1): String? {
+            if (!txt.startsWith(CAB)) return if (txt.isNotBlank() && (try { JSONObject(txt); true } catch (e: Exception) { false })) txt else null
+            val nl = txt.indexOf('\n'); if (nl < 0) return null
+            val p = txt.substring(CAB.length, nl).split(' '); if (p.size != 5) return null
+            if (m != null && (p[0] != m || p[1].toIntOrNull() != i || p[2].toIntOrNull() != n)) return null
+            val ev = txt.substring(nl + 1); val b = ev.toByteArray(Charsets.UTF_8)
+            return if (b.size == p[3].toIntOrNull() && crc(b) == p[4]) ev else null
+        }
+
         fun frameOf(p: String): Frame? {
             if (p.length < 20 || !p.startsWith("{") || !p.contains("\"t\":\"f\"")) return null
             return try {
@@ -57,6 +74,11 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
             MessageDigest.getInstance("SHA-256").digest("$nx|$m".toByteArray()).joinToString("") { "%02x".format(it) }.substring(0, 24)
     }
 
+    // Grande 15 (cond. 1): lo guardado es el EVENTO del relé (cifrado: de él no se saca el índice), así que cada trozo va con una cabecera
+    // «#nxt1 msgId idx total largo crc32»: al arrancar solo cuenta como «tengo» el trozo ENTERO y de ESE índice.
+    private fun trozoEntero(file: File, m: String, i: Int, n: Int): Boolean =
+        try { desenvolver(file.readText(), m, i, n) != null } catch (e: Exception) { false }
+
     private fun used(): Long {
         if (bytes < 0) bytes = try { dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } } catch (e: Exception) { 0L }
         return bytes
@@ -64,7 +86,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
 
     // Guarda el evento del trozo. Devuelve el acuse a mandar (o "" si aún no toca), o null si NO se guardó (lleno, raro, de otro troceado):
     // entonces el evento sigue el camino de antes (lista en memoria) y no se confirma.
-    @Synchronized fun add(nx: String, f: Frame, ev: String, now: Long = System.currentTimeMillis()): String? {
+    fun add(nx: String, f: Frame, ev: String, now: Long = System.currentTimeMillis()): String? { synchronized(lock) {
         if (!NX.matches(nx)) return null
         val k = key(nx, f.msgId)
         var tx = txs[k]
@@ -73,14 +95,17 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         if (tx == null) {
             tx = Tx(nx, f.msgId, f.total)
             // si ya había trozos guardados (proceso nuevo), se cuentan
-            d.listFiles()?.forEach { it.name.toIntOrNull()?.let { i -> if (i in 0 until f.total) tx.have.add(i) } }
+            // Grande 15 (cond. 1 de la revisora): solo cuenta un trozo ENTERO y de este índice (una build anterior sin fsync pudo dejarlo
+            // vacío o corto tras un corte de luz); el dañado se borra y se vuelve a pedir
+            d.listFiles()?.forEach { it.name.toIntOrNull()?.let { i -> if (i in 0 until f.total) { if (trozoEntero(it, f.msgId, i, f.total)) tx.have.add(i) else it.delete() } } }
             txs[k] = tx
         }
         if (!tx.have.contains(f.idx)) {
             if (used() + ev.length > maxBytes) return null
             try {
                 d.mkdirs()
-                val tmp = File(d, "${f.idx}.tmp"); tmp.writeText(ev); if (!tmp.renameTo(File(d, "${f.idx}"))) { tmp.delete(); return null }
+                // Grande 15 E1: escribir → sync → mover → sync de la carpeta; solo lo guardado de verdad cuenta como «tengo»
+                AtRestStore.replaceSynced(File(d, "${f.idx}")) { it.write(envolver(f, ev).toByteArray(Charsets.UTF_8)) }
             } catch (e: Exception) { return null }
             bytes = used() + ev.length
             tx.have.add(f.idx); tx.unacked++
@@ -90,21 +115,21 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         if (!due) return ""
         tx.unacked = 0
         return ackJson(f.msgId, ranges(tx.have), f.total)
-    }
+    } }
 
     // Lo pendiente de confirmar (trozos guardados sin acuse aún): para el repaso de la escucha, así no espera al siguiente trozo
-    @Synchronized fun pendingAcks(): List<Pair<String, String>> = txs.values.filter { it.unacked > 0 }.map { it.unacked = 0; it.nx to ackJson(it.msgId, ranges(it.have), it.total) }
+    fun pendingAcks(): List<Pair<String, String>> = synchronized(lock) { txs.values.filter { it.unacked > 0 }.map { it.unacked = 0; it.nx to ackJson(it.msgId, ranges(it.have), it.total) } }
 
     // Todo lo guardado para la app (eventos del relé tal cual, en orden de trozo) y se borra
-    @Synchronized fun drain(): List<String> {
+    fun drain(): List<String> { synchronized(lock) {
         val out = ArrayList<String>()
         dir.listFiles()?.filter { it.isDirectory }?.forEach { d ->
-            d.listFiles()?.mapNotNull { f -> f.name.toIntOrNull()?.let { it to f } }?.sortedBy { it.first }?.forEach { (_, f) -> try { out.add(f.readText()) } catch (e: Exception) { } }
+            d.listFiles()?.mapNotNull { f -> f.name.toIntOrNull()?.let { it to f } }?.sortedBy { it.first }?.forEach { (_, f) -> try { desenvolver(f.readText())?.let { out.add(it) } } catch (e: Exception) { } }
             d.deleteRecursively()
         }
         txs.clear(); bytes = 0
         return out
-    }
+    } }
 
-    @Synchronized fun count(): Int = txs.values.sumOf { it.have.size }
+    fun count(): Int = synchronized(lock) { txs.values.sumOf { it.have.size } }
 }

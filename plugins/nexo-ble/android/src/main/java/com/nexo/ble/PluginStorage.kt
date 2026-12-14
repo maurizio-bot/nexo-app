@@ -82,7 +82,7 @@ internal fun NexoBlePlugin.deleteFileImpl(call: PluginCall) {
 }
 
 internal fun NexoBlePlugin.atRestStatusImpl(call: PluginCall) {
-    call.resolve(JSObject().put("active", atRestDataKey() != null).put("migration", atRestMigration))
+    call.resolve(JSObject().put("active", atRestDataKey() != null).put("migration", atRestMigration).put("sync", AtRestStore.syncLinea()))
 }
 
 // Ronda 2803 (pedido del dueño #103): «Face ID opcional». Por defecto exige biometría FUERTE (Clase 3) en API 30+,

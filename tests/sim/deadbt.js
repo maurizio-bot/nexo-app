@@ -68,8 +68,15 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
 
   // (1) 3079 (dueño 14-11: «el Bluetooth es la emergencia, solo por si no hay otro camino; fuera de eso, siempre el más rápido»): con el
   //     BT vivo E internet, el resolvedor elige internet (antes de la 3079, el Bluetooth listo iba primero si no estaban los dos en Wi-Fi)
+  // Prueba-cambiada (Grande 14 E2, regla 1d «gratis primero» del dueño 12-12, diseño 14 APROBADO): la 3079 sigue con internet GRATIS
+  // (Wi-Fi sin medir); con datos de PAGO un Bluetooth listo va antes que internet (1c). Antes el sim no decía el costo y valía la 3079.
+  bi.net._metered = false;
   var dev1 = bi._resolveDeviceIdForNexoId(idB);
   r.con_internet_elige_internet = isNet(dev1);
+  // (1c) con datos de pago y el Bluetooth listo: Bluetooth (no gasta datos); que llegue manda: si no confirma, (2) sube a internet
+  bi.net._metered = true;
+  r.datos_pago_elige_bt = isBtMac(bi._resolveDeviceIdForNexoId(idB));
+  bi.net._metered = false;
   // (1b) sin internet, el BT vivo es la emergencia: se elige
   var netOn = bi.net.canReach;
   bi.net.canReach = function () { return false; };
@@ -136,7 +143,7 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
   r.soltada_del_nuevo_si_marca = bi._bleCongested(btMac) === true;
 
   r.errores = logs.filter((l) => /TypeError|undefined is not|is not a function/.test(l) && /error/.test(l)).slice(0, 4);
-  const ok = r.emparejados && r.con_internet_elige_internet && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.primera_soltada_recibir_borra && r.racha_recibir_no_borra && r.racha_espera_crece && r.enlace_nuevo_reinicia_racha && r.soltada_vieja_no_marca_nuevo && r.soltada_del_nuevo_si_marca && r.errores.length === 0;
+  const ok = r.emparejados && r.con_internet_elige_internet && r.datos_pago_elige_bt && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.primera_soltada_recibir_borra && r.racha_recibir_no_borra && r.racha_espera_crece && r.enlace_nuevo_reinicia_racha && r.soltada_vieja_no_marca_nuevo && r.soltada_del_nuevo_si_marca && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DEADBT ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_deadbt.txt'), logs.join('\n'));
