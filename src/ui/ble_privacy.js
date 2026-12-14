@@ -5,6 +5,7 @@ import { e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js
 import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS, ridMyState, ridRotate, ridKey2, ridIsKey, ridNeedsV1 } from './ble_rid.js';
 import { _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isGenericName } from './ble_helpers.js';
 import { filaKx } from './ble_fila.js';
+import { agEtapa, agCorto } from './agregar_diag.js'; // chico 9
 
 var CHECK_MS = 30000;
 // 3012: un NEXO cercano no-contacto que ya dijo quién es se lista al abrir «Agregar» si sigue conectado, si el escaneo lo vio
@@ -480,6 +481,8 @@ export const BLE_PRIVACY_METHODS = {
     var ok = !!(self.relay && typeof self.relay._connectAnon === 'function' && self.relay._connectAnon(deviceId));
     if (ok) console.log('[ADD] NEXO cercano sin reconocer (' + deviceId + '): conectando para saber quién es');
     else if (self._idAsked) self._idAsked.delete(deviceId); // sin hueco ahora: se reintenta en la próxima vista o en el turno (fila)
+    var agNx = self._macToNexoId && self._macToNexoId.get(_normMac(deviceId)); // revisora 19:12 (1): con el nx si ya se sabe
+    agEtapa(deviceId, ok ? 'identificando' : 'identificar_sin_hueco', agNx ? 'nx=' + agCorto(agNx) : ''); // chico 9 (por enlace)
   },
 
   _ridFound(data, retry) {

@@ -50,6 +50,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   await sleep(1500);
   r.borrado = !has(A, idB) && has(B, idA);
   // A abre «Agregar» y lo vuelve a agregar de cerca
+  const nAg = logs.length;
   A.win.bleInterface.togglePanel();
   const sees = (p, name) => found(p).some((t) => t.indexOf(name) >= 0 && !/identificando/i.test(t));
   r.A_ve_B = await wait(() => sees(A, 'B'), 25);
@@ -63,6 +64,14 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.no_probo_A = noProbo.filter((l) => /\[A\]/.test(l)).length; r.no_probo_B = noProbo.filter((l) => /\[B\]/.test(l)).length;
   r.no_probo = noProbo.length; r.no_probo_reagregar = logs.slice(n0).filter((l) => /no probó ser de ese contacto/.test(l)).length; r.no_probo_ej = noProbo.slice(0, 2).map((l) => l.slice(0, 120));
   r.listo = (() => { try { return A.win.bleInterface.linkOf(idB); } catch (e) { return 'error'; } })();
+  // N6 chico 9 (diseño APROBADO 14-12): «Agregar» de cerca deja una línea por etapa, en orden, una sola vez y con el id truncado
+  const ag = (q) => logs.slice(nAg).filter((l) => l.indexOf('[' + q + ']') >= 0 && /\[AGREGAR\]/.test(l));
+  const etapas = (q, k) => ag(q).filter((l) => l.indexOf(' ' + k + ' e=') >= 0).map((l) => l.match(/ e=(\w+)/)[1]);
+  const kB = '…' + idB.slice(-4), kA = '…' + idA.slice(-4), eA = etapas('A', kB), eB = etapas('B', kA);
+  r.N6_A = eA.join(','); r.N6_B = eB.join(',');
+  const enOrden = (l, q) => q.every((x, i) => l.indexOf(x) >= 0 && (i === 0 || l.indexOf(x) > l.indexOf(q[i - 1])));
+  r.N6_agregar_etapas = enOrden(eA, ['visto', 'fila', 'pulso', 'sol1', 'acc_llega']) && enOrden(eB, ['req_llega', 'acc_sale'])
+    && new Set(eA).size === eA.length && new Set(eB).size === eB.length && !ag('A').concat(ag('B')).some((l) => l.indexOf(idA) >= 0 || l.indexOf(idB) >= 0);
   // N2 un texto de A llega a B por ese mismo Bluetooth
   const openChat = async (p, name) => { const row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((x) => (x.querySelector('.ble-contact-name') || {}).textContent === name); click(p.win, row); await sleep(500); return !!row; };
   const sendText = (p, t) => { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); };
@@ -98,7 +107,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   await sleep(700);
   r.N3_borrar_quita_llave = r.N3_antes_tiene && !has(A, idB) && !nativeHas(nA, idB);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.contactos && r.borrado && r.reagregado && r.no_probo === 0 && r.no_probo_A === 0 && r.no_probo_B === 0 && r.listo === 'bluetooth' && r.N2_texto_bt && r.N3_borrar_quita_llave && r.N4_sin_dueno_reprobado && !r.errores.length;
+  const ok = r.contactos && r.borrado && r.reagregado && r.no_probo === 0 && r.no_probo_A === 0 && r.no_probo_B === 0 && r.listo === 'bluetooth' && r.N6_agregar_etapas && r.N2_texto_bt && r.N3_borrar_quita_llave && r.N4_sin_dueno_reprobado && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('NOPROBO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_noprobo.txt'), logs.join('\n'));
