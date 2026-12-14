@@ -25,8 +25,8 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
         if (ev.isEmpty() || ev.contains('\n') || ev.length > maxChars) return false
         AtRestStore.ensurePlain(file)   // diag. nx126df3f4: nunca se escribe en claro detrás de lo cifrado
         return try {
-            file.parentFile?.mkdirs()
-            file.appendText(ev + "\n")
+            // Grande 15 E2 (cond. 7 del validador): fsync antes de devolver true (con ese true sale la ✓✓); si falla, false
+            AtRestStore.appendSynced(file, (ev + "\n").toByteArray(Charsets.UTF_8))
             if (file.length() > maxChars || lines().size > maxCount) trim()
             true
         } catch (e: Throwable) { false }

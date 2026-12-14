@@ -174,13 +174,39 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                     ioHook?.invoke("write:$n"); write(out); out.flush()
                     ioHook?.invoke("sync:$n"); out.fd.sync()
                 }
-                ioHook?.invoke("move:$n")
-                try { java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE) }
-                catch (e: java.nio.file.AtomicMoveNotSupportedException) { if (!tmp.renameTo(f)) throw IOException("no se pudo guardar $n (original conservado)") }
+                moverSinSync(tmp, f)
             } catch (e: Throwable) { tmp.delete(); throw e }
             syncDir(f.parentFile)
             medirSync((System.nanoTime() - t0) / 1_000_000)
         }
+        private fun moverSinSync(tmp: File, f: File) {
+            ioHook?.invoke("move:${f.name}")
+            try { java.nio.file.Files.move(tmp.toPath(), f.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE) }
+            catch (e: java.nio.file.AtomicMoveNotSupportedException) { if (!tmp.renameTo(f)) throw IOException("no se pudo guardar ${f.name} (original conservado)") }
+        }
+        /** Grande 15 E2 (BigNet `.part`): mueve un temporal YA sincronizado por quien lo escribió → fsync de la carpeta. Si no se puede,
+         *  LANZA y el temporal queda (sirve para reanudar); nunca copia encima del destino. */
+        fun moveSynced(tmp: File, f: File) { moverSinSync(tmp, f); syncDir(f.parentFile) }
+        /** Grande 15 E2 (`.part` por tramos): flush → fd.sync() de un archivo que se sigue escribiendo; se mide como los demás. */
+        fun syncOpen(out: java.io.FileOutputStream, nombre: String) {
+            val t0 = System.nanoTime()
+            out.flush(); ioHook?.invoke("sync:$nombre"); out.fd.sync()
+            medirSync((System.nanoTime() - t0) / 1_000_000)
+        }
+        /** Grande 15 E2 (cond. 7 del validador 96514a1): añadir al final y fd.sync() ANTES de volver: con ese «guardado» sale la ✓✓;
+         *  un corte de luz justo después ya no pierde un mensaje dado por entregado. Si algo falla, LANZA (quien llama devuelve false). */
+        fun appendSynced(f: File, bytes: ByteArray) {
+            f.parentFile?.mkdirs()
+            val n = f.name; val t0 = System.nanoTime()
+            java.io.FileOutputStream(f, true).use { out ->
+                ioHook?.invoke("write:$n"); out.write(bytes); out.flush()
+                ioHook?.invoke("sync:$n"); out.fd.sync()
+            }
+            medirSync((System.nanoTime() - t0) / 1_000_000)
+        }
+        /** Cond. 8 de la revisora (7e693ae): trozos del spool dañados (sin cabecera válida o crc distinto) que se descartan al arrancar
+         *  o al drenar; antes se borraban en silencio. Se vuelven a pedir: no se pierde nada ya entregado. */
+        val danados = java.util.concurrent.atomic.AtomicInteger()
         /** Cond. 3 de la revisora: el hilo principal (lo pone el plugin al cargar). Un sync en él se cuenta y se avisa. */
         @Volatile var hiloPrincipal: Thread? = null
         /** El plugin lo dirige a su registro: sync en el hilo principal, sync lento nuevo (máximo duplicado, ≥ 50 ms). */
@@ -196,10 +222,10 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             if (principal) syncPrincipal.incrementAndGet()
             if (principal || ms >= 2 * syncAvisado) { if (ms >= 2 * syncAvisado) syncAvisado = ms; onSync(syncLinea()) }
         }
-        /** Línea del diagnóstico: «REPOSO t=n max=Xms total=Yms principal=N trimFallos=M [dir=Causa]». Si sube, juntar escrituras, nunca
+        /** Línea del diagnóstico: «REPOSO t=n max=Xms total=Yms principal=N trimFallos=M danados=D [dir=Causa]». Si sube, juntar escrituras, nunca
          *  quitar el sync (diseño 15 §3). */
         fun syncLinea(): String = "REPOSO t=${syncN.get()} max=${syncMax.get()}ms total=${syncTotal.get()}ms principal=${syncPrincipal.get()}" +
-            " trimFallos=${NetForApp.trimFallos}" + (dirSyncFallo?.let { " dir=$it" } ?: "")
+            " trimFallos=${NetForApp.trimFallos} danados=${danados.get()}" + (dirSyncFallo?.let { " dir=$it" } ?: "")
         /** fsync de la carpeta tras renombrar (sin él, tras un corte de luz el renombrado puede no quedar). */
         fun syncDir(d: File?) {
             if (d == null) return

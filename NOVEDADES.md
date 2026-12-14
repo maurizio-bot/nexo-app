@@ -21,7 +21,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguro ante cortes de luz o reinicios: los mensajes y trozos de archivo que llegan se guardan completos antes de darlos por recibidos.
+- Más seguro ante cortes de luz o reinicios: los mensajes, los archivos (también los grandes y los del paso de cuenta) se guardan completos antes de darlos por recibidos; un archivo grande cortado sigue desde lo que de verdad quedó guardado.
 - Fénix más seguro: para ayudar a recuperar una cuenta comparas un código de 6 cifras; borrar un contacto quita su papel de guardián; los intentos del PIN los cuenta el chip.
 - Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo.
 </es-419>
