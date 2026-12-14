@@ -22,11 +22,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app cerrada, los mensajes pendientes se reintentan con las mismas esperas que con la app abierta (y nunca más tarde que antes), y dos teléfonos ya no reintentan exactamente a la vez.
+- Con la app cerrada, los mensajes pendientes eligen el camino con las mismas reglas que con la app abierta (por ejemplo, Wi-Fi local antes que Bluetooth cuando hay los dos), sin dejar de probar ninguno.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3418 (14-12-2026)
+- Con la app cerrada, los mensajes pendientes se reintentan con las mismas esperas que con la app abierta (y nunca más tarde que antes), y dos teléfonos ya no reintentan exactamente a la vez.
 
 ### APK 3414 (14-12-2026)
 - Sin cambios visibles: todos los reintentos de mensajes pendientes pasan ahora por un solo punto que anota su causa, para encontrar y arreglar demoras.
