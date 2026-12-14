@@ -697,6 +697,14 @@ export default {
   grp_leg_unverified: "doğrulanmadı",
   grp_leg_nomark: "İşaret yok: Nexbeat güncellenmeli",
   grp_leg_oldbridge: "Güvenli yol yok: Nexbeat güncellemesi gerekiyor:",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Fénix PIN'ini değiştir",
+  fx3_pinviejo_body: "PIN'in eski bir biçimde ve artık hesabının Google'daki yedeğini korumuyor, bu yüzden onu oradan kaldırdık. Yeni bir PIN belirle (8 rakam veya daha fazla), yedek kendiliğinden geri gelir.",
+  fx3_pinviejo_g: "Bu arada hesabını koruyucularınla kurtarabilirsin.",
+  fx3_pinviejo_sing: "Bu arada telefon değiştirirsen hesabını PIN ile kurtaramazsın.",
+  fx3_pinviejo_cambiar: "PIN'i değiştir",
+  fx3_pinviejo_luego: "Şimdi değil",
+  ci_aj_pinviejo: "Google yedeği duraklatıldı: Fénix PIN'in eski bir biçimde.",
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "İNTERNET ÜZERİNDEN",
   fxq_req: "Yeni bir telefon {name} hesabını kurtarmak istiyor",

@@ -697,6 +697,14 @@ export default {
   grp_leg_unverified: "belum diverifikasi",
   grp_leg_nomark: "Tanpa tanda: perlu memperbarui Nexbeat",
   grp_leg_oldbridge: "Tidak ada rute aman: perlu memperbarui Nexbeat",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Ganti PIN Fénix kamu",
+  fx3_pinviejo_body: "PIN kamu memakai format lama dan tidak lagi melindungi cadangan akunmu di Google, jadi kami menghapusnya dari sana. Buat PIN baru (8 digit atau lebih) dan cadangan akan kembali sendiri.",
+  fx3_pinviejo_g: "Sementara itu, kamu bisa memulihkan akun dengan para penjagamu.",
+  fx3_pinviejo_sing: "Sementara itu, jika ganti ponsel kamu tidak bisa memulihkan akun dengan PIN.",
+  fx3_pinviejo_cambiar: "Ganti PIN",
+  fx3_pinviejo_luego: "Nanti saja",
+  ci_aj_pinviejo: "Cadangan Google dijeda: PIN Fénix kamu memakai format lama.",
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "LEWAT INTERNET",
   fxq_req: "Ponsel baru meminta memulihkan akun {name}",

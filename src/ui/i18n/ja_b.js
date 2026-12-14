@@ -697,6 +697,14 @@ export default {
   grp_leg_unverified: "未確認",
   grp_leg_nomark: "印なし: Nexbeat の更新が必要",
   grp_leg_oldbridge: "安全な経路なし: Nexbeat の更新が必要:",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Fénix の PIN を変更してください",
+  fx3_pinviejo_body: "PIN が古い形式のため、Google にあるアカウントのコピーを保護できなくなりました。そのためコピーを削除しました。新しい PIN(8 桁以上)を設定すると、コピーは自動で戻ります。",
+  fx3_pinviejo_g: "それまでは、ガーディアンを使ってアカウントを復元できます。",
+  fx3_pinviejo_sing: "それまでは、電話を替えると PIN でアカウントを復元できません。",
+  fx3_pinviejo_cambiar: "PIN を変更",
+  fx3_pinviejo_luego: "後で",
+  ci_aj_pinviejo: "Google のコピーを一時停止中:Fénix の PIN が古い形式です。",
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "インターネット経由",
   fxq_req: "新しい電話が {name} のアカウント復元を求めています",

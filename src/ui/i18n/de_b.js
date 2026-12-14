@@ -697,6 +697,14 @@ export default {
   grp_leg_unverified: "nicht verifiziert",
   grp_leg_nomark: "Ohne Marke: muss Nexbeat aktualisieren",
   grp_leg_oldbridge: "Keine sichere Route: Nexbeat aktualisieren muss",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Ändere deine Fénix-PIN",
+  fx3_pinviejo_body: "Deine PIN hat ein älteres Format und schützt die Sicherung deines Kontos bei Google nicht mehr, deshalb haben wir sie dort entfernt. Lege eine neue PIN fest (8 Ziffern oder mehr), dann kommt die Sicherung von selbst zurück.",
+  fx3_pinviejo_g: "Bis dahin kannst du dein Konto mit deinen Wächtern wiederherstellen.",
+  fx3_pinviejo_sing: "Bis dahin kannst du dein Konto bei einem Telefonwechsel nicht mit der PIN wiederherstellen.",
+  fx3_pinviejo_cambiar: "PIN ändern",
+  fx3_pinviejo_luego: "Nicht jetzt",
+  ci_aj_pinviejo: "Google-Sicherung pausiert: deine Fénix-PIN hat ein älteres Format.",
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "ÜBER DAS INTERNET",
   fxq_req: "Ein neues Telefon möchte das Konto von {name} wiederherstellen",

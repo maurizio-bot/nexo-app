@@ -697,6 +697,14 @@ export default {
   grp_leg_unverified: "확인 안 됨",
   grp_leg_nomark: "표시 없음: Nexbeat 업데이트 필요",
   grp_leg_oldbridge: "안전한 경로 없음: Nexbeat 업데이트 필요:",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Fénix PIN을 변경하세요",
+  fx3_pinviejo_body: "PIN이 이전 형식이라 Google에 있는 계정 사본을 더 이상 보호하지 못해 그곳에서 삭제했습니다. 새 PIN(8자리 이상)을 설정하면 사본이 자동으로 돌아옵니다.",
+  fx3_pinviejo_g: "그동안 보호자를 통해 계정을 복구할 수 있습니다.",
+  fx3_pinviejo_sing: "그동안 휴대폰을 바꾸면 PIN으로 계정을 복구할 수 없습니다.",
+  fx3_pinviejo_cambiar: "PIN 변경",
+  fx3_pinviejo_luego: "나중에",
+  ci_aj_pinviejo: "Google 사본 일시 중지: Fénix PIN이 이전 형식입니다.",
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "인터넷으로",
   fxq_req: "새 휴대폰이 {name}님의 계정 복구를 요청합니다",

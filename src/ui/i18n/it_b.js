@@ -697,6 +697,14 @@ export default {
   grp_leg_unverified: "non verificato",
   grp_leg_nomark: "Senza marca: deve aggiornare Nexbeat",
   grp_leg_oldbridge: "Nessun percorso sicuro: deve aggiornare Nexbeat",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Cambia il tuo PIN di Fénix",
+  fx3_pinviejo_body: "Il tuo PIN è di un formato vecchio e non protegge più la copia del tuo account su Google, quindi l'abbiamo tolta da lì. Imposta un nuovo PIN (8 cifre o più) e la copia torna da sola.",
+  fx3_pinviejo_g: "Nel frattempo puoi recuperare il tuo account con i tuoi guardiani.",
+  fx3_pinviejo_sing: "Nel frattempo, se cambi telefono non potrai recuperare il tuo account con il PIN.",
+  fx3_pinviejo_cambiar: "Cambia PIN",
+  fx3_pinviejo_luego: "Non ora",
+  ci_aj_pinviejo: "Copia su Google in pausa: il tuo PIN di Fénix è di un formato vecchio.",
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "VIA INTERNET",
   fxq_req: "Un telefono nuovo chiede di recuperare l'account di {name}",

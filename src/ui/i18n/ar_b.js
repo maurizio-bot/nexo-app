@@ -697,6 +697,14 @@ export default {
   grp_leg_unverified: "غير موثّق",
   grp_leg_nomark: "بلا علامة: يجب تحديث Nexbeat",
   grp_leg_oldbridge: "لا مسار آمن: يجب تحديث Nexbeat لدى",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "غيّر رمز PIN الخاص بـ Fénix",
+  fx3_pinviejo_body: "رمز PIN لديك بتنسيق قديم ولم يعد يحمي نسخة حسابك على Google، لذلك أزلناها من هناك. عيّن رمز PIN جديدًا (8 أرقام أو أكثر) وستعود النسخة تلقائيًا.",
+  fx3_pinviejo_g: "في الأثناء، يمكنك استعادة حسابك بمساعدة حُرّاسك.",
+  fx3_pinviejo_sing: "في الأثناء، إذا غيّرت هاتفك فلن تتمكن من استعادة حسابك برمز PIN.",
+  fx3_pinviejo_cambiar: "تغيير PIN",
+  fx3_pinviejo_luego: "ليس الآن",
+  ci_aj_pinviejo: "نسخة Google متوقفة مؤقتًا: رمز PIN الخاص بـ Fénix بتنسيق قديم.",
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "عبر الإنترنت",
   fxq_req: "هاتف جديد يطلب استعادة حساب {name}",

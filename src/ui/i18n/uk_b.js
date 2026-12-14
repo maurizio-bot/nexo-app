@@ -697,6 +697,14 @@ export default {
   grp_leg_unverified: "не перевірено",
   grp_leg_nomark: "Немає мітки: потрібно оновити Nexbeat",
   grp_leg_oldbridge: "Немає безпечного шляху: оновити Nexbeat має",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Змініть PIN Fénix",
+  fx3_pinviejo_body: "Ваш PIN має старий формат і більше не захищає копію вашого акаунта в Google, тому ми її звідти прибрали. Встановіть новий PIN (8 цифр або більше), і копія повернеться сама.",
+  fx3_pinviejo_g: "Тим часом ви можете відновити акаунт за допомогою своїх охоронців.",
+  fx3_pinviejo_sing: "Тим часом, якщо зміните телефон, не зможете відновити акаунт за PIN.",
+  fx3_pinviejo_cambiar: "Змінити PIN",
+  fx3_pinviejo_luego: "Не зараз",
+  ci_aj_pinviejo: "Копію в Google призупинено: ваш PIN Fénix має старий формат.",
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "ЧЕРЕЗ ІНТЕРНЕТ",
   fxq_req: "Новий телефон просить відновити обліковий запис {name}",
