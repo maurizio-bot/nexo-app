@@ -232,6 +232,7 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
     val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
     if (BigFile.encFile(bigDir(), id).exists()) { call.reject("ya existe", "BIG_EXISTS"); return }
     val recv = BigFile.recvFile(bigDir(), from, id)
+    try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
     try {
         val server = java.net.ServerSocket(0)
         server.soTimeout = 60000
@@ -299,6 +300,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
     val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
     if (BigFile.encFile(bigDir(), id).exists()) { call.reject("ya existe", "BIG_EXISTS"); return }
     val recv = BigFile.recvFile(bigDir(), from, id)
+    try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
     val adapter = l2Adapter() ?: run { call.reject("L2CAP no disponible (Android 10+ y Bluetooth activo)", "L2_NONE"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
     try {

@@ -10,6 +10,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -247,6 +248,21 @@ class BigFileTest {
         val out = ByteArrayOutputStream()
         assertEquals(true, recibe(flujo("msg1", token, data.size, data), out, token, dest, null))
         assertContentEquals(data, dest.readBytes()); assertEquals(1, out.size())
+        dir.deleteRecursively()
+    }
+
+    // S10 (c3): los .part de nombre viejo (safeId) no se reanudan; el barrido los borra solo pasadas 24 h, nunca al instante
+    @Test fun s10BarridoDePartViejos() {
+        val dir = kotlin.io.path.createTempDirectory("s10b").toFile()
+        val viejo = File(dir, "msg1.enc.part").apply { writeBytes(ByteArray(10)) }
+        val viejoOk = File(dir, "msg1.enc.part.ok").apply { writeText("10") }
+        val reciente = File(dir, "msg2.enc.part").apply { writeBytes(ByteArray(10)) }
+        val enc = File(dir, "msg3.enc").apply { writeBytes(ByteArray(10)) }
+        val ahora = System.currentTimeMillis()
+        viejo.setLastModified(ahora - BigFile.PART_KEEP_MS - 60_000); viejoOk.setLastModified(ahora - BigFile.PART_KEEP_MS - 60_000)
+        assertEquals(2, BigFile.barrer(dir, ahora))
+        assertFalse(viejo.exists()); assertFalse(viejoOk.exists())
+        assertTrue(reciente.exists(), "uno en curso no se corta"); assertTrue(enc.exists(), "un archivo terminado no se toca")
         dir.deleteRecursively()
     }
 }

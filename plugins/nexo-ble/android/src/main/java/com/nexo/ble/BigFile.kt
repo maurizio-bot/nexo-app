@@ -54,6 +54,15 @@ object BigFile {
         if (dst.exists()) { src.delete(); throw IllegalStateException("ya existe un archivo con ese id") }
         AtRestStore.moveSynced(src, dst)
     }
+    /** S10 (c3 de la revisora): barrido de trozos a medias de nadie (también los de nombre viejo, safeId(id), que ya no se reanudan):
+     *  solo pasadas 24 h (PART_KEEP_MS), nunca al instante, para no cortar una bajada en curso al actualizar. */
+    fun barrer(dir: File, now: Long = System.currentTimeMillis()): Int {
+        var n = 0
+        (dir.listFiles() ?: emptyArray()).forEach { f ->
+            if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.ok")) && now - f.lastModified() > PART_KEEP_MS && f.delete()) n++
+        }
+        return n
+    }
     fun partHave(dir: File, id: String, now: Long = System.currentTimeMillis()): Long = partHaveOf(encFile(dir, id), now)
     fun partHaveOf(enc: File, now: Long = System.currentTimeMillis()): Long {
         val f = File(enc.path + ".part")
