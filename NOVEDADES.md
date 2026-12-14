@@ -21,7 +21,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguro ante cortes de luz o reinicios: los mensajes y trozos de archivo que llegan se guardan completos antes de darlos por recibidos.
+- Más seguro ante cortes de luz o reinicios: los mensajes, los archivos (también los grandes y los del paso de cuenta) se guardan completos antes de darlos por recibidos; un archivo grande cortado sigue desde lo que de verdad quedó guardado.
 </es-419>
 <!-- /APK -->
 

@@ -97,7 +97,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
             // si ya había trozos guardados (proceso nuevo), se cuentan
             // Grande 15 (cond. 1 de la revisora): solo cuenta un trozo ENTERO y de este índice (una build anterior sin fsync pudo dejarlo
             // vacío o corto tras un corte de luz); el dañado se borra y se vuelve a pedir
-            d.listFiles()?.forEach { it.name.toIntOrNull()?.let { i -> if (i in 0 until f.total) { if (trozoEntero(it, f.msgId, i, f.total)) tx.have.add(i) else it.delete() } } }
+            d.listFiles()?.forEach { it.name.toIntOrNull()?.let { i -> if (i in 0 until f.total) { if (trozoEntero(it, f.msgId, i, f.total)) tx.have.add(i) else { it.delete(); AtRestStore.danados.incrementAndGet() } } } }
             txs[k] = tx
         }
         if (!tx.have.contains(f.idx)) {
@@ -124,7 +124,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
     fun drain(): List<String> { synchronized(lock) {
         val out = ArrayList<String>()
         dir.listFiles()?.filter { it.isDirectory }?.forEach { d ->
-            d.listFiles()?.mapNotNull { f -> f.name.toIntOrNull()?.let { it to f } }?.sortedBy { it.first }?.forEach { (_, f) -> try { desenvolver(f.readText())?.let { out.add(it) } } catch (e: Exception) { } }
+            d.listFiles()?.mapNotNull { f -> f.name.toIntOrNull()?.let { it to f } }?.sortedBy { it.first }?.forEach { (_, f) -> try { val ev = desenvolver(f.readText()); if (ev != null) out.add(ev) else AtRestStore.danados.incrementAndGet() } catch (e: Exception) { AtRestStore.danados.incrementAndGet() } }
             d.deleteRecursively()
         }
         txs.clear(); bytes = 0
