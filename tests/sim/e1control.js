@@ -20,8 +20,9 @@
 //      gana»: candidatos por número y clave; lo que no reconstruye lo descarta AES-GCM al probar).    (rojo con 7b06aa1: buenos=false/false)
 //  F3c el extraño manda antes trozos de TODOS los números (1, 2 y 3) → los buenos entran y se intenta recuperar.
 //                                                                               (rojo con 7b06aa1: buenos=false/false, intentos=0)
-//  F3d tope por número: con los 2 buenos dentro, 4 claves extrañas más para el número 1 → quedan 3 candidatos de ese número (tope), una
-//      línea «[FENIX] … candidatos del fragmento 1» y la combinación de los buenos sigue entre las que se prueban.
+//  F3d tope por número: con los 2 buenos dentro, 21 claves extrañas más para el número 1 → quedan 20 candidatos de ese número (tope; sale
+//      el más nuevo de la ráfaga, no el que llega), una línea «[FENIX] … candidatos del fragmento 1» y la combinación de los buenos sigue
+//      entre las que se prueban. (Antes: 4 extrañas y tope 3; el validador 17:50 pide que el tope no tire al que llega.)
 //  F3e (validador 17:50) 3 claves extrañas para CADA número llegan antes que los 2 buenos → los buenos entran (con el tope lleno no se
 //      tira el que llega) y su combinación está entre las ≤ 300 que se prueban.     (rojo con 24a5977: el bueno sale con «no entra»)
 //  H1 E1 de control con la pública de parts[1] cambiada (misma huella iv + datos) llega ANTES que el bueno → no abre y NO quema la huella:
@@ -261,15 +262,15 @@ const utf8 = (s) => new TextEncoder().encode(s);
     await guardDe(2, share2).answerRecovery('q2', DUENO);
     for (const e of env3.slice(desde)) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
     const nL = logs.length;
-    for (let i = 0; i < 4 && r.F3_con_C1; i++) {
+    for (let i = 0; i < 21 && r.F3_con_C1; i++) {
       const X = await otraClave();
-      const d = await CTL.ctlSealWith({ priv: X.kp.privateKey, pub: X.pub }, 'rec', GUARD, NUEVO, yo, Object.assign({}, trozoM, { share: (90 + i).toString(16).repeat(32).slice(0, 64) }));
+      const d = await CTL.ctlSealWith({ priv: X.kp.privateKey, pub: X.pub }, 'rec', GUARD, NUEVO, yo, Object.assign({}, trozoM, { share: (('0' + (i + 1).toString(16)).slice(-2) + 'e9').repeat(16) }));
       nv.onNet({ k: 'rec', from: GUARD, d }); await sleep(150);
     }
     const pc = (nv.recovery.pieces || {})[DUENO] || {};
     const del1 = Object.keys(pc).filter((k) => pc[k].idx === 1).length;
     const lineaTope = logs.slice(nL).some((l) => /\[FENIX\].*candidatos del fragmento 1/.test(l));
-    ok('F3d_tope_por_numero_con_linea', del1 === 3 && lineaTope && comboBueno(pc), 'del_1=' + del1 + ' linea=' + lineaTope + ' combo_bueno=' + comboBueno(pc));
+    ok('F3d_tope_por_numero_con_linea', del1 === 20 && lineaTope && comboBueno(pc), 'del_1=' + del1 + ' linea=' + lineaTope + ' combo_bueno=' + comboBueno(pc));
   }
 
   // ---------- F3e (CAMBIOS del validador 13-12 17:50): 3 claves extrañas para CADA número llegan ANTES que los 2 buenos ----------

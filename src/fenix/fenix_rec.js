@@ -30,7 +30,11 @@ var NET_RETRY_MS = 30000;   // una petición por internet que no salió (sin red
 // del teléfono nuevo (las dos van en el 'fq') para sellar un trozo «del guardián»: si la primera clave ganara, llegando antes bloquearía
 // la recuperación. Se guardan los de cada clave y se prueban combinaciones (AES-GCM y la pública de identidad descartan lo que no
 // reconstruye). Topes chicos para que un extraño no infle las combinaciones: claves distintas por número y números por clave.
-var REC_MAX_POR_NUM = 3;   // claves distintas para el mismo número de trozo (el bueno y hasta 2 extraños)
+// CAMBIOS del validador 13-12 17:50: con el tope lleno, el que LLEGA no se tira (tirarlo era «el primero gana» con 3 extraños en vez de
+// 1, y al guardián no se le volvía a preguntar). Entra siempre; sale el candidato de ese número que más combinaciones fallidas lleva
+// (empate: el más nuevo, que es el de la ráfaga; el más viejo ya estaba antes que ella) y, si dice ser de un guardián de la lista, se le
+// vuelve a preguntar. _tryRestore1 prueba primero lo que menos ha fallado. Inundar sin parar solo retrasa (INVESTIGACION).
+var REC_MAX_POR_NUM = 20;  // claves distintas para el mismo número de trozo (espera acotada)
 var REC_MAX_POR_CLAVE = 3; // números distintos que trae una misma clave para una cuenta (un guardián tiene uno; uno más por copia nueva)
 // Números distintos entre los candidatos de una cuenta (lo que cuenta para llegar a t)
 function _recNums(pcs) { var v = {}; Object.keys(pcs || {}).forEach(function(k) { v[pcs[k].idx] = 1; }); return Object.keys(v).length; }
@@ -273,11 +277,18 @@ export var fenixRecMixin = {
     if (!pcs[key]) {
       var mismoNum = 0, numsClave = {};
       Object.keys(pcs).forEach(function(k) { if (pcs[k].idx === p.idx) mismoNum++; if ((pcs[k].sk || '') === (sk || '')) numsClave[pcs[k].idx] = 1; });
-      if (mismoNum >= REC_MAX_POR_NUM) { console.warn('[FENIX] Ya tengo ' + mismoNum + ' candidatos del fragmento ' + p.idx + ' de ' + o + ' (de claves distintas): el que dice ser de ' + by + ' no entra'); return; }
       if (Object.keys(numsClave).length >= REC_MAX_POR_CLAVE) { console.warn('[FENIX] La clave que dice ser de ' + by + ' ya trajo ' + REC_MAX_POR_CLAVE + ' fragmentos de ' + o + ': el ' + p.idx + ' no entra'); return; }
-      if (mismoNum) console.warn('[FENIX] Fragmento ' + p.idx + ' de ' + o + ' con otra clave (dice ser de ' + by + '): queda como candidato más; se prueban las combinaciones');
+      if (mismoNum >= REC_MAX_POR_NUM) {
+        var sale = null;
+        Object.keys(pcs).forEach(function(k) { var c = pcs[k]; if (c.idx !== p.idx) return; if (!sale || (c.f || 0) > (pcs[sale].f || 0) || ((c.f || 0) === (pcs[sale].f || 0) && (c.at || 0) > (pcs[sale].at || 0))) sale = k; });
+        var out = pcs[sale], gOut = _nid(out.by);
+        delete pcs[sale];
+        console.warn('[FENIX] Ya tengo ' + mismoNum + ' candidatos del fragmento ' + p.idx + ' de ' + o + ' (de claves distintas): sale el de ' + gOut + ' (' + (out.f || 0) + ' combinaciones fallidas) y entra el que dice ser de ' + by);
+        if (r.gs[o] && r.gs[o][gOut] && r.askedNet[gOut] > 0) r.askedNet[gOut] = 0; // se le vuelve a pedir su trozo
+      } else if (mismoNum) console.warn('[FENIX] Fragmento ' + p.idx + ' de ' + o + ' con otra clave (dice ser de ' + by + '): queda como candidato más; se prueban las combinaciones');
     }
-    pcs[key] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, sk: sk, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net), kb: /^[0-9a-f]{64}$/.test(p.kb || '') };
+    r._at = (r._at || 0) + 1;
+    pcs[key] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, sk: sk, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net), kb: /^[0-9a-f]{64}$/.test(p.kb || ''), at: r._at, f: (pcs[key] && pcs[key].f) || 0 };
     if (/^[0-9a-f]{64}$/.test(p.kb || '')) (r.kbs[o] = r.kbs[o] || {})[p.kb] = 1;
     if (Array.isArray(p.gs)) p.gs.slice(0, 20).forEach(function(g) { g = _nid(g); if (_isNx(g)) (r.gs[o] = r.gs[o] || {})[g] = 1; });
     if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i), op: /^[0-9a-f]{16}$/.test(p.pz.op || '') ? p.pz.op : undefined };
@@ -301,6 +312,8 @@ export var fenixRecMixin = {
     var r = this.recovery, pieces = r.pieces[o], list = Object.keys(pieces).map(function(k) { return pieces[k]; });
     list.sort(function(a, b) { return (b.ep - a.ep) || (a.idx - b.idx); });
     var t = list[0].t, sc = new ShardCrypto();
+    // S2 (validador 17:50): primero lo que menos combinaciones fallidas lleva (lo recién llegado se prueba dentro del tope de 300)
+    list.sort(function(a, b) { return ((a.f || 0) - (b.f || 0)) || (b.ep - a.ep) || (a.idx - b.idx); });
     if (!(t >= 1) || _recNums(pieces) < t) return;
     var kbs = Object.keys(r.kbs[o] || {}).map(_unhex), pz = r.pz[o], kp = null, a2 = null, opEv = null;
     var v2 = list.some(function(p) { return p.r >= 2; });
@@ -346,6 +359,7 @@ export var fenixRecMixin = {
       var cs = fxKeyCandidates(sc.interpAt(pts, 0), kbs, kp);
       for (var c = 0; c < cs.length && !got; c++) { got = await open(cs[c].k); if (got) { K = cs[c].k; cand = cs[c]; } }
       if (got) break;
+      pick.forEach(function(k) { list[k].f = (list[k].f || 0) + 1; }); // combinación fallida: cuenta para cada candidato que la formó
       pick = _nextComboIdx(pick, idxs, t); // siguiente combinación válida (orden lexicográfico)
     }
     if (!got) {
