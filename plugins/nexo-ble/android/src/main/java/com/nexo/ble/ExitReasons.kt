@@ -49,6 +49,16 @@ object ExitReasons {
         reason == CRASH || reason == CRASH_NATIVE || reason == ANR || reason == LOW_MEMORY ||
         reason == INITIALIZATION_FAILURE || reason == EXCESSIVE_RESOURCE_USAGE
 
+    /**
+     * «cierres» (diagnóstico nx1a93dbfe 3358, revisora 14-12): «sin memoria» depende de cómo estaba el proceso al morir
+     * (ApplicationExitInfo.getImportance). En caché (≥ 400, IMPORTANCE_CACHED) Android la cierra para dar memoria a otra: normal. Con
+     * importancia menor (servicio en primer plano 125, a la vista 100…) se pierde el servicio que recibe mensajes: problema. Sin umbrales
+     * de memoria ni de cuenta hasta tener registros crudos. Los demás motivos, como [isProblem] (un fallo siempre es problema).
+     */
+    const val IMPORTANCE_CACHED = 400
+    fun isProblem(reason: Int, importance: Int): Boolean =
+        if (reason == LOW_MEMORY) importance < IMPORTANCE_CACHED else isProblem(reason)
+
     fun clip(s: String?, max: Int): String {
         val t = (s ?: "").replace('\n', ' ').trim()
         return if (t.length <= max) t else t.substring(0, max) + "…"

@@ -165,7 +165,7 @@ internal fun NexoBlePlugin.getExitReasonsImpl(call: PluginCall) {
             for (e in am.getHistoricalProcessExitReasons(context.packageName, 0, 20)) {
                 if (e.timestamp < since) continue
                 val o = JSObject().put("t", e.timestamp).put("reason", e.reason).put("label", ExitReasons.label(e.reason))
-                    .put("problem", ExitReasons.isProblem(e.reason))
+                    .put("problem", ExitReasons.isProblem(e.reason, e.importance)).put("imp", e.importance)
                     .put("fg", e.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
                     .put("pssKb", e.pss).put("rssKb", e.rss)
                 if (!e.description.isNullOrBlank()) o.put("desc", ExitReasons.clip(e.description, 200))
