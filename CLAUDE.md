@@ -65,8 +65,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
   NEXOCHAT, con la cola de paquetes en orden (la memoria guarda reglas, no el estado del trabajo).
 - **Cierre a ~150 000 tokens (revisora, A y B; dueño 13-12 14:01: cada turno relee todo el contexto, a ~350k costaban $13–18 c/u):** medirlo con `get_session` (sin session_id) → `context_usage.used_tokens`; al terminar el paquete en
   curso: TRASPASO, todo subido, candado soltado, crear la sesión siguiente (`create_session`, «Sigue») y avisar en una línea.
-- **Relevo por límite = la anterior queda cerrada (dueño 11-12):** todo subido y candado suelto ANTES del `create_session`; la nueva
-  la archiva al empezar si se puede; si no, la revisora en su vuelta siguiente. Nunca dos sesiones de trabajo abiertas.
+- **Relevo = la anterior se archiva en el MISMO turno (dueño 14-12, manda sobre la del 11-12):** quien abre el relevo de A o de B (la revisora) comprueba que todo está subido y el candado suelto y archiva la sesión anterior en ese mismo turno, justo tras el `create_session`. Nunca dos A ni dos B a la vez.
 - Sin reloj de ausencia ni avisos programados, salvo uno para revisar un CI.
 - **Nunca parado (dueño 10-12, REVISION «Nunca parado», B22):** esperar una zona, el CI o al dueño no es cerrar el turno: se toma el
   Relleno (R1 paquete siguiente en worktree · R2 diagnósticos · R3 seguridad · R4 inestables · R5 documentos · R6 código chico).
