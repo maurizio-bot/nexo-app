@@ -249,7 +249,12 @@ internal fun NexoBlePlugin.processWriteQueue(macNorm: String) {
             if (WriteRetry.shouldFlushStuckQueue(streak)) {
                 writeDropStreak.remove(macNorm)
                 val restantes = synchronized(queue) { val n = queue.size; queue.clear(); n }
-                if (restantes > 0) btErr("flush", "Enlace $macNorm atascado ($streak mensajes seguidos sin salir): suelto $restantes trozo(s) más en cola para no martillarlo (se reintentan por otro camino)")
+                if (restantes > 0) {
+                    btErr("flush", "Enlace $macNorm atascado ($streak mensajes seguidos sin salir): suelto $restantes trozo(s) más en cola para no martillarlo (se reintentan por otro camino)")
+                    // 13-12 (colacruzada, cond. 7, caso hermano): lo soltado detrás (p. ej. trozos del puente de otras sesiones) ya oyó
+                    // «en cola»: mismo aviso que processWriteQueue sin enlace → gw_link reabre esas sesiones
+                    notifyListeners("onLinkQueueLost", JSObject().put("mac", macNorm).put("n", restantes))
+                }
                 // 3262 (COLA 15): y el enlace se cierra para rehacerlo (seguir «abierto» solo daba más 201 hasta el «zombi»)
                 if (WriteRetry.shouldCloseStuckLink(streak)) { closeStuckLink(macNorm); return }
             }

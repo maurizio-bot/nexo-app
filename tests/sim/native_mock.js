@@ -669,6 +669,19 @@ class NativePhone {
           const before = q.items.length;
           q.items = q.items.filter((x) => !(mid && x.tag.mid === mid)); if (!mid) q.items.shift();
           this.stats.droppedMsgs = (this.stats.droppedMsgs || 0) + 1; this.stats.droppedChunks = (this.stats.droppedChunks || 0) + before - q.items.length;
+          // Kotlin #129 (WriteRetry.shouldFlushStuckQueue: 2 mensajes seguidos descartados a la misma dirección): se suelta el resto de
+          // la cola de esa dirección y, 13-12 (colacruzada, cond. 7, caso hermano), se avisa onLinkQueueLost {mac, n}
+          const lkS = fn.tag.lk;
+          if (lkS && !this.opts.colaSinEnlaceSale) {
+            q.streak = q.streak || {}; q.streak[lkS] = (q.streak[lkS] || 0) + 1;
+            if (q.streak[lkS] >= 2) {
+              q.streak[lkS] = 0;
+              const b2 = q.items.length;
+              q.items = q.items.filter((x) => x.tag.lk !== lkS); q.cur = null;
+              const n = b2 - q.items.length;
+              if (n > 0) { this.stats.queueLost = (this.stats.queueLost || 0) + n; this._remLog('ERROR', 'SEND', 'Enlace ' + lkS + ' atascado: suelto ' + n + ' trozo(s) más en cola'); this.emit('onLinkQueueLost', { mac: lkS, n }); }
+            }
+          }
           setTimeout(pump, 15);
         } else setTimeout(pump, fn.tries < 5 ? 15 : 50);
         return;
@@ -688,6 +701,7 @@ class NativePhone {
         return;
       }
       q.items.shift(); q.cur = fn.tag.last ? null : fn.tag.mid;
+      if (q.streak && lk) q.streak[lk] = 0; // salió una escritura: el enlace no está atascado (Kotlin writeDropStreak.remove)
       // Un error al entregar no debe dejar la cola de ese enlace parada para siempre
       setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, delay); }, 10);
     };
