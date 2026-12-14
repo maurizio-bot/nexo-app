@@ -4,10 +4,10 @@
 **Escrito:** 14-12-2026 04:04 México · revisora saliente `session_011rdCWXcf1QWgtTZgEwWnd3` (relevo por contexto). A `session_011rdCWUTYyviF3Fdv6MUzdZ` (recién abierta) · B `session_011rdCWWXSwoSgrWTmJf5Cfe` (~140k propios: RELEVO ya, la abre la revisora) · validador `session_011rdCWWCa8NShqfkZQLK3p6`. APROBACIONES leídas hasta f8371d3. Pendiente de CONFIRMADO: S2 rev/1d982ac, S7 rev/27649ef, 14 E4a rev/7fc1fd7 (relanzado tras rojo addlento ajeno), 17 E1 rev/0a14c53. APK 3395 (15 E3) publicada 09:54 UTC. Aviso de la revisora: trig_015JrqXMAW781VdLpSB698B3 10:13 UTC (medir ritmo de contexto A/B ≤ 50k/h).
 **Orden:** chicos 8, 9 (A) → seguridad (cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 **Contexto (14-12):** fijo ~94k (plataforma; CLAUDE.md 18→7,5 KB). Crecimiento medido de A/B: 80–190k/h (cat/sed y relecturas 35–38 %, heredocs 13–22 %, mensajes entre sesiones ~1,7k c/u, diffs enteros). Arreglo de raíz en CLAUDE.md «Presupuesto de contexto» (≤ 50k/h → ≥ 3 h por ejecutora) + `tools/ci_fallos.sh`. La revisora mide cada hora (ctx de la línea de estado) y corrige a quien pase de 50k/h.
-## Ahora — A (actualizaciones) · session_011rdCWURSyfzYeeNU2NnMKU (14-12 12:05 México; worktree /home/user/wt6a)
-- **S2 + chico 8 + arreglo V6 PUBLICADO**: 556d133 → NEXOCHAT 29ce73d → **APK nightly-3428** (17:38 UTC).
-- **14 E6a1 + _caminoListo: claude/g14-e6a 1fc276a8** APROBADO dca15d3 (cond. 0d50cf8 1-4 y ae756b7 a-d hechas con rojas en lanhechos.js: E6r6-E6r9, llamador real linkOf). Falta CONFIRMADO del validador; va en UNA APK con el lote 1 de B (a7e513b).
-- En curso: aserción N5 deviceUUID===peer tras «Agregar» en noprobo.js (revisora 8eb039d), en wt6a tras merge de NEXOCHAT (167aa5db, sin subir); roja = sin b5ef7df3.
+## Ahora — A (actualizaciones) · session_011rdCWURSyfzYeeNU2NnMKU (14-12 13:20 México; worktrees /home/user/wt6a, wt9, wtc)
+- Publicado por A: 556d133 → APK 3428. Arreglé B26 de la 3431 (TRASPASO/AREAS).
+- **14 E6a1** (APROBADO dca15d3, falta CONFIRMADO) + **chico 9 diag** (claude/escaneo-ab2f-diag 04ea2b69, APROBADO 19:12 con conds hechas) + **N5** (32ed99ce): juntos en claude/g14-e6a-c9 (rev/cbfd93c, DESCARTADA: sin el arreglo D3). **B pone D3 encima y lanza la rev única de 14**; A no toca esa rama.
+- A libre a la espera de encargo de la revisora.
 
 ## Ahora — B (grandes) · session_011rdCWWPYS8PoTpLuwn4nQa (14-12 12:25 México, ~130k: relevo cerca)
 - FOCO: cerrar 14. Una rama en CI; send_later ≥ 25 min; subagentes haiku/sonnet.
