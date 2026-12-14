@@ -22,7 +22,7 @@
 - Luego: 14 E4 roja «archivo atascado con app oculta» (diag. 3363) + diag. 13-12 (WFD con Wi-Fi apagado, «sin camino» con app dormida) → 15 E3 → 16.
 - Avisos pendientes de la saliente: trig_017x4s4KonfhT9M8w8av25Eb (CI NEXOCHAT 3377, 06:38 UTC) y trig_01WAh8xyuaD57wUdApsVuCp1 (rev/46c21a7, 07:05 UTC): van a la sesión archivada, pon los tuyos.
 ## Publicado
-- APK 3370 (tren 8 = S4) verde.
+- APK 3370 (S4) verde 05:17 UTC · **APK 3377 (15 E1) verde ~06:35 UTC**.
 ## Cola (tras lo de Ahora)
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Fuera de S7 y sin cerrar: PIN de diccionario/10+ cifras (APROBACIONES l. 36), P-23, P-19, E-8/P-20.
 ## Esperando al dueño
