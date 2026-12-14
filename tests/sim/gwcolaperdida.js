@@ -8,6 +8,7 @@
 //  M1 simulador (= Kotlin): trozos en la cola de una dirección cuyo enlace cae → onLinkQueueLost {mac, n>0} y no se entregan.
 //  S1 quien presta: sesión abierta por la dirección que cae, con su trozo «e» soltado → se cierra y sale «x» r:1 por la viva en < 3 s.
 //  C1 quien pide: sesión hacia el puente por la dirección que cae → «c» + reabrir en < 3 s.
+//  M2 caso hermano: el vaciado por enlace atascado (2 mensajes seguidos sin salir) también avisa onLinkQueueLost.
 //  N1 contraprueba: el aviso de OTRA dirección (otro contacto) no toca ninguna sesión.
 //  E1 enganche: net_link escucha onLinkQueueLost y lo pasa a gw_link.
 // Uso: node gwcolaperdida.js <dir_build>
@@ -45,6 +46,25 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     ok('M1_sin_onWriteDropped', caidas === 0, 'caidas=' + caidas);
     r.M1_recibidos = recibidos.length;
     try { nA.unload && nA.unload(); nB.unload && nB.unload(); } catch (e) {}
+  }
+
+  // M2 (caso hermano, revisora 13-12): enlace VIVO pero atascado (Kotlin #129: 2 mensajes seguidos descartados → shouldFlushStuckQueue
+  // suelta el resto de la cola): lo soltado también se avisa con onLinkQueueLost {mac, n} (antes solo el onWriteDropped del que falló)
+  {
+    const radio = new Radio();
+    const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:03', { pace: [40, 40] }), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:04', { pace: [40, 40] });
+    [nA, nB].forEach((n) => { radio.add(n); n.load(); });
+    nA._connectClient(nB);
+    const listo = await waitFor(() => { const c = nA.clients.get(norm(nB.address)); return !!(c && c.state === 'connected' && c.rxReady); }, 15000);
+    const perdidas = [];
+    nA.plugin().addListener('onLinkQueueLost', (ev) => perdidas.push(ev));
+    if (listo !== null) {
+      nA.opts.busyFail = 1; // la radio no acepta ni una escritura (enlace atascado)
+      for (let i = 0; i < 5; i++) nA.plugin().sendMessage({ deviceId: nB.address, message: '{"v":1,"type":"ig","op":"e","s":"m2","d":"' + 'y'.repeat(30) + i + '"}' }).catch(() => {});
+    }
+    const t = await waitFor(() => perdidas.length > 0, 9000);
+    ok('M2_atascado_avisa_cola_perdida', listo !== null && t !== null && perdidas[0].mac === norm(nB.address) && perdidas[0].n > 0, JSON.stringify({ listo, t, perdidas }));
+    nA.opts.busyFail = 0;
   }
 
   global.window = global; global.CustomEvent = class { constructor(n, o) { this.type = n; this.detail = o && o.detail; } }; global.dispatchEvent = () => true; global.addEventListener = () => {};
