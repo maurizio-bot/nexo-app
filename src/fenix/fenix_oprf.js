@@ -44,6 +44,11 @@ var DST = 'NEXO-FX-OPRF-V01-P256_XMD:SHA-256_SSWU_RO_';
 var FILE = 'nexo_fenix_oprf.json';       // guardián: dueño → { n, until, seen, kid } (cifrado en reposo por saveToFile)
 var WAIT_MS = 30000, ENROLL_RETRY = 60000, SIN_LIM_MS = 7 * 24 * 3600 * 1000;
 var Fn = p256.Point.Fn;
+// 14-12 (CAMBIOS de la revisora): ¿la evaluación falló POR LA LLAVE (ya no está, KeyMint la invalidó o agotó sus usos, o no tiene límite;
+// mensajes de FenixOprf.kt y del Keystore)? Solo entonces se quita: un error pasajero del Keystore no debe tirar la vía PIN + guardián
+// justo cuando el dueño está recuperando
+var LLAVE_MALA = /sin llave|invalidat|not found|no encontr|KEY_NOT_FOUND|INVALID_KEY_BLOB|sin l[ií]mite|agotad|usage|exhaust/i;
+export function fxOprfFalloLlave(err) { return LLAVE_MALA.test(String((err && (err.message || err.code)) || err || '')); }
 
 function _te(s) { return new TextEncoder().encode(s); }
 function _cat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
@@ -121,6 +126,28 @@ export var fenixOprfMixin = {
     await this._opGuardar();
     console.log('[FENIX] PIN con el guardián: intentos de ' + o + ' a cero (' + why + ')');
   },
+  // Pingeo firmado del dueño → oq: la llave del PIN que tengo para su cuenta ('' = no hay: el dueño la da de alta otra vez) y, EN PERSONA,
+  // sus intentos a cero. 14-12 (CAMBIOS de la revisora): (1) una llave sin lim:true (alta de antes de P-24) no se anuncia: se quita aquí,
+  // con el dueño presente para darla de alta con límite (si no, la vía PIN + guardián solo fallaba al recuperar, ya sin su teléfono);
+  // (2) en persona con usos ya gastados (n > 0) la llave ROTA: el reset del archivo no devuelve los usos del chip y el teléfono nuevo se
+  // la encontraría agotada
+  async _opPing(from, enPersona) {
+    var c = await this._opCont();
+    if (!c) return '';
+    var e = c[from];
+    if (e && e.kid && e.lim !== true) await this._opQuitar(from, 'no tiene límite de usos (alta de antes)');
+    else if (enPersona && e && e.kid && (Number(e.n) || 0) > 0) await this._opQuitar(from, 'ya gastó usos y el reset en persona no los devuelve');
+    if (enPersona) await this._opReset(from, 'el dueño, en persona');
+    e = c[from];
+    return (e && e.lim === true && e.kid) || '';
+  },
+  // Quita la llave de esa cuenta y su kid (el contador se queda): el próximo pingeo dice oq = '' y el dueño la da de alta otra vez
+  async _opQuitar(o, why) {
+    var pl = this._opPl(), c = await this._opCont();
+    if (pl && typeof pl.fxOprfBorrar === 'function') { try { await pl.fxOprfBorrar({ alias: this._opAlias(o) }); } catch (e) {} }
+    if (c && c[o]) { delete c[o].kid; c[o].lim = false; await this._opGuardar(); }
+    console.warn('[FENIX] PIN con el guardián: quito la llave de ' + o + ' (' + why + '); el dueño la da de alta otra vez');
+  },
   async _opBorrar(o) {
     var pl = this._opPl(), c = await this._opCont();
     if (pl && typeof pl.fxOprfBorrar === 'function') { try { await pl.fxOprfBorrar({ alias: this._opAlias(o) }); } catch (e) {} }
@@ -164,7 +191,8 @@ export var fenixOprfMixin = {
     }
     // El TELÉFONO NUEVO: solo tras confirmar en pantalla esa cuenta, por Bluetooth directo, y contando el intento
     var rid = String(p.rid || ''), req = self.requests.get(rid), o = _nid(p.o), rec = self.store.owners[o];
-    if (!req || !req.answered || req.o !== o || req.net || !req.direct || !fxDirect(deviceId, info) || !rec || !rec.op) return no('no');
+    // (14-12: y desde el MISMO enlace por el que llegó la petición: otro teléfono cerca con el rid no gasta los intentos de esa cuenta)
+    if (!req || !req.answered || req.o !== o || req.net || !req.direct || !fxDirect(deviceId, info) || deviceId !== req.deviceId || !rec || !rec.op) return no('no');
     // P-24: sin entrada de esa cuenta (contador dañado o borrado) = bloqueado sin evaluar; entrada de una llave sin límite (alta de antes
     // de P-24 o rechazada) = 'no', se borra la llave y el kid (el pingeo pide al dueño otra alta)
     if (!c[o]) { console.warn('[FENIX] PIN con el guardián: ' + o + ' sin contador (dañado o borrado); bloqueado hasta ver al dueño en persona'); return no('bloq'); }
@@ -184,7 +212,12 @@ export var fenixOprfMixin = {
       req.ch = _hex(_rand(16));
       console.log('[FENIX] PIN con el guardián: intento ' + c[o].n + ' para ' + o + ' (sin prueba de éxito, el siguiente espera ' + Math.round(fxPinEspera(c[o].n) / 60000) + ' min)');
       return self._ctl(deviceId, { type: 'fr', rid: rid, x: r.x, ch: req.ch, until: c[o].until, left: FX_OPRF_MAX - c[o].n });
-    } catch (err) { console.warn('[FENIX] PIN con el guardián: el Keystore no evaluó (' + (err && err.message) + ')'); return no('no'); }
+    } catch (err) {
+      console.warn('[FENIX] PIN con el guardián: el Keystore no evaluó (' + (err && err.message) + ')');
+      // 14-12: llave gastada o borrada en el chip → fuera llave y kid (antes se quedaba el kid: vía muerta en silencio); el pingeo pide alta
+      if (fxOprfFalloLlave(err)) await self._opQuitar(o, 'el chip ya no la evalúa');
+      return no('no');
+    }
   },
 
   // 'fk': prueba de éxito del teléfono nuevo → el intento no cuenta

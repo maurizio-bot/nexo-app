@@ -21,6 +21,14 @@
 //     vía (PIN con Argon2id + Google, o los guardianes): regla del dueño «siempre las dos vías».
 //  E  rotada tras éxito: una prueba de éxito válida ('fk') renueva la llave (la vieja se borra o se crea otra con usos completos):
 //     el dueño de verdad no se queda con una llave casi gastada; una prueba falsa no rota nada.
+// CAMBIOS de la revisora (APROBACIONES 13-12 23:58, S7 código de A), 14-12:
+//  S1 (1) pingeo con una llave de antes de P-24 (entrada sin lim:true): el guardián contesta oq = '' y BORRA esa llave (y su kid), así el
+//     dueño, que está presente, la da de alta otra vez con límite; antes devolvía su kid y la vía PIN + guardián solo fallaba al recuperar.
+//  S2 (2) la evaluación falla POR LA LLAVE (gastada en el chip, borrada por KeyMint): se borra llave + kid y el pingeo pide alta nueva;
+//     un fallo pasajero del Keystore (no de la llave) NO la borra.
+//  S3 (2) reset EN PERSONA con usos ya gastados (n > 0): los usos del chip no vuelven con el reset del archivo, así que la llave ROTA en
+//     ese pingeo (oq = '') y el dueño la da de alta con usos completos; sin usos gastados la llave se queda.
+//  S5 (duda de la revisora) 'fe' del teléfono nuevo solo desde el MISMO enlace por el que llegó la petición (deviceId === req.deviceId).
 // Réplica del Keystore con setMaxUsageCount: el mock de abajo descuenta en cada evaluación y rechaza al llegar a 0 (como KeyMint:
 // «KeyPermanentlyInvalidatedException» / la llave se borra).
 // Uso: node fenixpin24.js <dir_build>
@@ -43,6 +51,10 @@ const { importSrc } = require('./srcmod');
   const llamadasLlave = [];
   let sinLimite = false; // M: un KeyMint que no aplica el límite
   let evaluadas = 0;
+  let fallaPasajera = false; // S2: un error del Keystore que no es de la llave (p. ej. «System error»)
+  if (!global.CustomEvent) global.CustomEvent = class { constructor(n, o) { this.type = n; this.detail = o && o.detail; } };
+  if (!global.dispatchEvent) global.dispatchEvent = () => true;
+  if (!global.addEventListener) global.addEventListener = () => {};
   const ecdh = (priv) => { const e = nodeCrypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(priv, 'hex')); return e; };
   global.Capacitor = { Plugins: { NexoBLE: {
     loadFromFile: async ({ filename }) => (files.has(filename) ? { exists: true, content: files.get(filename) } : { exists: false }),
@@ -56,6 +68,7 @@ const { importSrc } = require('./srcmod');
     },
     fxOprfEvaluar: async (a) => {
       const k = ks.get(a.alias);
+      if (fallaPasajera) { fallaPasajera = false; throw new Error('no evaluó: System error'); }
       if (!k) throw new Error('sin llave');
       if (k.usos !== null) { if (k.usos <= 0) { ks.delete(a.alias); throw new Error('KeyPermanentlyInvalidated: usos agotados'); } k.usos--; }
       evaluadas++;
@@ -74,8 +87,9 @@ const { importSrc } = require('./srcmod');
       store: { owners: { [OWNER]: { op: true, vk: nodeCrypto.randomBytes(32).toString('hex') } } },
       _ctl(dev, o) { ctl.push(JSON.parse(JSON.stringify(o))); },
       _ctlOk: async () => true,
+      _saveStore: async () => {},
     });
-    g.requests.set('rq1', { answered: true, o: OWNER, net: false, direct: true });
+    g.requests.set('rq1', { answered: true, o: OWNER, net: false, direct: true, deviceId: 'AA:BB:CC:DD:EE:01' });
     return { g, ctl };
   };
   const intento = async (G) => { const n0 = G.ctl.length; await G.g._onOprfEval({ type: 'fe', rid: 'rq1', o: OWNER, B: B() }, 'nxnnnnnnnn', 'AA:BB:CC:DD:EE:01', {}); return G.ctl.slice(n0).pop() || {}; };
@@ -140,6 +154,54 @@ const { importSrc } = require('./srcmod');
   const m2 = await intento(G);
   ok('M_llave_sin_limite_no', m2.err === 'no' && evaluadas === 0 && !ks.has(ALIAS), JSON.stringify({ err: m2.err, evaluadas, quedaLlave: ks.has(ALIAS) }));
   sinLimite = false;
+
+  // ---- CAMBIOS 13-12 23:58 (S1, S2, S3, S5) ----
+  const F = await importSrc('fenix/fenix.js');
+  const onPing = Object.getPrototypeOf(F.createFenix({ localNexoId: 'nxgggggggg', localDeviceName: 'G', _foreground: false, getBLEContacts: () => [], ackSystem: { sendFile: async () => {} } }))._onPing;
+  const DIRECTO = 'AA:BB:CC:DD:EE:02', LEJOS = 'lan:nxaaaaaaaa';
+  const ping = async (G, dev) => { const n0 = G.ctl.length; await onPing.call(G.g, { type: 'fp', n: 'p' + clock }, OWNER, dev); return G.ctl.slice(n0).pop() || {}; };
+  const ent = (G) => (G.g._opc && G.g._opc[OWNER]) || {};
+  // S1: alta de antes de P-24 (llave sin límite en el chip, entrada sin lim)
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard();
+  { const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); ks.set(ALIAS, { priv: e.getPrivateKey('hex').padStart(64, '0'), usos: null }); }
+  { const c = await G.g._opCont(); c[OWNER] = { n: 0, until: 0, kid: '0123456789abcdef' }; await G.g._opGuardar(); }
+  const p1 = await ping(G, LEJOS);
+  ok('S1_ping_sin_lim_oq_vacio', p1.oq === '', JSON.stringify({ oq: p1.oq }));
+  ok('S1_ping_sin_lim_borra_llave', !ks.has(ALIAS) && !ent(G).kid, JSON.stringify({ quedaLlave: ks.has(ALIAS), kid: ent(G).kid }));
+  await altaDueno(G);
+  const p1b = await ping(G, LEJOS);
+  ok('S1_alta_nueva_con_limite', ent(G).lim === true && !!ent(G).kid && p1b.oq === ent(G).kid && ks.has(ALIAS) && ks.get(ALIAS).usos === FX_OPRF_MAX, JSON.stringify({ lim: ent(G).lim, oq: p1b.oq, usos: ks.has(ALIAS) ? ks.get(ALIAS).usos : null }));
+  // S2: la llave ya no está en el chip (agotada: KeyMint la borra) → borrar kid; el pingeo pide otra alta
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G);
+  ks.delete(ALIAS);
+  const s2 = await intento(G);
+  const p2 = await ping(G, LEJOS);
+  ok('S2_llave_gastada_borra_kid', s2.err === 'no' && p2.oq === '' && !ent(G).kid, JSON.stringify({ err: s2.err, oq: p2.oq, kid: ent(G).kid }));
+  // S2: fallo pasajero del Keystore (no de la llave) → la llave y su kid se quedan
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G);
+  const kid2 = ent(G).kid; fallaPasajera = true;
+  const s2b = await intento(G);
+  const p2b = await ping(G, LEJOS);
+  ok('S2_fallo_pasajero_conserva', s2b.err === 'no' && !!kid2 && p2b.oq === kid2 && ks.has(ALIAS), JSON.stringify({ err: s2b.err, oq: p2b.oq, kid2, quedaLlave: ks.has(ALIAS) }));
+  // S3: reset en persona con usos gastados → rota; sin usos gastados → se queda
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G);
+  const kid3 = ent(G).kid;
+  const p3a = await ping(G, DIRECTO);
+  ok('S3_en_persona_sin_gastar_conserva', !!kid3 && p3a.oq === kid3 && ks.has(ALIAS), JSON.stringify({ oq: p3a.oq, kid3 }));
+  for (let i = 0; i < 3; i++) { await intento(G); clock += 40 * 24 * 3600 * 1000; }
+  const p3 = await ping(G, DIRECTO);
+  ok('S3_en_persona_con_usos_gastados_rota', p3.oq === '' && !ks.has(ALIAS) && !ent(G).kid && (Number(ent(G).n) || 0) === 0, JSON.stringify({ oq: p3.oq, quedaLlave: ks.has(ALIAS), kid: ent(G).kid, n: ent(G).n }));
+  await altaDueno(G);
+  ok('S3_alta_nueva_usos_completos', ks.has(ALIAS) && ks.get(ALIAS).usos === FX_OPRF_MAX && ent(G).lim === true && !!ent(G).kid && ent(G).kid !== kid3, JSON.stringify({ usos: ks.has(ALIAS) ? ks.get(ALIAS).usos : null, lim: ent(G).lim }));
+  // S5: 'fe' desde otro enlace que el de la petición → 'no' sin evaluar ni contar
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G); evaluadas = 0;
+  { const n0 = G.ctl.length; await G.g._onOprfEval({ type: 'fe', rid: 'rq1', o: OWNER, B: B() }, 'nxnnnnnnnn', 'AA:BB:CC:DD:EE:09', {}); const s5 = G.ctl.slice(n0).pop() || {};
+    ok('S5_fe_de_otro_enlace_no', s5.err === 'no' && evaluadas === 0 && !(Number(ent(G).n) > 0), JSON.stringify({ err: s5.err, evaluadas, n: ent(G).n })); }
 
   Date.now = realNow;
   r.fallos = fallos;

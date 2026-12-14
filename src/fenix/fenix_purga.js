@@ -84,7 +84,18 @@ export var fenixPurgaMixin = {
         var g = segs[i], blob = g.med ? await _load(g.ref) : g.blob;
         if (!blob) continue;
         var raw = _unb64(blob), aad = _aad(me, 'seg:' + g.id);
-        try { await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: aad }, cur, raw.subarray(12)); continue; } catch (e) { /* no es de la vigente */ }
+        var vigente = false;
+        try { await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: aad }, cur, raw.subarray(12)); vigente = true; } catch (e) { /* no es de la vigente */ }
+        if (vigente) {
+          // 14-12 (CAMBIOS de la revisora): un medio ya re-cifrado cuyo msgs no llegó a guardarse (la app murió entre su archivo y
+          // _fxGuardarConCopia) queda con su bh viejo y los guardianes con ok = true: nadie les reenviaría la copia nueva y se quedarían con
+          // la de la llave vieja. Como segPend sigue hasta guardar msgs, esta vuelta lo repara: bh del archivo y a reenviar
+          if (g.med) {
+            var bhA = await _sha(blob);
+            if (bhA !== g.bh) { g.bh = bhA; g.size = blob.length; hechos++; Object.keys(g.holders || {}).forEach(function(h) { g.holders[h].ok = false; }); }
+          }
+          continue;
+        }
         var plain;
         try { plain = await this._segOpen(viejas, blob, g.id); } catch (e) { console.warn('[FENIX] Segmento ' + g.id + ': no abre con ninguna llave; no se re-cifra'); continue; }
         var iv = _rand(12), ct = new Uint8Array(await _subtle().encrypt({ name: 'AES-GCM', iv: iv, additionalData: aad }, enc, _utf8(JSON.stringify(plain))));

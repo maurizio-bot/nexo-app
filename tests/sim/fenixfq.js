@@ -18,6 +18,9 @@
 //  I2 intermediario con sus dos aportes: solo acierta por azar (cada punta se queda con el primer aporte del otro; 10^4 intentos).
 //  Hermanos fc/fy (fenix_entorno.js): no comparan código; el «sí» del teléfono viejo va FIRMADO con su identidad (fy), así que el orden
 //  compromiso→azar→revelar no aplica (nadie en medio puede igualar una firma).
+//  F  (CAMBIOS de la revisora 13-12 23:58, (4); 14-12) si mandar el compromiso falla (q.cP se rechaza), nada queda sin atender: el
+//     guardián lo reintenta él mismo y, si no sale, olvida la petición para que el mismo 'fq' (mismo rid y pk) vuelva a entrar; antes
+//     la promesa rechazada quedaba suelta y la petición no podía reintentar hasta caducar (1 h).
 //  P  (P-23) el nombre que trae la petición se muestra como «dice llamarse» (unverified), no como identidad.
 //  Contrato: fxSas(ng, nn, rid, pk, guardián) en fenix_pure; guardián _onRecoveryCommitReply (fqr); teléfono nuevo _onRecoveryCommit (fqc)
 //  y _onRecoveryNonce (fqn); gancho _sasFor; answerRecovery(rid, dueño, true) = «el código coincide».
@@ -181,6 +184,27 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
   }
   ok('I2_solo_por_azar', vueltas === 10000 && aciertos <= 1, 'aciertos=' + aciertos + '/' + vueltas);
+
+  // F: el compromiso no sale (q.cP rechazada)
+  const sueltas = []; const alSoltar = (e) => sueltas.push(String(e && e.message || e)); process.on('unhandledRejection', alSoltar);
+  const Fq = mkGuard(); eventos.length = 0;
+  let fallar = 1; const ctlF = Fq.g._ctl;
+  Fq.g._ctl = function (dev, o) { if (o.type === 'fqc' && fallar > 0) { fallar--; throw new Error('enlace caído'); } return ctlF.call(this, dev, o); };
+  Fq.g._onRecoveryRequest({ type: 'fq', rid: 'rf1', pk: PV, nm: 'Ana' }, 'nxcccccccc', 'CC:05', {});
+  await sleep(2500);
+  ok('F_reintenta_el_compromiso', fqcDe(Fq.ctl, 'rf1').length === 1 && sueltas.length === 0, JSON.stringify({ fqc: fqcDe(Fq.ctl, 'rf1').length, sueltas }));
+  // nunca sale: la petición se olvida y el MISMO fq vuelve a entrar (con su compromiso)
+  const Fz = mkGuard(); eventos.length = 0;
+  let siempre = true; const ctlZ = Fz.g._ctl;
+  Fz.g._ctl = function (dev, o) { if (o.type === 'fqc' && siempre) throw new Error('enlace caído'); return ctlZ.call(this, dev, o); };
+  Fz.g._onRecoveryRequest({ type: 'fq', rid: 'rf2', pk: PV, nm: 'Ana' }, 'nxcccccccc', 'CC:06', {});
+  await sleep(4000);
+  const olvidada = ![...Fz.g.requests.keys()].some((k) => k.indexOf('rf2') === 0) && evReq().some((x) => String(x.rid).indexOf('rf2') === 0 && x.done === true);
+  siempre = false;
+  Fz.g._onRecoveryRequest({ type: 'fq', rid: 'rf2', pk: PV, nm: 'Ana' }, 'nxcccccccc', 'CC:06', {});
+  await sleep(300);
+  ok('F_sin_salir_se_olvida_y_reintenta', olvidada && fqcDe(Fz.ctl, 'rf2').length === 1 && sueltas.length === 0, JSON.stringify({ olvidada, fqc: fqcDe(Fz.ctl, 'rf2').length, sueltas }));
+  process.removeListener('unhandledRejection', alSoltar);
 
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';

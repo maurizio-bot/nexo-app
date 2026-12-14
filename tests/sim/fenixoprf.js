@@ -9,7 +9,8 @@
 //     (antes de este cambio, sí: era probar PINs en una GPU); con la llave del Keystore (lo que no sale) sí: la construcción es correcta.
 //  R  recuperación en N: PIN malo → B cuenta (n=1, 15 min) y N dice pin_bad; en la espera, B ni evalúa; reiniciar B no borra la cuenta;
 //     PIN bueno → abre (misma llave que A) y la prueba de éxito pone a B a cero; una prueba falsa no; 10 fallos → bloqueo (ni el PIN
-//     bueno abre) hasta que A vuelve a estar con B en persona (pingeo firmado por Bluetooth directo) → a cero.
+//     bueno abre) hasta que A vuelve a estar con B en persona (pingeo firmado por Bluetooth directo) → a cero; R8b (14-12) y como los
+//     usos del chip ya se gastaron, B rota la llave en ese pingeo y A la da de alta otra vez.
 //  C  rotación: A pide 'fd' con `hasta` a los guardianes de la época vieja; con la época nueva ya entregada, B la conserva; un 'fd'
 //     que sí la cubre borra lo guardado Y la llave del Keystore de esa cuenta.
 // Uso: node fenixoprf.js <dir_build>
@@ -196,7 +197,11 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
   await fxN().recoveryPin('24681357');
   r.R7_bloqueo = cont().n === 10 && last().state === 'pin_blocked' && gotK === null;
   // A con B en persona (pingeo firmado por Bluetooth directo) → a cero
+  const kidR8 = (fxA().pz && fxA().pz.op && fxA().pz.op.kid) || '';
   r.R8_dueno_en_persona_s = await waitFor(() => cont().n === 0, 40000);
+  // 14-12 (CAMBIOS de la revisora): el reset en persona no devuelve los usos que el chip ya gastó (10 aquí): B rota la llave en ese
+  // pingeo y A la da de alta otra vez con usos completos (como R5b)
+  r.R8b_rota_y_realta_s = await waitFor(() => !!(fxA().pz && fxA().pz.op && fxA().pz.op.kid !== kidR8 && recB() && recB().op === fxA().pz.op.kid && nat.B.keystore.has(alias)), 150000);
 
   // ---------- C: rotación ----------
   r.C1_fd_hasta_a_todos = logs.some((l) => /\[A\].*le pido borrar lo de la época vieja.*ya tiene la nueva/.test(l)) && logs.some((l) => /\[B\].*rotó de época: ya tengo la v/.test(l));

@@ -14,6 +14,10 @@
 //     re-cifran con la llave vigente (contrato: `fenix._segRecifrar()`, idempotente, lo llama la vuelta tras rotar). Si la app muere a la
 //     mitad (el guardado de los segmentos falla), al volver (cargar de los archivos) TODOS los segmentos se abren; y tras otra rotación
 //     y el re-cifrado completo, también (la llave vieja no se suelta mientras quede un segmento cifrado con ella; misma regla que I2).
+//  Q7 (CAMBIOS de la revisora 13-12 23:58, (3); 14-12) corte ENTRE reescribir el archivo de un medio y guardar los segmentos: al volver,
+//     el medio ya abre con la llave vigente, pero los segmentos guardados aún tienen su bh viejo y sus guardianes con ok = true; sin
+//     arreglo nadie le reenvía la copia nueva y el guardián se queda con la de la llave vieja (que luego se suelta). Tras el re-cifrado
+//     de la vuelta: bh = el del archivo vigente y los guardianes con ok = false (reciben la nueva).
 //  Q5 al cargar con un archivo de llaves viejo de 8 (de antes del arreglo), el estado no recupera más de 1 anterior.
 // Uso: node fenixp18.js <dir_build>
 'use strict';
@@ -98,6 +102,29 @@ const { importSrc } = require('./srcmod');
   if (g2.state) { g2.state.ep = 2; await g2._resplit(el, 'Q6 rotación 2'); await g2._saveState(); if (typeof g2._segRecifrar === 'function') await g2._segRecifrar(); await g2._saveState(); }
   rc = await recarga();
   ok('Q6_tras_otra_rotacion_todos_abren', tieneRecifrar && rc.total === 3 && rc.abren === 3 && ((rc.g2.state && rc.g2.state.oldKs) || []).length <= 1, JSON.stringify({ abren: rc.abren, total: rc.total, oldKs: ((rc.g2.state && rc.g2.state.oldKs) || []).length }));
+
+  // Q7: corte entre el archivo del medio y el guardado de los segmentos
+  files.clear();
+  const U = await importSrc('fenix/fenix_util.js');
+  const m = F.createFenix(ble); m.roto = {}; m._ros = async () => null;
+  m._account = async () => ({ identity: { pub: 'x' }, contacts: [], salt: String(clock) + Math.random() });
+  await m._start(2);
+  const km = m.state.k, idm = 'dq7medio01', ref = U._medFile(idm);
+  const blobM = await sellar(km, idm, { v: 1, kind: 'med', msgId: 'mq7', payload: 'aGVsbG8=' });
+  files.set(ref, blobM);
+  m.msgs = { v: 1, lastTs: clock, recent: [], segs: [{ id: idm, ts: clock, n: 1, med: 1, ref, size: blobM.length, bh: await U._sha(blobM), holders: { [G1]: { ok: true } } }], lastSegAt: clock };
+  await m._saveMsgs(); await m._saveState();
+  m.state.ep = 3; await m._resplit(el, 'Q7 rotación'); await m._saveState();
+  global.Capacitor.Plugins.NexoBLE.saveToFile = async (a) => { if (String(a.filename).indexOf(String(m._fxFiles.msgs).replace(/\.json$/, '')) === 0) throw new Error('la app murió'); return saveOrig(a); };
+  try { await m._segRecifrar(); } catch (e) { /* murió */ }
+  global.Capacitor.Plugins.NexoBLE.saveToFile = saveOrig;
+  const medioReescrito = files.get(ref) !== blobM;
+  const rm = await recarga(); const m2 = rm.g2; m2._ros = async () => null; m2._account = m._account; m2.roto = {};
+  if (m2.state) await m2._segRecifrar();
+  const gm = ((m2.msgs && m2.msgs.segs) || []).find((x) => x.id === idm) || {};
+  const bhArchivo = files.has(ref) ? await U._sha(files.get(ref)) : null;
+  ok('Q7_corte_medio_guardian_recibe_la_nueva', medioReescrito && !!bhArchivo && gm.bh === bhArchivo && gm.holders && gm.holders[G1] && gm.holders[G1].ok === false,
+    JSON.stringify({ medioReescrito, bhAlDia: gm.bh === bhArchivo, ok: gm.holders && gm.holders[G1] && gm.holders[G1].ok }));
 
   Date.now = realNow;
   r.fallos = fallos;

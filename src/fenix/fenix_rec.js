@@ -24,6 +24,7 @@ import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos
 
 var NET_BLOB_MAX = 20000;   // por el buzón de internet (eventos de ~60 KB) la copia solo va si es pequeña; la trae el de en persona
 var NET_RETRY_MS = 30000;   // una petición por internet que no salió (sin red) se reintenta
+var FQ_COMMIT_TRIES = 3, FQ_COMMIT_WAIT = 1000; // 14-12: el compromiso (fqc) que no sale se reintenta (1 s, 2 s) antes de olvidar la petición
 var FQ_TTL = 600000;        // S7a: una petición sin contestar vale 10 min (comparar el código, o dictarlo por teléfono)
 var PINLOCK_FILE = 'nexo_fenix_pinlock.json'; // 07-12: PIN equivocados seguidos y hasta cuándo esperar { n, until, seen }
 
@@ -64,13 +65,29 @@ export var fenixRecMixin = {
     this.requests.set(rid, req);
     console.log('[FENIX] Un teléfono nuevo (' + from + ') pide recuperar una cuenta ' + (net ? 'por internet' : direct ? 'en persona (Bluetooth directo)' : 'de cerca, sin enlace directo') + ': le mando el compromiso del código');
     this._fqEvent(req); // la tarjeta sale ya, «esperando su código» (un teléfono sin esta versión no lo manda nunca: debe actualizar)
-    req.cP = this._fqCommit(req);
+    req.cP = this._fqCommitSeguro(req);
+  },
+
+  // 14-12 (CAMBIOS de la revisora): antes la promesa del compromiso podía rechazarse suelta y la petición quedaba atascada (el mismo 'fq' se
+  // ignora por repetido) hasta caducar. Ahora nunca se rechaza: se reintenta y, si no sale, la petición se olvida (la tarjeta se cierra)
+  // para que el mismo 'fq' vuelva a entrar con un compromiso nuevo
+  async _fqCommitSeguro(req) {
+    for (var i = 0; i < FQ_COMMIT_TRIES; i++) {
+      try { await this._fqCommit(req); return; } catch (e) {
+        console.warn('[FENIX] El compromiso de la petición ' + req.key + ' no salió (' + (e && e.message) + ')' + (i + 1 < FQ_COMMIT_TRIES ? ': reintento' : ''));
+      }
+      if (i + 1 < FQ_COMMIT_TRIES) await new Promise(function(r) { setTimeout(r, FQ_COMMIT_WAIT * (i + 1)); });
+      if (req.answered || this.requests.get(req.key) !== req) return; // contestada u olvidada mientras tanto
+    }
+    req.c = null; req.answered = true;
+    if (this.requests.get(req.key) === req) this.requests.delete(req.key);
+    this._fqEvent(req);
   },
 
   // (2) Ng nuevo para ESTA petición (nunca reusado) y solo su compromiso, atado a su rid, su pk y a mí
   async _fqCommit(req) {
-    req.ng = _b64(_rand(16));
-    req.c = await fxCommit(req.ng, req.rid0, req.pk, this.me());
+    // (si ya estaba comprometido y solo falló el envío, se reenvía el MISMO: el teléfono nuevo se queda con el primer compromiso)
+    if (!req.c) { req.ng = _b64(_rand(16)); req.c = await fxCommit(req.ng, req.rid0, req.pk, this.me()); }
     await this._fqSend(req, { type: 'fqc', rid: req.rid0, c: req.c });
   },
 
