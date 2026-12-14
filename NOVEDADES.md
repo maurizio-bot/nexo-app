@@ -22,6 +22,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
 - Envíos y confirmaciones evitan el Wi-Fi o internet que va mal si hay otro camino bueno.
 </es-419>
 <!-- /APK -->

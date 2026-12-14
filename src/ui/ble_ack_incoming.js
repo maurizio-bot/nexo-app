@@ -3,6 +3,22 @@ import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DE
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
 import { afterArrivals } from './llegadas.js'; // dueño 09-12: la sincronía arranca después de que entre lo recibido
+// palomitas (k) (diag. dueño 14-12 20:25 UTC, S23: «sin firma válida o vencida (vencida o desconocida)» y la sincronía no converge): el
+// número del pedido vivía 2 min y solo en memoria; la respuesta por relés llega más tarde o tras reiniciar/actualizar la app. La frescura
+// la da el número de UN SOLO USO firmado (como un reto de TLS/Noise), no un reloj corto: se guarda en disco 24 h y se borra al usarlo.
+var SS_TTL = 24 * 3600 * 1000, SS_KEY = 'nexo_ss_nonces_v1';
+function _ssLoad(self) {
+  if (self._ssNonces) return;
+  self._ssNonces = new Map(); if (!self._ssUsed) self._ssUsed = new Map();
+  try {
+    var o = JSON.parse((window.localStorage && window.localStorage.getItem(SS_KEY)) || '{}'), now = Date.now();
+    Object.keys(o.p || {}).forEach(function(k) { var l = (o.p[k] || []).filter(function(w) { return w && typeof w.n === 'string' && now - w.at <= SS_TTL; }).slice(-8); if (l.length) self._ssNonces.set(k, l); });
+    Object.keys(o.u || {}).forEach(function(k) { if (!self._ssUsed.has(k)) self._ssUsed.set(k, (o.u[k] || []).slice(-16)); });
+  } catch (e) {}
+}
+function _ssSave(self) {
+  try { var p = {}, u = {}; (self._ssNonces || new Map()).forEach(function(v, k) { p[k] = v; }); (self._ssUsed || new Map()).forEach(function(v, k) { u[k] = v; }); window.localStorage.setItem(SS_KEY, JSON.stringify({ p: p, u: u })); } catch (e) {}
+}
 // Métodos de BleAckSystem: RECEPCIÓN: trozos que llegan, armado, NACK y ack de bloque, sincronía de sesión.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 // (e) 08-12: memoria que tienen los mensajes a medias (los trozos guardados, `mem`) de un enlace y de todos
@@ -726,15 +742,16 @@ export const ackIncoming = {
     // y uno solo: al pedir la sincronía dos o tres veces seguidas (al conectar, al volver la app, por cada enlace) cada pedido pisaba al
     // anterior, y la dirección del enlace no siempre se escribe igual al pedir y al contestar. Ahora se guardan los números pendientes por
     // CONTACTO (varios, 2 min cada uno) y la respuesta vale si firma cualquiera de ellos; cada número sirve una sola vez.
-    var list = (this._ssNonces && this._ssNonces.get(nx)) || [], now = Date.now(), n = String(msg.n || '');
-    var want = list.filter(function(w) { return w.n === n && now - w.at <= 120000; })[0];
+    _ssLoad(this);
+    var list = this._ssNonces.get(nx) || [], now = Date.now(), n = String(msg.n || '');
+    var want = list.filter(function(w) { return w.n === n && now - w.at <= SS_TTL; })[0];
     // 06-12 (diag. manual S24 3226 19:05 y automático 3212 14:35: «sin firma válida o vencida» al volver a la app para 3 contactos, con
     // la sincronía del mismo contacto hecha 40 ms después): el registro no decía POR QUÉ. Ahora lo dice (msg._why): «repetida» = ese
     // número ya se usó con una respuesta buena (llegó dos veces: relé + lo recibido en segundo plano, o dos caminos): la sincronía ya
     // se hizo y no se vuelve a pedir; «vencida o desconocida» = número de hace > 2 min o de antes de reiniciar la app; «sin firma».
     if (!want) { var used = this._ssUsed && this._ssUsed.get(nx); msg._why = used && used.indexOf(n) >= 0 ? 'repetida' : 'vencida o desconocida'; return Promise.resolve(false); }
     if (!msg.a) { msg._why = 'sin firma'; return Promise.resolve(false); }
-    this._ssNonces.set(nx, list.filter(function(w) { return w !== want && now - w.at <= 120000; })); // una sola vez
+    this._ssNonces.set(nx, list.filter(function(w) { return w !== want && now - w.at <= SS_TTL; })); _ssSave(this); // una sola vez (también tras reiniciar)
     var self = this;
     var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z + (msg.x ? '|x' + msg.x : '') : ''; // S1: el resumen entra en la firma (S2/S3: y la versión)
     return this._whenMyNx().then(function(me) {
@@ -746,6 +763,7 @@ export const ackIncoming = {
     if (!this._ssUsed) this._ssUsed = new Map();
     var u0 = (this._ssUsed.get(nx) || []).slice(-15); u0.push(n); this._ssUsed.set(nx, u0);
     if (this._ssUsed.size > 200) this._ssUsed.delete(this._ssUsed.keys().next().value);
+    _ssSave(this);
   },
   sendSessionSync(deviceId, peerNexoId) {
     var self = this;
@@ -755,14 +773,15 @@ export const ackIncoming = {
       afterArrivals(self.ble, 'sincronía con ' + peerNexoId).then(function() { return Promise.all([window.vaultLoadMessages(peerNexoId), self._syncSummary(peerNexoId, 0).catch(function() { return null; })]); }).then(function(rr) {
         var msgs = rr[0], S1 = rr[1];
         myLastSeq = _maxSeqFromPeer(msgs);
-        // C-N10: número al azar que la respuesta («sr») tiene que firmar (uno por enlace; vale 2 min)
+        // C-N10: número al azar que la respuesta («sr») tiene que firmar (por contacto; un solo uso, guardado 24 h: palomitas (k))
         var n = Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(8)), function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-        if (!self._ssNonces) self._ssNonces = new Map();
+        _ssLoad(self);
         var snx = _normId(peerNexoId), now0 = Date.now();
-        var pend = (self._ssNonces.get(snx) || []).filter(function(w) { return now0 - w.at <= 120000; }).slice(-7);
+        var pend = (self._ssNonces.get(snx) || []).filter(function(w) { return now0 - w.at <= SS_TTL; }).slice(-7);
         pend.push({ n: n, at: now0 });
         self._ssNonces.set(snx, pend);
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
+        _ssSave(self);
         var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n };
         if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
         try { var pl = self._syncPulling && self._syncPulling(snx); if (pl && !pl.told) { ssObj.p = 1; pl.told = true; } } catch (eP) {} // deslizar: el otro también va hasta igual

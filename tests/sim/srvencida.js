@@ -51,9 +51,23 @@ const logs = [];
   ack._ssNonces = ack._ssNonces || new Map(); ack._ssNonces.set(NX4, [{ n: 'cccccccccccccccc', at: Date.now() }]);
   const okBad = await ack._srSigned('net:' + NX4, NX4, { n: 'cccccccccccccccc', l: 0, a: 'falsa' });
   r.mal_firmada_no_marca = okBad === false && !((ack._ssUsed && ack._ssUsed.get(NX4)) || []).includes('cccccccccccccccc');
+  // palomitas (k) (diag. dueño 14-12 20:25 UTC S23): la respuesta por relés llega > 2 min después o tras reiniciar la app; el número
+  // firmado de un solo uso vale 24 h y sobrevive al reinicio (se llega a mirar la firma, no «vencida»). Contra: > 24 h sí vence; repetido no.
+  const NX5 = 'nx1e50dddd', NX6 = 'nx1e50eeee', NX7 = 'nx1e50ffff';
+  ack._ssNonces.set(NX5, [{ n: 'dddddddddddddddd', at: Date.now() - 130000 }]);
+  const m5 = { n: 'dddddddddddddddd', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX5, NX5, m5);
+  r.k_130s_mira_firma = m5._why === 'firma que no cuadra';
+  ack._ssNonces.set(NX6, [{ n: 'eeeeeeeeeeeeeeee', at: Date.now() - 60000 }]); ack._ssUsedNote(NX6, 'ffffffffffffffff');
+  ack._ssNonces = null; ack._ssUsed = null; // reinicio: solo queda lo guardado en disco
+  const m6 = { n: 'eeeeeeeeeeeeeeee', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX6, NX6, m6);
+  const m6r = { n: 'ffffffffffffffff', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX6, NX6, m6r);
+  r.k_reinicio_mira_firma = m6._why === 'firma que no cuadra' && m6r._why === 'repetida';
+  (ack._ssNonces = ack._ssNonces || new Map()).set(NX7, [{ n: '7777777777777777', at: Date.now() - 25 * 3600 * 1000 }]);
+  const m7 = { n: '7777777777777777', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX7, NX7, m7);
+  r.k_25h_vence = m7._why === 'vencida o desconocida';
   ack._contactOf = realContactOf;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.repedidas === 1 && r.a_quien === DEV + '|' + NX && r.repetida_no_repide && r.vencida_repide_con_motivo && r.mal_firmada_no_marca && !r.errores.length;
+  const ok = r.repedidas === 1 && r.a_quien === DEV + '|' + NX && r.repetida_no_repide && r.vencida_repide_con_motivo && r.mal_firmada_no_marca && r.k_130s_mira_firma && r.k_reinicio_mira_firma && r.k_25h_vence && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SRVENCIDA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
