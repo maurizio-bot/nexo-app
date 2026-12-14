@@ -1,5 +1,9 @@
 **Regla de Maurizio, sin excepciones: revisora, A, B y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Va en el prompt de cada relevo. Entre sesiones: commits y TRASPASO.md, nunca mensajes que pidan permiso al dueño.**
 
+**Pruebas (dueño 14-12, a la fuerza por `tests/sim/solo_ci.js`):** (1) en local el ÚNICO comando de prueba es `node tests/sim/zona.js` (ej.: `cd /home/user/nexo-app && node tests/sim/zona.js`); prepush.js, ci.js, fenix.js y toda prueba suelta salen con error fuera del CI.
+(2) El CI de `rev/*` (lo lanza `node tests/sim/subir.js revisar`) corre la batería completa en 12 partes + Kotlin + APK de prueba; NEXOCHAT solo publica.
+(3) Nada espera en bucle (ni espera.js, ni sleep, ni sondeo): lanzado el CI, `send_later` para su aviso y al instante el siguiente pendiente.
+
 **Órdenes del dueño 14-12 (revisora):** (1) antes de cerrar CADA turno, `list_events` de A y B; si alguno escribió texto en el chat, se corrige en ese mismo turno. (2) Cada relevo lleva en su prompt: regla «.», pruebas solo con zona.js, una sola A y una sola B (la anterior se archiva en el mismo turno) y relevo a 150 000 tokens. (3) Presupuesto: máximo 11 % del límite semanal por día; nada de sesiones duplicadas, contextos > 150 000, prepush completo ni rojos en CI por falta de zona.
 
 **Reparto del dueño 14-12 (manda sobre «Dos ejecutores»):** (1) trenes continuos: A y B nunca esperan; al lanzar el CI de su paquete toman al instante el siguiente; cada tren junta todo lo APROBADO y del mismo color. (2) A = actualizaciones: S7, cola cruzada, S2, pendientes chicos/medianos (enlace BT «no probó», escaneo de tablet, gancho de silencio, NOVEDADES 3323), luego btoffpromesa, cierres y S6. (3) B = grandes en paralelo: al cerrar S4, diseño (en `docs/diseños_grandes/`) y luego código en ramas propias de 14 (un solo decisor de caminos), 15 (migración I2) y 16 (lote 2 de auditoría); la revisora revisa, el validador confirma los de caminos, entran al siguiente tren. (4) Sólido, sin parches: causa raíz, roja primero, zona.js verde antes del CI; un CI rojo se relanza solo tras su causa raíz. (5) Máx. 11 % del semanal por día; una revisora, una A, una B; relevo a 150 000 archivando la anterior en el mismo turno.
@@ -84,7 +88,7 @@ secciones). Este archivo solo resume y remite; si algo choca, se corrige allá y
 - **Pruebas locales = SOLO `zona.js`** (grafo de imports, tope 5 min); el `prepush.js` completo NO se corre en local: lo corre el CI de `rev/*` (`subir.js revisar`).
 - **Ciclo:** `candado.js tomar` → «roja antes» → `zona.js` verde antes de cada commit → push a la rama → NOVEDADES →
   `subir.js revisar` (CI de `rev/*`) → `send_later` 45 min + `ci_aviso.js <trigger_id>` → verde + lista de casos y APROBADO de la revisora (+ CONFIRMADO si es seguridad/cifrado/firmas/puente/caminos; REVISION Estándar 10): `subir.js publicar <sha>` → `send_later`
-  10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Esperar solo con `espera.js` (B18) · publicar lo verde ANTES de revisar
+  10 min. Rojo = arreglo de raíz en ≤ 30 min o revertir. Nada espera en bucle (línea 5) · publicar lo verde ANTES de revisar
   otra (B17) · una zona a la vez (B20) · APK verde → TRASPASO y AREAS a NEXOCHAT `[skip ci]` en ≤ 15 min, «### APK N» con el
   paquete siguiente (B26). Tocar los bloqueos (B5) en modo automático se niega: pedir el modo «Default».
 - **Solo docs o herramientas que no tocan la app: `[skip ci]` (sin APK; push directo a NEXOCHAT solo así). Código de la app: `subir.js`.**
