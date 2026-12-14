@@ -12,7 +12,7 @@ export function agCorto(id) {
 export function agAbrir() {
   t0 = Date.now(); vistos.clear();
   if (timer) clearTimeout(timer);
-  timer = setTimeout(agResumen, RESUMEN_MS);
+  timer = setTimeout(function() { agResumen(true); }, RESUMEN_MS);
 }
 
 // una vez por etapa y teléfono (los reintentos llevan su número en la etapa: `reintento1`, `reintento2`…)
@@ -32,14 +32,18 @@ export function agEtapa(id, e, extra) {
   } catch (x) { /* el diagnóstico nunca frena «Agregar» */ }
 }
 
-// al cerrar el panel o a los 120 s: una línea por teléfono con la etapa donde se quedó
-export function agResumen() {
+// ¿ese teléfono/enlace ya pasó por esa etapa? (para `identificado`: solo si antes estuvo «identificando»)
+export function agTiene(id, e) { var v = vistos.get(agCorto(id)); return !!(v && v.e.some(function(x) { return x.e === e; })); }
+
+// al cerrar el panel o a los 120 s: una línea por teléfono con la etapa donde se quedó. A los 120 s con el panel abierto (`sigue`)
+// solo lo cuenta: no reinicia el reloj ni lo visto (revisora 19:12, 3)
+export function agResumen(sigue) {
   try {
     if (timer) { clearTimeout(timer); timer = null; }
     vistos.forEach(function(v, k) {
       var u = v.e[v.e.length - 1];
       console.log('[AGREGAR] ' + k + ' resumen: ' + v.e.map(function(x) { return x.e + '+' + x.t; }).join(' ') + ' · se quedó en ' + (u ? u.e : '?')); // i18n-ok: registro
     });
-    vistos.clear(); t0 = 0;
+    if (!sigue) { vistos.clear(); t0 = 0; }
   } catch (x) { /* */ }
 }

@@ -71,7 +71,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.N6_A = eA.join(','); r.N6_B = eB.join(',');
   const enOrden = (l, q) => q.every((x, i) => l.indexOf(x) >= 0 && (i === 0 || l.indexOf(x) > l.indexOf(q[i - 1])));
   r.N6_agregar_etapas = enOrden(eA, ['visto', 'fila', 'pulso', 'sol1', 'acc_llega']) && enOrden(eB, ['req_llega', 'acc_sale'])
-    && new Set(eA).size === eA.length && !ag('A').concat(ag('B')).some((l) => l.indexOf(idA) >= 0 || l.indexOf(idB) >= 0);
+    && new Set(eA).size === eA.length && new Set(eB).size === eB.length && !ag('A').concat(ag('B')).some((l) => l.indexOf(idA) >= 0 || l.indexOf(idB) >= 0);
   // N2 un texto de A llega a B por ese mismo Bluetooth
   const openChat = async (p, name) => { const row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((x) => (x.querySelector('.ble-contact-name') || {}).textContent === name); click(p.win, row); await sleep(500); return !!row; };
   const sendText = (p, t) => { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); };

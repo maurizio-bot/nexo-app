@@ -105,14 +105,14 @@ export const BLE_NEARREQ_METHODS = {
     if (!dev || /^net:/i.test(String(dev))) { agEtapa(nx, ag, 'sin_enlace_bt'); return Promise.resolve(false); }
     return initE2E().then(function() {
       var pk = e2eMyPublicKey();
-      if (!pk || !self.localNexoId) return false;
+      if (!pk || !self.localNexoId) { agEtapa(nx, ag, !pk ? 'sin_mi_llave' : 'sin_mi_nexo_id'); return false; } // revisora 19:12 (2)
       var mp = myProfile();
       var pkt = { v: 1, type: 'nq', k: kind, from: _normId(self.localNexoId), pk: pk, nm: String(self.localDeviceName || '').substring(0, 40) };
       var ph = maskPhone(mp.phone), em = maskEmail(mp.email);
       if (ph) pkt.ph = ph;
       if (em) pkt.em = em;
       return Promise.resolve(self._sendMessageNative(dev, JSON.stringify(pkt), null)).then(function() { agEtapa(nx, ag, 'enviado'); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
-    }).catch(function() { agEtapa(nx, ag, 'sin_llave'); return false; });
+    }).catch(function(e) { agEtapa(nx, ag, 'fallo_e2e=' + String((e && (e.code || e.name)) || 'sin_codigo').slice(0, 24)); return false; });
   },
 
   // Agregar de verdad a un teléfono cercano (lo que antes hacía el «+» al momento): contacto, su llave y su paquete del kx
