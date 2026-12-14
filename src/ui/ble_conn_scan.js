@@ -40,7 +40,7 @@ export const BLE_CONN_SCAN = {
         self._scanOn(true);
         return r;
       }).catch(function(e) {
-        if (/desactivad|disabled|turned off|not enabled|bluetooth.*off/i.test(String((e && e.message) || ''))) { self._noteBtOff(); return; }
+        if (self._btOffErr(e)) return;
         console.warn('[BLEInterface] Auto-scan fallo:', e && e.message);
       });
   },

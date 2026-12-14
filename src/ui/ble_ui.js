@@ -142,18 +142,18 @@ export const BLE_UI_METHODS = {
         }
         self.updateVisibilityButton();
         return Promise.resolve();
-      }).catch(function(err) {});
+      }).catch(function(err) { self._btOffErr(err); });
     } else { permsReady = true; }
     if (!permsReady) return Promise.resolve();
     if (!self.nativePlugin) return Promise.resolve();
     var promise;
     if (self.isAdvertising) {
       if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', {});
-      if (promise) return promise.then(function() { self.isAdvertising = false; self.updateVisibilityButton(); });
+      if (promise) return promise.then(function() { self.isAdvertising = false; self.updateVisibilityButton(); }).catch(function(err) { self._btOffErr(err); }); // btoffpromesa
       self.isAdvertising = false;
     } else {
       if (_hasNativeMethod(self.nativePlugin, 'startAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'startAdvertising', {});
-      if (promise) return promise.then(function() { self.isAdvertising = true; self.updateVisibilityButton(); });
+      if (promise) return promise.then(function() { self.isAdvertising = true; self.updateVisibilityButton(); }).catch(function(err) { self._btOffErr(err); }); // btoffpromesa
       self.isAdvertising = true;
     }
     self.updateVisibilityButton();
@@ -505,6 +505,10 @@ export const BLE_UI_METHODS = {
       // Ronda 2766: el nativo avisa al parar (onScanStopped); si no avisa (versión anterior), se da por parada igual
       clearTimeout(self._userScanTimer);
       self._userScanTimer = setTimeout(function() { if (self.isScanning && !self._autoScanActive) { self.isScanning = false; self.updateScanButton(); } }, 16000);
+    }).catch(function(e) {
+      // btoffpromesa (nx1a93dbfe): con el Bluetooth apagado el nativo rechaza; antes quedaba sin atrapar y sin aviso
+      if (self._btOffErr(e)) { btOffAviso(self); return; }
+      console.warn('[BLEInterface] «Buscar» falló: ' + ((e && e.message) || e)); // i18n-ok: registro
     });
   },
 

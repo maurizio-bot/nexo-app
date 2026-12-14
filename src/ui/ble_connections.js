@@ -519,6 +519,13 @@ const _BLE_CONNECTION_METHODS_BASE = {
   // «Re-búsqueda» en 2 min y un «zombi» falso de un enlace Bluetooth que ya no existía, que además se mandaba al desarrollador): con el
   // Bluetooth apagado no se busca ni se comprueba ningún enlace Bluetooth; se vuelve a mirar cada minuto y se avisa una sola vez.
   _btIsOff() { return Date.now() < (this._btOffUntil || 0); },
+  // btoffpromesa (diagnóstico nx1a93dbfe, 3358): ÚNICA lectura de «el nativo rechazó porque el Bluetooth está apagado» (startScan /
+  // startAdvertising: PluginScan.kt «Bluetooth desactivado»). Si lo es, lo apunta (_noteBtOff) y devuelve true.
+  _btOffErr(e) {
+    if (!/desactivad|disabled|turned off|not enabled|bluetooth.*off/i.test(String((e && e.message) || e || ''))) return false;
+    this._noteBtOff();
+    return true;
+  },
   _noteBtOff() {
     var self = this;
     if (!self._btOffLogged) {
