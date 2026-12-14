@@ -16,7 +16,9 @@
 //     (FenixOprf.kt) la crea con setMaxUsageCount(usos) y contesta lim:true.
 //  M  Android < 12 (ajuste 3): setMaxUsageCount es API 31, la MISMA que PURPOSE_AGREE_KEY: debajo de 31 no hay OPRF (opNivel 1, se sigue
 //     con Argon2id solo, como hoy) y el guardián contesta 'no' sin evaluar. Si una llave sale SIN límite (lim distinto de true: KeyMint que
-//     no lo aplica), el guardián no la usa: 'no' sin evaluar (falla cerrado), y la llave se borra.
+//     no lo aplica), se ve en el ALTA: el guardián no acepta el alta OPRF ('fr' con err 'no', sin x) y borra la llave; el dueño se queda
+//     con ese guardián en opNivel 1. Al evaluar, el 'no' queda como segunda red. Con 'no' del OPRF el dueño sigue recuperando por la otra
+//     vía (PIN con Argon2id + Google, o los guardianes): regla del dueño «siempre las dos vías».
 //  E  rotada tras éxito: una prueba de éxito válida ('fk') renueva la llave (la vieja se borra o se crea otra con usos completos):
 //     el dueño de verdad no se queda con una llave casi gastada; una prueba falsa no rota nada.
 // Réplica del Keystore con setMaxUsageCount: el mock de abajo descuenta en cada evaluación y rechaza al llegar a 0 (como KeyMint:
@@ -129,7 +131,12 @@ const { importSrc } = require('./srcmod');
   const m1 = await intento(G);
   ok('M_android_menor_12_no', m1.err === 'no' && evaluadas === 0, JSON.stringify({ err: m1.err, evaluadas }));
   ks.clear(); files.clear(); llamadasLlave.length = 0; sinLimite = true;
-  G = mkGuard(); await altaDueno(G); evaluadas = 0;
+  G = mkGuard(); const nA = G.ctl.length; await altaDueno(G);
+  const resAlta = G.ctl.slice(nA).pop() || {};
+  ok('M_alta_sin_limite_rechazada', resAlta.err === 'no' && !resAlta.x && !ks.has(ALIAS), JSON.stringify({ err: resAlta.err, x: !!resAlta.x, quedaLlave: ks.has(ALIAS) }));
+  // segunda red: si aun así hay una llave sin límite con ese alias, al evaluar → 'no'
+  if (!ks.has(ALIAS)) { const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); ks.set(ALIAS, { priv: e.getPrivateKey('hex').padStart(64, '0'), usos: null }); }
+  evaluadas = 0;
   const m2 = await intento(G);
   ok('M_llave_sin_limite_no', m2.err === 'no' && evaluadas === 0 && !ks.has(ALIAS), JSON.stringify({ err: m2.err, evaluadas, quedaLlave: ks.has(ALIAS) }));
   sinLimite = false;
