@@ -17,8 +17,9 @@
 - Worktrees: /home/user/wt14 (L1, publicada: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs).
 ## Publicado
 - APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC).
-## Revisora (relevo 14-12 13:05 UTC, saliente session_011rdCWVF89Z9h6617PryrGs)
-- A = session_011rdCWWNzCgu5k3ABXqFjb1 (S2 rev/44f6f81 APROBADO → publicar; chico 8). B = session_011rdCWUnewCMERthdHVjGxC (L2 publicada 12:56, APK 3412; L3 rev/8d60417 APROBADO, CI ~13:25, falta CONFIRMADO).
+## Revisora (session_011rdCWUnaiEphzHPBZEM8M3, desde 14-12 12:58 UTC; saliente session_011rdCWVF89Z9h6617PryrGs)
+- A = session_011rdCWWNzCgu5k3ABXqFjb1 (S2 + chico 8 rev/2de79ef APROBADO → publicar; chico 9 diseño APROBADO, en código; 12 después, 9+12 en una APK). B = session_011rdCWUnewCMERthdHVjGxC (E4 cerrada, APK 3414; E5a+E5b rev/a39982e APROBADO, falta CONFIRMADO E5b; E5c en código). Guardas FOCO ya en NEXOCHAT (f310331).
+- **Gasto 14:06 UTC:** A $3,1/h (66k propios), B $4,9/h (101k propios, ~52k/h), revisora $3,8/h (60k propios) ≈ $11,8/h.
 - Rama `claude/huella-sin-tools` (huella sin tools/ + guarda FOCO en revisar + guarda docs/diagnóstico en publicar): juntar a NEXOCHAT SOLO sin rev/* verde esperando. No listar todas las rev/* (son >100): mirar APROBACIONES.
 - Diseño identidad Google (acf8ec8) en revisión del validador. Medir gasto cada hora (get_session cost_usd) y anotarlo arriba.
 ## Cola
