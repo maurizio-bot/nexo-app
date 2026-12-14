@@ -11,13 +11,16 @@
 - El clasificador del modo auto negó un `publicar` sin constancia nueva; con APROBADO+CONFIRMADO del merge sí pasa (18e53ce).
 ## Ahora — B (grandes) · Escrito por session_011rdCWUnewCMERthdHVjGxC (14-12 06:29 México) para su sucesora
 - FOCO (CLAUDE.md): solo 14 (15 cerrada con APK 3399). Una rama a la vez; CI con UN send_later ≥ 25 min; subagentes haiku/sonnet.
-- **14 E4 L1** PUBLICADA: APK 3409 en releases 12:11 UTC. **14 E4 L2** (APROBADO diseño 12:14): rama claude/g14-e4l2 → rev/9147cde en CI (aviso 12:55 UTC, trig_01JVzXE2umcWo78c3w1MVKTX); verde + APROBADO/CONFIRMADO → publicar 9147cde.
-- **14 E4 L2**: diseño escrito (cfece69, 14_un_decisor.md §E4 L2) → pedir APROBADO a la revisora (+ CONFIRMADO: reintentos de caminos). Patrón = L1: `_avisar(nx, motivo[, retraso])` en ble_messages.js; roja = ampliar tests/sim/avisar.js (i) con los 5 archivos; revisar con subagente los falsos de pruebas que copian esos métodos (en L1 fueron mando.js b4, rutaerr.js, p6sinclave.js). avisar.js necesita el entorno falso de ventana (como ackpuente.js).
-- Después L3 (`ble_ack` · `ble_connections` · `ble_callroute` · `ble_messages:41` · `main_chats` + `ble_ack_incoming.js:711` + 9 de fuera de la tabla), luego E5 y E6.
+- **14 E4 L1** APK 3409 ✅ · **L2** publicada 12:56 (5a09aae → APK 3412) · **L3** rev/8d60417 (rama claude/g14-e4l3) APROBADO + CONFIRMADO, CI aviso 13:25 (trig_01Ncv9pLBMqbBLeeNbXYKZ41) → publicar al verde (cierra E4).
+- **E5** diseño en 3 lotes (e8bd96c, 14_un_decisor.md §E5 detalle) → espera APROBADO de la revisora nueva session_011rdCWUnaiEphzHPBZEM8M3 (+CONFIRMADO E5b/E5c). Luego E6.
 - **17 E1** congelada: arreglo del rojo #3398 en su rama (b538b2a); no relanzar hasta cerrar 14.
 - Worktrees: /home/user/wt14 (L1, publicada: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs).
 ## Publicado
 - APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC).
+## Revisora (relevo 14-12 13:05 UTC, saliente session_011rdCWVF89Z9h6617PryrGs)
+- A = session_011rdCWWNzCgu5k3ABXqFjb1 (S2 rev/44f6f81 APROBADO → publicar; chico 8). B = session_011rdCWUnewCMERthdHVjGxC (L2 publicada 12:56, APK 3412; L3 rev/8d60417 APROBADO, CI ~13:25, falta CONFIRMADO).
+- Rama `claude/huella-sin-tools` (huella sin tools/ + guarda FOCO en revisar + guarda docs/diagnóstico en publicar): juntar a NEXOCHAT SOLO sin rev/* verde esperando. No listar todas las rev/* (son >100): mirar APROBACIONES.
+- Diseño identidad Google (acf8ec8) en revisión del validador. Medir gasto cada hora (get_session cost_usd) y anotarlo arriba.
 ## Cola
 0. **Identidad con Google** (dueño 14-12 04:59 MX): diseño `docs/diseños_grandes/identidad_google.md`, en revisión del validador; entra DESPUÉS de cerrar 14 y 15.
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20; `rg` sin cubrir por ks/kf (S2).
