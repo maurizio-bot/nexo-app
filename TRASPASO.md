@@ -7,15 +7,16 @@
 **Reparto (CLAUDE.md, manda):** trenes continuos · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 13-12-2026 22:10 México · por la revisora `session_011rdCWXi3h8wZvYU6zeAT3B`. B nueva `session_011rdCWTaPiPekKsBik9oqJi` (vieja archivada). A vieja `session_011rdCWXYFqgyff8HKhHRPgt` subiendo S7 para su relevo.
+**Escrito:** 13-12-2026 22:20 México · por la revisora `session_011rdCWXi3h8wZvYU6zeAT3B` (revisa `docs/APROBACIONES.md` en cada turno: el validador no le puede escribir). A `session_011rdCWWi7deisjPmmX9Nm8u` y B `session_011rdCWTaPiPekKsBik9oqJi` (viejas archivadas).
 ## Ahora — A (actualizaciones)
-- **S7**: juntar 83ebc72 + `claude/s7b-p18purga-wip` 992aa9f + `claude/s7a-fq-wip` 4da6c6f (+ lo que suba A vieja); cambios de tests fenix3/fenixoprf/fenixpin con Prueba-cambiada o revertir → zona → revisar (seguridad: APROBADO + CONFIRMADO).
+- **S7** `claude/s7a-fenixfq-1797212156` = a92bc76 (junto por la A vieja) → zona → revisar (seguridad: APROBADO + CONFIRMADO).
+- **PRIORIDAD ALTA (dueño 14-12): relé que RETIENE** (OK sin entrega): hoy `_sinOk` (net_publish.js) solo pausa al que no da OK; net_cal.js comprueba a 10 min/1 h/6 h y no castiga al relé. Diseño corto → revisora → validador (caminos). Caso: diagnóstico nx1n36c283 (3358).
 - **S2** `claude/s2-e1control-1797192970` = f3348ea: CI ROJO (fenixpiezas: REC_MAX_POR_CLAVE con sk vacío) + CAMBIOS del validador (APROBACIONES 66395a5): roja F3f (t/ep del trozo sin comprobar bloquean la recuperación con un solo trozo), roja F3g (kb por internet sin tope de kbs/blobs), F3e sin stub. Roja primero, raíz, zona, revisar.
 - **btoffpromesa** `claude/btoffpromesa-1797214955` = 45e655a (roja 740a180 + arreglo e492057 «me hago visible» en 18 idiomas; merge NEXOCHAT hecho): zona → revisar → APROBADO → publicar.
 - Chicos: enlace BT «no probó», escaneo de tablet, gancho de silencio, NOVEDADES 3323 → cierres 214fcd2 (+ 042174c) → S6 b2a6a31 (roja diagsalida.js K0–K5 sin subir) → zona.js de raíz (zona_mapa: funciones cambiadas por nombre → prioridad 0).
 ## Ahora — B (grandes)
 - **S4** `claude/s4-reapunte-1797204252` = 1ac1166 (ba9c29f verde + CONFIRMADO; merge con la cola cruzada hecho): zona verde; CI rev en curso → publicar en verde = APK del tren 8.
-- Diseños 14 → 15 → 16 en `docs/diseños_grandes/`, uno por archivo, con causa raíz y competencia.
+- Diseños 14 v2 y 15 APROBADOS + CONFIRMADOS (APROBACIONES 8df306b, 1abd82e, 9eadf98: condiciones 1–6); 16 = reparto. Código de 14 (E1/E2) y 15 (E1) en ramas propias, roja primero.
 - Cobertura 61e9a09: medición de S17 y addlento pendiente, en CI (btoffsilencio no baja; addlento baja 3/4).
 ## Publicado
 - **APK 3363 publicada y verde** (tren 7: cola cruzada 52a0586; AREAS ✅). Tren 8 = S4.
