@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "não verificado",
   grp_leg_nomark: "Sem marca: precisa atualizar o Nexbeat",
   grp_leg_oldbridge: "Sem rota segura: precisa atualizar o Nexbeat",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "PELA INTERNET",
+  fxq_req: "Um telefone novo pede para recuperar a conta de {name}",
+  fxq_claims: "diz chamar-se “{nm}” (não verificado)",
+  fxq_wait: "À espera do código… (se não aparecer, o outro telefone deve atualizar o Nexbeat)",
+  fxq_code: "Código: {code}",
+  fxq_show: "Peça que lhe mostre (ou dite) o código dele.",
+  fxq_match: "O código coincide",
+  fxq_nomatch: "Não coincide",
+  fxq_dup: "Há dois pedidos com o mesmo código: por segurança nada é enviado",
+  fxq_mine: "Mostre a {g} este código: {code} (ou dite-o se for pela internet)",
 };

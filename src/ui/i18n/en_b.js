@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "unverified",
   grp_leg_nomark: "No mark: needs to update Nexbeat",
   grp_leg_oldbridge: "No secure route: needs to update Nexbeat",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "OVER THE INTERNET",
+  fxq_req: "A new phone is asking to recover {name}'s account",
+  fxq_claims: "says their name is “{nm}” (not verified)",
+  fxq_wait: "Waiting for their code… (if it doesn't show up, the other phone must update Nexbeat)",
+  fxq_code: "Code: {code}",
+  fxq_show: "Ask them to show you (or read out) their code.",
+  fxq_match: "The code matches",
+  fxq_nomatch: "Doesn't match",
+  fxq_dup: "There are two requests with the same code: for safety nothing is sent",
+  fxq_mine: "Show {g} this code: {code} (or read it out if it's over the internet)",
 };

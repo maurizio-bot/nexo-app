@@ -7,7 +7,7 @@
 //  F2 CONTRAPRUEBA: el teléfono nuevo N, sin Bluetooth con nadie, consigue las 4 confirmaciones POR INTERNET → NO recupera (falta la
 //     parte en persona) y lo dice (need_bt); con esos mismos 4 trozos + la K_bt del almacén de B, sí (la única pieza que faltaba).
 //  F3 Recuperación real: B en persona (Bluetooth) → su respuesta trae K_bt y la lista; N pide solo a C, D y E por internet; cada
-//     uno toca «Sí, es A» → N vuelve como A (mismo NEXO ID y contactos).
+//     uno toca «El código coincide» (S7a: tras el código de la petición) → N vuelve como A (mismo NEXO ID y contactos).
 //  F4 Aviso: B–E ven «A recuperó su cuenta en otro teléfono» con «No fue él» (son guardianes); C lo toca → B, D, E dejan de confiar
 //     en el teléfono nuevo (rd del kx): B descarta lo que N le manda y no le manda nada; N se entera. Un «No fue él» falso (firma de
 //     quien no es guardián) no vale.
@@ -174,7 +174,7 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   fxN()._askNetPending();
   const netYes = []; let netTxt = '';
   r.F2_dialogos_por_internet_s = await waitFor(() => {
-    contacts.forEach((x) => { if (netYes.includes(x)) return; const b = yesBtn(x, /^Sí, es /); if (b) { netYes.push(x); netTxt = (reqBox(x) || {}).textContent || ''; click(P[x].win, b); } });
+    contacts.forEach((x) => { if (netYes.includes(x)) return; const b = yesBtn(x, /^El código coincide$/); if (b) { netYes.push(x); netTxt = (reqBox(x) || {}).textContent || ''; click(P[x].win, b); } });
     return netYes.length === 4;
   }, 90000);
   r.F2_dialogo_dice_internet = /POR INTERNET/.test(netTxt);
@@ -202,8 +202,8 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   fxN().startRecovery('Nuevo');
   let btYes = false; const net3 = [];
   while (Date.now() - tF3 < 240000 && !nN.files.get('nexo_fenix.json')) {
-    if (!btYes) { const b = yesBtn('B', /^Es /); if (b) { btYes = true; click(P.B.win, b); } }
-    ['C', 'D', 'E'].forEach((x) => { if (net3.includes(x)) return; const b = yesBtn(x, /^Sí, es /); if (b) { net3.push(x); click(P[x].win, b); } });
+    if (!btYes) { const b = yesBtn('B', /^El código coincide$/); if (b) { btYes = true; click(P.B.win, b); } }
+    ['C', 'D', 'E'].forEach((x) => { if (net3.includes(x)) return; const b = yesBtn(x, /^El código coincide$/); if (b) { net3.push(x); click(P[x].win, b); } });
     await sleep(500);
   }
   r.F3_B_en_persona = btYes;

@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "未確認",
   grp_leg_nomark: "印なし: Nexbeat の更新が必要",
   grp_leg_oldbridge: "安全な経路なし: Nexbeat の更新が必要:",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "インターネット経由",
+  fxq_req: "新しい電話が {name} のアカウント復元を求めています",
+  fxq_claims: "名前は「{nm}」と名乗っています（未確認）",
+  fxq_wait: "相手のコードを待っています…（表示されない場合、相手の電話は Nexbeat の更新が必要です）",
+  fxq_code: "コード: {code}",
+  fxq_show: "相手にコードを見せて（または読み上げて）もらってください。",
+  fxq_match: "コードが一致",
+  fxq_nomatch: "一致しない",
+  fxq_dup: "同じコードのリクエストが2件あります：安全のため何も送信しません",
+  fxq_mine: "{g} にこのコードを見せてください: {code}（インターネット経由なら読み上げて）",
 };

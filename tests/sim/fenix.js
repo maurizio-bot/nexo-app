@@ -168,7 +168,7 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   while (Date.now() - tAsk < 240000 && !nN.files.get('nexo_fenix.json')) {
     for (const x of contacts) {
       if (confirmed.includes(x) || confirmed.length >= FX.t) continue;
-      const btn = Array.from(P[x].win.document.querySelectorAll('#nexo-fenix-ask .fenix-yes')).find((b) => b.textContent === 'Es A');
+      const btn = Array.from(P[x].win.document.querySelectorAll('#nexo-fenix-ask .fenix-yes')).find((b) => b.textContent === 'El código coincide');
       if (btn) { click(P[x].win, btn); confirmed.push(x); }
     }
     await sleep(1000);

@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "غير موثّق",
   grp_leg_nomark: "بلا علامة: يجب تحديث Nexbeat",
   grp_leg_oldbridge: "لا مسار آمن: يجب تحديث Nexbeat لدى",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "عبر الإنترنت",
+  fxq_req: "هاتف جديد يطلب استعادة حساب {name}",
+  fxq_claims: "يقول إن اسمه “{nm}” (غير موثق)",
+  fxq_wait: "بانتظار رمزه… (إن لم يظهر، يجب على الهاتف الآخر تحديث Nexbeat)",
+  fxq_code: "الرمز: {code}",
+  fxq_show: "اطلب منه أن يريك (أو يملي عليك) رمزه.",
+  fxq_match: "الرمز مطابق",
+  fxq_nomatch: "غير مطابق",
+  fxq_dup: "هناك طلبان بالرمز نفسه: للأمان لن يُرسل شيء",
+  fxq_mine: "أرِ {g} هذا الرمز: {code} (أو أمْلِه إن كان عبر الإنترنت)",
 };

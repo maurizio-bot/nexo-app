@@ -697,4 +697,15 @@ export default {
   grp_leg_unverified: "belum diverifikasi",
   grp_leg_nomark: "Tanpa tanda: perlu memperbarui Nexbeat",
   grp_leg_oldbridge: "Tidak ada rute aman: perlu memperbarui Nexbeat",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "LEWAT INTERNET",
+  fxq_req: "Ponsel baru meminta memulihkan akun {name}",
+  fxq_claims: "mengaku bernama “{nm}” (belum diverifikasi)",
+  fxq_wait: "Menunggu kodenya… (jika tidak muncul, ponsel lain harus memperbarui Nexbeat)",
+  fxq_code: "Kode: {code}",
+  fxq_show: "Minta dia menunjukkan (atau mendiktekan) kodenya.",
+  fxq_match: "Kodenya cocok",
+  fxq_nomatch: "Tidak cocok",
+  fxq_dup: "Ada dua permintaan dengan kode yang sama: demi keamanan tidak ada yang dikirim",
+  fxq_mine: "Tunjukkan kode ini ke {g}: {code} (atau diktekan jika lewat internet)",
 };

@@ -3,7 +3,9 @@
  *  - «X recuperó su cuenta en otro teléfono» con «No fue él» (guardianes) y «No fui yo» (el teléfono anterior);
  *  - «Ya no se confía en el teléfono nuevo de X» tras un «No fue él»;
  *  - el PIN de Fénix (ponerlo con 1 contacto, de 8 a 12 cifras; pedirlo al recuperar si la cuenta lo usa y, tras uno equivocado, decir
- *    a qué hora se puede volver a probar: 15 min, 30, 1 h, 2 h…, dueño 07-12).
+ *    a qué hora se puede volver a probar: 15 min, 30, 1 h, 2 h…, dueño 07-12);
+ *  - S7a (seguridad 3341, fq/H4; texto APROBADO por el dueño): en el guardián, una tarjeta POR petición con su código de 6 cifras
+ *    («El código coincide» / «No coincide»; el nombre «dice llamarse», sin verificar); en el teléfono nuevo, el código a enseñar.
  * Lo usa la primera pantalla «Ya tengo cuenta» igual que Ajustes: escucha los eventos de fenix.js (no hace falta llamarlo).
  */
 import { t } from './i18n.js';
@@ -148,9 +150,83 @@ function _onRecovery(d) {
   }, t('fx3_pin_ph_rec', 'Tu PIN de Fénix'));
 }
 
+
+// ---------- S7a: peticiones de recuperación con código (guardián) ----------
+// Antes salía UN aviso y ganaba la primera petición: ahora se ven todas, cada una con su código, y solo la que la persona confirma
+// comparando el código recibe el trozo (fenix_rec.js). Sin código aún: «esperando» (un teléfono sin esta versión no lo manda nunca).
+var _reqs = {}, _codes = {};
+function _fmtSas(s) { s = String(s || ''); return s.slice(0, 3) + ' ' + s.slice(3); }
+function _onRequest(d) {
+  if (!d || !d.rid || !Array.isArray(d.choices)) return;
+  if (d.done) delete _reqs[d.rid];
+  else _reqs[d.rid] = Object.assign({ pick: (_reqs[d.rid] || {}).pick || (d.choices.length === 1 ? d.choices[0] : null) }, d);
+  _renderReqs();
+}
+function _renderReqs() {
+  var fx = _fx(), old = document.getElementById('nexo-fenix-ask'), ids = Object.keys(_reqs);
+  if (old) old.remove();
+  if (!fx || !ids.length) return;
+  var box = _el('div', 'nx-ask'); box.id = 'nexo-fenix-ask'; box.style.zIndex = '2147483647'; box.style.overflowY = 'auto';
+  ids.forEach(function(rid) {
+    var d = _reqs[rid], c = d.pick;
+    var card = _el('div', 'nx-fenix-card nx-ask-card fenix-req');
+    card.setAttribute('data-rid', rid);
+    card.appendChild(_el('div', 'nx-ask-title', t('prof_fenix_req_title', '🔥 Recuperar una cuenta') + (d.net ? ' · ' + t('fxq_net', 'POR INTERNET') : '')));
+    card.appendChild(_el('div', 'nx-ask-text', t('fxq_req', 'Un teléfono nuevo pide recuperar la cuenta de {name}').replace('{name}', c ? c.name : d.choices.map(function(x) { return x.name; }).join(' / '))));
+    if (d.name) card.appendChild(_el('div', 'nx-ask-text', t('fxq_claims', 'dice llamarse “{nm}” (sin verificar)').replace('{nm}', d.name)));
+    var row = _el('div', 'nx-ask-actions');
+    var drop = function() { delete _reqs[rid]; _renderReqs(); };
+    if (d.void) {
+      card.appendChild(_el('div', 'nx-ask-text fenix-req-dup', t('fxq_dup', 'Hay dos peticiones con el mismo código: por seguridad no se envía nada')));
+      var ok = _el('button', 'nx-btn', t('fx3_ok_seen', 'Entendido')); ok.onclick = drop; row.appendChild(ok);
+    } else if (!d.sas) {
+      card.appendChild(_el('div', 'nx-ask-text', t('fxq_wait', 'Esperando su código… (si no aparece, el otro teléfono debe actualizar Nexbeat)')));
+      var no0 = _el('button', 'fenix-no nx-btn', t('fxq_nomatch', 'No coincide')); no0.onclick = function() { drop(); fx.answerRecovery(rid, null); }; row.appendChild(no0);
+    } else {
+      var code = _el('div', 'nx-ask-title fenix-req-code', t('fxq_code', 'Código: {code}').replace('{code}', _fmtSas(d.sas)));
+      code.style.fontSize = '26px'; code.style.letterSpacing = '2px';
+      card.appendChild(code);
+      card.appendChild(_el('div', 'nx-ask-text', t('fxq_show', 'Pídele que te enseñe (o te dicte) su código.')));
+      // Con varias cuentas guardadas (de cerca), primero de quién es: el código ata la petición, no la cuenta
+      if (d.choices.length > 1) {
+        var pick = _el('div', 'nx-ask-actions');
+        d.choices.forEach(function(x) {
+          var b = _el('button', 'nx-btn' + (c && c.nx === x.nx ? ' nx-btn-primary' : ''), t('prof_fenix_is', 'Es ') + x.name);
+          b.onclick = function() { d.pick = x; _renderReqs(); };
+          pick.appendChild(b);
+        });
+        card.appendChild(pick);
+      }
+      var no = _el('button', 'fenix-no nx-btn', t('fxq_nomatch', 'No coincide')); no.onclick = function() { drop(); fx.answerRecovery(rid, null); };
+      var yes = _el('button', 'fenix-yes nx-btn nx-btn-primary', t('fxq_match', 'El código coincide'));
+      if (!c) yes.disabled = true;
+      yes.onclick = function() { if (!d.pick) return; drop(); fx.answerRecovery(rid, d.pick.nx, true); };
+      row.appendChild(no); row.appendChild(yes);
+    }
+    card.appendChild(row);
+    box.appendChild(card);
+  });
+  document.body.appendChild(box);
+}
+
+// Teléfono nuevo: el código que enseña (o dicta) a cada guardián
+function _onCode(d) {
+  if (!d) return;
+  if (d.state === 'cancelled') { _codes = {}; var b = document.getElementById('nexo-fenix-sas'); if (b) b.remove(); return; }
+  if (d.state !== 'code' || !d.sas || !d.g) return;
+  _codes[d.g + (d.gnet ? ':n' : '')] = d;
+  var txt = Object.keys(_codes).map(function(k) {
+    var x = _codes[k];
+    return t('fxq_mine', 'Enséñale a {g} este código: {code} (o díctaselo si es por internet)').replace('{g}', String(x.g).toUpperCase()).replace('{code}', _fmtSas(x.sas));
+  }).join('\n');
+  var box = _ask('nexo-fenix-sas', t('prof_fenix_req_title', '🔥 Recuperar una cuenta'), txt, [{ label: t('fx3_ok_seen', 'Entendido') }]);
+  var tx = box.querySelector('.nx-ask-text'); if (tx) tx.style.whiteSpace = 'pre-line';
+}
+
 if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {
   window.__nexoFx3Ui = true;
   window.addEventListener('nexo:fenix:aviso', function(e) { _onAviso(e && e.detail); });
   window.addEventListener('nexo:fenix:vetoed', function(e) { _onVetoed(e && e.detail); });
-  window.addEventListener('nexo:fenix:recovery', function(e) { _onRecovery(e && e.detail); });
+  window.addEventListener('nexo:fenix:recovery', function(e) { _onRecovery(e && e.detail); _onCode(e && e.detail); });
+  window.addEventListener('nexo:fenix:request', function(e) { _onRequest(e && e.detail); });
 }
