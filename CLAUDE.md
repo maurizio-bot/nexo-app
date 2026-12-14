@@ -17,13 +17,16 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 
 ## FOCO (dueño 14-12, 44 % del plan semanal sin cerrar nada grande) — manda sobre todo lo de abajo
 1. **Solo** cerrar 14 y 15 completos y los chicos 8, 9 y 12. Congelado hasta cerrar 14 y 15: 17, sin clave por NET, cola S, mejoras,
-   refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt`.
-2. **Una sola rama por ejecutor a la vez**; nada en paralelo ni especulativo.
+   refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt` (guardas en `claude/huella-sin-tools`, entran sin rev/* verde esperando).
+2. **Una sola rama EN CI por ejecutor**; mientras corre, el ejecutor sigue programando el siguiente pendiente del FOCO (nunca ocioso
+   esperando CI; regla 13-12 16:38). Nada especulativo ni fuera del FOCO.
 3. **Espera de CI: UN send_later de ≥ 25 min**; ningún turno de sondeo.
 4. **Subagentes con el modelo más barato** (`model: haiku`, o sonnet si no basta) para explorar y leer logs.
 5. **Validador solo para la seguridad de 14 y 15.**
 6. **Una APK cuenta solo si sale en `gh api repos/maurizio-bot/nexo-app/releases`**, con su número real.
-7. Gasto: la revisora lo mide cada hora (cost_usd de get_session) y lo anota en TRASPASO.
+7. **Documentos o diagnóstico nunca se publican solos** (ni APK ni CI propia): van juntados con una mejora de la app; docs sueltos,
+   `[skip ci]` directo. Guarda: `subir.js publicar` niega la rama que solo toca docs/.md/rutas con «diag».
+8. Gasto: la revisora lo mide cada hora (cost_usd de get_session) y lo anota en TRASPASO.
 
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWWCa8NShqfkZQLK3p6`; coordinador = sesión del dueño que manda órdenes.
