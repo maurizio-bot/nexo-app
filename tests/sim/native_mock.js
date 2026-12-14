@@ -1592,7 +1592,7 @@ class NativePhone {
       // 05-12 (bt_aviso.js): diálogo de Android «¿Activar Bluetooth?» (Kotlin requestEnableBluetoothImpl); opts.btEnableDeny = «No»
       requestEnableBluetooth: wrap('requestEnableBluetooth', (c) => { self.btEnableAsked = (self.btEnableAsked || 0) + 1; if (!self.btOff) return c.resolve({ enabled: true }); if (self.opts.btEnableDeny) return setTimeout(() => c.resolve({ enabled: false }), 200); setTimeout(() => { self.setBt(true); c.resolve({ enabled: true }); }, 300); }),
       isAdvertising: wrap('isAdvertising', (c) => c.resolve({ isAdvertising: self.serviceRunning })),
-      startAdvertising: wrap('startAdvertising', (c) => { self.serviceRunning = true; c.resolve({ started: true }); }),
+      startAdvertising: wrap('startAdvertising', (c) => { if (self.btOff) return c.reject('Bluetooth desactivado'); /* como PluginScan.kt startAdvertisingImpl */ self.serviceRunning = true; c.resolve({ started: true }); }),
       stopAdvertising: wrap('stopAdvertising', (c) => { self.serviceRunning = false; c.resolve({ stopped: true }); }),
       setAdvertisingData: wrap('setAdvertisingData', (c, a) => {
         const id = c.getString('nexoId'); if (!id) return c.reject('nexoId requerido');
