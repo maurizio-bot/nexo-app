@@ -49,6 +49,19 @@ object ExitReasons {
         reason == CRASH || reason == CRASH_NATIVE || reason == ANR || reason == LOW_MEMORY ||
         reason == INITIALIZATION_FAILURE || reason == EXCESSIVE_RESOURCE_USAGE
 
+    // RunningAppProcessInfo.IMPORTANCE_CACHED (400, fijo en Android): de aquí para arriba la app estaba en caché (sin nada a la vista ni
+    // servicio) y Android la cierra primero cuando le falta memoria: es lo normal.
+    const val IMPORTANCE_CACHED = 400
+
+    /**
+     * Diagnóstico nx1a93dbfe (3358, revisora 13-12 20:19, «cierres»): un «sin memoria» con la app EN CACHÉ (importance ≥ 400) es Android
+     * haciendo su trabajo (el lowmemorykiller cierra primero lo que está en caché) y no un problema de la app; con la app a la vista,
+     * perceptible o con su servicio en primer plano (125) sí lo es: se cortan la escucha y las entregas. Un importance desconocido (≤ 0)
+     * cuenta como problema (falla del lado de mirar). Lo demás, igual que [isProblem].
+     */
+    fun isProblem(reason: Int, importance: Int): Boolean =
+        if (reason == LOW_MEMORY) importance !in IMPORTANCE_CACHED..Int.MAX_VALUE else isProblem(reason)
+
     fun clip(s: String?, max: Int): String {
         val t = (s ?: "").replace('\n', ' ').trim()
         return if (t.length <= max) t else t.substring(0, max) + "…"

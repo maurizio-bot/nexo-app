@@ -21,7 +21,18 @@ function _setSeen(v) { try { localStorage.setItem(SEEN_KEY, String(v)); } catch 
 function _isIsolated(e) { return /isolated/i.test(String((e && e.desc) || '')); }
 function _all() { return (_res && Array.isArray(_res.exits)) ? _res.exits.slice().sort(function(a, b) { return (b.t || 0) - (a.t || 0); }) : []; }
 function _list() { return _all().filter(function(e) { return !_isIsolated(e); }); }
-function _row(e) { return _when(e.t) + ' ' + (e.label || ('motivo ' + e.reason)) + (e.fg ? ' (a la vista)' : ' (detrás)') + (e.desc ? ' — ' + e.desc : ''); } // i18n-ok: texto para el desarrollador
+// «cierres» (diag. nx1a93dbfe de la 3358, revisora 13-12 20:19): DÓNDE estaba la app al cerrarse, por su importance
+// (RunningAppProcessInfo; el nativo la manda como imp desde esta build), y su memoria (pss): un «sin memoria» en caché es lo normal de
+// Android, con el servicio en primer plano no. Qué es problema lo decide el nativo (ExitReasons.isProblem(reason, importance)); aquí
+// solo se dice. Sin imp (nativo anterior), como antes: a la vista / detrás.
+function _donde(e) {
+  var i = e.imp;
+  if (typeof i !== 'number' || !(i > 0)) return e.fg ? 'a la vista' : 'detrás'; // i18n-ok: texto para el desarrollador
+  return i <= 100 ? 'a la vista' : i <= 125 ? 'servicio en primer plano' : i <= 230 ? 'visible o perceptible' : i <= 300 ? 'servicio' : // i18n-ok
+    i < 400 ? 'detrás' : i < 1000 ? 'en caché' : 'ya no estaba'; // i18n-ok
+}
+function _mem(e) { return e.pssKb > 0 ? ' · memoria ' + Math.round(e.pssKb / 1024) + ' MB' : ''; } // i18n-ok
+function _row(e) { return _when(e.t) + ' ' + (e.label || ('motivo ' + e.reason)) + ' (' + _donde(e) + ')' + (e.desc ? ' — ' + e.desc : '') + _mem(e); } // i18n-ok: texto para el desarrollador
 
 /** Líneas para el diagnóstico (vacío si aún no se pidió al nativo o no hay nativo). */
 export function exitsLines() {
@@ -63,7 +74,7 @@ export function exitsInit() {
     if (!_res) return null;
     var nb = _newProblem();
     if (nb) {
-      var info = _when(nb.e.t) + ' ' + nb.e.label + (nb.e.fg ? ', a la vista' : ', detrás') + (nb.n > 1 ? ' (+' + (nb.n - 1) + ')' : ''); // i18n-ok
+      var info = _when(nb.e.t) + ' ' + nb.e.label + ', ' + _donde(nb.e) + (nb.n > 1 ? ' (+' + (nb.n - 1) + ')' : ''); // i18n-ok
       console.log('[CIERRES] Cierre con problema desde la última vez: ' + info);
       var delay = (typeof window.NEXO_EXITS_DELAY_MS === 'number') ? window.NEXO_EXITS_DELAY_MS : DELAY_MS;
       setTimeout(function() { try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'cierre_fallo', info: info } })); } catch (e) {} }, delay);

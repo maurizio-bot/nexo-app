@@ -165,8 +165,9 @@ internal fun NexoBlePlugin.getExitReasonsImpl(call: PluginCall) {
             for (e in am.getHistoricalProcessExitReasons(context.packageName, 0, 20)) {
                 if (e.timestamp < since) continue
                 val o = JSObject().put("t", e.timestamp).put("reason", e.reason).put("label", ExitReasons.label(e.reason))
-                    .put("problem", ExitReasons.isProblem(e.reason))
+                    .put("problem", ExitReasons.isProblem(e.reason, e.importance))   // «cierres» (3358): sin memoria en caché = normal
                     .put("fg", e.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
+                    .put("imp", e.importance)
                     .put("pssKb", e.pss).put("rssKb", e.rss)
                 if (!e.description.isNullOrBlank()) o.put("desc", ExitReasons.clip(e.description, 200))
                 if (e.reason == ExitReasons.CRASH_NATIVE && Build.VERSION.SDK_INT >= 31) {   // 3232: pistas del fallo nativo
