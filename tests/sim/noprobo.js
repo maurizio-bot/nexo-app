@@ -63,6 +63,8 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.no_probo_A = noProbo.filter((l) => /\[A\]/.test(l)).length; r.no_probo_B = noProbo.filter((l) => /\[B\]/.test(l)).length;
   r.no_probo = noProbo.length; r.no_probo_reagregar = logs.slice(n0).filter((l) => /no probó ser de ese contacto/.test(l)).length; r.no_probo_ej = noProbo.slice(0, 2).map((l) => l.slice(0, 120));
   r.listo = (() => { try { return A.win.bleInterface.linkOf(idB); } catch (e) { return 'error'; } })();
+  // N5 (revisora 8eb039d, arreglo V6): tras «Agregar» el enlace Bluetooth de A queda con deviceUUID = B (antes null: velocidad V6)
+  r.N5_uuid = Array.from(A.win.bleInterface.connectedDevices.values()).some((d) => String(d && d.deviceUUID || '').toLowerCase() === idB.toLowerCase());
   // N2 un texto de A llega a B por ese mismo Bluetooth
   const openChat = async (p, name) => { const row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((x) => (x.querySelector('.ble-contact-name') || {}).textContent === name); click(p.win, row); await sleep(500); return !!row; };
   const sendText = (p, t) => { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); };
@@ -98,7 +100,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   await sleep(700);
   r.N3_borrar_quita_llave = r.N3_antes_tiene && !has(A, idB) && !nativeHas(nA, idB);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.contactos && r.borrado && r.reagregado && r.no_probo === 0 && r.no_probo_A === 0 && r.no_probo_B === 0 && r.listo === 'bluetooth' && r.N2_texto_bt && r.N3_borrar_quita_llave && r.N4_sin_dueno_reprobado && !r.errores.length;
+  const ok = r.contactos && r.borrado && r.reagregado && r.no_probo === 0 && r.no_probo_A === 0 && r.no_probo_B === 0 && r.listo === 'bluetooth' && r.N5_uuid && r.N2_texto_bt && r.N3_borrar_quita_llave && r.N4_sin_dueno_reprobado && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('NOPROBO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_noprobo.txt'), logs.join('\n'));
