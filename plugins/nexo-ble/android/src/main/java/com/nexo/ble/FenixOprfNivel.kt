@@ -14,7 +14,11 @@ object FenixOprfNivel {
     /** Llave nuestra que ya no sirve: no está («sin llave») o no tiene el límite de usos. */
     class LlaveMala(msg: String) : IllegalStateException(msg)
 
-    private val TIPOS_LLAVE = setOf("KeyPermanentlyInvalidatedException", "UnrecoverableKeyException", "KeyNotYetValidException", "KeyExpiredException")
+    // 14-12 (CAMBIOS de la revisora): SIN UnrecoverableKeyException: el AndroidKeyStore envuelve en ella cualquier error del Keystore
+    // distinto de «no está» (también los pasajeros: SYSTEM_ERROR, BACKEND_BUSY); sola no dice que sea de la llave
+    private val TIPOS_LLAVE = setOf("KeyPermanentlyInvalidatedException", "KeyNotYetValidException", "KeyExpiredException")
+    // Códigos de android.security.KeyStoreException (API 33+) que SÍ son de la llave; se leen por nombre (sin SDK en las pruebas JVM)
+    private val CODIGOS_LLAVE = listOf("ERROR_KEY_DOES_NOT_EXIST", "ERROR_KEY_CORRUPTED", "ERROR_KEY_OPERATION_EXPIRED")
     private val TEXTO_LLAVE = Regex("KEY_NOT_FOUND|INVALID_KEY_BLOB|KEY_MAX_OPS_EXCEEDED|key not found", RegexOption.IGNORE_CASE)
 
     /** crear(true) en StrongBox si se pide; si falla, borrar() y crear(false) en el TEE. true = quedó en StrongBox. Si el TEE también
@@ -30,7 +34,40 @@ object FenixOprfNivel {
         return false
     }
 
+    /** Después de crear: si quedó en StrongBox SIN el límite pedido (KeyMint dice q fuera de 1..usos), se borra y se crea en el TEE.
+     *  Devuelve (sb, q) de lo que quedó. PORQUÉ (revisora 14-12): antes se anotaba «sin límite» y el guardián no tenía OPRF 7 días. */
+    fun limiteConRespaldo(sb: Boolean, usos: Int, quedan: () -> Int, crear: (Boolean) -> Unit, borrar: () -> Unit, aviso: (String) -> Unit): Pair<Boolean, Int> {
+        val q = quedan()
+        if (!sb || q in 1..usos) return Pair(sb, q)
+        aviso("StrongBox creó la llave sin el límite de usos (quedan $q); la creo en el TEE")
+        borrar()
+        crear(false)
+        return Pair(false, quedan())
+    }
+
+    /** Código de un android.security.KeyStoreException (API 33+): null si no lo es o no se puede leer (API 31-32). */
+    private fun codigoKeystore(t: Throwable): Pair<Int, Boolean>? {
+        if (t.javaClass.simpleName != "KeyStoreException") return null
+        return try {
+            val c = t.javaClass.getMethod("getNumericErrorCode").invoke(t) as Int
+            val p = try { t.javaClass.getMethod("isTransientFailure").invoke(t) as Boolean } catch (_: Exception) { false }
+            Pair(c, p)
+        } catch (_: Exception) { null }
+    }
+
+    private fun codigoEsDeLlave(t: Throwable, c: Int): Boolean =
+        CODIGOS_LLAVE.any { nombre -> try { t.javaClass.getField(nombre).getInt(null) == c } catch (_: Exception) { false } }
+
     fun esFalloLlave(e: Throwable): Boolean {
+        // 1) Un error del Keystore con código manda: pasajero → no; si no, solo los códigos de la llave
+        var k: Throwable? = e
+        var m = 0
+        while (k != null && m < 6) {
+            val cod = codigoKeystore(k)
+            if (cod != null) return !cod.second && codigoEsDeLlave(k, cod.first)
+            k = k.cause; m++
+        }
+        // 2) Sin código (API 31-32 o lanzado por nosotros): por el tipo y, de respaldo, por los nombres de KeyMint en el texto
         var t: Throwable? = e
         var n = 0
         while (t != null && n < 6) {

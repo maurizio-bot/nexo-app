@@ -97,6 +97,14 @@ internal fun NexoBlePlugin.fxOprfLlaveImpl(call: PluginCall) {
     // el JS pide FX_OPRF_MAX + 1 (el alta del dueño gasta 1); fuera de un rango sensato, no se crea
     val usos = call.getInt("usos") ?: 0
     if (usos !in 2..100) { call.reject("usos no válidos"); return }
+    // 14-12 (revisora): soloLeer = cuántos usos le quedan en el chip, sin crearla si no está (rotación en persona, fenix_oprf `_opPing`)
+    if (call.getBoolean("soloLeer", false) == true) {
+        Thread {
+            try { call.resolve(if (!ks().containsAlias(alias)) JSObject().put("existe", false) else JSObject().put("existe", true).put("quedan", usosQuedan(alias))) }
+            catch (e: Exception) { call.reject("no se pudo leer la llave: ${e.message}") }
+        }.start()
+        return
+    }
     Thread { llaveCrearOLeer(call, alias, usos) }.start()
 }
 
@@ -118,7 +126,10 @@ private fun NexoBlePlugin.llaveCrearOLeer(call: PluginCall, alias: String, usos:
                 Log.i(TAG, "[FENIX] OPRF: llave nueva para $alias (nivel: ${nivel(alias)}, $usos usos)")
             }
             // Se comprueba lo que de verdad quedó en KeyMint, no lo que se pidió: sin límite (o con más usos de los pedidos) no vale
-            val q = usosQuedan(alias)
+            // 14-12 (revisora): StrongBox que la creó SIN límite → se rehace en el TEE (solo si es nueva: una vieja no se toca aquí)
+            val (sb2, q) = if (nueva) FenixOprfNivel.limiteConRespaldo(sb, usos, { usosQuedan(alias) }, { s -> crear(alias, s, usos) }, { ks().deleteEntry(alias) }, { Log.w(TAG, "[FENIX] OPRF: $it") })
+                else Pair(sb, usosQuedan(alias))
+            sb = sb2
             val lim = q in 1..usos
             if (!lim) {
                 Log.w(TAG, "[FENIX] OPRF: la llave $alias no tiene el límite de usos (quedan $q); la borro")
@@ -128,7 +139,7 @@ private fun NexoBlePlugin.llaveCrearOLeer(call: PluginCall, alias: String, usos:
             }
             val pub = ks().getCertificate(alias).publicKey as ECPublicKey
             val w = pub.w
-            call.resolve(JSObject().put("pub", "04" + hex(fijo32(w.affineX)) + hex(fijo32(w.affineY))).put("sb", sb).put("lim", true))
+            call.resolve(JSObject().put("pub", "04" + hex(fijo32(w.affineX)) + hex(fijo32(w.affineY))).put("sb", sb).put("lim", true).put("quedan", q))
         } catch (e: Exception) {
             Log.w(TAG, "[FENIX] OPRF: no se pudo crear la llave: ${e.message}")
             call.reject("no se pudo crear la llave: ${e.message}")

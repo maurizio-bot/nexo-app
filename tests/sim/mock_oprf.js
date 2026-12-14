@@ -18,12 +18,14 @@ function oprfApi(self, wrap) {
     fxOprfLlave: wrap('fxOprfLlave', (c, a) => {
       if (!ok()) return lat(() => c.reject('Android < 12: sin PURPOSE_AGREE_KEY'));
       const alias = String(a.alias || ''); if (!alias) return c.reject('alias requerido');
+      // Kotlin 14-12 (soloLeer): usos que le quedan en el chip, sin crearla
+      if (a.soloLeer === true) return lat(() => c.resolve(self.keystore.has(alias) ? { existe: true, quedan: self.keyUsos.get(alias) || 0 } : { existe: false }));
       if (!self.keystore.has(alias)) {
         const usos = Number(a.usos);
         if (!(Number.isInteger(usos) && usos > 0)) return lat(() => c.reject('usos no válidos'));
         const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); self.keystore.set(alias, e.getPrivateKey('hex').padStart(64, '0')); self.keyUsos.set(alias, usos); self.oprfStats.creadas++;
       }
-      lat(() => c.resolve({ pub: ecdh(alias).getPublicKey('hex', 'uncompressed'), sb: false, lim: (self.keyUsos.get(alias) || 0) > 0 }));
+      lat(() => c.resolve({ pub: ecdh(alias).getPublicKey('hex', 'uncompressed'), sb: false, lim: (self.keyUsos.get(alias) || 0) > 0, quedan: self.keyUsos.get(alias) || 0 }));
     }),
     fxOprfEvaluar: wrap('fxOprfEvaluar', (c, a) => {
       const alias = String(a.alias || '');

@@ -55,6 +55,7 @@ const { importSrc } = require('./srcmod');
   let sinLimite = false; // M: un KeyMint que no aplica el límite
   let evaluadas = 0;
   let fallaCodigo = false; // S6: fallo de llave con código "LLAVE" y un texto que no dice nada
+  let fallaOtroCodigo = false; // S7a: el Kotlin dio un código que NO es de la llave aunque el texto diga «not found»
   let fallaPasajera = false; // S2: un error del Keystore que no es de la llave (p. ej. «System error»)
   if (!global.CustomEvent) global.CustomEvent = class { constructor(n, o) { this.type = n; this.detail = o && o.detail; } };
   if (!global.dispatchEvent) global.dispatchEvent = () => true;
@@ -66,6 +67,7 @@ const { importSrc } = require('./srcmod');
     deleteFile: async ({ filename }) => { files.delete(filename); return {}; },
     fxOprfInfo: async () => ({ disponible: true, sb: false }),
     fxOprfLlave: async (a) => {
+      if (a.soloLeer === true) return ks.has(a.alias) ? { existe: true, quedan: ks.get(a.alias).usos === null ? -1 : ks.get(a.alias).usos } : { existe: false }; // Kotlin 14-12
       llamadasLlave.push(JSON.parse(JSON.stringify(a)));
       if (!ks.has(a.alias)) { const e = nodeCrypto.createECDH('prime256v1'); e.generateKeys(); ks.set(a.alias, { priv: e.getPrivateKey('hex').padStart(64, '0'), usos: Number.isFinite(Number(a.usos)) && a.usos != null ? Number(a.usos) : null }); }
       return { pub: ecdh(ks.get(a.alias).priv).getPublicKey('hex', 'uncompressed'), sb: false, lim: !sinLimite && ks.get(a.alias).usos !== null };
@@ -74,6 +76,7 @@ const { importSrc } = require('./srcmod');
       const k = ks.get(a.alias);
       if (fallaCodigo) { fallaCodigo = false; const e = new Error('no evaluó: KeyStoreException: null'); e.code = 'LLAVE'; throw e; }
       if (fallaPasajera) { fallaPasajera = false; throw new Error('no evaluó: System error'); }
+      if (fallaOtroCodigo) { fallaOtroCodigo = false; const e = new Error('no evaluó: UnrecoverableKeyException: key not found'); e.code = 'KEYSTORE'; throw e; }
       if (!k) throw new Error('sin llave');
       if (k.usos !== null) { if (k.usos <= 0) { ks.delete(a.alias); throw new Error('KeyPermanentlyInvalidated: usos agotados'); } k.usos--; }
       evaluadas++;
@@ -209,6 +212,22 @@ const { importSrc } = require('./srcmod');
   const p6 = await ping(G, LEJOS);
   ok('S6_fallo_llave_por_codigo', s6.err === 'no' && p6.oq === '' && !ent(G).kid, JSON.stringify({ err: s6.err, oq: p6.oq, kid: ent(G).kid }));
   ok('S6_kotlin_codigo_y_tee', /reject\([^\n]*COD_LLAVE\)/.test(kt) && /crearConRespaldo\(/.test(kt), 'FenixOprf.kt sin reject(…, COD_LLAVE) o sin crearConRespaldo');
+  // CAMBIOS de la revisora 14-12 02:07 (menores): S7a con código del Kotlin manda SOLO el código (no el texto)
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G); fallaOtroCodigo = true;
+  { const kidA = ent(G).kid; await intento(G); const pa = await ping(G, LEJOS);
+    ok('S7a_codigo_manda_sobre_texto', !!kidA && pa.oq === kidA && ks.has(ALIAS), JSON.stringify({ oq: pa.oq, kidA, quedaLlave: ks.has(ALIAS) })); }
+  // S7b contador ilegible → oq undefined (no '': el dueño no baja a solo Argon2id por un fallo de lectura)
+  G = mkGuard(); G.g._opCont = async () => null;
+  { const pb = await ping(G, LEJOS); ok('S7b_contador_ilegible_oq_indefinido', pb.oq === undefined, JSON.stringify({ oq: pb.oq })); }
+  // S7c rotar en persona según los usos del CHIP: (1) archivo con n > 0 pero chip intacto → se queda; (2) archivo n = 0 pero chip gastado → rota
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G);
+  { const kidC = ent(G).kid; ent(G).n = 2; const pc = await ping(G, DIRECTO);
+    ok('S7c_chip_intacto_no_rota', !!kidC && pc.oq === kidC && ks.has(ALIAS), JSON.stringify({ oq: pc.oq, kidC }));
+    ks.get(ALIAS).usos -= 2; ent(G).n = 0; const pd = await ping(G, DIRECTO);
+    ok('S7c_chip_gastado_rota', pd.oq === '' && !ks.has(ALIAS) && !ent(G).kid, JSON.stringify({ oq: pd.oq, quedaLlave: ks.has(ALIAS), kid: ent(G).kid })); }
+  ok('S7c_kotlin_rehace_en_tee', /limiteConRespaldo\(/.test(kt) && /soloLeer/.test(kt), 'FenixOprf.kt sin limiteConRespaldo o sin soloLeer');
   // S5: 'fe' desde otro enlace que el de la petición → 'no' sin evaluar ni contar
   ks.clear(); files.clear(); llamadasLlave.length = 0;
   G = mkGuard(); await altaDueno(G); evaluadas = 0;

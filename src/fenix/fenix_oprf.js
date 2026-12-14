@@ -48,7 +48,8 @@ var Fn = p256.Point.Fn;
 // justo cuando el dueño está recuperando
 var LLAVE_MALA = /sin llave|invalidat|not found|no encontr|KEY_NOT_FOUND|INVALID_KEY_BLOB|sin l[ií]mite|agotad|usage|exhaust/i;
 // Primero el código tipado del Kotlin (call.reject(msg, "LLAVE"), FenixOprfNivel.esFalloLlave); el texto queda solo de respaldo
-export function fxOprfFalloLlave(err) { return !!(err && err.code === 'LLAVE') || LLAVE_MALA.test(String((err && err.message) || err || '')); }
+// 14-12 (revisora, menor a): si el Kotlin dio un código, manda SOLO el código (un texto pasajero que diga «not found» no quita la llave)
+export function fxOprfFalloLlave(err) { if (err && err.code) return err.code === 'LLAVE'; return LLAVE_MALA.test(String((err && err.message) || err || '')); }
 
 function _te(s) { return new TextEncoder().encode(s); }
 function _cat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
@@ -133,13 +134,25 @@ export var fenixOprfMixin = {
   // la encontraría agotada
   async _opPing(from, enPersona) {
     var c = await this._opCont();
-    if (!c) return '';
+    // 14-12 (revisora, menor b): contador ilegible → no se sabe (undefined: el dueño no recibe oq y no baja a solo Argon2id por esto)
+    if (!c) return undefined;
     var e = c[from];
     if (e && e.kid && e.lim !== true) await this._opQuitar(from, 'no tiene límite de usos (alta de antes)');
-    else if (enPersona && e && e.kid && (Number(e.n) || 0) > 0) await this._opQuitar(from, 'ya gastó usos y el reset en persona no los devuelve');
+    else if (enPersona && e && e.kid && (await this._opGastada(from, e))) await this._opQuitar(from, 'ya gastó usos del chip y el reset en persona no los devuelve');
     if (enPersona) await this._opReset(from, 'el dueño, en persona');
     e = c[from];
     return (e && e.lim === true && e.kid) || '';
+  },
+  // 14-12 (revisora, menor c): ¿gastó usos del CHIP? Tras el alta le quedan FX_OPRF_MAX (el alta del dueño gasta 1); menos = gastada.
+  // Lo que dice KeyMint, no el contador del archivo (n vuelve a 0 con cada reset). Sin poder leerlo, como antes: n > 0.
+  async _opGastada(from, e) {
+    var pl = this._opPl();
+    try {
+      var r = pl && typeof pl.fxOprfLlave === 'function' ? await pl.fxOprfLlave({ alias: this._opAlias(from), usos: FX_OPRF_USOS, soloLeer: true }) : null;
+      if (r && r.existe === false) return true;
+      if (r && typeof r.quedan === 'number') return r.quedan < FX_OPRF_MAX;
+    } catch (err) { /* sin leerlo: el contador del archivo */ }
+    return (Number(e.n) || 0) > 0;
   },
   // Quita la llave de esa cuenta y su kid (el contador se queda): el próximo pingeo dice oq = '' y el dueño la da de alta otra vez
   async _opQuitar(o, why) {
