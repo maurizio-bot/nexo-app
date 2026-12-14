@@ -371,6 +371,15 @@ export const BLE_PRIVACY_METHODS = {
     if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
     var p = self._rk2Known && self._rk2Known.get(nx);
     if (p) { self._rk2Known.delete(nx); self._ridNoteKx(p).catch(function() {}); }
+    // S2 (btcopias rojo #3375, 14-12): main_chats llama esto con CADA mensaje recibido (no solo al crear el contacto) y cada vez salía
+    // un kx ligero (~850 letras, ~40 trozos con MTU 23) justo detrás del acuse: los acuses tardaban 3–4 s y A mandaba copias de más.
+    // Solo si aún no tiene mi llave de ahora (su kx dice qué generación tiene: myg) y, si no se sabe, como mucho una vez cada 30 s.
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (c && c.myg === ridMyState().g) return;
+    var at = self._ridAddedAt || (self._ridAddedAt = new Map()), now = Date.now();
+    if (now - (at.get(nx) || 0) < 30000) return;
+    at.set(nx, now);
+    if (at.size > 200) at.delete(at.keys().next().value);
     setTimeout(function() { self._ridKxLinked(function(n) { return n === nx; }); }, 300);
   },
   // kx ligero (con mi llave) a los enlaces listos de los contactos que cumplan `want`

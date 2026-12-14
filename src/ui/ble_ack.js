@@ -717,7 +717,9 @@ export class BleAckSystem {
         // cargada) más la vuelta del acuse (1 s, que también sale en trozos), como mucho 8 veces.
         if (r && r.mode === 'already-queued' && entry.retries > 0 && (entry.qWaits || 0) < 8) {
           entry.qWaits = (entry.qWaits || 0) + 1; entry.retries--;
-          delay = Math.max(delay, 1000 + (Number(r.left) || 0) * 60);
+          // 14-12 (btcopias rojo #3375): se espera hasta su ÚLTIMO trozo con lo que tiene delante (hasta), no solo los suyos (left): con
+          // tres textos seguidos el tercero espera también a los otros dos y salía otra copia justo antes de su acuse
+          delay = Math.max(delay, 1000 + Math.max(Number(r.left) || 0, Number(r.hasta) || 0) * 60);
           if (entry.qWaits === 1) console.log('[BleAckSystem] ' + entry.msgId + ': la copia anterior aún sale por Bluetooth (' + (Number(r.left) || 0) + ' trozos): espero sin mandar otra');
         }
         entry.timer = setTimeout(function() { self._onAckTimeout(entry.msgId); }, delay);
@@ -758,7 +760,7 @@ export class BleAckSystem {
         }
         if (entry.retries < maxR) {
           entry.retries++;
-          console.warn('[BleAckSystem] Envio nativo fallo msgId=' + entry.msgId + ', reintento ' + entry.retries + '/' + maxR);
+          console.warn('[BleAckSystem] Envio nativo fallo msgId=' + entry.msgId + ', reintento ' + entry.retries + '/' + maxR + ' DIAG ' + (err && err.code) + ' ' + (err && err.message) + ' dev=' + entry.deviceId);
           setTimeout(function() { self._doSend(entry); }, delay);
         } else {
           self.pendingAcks.delete(entry.msgId);
