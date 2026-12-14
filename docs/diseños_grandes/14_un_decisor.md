@@ -1,0 +1,70 @@
+# 14 · Caminos: un solo decisor — diseño v2 (B, 14-12-2026; revisora + CONFIRMADO del validador: es «caminos»)
+
+Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12 10:58) y lo pone al día con el código de NEXOCHAT de hoy
+(tras APK 3363). Cierra los 2 arreglos de la auditoría: (1) la cuenta real de reintentadores; (2) fuentes con enlace.
+
+## 1. Causa raíz (medida hoy en el código)
+- **(a) El orden no es la cascada del dueño 12-12.** `src/core/ruta/elegir.js:44` `ORDEN_ARCHIVO = lan→net→p2p→aware→wd→rf→ble→hs→gw`:
+  internet (que puede ser datos móviles) va delante de Aware y Wi-Fi Direct (gratis y más rápidos cerca). `ORDEN_TEXTO` (`:43`) no tiene
+  `aware`/`wd` por enlace mantenido (pendiente B.2.10).
+- **(b) `elegir()` no conoce el costo.** `_rutaHechos` (`src/ui/ble_startup.js:216-236`) da lan/ble/net/gw, calidad, puente y salto, pero
+  no «datos móviles», aunque `net_relays.js:341` ya lo mide (`_metered`, `_cellMode()` `:450`).
+- **(c) Ejecutores que deciden solos.** `_armDeliverySafetyNet` (`ble_send.js:542`, buzón a los 10 s siempre); **24 llamadas a
+  `_resendPendingMessages(` en 14 archivos** (grep en `src/`, sin la definición `ble_messages.js:132` ni comentarios): 3 son el propio
+  reintentador (`ble_messages.js:150,167,192`) y **21 en 13 archivos** son disparadores sueltos (tabla §5 E4). Con la app dormida,
+  `OutboxBle.kt`/`NetOutbox.kt` no tienen gemelo Kotlin de `elegir()` (sí existen `EstRegla.kt`, `RutaCalendario.kt`, `RelayPolicy.kt`).
+- **(d) La sombra mide algo que ya manda.** Los textos salen por `_rutaElegir` desde M11c (`ble_send.js:402-406`); `_rutaSombra`
+  (`:513-531`) sigue anotando «elegiría/se hizo» sobre la misma tabla: ruido en el diagnóstico.
+- **(e) Política escondida en un ejecutor.** `src/ui/lan.js:166` `canReach()` devuelve «no» a la Wi-Fi local si internet llega: decide
+  camino fuera de `elegir()`.
+- **(f) Documento que manda.** `CAMINOS.md §2` pone `DECISIONES_30-11` arriba; la cascada del dueño 12-12 no está en ningún doc que mande.
+
+## 2. Qué hace la competencia / estándares (fuentes)
+- **BitChat** — un `MessageRouter` decide (malla BLE primero, Nostr si el par no está cerca) con cola de salida persistente y reenvío al
+  reaparecer: https://github.com/permissionlesstech/bitchat (`bitchat/Services/MessageRouter.swift`).
+- **Briar** — los transportes solo conectan; la sincronización (acuse + dedup por id) es del protocolo de sync, no del camino:
+  BTP https://code.briarproject.org/briar/briar-spec/-/blob/master/protocols/BTP.md · BSP https://code.briarproject.org/briar/briar-spec/-/blob/master/protocols/BSP.md
+- **Google Nearby Connections** — arranca por BLE y SUBE de ancho (Wi-Fi LAN/Direct/Aware/hotspot); antes de soltar el viejo,
+  `LAST_WRITE_TO_PRIOR_CHANNEL` y `SAFE_TO_CLOSE_PRIOR_CHANNEL` (`BandwidthUpgradeNegotiationFrame`):
+  https://github.com/google/nearby/blob/main/connections/implementation/proto/offline_wire_formats.proto · https://developers.google.com/nearby/connections/overview
+- **Android / WhatsApp** — costo por `NET_CAPABILITY_NOT_METERED`; trabajo pesado solo `NetworkType.UNMETERED`; WhatsApp: descarga
+  automática por Wi-Fi/datos elegible por el usuario:
+  https://developer.android.com/reference/android/net/NetworkCapabilities#NET_CAPABILITY_NOT_METERED ·
+  https://developer.android.com/reference/androidx/work/NetworkType#UNMETERED
+- Conclusión: **un decisor + un reintentador**, transportes tontos, costo como hecho, subida de ancho con cierre ordenado. Es lo que ya
+  dice nuestro contrato (§0/§B): se TOMA, no se inventa; falta cumplirlo.
+
+## 3. Solución
+- `elegir()` = ÚNICO decisor; `calendario.js` = ÚNICO reintentador. Solo cambian su tabla y sus hechos:
+  hecho nuevo `h.costo` (`net`: 0 en Wi-Fi, 1 en datos, desde `_metered`; `gw` = 1; locales = 0).
+- Orden único «gratis primero» (cascada del dueño 12-12): lan → aware → wd → {ble, net/p2p} por calidad medida (`calidad.js`); `net` en
+  datos solo si ningún gratis es BUENO o el archivo no cabe en BLE (`etapas_archivo.js`); BLE nunca lleva archivo si hay otro listo.
+  Texto: BLE listo y bueno antes que datos (no gasta datos); en Wi-Fi sin costo, igual que hoy.
+- Subida de ancho al estilo Nearby: lo en vuelo se MUEVE al camino mejor con último-escrito/seguro-cerrar (no se reenvía por todos).
+- «Buzón a la par» (dueño 04-12, `CAMINOS.md:104`) = PASO del calendario, no decisor aparte. Todos los caminos siguen (principio).
+
+## 4. Prueba roja (antes del código)
+`tests/sim/cascada_duenio.js` (+ vectores `tests/vectores/elegir.json`, compartidos JS/Kotlin): (i) Wi-Fi común + datos → lan;
+(ii) sin Wi-Fi, Aware y datos → archivo por aware (hoy net: ROJA); (iii) solo BLE + datos, archivo 25 MB → net, texto → ble;
+(iv) datos y BLE bueno, texto → ble; (v) lo mismo con la app dormida (vector Kotlin) da igual; (vi) `lan.canReach` con internet → sí
+(hoy no: ROJA E6). Contrapruebas: `mando.js`, `rutatexto`, llamadas sin cambio.
+
+## 5. Etapas (cada una su APK; rama propia por etapa)
+- **E1** doc: `CAMINOS.md §2` con la cascada del dueño 12-12 primero; los otros 6 «subordinados». Sin código.
+- **E2** `h.costo` + tabla nueva + rojas (i)–(iv); quitar `_rutaSombra`/`Sombra`.
+- **E3** `_armDeliverySafetyNet` → paso del calendario.
+- **E4** los 21 disparadores → `calendario.avisar(nx, motivo)`, lotes de ≤ 5 archivos:
+  L1 `ble_keys` (5) · `ble_blobs` (2) · `ble_links` (2) · `ble_send` (2) — L2 `ble_jump_send` · `ble_startup` · `ble_native_events` ·
+  `ble_link_view` · `ble_interface` — L3 `ble_ack` · `ble_connections` · `ble_callroute` · `ble_messages:41` · `main_chats`.
+  Al final, `_resendPendingMessages` solo lo llama el calendario.
+- **E5** gemelo Kotlin `RutaElegir.kt` con `tests/vectores/elegir.json` (como `RelayPolicy.kt`); `OutboxBle`/`NetOutbox` ejecutan su plan.
+- **E6** sacar política de `lan.canReach()` (`lan.js:166`) y de `net_link.canReach`: solo dicen «llego/no llego».
+
+## 6. Casos hermanos
+Llamadas (`ORDEN_LLAMADA`, `calls.js`), grupos por miembro, `big_file.js`, `caminos_nuevos.js`, puente `gw`, `_lanDegraded`
+(`ble_links.js`), acuses de `ble_ack.js`.
+
+## 7. Seguridad
+Versiones mezcladas (par sin Aware/`est` nuevo cae al orden viejo; ningún campo nuevo en el cable) · repetición (mismo msgId por dos
+caminos = idempotente; un solo ✓✓) · falsificación (calidad del otro `cq`/`est` solo de contacto con firma, si no se ignora) · caída a
+mitad del cambio (lo en vuelo vuelve a la cola del calendario; nunca se pierde ni sale doble).
