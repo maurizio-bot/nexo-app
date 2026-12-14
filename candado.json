@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "90ce9475-d3e3-5d10-a99c-ca36b0a3b3ac",
-   "tema": "14 E6a2 revisar",
-   "archivos": [
-    "src/ui/ble_startup.js",
-    "tests/sim/lanhechos.js"
-   ],
-   "at": "2026-12-14T18:41:21.273Z",
-   "vivo": "2026-12-14T18:41:21.273Z"
-  }
- ]
+ "paquetes": []
 }
