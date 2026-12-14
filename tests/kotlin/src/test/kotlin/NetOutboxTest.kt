@@ -71,23 +71,48 @@ class NetOutboxTest {
         assertEquals(140, o.myToken.length); assertEquals("https://toque.example/x", o.wakeUrl)
     }
 
+    /** 14 E5b: las esperas de la bandeja salen del calendario común (tests/vectores/calendario.json): por intento y con el azar r inyectado. */
+    @Test fun lasEsperasSalenDelCalendarioComunConAzarSoloHaciaAbajo() {
+        val v = JSONObject(File("../vectores/calendario.json").readText())
+        val net = v.getJSONArray("esperaNet"); val ble = v.getJSONArray("esperaBle"); var n = 0
+        for (i in 0 until net.length()) {
+            val c = net.getJSONArray(i); val tries = c.getInt(0); val acc = c.getBoolean(1); val r = c.getDouble(2); val want = c.getLong(3)
+            if (tries < 1) continue
+            val o = NetOutbox(); o.rnd = { r }; o.set(listOf(item("msg_1")))
+            val t0 = 5_000L
+            if (!acc) { repeat(tries) { o.published("msg_1", "ev1", t0) } }
+            else { o.published("msg_1", "ev1", t0); if (tries == 1) { o.accepted("ev1", t0) } else { o.accepted("ev1", t0); repeat(tries - 1) { o.published("msg_1", "ev1", t0) } } }
+            assertEquals(t0 + want, o.get("msg_1")!!.nextAt, c.toString()); n++
+            assertTrue(want >= 1_000L && want <= NetOutbox.retryMs(tries, acc), "nunca más lento que antes, mínimo 1 s: $c")
+        }
+        for (i in 0 until ble.length()) {
+            val c = ble.getJSONArray(i); val tries = c.getInt(0); val r = c.getDouble(1); val want = c.getLong(2)
+            if (tries < 1) continue
+            val o = NetOutbox(); o.rnd = { r }; o.set(listOf(item("msg_1")))
+            repeat(tries) { o.bleSent("msg_1", 7_000L) }
+            assertEquals(7_000L + want, o.get("msg_1")!!.bleNextAt, c.toString()); n++
+            assertTrue(want >= 1_000L && want <= NetOutbox.bleRetryMs(tries), "nunca más lento que antes, mínimo 1 s: $c")
+        }
+        assertEquals(90, n, "se probaron los vectores: $n")
+    }
+
     @Test fun insisteRapidoHastaQueUnReleLoAceptaYLuegoDeTardeEnTarde() {
         assertEquals(20_000L, NetOutbox.retryMs(1, false)); assertEquals(40_000L, NetOutbox.retryMs(2, false))
         assertEquals(160_000L, NetOutbox.retryMs(4, false)); assertEquals(300_000L, NetOutbox.retryMs(5, false)); assertEquals(300_000L, NetOutbox.retryMs(40, false))
         assertEquals(15 * 60_000L, NetOutbox.retryMs(1, true)); assertEquals(3_600_000L, NetOutbox.retryMs(2, true)); assertEquals(6 * 3_600_000L, NetOutbox.retryMs(9, true))
-        val o = NetOutbox()
+        val o = NetOutbox(); o.rnd = { 0.5 } // 14 E5b: azar solo hacia abajo, aquí ×0,95
         o.set(listOf(item("msg_1")))
         assertEquals(listOf("msg_1"), o.due(2_000L).map { it.id }, "recién puesto: toca ya")
         o.published("msg_1", "ev1", 2_000L)
-        assertTrue(o.due(2_000L + 19_999L).isEmpty(), "subido y sin respuesta: espera 20 s")
-        assertEquals(1, o.due(2_000L + 20_000L).size, "sin OK del relé: se sube otra vez")
+        assertTrue(o.due(2_000L + 18_999L).isEmpty(), "subido y sin respuesta: espera 20 s ×0,95")
+        assertEquals(1, o.due(2_000L + 19_000L).size, "sin OK del relé: se sube otra vez")
         o.published("msg_1", "ev2", 22_000L)
         assertNull(o.accepted("ev1", 23_000L), "el OK de un intento anterior ya no cuenta (otro evento)")
         val x = o.accepted("ev2", 23_000L)
         assertEquals("msg_1", x?.id, "primera vez que un relé lo acepta")
         assertNull(o.accepted("ev2", 23_500L), "el OK de otro relé al mismo evento no repite el toque ni el registro")
-        assertTrue(o.due(23_000L + 15 * 60_000L - 1).isEmpty(), "a salvo en el buzón: no se insiste enseguida")
-        assertEquals(1, o.due(23_000L + 15 * 60_000L).size, "sin ✓✓ a los 15 min: otra vez (por si el relé lo perdió)")
+        assertTrue(o.due(23_000L + 855_000L - 1).isEmpty(), "a salvo en el buzón: no se insiste enseguida")
+        assertEquals(1, o.due(23_000L + 855_000L).size, "sin ✓✓ a los 15 min: otra vez (por si el relé lo perdió)")
         assertNull(o.accepted("", 1L)); assertNull(o.accepted("otro", 1L))
     }
 
