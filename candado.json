@@ -1,3 +1,13 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "1f5e0484-80bc-582c-bd7d-518f1f717bff",
+   "tema": "chico8",
+   "archivos": [
+    "*"
+   ],
+   "at": "2026-12-14T17:01:53.691Z",
+   "vivo": "2026-12-14T17:01:53.691Z"
+  }
+ ]
 }
