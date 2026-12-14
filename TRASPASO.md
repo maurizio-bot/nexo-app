@@ -17,10 +17,12 @@
 - **Chico 8** «no probó» `claude/noprobo-1797229998` (roja noprobo + casos hermanos; ver su último commit/estado) · **chico 9** tablet ab2f `claude/escaneo-ab2f-1797175237`.
 - **Relés v2 E1** `claude/releretiene-1797227695`: `docs/wip/releretiene_e1.patch` (net_cal, net_publish, releretiene.js; su prueba verde, calnet ROJA: revisar). E2 (ql por BT/Tor, `le`) después. Insumo diag 13-12: internet «relé inestable apartado» ×23 — ¿se aparta de más?
 - Luego: btoffpromesa → cierres → S6.
-## Ahora — B (grandes)
-- **14 E2+E3** `claude/g14-e3-1797227423` = e4ec517 (CAMBIOS 88b604c, a2cf74b y 2280284 hechos; zona verde): espera el candado de A para UN `subir.js revisar` → revisora (subagente: comprobar R_k2 adjunto tras reinicio y sinAvance sin dst/fwd) → APROBADO + CONFIRMADO (caminos) → publicar.
-- **14 E4a** diseño APROBADO con 4 condiciones b57b787 (elegir() decide el respaldo; BLE no se aborta + dedup msgId; tope/troceo/.part y re-arme creciente; R_m con app oculta); pasado al validador, falta CONFIRMADO. Caso medido: diag. 01:10, 6 archivos A MEDIAS 1 % (hasta 608 min).
+## Ahora — B (grandes) · relevo de session_011rdCWTGc9AP4UDgyudCsr9 (14-12 01:58 México)
+- **14 E2+E3** juntos en **rev/622752b** (= `claude/g14-e3-1797227423` e4ec517 + NOVEDADES con 3380 al historial + NEXOCHAT; CAMBIOS 88b604c, a2cf74b y 2280284 hechos, zona verde). CI lanzado 07:52 UTC: **pon tu send_later ~08:23 UTC** + `ci_aviso.js`. Verde → revisora (subagente) APROBADO + validador CONFIRMADO (caminos) → `candado.js tomar g14 --archivos '*'` → `subir.js publicar 622752b` → `candado.js soltar`. Rojo → causa raíz (ojo datosmoviles.js: lo debe arreglar `_reRepartoCosto`).
+- **Candado B7 (máx. 2 patrones):** los grandes tocan src/ + plugins/ + tests/: tomar «*» SOLO para cada revisar/publicar y soltarlo al momento.
+- **14 E4a** diseño APROBADO b57b787 (4 cond.), falta CONFIRMADO; caso medido: diag. 3377 01:10 (6 archivos A MEDIAS al 1 %, «Ventana sin ACK con el enlace caído» con internet). Plan sin código aún: calendario `respaldo({tipo:'ARCHIVO', espera})` + `respaldoAvance` en cada ACK del flujo (ble_ack outgoingStreams); al vencer, marca `sin:'ble'` para ese contacto/msgId en `_rutaHechos` y fuerza ESE msgId en `_resendPendingMessages` (hoy lo salta por «stream activo»), así elegir() elige lan/net y el reenvío de siempre aplica tope, troceo y .part (cond. 1 y 3); el flujo BLE no se aborta (cond. 2: el receptor descarta duplicado por msgId, comprobarlo); app oculta por el latido de net (cond. 4). Roja R_m en un sim de dos teléfonos (como deadbt.js): enlace BLE cae a mitad de archivo con internet → sale por el buzón de archivos; R_n ✓✓ → nada; con Wi-Fi local → lan.
 - Luego: 15 E3 → 17 → 16.
+- Revisora: la abre el dueño (la de prof. 8 ya archivada); B es raíz: si la revisora pide RELEVO, B abre la nueva.
 ## Publicado
 - APK 3380 (15 E2) publicada y verde (CI NEXOCHAT #3380, 07:26 UTC; AREAS eda464e).
 - APK 3370 (S4) 05:17 UTC · 3377 (15 E1) 06:33 UTC · **3380 (15 E2) 07:26 UTC**. Siguiente APK vence 08:26 UTC (02:26 México).
