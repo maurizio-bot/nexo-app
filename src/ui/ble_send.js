@@ -202,7 +202,8 @@ export const BLE_SEND_METHODS = {
     }).catch(function() { return ''; });
   },
 
-  _sendMessageNative(deviceId, content, messageId, seq, dst) {
+  // otraVez (interno): ya es el reintento por la otra conexión tras un NOT_CONNECTED (no se encadena otro)
+  _sendMessageNative(deviceId, content, messageId, seq, dst, otraVez) {
     var self = this;
     return new Promise(function(resolve, reject) {
       var viaLan = _lanNx(deviceId), viaNet = _netNx(deviceId);
@@ -274,7 +275,21 @@ export const BLE_SEND_METHODS = {
             if (r && typeof r.mtu === 'number' && r.mtu >= 23) self._noteMtu(targetId, r.mtu);
             resolve(r);
           })
-          .catch(reject);
+          .catch(function(e) {
+            // 13-12 (colacruzada, condición 5 del validador): esa dirección ya no tiene enlace (cayó una de las dos conexiones cruzadas):
+            // se sigue YA por la otra conexión Bluetooth lista del mismo contacto, una vez (como el texto nuevo, que saldría por ella).
+            // Solo Bluetooth→Bluetooth y nunca un paquete del puente ('ig': su sesión es de UN enlace, T-G1; gw_link lo toma como enlace
+            // caído: _txLost cierra y la vuelve a pedir). Sin otra conexión, NOT_CONNECTED sube y lo lleva quien manda (reintento del
+            // texto, ChatStream.useLink, puente _txLost).
+            var nxO = (!otraVez && e && e.code === 'NOT_CONNECTED' && String(content).indexOf('"type":"ig"') < 0) ? (self._destNx(targetId) || dn0) : ''; // la dirección caída ya puede no tener dueño: el del mensaje
+            var otra = nxO && typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nxO) : null;
+            if (otra && _normMac(otra) !== _normMac(targetId)) {
+              console.log('[SEND] Sin enlace con ' + targetId + ': sigue por la otra conexión con ' + nxO + ' (' + otra + ')');
+              self._sendMessageNative(otra, content, messageId || msgId, msgSeq, dst, true).then(resolve, reject);
+              return;
+            }
+            reject(e);
+          });
       };
       ready.then(function() {
         // v6.11.0: por Jump (dst), en sobre sellado para el destino: los puentes no ven quién lo manda

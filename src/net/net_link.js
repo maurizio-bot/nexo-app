@@ -146,6 +146,8 @@ export class NetLink {
     });
     if (pl && typeof pl.addListener === 'function') {
       // Entró a una red Wi-Fi: si no tengo internet propio, reconectar YA (antes se esperaba la pausa de reintento, hasta 2 min)
+      // 13-12 (colacruzada, cond. 7): el nativo soltó la cola de una dirección sin enlace: las sesiones del puente por ella se reabren
+      pl.addListener('onLinkQueueLost', function(ev) { try { self.gw.onLinkQueueLost(ev); } catch (e) {} });
       pl.addListener('onLanNet', function() { if (!self._realOpenCount()) self.relays.forEach(function(r) { if (!r.gw && !r.ws) { r.retryAt = 0; r.backoff = 2000; } }); self.tick(); });
       // 3085: cambió la red por defecto del teléfono (Wi-Fi ↔ datos móviles; Kotlin watchDefaultNetwork)
       pl.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} });
