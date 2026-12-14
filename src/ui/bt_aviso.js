@@ -35,6 +35,15 @@ export function btBuscarAlEncender(bi) {
   return ok;
 }
 
+/** ¿Hay un «Visible» esperando a que se encienda el Bluetooth? (gemela de btBuscarAlEncender: la consume, misma espera) */
+export function btAdvAlEncender(bi) {
+  if (!bi || !bi._advWantedAt) return false;
+  var ok = Date.now() - bi._advWantedAt < ESPERA_MS;
+  bi._advWantedAt = 0;
+  btAvisoCerrar();
+  return ok;
+}
+
 /** Bluetooth apagado al buscar: aviso con «Activar Bluetooth»; al encenderse, se busca sola. */
 export function btOffAviso(bi) {
   if (!bi || typeof document === 'undefined') return;
@@ -49,7 +58,7 @@ export function btOffAviso(bi) {
   var on = _el('button', 'bp', t('bt_aviso_on', 'Activar Bluetooth')); on.id = 'nx-btaviso-on';
   var no = _el('button', 'bn', t('bt_aviso_no', 'Ahora no')); no.id = 'nx-btaviso-no';
   ov.append(on, no);
-  no.onclick = function() { bi._btScanWanted = 0; btAvisoCerrar(); };
+  no.onclick = function() { bi._btScanWanted = 0; bi._advWantedAt = 0; btAvisoCerrar(); }; // «Ahora no» vale para buscar y para «Visible»
   on.onclick = function() {
     var pl = bi.nativePlugin;
     if (!pl || typeof pl.requestEnableBluetooth !== 'function') { // APK sin el método: que lo encienda a mano (el aviso nativo hace el resto)

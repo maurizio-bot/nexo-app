@@ -9,7 +9,7 @@ import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { baseTick } from './ble_base.js';
 import { ScanCal } from './scan_cal.js';
-import { btBuscarAlEncender, btAvisoCerrar } from './bt_aviso.js';
+import { btBuscarAlEncender, btAdvAlEncender } from './bt_aviso.js';
 
 // 03-12 (robustez.json «escaneo»): en Android 8–11 sin la ubicación encendida el Bluetooth no encuentra a nadie y no se avisaba. Lo avisa
 // el permiso (NexoPermissionShim, evento nexo:ble:locationOff); como mucho una vez cada 10 min
@@ -554,10 +554,8 @@ const _BLE_CONNECTION_METHODS_BASE = {
       try { self._flushAllPendingMessages(); } catch (e) {}
       // dueño 05-12 (bt_aviso.js): se tocó «Buscar» con el Bluetooth apagado: al encenderse, la búsqueda arranca sola
       try { if (btBuscarAlEncender(self) && !self.isScanning && typeof self.toggleScan === 'function') self.toggleScan(); } catch (e) {}
-      // btoffpromesa: se tocó «Visible» con el Bluetooth apagado: al encenderse se anuncia (vale 2 min, como la búsqueda)
-      var adv = self._advWantedAt && Date.now() - self._advWantedAt < 2 * 60000; self._advWantedAt = 0;
-      if (adv) { try { btAvisoCerrar(); } catch (e) {} }
-      try { if (adv && !self.isAdvertising && typeof self.toggleVisibility === 'function') self.toggleVisibility(); } catch (e) {}
+      // btoffpromesa: se tocó «Visible» con el Bluetooth apagado: al encenderse se anuncia (misma espera que la búsqueda, bt_aviso.js)
+      try { if (btAdvAlEncender(self) && !self.isAdvertising && typeof self.toggleVisibility === 'function') self.toggleVisibility(); } catch (e) {}
     }, 800);
   },
 

@@ -6,6 +6,7 @@
 //  P3  «Visible» sin pedir permisos (toggleVisibility): 0 promesas sin atrapar
 //  P3  …y sale el mismo aviso «Activar Bluetooth»
 //  P4  abrir «Agregar» dos veces seguidas: un solo aviso en pantalla
+//  P6  «Visible» con el Bluetooth apagado → «Ahora no» → encender: no anuncia
 //  P5  tras P3, al encender el Bluetooth: anuncia (lo que pidió «Visible»), el aviso se va y no busca sola
 // Uso: node btoffpromesa.js <dir_build>
 'use strict';
@@ -101,6 +102,15 @@ async function pararBusqueda(p) { if (p.bi.isScanning) { try { await p.bi.toggle
   r.P5_no_busca = !A.bi.isScanning;
   r.P5 = r.P5_anuncia && r.P5_aviso_se_va && r.P5_no_busca;
   nA.setBt(false); await sleep(1200); quitarAviso();
+  // P6: «Visible» con el Bluetooth apagado → «Ahora no» → encender: no anuncia
+  A.bi._btScanWanted = 0; A.win.ensureBLEPermissions = undefined; A.bi.isAdvertising = false;
+  try { A.bi.toggleVisibility(); } catch (e) {}
+  await sleep(1000); A.win.ensureBLEPermissions = permOrig;
+  click(A, $(A, 'nx-btaviso-no')); await sleep(200);
+  nA.setBt(true); await sleep(2500);
+  r.P6_no_anuncia = A.bi.isAdvertising !== true;
+  r.P6 = r.P6_no_anuncia;
+  nA.setBt(false); await sleep(1200); quitarAviso();
 
   // P4: abrir «Agregar» dos veces seguidas: un solo aviso
   quitarAviso(); p0 = promesas(); a0 = avisos();
@@ -110,7 +120,7 @@ async function pararBusqueda(p) { if (p.bi.isScanning) { try { await p.bi.toggle
   r.P4 = r.P4_avisos_en_pantalla === 1 && r.P4_sin_atrapar === 0;
 
   r.sin_atrapar = sinAtrapar.slice(0, 4);
-  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 ? 'OK' : 'FALLO';
+  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 ? 'OK' : 'FALLO';
   console.log('BTOFFPROMESA ' + JSON.stringify(r));
   if (r.resultado !== 'OK') { try { fs.writeFileSync(path.join(__dirname, 'last_logs_btoffpromesa.txt'), logs.join('\n')); } catch (e) {} }
   process.exit(r.resultado === 'OK' ? 0 : 1);
