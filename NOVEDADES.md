@@ -23,11 +23,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Más seguridad en las solicitudes por NEXO ID: tus datos y el código de tu invitación solo viajan cifrados para esa persona, y una solicitud que se hace pasar por otro ya no llega.
-- Más seguridad al agregar a alguien de cerca: el teléfono prueba que es quien dice ser; si no puede probarlo (por ejemplo, con una versión anterior de la app), la solicitud queda para que la aceptes tú y su llave se marca «sin verificar» hasta que comparen el número de seguridad o el QR.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3448 (14-12-2026)
+- Más seguridad al agregar a alguien de cerca: el teléfono prueba que es quien dice ser; si no puede probarlo (por ejemplo, con una versión anterior de la app), la solicitud queda para que la aceptes tú y su llave se marca «sin verificar» hasta que comparen el número de seguridad o el QR.
 
 ### APK 3438 (14-12-2026)
 - Más datos internos (sin contenido ni nombres) para medir cuándo y por qué un mensaje o archivo cambia de camino.
