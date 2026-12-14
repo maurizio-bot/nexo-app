@@ -294,6 +294,7 @@ export class NetLink {
       try { self._presTick(); } catch (e) {} // 06-12: mi aviso de presencia, uno cada 100 s a la vista
       try { self.calCheck(now); self.calReparto(now); } catch (e) {} // fase 1b: lo guardado sin ✓✓ se pide por id (10 min, 1 h, 6 h); SEG-3: último recurso
     }
+    try { self.calRespaldoTick(now); } catch (e) {} // 14 E3: también arranca los respaldos cargados tras un reinicio (el temporizador único sigue)
     self._torTick();
   }
 

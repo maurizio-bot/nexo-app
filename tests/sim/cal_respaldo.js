@@ -9,6 +9,11 @@
 //  R_e  cond. 2: los vencidos al arrancar respetan el cupo por contacto (≤ SOBRES_MIN por minuto); el resto, en el minuto siguiente
 //  R_f  cond. 3: buzón fallido → reintento normal (espera creciente de texto) y queda en el diario
 //  R_g  `proximo()` cuenta el respaldo
+//  R_h  net_cal (cond. 1): `calRespaldo` guarda en el estado SOLO id/contacto/seq/respaldoAt; tras «reinicio» (otro NetLink con ese estado)
+//       el tick a los 10 s llama UNA vez al cuerpo de ble (`_respaldoSale`)
+//  R_i  cond. 4 del validador (cbe84ae): UN solo paso a internet: el respaldo sale y, en ese mismo tick, el decisor que también elige
+//       net para ese texto encuentra la compuerta cerrada (en vuelo): una publicación, no dos
+//  R_j  ✓✓ por Bluetooth a los 9 s: el tick de los 10 s no publica nada y el estado ya no lo guarda
 // Uso: node cal_respaldo.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -61,6 +66,34 @@ const { importSrc } = require('./srcmod');
   // R_g: proximo()
   const cg = nuevo(); cg.respaldo({ msgId: 'm5', nx: 'nxa', seq: 1 }, t0);
   r.R_g_proximo = cg.proximo() === t0 + T;
+  // R_h–R_j: el paso en net_cal.js (mixin de NetLink) con un ble falso
+  const { netCal } = await importSrc('net/net_cal.js');
+  const mk = (state, sale) => Object.assign({ state: state, _saveState() {}, ble: { _respaldoSale: sale } }, netCal);
+  r.R_h0_api = typeof netCal.calRespaldo === 'function' && typeof netCal.calRespaldoTick === 'function';
+  if (r.R_h0_api) {
+    const nx = 'nxaaaaaaaa', st = {}; let llam = [];
+    const n1 = mk(st, (a, b, q) => { llam.push([a, b, q]); return Promise.resolve(true); });
+    n1.calRespaldo(nx, 'mh', 3, t0);
+    const g1 = JSON.parse(JSON.stringify(st.calResp || null));
+    clearTimeout(n1._calRespT);
+    const n2 = mk(JSON.parse(JSON.stringify(st)), (a, b, q) => { llam.push([a, b, q]); return Promise.resolve(true); });
+    const h0 = n2.calRespaldoTick(t0 + T - 1), h1 = n2.calRespaldoTick(t0 + T); clearTimeout(n2._calRespT);
+    await new Promise((ok) => setTimeout(ok, 10));
+    r.R_h_reinicio = Array.isArray(g1) && g1.length === 1 && Object.keys(g1[0]).sort().join(',') === 'msgId,nx,respaldoAt,seq'
+      && h0 === 0 && h1 === 1 && llam.length === 1 && llam[0][0] === nx && llam[0][1] === 'mh' && llam[0][2] === 3;
+    // R_i: el cuerpo publica (calSale como net.send) y queda en vuelo; el decisor pregunta a la compuerta en ese mismo tick
+    let pub = 0; const ti = t0 + T;
+    const n3 = mk({}, (a, b) => { if (n3.calPermiso(a, b, ti).ok) { pub++; n3.calSale(a, b, 5, ti); } return new Promise(() => {}); });
+    n3.calRespaldo(nx, 'mi', 1, t0); n3.calRespaldoTick(ti); clearTimeout(n3._calRespT);
+    await new Promise((ok) => setTimeout(ok, 10));
+    if (n3.calPermiso(nx, 'mi', ti + 50).ok) { pub++; n3.calSale(nx, 'mi', 5, ti + 50); }
+    r.R_i_un_paso = pub === 1;
+    // R_j: ✓✓ a los 9 s
+    let pj = 0; const sj = {};
+    const n4 = mk(sj, () => { pj++; return Promise.resolve(true); });
+    n4.calRespaldo(nx, 'mj', 1, t0); n4.calAcuse('mj'); const j1 = n4.calRespaldoTick(t0 + T); clearTimeout(n4._calRespT);
+    r.R_j_acuse_9s = j1 === 0 && pj === 0 && !(sj.calResp || []).some((x) => /mj$/.test(x.msgId));
+  }
   r.resultado = Object.keys(r).filter((k) => /^R/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CAL_RESPALDO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

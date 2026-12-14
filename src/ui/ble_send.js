@@ -6,9 +6,8 @@ import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: �
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
 import { btFalla } from './bt_fallos.js';
 import { t } from './i18n.js';
-// Build 2836 (pedido del dueño): margen para la «red de seguridad de entrega». Si un mensaje enviado por Bluetooth no
-// se confirma «entregado» en este tiempo, se deja además en el buzón de relés (dispara el toque FCM de alta prioridad).
-var DELIVERY_SAFETY_MS = 10000;
+// Build 2836 (pedido del dueño): la «red de seguridad de entrega» (10 s sin ✓✓ → buzón + toque). Desde Grande 14 E3 el plazo es
+// CAL.RESPALDO_MS del calendario (src/core/ruta/calendario.js) y la programa net_cal.calRespaldo.
 
 // Métodos de BLE_MESSAGE_METHODS: ENVÍO de textos: a quién va, por qué enlace, escritura al nativo, pendientes y red de seguridad de entrega.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_messages.js, que los une en BLE_MESSAGE_METHODS.
@@ -539,37 +538,45 @@ export const BLE_SEND_METHODS = {
   // otro despierta y recibe por internet, o por Bluetooth al revivir su servicio. Mismo msgId → el receptor deduplica
   // (nunca llega doble) y un solo acuse de entrega resuelve el estado. Es el modelo servidor+push de WhatsApp.
   // Defensivo: solo con internet + token del contacto (mailboxOk); nada para acciones ocultas; si ya se entregó, no hace nada.
+  // Grande 14 E3: ya no es un setTimeout por mensaje: el paso `respaldo` del calendario (net_cal.calRespaldo) lo apunta y, a los 10 s sin
+  // ✓✓, llama a `_respaldoSale` (el cuerpo de siempre). El texto queda solo en memoria (cond. 1: el estado guarda id/contacto/seq/hora).
   _armDeliverySafetyNet(nexoId, content, msgId, seq) {
-    var self = this;
     try {
-      if (!self.net || !msgId) return;
-      if (self._quietOut && self._quietOut.has(msgId)) return; // acción oculta (react/edit/estado): no despertar al otro
-      if (self._callOut && self._callOut.has(msgId)) return;   // oferta de llamada: ya dispara su propio toque inmediato (calls.js, build 2837)
-      var nx = _normId(nexoId);
-      setTimeout(function() {
-        try {
-          if (self.ackSystem && self.ackSystem.isDone(msgId)) return;    // ya entregado/leído por Bluetooth: nada
-          // 3088 (idea del dueño 14-11: «cada mensaje que se le manda a un teléfono dormido lleve su despertador hasta que haya
-          // confirmación de que despertó»): sin ✓✓ a los ~10 s, el contacto entra al calendario de toques (30 s → 2 m → 8 m…) y
-          // sigue ahí aunque parezca alcanzable, mientras lo suyo siga sin confirmar (_tickWakePending)
-          if (typeof self._noteWakePending === 'function') self._noteWakePending(nx);
-          if (!self.net || !self.net.mailboxOk(nx)) return;              // sin internet/token: no se puede (el reintento Bluetooth sigue)
-          console.log('[NET] red de seguridad de entrega: ' + msgId + ' sin confirmar por Bluetooth → buzón + toque FCM');
-          // 3211 (diagnóstico del HONOR 17-11 16:05): si el mismo mensaje aún espera su confirmación por Bluetooth, el envío por el buzón
-          // se quedaba esperando con él (ble_ack._sendWithRetryRaw) y NO salía nada; al agotarse los reintentos, ✗. Ahora sale YA por
-          // internet el mismo sobre ya cifrado (mismo id: el otro lo cuenta una vez); su confirmación resuelve la espera de Bluetooth
-          var ack = self.ackSystem, pend = ack && ack.pendingAcks && ack.pendingAcks.get(msgId);
-          if (pend && !pend.raw && typeof pend.content === 'string' && !/^net:/i.test(String(pend.deviceId || ''))) {
-            Promise.resolve(self._sendMessageNative(_netId(nx), pend.content, msgId, seq, pend.dst)).then(function() {
-              self._netSafeOut = self._netSafeOut || new Set();
-              self._netSafeOut.add(msgId);
-              if (self._netSafeOut.size > 300) self._netSafeOut.delete(self._netSafeOut.values().next().value);
-            }, function(e) { console.warn('[NET] red de seguridad: ' + msgId + ' no salió por el buzón (' + (e && e.message) + ')'); }); // i18n-ok: registro
-            return;
-          }
-          self._sendViaNetMailbox(nx, content, msgId, seq).catch(function() {});
-        } catch (e) {}
-      }, DELIVERY_SAFETY_MS);
+      if (!this.net || !msgId || typeof this.net.calRespaldo !== 'function') return;
+      var m = this._respTxt || (this._respTxt = new Map());
+      if (typeof content === 'string') { m.set(msgId, content); if (m.size > 300) m.delete(m.keys().next().value); }
+      this.net.calRespaldo(_normId(nexoId), msgId, seq, Date.now(), {
+        oculto: !!(this._quietOut && this._quietOut.has(msgId)), // acción oculta (react/edit/estado): no despertar al otro
+        llamada: !!(this._callOut && this._callOut.has(msgId))   // oferta de llamada: ya dispara su propio toque inmediato (calls.js, build 2837)
+      });
     } catch (e) {}
+  },
+  // El cuerpo de la red de seguridad (sin cambio desde 3211): true = hecho o ya entregado; false = el buzón no pudo (el calendario reintenta)
+  _respaldoSale(nexoId, msgId, seq) {
+    var self = this, nx = _normId(nexoId), txt = this._respTxt && this._respTxt.get(msgId);
+    try {
+      if (self.ackSystem && self.ackSystem.isDone(msgId)) { if (self._respTxt) self._respTxt.delete(msgId); return Promise.resolve(true); } // ya entregado/leído
+      // 3088 (idea del dueño 14-11: «cada mensaje que se le manda a un teléfono dormido lleve su despertador hasta que haya
+      // confirmación de que despertó»): sin ✓✓ a los ~10 s, el contacto entra al calendario de toques (30 s → 2 m → 8 m…) y
+      // sigue ahí aunque parezca alcanzable, mientras lo suyo siga sin confirmar (_tickWakePending)
+      if (typeof self._noteWakePending === 'function') self._noteWakePending(nx);
+      if (!self.net || !self.net.mailboxOk(nx)) return Promise.resolve(false); // sin internet/token: vuelve al reintento (cond. 3)
+      console.log('[NET] red de seguridad de entrega: ' + msgId + ' sin confirmar por Bluetooth → buzón + toque FCM');
+      // 3211 (diagnóstico del HONOR 17-11 16:05): si el mismo mensaje aún espera su confirmación por Bluetooth, el envío por el buzón
+      // se quedaba esperando con él (ble_ack._sendWithRetryRaw) y NO salía nada; al agotarse los reintentos, ✗. Ahora sale YA por
+      // internet el mismo sobre ya cifrado (mismo id: el otro lo cuenta una vez); su confirmación resuelve la espera de Bluetooth
+      var ack = self.ackSystem, pend = ack && ack.pendingAcks && ack.pendingAcks.get(msgId);
+      if (pend && !pend.raw && typeof pend.content === 'string' && !/^net:/i.test(String(pend.deviceId || ''))) {
+        return Promise.resolve(self._sendMessageNative(_netId(nx), pend.content, msgId, seq, pend.dst)).then(function() {
+          self._netSafeOut = self._netSafeOut || new Set();
+          self._netSafeOut.add(msgId);
+          if (self._netSafeOut.size > 300) self._netSafeOut.delete(self._netSafeOut.values().next().value);
+          return true;
+        }, function(e) { console.warn('[NET] red de seguridad: ' + msgId + ' no salió por el buzón (' + (e && e.message) + ')'); return false; }); // i18n-ok: registro
+      }
+      // tras un reinicio no queda el texto en memoria: lo vuelve a sellar el reintento normal desde la cola de salida (cond. 1)
+      if (typeof txt !== 'string') { if (typeof self._resendPendingMessages === 'function') self._resendPendingMessages(nx); return Promise.resolve(true); }
+      return self._sendViaNetMailbox(nx, txt, msgId, seq).then(function() { return true; }, function() { return false; });
+    } catch (e) { return Promise.resolve(false); }
   },
 };
