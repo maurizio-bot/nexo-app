@@ -73,7 +73,7 @@ class NetBg(
     // pausa para publicar tras un «no» (RelayPolicy.note), compartida con la app
     private class Relay(val url: String) { var ws: WsClient? = null; var retryAt = 0L; var fails = 0; var authed = false; var openedAt = 0L; var closedAt = 0L
         @Volatile var lo = false; @Volatile var pause: RelayPolicy.Pause? = null
-        @Volatile var gapSince = -1L; @Volatile var gapAsked = false
+        @Volatile var gapSince = -1L; @Volatile var gapAsked = false; @Volatile var peek = false
         // 02-12: tope por relé (RelayPolicy.cupoRele): envíos y aceptados del último minuto, y el tope aprendido
         val sentT = ArrayDeque<Long>(); val okT = ArrayDeque<Long>(); @Volatile var cupo: RelayPolicy.Cupo? = null }
     // 3204: lo que la política de escucha necesita saber de cada relé (en el orden de la lista): abierto, o se puede intentar ya (pasó su espera)
@@ -614,7 +614,7 @@ class NetBg(
                 // tras el cambio de día, o (con Wi-Fi) si se le debe lo de cuando estuvo soltado: se vuelve a pedir (mismo id: reemplaza)
                 if (changed || (!c && r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
-            for (i in plan.park) park(list[i])
+            for (i in plan.park) { val r = list[i]; if (r.peek && now - fcmReadAt > 30_000L) r.peek = false; if (r.peek) { if (r.ws == null && now >= r.retryAt) connect(r) } else park(r) } // palomitas (i): el toque FCM lo lee hasta su EOSE
             listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
@@ -638,6 +638,21 @@ class NetBg(
 
     // 3204: con datos móviles, un relé que no es de los 2 escuchados se suelta: se cierra su conexión (sin contar como caída: ya no es la
     // suya, ver connect) y se apunta desde cuándo no se le escucha, para pedírselo al volver al Wi-Fi
+    // palomitas (i) (APROBACIONES 282-283): un toque FCM = alguien dejó algo para mí. Se lee YA en TODOS los relés del buzón hasta su
+    // EOSE: a los abiertos se les vuelve a pedir (mismo SUB: reemplaza; el relé manda lo guardado y sigue en vivo; una suscripción que el
+    // relé soltó en silencio vuelve), los caídos se reintentan ya (el bucle los conecta y suscribe). Como mucho una vez cada 20 s (una ráfaga de toques no multiplica lecturas).
+    @Volatile private var fcmReadAt = 0L
+    fun fcmRead(why: String) {
+        val now = System.currentTimeMillis()
+        if (!running || now - fcmReadAt < 20_000L) return
+        fcmReadAt = now
+        val (open, shut) = synchronized(lock) { relays.values.partition { it.ws?.open == true } }
+        log("Internet en segundo plano: $why → lectura de ${open.size + shut.size} relé(s) hasta EOSE (${shut.size} sin conexión)")
+        open.forEach { try { subscribe(it) } catch (e: Throwable) { } }
+        // los sin conexión: fuera su espera y sus fallos; el bucle los conecta en su vuelta (despierto ya) y al abrir se suscriben.
+        // Aparcados con datos (más de CELL_READ_RELAYS): peek = se abren para esta lectura y vuelven a aparcarse en su EOSE
+        synchronized(lock) { shut.forEach { it.fails = 0; it.retryAt = 0L; if (cell && it.url !in listening) it.peek = true }; lock.notifyAll() }
+    }
     private fun park(r: Relay) {
         if (r.gapSince < 0) r.gapSince = since
         r.gapAsked = false
@@ -759,7 +774,11 @@ class NetBg(
             }
             "EVENT" -> if (m.optString(1) == SUB) onEvent(m.optJSONObject(2) ?: return)
             // 3204: el relé ya mandó todo lo guardado desde el `since` pedido: si era lo de cuando estuvo soltado, queda al día
-            "EOSE" -> if (m.optString(1) == SUB && r.gapAsked && r.ws != null) { r.gapAsked = false; r.gapSince = -1L }
+            "EOSE" -> if (m.optString(1) == SUB) {
+                if (r.gapAsked && r.ws != null) { r.gapAsked = false; r.gapSince = -1L }
+                // palomitas (i): un relé aparcado que se abrió solo para la lectura del toque FCM vuelve a aparcarse al acabar lo guardado
+                if (r.peek) { r.peek = false; if (cell && r.url !in listening) park(r) }
+            }
         }
     }
 

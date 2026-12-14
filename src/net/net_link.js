@@ -126,6 +126,7 @@ export class NetLink {
     try { if (self.state.peerFcm) Object.keys(self.state.peerFcm).forEach(function(nx) { self._peer(nx).fcmToken = self.state.peerFcm[nx]; }); } catch (e) {}
     self._drainPending = true; // 3033: al arrancar, lo que la parte nativa recibió con la app cerrada entra ya (ver _drainBg)
     self._arrBegin(); // puerta de llegadas: la sincronía espera a que entre lo recibido
+    setTimeout(function() { try { self.readShort('al arrancar'); } catch (e) {} }, 8000); // palomitas (j)
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() {
       // A segundo plano: la parte nativa sigue desde lo último que vio la app
       // 3099 (S24 3054 14-11 17:48: «Relés listos tras el cambio de red en 3173,6 s»): lo que tarde con la app en segundo plano no es
@@ -136,6 +137,8 @@ export class NetLink {
         self.relays.forEach(function(r) { r.retryAt = 0; r.backoff = 2000; });
         // 3011: y las que siguen «abiertas» pueden estar muertas sin saberlo (S24 3010: 12 min fuera → todo ✗): comprobarlas
         if (self._hiddenAt && Date.now() - self._hiddenAt >= RELAY_BG_PROBE_MS) self._probeRelays('al volver a la app');
+        // palomitas (j): lectura corta de los relés que no escucho y de los que leí en 24 h (tras dar tiempo a reconectar los míos)
+        setTimeout(function() { try { self.readShort('al abrir'); } catch (e) {} }, 4000);
         if (!self._hiddenAt || Date.now() - self._hiddenAt >= ENTRY_MS) self._entry = (self._entry || 0) + 1; // 06-12: entrada nueva (≥ 10 min fuera)
         self._hiddenAt = 0;
         self._drainPending = true; // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés
@@ -152,7 +155,7 @@ export class NetLink {
       // 3085: cambió la red por defecto del teléfono (Wi-Fi ↔ datos móviles; Kotlin watchDefaultNetwork)
       pl.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} });
       // 3334: un toque FCM con la app viva (oculta: sus relés no se comprueban en segundo plano y un archivo se quedaba a medias)
-      pl.addListener('onWakeTouch', function(x) { try { if (x && typeof x.deg === 'boolean') self._setFcmDeg(x.deg); self.refresh('toque FCM'); self.tick(); } catch (e) {} });
+      pl.addListener('onWakeTouch', function(x) { try { if (x && typeof x.deg === 'boolean') self._setFcmDeg(x.deg); self.refresh('toque FCM'); self.tick(); self.readShort('toque FCM'); } catch (e) {} });
       if (typeof pl.torStart === 'function') {
         pl.addListener('onTorReady', function(ev) { self._onTorReady(ev); });
         pl.addListener('onTorUp', function(ev) { var p = self._peer(_nid(ev && ev.nx)); p.torUp = true; p.torOk = false; self._hello(_nid(ev.nx)); });

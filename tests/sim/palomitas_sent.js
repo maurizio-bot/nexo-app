@@ -48,6 +48,30 @@ function sendText(p, t) { const i = p.win.document.getElementById('message-input
 async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; await sleep(200); } return null; }
 const idOf = (m) => m.msgId || m.messageId;
 
+// R12 (i)(j): un toque FCM / abrir → lectura corta (hasta EOSE) de mis relés SIN suscripción viva y de los que leí en 24 h (myLeeHist);
+// no de los que ya escucho. Lo que llega va al buzón de siempre (_onEvent) y la lectura se cierra (CLOSE) al EOSE.
+async function parteLeeCorta(r) {
+  global.window = global;
+  const { netPublish } = await importSrc('net/net_publish.js');
+  const sent = [], evs = [], N0 = Date.now();
+  const mk = (url, open, sub) => ({ url, open, ws: open ? {} : null, sub, fetches: new Map() });
+  const relays = new Map([['wss://vivo.test', mk('wss://vivo.test', true, 'nx1')], ['wss://caido.test', mk('wss://caido.test', false, null)]]);
+  const fetchRelays = new Map();
+  const o = Object.assign({}, netPublish, {
+    relays, fetchRelays, state: { myLeeHist: [{ k: 'wss://viejo.test,wss://vivo.test', at: N0 - 3600000 }] },
+    online() { return true; }, gwOnly() { return false; },
+    _tagsOn() { return { p: ['t1'], keys: [] }; },
+    fetchOnlyOpen(url) { fetchRelays.set(url, mk(url, true, null)); return Promise.resolve(true); },
+    _send(rr, arr) { sent.push([rr.url, arr]); if (arr[0] === 'REQ') setTimeout(() => { const f = rr.fetches.get(arr[1]); if (f) { f.onEvent({ id: 'e-' + rr.url, kind: 1059 }); f.done(); } }, 5); return true; },
+    _onEvent(ev) { evs.push(ev.id); },
+  });
+  const n = typeof o.readShort === 'function' ? await o.readShort('prueba', 500) : -1;
+  const reqA = sent.filter((x) => x[1][0] === 'REQ').map((x) => x[0]).sort();
+  r.R12_lee = reqA.join(' ');
+  r.R12_eventos = evs.length;
+  r.R12 = n === 2 && reqA.join(' ') === 'wss://caido.test wss://viejo.test' && evs.length === 2 && sent.filter((x) => x[1][0] === 'CLOSE').length === 2;
+}
+
 // R10 / R10b: capa de internet (net_cal) sin teléfonos: el mismo montaje de repartoultimo.js
 async function parteNetCal(r) {
   global.window = global;
@@ -75,6 +99,7 @@ async function parteNetCal(r) {
 (async () => {
   const r = { prueba: 'palomitas_sent', build: path.basename(buildDir) };
   await parteNetCal(r);
+  await parteLeeCorta(r);
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });

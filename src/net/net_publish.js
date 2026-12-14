@@ -1,5 +1,5 @@
 import { schnorr } from '@noble/curves/secp256k1.js';
-import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
+import { _event, BLOB_KIND, KIND as KIND_MSG, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
 var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000; // (b)9: relé que no confirma lo que publico
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
@@ -646,6 +646,47 @@ export const netPublish = {
         });
         self._markBulk(o.r, ev);
         if (!self._send(o.r, ['EVENT', ev])) { o.r.waits.delete(ev.id); if (--left === 0) finish(); } else self._relayCount(o.r, ev, Date.now());
+      });
+    });
+  },
+  // Palomitas (i)(j) (diag. NX1N36C283/NX1E50C95D, APROBACIONES 282-283): con un toque FCM o al abrir, LECTURA CORTA (hasta EOSE o
+  // el tope) de los relés donde pudo quedar algo para mí y que ahora no escucho: los de mi buzón sin suscripción viva (caídos,
+  // aparcados, no escuchados con datos) y los que leí en las últimas 24 h (myLeeHist: quien aún no sabe mi lista nueva deja ahí).
+  // Socket aparte «solo leer» (fetchOnlyOpen: sin AUTH ni publicar), mis etiquetas de ESE relé (_tagsOn, reparto SEG-3), REQ con
+  // since 24 h y CLOSE al EOSE. Lo que llega va al buzón de siempre (_onEvent: firma, descifrado y dedup por id).
+  readShort(why, timeoutMs) {
+    var self = this, now = Date.now(), t = timeoutMs || 8000, urls = [];
+    if ((typeof self.online === 'function' && !self.online()) || (typeof self.gwOnly === 'function' && self.gwOnly())) return Promise.resolve(0);
+    if (self._readShortAt && now - self._readShortAt < 20000) return Promise.resolve(0);
+    self._readShortAt = now;
+    var add = function(u) {
+      if (!u || urls.indexOf(u) >= 0 || !_relaySafe(u)) return;
+      var r = self.relays && self.relays.get(u);
+      if (r && (r.gw || (r.open && r.ws && r.sub))) return; // ya lo escucho en vivo
+      urls.push(u);
+    };
+    if (self.relays) self.relays.forEach(function(r, u) { add(u); });
+    self._repHist().forEach(function(l) { (l || []).forEach(add); });
+    urls = urls.slice(0, 12);
+    if (!urls.length) return Promise.resolve(0);
+    var since = Math.floor((now - REPARTO_HIST_MS) / 1000);
+    console.log('[NET] Lectura corta (' + (why || '?') + ') en ' + urls.length + ' relé(s) que no escucho ahora'); // i18n-ok: registro
+    return Promise.all(urls.map(function(u) { return self._readShortOne(u, since, t).catch(function() { return 0; }); }))
+      .then(function(ns) { return ns.reduce(function(a, b) { return a + (b > 0 ? 1 : 0); }, 0); });
+  },
+  _readShortOne(url, since, t) {
+    var self = this, tags = (self._tagsOn({ url: url }) || {}).p || [];
+    if (!tags.length) return Promise.resolve(0);
+    return self.fetchOnlyOpen(url, 5000).then(function(ok) {
+      var r = ok && self.fetchRelays && self.fetchRelays.get(url);
+      if (!r) return 0;
+      return new Promise(function(resolve) {
+        var sub = 'rs' + bytesToHex(_rnd(6)), n = 0, done = false;
+        if (!r.fetches) r.fetches = new Map();
+        var fin = function() { if (done) return; done = true; clearTimeout(tm); r.fetches.delete(sub); try { self._send(r, ['CLOSE', sub]); } catch (e) {} if (!r.fetches.size && !(self.relays && self.relays.get(url) === r)) { try { self.fetchOnlyClose(url); } catch (e) {} } resolve(n); };
+        var tm = setTimeout(fin, t);
+        r.fetches.set(sub, { onEvent: function(ev) { if (ev && ev.kind === KIND_MSG) { n++; try { self._onEvent(ev); } catch (e) {} } }, done: fin });
+        if (!self._send(r, ['REQ', sub, { kinds: [KIND_MSG], '#p': tags, since: since }])) fin();
       });
     });
   },

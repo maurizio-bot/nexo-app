@@ -285,7 +285,7 @@ object NetBgHome {
         }
         when (step) {
             NetBgSaved.Start.APP_ALIVE -> return true
-            NetBgSaved.Start.ALREADY -> { if (withoutApp) wifiHold(app, true); return true }
+            NetBgSaved.Start.ALREADY -> { if (withoutApp) wifiHold(app, true); if (why.contains("FCM")) try { get(app).fcmRead(why) } catch (e: Throwable) { }; return true }
             NetBgSaved.Start.NO_CONFIG -> { logNo(app, "Internet sin la app: no hay configuración guardada (tras $why): no se escucha hasta abrir NEXO"); return false }
             NetBgSaved.Start.OTHER_ACCOUNT -> { logNo(app, "Internet sin la app: lo guardado no es de la cuenta de este teléfono (tras $why): no se escucha"); return false }
             NetBgSaved.Start.START -> {}
