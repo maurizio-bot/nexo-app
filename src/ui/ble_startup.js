@@ -296,10 +296,25 @@ export const bleStartup = {
   // E6a1 (CAMBIOS c166ab7): compatibilidad para los llamadores de hoy: la regla vieja exacta de lan.canReach (barata: sin _rutaHechos).
   // Vive junto a _caminoListo (y _netLlego de E6b); E6a2 pasa los llamadores a _caminoListo, medido.
   _lanLlego(nx) { try { return !!(this.lan && this.lan.canReach(nx)); } catch (e) { _rutaErr(this, 'lanLlego', e); return false; } },
+  _caminoViejo(nx, camino) {
+    try {
+      if (camino === 'lan') return this._lanLlego(nx);
+      if (camino === 'ble') return !!this._bleReadyFor(nx);
+      // 'net' es internet, propio o prestado por un puente (como net.canReach de siempre); 'gw' solo el prestado
+      var g = camino === 'net' || !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly());
+      return g && !!(this.net && this.net.canReach(nx));
+    } catch (e) { _rutaErr(this, 'caminoViejo', e); return false; }
+  },
   _caminoListo(nx, camino) {
-    var h; try { h = this._rutaHechos(nx, { ligero: true }); } catch (e) { _rutaErr(this, 'caminoListo', e); return false; }
+    // E6a1 cond. 2 (0d50cf8): si los hechos fallan, la regla vieja de cada camino (nunca `false` a ciegas: el Wi-Fi puede ser el único)
+    var h; try { h = this._rutaHechos(nx, { ligero: true }); } catch (e) { _rutaErr(this, 'caminoListo', e); return this._caminoViejo(nx, camino); }
+    // ae756b7 (c): con mi internet prestado _rutaHechos da h.gw (no h.net): quien pregunta por 'net' (acuses, recibos, reanudar) pregunta
+    // por internet y el puente lo es; sin esto se cerraba ese camino
+    if (camino === 'net' && !h.net && h.gw) camino = 'gw';
     if (!h[camino]) return false;
-    var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c]; }), malo = h.malo || {}, pr = h.prueba || {};
+    // E6a2 (validador 7b3c49d, 3): un Bluetooth con clave que aún no PROBÓ ser suyo (sinProbar, E2 cond. 5) no es «otro camino listo»
+    var sp = h.sinProbar || {};
+    var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c] && !sp[c]; }), malo = h.malo || {}, pr = h.prueba || {};
     if (!otros.length) return true;
     if (pr[camino] && camino === 'lan') return false;
     if (malo[camino] && otros.some(function(c) { return !malo[c]; })) return false;

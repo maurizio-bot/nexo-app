@@ -26,8 +26,9 @@ const { importSrc } = require('./srcmod');
   // f: { ble, net, maloBle, maloNet, link: {...} }
   const mk = (f) => {
     const b = { localNexoId: 'nx1n36c283' };
-    ['_rutaHechos', '_caminoListo', '_lanLlego'].forEach((k) => { b[k] = bleStartup[k]; });
+    ['_rutaHechos', '_caminoListo', '_lanLlego', '_caminoViejo'].forEach((k) => { b[k] = bleStartup[k]; });
     b._bleReadyFor = () => (f.ble ? 'AA:BB:CC:DD:EE:01' : null);
+    if (f.clave) { b._contactKey = () => 'k'; b._linkView = new Map(); }
     b.net = { canReach: () => !!f.net, gwOnly: () => false };
     // f.pruebaBle: el Bluetooth en prueba cuenta MALO salvo con { sinPrueba } (como calidad_live); f.maloLan: «m» por cq sin degraded
     b.calidad = { malo: (nx, c, op) => !!((c === 'ble' && (f.maloBle || (f.pruebaBle && !(op && op.sinPrueba)))) || (c === 'net' && f.maloNet) || (c === 'lan' && f.maloLan)) };
@@ -84,6 +85,25 @@ const { importSrc } = require('./srcmod');
     ok('E6c_b_degradado_ble_en_prueba_si', bb.lan.canReach(NX) === true && bb._lanLlego(NX) === true);
     // los otros caminos: sí si están; no si no
     const bo = mk({ ble: true, net: true });
+    // E6a2 (validador 7b3c49d, 3): un Bluetooth con clave que aún no PROBÓ ser suyo (sinProbar) no es «otro camino listo»
+    ok('E6r6_recheck_ble_sin_probar_si', mk({ ble: true, clave: true, link: { rechecking: fut() } })._caminoListo(NX, 'lan') === true);
+    ok('E6r6_recheck_ble_sin_probar_con_net_cede', mk({ ble: true, clave: true, net: true, link: { rechecking: fut() } })._caminoListo(NX, 'lan') === false);
+    // E6a1 cond. 2 (0d50cf8): si _rutaHechos falla, _caminoListo cae a la regla vieja (Wi-Fi único → sí), no a false
+    const bx = mk({}); bx._rutaHechos = () => { throw new Error('hechos'); };
+    const by = mk({ ble: true }); by._rutaHechos = bx._rutaHechos;
+    // cond. 4 (0d50cf8): un llamador REAL (linkOf de ble_links.js, «wifi» si lan.canReach) da lo mismo que _lanLlego en cada caso
+    const { BLE_LINK_METHODS } = await importSrc('ui/ble_links.js');
+    const viaLinkOf = (b) => { b._resolveDeviceIdForNexoId = () => null; try { return BLE_LINK_METHODS.linkOf.call(b, NX) === 'wifi'; } catch (e) { return 'error:' + e.message; } };
+    const casos = { ba, bb, bc, b0, b1, b4, vi: mk({ net: true }), deg: mk({ ble: true, link: { degraded: true } }) };
+    const dif = Object.keys(casos).filter((k) => viaLinkOf(casos[k]) !== casos[k]._lanLlego(NX)).map((k) => k + '=' + viaLinkOf(casos[k]));
+    ok('E6c_llamador_real_linkOf', !dif.length && viaLinkOf(ba) === true && viaLinkOf(b0) === false, dif.join());
+    ok('E6r7_catch_regla_vieja', bx._caminoListo(NX, 'lan') === true && by._caminoListo(NX, 'ble') === true && bx._caminoListo(NX, 'net') === false);
+    // ae756b7 (c): con mi internet prestado (yoPrestado: h.gw, no h.net) 'net' cubre 'gw'; (d) hechos rotos → internet sale igual
+    const bg = mk({ net: true }); bg.net.gwOnly = () => true;
+    ok('E6r8_net_cubre_gw', bg._caminoListo(NX, 'net') === true && bg._caminoListo(NX, 'gw') === true && mk({ net: true })._caminoListo(NX, 'gw') === false);
+    const bgx = mk({ net: true }); bgx.net.gwOnly = () => true; bgx._rutaHechos = () => { throw new Error('hechos'); };
+    const bnx = mk({ net: true }); bnx._rutaHechos = bgx._rutaHechos;
+    ok('E6r9_excepcion_sale', bgx._caminoListo(NX, 'net') === true && bgx._caminoListo(NX, 'gw') === true && bnx._caminoListo(NX, 'net') === true);
     ok('E6r2_otros_caminos', bo._caminoListo(NX, 'ble') === true && bo._caminoListo(NX, 'net') === true && mk({})._caminoListo(NX, 'net') === false);
   }
   r.fallos = fallos;
