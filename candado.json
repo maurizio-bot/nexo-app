@@ -4,11 +4,10 @@
    "sesion": "765f0db4-36c3-597b-907f-5b7676c3fc10",
    "tema": "g14",
    "archivos": [
-    "src/",
-    "plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginLan.kt"
+    "*"
    ],
    "at": "2026-12-14T07:00:36.685Z",
-   "vivo": "2026-12-14T07:42:06.195Z"
+   "vivo": "2026-12-14T07:42:25.011Z"
   }
  ]
 }
