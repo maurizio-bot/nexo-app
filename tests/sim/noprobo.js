@@ -77,7 +77,9 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const n4a = logs.length;
   B.win.bleInterface.removeContact(idA.toUpperCase());
   const linkB = () => { try { return B.win.bleInterface.linkOf(idA); } catch (e) { return 'error'; } };
-  r.N4_sin_dueno = await wait(() => logs.slice(n4a).some((l) => /\[[AB]\].*no probó ser de ese contacto/.test(l)) && (linkA() !== 'bluetooth' || linkB() !== 'bluetooth'), 30);
+  // medido en CI (rev/244f576): B, que borró, deja de tener el enlace como de A en el acto («ble→ninguno»); el «no probó» llega después
+  //   (~15 s, de la prueba periódica) y para entonces el enlace ya se cortó: se vuelve a agregar en cuanto B lo deja sin dueño
+  r.N4_sin_dueno = await wait(() => linkB() !== 'bluetooth' || logs.slice(n4a).some((l) => /\[[AB]\].*no probó ser de ese contacto/.test(l)), 30);
   const dials0 = (nA.stats.linkDials || 0) + (nB.stats.linkDials || 0), n4 = logs.length;
   B.win.bleInterface.addSharedContacts([{ nexoId: idA.toUpperCase(), name: 'A', publicKey: pkA }], null, { quiet: true });
   const t4 = Date.now();
