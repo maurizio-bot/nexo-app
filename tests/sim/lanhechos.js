@@ -26,7 +26,7 @@ const { importSrc } = require('./srcmod');
   // f: { ble, net, maloBle, maloNet, link: {...} }
   const mk = (f) => {
     const b = { localNexoId: 'nx1n36c283' };
-    ['_rutaHechos', '_caminoListo', '_lanLlego'].forEach((k) => { b[k] = bleStartup[k]; });
+    ['_rutaHechos', '_caminoListo', '_lanLlego', '_caminoViejo'].forEach((k) => { b[k] = bleStartup[k]; });
     b._bleReadyFor = () => (f.ble ? 'AA:BB:CC:DD:EE:01' : null);
     if (f.clave) { b._contactKey = () => 'k'; b._linkView = new Map(); }
     b.net = { canReach: () => !!f.net, gwOnly: () => false };
@@ -88,6 +88,16 @@ const { importSrc } = require('./srcmod');
     // E6a2 (validador 7b3c49d, 3): un Bluetooth con clave que aún no PROBÓ ser suyo (sinProbar) no es «otro camino listo»
     ok('E6r6_recheck_ble_sin_probar_si', mk({ ble: true, clave: true, link: { rechecking: fut() } })._caminoListo(NX, 'lan') === true);
     ok('E6r6_recheck_ble_sin_probar_con_net_cede', mk({ ble: true, clave: true, net: true, link: { rechecking: fut() } })._caminoListo(NX, 'lan') === false);
+    // E6a1 cond. 2 (0d50cf8): si _rutaHechos falla, _caminoListo cae a la regla vieja (Wi-Fi único → sí), no a false
+    const bx = mk({}); bx._rutaHechos = () => { throw new Error('hechos'); };
+    const by = mk({ ble: true }); by._rutaHechos = bx._rutaHechos;
+    // cond. 4 (0d50cf8): un llamador REAL (linkOf de ble_links.js, «wifi» si lan.canReach) da lo mismo que _lanLlego en cada caso
+    const { BLE_LINK_METHODS } = await importSrc('ui/ble_links.js');
+    const viaLinkOf = (b) => { b._resolveDeviceIdForNexoId = () => null; try { return BLE_LINK_METHODS.linkOf.call(b, NX) === 'wifi'; } catch (e) { return 'error:' + e.message; } };
+    const casos = { ba, bb, bc, b0, b1, b4, vi: mk({ net: true }), deg: mk({ ble: true, link: { degraded: true } }) };
+    const dif = Object.keys(casos).filter((k) => viaLinkOf(casos[k]) !== casos[k]._lanLlego(NX)).map((k) => k + '=' + viaLinkOf(casos[k]));
+    ok('E6c_llamador_real_linkOf', !dif.length && viaLinkOf(ba) === true && viaLinkOf(b0) === false, dif.join());
+    ok('E6r7_catch_regla_vieja', bx._caminoListo(NX, 'lan') === true && by._caminoListo(NX, 'ble') === true && bx._caminoListo(NX, 'net') === false);
     ok('E6r2_otros_caminos', bo._caminoListo(NX, 'ble') === true && bo._caminoListo(NX, 'net') === true && mk({})._caminoListo(NX, 'net') === false);
   }
   r.fallos = fallos;
