@@ -150,6 +150,10 @@ if (modo === 'revisar') {
   // B4 (dueño 10-12): lo que no toca la app (pruebas, docs, herramientas, CI) no genera APK: el commit que llega a NEXOCHAT lleva [skip ci]
   const cambia = sh('git diff --name-only origin/NEXOCHAT HEAD').split('\n').filter(Boolean);
   const sinApk = cambia.length > 0 && cambia.every(noEsApp);
+  // Dueño 14-12: documentos o diagnóstico NUNCA se publican solos (ni APK ni CI propia): van juntados con una mejora de la app.
+  // Docs sueltos van con [skip ci] directo a NEXOCHAT; el diagnóstico (rutas con «diag») espera a una rama con mejora real.
+  const esDocODiag = (f) => /^docs\//.test(f) || /\.md$/i.test(f) || /diag/i.test(f);
+  if (cambia.length && cambia.every(esDocODiag)) no('esta rama solo toca documentos o diagnóstico (' + cambia.slice(0, 5).join(', ') + '): júntala con una mejora de la app');
   const r7 = antes.slice(0, 7), skip = /\[skip ci\]/.test(sh('git log -1 --format=%B'));
   const msg = sinApk ? 'Publicar ' + r7 + ' (revisado en ' + r.run.head_branch + '; no toca la app: sin APK) [skip ci]' : 'Publicar ' + r7 + ' (revisado en ' + r.run.head_branch + ')';
   let alDia = true; try { sh('git merge-base --is-ancestor origin/NEXOCHAT HEAD'); } catch (e) { alDia = false; }
