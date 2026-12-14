@@ -11,6 +11,7 @@
 ## Al empezar (revisora nueva)
 1. A `session_011rdCWXYFqgyff8HKhHRPgt` y B `session_011rdCWWopBc6vXHbxSQbicc` pasan de 150 000; se les pidió cerrar (push + candado suelto) y avisar a la revisora. Cuando cada una haya subido todo: create_session de su relevo (con el reparto) y archive_session de la vieja EN EL MISMO TURNO.
 ## Ahora — A (actualizaciones)
+- **APK 3358 publicada y verde** (tren 6: S5 cifrado en reposo Ea; AREAS ya la tiene ✅). Siguiente tren: cola cruzada + S4 en cuanto tengan CONFIRMADO.
 - **Cola cruzada** `claude/cola-cruzada-1797204023` = 52a0586: CI **VERDE**, APROBADO (df00442); falta CONFIRMADO del validador → `subir.js publicar 52a0586`.
 - **S2** `claude/s2-e1control-1797192970` = f3348ea: CI **ROJO** (tests 2/12, fenixpiezas). Causa (APROBACIONES 21:50): REC_MAX_POR_CLAVE con sk vacío; fenixpiezas/fenixoprf:159/fenixpin:166 llaman _onRecoveryPiece sin info.s. A: medir, contrato explícito para trozo sin sk, pruebas con la clave del camino real (Prueba-cambiada), zona, revisar.
 - **S7**: juntar 83ebc72 + `claude/s7b-p18purga-wip` 992aa9f + `claude/s7a-fq-wip` 4da6c6f; cambios de tests fenix3/fenixoprf/fenixpin con Prueba-cambiada o revertir. El diseño de S8 (buzón) que empezó A va a un archivo.
