@@ -112,11 +112,11 @@ const GUARD_SRC = String.raw`(function () {
   }
   // al momento (la capa puede cerrarse enseguida) y otra vez a los 60 ms (por si su estilo se pone después de añadirla)
   // «before» = lo que YA se veía al añadir n (30-11: la pista de Estados salió y a los 60 ms la prueba abrió «Agregar» por código: falso
-  // aviso en impostor.js). Se toma al momento, pero solo mirando estilos de lo que puede ser capa fija: lo que no lo es nunca tapa
-  // (check lo salta con !fixed(e)), así que no hace falta saber si se ve.
+  // aviso en impostor.js). Solo cuenta lo que al abrir n ya podía ser capa fija Y se veía: lo que no era capa fija entonces no la tapaba
+  // aunque se vuelva fija después (revisora 14-12, C4 de capasguard_coste.js); y no se piden estilos de lo demás.
   function later(n) {
     var before = !document.body ? [] : vuelta(function () {
-      return Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n && (!puedeFija(e) || shown(e)); });
+      return Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n && puedeFija(e) && shown(e); });
     });
     check(n, before); setTimeout(function () { check(n, before); }, 60);
   }

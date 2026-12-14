@@ -4,6 +4,8 @@
 //  C1  añadir a <body> un nodo que NO es capa fija: 0 llamadas a getComputedStyle                              (roja en la base)
 //  C2  contraprueba: una capa fija a la vista que se abre DEBAJO de otra capa fija de pantalla completa sigue avisándose
 //  C3  contraprueba: una capa fija encima (z-index mayor) no se avisa
+//  C4  contraprueba (revisora 14-12): un hermano oculto y no fijo al abrir n que a los 30 ms se vuelve capa fija visible encima NO cuenta
+//      como «ya estaba a la vista» (falso aviso de impostor.js 30-11)
 // Uso: node capasguard_coste.js [dir_build] (no usa la build: solo el vigilante)
 'use strict';
 const { JSDOM } = require('jsdom');
@@ -12,7 +14,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const r = { prueba: 'capasguard_coste' };
   const reports = [];
-  const dom = new JSDOM('<!doctype html><html><head><style>.capa{position:fixed;top:0;left:0;right:0;bottom:0}' + Array.from({ length: 200 }, (_, i) => '.x' + i + ' > div span{color:red}').join('') + '</style></head><body>' +
+  const dom = new JSDOM('<!doctype html><html><head><style>.capa{position:fixed;top:0;left:0;right:0;bottom:0}.abre{position:fixed;top:0;left:0;right:0;bottom:0;z-index:50}' + Array.from({ length: 200 }, (_, i) => '.x' + i + ' > div span{color:red}').join('') + '</style></head><body>' +
     Array.from({ length: 20 }, (_, i) => '<div id="d' + i + '">' + i + '</div>').join('') + '</body></html>', { runScripts: 'outside-only', pretendToBeVisual: true });
   const win = dom.window, doc = win.document;
   installJsdom(win); win.__nxCapasReport = (m) => reports.push(m);
@@ -33,7 +35,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const over = doc.createElement('div'); over.id = 'encima'; over.className = 'capa'; over.style.zIndex = '20'; doc.body.appendChild(over);
   await sleep(120);
   r.C3 = !reports.some((m) => /encima/.test(m));
-  r.resultado = r.C1 && r.C2 && r.C3 ? 'OK' : 'FALLO';
+  // C4: limpio las capas y abro n con un hermano oculto que luego se vuelve capa fija encima
+  [top, under, over].forEach((e) => e.remove());
+  const herm = doc.createElement('div'); herm.id = 'luego'; herm.style.display = 'none'; doc.body.appendChild(herm);
+  await sleep(120);
+  reports.length = 0;
+  const n4 = doc.createElement('div'); n4.id = 'abierta'; n4.className = 'capa'; n4.style.zIndex = '5'; doc.body.appendChild(n4);
+  await sleep(30);
+  herm.className = 'abre'; herm.style.display = '';
+  await sleep(120);
+  r.C4_avisos = reports.slice(0, 2); r.C4 = !reports.some((m) => /abierta/.test(m));
+  r.resultado = r.C1 && r.C2 && r.C3 && r.C4 ? 'OK' : 'FALLO';
   console.log('CAPASGUARD_COSTE ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });
