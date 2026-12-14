@@ -52,6 +52,11 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
 ## 5. Etapas (cada una su APK; rama propia por etapa)
 - **E1** doc: `CAMINOS.md §2` con la cascada del dueño 12-12 primero; los otros 6 «subordinados». Sin código.
 - **E2** `h.costo` + tabla nueva + rojas (i)–(iv); quitar `_rutaSombra`/`Sombra`.
+  **Por escrito (CAMBIOS a38bf0a):** la `Sombra` NO se quita en E2: sigue anotando «[RUTA-SOMBRA] elegiría X / se hizo Y» (no manda
+  nada) para medir en el diagnóstico la regla 1d con datos de pago en la APK de E2; se quita en E4, con `rutasombra.js` y las líneas
+  de `enlacerele.js`/`rutaerr.js` que la leen, cuando todos los disparadores pasen por el calendario. `h.sinAvance.ble` = lo pendiente
+  más viejo sin ✓ de ese enlace (`ackSystem.pendingAcks[].sentAt`; tras un relink cuenta desde el primer envío: sube antes, nunca
+  después). `_metered` sale de NOT_METERED también en el aviso de cambio de red (sin esperar al latido) y decide `_cellMode`.
 - **E3** `_armDeliverySafetyNet` → paso del calendario.
   **Diseño E3 (B, 14-12, a la revisora antes del código):** causa raíz: la red de seguridad es un `setTimeout` de 10 s POR MENSAJE
   (`ble_send.js:542`) que decide solo (buzón + toque) sin que el calendario lo sepa: no sobrevive a un reinicio de la app (el

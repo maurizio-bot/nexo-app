@@ -159,6 +159,14 @@ function viejoEnvio(f) { return f.directo ? 'directo' : f.jump ? 'jump' : f.buzo
     const s6a = b6(false, 'k', true), s6b = b6(true, 'k', true), s6c = b6(false, null, true), s6d = b6(false, 'k', false);
     ok('I6_sin_probar_en_hechos', !!(s6a.sinProbar && s6a.sinProbar.ble) && !(s6b.sinProbar && s6b.sinProbar.ble) && !(s6c.sinProbar && s6c.sinProbar.ble) && !(s6d.sinProbar && s6d.sinProbar.ble),
       JSON.stringify([s6a.sinProbar, s6b.sinProbar, s6c.sinProbar, s6d.sinProbar]));
+    // I7 (Grande 14 E2, CAMBIOS (1) a38bf0a): con datos de pago, lo que salió por el Bluetooth sin ✓ pasado sinAckMs llena h.sinAvance y
+    // elegir() sube a internet (archivo y texto); recién salido (sin pasar el plazo), el Bluetooth sigue primero para el texto
+    const b7p = (hace) => { const b = mk({ ble: true, net: true, malo: {} }); b.net._metered = true;
+      b.ackSystem.pendingAcks = new Map([['m1', { deviceId: MAC, sentAt: Date.now() - hace }], ['m2', { deviceId: 'net:' + NX, sentAt: Date.now() - 90000 }]]); return b; };
+    const p7a = b7p(20000), h7a = p7a._rutaHechos(NX), p7b = b7p(1000), h7b = p7b._rutaHechos(NX);
+    ok('I7_sin_avance_sube_a_internet', !!(h7a.sinAvance && h7a.sinAvance.ble >= 20000) && p7a._resolveDeviceIdForNexoId(NX, false, 'file') === 'net:' + NX &&
+      p7a._resolveDeviceIdForNexoId(NX, false, 'text') === 'net:' + NX && !!(h7b.sinAvance && h7b.sinAvance.ble < 8000) && p7b._resolveDeviceIdForNexoId(NX, false, 'text') === MAC,
+      JSON.stringify([h7a.sinAvance, h7b.sinAvance, p7a._resolveDeviceIdForNexoId(NX, false, 'file'), p7b._resolveDeviceIdForNexoId(NX, false, 'text')]));
     const b4b = mk({ ble: true, net: true, malo: {} }); b4b._resendPendingMessages = noop;
     b4b._btFallos = new Map([[NX, [{ at: Date.now(), causa: 'APP_CALLA', tipo: 'DORMIDO', de: 'medio_muerto' }]]]);
     b4b._rutaError({ nx: NX, camino: 'ble', error: { causa: 'APP_CALLA', tipo: 'DORMIDO' } });

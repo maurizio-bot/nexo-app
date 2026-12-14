@@ -237,6 +237,15 @@ export const bleStartup = {
     if (h.yoPrestado) h.gw = inet; else h.net = inet;
     // Grande 14 E2 (cond. 4): internet propio por datos de PAGO (lo mide el sistema: NOT_METERED; net_link._metered) → «gratis primero»
     try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}
+    // Grande 14 E2, CAMBIOS (1) a38bf0a: cuánto lleva el Bluetooth SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace):
+    // con datos de pago, pasado sinAckMs elegir() sube a internet (que llegue manda sobre el ahorro). Sin esto nunca subía.
+    if (bt) {
+      try {
+        var pa = this.ackSystem && this.ackSystem.pendingAcks, viejo = 0, ndb = _normMac(bt);
+        if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && e.sentAt > 0 && _normMac(e.deviceId) === ndb && (!viejo || e.sentAt < viejo)) viejo = e.sentAt; });
+        if (viejo) h.sinAvance = { ble: Math.max(0, Date.now() - viejo) };
+      } catch (e) { _rutaErr(this, 'sinAvance', e); }
+    }
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
     if (h.ble && cal && typeof cal._enPruebaBle === 'function') { try { h.prueba = { ble: !!cal._enPruebaBle(nx) }; } catch (e) {} } // diag 3302
