@@ -49,12 +49,22 @@ async function boot(name, native) {
   A.bi._wrongPeer(MAC, 'NXSTRANGE1', 'NXWRONG0001');
   r.desconocido_no_reapunta = A.bi._destNx(MAC) !== 'nxstrange1'; // quedó sin mapear (bloqueado)
 
-  // (2) 'ni' de un CONTACTO: sí re-apunta (no rompe el caso legítimo «envío al teléfono equivocado»).
+  // (2) 'ni' de un CONTACTO: desde S4 (seguridad 3341, M5; diseño APROBADO + CONFIRMADO 13-12) un `ni` solo «dice ser»: no re-apunta
+  // por sí mismo (un contacto con clave pasa a una dirección solo con la prueba de pareja, _linkProof); se le pide al nativo que lo
+  // pruebe (setLinkIdentity) y, si contesta bien, la vista del enlace la apunta. El caso legítimo sigue: lo prueba enlaceprueba.js.
+  const ident = [], oi = nA.linkFsm.identified.bind(nA.linkFsm);
+  nA.linkFsm.identified = (m, n, t) => { ident.push(String(m).toLowerCase().replace(/:/g, '') + '>' + String(n).toLowerCase()); return oi(m, n, t); };
   A.bi._wrongPeer(MAC, 'NXBBBBBB09', 'NXWRONG0001');
-  r.contacto_si_reapunta = A.bi._destNx(MAC) === 'nxbbbbbb09';
+  await sleep(300);
+  nA.linkFsm.identified = oi;
+  r.contacto_pide_prueba = A.bi._destNx(MAC) !== 'nxbbbbbb09' && ident.indexOf('aabbccddee09>nxbbbbbb09') >= 0;
+  // y con la prueba del nativo (lp firmado: 5.º campo 1) sí queda apuntada a él
+  nA.emit('onContactLink', { nx: 'nxbbbbbb09', state: 'LISTO', all: ['c:aabbccddee09|LISTO|247|' + Date.now() + '|1'] });
+  await sleep(600);
+  r.contacto_probado_reapunta = A.bi._destNx(MAC) === 'nxbbbbbb09';
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.B_es_contacto && r.S_no_es_contacto && r.desconocido_no_reapunta && r.contacto_si_reapunta && !r.errores.length;
+  const ok = r.B_es_contacto && r.S_no_es_contacto && r.desconocido_no_reapunta && r.contacto_pide_prueba && r.contacto_probado_reapunta && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CTRLAUTH ' + JSON.stringify(r));
   if (!ok) console.log(logs.slice(-30).join('\n'));

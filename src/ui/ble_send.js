@@ -55,9 +55,79 @@ export const BLE_SEND_METHODS = {
     }
     this._macToNexoId.set(nd, nx);
     if (!this._nexoIdToMac.get(nx) || this._macOfOther(this._nexoIdToMac.get(nx), nx)) this._nexoIdToMac.set(nx, nd);
+    this._capIdMaps(nx);
     var cd = this.connectedDevices.get(deviceId);
     if (cd) cd.deviceUUID = nx.toUpperCase();
     if (old) { var self = this; setTimeout(function() { self._resendPendingMessages(old); }, 500); }
+  },
+  // S4 (hermano del punto 3, revisora 14-12): la ÚNICA escritura del par dirección↔contacto a partir de lo que DICE el otro (anuncio,
+  // «conectado», _kickPeer, nombre del nativo): escribe el par y pasa el tope. free: cada lado solo si estaba vacío; noNx: solo la dirección.
+  _pairSet(nd, nx, free, noNx) {
+    nd = _normMac(nd || ''); nx = _normId(nx || '');
+    if (!nd || !nx) return;
+    if (!free || !this._macToNexoId.get(nd)) this._macToNexoId.set(nd, nx);
+    if (!noNx && (!free || !this._nexoIdToMac.get(nx))) this._nexoIdToMac.set(nx, nd);
+    this._capIdMaps(nx);
+  },
+  // S4 (hermano; CAMBIOS 3 de la revisora 13-12): tope de 300 en los dos mapas dirección↔contacto, como _linkOwner. PORQUÉ: cualquiera
+  // crea las identidades que quiera (TOFU sin clave): una ráfaga no los hace crecer sin fin NI echa a un contacto con clave. Sale primero
+  // la entrada más vieja SIN clave de contacto (si todas la tienen, la más vieja), y siempre el PAR en los dos mapas (coherentes).
+  _capIdMaps(keep) {
+    var CAP = 300;
+    if (this._nexoIdToMac.size <= CAP && this._macToNexoId.size <= CAP) return;
+    var keyed = new Set();
+    _getBLEContacts().forEach(function(c) { if (c && c.publicKey) keyed.add(_normId(c.nexoId || c.deviceUUID)); });
+    var self = this, k = _normId(keep || '');
+    var pick = function(map, nxOf) {
+      var first = null, it;
+      for (it of map.keys()) { var n = nxOf(it); if (n === k) continue; if (!keyed.has(n)) return it; if (first == null) first = it; }
+      return first;
+    };
+    var dropPair = function(nx, mac) {
+      if (nx && _normMac(self._nexoIdToMac.get(nx) || '') === mac) self._nexoIdToMac.delete(nx);
+      if (mac && _normId(self._macToNexoId.get(mac) || '') === nx) self._macToNexoId.delete(mac);
+    };
+    for (var g = 0; g < 1000 && this._nexoIdToMac.size > CAP; g++) {
+      var nx0 = pick(this._nexoIdToMac, function(n) { return _normId(n); }); if (nx0 == null) break;
+      var mac0 = _normMac(this._nexoIdToMac.get(nx0) || '');
+      this._nexoIdToMac.delete(nx0); dropPair(_normId(nx0), mac0);
+    }
+    for (var h = 0; h < 1000 && this._macToNexoId.size > CAP; h++) {
+      var mac1 = pick(this._macToNexoId, function(m) { return _normId(self._macToNexoId.get(m) || ''); }); if (mac1 == null) break;
+      var nx1 = _normId(this._macToNexoId.get(mac1) || '');
+      this._macToNexoId.delete(mac1); dropPair(nx1, _normMac(mac1));
+    }
+  },
+  // S4 (seguridad 3341: N10 + M5 + P-5 + P-6; diseño 16 E1). PORQUÉ: el mapeo dirección→contacto cambiaba por una AFIRMACIÓN: un kx con
+  // la clave PÚBLICA del contacto (cualquiera la conoce; incluso con firma falsa), un `ni` o el anuncio. Al impostor se le apuntaba la
+  // conexión del contacto y se le mandaba lo suyo (lo cifrado no lo lee, pero el contacto ya no lo recibe por Bluetooth). Como Briar
+  // (una conexión es de un contacto solo si presenta la etiqueta del secreto de pareja), aquí una dirección pasa a ser de un contacto
+  // CON CLAVE solo con la prueba de vida firmada con la clave de pareja (lp → lpa, LinkLp.kt), que el nativo da como enlace «probado»
+  // (5.º campo de la foto: ble_link_view). Un mensaje descifrado NO vale de prueba: se puede repetir uno viejo por otra dirección.
+  // Sin clave del contacto (primer contacto, TOFU) no hay con qué probar: como antes (igual que OutboxBle.challenge sin b2Key).
+  // Esta dirección PROBÓ ser de nx: es suya (fuera del que la tuviera), y la libreta lo recuerda.
+  _linkProof(deviceId, nexoId, why) {
+    var nd = _normMac(deviceId), nx = _normId(nexoId || '');
+    if (!nd || /^(lan|net)/i.test(String(deviceId)) || !/^nx[0-9a-z]{8}$/.test(nx)) return;
+    this._remapDevice(deviceId, nx, why);
+    if (_normMac(this._nexoIdToMac.get(nx) || '') !== nd) this._nexoIdToMac.set(nx, nd); // la última dirección PROBADA manda
+    var contacts = _getBLEContacts(), c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (c && _normMac(c.deviceId || '') !== nd) { c.deviceId = deviceId; _saveBLEContacts(contacts); }
+  },
+  // Alguien en esta dirección DICE ser nx (kx, `ni`, rt/rq/rp): con clave suya no se apunta nada; se le pide al nativo que lo pruebe
+  // (setLinkIdentity → lp firmado; si contesta bien llega como «probado» y entonces _linkProof). CAMBIOS 2 de la revisora (13-12): también
+  // si la dirección ya consta de OTRO (mapeo envenenado de antes de S4, o dirección reutilizada): decide el nativo con la prueba; si no,
+  // el contacto verdadero quedaba sin prueba por esa dirección (camino BT cerrado). El mapa de la app no se toca hasta la prueba.
+  // Devuelve true si la dirección quedó apuntada a nx (sin clave: TOFU como antes).
+  _linkClaim(deviceId, nexoId, why) {
+    var nd = _normMac(deviceId), nx = _normId(nexoId || '');
+    if (!nd || /^(lan|net)/i.test(String(deviceId)) || !/^nx[0-9a-z]{8}$/.test(nx)) return false;
+    var owner = _normId(this._macToNexoId.get(nd) || '');
+    if (owner === nx) return true;
+    if (!this._contactKey(nx)) { this._remapDevice(deviceId, nx, why); return true; }
+    if (typeof this._linkTellId === 'function') this._linkTellId(nd, nx);
+    console.log('[SEND] ' + deviceId + ' dice ser ' + nx + ' (' + why + '): sin apuntar hasta que lo pruebe');
+    return false;
   },
   // Llegó algo que va a otro (dn): no se procesa; se le dice al que lo mandó (una vez cada 5 s por conexión)
   _notMine(deviceId, dn) {
@@ -77,8 +147,13 @@ export const BLE_SEND_METHODS = {
     // un CONTACTO conocido — así un DESCONOCIDO no puede forjar un 'ni' para re-etiquetar/re-enrutar la conexión (es molestia:
     // el contenido ya lo protege el cifrado E2E, pero sin esto podía estorbar el enrutado o inferir presencia). Un 'ni' legítimo
     // (corregir un mensaje mal dirigido entre los que ya hablan) siempre viene de un contacto, así que no rompe el caso real.
-    if (/^nx[0-9a-z]{8}$/.test(real) && this._isKnownSender(real)) { if (_normId(this._macToNexoId.get(nd) || '') !== real) this._remapDevice(deviceId, real, 'no era él'); }
-    else if (!/^nx[0-9a-z]{8}$/.test(real) && _normId(this._macToNexoId.get(nd) || '') === wrong) { this._macToNexoId.delete(nd); if (_normMac(this._nexoIdToMac.get(wrong) || '') === nd) this._nexoIdToMac.delete(wrong); }
+    // S4 (M5): el `ni` ya no apunta la conexión a `real` (eso lo hace solo la prueba de pareja, _linkProof): solo deja de creer que es de
+    // `wrong` (lo suyo sale por otro camino) y, si `real` es contacto, se le pide al nativo que lo pruebe (_linkClaim).
+    if (_normId(this._macToNexoId.get(nd) || '') === wrong) {
+      this._macToNexoId.delete(nd); if (_normMac(this._nexoIdToMac.get(wrong) || '') === nd) this._nexoIdToMac.delete(wrong);
+      var self = this; setTimeout(function() { self._resendPendingMessages(wrong); }, 500);
+    }
+    if (/^nx[0-9a-z]{8}$/.test(real) && this._isKnownSender(real)) this._linkClaim(deviceId, real, 'no era él');
   },
 
   // El sobre v1 «chat» de un mensaje (3268: sacado tal cual de _sendMessageNative para que la bandeja de salida nativa, ble_outbox.js,

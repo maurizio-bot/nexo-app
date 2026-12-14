@@ -211,17 +211,24 @@ export const BLE_RECEIVE_METHODS = {
         return kxR.then(function() { return null; }, function() { return null; });
       }
       // Seguridad 07-12 (punto 1): la clave del kx, con su firma comprobada (proponer un cambio de clave exige un kx firmado y reciente)
-      var kxKey = self._kxKeyStep(p, false).catch(function() {});
+      var kxKey0 = /^nx[0-9a-z]{8}$/i.test(p.from || '') ? self._contactKey(p.from) : null; // S4: la clave que YA tenía (antes de este kx)
+      var kxSt = self._kxKeyStep(p, false).catch(function() { return 'bad'; }), kxKey = kxSt;
       if (p.from && p.pk && self.fenix && self.fenix.ent) self.fenix.ent.onKx(p.from, p.pk, data.deviceId); // 3148: llave vieja tras una sucesión
       if (p.from && !data.sealed && self.fenix && self.fenix.aviso) self.fenix.aviso.noteKx(p.from, data.deviceId, p.rd); // Fénix fase 3: qué teléfono es
       if (p.from && p.b2) kxKey = kxKey.then(function() { return self._notePeerBundle(p.from, p.b2); }).catch(function() {});
       // Ronda 2764: el kx dice quién está al otro lado de esta conexión: si la tenía apuntada como de otro, se corrige
       // (solo si su clave es la que conozco de él: un impostor no se lleva lo de otro)
-      if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && p.pk && (!self._contactKey(p.from) || self._contactKey(p.from) === p.pk)) self._remapDevice(data.deviceId, p.from, 'kx');
-      // Asociar la dirección (un teléfono que se conectó a nosotros y no es contacto no tenía mapeo)
-      if (/^nx[0-9a-z]{8}$/i.test(p.from || '')) self._kickPeer(data.deviceId, p.from);
-      // Ronda 2755: si era un NEXO anónimo (código rotativo), ya se sabe quién es
-      if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && self.relay && typeof self.relay.identify === 'function') self.relay.identify(data.deviceId, p.from);
+      // S4 (seguridad 3341, N10/P-5): el kx solo DICE quién es (su clave pública la conoce cualquiera). Con clave ya conocida no se apunta
+      // nada: el nativo lo prueba (lp firmado con la pareja) y lo apunta la vista del enlace (_linkProof). Sin clave (primer contacto o un
+      // NEXO que no es contacto): como antes, pero solo con la firma comprobada (una firma falsa no apunta nada).
+      if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && !kxKey0) kxSt.then(function(st) {
+        if (st === 'bad') return;
+        // Asociar la dirección (un teléfono que se conectó a nosotros y no es contacto no tenía mapeo)
+        if (p.pk && self._linkClaim(data.deviceId, p.from, 'kx')) self._kickPeer(data.deviceId, p.from);
+        // Ronda 2755: si era un NEXO anónimo (código rotativo), ya se sabe quién es
+        if (self.relay && typeof self.relay.identify === 'function') self.relay.identify(data.deviceId, p.from);
+      });
+      else if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && p.pk && kxKey0 === p.pk) self._linkClaim(data.deviceId, p.from, 'kx');
       if (p.j && self.relay) self.relay.markCapable(p.from);
       // Ronda 2764: su nombre (el anuncio no lo trae: salía "Unknown"); solo si el que tengo es genérico
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof p.nm === 'string' && p.nm.trim()) self._notePeerName(p.from, p.nm);
@@ -506,7 +513,8 @@ export const BLE_RECEIVE_METHODS = {
           } else {
             var contacts2 = _getBLEContacts();
             var idx2 = contacts2.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(senderUUID); });
-            if (idx2 >= 0 && !data.viaRelay) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); self.renderContactsList(); self.renderOnlineStrip(); }
+            // S4 (P-6): «en línea» y su dirección solo si esta dirección ya es SUYA (probada); un paquete de control lo puede repetir otro
+            if (idx2 >= 0 && !data.viaRelay && _normId(self._macToNexoId.get(_normMac(deviceId)) || '') === _normId(senderUUID)) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); self.renderContactsList(); self.renderOnlineStrip(); }
             _vaultGetOrCreateContact(senderUUID, senderName, self.connectedDevices.get(deviceId) && self.connectedDevices.get(deviceId).name);
           }
         }

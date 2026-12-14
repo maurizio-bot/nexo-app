@@ -100,7 +100,7 @@ class LinkHostTest {
         f.lpAck("AA:BB:CC:DD:EE:01", "00000001", "ok", true, 1100); f.heard("c", "AA:BB:CC:DD:EE:01", 1200)
         val m = LinkHost.snapMap(f.snap(B, 1300)) { if (it <= 0L) 0L else it + 1_000_000 }
         assertEquals(campos.toSet(), m.keys, "campos de la foto: el nativo y el simulador no mandan lo mismo")
-        assertEquals(listOf("c:aabbccddee01|LISTO|247|1100"), m["all"])
+        assertEquals(listOf("c:aabbccddee01|LISTO|247|1100|1"), m["all"])
         assertEquals(1_001_100L, m["readySince"]); assertEquals(1_001_200L, m["heardAt"]); assertEquals(1_001_100L, m["awakeAt"])
         assertEquals("LISTO", m["state"]); assertEquals(true, m["awake"]); assertEquals(100, m["rttMs"]); assertEquals("", m["idFail"])
         assertEquals(0L, m["pausedUntil"]); assertEquals(0L, m["frozenUntil"]); assertEquals("", m["why"]); assertEquals(-1, m["want"])

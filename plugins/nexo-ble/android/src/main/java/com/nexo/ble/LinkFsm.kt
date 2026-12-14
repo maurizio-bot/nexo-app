@@ -542,7 +542,9 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
 
     private fun allOf(nx: String): List<String> = links.values.filter { live(it) && nxOf(it.mac) == nx }.map {
         val listo = stOf(it) == State.LISTO
-        it.key + "|" + stOf(it).name + "|" + (if (listo) it.mtuUse else 0) + "|" + (if (listo) it.okAt else 0)
+        // S4 (seguridad 3341, N10/P-5): 5.º campo = esa dirección PROBÓ ser del contacto (lpa con firma de pareja). La app solo apunta
+        // una dirección a un contacto con esta prueba: un kx o un anuncio solo DICEN ser él (cualquiera conoce su clave pública).
+        it.key + "|" + stOf(it).name + "|" + (if (listo) it.mtuUse else 0) + "|" + (if (listo) it.okAt else 0) + "|" + (if (peers[it.mac]?.proven == true) 1 else 0)
     }.sorted()
 
     private fun idFailOf(nx: String): String = if (nx.startsWith("a:")) (peers[nx.substring(2)]?.idFailNx ?: "") else ""

@@ -59,7 +59,8 @@ function _isBtKey(key) { return !/^(lan|net)nx/.test(String(key)); }
 export function parseLinks(all) {
   return (Array.isArray(all) ? all : []).map(function(t) {
     var p = String(t).split('|'), link = p[0] || '';
-    return { link: link, role: link.charAt(0) === 's' ? 'server' : 'client', mac: link.slice(2), state: p[1] || '', mtu: Number(p[2]) || 0, since: Number(p[3]) || 0 };
+    // S4: proven = esa dirección PROBÓ ser del contacto (lpa con firma de pareja; LinkFsm.allOf, 5.º campo)
+    return { link: link, role: link.charAt(0) === 's' ? 'server' : 'client', mac: link.slice(2), state: p[1] || '', mtu: Number(p[2]) || 0, since: Number(p[3]) || 0, proven: p[4] === '1' };
   }).filter(function(e) { return /^[0-9a-f]{12}$/.test(e.mac); });
 }
 
@@ -142,6 +143,8 @@ export var BLE_LINK_VIEW_METHODS = {
     var waiting = s.state === 'EN_PAUSA' || s.state === 'CONGELADO';
     if (!links.length && !waiting) { this._linkView.delete(nx); this._linkRttAt.delete(nx); } else this._linkView.set(nx, s);
     if (!seeded || s.state === 'CONGELADO') this._linkFrozen(nx, s.state === 'CONGELADO' ? s : {});
+    // S4 (seguridad 3341, N10): la ÚNICA forma de que una dirección pase a ser de un contacto con clave: que la pruebe (lp firmado)
+    if (/^nx[0-9a-z]{8}$/.test(nx)) links.forEach(function(e) { if (e.proven && e.state === 'LISTO') self._linkProof(self._linkRawId(e.mac), nx, 'probado'); });
     links.forEach(function(e) { if (e.state === 'LISTO') self._linkGain(e, nx, !!seeded); });
     if (!seeded) { clearTimeout(this._linkRecT); this._linkRecT = setTimeout(function() { self._linkReconcile(false); }, RECONCILE_MS); }
   },
@@ -209,7 +212,8 @@ export var BLE_LINK_VIEW_METHODS = {
     var st = self._deviceStates.get(mac);
     var deviceId = self._linkRawId(mac);
     var contact = _getContactByDeviceId(deviceId);
-    var peer = self._macToNexoId.get(mac) || (contact ? _normId(contact.nexoId || contact.deviceUUID) : null) || (/^nx/.test(nx) ? nx : null);
+    // S4: el nombre que da el nativo vale solo si esa dirección lo probó o si no hay clave con qué probarlo (primer contacto)
+    var peer = self._macToNexoId.get(mac) || (contact ? _normId(contact.nexoId || contact.deviceUUID) : null) || (/^nx/.test(nx) && (e.proven || !self._contactKey(nx)) ? nx : null);
     // paso 2: no probó ser ese contacto → para la app es un enlace sin dueño (aunque la libreta guarde esa dirección como suya)
     var idFail = self._linkIdFail.get(mac);
     if (idFail && peer && _normId(peer) === idFail) { peer = null; contact = null; }
@@ -227,7 +231,7 @@ export var BLE_LINK_VIEW_METHODS = {
     self._linkCutAt.delete(mac);
     self._linkOwner.set(mac, peer ? _normId(peer) : '');
     if (self._linkOwner.size > 300) self._linkOwner.delete(self._linkOwner.keys().next().value);
-    if (peer && !self._macToNexoId.get(mac)) { self._macToNexoId.set(mac, peer); if (!self._nexoIdToMac.get(peer)) self._nexoIdToMac.set(peer, mac); }
+    if (peer && !self._macToNexoId.get(mac)) self._pairSet(mac, peer, true); // S4: par + tope 300
     if (!self.connectedDevices.has(deviceId)) self.connectedDevices.set(deviceId, { id: deviceId, name: (contact && contact.name) || '', direction: e.role === 'server' ? 'incoming' : 'outgoing', role: e.role, servicesReady: true, deviceUUID: peer });
     self._linkMtuSet(mac, e.mtu);
     self._setDeviceState(deviceId, BLE_STATES.READY_TO_CHAT, { role: e.role, notificationsEnabled: true, deviceUUID: peer, seeded: seeded || undefined });
