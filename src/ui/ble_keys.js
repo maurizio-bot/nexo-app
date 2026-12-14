@@ -81,7 +81,7 @@ export const BLE_KEY_METHODS = {
     if (nx) { // ya contestó: desde aquí es un enlace listo como cualquier otro (aviso a la app, sesión al día y lo pendiente)
       self._notifyPeerReady(deviceId, nx);
       self._linkGreetSync(deviceId, nx);
-      self._resendPendingMessages(nx);
+      self._avisar(nx, 'enlace_listo');
       return;
     }
     if (n % 2 === 0) self._sendKx(deviceId, true, true);
@@ -472,7 +472,7 @@ export const BLE_KEY_METHODS = {
     _saveBLEContacts(contacts);
     console.log('[E2E] ' + nx + ': protocolo 2');
     // P6: lo que esperaba su paquete sale ahora, una vez (el hecho, no un reloj)
-    if (this._e1Wait && this._e1Wait.delete(nx)) { var self = this; setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 0); }
+    if (this._e1Wait && this._e1Wait.delete(nx)) this._avisar(nx, 'paquete_e2e', 0);
   },
 
   // P6c: la espera vigente del pedido de clave de nx, o null. Un contacto borrado y vuelto a agregar (addedAt después del primer pedido)
@@ -498,7 +498,7 @@ export const BLE_KEY_METHODS = {
     if (!w) return;
     if (w.timer) clearTimeout(w.timer);
     this._kxWait.delete(nx);
-    var self = this; setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 0);
+    this._avisar(nx, 'kx_listo', 0);
   },
 
   // P6 (diag. 3266/3283): el contacto sigue en el protocolo 1 y lo pendiente espera su paquete del 2. Se apunta una vez: el reenvío deja de
@@ -589,7 +589,7 @@ export const BLE_KEY_METHODS = {
     self._held = (self._held || []).filter(function(h) { return h.nx !== nx; });
     held.forEach(function(h) { try { h.release(); } catch (e) {} });
     _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, accepted: true });
-    noted.then(function() { self._resendPendingMessages(nx); });
+    noted.then(function() { self._avisar(nx, 'clave_aceptada'); });
     return true;
   },
 
@@ -607,7 +607,7 @@ export const BLE_KEY_METHODS = {
     console.warn('[E2E] Clave nueva de ' + nx + ' rechazada por el usuario');
     _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, rejected: true });
     // Lo que esperaba sale cifrado con la clave de siempre
-    this._resendPendingMessages(nx);
+    this._avisar(nx, 'clave_rechazada');
     return true;
   }
 };

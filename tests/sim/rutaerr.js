@@ -21,6 +21,7 @@ try { if (!global.localStorage) global.localStorage = { getItem() { return null;
     _deviceStates: new Map(), _macToNexoId: new Map(), _lostPeers: new Set(), _processPendingMessages() {}, ackSystem: { upgradeLinks() { throw new Error('fallo simulado al mejorar'); }, resumeOutgoingTransfers() {} },
     _resolveDeviceIdForNexoId: () => null, _getDeviceState: () => ({}), _markPeerLost() {}, linkOf: () => 'net',
     net: { _netContacts: () => [{ nexoId: 'nxaaaaaaaa' }, { nexoId: 'nxbbbbbbbb' }] },
+    _avisar(nx, m, ms) { var s = this; return ms == null ? s._resendPendingMessages(nx) : setTimeout(function() { try { s._resendPendingMessages(nx); } catch (e) {} }, ms); }, // 14 E4 L1: la entrada única (como ble_messages.js)
     _resendPendingMessages(nx) { if (nx === 'nxaaaaaaaa') throw new Error('fallo simulado al reenviar'); resent.push(nx); },
   });
   try { self._netUp('nxbbbbbbbb'); } catch (e) {}

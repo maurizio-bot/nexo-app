@@ -29,6 +29,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3409 (14-12-2026)
+- Sin cambios visibles: el diagnóstico anota por qué se vuelve a intentar mandar un mensaje pendiente, para encontrar y arreglar demoras.
+
 ### APK 3406 (14-12-2026)
 - Fénix más seguro: para ayudar a recuperar una cuenta comparas un código de 6 cifras; borrar un contacto quita su papel de guardián; los intentos del PIN los cuenta el chip.
 - Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo.
