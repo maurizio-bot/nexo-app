@@ -578,7 +578,7 @@ class NexoBlePlugin : Plugin() {
 
     @PluginMethod fun sendBinary(call: PluginCall) = sendBinaryImpl(call)
     @PluginMethod fun sendMessage(call: PluginCall) = sendMessageImpl(call)
-    internal data class SendResult(val sent: Boolean, val mode: String, val left: Int = 0) // 02-12: left = trozos que le quedan a la copia anterior (already-queued)
+    internal data class SendResult(val sent: Boolean, val mode: String, val left: Int = 0, val hasta: Int = 0) // 02-12: left = trozos que le quedan a la copia anterior (already-queued); 14-12: hasta = trozos de la cola hasta su último (los de delante también salen antes)
     @PluginMethod fun setAdvertisingData(call: PluginCall) = setAdvertisingDataImpl(call)
     @PluginMethod fun startAdvertising(call: PluginCall) = startAdvertisingImpl(call)
     @PluginMethod fun startScan(call: PluginCall) = startScanImpl(call)
