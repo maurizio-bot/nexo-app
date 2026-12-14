@@ -18,6 +18,7 @@
 ## Publicado
 - APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC).
 ## Cola
+0. **Identidad con Google** (dueño 14-12 04:59 MX): diseño `docs/diseños_grandes/identidad_google.md`, en revisión del validador; entra DESPUÉS de cerrar 14 y 15.
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20; `rg` sin cubrir por ks/kf (S2).
 ## Esperando al dueño
 - Textos S7 `_onCode` · registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d.
