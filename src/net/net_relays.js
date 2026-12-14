@@ -1,6 +1,7 @@
 import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
+import { costoDeRed } from '../core/ruta/elegir.js'; // Grande 14 E2: el costo de la red, de NOT_METERED del sistema
 import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: lo que anuncia cada relé (NIP-11) para el umbral de lo grande
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
@@ -338,7 +339,13 @@ export const netRelays = {
     if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; return; } // 3185: el reloj se para sin red
     self._noNet = false;
     // 3193: el tipo de red manda ya en las suscripciones que se rehacen ahora (sin esperar a la consulta del latido)
-    if (t === 'wifi' || t === 'eth') { self.wifi = true; self._metered = false; } else if (t === 'cell') { self.wifi = false; self._metered = true; }
+    // Grande 14 E2, CAMBIOS (2) a38bf0a: el COSTO no se adivina por el tipo (el hotspot de otro teléfono es Wi-Fi de pago; unos datos
+    // ilimitados no): se pregunta YA al sistema (NOT_METERED, costoDeRed) y no se espera al latido. Sin la parte nativa, como antes.
+    if (t === 'wifi' || t === 'eth') self.wifi = true; else if (t === 'cell') self.wifi = false;
+    var plC = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
+    if (plC && typeof plC.lanStatus === 'function') {
+      Promise.resolve(plC.lanStatus()).then(function(st) { if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; }).catch(function() {});
+    } else if (t === 'wifi' || t === 'eth') self._metered = false; else if (t === 'cell') self._metered = true;
     self._netChangeAt = Date.now(); self._ownNetAt = self._netChangeAt; // 03-12: la caída es MÍA (calidad_live no la cuenta como cambio de camino del otro)
     self.relays.forEach(function(r, u) {
       if (r.gw) return;   // los puentes Bluetooth no dependen de la red del teléfono
@@ -446,7 +453,8 @@ export const netRelays = {
 
   // ---------- 3193: DATOS MÓVILES (dueño 17-11: «Ok» a 2 conexiones y 2 copias) ----------
   // ¿Con datos móviles? Lo dice la red (aviso de cambio de red o la consulta del latido: ni Wi-Fi ni cable). Sin saberlo (sin la parte
-  // nativa), como siempre. Por un puente (sin internet propio) no aplica: lo de los puentes va aparte.
+  // nativa), como siempre. Grande 14 E2 (CAMBIOS (3) a38bf0a): `_metered` sale ahora de NOT_METERED (costoDeRed), no del tipo: un
+  // hotspot de otro teléfono (Wi-Fi de pago) también escucha en CELL_READ_RELAYS relés y sube CELL_BLOB_COPIES copias, como con datos. Por un puente (sin internet propio) no aplica: lo de los puentes va aparte.
   _cellMode() { return this._metered === true && !this.gwOnly(); },
   // Los relés que se escuchan con datos: los CELL_READ_RELAYS primeros de la lista (orden fijo: los de siempre y luego los de reserva
   // en uso; el mismo en los dos teléfonos) que están abiertos, saltando los caídos. Uno de ellos que está conectando (aún no abre, sin

@@ -89,6 +89,8 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
   // (2) el nativo soltó un mensaje por ese BT → se marca muerto → con internet, internet (no se queda pegado al Bluetooth muerto)
   markOld(btMac);
   var dev2 = bi._resolveDeviceIdForNexoId(idB);
+  // (2b) Grande 14 E2 (CAMBIOS a38bf0a): lo mismo con datos de PAGO: ese Bluetooth muerto → internet (que llegue manda sobre el ahorro)
+  bi.net._metered = true; r.pago_bt_muerto_internet = isNet(bi._resolveDeviceIdForNexoId(idB)); bi.net._metered = false;
   r.dev2 = String(dev2); // para el log: debe ser net:...
   r.bt_muerto_salta_internet = isNet(dev2);
 
@@ -143,7 +145,7 @@ const isBtMac = (d) => !!d && !/^(lan|net)/i.test(String(d));
   r.soltada_del_nuevo_si_marca = bi._bleCongested(btMac) === true;
 
   r.errores = logs.filter((l) => /TypeError|undefined is not|is not a function/.test(l) && /error/.test(l)).slice(0, 4);
-  const ok = r.emparejados && r.con_internet_elige_internet && r.datos_pago_elige_bt && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.primera_soltada_recibir_borra && r.racha_recibir_no_borra && r.racha_espera_crece && r.enlace_nuevo_reinicia_racha && r.soltada_vieja_no_marca_nuevo && r.soltada_del_nuevo_si_marca && r.errores.length === 0;
+  const ok = r.emparejados && r.con_internet_elige_internet && r.datos_pago_elige_bt && r.pago_bt_muerto_internet && r.sin_internet_bt_emergencia && r.bt_muerto_salta_internet && r.prueba_de_vida_vuelve_bt && r.sin_internet_no_rompe && r.repetido_sigue_muerto && r.enlace_nuevo_borra_muerto && r.primera_soltada_recibir_borra && r.racha_recibir_no_borra && r.racha_espera_crece && r.enlace_nuevo_reinicia_racha && r.soltada_vieja_no_marca_nuevo && r.soltada_del_nuevo_si_marca && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DEADBT ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_deadbt.txt'), logs.join('\n'));
