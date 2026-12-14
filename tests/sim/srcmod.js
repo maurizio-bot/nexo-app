@@ -7,6 +7,7 @@
 // ci.js pasa el directorio del build como argv[2]; sin él, por defecto builds/wip.
 // Uso: const { importSrc } = require('./srcmod'); const m = await importSrc('ui/calls.js');
 'use strict';
+require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
 const path = require('path');
 const { pathToFileURL } = require('url');
 

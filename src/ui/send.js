@@ -330,7 +330,7 @@ export function _sendFileFor(contactId, msgId, type, payload, meta, opts) {
       // retries / «no cabe» → el archivo queda pendiente y lo reenvía resumeOutgoingTransfers, no se pierde)
       var isTransient =
         /timeout|abort|network|disconnected|not ready|busy|interrupted|temporary|no disponible|window retries|cola de escritura|no cabe/i.test(msg) ||
-        (err && (err.code === 'BLE_BUSY' || err.code === 'PEER_ABSENT' || err.code === 'NO_KEY'));
+        (err && (err.code === 'BLE_BUSY' || err.code === 'PEER_ABSENT' || err.code === 'NO_KEY' || err.code === 'NOT_CONNECTED'));
 
       if (isTransient) {
         // Dejar en 'sending' o 'sent' y dejar que el ackSystem / resumeOutgoingTransfers
@@ -338,7 +338,8 @@ export function _sendFileFor(contactId, msgId, type, payload, meta, opts) {
         console.log('[ATTACH] Rechazo transitorio — no se marca failed');
         // Parte 3 del puente (13-11; regla del dueño 07-11: «esperando» ⏳ pronto, no ○ clavado): «Contacto no disponible: queda
         // pendiente» (p. ej. un archivo grande sin internet propio, que no pasa por un puente) se muestra ⏳ y lo reenvían los pendientes
-        if (err && err.code === 'PEER_ABSENT') { _updateMessageStatus(msgId, 'pending'); _updateMessageStorageStatus(msgId, 'pending', contactId); }
+        // 13-12 (colacruzada, cond. 5): «sin enlace con esa dirección» tampoco es fallo final: espera camino (⏳) como PEER_ABSENT
+        if (err && (err.code === 'PEER_ABSENT' || err.code === 'NOT_CONNECTED')) { _updateMessageStatus(msgId, 'pending'); _updateMessageStorageStatus(msgId, 'pending', contactId); }
         return;
       }
 

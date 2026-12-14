@@ -2,6 +2,7 @@
 // Replica la semántica del Kotlin: campos que lee cada método, chunking por MTU,
 // reensamblado de JSON en processReceivedChunk y orden/forma de los eventos.
 'use strict';
+require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
 
 const norm = (mac) => String(mac || '').replace(/[:\-.]/g, '').toLowerCase();
 const classify = (id) => {
@@ -669,11 +670,39 @@ class NativePhone {
           const before = q.items.length;
           q.items = q.items.filter((x) => !(mid && x.tag.mid === mid)); if (!mid) q.items.shift();
           this.stats.droppedMsgs = (this.stats.droppedMsgs || 0) + 1; this.stats.droppedChunks = (this.stats.droppedChunks || 0) + before - q.items.length;
+          // Kotlin #129 (WriteRetry.shouldFlushStuckQueue: 2 mensajes seguidos descartados a la misma dirección): se suelta el resto de
+          // la cola de esa dirección y, 13-12 (colacruzada, cond. 7, caso hermano), se avisa onLinkQueueLost {mac, n}
+          const lkS = fn.tag.lk;
+          if (lkS && !this.opts.colaSinEnlaceSale) {
+            q.streak = q.streak || {}; q.streak[lkS] = (q.streak[lkS] || 0) + 1;
+            if (q.streak[lkS] >= 2) {
+              q.streak[lkS] = 0;
+              const b2 = q.items.length;
+              q.items = q.items.filter((x) => x.tag.lk !== lkS); q.cur = null;
+              const n = b2 - q.items.length;
+              if (n > 0) { this.stats.queueLost = (this.stats.queueLost || 0) + n; this._remLog('ERROR', 'SEND', 'Enlace ' + lkS + ' atascado: suelto ' + n + ' trozo(s) más en cola'); this.emit('onLinkQueueLost', { mac: lkS, n }); }
+            }
+          }
           setTimeout(pump, 15);
         } else setTimeout(pump, fn.tries < 5 ? 15 : 50);
         return;
       }
+      // Kotlin processWriteQueue 13-12 (colacruzada, cond. 1 y 7): lo encolado a una dirección que se quedó sin enlace (ni cliente ni
+      // servidor) se suelta de una vez y se avisa onLinkQueueLost {mac, n} (no onWriteDropped: el contacto no se baja).
+      // opts.colaSinEnlaceSale: como antes (el simulador lo entregaba igual)
+      const lk = fn.tag.lk;
+      if (lk && !this.opts.colaSinEnlaceSale && !this.clients.has(lk) && !this.serverConnected.has(lk)) {
+        const before = q.items.length;
+        q.items = q.items.filter((x) => x.tag.lk !== lk); q.cur = null;
+        const n = before - q.items.length;
+        this.stats.queueLost = (this.stats.queueLost || 0) + n;
+        this._remLog('WARN', 'SEND', 'Sin enlace con ' + lk + ': suelto ' + n + ' trozo(s) en cola (la app sigue por otra conexión)');
+        this.emit('onLinkQueueLost', { mac: lk, n });
+        setTimeout(pump, 1);
+        return;
+      }
       q.items.shift(); q.cur = fn.tag.last ? null : fn.tag.mid;
+      if (q.streak && lk) q.streak[lk] = 0; // salió una escritura: el enlace no está atascado (Kotlin writeDropStreak.remove)
       // Un error al entregar no debe dejar la cola de ese enlace parada para siempre
       setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, delay); }, 10);
     };
@@ -681,6 +710,8 @@ class NativePhone {
   }
 
   _sendSingleChunk(macNorm, chunk, tag) {
+    // Kotlin writeQueues[macNorm]: cada trozo sabe por qué dirección va (la cola se suelta si esa dirección se queda sin enlace)
+    tag = Object.assign({}, tag, { lk: macNorm });
     // 1. Servidor (notify) si el otro está conectado a nosotros como cliente y activó notificaciones
     const srvPeer = this.serverConnected.get(macNorm);
     if (srvPeer && this.serverNotif.get(macNorm)) {
@@ -1687,7 +1718,12 @@ class NativePhone {
           if (q && q.items.length > 0 && q.items.length + writes.length > 500) return c.reject('Cola de escritura llena', 'BLE_BUSY');
           const mid = (self._mid = (self._mid || 0) + 1);
           const first = self._sendSingleChunk(mac, writes[0], { mid, last: writes.length === 1 });
-          if (!first.sent) return c.reject('Sin enlace con ' + mac, 'BLE_BUSY');
+          // 13-12 (colacruzada): sin enlace con esa dirección = NOT_CONNECTED, como el Kotlin (antes BLE_BUSY: la app lo tomaba por cola llena)
+          // conectándose (cliente en el aire o sin terminar la puesta en marcha): el Kotlin lo encola y espera (WriteRetry.waitForClientSetup):
+          // es esperar, no «sin enlace» (condición 2 de la revisora: no gasta reintentos ni baja el contacto)
+          const clW = self.clients.get(mac);
+          if (!first.sent && clW && clW.state === 'connecting') return c.reject('Enlace con ' + mac + ' conectándose', 'BLE_BUSY');
+          if (!first.sent) return c.reject('Sin enlace con ' + mac, self.opts.sinEnlaceBusy ? 'BLE_BUSY' : 'NOT_CONNECTED');
           writes.slice(1).forEach((w, k) => self._sendSingleChunk(mac, w, { mid, last: k === writes.length - 2 }));
           c.resolve({ sent: true, mode: 'queued', deviceId: raw, mtu });
         }, 0);
@@ -1703,6 +1739,9 @@ class NativePhone {
           const mac = self._resolveMac(raw);
           if (!mac) return c.reject('NXID no resuelto a MAC: ' + raw, 'NXID_UNRESOLVED');
           self._remLog('INFO', 'SEND', 'sendMessage MAC=\'' + mac + '\' len=' + message.length);
+          // Kotlin 13-12 (colacruzada, cond. 5): sin enlace con esa dirección (ni cliente, ni conectándose, ni servidor) = NOT_CONNECTED, no
+          // «pendiente» en una cola que no drena (opts.sinEnlaceBusy: como antes)
+          if (!self.opts.sinEnlaceBusy && !self.clients.has(mac) && !self.serverConnected.has(mac)) return c.reject('Sin enlace con ' + mac, 'NOT_CONNECTED');
           // Kotlin 02-12 (WritePacing.isReceipt): el acuse va delante (como la prueba de vida); opts.copiasRepetidas: como antes
           const r = self._sendChunkedOrSingle(mac, message, !self.opts.copiasRepetidas && message.length < 1500 && /^\{"v":1,"type":"(ack|acks|read_receipt)"/.test(message));
           const mtu = self.mtu.get(mac) || 23;

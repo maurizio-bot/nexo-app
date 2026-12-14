@@ -361,7 +361,9 @@ internal fun NexoBlePlugin.cutBothRoles(macNorm: String, reason: String, byMachi
     if (byMachine) { if (closedByUsAt.size > 200) closedByUsAt.clear(); closedByUsAt[macNorm] = android.os.SystemClock.elapsedRealtime() }
     serverConnectedDevices[macNorm]?.let { cutServerLink(it, reason) } // su cierre lo confirma y limpia gattServerCallback
     val gatt = gattClients.remove(macNorm)
-    writeQueues.remove(macNorm)
+    // 13-12 (colacruzada, cond. 7, caso hermano): lo encolado a esa dirección se tira con el corte: mismo aviso que processWriteQueue
+    val lost = writeQueues.remove(macNorm)?.let { q -> synchronized(q) { q.size } } ?: 0
+    if (lost > 0) notifyListeners("onLinkQueueLost", JSObject().put("mac", macNorm).put("n", lost))
     writeQueueProcessing.remove(macNorm)
     writeQueueTimeouts.remove(macNorm)?.let { mainHandler.removeCallbacks(it) }
     writeRetryCount.remove(macNorm)

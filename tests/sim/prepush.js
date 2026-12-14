@@ -13,6 +13,7 @@
 //      --base: SOLO para --list (07-12: con --base acotada no vio 3 rojas de la base y el CI 3235 falló); para subir, sin --base.
 //      --list solo muestra qué correría y por qué, sin compilar ni correr.
 'use strict';
+require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
 const fs = require('fs');
 const path = require('path');
 const { execSync, spawnSync } = require('child_process');
